@@ -75,6 +75,13 @@ obligations. See [FFmpeg's legal guidance](https://www.ffmpeg.org/legal.html).
 `/clear-messages` deletes earlier unpinned messages in the selected channel after administrator
 confirmation. Copies held by Discord, recipients, or backups may remain.
 
+## Personal quotes
+
+**Save Quote** copies selected message text into your personal collection. `/quote` shares that text
+in the current Discord conversation. The user-content terms above apply when you save or share
+quoted text. See the [privacy notice](PRIVACY.md#data-received-and-stored) for storage and deletion
+details.
+
 ## iOS app
 
 The iOS app is part of the same MIT-licensed software and connects to one operator's deployment,

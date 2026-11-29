@@ -84,13 +84,18 @@ catalog history tables are additive. An older database can open without them. If
 writes the managed catalog during rollback, restores from history require a new managed edit to
 record the current state.
 
+The personal quote table is additive and stores quote names and text with their owners' Discord IDs.
+Startup and backup verification reject a missing quote table when the database has a saved quote
+revision counter. Backup verification also checks quote lookup keys and record revisions.
+
 To restore:
 
 1. Verify `SHA256SUMS` and keep an offline copy of the current database.
 2. Acquire the maintenance lock, stop Botge, and copy the backup into the existing data volume.
    Preserve UID/GID 1000 and private database permissions. Never remove the volume to restore data.
 3. Start a compatible pinned image and wait for readiness. Use a separate test application to check
-   guild settings, added emotes, rendering, and voice selection.
+   guild settings, added emotes, rendering, and voice selection. Use synthetic quotes to check quote
+   persistence, owner access, and deletion.
 
 For image rollback, send `deploy sha256:PREVIOUS_DIGEST` through the control client. The same digest
 and readiness checks apply. Preserve failure logs and check database compatibility: rolling back an

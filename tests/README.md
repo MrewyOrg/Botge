@@ -278,6 +278,17 @@ reconnects and status permissions. A direct unsigned request for origin content 
 Before a release, verify commands, guild catalog permissions and voice in Discord, and check
 [resource usage](../docs/RESOURCE_USAGE.md) during an animated composition with voice connected.
 
+### Personal quote smoke test
+
+1. Post a test message containing a mention and use **Apps → Save Quote** to give it a name.
+2. Run `/quote`. Check that the name appears in autocomplete and that posting the quote sends no
+   mention notification. With a second account, verify that the same saved name is absent.
+3. Open `/quote-list` and verify the browser is private. Rename a quote, refresh, and check the
+   updated name. Restart Botge with the same test database and check that the renamed quote
+   persists.
+4. Use **Apps → Delete Saved Quote** on the matching test message and enter `DELETE`. Check that the
+   original message remains and that `/quote` no longer finds the saved name.
+
 ### Compose integration
 
 The Compose suite has its own package and lockfile. It needs Docker, `.env` and `botge.config.json`,

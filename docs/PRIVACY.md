@@ -43,12 +43,13 @@ history. The operator controls the database and its backups.
 `/clear-messages` fetches Discord channel history to check message IDs and pin status. The bot uses
 that history during deletion and does not store it.
 
-When you use **Save Quote**, Botge uses the selected message text to open a naming form. Once you
-submit it, redb stores the text, your chosen name, and your Discord user ID as the quote owner. The
-owner can see their saved quotes privately with `/quote-list`. Using `/quote` posts the text in the
-current Discord conversation. Use **Delete** in `/quote-list` or **Delete Saved Quote** on a message
-with matching text to remove your saved copy from the active database. The original message, earlier
-posts, and any copies in backups follow their own retention and deletion rules.
+When you use **Save Quote**, Botge holds the selected message text in process memory for a naming
+form that accepts submissions for two minutes. A successful submission stores the text, your chosen
+name, and your Discord user ID as the quote owner in redb. Your account can browse its collection
+privately with `/quote-list`. Using `/quote` shares the text in the current Discord conversation.
+Use **Delete** in `/quote-list` or **Delete Saved Quote** on a message with matching text to remove
+the saved copy from the active database. The original message, earlier posts, and copies in backups
+follow their own retention and deletion rules.
 
 Emote renders download provider or Discord images and create temporary files, which the renderer
 removes when the request ends. The rendered attachment is sent to Discord. nginx may retain provider
