@@ -20,8 +20,9 @@ in [`mermaid.config.json`](diagrams/mermaid.config.json). Edit the source, then 
   ([source](diagrams/development-workflow.mmd)): hooks, PR checks, approval and both deploy paths.
 - [Startup and shutdown](startup.png) ([source](diagrams/startup.mmd)): maintenance flags,
   initialization, readiness and exit.
-- [Discord event handling](discord-interactions.png) ([source](diagrams/discord-interactions.mmd)):
-  commands, `/quantum-emote`, `/react-emote`, autocomplete, modals and prefix messages.
+- [Discord event handling](discord-interactions.png) ([source](diagrams/discord-interactions.mmd))
+  covers slash commands, quote message actions and browser controls, autocomplete, modals and prefix
+  messages.
 
 Render every diagram from the repository root with the installed Chrome. `--ignore-scripts` skips
 Puppeteer's browser download, and the Puppeteer configuration widens the layout viewport:
@@ -72,7 +73,7 @@ The larger services separate their internal responsibilities into child modules:
 
 - [`commands.rs`](../crates/botge-discord/src/commands.rs) dispatches to
   [`commands/`](../crates/botge-discord/src/commands/): composition, message prefixes, autocomplete,
-  shortcuts, registration, cleanup, `/quantum-emote`, and `/react-emote`.
+  shortcuts, registration, cleanup, personal quotes, `/quantum-emote`, and `/react-emote`.
 - [`quantum.rs`](../crates/botge-discord/src/commands/quantum.rs) registers only when
   `BOTGE_QUANTUM_URL` is set. It defers, slices the catalog with
   [`botge-quantum`](../crates/botge-quantum/src/lib.rs), asks the Q# sidecar
@@ -118,6 +119,14 @@ settings-source capability. The executable wires concrete services together.
 The dependency-policy integration test guards these edges and keeps fixture features out of
 production declarations. Cargo rejects cycles. Shared metadata and lint policy live in the root
 manifest; validation, coverage and build inputs include every workspace crate.
+
+The [Discord quote adapter](../crates/botge-discord/src/commands/quotes.rs) takes the owner ID from
+the Discord interaction and uses resolved message text for **Save Quote** and **Delete Saved
+Quote**. The [application](../crates/botge-app/src/quotes.rs) validates ownership on every form and
+browser action and runs database work on blocking workers. Browser controls expire after five
+minutes and forms after two minutes. A completed page read replaces the old browser control
+atomically. Storage keys quotes by owner and normalized name, checks for duplicate names and text in
+the save transaction, and checks the selected revision in each rename or delete transaction.
 
 The internal health listener is independent of the Activity API. It exposes process liveness at
 `/healthz`, gateway readiness at `/readyz`, and operation counters at `/metrics`. Ready/Resumed

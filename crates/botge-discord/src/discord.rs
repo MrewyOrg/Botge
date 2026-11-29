@@ -673,6 +673,7 @@ impl EventHandler for Events {
     let result = match interaction {
       Interaction::Command(command) => self.commands.respond(&ctx.http, command).await,
       Interaction::Autocomplete(command) => self.commands.autocomplete(&ctx.http, command).await,
+      Interaction::Component(button) => self.commands.component(&ctx.http, button).await,
       Interaction::Modal(modal) => self.commands.modal(&ctx.http, modal).await,
       _ => return,
     };

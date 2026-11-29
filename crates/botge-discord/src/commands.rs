@@ -12,6 +12,7 @@ mod clear;
 mod compose;
 mod prefix;
 mod quantum;
+mod quotes;
 mod registration;
 mod shortcuts;
 
@@ -20,7 +21,10 @@ use std::{num::NonZeroU64, sync::Arc};
 use anyhow::Result;
 use reqwest::Url;
 use serenity::{
-  all::{CommandDataOption, CommandDataOptionValue, CommandInteraction, ModalInteraction},
+  all::{
+    CommandDataOption, CommandDataOptionValue, CommandInteraction, ComponentInteraction,
+    ModalInteraction,
+  },
   builder::{CreateAllowedMentions, CreateAttachment, EditInteractionResponse},
   http::Http,
 };
@@ -33,7 +37,15 @@ use compose::render_reply;
 use shortcuts::shortcuts;
 
 /// Commands registered in every deployment; `/quantum-emote` follows them when configured.
-const NAMES: [&str; 3] = ["emote-compose", "emote-shortcuts", clear::NAME];
+const NAMES: [&str; 7] = [
+  "emote-compose",
+  "emote-shortcuts",
+  clear::NAME,
+  quotes::POST,
+  quotes::LIST,
+  quotes::SAVE,
+  quotes::DELETE,
+];
 
 /// Dispatches Discord interactions and shares one render slot across reply paths.
 #[derive(Debug)]
@@ -104,6 +116,12 @@ impl Commands {
     if command.data.name == clear::NAME {
       return clear::open(http, &command).await;
     }
+    if matches!(
+      command.data.name.as_str(),
+      quotes::POST | quotes::LIST | quotes::SAVE | quotes::DELETE
+    ) {
+      return self.quote_command(http, &command).await;
+    }
     command.defer(http).await?;
     if let Some(client) = &self.quantum
       && command.data.name == quantum::NAME
@@ -138,13 +156,25 @@ impl Commands {
     Ok(())
   }
 
-  /// Routes confirmation modals to the clear-message handler.
+  /// Routes quote forms and message-cleanup confirmations to their owning handlers.
   ///
   /// # Errors
   ///
-  /// Propagates the Discord and deletion failures from `clear::confirm`.
+  /// Propagates Discord response failures and message-cleanup failures.
   pub async fn modal(&self, http: &Http, modal: ModalInteraction) -> Result<()> {
+    if let Some(token) = quotes::form_token(&modal.data.custom_id) {
+      return self.quote_modal(http, &modal, token).await;
+    }
     clear::confirm(http, modal).await
+  }
+
+  /// Routes component interactions to the quote browser.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if Discord rejects the component response.
+  pub(crate) async fn component(&self, http: &Http, button: ComponentInteraction) -> Result<()> {
+    self.quote_button(http, button).await
   }
 
   /// Builds an answer from slash command options without sending it to Discord.

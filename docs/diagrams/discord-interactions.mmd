@@ -4,7 +4,7 @@ title: Botge · Discord event handling
 flowchart LR
     event(["Discord gateway event"]) --> handler["<b>botge-discord</b><br/>Events handler<br/>logs reply failures"]
 
-    handler -->|slash command| known{{"Known command?"}}
+    handler -->|"slash or message command"| known{{"Known command?"}}
     known -->|"/clear-messages"| openModal["Check caller and bot<br/>Manage Messages, open<br/>confirmation modal"]
     known -->|"/emote-compose,<br/>/emote-shortcuts"| defer["Defer reply"]
     defer --> answer["Resolve names through botge-app;<br/>render or find shortcuts"]
@@ -17,12 +17,24 @@ flowchart LR
     deferChem --> react["Query RDKit sidecar, render<br/>projected pair through botge-app"]
     react -->|reacted| chemReply(["Edit reply: emote + caption;<br/>follow-up reply with 2D PNG"])
     react -->|no reaction / failed| ephemeral
+    known -->|"/quote"| quoteRead["Read the caller's<br/>saved quote by name"]
+    quoteRead --> quotePost(["Post text without pings"])
+    known -->|"/quote-list"| quoteList(["Show private quote browser"])
+    known -->|"Save Quote or<br/>Delete Saved Quote"| quoteTarget["Read the selected<br/>message text"]
+    quoteTarget --> quoteForm(["Open an owner-bound form"])
 
-    handler -->|autocomplete| choices["Rank catalog names, scales, and<br/>compatible reaction pairs (25 choices)"]
+    handler -->|"quote browser button"| quoteButton["Check owner and expiry"]
+    quoteButton -->|navigate or refresh| quoteList
+    quoteButton -->|rename or delete| quoteForm
+
+    handler -->|autocomplete| choices["Match the caller's quote names<br/>or rank emote options (up to 25)"]
     choices --> respond(["Return choices"])
 
-    handler -->|modal submit| confirm["Verify confirmation,<br/>delete unpinned messages"]
+    handler -->|modal submit| modal{{"Modal kind?"}}
+    modal -->|clear messages| confirm["Verify confirmation,<br/>delete unpinned messages"]
     confirm --> report(["Report deleted count"])
+    modal -->|quote form| quoteMutation["Check owner and expiry;<br/>apply the saved quote change"]
+    quoteMutation --> quoteResult(["Reply privately"])
 
     handler -->|"message (+prefix opt-in)"| filter{{"Human regular message<br/>starting with +name?"}}
     filter -->|yes| prefix["Parse names and optional :scale,<br/>render through botge-app"]
@@ -37,9 +49,9 @@ flowchart LR
     classDef base fill:#161b24,stroke:#7d8ba3,color:#e9edf4,stroke-width:2px,rx:10,ry:10
     classDef gate fill:#1b212c,stroke:#f0b54a,color:#fff5e3,stroke-width:2px,rx:10,ry:10
     classDef deny fill:#2a1720,stroke:#ff7a90,color:#ffeef1,stroke-width:2px,rx:10,ry:10
-    class event,edit,respond,report,replyMsg,caption,chemReply,ephemeral entry
+    class event,edit,respond,report,replyMsg,caption,chemReply,ephemeral,quotePost,quoteList,quoteForm,quoteResult entry
     class handler core
-    class known,filter gate
-    class defer,deferQuantum,deferChem,openModal,confirm,choices base
+    class known,filter,modal gate
+    class defer,deferQuantum,deferChem,openModal,confirm,choices,quoteRead,quoteTarget,quoteButton,quoteMutation base
     class answer,prefix,sample,react media
     class ignore deny

@@ -23,6 +23,8 @@ use redb::{BackendError, StorageBackend, backends::InMemoryBackend};
 use super::super::*;
 #[cfg(not(test))]
 use super::super::{Database, GuildEmotes, NonZeroU64, Result, Store, VoiceSettings};
+#[cfg(test)]
+use botge_domain::quotes::{QuoteName, QuoteText};
 
 #[derive(Debug)]
 struct FaultBackend {
@@ -234,5 +236,61 @@ fn propagates_initialization_failures_without_publishing_a_partial_store() -> Re
     drop(reopened);
   }
   assert!(reopen_failures > 0);
+  Ok(())
+}
+
+#[test]
+fn quotes_propagate_backend_failures_during_reads_and_transactions() -> Result<()> {
+  let owner = NonZeroU64::MIN;
+  let old_name: QuoteName = "Saved".parse()?;
+  let new_name: QuoteName = "Next".parse()?;
+  let text: QuoteText = "saved text".parse()?;
+  let new_text: QuoteText = "next text".parse()?;
+  for operation in 0..7 {
+    let mut failures = 0;
+    for cutoff in 0..32 {
+      let (store, remaining) = fixture()?;
+      store.save_quote(owner, &old_name, &text)?;
+      for index in 0..6 {
+        let name = format!("Quote {index}").parse()?;
+        let padding = "x".repeat(1600);
+        let text = format!("{padding}{index}").parse()?;
+        store.save_quote(owner, &name, &text)?;
+      }
+      let saved = store
+        .quote(owner, &old_name)?
+        .ok_or_else(|| anyhow::anyhow!("missing fixture quote"))?;
+      remaining.store(cutoff, Ordering::SeqCst);
+      let result = match operation {
+        0 => store.quote(owner, &old_name).map(drop),
+        1 => store.quote_with_text(owner, &text).map(drop),
+        2 => store.quotes(owner).map(drop),
+        3 => store.save_quote(owner, &new_name, &new_text),
+        4 => store.rename_quote(owner, &saved.version, &new_name),
+        5 => store.delete_quote(owner, &saved.version),
+        6 => store
+          .0
+          .begin_read()
+          .map_err(Into::into)
+          .and_then(|read| quotes::verify(&read)),
+        _ => anyhow::bail!("unexpected quote operation"),
+      };
+      if result.is_err() {
+        failures += 1;
+        // Earlier failed writes can make both transaction entry points reject new work.
+        drop(store.quote(owner, &old_name));
+        drop(store.quote_with_text(owner, &text));
+        drop(store.quotes(owner));
+        drop(store.save_quote(owner, &new_name, &new_text));
+        drop(store.rename_quote(owner, &saved.version, &new_name));
+        drop(store.delete_quote(owner, &saved.version));
+      }
+      remaining.store(-1, Ordering::SeqCst);
+    }
+    assert!(
+      failures > 0,
+      "quote operation {operation} never reported a backend failure"
+    );
+  }
   Ok(())
 }

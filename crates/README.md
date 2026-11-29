@@ -23,13 +23,15 @@ botge-quantum-certificate — proof tooling; tests against botge-quantum (dev-de
 - **Domain:** shared records, canonical IDs, settings validation, matching and catalog precedence.
   It has no database, HTTP framework, Discord SDK or network client dependency.
 - **Storage:** redb schema and transactions. Its public operations are synchronous; the application
-  runs them on blocking workers. Adapters do not depend on storage.
+  runs them on blocking workers. Storage owns quote keys and atomic saves, renames and deletes.
+  Adapters do not depend on storage.
 - **Emotes:** provider transport, immutable feed snapshots, event invalidation, bounded media
   downloads and FFmpeg rendering. It receives guild state from the application and never reads a
   database.
 - **Application:** resolves current authorization, validates operations, coordinates provider and
-  saved state, and owns composition admission. Writes commit before voice notification. Its error
-  categories are independent of HTTP; adapters choose response status and formatting.
+  saved state, and owns composition admission. It also owns expiring quote controls and checks their
+  owner. Writes commit before voice notification. Its error categories are independent of HTTP;
+  adapters choose response status and formatting.
 - **Discord:** gateway events, commands, Discord OAuth and permission lookups. It implements the
   application's `GuildAccess` capability. Composition runs through application operations.
 - **Activity:** proxy signatures, bounded HTTP admission, request decoding and response mapping.
