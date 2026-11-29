@@ -6,7 +6,6 @@ Authors: Mrewy
 module
 
 public import BotgeLean.Qubit
-public import Mathlib.NumberTheory.Real.GoldenRatio
 import Mathlib.Algebra.BigOperators.Field
 import Mathlib.Algebra.Order.Ring.Star
 import Mathlib.Algebra.Order.Star.Int
@@ -18,12 +17,12 @@ import Mathlib.Tactic.Polynomial.Basic
 import Mathlib.Tactic.ReduceModChar
 
 /-!
-# The bipartite Ising-`Rx` circuit (Definition 3.1 and Proposition 3.2)
+# The bipartite Ising-`Rx` circuit (Definition 2.1 and Proposition 2.2)
 
 The circuit acts on the qubits `Fin n_b ⊕ Fin n_o`: a Hadamard layer, the diagonal position
 coupling `e^{-i V_L}`, and a uniform `Rx(φ)` readout layer (`φ = -π/4` in Botge). This file
 defines the general Ising phase state for any symmetric coupling, specializes it to Botge's
-couplings `θ_{bo,j,l}`, and proves Proposition 3.2 (`prop:compile`):
+couplings `θ_{bo,j,l}`, and proves Proposition 2.2 (`prop:compile`):
 
 * the centered position expansion (`eq:pauli-x`) and the coupling factorization (`eq:rzz-pos`);
 * `e^{-i V_L}` is exactly a product of pairwise-commuting `Rzz` gates, in any order, with zero
@@ -118,31 +117,42 @@ end Ising
 
 section Botge
 
-/-- Depth-scaled coupling `u_L = φ⁻¹ √L` with Mathlib's golden ratio `φ`. -/
-noncomputable def uL (L : ℕ) : ℝ := Real.goldenRatio⁻¹ * Real.sqrt L
+/-- Scheduled coupling strength `u_L = (L + 3) π / 19`. -/
+noncomputable def uL (L : ℕ) : ℝ := ((L : ℝ) + 3) * Real.pi / 19
 
-/-- Explicit radical form `φ⁻¹ = (√5 - 1) / 2`. -/
-theorem goldenRatio_inv_eq : Real.goldenRatio⁻¹ = (Real.sqrt 5 - 1) / 2 := by
-  rw [Real.inv_goldenRatio]
-  ring
+/-- The coupling schedule is strictly increasing. -/
+theorem uL_strictMono : StrictMono uL := by
+  intro L L' h
+  exact div_lt_div_of_pos_right
+    (mul_lt_mul_of_pos_right (add_lt_add_left (Nat.cast_lt.mpr h) 3) Real.pi_pos) (by norm_num)
 
-/-- Bipartite position-coupling angle `θ_{bo,j,l} = -u_L 2^j 2^l / max(N_b, N_o)`. -/
-noncomputable def theta (nb no L : ℕ) (j : Fin nb) (l : Fin no) : ℝ :=
-  -(uL L * 2 ^ (j : ℕ) * 2 ^ (l : ℕ) / 2 ^ max nb no)
+/-- The six scheduled couplings lie strictly between zero and π/2. -/
+theorem uL_bounds (L : ℕ) (hL1 : 1 ≤ L) (hL6 : L ≤ 6) :
+    0 < uL L ∧ uL L < Real.pi / 2 := by
+  have h1 : 0 < uL 1 := by unfold uL; positivity
+  refine ⟨h1.trans_le (uL_strictMono.monotone hL1), ?_⟩
+  have h := uL_strictMono.monotone hL6
+  norm_num [uL] at h ⊢
+  linarith [Real.pi_pos]
+
+/-- Bipartite position-coupling angle `θ_{bo,j,l} = -u 2^j 2^l / max(N_b, N_o)`. -/
+noncomputable def theta (nb no : ℕ) (u : ℝ) (j : Fin nb) (l : Fin no) : ℝ :=
+  -(u * 2 ^ (j : ℕ) * 2 ^ (l : ℕ) / 2 ^ max nb no)
 
 /-- Botge's coupling matrix on `Fin n_b ⊕ Fin n_o`: `θ_{bo,j,l}` across registers, `0` within. -/
-noncomputable def coupling (nb no L : ℕ) : Fin nb ⊕ Fin no → Fin nb ⊕ Fin no → ℝ
-  | .inl j, .inr l => theta nb no L j l
-  | .inr l, .inl j => theta nb no L j l
+noncomputable def coupling (nb no : ℕ) (u : ℝ) : Fin nb ⊕ Fin no → Fin nb ⊕ Fin no → ℝ
+  | .inl j, .inr l => theta nb no u j l
+  | .inr l, .inl j => theta nb no u j l
   | _, _ => 0
 
 /-- Botge's coupling matrix is symmetric. -/
-theorem coupling_symm (nb no L : ℕ) (p q : Fin nb ⊕ Fin no) :
-    coupling nb no L p q = coupling nb no L q p := by
+theorem coupling_symm (nb no : ℕ) (u : ℝ) (p q : Fin nb ⊕ Fin no) :
+    coupling nb no u p q = coupling nb no u q p := by
   rcases p with j | l <;> rcases q with j' | l' <;> rfl
 
 /-- Botge's coupling matrix has zero diagonal. -/
-@[simp] theorem coupling_self (nb no L : ℕ) (p : Fin nb ⊕ Fin no) : coupling nb no L p p = 0 := by
+@[simp] theorem coupling_self (nb no : ℕ) (u : ℝ) (p : Fin nb ⊕ Fin no) :
+    coupling nb no u p p = 0 := by
   rcases p with j | l <;> rfl
 
 /-- `max(N_b, N_o) = 2 ^ max(n_b, n_o)`. -/
@@ -150,14 +160,14 @@ theorem max_two_pow (nb no : ℕ) : max ((2 : ℝ) ^ nb) (2 ^ no) = 2 ^ max nb n
   (Monotone.map_max (pow_right_mono₀ (by norm_num : (1 : ℝ) ≤ 2))).symm
 
 /-- The coupling energy is `V_L = ½ ∑_{j,l} θ_{bo,j,l} Z_{b,j} Z_{o,l}`. -/
-theorem energy_coupling (nb no L : ℕ) (x : Fin nb ⊕ Fin no → Fin 2) :
-    energy (coupling nb no L) x =
-      (1 / 2) * ∑ j, ∑ l, theta nb no L j l * spin (x (.inl j)) * spin (x (.inr l)) := by
+theorem energy_coupling (nb no : ℕ) (u : ℝ) (x : Fin nb ⊕ Fin no → Fin 2) :
+    energy (coupling nb no u) x =
+      (1 / 2) * ∑ j, ∑ l, theta nb no u j l * spin (x (.inl j)) * spin (x (.inr l)) := by
   simp only [energy, Fintype.sum_sum_type, coupling, zero_mul, Finset.sum_const_zero, add_zero,
     zero_add]
-  rw [Finset.sum_comm (f := fun l j ↦ theta nb no L j l * spin (x (.inr l)) * spin (x (.inl j)))]
-  have : ∀ j l, theta nb no L j l * spin (x (.inr l)) * spin (x (.inl j)) =
-      theta nb no L j l * spin (x (.inl j)) * spin (x (.inr l)) := fun _ _ ↦ by ring
+  rw [Finset.sum_comm (f := fun l j ↦ theta nb no u j l * spin (x (.inr l)) * spin (x (.inl j)))]
+  have : ∀ j l, theta nb no u j l * spin (x (.inr l)) * spin (x (.inl j)) =
+      theta nb no u j l * spin (x (.inl j)) * spin (x (.inr l)) := fun _ _ ↦ by ring
   simp only [this]
   ring
 
@@ -169,9 +179,9 @@ private theorem sum_two_pow_real : ∀ n : ℕ, ∑ j : Fin n, (2 : ℝ) ^ (j : 
       rw [sum_two_pow_real n, pow_succ]
       ring
 
-/-- Proposition 3.2 (`eq:pauli-x`): the centered position `x - (N - 1)/2` of an `n`-qubit basis
+/-- Proposition 2.2 (`eq:pauli-x`): the centered position `x - (N - 1)/2` of an `n`-qubit basis
 state equals `-½ ∑_j 2^j Z_j`. -/
-theorem prop_3_2_pauli_x {n : ℕ} (x : Fin n → Fin 2) :
+theorem prop_2_2_pauli_x {n : ℕ} (x : Fin n → Fin 2) :
     ((finFunctionFinEquiv x : ℕ) : ℝ) - ((2 : ℝ) ^ n - 1) / 2 =
       -(1 / 2 : ℝ) * ∑ j : Fin n, (2 : ℝ) ^ (j : ℕ) * spin (x j) := by
   rw [← sum_two_pow_real n, finFunctionFinEquiv_apply]
@@ -181,48 +191,44 @@ theorem prop_3_2_pauli_x {n : ℕ} (x : Fin n → Fin 2) :
   rw [spin_eq_one_sub]
   ring
 
-/-- Proposition 3.2 (`eq:pos-ham`, `eq:rzz-pos`): `V_L = -(2 u_L / max(N_b, N_o)) x̃_b x̃_o`, the
+/-- Proposition 2.2 (`eq:pos-ham`, `eq:rzz-pos`): `V_L = -(2 u / max(N_b, N_o)) x̃_b x̃_o`, the
 product of the centered positions. -/
-theorem prop_3_2_coupling (nb no L : ℕ) (x : Fin nb ⊕ Fin no → Fin 2) :
-    energy (coupling nb no L) x =
-      -(2 * uL L / max ((2 : ℝ) ^ nb) (2 ^ no)) *
+theorem prop_2_2_coupling (nb no : ℕ) (u : ℝ) (x : Fin nb ⊕ Fin no → Fin 2) :
+    energy (coupling nb no u) x =
+      -(2 * u / max ((2 : ℝ) ^ nb) (2 ^ no)) *
         (((finFunctionFinEquiv (x ∘ .inl) : ℕ) : ℝ) - ((2 : ℝ) ^ nb - 1) / 2) *
         (((finFunctionFinEquiv (x ∘ .inr) : ℕ) : ℝ) - ((2 : ℝ) ^ no - 1) / 2) := by
-  rw [prop_3_2_pauli_x, prop_3_2_pauli_x, energy_coupling, max_two_pow]
+  rw [prop_2_2_pauli_x, prop_2_2_pauli_x, energy_coupling, max_two_pow]
   simp only [Function.comp_apply, theta, Finset.mul_sum, Finset.sum_mul]
   conv_rhs => rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun j _ ↦ Finset.sum_congr rfl fun l _ ↦ ?_
   ring
 
-/-- Proposition 3.2 (`eq:rzz-pos`): every coupling angle is strictly negative. -/
-theorem prop_3_2_theta_neg (nb no L : ℕ) (hL : 1 ≤ L) (j : Fin nb) (l : Fin no) :
-    theta nb no L j l < 0 := by
-  have hphi : 0 < Real.goldenRatio⁻¹ := inv_pos.mpr Real.goldenRatio_pos
-  have hsqrt : 0 < Real.sqrt L := Real.sqrt_pos.mpr (by exact_mod_cast hL)
-  have : 0 < uL L * 2 ^ (j : ℕ) * 2 ^ (l : ℕ) / 2 ^ max nb no := by
-    unfold uL
-    positivity
-  simpa [theta] using this
+/-- Proposition 2.2 (`eq:rzz-pos`): every coupling angle is strictly negative. -/
+theorem prop_2_2_theta_neg (nb no : ℕ) (u : ℝ) (hu : 0 < u) (j : Fin nb) (l : Fin no) :
+    theta nb no u j l < 0 := by
+  unfold theta
+  exact neg_neg_of_pos (by positivity)
 
 /-- The `Rzz_{b_j, o_l}(θ) = exp(-i θ Z_{b,j} Z_{o,l} / 2)` gate as a diagonal matrix. -/
-noncomputable def rzz (nb no L : ℕ) (p : Fin nb × Fin no) :
+noncomputable def rzz (nb no : ℕ) (u : ℝ) (p : Fin nb × Fin no) :
     Matrix (Fin nb ⊕ Fin no → Fin 2) (Fin nb ⊕ Fin no → Fin 2) ℂ :=
   diagonal fun x ↦
-    exp (-((theta nb no L p.1 p.2 / 2 * spin (x (.inl p.1)) * spin (x (.inr p.2)) : ℝ) : ℂ) * I)
+    exp (-((theta nb no u p.1 p.2 / 2 * spin (x (.inl p.1)) * spin (x (.inr p.2)) : ℝ) : ℂ) * I)
 
-/-- Proposition 3.2: the `Rzz` gates pairwise commute. -/
-theorem prop_3_2_rzz_commute (nb no L : ℕ) (p q : Fin nb × Fin no) :
-    Commute (rzz nb no L p) (rzz nb no L q) := by
+/-- Proposition 2.2: the `Rzz` gates pairwise commute. -/
+theorem prop_2_2_rzz_commute (nb no : ℕ) (u : ℝ) (p q : Fin nb × Fin no) :
+    Commute (rzz nb no u p) (rzz nb no u q) := by
   simp only [rzz, Commute, SemiconjBy, diagonal_mul_diagonal, mul_comm]
 
-/-- Proposition 3.2 (`prop:compile`): in any order, the product of the `n_b n_o` `Rzz` gates is
+/-- Proposition 2.2 (`prop:compile`): in any order, the product of the `n_b n_o` `Rzz` gates is
 exactly `e^{-i V_L}`, with zero global phase. -/
-theorem prop_3_2_rzz_factorization (nb no L : ℕ) (gates : List (Fin nb × Fin no))
+theorem prop_2_2_rzz_factorization (nb no : ℕ) (u : ℝ) (gates : List (Fin nb × Fin no))
     (hperm : gates.Perm Finset.univ.toList) :
-    (gates.map (rzz nb no L)).prod = isingDiag (coupling nb no L) := by
+    (gates.map (rzz nb no u)).prod = isingDiag (coupling nb no u) := by
   let f : Fin nb × Fin no → (Fin nb ⊕ Fin no → Fin 2) → ℂ := fun p x ↦
-    exp (-((theta nb no L p.1 p.2 / 2 * spin (x (.inl p.1)) * spin (x (.inr p.2)) : ℝ) : ℂ) * I)
-  have hmap : gates.map (rzz nb no L) = (gates.map f).map (diagonalRingHom _ ℂ) := by
+    exp (-((theta nb no u p.1 p.2 / 2 * spin (x (.inl p.1)) * spin (x (.inr p.2)) : ℝ) : ℂ) * I)
+  have hmap : gates.map (rzz nb no u) = (gates.map f).map (diagonalRingHom _ ℂ) := by
     simp [List.map_map, rzz, f, Function.comp_def]
   rw [hmap, ← map_list_prod, (hperm.map f).prod_eq, Finset.prod_map_toList, isingDiag]
   change diagonal _ = diagonal _
@@ -259,8 +265,8 @@ private theorem rotation_eq (α : ℝ) :
       Matrix.empty_val', Matrix.cons_val_fin_one, Fin.zero_eta, Fin.mk_one, Fin.isValue] <;>
     simp only [h2, hcos, hsin] <;> field_simp <;> ring_nf <;> simp only [h22, Complex.I_sq] <;> ring
 
-/-- Proposition 3.2 (`eq:rx-gate`): `Rx(-π/4) = e^{iπ/8} H T† H`. -/
-theorem prop_3_2_rx_gate : rx (-(Real.pi / 4)) =
+/-- Proposition 2.2 (`eq:rx-gate`): `Rx(-π/4) = e^{iπ/8} H T† H`. -/
+theorem prop_2_2_rx_gate : rx (-(Real.pi / 4)) =
     exp (↑(Real.pi / 8) * I) • (hadamard * tDagger * hadamard) := by
   have hrx : rx (-(Real.pi / 4)) = !![(Real.cos (Real.pi / 8) : ℂ), I * Real.sin (Real.pi / 8);
       I * Real.sin (Real.pi / 8), (Real.cos (Real.pi / 8) : ℂ)] := by
@@ -271,34 +277,56 @@ theorem prop_3_2_rx_gate : rx (-(Real.pi / 4)) =
     rw [tDagger, show 2 * (Real.pi / 8) = Real.pi / 4 by ring]
   rw [hrx, ht, rotation_eq]
 
-/-- Proposition 3.2 (`prop:compile`): on the admissible domain the circuit uses
-`n_b n_o + 2 (n_b + n_o) ≤ 96` elementary gates. -/
-theorem prop_3_2_gate_count (nb no : ℕ) (h : nb + no ≤ 16) : nb * no + 2 * (nb + no) ≤ 96 := by
-  have hprod : nb * no ≤ 64 := by nlinarith [sq_nonneg ((nb : ℤ) - no)]
-  omega
+/-- The gate count is at most 95 on the planner widths. -/
+theorem prop_2_2_gate_count (nb no : ℕ) (hb : nb ≤ 10) (ho : no ≤ 7)
+    (hs : nb + no ≤ 16) : nb * no + 2 * (nb + no) ≤ 95 := by
+  by_cases h : no ≤ 6
+  · have hp : nb * no ≤ 10 * 6 := Nat.mul_le_mul hb h
+    omega
+  · have h7 : no = 7 := by omega
+    subst no
+    omega
 
-/-- Numerical enclosures `0 < u_L < π / 2`, `0.618 < u_1`, and `u_6 < 1.514` for `L ∈ 1..6`. -/
-theorem uL_bounds (L : ℕ) (hL1 : 1 ≤ L) (hL6 : L ≤ 6) :
-    0 < uL L ∧ uL L < Real.pi / 2 ∧ (618 / 1000 : ℝ) < uL 1 ∧ uL 6 < (1514 / 1000 : ℝ) := by
-  have hs5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-  have hs6 : Real.sqrt 6 ^ 2 = 6 := Real.sq_sqrt (by norm_num)
-  have h5 : 0 ≤ Real.sqrt 5 := Real.sqrt_nonneg 5
-  have h6 : 0 ≤ Real.sqrt 6 := Real.sqrt_nonneg 6
-  have hphi_gt : (618 / 1000 : ℝ) < Real.goldenRatio⁻¹ := by
-    rw [goldenRatio_inv_eq]
-    nlinarith
-  have hphi_lt : Real.goldenRatio⁻¹ < (61804 / 100000 : ℝ) := by
-    rw [goldenRatio_inv_eq]
-    nlinarith
-  have hu6 : uL 6 < (1514 / 1000 : ℝ) := by
-    simp only [uL, Nat.cast_ofNat]
-    nlinarith
-  have hle : uL L ≤ uL 6 := by
-    unfold uL
-    exact mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt (by exact_mod_cast hL6)) (by linarith)
-  have hpos : 0 < uL L := mul_pos (by linarith) (Real.sqrt_pos.mpr (by exact_mod_cast hL1))
-  refine ⟨hpos, ?_, by simpa [uL] using hphi_gt, hu6⟩
-  linarith [Real.pi_gt_d2]
+/-- The gate-count bound is attained at planner widths (9, 7). -/
+theorem prop_2_2_gate_count_sharp : 9 + 7 ≤ 16 ∧ 9 * 7 + 2 * (9 + 7) = 95 := by
+  decide
+
+/-- Proposition 2.2: with `m = max(n_b, n_o)`, the layer `(j + ℓ) mod m` meets each qubit at
+most once, so the commuting coupling gates fit in `m` layers. -/
+theorem prop_2_2_layering (nb no : ℕ) (hm : 0 < max nb no) :
+    let layer : Fin nb × Fin no → Fin (max nb no) :=
+      fun p ↦ ⟨((p.1 : ℕ) + p.2) % max nb no, Nat.mod_lt _ hm⟩
+    (∀ j, Function.Injective fun l : Fin no ↦ layer (j, l)) ∧
+      ∀ l, Function.Injective fun j : Fin nb ↦ layer (j, l) := by
+  intro layer
+  have hb (j : Fin nb) : (j : ℕ) < max nb no := j.isLt.trans_le (le_max_left _ _)
+  have ho (l : Fin no) : (l : ℕ) < max nb no := l.isLt.trans_le (le_max_right _ _)
+  refine ⟨fun j l₁ l₂ h ↦ ?_, fun l j₁ j₂ h ↦ ?_⟩
+  · have h' : ((j : ℕ) + l₁) % max nb no = ((j : ℕ) + l₂) % max nb no := congrArg Fin.val h
+    have hc := Nat.ModEq.add_left_cancel' (j : ℕ) h'
+    unfold Nat.ModEq at hc
+    rw [Nat.mod_eq_of_lt (ho l₁), Nat.mod_eq_of_lt (ho l₂)] at hc
+    exact Fin.ext hc
+  · have h' : ((j₁ : ℕ) + l) % max nb no = ((j₂ : ℕ) + l) % max nb no := congrArg Fin.val h
+    have hc := Nat.ModEq.add_right_cancel' (l : ℕ) h'
+    unfold Nat.ModEq at hc
+    rw [Nat.mod_eq_of_lt (hb j₁), Nat.mod_eq_of_lt (hb j₂)] at hc
+    exact Fin.ext hc
+
+/-- Proposition 2.2: no layering of the coupling gates in which each layer meets every qubit at
+most once uses fewer than `max(n_b, n_o)` layers. -/
+theorem prop_2_2_layering_optimal (nb no k : ℕ) (layer : Fin nb × Fin no → Fin k)
+    (hrow : ∀ j, Function.Injective fun l : Fin no ↦ layer (j, l))
+    (hcol : ∀ l, Function.Injective fun j : Fin nb ↦ layer (j, l)) (hb : 0 < nb)
+    (ho : 0 < no) :
+    max nb no ≤ k :=
+  max_le (by simpa using Fintype.card_le_of_injective _ (hcol ⟨0, ho⟩))
+    (by simpa using Fintype.card_le_of_injective _ (hrow ⟨0, hb⟩))
+
+/-- Proposition 4.1: on the planner widths the circuit depth `max(n_b, n_o) + 2` is at most `12`.
+-/
+theorem prop_4_1_depth_le (nb no : ℕ) (hb : nb ≤ 10) (ho : no ≤ 7) : max nb no + 2 ≤ 12 := by
+  omega
 
 end Botge
 
@@ -327,9 +355,9 @@ theorem psi_relabel (e : ι' ≃ ι) (φ : ℝ) (J : ι → ι → ℝ) (y : ι 
   · rw [isingState, isingState, Fintype.card_congr e, ← energy_relabel e J, hx]
 
 /-- Exchanging the registers reads Botge's coupling through `Equiv.sumComm`. -/
-theorem coupling_swap (nb no L : ℕ) (p q : Fin no ⊕ Fin nb) :
-    coupling no nb L p q =
-      coupling nb no L (Equiv.sumComm _ _ p) (Equiv.sumComm _ _ q) := by
+theorem coupling_swap (nb no : ℕ) (u : ℝ) (p q : Fin no ⊕ Fin nb) :
+    coupling no nb u p q =
+      coupling nb no u (Equiv.sumComm _ _ p) (Equiv.sumComm _ _ q) := by
   rcases p with l | j <;> rcases q with l' | j' <;>
     simp only [coupling, theta, Equiv.sumComm_apply, Sum.swap_inl, Sum.swap_inr, max_comm] <;>
     ring

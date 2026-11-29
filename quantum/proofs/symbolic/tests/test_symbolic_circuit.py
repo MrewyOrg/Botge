@@ -1,4 +1,4 @@
-"""Check the Proposition 3.2 gate expansions."""
+"""Check the Proposition 2.2 gate expansions."""
 
 import contextlib
 import io
@@ -15,4 +15,4 @@ class CircuitTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as stdout:
             verify_pauli_expansion()
             verify_coupling()
-        self.assertEqual(stdout.getvalue(), 'Proposition 3.2 (SymPy): passed\n')
+        self.assertEqual(stdout.getvalue(), 'Proposition 2.2 (SymPy): passed\n')

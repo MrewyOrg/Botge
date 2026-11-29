@@ -1,8 +1,28 @@
-"""Corollary 4.4: the exact `2 x 2` state, its Born law, spectrum and printed values."""
+"""Corollary 3.2: one qubit against a register and the `2 x 2` special case."""
 
 import itertools
 
-from symbolic_support import DIGITS, Dynamic, is_zero, pauli, require, sp
+from symbolic_support import (
+    SCHEDULE_LEVELS,
+    Dynamic,
+    binary_entropy,
+    coupling_scale,
+    is_zero,
+    pauli,
+    require,
+    sp,
+    verify_decimal,
+)
+
+
+def verify_one_qubit_spectrum() -> None:
+    """Check the smaller reduction has eigenvalues `(1 ± D_M(t))/2`."""
+    kernel = sp.Symbol('D', positive=True)
+    reduced = sp.Matrix([[1, kernel], [kernel, 1]]) / 2
+    require(set(reduced.eigenvals()) == {(1 + kernel) / 2, (1 - kernel) / 2}, 'one-qubit spectrum')
+    p = sp.Symbol('p', positive=True)
+    slope = sp.diff(binary_entropy(p), p)
+    require(is_zero(slope - sp.log((1 - p) / p) / sp.log(2)), 'binary entropy slope')
 
 
 def verify_two_by_two_closed_form() -> None:
@@ -48,26 +68,19 @@ def verify_two_by_two_closed_form() -> None:
         require(sp.simplify(eigen) == sp.zeros(2, 1), 'rho_B eigenpair')
 
 
-def theta(depth: int) -> Dynamic:
-    """`ϑ_L = u_L / 2 = φ⁻¹ √L / 2` for the `(1, 1)` register."""
-    return (sp.sqrt(5) - 1) / 2 * sp.sqrt(depth) / 2
+def theta(level: int) -> Dynamic:
+    """`ϑ_L = u_L / 2` for the `(1, 1)` register."""
+    return coupling_scale(level) / 2
 
 
 def printed_values() -> tuple[tuple[Dynamic, str], ...]:
-    """Pair each value Corollary 4.4 prints with its exact `sin ϑ_L`, `S(rho_B)` or `I(B; O)`.
-
-    `sin ϑ_L ∈ [0.304, 0.687]` prints the `L = 1` and `L = 6` endpoints to three decimals.
-    """
-
-    def binary_entropy(p: Dynamic) -> Dynamic:
-        return -p * sp.log(p, 2) - (1 - p) * sp.log(1 - p, 2)
-
+    """Pair each value Corollary 3.2 prints with its exact `sin ϑ_L`, `S(rho_B)` or `I(B; O)`."""
     return (
-        (sp.sin(theta(1)), '0.304'),
-        (binary_entropy((1 + sp.cos(theta(3))) / 2), '0.3656'),
-        (1 - binary_entropy((1 + sp.sin(theta(3))) / 2), '0.1968'),
-        (sp.sin(theta(6)), '0.687'),
-        (1 - binary_entropy((1 + sp.sin(theta(6))) / 2), '0.3738'),
+        (sp.sin(theta(1)), '0.32469947'),
+        (binary_entropy((1 + sp.cos(theta(3))) / 2), '0.32848854'),
+        (1 - binary_entropy((1 + sp.sin(theta(3))) / 2), '0.17021128'),
+        (sp.sin(theta(6)), '0.67728157'),
+        (1 - binary_entropy((1 + sp.sin(theta(6))) / 2), '0.36244867'),
     )
 
 
@@ -76,12 +89,11 @@ def verify_two_by_two_numbers(
 ) -> None:
     """Check that each printed value is its 50-digit evaluation rounded to the printed digits.
 
-    Also check that `sin ϑ_L` increases strictly with the depth, as Corollary 4.4 states.
+    The ordered angles lie in the interval where sine increases strictly.
     """
     for expression, printed in checks or printed_values():
-        half_unit = sp.Rational(1, 2 * 10 ** len(printed.partition('.')[2]))
-        error = abs(expression - sp.Rational(printed)).evalf(DIGITS)
-        require(error < half_unit, f'Corollary 4.4 value {expression.evalf(8)} is not {printed}')
-    sines = [sp.sin(theta(depth)).evalf(DIGITS) for depth in range(1, 7)]
-    require(all(a < b for a, b in itertools.pairwise(sines)), 'sin ϑ_L not increasing')
-    print('Corollary 4.4 (SymPy): passed')
+        verify_decimal(expression, printed, 'Corollary 3.2')
+    angles = [theta(level) for level in SCHEDULE_LEVELS]
+    require(angles[0] > 0 and angles[-1] < sp.pi / 2, 'ϑ_L outside the increasing sine interval')
+    require(all(a < b for a, b in itertools.pairwise(angles)), 'ϑ_L not increasing')
+    print('Corollary 3.2 (SymPy): passed')

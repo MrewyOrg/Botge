@@ -40,21 +40,24 @@ class TexConstantTests(unittest.TestCase):
 
     def test_printed_requires_the_whole_enclosure_to_round(self) -> None:
         """An enclosure passes only when every real in it rounds to the printed decimal."""
-        tex.printed(tex.iv.mpf(['0.61801', '0.61804']), 4, '0.6180', 'u_1')
-        with self.assertRaisesRegex(SystemExit, 'u_1 in .* does not print as 0.6181'):
-            tex.printed(tex.iv.mpf('0.61803'), 4, '0.6181', 'u_1')
-        with self.assertRaisesRegex(SystemExit, 'does not print as 0.6180'):
-            tex.printed(tex.iv.mpf(['0.61794', '0.61801']), 4, '0.6180', 'u_1')
+        tex.printed(tex.iv.mpf(['0.661387927', '0.661387934']), 8, '0.66138793', 'u_1')
+        with self.assertRaisesRegex(SystemExit, 'u_1 in .* does not print as 0.66138794'):
+            tex.printed(tex.coupling_scale(1), 8, '0.66138794', 'u_1')
+        with self.assertRaisesRegex(SystemExit, 'does not print as 0.66138793'):
+            tex.printed(tex.iv.mpf(['0.661387924', '0.661387928']), 8, '0.66138793', 'u_1')
 
     def test_constants_must_still_be_printed(self) -> None:
         """A decimal the script proves fails once the .tex stops printing it as a whole number."""
         text = tex.TEX_PATH.read_text(encoding='utf-8')
         tex.verify_constants(text, tex.min_acceptance(text))
-        for edited in (text.replace('0.3656', '0.3657'), text.replace('0.3656', '0.36561')):
-            with self.assertRaisesRegex(SystemExit, 'no longer prints 0.3656'):
+        for edited in (
+            text.replace('0.32848854', '0.32848855'),
+            text.replace('0.32848854', '0.328488541'),
+        ):
+            with self.assertRaisesRegex(SystemExit, 'no longer prints 0.32848854'):
                 tex.verify_constants(edited, tex.min_acceptance(edited))
-        with self.assertRaisesRegex(SystemExit, 'no longer prints 0.953'):
-            tex.verify_constants(text.replace('0.953', '0.954'), tex.min_acceptance(text))
+        with self.assertRaisesRegex(SystemExit, 'no longer prints 0.9460'):
+            tex.verify_constants(text.replace('0.9460', '0.9461'), tex.min_acceptance(text))
 
     def test_binary_entropy_edges(self) -> None:
         """Certain outcomes carry no entropy and a fair coin carries one bit."""
@@ -112,23 +115,24 @@ TABLE = r"""
 \caption{Metrics.\label{tab:domain-profile}}
   \((n_b, n_o, L)\) & a & b & c & d & e & f \\
   \midrule
-  \((1, 1, 3)\) & \(0.2010\) & \(1.0000\) & \(1.0000\) & \(1.00\) & \(0.1968\)
-    & \(1.22 \times 10^{-1}\) \\
+  \((1, 1, 3)\) & \(0.1734\) & \(1.0000\) & \(1.0000\) & \(1.00\) & \(0.1702\)
+    & \(1.31 \times 10^{-1}\) \\
   \bottomrule
 """
 PROPOSITION = r"""
 \label{prop:certificate}
   Quantity & Value & At \\
-  \( \min p_A \) & \( \approx 0.259488 \) & \( (9, 7, 5) \) \\
-  \( \max \Prob(\tau > 256) \) & \( \le 3.98 \times 10^{-34} \) & \( (9, 7, 5) \) \\
+  \( \min p_A \) & \( \approx 0.260070 \) & \( (9, 7, 6) \) \\
+  \( \max \Prob(\tau > 256) \) &
+    \( = {(1 - \min p_A)}^{256} \approx 3.26 \times 10^{-34} \) & \( (9, 7, 6) \) \\
 \end{proposition}
 """
 CERTIFICATE = """
-check(&|m| m.acceptance, Config::new(9, 7, 5), &|m| m.acceptance.within(0.259_488, 1e-6));
-let bound = 3.98e-34;
+check(&|m| m.acceptance, Config::new(9, 7, 6), &|m| m.acceptance.within(0.260_070, 1e-6));
+let bound = 3.26e-34;
 fn table_one_rows_match_the_simulation() {
   let rows = [
-    (1, 1, 3, 0.2010, 1.0000, 1.0000, 1.00, 0.1968, 1.22e-1),
+    (1, 1, 3, 0.1734, 1.0000, 1.0000, 1.00, 0.1702, 1.31e-1),
   ];
 }
 """
@@ -140,35 +144,35 @@ class CertificateTraceabilityTests(unittest.TestCase):
     def test_numbers_parse_in_both_notations(self) -> None:
         """LaTeX scientific notation and Rust literals with separators read as exact decimals."""
         self.assertEqual(
-            tex.tex_numbers(r'0.2010 and 1.22 \times 10^{-1}'),
+            tex.tex_numbers(r'0.1734 and 1.31 \times 10^{-1}'),
             [
-                tex.Decimal('0.2010'),
-                tex.Decimal('0.122'),
+                tex.Decimal('0.1734'),
+                tex.Decimal('0.131'),
             ],
         )
         self.assertEqual(
-            tex.rust_numbers('within(0.259_488, 1e-6) x1.5 3.98e-34'),
+            tex.rust_numbers('within(0.260_070, 1e-6) x1.5 3.26e-34'),
             [
-                tex.Decimal('0.259488'),
-                tex.Decimal('3.98e-34'),
+                tex.Decimal('0.260070'),
+                tex.Decimal('3.26e-34'),
             ],
         )
 
     def test_matching_certificate_passes(self) -> None:
-        """Equal Table 1 rows and covered Proposition 5.2 values pass, and `min p_A` is read."""
+        """Equal Table 1 rows and covered Proposition 4.3 values pass, and `min p_A` is read."""
         text = TABLE + PROPOSITION
         tex.verify_certificate(text, CERTIFICATE)
-        self.assertEqual(tex.min_acceptance(text), '0.259488')
+        self.assertEqual(tex.min_acceptance(text), '0.260070')
         self.assertEqual(tex.tex_table_one(text), tex.certificate_table_one(CERTIFICATE))
 
     def test_differences_are_reported(self) -> None:
         """A changed row, an unchecked value or an unchecked configuration fails."""
         text = TABLE + PROPOSITION
         for source, message in (
-            (CERTIFICATE.replace('0.1968', '0.1969'), 'certificate Table 1 rows'),
-            (CERTIFICATE.replace('3.98e-34', '3.99e-34'), r'Proposition 5.2 \[Decimal'),
-            (CERTIFICATE.replace('Config::new(9, 7, 5)', 'Config::new(9, 7, 4)'), r'\(9, 7, 5\)'),
-            (CERTIFICATE.replace('let bound = 3.98e-34;', '// 3.98e-34'), r'Proposition 5.2'),
+            (CERTIFICATE.replace('0.1702', '0.1703'), 'certificate Table 1 rows'),
+            (CERTIFICATE.replace('3.26e-34', '3.27e-34'), r'Proposition 4.3 \[Decimal'),
+            (CERTIFICATE.replace('Config::new(9, 7, 6)', 'Config::new(9, 7, 5)'), r'\(9, 7, 6\)'),
+            (CERTIFICATE.replace('let bound = 3.26e-34;', '// 3.26e-34'), r'Proposition 4.3'),
         ):
             with self.subTest(message=message), self.assertRaisesRegex(SystemExit, message):
                 tex.verify_certificate(text, source)
@@ -188,7 +192,7 @@ class CertificateTraceabilityTests(unittest.TestCase):
                 lambda: tex.verify_certificate(
                     TABLE + r'\label{prop:certificate} \end{proposition}', CERTIFICATE
                 ),
-                'Proposition 5.2 has no rows',
+                'Proposition 4.3 has no rows',
             ),
         )
         for call, message in cases:

@@ -11,7 +11,7 @@ import Mathlib.Tactic.Polynomial.Basic
 import Mathlib.Tactic.ReduceModChar
 
 /-!
-# Palindromic symmetry and bitwise correlations (Theorem 4.3 (1)–(2), `thm:bitwise-corr`)
+# Palindromic symmetry and bitwise correlations (Theorem 3.3, `thm:bitwise-corr`)
 
 For any symmetric coupling `J` with zero diagonal, the readout of the Ising phase state through a
 uniform `Rx(φ)` layer is invariant under the global bit flip `X^{⊗ ι}`. Hence the Born law is
@@ -75,52 +75,52 @@ theorem isingState_compl (J : ι → ι → ℝ) (x : ι → Fin 2) :
     isingState J (complEquiv ι x) = isingState J x := by
   rw [isingState, isingState, energy_compl]
 
-/-- Theorem 4.3 (1): `X^{⊗ ι} |ψ⟩ = |ψ⟩` for every readout angle `φ`. -/
-theorem thm_4_3_psi_compl (φ : ℝ) (J : ι → ι → ℝ) (y : ι → Fin 2) :
+/-- Section 3 symmetry: `X^{⊗ ι} |ψ⟩ = |ψ⟩` for every readout angle `φ`. -/
+theorem thm_3_3_psi_compl (φ : ℝ) (J : ι → ι → ℝ) (y : ι → Fin 2) :
     psi φ J (complEquiv ι y) = psi φ J y := by
   rw [psi_apply, psi_apply, ← (complEquiv ι).sum_comp]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   simp only [complEquiv_apply, rx_rev, isingState_compl]
 
-/-- Theorem 4.3 (1): `X^{⊗ ι} |ψ⟩ = |ψ⟩` as a matrix-vector identity. -/
-theorem thm_4_3_psi_pauliX (φ : ℝ) (J : ι → ι → ℝ) :
+/-- Section 3 symmetry: `X^{⊗ ι} |ψ⟩ = |ψ⟩` as a matrix-vector identity. -/
+theorem thm_3_3_psi_pauliX (φ : ℝ) (J : ι → ι → ℝ) :
     Matrix.mulVec (tensor fun _ : ι ↦ pauliX) (psi φ J) = psi φ J := by
   rw [tensor_pauliX_mulVec]
   funext y
-  exact thm_4_3_psi_compl φ J y
+  exact thm_3_3_psi_compl φ J y
 
-/-- Theorem 4.3 (1): joint complement invariance `P(x̄) = P(x)` of the Born law. -/
-theorem thm_4_3_born_compl (φ : ℝ) (J : ι → ι → ℝ) (y : ι → Fin 2) :
+/-- Section 3 symmetry: joint complement invariance `P(x̄) = P(x)` of the Born law. -/
+theorem thm_3_3_born_compl (φ : ℝ) (J : ι → ι → ℝ) (y : ι → Fin 2) :
     born φ J (complEquiv ι y) = born φ J y := by
-  rw [born, born, thm_4_3_psi_compl]
+  rw [born, born, thm_3_3_psi_compl]
 
 /-- Born probabilities are nonnegative. -/
 theorem born_nonneg (φ : ℝ) (J : ι → ι → ℝ) (y : ι → Fin 2) : 0 ≤ born φ J y :=
   Complex.normSq_nonneg _
 
-/-- Theorem 4.3 (1): every odd-weight Pauli-`Z` product has zero expectation. -/
-theorem thm_4_3_odd_moment (φ : ℝ) (J : ι → ι → ℝ) (S : Finset ι) (hS : Odd S.card) :
+/-- Section 3 symmetry: every odd-weight Pauli-`Z` product has zero expectation. -/
+theorem thm_3_3_odd_moment (φ : ℝ) (J : ι → ι → ℝ) (S : Finset ι) (hS : Odd S.card) :
     expect φ J (fun y ↦ ∏ q ∈ S, spin (y q)) = 0 := by
   have hflip : expect φ J (fun y ↦ ∏ q ∈ S, spin (y q)) =
       -expect φ J (fun y ↦ ∏ q ∈ S, spin (y q)) := by
     conv_lhs => rw [expect, ← (complEquiv ι).sum_comp]
-    simp only [thm_4_3_born_compl, complEquiv_apply, spin_rev, Finset.prod_neg, hS.neg_one_pow,
+    simp only [thm_3_3_born_compl, complEquiv_apply, spin_rev, Finset.prod_neg, hS.neg_one_pow,
       expect, neg_one_mul, mul_neg, Finset.sum_neg_distrib]
   linarith
 
-/-- Theorem 4.3 (1): every single bit has zero mean spin. -/
-theorem thm_4_3_mean_spin (φ : ℝ) (J : ι → ι → ℝ) (p : ι) :
+/-- Section 3 symmetry: every single bit has zero mean spin. -/
+theorem thm_3_3_mean_spin (φ : ℝ) (J : ι → ι → ℝ) (p : ι) :
     expect φ J (fun y ↦ spin (y p)) = 0 := by
-  simpa using thm_4_3_odd_moment φ J {p} (by simp)
+  simpa using thm_3_3_odd_moment φ J {p} (by simp)
 
 /-- The probability of an event under the Born law. -/
 noncomputable def prob (φ : ℝ) (J : ι → ι → ℝ) (E : (ι → Fin 2) → Prop) [DecidablePred E] : ℝ :=
   ∑ y with E y, born φ J y
 
-/-- Theorem 4.3 (1): every single bit is uniform, `P(B_j = 0) = 1/2`. -/
-theorem thm_4_3_uniform_bit (φ : ℝ) (J : ι → ι → ℝ) (p : ι) :
+/-- Section 3 symmetry: every single bit is uniform, `P(B_j = 0) = 1/2`. -/
+theorem thm_3_3_uniform_bit (φ : ℝ) (J : ι → ι → ℝ) (p : ι) :
     prob φ J (fun y ↦ y p = 0) = 1 / 2 := by
-  have hmean := thm_4_3_mean_spin φ J p
+  have hmean := thm_3_3_mean_spin φ J p
   have hsum := sum_born φ J
   have hspin : ∀ y : ι → Fin 2, spin (y p) = 2 * (if y p = 0 then 1 else 0) - 1 := by
     intro y
@@ -386,32 +386,6 @@ theorem sum_spin_sin (S : Finset ι) (c : ι → ℝ) :
     ring
   simp only [hsin, mul_div_assoc', mul_sub]
   rw [← Finset.sum_div, Finset.sum_sub_distrib, hpos, hneg]
-
-/-- Lemma 4.2 (4) (`eq:trig-plus-exp`): in `|+⟩^{⊗ |ι|}`, `E[cos(∑ β_q Z_q)] = ∏ cos β_q`
-and `E[sin(∑ β_q Z_q)] = 0`. -/
-theorem lem_4_2_trig_plus_exp (β : ι → ℝ) :
-    ((2 : ℝ) ^ Fintype.card ι)⁻¹ *
-        ∑ x : ι → Fin 2, Real.cos (∑ q, β q * spin (x q)) = ∏ q, Real.cos (β q) ∧
-      ((2 : ℝ) ^ Fintype.card ι)⁻¹ *
-        ∑ x : ι → Fin 2, Real.sin (∑ q, β q * spin (x q)) = 0 := by
-  have hcos_sum : (∑ x : ι → Fin 2, (Real.cos (∑ q, β q * spin (x q)) : ℂ)) =
-      (2 : ℂ) ^ Fintype.card ι * ∏ q, (Real.cos (β q) : ℂ) := by
-    have h := sum_spin_cos (∅ : Finset ι) β
-    simp only [Finset.prod_empty, one_mul, Finset.notMem_empty, decide_false, spinFactor,
-      Bool.false_eq_true, ↓reduceIte, Real.cos_neg] at h
-    rw [h, Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ]
-    ring
-  have hsin_sum : (∑ x : ι → Fin 2, (Real.sin (∑ q, β q * spin (x q)) : ℂ)) = 0 := by
-    have h := sum_spin_sin (∅ : Finset ι) β
-    simp only [Finset.prod_empty, one_mul, Finset.notMem_empty, decide_false, spinFactor,
-      Bool.false_eq_true, ↓reduceIte, Real.cos_neg, sub_self, zero_div] at h
-    exact h
-  constructor <;> apply Complex.ofReal_injective
-  · simp only [Complex.ofReal_mul, Complex.ofReal_inv, Complex.ofReal_pow, Complex.ofReal_ofNat,
-      Complex.ofReal_sum, Complex.ofReal_prod, hcos_sum]
-    field_simp
-  · simp only [Complex.ofReal_mul, Complex.ofReal_inv, Complex.ofReal_pow, Complex.ofReal_ofNat,
-      Complex.ofReal_sum, Complex.ofReal_zero, hsin_sum, mul_zero]
 
 /-- The flip pattern acting on `p` with bit `a` and on `q` with bit `b`. -/
 def flip2 (p q : ι) (a b : Fin 2) : ι → Fin 2 := Function.update (Function.update 0 p a) q b

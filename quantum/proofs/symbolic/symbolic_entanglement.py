@@ -1,6 +1,6 @@
-"""Theorem 4.1: Dirichlet kernel, triangular normalization and the coupling-scale bounds."""
+"""Theorem 3.1: Dirichlet kernel, triangular normalization and the coupling-scale bounds."""
 
-from symbolic_support import DIGITS, is_zero, require, sp
+from symbolic_support import DIGITS, coupling_scale, is_zero, require, sp, verify_decimal
 
 
 def verify_entanglement() -> None:
@@ -18,14 +18,13 @@ def verify_entanglement() -> None:
     triangle = 1 / size + 2 / size**2 * sp.summation(size - distance, (distance, 1, size - 1))
     require(is_zero(triangle - 1), 'triangular normalization fails')
     require(is_zero(sp.sin(scale) / (2 * sp.sin(scale / 2)) - sp.cos(scale / 2)), 'half angle')
-    phi_inverse = (sp.sqrt(5) - 1) / 2
-    first, sixth = phi_inverse, phi_inverse * sp.sqrt(6)
-    require(sp.Rational('0.6180') < first.evalf(DIGITS) < sp.Rational('0.6181'), 'u_1 bound')
-    require(sp.Rational('1.5138') < sixth.evalf(DIGITS) < sp.Rational('1.5139'), 'u_6 bound')
-    require(sixth.evalf(DIGITS) < (sp.pi / 2).evalf(DIGITS), 'u_6 < pi/2')
-    require((sp.sin(sixth) / sixth).evalf(DIGITS) > sp.Rational('0.659'), 'sin(u)/u bound')
-    require(sp.cos(first / 2).evalf(DIGITS) < sp.Rational('0.953'), 'cos bound')
-    print('Theorem 4.1 (SymPy): passed')
+    first, sixth = coupling_scale(1), coupling_scale(6)
+    verify_decimal(first, '0.66138793', 'Definition 2.1 u_1')
+    verify_decimal(sixth, '1.48812284', 'Definition 2.1 u_6')
+    require(sixth < sp.pi / 2 < coupling_scale(7), 'u_6 < π/2 < u_7')
+    require((sp.sin(sixth) / sixth).evalf(DIGITS) > sp.Rational('0.6696'), 'sin(u_6)/u_6 bound')
+    require(sp.cos(first / 2).evalf(DIGITS) < sp.Rational('0.9460'), 'cos(u_1/2) bound')
+    print('Theorem 3.1 (SymPy): passed')
 
 
 def verify_dirichlet_sum() -> None:

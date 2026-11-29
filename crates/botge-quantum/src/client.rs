@@ -11,7 +11,7 @@ use crate::{EntangleRequest, QuantumError, Sample, Secret};
 
 /// Whole-request deadline, including time queued behind the sidecar's sampling lock.
 ///
-/// A 16-qubit shot takes about 12 ms and acceptance exceeds 1/4 (Theorem 5.1), so a draw needs
+/// A 16-qubit shot takes about 12 ms and acceptance exceeds 1/4 (Theorem 4.2), so a draw needs
 /// fewer than four shots on average. The 256-shot budget behind HTTP 503 would take about as long
 /// as this deadline, so that practically impossible case surfaces as a timeout instead.
 const TIMEOUT: Duration = Duration::from_secs(3);

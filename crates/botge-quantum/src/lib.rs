@@ -1,6 +1,6 @@
 //! Rules and the sidecar client behind Botge's `/quantum-emote` command.
 //!
-//! The pure modules follow `quantum/docs/botge-quantum.tex`. [`Budget`] implements Proposition 2.1:
+//! The pure modules follow `quantum/docs/botge-quantum.tex`. [`Budget`] implements Proposition 4.1:
 //! it caps the base and overlay emote pools so that the circuit never exceeds sixteen qubits.
 //! [`Pools`] orders a catalog deterministically and slices those capped prefixes, [`Plan`] turns
 //! them into an [`EntangleRequest`] and checks the measured [`Sample`], and the resulting

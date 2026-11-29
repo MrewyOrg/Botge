@@ -1,4 +1,5 @@
-//! Checks Proposition 2.1: piecewise caps, register widths, half occupancy and the 16-qubit limit.
+//! Checks Proposition 4.1: the budget allocation, register widths, half occupancy and the 16-qubit
+//! limit.
 
 #![expect(
   clippy::missing_errors_doc,

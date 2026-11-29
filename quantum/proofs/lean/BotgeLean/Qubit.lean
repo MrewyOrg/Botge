@@ -201,8 +201,8 @@ theorem hadamard_mem_unitary : hadamard ∈ unitary Mat2 := by
     simp [hadamard, Matrix.mul_apply, Fin.sum_univ_two, Matrix.conjTranspose_apply,
       Complex.conj_ofReal] <;> ring_nf <;> rw [hinv] <;> norm_num
 
-/-- Lemma 4.2 (2) (`eq:heis-rx`): `Rx(α)† Z Rx(α) = cos α Z + sin α Y`. -/
-theorem lem_4_2_heis_rx (α : ℝ) :
+/-- Theorem 3.3 (proof, readout pullback): `Rx(α)† Z Rx(α) = cos α Z + sin α Y`. -/
+theorem thm_3_3_heis_rx (α : ℝ) :
     (rx α)ᴴ * pauliZ * rx α = (Real.cos α : ℂ) • pauliZ + (Real.sin α : ℂ) • pauliY := by
   have hc : Real.cos α = Real.cos (α / 2) ^ 2 - Real.sin (α / 2) ^ 2 := by
     rw [← Real.cos_two_mul', show 2 * (α / 2) = α by ring]
@@ -230,8 +230,8 @@ theorem lem_4_2_heis_rx (α : ℝ) :
     rw [Complex.I_sq]
     ring
 
-/-- Lemma 4.2 (2) (`eq:heis-rx`): `R_X† Z R_X = (Z - Y) / √2` for `R_X = Rx(-π/4)`. -/
-theorem lem_4_2_heis_rx_quarter :
+/-- Theorem 3.3 (proof, readout pullback): `R_X† Z R_X = (Z - Y) / √2` for `R_X = Rx(-π/4)`. -/
+theorem thm_3_3_heis_rx_quarter :
     (rx (-(Real.pi / 4)))ᴴ * pauliZ * rx (-(Real.pi / 4)) =
       ((Real.sqrt 2)⁻¹ : ℂ) • (pauliZ - pauliY) := by
   have hsq : Real.sqrt 2 / 2 = (Real.sqrt 2)⁻¹ := by
@@ -239,7 +239,7 @@ theorem lem_4_2_heis_rx_quarter :
     have hne : Real.sqrt 2 ≠ 0 := by positivity
     field_simp
     linarith
-  rw [lem_4_2_heis_rx, Real.cos_neg, Real.sin_neg, Real.cos_pi_div_four, Real.sin_pi_div_four,
+  rw [thm_3_3_heis_rx, Real.cos_neg, Real.sin_neg, Real.cos_pi_div_four, Real.sin_pi_div_four,
     hsq, Complex.ofReal_neg, Complex.ofReal_inv, neg_smul, ← sub_eq_add_neg, smul_sub]
 
 end

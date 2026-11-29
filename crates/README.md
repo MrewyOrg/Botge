@@ -37,7 +37,7 @@ botge-quantum-certificate — proof tooling; tests against botge-quantum (dev-de
 - **Voice:** Songbird/Discord voice state and reconciliation. It consumes `VoiceSettingsSource`
   rather than importing storage. Tokio notification is the existing notification capability; another
   forwarding-only interface is unnecessary.
-- **Quantum:** the rules behind `/quantum-emote`: the Proposition 2.1 register budget, the
+- **Quantum:** the rules behind `/quantum-emote`: the Proposition 4.1 register budget, the
   deterministic base and overlay pool slice, the request planner and caption, all Miri-checked, plus
   one bounded `reqwest` client for the Q# sidecar (3 s timeout, no retries, no classical fallback).
   It depends only on the domain and has no Discord, Axum or database dependency; the executable

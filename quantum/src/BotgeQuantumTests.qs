@@ -2,12 +2,12 @@ import BotgeQuantum.EntangleStack;
 import Std.Diagnostics.Fact;
 
 // These tests compile under Base, the profile the sidecar uses. Checks that read simulator state
-// (unitarity, the Corollary 4.4 closed form, complement invariance and entanglement) would need
+// (unitarity, the Corollary 3.2 closed form, complement invariance and entanglement) would need
 // `CheckAllZero`, which Base rejects, so quantum/tests/test_circuit.py makes them on the state
 // vector.
 
 /// # Summary
-/// Verifies `EntangleStack` returns `(10, 6)`-qubit registers at every depth.
+/// Verifies `EntangleStack` returns `(10, 6)`-qubit registers at every coupling level.
 @Test()
 operation TestEntangleStackTenSixWidths() : Unit {
     for steps in 1..6 {
@@ -18,7 +18,7 @@ operation TestEntangleStackTenSixWidths() : Unit {
 }
 
 /// # Summary
-/// Verifies `EntangleStack` returns `(9, 7)`-qubit registers at every depth.
+/// Verifies `EntangleStack` returns `(9, 7)`-qubit registers at every coupling level.
 @Test()
 operation TestEntangleStackNineSevenWidths() : Unit {
     for steps in 1..6 {

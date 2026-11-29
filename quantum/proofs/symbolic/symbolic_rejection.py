@@ -1,46 +1,63 @@
-"""Theorem 5.1: rejection-sampling partial sums, their limits and the acceptance floor."""
+"""Theorem 4.2: rejection-sampling partial sums, their limits and the acceptance floor."""
 
-from symbolic_support import is_zero, require, sp, z3
+from symbolic_support import (
+    SCHEDULE_DENOMINATOR,
+    SCHEDULE_LEVELS,
+    SCHEDULE_OFFSET,
+    is_zero,
+    require,
+    sp,
+    z3,
+)
 
 
 def verify_rejection() -> None:
-    """Geometric partial sums, their limits, and the three-case acceptance floor (SymPy, Z3)."""
+    """Check the finite accepted law, its limit and the scheduled acceptance floor."""
     p, mass = sp.symbols('p P', positive=True)
     k = sp.symbols('k', integer=True, nonnegative=True)
-    trials = sp.Symbol('K', integer=True, positive=True)
+    trials = sp.Symbol('K', integer=True, nonnegative=True)
     expected = sp.summation((1 - p) ** k, (k, 0, trials - 1))
     require(is_zero(expected - (1 - (1 - p) ** trials) / p), 'E[tau] partial sum')
-    conditional = mass * sp.summation((1 - p) ** (k - 1), (k, 1, trials))
-    require(is_zero(conditional - mass * (1 - (1 - p) ** trials) / p), 'conditional partial sum')
+    finite_law = (1 - (1 - p) ** trials) * mass / p
+    require(is_zero(mass * expected - finite_law), 'finite accepted law')
+    require(is_zero(finite_law.subs(trials, 0)), 'finite law at K = 0')
     ratio = sp.Symbol('q', positive=True)
     accepted = 1 / (1 + ratio)
     require(sp.limit(expected.subs(p, accepted), trials, sp.oo) == 1 / accepted, 'E[tau] limit')
-    limit = sp.limit(conditional.subs(p, accepted), trials, sp.oo)
+    limit = sp.limit(finite_law.subs(p, accepted), trials, sp.oo)
     require(is_zero(limit - mass / accepted), 'conditional law limit')
-    require(acceptance_floor_holds(), 'Theorem 5.1 floor has a counterexample')
-    print('Theorem 5.1 (SymPy, Z3): passed')
+    verify_phase_distance()
+    require(acceptance_floor_holds(), 'Theorem 4.2 floor has a counterexample')
+    print('Theorem 4.2 (SymPy, Z3): passed')
 
 
-def acceptance_floor_holds(wide_floor_divisor: int = 4) -> bool:
-    """Whether every case of the acceptance floor gives `p_A > 1/4` and `E[τ] < 4`.
-
-    The per-case floors are hypotheses here: Theorem 5.1 derives them, and the
-    `botge-quantum-certificate` crate encloses `p_A` on all 414 admissible configurations.
-
-    `wide_floor_divisor` is the `4` in the wide-register floor `p_A ≥ (1 + c) / 4`.
-    """
-    base_bits, overlay_bits = z3.Ints('nb no')
-    correlation, acceptance = z3.Reals('c p')
-    solver = z3.Solver()
-    solver.add(base_bits >= 1, overlay_bits >= 1, correlation > 0, correlation <= 1)
-    one_qubit = z3.And(base_bits == 1, overlay_bits == 1, acceptance == 1)
-    mixed = z3.And(
-        z3.Or(z3.And(base_bits == 1, overlay_bits >= 2), z3.And(overlay_bits == 1, base_bits >= 2)),  # noqa: PLR2004
-        acceptance >= z3.Q(1, 2),
+def verify_phase_distance() -> None:
+    """Check that the scheduled `η/π` has distance at least `1/19` from every integer."""
+    numerator, multiple, quotient, residue = z3.Ints('numerator multiple quotient residue')
+    # η/π = (L+3)·2^(k-1)/38. For k ≥ 2, the numerator is twice an integer
+    # with nonzero residue modulo 19 by the nonresonance check.
+    narrow = z3.Or(*(numerator == level + SCHEDULE_OFFSET for level in SCHEDULE_LEVELS))
+    wide = z3.And(
+        numerator == 2 * (SCHEDULE_DENOMINATOR * quotient + residue),
+        residue >= 1,
+        residue < SCHEDULE_DENOMINATOR,
     )
-    wide_floor = (1 + correlation) / wide_floor_divisor
-    wide = z3.And(base_bits >= 2, overlay_bits >= 2, acceptance >= wide_floor)  # noqa: PLR2004
-    solver.add(z3.Or(one_qubit, mixed, wide))
-    floor = (1 + correlation) / 4
-    solver.add(z3.Not(z3.And(acceptance >= floor, floor > z3.Q(1, 4), 1 / acceptance < 4)))  # noqa: PLR2004
+    solver = z3.Solver()
+    solver.add(z3.Or(narrow, wide))
+    denominator = 2 * SCHEDULE_DENOMINATOR
+    distance = z3.Abs(numerator - denominator * multiple)
+    solver.add(distance * SCHEDULE_DENOMINATOR < denominator)
+    require(solver.check() == z3.unsat, 'scheduled η/π can lie within 1/19 of an integer')
+
+
+def acceptance_floor_holds(quadrant_divisor: int = 4) -> bool:
+    """Derive the analytic floor from the two MSB terms and the lower-half rectangle."""
+    scale, sine_floor, base_term, overlay_term, acceptance = z3.Reals('scale s A_b A_o p')
+    # scale = 4η = u_L N_min. Each denominator is at most scale/2 by sin x ≤ x.
+    # The phase distance bounds sin²η below by sine_floor = sin²(π/19) > 0.
+    solver = z3.Solver()
+    solver.add(scale > 0, sine_floor > 0)
+    solver.add(base_term * scale >= 2 * sine_floor, overlay_term * scale >= 2 * sine_floor)
+    solver.add(acceptance >= (1 + base_term + overlay_term) / quadrant_divisor)
+    solver.add(z3.Or(acceptance * scale < scale / 4 + sine_floor, 4 * acceptance <= 1))
     return bool(solver.check() == z3.unsat)

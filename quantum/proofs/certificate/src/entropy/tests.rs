@@ -60,10 +60,10 @@ fn collision_entropy_matches_the_reduced_density_matrix() {
 
 #[test]
 fn two_by_two_collision_entropy_follows_the_corollary_4_4_spectrum() {
-  for depth in 1..=6 {
-    let (_, cos) = (coupling_scale(depth) / Interval::point(2.0)).sin_cos();
+  for level in 1..=6 {
+    let (_, cos) = (coupling_scale(level) / Interval::point(2.0)).sin_cos();
     let expected = -((Interval::point(1.0) + cos.square()) / Interval::point(2.0)).log2();
-    let actual = collision_entropy(Config::new(1, 1, depth));
-    assert!(actual.overlaps(expected), "L = {depth}");
+    let actual = collision_entropy(Config::new(1, 1, level));
+    assert!(actual.overlaps(expected), "L = {level}");
   }
 }

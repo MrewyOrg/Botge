@@ -1,4 +1,4 @@
-//! Deterministic base and overlay pools sliced to the register budget of Proposition 2.1.
+//! Deterministic base and overlay pools sliced to the register budget of Proposition 4.1.
 
 use std::collections::HashSet;
 

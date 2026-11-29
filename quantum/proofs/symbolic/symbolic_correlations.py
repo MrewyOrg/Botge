@@ -1,6 +1,18 @@
-"""Theorem 4.3: Heisenberg-picture correlations, the optimal readout and the `(2, 2)` register."""
+"""Theorem 3.3: Heisenberg-picture correlations, the optimal readout and the `(2, 2)` register."""
 
-from symbolic_support import MAX_BASE_BITS, Dynamic, is_zero, pauli, require, sp, z3
+from symbolic_support import (
+    MAX_BASE_BITS,
+    SCHEDULE_DENOMINATOR,
+    SCHEDULE_LEVELS,
+    SCHEDULE_OFFSET,
+    Dynamic,
+    binary_entropy,
+    is_zero,
+    pauli,
+    require,
+    sp,
+    z3,
+)
 
 STATES_2X2 = 16
 
@@ -27,17 +39,17 @@ def verify_heisenberg() -> None:
 
 
 def verify_optimal_readout() -> None:
-    """Part (2): `-sin 2φ` peaks at `φ = -π/4` on `[-π/2, π/2]` (SymPy)."""
-    phi = sp.symbols('phi', real=True)
-    prefactor = -sp.sin(2 * phi)
-    slope = sp.diff(prefactor, phi)
-    critical = sp.solveset(sp.Eq(slope, 0), phi, sp.Interval(-sp.pi / 2, sp.pi / 2))
+    """Part (3): `-sin(2 alpha)` peaks at `-π/4` on `[-π/2, π/2]` (SymPy)."""
+    alpha = sp.symbols('alpha', real=True)
+    prefactor = -sp.sin(2 * alpha)
+    slope = sp.diff(prefactor, alpha)
+    critical = sp.solveset(sp.Eq(slope, 0), alpha, sp.Interval(-sp.pi / 2, sp.pi / 2))
     require(critical == sp.FiniteSet(-sp.pi / 4, sp.pi / 4), 'unexpected critical points')
-    require(prefactor.subs(phi, -sp.pi / 4) == 1, 'maximum is not 1')
-    require(sp.diff(slope, phi).subs(phi, -sp.pi / 4) < 0, 'not a maximum')
-    require(prefactor.subs(phi, sp.pi / 4) == -1, 'minimum is not -1')
+    require(prefactor.subs(alpha, -sp.pi / 4) == 1, 'maximum is not 1')
+    require(sp.diff(slope, alpha).subs(alpha, -sp.pi / 4) < 0, 'not a maximum')
+    require(prefactor.subs(alpha, sp.pi / 4) == -1, 'minimum is not -1')
     for endpoint in (-sp.pi / 2, sp.pi / 2):
-        require(prefactor.subs(phi, endpoint) == 0, 'endpoint is not 0')
+        require(prefactor.subs(alpha, endpoint) == 0, 'endpoint is not 0')
 
 
 def verify_morrie() -> None:
@@ -54,6 +66,22 @@ def verify_morrie() -> None:
         for k in range(m):
             telescoped *= sp.Poly(z ** (2 ** (k + 1)) + 1, z, domain='ZZ')
         require(telescoped == sp.Poly(z ** (2 ** (m + 1)) - 1, z, domain='ZZ'), f'telescope {m}')
+
+
+def verify_omitted_bit_kernel() -> None:
+    """Check the two centered kernels against the omitted-bit product for widths 1 through 4."""
+    z = sp.Symbol('z', real=True)
+
+    def centered_kernel(size: int, angle: Dynamic) -> Dynamic:
+        return sum(sp.cos((2 * x - size + 1) * angle) for x in range(size)) / size
+
+    for n in range(1, 5):
+        for j in range(n):
+            product = sp.prod([sp.cos(2**k * z) for k in range(n) if k != j])
+            factorization = centered_kernel(2**j, z) * centered_kernel(
+                2 ** (n - j - 1), 2 ** (j + 1) * z
+            )
+            require(is_zero(sp.expand_trig(product - factorization)), f'K_{{{n},{j}}}')
 
 
 def two_by_two_probabilities() -> tuple[list[Dynamic], Dynamic, Dynamic]:
@@ -122,26 +150,23 @@ def verify_two_by_two_register() -> None:
             mask = (1 << j) | (1 << (2 + k))
             require(signed_sum(probabilities, mask, w, s) == expected, f'eq:bitwise-corr {j}{k}')
     for mask in ((1 << 0) | (1 << 1), (1 << 2) | (1 << 3)):
-        verify_intra_register(signed_sum(probabilities, mask, w, s), w)
+        verify_intra_register(signed_sum(probabilities, mask, w, s), w, s)
 
 
-def verify_intra_register(signed: Dynamic, w: Dynamic) -> None:
-    """`eq:intra-corr` at `φ = -π/4` (`s² = -i`, `s⁴ = -1`) for one `(2, 2)` register pair."""
-    coefficients: dict[int, Dynamic] = {}
-    # The Born polynomials carry a `w^18 s^4` factor; dividing by `s^4 = -1` negates each term.
-    for (ew, es), coeff in signed.terms():
-        require(es % 2 == 0, 'odd power of s in an intra-register moment')
-        coefficients[ew] = coefficients.get(ew, sp.Integer(0)) - coeff * (-sp.I) ** (es // 2)
-    require(all(sp.im(value) == 0 for value in coefficients.values()), 'complex moment')
-    reduced = sp.Poly.from_dict(
-        {(ew,): int(sp.re(value)) for ew, value in coefficients.items() if value != 0},
-        w,
-        domain='ZZ',
+def verify_intra_register(signed: Dynamic, w: Dynamic, s: Dynamic) -> None:
+    """Check `eq:intra-corr` with the full `sin²(alpha)/2` factor for the `(2, 2)` registers."""
+    # The two bits have weights 1 and 2. The partner phases in D_4(a t) are w^(±2a), w^(±6a).
+    # The Born scaling w^18 s^4 clears the negative powers in the kernels and in sin²(alpha)/2.
+    kernel_difference = sum(
+        w ** (18 + 2 * offset) - w ** (18 + 6 * offset) for offset in (-3, -1, 1, 3)
     )
     expected = sp.Poly(
-        256 * (w**12 * (w**16 - 1) * (w**12 - 1) - (w**48 - 1) * (w**4 - 1)), w, domain='ZZ'
+        -128 * s**2 * (s**2 - 1) ** 2 * kernel_difference,
+        w,
+        s,
+        domain='ZZ',
     )
-    require(reduced * sp.Poly((w**4 - 1) * (w**12 - 1), w, domain='ZZ') == expected, 'intra')
+    require(signed == expected, 'eq:intra-corr fails at general readout angle')
 
 
 def verify_intra_angles() -> None:
@@ -153,4 +178,46 @@ def verify_intra_angles() -> None:
     angle = scale * distance / max_size
     solver.add(z3.Not(z3.And(angle > 0, angle < 3 * pi / 8)))
     require(solver.check() == z3.unsat, 'intra-register angle leaves (0, 3π/8)')
-    print('Theorem 4.3 (SymPy, Z3): passed')
+
+
+def verify_schedule_resonance() -> None:
+    """Check `19 ∤ (L+3)·2^k` by induction over all `k ≥ 0`."""
+    # The base case has L+3 in 4..9. Doubling permutes the nonzero residues modulo 19.
+    residue = z3.Int('residue')
+    solver = z3.Solver()
+    solver.add(residue >= 1, residue < SCHEDULE_DENOMINATOR)
+    solver.add((2 * residue) % SCHEDULE_DENOMINATOR == 0)
+    require(
+        all((level + SCHEDULE_OFFSET) % SCHEDULE_DENOMINATOR != 0 for level in SCHEDULE_LEVELS),
+        'resonance at k = 0',
+    )
+    require(solver.check() == z3.unsat, 'doubling can introduce an MSB resonance')
+
+
+def verify_information_bound() -> None:
+    """Check that the entropy gap is convex and tangent to zero at `r = 0`."""
+    r = sp.Symbol('r', real=True)
+    gap = 1 - binary_entropy((1 + r) / 2) - r**2 / (2 * sp.log(2))
+    slope = sp.diff(gap, r)
+    require(is_zero(gap.subs(r, 0)) and is_zero(slope.subs(r, 0)), 'entropy gap at r = 0')
+    curvature = r**2 / ((1 - r**2) * sp.log(2))
+    require(is_zero(sp.diff(slope, r) - curvature), 'entropy gap curvature')
+    require(sp.log(2).is_positive, 'ln 2 must be positive')
+    correlation = z3.Real('r')
+    solver = z3.Solver()
+    solver.add(correlation > -1, correlation < 1)
+    solver.add(z3.Or(correlation**2 < 0, 1 - correlation**2 <= 0))
+    require(solver.check() == z3.unsat, 'entropy gap is not convex on (-1, 1)')
+
+
+def verify_correlations() -> None:
+    """Check the kernel factors, spin moments, resonance and information bound."""
+    verify_morrie()
+    verify_omitted_bit_kernel()
+    verify_heisenberg()
+    verify_two_by_two_register()
+    verify_intra_angles()
+    verify_optimal_readout()
+    verify_schedule_resonance()
+    verify_information_bound()
+    print('Theorem 3.3 (SymPy, Z3): passed')

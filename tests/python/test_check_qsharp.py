@@ -327,7 +327,7 @@ class InstrumentationTests(unittest.TestCase):
         """The production file has the probe counts the coverage report uses."""
         source = qs.SRC_DIR / 'BotgeQuantum.qs'
         text, statements, branches, facts = qs.instrument_qsharp_file(source, 'src/x.qs')
-        self.assertEqual((len(statements), len(branches)), (23, 10))
+        self.assertEqual((len(statements), len(branches)), (27, 14))
         self.assertEqual(len(facts), 4)
         self.assertIn(qs.COV_HELPERS.splitlines()[0], text)
 

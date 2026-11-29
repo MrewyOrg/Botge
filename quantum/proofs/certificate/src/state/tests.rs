@@ -69,9 +69,9 @@ fn readout_layer_is_unitary() {
 
 #[test]
 fn two_by_two_born_law_matches_corollary_4_4() {
-  for depth in 1..=6 {
-    let config = Config::new(1, 1, depth);
-    let (correlation, _) = (coupling_scale(depth) / Interval::point(2.0)).sin_cos();
+  for level in 1..=6 {
+    let config = Config::new(1, 1, level);
+    let (correlation, _) = (coupling_scale(level) / Interval::point(2.0)).sin_cos();
     let probabilities = State::closed_form(config).probabilities();
     for base in 0..2 {
       for overlay in 0..2 {
@@ -81,7 +81,7 @@ fn two_by_two_born_law_matches_corollary_4_4() {
         let actual = probabilities[config.index(base, overlay)];
         assert!(
           actual.overlaps(expected) && actual.width() < 1e-13,
-          "L = {depth}, ({base}, {overlay}): {actual:?} vs {expected:?}"
+          "L = {level}, ({base}, {overlay}): {actual:?} vs {expected:?}"
         );
       }
     }

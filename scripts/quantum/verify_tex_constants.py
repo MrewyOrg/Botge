@@ -1,14 +1,14 @@
 """Check the printed constants of quantum/docs/botge-quantum.tex and its Lean traceability.
 
-* Encloses the decimals the `.tex` prints (Theorem 4.1, Corollary 4.4, Theorem 5.1 and
-  Proposition 5.2) in mpmath interval arithmetic and proves each rounds to its printed digits.
+* Encloses the decimals the `.tex` prints (Definition 2.1, Theorem 3.1, Corollary 3.2, Theorem 4.2
+  and Proposition 4.3) in mpmath interval arithmetic and proves each rounds to its printed digits.
 * Keeps the `.tex` a pure mathematical specification: no implementation vocabulary.
 * Requires every theorem, proposition, lemma, corollary, remark and definition label to appear
   in the `texLabels` table of `quantum/proofs/lean/BotgeLean/AuditAxioms.lean`, which
   `lake exe audit_axioms` checks against the compiled theorems.
 * Keeps the certificate (`quantum/proofs/certificate/tests/certificate_414.rs`) proving what the
   `.tex` prints: its Table 1 rows must equal the `.tex` table, and every number and configuration
-  of Proposition 5.2 must appear among its checks.
+  of Proposition 4.3 must appear among its checks.
 """
 
 import importlib
@@ -113,7 +113,7 @@ def rust_numbers(text: str) -> list[Decimal]:
 
 def configs(pattern: re.Pattern[str], text: str) -> list[Config]:
     """Return each `(n_b, n_o, L)` triple that `pattern` finds in `text`."""
-    return [(int(b), int(o), int(depth)) for b, o, depth in pattern.findall(text)]
+    return [(int(b), int(o), int(level)) for b, o, level in pattern.findall(text)]
 
 
 def section(text: str, start: str, end: str) -> str:
@@ -149,30 +149,30 @@ def certificate_table_one(source: str) -> list[Row]:
     """Parse the Table 1 rows the certificate asserts in `table_one_rows_match_the_simulation`."""
     block = section(source, 'fn table_one_rows_match_the_simulation', '];')
     return [
-        ((int(b), int(o), int(depth)), tuple(rust_numbers(values)))
-        for b, o, depth, values in RUST_TABLE_ROW.findall(block)
+        ((int(b), int(o), int(level)), tuple(rust_numbers(values)))
+        for b, o, level, values in RUST_TABLE_ROW.findall(block)
     ]
 
 
 def proposition_rows(text: str) -> list[list[str]]:
-    """Return the `quantity & value & configurations` rows of Proposition 5.2."""
+    """Return the `quantity & value & configurations` rows of Proposition 4.3."""
     block = section(text, r'\label{prop:certificate}', r'\end{proposition}')
     return [cells for cells in table_rows(block) if len(cells) == 3]  # noqa: PLR2004
 
 
 def min_acceptance(text: str) -> str:
-    """Return the minimum acceptance Proposition 5.2 prints, such as `0.259488`."""
+    """Return the minimum acceptance Proposition 4.3 prints, such as `0.259488`."""
     values = [
         TEX_NUMBER.findall(cells[1])
         for cells in proposition_rows(text)
         if cells[0] == MIN_ACCEPTANCE_QUANTITY
     ]
-    require(len(values) == 1 and len(values[0]) == 1, 'Proposition 5.2 prints no single min p_A')
+    require(len(values) == 1 and len(values[0]) == 1, 'Proposition 4.3 prints no single min p_A')
     return values[0][0][0]
 
 
 def verify_certificate(text: str, source: str) -> None:
-    """Require the certificate to assert the printed Table 1 and Proposition 5.2 numbers.
+    """Require the certificate to assert the printed Table 1 and Proposition 4.3 numbers.
 
     Comments are removed first, so a number only mentioned in a comment does not count.
     """
@@ -184,14 +184,14 @@ def verify_certificate(text: str, source: str) -> None:
     )
     proved_numbers, proved_configs = set(rust_numbers(source)), set(configs(RUST_CONFIG, source))
     rows = proposition_rows(text)
-    require(rows, 'Proposition 5.2 has no rows')
+    require(rows, 'Proposition 4.3 has no rows')
     missing_numbers = sorted(
         {number for cells in rows for number in tex_numbers(cells[1])} - proved_numbers
     )
     missing_configs = sorted(
         {config for cells in rows for config in configs(TEX_CONFIG, cells[2])} - proved_configs
     )
-    require(not missing_numbers, f'certificate never checks Proposition 5.2 {missing_numbers}')
+    require(not missing_numbers, f'certificate never checks Proposition 4.3 {missing_numbers}')
     require(not missing_configs, f'certificate never checks configurations {missing_configs}')
 
 
@@ -202,45 +202,50 @@ def binary_entropy(p: Dynamic) -> Dynamic:
     return -(p * iv.log(p) + (1 - p) * iv.log(1 - p)) / iv.log(2)
 
 
-def coupling_scale(depth: int) -> Dynamic:
-    """Enclosure of `u_L = φ⁻¹ √L`."""
-    return (iv.sqrt(5) - 1) / 2 * iv.sqrt(depth)
+def coupling_scale(level: int) -> Dynamic:
+    """Enclosure of `u_L = (L + 3) π / 19`."""
+    return (level + 3) * iv.pi / 19
 
 
 def verify_constants(text: str, min_acceptance_text: str) -> None:
-    """Prove the decimals of Section 1, Theorems 4.1 and 5.1 and Corollary 4.4 by intervals.
+    """Prove the decimals of Section 2, Theorems 3.1 and 4.2 and Corollary 3.2 by intervals.
 
     Each decimal must still be printed in `text`, the `.tex`. `min_acceptance_text` is
-    Proposition 5.2's printed `min p_A`, which the certificate proves.
+    Proposition 4.3's printed `min p_A`, which the certificate proves.
     """
 
     def check(value: Dynamic, digits: int, expected: str, name: str) -> None:
         appears(text, expected, name)
         printed(value, digits, expected, name)
 
-    check((iv.sqrt(5) - 1) / 2, 6, '0.618034', 'golden ratio inverse')
+    def bound(value: Dynamic, expected: str, name: str, *, upper: bool) -> None:
+        appears(text, expected, name)
+        limit = iv.mpf(expected)
+        holds = value.b < limit.a if upper else value.a > limit.b
+        require(holds, f'{name}: {value} is not {"below" if upper else "above"} {expected}')
+
     first, sixth = coupling_scale(1), coupling_scale(6)
-    check(first, 4, '0.6180', 'u_1')
-    check(sixth, 4, '1.5139', 'u_6')
-    check(coupling_scale(7), 4, '1.6352', 'u_7')
-    check(iv.pi / 2, 4, '1.5708', 'pi / 2')
-    sinc = iv.sin(sixth) / sixth
-    check(sinc, 3, '0.659', 'sin(u_6) / u_6')
-    require(sinc.a > iv.mpf('0.659').b, 'sin(u_L) / u_L bound')
-    appears(text, '0.953', 'cos(phi^-1 / 2) bound')
-    require(iv.cos(first / 2).b < iv.mpf('0.953').a, 'cos(phi^-1 / 2) bound')
-    angles = {depth: coupling_scale(depth) / 2 for depth in (1, 3, 6)}
-    check(binary_entropy((1 + iv.cos(angles[3])) / 2), 4, '0.3656', 'S(rho_B), L = 3')
-    check(iv.sin(angles[1]), 3, '0.304', 'sin(theta_1)')
-    check(iv.sin(angles[6]), 3, '0.687', 'sin(theta_6)')
-    for depth, expected in ((3, '0.1968'), (6, '0.3738')):
-        information = 1 - binary_entropy((1 + iv.sin(angles[depth])) / 2)
-        check(information, 4, expected, f'I(B; O), L = {depth}')
-    check((iv.mpf(3) / 4) ** 256 * iv.mpf(10) ** 32, 2, '1.04', '(3/4)^256 / 1e-32')
-    acceptance = iv.mpf(min_acceptance_text)
-    check(1 / acceptance, 3, '3.854', 'E[tau] maximum')
+    check(first, 8, '0.66138793', 'u_1')
+    check(sixth, 8, '1.48812284', 'u_6')
+    require(sixth.b < (iv.pi / 2).a < coupling_scale(7).a, 'u_6 < pi / 2 < u_7')
+    bound(iv.sin(sixth) / sixth, '0.6696', 'sin(u_6) / u_6', upper=False)
+    bound(iv.cos(first / 2), '0.9460', 'cos(u_1 / 2)', upper=True)
+    angles = {level: coupling_scale(level) / 2 for level in (1, 3, 6)}
+    check(iv.sin(angles[1]), 8, '0.32469947', 'sin(u_1 / 2)')
+    check(iv.sin(angles[6]), 8, '0.67728157', 'sin(u_6 / 2)')
+    check(binary_entropy((1 + iv.cos(angles[3])) / 2), 8, '0.32848854', 'S(rho_B), L = 3')
+    for level, expected in ((3, '0.17021128'), (6, '0.36244867')):
+        information = 1 - binary_entropy((1 + iv.sin(angles[level])) / 2)
+        check(information, 8, expected, f'I(B; O), L = {level}')
+    check((iv.mpf(3) / 4) ** 256 * iv.mpf(10) ** 32, 8, '1.03677240', '(3/4)^256 / 1e-32')
+    require(r'1.03677240\times 10^{-32}' in text, '(3/4)^256: the .tex no longer prints 10^{-32}')
+    # The printed minimum is rounded to six decimals, so take every value it could stand for.
+    rounded = iv.mpf(min_acceptance_text)
+    half_unit = iv.mpf('0.5e-6')
+    acceptance = iv.mpf([(rounded - half_unit).a, (rounded + half_unit).b])
+    bound(1 / acceptance, '3.846', 'E[tau] maximum', upper=True)
     exhaustion = (1 - acceptance) ** 256 * iv.mpf(10) ** 34
-    check(exhaustion, 2, '3.98', '256-trial exhaustion / 1e-34')
+    check(exhaustion, 2, '3.26', '256-trial exhaustion / 1e-34')
 
 
 def verify_specification_scope(text: str) -> None:

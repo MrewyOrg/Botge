@@ -31,12 +31,12 @@ fn admissible_widths_are_exactly_those_the_budget_produces() {
   let widths: BTreeSet<(u32, u32)> = configs.iter().map(|c| (c.base(), c.overlay())).collect();
   assert_eq!(widths, produced);
   for (base, overlay) in widths {
-    let depths: Vec<u32> = configs
+    let levels: Vec<u32> = configs
       .iter()
       .filter(|c| (c.base(), c.overlay()) == (base, overlay))
-      .map(|c| c.depth())
+      .map(|c| c.level())
       .collect();
-    assert_eq!(depths, (1..=MAX_DEPTH).collect::<Vec<_>>());
+    assert_eq!(levels, (1..=MAX_LEVEL).collect::<Vec<_>>());
   }
 }
 
@@ -95,15 +95,15 @@ fn config_rejects_oversized_qubit_sum() {
 }
 
 #[test]
-#[should_panic(expected = "depth must be in 1..=6")]
-fn config_rejects_out_of_range_depth() {
-  assert_eq!(Config::new(1, 1, 7).depth(), 7);
+#[should_panic(expected = "level must be in 1..=6")]
+fn config_rejects_out_of_range_level() {
+  assert_eq!(Config::new(1, 1, 7).level(), 7);
 }
 
 #[test]
-#[should_panic(expected = "depth must be in 1..=6")]
-fn config_rejects_zero_depth() {
-  assert_eq!(Config::new(1, 1, 0).depth(), 0);
+#[should_panic(expected = "level must be in 1..=6")]
+fn config_rejects_zero_level() {
+  assert_eq!(Config::new(1, 1, 0).level(), 0);
 }
 
 #[test]
@@ -130,8 +130,11 @@ fn index_enumerates_every_basis_state_once() {
 }
 
 #[test]
-fn coupling_scale_grows_with_the_square_root_of_depth() {
-  let golden_inverse = 2.0 / (1.0 + 5.0_f64.sqrt());
-  assert!(coupling_scale(1).overlaps(Interval::decimal(golden_inverse)));
-  assert!((coupling_scale(4) / coupling_scale(1)).contains(2.0));
+fn coupling_scale_steps_by_pi_over_nineteen_below_a_right_angle() {
+  let step = Interval::pi() / Interval::point(19.0);
+  assert!(coupling_scale(1).overlaps(Interval::point(4.0) * step));
+  for level in 1..MAX_LEVEL {
+    assert!((coupling_scale(level + 1) - coupling_scale(level)).overlaps(step));
+  }
+  assert!(coupling_scale(MAX_LEVEL).is_below(Interval::pi() / Interval::point(2.0)));
 }

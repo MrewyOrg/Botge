@@ -27,7 +27,6 @@ type Distribution = NDArray[np.float64]
 
 QUANTUM_DIR: Final[Path] = Path(__file__).resolve().parent.parent
 TOLERANCE: Final[float] = 1e-12
-GOLDEN_INVERSE: Final[float] = (math.sqrt(5.0) - 1.0) / 2.0
 MAX_STEPS: Final[int] = 6
 
 
@@ -85,8 +84,8 @@ def circuit(base_bits: int, overlay_bits: int, steps: int, after: str = '') -> s
 
 
 def coupling(steps: int) -> float:
-    """Return `u_L = phi^-1 sqrt(L)` (Definition 3.1)."""
-    return GOLDEN_INVERSE * math.sqrt(steps)
+    """Return `u_L = (L + 3) pi / 19` (Definition 2.1)."""
+    return (steps + 3) * math.pi / 19.0
 
 
 def distance(left: State, right: State) -> float:
@@ -114,10 +113,10 @@ def purity(state: State, base_bits: int, overlay_bits: int) -> float:
 
 
 class IsingRxStateTests(unittest.TestCase):
-    """Check `ApplyIsingRxCircuit` against Definition 3.1 and its corollaries, under Base."""
+    """Check `ApplyIsingRxCircuit` against Definition 2.1 and its corollaries, under Base."""
 
     def test_adjoint_restores_zero(self) -> None:
-        """`U_L^dagger U_L = I` across depths, asymmetric widths and both 16-qubit maxima."""
+        """`U_L^dagger U_L = I` across levels, asymmetric widths and both 16-qubit maxima."""
         cases = [
             *((1, 1, steps) for steps in range(1, MAX_STEPS + 1)),
             *((3, 2, steps) for steps in range(1, MAX_STEPS + 1)),
@@ -158,7 +157,7 @@ class IsingRxStateTests(unittest.TestCase):
         self.assertLess(distance(restored, basis(0, 2 * size)), TOLERANCE)
 
     def test_two_by_two_closed_form(self) -> None:
-        """`|psi_L> = e^(i pi/4) (cos(u_L/4) |++> + sin(u_L/4) |-->)` exactly (Corollary 4.4)."""
+        """`|psi_L> = e^(i pi/4) (cos(u_L/4) |++> + sin(u_L/4) |-->)` exactly (Corollary 3.2)."""
         plus_plus = np.array((0.5, 0.5, 0.5, 0.5), dtype=np.complex128)
         minus_minus = np.array((0.5, -0.5, -0.5, 0.5), dtype=np.complex128)
         phase = np.complex128(cmath.exp(1j * math.pi / 4.0))
@@ -174,7 +173,7 @@ class IsingRxStateTests(unittest.TestCase):
                 self.assertAlmostEqual(abs(state[3]) ** 2, agree, places=12)
 
     def test_complement_invariance(self) -> None:
-        """Flipping every qubit leaves `|psi_L>` unchanged (Theorem 4.3)."""
+        """Flipping every qubit leaves `|psi_L>` unchanged (Theorem 3.3)."""
         for base_bits, overlay_bits, steps in ((3, 2, 5), (4, 4, 2), (1, 7, 6)):
             with self.subTest(base=base_bits, overlay=overlay_bits, steps=steps):
                 state = simulate(circuit(base_bits, overlay_bits, steps))
@@ -215,17 +214,18 @@ TABLE_COLUMNS: Final[tuple[str, ...]] = (
     'min_probability',
 )
 TABLE_HEADER: Final[tuple[str, ...]] = (
-    r'\((n_b, n_o, L)\)',
-    r'\(S_2(\rho_B)\) [bits]',
-    r'\(p_A^{\min}\)',
-    r'\(\min H/n\)',
+    r'\( (n_b, n_o, L) \)',
+    r'\( S_2(\rho_B) \) [bits]',
+    r'\( p_A^{\min} \)',
+    r'\( \min H/n \)',
     'Max/min ratio',
-    r'\(I(B; O)\) [bits]',
-    r'\(\min P_L\)',
+    r'\( I(B; O) \) [bits]',
+    r'\( \min P_L \)',
 )
-# Proposition 5.2 rows printed with `\approx` at named configurations, by quantity.
+# Proposition 4.3 rows printed with `\approx` at named configurations, by quantity.
 CERTIFIED_QUANTITIES: Final[dict[str, str]] = {
     r'\( \min p_A \)': 'p_A^min',
+    r'\( \max \Prob(\tau > 256) \)': 'tail',
     r'\( \min \Prob(B < N_b / 2, O < N_o / 2) \)': 'half_quadrant',
     r'\( I(B; O) \)': 'information',
     r'median of \( 2^{H(O \mid B = b)} \) over \( b \)': 'median_effective',
@@ -299,17 +299,18 @@ def table_one(text: str) -> list[SpecValue]:
 
 
 def certified_estimates(text: str) -> list[SpecValue]:
-    r"""Parse Proposition 5.2's `\approx` rows: each value with the configuration attaining it."""
+    r"""Parse Proposition 4.3's `\approx` rows: each value with the configuration attaining it."""
     values: list[SpecValue] = []
     block = section(text, r'\label{prop:certificate}', r'\end{proposition}')
     for cells in table_rows(block):
-        if len(cells) != 3 or not cells[1].startswith(r'\( \approx'):  # noqa: PLR2004
+        if len(cells) != 3 or r'\approx' not in cells[1]:  # noqa: PLR2004
             continue
         quantity = cells[0]
         if quantity not in CERTIFIED_QUANTITIES:
-            msg = f'Unmapped Proposition 5.2 estimate: {quantity}'
+            msg = f'Unmapped Proposition 4.3 estimate: {quantity}'
             raise ValueError(msg)
-        numbers = [printed(number) for number in re.findall(r'\d+\.\d+', cells[1])]
+        estimate = cells[1].split(r'\approx', 1)[1]
+        numbers = [printed(match.group(0)) for match in PRINTED_PATTERN.finditer(estimate)]
         configs = config_of(cells[2])
         values.extend(
             SpecValue(config, CERTIFIED_QUANTITIES[quantity], number)
@@ -347,7 +348,7 @@ def born_law(state: State, base_bits: int, overlay_bits: int) -> Distribution:
 
 @functools.cache
 def metrics(config: Config) -> dict[str, float]:
-    """Compute every Table 1 and Proposition 5.2 metric from the simulated Born law."""
+    """Compute every Table 1 and Proposition 4.3 metric from the simulated Born law."""
     base_bits, overlay_bits, steps = config
     state = simulate(circuit(base_bits, overlay_bits, steps))
     joint = born_law(state, base_bits, overlay_bits)
@@ -360,6 +361,7 @@ def metrics(config: Config) -> dict[str, float]:
     return {
         'S_2': -math.log2(purity(state, base_bits, overlay_bits)),
         'p_A^min': rectangle(minimum_domain(base_bits), minimum_domain(overlay_bits)),
+        'tail': (1.0 - rectangle(minimum_domain(base_bits), minimum_domain(overlay_bits))) ** 256,
         'half_quadrant': rectangle(len(base) // 2, len(overlay) // 2),
         'min_entropy': min(base_entropy / base_bits, overlay_entropy / overlay_bits),
         'ratio': float(max(base.max() / base.min(), overlay.max() / overlay.min())),
@@ -397,17 +399,18 @@ class SpecificationNumberTests(unittest.TestCase):
         """All 8 rows and 6 metrics of Table 1 (`tab:domain-profile`)."""
         values = table_one(self.text)
         self.assertEqual(len(values), 8 * len(TABLE_COLUMNS))
-        self.assertIn(((9, 7, 3), 'S_2', Printed(5.4703, 1e-4)), values_key(values))
+        self.assertIn(((9, 7, 3), 'S_2', Printed(5.3623, 1e-4)), values_key(values))
         self.assert_printed(values)
 
     def test_proposition_five_one_estimates(self) -> None:
-        r"""Every `\approx` value of Proposition 5.2 at the configuration attaining it."""
+        r"""Every `\approx` value of Proposition 4.3 at the configuration attaining it."""
         values = certified_estimates(self.text)
         self.assertEqual(
             {(spec.config, spec.metric) for spec in values},
             {
-                ((9, 7, 5), 'p_A^min'),
-                ((10, 6, 5), 'half_quadrant'),
+                ((9, 7, 6), 'p_A^min'),
+                ((9, 7, 6), 'tail'),
+                ((10, 6, 3), 'half_quadrant'),
                 ((9, 7, 3), 'information'),
                 ((9, 7, 6), 'information'),
                 ((9, 7, 3), 'median_effective'),
@@ -424,7 +427,7 @@ class SpecificationNumberTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Table 1 columns changed'):
             table_one(table)
         estimate = self.text.replace(r'\( \min p_A \)', r'\( \min q_A \)', 1)
-        with self.assertRaisesRegex(ValueError, 'Unmapped Proposition 5.2 estimate'):
+        with self.assertRaisesRegex(ValueError, 'Unmapped Proposition 4.3 estimate'):
             certified_estimates(estimate)
 
 
