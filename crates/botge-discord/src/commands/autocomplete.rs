@@ -11,7 +11,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{Commands, string};
+use super::{Commands, quotes, string};
 
 /// Canonical Discord choices for `/react-emote`'s `condition` option in priority order.
 const CONDITION_CHOICES: [(Condition, &str); 5] = [
@@ -35,6 +35,20 @@ impl Commands {
     };
     let mut response = CreateAutocompleteResponse::new();
     match (command.data.name.as_str(), focused.name) {
+      (quotes::POST, "name") => {
+        if let Ok(Ok(names)) = tokio::time::timeout(
+          Duration::from_secs(2),
+          self
+            .application
+            .quote_names(command.user.id.into(), focused.value),
+        )
+        .await
+        {
+          for name in names.into_iter().take(25) {
+            response = response.add_string_choice(name.as_str(), name.as_str());
+          }
+        }
+      }
       ("emote-compose", "size") => {
         for size in [1, 2, 3, 4] {
           let label = size.to_string();

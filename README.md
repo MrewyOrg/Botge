@@ -79,6 +79,20 @@ Discord Activity, play a guessing game, and manage each server's catalog from th
 | :atom_symbol: **Quantum emotes** | `/quantum-emote` draws a pair from a simulated Q# circuit  |
 | :test_tube: **Chemistry emotes** | `/react-emote` reacts two emotes in an RDKit sidecar       |
 | :wrench: **Server tools**        | Voice status, `/emote-shortcuts` and `/clear-messages`     |
+| :memo: **Personal quotes**       | Save message text and post it later with `/quote`          |
+
+### Personal quotes
+
+- On a Discord message, choose **Apps → Save Quote** and enter a name. Botge saves up to 100 quotes
+  per user. Names can be up to 32 characters and are case-insensitive. Message text can be up to
+  2,000 characters. Botge rejects duplicate names and duplicate text in your collection.
+- Use `/quote name` to post a quote to the current conversation without pinging anyone. Autocomplete
+  searches your own quote names.
+- Use `/quote-list` to browse your quotes privately in alphabetical order. Use **Rename** or
+  **Delete** to manage the displayed quote, then **Refresh** to see the change. Open the list again
+  if its controls expire after five minutes.
+- To remove the saved copy directly from a message, choose **Apps → Delete Saved Quote** and enter
+  `DELETE`. This matches the selected message's text against your saved quotes.
 
 ## Documentation
 

@@ -9,7 +9,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{NAMES, chemistry, clear, quantum};
+use super::{NAMES, chemistry, clear, quantum, quotes};
 
 /// Creates a Discord text option with the common input length limit.
 fn input(name: &str, description: &str) -> CreateCommandOption {
@@ -67,6 +67,7 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
         InteractionContext::BotDm,
       ])
   };
+  let [post, list, save, delete] = quotes::definitions();
   [
     (
       NAMES[0],
@@ -114,6 +115,10 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
       .integration_types(vec![InstallationContext::Guild])
       .default_member_permissions(Permissions::ADMINISTRATOR),
     ),
+    post,
+    list,
+    save,
+    delete,
     (
       quantum::NAME,
       command(

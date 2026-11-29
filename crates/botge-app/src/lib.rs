@@ -26,6 +26,7 @@ pub struct Application {
   metrics: Metrics,
   games: game::Games,
   catalog_watch: catalog_watch::CatalogWatch,
+  quote_controls: quotes::QuoteControls,
 }
 
 impl Application {
@@ -43,6 +44,7 @@ impl Application {
       metrics: Metrics::default(),
       games: game::Games::default(),
       catalog_watch: catalog_watch::CatalogWatch::default(),
+      quote_controls: quotes::QuoteControls::default(),
     })
   }
 
@@ -171,6 +173,8 @@ pub use operations::{EmoteAction, EmoteChange, GuildCatalog};
 mod composition;
 
 pub mod game;
+pub mod paging;
+pub mod quotes;
 
 mod catalog_history;
 mod catalog_watch;

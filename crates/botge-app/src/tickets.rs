@@ -1,10 +1,11 @@
-//! One-use tickets that carry an HTTP authorization over to a WebSocket connection.
+//! Bounded tickets that carry authorization across requests.
 //!
 //! A browser cannot attach a bearer token to a WebSocket, so an authorized HTTP route issues a
 //! ticket and the connection redeems it in its first message.
 
 use std::{
   collections::HashMap,
+  num::NonZeroU64,
   sync::{Mutex, PoisonError},
   time::Duration,
 };
@@ -12,6 +13,7 @@ use std::{
 use tokio::time::Instant;
 
 use crate::game::token;
+use botge_domain::quotes::QuoteProblem;
 
 /// Unredeemed tickets kept at once; expired ones are dropped before this is checked.
 pub(crate) const MAX_TICKETS: usize = 512;
@@ -37,6 +39,11 @@ impl<T> Tickets<T> {
   ///
   /// Returns `None` while [`MAX_TICKETS`] unexpired tickets are waiting.
   pub(crate) fn issue(&self, grant: T) -> Option<String> {
+    self.issue_for(grant, TICKET_LIFETIME)
+  }
+
+  /// Issues a grant with a feature-specific lifetime under the same capacity limit.
+  fn issue_for(&self, grant: T, lifetime: Duration) -> Option<String> {
     let now = Instant::now();
     let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
     waiting.retain(|_, (_, expires)| *expires > now);
@@ -44,7 +51,7 @@ impl<T> Tickets<T> {
       return None;
     }
     let ticket = token();
-    waiting.insert(ticket.clone(), (grant, now + TICKET_LIFETIME));
+    waiting.insert(ticket.clone(), (grant, now + lifetime));
     drop(waiting);
     Some(ticket)
   }
@@ -67,5 +74,85 @@ impl<T> Tickets<T> {
       .lock()
       .unwrap_or_else(PoisonError::into_inner)
       .is_empty()
+  }
+}
+
+/// Pairs each grant with the Discord user who may inspect or redeem it.
+#[derive(Debug)]
+pub(crate) struct PersonalTickets<T>(Tickets<(NonZeroU64, T)>);
+
+impl<T> Default for PersonalTickets<T> {
+  fn default() -> Self {
+    Self(Tickets::default())
+  }
+}
+
+impl<T: Clone> PersonalTickets<T> {
+  /// Issues a control for the caller without exposing their ID in its token.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error when every ticket slot is in use.
+  pub(crate) fn issue(
+    &self,
+    owner: NonZeroU64,
+    grant: T,
+    lifetime: Duration,
+  ) -> Result<String, QuoteProblem> {
+    self
+      .0
+      .issue_for((owner, grant), lifetime)
+      .ok_or(QuoteProblem::Busy)
+  }
+
+  /// Reads a grant while leaving the control usable for later requests.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error for an unknown, expired, or foreign control.
+  pub(crate) fn read(&self, owner: NonZeroU64, ticket: &str) -> Result<T, QuoteProblem> {
+    let waiting = self
+      .0
+      .waiting
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner);
+    Self::authorized(waiting.get(ticket), owner).cloned()
+  }
+
+  /// Redeems a grant once, preserving it if the requester fails the ownership check.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error for an unknown, expired, or foreign control.
+  pub(crate) fn redeem(&self, owner: NonZeroU64, ticket: &str) -> Result<T, QuoteProblem> {
+    let mut waiting = self
+      .0
+      .waiting
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner);
+    Self::authorized(waiting.get(ticket), owner)?;
+    waiting
+      .remove(ticket)
+      .map(|((_, grant), _)| grant)
+      .ok_or(QuoteProblem::Stale)
+  }
+
+  /// Checks expiry and ownership while the ticket table is locked.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error for an unknown, expired, or foreign control.
+  fn authorized(
+    entry: Option<&((NonZeroU64, T), Instant)>,
+    owner: NonZeroU64,
+  ) -> Result<&T, QuoteProblem> {
+    let ((issued_to, grant), expires) = entry.ok_or(QuoteProblem::Stale)?;
+    if *expires <= Instant::now() {
+      return Err(QuoteProblem::Stale);
+    }
+    if owner != *issued_to {
+      return Err(QuoteProblem::Owner);
+    }
+    Ok(grant)
   }
 }

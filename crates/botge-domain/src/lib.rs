@@ -3,6 +3,7 @@
 pub mod catalog_history;
 pub mod emotes;
 pub mod providers;
+pub mod quotes;
 pub mod settings;
 
 // Keep native test and benchmark allocation behavior aligned with the executable.

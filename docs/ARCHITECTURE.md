@@ -72,7 +72,7 @@ The larger services separate their internal responsibilities into child modules:
 
 - [`commands.rs`](../crates/botge-discord/src/commands.rs) dispatches to
   [`commands/`](../crates/botge-discord/src/commands/): composition, message prefixes, autocomplete,
-  shortcuts, registration, cleanup, `/quantum-emote`, and `/react-emote`.
+  shortcuts, registration, cleanup, personal quotes, `/quantum-emote`, and `/react-emote`.
 - [`quantum.rs`](../crates/botge-discord/src/commands/quantum.rs) registers only when
   `BOTGE_QUANTUM_URL` is set. It defers, slices the catalog with
   [`botge-quantum`](../crates/botge-quantum/src/lib.rs), asks the Q# sidecar
@@ -118,6 +118,11 @@ settings-source capability. The executable wires concrete services together.
 The dependency-policy integration test guards these edges and keeps fixture features out of
 production declarations. Cargo rejects cycles. Shared metadata and lint policy live in the root
 manifest; validation, coverage and build inputs include every workspace crate.
+
+Personal quote commands take the owner ID from the Discord interaction. The application bounds the
+number and lifetime of list controls and mutation forms, and checks the owner on every use. Storage
+keys quotes by owner and normalized name, and checks the selected revision inside each rename or
+delete transaction.
 
 The internal health listener is independent of the Activity API. It exposes process liveness at
 `/healthz`, gateway readiness at `/readyz`, and operation counters at `/metrics`. Ready/Resumed

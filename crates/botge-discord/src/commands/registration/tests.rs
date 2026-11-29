@@ -24,7 +24,13 @@ fn exposes_registered_commands_and_clear_permissions() -> Result<()> {
       Some(expected)
     );
   }
-  assert_eq!(commands.as_array().map(Vec::len), Some(3));
+  assert_eq!(commands.as_array().map(Vec::len), Some(7));
+  assert_eq!(
+    commands.pointer("/3/options/0/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(commands.pointer("/5/type"), Some(&json!(3)));
+  assert_eq!(commands.pointer("/6/type"), Some(&json!(3)));
   assert_eq!(commands.pointer("/2/integration_types"), Some(&json!([0])));
   assert_eq!(commands.pointer("/2/contexts"), Some(&json!([0])));
   assert_eq!(
