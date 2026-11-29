@@ -1,9 +1,9 @@
-"""Proposition 2.1: the piecewise pool caps keep every circuit within sixteen qubits (Z3)."""
+"""Proposition 4.1: allocate the base width first, then cap the overlay by the remaining width."""
 
 from symbolic_support import MAX_BASE_BITS, MAX_OVERLAY_BITS, MAX_QUBITS, Dynamic, require, z3
 
 NARROW_BASE_LIMIT = 512
-# Pool caps (M_b^max, M_o^max) of eq:pool-cap.
+# Previous pool caps for the equivalence check.
 NARROW_CAPS = (512, 128)
 WIDE_CAPS = (1024, 64)
 # Widths searched for `⌈log₂ pool⌉`, well past every limit so that a register that grows too wide
@@ -36,45 +36,52 @@ def power_of_two(bits: Dynamic, size: Dynamic) -> Dynamic:
 def budget_holds(
     narrow_caps: tuple[int, int] = NARROW_CAPS, wide_caps: tuple[int, int] = WIDE_CAPS
 ) -> bool:
-    """Whether the register claims of Proposition 2.1 hold for every pool size `C_b, C_o ≥ 2`.
-
-    A counterexample is a pool whose width the search cannot express, or widths that break a
-    claim: each register within its qubit limit and cap, the total within sixteen qubits, and each
-    register more than half full.
-    """
+    """Check the width and occupancy claims and equivalence to the former piecewise caps."""
     base_count, overlay_count = z3.Ints('base_count overlay_count')
-    narrow = base_count <= NARROW_BASE_LIMIT
-    base_cap = z3.If(narrow, narrow_caps[0], wide_caps[0])
-    base_pool = z3.If(base_count < base_cap, base_count, base_cap)
-    overlay_cap = z3.If(narrow, narrow_caps[1], wide_caps[1])
-    overlay_pool = z3.If(overlay_count < overlay_cap, overlay_count, overlay_cap)
+    base_pool = z3.If(base_count < 1 << MAX_BASE_BITS, base_count, 1 << MAX_BASE_BITS)
     base_bits, overlay_bits, base_size, overlay_size = z3.Ints('nb no Nb No')
-    widths = z3.And(
-        ceil_log2_constraint(base_pool, base_bits),
+    overlay_cap = z3.Sum(
+        [
+            z3.If(base_bits == k, 1 << min(MAX_OVERLAY_BITS, MAX_QUBITS - k), 0)
+            for k in range(1, MAX_BASE_BITS + 1)
+        ]
+    )
+    overlay_pool = z3.If(overlay_count < overlay_cap, overlay_count, overlay_cap)
+
+    narrow = base_count <= NARROW_BASE_LIMIT
+    old_base_cap = z3.If(narrow, narrow_caps[0], wide_caps[0])
+    old_overlay_cap = z3.If(narrow, narrow_caps[1], wide_caps[1])
+    old_base_pool = z3.If(base_count < old_base_cap, base_count, old_base_cap)
+    old_overlay_pool = z3.If(overlay_count < old_overlay_cap, overlay_count, old_overlay_cap)
+    solver = z3.Solver()
+    solver.add(base_count >= 2, overlay_count >= 2)  # noqa: PLR2004 - minimum pool size
+    solver.push()
+    solver.add(z3.Not(has_width(base_pool)))
+    base_has_width = solver.check() == z3.unsat
+    solver.pop()
+    solver.add(ceil_log2_constraint(base_pool, base_bits))
+    overlay_width = z3.And(
         ceil_log2_constraint(overlay_pool, overlay_bits),
         power_of_two(base_bits, base_size),
         power_of_two(overlay_bits, overlay_size),
     )
     claim = z3.And(
+        base_pool == old_base_pool,
+        overlay_pool == old_overlay_pool,
         base_bits <= MAX_BASE_BITS,
         overlay_bits <= MAX_OVERLAY_BITS,
         base_bits + overlay_bits <= MAX_QUBITS,
-        base_size <= base_cap,
-        overlay_size <= overlay_cap,
         base_size / 2 < base_pool,
         overlay_size / 2 < overlay_pool,
-        z3.Implies(base_bits == 1, base_pool == 2),  # noqa: PLR2004 - exact occupancy
-        z3.Implies(overlay_bits == 1, overlay_pool == 2),  # noqa: PLR2004 - exact occupancy
+        base_pool <= base_size,
+        overlay_pool <= overlay_size,
     )
-    solver = z3.Solver()
-    solver.add(base_count >= 2, overlay_count >= 2)  # noqa: PLR2004 - minimum pool size
-    unexpressible = z3.Not(z3.And(has_width(base_pool), has_width(overlay_pool)))
-    solver.add(z3.Or(unexpressible, z3.And(widths, z3.Not(claim))))
-    return bool(solver.check() == z3.unsat)
+    solver.add(z3.Or(z3.Not(has_width(overlay_pool)), z3.And(overlay_width, z3.Not(claim))))
+    return bool(base_has_width and solver.check() == z3.unsat)
 
 
 def verify_budget() -> None:
-    """Proposition 2.1 for every integer domain size, and the 3.0 MiB statevector size."""
-    require(budget_holds(), 'Proposition 2.1 has a counterexample')
+    """Proposition 4.1 for every integer domain size, and the 3.0 MiB statevector size."""
+    require(budget_holds(), 'Proposition 4.1 has a counterexample')
     require((1 << MAX_QUBITS) * 48 == 3 * 1024 * 1024, '16-qubit statevector is not 3.0 MiB')
-    print('Proposition 2.1 (Z3): passed')
+    print('Proposition 4.1 (Z3): passed')

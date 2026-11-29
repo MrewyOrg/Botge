@@ -1,4 +1,4 @@
-//! Checks the Theorem 4.3 identities that Lean proves against the interval simulator, across all
+//! Checks the Theorem 3.3 identities that Lean proves against the interval simulator, across all
 //! 414 admissible configurations.
 //!
 //! Lean proves these identities for the exact Born law of the circuit it defines. Every simulator
@@ -62,7 +62,7 @@ impl Law {
 
   /// Enclosure of the cross-register angle `|θ_{bo,j,ℓ}| = u_L 2^{j+ℓ} / N_max`.
   fn cross_angle(&self, base_bit: u32, overlay_bit: u32) -> Interval {
-    coupling_scale(self.config.depth())
+    coupling_scale(self.config.level())
       * Interval::point(f64::from(1_u32 << (base_bit + overlay_bit)))
       / Interval::point(f64::from(
         1_u32 << self.config.base().max(self.config.overlay()),
@@ -81,7 +81,7 @@ fn dirichlet(size: u32, x: Interval) -> Interval {
 /// The `eq:intra-corr` prediction for bits `low < high` of a register whose partner has
 /// `partner_bits` qubits.
 fn intra_prediction(config: Config, low: u32, high: u32, partner_bits: u32) -> Interval {
-  let scale = coupling_scale(config.depth())
+  let scale = coupling_scale(config.level())
     / Interval::point(f64::from(1_u32 << config.base().max(config.overlay())));
   let (low, high) = (
     Interval::point(f64::from(1_u32 << low)),

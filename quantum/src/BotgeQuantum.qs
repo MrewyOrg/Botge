@@ -4,7 +4,6 @@ import Std.Convert.IntAsDouble;
 import Std.Diagnostics.Fact;
 import Std.Math.MaxI;
 import Std.Math.PI;
-import Std.Math.Sqrt;
 import Std.Measurement.MResetEachZ;
 
 export ApplyIsingRxCircuit, EntangleStack;
@@ -19,31 +18,39 @@ export ApplyIsingRxCircuit, EntangleStack;
 /// ## overlayReg
 /// Little-endian overlay register `O` with `n_o` qubits.
 /// ## steps
-/// Entanglement depth `L`.
+/// Coupling level `L`.
 ///
 /// # Remarks
 /// Each pair `(j, l)` receives `Rzz(theta_jl)` with
-/// `theta_jl = -u_L 2^j 2^l / max(N_b, N_o) < 0` and `u_L = phi^-1 sqrt(L)`, so the coupling
-/// uses `n_b n_o` pairwise-commuting gates with no global phase.
+/// `theta_jl = -u_L 2^j 2^l / max(N_b, N_o) < 0` and `u_L = (L + 3) pi / 19`, so the coupling
+/// uses `n_b n_o` pairwise-commuting gates with no global phase. Layer `k` applies the pairs with
+/// `j + l = k (mod max(n_b, n_o))`, which touch each qubit at most once, so the coupling has the
+/// optimal depth `max(n_b, n_o)`.
 operation ApplyPositionCoupling(
     baseReg : Qubit[],
     overlayReg : Qubit[],
     steps : Int
 ) : Unit is Adj + Ctl {
-    let goldenInverse = 0.5 * Sqrt(5.0) - 0.5;
-    let coupling = goldenInverse * Sqrt(IntAsDouble(steps));
-    let largest = IntAsDouble(MaxI(1 <<< Length(baseReg), 1 <<< Length(overlayReg)));
-    for j in IndexRange(baseReg) {
-        for l in IndexRange(overlayReg) {
-            let weight = IntAsDouble(1 <<< j) * IntAsDouble(1 <<< l);
-            let theta = -coupling * weight / largest;
-            Rzz(theta, baseReg[j], overlayReg[l]);
+    let coupling = IntAsDouble(steps + 3) * PI() / 19.0;
+    let overlayBits = Length(overlayReg);
+    let wider = Length(baseReg) >= overlayBits ? baseReg | overlayReg;
+    let layers = Length(wider);
+    let largest = IntAsDouble(MaxI(1 <<< Length(baseReg), 1 <<< overlayBits));
+    for k in IndexRange(wider) {
+        for j in IndexRange(baseReg) {
+            let l = (k - j + layers) % layers;
+            if l < overlayBits {
+                let weight = IntAsDouble(1 <<< j) * IntAsDouble(1 <<< l);
+                let theta = -coupling * weight / largest;
+                Rzz(theta, baseReg[j], overlayReg[l]);
+            }
         }
     }
 }
 
 /// # Summary
-/// Fails unless the register widths and depth lie in the admissible domain (`prop:budget`).
+/// Fails unless the register widths and coupling level lie in the admissible domain
+/// (`prop:budget`).
 ///
 /// # Input
 /// ## baseBits
@@ -51,7 +58,7 @@ operation ApplyPositionCoupling(
 /// ## overlayBits
 /// Overlay register width `n_o` (1..7), with `n_b + n_o <= 16`.
 /// ## steps
-/// Entanglement depth `L` (1..6).
+/// Coupling level `L` (1..6).
 function CheckDomain(baseBits : Int, overlayBits : Int, steps : Int) : Unit {
     Fact(baseBits >= 1 and baseBits <= 10, "baseBits must be in 1..10.");
     Fact(overlayBits >= 1 and overlayBits <= 7, "overlayBits must be in 1..7.");
@@ -68,11 +75,12 @@ function CheckDomain(baseBits : Int, overlayBits : Int, steps : Int) : Unit {
 /// ## overlayReg
 /// Little-endian overlay register `O` (1..7 qubits).
 /// ## steps
-/// Entanglement depth `L` (1..6).
+/// Coupling level `L` (1..6).
 ///
 /// # Remarks
 /// `U_L = (R_X^n_b (x) R_X^n_o) exp(-i V_L) (H^n_b (x) H^n_o)` with `R_X = Rx(-pi / 4)`, in
-/// `n_b n_o + 2 (n_b + n_o) <= 96` gates. Exposed as an `Adj + Ctl` unitary for testing.
+/// `n_b n_o + 2 (n_b + n_o) <= 95` gates at depth `max(n_b, n_o) + 2 <= 12`, counted before
+/// compilation to native gates and routing. Exposed as an `Adj + Ctl` unitary for testing.
 operation ApplyIsingRxCircuit(
     baseReg : Qubit[],
     overlayReg : Qubit[],
@@ -96,7 +104,7 @@ operation ApplyIsingRxCircuit(
 /// ## overlayBits
 /// Overlay register width `n_o` (1..7).
 /// ## steps
-/// Entanglement depth `L` (1..6).
+/// Coupling level `L` (1..6).
 ///
 /// # Output
 /// The measured base and overlay registers, least significant bit first.

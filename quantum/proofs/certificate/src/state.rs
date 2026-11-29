@@ -29,7 +29,7 @@ impl State {
   pub fn closed_form(config: Config) -> Self {
     let (base_size, overlay_size) = (config.base_size(), config.overlay_size());
     let max_size = Interval::point(base_size.max(overlay_size) as f64);
-    let gamma = Interval::point(2.0) * coupling_scale(config.depth()) / max_size;
+    let gamma = Interval::point(2.0) * coupling_scale(config.level()) / max_size;
     let norm = Interval::point(1.0) / Interval::point((base_size * overlay_size) as f64).sqrt();
     // Centered positions are half-integers below 2^10, so these subtractions are exact.
     let (base_center, overlay_center) = (
@@ -61,7 +61,7 @@ impl State {
   pub fn gate_by_gate(config: Config) -> Self {
     let (base_size, overlay_size) = (config.base_size(), config.overlay_size());
     let max_size = Interval::point(base_size.max(overlay_size) as f64);
-    let scale = coupling_scale(config.depth());
+    let scale = coupling_scale(config.level());
     let mut state = Self::zeros(config.qubits());
     state.re[0] = Interval::point(1.0);
     let (half, zero) = (Interval::point(0.5).sqrt(), Interval::point(0.0));

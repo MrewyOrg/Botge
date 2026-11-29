@@ -51,4 +51,4 @@ PDF build checks.
 The [Lean baseline](lean/README.md) inventories the Mathlib contribution guides, the standard linter
 set and syntax/environment linter specs, the Lake and `collectAxioms` references, and the VS Code
 Lean 4 settings schema. Its [audit](lean/AUDIT.md) records the strict Lake options, the MIT header
-license, the axiom audit, the admissible-domain scope of Theorem 4.3 (3), and verification commands.
+license, the axiom audit, the all-width scope of Corollary 3.4, and verification commands.

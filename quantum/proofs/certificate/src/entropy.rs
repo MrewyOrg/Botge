@@ -23,7 +23,7 @@ pub fn collision_entropy(config: Config) -> Interval {
     Interval::point(base_size.max(overlay_size) as f64),
     base_size.min(overlay_size),
   );
-  let scale = coupling_scale(config.depth());
+  let scale = coupling_scale(config.level());
   let off_diagonal: Interval = (1..min_size)
     .map(|delta| {
       let delta = Interval::point(delta as f64);

@@ -31,7 +31,7 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
 - **Naming and style** ([naming](../cache/lean-community-naming.md),
   [style](../cache/lean-community-style.md),
   [Style linters](../cache/lean-mathlib-linter-Style.lean)): theorems are `snake_case` and keep the
-  `.tex` numbering (`thm_4_3_msb_corr`), definitions are `lowerCamelCase` (`psiTwoByTwoClosed`,
+  `.tex` numbering (`thm_3_3_msb_corr`), definitions are `lowerCamelCase` (`psiTwoByTwoClosed`,
   `msbCorr`), modules are `UpperCamelCase`, and lines are at most 100 columns.
 - **Documentation** ([doc style](../cache/lean-community-doc.md),
   [DocString linter](../cache/lean-mathlib-linter-DocString.lean),
@@ -71,15 +71,14 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
    hash-command linter rejects under `warningAsError`. `audit_axioms` replaces it. A probe module
    declaring an axiom made the audit exit with status 1 and name both the axiom and its dependent
    theorem.
-4. **Lindemann–Weierstrass:** the scratch proof assumed `axiom lindemann_weierstrass_pi`. Theorem
-   4.2 (3) is now proved only on Botge's admissible domain (`n_b ∈ 1..10`, `n_o ∈ 1..7`,
-   `n_b + n_o ≤ 16`, `L ∈ 1..6`). There `N_min = 2^m` with `m ∈ 1..7`, and each of the 42 pairs
-   `(m, L)` places `u_L 2^m / 4` strictly between consecutive multiples of `π`, using rational
-   enclosures and `Real.pi_gt_d4` / `Real.pi_lt_d4`. The worst margin is about `0.114` at `(3, 6)`.
-   The `.tex` argues the all-widths statement with Lindemann–Weierstrass, and the unnumbered remark
-   after Theorem 4.3 records this admissible-domain argument.
+4. **Lindemann–Weierstrass:** the scratch proof assumed `axiom lindemann_weierstrass_pi`, and a
+   later version replaced it by 42 rational enclosures on the admissible domain. The schedule
+   `u_L = (L + 3)π / 19` removed both: `thm_3_3_msb_pos_iff` proves `c > 0 ⇔ η ∉ πZ` for every
+   `0 < u < π/2`, and `schedule_msb_distance` keeps `η = u_L 2^k / 4` at least `π/19` from `πZ`
+   because the prime 19 divides none of `(L + 3) 2^k`, so Corollary 3.4 holds at every pair of
+   widths with no axioms and no numeric case split.
 5. **Reuse before proof:** the formalization uses Mathlib's `Fintype.prod_sum`,
-   `finFunctionFinEquiv`, `Fin.revPerm`, `Real.goldenRatio`, `Matrix.kronecker` unitarity,
+   `finFunctionFinEquiv`, `Fin.revPerm`, `Nat.Prime.dvd_mul`, `Matrix.kronecker` unitarity,
    `Real.binEntropy`, Jensen's inequality, `IsHermitian.spectral_theorem`, `eigenvalues`,
    `roots_charpoly_eq_eigenvalues`, `charpoly_mul_comm_of_le` and `tsum_geometric_of_lt_one`. It
    also ports the scratch proofs (Dirichlet sum, purity bounds, Heisenberg identities, Morrie, the 2
@@ -87,24 +86,24 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
    data processing inequality (`klDiv_map_le`) is measure-theoretic, so the finite form is derived
    from the log-sum inequality.
 6. **Scope notes:**
-   - Theorem 4.1 holds for every ordering of the registers: `thm_4_1_entanglement` covers
-     `n_o ≤ n_b`, and `thm_4_1_entanglement_general` proves the `.tex` statement for every ordering
+   - Theorem 3.1 holds for every ordering of the registers: `thm_3_1_entanglement` covers
+     `n_o ≤ n_b`, and `thm_3_1_entanglement_general` proves the `.tex` statement for every ordering
      through `ampMat_swap`, which shows that exchanging the registers transposes the amplitude
      matrix.
-   - `eq:intra-corr` is formalized for both registers (`thm_4_3_intra_corr_base` and
-     `thm_4_3_intra_corr_overlay`).
-   - The Table 1 values and the Proposition 5.2 extremes and minimizers are proved outside Lean by
+   - `eq:intra-corr` is formalized for both registers (`thm_3_3_intra_corr_base` and
+     `thm_3_3_intra_corr_overlay`).
+   - The Table 1 values and the Proposition 4.3 extremes and minimizers are proved outside Lean by
      interval arithmetic in `quantum/proofs/certificate/tests/certificate_414.rs`, and
      `tests/lean_identities.rs` checks the simulator against the Lean-proved complement invariance,
      uniform bits, `eq:bitwise-corr` and `eq:intra-corr` in all 414 configurations. The other
      decimals printed in the `.tex` are proved to round to their printed digits by mpmath interval
      arithmetic in `verify_tex_constants.py`.
-   - Lean proves the printed inequalities: `0.659`, `0.953`, `0.304`, `0.687`, and
-     `(3/4)^256 < 1.05 × 10⁻³²`.
+   - Lean proves the printed inequalities `0.6696 < D_M(t) < 0.9460` (`thm_3_1_constants`) and
+     `(3/4)^256 < 1.04 × 10⁻³²`; the remaining decimals are checked by `verify_tex_constants.py`.
 7. **Renames:** the scratch definitions `psi2x2_circuit` and `psi2x2_closed` became
    `psiTwoByTwoCircuit` and `psiTwoByTwoClosed`. The scratch template's `Basic.lean` and README were
    dropped. The dedicated scratch circuit `psiTwoByTwoCircuit` (with `rxMatTwo` and `kronTwo`) was
-   later retired: `cor_4_4_psi` proves directly that the general circuit `psi` prepares
+   later retired: `cor_3_2_psi` proves directly that the general circuit `psi` prepares
    `psiTwoByTwoClosed`.
 8. **`docPrime`:** Mathlib disables it upstream (mathlib4#20560); Botge does not enable it.
 
@@ -114,28 +113,35 @@ A side-by-side read of every `texLabels` entry against the `.tex` (2026-11-26) c
 statements are faithful and closed the remaining fidelity gaps. Entropy and mutual information use
 `Real.log` (nats) rather than base-2 bits, preserving exact inequalities and factor ratios.
 
-- Corollary 4.4: `cor_4_4_psi` ties the closed-form statevector to the general circuit `psi`,
-  `cor_4_4_rhoB` and `cor_4_4_entropy` prove `ρ_B = ½ I + ½ cos ϑ_L X` and
-  `S(ρ_B) = h((1 + cos ϑ_L) / 2)` for its actual output (`TwoByTwoCircuit.lean`), and
-  `cor_4_4_mutualInfo` proves `mutualInfo (jointLaw 1 1 ...)` directly via
+- Third-round fidelity review (2026-11-29): Theorem 3.1 now states the Toeplitz form and purity for
+  the smaller register, which `thm_3_1_toeplitz` and `thm_3_1_toeplitz_base` prove;
+  `cor_3_2_rhoO_family` ties Corollary 3.2's `2 × 2` matrix to the circuit for every partner width;
+  `rem_3_5_uniform_mutualInfo_zero` proves Remark 3.5's zero information for the uniform law; and
+  Theorem 4.2 speaks of retained rectangles, the sets `acceptance` covers.
+- Corollary 3.2: `gL_one_eq_dirichlet`, `cor_3_2_eigen`, `cor_3_2_kernel_strictAnti` and
+  `cor_3_2_entropy_strictMono` give the one-qubit-against-a-register spectrum and its strictly
+  increasing entropy; `cor_3_2_psi` ties the `2 × 2` closed form to the general circuit `psi`,
+  `cor_3_2_rhoB` and `cor_3_2_entropy` prove `ρ_B = ½ I + ½ cos ϑ X` and
+  `S(ρ_B) = h((1 + cos ϑ) / 2)` for its actual output (`TwoByTwoCircuit.lean`), and
+  `cor_3_2_mutualInfo` proves `mutualInfo (jointLaw 1 1 ...)` directly via
   `mutualInfo_pushPair_equiv`.
-- Theorem 4.1 (`thm:entanglement`): `thm_4_1_entanglement`, `thm_4_1_toeplitz_base` and
-  `thm_4_1_entanglement_general` state the explicit conjugation `ρ_R = W ρ_R^(0) W†`
+- Theorem 3.1 (`thm:entanglement`): `thm_3_1_entanglement`, `thm_3_1_toeplitz_base` and
+  `thm_3_1_entanglement_general` state the explicit conjugation `ρ_R = W ρ_R^(0) W†`
   (`rhoO = W * rhoO0 * Wᴴ` and `rhoB = W * rhoB0 * Wᴴ`) across both register orderings (`n_o ≤ n_b`
   and `n_b ≤ n_o`).
-- Theorem 4.3 (`thm:pauli-corr`): `thm_4_3_psi_pauliX` proves `ψ(θ_L, θ_R)` directly using `pauliX`
-  alongside `thm_4_3_margL_compl`, `thm_4_3_margR_compl`, `thm_4_3_base_lower_half`,
-  `thm_4_3_overlay_lower_half`, `thm_4_3_intra_angle_pos` and `corr_spin`.
-- Lemma 4.2 (`lem:expected-corr`): parts (1), (2) and (4) are formalized by `prod_cos_two_pow`,
-  `lem_4_2_heis_rx`, `lem_4_2_heis_rx_quarter` and `lem_4_2_trig_plus_exp`, while part (3) is proved
-  via `expect_two_point_expand` and `energy_sub_xor`.
-- Theorem 5.1 (`thm:rejection`): `thm_5_1_rejection_admissible` composes `thm_5_1_acceptance_floor`
-  and `acceptance_le_one` with `thm_5_1_termination`, `thm_5_1_expected_tau`, `thm_5_1_tail` and
-  `thm_5_1_cond_law`.
+- Theorem 3.3 (`thm:bitwise-corr`): `thm_3_3_psi_pauliX` proves `ψ(θ_L, θ_R)` directly using
+  `pauliX` alongside `thm_3_3_margL_compl`, `thm_3_3_margR_compl`, `thm_3_3_base_lower_half`,
+  `thm_3_3_overlay_lower_half` and `corr_spin`. The kernel identities (`dirichlet_two_pow`,
+  `bitKernel_eq_prod`) and the readout and coupling pullbacks (`thm_3_3_heis_rx`,
+  `expect_two_point_expand`, `energy_sub_xor`) replace the former Lemma 4.2.
+- Theorem 4.2 (`thm:rejection`): `thm_4_2_rejection_schedule` composes `thm_4_2_analytic_floor`
+  (through `thm_4_2_quadrant` and `schedule_msbCorr_floor`) and `acceptance_le_one` with
+  `thm_4_2_termination`, `thm_4_2_expected_tau`, `thm_4_2_tail` and `thm_4_2_cond_law`;
+  `thm_4_2_finite_law` proves the finite first-acceptance law.
 
-Two steps stay on paper by design. Theorem 5.1 (3) proves the geometric-series identities, not the
+Two steps stay on paper by design. Theorem 4.2 (3) proves the geometric-series identities, not the
 step from i.i.d. trials to `P(τ = k) = (1 - p)^{k-1} p`, `E[τ] = ∑ P(τ > k)` and the law of `X_τ`.
-Proposition 3.2 proves the gate-count arithmetic and the `e^{iπ/8} H T† H` form of `R_X`, not the
+Proposition 2.2 proves the gate-count arithmetic and the `e^{iπ/8} H T† H` form of `R_X`, not the
 gate tally itself or the `exp(iπ/8 X)` and `H Rz(-π/4) H` forms.
 
 ## Verification

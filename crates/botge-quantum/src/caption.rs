@@ -8,7 +8,7 @@ use crate::Selection;
 const MAX_NAME_CHARS: usize = 100;
 
 impl fmt::Display for Selection<'_> {
-  /// Names the simulated circuit's width and depth and both drawn emotes as inline code.
+  /// Names the simulated circuit's width and coupling level and both drawn emotes as inline code.
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     write!(
       f,

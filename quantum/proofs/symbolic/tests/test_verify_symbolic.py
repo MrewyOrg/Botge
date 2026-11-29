@@ -26,12 +26,12 @@ class EntryPointTests(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                'Proposition 2.1 (Z3): passed',
-                'Proposition 3.2 (SymPy): passed',
-                'Theorem 4.1 (SymPy): passed',
-                'Theorem 4.3 (SymPy, Z3): passed',
-                'Corollary 4.4 (SymPy): passed',
-                'Theorem 5.1 (SymPy, Z3): passed',
+                'Proposition 4.1 (Z3): passed',
+                'Proposition 2.2 (SymPy): passed',
+                'Theorem 3.1 (SymPy): passed',
+                'Corollary 3.2 (SymPy): passed',
+                'Theorem 3.3 (SymPy, Z3): passed',
+                'Theorem 4.2 (SymPy, Z3): passed',
                 'All SymPy and Z3 checks passed.',
             ],
         )

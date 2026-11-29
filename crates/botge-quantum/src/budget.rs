@@ -1,23 +1,25 @@
-//! Register sizing for the quantum emote circuit (Proposition 2.1).
+//! Register sizing for the quantum emote circuit (Proposition 4.1).
 
 use core::{error::Error, fmt};
 
 /// Smallest pool the circuit samples from; a single emote leaves nothing to entangle.
 pub(crate) const MIN_POOL: usize = 2;
 
-/// Largest base pool that still uses the narrow `(512, 128)` cap.
-const NARROW_BASE_LIMIT: usize = 512;
+/// Widest base register: a 1024-emote pool needs ten qubits.
+const MAX_BASE_BITS: u32 = 10;
 
-/// Pool caps `(M_b^max, M_o^max)` when the base pool fits the narrow branch: 9 + 7 qubits.
-const NARROW_CAPS: (usize, usize) = (512, 128);
+/// Widest overlay register: a 128-emote pool needs seven qubits.
+const MAX_OVERLAY_BITS: u32 = 7;
 
-/// Pool caps `(M_b^max, M_o^max)` for larger base pools: 10 + 6 qubits.
-const WIDE_CAPS: (usize, usize) = (1024, 64);
+/// Qubits the circuit may use in total.
+const QUBIT_BUDGET: u32 = 16;
 
 /// Register budget for one quantum emote request.
 ///
-/// Each pool is capped piecewise, `n = ⌈log₂ M⌉` qubits address it, and every register is more than
-/// half occupied (`N / 2 < M ≤ N`), so the circuit uses at most sixteen qubits.
+/// The base pool takes up to ten qubits and the overlay pool up to seven of the remaining budget,
+/// `M_b = min(C_b, 2^10)` and `M_o = min(C_o, 2^min(7, 16 - n_b))`. Each register uses
+/// `n = ⌈log₂ M⌉` qubits and is more than half occupied (`N / 2 < M ≤ N`), so the circuit uses at
+/// most sixteen qubits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Budget {
   base_pool: u32,
@@ -42,13 +44,11 @@ impl Budget {
         count: overlay_count,
       });
     }
-    let (base_cap, overlay_cap) = if base_count <= NARROW_BASE_LIMIT {
-      NARROW_CAPS
-    } else {
-      WIDE_CAPS
-    };
-    let base_pool = capped(base_count, base_cap);
-    let overlay_pool = capped(overlay_count, overlay_cap);
+    let base_pool = capped(base_count, MAX_BASE_BITS);
+    let overlay_pool = capped(
+      overlay_count,
+      MAX_OVERLAY_BITS.min(QUBIT_BUDGET - bits(base_pool)),
+    );
     Ok(Self {
       base_pool,
       overlay_pool,
@@ -88,9 +88,9 @@ impl Budget {
   }
 }
 
-/// Caps `count` at `cap`; both caps fit in `u32`.
-fn capped(count: usize, cap: usize) -> u32 {
-  u32::try_from(count.min(cap)).unwrap_or(u32::MAX)
+/// Caps `count` at `2^cap_bits` emotes; every cap fits in `u32`.
+fn capped(count: usize, cap_bits: u32) -> u32 {
+  u32::try_from(count.min(1 << cap_bits)).unwrap_or(u32::MAX)
 }
 
 /// Register width `⌈log₂ pool⌉` for a pool of at least two emotes.

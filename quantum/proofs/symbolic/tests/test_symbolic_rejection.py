@@ -1,4 +1,4 @@
-"""Check Theorem 5.1 and that a weaker acceptance floor has a counterexample."""
+"""Check Theorem 4.2 and that a weaker acceptance floor has a counterexample."""
 
 import contextlib
 import io
@@ -11,12 +11,12 @@ class RejectionTests(unittest.TestCase):
     """Run the rejection-sampling checks and a broken floor."""
 
     def test_partial_sums_limits_and_floor_hold(self) -> None:
-        """Every Theorem 5.1 step passes."""
+        """Every Theorem 4.2 step passes."""
         with contextlib.redirect_stdout(io.StringIO()) as stdout:
             verify_rejection()
-        self.assertEqual(stdout.getvalue(), 'Theorem 5.1 (SymPy, Z3): passed\n')
+        self.assertEqual(stdout.getvalue(), 'Theorem 4.2 (SymPy, Z3): passed\n')
 
-    def test_weaker_wide_floor_has_a_counterexample(self) -> None:
-        """`p_A ≥ (1 + c) / 5` no longer guarantees `p_A > 1/4`."""
+    def test_weaker_quadrant_floor_has_a_counterexample(self) -> None:
+        """`p_A ≥ (1 + c) / 5` cannot guarantee the scheduled acceptance floor."""
         self.assertTrue(acceptance_floor_holds())
-        self.assertFalse(acceptance_floor_holds(wide_floor_divisor=5))
+        self.assertFalse(acceptance_floor_holds(quadrant_divisor=5))

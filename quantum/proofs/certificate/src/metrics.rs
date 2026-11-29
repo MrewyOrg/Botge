@@ -1,4 +1,4 @@
-//! Enclosures of every quantity Proposition 5.2 and Table 1 bound, from one simulated Born law.
+//! Enclosures of every quantity Proposition 4.3 and Table 1 bound, from one simulated Born law.
 
 use crate::{
   config::{Config, admissible},

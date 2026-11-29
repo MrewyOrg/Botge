@@ -6,9 +6,10 @@ Authors: Mrewy
 module
 
 public import BotgeLean.Circuit
+public import BotgeLean.Kernel
 public import Mathlib.Analysis.Matrix.Spectrum
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
-import BotgeLean.MsbAdmissible
+import BotgeLean.MsbCorrelation
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Analysis.Convex.SpecificFunctions.Deriv
 import Mathlib.Analysis.Matrix.PosDef
@@ -18,7 +19,7 @@ import Mathlib.Tactic.Polynomial.Basic
 import Mathlib.Tactic.ReduceModChar
 
 /-!
-# Toeplitz reduced state and strict non-maximal entanglement (Theorem 4.1, `thm:entanglement`)
+# Toeplitz reduced state and strict non-maximal entanglement (Theorem 3.1, `thm:entanglement`)
 
 Spectral facts come from Mathlib's Hermitian-matrix API (`IsHermitian.spectral_theorem`,
 `eigenvalues`, `roots_charpoly_eq_eigenvalues`, `charpoly_mul_comm_of_le`,
@@ -57,7 +58,7 @@ theorem trace_mul_self_eq (A : Matrix n n ℂ) (hA : A.IsHermitian) :
     trace_diagonal]
   simp [sq]
 
-/-- Theorem 4.1 (2) for a density matrix: with purity `1/n < Tr ρ² < 1`,
+/-- Theorem 3.1 (2) for a density matrix: with purity `1/n < Tr ρ² < 1`,
 `0 < S₂(ρ) ≤ S(ρ) < log n`. -/
 theorem vonNeumann_bounds (A : Matrix n n ℂ) (hA : A.PosSemidef) (htr : A.trace = 1)
     (hlo : 1 / (Fintype.card n : ℝ) < ((A * A).trace).re) (hhi : ((A * A).trace).re < 1) :
@@ -104,70 +105,8 @@ end Spectrum
 
 section ScratchThm41
 
-/-! Theorem 4.1 analytic lemmas ported from the scratch proof. -/
+/-! Theorem 3.1 analytic lemmas ported from the scratch proof. -/
 
-
-private theorem exp_sub_exp_neg (z : ℂ) :
-    Complex.exp (Complex.I * z) - Complex.exp (-(Complex.I * z)) =
-      2 * Complex.I * Complex.sin z := by
-  rw [mul_comm Complex.I z, ← neg_mul]
-  linear_combination (-Complex.I) * Complex.two_sin z -
-    (Complex.exp (-z * Complex.I) - Complex.exp (z * Complex.I)) * Complex.I_sq
-
-/-- Theorem 4.1: the centered Dirichlet sum over `M_N` (ported from the scratch proof). -/
-theorem thm_4_1_dirichlet_sum (N : ℕ) (θ : ℝ) (hsin : Real.sin (θ / 2) ≠ 0) :
-    ∑ x : Fin N, Complex.exp (Complex.I * (θ : ℂ) * ((x : ℂ) - ((N : ℂ) - 1) / 2)) =
-      (Real.sin ((N : ℝ) * θ / 2) / Real.sin (θ / 2) : ℂ) := by
-  have hsin_c : (Real.sin (θ / 2) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hsin
-  set d : ℂ := 2 * Complex.I * (Real.sin (θ / 2) : ℂ)
-  have hd : d ≠ 0 := mul_ne_zero (mul_ne_zero (by norm_num) Complex.I_ne_zero) hsin_c
-  have hstep : ∀ k : ℕ,
-      Complex.exp (Complex.I * (θ : ℂ) * ((k : ℂ) - ((N : ℂ) - 1) / 2)) * d =
-        Complex.exp (Complex.I * (θ : ℂ) * (((k + 1 : ℕ) : ℂ) - (N : ℂ) / 2)) -
-          Complex.exp (Complex.I * (θ : ℂ) * ((k : ℂ) - (N : ℂ) / 2)) := by
-    intro k
-    have hexp := exp_sub_exp_neg ((θ / 2 : ℝ) : ℂ)
-    rw [← Complex.ofReal_sin] at hexp
-    have hcast : ((θ / 2 : ℝ) : ℂ) = (θ : ℂ) / 2 := by push_cast; ring
-    have hd_eq : d = Complex.exp (Complex.I * ((θ / 2 : ℝ) : ℂ)) -
-        Complex.exp (-(Complex.I * ((θ / 2 : ℝ) : ℂ))) := by
-      dsimp only [d]
-      rw [← hexp]
-    rw [hd_eq, mul_sub, ← Complex.exp_add, ← Complex.exp_add, hcast]
-    congr 1 <;> congr 1 <;> push_cast <;> ring
-  have hsum_rng :
-      ∑ x : Fin N, Complex.exp (Complex.I * (θ : ℂ) * ((x : ℂ) - ((N : ℂ) - 1) / 2)) =
-        ∑ k ∈ Finset.range N,
-          Complex.exp (Complex.I * (θ : ℂ) * ((k : ℂ) - ((N : ℂ) - 1) / 2)) :=
-    Fin.sum_univ_eq_sum_range
-      (fun k : ℕ => Complex.exp (Complex.I * (θ : ℂ) * ((k : ℂ) - ((N : ℂ) - 1) / 2))) N
-  have hmul_lhs :
-      (∑ x : Fin N, Complex.exp (Complex.I * (θ : ℂ) * ((x : ℂ) - ((N : ℂ) - 1) / 2))) * d =
-        (Real.sin ((N : ℝ) * θ / 2) : ℂ) * (2 * Complex.I) := by
-    rw [hsum_rng, Finset.sum_mul]
-    have hcongr :
-        ∑ k ∈ Finset.range N,
-            Complex.exp (Complex.I * (θ : ℂ) * ((k : ℂ) - ((N : ℂ) - 1) / 2)) * d =
-          ∑ k ∈ Finset.range N,
-            (Complex.exp (Complex.I * (θ : ℂ) * (((k + 1 : ℕ) : ℂ) - (N : ℂ) / 2)) -
-              Complex.exp (Complex.I * (θ : ℂ) * ((k : ℂ) - (N : ℂ) / 2))) :=
-      Finset.sum_congr rfl fun k _ => hstep k
-    rw [hcongr, Finset.sum_range_sub (fun k : ℕ =>
-      Complex.exp (Complex.I * (θ : ℂ) * ((k : ℂ) - (N : ℂ) / 2))) N]
-    have ha : Complex.I * (θ : ℂ) * ((N : ℂ) - (N : ℂ) / 2) =
-        Complex.I * (((N : ℝ) * θ / 2 : ℝ) : ℂ) := by push_cast; ring
-    have hb : Complex.I * (θ : ℂ) * (((0 : ℕ) : ℂ) - (N : ℂ) / 2) =
-        -(Complex.I * (((N : ℝ) * θ / 2 : ℝ) : ℂ)) := by push_cast; ring
-    rw [ha, hb, exp_sub_exp_neg, ← Complex.ofReal_sin]
-    ring
-  have hmul_rhs :
-      ((Real.sin ((N : ℝ) * θ / 2) / Real.sin (θ / 2) : ℝ) : ℂ) * d =
-        (Real.sin ((N : ℝ) * θ / 2) : ℂ) * (2 * Complex.I) := by
-    rw [Complex.ofReal_div]
-    dsimp only [d]
-    field_simp [hsin_c]
-  rw [← Complex.ofReal_div]
-  exact mul_right_cancel₀ hd (hmul_lhs.trans hmul_rhs.symm)
 
 private theorem sum_ico_one_sub (N : ℕ) (hN : 1 ≤ N) :
     2 * ∑ d ∈ Finset.Ico 1 N, ((N : ℝ) - d) = (N : ℝ) * ((N : ℝ) - 1) := by
@@ -187,8 +126,8 @@ private theorem sum_ico_one_sub (N : ℕ) (hN : 1 ≤ N) :
     rw [← Nat.cast_ofNat, ← Nat.cast_mul, hgauss, Nat.cast_mul, Nat.cast_sub hN, Nat.cast_one]
   linarith
 
-/-- Theorem 4.1: Exact triangular sum normalization over off-diagonal Toeplitz pairs. -/
-theorem thm_4_1_triangular_sum (N : ℕ) (hN : 1 ≤ N) :
+/-- Theorem 3.1: Exact triangular sum normalization over off-diagonal Toeplitz pairs. -/
+theorem thm_3_1_triangular_sum (N : ℕ) (hN : 1 ≤ N) :
     (1 : ℝ) / N + (2 / (N : ℝ) ^ 2) * ∑ d ∈ Finset.Ico 1 N, ((N : ℝ) - d) = 1 := by
   have hNpos : (0 : ℝ) < N := by exact_mod_cast (by omega : 0 < N)
   have hs := sum_ico_one_sub N hN
@@ -201,8 +140,8 @@ theorem thm_4_1_triangular_sum (N : ℕ) (hN : 1 ≤ N) :
 noncomputable def gL (Nb : ℕ) (uL Δ : ℝ) : ℝ :=
   if Δ = 0 then 1 else Real.sin (uL * Δ) / ((Nb : ℝ) * Real.sin (uL * Δ / Nb))
 
-/-- Theorem 4.1: Two-sided bounds on the first subdiagonal entry `g_L(1)`. -/
-theorem thm_4_1_g1_bounds (Nb : ℕ) (hNb : 2 ≤ Nb) (uL : ℝ) (hu0 : 0 < uL)
+/-- Theorem 3.1: Two-sided bounds on the first subdiagonal entry `g_L(1)`. -/
+theorem thm_3_1_g1_bounds (Nb : ℕ) (hNb : 2 ≤ Nb) (uL : ℝ) (hu0 : 0 < uL)
     (hupi : uL < Real.pi / 2) :
     Real.sin uL / uL < gL Nb uL 1 ∧ gL Nb uL 1 ≤ Real.cos (uL / 2) := by
   have hNbpos : (0 : ℝ) < Nb := by exact_mod_cast (by omega : 0 < Nb)
@@ -315,8 +254,8 @@ private theorem gL_sq_le_one (Nb : ℕ) (hNb : 2 ≤ Nb) (uL : ℝ) (hu0 : 0 < u
   rw [hsq]
   nlinarith [abs_nonneg (Real.sin (uL * Δ) / ((Nb : ℝ) * Real.sin (uL * Δ / Nb)))]
 
-/-- Theorem 4.1: Universal strict two-sided bounds on the reduced-state purity `Tr(ρ_B^2)`. -/
-theorem thm_4_1_purity_bounds (Nb No : ℕ) (hNo : 2 ≤ No) (hNoNb : No ≤ Nb)
+/-- Theorem 3.1: Universal strict two-sided bounds on the reduced-state purity `Tr(ρ_B^2)`. -/
+theorem thm_3_1_purity_bounds (Nb No : ℕ) (hNo : 2 ≤ No) (hNoNb : No ≤ Nb)
     (uL : ℝ) (hu0 : 0 < uL) (hupi : uL < Real.pi / 2) :
     let P := (1 : ℝ) / No +
       (2 / (No : ℝ) ^ 2) * ∑ Δ ∈ Finset.Ico 1 No, ((No : ℝ) - Δ) * gL Nb uL Δ ^ 2
@@ -340,7 +279,7 @@ theorem thm_4_1_purity_bounds (Nb No : ℕ) (hNo : 2 ≤ No) (hNoNb : No ≤ Nb)
           ∑ Δ ∈ Finset.Ico 2 No, ((No : ℝ) - Δ) * gL Nb uL Δ ^ 2 := by
     rw [hsplit, Finset.sum_insert hnotmem]
     simp
-  have hg1 := thm_4_1_g1_bounds Nb hNb uL hu0 hupi
+  have hg1 := thm_3_1_g1_bounds Nb hNb uL hu0 hupi
   have hsinc_pos : 0 < Real.sin uL / uL :=
     div_pos (Real.sin_pos_of_pos_of_lt_pi hu0 (by linarith [Real.pi_pos])) hu0
   have hg1_pos : 0 < gL Nb uL 1 := lt_trans hsinc_pos hg1.1
@@ -361,7 +300,7 @@ theorem thm_4_1_purity_bounds (Nb No : ℕ) (hNo : 2 ≤ No) (hNoNb : No ≤ Nb)
     have hle : (Δ : ℝ) ≤ No := by exact_mod_cast (le_of_lt hΔ.2)
     have hsq := gL_sq_le_one Nb hNb uL hu0 hupi Δ (by omega) (by omega)
     nlinarith
-  have htri := thm_4_1_triangular_sum No (by omega)
+  have htri := thm_3_1_triangular_sum No (by omega)
   have htri_split :
       ∑ Δ ∈ Finset.Ico 1 No, ((No : ℝ) - Δ) =
         ((No : ℝ) - 1) + ∑ Δ ∈ Finset.Ico 2 No, ((No : ℝ) - Δ) := by
@@ -450,8 +389,8 @@ theorem rhoO_eq_transpose [Fintype B] (Ψ : Matrix B O ℂ) : rhoO Ψ = (Ψᴴ *
   rw [rhoO_apply, transpose_apply, Matrix.mul_apply]
   exact Finset.sum_congr rfl fun b _ ↦ by simp [Matrix.conjTranspose_apply, mul_comm]
 
-/-- Theorem 4.1 (Schmidt): `Tr ρ_B² = Tr ρ_O²` for every pure bipartite state. -/
-theorem thm_4_1_schmidt_purity [Fintype B] [Fintype O] (Ψ : Matrix B O ℂ) :
+/-- Theorem 3.1 (Schmidt): `Tr ρ_B² = Tr ρ_O²` for every pure bipartite state. -/
+theorem thm_3_1_schmidt_purity [Fintype B] [Fintype O] (Ψ : Matrix B O ℂ) :
     (rhoB Ψ * rhoB Ψ).trace = (rhoO Ψ * rhoO Ψ).trace := by
   rw [rhoO_eq_transpose, ← transpose_mul, trace_transpose, rhoB, Matrix.mul_assoc,
     trace_mul_comm]
@@ -465,8 +404,8 @@ theorem rhoB_posSemidef [Fintype O] (Ψ : Matrix B O ℂ) : (rhoB Ψ).PosSemidef
 theorem rhoO_posSemidef [Fintype B] (Ψ : Matrix B O ℂ) : (rhoO Ψ).PosSemidef :=
   posSemidef_conjTranspose_mul_self _
 
-/-- Theorem 4.1: `ρ_B` and `ρ_O` share their nonzero spectrum, so `S(ρ_B) = S(ρ_O)`. -/
-theorem thm_4_1_entropy_eq [Fintype B] [Fintype O] [DecidableEq B] [DecidableEq O]
+/-- Theorem 3.1: `ρ_B` and `ρ_O` share their nonzero spectrum, so `S(ρ_B) = S(ρ_O)`. -/
+theorem thm_3_1_entropy_eq [Fintype B] [Fintype O] [DecidableEq B] [DecidableEq O]
     (Ψ : Matrix B O ℂ) (h : Fintype.card O ≤ Fintype.card B) :
     vonNeumann (rhoB Ψ) (rhoB_posSemidef Ψ).isHermitian =
       vonNeumann (rhoO Ψ) (rhoO_posSemidef Ψ).isHermitian := by
@@ -482,7 +421,7 @@ theorem map_star_conjTranspose_mul [Fintype O] [DecidableEq O] (R : Matrix O O �
   ext i j
   simp [Matrix.mul_apply, Matrix.conjTranspose_apply]
 
-/-- Theorem 4.1 (1): local unitaries `Ψ ↦ R₁ Ψ R₂ᵀ` conjugate `ρ_O` by `R₂`. -/
+/-- Theorem 3.1 (1): local unitaries `Ψ ↦ R₁ Ψ R₂ᵀ` conjugate `ρ_O` by `R₂`. -/
 theorem rhoO_local_unitary [Fintype B] [Fintype O] [DecidableEq B] (R₁ : Matrix B B ℂ)
     (R₂ : Matrix O O ℂ) (hR₁ : R₁ᴴ * R₁ = 1) (Ψ : Matrix B O ℂ) :
     rhoO (R₁ * Ψ * R₂ᵀ) = R₂ * rhoO Ψ * R₂ᴴ := by
@@ -501,9 +440,9 @@ theorem rhoO_local_unitary [Fintype B] [Fintype O] [DecidableEq B] (R₁ : Matri
         rw [hU, Matrix.mul_one, rhoO]
         simp only [Matrix.mul_assoc]
 
-/-- Theorem 4.1 (1): unitary conjugation preserves the characteristic polynomial (isospectrality)
+/-- Theorem 3.1 (1): unitary conjugation preserves the characteristic polynomial (isospectrality)
 and the purity. -/
-theorem thm_4_1_isospectral [Fintype O] [DecidableEq O] (R : Matrix O O ℂ) (hR : Rᴴ * R = 1)
+theorem thm_3_1_isospectral [Fintype O] [DecidableEq O] (R : Matrix O O ℂ) (hR : Rᴴ * R = 1)
     (A : Matrix O O ℂ) :
     (R * A * Rᴴ).charpoly = A.charpoly ∧ (R * A * Rᴴ * (R * A * Rᴴ)).trace = (A * A).trace := by
   constructor
@@ -523,6 +462,18 @@ theorem gL_neg (Nb : ℕ) (u Δ : ℝ) : gL Nb u (-Δ) = gL Nb u Δ := by
   by_cases h : Δ = 0
   · simp [h]
   · simp [h, mul_neg, neg_div, Real.sin_neg, div_neg]
+
+/-- The first off-diagonal Toeplitz entry is the centered kernel, `g(1) = D_M(u / M)`. -/
+theorem gL_one_eq_dirichlet (N : ℕ) (hN : 2 ≤ N) (u : ℝ) (hu : 0 < u)
+    (hupi : u < Real.pi / 2) :
+    gL N u 1 = dirichlet N (u / N) := by
+  have hN0 : (0 : ℝ) < N := by exact_mod_cast (by omega : 0 < N)
+  have hs : Real.sin (u / N) ≠ 0 := by
+    refine (Real.sin_pos_of_pos_of_lt_pi (by positivity) ?_).ne'
+    have : u / N ≤ u := div_le_self hu.le (by exact_mod_cast (by omega : 1 ≤ N))
+    linarith [Real.pi_pos]
+  rw [dirichlet_eq_sin_div _ _ hs, mul_div_cancel₀ u hN0.ne']
+  simp [gL]
 
 /-- Toeplitz counting: `∑_{a,b < N} F(a - b) = N F(0) + 2 ∑_{d=1}^{N-1} (N - d) F(d)` for even
 `F`. -/
@@ -602,41 +553,40 @@ end Botge
 section Toeplitz
 
 /-- `V(x_b, x_o') - V(x_b, x_o) = (2 u_L / N_b) Δ (x_b - (N_b - 1)/2)` with `Δ = x_o - x_o'`. -/
-theorem energy_diff_base (nb no L : ℕ) (hle : no ≤ nb) (b : Fin nb → Fin 2)
+theorem energy_diff_base (nb no : ℕ) (u : ℝ) (hle : no ≤ nb) (b : Fin nb → Fin 2)
     (o o' : Fin no → Fin 2) :
-    energy (coupling nb no L) (Sum.elim b o') - energy (coupling nb no L) (Sum.elim b o) =
-      2 * uL L / 2 ^ nb * (((finFunctionFinEquiv o : ℕ) : ℝ) - (finFunctionFinEquiv o' : ℕ)) *
+    energy (coupling nb no u) (Sum.elim b o') - energy (coupling nb no u) (Sum.elim b o) =
+      2 * u / 2 ^ nb * (((finFunctionFinEquiv o : ℕ) : ℝ) - (finFunctionFinEquiv o' : ℕ)) *
         (((finFunctionFinEquiv b : ℕ) : ℝ) - ((2 : ℝ) ^ nb - 1) / 2) := by
   have hmax : max ((2 : ℝ) ^ nb) (2 ^ no) = 2 ^ nb :=
     max_eq_left (pow_le_pow_right₀ (by norm_num) hle)
-  rw [prop_3_2_coupling, prop_3_2_coupling, hmax]
+  rw [prop_2_2_coupling, prop_2_2_coupling, hmax]
   simp only [Sum.elim_comp_inl, Sum.elim_comp_inr]
   ring
 
 /-- The `x_b`-overlap: `Ψ⁽⁰⁾(b, o) conj Ψ⁽⁰⁾(b, o') = 2^{-(n_b+n_o)} e^{i θ (x_b - (N_b-1)/2)}`. -/
-theorem ampMat0_overlap (nb no L : ℕ) (hle : no ≤ nb) (b : Fin nb → Fin 2)
+theorem ampMat0_overlap (nb no : ℕ) (u : ℝ) (hle : no ≤ nb) (b : Fin nb → Fin 2)
     (o o' : Fin no → Fin 2) :
-    ampMat0 nb no (coupling nb no L) b o * star (ampMat0 nb no (coupling nb no L) b o') =
+    ampMat0 nb no (coupling nb no u) b o * star (ampMat0 nb no (coupling nb no u) b o') =
       ((2 : ℂ) ^ (nb + no))⁻¹ * exp (I *
-        ((2 * uL L / 2 ^ nb * (((finFunctionFinEquiv o : ℕ) : ℝ) - (finFunctionFinEquiv o' : ℕ)) :
+        ((2 * u / 2 ^ nb * (((finFunctionFinEquiv o : ℕ) : ℝ) - (finFunctionFinEquiv o' : ℕ)) :
           ℝ) : ℂ) * (((finFunctionFinEquiv b : ℕ) : ℂ) - (((2 ^ nb : ℕ) : ℂ) - 1) / 2)) := by
   rw [ampMat0, of_apply, of_apply, mul_comm, ← starRingEnd_apply, conj_isingState_mul,
-    energy_diff_base nb no L hle, Fintype.card_sum, Fintype.card_fin, Fintype.card_fin]
+    energy_diff_base nb no u hle, Fintype.card_sum, Fintype.card_fin, Fintype.card_fin]
   congr 2
   push_cast
   ring
 
-/-- Theorem 4.1 (1): the Toeplitz entries `ρ_O^(0)(x_o, x_o') = g_L(Δ) / N_o` (`n_o ≤ n_b`). -/
-theorem thm_4_1_toeplitz (nb no L : ℕ) (hle : no ≤ nb) (hL1 : 1 ≤ L) (hL6 : L ≤ 6)
+/-- Theorem 3.1 (1): the Toeplitz entries `ρ_O^(0)(x_o, x_o') = g_L(Δ) / N_o` (`n_o ≤ n_b`). -/
+theorem thm_3_1_toeplitz (nb no : ℕ) (u : ℝ) (hle : no ≤ nb) (hu0 : 0 < u) (hupi : u < Real.pi / 2)
     (o o' : Fin no → Fin 2) :
-    rhoO (ampMat0 nb no (coupling nb no L)) o o' =
-      ((1 / 2 ^ no * gL (2 ^ nb) (uL L)
+    rhoO (ampMat0 nb no (coupling nb no u)) o o' =
+      ((1 / 2 ^ no * gL (2 ^ nb) (u)
         (((finFunctionFinEquiv o : ℕ) : ℝ) - (finFunctionFinEquiv o' : ℕ)) : ℝ) : ℂ) := by
-  obtain ⟨hu0, hupi, -, -⟩ := uL_bounds L hL1 hL6
   set Δ : ℝ := ((finFunctionFinEquiv o : ℕ) : ℝ) - (finFunctionFinEquiv o' : ℕ)
-  set θ : ℝ := 2 * uL L / 2 ^ nb * Δ
+  set θ : ℝ := 2 * u / 2 ^ nb * Δ
   rw [rhoO_apply]
-  simp only [ampMat0_overlap nb no L hle]
+  simp only [ampMat0_overlap nb no u hle]
   rw [← Finset.mul_sum]
   have hsum : ∑ b : Fin nb → Fin 2, exp (I * (θ : ℂ) *
       (((finFunctionFinEquiv b : ℕ) : ℂ) - (((2 ^ nb : ℕ) : ℂ) - 1) / 2)) =
@@ -668,21 +618,21 @@ theorem thm_4_1_toeplitz (nb no L : ℕ) (hle : no ≤ nb) (hL1 : 1 ≤ L) (hL6 
           have h0 : (0 : ℝ) ≤ (finFunctionFinEquiv o : ℕ) := Nat.cast_nonneg _
           have h0' : (0 : ℝ) ≤ (finFunctionFinEquiv o' : ℕ) := Nat.cast_nonneg _
           linarith
-    have hhalf : θ / 2 = uL L * Δ / 2 ^ nb := by simp only [θ]; ring
+    have hhalf : θ / 2 = u * Δ / 2 ^ nb := by simp only [θ]; ring
     have hsin : Real.sin (θ / 2) ≠ 0 := by
       rw [hhalf]
       intro h0
-      have hbound : |uL L * Δ / 2 ^ nb| < Real.pi := by
+      have hbound : |u * Δ / 2 ^ nb| < Real.pi := by
         rw [abs_div, abs_mul, abs_of_pos hu0, abs_of_pos hNb, div_lt_iff₀ hNb]
-        calc uL L * |Δ| < uL L * 2 ^ nb := mul_lt_mul_of_pos_left hΔlt hu0
+        calc u * |Δ| < u * 2 ^ nb := mul_lt_mul_of_pos_left hΔlt hu0
           _ ≤ Real.pi * 2 ^ nb := by nlinarith [Real.pi_pos]
       have := (Real.sin_eq_zero_iff_of_lt_of_lt (abs_lt.mp hbound).1 (abs_lt.mp hbound).2).mp h0
       rcases mul_eq_zero.mp (div_eq_zero_iff.mp this |>.resolve_right hNb.ne') with h | h
       · exact hu0.ne' h
       · exact hΔ h
-    rw [thm_4_1_dirichlet_sum (2 ^ nb) θ hsin]
+    rw [thm_3_1_dirichlet_sum (2 ^ nb) θ hsin]
     simp only [gL, hΔ, ↓reduceIte]
-    have hNθ : ((2 ^ nb : ℕ) : ℝ) * θ / 2 = uL L * Δ := by
+    have hNθ : ((2 ^ nb : ℕ) : ℝ) * θ / 2 = u * Δ := by
       simp only [θ]
       push_cast
       field_simp
@@ -711,24 +661,24 @@ theorem trace_rhoO_ampMat (nb no : ℕ) (φ : ℝ) (J : Fin nb ⊕ Fin no → Fi
   rfl
 
 /-- The purity of the Toeplitz reduced state `ρ_O^(0)` (`eq:purity`). -/
-theorem purity_toeplitz (nb no L : ℕ) (hle : no ≤ nb) (hL1 : 1 ≤ L) (hL6 : L ≤ 6) :
-    ((rhoO (ampMat0 nb no (coupling nb no L)) * rhoO (ampMat0 nb no (coupling nb no L))).trace).re =
+theorem purity_toeplitz (nb no : ℕ) (u : ℝ) (hle : no ≤ nb) (hu0 : 0 < u) (hupi : u < Real.pi / 2) :
+    ((rhoO (ampMat0 nb no (coupling nb no u)) * rhoO (ampMat0 nb no (coupling nb no u))).trace).re =
       1 / (2 ^ no : ℕ) + (2 / ((2 ^ no : ℕ) : ℝ) ^ 2) *
-        ∑ d ∈ Ico 1 (2 ^ no : ℕ), (((2 ^ no : ℕ) : ℝ) - (d : ℝ)) * gL (2 ^ nb) (uL L) d ^ 2 := by
+        ∑ d ∈ Ico 1 (2 ^ no : ℕ), (((2 ^ no : ℕ) : ℝ) - (d : ℝ)) * gL (2 ^ nb) (u) d ^ 2 := by
   set N : ℕ := 2 ^ no
   have hN : (N : ℝ) ≠ 0 := by positivity
   have hentry : ∀ o o' : Fin no → Fin 2,
-      (rhoO (ampMat0 nb no (coupling nb no L)) o o' *
-        rhoO (ampMat0 nb no (coupling nb no L)) o' o).re =
-      1 / (N : ℝ) ^ 2 * gL (2 ^ nb) (uL L)
+      (rhoO (ampMat0 nb no (coupling nb no u)) o o' *
+        rhoO (ampMat0 nb no (coupling nb no u)) o' o).re =
+      1 / (N : ℝ) ^ 2 * gL (2 ^ nb) (u)
         (((finFunctionFinEquiv o : ℕ) : ℝ) - (finFunctionFinEquiv o' : ℕ)) ^ 2 := by
     intro o o'
-    rw [thm_4_1_toeplitz nb no L hle hL1 hL6, thm_4_1_toeplitz nb no L hle hL1 hL6,
-      ← Complex.ofReal_mul, Complex.ofReal_re, ← gL_neg (2 ^ nb) (uL L), neg_sub]
+    rw [thm_3_1_toeplitz nb no u hle hu0 hupi, thm_3_1_toeplitz nb no u hle hu0 hupi,
+      ← Complex.ofReal_mul, Complex.ofReal_re, ← gL_neg (2 ^ nb) (u), neg_sub]
     simp only [N]
     push_cast
     ring
-  set G : ℕ → ℕ → ℝ := fun a b ↦ 1 / (N : ℝ) ^ 2 * gL (2 ^ nb) (uL L) ((a : ℝ) - b) ^ 2
+  set G : ℕ → ℕ → ℝ := fun a b ↦ 1 / (N : ℝ) ^ 2 * gL (2 ^ nb) (u) ((a : ℝ) - b) ^ 2
   rw [Matrix.trace, Complex.re_sum]
   simp only [Matrix.diag, Matrix.mul_apply, Complex.re_sum, hentry]
   calc ∑ i : Fin no → Fin 2, ∑ x : Fin no → Fin 2,
@@ -742,47 +692,45 @@ theorem purity_toeplitz (nb no L : ℕ) (hle : no ≤ nb) (hL1 : 1 ≤ L) (hL6 :
         exact Finset.sum_congr rfl fun a _ ↦ Fin.sum_univ_eq_sum_range (fun b ↦ G a b) N
     _ = _ := by
         simp only [G, ← Finset.mul_sum]
-        rw [sum_toeplitz (fun x ↦ gL (2 ^ nb) (uL L) x ^ 2) (fun x ↦ by rw [gL_neg]) N,
-          show gL (2 ^ nb) (uL L) 0 = 1 by simp [gL], one_pow]
+        rw [sum_toeplitz (fun x ↦ gL (2 ^ nb) (u) x ^ 2) (fun x ↦ by rw [gL_neg]) N,
+          show gL (2 ^ nb) (u) 0 = 1 by simp [gL], one_pow]
         field_simp
 
-/-- **Theorem 4.1** (`thm:entanglement`), for `1 ≤ n_o ≤ n_b`, where `N_min = N_o`
-and `N_max = N_b`; `thm_4_1_entanglement_general` covers every ordering.
+/-- **Theorem 3.1** (`thm:entanglement`), for `1 ≤ n_o ≤ n_b`, where `N_min = N_o`
+and `N_max = N_b`; `thm_3_1_entanglement_general` covers every ordering.
 With `P = 1/N_o + (2/N_o²) ∑_{Δ=1}^{N_o-1} (N_o - Δ) g_L(Δ)²`:
 `ρ_O = W ρ_O^(0) W†` (`W = R_X^{⊗n_o}`), `ρ_O` is isospectral to the Toeplitz `ρ_O^(0)`,
 `Tr ρ_B² = Tr ρ_O² = P`, the two-sided bounds `eq:purity-bounds` hold, and
 `0 < S₂(ρ_B) ≤ S(ρ_B) < n_o log 2 = min(n_b, n_o) log 2` (nats). -/
-theorem thm_4_1_entanglement (nb no L : ℕ) (hno : 1 ≤ no) (hle : no ≤ nb) (hL1 : 1 ≤ L)
-    (hL6 : L ≤ 6) :
-    let Ψ := ampMat nb no (-(Real.pi / 4)) (coupling nb no L)
+theorem thm_3_1_entanglement (nb no : ℕ) (u : ℝ) (hno : 1 ≤ no) (hle : no ≤ nb) (hu0 : 0 < u)
+    (hupi : u < Real.pi / 2) :
+    let Ψ := ampMat nb no (-(Real.pi / 4)) (coupling nb no u)
     let W := tensor fun _ : Fin no ↦ rx (-(Real.pi / 4))
     let No : ℝ := ((2 ^ no : ℕ) : ℝ)
-    let u := uL L
     let P : ℝ := 1 / No + (2 / No ^ 2) *
       ∑ d ∈ Ico 1 (2 ^ no : ℕ), (No - (d : ℝ)) * gL (2 ^ nb) u d ^ 2
-    rhoO Ψ = W * rhoO (ampMat0 nb no (coupling nb no L)) * Wᴴ ∧
-      (rhoO Ψ).charpoly = (rhoO (ampMat0 nb no (coupling nb no L))).charpoly ∧
+    rhoO Ψ = W * rhoO (ampMat0 nb no (coupling nb no u)) * Wᴴ ∧
+      (rhoO Ψ).charpoly = (rhoO (ampMat0 nb no (coupling nb no u))).charpoly ∧
       ((rhoB Ψ * rhoB Ψ).trace).re = P ∧ ((rhoO Ψ * rhoO Ψ).trace).re = P ∧
       1 / No + (2 * (No - 1) / No ^ 2) * (Real.sin u / u) ^ 2 < P ∧
       P ≤ 1 - (2 * (No - 1) / No ^ 2) * Real.sin (u / 2) ^ 2 ∧ 1 / No < P ∧ P < 1 ∧
       0 < -Real.log P ∧
       -Real.log P ≤ vonNeumann (rhoB Ψ) (rhoB_posSemidef Ψ).isHermitian ∧
       vonNeumann (rhoB Ψ) (rhoB_posSemidef Ψ).isHermitian < no * Real.log 2 := by
-  intro Ψ W No u P
-  obtain ⟨hu0, hupi, -, -⟩ := uL_bounds L hL1 hL6
-  set Ψ0 := ampMat0 nb no (coupling nb no L)
+  intro Ψ W No P
+  set Ψ0 := ampMat0 nb no (coupling nb no u)
   have hρ : rhoO Ψ = W * rhoO Ψ0 * Wᴴ := by
     simp only [Ψ, Ψ0, W]
     rw [ampMat_eq, rhoO_local_unitary _ _ (tensor_rx_unitary _)]
-  obtain ⟨hchar, htr⟩ := thm_4_1_isospectral W (tensor_rx_unitary (ι := Fin no) (-(Real.pi / 4)))
+  obtain ⟨hchar, htr⟩ := thm_3_1_isospectral W (tensor_rx_unitary (ι := Fin no) (-(Real.pi / 4)))
     (rhoO Ψ0)
-  have hP0 := purity_toeplitz nb no L hle hL1 hL6
+  have hP0 := purity_toeplitz nb no u hle hu0 hupi
   have hPO : ((rhoO Ψ * rhoO Ψ).trace).re = P := by rw [hρ, htr, hP0]
-  have hPB : ((rhoB Ψ * rhoB Ψ).trace).re = P := by rw [thm_4_1_schmidt_purity, hPO]
+  have hPB : ((rhoB Ψ * rhoB Ψ).trace).re = P := by rw [thm_3_1_schmidt_purity, hPO]
   have h2No : (2 : ℕ) ≤ 2 ^ no := by
     calc 2 = 2 ^ 1 := by norm_num
       _ ≤ 2 ^ no := Nat.pow_le_pow_right (by norm_num) hno
-  obtain ⟨hlo, hup, hgt, hlt⟩ := thm_4_1_purity_bounds (2 ^ nb) (2 ^ no) h2No
+  obtain ⟨hlo, hup, hgt, hlt⟩ := thm_3_1_purity_bounds (2 ^ nb) (2 ^ no) h2No
     (Nat.pow_le_pow_right (by norm_num) hle) u hu0 hupi
   have hcardO : (Fintype.card (Fin no → Fin 2) : ℝ) = No := by
     simp [No]
@@ -791,7 +739,7 @@ theorem thm_4_1_entanglement (nb no L : ℕ) (hno : 1 ≤ no) (hle : no ≤ nb) 
   have hcardle : Fintype.card (Fin no → Fin 2) ≤ Fintype.card (Fin nb → Fin 2) := by
     simp only [Fintype.card_fun, Fintype.card_fin]
     exact Nat.pow_le_pow_right (by norm_num) hle
-  have hent := thm_4_1_entropy_eq Ψ hcardle
+  have hent := thm_3_1_entropy_eq Ψ hcardle
   refine ⟨hρ, by rw [hρ, hchar], hPB, hPO, hlo, hup, hgt, hlt, by rwa [hPO] at hS2, ?_, ?_⟩
   · rw [hent, ← hPO]
     exact hS2S
@@ -801,28 +749,21 @@ theorem thm_4_1_entanglement (nb no L : ℕ) (hno : 1 ≤ no) (hle : no ≤ nb) 
         rw [Fintype.card_fun, Fintype.card_fin, Fintype.card_fin, Nat.cast_pow, Real.log_pow]
         norm_num
 
-/-- Theorem 4.1 (2), printed constants: for `L ∈ 1..6`, `0.659 < sin u_L / u_L` and
-`g_L(1) ≤ cos(u_L / 2) ≤ cos(φ⁻¹ / 2) < 0.953`. -/
-theorem thm_4_1_constants (Nb L : ℕ) (hNb : 2 ≤ Nb) (hL1 : 1 ≤ L) (hL6 : L ≤ 6) :
-    (659 / 1000 : ℝ) < Real.sin (uL L) / uL L ∧
-      gL Nb (uL L) 1 ≤ Real.cos (uL L / 2) ∧
-      Real.cos (uL L / 2) ≤ Real.cos (Real.goldenRatio⁻¹ / 2) ∧
-      Real.cos (Real.goldenRatio⁻¹ / 2) < 953 / 1000 := by
-  obtain ⟨hu0, hupi, hu1, hu6⟩ := uL_bounds L hL1 hL6
-  obtain ⟨-, hu6', -, -⟩ := uL_bounds 6 (by norm_num) le_rfl
-  have hφ : Real.goldenRatio⁻¹ = uL 1 := by simp [uL]
-  have hmono : uL 1 ≤ uL L := by
-    unfold uL
-    exact mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt (by exact_mod_cast hL1))
-      (inv_pos.mpr Real.goldenRatio_pos).le
-  have hmono6 : uL L ≤ uL 6 := by
-    unfold uL
-    exact mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt (by exact_mod_cast hL6))
-      (inv_pos.mpr Real.goldenRatio_pos).le
-  refine ⟨?_, (thm_4_1_g1_bounds Nb hNb (uL L) hu0 hupi).2, ?_, ?_⟩
+/-- Theorem 3.1 (2), printed constants: for `L ∈ 1..6`, `0.6696 < sin u_L / u_L` and
+`g_L(1) ≤ cos(u_L / 2) < 0.9460`. -/
+theorem thm_3_1_constants (Nb L : ℕ) (hNb : 2 ≤ Nb) (hL1 : 1 ≤ L) (hL6 : L ≤ 6) :
+    (6696 / 10000 : ℝ) < Real.sin (uL L) / uL L ∧
+      gL Nb (uL L) 1 ≤ Real.cos (uL L / 2) ∧ Real.cos (uL L / 2) < 9460 / 10000 := by
+  obtain ⟨hu0, hupi⟩ := uL_bounds L hL1 hL6
+  obtain ⟨-, hu6'⟩ := uL_bounds 6 (by norm_num) le_rfl
+  have hmono : uL 1 ≤ uL L := uL_strictMono.monotone hL1
+  have hmono6 : uL L ≤ uL 6 := uL_strictMono.monotone hL6
+  have hp := Real.pi_lt_d4
+  have hp' := Real.pi_gt_d4
+  refine ⟨?_, (thm_3_1_g1_bounds Nb hNb (uL L) hu0 hupi).2, ?_⟩
   · -- `sin t / t` is antitone on `(0, π]` (concavity of `sin`), so its minimum is at `u_6`.
+    have h6 : 0 < uL 6 := by linarith
     have hanti : Real.sin (uL 6) / uL 6 ≤ Real.sin (uL L) / uL L := by
-      have h6 : 0 < uL 6 := by linarith
       rcases hmono6.eq_or_lt with heq | hlt
       · rw [heq]
       have hconc := strictConcaveOn_sin_Icc.concaveOn.2
@@ -835,35 +776,37 @@ theorem thm_4_1_constants (Nb L : ℕ) (hNb : 2 ≤ Nb) (hL1 : 1 ≤ L) (hL6 : L
         div_le_iff₀ h6] at hconc
       rw [div_le_div_iff₀ h6 hu0]
       linarith
-    have hy0 : 0 < Real.pi / 2 - uL 6 := by linarith
-    have hy1 : Real.pi / 2 - uL 6 < 57 / 1000 := by
-      obtain ⟨hl, -⟩ := uL_encl_6
-      norm_num at hl
-      linarith [Real.pi_lt_d4]
-    have hsin6 : Real.sin (uL 6) = Real.cos (Real.pi / 2 - uL 6) := by
-      rw [Real.cos_pi_div_two_sub]
-    have hcos := Real.one_sub_sq_div_two_le_cos (x := Real.pi / 2 - uL 6)
-    have hsin_lo : (99837 / 100000 : ℝ) < Real.sin (uL 6) := by
-      rw [hsin6]
-      nlinarith
-    calc (659 / 1000 : ℝ) < Real.sin (uL 6) / uL 6 := by
-          rw [lt_div_iff₀ (by linarith)]
+    have hu6 : uL 6 = Real.pi / 2 - Real.pi / 38 := by
+      unfold uL
+      ring
+    have hsin6 : Real.sin (uL 6) = Real.cos (Real.pi / 38) := by
+      rw [hu6, Real.sin_pi_div_two_sub]
+    have hcos := Real.one_sub_sq_div_two_le_cos (x := Real.pi / 38)
+    have hpi2 : Real.pi ^ 2 < (31416 / 10000 : ℝ) ^ 2 := by
+      nlinarith [Real.pi_pos]
+    calc (6696 / 10000 : ℝ) < Real.sin (uL 6) / uL 6 := by
+          rw [lt_div_iff₀ h6, hsin6, hu6]
           nlinarith
       _ ≤ _ := hanti
-  · rw [hφ]
-    exact Real.cos_le_cos_of_nonneg_of_le_pi (by linarith) (by linarith [Real.pi_pos])
-      (by linarith)
-  · rw [hφ]
-    obtain ⟨hl, hh⟩ := uL_encl_1
-    norm_num at hl hh
-    have hx0 : 0 < uL 1 / 2 := by linarith
+  · have hanti : Real.cos (uL L / 2) ≤ Real.cos (uL 1 / 2) :=
+      Real.cos_le_cos_of_nonneg_of_le_pi (by unfold uL; positivity) (by linarith)
+        (by linarith)
+    have hu1 : uL 1 / 2 = 2 * Real.pi / 19 := by
+      unfold uL
+      push_cast
+      ring
+    have hx0 : 0 < uL 1 / 2 := by rw [hu1]; positivity
+    have hlo : (33068 / 100000 : ℝ) < uL 1 / 2 := by rw [hu1]; linarith
+    have hhi : uL 1 / 2 < (3307 / 10000 : ℝ) := by rw [hu1]; linarith
     have hb := Real.cos_bound (x := uL 1 / 2) (by rw [abs_of_pos hx0]; linarith)
     rw [abs_of_pos hx0] at hb
     have hup : Real.cos (uL 1 / 2) ≤ 1 - (uL 1 / 2) ^ 2 / 2 + (uL 1 / 2) ^ 4 * (5 / 96) := by
       linarith [le_abs_self (Real.cos (uL 1 / 2) - (1 - (uL 1 / 2) ^ 2 / 2))]
-    have hx2 : ((309 / 1000 : ℝ)) ^ 2 < (uL 1 / 2) ^ 2 := by nlinarith
-    have hx4 : (uL 1 / 2) ^ 4 < ((31 / 100 : ℝ)) ^ 4 :=
-      pow_lt_pow_left₀ (by linarith) hx0.le (by norm_num)
+    have hx2 : ((33068 / 100000 : ℝ)) ^ 2 < (uL 1 / 2) ^ 2 :=
+      pow_lt_pow_left₀ hlo (by norm_num) (by norm_num)
+    have hx4 : (uL 1 / 2) ^ 4 < ((3307 / 10000 : ℝ)) ^ 4 :=
+      pow_lt_pow_left₀ hhi hx0.le (by norm_num)
+    have : Real.cos (uL 1 / 2) < 9460 / 10000 := by nlinarith
     linarith
 
 end Main
@@ -873,24 +816,24 @@ section Swap
 variable {ι ι' : Type*} [Fintype ι] [DecidableEq ι] [Fintype ι'] [DecidableEq ι']
 
 /-- Exchanging the registers transposes the amplitude matrix. -/
-theorem ampMat_swap (nb no L : ℕ) (φ : ℝ) :
-    ampMat nb no φ (coupling nb no L) = (ampMat no nb φ (coupling no nb L))ᵀ := by
+theorem ampMat_swap (nb no : ℕ) (u : ℝ) (φ : ℝ) :
+    ampMat nb no φ (coupling nb no u) = (ampMat no nb φ (coupling no nb u))ᵀ := by
   ext b o
-  have hJ : coupling no nb L =
-      fun p q ↦ coupling nb no L (Equiv.sumComm _ _ p) (Equiv.sumComm _ _ q) :=
-    funext fun p ↦ funext fun q ↦ coupling_swap nb no L p q
+  have hJ : coupling no nb u =
+      fun p q ↦ coupling nb no u (Equiv.sumComm _ _ p) (Equiv.sumComm _ _ q) :=
+    funext fun p ↦ funext fun q ↦ coupling_swap nb no u p q
   have hy : Sum.elim o b = Sum.elim b o ∘ Equiv.sumComm (Fin no) (Fin nb) := by
     funext p
     rcases p with l | j <;> rfl
   rw [transpose_apply, ampMat, ampMat, of_apply, of_apply, hJ, hy, psi_relabel]
 
 /-- Exchanging the registers transposes the amplitude matrix before the readout layer. -/
-theorem ampMat0_swap (nb no L : ℕ) :
-    ampMat0 nb no (coupling nb no L) = (ampMat0 no nb (coupling no nb L))ᵀ := by
+theorem ampMat0_swap (nb no : ℕ) (u : ℝ) :
+    ampMat0 nb no (coupling nb no u) = (ampMat0 no nb (coupling no nb u))ᵀ := by
   ext b o
-  have hJ : coupling no nb L =
-      fun p q ↦ coupling nb no L (Equiv.sumComm _ _ p) (Equiv.sumComm _ _ q) :=
-    funext fun p ↦ funext fun q ↦ coupling_swap nb no L p q
+  have hJ : coupling no nb u =
+      fun p q ↦ coupling nb no u (Equiv.sumComm _ _ p) (Equiv.sumComm _ _ q) :=
+    funext fun p ↦ funext fun q ↦ coupling_swap nb no u p q
   have hy : Sum.elim o b = Sum.elim b o ∘ Equiv.sumComm (Fin no) (Fin nb) := by
     funext p
     rcases p with l | j <;> rfl
@@ -920,17 +863,16 @@ end Swap
 
 section General
 
-/-- **Theorem 4.1** (`thm:entanglement`) for all register widths `n_b, n_o ≥ 1`, as the
+/-- **Theorem 3.1** (`thm:entanglement`) for all register widths `n_b, n_o ≥ 1`, as the
 `.tex` states it. With `N_min = 2^{min(n_b, n_o)}`, `N_max = 2^{max(n_b, n_o)}`
 and `P = 1/N_min + (2/N_min²) ∑_{Δ=1}^{N_min-1} (N_min - Δ) g_L(Δ)²` (where `g_L` uses `N_max`):
 `Tr ρ_B² = Tr ρ_O² = P`, the bounds `eq:purity-bounds` hold, and
 `0 < S₂(ρ_B) ≤ S(ρ_B) < min(n_b, n_o) log 2` (nats). Exchanging the registers transposes the
-amplitude matrix (`ampMat_swap`), so the case `n_b < n_o` follows from `thm_4_1_entanglement`. -/
-theorem thm_4_1_entanglement_general (nb no L : ℕ) (hnb : 1 ≤ nb) (hno : 1 ≤ no) (hL1 : 1 ≤ L)
-    (hL6 : L ≤ 6) :
-    let Ψ := ampMat nb no (-(Real.pi / 4)) (coupling nb no L)
+amplitude matrix (`ampMat_swap`), so the case `n_b < n_o` follows from `thm_3_1_entanglement`. -/
+theorem thm_3_1_entanglement_general (nb no : ℕ) (u : ℝ) (hnb : 1 ≤ nb) (hno : 1 ≤ no) (hu0 : 0 < u)
+    (hupi : u < Real.pi / 2) :
+    let Ψ := ampMat nb no (-(Real.pi / 4)) (coupling nb no u)
     let Nmin : ℝ := ((2 ^ min nb no : ℕ) : ℝ)
-    let u := uL L
     let P : ℝ := 1 / Nmin + (2 / Nmin ^ 2) *
       ∑ d ∈ Ico 1 (2 ^ min nb no : ℕ), (Nmin - (d : ℝ)) * gL (2 ^ max nb no) u d ^ 2
     ((rhoB Ψ * rhoB Ψ).trace).re = P ∧ ((rhoO Ψ * rhoO Ψ).trace).re = P ∧
@@ -939,17 +881,17 @@ theorem thm_4_1_entanglement_general (nb no L : ℕ) (hnb : 1 ≤ nb) (hno : 1 �
       0 < -Real.log P ∧
       -Real.log P ≤ vonNeumann (rhoB Ψ) (rhoB_posSemidef Ψ).isHermitian ∧
       vonNeumann (rhoB Ψ) (rhoB_posSemidef Ψ).isHermitian < (min nb no : ℕ) * Real.log 2 := by
-  intro Ψ Nmin u P
+  intro Ψ Nmin P
   rcases le_total no nb with hle | hle
   · simp only [Nmin, P, min_eq_right hle, max_eq_left hle]
     obtain ⟨-, -, hPB, hPO, hlo, hup, hgt, hlt, hpos, hS2, hS⟩ :=
-      thm_4_1_entanglement nb no L hno hle hL1 hL6
+      thm_3_1_entanglement nb no u hno hle hu0 hupi
     exact ⟨hPB, hPO, hlo, hup, hgt, hlt, hpos, hS2, hS⟩
   · simp only [Nmin, P, min_eq_left hle, max_eq_right hle]
     obtain ⟨-, -, hPB, hPO, hlo, hup, hgt, hlt, hpos, hS2, hS⟩ :=
-      thm_4_1_entanglement no nb L hnb hle hL1 hL6
-    set Ψ' := ampMat no nb (-(Real.pi / 4)) (coupling no nb L)
-    have hΨ : Ψ = Ψ'ᵀ := ampMat_swap nb no L _
+      thm_3_1_entanglement no nb u hnb hle hu0 hupi
+    set Ψ' := ampMat no nb (-(Real.pi / 4)) (coupling no nb u)
+    have hΨ : Ψ = Ψ'ᵀ := ampMat_swap nb no u _
     have hB : rhoB Ψ = rhoO Ψ' := by rw [hΨ, rhoB_transpose]
     have hO : rhoO Ψ = rhoB Ψ' := by rw [hΨ, rhoO_transpose]
     have hcard : Fintype.card (Fin nb → Fin 2) ≤ Fintype.card (Fin no → Fin 2) := by
@@ -958,39 +900,39 @@ theorem thm_4_1_entanglement_general (nb no L : ℕ) (hnb : 1 ≤ nb) (hno : 1 �
     have hS' : vonNeumann (rhoB Ψ) (rhoB_posSemidef Ψ).isHermitian =
         vonNeumann (rhoB Ψ') (rhoB_posSemidef Ψ').isHermitian :=
       (vonNeumann_congr hB _ (rhoO_posSemidef Ψ').isHermitian).trans
-        (thm_4_1_entropy_eq Ψ' hcard).symm
+        (thm_3_1_entropy_eq Ψ' hcard).symm
     refine ⟨by rw [hB]; exact hPO, by rw [hO]; exact hPB, hlo, hup, hgt, hlt, hpos, ?_, ?_⟩
     · rw [hS']
       exact hS2
     · rw [hS']
       exact hS
 
-/-- Theorem 4.1 (1) for the base register when `1 ≤ n_b ≤ n_o`, so `N_min = N_b`:
+/-- Theorem 3.1 (1) for the base register when `1 ≤ n_b ≤ n_o`, so `N_min = N_b`:
 `ρ_B = W ρ_B^(0) W†` (`W = R_X^{⊗n_b}`), `ρ_B` is isospectral to the Toeplitz `ρ_B^(0)`, whose
 entries are `ρ_B^(0)(x_b, x_b') = g_L(x_b - x_b') / N_b` with `g_L` built from `N_max = N_o`. -/
-theorem thm_4_1_toeplitz_base (nb no L : ℕ) (hnb : 1 ≤ nb) (hle : nb ≤ no) (hL1 : 1 ≤ L)
-    (hL6 : L ≤ 6) :
+theorem thm_3_1_toeplitz_base (nb no : ℕ) (u : ℝ) (hnb : 1 ≤ nb) (hle : nb ≤ no) (hu0 : 0 < u)
+    (hupi : u < Real.pi / 2) :
     let W := tensor fun _ : Fin nb ↦ rx (-(Real.pi / 4))
-    rhoB (ampMat nb no (-(Real.pi / 4)) (coupling nb no L)) =
-        W * rhoB (ampMat0 nb no (coupling nb no L)) * Wᴴ ∧
-      (rhoB (ampMat nb no (-(Real.pi / 4)) (coupling nb no L))).charpoly =
-        (rhoB (ampMat0 nb no (coupling nb no L))).charpoly ∧
-      ∀ b b' : Fin nb → Fin 2, rhoB (ampMat0 nb no (coupling nb no L)) b b' =
-        ((1 / 2 ^ nb * gL (2 ^ no) (uL L)
+    rhoB (ampMat nb no (-(Real.pi / 4)) (coupling nb no u)) =
+        W * rhoB (ampMat0 nb no (coupling nb no u)) * Wᴴ ∧
+      (rhoB (ampMat nb no (-(Real.pi / 4)) (coupling nb no u))).charpoly =
+        (rhoB (ampMat0 nb no (coupling nb no u))).charpoly ∧
+      ∀ b b' : Fin nb → Fin 2, rhoB (ampMat0 nb no (coupling nb no u)) b b' =
+        ((1 / 2 ^ nb * gL (2 ^ no) (u)
           (((finFunctionFinEquiv b : ℕ) : ℝ) - (finFunctionFinEquiv b' : ℕ)) : ℝ) : ℂ) := by
-  have hΨ : rhoB (ampMat nb no (-(Real.pi / 4)) (coupling nb no L)) =
-      rhoO (ampMat no nb (-(Real.pi / 4)) (coupling no nb L)) := by
+  have hΨ : rhoB (ampMat nb no (-(Real.pi / 4)) (coupling nb no u)) =
+      rhoO (ampMat no nb (-(Real.pi / 4)) (coupling no nb u)) := by
     rw [ampMat_swap, rhoB_transpose]
-  have hΨ0 : rhoB (ampMat0 nb no (coupling nb no L)) =
-      rhoO (ampMat0 no nb (coupling no nb L)) := by
+  have hΨ0 : rhoB (ampMat0 nb no (coupling nb no u)) =
+      rhoO (ampMat0 no nb (coupling no nb u)) := by
     rw [ampMat0_swap, rhoB_transpose]
   refine ⟨?_, ?_, fun b b' ↦ ?_⟩
   · rw [hΨ, hΨ0]
-    exact (thm_4_1_entanglement no nb L hnb hle hL1 hL6).1
+    exact (thm_3_1_entanglement no nb u hnb hle hu0 hupi).1
   · rw [hΨ, hΨ0]
-    exact (thm_4_1_entanglement no nb L hnb hle hL1 hL6).2.1
+    exact (thm_3_1_entanglement no nb u hnb hle hu0 hupi).2.1
   · rw [hΨ0]
-    exact thm_4_1_toeplitz no nb L hle hL1 hL6 b b'
+    exact thm_3_1_toeplitz no nb u hle hu0 hupi b b'
 
 end General
 

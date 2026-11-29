@@ -1,4 +1,4 @@
-//! Checks the derived metrics against the closed-form 2-by-2 law of Corollary 4.4.
+//! Checks the derived metrics against the closed-form 2-by-2 law of Corollary 3.2.
 
 #![expect(
   clippy::missing_panics_doc,
@@ -11,16 +11,16 @@ use crate::config::coupling_scale;
 #[test]
 fn two_by_two_metrics_follow_corollary_4_4() {
   let one = Interval::point(1.0);
-  for depth in 1..=6 {
-    let metrics = Metrics::new(Config::new(1, 1, depth));
-    let (correlation, _) = (coupling_scale(depth) / Interval::point(2.0)).sin_cos();
+  for level in 1..=6 {
+    let metrics = Metrics::new(Config::new(1, 1, level));
+    let (correlation, _) = (coupling_scale(level) / Interval::point(2.0)).sin_cos();
     let agree = (one + correlation) / Interval::point(2.0);
     let information = one - entropy(&[agree, one - agree]);
     assert!(metrics.total.contains(1.0));
     assert!(metrics.base_entropy.contains(1.0) && metrics.overlay_entropy.contains(1.0));
     assert!(
       metrics.mutual_information.overlaps(information),
-      "L = {depth}"
+      "L = {level}"
     );
     assert!(
       metrics
@@ -47,10 +47,10 @@ fn median_brackets_the_middle_order_statistics() {
 fn arg_min_requires_a_provably_unique_minimizer() {
   let metrics: Vec<Metrics> = [3, 1, 2]
     .into_iter()
-    .map(|depth| Metrics::new(Config::new(1, 1, depth)))
+    .map(|level| Metrics::new(Config::new(1, 1, level)))
     .collect();
   let found = arg_min(&metrics, |m| m.mutual_information);
-  assert_eq!(found.map(|m| m.config.depth()), Some(1));
+  assert_eq!(found.map(|m| m.config.level()), Some(1));
   assert!(arg_min(&metrics, |_| Interval::point(1.0)).is_none());
   assert!(arg_min(&[], |m: &Metrics| m.total).is_none());
 }

@@ -1,7 +1,7 @@
 //! Statevector simulator for the computer-assisted certificate of `quantum/docs/botge-quantum.tex`.
 //!
 //! [`admissible`] enumerates the 414 register configurations Botge can run, [`State`] simulates the
-//! Ising-Rx circuit for one of them, and [`Metrics`] derives every quantity that Proposition 5.2
+//! Ising-Rx circuit for one of them, and [`Metrics`] derives every quantity that Proposition 4.3
 //! and Table 1 bound. Every computed value is an [`Interval`] that contains the exact real value,
 //! so `tests/certificate_414.rs` turns the sweep into a computer-assisted proof of those bounds.
 //! Unit tests check the simulator against closed forms and the production register budget.

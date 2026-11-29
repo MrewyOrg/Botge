@@ -4,7 +4,7 @@ use botge_domain::emotes::Emote;
 
 use crate::{EntangleRequest, Pools, QuantumError, Sample, Steps};
 
-/// One `/quantum-emote` request: the sliced pools and the circuit depth.
+/// One `/quantum-emote` request: the sliced pools and the coupling level.
 #[derive(Clone, Debug)]
 pub struct Plan<'a> {
   pools: Pools<'a>,

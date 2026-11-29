@@ -144,7 +144,7 @@ and coverage gates when asked; CI runs them on every PR.
   `.venv/bin/python scripts/quantum/check_proofs.py`, narrowed with `--only lean|symbolic|rust|tex`
   to the stages a change touches; add `sh scripts/quality/check-latex.sh` for `.tex` changes, and
   the circuit tests in the [quantum guide](../quantum/README.md#setup-and-checks), which compare the
-  Q# simulation with the printed Table 1 and Proposition 5.2 numbers.
+  Q# simulation with the printed Table 1 and Proposition 4.3 numbers.
 - **`chemistry/` or `crates/botge-chemistry`:** Ruff, Pyright, and pytest with 90% branch coverage
   on `chemistry/` (`--extra chemistry`), Rust checks (`static`, `coverage`, `miri`) on
   `botge-chemistry`, `.venv/bin/python scripts/chemistry/check_chemistry_proofs.py`, and

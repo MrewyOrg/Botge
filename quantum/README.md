@@ -1,9 +1,10 @@
 # Botge quantum sidecar
 
 CPU-only Q# entanglement circuit and FastAPI sidecar (`compose.quantum.yaml`) for Botge. It samples
-the pure-quantum Ising-Rx circuit of the [specification](docs/botge-quantum.tex) (Definition 3.1)
-with `EntangleStack` under `TargetProfile.Base`, `QDK_PYTHON_TELEMETRY=none` and a 16-qubit ceiling:
-no classical randomness, mid-circuit branching or style register.
+the pure-quantum Ising-Rx circuit of the [specification](docs/botge-quantum.tex) (Definition 2.1)
+with `EntangleStack` under `TargetProfile.Base`, `QDK_PYTHON_TELEMETRY=none` and a 16-qubit ceiling.
+The circuit uses coupling `u_L = (L + 3)π/19` and fixed `Rx(-π/4)` readout, with no classical
+randomness, mid-circuit branching or style register.
 
 ## HTTP contract
 
@@ -16,9 +17,10 @@ no classical randomness, mid-circuit branching or style register.
 - The response is
   `{"mode": "entangle", "qubits": n_b + n_o, "base_index": int, "overlay_index": int}`, decoded
   little-endian from the measured `(Result[], Result[])`.
-- Rejection sampling runs single shots until one lands inside both pools (Theorem 5.1): powers of
-  two always accept the first shot, the acceptance probability is above 1/4, and after 256 rejected
-  shots (probability below `1.05e-32`) the request fails with HTTP 503
+- Rejection sampling runs single shots until one lands inside both pools (Theorem 4.2). Two
+  power-of-two pools accept the first shot. For all valid pools, acceptance is at least
+  `1/4 + sin²(π/19)/(u_L N_min)`, where `N_min` is the smaller register size. After 256 rejected
+  shots (probability below `(3/4)^256`, about `1.037e-32`), the request fails with HTTP 503
   `rejection sampling budget exhausted`. There is no classical fallback.
 
 ## Bot integration
@@ -29,8 +31,9 @@ Setting `BOTGE_QUANTUM_URL` (an `http` or `https` URL without a query or fragmen
 rejected, never clamped. The [`botge-quantum`](../crates/botge-quantum/src/lib.rs) crate:
 
 - splits the guild catalog into base and overlay pools (repeated IDs and blank names dropped), sorts
-  each by `(name.to_ascii_lowercase(), id)` and keeps the prefixes allowed by Proposition 2.1, so a
-  given catalog always maps indices to the same emotes;
+  each by `(name.to_ascii_lowercase(), id)` and keeps the prefixes allowed by Proposition 4.1. The
+  base retains up to `2^10` entries. Given the resulting base width `n_b`, the overlay retains up to
+  `2^min(7, 16 - n_b)` entries. A given catalog always maps indices to the same emotes;
 - refuses fewer than two base or two overlay emotes before calling the sidecar;
 - sends one request with a 3-second deadline and at most four in flight, decodes the response
   strictly and checks `qubits` and both indices against the plan;
@@ -46,18 +49,18 @@ Without `BOTGE_QUANTUM_URL`, the command is not registered and command registrat
 - `qsharp.json`: Q# project manifest (`"targetProfile": "base"` and schema-valid lints at
   `"error"`).
 - `src/BotgeQuantum.qs`: implicit-namespace `BotgeQuantum` module exporting `ApplyIsingRxCircuit`
-  (`H`, `n_b n_o` commuting `Rzz` and `Rx(-pi / 4)`, at most 96 gates) and `EntangleStack`
+  (`H`, `n_b n_o` commuting `Rzz` and `Rx(-pi / 4)`, at most 95 gates) and `EntangleStack`
   (`MResetEachZ` on both registers).
 - `src/BotgeQuantumTests.qs`: `@Test()` suite checking `EntangleStack` register widths at both
   16-qubit maxima and the smallest and most lopsided sizes. Every test compiles and runs under Base,
   so VS Code's Testing view lists them all.
 - `tests/test_circuit.py`: state-vector tests of `ApplyIsingRxCircuit` under Base: `Adj` and `Ctl`
-  round trips across depths and widths (both 16-qubit maxima included), the exact Corollary 4.4
-  amplitudes and Born law, complement invariance, and entanglement through the reduced-state purity.
-  Base rejects Q# assertions on qubit state (`CheckAllZero` is a dynamic bool), so these read
-  `dump_machine()` into NumPy (dev dependency group), as Microsoft's
+  round trips across coupling levels and widths (both 16-qubit maxima included), the exact Corollary
+  3.2 amplitudes and Born law, complement invariance, and entanglement through the reduced-state
+  purity. Base rejects Q# assertions on qubit state (`CheckAllZero` is a dynamic bool), so these
+  read `dump_machine()` into NumPy (dev dependency group), as Microsoft's
   [state-testing sample](https://github.com/microsoft/qdk/tree/main/samples/testing/states) does. It
-  also parses every printed metric of Table 1 and each `\approx` estimate of Proposition 5.2 from
+  also parses every printed metric of Table 1 and each `\approx` estimate of Proposition 4.3 from
   `docs/botge-quantum.tex` and requires the simulated Born law to round to it, which pins the
   angles, gate order, bit order and decoding that the structural checks above would not.
 - `server.py`: FastAPI sidecar using a dedicated single worker thread for QDK `Interpreter` thread
@@ -75,19 +78,19 @@ Without `BOTGE_QUANTUM_URL`, the command is not registered and command registrat
     module, including that the Z3 checks find counterexamples to deliberately broken claims.
     `scripts/quality/check_python.py` lints, type-checks and covers it with the other helpers.
   - `certificate/`: the `botge-quantum-certificate` workspace crate. Its library simulates the
-    circuit in rigorous interval arithmetic: every value is an enclosure of the exact real, with
-    one-ulp outward rounding and series-based `sin`, `cos`, `log₂` and `2^x` whose truncation error
-    is bounded. Unit tests check the enclosures and the simulator against the gate-level circuit,
-    the Corollary 4.4 closed forms and the widths `crates/botge-quantum` produces;
-    `tests/certificate_414.rs` proves Proposition 5.2 and Table 1 across all 414 admissible
-    configurations, including that each extreme is attained only at its stated configuration, and
-    `tests/lean_identities.rs` checks the simulator against the Lean-proved complement invariance,
-    uniform bits, `eq:bitwise-corr` and `eq:intra-corr` in every configuration.
+    circuit in rigorous interval arithmetic with one-ulp outward rounding. The series for `sin`,
+    `cos`, `log₂` and `2^x` have bounded truncation error. Unit tests check the enclosures and the
+    simulator against the gate-level circuit, the Corollary 3.2 closed forms and the widths
+    `crates/botge-quantum` produces; `tests/certificate_414.rs` proves Proposition 4.3 and Table 1
+    across all 414 admissible configurations, including that each extreme is attained only at its
+    stated configuration, and `tests/lean_identities.rs` checks the simulator against the
+    Lean-proved complement invariance, uniform bits, `eq:bitwise-corr` and `eq:intra-corr` in every
+    configuration.
 - `../scripts/quantum/`: Q# and proof check scripts, tested with fake QDK contexts and the other
   helpers by `scripts/quality/check_python.py`:
   - `check_qsharp.py`: audits `qsharp.json`, enforces static lint rules, runs `lint-qsharp.ts`,
     compiles with zero Q# warnings, compiles `EntangleStack` to Base QIR and checks the Proposition
-    3.1 gate tally, runs `qdk.test_utils.run_tests()` under Base, checks every `Fact` guard, and
+    2.2 gate tally, runs `qdk.test_utils.run_tests()` under Base, checks every `Fact` guard, and
     enforces 100% Q# statement and branch coverage (`quantum` extra).
   - `lint-qsharp.ts`: the Python `qdk` package compiles Q# but never runs its linter, so this Node
     script runs the language service VS Code uses (the `qsharp-lang` npm package, pinned to the
@@ -97,7 +100,7 @@ Without `BOTGE_QUANTUM_URL`, the command is not registered and command registrat
   - `verify_tex_constants.py`: proves the printed decimals round to their printed digits (mpmath
     interval arithmetic), checks specification scope and `.tex`-to-Lean label traceability, and
     requires the certificate's Table 1 rows to equal the `.tex` table and its checks to cover every
-    number and configuration of Proposition 5.2.
+    number and configuration of Proposition 4.3.
   - `check_proofs.py`: runs every stage; `--only lean|symbolic|rust|tex` selects stages, and
     `--scan-lean PATH...` runs only the static Lean hygiene scan on the given files without invoking
     Lake (used by `lint-staged`). The `rust` stage covers `crates/botge-quantum` and the
@@ -153,9 +156,9 @@ Mathlib's prebuilt cache once instead of building Mathlib (see the
 
 `lake build` treats every linter warning as an error. `lake lint` runs Batteries' environment
 linters, and `lake exe audit_axioms` checks that every `BotgeLean` theorem uses only `propext`,
-`Classical.choice` and `Quot.sound`. The formalization proves Theorem 4.3 (3) on Botge's admissible
-domain only; the [audit](../.agents/references/lean/AUDIT.md) records this and the other scope
-notes.
+`Classical.choice` and `Quot.sound`. Corollary 3.4 gives positive correlation of the most
+significant bits at every positive width pair for the scheduled coupling. The
+[audit](../.agents/references/lean/AUDIT.md) records the formalization's scope.
 
 ## VS Code troubleshooting
 

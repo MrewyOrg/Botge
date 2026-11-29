@@ -1,4 +1,4 @@
-"""Proposition 3.2: the centered register and its coupling expand into Pauli `Z` and `Rzz` gates."""
+"""Proposition 2.2: the centered register and its coupling expand into Pauli `Z` and `Rzz` gates."""
 
 from symbolic_support import MAX_BASE_BITS, MAX_OVERLAY_BITS, MAX_QUBITS, require, sp
 
@@ -13,7 +13,7 @@ def verify_pauli_expansion() -> None:
 
 
 def verify_coupling() -> None:
-    """`eq:rzz-pos`: the coupling expands into `Rzz` angles at every admissible width (SymPy)."""
+    """Check the `Rzz` angles and the 95-gate maximum over the planner widths."""
     scale, max_size = sp.symbols('u N', positive=True)
     widths = [
         (base_bits, overlay_bits)
@@ -33,4 +33,6 @@ def verify_coupling() -> None:
             for k in range(overlay_bits)
         )
         require(sp.expand(coupling - gates) == 0, f'eq:rzz-pos fails at {base_bits, overlay_bits}')
-    print('Proposition 3.2 (SymPy): passed')
+    gate_counts = [base * overlay + 2 * (base + overlay) for base, overlay in widths]
+    require(max(gate_counts) == 95, 'the maximum of n_b n_o + 2(n_b + n_o) is not 95')  # noqa: PLR2004
+    print('Proposition 2.2 (SymPy): passed')

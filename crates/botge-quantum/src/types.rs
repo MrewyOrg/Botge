@@ -4,7 +4,8 @@ use core::{error::Error, fmt};
 
 use serde::{Deserialize, Serialize};
 
-/// Circuit depth `L` (Definition 3.1): the coupling `u_L = φ⁻¹√L` stays below `π / 2` up to six.
+/// Coupling level `L` (Definition 2.1): the coupling `u_L = (L + 3)π / 19` stays below `π / 2` up
+/// to six.
 ///
 /// The sidecar defaults to three steps, so the command does too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -132,7 +133,7 @@ impl fmt::Debug for Secret {
   }
 }
 
-/// JSON body of `POST /v1/entangle`: both pool sizes `M_b`, `M_o` and the circuit depth.
+/// JSON body of `POST /v1/entangle`: both pool sizes `M_b`, `M_o` and the coupling level.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct EntangleRequest {
   pub(crate) base_pool_size: u32,

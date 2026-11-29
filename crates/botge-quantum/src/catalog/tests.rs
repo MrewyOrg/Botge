@@ -1,4 +1,4 @@
-//! Checks pool partitioning, deterministic ordering, deduplication and the piecewise slice.
+//! Checks pool partitioning, deterministic ordering, deduplication and the budgeted slice.
 
 #![expect(
   clippy::missing_errors_doc,

@@ -212,7 +212,7 @@ class SidecarApiTests(unittest.TestCase):
             self.assertEqual(client.post('/v1/entangle', json=body).status_code, 200)
 
     def test_qubit_widths_follow_the_register_sizing(self) -> None:
-        """`n = ceil(log2 M)`, with both 16-qubit maxima at the piecewise domain caps."""
+        """`n = ceil(log2 M)`, with both 16-qubit maxima at the budget caps."""
         self.assertEqual(server.qubit_widths(2, 2), (1, 1, 2))
         self.assertEqual(server.qubit_widths(3, 5), (2, 3, 5))
         self.assertEqual(server.qubit_widths(512, 128), (9, 7, 16))
