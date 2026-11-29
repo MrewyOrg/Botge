@@ -18,13 +18,17 @@ fn value(text: &str, series: &str) -> Option<String> {
 #[test]
 fn bounds_command_labels_and_counts_responses_by_route() {
   let metrics = Metrics::default();
+  let quote_names = ["quote", "quote-list", "Save Quote", "Delete Saved Quote"];
   for name in [
     "emote-compose",
     "emote-compose",
     "prefix-compose",
     "drop table",
     "x",
-  ] {
+  ]
+  .into_iter()
+  .chain(quote_names)
+  {
     metrics.command(name);
   }
   metrics.activity_request("/catalog", 200);
@@ -39,6 +43,9 @@ fn bounds_command_labels_and_counts_responses_by_route() {
   };
   assert_eq!(command("emote-compose").as_deref(), Some("2"));
   assert_eq!(command("prefix-compose").as_deref(), Some("1"));
+  for name in quote_names {
+    assert_eq!(command(name).as_deref(), Some("1"));
+  }
   assert_eq!(command("other").as_deref(), Some("2"));
   assert_eq!(command("drop table"), None);
   let request = |status: u16| {

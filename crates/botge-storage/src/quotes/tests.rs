@@ -2,8 +2,6 @@
 
 use std::{sync::Barrier, thread};
 
-use redb::TableHandle as _;
-
 use super::*;
 
 const OWNER: NonZeroU64 = NonZeroU64::MIN;
@@ -235,6 +233,7 @@ fn verifies_pre_quote_backups_and_rejects_invalid_quote_rows() -> Result<()> {
   let store = Store::open(&path)?;
   let transaction = store.0.begin_write()?;
   assert!(transaction.delete_table(QUOTES)?);
+  assert!(transaction.delete_table(META)?);
   transaction.commit()?;
   drop(store);
   crate::verify_backup(&path)?;
@@ -271,6 +270,61 @@ fn verifies_pre_quote_backups_and_rejects_invalid_quote_rows() -> Result<()> {
   drop(store);
   assert!(crate::verify_backup(&path).err().is_some());
   assert!(Store::open(&path).err().is_some());
+  Ok(())
+}
+
+/// Rejects missing quote tables and impossible revisions in databases that saved quotes.
+///
+/// # Errors
+///
+/// Returns any fixture setup or unexpected operation error.
+///
+/// # Panics
+///
+/// Panics if an invalid revision or missing table passes verification.
+#[test]
+fn verifies_quote_revision_history_and_refuses_to_recreate_a_missing_table() -> Result<()> {
+  let directory = tempfile::tempdir()?;
+  let path = directory.path().join("quotes.redb");
+  for (record_revision, last_revision) in [(1, None), (2, Some(1)), (0, Some(1))] {
+    let store = Store::open(&path)?;
+    let transaction = store.0.begin_write()?;
+    drop(
+      transaction
+        .open_table(QUOTES)?
+        .insert((OWNER, "saved"), ("Saved", "text", record_revision))?,
+    );
+    if let Some(last) = last_revision {
+      drop(transaction.open_table(META)?.insert(REVISION, last)?);
+    }
+    transaction.commit()?;
+    drop(store);
+    let error = crate::verify_backup(&path)
+      .err()
+      .context("expected invalid quote revision")?;
+    assert_eq!(
+      error.root_cause().to_string(),
+      "Invalid personal quote revision"
+    );
+  }
+
+  let store = Store::open(&path)?;
+  let transaction = store.0.begin_write()?;
+  assert!(transaction.delete_table(QUOTES)?);
+  transaction.commit()?;
+  drop(store);
+  let error = crate::verify_backup(&path)
+    .err()
+    .context("expected missing quote table")?;
+  assert_eq!(error.to_string(), "could not verify personal quotes");
+  let error = Store::open(&path)
+    .err()
+    .context("expected database open to fail")?;
+  assert!(
+    error
+      .to_string()
+      .contains("personal quote table is missing")
+  );
   Ok(())
 }
 

@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Context as _, Result, bail, ensure};
 use redb::{
   ReadTransaction, ReadableDatabase as _, ReadableTable, TableDefinition, TableError,
-  WriteTransaction,
+  TableHandle as _, WriteTransaction,
 };
 
 use botge_domain::quotes::{MAX_QUOTES, Quote, QuoteName, QuoteProblem, QuoteText, QuoteVersion};
@@ -159,12 +159,20 @@ impl Store {
   }
 }
 
-/// Opens the additive quote table in the store initialization transaction.
+/// Creates the additive quote table for databases that have never stored quotes.
 ///
 /// # Errors
 ///
-/// Returns a database error if the table cannot be opened.
+/// Returns an error if the table is unreadable or missing after quotes have been saved.
 pub(super) fn initialize(transaction: &WriteTransaction) -> Result<()> {
+  if saved_revision(&transaction.open_table(META)?)?.is_some() {
+    ensure!(
+      transaction
+        .list_tables()?
+        .any(|table| table.name() == QUOTES.name()),
+      "The personal quote table is missing from a database with saved quote history"
+    );
+  }
   drop(transaction.open_table(QUOTES)?);
   Ok(())
 }
@@ -173,11 +181,16 @@ pub(super) fn initialize(transaction: &WriteTransaction) -> Result<()> {
 ///
 /// # Errors
 ///
-/// Returns an error for an unreadable table, invalid record, or invalid lookup key.
+/// Returns an error for unreadable tables or invalid records, keys, or revisions.
 pub(super) fn verify(transaction: &ReadTransaction) -> Result<()> {
+  let last_revision = match transaction.open_table(META) {
+    Ok(table) => saved_revision(&table)?,
+    Err(TableError::TableDoesNotExist(_)) => None,
+    Err(error) => return Err(error.into()),
+  };
   let table = match transaction.open_table(QUOTES) {
     Ok(table) => table,
-    Err(TableError::TableDoesNotExist(_)) => return Ok(()),
+    Err(TableError::TableDoesNotExist(_)) if last_revision.is_none() => return Ok(()),
     Err(error) => return Err(error.into()),
   };
   for row in table.iter()? {
@@ -187,8 +200,21 @@ pub(super) fn verify(transaction: &ReadTransaction) -> Result<()> {
       quote.version.name.key() == key.value().1,
       "Invalid quote lookup key"
     );
+    ensure!(
+      last_revision.is_some_and(|last| (1..=last).contains(&quote.version.revision)),
+      "Invalid personal quote revision"
+    );
   }
   Ok(())
+}
+
+/// Reads the last assigned quote revision from either kind of metadata transaction.
+///
+/// # Errors
+///
+/// Returns a database error if the revision is unreadable.
+fn saved_revision(table: &impl ReadableTable<&'static str, u64>) -> Result<Option<u64>> {
+  Ok(table.get(REVISION)?.map(|value| value.value()))
 }
 
 /// Allocates a revision that never repeats, even after deletion and database reopen.
@@ -198,7 +224,7 @@ pub(super) fn verify(transaction: &ReadTransaction) -> Result<()> {
 /// Returns an error if sequencing cannot be persisted or the counter is exhausted.
 fn next_revision(transaction: &WriteTransaction) -> Result<u64> {
   let mut meta = transaction.open_table(META)?;
-  let previous = meta.get(REVISION)?.map_or(0, |value| value.value());
+  let previous = saved_revision(&meta)?.unwrap_or_default();
   let revision = previous
     .checked_add(1)
     .context("Quote revision limit reached")?;

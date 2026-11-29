@@ -17,14 +17,18 @@ use botge_domain::quotes::QuoteProblem;
 
 /// Unredeemed tickets kept at once; expired ones are dropped before this is checked.
 pub(crate) const MAX_TICKETS: usize = 512;
+/// Active controls one owner can hold in each personal ticket pool.
+pub(crate) const MAX_OWNER_TICKETS: usize = 16;
 /// How long a ticket can wait for its connection.
 pub(crate) const TICKET_LIFETIME: Duration = Duration::from_secs(30);
 
 /// Tickets waiting for a connection, each holding what its redemption grants.
 #[derive(Debug)]
 pub(crate) struct Tickets<T> {
-  waiting: Mutex<HashMap<String, (T, Instant)>>,
+  waiting: Mutex<Waiting<T>>,
 }
+
+type Waiting<T> = HashMap<String, (T, Instant)>;
 
 impl<T> Default for Tickets<T> {
   fn default() -> Self {
@@ -39,21 +43,32 @@ impl<T> Tickets<T> {
   ///
   /// Returns `None` while [`MAX_TICKETS`] unexpired tickets are waiting.
   pub(crate) fn issue(&self, grant: T) -> Option<String> {
-    self.issue_for(grant, TICKET_LIFETIME)
+    self.issue_for(grant, TICKET_LIFETIME, |_| true)
   }
 
-  /// Issues a grant with a feature-specific lifetime under the same capacity limit.
-  fn issue_for(&self, grant: T, lifetime: Duration) -> Option<String> {
-    let now = Instant::now();
+  /// Purges expired grants and applies feature-specific admission while holding the lock.
+  fn issue_for(
+    &self,
+    grant: T,
+    lifetime: Duration,
+    admissible: impl FnOnce(&Waiting<T>) -> bool,
+  ) -> Option<String> {
     let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+    let now = Instant::now();
     waiting.retain(|_, (_, expires)| *expires > now);
-    if waiting.len() >= MAX_TICKETS {
+    if waiting.len() >= MAX_TICKETS || !admissible(&waiting) {
       return None;
     }
-    let ticket = token();
-    waiting.insert(ticket.clone(), (grant, now + lifetime));
+    let ticket = Self::insert(&mut waiting, grant, now + lifetime);
     drop(waiting);
     Some(ticket)
+  }
+
+  /// Adds a grant to a pool whose capacity has already been checked.
+  fn insert(waiting: &mut Waiting<T>, grant: T, expires: Instant) -> String {
+    let ticket = token();
+    waiting.insert(ticket.clone(), (grant, expires));
+    ticket
   }
 
   /// Redeems a ticket once. Returns `None` for an unknown, used, or expired ticket.
@@ -92,7 +107,7 @@ impl<T: Clone> PersonalTickets<T> {
   ///
   /// # Errors
   ///
-  /// Returns an error when every ticket slot is in use.
+  /// Returns an error when the owner or the pool has reached its ticket limit.
   pub(crate) fn issue(
     &self,
     owner: NonZeroU64,
@@ -101,7 +116,14 @@ impl<T: Clone> PersonalTickets<T> {
   ) -> Result<String, QuoteProblem> {
     self
       .0
-      .issue_for((owner, grant), lifetime)
+      .issue_for((owner, grant), lifetime, |waiting| {
+        waiting
+          .values()
+          .filter(|((issued_to, _), _)| *issued_to == owner)
+          .take(MAX_OWNER_TICKETS)
+          .count()
+          < MAX_OWNER_TICKETS
+      })
       .ok_or(QuoteProblem::Busy)
   }
 
@@ -135,6 +157,31 @@ impl<T: Clone> PersonalTickets<T> {
       .remove(ticket)
       .map(|((_, grant), _)| grant)
       .ok_or(QuoteProblem::Stale)
+  }
+
+  /// Retires the currently displayed control, optionally replacing it in the same slot.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error for an unknown, expired, or foreign control.
+  pub(crate) fn rotate(
+    &self,
+    owner: NonZeroU64,
+    ticket: &str,
+    replacement: Option<T>,
+    lifetime: Duration,
+  ) -> Result<Option<String>, QuoteProblem> {
+    let mut waiting = self
+      .0
+      .waiting
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner);
+    Self::authorized(waiting.get(ticket), owner)?;
+    waiting.remove(ticket);
+    let replacement = replacement
+      .map(|grant| Tickets::insert(&mut waiting, (owner, grant), Instant::now() + lifetime));
+    drop(waiting);
+    Ok(replacement)
   }
 
   /// Checks expiry and ownership while the ticket table is locked.

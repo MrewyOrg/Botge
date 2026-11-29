@@ -3,6 +3,8 @@
 use anyhow::Context as _;
 use botge_storage::Store;
 
+use crate::tickets::{MAX_OWNER_TICKETS, MAX_TICKETS};
+
 use super::*;
 
 const OWNER: NonZeroU64 = NonZeroU64::MIN;
@@ -265,7 +267,7 @@ async fn mutations_validate_confirmation_and_the_saved_version() -> Result<()> {
   Ok(())
 }
 
-/// Advances the clock past the two deadlines and fills the form ticket table.
+/// Advances the clock past the two deadlines and checks that expired slots can be reused.
 ///
 /// # Errors
 /// Returns any fixture setup or unexpected operation error.
@@ -304,16 +306,33 @@ async fn forms_and_pages_have_independent_expiry_and_capacity() -> Result<()> {
   );
 
   let pending = Pending::Save(QuoteText::from_str("pending")?);
-  for _ in 0..crate::tickets::MAX_TICKETS {
+  for _ in 0..MAX_OWNER_TICKETS {
     app.issue_quote_form(OWNER, pending.clone())?;
   }
   denied(
     app.issue_quote_form(OWNER, pending.clone()),
     QuoteProblem::Busy,
   );
+  app.issue_quote_form(OTHER, pending.clone())?;
   tokio::time::advance(FORM_LIFETIME).await;
-  app.issue_quote_form(OTHER, pending)?;
+  app.issue_quote_form(OWNER, pending)?;
+  Ok(())
+}
 
+/// Checks account isolation and one-for-one rotation when the page pool is full.
+///
+/// # Errors
+///
+/// Returns any fixture setup or unexpected operation error.
+///
+/// # Panics
+///
+/// Panics if capacity, ownership, or rotation rules fail.
+#[tokio::test]
+async fn an_owner_limit_leaves_room_for_others_and_full_pools_can_still_rotate() -> Result<()> {
+  let dir = tempfile::tempdir()?;
+  let app = application(&dir)?;
+  save(&app, OWNER, "Alpha", "first").await?;
   let current = app
     .open_quote_page(OWNER)
     .await?
@@ -322,13 +341,38 @@ async fn forms_and_pages_have_independent_expiry_and_capacity() -> Result<()> {
     index: 0,
     version: current.page.item.version,
   };
-  for _ in 1..crate::tickets::MAX_TICKETS {
+  for _ in 1..MAX_OWNER_TICKETS {
     app
       .quote_controls
       .pages
       .issue(OWNER, selection.clone(), PAGE_LIFETIME)?;
   }
   denied(app.open_quote_page(OWNER).await, QuoteProblem::Busy);
+  for id in (2..).take(MAX_TICKETS - MAX_OWNER_TICKETS) {
+    let other = NonZeroU64::new(id).context("expected positive owner ID")?;
+    app
+      .quote_controls
+      .pages
+      .issue(other, selection.clone(), PAGE_LIFETIME)?;
+  }
+  assert_eq!(
+    app
+      .quote_controls
+      .pages
+      .issue(OTHER, selection, PAGE_LIFETIME),
+    Err(QuoteProblem::Busy)
+  );
+  let (left, right) = tokio::join!(
+    app.move_quote_page(OWNER, &current.token, PageMove::Refresh),
+    app.move_quote_page(OWNER, &current.token, PageMove::Refresh),
+  );
+  let (page, denied_request) = match (left, right) {
+    (Ok(page), Err(error)) | (Err(error), Ok(page)) => (page, error),
+    results => bail!("expected only one page transition, got {results:?}"),
+  };
+  assert_eq!(denied_request.downcast_ref(), Some(&QuoteProblem::Stale));
+  let replacement = page.context("missing replacement page")?;
+  app.quote_page_form(OWNER, &replacement.token, QuotePageAction::Rename)?;
   Ok(())
 }
 
@@ -352,11 +396,17 @@ async fn propagates_database_failures_and_reports_interrupted_workers() -> Resul
   let pending = app
     .quote_message_form(OWNER, "message", QuoteMessageAction::Save)
     .await?;
+  save(&app, OWNER, "Existing", "saved text").await?;
+  let page = app.open_quote_page(OWNER).await?.context("missing page")?;
   store.invalidate_table("personal_quotes")?;
   let errors = [
     app.personal_quote(OWNER, "saved").await.err(),
     app.quote_names(OWNER, "").await.err(),
     app.open_quote_page(OWNER).await.err(),
+    app
+      .move_quote_page(OWNER, &page.token, PageMove::Refresh)
+      .await
+      .err(),
     app
       .quote_message_form(OWNER, "message", QuoteMessageAction::Delete)
       .await
@@ -370,6 +420,7 @@ async fn propagates_database_failures_and_reports_interrupted_workers() -> Resul
     let cause = error.context("expected quote storage error")?;
     assert!(cause.downcast_ref::<QuoteProblem>().is_none());
   }
+  app.quote_page_form(OWNER, &page.token, QuotePageAction::Delete)?;
 
   let fixture = || {
     Application::new(

@@ -81,6 +81,16 @@ struct Selection {
   index: usize,
 }
 
+impl Selection {
+  /// Retains only the index and revision required to use a page's controls.
+  fn from_page(page: &Page<Quote>) -> Self {
+    Self {
+      version: page.item.version.clone(),
+      index: page.index,
+    }
+  }
+}
+
 #[derive(Clone, Debug)]
 enum Pending {
   Save(QuoteText),
@@ -138,25 +148,44 @@ impl Application {
   ///
   /// Returns an error if the storage task fails or no control can be issued.
   pub async fn open_quote_page(&self, owner: NonZeroU64) -> Result<Option<QuotePage>> {
-    self.quote_page_at(owner, 0).await
+    let Some(page) = self.read_quote_page(owner, 0).await? else {
+      return Ok(None);
+    };
+    let token =
+      self
+        .quote_controls
+        .pages
+        .issue(owner, Selection::from_page(&page), PAGE_LIFETIME)?;
+    Ok(Some(QuotePage { page, token }))
   }
 
-  /// Redeems the previous page's controls and reads the requested page from storage.
+  /// Reads the requested page, then atomically replaces the previous page's controls.
   ///
   /// # Errors
   ///
   /// Returns an error if the controls are expired, stale or owned by someone else,
-  /// the storage task fails, or a replacement control cannot be issued.
+  /// the storage task fails, or another request replaces the controls first.
   pub async fn move_quote_page(
     &self,
     owner: NonZeroU64,
     token: &str,
     movement: PageMove,
   ) -> Result<Option<QuotePage>> {
-    let selection = self.quote_controls.pages.redeem(owner, token)?;
-    self
-      .quote_page_at(owner, movement.apply(selection.index))
-      .await
+    let selection = self.quote_controls.pages.read(owner, token)?;
+    let page = self
+      .read_quote_page(owner, movement.apply(selection.index))
+      .await?;
+    let token = self.quote_controls.pages.rotate(
+      owner,
+      token,
+      page.as_ref().map(Selection::from_page),
+      PAGE_LIFETIME,
+    )?;
+    Ok(
+      page
+        .zip(token)
+        .map(|(page, token)| QuotePage { page, token }),
+    )
   }
 
   /// Opens a form for a quote matching the selected message's text.
@@ -251,29 +280,15 @@ impl Application {
     }
   }
 
-  /// Reads a current page and issues controls bound to the selected record's version.
+  /// Selects a page from one database snapshot without changing the caller's controls.
   ///
   /// # Errors
   ///
-  /// Returns an error if the database task fails or the page control pool is full.
-  async fn quote_page_at(&self, owner: NonZeroU64, index: usize) -> Result<Option<QuotePage>> {
+  /// Returns an error if the database task fails.
+  async fn read_quote_page(&self, owner: NonZeroU64, index: usize) -> Result<Option<Page<Quote>>> {
     let store = Arc::clone(&self.store);
-    let Some(page) = tokio::task::spawn_blocking(move || {
-      Ok::<_, anyhow::Error>(Page::at(store.quotes(owner)?.into_iter(), index))
-    })
-    .await??
-    else {
-      return Ok(None);
-    };
-    let selection = Selection {
-      version: page.item.version.clone(),
-      index: page.index,
-    };
-    let token = self
-      .quote_controls
-      .pages
-      .issue(owner, selection, PAGE_LIFETIME)?;
-    Ok(Some(QuotePage { page, token }))
+    tokio::task::spawn_blocking(move || Ok(Page::at(store.quotes(owner)?.into_iter(), index)))
+      .await?
   }
 
   /// Records the operation and prepares the public form fields.
