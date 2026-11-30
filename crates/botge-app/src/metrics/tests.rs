@@ -23,6 +23,7 @@ fn bounds_command_labels_and_counts_responses_by_route() {
     "emote-compose",
     "emote-compose",
     "prefix-compose",
+    "emote-stack",
     "drop table",
     "x",
   ]
@@ -43,6 +44,7 @@ fn bounds_command_labels_and_counts_responses_by_route() {
   };
   assert_eq!(command("emote-compose").as_deref(), Some("2"));
   assert_eq!(command("prefix-compose").as_deref(), Some("1"));
+  assert_eq!(command("emote-stack").as_deref(), Some("1"));
   for name in quote_names {
     assert_eq!(command(name).as_deref(), Some("1"));
   }

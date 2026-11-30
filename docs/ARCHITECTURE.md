@@ -73,7 +73,13 @@ The larger services separate their internal responsibilities into child modules:
 
 - [`commands.rs`](../crates/botge-discord/src/commands.rs) dispatches to
   [`commands/`](../crates/botge-discord/src/commands/): composition, message prefixes, autocomplete,
-  shortcuts, registration, cleanup, personal quotes, `/quantum-emote`, and `/react-emote`.
+  shortcuts, registration, cleanup, personal quotes, saved emote stacks, `/quantum-emote`, and
+  `/react-emote`.
+- The stack workflow derives placement from one enabled catalog snapshot during preview. Save and
+  Post check each ID against the enabled catalog. Posts use the saved placement with current media.
+  The application binds expiring controls to the server and member, and storage checks revisions in
+  the write transaction. [App](../crates/botge-app/src/stacks.rs) ·
+  [Storage](../crates/botge-storage/src/stacks.rs)
 - [`quantum.rs`](../crates/botge-discord/src/commands/quantum.rs) registers only when
   `BOTGE_QUANTUM_URL` is set. It defers, slices the catalog with
   [`botge-quantum`](../crates/botge-quantum/src/lib.rs), asks the Q# sidecar

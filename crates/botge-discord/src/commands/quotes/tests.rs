@@ -130,7 +130,7 @@ impl Fixture {
   ///
   /// Panics if the command does not open a modal or acknowledge the save.
   async fn save(&mut self, author: &str, name: &str, text: &str) -> Result<()> {
-    let prompt = self.command(author, &context_command(SAVE, text)).await?;
+    let prompt = Box::pin(self.command(author, &context_command(SAVE, text))).await?;
     assert_eq!(prompt.get("type"), Some(&json!(9)));
     let id = field(&prompt, "/data/custom_id")?;
     let saved = self.submit(author, id, FIELD, name).await?;

@@ -22,6 +22,7 @@ use botge_domain::catalog_history::CatalogEdit;
 
 mod catalog_history;
 mod quotes;
+mod stacks;
 #[doc(inline)]
 pub use catalog_history::{CatalogEditor, RestoreOutcome, RestoreScope};
 
@@ -90,6 +91,7 @@ pub fn verify_backup(path: &Path) -> Result<()> {
     .context("could not verify guild emote settings")?;
   catalog_history::verify(&transaction).context("could not verify catalog history")?;
   quotes::verify(&transaction).context("could not verify personal quotes")?;
+  stacks::verify(&transaction).context("could not verify saved emote stacks")?;
   verify_rows::<Vec<Emote>>(&transaction.open_table(ADDED_EMOTES)?)
     .context("could not verify added emotes")?;
   transaction
@@ -154,6 +156,7 @@ impl Store {
     transaction.open_table(EMOTE_BORDERS)?;
     catalog_history::initialize(&transaction)?;
     quotes::initialize(&transaction)?;
+    stacks::initialize(&transaction)?;
     transaction.commit().map(|()| Self(db)).map_err(Into::into)
   }
 

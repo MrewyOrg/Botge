@@ -88,6 +88,10 @@ The personal quote table is additive and stores quote names and text with their 
 Startup and backup verification reject a missing quote table when the database has a saved quote
 revision counter. Backup verification also checks quote lookup keys and record revisions.
 
+The saved emote stack table is additive. Startup and backup verification reject a missing table
+after the first stack revision. Backup verification checks library keys, capacity, recipe
+validation, and the recorded revisions.
+
 To restore:
 
 1. Verify `SHA256SUMS` and keep an offline copy of the current database.

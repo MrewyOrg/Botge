@@ -8,6 +8,7 @@
 
 use std::assert_matches;
 
+use anyhow::Context as _;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::error::TryRecvError;
 
@@ -24,7 +25,7 @@ fn exposes_registered_commands_and_clear_permissions() -> Result<()> {
       Some(expected)
     );
   }
-  assert_eq!(commands.as_array().map(Vec::len), Some(7));
+  assert_eq!(commands.as_array().map(Vec::len), Some(NAMES.len()));
   assert_eq!(
     commands.pointer("/3/options/0/autocomplete"),
     Some(&json!(true))
@@ -40,6 +41,33 @@ fn exposes_registered_commands_and_clear_permissions() -> Result<()> {
   assert_eq!(
     commands.pointer("/0/options/0/required"),
     Some(&Value::Bool(true))
+  );
+  Ok(())
+}
+
+#[test]
+fn registers_the_stack_subcommands_with_guild_context_and_autocomplete() -> Result<()> {
+  let definitions = serde_json::to_value(definitions(&[stacks::NAME]))?;
+  let command = definitions.pointer("/0").context("missing stack command")?;
+  assert_eq!(command.get("contexts"), Some(&json!([0])));
+  assert_eq!(command.get("integration_types"), Some(&json!([0])));
+  for (index, name) in ["new", "list", "post"].into_iter().enumerate() {
+    assert_eq!(
+      command.pointer(&format!("/options/{index}/name")),
+      Some(&json!(name))
+    );
+    assert_eq!(
+      command.pointer(&format!("/options/{index}/type")),
+      Some(&json!(1))
+    );
+  }
+  assert_eq!(
+    command.pointer("/options/2/options/0/required"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    command.pointer("/options/2/options/0/autocomplete"),
+    Some(&json!(true))
   );
   Ok(())
 }

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 
 # Interpret the existing pure Rust tests with Miri's default isolation and UB checks.
 # Native integrations and larger stress fixtures run in the normal coverage suite.
-cargo miri test --locked -p botge-domain --lib -- settings::tests::
+cargo miri test --locked -p botge-domain --lib -- settings::tests:: stacks::tests::
 cargo miri test --locked -p botge-quantum --lib -- \
   budget::tests:: caption::tests:: catalog::tests:: planner::tests:: types::tests::
 cargo miri test --locked -p botge-chemistry --lib -- \

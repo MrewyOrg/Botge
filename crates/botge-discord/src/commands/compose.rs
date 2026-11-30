@@ -1,6 +1,6 @@
 //! Resolves emote inputs, bounds rendering work, and converts failures into reply text.
 
-use std::{num::NonZeroU64, time::Duration};
+use std::num::NonZeroU64;
 
 use anyhow::Result;
 
@@ -32,8 +32,7 @@ impl Commands {
   }
 }
 
-/// Longest time an emote reply may take before it is answered with [`TIMED_OUT`].
-pub(super) const DEADLINE: Duration = Duration::from_secs(40);
+pub(super) use botge_app::COMPOSITION_DEADLINE as DEADLINE;
 
 /// Reply for work that exceeded [`DEADLINE`] or an inner timeout.
 pub(super) const TIMED_OUT: &str = "The emote request timed out. Try again.";

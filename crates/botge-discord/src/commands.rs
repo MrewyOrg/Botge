@@ -15,6 +15,7 @@ mod quantum;
 mod quotes;
 mod registration;
 mod shortcuts;
+mod stacks;
 
 use std::{num::NonZeroU64, sync::Arc};
 
@@ -37,7 +38,7 @@ use compose::render_reply;
 use shortcuts::shortcuts;
 
 /// Commands registered in every deployment; `/quantum-emote` follows them when configured.
-const NAMES: [&str; 7] = [
+const NAMES: [&str; 8] = [
   "emote-compose",
   "emote-shortcuts",
   clear::NAME,
@@ -45,6 +46,7 @@ const NAMES: [&str; 7] = [
   quotes::LIST,
   quotes::SAVE,
   quotes::DELETE,
+  stacks::NAME,
 ];
 
 /// Dispatches Discord interactions and shares one render slot across reply paths.
@@ -122,6 +124,9 @@ impl Commands {
     ) {
       return self.quote_command(http, &command).await;
     }
+    if command.data.name == stacks::NAME {
+      return self.respond_stack(http, &command).await;
+    }
     command.defer(http).await?;
     if let Some(client) = &self.quantum
       && command.data.name == quantum::NAME
@@ -156,24 +161,30 @@ impl Commands {
     Ok(())
   }
 
-  /// Routes quote forms and message-cleanup confirmations to their owning handlers.
+  /// Routes stack forms, quote forms, and message-cleanup confirmations to their handlers.
   ///
   /// # Errors
   ///
   /// Propagates Discord response failures and message-cleanup failures.
   pub async fn modal(&self, http: &Http, modal: ModalInteraction) -> Result<()> {
+    if let Some(token) = stacks::form_token(&modal.data.custom_id) {
+      return self.stack_modal(http, &modal, token).await;
+    }
     if let Some(token) = quotes::form_token(&modal.data.custom_id) {
       return self.quote_modal(http, &modal, token).await;
     }
     clear::confirm(http, modal).await
   }
 
-  /// Routes component interactions to the quote browser.
+  /// Routes component interactions to the stack or quote workflow.
   ///
   /// # Errors
   ///
   /// Returns an error if Discord rejects the component response.
   pub(crate) async fn component(&self, http: &Http, button: ComponentInteraction) -> Result<()> {
+    if let Some(control) = stacks::button_control(&button.data.custom_id) {
+      return self.stack_button(http, &button, control).await;
+    }
     self.quote_button(http, button).await
   }
 

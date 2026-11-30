@@ -80,6 +80,7 @@ Discord Activity, play a guessing game, and manage each server's catalog from th
 | :test_tube: **Chemistry emotes** | `/react-emote` reacts two emotes in an RDKit sidecar       |
 | :wrench: **Server tools**        | Voice status, `/emote-shortcuts` and `/clear-messages`     |
 | :memo: **Personal quotes**       | Save message text and post it later with `/quote`          |
+| **Saved emote stacks**           | Save and repost 7TV compositions with `/emote-stack`       |
 
 ## Documentation
 
