@@ -6,6 +6,8 @@
   reason = "Fixture failures and assertion panics describe test failures"
 )]
 
+use std::time::Duration;
+
 use super::*;
 
 #[tokio::test(start_paused = true)]

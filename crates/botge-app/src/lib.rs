@@ -27,6 +27,7 @@ pub struct Application {
   games: game::Games,
   catalog_watch: catalog_watch::CatalogWatch,
   quote_controls: quotes::QuoteControls,
+  stack_controls: stacks::StackControls,
 }
 
 impl Application {
@@ -45,6 +46,7 @@ impl Application {
       games: game::Games::default(),
       catalog_watch: catalog_watch::CatalogWatch::default(),
       quote_controls: quotes::QuoteControls::default(),
+      stack_controls: stacks::StackControls::default(),
     })
   }
 
@@ -175,6 +177,7 @@ mod composition;
 pub mod game;
 pub mod paging;
 pub mod quotes;
+pub mod stacks;
 
 mod catalog_history;
 mod catalog_watch;
@@ -186,7 +189,9 @@ mod metrics;
 #[doc(inline)]
 pub use botge_emotes::{catalog::Catalog, rendering::Layer};
 #[doc(inline)]
-pub use composition::{ComposeRequest, Composition, DEFAULT_SCALE, Fit, SelectedRequest};
+pub use composition::{
+  COMPOSITION_DEADLINE, ComposeRequest, Composition, DEFAULT_SCALE, Fit, SelectedRequest,
+};
 #[doc(inline)]
 pub use metrics::{ChemistryOutcome, Metrics, QuantumOutcome};
 impl Application {

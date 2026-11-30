@@ -9,13 +9,23 @@ use botge_domain::quotes::{Quote, QuoteName, QuoteProblem, QuoteText, QuoteVersi
 use crate::{
   Application,
   paging::{Page, PageMove},
-  tickets::PersonalTickets,
+  tickets::{PersonalTickets, TicketProblem},
 };
 
 /// An inactive browser's controls expire after five minutes.
 const PAGE_LIFETIME: Duration = Duration::from_mins(5);
 /// The user has two minutes to submit a mutation form.
 const FORM_LIFETIME: Duration = Duration::from_mins(2);
+
+impl From<TicketProblem> for QuoteProblem {
+  fn from(problem: TicketProblem) -> Self {
+    match problem {
+      TicketProblem::Busy => Self::Busy,
+      TicketProblem::Stale => Self::Stale,
+      TicketProblem::Owner => Self::Owner,
+    }
+  }
+}
 
 /// A command requesting a form for the selected message.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -151,11 +161,11 @@ impl Application {
     let Some(page) = self.read_quote_page(owner, 0).await? else {
       return Ok(None);
     };
-    let token =
-      self
-        .quote_controls
-        .pages
-        .issue(owner, Selection::from_page(&page), PAGE_LIFETIME)?;
+    let token = self
+      .quote_controls
+      .pages
+      .issue(owner, Selection::from_page(&page), PAGE_LIFETIME)
+      .map_err(QuoteProblem::from)?;
     Ok(Some(QuotePage { page, token }))
   }
 
@@ -171,16 +181,24 @@ impl Application {
     token: &str,
     movement: PageMove,
   ) -> Result<Option<QuotePage>> {
-    let selection = self.quote_controls.pages.read(owner, token)?;
+    let selection = self
+      .quote_controls
+      .pages
+      .read(owner, token)
+      .map_err(QuoteProblem::from)?;
     let page = self
       .read_quote_page(owner, movement.apply(selection.index))
       .await?;
-    let token = self.quote_controls.pages.rotate(
-      owner,
-      token,
-      page.as_ref().map(Selection::from_page),
-      PAGE_LIFETIME,
-    )?;
+    let token = self
+      .quote_controls
+      .pages
+      .rotate(
+        owner,
+        token,
+        page.as_ref().map(Selection::from_page),
+        PAGE_LIFETIME,
+      )
+      .map_err(QuoteProblem::from)?;
     Ok(
       page
         .zip(token)
@@ -228,7 +246,11 @@ impl Application {
     token: &str,
     action: QuotePageAction,
   ) -> Result<QuoteForm> {
-    let selection = self.quote_controls.pages.read(owner, token)?;
+    let selection = self
+      .quote_controls
+      .pages
+      .read(owner, token)
+      .map_err(QuoteProblem::from)?;
     let pending = match action {
       QuotePageAction::Rename => Pending::Rename(selection.version),
       QuotePageAction::Delete => Pending::Delete(selection.version),
@@ -248,7 +270,11 @@ impl Application {
     token: &str,
     input: &str,
   ) -> Result<QuoteChange> {
-    let pending = self.quote_controls.forms.redeem(owner, token)?;
+    let pending = self
+      .quote_controls
+      .forms
+      .redeem(owner, token)
+      .map_err(QuoteProblem::from)?;
     let input = input.to_owned();
     let store = Arc::clone(&self.store);
     let result = tokio::task::spawn_blocking(move || match pending {
@@ -305,7 +331,8 @@ impl Application {
     let token = self
       .quote_controls
       .forms
-      .issue(owner, pending, FORM_LIFETIME)?;
+      .issue(owner, pending, FORM_LIFETIME)
+      .map_err(QuoteProblem::from)?;
     Ok(QuoteForm { token, kind })
   }
 }

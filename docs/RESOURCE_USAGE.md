@@ -80,6 +80,7 @@ runtime memory headroom.
 | Decoded inputs      | 4 Mi pixels per image; 16 Mi combined.                             |
 | Guessing game       | 32 rooms of 25 players, 256 connections, one 2 MiB image per room. |
 | Quote controls      | 512 browsers and 512 forms, with 16 of each per account.           |
+| Stack controls      | 512 active controls, up to 16 per account.                         |
 | Rendered attachment | At most 20 MiB.                                                    |
 | Quantum sidecar     | Four concurrent requests, 3 s deadline; 256 MiB container limit.   |
 

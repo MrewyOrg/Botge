@@ -224,10 +224,10 @@ layout, fixtures and the dependency-policy test. `crates/botge/tests/rust_cli.rs
 compiled binary. A subprocess test checks the production panic hook, which exits with status 101.
 
 Miri interprets the pure tests selected in `scripts/rust/check-rust-miri.sh`: Discord ID and voice
-setting validation, Unicode shortcuts, layout arithmetic, WebP timing, the quantum register budget,
-pool slice, planner, caption and option bounds, and the chemistry atlas, budget, planner, caption,
-and option bounds. Network (including the sidecar clients), database, audio and FFmpeg paths stay in
-the coverage suite. Extend the filters when adding pure Rust tests.
+setting validation, emote stack recipes, Unicode shortcuts, layout arithmetic, WebP timing, the
+quantum register budget, pool slice, planner, caption and option bounds, and the chemistry atlas,
+budget, planner, caption, and option bounds. Network (including the sidecar clients), database,
+audio and FFmpeg paths stay in the coverage suite. Extend the filters when adding pure Rust tests.
 
 `cargo-hack` checks feature combinations with development dependencies enabled, so `--locked` keeps
 the committed graph. Optional `test-util` features must stay off in production dependencies.

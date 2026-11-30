@@ -2,12 +2,19 @@
 use super::{Application, Catalog, metrics::Outcome};
 use anyhow::Result;
 use botge_domain::emotes::{Emote, find_emote, valid_seven_id};
+use botge_domain::stacks::{Placement, StackFit, StackProblem, StackRecipe};
 use botge_emotes::rendering::{self, Layer, RenderOptions};
-use std::{num::NonZeroU64, time::Instant};
+use std::{
+  num::NonZeroU64,
+  time::{Duration, Instant},
+};
 use url::Url;
 
 /// Provider variant scale used when a request does not choose one.
 pub const DEFAULT_SCALE: u16 = 2;
+
+/// Maximum time an adapter waits for a Discord composition before reporting a timeout.
+pub const COMPOSITION_DEADLINE: Duration = Duration::from_secs(40);
 
 /// Longest input name, in characters, that an unavailable-emote reply repeats.
 const MAX_REPLY_NAME_CHARS: usize = 100;
@@ -54,13 +61,13 @@ pub struct SelectedRequest<'a> {
 /// Most layers one composition renders.
 const MAX_LAYERS: usize = 32;
 
-/// A composition outcome for an adapter to format or upload.
+/// A composition outcome with an image payload or a user-facing explanation.
 #[derive(Debug)]
-pub enum Composition {
+pub enum Composition<I = rendering::Image> {
   /// A safe explanation of an unavailable or rejected composition.
   Text(String),
-  /// Encoded image bytes ready to attach to the response.
-  Image(rendering::Image),
+  /// The rendered image and any data associated with it by the caller.
+  Image(I),
 }
 impl Application {
   /// Looks up a border only when the reply has an associated user.
@@ -183,6 +190,43 @@ impl Application {
       .await
   }
 
+  /// Renders admitted catalog records with the placements stored in a validated stack recipe.
+  ///
+  /// The caller supplies the current catalog records in recipe order. The saved placement wins
+  /// over the records' current overlay flags, including when a legacy image has to be refreshed.
+  ///
+  /// # Errors
+  ///
+  /// Returns preference, provider, download, or rendering errors. An unavailable layer
+  /// produces a text response.
+  pub(crate) async fn compose_stack_admitted(
+    &self,
+    recipe: &StackRecipe,
+    records: &[&Emote],
+    owner: NonZeroU64,
+    cache: Option<&Url>,
+  ) -> Result<Composition> {
+    let fit = match recipe.fit() {
+      StackFit::Natural => Fit::Natural,
+      StackFit::Stretch => Fit::Stretch,
+    };
+    anyhow::ensure!(
+      records.len() == recipe.layers().len(),
+      "Stack catalog selection size differs from its recipe"
+    );
+    let mut layers = Vec::with_capacity(records.len());
+    for (index, (emote, saved)) in records.iter().zip(recipe.layers()).enumerate() {
+      let Some(mut layer) = self.layer_for(emote, recipe.scale()).await? else {
+        return Ok(Composition::Text(
+          StackProblem::Unavailable(index + 1).to_string(),
+        ));
+      };
+      layer.overlay = saved.placement == Placement::Overlay;
+      layers.push(layer);
+    }
+    self.render_layers(&layers, Some(owner), fit, cache).await
+  }
+
   /// Counts and explains a request with no layers or more than [`MAX_LAYERS`].
   fn reject_count(&self, started: Instant) -> Composition {
     self
@@ -196,11 +240,11 @@ impl Application {
   /// # Errors
   ///
   /// Propagates the failure of `work`; an unavailable permit is a text answer.
-  async fn admit(
+  pub(crate) async fn admit<I>(
     &self,
     started: Instant,
-    work: impl Future<Output = Result<Composition>>,
-  ) -> Result<Composition> {
+    work: impl Future<Output = Result<Composition<I>>>,
+  ) -> Result<Composition<I>> {
     let Ok(_permit) = self.render_slot.try_acquire() else {
       self.metrics.composition(Outcome::Busy, started.elapsed());
       return Ok(Composition::Text(

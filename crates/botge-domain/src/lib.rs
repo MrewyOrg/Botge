@@ -5,6 +5,7 @@ pub mod emotes;
 pub mod providers;
 pub mod quotes;
 pub mod settings;
+pub mod stacks;
 
 // Keep native test and benchmark allocation behavior aligned with the executable.
 #[cfg(all(test, not(miri)))]

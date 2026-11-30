@@ -51,6 +51,11 @@ Use **Delete** in `/quote-list` or **Delete Saved Quote** on a message with matc
 the saved copy from the active database. The original message, earlier posts, and copies in backups
 follow their own retention and deletion rules.
 
+When you save an emote stack, Botge stores your Discord user ID, the server ID, the stack name, the
+ordered 7TV IDs, their placement, and render options. Draft controls expire in memory.
+`/emote-stack list` opens your library privately in that server. **Delete** removes the recipe from
+the active database. Discord messages and backup copies follow their own retention rules.
+
 Emote renders download provider or Discord images and create temporary files, which the renderer
 removes when the request ends. The rendered attachment is sent to Discord. nginx may retain provider
 images in its cache. The operator can make the bot API reachable through a public HTTPS tunnel or

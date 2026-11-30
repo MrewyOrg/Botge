@@ -345,7 +345,8 @@ async fn an_owner_limit_leaves_room_for_others_and_full_pools_can_still_rotate()
     app
       .quote_controls
       .pages
-      .issue(OWNER, selection.clone(), PAGE_LIFETIME)?;
+      .issue(OWNER, selection.clone(), PAGE_LIFETIME)
+      .map_err(QuoteProblem::from)?;
   }
   denied(app.open_quote_page(OWNER).await, QuoteProblem::Busy);
   for id in (2..).take(MAX_TICKETS - MAX_OWNER_TICKETS) {
@@ -353,14 +354,15 @@ async fn an_owner_limit_leaves_room_for_others_and_full_pools_can_still_rotate()
     app
       .quote_controls
       .pages
-      .issue(other, selection.clone(), PAGE_LIFETIME)?;
+      .issue(other, selection.clone(), PAGE_LIFETIME)
+      .map_err(QuoteProblem::from)?;
   }
   assert_eq!(
     app
       .quote_controls
       .pages
       .issue(OTHER, selection, PAGE_LIFETIME),
-    Err(QuoteProblem::Busy)
+    Err(TicketProblem::Busy)
   );
   let (left, right) = tokio::join!(
     app.move_quote_page(OWNER, &current.token, PageMove::Refresh),
