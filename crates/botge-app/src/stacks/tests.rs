@@ -593,3 +593,327 @@ async fn rejects_preview_and_post_before_lookup_when_all_render_slots_are_busy()
   }
   Ok(())
 }
+
+/// Rejects controls redeemed by the wrong action and fields beyond Discord's bounds.
+///
+/// # Errors
+///
+/// Returns an unexpected fixture or application error.
+///
+/// # Panics
+///
+/// Panics if a control of one kind is accepted by another action.
+#[tokio::test]
+async fn rejects_mismatched_controls_and_oversized_fields() -> Result<()> {
+  let fixture = Fixture::new().await?;
+  assert!(fixture.app.open_stack_page(SCOPE).await?.is_none());
+  let form = fixture.app.open_stack_editor(SCOPE)?;
+  denied(
+    fixture.app.edit_stack_on_page(SCOPE, &form.token),
+    StackProblem::Stale,
+  );
+  denied(
+    fixture.app.save_stack_draft(SCOPE, &form.token).await,
+    StackProblem::Stale,
+  );
+  denied(
+    fixture
+      .app
+      .move_stack_page(SCOPE, &form.token, PageMove::Next)
+      .await,
+    StackProblem::Stale,
+  );
+  denied(
+    fixture.app.open_stack_deletion(SCOPE, &form.token),
+    StackProblem::Stale,
+  );
+  denied(
+    fixture.app.cancel_stack_deletion(SCOPE, &form.token),
+    StackProblem::Stale,
+  );
+  denied(
+    fixture
+      .app
+      .render_saved_stack(SCOPE, "bad/name", None)
+      .await,
+    StackProblem::Name,
+  );
+  denied(
+    fixture.app.render_saved_stack(SCOPE, "Nothing", None).await,
+    StackProblem::Missing,
+  );
+  for (fields, problem) in [
+    (
+      StackFields {
+        name: "a".repeat(usize::from(MAX_STACK_NAME) * 3 + 1),
+        ..StackFields::default()
+      },
+      StackProblem::Name,
+    ),
+    (
+      StackFields {
+        fit: "naturals".to_owned(),
+        ..StackFields::default()
+      },
+      StackProblem::Fit,
+    ),
+  ] {
+    denied(
+      fixture
+        .app
+        .preview_stack(SCOPE, &form.token, fields, None, usize::MAX)
+        .await,
+      problem,
+    );
+  }
+  Ok(())
+}
+
+/// Expires an edit whose stack was deleted and reports a full control pool.
+///
+/// # Errors
+///
+/// Returns an unexpected fixture or application error.
+///
+/// # Panics
+///
+/// Panics if a stale edit saves or a full pool issues another control.
+#[tokio::test]
+async fn rejects_edits_of_deleted_stacks_and_controls_beyond_capacity() -> Result<()> {
+  let fixture = Fixture::new().await?;
+  fixture.add("Cloud", OVERLAY, Placement::Overlay)?;
+  let preview = fixture
+    .preview("Pair", "First Base\nCloud", usize::MAX)
+    .await?;
+  saved(fixture.app.save_stack_draft(SCOPE, &preview.token).await?)?;
+  let page = fixture
+    .app
+    .open_stack_page(SCOPE)
+    .await?
+    .context("expected page")?;
+  denied(
+    fixture
+      .app
+      .preview_stack(SCOPE, &page.token, StackFields::default(), None, usize::MAX)
+      .await,
+    StackProblem::Stale,
+  );
+  let editor = fixture.app.edit_stack_on_page(SCOPE, &page.token)?;
+  assert_eq!(
+    editor.fields.layers,
+    format!("7tv:{SEVEN_ID}\n7tv:{OVERLAY}")
+  );
+  let edit = fixture
+    .app
+    .preview_stack(
+      SCOPE,
+      &editor.token,
+      editor.fields,
+      Some(&fixture.media.origin),
+      usize::MAX,
+    )
+    .await?;
+  let version = fixture
+    .store
+    .stack(SCOPE, &"Pair".parse()?)?
+    .context("expected saved stack")?
+    .version;
+  fixture.store.delete_stack(SCOPE, &version)?;
+  denied(
+    fixture.app.save_stack_draft(SCOPE, &edit.token).await,
+    StackProblem::Stale,
+  );
+  denied(
+    fixture.app.edit_stack_draft(SCOPE, &edit.token),
+    StackProblem::Stale,
+  );
+
+  let mut opened = 0;
+  while fixture.app.open_stack_editor(SCOPE).is_ok() {
+    opened += 1;
+  }
+  assert!(opened < MAX_OWNER_TICKETS);
+  denied(fixture.app.open_stack_editor(SCOPE), StackProblem::Busy);
+  denied(
+    fixture.app.edit_stack_on_page(SCOPE, &page.token),
+    StackProblem::Busy,
+  );
+  denied(
+    fixture.app.open_stack_deletion(SCOPE, &page.token),
+    StackProblem::Busy,
+  );
+  fixture.store.save_stack(
+    SCOPE,
+    None,
+    &"Again".parse()?,
+    &StackRecipe::new(
+      vec![botge_domain::stacks::StackLayer {
+        id: SEVEN_ID.into(),
+        placement: Placement::Base,
+      }],
+      2,
+      botge_domain::stacks::StackFit::Natural,
+    )?,
+  )?;
+  denied(fixture.app.open_stack_page(SCOPE).await, StackProblem::Busy);
+  Ok(())
+}
+
+/// Explains invalid options, unusable media, and worker failures in the private preview.
+///
+/// # Errors
+///
+/// Returns an unexpected fixture or application error.
+///
+/// # Panics
+///
+/// Panics if a failure is hidden or reported with the wrong reason.
+#[tokio::test]
+async fn previews_explain_invalid_options_and_unusable_media() -> Result<()> {
+  use tracing::instrument::WithSubscriber as _;
+
+  let fixture = Fixture::new().await?;
+  let mut offsite = example("Offsite", OVERLAY);
+  offsite.image = "https://example.com/offsite.png".into();
+  offsite.sizes.insert(2, offsite.image.clone());
+  fixture
+    .store
+    .add_emote(CatalogEditor::system(SCOPE.guild), offsite)?;
+  for (layers, scale, fit, reason) in [
+    ("First Base", "9", "", "provider scale"),
+    ("First Base", "", "wide", "overlay fit"),
+    ("\n", "", "", "Enter 1 to"),
+    ("Offsite", "", "", "Layer 1 is unavailable"),
+  ] {
+    let form = fixture.app.open_stack_editor(SCOPE)?;
+    let preview = fixture
+      .app
+      .preview_stack(
+        SCOPE,
+        &form.token,
+        StackFields {
+          name: "Options".into(),
+          layers: layers.into(),
+          scale: scale.into(),
+          fit: fit.into(),
+        },
+        Some(&fixture.media.origin),
+        usize::MAX,
+      )
+      .await?;
+    assert!(
+      matches!(&preview.output, Composition::Text(text) if text.contains(reason)),
+      "{layers:?} {scale:?} {fit:?}"
+    );
+  }
+
+  let fixture = || Application::new(Providers::default(), Arc::new(Store::panic_read_fixture()?));
+  let logs = botge_test_support::TestLogs::default();
+  let app = fixture()?;
+  let form = app.open_stack_editor(SCOPE)?;
+  let preview = app
+    .preview_stack(
+      SCOPE,
+      &form.token,
+      StackFields {
+        name: "Worker".into(),
+        layers: "Saved".into(),
+        ..StackFields::default()
+      },
+      None,
+      usize::MAX,
+    )
+    .with_subscriber(logs.subscriber())
+    .await?;
+  assert!(matches!(preview.output, Composition::Text(text) if text.contains("Could not load")));
+  assert!(logs.text()?.contains("emote stack preview failed"));
+  for error in [
+    fixture()?.open_stack_page(SCOPE).await.err(),
+    fixture()?.stack_names(SCOPE, "").await.err(),
+    fixture()?
+      .render_saved_stack(SCOPE, "Saved", None)
+      .await
+      .err(),
+  ] {
+    let error = error.context("expected a worker error")?;
+    assert!(error.downcast_ref::<StackProblem>().is_none());
+  }
+  Ok(())
+}
+
+/// Lets only one of two overlapping requests retire the same control.
+///
+/// # Errors
+///
+/// Returns an unexpected fixture or application error.
+///
+/// # Panics
+///
+/// Panics if an unknown control is accepted or a page moves twice.
+#[tokio::test]
+async fn overlapping_requests_cannot_reuse_a_retired_control() -> Result<()> {
+  let fixture = Fixture::new().await?;
+  denied(
+    fixture.app.edit_stack_on_page(SCOPE, "unknown"),
+    StackProblem::Stale,
+  );
+  denied(
+    fixture
+      .app
+      .move_stack_page(SCOPE, "unknown", PageMove::Next)
+      .await,
+    StackProblem::Stale,
+  );
+  denied(
+    fixture.app.open_stack_deletion(SCOPE, "unknown"),
+    StackProblem::Stale,
+  );
+  for name in ["Alpha", "Beta"] {
+    let preview = fixture.preview(name, "First Base", usize::MAX).await?;
+    saved(fixture.app.save_stack_draft(SCOPE, &preview.token).await?)?;
+  }
+  assert_eq!(
+    fixture.app.stack_names(SCOPE, " BE ").await?,
+    ["Beta".parse::<StackName>()?]
+  );
+  let page = fixture
+    .app
+    .open_stack_page(SCOPE)
+    .await?
+    .context("expected page")?;
+  let (first, second) = tokio::join!(
+    fixture
+      .app
+      .move_stack_page(SCOPE, &page.token, PageMove::Next),
+    fixture
+      .app
+      .move_stack_page(SCOPE, &page.token, PageMove::Next),
+  );
+  let moved = match (first, second) {
+    (Ok(Some(moved)), Err(error)) | (Err(error), Ok(Some(moved))) => {
+      assert_eq!(error.downcast_ref(), Some(&StackProblem::Stale));
+      moved
+    }
+    _ => bail!("expected exactly one move"),
+  };
+  assert_eq!(moved.page.item.version.name.as_str(), "Beta");
+
+  let form = fixture.app.open_stack_editor(SCOPE)?;
+  let fill = async { while fixture.app.open_stack_editor(SCOPE).is_ok() {} };
+  let (preview, ()) = tokio::join!(
+    fixture.app.preview_stack(
+      SCOPE,
+      &form.token,
+      StackFields {
+        name: "Late".into(),
+        layers: "First Base".into(),
+        ..StackFields::default()
+      },
+      Some(&fixture.media.origin),
+      usize::MAX,
+    ),
+    fill,
+  );
+  denied(preview, StackProblem::Busy);
+  Ok(())
+}

@@ -115,3 +115,67 @@ fn persisted_recipes_recheck_live_invariants() -> anyhow::Result<()> {
   );
   Ok(())
 }
+
+/// Checks every problem message, every scale, and each rejected recipe shape.
+///
+/// # Errors
+///
+/// Returns an unexpected fixture or operation error.
+///
+/// # Panics
+///
+/// Panics if an observed outcome differs from the expected behavior.
+#[test]
+fn reports_each_problem_and_recipe_rejection() -> anyhow::Result<()> {
+  for (scale, expected) in [("1", 1), ("2", 2), ("3", 3), ("4", 4)] {
+    assert_eq!(stack_scale(scale)?, expected);
+  }
+  assert_eq!(" Natural ".parse::<StackFit>(), Ok(StackFit::Natural));
+  assert_eq!(StackFit::Natural.as_str(), "natural");
+  let problems = [
+    StackProblem::Name,
+    StackProblem::EditorText,
+    StackProblem::LayerCount,
+    StackProblem::InvalidId(3),
+    StackProblem::Unavailable(2),
+    StackProblem::LeadingOverlay,
+    StackProblem::Scale,
+    StackProblem::Fit,
+    StackProblem::DuplicateName,
+    StackProblem::Full,
+    StackProblem::Missing,
+    StackProblem::Stale,
+    StackProblem::Busy,
+  ];
+  let messages: std::collections::BTreeSet<_> = problems.iter().map(ToString::to_string).collect();
+  assert_eq!(messages.len(), problems.len());
+  assert!(messages.iter().all(|message| message.ends_with('.')));
+  assert_eq!(
+    StackRecipe::new(Vec::new(), 2, StackFit::Natural),
+    Err(StackProblem::LayerCount)
+  );
+  assert_eq!(
+    StackRecipe::new(vec![layer(Placement::Overlay)], 2, StackFit::Natural),
+    Err(StackProblem::LeadingOverlay)
+  );
+  let invalid = StackLayer {
+    id: "bad".to_owned(),
+    placement: Placement::Overlay,
+  };
+  assert_eq!(
+    StackRecipe::new(vec![layer(Placement::Base), invalid], 2, StackFit::Natural),
+    Err(StackProblem::InvalidId(2))
+  );
+  for scale in [0, 5] {
+    assert_eq!(
+      StackRecipe::new(vec![layer(Placement::Base)], scale, StackFit::Natural),
+      Err(StackProblem::Scale)
+    );
+  }
+  let recipe = StackRecipe::new(vec![layer(Placement::Base)], 3, StackFit::Stretch)?;
+  assert_eq!(
+    (recipe.scale(), recipe.fit(), recipe.layers().len()),
+    (3, StackFit::Stretch, 1)
+  );
+  Ok(())
+}

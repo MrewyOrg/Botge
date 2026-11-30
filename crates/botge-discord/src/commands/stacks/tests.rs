@@ -21,7 +21,7 @@ use botge_domain::{
   stacks::{Placement, StackFit, StackLayer, StackRecipe},
 };
 use serde_json::{Value, json};
-use serenity::all::{Message, MessageFlags};
+use serenity::all::{ChannelType, Message, MessageFlags, Timestamp};
 use tokio::sync::mpsc::{self, error::TryRecvError};
 
 use crate::storage::{CatalogEditor, Store};
@@ -645,5 +645,346 @@ async fn reports_render_and_upload_failures_privately() -> Result<()> {
   fixture.response(Route::Channel)?;
   assert!(field(&fixture.response(Route::Edit)?, "/content")?.contains("Could not post"));
   fixture.quiet();
+  Ok(())
+}
+
+/// Maps internal failures and membership checks without exposing details.
+///
+/// # Errors
+///
+/// Returns a fixture decoding error.
+///
+/// # Panics
+///
+/// Panics if an inaccessible member receives a library or an error leaks details.
+#[tokio::test]
+async fn maps_errors_and_membership_to_private_text() -> Result<()> {
+  let elapsed = tokio::time::timeout(Duration::ZERO, std::future::pending::<()>())
+    .await
+    .err()
+    .context("expected an elapsed lookup")?;
+  assert!(failure(&elapsed.into()).contains("timed out"));
+  assert!(failure(&anyhow::anyhow!("internal path")).starts_with("Could not complete"));
+  assert!(Action::parse("token").is_none());
+  let command: CommandInteraction = Invocation::default().parse(&slash(LIST, &json!([])))?;
+  let member = command.member.as_deref().context("expected a member")?;
+  assert!(scope(command.guild_id, Some(member)).is_some());
+  assert!(scope(Some(GuildId::new(6)), Some(member)).is_none());
+  let mut pending = member.clone();
+  pending.pending = true;
+  assert!(scope(command.guild_id, Some(&pending)).is_none());
+  let mut hidden = member.clone();
+  hidden.permissions = Some(Permissions::empty());
+  assert!(scope(command.guild_id, Some(&hidden)).is_none());
+  hidden.permissions = Some(Permissions::ADMINISTRATOR);
+  assert!(scope(command.guild_id, Some(&hidden)).is_some());
+  Ok(())
+}
+
+/// Rejects non-members, unknown buttons, and commands without a usable subcommand.
+///
+/// # Errors
+///
+/// Returns a fixture or unexpected HTTP error.
+///
+/// # Panics
+///
+/// Panics if Discord receives a response that differs from the expected behavior.
+#[tokio::test]
+async fn rejects_non_members_unknown_controls_and_malformed_commands() -> Result<()> {
+  let mut fixture = Fixture::start().await?;
+  let direct = Invocation {
+    guild: None,
+    ..Invocation::default()
+  };
+  let hidden = Invocation {
+    member: Permissions::empty(),
+    ..Invocation::default()
+  };
+  fixture.command(hidden, LIST, &json!([])).await?;
+  assert!(field(&fixture.response(Route::Callback)?, "/data/content")?.contains("server members"));
+  let modal = json!({"custom_id": format!("{FORM_PREFIX}token"), "components": []});
+  fixture
+    .commands
+    .modal(&fixture.http, direct.parse(&modal)?)
+    .await?;
+  assert!(field(&fixture.response(Route::Callback)?, "/data/content")?.contains("server members"));
+  fixture
+    .click(direct, &format!("{BUTTON_PREFIX}token:next"))
+    .await?;
+  assert!(field(&fixture.response(Route::Callback)?, "/data/content")?.contains("server members"));
+  for control in ["token", "token:unknown"] {
+    fixture
+      .click(Invocation::default(), &format!("{BUTTON_PREFIX}{control}"))
+      .await?;
+    assert!(field(&fixture.response(Route::Callback)?, "/data/content")?.contains("out of date"));
+  }
+  fixture
+    .command(Invocation::default(), POST, &json!([]))
+    .await?;
+  assert!(field(&fixture.response(Route::Callback)?, "/data/content")?.contains("stack name"));
+  for options in [
+    json!([]),
+    json!([{"name": "name", "type": 3, "value": "Stack"}]),
+  ] {
+    let data = json!({"id": "9", "name": NAME, "type": 1, "options": options});
+    fixture
+      .commands
+      .respond(&fixture.http, Invocation::default().parse(&data)?)
+      .await?;
+    assert!(field(&fixture.response(Route::Callback)?, "/data/content")?.contains("Choose"));
+  }
+  fixture.quiet();
+  Ok(())
+}
+
+/// Pages backwards for an administrator and keeps a duplicate save editable.
+///
+/// # Errors
+///
+/// Returns a fixture or unexpected HTTP error.
+///
+/// # Panics
+///
+/// Panics if Discord receives a response that differs from the expected behavior.
+#[tokio::test]
+async fn pages_backwards_and_offers_a_retry_after_a_duplicate_save() -> Result<()> {
+  let mut fixture = Fixture::start().await?;
+  fixture.seed(GUILD, OWNER, "First", ID)?;
+  fixture.seed(GUILD, OWNER, "Second", ID)?;
+  let admin = Invocation {
+    member: Permissions::ADMINISTRATOR,
+    ..Invocation::default()
+  };
+  fixture.command(admin, LIST, &json!([])).await?;
+  let list = fixture.response(Route::Callback)?;
+  fixture.click(admin, control(&list, "Next")?).await?;
+  let page = fixture.response(Route::Callback)?;
+  fixture.click(admin, control(&page, "Previous")?).await?;
+  assert!(field(&fixture.response(Route::Callback)?, "/data/content")?.contains("First"));
+
+  let mut saves = Vec::new();
+  for _ in 0..2 {
+    fixture.command(admin, NEW, &json!([])).await?;
+    let modal = fixture.response(Route::Callback)?;
+    fixture
+      .submit(field(&modal, "/data/custom_id")?, "Third", "Wave")
+      .await?;
+    fixture.response(Route::Callback)?;
+    let preview = fixture.response(Route::Edit)?;
+    saves.push(control(&preview, "Save")?.to_owned());
+  }
+  for (save, expected) in saves.iter().zip(["Saved emote stack", "already have"]) {
+    fixture.click(admin, save).await?;
+    fixture.response(Route::Callback)?;
+    let result = fixture.response(Route::Edit)?;
+    assert!(field(&result, "/content")?.contains(expected));
+  }
+  fixture.quiet();
+  Ok(())
+}
+
+/// Explains missing channel data, timeouts, and media that cannot be rendered.
+///
+/// # Errors
+///
+/// Returns a fixture or unexpected HTTP error.
+///
+/// # Panics
+///
+/// Panics if Discord receives a response that differs from the expected behavior.
+#[tokio::test]
+async fn posting_explains_missing_channels_timeouts_and_offsite_media() -> Result<()> {
+  const OFFSITE: &str = "bbbbbbbbbbbbbbbbbbbbbbbb";
+
+  let mut fixture = Fixture::start().await?;
+  fixture.seed(GUILD, OWNER, "Stack", ID)?;
+  let options = json!([{"name": "name", "type": 3, "value": "Stack"}]);
+  let mut unknown: CommandInteraction = Invocation::default().parse(&slash(POST, &options))?;
+  unknown.channel = None;
+  let mut muted: CommandInteraction = Invocation::default().parse(&slash(POST, &options))?;
+  muted
+    .member
+    .as_mut()
+    .context("expected a member")?
+    .communication_disabled_until = Some(Timestamp::from_unix_timestamp(
+    Timestamp::now().unix_timestamp() + 3600,
+  )?);
+  let mut denials = vec![
+    (unknown, "Could not verify"),
+    (muted, "You need permission"),
+  ];
+  for kind in [ChannelType::NewsThread, ChannelType::PrivateThread] {
+    for (archived, reason) in [(true, "open thread"), (false, "You need permission")] {
+      let mut thread: CommandInteraction = Invocation {
+        archived_thread: Some(archived),
+        ..Invocation::default()
+      }
+      .parse(&slash(POST, &options))?;
+      thread.channel.as_mut().context("expected a channel")?.kind = kind;
+      denials.push((thread, reason));
+    }
+  }
+  for (command, reason) in denials {
+    fixture.commands.respond(&fixture.http, command).await?;
+    assert!(field(&fixture.response(Route::Callback)?, "/data/content")?.contains(reason));
+  }
+
+  let mut offsite = botge_test_support::example("Offsite", OFFSITE);
+  offsite.image = "https://example.com/offsite.png".into();
+  offsite.sizes.insert(2, offsite.image.clone());
+  fixture
+    .store
+    .add_emote(CatalogEditor::system(GUILD.parse()?), offsite)?;
+  fixture.seed(GUILD, OWNER, "Offsite", OFFSITE)?;
+  fixture
+    .command(
+      Invocation::default(),
+      POST,
+      &json!([{"name": "name", "type": 3, "value": "Offsite"}]),
+    )
+    .await?;
+  fixture.response(Route::Callback)?;
+  assert!(field(&fixture.response(Route::Edit)?, "/content")?.contains("unavailable"));
+  fixture.quiet();
+  Ok(())
+}
+
+/// Live page, editor, and preview controls for replaying against failing Discord endpoints.
+struct Controls {
+  next: String,
+  form: String,
+  save: String,
+}
+
+impl Controls {
+  /// Opens a two-stack browser, an unused editor, and a rendered preview.
+  ///
+  /// # Errors
+  ///
+  /// Returns a fixture or unexpected HTTP error.
+  async fn open() -> Result<(Fixture, Self)> {
+    let mut fixture = Fixture::start().await?;
+    fixture.seed(GUILD, OWNER, "First", ID)?;
+    fixture.seed(GUILD, OWNER, "Second", ID)?;
+    fixture
+      .command(Invocation::default(), LIST, &json!([]))
+      .await?;
+    let next = control(&fixture.response(Route::Callback)?, "Next")?.to_owned();
+    fixture
+      .command(Invocation::default(), NEW, &json!([]))
+      .await?;
+    let preview_form = field(&fixture.response(Route::Callback)?, "/data/custom_id")?.to_owned();
+    fixture
+      .command(Invocation::default(), NEW, &json!([]))
+      .await?;
+    let form = field(&fixture.response(Route::Callback)?, "/data/custom_id")?.to_owned();
+    fixture.submit(&preview_form, "Third", "Wave").await?;
+    fixture.response(Route::Callback)?;
+    let save = control(&fixture.response(Route::Edit)?, "Save")?.to_owned();
+    fixture.quiet();
+    Ok((fixture, Self { next, form, save }))
+  }
+}
+
+/// Returns Discord callback, edit, and followup failures to the dispatcher.
+///
+/// # Errors
+///
+/// Returns a fixture or unexpected HTTP error.
+///
+/// # Panics
+///
+/// Panics if a rejected Discord request is reported as success.
+#[tokio::test]
+async fn returns_discord_request_failures() -> Result<()> {
+  let (fixture, Controls { next, form, save }) = Controls::open().await?;
+
+  let rejected = TestServer::start(Router::new()).await?;
+  let acknowledged = TestServer::start(Router::new().route(
+    "/api/v10/interactions/11/stacks/callback",
+    post(|| async { StatusCode::NO_CONTENT }),
+  ))
+  .await?;
+  let commands = Commands::new(Arc::clone(&fixture.commands.application), None);
+  let modal = |invocation: Invocation, id: &str| -> Result<ModalInteraction> {
+    invocation.parse(&json!({
+      "custom_id": id, "components": [
+        {"type": 1, "components": [{"type": 4, "custom_id": "stack-name", "value": "Late"}]},
+        {"type": 1, "components": [{"type": 4, "custom_id": "stack-emotes", "value": "Wave"}]}
+      ]
+    }))
+  };
+  let button = |invocation: Invocation, id: &str| -> Result<ComponentInteraction> {
+    invocation.parse(&json!({"custom_id": id, "component_type": 2}))
+  };
+  let command = |invocation: Invocation,
+                 sub: &str,
+                 options: &Value|
+   -> Result<CommandInteraction> { invocation.parse(&slash(sub, options)) };
+  let direct = Invocation {
+    guild: None,
+    ..Invocation::default()
+  };
+  let hidden = Invocation {
+    member: Permissions::VIEW_CHANNEL,
+    ..Invocation::default()
+  };
+  let named = json!([{"name": "name", "type": 3, "value": "First"}]);
+
+  let http = http_for(&rejected);
+  let failures = [
+    commands
+      .respond(&http, command(Invocation::default(), NEW, &json!([]))?)
+      .await,
+    commands
+      .respond(&http, command(Invocation::default(), POST, &json!([]))?)
+      .await,
+    commands
+      .respond(&http, command(hidden, POST, &named)?)
+      .await,
+    commands
+      .respond(&http, command(Invocation::default(), POST, &named)?)
+      .await,
+    commands.modal(&http, modal(direct, &form)?).await,
+    commands
+      .modal(&http, modal(Invocation::default(), &form)?)
+      .await,
+    commands.component(&http, button(direct, &next)?).await,
+    commands
+      .component(
+        &http,
+        button(Invocation::default(), &format!("{BUTTON_PREFIX}token"))?,
+      )
+      .await,
+    commands
+      .component(&http, button(Invocation::default(), &next)?)
+      .await,
+    commands
+      .component(&http, button(Invocation::default(), &save)?)
+      .await,
+  ];
+  for (index, result) in failures.into_iter().enumerate() {
+    assert!(result.err().is_some(), "rejected request {index} succeeded");
+  }
+
+  let http = http_for(&acknowledged);
+  let failures = [
+    commands
+      .respond(&http, command(Invocation::default(), POST, &named)?)
+      .await,
+    commands
+      .modal(&http, modal(Invocation::default(), &form)?)
+      .await,
+    commands
+      .component(&http, button(Invocation::default(), &save)?)
+      .await,
+    commands
+      .component(&http, button(Invocation::default(), &save)?)
+      .await,
+  ];
+  for (index, result) in failures.into_iter().enumerate() {
+    assert!(result.err().is_some(), "unedited request {index} succeeded");
+  }
   Ok(())
 }

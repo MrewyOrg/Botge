@@ -24,7 +24,10 @@ use super::super::*;
 #[cfg(not(test))]
 use super::super::{Database, GuildEmotes, NonZeroU64, Result, Store, VoiceSettings};
 #[cfg(test)]
-use botge_domain::quotes::{QuoteName, QuoteText};
+use botge_domain::{
+  quotes::{QuoteName, QuoteText},
+  stacks::{Placement, StackFit, StackLayer, StackRecipe, StackScope},
+};
 
 #[derive(Debug)]
 struct FaultBackend {
@@ -290,6 +293,72 @@ fn quotes_propagate_backend_failures_during_reads_and_transactions() -> Result<(
     assert!(
       failures > 0,
       "quote operation {operation} never reported a backend failure"
+    );
+  }
+  Ok(())
+}
+
+#[test]
+fn stacks_propagate_backend_failures_during_reads_and_transactions() -> Result<()> {
+  let scope = StackScope {
+    guild: NonZeroU64::MIN,
+    owner: NonZeroU64::MIN,
+  };
+  let recipe = StackRecipe::new(
+    vec![StackLayer {
+      id: "0123456789abcdef01234567".into(),
+      placement: Placement::Base,
+    }],
+    2,
+    StackFit::Natural,
+  )?;
+  let old_name = "Saved".parse()?;
+  let new_name = "Next".parse()?;
+  for operation in 0..8 {
+    let mut failures = 0;
+    for cutoff in 0..32 {
+      let (store, remaining) = fixture()?;
+      let saved = store.save_stack(scope, None, &old_name, &recipe)?;
+      for index in 0..6 {
+        store.save_stack(scope, None, &format!("Stack {index}").parse()?, &recipe)?;
+      }
+      remaining.store(cutoff, Ordering::SeqCst);
+      let result = match operation {
+        0 => store.stack(scope, &old_name).map(drop),
+        1 => store.stacks(scope).map(drop),
+        2 => store.save_stack(scope, None, &new_name, &recipe).map(drop),
+        3 => store
+          .save_stack(scope, Some(&saved), &new_name, &recipe)
+          .map(drop),
+        4 => store
+          .save_stack(scope, Some(&saved), &old_name, &recipe)
+          .map(drop),
+        5 => store.delete_stack(scope, &saved),
+        6 => store
+          .0
+          .begin_read()
+          .map_err(Into::into)
+          .and_then(|read| stacks::verify(&read)),
+        7 => store
+          .0
+          .begin_write()
+          .map_err(Into::into)
+          .and_then(|write| stacks::initialize(&write)),
+        _ => anyhow::bail!("unexpected stack operation"),
+      };
+      if result.is_err() {
+        failures += 1;
+        drop(store.stack(scope, &old_name));
+        drop(store.stacks(scope));
+        drop(store.save_stack(scope, None, &new_name, &recipe));
+        drop(store.save_stack(scope, Some(&saved), &new_name, &recipe));
+        drop(store.delete_stack(scope, &saved));
+      }
+      remaining.store(-1, Ordering::SeqCst);
+    }
+    assert!(
+      failures > 0,
+      "stack operation {operation} never reported a backend failure"
     );
   }
   Ok(())

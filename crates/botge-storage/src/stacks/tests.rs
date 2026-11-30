@@ -313,3 +313,71 @@ fn a_corrupt_revision_is_never_exposed_or_reallocated_by_an_edit() -> Result<()>
   );
   Ok(())
 }
+
+/// Rejects excess libraries, oversized recipes, and unparsable names from raw rows.
+///
+/// # Errors
+///
+/// Returns an unexpected fixture or operation error.
+///
+/// # Panics
+///
+/// Panics if a corrupt row is accepted.
+#[test]
+fn rejects_excess_rows_oversized_recipes_and_bad_names() -> Result<()> {
+  let dir = tempfile::tempdir()?;
+  let encoded = serde_json::to_string(&recipe(2)?)?;
+  let oversized = format!("{encoded:<width$}", width = MAX_RECIPE_BYTES + 1);
+  for (label, name, contents) in [
+    ("oversized", "Stack", oversized.as_str()),
+    ("bad-name", "Bad/Name", encoded.as_str()),
+    ("other-key", "Other", encoded.as_str()),
+    ("untrimmed", " Stack", encoded.as_str()),
+  ] {
+    let path = dir.path().join(label);
+    let store = Store::open(&path)?;
+    save(&store, MEMBER, "Stack")?;
+    let transaction = store.0.begin_write()?;
+    {
+      let mut table = transaction.open_table(STACKS)?;
+      drop(table.insert(key(MEMBER, "stack"), (name, contents, 1))?)
+    };
+    transaction.commit()?;
+    assert!(store.stack(MEMBER, &"Stack".parse()?).err().is_some());
+    assert!(store.stacks(MEMBER).err().is_some());
+    drop(store);
+    assert!(
+      crate::verify_backup(&path).err().is_some(),
+      "accepted {label}"
+    );
+  }
+
+  let path = dir.path().join("excess");
+  let store = Store::open(&path)?;
+  save(&store, MEMBER, "Stack")?;
+  let transaction = store.0.begin_write()?;
+  {
+    let mut table = transaction.open_table(STACKS)?;
+    for index in 0..MAX_STACKS {
+      let name = format!("Extra {index}");
+      let name_key = name.to_lowercase();
+      drop(table.insert(key(MEMBER, &name_key), (name.as_str(), encoded.as_str(), 1))?);
+    }
+  };
+  transaction.commit()?;
+  assert_eq!(
+    store
+      .stacks(MEMBER)
+      .err()
+      .context("listed an excess library")?
+      .to_string(),
+    "Saved stack library exceeds capacity"
+  );
+  denied(save(&store, MEMBER, "Another"), StackProblem::Full);
+  drop(store);
+  let error = crate::verify_backup(&path)
+    .err()
+    .context("accepted an excess library")?;
+  assert!(format!("{error:#}").contains("exceeds capacity"));
+  Ok(())
+}
