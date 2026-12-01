@@ -54,6 +54,7 @@ jobs:
       qsharp: ${{ steps.paths.outputs.qsharp }}
       chemistry-proofs: ${{ steps.paths.outputs.chemistry-proofs }}
       chemistry: ${{ steps.paths.outputs.chemistry }}
+      core-proofs: ${{ steps.paths.outputs.core-proofs }}
       latex: ${{ steps.paths.outputs.latex }}
     steps:
       - name: Checkout repository
@@ -253,6 +254,21 @@ jobs:
               - 'uv.lock'
               - '.python-version'
               - '.github/workflows/botgeql.yml'
+            core-proofs:
+              - 'proofs/lean/**'
+              - 'crates/botge-app/src/tickets.rs'
+              - 'crates/botge-app/src/tickets/**'
+              - 'crates/botge-app/src/stacks.rs'
+              - 'scripts/proofs/check_core_proofs.py'
+              - '.github/actions/rust-setup/**'
+              - '.cargo/**'
+              - 'clippy.toml'
+              - 'rust*.toml'
+              - 'Cargo.{toml,lock}'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - '.python-version'
+              - '.github/workflows/botgeql.yml'
             latex:
               - 'quantum/docs/**'
               - 'chemistry/docs/**'
@@ -286,6 +302,7 @@ jobs:
             "qsharp": "^(quantum/([^/]+[.]py$|tests/|src/|qsharp[.]json$|docs/botge-quantum[.]tex$)|scripts/quantum/(check_qsharp[.]py|lint-qsharp[.]ts)$|[.]husky/install[.]sh$|package(-lock)?[.]json$|[.]nvmrc$|pyproject[.]toml$|uv[.]lock$|[.]python-version$)|(^|/)[.]npmrc$",
             "chemistry-proofs": "^(chemistry/(proofs/|docs/|[^/]+[.]py$)|crates/(botge-chemistry|botge-domain|botge-test-support)/|scripts/chemistry/(check_chemistry_proofs|verify_chemistry_tex)[.]py$|[.]github/actions/rust-setup/|[.]cargo/|clippy[.]toml$|rust[^/]*[.]toml$|Cargo[.](toml|lock)$|pyproject[.]toml$|uv[.]lock$|[.]python-version$)",
             "chemistry": "^(chemistry/([^/]+[.]py$|tests/|proofs/certificate/)|pyproject[.]toml$|uv[.]lock$|[.]python-version$)",
+            "core-proofs": "^(proofs/lean/|crates/botge-app/src/(tickets([.]rs|/)|stacks[.]rs$)|scripts/proofs/check_core_proofs[.]py$|[.]github/actions/rust-setup/|[.]cargo/|clippy[.]toml$|rust[^/]*[.]toml$|Cargo[.](toml|lock)$|pyproject[.]toml$|uv[.]lock$|[.]python-version$)",
             "latex": "^((quantum|chemistry)/docs/|[.]chktexrc$|scripts/quality/check-latex[.]sh$)",
             "tooling": "^(scripts/|tests/|botge_control/|ios/|activity/|crates/|[.]github/|[.]agents/|[.]husky/|[.]shellcheckrc$|[.]python-version$|pyproject[.]toml$|uv[.]lock$|compose[^/]*|botge[.]example[.]config[.]jsonc$|[.]env[.]example$|nginx/botge-nginx[.]conf$|Dockerfile|Cargo[.](toml|lock)$)|[.](sh|bash|bats|jq|py|swift)$"
           },
@@ -304,6 +321,7 @@ jobs:
             {"id":"qsharp","inputs":"qsharp","job":"Q# circuit and sidecar","step":"Test the sidecar and circuit and enforce coverage"},
             {"id":"chemistry-proofs","inputs":"chemistry-proofs","job":"Chemistry proofs","step":"Check Lean, symbolic, certificate, Rust and traceability proofs"},
             {"id":"chemistry","inputs":"chemistry","job":"Chemistry sidecar","step":"Test the chemistry sidecar and enforce coverage"},
+            {"id":"core-proofs","inputs":"core-proofs","job":"Core proofs","step":"Check Lean proofs and Rust conformance"},
             {"id":"latex","inputs":"latex","job":"LaTeX specification","step":"Lint and build the specification"},
             {"id":"tooling","inputs":"tooling","job":"Shell, Python, and workflow checks","step":"Record completed tooling checks"}
           ]
@@ -991,6 +1009,59 @@ jobs:
           raise SystemExit(1 if failed else 0)
           PY
 
+  core-proofs:
+    name: Core proofs
+    needs: [changes, reuse]
+    if: always() && !cancelled() && needs.changes.outputs.core-proofs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - name: Report reused validation
+        if: contains(needs.reuse.outputs.checks, ',core-proofs,')
+        run: echo 'An earlier passing run verified the same inputs.'
+
+      - name: Checkout repository
+        if: ${{ !contains(needs.reuse.outputs.checks, ',core-proofs,') }}
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        if: ${{ !contains(needs.reuse.outputs.checks, ',core-proofs,') }}
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: core-proofs
+          cache-paths: target/debug
+          components: clippy,rustfmt
+
+      - name: Set up Python
+        if: ${{ !contains(needs.reuse.outputs.checks, ',core-proofs,') }}
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version-file: .python-version
+
+      # elan installs the toolchain named in lean-toolchain on first use.
+      - name: Install the pinned Lean toolchain manager
+        if: ${{ !contains(needs.reuse.outputs.checks, ',core-proofs,') }}
+        run: |
+          version=4.4.0
+          archive=elan-x86_64-unknown-linux-gnu.tar.gz
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/leanprover/elan/releases/download/v${version}/${archive}"
+          printf '%s  %s\n' \
+            0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2 "$archive" |
+            sha256sum -c -
+          tar -xzf "$archive" elan-init
+          ./elan-init -y --default-toolchain none --no-modify-path
+          printf '%s\n' "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Check Lean proofs and Rust conformance
+        if: ${{ !contains(needs.reuse.outputs.checks, ',core-proofs,') }}
+        run: python3 scripts/proofs/check_core_proofs.py
+
   latex:
     name: LaTeX specification
     needs: [changes, reuse]
@@ -1043,6 +1114,7 @@ jobs:
         qsharp,
         chemistry-proofs,
         chemistry,
+        core-proofs,
         latex,
         tooling-lint
       ]
@@ -1060,8 +1132,8 @@ jobs:
             needs.rust-dependencies.result }} go-activity=${{ needs.go-activity.result }} ios=${{
             needs.ios.result }} quantum-proofs=${{ needs.quantum-proofs.result }} qsharp=${{
             needs.qsharp.result }} chemistry-proofs=${{ needs.chemistry-proofs.result }}
-            chemistry=${{ needs.chemistry.result }} latex=${{ needs.latex.result }} tooling-lint=${{
-            needs.tooling-lint.result }}
+            chemistry=${{ needs.chemistry.result }} core-proofs=${{ needs.core-proofs.result }}
+            latex=${{ needs.latex.result }} tooling-lint=${{ needs.tooling-lint.result }}
         run: |
           status=0
           for entry in $RESULTS; do

@@ -65,6 +65,7 @@ extraPaths = [
   'scripts/quality',
   'scripts/quantum',
   'scripts/chemistry',
+  'scripts/proofs',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'scripts/setup',
