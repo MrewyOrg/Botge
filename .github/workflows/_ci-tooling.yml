@@ -37,48 +37,32 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python for Swift docs
-        if: inputs.ios && !inputs.python
-        uses: actions/setup-python@v7.1.0
-        with:
-          python-version-file: .python-version
-
-      - name: Set up Python tools
-        if: inputs.python
+      - name: Set up Python
+        if: inputs.python || inputs.ios || inputs.shell || inputs.workflows
         uses: $/.github/actions/python-setup
+        with:
+          no-dev: ${{ !inputs.python }}
+          groups: ${{ inputs.python && 'proofs' || '' }}
 
       - name: Check Swift documentation tags on Linux
         if: inputs.ios
-        run: python scripts/ios/check_swift_docs.py
+        run: .venv/bin/botge-dev ios swift-docs
 
       - name: Check Python helpers
         if: inputs.python
-        run: .venv/bin/python scripts/quality/check_python.py
+        run: .venv/bin/botge-dev quality python
 
-      - name: Install shell lint and test tools
+      - name: Install shell lint tools
         if: inputs.shell || inputs.workflows
-        env:
-          NEED_SHELL_TESTS: ${{ inputs.shell }}
         run: |
-          packages=()
           if ! command -v shellcheck > /dev/null 2>&1; then
-            packages+=(shellcheck)
-          fi
-          if [ "$NEED_SHELL_TESTS" = 'true' ]; then
-            packages+=(bats jq kcov)
-          fi
-          if ((${#packages[@]} > 0)); then
             sudo apt-get -o Acquire::Retries=2 update --error-on=any
-            sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends "${packages[@]}"
+            sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends shellcheck
           fi
 
       - name: Check shell scripts
         if: inputs.shell
-        run: bash scripts/quality/lint-shell.sh
-
-      - name: Test shell scripts and enforce coverage
-        if: inputs.shell
-        run: python3 scripts/quality/run_shell_tests.py
+        run: .venv/bin/botge-dev quality shell
 
       - name: Set up actionlint
         if: inputs.workflows
@@ -86,11 +70,11 @@ jobs:
 
       - name: Validate CI path filters
         if: inputs.workflows
-        run: python3 scripts/ci/validate_filters.py
+        run: .venv/bin/botge-dev ci filters
 
       - name: Check workflows and inline shell
         if: inputs.workflows
-        run: python3 scripts/quality/lint_workflows.py
+        run: .venv/bin/botge-dev quality workflows
 
       - name: Verify actions lockfile
         if: inputs.workflows

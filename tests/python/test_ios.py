@@ -1,0 +1,368 @@
+"""Tests for `botge_dev.ios` checks, coverage, and tool setup."""
+
+import json
+import subprocess
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from botge_dev.core.process import CommandResult
+from botge_dev.ios import checks, coverage, setup
+
+
+def _create_ios_tools(root: Path) -> Path:
+    ios_dir = root / 'ios'
+    bin_dir = ios_dir / 'Tools' / 'bin'
+    bin_dir.mkdir(parents=True)
+    for name in ('xcodegen', 'swiftformat', 'swiftlint'):
+        tool = bin_dir / name
+        tool.write_text('#!/bin/sh\n', encoding='utf-8')
+        tool.chmod(0o755)
+    return ios_dir
+
+
+def test_ios_coverage_gate() -> None:
+    """Enforce 90% per-file lines/regions/functions while exempting widget wiring."""
+    passing = {
+        'data': [
+            {
+                'files': [
+                    {
+                        'filename': '/repo/ios/BotgeLiveActivity/BotgeLiveActivityBundle.swift',
+                        'summary': {'lines': {'count': 10, 'percent': 0.0}},
+                    },
+                    {
+                        'filename': '/repo/ios/BotgeKit/Client.swift',
+                        'summary': {
+                            'lines': {'count': 10, 'percent': 92.0},
+                            'regions': {'count': 10, 'percent': 90.0},
+                            'functions': {'count': 2, 'percent': 100.0},
+                            'branches': {'count': 0, 'percent': 0.0},
+                        },
+                    },
+                ]
+            }
+        ]
+    }
+    assert coverage.check_ios_coverage(passing) == []
+
+    failing = {
+        'data': [
+            {
+                'files': [
+                    {
+                        'filename': '/repo/ios/Botge/App.swift',
+                        'summary': {'lines': {'count': 10, 'percent': 84.9}},
+                    }
+                ]
+            }
+        ]
+    }
+    assert coverage.check_ios_coverage(failing) == ['Botge/App.swift: lines 84%']
+
+    bad_roots: list[object] = [[], {}, {'data': ['bad']}, {'data': [{'files': 'bad'}]}]
+    for bad in bad_roots:
+        with pytest.raises(TypeError):
+            coverage.check_ios_coverage(bad)
+
+    bad_files: list[object] = [
+        {'data': [{'files': ['bad']}]},
+        {'data': [{'files': [{}]}]},
+        {'data': [{'files': [{'filename': 'a.swift'}]}]},
+    ]
+    for bad in bad_files:
+        with pytest.raises(TypeError):
+            coverage.check_ios_coverage(bad)
+
+    empty_files: list[object] = []
+    empty_cov: dict[str, object] = {'data': [{'files': empty_files}]}
+    with pytest.raises(ValueError, match='no source files'):
+        coverage.check_ios_coverage(empty_cov)
+
+
+def test_ios_setup_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Build or reuse cached iOS tools and symlink into `ios/Tools/bin`."""
+    tools_dir = tmp_path / 'ios' / 'Tools'
+    swiftlint = tools_dir / setup.SWIFTLINT_REL
+    swiftlint.parent.mkdir(parents=True)
+    swiftlint.write_text('bin', encoding='utf-8')
+    swiftlint.chmod(0o755)
+    release = tools_dir / '.build' / 'release'
+    release.mkdir(parents=True)
+    for name in ('xcodegen', 'swiftformat'):
+        binary = release / name
+        binary.write_text('bin', encoding='utf-8')
+        binary.chmod(0o755)
+
+    monkeypatch.setenv('BOTGE_IOS_USE_CACHED_TOOLS', 'true')
+    with (
+        patch.object(setup, 'repo_root', return_value=tmp_path),
+        patch.object(setup, 'require_tool', return_value='/usr/bin/swift'),
+        patch.object(setup, 'run', return_value=CommandResult(0, '1.0.0', '')),
+    ):
+        setup.setup_command()
+    assert (tools_dir / 'bin' / 'swiftlint').is_symlink()
+
+    monkeypatch.setenv('BOTGE_IOS_USE_CACHED_TOOLS', 'false')
+    with (
+        patch.object(setup, 'repo_root', return_value=tmp_path),
+        patch.object(setup, 'require_tool', return_value='/usr/bin/swift'),
+        patch.object(setup, 'run', return_value=CommandResult(0, str(release), '')),
+    ):
+        setup.setup_ios_tools(tmp_path)
+
+    swiftlint.unlink()
+    with (
+        patch.object(setup, 'repo_root', return_value=tmp_path),
+        patch.object(setup, 'require_tool', return_value='/usr/bin/swift'),
+        patch.object(setup, 'run', return_value=CommandResult(0, str(release), '')),
+        pytest.raises(SystemExit, match='SwiftLint binary is missing'),
+    ):
+        setup.setup_ios_tools(tmp_path)
+
+
+def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
+    """Exercise iOS static, lint, format, analyze, test, and ci flows."""
+    ios_dir = _create_ios_tools(tmp_path)
+    (ios_dir / 'BotgeTests').mkdir(parents=True)
+    (ios_dir / 'BotgeTests' / 'SampleTests.swift').write_text(
+        'struct SampleTests {}\n', encoding='utf-8'
+    )
+    prof = ios_dir / 'DerivedData' / 'Build' / 'ProfileData' / 'run1' / 'Coverage.profdata'
+    prof.parent.mkdir(parents=True)
+    prof.write_text('prof', encoding='utf-8')
+    products = ios_dir / 'DerivedData' / 'Build' / 'Products' / 'Debug-iphonesimulator'
+    for rel in (
+        'BotgeKit.framework/BotgeKit',
+        'Botge.app/Botge.debug.dylib',
+        'Botge.app/PlugIns/BotgeLiveActivity.appex/BotgeLiveActivity.debug.dylib',
+    ):
+        bin_path = products / rel
+        bin_path.parent.mkdir(parents=True, exist_ok=True)
+        bin_path.write_text('bin', encoding='utf-8')
+
+    cov_json = json.dumps(
+        {
+            'data': [
+                {
+                    'files': [
+                        {
+                            'filename': '/repo/ios/Botge/App.swift',
+                            'summary': {'lines': {'count': 1, 'percent': 100.0}},
+                        }
+                    ]
+                }
+            ]
+        }
+    )
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        out = ''
+        if 'llvm-cov' in cmd:
+            out = cov_json
+        elif 'list' in cmd and 'devices' in cmd:
+            out = '== Devices ==\n'
+        elif 'list' in cmd and 'runtimes' in cmd:
+            out = 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n'
+        elif 'read' in cmd and 'LDMGlobalEnabled' in cmd:
+            out = '0'
+        elif 'get' in cmd and 'tests' in cmd:
+            out = json.dumps({'nodeType': 'Test Case', 'result': 'Passed', 'name': 'testA'})
+        elif 'PlistBuddy' in cmd[0]:
+            out = 'org.mrewy.Botge'
+        return CommandResult(0, out, '')
+
+    def _which(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', side_effect=fake_run),
+        patch.object(checks, 'check_swift_docs', return_value=[]),
+        patch.object(
+            checks.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['xcodebuild'], 0, 'ok', ''),
+        ),
+    ):
+        checks.static_command()
+        checks.lint_command()
+        checks.lint_command(Path('ios/Botge/App.swift'))
+        checks.format_command()
+        checks.generate_command()
+        checks.analyze_command()
+        checks.test_command()
+        checks.ci_command()
+        checks.lockdown_command()
+        checks.targeted_command('SampleTests', 'DiscoveryUITests', 'OtherTests', 'BotgeTests/One')
+        checks.run_command(fixtures=False)
+        checks.run_command(fixtures=True)
+
+
+def test_ios_error_paths(tmp_path: Path) -> None:
+    """Verify missing tools, missing targeted names, and coverage failure exits."""
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        pytest.raises(SystemExit, match='Missing'),
+    ):
+        checks.lint_command()
+
+    with pytest.raises(SystemExit, match='Name at least one test'):
+        checks.targeted_command()
+
+    ios_dir = _create_ios_tools(tmp_path)
+    with (
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        pytest.raises(SystemExit, match='Missing iOS coverage profile'),
+    ):
+        checks.check_coverage(ios_dir)
+
+    prof = ios_dir / 'DerivedData' / 'Build' / 'ProfileData' / 'run1' / 'Coverage.profdata'
+    prof.parent.mkdir(parents=True)
+    prof.write_text('prof', encoding='utf-8')
+    with (
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        pytest.raises(SystemExit, match='Missing '),
+    ):
+        checks.check_coverage(ios_dir)
+
+    # Nested list in xcresult test cases + failing test/ci/analyze
+    walked = checks.walk_test_cases([{'nodeType': 'Test Case', 'result': 'Passed', 'name': 'x'}])
+    assert walked == [('Passed', 'x')]
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcodebuild'),
+        patch.object(
+            checks.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['xcodebuild'], 5, 'err', ''),
+        ),
+        pytest.raises(SystemExit) as analyze_exc,
+    ):
+        checks.analyze_command()
+    assert analyze_exc.value.code == 5
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, '_run_tests', return_value=6),
+        pytest.raises(SystemExit) as test_exc,
+    ):
+        checks.test_command()
+    assert test_exc.value.code == 6
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        patch.object(checks, '_run_tests', return_value=9),
+        patch.object(checks, 'run', return_value=CommandResult(0, '', '')),
+        pytest.raises(SystemExit) as targ_exc,
+    ):
+        checks.targeted_command('SampleTests')
+    assert targ_exc.value.code == 9
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'lint_command'),
+        patch.object(checks, 'check_swift_docs', return_value=['missing doc']),
+        pytest.raises(SystemExit) as static_exc,
+    ):
+        checks.static_command()
+    assert static_exc.value.code == 1
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, '_analyze_build'),
+        patch.object(checks, '_execute_tests', return_value=7),
+        pytest.raises(SystemExit) as ci_exc,
+    ):
+        checks.ci_command()
+    assert ci_exc.value.code == 7
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        patch.object(
+            checks,
+            'run',
+            return_value=CommandResult(0, f'{checks.DEFAULT_LOCKDOWN_DEVICE} (1)', ''),
+        ),
+        patch.object(checks, '_run_tests', return_value=8),
+        pytest.raises(SystemExit) as lock_exc,
+    ):
+        checks.lockdown_command()
+    assert lock_exc.value.code == 8
+
+    for rel in (
+        'BotgeKit.framework/BotgeKit',
+        'Botge.app/Botge.debug.dylib',
+        'Botge.app/PlugIns/BotgeLiveActivity.appex/BotgeLiveActivity.debug.dylib',
+    ):
+        bin_path = ios_dir / 'DerivedData' / 'Build' / 'Products' / 'Debug-iphonesimulator' / rel
+        bin_path.parent.mkdir(parents=True, exist_ok=True)
+        bin_path.write_text('bin', encoding='utf-8')
+    with (
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        patch.object(checks, 'run', return_value=CommandResult(0, '{bad json', '')),
+        pytest.raises(SystemExit),
+    ):
+        checks.check_coverage(ios_dir)
+    low_cov = json.dumps(
+        {
+            'data': [
+                {
+                    'files': [
+                        {
+                            'filename': '/repo/ios/Botge/App.swift',
+                            'summary': {'lines': {'count': 10, 'percent': 50.0}},
+                        }
+                    ]
+                }
+            ]
+        }
+    )
+    with (
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        patch.object(checks, 'run', return_value=CommandResult(0, low_cov, '')),
+        pytest.raises(SystemExit) as cov_exc,
+    ):
+        checks.check_coverage(ios_dir)
+    assert cov_exc.value.code == 1
+
+
+def test_ios_empty_env_comment_struct_and_stderr_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Fall back on empty env vars, anchor `^struct`, and write failure summaries to stderr."""
+    ios_dir = _create_ios_tools(tmp_path)
+    (ios_dir / 'BotgeTests').mkdir(parents=True)
+    (ios_dir / 'BotgeTests' / 'Commented.swift').write_text(
+        '// struct CommentedTests {}\n', encoding='utf-8'
+    )
+    monkeypatch.setenv('BOTGE_IOS_DESTINATION', '')
+
+    seen: list[tuple[str, ...]] = []
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        seen.append(cmd)
+        if 'xcodebuild' in cmd[0]:
+            return CommandResult(1, '', '')
+        if 'xcresulttool' in cmd and 'summary' in cmd:
+            return CommandResult(0, '1 failed\n', '')
+        return CommandResult(0, '', '')
+
+    def _which(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', side_effect=fake_run),
+        pytest.raises(SystemExit) as exc,
+    ):
+        checks.targeted_command('CommentedTests')
+    assert exc.value.code == 1
+    xcode_call = next(cmd for cmd in seen if 'xcodebuild' in cmd[0])
+    assert checks.DEFAULT_DESTINATION in xcode_call
+    assert '-only-testing:BotgeKitTests/CommentedTests' in xcode_call
+    assert '1 failed\n' in capsys.readouterr().err

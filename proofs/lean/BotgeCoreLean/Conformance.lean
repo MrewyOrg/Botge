@@ -9,7 +9,7 @@ import BotgeCoreLean.StackControls
 # Deterministic Conformance Trace Runner
 
 Executes the same 12-step trace as `crates/botge-app/src/tickets/tests.rs` and prints canonical
-`step i: ...` lines for comparison in `scripts/proofs/check_core_proofs.py`.
+`step i: ...` lines for comparison in `scripts/botge_dev/proofs/core.py`.
 -/
 
 namespace BotgeCoreLean.Conformance

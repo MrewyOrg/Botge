@@ -8,6 +8,14 @@ inputs:
     description: Space-separated uv extras to sync (for example, quantum or chemistry).
     required: false
     default: ''
+  groups:
+    description: Space-separated uv dependency groups to sync (for example, proofs).
+    required: false
+    default: ''
+  no-dev:
+    description: Skip the default dev dependency group when only botge-dev is needed.
+    required: false
+    default: 'false'
   sync:
     description: Whether to run uv sync after setting up uv.
     required: false
@@ -36,8 +44,16 @@ runs:
       shell: bash
       env:
         EXTRAS: ${{ inputs.extras }}
+        GROUPS: ${{ inputs.groups }}
+        NO_DEV: ${{ inputs.no-dev }}
       run: |
         set -- uv sync --locked --no-python-downloads
+        if [ "$NO_DEV" = 'true' ]; then
+          set -- "$@" --no-dev
+        fi
+        for group in $GROUPS; do
+          set -- "$@" --group "$group"
+        done
         for extra in $EXTRAS; do
           set -- "$@" --extra "$extra"
         done

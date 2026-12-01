@@ -23,7 +23,7 @@
     }
   },
 
-  "postCreateCommand": "bash scripts/setup/setup-devcontainer.sh",
+  "postCreateCommand": "bash .devcontainer/setup.sh",
 
   "customizations": {
     "codespaces": { "openFiles": ["README.md", "Cargo.toml", "crates/botge/src/main.rs"] },

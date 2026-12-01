@@ -1,5 +1,5 @@
 # XcodeGen specification for the Botge iOS app. Generate the gitignored Xcode project with
-# `npm run generate:ios`; edit this file, not Botge.xcodeproj.
+# `.venv/bin/botge-dev ios generate`; edit this file, not Botge.xcodeproj.
 
 name: Botge
 

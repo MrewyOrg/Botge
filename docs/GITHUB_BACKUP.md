@@ -31,7 +31,7 @@ relying on the archive for those files.
 3. Run one foreground backup from the repository root.
 
    ```sh
-   .venv/bin/python scripts/operations/backup_github.py botge-crypt:github/Botge
+   .venv/bin/botge-dev ops backup-github botge-crypt:github/Botge
    ```
 
    Each successful run creates a dated folder containing `botge.tar.gz` and `SHA256SUMS`. The
@@ -42,7 +42,7 @@ relying on the archive for those files.
 
 ## Schedule on macOS
 
-Copy [the LaunchAgent template](../scripts/operations/org.mrewy.botge-github-backup.plist) to
+Copy [the LaunchAgent template](../scripts/assets/org.mrewy.botge-github-backup.plist) to
 `~/Library/LaunchAgents/org.mrewy.botge-github-backup.plist`. Replace the placeholder paths with
 absolute paths to Python, the script, and the log files. A path under `~/Library/Logs` works for the
 logs. If macOS blocks the job from reading a checkout in Documents, copy the script into a

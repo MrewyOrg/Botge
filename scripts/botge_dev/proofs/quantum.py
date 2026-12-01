@@ -1,0 +1,67 @@
+"""Run Phase 0 proof checks for the quantum emote specification."""
+
+import sys
+from pathlib import Path
+from typing import Annotated
+
+import cyclopts
+
+from botge_dev.core.paths import repo_root
+from botge_dev.core.process import require_tool
+from botge_dev.proofs.common import run_lean_suite, run_proof_cmd, run_selected_stages
+from botge_dev.proofs.quantum_tex import verify_quantum_tex
+
+STAGES = ('lean', 'symbolic', 'rust', 'tex')
+
+
+def lean_sources(root: Path) -> list[Path]:
+    """Every Lean source of the quantum formalization."""
+    lean_root = root / 'quantum' / 'proofs' / 'lean'
+    return [lean_root / 'BotgeLean.lean', *sorted((lean_root / 'BotgeLean').rglob('*.lean'))]
+
+
+def check_lean(root: Path) -> None:
+    """Scan, build, lint and axiom-audit the quantum Lean formalization."""
+    run_lean_suite(
+        root / 'quantum' / 'proofs' / 'lean',
+        lean_sources(root),
+        root=root,
+        lake_hint='install elan and run `lake exe cache get` in quantum/proofs/lean.',
+    )
+
+
+def check_symbolic(root: Path) -> None:
+    """Run the SymPy and Z3 verification."""
+    run_proof_cmd(
+        (sys.executable, str(root / 'quantum' / 'proofs' / 'symbolic' / 'verify_symbolic.py')),
+        root,
+    )
+
+
+def check_rust(root: Path) -> None:
+    """Check formatting, Clippy and release-mode tests of `botge-quantum` and certificate."""
+    cargo = require_tool('cargo', hint='install the toolchain pinned in rust-toolchain.toml.')
+    crates = ('-p', 'botge-quantum', '-p', 'botge-quantum-certificate')
+    run_proof_cmd((cargo, 'fmt', '--check', *crates), root)
+    packages = ('--locked', *crates)
+    run_proof_cmd((cargo, 'clippy', *packages, '--all-targets', '--', '-D', 'warnings'), root)
+    run_proof_cmd((cargo, 'test', *packages, '--release'), root)
+
+
+def quantum_command(
+    *,
+    only: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(help='Run only selected stage(s): lean, symbolic, rust, tex.'),
+    ] = (),
+) -> None:
+    """Run quantum emote proof checks (`lean`, `symbolic`, `rust`, `tex`)."""
+    root = repo_root()
+    checks = {
+        'lean': lambda: check_lean(root),
+        'symbolic': lambda: check_symbolic(root),
+        'rust': lambda: check_rust(root),
+        'tex': lambda: verify_quantum_tex(root),
+    }
+    executed = run_selected_stages(STAGES, checks, only)
+    print(f'Proof checks passed: {", ".join(executed)}.')

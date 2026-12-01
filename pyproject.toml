@@ -1,8 +1,16 @@
+[build-system]
+requires = ['uv_build>=0.13,<0.14']
+build-backend = 'uv_build'
+
 [project]
 name = 'botge-tooling'
 # Internal tooling metadata; independent of Botge releases.
 version = '0.0.0'
 requires-python = '==3.15.*'
+dependencies = ['cyclopts', 'rich']
+
+[project.scripts]
+botge-dev = 'botge_dev.cli:main'
 
 [project.optional-dependencies]
 quantum = ['qdk==1.34.0', 'fastapi==0.165.0', 'uvicorn==0.54.0', 'httpx==0.28.1']
@@ -11,12 +19,14 @@ chemistry = ['rdkit==2026.9.2', 'fastapi==0.165.0', 'uvicorn==0.54.0', 'httpx==0
 [dependency-groups]
 # SymPy and Z3 back quantum/proofs/symbolic, and mpmath's interval arithmetic the .tex constant
 # checks, and NumPy the state-vector algebra in quantum/tests/test_circuit.py; the sidecar image
-# installs without the dev group.
+# installs without the dev or proofs groups.
 dev = [
   'ruff==0.17.6',
   'pyright==1.1.414',
   'coverage==7.17.5',
   'pytest==9.2.0',
+]
+proofs = [
   'mpmath==1.3.0',
   'numpy==2.5.5',
   'sympy==1.14.0',
@@ -33,14 +43,17 @@ extend-exclude = ['.agents/references/cache', 'target']
 select = ['ALL']
 # Conflicting docstring styles, formatter-owned syntax, CLI output, standalone scripts.
 # Per-file copyright headers are not the repository's convention.
-ignore = ['D203', 'D213', 'COM812', 'ISC001', 'T201', 'INP001', 'CPY001']
+ignore = ['D203', 'D213', 'COM812', 'ISC001', 'T201', 'INP001', 'CPY001', 'TC003']
 
 [tool.ruff.lint.flake8-quotes]
 inline-quotes = 'single'
 
+[tool.ruff.lint.isort]
+known-third-party = ['coverage']
+
 [tool.ruff.lint.per-file-ignores]
-# These tests intentionally use stdlib unittest assertions. Runtime assert bans stay active.
-'**/test_*.py' = ['PT009', 'PT027']
+# Legacy unittest suites (Phases 2-3) keep unittest assertions; pytest suites use assert (S101).
+'**/test_*.py' = ['PT009', 'PT027', 'S101', 'PLR2004']
 
 [tool.ruff.format]
 quote-style = 'single'
@@ -49,8 +62,6 @@ quote-style = 'single'
 include = [
   'scripts',
   'tests/python',
-  '.agents/scripts',
-  '.agents/tests',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
 ]
@@ -60,22 +71,24 @@ typeCheckingMode = 'strict'
 reportImplicitOverride = 'error'
 reportUnnecessaryTypeIgnoreComment = 'error'
 extraPaths = [
-  'scripts/ci',
-  'scripts/ios',
-  'scripts/operations',
-  'scripts/quality',
-  'scripts/quantum',
-  'scripts/chemistry',
-  'scripts/proofs',
+  'scripts',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
-  'scripts/setup',
-  '.agents/scripts',
-  'tests/python'
+  'tests/python',
 ]
 venvPath = '.'
 venv = '.venv'
 
+[tool.pytest.ini_options]
+testpaths = [
+  'tests/python',
+  'quantum/proofs/symbolic/tests',
+  'chemistry/proofs/symbolic/tests',
+]
+
 [tool.uv]
-package = false
 required-version = '==0.13.9'
+
+[tool.uv.build-backend]
+module-name = 'botge_dev'
+module-root = 'scripts'

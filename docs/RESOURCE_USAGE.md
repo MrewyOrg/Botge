@@ -48,10 +48,10 @@ configuration.
 The existing helper runs synthetic benchmarks without starting the bot:
 
 ```sh
-python3 .agents/scripts/compare_benchmarks.py record /tmp/botge-before.json 3
+.venv/bin/botge-dev agent compare-benchmarks record /tmp/botge-before.json 3
 # After the candidate change, on the same machine and configuration:
-python3 .agents/scripts/compare_benchmarks.py record /tmp/botge-after.json 3
-python3 .agents/scripts/compare_benchmarks.py compare /tmp/botge-before.json /tmp/botge-after.json
+.venv/bin/botge-dev agent compare-benchmarks record /tmp/botge-after.json 3
+.venv/bin/botge-dev agent compare-benchmarks compare /tmp/botge-before.json /tmp/botge-after.json
 ```
 
 Set up the musl target and linker in that test environment before recording. The helper uses Cargo's

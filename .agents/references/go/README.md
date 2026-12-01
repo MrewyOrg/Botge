@@ -2,7 +2,7 @@
 
 Reviewed 2026-11-21 for the Go Activity origin. The [audit](AUDIT.md) maps the guides to the
 server's checks, review questions, and local exceptions. The [manifest](../sources.json) pins every
-source and its SHA-256. Run `python3 .agents/scripts/cache_references.py` to populate the ignored
+source and its SHA-256. Run `.venv/bin/botge-dev agent cache-references` to populate the ignored
 cache, or add `--check` to verify the cached bytes offline. On refresh, review changes that affect
 the origin or its tooling and update the audit where they change a decision.
 

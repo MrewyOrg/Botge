@@ -17,8 +17,8 @@ Reviewed 2026-11-24 and updated 2026-11-26 for Phase 1 v2 against the
   checks run from Python on `dump_machine()` in `quantum/tests/test_circuit.py`.
 - **Lints** ([AST lints](../cache/qsharp-spec-lints-ast.rs), HIR lints, groups): `deprecations`
   group plus all 8 schema-valid individual lints set to `"error"`, enforced outside VS Code by
-  `scripts/quantum/lint-qsharp.ts` through the `qsharp-lang` language service; `deprecatedBorrow` is
-  enforced statically by `scripts/quantum/check_qsharp.py`.
+  `quantum/lint-qsharp.ts` through the `qsharp-lang` language service; `deprecatedBorrow` is
+  enforced statically by `botge-dev quantum qsharp`.
 - **Imports and exports** ([Q# projects](../cache/qsharp-projects.md)): explicit `import Std.*` and
   `export ApplyIsingRxCircuit, EntangleStack`.
 - **Comments** ([Comments](../cache/qsharp-lang-program-comments.md)): `/// # Summary`, `# Input`,
@@ -44,15 +44,16 @@ Reviewed 2026-11-24 and updated 2026-11-26 for Phase 1 v2 against the
    `deprecations` group plus `discourageChainAssignment`, `doubleEquality`, `needlessOperation`,
    `ambiguousUnaryOperatorAfterIf`, and `avoidNamespaceBlock` at `"error"`. Because upstream
    `qsharp.schema.json` omits `deprecatedBorrow` (PR #2929), QDK keeps its `warn` default and
-   `scripts/quantum/check_qsharp.py` enforces it statically as an error.
+   `botge-dev quantum qsharp` enforces it statically as an error.
 3. **VS Code Q# telemetry & configuration keys:** Verified against `source/vscode/package.json` and
    `source/vscode/src/telemetry.ts` that the extension has no `Q#.telemetry` key and instead reads
    VS Code's `"telemetry.telemetryLevel": "off"`; disabled `Q#.azure.uploadSupplementalData` and
    update notifications explicitly.
 4. **Auto-generated `Adj + Ctl` constraint:** Verified against the specializations guide that
    `mutable` locals break auto-generated `Adjoint`, so `ApplyPositionCoupling` and
-   `ApplyIsingRxCircuit` stay pure immutable loops and `check_qsharp.py` instruments coverage using
-   only pure `Message` functions.
+   `ApplyIsingRxCircuit` stay pure immutable loops and
+   `scripts/botge_dev/quantum/qsharp_coverage.py` instruments coverage using only pure `Message`
+   functions.
 5. **Base profile rejects test assertions:** QDK 1.34 reports `UseOfDynamicBool` for
    `Fact(CheckAllZero(...))` in any callable of a Base project, because `CheckAllZero` reads qubit
    state, and the same holds for any assertion on a measurement. Rather than mark those tests
@@ -63,15 +64,15 @@ Reviewed 2026-11-24 and updated 2026-11-26 for Phase 1 v2 against the
    check static `Length` values and run under Base. Loops iterate `IndexRange` instead of
    `0..n - 1`, so coverage has no unreachable empty-range branch.
 6. **`qsharp.json` lints never ran outside VS Code:** the Python `qdk` package compiles and runs Q#
-   but does not lint, so a `needlessParens` error in `1 <<< (j + l)` passed `check_qsharp.py` while
-   VS Code flagged it. `scripts/quantum/lint-qsharp.ts` now runs the same language service from the
-   `qsharp-lang` npm package, pinned to the `qdk` version (`check_qsharp.py` fails on a mismatch),
-   under Base and under Unrestricted, and fails on any error or warning.
+   but does not lint, so a `needlessParens` error in `1 <<< (j + l)` passed QDK compilation while VS
+   Code flagged it. `quantum/lint-qsharp.ts` now runs the same language service from the
+   `qsharp-lang` npm package, pinned to the `qdk` version (`botge-dev quantum qsharp` fails on a
+   mismatch), under Base and under Unrestricted, and fails on any error or warning.
 
 ## Verification
 
-Run `.venv/bin/python scripts/quantum/check_qsharp.py` to verify `quantum/qsharp.json`, compile with
-zero Q# warnings, check the Base QIR gate tally, run static lint checks and the language-service
-linter across `quantum/src/*.qs`, execute all `@Test()` callables via `qdk.test_utils.run_tests()`,
-test every `Fact` precondition guard, and enforce >= 90% Q# statement and branch coverage
+Run `.venv/bin/botge-dev quantum qsharp` to verify `quantum/qsharp.json`, compile with zero Q#
+warnings, check the Base QIR gate tally, run static lint checks and the language-service linter
+across `quantum/src/*.qs`, execute all `@Test()` callables via `qdk.test_utils.run_tests()`, test
+every `Fact` precondition guard, and enforce >= 90% Q# statement and branch coverage
 (`coverage/qsharp/coverage.json`).

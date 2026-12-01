@@ -11,7 +11,7 @@ import {
   main,
   projectHost,
   waitForCompilation
-} from '../../scripts/quantum/lint-qsharp.ts';
+} from '../../quantum/lint-qsharp.ts';
 
 const LANGUAGE_SERVICE_TIMEOUT = 60_000 as const;
 const MANIFEST = JSON.stringify({

@@ -29,6 +29,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Set up Rust
         uses: $/.github/actions/rust-setup
         with:
@@ -39,7 +44,7 @@ jobs:
           components: clippy,rustfmt
 
       - name: Check Rust formatting, lints, and documentation
-        run: sh scripts/rust/check-rust.sh static
+        run: .venv/bin/botge-dev rust static
 
       # The production image builds with this stable release; keep nightly-only code out of it.
       - name: Check production build on stable Rust
@@ -62,6 +67,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Set up Rust
         uses: $/.github/actions/rust-setup
         with:
@@ -71,7 +81,7 @@ jobs:
           tools: cargo-llvm-cov ffmpeg
 
       - name: Check Rust tests and coverage
-        run: sh scripts/rust/check-rust.sh coverage
+        run: .venv/bin/botge-dev rust coverage
 
   miri:
     name: Rust Miri
@@ -87,6 +97,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Set up Rust
         uses: $/.github/actions/rust-setup
         with:
@@ -100,7 +115,7 @@ jobs:
         run: cargo miri setup
 
       - name: Interpret pure Rust tests with Miri
-        run: sh scripts/rust/check-rust.sh miri
+        run: .venv/bin/botge-dev rust miri
 
   dependencies:
     name: Rust features and dependencies
@@ -116,6 +131,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Set up Rust
         uses: $/.github/actions/rust-setup
         with:
@@ -124,4 +144,4 @@ jobs:
           tools: cargo-hack cargo-udeps
 
       - name: Check Rust feature combinations and unused dependencies
-        run: sh scripts/rust/check-rust.sh dependencies
+        run: .venv/bin/botge-dev rust dependencies

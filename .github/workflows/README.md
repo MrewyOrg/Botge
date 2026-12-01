@@ -14,11 +14,11 @@ deployment → merge. Merging does not deploy again.
   `predicate-quantifier: some-with-excludes`), dispatches applicable domain workflows and
   [`dependency-security.yml`](dependency-security.yml), and ends in a single `CI` gate job that
   writes a `$GITHUB_STEP_SUMMARY` status table via
-  [`render_summary.py`](../../scripts/ci/render_summary.py).
+  [`.venv/bin/botge-dev ci summary`](../../scripts/botge_dev/ci/render_summary.py).
 - **[`release.yml`](release.yml) (`Release`).** Runs on PRs to `main`. Filters release candidate
-  paths with `scripts/ci/candidate_matrix.py`, calls `ci.yml`, qualifies native AMD64/ARM64
-  container candidates in [`_release-build.yml`](_release-build.yml) for ready same-repository `dev`
-  PRs, and gates deployment behind the `production` environment in
+  paths with `.venv/bin/botge-dev ci matrix`, calls `ci.yml`, qualifies native AMD64/ARM64 container
+  candidates in [`_release-build.yml`](_release-build.yml) for ready same-repository `dev` PRs, and
+  gates deployment behind the `production` environment in
   [`_release-deploy.yml`](_release-deploy.yml).
 - **[`codeql.yml`](codeql.yml) (`CodeQL`).** Scans Actions, Go, Python, Rust, and TypeScript on PRs
   to `main`, pushes to `main`, weekly, and on demand. The Go row stages Activity assets and builds
@@ -26,9 +26,9 @@ deployment → merge. Merging does not deploy again.
 - **[`dependency-security.yml`](dependency-security.yml) (`Dependency Security`).** Called by
   `ci.yml` on PRs and runs weekly/on demand. Reviews dependency changes and audits `npm`
   (workspace + integration), `cargo` (`cargo-audit` +
-  [`check_cargo_audit.py`](../../scripts/ci/check_cargo_audit.py)), and `python` (`uv export` +
-  `pip-audit`). Blocks **critical** vulnerabilities and scored Cargo advisories; unscored Cargo
-  advisories are reported without blocking.
+  [`.venv/bin/botge-dev ci cargo-audit`](../../scripts/botge_dev/ci/cargo_audit.py)), and `python`
+  (`uv export` + `pip-audit`). Blocks **critical** vulnerabilities and scored Cargo advisories;
+  unscored Cargo advisories are reported without blocking.
 - **[`warm-caches.yml`](warm-caches.yml) (`Warm Caches`).** Populates `main` caches on manifest
   changes and refreshes them weekly before GitHub's seven-day eviction, sharing the exact same
   `.github/actions/*` setup actions used by CI.
@@ -47,8 +47,9 @@ deployment → merge. Merging does not deploy again.
   and coverage.
 - **`_ci-science.yml`.** `quantum-proofs`, `qsharp`, `chemistry-proofs`, `chemistry`, `core-proofs`,
   and `latex`.
-- **`_ci-tooling.yml`.** Swift docs check, Python checks (`check_python.py`), ShellCheck/Bats,
-  `validate_filters.py`, `lint_workflows.py`, `gh actions-lock --verify`, and `regal lint`.
+- **`_ci-tooling.yml`.** Swift docs check (`botge-dev ios swift-docs`), Python checks
+  (`botge-dev quality python`), ShellCheck (`botge-dev quality shell`), `botge-dev ci filters`,
+  `botge-dev quality workflows`, `gh actions-lock --verify`, and `regal lint`.
 - **Composite actions (`.github/actions/`).** `rust-setup`, `python-setup`, `lean-setup`,
   `ios-setup`, `actionlint-setup`, and `docker-build-setup`, referenced via `$/` and pinned in
   [`actions.lock`](actions.lock).
@@ -66,9 +67,9 @@ Ready PRs to `main` qualify changed container candidates on native AMD64 and ARM
   SIGTERM shutdown via `TestActivityImage`, and uploads the tested OCI archive as a 7-day artifact.
 
 After `production` approval, `_release-deploy.yml` re-verifies the open non-draft `dev` → `main` PR
-and merge commit SHA, deploys changed VM services over Google Cloud IAP via `botge-control.sh` and
-tags `:latest`, and uploads/attests/deploys any changed Activity archive to Artifact Registry and
-Cloud Run. Unchanged images are retained without restarting.
+and merge commit SHA, deploys changed VM services over Google Cloud IAP via
+`botge_control/client.sh` and tags `:latest`, and uploads/attests/deploys any changed Activity
+archive to Artifact Registry and Cloud Run. Unchanged images are retained without restarting.
 
 See [recovery contracts](../../docs/PRODUCTION.md) and the
 [cost policy](../../docs/PRODUCTION.md#cost-policy).
@@ -124,7 +125,7 @@ codeql database analyze .github/codeql/database/python \
 
 # Go Activity origin CodeQL (after staging)
 export GOTOOLCHAIN=local GOWORK=off
-sh scripts/activity/stage-activity-server.sh
+.venv/bin/botge-dev activity stage
 db=$(mktemp -d .github/codeql/database/go-XXXXXXXX)
 codeql database create "$db/db" --language=go --source-root=activity/server \
   --command='go build -a -mod=readonly ./...'
@@ -137,9 +138,9 @@ codeql database analyze "$db/db" \
 
 ```sh
 brew install shellcheck actionlint
-npm run lint:shell
-npm run lint:workflows
-.venv/bin/python scripts/ci/validate_filters.py
+.venv/bin/botge-dev quality shell
+.venv/bin/botge-dev quality workflows
+.venv/bin/botge-dev ci filters
 ```
 
 When action versions or workflow membership change, regenerate the lockfile with

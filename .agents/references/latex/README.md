@@ -4,7 +4,7 @@ Reviewed 2026-11-25 for [Botge's quantum specification](../../../quantum/docs/bo
 its generated dark-mode PDF, workspace ChkTeX rules, and VS Code LaTeX Workshop configuration. The
 [audit](AUDIT.md) maps each guide and subguide to local rules, lint settings, and verification
 results. The [manifest](../sources.json) pins every source URL and its SHA-256. Run
-`python3 .agents/scripts/cache_references.py` to populate the ignored cache, or add `--check` to
+`.venv/bin/botge-dev agent cache-references` to populate the ignored cache, or add `--check` to
 verify the cached bytes offline.
 
 ## Source inventory

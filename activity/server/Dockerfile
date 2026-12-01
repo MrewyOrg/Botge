@@ -13,8 +13,13 @@ COPY activity/public/ activity/public/
 COPY activity/src/ activity/src/
 COPY assets/botge-emoji.png assets/botge-icon.png assets/
 COPY activity/scripts/stage-server-site.ts activity/scripts/
-COPY scripts/activity/stage-activity-server.sh scripts/activity/
-RUN --network=none sh scripts/activity/stage-activity-server.sh
+RUN --network=none VITE_ENABLE_ACTIVITY_CATALOG=true \
+  VITE_ENABLE_ACTIVITY_ADDS=true \
+  VITE_ENABLE_ACTIVITY_SETTINGS=true \
+  VITE_ENABLE_ACTIVITY_GAME=true \
+  VITE_ENABLE_7TV_DISCOVERY=true \
+  npm run build -w activity -- --manifest \
+  && node activity/scripts/stage-server-site.ts
 
 FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.4-debian13-dev@sha256:7d8f3144cc30660df92ab80390cdcb48b424c82786151786c48334905fc4dbbc AS build
 ARG TARGETOS

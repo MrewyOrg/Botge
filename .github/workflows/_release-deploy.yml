@@ -172,7 +172,7 @@ jobs:
             --tunnel-through-iap \
             --quiet \
             --command="BOTGE_CONTROL_SOCKET=$(printf '%q' "$BOTGE_CONTROL_SOCKET") bash -s -- deploy $(printf '%q' "$IMAGE_DIGEST")" \
-              < scripts/operations/botge-control.sh
+              < botge_control/client.sh
           printf 'Deployed bot mrewy/botge@%s\n\nDeployed merge commit %s\n' \
             "$IMAGE_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
@@ -208,7 +208,7 @@ jobs:
             --tunnel-through-iap \
             --quiet \
             --command="BOTGE_CONTROL_SOCKET=$(printf '%q' "$BOTGE_CONTROL_SOCKET") bash -s -- deploy-quantum $(printf '%q' "$QUANTUM_DIGEST")" \
-              < scripts/operations/botge-control.sh
+              < botge_control/client.sh
           printf 'Reconciled quantum sidecar mrewy/botge-quantum@%s (skipped on host if quantum service is not configured)\n\nDeployed merge commit %s\n' \
             "$QUANTUM_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
@@ -245,7 +245,7 @@ jobs:
             --tunnel-through-iap \
             --quiet \
             --command="BOTGE_CONTROL_SOCKET=$(printf '%q' "$BOTGE_CONTROL_SOCKET") bash -s -- deploy-chemistry $(printf '%q' "$CHEMISTRY_DIGEST")" \
-              < scripts/operations/botge-control.sh
+              < botge_control/client.sh
           printf 'Reconciled chemistry sidecar mrewy/botge-chemistry@%s (skipped on host if chemistry service is not configured)\n\nDeployed merge commit %s\n' \
             "$CHEMISTRY_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 

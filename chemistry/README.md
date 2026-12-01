@@ -47,7 +47,7 @@ uv sync --locked --extra chemistry
 .venv/bin/python -m ruff check chemistry
 .venv/bin/python -m ruff format --check chemistry
 PYTHONPATH=chemistry .venv/bin/python -m pyright chemistry
-.venv/bin/python scripts/chemistry/check_chemistry_proofs.py
+.venv/bin/botge-dev proofs chemistry
 docker compose -f compose.yaml -f compose.chemistry.yaml config
 docker buildx build --check --file chemistry/Dockerfile .
 ```

@@ -1,0 +1,163 @@
+"""Tests for `botge_dev.quality.shell` and `botge_dev.quality.latex`."""
+
+import subprocess
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from botge_dev.quality import latex, shell
+
+
+def test_find_shell_scripts_and_lint_shell(tmp_path: Path) -> None:
+    """Discover shell-shebang files, skip `_` dirs, and invoke ShellCheck."""
+    (tmp_path / 'scripts').mkdir()
+    (tmp_path / 'scripts' / 'ok.sh').write_text('#!/bin/bash\necho hi\n', encoding='utf-8')
+    (tmp_path / 'scripts' / 'ignore.py').write_text('#!/usr/bin/env python3\n', encoding='utf-8')
+    (tmp_path / 'scripts' / '__pycache__').mkdir()
+    (tmp_path / 'scripts' / '__pycache__' / 'skip.sh').write_text('#!/bin/sh\n', encoding='utf-8')
+    (tmp_path / '.husky' / '_').mkdir(parents=True)
+    (tmp_path / '.husky' / '_' / 'skip.sh').write_text('#!/bin/sh\n', encoding='utf-8')
+    (tmp_path / '.husky' / 'pre-commit').write_text('#!/bin/sh\necho hook\n', encoding='utf-8')
+
+    found = shell.find_shell_scripts(tmp_path)
+    assert [p.relative_to(tmp_path).as_posix() for p in found] == [
+        'scripts/ok.sh',
+        '.husky/pre-commit',
+    ]
+
+    with patch.object(shell.shutil, 'which', return_value=None):
+        assert shell.lint_shell(tmp_path) == 1
+
+    with (
+        patch.object(shell.shutil, 'which', return_value='/usr/bin/shellcheck'),
+        patch.object(
+            shell.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['shellcheck'], 0),
+        ) as run_mock,
+    ):
+        assert shell.lint_shell(tmp_path) == 0
+        assert run_mock.call_args.args[0] == (
+            '/usr/bin/shellcheck',
+            'scripts/ok.sh',
+            '.husky/pre-commit',
+        )
+
+    empty_root = tmp_path / 'empty'
+    empty_root.mkdir()
+    with patch.object(shell.shutil, 'which', return_value='/usr/bin/shellcheck'):
+        assert shell.lint_shell(empty_root) == 0
+
+
+def test_shell_command(tmp_path: Path) -> None:
+    """`shell_command` exits with `lint_shell` status."""
+    with (
+        patch.object(shell, 'repo_root', return_value=tmp_path),
+        patch.object(shell, 'lint_shell', return_value=2),
+        pytest.raises(SystemExit) as exc,
+    ):
+        shell.shell_command()
+    assert exc.value.code == 2
+
+
+def test_check_latex_success_and_failures(tmp_path: Path) -> None:
+    """Run ChkTeX, LaCheck, dark/light builds, and audit logs/directories."""
+    for rel in latex.TEX_FILES:
+        tex_path = tmp_path / rel
+        tex_path.parent.mkdir(parents=True, exist_ok=True)
+        tex_path.write_text('\\documentclass{article}\n', encoding='utf-8')
+        (tex_path.parent / f'{tex_path.stem}.pdf').write_bytes(b'%PDF')
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if cmd[0].endswith('latexmk'):
+            aux_arg = next(arg for arg in cmd if arg.startswith('-auxdir='))
+            aux_dir = Path(aux_arg.split('=', 1)[1])
+            stem = Path(cmd[-1]).stem
+            (aux_dir / f'{stem}.log').write_text('No complaints by nag.\n', encoding='utf-8')
+        return subprocess.CompletedProcess(cmd, 0, '', '')
+
+    def which_tool(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(latex.subprocess, 'run', side_effect=fake_run),
+    ):
+        latex.check_latex(tmp_path)
+
+    # Missing tool
+    with (
+        patch.object(latex.shutil, 'which', return_value=None),
+        pytest.raises(SystemExit, match='Missing chktex'),
+    ):
+        latex.check_latex(tmp_path)
+
+    # LaCheck output fails
+    def lacheck_warn(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if cmd[0].endswith('lacheck'):
+            return subprocess.CompletedProcess(cmd, 0, 'warning line\n', '')
+        return subprocess.CompletedProcess(cmd, 0, '', '')
+
+    with (
+        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(latex.subprocess, 'run', side_effect=lacheck_warn),
+        pytest.raises(SystemExit),
+    ):
+        latex.check_latex(tmp_path)
+
+    # Log missing nag confirmation
+    bad_log = tmp_path / 'bad.log'
+    bad_log.write_text('everything fine\n', encoding='utf-8')
+    with pytest.raises(SystemExit, match='Expected nag confirmation'):
+        latex.audit_log(bad_log)
+
+    # Log with overfull warning
+    warn_log = tmp_path / 'warn.log'
+    warn_log.write_text('No complaints by nag.\nOverfull \\hbox\n', encoding='utf-8')
+    with pytest.raises(SystemExit) as exc:
+        latex.audit_log(warn_log)
+    assert exc.value.code == 1
+
+    # ChkTeX failure
+    with (
+        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(
+            latex.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['chktex'], 3, '', ''),
+        ),
+        pytest.raises(SystemExit) as chk_exc,
+    ):
+        latex.check_latex(tmp_path)
+    assert chk_exc.value.code == 3
+
+    # dark latexmk failure
+    def dark_fail(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        code = 4 if cmd[0].endswith('latexmk') else 0
+        return subprocess.CompletedProcess(cmd, code, '', '')
+
+    with (
+        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(latex.subprocess, 'run', side_effect=dark_fail),
+        pytest.raises(SystemExit) as dark_exc,
+    ):
+        latex.check_latex(tmp_path)
+    assert dark_exc.value.code == 4
+
+    # Unexpected artifact in doc_dir
+    extra_file = (tmp_path / latex.TEX_FILES[0]).parent / 'extra.aux'
+    extra_file.write_text('junk', encoding='utf-8')
+    with (
+        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(latex.subprocess, 'run', side_effect=fake_run),
+        pytest.raises(SystemExit) as dir_exc,
+    ):
+        latex.check_latex(tmp_path)
+    assert dir_exc.value.code == 1
+
+    with (
+        patch.object(latex, 'repo_root', return_value=tmp_path),
+        patch.object(latex, 'check_latex') as check_mock,
+    ):
+        latex.latex_command()
+        check_mock.assert_called_once_with(tmp_path)

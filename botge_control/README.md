@@ -38,9 +38,9 @@ Setup preserves existing control config, Compose files, application settings, an
 sudo bash "$BOTGE_DOWNLOAD_DIR/botge_control/setup" "$BOTGE_CONTROL_NAME"
 ```
 
-If your installed setup script predates the `scripts/operations/` source folder, download and run
-the current `setup.sh` first. It updates the saved setup script and keeps the installed command
-paths, including `/opt/<control-name>/scripts/botge-control`.
+If your installed setup script predates `botge_control/client.sh`, download and run the current
+`setup.sh` first. It updates the saved setup script and keeps the installed command paths, including
+`/opt/<control-name>/scripts/botge-control`.
 
 ## Configure and operate
 
@@ -127,8 +127,8 @@ re-enabled.
 
 ## Development checks
 
-Run `npm run lint:shell` and `npm run lint:workflows` with ShellCheck and actionlint installed. The
-local `tests/control/` suite substitutes temporary Docker, lock, and socket commands; it does not
-provision a host or run containers. Setup, teardown, and data import require separate validation on
-a disposable Debian host. See [the workflow guide](../.github/workflows/README.md) for deployment
-approval and image promotion.
+Run `.venv/bin/botge-dev quality shell` and `.venv/bin/botge-dev quality workflows` with ShellCheck
+and actionlint installed. The local `tests/control/` suite substitutes temporary Docker, lock, and
+socket commands; it does not provision a host or run containers. Setup, teardown, and data import
+require separate validation on a disposable Debian host. See
+[the workflow guide](../.github/workflows/README.md) for deployment approval and image promotion.

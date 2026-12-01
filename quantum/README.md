@@ -76,7 +76,7 @@ Without `BOTGE_QUANTUM_URL`, the command is not registered and command registrat
   - `symbolic/`: SymPy and Z3 checks (dev dependency group). Each `symbolic_*.py` module covers one
     section of the specification and `verify_symbolic.py` runs them in order; `tests/` checks each
     module, including that the Z3 checks find counterexamples to deliberately broken claims.
-    `scripts/quality/check_python.py` lints, type-checks and covers it with the other helpers.
+    `.venv/bin/botge-dev quality python` lints, type-checks and covers it with the other helpers.
   - `certificate/`: the `botge-quantum-certificate` workspace crate. Its library simulates the
     circuit in rigorous interval arithmetic with one-ulp outward rounding. The series for `sin`,
     `cos`, `log₂` and `2^x` have bounded truncation error. Unit tests check the enclosures and the
@@ -86,25 +86,25 @@ Without `BOTGE_QUANTUM_URL`, the command is not registered and command registrat
     stated configuration, and `tests/lean_identities.rs` checks the simulator against the
     Lean-proved complement invariance, uniform bits, `eq:bitwise-corr` and `eq:intra-corr` in every
     configuration.
-- `../scripts/quantum/`: Q# and proof check scripts, tested with fake QDK contexts and the other
-  helpers by `scripts/quality/check_python.py`:
-  - `check_qsharp.py`: audits `qsharp.json`, enforces static lint rules, runs `lint-qsharp.ts`,
-    compiles with zero Q# warnings, compiles `EntangleStack` to Base QIR and checks the Proposition
-    2.2 gate tally, runs `qdk.test_utils.run_tests()` under Base, checks every `Fact` guard, and
-    enforces 100% Q# statement and branch coverage (`quantum` extra).
+- `../scripts/botge_dev/quantum/` and `../scripts/botge_dev/proofs/`: Q# and proof check modules,
+  tested with fake QDK contexts and the other helpers by `.venv/bin/botge-dev quality python`:
+  - `botge-dev quantum qsharp`: audits `qsharp.json`, enforces static lint rules, runs
+    `quantum/lint-qsharp.ts`, compiles with zero Q# warnings, compiles `EntangleStack` to Base QIR
+    and checks the Proposition 2.2 gate tally, runs `qdk.test_utils.run_tests()` under Base, checks
+    every `Fact` guard, and enforces 100% Q# statement and branch coverage (`quantum` extra).
   - `lint-qsharp.ts`: the Python `qdk` package compiles Q# but never runs its linter, so this Node
     script runs the language service VS Code uses (the `qsharp-lang` npm package, pinned to the
     `qdk` version) under Base and again under Unrestricted, so any `@Config(Unrestricted)` code is
     linted too, and fails on any error or warning, such as `needlessParens`. Vitest covers it in
     `tests/tooling/lint-qsharp.test.ts`.
-  - `verify_tex_constants.py`: proves the printed decimals round to their printed digits (mpmath
+  - `proofs/quantum_tex.py`: proves the printed decimals round to their printed digits (mpmath
     interval arithmetic), checks specification scope and `.tex`-to-Lean label traceability, and
     requires the certificate's Table 1 rows to equal the `.tex` table and its checks to cover every
     number and configuration of Proposition 4.3.
-  - `check_proofs.py`: runs every stage; `--only lean|symbolic|rust|tex` selects stages, and
-    `--scan-lean PATH...` runs only the static Lean hygiene scan on the given files without invoking
-    Lake (used by `lint-staged`). The `rust` stage covers `crates/botge-quantum` and the
-    certificate.
+  - `botge-dev proofs quantum`: runs every stage; `--only lean|symbolic|rust|tex` selects stages,
+    and `botge-dev proofs scan-lean PATH...` runs only the static Lean hygiene scan on the given
+    files without invoking Lake (used by `lint-staged`). The `rust` stage covers
+    `crates/botge-quantum` and the certificate.
 - `../compose.quantum.yaml`: Compose overlay (`mem_limit: 256m`, `read_only: true`, `/tmp` tmpfs)
   setting `BOTGE_QUANTUM_URL` without `depends_on` on `botge`.
 
@@ -117,7 +117,7 @@ Install the optional `quantum` extra into `.venv/` and the npm packages (`npm ci
 
 ```sh
 uv sync --locked --extra quantum
-.venv/bin/python scripts/quantum/check_qsharp.py
+.venv/bin/botge-dev quantum qsharp
 .venv/bin/python -m ruff check quantum
 .venv/bin/python -m ruff format --check quantum
 .venv/bin/python -m pyright quantum
@@ -145,13 +145,13 @@ docker buildx build --check --file quantum/Dockerfile .
 ## Proof checks
 
 The proofs need elan with the toolchain pinned in `proofs/lean/lean-toolchain`
-(`.venv/bin/python scripts/setup/doctor.py --proofs`); SymPy and Z3 come with `uv sync`. Fetch
+(`.venv/bin/botge-dev doctor --proofs`); SymPy and Z3 come with `uv sync --group proofs`. Fetch
 Mathlib's prebuilt cache once instead of building Mathlib (see the
 [Lean reference index](../.agents/references/lean/README.md)):
 
 ```sh
 (cd quantum/proofs/lean && lake exe cache get)
-.venv/bin/python scripts/quantum/check_proofs.py
+.venv/bin/botge-dev proofs quantum
 ```
 
 `lake build` treats every linter warning as an error. `lake lint` runs Batteries' environment
@@ -196,5 +196,5 @@ Alternatively, disable `MS-SarifVSCode.sarif-viewer` for this workspace and relo
 
 Upstream `qsharp.schema.json` omits `deprecatedBorrow` even though the Q# compiler implements
 `DeprecatedBorrow` with a default `warn` level. `quantum/qsharp.json` keeps all 15 schema-valid
-rules at `"error"`, while `scripts/quantum/check_qsharp.py` rejects `borrow` statically as an error;
-see the [Q# baseline audit](../.agents/references/qsharp/AUDIT.md).
+rules at `"error"`, while `.venv/bin/botge-dev quantum qsharp` rejects `borrow` statically as an
+error; see the [Q# baseline audit](../.agents/references/qsharp/AUDIT.md).

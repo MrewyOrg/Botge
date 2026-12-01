@@ -17,10 +17,10 @@ on:
       - 'quantum/proofs/certificate/Cargo.toml'
       - 'rust-toolchain.toml'
       - '.github/actions/rust-setup/**'
-      - 'scripts/rust/install-test-ffmpeg.sh'
+      - 'scripts/botge_dev/rust/ffmpeg.py'
       - 'ios/Tools/Package.swift'
       - 'ios/Tools/Package.resolved'
-      - 'scripts/ios/setup-ios-tools.sh'
+      - 'scripts/botge_dev/ios/setup.py'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
@@ -94,6 +94,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Set up Rust
         id: rust
         uses: $/.github/actions/rust-setup
@@ -103,33 +108,25 @@ jobs:
           components: ${{ matrix.components }}
           tools: ${{ matrix.tools }}
 
-      - name: Set up Python
-        if:
-          (matrix.cache-name == 'quantum-proofs' || matrix.cache-name == 'chemistry-proofs') &&
-          steps.rust.outputs.cache-hit != 'true'
-        uses: actions/setup-python@v7.1.0
-        with:
-          python-version-file: .python-version
-
       # The same commands as the BotgeQL job, so the saved cache holds what that job builds.
       - name: Build what the BotgeQL job builds
         if: steps.rust.outputs.cache-hit != 'true'
         run: |
           case "$CACHE_NAME" in
             static)
-              sh scripts/rust/check-rust.sh static
+              .venv/bin/botge-dev rust static
               toolchain=$(sed -n "s/^rust-version = '\(.*\)'$/\1/p" Cargo.toml)
               test -n "$toolchain"
               rustup toolchain install "$toolchain" --no-self-update --profile minimal
               cargo "+$toolchain" check --workspace --locked --target-dir target/stable
               ;;
-            coverage | dependencies) sh scripts/rust/check-rust.sh "$CACHE_NAME" ;;
+            coverage | dependencies) .venv/bin/botge-dev rust "$CACHE_NAME" ;;
             miri)
               cargo miri setup
-              sh scripts/rust/check-rust.sh miri
+              .venv/bin/botge-dev rust miri
               ;;
-            quantum-proofs) python scripts/quantum/check_proofs.py --only rust ;;
-            chemistry-proofs) python scripts/chemistry/check_chemistry_proofs.py --only rust ;;
+            quantum-proofs) .venv/bin/botge-dev proofs quantum --only rust ;;
+            chemistry-proofs) .venv/bin/botge-dev proofs chemistry --only rust ;;
             *)
               printf 'Unknown cache name: %s\n' "$CACHE_NAME" >&2
               exit 1
@@ -150,6 +147,7 @@ jobs:
       - name: Set up Python and install locked packages
         uses: $/.github/actions/python-setup
         with:
+          groups: proofs
           extras: quantum chemistry
 
   actionlint:
@@ -174,6 +172,11 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
 
       - name: Warm iOS tools cache
         uses: $/.github/actions/ios-setup

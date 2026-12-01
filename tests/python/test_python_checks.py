@@ -1,44 +1,158 @@
-"""Ensure strict analysis includes hidden agent helpers without duplicating policy."""
+"""Tests for `botge_dev.quality.python`."""
 
+import json
 import subprocess
-import sys
-import tempfile
-import unittest
 from pathlib import Path
+from typing import override
 from unittest.mock import patch
 
-import check_python
+import pytest
+from botge_dev.quality import python as python_checks
 
 
-class TypecheckTests(unittest.TestCase):
-    """Catch analysis-scope regressions that an empty successful report would hide."""
+class _FakeData:
+    def has_arcs(self) -> bool:
+        return True
 
-    def test_rebased_policy_reports_a_real_error_in_a_hidden_folder(self) -> None:
-        """Run the installed checker on a hidden fixture and retain strict diagnostics."""
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            root = directory / 'repo'
-            source = root / '.agents' / 'scripts'
-            source.mkdir(parents=True)
-            (source / 'fixture.py').write_text('value: int = "wrong type"\n')
-            (root / 'pyproject.toml').write_text(
-                '[tool.pyright]\ninclude = [".agents/scripts"]\n'
-                'exclude = []\nextraPaths = []\ntypeCheckingMode = "strict"\n'
-            )
-            configuration = directory / 'config'
-            configuration.mkdir()
-            with patch.object(check_python, 'ROOT', root):
-                path = check_python.typecheck_config(configuration)
-            result = subprocess.run(  # noqa: S603 - Known checker and isolated fixture paths.
-                (sys.executable, '-m', 'pyright', '--project', str(path)),
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            self.assertNotEqual(result.returncode, 0, result.stdout)
-            self.assertIn('fixture.py', result.stdout)
-            self.assertIn('reportAssignmentType', result.stdout)
+    def touch_files(self, _files: list[str]) -> None:
+        pass
 
 
-if __name__ == '__main__':
-    unittest.main()
+class _FakeCov:
+    def __init__(self, **_kwargs: object) -> None:
+        pass
+
+    def start(self) -> None:
+        pass
+
+    def stop(self) -> None:
+        pass
+
+    def save(self) -> None:
+        pass
+
+    def combine(self, *, strict: bool = False) -> None:
+        _ = strict
+
+    def get_data(self) -> _FakeData:
+        return _FakeData()
+
+    def report(self) -> None:
+        pass
+
+    def json_report(self, outfile: str) -> None:
+        Path(outfile).write_text(
+            json.dumps(
+                {
+                    'files': {
+                        'scripts/botge_dev/sample.py': {
+                            'summary': {
+                                'num_statements': 1,
+                                'covered_lines': 1,
+                                'num_branches': 0,
+                                'covered_branches': 0,
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding='utf-8',
+        )
+
+    def html_report(self, directory: str) -> None:
+        Path(directory).mkdir(parents=True, exist_ok=True)
+
+
+def test_python_command_runs_gates_and_propagates_failures(tmp_path: Path) -> None:
+    """Run static gates in order and fail on missing tools or non-zero exits."""
+    with (
+        patch.object(python_checks, 'repo_root', return_value=tmp_path),
+        patch.object(python_checks.shutil, 'which', return_value='/usr/bin/tool'),
+        patch.object(
+            python_checks.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['tool'], 0),
+        ) as run_mock,
+        patch.object(python_checks, 'run_pytest_coverage', return_value=0),
+    ):
+        python_checks.python_command()
+    assert run_mock.call_count == 4
+
+    with (
+        patch.object(python_checks, 'repo_root', return_value=tmp_path),
+        patch.object(python_checks.shutil, 'which', return_value=None),
+        pytest.raises(SystemExit, match='Missing uv'),
+    ):
+        python_checks.python_command()
+
+    with (
+        patch.object(python_checks, 'repo_root', return_value=tmp_path),
+        patch.object(python_checks.shutil, 'which', return_value='/usr/bin/tool'),
+        patch.object(
+            python_checks.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['tool'], 2),
+        ),
+        pytest.raises(SystemExit) as exc,
+    ):
+        python_checks.python_command()
+    assert exc.value.code == 2
+
+    with (
+        patch.object(python_checks, 'repo_root', return_value=tmp_path),
+        patch.object(python_checks.shutil, 'which', return_value='/usr/bin/tool'),
+        patch.object(
+            python_checks.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['tool'], 0),
+        ),
+        patch.object(python_checks, 'run_pytest_coverage', return_value=1),
+        pytest.raises(SystemExit) as exc_cov,
+    ):
+        python_checks.python_command()
+    assert exc_cov.value.code == 1
+
+
+def test_run_pytest_coverage_with_mocked_coverage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise `run_pytest_coverage` path wiring and failure reporting."""
+    (tmp_path / 'scripts' / 'botge_dev').mkdir(parents=True)
+    (tmp_path / 'scripts' / 'botge_dev' / 'sample.py').write_text('x = 1\n', encoding='utf-8')
+    cov_json = tmp_path / 'coverage' / 'python' / 'coverage.json'
+    with (
+        patch.object(python_checks.coverage, 'Coverage', _FakeCov),
+        patch.object(python_checks.pytest, 'main', return_value=0),
+    ):
+        assert python_checks.run_pytest_coverage(tmp_path) == 0
+    assert cov_json.is_file()
+
+    # Missing arcs fails
+    class _NoArcData(_FakeData):
+        @override
+        def has_arcs(self) -> bool:
+            return False
+
+    class _NoArcCov(_FakeCov):
+        @override
+        def get_data(self) -> _FakeData:
+            return _NoArcData()
+
+    with (
+        patch.object(python_checks.coverage, 'Coverage', _NoArcCov),
+        patch.object(python_checks.pytest, 'main', return_value=0),
+        pytest.raises(SystemExit, match='branch coverage is missing'),
+    ):
+        python_checks.run_pytest_coverage(tmp_path)
+
+    # Coverage failure prints diagnostics and returns 1
+    legacy = tmp_path / 'quantum' / 'proofs' / 'symbolic'
+    legacy.mkdir(parents=True)
+    monkeypatch.setattr(python_checks.sys, 'path', list(python_checks.sys.path))
+    with (
+        patch.object(python_checks.coverage, 'Coverage', _FakeCov),
+        patch.object(python_checks.pytest, 'main', return_value=0),
+        patch.object(python_checks, 'check_report', return_value=['low coverage']),
+    ):
+        assert python_checks.run_pytest_coverage(tmp_path) == 1
+        assert python_checks.run_pytest_coverage(tmp_path) == 1

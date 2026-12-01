@@ -54,6 +54,9 @@ jobs:
 
       - name: Set up Python
         uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+          groups: proofs
 
       - name: Set up Lean
         uses: $/.github/actions/lean-setup
@@ -64,7 +67,7 @@ jobs:
         run: lake exe cache get
 
       - name: Check Lean, symbolic, certificate and traceability proofs
-        run: .venv/bin/python scripts/quantum/check_proofs.py
+        run: .venv/bin/botge-dev proofs quantum
 
   qsharp:
     name: Q# circuit and sidecar
@@ -92,10 +95,11 @@ jobs:
       - name: Set up Python and QDK
         uses: $/.github/actions/python-setup
         with:
+          groups: proofs
           extras: quantum
 
       - name: Lint, compile and cover the Q# circuit
-        run: .venv/bin/python scripts/quantum/check_qsharp.py
+        run: .venv/bin/botge-dev quantum qsharp
 
       - name: Lint and type-check the sidecar
         run: |
@@ -113,7 +117,7 @@ jobs:
             --data-file=coverage/python/.coverage --show-missing
           .venv/bin/python -m coverage json \
             --data-file=coverage/python/.coverage -o coverage/python/quantum.json
-          .venv/bin/python scripts/ci/check_python_coverage.py coverage/python/quantum.json
+          .venv/bin/botge-dev ci python-coverage coverage/python/quantum.json
 
   chemistry-proofs:
     name: Chemistry proofs
@@ -140,6 +144,8 @@ jobs:
       - name: Set up Python and RDKit
         uses: $/.github/actions/python-setup
         with:
+          no-dev: 'true'
+          groups: proofs
           extras: chemistry
 
       - name: Set up Lean
@@ -151,7 +157,7 @@ jobs:
         run: lake exe cache get
 
       - name: Check Lean, symbolic, certificate, Rust and traceability proofs
-        run: .venv/bin/python scripts/chemistry/check_chemistry_proofs.py
+        run: .venv/bin/botge-dev proofs chemistry
 
   chemistry:
     name: Chemistry sidecar
@@ -188,7 +194,7 @@ jobs:
             --data-file=coverage/python/.coverage --show-missing
           .venv/bin/python -m coverage json \
             --data-file=coverage/python/.coverage -o coverage/python/chemistry.json
-          .venv/bin/python scripts/ci/check_python_coverage.py coverage/python/chemistry.json
+          .venv/bin/botge-dev ci python-coverage coverage/python/chemistry.json
 
   core-proofs:
     name: Core proofs
@@ -211,15 +217,15 @@ jobs:
           components: clippy,rustfmt
 
       - name: Set up Python
-        uses: actions/setup-python@v7.1.0
+        uses: $/.github/actions/python-setup
         with:
-          python-version-file: .python-version
+          no-dev: 'true'
 
       - name: Set up Lean
         uses: $/.github/actions/lean-setup
 
       - name: Check Lean proofs and Rust conformance
-        run: python3 scripts/proofs/check_core_proofs.py
+        run: .venv/bin/botge-dev proofs core
 
   latex:
     name: LaTeX specification
@@ -244,6 +250,11 @@ jobs:
             }
           done
 
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       # The build output is discarded: TeX Live versions differ, so the committed PDF is not compared.
       - name: Lint and build the specification
-        run: sh scripts/quality/check-latex.sh
+        run: .venv/bin/botge-dev quality latex

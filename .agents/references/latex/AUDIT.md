@@ -60,7 +60,7 @@ LaTeX Workshop settings in [`.vscode/settings.json`](../../../.vscode/settings.j
 
 ## Verification
 
-- `python3 .agents/scripts/cache_references.py --check` (offline snapshot integrity)
-- `sh scripts/quality/check-latex.sh` (runs ChkTeX `-eall -n22 -n30`, LaCheck, dark + light
+- `.venv/bin/botge-dev agent cache-references --check` (offline snapshot integrity)
+- `.venv/bin/botge-dev quality latex` (runs ChkTeX `-eall -n22 -n30`, LaCheck, dark + light
   `latexmk -halt-on-error` builds, `nag` / warning / `hbox` log audit, and `quantum/docs/`
   cleanliness check; dark PDF hashes identically across rebuilds)

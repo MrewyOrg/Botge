@@ -25,7 +25,7 @@ one Botge deployment through the bearer-only app API (`/app/v1`).
 
 You need macOS with Xcode 27 (open it once to install the iOS 27 simulator).
 
-1. From the repository root, build the pinned tools once: `npm run setup:ios`.
+1. From the repository root, build the pinned tools once: `.venv/bin/botge-dev ios setup`.
 2. Copy `Config/Botge.local.example.xcconfig` to `Config/Botge.local.xcconfig` and set:
    - `DISCORD_APPLICATION_ID`: your Discord application ID (`APP_ID` in `.env`).
    - `BOTGE_API_BASE_URL`: your Botge API plus `/app/v1`. Write `https:/$()/` instead of `https://`,
@@ -36,7 +36,7 @@ You need macOS with Xcode 27 (open it once to install the iOS 27 simulator).
      builds; Release builds require HTTPS.
    - `BOTGE_BUNDLE_PREFIX`: a reverse-DNS prefix only you use, such as `dev.yourname.botge`.
    - `DEVELOPMENT_TEAM`: your team ID, needed only for a real device (see below).
-3. Generate the project: `npm run generate:ios`. Repeat after adding or removing files.
+3. Generate the project: `.venv/bin/botge-dev ios generate`. Repeat after adding or removing files.
 4. Open `ios/Botge.xcodeproj` in Xcode, pick the **Botge** scheme and an iPhone simulator (for
    example iPhone 17e), and press Run (⌘R).
 
@@ -74,27 +74,29 @@ You need macOS with Xcode 27 (open it once to install the iOS 27 simulator).
 - **Siri, Spotlight and Shortcuts:** "Search emotes in Botge" asks for a search and opens the Emotes
   tab; "Play Guess in Botge" opens the Guess tab. Both can be assigned to the Action button.
 
-With `npm run run:ios -- --fixtures`, the app uses offline fixture data: one administrator server, a
-small catalog, five pages of 7TV results, and a scripted one-round Guess room whose answer is
-`catJAM`.
+With `.venv/bin/botge-dev ios run --fixtures`, the app uses offline fixture data: one administrator
+server, a small catalog, five pages of 7TV results, and a scripted one-round Guess room whose answer
+is `catJAM`.
 
 ## Checks
 
 From the repository root:
 
-- `npm run format:ios` formats Swift with SwiftFormat.
-- `npm run check:ios` runs SwiftFormat in lint mode and SwiftLint with every rule and `--strict`.
-- `npm run check:ios:analyze` clean-builds every target and runs SwiftLint's analyzer rules, which
-  find unused declarations and imports.
-- `npm run test:ios` regenerates the project, runs unit and UI tests on the iPhone 17e simulator and
-  requires 90% line, region and function coverage in every Swift file; see the
+- `.venv/bin/botge-dev ios format` formats Swift with SwiftFormat.
+- `.venv/bin/botge-dev ios static` runs SwiftFormat in lint mode, SwiftLint with every rule and
+  `--strict`, and Swift documentation tag checks.
+- `.venv/bin/botge-dev ios analyze` clean-builds every target and runs SwiftLint's analyzer rules,
+  which find unused declarations and imports.
+- `.venv/bin/botge-dev ios test` regenerates the project, runs unit and UI tests on the iPhone 17e
+  simulator and requires 90% line, region and function coverage in every Swift file; see the
   [coverage gates](../tests/README.md#coverage-gates).
-- `npm run test:ios:lockdown` runs the Lockdown Mode plan; see the
+- `.venv/bin/botge-dev ios lockdown` runs the Lockdown Mode plan; see the
   [test guide](../tests/README.md#lockdown-mode).
-- `npm run test:ios:only -- EmoteLinkTests DiscoveryUITests` runs only the named suites or tests
-  (`Target/Suite/test` also works) and prints one result line per test.
-- `npm run run:ios` builds, installs and launches the app on the iPhone 17e simulator;
-  `npm run run:ios -- --fixtures` signs in with the UI-test fixtures and never reaches the network.
+- `.venv/bin/botge-dev ios targeted EmoteLinkTests DiscoveryUITests` runs only the named suites or
+  tests (`Target/Suite/test` also works) and prints one result line per test.
+- `.venv/bin/botge-dev ios run` builds, installs and launches the app on the iPhone 17e simulator;
+  `.venv/bin/botge-dev ios run --fixtures` signs in with the UI-test fixtures and never reaches the
+  network.
 
 The commit hook formats and lints staged Swift files. Xcode also runs SwiftLint on every build.
 Conventions and exceptions are in the [Swift references](../.agents/references/swift/README.md).
@@ -103,16 +105,18 @@ Conventions and exceptions are in the [Swift references](../.agents/references/s
 
 Edit in Xcode: it understands the generated project fully. VS Code with the recommended
 `swiftlang.swift-vscode` extension gives highlighting and partial completion. Format on save is off
-for Swift there, because that extension formats with Apple's swift-format; use `npm run format:ios`
-or let the commit hook format.
+for Swift there, because that extension formats with Apple's swift-format; use
+`.venv/bin/botge-dev ios format` or let the commit hook format.
 
 ## Troubleshooting
 
-- **A new Swift file is not found:** the Xcode project is generated. Run `npm run generate:ios` (the
-  check scripts do this for you) after adding, moving or deleting files.
+- **A new Swift file is not found:** the Xcode project is generated. Run
+  `.venv/bin/botge-dev ios generate` (the check scripts do this for you) after adding, moving or
+  deleting files.
 - **The simulator shut down:** parallel UI test runs boot clones and shut the original down.
-  `npm run run:ios` boots it again. The clones live in `~/Library/Developer/XCTestDevices`; remove
-  them with `xcrun simctl --set testing delete all` when disk space runs low.
+  `.venv/bin/botge-dev ios run` boots it again. The clones live in
+  `~/Library/Developer/XCTestDevices`; remove them with `xcrun simctl --set testing delete all` when
+  disk space runs low.
 - **The simulator is signed out:** a changed `BOTGE_BUNDLE_PREFIX` installs a separate app with its
   own Keychain, so log in again and delete the old app.
 - **SwiftFormat and SwiftLint disagree:**

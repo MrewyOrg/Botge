@@ -1,0 +1,246 @@
+"""QDK runner, Base QIR gate tally, Fact guards, and `botge-dev quantum qsharp` entrypoint."""
+
+import importlib
+import io
+import os
+import re
+import warnings
+from contextlib import redirect_stdout
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol, cast
+
+from botge_dev.core.paths import repo_root
+from botge_dev.quantum.qsharp_coverage import (
+    CIRCUIT_GUARD_SOURCE,
+    STACK_GUARD_CASES,
+    collect_test_callables,
+    run_coverage_gate,
+    write_and_enforce_coverage,
+)
+from botge_dev.quantum.qsharp_lint import (
+    lint_qsharp_sources,
+    run_language_service_lints,
+    verify_language_package,
+    verify_manifest,
+)
+
+MIN_QSHARP_TESTS = 3
+QIR_WIDTHS: tuple[tuple[int, int, int], ...] = ((10, 6, 3), (9, 7, 3), (1, 1, 1))
+QIR_CALL_RE = re.compile(r'call \w+ @__quantum__qis__(\w+?)__body\(')
+
+
+class TargetProfileEnum(Protocol):
+    """Subset of qdk TargetProfile enum used by `qsharp_runner`."""
+
+    Base: object
+
+
+class BotgeQuantumNamespace(Protocol):
+    """Q# callables exported under BotgeQuantum."""
+
+    EntangleStack: object
+
+
+class QdkCodeRoot(Protocol):
+    """Dynamic root namespace exposed on `qdk.Context.code`."""
+
+    BotgeQuantum: BotgeQuantumNamespace
+    RunStackGuard: object
+    RunCircuitGuard: object
+    CovRunStackGuard: object
+    CovRunCircuitGuard: object
+
+
+class QdkContext(Protocol):
+    """Typed surface of `qdk.Context`."""
+
+    code: QdkCodeRoot
+
+    def eval(self, source: str, *, save_events: bool = False) -> object:
+        """Evaluate Q# source text inside this context."""
+
+    def run(
+        self,
+        entry_expr: object,
+        shots: int,
+        *args: object,
+        save_events: bool = False,
+        seed: int | None = None,
+    ) -> list[dict[str, object]]:
+        """Execute a Q# callable or entry expression."""
+        raise NotImplementedError
+
+    def compile(self, entry_expr: object, *args: object) -> object:
+        """Compile a Q# callable to QIR for the context's target profile."""
+
+
+class ContextFactory(Protocol):
+    """Callable constructor for `qdk.Context`."""
+
+    def __call__(
+        self,
+        *,
+        target_profile: object,
+        project_root: str | None = None,
+    ) -> QdkContext:
+        """Construct an isolated Q# interpreter context."""
+        raise NotImplementedError
+
+
+class RunTestsCallable(Protocol):
+    """Signature for `qdk.test_utils.run_tests`."""
+
+    def __call__(
+        self,
+        *,
+        context: QdkContext | None = None,
+        seed: int | None = None,
+        regex: str | None = None,
+        verbose: int = 1,
+    ) -> None:
+        """Discover and execute `@Test()` Q# callables."""
+
+
+@dataclass(frozen=True, slots=True)
+class QdkModules:
+    """Loaded QDK Python interfaces initialized with telemetry disabled."""
+
+    context_cls: ContextFactory
+    target_base: object
+    qsharp_error: type[Exception]
+    run_tests: RunTestsCallable
+
+    def create_context(self, project_root: str) -> QdkContext:
+        """Construct an isolated Base-profile Q# context for `project_root`."""
+        return self.context_cls(project_root=project_root, target_profile=self.target_base)
+
+
+def load_qdk() -> QdkModules:
+    """Disable QDK telemetry before importing QDK packages."""
+    os.environ['QDK_PYTHON_TELEMETRY'] = 'none'
+    qdk_mod = importlib.import_module('qdk')
+    qsharp_mod = importlib.import_module('qdk.qsharp')
+    test_utils_mod = importlib.import_module('qdk.test_utils')
+    target_profile = cast('TargetProfileEnum', qsharp_mod.TargetProfile)
+    return QdkModules(
+        context_cls=cast('ContextFactory', qdk_mod.Context),
+        target_base=target_profile.Base,
+        qsharp_error=cast('type[Exception]', qsharp_mod.QSharpError),
+        run_tests=cast('RunTestsCallable', test_utils_mod.run_tests),
+    )
+
+
+def qir_gate_counts(qir: str) -> dict[str, int]:
+    """Count quantum instruction calls in QIR text by gate name."""
+    counts: dict[str, int] = {}
+    for gate in QIR_CALL_RE.findall(qir):
+        counts[gate] = counts.get(gate, 0) + 1
+    return counts
+
+
+def verify_base_qir(context: QdkContext) -> None:
+    """Compile `EntangleStack` to Base QIR and check the `prop:compile` gate tally."""
+    entangle_stack = context.code.BotgeQuantum.EntangleStack
+    for base_bits, overlay_bits, steps in QIR_WIDTHS:
+        qir = str(context.compile(entangle_stack, base_bits, overlay_bits, steps))
+        if '"qir_profiles"="base_profile"' not in qir:
+            msg = f'EntangleStack{(base_bits, overlay_bits, steps)} did not compile to Base QIR'
+            raise SystemExit(msg)
+        width = base_bits + overlay_bits
+        expected = {'h': width, 'rzz': base_bits * overlay_bits, 'rx': width, 'm': width}
+        counts = qir_gate_counts(qir)
+        if counts != expected:
+            msg = (
+                f'EntangleStack{(base_bits, overlay_bits, steps)} QIR gates {counts} '
+                f'differ from {expected}'
+            )
+            raise SystemExit(msg)
+
+
+def assert_fact_failure(
+    context: QdkContext,
+    callable_obj: object,
+    qsharp_error: type[Exception],
+    args: tuple[object, ...],
+    expected_substring: str,
+) -> None:
+    """Invoke a Q# callable expecting `QSharpError` containing `expected_substring`."""
+    try:
+        context.run(callable_obj, 1, *args)
+    except qsharp_error as error:
+        if expected_substring not in str(error):
+            msg = f'Unexpected error for {args}: {error}'
+            raise SystemExit(msg) from error
+    else:
+        msg = f'Expected Fact failure for {args}'
+        raise SystemExit(msg)
+
+
+def run_fact_guard_assertions(
+    qdk_mods: QdkModules, context: QdkContext, *, quantum_root: Path
+) -> None:
+    """Assert every Fact guard on `EntangleStack` and `ApplyIsingRxCircuit` rejects invalid args."""
+    entangle_stack = context.code.BotgeQuantum.EntangleStack
+    guard_ctx = qdk_mods.create_context(str(quantum_root))
+    guard_ctx.eval(CIRCUIT_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunCircuitGuard'))
+    circuit_guard = guard_ctx.code.RunCircuitGuard
+    for base_bits, overlay_bits, steps, expected in STACK_GUARD_CASES:
+        args = (base_bits, overlay_bits, steps)
+        assert_fact_failure(context, entangle_stack, qdk_mods.qsharp_error, args, expected)
+        assert_fact_failure(guard_ctx, circuit_guard, qdk_mods.qsharp_error, args, expected)
+
+
+def compile_without_warnings(
+    qdk_mods: QdkModules,
+    project_root: Path,
+    target_profile: object,
+) -> QdkContext:
+    """Compile one Q# project and fail on any compiler warning."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        context = qdk_mods.context_cls(
+            project_root=str(project_root),
+            target_profile=target_profile,
+        )
+    if caught:
+        details = '; '.join(str(item.message) for item in caught)
+        msg = f'Q# compiler emitted warning(s): {details}'
+        raise SystemExit(msg)
+    return context
+
+
+def run_qsharp(root: Path) -> None:
+    """Validate `qsharp.json`, run strict lints, Base QIR, `@Test()` suite, and 100% coverage."""
+    quantum_root = root / 'quantum'
+    src_dir = quantum_root / 'src'
+    coverage_out = root / 'coverage' / 'qsharp' / 'coverage.json'
+
+    verify_manifest(quantum_root)
+    lint_errors = lint_qsharp_sources(sorted(src_dir.rglob('*.qs')), root=root)
+    if lint_errors:
+        raise SystemExit('\n'.join(lint_errors))
+    verify_language_package(root)
+    run_language_service_lints(root)
+
+    qdk_mods = load_qdk()
+    context = compile_without_warnings(qdk_mods, quantum_root, qdk_mods.target_base)
+    verify_base_qir(context)
+
+    tests = collect_test_callables(context.code)
+    if len(tests) < MIN_QSHARP_TESTS:
+        msg = f'Expected at least {MIN_QSHARP_TESTS} @Test() Q# callables, found {len(tests)}'
+        raise SystemExit(msg)
+
+    with redirect_stdout(io.StringIO()) as test_out:
+        qdk_mods.run_tests(context=context, seed=42, verbose=2)
+    print(test_out.getvalue().strip())
+
+    run_fact_guard_assertions(qdk_mods, context, quantum_root=quantum_root)
+    summaries = run_coverage_gate(qdk_mods, quantum_root=quantum_root)
+    write_and_enforce_coverage(summaries, coverage_out=coverage_out)
+
+
+def qsharp_command() -> None:
+    """Run Q# static lint, language-service lint, Base QIR, tests, and 100% coverage."""
+    run_qsharp(repo_root())

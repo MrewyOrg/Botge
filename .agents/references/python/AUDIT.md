@@ -64,10 +64,10 @@ cache manifests. Regression tests cover these boundaries and pydoc publication f
 
 ## Verification
 
-Run `.venv/bin/python scripts/quality/check_python.py` for lock consistency, Ruff, strict Pyright
-and offline unittest fixtures. Optionally build docs separately with
-`.venv/bin/python scripts/quality/doc_python.py`; HTML is generated under ignored `target/pydoc/`.
-Verify cached sources separately with `python3 .agents/scripts/cache_references.py --check`.
+Run `.venv/bin/botge-dev quality python` for lock consistency, Ruff, strict Pyright and offline
+pytest fixtures. Optionally build docs separately with `.venv/bin/botge-dev quality pydoc`; HTML is
+generated under ignored `target/pydoc/`. Verify cached sources separately with
+`.venv/bin/botge-dev agent cache-references --check`.
 
 Python validation now enforces at least 90% lines and branches per helper file. Coverage includes
 Python subprocesses and maps copied helper fixtures back to their source. Tests and generated files

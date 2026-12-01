@@ -242,11 +242,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      - name: Set up Python
+        if: matrix.id == 'activity-amd64'
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Stage the matching production assets
         if: matrix.id == 'activity-amd64'
         run: |
           npm ci --prefer-offline --no-audit
-          sh scripts/activity/stage-activity-server.sh
+          .venv/bin/botge-dev activity stage
 
       - name: Smoke-test signed Activity requests and shutdown
         if: matrix.id == 'activity-amd64'

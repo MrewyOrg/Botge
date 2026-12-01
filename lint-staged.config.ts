@@ -13,14 +13,14 @@ const configuration: Configuration = {
   '*.rs': ['rustfmt --config skip_children=true'],
   '*.go': 'gofmt -w',
   '*.py': ['.venv/bin/python -m ruff format', '.venv/bin/python -m ruff check'],
-  // The iOS tools are pinned in ios/Tools; run `npm run setup:ios` once to link them.
-  '*.swift': ['ios/Tools/bin/swiftformat', 'sh scripts/ios/lint-swift.sh'],
+  // The iOS tools are pinned in ios/Tools; run `.venv/bin/botge-dev ios setup` once to link them.
+  '*.swift': ['ios/Tools/bin/swiftformat', '.venv/bin/botge-dev ios lint'],
   '*.rego': 'regal lint',
   // lint-qsharp.ts takes the project directory, not individual `.qs` file paths.
-  '*.qs': (): string => 'node scripts/quantum/lint-qsharp.ts',
+  '*.qs': (): string => 'node quantum/lint-qsharp.ts',
   // chktex reads ./.chktexrc from the repository root on its own.
   '*.tex': 'chktex -eall -n22 -n30 -q',
-  '*.lean': '.venv/bin/python scripts/quantum/check_proofs.py --scan-lean',
+  '*.lean': '.venv/bin/botge-dev proofs scan-lean',
   '!(*.ts|*.html|*.scss|*.md|*.sh|*.rs|*.go|*.py|*.swift|*.rego|*.qs|*.tex|*.lean|*.webp|*.png|*.pdf)':
     ['prettier --write --ignore-unknown']
 };

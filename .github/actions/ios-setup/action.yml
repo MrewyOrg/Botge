@@ -41,14 +41,14 @@ runs:
         key: >-
           ios-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.fingerprint }}-${{
           hashFiles('ios/Tools/Package.swift', 'ios/Tools/Package.resolved',
-          'scripts/ios/setup-ios-tools.sh') }}
+          'scripts/botge_dev/ios/setup.py') }}
 
     - name: Build pinned iOS tools
       if: inputs.warm-only != 'true' || steps.ios-tools.outputs.cache-hit != 'true'
       shell: bash
       env:
         BOTGE_IOS_USE_CACHED_TOOLS: ${{ steps.ios-tools.outputs.cache-hit }}
-      run: sh scripts/ios/setup-ios-tools.sh
+      run: .venv/bin/botge-dev ios setup
 
     - name: Save built iOS tools before validation
       if: steps.ios-tools.outputs.cache-hit != 'true'
