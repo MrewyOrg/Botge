@@ -18,6 +18,7 @@ beforeEach(() => {
     BOTGE_CONTROL_LOCK: join(directory, 'lock'),
     TEST_COMMANDS: join(directory, 'commands'),
     TEST_VERIFY_STATUS: '0',
+    TEST_START_STATUS: '0',
     TEST_CONTAINER_CONFIG: JSON.stringify({ WorkingDir: '/app', Env: [] })
   };
   writeFileSync(join(directory, 'commands'), '');
@@ -33,6 +34,7 @@ case "$*" in
   'inspect --format {{json .Config}} container') printf '%s' "$TEST_CONTAINER_CONFIG" ;;
   cp*) printf fixture > "$3" ;;
   run*) exit "$TEST_VERIFY_STATUS" ;;
+  'compose start'*) exit "$TEST_START_STATUS" ;;
 esac`
   })) {
     writeFileSync(join(directory, name), '#!/bin/sh\nset -eu\n' + source + '\n', { mode: 0o700 });
@@ -45,7 +47,7 @@ afterEach(() => {
 
 test('offline backup stops, verifies, records checksum, and restarts the original container', () => {
   const destination = join(directory, 'backup');
-  const result = spawnSync('bash', [resolve('scripts/operations/backup-compose.sh'), destination], {
+  const result = spawnSync(resolve('.venv/bin/botge-dev'), ['ops', 'backup-compose', destination], {
     env: environment,
     encoding: 'utf8'
   });
@@ -59,7 +61,7 @@ test('offline backup stops, verifies, records checksum, and restarts the origina
 
 test('verification failure still restarts Botge and never records a successful checksum', () => {
   const destination = join(directory, 'backup');
-  const result = spawnSync('bash', [resolve('scripts/operations/backup-compose.sh'), destination], {
+  const result = spawnSync(resolve('.venv/bin/botge-dev'), ['ops', 'backup-compose', destination], {
     env: { ...environment, TEST_VERIFY_STATUS: '1' },
     encoding: 'utf8'
   });
@@ -69,7 +71,7 @@ test('verification failure still restarts Botge and never records a successful c
 });
 
 test('existing backup directories are refused before stopping the bot', () => {
-  const result = spawnSync('bash', [resolve('scripts/operations/backup-compose.sh'), directory], {
+  const result = spawnSync(resolve('.venv/bin/botge-dev'), ['ops', 'backup-compose', directory], {
     env: environment,
     encoding: 'utf8'
   });
@@ -86,8 +88,8 @@ test.each([
   (config) => {
     const destination = join(directory, 'backup');
     const result = spawnSync(
-      'bash',
-      [resolve('scripts/operations/backup-compose.sh'), destination],
+      resolve('.venv/bin/botge-dev'),
+      ['ops', 'backup-compose', destination],
       { env: { ...environment, TEST_CONTAINER_CONFIG: JSON.stringify(config) }, encoding: 'utf8' }
     );
     assert.equal(result.status, 1);
@@ -101,8 +103,8 @@ test.each([
 
 test('backup uses the running data directory rather than the caller environment', () => {
   const result = spawnSync(
-    'bash',
-    [resolve('scripts/operations/backup-compose.sh'), join(directory, 'backup')],
+    resolve('.venv/bin/botge-dev'),
+    ['ops', 'backup-compose', join(directory, 'backup')],
     {
       env: {
         ...environment,
@@ -116,4 +118,15 @@ test('backup uses the running data directory rather than the caller environment'
     }
   );
   assert.equal(result.status, 0, result.stderr);
+});
+
+test('restart failure exits non-zero and never reports a verified backup', () => {
+  const destination = join(directory, 'backup');
+  const result = spawnSync(resolve('.venv/bin/botge-dev'), ['ops', 'backup-compose', destination], {
+    env: { ...environment, TEST_START_STATUS: '1' },
+    encoding: 'utf8'
+  });
+  assert.equal(result.status, 1);
+  assert.ok(!result.stdout.includes('Verified offline backup'));
+  assert.ok(!existsSync(join(destination, 'SHA256SUMS')));
 });

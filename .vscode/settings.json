@@ -386,7 +386,7 @@
   },
   "[rust]": { "editor.defaultFormatter": "rust-lang.rust-analyzer" },
   // SourceKit-LSP formats with Apple's swift-format, which disagrees with the pinned SwiftFormat.
-  // SwiftFormat and SwiftLint run in the pre-commit hook, `npm run format:ios` and Xcode builds.
+  // SwiftFormat and SwiftLint run in the pre-commit hook, `.venv/bin/botge-dev ios format` and Xcode builds.
   "[swift]": {
     "editor.formatOnPaste": false,
     "editor.formatOnSave": false,

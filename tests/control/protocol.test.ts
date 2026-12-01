@@ -182,28 +182,26 @@ test('digest deployment refuses a host Compose file that ignores the image pin',
 test.each(['sha256:bad', 'sha256:' + 'a'.repeat(64) + ';bad'])(
   'client rejects malformed digest %s',
   (value) => {
-    const result = spawnSync(
-      'bash',
-      [resolve('scripts/operations/botge-control.sh'), 'deploy', value],
-      { encoding: 'utf8', env: environment }
-    );
+    const result = spawnSync('bash', [resolve('botge_control/client.sh'), 'deploy', value], {
+      encoding: 'utf8',
+      env: environment
+    });
     assert.equal(result.status, 1);
     assert.equal(readFileSync(commands, 'utf8'), '');
   }
 );
 
 test('client forwards an immutable digest without evaluating it', () => {
-  const result = spawnSync(
-    'bash',
-    [resolve('scripts/operations/botge-control.sh'), 'deploy', digest],
-    { encoding: 'utf8', env: environment }
-  );
+  const result = spawnSync('bash', [resolve('botge_control/client.sh'), 'deploy', digest], {
+    encoding: 'utf8',
+    env: environment
+  });
   assert.equal(result.status, 0);
   assert.equal(readFileSync(commands, 'utf8'), `DEPLOY ${digest}\n`);
 });
 
 test.each(['up', 'stop', 'deploy'])('client sends the %s request and accepts only OK', (action) => {
-  const result = spawnSync('bash', [resolve('scripts/operations/botge-control.sh'), action], {
+  const result = spawnSync('bash', [resolve('botge_control/client.sh'), action], {
     encoding: 'utf8',
     env: environment
   });
@@ -214,7 +212,7 @@ test.each(['up', 'stop', 'deploy'])('client sends the %s request and accepts onl
 test.each(['BUSY', 'ERROR', 'DENIED', 'unexpected'])(
   'client reports a non-success response: %s',
   (response) => {
-    const result = spawnSync('bash', [resolve('scripts/operations/botge-control.sh'), 'deploy'], {
+    const result = spawnSync('bash', [resolve('botge_control/client.sh'), 'deploy'], {
       encoding: 'utf8',
       env: { ...environment, TEST_RESPONSE: response }
     });
@@ -224,17 +222,16 @@ test.each(['BUSY', 'ERROR', 'DENIED', 'unexpected'])(
 );
 
 test('client rejects unexpected arguments before opening a connection', () => {
-  const result = spawnSync(
-    'bash',
-    [resolve('scripts/operations/botge-control.sh'), 'deploy', 'extra'],
-    { encoding: 'utf8', env: environment }
-  );
+  const result = spawnSync('bash', [resolve('botge_control/client.sh'), 'deploy', 'extra'], {
+    encoding: 'utf8',
+    env: environment
+  });
   assert.equal(result.status, 1);
   assert.equal(readFileSync(commands, 'utf8'), '');
 });
 
 test('client reports transport errors', () => {
-  const result = spawnSync('bash', [resolve('scripts/operations/botge-control.sh'), 'deploy'], {
+  const result = spawnSync('bash', [resolve('botge_control/client.sh'), 'deploy'], {
     encoding: 'utf8',
     env: { ...environment, TEST_TRANSPORT_STATUS: '7' }
   });
@@ -337,17 +334,16 @@ const previousQuantum = `mrewy/botge-quantum@sha256:${'c'.repeat(64)}`;
 test('client forwards deploy-quantum with and without a digest', () => {
   const withDigest = spawnSync(
     'bash',
-    [resolve('scripts/operations/botge-control.sh'), 'deploy-quantum', digest],
+    [resolve('botge_control/client.sh'), 'deploy-quantum', digest],
     { encoding: 'utf8', env: environment }
   );
   assert.equal(withDigest.status, 0);
   assert.equal(readFileSync(commands, 'utf8'), `DEPLOY_QUANTUM ${digest}\n`);
 
-  const withoutDigest = spawnSync(
-    'bash',
-    [resolve('scripts/operations/botge-control.sh'), 'deploy-quantum'],
-    { encoding: 'utf8', env: environment }
-  );
+  const withoutDigest = spawnSync('bash', [resolve('botge_control/client.sh'), 'deploy-quantum'], {
+    encoding: 'utf8',
+    env: environment
+  });
   assert.equal(withoutDigest.status, 0);
   assert.equal(readFileSync(commands, 'utf8'), 'DEPLOY_QUANTUM\n');
 });
@@ -481,7 +477,7 @@ const previousChemistry = `mrewy/botge-chemistry@sha256:${'d'.repeat(64)}`;
 test('client forwards deploy-chemistry with and without a digest', () => {
   const withDigest = spawnSync(
     'bash',
-    [resolve('scripts/operations/botge-control.sh'), 'deploy-chemistry', digest],
+    [resolve('botge_control/client.sh'), 'deploy-chemistry', digest],
     { encoding: 'utf8', env: environment }
   );
   assert.equal(withDigest.status, 0);
@@ -489,7 +485,7 @@ test('client forwards deploy-chemistry with and without a digest', () => {
 
   const withoutDigest = spawnSync(
     'bash',
-    [resolve('scripts/operations/botge-control.sh'), 'deploy-chemistry'],
+    [resolve('botge_control/client.sh'), 'deploy-chemistry'],
     { encoding: 'utf8', env: environment }
   );
   assert.equal(withoutDigest.status, 0);

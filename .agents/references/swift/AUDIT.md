@@ -1,13 +1,13 @@
 # Swift reference audit
 
 Reviewed 2026-11-20. Each item names a rule area and how Botge enforces it. "Review" means a
-reviewer checks it; everything else fails `npm run check:ios`, the Xcode build or CI.
+reviewer checks it; everything else fails `.venv/bin/botge-dev ios static`, the Xcode build or CI.
 
 - **API guidelines: clarity at the point of use:** Review; `identifier_name`, `type_name`.
 - **API guidelines: Boolean properties read as assertions, factories start with `make`,
   side-effect-free methods read as noun phrases:** Review (reviewed 2026-11-19).
 - **API guidelines and Google: documentation comments and tags:** `missing_docs` (all access
-  levels), `scripts/ios/check_swift_docs.py` (Parameter and Returns tags), custom
+  levels), `.venv/bin/botge-dev ios swift-docs` (Parameter and Returns tags), custom
   `missing_throws_doc`, `missing_doc_comment`, `missing_wrapped_property_docs`.
 - **API guidelines: naming by role, labels:** Review; `function_parameter_count`.
 - **API guidelines: conventions (case, acronyms):** SwiftFormat `acronyms`; `identifier_name`.
@@ -18,7 +18,7 @@ reviewer checks it; everything else fails `npm run check:ios`, the Xcode build o
 - **Google: imports sorted, no unused:** SwiftFormat `sortImports`; `sorted_imports`. Unused
   imports: review, since the `unused_import` analyzer rule misreports imports the compiler needs.
 - **Unused code:** `unused_declaration`, `capture_variable` and `typesafe_array_init` (analyzer,
-  `npm run check:ios:analyze` and CI).
+  `.venv/bin/botge-dev ios analyze` and CI).
 - **Google: access control, `final`:** SwiftFormat `preferFinalClasses`, `redundantInternal`;
   `private_over_fileprivate`.
 - **Google: no force unwrap or force try:** `force_unwrapping`, `force_try`, `force_cast`,

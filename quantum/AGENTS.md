@@ -1,7 +1,8 @@
 # Quantum guidance
 
 These rules add to the [root guidance](../AGENTS.md); the [quantum guide](README.md) owns setup and
-`check_proofs.py`, and the [Lean audit](../.agents/references/lean/AUDIT.md) records scope gaps.
+`botge-dev proofs quantum`, and the [Lean audit](../.agents/references/lean/AUDIT.md) records scope
+gaps.
 
 - `quantum/docs/botge-quantum.tex` is the specification; change proofs and code to match it.
 - No `sorry` or custom axioms: `lake exe audit_axioms` reports only `propext`, `Classical.choice`

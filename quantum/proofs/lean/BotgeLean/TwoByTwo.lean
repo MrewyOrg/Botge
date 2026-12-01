@@ -24,7 +24,7 @@ matrix with off-diagonal `D_M(u / M) / 2` (`gL_one_eq_dirichlet`), whose eigenva
 `e^{iπ/4}(cos(ϑ/2)|++⟩ + sin(ϑ/2)|--⟩)` has Born probabilities `(1 ± sin ϑ) / 4`
 (`cor_3_2_two_by_two`, `cor_3_2_born`), correlation `sin ϑ` and
 `I(B; O) = log 2 - h((1 + sin ϑ) / 2) > 0` nats. The printed decimals are proved by interval
-arithmetic in `scripts/quantum/verify_tex_constants.py`. `TwoByTwoCircuit` proves that the
+arithmetic in `scripts/botge_dev/proofs/quantum_tex.py`. `TwoByTwoCircuit` proves that the
 general circuit `psi` prepares the closed form and computes `S(ρ_B)` for its output.
 -/
 

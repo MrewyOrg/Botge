@@ -1,90 +1,60 @@
-# Development helpers
+# Scripts
 
-Shared checks live here; agent-only reference and benchmark helpers remain in `.agents/scripts/`.
-Rust check scopes and prerequisites are described in the [test guide](../tests/README.md).
+Repository tooling, CI gates, and developer checks live in the [`botge_dev`](botge_dev/) Python
+package under `scripts/botge_dev/`, exposed via the `botge-dev` CLI.
 
-- **`activity/`.** Activity origin asset staging and Go checks
-- **`chemistry/`.** Organic chemistry proof checks: Lean, SymPy/Z3, the exhaustive RDKit
-  certificate, `botge-chemistry` checks and `.tex` traceability
-- **`ci/`.** GitHub Actions CI helpers: path-filter validation, summary rendering, candidate matrix
-  selection, and Cargo audit checks
-- **`ios/`.** Xcode checks, simulator tests, Swift documentation, and Swift tool setup
-- **`operations/`.** Compose and GitHub backups, the deploy client, and the backup LaunchAgent
-  template
-- **`quality/`.** Repository-wide shell, workflow, Python, and documentation checks
-- **`quantum/`.** Q# lint, test and coverage checks, and quantum emote proof checks: Lean, SymPy/Z3,
-  the `botge-quantum` certificate and `.tex` traceability
-- **`rust/`.** Cargo checks, coverage, Miri, and the test FFmpeg installer
-- **`setup/`.** Dev Container bootstrap and local prerequisite checks
+## Setup
 
-## Python setup
-
-Python is used for repository tooling. `.python-version` pins the interpreter; `pyproject.toml` owns
-development dependencies, strict Ruff/Pyright policy, four-space indentation and single quotes.
-Runtime helpers use only the standard library. Modern/experimental features need a concrete benefit
-and verification against the pinned interpreter, editor and CI.
-
-Create the ignored root `.venv/` and install locked tools with [uv](https://docs.astral.sh/uv/):
+Sync the pinned root `.venv` with `uv`:
 
 ```sh
-uv sync --locked
-.venv/bin/python scripts/quality/check_python.py
-.venv/bin/python scripts/setup/doctor.py
-# Optional API documentation
-.venv/bin/python scripts/quality/doc_python.py
+uv sync --locked --group dev --group proofs
 ```
 
-Use the uv version required by `pyproject.toml`. It selects the pinned Python and installs it when
-absent. `.venv/` keeps tools separate from system Python; recreate it rather than moving an existing
-environment because its launchers contain absolute paths. VS Code uses this environment too.
+Add `--extra quantum` or `--extra chemistry` when working on the Q# circuit or RDKit chemistry
+sidecar. Run `.venv/bin/botge-dev doctor` to verify installed toolchains and
+`.venv/bin/botge-dev --help` to list all subcommands.
 
-`check_python.py` runs Ruff lint/format checks, strict Pyright and offline unittest suites for
-shared and agent helpers. Staged Python files receive Ruff formatting/lint checks. Runtime helpers
-and checks never start the bot. `doctor.py` only probes prerequisites; missing required tools fail
-its exit status, while an unavailable Docker daemon is informational.
+## Package layout
 
-Pyright 1.1.414 automatically excludes hidden folders. The check derives a temporary configuration
-with rebased paths from the root policy so `.agents` helpers are checked too. No duplicate policy is
-tracked. VS Code's Pylance uses the same root policy; the workspace disables its automatic
-hidden-folder exclusion.
+- `scripts/botge_dev/cli.py`: root `cyclopts` CLI (`botge-dev`) wiring subcommand groups.
+- `scripts/botge_dev/core/`: shared repository paths, Rich console helpers, subprocess runners, and
+  JSON schema validators.
+- `scripts/botge_dev/doctor.py`: environment diagnostics (`botge-dev doctor`).
+- `scripts/botge_dev/web.py`: local dev web/Rust runner (`botge-dev web`).
+- `scripts/botge_dev/quality/`: Python checks (`python` — Ruff `ALL`, strict Pyright, pytest with
+  ≥90% per-file line and branch coverage), `pydoc`, `shell` (ShellCheck), `workflows`
+  (`actionlint`), and `latex` (`chktex`/`lacheck`/`latexmk`).
+- `scripts/botge_dev/ci/`: GitHub Actions helpers (`python-coverage`, `cargo-audit`, `matrix`,
+  `summary`, `filters`).
+- `scripts/botge_dev/rust/`: Rust static, coverage, Miri, dependency, and test FFmpeg installer
+  (`botge-dev rust`).
+- `scripts/botge_dev/ios/`: Xcode/SwiftFormat/SwiftLint/coverage checks, pinned tool builder, and
+  Linux Swift doc tag verifier (`botge-dev ios`).
+- `scripts/botge_dev/activity/`: Go Activity server staging and coverage checks
+  (`botge-dev activity`).
+- `scripts/botge_dev/proofs/`: Lean 4, SymPy/Z3, Rust certificate, and `.tex` verifiers for core,
+  quantum, and chemistry (`botge-dev proofs`).
+- `scripts/botge_dev/quantum/`: Q# lint, compilation, and circuit coverage (`botge-dev quantum`).
+- `scripts/botge_dev/ops/`: GitHub and Compose backup helpers (`botge-dev ops`).
+- `scripts/botge_dev/agent/`: reference snapshot caching and benchmark comparison
+  (`botge-dev agent`).
+- `scripts/assets/`: non-code assets such as the macOS LaunchAgent plist.
 
-After editing Python dependencies, run `uv lock`, review `uv.lock`, then `uv sync --locked` and the
-checks. Local setup and CI use the same lockfile. Do not hand-edit lockfiles.
+## Relocated standalone scripts
 
-The optional pydoc build is separate from required local/CI checks. Generated HTML lives in ignored
-`target/pydoc/`; open its `index.html` after the build. The build imports helpers, so keep module
-initialization free of service startup and guard CLI entry points. It checks imports and missing
-output, not documentation semantics or cross-references. The
-[compact Python baseline](../.agents/references/python/README.md) records upstream guidance, local
-choices and the audit.
+Non-Python leaves that run outside `.venv` live with the components they belong to:
 
-Python validation enforces the [Python coverage gate](../tests/README.md#coverage-gates) in every
-helper file. It includes Python subprocesses and normalizes copied fixtures. Tests and generated
-files are outside the measured helper source set.
+- `.devcontainer/setup.sh`: devcontainer post-create bootstrap.
+- `botge_control/client.sh`: remote deployment client piped over SSH to the production VM.
+- `quantum/lint-qsharp.ts`: Q# linter runner invoked by `botge-dev quantum qsharp`.
 
-## Python guideline checklist
+## Rules
 
-Ruff (`ALL`) and strict Pyright enforce most of PEP 8 and the Google guide. These need judgment;
-each names its source in the cached guides listed in the
-[Python reference index](../.agents/references/python/README.md), so read that one section when a
-case is unclear.
-
-- **Boundaries:** validate external JSON before narrowing types; reject Booleans where numbers are
-  expected and non-finite numbers (Google 2.4, typing best practices).
-- **Types:** accept abstract read-only inputs, return concrete results, and keep precise unions
-  instead of `Any` (typing best practices, modern typing).
-- **State:** no mutable globals; parser and runtime state belongs to instances. Prefer plain fields
-  and frozen dataclasses to properties and getters (Google 2.5, 2.13, 3.15).
-- **Resources:** context-managed files and processes, shell-free subprocesses, and bounded work
-  (Google 3.11, Microsoft review).
-- **Entry points:** guard `main`, and handle help and argument errors before any probe or side
-  effect (Google 3.17).
-- **Docstrings:** describe observable behavior, side effects, meaningful arguments and actual
-  failure conditions; keep obvious helpers brief (PEP 257, Google 3.8).
-
-## Shell and Python boundaries
-
-The Activity, iOS, Rust, and setup entry points orchestrate platform commands in shell. The Rust and
-iOS coverage filters live alongside the check scripts as jq files. Workflow linting uses Python for
-the temporary checkout copy, text normalization, and subprocess exit status. Run the shell behavior
-and coverage gates with `npm run test:shell`.
+- Run `.venv/bin/botge-dev quality python` before finishing Python changes: every file under
+  `scripts/botge_dev/`, `tests/python/`, `quantum/proofs/symbolic/`, and
+  `chemistry/proofs/symbolic/` must pass Ruff `ALL`, strict Pyright, and ≥90% per-file line and
+  branch coverage.
+- Run `.venv/bin/botge-dev quality pydoc` when changing public module/function docstrings.
+- Shell scripts checked by `botge-dev quality shell` use ShellCheck; `botge_control/` scripts are
+  tested via Vitest in `tests/control/`.

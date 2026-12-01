@@ -81,11 +81,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      - name: Set up Python for Go extraction
+        if: matrix.language == 'go'
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Build and stage the production Activity for extraction
         if: matrix.language == 'go'
         run: |
           npm ci --prefer-offline --no-audit
-          sh scripts/activity/stage-activity-server.sh
+          .venv/bin/botge-dev activity stage
 
       - name: Restore Rust extractor dependencies
         if: matrix.language == 'rust'

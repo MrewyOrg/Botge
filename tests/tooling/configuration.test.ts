@@ -47,23 +47,21 @@ test('staged Shell, Rego, Q#, LaTeX, and Lean files run their dedicated checks',
     '*.sh': ['prettier --write', 'shellcheck'],
     '*.rego': 'regal lint',
     '*.tex': 'chktex -eall -n22 -n30 -q',
-    '*.lean': '.venv/bin/python scripts/quantum/check_proofs.py --scan-lean'
+    '*.lean': '.venv/bin/botge-dev proofs scan-lean'
   });
   expect(typeof staged).toBe('object');
   if (typeof staged !== 'function') {
     const qsharpTask = staged['*.qs'];
     expect(typeof qsharpTask).toBe('function');
     if (typeof qsharpTask === 'function') {
-      expect(qsharpTask(['quantum/src/BotgeQuantum.qs'])).toBe(
-        'node scripts/quantum/lint-qsharp.ts'
-      );
+      expect(qsharpTask(['quantum/src/BotgeQuantum.qs'])).toBe('node quantum/lint-qsharp.ts');
     }
   }
 });
 
 test('staged Swift is formatted and linted with the pinned iOS tools', () => {
   expect(staged).toMatchObject({
-    '*.swift': ['ios/Tools/bin/swiftformat', 'sh scripts/ios/lint-swift.sh']
+    '*.swift': ['ios/Tools/bin/swiftformat', '.venv/bin/botge-dev ios lint']
   });
 });
 

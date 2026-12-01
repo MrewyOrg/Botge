@@ -4,7 +4,7 @@ Reviewed 2026-11-24 for the `/quantum-emote` Q# project (`quantum/`), its Python
 integration, and VS Code configuration. The [audit](AUDIT.md) maps the guides and compiler specs to
 Botge's `qsharp.json` lint policy, source conventions, tests, and coverage checks. The
 [manifest](../sources.json) pins every source URL and its SHA-256. Run
-`python3 .agents/scripts/cache_references.py` to populate the ignored cache, or add `--check` to
+`.venv/bin/botge-dev agent cache-references` to populate the ignored cache, or add `--check` to
 verify the cached bytes offline.
 
 ## Source inventory

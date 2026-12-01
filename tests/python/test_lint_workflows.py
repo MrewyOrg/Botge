@@ -1,87 +1,74 @@
 """Verify the actionlint workspace, failure propagation, and cleanup."""
 
-import contextlib
-import io
 import subprocess
-import tempfile
-import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import lint_workflows
+import pytest
+from botge_dev.quality import workflows as lint_workflows
 
 
-class WorkflowLintTests(unittest.TestCase):
-    """Linting uses staged files and works with or without local actions."""
+@pytest.mark.parametrize('tools', [(None,), ('/bin/actionlint', None)])
+def test_missing_tools_fail(
+    tools: tuple[str | None, ...], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Missing actionlint or ShellCheck returns a useful prerequisite error."""
+    with patch.object(lint_workflows.shutil, 'which', side_effect=tools):
+        assert lint_workflows.lint(Path('/unused')) == 1
+    assert 'Install actionlint and ShellCheck' in capsys.readouterr().err
 
-    def test_missing_tools_fail(self) -> None:
-        """Missing actionlint or ShellCheck returns a useful prerequisite error."""
-        for tools in ((None,), ('/bin/actionlint', None)):
-            with (
-                self.subTest(tools=tools),
-                patch.object(lint_workflows.shutil, 'which', side_effect=tools),
-                contextlib.redirect_stderr(io.StringIO()) as stderr,
-            ):
-                self.assertEqual(lint_workflows.lint(Path('/unused')), 1)
-                self.assertIn('Install actionlint and ShellCheck', stderr.getvalue())
 
-    def test_stages_workflows_and_propagates_actionlint_status(self) -> None:
-        """Only local references change, original files survive, and the scratch tree is removed."""
-        for with_action, status in ((True, 7), (False, 0)):
-            with self.subTest(with_action=with_action):
-                self.check_staging(with_action=with_action, status=status)
+@pytest.mark.parametrize(('with_action', 'status'), [(True, 7), (False, 0)])
+def test_stages_workflows_and_propagates_status(
+    tmp_path: Path, *, with_action: bool, status: int
+) -> None:
+    """Only local references change, original files survive, and the scratch tree is removed."""
+    github = tmp_path / '.github'
+    workflows = github / 'workflows'
+    workflows.mkdir(parents=True)
+    (github / 'actionlint.yaml').write_text('config\n', encoding='utf-8')
+    local = '    - uses: $/.github/actions/example\n'
+    upstream = '    - uses: owner/action@v1\n'
+    (workflows / 'main.yml').write_text(local + upstream, encoding='utf-8')
+    (workflows / 'other.yaml').write_text('jobs: {}\n', encoding='utf-8')
+    (workflows / 'notes.yuml').write_text('ignored', encoding='utf-8')
+    (workflows / 'directory.yml').mkdir()
+    if with_action:
+        (github / 'actions').mkdir()
+        (github / 'actions' / 'action.yml').write_text('action\n', encoding='utf-8')
 
-    def check_staging(self, *, with_action: bool, status: int) -> None:
-        """Check one staged checkout and linter outcome."""
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            github = root / '.github'
-            workflows = github / 'workflows'
-            workflows.mkdir(parents=True)
-            (github / 'actionlint.yaml').write_text('config\n')
-            local = '    - uses: $/.github/actions/example\n'
-            upstream = '    - uses: owner/action@v1\n'
-            (workflows / 'main.yml').write_text(local + upstream)
-            (workflows / 'other.yaml').write_text('jobs: {}\n')
-            (workflows / 'notes.yuml').write_text('ignored')
-            (workflows / 'directory.yml').mkdir()
-            if with_action:
-                (github / 'actions').mkdir()
-                (github / 'actions' / 'action.yml').write_text('action\n')
+    def execute(
+        command: tuple[str, str], *, cwd: Path, check: bool
+    ) -> subprocess.CompletedProcess[str]:
+        assert command == ('/bin/actionlint', '-color=false')
+        assert check is False
+        staged = cwd / '.github'
+        assert (cwd / '.git').is_dir()
+        assert (staged / 'actionlint.yaml').read_text(encoding='utf-8') == 'config\n'
+        assert (staged / 'workflows' / 'main.yml').read_text(encoding='utf-8') == (
+            local.replace('$/', './') + upstream
+        )
+        assert sorted(path.name for path in (staged / 'workflows').iterdir()) == [
+            'main.yml',
+            'other.yaml',
+        ]
+        assert (staged / 'actions' / 'action.yml').is_file() is with_action
+        return subprocess.CompletedProcess(command, status)
 
-            def execute(
-                command: tuple[str, str], *, cwd: Path, check: bool
-            ) -> subprocess.CompletedProcess[str]:
-                self.assertEqual(command, ('/bin/actionlint', '-color=false'))
-                self.assertFalse(check)
-                staged = cwd / '.github'
-                self.assertTrue((cwd / '.git').is_dir())
-                self.assertEqual((staged / 'actionlint.yaml').read_text(), 'config\n')
-                self.assertEqual(
-                    (staged / 'workflows' / 'main.yml').read_text(),
-                    local.replace('$/', './') + upstream,
-                )
-                self.assertEqual(
-                    sorted(path.name for path in (staged / 'workflows').iterdir()),
-                    ['main.yml', 'other.yaml'],
-                )
-                self.assertEqual((staged / 'actions' / 'action.yml').is_file(), with_action)
-                return subprocess.CompletedProcess(command, status)
+    with (
+        patch.object(lint_workflows.shutil, 'which', return_value='/bin/actionlint'),
+        patch.object(lint_workflows.subprocess, 'run', side_effect=execute) as run_mock,
+    ):
+        assert lint_workflows.lint(tmp_path) == status
+    assert not run_mock.call_args.kwargs['cwd'].exists()
+    assert (workflows / 'main.yml').read_text(encoding='utf-8') == local + upstream
 
-            with (
-                patch.object(lint_workflows.shutil, 'which', return_value='/bin/actionlint'),
-                patch.object(lint_workflows.subprocess, 'run', side_effect=execute) as run,
-            ):
-                self.assertEqual(lint_workflows.lint(root), status)
-            self.assertFalse(run.call_args.kwargs['cwd'].exists())
-            self.assertEqual((workflows / 'main.yml').read_text(), local + upstream)
 
-    def test_main_exits_with_lint_status(self) -> None:
-        """The command preserves the exit status returned by lint."""
-        with (
-            patch('sys.argv', ['lint_workflows.py']),
-            patch.object(lint_workflows, 'lint', return_value=3),
-            self.assertRaises(SystemExit) as error,
-        ):
-            lint_workflows.main()
-        self.assertEqual(error.exception.code, 3)
+def test_workflows_command_exits_with_lint_status() -> None:
+    """The command preserves the exit status returned by lint."""
+    with (
+        patch.object(lint_workflows, 'lint', return_value=3),
+        pytest.raises(SystemExit) as exc,
+    ):
+        lint_workflows.workflows_command()
+    assert exc.value.code == 3

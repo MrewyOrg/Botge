@@ -164,12 +164,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Sparse-checkout summary renderer
+      - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ci/render_summary.py
-          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
 
       - name: Render summary and require every stage to pass
         env:
@@ -193,7 +196,7 @@ jobs:
                 ;;
             esac
           done
-          python3 scripts/ci/render_summary.py --title 'CI Summary' "${args[@]}"
+          .venv/bin/botge-dev ci summary --title 'CI Summary' "${args[@]}"
           case "$RESULTS" in
             *changes=success*) ;;
             *) status=1 ;;

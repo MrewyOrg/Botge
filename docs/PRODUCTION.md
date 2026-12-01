@@ -65,7 +65,7 @@ and a restore exercise at least quarterly and after storage or schema changes. K
 and configuration with recovery records; store credentials separately. Scheduling, off-host storage,
 and host-level restore drills require operator setup.
 
-Run `scripts/operations/backup-compose.sh NEW_DIRECTORY` on the host with `BOTGE_DIR`,
+Run `.venv/bin/botge-dev ops backup-compose NEW_DIRECTORY` on the host with `BOTGE_DIR`,
 `BOTGE_CONTROL_LOCK`, and the installed control account's rootless Docker environment. The parent
 directory must exist; the destination must not. Backup and import require the container database
 directory to resolve to `/app/data`: use the image default or that explicit absolute path. Backup

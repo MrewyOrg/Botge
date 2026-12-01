@@ -6,7 +6,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import unittest
 import warnings
@@ -15,17 +14,20 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
-import check_qsharp as qs
+from botge_dev.core.paths import repo_root
+from botge_dev.quantum import qsharp_coverage, qsharp_lint, qsharp_runner
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = REPO_ROOT / 'scripts' / 'quantum' / 'check_qsharp.py'
+REPO_ROOT = repo_root()
+QUANTUM_ROOT = REPO_ROOT / 'quantum'
+SRC_DIR = QUANTUM_ROOT / 'src'
+LINT_SCRIPT = QUANTUM_ROOT / 'lint-qsharp.ts'
 TAG = re.compile(r'"(__QCOV_[SB]__:[^"]+)"')
 STRICT_LINTS: list[dict[str, str]] = [
     {'group': 'deprecations', 'level': 'error'},
-    *({'lint': name, 'level': 'error'} for name in qs.REQUIRED_LINTS),
+    *({'lint': name, 'level': 'error'} for name in qsharp_lint.REQUIRED_LINTS),
 ]
 # A callable that reaches every instrumentation path: Fact guards, if with and without else,
 # ranged and unranged loops, a ternary, a multi-line call and a closing argument list.
@@ -88,7 +90,7 @@ class FakeContext:
 
     def __init__(self, code: object, behaviour: Behaviour) -> None:
         """Expose `code` and answer runs with `behaviour`."""
-        self.code = cast('qs.QdkCodeRoot', code)
+        self.code = cast('qsharp_runner.QdkCodeRoot', code)
         self.behaviour = behaviour
         self.evaluated: list[str] = []
         self.runs: list[tuple[object, tuple[object, ...]]] = []
@@ -144,11 +146,11 @@ def fake_qir(
 
 def fail_every_guard(_: object, args: tuple[object, ...]) -> list[dict[str, object]]:
     """Reject every call with all guard messages, as invalid arguments would."""
-    messages = sorted({case[3] for case in qs.STACK_GUARD_CASES})
+    messages = sorted({case[3] for case in qsharp_coverage.STACK_GUARD_CASES})
     raise QSharpError(f'{args}: ' + ' '.join(messages))
 
 
-def namespace(tests: int = qs.MIN_QSHARP_TESTS) -> SimpleNamespace:
+def namespace(tests: int = qsharp_runner.MIN_QSHARP_TESTS) -> SimpleNamespace:
     """Build a `context.code` tree with `tests` test callables and the guard entry points."""
     callables = {f'Test{index}': TestCallable() for index in range(tests)}
     return SimpleNamespace(
@@ -178,32 +180,28 @@ def constant(context: FakeContext) -> Callable[..., FakeContext]:
     return factory
 
 
-def modules(factory: Callable[..., FakeContext], run_tests: object = None) -> qs.QdkModules:
+def modules(
+    factory: Callable[..., FakeContext], run_tests: object = None
+) -> qsharp_runner.QdkModules:
     """Fake QDK modules around a context factory."""
-    return qs.QdkModules(
-        context_cls=cast('qs.ContextFactory', factory),
+    return qsharp_runner.QdkModules(
+        context_cls=cast('qsharp_runner.ContextFactory', factory),
         target_base='base',
         qsharp_error=QSharpError,
-        run_tests=cast('qs.RunTestsCallable', run_tests or print_passed),
+        run_tests=cast('qsharp_runner.RunTestsCallable', run_tests or print_passed),
     )
 
 
 @contextlib.contextmanager
 def project(*files: tuple[str, str]) -> Generator[Path]:
-    """Point the check's path constants at a temporary `quantum/` project."""
+    """Create a temporary `quantum/` project and yield its root."""
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary) / 'quantum'
         (root / 'src').mkdir(parents=True)
         for name, text in files:
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text, encoding='utf-8')
-        with (
-            patch.object(qs, 'REPO_ROOT', Path(temporary)),
-            patch.object(qs, 'QUANTUM_ROOT', root),
-            patch.object(qs, 'SRC_DIR', root / 'src'),
-            patch.object(qs, 'COVERAGE_OUT', Path(temporary) / 'coverage.json'),
-        ):
-            yield root
+        yield root
 
 
 def manifest(**fields: object) -> tuple[str, str]:
@@ -218,18 +216,18 @@ class ManifestTests(unittest.TestCase):
 
     def test_repository_manifest_is_strict(self) -> None:
         """The committed manifest passes and targets Base."""
-        self.assertEqual(qs.verify_manifest()['targetProfile'], 'base')
+        self.assertEqual(qsharp_lint.verify_manifest(QUANTUM_ROOT)['targetProfile'], 'base')
 
     def test_lint_entries_need_objects_and_levels(self) -> None:
         """Lint and group levels are collected; malformed entries stop the check."""
-        levels, groups = qs.parse_lint_entries(
+        levels, groups = qsharp_lint.parse_lint_entries(
             [{'lint': 'a', 'level': 'error'}, {'group': 'g', 'level': 'warn'}, {'level': 'x'}]
         )
         self.assertEqual((levels, groups), ({'a': 'error'}, {'g': 'warn'}))
         with self.assertRaisesRegex(SystemExit, 'must be an object'):
-            qs.parse_lint_entries(['needlessParens'])
+            qsharp_lint.parse_lint_entries(['needlessParens'])
         with self.assertRaisesRegex(SystemExit, 'string level'):
-            qs.parse_lint_entries([{'lint': 'a', 'level': 2}])
+            qsharp_lint.parse_lint_entries([{'lint': 'a', 'level': 2}])
 
     def test_manifest_rejects_weak_settings(self) -> None:
         """Each missing strict setting is reported."""
@@ -242,8 +240,8 @@ class ManifestTests(unittest.TestCase):
             (manifest(lints=weak), 'lints: doubleEquality'),
         )
         for file, message in cases:
-            with self.subTest(message=message), project(file):
-                self.assertRaisesRegex(SystemExit, message, qs.verify_manifest)
+            with self.subTest(message=message), project(file) as root:
+                self.assertRaisesRegex(SystemExit, message, qsharp_lint.verify_manifest, root)
 
 
 class LintTests(unittest.TestCase):
@@ -251,25 +249,29 @@ class LintTests(unittest.TestCase):
 
     def test_comments_are_stripped_outside_strings(self) -> None:
         """`//` inside a string, even after an escaped quote, is kept."""
-        self.assertEqual(qs.strip_qsharp_comments('let x = 1; // note'), 'let x = 1; ')
-        self.assertEqual(qs.strip_qsharp_comments('Message("a // b");'), 'Message("a // b");')
+        self.assertEqual(qsharp_lint.strip_qsharp_comments('let x = 1; // note'), 'let x = 1; ')
+        self.assertEqual(
+            qsharp_lint.strip_qsharp_comments('Message("a // b");'), 'Message("a // b");'
+        )
         line = 'Message("say \\" // still text"); // gone'
-        self.assertEqual(qs.strip_qsharp_comments(line), 'Message("say \\" // still text"); ')
+        self.assertEqual(
+            qsharp_lint.strip_qsharp_comments(line), 'Message("say \\" // still text"); '
+        )
 
     def test_doc_summary_may_precede_attributes(self) -> None:
         """A `/// # Summary` block counts through attributes but not across code."""
         lines = ['/// # Summary', '/// Text.', '@Test()', 'operation A() : Unit {}']
-        self.assertTrue(qs.has_doc_summary(lines, 4))
-        self.assertFalse(qs.has_doc_summary(['/// Text.', 'operation A() : Unit {}'], 2))
-        self.assertFalse(qs.has_doc_summary(['let x = 1;', 'operation A() : Unit {}'], 2))
+        self.assertTrue(qsharp_lint.has_doc_summary(lines, 4))
+        self.assertFalse(qsharp_lint.has_doc_summary(['/// Text.', 'operation A() : Unit {}'], 2))
+        self.assertFalse(qsharp_lint.has_doc_summary(['let x = 1;', 'operation A() : Unit {}'], 2))
 
     def test_repository_sources_are_clean(self) -> None:
         """The committed Q# sources pass every static rule."""
-        sources = sorted(qs.SRC_DIR.rglob('*.qs'))
+        sources = sorted(SRC_DIR.rglob('*.qs'))
         self.assertEqual(
             [path.name for path in sources], ['BotgeQuantum.qs', 'BotgeQuantumTests.qs']
         )
-        self.assertEqual(qs.lint_qsharp_sources(sources), [])
+        self.assertEqual(qsharp_lint.lint_qsharp_sources(sources, root=REPO_ROOT), [])
 
     def test_lint_reports_each_rule(self) -> None:
         """Violations are reported with repository-relative locations."""
@@ -287,7 +289,7 @@ class LintTests(unittest.TestCase):
             '}\n'
         )
         with project(('src/Bad.qs', source)) as root:
-            errors = qs.lint_qsharp_sources([root / 'src' / 'Bad.qs'])
+            errors = qsharp_lint.lint_qsharp_sources([root / 'src' / 'Bad.qs'], root=root.parent)
         for expected in (
             'quantum/src/Bad.qs:1: avoidNamespaceBlock',
             'quantum/src/Bad.qs:2: deprecated `open` (use `import`)',
@@ -321,15 +323,17 @@ class InstrumentationTests(unittest.TestCase):
             ('let x = f(a);', True),
         ):
             with self.subTest(line=line):
-                self.assertEqual(qs.is_executable_statement(line), expected)
+                self.assertEqual(qsharp_coverage.is_executable_statement(line), expected)
 
     def test_repository_source_probe_counts(self) -> None:
         """The production file has the probe counts the coverage report uses."""
-        source = qs.SRC_DIR / 'BotgeQuantum.qs'
-        text, statements, branches, facts = qs.instrument_qsharp_file(source, 'src/x.qs')
+        source = SRC_DIR / 'BotgeQuantum.qs'
+        text, statements, branches, facts = qsharp_coverage.instrument_qsharp_file(
+            source, 'src/x.qs'
+        )
         self.assertEqual((len(statements), len(branches)), (27, 14))
         self.assertEqual(len(facts), 4)
-        self.assertIn(qs.COV_HELPERS.splitlines()[0], text)
+        self.assertIn(qsharp_coverage.COV_HELPERS.splitlines()[0], text)
 
     def test_unmodeled_control_flow_stops_instrumentation(self) -> None:
         """`elif`, loops other than `for`, conjugations and multi-line headers fail closed."""
@@ -349,12 +353,12 @@ class InstrumentationTests(unittest.TestCase):
                 project(('src/Probe.qs', header + body + '    return r;\n}\n')) as root,
                 self.assertRaisesRegex(SystemExit, f'do not model `{keyword}`'),
             ):
-                qs.instrument_qsharp_file(root / 'src' / 'Probe.qs', 'src/Probe.qs')
+                qsharp_coverage.instrument_qsharp_file(root / 'src' / 'Probe.qs', 'src/Probe.qs')
 
     def test_fixture_probes_every_construct(self) -> None:
         """Each construct gets its statement probe and both branch tags."""
         with project(('src/Fixture.qs', FIXTURE)) as root:
-            text, statements, branches, facts = qs.instrument_qsharp_file(
+            text, statements, branches, facts = qsharp_coverage.instrument_qsharp_file(
                 root / 'src' / 'Fixture.qs', 'src/Fixture.qs'
             )
         lines = text.splitlines()
@@ -377,13 +381,13 @@ class InstrumentationTests(unittest.TestCase):
     def test_collects_nested_test_callables(self) -> None:
         """Test callables are found in nested namespaces; other callables are skipped."""
         code = namespace(tests=3)
-        self.assertEqual(len(qs.collect_test_callables(code)), 3)
+        self.assertEqual(len(qsharp_coverage.collect_test_callables(code)), 3)
 
     def test_records_only_matching_file_tags(self) -> None:
         """Statement and branch tags for other files are ignored."""
         statements: set[int] = set()
         branches: set[str] = set()
-        qs.record_messages(
+        qsharp_coverage.record_messages(
             ['__QCOV_S__:src/a.qs:4', '__QCOV_B__:src/a.qs:5:T', '__QCOV_S__:src/b.qs:9', 'hi'],
             'src/a.qs',
             statements,
@@ -398,13 +402,13 @@ class QirTests(unittest.TestCase):
     def test_gate_counts_parse_quantum_calls(self) -> None:
         """Only `__quantum__qis__*__body` calls count, grouped by gate."""
         qir = fake_qir(2, 1) + '\n  call void @__quantum__rt__initialize(i8* null)'
-        self.assertEqual(qs.qir_gate_counts(qir), {'h': 3, 'rzz': 2, 'rx': 3, 'm': 3})
+        self.assertEqual(qsharp_runner.qir_gate_counts(qir), {'h': 3, 'rzz': 2, 'rx': 3, 'm': 3})
 
     def test_repository_widths_compile_with_the_gate_tally(self) -> None:
         """Every width is compiled; the tally matches `n_b n_o + 2 (n_b + n_o)`."""
         context = FakeContext(namespace(), no_shots)
-        qs.verify_base_qir(context)
-        self.assertEqual(context.compiled, list(qs.QIR_WIDTHS))
+        qsharp_runner.verify_base_qir(context)
+        self.assertEqual(context.compiled, list(qsharp_runner.QIR_WIDTHS))
 
     def test_rejects_other_profiles_and_gate_counts(self) -> None:
         """A non-Base profile or an extra gate fails the check."""
@@ -418,7 +422,7 @@ class QirTests(unittest.TestCase):
                 patch.object(context, 'compile', return_value=qir),
                 self.assertRaisesRegex(SystemExit, message),
             ):
-                qs.verify_base_qir(context)
+                qsharp_runner.verify_base_qir(context)
 
 
 class GuardTests(unittest.TestCase):
@@ -427,12 +431,12 @@ class GuardTests(unittest.TestCase):
     def test_assert_fact_failure_outcomes(self) -> None:
         """The expected error passes; another error or a successful run fails."""
         failing = FakeContext(namespace(), fail_every_guard)
-        qs.assert_fact_failure(failing, guard, QSharpError, (0,), 'steps must be')
+        qsharp_runner.assert_fact_failure(failing, guard, QSharpError, (0,), 'steps must be')
         with self.assertRaisesRegex(SystemExit, 'Unexpected error'):
-            qs.assert_fact_failure(failing, guard, QSharpError, (0,), 'other text')
+            qsharp_runner.assert_fact_failure(failing, guard, QSharpError, (0,), 'other text')
         passing = FakeContext(namespace(), no_shots)
         with self.assertRaisesRegex(SystemExit, 'Expected Fact failure'):
-            qs.assert_fact_failure(passing, guard, QSharpError, (1,), 'steps must be')
+            qsharp_runner.assert_fact_failure(passing, guard, QSharpError, (1,), 'steps must be')
 
     def test_guard_assertions_cover_both_entry_points(self) -> None:
         """Every case runs on `EntangleStack` and on the circuit wrapper, compiled under Base."""
@@ -443,8 +447,8 @@ class GuardTests(unittest.TestCase):
             return contexts[-1]
 
         main = FakeContext(namespace(), fail_every_guard)
-        qs.run_fact_guard_assertions(modules(factory), main)
-        cases = len(qs.STACK_GUARD_CASES)
+        qsharp_runner.run_fact_guard_assertions(modules(factory), main, quantum_root=QUANTUM_ROOT)
+        cases = len(qsharp_coverage.STACK_GUARD_CASES)
         self.assertEqual((len(main.runs), len(contexts[0].runs)), (cases, cases))
         self.assertIn('import BotgeQuantum.ApplyIsingRxCircuit;', contexts[0].evaluated[0])
         self.assertIn('operation RunCircuitGuard', contexts[0].evaluated[0])
@@ -465,11 +469,11 @@ class GuardTests(unittest.TestCase):
 
         context = FakeContext(namespace(), behaviour)
         hits: dict[str, set[str]] = {'src/a.qs': set()}
-        qs.exercise_instrumented_fact_guards(
+        qsharp_coverage.exercise_instrumented_fact_guards(
             modules(constant(context)), context, {'src/a.qs': {12: 6}}, hits
         )
         self.assertEqual(hits, {'src/a.qs': {'6:F'}})
-        self.assertEqual(len(context.runs), 2 * len(qs.STACK_GUARD_CASES))
+        self.assertEqual(len(context.runs), 2 * len(qsharp_coverage.STACK_GUARD_CASES))
         self.assertEqual(len(context.evaluated), 2)
         self.assertIn('import BotgeQuantum.EntangleStack;', context.evaluated[0])
         self.assertIn('operation CovRunCircuitGuard', context.evaluated[1])
@@ -509,7 +513,7 @@ class CoverageTests(unittest.TestCase):
             return self.simulated(Path(roots[-1]))
 
         with project(manifest(), ('src/Fixture.qs', FIXTURE), ('src/FixtureTests.qs', '')) as root:
-            summaries = qs.run_coverage_gate(modules(simulate))
+            summaries = qsharp_coverage.run_coverage_gate(modules(simulate), quantum_root=root)
             self.assertEqual((root / 'src' / 'Fixture.qs').read_text(encoding='utf-8'), FIXTURE)
         self.assertTrue(roots[0].endswith('/quantum'))
         summary = summaries['src/Fixture.qs']
@@ -520,8 +524,14 @@ class CoverageTests(unittest.TestCase):
 
     def test_gate_requires_production_sources(self) -> None:
         """A project with only test files has nothing to measure."""
-        with project(('src/OnlyTests.qs', '')), self.assertRaisesRegex(SystemExit, 'No production'):
-            qs.run_coverage_gate(modules(constant(FakeContext(namespace(), fail_every_guard))))
+        with (
+            project(('src/OnlyTests.qs', '')) as root,
+            self.assertRaisesRegex(SystemExit, 'No production'),
+        ):
+            qsharp_coverage.run_coverage_gate(
+                modules(constant(FakeContext(namespace(), fail_every_guard))),
+                quantum_root=root,
+            )
 
     def test_copy_skips_proofs_and_other_files(self) -> None:
         """Only the manifest and `src/` are copied; `proofs/` and its Lake cache are not."""
@@ -535,7 +545,7 @@ class CoverageTests(unittest.TestCase):
             ) as root,
             tempfile.TemporaryDirectory() as temporary,
         ):
-            qs.copy_qsharp_project(Path(temporary))
+            qsharp_coverage.copy_qsharp_project(root, Path(temporary))
             copied = sorted(
                 str(path.relative_to(temporary))
                 for path in Path(temporary).rglob('*')
@@ -546,13 +556,14 @@ class CoverageTests(unittest.TestCase):
 
     def test_report_is_written_and_enforced(self) -> None:
         """The JSON report is written; one missed statement or branch fails after printing it."""
-        good = qs.CoverageSummary(10, 10, 10, 10, (), ())
-        missed_statement = qs.CoverageSummary(9, 10, 10, 10, (3,), ())
-        missed_branch = qs.CoverageSummary(10, 10, 9, 10, (), ('4:F',))
+        good = qsharp_coverage.CoverageSummary(10, 10, 10, 10, (), ())
+        missed_statement = qsharp_coverage.CoverageSummary(9, 10, 10, 10, (3,), ())
+        missed_branch = qsharp_coverage.CoverageSummary(10, 10, 9, 10, (), ('4:F',))
         with project() as root:
+            cov_out = root.parent / 'coverage.json'
             with contextlib.redirect_stdout(io.StringIO()) as stdout:
-                qs.write_and_enforce_coverage({'src/a.qs': good})
-            report = json.loads((root.parent / 'coverage.json').read_text(encoding='utf-8'))
+                qsharp_coverage.write_and_enforce_coverage({'src/a.qs': good}, coverage_out=cov_out)
+            report = json.loads(cov_out.read_text(encoding='utf-8'))
             self.assertEqual(report['src/a.qs']['statement_pct'], 100.0)
             self.assertNotIn('missing', stdout.getvalue())
             for summary, gap in (
@@ -564,7 +575,9 @@ class CoverageTests(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()) as stdout,
                     self.assertRaisesRegex(SystemExit, 'below 100%'),
                 ):
-                    qs.write_and_enforce_coverage({'src/a.qs': good, 'src/b.qs': summary})
+                    qsharp_coverage.write_and_enforce_coverage(
+                        {'src/a.qs': good, 'src/b.qs': summary}, coverage_out=cov_out
+                    )
                 self.assertIn(gap, stdout.getvalue())
 
 
@@ -574,14 +587,13 @@ class LanguageServiceTests(unittest.TestCase):
     def check_package(self, text: str | None, qdk_version: str = '1.34.0') -> str:
         """Run the version gate against a temporary `qsharp-lang/package.json`."""
         with tempfile.TemporaryDirectory() as temporary:
-            package = Path(temporary) / 'package.json'
+            root = Path(temporary)
+            package = root / 'node_modules' / 'qsharp-lang' / 'package.json'
             if text is not None:
+                package.parent.mkdir(parents=True)
                 package.write_text(text, encoding='utf-8')
-            with (
-                patch.object(qs, 'LANGUAGE_PACKAGE', package),
-                patch.object(qs.importlib.metadata, 'version', return_value=qdk_version),
-            ):
-                return qs.verify_language_package()
+            with patch.object(qsharp_lint.importlib.metadata, 'version', return_value=qdk_version):
+                return qsharp_lint.verify_language_package(root)
 
     def test_language_package_must_match_qdk(self) -> None:
         """The npm linter must ship the same compiler version as the Python `qdk`."""
@@ -595,18 +607,16 @@ class LanguageServiceTests(unittest.TestCase):
                 self.check_package(text)
 
     def test_repository_runs_the_typescript_linter(self) -> None:
-        """The lint script sits beside the check and lints `quantum/` with the resolved Node."""
-        self.assertTrue(qs.LINT_SCRIPT.is_file())
+        """The lint script sits in `quantum/` and lints `quantum/` with the resolved Node."""
+        self.assertTrue(LINT_SCRIPT.is_file())
         done = subprocess.CompletedProcess(args=(), returncode=0, stdout='Q# lints clean\n')
         with (
-            patch.object(qs.shutil, 'which', return_value='/bin/node'),
-            patch.object(qs.subprocess, 'run', return_value=done) as run,
+            patch.object(qsharp_lint.shutil, 'which', return_value='/bin/node'),
+            patch.object(qsharp_lint.subprocess, 'run', return_value=done) as run,
             contextlib.redirect_stdout(io.StringIO()) as stdout,
         ):
-            qs.run_language_service_lints()
-        self.assertEqual(
-            run.call_args.args[0], ('/bin/node', str(qs.LINT_SCRIPT), str(qs.QUANTUM_ROOT))
-        )
+            qsharp_lint.run_language_service_lints(REPO_ROOT)
+        self.assertEqual(run.call_args.args[0], ('/bin/node', str(LINT_SCRIPT), str(QUANTUM_ROOT)))
         self.assertEqual(stdout.getvalue(), 'Q# lints clean\n')
 
     def test_lint_failures_and_missing_node_stop_the_check(self) -> None:
@@ -619,36 +629,35 @@ class LanguageServiceTests(unittest.TestCase):
             failed = subprocess.CompletedProcess((), 1, stdout=stdout, stderr=stderr)
             with (
                 self.subTest(message=message),
-                patch.object(qs.shutil, 'which', return_value='/bin/node'),
-                patch.object(qs.subprocess, 'run', return_value=failed),
+                patch.object(qsharp_lint.shutil, 'which', return_value='/bin/node'),
+                patch.object(qsharp_lint.subprocess, 'run', return_value=failed),
                 self.assertRaisesRegex(SystemExit, message),
             ):
-                qs.run_language_service_lints()
+                qsharp_lint.run_language_service_lints(REPO_ROOT)
         with (
-            patch.object(qs.shutil, 'which', return_value=None),
+            patch.object(qsharp_lint.shutil, 'which', return_value=None),
             self.assertRaisesRegex(SystemExit, 'Node is required'),
         ):
-            qs.run_language_service_lints()
+            qsharp_lint.run_language_service_lints(REPO_ROOT)
 
 
 class MainTests(unittest.TestCase):
     """Check the entry point's order of gates with fake QDK modules."""
 
-    def run_main(self, qdk: qs.QdkModules) -> str:
-        """Run `main` without arguments and return its output."""
+    def run_main(self, qdk: qsharp_runner.QdkModules) -> str:
+        """Run `run_qsharp` and return its output."""
         with (
-            patch.object(sys, 'argv', ['check_qsharp.py']),
-            patch.object(qs, 'verify_language_package', return_value='1.0.0'),
-            patch.object(qs, 'run_language_service_lints'),
-            patch.object(qs, 'load_qdk', return_value=qdk),
+            patch.object(qsharp_runner, 'verify_language_package', return_value='1.0.0'),
+            patch.object(qsharp_runner, 'run_language_service_lints'),
+            patch.object(qsharp_runner, 'load_qdk', return_value=qdk),
             contextlib.redirect_stdout(io.StringIO()) as stdout,
         ):
-            qs.main()
+            qsharp_runner.run_qsharp(REPO_ROOT)
         return stdout.getvalue()
 
     def test_main_runs_every_gate(self) -> None:
         """Base QIR, the `@Test()` suite, guards and coverage run, all under Base."""
-        summary = qs.CoverageSummary(1, 1, 1, 1, (), ())
+        summary = qsharp_coverage.CoverageSummary(1, 1, 1, 1, (), ())
         profiles: list[tuple[str, object]] = []
         context = FakeContext(namespace(), fail_every_guard)
         runs: list[object] = []
@@ -662,27 +671,33 @@ class MainTests(unittest.TestCase):
             print('3 passed')
 
         with (
-            patch.object(qs, 'run_coverage_gate', return_value={'src/a.qs': summary}) as gate,
-            patch.object(qs, 'write_and_enforce_coverage') as enforce,
+            patch.object(
+                qsharp_runner, 'run_coverage_gate', return_value={'src/a.qs': summary}
+            ) as gate,
+            patch.object(qsharp_runner, 'write_and_enforce_coverage') as enforce,
         ):
             output = self.run_main(modules(factory, run_tests))
         self.assertIn('3 passed', output)
         self.assertEqual(runs, [context])
         self.assertEqual({profile for _, profile in profiles}, {'base'})
         self.assertEqual(profiles[0], ('quantum', 'base'))
-        self.assertEqual(context.compiled, list(qs.QIR_WIDTHS))
+        self.assertEqual(context.compiled, list(qsharp_runner.QIR_WIDTHS))
         gate.assert_called_once()
-        enforce.assert_called_once_with({'src/a.qs': summary})
+        enforce.assert_called_once_with(
+            {'src/a.qs': summary},
+            coverage_out=REPO_ROOT / 'coverage' / 'qsharp' / 'coverage.json',
+        )
 
     def test_main_stops_on_lint_errors(self) -> None:
         """Lint errors stop the check before QDK loads."""
         with (
-            patch.object(qs, 'lint_qsharp_sources', return_value=['a.qs:1: deprecatedSet']),
-            patch.object(qs, 'load_qdk') as load,
-            patch.object(sys, 'argv', ['check_qsharp.py']),
+            patch.object(
+                qsharp_runner, 'lint_qsharp_sources', return_value=['a.qs:1: deprecatedSet']
+            ),
+            patch.object(qsharp_runner, 'load_qdk') as load,
             self.assertRaisesRegex(SystemExit, 'deprecatedSet'),
         ):
-            qs.main()
+            qsharp_runner.run_qsharp(REPO_ROOT)
         load.assert_not_called()
 
     def test_main_rejects_compiler_warnings(self) -> None:
@@ -692,7 +707,7 @@ class MainTests(unittest.TestCase):
             warnings.warn('unused variable', UserWarning, stacklevel=1)
             return FakeContext(namespace(), fail_every_guard)
 
-        with self.assertRaisesRegex(SystemExit, 'warning\\(s\\): unused variable'):
+        with self.assertRaisesRegex(SystemExit, r'warning\(s\): unused variable'):
             self.run_main(modules(warning_factory))
 
     def test_main_requires_enough_tests(self) -> None:
@@ -718,23 +733,21 @@ class MainTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {'QDK_PYTHON_TELEMETRY': 'on'}),
-            patch.object(qs.importlib, 'import_module', import_module),
+            patch.object(qsharp_runner.importlib, 'import_module', import_module),
         ):
-            loaded = qs.load_qdk()
+            loaded = qsharp_runner.load_qdk()
         self.assertEqual([value for _, value in seen], ['none'] * 3)
         self.assertEqual(loaded.target_base, 'base')
         self.assertIs(loaded.qsharp_error, QSharpError)
 
-    def test_cli_rejects_arguments_before_loading_qdk(self) -> None:
-        """Unknown arguments exit before any check runs."""
-        result = subprocess.run(  # noqa: S603 - Fixed repository script and argument.
-            (sys.executable, str(SCRIPT), '--unknown'),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(result.returncode, 2)
-        self.assertIn('unrecognized arguments', result.stderr)
+    def test_qsharp_command_delegates_to_run_qsharp(self) -> None:
+        """`qsharp_command` delegates to `run_qsharp(repo_root())`."""
+        with (
+            patch.object(qsharp_runner, 'repo_root', return_value=REPO_ROOT),
+            patch.object(qsharp_runner, 'run_qsharp') as run_mock,
+        ):
+            qsharp_runner.qsharp_command()
+        run_mock.assert_called_once_with(REPO_ROOT)
 
 
 if __name__ == '__main__':

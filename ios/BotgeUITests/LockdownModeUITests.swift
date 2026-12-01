@@ -17,7 +17,7 @@ final class LockdownModeUITests: XCTestCase {
     )
     XCTAssertTrue(
       UserDefaults.standard.bool(forKey: "LDMGlobalEnabled"),
-      "Turn Lockdown Mode on, or run npm run test:ios:lockdown to prepare the simulator."
+      "Turn Lockdown Mode on, or run .venv/bin/botge-dev ios lockdown to prepare the simulator."
     )
   }
 }

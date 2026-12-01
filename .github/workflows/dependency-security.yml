@@ -78,6 +78,11 @@ jobs:
           export RUSTUP_TOOLCHAIN="$toolchain"
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
           cargo install cargo-audit --locked --version 0.23.0 --root "$RUNNER_TEMP/botge-audit-tools"
+      - name: Set up Python for Cargo audit
+        if: matrix.ecosystem == 'cargo'
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
       - name: Audit Cargo lockfile
         if: matrix.ecosystem == 'cargo'
         shell: bash
@@ -89,7 +94,7 @@ jobs:
           # Exit 1 can mean findings; other statuses indicate a failed audit.
           if [ "$status" -gt 1 ]; then exit "$status"; fi
           # The native critical threshold retains unscored advisories. Report them without blocking.
-          python3 scripts/ci/check_cargo_audit.py "$report"
+          .venv/bin/botge-dev ci cargo-audit "$report"
       - name: Set up Python and uv
         if: matrix.ecosystem == 'python'
         uses: $/.github/actions/python-setup

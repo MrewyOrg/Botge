@@ -1,0 +1,28 @@
+"""`botge-dev proofs` subcommand group."""
+
+import cyclopts
+
+app = cyclopts.App(
+    name='proofs',
+    help='Formal verification checks (Lean, SymPy/Z3, certificates, TeX).',
+)
+app.command(
+    'botge_dev.proofs.core:core_command',
+    name='core',
+    help='Run core `botge-app` Lean proofs and Rust conformance traces.',
+)
+app.command(
+    'botge_dev.proofs.quantum:quantum_command',
+    name='quantum',
+    help='Run quantum emote proof checks (`lean`, `symbolic`, `rust`, `tex`).',
+)
+app.command(
+    'botge_dev.proofs.chemistry:chemistry_command',
+    name='chemistry',
+    help='Run organic chemistry proof checks (`lean`, `symbolic`, `certificate`, `rust`, `tex`).',
+)
+app.command(
+    'botge_dev.proofs.common:scan_lean_command',
+    name='scan-lean',
+    help='Run the static Lean hygiene scan on the given files without invoking Lake.',
+)

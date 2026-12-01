@@ -3,7 +3,7 @@
 Reviewed 2026-11-14. This index records how Botge applies the upstream guides that Ruff and Pyright
 encode; the [audit and exceptions](AUDIT.md) describe Botge's application. Full snapshots are
 ignored; source URLs, revisions and SHA-256 hashes are tracked in the [manifest](../sources.json).
-From the repository root, run `python3 .agents/scripts/cache_references.py` if needed, or add
+From the repository root, run `.venv/bin/botge-dev agent cache-references` if needed, or add
 `--check` for offline verification. Builds and CI never fetch reference snapshots. Refresh manually
 after reviewing upstream changes.
 

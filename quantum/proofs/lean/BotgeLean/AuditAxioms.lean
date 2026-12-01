@@ -21,7 +21,7 @@ definitions, opaques, and theorems alike. The audit fails unless
 * every theorem, proposition, lemma, corollary, remark, and definition label of
   `quantum/docs/botge-quantum.tex` maps to at least one existing owned theorem in `texLabels`.
 
-`scripts/quantum/verify_tex_constants.py` parses `texLabels` to check that the `.tex` and this
+`scripts/botge_dev/proofs/quantum_tex.py` parses `texLabels` to check that the `.tex` and this
 table stay in sync. Running this executable avoids `#print axioms`, which the hash-command linter
 rejects.
 -/

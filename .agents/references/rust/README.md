@@ -23,7 +23,7 @@ Guidelines and Rust documentation use MIT/Apache-2.0. Rust Design Patterns uses 
 
 ## Reference cache
 
-From the repository root, run `python3 .agents/scripts/cache_references.py` to populate the ignored
+From the repository root, run `.venv/bin/botge-dev agent cache-references` to populate the ignored
 cache or add `--check` to verify it offline. Refresh snapshots manually after reviewing upstream
 changes and update the manifest when adopting a new version. Builds and CI never fetch snapshots.
 

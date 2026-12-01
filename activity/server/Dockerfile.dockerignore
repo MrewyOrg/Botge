@@ -19,7 +19,6 @@
 !activity/server/internal/**/*.go
 !assets/botge-emoji.png
 !assets/botge-icon.png
-!scripts/activity/stage-activity-server.sh
 **/.env*
 **/*_test.go
 **/testdata/

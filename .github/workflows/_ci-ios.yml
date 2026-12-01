@@ -26,11 +26,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Set up iOS tools
         uses: $/.github/actions/ios-setup
 
       - name: Check Swift formatting and lints
-        run: sh scripts/ios/check-ios.sh lint
+        run: .venv/bin/botge-dev ios lint
 
       - name: Analyze, test and enforce coverage from one instrumented build
-        run: sh scripts/ios/check-ios.sh ci
+        run: .venv/bin/botge-dev ios ci

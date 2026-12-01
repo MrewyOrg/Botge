@@ -27,14 +27,15 @@ jobs:
       chemistry: ${{ steps.changes.outputs.release-chemistry }}
       candidates: ${{ steps.candidates.outputs.matrix }}
     steps:
-      - name: Sparse-checkout CI path filters and candidate matrix helper
+      - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: |
-            .github/ci-filters.yml
-            scripts/ci/candidate_matrix.py
-          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
 
       - name: Classify changed release paths
         uses: dorny/paths-filter@v4.0.3
@@ -51,7 +52,7 @@ jobs:
           BUILD_QUANTUM: ${{ steps.changes.outputs.release-quantum }}
           BUILD_CHEMISTRY: ${{ steps.changes.outputs.release-chemistry }}
         run: |
-          python3 scripts/ci/candidate_matrix.py \
+          .venv/bin/botge-dev ci matrix \
             --bot "$BUILD_BOT" \
             --activity "$BUILD_ACTIVITY" \
             --quantum "$BUILD_QUANTUM" \

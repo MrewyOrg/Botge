@@ -40,8 +40,8 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 - [tests/README.md](tests/README.md) owns check commands, coverage gates, and prerequisites. Run
   targeted tests for changed code; run whole suites/coverage gates only when asked (CI runs them).
   Report failures and skipped checks.
-- Python helpers follow [scripts/README.md](scripts/README.md); run
-  `.venv/bin/python scripts/setup/doctor.py` after environment changes.
+- Python helpers follow [scripts/README.md](scripts/README.md); run `.venv/bin/botge-dev doctor`
+  after environment changes.
 - Local CodeQL runs fall back to VS Code's extension CLI (`~/Library/Application`
   `Support/Code/User/globalStorage/github.vscode-codeql/distribution*/codeql/codeql` on macOS) when
   `codeql` is not on `PATH`; see
@@ -82,11 +82,13 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 - `activity/`: browser UI ([guide](activity/README.md)); root Vitest runs Activity and tooling
   tests. `activity/server/`: signed Go Activity origin ([rules](activity/server/AGENTS.md)).
 - `quantum/` & `quantum/proofs/`: Q# circuit, CPU-only FastAPI sidecar, Lean
-  4/SymPy+Z3/`botge-quantum-certificate` proofs, and `scripts/quantum/` verifiers
-  ([guide](quantum/README.md), [rules](quantum/AGENTS.md), [spec](quantum/docs/botge-quantum.tex)).
+  4/SymPy+Z3/`botge-quantum-certificate` proofs, and `botge-dev proofs quantum` /
+  `botge-dev quantum` verifiers ([guide](quantum/README.md), [rules](quantum/AGENTS.md),
+  [spec](quantum/docs/botge-quantum.tex)).
 - `chemistry/` & `chemistry/proofs/`: CPU-only RDKit organic chemistry sidecar, Lean
-  4/SymPy+Z3/RDKit proofs, and `scripts/chemistry/` verifiers ([guide](chemistry/README.md),
+  4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` verifiers ([guide](chemistry/README.md),
   [spec](chemistry/docs/botge-chemistry.tex)).
-- `scripts/` & `.agents/scripts/`: Python/shell helpers ([guide](scripts/README.md)).
+- `scripts/botge_dev/`: Python CLI package (`botge-dev`) for CI, quality, proofs, Rust, iOS,
+  Activity, ops, and agent helpers ([guide](scripts/README.md)).
 - `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`): see
   [botge_control/README.md](botge_control/README.md) before changing deployment tooling.

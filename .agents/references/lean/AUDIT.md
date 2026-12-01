@@ -2,7 +2,7 @@
 
 Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md). Scope:
 [`quantum/proofs/lean`](../../../quantum/proofs/lean) (`lakefile.toml`, `BotgeLean/*.lean`,
-`audit_axioms`), [`check_proofs.py`](../../../scripts/quantum/check_proofs.py),
+`audit_axioms`), [`proofs/quantum.py`](../../../scripts/botge_dev/proofs/quantum.py),
 [`.editorconfig`](../../../.editorconfig) and the Lean settings in
 [`.vscode/settings.json`](../../../.vscode/settings.json).
 
@@ -48,9 +48,9 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
   label theorem ownership (`isOwned`).
 - **Formatting** ([style](../cache/lean-community-style.md),
   [TextBased](../cache/lean-mathlib-linter-TextBased.lean)): Lean has no maintained formatter.
-  `.editorconfig` `[*.lean]` sets two-space indentation and 100 columns. `check_proofs.py` repeats
-  Mathlib's text checks (LF only, no trailing whitespace or tabs, at most 100 columns), because
-  `lake exe lint-style` is internal to Mathlib.
+  `.editorconfig` `[*.lean]` sets two-space indentation and 100 columns. `botge-dev proofs quantum`
+  repeats Mathlib's text checks (LF only, no trailing whitespace or tabs, at most 100 columns),
+  because `lake exe lint-style` is internal to Mathlib.
 - **VS Code** ([`package.json`](../cache/lean-vscode-package.json)): the `lean4.*` keys in
   `.vscode/settings.json` exist in the pinned schema (the schema has no telemetry or update
   setting). `[lean4]` disables format-on-save and format-on-paste, sets a ruler at 100, two-space
@@ -97,9 +97,10 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
      `tests/lean_identities.rs` checks the simulator against the Lean-proved complement invariance,
      uniform bits, `eq:bitwise-corr` and `eq:intra-corr` in all 414 configurations. The other
      decimals printed in the `.tex` are proved to round to their printed digits by mpmath interval
-     arithmetic in `verify_tex_constants.py`.
+     arithmetic in `scripts/botge_dev/proofs/quantum_tex.py`.
    - Lean proves the printed inequalities `0.6696 < D_M(t) < 0.9460` (`thm_3_1_constants`) and
-     `(3/4)^256 < 1.04 × 10⁻³²`; the remaining decimals are checked by `verify_tex_constants.py`.
+     `(3/4)^256 < 1.04 × 10⁻³²`; the remaining decimals are checked by
+     `scripts/botge_dev/proofs/quantum_tex.py`.
 7. **Renames:** the scratch definitions `psi2x2_circuit` and `psi2x2_closed` became
    `psiTwoByTwoCircuit` and `psiTwoByTwoClosed`. The scratch template's `Basic.lean` and README were
    dropped. The dedicated scratch circuit `psiTwoByTwoCircuit` (with `rxMatTwo` and `kronTwo`) was
@@ -146,6 +147,6 @@ gate tally itself or the `exp(iπ/8 X)` and `H Rz(-π/4) H` forms.
 
 ## Verification
 
-- `python3 .agents/scripts/cache_references.py --check`
+- `.venv/bin/botge-dev agent cache-references --check`
 - `cd quantum/proofs/lean && lake build && lake lint && lake exe audit_axioms`
-- `.venv/bin/python scripts/quantum/check_proofs.py`
+- `.venv/bin/botge-dev proofs quantum`

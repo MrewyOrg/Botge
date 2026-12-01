@@ -4,7 +4,7 @@ Reviewed 2026-11-20. This index records how Botge applies the upstream guides th
 SwiftLint encode; the [audit](AUDIT.md) maps each rule to the check that enforces it. Full snapshots
 are ignored; source URLs, revisions and SHA-256 hashes are tracked in the
 [manifest](../sources.json). From the repository root, run
-`python3 .agents/scripts/cache_references.py` if needed, or add `--check` for offline verification.
+`.venv/bin/botge-dev agent cache-references` if needed, or add `--check` for offline verification.
 Builds and CI never fetch reference snapshots. Refresh manually after reviewing upstream changes.
 
 ## Sources
@@ -44,7 +44,7 @@ Measure such changes on an iPhone with Lockdown Mode on.
   checked, every declaration is documented. Test functions are exempt, as in Rust.
 - **Parameter and Returns tags.** Following Google, functions document parameters and results with
   `- Parameter(s):` and `- Returns:` unless the comment names the parameter in backticks or the
-  summary starts with "Returns" or "Whether". `scripts/ios/check_swift_docs.py` enforces this.
+  summary starts with "Returns" or "Whether". `.venv/bin/botge-dev ios swift-docs` enforces this.
 - **`random()` factories.** `PKCE.random()` and `GameRoomCode.random()` follow the standard
   library's `random(in:)` naming rather than the `make` prefix; other factories start with `make`.
 - **One type per file.** SwiftLint's `one_declaration_per_file` applies; small private helpers move
@@ -71,10 +71,10 @@ SwiftFormat writes them, except `@Parameter`, which SwiftFormat puts on its own 
 `opening_brace` accepts SwiftFormat's brace after a wrapped signature; `trailing_comma` forbids
 trailing commas; test targets disable `missing_docs`.
 
-Analyzer rules run with `npm run check:ios:analyze` (and in CI). `unused_import` is left off: with
-`MemberImportVisibility` it reports imports the compiler needs (such as `WidgetKit` for `@main` and
-`Foundation` for `URL` members) and its autofix breaks the build. `unused_declaration` cannot see
-the App Intents runtime, so each intent's `description` carries a commented
+Analyzer rules run with `.venv/bin/botge-dev ios analyze` (and in CI). `unused_import` is left off:
+with `MemberImportVisibility` it reports imports the compiler needs (such as `WidgetKit` for `@main`
+and `Foundation` for `URL` members) and its autofix breaks the build. `unused_declaration` cannot
+see the App Intents runtime, so each intent's `description` carries a commented
 `swiftlint:disable:next`. `legacy_objc_type` has one commented `swiftlint:disable:next` where
 `CAKeyframeAnimation.keyTimes` only accepts `NSNumber`.
 

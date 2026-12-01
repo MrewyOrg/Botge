@@ -47,10 +47,9 @@ npm run typecheck -w activity
 npm run check:markup -w activity
 ```
 
-Vite serves the local preview on its printed localhost URL and builds to `activity/dist/`. The
-[production staging script](../scripts/activity/stage-activity-server.sh) enables the catalog,
-discovery, additions, settings, and game. HTML validation checks the source and built page, and Vite
-compiles SCSS during the build.
+Vite serves the local preview on its printed localhost URL and builds to `activity/dist/`.
+`.venv/bin/botge-dev activity stage` enables the catalog, discovery, additions, settings, and game.
+HTML validation checks the source and built page, and Vite compiles SCSS during the build.
 
 The browser build targets Chromium 126, Firefox 133, Safari 18.4, and iOS WebKit 18.4. These are
 minimum browser engine versions. For Discord desktop, check the bundled Chromium version. For

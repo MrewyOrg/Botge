@@ -1,0 +1,168 @@
+"""Tests for `botge_dev.rust` checks, coverage gate, and FFmpeg installer."""
+
+import hashlib
+import io
+import json
+import tarfile
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from botge_dev.core.process import CommandResult
+from botge_dev.rust import checks, coverage, ffmpeg
+
+
+def test_rust_coverage_gate() -> None:
+    """Enforce 95% per-file lines/branches/functions/regions and non-empty branches."""
+    passing = {
+        'data': [
+            {
+                'totals': {'branches': {'count': 10}},
+                'files': [
+                    {
+                        'filename': 'crates/botge/src/lib.rs',
+                        'summary': {
+                            'lines': {'count': 10, 'percent': 100.0},
+                            'branches': {'count': 10, 'percent': 95.0},
+                            'functions': {'count': 2, 'percent': 100.0},
+                            'regions': {'count': 5, 'percent': 96.0},
+                            'instantiations': {'count': 1, 'percent': 0.0},
+                        },
+                    }
+                ],
+            }
+        ]
+    }
+    assert coverage.check_rust_coverage(passing) == []
+    coverage.verify_rust_coverage_json(json.dumps(passing))
+
+    failing = {
+        'data': [
+            {
+                'totals': {'branches': {'count': 10}},
+                'files': [
+                    {
+                        'filename': 'crates/botge/src/main.rs',
+                        'summary': {
+                            'lines': {'count': 10, 'percent': 90.0},
+                            'branches': {'count': 0, 'percent': 0.0},
+                        },
+                    }
+                ],
+            }
+        ]
+    }
+    assert coverage.check_rust_coverage(failing) == ['crates/botge/src/main.rs lines: 90.0%']
+    with pytest.raises(SystemExit, match=r'main\.rs lines: 90\.0%'):
+        coverage.verify_rust_coverage_json(json.dumps(failing))
+
+    bad_types: list[object] = [
+        [],
+        {'data': ['bad']},
+        {'data': [{}]},
+        {'data': [{'totals': {'branches': {'count': 1}}, 'files': 'bad'}]},
+    ]
+    for bad_type in bad_types:
+        with pytest.raises(TypeError):
+            coverage.check_rust_coverage(bad_type)
+
+    bad_files: list[object] = [
+        {'data': [{'totals': {'branches': {'count': 1}}, 'files': ['bad']}]},
+        {'data': [{'totals': {'branches': {'count': 1}}, 'files': [{'filename': 'a.rs'}]}]},
+    ]
+    for bad in bad_files:
+        with pytest.raises(TypeError):
+            coverage.check_rust_coverage(bad)
+
+    bad_values: list[object] = [
+        {'data': []},
+        {'data': [{'totals': {'branches': {'count': 0}}, 'files': []}]},
+        {'data': [{'totals': {'branches': {}}, 'files': []}]},
+        {'data': [{'totals': {'branches': {'count': True}}, 'files': []}]},
+    ]
+    for bad_val in bad_values:
+        with pytest.raises(ValueError, match=r'.+'):
+            coverage.check_rust_coverage(bad_val)
+
+    with pytest.raises(SystemExit):
+        coverage.verify_rust_coverage_json('{not json')
+
+
+def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise `static`, `dependencies`, `coverage`, `miri`, and `bench` commands."""
+    cov_json = json.dumps(
+        {
+            'data': [
+                {
+                    'totals': {'branches': {'count': 4}},
+                    'files': [
+                        {
+                            'filename': 'a.rs',
+                            'summary': {'lines': {'count': 4, 'percent': 100.0}},
+                        }
+                    ],
+                }
+            ]
+        }
+    )
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        if 'active-toolchain' in cmd:
+            return CommandResult(0, 'nightly-2026-11-23-aarch64 (default)', '')
+        if 'report' in cmd:
+            return CommandResult(0, cov_json, '')
+        return CommandResult(0, '', '')
+
+    def _which(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', side_effect=fake_run) as run_mock,
+    ):
+        checks.static_command()
+        checks.dependencies_command()
+        monkeypatch.setenv('CARGO_LLVM_COV_TARGET_DIR', '')
+        checks.coverage_command('--lib')
+        monkeypatch.setenv('CARGO_LLVM_COV_TARGET_DIR', 'target/custom-cov')
+        checks.coverage_command('--lib')
+        checks.miri_command()
+        checks.bench_command('stack')
+    assert run_mock.call_count >= 14
+
+
+def test_install_test_ffmpeg(tmp_path: Path) -> None:
+    """Verify checksum validation, tar extraction, and platform guards."""
+    with pytest.raises(SystemExit, match='Linux AMD64 and ARM64'):
+        ffmpeg.install_test_ffmpeg(tmp_path, system='Darwin', machine='arm64')
+
+    plat, expected_sha = ffmpeg.PINNED_BUILDS[('Linux', 'x86_64')]
+    build = f'ffmpeg-n9.0.2-62-gac1c6e003f-{plat}-lgpl-9.0'
+    tar_buf = io.BytesIO()
+    with tarfile.open(fileobj=tar_buf, mode='w:xz') as tar:
+        for name in ('ffmpeg', 'ffprobe'):
+            data = f'#!/bin/sh\necho {name}\n'.encode()
+            info = tarfile.TarInfo(f'{build}/bin/{name}')
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    archive_bytes = tar_buf.getvalue()
+    actual_sha = hashlib.sha256(archive_bytes).hexdigest()
+
+    dest = tmp_path / 'bin'
+    with (
+        patch.object(ffmpeg, 'PINNED_BUILDS', {('Linux', 'x86_64'): (plat, actual_sha)}),
+        patch.object(ffmpeg.platform, 'system', return_value='Linux'),
+        patch.object(ffmpeg.platform, 'machine', return_value='x86_64'),
+        patch.object(ffmpeg, 'urlopen', return_value=io.BytesIO(archive_bytes)),
+    ):
+        ffmpeg.install_ffmpeg_command(dest)
+    assert (dest / 'ffmpeg').is_file()
+    assert (dest / 'ffprobe').is_file()
+
+    with (
+        patch.object(ffmpeg, 'PINNED_BUILDS', {('Linux', 'x86_64'): (plat, expected_sha)}),
+        patch.object(ffmpeg, 'urlopen', return_value=io.BytesIO(archive_bytes)),
+        pytest.raises(SystemExit, match='checksum mismatch'),
+    ):
+        ffmpeg.install_test_ffmpeg(dest, system='Linux', machine='x86_64')

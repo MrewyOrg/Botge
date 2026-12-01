@@ -114,10 +114,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Install dependencies and stage the production Activity
         run: |
           npm ci --prefer-offline --no-audit
-          sh scripts/activity/stage-activity-server.sh
+          .venv/bin/botge-dev activity stage
 
       - name: Install the pinned Go linter
         run: |
@@ -133,7 +138,7 @@ jobs:
           printf '%s\n' "$RUNNER_TEMP/golangci-lint-${version}-linux-amd64" >> "$GITHUB_PATH"
 
       - name: Check the origin and enforce per-file statement coverage
-        run: sh scripts/activity/check-activity-server.sh
+        run: .venv/bin/botge-dev activity check
 
       - name: Build the production Activity origin image
         if: ${{ !inputs.qualify-activity-image-in-release }}

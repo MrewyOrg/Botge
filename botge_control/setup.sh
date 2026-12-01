@@ -61,7 +61,7 @@ for file in \
   botge_control/bin/botge_control.sh \
   botge_control/systemd/botge_control.socket \
   botge_control/systemd/botge_control@.service \
-  scripts/operations/botge-control.sh \
+  botge_control/client.sh \
   compose.yaml \
   botge.example.config.jsonc \
   .env.example \
@@ -69,7 +69,7 @@ for file in \
   # Keep installed command paths and preserve local control configuration.
   destination="${BOTGE_DOWNLOAD_DIR}/${file%.sh}"
   mode=644
-  if [[ "${file}" == scripts/operations/botge-control.sh ]]; then
+  if [[ "${file}" == botge_control/client.sh ]]; then
     destination="${BOTGE_DOWNLOAD_DIR}/scripts/botge-control"
     mode=755
   fi

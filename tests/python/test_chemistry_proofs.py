@@ -1,20 +1,19 @@
-"""Exercise the chemistry proof scripts without Lean, Cargo, or sidecar HTTP calls."""
+"""Exercise the chemistry proof modules without Lean, Cargo, or sidecar HTTP calls."""
 
 import re
-import runpy
 import subprocess
 import sys
-import tempfile
 import types
-import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import check_chemistry_proofs as chem_check
-import verify_chemistry_tex as chem_tex
+import pytest
+from botge_dev.core.paths import repo_root
+from botge_dev.proofs import chemistry as chem_check
+from botge_dev.proofs import chemistry_tex as chem_tex
+from botge_dev.proofs import common
 
-REPO = Path(__file__).resolve().parents[2]
-CHEM_SCRIPTS = REPO / 'scripts' / 'chemistry'
+REPO = repo_root()
 REAL_RUST_ATLAS = REPO / 'crates' / 'botge-chemistry' / 'src' / 'atlas.rs'
 
 _CANONICAL_SMILES: dict[str, str] = {
@@ -71,7 +70,6 @@ _RUST_MASK_NAMES: dict[str, str] = {
 
 
 def _load_real_rust_masks() -> dict[str, list[int]]:
-    """Read the 32-bit compatibility masks from the Rust atlas source."""
     text = REAL_RUST_ATLAS.read_text(encoding='utf-8')
     masks: dict[str, list[int]] = {}
     for cond, const_name in _RUST_MASK_NAMES.items():
@@ -79,9 +77,7 @@ def _load_real_rust_masks() -> dict[str, list[int]]:
             rf'const\s+{const_name}:\s*\[u32;[^\]]+\]\s*=\s*\[([^\]]+)\]',
             text,
         )
-        if match is None:
-            msg = f'Missing {const_name} in {REAL_RUST_ATLAS}'
-            raise AssertionError(msg)
+        assert match is not None
         masks[cond] = [
             int(token.replace('_', ''), 16)
             for token in re.findall(r'0x[0-9a-fA-F_]+', match.group(1))
@@ -90,7 +86,6 @@ def _load_real_rust_masks() -> dict[str, list[int]]:
 
 
 def _fake_rdkit_modules() -> dict[str, types.ModuleType]:
-    """Build lightweight stubs for RDKit-backed modules so CI without `rdkit` passes."""
     counts = {
         'diels_alder': 32,
         'fischer_esterification': 18,
@@ -173,215 +168,134 @@ def _fake_rdkit_modules() -> dict[str, types.ModuleType]:
     }
 
 
-class ChemistryProofScriptTests(unittest.TestCase):
-    """Cover `verify_chemistry_tex.py` and `check_chemistry_proofs.py` branches."""
-
-    def test_verify_tex_constants_passes_repo_spec(self) -> None:
-        """Committed `botge-chemistry.tex` passes scope, Lean label, and matrix checks."""
-        with patch.dict(sys.modules, _fake_rdkit_modules()):
-            chem_tex.main()
-            runpy.run_path(str(CHEM_SCRIPTS / 'verify_chemistry_tex.py'), run_name='__main__')
-
-    def test_verify_tex_constants_rejects_broken_inputs(self) -> None:
-        """Forbidden tokens, missing labels, and mismatched counts exit cleanly."""
-        with self.assertRaises(SystemExit):
-            chem_tex.require(condition=False, message='bad')
-        with self.assertRaisesRegex(SystemExit, 'Missing tab:reactions'):
-            chem_tex.parse_table_rows('no table here')
-        with self.assertRaisesRegex(SystemExit, 'Missing tab:substrates'):
-            chem_tex.check_substrate_table('no substrate table')
-
-        tex = chem_tex.TEX_PATH.read_text(encoding='utf-8')
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(sys.modules, _fake_rdkit_modules()):
-            bad_tex = Path(tmp) / 'bad.tex'
-            bad_tex.write_text('RDKit leaked here.\n', encoding='utf-8')
-            with (
-                patch.object(chem_tex, 'TEX_PATH', bad_tex),
-                self.assertRaisesRegex(SystemExit, 'Forbidden implementation token'),
-            ):
-                chem_tex.main()
-
-            bad_tex.write_text(tex + '\n\\label{thm:unmapped}\n', encoding='utf-8')
-            with (
-                patch.object(chem_tex, 'TEX_PATH', bad_tex),
-                self.assertRaisesRegex(SystemExit, 'Unmapped .tex labels'),
-            ):
-                chem_tex.main()
-
-            bad_tex.write_text(
-                tex.replace('Total reactive & & 166', 'Total reactive & & 999'),
-                encoding='utf-8',
-            )
-            with (
-                patch.object(chem_tex, 'TEX_PATH', bad_tex),
-                self.assertRaisesRegex(SystemExit, 'Total reactive row mismatch'),
-            ):
-                chem_tex.main()
-
-            bad_tex.write_text(
-                tex.replace('valid PNG of at most', 'valid PNG of'),
-                encoding='utf-8',
-            )
-            with (
-                patch.object(chem_tex, 'TEX_PATH', bad_tex),
-                self.assertRaisesRegex(SystemExit, 'Printed max PNG byte bound'),
-            ):
-                chem_tex.main()
-
-            bad_tex.write_text(tex.replace('10{,}000', '1{,}000'), encoding='utf-8')
-            with (
-                patch.object(chem_tex, 'TEX_PATH', bad_tex),
-                self.assertRaisesRegex(SystemExit, 'exceeds printed bound'),
-            ):
-                chem_tex.main()
-
-            bad_tex.write_text(
-                tex.replace(r'\smiles{C=CC(=C)C}', r'\smiles{CC(=C)C=C}'),
-                encoding='utf-8',
-            )
-            with (
-                patch.object(chem_tex, 'TEX_PATH', bad_tex),
-                self.assertRaisesRegex(SystemExit, 'does not match canonical'),
-            ):
-                chem_tex.main()
-
-            bad_tex.write_text(tex.replace('Diels--Alder', 'DielsXAlder'), encoding='utf-8')
-            with (
-                patch.object(chem_tex, 'TEX_PATH', bad_tex),
-                self.assertRaisesRegex(SystemExit, 'Missing or duplicate Table 1 row'),
-            ):
-                chem_tex.main()
-
-    def test_rust_atlas_sync_missing_and_mismatched(self) -> None:
-        """Rust/Python atlas cross-check handles missing file and catches drift."""
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(sys.modules, _fake_rdkit_modules()):
-            missing = Path(tmp) / 'missing.rs'
-            with patch.object(chem_tex, 'RUST_ATLAS_PATH', missing):
-                chem_tex.check_rust_python_atlas_sync()
-
-            bad_rust = Path(tmp) / 'atlas.rs'
-            bad_rust.write_text(
-                'SubstrateInfo { name: "wrong", group: "wrong" }',
-                encoding='utf-8',
-            )
-            with (
-                patch.object(chem_tex, 'RUST_ATLAS_PATH', bad_rust),
-                self.assertRaisesRegex(SystemExit, 'Rust/Python atlas mismatch'),
-            ):
-                chem_tex.check_rust_python_atlas_sync()
-
-            real_rust = chem_tex.RUST_ATLAS_PATH.read_text(encoding='utf-8')
-            bad_mask = bad_rust
-            bad_mask.write_text(
-                real_rust.replace('0x0000_00f0', '0x0000_0000', 1),
-                encoding='utf-8',
-            )
-            with (
-                patch.object(chem_tex, 'RUST_ATLAS_PATH', bad_mask),
-                self.assertRaisesRegex(SystemExit, 'compatibility mask mismatch'),
-            ):
-                chem_tex.check_rust_python_atlas_sync()
-
-            missing_mask = bad_rust
-            missing_mask.write_text(
-                real_rust.replace('const COMPAT_HEAT:', 'const OTHER_HEAT:', 1),
-                encoding='utf-8',
-            )
-            with (
-                patch.object(chem_tex, 'RUST_ATLAS_PATH', missing_mask),
-                self.assertRaisesRegex(SystemExit, 'Missing Rust compatibility mask'),
-            ):
-                chem_tex.check_rust_python_atlas_sync()
-
-    def test_scan_lean_comments_and_hygiene_violations(self) -> None:
-        """Comment blanker preserves strings/newlines and scanner reports all violations."""
-        raw = 'def x := "-- sorry" /- nested /- sorry -/ -/\n-- sorry\naxiom bad : Prop\n'
-        blanked = chem_check.blank_lean_comments(raw)
-        self.assertIn('"-- sorry"', blanked)
-        self.assertIn('axiom bad', blanked)
-        self.assertEqual(raw.count('\n'), blanked.count('\n'))
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            clean = root / 'Clean.lean'
-            clean.write_text('def ok : Nat := 1\n', encoding='utf-8')
-            self.assertEqual(chem_check.scan_lean([clean], root=root), [])
-
-            dirty = root / 'Dirty.lean'
-            dirty.write_bytes(b'def a := 1  \r\n\tsorry\n' + b'x' * 101 + b'\n')
-            errors = chem_check.scan_lean([dirty], root=root)
-            joined = '\n'.join(errors)
-            self.assertIn('CRLF line endings', joined)
-            self.assertIn('trailing whitespace', joined)
-            self.assertIn('tab character', joined)
-            self.assertIn('line longer than', joined)
-            self.assertIn('`sorry`', joined)
-
-    def test_check_proofs_cli_and_stages(self) -> None:
-        """Stage runners, tool lookup, and CLI `--scan-lean` / `--only` work cleanly."""
-        with (
-            patch.object(chem_check.shutil, 'which', return_value=None),
-            self.assertRaises(SystemExit),
-        ):
-            chem_check.tool('missing-bin', 'install it')
-
-        ok = subprocess.CompletedProcess[str](['cmd'], 0)
-        fail = subprocess.CompletedProcess[str](['cmd'], 2)
-        with (
-            patch.object(chem_check.shutil, 'which', return_value='/usr/bin/fake'),
-            patch.object(chem_check.subprocess, 'run', return_value=ok),
-        ):
-            chem_check.check_lean()
-            chem_check.check_symbolic()
-            chem_check.check_certificate()
-            chem_check.check_rust()
-            chem_check.check_tex()
-
-        with (
-            patch.object(chem_check.subprocess, 'run', return_value=fail),
-            self.assertRaisesRegex(SystemExit, 'failed with status 2'),
-        ):
-            chem_check.run(['fake'], REPO)
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            lean_file = root / 'Good.lean'
-            lean_file.write_text('def ok : Nat := 0\n', encoding='utf-8')
-            with (
-                patch.object(chem_check, 'REPO_ROOT', root),
-                patch.object(
-                    sys,
-                    'argv',
-                    ['check_chemistry_proofs.py', '--scan-lean', str(lean_file)],
-                ),
-            ):
-                chem_check.main()
-
-            bad_file = root / 'Bad.lean'
-            bad_file.write_text('theorem x : False := by admit\n', encoding='utf-8')
-            with (
-                patch.object(chem_check, 'REPO_ROOT', root),
-                patch.object(
-                    sys,
-                    'argv',
-                    ['check_chemistry_proofs.py', '--scan-lean', str(bad_file)],
-                ),
-                self.assertRaises(SystemExit),
-            ):
-                chem_check.main()
-
-        with (
-            patch.object(chem_check, 'scan_lean', return_value=['bad lean']),
-            self.assertRaisesRegex(SystemExit, 'bad lean'),
-        ):
-            chem_check.check_lean()
-
-        with (
-            patch.dict(chem_check.CHECKS, {'symbolic': lambda: None}),
-            patch.object(sys, 'argv', ['check_chemistry_proofs.py', '--only', 'symbolic']),
-        ):
-            chem_check.main()
+def _seed_chem_tree(root: Path, tex_content: str, rust_content: str | None = None) -> None:
+    tex_path = root / 'chemistry' / 'docs' / 'botge-chemistry.tex'
+    tex_path.parent.mkdir(parents=True, exist_ok=True)
+    tex_path.write_text(tex_content, encoding='utf-8')
+    audit_path = root / 'chemistry' / 'proofs' / 'lean' / 'BotgeChemLean' / 'AuditAxioms.lean'
+    audit_path.parent.mkdir(parents=True, exist_ok=True)
+    real_audit = REPO / 'chemistry' / 'proofs' / 'lean' / 'BotgeChemLean' / 'AuditAxioms.lean'
+    audit_path.write_text(real_audit.read_text(encoding='utf-8'), encoding='utf-8')
+    if rust_content is not None:
+        rust_path = root / 'crates' / 'botge-chemistry' / 'src' / 'atlas.rs'
+        rust_path.parent.mkdir(parents=True, exist_ok=True)
+        rust_path.write_text(rust_content, encoding='utf-8')
 
 
-if __name__ == '__main__':
-    unittest.main()
+def test_verify_tex_constants_passes_repo_spec() -> None:
+    """Committed `botge-chemistry.tex` passes scope, Lean label, and matrix checks."""
+    with patch.dict(sys.modules, _fake_rdkit_modules()):
+        chem_tex.verify_chemistry_tex(REPO)
+
+
+def test_verify_tex_constants_rejects_broken_inputs(tmp_path: Path) -> None:
+    """Forbidden tokens, missing labels, and mismatched counts exit cleanly."""
+    with pytest.raises(SystemExit):
+        chem_tex.require(condition=False, message='bad')
+    with pytest.raises(SystemExit, match='Missing tab:reactions'):
+        chem_tex.parse_table_rows('no table here')
+    with pytest.raises(SystemExit, match='Missing tab:substrates'):
+        chem_tex.check_substrate_table('no substrate table', root=REPO)
+
+    tex = (REPO / 'chemistry' / 'docs' / 'botge-chemistry.tex').read_text(encoding='utf-8')
+    cases = (
+        ('RDKit leaked here.\n', 'Forbidden implementation token'),
+        (tex + '\n\\label{thm:unmapped}\n', 'Unmapped .tex labels'),
+        (tex.replace('Total reactive & & 166', 'Total reactive & & 999'), 'Total reactive row'),
+        (tex.replace('valid PNG of at most', 'valid PNG of'), 'Printed max PNG byte bound'),
+        (tex.replace('10{,}000', '1{,}000'), 'exceeds printed bound'),
+        (tex.replace(r'\smiles{C=CC(=C)C}', r'\smiles{CC(=C)C=C}'), 'does not match canonical'),
+        (tex.replace('Diels--Alder', 'DielsXAlder'), 'Missing or duplicate Table 1 row'),
+    )
+    with patch.dict(sys.modules, _fake_rdkit_modules()):
+        for bad_content, expected_msg in cases:
+            _seed_chem_tree(tmp_path, bad_content)
+            with pytest.raises(SystemExit, match=expected_msg):
+                chem_tex.verify_chemistry_tex(tmp_path)
+
+
+def test_rust_atlas_sync_missing_and_mismatched(tmp_path: Path) -> None:
+    """Rust/Python atlas cross-check handles missing file and catches drift."""
+    with patch.dict(sys.modules, _fake_rdkit_modules()):
+        chem_tex.check_rust_python_atlas_sync(root=tmp_path)
+
+        rust_path = tmp_path / 'crates' / 'botge-chemistry' / 'src' / 'atlas.rs'
+        rust_path.parent.mkdir(parents=True)
+        rust_path.write_text(
+            'SubstrateInfo { name: "wrong", group: "wrong" }',
+            encoding='utf-8',
+        )
+        with pytest.raises(SystemExit, match='Rust/Python atlas mismatch'):
+            chem_tex.check_rust_python_atlas_sync(root=tmp_path)
+
+        real_rust = REAL_RUST_ATLAS.read_text(encoding='utf-8')
+        rust_path.write_text(real_rust.replace('0x0000_00f0', '0x0000_0000', 1), encoding='utf-8')
+        with pytest.raises(SystemExit, match='compatibility mask mismatch'):
+            chem_tex.check_rust_python_atlas_sync(root=tmp_path)
+
+        rust_path.write_text(
+            real_rust.replace('const COMPAT_HEAT:', 'const OTHER_HEAT:', 1), encoding='utf-8'
+        )
+        with pytest.raises(SystemExit, match='Missing Rust compatibility mask'):
+            chem_tex.check_rust_python_atlas_sync(root=tmp_path)
+
+
+def test_scan_lean_comments_and_hygiene_violations(tmp_path: Path) -> None:
+    """Comment blanker preserves strings/newlines and scanner reports all violations."""
+    raw = 'def x := "-- sorry" /- nested /- sorry -/ -/\n-- sorry\naxiom bad : Prop\n'
+    blanked = common.blank_lean_comments(raw)
+    assert '"-- sorry"' in blanked
+    assert 'axiom bad' in blanked
+    assert raw.count('\n') == blanked.count('\n')
+
+    clean = tmp_path / 'Clean.lean'
+    clean.write_text('def ok : Nat := 1\n', encoding='utf-8')
+    assert common.scan_lean([clean], root=tmp_path) == []
+
+    dirty = tmp_path / 'Dirty.lean'
+    dirty.write_bytes(b'def a := 1  \r\n\tsorry\n' + b'x' * 101 + b'\n')
+    joined = '\n'.join(common.scan_lean([dirty], root=tmp_path))
+    assert 'CRLF line endings' in joined
+    assert 'trailing whitespace' in joined
+    assert 'tab character' in joined
+    assert 'line longer than' in joined
+    assert '`sorry`' in joined
+
+
+def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
+    """Stage runners, tool lookup, and `scan-lean` / `--only` work cleanly."""
+    ok = subprocess.CompletedProcess[str](['cmd'], 0)
+    fail_proc = subprocess.CompletedProcess[str](['cmd'], 2)
+    with (
+        patch.object(chem_check, 'require_tool', return_value='/usr/bin/fake'),
+        patch.object(common.subprocess, 'run', return_value=ok),
+        patch.object(chem_check, 'verify_chemistry_tex'),
+        patch.object(common, 'require_tool', return_value='lake'),
+    ):
+        chem_check.check_lean(REPO)
+        chem_check.check_symbolic(REPO)
+        chem_check.check_certificate(REPO)
+        chem_check.check_rust(REPO)
+        chem_check.chemistry_command(only=('symbolic',))
+
+    with (
+        patch.object(common.subprocess, 'run', return_value=fail_proc),
+        pytest.raises(SystemExit, match='failed with status 2'),
+    ):
+        common.run_proof_cmd(['fake'], REPO)
+
+    lean_file = tmp_path / 'Good.lean'
+    lean_file.write_text('def ok : Nat := 0\n', encoding='utf-8')
+    with patch.object(common, 'repo_root', return_value=tmp_path):
+        common.scan_lean_command(lean_file)
+
+    bad_file = tmp_path / 'Bad.lean'
+    bad_file.write_text('theorem x : False := by admit\n', encoding='utf-8')
+    with (
+        patch.object(common, 'repo_root', return_value=tmp_path),
+        pytest.raises(SystemExit, match='`admit`'),
+    ):
+        common.scan_lean_command(bad_file)
+
+    with pytest.raises(SystemExit, match='at least one Lean file'):
+        common.scan_lean_command()
