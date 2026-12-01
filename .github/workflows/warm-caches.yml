@@ -24,7 +24,9 @@ on:
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
-      - '.github/workflows/botgeql.yml'
+      - '.github/actions/**'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/_ci-*.yml'
       - '.github/workflows/warm-caches.yml'
   schedule:
     - cron: '23 5 * * 1'
@@ -134,58 +136,34 @@ jobs:
               ;;
           esac
 
-  # The uv key includes the runner image: BotgeQL's uv jobs run on both of these.
   python:
-    name: Python packages (${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
+    name: Python packages
+    runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-latest, ubuntu-26.04]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v7.1.0
+      # One key serves every CI job, so the superset with the QDK and chemistry extras is cached.
+      - name: Set up Python and install locked packages
+        uses: $/.github/actions/python-setup
         with:
-          python-version-file: .python-version
-
-      # One key serves every BotgeQL job, so the superset with the QDK and chemistry extras is cached.
-      - name: Set up locked Python package manager
-        uses: astral-sh/setup-uv@v10.4.0
-        with:
-          version-file: pyproject.toml
-          enable-cache: true
-          cache-dependency-glob: |
-            pyproject.toml
-            uv.lock
-            .python-version
-
-      - name: Install the locked packages
-        run: uv sync --locked --extra quantum --extra chemistry --no-python-downloads
+          extras: quantum chemistry
 
   actionlint:
     name: actionlint
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # The version and key match the Shell, Python, and workflow checks job.
-      - name: Restore actionlint
-        uses: actions/cache@v6.1.0
-        id: actionlint-cache
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
         with:
-          path: ${{ runner.temp }}/botge-linters/actionlint
-          key: actionlint-${{ runner.os }}-${{ runner.arch }}-1.7.12
+          persist-credentials: false
 
-      - name: Install actionlint
-        if: steps.actionlint-cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/botge-linters"
-          GOBIN="$RUNNER_TEMP/botge-linters" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Set up actionlint
+        uses: $/.github/actions/actionlint-setup
 
   ios-tools:
     name: iOS tools
@@ -197,35 +175,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # The key includes the selected Xcode, exactly as in the iOS BotgeQL job.
-      - name: Select Xcode 27
-        id: xcode
-        run: |
-          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' | sort -V | tail -n 1)
-          test -n "$xcode"
-          sudo xcode-select --switch "$xcode"
-          version=$(xcodebuild -version)
-          printf '%s\n' "$version"
-          fingerprint=$(printf '%s\n' "$version" | shasum -a 256 | cut -d ' ' -f 1)
-          printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
-
-      - name: Restore pinned iOS tools
-        uses: actions/cache/restore@v6.1.0
-        id: ios-tools
+      - name: Warm iOS tools cache
+        uses: $/.github/actions/ios-setup
         with:
-          path: ios/Tools/.build
-          key:
-            ios-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.fingerprint }}-${{
-            hashFiles('ios/Tools/Package.swift', 'ios/Tools/Package.resolved',
-            'scripts/ios/setup-ios-tools.sh') }}
-
-      - name: Build pinned iOS tools
-        if: steps.ios-tools.outputs.cache-hit != 'true'
-        run: sh scripts/ios/setup-ios-tools.sh
-
-      - name: Save built iOS tools
-        if: steps.ios-tools.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6.1.0
-        with:
-          path: ios/Tools/.build
-          key: ${{ steps.ios-tools.outputs.cache-primary-key }}
+          warm-only: 'true'

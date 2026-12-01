@@ -1,0 +1,430 @@
+name: Release / Build and Publish
+
+on:
+  workflow_call:
+    inputs:
+      build-bot:
+        type: boolean
+        default: false
+      build-activity:
+        type: boolean
+        default: false
+      build-quantum:
+        type: boolean
+        default: false
+      build-chemistry:
+        type: boolean
+        default: false
+      candidates:
+        description: JSON matrix of native candidate builds.
+        required: true
+        type: string
+    outputs:
+      bot-digest:
+        value: ${{ jobs.publish.outputs.bot-digest }}
+      quantum-digest:
+        value: ${{ jobs.publish.outputs.quantum-digest }}
+      chemistry-digest:
+        value: ${{ jobs.publish.outputs.chemistry-digest }}
+      activity-amd64:
+        value: ${{ jobs.build.outputs.activity-amd64 }}
+      activity-archive-sha256:
+        value: ${{ jobs.build.outputs.activity-archive-sha256 }}
+      activity-artifact-id:
+        value: ${{ jobs.build.outputs.activity-artifact-id }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build and qualify ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.candidates) }}
+    concurrency:
+      group: botge-candidate-${{ github.event.pull_request.number }}-${{ matrix.id }}
+      cancel-in-progress: true
+    outputs:
+      bot-amd64: ${{ steps.store.outputs.bot-amd64 }}
+      bot-arm64: ${{ steps.store.outputs.bot-arm64 }}
+      quantum-amd64: ${{ steps.store.outputs.quantum-amd64 }}
+      quantum-arm64: ${{ steps.store.outputs.quantum-arm64 }}
+      chemistry-amd64: ${{ steps.store.outputs.chemistry-amd64 }}
+      chemistry-arm64: ${{ steps.store.outputs.chemistry-arm64 }}
+      activity-amd64: ${{ steps.activity-handoff.outputs.digest }}
+      activity-archive-sha256: ${{ steps.activity-handoff.outputs.archive-sha256 }}
+      activity-artifact-id: ${{ steps.activity-artifact.outputs.artifact-id }}
+    env:
+      CANDIDATE_ID: ${{ matrix.id }}
+      ARCH: ${{ matrix.arch }}
+      DOCKERFILE: ${{ matrix.file }}
+      IMAGE_REPOSITORY: ${{ matrix.repository }}
+      GOTOOLCHAIN: local
+      SMOKE_IMAGE: botge-candidate:local
+    steps:
+      - name: Checkout the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up signed Docker Buildx builder
+        id: builder
+        uses: $/.github/actions/docker-build-setup
+        with:
+          arch: ${{ matrix.arch }}
+          cache-verify-workflow: .github/workflows/_release-build.yml*
+
+      - name: Build a local OCI candidate with its SBOM
+        env:
+          BUILDER_NAME: ${{ steps.builder.outputs.builder-name }}
+          ACTIONS_RUNTIME_TOKEN: ${{ steps.builder.outputs.cache-token }}
+          ACTIONS_RESULTS_URL: ${{ steps.builder.outputs.cache-results }}
+        run: |
+          archive="$RUNNER_TEMP/candidate.oci.tar"
+          metadata="$RUNNER_TEMP/candidate-metadata.json"
+          layout="$RUNNER_TEMP/candidate-oci"
+          docker buildx build --builder "$BUILDER_NAME" --platform "linux/$ARCH" \
+            --file "$DOCKERFILE" --policy "reset=true,filename=$DOCKERFILE.rego,strict=true" \
+            --tag "$SMOKE_IMAGE" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --provenance mode=max,version=v1 \
+            --sbom generator=docker.io/docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315 \
+            --cache-from "type=gha,version=2,scope=$CANDIDATE_ID" \
+            --cache-to "type=gha,version=2,scope=$CANDIDATE_ID,mode=max,ignore-error=true" \
+            --metadata-file "$metadata" \
+            --output "type=oci,oci-artifact=true,compression=gzip,force-compression=true,dest=$archive" .
+          mkdir "$layout"
+          tar -xf "$archive" -C "$layout"
+          printf 'OCI_ARCHIVE=%s\nOCI_METADATA=%s\nOCI_DIR=%s\n' "$archive" "$metadata" "$layout" >> "$GITHUB_ENV"
+
+      - name: Extract the tested platform's attached SBOM
+        run: |
+          index=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$OCI_METADATA")
+          blobs="$OCI_DIR/blobs/sha256"
+          manifest=$(jq -er --arg arch "$ARCH" '.manifests[] |
+            select(.platform.os == "linux" and .platform.architecture == $arch) |
+            .digest | select(test("^sha256:[a-f0-9]{64}$"))' "$blobs/${index#sha256:}")
+          attestation=$(jq -er --arg subject "$manifest" '.manifests[] |
+            select(.annotations["vnd.docker.reference.type"] == "attestation-manifest" and
+              .annotations["vnd.docker.reference.digest"] == $subject) |
+            .digest | select(test("^sha256:[a-f0-9]{64}$"))' "$blobs/${index#sha256:}")
+          sbom=$(jq -er '.layers[] |
+            select(.annotations["in-toto.io/predicate-type"] == "https://spdx.dev/Document") |
+            .digest | select(test("^sha256:[a-f0-9]{64}$"))' "$blobs/${attestation#sha256:}")
+          # Scout cannot read BuildKit's nested OCI index directly.
+          spdx="$RUNNER_TEMP/candidate.spdx.json"
+          jq -e '.predicate | select(.SPDXID == "SPDXRef-DOCUMENT")' "$blobs/${sbom#sha256:}" > "$spdx"
+          printf 'RUNTIME_MANIFEST=%s\nCANDIDATE_SBOM=%s\n' "$manifest" "$spdx" >> "$GITHUB_ENV"
+
+      - name: Scan the attached candidate SBOM with Docker Scout
+        if: matrix.id != 'activity-amd64'
+        uses: docker/scout-action@v1.30.0
+        with:
+          command: cves
+          image: sbom://${{ env.CANDIDATE_SBOM }}
+          platform: linux/${{ matrix.arch }}
+          dockerhub-user: ${{ secrets.DOCKER_USERNAME }}
+          dockerhub-password: ${{ secrets.DOCKER_PASSWORD }}
+          only-severities: critical
+          only-fixed: false
+          exit-code: true
+          write-comment: false
+
+      - name: Load the checked platform image locally for smoke tests
+        run: |
+          config=$(jq -er '.config.digest' "$OCI_DIR/blobs/sha256/${RUNTIME_MANIFEST#sha256:}")
+          # The runner Docker daemon can load this single-platform Docker archive with either image store.
+          # Compare its config bytes, which also bind the uncompressed filesystem layers.
+          runtime_archive="$RUNNER_TEMP/candidate.docker.tar"
+          skopeo --override-os linux --override-arch "$ARCH" copy \
+            "oci-archive:$OCI_ARCHIVE" "docker-archive:$runtime_archive:$SMOKE_IMAGE"
+          config_hash=$(skopeo inspect --raw --config "docker-archive:$runtime_archive" |
+            sha256sum | cut -d ' ' -f 1)
+          test "sha256:$config_hash" = "$config"
+          docker load --input "$runtime_archive"
+
+      - name: Smoke-test the Rust executable
+        if: startsWith(matrix.id, 'bot-')
+        run: |
+          docker run --rm --pull=never --network=none --entrypoint /app/botge \
+            "$SMOKE_IMAGE" --version | grep -E '^Botge [0-9]+[.][0-9]+[.][0-9]+'
+
+      - name: Smoke-test the Quantum sidecar
+        if: startsWith(matrix.id, 'quantum-')
+        run: |
+          container=$(docker run -d --pull=never --network=none --memory=256m --read-only \
+            --tmpfs /tmp:size=32m,mode=1777,noexec,nosuid "$SMOKE_IMAGE")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker exec "$container" /app/.venv/bin/python -c '
+          import json, time, urllib.request
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:3090/healthz", timeout=2) as r:
+                      assert json.load(r) == {"status": "ok", "backend": "cpu"}
+                      break
+              except Exception:
+                  time.sleep(0.5)
+          else:
+              raise SystemExit("quantum /healthz did not become ready")
+          req = urllib.request.Request(
+              "http://127.0.0.1:3090/v1/entangle",
+              data=json.dumps({"base_pool_size": 4, "overlay_pool_size": 4, "steps": 2}).encode(),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=5) as r:
+              body = json.load(r)
+          assert body["mode"] == "entangle" and body["qubits"] == 4
+          assert 0 <= body["base_index"] < 4 and 0 <= body["overlay_index"] < 4
+          '
+
+      - name: Smoke-test the Chemistry sidecar
+        if: startsWith(matrix.id, 'chemistry-')
+        run: |
+          container=$(docker run -d --pull=never --network=none --memory=256m --read-only \
+            --tmpfs /tmp:size=32m,mode=1777,noexec,nosuid "$SMOKE_IMAGE")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker exec "$container" /app/.venv/bin/python -c '
+          import base64, json, time, urllib.request
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:3091/healthz", timeout=2) as r:
+                      assert json.load(r) == {"status": "ok", "backend": "rdkit-cpu"}
+                      break
+              except Exception:
+                  time.sleep(0.5)
+          else:
+              raise SystemExit("chemistry /healthz did not become ready")
+          req = urllib.request.Request(
+              "http://127.0.0.1:3091/v1/react",
+              data=json.dumps({
+                  "reactant_a": 0,
+                  "reactant_b": 4,
+                  "condition": "heat",
+                  "base_pool_size": 4,
+                  "overlay_pool_size": 4,
+                  "include_diagram": True,
+              }).encode(),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=10) as r:
+              body = json.load(r)
+          assert body["outcome"] == "reacted" and body["reaction_id"] == "diels_alder"
+          assert body["condition_used"] == "heat"
+          assert 0 <= body["base_index"] < 4 and 0 <= body["overlay_index"] < 4
+          png = base64.b64decode(body["diagram_png_b64"])
+          assert png.startswith(b"\x89PNG\r\n\x1a\n")
+          '
+
+      - name: Install the pinned Go toolchain
+        if: matrix.id == 'activity-amd64'
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: activity/server/.go-version
+          cache-dependency-path: activity/server/tools/go.sum
+
+      - name: Set up Node for the Activity build
+        if: matrix.id == 'activity-amd64'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Stage the matching production assets
+        if: matrix.id == 'activity-amd64'
+        run: |
+          npm ci --prefer-offline --no-audit
+          sh scripts/activity/stage-activity-server.sh
+
+      - name: Smoke-test signed Activity requests and shutdown
+        if: matrix.id == 'activity-amd64'
+        working-directory: activity/server
+        env:
+          BOTGE_ACTIVITY_IMAGE: ${{ env.SMOKE_IMAGE }}
+        run: go test -mod=readonly ./cmd/activity-server -run '^TestActivityImage$' -count=1
+
+      - name: Log in to Docker Hub for publication
+        if: matrix.id != 'activity-amd64'
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Record the tested Activity archive and image digest
+        if: matrix.id == 'activity-amd64'
+        id: activity-handoff
+        run: |
+          digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$OCI_METADATA")
+          archive_hash=$(sha256sum "$OCI_ARCHIVE" | cut -d ' ' -f 1)
+          printf 'digest=%s\narchive-sha256=%s\n' "$digest" "$archive_hash" >> "$GITHUB_OUTPUT"
+
+      - name: Retain the tested Activity archive for production approval
+        if: matrix.id == 'activity-amd64'
+        id: activity-artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: botge-activity-oci-${{ github.run_attempt }}
+          path: ${{ env.OCI_ARCHIVE }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Store the tested Docker Hub OCI archive by digest
+        if: matrix.id != 'activity-amd64'
+        id: store
+        run: |
+          digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$OCI_METADATA")
+          skopeo copy --all --preserve-digests "oci-archive:$OCI_ARCHIVE" \
+            "docker://$IMAGE_REPOSITORY@$digest"
+          printf '%s=%s\n' "$CANDIDATE_ID" "$digest" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish qualified Docker Hub candidates
+    needs: build
+    if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      bot-digest: ${{ steps.candidates.outputs.bot-digest }}
+      quantum-digest: ${{ steps.quantum-candidates.outputs.quantum-digest }}
+      chemistry-digest: ${{ steps.chemistry-candidates.outputs.chemistry-digest }}
+    steps:
+      - name: Log in to Docker Hub to publish candidate tags
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Assemble the Rust candidate index and verify its published SBOMs
+        if: inputs.build-bot
+        id: candidates
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          BOT_AMD64: ${{ needs.build.outputs.bot-amd64 }}
+          BOT_ARM64: ${{ needs.build.outputs.bot-arm64 }}
+        run: |
+          require_digest() {
+            [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo 'A qualified build did not return a valid digest.' >&2
+              return 1
+            }
+          }
+          require_digest "$BOT_AMD64"
+          require_digest "$BOT_ARM64"
+          docker buildx imagetools create --tag "mrewy/botge:pr-$PR_NUMBER-$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/bot-index.json" \
+            "mrewy/botge@$BOT_AMD64" "mrewy/botge@$BOT_ARM64"
+          bot_digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/bot-index.json")
+          require_digest "$bot_digest"
+          for arch in amd64 arm64; do
+            docker buildx imagetools inspect "mrewy/botge@$bot_digest" \
+              --format "{{json (index .SBOM \"linux/$arch\").SPDX}}" |
+              jq -e '.SPDXID == "SPDXRef-DOCUMENT"' > /dev/null
+          done
+          printf 'bot-digest=%s\n' "$bot_digest" >> "$GITHUB_OUTPUT"
+          printf 'Qualified Rust bot mrewy/botge@%s\n\n' "$bot_digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign the qualified Rust candidate provenance
+        if: inputs.build-bot
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: docker.io/mrewy/botge
+          subject-digest: ${{ steps.candidates.outputs.bot-digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Assemble the Quantum candidate index and verify its published SBOMs
+        if: inputs.build-quantum
+        id: quantum-candidates
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          QUANTUM_AMD64: ${{ needs.build.outputs.quantum-amd64 }}
+          QUANTUM_ARM64: ${{ needs.build.outputs.quantum-arm64 }}
+        run: |
+          require_digest() {
+            [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo 'A qualified build did not return a valid digest.' >&2
+              return 1
+            }
+          }
+          require_digest "$QUANTUM_AMD64"
+          require_digest "$QUANTUM_ARM64"
+          docker buildx imagetools create --tag "mrewy/botge-quantum:pr-$PR_NUMBER-$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/quantum-index.json" \
+            "mrewy/botge-quantum@$QUANTUM_AMD64" "mrewy/botge-quantum@$QUANTUM_ARM64"
+          quantum_digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/quantum-index.json")
+          require_digest "$quantum_digest"
+          for arch in amd64 arm64; do
+            docker buildx imagetools inspect "mrewy/botge-quantum@$quantum_digest" \
+              --format "{{json (index .SBOM \"linux/$arch\").SPDX}}" |
+              jq -e '.SPDXID == "SPDXRef-DOCUMENT"' > /dev/null
+          done
+          printf 'quantum-digest=%s\n' "$quantum_digest" >> "$GITHUB_OUTPUT"
+          printf 'Qualified Quantum sidecar mrewy/botge-quantum@%s\n\n' "$quantum_digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign the qualified Quantum candidate provenance
+        if: inputs.build-quantum
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: docker.io/mrewy/botge-quantum
+          subject-digest: ${{ steps.quantum-candidates.outputs.quantum-digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Assemble the Chemistry candidate index and verify its published SBOMs
+        if: inputs.build-chemistry
+        id: chemistry-candidates
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          CHEMISTRY_AMD64: ${{ needs.build.outputs.chemistry-amd64 }}
+          CHEMISTRY_ARM64: ${{ needs.build.outputs.chemistry-arm64 }}
+        run: |
+          require_digest() {
+            [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo 'A qualified build did not return a valid digest.' >&2
+              return 1
+            }
+          }
+          require_digest "$CHEMISTRY_AMD64"
+          require_digest "$CHEMISTRY_ARM64"
+          docker buildx imagetools create --tag "mrewy/botge-chemistry:pr-$PR_NUMBER-$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/chemistry-index.json" \
+            "mrewy/botge-chemistry@$CHEMISTRY_AMD64" "mrewy/botge-chemistry@$CHEMISTRY_ARM64"
+          chemistry_digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/chemistry-index.json")
+          require_digest "$chemistry_digest"
+          for arch in amd64 arm64; do
+            docker buildx imagetools inspect "mrewy/botge-chemistry@$chemistry_digest" \
+              --format "{{json (index .SBOM \"linux/$arch\").SPDX}}" |
+              jq -e '.SPDXID == "SPDXRef-DOCUMENT"' > /dev/null
+          done
+          printf 'chemistry-digest=%s\n' "$chemistry_digest" >> "$GITHUB_OUTPUT"
+          printf 'Qualified Chemistry sidecar mrewy/botge-chemistry@%s\n\n' "$chemistry_digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign the qualified Chemistry candidate provenance
+        if: inputs.build-chemistry
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: docker.io/mrewy/botge-chemistry
+          subject-digest: ${{ steps.chemistry-candidates.outputs.chemistry-digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Summarize tested merge commit
+        run: printf 'Tested merge commit %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

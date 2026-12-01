@@ -1,0 +1,58 @@
+name: Set up Botge iOS tools
+description: >-
+  Selects the newest Xcode 27 installation, restores or builds pinned iOS tools, and saves the
+  cache.
+
+inputs:
+  warm-only:
+    description: Skip building iOS tools when the cache already hits.
+    required: false
+    default: 'false'
+
+outputs:
+  cache-hit:
+    description: Whether the iOS tools cache hit on restore.
+    value: ${{ steps.ios-tools.outputs.cache-hit }}
+  xcode-fingerprint:
+    description: SHA-256 fingerprint of the selected Xcode version output.
+    value: ${{ steps.xcode.outputs.fingerprint }}
+
+runs:
+  using: composite
+  steps:
+    # The app targets iOS 27, so use the newest installed Xcode 27.
+    - name: Select Xcode 27
+      id: xcode
+      shell: bash
+      run: |
+        xcode=$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' | sort -V | tail -n 1)
+        test -n "$xcode"
+        sudo xcode-select --switch "$xcode"
+        version=$(xcodebuild -version)
+        printf '%s\n' "$version"
+        fingerprint=$(printf '%s\n' "$version" | shasum -a 256 | cut -d ' ' -f 1)
+        printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
+
+    - name: Restore pinned iOS tools
+      uses: actions/cache/restore@v6.1.0
+      id: ios-tools
+      with:
+        path: ios/Tools/.build
+        key: >-
+          ios-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.fingerprint }}-${{
+          hashFiles('ios/Tools/Package.swift', 'ios/Tools/Package.resolved',
+          'scripts/ios/setup-ios-tools.sh') }}
+
+    - name: Build pinned iOS tools
+      if: inputs.warm-only != 'true' || steps.ios-tools.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        BOTGE_IOS_USE_CACHED_TOOLS: ${{ steps.ios-tools.outputs.cache-hit }}
+      run: sh scripts/ios/setup-ios-tools.sh
+
+    - name: Save built iOS tools before validation
+      if: steps.ios-tools.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6.1.0
+      with:
+        path: ios/Tools/.build
+        key: ${{ steps.ios-tools.outputs.cache-primary-key }}

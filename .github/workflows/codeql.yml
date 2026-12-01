@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   check-pr-target:
-    uses: $/.github/workflows/check-pr-target.yml
+    uses: $/.github/workflows/_check-pr-target.yml
     if: github.event_name == 'pull_request'
 
     permissions: {}

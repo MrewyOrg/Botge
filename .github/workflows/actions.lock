@@ -3,20 +3,32 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/auto-assign.yml':
-        - 'pozil/auto-assign-issue@v4.1.0'
-    '.github/workflows/botgeql.yml':
+    '.github/workflows/_check-pr-target.yml': []
+    '.github/workflows/_ci-ios.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
-        - 'actions/setup-go@v7.1.0'
+    '.github/workflows/_ci-rust.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
+    '.github/workflows/_ci-science.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.1.0'
         - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@v10.4.0'
-        - 'dorny/paths-filter@v4.0.3'
-    '.github/workflows/build-and-deploy.yml':
+    '.github/workflows/_ci-tooling.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-python@v7.1.0'
+        - 'astral-sh/setup-uv@v10.4.0'
+        - 'open-policy-agent/setup-regal@v2.0.0'
+    '.github/workflows/_ci-web-go.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-go@v7.1.0'
+        - 'actions/setup-node@v7.1.0'
+    '.github/workflows/_release-build.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'
-        - 'actions/download-artifact@v8.0.2'
         - 'actions/github-script@v9.0.0'
         - 'actions/setup-go@v7.1.0'
         - 'actions/setup-node@v7.1.0'
@@ -24,10 +36,17 @@ workflows:
         - 'docker/login-action@v4.8.0'
         - 'docker/scout-action@v1.30.0'
         - 'docker/setup-buildx-action@v4.4.1'
-        - 'dorny/paths-filter@v4.0.3'
+    '.github/workflows/_release-deploy.yml':
+        - 'actions/attest@v4.2.2'
+        - 'actions/checkout@v7.0.1'
+        - 'actions/download-artifact@v8.0.2'
         - 'google-github-actions/auth@v3.0.0'
         - 'google-github-actions/setup-gcloud@v3.0.1'
-    '.github/workflows/check-pr-target.yml': []
+    '.github/workflows/auto-assign.yml':
+        - 'pozil/auto-assign-issue@v4.1.0'
+    '.github/workflows/ci.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'dorny/paths-filter@v4.0.3'
     '.github/workflows/cleanup-caches.yml': []
     '.github/workflows/codeql.yml':
         - 'actions/cache@v6.1.0'
@@ -41,12 +60,9 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/dependency-review-action@v5.0.1'
         - 'actions/setup-node@v7.1.0'
-    '.github/workflows/regal-lint.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'dorny/paths-filter@v4.0.3'
-        - 'open-policy-agent/setup-regal@v2.0.0'
-    '.github/workflows/reuse-validation.yml': []
-    '.github/workflows/verify-actions-lockfile.yml':
+        - 'actions/setup-python@v7.1.0'
+        - 'astral-sh/setup-uv@v10.4.0'
+    '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'dorny/paths-filter@v4.0.3'
     '.github/workflows/warm-caches.yml':

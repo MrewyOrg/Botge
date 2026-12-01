@@ -1,0 +1,111 @@
+name: CI / Tooling
+
+on:
+  workflow_call:
+    inputs:
+      shell:
+        type: boolean
+        default: false
+      workflows:
+        type: boolean
+        default: false
+      python:
+        type: boolean
+        default: false
+      ios:
+        type: boolean
+        default: false
+      regal:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tooling:
+    name: Tooling and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python for Swift docs
+        if: inputs.ios && !inputs.python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Set up Python tools
+        if: inputs.python
+        uses: $/.github/actions/python-setup
+
+      - name: Check Swift documentation tags on Linux
+        if: inputs.ios
+        run: python scripts/ios/check_swift_docs.py
+
+      - name: Check Python helpers
+        if: inputs.python
+        run: .venv/bin/python scripts/quality/check_python.py
+
+      - name: Install shell lint and test tools
+        if: inputs.shell || inputs.workflows
+        env:
+          NEED_SHELL_TESTS: ${{ inputs.shell }}
+        run: |
+          packages=()
+          if ! command -v shellcheck > /dev/null 2>&1; then
+            packages+=(shellcheck)
+          fi
+          if [ "$NEED_SHELL_TESTS" = 'true' ]; then
+            packages+=(bats jq kcov)
+          fi
+          if ((${#packages[@]} > 0)); then
+            sudo apt-get -o Acquire::Retries=2 update --error-on=any
+            sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends "${packages[@]}"
+          fi
+
+      - name: Check shell scripts
+        if: inputs.shell
+        run: bash scripts/quality/lint-shell.sh
+
+      - name: Test shell scripts and enforce coverage
+        if: inputs.shell
+        run: python3 scripts/quality/run_shell_tests.py
+
+      - name: Set up actionlint
+        if: inputs.workflows
+        uses: $/.github/actions/actionlint-setup
+
+      - name: Validate CI path filters
+        if: inputs.workflows
+        run: python3 scripts/ci/validate_filters.py
+
+      - name: Check workflows and inline shell
+        if: inputs.workflows
+        run: python3 scripts/quality/lint_workflows.py
+
+      - name: Verify actions lockfile
+        if: inputs.workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-actions-lock --pin v0.5.1
+          gh actions-lock --verify
+
+      - name: Set up Regal
+        if: inputs.regal
+        uses: open-policy-agent/setup-regal@v2.0.0
+        with:
+          version: v0.43.0
+
+      - name: Regal lint
+        if: inputs.regal
+        run: regal lint . --format github

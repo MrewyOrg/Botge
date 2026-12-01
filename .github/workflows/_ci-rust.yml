@@ -1,0 +1,127 @@
+name: CI / Rust
+
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: Run slow Miri and feature-combination/unused-dependency checks.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  static:
+    name: Rust static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+      OPUS_BUNDLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: static
+          cache-paths: |
+            target/debug
+            target/stable
+          components: clippy,rustfmt
+
+      - name: Check Rust formatting, lints, and documentation
+        run: sh scripts/rust/check-rust.sh static
+
+      # The production image builds with this stable release; keep nightly-only code out of it.
+      - name: Check production build on stable Rust
+        run: |
+          toolchain=$(sed -n "s/^rust-version = '\(.*\)'$/\1/p" Cargo.toml)
+          test -n "$toolchain"
+          rustup toolchain install "$toolchain" --no-self-update --profile minimal
+          cargo "+$toolchain" check --workspace --locked --target-dir target/stable
+
+  coverage:
+    name: Rust tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+      OPUS_BUNDLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: coverage
+          cache-paths: target/llvm-cov-branch
+          components: llvm-tools-preview
+          tools: cargo-llvm-cov ffmpeg
+
+      - name: Check Rust tests and coverage
+        run: sh scripts/rust/check-rust.sh coverage
+
+  miri:
+    name: Rust Miri
+    if: inputs.full
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+      OPUS_BUNDLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: miri
+          cache-paths: |
+            target/miri
+            ~/.cache/miri
+          components: miri,rust-src
+
+      - name: Prepare Miri standard library
+        run: cargo miri setup
+
+      - name: Interpret pure Rust tests with Miri
+        run: sh scripts/rust/check-rust.sh miri
+
+  dependencies:
+    name: Rust features and dependencies
+    if: inputs.full
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+      OPUS_BUNDLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: dependencies
+          cache-paths: target/debug
+          tools: cargo-hack cargo-udeps
+
+      - name: Check Rust feature combinations and unused dependencies
+        run: sh scripts/rust/check-rust.sh dependencies

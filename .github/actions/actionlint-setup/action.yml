@@ -1,0 +1,24 @@
+name: Set up pinned actionlint
+description: >-
+  Restores or installs the pinned actionlint binary and adds it to PATH.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore actionlint
+      uses: actions/cache@v6.1.0
+      id: actionlint-cache
+      with:
+        path: ${{ runner.temp }}/botge-linters/actionlint
+        key: actionlint-${{ runner.os }}-${{ runner.arch }}-1.7.12
+
+    - name: Install actionlint
+      if: steps.actionlint-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/botge-linters"
+        GOBIN="$RUNNER_TEMP/botge-linters" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+    - name: Add actionlint to PATH
+      shell: bash
+      run: printf '%s\n' "$RUNNER_TEMP/botge-linters" >> "$GITHUB_PATH"

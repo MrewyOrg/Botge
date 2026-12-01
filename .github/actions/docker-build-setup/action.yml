@@ -1,0 +1,106 @@
+name: Set up signed Docker Buildx builder
+description: >-
+  Configures signed BuildKit cache credentials, sets up the pinned Buildx and BuildKit builder, and
+  installs the pinned cosign cache signer.
+
+inputs:
+  arch:
+    description: Target architecture (amd64 or arm64).
+    required: true
+  cache-verify-workflow:
+    description: Workflow path suffix allowed by the BuildKit cache verification policy.
+    required: false
+    default: '.github/workflows/_release-build.yml*'
+
+outputs:
+  builder-name:
+    description: Name of the configured Buildx builder.
+    value: ${{ steps.buildx.outputs.name }}
+  cache-token:
+    description: Masked Actions runtime token for BuildKit cache access.
+    value: ${{ steps.cache-runtime.outputs.token }}
+  cache-results:
+    description: Masked Actions results URL for BuildKit cache access.
+    value: ${{ steps.cache-runtime.outputs.results }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up the signed cache credentials
+      id: cache-runtime
+      uses: actions/github-script@v9.0.0
+      with:
+        script: |
+          for (const [name, variable] of Object.entries({
+            token: 'ACTIONS_RUNTIME_TOKEN',
+            results: 'ACTIONS_RESULTS_URL',
+            'oidc-token': 'ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+            'oidc-url': 'ACTIONS_ID_TOKEN_REQUEST_URL',
+          })) {
+            const value = process.env[variable];
+            if (!value) throw new Error(`${variable} is unavailable`);
+            core.setSecret(value);
+            core.setOutput(name, value);
+          }
+
+    - name: Set up the pinned builder
+      id: buildx
+      uses: docker/setup-buildx-action@v4.4.1
+      with:
+        version: v0.39.1
+        cache-binary: false
+        buildkitd-flags: ''
+        driver-opts: |
+          image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+          env.ACTIONS_ID_TOKEN_REQUEST_TOKEN=${{ steps.cache-runtime.outputs.oidc-token }}
+          env.ACTIONS_ID_TOKEN_REQUEST_URL=${{ steps.cache-runtime.outputs.oidc-url }}
+        buildkitd-config-inline: |
+          [cache.gha.sign]
+            command = ["botge-sign-cache"]
+          [cache.gha.verify]
+            required = true
+            [cache.gha.verify.policy]
+              timestampThreshold = 1
+              tlogThreshold = 1
+              subjectAlternativeName = "https://github.com/MrewyOrg/Botge/${{ inputs.cache-verify-workflow }}"
+              githubWorkflowRepository = "MrewyOrg/Botge"
+              issuer = "https://token.actions.githubusercontent.com"
+              runnerEnvironment = "github-hosted"
+              sourceRepositoryURI = "https://github.com/MrewyOrg/Botge"
+
+    - name: Install the BuildKit cache signer
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+        BUILDER_NAME: ${{ steps.buildx.outputs.name }}
+      run: |
+        case "$ARCH" in
+          amd64) checksum=424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa ;;
+          arm64) checksum=ade83b7aac62e131cacfe96d958948b2150cc9efec46a570a2649b8e27dedad2 ;;
+          *)
+            printf 'Unsupported architecture: %s\n' "$ARCH" >&2
+            exit 1
+            ;;
+        esac
+        cosign="$RUNNER_TEMP/cosign"
+        curl -fsSL --retry 3 -o "$cosign" \
+          "https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-linux-$ARCH"
+        printf '%s  %s\n' "$checksum" "$cosign" | sha256sum --check --status
+        chmod 0755 "$cosign"
+        signer="$RUNNER_TEMP/botge-sign-cache"
+        cat > "$signer" <<'SH'
+        #!/bin/sh
+        set -eu
+        scratch=$(mktemp -d)
+        trap 'rm -rf "$scratch"' EXIT
+        cat > "$scratch/blob"
+        COSIGN_EXPERIMENTAL=1 cosign signing-config create --with-default-services=true \
+          --out="$scratch/config.json" >&2
+        cosign sign-blob --yes --oidc-provider github-actions --new-bundle-format \
+          --signing-config "$scratch/config.json" --bundle "$scratch/bundle" "$scratch/blob" >&2
+        cat "$scratch/bundle"
+        SH
+        chmod 0755 "$signer"
+        builder_container="buildx_buildkit_${BUILDER_NAME}0"
+        docker cp "$cosign" "$builder_container:/usr/bin/cosign"
+        docker cp "$signer" "$builder_container:/usr/bin/botge-sign-cache"
