@@ -95,6 +95,7 @@ jobs:
       - name: Set up Python and QDK
         uses: $/.github/actions/python-setup
         with:
+          groups: proofs
           extras: quantum
 
       - name: Lint, compile and cover the Q# circuit

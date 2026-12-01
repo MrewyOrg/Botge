@@ -212,13 +212,19 @@ def test_ios_error_paths(tmp_path: Path) -> None:
         checks.targeted_command()
 
     ios_dir = _create_ios_tools(tmp_path)
-    with pytest.raises(SystemExit, match='Missing iOS coverage profile'):
+    with (
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        pytest.raises(SystemExit, match='Missing iOS coverage profile'),
+    ):
         checks.check_coverage(ios_dir)
 
     prof = ios_dir / 'DerivedData' / 'Build' / 'ProfileData' / 'run1' / 'Coverage.profdata'
     prof.parent.mkdir(parents=True)
     prof.write_text('prof', encoding='utf-8')
-    with pytest.raises(SystemExit, match='Missing '):
+    with (
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        pytest.raises(SystemExit, match='Missing '),
+    ):
         checks.check_coverage(ios_dir)
 
     # Nested list in xcresult test cases + failing test/ci/analyze
