@@ -15,12 +15,12 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.1.0'
         - 'actions/setup-python@v7.1.0'
-        - 'astral-sh/setup-uv@v10.4.0'
+        - 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d'
     '.github/workflows/_ci-tooling.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
-        - 'astral-sh/setup-uv@v10.4.0'
+        - 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d'
         - 'open-policy-agent/setup-regal@v2.0.0'
     '.github/workflows/_ci-web-go.yml':
         - 'actions/checkout@v7.0.1'
@@ -35,7 +35,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'docker/login-action@v4.8.0'
         - 'docker/scout-action@v1.30.0'
-        - 'docker/setup-buildx-action@v4.4.1'
+        - 'docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069'
     '.github/workflows/_release-deploy.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'
@@ -61,7 +61,7 @@ workflows:
         - 'actions/dependency-review-action@v5.0.1'
         - 'actions/setup-node@v7.1.0'
         - 'actions/setup-python@v7.1.0'
-        - 'astral-sh/setup-uv@v10.4.0'
+        - 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'dorny/paths-filter@v4.0.3'
@@ -69,7 +69,7 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
-        - 'astral-sh/setup-uv@v10.4.0'
+        - 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d'
 dependencies:
     'actions/attest@v4.2.2':
         ref: 'v4.2.2'
@@ -121,7 +121,7 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'astral-sh/setup-uv@v10.4.0':
+    'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d':
         ref: 'v10.4.0'
         commit: 'sha1-1db35dd8eee11c5894872e0b383ae6c406cf738d'
         owner_id: 115962839
@@ -136,7 +136,7 @@ dependencies:
         commit: 'sha1-b265cd48f8a1451d2680815b3e8dc4ed65ee16e7'
         owner_id: 5429470
         repo_id: 607129616
-    'docker/setup-buildx-action@v4.4.1':
+    'docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069':
         ref: 'v4.4.1'
         commit: 'sha1-f87e5991a6d7451dcb8d9637bfbc97413f497069'
         owner_id: 5429470

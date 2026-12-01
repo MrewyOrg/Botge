@@ -75,7 +75,6 @@ jobs:
       - name: Checkout the tested merge commit
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Set up signed Docker Buildx builder

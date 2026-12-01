@@ -104,8 +104,6 @@ jobs:
             exit 1
           fi
           printf 'region=%s\nproject=%s\n' "$region" "$project" >> "$GITHUB_OUTPUT"
-          printf 'ACTIVITY_IMAGE=%s\nACTIVITY_SERVICE=%s\nACTIVITY_DEPLOYER=%s\nACTIVITY_RUNTIME=%s\n' \
-            "$ACTIVITY_IMAGE" "$ACTIVITY_SERVICE" "$ACTIVITY_DEPLOYER" "$ACTIVITY_RUNTIME" >> "$GITHUB_ENV"
 
       - name: Download the exact tested Activity archive
         if: inputs.build-activity
@@ -141,7 +139,6 @@ jobs:
         if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Authenticate to Google Cloud
@@ -272,7 +269,7 @@ jobs:
         uses: google-github-actions/auth@v3.0.0
         with:
           workload_identity_provider: ${{ secrets.GCLOUD_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ env.ACTIVITY_DEPLOYER }}
+          service_account: ${{ vars.ACTIVITY_GCLOUD_DEPLOY_SERVICE_ACCOUNT }}
           project_id: ${{ steps.activity-config.outputs.project }}
           token_format: access_token
 
@@ -284,6 +281,7 @@ jobs:
         if: inputs.build-activity
         env:
           ACCESS_TOKEN: ${{ steps.activity-auth.outputs.access_token }}
+          ACTIVITY_IMAGE: ${{ vars.ACTIVITY_ARTIFACT_REGISTRY_IMAGE }}
           ACTIVITY_DIGEST: ${{ inputs.activity-amd64 }}
           PR_NUMBER: ${{ github.event.number }}
         run: |
@@ -301,7 +299,7 @@ jobs:
         if: inputs.build-activity
         uses: actions/attest@v4.2.2
         with:
-          subject-name: ${{ env.ACTIVITY_IMAGE }}
+          subject-name: ${{ vars.ACTIVITY_ARTIFACT_REGISTRY_IMAGE }}
           subject-digest: ${{ inputs.activity-amd64 }}
           push-to-registry: true
           create-storage-record: false
@@ -309,6 +307,9 @@ jobs:
       - name: Deploy the qualified Activity digest to Cloud Run
         if: inputs.build-activity
         env:
+          ACTIVITY_IMAGE: ${{ vars.ACTIVITY_ARTIFACT_REGISTRY_IMAGE }}
+          ACTIVITY_SERVICE: ${{ vars.ACTIVITY_CLOUD_RUN_SERVICE }}
+          ACTIVITY_RUNTIME: ${{ vars.ACTIVITY_CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT }}
           ACTIVITY_DIGEST: ${{ inputs.activity-amd64 }}
           ACTIVITY_PUBLIC_KEY: ${{ vars.DISCORD_ACTIVITY_PUBLIC_KEY }}
           PROJECT: ${{ steps.activity-config.outputs.project }}
