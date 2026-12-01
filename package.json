@@ -50,19 +50,19 @@
     "fsevents": true
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.4",
     "@commitlint/format": "^21.2.3",
     "@commitlint/types": "^21.2.3",
     "@eslint/js": "^10.0.1",
-    "@html-eslint/eslint-plugin": "^0.68.0",
-    "@types/node": "^26.6.6",
+    "@html-eslint/eslint-plugin": "^0.69.0",
+    "@types/node": "^26.6.11",
     "@typescript/native": "npm:typescript@^7.1.0-beta",
-    "eslint": "^10.14.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-tsdoc": "^0.5.4",
     "husky": "^9.1.7",
-    "knip": "^6.47.0",
-    "lint-staged": "^17.6.0",
+    "knip": "^6.49.0",
+    "lint-staged": "^17.6.3",
     "markdownlint-cli2": "^0.24.2",
     "postcss-scss": "^4.0.9",
     "prettier": "^3.10.1",
@@ -75,7 +75,7 @@
     "ts-essentials": "^10.2.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.72.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=26.13.0",
