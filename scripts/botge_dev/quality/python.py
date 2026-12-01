@@ -10,9 +10,9 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import coverage
 import pytest
 
-import coverage
 from botge_dev.ci.coverage import check_report
 from botge_dev.core.paths import repo_root
 

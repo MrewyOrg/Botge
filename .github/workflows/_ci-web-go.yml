@@ -85,6 +85,12 @@ jobs:
           VITE_ENABLE_ACTIVITY_SETTINGS: 'true'
         run: npm run check:markup -w activity
 
+      - name: Set up Python for control backup tests
+        if: inputs.run-ts-coverage
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
       - name: Test TypeScript and enforce coverage
         if: inputs.run-ts-coverage
         run: npm run test:coverage

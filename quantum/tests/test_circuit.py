@@ -303,7 +303,7 @@ def certified_estimates(text: str) -> list[SpecValue]:
     values: list[SpecValue] = []
     block = section(text, r'\label{prop:certificate}', r'\end{proposition}')
     for cells in table_rows(block):
-        if len(cells) != 3 or r'\approx' not in cells[1]:  # noqa: PLR2004
+        if len(cells) != 3 or r'\approx' not in cells[1]:
             continue
         quantity = cells[0]
         if quantity not in CERTIFIED_QUANTITIES:
