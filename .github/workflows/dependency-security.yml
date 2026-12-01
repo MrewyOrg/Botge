@@ -1,8 +1,6 @@
 name: Dependency Security
 
 on:
-  pull_request:
-    branches: [dev]
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
@@ -37,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ecosystem: [npm, cargo]
+        ecosystem: [npm, cargo, python]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -91,10 +89,16 @@ jobs:
           # Exit 1 can mean findings; other statuses indicate a failed audit.
           if [ "$status" -gt 1 ]; then exit "$status"; fi
           # The native critical threshold retains unscored advisories. Report them without blocking.
-          jq -e '
-            if (.vulnerabilities.list | type) != "array" then
-              error("Cargo audit did not produce a vulnerability report")
-            else
-              [.vulnerabilities.list[] | select(.advisory.cvss != null)] | length == 0
-            end
-          ' "$report"
+          python3 scripts/ci/check_cargo_audit.py "$report"
+      - name: Set up Python and uv
+        if: matrix.ecosystem == 'python'
+        uses: $/.github/actions/python-setup
+        with:
+          sync: 'false'
+      - name: Audit Python lockfile
+        if: matrix.ecosystem == 'python'
+        shell: bash
+        run: |
+          uv export --locked --no-emit-project --all-extras --all-groups --no-hashes \
+            -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip

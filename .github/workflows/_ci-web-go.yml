@@ -1,0 +1,153 @@
+name: CI / Web and Go
+
+on:
+  workflow_call:
+    inputs:
+      run-static:
+        description: Run TypeScript, ESLint, Stylelint, and Knip checks.
+        type: boolean
+        default: false
+      run-markup:
+        description: Validate Activity HTML and SCSS build outputs.
+        type: boolean
+        default: false
+      run-ts-coverage:
+        description: Run Vitest TypeScript tests and coverage gate.
+        type: boolean
+        default: false
+      run-go:
+        description: Run Go Activity server checks and image smoke test.
+        type: boolean
+        default: false
+      qualify-activity-image-in-release:
+        description: Skip CI Activity image smoke test when release qualifies the candidate.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  docs-and-ts:
+    name: Documentation and TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+
+      - name: Check formatting and documentation
+        run: |
+          npx prettier . --check
+          npm run markdownlint
+
+      - name: Check PR title and commits
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Dependabot titles can name full commit hashes; merge commits never reuse PR titles.
+          if [ "$PR_AUTHOR" != 'dependabot[bot]' ]; then
+            printf '%s\n' "$PR_TITLE" | npx commitlint
+          fi
+          npx commitlint --from="$BASE_SHA" --to="$HEAD_SHA" --verbose
+
+      - name: Types, lint, and unused code
+        if: inputs.run-static
+        run: npm run check:static
+
+      - name: Validate Activity HTML and SCSS
+        if: inputs.run-markup
+        env:
+          VITE_ENABLE_7TV_DISCOVERY: 'true'
+          VITE_ENABLE_ACTIVITY_ADDS: 'true'
+          VITE_ENABLE_ACTIVITY_CATALOG: 'true'
+          VITE_ENABLE_ACTIVITY_GAME: 'true'
+          VITE_ENABLE_ACTIVITY_SETTINGS: 'true'
+        run: npm run check:markup -w activity
+
+      - name: Test TypeScript and enforce coverage
+        if: inputs.run-ts-coverage
+        run: npm run test:coverage
+
+  go-activity:
+    name: Go Activity server
+    if: inputs.run-go
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Go toolchain
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: activity/server/.go-version
+          cache-dependency-path: activity/server/tools/go.sum
+
+      - name: Set up Node for the Activity build
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies and stage the production Activity
+        run: |
+          npm ci --prefer-offline --no-audit
+          sh scripts/activity/stage-activity-server.sh
+
+      - name: Install the pinned Go linter
+        run: |
+          version=2.15.0
+          archive="golangci-lint-${version}-linux-amd64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/golangci/golangci-lint/releases/download/v${version}/${archive}"
+          printf '%s  %s\n' \
+            9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea "$archive" |
+            sha256sum -c -
+          tar -xzf "$archive" "golangci-lint-${version}-linux-amd64/golangci-lint"
+          printf '%s\n' "$RUNNER_TEMP/golangci-lint-${version}-linux-amd64" >> "$GITHUB_PATH"
+
+      - name: Check the origin and enforce per-file statement coverage
+        run: sh scripts/activity/check-activity-server.sh
+
+      - name: Build the production Activity origin image
+        if: ${{ !inputs.qualify-activity-image-in-release }}
+        run: |
+          docker buildx create --name activity-origin --driver docker-container --driver-opt \
+            image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+          docker buildx build --builder activity-origin --platform linux/amd64 --load \
+            --policy reset=true,filename=activity/server/Dockerfile.rego,strict=true \
+            --tag botge-activity-origin:ci \
+            --file activity/server/Dockerfile .
+
+      - name: Smoke-test the production Activity origin image
+        if: ${{ !inputs.qualify-activity-image-in-release }}
+        env:
+          BOTGE_ACTIVITY_IMAGE: botge-activity-origin:ci
+        working-directory: activity/server
+        run: go test -mod=readonly ./cmd/activity-server -run '^TestActivityImage$' -count=1

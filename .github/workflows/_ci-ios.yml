@@ -1,0 +1,36 @@
+name: CI / iOS
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Standard macOS runners are free for public repositories; see docs/PRODUCTION.md#cost-policy.
+  # `xcode-27` is the standard-size preview image with Xcode 27 (`macos-latest` has only Xcode 26);
+  # never use its paid larger variant.
+  ios:
+    name: iOS lint, tests and coverage
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      BOTGE_IOS_DESTINATION: platform=iOS Simulator,name=iPhone 17e,OS=latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up iOS tools
+        uses: $/.github/actions/ios-setup
+
+      - name: Check Swift formatting and lints
+        run: sh scripts/ios/check-ios.sh lint
+
+      - name: Analyze, test and enforce coverage from one instrumented build
+        run: sh scripts/ios/check-ios.sh ci

@@ -1,0 +1,24 @@
+name = 'botge_core_lean'
+version = '0.1.0'
+keywords = ['formal-methods', 'tickets', 'state-machine']
+defaultTargets = ['BotgeCoreLean', 'audit_axioms', 'conformance_traces']
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+maxSynthPendingDepth = 3
+warningAsError = true
+
+[[lean_lib]]
+name = 'BotgeCoreLean'
+
+[[lean_exe]]
+name = 'audit_axioms'
+root = 'BotgeCoreLean.AuditAxioms'
+supportInterpreter = true
+
+[[lean_exe]]
+name = 'conformance_traces'
+root = 'BotgeCoreLean.Conformance'
+supportInterpreter = true

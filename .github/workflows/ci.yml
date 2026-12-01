@@ -1,0 +1,201 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  schedule:
+    - cron: '37 4 * * 0'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      qualify-activity-image-in-release:
+        description: The release workflow will build and smoke-test the exact Activity candidate.
+        type: boolean
+        default: false
+      run-security:
+        description: Run dependency-security checks as part of CI.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check-pr-target:
+    if: github.event_name == 'pull_request'
+    uses: $/.github/workflows/_check-pr-target.yml
+    permissions: {}
+
+  changes:
+    name: Detect changes
+    needs: check-pr-target
+    if: >-
+      always() && !cancelled() && (needs.check-pr-target.result == 'success' ||
+      needs.check-pr-target.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      rust: ${{ github.event_name == 'pull_request' && steps.paths.outputs.rust || 'true' }}
+      go: ${{ github.event_name == 'pull_request' && steps.paths.outputs.go || 'false' }}
+      static: ${{ github.event_name == 'pull_request' && steps.paths.outputs.static || 'false' }}
+      activity:
+        ${{ github.event_name == 'pull_request' && steps.paths.outputs.activity || 'false' }}
+      markup: ${{ github.event_name == 'pull_request' && steps.paths.outputs.markup || 'false' }}
+      tooling: ${{ github.event_name == 'pull_request' && steps.paths.outputs.tooling || 'false' }}
+      shell: ${{ github.event_name == 'pull_request' && steps.paths.outputs.shell || 'false' }}
+      workflows:
+        ${{ github.event_name == 'pull_request' && steps.paths.outputs.workflows || 'false' }}
+      python: ${{ github.event_name == 'pull_request' && steps.paths.outputs.python || 'false' }}
+      ios: ${{ github.event_name == 'pull_request' && steps.paths.outputs.ios || 'false' }}
+      quantum-proofs:
+        ${{ github.event_name == 'pull_request' && steps.paths.outputs.quantum-proofs || 'false' }}
+      qsharp: ${{ github.event_name == 'pull_request' && steps.paths.outputs.qsharp || 'false' }}
+      chemistry-proofs:
+        ${{ github.event_name == 'pull_request' && steps.paths.outputs.chemistry-proofs || 'false'
+        }}
+      chemistry:
+        ${{ github.event_name == 'pull_request' && steps.paths.outputs.chemistry || 'false' }}
+      core-proofs:
+        ${{ github.event_name == 'pull_request' && steps.paths.outputs.core-proofs || 'false' }}
+      latex: ${{ github.event_name == 'pull_request' && steps.paths.outputs.latex || 'false' }}
+      regal: ${{ github.event_name == 'pull_request' && steps.paths.outputs.regal || 'false' }}
+    steps:
+      - name: Sparse-checkout CI path filters
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci-filters.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Classify changed inputs
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v4.0.3
+        id: paths
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: .github/ci-filters.yml
+
+  web-go:
+    name: Web and Go
+    needs: changes
+    if: needs.changes.result == 'success' && github.event_name == 'pull_request'
+    uses: $/.github/workflows/_ci-web-go.yml
+    with:
+      run-static: ${{ needs.changes.outputs.static == 'true' }}
+      run-markup: ${{ needs.changes.outputs.markup == 'true' }}
+      run-ts-coverage:
+        ${{ needs.changes.outputs.tooling == 'true' || needs.changes.outputs.activity == 'true' }}
+      run-go: ${{ needs.changes.outputs.go == 'true' }}
+      qualify-activity-image-in-release: ${{ inputs.qualify-activity-image-in-release }}
+
+  rust:
+    name: Rust
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    uses: $/.github/workflows/_ci-rust.yml
+    with:
+      full:
+        ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref == 'main' }}
+
+  ios:
+    name: iOS
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.ios == 'true'
+    uses: $/.github/workflows/_ci-ios.yml
+
+  science:
+    name: Science and Proofs
+    needs: changes
+    if: >-
+      needs.changes.result == 'success' && (needs.changes.outputs.quantum-proofs == 'true' ||
+      needs.changes.outputs.qsharp == 'true' || needs.changes.outputs.chemistry-proofs == 'true' ||
+      needs.changes.outputs.chemistry == 'true' || needs.changes.outputs.core-proofs == 'true' ||
+      needs.changes.outputs.latex == 'true')
+    uses: $/.github/workflows/_ci-science.yml
+    with:
+      quantum-proofs: ${{ needs.changes.outputs.quantum-proofs == 'true' }}
+      qsharp: ${{ needs.changes.outputs.qsharp == 'true' }}
+      chemistry-proofs: ${{ needs.changes.outputs.chemistry-proofs == 'true' }}
+      chemistry: ${{ needs.changes.outputs.chemistry == 'true' }}
+      core-proofs: ${{ needs.changes.outputs.core-proofs == 'true' }}
+      latex: ${{ needs.changes.outputs.latex == 'true' }}
+
+  tooling:
+    name: Tooling
+    needs: changes
+    if: >-
+      needs.changes.result == 'success' && (needs.changes.outputs.shell == 'true' ||
+      needs.changes.outputs.workflows == 'true' || needs.changes.outputs.python == 'true' ||
+      needs.changes.outputs.ios == 'true' || needs.changes.outputs.regal == 'true')
+    uses: $/.github/workflows/_ci-tooling.yml
+    with:
+      shell: ${{ needs.changes.outputs.shell == 'true' }}
+      workflows: ${{ needs.changes.outputs.workflows == 'true' }}
+      python: ${{ needs.changes.outputs.python == 'true' }}
+      ios: ${{ needs.changes.outputs.ios == 'true' }}
+      regal: ${{ needs.changes.outputs.regal == 'true' }}
+
+  security:
+    name: Dependency Security
+    needs: check-pr-target
+    if: >-
+      always() && !cancelled() && (needs.check-pr-target.result == 'success' ||
+      needs.check-pr-target.result == 'skipped') && github.event_name == 'pull_request' &&
+      inputs.run-security != false
+    uses: $/.github/workflows/dependency-security.yml
+
+  ci:
+    name: CI
+    needs: [check-pr-target, changes, web-go, rust, ios, science, tooling, security]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sparse-checkout summary renderer
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci/render_summary.py
+          sparse-checkout-cone-mode: false
+
+      - name: Render summary and require every stage to pass
+        env:
+          RESULTS: >-
+            check-pr-target=${{ needs.check-pr-target.result }} changes=${{ needs.changes.result }}
+            web-go=${{ needs.web-go.result }} rust=${{ needs.rust.result }} ios=${{ needs.ios.result
+            }} science=${{ needs.science.result }} tooling=${{ needs.tooling.result }} security=${{
+            needs.security.result }}
+        run: |
+          args=()
+          status=0
+          for entry in $RESULTS; do
+            name=${entry%%=*}
+            state=${entry#*=}
+            args+=(--status "${name}=${state}")
+            case "$state" in
+              success | skipped) ;;
+              *)
+                printf 'CI stage %s ended as %s.\n' "$name" "$state" >&2
+                status=1
+                ;;
+            esac
+          done
+          python3 scripts/ci/render_summary.py --title 'CI Summary' "${args[@]}"
+          case "$RESULTS" in
+            *changes=success*) ;;
+            *) status=1 ;;
+          esac
+          exit "$status"

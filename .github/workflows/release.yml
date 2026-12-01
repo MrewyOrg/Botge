@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  filter-paths:
+    name: Filter release paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      bot: ${{ steps.changes.outputs.release-bot }}
+      activity: ${{ steps.changes.outputs.release-activity }}
+      quantum: ${{ steps.changes.outputs.release-quantum }}
+      chemistry: ${{ steps.changes.outputs.release-chemistry }}
+      candidates: ${{ steps.candidates.outputs.matrix }}
+    steps:
+      - name: Sparse-checkout CI path filters and candidate matrix helper
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/ci-filters.yml
+            scripts/ci/candidate_matrix.py
+          sparse-checkout-cone-mode: false
+
+      - name: Classify changed release paths
+        uses: dorny/paths-filter@v4.0.3
+        id: changes
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: .github/ci-filters.yml
+
+      - name: Select native candidate builds
+        id: candidates
+        env:
+          BUILD_BOT: ${{ steps.changes.outputs.release-bot }}
+          BUILD_ACTIVITY: ${{ steps.changes.outputs.release-activity }}
+          BUILD_QUANTUM: ${{ steps.changes.outputs.release-quantum }}
+          BUILD_CHEMISTRY: ${{ steps.changes.outputs.release-chemistry }}
+        run: |
+          python3 scripts/ci/candidate_matrix.py \
+            --bot "$BUILD_BOT" \
+            --activity "$BUILD_ACTIVITY" \
+            --quantum "$BUILD_QUANTUM" \
+            --chemistry "$BUILD_CHEMISTRY" \
+            --github-output "$GITHUB_OUTPUT"
+
+  validate:
+    name: Validate
+    needs: filter-paths
+    if: ${{ !cancelled() }}
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      qualify-activity-image-in-release: >-
+        ${{ needs.filter-paths.result == 'success' && needs.filter-paths.outputs.activity == 'true'
+        && !github.event.pull_request.draft && github.event.pull_request.head.ref == 'dev' &&
+        github.event.pull_request.head.repo.full_name == github.repository }}
+      run-security: true
+
+  build:
+    name: Build and Publish
+    needs: [validate, filter-paths]
+    if: >-
+      (needs.filter-paths.outputs.bot == 'true' || needs.filter-paths.outputs.activity == 'true' ||
+      needs.filter-paths.outputs.quantum == 'true' || needs.filter-paths.outputs.chemistry ==
+      'true') && !github.event.pull_request.draft && github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: $/.github/workflows/_release-build.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    secrets: inherit
+    with:
+      build-bot: ${{ needs.filter-paths.outputs.bot == 'true' }}
+      build-activity: ${{ needs.filter-paths.outputs.activity == 'true' }}
+      build-quantum: ${{ needs.filter-paths.outputs.quantum == 'true' }}
+      build-chemistry: ${{ needs.filter-paths.outputs.chemistry == 'true' }}
+      candidates: ${{ needs.filter-paths.outputs.candidates }}
+
+  deploy:
+    name: Deploy
+    needs: [validate, filter-paths, build]
+    if: >-
+      always() && !cancelled() && !github.event.pull_request.draft && needs.validate.result ==
+      'success' && needs.filter-paths.result == 'success' && (((needs.filter-paths.outputs.bot ==
+      'true' || needs.filter-paths.outputs.activity == 'true' || needs.filter-paths.outputs.quantum
+      == 'true' || needs.filter-paths.outputs.chemistry == 'true') && needs.build.result ==
+      'success') || (needs.filter-paths.outputs.bot == 'false' &&
+      needs.filter-paths.outputs.activity == 'false' && needs.filter-paths.outputs.quantum ==
+      'false' && needs.filter-paths.outputs.chemistry == 'false' && needs.build.result ==
+      'skipped'))
+    uses: $/.github/workflows/_release-deploy.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+      attestations: write
+    secrets: inherit
+    with:
+      build-bot: ${{ needs.filter-paths.outputs.bot == 'true' }}
+      build-activity: ${{ needs.filter-paths.outputs.activity == 'true' }}
+      build-quantum: ${{ needs.filter-paths.outputs.quantum == 'true' }}
+      build-chemistry: ${{ needs.filter-paths.outputs.chemistry == 'true' }}
+      bot-digest: ${{ needs.build.outputs.bot-digest }}
+      quantum-digest: ${{ needs.build.outputs.quantum-digest }}
+      chemistry-digest: ${{ needs.build.outputs.chemistry-digest }}
+      activity-amd64: ${{ needs.build.outputs.activity-amd64 }}
+      activity-archive-sha256: ${{ needs.build.outputs.activity-archive-sha256 }}
+      activity-artifact-id: ${{ needs.build.outputs.activity-artifact-id }}

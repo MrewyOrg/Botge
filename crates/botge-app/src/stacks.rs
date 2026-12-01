@@ -234,11 +234,12 @@ impl StackControls {
     let lifetime = next.as_ref().map_or(Duration::ZERO, Control::lifetime);
     self
       .0
-      .rotate(
+      .rotate_when(
         scope.owner,
         token,
         next.map(|state| (scope.guild, state)),
         lifetime,
+        |(guild, _)| *guild == scope.guild,
       )
       .map_err(Into::into)
   }
