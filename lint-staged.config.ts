@@ -8,7 +8,6 @@ const configuration: Configuration = {
   ],
   '*.scss': ['prettier --write', 'stylelint --max-warnings 0'],
   '*.md': ['prettier --write', 'markdownlint-cli2'],
-  '*.sh': ['prettier --write', 'shellcheck'],
   // Format only the staged Rust files. rustfmt normally follows module declarations.
   '*.rs': ['rustfmt --config skip_children=true'],
   '*.go': 'gofmt -w',
@@ -21,8 +20,9 @@ const configuration: Configuration = {
   // chktex reads ./.chktexrc from the repository root on its own.
   '*.tex': 'chktex -eall -n22 -n30 -q',
   '*.lean': '.venv/bin/botge-dev proofs scan-lean',
-  '!(*.ts|*.html|*.scss|*.md|*.sh|*.rs|*.go|*.py|*.swift|*.rego|*.qs|*.tex|*.lean|*.webp|*.png|*.pdf)':
-    ['prettier --write --ignore-unknown']
+  '!(*.ts|*.html|*.scss|*.md|*.rs|*.go|*.py|*.swift|*.rego|*.qs|*.tex|*.lean|*.webp|*.png|*.pdf)': [
+    'prettier --write --ignore-unknown'
+  ]
 };
 
 export default configuration;

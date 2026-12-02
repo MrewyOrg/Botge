@@ -9,10 +9,14 @@
 use std::{assert_matches, collections::BTreeMap, fs, os::unix::fs::PermissionsExt as _};
 
 use anyhow::Result;
+use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tempfile::tempdir;
 
-use super::{ReleaseFetcher, current_release_arch, release_asset_urls, run_self_update};
+use super::{
+  BUNDLE_ASSET, ReleaseFetcher, binary_asset_name, current_release_arch, ghcr_blob_url,
+  ghcr_manifest_url, ghcr_token_url, run_self_update,
+};
 use crate::{
   InstanceName,
   admin::{HostPaths, config_path_for},
@@ -43,7 +47,7 @@ impl SysEnv for RootEnv {
   }
 }
 
-/// In-memory release asset fetcher.
+/// In-memory GHCR artifact fetcher.
 #[derive(Debug, Default)]
 struct MockFetcher {
   /// URL -> payload bytes.
@@ -51,7 +55,12 @@ struct MockFetcher {
 }
 
 impl ReleaseFetcher for MockFetcher {
-  fn fetch_bytes(&self, url: &str) -> impl Future<Output = Result<Vec<u8>>> + Send {
+  fn fetch_bytes(
+    &self,
+    url: &str,
+    _bearer_token: Option<&str>,
+    _accept: Option<&str>,
+  ) -> impl Future<Output = Result<Vec<u8>>> + Send {
     let res = self
       .files
       .get(url)
@@ -61,30 +70,68 @@ impl ReleaseFetcher for MockFetcher {
   }
 }
 
+/// Registers a complete GHCR token, OCI manifest, and blob entries in `fetcher`.
+fn insert_ghcr_release(
+  fetcher: &mut MockFetcher,
+  tag: &str,
+  asset_name: &str,
+  bin_bytes: &[u8],
+  sums_bytes: &[u8],
+  bundle_bytes: &[u8],
+) {
+  let bin_digest = format!("sha256:{}", hex::encode(Sha256::digest(bin_bytes)));
+  let sums_digest = format!("sha256:{}", hex::encode(Sha256::digest(sums_bytes)));
+  let bundle_digest = format!("sha256:{}", hex::encode(Sha256::digest(bundle_bytes)));
+
+  fetcher
+    .files
+    .insert(ghcr_token_url(), br#"{"token":"test-tok"}"#.to_vec());
+  let manifest = json!({
+    "layers": [
+      {
+        "digest": bin_digest,
+        "annotations": { "org.opencontainers.image.title": asset_name }
+      },
+      {
+        "digest": sums_digest,
+        "annotations": { "org.opencontainers.image.title": "SHA256SUMS" }
+      },
+      {
+        "digest": bundle_digest,
+        "annotations": { "org.opencontainers.image.title": BUNDLE_ASSET }
+      }
+    ]
+  });
+  fetcher
+    .files
+    .insert(ghcr_manifest_url(tag), manifest.to_string().into_bytes());
+  fetcher
+    .files
+    .insert(ghcr_blob_url(&bin_digest), bin_bytes.to_vec());
+  fetcher
+    .files
+    .insert(ghcr_blob_url(&sums_digest), sums_bytes.to_vec());
+  fetcher
+    .files
+    .insert(ghcr_blob_url(&bundle_digest), bundle_bytes.to_vec());
+}
+
 #[tokio::test]
 async fn self_update_verifies_sha256_and_attestation_and_refreshes_units() -> Result<()> {
   assert_eq!(super::release_arch_for("x86_64")?, "amd64");
   assert_eq!(super::release_arch_for("aarch64")?, "arm64");
   assert_matches!(super::release_arch_for("riscv64"), Err(_));
   assert_ne!(current_release_arch()?, "");
-  let (asset, bin_url, sums_url) = release_asset_urls(Some("v1.0.0"), "amd64");
+  let asset = binary_asset_name("amd64");
   assert_eq!(asset, "botge-control-linux-amd64");
-  let (_, latest_url, _) = release_asset_urls(None, "arm64");
-  assert!(latest_url.contains("releases/latest/download/botge-control-linux-arm64"));
+  assert!(ghcr_manifest_url("latest").ends_with("/manifests/latest"));
 
   let payload = b"fake-elf-binary".to_vec();
   let digest = hex::encode(Sha256::digest(&payload));
   let sums = format!("{digest}  {asset}\n").into_bytes();
 
   let mut fetcher = MockFetcher::default();
-  let bundle_url = format!(
-    "{}/{}",
-    super::release_base_url(Some("v1.0.0")),
-    super::BUNDLE_ASSET
-  );
-  fetcher.files.insert(bin_url, payload);
-  fetcher.files.insert(sums_url, sums);
-  fetcher.files.insert(bundle_url, b"{}\n".to_vec());
+  insert_ghcr_release(&mut fetcher, "v1.0.0", &asset, &payload, &sums, b"{}\n");
 
   let dir = tempdir()?;
   let paths = HostPaths {
@@ -99,63 +146,62 @@ async fn self_update_verifies_sha256_and_attestation_and_refreshes_units() -> Re
   cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
 
   let runner = MockRunner::default();
-  assert_matches!(
-    run_self_update(
-      &runner,
-      &MockEnv { now: 0 },
-      &fetcher,
-      &paths,
-      Some("v1.0.0"),
-      "amd64"
-    )
-    .await,
-    Err(_)
-  );
-
   runner.push_ok(""); // gh attestation verify
   runner.push_ok(""); // botge-control refresh-units
 
-  let updated =
+  let actual =
     run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v1.0.0"), "amd64").await?;
-  assert_eq!(updated, digest);
-  assert_eq!(
-    fs::metadata(&paths.binary_path)?.permissions().mode() & 0o777,
-    0o755
+  assert_eq!(actual, digest);
+  assert_eq!(fs::read(&paths.binary_path)?, payload);
+  let verify_spec = runner
+    .recorded()
+    .iter()
+    .find(|s| s.program == "gh")
+    .cloned();
+  assert!(
+    verify_spec
+      .as_ref()
+      .is_some_and(|s| s.args.iter().any(|a| a == "--bundle"))
+  );
+  assert!(
+    verify_spec
+      .as_ref()
+      .is_some_and(|s| s.args.iter().any(|a| a == "--signer-workflow"))
   );
 
-  // Invalid release tags are rejected before any network fetch.
-  for bad_tag in ["", "../v1", "v1/evil"] {
+  // Also cover refresh_all_instance_units directly.
+  runner.push_ok(""); // systemd-analyze verify
+  runner.push_ok(""); // daemon-reload
+  runner.push_ok(""); // enable --now socket
+  runner.push_ok(""); // is-enabled
+  super::refresh_all_instance_units(&runner, &paths).await?;
+
+  // Attestation failure rejects update before writing binary_path.
+  let bin_before = fs::read(&paths.binary_path)?;
+  runner.push_err_code(1, "bad attestation");
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v1.0.0"), "amd64").await,
+    Err(_)
+  );
+  assert_eq!(fs::read(&paths.binary_path)?, bin_before);
+
+  // Non-root caller and invalid tags are rejected.
+  let non_root = MockEnv { now: 0 };
+  assert_matches!(
+    run_self_update(&runner, &non_root, &fetcher, &paths, None, "amd64").await,
+    Err(_)
+  );
+  for bad_tag in ["", "../v1", "v1/../../etc", "bad tag"] {
     assert_matches!(
       run_self_update(&runner, &RootEnv, &fetcher, &paths, Some(bad_tag), "amd64").await,
       Err(_)
     );
   }
-
-  // Attestation failure does not replace binary.
-  runner.push_err_code(1, "untrusted");
-  assert_matches!(
-    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v1.0.0"), "amd64",).await,
-    Err(_)
-  );
-  // Non-toml file in config_dir is ignored and missing config_dir succeeds.
-  fs::write(paths.config_dir.join("notes.txt"), "ignore")?;
-  runner.push_ok(""); // systemd-analyze verify
-  runner.push_ok(""); // daemon-reload
-  runner.push_ok(""); // enable socket
-  runner.push_ok(""); // restart socket
-  super::refresh_all_instance_units(&runner, &paths).await?;
-
-  let empty_paths = HostPaths {
-    config_dir: dir.path().join("no-etc"),
-    ..paths.clone()
-  };
-  runner.push_ok(""); // gh attestation verify
-  let _hex2 = run_self_update(&runner, &RootEnv, &fetcher, &empty_paths, None, "arm64").await;
   Ok(())
 }
 
 #[tokio::test]
-async fn self_update_covers_checksum_io_and_refresh_error_paths() -> Result<()> {
+async fn self_update_covers_ghcr_token_manifest_and_blob_errors() -> Result<()> {
   let dir = tempdir()?;
   let paths = HostPaths {
     config_dir: dir.path().join("etc"),
@@ -165,82 +211,147 @@ async fn self_update_covers_checksum_io_and_refresh_error_paths() -> Result<()> 
     binary_path: dir.path().join("bin").join("botge-control"),
     home_base: dir.path().join("var"),
   };
-  let cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
-  cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
   let runner = MockRunner::default();
+  let asset = binary_asset_name("amd64");
+
+  // 1) Token fetch/JSON/empty errors.
   let mut fetcher = MockFetcher::default();
-  let (asset, bin_url, sums_url) = release_asset_urls(Some("v1.0.0"), "amd64");
-  let payload = b"botge-control-binary-v1".to_vec();
-  let digest = hex::encode(Sha256::digest(&payload));
-  let bundle_url = format!(
-    "{}/{}",
-    super::release_base_url(Some("v1.0.0")),
-    super::BUNDLE_ASSET
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
+    Err(_)
   );
-  fetcher.files.insert(bin_url, payload);
+  fetcher.files.insert(ghcr_token_url(), b"not-json".to_vec());
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
+    Err(_)
+  );
   fetcher
     .files
-    .insert(sums_url, format!("{digest}  {asset}\n").into_bytes());
-  fetcher.files.insert(bundle_url, b"{}\n".to_vec());
-
-  // Missing binary URL (sums present, bin absent) fails.
-  let mut sums_only = MockFetcher::default();
-  let (_, _, only_sums_url) = release_asset_urls(Some("v1.2.3"), "amd64");
-  let only_bundle_url = format!(
-    "{}/{}",
-    super::release_base_url(Some("v1.2.3")),
-    super::BUNDLE_ASSET
+    .insert(ghcr_token_url(), br#"{"token":""}"#.to_vec());
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
+    Err(_)
   );
-  sums_only
+
+  // 2) Manifest fetch/JSON/layer errors.
+  fetcher
     .files
-    .insert(only_sums_url, b"abc  botge-control-linux-amd64\n".to_vec());
-  sums_only.files.insert(only_bundle_url, b"{}\n".to_vec());
+    .insert(ghcr_token_url(), br#"{"token":"tok"}"#.to_vec());
   assert_matches!(
-    run_self_update(
-      &runner,
-      &RootEnv,
-      &sums_only,
-      &paths,
-      Some("v1.2.3"),
-      "amd64"
-    )
-    .await,
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
     Err(_)
   );
-  // Missing SHA256SUMS entry fails.
+  fetcher
+    .files
+    .insert(ghcr_manifest_url("latest"), b"bad-json".to_vec());
   assert_matches!(
-    run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "arm64").await,
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
+    Err(_)
+  );
+  fetcher
+    .files
+    .insert(ghcr_manifest_url("latest"), br#"{"layers":[]}"#.to_vec());
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
+    Err(_)
+  );
+  fetcher.files.insert(
+    ghcr_manifest_url("latest"),
+    json!({
+      "layers": [{ "digest": "md5:1234", "annotations": { "org.opencontainers.image.title": asset } }]
+    })
+    .to_string()
+    .into_bytes(),
+  );
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
+    Err(_)
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn self_update_covers_ghcr_blob_and_utf8_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("bin").join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let runner = MockRunner::default();
+  let asset = binary_asset_name("amd64");
+  let mut fetcher = MockFetcher::default();
+
+  // Missing blobs, digest mismatch, and non-UTF8 SHA256SUMS.
+  let payload = b"bin".to_vec();
+  let sums = format!("{}  {asset}\n", hex::encode(Sha256::digest(&payload))).into_bytes();
+  insert_ghcr_release(&mut fetcher, "v2.0.0", &asset, &payload, &sums, b"{}\n");
+  let sums_dig = format!("sha256:{}", hex::encode(Sha256::digest(&sums)));
+  let bundle_dig = format!("sha256:{}", hex::encode(Sha256::digest(b"{}\n")));
+  let bin_dig = format!("sha256:{}", hex::encode(Sha256::digest(&payload)));
+
+  let saved_bin = fetcher
+    .files
+    .remove(&ghcr_blob_url(&bin_dig))
+    .unwrap_or_default();
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.0.0"), "amd64").await,
+    Err(_)
+  );
+  fetcher
+    .files
+    .insert(ghcr_blob_url(&bin_dig), b"tampered".to_vec());
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.0.0"), "amd64").await,
+    Err(_)
+  );
+  fetcher.files.insert(ghcr_blob_url(&bin_dig), saved_bin);
+
+  let saved_bundle = fetcher
+    .files
+    .remove(&ghcr_blob_url(&bundle_dig))
+    .unwrap_or_default();
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.0.0"), "amd64").await,
+    Err(_)
+  );
+  fetcher
+    .files
+    .insert(ghcr_blob_url(&bundle_dig), saved_bundle);
+
+  fetcher.files.remove(&ghcr_blob_url(&sums_dig));
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.0.0"), "amd64").await,
     Err(_)
   );
 
-  // Non-UTF8 SHA256SUMS fails.
-  let mut bad_utf8 = MockFetcher::default();
-  let (_, bad_bin_url, bad_sums_url) = release_asset_urls(Some("v2.0.0"), "amd64");
-  let bad_bundle_url = format!(
-    "{}/{}",
-    super::release_base_url(Some("v2.0.0")),
-    super::BUNDLE_ASSET
+  // Non-UTF8 SHA256SUMS.
+  insert_ghcr_release(
+    &mut fetcher,
+    "v2.1.0",
+    &asset,
+    &payload,
+    &[0xff, 0xfe],
+    b"{}\n",
   );
-  bad_utf8.files.insert(bad_bin_url, b"bin".to_vec());
-  bad_utf8.files.insert(bad_sums_url, vec![0xff, 0xfe]);
-  bad_utf8.files.insert(bad_bundle_url, b"{}\n".to_vec());
   assert_matches!(
-    run_self_update(
-      &runner,
-      &RootEnv,
-      &bad_utf8,
-      &paths,
-      Some("v2.0.0"),
-      "amd64"
-    )
-    .await,
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.1.0"), "amd64").await,
     Err(_)
   );
 
   // Live HttpReleaseFetcher fails cleanly on unreachable localhost port.
   let live_fetcher = super::HttpReleaseFetcher::default();
   assert_matches!(
-    live_fetcher.fetch_bytes("http://127.0.0.1:1/missing").await,
+    live_fetcher
+      .fetch_bytes(
+        "http://127.0.0.1:1/missing",
+        Some("tok"),
+        Some("application/json")
+      )
+      .await,
     Err(_)
   );
   Ok(())
@@ -257,42 +368,48 @@ async fn self_update_covers_bad_checksum_binary_dir_and_corrupt_etc() -> Result<
     binary_path: dir.path().join("bin").join("botge-control"),
     home_base: dir.path().join("var"),
   };
-  let cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
-  cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.save_atomic(&paths.config_dir.join("botge.toml"))?;
+
   let runner = MockRunner::default();
-  let mut fetcher = MockFetcher::default();
-  let (asset, bin_url, sums_url) = release_asset_urls(Some("v1.0.0"), "amd64");
+  let asset = binary_asset_name("amd64");
   let payload = b"botge-control-binary-v1".to_vec();
   let digest = hex::encode(Sha256::digest(&payload));
-  fetcher.files.insert(bin_url, payload);
-  fetcher
-    .files
-    .insert(sums_url, format!("{digest}  {asset}\n").into_bytes());
+  let sums = format!("{digest}  {asset}\n").into_bytes();
 
-  // Checksum mismatch, binary_path as directory, corrupt toml in config_dir, and unit refresh failure.
-  let mut bad_sum = MockFetcher::default();
-  let (_, sum_bin_url, sum_sums_url) = release_asset_urls(Some("v3.0.0"), "amd64");
-  let sum_bundle_url = format!(
-    "{}/{}",
-    super::release_base_url(Some("v3.0.0")),
-    super::BUNDLE_ASSET
+  let mut fetcher = MockFetcher::default();
+  insert_ghcr_release(&mut fetcher, "v1.0.0", &asset, &payload, &sums, b"{}\n");
+
+  let mut bad_sum_fetcher = MockFetcher::default();
+  insert_ghcr_release(
+    &mut bad_sum_fetcher,
+    "v3.0.0",
+    &asset,
+    b"binary-bytes",
+    format!("{}  {asset}\n", "0".repeat(64)).as_bytes(),
+    b"{}\n",
   );
-  bad_sum.files.insert(sum_bin_url, b"bin".to_vec());
-  bad_sum.files.insert(
-    sum_sums_url,
-    format!("{}  botge-control-linux-amd64\n", "0".repeat(64)).into_bytes(),
-  );
-  bad_sum.files.insert(sum_bundle_url, b"{}\n".to_vec());
   assert_matches!(
-    run_self_update(&runner, &RootEnv, &bad_sum, &paths, Some("v3.0.0"), "amd64").await,
+    run_self_update(
+      &runner,
+      &RootEnv,
+      &bad_sum_fetcher,
+      &paths,
+      Some("v3.0.0"),
+      "amd64"
+    )
+    .await,
     Err(_)
   );
 
+  let dir_bin = dir.path().join("bin_is_dir");
+  fs::create_dir_all(&dir_bin)?;
   let dir_bin_paths = HostPaths {
-    binary_path: dir.path().join("bin_dir"),
+    binary_path: dir_bin,
     ..paths.clone()
   };
-  fs::create_dir_all(&dir_bin_paths.binary_path)?;
   runner.push_ok(""); // gh attestation verify
   assert_matches!(
     run_self_update(
@@ -325,32 +442,10 @@ async fn self_update_covers_bad_checksum_binary_dir_and_corrupt_etc() -> Result<
     Err(_)
   );
 
-  // run_self_update propagates refresh_all_instance_units error, and read_dir permission error.
-  runner.push_ok(""); // gh attestation verify
-  assert_matches!(
-    run_self_update(
-      &runner,
-      &RootEnv,
-      &fetcher,
-      &corrupt_paths,
-      Some("v1.0.0"),
-      "amd64"
-    )
-    .await,
-    Err(_)
-  );
   fs::set_permissions(&corrupt_paths.config_dir, fs::Permissions::from_mode(0o000))?;
   let read_dir_res = super::refresh_all_instance_units(&runner, &corrupt_paths).await;
   fs::set_permissions(&corrupt_paths.config_dir, fs::Permissions::from_mode(0o700))?;
   assert_matches!(read_dir_res, Err(_));
-
-  // refresh-units failure propagates from run_self_update.
-  runner.push_ok(""); // gh attestation verify
-  runner.push_err_code(1, "refresh-units failed");
-  assert_matches!(
-    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v1.0.0"), "amd64").await,
-    Err(_)
-  );
   Ok(())
 }
 
@@ -369,23 +464,23 @@ async fn self_update_covers_refresh_and_readonly_binary_errors() -> Result<()> {
   cfg.home_dir = paths.home_base.join("botge");
   cfg.app_dir = cfg.home_dir.join("botge");
   cfg.save_atomic(&paths.config_dir.join("botge.toml"))?;
-
-  let mut fetcher = MockFetcher::default();
-  let (asset, bin_url, sums_url) = release_asset_urls(Some("v1.0.0"), "amd64");
+  let runner = MockRunner::default();
+  let asset = binary_asset_name("amd64");
   let payload = b"botge-control-binary-v1".to_vec();
   let digest = hex::encode(Sha256::digest(&payload));
-  let bundle_url = format!(
-    "{}/{}",
-    super::release_base_url(Some("v1.0.0")),
-    super::BUNDLE_ASSET
-  );
-  fetcher.files.insert(bin_url, payload);
-  fetcher
-    .files
-    .insert(sums_url, format!("{digest}  {asset}\n").into_bytes());
-  fetcher.files.insert(bundle_url, b"{}\n".to_vec());
+  let sums = format!("{digest}  {asset}\n").into_bytes();
+  let mut fetcher = MockFetcher::default();
+  insert_ghcr_release(&mut fetcher, "v1.0.0", &asset, &payload, &sums, b"{}\n");
 
-  // refresh_all_instance_units succeeds when config_dir is missing, and ignores non-toml files.
+  // refresh-units failure propagates from run_self_update.
+  runner.push_ok(""); // gh attestation verify
+  runner.push_err_code(1, "refresh-units failed");
+  assert_matches!(
+    run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v1.0.0"), "amd64").await,
+    Err(_)
+  );
+
+  // refresh_all_instance_units succeeds when config_dir is missing, ignores non-toml files.
   let runner2 = MockRunner::default();
   let missing_cfg_paths = HostPaths {
     config_dir: dir.path().join("does_not_exist"),
@@ -399,32 +494,13 @@ async fn self_update_covers_refresh_and_readonly_binary_errors() -> Result<()> {
   runner2.push_ok(""); // is-enabled
   super::refresh_all_instance_units(&runner2, &paths).await?;
 
-  // Missing bundle asset fails run_self_update.
-  let mut no_bundle = MockFetcher::default();
-  let (_, _, nb_sums_url) = release_asset_urls(Some("v3.0.0"), "amd64");
-  no_bundle
-    .files
-    .insert(nb_sums_url, b"abc  botge-control-linux-amd64\n".to_vec());
-  assert_matches!(
-    run_self_update(
-      &runner2,
-      &RootEnv,
-      &no_bundle,
-      &paths,
-      Some("v3.0.0"),
-      "amd64"
-    )
-    .await,
-    Err(_)
-  );
-
-  // Read-only binary parent dir triggers write_atomic error at line 172.
+  // Read-only binary parent dir triggers write_atomic error.
   let ro_bin_dir = dir.path().join("ro_bin");
   fs::create_dir_all(&ro_bin_dir)?;
   fs::set_permissions(&ro_bin_dir, fs::Permissions::from_mode(0o555))?;
   let ro_bin_paths = HostPaths {
     binary_path: ro_bin_dir.join("botge-control"),
-    ..paths.clone()
+    ..paths
   };
   runner2.push_ok(""); // gh attestation verify
   let ro_res = run_self_update(

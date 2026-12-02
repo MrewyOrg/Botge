@@ -1,0 +1,40 @@
+{
+  "name": "@botge/docs",
+  "private": true,
+  "description": "Botge documentation site built with Astro Starlight.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MrewyOrg/Botge.git",
+    "directory": "docs"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --host 127.0.0.1",
+    "build": "astro build",
+    "check:legal": "node scripts/check-legal-parity.ts",
+    "preview": "astro preview --host 127.0.0.1",
+    "typecheck": "ASTRO_TELEMETRY_DISABLED=1 astro sync && tsc --project tsconfig.json",
+    "api:activity": "typedoc --options typedoc.json",
+    "stage:rust": "node scripts/stage-rustdoc.ts"
+  },
+  "engines": {
+    "node": ">=26.13.0",
+    "npm": ">=11.20.0"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.3.10",
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.14",
+    "astro-mermaid": "^2.2.1",
+    "katex": "^0.16.47",
+    "mermaid": "^12.4.1",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0",
+    "starlight-links-validator": "^0.27.1"
+  },
+  "devDependencies": {
+    "sass": "^1.108.2",
+    "typedoc": "^0.28.20"
+  }
+}

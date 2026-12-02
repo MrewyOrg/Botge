@@ -288,10 +288,7 @@ async fn restore_volume_and_verify(
   env: &BTreeMap<String, String>,
   staged_db: &Path,
 ) -> Result<()> {
-  let mount = format!(
-    "type=bind,src={},dst=/restore.redb,readonly",
-    staged_db.display()
-  );
+  let volume = format!("{}:/restore.redb:ro", staged_db.display());
   run_all_checked(
     runner,
     &[
@@ -306,8 +303,8 @@ async fn restore_volume_and_verify(
           "-T",
           "--user",
           "0:0",
-          "--mount",
-          &mount,
+          "--volume",
+          &volume,
           "--entrypoint",
           "sh",
           "botge",

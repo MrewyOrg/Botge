@@ -14,7 +14,15 @@ const globalConfig: readonly Readonly<Config>[] = defineConfig([
   { name: 'globalLinterOptions', linterOptions: { noInlineConfig: true } },
   // Git-ignored downloads: cached reference snapshots and Lake's Mathlib and widget packages.
   globalIgnores(
-    ['activity/dist/', 'target/', 'coverage/', '.agents/references/cache/', '**/.lake/'],
+    [
+      'activity/dist/',
+      'docs/dist/',
+      'docs/.astro/',
+      'target/',
+      'coverage/',
+      '.agents/references/cache/',
+      '**/.lake/'
+    ],
     'globalIgnores'
   )
 ]);

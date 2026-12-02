@@ -117,10 +117,7 @@ pub async fn run_import_data(
   stop_args.extend(["stop".to_owned(), "botge".to_owned()]);
   let stop_spec = runuser_docker_spec(config, &rootless, stop_args);
 
-  let mount = format!(
-    "type=bind,src={},dst=/import_src,readonly",
-    stage_dir.path().display()
-  );
+  let volume = format!("{}:/import_src:ro", stage_dir.path().display());
   let mut run_args = base_args;
   run_args.extend([
     "run".to_owned(),
@@ -129,8 +126,8 @@ pub async fn run_import_data(
     "-T".to_owned(),
     "--user".to_owned(),
     "0:0".to_owned(),
-    "--mount".to_owned(),
-    mount,
+    "--volume".to_owned(),
+    volume,
     "--entrypoint".to_owned(),
     "sh".to_owned(),
     "botge".to_owned(),

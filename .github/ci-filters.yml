@@ -27,7 +27,6 @@ go:
   - 'assets/**'
   - '**/.npmrc'
   - '.nvmrc'
-  - '.husky/install.sh'
   - 'LICENSE.txt'
   - 'tsconfig.base.json'
   - 'scripts/botge_dev/activity/**'
@@ -119,7 +118,6 @@ tooling:
   - '.github/workflows/_ci-web-go.yml'
 
 shell:
-  - '**/*.sh'
   - '.husky/{pre-commit,commit-msg,post-merge}'
   - '.shellcheckrc'
   - 'scripts/botge_dev/quality/shell.py'
@@ -171,7 +169,6 @@ qsharp:
   - 'quantum/docs/botge-quantum.tex'
   - 'scripts/botge_dev/quantum/**'
   - 'quantum/lint-qsharp.ts'
-  - '.husky/install.sh'
   - 'package{,-lock}.json'
   - '**/.npmrc'
   - '.nvmrc'
@@ -298,7 +295,6 @@ release-activity:
   - '.github/workflows/release.yml'
   - '.github/workflows/_release-*.yml'
   - '.github/actions/docker-build-setup/**'
-  - '.husky/install.sh'
   - '.npmrc'
   - '.nvmrc'
   - 'LICENSE.txt'

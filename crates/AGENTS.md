@@ -71,5 +71,6 @@ surface (`unsafe_code` is forbidden). Deliberate choices that differ from the gu
 - Default hashers stay, because they protect untrusted keys (M-FAST-HASHER).
 - Native builds use measured mimalloc and generic CPU targets for portable AMD64 and ARM64 images
   (M-MIMALLOC-APPS, M-TARGET-CPU). Profiles and budgets are in
-  [resource usage](../docs/RESOURCE_USAGE.md); synthetic ARM64 results do not establish AMD64
-  latency or memory, so reassess layout changes with representative measurements.
+  [resource usage](../docs/src/content/docs/hosting/resource-usage.md); synthetic ARM64 results do
+  not establish AMD64 latency or memory, so reassess layout changes with representative
+  measurements.

@@ -2,7 +2,6 @@
   "recommendations": [
     // Development environment
     "docker.docker",
-    "ms-vscode-remote.remote-containers",
 
     // Languages and configuration
     "ahmadalli.vscode-nginx-conf",

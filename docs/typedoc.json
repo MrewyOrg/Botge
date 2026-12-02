@@ -1,0 +1,11 @@
+{
+  "entryPointStrategy": "expand",
+  "entryPoints": ["../activity/src"],
+  "exclude": ["**/*.test.ts", "**/tests/**"],
+  "tsconfig": "./tsconfig.typedoc.json",
+  "out": "./dist/api/activity",
+  "name": "Botge Activity API",
+  "readme": "none",
+  "excludePrivate": true,
+  "navigationLinks": { "Docs": "/Botge/", "Rust API": "/Botge/api/rust/" }
+}

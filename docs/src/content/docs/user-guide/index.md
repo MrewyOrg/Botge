@@ -1,0 +1,35 @@
+---
+title: User Guide
+description: Commands, Discord Activity features, and iOS app guide for Botge.
+sidebar:
+  order: 1
+---
+
+Botge lets you send and stack 7TV emotes in Discord chat, browse and compose in a Discord Activity,
+play multiplayer Guess, and manage your server's catalog from iPhone.
+
+## Command reference
+
+| Command / Action     | Scope        | What it does                                              |
+| -------------------- | ------------ | --------------------------------------------------------- |
+| `/emote-compose`     | Everywhere   | Render and stack emotes, custom emoji, or image URLs      |
+| `+emote`             | Chat         | Prefix shortcut for `/emote-compose` (when enabled)       |
+| `/emote-shortcuts`   | Everywhere   | Find the shortest unique name prefix for each emote       |
+| `/emote-stack`       | Server only  | Create, browse, and repost private saved 7TV stacks       |
+| `/quantum-emote`     | Everywhere\* | Draw an entangled base + overlay pair from the Q# sidecar |
+| `/react-emote`       | Everywhere\* | React two emotes under organic chemistry rules            |
+| `/quote`             | Everywhere   | Post one of your saved personal quotes                    |
+| `/quote-list`        | Everywhere   | Browse and delete your saved quotes privately             |
+| `Save Quote`         | Message menu | Save a message's text to your personal quote collection   |
+| `Delete Saved Quote` | Message menu | Delete a matching quote from your personal collection     |
+| `/clear-messages`    | Server admin | Delete earlier unpinned messages in the channel           |
+
+\*`/quantum-emote` and `/react-emote` are registered only when their sidecars are configured.
+
+## Guides
+
+- [Chat Emotes & Stacks](/Botge/user-guide/chat-emotes/)
+- [Activity & Guess](/Botge/user-guide/activity-and-guess/)
+- [iOS App](/Botge/user-guide/ios-app/)
+- [Quantum & Chemistry Emotes](/Botge/user-guide/quantum-and-chemistry/)
+- [Quotes & Server Tools](/Botge/user-guide/quotes-and-tools/)

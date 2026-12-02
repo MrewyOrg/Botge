@@ -7,7 +7,13 @@ import type { Config } from 'stylelint';
  */
 const config: Config = {
   extends: ['stylelint-config-standard-scss'],
-  ignoreFiles: ['**/node_modules/**', 'activity/dist/**', 'coverage/**'],
+  ignoreFiles: [
+    '**/node_modules/**',
+    'activity/dist/**',
+    'docs/dist/**',
+    'docs/.astro/**',
+    'coverage/**'
+  ],
   // The partials compile into one stylesheet, so custom properties and keyframes defined in any of
   // them are known in all of them.
   referenceFiles: [{ files: ['activity/src/**/*.scss'], customSyntax: scss }],

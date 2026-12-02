@@ -54,7 +54,7 @@ necessary to enforce these rules or provider requirements.
 
 `/emote-compose` and the `+` message shortcut download images, process them with FFmpeg, and upload
 Discord attachments. The optional nginx cache retains source images. Public CDN or API access and
-open-source software licenses do not establish rights to the artwork. The Activity’s optional 7TV
+open-source software licenses do not establish rights to the artwork. The Activity's optional 7TV
 discovery displays provider-hosted images and lets authorized members save references.
 
 - **7TV**: Its terms retain uploader ownership and grant service-related rights to 7TV. No blanket

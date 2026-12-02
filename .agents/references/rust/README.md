@@ -2,8 +2,8 @@
 
 These five references guide the Rust workspace. The [audit](AUDIT.md) records how Botge applies each
 guide and subguide. The [crate guidance](../../../crates/AGENTS.md) owns the checklist and project
-deviations. [Resource usage](../../../docs/RESOURCE_USAGE.md) records the measurements behind
-Botge's allocator and CPU target choices.
+deviations. [Resource usage](../../../docs/src/content/docs/hosting/resource-usage.md) records the
+measurements behind Botge's allocator and CPU target choices.
 
 ## Sources
 

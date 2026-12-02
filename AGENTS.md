@@ -1,8 +1,9 @@
 # Botge guidance
 
 Stack: Rust Discord bot, TypeScript/Go Activity, SwiftUI iOS app. Find code via the
-[source map](#source-map), read [architecture](docs/ARCHITECTURE.md) for cross-crate changes, and
-put user/hosting guides in the [wiki](https://github.com/MrewyOrg/Botge/wiki).
+[source map](#source-map), read [architecture](docs/src/content/docs/development/index.md) for
+cross-crate changes, and keep user/hosting guides in
+[docs/src/content/docs/](docs/src/content/docs/) ([live site](https://mrewyorg.github.io/Botge/)).
 
 Formatters, linters, and compilers enforce style, docs, and safety across languages (rustfmt/Clippy,
 Prettier/ESLint, SwiftFormat/SwiftLint, Ruff/Pyright). Fix findings rather than silencing them;
@@ -21,9 +22,10 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 - Routine checks never deploy, set up, tear down, import, or prune; Docker cleanup is manual; keep
   [approval-gated deployment](.github/workflows/README.md).
 - Keep tooling/services free (standard public-repo GitHub runners; no paid infra, larger runners,
-  storage, or trial credits); check [cost policy](docs/PRODUCTION.md#cost-policy).
-- Do not regenerate/edit doc PNGs unless asked; requested updates keep dark style and keep Mermaid
-  sources/links synced with implementation.
+  storage, or trial credits); check
+  [cost policy](docs/src/content/docs/hosting/production-contracts.md#cost-policy).
+- Keep inline Mermaid diagrams in `docs/src/content/docs/` synced with implementation; do not add
+  pre-rendered doc PNGs.
 
 ## TypeScript
 
@@ -78,7 +80,7 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
   production dependencies.
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
   systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, and native
-  backup/restore/self-update ([guide](docs/BOTGE_CONTROL.md)).
+  backup/restore/self-update ([guide](docs/src/content/docs/hosting/botge-control.md)).
 - Rust rules for all crates above: [crates/AGENTS.md](crates/AGENTS.md).
 - `ios/`: SwiftUI app ([guide](ios/README.md), [rules](ios/AGENTS.md)); `BotgeKit` calls bearer-only
   `/app/v1` routes enabled by `BOTGE_APP_API=true`.
@@ -94,4 +96,5 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) for CI, quality, proofs, Rust, iOS,
   Activity, ops, and agent helpers ([guide](scripts/README.md)).
 - `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`): see
-  [docs/BOTGE_CONTROL.md](docs/BOTGE_CONTROL.md) before changing deployment tooling.
+  [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing deployment
+  tooling.

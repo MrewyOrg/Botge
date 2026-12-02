@@ -112,7 +112,8 @@ jobs:
       'false' && needs.filter-paths.outputs.control == 'false' && needs.build.result == 'skipped'))
     uses: $/.github/workflows/_release-deploy.yml
     permissions:
-      contents: write
+      contents: read
+      packages: write
       pull-requests: read
       id-token: write
       attestations: write

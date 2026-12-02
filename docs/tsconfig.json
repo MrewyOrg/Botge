@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.base.json",
+  "include": [".astro/types.d.ts", "astro.config.ts", "src/**/*.ts", "scripts/**/*.ts"],
+  "compilerOptions": {
+    "composite": false,
+    // Astro's defineConfig/defineCollection return non-portable Zod/Starlight types; emit is off.
+    "declaration": false,
+    "declarationMap": false,
+    "isolatedDeclarations": false,
+    "incremental": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "preserve",
+    "tsBuildInfoFile": "../node_modules/.cache/botge/docs.tsbuildinfo"
+  }
+}

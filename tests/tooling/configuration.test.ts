@@ -37,14 +37,13 @@ test('staged Rust and Go format only the selected files', () => {
     '*.rs': ['rustfmt --config skip_children=true'],
     '*.ts': expect.arrayContaining(['prettier --write']) as unknown,
     '*.go': 'gofmt -w',
-    '!(*.ts|*.html|*.scss|*.md|*.sh|*.rs|*.go|*.py|*.swift|*.rego|*.qs|*.tex|*.lean|*.webp|*.png|*.pdf)':
+    '!(*.ts|*.html|*.scss|*.md|*.rs|*.go|*.py|*.swift|*.rego|*.qs|*.tex|*.lean|*.webp|*.png|*.pdf)':
       expect.arrayContaining(['prettier --write --ignore-unknown']) as unknown
   });
 });
 
-test('staged Shell, Rego, Q#, LaTeX, and Lean files run their dedicated checks', () => {
+test('staged Rego, Q#, LaTeX, and Lean files run their dedicated checks', () => {
   expect(staged).toMatchObject({
-    '*.sh': ['prettier --write', 'shellcheck'],
     '*.rego': 'regal lint',
     '*.tex': 'chktex -eall -n22 -n30 -q',
     '*.lean': '.venv/bin/botge-dev proofs scan-lean'

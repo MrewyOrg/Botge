@@ -1,0 +1,124 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'crates/**/*.rs'
+      - 'crates/**/Cargo.toml'
+      - 'quantum/proofs/certificate/**/*.rs'
+      - 'quantum/proofs/certificate/Cargo.toml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'activity/src/**/*.ts'
+      - 'activity/tsconfig.json'
+      - 'tsconfig.base.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'docs/**'
+      - 'crates/**/*.rs'
+      - 'crates/**/Cargo.toml'
+      - 'quantum/proofs/certificate/**/*.rs'
+      - 'quantum/proofs/certificate/Cargo.toml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'activity/src/**/*.ts'
+      - 'activity/tsconfig.json'
+      - 'tsconfig.base.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build docs and API reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Set up Rust for rustdoc
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: docs-rustdoc
+          cache-paths: target/debug
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+
+      - name: Check legal docs parity and docs types
+        run: |
+          npm run check:legal -w docs
+          npm run typecheck -w docs
+
+      - name: Build Starlight site
+        run: npm run build -w docs
+
+      - name: Generate Activity TypeDoc
+        run: npm run api:activity -w docs
+
+      - name: Generate Rust documentation
+        run: |
+          rm -rf target/doc
+          cargo doc --workspace --no-deps --locked
+
+      - name: Stage Rust documentation
+        run: npm run stage:rust -w docs
+
+      - name: Upload Pages artifact
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name ==
+          'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v4.0.0
+        with:
+          path: docs/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name ==
+      'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4.0.5
