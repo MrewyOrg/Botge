@@ -3,6 +3,9 @@
   // Invoked by the shell wrapper for npm's prepare lifecycle.
   "ignoreDependencies": ["husky"],
   // Supplied by the pinned Rust, Go, shell, Rego, and TeX toolchains.
-  "ignoreBinaries": ["rustfmt", "gofmt", "shellcheck", "regal", "chktex"],
-  "workspaces": { ".": { "ignore": ["tests/integration/**"] } }
+  "ignoreBinaries": ["rustfmt", "gofmt", "regal", "chktex"],
+  "workspaces": {
+    ".": { "ignore": ["tests/integration/**"] },
+    "docs": { "ignoreDependencies": ["katex"] }
+  }
 }

@@ -1,0 +1,22 @@
+---
+title: Getting Started
+description: Overview of Botge's surfaces and where to go next.
+sidebar:
+  order: 1
+---
+
+Botge brings 7TV emotes to Discord across three surfaces:
+
+- **Discord chat**: Stack emotes and images with `/emote-compose`, `+emote`, `/emote-stack`,
+  `/quantum-emote`, and `/react-emote`.
+- **Discord Activity**: Browse and compose server emotes inside Discord, manage catalog history, and
+  play multiplayer Guess.
+- **iOS app**: Manage server catalogs, browse 7TV, and join Guess rooms from iPhone with a Lock
+  Screen Live Activity.
+
+## Choose your path
+
+- **New to Botge in a server?** Start with the [User Guide](/Botge/user-guide/).
+- **Running your own instance?** Follow the [Quick Start](/Botge/getting-started/quick-start/) or
+  the full [Self-Hosting & Ops](/Botge/hosting/) guides.
+- **Contributing code or proofs?** Read [Architecture & Development](/Botge/development/).

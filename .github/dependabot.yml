@@ -20,18 +20,6 @@ updates:
           - '*'
     target-branch: dev
 
-  - package-ecosystem: devcontainers
-    directory: '/'
-    schedule:
-      interval: weekly
-      day: monday
-      time: '12:49'
-    groups:
-      devcontainer-features:
-        patterns:
-          - '*'
-    target-branch: dev
-
   - package-ecosystem: docker
     directories:
       - '/'

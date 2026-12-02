@@ -26,7 +26,6 @@
   "files.insertFinalNewline": true,
   // Generated files, dependency contents, and runtime output stay read-only in the editor.
   "files.readonlyInclude": {
-    ".devcontainer/devcontainer-lock.json": true,
     ".github/codeql/database/**/*": true,
     ".github/codeql/output/**/*": true,
     ".github/workflows/actions.lock": true,
@@ -280,7 +279,6 @@
     "https://developer.microsoft.com/json-schemas/": true,
     "https://json-schema.org/": true,
     "https://json.schemastore.org/": true,
-    "https://raw.githubusercontent.com/devcontainers/spec/": true,
     "https://raw.githubusercontent.com/microsoft/vscode/": true,
     "https://schemastore.azurewebsites.net/": true,
     "https://www.schemastore.org/": true

@@ -2,6 +2,8 @@
 /Cargo.lock
 /coverage
 /target/
+/docs/dist/
+/docs/.astro/
 /.agents/references/cache/
 **/.venv/
 **/.ruff_cache/

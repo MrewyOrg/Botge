@@ -1,0 +1,39 @@
+---
+title: Rust Workspace
+description: Private Rust crate responsibilities, dependency rules, and Serenity notes.
+sidebar:
+  order: 2
+---
+
+The root `Cargo.toml` is a virtual workspace whose default member is `botge`. Run
+`cargo check --workspace` (or `botge-dev rust static`) to check all crates, including
+`botge-quantum-certificate` in `quantum/proofs/certificate/`.
+
+## Crate map
+
+| Crate                       | Responsibility                                                  |
+| --------------------------- | --------------------------------------------------------------- |
+| `botge`                     | Configuration, startup wiring, health listener, CLI flags       |
+| `botge-domain`              | Shared records, canonical IDs, validation, catalog matching     |
+| `botge-storage`             | Synchronous `redb` schema, transactions, quotes, stacks         |
+| `botge-emotes`              | 7TV snapshots, WebSocket events, bounded FFmpeg rendering       |
+| `botge-app`                 | Authorization, state coordination, Guess rooms, admission       |
+| `botge-discord`             | Gateway, commands, Discord OAuth, `GuildAccess` implementation  |
+| `botge-activity`            | Axum routes, Ed25519 proxy verification, `/app/v1` routes       |
+| `botge-voice`               | Songbird voice reconciliation via `VoiceSettingsSource`         |
+| `botge-quantum`             | Register budget, pool planner, 3 s Q# sidecar client            |
+| `botge-chemistry`           | 32-substrate atlas, pool planner, RDKit sidecar client          |
+| `botge-control`             | Standalone rootless Docker host control plane (`botge-control`) |
+| `botge-test-support`        | Dev-only loopback, media, and log fixtures                      |
+| `botge-quantum-certificate` | Interval-arithmetic simulator proving all 414 Q# configs        |
+
+`crates/botge/tests/architecture.rs` enforces allowed production edges and keeps `test-util`
+features out of production dependencies.
+
+## Tests, allocators, and Serenity
+
+- Native test and benchmark binaries use `mimalloc`; Miri uses the system allocator.
+- `crates/botge/tests/rust_cli.rs` verifies the compiled CLI without Discord credentials.
+- Reviewed against Serenity `0.12.5`: voice status uses `Http::edit_voice_status` directly to avoid
+  extra channel `PATCH` calls, and OAuth code exchange uses a bounded shared `reqwest` client with
+  disabled redirects.

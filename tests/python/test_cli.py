@@ -19,6 +19,7 @@ from botge_dev.cli import app as root_app
         ('ios', 'swift-docs', '--help'),
         ('ios', 'generate', '--help'),
         ('activity', '--help'),
+        ('docs', '--help'),
         ('web', '--help'),
         ('proofs', '--help'),
         ('quantum', '--help'),

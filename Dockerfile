@@ -64,7 +64,7 @@ WORKDIR /app
 ENV BOTGE_REGISTER_COMMANDS=true
 LABEL org.opencontainers.image.authors="Mrewy" \
   org.opencontainers.image.description="Discord bot for emotes, overlays, and the Botge Activity." \
-  org.opencontainers.image.documentation="https://github.com/MrewyOrg/Botge/tree/main/docs" \
+  org.opencontainers.image.documentation="https://mrewyorg.github.io/Botge/" \
   org.opencontainers.image.licenses="MIT" \
   org.opencontainers.image.source="https://github.com/MrewyOrg/Botge" \
   org.opencontainers.image.title="Botge" \

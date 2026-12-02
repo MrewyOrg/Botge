@@ -1,0 +1,89 @@
+---
+title: Configuration & Overlays
+description: Environment variables, botge.config.json, Compose overlays, and Discord portal setup.
+sidebar:
+  order: 2
+---
+
+## Environment variables (`.env`)
+
+### Core bot
+
+| Variable                  | Default       | Description                                  |
+| ------------------------- | ------------- | -------------------------------------------- |
+| `APP_ID`                  | —             | Discord app ID (required for Activity API)   |
+| `DISCORD_TOKEN`           | —             | Discord bot token                            |
+| `HEALTH_BIND_HOST`        | `127.0.0.1`   | Internal health/metrics host on port `3081`  |
+| `BOTGE_DATA_DIR`          | `data`        | `redb` dir (`/app/data` in Compose)          |
+| `BOTGE_REGISTER_COMMANDS` | `false`       | Register commands on start (`true` in image) |
+| `LOCAL_CACHE_BASE`        | unset         | `http://nginx:80` in Compose                 |
+| `BOTGE_IMAGE`             | `mrewy/botge` | Pinned digest set by `botge-control`         |
+
+Never publish port `3081` publicly.
+
+### Prefix shortcut
+
+- `BOTGE_ENABLE_PREFIX_COMPOSE=true`: Enables the `+emote` chat shortcut. Requires the **Message
+  Content Intent** in the Discord Developer Portal.
+
+### Activity & iOS app
+
+| Variable                         | Default     | Description                                |
+| -------------------------------- | ----------- | ------------------------------------------ |
+| `DISCORD_ACTIVITY_CLIENT_SECRET` | —           | OAuth client secret (enables API with key) |
+| `DISCORD_ACTIVITY_PUBLIC_KEY`    | —           | Discord application Ed25519 public key     |
+| `ACTIVITY_BIND_HOST`             | `127.0.0.1` | Activity API bind host on port `3080`      |
+| `BOTGE_APP_API`                  | `false`     | Enable `/app/v1` bearer routes for iOS     |
+
+Use `ACTIVITY_BIND_HOST=0.0.0.0` inside Docker when using `compose.activity.yaml`.
+`BOTGE_APP_API=true` only takes effect when the Activity API is enabled (`APP_ID`,
+`DISCORD_ACTIVITY_CLIENT_SECRET`, and `DISCORD_ACTIVITY_PUBLIC_KEY` are all set).
+
+### Quantum & Chemistry sidecars
+
+| Variable                 | Default                 | Description                            |
+| ------------------------ | ----------------------- | -------------------------------------- |
+| `BOTGE_QUANTUM_URL`      | unset                   | URL (`compose.quantum.yaml` sets it)   |
+| `BOTGE_QUANTUM_IMAGE`    | `mrewy/botge-quantum`   | Pinned digest for quantum sidecar      |
+| `BOTGE_QUANTUM_SECRET`   | unset                   | Optional Bearer secret (requires URL)  |
+| `BOTGE_CHEMISTRY_URL`    | unset                   | URL (`compose.chemistry.yaml` sets it) |
+| `BOTGE_CHEMISTRY_IMAGE`  | `mrewy/botge-chemistry` | Pinned digest for chemistry sidecar    |
+| `BOTGE_CHEMISTRY_SECRET` | unset                   | Optional Bearer secret (requires URL)  |
+
+The bot still starts when either sidecar is offline; only the corresponding slash command reports it
+unavailable.
+
+## `botge.config.json`
+
+Provider switches live in `botge.config.json` (mounted read-only at `/app/botge.config.json` in
+Compose). All general boolean switches default to `false`:
+
+```json
+{
+  "general": {
+    "use7TVGlobalEmotes": false,
+    "use7TVPersonalEmotes": false,
+    "use7TVAddedEmotes": false
+  },
+  "$schema": "botge.config.schema.json"
+}
+```
+
+Review the [Terms of Service](/Botge/legal/terms/) before enabling provider feeds.
+
+## Compose overlays
+
+| File                     | Purpose                                                 |
+| ------------------------ | ------------------------------------------------------- |
+| `compose.yaml`           | Core stack: `nginx` cache (`128m`) and `botge` (`512m`) |
+| `compose.build.yaml`     | Build images locally instead of pulling from registry   |
+| `compose.activity.yaml`  | Expose loopback Activity HTTP API on port `3080`        |
+| `compose.quantum.yaml`   | Add CPU-only Q# FastAPI sidecar (`quantum:3090`)        |
+| `compose.chemistry.yaml` | Add CPU-only RDKit FastAPI sidecar (`chemistry:3091`)   |
+
+## Discord Developer Portal setup
+
+1. Enable **Server Members Intent** under **Bot**.
+2. Enable **Message Content Intent** only if `BOTGE_ENABLE_PREFIX_COMPOSE=true`.
+3. For the Activity, map `/` to the Cloud Run Go origin hostname and `/botge-api` to your bot API's
+   public HTTPS endpoint.

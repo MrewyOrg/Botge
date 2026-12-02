@@ -8,6 +8,8 @@
 !/.github/codeql/output/.gitkeep
 /data
 /activity/dist/
+/docs/dist/
+/docs/.astro/
 /activity/server/internal/site/dist*/
 /activity/server/internal/site/.stage.lock/
 /nginx/cache

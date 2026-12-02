@@ -1,0 +1,49 @@
+---
+title: Botge
+description: 7TV emotes for Discord, in chat, in an Activity, and on iPhone.
+template: splash
+hero:
+  tagline: 7TV emotes for Discord, in chat, in an Activity, and on iPhone.
+  image:
+    file: ../../assets/botge-icon.png
+    alt: Botge logo
+  actions:
+    - text: Get Started
+      link: /Botge/getting-started/
+      icon: right-arrow
+    - text: Self-Host Botge
+      link: /Botge/hosting/
+      icon: setting
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## What Botge does
+
+<CardGrid stagger>
+  <Card title="Chat Emotes" icon="comment">
+    Stack 7TV emotes and images directly in Discord chat with `/emote-compose`, `+emote`, and saved
+    `/emote-stack` compositions. [Read the Chat Emotes guide →](/Botge/user-guide/chat-emotes/)
+  </Card>
+  <Card title="Discord Activity & Guess" icon="puzzle">
+    Browse, compose, and manage each server's catalog inside Discord, or play multiplayer emote
+    guessing. [Read the Activity & Guess guide →](/Botge/user-guide/activity-and-guess/)
+  </Card>
+  <Card title="Native iOS App" icon="phone">
+    Manage server emotes, browse 7TV, and track Guess rounds from iPhone with a Lock Screen Live
+    Activity. [Read the iOS App guide →](/Botge/user-guide/ios-app/)
+  </Card>
+  <Card title="Quantum & Chemistry Emotes" icon="star">
+    Draw entangled emote pairs from a simulated Q# circuit (`/quantum-emote`) or react emotes in an
+    RDKit sidecar (`/react-emote`). [Explore Science & Proofs →](/Botge/science/)
+  </Card>
+  <Card title="Self-Hosting & botge-control" icon="setting">
+    Run the full Docker Compose stack with rootless provisioning, atomic state rollbacks, and
+    automated backups. [Set up botge-control →](/Botge/hosting/botge-control/)
+  </Card>
+  <Card title="Open Architecture" icon="open-book">
+    Modular Rust workspace, signed Go Activity origin, SwiftUI app, and formal Lean 4 / SymPy
+    proofs. [Read Architecture & Development →](/Botge/development/)
+  </Card>
+</CardGrid>

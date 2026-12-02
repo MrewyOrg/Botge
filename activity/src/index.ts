@@ -9,7 +9,7 @@
  * composer, and settings modules. Discord-only features follow the build flags and the current
  * guild context; outside Discord, the demo flag runs them against in-memory placeholders.
  *
- * @see {@link https://github.com/MrewyOrg/Botge/wiki/Activity | Activity guide}
+ * @see {@link https://mrewyorg.github.io/Botge/user-guide/activity-and-guess/ | Activity guide}
  * @packageDocumentation
  */
 

@@ -1,6 +1,6 @@
 {
   "name": "botge",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "private": true,
   "description": "Discord bot and Activity for browsing and composing emotes.",
   "keywords": [
@@ -29,7 +29,8 @@
   ],
   "type": "module",
   "workspaces": [
-    "activity"
+    "activity",
+    "docs"
   ],
   "scripts": {
     "check": "npm run check:static && npm test -- --run",
@@ -37,13 +38,13 @@
     "eslint": "eslint \"**/*.ts\" \"activity/*.html\" --flag unstable_native_nodejs_ts_config --concurrency=auto",
     "knip": "knip --no-progress",
     "markdownlint": "markdownlint-cli2 \"**/*.md\" \"#node_modules\"",
-    "prepare": "sh .husky/install.sh",
+    "prepare": "node -e \"if (process.env.NODE_ENV !== 'production' && process.env.CI !== 'true') require('node:child_process').execFileSync('husky', { stdio: 'inherit' });\"",
     "start": "docker compose -f compose.yaml -f compose.build.yaml up --build",
     "stop": "docker compose stop",
     "stylelint": "stylelint \"**/*.scss\" --max-warnings 0",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --build && npm run typecheck -w activity"
+    "typecheck": "tsc --build && npm run typecheck -w activity && npm run typecheck -w docs"
   },
   "allowScripts": {
     "@parcel/watcher": false,

@@ -14,4 +14,4 @@ gaps.
   the editor ignores), write lint options with an unquoted `weak.` prefix, and regenerate imports
   with `#min_imports` after edits.
 - The sidecar stays CPU-only and free to run (see the
-  [cost policy](../docs/PRODUCTION.md#cost-policy)).
+  [cost policy](../docs/src/content/docs/hosting/production-contracts.md#cost-policy)).

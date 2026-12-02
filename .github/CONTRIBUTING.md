@@ -1,8 +1,8 @@
 # Contributing
 
-Start with the [development wiki](https://github.com/MrewyOrg/Botge/wiki/Development) for setup and
-the [architecture guide](../docs/ARCHITECTURE.md) for source contracts. Use a separate Discord test
-application. Never commit credentials or runtime data.
+Start with the [Architecture & Development docs](https://mrewyorg.github.io/Botge/development/) for
+setup and source contracts. Use a separate Discord test application. Never commit credentials or
+runtime data.
 
 Open feature and fix PRs against `dev`. Promotion to `main` comes only from the same repository's
 `dev` branch and requires validation plus production approval before merge.

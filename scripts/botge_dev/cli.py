@@ -28,6 +28,11 @@ app.command(
     help='Go Activity origin staging and server checks.',
 )
 app.command(
+    'botge_dev.docs.app:app',
+    name='docs',
+    help='Starlight documentation site and API reference checks.',
+)
+app.command(
     'botge_dev.web:app',
     name='web',
     help='Web, TypeScript, and Vitest checks via npm.',

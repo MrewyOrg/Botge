@@ -65,7 +65,7 @@ reverse proxy.
 
 The Go origin verifies Discord's signature before serving the Activity page or assets. Its request
 logs record status, duration and byte count. Optional 7TV discovery sends searches, filters, and
-page requests through Discord’s Activity proxy. 7TV receives requests for emote catalogs, set
+page requests through Discord's Activity proxy. 7TV receives requests for emote catalogs, set
 updates, and images. When opening the server catalog or changing settings, Botge verifies Discord's
 signed proxy metadata. OAuth access tokens stay in Activity memory until renewal or closure and are
 sent to the bot with each API operation. Botge does not persist them, and the browser does not put

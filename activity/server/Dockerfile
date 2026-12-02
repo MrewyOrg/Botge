@@ -2,7 +2,6 @@
 FROM --platform=$BUILDPLATFORM dhi.io/node:26.13.1-debian13-dev@sha256:db6f2b88d1cfd7277818e8f1806120279647924d7f0bdede2e2378c1216532a8 AS site
 WORKDIR /workspace
 COPY .nvmrc .npmrc package.json package-lock.json ./
-COPY .husky/install.sh .husky/
 COPY activity/package.json activity/
 RUN test "$(node --version)" = "$(cat .nvmrc)" \
   && CI=true npm ci --no-audit

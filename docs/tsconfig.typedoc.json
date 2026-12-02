@@ -1,0 +1,6 @@
+{
+  "extends": "../activity/tsconfig.json",
+  "files": ["../activity/node_modules/vite/client.d.ts"],
+  "include": ["../activity/src/**/*.ts"],
+  "compilerOptions": { "noEmit": true, "incremental": false, "types": [] }
+}

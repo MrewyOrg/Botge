@@ -11,7 +11,7 @@ defaults:
     shell: bash
 
 jobs:
-  # Standard macOS runners are free for public repositories; see docs/PRODUCTION.md#cost-policy.
+  # Standard macOS runners are free for public repositories; see docs/src/content/docs/hosting/production-contracts.md#cost-policy.
   # `xcode-27` is the standard-size preview image with Xcode 27 (`macos-latest` has only Xcode 26);
   # never use its paid larger variant.
   ios:

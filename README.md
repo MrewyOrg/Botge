@@ -7,10 +7,16 @@
 
 <p align="center">
   <a
-    href="https://github.com/MrewyOrg/Botge/actions/workflows/build-and-deploy.yml?query=event%3Apull_request"
+    href="https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml"
     ><img
-      src="https://github.com/MrewyOrg/Botge/actions/workflows/build-and-deploy.yml/badge.svg?event=pull_request"
-      alt="Build and deploy"
+      src="https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml/badge.svg?branch=dev"
+      alt="CI"
+  /></a>
+  <a
+    href="https://github.com/MrewyOrg/Botge/actions/workflows/docs.yml"
+    ><img
+      src="https://github.com/MrewyOrg/Botge/actions/workflows/docs.yml/badge.svg?branch=main"
+      alt="Docs"
   /></a>
   <a
     href="https://github.com/MrewyOrg/Botge/actions/workflows/codeql.yml?query=branch%3Amain+event%3Apush"
@@ -80,17 +86,24 @@ Discord Activity, play a guessing game, and manage each server's catalog from th
 | :test_tube: **Chemistry emotes** | `/react-emote` reacts two emotes in an RDKit sidecar       |
 | :wrench: **Server tools**        | Voice status, `/emote-shortcuts` and `/clear-messages`     |
 | :memo: **Personal quotes**       | Save message text and post it later with `/quote`          |
-| **Saved emote stacks**           | Save and repost 7TV compositions with `/emote-stack`       |
+| :package: **Saved emote stacks** | Save and repost 7TV compositions with `/emote-stack`       |
 
 ## Documentation
 
-The [Botge wiki](https://github.com/MrewyOrg/Botge/wiki) is the main documentation site.
+The [Botge documentation site](https://mrewyorg.github.io/Botge/) is the single source of truth for
+user, hosting, development, and API docs:
 
-- [Using Botge: commands and Activity](https://github.com/MrewyOrg/Botge/wiki/Activity)
-- [Hosting and configuration](https://github.com/MrewyOrg/Botge/wiki/Hosting)
-- [Operations and troubleshooting](https://github.com/MrewyOrg/Botge/wiki/Operations)
-- [Development](https://github.com/MrewyOrg/Botge/wiki/Development)
-- [Roadmap](https://github.com/orgs/MrewyOrg/projects/2/views/6)
+- [Getting Started](https://mrewyorg.github.io/Botge/getting-started/) — quick local Compose setup
+- [User Guide](https://mrewyorg.github.io/Botge/user-guide/) — chat commands, Activity, Guess, iOS
+- [Self-Hosting & Ops](https://mrewyorg.github.io/Botge/hosting/) — `.env`, `botge-control`,
+  production contracts, backups, and resource limits
+- [Architecture & Development](https://mrewyorg.github.io/Botge/development/) — crate boundaries,
+  testing (`botge-dev`), and CI/release workflows
+- [Science](https://mrewyorg.github.io/Botge/science/) — Q# circuit and RDKit reaction proofs
+- [API Reference](https://mrewyorg.github.io/Botge/api/) — generated Rust (`cargo doc`) and Activity
+  (`TypeDoc`) docs
+- [Terms of Service](https://mrewyorg.github.io/Botge/legal/terms/) &
+  [Privacy Policy](https://mrewyorg.github.io/Botge/legal/privacy/)
 
 ## Repository
 
@@ -101,32 +114,21 @@ The [Botge wiki](https://github.com/MrewyOrg/Botge/wiki) is the main documentati
 | [`ios/`](ios/)             | SwiftUI iOS app, `BotgeKit` and the Live Activity widget |
 | [`quantum/`](quantum/)     | Q# circuit, FastAPI sidecar, specification and proofs    |
 | [`chemistry/`](chemistry/) | RDKit sidecar, 2D diagrams, spec and proofs              |
-| [`scripts/`](scripts/)     | Python and shell helpers                                 |
+| [`docs/`](docs/)           | Starlight documentation site and legal source files      |
+| [`scripts/`](scripts/)     | Python and shell helpers (`botge-dev`)                   |
 | [`tests/`](tests/)         | Cross-language tests and coverage gates                  |
-
-Implementation details stay versioned with the code:
-
-- [Architecture](docs/ARCHITECTURE.md) and the [Rust workspace guide](crates/README.md)
-- [Activity guide](activity/README.md), [iOS guide](ios/README.md),
-  [quantum setup and VS Code guide](quantum/README.md) and [chemistry guide](chemistry/README.md)
-- [Tests and coverage](tests/README.md) and [helper scripts](scripts/README.md)
-- [GitHub workflows](.github/workflows/README.md) for validation and approved deployment
-- [Production contracts](docs/PRODUCTION.md) for readiness, image verification and recovery
-- [Botge control setup](docs/BOTGE_CONTROL.md) for VM provisioning and rootless Docker control
 
 ## Contributing
 
-Start with the [Development](https://github.com/MrewyOrg/Botge/wiki/Development) wiki page and the
-[test guide](tests/README.md). Ask questions in
+Start with the [Architecture & Development](https://mrewyorg.github.io/Botge/development/) docs and
+[CONTRIBUTING.md](.github/CONTRIBUTING.md). Ask questions in
 [discussions](https://github.com/MrewyOrg/Botge/discussions) and report bugs in
 [issues](https://github.com/MrewyOrg/Botge/issues).
 
 ## Project information
 
-The [cost policy](docs/PRODUCTION.md#cost-policy) requires new tooling and infrastructure to remain
-free to use.
-
-Review the [terms](docs/TERMS.md) and [privacy guidance](docs/PRIVACY.md) before hosting. See
+The [cost policy](https://mrewyorg.github.io/Botge/hosting/production-contracts/#cost-policy)
+requires new tooling and infrastructure to remain free to use. See
 [releases](https://github.com/MrewyOrg/Botge/releases) for changes.
 
 Botge is licensed under the [MIT License](LICENSE.txt).

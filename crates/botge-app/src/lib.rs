@@ -13,7 +13,7 @@ const AUTOCOMPLETE_REFRESH_WAIT: Duration = Duration::from_millis(1400);
 /// Compositions that may resolve, download and render at the same time.
 ///
 /// Each render stages at most 20 MiB of inputs and a 20 MiB attachment on the render tmpfs and runs
-/// one single-threaded `FFmpeg` process; see `docs/RESOURCE_USAGE.md` before raising this.
+/// one single-threaded `FFmpeg` process; see `docs/src/content/docs/hosting/resource-usage.md` before raising this.
 pub const RENDER_SLOTS: usize = 5;
 
 /// Emote service with provider switches fixed at startup and a shared cache.

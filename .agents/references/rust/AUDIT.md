@@ -41,7 +41,7 @@ The findings come from source inspection and the checks listed at the end. The
 Reviewed the complete [Microsoft snapshot](../cache/microsoft.txt), including its AI, application,
 correctness, documentation, FFI, macro, performance, project, safety and universal subguides and all
 four library subguides. Evidence for measured resource choices is in
-[resource usage](../../../docs/RESOURCE_USAGE.md).
+[resource usage](../../../docs/src/content/docs/hosting/resource-usage.md).
 
 ### AI, application and correctness
 
