@@ -178,6 +178,7 @@ jobs:
       - name: Publish botge-control GitHub Release
         if: inputs.build-control
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           BUNDLE_PATH: ${{ steps.attest-control.outputs.bundle-path }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
