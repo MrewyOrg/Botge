@@ -1,0 +1,380 @@
+//! Verified offline `redb` backup and restore operations.
+
+use std::{collections::BTreeMap, fs, os::unix::fs::PermissionsExt as _, path::Path};
+
+use anyhow::{Context as _, Result, ensure};
+use serde_json::Value;
+
+use crate::{
+  admin::{
+    create_user_stage_dir, data_dir_resolves_to_app_data, ensure_lock_owned, runuser_docker_spec,
+    sha256_file, verify_sha256sums,
+  },
+  compose::{compose_env, compose_files},
+  config::InstanceConfig,
+  lock::{ControlLock, LockMode, LockOutcome},
+  runner::{CommandRunner, CommandSpec, run_all_checked, run_checked},
+  state::ControlState,
+};
+
+/// Creates a verified offline backup of `botge.redb` in a new `dest_dir` (`0700`).
+///
+/// # Errors
+///
+/// Returns an error if `dest_dir` already exists, the lock is busy, `botge` is not running,
+/// `/app/data` validation fails, or copying/verification/restart fails.
+pub async fn run_backup(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  dest_dir: &Path,
+) -> Result<()> {
+  ensure!(
+    !dest_dir.exists(),
+    "Choose a new backup directory; existing backups are never overwritten."
+  );
+
+  let _guard = match ControlLock::try_acquire(&config.lock_path, LockMode::Exclusive)? {
+    LockOutcome::Acquired(guard) => guard,
+    LockOutcome::Busy => anyhow::bail!("Another control or backup operation is active."),
+  };
+  ensure_lock_owned(runner, config).await?;
+
+  let state = ControlState::load(&config.app_dir.join("state.json"))?;
+  let env = compose_env(config, &state, None);
+
+  let ps_out = run_checked(
+    runner,
+    &compose_spec(config, &env, ["ps", "-q", "--status", "running", "botge"]),
+  )
+  .await?;
+  let container = ps_out.stdout.trim();
+  ensure!(
+    !container.is_empty(),
+    "Botge must be running before this backup operation."
+  );
+
+  let inspect_cfg = run_checked(
+    runner,
+    &docker_spec(
+      config,
+      &env,
+      ["inspect", "--format", "{{json .Config}}", container],
+    ),
+  )
+  .await?;
+  let cfg_json: Value = serde_json::from_str(&inspect_cfg.stdout)?;
+  ensure!(
+    data_dir_resolves_to_app_data(&cfg_json),
+    "Backup requires /app/data as the running database directory. Botge was not stopped."
+  );
+
+  let inspect_img = run_checked(
+    runner,
+    &docker_spec(
+      config,
+      &env,
+      ["inspect", "--format", "{{.Image}}", container],
+    ),
+  )
+  .await?;
+  let image = inspect_img.stdout.trim().to_owned();
+  ensure!(
+    !image.is_empty(),
+    "Running botge container has empty image ID."
+  );
+
+  fs::create_dir_all(dest_dir)?;
+  fs::set_permissions(dest_dir, fs::Permissions::from_mode(0o700))?;
+
+  let stage_dir = create_user_stage_dir(runner, config, ".backup-stage-").await?;
+  let staged_db = stage_dir.path().join("botge.redb");
+  let body_result =
+    backup_stop_copy_verify(runner, config, &env, container, &image, &staged_db).await;
+  let timeout = config.wait_timeout_secs.to_string();
+  let restart_result = runner
+    .run(&compose_spec(
+      config,
+      &env,
+      [
+        "up",
+        "-d",
+        "--no-deps",
+        "--wait",
+        "--wait-timeout",
+        &timeout,
+        "botge",
+      ],
+    ))
+    .await;
+
+  body_result?;
+  let restart_out = restart_result?;
+  ensure!(
+    restart_out.is_success(),
+    "Failed to restart botge after backup: {}",
+    restart_out.stderr.trim()
+  );
+
+  let db_dest = dest_dir.join("botge.redb");
+  let _bytes = fs::copy(&staged_db, &db_dest)?;
+  fs::set_permissions(&db_dest, fs::Permissions::from_mode(0o600))?;
+  write_backup_metadata(dest_dir, &db_dest, &image)?;
+  Ok(())
+}
+
+/// Writes `image-id` and `SHA256SUMS` into `dest_dir` for the backed-up `db_dest`.
+///
+/// # Errors
+///
+/// Returns an error if hashing `db_dest` or writing metadata files fails.
+fn write_backup_metadata(dest_dir: &Path, db_dest: &Path, image: &str) -> Result<()> {
+  let image_id_path = dest_dir.join("image-id");
+  crate::write_atomic(&image_id_path, format!("{image}\n").as_bytes(), 0o600)?;
+
+  let digest = sha256_file(db_dest)?;
+  let sums_path = dest_dir.join("SHA256SUMS");
+  crate::write_atomic(
+    &sums_path,
+    format!("{digest}  botge.redb\n").as_bytes(),
+    0o600,
+  )?;
+  Ok(())
+}
+
+/// Stops `botge`, copies `botge.redb`, and verifies it offline in an isolated container.
+///
+/// # Errors
+///
+/// Returns an error if stopping, copying, or offline database verification fails.
+async fn backup_stop_copy_verify(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  env: &BTreeMap<String, String>,
+  container: &str,
+  image: &str,
+  db_dest: &Path,
+) -> Result<()> {
+  let src = format!("{container}:/app/data/botge.redb");
+  let dst = db_dest.display().to_string();
+  let mount = format!(
+    "type=bind,src={},dst=/backup.redb,readonly",
+    db_dest.display()
+  );
+  run_all_checked(
+    runner,
+    &[
+      compose_spec(config, env, ["stop", "--timeout", "60", "botge"]),
+      docker_spec(config, env, ["cp", &src, &dst]),
+      docker_spec(
+        config,
+        env,
+        [
+          "run",
+          "--rm",
+          "--network",
+          "none",
+          "--read-only",
+          "--cap-drop",
+          "ALL",
+          "--user",
+          "0:0",
+          "--mount",
+          &mount,
+          "--entrypoint",
+          "/app/botge",
+          image,
+          "--verify-database",
+          "/backup.redb",
+        ],
+      ),
+    ],
+  )
+  .await?;
+  Ok(())
+}
+
+/// Verifies a backup directory's `SHA256SUMS` and restores `botge.redb` into `botge-data`.
+///
+/// # Errors
+///
+/// Returns an error if `SHA256SUMS` fails, `/app/data` preflight fails, the lock is busy, or
+/// restoring/verifying/starting fails.
+pub async fn run_restore(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  backup_dir: &Path,
+  start_after: bool,
+) -> Result<()> {
+  let db_src = backup_dir.join("botge.redb");
+  let sums_path = backup_dir.join("SHA256SUMS");
+  ensure!(
+    db_src.is_file(),
+    "Missing backup database: {}",
+    db_src.display()
+  );
+  ensure!(
+    sums_path.is_file(),
+    "Missing SHA256SUMS: {}",
+    sums_path.display()
+  );
+
+  let sums_text = fs::read_to_string(&sums_path)?;
+  let actual_hex = sha256_file(&db_src)?;
+  verify_sha256sums(&sums_text, "botge.redb", &actual_hex)?;
+
+  let _guard = match ControlLock::try_acquire(&config.lock_path, LockMode::Exclusive)? {
+    LockOutcome::Acquired(guard) => guard,
+    LockOutcome::Busy => anyhow::bail!("Another control operation is active."),
+  };
+  ensure_lock_owned(runner, config).await?;
+
+  let state = ControlState::load(&config.app_dir.join("state.json"))?;
+  let env = compose_env(config, &state, None);
+
+  let cfg_out = run_checked(
+    runner,
+    &compose_spec(config, &env, ["config", "--format", "json"]),
+  )
+  .await?;
+  let cfg_json: Value = serde_json::from_str(&cfg_out.stdout)?;
+  let botge_svc = cfg_json
+    .get("services")
+    .and_then(|services| services.get("botge"))
+    .context("Compose config missing services.botge.")?;
+  ensure!(
+    data_dir_resolves_to_app_data(botge_svc),
+    "Restore requires the configured database directory to be /app/data."
+  );
+
+  let stage_dir = create_user_stage_dir(runner, config, ".restore-stage-").await?;
+  let staged_db = stage_dir.path().join("botge.redb");
+  let _bytes = fs::copy(&db_src, &staged_db)?;
+  fs::set_permissions(&staged_db, fs::Permissions::from_mode(0o600))?;
+  crate::admin::chown_user_recursive(runner, config, stage_dir.path()).await?;
+
+  restore_volume_and_verify(runner, config, &env, &staged_db).await?;
+
+  if start_after {
+    let timeout = config.wait_timeout_secs.to_string();
+    run_checked(
+      runner,
+      &compose_spec(
+        config,
+        &env,
+        [
+          "up",
+          "-d",
+          "--no-deps",
+          "--wait",
+          "--wait-timeout",
+          &timeout,
+          "botge",
+        ],
+      ),
+    )
+    .await?;
+  }
+  Ok(())
+}
+
+/// Stops `botge`, installs `staged_db` into `/app/data/botge.redb` as UID/GID 1000, and verifies it.
+///
+/// # Errors
+///
+/// Returns an error if stopping, installing, or verifying the database fails.
+async fn restore_volume_and_verify(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  env: &BTreeMap<String, String>,
+  staged_db: &Path,
+) -> Result<()> {
+  let mount = format!(
+    "type=bind,src={},dst=/restore.redb,readonly",
+    staged_db.display()
+  );
+  run_all_checked(
+    runner,
+    &[
+      compose_spec(config, env, ["stop", "--timeout", "60", "botge"]),
+      compose_spec(
+        config,
+        env,
+        [
+          "run",
+          "--rm",
+          "--no-deps",
+          "-T",
+          "--user",
+          "0:0",
+          "--mount",
+          &mount,
+          "--entrypoint",
+          "sh",
+          "botge",
+          "-ec",
+          "install -m 0600 -o 1000 -g 1000 /restore.redb /app/data/botge.redb",
+        ],
+      ),
+      compose_spec(
+        config,
+        env,
+        [
+          "run",
+          "--rm",
+          "--no-deps",
+          "-T",
+          "--user",
+          "1000:1000",
+          "--entrypoint",
+          "/app/botge",
+          "botge",
+          "--verify-database",
+          "/app/data/botge.redb",
+        ],
+      ),
+    ],
+  )
+  .await
+}
+
+/// Builds a rootless `docker compose` [`CommandSpec`] with instance overlays.
+fn compose_spec<I, S>(
+  config: &InstanceConfig,
+  env: &BTreeMap<String, String>,
+  sub_args: I,
+) -> CommandSpec
+where
+  I: IntoIterator<Item = S>,
+  S: AsRef<str>,
+{
+  let mut args = vec!["compose".to_owned()];
+  for file in compose_files(config) {
+    args.push("-f".to_owned());
+    args.push(file.display().to_string());
+  }
+  for arg in sub_args {
+    args.push(arg.as_ref().to_owned());
+  }
+  runuser_docker_spec(config, env, args)
+}
+
+/// Builds a rootless `docker` [`CommandSpec`].
+fn docker_spec<I, S>(
+  config: &InstanceConfig,
+  env: &BTreeMap<String, String>,
+  args: I,
+) -> CommandSpec
+where
+  I: IntoIterator<Item = S>,
+  S: AsRef<str>,
+{
+  let docker_args = args
+    .into_iter()
+    .map(|arg| arg.as_ref().to_owned())
+    .collect();
+  runuser_docker_spec(config, env, docker_args)
+}
+
+#[cfg(test)]
+#[path = "backup_tests.rs"]
+mod tests;

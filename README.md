@@ -94,16 +94,15 @@ The [Botge wiki](https://github.com/MrewyOrg/Botge/wiki) is the main documentati
 
 ## Repository
 
-| Path                               | What it holds                                            |
-| ---------------------------------- | -------------------------------------------------------- |
-| [`crates/`](crates/)               | Rust bot: commands, voice, storage and the Activity API  |
-| [`activity/`](activity/)           | TypeScript Discord Activity and its signed Go origin     |
-| [`ios/`](ios/)                     | SwiftUI iOS app, `BotgeKit` and the Live Activity widget |
-| [`quantum/`](quantum/)             | Q# circuit, FastAPI sidecar, specification and proofs    |
-| [`chemistry/`](chemistry/)         | RDKit sidecar, 2D diagrams, spec and proofs              |
-| [`botge_control/`](botge_control/) | Debian installation and control scripts                  |
-| [`scripts/`](scripts/)             | Python and shell helpers                                 |
-| [`tests/`](tests/)                 | Cross-language tests and coverage gates                  |
+| Path                       | What it holds                                            |
+| -------------------------- | -------------------------------------------------------- |
+| [`crates/`](crates/)       | Rust bot: commands, voice, storage and the Activity API  |
+| [`activity/`](activity/)   | TypeScript Discord Activity and its signed Go origin     |
+| [`ios/`](ios/)             | SwiftUI iOS app, `BotgeKit` and the Live Activity widget |
+| [`quantum/`](quantum/)     | Q# circuit, FastAPI sidecar, specification and proofs    |
+| [`chemistry/`](chemistry/) | RDKit sidecar, 2D diagrams, spec and proofs              |
+| [`scripts/`](scripts/)     | Python and shell helpers                                 |
+| [`tests/`](tests/)         | Cross-language tests and coverage gates                  |
 
 Implementation details stay versioned with the code:
 
@@ -113,6 +112,7 @@ Implementation details stay versioned with the code:
 - [Tests and coverage](tests/README.md) and [helper scripts](scripts/README.md)
 - [GitHub workflows](.github/workflows/README.md) for validation and approved deployment
 - [Production contracts](docs/PRODUCTION.md) for readiness, image verification and recovery
+- [Botge control setup](docs/BOTGE_CONTROL.md) for VM provisioning and rootless Docker control
 
 ## Contributing
 

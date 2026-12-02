@@ -26,11 +26,13 @@ botge-quantum = { path = 'crates/botge-quantum', version = '7.0.0' }
 botge-storage = { path = 'crates/botge-storage', version = '7.0.0' }
 botge-test-support = { path = 'crates/botge-test-support', version = '7.0.0' }
 botge-voice = { path = 'crates/botge-voice', version = '7.0.0' }
+clap = { version = '4', features = ['derive'] }
 ed25519-dalek = '3'
 futures-util = '0.3'
 hex = '0.4'
 jsonc-parser = { version = '0.34', features = ['serde'] }
 log = '0.4'
+libc = '0.2'
 mimalloc = '0.1.52'
 redb = '5.0'
 reqwest = { version = '0.13', default-features = false, features = [
@@ -49,10 +51,12 @@ serenity = { version = '0.12', default-features = false, features = [
   'rustls_backend',
   'voice',
 ] }
+sha2 = '0.10'
 songbird = '0.6.1'
 tempfile = '3'
 tokio = { version = '1', features = [
   'fs',
+  'io-std',
   'io-util',
   'macros',
   'net',
@@ -63,6 +67,7 @@ tokio = { version = '1', features = [
   'time',
 ] }
 tokio-tungstenite = { version = '0.30', features = ['rustls-tls-webpki-roots'] }
+toml = '0.8'
 tower-http = { version = '0.6', default-features = false, features = ['compression-gzip'] }
 tracing = '0.1'
 tracing-subscriber = { version = '0.3', features = ['env-filter'] }

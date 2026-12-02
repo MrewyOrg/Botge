@@ -76,6 +76,9 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
   RDKit sidecar client.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
+- `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
+  systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, and native
+  backup/restore/self-update ([guide](docs/BOTGE_CONTROL.md)).
 - Rust rules for all crates above: [crates/AGENTS.md](crates/AGENTS.md).
 - `ios/`: SwiftUI app ([guide](ios/README.md), [rules](ios/AGENTS.md)); `BotgeKit` calls bearer-only
   `/app/v1` routes enabled by `BOTGE_APP_API=true`.
@@ -91,4 +94,4 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) for CI, quality, proofs, Rust, iOS,
   Activity, ops, and agent helpers ([guide](scripts/README.md)).
 - `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`): see
-  [botge_control/README.md](botge_control/README.md) before changing deployment tooling.
+  [docs/BOTGE_CONTROL.md](docs/BOTGE_CONTROL.md) before changing deployment tooling.

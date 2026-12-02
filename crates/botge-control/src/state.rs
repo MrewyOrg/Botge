@@ -1,0 +1,153 @@
+//! Atomic deployment state (`state.json`) and per-service digest rollback history.
+
+use std::{
+  collections::{BTreeMap, BTreeSet},
+  fs,
+  io::ErrorKind,
+  path::Path,
+};
+
+use anyhow::{Context as _, Result, ensure};
+use serde::{Deserialize, Serialize};
+
+use crate::{DeployService, ImageRef};
+
+/// Current schema version for `state.json`.
+pub const STATE_VERSION: u8 = 1;
+
+/// Private file permissions enforced on `state.json`.
+const STATE_FILE_MODE: u32 = 0o600;
+
+/// One verified deployment entry in a service's rollback history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryEntry {
+  /// Digest-pinned image reference that passed readiness verification.
+  pub image: ImageRef,
+  /// Unix timestamp (seconds) when verification completed.
+  pub deployed_at_unix: u64,
+  /// Calling peer UID from `SO_PEERCRED`, if available.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub peer_uid: Option<u32>,
+  /// Calling peer PID from `SO_PEERCRED`, if available.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub peer_pid: Option<i32>,
+}
+
+/// Pinned image and bounded rollback history for one service.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServiceState {
+  /// Currently pinned image reference.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub current: Option<ImageRef>,
+  /// Verified deployment history ordered newest-first.
+  #[serde(default)]
+  pub history: Vec<HistoryEntry>,
+}
+
+/// Persistent control-plane state stored atomically in `<app_dir>/state.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ControlState {
+  /// Schema version (must equal [`STATE_VERSION`]).
+  pub version: u8,
+  /// Per-service deployment state.
+  #[serde(default)]
+  pub services: BTreeMap<DeployService, ServiceState>,
+}
+
+impl Default for ControlState {
+  fn default() -> Self {
+    Self {
+      version: STATE_VERSION,
+      services: BTreeMap::new(),
+    }
+  }
+}
+
+impl ControlState {
+  /// Loads `state.json` from `path`, returning an empty default state if the file does not exist.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if reading, JSON parsing, or schema version validation fails.
+  pub fn load(path: &Path) -> Result<Self> {
+    let raw = match fs::read_to_string(path) {
+      Ok(content) => content,
+      Err(err) if err.kind() == ErrorKind::NotFound => return Ok(Self::default()),
+      Err(err) => return Err(err).context("Failed to read state file."),
+    };
+    let state: Self = serde_json::from_str(&raw).context("Failed to parse state file.")?;
+    ensure!(
+      state.version == STATE_VERSION,
+      "Unsupported state.json version: {}",
+      state.version
+    );
+    Ok(state)
+  }
+
+  /// Atomically writes `state.json` to `path` with `0600` permissions.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if serialization, temp-file creation, permission setting, or persisting fails.
+  pub fn save_atomic(&self, path: &Path) -> Result<()> {
+    let mut encoded =
+      serde_json::to_string_pretty(self).context("Failed to serialize state.json.")?;
+    encoded.push('\n');
+    crate::write_atomic(path, encoded.as_bytes(), STATE_FILE_MODE)
+  }
+
+  /// Records a verified deployment for `service`, deduplicating and capping history at `retention`.
+  pub fn record_deploy(&mut self, service: DeployService, entry: HistoryEntry, retention: usize) {
+    let service_state = self.services.entry(service).or_default();
+    service_state.current = Some(entry.image.clone());
+    service_state
+      .history
+      .retain(|existing| existing.image != entry.image);
+    service_state.history.insert(0, entry);
+    if retention > 0 {
+      service_state.history.truncate(retention);
+    } else {
+      service_state.history.clear();
+    }
+  }
+
+  /// Returns the currently pinned image reference for `service`, if any.
+  #[must_use]
+  pub fn current(&self, service: DeployService) -> Option<&ImageRef> {
+    self
+      .services
+      .get(&service)
+      .and_then(|state| state.current.as_ref())
+  }
+
+  /// Returns the most recent prior image reference for `service` distinct from `current`.
+  #[must_use]
+  pub fn previous_digest(&self, service: DeployService) -> Option<&ImageRef> {
+    let service_state = self.services.get(&service)?;
+    let current = service_state.current.as_ref();
+    service_state
+      .history
+      .iter()
+      .map(|entry| &entry.image)
+      .find(|image| Some(*image) != current)
+  }
+
+  /// Returns all image references protected from `prune` (current and rollback history).
+  #[must_use]
+  pub fn protected_images(&self) -> BTreeSet<ImageRef> {
+    let mut protected = BTreeSet::new();
+    for service_state in self.services.values() {
+      if let Some(current) = &service_state.current {
+        protected.insert(current.clone());
+      }
+      for entry in &service_state.history {
+        protected.insert(entry.image.clone());
+      }
+    }
+    protected
+  }
+}
+
+#[cfg(test)]
+#[path = "state_tests.rs"]
+mod tests;

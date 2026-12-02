@@ -127,9 +127,9 @@ and coverage gates when asked; CI runs them on every PR.
   when declarations change and `.venv/bin/botge-dev ios lockdown` for login, image or document
   changes.
 - **Python helpers:** `.venv/bin/botge-dev quality python`.
-- **Control scripts or tooling tests:** `npm test -- --run --project Tooling`, and
-  `.venv/bin/botge-dev quality shell` for shell scripts (`botge_control/` is tested via Vitest
-  `tests/control/`).
+- **Tooling tests or shell scripts:** `npm test -- --run --project Tooling`,
+  `.venv/bin/botge-dev quality shell` for shell scripts, and `cargo test -p botge-control` for
+  `crates/botge-control`.
 - **Workflows or composite actions:** `.venv/bin/botge-dev quality workflows`.
 - **Reference snapshots:** `.venv/bin/botge-dev agent cache-references --check`.
 - **Q# sources or the quantum sidecar (`quantum/src/`, `quantum/*.py`, `quantum/tests/`):**
@@ -150,8 +150,8 @@ and coverage gates when asked; CI runs them on every PR.
 
 - **Markdown or prose:** `npm run markdownlint` and Prettier.
 - **Rego policy:** Regal.
-- **Docker, Compose or deployment settings:** read the [control guide](../botge_control/README.md)
-  and [production guide](../docs/PRODUCTION.md); use static validation and fixtures only.
+- **Docker, Compose or deployment settings:** read the [control guide](../docs/BOTGE_CONTROL.md) and
+  [production guide](../docs/PRODUCTION.md); use static validation and fixtures only.
 
 `.venv/bin/botge-dev ios run --fixtures` launches the app on the simulator with offline fixtures.
 Measure iOS performance changes on an iPhone with Lockdown Mode on, and Rust ones with the

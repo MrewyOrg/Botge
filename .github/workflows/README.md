@@ -67,9 +67,9 @@ Ready PRs to `main` qualify changed container candidates on native AMD64 and ARM
   SIGTERM shutdown via `TestActivityImage`, and uploads the tested OCI archive as a 7-day artifact.
 
 After `production` approval, `_release-deploy.yml` re-verifies the open non-draft `dev` → `main` PR
-and merge commit SHA, deploys changed VM services over Google Cloud IAP via
-`botge_control/client.sh` and tags `:latest`, and uploads/attests/deploys any changed Activity
-archive to Artifact Registry and Cloud Run. Unchanged images are retained without restarting.
+and merge commit SHA, deploys changed VM services over Google Cloud IAP via `botge-control` and tags
+`:latest`, and uploads/attests/deploys any changed Activity archive to Artifact Registry and Cloud
+Run. Unchanged images are retained without restarting.
 
 See [recovery contracts](../../docs/PRODUCTION.md) and the
 [cost policy](../../docs/PRODUCTION.md#cost-policy).

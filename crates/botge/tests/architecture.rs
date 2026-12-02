@@ -48,6 +48,7 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
     ("botge-activity", &["botge-app", "botge-domain"][..]),
     ("botge-voice", &["botge-app", "botge-domain"][..]),
     ("botge-test-support", &["botge-domain"][..]),
+    ("botge-control", &[][..]),
   ])
 }
 
@@ -203,6 +204,7 @@ fn production_dependencies_follow_application_boundaries() -> Result<()> {
         "botge-discord" => &["axum", "redb", "songbird"],
         "botge-voice" => &["axum", "redb", "reqwest"],
         "botge-quantum" => &["axum", "redb", "serenity", "songbird", "tokio-tungstenite"],
+        "botge-control" => &["axum", "serenity", "songbird", "redb", "tokio-tungstenite"],
         "botge" => &["redb"],
         _ => &[],
       };

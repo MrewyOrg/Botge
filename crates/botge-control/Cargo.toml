@@ -1,0 +1,31 @@
+[package]
+name = 'botge-control'
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = 'Rootless Docker host control plane, socket protocol, and deployment state'
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = 'botge-control'
+path = 'src/main.rs'
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+hex.workspace = true
+libc.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

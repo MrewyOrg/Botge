@@ -15,6 +15,9 @@ on:
       build-chemistry:
         type: boolean
         default: false
+      build-control:
+        type: boolean
+        default: false
       bot-digest:
         type: string
         default: ''
@@ -31,6 +34,18 @@ on:
         type: string
         default: ''
       activity-artifact-id:
+        type: string
+        default: ''
+      control-amd64-artifact-id:
+        type: string
+        default: ''
+      control-amd64-sha256:
+        type: string
+        default: ''
+      control-arm64-artifact-id:
+        type: string
+        default: ''
+      control-arm64-sha256:
         type: string
         default: ''
 
@@ -52,7 +67,7 @@ jobs:
       group: botge-production
       cancel-in-progress: false
     permissions:
-      contents: read
+      contents: write
       pull-requests: read
       id-token: write
       attestations: write
@@ -123,6 +138,72 @@ jobs:
             exit 1
           fi
 
+      - name: Download botge-control AMD64 artifact
+        if: inputs.build-control
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.control-amd64-artifact-id }}
+          path: ${{ runner.temp }}/botge-control
+
+      - name: Download botge-control ARM64 artifact
+        if: inputs.build-control
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.control-arm64-artifact-id }}
+          path: ${{ runner.temp }}/botge-control
+
+      - name: Verify and hash botge-control binaries
+        if: inputs.build-control
+        env:
+          CONTROL_AMD64_SHA256: ${{ inputs.control-amd64-sha256 }}
+          CONTROL_ARM64_SHA256: ${{ inputs.control-arm64-sha256 }}
+        working-directory: ${{ runner.temp }}/botge-control
+        run: |
+          chmod 755 botge-control-linux-amd64 botge-control-linux-arm64
+          amd64_hash=$(sha256sum botge-control-linux-amd64 | cut -d ' ' -f 1)
+          arm64_hash=$(sha256sum botge-control-linux-arm64 | cut -d ' ' -f 1)
+          if [[ "$amd64_hash" != "$CONTROL_AMD64_SHA256" || "$arm64_hash" != "$CONTROL_ARM64_SHA256" ]]; then
+            echo 'Downloaded botge-control binary does not match build SHA-256.' >&2
+            exit 1
+          fi
+          sha256sum botge-control-linux-amd64 botge-control-linux-arm64 > SHA256SUMS
+
+      - name: Attest botge-control release binaries
+        id: attest-control
+        if: inputs.build-control
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/botge-control/botge-control-linux-*
+
+      - name: Publish botge-control GitHub Release
+        if: inputs.build-control
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE_PATH: ${{ steps.attest-control.outputs.bundle-path }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        working-directory: ${{ runner.temp }}/botge-control
+        run: |
+          cp "$BUNDLE_PATH" botge-control.intoto.jsonl
+          tag="control-${HEAD_SHA::12}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" \
+              botge-control-linux-amd64 \
+              botge-control-linux-arm64 \
+              SHA256SUMS \
+              botge-control.intoto.jsonl \
+              --clobber
+          else
+            gh release create "$tag" \
+              botge-control-linux-amd64 \
+              botge-control-linux-arm64 \
+              SHA256SUMS \
+              botge-control.intoto.jsonl \
+              --target "$HEAD_SHA" \
+              --title "botge-control ($tag)" \
+              --notes "Attested botge-control binaries for commit $HEAD_SHA."
+          fi
+          printf 'Published botge-control release %s\n\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Record an unchanged bot image
         if: ${{ !inputs.build-bot }}
         run: echo 'Retained the current bot image.' >> "$GITHUB_STEP_SUMMARY"
@@ -134,12 +215,6 @@ jobs:
       - name: Record an unchanged chemistry image
         if: ${{ !inputs.build-chemistry }}
         run: echo 'Retained the current chemistry image.' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Checkout the tested candidate
-        if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
 
       - name: Authenticate to Google Cloud
         if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry
@@ -166,13 +241,16 @@ jobs:
             echo 'The build did not return a valid image digest.' >&2
             exit 1
           }
+          test -n "$BOTGE_CONTROL_SOCKET" || {
+            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
+            exit 1
+          }
           gcloud compute ssh "$GCLOUD_INSTANCE" \
             --project="$GCLOUD_PROJECT_ID" \
             --zone="$GCLOUD_ZONE" \
             --tunnel-through-iap \
             --quiet \
-            --command="BOTGE_CONTROL_SOCKET=$(printf '%q' "$BOTGE_CONTROL_SOCKET") bash -s -- deploy $(printf '%q' "$IMAGE_DIGEST")" \
-              < botge_control/client.sh
+            --command="/usr/local/bin/botge-control deploy botge $(printf '%q' "$IMAGE_DIGEST") --socket $(printf '%q' "$BOTGE_CONTROL_SOCKET")"
           printf 'Deployed bot mrewy/botge@%s\n\nDeployed merge commit %s\n' \
             "$IMAGE_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
@@ -202,13 +280,16 @@ jobs:
             echo 'The build did not return a valid quantum image digest.' >&2
             exit 1
           }
+          test -n "$BOTGE_CONTROL_SOCKET" || {
+            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
+            exit 1
+          }
           gcloud compute ssh "$GCLOUD_INSTANCE" \
             --project="$GCLOUD_PROJECT_ID" \
             --zone="$GCLOUD_ZONE" \
             --tunnel-through-iap \
             --quiet \
-            --command="BOTGE_CONTROL_SOCKET=$(printf '%q' "$BOTGE_CONTROL_SOCKET") bash -s -- deploy-quantum $(printf '%q' "$QUANTUM_DIGEST")" \
-              < botge_control/client.sh
+            --command="/usr/local/bin/botge-control deploy quantum $(printf '%q' "$QUANTUM_DIGEST") --socket $(printf '%q' "$BOTGE_CONTROL_SOCKET")"
           printf 'Reconciled quantum sidecar mrewy/botge-quantum@%s (skipped on host if quantum service is not configured)\n\nDeployed merge commit %s\n' \
             "$QUANTUM_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
@@ -239,13 +320,16 @@ jobs:
             echo 'The build did not return a valid chemistry image digest.' >&2
             exit 1
           }
+          test -n "$BOTGE_CONTROL_SOCKET" || {
+            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
+            exit 1
+          }
           gcloud compute ssh "$GCLOUD_INSTANCE" \
             --project="$GCLOUD_PROJECT_ID" \
             --zone="$GCLOUD_ZONE" \
             --tunnel-through-iap \
             --quiet \
-            --command="BOTGE_CONTROL_SOCKET=$(printf '%q' "$BOTGE_CONTROL_SOCKET") bash -s -- deploy-chemistry $(printf '%q' "$CHEMISTRY_DIGEST")" \
-              < botge_control/client.sh
+            --command="/usr/local/bin/botge-control deploy chemistry $(printf '%q' "$CHEMISTRY_DIGEST") --socket $(printf '%q' "$BOTGE_CONTROL_SOCKET")"
           printf 'Reconciled chemistry sidecar mrewy/botge-chemistry@%s (skipped on host if chemistry service is not configured)\n\nDeployed merge commit %s\n' \
             "$CHEMISTRY_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 

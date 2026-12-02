@@ -46,7 +46,6 @@ sidecar. Run `.venv/bin/botge-dev doctor` to verify installed toolchains and
 Non-Python leaves that run outside `.venv` live with the components they belong to:
 
 - `.devcontainer/setup.sh`: devcontainer post-create bootstrap.
-- `botge_control/client.sh`: remote deployment client piped over SSH to the production VM.
 - `quantum/lint-qsharp.ts`: Q# linter runner invoked by `botge-dev quantum qsharp`.
 
 ## Rules
@@ -56,5 +55,4 @@ Non-Python leaves that run outside `.venv` live with the components they belong 
   `chemistry/proofs/symbolic/` must pass Ruff `ALL`, strict Pyright, and ≥90% per-file line and
   branch coverage.
 - Run `.venv/bin/botge-dev quality pydoc` when changing public module/function docstrings.
-- Shell scripts checked by `botge-dev quality shell` use ShellCheck; `botge_control/` scripts are
-  tested via Vitest in `tests/control/`.
+- Shell scripts checked by `botge-dev quality shell` use ShellCheck.

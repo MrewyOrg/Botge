@@ -17,6 +17,7 @@ botge — configuration, startup, health and dependency wiring
 ├── botge-voice → botge-app, botge-domain
 ├── botge-chemistry → botge-domain
 └── botge-quantum → botge-domain
+botge-control — rootless Docker host control plane, socket protocol, and deployment state
 botge-quantum-certificate — proof tooling; tests against botge-quantum (dev-dependency only)
 ```
 
@@ -46,6 +47,10 @@ botge-quantum-certificate — proof tooling; tests against botge-quantum (dev-de
   builds the client when `BOTGE_QUANTUM_URL` is set. `botge-quantum-certificate` simulates all 414
   admissible circuit configurations in interval arithmetic, proving the specification's certificate
   bounds, and checks that they match the budget's widths.
+- **Control (`botge-control`):** standalone host control-plane crate with zero `botge-*` crate
+  dependencies; owns instance configuration, embedded Compose/nginx/systemd templates, versioned
+  NDJSON socket protocol, advisory `flock` locking, atomic `state.json` history, and mockable
+  subprocess/OS traits.
 
 The executable supplies concrete implementations. Discord and Activity do not depend on each other.
 The application has no Axum, Serenity, Songbird, redb or network-client dependency.
