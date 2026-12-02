@@ -6,17 +6,25 @@ control each isolated stack through a systemd-activated Unix socket using the co
 
 ## Install
 
-Download the release binary and `SHA256SUMS` from GitHub Releases, verify both the SHA-256 checksum
-and the GitHub build-provenance attestation, and install to `/usr/local/bin/botge-control`:
+Download the attested OCI artifact layers from GitHub Packages (`ghcr.io/mrewyorg/botge-control`),
+verify both the SHA-256 checksum and the GitHub build-provenance attestation, and install to
+`/usr/local/bin/botge-control`:
 
 ```bash
 ARCH=$(dpkg --print-architecture) # amd64 or arm64
-BASE_URL="https://github.com/MrewyOrg/Botge/releases/latest/download"
-curl --fail --silent --show-error --location \
-  -o "botge-control-linux-${ARCH}" "${BASE_URL}/botge-control-linux-${ARCH}"
-curl --fail --silent --show-error --location -o SHA256SUMS "${BASE_URL}/SHA256SUMS"
-curl --fail --silent --show-error --location \
-  -o botge-control.intoto.jsonl "${BASE_URL}/botge-control.intoto.jsonl"
+PKG="mrewyorg/botge-control"
+TOK=$(curl -fsSL \
+  "https://ghcr.io/token?service=ghcr.io&scope=repository:${PKG}:pull" | jq -r .token)
+MANIFEST=$(curl -fsSL -H "Authorization: Bearer ${TOK}" \
+  -H "Accept: application/vnd.oci.image.manifest.v1+json" \
+  "https://ghcr.io/v2/${PKG}/manifests/latest")
+for f in "botge-control-linux-${ARCH}" SHA256SUMS botge-control.intoto.jsonl; do
+  DIGEST=$(jq -r --arg f "$f" \
+    '.layers[] | select(.annotations["org.opencontainers.image.title"] == $f) | .digest' \
+    <<< "$MANIFEST")
+  curl -fsSL -H "Authorization: Bearer ${TOK}" \
+    -o "$f" "https://ghcr.io/v2/${PKG}/blobs/${DIGEST}"
+done
 sha256sum --ignore-missing -c SHA256SUMS
 gh attestation verify "botge-control-linux-${ARCH}" \
   --bundle botge-control.intoto.jsonl \

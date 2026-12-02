@@ -67,7 +67,8 @@ jobs:
       group: botge-production
       cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
+      packages: write
       pull-requests: read
       id-token: write
       attestations: write
@@ -175,7 +176,7 @@ jobs:
         with:
           subject-path: ${{ runner.temp }}/botge-control/botge-control-linux-*
 
-      - name: Publish botge-control GitHub Release
+      - name: Publish botge-control OCI artifact to GHCR
         if: inputs.build-control
         env:
           GH_REPO: ${{ github.repository }}
@@ -185,25 +186,106 @@ jobs:
         working-directory: ${{ runner.temp }}/botge-control
         run: |
           cp "$BUNDLE_PATH" botge-control.intoto.jsonl
-          tag="control-${HEAD_SHA::12}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" \
-              botge-control-linux-amd64 \
-              botge-control-linux-arm64 \
-              SHA256SUMS \
-              botge-control.intoto.jsonl \
-              --clobber
-          else
-            gh release create "$tag" \
-              botge-control-linux-amd64 \
-              botge-control-linux-arm64 \
-              SHA256SUMS \
-              botge-control.intoto.jsonl \
-              --target "$HEAD_SHA" \
-              --title "botge-control ($tag)" \
-              --notes "Attested botge-control binaries for commit $HEAD_SHA."
-          fi
-          printf 'Published botge-control release %s\n\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["GH_REPO"].lower()
+          package = f"{repo.split('/')[0]}/botge-control"
+          gh_token = os.environ["GH_TOKEN"]
+          head_sha = os.environ["HEAD_SHA"]
+          basic = base64.b64encode(f"x-access-token:{gh_token}".encode()).decode()
+
+          tok_req = urllib.request.Request(
+              f"https://ghcr.io/token?service=ghcr.io&scope=repository:{package}:pull,push",
+              headers={"Authorization": f"Basic {basic}"},
+          )
+          with urllib.request.urlopen(tok_req, timeout=30) as resp:
+              tok = json.loads(resp.read())["token"]
+
+          def upload_blob(data: bytes, media_type: str, title: str | None = None) -> dict:
+              digest = f"sha256:{hashlib.sha256(data).hexdigest()}"
+              blob_url = f"https://ghcr.io/v2/{package}/blobs/{digest}"
+              head_req = urllib.request.Request(
+                  blob_url, method="HEAD", headers={"Authorization": f"Bearer {tok}"}
+              )
+              exists = False
+              try:
+                  with urllib.request.urlopen(head_req, timeout=30):
+                      exists = True
+              except urllib.error.HTTPError as err:
+                  if err.code != 404:
+                      raise
+              if not exists:
+                  init_req = urllib.request.Request(
+                      f"https://ghcr.io/v2/{package}/blobs/uploads/",
+                      method="POST",
+                      data=b"",
+                      headers={"Authorization": f"Bearer {tok}"},
+                  )
+                  with urllib.request.urlopen(init_req, timeout=30) as resp:
+                      loc = resp.headers["Location"]
+                  put_url = loc if loc.startswith("http") else f"https://ghcr.io{loc}"
+                  sep = "&" if "?" in put_url else "?"
+                  put_req = urllib.request.Request(
+                      f"{put_url}{sep}digest={digest}",
+                      method="PUT",
+                      data=data,
+                      headers={
+                          "Authorization": f"Bearer {tok}",
+                          "Content-Type": "application/octet-stream",
+                          "Content-Length": str(len(data)),
+                      },
+                  )
+                  with urllib.request.urlopen(put_req, timeout=60):
+                      pass
+              desc = {"mediaType": media_type, "digest": digest, "size": len(data)}
+              if title is not None:
+                  desc["annotations"] = {"org.opencontainers.image.title": title}
+              return desc
+
+          cfg_desc = upload_blob(b"{}", "application/vnd.oci.empty.v1+json")
+          files = [
+              ("botge-control-linux-amd64", "application/octet-stream"),
+              ("botge-control-linux-arm64", "application/octet-stream"),
+              ("SHA256SUMS", "text/plain"),
+              ("botge-control.intoto.jsonl", "application/vnd.in-toto+json"),
+          ]
+          layers = [upload_blob(pathlib.Path(name).read_bytes(), mt, name) for name, mt in files]
+          manifest = json.dumps({
+              "schemaVersion": 2,
+              "mediaType": "application/vnd.oci.image.manifest.v1+json",
+              "artifactType": "application/vnd.mrewy.botge-control.v1",
+              "config": cfg_desc,
+              "layers": layers,
+              "annotations": {
+                  "org.opencontainers.image.source": f"https://github.com/{os.environ['GH_REPO']}",
+                  "org.opencontainers.image.revision": head_sha,
+              },
+          }).encode()
+          manifest_digest = f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+          tags = [f"sha-{head_sha[:12]}", "latest"]
+          for tag in tags:
+              m_req = urllib.request.Request(
+                  f"https://ghcr.io/v2/{package}/manifests/{tag}",
+                  method="PUT",
+                  data=manifest,
+                  headers={
+                      "Authorization": f"Bearer {tok}",
+                      "Content-Type": "application/vnd.oci.image.manifest.v1+json",
+                  },
+              )
+              with urllib.request.urlopen(m_req, timeout=30):
+                  pass
+          summary = pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary.open("a", encoding="utf-8") as fh:
+              fh.write(f"Published `ghcr.io/{package}` tags {', '.join(tags)} (`{manifest_digest}`)\n\n")
+          PY
 
       - name: Record an unchanged bot image
         if: ${{ !inputs.build-bot }}

@@ -57,7 +57,12 @@ struct AppMockFetcher {
 }
 
 impl ReleaseFetcher for AppMockFetcher {
-  fn fetch_bytes(&self, url: &str) -> impl Future<Output = Result<Vec<u8>>> + Send {
+  fn fetch_bytes(
+    &self,
+    url: &str,
+    _bearer_token: Option<&str>,
+    _accept: Option<&str>,
+  ) -> impl Future<Output = Result<Vec<u8>>> + Send {
     let res = self
       .files
       .get(url)
@@ -65,6 +70,39 @@ impl ReleaseFetcher for AppMockFetcher {
       .ok_or_else(|| anyhow::anyhow!("Missing URL {url}"));
     std::future::ready(res)
   }
+}
+
+/// Seeds `fetcher` with a valid GHCR token, OCI manifest, and layer blobs for `tag`.
+fn seed_app_ghcr_release(fetcher: &mut AppMockFetcher, tag: &str, arch: &str) {
+  let asset = crate::admin::update::binary_asset_name(arch);
+  let payload = b"bin".to_vec();
+  let digest = hex::encode(Sha256::digest(&payload));
+  let sums = format!("{digest}  {asset}\n").into_bytes();
+  let bin_dig = format!("sha256:{digest}");
+  let sums_dig = format!("sha256:{}", hex::encode(Sha256::digest(&sums)));
+  let bundle_dig = format!("sha256:{}", hex::encode(Sha256::digest(b"{}\n")));
+  fetcher.files.insert(
+    crate::admin::update::ghcr_token_url(),
+    br#"{"token":"tok"}"#.to_vec(),
+  );
+  fetcher.files.insert(
+    crate::admin::update::ghcr_manifest_url(tag),
+    format!(
+      r#"{{"layers":[{{"digest":"{bin_dig}","annotations":{{"org.opencontainers.image.title":"{asset}"}}}},{{"digest":"{sums_dig}","annotations":{{"org.opencontainers.image.title":"SHA256SUMS"}}}},{{"digest":"{bundle_dig}","annotations":{{"org.opencontainers.image.title":"{}"}}}}]}}"#,
+      crate::admin::update::BUNDLE_ASSET
+    )
+    .into_bytes(),
+  );
+  fetcher
+    .files
+    .insert(crate::admin::update::ghcr_blob_url(&bin_dig), payload);
+  fetcher
+    .files
+    .insert(crate::admin::update::ghcr_blob_url(&sums_dig), sums);
+  fetcher.files.insert(
+    crate::admin::update::ghcr_blob_url(&bundle_dig),
+    b"{}\n".to_vec(),
+  );
 }
 
 #[test]
@@ -272,19 +310,7 @@ async fn dispatch_handles_setup_restore_update_teardown_and_errors() -> Result<(
 
   // SelfUpdate happy path + RefreshUnits.
   let arch = crate::admin::update::current_release_arch()?;
-  let (asset, bin_url, sums_url) = crate::admin::update::release_asset_urls(Some("v1.0.0"), arch);
-  let bundle_url = format!(
-    "{}/{}",
-    crate::admin::update::release_base_url(Some("v1.0.0")),
-    crate::admin::update::BUNDLE_ASSET
-  );
-  let payload = b"bin".to_vec();
-  let digest = hex::encode(Sha256::digest(&payload));
-  fetcher.files.insert(bin_url, payload);
-  fetcher
-    .files
-    .insert(sums_url, format!("{digest}  {asset}\n").into_bytes());
-  fetcher.files.insert(bundle_url, b"{}\n".to_vec());
+  seed_app_ghcr_release(&mut fetcher, "v1.0.0", arch);
   runner.push_ok(""); // gh attestation verify
   runner.push_ok(""); // botge-control refresh-units
   dispatch(
