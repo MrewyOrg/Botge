@@ -27,12 +27,12 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.1",
-    "html-validate": "^11.21.1",
+    "html-validate": "^11.23.0",
     "jsdom": "^31.0.1",
     "parse5": "^8.1.1",
     "sass": "^1.108.2",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=26.13.0",
