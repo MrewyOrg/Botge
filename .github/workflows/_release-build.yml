@@ -15,6 +15,9 @@ on:
       build-chemistry:
         type: boolean
         default: false
+      build-control:
+        type: boolean
+        default: false
       candidates:
         description: JSON matrix of native candidate builds.
         required: true
@@ -32,6 +35,14 @@ on:
         value: ${{ jobs.build.outputs.activity-archive-sha256 }}
       activity-artifact-id:
         value: ${{ jobs.build.outputs.activity-artifact-id }}
+      control-amd64-artifact-id:
+        value: ${{ jobs.build-control-amd64.outputs.artifact-id }}
+      control-amd64-sha256:
+        value: ${{ jobs.build-control-amd64.outputs.sha256 }}
+      control-arm64-artifact-id:
+        value: ${{ jobs.build-control-arm64.outputs.artifact-id }}
+      control-arm64-sha256:
+        value: ${{ jobs.build-control-arm64.outputs.sha256 }}
 
 permissions:
   contents: read
@@ -43,6 +54,7 @@ defaults:
 jobs:
   build:
     name: Build and qualify ${{ matrix.name }}
+    if: inputs.build-bot || inputs.build-activity || inputs.build-quantum || inputs.build-chemistry
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     permissions:
@@ -433,3 +445,95 @@ jobs:
 
       - name: Summarize tested merge commit
         run: printf 'Tested merge commit %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  build-control-amd64:
+    name: Build botge-control AMD64
+    if: inputs.build-control
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - name: Checkout the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install musl build tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools cmake
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: release-control-amd64-musl
+          cache-paths: target/x86_64-unknown-linux-musl/release
+
+      - name: Build botge-control release binary (amd64)
+        id: build
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: |
+          toolchain=$(sed -n "s/^rust-version = '\(.*\)'$/\1/p" Cargo.toml)
+          test -n "$toolchain"
+          rustup toolchain install "$toolchain" --no-self-update --profile minimal --target x86_64-unknown-linux-musl
+          cargo "+$toolchain" build --release --locked --target x86_64-unknown-linux-musl -p botge-control --bin botge-control
+          install -d "$RUNNER_TEMP/control"
+          cp target/x86_64-unknown-linux-musl/release/botge-control "$RUNNER_TEMP/control/botge-control-linux-amd64"
+          printf 'sha256=%s\n' "$(sha256sum "$RUNNER_TEMP/control/botge-control-linux-amd64" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload botge-control AMD64 artifact
+        id: upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: botge-control-linux-amd64
+          path: ${{ runner.temp }}/control/botge-control-linux-amd64
+          retention-days: 7
+          if-no-files-found: error
+
+  build-control-arm64:
+    name: Build botge-control ARM64
+    if: inputs.build-control
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - name: Checkout the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install musl build tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools cmake
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: release-control-arm64-musl
+          cache-paths: target/aarch64-unknown-linux-musl/release
+
+      - name: Build botge-control release binary (arm64)
+        id: build
+        env:
+          CC_aarch64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: |
+          toolchain=$(sed -n "s/^rust-version = '\(.*\)'$/\1/p" Cargo.toml)
+          test -n "$toolchain"
+          rustup toolchain install "$toolchain" --no-self-update --profile minimal --target aarch64-unknown-linux-musl
+          cargo "+$toolchain" build --release --locked --target aarch64-unknown-linux-musl -p botge-control --bin botge-control
+          install -d "$RUNNER_TEMP/control"
+          cp target/aarch64-unknown-linux-musl/release/botge-control "$RUNNER_TEMP/control/botge-control-linux-arm64"
+          printf 'sha256=%s\n' "$(sha256sum "$RUNNER_TEMP/control/botge-control-linux-arm64" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload botge-control ARM64 artifact
+        id: upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: botge-control-linux-arm64
+          path: ${{ runner.temp }}/control/botge-control-linux-arm64
+          retention-days: 7
+          if-no-files-found: error

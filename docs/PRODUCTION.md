@@ -9,16 +9,17 @@ Implementation requirements live here. Use the wiki for
 
 ### Rust bot on the VM
 
-Update the host's control client, handler, and `compose.yaml` before the first digest deployment.
-Image deployments do not update these host files. An incompatible host configuration rejects the
-request rather than deploying an unverified tag.
+Install and update `/usr/local/bin/botge-control` (see [docs/BOTGE_CONTROL.md](BOTGE_CONTROL.md))
+before the first digest deployment. Image deployments do not update host binaries or instance
+configs.
 
-The handler receives the approved digest, verifies Compose uses `BOTGE_IMAGE`, waits for readiness,
-and checks the running image reference and health. It atomically saves the reference in
-`.botge-image`; `UP` reuses it. If the candidate fails to start or become healthy, the handler
-restarts the previously saved digest, logs the result, and still replies `ERROR`. Previous images
-remain available for rollback. Legacy digest-free deployment is supported but does not verify the
-approved artifact's identity.
+The `botge-control` socket handler receives the approved digest, verifies Compose uses `BOTGE_IMAGE`
+(or `BOTGE_QUANTUM_IMAGE` / `BOTGE_CHEMISTRY_IMAGE`), waits for readiness, and checks the running
+image reference and health. It atomically saves the reference and up to five prior verified digests
+in `state.json`; `up` and digest-free `deploy` reuse the pinned digest. If the candidate fails to
+start or become healthy, the handler automatically restores the previously saved digest, streams the
+result, and returns `error`. Previous images remain available for `botge-control rollback`. Pass
+`--unpinned` explicitly to pull `:latest` without a pin.
 
 The private listener defaults to `127.0.0.1:3081` and starts without Activity credentials:
 
@@ -65,16 +66,16 @@ and a restore exercise at least quarterly and after storage or schema changes. K
 and configuration with recovery records; store credentials separately. Scheduling, off-host storage,
 and host-level restore drills require operator setup.
 
-Run `.venv/bin/botge-dev ops backup-compose NEW_DIRECTORY` on the host with `BOTGE_DIR`,
-`BOTGE_CONTROL_LOCK`, and the installed control account's rootless Docker environment. The parent
-directory must exist; the destination must not. Backup and import require the container database
-directory to resolve to `/app/data`: use the image default or that explicit absolute path. Backup
-inspects the running container; import checks Compose configuration and the import container.
-Unsupported data-directory or working-directory overrides are rejected before stopping Botge when
-visible in the preflight. The script shares the deployment lock, stops Botge, copies redb, verifies
-all tables read-only with the running image, and writes a checksum and image ID. Its exit trap
-restarts the original container even if copying or verification fails. Upload successful backups to
-encrypted off-host storage. The script does not schedule, upload, or delete backups.
+Run `sudo botge-control --instance <name> backup NEW_DIRECTORY` on the host (or
+`.venv/bin/botge-dev ops backup-compose NEW_DIRECTORY` in a local dev checkout). The parent
+directory must exist; the destination must not. Backup, restore, and import require the container
+database directory to resolve to `/app/data`: use the image default or that explicit absolute path.
+Backup inspects the running container; restore and import check Compose configuration and the target
+container. Unsupported data-directory or working-directory overrides are rejected before stopping
+Botge when visible in the preflight. The command shares the deployment lock, stops Botge, copies
+redb, verifies all tables read-only with the running image, and writes `SHA256SUMS` and `image-id`.
+Even on failure, it restarts the original container. Upload successful backups to encrypted off-host
+storage. The command does not schedule, upload, or delete backups.
 
 The database records its schema version in a `meta` table. A database or backup without the marker
 predates it and is read as version 1; the bot stamps it on the next start. Startup and
@@ -94,15 +95,16 @@ validation, and the recorded revisions.
 
 To restore:
 
-1. Verify `SHA256SUMS` and keep an offline copy of the current database.
-2. Acquire the maintenance lock, stop Botge, and copy the backup into the existing data volume.
-   Preserve UID/GID 1000 and private database permissions. Never remove the volume to restore data.
-3. Start a compatible pinned image and wait for readiness. Use a separate test application to check
-   guild settings, added emotes, rendering, and voice selection. Use synthetic quotes to check quote
-   persistence, owner access, and deletion.
+1. Run `sudo botge-control --instance <name> restore <backup-dir> --start`, which verifies
+   `SHA256SUMS`, acquires the maintenance lock, stops Botge, installs `botge.redb` into `/app/data`
+   with `0600` UID/GID `1000` ownership, runs `--verify-database`, and starts Botge.
+2. Never remove the volume to restore data. Use a separate test application to check guild settings,
+   added emotes, rendering, and voice selection, and synthetic quotes to check quote persistence,
+   owner access, and deletion.
 
-For image rollback, send `deploy sha256:PREVIOUS_DIGEST` through the control client. The same digest
-and readiness checks apply. Preserve failure logs and check database compatibility: rolling back an
+For image rollback, run `botge-control rollback botge` (or
+`botge-control deploy botge sha256:PREVIOUS_DIGEST`) through the control client. The same digest and
+readiness checks apply. Preserve failure logs and check database compatibility: rolling back an
 image does not undo database writes or migrations.
 
 ## Dependency security

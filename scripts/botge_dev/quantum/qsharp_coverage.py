@@ -100,7 +100,7 @@ class CoverageQdk(Protocol):
 
     def create_context(self, project_root: str) -> CoverageContext:
         """Construct an isolated Q# context for `project_root`."""
-        ...
+        raise NotImplementedError
 
 
 @dataclass(frozen=True, slots=True)

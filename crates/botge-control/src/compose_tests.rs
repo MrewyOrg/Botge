@@ -1,0 +1,1126 @@
+//! Unit tests.
+
+#![expect(
+  clippy::missing_errors_doc,
+  clippy::missing_panics_doc,
+  reason = "Unit tests propagate Result and use assertions"
+)]
+
+use std::{
+  assert_matches,
+  collections::VecDeque,
+  fs,
+  path::Path,
+  sync::{Arc, Mutex},
+};
+
+use anyhow::Result;
+use serde_json::json;
+use tempfile::tempdir;
+
+use super::{ControlEngine, PeerInfo, compose_env, compose_files, parse_ps_containers};
+use crate::{
+  DeployService, ImageDigest, ImageRef, InstanceName, LogService, Stack,
+  config::InstanceConfig,
+  protocol::{Operation, ResultStatus, ServerMessage},
+  runner::{CommandOutput, CommandRunner, CommandSpec, OsRelease, SysEnv},
+  state::{ControlState, HistoryEntry},
+};
+
+/// Scripted mock runner recording every command and returning queued responses.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct MockRunner {
+  /// Queued outputs popped in FIFO order.
+  responses: Arc<Mutex<VecDeque<Result<CommandOutput>>>>,
+  /// Recorded command specifications.
+  calls: Arc<Mutex<Vec<CommandSpec>>>,
+}
+
+impl MockRunner {
+  /// Pushes a successful stdout response onto the queue.
+  pub(crate) fn push_ok(&self, stdout: impl Into<String>) {
+    if let Ok(mut queue) = self.responses.lock() {
+      queue.push_back(Ok(CommandOutput {
+        status_code: 0,
+        stdout: stdout.into(),
+        stderr: String::new(),
+      }));
+    }
+  }
+
+  /// Pushes a failing exit code response onto the queue.
+  pub(crate) fn push_err_code(&self, code: i32, stderr: impl Into<String>) {
+    if let Ok(mut queue) = self.responses.lock() {
+      queue.push_back(Ok(CommandOutput {
+        status_code: code,
+        stdout: String::new(),
+        stderr: stderr.into(),
+      }));
+    }
+  }
+
+  /// Pushes an internal runner spawn error onto the queue.
+  pub(crate) fn push_spawn_err(&self, msg: impl Into<String>) {
+    if let Ok(mut queue) = self.responses.lock() {
+      queue.push_back(Err(anyhow::anyhow!("{}", msg.into())));
+    }
+  }
+
+  /// Returns a snapshot of all recorded [`CommandSpec`] calls.
+  #[must_use]
+  pub(crate) fn recorded(&self) -> Vec<CommandSpec> {
+    self
+      .calls
+      .lock()
+      .map_or_else(|_| Vec::new(), |calls| calls.clone())
+  }
+}
+
+impl CommandRunner for MockRunner {
+  fn run(&self, spec: &CommandSpec) -> impl Future<Output = Result<CommandOutput>> + Send {
+    if let Ok(mut calls) = self.calls.lock() {
+      calls.push(spec.clone());
+    }
+    let next = self
+      .responses
+      .lock()
+      .ok()
+      .and_then(|mut queue| queue.pop_front())
+      .unwrap_or_else(|| {
+        Err(anyhow::anyhow!(
+          "No mock response queued for {}",
+          spec.program
+        ))
+      });
+    std::future::ready(next)
+  }
+}
+
+/// Deterministic mock environment.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct MockEnv {
+  /// Fixed Unix timestamp.
+  pub(crate) now: u64,
+}
+
+impl SysEnv for MockEnv {
+  fn effective_uid(&self) -> impl Future<Output = Result<u32>> + Send {
+    std::future::ready(Ok(2000))
+  }
+
+  fn os_release(&self) -> impl Future<Output = Result<OsRelease>> + Send {
+    std::future::ready(Ok(OsRelease {
+      id: "debian".to_owned(),
+      version_id: "13".to_owned(),
+      version_codename: "trixie".to_owned(),
+    }))
+  }
+
+  fn now_unix(&self) -> u64 {
+    self.now
+  }
+}
+
+fn test_config(app_dir: &Path, stacks: Vec<Stack>) -> Result<InstanceConfig> {
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, stacks);
+  cfg.app_dir = app_dir.to_path_buf();
+  cfg.home_dir = app_dir.to_path_buf();
+  cfg.lock_path = app_dir.join("botge.lock");
+  Ok(cfg)
+}
+
+fn digest(ch: char) -> Result<ImageDigest> {
+  ImageDigest::parse(&format!("sha256:{}", ch.to_string().repeat(64)))
+}
+
+#[test]
+fn compose_files_env_and_ps_parser_handle_variants() -> Result<()> {
+  let dir = tempdir()?;
+  let mut cfg = test_config(dir.path(), vec![Stack::Activity, Stack::Chemistry])?;
+  assert_eq!(compose_files(&cfg).len(), 3);
+  fs::write(dir.path().join("compose.override.yaml"), "services: {}\n")?;
+  assert_eq!(compose_files(&cfg).len(), 4);
+
+  let mut state = ControlState::default();
+  let bot_ref = ImageRef::from_service_digest(DeployService::Botge, &digest('a')?);
+  state.record_deploy(
+    DeployService::Botge,
+    HistoryEntry {
+      image: bot_ref.clone(),
+      deployed_at_unix: 10,
+      peer_uid: None,
+      peer_pid: None,
+    },
+    5,
+  );
+  let override_img = format!("mrewy/botge@{}", digest('b')?);
+  let env = compose_env(&cfg, &state, Some((DeployService::Botge, &override_img)));
+  assert_eq!(
+    env.get("BOTGE_IMAGE").map(String::as_str),
+    Some(override_img.as_str())
+  );
+  assert_eq!(
+    env.get("DOCKER_HOST").map(String::as_str),
+    Some("unix:///run/user/2000/docker.sock")
+  );
+  cfg.stacks.clear();
+  assert_eq!(
+    compose_env(&cfg, &state, None)
+      .get("BOTGE_IMAGE")
+      .map(String::as_str),
+    Some(bot_ref.as_str())
+  );
+
+  assert_eq!(parse_ps_containers("  ").len(), 0);
+  assert_eq!(parse_ps_containers(r#"[{"Name":"botge"}]"#).len(), 1);
+  assert_eq!(
+    parse_ps_containers("{\"Name\":\"botge\"}\n{\"Name\":\"nginx\"}\n").len(),
+    2
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_executes_up_stop_status_logs_and_prune() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![Stack::Quantum])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 1234 });
+  let mut sink = Vec::new();
+
+  runner.push_ok("Started\n");
+  let up = engine
+    .execute(&Operation::Up, PeerInfo::default(), &mut sink)
+    .await;
+  assert!(matches!(
+    up,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  ));
+
+  runner.push_err_code(1, "boom");
+  let up_fail = engine
+    .execute(&Operation::Up, PeerInfo::default(), &mut sink)
+    .await;
+  assert!(matches!(
+    up_fail,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  runner.push_ok("");
+  let stop = engine
+    .execute(&Operation::Stop, PeerInfo::default(), &mut sink)
+    .await;
+  assert!(matches!(
+    stop,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  ));
+
+  runner.push_ok(r#"[{"Name":"botge","State":"running"}]"#);
+  let status = engine
+    .execute(&Operation::Status, PeerInfo::default(), &mut sink)
+    .await;
+  assert!(matches!(
+    status,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      data: Some(_),
+      ..
+    }
+  ));
+
+  runner.push_ok("line1\nline2\n");
+  let logs = engine
+    .execute(
+      &Operation::Logs {
+        service: LogService::Botge,
+        lines: Some(50),
+      },
+      PeerInfo::default(),
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    logs,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  ));
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_executes_prune_with_protected_history() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![Stack::Quantum])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 1234 });
+  let mut sink = Vec::new();
+
+  // Prune retains pinned and running images, removes stale one.
+  let kept = ImageRef::from_service_digest(DeployService::Botge, &digest('a')?);
+  let unused_img = ImageRef::from_service_digest(DeployService::Botge, &digest('b')?);
+  let mut state = ControlState::default();
+  state.record_deploy(
+    DeployService::Botge,
+    HistoryEntry {
+      image: kept.clone(),
+      deployed_at_unix: 100,
+      peer_uid: None,
+      peer_pid: None,
+    },
+    5,
+  );
+  state.save_atomic(&engine.state_path())?;
+
+  runner.push_ok("sha256:kept-id\n"); // docker image inspect kept
+  runner.push_ok("cid1\n"); // ps -aq
+  runner.push_ok("sha256:kept-id\n"); // container inspect
+  runner.push_ok(format!(
+    "{kept} sha256:kept-id\n{unused_img} sha256:unused-id\n"
+  )); // images botge
+  runner.push_ok(""); // rmi unused-id
+  runner.push_ok(""); // images quantum
+  runner.push_ok(""); // images chemistry
+  let prune = engine
+    .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
+    .await;
+  let ServerMessage::Result {
+    status: ResultStatus::Ok,
+    data: Some(data),
+    ..
+  } = prune
+  else {
+    anyhow::bail!("Expected Ok prune result");
+  };
+  assert_eq!(data.get("removed"), Some(&json!([unused_img.as_str()])));
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_handles_deploy_skip_and_unpinned() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 500 });
+  let mut sink = Vec::new();
+  let peer = PeerInfo {
+    uid: Some(1000),
+    pid: Some(42),
+  };
+
+  // Unconfigured quantum sidecar skips cleanly.
+  runner.push_ok("nginx\nbotge\n");
+  let skip = engine
+    .execute(
+      &Operation::Deploy {
+        service: DeployService::Quantum,
+        digest: Some(digest('a')?),
+        unpinned: false,
+      },
+      peer,
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    skip,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      data: Some(_),
+      ..
+    }
+  ));
+
+  // Unpinned deploy without state is denied unless unpinned=true.
+  let denied = engine
+    .execute(
+      &Operation::Deploy {
+        service: DeployService::Botge,
+        digest: None,
+        unpinned: false,
+      },
+      peer,
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    denied,
+    ServerMessage::Result {
+      status: ResultStatus::Denied,
+      ..
+    }
+  ));
+
+  runner.push_ok("Pulled latest\n");
+  let unpinned_ok = engine
+    .execute(
+      &Operation::Deploy {
+        service: DeployService::Botge,
+        digest: None,
+        unpinned: true,
+      },
+      peer,
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    unpinned_ok,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  ));
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_verifies_digest_deploys_and_auto_rollbacks() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 500 });
+  let mut sink = Vec::new();
+  let peer = PeerInfo {
+    uid: Some(1000),
+    pid: Some(42),
+  };
+
+  // Digest deploy #1 succeeds and records state.
+  let d1 = digest('1')?;
+  let ref1 = ImageRef::from_service_digest(DeployService::Botge, &d1);
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{ref1}"}}}}}}"#
+  ));
+  runner.push_ok("Upgraded\n");
+  runner.push_ok("cid1\n");
+  runner.push_ok(format!("{ref1}\nhealthy\n"));
+  let ok1 = engine
+    .execute(
+      &Operation::Deploy {
+        service: DeployService::Botge,
+        digest: Some(d1),
+        unpinned: false,
+      },
+      peer,
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    ok1,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  ));
+
+  // Digest deploy #2 fails health check -> auto-rollbacks to ref1 and returns Error.
+  let d2 = digest('2')?;
+  let ref2 = ImageRef::from_service_digest(DeployService::Botge, &d2);
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{ref2}"}}}}}}"#
+  ));
+  runner.push_ok("Started\n");
+  runner.push_ok("cid2\n");
+  runner.push_ok(format!("{ref2}\nunhealthy\n"));
+  runner.push_ok("Restored\n");
+  let failed2 = engine
+    .execute(
+      &Operation::Deploy {
+        service: DeployService::Botge,
+        digest: Some(d2),
+        unpinned: false,
+      },
+      peer,
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    failed2,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+  let saved = ControlState::load(&engine.state_path())?;
+  assert_eq!(saved.current(DeployService::Botge), Some(&ref1));
+
+  // Re-applying pinned deploy without digest re-uses ref1 and runs verification.
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{ref1}"}}}}}}"#
+  ));
+  runner.push_ok("Reapplied\n");
+  runner.push_ok("cid1\n");
+  runner.push_ok(format!("{ref1}\nhealthy\n"));
+  let reapply = engine
+    .execute(
+      &Operation::Deploy {
+        service: DeployService::Botge,
+        digest: None,
+        unpinned: false,
+      },
+      peer,
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    reapply,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  ));
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_handles_manual_rollback_and_error_paths() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 900 });
+  let mut sink = Vec::new();
+
+  // Rollback with no history fails.
+  let no_hist = engine
+    .execute(
+      &Operation::Rollback {
+        service: DeployService::Botge,
+        digest: None,
+      },
+      PeerInfo::default(),
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    no_hist,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  // Seed two verified deploys, then roll back to d1.
+  let d1 = digest('a')?;
+  let d2 = digest('b')?;
+  let ref1 = ImageRef::from_service_digest(DeployService::Botge, &d1);
+  let ref2 = ImageRef::from_service_digest(DeployService::Botge, &d2);
+  let mut state = ControlState::default();
+  state.record_deploy(
+    DeployService::Botge,
+    HistoryEntry {
+      image: ref1.clone(),
+      deployed_at_unix: 100,
+      peer_uid: None,
+      peer_pid: None,
+    },
+    5,
+  );
+  state.record_deploy(
+    DeployService::Botge,
+    HistoryEntry {
+      image: ref2,
+      deployed_at_unix: 200,
+      peer_uid: None,
+      peer_pid: None,
+    },
+    5,
+  );
+  state.save_atomic(&engine.state_path())?;
+
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{ref1}"}}}}}}"#
+  ));
+  runner.push_ok("Rolled back\n");
+  runner.push_ok("cid1\n");
+  runner.push_ok(format!("{ref1}\nhealthy\n"));
+  let rb = engine
+    .execute(
+      &Operation::Rollback {
+        service: DeployService::Botge,
+        digest: None,
+      },
+      PeerInfo::default(),
+      &mut sink,
+    )
+    .await;
+  assert!(matches!(
+    rb,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  ));
+  assert_eq!(
+    ControlState::load(&engine.state_path())?.current(DeployService::Botge),
+    Some(&ref1)
+  );
+
+  // Spawn error on `up` surfaces cleanly.
+  runner.push_spawn_err("docker missing");
+  let spawn_err = engine
+    .execute(&Operation::Up, PeerInfo::default(), &mut sink)
+    .await;
+  assert!(matches!(
+    spawn_err,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+  assert_ne!(runner.recorded().len(), 0);
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_handles_remaining_error_branches() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 900 });
+  let mut sink = Vec::new();
+
+  // Stop, Status, Logs, Prune failures.
+  runner.push_err_code(1, "stop err");
+  assert!(matches!(
+    engine
+      .execute(&Operation::Stop, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  runner.push_err_code(1, "ps err");
+  assert!(matches!(
+    engine
+      .execute(&Operation::Status, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  runner.push_err_code(1, "logs err");
+  assert!(matches!(
+    engine
+      .execute(
+        &Operation::Logs {
+          service: LogService::Botge,
+          lines: None,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  runner.push_err_code(1, "ps -aq err");
+  assert!(matches!(
+    engine
+      .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_handles_compose_mismatch_and_corrupt_state() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 900 });
+  let mut sink = Vec::new();
+
+  // Compose image mismatch on digest deploy.
+  let d1 = digest('d')?;
+  runner.push_ok(r#"{"services":{"botge":{"image":"mrewy/botge:latest"}}}"#);
+  assert!(matches!(
+    engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(d1.clone()),
+          unpinned: false,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  // Digest deploy fails during `compose up` with no previous image.
+  let ref1 = ImageRef::from_service_digest(DeployService::Botge, &d1);
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{ref1}"}}}}}}"#
+  ));
+  runner.push_err_code(1, "pull err");
+  assert!(matches!(
+    engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(d1),
+          unpinned: false,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  // Corrupt state.json surfaces Error on Up.
+  fs::write(engine.state_path(), "{bad-json")?;
+  assert!(matches!(
+    engine
+      .execute(&Operation::Up, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_covers_sidecar_verify_rollback_and_spawn_error_paths() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![Stack::Chemistry])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 900 });
+  let mut sink = Vec::new();
+  let d1 = digest('e')?;
+  let d2 = digest('f')?;
+  let ref1 = ImageRef::from_service_digest(DeployService::Chemistry, &d1);
+  let ref2 = ImageRef::from_service_digest(DeployService::Chemistry, &d2);
+
+  // Chemistry sidecar configured and deployed.
+  runner.push_ok("nginx\nbotge\nchemistry\n");
+  runner.push_ok(format!(
+    r#"{{"services":{{"chemistry":{{"image":"{ref1}"}}}}}}"#
+  ));
+  runner.push_ok("");
+  runner.push_ok("cid-chem\n");
+  runner.push_ok(format!("{ref1}\nhealthy\n"));
+  assert!(matches!(
+    engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Chemistry,
+          digest: Some(d1),
+          unpinned: false,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  ));
+
+  // Verify empty container + auto-rollback failure (exit code).
+  runner.push_ok("nginx\nbotge\nchemistry\n");
+  runner.push_ok(format!(
+    r#"{{"services":{{"chemistry":{{"image":"{ref2}"}}}}}}"#
+  ));
+  runner.push_ok("");
+  runner.push_ok(""); // empty `ps -q`
+  runner.push_err_code(1, "rollback exit err");
+  assert!(matches!(
+    engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Chemistry,
+          digest: Some(d2.clone()),
+          unpinned: false,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  // Verify auto-rollback spawn error.
+  runner.push_ok("nginx\nbotge\nchemistry\n");
+  runner.push_ok(format!(
+    r#"{{"services":{{"chemistry":{{"image":"{ref2}"}}}}}}"#
+  ));
+  runner.push_ok("");
+  runner.push_ok("cid-2\n");
+  runner.push_ok(format!("{ref2}\nunhealthy\n"));
+  runner.push_spawn_err("rollback spawn err");
+  assert!(matches!(
+    engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Chemistry,
+          digest: Some(d2),
+          unpinned: false,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_covers_spawn_errors_on_stop_status_logs_and_prune() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![Stack::Chemistry])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 900 });
+  let mut sink = Vec::new();
+
+  // Spawn errors on Stop, Status, Logs, Prune (docker images).
+  runner.push_spawn_err("stop spawn");
+  assert!(matches!(
+    engine
+      .execute(&Operation::Stop, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+  runner.push_spawn_err("status spawn");
+  assert!(matches!(
+    engine
+      .execute(&Operation::Status, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+  runner.push_spawn_err("logs spawn");
+  assert!(matches!(
+    engine
+      .execute(
+        &Operation::Logs {
+          service: LogService::Botge,
+          lines: None,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+  runner.push_ok(""); // ps -aq
+  runner.push_err_code(1, "images err");
+  assert!(matches!(
+    engine
+      .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  ));
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_covers_explicit_rollback_corrupt_state_and_prune_edge_cases() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg.clone(), runner.clone(), MockEnv { now: 1234 });
+  let mut sink = Vec::new();
+
+  // Corrupt state.json returns ResultStatus::Error across all operations.
+  fs::write(cfg.app_dir.join("state.json"), "{bad-json")?;
+  let digest = ImageDigest::parse(&format!("sha256:{}", "a".repeat(64)))?;
+  for op in [
+    Operation::Up,
+    Operation::Stop,
+    Operation::Deploy {
+      service: DeployService::Botge,
+      digest: Some(digest.clone()),
+      unpinned: false,
+    },
+    Operation::Rollback {
+      service: DeployService::Botge,
+      digest: Some(digest.clone()),
+    },
+    Operation::Status,
+    Operation::Logs {
+      service: LogService::Botge,
+      lines: Some(5),
+    },
+    Operation::Prune,
+  ] {
+    assert_matches!(
+      engine.execute(&op, PeerInfo::default(), &mut sink).await,
+      ServerMessage::Result {
+        status: ResultStatus::Error,
+        ..
+      }
+    );
+  }
+  fs::remove_file(cfg.app_dir.join("state.json"))?;
+
+  // Explicit `rollback --to <digest>`.
+  let expected_ref = ImageRef::from_service_digest(DeployService::Botge, &digest);
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{expected_ref}"}}}}}}"#
+  )); // compose config
+  runner.push_ok(""); // up -d
+  runner.push_ok("cid1\n"); // ps -q
+  runner.push_ok(format!("{expected_ref}\nhealthy\n")); // inspect
+  assert_matches!(
+    engine
+      .execute(
+        &Operation::Rollback {
+          service: DeployService::Botge,
+          digest: Some(digest.clone()),
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  );
+
+  // Sidecar service_configured error on Quantum deploy.
+  runner.push_err_code(1, "compose config err");
+  assert_matches!(
+    engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Quantum,
+          digest: Some(digest.clone()),
+          unpinned: false,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_covers_deploy_spawn_rollback_and_prune_edge_cases() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg.clone(), runner.clone(), MockEnv { now: 1234 });
+  let mut sink = Vec::new();
+  let digest = ImageDigest::parse(&format!("sha256:{}", "a".repeat(64)))?;
+  let expected_ref = ImageRef::from_service_digest(DeployService::Botge, &digest);
+
+  // Deploy `up` spawn error triggers auto_rollback.
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{expected_ref}"}}}}}}"#
+  )); // compose config
+  runner.push_spawn_err("up spawn failed"); // up -d
+  assert_matches!(
+    engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(digest),
+          unpinned: false,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  );
+
+  // Prune: docker images spawn error.
+  runner.push_ok(""); // ps -aq
+  runner.push_spawn_err("images spawn err");
+  assert_matches!(
+    engine
+      .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_covers_prune_filtering_unpinned_failure_and_state_persist_err() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg.clone(), runner.clone(), MockEnv { now: 1234 });
+  let mut sink = Vec::new();
+  let digest = ImageDigest::parse(&format!("sha256:{}", "a".repeat(64)))?;
+  let expected_ref = ImageRef::from_service_digest(DeployService::Botge, &digest);
+
+  // Prune: blank lines, single-token lines, protected image ID, rmi failure, inspect edge cases.
+  runner.push_ok("c1 c2 c3\n"); // ps -aq
+  runner.push_err_code(1, "inspect failed"); // c1 inspect nonzero
+  runner.push_ok("\n"); // c2 inspect empty
+  runner.push_ok("img-keep\n"); // c3 inspect image ID
+  runner.push_ok(format!(
+    "\nmalformed-single-token\n{expected_ref} img-keep\ngcr.io/mrewy/botge@sha256:{} img-del-fail\ngcr.io/mrewy/botge@sha256:{} img-spawn-err\n",
+    "b".repeat(64),
+    "c".repeat(64)
+  ));
+  runner.push_err_code(1, "rmi failed");
+  runner.push_spawn_err("rmi spawn err");
+  runner.push_ok(""); // images quantum
+  runner.push_ok(""); // images chemistry
+  assert_matches!(
+    engine
+      .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
+      ..
+    }
+  );
+
+  // Unpinned deploy failure skips auto_rollback.
+  runner.push_err_code(1, "up failed");
+  assert_matches!(
+    engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: None,
+          unpinned: true,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  );
+
+  // Deploy fails when state.json cannot be persisted (directory at state.json).
+  let state_dir = dir.path().join("state_dir");
+  fs::create_dir_all(state_dir.join("state.json"))?;
+  let mut bad_state_cfg = cfg.clone();
+  bad_state_cfg.app_dir = state_dir;
+  let bad_state_engine = ControlEngine::new(bad_state_cfg, runner.clone(), MockEnv { now: 1234 });
+  let digest_d = ImageDigest::parse(&format!("sha256:{}", "d".repeat(64)))?;
+  let ref_d = ImageRef::from_service_digest(DeployService::Botge, &digest_d);
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{ref_d}"}}}}}}"#
+  ));
+  runner.push_ok(""); // up -d
+  runner.push_ok("cid1\n"); // ps -q
+  runner.push_ok(format!("{ref_d}\nhealthy\n")); // inspect
+  assert_matches!(
+    bad_state_engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(digest_d),
+          unpinned: false,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn engine_covers_prune_sidecar_error() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 1234 });
+  let mut sink = Vec::new();
+  let digest = ImageDigest::parse(&format!("sha256:{}", "a".repeat(64)))?;
+  let expected_ref = ImageRef::from_service_digest(DeployService::Botge, &digest);
+
+  // `collect_running_images` handles image inspect failure/empty, and `exec_prune` handles quantum/chemistry error.
+  let mut state2 = ControlState::default();
+  state2.record_deploy(
+    DeployService::Botge,
+    HistoryEntry {
+      image: expected_ref,
+      deployed_at_unix: 100,
+      peer_uid: None,
+      peer_pid: None,
+    },
+    5,
+  );
+  state2.save_atomic(&engine.state_path())?;
+  runner.push_err_code(1, "image inspect missing");
+  runner.push_ok(""); // ps -aq
+  runner.push_ok(""); // images botge
+  runner.push_err_code(1, "quantum images err");
+  assert_matches!(
+    engine
+      .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
+      .await,
+    ServerMessage::Result {
+      status: ResultStatus::Error,
+      ..
+    }
+  );
+  Ok(())
+}

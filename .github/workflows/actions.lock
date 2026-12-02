@@ -34,6 +34,7 @@ workflows:
         - 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d'
     '.github/workflows/_release-build.yml':
         - 'actions/attest@v4.2.2'
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/github-script@v9.0.0'
         - 'actions/setup-go@v7.1.0'
@@ -46,7 +47,6 @@ workflows:
         - 'docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069'
     '.github/workflows/_release-deploy.yml':
         - 'actions/attest@v4.2.2'
-        - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'google-github-actions/auth@v3.0.0'
         - 'google-github-actions/setup-gcloud@v3.0.1'

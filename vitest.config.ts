@@ -13,10 +13,7 @@ const viteUserConfig: Readonly<ViteUserConfig> = defineConfig({
     projects: [
       {
         extends: true,
-        test: {
-          name: { label: 'Tooling', color: 'cyan' },
-          include: ['tests/{control,tooling}/**/*.test.ts']
-        }
+        test: { name: { label: 'Tooling', color: 'cyan' }, include: ['tests/tooling/**/*.test.ts'] }
       },
       './activity/vitest.config.ts'
     ]
