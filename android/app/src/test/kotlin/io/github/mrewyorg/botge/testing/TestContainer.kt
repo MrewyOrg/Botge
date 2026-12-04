@@ -9,6 +9,7 @@ import io.github.mrewyorg.botge.core.auth.MemorySecretStore
 import io.github.mrewyorg.botge.core.auth.OAuthTokens
 import io.github.mrewyorg.botge.core.config.ConfigurationError
 import io.github.mrewyorg.botge.core.discovery.SevenTvDiscovery
+import io.github.mrewyorg.botge.core.game.GameClient
 import io.github.mrewyorg.botge.login.LoginCallbacks
 import io.github.mrewyorg.botge.security.AdvancedProtectionStatus
 import io.github.mrewyorg.botge.servers.ServerSelection
@@ -33,6 +34,7 @@ class TestContainer(
 ) : AppContainer {
     val transport = FakeTransport()
     val sevenTv = FakeTransport()
+    val rooms = FakeRooms()
     val store = MemorySecretStore()
     val protection = FakeAdvancedProtection(advancedProtectionOn)
     val selection = FakeServerSelection()
@@ -50,12 +52,15 @@ class TestContainer(
 
     val session = AuthSession(DiscordOAuth(APPLICATION_ID), transport, store)
 
+    val api = BotgeApi("https://botge.test/app/v1", session, transport)
+
     override val setup: AppSetup =
         unconfigured?.let { AppSetup.Unconfigured(it) } ?: AppSetup.Ready(
             DiscordOAuth(APPLICATION_ID),
             session,
-            BotgeApi("https://botge.test/app/v1", session, transport),
+            api,
             SevenTvDiscovery(sevenTv),
+            GameClient(api, rooms),
         )
     override val advancedProtection: AdvancedProtectionStatus = protection
     override val serverSelection: ServerSelection = selection

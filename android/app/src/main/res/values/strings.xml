@@ -42,7 +42,7 @@
     <string name="nav_emotes">Emotes</string>
 
     <!-- Emotes -->
-    <string name="emotes_source_server">Server</string>
+    <string name="server">Server</string>
     <string name="emotes_source_trending">Trending</string>
     <string name="emotes_source_top">Top</string>
     <string name="emotes_search">Search emotes</string>
@@ -145,6 +145,102 @@
     <string name="history_confirm">Restore catalog</string>
     <string name="history_saved">Restore saved as revision #%1$d.</string>
     <string name="history_saved_reload">Restore saved as revision #%1$d. Refresh to load the history.</string>
+
+    <!-- Navigation -->
+    <string name="nav_guess">Guess</string>
+
+    <!-- Server settings -->
+    <string name="server_title">Server settings</string>
+    <string name="server_loading">Loading settings</string>
+    <string name="server_unavailable">Settings unavailable</string>
+    <string name="server_save">Save</string>
+    <string name="server_discard">Discard</string>
+    <string name="server_discard_title">Discard your changes?</string>
+    <string name="server_discard_detail">The saved settings stay as they are.</string>
+    <string name="server_discard_confirm">Discard changes</string>
+    <string name="server_saved">Settings saved.</string>
+    <string name="server_member_note">Only server administrators can change Botge’s voice settings and emote sources.</string>
+    <string name="server_voice">Voice</string>
+    <string name="server_channel">Channel</string>
+    <string name="server_disconnected">Stay disconnected</string>
+    <string name="server_unavailable_channel">Unavailable channel</string>
+    <string name="server_channel_status">Channel status</string>
+    <string name="server_status_text">Status text</string>
+    <string name="server_status_hint">🎮 Gaming</string>
+    <string name="server_voice_detail">Botge applies voice changes shortly after you save.</string>
+    <plurals name="server_status_too_long">
+        <item quantity="one">The status can’t be longer than %d byte.</item>
+        <item quantity="other">The status can’t be longer than %d bytes.</item>
+    </plurals>
+    <string name="server_sources">Emote sources</string>
+    <string name="server_seven_tv_set">7TV set ID</string>
+    <string name="server_sources_detail">Leave the set empty to disable it.</string>
+    <string name="server_set_invalid">A 7TV set ID has 24 or 26 letters and digits.</string>
+    <string name="server_managers">Emote managers</string>
+    <string name="server_everyone">Everyone</string>
+    <string name="server_roles">Roles</string>
+    <string name="server_managers_detail">Administrators can always add and remove emotes.</string>
+    <string name="server_roles_title">Manager roles</string>
+    <plurals name="server_roles_detail">
+        <item quantity="one">Choose up to %d role. Save to apply.</item>
+        <item quantity="other">Choose up to %d roles. Save to apply.</item>
+    </plurals>
+    <string name="server_roles_empty">This server has no roles Botge can offer.</string>
+    <string name="server_unavailable_role">Unavailable role</string>
+    <string name="server_done">Done</string>
+    <string name="server_border">Your emote border</string>
+    <string name="server_border_enabled">Emote border</string>
+    <string name="server_border_color">Color (hex)</string>
+    <string name="server_border_detail">Botge draws this border around emotes it posts for you, in every server.</string>
+    <string name="server_border_invalid">Enter six hexadecimal digits, such as FF8800.</string>
+    <string name="server_border_swatch">Color %1$s</string>
+
+    <!-- Guess -->
+    <string name="guess_create">Create a room</string>
+    <string name="guess_create_detail">Botge shows blurred emotes from %1$s. Name them in time.</string>
+    <string name="guess_join_title">Join a room</string>
+    <string name="guess_code">Room code</string>
+    <string name="guess_join">Join room</string>
+    <string name="guess_join_detail">Ask a friend in this server for their room code. Discord Activity games are separate.</string>
+    <string name="guess_room">Room %1$s</string>
+    <string name="guess_leave">Leave</string>
+    <string name="guess_leave_title">Leave the match?</string>
+    <string name="guess_leave_detail">Your score stays in this match, but you can’t keep playing it.</string>
+    <string name="guess_leave_confirm">Leave match</string>
+    <string name="guess_invite">Invite</string>
+    <string name="guess_invite_text">Join my Botge Guess room in %1$s: %2$s</string>
+    <string name="guess_unreachable">Can’t reach the room</string>
+    <string name="guess_joining">Joining room %1$s</string>
+    <string name="guess_round">Round %1$d of %2$d</string>
+    <string name="guess_status_alone">You are the only player here. Start whenever you like.</string>
+    <plurals name="guess_status_players">
+        <item quantity="one">%d player is here. Anyone can start.</item>
+        <item quantity="other">%d players are here. Anyone can start.</item>
+    </plurals>
+    <string name="guess_status_loading">Picking emotes…</string>
+    <string name="guess_status_ready">Get ready…</string>
+    <string name="guess_status_round">Type the name of this emote.</string>
+    <string name="guess_status_timeout">Time is up. It was %1$s.</string>
+    <string name="guess_status_you_got_it">You got it: %1$s (+%2$d).</string>
+    <string name="guess_status_got_it">%1$s got it: %2$s (+%3$d).</string>
+    <string name="guess_status_you_win">Match over. You win.</string>
+    <string name="guess_status_wins">Match over. %1$s wins.</string>
+    <string name="guess_status_tie">Match over. It’s a tie.</string>
+    <string name="guess_status_nobody">Match over. Nobody scored.</string>
+    <string name="guess_you">You</string>
+    <string name="guess_player">Player %1$s</string>
+    <string name="guess_hint">Hint: %1$s</string>
+    <string name="guess_blank">blank</string>
+    <string name="guess_reconnecting">Reconnecting…</string>
+    <string name="guess_guesses">Guesses</string>
+    <string name="guess_scores">Scores</string>
+    <string name="guess_start">Start match</string>
+    <string name="guess_play_again">Play again</string>
+    <string name="guess_field">Guess the emote</string>
+    <string name="guess_send">Send</string>
+    <string name="guess_time_left">Time left</string>
+    <string name="guess_blurred">Blurred emote</string>
+    <string name="guess_emote">Emote: %1$s</string>
 
     <!-- API errors -->
     <string name="api_error_generic">Botge could not complete the request.</string>
