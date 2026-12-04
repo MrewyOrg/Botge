@@ -3,9 +3,6 @@ import SwiftUI
 
 /// The main menu after login on iOS: one tab per Botge feature.
 struct MainTabView: View {
-  /// The tabs, also used by App Intents to open a specific one.
-  typealias Section = AppSection
-
   /// Provides the API for the feature tabs.
   @Environment(AppModel.self) private var model
   /// The selected server's Guess room, kept here so a match survives switching tabs.
