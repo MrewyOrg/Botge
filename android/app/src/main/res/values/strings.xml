@@ -115,7 +115,7 @@
 
     <!-- Catalog history -->
     <string name="history_title">Catalog history</string>
-    <string name="history_back">Back</string>
+    <string name="back">Back</string>
     <string name="history_refresh">Refresh</string>
     <string name="history_loading">Loading history</string>
     <string name="history_current">Current revision #%1$d</string>
@@ -241,6 +241,28 @@
     <string name="guess_time_left">Time left</string>
     <string name="guess_blurred">Blurred emote</string>
     <string name="guess_emote">Emote: %1$s</string>
+    <string name="guess_notification_channel">Guess matches</string>
+    <string name="guess_notification_channel_detail">The round, countdown and your place while a match is played.</string>
+    <string name="guess_notification_title">Botge Guess</string>
+    <string name="guess_notification_server">Guess in %1$s</string>
+    <string name="guess_notification_detail">%1$s · %2$s · place %3$d of %4$d</string>
+    <plurals name="guess_notification_points">
+        <item quantity="one">%d point</item>
+        <item quantity="other">%d points</item>
+    </plurals>
+
+    <!-- Shortcuts -->
+    <string name="shortcut_guess">Play Guess</string>
+
+    <!-- About & legal -->
+    <string name="about_title">About &amp; legal</string>
+    <string name="about_version">Version</string>
+    <string name="about_legal">Legal</string>
+    <string name="about_terms">Terms of Service</string>
+    <string name="about_privacy">Privacy Policy</string>
+    <string name="about_license">License</string>
+    <string name="about_source">Source code</string>
+    <string name="about_loading">Loading document</string>
 
     <!-- API errors -->
     <string name="api_error_generic">Botge could not complete the request.</string>

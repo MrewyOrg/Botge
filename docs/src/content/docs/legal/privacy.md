@@ -93,9 +93,11 @@ attachments. Removing a database record does not erase existing backups or third
 ## Botge app
 
 The operator can enable the app API with `BOTGE_APP_API=true`. The Botge app for iPhone and Mac has
-its own [app Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/), covering what it
-keeps on the device and what it sends. Requests from the app reach the bot with the same token
-handling, membership checks and logging described above.
+its own [app Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/), and the Android
+app has its own
+[Android app Privacy Policy](https://mrewyorg.github.io/Botge/legal/android-privacy/), each covering
+what the app keeps on the device and what it sends. Requests from the app reach the bot with the
+same token handling, membership checks and logging described above.
 
 ## Data requests
 

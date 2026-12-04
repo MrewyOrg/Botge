@@ -89,9 +89,11 @@ and deletion details.
 
 ## Botge app
 
-The Botge app for iPhone and Mac connects to one operator's deployment, chosen when the app is
-built. It has its own [app Terms of Service](https://mrewyorg.github.io/Botge/legal/app-terms/),
-which apply alongside these terms. The operator answers for the app they build and distribute.
+The Botge apps for iPhone, Mac and Android connect to one operator's deployment, chosen when the app
+is built. They have their own
+[app Terms of Service](https://mrewyorg.github.io/Botge/legal/app-terms/) and
+[Android app Terms of Service](https://mrewyorg.github.io/Botge/legal/android-terms/), which apply
+alongside these terms. The operator answers for the app they build and distribute.
 
 ## Operator responsibilities and service terms
 

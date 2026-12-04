@@ -89,6 +89,39 @@ android {
     }
 }
 
+/** Copies the Android legal documents and the license into the app, as the iPhone app bundles its own. */
+abstract class LegalAssets : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val documents: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val legal = output.get().asFile.resolve("legal")
+        legal.deleteRecursively()
+        legal.mkdirs()
+        documents.forEach { it.copyTo(legal.resolve(it.name)) }
+    }
+}
+
+val legalAssets =
+    tasks.register<LegalAssets>("legalAssets") {
+        documents.from(
+            rootProject.file("../docs/ANDROID_TERMS.md"),
+            rootProject.file("../docs/ANDROID_PRIVACY.md"),
+            rootProject.file("../LICENSE.txt"),
+        )
+    }
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(legalAssets, LegalAssets::output)
+    }
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {

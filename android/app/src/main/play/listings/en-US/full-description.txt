@@ -1,0 +1,20 @@
+Botge is the companion app for the Botge Discord bot. Sign in with Discord to work with the emotes of every server you share with Botge.
+
+Emotes
+• Browse and search your server’s emote catalog, with filters for animated, static, overlaying and tagged emotes.
+• Find new emotes in 7TV’s Trending and Top rankings and add them in one tap, or select up to 12 at a time.
+• Administrators can see the catalog history and restore an earlier version.
+
+Guess
+• Create a room or join one by code and name blurred emotes from your server before time runs out.
+• Follow the round, countdown and your place in an ongoing notification while you play.
+
+Server settings
+• Administrators choose Botge’s voice channel and status, the 7TV set that feeds the catalog, and who may manage emotes.
+• Everyone picks the border color Botge draws around the emotes it posts for them.
+
+Privacy
+• No analytics, advertising or tracking. Discord login happens in your browser, and tokens stay on your device, encrypted with the Android Keystore.
+• Works with Android Advanced Protection.
+
+Botge is open-source software under the MIT license. Each copy of the app connects to the Botge deployment of the operator who built it.

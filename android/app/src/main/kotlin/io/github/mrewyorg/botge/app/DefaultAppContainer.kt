@@ -11,6 +11,8 @@ import io.github.mrewyorg.botge.core.discovery.SevenTvDiscovery
 import io.github.mrewyorg.botge.core.game.GameClient
 import io.github.mrewyorg.botge.core.game.OkHttpSocketConnector
 import io.github.mrewyorg.botge.core.net.OkHttpTransport
+import io.github.mrewyorg.botge.guess.GuessNotifier
+import io.github.mrewyorg.botge.guess.SystemGuessNotifier
 import io.github.mrewyorg.botge.login.LoginCallbacks
 import io.github.mrewyorg.botge.security.AdvancedProtectionStatus
 import io.github.mrewyorg.botge.security.AndroidKeystoreKey
@@ -45,6 +47,10 @@ class DefaultAppContainer(
     override val serverSelection: ServerSelection = PreferencesServerSelection(context)
 
     override val loginCallbacks: LoginCallbacks = LoginCallbacks()
+
+    override val launchRequests: LaunchRequests = LaunchRequests()
+
+    override val guessNotifier: GuessNotifier = SystemGuessNotifier(context)
 
     private fun makeSetup(
         context: Context,

@@ -47,6 +47,7 @@ import io.github.mrewyorg.botge.ui.Placeholder
  * @param onRefresh Reloads the servers.
  * @param onSelect Selects a server by ID.
  * @param onSignOut Logs out after the user confirms.
+ * @param onShowAbout Opens About & legal.
  * @param modifier Modifier for the screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,6 +57,7 @@ fun ServersScreen(
     onRefresh: () -> Unit,
     onSelect: (String) -> Unit,
     onSignOut: () -> Unit,
+    onShowAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -63,7 +65,7 @@ fun ServersScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.servers_title)) },
-                actions = { AccountMenu(onSignOut) },
+                actions = { AccountMenu(onSignOut, onShowAbout) },
             )
         },
     ) { padding ->
@@ -138,6 +140,7 @@ private fun ServersContent(
 @Composable
 private fun AccountMenu(
     onSignOut: () -> Unit,
+    onShowAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
@@ -150,6 +153,14 @@ private fun AccountMenu(
             )
         }
         DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.about_title)) },
+                onClick = {
+                    isMenuOpen = false
+                    onShowAbout()
+                },
+                modifier = Modifier.testTag("servers.about"),
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.servers_sign_out)) },
                 onClick = {

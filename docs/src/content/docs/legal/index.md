@@ -15,6 +15,9 @@ details, enabled integrations, and legal notices before inviting users.
 - [App Terms of Service](/Botge/legal/app-terms/) and
   [App Privacy Policy](/Botge/legal/app-privacy/) — separate terms and privacy policy for the Botge
   app for iPhone and Mac, as shown in the app.
+- [Android App Terms of Service](/Botge/legal/android-terms/) and
+  [Android App Privacy Policy](/Botge/legal/android-privacy/) — the same for the Botge app for
+  Android, as shown in the app.
 
 These pages serve as canonical references when configuring Terms of Service and Privacy Policy URLs
 in the Discord Developer Portal.
