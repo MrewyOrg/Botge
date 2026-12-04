@@ -86,8 +86,8 @@ The **Server** tab edits drafts that apply only on **Save**; **Discard** asks fi
   when system animations are off.
 - The guess field is limited to the hint's length. Phones keep the keyboard down until the player
   taps the field, as on iPhone, so it does not cover the emote; windows at least 600dp wide focus
-  the field when a round starts and after a wrong guess. A wrong guess shakes the field once and
-  the status line, which TalkBack reads as it changes, says so.
+  the field when a round starts and after a wrong guess. A wrong guess shakes the field once and the
+  status line, which TalkBack reads as it changes, says so.
 - During a match, an ongoing notification shows the server, round, countdown, score and place; it
   asks to be promoted to a Live Update on Android 16 and later, and shows only the round and
   countdown on a locked screen unless sensitive content is allowed there. The app asks for the

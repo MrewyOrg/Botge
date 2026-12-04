@@ -1,6 +1,6 @@
 package io.github.mrewyorg.botge.app
 
-import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.SingletonImageLoader
@@ -99,7 +99,7 @@ class DefaultAppContainerTest {
         val images = SingletonImageLoader.get(application)
         val memory = checkNotNull(images.memoryCache)
         val disk = checkNotNull(images.diskCache)
-        val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(1, 1)
         memory[MemoryCache.Key("emote")] = MemoryCache.Value(bitmap.asImage())
         checkNotNull(disk.openEditor("emote")).apply {
             disk.fileSystem.write(data) { writeUtf8("emote") }
