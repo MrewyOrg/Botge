@@ -36,17 +36,20 @@ fun playerName(
  *
  * @param game The room state.
  * @param player The local player's Discord account ID.
+ * @param isLastGuessWrong Whether the player's last guess this round was wrong.
  * @return What is happening.
  */
 @Composable
 fun gameStatus(
     game: GameState,
     player: String?,
+    isLastGuessWrong: Boolean = false,
 ): String =
     when (game.phase) {
         GamePhase.Lobby -> lobbyStatus(game)
         GamePhase.Loading -> stringResource(R.string.guess_status_loading)
         GamePhase.Ready -> stringResource(R.string.guess_status_ready)
+        GamePhase.Round if isLastGuessWrong -> stringResource(R.string.guess_status_wrong)
         GamePhase.Round -> stringResource(R.string.guess_status_round)
         GamePhase.Reveal -> revealStatus(game, player)
         GamePhase.Final -> finalStatus(game, player)

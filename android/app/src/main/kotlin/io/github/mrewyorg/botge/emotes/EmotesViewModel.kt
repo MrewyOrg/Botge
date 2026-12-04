@@ -2,6 +2,7 @@ package io.github.mrewyorg.botge.emotes
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.mrewyorg.botge.app.ServerStatus
 import io.github.mrewyorg.botge.core.api.ApiError
 import io.github.mrewyorg.botge.core.api.BotgeApi
 import io.github.mrewyorg.botge.core.api.CatalogEmote
@@ -28,15 +29,18 @@ import kotlinx.coroutines.launch
  * @param discovery Browses 7TV.
  * @param guildId The Discord server ID.
  * @param onSignedOut Logs out when Discord no longer accepts the login.
+ * @param status Announces catalog restores, after which the catalog loads again.
  */
 class EmotesViewModel(
     private val api: BotgeApi,
     discovery: SevenTvDiscovery,
     private val guildId: String,
     private val onSignedOut: () -> Unit,
+    status: ServerStatus = ServerStatus(),
 ) : ViewModel() {
     private val state = MutableStateFlow(EmotesUiState())
     private var searchJob: Job? = null
+    private var catalogJob: Job? = null
 
     /** What the emotes screen shows. */
     val uiState: StateFlow<EmotesUiState> = state.asStateFlow()
@@ -46,6 +50,9 @@ class EmotesViewModel(
 
     init {
         reloadCatalog()
+        viewModelScope.launch {
+            status.catalogRestores.collect { reloadCatalog() }
+        }
     }
 
     /**
@@ -198,24 +205,27 @@ class EmotesViewModel(
         }
     }
 
+    /**
+     * Loads the catalog, replacing a load that is still running: that one may have started before a
+     * change was saved, so its answer could be out of date.
+     */
     private fun reloadCatalog() {
-        if (state.value.isLoadingCatalog) {
-            return
-        }
+        catalogJob?.cancel()
         state.update { it.copy(isLoadingCatalog = true) }
-        viewModelScope.launch {
-            try {
-                val catalog = api.catalog(guildId)
-                state.update {
-                    it.copy(catalog = catalog, catalogFailure = null, isLoadingCatalog = false)
+        catalogJob =
+            viewModelScope.launch {
+                try {
+                    val catalog = api.catalog(guildId)
+                    state.update {
+                        it.copy(catalog = catalog, catalogFailure = null, isLoadingCatalog = false)
+                    }
+                } catch (_: ApiError.SignedOut) {
+                    state.update { it.copy(isLoadingCatalog = false) }
+                    onSignedOut()
+                } catch (failure: ApiError) {
+                    state.update { it.copy(catalogFailure = failure, isLoadingCatalog = false) }
                 }
-            } catch (_: ApiError.SignedOut) {
-                state.update { it.copy(isLoadingCatalog = false) }
-                onSignedOut()
-            } catch (failure: ApiError) {
-                state.update { it.copy(catalogFailure = failure, isLoadingCatalog = false) }
             }
-        }
     }
 
     private companion object {

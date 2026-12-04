@@ -29,8 +29,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The Guess tab on Robolectric: rooms, rounds, guesses and leaving. */
@@ -178,5 +180,50 @@ class GuessFlowTest {
         compose.onNodeWithTag("guess.start").assertIsDisplayed()
         assertEquals(2, container.rooms.urls.size)
         assertTrue(container.rooms.urls.all { it.endsWith("/game/ws") })
+    }
+
+    @Test
+    fun saysAWrongGuessAndKeepsItThroughARotation() {
+        val scenario = launch()
+        compose.onNodeWithTag("guess.create").performClick()
+        val socket = waitForSocket()
+        deliver(socket, round)
+        compose.onNodeWithTag("guess.field").performTextInput("PEPE")
+        compose.onNodeWithTag("guess.send").performClick()
+        deliver(socket, """{"type":"wrong"}""")
+        compose.onNodeWithTag("guess.status").assertTextEquals("Not it. Try again.")
+
+        scenario.recreate()
+
+        compose.onNodeWithTag("guess.status").assertTextEquals("Not it. Try again.")
+    }
+
+    @Test
+    fun asksForNotificationsOncePerRoom() {
+        val scenario = launch()
+        compose.onNodeWithTag("guess.create").performClick()
+        waitForSocket()
+        compose.waitForIdle()
+        scenario.onActivity { activity ->
+            assertEquals(
+                NOTIFICATION_PERMISSION,
+                shadowOf(activity).lastRequestedPermission?.requestedPermissions?.single(),
+            )
+        }
+
+        scenario.recreate()
+        compose.waitForIdle()
+        compose.onNodeWithTag("nav.Emotes").performClick()
+        compose.onNodeWithTag("nav.Guess").performClick()
+        compose.waitForIdle()
+
+        scenario.onActivity { activity ->
+            assertNull(shadowOf(activity).lastRequestedPermission)
+        }
+    }
+
+    private companion object {
+        /** The permission Android 13 and later need for notifications; tests run on 36. */
+        const val NOTIFICATION_PERMISSION = "android.permission.POST_NOTIFICATIONS"
     }
 }

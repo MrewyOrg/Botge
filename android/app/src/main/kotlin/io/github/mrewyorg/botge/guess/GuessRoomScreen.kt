@@ -78,7 +78,12 @@ fun GuessRoomScreen(
             if (state.connection !is GuessConnection.Failed &&
                 state.game?.phase?.isPlaying == true
             ) {
-                GuessInputBar(state, actions.onGuessChange, actions.onSubmit)
+                GuessInputBar(
+                    state = state,
+                    onGuessChange = actions.onGuessChange,
+                    onSubmit = actions.onSubmit,
+                    onShake = actions.onWrongGuessShown,
+                )
             }
         },
     ) { padding ->

@@ -61,7 +61,8 @@ After login, a navigation bar (a rail on wider screens) switches between **Emote
   to `7tv.io` with NSFW, private and unlisted emotes dropped. The grid keeps loading pages as it
   scrolls, not only the first one, and continues past pages that add nothing new.
 - **Catalog history** (server administrators): the server's catalog revisions, a preview of what a
-  restore changes, and the restore itself.
+  restore changes, and the restore itself. A restore waits while the server settings have unsaved
+  changes, and afterwards both the emotes and the settings load again.
 
 Images load with Coil from 7TV's CDN only. Animated WebP and GIF emotes play through Android's
 `ImageDecoder`; when the system's animations are off, only the first frame is shown.
@@ -85,13 +86,18 @@ The **Server** tab edits drafts that apply only on **Save**; **Discard** asks fi
   when system animations are off.
 - The guess field is limited to the hint's length. Phones keep the keyboard down until the player
   taps the field, as on iPhone, so it does not cover the emote; windows at least 600dp wide focus
-  the field when a round starts and after a wrong guess. A wrong guess shakes the field.
+  the field when a round starts and after a wrong guess. A wrong guess shakes the field once and
+  the status line, which TalkBack reads as it changes, says so.
 - During a match, an ongoing notification shows the server, round, countdown, score and place; it
   asks to be promoted to a Live Update on Android 16 and later, and shows only the round and
   countdown on a locked screen unless sensitive content is allowed there. The app asks for the
-  notification permission when a room opens; declining changes nothing else.
-- A lost connection reconnects after 1, 2 and 4 seconds, then offers **Try again**. Leaving during a
-  match asks first.
+  notification permission once when a room opens; declining changes nothing else.
+- A lost connection reconnects after 1, 2 and 4 seconds, then offers **Try again**; a connection
+  counts as working only once the room answers, and the app pings it so a dead network is noticed.
+  Leaving during a match asks first.
+- Each server's emotes, match and settings drafts belong to that server: switching servers asks
+  first when it would leave a match or discard unsaved settings, as on iPhone, and then ends them.
+  Logging out ends everything of the account and clears the image caches.
 
 ## Shortcuts and About
 

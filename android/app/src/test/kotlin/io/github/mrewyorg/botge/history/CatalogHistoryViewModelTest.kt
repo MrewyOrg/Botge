@@ -1,12 +1,15 @@
 package io.github.mrewyorg.botge.history
 
 import io.github.mrewyorg.botge.app.AppSetup
+import io.github.mrewyorg.botge.app.ServerStatus
 import io.github.mrewyorg.botge.core.api.ApiError
 import io.github.mrewyorg.botge.testing.TestContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -23,6 +26,7 @@ import kotlin.test.assertTrue
 class CatalogHistoryViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val container = TestContainer(signedIn = true)
+    private val status = ServerStatus()
     private var restoredCatalogs = 0
     private var signedOut = false
 
@@ -41,9 +45,12 @@ class CatalogHistoryViewModelTest {
             CatalogHistoryViewModel(
                 (container.setup as AppSetup.Ready).api,
                 "9",
-                onRestored = { restoredCatalogs++ },
                 onSignedOut = { signedOut = true },
+                status = status,
             )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            status.catalogRestores.collect { restoredCatalogs++ }
+        }
         advanceUntilIdle()
         return viewModel
     }
@@ -113,6 +120,28 @@ class CatalogHistoryViewModelTest {
             advanceUntilIdle()
             assertTrue(signedOut)
             assertNull(viewModel.uiState.value.failure)
+        }
+
+    @Test
+    fun waitsForUnsavedSettingsBeforeRestoring() =
+        runTest(dispatcher) {
+            container.transport.route("/catalog/history", 200, HISTORY)
+            container.transport.route("/catalog/history/preview", 200, PREVIEW)
+            val viewModel = viewModel()
+            viewModel.preview(2)
+            advanceUntilIdle()
+
+            status.settingsChanged(hasChanges = true)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isRestoreBlocked)
+            viewModel.restore(viewModel.uiState.value.preview!!)
+            advanceUntilIdle()
+            assertTrue(container.transport.sent("/catalog/history/restore").isEmpty())
+            assertEquals(0, restoredCatalogs)
+
+            status.settingsChanged(hasChanges = false)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isRestoreBlocked)
         }
 
     @Test

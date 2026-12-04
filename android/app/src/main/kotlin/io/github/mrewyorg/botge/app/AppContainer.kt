@@ -24,4 +24,7 @@ interface AppContainer {
 
     /** Shows Guess matches in an ongoing notification. */
     val guessNotifier: GuessNotifier
+
+    /** Forgets what the signed-out account left in caches, such as server icons and emotes. */
+    suspend fun clearCaches()
 }

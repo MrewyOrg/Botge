@@ -2,6 +2,7 @@ package io.github.mrewyorg.botge.history
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -154,7 +155,7 @@ private fun HistoryContent(
             }
         }
         state.preview?.let { preview ->
-            item(key = "preview") { PreviewCard(preview, onRestore) }
+            item(key = "preview") { PreviewCard(preview, state.isRestoreBlocked, onRestore) }
         }
         item(key = "current") {
             Text(
@@ -262,6 +263,7 @@ private val String.label: Int
 @Composable
 private fun PreviewCard(
     preview: CatalogRestorePreview,
+    isBlocked: Boolean,
     onRestore: (CatalogRestorePreview) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -291,24 +293,7 @@ private fun PreviewCard(
                 )
             }
             SettingsChange(preview.currentSettings, preview.restoredSettings)
-            if (preview.hasChanges) {
-                Button(
-                    onClick = { isConfirming = true },
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
-                    modifier = Modifier.align(Alignment.End).testTag("history.restore"),
-                ) {
-                    Text(stringResource(R.string.history_restore))
-                }
-            } else {
-                Text(
-                    stringResource(R.string.history_no_changes),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            RestoreAction(preview.hasChanges, isBlocked, onRestore = { isConfirming = true })
         }
     }
     if (isConfirming) {
@@ -319,6 +304,51 @@ private fun PreviewCard(
             },
             onDismiss = { isConfirming = false },
         )
+    }
+}
+
+/**
+ * Restore, or why there is nothing to restore or restoring must wait for the settings.
+ *
+ * @param hasChanges Whether the revision differs from the saved catalog.
+ * @param isBlocked Whether the server settings have unsaved changes.
+ * @param onRestore Asks to confirm the restore.
+ */
+@Composable
+private fun ColumnScope.RestoreAction(
+    hasChanges: Boolean,
+    isBlocked: Boolean,
+    onRestore: () -> Unit,
+) {
+    when {
+        hasChanges && isBlocked -> {
+            Text(
+                stringResource(R.string.history_unsaved_settings),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("history.blocked"),
+            )
+        }
+
+        hasChanges -> {
+            Button(
+                onClick = onRestore,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                modifier = Modifier.align(Alignment.End).testTag("history.restore"),
+            ) {
+                Text(stringResource(R.string.history_restore))
+            }
+        }
+
+        else -> {
+            Text(
+                stringResource(R.string.history_no_changes),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
