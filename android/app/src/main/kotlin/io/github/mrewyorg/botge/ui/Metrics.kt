@@ -24,4 +24,16 @@ object Metrics {
 
     /** A server icon in the list. */
     val serverIconSize = 40.dp
+
+    /** An emote image in the grid. */
+    val emoteTileSize = 56.dp
+
+    /** The narrowest grid column; wider screens fit more columns. */
+    val emoteColumnWidth = 88.dp
+
+    /** An emote image in the preview sheet. */
+    val emotePreviewSize = 128.dp
+
+    /** Horizontal space inside small badges. */
+    val badgePadding = 4.dp
 }

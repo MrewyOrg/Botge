@@ -1,4 +1,4 @@
-package io.github.mrewyorg.botge.servers
+package io.github.mrewyorg.botge.history
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -7,38 +7,45 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import io.github.mrewyorg.botge.app.AppContainer
 import io.github.mrewyorg.botge.app.AppSetup
 
 /**
- * Connects the server list to its view model.
+ * Connects a server's catalog history to its view model.
  *
  * @param setup The configured services.
- * @param container The app's services.
+ * @param guildId The Discord server ID.
+ * @param onCatalogChange Reloads the catalog after a restore.
+ * @param onSignedOut Logs out when Discord no longer accepts the login.
+ * @param onBack Returns to the emotes.
  * @param modifier Modifier for the screen.
- * @param viewModel Loads and selects servers.
+ * @param viewModel Loads and restores revisions.
  */
 @Composable
-fun ServersRoute(
+fun CatalogHistoryRoute(
     setup: AppSetup.Ready,
-    container: AppContainer,
+    guildId: String,
+    onCatalogChange: () -> Unit,
+    onSignedOut: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ServersViewModel =
+    viewModel: CatalogHistoryViewModel =
         viewModel(
+            key = "history-$guildId",
             factory =
                 viewModelFactory {
                     initializer {
-                        ServersViewModel(setup.api, setup.session, container.serverSelection)
+                        CatalogHistoryViewModel(setup.api, guildId, onCatalogChange, onSignedOut)
                     }
                 },
         ),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ServersScreen(
+    CatalogHistoryScreen(
         state = state,
+        onBack = onBack,
         onRefresh = viewModel::refresh,
-        onSelect = viewModel::select,
-        onSignOut = viewModel::signOut,
+        onPreview = viewModel::preview,
+        onRestore = viewModel::restore,
         modifier = modifier,
     )
 }

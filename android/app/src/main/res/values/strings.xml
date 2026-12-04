@@ -32,11 +32,119 @@
     <string name="servers_unavailable">Servers unavailable</string>
     <string name="servers_administrator">Administrator</string>
     <string name="servers_selected">Selected</string>
-    <string name="servers_more">More options</string>
+    <string name="more_options">More options</string>
     <string name="servers_sign_out">Log out</string>
     <string name="servers_sign_out_title">Log out of Botge?</string>
     <string name="servers_sign_out_detail">You’ll need to continue with Discord again to use the app.</string>
-    <string name="servers_cancel">Cancel</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Navigation -->
+    <string name="nav_emotes">Emotes</string>
+
+    <!-- Emotes -->
+    <string name="emotes_source_server">Server</string>
+    <string name="emotes_source_trending">Trending</string>
+    <string name="emotes_source_top">Top</string>
+    <string name="emotes_search">Search emotes</string>
+    <string name="emotes_clear_search">Clear search</string>
+    <string name="emotes_filters">Filters</string>
+    <string name="emotes_select">Select emotes</string>
+    <string name="emotes_choose_server_title">Choose a server</string>
+    <string name="emotes_choose_server_detail">Pick a server to see its emotes.</string>
+    <string name="emotes_show_servers">Show servers</string>
+    <string name="emotes_loading">Loading emotes</string>
+    <string name="emotes_unavailable">Emotes unavailable</string>
+    <string name="emotes_empty_title">No emotes</string>
+    <string name="emotes_empty_server">This server has no emotes yet. Add some from Trending or Top.</string>
+    <string name="emotes_empty_filtered">No emotes match your search and filters.</string>
+    <string name="emotes_end">You’ve reached the end.</string>
+    <string name="emotes_added_badge">Added</string>
+    <string name="emotes_not_selected">Not selected</string>
+    <plurals name="emotes_selection_title">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="emotes_cancel_selection">Cancel selection</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
+    <plurals name="emotes_remove_selected_title">
+        <item quantity="one">Remove %d emote from the server?</item>
+        <item quantity="other">Remove %d emotes from the server?</item>
+    </plurals>
+    <string name="emotes_remove_detail">Everyone in %1$s loses these emotes.</string>
+    <plurals name="emotes_batch_added">
+        <item quantity="one">Added %d emote.</item>
+        <item quantity="other">Added %d emotes.</item>
+    </plurals>
+    <plurals name="emotes_batch_removed">
+        <item quantity="one">Removed %d emote.</item>
+        <item quantity="other">Removed %d emotes.</item>
+    </plurals>
+    <plurals name="emotes_batch_failed">
+        <item quantity="one">%1$d of %2$d emote failed: %3$s</item>
+        <item quantity="other">%1$d of %2$d emotes failed: %3$s</item>
+    </plurals>
+    <plurals name="emotes_selection_full">
+        <item quantity="one">You can change up to %d emote at a time.</item>
+        <item quantity="other">You can change up to %d emotes at a time.</item>
+    </plurals>
+
+    <!-- Filters -->
+    <string name="filter_motion">Motion</string>
+    <string name="filter_any">Any</string>
+    <string name="filter_animated">Animated</string>
+    <string name="filter_static">Static</string>
+    <string name="filter_overlay">Overlay</string>
+    <string name="filter_overlaying">Overlaying</string>
+    <string name="filter_regular">Regular</string>
+    <string name="filter_only_added">Only emotes the server added</string>
+    <string name="filter_tags">Tags</string>
+    <string name="filter_tags_hint">Comma-separated, such as cat, dance</string>
+    <string name="filter_reset">Reset filters</string>
+
+    <!-- Emote preview -->
+    <string name="preview_source">Source</string>
+    <string name="preview_kind">Kind</string>
+    <string name="preview_overlay">draws over the previous emote</string>
+    <string name="preview_copy_name">Copy name</string>
+    <string name="preview_share_link">Share link</string>
+    <string name="preview_add">Add to server</string>
+    <string name="preview_remove">Remove from server</string>
+    <string name="preview_remove_title">Remove %1$s from the server?</string>
+    <string name="preview_remove_detail">Everyone in %1$s loses this emote.</string>
+
+    <!-- Catalog history -->
+    <string name="history_title">Catalog history</string>
+    <string name="history_back">Back</string>
+    <string name="history_refresh">Refresh</string>
+    <string name="history_loading">Loading history</string>
+    <string name="history_current">Current revision #%1$d</string>
+    <string name="history_empty">No catalog changes have been recorded.</string>
+    <string name="history_baseline">Starting catalog</string>
+    <string name="history_added">Emote added</string>
+    <string name="history_removed">Emote removed</string>
+    <string name="history_settings">Settings changed</string>
+    <string name="history_restored">Catalog restored</string>
+    <string name="history_changed">Catalog changed</string>
+    <string name="history_restored_from">Restored from revision #%1$d</string>
+    <string name="history_revision_line">Revision #%1$d · %2$s</string>
+    <string name="history_actor">User %1$s</string>
+    <string name="history_preview_title">Restore revision #%1$d</string>
+    <string name="history_preview_update">Update</string>
+    <string name="history_preview_order">Restores the previous catalog order.</string>
+    <string name="history_preview_current_settings">Current settings</string>
+    <string name="history_preview_restored_settings">Restored settings</string>
+    <string name="history_policy">7TV set: %1$s · All members can edit: %2$s · Manager roles: %3$s</string>
+    <string name="history_on">On</string>
+    <string name="history_off">Off</string>
+    <string name="history_none">None</string>
+    <string name="history_restore">Restore this revision</string>
+    <string name="history_no_changes">This revision already matches the saved catalog.</string>
+    <string name="history_confirm_title">Restore this catalog revision?</string>
+    <string name="history_confirm_detail">The changes shown here will be recorded as a new revision.</string>
+    <string name="history_confirm">Restore catalog</string>
+    <string name="history_saved">Restore saved as revision #%1$d.</string>
+    <string name="history_saved_reload">Restore saved as revision #%1$d. Refresh to load the history.</string>
 
     <!-- API errors -->
     <string name="api_error_generic">Botge could not complete the request.</string>

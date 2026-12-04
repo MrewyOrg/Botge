@@ -4,9 +4,10 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.gif.AnimatedImageDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 
-/** Creates the app's services once per process and shares the HTTP client with Coil. */
+/** Creates the app's services once per process; Coil shares their HTTP client and plays GIFs. */
 class BotgeApplication :
     Application(),
     SingletonImageLoader.Factory {
@@ -22,10 +23,14 @@ class BotgeApplication :
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val client = (container as? DefaultAppContainer)?.httpClient
-        val builder = ImageLoader.Builder(context)
-        if (client != null) {
-            builder.components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
-        }
+        val builder =
+            ImageLoader.Builder(context).components {
+                // Animated WebP and GIF emotes play through Android's ImageDecoder.
+                add(AnimatedImageDecoder.Factory())
+                if (client != null) {
+                    add(OkHttpNetworkFetcherFactory(callFactory = { client }))
+                }
+            }
         return builder.build()
     }
 }

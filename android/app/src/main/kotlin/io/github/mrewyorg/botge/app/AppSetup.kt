@@ -4,6 +4,7 @@ import io.github.mrewyorg.botge.core.api.BotgeApi
 import io.github.mrewyorg.botge.core.auth.AuthSession
 import io.github.mrewyorg.botge.core.auth.DiscordOAuth
 import io.github.mrewyorg.botge.core.config.ConfigurationError
+import io.github.mrewyorg.botge.core.discovery.SevenTvDiscovery
 
 /** Whether the build carries usable deployment values, and the services built from them. */
 sealed interface AppSetup {
@@ -13,11 +14,13 @@ sealed interface AppSetup {
      * @property oauth Builds Discord login requests.
      * @property session Owns the user's Discord tokens.
      * @property api Calls the Botge app API.
+     * @property discovery Browses public 7TV rankings.
      */
     data class Ready(
         val oauth: DiscordOAuth,
         val session: AuthSession,
         val api: BotgeApi,
+        val discovery: SevenTvDiscovery,
     ) : AppSetup
 
     /**
