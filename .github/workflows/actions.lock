@@ -79,6 +79,8 @@ workflows:
         - 'actions/deploy-pages@v4.0.5'
         - 'actions/setup-node@v7.1.0'
         - 'actions/upload-pages-artifact@v4.0.0'
+    '.github/workflows/ffmpeg-pin.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
