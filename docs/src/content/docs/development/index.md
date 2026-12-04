@@ -85,7 +85,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   discordApp(["Discord client"]) --> proxy["Discord Activity proxy"]
-  apps(["iPhone, Mac apps(["Botge iPhone, Mac & Android apps"]) Android apps"]) -->|"/app/v1 bearer"| funnel["Tailscale Funnel / HTTPS"]
+  apps(["iPhone, Mac & Android apps"]) -->|"/app/v1 bearer"| funnel["Tailscale Funnel / HTTPS"]
   proxy -->|"/"| cloudRun["Cloud Run (Go Activity origin)"]
   proxy -->|"/botge-api"| funnel
   proxy -->|"/7tv-api, /7tv-cdn"| seventv["7TV API & CDN"]
