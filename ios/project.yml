@@ -84,9 +84,9 @@ targets:
       - Botge
       # Compiled here too, so app tests render the Live Activity views.
       - path: BotgeLiveActivity/GuessActivityViews.swift
-      - path: ../docs/TERMS.md
+      - path: ../docs/APP_TERMS.md
         buildPhase: resources
-      - path: ../docs/PRIVACY.md
+      - path: ../docs/APP_PRIVACY.md
         buildPhase: resources
       - path: ../LICENSE.txt
         buildPhase: resources

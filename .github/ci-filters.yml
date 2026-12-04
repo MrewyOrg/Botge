@@ -132,7 +132,7 @@ shell:
 ios:
   - 'ios/**'
   - '!ios/AGENTS.md'
-  - 'docs/{TERMS,PRIVACY}.md'
+  - 'docs/{APP_TERMS,APP_PRIVACY}.md'
   - 'LICENSE.txt'
   - 'scripts/botge_dev/ios/**'
   - '.github/ci-filters.yml'

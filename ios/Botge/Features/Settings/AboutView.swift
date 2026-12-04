@@ -17,10 +17,10 @@ struct AboutView: View {
       }
       Section("Legal") {
         NavigationLink("Terms of Service") {
-          LegalDocumentView(title: "Terms of Service", resource: "TERMS", fileExtension: "md")
+          LegalDocumentView(title: "Terms of Service", resource: "APP_TERMS", fileExtension: "md")
         }
         NavigationLink("Privacy Policy") {
-          LegalDocumentView(title: "Privacy Policy", resource: "PRIVACY", fileExtension: "md")
+          LegalDocumentView(title: "Privacy Policy", resource: "APP_PRIVACY", fileExtension: "md")
         }
         NavigationLink("License") {
           LegalDocumentView(title: "License", resource: "LICENSE", fileExtension: "txt")

@@ -89,7 +89,7 @@ struct SettingsViewTests {
     #expect(throws: (any Error).self) { try missing.inspect().find(MarkdownBlockView.self) }
     let license = LegalDocumentView(title: "License", resource: "LICENSE", fileExtension: "txt")
     #expect(throws: Never.self) { try license.inspect().find(MarkdownBlockView.self) }
-    let terms = LegalDocumentView(title: "Terms", resource: "TERMS", fileExtension: "md")
+    let terms = LegalDocumentView(title: "Terms", resource: "APP_TERMS", fileExtension: "md")
     await Hosting.show(NavigationStack { terms }, model: Fixtures.misconfigured())
     let deep = MarkdownBlockView(block: MarkdownBlock(id: 0, kind: .heading(4), text: "Deep"))
     #expect(throws: Never.self) { try deep.inspect().find(ViewType.Text.self) }
