@@ -1,8 +1,10 @@
 package io.github.mrewyorg.botge.guess
 
 import io.github.mrewyorg.botge.core.api.ApiError
+import io.github.mrewyorg.botge.core.api.SharedGuild
 import io.github.mrewyorg.botge.core.game.GamePhase
 import io.github.mrewyorg.botge.core.game.GameRoomCode
+import io.github.mrewyorg.botge.core.game.MatchProgress
 import io.github.mrewyorg.botge.testing.TICKET_JSON
 import io.github.mrewyorg.botge.testing.TestContainer
 import io.github.mrewyorg.botge.testing.stateMessage
@@ -45,7 +47,8 @@ class GuessViewModelTest {
         val viewModel =
             GuessViewModel(
                 container.setup.let { (it as io.github.mrewyorg.botge.app.AppSetup.Ready).game },
-                "9",
+                SharedGuild("9", "Botge Lounge"),
+                container.notifier,
                 onSignedOut = { signedOut = true },
                 reconnectDelays = listOf(DELAY, DELAY, DELAY),
                 clock = { NOW },
@@ -86,6 +89,7 @@ class GuessViewModelTest {
             assertTrue(round.isGuessing)
             assertEquals(NOW, round.receivedAt)
             assertEquals("https://botge.test/app/v1/game/image/tok-1", round.imageUrl)
+            assertEquals(MatchProgress(1, 5, 20_000, 3, 1, 2), container.notifier.shown["9"])
 
             viewModel.updateGuess("KEKWait")
             assertEquals("KEKW", viewModel.uiState.value.guess)
@@ -113,6 +117,7 @@ class GuessViewModelTest {
             advanceUntilIdle()
             assertTrue(socket.isClosed)
             assertNull(viewModel.uiState.value.room)
+            assertTrue(container.notifier.shown.isEmpty())
         }
 
     @Test

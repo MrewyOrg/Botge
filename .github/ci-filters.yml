@@ -144,6 +144,7 @@ android:
   - 'android/**'
   - '!android/AGENTS.md'
   - '!android/README.md'
+  - 'docs/{ANDROID_TERMS,ANDROID_PRIVACY}.md'
   - 'LICENSE.txt'
   - 'scripts/botge_dev/android/**'
   - '.github/ci-filters.yml'

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.mrewyorg.botge.core.api.ApiError
+import io.github.mrewyorg.botge.core.api.SharedGuild
 import io.github.mrewyorg.botge.core.game.GameClient
 import io.github.mrewyorg.botge.core.game.GameCommand
 import io.github.mrewyorg.botge.core.game.GameConnection
@@ -14,6 +15,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -27,14 +30,16 @@ private val RECONNECT_DELAYS = listOf(1_000L, 2_000L, 4_000L)
  * after 1, 2 and 4 seconds, like the Activity, then offers to try again.
  *
  * @param game Joins rooms.
- * @param guildId The Discord server ID.
+ * @param guild The server whose emotes the game shows.
+ * @param notifier Shows the match in an ongoing notification.
  * @param onSignedOut Logs out when Discord no longer accepts the login.
  * @param reconnectDelays Waits before each automatic reconnect, in milliseconds.
  * @param clock The monotonic clock, in milliseconds.
  */
 class GuessViewModel(
     private val game: GameClient,
-    private val guildId: String,
+    private val guild: SharedGuild,
+    private val notifier: GuessNotifier,
     private val onSignedOut: () -> Unit,
     private val reconnectDelays: List<Long> = RECONNECT_DELAYS,
     private val clock: () -> Long = SystemClock::elapsedRealtime,
@@ -45,6 +50,14 @@ class GuessViewModel(
 
     /** What the Guess tab shows. */
     val uiState: StateFlow<GuessUiState> = state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            state.map { it.progress }.distinctUntilChanged().collect { progress ->
+                if (progress == null) notifier.cancel(guild.id) else notifier.show(guild, progress)
+            }
+        }
+    }
 
     /**
      * Opens [room] and joins it.
@@ -96,6 +109,7 @@ class GuessViewModel(
 
     override fun onCleared() {
         playing?.cancel()
+        notifier.cancel(guild.id)
     }
 
     private fun send(command: GameCommand) {
@@ -119,7 +133,7 @@ class GuessViewModel(
                 while (keepsTrying) {
                     val error =
                         try {
-                            val joined = game.join(room, guildId)
+                            val joined = game.join(room, guild.id)
                             failures = 0
                             run(joined)
                         } catch (error: ApiError) {

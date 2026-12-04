@@ -1,5 +1,6 @@
 package io.github.mrewyorg.botge.app
 
+import io.github.mrewyorg.botge.guess.GuessNotifier
 import io.github.mrewyorg.botge.login.LoginCallbacks
 import io.github.mrewyorg.botge.security.AdvancedProtectionStatus
 import io.github.mrewyorg.botge.servers.ServerSelection
@@ -17,4 +18,10 @@ interface AppContainer {
 
     /** Login redirects that reached the app. */
     val loginCallbacks: LoginCallbacks
+
+    /** Shortcut and notification requests that reached the app. */
+    val launchRequests: LaunchRequests
+
+    /** Shows Guess matches in an ongoing notification. */
+    val guessNotifier: GuessNotifier
 }

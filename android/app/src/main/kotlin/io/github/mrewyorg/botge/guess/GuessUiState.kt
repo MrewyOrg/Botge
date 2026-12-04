@@ -3,6 +3,8 @@ package io.github.mrewyorg.botge.guess
 import io.github.mrewyorg.botge.core.game.GamePhase
 import io.github.mrewyorg.botge.core.game.GameRoomCode
 import io.github.mrewyorg.botge.core.game.GameState
+import io.github.mrewyorg.botge.core.game.MatchProgress
+import io.github.mrewyorg.botge.core.game.progress
 
 /**
  * What the Guess tab shows.
@@ -30,3 +32,7 @@ data class GuessUiState(
 /** Whether a round is open for guesses. */
 val GuessUiState.isGuessing: Boolean
     get() = connection == GuessConnection.Connected && game?.phase == GamePhase.Round
+
+/** The match for the ongoing notification, while one is played over a live connection. */
+val GuessUiState.progress: MatchProgress?
+    get() = if (connection is GuessConnection.Failed) null else game?.progress(player)

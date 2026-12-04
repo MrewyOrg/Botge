@@ -78,7 +78,7 @@ fun CatalogHistoryScreen(
                     IconButton(onClick = onBack, modifier = Modifier.testTag("history.back")) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.history_back),
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },

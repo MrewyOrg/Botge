@@ -86,8 +86,24 @@ The **Server** tab edits drafts that apply only on **Save**; **Discard** asks fi
 - The guess field is limited to the hint's length. Phones keep the keyboard down until the player
   taps the field, as on iPhone, so it does not cover the emote; windows at least 600dp wide focus
   the field when a round starts and after a wrong guess. A wrong guess shakes the field.
+- During a match, an ongoing notification shows the server, round, countdown, score and place; it
+  asks to be promoted to a Live Update on Android 16 and later, and shows only the round and
+  countdown on a locked screen unless sensitive content is allowed there. The app asks for the
+  notification permission when a room opens; declining changes nothing else.
 - A lost connection reconnects after 1, 2 and 4 seconds, then offers **Try again**. Leaving during a
   match asks first.
+
+## Shortcuts and About
+
+Long-pressing the launcher icon offers **Search emotes** (the Emotes tab with search focused) and
+**Play Guess**, matching the iPhone app's Siri shortcuts. They are dynamic shortcuts, so they follow
+the build's application ID.
+
+**About & legal**, in the Servers menu, shows the version, the
+[Android app Terms](/Botge/legal/android-terms/) and
+[Privacy Policy](/Botge/legal/android-privacy/), and the license. The build copies
+`docs/ANDROID_TERMS.md`, `docs/ANDROID_PRIVACY.md` and `LICENSE.txt` into the app's assets, so the
+app always shows the reviewed text; `npm run check:legal` in `docs/` keeps the site pages in step.
 
 ## Checks
 
@@ -123,3 +139,26 @@ Android requires apps installed on certified devices to come from a verified dev
 ones included; `adb` installs stay allowed, and a free hobbyist account covers a small number of
 devices. Publishing on Google Play needs a Play Console account; new personal accounts must run a
 closed test with testers before release.
+
+### Play listing
+
+The listing text lives in `android/app/src/main/play/listings/en-US/` (title, short and full
+description), in the layout Gradle Play Publisher reads; a unit test keeps it within Play's limits.
+Phone and tablet screenshots come from the reviewed goldens in `android/app/src/test/screenshots/`.
+Use the [Android app Privacy Policy](https://mrewyorg.github.io/Botge/legal/android-privacy/), or
+the operator's own, as the privacy policy URL.
+
+Answers for the Data safety form, matching that policy:
+
+- **Data collected:** personal info, user IDs (the Discord account ID, sent to the operator's Botge
+  server for app functionality and account management); app activity, other user-generated content
+  (emote changes, settings and guesses, for app functionality). Nothing is collected for analytics,
+  advertising or personalization.
+- **Shared with third parties:** none. Requests to Discord and 7TV are made at the user's request
+  and are not sharing under Play's definition.
+- **Encrypted in transit:** yes (HTTPS and WSS only in release builds).
+- **Deletion:** users log out and uninstall to remove device data; server data goes through the
+  operator's request route described in the policy.
+
+For the content rating, Botge shows emotes that server members add from 7TV, which Botge filters for
+NSFW content, and has no chat between users beyond short guesses in Guess rooms.

@@ -7,8 +7,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.mrewyorg.botge.R
+import io.github.mrewyorg.botge.about.AboutRoute
 import io.github.mrewyorg.botge.core.api.SharedGuild
 import io.github.mrewyorg.botge.emotes.EmotesRoute
 import io.github.mrewyorg.botge.guess.GuessRoute
@@ -58,6 +61,8 @@ fun SignedInRoute(
         val hasSelection = serversState.selectedId != null
         mutableStateOf(if (hasSelection) Destination.Emotes else Destination.Servers)
     }
+    var isShowingAbout by rememberSaveable { mutableStateOf(false) }
+    LaunchRequestHandler(container.launchRequests) { destination = it }
     NavigationSuiteScaffold(
         modifier = modifier,
         navigationItems = {
@@ -78,21 +83,56 @@ fun SignedInRoute(
                     state = serversState,
                     onShowServers = { destination = Destination.Servers },
                 ) { guild ->
-                    ServerDestination(destination, setup, guild, onSignedOut = servers::signOut)
+                    ServerDestination(destination, setup, container, guild, servers::signOut)
                 }
             }
 
             Destination.Servers -> {
-                ServersScreen(
-                    state = serversState,
-                    onRefresh = servers::refresh,
-                    onSelect = { id ->
-                        servers.select(id)
-                        destination = Destination.Emotes
-                    },
-                    onSignOut = servers::signOut,
-                )
+                if (isShowingAbout) {
+                    AboutRoute(onClose = { isShowingAbout = false })
+                } else {
+                    ServersScreen(
+                        state = serversState,
+                        onRefresh = servers::refresh,
+                        onSelect = { id ->
+                            servers.select(id)
+                            destination = Destination.Emotes
+                        },
+                        onSignOut = servers::signOut,
+                        onShowAbout = { isShowingAbout = true },
+                    )
+                }
             }
+        }
+    }
+}
+
+/**
+ * Opens the destination a shortcut or notification asked for.
+ *
+ * @param requests Requests that reached the app.
+ * @param onOpen Shows a destination.
+ */
+@Composable
+private fun LaunchRequestHandler(
+    requests: LaunchRequests,
+    onOpen: (Destination) -> Unit,
+) {
+    val request by requests.latest.collectAsStateWithLifecycle()
+    val open by rememberUpdatedState(onOpen)
+    LaunchedEffect(request) {
+        when (request) {
+            LaunchRequest.OpenGuess -> {
+                requests.handled()
+                open(Destination.Guess)
+            }
+
+            // The Emotes destination focuses its search field and marks the request handled.
+            LaunchRequest.SearchEmotes -> {
+                open(Destination.Emotes)
+            }
+
+            null -> {}
         }
     }
 }
@@ -102,6 +142,7 @@ fun SignedInRoute(
  *
  * @param destination Emotes, Guess or Server.
  * @param setup The configured services.
+ * @param container The app's services.
  * @param guild The selected server.
  * @param onSignedOut Logs out when Discord no longer accepts the login.
  */
@@ -109,13 +150,14 @@ fun SignedInRoute(
 private fun ServerDestination(
     destination: Destination,
     setup: AppSetup.Ready,
+    container: AppContainer,
     guild: SharedGuild,
     onSignedOut: () -> Unit,
 ) {
     when (destination) {
-        Destination.Guess -> GuessRoute(setup, guild, onSignedOut)
+        Destination.Guess -> GuessRoute(setup, guild, container.guessNotifier, onSignedOut)
         Destination.Server -> ServerSettingsRoute(setup, guild, onSignedOut)
-        else -> EmotesRoute(setup, guild, onSignedOut)
+        else -> EmotesRoute(setup, guild, onSignedOut, container.launchRequests)
     }
 }
 

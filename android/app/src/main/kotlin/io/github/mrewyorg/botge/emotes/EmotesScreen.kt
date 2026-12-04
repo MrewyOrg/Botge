@@ -37,6 +37,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -57,6 +59,8 @@ import io.github.mrewyorg.botge.ui.Placeholder
  * @param state What to show.
  * @param actions What the controls do.
  * @param modifier Modifier for the screen.
+ * @param searchFocus Puts the cursor in the search field each time it grows, as the Search emotes
+ *   shortcut asks.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +69,7 @@ fun EmotesScreen(
     state: EmotesUiState,
     actions: EmotesActions,
     modifier: Modifier = Modifier,
+    searchFocus: Int = 0,
 ) {
     val snackbar = remember { SnackbarHostState() }
     var previewed by remember { mutableStateOf<CatalogEmote?>(null) }
@@ -83,7 +88,7 @@ fun EmotesScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            Controls(state, actions, onShowFilters = { showsFilters = true })
+            Controls(state, actions, searchFocus, onShowFilters = { showsFilters = true })
             PullToRefreshBox(
                 isRefreshing = state.isLoadingCatalog && state.catalog != null,
                 onRefresh = actions.onRefresh,
@@ -281,9 +286,16 @@ private fun EmotesMenu(
 private fun Controls(
     state: EmotesUiState,
     actions: EmotesActions,
+    searchFocus: Int,
     onShowFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(searchFocus) {
+        if (searchFocus > 0) {
+            focus.requestFocus()
+        }
+    }
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = Metrics.spacing),
         verticalArrangement = Arrangement.spacedBy(Metrics.tightSpacing),
@@ -309,7 +321,7 @@ private fun Controls(
             leadingIcon = { MenuIcon(R.drawable.ic_search) },
             trailingIcon = { SearchActions(filter, actions.onFilterChange, onShowFilters) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("emotes.search"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("emotes.search"),
         )
     }
 }
