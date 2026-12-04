@@ -13,8 +13,8 @@ dependencies = ['cyclopts', 'rich']
 botge-dev = 'botge_dev.cli:main'
 
 [project.optional-dependencies]
-quantum = ['qdk==1.34.0', 'fastapi==0.165.0', 'uvicorn==0.54.0', 'httpx==0.28.1']
-chemistry = ['rdkit==2026.9.2', 'fastapi==0.165.0', 'uvicorn==0.54.0', 'httpx==0.28.1']
+quantum = ['qdk==1.34.0', 'fastapi==0.165.1', 'uvicorn==0.55.0', 'httpx==0.29.0']
+chemistry = ['rdkit==2026.9.3', 'fastapi==0.165.1', 'uvicorn==0.55.0', 'httpx==0.29.0']
 
 [dependency-groups]
 # SymPy and Z3 back quantum/proofs/symbolic, and mpmath's interval arithmetic the .tex constant
@@ -23,14 +23,14 @@ chemistry = ['rdkit==2026.9.2', 'fastapi==0.165.0', 'uvicorn==0.54.0', 'httpx==0
 dev = [
   'ruff==0.17.6',
   'pyright==1.1.414',
-  'coverage==7.17.5',
+  'coverage==7.18.0',
   'pytest==9.2.0',
 ]
 proofs = [
   'mpmath==1.3.0',
   'numpy==2.5.5',
   'sympy==1.14.0',
-  'z3-solver==5.4.1.0',
+  'z3-solver==5.4.2.0',
 ]
 
 [tool.ruff]
