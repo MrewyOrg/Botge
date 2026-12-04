@@ -65,6 +65,7 @@ private const val SHAKE_MILLIS = SHAKE_STEP * 4
  * @param onGuessChange Updates the typed guess.
  * @param onSubmit Sends the typed guess.
  * @param modifier Modifier for the bar.
+ * @param onShake Records that the field shook for the latest wrong guess, so it shakes once.
  */
 @Composable
 fun GuessInputBar(
@@ -72,6 +73,7 @@ fun GuessInputBar(
     onGuessChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onShake: () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
     val windowPixels = LocalWindowInfo.current.containerSize.width
@@ -82,7 +84,10 @@ fun GuessInputBar(
             focus.requestFocus()
         }
     }
-    val shake = rememberShake(state.wrongGuesses) { if (autoFocuses) focus.requestFocus() }
+    val shake =
+        rememberShake(state.wrongGuesses, state.hasNewWrongGuess, onShake) {
+            if (autoFocuses) focus.requestFocus()
+        }
     val canSend = state.isGuessing && state.guess.isNotBlank()
     Surface(tonalElevation = 3.dp, modifier = modifier.fillMaxWidth()) {
         Box(contentAlignment = Alignment.Center) {
@@ -153,23 +158,30 @@ private fun GuessRow(
 private val readable = Modifier.widthIn(max = Metrics.readableWidth)
 
 /**
- * Shakes the field and plays a haptic each time a guess is wrong.
+ * Shakes the field and plays a haptic once for each wrong guess. A guess the screen already showed
+ * does not shake again after a rotation or a return to the tab.
  *
  * @param wrongGuesses Counts wrong guesses.
+ * @param isNew Whether the latest wrong guess has not been shown yet.
+ * @param onShake Records that the field shook for the latest wrong guess.
  * @param onWrong Runs after each wrong guess, before the shake.
  * @return The horizontal offset in pixels.
  */
 @Composable
 private fun rememberShake(
     wrongGuesses: Int,
+    isNew: Boolean,
+    onShake: () -> Unit,
     onWrong: () -> Unit,
 ): Animatable<Float, *> {
     val shake = remember { Animatable(0f) }
+    val recordShake by rememberUpdatedState(onShake)
     val wrong by rememberUpdatedState(onWrong)
     val haptics = LocalHapticFeedback.current
     val distance = with(LocalDensity.current) { shakeDistance.toPx() }
     LaunchedEffect(wrongGuesses) {
-        if (wrongGuesses > 0) {
+        if (isNew) {
+            recordShake()
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             wrong()
             shake.animateTo(

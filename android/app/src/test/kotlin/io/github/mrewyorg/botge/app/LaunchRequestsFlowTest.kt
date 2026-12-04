@@ -3,8 +3,11 @@ package io.github.mrewyorg.botge.app
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -91,5 +94,18 @@ class LaunchRequestsFlowTest {
         container.launchRequests.deliver(LaunchRequest.OpenGuess)
 
         compose.onNodeWithTag("guess.create").assertIsDisplayed()
+    }
+
+    @Test
+    fun dropsASearchThatNoServerCanShow() {
+        container.selection.clear()
+        launch(LaunchRequest.SearchEmotes)
+
+        compose.onNodeWithTag("emotes.showServers").assertIsDisplayed()
+        compose.waitUntil { container.launchRequests.latest.value == null }
+        compose.onNodeWithTag("emotes.showServers").performClick()
+        compose.onNodeWithText("Alpha Beta").performClick()
+
+        compose.onNodeWithTag("emotes.search").assertIsNotFocused()
     }
 }

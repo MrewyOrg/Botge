@@ -11,11 +11,19 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString.Companion.encodeUtf8
 import java.io.IOException
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class OkHttpSocketConnectorTest {
     private val server = MockWebServer()
@@ -87,7 +95,64 @@ class OkHttpSocketConnectorTest {
             }
         }
 
+    @Test
+    fun pingsByDefault() {
+        assertEquals(15.seconds.inWholeMilliseconds.toInt(), connector.client.pingIntervalMillis)
+    }
+
+    @Test
+    fun failsAConnectionThatStopsAnswering() =
+        runBlocking<Unit> {
+            ServerSocket(0).use { listener ->
+                // Accepts the upgrade, then never reads or answers again, like a dead network.
+                val accepted = AtomicReference<Socket>()
+                val silent =
+                    thread {
+                        val socket = listener.accept().also(accepted::set)
+                        val request = socket.getInputStream().bufferedReader()
+                        val key =
+                            generateSequence { request.readLine() }
+                                .takeWhile { it.isNotEmpty() }
+                                .first { it.startsWith("Sec-WebSocket-Key:", ignoreCase = true) }
+                                .substringAfter(':')
+                                .trim()
+                        socket.getOutputStream().write(upgrade(key).toByteArray())
+                        socket.getOutputStream().flush()
+                    }
+                val pinging = OkHttpSocketConnector(OkHttpClient(), 100.milliseconds)
+                val socket = pinging.connect("ws://127.0.0.1:${listener.localPort}/game/ws")
+
+                withTimeout(TIMEOUT) {
+                    assertFailsWith<IOException> { socket.receive() }
+                }
+                socket.close()
+                silent.join()
+                accepted.get().close()
+            }
+        }
+
+    private fun upgrade(key: String): String {
+        val digest = MessageDigest.getInstance("SHA-1").digest((key + WEBSOCKET_GUID).toByteArray())
+        val accept = Base64.getEncoder().encodeToString(digest)
+        val lines =
+            listOf(
+                "HTTP/1.1 101 Switching Protocols",
+                "Upgrade: websocket",
+                "Connection: Upgrade",
+                "Sec-WebSocket-Accept: $accept",
+                "",
+                "",
+            )
+        return lines.joinToString(CRLF)
+    }
+
     private companion object {
         const val TIMEOUT = 10_000L
+
+        /** The fixed GUID of the WebSocket handshake (RFC 6455). */
+        const val WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+        /** The HTTP line ending. */
+        const val CRLF = "\r\n"
     }
 }

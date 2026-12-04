@@ -1,6 +1,7 @@
 package io.github.mrewyorg.botge.app
 
 import android.content.Context
+import coil3.SingletonImageLoader
 import io.github.mrewyorg.botge.BuildConfig
 import io.github.mrewyorg.botge.core.api.BotgeApi
 import io.github.mrewyorg.botge.core.auth.AuthSession
@@ -20,6 +21,8 @@ import io.github.mrewyorg.botge.security.KeystoreSecretStore
 import io.github.mrewyorg.botge.security.SystemAdvancedProtection
 import io.github.mrewyorg.botge.servers.PreferencesServerSelection
 import io.github.mrewyorg.botge.servers.ServerSelection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /**
@@ -51,6 +54,14 @@ class DefaultAppContainer(
     override val launchRequests: LaunchRequests = LaunchRequests()
 
     override val guessNotifier: GuessNotifier = SystemGuessNotifier(context)
+
+    private val application = context.applicationContext
+
+    override suspend fun clearCaches() {
+        val images = SingletonImageLoader.get(application)
+        images.memoryCache?.clear()
+        withContext(Dispatchers.IO) { images.diskCache?.clear() }
+    }
 
     private fun makeSetup(
         context: Context,

@@ -35,6 +35,10 @@
     <string name="more_options">More options</string>
     <string name="servers_sign_out">Log out</string>
     <string name="servers_sign_out_title">Log out of Botge?</string>
+    <string name="servers_switch_title">Switch servers?</string>
+    <string name="servers_switch_match">You leave the Guess match in %1$s.</string>
+    <string name="servers_switch_unsaved">Your unsaved changes to %1$s are discarded.</string>
+    <string name="servers_switch">Switch servers</string>
     <string name="servers_sign_out_detail">You’ll need to continue with Discord again to use the app.</string>
     <string name="cancel">Cancel</string>
 
@@ -140,6 +144,7 @@
     <string name="history_none">None</string>
     <string name="history_restore">Restore this revision</string>
     <string name="history_no_changes">This revision already matches the saved catalog.</string>
+    <string name="history_unsaved_settings">Save or discard your server setting changes before restoring a revision.</string>
     <string name="history_confirm_title">Restore this catalog revision?</string>
     <string name="history_confirm_detail">The changes shown here will be recorded as a new revision.</string>
     <string name="history_confirm">Restore catalog</string>
@@ -220,6 +225,7 @@
     <string name="guess_status_loading">Picking emotes…</string>
     <string name="guess_status_ready">Get ready…</string>
     <string name="guess_status_round">Type the name of this emote.</string>
+    <string name="guess_status_wrong">Not it. Try again.</string>
     <string name="guess_status_timeout">Time is up. It was %1$s.</string>
     <string name="guess_status_you_got_it">You got it: %1$s (+%2$d).</string>
     <string name="guess_status_got_it">%1$s got it: %2$s (+%3$d).</string>
