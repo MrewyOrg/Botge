@@ -432,7 +432,7 @@ private fun MenuIcon(
 private val EmotesSource.label: Int
     get() =
         when (this) {
-            EmotesSource.Server -> R.string.emotes_source_server
+            EmotesSource.Server -> R.string.server
             EmotesSource.Trending -> R.string.emotes_source_trending
             EmotesSource.Top -> R.string.emotes_source_top
         }

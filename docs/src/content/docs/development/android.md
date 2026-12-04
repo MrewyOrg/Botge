@@ -50,8 +50,8 @@ excluded from backups and device transfers.
 
 ## Emotes, discovery and history
 
-After login, a navigation bar (a rail on wider screens) switches between **Emotes** and **Servers**.
-Picking a server opens its emote catalog.
+After login, a navigation bar (a rail on wider screens) switches between **Emotes**, **Guess**,
+**Server** and **Servers**. Picking a server opens its emote catalog.
 
 - **Catalog**: search, filters (animated or static, overlaying or regular, added only, tags), pull
   to refresh, and a preview sheet that opens fully expanded and closes on back or an outside tap.
@@ -65,6 +65,29 @@ Picking a server opens its emote catalog.
 
 Images load with Coil from 7TV's CDN only. Animated WebP and GIF emotes play through Android's
 `ImageDecoder`; when the system's animations are off, only the first frame is shown.
+
+## Server settings
+
+The **Server** tab edits drafts that apply only on **Save**; **Discard** asks first.
+
+- Administrators choose Botge's voice channel and its channel status (up to 128 bytes), the 7TV set
+  that feeds the catalog, and who may manage emotes (everyone, or up to 25 roles). Saved channels or
+  roles the server no longer lists stay visible so they can be removed.
+- Everyone sets their own emote border color, which Botge uses in every server.
+
+## Guess
+
+**Guess** creates a room with a random six-letter code, or joins one by code, through
+`/app/v1/game/join` and the room's WebSocket. App rooms are separate from Discord Activity games.
+
+- The emote starts blurred and sharpens over the round. Android 12 and later blur it; older versions
+  show it at a few pixels and step up, since they cannot blur. The countdown runs on real time even
+  when system animations are off.
+- The guess field is limited to the hint's length. Phones keep the keyboard down until the player
+  taps the field, as on iPhone, so it does not cover the emote; windows at least 600dp wide focus
+  the field when a round starts and after a wrong guess. A wrong guess shakes the field.
+- A lost connection reconnects after 1, 2 and 4 seconds, then offers **Try again**. Leaving during a
+  match asks first.
 
 ## Checks
 

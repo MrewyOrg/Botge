@@ -20,15 +20,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.mrewyorg.botge.R
+import io.github.mrewyorg.botge.core.api.SharedGuild
 import io.github.mrewyorg.botge.emotes.EmotesRoute
+import io.github.mrewyorg.botge.guess.GuessRoute
+import io.github.mrewyorg.botge.server.ServerSettingsRoute
 import io.github.mrewyorg.botge.servers.ServersScreen
 import io.github.mrewyorg.botge.servers.ServersUiState
 import io.github.mrewyorg.botge.servers.ServersViewModel
 import io.github.mrewyorg.botge.ui.Placeholder
 
 /**
- * The signed-in app: emotes and servers, with a navigation bar on phones and a rail on wider
- * screens.
+ * The signed-in app: emotes, Guess, server settings and the server list, with a navigation bar
+ * on phones and a rail on wider screens.
  *
  * @param setup The configured services.
  * @param container The app's services.
@@ -70,13 +73,13 @@ fun SignedInRoute(
         },
     ) {
         when (destination) {
-            Destination.Emotes -> {
-                SelectedEmotes(
-                    setup = setup,
+            Destination.Emotes, Destination.Guess, Destination.Server -> {
+                SelectedServer(
                     state = serversState,
-                    onSignedOut = servers::signOut,
                     onShowServers = { destination = Destination.Servers },
-                )
+                ) { guild ->
+                    ServerDestination(destination, setup, guild, onSignedOut = servers::signOut)
+                }
             }
 
             Destination.Servers -> {
@@ -94,18 +97,47 @@ fun SignedInRoute(
     }
 }
 
+/**
+ * One of the selected server's destinations.
+ *
+ * @param destination Emotes, Guess or Server.
+ * @param setup The configured services.
+ * @param guild The selected server.
+ * @param onSignedOut Logs out when Discord no longer accepts the login.
+ */
 @Composable
-private fun SelectedEmotes(
+private fun ServerDestination(
+    destination: Destination,
     setup: AppSetup.Ready,
-    state: ServersUiState,
+    guild: SharedGuild,
     onSignedOut: () -> Unit,
+) {
+    when (destination) {
+        Destination.Guess -> GuessRoute(setup, guild, onSignedOut)
+        Destination.Server -> ServerSettingsRoute(setup, guild, onSignedOut)
+        else -> EmotesRoute(setup, guild, onSignedOut)
+    }
+}
+
+/**
+ * Shows [content] for the selected server, or asks the member to choose one.
+ *
+ * @param state The servers and the selection.
+ * @param onShowServers Opens the server list.
+ * @param modifier Modifier for the placeholders.
+ * @param content The destination for the selected server.
+ */
+@Composable
+private fun SelectedServer(
+    state: ServersUiState,
     onShowServers: () -> Unit,
     modifier: Modifier = Modifier,
+    content: @Composable (SharedGuild) -> Unit,
 ) {
     val guild = state.guilds.firstOrNull { it.id == state.selectedId }
     when {
         guild != null -> {
-            EmotesRoute(setup, guild, onSignedOut = onSignedOut, modifier = modifier)
+            content(guild)
         }
 
         state.selectedId != null && !state.hasLoaded && state.failure == null -> {
@@ -135,6 +167,8 @@ private val Destination.icon: Int
     get() =
         when (this) {
             Destination.Emotes -> R.drawable.ic_mood
+            Destination.Guess -> R.drawable.ic_videogame_asset
+            Destination.Server -> R.drawable.ic_settings
             Destination.Servers -> R.drawable.ic_dns
         }
 
@@ -142,5 +176,7 @@ private val Destination.label: Int
     get() =
         when (this) {
             Destination.Emotes -> R.string.nav_emotes
+            Destination.Guess -> R.string.nav_guess
+            Destination.Server -> R.string.server
             Destination.Servers -> R.string.servers_title
         }
