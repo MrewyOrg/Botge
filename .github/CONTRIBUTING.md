@@ -8,6 +8,7 @@ Branch from the latest `dev` using a commitlint type prefix (`feat/`, `fix/`, `r
 `ci/`, `chore/`) and open the PR against `dev`. The `CI` check must pass before merge; PRs merge
 with a merge commit and the branch is deleted. Promotion to `main` comes only from the same
 repository's `dev` branch and requires validation, CodeQL, and production approval before merge.
+Nobody pushes to `dev` or `main` directly, maintainers included; rulesets have no bypass actors.
 
 Git hooks run a subset of the checks automatically:
 
