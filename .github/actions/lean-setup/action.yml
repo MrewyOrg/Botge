@@ -9,13 +9,13 @@ runs:
     - name: Install the pinned Lean toolchain manager
       shell: bash
       run: |
-        version=4.4.0
+        version=4.5.0
         archive=elan-x86_64-unknown-linux-gnu.tar.gz
         cd "$RUNNER_TEMP"
         curl --fail --silent --show-error --location --output "$archive" \
           "https://github.com/leanprover/elan/releases/download/v${version}/${archive}"
         printf '%s  %s\n' \
-          0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2 "$archive" |
+          797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4 "$archive" |
           sha256sum -c -
         tar -xzf "$archive" elan-init
         ./elan-init -y --default-toolchain none --no-modify-path
