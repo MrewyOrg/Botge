@@ -1,8 +1,9 @@
 # Rust workspace
 
-Private Rust crates for the Botge bot (`botge`), adapters (`botge-discord`, `botge-activity`,
-`botge-voice`), core logic (`botge-app`, `botge-domain`, `botge-storage`, `botge-emotes`), science
-clients (`botge-quantum`, `botge-chemistry`), and host control plane (`botge-control`).
+Private Rust crates for the Botge bot (`botge`), adapters (`botge-discord`, `botge-commands`,
+`botge-activity`, `botge-voice`), core logic (`botge-app`, `botge-domain`, `botge-storage`,
+`botge-emotes`), science clients (`botge-quantum`, `botge-chemistry`), and host control plane
+(`botge-control`).
 
 ## Quick commands
 

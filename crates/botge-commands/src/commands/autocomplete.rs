@@ -29,7 +29,7 @@ impl Commands {
   ///
   /// Returns an error only when the autocomplete response cannot be sent. Catalog errors and
   /// lookup deadlines produce an empty choice list.
-  pub(crate) async fn autocomplete(&self, http: &Http, command: CommandInteraction) -> Result<()> {
+  pub async fn autocomplete(&self, http: &Http, command: CommandInteraction) -> Result<()> {
     let Some(focused) = command.data.autocomplete() else {
       return Ok(());
     };

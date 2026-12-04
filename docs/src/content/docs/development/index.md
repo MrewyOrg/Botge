@@ -18,6 +18,7 @@ flowchart TB
   subgraph adapters["Adapters"]
     direction LR
     discord["botge-discord"]
+    commandAdapter["botge-commands"]
     activity["botge-activity"]
     voice["botge-voice"]
   end
@@ -37,8 +38,9 @@ flowchart TB
 
   bot -. wires .-> adapters
   discord -->|GuildAccess| app
-  discord -->|/quantum-emote| quantum
-  discord -->|/react-emote| chemistry
+  commandAdapter -->|slash and prefix| app
+  commandAdapter -->|/quantum-emote| quantum
+  commandAdapter -->|/react-emote| chemistry
   activity --> app
   voice -->|VoiceSettingsSource| app
   app --> storage
@@ -59,7 +61,8 @@ flowchart TB
   subgraph commands["Discord commands: /emote-compose or +emote"]
     direction LR
     user(["User"]) --> gateway["Discord gateway"] --> discord["botge-discord"]
-    discord --> compose["botge-app"]
+    discord --> commandCrate["botge-commands"]
+    commandCrate --> compose["botge-app"]
     saved[("botge-storage")] --> compose
     snapshots["botge-emotes snapshots"] --> compose
     compose --> render["botge-emotes FFmpeg"] --> reply(["Attachment reply"])

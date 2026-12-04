@@ -24,7 +24,7 @@ impl Commands {
   ///
   /// Returns an error if Discord cannot accept the reply. Input and render failures are sent as
   /// text; unrelated messages are ignored successfully.
-  pub(crate) async fn respond_message(&self, http: &Http, message: &Message) -> Result<()> {
+  pub async fn respond_message(&self, http: &Http, message: &Message) -> Result<()> {
     if message.author.bot
       || message.webhook_id.is_some()
       || !matches!(

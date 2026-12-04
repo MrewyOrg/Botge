@@ -5,7 +5,9 @@ pub use activity::{AppApi, router};
 pub mod proxy;
 
 #[cfg(test)]
-use botge_discord::{commands, discord};
+use botge_commands as commands;
+#[cfg(test)]
+use botge_discord::discord;
 #[cfg(test)]
 use botge_test_support as tests;
 #[cfg(test)]

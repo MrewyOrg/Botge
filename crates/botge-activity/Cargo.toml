@@ -23,6 +23,7 @@ tower-http.workspace = true
 
 [dev-dependencies]
 botge-app = { workspace = true, features = ['test-util'] }
+botge-commands.workspace = true
 botge-discord = { workspace = true, features = ['test-util'] }
 botge-storage = { workspace = true, features = ['test-util'] }
 botge-test-support.workspace = true
