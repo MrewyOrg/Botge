@@ -8,6 +8,12 @@ sidebar:
 Changes reach `main` only via same-repository pull requests from `dev`. Merging to `main` does not
 re-deploy; production deployment runs as an approval-gated step on the `main` PR.
 
+The repository deletes head branches after merge, so merging the `dev` -> `main` PR would also
+delete `dev`. `DevDeletionRuleset` blocks deleting `dev` with no bypass actors (admins included),
+because `DevBranchRuleset`'s admin bypass lets an admin's merge delete it. Merge with a short
+commitlint-clean commit message: the next release PR lints every commit since `main`, and GitHub
+defaults the merge message to the PR body.
+
 ```mermaid
 flowchart LR
   dev["dev branch"] --> pr["Same-repo PR to main"]
