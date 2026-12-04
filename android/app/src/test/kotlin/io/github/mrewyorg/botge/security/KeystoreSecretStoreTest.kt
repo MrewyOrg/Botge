@@ -69,6 +69,15 @@ class KeystoreSecretStoreTest {
     }
 
     @Test
+    fun reportsFilesThatCannotBeDeleted() {
+        val store = store()
+        store.delete("missing")
+        File(folder.root, "stuck.secret").apply { mkdirs() }.resolve("child").writeText("x")
+
+        assertFailsWith<SecretStoreException> { store.delete("stuck") }
+    }
+
+    @Test
     fun reportsKeyFailures() {
         val broken =
             KeystoreSecretStore(folder.root) { throw java.security.KeyStoreException("locked") }
