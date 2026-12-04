@@ -9,12 +9,12 @@ import io.github.mrewyorg.botge.core.discovery.DiscoveryMode
 import io.github.mrewyorg.botge.core.discovery.SevenTvDiscovery
 import io.github.mrewyorg.botge.core.emotes.EmoteFilter
 import io.github.mrewyorg.botge.core.emotes.MotionFilter
-import io.github.mrewyorg.botge.core.net.HttpRequest
 import io.github.mrewyorg.botge.testing.TestContainer
 import io.github.mrewyorg.botge.testing.catalogJson
 import io.github.mrewyorg.botge.testing.discoveryJson
 import io.github.mrewyorg.botge.testing.emote
 import io.github.mrewyorg.botge.testing.pageBody
+import io.github.mrewyorg.botge.testing.requestedPages
 import io.github.mrewyorg.botge.testing.sevenTvId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,15 +62,6 @@ class EmotesViewModelTest {
         advanceUntilIdle()
         return viewModel
     }
-
-    private val sevenTvPages: List<Int>
-        get() =
-            container.sevenTv.requests.map { request: HttpRequest ->
-                Regex("\"page\":(\\d+),")
-                    .find(request.body!!.decodeToString())!!
-                    .groupValues[1]
-                    .toInt()
-            }
 
     private fun routeSevenTv(
         pages: Int,
@@ -143,7 +134,7 @@ class EmotesViewModelTest {
             }
 
             val state = viewModel.uiState.value
-            assertEquals(listOf(1, 2, 3), sevenTvPages)
+            assertEquals(listOf(1, 2, 3), container.sevenTv.requestedPages())
             assertEquals(9, state.emotes.size)
             assertEquals(3, state.discovery!!.page)
             assertFalse(state.discovery!!.hasMore)
@@ -169,7 +160,7 @@ class EmotesViewModelTest {
             viewModel.pages.loadMore()
             advanceUntilIdle()
 
-            assertEquals(listOf(1, 2, 3), sevenTvPages)
+            assertEquals(listOf(1, 2, 3), container.sevenTv.requestedPages())
             assertEquals(6, viewModel.uiState.value.emotes.size)
         }
 
@@ -194,7 +185,7 @@ class EmotesViewModelTest {
 
             val bodies = container.sevenTv.requests.map { it.body!!.decodeToString() }
             assertEquals(3, bodies.size)
-            assertTrue("\"query\":\"pe\"" in bodies[1])
+            assertTrue(""""query":"pe"""" in bodies[1])
             assertTrue("\"animated\":false" in bodies[2])
             assertEquals(
                 EmoteFilter(),
@@ -221,11 +212,11 @@ class EmotesViewModelTest {
             assertIs<ApiError.Unavailable>(failure)
             viewModel.pages.loadMore()
             advanceUntilIdle()
-            assertEquals(listOf(1, 2), sevenTvPages)
+            assertEquals(listOf(1, 2), container.sevenTv.requestedPages())
 
             viewModel.retry()
             advanceUntilIdle()
-            assertEquals(listOf(1, 2, 2), sevenTvPages)
+            assertEquals(listOf(1, 2, 2), container.sevenTv.requestedPages())
             assertEquals(6, viewModel.uiState.value.emotes.size)
         }
 
@@ -244,7 +235,7 @@ class EmotesViewModelTest {
             advanceUntilIdle()
 
             assertEquals(2, container.transport.sent("/catalog").size)
-            assertEquals(listOf(1, 2, 1), sevenTvPages)
+            assertEquals(listOf(1, 2, 1), container.sevenTv.requestedPages())
             assertEquals(
                 1,
                 viewModel.uiState.value.discovery!!
@@ -301,7 +292,7 @@ class EmotesViewModelTest {
             )
             assertTrue(viewModel.uiState.value.isSelecting)
             assertTrue(
-                "\"action\":\"remove\"" in
+                """"action":"remove"""" in
                     container.transport
                         .sent("/emotes/batch")
                         .last()

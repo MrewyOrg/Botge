@@ -285,7 +285,10 @@ private fun PreviewCard(
                 preview.updated.joinToString(", "),
             )
             if (preview.orderChanged) {
-                Text(stringResource(R.string.history_preview_order))
+                Text(
+                    stringResource(R.string.history_preview_order),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
             SettingsChange(preview.currentSettings, preview.restoredSettings)
             if (preview.hasChanges) {

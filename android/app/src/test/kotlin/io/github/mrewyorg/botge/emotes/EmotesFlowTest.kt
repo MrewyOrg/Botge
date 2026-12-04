@@ -1,13 +1,16 @@
 package io.github.mrewyorg.botge.emotes
 
+import android.content.ClipboardManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -21,6 +24,7 @@ import io.github.mrewyorg.botge.testing.discoveryJson
 import io.github.mrewyorg.botge.testing.emote
 import io.github.mrewyorg.botge.testing.installFakeEmoteImages
 import io.github.mrewyorg.botge.testing.pageBody
+import io.github.mrewyorg.botge.testing.requestedPages
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -64,15 +68,6 @@ class EmotesFlowTest {
         return ActivityScenario.launch(MainActivity::class.java)
     }
 
-    private val sevenTvPages: List<Int>
-        get() =
-            container.sevenTv.requests.map { request ->
-                Regex("\"page\":(\\d+),")
-                    .find(request.body!!.decodeToString())!!
-                    .groupValues[1]
-                    .toInt()
-            }
-
     private fun routeRanking(pages: Int) {
         for (page in 1..pages) {
             val first = 100 + (page - 1) * PAGE_SIZE
@@ -97,6 +92,28 @@ class EmotesFlowTest {
     }
 
     @Test
+    fun asksForAServerBeforeShowingEmotes() {
+        launch(selectedId = null)
+
+        compose.onNodeWithTag("nav.Emotes").performClick()
+        compose.onNodeWithText("Choose a server").assertIsDisplayed()
+        compose.onNodeWithTag("emotes.showServers").performClick()
+
+        compose.onNodeWithText("Alpha Beta").assertIsDisplayed()
+    }
+
+    @Test
+    fun longPressStartsSelectingWithThatEmote() {
+        launch()
+
+        compose.onNodeWithTag("emote.PepeDance").performTouchInput { longClick() }
+
+        compose.onNodeWithText("1 selected").assertIsDisplayed()
+        compose.onNodeWithTag("emotes.cancelSelection").performClick()
+        compose.onNodeWithTag("emotes.menu").assertIsDisplayed()
+    }
+
+    @Test
     fun opensAndClosesTheEmotePreview() {
         launch()
 
@@ -106,6 +123,11 @@ class EmotesFlowTest {
         compose.onNodeWithTag("preview.image").assertIsDisplayed()
         compose.onNodeWithText("laugh").assertIsDisplayed()
         compose.onNodeWithTag("preview.remove").assertIsDisplayed()
+        compose.onNodeWithTag("preview.copy").performClick()
+        compose.waitUntil {
+            val clipboard = application.getSystemService(ClipboardManager::class.java)
+            clipboard.primaryClip?.getItemAt(0)?.text == "KEKW"
+        }
         Espresso.pressBack()
         compose.waitUntil {
             compose.onAllNodes(hasTestTag("preview.sheet")).fetchSemanticsNodes().isEmpty()
@@ -140,7 +162,7 @@ class EmotesFlowTest {
             total = minOf(total + PAGE_SIZE, PAGE_SIZE * 3)
         }
 
-        assertEquals(listOf(1, 2, 3), sevenTvPages)
+        assertEquals(listOf(1, 2, 3), container.sevenTv.requestedPages())
         compose.onNodeWithText("You’ve reached the end.").assertIsDisplayed()
     }
 

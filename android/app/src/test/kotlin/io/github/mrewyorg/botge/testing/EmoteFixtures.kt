@@ -55,3 +55,11 @@ fun discoveryJson(
 
 /** Matches the body of a 7TV request for [page]. */
 fun pageBody(page: Int): String = "\"page\":$page,"
+
+/** The page numbers of the 7TV requests this transport received, in order. */
+fun FakeTransport.requestedPages(): List<Int> =
+    requests.map { request ->
+        val body = request.body?.decodeToString().orEmpty()
+        val match = Regex(""""page":(\d+),""").find(body)
+        match?.groupValues?.get(1)?.toInt() ?: 0
+    }

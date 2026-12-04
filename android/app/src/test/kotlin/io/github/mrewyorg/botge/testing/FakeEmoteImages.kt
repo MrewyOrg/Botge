@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.core.graphics.createBitmap
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -37,7 +38,7 @@ fun installFakeEmoteImages(
 
 /** A round face whose color depends on [number]. */
 private fun face(number: Int): Bitmap {
-    val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(SIZE, SIZE)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = Color.HSVToColor(floatArrayOf((number * 47 % 360).toFloat(), 0.55f, 0.95f))
@@ -48,7 +49,11 @@ private fun face(number: Int): Bitmap {
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = 8f
     paint.strokeCap = Paint.Cap.ROUND
-    val smile = if (number % 3 == 0) 0f else 180f
-    canvas.drawArc(RectF(38f, 64f, 90f, 104f), smile, 180f, false, paint)
+    if (number % 3 == 0) {
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(64f, 86f, 12f, paint)
+    } else {
+        canvas.drawArc(RectF(38f, 56f, 90f, 98f), 20f, 140f, false, paint)
+    }
     return bitmap
 }
