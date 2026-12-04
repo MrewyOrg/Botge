@@ -23,6 +23,8 @@ struct GuessRoomView: View {
         ToolbarItem(placement: .principal) {
           Text("Room \(room.code)")
             .font(.headline)
+            .fixedSize()
+            .padding(.horizontal, Metrics.tightSpacing)
             .accessibilityIdentifier("guess.room")
         }
         ToolbarItem(placement: .primaryAction) {

@@ -40,6 +40,7 @@ struct ComposerView: View {
       .toolbar { toolbar }
       .sensoryFeedback(.success, trigger: copies)
     }
+    .sheetFrame()
   }
 
   /// The layers in order, deletable and movable while editing.
@@ -52,10 +53,18 @@ struct ComposerView: View {
         offsets.sorted(by: >).forEach { composition.remove(at: $0) }
       }
       .onMove { composition.move(fromOffsets: $0, toOffset: $1) }
+      #if os(macOS)
+      // A Mac list cuts section footers to one line, so the explanation is a row.
+      Text(Self.footer)
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+      #endif
     } header: {
       Text("Layers (\(composition.layers.count)/\(Composition.maxLayers))")
     } footer: {
+      #if os(iOS)
       Text(Self.footer)
+      #endif
     }
   }
 

@@ -22,7 +22,7 @@ struct BotgeApp: App {
         #endif
     }
     #if os(macOS)
-    .defaultSize(width: Metrics.windowWidth, height: Metrics.windowHeight)
+    .defaultSize(Metrics.initialWindowSize)
     .commands {
       SidebarCommands()
       BotgeCommands(model: model)

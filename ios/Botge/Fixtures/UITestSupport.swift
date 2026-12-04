@@ -27,6 +27,12 @@ enum UITestSupport {
       environment["BOTGE_UI_TEST_APP_LOCK"] == "1",
       forKey: PreferenceKey.appLock
     )
+    // Mac windows open at their default size instead of the size a person or test left.
+    let defaults = UserDefaults.standard
+    defaults.dictionaryRepresentation()
+      .keys
+      .filter { $0.hasPrefix("NSWindow Frame") }
+      .forEach(defaults.removeObject(forKey:))
     return fixtureModel(
       signedIn: environment["BOTGE_UI_TEST_SIGNED_OUT"] != "1",
       transport: FixtureTransport(),

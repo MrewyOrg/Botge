@@ -42,6 +42,7 @@ struct CatalogHistoryView: View {
             } label: {
               revisionLabel(entry)
             }
+            .listRowButtons()
             .accessibilityIdentifier("history.revision.\(entry.id)")
           }
         }
@@ -51,6 +52,11 @@ struct CatalogHistoryView: View {
       }
     }
     .disabled(isBusy)
+    #if os(macOS)
+    // A Mac list keeps the row heights it measured while loading; rebuilding it once the history
+    // arrives sizes each revision's rows to all of their lines.
+    .id(history?.revisions.map(\.id))
+    #endif
     .navigationTitle("Catalog History")
     .toolbar {
       Button("Refresh", systemImage: "arrow.clockwise") {

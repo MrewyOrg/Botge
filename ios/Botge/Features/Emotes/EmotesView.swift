@@ -113,8 +113,8 @@ struct EmotesView: View {
       #if os(iOS)
       isSearchFocused ? nil : model.sheet
       #else
-      // A Mac keeps the search field's focus while a sheet opens; no keyboard covers it.
-      model.sheet
+      // On a Mac only the composer is a sheet; the preview is a popover at its tile.
+      model.sheet == .composer ? .composer : nil
       #endif
     } set: { sheet in
       model.sheet = sheet

@@ -65,7 +65,7 @@ final class NavigationUITests: XCTestCase {
   func testCopyEmoteNameCopiesThePreviewedEmote() {
     let app = FixtureApp.launchWithServer()
     app.buttons["emote.peepoHey"].click()
-    XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: FixtureApp.timeout))
+    XCTAssertTrue(app.popovers.firstMatch.waitForExistence(timeout: FixtureApp.timeout))
     XCTAssertTrue(app.buttons["Copy Name"].waitForExistence(timeout: FixtureApp.timeout))
     NSPasteboard.general.clearContents()
     app.typeKey("c", modifierFlags: [.command, .shift])

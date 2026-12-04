@@ -208,10 +208,9 @@ struct EmotesViewTests {
     await model.syncDiscovery()
     let grid = EmoteGrid(model: model, emotes: model.visibleEmotes, source: model.source)
       .environment(model.app)
-    let last = try #require(model.visibleEmotes.last)
-    try grid.inspect()
-      .find(EmoteCell.self) { try $0.actualView().emote == last }
-      .callOnAppear()
+    let end = try grid.inspect().find(viewWithAccessibilityIdentifier: "emotes.end")
+    try end.callOnAppear()
+    try end.callOnDisappear()
     nonisolated(unsafe) let scroll = try grid.inspect().find(ViewType.ScrollView.self)
     try await scroll.callRefreshable()
     model.discoveries[.top]?.isLoading = true

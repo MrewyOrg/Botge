@@ -21,6 +21,7 @@ enum MacHosting {
   ///   - name: The attachment's file name, without extension.
   ///   - size: The window's content size.
   ///   - appearance: Light (`aqua`) or dark (`darkAqua`).
+  ///   - interact: Called while the view is on screen, before it is drawn.
   /// - Returns: The PNG, or `nil` when the window drew nothing.
   @discardableResult
   static func snapshot(
@@ -28,7 +29,8 @@ enum MacHosting {
     model: AppModel,
     name: String,
     size: CGSize = windowSize,
-    appearance: NSAppearance.Name = .aqua
+    appearance: NSAppearance.Name = .aqua,
+    interact: () async -> Void = {}
   )
     async -> Data?
   {
@@ -45,6 +47,7 @@ enum MacHosting {
     window.contentView = hosting
     window.orderFront(nil)
     try? await Task.sleep(for: settle)
+    await interact()
     // The frame view also draws the title bar and toolbar around the content.
     let frame = hosting.superview ?? hosting
     let png = frame.bitmapImageRepForCachingDisplay(in: frame.bounds).flatMap { bitmap in

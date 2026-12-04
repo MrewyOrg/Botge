@@ -103,4 +103,22 @@ struct MacWindowTests {
     await MacHosting.snapshot(MainSplitView(), model: model, name: "find")
     #expect(!model.isSearchFocusRequested)
   }
+
+  @Test
+  func `a discovery page that fits the window keeps loading the next one`() async {
+    let model = await Fixtures.signedIn()
+    let emotes = EmotesModel(guild: Fixtures.guild, app: model)
+    emotes.source = .discovery(.trending)
+    await emotes.syncDiscovery()
+    let few = Array(emotes.visibleEmotes.prefix(3))
+    emotes.discoveries[.trending]?.emotes = few
+    emotes.discoveries[.trending]?.isLoading = true
+    let grid = EmoteGrid(model: emotes, emotes: emotes.visibleEmotes, source: emotes.source)
+    await MacHosting.snapshot(grid, model: model, name: "discovery-end") {
+      // The end appeared while a page was loading; finishing that load loads the next page.
+      emotes.discoveries[.trending]?.isLoading = false
+      await Fixtures.wait { emotes.discovery.page >= 2 }
+    }
+    #expect(emotes.discovery.page >= 2)
+  }
 }

@@ -38,8 +38,8 @@ final class GuessModel {
   /// The guess being typed, at most as long as the hint, since a longer guess cannot match.
   var guess = "" {
     didSet {
-      if let limit = state?.hint?.count, state?.phase == .round, guess.count > limit {
-        guess = String(guess.prefix(limit))
+      if let limited = state?.limitedGuess(guess), limited != guess {
+        guess = limited
       }
     }
   }
