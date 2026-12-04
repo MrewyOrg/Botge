@@ -4,8 +4,10 @@ Start with the [Architecture & Development docs](https://mrewyorg.github.io/Botg
 setup and source contracts. Use a separate Discord test application. Never commit credentials or
 runtime data.
 
-Open feature and fix PRs against `dev`. Promotion to `main` comes only from the same repository's
-`dev` branch and requires validation plus production approval before merge.
+Branch from the latest `dev` using a commitlint type prefix (`feat/`, `fix/`, `refactor/`, `docs/`,
+`ci/`, `chore/`) and open the PR against `dev`. The `CI` check must pass before merge; PRs merge
+with a merge commit and the branch is deleted. Promotion to `main` comes only from the same
+repository's `dev` branch and requires validation, CodeQL, and production approval before merge.
 
 Git hooks run a subset of the checks automatically:
 

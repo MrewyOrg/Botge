@@ -51,7 +51,9 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 
 ## Pull requests and issues
 
-- Branch flow: changes reach `main` only via same-repo PRs from `dev`; Dependabot targets `dev`.
+- Branch flow: work on `<type>/<topic>` (agents: `claude/<topic>`) from `dev`, open a PR into `dev`,
+  merge after the required `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot
+  targets `dev`. Agents never push to `dev` or `main` directly.
 - Commitlint: before opening/updating a PR, validate title
   (`printf '%s\n' "$PR_TITLE" | npx --no-install commitlint`) and commits
   (`npx --no-install commitlint --from="$BASE_SHA" --to=HEAD --verbose`) against the current
