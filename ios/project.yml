@@ -137,9 +137,9 @@ targets:
         excludes:
           - Info.plist
           - '*.entitlements'
-      - path: ../docs/TERMS.md
+      - path: ../docs/APP_TERMS.md
         buildPhase: resources
-      - path: ../docs/PRIVACY.md
+      - path: ../docs/APP_PRIVACY.md
         buildPhase: resources
       - path: ../LICENSE.txt
         buildPhase: resources
