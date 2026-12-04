@@ -38,6 +38,11 @@ def test_commands_run_their_gradle_tasks(tmp_path: Path) -> None:
         *checks.CI_ENVIRONMENT,
         *checks.DEVICE_TASKS,
     ]
+    assert _tasks_for(checks.device_command, tmp_path, require_advanced_protection=True) == [
+        *checks.CI_ENVIRONMENT,
+        checks.REQUIRE_ADVANCED_PROTECTION,
+        *checks.DEVICE_TASKS,
+    ]
     assert _tasks_for(checks.screenshots_command, tmp_path) == [':app:verifyRoborazziDebug']
     assert _tasks_for(checks.screenshots_command, tmp_path, record=True) == [
         ':app:recordRoborazziDebug'

@@ -27,6 +27,11 @@ BUILD_TASKS = (':app:assembleRelease', ':app:assembleDebugAndroidTest')
 DEVICE_TASKS = (':app:connectedDebugAndroidTest',)
 """Instrumented tests on the connected device or emulator, including Advanced Protection."""
 
+REQUIRE_ADVANCED_PROTECTION = (
+    '-Pandroid.testInstrumentationRunnerArguments.requireAdvancedProtection=true'
+)
+"""Makes the Advanced Protection test fail instead of skipping when the mode cannot turn on."""
+
 CI_ENVIRONMENT = (
     '-Pbotge.apiBaseUrl=https://botge.invalid/app/v1',
     '-Pbotge.discordApplicationId=123456789012345678',
@@ -68,9 +73,18 @@ def ci_command() -> None:
     gradle(*CI_ENVIRONMENT, *STATIC_TASKS, *TEST_TASKS, *BUILD_TASKS)
 
 
-def device_command() -> None:
+def device_command(
+    *,
+    require_advanced_protection: Annotated[
+        bool,
+        cyclopts.Parameter(
+            help='Fail instead of skipping when Advanced Protection cannot turn on.'
+        ),
+    ] = False,
+) -> None:
     """Run instrumented tests, including Advanced Protection, on a connected emulator."""
-    gradle(*CI_ENVIRONMENT, *DEVICE_TASKS)
+    required = (REQUIRE_ADVANCED_PROTECTION,) if require_advanced_protection else ()
+    gradle(*CI_ENVIRONMENT, *required, *DEVICE_TASKS)
 
 
 def screenshots_command(

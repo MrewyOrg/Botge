@@ -2,6 +2,7 @@ package io.github.mrewyorg.botge
 
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -54,26 +55,53 @@ class DeviceTest {
 
     /**
      * Turns Advanced Protection on through the shell, as a user would in Settings, and checks
-     * that the app sees it and still offers login. Skipped where the device lacks the mode.
+     * that the app sees it and still offers login.
+     *
+     * Skipped where the device lacks the mode, unless the `requireAdvancedProtection`
+     * instrumentation argument is `true`, as in CI, where a skip fails instead.
      */
     @Test
     fun followsAdvancedProtection() {
-        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA)
-        shell("cmd advanced_protection set-protection-enabled true")
+        require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            "Advanced Protection needs Android 16; this device runs API ${Build.VERSION.SDK_INT}."
+        }
+        val enabling = shell("cmd advanced_protection set-protection-enabled true")
         try {
-            assumeTrue(shell("cmd advanced_protection is-protection-enabled").contains("true"))
+            val status = shell("cmd advanced_protection is-protection-enabled")
+            require(status.contains("true")) {
+                "Advanced Protection did not turn on: '${enabling.trim()}', status '${status.trim()}'."
+            }
             assertTrue(SystemAdvancedProtection(application).isEnabled.value)
             // The app's own status follows through the system callback.
             compose.waitUntil(TIMEOUT_MILLIS) {
                 application.container.advancedProtection.isEnabled.value
+            }
+            require(!isRequired || hasNode("login.discord")) {
+                "CI builds with placeholder values, so the login screen must show."
             }
             if (hasNode("login.discord")) {
                 compose.waitUntil(TIMEOUT_MILLIS) { hasNode("login.advancedProtection") }
                 compose.onNodeWithTag("login.advancedProtection").performScrollTo()
                 compose.onNodeWithTag("login.discord").assertIsEnabled()
             }
+            // Info messages are loggable by default; CI reads this line from logcat.
+            if (Log.isLoggable(LOG_TAG, Log.INFO)) {
+                Log.i(LOG_TAG, "$RAN_MESSAGE; login screen checked: ${hasNode("login.discord")}")
+            }
         } finally {
             shell("cmd advanced_protection set-protection-enabled false")
+        }
+    }
+
+    /** Fails when CI requires the check, and skips the test otherwise. */
+    private fun require(
+        condition: Boolean,
+        message: () -> String,
+    ) {
+        if (isRequired) {
+            assertTrue(condition, message())
+        } else {
+            assumeTrue(message(), condition)
         }
     }
 
@@ -90,5 +118,18 @@ class DeviceTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 10_000L
+
+        /** Logcat tag CI searches for the confirmation line. */
+        const val LOG_TAG = "BotgeDeviceTest"
+
+        /** Logged once the Advanced Protection checks passed with the mode on. */
+        const val RAN_MESSAGE = "Advanced Protection test ran with the mode on"
+
+        /** Whether CI asked for the Advanced Protection test to fail instead of skipping. */
+        val isRequired: Boolean
+            get() {
+                val arguments = InstrumentationRegistry.getArguments()
+                return arguments.getString("requireAdvancedProtection") == "true"
+            }
     }
 }
