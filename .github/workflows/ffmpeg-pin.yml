@@ -1,0 +1,161 @@
+name: FFmpeg pin watch
+
+# Alpine edge keeps only its newest build, so the Dockerfile's `ffmpeg@edge` pin breaks the image
+# build as soon as edge moves on. Compare the pin weekly, smoke-test the new edge build, and keep
+# one tracking issue open while they differ.
+
+on:
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ffmpeg-pin-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Compare FFmpeg pin with Alpine edge
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Dockerfile
+          sparse-checkout-cone-mode: false
+
+      - name: Read pinned and edge versions
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          pinned=$(sed -n 's/^ARG FFMPEG_VERSION=\(.*\)$/\1/p' Dockerfile)
+          test -n "$pinned"
+          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
+
+          # Read the ffmpeg record from each edge index the Dockerfile tags with @edge.
+          lookup() {
+            local arch=$1 repo version
+            for repo in main community; do
+              curl -fsSL --retry 3 \
+                "https://dl-cdn.alpinelinux.org/alpine/edge/$repo/$arch/APKINDEX.tar.gz" \
+                | tar -xzOf - APKINDEX > "$RUNNER_TEMP/APKINDEX"
+              version=$(awk 'BEGIN { RS = ""; FS = "\n" }
+                { found = 0; v = ""
+                  for (i = 1; i <= NF; i++) {
+                    if ($i == "P:ffmpeg") found = 1
+                    if (substr($i, 1, 2) == "V:") v = substr($i, 3)
+                  }
+                  if (found) { print v; exit } }' "$RUNNER_TEMP/APKINDEX")
+              if [ -n "$version" ]; then
+                printf '%s' "$version"
+                return
+              fi
+            done
+            echo "ffmpeg is missing from Alpine edge ($arch)." >&2
+            return 1
+          }
+
+          amd64=$(lookup x86_64)
+          arm64=$(lookup aarch64)
+          echo "amd64=$amd64" >> "$GITHUB_OUTPUT"
+          echo "arm64=$arm64" >> "$GITHUB_OUTPUT"
+          if [ "$pinned" = "$amd64" ] && [ "$pinned" = "$arm64" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "| Source | FFmpeg |"
+            echo "| --- | --- |"
+            echo "| Dockerfile pin | \`$pinned\` |"
+            echo "| Alpine edge x86_64 | \`$amd64\` |"
+            echo "| Alpine edge aarch64 | \`$arm64\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Mirrors the Dockerfile's animated WebP smoke check against the candidate edge build.
+      - name: Smoke-test the edge build
+        id: smoke
+        if: steps.versions.outputs.current == 'false'
+        continue-on-error: true
+        env:
+          CANDIDATE: ${{ steps.versions.outputs.amd64 }}
+        run: |
+          docker run --rm -e CANDIDATE alpine:edge sh -euc '
+            apk add --no-cache "ffmpeg=$CANDIDATE"
+            webp=/tmp/botge-smoke.webp
+            ffmpeg -nostdin -v error -f lavfi -i "testsrc2=size=32x32:rate=10" \
+              -frames:v 3 -c:v libwebp_anim "$webp"
+            ffmpeg -nostdin -v error -xerror -f webp_anim -i "$webp" -f null -
+            packets=$(ffprobe -v error -f webp_anim -count_packets \
+              -show_entries stream=nb_read_packets -of csv=p=0 "$webp")
+            test "$packets" -gt 1
+          '
+
+      - name: Open, update, or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PINNED: ${{ steps.versions.outputs.pinned }}
+          AMD64: ${{ steps.versions.outputs.amd64 }}
+          ARM64: ${{ steps.versions.outputs.arm64 }}
+          CURRENT: ${{ steps.versions.outputs.current }}
+          SMOKE: ${{ steps.smoke.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          marker='<!-- ffmpeg-pin-watch -->'
+          existing=$(gh api "repos/$REPO/issues?state=open&labels=docker&per_page=100" \
+            --jq "[.[] | select(.pull_request == null and ((.body // \"\") | contains(\"$marker\")))][0].number // empty")
+
+          if [ "$CURRENT" = true ]; then
+            if [ -n "$existing" ]; then
+              gh api "repos/$REPO/issues/$existing/comments" \
+                -f body="The Dockerfile pin \`$PINNED\` matches Alpine edge again. Closing. ($RUN_URL)"
+              gh api -X PATCH "repos/$REPO/issues/$existing" -f state=closed -f state_reason=completed
+            fi
+            exit 0
+          fi
+
+          if [ "$SMOKE" = success ]; then
+            smoke="passed on x86_64 for \`$AMD64\`"
+          else
+            smoke="**failed** on x86_64 for \`$AMD64\`; check the run log before moving the pin"
+          fi
+          title="Update the Alpine edge FFmpeg pin to $AMD64"
+          body=$(cat <<EOF
+          $marker
+          The Dockerfile pins \`ffmpeg@edge=$PINNED\`, but Alpine edge now ships a newer build. Edge
+          keeps only its newest build, so image builds fail until \`ARG FFMPEG_VERSION\` moves.
+
+          | Source | FFmpeg |
+          | --- | --- |
+          | Dockerfile pin | \`$PINNED\` |
+          | Alpine edge x86_64 | \`$AMD64\` |
+          | Alpine edge aarch64 | \`$ARM64\` |
+
+          Animated WebP smoke check: $smoke.
+
+          Update \`ARG FFMPEG_VERSION\` in \`Dockerfile\`, then let the image build rerun its own
+          smoke check on both platforms. Last checked: $RUN_URL
+          EOF
+          )
+
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$existing" -f title="$title" -f body="$body" > /dev/null
+            echo "Updated issue #$existing." >> "$GITHUB_STEP_SUMMARY"
+          else
+            number=$(gh api "repos/$REPO/issues" -f title="$title" -f body="$body" \
+              -f 'labels[]=docker' -f 'labels[]=dependencies' --jq .number)
+            echo "Opened issue #$number." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          # Fail the run as well, so the schedule's owner gets a notification.
+          exit 1

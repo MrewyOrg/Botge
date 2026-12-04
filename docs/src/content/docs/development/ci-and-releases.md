@@ -28,6 +28,7 @@ flowchart LR
 | `docs.yml`                | `main` pushes, docs PRs   | Builds Starlight, TypeDoc, rustdoc  |
 | `codeql.yml`              | `main` PRs/pushes, weekly | Actions, Go, Python, Rust, TS       |
 | `dependency-security.yml` | PRs, weekly, dispatch     | Review + npm/Cargo/pip audits       |
+| `ffmpeg-pin.yml`          | Weekly, dispatch          | Opens an issue on stale FFmpeg pin  |
 | `warm-caches.yml`         | `main` manifests, weekly  | Pre-warms GitHub Actions caches     |
 | `cleanup-caches.yml`      | PR closed                 | Prunes `refs/pull/<n>/merge` caches |
 | `auto-assign.yml`         | Issues / PRs              | Auto-assigns issues and PRs         |
