@@ -48,10 +48,20 @@ fun EmoteTile(
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val clickLabel =
+        stringResource(
+            when (selection) {
+                null -> R.string.emotes_preview_action
+                true -> R.string.emotes_deselect_action
+                false -> R.string.emotes_select_action
+            },
+        )
     val clicks =
         Modifier.combinedClickable(
             enabled = isEnabled,
+            onClickLabel = clickLabel,
             onClick = onClick,
+            onLongClickLabel = stringResource(R.string.emotes_select),
             onLongClick = onLongClick,
         )
     Box(
@@ -69,7 +79,7 @@ fun EmoteTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Metrics.tightSpacing),
         ) {
-            EmoteImage(emote, Modifier.size(Metrics.emoteTileSize))
+            EmoteImage(emote, Modifier.size(Metrics.emoteTileSize), isDecorative = true)
             Text(
                 text = emote.name,
                 style = MaterialTheme.typography.labelMedium,
@@ -93,7 +103,8 @@ private fun TileBadge(
         selection == true -> {
             Icon(
                 painter = painterResource(R.drawable.ic_check_circle),
-                contentDescription = stringResource(R.string.servers_selected),
+                // The tile's selected state already says this.
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = modifier,
             )
@@ -102,7 +113,7 @@ private fun TileBadge(
         selection == false -> {
             Icon(
                 painter = painterResource(R.drawable.ic_circle),
-                contentDescription = stringResource(R.string.emotes_not_selected),
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline,
                 modifier = modifier,
             )
