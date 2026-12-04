@@ -17,12 +17,12 @@ the services named below, and only to do what you ask.
 
 ## Signing in
 
-The app opens Discord's login page in a Custom Tab of your browser, which keeps your Discord
-password out of the app, and requests only the `identify` scope. It exchanges the login code with
-Discord itself using PKCE and keeps the resulting access and refresh tokens on that device,
-encrypted with a key held in the Android Keystore. They stay on that device: the app excludes them
-from Android backups and device transfers. Logging out revokes the access token when Discord is
-reachable and deletes both.
+The app opens Discord's login page in an Auth Tab of your browser, or a Custom Tab where the browser
+lacks Auth Tabs, which keeps your Discord password out of the app, and requests only the `identify`
+scope. It exchanges the login code with Discord itself using PKCE and keeps the resulting access and
+refresh tokens on that device, encrypted with a key held in the Android Keystore. They stay on that
+device: the app excludes them from Android backups and device transfers. Logging out revokes the
+access token when Discord is reachable and deletes both.
 
 ## Data sent to the Botge server
 
@@ -60,7 +60,7 @@ in Android backups or device transfers.
 - **Discord** handles sign-in, token renewal and logout, and serves server icons.
 - **7TV** serves emote images, and optional 7TV discovery sends your searches and filters directly
   from the device to 7TV.
-- **Your browser** shows Discord's login page in a Custom Tab, under its own policy.
+- **Your browser** shows Discord's login page in an Auth Tab or Custom Tab, under its own policy.
 - **Android** reports whether Advanced Protection is on; the app adapts to it on the device and
   sends that nowhere.
 

@@ -31,10 +31,13 @@
         android:theme="@style/Theme.Botge"
         tools:targetApi="37">
 
+        <!-- singleTask keeps one copy for the browser's login redirect; the empty affinity keeps
+             other apps' activities out of its task. -->
         <activity
             android:name=".app.MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

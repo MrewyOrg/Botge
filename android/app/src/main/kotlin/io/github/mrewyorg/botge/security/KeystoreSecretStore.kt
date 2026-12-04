@@ -75,7 +75,12 @@ class KeystoreSecretStore(
     }
 
     override fun delete(key: String) {
-        fileFor(key).delete()
+        val file = fileFor(key)
+        file.delete()
+        // AtomicFile reports nothing, and a file left behind would sign the user in again.
+        if (file.baseFile.exists()) {
+            throw SecretStoreException("The secret file could not be deleted.")
+        }
     }
 
     private fun fileFor(key: String): AtomicFile {

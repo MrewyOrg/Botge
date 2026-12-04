@@ -2,6 +2,7 @@ package io.github.mrewyorg.botge.core.api
 
 import io.github.mrewyorg.botge.core.auth.AuthSession
 import io.github.mrewyorg.botge.core.auth.LoginFailure
+import io.github.mrewyorg.botge.core.auth.SecretStoreException
 import io.github.mrewyorg.botge.core.auth.SignedOutException
 import io.github.mrewyorg.botge.core.net.HttpRequest
 import io.github.mrewyorg.botge.core.net.HttpStatus
@@ -102,6 +103,9 @@ public class BotgeApi(
         } catch (_: SignedOutException) {
             throw ApiError.SignedOut
         } catch (_: LoginFailure) {
+            throw ApiError.Network
+        } catch (_: SecretStoreException) {
+            // The renewed token is kept in memory, so retrying the request can succeed.
             throw ApiError.Network
         }
 

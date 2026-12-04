@@ -49,6 +49,17 @@ class DiscordOAuthTest {
         assertFailsWith<LoginFailure.MalformedResponse> {
             oauth.authorizationCode("::not a uri", "s")
         }
+        listOf(
+            "discord-123456789012345678://evil/authorize/callback?code=a&state=s",
+            "discord-123456789012345678:/other?code=a&state=s",
+            "discord-123456789012345678:/authorize/callback/x?code=a&state=s",
+            "discord-123456789012345678:/authorize/callback?code=a&state=s#f",
+            "discord-123456789012345678:authorize/callback?code=a&state=s",
+        ).forEach { uri ->
+            assertFailsWith<LoginFailure.MalformedResponse>(uri) {
+                oauth.authorizationCode(uri, "s")
+            }
+        }
         assertFailsWith<LoginFailure.MalformedResponse> {
             oauth.authorizationCode(callback("state=s"), "s")
         }
@@ -69,6 +80,18 @@ class DiscordOAuthTest {
                 oauth.authorizationCode(callback("error=access_denied&state=s"), "s")
             }
         assertEquals("access_denied", denied.reason)
+    }
+
+    @Test
+    fun recognizesTheAnswerToThisLogin() {
+        assertTrue(oauth.answers(callback("code=a&state=s"), "s"))
+        assertTrue(oauth.answers(callback("error=access_denied&state=s"), "s"))
+        assertFalse(oauth.answers(callback("code=a&state=other"), "s"))
+        assertFalse(oauth.answers(callback("code=a"), "s"))
+        assertFalse(oauth.answers(callback("code=%zz&state=s"), "s"))
+        assertFalse(oauth.answers("discord-123456789012345678:/other?state=s", "s"))
+        assertFalse(oauth.answers("discord-1:/authorize/callback?state=s", "s"))
+        assertFalse(oauth.answers("::not a uri", "s"))
     }
 
     @Test
@@ -127,7 +150,15 @@ class DiscordOAuthTest {
             body: String,
         ) = DiscordOAuth.tokens(HttpResponse(status, body.toByteArray()), now)
 
-        assertFailsWith<LoginFailure.Rejected> { decode(400, "") }
+        val invalidGrant = """{"error":"invalid_grant","error_description":"Invalid token"}"""
+        assertFailsWith<LoginFailure.Rejected> { decode(400, invalidGrant) }
+        assertFailsWith<LoginFailure.Rejected> { decode(401, invalidGrant) }
+        // Only invalid_grant means the grant is gone; everything else may pass.
+        assertFailsWith<LoginFailure.Network> { decode(429, """{"message":"rate limited"}""") }
+        assertFailsWith<LoginFailure.Network> { decode(403, invalidGrant) }
+        assertFailsWith<LoginFailure.Network> { decode(400, """{"error":"invalid_request"}""") }
+        assertFailsWith<LoginFailure.Network> { decode(400, "") }
+        assertFailsWith<LoginFailure.Network> { decode(400, """{"error":1}""") }
         assertFailsWith<LoginFailure.Network> { decode(502, "") }
         assertFailsWith<LoginFailure.MalformedResponse> { decode(200, "nope") }
         assertFailsWith<LoginFailure.MalformedResponse> { decode(200, """{"access_token":1}""") }

@@ -123,11 +123,65 @@ class LoginViewModelTest {
         val url = model.start()
 
         model.browserFinished(AuthTabIntent.RESULT_CANCELED, null)
-        assertEquals(LoginError.Discord(LoginFailure.Cancelled), model.uiState.value.error)
+        assertEquals(LoginUiState(), model.uiState.value, "a cancel is silent, as on iPhone")
         callbacks.deliver(redirectFor(url))
 
         assertNull(model.uiState.value.error)
         assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun foreignRedirectsKeepThePendingLogin() {
+        val model = viewModel()
+        transport.respond(200, TOKENS_JSON)
+        val url = model.start()
+        val state = url.toUri().getQueryParameter("state")
+
+        // Any app can open the redirect URI; these must neither fail nor end the login.
+        callbacks.deliver("discord-$APPLICATION_ID:/authorize/callback?code=x&state=forged")
+        callbacks.deliver("discord-$APPLICATION_ID:/other?code=x&state=$state")
+        callbacks.deliver("discord-$APPLICATION_ID:/authorize/callback?error=access_denied")
+
+        assertEquals(LoginUiState(isSigningIn = true), model.uiState.value)
+        assertTrue(transport.requests.isEmpty())
+        callbacks.deliver(redirectFor(url))
+        assertTrue(
+            "code=abc" in
+                transport.requests
+                    .single()
+                    .body!!
+                    .decodeToString(),
+        )
+        assertNull(model.uiState.value.error)
+    }
+
+    @Test
+    fun answerToThisLoginEndsIt() {
+        val model = viewModel()
+        val url = model.start()
+        val state = url.toUri().getQueryParameter("state")
+
+        callbacks.deliver(
+            "discord-$APPLICATION_ID:/authorize/callback?error=access_denied&state=$state",
+        )
+
+        val denied = LoginError.Discord(LoginFailure.Denied("access_denied"))
+        assertEquals(denied, model.uiState.value.error)
+        callbacks.deliver(redirectFor(url))
+        assertTrue(transport.requests.isEmpty(), "the login is over")
+    }
+
+    @Test
+    fun mismatchedAuthTabResultFails() {
+        val model = viewModel()
+        model.start()
+
+        val forged = "discord-$APPLICATION_ID:/authorize/callback?code=x&state=forged"
+        model.browserFinished(AuthTabIntent.RESULT_OK, forged)
+
+        assertEquals(LoginError.Discord(LoginFailure.StateMismatch), model.uiState.value.error)
+        assertFalse(model.uiState.value.isSigningIn)
+        assertTrue(transport.requests.isEmpty())
     }
 
     @Test

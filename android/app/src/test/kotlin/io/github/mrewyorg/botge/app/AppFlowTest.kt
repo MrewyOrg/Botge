@@ -123,7 +123,7 @@ class AppFlowTest {
     }
 
     @Test
-    fun cancelledLoginExplainsAndCanRestart() {
+    fun cancelledLoginIsSilentAndCanRestart() {
         val scenario = launch(TestContainer())
         val (authTab, _) = startLogin(scenario)
 
@@ -131,22 +131,26 @@ class AppFlowTest {
             shadowOf(activity).receiveResult(authTab, Activity.RESULT_CANCELED, null)
         }
 
-        compose.onNodeWithText("Login was cancelled.").assertIsDisplayed()
+        compose.onNodeWithText("Login was cancelled.").assertDoesNotExist()
         compose.onNodeWithTag("login.discord").assertIsEnabled()
     }
 
     @Test
-    fun forgedRedirectIsRejected() {
+    fun forgedRedirectIsIgnored() {
         val container = TestContainer()
+        container.transport.respond(200, TOKENS_JSON)
+        container.transport.respond(200, GUILDS_JSON)
         val scenario = launch(container)
-        startLogin(scenario)
+        val (_, state) = startLogin(scenario)
 
         scenario.onActivity { deliver(it, redirect("forged")) }
 
         compose
             .onNodeWithText("Discord’s answer could not be verified. Try logging in again.")
-            .assertIsDisplayed()
+            .assertDoesNotExist()
         assertTrue(container.transport.requests.isEmpty())
+        scenario.onActivity { deliver(it, redirect(state)) }
+        compose.waitUntil { container.session.isSignedIn.value }
     }
 
     @Test
