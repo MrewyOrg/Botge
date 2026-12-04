@@ -70,7 +70,12 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware") }
+            all {
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                // Robolectric keeps each SDK sandbox and screenshot bitmaps in memory; Gradle's
+                // 512 MB default runs out once every screen is rendered on four devices.
+                it.maxHeapSize = "2g"
+            }
         }
     }
 

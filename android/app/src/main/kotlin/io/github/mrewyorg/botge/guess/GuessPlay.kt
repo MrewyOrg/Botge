@@ -191,7 +191,13 @@ private fun LazyListScope.scores(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
-            trailingContent = { Text(score.score.toString(), fontWeight = FontWeight.SemiBold) },
+            trailingContent = {
+                Text(
+                    score.score.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
             modifier = readable.testTag("guess.score.${score.id}"),
         ) {
             Text(playerName(score.id, player), fontWeight = weight)

@@ -3,12 +3,14 @@ package io.github.mrewyorg.botge.guess
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledIconButton
@@ -83,44 +85,72 @@ fun GuessInputBar(
     val shake = rememberShake(state.wrongGuesses) { if (autoFocuses) focus.requestFocus() }
     val canSend = state.isGuessing && state.guess.isNotBlank()
     Surface(tonalElevation = 3.dp, modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Metrics.tightSpacing),
-            modifier =
-                Modifier
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(horizontal = Metrics.spacing, vertical = Metrics.tightSpacing)
-                    .offset { IntOffset(shake.value.roundToInt(), 0) },
-        ) {
-            OutlinedTextField(
-                value = state.guess,
-                onValueChange = onGuessChange,
-                placeholder = { Text(stringResource(R.string.guess_field)) },
-                singleLine = true,
-                keyboardOptions =
-                    KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Send,
-                    ),
-                // Sending keeps the keyboard up for the next guess.
-                keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-                modifier = Modifier.weight(1f).focusRequester(focus).testTag("guess.field"),
-            )
-            FilledIconButton(
-                onClick = onSubmit,
-                enabled = canSend,
-                modifier = Modifier.testTag("guess.send"),
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_send),
-                    contentDescription = stringResource(R.string.guess_send),
-                )
-            }
+        Box(contentAlignment = Alignment.Center) {
+            GuessRow(state, canSend, shake, focus, onGuessChange, onSubmit)
         }
     }
 }
+
+/**
+ * The field and Send button, a readable width on tablets.
+ *
+ * @param state What the Guess tab shows.
+ * @param canSend Whether Send is enabled.
+ * @param shake The shake offset in pixels.
+ * @param focus Focuses the field.
+ * @param onGuessChange Updates the typed guess.
+ * @param onSubmit Sends the typed guess.
+ */
+@Composable
+private fun GuessRow(
+    state: GuessUiState,
+    canSend: Boolean,
+    shake: Animatable<Float, *>,
+    focus: FocusRequester,
+    onGuessChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Metrics.tightSpacing),
+        modifier =
+            readable
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = Metrics.spacing, vertical = Metrics.tightSpacing)
+                .offset { IntOffset(shake.value.roundToInt(), 0) },
+    ) {
+        OutlinedTextField(
+            value = state.guess,
+            onValueChange = onGuessChange,
+            placeholder = { Text(stringResource(R.string.guess_field)) },
+            singleLine = true,
+            keyboardOptions =
+                KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Send,
+                ),
+            // Sending keeps the keyboard up for the next guess.
+            keyboardActions = KeyboardActions(onSend = { onSubmit() }),
+            modifier = Modifier.weight(1f).focusRequester(focus).testTag("guess.field"),
+        )
+        FilledIconButton(
+            onClick = onSubmit,
+            enabled = canSend,
+            modifier = Modifier.testTag("guess.send"),
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_send),
+                contentDescription = stringResource(R.string.guess_send),
+            )
+        }
+    }
+}
+
+/** Keeps the field a readable width on tablets. */
+private val readable = Modifier.widthIn(max = Metrics.readableWidth)
 
 /**
  * Shakes the field and plays a haptic each time a guess is wrong.

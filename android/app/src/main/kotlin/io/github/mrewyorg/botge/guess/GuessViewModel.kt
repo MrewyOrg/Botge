@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** The Activity's reconnect waits, in milliseconds. */
+private val RECONNECT_DELAYS = listOf(1_000L, 2_000L, 4_000L)
+
 /**
  * One server's Guess room: the connection, the room state and the guess.
  *
@@ -183,10 +186,5 @@ class GuessViewModel(
                 connection = null
             }
         }
-    }
-
-    private companion object {
-        /** The Activity's reconnect waits, in milliseconds. */
-        val RECONNECT_DELAYS = listOf(1_000L, 2_000L, 4_000L)
     }
 }

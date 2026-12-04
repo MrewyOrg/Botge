@@ -86,7 +86,11 @@ fun SwitchRow(
                 enabled = isEnabled,
             )
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        colors =
+            ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                selectedContainerColor = Color.Transparent,
+            ),
         modifier = modifier,
     ) {
         Text(title)
