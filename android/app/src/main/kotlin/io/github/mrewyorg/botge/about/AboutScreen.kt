@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import io.github.mrewyorg.botge.R
 import io.github.mrewyorg.botge.ui.Metrics
 
@@ -138,6 +140,9 @@ private fun SectionTitle(
         text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(horizontal = Metrics.spacing, vertical = Metrics.tightSpacing),
+        modifier =
+            modifier
+                .padding(horizontal = Metrics.spacing, vertical = Metrics.tightSpacing)
+                .semantics { heading() },
     )
 }

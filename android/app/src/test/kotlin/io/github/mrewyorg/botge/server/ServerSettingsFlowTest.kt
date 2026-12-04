@@ -1,16 +1,25 @@
 package io.github.mrewyorg.botge.server
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -138,9 +147,34 @@ class ServerSettingsFlowTest {
         launch()
         waitForForm()
 
+        compose.onNodeWithText("Voice").assert(isHeading())
         compose.onNodeWithTag("server.voice.status").performTextReplacement("x".repeat(129))
 
-        compose.onNodeWithText("128", substring = true).assertIsDisplayed()
+        val error = "The status can’t be longer than 128 bytes."
+        // The error belongs to the field, so it is read with it, and it is announced.
+        compose.onNodeWithTag("server.voice.status").assert(hasText(error))
+        compose
+            .onNodeWithText(error, useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        compose.onNodeWithText("Botge applies voice changes shortly after you save.").assertExists()
+        compose.onNodeWithTag("server.save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun rejectsAMalformedSevenTvSet() {
+        container.transport.routeSettings()
+        launch()
+        waitForForm()
+
+        compose
+            .onNodeWithTag("server.sources.sevenTv")
+            .performScrollTo()
+            .performTextReplacement("abc")
+
+        compose
+            .onNodeWithTag("server.sources.sevenTv")
+            .assert(hasText("A 7TV set ID has 24 or 26 letters and digits."))
+        compose.onNodeWithText("Emote sources").assert(isHeading())
         compose.onNodeWithTag("server.save").assertIsNotEnabled()
     }
 
@@ -155,7 +189,14 @@ class ServerSettingsFlowTest {
             compose.onAllNodes(hasTestTag("server.voice.channel")).fetchSemanticsNodes().isEmpty(),
         )
         compose.onNodeWithTag("server.border.enabled").performClick()
-        compose.onNodeWithTag("server.border.swatch.FFFFFF").assertIsDisplayed()
+        compose
+            .onNodeWithTag("server.border.swatch.FFFFFF")
+            .assertIsDisplayed()
+            .assertWidthIsAtLeast(MIN_TOUCH)
+            .assertHeightIsAtLeast(MIN_TOUCH)
+            .assertContentDescriptionEquals("White")
+        compose.onNodeWithTag("server.border.swatch.F44336").performClick().assertIsSelected()
+        compose.onNodeWithTag("server.border.hex").assert(hasText("F44336"))
         compose.onNodeWithTag("server.save").assertIsEnabled()
     }
 
@@ -173,6 +214,8 @@ class ServerSettingsFlowTest {
     }
 
     private companion object {
+        val MIN_TOUCH = 48.dp
+
         const val SNACKBAR_TIMEOUT = 20_000L
     }
 }

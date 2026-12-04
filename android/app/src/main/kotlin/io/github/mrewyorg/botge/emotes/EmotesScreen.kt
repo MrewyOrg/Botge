@@ -1,5 +1,6 @@
 package io.github.mrewyorg.botge.emotes
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.mrewyorg.botge.R
 import io.github.mrewyorg.botge.core.api.CatalogEmote
@@ -82,6 +84,8 @@ fun EmotesScreen(
             actions.onMessageShown()
         }
     }
+    // System back leaves selection mode, as the close button does.
+    BackHandler(enabled = state.isSelecting, onBack = actions.onStopSelecting)
     Scaffold(
         modifier = modifier,
         topBar = { EmotesTopBar(guild, state, actions) },
@@ -353,17 +357,26 @@ private fun FilterIcon(
     activeCount: Int,
     modifier: Modifier = Modifier,
 ) {
+    val description =
+        if (activeCount > 0) {
+            pluralStringResource(R.plurals.emotes_filters_active, activeCount, activeCount)
+        } else {
+            stringResource(R.string.emotes_filters)
+        }
     BadgedBox(
         badge = {
             if (activeCount > 0) {
-                Badge { Text(activeCount.toString()) }
+                // The icon's description already says how many filters are on.
+                Badge(modifier = Modifier.clearAndSetSemantics {}) {
+                    Text(activeCount.toString())
+                }
             }
         },
         modifier = modifier,
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_tune),
-            contentDescription = stringResource(R.string.emotes_filters),
+            contentDescription = description,
         )
     }
 }

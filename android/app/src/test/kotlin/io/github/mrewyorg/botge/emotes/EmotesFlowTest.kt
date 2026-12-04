@@ -1,16 +1,26 @@
 package io.github.mrewyorg.botge.emotes
 
 import android.content.ClipboardManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -32,6 +42,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The emotes screens on Robolectric: catalog, rankings, preview, changes and history. */
@@ -111,6 +122,38 @@ class EmotesFlowTest {
         compose.onNodeWithText("1 selected").assertIsDisplayed()
         compose.onNodeWithTag("emotes.cancelSelection").performClick()
         compose.onNodeWithTag("emotes.menu").assertIsDisplayed()
+    }
+
+    @Test
+    fun systemBackLeavesSelectionMode() {
+        launch()
+
+        compose.onNodeWithTag("emote.PepeDance").performTouchInput { longClick() }
+        compose.onNodeWithText("1 selected").assertIsDisplayed()
+        Espresso.pressBack()
+
+        compose.onNodeWithTag("emotes.menu").assertIsDisplayed()
+        compose.onNodeWithText("1 selected").assertDoesNotExist()
+    }
+
+    @Test
+    fun tilesReadTheirNameOnceWithTheirActions() {
+        launch()
+
+        val tile = compose.onNodeWithTag("emote.KEKW").fetchSemanticsNode().config
+        assertEquals(listOf("KEKW", "Added"), tile[SemanticsProperties.Text].map { it.text })
+        assertFalse(SemanticsProperties.ContentDescription in tile)
+        assertEquals("Preview", tile[SemanticsActions.OnClick].label)
+        assertEquals("Select emotes", tile[SemanticsActions.OnLongClick].label)
+
+        compose.onNodeWithTag("emote.KEKW").performTouchInput { longClick() }
+        val picked = compose.onNodeWithTag("emote.KEKW").fetchSemanticsNode().config
+        assertEquals(listOf("KEKW"), picked[SemanticsProperties.Text].map { it.text })
+        assertTrue(picked[SemanticsProperties.Selected])
+        assertFalse(SemanticsProperties.ContentDescription in picked)
+        assertEquals("Deselect", picked[SemanticsActions.OnClick].label)
+        val other = compose.onNodeWithTag("emote.PepeDance").fetchSemanticsNode().config
+        assertEquals("Select", other[SemanticsActions.OnClick].label)
     }
 
     @Test
@@ -219,6 +262,27 @@ class EmotesFlowTest {
         compose.onNodeWithTag("filters.motion.Static").performClick()
         Espresso.pressBack()
         compose.onNodeWithText("No emotes match your search and filters.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Filters, 1 active").assertIsDisplayed()
+    }
+
+    @Test
+    fun filterSheetHasHeadingsAndALabelledSwitch() {
+        launch()
+
+        compose.onNodeWithTag("emotes.filters").performClick()
+        compose.onNodeWithText("Motion").assert(isHeading())
+        compose.onNodeWithText("Overlay").assert(isHeading())
+        compose
+            .onNodeWithTag("filters.added")
+            .assert(hasText("Only emotes the server added"))
+            .assertHeightIsAtLeast(48.dp)
+            .assertIsOff()
+            .performClick()
+            .assertIsOn()
+        Espresso.pressBack()
+
+        compose.onNodeWithTag("emote.Clap").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Filters, 1 active").assertIsDisplayed()
     }
 
     @Test
@@ -230,9 +294,9 @@ class EmotesFlowTest {
 
         compose.onNodeWithTag("emotes.menu").performClick()
         compose.onNodeWithTag("emotes.history").performClick()
-        compose.onNodeWithText("Current revision #5").assertIsDisplayed()
+        compose.onNodeWithText("Current revision #5").assert(isHeading())
         compose.onNodeWithTag("history.revision.4").performClick()
-        compose.onNodeWithText("Restore revision #4").assertIsDisplayed()
+        compose.onNodeWithText("Restore revision #4").assert(isHeading())
         compose.onNodeWithTag("history.restore").performClick()
         compose.onNodeWithTag("history.confirm").performClick()
 

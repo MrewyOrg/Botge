@@ -48,6 +48,10 @@
     <string name="emotes_search">Search emotes</string>
     <string name="emotes_clear_search">Clear search</string>
     <string name="emotes_filters">Filters</string>
+    <plurals name="emotes_filters_active">
+        <item quantity="one">Filters, %d active</item>
+        <item quantity="other">Filters, %d active</item>
+    </plurals>
     <string name="emotes_select">Select emotes</string>
     <string name="emotes_choose_server_title">Choose a server</string>
     <string name="emotes_choose_server_detail">Pick a server to see its emotes.</string>
@@ -59,7 +63,9 @@
     <string name="emotes_empty_filtered">No emotes match your search and filters.</string>
     <string name="emotes_end">You’ve reached the end.</string>
     <string name="emotes_added_badge">Added</string>
-    <string name="emotes_not_selected">Not selected</string>
+    <string name="emotes_preview_action">Preview</string>
+    <string name="emotes_select_action">Select</string>
+    <string name="emotes_deselect_action">Deselect</string>
     <plurals name="emotes_selection_title">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
@@ -193,7 +199,16 @@
     <string name="server_border_color">Color (hex)</string>
     <string name="server_border_detail">Botge draws this border around emotes it posts for you, in every server.</string>
     <string name="server_border_invalid">Enter six hexadecimal digits, such as FF8800.</string>
-    <string name="server_border_swatch">Color %1$s</string>
+    <string name="server_border_white">White</string>
+    <string name="server_border_red">Red</string>
+    <string name="server_border_orange">Orange</string>
+    <string name="server_border_yellow">Yellow</string>
+    <string name="server_border_green">Green</string>
+    <string name="server_border_teal">Teal</string>
+    <string name="server_border_blue">Blue</string>
+    <string name="server_border_purple">Purple</string>
+    <string name="server_border_pink">Pink</string>
+    <string name="server_border_black">Black</string>
 
     <!-- Guess -->
     <string name="guess_create">Create a room</string>

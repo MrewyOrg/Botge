@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import io.github.mrewyorg.botge.R
 import io.github.mrewyorg.botge.core.api.CatalogRestorePreview
 import io.github.mrewyorg.botge.core.api.CatalogRevision
@@ -161,7 +163,7 @@ private fun HistoryContent(
                 text = stringResource(R.string.history_current, history.currentRevision),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(Metrics.spacing),
+                modifier = Modifier.padding(Metrics.spacing).semantics { heading() },
             )
         }
         if (history.revisions.isEmpty()) {
@@ -267,13 +269,15 @@ private fun PreviewCard(
 ) {
     var isConfirming by rememberSaveable { mutableStateOf(false) }
     Card(modifier = modifier.fillMaxWidth().padding(Metrics.spacing).testTag("history.preview")) {
+        // Full width, so the restore button lines up with the card's end on wide screens too.
         Column(
-            modifier = Modifier.padding(Metrics.spacing),
+            modifier = Modifier.fillMaxWidth().padding(Metrics.spacing),
             verticalArrangement = Arrangement.spacedBy(Metrics.tightSpacing),
         ) {
             Text(
                 text = stringResource(R.string.history_preview_title, preview.targetRevision),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
             )
             Changes(stringResource(R.string.add), preview.added.joinToString(", "))
             Changes(

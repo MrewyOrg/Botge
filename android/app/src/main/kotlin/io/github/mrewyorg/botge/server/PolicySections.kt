@@ -36,11 +36,7 @@ fun EmoteSourcesSection(
     val isValid = policy.isSevenTvSetValid
     SettingsSection(
         title = stringResource(R.string.server_sources),
-        footer =
-            stringResource(
-                if (isValid) R.string.server_sources_detail else R.string.server_set_invalid,
-            ),
-        isFooterError = !isValid,
+        footer = stringResource(R.string.server_sources_detail),
         modifier = modifier,
     ) {
         OutlinedTextField(
@@ -48,6 +44,12 @@ fun EmoteSourcesSection(
             onValueChange = { onPolicyChange(policy.copy(sevenTvSet = it)) },
             label = { Text(stringResource(R.string.server_seven_tv_set)) },
             isError = !isValid,
+            supportingText =
+                if (isValid) {
+                    null
+                } else {
+                    { FieldError(stringResource(R.string.server_set_invalid)) }
+                },
             singleLine = true,
             modifier =
                 Modifier
