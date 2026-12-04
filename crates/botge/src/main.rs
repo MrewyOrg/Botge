@@ -27,8 +27,9 @@
 //! Database verification reads the backup without loading Discord credentials or creating a file.
 //! The health check queries the local readiness listener and does not open storage.
 
-// Nightly libtest supplies repeatable benchmarks without a production dependency.
-#![cfg_attr(test, feature(test))]
+// Nightly libtest supplies repeatable benchmarks without a production dependency; stable tests
+// build without the `nightly-bench` feature.
+#![cfg_attr(all(test, feature = "nightly-bench"), feature(test))]
 // Spawning the cross-crate voice worker needs a deeper Send trait check.
 #![recursion_limit = "256"]
 
@@ -42,7 +43,7 @@ use botge_domain::settings;
 use botge_storage as storage;
 use botge_voice as voice;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "nightly-bench"))]
 extern crate test;
 
 // Miri cannot interpret the allocator's C implementation; its suite uses the system allocator.

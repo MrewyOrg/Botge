@@ -29,7 +29,9 @@ Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
 | ----------- | --------------------------------------- | ------------------------------------ |
 | Rust        | `.venv/bin/botge-dev rust static`       | rustfmt, Clippy, Rustdoc, doctests   |
 | Rust        | `.venv/bin/botge-dev rust coverage`     | All tests + per-file coverage gate   |
+| Rust        | `.venv/bin/botge-dev rust stable`       | All tests on stable `rust-version`   |
 | Rust        | `.venv/bin/botge-dev rust miri`         | Pure Rust tests under Miri           |
+| Rust        | `.venv/bin/botge-dev rust bench`        | Nightly libtest benchmarks           |
 | Rust        | `.venv/bin/botge-dev rust dependencies` | `cargo-hack` + `cargo-udeps`         |
 | TS / Docs   | `npm run check:static`                  | TypeScript, ESLint, Stylelint, Knip  |
 | TS          | `npm run test:coverage`                 | Vitest + coverage gate               |
@@ -47,6 +49,11 @@ Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
 | Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean 4, SymPy/Z3, 5,120 RDKit check  |
 | LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds   |
 | Rego        | `regal lint . --format github`          | Rego policy lint                     |
+
+Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
+benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`
+and `rust bench` enable), and Miri and the coverage gate run only on the pinned nightly. `rust
+stable` builds and runs the same tests on the stable `rust-version` without coverage.
 
 Run targeted tests (`cargo test --locked`, Vitest filters, `.venv/bin/botge-dev ios targeted`)
 during iteration; CI enforces full coverage gates on PRs.

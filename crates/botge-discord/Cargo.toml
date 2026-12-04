@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
+# Nightly libtest `#[bench]` targets; stable `cargo test` builds without them.
+nightly-bench = []
 test-util = ['dep:axum', 'dep:botge-test-support']
 
 [dependencies]

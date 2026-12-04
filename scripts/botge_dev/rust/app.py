@@ -2,7 +2,9 @@
 
 import cyclopts
 
-app = cyclopts.App(name='rust', help='Rust workspace checks, coverage, Miri, and benchmarks.')
+app = cyclopts.App(
+    name='rust', help='Rust workspace checks, coverage, stable tests, Miri, and benchmarks.'
+)
 app.command(
     'botge_dev.rust.checks:static_command',
     name='static',
@@ -17,6 +19,11 @@ app.command(
     'botge_dev.rust.checks:coverage_command',
     name='coverage',
     help='Run all Rust tests and enforce the 95% per-file coverage gate.',
+)
+app.command(
+    'botge_dev.rust.checks:stable_command',
+    name='stable',
+    help='Build and run Rust tests on the stable production toolchain.',
 )
 app.command(
     'botge_dev.rust.checks:miri_command',

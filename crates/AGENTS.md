@@ -6,7 +6,8 @@ The [workspace guide](README.md) owns the crate dependency policy, which
 `botge/tests/architecture.rs` enforces.
 
 Use the dated nightly from `rust-toolchain.toml` for development and checks; production code must
-also build on the stable `rust-version`.
+also build and pass its tests on the stable `rust-version` (`.venv/bin/botge-dev rust stable`).
+Put nightly-only test code, such as `#[bench]`, behind the `nightly-bench` feature.
 
 ## Project rules
 

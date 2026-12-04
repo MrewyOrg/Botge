@@ -1,6 +1,6 @@
 //! Discord gateway, command and identity adapters for shared application operations.
-#![cfg_attr(test, feature(test))]
-#[cfg(test)]
+#![cfg_attr(all(test, feature = "nightly-bench"), feature(test))]
+#[cfg(all(test, feature = "nightly-bench"))]
 extern crate test;
 pub mod commands;
 pub mod discord;
