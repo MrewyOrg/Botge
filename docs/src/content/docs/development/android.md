@@ -107,8 +107,8 @@ app always shows the reviewed text; `npm run check:legal` in `docs/` keeps the s
 
 ## Checks
 
-- `.venv/bin/botge-dev android format` / `static` (ktlint, detekt with every rule, Android Lint with
-  every check, all warnings as errors)
+- `.venv/bin/botge-dev android format` / `static` (ktlint, detekt with every rule that needs no type
+  resolution, Android Lint with every check, all warnings as errors)
 - `.venv/bin/botge-dev android test` (JVM, Robolectric and screenshot tests; 90% line coverage per
   class and 90% line and instruction coverage per module)
 - `.venv/bin/botge-dev android screenshots --record` re-records the golden images; review every
@@ -117,8 +117,9 @@ app always shows the reviewed text; `npm run check:legal` in `docs/` keeps the s
 - `.venv/bin/botge-dev android ci` runs everything CI runs except the emulator tests.
 - `.venv/bin/botge-dev android lock` refreshes the lockfiles after a dependency change.
 
-CI runs `android ci` and the emulator tests on an Android 17 emulator, and the dependency audit
-scans the lockfiles with OSV-Scanner. Dependabot proposes Gradle updates to `dev`.
+CI runs `android ci` and the emulator tests on an Android 17 emulator for pull requests that touch
+the app, and on every scheduled, manual and release run. The dependency audit scans the lockfiles
+with OSV-Scanner. Dependabot proposes Gradle updates to `dev`.
 
 ## Advanced Protection
 

@@ -34,6 +34,7 @@ jobs:
         uses: $/.github/actions/android-setup
         with:
           cache-name: checks
+          robolectric: 'true'
 
       - name: Lint, test, enforce coverage and build release
         run: .venv/bin/botge-dev android ci
@@ -44,6 +45,17 @@ jobs:
         with:
           name: android-screenshot-diffs
           path: android/app/build/outputs/roborazzi
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload test, coverage and lint reports
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-check-reports
+          path: |
+            android/*/build/reports
+            android/*/build/test-results
           if-no-files-found: ignore
           retention-days: 7
 
@@ -88,15 +100,30 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           # Accept the system image's licenses up front; an unanswered prompt would wait forever.
-          yes | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" < /dev/null |
-            grep -v '^\[' || true
+          # `yes` ends with SIGPIPE once sdkmanager stops reading, which is expected.
+          { yes || true; } | "$sdkmanager" --licenses > /dev/null
+          log="$RUNNER_TEMP/sdkmanager.log"
+          if ! "$sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" < /dev/null \
+            > "$log" 2>&1; then
+            printf 'sdkmanager could not install the emulator and system image.\n' >&2
+            cat "$log" >&2
+            exit 1
+          fi
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -x "$adb"
           test -d "$ANDROID_HOME/system-images/android-37.0/google_apis/x86_64"
           printf 'no\n' | "$avdmanager" create avd --force --name botge --package "$SYSTEM_IMAGE" \
             --device pixel_7
           nohup "$ANDROID_HOME/emulator/emulator" -avd botge -no-window -no-audio \
             -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
           for _ in $(seq 1 120); do
+            # Fail at once when the emulator exits instead of waiting out the boot timeout.
+            if ! kill -0 "$emulator_pid" 2> /dev/null; then
+              printf 'The emulator exited before it finished booting.\n' >&2
+              cat "$RUNNER_TEMP/emulator.log" >&2
+              exit 1
+            fi
             if [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2> /dev/null |
               tr -d '\r')" = 1 ]; then
               "$adb" shell settings put global window_animation_scale 0
@@ -124,11 +151,22 @@ jobs:
             exit 1
           fi
 
-      - name: Upload instrumented test reports
+      - name: Save the device log
+        if: failure()
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" logcat -d > "$RUNNER_TEMP/logcat.txt" 2>&1 ||
+            printf 'adb logcat failed; the emulator may not be running.\n' >&2
+
+      - name: Upload instrumented test reports and device logs
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: android-device-reports
-          path: android/app/build/reports/androidTests
+          path: |
+            android/app/build/reports/androidTests
+            android/app/build/outputs/androidTest-results
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/logcat.txt
+            ${{ runner.temp }}/sdkmanager.log
           if-no-files-found: ignore
           retention-days: 7
