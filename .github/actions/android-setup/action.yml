@@ -1,0 +1,36 @@
+name: Set up Botge Android build
+description: >-
+  Selects the runner's preinstalled JDK 21 and Android SDK and restores the Gradle dependency,
+  wrapper and build caches for the requested job.
+
+inputs:
+  cache-name:
+    description: Distinct cache name so parallel jobs never overwrite each other's Gradle cache.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Standard Ubuntu runners ship JDK 21 and the Android SDK; AGP installs missing platforms.
+    - name: Select JDK 21
+      shell: bash
+      run: |
+        if [ -z "${JAVA_HOME_21_X64:-}" ]; then
+          printf 'The runner has no JDK 21 (JAVA_HOME_21_X64 is unset).\n' >&2
+          exit 1
+        fi
+        printf 'JAVA_HOME=%s\n' "$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+    - name: Restore Gradle caches
+      uses: actions/cache@v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: >-
+          gradle-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{
+          hashFiles('android/gradle/wrapper/gradle-wrapper.properties',
+          'android/gradle/libs.versions.toml', 'android/**/*.lockfile', 'android/**/*.gradle.kts')
+          }}
+        restore-keys: |
+          gradle-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-

@@ -18,6 +18,8 @@ from botge_dev.cli import app as root_app
         ('ios', '--help'),
         ('ios', 'swift-docs', '--help'),
         ('ios', 'generate', '--help'),
+        ('android', '--help'),
+        ('android', 'screenshots', '--help'),
         ('activity', '--help'),
         ('docs', '--help'),
         ('web', '--help'),

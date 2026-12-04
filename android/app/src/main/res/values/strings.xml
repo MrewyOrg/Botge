@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Botge</string>
+
+    <!-- Login -->
+    <string name="login_tagline">Browse, manage and play with your server’s emotes.</string>
+    <string name="login_continue">Continue with Discord</string>
+    <string name="try_again">Try again</string>
+    <string name="login_privacy">Botge only asks Discord for your username and avatar.</string>
+    <string name="login_signing_in">Signing in…</string>
+    <string name="login_advanced_protection">Advanced Protection is on. Discord’s login page can take longer to load in your browser.</string>
+    <string name="login_error_cancelled">Login was cancelled.</string>
+    <string name="login_error_browser">No browser could open Discord’s login page. Install or enable a browser and try again.</string>
+    <string name="login_error_malformed">Discord’s answer could not be verified. Try logging in again.</string>
+    <string name="login_error_denied">Discord did not allow the login (%1$s).</string>
+    <string name="login_error_rejected">Discord rejected the login. Log in again.</string>
+    <string name="login_error_network">Discord could not be reached. Check your connection and try again.</string>
+    <string name="login_error_storage">Your login could not be saved on this device. Try again.</string>
+
+    <!-- Configuration -->
+    <string name="config_title">Botge isn’t configured</string>
+    <string name="config_missing_url">Set botge.apiBaseUrl in android/botge.local.properties and rebuild.</string>
+    <string name="config_invalid_url">botge.apiBaseUrl needs HTTPS, or HTTP to a local address in debug builds.</string>
+    <string name="config_missing_id">Set botge.discordApplicationId in android/botge.local.properties and rebuild.</string>
+    <string name="config_invalid_id">botge.discordApplicationId must be the numeric Discord application ID.</string>
+
+    <!-- Servers -->
+    <string name="servers_title">Servers</string>
+    <string name="servers_loading">Loading servers</string>
+    <string name="servers_empty_title">No shared servers</string>
+    <string name="servers_empty_detail">Botge isn’t in any server you belong to.</string>
+    <string name="servers_unavailable">Servers unavailable</string>
+    <string name="servers_administrator">Administrator</string>
+    <string name="servers_selected">Selected</string>
+    <string name="servers_more">More options</string>
+    <string name="servers_sign_out">Log out</string>
+    <string name="servers_sign_out_title">Log out of Botge?</string>
+    <string name="servers_sign_out_detail">You’ll need to continue with Discord again to use the app.</string>
+    <string name="servers_cancel">Cancel</string>
+
+    <!-- API errors -->
+    <string name="api_error_generic">Botge could not complete the request.</string>
+    <string name="api_error_malformed">Botge sent an answer this version of the app does not understand.</string>
+    <string name="api_error_network">Botge could not be reached. Check your connection and try again.</string>
+    <string name="api_error_signed_out">Your Discord login expired. Log in again.</string>
+</resources>

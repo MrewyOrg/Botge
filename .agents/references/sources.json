@@ -1772,6 +1772,46 @@
       "revision": "b164f8c7186de42ae5215406c63fdbe48310f91c",
       "repository": "leanprover/vscode-lean4",
       "license": "Apache-2.0"
+    },
+    {
+      "file": "kotlin-coding-conventions.md",
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin-web-site/f2a99d161c94452e485d9145c7f6869c05c58029/docs/topics/coding-conventions.md",
+      "sha256": "488e3165522f870068bf516c92138c503a08f5061a2da7fc894d78626942e38a",
+      "revision": "f2a99d161c94452e485d9145c7f6869c05c58029",
+      "repository": "JetBrains/kotlin-web-site",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "KOTLIN-WEB-SITE-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/JetBrains/kotlin-web-site/f2a99d161c94452e485d9145c7f6869c05c58029/LICENSE",
+      "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+      "revision": "f2a99d161c94452e485d9145c7f6869c05c58029",
+      "repository": "JetBrains/kotlin-web-site",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "compose-api-guidelines.md",
+      "url": "https://raw.githubusercontent.com/androidx/androidx/ab58401298dbc69aec7b6d304f1271e4ddd4b904/compose/docs/compose-api-guidelines.md",
+      "sha256": "b7b7cea2c527613509a31bf74b31a5fae5791ba19e64a528d0c02ad5e7e93889",
+      "revision": "ab58401298dbc69aec7b6d304f1271e4ddd4b904",
+      "repository": "androidx/androidx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "compose-component-api-guidelines.md",
+      "url": "https://raw.githubusercontent.com/androidx/androidx/ab58401298dbc69aec7b6d304f1271e4ddd4b904/compose/docs/compose-component-api-guidelines.md",
+      "sha256": "3b93b9379270205f767afda7b18951cdd621dc51fff8ab54659081f3b47d4355",
+      "revision": "ab58401298dbc69aec7b6d304f1271e4ddd4b904",
+      "repository": "androidx/androidx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "ANDROIDX-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/androidx/androidx/ab58401298dbc69aec7b6d304f1271e4ddd4b904/LICENSE.txt",
+      "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0",
+      "revision": "ab58401298dbc69aec7b6d304f1271e4ddd4b904",
+      "repository": "androidx/androidx",
+      "license": "Apache-2.0"
     }
   ]
 }

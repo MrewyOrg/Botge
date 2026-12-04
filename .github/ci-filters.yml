@@ -140,6 +140,17 @@ ios:
   - '.github/workflows/_ci-ios.yml'
   - '.github/actions/ios-setup/**'
 
+android:
+  - 'android/**'
+  - '!android/AGENTS.md'
+  - '!android/README.md'
+  - 'LICENSE.txt'
+  - 'scripts/botge_dev/android/**'
+  - '.github/ci-filters.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/_ci-android.yml'
+  - '.github/actions/android-setup/**'
+
 quantum-proofs:
   - 'quantum/proofs/**'
   - 'quantum/docs/**'

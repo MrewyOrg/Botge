@@ -4,6 +4,12 @@
 version: 'v0.0.3'
 workflows:
     '.github/workflows/_check-pr-target.yml': []
+    '.github/workflows/_ci-android.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-python@v7.1.0'
+        - 'actions/upload-artifact@v7.0.2'
+        - 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d'
     '.github/workflows/_ci-ios.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'

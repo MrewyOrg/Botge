@@ -38,6 +38,7 @@ Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
 | Activity    | `npm run check:markup -w activity`      | Vite build + `html-validate`         |
 | Go origin   | `.venv/bin/botge-dev activity check`    | Lints, race tests, 90% Go coverage   |
 | iOS         | `.venv/bin/botge-dev ios ci`            | SwiftFormat, SwiftLint, 90% coverage |
+| Android     | `.venv/bin/botge-dev android ci`        | ktlint, detekt, Lint, 90% coverage   |
 | Python      | `.venv/bin/botge-dev quality python`    | Ruff `ALL`, strict Pyright, 90% cov  |
 | Shell / CI  | `.venv/bin/botge-dev quality shell`     | ShellCheck                           |
 | Workflows   | `.venv/bin/botge-dev quality workflows` | `actionlint` + inline shell          |

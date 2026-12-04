@@ -105,5 +105,6 @@ verification).
 - [Rust Workspace](/Botge/development/rust-workspace/)
 - [Activity (TypeScript & Go)](/Botge/development/activity/)
 - [iOS App (SwiftUI & BotgeKit)](/Botge/development/ios/)
+- [Android App (Kotlin & Compose)](/Botge/development/android/)
 - [Testing & Tooling (`botge-dev`)](/Botge/development/testing-and-tooling/)
 - [CI & Releases](/Botge/development/ci-and-releases/)
