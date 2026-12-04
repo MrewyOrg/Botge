@@ -23,7 +23,7 @@ app.command(
 app.command(
     'botge_dev.rust.checks:stable_command',
     name='stable',
-    help='Build and run Rust tests on the stable production toolchain.',
+    help='Build and run the workspace tests on the stable `rust-version` production uses.',
 )
 app.command(
     'botge_dev.rust.checks:miri_command',
