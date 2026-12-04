@@ -6,14 +6,25 @@ const DEPENDABOT_SIGN_OFF = /^Signed-off-by: dependabot\[bot\] <support@github\.
 /** GitHub merge commits for Dependabot PRs reuse the PR title and body without the sign-off. */
 const DEPENDABOT_MERGE_COMMIT = /^chore\(deps(?:-dev)?\): bump .+ \(#\d+\)\r?\n\r?\nBumps /u;
 
+/**
+ * Squash commits already on `dev` whose messages cannot be rewritten. #314 wraps "benchmark
+ * functions: pass." so commitlint reads `functions:` as a footer token without a leading blank.
+ */
+const MERGED_HEADERS: ReadonlySet<string> = new Set([
+  'ci(rust): run the test suite on the stable production toolchain (#314)'
+] as const);
+
 const userConfig: Readonly<UserConfig> = {
   extends: ['@commitlint/config-conventional'],
   formatter: '@commitlint/format',
   // Dependabot writes its own messages. Lines naming long dependencies or commit hashes without a
-  // link exceed the length rules, and Dependabot cannot be told to wrap them.
+  // link exceed the length rules, and Dependabot cannot be told to wrap them. Merged commits on
+  // `dev` cannot be reworded either.
   ignores: [
     (message: string): boolean =>
-      DEPENDABOT_SIGN_OFF.test(message) || DEPENDABOT_MERGE_COMMIT.test(message)
+      DEPENDABOT_SIGN_OFF.test(message)
+      || DEPENDABOT_MERGE_COMMIT.test(message)
+      || MERGED_HEADERS.has(message.split(/\r?\n/u, 1)[0] ?? '')
   ],
   rules: {
     'scope-empty': [RuleConfigSeverity.Error, 'never'],

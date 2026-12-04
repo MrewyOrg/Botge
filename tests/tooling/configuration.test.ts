@@ -13,7 +13,7 @@ test('commit messages require a meaningful subject and an explicit scope', () =>
   });
 });
 
-test('commit checks skip only commits signed off or merged from Dependabot', () => {
+test('commit checks skip only Dependabot commits and listed merged commits', () => {
   const [ignore] = commitlint.ignores ?? [];
   const body = `chore(deps): bump a pinned workflow\n\nUpdates it from ${'a'.repeat(40)} to ${'b'.repeat(40)}`;
   expect(ignore?.(`${body}\n\nSigned-off-by: dependabot[bot] <support@github.com>`)).toBe(true);
@@ -30,6 +30,12 @@ test('commit checks skip only commits signed off or merged from Dependabot', () 
   expect(ignore?.(`${body}\n\nSigned-off-by: Someone <someone@example.com>`)).toBe(false);
   expect(ignore?.(`${body} dependabot[bot]`)).toBe(false);
   expect(ignore?.('chore(deps): bump dependencies\n\nManual update.')).toBe(false);
+  expect(
+    ignore?.(
+      'ci(rust): run the test suite on the stable production toolchain (#314)\n\nBody\nfunctions: pass.'
+    )
+  ).toBe(true);
+  expect(ignore?.('ci(rust): run the test suite on the stable production toolchain')).toBe(false);
 });
 
 test('staged Rust and Go format only the selected files', () => {
