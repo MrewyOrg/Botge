@@ -79,18 +79,23 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Start the Android 17 emulator
+        timeout-minutes: 15
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
-          "$sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" > /dev/null
+          adb="$ANDROID_HOME/platform-tools/adb"
+          # Accept the system image's licenses up front; an unanswered prompt would wait forever.
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" < /dev/null |
+            grep -v '^\[' || true
+          test -d "$ANDROID_HOME/system-images/android-37.0/google_apis/x86_64"
           printf 'no\n' | "$avdmanager" create avd --force --name botge --package "$SYSTEM_IMAGE" \
             --device pixel_7
           nohup "$ANDROID_HOME/emulator/emulator" -avd botge -no-window -no-audio \
             -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          adb="$ANDROID_HOME/platform-tools/adb"
-          "$adb" wait-for-device
           for _ in $(seq 1 120); do
-            if [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then
+            if [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2> /dev/null |
+              tr -d '\r')" = 1 ]; then
               "$adb" shell settings put global window_animation_scale 0
               "$adb" shell settings put global transition_animation_scale 0
               "$adb" shell settings put global animator_duration_scale 0
@@ -98,10 +103,12 @@ jobs:
             fi
             sleep 5
           done
+          printf 'The emulator did not finish booting.\n' >&2
           cat "$RUNNER_TEMP/emulator.log" >&2
           exit 1
 
       - name: Run instrumented tests, including Advanced Protection
+        timeout-minutes: 20
         run: .venv/bin/botge-dev android device
 
       - name: Upload instrumented test reports
