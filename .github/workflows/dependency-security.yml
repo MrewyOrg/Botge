@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ecosystem: [npm, cargo, python]
+        ecosystem: [npm, cargo, python, gradle]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -107,3 +107,34 @@ jobs:
           uv export --locked --no-emit-project --all-extras --all-groups --no-hashes \
             -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
+      - name: Restore pinned OSV-Scanner
+        if: matrix.ecosystem == 'gradle'
+        id: osv-scanner-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ runner.temp }}/botge-audit-tools/bin/osv-scanner
+          key: osv-scanner-${{ runner.os }}-${{ runner.arch }}-2.7.1
+      - name: Install pinned OSV-Scanner
+        if: matrix.ecosystem == 'gradle' && steps.osv-scanner-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: >-
+          GOBIN="$RUNNER_TEMP/botge-audit-tools/bin" go install
+          github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+      - name: Set up Python for the Gradle audit
+        if: matrix.ecosystem == 'gradle'
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+      - name: Audit Gradle lockfiles
+        if: matrix.ecosystem == 'gradle'
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/osv-gradle.json"
+          status=0
+          "$RUNNER_TEMP/botge-audit-tools/bin/osv-scanner" scan source --format json \
+            -L android/app/gradle.lockfile -L android/core/gradle.lockfile > "$report" ||
+            status=$?
+          # Exit 1 means findings; other non-zero statuses indicate a failed scan.
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          # Block on critical advisories, like the other audits; report the rest.
+          .venv/bin/botge-dev ci osv-audit "$report"

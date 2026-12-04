@@ -1,0 +1,114 @@
+name: CI / Android
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # One-shot CI builds gain nothing from a warm daemon.
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  checks:
+    name: Android lint, tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Android build
+        uses: $/.github/actions/android-setup
+        with:
+          cache-name: checks
+
+      - name: Lint, test, enforce coverage and build release
+        run: .venv/bin/botge-dev android ci
+
+      - name: Upload screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-screenshot-diffs
+          path: android/app/build/outputs/roborazzi
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Hardware acceleration needs KVM, which standard Ubuntu runners expose to the runner user once
+  # a udev rule grants access.
+  device:
+    name: Android emulator tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SYSTEM_IMAGE: system-images;android-37.0;google_apis;x86_64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Android build
+        uses: $/.github/actions/android-setup
+        with:
+          cache-name: device
+
+      - name: Enable KVM
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the Android 17 emulator
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          "$sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" > /dev/null
+          printf 'no\n' | "$avdmanager" create avd --force --name botge --package "$SYSTEM_IMAGE" \
+            --device pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd botge -no-window -no-audio \
+            -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" wait-for-device
+          for _ in $(seq 1 120); do
+            if [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then
+              "$adb" shell settings put global window_animation_scale 0
+              "$adb" shell settings put global transition_animation_scale 0
+              "$adb" shell settings put global animator_duration_scale 0
+              exit 0
+            fi
+            sleep 5
+          done
+          cat "$RUNNER_TEMP/emulator.log" >&2
+          exit 1
+
+      - name: Run instrumented tests, including Advanced Protection
+        run: .venv/bin/botge-dev android device
+
+      - name: Upload instrumented test reports
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-device-reports
+          path: android/app/build/reports/androidTests
+          if-no-files-found: ignore
+          retention-days: 7

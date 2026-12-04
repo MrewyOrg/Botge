@@ -1,0 +1,82 @@
+---
+title: Android App (Kotlin & Compose)
+description: Gradle setup, Discord PKCE login, checks, screenshots, and Advanced Protection.
+sidebar:
+  order: 4
+---
+
+The Android app targets Android 9 (API 28) and later, is built for Android 17 (API 37), and talks to
+a single Botge deployment over `/app/v1` when `BOTGE_APP_API=true`. It is native Kotlin with Jetpack
+Compose and Material 3, and uses the wallpaper's colors on Android 12 and later.
+
+## Layout
+
+| Path                         | Contents                                                     |
+| ---------------------------- | ------------------------------------------------------------ |
+| `core/`                      | JVM library: configuration, Discord PKCE login, API client   |
+| `app/`                       | Android app: screens, Keystore token storage, Auth Tab login |
+| `app/src/test/`              | Robolectric flow, unit, and screenshot tests                 |
+| `app/src/test/screenshots/`  | Reviewed golden images: phone and tablet, light and dark     |
+| `app/src/androidTest/`       | Emulator tests: Keystore, Advanced Protection, launch        |
+| `gradle/libs.versions.toml`  | Every dependency and plugin version                          |
+| `*.lockfile`                 | Locked dependency versions, refreshed by `android lock`      |
+| `config/detekt/`, `lint.xml` | detekt and Android Lint settings                             |
+
+## First run
+
+1. Install JDK 21 and the Android SDK (Android Studio installs both), and set `ANDROID_HOME` or
+   `android/local.properties`.
+2. Copy `android/botge.local.example.properties` to `android/botge.local.properties` and set
+   `botge.apiBaseUrl` and `botge.discordApplicationId`. Debug builds also accept plain HTTP to a
+   local address, such as `http://10.0.2.2:8080/app/v1` for the emulator's host computer.
+3. In the Discord Developer Portal under OAuth2, the app uses the iPhone app's redirect,
+   `discord-<APP_ID>:/authorize/callback`, with **Public Client** (PKCE) enabled.
+4. Open `android/` in Android Studio, or run `./gradlew :app:installDebug` with a device attached.
+
+A build without values starts on a screen that names the missing setting. Values are compiled in;
+nothing is entered in the app.
+
+## Login and token storage
+
+Login opens Discord in an
+[Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab) in the user's
+browser, with an ephemeral session where the browser supports it, and falls back to the
+`discord-<APP_ID>` redirect for browsers without Auth Tabs. The PKCE verifier and `state` survive
+Android ending the app while the browser is open. Tokens are encrypted with AES-GCM under a key that
+never leaves the Android Keystore (StrongBox where available), kept in `noBackupFilesDir`, and
+excluded from backups and device transfers.
+
+## Checks
+
+- `.venv/bin/botge-dev android format` / `static` (ktlint, detekt with every rule, Android Lint with
+  every check, all warnings as errors)
+- `.venv/bin/botge-dev android test` (JVM, Robolectric and screenshot tests; 90% line coverage per
+  class and 90% line and instruction coverage per module)
+- `.venv/bin/botge-dev android screenshots --record` re-records the golden images; review every
+  changed image before committing it.
+- `.venv/bin/botge-dev android device` runs the emulator tests on a running emulator or device.
+- `.venv/bin/botge-dev android ci` runs everything CI runs except the emulator tests.
+- `.venv/bin/botge-dev android lock` refreshes the lockfiles after a dependency change.
+
+CI runs `android ci` and the emulator tests on an Android 17 emulator, and the dependency audit
+scans the lockfiles with OSV-Scanner. Dependabot proposes Gradle updates to `dev`.
+
+## Advanced Protection
+
+[Advanced Protection](https://developer.android.com/privacy-and-security/advanced-protection-mode)
+is Android 16's counterpart to iOS Lockdown Mode. It blocks sideloading, turns off 2G, restricts USB
+data and requires Play Protect. The app needs nothing it restricts: no WebView, no cleartext traffic
+in release builds, and no dynamic code. It reads the mode with `QUERY_ADVANCED_PROTECTION_MODE` and
+tells the user on the login screen that Discord's page may load more slowly in the browser. The
+emulator tests turn the mode on with `cmd advanced_protection` and check that login still works.
+
+Because Advanced Protection blocks sideloading, devices with it on install the app only from Google
+Play or with `adb`.
+
+## Distribution
+
+Sideloaded builds need a signed APK. From September 2026 in some countries and 2027 worldwide,
+Android requires apps installed on certified devices to come from a verified developer, sideloaded
+ones included; `adb` installs stay allowed, and a free hobbyist account covers a small number of
+devices. Publishing on Google Play needs a Play Console account; new personal accounts must run a
+closed test with testers before release.

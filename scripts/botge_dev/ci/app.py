@@ -14,6 +14,11 @@ app.command(
     help='Validate a `cargo-audit --json` file (or `-` for stdin) and exit non-zero on findings.',
 )
 app.command(
+    'botge_dev.ci.osv_audit:osv_audit_command',
+    name='osv-audit',
+    help='Validate an OSV-Scanner JSON report and exit non-zero on critical vulnerabilities.',
+)
+app.command(
     'botge_dev.ci.candidate_matrix:matrix_command',
     name='matrix',
     help='Emit the candidate matrix JSON to stdout or `--github-output`.',

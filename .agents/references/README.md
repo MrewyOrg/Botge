@@ -27,6 +27,13 @@ Apple's Human Interface Guidelines; its [audit](swift/AUDIT.md) maps each area t
 pages are DocC JSON with generated text extracts; they stay in the local cache and are never
 committed. Lint and formatter exceptions are listed in that baseline.
 
+## Kotlin and Android
+
+The [Kotlin baseline](kotlin/README.md) lists Botge's deviations from the Kotlin coding conventions,
+the Compose API guidelines and Android's style, coroutines and architecture guidance; its
+[audit](kotlin/AUDIT.md) maps each area to its check. detekt, Android Lint and Kover exceptions are
+listed in that baseline.
+
 ## Go
 
 The [Go baseline](go/README.md) inventories the official Go, Google and Uber references for the

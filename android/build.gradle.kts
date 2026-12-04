@@ -27,14 +27,10 @@ spotless {
     }
 }
 
-// Lock every resolved dependency, including plugins, so builds are reproducible and the
-// dependency audit scans exact versions. `botge-dev android lock` refreshes the lockfiles.
-buildscript {
-    configurations.classpath {
-        resolutionStrategy.activateDependencyLocking()
-    }
-}
-
+// Lock every resolved dependency so builds are reproducible and the dependency audit scans exact
+// versions; `botge-dev android lock` refreshes the lockfiles. Plugins are pinned in the version
+// catalog instead: Gradle resolves the plugin classpath differently when writing locks, so a
+// classpath lock would fail every normal build.
 allprojects {
     dependencyLocking {
         lockAllConfigurations()
