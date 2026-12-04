@@ -77,3 +77,5 @@ Activity code is iOS-only. App Lock asks for Touch ID or the login password.
   `BOTGE_UI_TEST_UNLOCK=approve|refuse|refuse-once` (replaces Touch ID). The first run asks for an
   administrator password or Touch ID to turn on macOS Automation Mode; `automationmodetool` shows
   its state. The copy test replaces the clipboard.
+- `ScreenshotTourUITests` walk every Mac screen in light and dark mode at 720x480 and 1440x900
+  (`BOTGE_UI_TEST_WINDOW`) and attach a screenshot of each to the result bundle.
