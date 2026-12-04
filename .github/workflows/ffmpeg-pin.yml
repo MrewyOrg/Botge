@@ -102,7 +102,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           PINNED: ${{ steps.versions.outputs.pinned }}
           AMD64: ${{ steps.versions.outputs.amd64 }}
           ARM64: ${{ steps.versions.outputs.arm64 }}
