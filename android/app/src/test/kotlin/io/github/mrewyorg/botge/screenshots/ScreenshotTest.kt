@@ -1,14 +1,8 @@
 package io.github.mrewyorg.botge.screenshots
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.mrewyorg.botge.app.AppSetup
 import io.github.mrewyorg.botge.app.ConfigurationErrorScreen
 import io.github.mrewyorg.botge.app.SignedInRoute
@@ -44,76 +38,23 @@ import io.github.mrewyorg.botge.testing.GUILDS_JSON
 import io.github.mrewyorg.botge.testing.TestContainer
 import io.github.mrewyorg.botge.testing.catalogJson
 import io.github.mrewyorg.botge.testing.emote
-import io.github.mrewyorg.botge.testing.installFakeEmoteImages
-import io.github.mrewyorg.botge.ui.BotgeTheme
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.ZoneOffset
 
 /**
- * Renders every screen on a phone and a tablet, in light and dark, with Botge's own colors.
- *
- * Record reviewed images with `botge-dev android screenshots --record`; CI compares against them.
+ * Renders the sign-in, servers and emotes screens on a phone and a tablet, in light and dark.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
 class ScreenshotTest(
-    private val device: Device,
-    private val isDark: Boolean,
-) {
-    @get:Rule
-    val compose = createComposeRule()
-
-    private val appearance: String
-        get() = if (isDark) "dark" else "light"
-
-    @Before
-    fun configureDevice() {
-        installFakeEmoteImages(RuntimeEnvironment.getApplication())
-        RuntimeEnvironment.setQualifiers(device.qualifiers)
-        if (isDark) {
-            RuntimeEnvironment.setQualifiers("+night")
-        }
-    }
-
-    private fun setThemedContent(content: @Composable () -> Unit) {
-        compose.setContent {
-            BotgeTheme(
-                darkTheme = isDark,
-                dynamicColor = false,
-                content = content,
-            )
-        }
-    }
-
-    private fun save(name: String) {
-        compose
-            .onRoot()
-            .captureRoboImage("src/test/screenshots/${name}_${device.label}_$appearance.png")
-    }
-
-    /** Saves every window, so sheets and dialogs above the screen are included. */
-    @OptIn(ExperimentalRoborazziApi::class)
-    private fun saveScreen(name: String) {
-        compose.waitForIdle()
-        captureScreenRoboImage("src/test/screenshots/${name}_${device.label}_$appearance.png")
-    }
-
-    private fun capture(
-        name: String,
-        content: @Composable () -> Unit,
-    ) {
-        setThemedContent(content)
-        save(name)
-    }
-
+    device: Device,
+    isDark: Boolean,
+) : ScreenshotHarness(device, isDark) {
     @Test
     fun login() =
         capture("login") { LoginScreen(LoginUiState(), isAdvancedProtectionOn = false, {}) }
@@ -313,20 +254,6 @@ class ScreenshotTest(
         }
     }
 
-    /**
-     * A screen size to render.
-     *
-     * @property label The file name part.
-     * @property qualifiers Robolectric resource qualifiers for the size and density.
-     */
-    enum class Device(
-        val label: String,
-        val qualifiers: String,
-    ) {
-        Phone("phone", "w411dp-h914dp-normal-long-notround-any-420dpi-keyshidden-nonav"),
-        Tablet("tablet", "w1280dp-h800dp-large-long-notround-any-240dpi-keyshidden-nonav"),
-    }
-
     private companion object {
         val GUILD = SharedGuild("1", "Botge Lounge", isAdministrator = true)
 
@@ -385,7 +312,6 @@ class ScreenshotTest(
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}, dark={1}")
-        fun parameters(): List<Array<Any>> =
-            Device.entries.flatMap { device -> listOf(false, true).map { arrayOf(device, it) } }
+        fun parameters(): List<Array<Any>> = ScreenshotHarness.parameters()
     }
 }

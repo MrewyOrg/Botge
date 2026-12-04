@@ -8,6 +8,8 @@ import io.github.mrewyorg.botge.core.auth.DiscordOAuth
 import io.github.mrewyorg.botge.core.config.AppConfiguration
 import io.github.mrewyorg.botge.core.config.InvalidConfigurationException
 import io.github.mrewyorg.botge.core.discovery.SevenTvDiscovery
+import io.github.mrewyorg.botge.core.game.GameClient
+import io.github.mrewyorg.botge.core.game.OkHttpSocketConnector
 import io.github.mrewyorg.botge.core.net.OkHttpTransport
 import io.github.mrewyorg.botge.login.LoginCallbacks
 import io.github.mrewyorg.botge.security.AdvancedProtectionStatus
@@ -32,7 +34,7 @@ class DefaultAppContainer(
     discordApplicationId: String = BuildConfig.DISCORD_APPLICATION_ID,
     allowsLocalHttp: Boolean = BuildConfig.DEBUG,
 ) : AppContainer {
-    /** One HTTP client for the API, Discord and images, so connections are shared. */
+    /** One HTTP client for the API, Discord, Guess rooms and images, so connections are shared. */
     val httpClient: OkHttpClient = OkHttpClient()
 
     override val setup: AppSetup =
@@ -61,11 +63,13 @@ class DefaultAppContainer(
         val store =
             KeystoreSecretStore(context.noBackupFilesDir) { AndroidKeystoreKey.getOrCreate() }
         val session = AuthSession(oauth, transport, store)
+        val api = BotgeApi(configuration.apiBaseUrl, session, transport)
         return AppSetup.Ready(
             oauth,
             session,
-            BotgeApi(configuration.apiBaseUrl, session, transport),
+            api,
             SevenTvDiscovery(transport),
+            GameClient(api, OkHttpSocketConnector(httpClient)),
         )
     }
 }

@@ -1,0 +1,32 @@
+package io.github.mrewyorg.botge.guess
+
+import io.github.mrewyorg.botge.core.game.GamePhase
+import io.github.mrewyorg.botge.core.game.GameRoomCode
+import io.github.mrewyorg.botge.core.game.GameState
+
+/**
+ * What the Guess tab shows.
+ *
+ * @property room The open room, or `null` while choosing one.
+ * @property connection Whether the room is reachable.
+ * @property game The room's last state.
+ * @property receivedAt When [game] arrived, on the device's monotonic clock in milliseconds.
+ * @property player The signed-in user's Discord account ID.
+ * @property imageUrl The round image, while the round or reveal shows one.
+ * @property guess The guess being typed, at most as long as the hint.
+ * @property wrongGuesses Counts wrong guesses, so the field can shake each time.
+ */
+data class GuessUiState(
+    val room: GameRoomCode? = null,
+    val connection: GuessConnection = GuessConnection.Joining,
+    val game: GameState? = null,
+    val receivedAt: Long = 0,
+    val player: String? = null,
+    val imageUrl: String? = null,
+    val guess: String = "",
+    val wrongGuesses: Int = 0,
+)
+
+/** Whether a round is open for guesses. */
+val GuessUiState.isGuessing: Boolean
+    get() = connection == GuessConnection.Connected && game?.phase == GamePhase.Round
