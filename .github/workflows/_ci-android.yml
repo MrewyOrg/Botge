@@ -84,6 +84,9 @@ jobs:
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
           adb="$ANDROID_HOME/platform-tools/adb"
+          # One AVD directory for avdmanager and the emulator, which otherwise look in different places.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           # Accept the system image's licenses up front; an unanswered prompt would wait forever.
           yes | "$sdkmanager" --licenses > /dev/null || true
           "$sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" < /dev/null |
