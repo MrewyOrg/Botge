@@ -1,6 +1,8 @@
 ---
 title: Android App (Kotlin & Compose)
-description: Gradle setup, Discord PKCE login, checks, screenshots, and Advanced Protection.
+description:
+  Gradle setup, Discord PKCE login, emotes and 7TV discovery, checks, screenshots, and Advanced
+  Protection.
 sidebar:
   order: 4
 ---
@@ -13,7 +15,7 @@ Compose and Material 3, and uses the wallpaper's colors on Android 12 and later.
 
 | Path                         | Contents                                                     |
 | ---------------------------- | ------------------------------------------------------------ |
-| `core/`                      | JVM library: configuration, Discord PKCE login, API client   |
+| `core/`                      | JVM library: configuration, login, API and 7TV clients       |
 | `app/`                       | Android app: screens, Keystore token storage, Auth Tab login |
 | `app/src/test/`              | Robolectric flow, unit, and screenshot tests                 |
 | `app/src/test/screenshots/`  | Reviewed golden images: phone and tablet, light and dark     |
@@ -45,6 +47,24 @@ browser, with an ephemeral session where the browser supports it, and falls back
 Android ending the app while the browser is open. Tokens are encrypted with AES-GCM under a key that
 never leaves the Android Keystore (StrongBox where available), kept in `noBackupFilesDir`, and
 excluded from backups and device transfers.
+
+## Emotes, discovery and history
+
+After login, a navigation bar (a rail on wider screens) switches between **Emotes** and **Servers**.
+Picking a server opens its emote catalog.
+
+- **Catalog**: search, filters (animated or static, overlaying or regular, added only, tags), pull
+  to refresh, and a preview sheet that opens fully expanded and closes on back or an outside tap.
+  Members who can manage emotes add and remove them from the preview, or long-press to select up to
+  12 for one batch change. Emotes that fail stay selected so they can be retried.
+- **Trending** and **Top**: 7TV's weekly and all-time rankings, requested straight from the device
+  to `7tv.io` with NSFW, private and unlisted emotes dropped. The grid keeps loading pages as it
+  scrolls, not only the first one, and continues past pages that add nothing new.
+- **Catalog history** (server administrators): the server's catalog revisions, a preview of what a
+  restore changes, and the restore itself.
+
+Images load with Coil from 7TV's CDN only. Animated WebP and GIF emotes play through Android's
+`ImageDecoder`; when the system's animations are off, only the first frame is shown.
 
 ## Checks
 
