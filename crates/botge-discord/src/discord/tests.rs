@@ -120,22 +120,61 @@ async fn distinguishes_client_rejection_and_sanitizes_transport_and_decode_failu
   Ok(())
 }
 
-#[tokio::test]
-async fn waits_for_ready_after_the_gateway_reconnects() -> anyhow::Result<()> {
-  let directory = tempfile::tempdir()?;
-  let store = Arc::new(crate::storage::Store::open(
-    &directory.path().join("botge.redb"),
-  )?);
-  let commands = Commands::new(
-    Arc::new(botge_app::Application::new(
-      botge_domain::providers::Providers::default(),
-      store,
-    )?),
-    None,
-  );
+/// Gateway stand-in that records no interactions.
+#[derive(Debug)]
+struct IdleHandler;
+
+impl InteractionHandler for IdleHandler {
+  fn register(&self, _http: &Http) -> impl Future<Output = anyhow::Result<()>> + Send {
+    std::future::ready(Ok(()))
+  }
+
+  fn respond(
+    &self,
+    _http: &Http,
+    _command: CommandInteraction,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send {
+    std::future::ready(Ok(()))
+  }
+
+  fn autocomplete(
+    &self,
+    _http: &Http,
+    _command: CommandInteraction,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send {
+    std::future::ready(Ok(()))
+  }
+
+  fn component(
+    &self,
+    _http: &Http,
+    _button: ComponentInteraction,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send {
+    std::future::ready(Ok(()))
+  }
+
+  fn modal(
+    &self,
+    _http: &Http,
+    _modal: ModalInteraction,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send {
+    std::future::ready(Ok(()))
+  }
+
+  fn respond_message(
+    &self,
+    _http: &Http,
+    _message: &Message,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send {
+    std::future::ready(Ok(()))
+  }
+}
+
+#[test]
+fn waits_for_ready_after_the_gateway_reconnects() {
   let (ready, receiver) = watch::channel(true);
   let events = Events {
-    commands,
+    commands: IdleHandler,
     register_commands: false,
     registration: tokio::sync::OnceCell::new(),
     ready,
@@ -145,7 +184,6 @@ async fn waits_for_ready_after_the_gateway_reconnects() -> anyhow::Result<()> {
   assert!(!*receiver.borrow());
   events.set_gateway_stage(serenity::gateway::ConnectionStage::Connected);
   assert!(!*receiver.borrow());
-  Ok(())
 }
 
 #[test]

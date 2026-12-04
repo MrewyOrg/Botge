@@ -9,7 +9,7 @@
 //!
 //! # Module boundaries
 //!
-//! - [`commands`] adapts interactions and prefix messages to [`botge_app`].
+//! - [`botge_commands::Commands`] adapts interactions and prefix messages to [`botge_app`].
 //! - [`activity`] validates HTTP input; [`discord`] verifies identity and current permissions.
 //! - [`storage`] owns synchronous transactions; [`voice`] applies committed preferences.
 //! - [`proxy`] authenticates the Activity proxy independently of the OAuth caller.
@@ -33,7 +33,7 @@
 #![recursion_limit = "256"]
 
 use botge_activity as activity;
-use botge_discord::commands;
+use botge_commands::Commands;
 mod config;
 use botge_discord::discord;
 mod health;
@@ -62,7 +62,11 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use reqwest::Url;
-use serenity::{all::GatewayIntents, client::ClientBuilder, http::Http};
+use serenity::{
+  all::{CommandInteraction, ComponentInteraction, GatewayIntents, Message, ModalInteraction},
+  client::ClientBuilder,
+  http::Http,
+};
 use songbird::{Config as VoiceConfig, SerenityInit as _, Songbird};
 use tokio::{
   net::TcpListener,
@@ -325,13 +329,13 @@ async fn run(
   let application = Arc::new(application);
   // Without sidecar URLs, `/quantum-emote` and `/react-emote` are neither registered nor answered.
   let commands = options.quantum.into_iter().fold(
-    commands::Commands::new(Arc::clone(&application), options.cache),
-    commands::Commands::with_quantum,
+    Commands::new(Arc::clone(&application), options.cache),
+    Commands::with_quantum,
   );
   let commands = options
     .chemistry
     .into_iter()
-    .fold(commands, commands::Commands::with_chemistry);
+    .fold(commands, Commands::with_chemistry);
   let watch_sets = config.general.watches_seven_tv_sets();
   let voice_changed = Arc::new(Notify::new());
   let (ready, voice_ready) = watch::channel(false);
@@ -349,7 +353,7 @@ async fn run(
     .activity(discord::presence())
     .event_handler(Events {
       ready,
-      commands,
+      commands: CommandHandler(commands),
       register_commands: options.register_commands,
       registration: OnceCell::new(),
       voice_changed: Arc::clone(&voice_changed),
@@ -485,6 +489,36 @@ async fn shutdown_signal() -> std::io::Result<()> {
   }
   #[cfg(not(unix))]
   tokio::signal::ctrl_c().await
+}
+
+/// Forwards gateway callbacks to slash, component, modal, and prefix commands.
+#[derive(Debug)]
+struct CommandHandler(Commands);
+
+impl discord::InteractionHandler for CommandHandler {
+  async fn register(&self, http: &Http) -> Result<()> {
+    self.0.register(http).await
+  }
+
+  async fn respond(&self, http: &Http, command: CommandInteraction) -> Result<()> {
+    self.0.respond(http, command).await
+  }
+
+  async fn autocomplete(&self, http: &Http, command: CommandInteraction) -> Result<()> {
+    self.0.autocomplete(http, command).await
+  }
+
+  async fn component(&self, http: &Http, button: ComponentInteraction) -> Result<()> {
+    self.0.component(http, button).await
+  }
+
+  async fn modal(&self, http: &Http, modal: ModalInteraction) -> Result<()> {
+    self.0.modal(http, modal).await
+  }
+
+  async fn respond_message(&self, http: &Http, message: &Message) -> Result<()> {
+    self.0.respond_message(http, message).await
+  }
 }
 
 #[cfg(test)]

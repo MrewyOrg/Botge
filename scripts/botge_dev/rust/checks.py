@@ -59,7 +59,7 @@ MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
         'test',
         '--locked',
         '-p',
-        'botge-discord',
+        'botge-commands',
         '--lib',
         '--',
         'commands::shortcuts::tests::shortcuts_preserve_exact_matches_aliases_and_unicode_boundaries',

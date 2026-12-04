@@ -70,7 +70,8 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 - `crates/botge-storage`: redb schema and synchronous transactions; no adapter dependencies.
 - `crates/botge-emotes`: providers, snapshots, 7TV events, and bounded rendering; no persistence.
 - `crates/botge-app`: authorization, state coordination, batch mutations, and composition admission.
-- `crates/botge-discord`: commands, gateway, and Discord access.
+- `crates/botge-commands`: slash, component, modal, and prefix command adapters.
+- `crates/botge-discord`: gateway and Discord access.
 - `crates/botge-activity`: Axum routes, signed proxy input, and HTTP response mapping.
 - `crates/botge-voice`: Songbird reconciliation through the application settings source.
 - `crates/botge-quantum`: quantum emote register budget, pool planner, and Q# sidecar client.

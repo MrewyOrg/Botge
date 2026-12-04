@@ -1,11 +1,5 @@
-//! Discord gateway, command and identity adapters for shared application operations.
-#![cfg_attr(test, feature(test))]
-#[cfg(test)]
-extern crate test;
-pub mod commands;
+//! Discord gateway and identity adapters for shared application operations.
 pub mod discord;
-#[cfg(test)]
-use botge_storage as storage;
 #[cfg(test)]
 use botge_test_support as tests;
 #[cfg(any(test, feature = "test-util"))]
