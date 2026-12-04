@@ -17,3 +17,6 @@
 # Preserve the vendored reference and license verbatim.
 # Preserve Discord's original icon assets.
 /assets/vsicons-custom-icons/*.svg
+# Gradle generates the wrapper scripts; `./gradlew wrapper` rewrites them.
+/android/gradlew
+/android/gradlew.bat

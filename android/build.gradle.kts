@@ -36,3 +36,24 @@ allprojects {
         lockAllConfigurations()
     }
 }
+
+// Android Lint's tool classpath pins Bouncy Castle, Guava, Commons Lang and HttpClient releases with
+// published advisories. Lint never ships in the app, but the dependency audit scans it too, so the
+// tool runs on current releases instead.
+val lintToolUpgrades =
+    with(libs) {
+        listOf(
+            lint.tool.bcpkix,
+            lint.tool.bcprov,
+            lint.tool.bcutil,
+            lint.tool.commons.lang3,
+            lint.tool.guava,
+            lint.tool.httpclient,
+        ).map { it.get().toString() }
+    }
+
+subprojects {
+    configurations.matching { it.name == "androidLintTool" }.configureEach {
+        resolutionStrategy.force(lintToolUpgrades)
+    }
+}
