@@ -4,8 +4,10 @@ Native Kotlin and Jetpack Compose app (`core/`, `app/`) for Android 9+ using `/a
 
 ## Quick commands
 
+From the repository root:
+
 ```sh
-cp botge.local.example.properties botge.local.properties
+cp android/botge.local.example.properties android/botge.local.properties
 .venv/bin/botge-dev android static
 .venv/bin/botge-dev android test
 .venv/bin/botge-dev android device

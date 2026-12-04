@@ -59,7 +59,7 @@ jobs:
         ${{ github.event_name == 'pull_request' && steps.paths.outputs.workflows || 'false' }}
       python: ${{ github.event_name == 'pull_request' && steps.paths.outputs.python || 'false' }}
       ios: ${{ github.event_name == 'pull_request' && steps.paths.outputs.ios || 'false' }}
-      android: ${{ github.event_name == 'pull_request' && steps.paths.outputs.android || 'false' }}
+      android: ${{ github.event_name == 'pull_request' && steps.paths.outputs.android || 'true' }}
       quantum-proofs:
         ${{ github.event_name == 'pull_request' && steps.paths.outputs.quantum-proofs || 'false' }}
       qsharp: ${{ github.event_name == 'pull_request' && steps.paths.outputs.qsharp || 'false' }}

@@ -1,12 +1,16 @@
 name: Set up Botge Android build
 description: >-
   Selects the runner's preinstalled JDK 21 and Android SDK and restores the Gradle dependency,
-  wrapper and build caches for the requested job.
+  wrapper and build caches for the requested job, and optionally Robolectric's Android jars.
 
 inputs:
   cache-name:
     description: Distinct cache name so parallel jobs never overwrite each other's Gradle cache.
     required: true
+  robolectric:
+    description: Whether to restore the Android jars that Robolectric downloads for unit tests.
+    required: false
+    default: 'false'
 
 runs:
   using: composite
@@ -34,3 +38,32 @@ runs:
           }}
         restore-keys: |
           gradle-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-
+
+    # Robolectric downloads one android-all jar per SDK level into the local Maven repository,
+    # outside Gradle's caches; the key follows the Robolectric version and the SDK levels tests use.
+    - name: Compute the Robolectric cache key
+      if: inputs.robolectric == 'true'
+      id: robolectric
+      shell: bash
+      run: |
+        version=$(sed -n "s/^robolectric = '\(.*\)'$/\1/p" android/gradle/libs.versions.toml)
+        if [ -z "$version" ]; then
+          printf 'No Robolectric version in android/gradle/libs.versions.toml.\n' >&2
+          exit 1
+        fi
+        sdks=$(
+          {
+            cat android/app/src/test/resources/robolectric.properties
+            grep -rhoE 'sdk = \[[^]]*\]' android/app/src/test/kotlin
+          } | sort -u | sha256sum | cut -c 1-16
+        )
+        printf 'prefix=robolectric-%s-%s-\n' "$RUNNER_OS" "$version" >> "$GITHUB_OUTPUT"
+        printf 'key=robolectric-%s-%s-%s\n' "$RUNNER_OS" "$version" "$sdks" >> "$GITHUB_OUTPUT"
+
+    - name: Restore Robolectric Android jars
+      if: inputs.robolectric == 'true'
+      uses: actions/cache@v6.1.0
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: ${{ steps.robolectric.outputs.key }}
+        restore-keys: ${{ steps.robolectric.outputs.prefix }}

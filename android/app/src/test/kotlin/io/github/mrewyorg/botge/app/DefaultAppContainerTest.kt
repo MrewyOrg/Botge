@@ -2,16 +2,24 @@ package io.github.mrewyorg.botge.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import io.github.mrewyorg.botge.BuildConfig
+import io.github.mrewyorg.botge.core.config.AppConfiguration
 import io.github.mrewyorg.botge.core.config.ConfigurationError
+import io.github.mrewyorg.botge.core.config.InvalidConfigurationException
 import io.github.mrewyorg.botge.testing.APPLICATION_ID
-import io.github.mrewyorg.botge.testing.TestContainer
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.Base64
+import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 
 @RunWith(AndroidJUnit4::class)
 class DefaultAppContainerTest {
@@ -38,19 +46,110 @@ class DefaultAppContainerTest {
 
     @Test
     fun buildsFromTheCompiledValues() {
-        // Local builds may have no values, while CI compiles placeholders; either is a setup.
-        assertNotNull(application.container.setup)
+        val expected =
+            try {
+                AppConfiguration.from(
+                    BuildConfig.API_BASE_URL,
+                    BuildConfig.DISCORD_APPLICATION_ID,
+                    BuildConfig.DEBUG,
+                )
+                null
+            } catch (error: InvalidConfigurationException) {
+                AppSetup.Unconfigured(error.error)
+            }
+
+        val setup = application.container.setup
+        if (expected == null) {
+            assertIs<AppSetup.Ready>(setup)
+        } else {
+            assertEquals(expected, setup)
+        }
     }
 
     @Test
-    fun sharesTheHttpClientWithImages() {
-        assertNotNull(application.newImageLoader(application))
-        application.containerOverride = TestContainer()
+    fun imagesLoadThroughTheContainerHttpClient() {
+        val container =
+            DefaultAppContainer(application, "https://botge.test/app/v1", APPLICATION_ID, false)
+        application.containerOverride = container
         try {
-            assertNotNull(application.newImageLoader(application))
-            assertNotNull(SingletonImageLoader.get(application))
+            ImageServer().use { server ->
+                val loader = application.newImageLoader(application)
+                val request = ImageRequest.Builder(application).data(server.url).build()
+
+                // Robolectric's legacy graphics cannot decode it, so only the download counts.
+                runBlocking { loader.execute(request) }
+
+                assertEquals(1, server.requests)
+                // The connection went back to the container's pool, not to another client's.
+                assertEquals(1, container.httpClient.connectionPool.connectionCount())
+            }
         } finally {
             application.containerOverride = null
+        }
+    }
+
+    /** Serves one 1×1 PNG over a kept-alive HTTP/1.1 connection on a local port. */
+    private class ImageServer : AutoCloseable {
+        private val socket = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+        private val worker = thread(isDaemon = true) { serve() }
+
+        @Volatile
+        private var connection: Socket? = null
+
+        val url = "http://127.0.0.1:${socket.localPort}/emote.png"
+
+        /** Requests served so far. */
+        @Volatile
+        var requests = 0
+            private set
+
+        private fun serve() {
+            try {
+                socket.accept().use { connection ->
+                    this.connection = connection
+                    val input = connection.getInputStream().bufferedReader()
+                    while (input.readLine().orEmpty().isNotEmpty()) {
+                        // Reads the request line and headers up to the blank line.
+                    }
+                    requests++
+                    val header =
+                        listOf(
+                            "HTTP/1.1 200 OK",
+                            "Content-Type: image/png",
+                            "Content-Length: ${PNG.size}",
+                            "",
+                            "",
+                        ).joinToString(CRLF)
+                    connection.getOutputStream().apply {
+                        write(header.toByteArray())
+                        write(PNG)
+                        flush()
+                    }
+                    // Keeps the connection open, so the client can pool it.
+                    input.read()
+                }
+            } catch (_: IOException) {
+                // The test closed the server.
+            }
+        }
+
+        override fun close() {
+            socket.close()
+            connection?.close()
+            worker.join(JOIN_MILLIS)
+        }
+
+        private companion object {
+            const val JOIN_MILLIS = 5_000L
+
+            /** HTTP's line ending. */
+            const val CRLF = "\r\n"
+
+            val PNG: ByteArray =
+                Base64.getDecoder().decode(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQ" +
+                        "GAhKmMIQAAAABJRU5ErkJggg==",
+                )
         }
     }
 }
