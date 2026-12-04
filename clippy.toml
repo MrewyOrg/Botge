@@ -59,6 +59,7 @@ allowed-duplicate-crates = [
   'tokio-websockets',
   'tungstenite',
   'webpki-roots',
+  'windows-link',
   'windows-sys',
   'windows-targets',
   'windows_aarch64_gnullvm',
