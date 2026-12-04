@@ -17,6 +17,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.mrewyorg.botge.app.AppSetup
 import io.github.mrewyorg.botge.app.LaunchRequest
 import io.github.mrewyorg.botge.app.LaunchRequests
+import io.github.mrewyorg.botge.app.ServerStatus
 import io.github.mrewyorg.botge.core.api.EmoteAction
 import io.github.mrewyorg.botge.core.api.SharedGuild
 import io.github.mrewyorg.botge.history.CatalogHistoryRoute
@@ -28,6 +29,7 @@ import io.github.mrewyorg.botge.history.CatalogHistoryRoute
  * @param guild The selected server.
  * @param onSignedOut Logs out when Discord no longer accepts the login.
  * @param launchRequests Shortcut requests; Search emotes focuses the search field.
+ * @param status Announces catalog restores and tells whether the settings have unsaved changes.
  * @param modifier Modifier for the screen.
  * @param viewModel Loads the server's emotes and the 7TV rankings.
  */
@@ -37,6 +39,7 @@ fun EmotesRoute(
     guild: SharedGuild,
     onSignedOut: () -> Unit,
     launchRequests: LaunchRequests,
+    status: ServerStatus,
     modifier: Modifier = Modifier,
     viewModel: EmotesViewModel =
         viewModel(
@@ -44,7 +47,7 @@ fun EmotesRoute(
             factory =
                 viewModelFactory {
                     initializer {
-                        EmotesViewModel(setup.api, setup.discovery, guild.id, onSignedOut)
+                        EmotesViewModel(setup.api, setup.discovery, guild.id, onSignedOut, status)
                     }
                 },
         ),
@@ -65,7 +68,7 @@ fun EmotesRoute(
         CatalogHistoryRoute(
             setup = setup,
             guildId = guild.id,
-            onCatalogChange = viewModel::refresh,
+            status = status,
             onSignedOut = onSignedOut,
             onBack = { showsHistory = false },
             modifier = modifier,

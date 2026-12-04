@@ -70,4 +70,12 @@ class TestContainer(
     override val loginCallbacks: LoginCallbacks = LoginCallbacks()
     override val launchRequests: LaunchRequests = LaunchRequests()
     override val guessNotifier: GuessNotifier = notifier
+
+    /** How many times logout cleared the caches. */
+    var cacheClears = 0
+        private set
+
+    override suspend fun clearCaches() {
+        cacheClears++
+    }
 }

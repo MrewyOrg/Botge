@@ -4,6 +4,8 @@ import io.github.mrewyorg.botge.core.auth.AuthSession
 import io.github.mrewyorg.botge.core.auth.DiscordOAuth
 import io.github.mrewyorg.botge.core.auth.MemorySecretStore
 import io.github.mrewyorg.botge.core.auth.OAuthTokens
+import io.github.mrewyorg.botge.core.auth.SecretStore
+import io.github.mrewyorg.botge.core.auth.SecretStoreException
 import io.github.mrewyorg.botge.core.net.FakeTransport
 import io.github.mrewyorg.botge.core.net.text
 import kotlinx.coroutines.test.runTest
@@ -93,6 +95,30 @@ class BotgeApiTest {
             transport.respond(401, """{"message":"expired","code":"oauth_expired"}""")
             transport.fail()
             assertFailsWith<ApiError.Network> { api().guilds() }
+        }
+
+    @Test
+    fun unsavedRenewalIsARetryableNetworkError() =
+        runTest {
+            val full =
+                object : SecretStore by store {
+                    override fun write(
+                        value: ByteArray,
+                        key: String,
+                    ) = throw SecretStoreException("full")
+                }
+            val api = api()
+            val session = AuthSession(DiscordOAuth("123456789012345678"), transport, full) { now }
+            val failing = BotgeApi(api.baseUrl, session, transport)
+            transport.respond(401, """{"message":"expired","code":"oauth_expired"}""")
+            transport.respond(200, RENEWED_TOKENS)
+
+            assertFailsWith<ApiError.Network> { failing.guilds() }
+
+            transport.respond(200, guildsBody)
+            failing.guilds()
+            assertEquals("Bearer a2", transport.requests.last().headers["Authorization"])
+            assertEquals(3, transport.requests.size, "the retry needs no second renewal")
         }
 
     @Test

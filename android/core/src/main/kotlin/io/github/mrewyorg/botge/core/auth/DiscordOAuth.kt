@@ -28,7 +28,7 @@ public class DiscordOAuth(
 
     /** The redirect URI registered on the Discord application; the iPhone app uses the same one. */
     public val redirectUri: String
-        get() = "$callbackScheme:/authorize/callback"
+        get() = "$callbackScheme:$CALLBACK_PATH"
 
     /**
      * Returns the authorization page URL opened in a Custom Tab.
@@ -50,7 +50,7 @@ public class DiscordOAuth(
                     "redirect_uri" to redirectUri,
                     "code_challenge" to pkce.challenge,
                     "code_challenge_method" to "S256",
-                    "state" to state,
+                    STATE to state,
                 ),
             )
 
@@ -63,24 +63,15 @@ public class DiscordOAuth(
      * @throws LoginFailure.StateMismatch when `state` differs from [expectedState].
      * @throws LoginFailure.Denied for an OAuth error.
      * @throws LoginFailure.MalformedResponse when the callback is not this application's redirect
-     *   or has no code.
+     *   URI or has no code.
      */
     public fun authorizationCode(
         callback: String,
         expectedState: String,
     ): String {
-        val uri =
-            try {
-                URI(callback)
-            } catch (_: URISyntaxException) {
-                throw LoginFailure.MalformedResponse
-            }
-        if (uri.scheme != callbackScheme) {
-            throw LoginFailure.MalformedResponse
-        }
-
+        val uri = redirect(callback) ?: throw LoginFailure.MalformedResponse
         val items = queryItems(uri.rawQuery)
-        if (items["state"] != expectedState) {
+        if (items[STATE] != expectedState) {
             throw LoginFailure.StateMismatch
         }
         items["error"]?.let { throw LoginFailure.Denied(it) }
@@ -89,6 +80,45 @@ public class DiscordOAuth(
             throw LoginFailure.MalformedResponse
         }
         return code
+    }
+
+    /**
+     * Returns whether [callback] is Discord's answer to the login that sent [expectedState]: this
+     * application's redirect URI carrying that `state`.
+     *
+     * Any app can open the redirect URI, so a callback that fails this check says nothing about the
+     * login in progress and can be ignored.
+     *
+     * @param callback The URI that reached the app.
+     * @param expectedState The state sent with the request.
+     * @return Whether the callback answers that request.
+     */
+    public fun answers(
+        callback: String,
+        expectedState: String,
+    ): Boolean {
+        val uri = redirect(callback) ?: return false
+        return try {
+            queryItems(uri.rawQuery)[STATE] == expectedState
+        } catch (_: LoginFailure.MalformedResponse) {
+            false
+        }
+    }
+
+    /** Parses [callback] when it is exactly [redirectUri] plus a query, or returns `null`. */
+    private fun redirect(callback: String): URI? {
+        val uri =
+            try {
+                URI(callback)
+            } catch (_: URISyntaxException) {
+                return null
+            }
+        val isRedirect =
+            uri.scheme == callbackScheme &&
+                uri.rawAuthority == null &&
+                uri.rawPath == CALLBACK_PATH &&
+                uri.rawFragment == null
+        return uri.takeIf { isRedirect }
     }
 
     /**
@@ -159,8 +189,20 @@ public class DiscordOAuth(
 
     /** Endpoints, the requested scope and response decoding. */
     public companion object {
+        /** The query item that ties Discord's redirect to the request. */
+        private const val STATE = "state"
+
         /** The form field naming the Discord application. */
         private const val CLIENT_ID = "client_id"
+
+        /** The path of [redirectUri]. */
+        private const val CALLBACK_PATH = "/authorize/callback"
+
+        /** The OAuth error for a code or refresh token that Discord no longer accepts. */
+        private const val INVALID_GRANT = "invalid_grant"
+
+        /** Statuses that carry an OAuth error body (RFC 6749, section 5.2). */
+        private val GRANT_ERROR_STATUSES = setOf(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED)
 
         /** The only scope Botge requests. */
         public const val SCOPE: String = "identify"
@@ -182,18 +224,22 @@ public class DiscordOAuth(
          * @param response The HTTP response.
          * @param now The time the response arrived, for the expiry date.
          * @return The issued tokens.
-         * @throws LoginFailure.Rejected for a 4xx answer.
-         * @throws LoginFailure.Network for other non-success statuses.
+         * @throws LoginFailure.Rejected when Discord answers `invalid_grant`: the code or refresh
+         *   token is no longer valid, so only a new login helps.
+         * @throws LoginFailure.Network for other non-success statuses, such as a rate limit, which
+         *   may pass; the refresh token is kept.
          * @throws LoginFailure.MalformedResponse when the body is invalid.
          */
         public fun tokens(
             response: HttpResponse,
             now: Instant,
         ): OAuthTokens {
-            when (response.status) {
-                in HttpStatus.SUCCESS -> Unit
-                in HttpStatus.CLIENT_ERROR -> throw LoginFailure.Rejected
-                else -> throw LoginFailure.Network
+            if (response.status !in HttpStatus.SUCCESS) {
+                throw if (oauthError(response) == INVALID_GRANT) {
+                    LoginFailure.Rejected
+                } else {
+                    LoginFailure.Network
+                }
             }
             val body =
                 try {
@@ -215,6 +261,20 @@ public class DiscordOAuth(
                 expiresAtEpochMillis = now.plusSeconds(body.expiresIn).toEpochMilli(),
                 scope = body.scope,
             )
+        }
+
+        /** The OAuth `error` code of a 400 or 401 answer, or `null` for anything else. */
+        private fun oauthError(response: HttpResponse): String? {
+            if (response.status !in GRANT_ERROR_STATUSES) {
+                return null
+            }
+            return try {
+                json.decodeFromString<TokenError>(response.body.decodeToString()).error
+            } catch (_: SerializationException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
         }
 
         /**

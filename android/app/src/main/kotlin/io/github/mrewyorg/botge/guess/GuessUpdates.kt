@@ -1,6 +1,7 @@
 package io.github.mrewyorg.botge.guess
 
 import io.github.mrewyorg.botge.core.game.GameMessage
+import io.github.mrewyorg.botge.core.game.GamePhase
 
 /**
  * The state after one room message.
@@ -21,17 +22,20 @@ internal fun GuessUiState.applying(
         }
 
         GameMessage.Wrong -> {
-            copy(wrongGuesses = wrongGuesses + 1)
+            copy(wrongGuesses = wrongGuesses + 1, isLastGuessWrong = true)
         }
 
         is GameMessage.State -> {
             val next = message.state
+            val isNewRound = next.round != game?.round
+            val isSameRound = !isNewRound && next.phase == GamePhase.Round
             copy(
                 connection = GuessConnection.Connected,
                 game = next,
                 receivedAt = receivedAt,
                 imageUrl = next.image?.let(imageUrl),
-                guess = if (next.round != game?.round) "" else guess,
+                guess = if (isNewRound) "" else guess,
+                isLastGuessWrong = isLastGuessWrong && isSameRound,
             )
         }
     }

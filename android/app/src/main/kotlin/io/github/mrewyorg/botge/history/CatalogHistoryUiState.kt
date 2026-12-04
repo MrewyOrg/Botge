@@ -13,6 +13,8 @@ import io.github.mrewyorg.botge.core.api.CatalogRestorePreview
  * @property failure Why the last request failed, if it did.
  * @property restoredRevision The revision the last restore saved, if one did.
  * @property needsReload Whether the history failed to reload after that restore.
+ * @property isRestoreBlocked Whether the server settings have unsaved changes, which a restore
+ *   could overwrite; restoring waits until they are saved or discarded.
  */
 data class CatalogHistoryUiState(
     val history: CatalogHistory? = null,
@@ -21,4 +23,5 @@ data class CatalogHistoryUiState(
     val failure: ApiError? = null,
     val restoredRevision: Long? = null,
     val needsReload: Boolean = false,
+    val isRestoreBlocked: Boolean = false,
 )

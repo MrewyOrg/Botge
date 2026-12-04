@@ -143,6 +143,7 @@ private fun PreviewContent(
             emote = emote,
             isPreview = true,
             modifier = Modifier.size(Metrics.emotePreviewSize).testTag("preview.image"),
+            isDecorative = true,
         )
         Text(
             text = emote.name,

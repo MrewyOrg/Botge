@@ -12,9 +12,10 @@ import io.github.mrewyorg.botge.core.auth.LoginFailure
  *
  * Like the iPhone app, Botge never shows the page in its own web view: the user's browser keeps
  * Discord's passkeys and password manager and applies protections such as Advanced Protection's
- * hardened browsing. The tab is ephemeral, as on iPhone, so no Discord cookies outlive the login.
- * Browsers without Auth Tab support open a Custom Tab instead, and the redirect then arrives
- * through the activity's intent filter.
+ * hardened browsing. The app asks for an ephemeral tab, as on iPhone, so that no Discord cookies
+ * outlive the login, but only browsers that support ephemeral browsing honor it; others share
+ * the browser's own Discord session. Browsers without Auth Tab support open a Custom Tab
+ * instead, and the redirect then arrives through the activity's intent filter.
  */
 object LoginBrowser {
     /**

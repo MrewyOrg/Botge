@@ -17,6 +17,12 @@ import io.github.mrewyorg.botge.core.game.progress
  * @property imageUrl The round image, while the round or reveal shows one.
  * @property guess The guess being typed, at most as long as the hint.
  * @property wrongGuesses Counts wrong guesses, so the field can shake each time.
+ * @property shownWrongGuesses How many wrong guesses the screen has shaken for, so a rotation or
+ *   returning to the tab does not shake again.
+ * @property isLastGuessWrong Whether the round's last guess was wrong, until the next guess or
+ *   round, so the status says so.
+ * @property asksNotificationPermission Whether the screen should ask, once per room, for permission
+ *   to show the match notification.
  */
 data class GuessUiState(
     val room: GameRoomCode? = null,
@@ -27,7 +33,14 @@ data class GuessUiState(
     val imageUrl: String? = null,
     val guess: String = "",
     val wrongGuesses: Int = 0,
+    val shownWrongGuesses: Int = 0,
+    val isLastGuessWrong: Boolean = false,
+    val asksNotificationPermission: Boolean = false,
 )
+
+/** Whether a wrong guess arrived that the screen has not shaken for yet. */
+val GuessUiState.hasNewWrongGuess: Boolean
+    get() = wrongGuesses > shownWrongGuesses
 
 /** Whether a round is open for guesses. */
 val GuessUiState.isGuessing: Boolean

@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import coil3.compose.SubcomposeAsyncImage
 import coil3.gif.repeatCount
@@ -25,12 +26,15 @@ import io.github.mrewyorg.botge.core.emotes.EmoteImageUrl
  * @param emote The emote.
  * @param modifier Modifier for the image, which sets its size.
  * @param isPreview Whether to load the largest image instead of the grid image.
+ * @param isDecorative Whether the emote's name is already shown beside the image, so that
+ *   accessibility services read it once.
  */
 @Composable
 fun EmoteImage(
     emote: CatalogEmote,
     modifier: Modifier = Modifier,
     isPreview: Boolean = false,
+    isDecorative: Boolean = false,
 ) {
     val context = LocalContext.current
     val url = if (isPreview) EmoteImageUrl.preview(emote) else EmoteImageUrl.tile(emote)
@@ -52,11 +56,11 @@ fun EmoteImage(
         }
     SubcomposeAsyncImage(
         model = request,
-        contentDescription = emote.name,
+        contentDescription = emote.name.takeUnless { isDecorative },
         contentScale = ContentScale.Fit,
         modifier = modifier,
-        loading = { Fallback(emote, isLoading = true) },
-        error = { Fallback(emote, isLoading = false) },
+        loading = { Fallback(emote, isLoading = true, isDecorative = isDecorative) },
+        error = { Fallback(emote, isLoading = false, isDecorative = isDecorative) },
     )
 }
 
@@ -64,11 +68,13 @@ fun EmoteImage(
 private fun Fallback(
     emote: CatalogEmote,
     isLoading: Boolean,
+    isDecorative: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val semantics = if (isDecorative) Modifier.clearAndSetSemantics {} else Modifier
     Box(
         modifier =
-            modifier.background(
+            modifier.then(semantics).background(
                 MaterialTheme.colorScheme.surfaceContainerHighest,
                 MaterialTheme.shapes.small,
             ),

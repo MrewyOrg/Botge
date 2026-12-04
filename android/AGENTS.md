@@ -2,10 +2,13 @@
 
 These rules add to the [root guidance](../AGENTS.md) for the Kotlin app; the
 [Android guide](https://mrewyorg.github.io/Botge/development/android/) covers setup and checks, and
-ktlint, detekt and Android Lint enforce the rest with warnings as errors.
+ktlint, detekt and Android Lint enforce the rest with warnings as errors. `android static` runs
+detekt's source-only `detekt` task, so rules that need type resolution do not run yet.
 
-Every dependency version lives in `gradle/libs.versions.toml`; run
-`.venv/bin/botge-dev android lock` after changing one, so the lockfiles match.
+Every library and plugin version lives in `gradle/libs.versions.toml`; run
+`.venv/bin/botge-dev android lock` after changing one, so the lockfiles match. SDK levels live in
+`app/build.gradle.kts`, `app/src/test/resources/robolectric.properties` and the emulator image in
+`.github/workflows/_ci-android.yml`.
 
 - Logic belongs in `core` (plain Kotlin, explicit API mode) or a `ViewModel`, tested on the JVM or
   Robolectric; composables stay thin and take state and callbacks.
@@ -33,4 +36,4 @@ Linters cannot judge these. Each names its source in the
   (architecture recommendations).
 - **Accessibility:** every icon has a content description or is decorative, touch targets are at
   least 48dp, and text scales; error text is a live region.
-- **Privacy:** request only `identify`; disclose data in `docs/PRIVACY.md`.
+- **Privacy:** request only `identify`; disclose data in `docs/ANDROID_PRIVACY.md`.

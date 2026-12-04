@@ -1,5 +1,6 @@
 package io.github.mrewyorg.botge.server
 
+import io.github.mrewyorg.botge.app.ServerStatus
 import io.github.mrewyorg.botge.core.api.ApiError
 import io.github.mrewyorg.botge.core.api.SharedGuild
 import io.github.mrewyorg.botge.core.settings.BorderColor
@@ -31,6 +32,7 @@ class ServerSettingsViewModelTest {
     private val container = TestContainer(signedIn = true)
     private val transport: FakeTransport = container.transport
     private var signedOut = false
+    private val status = ServerStatus()
 
     @Before
     fun setMain() {
@@ -44,7 +46,8 @@ class ServerSettingsViewModelTest {
 
     private fun TestScope.viewModel(isAdministrator: Boolean = true): ServerSettingsViewModel {
         val guild = SharedGuild("9", "Lounge", isAdministrator = isAdministrator)
-        val viewModel = ServerSettingsViewModel(container.api, guild) { signedOut = true }
+        val viewModel =
+            ServerSettingsViewModel(container.api, guild, { signedOut = true }, status)
         advanceUntilIdle()
         return viewModel
     }
@@ -179,6 +182,59 @@ class ServerSettingsViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(ServerMessage.Failed(ApiError.Rejected("Unknown set.")), state.message)
             assertTrue(state.hasChanges && !state.isSaving)
+        }
+
+    @Test
+    fun reportsUnsavedChangesAndReloadsAfterACatalogRestore() =
+        runTest(dispatcher) {
+            transport.routeSettings()
+            val viewModel = viewModel()
+            assertFalse(status.hasUnsavedSettings.value)
+
+            viewModel.editDrafts { it.copy(voice = it.voice.copy(channelId = "c2")) }
+            advanceUntilIdle()
+            assertTrue(status.hasUnsavedSettings.value)
+            viewModel.discardChanges()
+            advanceUntilIdle()
+            assertFalse(status.hasUnsavedSettings.value)
+
+            status.catalogRestored()
+            advanceUntilIdle()
+            assertEquals(2, transport.sent("/settings/emotes/read").size)
+            assertFalse(viewModel.uiState.value.isLoading)
+        }
+
+    @Test
+    fun loadsTheAdministratorSettingsWhenTheRoleChanges() =
+        runTest(dispatcher) {
+            transport.routeSettings()
+            val viewModel = viewModel(isAdministrator = false)
+            assertTrue(transport.sent("/settings/emotes/read").isEmpty())
+
+            viewModel.updateGuild(SharedGuild("9", "Lounge", isAdministrator = false))
+            viewModel.updateGuild(SharedGuild("8", "Other", isAdministrator = true))
+            advanceUntilIdle()
+            assertTrue(transport.sent("/settings/emotes/read").isEmpty())
+
+            viewModel.updateGuild(SharedGuild("9", "Lounge", isAdministrator = true))
+            advanceUntilIdle()
+            val state = viewModel.uiState.value
+            assertTrue(state.isAdministrator)
+            assertEquals("c1", state.drafts.voice.channelId)
+        }
+
+    @Test
+    fun aNewerLoadReplacesOneStillRunning() =
+        runTest(dispatcher) {
+            transport.routeSettings()
+            val viewModel = viewModel()
+
+            viewModel.load()
+            viewModel.load()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertEquals(2, transport.sent("/settings/border/read").size)
         }
 
     @Test

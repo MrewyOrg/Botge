@@ -39,6 +39,9 @@ class SystemGuessNotifier(
 ) : GuessNotifier {
     private val manager = NotificationManagerCompat.from(context)
 
+    /** Whether the channel exists; it is created with the first notification, not each update. */
+    private var hasChannel = false
+
     override fun show(
         guild: SharedGuild,
         progress: MatchProgress,
@@ -46,7 +49,10 @@ class SystemGuessNotifier(
         if (!canNotify()) {
             return
         }
-        createChannel()
+        if (!hasChannel) {
+            createChannel()
+            hasChannel = true
+        }
         val round = context.getString(R.string.guess_round, progress.round, progress.rounds)
         val public =
             builder(progress)

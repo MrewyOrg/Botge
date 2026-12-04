@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.browser.auth.AuthTabIntent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -122,7 +123,7 @@ class AppFlowTest {
     }
 
     @Test
-    fun cancelledLoginExplainsAndCanRestart() {
+    fun cancelledLoginIsSilentAndCanRestart() {
         val scenario = launch(TestContainer())
         val (authTab, _) = startLogin(scenario)
 
@@ -130,22 +131,26 @@ class AppFlowTest {
             shadowOf(activity).receiveResult(authTab, Activity.RESULT_CANCELED, null)
         }
 
-        compose.onNodeWithText("Login was cancelled.").assertIsDisplayed()
+        compose.onNodeWithText("Login was cancelled.").assertDoesNotExist()
         compose.onNodeWithTag("login.discord").assertIsEnabled()
     }
 
     @Test
-    fun forgedRedirectIsRejected() {
+    fun forgedRedirectIsIgnored() {
         val container = TestContainer()
+        container.transport.respond(200, TOKENS_JSON)
+        container.transport.respond(200, GUILDS_JSON)
         val scenario = launch(container)
-        startLogin(scenario)
+        val (_, state) = startLogin(scenario)
 
         scenario.onActivity { deliver(it, redirect("forged")) }
 
         compose
             .onNodeWithText("Discord’s answer could not be verified. Try logging in again.")
-            .assertIsDisplayed()
+            .assertDoesNotExist()
         assertTrue(container.transport.requests.isEmpty())
+        scenario.onActivity { deliver(it, redirect(state)) }
+        compose.waitUntil { container.session.isSignedIn.value }
     }
 
     @Test
@@ -194,6 +199,34 @@ class AppFlowTest {
         compose.waitUntil { !container.session.isSignedIn.value }
         compose.onNodeWithText("Continue with Discord").assertIsDisplayed()
         assertEquals(null, container.selection.selectedId.value)
+    }
+
+    @Test
+    fun logoutEndsTheAccountAndTheNextLoginLoadsItsOwnServers() {
+        val container = TestContainer(signedIn = true)
+        container.transport.route("/guilds", 200, GUILDS_JSON)
+        container.transport.route("/guilds", 200, """{"guilds":[{"id":"7","name":"Omega"}]}""")
+        container.transport.route("/catalog", 200, """{"emotes":[]}""")
+        container.transport.route("/oauth2/token", 200, TOKENS_JSON)
+        container.transport.route("/revoke", 200, "")
+        val scenario = launch(container)
+        compose.onNodeWithText("Zeta").performClick()
+        compose.onNodeWithTag("nav.Servers").performClick()
+
+        compose.onNodeWithTag("servers.menu").performClick()
+        compose.onNodeWithTag("servers.signOut").performClick()
+        compose.onNodeWithTag("servers.confirmSignOut").performClick()
+        compose.waitUntil { !container.session.isSignedIn.value }
+        compose.waitUntil { container.cacheClears == 1 }
+
+        val (authTab, state) = startLogin(scenario)
+        scenario.onActivity { activity ->
+            shadowOf(activity).receiveResult(authTab, Activity.RESULT_OK, redirect(state))
+        }
+        compose.waitUntil { container.session.isSignedIn.value }
+        compose.onNodeWithText("Omega").assertIsDisplayed()
+        assertTrue(compose.onAllNodes(hasText("Zeta")).fetchSemanticsNodes().isEmpty())
+        assertEquals(2, container.transport.sent("/guilds").size)
     }
 
     @Test
