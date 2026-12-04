@@ -8,12 +8,17 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# Nightly libtest `#[bench]` targets; stable `cargo test` builds without them.
+nightly-bench = ['botge-commands/nightly-bench']
+
 [dependencies]
 anyhow.workspace = true
 axum.workspace = true
 botge-activity.workspace = true
 botge-app.workspace = true
 botge-chemistry.workspace = true
+botge-commands.workspace = true
 botge-discord.workspace = true
 botge-domain.workspace = true
 botge-quantum.workspace = true

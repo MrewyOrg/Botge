@@ -51,7 +51,9 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 
 ## Pull requests and issues
 
-- Branch flow: changes reach `main` only via same-repo PRs from `dev`; Dependabot targets `dev`.
+- Branch flow: work on `<type>/<topic>` (agents: `claude/<topic>`) from `dev`, open a PR into `dev`,
+  merge after the required `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot
+  targets `dev`. Agents never push to `dev` or `main` directly.
 - Commitlint: before opening/updating a PR, validate title
   (`printf '%s\n' "$PR_TITLE" | npx --no-install commitlint`) and commits
   (`npx --no-install commitlint --from="$BASE_SHA" --to=HEAD --verbose`) against the current
@@ -70,7 +72,8 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 - `crates/botge-storage`: redb schema and synchronous transactions; no adapter dependencies.
 - `crates/botge-emotes`: providers, snapshots, 7TV events, and bounded rendering; no persistence.
 - `crates/botge-app`: authorization, state coordination, batch mutations, and composition admission.
-- `crates/botge-discord`: commands, gateway, and Discord access.
+- `crates/botge-commands`: slash, component, modal, and prefix command adapters.
+- `crates/botge-discord`: gateway and Discord access.
 - `crates/botge-activity`: Axum routes, signed proxy input, and HTTP response mapping.
 - `crates/botge-voice`: Songbird reconciliation through the application settings source.
 - `crates/botge-quantum`: quantum emote register budget, pool planner, and Q# sidecar client.

@@ -99,7 +99,7 @@ jobs:
       run-ts-coverage:
         ${{ needs.changes.outputs.tooling == 'true' || needs.changes.outputs.activity == 'true' }}
       run-go: ${{ needs.changes.outputs.go == 'true' }}
-      qualify-activity-image-in-release: ${{ inputs.qualify-activity-image-in-release }}
+      qualify-activity-image-in-release: ${{ inputs.qualify-activity-image-in-release == true }}
 
   rust:
     name: Rust
@@ -154,7 +154,7 @@ jobs:
     if: >-
       always() && !cancelled() && (needs.check-pr-target.result == 'success' ||
       needs.check-pr-target.result == 'skipped') && github.event_name == 'pull_request' &&
-      inputs.run-security != false
+      format('{0}', inputs.run-security) != 'false'
     uses: $/.github/workflows/dependency-security.yml
 
   ci:

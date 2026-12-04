@@ -15,7 +15,7 @@ app.command(
 app.command(
     'botge_dev.rust.app:app',
     name='rust',
-    help='Rust workspace checks, coverage, Miri, and benchmarks.',
+    help='Rust workspace checks, coverage, stable tests, Miri, and benchmarks.',
 )
 app.command(
     'botge_dev.ios.app:app',

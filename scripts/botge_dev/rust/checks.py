@@ -1,6 +1,7 @@
-"""Run Rust static, dependency, coverage, Miri, and benchmark checks."""
+"""Run Rust static, dependency, coverage, stable, Miri, and benchmark checks."""
 
 import os
+import tomllib
 from typing import Annotated
 
 import cyclopts
@@ -8,6 +9,9 @@ import cyclopts
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
 from botge_dev.rust.coverage import verify_rust_coverage_json
+
+# Nightly libtest benchmarks stay behind this feature so `cargo test` also builds on stable.
+NIGHTLY_BENCH_FEATURES = ('--features', 'botge/nightly-bench')
 
 MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
     (
@@ -59,7 +63,7 @@ MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
         'test',
         '--locked',
         '-p',
-        'botge-discord',
+        'botge-commands',
         '--lib',
         '--',
         'commands::shortcuts::tests::shortcuts_preserve_exact_matches_aliases_and_unicode_boundaries',
@@ -86,7 +90,16 @@ def static_command() -> None:
     cargo = require_tool('cargo')
     for args in (
         ('fmt', '--all', '--check'),
-        ('clippy', '--workspace', '--locked', '--all-targets', '--', '-D', 'warnings'),
+        (
+            'clippy',
+            '--workspace',
+            '--locked',
+            '--all-targets',
+            *NIGHTLY_BENCH_FEATURES,
+            '--',
+            '-D',
+            'warnings',
+        ),
         ('doc', '--workspace', '--locked', '--no-deps', '--document-private-items'),
         ('test', '--workspace', '--locked', '--doc'),
     ):
@@ -137,6 +150,7 @@ def coverage_command(
             '95',
             '--fail-under-regions',
             '95',
+            *NIGHTLY_BENCH_FEATURES,
             *extra_args,
         ),
         cwd=root,
@@ -149,6 +163,21 @@ def coverage_command(
         capture_output=True,
     )
     verify_rust_coverage_json(report.stdout)
+
+
+def stable_command() -> None:
+    """Build and run the workspace tests on the stable `rust-version` production uses."""
+    root = repo_root()
+    cargo = require_tool('cargo')
+    rustup = require_tool('rustup')
+    with (root / 'Cargo.toml').open('rb') as manifest:
+        toolchain = tomllib.load(manifest)['workspace']['package']['rust-version']
+    run(
+        (rustup, 'toolchain', 'install', toolchain, '--no-self-update', '--profile', 'minimal'),
+        cwd=root,
+    )
+    for args in (('check', '--workspace', '--locked'), ('test', '--workspace', '--locked')):
+        run((cargo, f'+{toolchain}', *args, '--target-dir', 'target/stable'), cwd=root)
 
 
 def miri_command() -> None:
@@ -165,4 +194,7 @@ def bench_command(
     """Run nightly libtest benchmarks."""
     root = repo_root()
     cargo = require_tool('cargo')
-    run((cargo, 'bench', '--workspace', '--locked', '--', *extra_args), cwd=root)
+    run(
+        (cargo, 'bench', '--workspace', '--locked', *NIGHTLY_BENCH_FEATURES, '--', *extra_args),
+        cwd=root,
+    )

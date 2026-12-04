@@ -1,10 +1,4 @@
-//! Dispatches Discord commands through shared catalog and render state.
-//!
-//! `compose` resolves and renders inputs, `prefix` handles attached `+emote` messages,
-//! `autocomplete` and `shortcuts` perform name matching, and `registration` owns the
-//! command definitions. `clear` contains the separate message-cleanup workflow, `quantum`
-//! the `/quantum-emote` command, and `chemistry` the `/react-emote` command that exist only when
-//! their respective sidecars are configured.
+//! Slash, component, modal, and prefix dispatch for one process.
 
 mod autocomplete;
 mod chemistry;
@@ -20,7 +14,6 @@ mod stacks;
 use std::{num::NonZeroU64, sync::Arc};
 
 use anyhow::Result;
-use reqwest::Url;
 use serenity::{
   all::{
     CommandDataOption, CommandDataOptionValue, CommandInteraction, ComponentInteraction,
@@ -29,6 +22,7 @@ use serenity::{
   builder::{CreateAllowedMentions, CreateAttachment, EditInteractionResponse},
   http::Http,
 };
+use url::Url;
 
 use botge_app::Application;
 use botge_chemistry::ChemistryClient;
@@ -98,8 +92,8 @@ impl Commands {
   ///
   /// # Errors
   ///
-  /// Returns the Discord failures described by [`registration::register`].
-  pub(crate) async fn register(&self, http: &Http) -> Result<()> {
+  /// Returns Discord HTTP failures while creating or deleting global commands.
+  pub async fn register(&self, http: &Http) -> Result<()> {
     registration::register(http, &self.names().collect::<Vec<_>>()).await
   }
 
@@ -181,7 +175,7 @@ impl Commands {
   /// # Errors
   ///
   /// Returns an error if Discord rejects the component response.
-  pub(crate) async fn component(&self, http: &Http, button: ComponentInteraction) -> Result<()> {
+  pub async fn component(&self, http: &Http, button: ComponentInteraction) -> Result<()> {
     if let Some(control) = stacks::button_control(&button.data.custom_id) {
       return self.stack_button(http, &button, control).await;
     }

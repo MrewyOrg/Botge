@@ -25,8 +25,8 @@ use reqwest::StatusCode;
 use serde::Deserialize;
 use serenity::{
   all::{
-    ActivityData, ChannelType, Context, EventHandler, Guild, GuildId, Interaction, Member, Message,
-    Permissions, Ready, UserId,
+    ActivityData, ChannelType, CommandInteraction, ComponentInteraction, Context, EventHandler,
+    Guild, GuildId, Interaction, Member, Message, ModalInteraction, Permissions, Ready, UserId,
   },
   async_trait,
   cache::Cache,
@@ -40,7 +40,6 @@ use botge_app::access::{
 };
 use futures_util::{StreamExt as _, TryStreamExt as _};
 
-use crate::commands::Commands;
 use botge_domain::settings::discord_id;
 
 /// OAuth application identity configured together to avoid mismatched constructor arguments.
@@ -627,11 +626,78 @@ fn guild_access_error(error: serenity::Error) -> ApiError {
   ApiError::upstream(error)
 }
 
+/// Discord interaction and prefix callbacks invoked by the gateway.
+///
+/// [`Events`] stores one handler and forwards ready, interaction, and message callbacks to it.
+pub trait InteractionHandler: std::fmt::Debug + Send + Sync {
+  /// Replaces the bot's global commands with the handler's current set.
+  ///
+  /// # Errors
+  ///
+  /// Returns the handler's registration failure.
+  fn register(&self, http: &Http) -> impl Future<Output = anyhow::Result<()>> + Send;
+
+  /// Answers one slash command.
+  ///
+  /// # Errors
+  ///
+  /// Returns the handler's reply failure.
+  fn respond(
+    &self,
+    http: &Http,
+    command: CommandInteraction,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send;
+
+  /// Returns choices for one slash-command option.
+  ///
+  /// # Errors
+  ///
+  /// Returns the handler's autocomplete failure.
+  fn autocomplete(
+    &self,
+    http: &Http,
+    command: CommandInteraction,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send;
+
+  /// Answers one button or select interaction.
+  ///
+  /// # Errors
+  ///
+  /// Returns the handler's component failure.
+  fn component(
+    &self,
+    http: &Http,
+    button: ComponentInteraction,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send;
+
+  /// Answers one submitted modal.
+  ///
+  /// # Errors
+  ///
+  /// Returns the handler's modal failure.
+  fn modal(
+    &self,
+    http: &Http,
+    modal: ModalInteraction,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send;
+
+  /// Replies to one gateway message when it is a prefix command.
+  ///
+  /// # Errors
+  ///
+  /// Returns the handler's message-reply failure.
+  fn respond_message(
+    &self,
+    http: &Http,
+    message: &Message,
+  ) -> impl Future<Output = anyhow::Result<()>> + Send;
+}
+
 /// Gateway callbacks and the shared state used to start or reconcile workers.
 #[derive(Debug)]
-pub struct Events {
+pub struct Events<H: InteractionHandler> {
   /// Interaction and prefix command adapter.
-  pub commands: Commands,
+  pub commands: H,
   /// Whether Ready events may register managed commands.
   pub register_commands: bool,
   /// Records the first successful registration. A failed attempt can retry on a later Ready event.
@@ -642,7 +708,7 @@ pub struct Events {
   pub voice_changed: Arc<Notify>,
 }
 
-impl Events {
+impl<H: InteractionHandler> Events<H> {
   /// Invalidates readiness during reconnects; only Ready or Resumed may restore it.
   fn set_gateway_stage(&self, stage: serenity::gateway::ConnectionStage) {
     if stage != serenity::gateway::ConnectionStage::Connected {
@@ -652,7 +718,7 @@ impl Events {
 }
 
 #[async_trait]
-impl EventHandler for Events {
+impl<H: InteractionHandler> EventHandler for Events<H> {
   /// Signals readiness and attempts global registration if the operator enabled it.
   async fn ready(&self, ctx: Context, data_about_bot: Ready) {
     tracing::info!(user = %data_about_bot.user.id, message = "Discord gateway ready");

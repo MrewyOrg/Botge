@@ -303,6 +303,7 @@ dependencies = [
  "botge-activity",
  "botge-app",
  "botge-chemistry",
+ "botge-commands",
  "botge-discord",
  "botge-domain",
  "botge-emotes",
@@ -336,6 +337,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "botge-app",
+ "botge-commands",
  "botge-discord",
  "botge-domain",
  "botge-storage",
@@ -395,6 +397,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "botge-commands"
+version = "7.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "botge-app",
+ "botge-chemistry",
+ "botge-domain",
+ "botge-quantum",
+ "botge-storage",
+ "botge-test-support",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "serenity",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "botge-control"
 version = "7.1.0"
 dependencies = [
@@ -420,10 +444,7 @@ dependencies = [
  "anyhow",
  "axum",
  "botge-app",
- "botge-chemistry",
  "botge-domain",
- "botge-quantum",
- "botge-storage",
  "botge-test-support",
  "futures-util",
  "mimalloc",
@@ -431,7 +452,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serenity",
- "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",

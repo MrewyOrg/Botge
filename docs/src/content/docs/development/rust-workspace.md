@@ -18,7 +18,8 @@ The root `Cargo.toml` is a virtual workspace whose default member is `botge`. Ru
 | `botge-storage`             | Synchronous `redb` schema, transactions, quotes, stacks         |
 | `botge-emotes`              | 7TV snapshots, WebSocket events, bounded FFmpeg rendering       |
 | `botge-app`                 | Authorization, state coordination, Guess rooms, admission       |
-| `botge-discord`             | Gateway, commands, Discord OAuth, `GuildAccess` implementation  |
+| `botge-commands`            | Slash, component, modal, and prefix command adapters            |
+| `botge-discord`             | Gateway, Discord OAuth, `GuildAccess` implementation            |
 | `botge-activity`            | Axum routes, Ed25519 proxy verification, `/app/v1` routes       |
 | `botge-voice`               | Songbird voice reconciliation via `VoiceSettingsSource`         |
 | `botge-quantum`             | Register budget, pool planner, 3 s Q# sidecar client            |

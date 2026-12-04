@@ -38,21 +38,41 @@ jobs:
         uses: $/.github/actions/rust-setup
         with:
           cache-name: static
-          cache-paths: |
-            target/debug
-            target/stable
+          cache-paths: target/debug
           components: clippy,rustfmt
 
       - name: Check Rust formatting, lints, and documentation
         run: .venv/bin/botge-dev rust static
 
-      # The production image builds with this stable release; keep nightly-only code out of it.
-      - name: Check production build on stable Rust
-        run: |
-          toolchain=$(sed -n "s/^rust-version = '\(.*\)'$/\1/p" Cargo.toml)
-          test -n "$toolchain"
-          rustup toolchain install "$toolchain" --no-self-update --profile minimal
-          cargo "+$toolchain" check --workspace --locked --target-dir target/stable
+  # The production image builds with this stable release. Nightly-only benchmarks stay behind the
+  # `nightly-bench` feature; coverage remains the nightly job's gate.
+  stable:
+    name: Rust tests on stable
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+      OPUS_BUNDLED: '1'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: stable
+          cache-paths: target/stable
+          tools: ffmpeg
+
+      - name: Build and test on stable Rust
+        run: .venv/bin/botge-dev rust stable
 
   coverage:
     name: Rust tests and coverage
