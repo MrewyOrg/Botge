@@ -5,10 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mrewyorg.botge.login.LoginRoute
-import io.github.mrewyorg.botge.servers.ServersRoute
 
 /**
- * The app's top level: the configuration error, the login screen or the server list.
+ * The app's top level: the configuration error, the login screen or the signed-in app.
  *
  * @param container The app's services.
  * @param modifier Modifier for the current screen.
@@ -26,7 +25,7 @@ fun BotgeApp(
         is AppSetup.Ready -> {
             val isSignedIn by setup.session.isSignedIn.collectAsStateWithLifecycle()
             if (isSignedIn) {
-                ServersRoute(setup, container, modifier)
+                SignedInRoute(setup, container, modifier)
             } else {
                 LoginRoute(setup, container, modifier)
             }

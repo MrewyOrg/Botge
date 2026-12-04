@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import io.github.mrewyorg.botge.R
 import io.github.mrewyorg.botge.ui.Metrics
+import io.github.mrewyorg.botge.ui.Placeholder
 
 /**
  * The servers the user shares with Botge, with pull to refresh and logout.
@@ -145,7 +146,7 @@ private fun AccountMenu(
         IconButton(onClick = { isMenuOpen = true }, modifier = Modifier.testTag("servers.menu")) {
             Icon(
                 painter = painterResource(R.drawable.ic_more_vert),
-                contentDescription = stringResource(R.string.servers_more),
+                contentDescription = stringResource(R.string.more_options),
             )
         }
         DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
@@ -177,43 +178,9 @@ private fun AccountMenu(
             },
             dismissButton = {
                 TextButton(onClick = { isConfirming = false }) {
-                    Text(stringResource(R.string.servers_cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun Placeholder(
-    title: String,
-    modifier: Modifier = Modifier,
-    detail: String? = null,
-    content: @Composable () -> Unit = {},
-) {
-    Column(
-        modifier =
-            modifier
-                .verticalScroll(rememberScrollState())
-                .padding(Metrics.spacing),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Metrics.spacing, Alignment.CenterVertically),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        detail?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        content()
     }
 }

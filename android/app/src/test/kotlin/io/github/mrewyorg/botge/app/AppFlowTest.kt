@@ -175,11 +175,14 @@ class AppFlowTest {
     @Test
     fun selectsServersAndLogsOut() {
         val container = TestContainer(signedIn = true)
-        container.transport.respond(200, GUILDS_JSON)
+        container.transport.route("/guilds", 200, GUILDS_JSON)
+        container.transport.route("/catalog", 200, """{"emotes":[]}""")
         container.transport.respond(200, "")
         launch(container)
 
         compose.onNodeWithText("Zeta").performClick()
+        compose.onNodeWithText("No emotes").assertIsDisplayed()
+        compose.onNodeWithTag("nav.Servers").performClick()
         compose.onNodeWithContentDescription("Selected").assertIsDisplayed()
         assertEquals("3", container.selection.selectedId.value)
 

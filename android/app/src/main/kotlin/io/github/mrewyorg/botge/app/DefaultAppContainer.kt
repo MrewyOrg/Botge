@@ -7,6 +7,7 @@ import io.github.mrewyorg.botge.core.auth.AuthSession
 import io.github.mrewyorg.botge.core.auth.DiscordOAuth
 import io.github.mrewyorg.botge.core.config.AppConfiguration
 import io.github.mrewyorg.botge.core.config.InvalidConfigurationException
+import io.github.mrewyorg.botge.core.discovery.SevenTvDiscovery
 import io.github.mrewyorg.botge.core.net.OkHttpTransport
 import io.github.mrewyorg.botge.login.LoginCallbacks
 import io.github.mrewyorg.botge.security.AdvancedProtectionStatus
@@ -64,6 +65,7 @@ class DefaultAppContainer(
             oauth,
             session,
             BotgeApi(configuration.apiBaseUrl, session, transport),
+            SevenTvDiscovery(transport),
         )
     }
 }
