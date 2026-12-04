@@ -112,7 +112,17 @@ jobs:
 
       - name: Run instrumented tests, including Advanced Protection
         timeout-minutes: 20
-        run: .venv/bin/botge-dev android device
+        run: .venv/bin/botge-dev android device --require-advanced-protection
+
+      # A skipped test also passes, so confirm from the device log that the mode was really on.
+      - name: Confirm the Advanced Protection test ran
+        run: |
+          log=$("$ANDROID_HOME/platform-tools/adb" logcat -d -s BotgeDeviceTest:I)
+          printf '%s\n' "$log"
+          if ! grep -q 'Advanced Protection test ran with the mode on' <<< "$log"; then
+            printf 'The Advanced Protection test did not run with the mode on.\n' >&2
+            exit 1
+          fi
 
       - name: Upload instrumented test reports
         if: failure()
