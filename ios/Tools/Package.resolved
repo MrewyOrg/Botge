@@ -1,5 +1,5 @@
 {
-  "originHash" : "b5b830fe5a4564ae67c16b45751abf4fd1aef4037d0c3be6a719edebf65937ac",
+  "originHash" : "a7ae92b93833986d67864269f30e5c301def679add9d8556863a3d29a781c9ba",
   "pins" : [
     {
       "identity" : "aexml",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/yonaskolb/JSONUtilities.git",
       "state" : {
-        "revision" : "128d2ffc22467f69569ef8ff971683e2393191a0",
-        "version" : "4.2.0"
+        "revision" : "9b5a95553a0598a59477b33286e394999c5bd382",
+        "version" : "4.3.0"
       }
     },
     {
@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/yonaskolb/XcodeGen.git",
       "state" : {
-        "revision" : "62a1f685b231c0cd8633a658f481059bb9ed0641",
-        "version" : "2.48.0"
+        "revision" : "45ad520d50c26f42b0f4e823e8dd5e18e3ae27c9",
+        "version" : "2.49.0"
       }
     },
     {
