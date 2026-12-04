@@ -13,10 +13,10 @@
     "ssh2": true
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "testcontainers": "^12.2.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=26.13.0",

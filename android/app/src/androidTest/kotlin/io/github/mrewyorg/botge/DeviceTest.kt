@@ -13,6 +13,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.mrewyorg.botge.app.BotgeApplication
 import io.github.mrewyorg.botge.app.MainActivity
+import io.github.mrewyorg.botge.core.config.AppConfiguration
+import io.github.mrewyorg.botge.core.config.InvalidConfigurationException
 import io.github.mrewyorg.botge.security.AndroidKeystoreKey
 import io.github.mrewyorg.botge.security.KeystoreSecretStore
 import io.github.mrewyorg.botge.security.SystemAdvancedProtection
@@ -32,12 +34,25 @@ class DeviceTest {
 
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
 
+    /**
+     * The app opens on the login screen when the compiled values are valid, as in CI, and on the
+     * screen naming the missing setting otherwise.
+     */
     @Test
     fun launchesToLoginOrConfiguration() {
-        compose.waitUntil(TIMEOUT_MILLIS) {
-            val tags = listOf("login.discord", "config.error")
-            tags.any(::hasNode)
-        }
+        val isConfigured =
+            try {
+                AppConfiguration.from(
+                    BuildConfig.API_BASE_URL,
+                    BuildConfig.DISCORD_APPLICATION_ID,
+                    BuildConfig.DEBUG,
+                )
+                true
+            } catch (_: InvalidConfigurationException) {
+                false
+            }
+        val expected = if (isConfigured) "login.discord" else "config.error"
+        compose.waitUntil(TIMEOUT_MILLIS) { hasNode(expected) }
     }
 
     @Test

@@ -35,6 +35,10 @@
     <string name="more_options">More options</string>
     <string name="servers_sign_out">Log out</string>
     <string name="servers_sign_out_title">Log out of Botge?</string>
+    <string name="servers_switch_title">Switch servers?</string>
+    <string name="servers_switch_match">You leave the Guess match in %1$s.</string>
+    <string name="servers_switch_unsaved">Your unsaved changes to %1$s are discarded.</string>
+    <string name="servers_switch">Switch servers</string>
     <string name="servers_sign_out_detail">You’ll need to continue with Discord again to use the app.</string>
     <string name="cancel">Cancel</string>
 
@@ -48,6 +52,10 @@
     <string name="emotes_search">Search emotes</string>
     <string name="emotes_clear_search">Clear search</string>
     <string name="emotes_filters">Filters</string>
+    <plurals name="emotes_filters_active">
+        <item quantity="one">Filters, %d active</item>
+        <item quantity="other">Filters, %d active</item>
+    </plurals>
     <string name="emotes_select">Select emotes</string>
     <string name="emotes_choose_server_title">Choose a server</string>
     <string name="emotes_choose_server_detail">Pick a server to see its emotes.</string>
@@ -59,7 +67,9 @@
     <string name="emotes_empty_filtered">No emotes match your search and filters.</string>
     <string name="emotes_end">You’ve reached the end.</string>
     <string name="emotes_added_badge">Added</string>
-    <string name="emotes_not_selected">Not selected</string>
+    <string name="emotes_preview_action">Preview</string>
+    <string name="emotes_select_action">Select</string>
+    <string name="emotes_deselect_action">Deselect</string>
     <plurals name="emotes_selection_title">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
@@ -115,7 +125,7 @@
 
     <!-- Catalog history -->
     <string name="history_title">Catalog history</string>
-    <string name="history_back">Back</string>
+    <string name="back">Back</string>
     <string name="history_refresh">Refresh</string>
     <string name="history_loading">Loading history</string>
     <string name="history_current">Current revision #%1$d</string>
@@ -140,6 +150,7 @@
     <string name="history_none">None</string>
     <string name="history_restore">Restore this revision</string>
     <string name="history_no_changes">This revision already matches the saved catalog.</string>
+    <string name="history_unsaved_settings">Save or discard your server setting changes before restoring a revision.</string>
     <string name="history_confirm_title">Restore this catalog revision?</string>
     <string name="history_confirm_detail">The changes shown here will be recorded as a new revision.</string>
     <string name="history_confirm">Restore catalog</string>
@@ -193,7 +204,16 @@
     <string name="server_border_color">Color (hex)</string>
     <string name="server_border_detail">Botge draws this border around emotes it posts for you, in every server.</string>
     <string name="server_border_invalid">Enter six hexadecimal digits, such as FF8800.</string>
-    <string name="server_border_swatch">Color %1$s</string>
+    <string name="server_border_white">White</string>
+    <string name="server_border_red">Red</string>
+    <string name="server_border_orange">Orange</string>
+    <string name="server_border_yellow">Yellow</string>
+    <string name="server_border_green">Green</string>
+    <string name="server_border_teal">Teal</string>
+    <string name="server_border_blue">Blue</string>
+    <string name="server_border_purple">Purple</string>
+    <string name="server_border_pink">Pink</string>
+    <string name="server_border_black">Black</string>
 
     <!-- Guess -->
     <string name="guess_create">Create a room</string>
@@ -220,6 +240,7 @@
     <string name="guess_status_loading">Picking emotes…</string>
     <string name="guess_status_ready">Get ready…</string>
     <string name="guess_status_round">Type the name of this emote.</string>
+    <string name="guess_status_wrong">Not it. Try again.</string>
     <string name="guess_status_timeout">Time is up. It was %1$s.</string>
     <string name="guess_status_you_got_it">You got it: %1$s (+%2$d).</string>
     <string name="guess_status_got_it">%1$s got it: %2$s (+%3$d).</string>
@@ -241,6 +262,28 @@
     <string name="guess_time_left">Time left</string>
     <string name="guess_blurred">Blurred emote</string>
     <string name="guess_emote">Emote: %1$s</string>
+    <string name="guess_notification_channel">Guess matches</string>
+    <string name="guess_notification_channel_detail">The round, countdown and your place while a match is played.</string>
+    <string name="guess_notification_title">Botge Guess</string>
+    <string name="guess_notification_server">Guess in %1$s</string>
+    <string name="guess_notification_detail">%1$s · %2$s · place %3$d of %4$d</string>
+    <plurals name="guess_notification_points">
+        <item quantity="one">%d point</item>
+        <item quantity="other">%d points</item>
+    </plurals>
+
+    <!-- Shortcuts -->
+    <string name="shortcut_guess">Play Guess</string>
+
+    <!-- About & legal -->
+    <string name="about_title">About &amp; legal</string>
+    <string name="about_version">Version</string>
+    <string name="about_legal">Legal</string>
+    <string name="about_terms">Terms of Service</string>
+    <string name="about_privacy">Privacy Policy</string>
+    <string name="about_license">License</string>
+    <string name="about_source">Source code</string>
+    <string name="about_loading">Loading document</string>
 
     <!-- API errors -->
     <string name="api_error_generic">Botge could not complete the request.</string>

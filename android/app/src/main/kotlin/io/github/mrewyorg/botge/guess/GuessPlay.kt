@@ -17,7 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -86,10 +88,14 @@ private fun RoundStatus(
             )
         }
         Text(
-            text = gameStatus(game, state.player),
+            text = gameStatus(game, state.player, state.isLastGuessWrong),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
-            modifier = Modifier.testTag("guess.status"),
+            // TalkBack reads each change: a wrong guess, who named the emote, the winner.
+            modifier =
+                Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("guess.status"),
         )
         Hint(game, blank)
         if (state.connection == GuessConnection.Reconnecting) {

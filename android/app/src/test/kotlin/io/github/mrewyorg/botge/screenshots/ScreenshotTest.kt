@@ -83,23 +83,24 @@ class ScreenshotTest(
                 {},
                 {},
                 {},
+                {},
             )
         }
 
     @Test
     fun serversEmpty() =
-        capture("servers_empty") { ServersScreen(ServersUiState(hasLoaded = true), {}, {}, {}) }
+        capture("servers_empty") { ServersScreen(ServersUiState(hasLoaded = true), {}, {}, {}, {}) }
 
     @Test
     fun serversFailed() =
         capture("servers_failed") {
-            ServersScreen(ServersUiState(failure = ApiError.Network), {}, {}, {})
+            ServersScreen(ServersUiState(failure = ApiError.Network), {}, {}, {}, {})
         }
 
     @Test
     fun serversLoading() =
         capture("servers_loading") {
-            ServersScreen(ServersUiState(isRefreshing = true), {}, {}, {})
+            ServersScreen(ServersUiState(isRefreshing = true), {}, {}, {}, {})
         }
 
     @Test

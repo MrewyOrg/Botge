@@ -47,7 +47,7 @@ class LoginViewModel(
 
     init {
         viewModelScope.launch {
-            callbacks.latest.filterNotNull().collect { handleRedirect() }
+            callbacks.latest.filterNotNull().collect { takeRedirect() }
         }
     }
 
@@ -74,8 +74,9 @@ class LoginViewModel(
     /**
      * Handles the Auth Tab result.
      *
-     * A cancellation keeps the pending login: with a browser that lacks Auth Tabs, Discord's
-     * redirect can reach the activity after the tab reports that it closed.
+     * A cancellation is silent, as on iPhone, and keeps the pending login: with a browser that
+     * lacks Auth Tabs, Discord's redirect can reach the activity after the tab reports that it
+     * closed.
      *
      * @param resultCode An `AuthTabIntent.RESULT_*` code.
      * @param redirect The redirect URI for a successful result.
@@ -85,19 +86,18 @@ class LoginViewModel(
         redirect: String?,
     ) {
         when {
-            // The collector started in init handles the redirect, possibly before this returns.
             resultCode == AuthTabIntent.RESULT_OK && redirect != null -> {
-                callbacks.deliver(redirect)
+                receive(redirect, isFromBrowser = true)
             }
 
             // A redirect from the intent filter is waiting.
             callbacks.latest.value != null -> {
-                handleRedirect()
+                takeRedirect()
             }
 
             resultCode == AuthTabIntent.RESULT_CANCELED -> {
-                if (!isExchanging && savedState.contains(STATE_KEY)) {
-                    fail(LoginError.Discord(LoginFailure.Cancelled))
+                if (!isExchanging) {
+                    state.value = LoginUiState()
                 }
             }
 
@@ -108,18 +108,36 @@ class LoginViewModel(
         }
     }
 
-    private fun handleRedirect() {
-        val uri = callbacks.take()
+    /** Handles a redirect that reached the activity through its intent filter. */
+    private fun takeRedirect() {
+        callbacks.take()?.let { receive(it, isFromBrowser = false) }
+    }
+
+    /**
+     * Checks [uri] and exchanges its code.
+     *
+     * Any app can send the intent filter a redirect. One that is not the answer to this login, with
+     * another path or `state`, is ignored so that it cannot cancel the login; the Auth Tab's own
+     * result comes from the browser and ends the login either way.
+     */
+    private fun receive(
+        uri: String,
+        isFromBrowser: Boolean,
+    ) {
         val verifier = savedState.get<String>(VERIFIER_KEY)
         val expectedState = savedState.get<String>(STATE_KEY)
         // Without a pending login, the redirect is stale, for example from an old browser tab.
-        if (uri != null && verifier != null && expectedState != null) {
-            try {
-                exchange(oauth.authorizationCode(uri, expectedState), verifier)
-            } catch (failure: LoginFailure) {
-                clearPending()
-                fail(LoginError.Discord(failure))
-            }
+        if (verifier == null || expectedState == null) {
+            return
+        }
+        if (!isFromBrowser && !oauth.answers(uri, expectedState)) {
+            return
+        }
+        try {
+            exchange(oauth.authorizationCode(uri, expectedState), verifier)
+        } catch (failure: LoginFailure) {
+            clearPending()
+            fail(LoginError.Discord(failure))
         }
     }
 
@@ -128,6 +146,7 @@ class LoginViewModel(
         verifier: String,
     ) {
         isExchanging = true
+        state.value = LoginUiState(isSigningIn = true)
         viewModelScope.launch {
             try {
                 session.signIn(code, Pkce(verifier))

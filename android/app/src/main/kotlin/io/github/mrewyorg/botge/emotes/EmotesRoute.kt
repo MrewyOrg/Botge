@@ -2,8 +2,11 @@ package io.github.mrewyorg.botge.emotes
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -12,6 +15,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.mrewyorg.botge.app.AppSetup
+import io.github.mrewyorg.botge.app.LaunchRequest
+import io.github.mrewyorg.botge.app.LaunchRequests
+import io.github.mrewyorg.botge.app.ServerStatus
 import io.github.mrewyorg.botge.core.api.EmoteAction
 import io.github.mrewyorg.botge.core.api.SharedGuild
 import io.github.mrewyorg.botge.history.CatalogHistoryRoute
@@ -22,6 +28,8 @@ import io.github.mrewyorg.botge.history.CatalogHistoryRoute
  * @param setup The configured services.
  * @param guild The selected server.
  * @param onSignedOut Logs out when Discord no longer accepts the login.
+ * @param launchRequests Shortcut requests; Search emotes focuses the search field.
+ * @param status Announces catalog restores and tells whether the settings have unsaved changes.
  * @param modifier Modifier for the screen.
  * @param viewModel Loads the server's emotes and the 7TV rankings.
  */
@@ -30,6 +38,8 @@ fun EmotesRoute(
     setup: AppSetup.Ready,
     guild: SharedGuild,
     onSignedOut: () -> Unit,
+    launchRequests: LaunchRequests,
+    status: ServerStatus,
     modifier: Modifier = Modifier,
     viewModel: EmotesViewModel =
         viewModel(
@@ -37,18 +47,28 @@ fun EmotesRoute(
             factory =
                 viewModelFactory {
                     initializer {
-                        EmotesViewModel(setup.api, setup.discovery, guild.id, onSignedOut)
+                        EmotesViewModel(setup.api, setup.discovery, guild.id, onSignedOut, status)
                     }
                 },
         ),
 ) {
     var showsHistory by rememberSaveable(guild.id) { mutableStateOf(false) }
+    var searchFocus by remember { mutableIntStateOf(0) }
+    val request by launchRequests.latest.collectAsStateWithLifecycle()
+    LaunchedEffect(request) {
+        if (request == LaunchRequest.SearchEmotes) {
+            launchRequests.handled()
+            showsHistory = false
+            viewModel.selectSource(EmotesSource.Server)
+            searchFocus++
+        }
+    }
     if (showsHistory && guild.isAdministrator) {
         BackHandler { showsHistory = false }
         CatalogHistoryRoute(
             setup = setup,
             guildId = guild.id,
-            onCatalogChange = viewModel::refresh,
+            status = status,
             onSignedOut = onSignedOut,
             onBack = { showsHistory = false },
             modifier = modifier,
@@ -76,5 +96,6 @@ fun EmotesRoute(
                 onOpenHistory = { showsHistory = true },
             ),
         modifier = modifier,
+        searchFocus = searchFocus,
     )
 }

@@ -16,7 +16,11 @@ internal data class LoadedSettings(
     val border: Result<BorderColor?>,
     val voice: Result<VoiceOptions?>,
     val policy: Result<EmotePolicyOptions?>,
-)
+) {
+    /** Whether a request found that Discord no longer accepts the login. */
+    val isSignedOut: Boolean
+        get() = listOf(border, voice, policy).any { it.exceptionOrNull() is ApiError.SignedOut }
+}
 
 /**
  * Runs [operation] and captures its value or its [ApiError].

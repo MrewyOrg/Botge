@@ -92,6 +92,11 @@ updates:
         patterns:
           - '*'
     versioning-strategy: increase
+    ignore:
+      # rehype-katex 7 requires katex ^0.16.0; a newer stylesheet with 0.16 rendering breaks docs
+      # math. Remove this once rehype-katex accepts a newer katex release line.
+      - dependency-name: katex
+        versions: ['>=0.17']
     labels:
       - dependencies
     target-branch: dev

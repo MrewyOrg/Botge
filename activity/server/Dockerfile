@@ -1,5 +1,5 @@
 # check=error=true
-FROM --platform=$BUILDPLATFORM dhi.io/node:26.13.1-debian13-dev@sha256:db6f2b88d1cfd7277818e8f1806120279647924d7f0bdede2e2378c1216532a8 AS site
+FROM --platform=$BUILDPLATFORM dhi.io/node:26.14.0-debian13-dev@sha256:822eaea8d315dfbf3c19deb79c6fd129fb569fd617b04649b1f958955eb27b6d AS site
 WORKDIR /workspace
 COPY .nvmrc .npmrc package.json package-lock.json ./
 COPY activity/package.json activity/
@@ -20,7 +20,7 @@ RUN --network=none VITE_ENABLE_ACTIVITY_CATALOG=true \
   npm run build -w activity -- --manifest \
   && node activity/scripts/stage-server-site.ts
 
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.4-debian13-dev@sha256:7d8f3144cc30660df92ab80390cdcb48b424c82786151786c48334905fc4dbbc AS build
+FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.4-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS build
 ARG TARGETOS
 ARG TARGETARCH
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off
@@ -34,7 +34,7 @@ RUN --network=none test "$(go env GOVERSION)" = "go$(cat .go-version)" \
   && GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
     go build -trimpath -mod=readonly -o /out/activity-server ./cmd/activity-server
 
-FROM dhi.io/static:20250419-debian13@sha256:1295ce0b300e0972ee6034f75f2161a629c12d760526f2e029528416dec2f96e
+FROM dhi.io/static:20250419-debian13@sha256:a8b4393a4c9022a9cd165ccb713bb5bb9cd6c847e5e93015c9b37c82cd6ef83c
 LABEL org.opencontainers.image.source="https://github.com/MrewyOrg/Botge" \
   org.opencontainers.image.title="Botge Activity Origin" \
   org.opencontainers.image.licenses="MIT"

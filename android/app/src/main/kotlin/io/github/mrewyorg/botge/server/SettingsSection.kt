@@ -11,6 +11,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import io.github.mrewyorg.botge.ui.Metrics
 
 /**
@@ -19,7 +23,6 @@ import io.github.mrewyorg.botge.ui.Metrics
  * @param title The group's title.
  * @param modifier Modifier for the group.
  * @param footer A sentence below the settings.
- * @param isFooterError Whether the footer reports a problem.
  * @param content The settings.
  */
 @Composable
@@ -27,7 +30,6 @@ fun SettingsSection(
     title: String,
     modifier: Modifier = Modifier,
     footer: String? = null,
-    isFooterError: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.padding(vertical = Metrics.tightSpacing)) {
@@ -36,18 +38,16 @@ fun SettingsSection(
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier =
-                Modifier.padding(
-                    horizontal = Metrics.spacing,
-                    vertical = Metrics.tightSpacing,
-                ),
+                Modifier
+                    .semantics { heading() }
+                    .padding(horizontal = Metrics.spacing, vertical = Metrics.tightSpacing),
         )
         content()
-        val colors = MaterialTheme.colorScheme
         footer?.let {
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (isFooterError) colors.error else colors.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier.padding(
                         horizontal = Metrics.spacing,
@@ -56,6 +56,23 @@ fun SettingsSection(
             )
         }
     }
+}
+
+/**
+ * A text field's error, read with the field and announced as soon as it appears.
+ *
+ * @param text The problem and how to fix it.
+ * @param modifier Modifier for the text.
+ */
+@Composable
+fun FieldError(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 /**

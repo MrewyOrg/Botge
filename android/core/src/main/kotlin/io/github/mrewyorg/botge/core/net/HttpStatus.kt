@@ -8,6 +8,9 @@ public object HttpStatus {
     /** 4xx: the request was rejected; retrying it unchanged will not help. */
     public val CLIENT_ERROR: IntRange = 400..499
 
+    /** HTTP 400. */
+    public const val BAD_REQUEST: Int = 400
+
     /** HTTP 401. */
     public const val UNAUTHORIZED: Int = 401
 

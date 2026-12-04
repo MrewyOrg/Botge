@@ -15,8 +15,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        publishAppShortcuts(applicationContext)
         if (savedInstanceState == null) {
             deliverLoginRedirect(intent)
+            deliverLaunchRequest(intent)
         }
         setContent {
             BotgeTheme {
@@ -28,6 +30,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         deliverLoginRedirect(intent)
+        deliverLaunchRequest(intent)
+    }
+
+    private fun deliverLaunchRequest(intent: Intent) {
+        LaunchRequest.from(intent.action)?.let(container.launchRequests::deliver)
     }
 
     private fun deliverLoginRedirect(intent: Intent) {

@@ -1,12 +1,12 @@
 # check=error=true
 
-FROM dhi.io/alpine-base:3.24-dev@sha256:7e00fc0f6f9f84303dc2657aac557bdefe9877a66c388c0521c5794d51056efa AS runtime-tools
+FROM dhi.io/alpine-base:3.24-dev@sha256:bddc9927bca43868e2e22f8e459f98d8bd3bd5ba8320d2975681f17985efaa9a AS runtime-tools
 WORKDIR /app
 
 RUN apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/v3.24/community \
   apk-tools-static
 
-FROM dhi.io/debian-base:trixie-dev@sha256:3107d81acc72300d2474f26fdc72cfa9ea8e31315ff033d4b9ec109308696e35 AS build-tools
+FROM dhi.io/debian-base:trixie-dev@sha256:c0157ccf600227f3f7dd2e58136f4b924f32292773284d13496913ca43fd3258 AS build-tools
 USER 0:0
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -58,7 +58,7 @@ RUN --network=none for manifest in crates/*/Cargo.toml; do \
   done \
   && cargo build --release --frozen && cp "target/$(cat /rust-target)/release/botge" /botge
 
-FROM dhi.io/alpine-base:3.24@sha256:57418c4becf58042c76a2efeb74c1b402e58249289348579c9f04d3669a8b35b AS botge
+FROM dhi.io/alpine-base:3.24@sha256:95a344d9d04d2654776d81c5c0f42f791df47428eb26d90d56b5249749f56478 AS botge
 USER 0:0
 WORKDIR /app
 ENV BOTGE_REGISTER_COMMANDS=true

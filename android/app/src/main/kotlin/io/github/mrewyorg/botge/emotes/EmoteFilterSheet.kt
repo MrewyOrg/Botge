@@ -4,9 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import io.github.mrewyorg.botge.R
 import io.github.mrewyorg.botge.core.emotes.EmoteFilter
 import io.github.mrewyorg.botge.core.emotes.MotionFilter
@@ -72,7 +78,11 @@ private fun FilterControls(
                 .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(Metrics.spacing),
     ) {
-        Text(stringResource(R.string.emotes_filters), style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = stringResource(R.string.emotes_filters),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() },
+        )
         Choice(
             title = stringResource(R.string.filter_motion),
             tag = "motion",
@@ -88,17 +98,10 @@ private fun FilterControls(
             onSelect = { onChange(filter.copy(overlay = it)) },
         )
         if (offersAddedOnly) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.filter_only_added),
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = filter.showsOnlyAdded,
-                    onCheckedChange = { onChange(filter.copy(showsOnlyAdded = it)) },
-                    modifier = Modifier.testTag("filters.added"),
-                )
-            }
+            AddedOnlyRow(
+                isOn = filter.showsOnlyAdded,
+                onChange = { onChange(filter.copy(showsOnlyAdded = it)) },
+            )
         }
         OutlinedTextField(
             value = filter.tags,
@@ -118,6 +121,39 @@ private fun FilterControls(
     }
 }
 
+/** The added-only row's minimum height, the minimum for accessible touch targets. */
+private val minTouchHeight = 48.dp
+
+/**
+ * The added-only switch; the whole row toggles, so the switch is read and tapped with its label.
+ *
+ * @param isOn Whether only added emotes show.
+ * @param onChange Turns the filter on or off.
+ * @param modifier Modifier for the row.
+ */
+@Composable
+private fun AddedOnlyRow(
+    isOn: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = minTouchHeight)
+                .testTag("filters.added")
+                .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Text(
+            text = stringResource(R.string.filter_only_added),
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = isOn, onCheckedChange = null)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private inline fun <reified T : Enum<T>> Choice(
@@ -130,7 +166,11 @@ private inline fun <reified T : Enum<T>> Choice(
 ) {
     val options = enumEntries<T>()
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Metrics.tightSpacing)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() },
+        )
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, value ->
                 SegmentedButton(

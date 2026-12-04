@@ -44,17 +44,7 @@ fun VoiceSection(
     val isValid = draft.isStatusValid
     SettingsSection(
         title = stringResource(R.string.server_voice),
-        footer =
-            if (isValid) {
-                stringResource(R.string.server_voice_detail)
-            } else {
-                pluralStringResource(
-                    R.plurals.server_status_too_long,
-                    MAX_STATUS_BYTES,
-                    MAX_STATUS_BYTES,
-                )
-            },
-        isFooterError = !isValid,
+        footer = stringResource(R.string.server_voice_detail),
         modifier = modifier,
     ) {
         ChannelPicker(
@@ -75,6 +65,20 @@ fun VoiceSection(
             placeholder = { Text(stringResource(R.string.server_status_hint)) },
             enabled = draft.isStatusEnabled,
             isError = !isValid,
+            supportingText =
+                if (isValid) {
+                    null
+                } else {
+                    {
+                        FieldError(
+                            pluralStringResource(
+                                R.plurals.server_status_too_long,
+                                MAX_STATUS_BYTES,
+                                MAX_STATUS_BYTES,
+                            ),
+                        )
+                    }
+                },
             singleLine = true,
             modifier =
                 Modifier

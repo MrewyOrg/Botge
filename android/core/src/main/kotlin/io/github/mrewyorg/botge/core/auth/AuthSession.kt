@@ -65,6 +65,8 @@ public class AuthSession(
      * @throws SignedOutException without tokens or when the refresh token is rejected, which signs
      *   the user out.
      * @throws LoginFailure when renewal fails for another reason.
+     * @throws SecretStoreException when the renewed tokens cannot be saved; they are still used
+     *   until the app ends.
      */
     public suspend fun accessToken(): String {
         val current = tokens ?: throw SignedOutException()
@@ -84,6 +86,8 @@ public class AuthSession(
      * @throws SignedOutException without tokens or when the refresh token is rejected, which signs
      *   the user out.
      * @throws LoginFailure when renewal fails for another reason.
+     * @throws SecretStoreException when the renewed tokens cannot be saved; they are still used
+     *   until the app ends.
      */
     public suspend fun renew(): OAuthTokens = renew(tokens)
 
@@ -116,7 +120,12 @@ public class AuthSession(
             if (current == seen) refresh(current) else current
         }
 
-    /** Sends the refresh request; the caller holds [mutex]. */
+    /**
+     * Sends the refresh request; the caller holds [mutex].
+     *
+     * Discord may rotate the refresh token, so the renewed pair replaces the old one in memory even
+     * when saving it fails: the next call then uses it instead of the spent refresh token.
+     */
     private suspend fun refresh(current: OAuthTokens): OAuthTokens {
         val refreshToken =
             current.refreshToken ?: run {
@@ -130,6 +139,7 @@ public class AuthSession(
                 signOutLocally()
                 throw SignedOutException()
             }
+        tokens = renewed
         save(renewed)
         return renewed
     }

@@ -71,7 +71,7 @@ private fun ServerIcon(
 ) {
     val shape = Modifier.size(Metrics.serverIconSize).clip(CircleShape)
     SubcomposeAsyncImage(
-        model = guild.icon,
+        model = guild.iconUrl,
         contentDescription = null,
         modifier = modifier.then(shape),
         loading = { Initials(guild) },

@@ -61,7 +61,8 @@ After login, a navigation bar (a rail on wider screens) switches between **Emote
   to `7tv.io` with NSFW, private and unlisted emotes dropped. The grid keeps loading pages as it
   scrolls, not only the first one, and continues past pages that add nothing new.
 - **Catalog history** (server administrators): the server's catalog revisions, a preview of what a
-  restore changes, and the restore itself.
+  restore changes, and the restore itself. A restore waits while the server settings have unsaved
+  changes, and afterwards both the emotes and the settings load again.
 
 Images load with Coil from 7TV's CDN only. Animated WebP and GIF emotes play through Android's
 `ImageDecoder`; when the system's animations are off, only the first frame is shown.
@@ -85,14 +86,35 @@ The **Server** tab edits drafts that apply only on **Save**; **Discard** asks fi
   when system animations are off.
 - The guess field is limited to the hint's length. Phones keep the keyboard down until the player
   taps the field, as on iPhone, so it does not cover the emote; windows at least 600dp wide focus
-  the field when a round starts and after a wrong guess. A wrong guess shakes the field.
-- A lost connection reconnects after 1, 2 and 4 seconds, then offers **Try again**. Leaving during a
-  match asks first.
+  the field when a round starts and after a wrong guess. A wrong guess shakes the field once and the
+  status line, which TalkBack reads as it changes, says so.
+- During a match, an ongoing notification shows the server, round, countdown, score and place; it
+  asks to be promoted to a Live Update on Android 16 and later, and shows only the round and
+  countdown on a locked screen unless sensitive content is allowed there. The app asks for the
+  notification permission once when a room opens; declining changes nothing else.
+- A lost connection reconnects after 1, 2 and 4 seconds, then offers **Try again**; a connection
+  counts as working only once the room answers, and the app pings it so a dead network is noticed.
+  Leaving during a match asks first.
+- Each server's emotes, match and settings drafts belong to that server: switching servers asks
+  first when it would leave a match or discard unsaved settings, as on iPhone, and then ends them.
+  Logging out ends everything of the account and clears the image caches.
+
+## Shortcuts and About
+
+Long-pressing the launcher icon offers **Search emotes** (the Emotes tab with search focused) and
+**Play Guess**, matching the iPhone app's Siri shortcuts. They are dynamic shortcuts, so they follow
+the build's application ID.
+
+**About & legal**, in the Servers menu, shows the version, the
+[Android app Terms](/Botge/legal/android-terms/) and
+[Privacy Policy](/Botge/legal/android-privacy/), and the license. The build copies
+`docs/ANDROID_TERMS.md`, `docs/ANDROID_PRIVACY.md` and `LICENSE.txt` into the app's assets, so the
+app always shows the reviewed text; `npm run check:legal` in `docs/` keeps the site pages in step.
 
 ## Checks
 
-- `.venv/bin/botge-dev android format` / `static` (ktlint, detekt with every rule, Android Lint with
-  every check, all warnings as errors)
+- `.venv/bin/botge-dev android format` / `static` (ktlint, detekt with every rule that needs no type
+  resolution, Android Lint with every check, all warnings as errors)
 - `.venv/bin/botge-dev android test` (JVM, Robolectric and screenshot tests; 90% line coverage per
   class and 90% line and instruction coverage per module)
 - `.venv/bin/botge-dev android screenshots --record` re-records the golden images; review every
@@ -101,8 +123,9 @@ The **Server** tab edits drafts that apply only on **Save**; **Discard** asks fi
 - `.venv/bin/botge-dev android ci` runs everything CI runs except the emulator tests.
 - `.venv/bin/botge-dev android lock` refreshes the lockfiles after a dependency change.
 
-CI runs `android ci` and the emulator tests on an Android 17 emulator, and the dependency audit
-scans the lockfiles with OSV-Scanner. Dependabot proposes Gradle updates to `dev`.
+CI runs `android ci` and the emulator tests on an Android 17 emulator for pull requests that touch
+the app, and on every scheduled, manual and release run. The dependency audit scans the lockfiles
+with OSV-Scanner. Dependabot proposes Gradle updates to `dev`.
 
 ## Advanced Protection
 
@@ -123,3 +146,26 @@ Android requires apps installed on certified devices to come from a verified dev
 ones included; `adb` installs stay allowed, and a free hobbyist account covers a small number of
 devices. Publishing on Google Play needs a Play Console account; new personal accounts must run a
 closed test with testers before release.
+
+### Play listing
+
+The listing text lives in `android/app/src/main/play/listings/en-US/` (title, short and full
+description), in the layout Gradle Play Publisher reads; a unit test keeps it within Play's limits.
+Phone and tablet screenshots come from the reviewed goldens in `android/app/src/test/screenshots/`.
+Use the [Android app Privacy Policy](https://mrewyorg.github.io/Botge/legal/android-privacy/), or
+the operator's own, as the privacy policy URL.
+
+Answers for the Data safety form, matching that policy:
+
+- **Data collected:** personal info, user IDs (the Discord account ID, sent to the operator's Botge
+  server for app functionality and account management); app activity, other user-generated content
+  (emote changes, settings and guesses, for app functionality). Nothing is collected for analytics,
+  advertising or personalization.
+- **Shared with third parties:** none. Requests to Discord and 7TV are made at the user's request
+  and are not sharing under Play's definition.
+- **Encrypted in transit:** yes (HTTPS and WSS only in release builds).
+- **Deletion:** users log out and uninstall to remove device data; server data goes through the
+  operator's request route described in the policy.
+
+For the content rating, Botge shows emotes that server members add from 7TV, which Botge filters for
+NSFW content, and has no chat between users beyond short guesses in Guess rooms.

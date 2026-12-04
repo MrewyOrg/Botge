@@ -74,4 +74,24 @@ class GameStateTest {
         assertFalse(GameState(GamePhase.Lobby, roundMillis = -1).isValid)
         assertFalse(GameState(GamePhase.Lobby, rounds = -1).isValid)
     }
+
+    @Test
+    fun summarizesTheLocalPlayersMatch() {
+        val players = listOf(GameScore("a", 5), GameScore("b", 2))
+        val round =
+            GameState(
+                GamePhase.Round,
+                round = 2,
+                rounds = 5,
+                players = players,
+                remainingMillis = 9_000,
+            )
+
+        assertEquals(MatchProgress(2, 5, 9_000, 2, 2, 2), round.progress("b"))
+        assertEquals(
+            MatchProgress(2, 5, null, null, null, 2),
+            round.copy(phase = GamePhase.Reveal).progress(null),
+        )
+        assertNull(round.copy(phase = GamePhase.Final).progress("a"))
+    }
 }

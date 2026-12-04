@@ -11,6 +11,7 @@ import io.github.mrewyorg.botge.core.game.GameRoomCode
  * @property onStart Starts a match.
  * @property onGuessChange Updates the typed guess.
  * @property onSubmit Sends the typed guess.
+ * @property onWrongGuessShown Records that the screen showed the latest wrong guess.
  */
 data class GuessActions(
     val onOpen: (GameRoomCode) -> Unit = {},
@@ -19,4 +20,5 @@ data class GuessActions(
     val onStart: () -> Unit = {},
     val onGuessChange: (String) -> Unit = {},
     val onSubmit: () -> Unit = {},
+    val onWrongGuessShown: () -> Unit = {},
 )

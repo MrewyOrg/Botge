@@ -1,5 +1,6 @@
 package io.github.mrewyorg.botge.emotes
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,10 +38,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.mrewyorg.botge.R
 import io.github.mrewyorg.botge.core.api.CatalogEmote
@@ -57,6 +61,8 @@ import io.github.mrewyorg.botge.ui.Placeholder
  * @param state What to show.
  * @param actions What the controls do.
  * @param modifier Modifier for the screen.
+ * @param searchFocus Puts the cursor in the search field each time it grows, as the Search emotes
+ *   shortcut asks.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +71,7 @@ fun EmotesScreen(
     state: EmotesUiState,
     actions: EmotesActions,
     modifier: Modifier = Modifier,
+    searchFocus: Int = 0,
 ) {
     val snackbar = remember { SnackbarHostState() }
     var previewed by remember { mutableStateOf<CatalogEmote?>(null) }
@@ -77,13 +84,15 @@ fun EmotesScreen(
             actions.onMessageShown()
         }
     }
+    // System back leaves selection mode, as the close button does.
+    BackHandler(enabled = state.isSelecting, onBack = actions.onStopSelecting)
     Scaffold(
         modifier = modifier,
         topBar = { EmotesTopBar(guild, state, actions) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            Controls(state, actions, onShowFilters = { showsFilters = true })
+            Controls(state, actions, searchFocus, onShowFilters = { showsFilters = true })
             PullToRefreshBox(
                 isRefreshing = state.isLoadingCatalog && state.catalog != null,
                 onRefresh = actions.onRefresh,
@@ -281,9 +290,16 @@ private fun EmotesMenu(
 private fun Controls(
     state: EmotesUiState,
     actions: EmotesActions,
+    searchFocus: Int,
     onShowFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(searchFocus) {
+        if (searchFocus > 0) {
+            focus.requestFocus()
+        }
+    }
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = Metrics.spacing),
         verticalArrangement = Arrangement.spacedBy(Metrics.tightSpacing),
@@ -309,7 +325,7 @@ private fun Controls(
             leadingIcon = { MenuIcon(R.drawable.ic_search) },
             trailingIcon = { SearchActions(filter, actions.onFilterChange, onShowFilters) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("emotes.search"),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("emotes.search"),
         )
     }
 }
@@ -341,17 +357,26 @@ private fun FilterIcon(
     activeCount: Int,
     modifier: Modifier = Modifier,
 ) {
+    val description =
+        if (activeCount > 0) {
+            pluralStringResource(R.plurals.emotes_filters_active, activeCount, activeCount)
+        } else {
+            stringResource(R.string.emotes_filters)
+        }
     BadgedBox(
         badge = {
             if (activeCount > 0) {
-                Badge { Text(activeCount.toString()) }
+                // The icon's description already says how many filters are on.
+                Badge(modifier = Modifier.clearAndSetSemantics {}) {
+                    Text(activeCount.toString())
+                }
             }
         },
         modifier = modifier,
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_tune),
-            contentDescription = stringResource(R.string.emotes_filters),
+            contentDescription = description,
         )
     }
 }

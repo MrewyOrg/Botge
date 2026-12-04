@@ -85,6 +85,41 @@ class AuthSessionTest {
         }
 
     @Test
+    fun rateLimitedRefreshKeepsTheRefreshToken() =
+        runTest {
+            val session = session()
+            transport.respond(200, tokenBody("a1"))
+            session.signIn("code", Pkce("v"))
+            transport.respond(429, """{"message":"You are being rate limited.","retry_after":1}""")
+
+            assertFailsWith<LoginFailure.Network> { session.renew() }
+
+            assertTrue(session.isSignedIn.value)
+            assertNotNull(store.read(AuthSession.TOKEN_KEY))
+            transport.respond(200, tokenBody("a2"))
+            assertEquals("a2", session.renew().accessToken)
+            assertTrue("refresh_token=r-a1" in transport.requests.last().text)
+        }
+
+    @Test
+    fun unsavedRenewalStaysInMemory() =
+        runTest {
+            val flaky = FlakyStore()
+            val session = AuthSession(oauth, transport, flaky) { now }
+            transport.respond(200, tokenBody("a1"))
+            session.signIn("code", Pkce("v"))
+            flaky.failsWrites = true
+            transport.respond(200, tokenBody("a2"))
+
+            assertFailsWith<SecretStoreException> { session.renew() }
+
+            // Discord may have spent r-a1, so the renewed pair is used without another refresh.
+            assertTrue(session.isSignedIn.value)
+            assertEquals("a2", session.accessToken())
+            assertEquals(2, transport.requests.size)
+        }
+
+    @Test
     fun missingRefreshTokenSignsOut() =
         runTest {
             val session = session()
