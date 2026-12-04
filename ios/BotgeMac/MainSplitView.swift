@@ -17,6 +17,7 @@ struct MainSplitView: View {
     NavigationSplitView {
       List(AppSection.sidebar, id: \.self, selection: selection) { section in
         Label(section.title, systemImage: section.systemImage)
+          .accessibilityIdentifier("sidebar.\(section.rawValue)")
       }
       .navigationSplitViewColumnWidth(min: Self.sidebarMinWidth, ideal: Self.sidebarIdealWidth)
     } detail: {

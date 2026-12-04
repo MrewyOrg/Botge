@@ -24,6 +24,7 @@ deployment over `/app/v1` when `BOTGE_APP_API=true`.
 | `BotgeTests/`        | App unit tests (ViewInspector)                          |
 | `BotgeUITests/`      | XCUITest flows against offline fixture data             |
 | `BotgeMacTests/`     | macOS window tests that draw each screen with fixtures  |
+| `BotgeMacUITests/`   | XCUITest flows for the Mac window, menus, lock, login   |
 | `TestPlans/`         | Default, Lockdown Mode and macOS test plans             |
 | `Tools/`             | Pinned XcodeGen, SwiftFormat, and SwiftLint             |
 
@@ -61,11 +62,18 @@ Activity code is iOS-only. App Lock asks for Touch ID or the login password.
 - `.venv/bin/botge-dev ios mac-run [--fixtures]` builds and opens the app, or press ⌘R on the
   **Botge macOS** scheme in Xcode.
 - `.venv/bin/botge-dev ios mac-test [Target/Suite]` runs `BotgeKitMacTests` (BotgeKitTests compiled
-  for macOS) and `BotgeMacTests`. The window tests attach a snapshot of each screen to the result
-  bundle (`xcrun xcresulttool export attachments`).
+  for macOS), `BotgeMacTests` and `BotgeMacUITests`; pass `BotgeMacUITests` to run only the UI
+  flows. The window tests attach a snapshot of each screen to the result bundle
+  (`xcrun xcresulttool export attachments`).
 - The app is sandboxed with outgoing connections and the data protection Keychain. Its Keychain
   group needs a provisioning profile, so builds and tests sign with `DEVELOPMENT_TEAM` and
   `-allowProvisioningUpdates`; Xcode registers the Mac with the team on first use. CI has no team
   and runs `botge-dev ios mac-build --unsigned` instead of the tests.
 - Login uses the same `discord-<APP_ID>:/authorize/callback` redirect and needs no Developer Portal
   change.
+- `BotgeMacUITests` launch the app with `BOTGE_UI_TEST=1` and debug-only stand-ins:
+  `BOTGE_UI_TEST_SIGNED_OUT=1`, `BOTGE_UI_TEST_LOGIN=approve|cancel` (replaces the Discord sheet;
+  the fixture transport accepts only its code), `BOTGE_UI_TEST_APP_LOCK=1` and
+  `BOTGE_UI_TEST_UNLOCK=approve|refuse|refuse-once` (replaces Touch ID). The first run asks for an
+  administrator password or Touch ID to turn on macOS Automation Mode; `automationmodetool` shows
+  its state. The copy test replaces the clipboard.

@@ -8,6 +8,8 @@ struct LoginView: View {
   @Environment(AppModel.self) private var model
   /// Presents the system login sheet.
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+  /// Replaces the system sheet in UI tests.
+  @Environment(\.loginAuthenticator) private var loginAuthenticator
 
   var body: some View {
     VStack(spacing: Metrics.spacing) {
@@ -53,6 +55,11 @@ struct LoginView: View {
 
   /// Starts the login with the system sheet as the browser.
   private func signIn() async {
+    if let loginAuthenticator {
+      await model.signIn(authenticate: loginAuthenticator)
+      return
+    }
+
     await model.signIn { url, scheme in
       try await webAuthenticationSession.authenticate(
         using: url,

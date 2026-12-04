@@ -251,6 +251,21 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: true
 
+  # XCUITest flows for the Mac window, menus, App Lock and login, against offline fixtures.
+  BotgeMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - BotgeMacUITests
+    dependencies:
+      - target: BotgeMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BOTGE_BUNDLE_PREFIX).mac-ui-tests
+        SUPPORTED_PLATFORMS: macosx
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: BotgeMac
+
   BotgeTests:
     type: bundle.unit-test
     platform: iOS

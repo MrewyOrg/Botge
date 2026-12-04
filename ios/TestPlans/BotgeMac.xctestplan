@@ -44,6 +44,13 @@
         "identifier": "BotgeMacTests",
         "name": "BotgeMacTests"
       }
+    },
+    {
+      "target": {
+        "containerPath": "container:Botge.xcodeproj",
+        "identifier": "BotgeMacUITests",
+        "name": "BotgeMacUITests"
+      }
     }
   ],
   "version": 1

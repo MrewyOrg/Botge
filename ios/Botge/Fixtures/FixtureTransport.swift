@@ -23,6 +23,10 @@ struct FixtureTransport: HTTPTransport {
   /// Roles for the manager picker.
   private static let roles = #"[{"id":"300000000000000001","name":"Moderators"}]"#
 
+  /// Discord's token response for the UI-test login.
+  private static let tokens = #"{"access_token":"fixture","token_type":"Bearer","#
+    + #""expires_in":604800,"refresh_token":"fixture","scope":"identify"}"#
+
   /// Fixture bodies by app API route.
   private static let bodies: [String: String] = [
     "settings": #"{"voice":{"channelId":null,"statusEnabled":false,"statusEmoji":null},"#
@@ -191,6 +195,11 @@ struct FixtureTransport: HTTPTransport {
 
     case "settings/voice":
       return field("voice").map { #"{"voice":\#($0),"channels":\#(channels)}"# }
+
+    case "/api/v10/oauth2/token":
+      // Only the UI-test login's code is accepted, so other logins still fail offline.
+      let form = request.httpBody.flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
+      return form.contains("code=\(UITestSupport.loginCode)&") ? tokens : nil
 
     default:
       return bodies[route]

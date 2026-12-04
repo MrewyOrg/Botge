@@ -107,10 +107,15 @@ struct EmotesView: View {
     }
   }
 
-  /// The open sheet; opening one first dismisses the search keyboard.
+  /// The open sheet; on iOS, opening one first dismisses the search keyboard.
   private var presentedSheet: Binding<EmotesSheet?> {
     Binding {
+      #if os(iOS)
       isSearchFocused ? nil : model.sheet
+      #else
+      // A Mac keeps the search field's focus while a sheet opens; no keyboard covers it.
+      model.sheet
+      #endif
     } set: { sheet in
       model.sheet = sheet
     }

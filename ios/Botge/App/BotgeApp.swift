@@ -37,6 +37,7 @@ struct BotgeApp: App {
         .formStyle(.grouped)
         .frame(width: Metrics.settingsWidth, height: Metrics.settingsHeight)
         .appLock()
+        .fixtureOverrides()
     }
     #endif
   }
