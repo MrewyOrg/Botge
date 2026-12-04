@@ -1,14 +1,16 @@
 import BotgeKit
 import QuartzCore
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// Shows a decoded emote in a layer, letting Core Animation play its frames.
 ///
 /// An animation becomes a discrete keyframe animation of the layer's contents, so the render
 /// server swaps frames without redrawing the view. Every layer showing an animation of the same
 /// length follows one shared clock, so repeated emotes stay in step.
-struct EmoteFramesView: UIViewRepresentable {
+struct EmoteFramesView {
   /// The layer animation key for the frames.
   static let animationKey = "frames"
 
@@ -65,7 +67,10 @@ struct EmoteFramesView: UIViewRepresentable {
 
     return zip(values, frames).allSatisfy { $0 as AnyObject === $1 }
   }
+}
 
+#if canImport(UIKit)
+extension EmoteFramesView: UIViewRepresentable {
   /// Creates a plain view whose layer shows the frames.
   ///
   /// - Parameter context: The representable context.
@@ -85,3 +90,4 @@ struct EmoteFramesView: UIViewRepresentable {
     Self.show(image, animates: animates, in: uiView.layer)
   }
 }
+#endif

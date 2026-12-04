@@ -1,6 +1,8 @@
 ---
-title: iOS App
-description: Manage Botge emotes, play Guess, and track rounds with a Live Activity on iPhone.
+title: iOS & Mac App
+description:
+  Manage Botge emotes, play Guess, and track rounds with a Live Activity on iPhone, or use the
+  native Mac app.
 sidebar:
   order: 4
 ---
@@ -21,6 +23,14 @@ API credentials).
   and Dynamic Island. When **App Lock** is enabled, the Live Activity hides the server name and
   score, showing only the round and countdown.
 - **Siri, Spotlight & Shortcuts**: Open Botge directly to emote search or the Guess tab.
+
+## On the Mac
+
+The same app runs natively on macOS 27 and later. Features sit in a sidebar (Emotes, Guess, Server)
+and Settings opens in its own window with ⌘,. The menu bar adds shortcuts: ⌘1–⌘3 switch sections, ⌘F
+searches emotes, ⌘R refreshes, ⇧⌘C copies the selected emote's name, and the Emotes menu switches
+servers. Right-click an emote for its actions. App Lock uses Touch ID or your login password. The
+Mac has no Live Activities, so Guess shows only in the window.
 
 ## Signing and distribution
 

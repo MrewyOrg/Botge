@@ -8,10 +8,10 @@ struct EmotesToolbar: ToolbarContent {
 
   var body: some ToolbarContent {
     @Bindable var model = model
-    ToolbarItem(placement: .topBarLeading) {
+    ToolbarItem(placement: .barLeading) {
       EmoteFilterMenu(filter: $model.filter, isServerCatalog: model.source == .server)
     }
-    ToolbarItem(placement: .topBarLeading) {
+    ToolbarItem(placement: .barLeading) {
       Button {
         model.sheet = .composer
       } label: {
@@ -22,7 +22,7 @@ struct EmotesToolbar: ToolbarContent {
       .accessibilityIdentifier("emotes.compose")
     }
     if model.catalog?.canManageEmotes == true {
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: .barTrailing) {
         Button(model.isSelecting ? "Cancel" : "Select") {
           if model.isSelecting {
             model.endSelection()

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from botge_dev.core.process import CommandResult
-from botge_dev.ios import checks, coverage, setup
+from botge_dev.ios import checks, coverage, mac, setup
 
 
 def _create_ios_tools(root: Path) -> Path:
@@ -366,3 +366,58 @@ def test_ios_empty_env_comment_struct_and_stderr_summary(
     assert checks.DEFAULT_DESTINATION in xcode_call
     assert '-only-testing:BotgeKitTests/CommentedTests' in xcode_call
     assert '1 failed\n' in capsys.readouterr().err
+
+
+def test_ios_mac_commands(tmp_path: Path) -> None:
+    """Build, test and open the macOS app with the expected xcodebuild arguments."""
+    ios_dir = _create_ios_tools(tmp_path)
+    stale = ios_dir / 'DerivedData' / 'BotgeMac.xcresult'
+    stale.mkdir(parents=True)
+    calls: list[tuple[str, ...]] = []
+    status = {'test': 0}
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        calls.append(tuple(cmd))
+        if cmd[1:2] == ('test',):
+            return CommandResult(status['test'], '', '')
+        if 'xcresulttool' in cmd:
+            return CommandResult(0, 'summary\n', '')
+        return CommandResult(0, '', '')
+
+    def _which(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(mac, 'repo_root', return_value=tmp_path),
+        patch.object(mac, 'require_tool', side_effect=_which),
+        patch.object(mac, 'run', side_effect=fake_run),
+    ):
+        mac.mac_build_command()
+        mac.mac_build_command(unsigned=True)
+        mac.mac_test_command('BotgeKitMacTests/PKCETests')
+        mac.mac_run_command(fixtures=True)
+        mac.mac_run_command()
+        status['test'] = 65
+        with pytest.raises(SystemExit) as exc:
+            mac.mac_test_command()
+        assert exc.value.code == 65
+
+    builds = [call for call in calls if call[1:2] == ('build-for-testing',)]
+    assert '-allowProvisioningUpdates' in builds[0]
+    assert 'CODE_SIGNING_ALLOWED=NO' in builds[1]
+    tests = [call for call in calls if call[1:2] == ('test',)]
+    assert 'Botge macOS' in tests[0]
+    assert '-only-testing:BotgeKitMacTests/PKCETests' in tests[0]
+    opens = [call for call in calls if call[0] == 'open']
+    assert opens[0][:4] == ('open', '-n', '--env', 'BOTGE_UI_TEST=1')
+    assert opens[1][2].endswith('Debug/Botge.app')
+    assert not stale.exists()
+
+
+def test_ios_mac_requires_xcodegen(tmp_path: Path) -> None:
+    """Fail with a setup hint when the pinned tools are missing."""
+    with (
+        patch.object(mac, 'repo_root', return_value=tmp_path),
+        pytest.raises(SystemExit),
+    ):
+        mac.mac_build_command()

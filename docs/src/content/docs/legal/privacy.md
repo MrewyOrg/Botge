@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Last reviewed: 2026-11-19.
+Last reviewed: 2026-12-04.
 
 This describes Botge's optional features and known gaps; each host needs a deployment-specific
 privacy notice. The **operator** controls configuration, accounts, storage, hosting, logs, and
@@ -90,36 +90,12 @@ Botge writes operational and error logs. Logs can contain identifiers, image URL
 nginx may record requested paths and network addresses. Discord and recipients can retain uploaded
 attachments. Removing a database record does not erase existing backups or third-party copies.
 
-## iOS app
+## Botge app
 
-The operator can enable the iOS app API with `BOTGE_APP_API=true`. The app opens Discord's login
-page in the system sign-in sheet, which keeps the Discord password out of the app, and requests only
-the `identify` scope. It exchanges the code with Discord itself using PKCE and keeps the resulting
-access and refresh tokens in the device Keychain, available only on that device and excluded from
-backups and iCloud. Logging out revokes the access token when Discord is reachable and deletes both.
-
-The app sends the access token to the operator's Botge server with each request, as the Activity
-does, and the server applies the same membership checks and token handling described above. To list
-servers in the app, Botge checks the caller's membership in each server it has joined. App players
-in the guessing game share a room with other app players, not with a Discord Activity. A room is
-named by a code that players share themselves; Botge keeps rooms, scores and wrong guesses only in
-memory while the room is open, as for the Activity.
-
-During a match the app shows a Live Activity on the Lock Screen and in the Dynamic Island with the
-server name, round, countdown, score and place. It is created and updated on the device without a
-push server, so it is visible to anyone who can see the locked phone, and it ends with the match.
-With App Lock on, a match's Live Activity shows only the round and countdown; the server name and
-score are never handed to iOS. Siri, Spotlight and Shortcuts can open the app to search emotes or
-the Guess tab; a spoken search is handled by Siri under Apple's terms, and the app receives only the
-search text, which stays on the device.
-
-App settings, including the chosen server, stay on the device. Face ID or the passcode is checked by
-iOS; Botge never receives biometric data. Emote images are downloaded from the providers' CDNs and
-cached on the device until the cache is cleared in Settings or iOS removes it. The last loaded
-server catalog and 7TV rankings are also kept in the device's cache, so they show at once on the
-next launch; clearing the cache or logging out deletes them. Optional 7TV discovery sends searches
-directly from the device to 7TV. The app contains no analytics, advertising, or tracking, and its
-privacy manifest declares no collected data.
+The operator can enable the app API with `BOTGE_APP_API=true`. The Botge app for iPhone and Mac has
+its own [app Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/), covering what it
+keeps on the device and what it sends. Requests from the app reach the bot with the same token
+handling, membership checks and logging described above.
 
 ## Data requests
 

@@ -1,9 +1,8 @@
 import BotgeKit
 import SwiftUI
 
-/// A sheet with a large animated preview, the emote's actions and its tags.
-///
-/// It always opens at half height and can be dragged to full height.
+/// A large animated preview with the emote's actions and its tags: a sheet on iOS that opens at
+/// half height and drags to full height, and a popover at the tile on macOS.
 struct EmotePreviewView: View {
   /// Side length of the preview image.
   private static let imageSize: CGFloat = 128
@@ -26,38 +25,67 @@ struct EmotePreviewView: View {
   }
 
   var body: some View {
+    #if os(macOS)
+    // A popover has no toolbar, so the name and Close button sit above the list.
+    VStack(spacing: 0) {
+      HStack {
+        Text(emote.name)
+          .font(.headline)
+          .lineLimit(1)
+        Spacer()
+        closeButton
+      }
+      .padding()
+      Divider()
+      content
+    }
+    .frame(width: Metrics.previewWidth, height: Metrics.previewHeight)
+    #else
     NavigationStack {
-      List {
-        image
-        Section {
-          EmoteActions(emote: emote, model: model) { _ in
-            isConfirmingRemoval = true
+      content
+        .navigationTitle(emote.name)
+        .listSectionSpacing(.compact)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .topBarTrailing) {
+            closeButton
           }
         }
-        detailsSection
-      }
-      .listSectionSpacing(.compact)
-      .contentMargins(.top, 0, for: .scrollContent)
-      .navigationTitle(emote.name)
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
-          Button(role: .close) { dismiss() }
-            .accessibilityIdentifier("preview.close")
-        }
-      }
-      .confirmationDialog(
-        "Remove \(emote.name) from the server?",
-        isPresented: $isConfirmingRemoval,
-        titleVisibility: .visible,
-        actions: removalActions,
-        message: removalMessage
-      )
     }
     .presentationDetents([.medium, .large])
     // Scrolling the list, or a tap that drifts, scrolls it instead of growing the sheet; the
     // grabber still drags it to full height.
     .presentationContentInteraction(.scrolls)
+    #endif
+  }
+
+  /// The image, actions and details.
+  private var content: some View {
+    List {
+      image
+      Section {
+        EmoteActions(emote: emote, model: model) { _ in
+          isConfirmingRemoval = true
+        }
+        .listRowButtons()
+      }
+      detailsSection
+    }
+    .contentMargins(.top, 0, for: .scrollContent)
+    .confirmationDialog(
+      "Remove \(emote.name) from the server?",
+      isPresented: $isConfirmingRemoval,
+      titleVisibility: .visible,
+      actions: removalActions,
+      message: removalMessage
+    )
+  }
+
+  /// Closes the preview; Escape does too with a keyboard.
+  private var closeButton: some View {
+    Button(role: .close) { dismiss() }
+      .keyboardShortcut(.cancelAction)
+      .accessibilityIdentifier("preview.close")
   }
 
   /// The large preview, centred without a row background.

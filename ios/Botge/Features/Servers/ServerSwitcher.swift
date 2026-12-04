@@ -25,6 +25,8 @@ struct ServerSwitcher: View {
       }
     } label: {
       Label(selection.name, systemImage: "server.rack")
+        // A Mac toolbar shows only icons by default; the server name says what the menu switches.
+        .labelStyle(.titleAndIcon)
     }
     .accessibilityIdentifier("servers.switch")
     .confirmationDialog(

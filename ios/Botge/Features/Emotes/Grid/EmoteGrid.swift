@@ -13,9 +13,10 @@ struct EmoteGrid: View {
   let emotes: [CatalogEmote]
   /// The source this grid shows, fixed for its lifetime.
   private let source: EmotesSource
+  /// Whether the end of the grid is on screen.
+  @State private var isEndVisible = false
 
   var body: some View {
-    let lastID = emotes.last?.id
     ScrollView {
       LazyVGrid(
         columns: [GridItem(.adaptive(minimum: tileWidth))],
@@ -23,17 +24,29 @@ struct EmoteGrid: View {
       ) {
         ForEach(emotes) { emote in
           EmoteCell(emote: emote, model: model, source: source)
-            .onAppear {
-              if emote.id == lastID, source != .server {
-                Task { await model.loadMoreDiscovery(for: source) }
-              }
-            }
         }
       }
       .padding()
-      if model.discovery(for: source).isLoading, source != .server {
-        ProgressView()
-          .padding()
+      if source != .server {
+        // Reaching the end loads the next page. A page that does not fill the screen, such as
+        // on a large Mac window, keeps loading pages while the end stays visible.
+        Color.clear
+          .frame(height: 1)
+          .onAppear {
+            isEndVisible = true
+            loadMore()
+          }
+          .onDisappear { isEndVisible = false }
+          .accessibilityIdentifier("emotes.end")
+        if model.discovery(for: source).isLoading {
+          ProgressView()
+            .padding()
+        }
+      }
+    }
+    .onChange(of: model.discovery(for: source).isLoading) { _, isLoading in
+      if !isLoading, isEndVisible, model.discovery(for: source).failure == nil {
+        loadMore()
       }
     }
     // Rows slide under the glass bars instead of stopping at the pager's edge.
@@ -52,5 +65,10 @@ struct EmoteGrid: View {
     self.model = model
     self.emotes = emotes
     self.source = source
+  }
+
+  /// Loads the next discovery page, if any.
+  private func loadMore() {
+    Task { await model.loadMoreDiscovery(for: source) }
   }
 }

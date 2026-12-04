@@ -32,7 +32,7 @@ struct MarkdownBlockTests {
   @Test
   func `the bundled legal documents parse into headed sections`() throws {
     let root = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../docs")
-    for name in ["TERMS.md", "PRIVACY.md"] {
+    for name in ["APP_TERMS.md", "APP_PRIVACY.md"] {
       let text = try String(contentsOf: root.appending(path: name), encoding: .utf8)
       let blocks = MarkdownBlock.blocks(in: text)
       #expect(blocks.first?.kind == .heading(1))

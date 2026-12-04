@@ -18,7 +18,9 @@ struct LegalDocumentView: View {
       .textSelection(.enabled)
     }
     .navigationTitle(Text(title))
+    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
+    #endif
   }
 
   private var blocks: [MarkdownBlock] {

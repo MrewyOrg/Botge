@@ -1,9 +1,13 @@
+#if canImport(ActivityKit) && os(iOS)
 public import ActivityKit
+#endif
 public import Foundation
 
 /// The Guess game's Live Activity, shared by the app (which starts and updates it) and the widget
 /// extension (which draws it). It is updated locally; no push server is involved.
-public struct GuessActivityAttributes: ActivityAttributes {
+///
+/// macOS has no Live Activities; there the type is plain data, so match logic stays shared.
+public struct GuessActivityAttributes: Codable, Sendable {
   /// Values that change during a match.
   public struct ContentState: Codable, Hashable, Sendable {
     /// The current round, starting at 1.
@@ -49,3 +53,7 @@ public struct GuessActivityAttributes: ActivityAttributes {
     self.isPrivate = isPrivate
   }
 }
+
+#if canImport(ActivityKit) && os(iOS)
+extension GuessActivityAttributes: ActivityAttributes {}
+#endif

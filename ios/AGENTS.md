@@ -34,7 +34,7 @@ case is unclear (`.venv/bin/botge-dev agent cache-references` fetches a missing 
 - **Navigation and settings:** tab bars for top-level sections only; in-app settings only where iOS
   has none (HIG: tab bars, settings).
 - **Accounts and privacy:** sign in through the system sheet; collect and keep only the data the
-  feature needs, and disclose it in `docs/PRIVACY.md` (HIG: managing accounts, privacy).
+  feature needs, and disclose it in `docs/APP_PRIVACY.md` (HIG: managing accounts, privacy).
 - **Haptics:** system feedback by its documented meaning, short and never the only signal (HIG:
   playing haptics).
 - **Accessibility:** works at the largest Dynamic Type size and in both appearances; every control
