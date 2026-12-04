@@ -1,0 +1,31 @@
+# Botge runs every detekt rule (`allRules = true` in each module) on top of the defaults.
+# Each change below is a recorded deviation; .agents/references/kotlin/README.md explains them.
+
+comments:
+  # Botge documents every declaration, private ones included, as the Swift and Rust code does.
+  DocumentationOverPrivateFunction:
+    active: false
+  DocumentationOverPrivateProperty:
+    active: false
+
+style:
+  # Validation reports each failure as its own exception type, as the iPhone app does.
+  ThrowsCount:
+    max: 5
+  # Explicit API mode (the Kotlin guide for library authors) requires `public` in the core module.
+  RedundantVisibilityModifier:
+    active: false
+  # The Android Kotlin style guide's 100-column limit, which ktlint also enforces.
+  MaxLineLength:
+    maxLineLength: 100
+  # Allow parentheses that ktlint's mixed-condition-operators rule requires.
+  UnnecessaryParentheses:
+    allowForUnclearPrecedence: true
+
+naming:
+  # Test names describe the behavior they check, as the Kotlin testing guide recommends.
+  FunctionNameMaxLength:
+    excludes: ['**/test/**', '**/androidTest/**']
+  # Composable functions are nouns in PascalCase, as the Compose API guidelines require.
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']

@@ -1,0 +1,166 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.kover)
+    alias(libs.plugins.roborazzi)
+}
+
+/**
+ * Deployment values: `android/botge.local.properties` (gitignored) first, then Gradle properties
+ * such as `-Pbotge.apiBaseUrl=…`. Empty values build an app that explains what is missing.
+ */
+val deployment =
+    Properties().apply {
+        rootProject
+            .file("botge.local.properties")
+            .takeIf { it.isFile }
+            ?.reader()
+            ?.use(::load)
+    }
+
+fun deploymentValue(name: String): String =
+    deployment.getProperty(name) ?: providers.gradleProperty(name).orNull.orEmpty()
+
+val apiBaseUrl = deploymentValue("botge.apiBaseUrl")
+val discordApplicationId = deploymentValue("botge.discordApplicationId")
+val applicationIdValue =
+    deploymentValue("botge.applicationId").ifEmpty {
+        "io.github.mrewyorg.botge"
+    }
+
+android {
+    namespace = "io.github.mrewyorg.botge"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = applicationIdValue
+        minSdk = 28
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "DISCORD_APPLICATION_ID", "\"$discordApplicationId\"")
+        // The login callback scheme must be valid even before an application ID is set.
+        manifestPlaceholders["discordScheme"] = "discord-${discordApplicationId.ifEmpty { "0" }}"
+    }
+
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware") }
+        }
+    }
+
+    lint {
+        warningsAsErrors = true
+        checkAllWarnings = true
+        abortOnError = true
+        checkTestSources = true
+        checkDependencies = true
+        lintConfig = rootProject.file("lint.xml")
+    }
+}
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        allWarningsAsErrors = true
+        extraWarnings = true
+    }
+}
+
+roborazzi {
+    // Reviewed golden images live beside the tests; `verifyRoborazziDebug` compares against them.
+    outputDir.set(file("src/test/screenshots"))
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    allRules = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.browser)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.savedstate)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.okhttp)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.junit)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.kotlin.test)
+
+    detektPlugins(libs.compose.rules.detekt)
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                // Generated code: Compose's lambda holders, BuildConfig and R.
+                classes("*ComposableSingletons*", "*.BuildConfig", "*.R", "*.R$*")
+                // Needs the Android Keystore, which Robolectric lacks; the emulator tests cover it.
+                classes("io.github.mrewyorg.botge.security.AndroidKeystoreKey")
+            }
+        }
+        variant("debug") {
+            verify {
+                rule("Every class keeps 90% line coverage") {
+                    groupBy = kotlinx.kover.gradle.plugin.dsl.GroupingEntityType.CLASS
+                    minBound(90, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.LINE)
+                }
+                rule("The module keeps 90% line and instruction coverage") {
+                    minBound(90, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.LINE)
+                    minBound(90, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.INSTRUCTION)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+# Gradle and Kotlin caches and build output.
+.gradle/
+.kotlin/
+build/
+# Machine-specific SDK path and the deployment values of this checkout.
+local.properties
+botge.local.properties
+# Android Studio.
+.idea/
+*.iml
+captures/
