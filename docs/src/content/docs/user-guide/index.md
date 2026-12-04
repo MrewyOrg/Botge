@@ -31,5 +31,6 @@ play multiplayer Guess, and manage your server's catalog from the iPhone, Mac an
 - [Chat Emotes & Stacks](/Botge/user-guide/chat-emotes/)
 - [Activity & Guess](/Botge/user-guide/activity-and-guess/)
 - [iOS & Mac App](/Botge/user-guide/ios-app/)
+- [Android App](/Botge/user-guide/android-app/)
 - [Quantum & Chemistry Emotes](/Botge/user-guide/quantum-and-chemistry/)
 - [Quotes & Server Tools](/Botge/user-guide/quotes-and-tools/)

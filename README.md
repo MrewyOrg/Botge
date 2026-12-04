@@ -89,7 +89,7 @@ Mac and Android apps.
 | :art: **Discord Activity**       | Browse, compose and manage emotes, with catalog history   |
 | :dart: **Guess**                 | Multiplayer emote guessing in the Activity and the apps   |
 | :iphone: **iPhone & Mac app**    | Native SwiftUI app; Lock Screen Live Activity on iPhone   |
-| :robot: **Android app**          | Native Kotlin and Jetpack Compose app with Material 3     |
+| :robot: **Android app**          | Native Compose app with a Guess match notification        |
 | :atom_symbol: **Quantum emotes** | `/quantum-emote` draws a pair from a simulated Q# circuit |
 | :test_tube: **Chemistry emotes** | `/react-emote` reacts two emotes in an RDKit sidecar      |
 | :wrench: **Server tools**        | Voice status, `/emote-shortcuts` and `/clear-messages`    |
@@ -113,7 +113,9 @@ user, hosting, development, and API docs:
 - [Terms of Service](https://mrewyorg.github.io/Botge/legal/terms/) &
   [Privacy Policy](https://mrewyorg.github.io/Botge/legal/privacy/), plus the apps'
   [App Terms](https://mrewyorg.github.io/Botge/legal/app-terms/) &
-  [App Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/)
+  [App Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/) (Android:
+  [Terms](https://mrewyorg.github.io/Botge/legal/android-terms/),
+  [Privacy](https://mrewyorg.github.io/Botge/legal/android-privacy/))
 
 ## Repository
 
