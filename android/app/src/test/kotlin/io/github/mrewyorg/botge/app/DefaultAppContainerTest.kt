@@ -1,7 +1,11 @@
 package io.github.mrewyorg.botge.app
 
+import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.SingletonImageLoader
+import coil3.asImage
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import io.github.mrewyorg.botge.BuildConfig
 import io.github.mrewyorg.botge.core.config.AppConfiguration
@@ -86,6 +90,26 @@ class DefaultAppContainerTest {
         } finally {
             application.containerOverride = null
         }
+    }
+
+    @Test
+    fun clearCachesEmptiesTheImageCaches() {
+        val container =
+            DefaultAppContainer(application, "https://botge.test/app/v1", APPLICATION_ID, false)
+        val images = SingletonImageLoader.get(application)
+        val memory = checkNotNull(images.memoryCache)
+        val disk = checkNotNull(images.diskCache)
+        val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        memory[MemoryCache.Key("emote")] = MemoryCache.Value(bitmap.asImage())
+        checkNotNull(disk.openEditor("emote")).apply {
+            disk.fileSystem.write(data) { writeUtf8("emote") }
+            commit()
+        }
+
+        runBlocking { container.clearCaches() }
+
+        assertEquals(0L, memory.size)
+        assertEquals(0L, disk.size)
     }
 
     /** Serves one 1×1 PNG over a kept-alive HTTP/1.1 connection on a local port. */
