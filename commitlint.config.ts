@@ -7,12 +7,11 @@ const DEPENDABOT_SIGN_OFF = /^Signed-off-by: dependabot\[bot\] <support@github\.
 const DEPENDABOT_MERGE_COMMIT = /^chore\(deps(?:-dev)?\): bump .+ \(#\d+\)\r?\n\r?\nBumps /u;
 
 /**
- * Squash commits already on `dev` whose messages cannot be rewritten. #314 wraps "benchmark
+ * The squash commit already on `dev` whose message cannot be rewritten. #314 wraps "benchmark
  * functions: pass." so commitlint reads `functions:` as a footer token without a leading blank.
  */
-const MERGED_HEADERS: ReadonlySet<string> = new Set([
-  'ci(rust): run the test suite on the stable production toolchain (#314)'
-] as const);
+const MERGED_314 =
+  /^ci\(rust\): run the test suite on the stable production toolchain \(#314\)(?:\r?\n|$)/u;
 
 const userConfig: Readonly<UserConfig> = {
   extends: ['@commitlint/config-conventional'],
@@ -24,7 +23,7 @@ const userConfig: Readonly<UserConfig> = {
     (message: string): boolean =>
       DEPENDABOT_SIGN_OFF.test(message)
       || DEPENDABOT_MERGE_COMMIT.test(message)
-      || MERGED_HEADERS.has(message.split(/\r?\n/u, 1)[0] ?? '')
+      || MERGED_314.test(message)
   ],
   rules: {
     'scope-empty': [RuleConfigSeverity.Error, 'never'],
