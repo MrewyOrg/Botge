@@ -19,6 +19,7 @@ fn suggestions(emotes: &[botge_domain::emotes::Emote], value: &str) -> Vec<Strin
   super::suggestions(&botge_app::Catalog::new(emotes.to_vec(), vec![]), value)
 }
 
+#[cfg(feature = "nightly-bench")]
 #[bench]
 fn autocomplete_catalog(b: &mut test::Bencher) {
   let entries: Vec<_> = (0..1000)

@@ -89,7 +89,7 @@ def test_rust_coverage_gate() -> None:
 
 
 def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Exercise `static`, `dependencies`, `coverage`, `miri`, and `bench` commands."""
+    """Exercise `static`, `dependencies`, `coverage`, `stable`, `miri`, and `bench` commands."""
     cov_json = json.dumps(
         {
             'data': [
@@ -127,9 +127,22 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         checks.coverage_command('--lib')
         monkeypatch.setenv('CARGO_LLVM_COV_TARGET_DIR', 'target/custom-cov')
         checks.coverage_command('--lib')
+        (tmp_path / 'Cargo.toml').write_text("[workspace.package]\nrust-version = '1.100.0'\n")
+        checks.stable_command()
         checks.miri_command()
         checks.bench_command('stack')
-    assert run_mock.call_count >= 14
+    assert run_mock.call_count >= 17
+    calls = [call.args[0] for call in run_mock.call_args_list]
+    assert (
+        '/usr/bin/cargo',
+        '+1.100.0',
+        'test',
+        '--workspace',
+        '--locked',
+        '--target-dir',
+        'target/stable',
+    ) in calls
+    assert all('nightly-bench' not in ' '.join(cmd) for cmd in calls if '+1.100.0' in cmd)
 
 
 def test_install_test_ffmpeg(tmp_path: Path) -> None:

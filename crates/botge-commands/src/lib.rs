@@ -6,8 +6,8 @@
 //! the `/quantum-emote` command, and `chemistry` the `/react-emote` command that exist only when
 //! their respective sidecars are configured.
 
-#![cfg_attr(test, feature(test))]
-#[cfg(test)]
+#![cfg_attr(all(test, feature = "nightly-bench"), feature(test))]
+#[cfg(all(test, feature = "nightly-bench"))]
 extern crate test;
 
 mod commands;

@@ -7,6 +7,7 @@
 
 use super::*;
 
+#[cfg(feature = "nightly-bench")]
 #[bench]
 fn unicode_shortcut(b: &mut test::Bencher) {
   let entries =

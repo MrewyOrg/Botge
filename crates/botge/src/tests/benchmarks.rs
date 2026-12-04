@@ -1,4 +1,5 @@
-//! Measures catalog mapping and future sizes using the pinned nightly's benchmark harness.
+//! Measures catalog mapping with the pinned nightly's benchmark harness (`nightly-bench`) and
+//! checks future sizes on every toolchain.
 
 #![expect(
   clippy::missing_errors_doc,
@@ -6,12 +7,15 @@
   reason = "Fixture failures and assertion panics describe test failures"
 )]
 
+#[cfg(feature = "nightly-bench")]
 use std::hint::black_box;
 
+#[cfg(feature = "nightly-bench")]
 use test::Bencher;
 
 use super::*;
 
+#[cfg(feature = "nightly-bench")]
 #[bench]
 fn shared_catalog_request(b: &mut Bencher) {
   let snapshot: Arc<[botge_domain::emotes::Emote]> = (0..1000)
@@ -23,6 +27,7 @@ fn shared_catalog_request(b: &mut Bencher) {
   });
 }
 
+#[cfg(feature = "nightly-bench")]
 #[bench]
 fn cloned_catalog_request(b: &mut Bencher) {
   let snapshot: Arc<[botge_domain::emotes::Emote]> = (0..1000)
@@ -34,6 +39,7 @@ fn cloned_catalog_request(b: &mut Bencher) {
   });
 }
 
+#[cfg(feature = "nightly-bench")]
 #[bench]
 fn browser_catalog(b: &mut Bencher) {
   let catalog: Vec<_> = (0..1000)

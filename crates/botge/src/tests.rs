@@ -97,6 +97,20 @@ async fn gateway(
           "guild_id":"1","channel_id":"42","token":"autocomplete","version":1,
           "locale":"en-US","entitlements":[],"attachment_size_limit":10_485_760
         }))).await?;
+        // Forward unknown button and modal submissions so every handler route reaches the commands.
+        sequence += 1;
+        socket.send(dispatch("INTERACTION_CREATE", sequence, &json!({
+          "type":3,"id":"11","application_id":"42","data":{"custom_id":"unknown","component_type":2},
+          "message":serenity::all::Message::default(),
+          "guild_id":"1","channel_id":"42","token":"component","version":1,
+          "locale":"en-US","entitlements":[],"attachment_size_limit":10_485_760
+        }))).await?;
+        sequence += 1;
+        socket.send(dispatch("INTERACTION_CREATE", sequence, &json!({
+          "type":5,"id":"12","application_id":"42","data":{"custom_id":"unknown","components":[]},
+          "guild_id":"1","channel_id":"42","token":"modal","version":1,
+          "locale":"en-US","entitlements":[],"attachment_size_limit":10_485_760
+        }))).await?;
         let intents = payload
           .pointer("/d/intents")
           .and_then(Value::as_u64)
