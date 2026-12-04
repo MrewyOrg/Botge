@@ -52,8 +52,8 @@ Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
 
 Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
 benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`
-and `rust bench` enable), and Miri and the coverage gate run only on the pinned nightly. `rust
-stable` builds and runs the same tests on the stable `rust-version` without coverage.
+and `rust bench` enable), and Miri and the coverage gate run only on the pinned nightly.
+`rust stable` builds and runs the same tests on the stable `rust-version` without coverage.
 
 Run targeted tests (`cargo test --locked`, Vitest filters, `.venv/bin/botge-dev ios targeted`)
 during iteration; CI enforces full coverage gates on PRs.
