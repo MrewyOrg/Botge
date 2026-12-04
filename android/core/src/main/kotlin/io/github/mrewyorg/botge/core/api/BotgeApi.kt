@@ -18,12 +18,12 @@ import java.io.IOException
  * Every request is a JSON `POST`, like the Activity's. When Botge reports an expired token
  * (`oauth_expired`), the client renews it once and retries, mirroring the Activity.
  *
- * @param baseUrl The app API base URL, such as `https://botge.example.com/botge-api/app/v1`.
+ * @property baseUrl The app API base URL, such as `https://botge.example.com/botge-api/app/v1`.
  * @param session Provides and renews the bearer token.
  * @param transport Sends requests.
  */
 public class BotgeApi(
-    private val baseUrl: String,
+    internal val baseUrl: String,
     private val session: AuthSession,
     private val transport: HttpTransport,
 ) {
