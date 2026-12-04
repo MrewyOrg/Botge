@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -134,7 +136,14 @@ private fun HistoryContent(
         }
         return
     }
-    LazyColumn(modifier = modifier.testTag("history.list")) {
+    val listState = rememberLazyListState()
+    // A new preview or result appears above the revisions; bring it into view.
+    LaunchedEffect(state.preview, note) {
+        if (state.preview != null || note != null) {
+            listState.animateScrollToItem(0)
+        }
+    }
+    LazyColumn(state = listState, modifier = modifier.testTag("history.list")) {
         note?.let { text ->
             item(key = "note") {
                 Text(
