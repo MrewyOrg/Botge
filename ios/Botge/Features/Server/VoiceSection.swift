@@ -16,7 +16,9 @@ struct VoiceSection: View {
       } label: {
         Label("Channel", systemImage: "speaker.wave.2")
       }
+      #if os(iOS)
       .pickerStyle(.navigationLink)
+      #endif
       .accessibilityIdentifier("server.voice.channel")
       Toggle(isOn: $model.voiceDraft.isStatusEnabled) {
         Label("Channel Status", systemImage: "text.bubble")
@@ -24,6 +26,7 @@ struct VoiceSection: View {
       .accessibilityIdentifier("server.voice.status.enabled")
       LabeledContent {
         TextField("Status", text: $model.voiceDraft.status.orEmpty, prompt: Text("🎮 Gaming"))
+          .labelsHidden()
           .multilineTextAlignment(.trailing)
       } label: {
         Label("Status Text", systemImage: "textformat")

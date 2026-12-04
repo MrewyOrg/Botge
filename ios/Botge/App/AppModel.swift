@@ -43,9 +43,11 @@ final class AppModel {
   /// Whether the Server tab has edits that are not saved yet.
   var hasUnsavedServerChanges = false
   /// The selected tab; App Intents change it to open a feature.
-  var selectedTab: MainTabView.Section = .emotes
+  var selectedTab: AppSection = .emotes
   /// A search from an App Intent that the Emotes tab has not applied yet.
   var pendingSearch: String?
+  /// Whether the Find command asked the Emotes search field to take focus.
+  var isSearchFocusRequested = false
 
   /// OAuth request builder, or `nil` when the build is misconfigured.
   let oauth: DiscordOAuth?

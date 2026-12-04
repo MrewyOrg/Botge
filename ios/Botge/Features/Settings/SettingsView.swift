@@ -13,7 +13,9 @@ struct SettingsView: View {
       Form {
         AppearanceSection()
         SecuritySection()
+        #if os(iOS)
         ShortcutsSection()
+        #endif
         LinksSection()
         Section {
           Button(role: .destructive) {

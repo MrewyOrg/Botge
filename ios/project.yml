@@ -1,4 +1,4 @@
-# XcodeGen specification for the Botge iOS app. Generate the gitignored Xcode project with
+# XcodeGen specification for the Botge iOS and macOS apps. Generate the gitignored Xcode project with
 # `.venv/bin/botge-dev ios generate`; edit this file, not Botge.xcodeproj.
 
 name: Botge
@@ -7,6 +7,7 @@ options:
   minimumXcodeGenVersion: 2.48.0
   deploymentTarget:
     iOS: '27.0'
+    macOS: '27.0'
   xcodeVersion: '27.2'
   developmentLanguage: en
   createIntermediateGroups: true
@@ -57,11 +58,14 @@ packages:
 targets:
   BotgeKit:
     type: framework
-    platform: iOS
+    # One framework target builds for both apps; xcodebuild picks the SDK from the destination.
+    platform: auto
+    supportedDestinations: [iOS, macOS]
     sources:
       - BotgeKit
     settings:
       base:
+        SUPPORTED_PLATFORMS: iphoneos iphonesimulator macosx
         PRODUCT_BUNDLE_IDENTIFIER: $(BOTGE_BUNDLE_PREFIX).kit
         PRODUCT_NAME: BotgeKit
         GENERATE_INFOPLIST_FILE: true
@@ -117,6 +121,60 @@ targets:
       - plugin: SwiftLintBuildToolPlugin
         package: SwiftLintPlugins
 
+  # The native macOS app: the same SwiftUI sources in a Mac window with a sidebar, without the
+  # iOS-only Live Activity. Files under BotgeMac replace the iOS-only ones.
+  BotgeMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Botge
+        excludes:
+          - Info.plist
+          - Features/Guess/GuessActivityController.swift
+          - Features/Main/MainTabView.swift
+          - Features/Settings/ShortcutsSection.swift
+      - path: BotgeMac
+        excludes:
+          - Info.plist
+          - '*.entitlements'
+      - path: ../docs/TERMS.md
+        buildPhase: resources
+      - path: ../docs/PRIVACY.md
+        buildPhase: resources
+      - path: ../LICENSE.txt
+        buildPhase: resources
+    dependencies:
+      - target: BotgeKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BOTGE_BUNDLE_PREFIX)
+        PRODUCT_NAME: Botge
+        SUPPORTED_PLATFORMS: macosx
+        INFOPLIST_FILE: BotgeMac/Info.plist
+        # Sandbox, outgoing connections and the data protection Keychain's default group; the
+        # group makes Xcode sign with a provisioning profile, without which macOS rejects Keychain
+        # calls (errSecMissingEntitlement).
+        CODE_SIGN_ENTITLEMENTS: BotgeMac/BotgeMac.entitlements
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_CFBundleDisplayName: Botge
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.social-networking
+        INFOPLIST_KEY_NSHumanReadableCopyright: Botge contributors. MIT License.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription:
+          Botge connects to a Botge server on your local network.
+        ENABLE_HARDENED_RUNTIME: true
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: true
+      configs:
+        # Debug adds incoming connections for the loopback WebSocket server BotgeKitMacTests run
+        # inside the app.
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: BotgeMac/BotgeMacDebug.entitlements
+    buildToolPlugins:
+      - plugin: SwiftLintBuildToolPlugin
+        package: SwiftLintPlugins
+
   BotgeLiveActivity:
     type: app-extension
     platform: iOS
@@ -155,6 +213,43 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BOTGE_BUNDLE_PREFIX).kit-tests
         GENERATE_INFOPLIST_FILE: true
+
+  # BotgeKitTests again on macOS, hosted in the Mac app for its Keychain entitlements.
+  BotgeKitMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - BotgeKitTests
+    dependencies:
+      - target: BotgeKit
+      - target: BotgeMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BOTGE_BUNDLE_PREFIX).kit-mac-tests
+        SUPPORTED_PLATFORMS: macosx
+        # The Mac app target's product is Botge.app, not BotgeMac.app.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Botge.app/Contents/MacOS/Botge
+        BUNDLE_LOADER: $(TEST_HOST)
+        GENERATE_INFOPLIST_FILE: true
+
+  # App tests for the Mac window: they draw each screen with fixtures and save snapshots.
+  BotgeMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - BotgeMacTests
+      - path: BotgeTests/Support/Fixtures.swift
+    dependencies:
+      - target: BotgeMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BOTGE_BUNDLE_PREFIX).mac-tests
+        SUPPORTED_PLATFORMS: macosx
+        GENERATE_INFOPLIST_FILE: true
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Botge.app/Contents/MacOS/Botge
+        BUNDLE_LOADER: $(TEST_HOST)
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: true
 
   BotgeTests:
     type: bundle.unit-test
@@ -202,5 +297,22 @@ schemes:
         - path: TestPlans/Botge.xctestplan
           defaultPlan: true
         - path: TestPlans/Lockdown.xctestplan
+    archive:
+      config: Release
+  Botge macOS:
+    build:
+      targets:
+        BotgeMac: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      coverageTargets:
+        - BotgeKit
+        - BotgeMac
+      testPlans:
+        - path: TestPlans/BotgeMac.xctestplan
+          defaultPlan: true
     archive:
       config: Release

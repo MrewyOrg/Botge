@@ -24,7 +24,7 @@ struct GuessStartView: View {
       }
       Section {
         TextField("Room Code", text: $code)
-          .textInputAutocapitalization(.characters)
+          .textCapitalization(.characters)
           .autocorrectionDisabled()
           .submitLabel(.join)
           .onSubmit(join)

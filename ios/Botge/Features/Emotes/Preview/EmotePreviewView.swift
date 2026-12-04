@@ -36,12 +36,14 @@ struct EmotePreviewView: View {
         }
         detailsSection
       }
-      .listSectionSpacing(.compact)
       .contentMargins(.top, 0, for: .scrollContent)
       .navigationTitle(emote.name)
+      #if os(iOS)
+      .listSectionSpacing(.compact)
       .navigationBarTitleDisplayMode(.inline)
+      #endif
       .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .barTrailing) {
           Button(role: .close) { dismiss() }
             .accessibilityIdentifier("preview.close")
         }

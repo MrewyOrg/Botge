@@ -17,7 +17,11 @@ struct PhaseView: View {
       LoginView()
 
     case .signedIn:
+      #if os(macOS)
+      MainSplitView()
+      #else
       MainTabView()
+      #endif
     }
   }
 }

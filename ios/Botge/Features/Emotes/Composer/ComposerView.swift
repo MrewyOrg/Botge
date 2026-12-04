@@ -1,6 +1,5 @@
 import BotgeKit
 import SwiftUI
-import UIKit
 
 /// Edits the composition and copies its `/emote-compose` text.
 struct ComposerView: View {
@@ -35,7 +34,9 @@ struct ComposerView: View {
         }
       }
       .navigationTitle("Composition")
+      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
+      #endif
       .toolbar { toolbar }
       .sensoryFeedback(.success, trigger: copies)
     }
@@ -44,8 +45,8 @@ struct ComposerView: View {
   /// The layers in order, deletable and movable while editing.
   private var layersSection: some View {
     Section {
-      ForEach(Array(composition.layers.enumerated()), id: \.offset) { _, layer in
-        Label(layer.name, systemImage: layer.isOverlay ? "square.on.square" : "square")
+      ForEach(Array(composition.layers.enumerated()), id: \.offset) { index, layer in
+        layerRow(layer, at: index)
       }
       .onDelete { offsets in
         offsets.sorted(by: >).forEach { composition.remove(at: $0) }
@@ -63,28 +64,45 @@ struct ComposerView: View {
     ToolbarItem(placement: .confirmationAction) {
       Button("Done") { dismiss() }
     }
+    #if os(iOS)
     ToolbarItem(placement: .topBarLeading) {
       EditButton()
     }
     ToolbarItemGroup(placement: .bottomBar) {
-      Button("Clear", systemImage: "trash", role: .destructive) { isConfirmingClear = true }
-        .disabled(composition.layers.isEmpty)
-        .accessibilityIdentifier("composer.clear")
-        .confirmationDialog("Clear the composition?", isPresented: $isConfirmingClear) {
-          Button("Clear All Emotes", role: .destructive) {
-            composition.clear()
-          }
-        } message: {
-          Text("This removes every emote from the composition.")
-        }
+      clearButton
       Spacer()
-      Button("Copy", systemImage: "doc.on.doc") {
-        UIPasteboard.general.string = composition.commandText
-        copies += 1
-      }
-      .disabled(composition.layers.isEmpty)
-      .accessibilityIdentifier("composer.copy")
+      copyButton
     }
+    #else
+    ToolbarItemGroup(placement: .automatic) {
+      clearButton
+      copyButton
+    }
+    #endif
+  }
+
+  /// Empties the composition after confirming.
+  private var clearButton: some View {
+    Button("Clear", systemImage: "trash", role: .destructive) { isConfirmingClear = true }
+      .disabled(composition.layers.isEmpty)
+      .accessibilityIdentifier("composer.clear")
+      .confirmationDialog("Clear the composition?", isPresented: $isConfirmingClear) {
+        Button("Clear All Emotes", role: .destructive) {
+          composition.clear()
+        }
+      } message: {
+        Text("This removes every emote from the composition.")
+      }
+  }
+
+  /// Copies the command text.
+  private var copyButton: some View {
+    Button("Copy", systemImage: "doc.on.doc") {
+      TextPasteboard.general.copy(composition.commandText)
+      copies += 1
+    }
+    .disabled(composition.layers.isEmpty)
+    .accessibilityIdentifier("composer.copy")
   }
 
   /// Creates the editor.
@@ -92,5 +110,23 @@ struct ComposerView: View {
   /// - Parameter composition: The composition being edited.
   init(composition: Binding<Composition>) {
     _composition = composition
+  }
+
+  /// One layer, removable from its context menu on macOS.
+  ///
+  /// - Parameters:
+  ///   - layer: The layer.
+  ///   - index: Its position in the composition.
+  /// - Returns: The row.
+  private func layerRow(_ layer: CatalogEmote, at index: Int) -> some View {
+    Label(layer.name, systemImage: layer.isOverlay ? "square.on.square" : "square")
+      #if os(macOS)
+      // A Mac list has no swipe to delete or Edit button.
+      .contextMenu {
+        Button("Remove", systemImage: "trash", role: .destructive) {
+          composition.remove(at: index)
+        }
+      }
+      #endif
   }
 }

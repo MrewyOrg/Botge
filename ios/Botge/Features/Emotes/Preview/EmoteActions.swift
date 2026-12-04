@@ -1,6 +1,5 @@
 import BotgeKit
 import SwiftUI
-import UIKit
 
 /// Actions for one emote, shared by the context menu and the preview sheet.
 struct EmoteActions: View {
@@ -17,7 +16,7 @@ struct EmoteActions: View {
     }
     .disabled(emote.composeToken == nil || model.composition.isFull)
     Button("Copy Name", systemImage: "doc.on.doc") {
-      UIPasteboard.general.string = emote.name
+      TextPasteboard.general.copy(emote.name)
       model.play(.success)
     }
     if let link = EmoteLink.url(for: emote) {

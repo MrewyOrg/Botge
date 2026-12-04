@@ -1,7 +1,11 @@
 #if DEBUG
 import BotgeKit
 import Foundation
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 /// Answers UI-test requests from fixtures, so UI tests never reach the network.
 ///
@@ -113,11 +117,7 @@ struct FixtureTransport: HTTPTransport {
   /// - Throws: `URLError(.cannotDecodeContentData)` when the image cannot be drawn.
   private static func roundImage(for url: URL) throws -> (Data, URLResponse) {
     let size = CGSize(width: imageSide, height: imageSide)
-    let symbol = UIImage(systemName: "cat.fill")?.withTintColor(.systemOrange)
-    let data = UIGraphicsImageRenderer(size: size).pngData { _ in
-      symbol?.draw(in: CGRect(origin: .zero, size: size))
-    }
-    guard let response = HTTPURLResponse(
+    guard let data = catPNG(size: size), let response = HTTPURLResponse(
       url: url,
       statusCode: okStatus,
       httpVersion: nil,
@@ -127,6 +127,30 @@ struct FixtureTransport: HTTPTransport {
     }
 
     return (data, response)
+  }
+
+  /// A cat symbol drawn in orange as a PNG.
+  ///
+  /// - Parameter size: The image size in points.
+  /// - Returns: The PNG, or `nil` when it cannot be drawn.
+  private static func catPNG(size: CGSize) -> Data? {
+    #if canImport(UIKit)
+    let symbol = UIImage(systemName: "cat.fill")?.withTintColor(.systemOrange)
+    return UIGraphicsImageRenderer(size: size).pngData { _ in
+      symbol?.draw(in: CGRect(origin: .zero, size: size))
+    }
+    #else
+    let orange = NSImage.SymbolConfiguration(paletteColors: [.systemOrange])
+    let symbol = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: nil)?
+      .withSymbolConfiguration(orange)
+    let image = NSImage(size: size, flipped: false) { rect in
+      symbol?.draw(in: rect)
+      return true
+    }
+    return image.tiffRepresentation
+      .flatMap(NSBitmapImageRep.init(data:))?
+      .representation(using: .png, properties: [:])
+    #endif
   }
 
   /// The app API route of `url`, such as `settings/emotes/read`.

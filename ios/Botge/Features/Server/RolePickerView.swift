@@ -53,6 +53,8 @@ struct RolePickerView: View {
       }
     }
     .navigationTitle("Manager Roles")
+    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
+    #endif
   }
 }

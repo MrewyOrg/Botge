@@ -48,8 +48,12 @@ final class GuessModel {
   private var socket: GameConnection?
   /// The image token ``image`` belongs to.
   private var imageToken: String?
+
+  #if os(iOS)
   /// Shows the match on the Lock Screen and in the Dynamic Island.
   private let liveActivity: GuessActivityController = .init()
+  #endif
+
   /// Waits before each automatic reconnect, doubling each time.
   private let reconnectDelays: [Duration]
 
@@ -173,7 +177,9 @@ final class GuessModel {
     }
     socket = nil
     app.isPlayingGuess = false
+    #if os(iOS)
     await liveActivity.end()
+    #endif
   }
 
   /// Receives messages from one connection until it ends.
@@ -216,6 +222,7 @@ final class GuessModel {
       received = .now
       app.isPlayingGuess = next.phase.isPlaying
       loadImage(for: next.image)
+      #if os(iOS)
       await liveActivity.show(
         next,
         player: player,
@@ -223,6 +230,7 @@ final class GuessModel {
         serverName: guild.name,
         isPrivate: UserDefaults.standard.bool(forKey: PreferenceKey.appLock)
       )
+      #endif
 
     case .wrong:
       wrongGuesses += 1

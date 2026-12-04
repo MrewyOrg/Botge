@@ -17,7 +17,7 @@ struct GuessInputBar: View {
   var body: some View {
     HStack(spacing: Metrics.tightSpacing) {
       TextField("Guess the emote", text: $model.guess)
-        .textInputAutocapitalization(.never)
+        .textCapitalization(.never)
         .autocorrectionDisabled()
         .submitLabel(.send)
         .focused($isFocused)

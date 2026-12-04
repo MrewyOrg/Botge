@@ -34,13 +34,18 @@ struct EmotesView: View {
     .scrollIndicators(.hidden)
     .scrollEdgeEffectStyle(.soft, for: .vertical)
     .navigationTitle("Emotes")
+    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
-    .searchable(
-      text: $model.filter.query,
-      placement: .navigationBarDrawer(displayMode: .always),
-      prompt: Text(searchPrompt)
-    )
+    #endif
+    .searchable(text: $model.filter.query, placement: searchPlacement, prompt: Text(searchPrompt))
     .searchFocused($isSearchFocused)
+    .onChange(of: model.app.isSearchFocusRequested, initial: true) { _, isRequested in
+      if isRequested {
+        isSearchFocused = true
+        model.app.isSearchFocusRequested = false
+      }
+    }
+    .focusedSceneValue(model)
     .onChange(of: model.sheet) { _, sheet in
       if sheet != nil {
         isSearchFocused = false
@@ -71,6 +76,15 @@ struct EmotesView: View {
     .hapticFeedback(model.haptic)
     .task { await model.load() }
     .task { await model.watch() }
+  }
+
+  /// Where the search field sits: always visible below the title on iOS, in the toolbar on macOS.
+  private var searchPlacement: SearchFieldPlacement {
+    #if os(iOS)
+    .navigationBarDrawer(displayMode: .always)
+    #else
+    .toolbar
+    #endif
   }
 
   /// The search prompt for the current source.

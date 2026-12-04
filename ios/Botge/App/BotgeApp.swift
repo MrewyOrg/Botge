@@ -2,7 +2,8 @@ import AppIntents
 import BotgeKit
 import SwiftUI
 
-/// The Botge iOS app: Discord login, then the Emotes, Guess, Server and Settings tabs.
+/// The Botge app: Discord login, then the Emotes, Guess, Server and Settings tabs on iOS, or a
+/// sidebar window with a separate Settings window on macOS.
 @main
 struct BotgeApp: App {
   /// App-wide state shared through the environment and with App Intents.
@@ -15,7 +16,29 @@ struct BotgeApp: App {
       RootView()
         .environment(model)
         .preferredColorScheme(appearance.colorScheme)
+        #if os(macOS)
+        .formStyle(.grouped)
+        .frame(minWidth: Metrics.windowMinWidth, minHeight: Metrics.windowMinHeight)
+        #endif
     }
+    #if os(macOS)
+    .defaultSize(width: Metrics.windowWidth, height: Metrics.windowHeight)
+    .commands {
+      SidebarCommands()
+      BotgeCommands(model: model)
+    }
+    #endif
+
+    #if os(macOS)
+    Settings {
+      SettingsView()
+        .environment(model)
+        .preferredColorScheme(appearance.colorScheme)
+        .formStyle(.grouped)
+        .frame(width: Metrics.settingsWidth, height: Metrics.settingsHeight)
+        .appLock()
+    }
+    #endif
   }
 
   /// Creates the app model and shares it with App Intents.

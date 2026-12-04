@@ -1,12 +1,14 @@
 ---
-title: iOS App (SwiftUI & BotgeKit)
-description: XcodeGen setup, Discord PKCE login, free Apple ID signing, checks, and Lockdown Mode.
+title: iOS & macOS Apps (SwiftUI & BotgeKit)
+description:
+  XcodeGen setup, Discord PKCE login, free Apple ID signing, checks, Lockdown Mode, and the native
+  macOS app.
 sidebar:
   order: 4
 ---
 
-The iOS app targets iOS 27+ and talks to a single Botge deployment over `/app/v1` when
-`BOTGE_APP_API=true`.
+The iOS app targets iOS 27+ and the native macOS app macOS 27+; both talk to a single Botge
+deployment over `/app/v1` when `BOTGE_APP_API=true`.
 
 ## Layout
 
@@ -17,10 +19,12 @@ The iOS app targets iOS 27+ and talks to a single Botge deployment over `/app/v1
 | `Botge/`             | App target: screens, app model, assets, `Info.plist`    |
 | `BotgeKit/`          | Framework: Discord PKCE login, API client, preferences  |
 | `BotgeLiveActivity/` | Widget extension for the Guess Live Activity            |
+| `BotgeMac/`          | macOS-only files: sidebar window, menu commands         |
 | `BotgeKitTests/`     | Swift Testing unit tests, including `LockdownTests`     |
 | `BotgeTests/`        | App unit tests (ViewInspector)                          |
 | `BotgeUITests/`      | XCUITest flows against offline fixture data             |
-| `TestPlans/`         | Default and Lockdown Mode test plans                    |
+| `BotgeMacTests/`     | macOS window tests that draw each screen with fixtures  |
+| `TestPlans/`         | Default, Lockdown Mode and macOS test plans             |
 | `Tools/`             | Pinned XcodeGen, SwiftFormat, and SwiftLint             |
 
 ## First run (Xcode 27)
@@ -44,3 +48,24 @@ The iOS app targets iOS 27+ and talks to a single Botge deployment over `/app/v1
 The app avoids everything Lockdown Mode restricts: it has no web views, renders legal documents
 natively, and loads animated 7TV emotes as GIF (and still ones as PNG) because ImageIO decodes WebP
 roughly 20x slower in Lockdown Mode.
+
+## macOS app
+
+The `BotgeMac` target (scheme **Botge macOS**) compiles the same `Botge/` sources natively for the
+Mac, not through Mac Catalyst. `BotgeKit` builds for both platforms. Files in `BotgeMac/` replace
+the iOS tab bar with a sidebar window (Emotes, Guess, Server; Settings opens with ⌘,) and add menu
+commands: ⌘1–⌘3 switch sections, ⌘F finds emotes, ⌘R refreshes, ⇧⌘C copies the previewed or selected
+emote's name, and the Emotes menu switches servers. The Mac has no Live Activities, so the Live
+Activity code is iOS-only. App Lock asks for Touch ID or the login password.
+
+- `.venv/bin/botge-dev ios mac-run [--fixtures]` builds and opens the app, or press ⌘R on the
+  **Botge macOS** scheme in Xcode.
+- `.venv/bin/botge-dev ios mac-test [Target/Suite]` runs `BotgeKitMacTests` (BotgeKitTests compiled
+  for macOS) and `BotgeMacTests`. The window tests attach a snapshot of each screen to the result
+  bundle (`xcrun xcresulttool export attachments`).
+- The app is sandboxed with outgoing connections and the data protection Keychain. Its Keychain
+  group needs a provisioning profile, so builds and tests sign with `DEVELOPMENT_TEAM` and
+  `-allowProvisioningUpdates`; Xcode registers the Mac with the team on first use. CI has no team
+  and runs `botge-dev ios mac-build --unsigned` instead of the tests.
+- Login uses the same `discord-<APP_ID>:/authorize/callback` redirect and needs no Developer Portal
+  change.

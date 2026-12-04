@@ -13,7 +13,9 @@ struct GuessRoomView: View {
   var body: some View {
     content
       .navigationTitle("Guess")
+      #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
+      #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           leaveButton

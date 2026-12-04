@@ -25,6 +25,7 @@ struct EmoteCell: View {
       )
     }
     .buttonStyle(.plain)
+    .help(emote.name)
     // While selecting, emotes the batch action cannot use are dimmed and ignore taps.
     .disabled(model.isSelecting && !model.canSelect(emote))
     .contextMenu {
