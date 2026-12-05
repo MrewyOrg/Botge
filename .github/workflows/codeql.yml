@@ -71,7 +71,7 @@ jobs:
         if: matrix.language == 'go'
         uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: activity/server/.go-version
+          go-version-file: activity/server/go.mod
           cache-dependency-path: activity/server/tools/go.sum
 
       - name: Set up Node for Go extraction

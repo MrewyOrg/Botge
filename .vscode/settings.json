@@ -327,7 +327,7 @@
   "opa.bundleMode": false,
   "opa.checkOnSave": true,
   "opa.formatter": "opa-fmt",
-  // Regal shows the same lints as `regal lint` in lint-staged, using .regal/config.yaml.
+  // Regal shows the same lints as `regal lint` in lint-staged, using .regal.yaml.
   "opa.languageServers": ["regal"],
   "opa.strictMode": true,
 

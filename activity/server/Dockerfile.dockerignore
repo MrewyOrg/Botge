@@ -12,7 +12,6 @@
 !activity/public/**
 !activity/src/**
 !activity/scripts/stage-server-site.ts
-!activity/server/.go-version
 !activity/server/go.mod
 !activity/server/cmd/**/*.go
 !activity/server/internal/**/*.go

@@ -26,7 +26,7 @@ def test_stages_workflows_and_propagates_status(
     github = tmp_path / '.github'
     workflows = github / 'workflows'
     workflows.mkdir(parents=True)
-    (github / 'actionlint.yaml').write_text('config\n', encoding='utf-8')
+    (github / 'actionlint.yml').write_text('config\n', encoding='utf-8')
     local = '    - uses: $/.github/actions/example\n'
     upstream = '    - uses: owner/action@v1\n'
     (workflows / 'main.yml').write_text(local + upstream, encoding='utf-8')
@@ -44,7 +44,7 @@ def test_stages_workflows_and_propagates_status(
         assert check is False
         staged = cwd / '.github'
         assert (cwd / '.git').is_dir()
-        assert (staged / 'actionlint.yaml').read_text(encoding='utf-8') == 'config\n'
+        assert (staged / 'actionlint.yml').read_text(encoding='utf-8') == 'config\n'
         assert (staged / 'workflows' / 'main.yml').read_text(encoding='utf-8') == (
             local.replace('$/', './') + upstream
         )

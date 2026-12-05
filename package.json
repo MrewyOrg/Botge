@@ -91,5 +91,28 @@
       "name": "npm",
       "onFail": "error"
     }
+  },
+  "knip": {
+    "ignoreDependencies": [
+      "husky"
+    ],
+    "ignoreBinaries": [
+      "rustfmt",
+      "gofmt",
+      "regal",
+      "chktex"
+    ],
+    "workspaces": {
+      ".": {
+        "ignore": [
+          "tests/integration/**"
+        ]
+      },
+      "docs": {
+        "ignoreDependencies": [
+          "katex"
+        ]
+      }
+    }
   }
 }

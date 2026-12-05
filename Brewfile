@@ -2,7 +2,7 @@
 # (docs/src/content/docs/development/testing-and-tooling.md) and `.venv/bin/botge-dev doctor`.
 # Versions that must match exactly come from the repository's own pins, not from here:
 # rustup reads rust-toolchain.toml, fnm reads .nvmrc, elan reads lean-toolchain, and doctor
-# checks Go against activity/server/.go-version.
+# checks Go against the go directive in activity/server/go.mod.
 
 # Rust bot: toolchain manager and the native libraries the bot links and renders with.
 brew "rustup"

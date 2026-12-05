@@ -25,11 +25,11 @@ ARG TARGETOS
 ARG TARGETARCH
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off
 WORKDIR /src
-COPY activity/server/.go-version activity/server/go.mod ./
+COPY activity/server/go.mod ./
 COPY activity/server/cmd/ cmd/
 COPY activity/server/internal/ internal/
 COPY --from=site /workspace/activity/server/internal/site/dist/ internal/site/dist/
-RUN --network=none test "$(go env GOVERSION)" = "go$(cat .go-version)" \
+RUN --network=none test "$(go env GOVERSION)" = "go$(sed -n 's/^go //p' go.mod)" \
   && test "${TARGETOS}/${TARGETARCH}" = linux/amd64 \
   && GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
     go build -trimpath -mod=readonly -o /out/activity-server ./cmd/activity-server

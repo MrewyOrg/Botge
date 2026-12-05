@@ -1,8 +1,8 @@
 """Check development prerequisites without installing tools or starting services.
 
 Run from any directory via `botge-dev doctor`. Pins come from
-`rust-toolchain.toml`, `.nvmrc`, `.python-version`, `pyproject.toml`, and
-`activity/server/.go-version`, and the Android modules' `jvmToolchain`. Rust and Go probes
+`rust-toolchain.toml`, `.nvmrc`, `.python-version`, `pyproject.toml`, the `go` directive in
+`activity/server/go.mod`, and the Android modules' `jvmToolchain`. Rust and Go probes
 disable automatic toolchain installation. Docker and iOS probes are optional.
 """
 
@@ -104,13 +104,15 @@ def diagnose_ios(root: Path, runner: Runner) -> None:
 def diagnose_go(root: Path, runner: Runner) -> bool:
     """Check the pinned local Go toolchain and the Activity server's developer tools."""
     try:
-        pin = (root / 'activity' / 'server' / '.go-version').read_text(encoding='utf-8').strip()
+        module = (root / 'activity' / 'server' / 'go.mod').read_text(encoding='utf-8')
     except (OSError, ValueError) as error:
         print(f'FAIL Go prerequisite configuration: {error}')
         return False
-    if re.fullmatch(r'\d+\.\d+\.\d+', pin) is None:
-        print('FAIL Go prerequisite configuration: .go-version must contain an exact patch')
+    directive = re.search(r'^go (\d+\.\d+\.\d+)$', module, re.MULTILINE)
+    if directive is None:
+        print('FAIL Go prerequisite configuration: go.mod must pin an exact go patch')
         return False
+    pin = directive.group(1)
 
     version = runner(('go', 'version'))
     checks = [report(f'Go {pin}', version, valid=version.output.startswith(f'go version go{pin} '))]

@@ -2,5 +2,15 @@
   "extends": "../activity/tsconfig.json",
   "files": ["../activity/node_modules/vite/client.d.ts"],
   "include": ["../activity/src/**/*.ts"],
-  "compilerOptions": { "noEmit": true, "incremental": false, "types": [] }
+  "compilerOptions": { "noEmit": true, "incremental": false, "types": [] },
+  "typedocOptions": {
+    "entryPointStrategy": "expand",
+    "entryPoints": ["../activity/src"],
+    "exclude": ["**/*.test.ts", "**/tests/**"],
+    "out": "./dist/api/activity",
+    "name": "Botge Activity API",
+    "readme": "none",
+    "excludePrivate": true,
+    "navigationLinks": { "Docs": "/Botge/", "Rust API": "/Botge/api/rust/" }
+  }
 }
