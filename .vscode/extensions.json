@@ -6,6 +6,8 @@
     // Languages and configuration
     "ahmadalli.vscode-nginx-conf",
     "dotenv.dotenv-vscode",
+    "golang.go",
+    "JetBrains.kotlin-server",
     "James-Yu.latex-workshop",
     "leanprover.lean4",
     "redhat.vscode-yaml",
@@ -17,6 +19,7 @@
     "tamasfe.even-better-toml",
     "tsandall.opa",
     "TypeScriptTeam.native-preview",
+    "unifiedjs.vscode-mdx",
     "xlaoyu.npmrc-helper",
 
     // Native debugging
@@ -29,6 +32,8 @@
     "EditorConfig.EditorConfig",
     "esbenp.prettier-vscode",
     "joshbolduc.commitlint",
+    "stylelint.vscode-stylelint",
+    "timonwong.shellcheck",
 
     // Git and GitHub
     "eamodio.gitlens",
@@ -44,6 +49,8 @@
   ],
   "unwantedRecommendations": [
     "christian-kohler.npm-intellisense",
+    // Community Kotlin server; JetBrains.kotlin-server is the official replacement.
+    "fwcd.kotlin",
     // Deprecated in the Marketplace; swiftlang.swift-vscode replaces them.
     "sswg.swift-lang",
     "vknabel.vscode-swiftformat",
