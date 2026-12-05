@@ -168,9 +168,9 @@ def test_optional_ios_probes_report_without_failing(
 
 def test_go_checks_patch_and_tools(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """The Go check validates the patch pin and reports tools after a version mismatch."""
-    pin = tmp_path / 'activity' / 'server' / '.go-version'
+    pin = tmp_path / 'activity' / 'server' / 'go.mod'
     pin.parent.mkdir(parents=True)
-    pin.write_text('1.27.4\n', encoding='utf-8')
+    pin.write_text('module example.com/server\n\ngo 1.27.4\n', encoding='utf-8')
     responses: dict[Command, Result] = {
         ('go', 'version'): Result(0, 'go version go1.27.3 darwin/arm64'),
         ('gopls', 'version'): Result(127, 'missing'),
@@ -188,7 +188,7 @@ def test_go_checks_patch_and_tools(tmp_path: Path, capsys: pytest.CaptureFixture
     responses[('go', 'version')] = Result(0, 'go version go1.27.4 darwin/arm64')
     responses[('gopls', 'version')] = Result(0, 'fixture')
     assert diagnose_go(tmp_path, runner) is True
-    pin.write_text('1.27\n', encoding='utf-8')
+    pin.write_text('module example.com/server\n\ngo 1.27\n', encoding='utf-8')
     assert diagnose_go(tmp_path, runner) is False
     pin.unlink()
     assert diagnose_go(tmp_path, runner) is False

@@ -15,7 +15,7 @@
     "check:legal": "node scripts/check-legal-parity.ts",
     "preview": "astro preview --host 127.0.0.1",
     "typecheck": "ASTRO_TELEMETRY_DISABLED=1 astro sync && tsc --project tsconfig.json",
-    "api:activity": "typedoc --options typedoc.json",
+    "api:activity": "typedoc --tsconfig tsconfig.typedoc.json",
     "stage:rust": "node scripts/stage-rustdoc.ts"
   },
   "engines": {

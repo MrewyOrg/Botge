@@ -65,7 +65,6 @@ static:
   - '**/package{,-lock}.json'
   - '**/.npmrc'
   - '.nvmrc'
-  - 'knip.jsonc'
   - '.github/ci-filters.yml'
   - '.github/workflows/ci.yml'
   - '.github/workflows/_ci-web-go.yml'
@@ -273,7 +272,7 @@ workflows:
   - 'scripts/botge_dev/quality/workflows.py'
 
 regal:
-  - '.regal/config.yaml'
+  - '.regal.yaml'
   - '**/*.rego'
   - '.github/ci-filters.yml'
   - '.github/workflows/ci.yml'
@@ -324,7 +323,6 @@ release-activity:
   - 'activity/package.json'
   - 'activity/public/**'
   - 'activity/scripts/stage-server-site.ts'
-  - 'activity/server/.go-version'
   - 'activity/server/Dockerfile*'
   - 'activity/server/cmd/**'
   - 'activity/server/go.mod'
