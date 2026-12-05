@@ -28,6 +28,7 @@ botge-emotes = { workspace = true, features = ['test-util'] }
 botge-storage = { workspace = true, features = ['test-util'] }
 botge-test-support.workspace = true
 mimalloc.workspace = true
+proptest.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ['test-util'] }

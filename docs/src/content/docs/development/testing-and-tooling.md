@@ -45,7 +45,7 @@ Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
 | Markdown    | `npm run markdownlint`                  | Markdownlint across `.md` files      |
 | Docs site   | `.venv/bin/botge-dev docs check`        | Markdownlint, Starlight, link check  |
 | Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage     |
-| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + Rust ticket/stack traces    |
+| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random Rust stack traces    |
 | Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean 4, SymPy/Z3, cert, `.tex`       |
 | Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean 4, SymPy/Z3, 5,120 RDKit check  |
 | LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds   |

@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from botge_dev.core.paths import repo_root
@@ -25,6 +26,49 @@ def scan_core_lean(root: Path) -> list[str]:
         root=root,
         check_formatting=False,
     )
+
+
+RANDOM_PREFIX = 'RANDOM-TRACE: '
+
+
+def random_traces(rust_out: str) -> list[tuple[str, str]]:
+    """Return the `(trace, outcomes)` pairs printed by the random conformance test."""
+    pairs: list[tuple[str, str]] = []
+    for line in rust_out.splitlines():
+        if line.startswith(RANDOM_PREFIX):
+            trace, _, outcomes = line.removeprefix(RANDOM_PREFIX).partition(' => ')
+            pairs.append((trace.strip(), outcomes.strip()))
+    return pairs
+
+
+def check_random_traces(lean_root: Path, rust_out: str) -> int:
+    """Replay the Rust test's random traces through Lean and require identical outcomes."""
+    pairs = random_traces(rust_out)
+    if not pairs:
+        print('conformance mismatch: the Rust test printed no random traces', file=sys.stderr)
+        return 1
+    with tempfile.TemporaryDirectory(prefix='botge-core-traces-') as temporary:
+        traces = Path(temporary) / 'traces.txt'
+        traces.write_text(''.join(f'{trace}\n' for trace, _ in pairs), encoding='utf-8')
+        lean_out = run_checked(
+            ['lake', 'exe', 'conformance_traces', '--traces', str(traces)], cwd=lean_root
+        ).splitlines()
+    if len(lean_out) != len(pairs):
+        print(
+            f'conformance mismatch: Lean replayed {len(lean_out)} of {len(pairs)} random traces',
+            file=sys.stderr,
+        )
+        return 1
+    for (trace, rust), lean in zip(pairs, lean_out, strict=True):
+        if rust != lean.strip():
+            print(
+                f'random trace mismatch:\n  trace: {trace}\n  lean: {lean.strip()}\n  rust: {rust}',
+                file=sys.stderr,
+            )
+            return 1
+    steps = sum(len(rust.split(';')) for _, rust in pairs)
+    print(f'conformance: {len(pairs)} random traces ({steps} steps) match between Lean and Rust.')
+    return 0
 
 
 def check_core_proofs(root: Path) -> int:
@@ -52,7 +96,8 @@ def check_core_proofs(root: Path) -> int:
             'test',
             '-p',
             'botge-app',
-            'tickets::tests::conformance_trace_matches_lean_specification',
+            '--lib',
+            'tickets::tests::conformance_',
             '--',
             '--nocapture',
         ],
@@ -73,7 +118,7 @@ def check_core_proofs(root: Path) -> int:
         return 1
 
     print(f'conformance: {len(lean_trace)} trace steps match between Lean and Rust.')
-    return 0
+    return check_random_traces(lean_root, rust_out)
 
 
 def core_command() -> None:

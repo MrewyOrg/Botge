@@ -35,6 +35,7 @@ jsonc-parser = { version = '0.34', features = ['serde'] }
 log = '0.4'
 libc = '0.2'
 mimalloc = '0.1.52'
+proptest = { version = '1.12', default-features = false, features = ['std'] }
 redb = '5.0'
 reqwest = { version = '0.13', default-features = false, features = [
   'json',
