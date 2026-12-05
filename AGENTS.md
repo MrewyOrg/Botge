@@ -103,6 +103,8 @@ rather than silencing them; justified exceptions require a reasoned `#[expect]`,
   [spec](chemistry/docs/botge-chemistry.tex)).
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) for CI, quality, proofs, Rust, iOS,
   Activity, ops, and agent helpers ([guide](scripts/README.md)).
+- `docker/hub/`: Docker Hub short descriptions and overviews, synced by `dockerhub-description.yml`
+  ([guide](docker/hub/README.md)).
 - `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`): see
   [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing deployment
   tooling.
