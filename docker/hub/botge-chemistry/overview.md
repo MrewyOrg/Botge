@@ -37,8 +37,8 @@ the sidecar is offline.
 ## Image details
 
 - **Platforms:** `linux/amd64`, `linux/arm64`
-- **Tags:** `latest` is the image currently in production, immutable `X.Y.Z` tags name the Botge
-  release that last rebuilt the sidecar, and `pr-<number>-<sha>` tags are release candidates.
+- **Tags:** `latest` is the image currently in production, immutable `X.Y.Z` tags name the image in
+  each Botge release, and `pr-<number>-<sha>` tags are release candidates.
 - **Base:** Docker Hardened Python 3.15 (`dhi.io/python`), CPU only
 - **Security:** runs as non-root `65532:65532`, built for a read-only root filesystem with a `32m`
   `/tmp` tmpfs and a `256m` memory limit

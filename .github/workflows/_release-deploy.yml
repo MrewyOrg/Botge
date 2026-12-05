@@ -508,10 +508,10 @@ jobs:
           printf 'Deployed Activity %s as %s at %s\n\nDeployed merge commit %s\n' \
             "$image" "$revision" "$url" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
-      # Docker Hub keeps X.Y.Z tags immutable. A version names the first image deployed under it, so a
-      # later release without a version bump keeps the existing tag.
-      - name: Tag the deployed Docker Hub images with the release version
-        if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry
+      # Docker Hub keeps X.Y.Z tags immutable. A version names the first images in production under it,
+      # so a later release without a version bump keeps the existing tags. Images this release did not
+      # rebuild get the version on their current latest digest, so every version exists in all repos.
+      - name: Tag the production Docker Hub images with the release version
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -538,19 +538,24 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
           tag_version() {
-            local repository=$1 digest=$2 status
-            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-              echo "The build did not return a valid $repository digest." >&2
-              return 1
-            }
+            local repository=$1 built=$2 digest=$3 source status
+            if [[ "$built" == true ]]; then
+              [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+                echo "The build did not return a valid $repository digest." >&2
+                return 1
+              }
+              source="mrewy/$repository@$digest"
+            else
+              source="mrewy/$repository:latest"
+            fi
             status=$(curl --silent --show-error --retry 3 --output "$RUNNER_TEMP/hub-tag.json" \
               --write-out '%{http_code}' \
               "https://hub.docker.com/v2/repositories/mrewy/$repository/tags/$version")
             case "$status" in
               404)
-                docker buildx imagetools create --tag "mrewy/$repository:$version" \
-                  "mrewy/$repository@$digest"
-                printf 'Tagged mrewy/%s:%s\n\n' "$repository" "$version" >> "$GITHUB_STEP_SUMMARY"
+                docker buildx imagetools create --tag "mrewy/$repository:$version" "$source"
+                printf 'Tagged mrewy/%s:%s from %s\n\n' "$repository" "$version" "$source" \
+                  >> "$GITHUB_STEP_SUMMARY"
                 ;;
               200)
                 printf 'Kept existing mrewy/%s:%s (%s)\n\n' "$repository" "$version" \
@@ -563,6 +568,6 @@ jobs:
                 ;;
             esac
           }
-          if [[ "$BUILD_BOT" == true ]]; then tag_version botge "$BOT_DIGEST"; fi
-          if [[ "$BUILD_QUANTUM" == true ]]; then tag_version botge-quantum "$QUANTUM_DIGEST"; fi
-          if [[ "$BUILD_CHEMISTRY" == true ]]; then tag_version botge-chemistry "$CHEMISTRY_DIGEST"; fi
+          tag_version botge "$BUILD_BOT" "$BOT_DIGEST"
+          tag_version botge-quantum "$BUILD_QUANTUM" "$QUANTUM_DIGEST"
+          tag_version botge-chemistry "$BUILD_CHEMISTRY" "$CHEMISTRY_DIGEST"

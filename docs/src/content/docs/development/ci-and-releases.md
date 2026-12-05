@@ -64,8 +64,9 @@ Each Docker Hub repository gets three kinds of tag:
 - `pr-<number>-<sha>`: the qualified candidate from a release PR. Editing the PR rebuilds it.
 - `latest`: moved to the healthy digest after each production deploy.
 - `X.Y.Z`: the `Cargo.toml` workspace version, added after the deploy only if the tag does not exist
-  yet. A release without a version bump keeps the earlier image under that version. Sidecars get a
-  version tag only in releases that rebuild them.
+  yet. A rebuilt image gets it on its new digest, and an image the release did not rebuild gets it
+  on its current `latest`, so every release version exists in all three repositories. A release
+  without a version bump keeps the earlier images under that version.
 
 Docker Hub's tag mutability setting on each repository makes `^[0-9]+\.[0-9]+\.[0-9]+$` immutable,
 so a version tag can never move or be deleted. `latest` and `pr-*` tags stay mutable.
