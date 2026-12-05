@@ -8,7 +8,9 @@
 brew "rustup"
 brew "pkgconf"
 brew "opus"
-brew "ffmpeg"
+# The plain `ffmpeg` formula omits libwebp, which the render fixtures encode with. ffmpeg-full is
+# keg-only, so link it; run `brew unlink ffmpeg` first if the plain formula is installed.
+brew "ffmpeg-full", link: true
 
 # Node (fnm installs the .nvmrc version) and the Activity server (Go).
 brew "fnm"

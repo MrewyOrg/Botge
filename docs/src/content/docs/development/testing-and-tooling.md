@@ -12,14 +12,17 @@ through `.venv/bin/botge-dev`.
 
 On a Mac, `brew bundle` installs the system tools from the repository's `Brewfile`: rustup, FFmpeg
 and Opus, fnm, Go and its tools, elan, OPA and Regal, ShellCheck, actionlint, JDK 21 and the Android
-command-line tools. Exact versions still come from the repository's pins, as below, and Xcode, uv,
-the Cargo tools and TeX are installed separately.
+command-line tools. FFmpeg comes from `ffmpeg-full`, because the plain formula has no libwebp; run
+`brew unlink ffmpeg` first if it is installed. Exact versions still come from the repository's pins,
+as below, and Xcode, uv, the Cargo tools and TeX are installed separately.
 
 - **Rust:** Install via `rustup` (`rust-toolchain.toml` pins nightly; production builds also target
   the stable `rust-version` in `Cargo.toml`). Install `opus` + FFmpeg 9+ (`libwebp`, `ffprobe`), and
   pinned `cargo-llvm-cov`, `cargo-hack`, and `cargo-udeps`.
 - **Node:** Use `.nvmrc` version (`fnm install`) and run `npm ci`.
-- **uv:** Install the exact `required-version` from `pyproject.toml` (`[tool.uv]`).
+- **uv:** Install the exact `required-version` from `pyproject.toml` (`[tool.uv]`) with uv's
+  standalone installer, which `uv self update <version>` can later move; Homebrew's uv only follows
+  the latest release.
 - **Python:** Sync the pinned environment:
 
 ```sh

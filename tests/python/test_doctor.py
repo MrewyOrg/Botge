@@ -71,6 +71,12 @@ def test_required_failures_do_not_stop_later_checks(
         assert 'FAIL' in capsys.readouterr().out
         assert ('ffmpeg', '-hide_banner', '-demuxers') in calls
 
+    active = {**responses, ('ffmpeg', '-hide_banner', '-encoders'): Result(0, 'V....D gif')}
+    assert diagnose(tmp_path, runner, docker=False) is False
+    out = capsys.readouterr().out
+    assert 'FAIL WebP encoder: `ffmpeg -encoders` lists no libwebp' in out
+    assert 'V....D gif' not in out
+
 
 def test_configuration_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Reject missing or invalid version pin files cleanly."""
@@ -240,16 +246,22 @@ def test_android_checks_jdk_from_toolchain_pin_and_sdk(
         calls.append(args)
         return Result(1, 'Unable to find any JVMs matching version "21".')
 
-    assert diagnose_android(tmp_path, missing, platform='darwin') is False
+    assert diagnose_android(tmp_path, missing, platform='darwin', home=tmp_path) is False
     out = capsys.readouterr().out
     assert calls == [('/usr/libexec/java_home', '-v', '21')]
     assert 'FAIL JDK 21' in out
     assert 'brew install --cask temurin@21' in out
     assert 'FAIL Android SDK' in out
+    assert 'for example' not in out
+
+    studio = tmp_path / 'home' / 'Library' / 'Android' / 'sdk'
+    studio.mkdir(parents=True)
+    diagnose_android(tmp_path, missing, platform='darwin', home=tmp_path / 'home')
+    assert f'sdk.dir={studio}' in capsys.readouterr().out
 
     (tmp_path / 'android' / 'local.properties').write_text('sdk.dir=/sdk\n', encoding='utf-8')
     found = Result(0, '/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home')
-    assert diagnose_android(tmp_path, lambda _: found, platform='darwin') is True
+    assert diagnose_android(tmp_path, lambda _: found, platform='darwin', home=tmp_path) is True
     assert 'FAIL' not in capsys.readouterr().out
 
     assert diagnose_android(tmp_path, lambda _: found, platform='linux') is False
