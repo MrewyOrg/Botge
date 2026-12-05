@@ -72,14 +72,21 @@ def test_core_happy_path_and_failure_modes(
         '',
         'audit_axioms: ok',
         'step 0: Ok(t1)\n\n',
-        'running\nCONFORMANCE: step 0: Ok(t1)\n',
+        (
+            'running\nCONFORMANCE: step 0: Ok(t1)\n'
+            'RANDOM-TRACE: I 1 10 P 0,R 1 10 1 2 => Ok(t1);Ok(Page)\n'
+        ),
+        'Ok(t1);Ok(Page)\n',
     ]
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
-        patch.object(core, 'run_checked', side_effect=side_effects),
+        patch.object(core, 'run_checked', side_effect=side_effects) as runs,
     ):
         assert core.check_core_proofs(tmp_path) == 0
-    assert 'conformance: 1 trace steps match between Lean and Rust.' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert 'conformance: 1 trace steps match between Lean and Rust.' in out
+    assert 'conformance: 1 random traces (2 steps) match between Lean and Rust.' in out
+    assert runs.call_args.args[0][:4] == ['lake', 'exe', 'conformance_traces', '--traces']
 
     mismatch_effects = [
         '',
@@ -101,3 +108,26 @@ def test_core_happy_path_and_failure_modes(
     ):
         core.core_command()
     assert exc.value.code == 0
+
+
+def test_random_traces_parse_only_prefixed_lines() -> None:
+    """Only `RANDOM-TRACE:` lines are read, split at the first ` => `."""
+    out = 'CONFORMANCE: step 0: Ok(t1)\nRANDOM-TRACE: I 1 10 P 0 => Ok(t1)\nnoise => x\n'
+    assert core.random_traces(out) == [('I 1 10 P 0', 'Ok(t1)')]
+
+
+def test_random_trace_failure_modes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Missing traces, a short Lean replay, and a differing outcome each fail the check."""
+    assert core.check_random_traces(tmp_path, 'running\n') == 1
+    assert 'printed no random traces' in capsys.readouterr().err
+
+    rust_out = 'RANDOM-TRACE: I 1 10 P 0 => Ok(t1)\nRANDOM-TRACE: I 2 10 P 0 => Ok(t1)\n'
+    with patch.object(core, 'run_checked', return_value='Ok(t1)\n'):
+        assert core.check_random_traces(tmp_path, rust_out) == 1
+    assert 'Lean replayed 1 of 2 random traces' in capsys.readouterr().err
+
+    with patch.object(core, 'run_checked', return_value='Ok(t1)\nErr(Busy)\n'):
+        assert core.check_random_traces(tmp_path, rust_out) == 1
+    err = capsys.readouterr().err
+    assert 'random trace mismatch:' in err
+    assert 'trace: I 2 10 P 0' in err

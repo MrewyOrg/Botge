@@ -3,6 +3,10 @@
 use std::num::NonZeroU64;
 
 use anyhow::{Context as _, Result, ensure};
+use proptest::{
+  prelude::{Just, Strategy, prop_assert, prop_oneof},
+  test_runner::{Config, TestCaseError, TestRunner},
+};
 
 use super::{
   MAX_OWNER_TICKETS, MAX_TICKETS, PersonalTicketTable, TicketProblem, TicketTable, TicketWindow,
@@ -17,10 +21,15 @@ fn owner(id: u64) -> Result<NonZeroU64> {
   NonZeroU64::new(id).context("test owner id must be nonzero")
 }
 
+/// Names the ticket that [`fresh_seq`] issues as its `n`th token.
+fn token(n: u64) -> String {
+  format!("t{n}")
+}
+
 fn fresh_seq(counter: &mut u64) -> impl FnOnce() -> String + '_ {
   move || {
     *counter += 1;
-    format!("t{}", *counter)
+    token(*counter)
   }
 }
 
@@ -242,6 +251,7 @@ impl ModelCtrl {
   }
 }
 
+#[derive(Clone, Debug)]
 enum TraceOp {
   Issue {
     owner: u64,
@@ -252,32 +262,32 @@ enum TraceOp {
   Read {
     owner: u64,
     guild: u64,
-    tok: &'static str,
+    tok: u64,
     now: u64,
   },
   EditDraft {
     owner: u64,
     guild: u64,
-    source: &'static str,
+    source: u64,
     now: u64,
   },
   Rotate {
     owner: u64,
     guild: u64,
-    tok: &'static str,
+    tok: u64,
     next: Option<ModelCtrl>,
     now: u64,
   },
   SaveDraft {
     owner: u64,
     guild: u64,
-    tok: &'static str,
+    tok: u64,
     now: u64,
   },
   Redeem {
     owner: u64,
     guild: u64,
-    tok: &'static str,
+    tok: u64,
     now: u64,
   },
 }
@@ -323,7 +333,7 @@ fn run_trace_op(
       guild: g,
       tok,
       now,
-    } => match table.read(owner(o)?, tok, now) {
+    } => match table.read(owner(o)?, &token(tok), now) {
       Ok((entry_g, ctrl)) if *entry_g == g => format!("Ok({})", ctrl.label()),
       Ok(_) | Err(TicketProblem::Stale) => "Err(Stale)".to_owned(),
       Err(e) => format!("Err({})", fmt_problem(e)),
@@ -335,7 +345,7 @@ fn run_trace_op(
       now,
     } => match table.issue_derived(
       owner(o)?,
-      source,
+      &token(source),
       TicketWindow {
         now,
         expires: now + ModelCtrl::Form.lifetime(),
@@ -369,7 +379,7 @@ fn run_trace_op(
       now,
     } => match table.rotate_when(
       owner(o)?,
-      tok,
+      &token(tok),
       None,
       TicketWindow { now, expires: now },
       fresh_seq(counter),
@@ -391,14 +401,14 @@ fn run_rotate_op(
   table: &mut PersonalTicketTable<(u64, ModelCtrl), u64>,
   counter: &mut u64,
   (o, g): (u64, u64),
-  tok: &str,
+  tok: u64,
   next: Option<ModelCtrl>,
   now: u64,
 ) -> Result<String> {
   let expires = next.map_or(now, |c| now + c.lifetime());
   let res = table.rotate_when(
     owner(o)?,
-    tok,
+    &token(tok),
     next.map(|c| (g, c)),
     TicketWindow { now, expires },
     fresh_seq(counter),
@@ -421,13 +431,13 @@ fn run_save_draft_op(
   counter: &mut u64,
   o: u64,
   g: u64,
-  tok: &str,
+  tok: u64,
   now: u64,
 ) -> Result<String> {
   let next = ModelCtrl::Draft { prepared: false };
   let res = table.rotate_when(
     owner(o)?,
-    tok,
+    &token(tok),
     Some((g, next)),
     TicketWindow {
       now,
@@ -456,56 +466,56 @@ fn sample_trace() -> Vec<TraceOp> {
     Read {
       owner: 2,
       guild: 10,
-      tok: "t1",
+      tok: 1,
       now: 10,
     },
     Read {
       owner: 1,
       guild: 20,
-      tok: "t1",
+      tok: 1,
       now: 10,
     },
     Rotate {
       owner: 1,
       guild: 20,
-      tok: "t1",
+      tok: 1,
       next: Some(ModelCtrl::Page),
       now: 10,
     },
     EditDraft {
       owner: 1,
       guild: 10,
-      source: "t1",
+      source: 1,
       now: 250,
     },
     SaveDraft {
       owner: 1,
       guild: 10,
-      tok: "t1",
+      tok: 1,
       now: 310,
     },
     SaveDraft {
       owner: 1,
       guild: 10,
-      tok: "t3",
+      tok: 3,
       now: 320,
     },
     SaveDraft {
       owner: 1,
       guild: 10,
-      tok: "t1",
+      tok: 1,
       now: 320,
     },
     Redeem {
       owner: 1,
       guild: 10,
-      tok: "t2",
+      tok: 2,
       now: 320,
     },
     Redeem {
       owner: 1,
       guild: 10,
-      tok: "t2",
+      tok: 2,
       now: 321,
     },
     Issue {
@@ -517,7 +527,7 @@ fn sample_trace() -> Vec<TraceOp> {
     Rotate {
       owner: 1,
       guild: 10,
-      tok: "t4",
+      tok: 4,
       next: None,
       now: 441,
     },
@@ -558,4 +568,217 @@ fn conformance_trace_matches_lean_specification() -> Result<()> {
   ];
   ensure!(lines == expected);
   Ok(())
+}
+
+/// Owners drawn by random traces: owner 1 mostly, so its [`MAX_OWNER_TICKETS`] limit is reached.
+const TRACE_OWNERS: u64 = 2;
+/// Highest ticket number a random step names; most traces issue fewer, so some names are unknown.
+const TRACE_TOKENS: u64 = 40;
+/// Longest random trace, long enough to fill one owner's [`MAX_OWNER_TICKETS`] slots.
+const TRACE_STEPS: usize = 96;
+
+impl ModelCtrl {
+  /// The control's letter in the trace format `conformance_traces --traces` reads.
+  const fn code(self) -> &'static str {
+    match self {
+      Self::Page => "P",
+      Self::Form => "F",
+      Self::Draft { prepared: true } => "D1",
+      Self::Draft { prepared: false } => "D0",
+      Self::Delete => "X",
+    }
+  }
+}
+
+impl TraceOp {
+  /// Encodes the step in the space-separated format `conformance_traces --traces` reads.
+  fn encode(&self) -> String {
+    match *self {
+      Self::Issue {
+        owner,
+        guild,
+        ctrl,
+        now,
+      } => format!("I {owner} {guild} {} {now}", ctrl.code()),
+      Self::Read {
+        owner,
+        guild,
+        tok,
+        now,
+      } => format!("R {owner} {guild} {tok} {now}"),
+      Self::EditDraft {
+        owner,
+        guild,
+        source,
+        now,
+      } => format!("E {owner} {guild} {source} {now}"),
+      Self::Rotate {
+        owner,
+        guild,
+        tok,
+        next,
+        now,
+      } => format!(
+        "T {owner} {guild} {tok} {} {now}",
+        next.map_or("N", ModelCtrl::code)
+      ),
+      Self::SaveDraft {
+        owner,
+        guild,
+        tok,
+        now,
+      } => format!("S {owner} {guild} {tok} {now}"),
+      Self::Redeem {
+        owner,
+        guild,
+        tok,
+        now,
+      } => format!("D {owner} {guild} {tok} {now}"),
+    }
+  }
+}
+
+fn ctrl_strategy() -> impl Strategy<Value = ModelCtrl> {
+  prop_oneof![
+    Just(ModelCtrl::Page),
+    Just(ModelCtrl::Form),
+    Just(ModelCtrl::Draft { prepared: true }),
+    Just(ModelCtrl::Draft { prepared: false }),
+    Just(ModelCtrl::Delete),
+  ]
+}
+
+/// One step at time zero; [`trace_strategy`] then spaces the steps out in increasing time.
+fn step_strategy() -> impl Strategy<Value = TraceOp> {
+  let who = (
+    prop_oneof![3 => Just(1), 1 => 2..=TRACE_OWNERS],
+    prop_oneof![3 => Just(10_u64), 1 => Just(11)],
+  );
+  let tok = 0..=TRACE_TOKENS;
+  prop_oneof![
+    6 => (who.clone(), ctrl_strategy()).prop_map(|((owner, guild), ctrl)| TraceOp::Issue {
+      owner,
+      guild,
+      ctrl,
+      now: 0,
+    }),
+    1 => (who.clone(), tok.clone()).prop_map(|((owner, guild), tok)| TraceOp::Read {
+      owner,
+      guild,
+      tok,
+      now: 0,
+    }),
+    2 => (who.clone(), tok.clone()).prop_map(|((owner, guild), source)| TraceOp::EditDraft {
+      owner,
+      guild,
+      source,
+      now: 0,
+    }),
+    2 => (who.clone(), tok.clone(), proptest::option::of(ctrl_strategy())).prop_map(
+      |((owner, guild), tok, next)| TraceOp::Rotate {
+        owner,
+        guild,
+        tok,
+        next,
+        now: 0,
+      }
+    ),
+    2 => (who.clone(), tok.clone()).prop_map(|((owner, guild), tok)| TraceOp::SaveDraft {
+      owner,
+      guild,
+      tok,
+      now: 0,
+    }),
+    1 => (who, tok).prop_map(|((owner, guild), tok)| TraceOp::Redeem {
+      owner,
+      guild,
+      tok,
+      now: 0,
+    }),
+  ]
+}
+
+/// Random traces whose clock never runs backwards, as [`tokio::time::Instant`] cannot.
+///
+/// Most steps follow within seconds so controls pile up; occasional long gaps let them expire.
+fn trace_strategy() -> impl Strategy<Value = Vec<TraceOp>> {
+  let gap = prop_oneof![20 => 0..=5_u64, 1 => 100..=400_u64];
+  proptest::collection::vec((step_strategy(), gap), 1..=TRACE_STEPS).prop_map(|steps| {
+    let mut now = 0;
+    steps
+      .into_iter()
+      .map(|(mut op, gap)| {
+        now += gap;
+        op.set_now(now);
+        op
+      })
+      .collect()
+  })
+}
+
+impl TraceOp {
+  /// The time at which the step runs.
+  const fn now(&self) -> u64 {
+    match *self {
+      Self::Issue { now, .. }
+      | Self::Read { now, .. }
+      | Self::EditDraft { now, .. }
+      | Self::Rotate { now, .. }
+      | Self::SaveDraft { now, .. }
+      | Self::Redeem { now, .. } => now,
+    }
+  }
+
+  /// Moves the step to time `at`.
+  const fn set_now(&mut self, at: u64) {
+    match self {
+      Self::Issue { now, .. }
+      | Self::Read { now, .. }
+      | Self::EditDraft { now, .. }
+      | Self::Rotate { now, .. }
+      | Self::SaveDraft { now, .. }
+      | Self::Redeem { now, .. } => *now = at,
+    }
+  }
+}
+
+/// Runs random traces against the Rust table and prints each with its outcomes.
+///
+/// `botge-dev proofs core` replays every printed trace through the Lean specification
+/// (`lake exe conformance_traces --traces`) and requires identical outcomes. The Rust side also
+/// checks after every step that no owner holds more than [`MAX_OWNER_TICKETS`] live controls.
+/// `PROPTEST_CASES` and `PROPTEST_RNG_SEED` choose how many traces run and reproduce a run.
+///
+/// # Errors
+///
+/// Returns an error describing the smallest trace that breaks the per-owner limit.
+#[test]
+fn conformance_random_traces_match_lean_specification() -> Result<()> {
+  let mut runner = TestRunner::new(Config {
+    failure_persistence: None,
+    ..Config::default()
+  });
+  runner
+    .run(&trace_strategy(), |trace| {
+      let mut table: PersonalTicketTable<(u64, ModelCtrl), u64> = PersonalTicketTable::default();
+      let mut counter = 0_u64;
+      let mut outcomes = Vec::with_capacity(trace.len());
+      for op in &trace {
+        let outcome = run_trace_op(&mut table, &mut counter, op)
+          .map_err(|error| TestCaseError::fail(error.to_string()))?;
+        outcomes.push(outcome);
+        for id in 1..=TRACE_OWNERS {
+          let holder = owner(id).map_err(|error| TestCaseError::fail(error.to_string()))?;
+          prop_assert!(table.live_count(holder, op.now()) <= MAX_OWNER_TICKETS);
+        }
+      }
+      let steps: Vec<String> = trace.iter().map(TraceOp::encode).collect();
+      println!(
+        "RANDOM-TRACE: {} => {}",
+        steps.join(","),
+        outcomes.join(";")
+      );
+      Ok(())
+    })
+    .map_err(|failure| anyhow::anyhow!("{failure}"))
 }
