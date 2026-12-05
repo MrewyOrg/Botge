@@ -156,5 +156,5 @@ def check_core_proofs(root: Path) -> int:
 
 
 def core_command() -> None:
-    """Run core Lean proofs and Rust conformance traces for tickets, stacks and catalog restore."""
+    """Run core Lean proofs and their Rust conformance traces."""
     raise SystemExit(check_core_proofs(repo_root()))
