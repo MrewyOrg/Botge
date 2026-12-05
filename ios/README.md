@@ -1,6 +1,7 @@
-# Botge iOS app
+# Botge iOS and macOS app
 
-Native SwiftUI app (`Botge/`, `BotgeKit/`, `BotgeLiveActivity/`) for iOS 27+ using `/app/v1`.
+Native SwiftUI app (`Botge/`, `BotgeKit/`, `BotgeLiveActivity/`, `BotgeMac/`) for iOS 27+ and macOS
+27+ using `/app/v1`.
 
 ## Quick commands
 
@@ -13,5 +14,5 @@ Native SwiftUI app (`Botge/`, `BotgeKit/`, `BotgeLiveActivity/`) for iOS 27+ usi
 
 ## Documentation
 
-- [iOS App User Guide](https://mrewyorg.github.io/Botge/user-guide/ios-app/)
-- [iOS Development & Lockdown Mode](https://mrewyorg.github.io/Botge/development/ios/)
+- [iOS & Mac App User Guide](https://mrewyorg.github.io/Botge/user-guide/ios-app/)
+- [iOS & macOS Development & Lockdown Mode](https://mrewyorg.github.io/Botge/development/ios/)

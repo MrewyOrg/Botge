@@ -6,8 +6,9 @@ sidebar:
 ---
 
 The production image builds one Rust binary (`crates/botge`). Discord commands, the Activity API,
-and the iOS `/app/v1` API share the same emote catalog and `redb` store. The Discord Activity uses
-TypeScript in the browser and Go at the origin; the iOS app uses SwiftUI (`BotgeKit`).
+and the app `/app/v1` API share the same emote catalog and `redb` store. The Discord Activity uses
+TypeScript in the browser and Go at the origin; the iPhone and Mac app uses SwiftUI (`BotgeKit`) and
+the Android app uses Kotlin with Jetpack Compose.
 
 ## Rust workspace boundaries
 
@@ -84,7 +85,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   discordApp(["Discord client"]) --> proxy["Discord Activity proxy"]
-  iphone(["Botge iPhone app"]) -->|"/app/v1 bearer"| funnel["Tailscale Funnel / HTTPS"]
+  apps(["iPhone, Mac & Android apps"]) -->|"/app/v1 bearer"| funnel["Tailscale Funnel / HTTPS"]
   proxy -->|"/"| cloudRun["Cloud Run (Go Activity origin)"]
   proxy -->|"/botge-api"| funnel
   proxy -->|"/7tv-api, /7tv-cdn"| seventv["7TV API & CDN"]
@@ -104,7 +105,7 @@ verification).
 
 - [Rust Workspace](/Botge/development/rust-workspace/)
 - [Activity (TypeScript & Go)](/Botge/development/activity/)
-- [iOS App (SwiftUI & BotgeKit)](/Botge/development/ios/)
+- [iOS & macOS Apps (SwiftUI & BotgeKit)](/Botge/development/ios/)
 - [Android App (Kotlin & Compose)](/Botge/development/android/)
 - [Testing & Tooling (`botge-dev`)](/Botge/development/testing-and-tooling/)
 - [CI & Releases](/Botge/development/ci-and-releases/)

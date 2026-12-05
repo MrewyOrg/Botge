@@ -15,4 +15,5 @@ cp android/botge.local.example.properties android/botge.local.properties
 
 ## Documentation
 
+- [Android App User Guide](https://mrewyorg.github.io/Botge/user-guide/android-app/)
 - [Android Development & Advanced Protection](https://mrewyorg.github.io/Botge/development/android/)

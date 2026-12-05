@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "botge"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -331,7 +331,7 @@ dependencies = [
 
 [[package]]
 name = "botge-activity"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -360,7 +360,7 @@ dependencies = [
 
 [[package]]
 name = "botge-app"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "botge-chemistry"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -398,7 +398,7 @@ dependencies = [
 
 [[package]]
 name = "botge-commands"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "botge-control"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -439,7 +439,7 @@ dependencies = [
 
 [[package]]
 name = "botge-discord"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -459,7 +459,7 @@ dependencies = [
 
 [[package]]
 name = "botge-domain"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "mimalloc",
@@ -470,7 +470,7 @@ dependencies = [
 
 [[package]]
 name = "botge-emotes"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "botge-quantum"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -506,14 +506,14 @@ dependencies = [
 
 [[package]]
 name = "botge-quantum-certificate"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "botge-quantum",
 ]
 
 [[package]]
 name = "botge-storage"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "botge-domain",
@@ -527,7 +527,7 @@ dependencies = [
 
 [[package]]
 name = "botge-test-support"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -545,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "botge-voice"
-version = "7.1.0"
+version = "7.2.0"
 dependencies = [
  "anyhow",
  "axum",

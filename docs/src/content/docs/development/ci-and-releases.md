@@ -40,9 +40,9 @@ flowchart LR
 | `auto-assign.yml`         | Issues / PRs              | Auto-assigns issues and PRs         |
 
 Reusable internal workflows (`_check-pr-target.yml`, `_ci-rust.yml`, `_ci-web-go.yml`,
-`_ci-ios.yml`, `_ci-science.yml`, `_ci-tooling.yml`, `_release-build.yml`, `_release-deploy.yml`)
-and composite actions under `.github/actions/` are pinned in `.github/workflows/actions.lock` via
-`gh actions-lock`.
+`_ci-ios.yml`, `_ci-android.yml`, `_ci-science.yml`, `_ci-tooling.yml`, `_release-build.yml`,
+`_release-deploy.yml`) and composite actions under `.github/actions/` are pinned in
+`.github/workflows/actions.lock` via `gh actions-lock`.
 
 ## Release & Cloud Run deployment
 

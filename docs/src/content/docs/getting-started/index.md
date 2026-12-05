@@ -5,14 +5,14 @@ sidebar:
   order: 1
 ---
 
-Botge brings 7TV emotes to Discord across three surfaces:
+Botge brings 7TV emotes to Discord across four surfaces:
 
 - **Discord chat**: Stack emotes and images with `/emote-compose`, `+emote`, `/emote-stack`,
   `/quantum-emote`, and `/react-emote`.
 - **Discord Activity**: Browse and compose server emotes inside Discord, manage catalog history, and
   play multiplayer Guess.
-- **iOS app**: Manage server catalogs, browse 7TV, and join Guess rooms from iPhone with a Lock
-  Screen Live Activity.
+- **Native apps**: Manage server catalogs, browse 7TV, and join Guess rooms from the iPhone and Mac
+  app (with a Lock Screen Live Activity on iPhone) or the Android app (with a match notification).
 
 ## Choose your path
 
