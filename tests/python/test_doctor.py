@@ -13,10 +13,25 @@ from botge_dev.doctor import (
     diagnose_android,
     diagnose_go,
     diagnose_proofs,
+    diagnose_rego,
     ffmpeg_supported,
     run,
     xcode_supported,
 )
+
+
+def write_regal_pin(root: Path, version: str = 'v0.43.0') -> Path:
+    """Write the CI tooling workflow step that pins Regal."""
+    workflow = root / '.github' / 'workflows' / '_ci-tooling.yml'
+    workflow.parent.mkdir(parents=True, exist_ok=True)
+    workflow.write_text(
+        '      - name: Set up Regal\n'
+        '        uses: open-policy-agent/setup-regal@v2.0.0\n'
+        '        with:\n'
+        f'          version: {version}\n',
+        encoding='utf-8',
+    )
+    return workflow
 
 
 def prerequisites(root: Path) -> dict[Command, Result]:
@@ -32,6 +47,7 @@ def prerequisites(root: Path) -> dict[Command, Result]:
     executable = root / 'node_modules' / '.bin' / 'eslint'
     executable.parent.mkdir(parents=True)
     executable.touch(mode=0o755)
+    write_regal_pin(root)
     return {
         ('rustup', 'show', 'active-toolchain'): Result(0, 'nightly-2026-11-10-fixture (default)'),
         ('node', '--version'): Result(0, 'v26.13.0'),
@@ -40,6 +56,7 @@ def prerequisites(root: Path) -> dict[Command, Result]:
         ('ffmpeg', '-version'): Result(0, 'ffmpeg version 9.0.2'),
         ('ffmpeg', '-hide_banner', '-encoders'): Result(0, 'libwebp'),
         ('ffmpeg', '-hide_banner', '-demuxers'): Result(0, 'webp_anim'),
+        ('regal', 'version'): Result(0, 'Version:       0.43.0\nGo Version:    go1.27.4'),
     }
 
 
@@ -56,6 +73,8 @@ def test_required_failures_do_not_stop_later_checks(
         ('cargo', 'clippy', '--version'): Result(1, 'missing component'),
         ('ffmpeg', '-version'): Result(0, 'ffmpeg version 8.0.0'),
         ('ffmpeg', '-hide_banner', '-demuxers'): Result(0, 'no supported demuxer'),
+        ('regal', 'version'): Result(0, 'Version:       0.42.0'),
+        ('opa', 'version'): Result(127, 'Missing executable: opa'),
     }
     calls: list[Command] = []
     active: dict[Command, Result] = {}
@@ -108,6 +127,27 @@ def test_optional_docker_failure_keeps_healthy(
     assert 'Docker is optional' in capsys.readouterr().out
     assert ffmpeg_supported('ffmpeg version 10.0.0')
     assert not ffmpeg_supported('unrecognized build')
+
+
+def test_rego_checks_pin_regal_to_ci(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Regal must match the CI workflow pin; OPA only needs to run."""
+    responses: dict[Command, Result] = {('regal', 'version'): Result(0, 'Version:       0.43.0')}
+
+    def runner(args: Command) -> Result:
+        return responses.get(args, Result(0, 'fixture'))
+
+    assert diagnose_rego(tmp_path, runner) == [False]
+    assert 'FAIL Regal prerequisite configuration' in capsys.readouterr().out
+    workflow = write_regal_pin(tmp_path)
+    assert diagnose_rego(tmp_path, runner) == [True, True]
+    assert 'PASS Regal 0.43.0' in capsys.readouterr().out
+    responses[('regal', 'version')] = Result(0, 'Version:       0.43.1')
+    assert diagnose_rego(tmp_path, runner) == [False, True]
+    workflow.write_text(
+        workflow.read_text(encoding='utf-8').replace('v0.43.0', 'latest'), encoding='utf-8'
+    )
+    assert diagnose_rego(tmp_path, runner) == [False]
+    assert 'must pin an exact Regal' in capsys.readouterr().out
 
 
 def test_runner_handles_absence_timeout_and_disables_toolchain_installation() -> None:
