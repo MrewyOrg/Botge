@@ -10,10 +10,16 @@ through `.venv/bin/botge-dev`.
 
 ## Setup
 
+On a Mac, `brew bundle` installs the system tools from the repository's `Brewfile`: rustup, FFmpeg
+and Opus, fnm, Go and its tools, elan, OPA and Regal, ShellCheck, actionlint, JDK 21 and the Android
+command-line tools. Exact versions still come from the repository's pins, as below, and Xcode, uv,
+the Cargo tools and TeX are installed separately.
+
 - **Rust:** Install via `rustup` (`rust-toolchain.toml` pins nightly; production builds also target
   the stable `rust-version` in `Cargo.toml`). Install `opus` + FFmpeg 9+ (`libwebp`, `ffprobe`), and
   pinned `cargo-llvm-cov`, `cargo-hack`, and `cargo-udeps`.
-- **Node:** Use `.nvmrc` version and run `npm ci`.
+- **Node:** Use `.nvmrc` version (`fnm install`) and run `npm ci`.
+- **uv:** Install the exact `required-version` from `pyproject.toml` (`[tool.uv]`).
 - **Python:** Sync the pinned environment:
 
 ```sh
@@ -21,7 +27,8 @@ uv sync --locked --group dev --group proofs
 ```
 
 Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
-`.venv/bin/botge-dev doctor` to check missing prerequisites.
+`.venv/bin/botge-dev doctor` to check missing prerequisites; add `--go`, `--proofs` or `--android`
+for the Activity server, Lean proofs or Android app (JDK and SDK).
 
 ## Check reference
 
