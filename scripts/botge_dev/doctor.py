@@ -123,7 +123,9 @@ def diagnose_go(root: Path, runner: Runner) -> bool:
     return all(checks)
 
 
-def diagnose_android(root: Path, runner: Runner, *, platform: str = sys.platform) -> bool:
+def diagnose_android(
+    root: Path, runner: Runner, *, platform: str = sys.platform, home: Path | None = None
+) -> bool:
     """Check the JDK that Gradle's toolchain needs and the Android SDK location.
 
     The JDK major comes from `jvmToolchain(...)` in `android/core/build.gradle.kts`. On macOS
@@ -144,8 +146,9 @@ def diagnose_android(root: Path, runner: Runner, *, platform: str = sys.platform
         jdk = runner(('/usr/libexec/java_home', '-v', major))
         valid = jdk.returncode == 0
     else:
-        home = os.environ.get('JAVA_HOME', '')
-        jdk = runner((str(Path(home) / 'bin' / 'java'), '-version')) if home else Result(1, '')
+        java_home = os.environ.get('JAVA_HOME', '')
+        java = str(Path(java_home) / 'bin' / 'java')
+        jdk = runner((java, '-version')) if java_home else Result(1, 'JAVA_HOME is not set')
         valid = re.search(rf'version "{major}[".]', jdk.output) is not None
     if not valid:
         jdk = Result(
@@ -160,6 +163,11 @@ def diagnose_android(root: Path, runner: Runner, *, platform: str = sys.platform
         local.is_file() and 'sdk.dir=' in local.read_text(encoding='utf-8')
     )
     hint = 'Set ANDROID_HOME or sdk.dir in android/local.properties'
+    # Android Studio's default SDK location on macOS; Gradle does not look there on its own.
+    if platform == 'darwin':
+        studio = (home if home is not None else Path.home()) / 'Library' / 'Android' / 'sdk'
+        if studio.is_dir():
+            hint = f'{hint}, for example: echo "sdk.dir={studio}" > android/local.properties'
     detail = 'configured' if configured else hint
     checks.append(report('Android SDK', Result(0 if configured else 1, detail)))
     return all(checks)
@@ -180,6 +188,27 @@ def diagnose_proofs(root: Path, runner: Runner) -> bool:
     checks = [report(f'Lean {pin}', toolchains, valid=pin in toolchains.output.split())]
     checks.append(report('Lake', runner(('lake', '--version'))))
     return all(checks)
+
+
+def diagnose_ffmpeg(runner: Runner) -> list[bool]:
+    """Check FFmpeg's major version and the WebP encoder and demuxer the render fixtures use."""
+    checks: list[bool] = []
+    version = runner(('ffmpeg', '-version'))
+    checks.append(report('FFmpeg 9+', version, valid=ffmpeg_supported(version.output)))
+    for label, flag, capability in (
+        ('WebP encoder', '-encoders', 'libwebp'),
+        ('Animated WebP demuxer', '-demuxers', 'webp_anim'),
+    ):
+        result = runner(('ffmpeg', '-hide_banner', flag))
+        if capability not in result.output:
+            # The full codec list hides the cause; Homebrew's plain `ffmpeg` formula omits libwebp.
+            result = Result(
+                result.returncode or 1,
+                f'`ffmpeg {flag}` lists no {capability}; on macOS install Homebrew ffmpeg-full '
+                '(see Brewfile)',
+            )
+        checks.append(report(label, result))
+    return checks
 
 
 def diagnose(root: Path, runner: Runner, *, docker: bool, ios: bool = False) -> bool:
@@ -240,14 +269,7 @@ def diagnose(root: Path, runner: Runner, *, docker: bool, ios: bool = False) -> 
             Result(0 if installed else 1, 'installed' if installed else 'Run npm ci'),
         )
     )
-    version = runner(('ffmpeg', '-version'))
-    checks.append(report('FFmpeg 9+', version, valid=ffmpeg_supported(version.output)))
-    for label, flag, capability in (
-        ('WebP encoder', '-encoders', 'libwebp'),
-        ('Animated WebP demuxer', '-demuxers', 'webp_anim'),
-    ):
-        result = runner(('ffmpeg', '-hide_banner', flag))
-        checks.append(report(label, result, valid=capability in result.output))
+    checks.extend(diagnose_ffmpeg(runner))
     if docker:
         for command in (('docker', 'context', 'show'), ('docker', 'compose', 'ls')):
             if not report('Optional Docker', runner(command)):
