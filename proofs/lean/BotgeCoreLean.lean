@@ -5,3 +5,4 @@ Authors: Mrewy
 -/
 import BotgeCoreLean.Tickets
 import BotgeCoreLean.StackControls
+import BotgeCoreLean.CatalogRestore

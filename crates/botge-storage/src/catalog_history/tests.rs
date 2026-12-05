@@ -9,7 +9,11 @@
 use std::{assert_matches, sync::Barrier, thread};
 
 use botge_domain::emotes::{Emote, GuildEmotes};
-use botge_test_support::example;
+use botge_test_support::{SEVEN_ID, example};
+use proptest::{
+  prelude::{Just, Strategy, prop_oneof},
+  test_runner::{Config, TestCaseError, TestRunner},
+};
 
 use super::*;
 use crate::AddEmoteOutcome;
@@ -373,4 +377,233 @@ fn reports_corrupt_history_and_live_policy_during_inspection() -> Result<()> {
   assert_matches!(store.preview_restore(guild, 0), Err(_));
   assert_eq!(store.added_emotes(guild)?, [example("Wave", "1")]);
   Ok(())
+}
+
+/// Emote IDs and names drawn by random catalog traces; few enough that they collide.
+const TRACE_EMOTES: u64 = 6;
+/// Highest revision a random preview or restore names; long traces retain some and expire others.
+const TRACE_REVISIONS: u64 = 60;
+/// Longest random catalog trace, long enough to expire revisions past [`RETAINED_REVISIONS`].
+const TRACE_STEPS: usize = 128;
+
+/// One step of a random catalog trace, in the format `lake exe catalog_traces` reads.
+#[derive(Clone, Debug)]
+enum CatalogOp {
+  Add {
+    id: u64,
+    name: u64,
+    detail: u64,
+  },
+  Remove {
+    id: u64,
+  },
+  Settings {
+    policy: u64,
+  },
+  Untracked {
+    id: u64,
+    name: u64,
+    detail: u64,
+  },
+  Preview {
+    revision: u64,
+  },
+  /// Without `expected`, the step confirms against the current revision, as a fresh preview does.
+  Restore {
+    revision: u64,
+    expected: Option<u64>,
+    settings_only: bool,
+  },
+}
+
+/// Builds the emote a trace names by number; `detail` 1 marks it animated.
+fn trace_emote(id: u64, name: u64, detail: u64) -> Emote {
+  Emote {
+    animated: detail == 1,
+    ..example(&format!("e{name}"), &id.to_string())
+  }
+}
+
+/// Maps a trace policy number to a valid policy: bit 0 allows everyone, bit 1 selects a set.
+fn trace_policy(policy: u64) -> GuildEmotes {
+  GuildEmotes {
+    allow_everyone: policy & 1 == 1,
+    seven_tv_set: (policy & 2 == 2).then(|| SEVEN_ID.to_owned()),
+    allowed_roles: Vec::new(),
+  }
+}
+
+/// The trace number of a policy built by [`trace_policy`].
+fn policy_number(policy: &GuildEmotes) -> u64 {
+  u64::from(policy.allow_everyone) + 2 * u64::from(policy.seven_tv_set.is_some())
+}
+
+fn catalog_op_strategy() -> impl Strategy<Value = CatalogOp> {
+  let emote = || (1..=TRACE_EMOTES, 1..=TRACE_EMOTES, 0..=1_u64);
+  let revision = 0..=TRACE_REVISIONS;
+  prop_oneof![
+    5 => emote().prop_map(|(id, name, detail)| CatalogOp::Add { id, name, detail }),
+    3 => (1..=TRACE_EMOTES).prop_map(|id| CatalogOp::Remove { id }),
+    2 => (0..=3_u64).prop_map(|policy| CatalogOp::Settings { policy }),
+    1 => emote().prop_map(|(id, name, detail)| CatalogOp::Untracked { id, name, detail }),
+    2 => revision.clone().prop_map(|revision| CatalogOp::Preview { revision }),
+    3 => (
+      revision.clone(),
+      prop_oneof![4 => Just(None), 1 => revision.prop_map(Some)],
+      proptest::bool::ANY,
+    )
+      .prop_map(|(revision, expected, settings_only)| CatalogOp::Restore {
+        revision,
+        expected,
+        settings_only,
+      }),
+  ]
+}
+
+/// Runs one step against `store` and returns its encoding and its outcome.
+///
+/// # Errors
+///
+/// Returns storage errors.
+fn run_catalog_op(store: &Store, op: &CatalogOp) -> Result<(String, String)> {
+  let guild = EDITOR.guild;
+  Ok(match *op {
+    CatalogOp::Add { id, name, detail } => (
+      format!("A {id} {name} {detail}"),
+      format!(
+        "{:?}",
+        store.add_emote(EDITOR, trace_emote(id, name, detail))?
+      ),
+    ),
+    CatalogOp::Remove { id } => (
+      format!("R {id}"),
+      store.remove_emote(EDITOR, &id.to_string())?.to_string(),
+    ),
+    CatalogOp::Settings { policy } => {
+      store.save_guild_emotes(EDITOR, &trace_policy(policy))?;
+      (format!("S {policy}"), "Saved".to_owned())
+    }
+    CatalogOp::Untracked { id, name, detail } => {
+      let mut additions = store.added_emotes(guild)?;
+      let key = id.to_string();
+      if !additions.iter().any(|entry| entry.id == key) {
+        additions.push(trace_emote(id, name, detail));
+        let transaction = store.0.begin_write()?;
+        write_live(&transaction, ADDED_EMOTES, guild, &additions)?;
+        transaction.commit()?;
+      }
+      (format!("U {id} {name} {detail}"), "Written".to_owned())
+    }
+    CatalogOp::Preview { revision } => (
+      format!("P {revision}"),
+      store.preview_restore(guild, revision)?.map_or_else(
+        || "None".to_owned(),
+        |preview| {
+          format!(
+            "Preview({},{},{},{},{},{},{},{})",
+            preview.current_revision,
+            preview.target_revision,
+            preview.added.join("."),
+            preview.removed.join("."),
+            preview.updated.join("."),
+            preview.order_changed,
+            policy_number(&preview.current_settings),
+            policy_number(&preview.restored_settings),
+          )
+        },
+      ),
+    ),
+    CatalogOp::Restore {
+      revision,
+      expected,
+      settings_only,
+    } => {
+      let expected = match expected {
+        Some(expected) => expected,
+        None => store.catalog_history(guild)?.current_revision,
+      };
+      let (scope, code) = if settings_only {
+        (RestoreScope::SettingsOnly, "S")
+      } else {
+        (RestoreScope::All, "A")
+      };
+      (
+        format!("X {revision} {expected} {code}"),
+        format!(
+          "{:?}",
+          store.restore_catalog(EDITOR, revision, expected, scope)?
+        ),
+      )
+    }
+  })
+}
+
+/// Encodes the retained revisions, live policy and live additions as the Lean runner does.
+///
+/// # Errors
+///
+/// Returns storage errors.
+fn catalog_digest(store: &Store) -> Result<String> {
+  let guild = EDITOR.guild;
+  let revisions: Vec<String> = store
+    .catalog_history(guild)?
+    .revisions
+    .iter()
+    .map(|entry| entry.revision.to_string())
+    .collect();
+  let additions: Vec<String> = store
+    .added_emotes(guild)?
+    .iter()
+    .map(|entry| format!("{}:{}:{}", entry.id, entry.name, u8::from(entry.animated)))
+    .collect();
+  Ok(format!(
+    "r={}|s={}|a={}",
+    revisions.join("."),
+    policy_number(&store.guild_emotes(guild)?),
+    additions.join(".")
+  ))
+}
+
+/// Runs random catalog traces against a real database and prints each with its outcomes.
+///
+/// `botge-dev proofs core` replays every printed trace through the Lean model
+/// (`lake exe catalog_traces`) and requires the same outcome, retained revisions, live policy and
+/// live additions after every step. `PROPTEST_CASES` and `PROPTEST_RNG_SEED` choose how many traces
+/// run and reproduce a run.
+///
+/// # Errors
+///
+/// Returns an error if a temporary database cannot be created or a storage call fails.
+#[test]
+fn conformance_random_catalog_traces_match_lean_specification() -> Result<()> {
+  let mut runner = TestRunner::new(Config {
+    failure_persistence: None,
+    ..Config::default()
+  });
+  runner
+    .run(
+      &proptest::collection::vec(catalog_op_strategy(), 1..=TRACE_STEPS),
+      |trace| {
+        let fail = |error: anyhow::Error| TestCaseError::fail(error.to_string());
+        let directory = tempfile::tempdir().map_err(|error| fail(error.into()))?;
+        let store = Store::open(&directory.path().join("history.redb")).map_err(fail)?;
+        let mut steps = Vec::with_capacity(trace.len());
+        let mut outcomes = Vec::with_capacity(trace.len());
+        for op in &trace {
+          let (step, outcome) = run_catalog_op(&store, op).map_err(fail)?;
+          steps.push(step);
+          outcomes.push(format!(
+            "{outcome}|{}",
+            catalog_digest(&store).map_err(fail)?
+          ));
+        }
+        println!(
+          "RANDOM-CATALOG: {} => {}",
+          steps.join(","),
+          outcomes.join(";")
+        );
+        Ok(())
+      },
+    )
+    .map_err(|failure| anyhow::anyhow!("{failure}"))
 }

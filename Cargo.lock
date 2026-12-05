@@ -520,6 +520,7 @@ dependencies = [
  "botge-domain",
  "botge-test-support",
  "mimalloc",
+ "proptest",
  "redb",
  "serde",
  "serde_json",
