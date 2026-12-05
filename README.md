@@ -184,7 +184,7 @@ user, hosting, development and API docs:
 | [`quantum/`](quantum/)     | Q# circuit, FastAPI sidecar, specification and proofs      |
 | [`chemistry/`](chemistry/) | RDKit sidecar, 2D diagrams, specification and proofs       |
 | [`proofs/`](proofs/)       | Lean 4 proofs of the core emote stack and catalog rules    |
-| [`scripts/`](scripts/)     | Python and shell helpers, including the `botge-dev` CLI    |
+| [`scripts/`](scripts/)     | Python helpers, including the `botge-dev` CLI              |
 | [`tests/`](tests/)         | Cross-language tests and coverage gates                    |
 | [`nginx/`](nginx/)         | Reverse proxy configuration for the Compose stack          |
 

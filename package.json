@@ -1,6 +1,6 @@
 {
   "name": "botge",
-  "version": "7.2.0",
+  "version": "7.2.1",
   "private": true,
   "description": "Discord bot and Activity for browsing and composing emotes.",
   "keywords": [
@@ -90,6 +90,29 @@
     "packageManager": {
       "name": "npm",
       "onFail": "error"
+    }
+  },
+  "knip": {
+    "ignoreDependencies": [
+      "husky"
+    ],
+    "ignoreBinaries": [
+      "rustfmt",
+      "gofmt",
+      "regal",
+      "chktex"
+    ],
+    "workspaces": {
+      ".": {
+        "ignore": [
+          "tests/integration/**"
+        ]
+      },
+      "docs": {
+        "ignoreDependencies": [
+          "katex"
+        ]
+      }
     }
   }
 }

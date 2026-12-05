@@ -1,0 +1,1 @@
+Optional CPU-only RDKit sidecar that reacts two emotes for Botge's /react-emote.

@@ -1,0 +1,1 @@
+Optional CPU-only Q# circuit sidecar that picks emote pairs for Botge's /quantum-emote.

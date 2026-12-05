@@ -10,20 +10,22 @@ plugins {
     alias(libs.plugins.spotless)
 }
 
-// ktlint enforces the official Kotlin and Android style; `.editorconfig` holds its settings.
+// ktlint enforces the official Kotlin and Android style; the repository's `.editorconfig` holds its
+// settings.
 spotless {
     val ktlintVersion = libs.versions.ktlint.get()
+    val editorConfig = rootProject.file("../.editorconfig")
     val composeRules =
         libs.compose.rules.ktlint
             .get()
             .toString()
     kotlin {
         target("*/src/**/*.kt")
-        ktlint(ktlintVersion).customRuleSets(listOf(composeRules))
+        ktlint(ktlintVersion).setEditorConfigPath(editorConfig).customRuleSets(listOf(composeRules))
     }
     kotlinGradle {
         target("*.gradle.kts", "*/*.gradle.kts")
-        ktlint(ktlintVersion)
+        ktlint(ktlintVersion).setEditorConfigPath(editorConfig)
     }
 }
 

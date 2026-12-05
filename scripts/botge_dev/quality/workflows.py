@@ -26,7 +26,7 @@ def lint(root: Path) -> int:
         workflows = github / 'workflows'
         workflows.mkdir(parents=True)
         (workspace / '.git').mkdir()
-        shutil.copyfile(source / 'actionlint.yaml', github / 'actionlint.yaml')
+        shutil.copyfile(source / 'actionlint.yml', github / 'actionlint.yml')
         if (source / 'actions').is_dir():
             shutil.copytree(source / 'actions', github / 'actions')
         for workflow in sorted((source / 'workflows').glob('*.y*ml')):
