@@ -2,16 +2,18 @@
 
 Run from any directory via `botge-dev doctor`. Pins come from
 `rust-toolchain.toml`, `.nvmrc`, `.python-version`, `pyproject.toml`, and
-`activity/server/.go-version`. Rust and Go probes disable automatic toolchain
-installation. Docker and iOS probes are optional.
+`activity/server/.go-version`, and the Android modules' `jvmToolchain`. Rust and Go probes
+disable automatic toolchain installation. Docker and iOS probes are optional.
 """
 
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import cyclopts
@@ -20,7 +22,6 @@ from botge_dev.core.paths import repo_root
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
 # Render fixtures require FFmpeg's animated WebP support from this major release.
 MIN_FFMPEG_MAJOR = 9
@@ -122,6 +123,48 @@ def diagnose_go(root: Path, runner: Runner) -> bool:
     return all(checks)
 
 
+def diagnose_android(root: Path, runner: Runner, *, platform: str = sys.platform) -> bool:
+    """Check the JDK that Gradle's toolchain needs and the Android SDK location.
+
+    The JDK major comes from `jvmToolchain(...)` in `android/core/build.gradle.kts`. On macOS
+    `java_home` lists the JDKs Gradle auto-detects; elsewhere `JAVA_HOME` must point at one.
+    """
+    try:
+        script = (root / 'android' / 'core' / 'build.gradle.kts').read_text(encoding='utf-8')
+    except OSError as error:
+        print(f'FAIL Android prerequisite configuration: {error}')
+        return False
+    match = re.search(r'jvmToolchain\((\d+)\)', script)
+    if match is None:
+        print('FAIL Android prerequisite configuration: no jvmToolchain(...) in core')
+        return False
+    major = match[1]
+
+    if platform == 'darwin':
+        jdk = runner(('/usr/libexec/java_home', '-v', major))
+        valid = jdk.returncode == 0
+    else:
+        home = os.environ.get('JAVA_HOME', '')
+        jdk = runner((str(Path(home) / 'bin' / 'java'), '-version')) if home else Result(1, '')
+        valid = re.search(rf'version "{major}[".]', jdk.output) is not None
+    if not valid:
+        jdk = Result(
+            jdk.returncode or 1,
+            f'{jdk.output.strip()}\nInstall JDK {major}; on macOS: '
+            f'brew install --cask temurin@{major}',
+        )
+    checks = [report(f'JDK {major}', jdk, valid=valid)]
+
+    local = root / 'android' / 'local.properties'
+    configured = bool(os.environ.get('ANDROID_HOME')) or (
+        local.is_file() and 'sdk.dir=' in local.read_text(encoding='utf-8')
+    )
+    hint = 'Set ANDROID_HOME or sdk.dir in android/local.properties'
+    detail = 'configured' if configured else hint
+    checks.append(report('Android SDK', Result(0 if configured else 1, detail)))
+    return all(checks)
+
+
 def diagnose_proofs(root: Path, runner: Runner) -> bool:
     """Check elan, Lake and the Lean toolchain pinned for the quantum emote proofs."""
     try:
@@ -218,6 +261,9 @@ def doctor_command(
     *,
     go: Annotated[bool, cyclopts.Parameter(help='Also require Activity server Go tools.')] = False,
     proofs: Annotated[bool, cyclopts.Parameter(help='Also require the Lean toolchain.')] = False,
+    android: Annotated[
+        bool, cyclopts.Parameter(help='Also require the JDK and Android SDK for android/.')
+    ] = False,
     docker: Annotated[
         bool | None,
         cyclopts.Parameter(help='Include optional Docker probes (defaults to auto-detect).'),
@@ -236,4 +282,6 @@ def doctor_command(
         healthy = diagnose_go(root, run) and healthy
     if proofs:
         healthy = diagnose_proofs(root, run) and healthy
+    if android:
+        healthy = diagnose_android(root, run) and healthy
     raise SystemExit(0 if healthy else 1)
