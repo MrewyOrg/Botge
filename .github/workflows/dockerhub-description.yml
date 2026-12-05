@@ -1,0 +1,113 @@
+name: Docker Hub descriptions
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'docker/hub/**'
+      - '.github/workflows/dockerhub-description.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docker/hub/**'
+      - '.github/workflows/dockerhub-description.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DOCKER_HUB_NAMESPACE: mrewy
+
+jobs:
+  check:
+    name: Check Docker Hub descriptions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check each short description and overview
+        run: |
+          set -euo pipefail
+          status=0
+          for repository in botge botge-quantum botge-chemistry; do
+            folder="docker/hub/$repository"
+            if [[ ! -s "$folder/description.txt" || ! -s "$folder/overview.md" ]]; then
+              printf '::error file=%s::Add description.txt and overview.md\n' "$folder"
+              status=1
+              continue
+            fi
+            description=$(<"$folder/description.txt")
+            if [[ $description == *$'\n'* || ${#description} -gt 100 ]]; then
+              printf '::error file=%s::Use one line of at most 100 characters\n' \
+                "$folder/description.txt"
+              status=1
+            fi
+            overview_size=$(wc -c < "$folder/overview.md")
+            if (( overview_size > 25000 )); then
+              printf '::error file=%s::Docker Hub overviews hold at most 25,000 bytes\n' \
+                "$folder/overview.md"
+              status=1
+            fi
+          done
+          exit "$status"
+
+  sync:
+    name: Sync Docker Hub descriptions
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The environment limits the description token to main.
+    environment: docker-hub
+    concurrency:
+      group: dockerhub-description
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Push descriptions and overviews to Docker Hub
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKERHUB_DESCRIPTION_TOKEN: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z $DOCKERHUB_DESCRIPTION_TOKEN ]]; then
+            echo '::error::Add DOCKERHUB_DESCRIPTION_TOKEN to the docker-hub environment'
+            exit 1
+          fi
+          access_token=$(
+            jq -n --arg identifier "$DOCKER_USERNAME" --arg secret "$DOCKERHUB_DESCRIPTION_TOKEN" \
+              '{identifier: $identifier, secret: $secret}' |
+              curl --fail-with-body --silent --show-error --retry 3 \
+                --header 'Content-Type: application/json' --data @- \
+                https://hub.docker.com/v2/auth/token |
+              jq -er '.access_token'
+          )
+          echo "::add-mask::$access_token"
+          for repository in botge botge-quantum botge-chemistry; do
+            folder="docker/hub/$repository"
+            description=$(<"$folder/description.txt")
+            jq -n --arg description "$description" --rawfile overview "$folder/overview.md" \
+              '{description: $description, full_description: $overview}' |
+              curl --fail-with-body --silent --show-error --retry 3 --request PATCH \
+                --header "Authorization: Bearer $access_token" \
+                --header 'Content-Type: application/json' --data @- \
+                "https://hub.docker.com/v2/repositories/$DOCKER_HUB_NAMESPACE/$repository/" |
+              jq -e --arg description "$description" '.description == $description' > /dev/null
+            printf 'Updated %s/%s\n' "$DOCKER_HUB_NAMESPACE" "$repository" >> "$GITHUB_STEP_SUMMARY"
+          done
