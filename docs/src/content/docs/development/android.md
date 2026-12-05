@@ -26,8 +26,12 @@ Compose and Material 3, and uses the wallpaper's colors on Android 12 and later.
 
 ## First run
 
-1. Install JDK 21 and the Android SDK (Android Studio installs both), and set `ANDROID_HOME` or
-   `android/local.properties`.
+1. Install JDK 21 and the Android SDK, and set `ANDROID_HOME` or `android/local.properties`. Gradle
+   finds JDKs installed system-wide, so `./gradlew` and the VS Code Kotlin extension need one even
+   when Android Studio is installed: its bundled runtime is only used inside Android Studio. On
+   macOS, `brew install --cask temurin@21` installs one; `/usr/libexec/java_home -v 21` should then
+   print its path. The build never downloads a JDK itself, so toolchains come only from what you
+   install.
 2. Copy `android/botge.local.example.properties` to `android/botge.local.properties` and set
    `botge.apiBaseUrl` and `botge.discordApplicationId`. Debug builds also accept plain HTTP to a
    local address, such as `http://10.0.2.2:8080/app/v1` for the emulator's host computer.
