@@ -1,12 +1,5 @@
 version: 2
 
-registries:
-  docker:
-    type: docker-registry
-    url: dhi.io
-    username: ${{ secrets.DOCKER_USERNAME }}
-    password: ${{ secrets.DOCKER_PASSWORD }}
-
 updates:
   - package-ecosystem: github-actions
     directory: '/'
@@ -24,7 +17,9 @@ updates:
     directories:
       - '/'
       - '/activity/server'
-    # Registry publication dates are unavailable, so an age-based delay cannot be enforced.
+    # dhi.io serves these images anonymously (CI builds pull them without logging in), so no
+    # registry credentials are configured. Registry publication dates are unavailable, so an
+    # age-based delay cannot be enforced.
     cooldown:
       exclude:
         - '*'
@@ -36,8 +31,6 @@ updates:
       docker-images:
         patterns:
           - '*'
-    registries:
-      - docker
     target-branch: dev
 
   - package-ecosystem: cargo

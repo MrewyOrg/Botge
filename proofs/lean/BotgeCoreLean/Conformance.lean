@@ -10,6 +10,23 @@ import BotgeCoreLean.StackControls
 
 Executes the same 12-step trace as `crates/botge-app/src/tickets/tests.rs` and prints canonical
 `step i: ...` lines for comparison in `scripts/botge_dev/proofs/core.py`.
+
+With `--traces FILE`, it instead replays every random trace in `FILE`, one per line, and prints
+each trace's outcomes joined by `;`. The Rust test
+`conformance_random_traces_match_lean_specification` writes the traces in this format: steps are
+separated by `,` and their fields by spaces.
+
+| Step | Fields |
+| --- | --- |
+| `I` (issue) | owner, guild, control, time |
+| `R` (read) | owner, guild, token, time |
+| `E` (edit draft) | owner, guild, source token, time |
+| `T` (rotate) | owner, guild, token, next control or `N`, time |
+| `S` (save draft) | owner, guild, token, time |
+| `D` (redeem) | owner, guild, token, time |
+
+Controls are `P` (page), `F` (form), `D1` and `D0` (prepared and unprepared draft) and `X`
+(delete).
 -/
 
 namespace BotgeCoreLean.Conformance
@@ -88,17 +105,59 @@ def sampleTrace : List TraceOp := [
   .Rotate 1 10 4 none 441
 ]
 
+def parseControl : String → Option Control
+  | "P" => some .Page
+  | "F" => some .Form
+  | "D1" => some (.Draft true)
+  | "D0" => some (.Draft false)
+  | "X" => some .Delete
+  | _ => none
+
+def parseNext : String → Option (Option Control)
+  | "N" => some none
+  | code => (parseControl code).map some
+
+def parseOp (step : String) : Option TraceOp := do
+  match step.splitOn " " with
+  | ["I", o, g, c, n] => return .Issue (← o.toNat?) (← g.toNat?) (← parseControl c) (← n.toNat?)
+  | ["R", o, g, t, n] => return .Read (← o.toNat?) (← g.toNat?) (← t.toNat?) (← n.toNat?)
+  | ["E", o, g, t, n] => return .EditDraft (← o.toNat?) (← g.toNat?) (← t.toNat?) (← n.toNat?)
+  | ["T", o, g, t, c, n] =>
+    return .Rotate (← o.toNat?) (← g.toNat?) (← t.toNat?) (← parseNext c) (← n.toNat?)
+  | ["S", o, g, t, n] => return .SaveDraft (← o.toNat?) (← g.toNat?) (← t.toNat?) (← n.toNat?)
+  | ["D", o, g, t, n] => return .Redeem (← o.toNat?) (← g.toNat?) (← t.toNat?) (← n.toNat?)
+  | _ => none
+
+def parseTrace (line : String) : Option (List TraceOp) :=
+  (line.splitOn ",").mapM parseOp
+
+/-- Runs `ops` from an empty table and returns each step's canonical outcome. -/
+def runTrace (ops : List TraceOp) : List String :=
+  let step := fun (acc : StackTable × Nat × Array String) op =>
+    let (t', c', line) := runOp acc.1 acc.2.1 op
+    (t', c', acc.2.2.push line)
+  (ops.foldl step ([], 0, #[])).2.2.toList
+
 end BotgeCoreLean.Conformance
 
 open BotgeCoreLean.Conformance in
-def main : IO UInt32 := do
-  let mut table : BotgeCoreLean.StackControls.StackTable := []
-  let mut counter : Nat := 0
-  let mut idx : Nat := 0
-  for op in sampleTrace do
-    let (t', c', line) := runOp table counter op
-    table := t'
-    counter := c'
-    IO.println s!"step {idx}: {line}"
-    idx := idx + 1
-  return 0
+def main (args : List String) : IO UInt32 := do
+  match args with
+  | [] =>
+    let mut idx : Nat := 0
+    for line in runTrace sampleTrace do
+      IO.println s!"step {idx}: {line}"
+      idx := idx + 1
+    return 0
+  | ["--traces", path] =>
+    for line in ← IO.FS.lines path do
+      if line.isEmpty then continue
+      match parseTrace line with
+      | some ops => IO.println (";".intercalate (runTrace ops))
+      | none =>
+        IO.eprintln s!"unreadable trace: {line}"
+        return 1
+    return 0
+  | _ =>
+    IO.eprintln "usage: conformance_traces [--traces FILE]"
+    return 2

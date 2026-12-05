@@ -72,14 +72,37 @@ def test_core_happy_path_and_failure_modes(
         '',
         'audit_axioms: ok',
         'step 0: Ok(t1)\n\n',
-        'running\nCONFORMANCE: step 0: Ok(t1)\n',
+        (
+            'running\nCONFORMANCE: step 0: Ok(t1)\n'
+            'RANDOM-TRACE: I 1 10 P 0,R 1 10 1 2 => Ok(t1);Ok(Page)\n'
+        ),
+        'Ok(t1);Ok(Page)\n',
+        'RANDOM-CATALOG: S 1 => Saved|r=1.0|s=1|a=\n',
+        'Saved|r=1.0|s=1|a=\n',
     ]
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
-        patch.object(core, 'run_checked', side_effect=side_effects),
+        patch.object(core, 'run_checked', side_effect=side_effects) as runs,
     ):
         assert core.check_core_proofs(tmp_path) == 0
-    assert 'conformance: 1 trace steps match between Lean and Rust.' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert 'conformance: 1 trace steps match between Lean and Rust.' in out
+    assert 'conformance: 1 RANDOM-TRACE traces (2 steps) match between Lean and Rust.' in out
+    assert 'conformance: 1 RANDOM-CATALOG traces (1 steps) match between Lean and Rust.' in out
+    commands = [call.args[0] for call in runs.call_args_list]
+    assert commands[4][:4] == ['lake', 'exe', 'conformance_traces', '--traces']
+    assert commands[5][:3] == ['cargo', 'test', '-p']
+    assert 'botge-storage' in commands[5]
+    assert commands[6][:3] == ['lake', 'exe', 'catalog_traces']
+
+    stop_effects = [*side_effects[:4], 'Err(Busy);Ok(Page)\n']
+    with (
+        patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'run_checked', side_effect=stop_effects) as runs,
+    ):
+        assert core.check_core_proofs(tmp_path) == 1
+    assert runs.call_count == len(stop_effects)
+    assert 'RANDOM-TRACE mismatch at step 0' in capsys.readouterr().err
 
     mismatch_effects = [
         '',
@@ -101,3 +124,45 @@ def test_core_happy_path_and_failure_modes(
     ):
         core.core_command()
     assert exc.value.code == 0
+
+
+def test_random_traces_parse_only_prefixed_lines() -> None:
+    """Only `RANDOM-TRACE:` lines are read, split at the first ` => `."""
+    out = 'CONFORMANCE: step 0: Ok(t1)\nRANDOM-TRACE: I 1 10 P 0 => Ok(t1)\nnoise => x\n'
+    assert core.random_traces(out) == [('I 1 10 P 0', 'Ok(t1)')]
+
+
+def test_random_trace_failure_modes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Missing traces, a short Lean replay, and a differing outcome each fail the check."""
+    assert core.check_random_traces(tmp_path, 'running\n') == 1
+    assert 'printed no RANDOM-TRACE lines' in capsys.readouterr().err
+
+    rust_out = 'RANDOM-TRACE: I 1 10 P 0 => Ok(t1)\nRANDOM-TRACE: I 2 10 P 0 => Ok(t1)\n'
+    with patch.object(core, 'run_checked', return_value='Ok(t1)\n'):
+        assert core.check_random_traces(tmp_path, rust_out) == 1
+    assert 'Lean replayed 1 of 2 RANDOM-TRACE traces' in capsys.readouterr().err
+
+    with patch.object(core, 'run_checked', return_value='Ok(t1)\nErr(Busy)\n'):
+        assert core.check_random_traces(tmp_path, rust_out) == 1
+    err = capsys.readouterr().err
+    assert 'RANDOM-TRACE mismatch at step 0' in err
+    assert 'trace: I 2 10 P 0' in err
+
+    with patch.object(core, 'run_checked', return_value='Ok(t1)\nOk(t1);Ok(t2)\n'):
+        assert core.check_random_traces(tmp_path, rust_out) == 1
+    assert 'mismatch at step 1' in capsys.readouterr().err
+
+
+def test_catalog_traces_use_their_own_prefix_and_runner(tmp_path: Path) -> None:
+    """Catalog traces are read after their prefix and replayed by `catalog_traces FILE`."""
+    rust_out = 'RANDOM-TRACE: I 1 10 P 0 => Ok(t1)\nRANDOM-CATALOG: R 1 => false|r=|s=0|a=\n'
+    with patch.object(core, 'run_checked', return_value='false|r=|s=0|a=\n') as run:
+        assert (
+            core.check_random_traces(
+                tmp_path, rust_out, prefix=core.CATALOG_PREFIX, lean_exe=('catalog_traces',)
+            )
+            == 0
+        )
+    command = run.call_args.args[0]
+    assert command[:3] == ['lake', 'exe', 'catalog_traces']
+    assert len(command) == 4

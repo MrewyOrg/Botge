@@ -10,6 +10,7 @@ from botge_dev.doctor import (
     Command,
     Result,
     diagnose,
+    diagnose_android,
     diagnose_go,
     diagnose_proofs,
     ffmpeg_supported,
@@ -69,6 +70,12 @@ def test_required_failures_do_not_stop_later_checks(
         assert diagnose(tmp_path, runner, docker=False) is False
         assert 'FAIL' in capsys.readouterr().out
         assert ('ffmpeg', '-hide_banner', '-demuxers') in calls
+
+    active = {**responses, ('ffmpeg', '-hide_banner', '-encoders'): Result(0, 'V....D gif')}
+    assert diagnose(tmp_path, runner, docker=False) is False
+    out = capsys.readouterr().out
+    assert 'FAIL WebP encoder: `ffmpeg -encoders` lists no libwebp' in out
+    assert 'V....D gif' not in out
 
 
 def test_configuration_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -217,16 +224,71 @@ def test_proof_checks_require_pinned_lean_toolchain(
     assert diagnose_proofs(tmp_path, runner) is True
 
 
+def test_android_checks_jdk_from_toolchain_pin_and_sdk(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The JDK major comes from `jvmToolchain`; macOS asks `java_home`, others read JAVA_HOME."""
+    monkeypatch.delenv('ANDROID_HOME', raising=False)
+    monkeypatch.delenv('JAVA_HOME', raising=False)
+    assert diagnose_android(tmp_path, lambda _: Result(0, ''), platform='darwin') is False
+    assert 'FAIL Android prerequisite configuration' in capsys.readouterr().out
+
+    script = tmp_path / 'android' / 'core' / 'build.gradle.kts'
+    script.parent.mkdir(parents=True)
+    script.write_text('kotlin {\n    explicitApi()\n}\n', encoding='utf-8')
+    assert diagnose_android(tmp_path, lambda _: Result(0, ''), platform='darwin') is False
+    assert 'no jvmToolchain' in capsys.readouterr().out
+
+    script.write_text('kotlin {\n    jvmToolchain(21)\n}\n', encoding='utf-8')
+    calls: list[Command] = []
+
+    def missing(args: Command) -> Result:
+        calls.append(args)
+        return Result(1, 'Unable to find any JVMs matching version "21".')
+
+    assert diagnose_android(tmp_path, missing, platform='darwin', home=tmp_path) is False
+    out = capsys.readouterr().out
+    assert calls == [('/usr/libexec/java_home', '-v', '21')]
+    assert 'FAIL JDK 21' in out
+    assert 'brew install --cask temurin@21' in out
+    assert 'FAIL Android SDK' in out
+    assert 'for example' not in out
+
+    studio = tmp_path / 'home' / 'Library' / 'Android' / 'sdk'
+    studio.mkdir(parents=True)
+    diagnose_android(tmp_path, missing, platform='darwin', home=tmp_path / 'home')
+    assert f'sdk.dir={studio}' in capsys.readouterr().out
+
+    (tmp_path / 'android' / 'local.properties').write_text('sdk.dir=/sdk\n', encoding='utf-8')
+    found = Result(0, '/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home')
+    assert diagnose_android(tmp_path, lambda _: found, platform='darwin', home=tmp_path) is True
+    assert 'FAIL' not in capsys.readouterr().out
+
+    assert diagnose_android(tmp_path, lambda _: found, platform='linux') is False
+    assert 'FAIL JDK 21' in capsys.readouterr().out
+    monkeypatch.setenv('JAVA_HOME', '/jdk')
+    monkeypatch.setenv('ANDROID_HOME', '/sdk')
+    (tmp_path / 'android' / 'local.properties').unlink()
+    responses: dict[Command, Result] = {
+        ('/jdk/bin/java', '-version'): Result(0, 'openjdk version "21.0.9" 2025-10-21')
+    }
+    assert diagnose_android(tmp_path, lambda args: responses[args], platform='linux') is True
+    responses[('/jdk/bin/java', '-version')] = Result(0, 'openjdk version "25.0.1" 2025-10-21')
+    assert diagnose_android(tmp_path, lambda args: responses[args], platform='linux') is False
+    capsys.readouterr()
+
+
 def test_doctor_command_wires_flags(tmp_path: Path) -> None:
     """`doctor_command` propagates combined health status."""
     with (
         patch.object(doctor, 'repo_root', return_value=tmp_path),
         patch.object(doctor, 'diagnose', return_value=True),
         patch.object(doctor, 'diagnose_go', return_value=True),
-        patch.object(doctor, 'diagnose_proofs', return_value=False),
+        patch.object(doctor, 'diagnose_proofs', return_value=True),
+        patch.object(doctor, 'diagnose_android', return_value=False),
         pytest.raises(SystemExit) as exc,
     ):
-        doctor.doctor_command(go=True, proofs=True, docker=False)
+        doctor.doctor_command(go=True, proofs=True, android=True, docker=False)
     assert exc.value.code == 1
 
     with (

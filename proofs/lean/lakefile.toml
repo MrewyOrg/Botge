@@ -1,7 +1,7 @@
 name = 'botge_core_lean'
 version = '0.1.0'
 keywords = ['formal-methods', 'tickets', 'state-machine']
-defaultTargets = ['BotgeCoreLean', 'audit_axioms', 'conformance_traces']
+defaultTargets = ['BotgeCoreLean', 'audit_axioms', 'conformance_traces', 'catalog_traces']
 
 [leanOptions]
 autoImplicit = false
@@ -21,4 +21,9 @@ supportInterpreter = true
 [[lean_exe]]
 name = 'conformance_traces'
 root = 'BotgeCoreLean.Conformance'
+supportInterpreter = true
+
+[[lean_exe]]
+name = 'catalog_traces'
+root = 'BotgeCoreLean.CatalogConformance'
 supportInterpreter = true

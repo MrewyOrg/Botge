@@ -13,7 +13,8 @@ verifies that:
 * every owned theorem, definition, and opaque uses only `[propext, Classical.choice, Quot.sound]`;
 * no `BotgeCoreLean.*` module declares a custom axiom;
 * `BotgeCoreLean.lean` publicly imports every library module under `BotgeCoreLean/`;
-* all 7 Milestone 1 theorems exist and are owned by `BotgeCoreLean`.
+* every listed milestone theorem (tickets, stack controls and catalog restore) exists and is
+  owned by `BotgeCoreLean`.
 -/
 
 open Lean
@@ -35,7 +36,17 @@ def milestoneTheorems : List Name := [
   `BotgeCoreLean.Tickets.owner_non_interference,
   `BotgeCoreLean.Tickets.issue_derived_source_survives_and_dominates,
   `BotgeCoreLean.StackControls.guild_non_interference,
-  `BotgeCoreLean.StackControls.draft_commit_at_most_once
+  `BotgeCoreLean.StackControls.draft_commit_at_most_once,
+  `BotgeCoreLean.CatalogRestore.restore_refusal_keeps_store,
+  `BotgeCoreLean.CatalogRestore.restore_stale_never_writes,
+  `BotgeCoreLean.CatalogRestore.restore_sets_live,
+  `BotgeCoreLean.CatalogRestore.tracked_edits,
+  `BotgeCoreLean.CatalogRestore.tracked_restore,
+  `BotgeCoreLean.CatalogRestore.tracked_restore_not_untracked,
+  `BotgeCoreLean.CatalogRestore.nodupIds_edits,
+  `BotgeCoreLean.CatalogRestore.nodupIds_restore,
+  `BotgeCoreLean.CatalogRestore.preview_additions_unchanged_iff,
+  `BotgeCoreLean.CatalogRestore.preview_matches_restore
 ]
 
 def isOwned (env : Environment) (name : Name) : Bool :=
@@ -48,7 +59,8 @@ def discoverLibraryModules (dir : System.FilePath) : IO (Array Name) := do
   for path in ← System.FilePath.walkDir dir do
     if path.extension == some "lean" then
       let mod := (path.withExtension "").components.foldl Name.str .anonymous
-      if mod != `BotgeCoreLean.AuditAxioms && mod != `BotgeCoreLean.Conformance then
+      if mod != `BotgeCoreLean.AuditAxioms && mod != `BotgeCoreLean.Conformance &&
+          mod != `BotgeCoreLean.CatalogConformance then
         mods := mods.push mod
   return mods
 

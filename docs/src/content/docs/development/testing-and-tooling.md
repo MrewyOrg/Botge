@@ -10,10 +10,19 @@ through `.venv/bin/botge-dev`.
 
 ## Setup
 
+On a Mac, `brew bundle` installs the system tools from the repository's `Brewfile`: rustup, FFmpeg
+and Opus, fnm, Go and its tools, elan, OPA and Regal, ShellCheck, actionlint, JDK 21 and the Android
+command-line tools. FFmpeg comes from `ffmpeg-full`, because the plain formula has no libwebp; run
+`brew unlink ffmpeg` first if it is installed. Exact versions still come from the repository's pins,
+as below, and Xcode, uv, the Cargo tools and TeX are installed separately.
+
 - **Rust:** Install via `rustup` (`rust-toolchain.toml` pins nightly; production builds also target
   the stable `rust-version` in `Cargo.toml`). Install `opus` + FFmpeg 9+ (`libwebp`, `ffprobe`), and
   pinned `cargo-llvm-cov`, `cargo-hack`, and `cargo-udeps`.
-- **Node:** Use `.nvmrc` version and run `npm ci`.
+- **Node:** Use `.nvmrc` version (`fnm install`) and run `npm ci`.
+- **uv:** Install the exact `required-version` from `pyproject.toml` (`[tool.uv]`) with uv's
+  standalone installer, which `uv self update <version>` can later move; Homebrew's uv only follows
+  the latest release.
 - **Python:** Sync the pinned environment:
 
 ```sh
@@ -21,7 +30,8 @@ uv sync --locked --group dev --group proofs
 ```
 
 Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
-`.venv/bin/botge-dev doctor` to check missing prerequisites.
+`.venv/bin/botge-dev doctor` to check missing prerequisites; add `--go`, `--proofs` or `--android`
+for the Activity server, Lean proofs or Android app (JDK and SDK).
 
 ## Check reference
 
@@ -45,7 +55,7 @@ Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
 | Markdown    | `npm run markdownlint`                  | Markdownlint across `.md` files      |
 | Docs site   | `.venv/bin/botge-dev docs check`        | Markdownlint, Starlight, link check  |
 | Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage     |
-| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + Rust ticket/stack traces    |
+| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces |
 | Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean 4, SymPy/Z3, cert, `.tex`       |
 | Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean 4, SymPy/Z3, 5,120 RDKit check  |
 | LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds   |

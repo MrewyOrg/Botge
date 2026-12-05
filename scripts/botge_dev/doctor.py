@@ -2,16 +2,18 @@
 
 Run from any directory via `botge-dev doctor`. Pins come from
 `rust-toolchain.toml`, `.nvmrc`, `.python-version`, `pyproject.toml`, and
-`activity/server/.go-version`. Rust and Go probes disable automatic toolchain
-installation. Docker and iOS probes are optional.
+`activity/server/.go-version`, and the Android modules' `jvmToolchain`. Rust and Go probes
+disable automatic toolchain installation. Docker and iOS probes are optional.
 """
 
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import cyclopts
@@ -20,7 +22,6 @@ from botge_dev.core.paths import repo_root
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
 # Render fixtures require FFmpeg's animated WebP support from this major release.
 MIN_FFMPEG_MAJOR = 9
@@ -122,6 +123,56 @@ def diagnose_go(root: Path, runner: Runner) -> bool:
     return all(checks)
 
 
+def diagnose_android(
+    root: Path, runner: Runner, *, platform: str = sys.platform, home: Path | None = None
+) -> bool:
+    """Check the JDK that Gradle's toolchain needs and the Android SDK location.
+
+    The JDK major comes from `jvmToolchain(...)` in `android/core/build.gradle.kts`. On macOS
+    `java_home` lists the JDKs Gradle auto-detects; elsewhere `JAVA_HOME` must point at one.
+    """
+    try:
+        script = (root / 'android' / 'core' / 'build.gradle.kts').read_text(encoding='utf-8')
+    except OSError as error:
+        print(f'FAIL Android prerequisite configuration: {error}')
+        return False
+    match = re.search(r'jvmToolchain\((\d+)\)', script)
+    if match is None:
+        print('FAIL Android prerequisite configuration: no jvmToolchain(...) in core')
+        return False
+    major = match[1]
+
+    if platform == 'darwin':
+        jdk = runner(('/usr/libexec/java_home', '-v', major))
+        valid = jdk.returncode == 0
+    else:
+        java_home = os.environ.get('JAVA_HOME', '')
+        java = str(Path(java_home) / 'bin' / 'java')
+        jdk = runner((java, '-version')) if java_home else Result(1, 'JAVA_HOME is not set')
+        valid = re.search(rf'version "{major}[".]', jdk.output) is not None
+    if not valid:
+        jdk = Result(
+            jdk.returncode or 1,
+            f'{jdk.output.strip()}\nInstall JDK {major}; on macOS: '
+            f'brew install --cask temurin@{major}',
+        )
+    checks = [report(f'JDK {major}', jdk, valid=valid)]
+
+    local = root / 'android' / 'local.properties'
+    configured = bool(os.environ.get('ANDROID_HOME')) or (
+        local.is_file() and 'sdk.dir=' in local.read_text(encoding='utf-8')
+    )
+    hint = 'Set ANDROID_HOME or sdk.dir in android/local.properties'
+    # Android Studio's default SDK location on macOS; Gradle does not look there on its own.
+    if platform == 'darwin':
+        studio = (home if home is not None else Path.home()) / 'Library' / 'Android' / 'sdk'
+        if studio.is_dir():
+            hint = f'{hint}, for example: echo "sdk.dir={studio}" > android/local.properties'
+    detail = 'configured' if configured else hint
+    checks.append(report('Android SDK', Result(0 if configured else 1, detail)))
+    return all(checks)
+
+
 def diagnose_proofs(root: Path, runner: Runner) -> bool:
     """Check elan, Lake and the Lean toolchain pinned for the quantum emote proofs."""
     try:
@@ -137,6 +188,27 @@ def diagnose_proofs(root: Path, runner: Runner) -> bool:
     checks = [report(f'Lean {pin}', toolchains, valid=pin in toolchains.output.split())]
     checks.append(report('Lake', runner(('lake', '--version'))))
     return all(checks)
+
+
+def diagnose_ffmpeg(runner: Runner) -> list[bool]:
+    """Check FFmpeg's major version and the WebP encoder and demuxer the render fixtures use."""
+    checks: list[bool] = []
+    version = runner(('ffmpeg', '-version'))
+    checks.append(report('FFmpeg 9+', version, valid=ffmpeg_supported(version.output)))
+    for label, flag, capability in (
+        ('WebP encoder', '-encoders', 'libwebp'),
+        ('Animated WebP demuxer', '-demuxers', 'webp_anim'),
+    ):
+        result = runner(('ffmpeg', '-hide_banner', flag))
+        if capability not in result.output:
+            # The full codec list hides the cause; Homebrew's plain `ffmpeg` formula omits libwebp.
+            result = Result(
+                result.returncode or 1,
+                f'`ffmpeg {flag}` lists no {capability}; on macOS install Homebrew ffmpeg-full '
+                '(see Brewfile)',
+            )
+        checks.append(report(label, result))
+    return checks
 
 
 def diagnose(root: Path, runner: Runner, *, docker: bool, ios: bool = False) -> bool:
@@ -197,14 +269,7 @@ def diagnose(root: Path, runner: Runner, *, docker: bool, ios: bool = False) -> 
             Result(0 if installed else 1, 'installed' if installed else 'Run npm ci'),
         )
     )
-    version = runner(('ffmpeg', '-version'))
-    checks.append(report('FFmpeg 9+', version, valid=ffmpeg_supported(version.output)))
-    for label, flag, capability in (
-        ('WebP encoder', '-encoders', 'libwebp'),
-        ('Animated WebP demuxer', '-demuxers', 'webp_anim'),
-    ):
-        result = runner(('ffmpeg', '-hide_banner', flag))
-        checks.append(report(label, result, valid=capability in result.output))
+    checks.extend(diagnose_ffmpeg(runner))
     if docker:
         for command in (('docker', 'context', 'show'), ('docker', 'compose', 'ls')):
             if not report('Optional Docker', runner(command)):
@@ -218,6 +283,9 @@ def doctor_command(
     *,
     go: Annotated[bool, cyclopts.Parameter(help='Also require Activity server Go tools.')] = False,
     proofs: Annotated[bool, cyclopts.Parameter(help='Also require the Lean toolchain.')] = False,
+    android: Annotated[
+        bool, cyclopts.Parameter(help='Also require the JDK and Android SDK for android/.')
+    ] = False,
     docker: Annotated[
         bool | None,
         cyclopts.Parameter(help='Include optional Docker probes (defaults to auto-detect).'),
@@ -236,4 +304,6 @@ def doctor_command(
         healthy = diagnose_go(root, run) and healthy
     if proofs:
         healthy = diagnose_proofs(root, run) and healthy
+    if android:
+        healthy = diagnose_android(root, run) and healthy
     raise SystemExit(0 if healthy else 1)
