@@ -27,17 +27,18 @@ flowchart LR
 
 ## Workflows
 
-| Workflow                  | Trigger                   | Purpose                             |
-| ------------------------- | ------------------------- | ----------------------------------- |
-| `ci.yml`                  | `dev` PRs, Sunday cron    | Path-filtered domain CI + `CI` gate |
-| `release.yml`             | PRs to `main`             | Calls `ci.yml`, qualifies & deploys |
-| `docs.yml`                | `main` pushes, docs PRs   | Builds Starlight, TypeDoc, rustdoc  |
-| `codeql.yml`              | `main` PRs/pushes, weekly | Actions, Go, Python, Rust, TS       |
-| `dependency-security.yml` | PRs, weekly, dispatch     | Review + npm/Cargo/pip audits       |
-| `ffmpeg-pin.yml`          | Weekly, dispatch          | Opens an issue on stale FFmpeg pin  |
-| `warm-caches.yml`         | `dev`/`main` deps, weekly | Saves the CI caches PRs restore     |
-| `cleanup-caches.yml`      | PR closed                 | Prunes `refs/pull/<n>/merge` caches |
-| `auto-assign.yml`         | Issues / PRs              | Auto-assigns issues and PRs         |
+| Workflow                    | Trigger                   | Purpose                             |
+| --------------------------- | ------------------------- | ----------------------------------- |
+| `ci.yml`                    | `dev` PRs, Sunday cron    | Path-filtered domain CI + `CI` gate |
+| `release.yml`               | PRs to `main`             | Calls `ci.yml`, qualifies & deploys |
+| `docs.yml`                  | `main` pushes, docs PRs   | Builds Starlight, TypeDoc, rustdoc  |
+| `codeql.yml`                | `main` PRs/pushes, weekly | Actions, Go, Python, Rust, TS       |
+| `dependency-security.yml`   | PRs, weekly, dispatch     | Review + npm/Cargo/pip audits       |
+| `ffmpeg-pin.yml`            | Weekly, dispatch          | Opens an issue on stale FFmpeg pin  |
+| `dockerhub-description.yml` | `main` pushes, PRs        | Syncs Docker Hub descriptions       |
+| `warm-caches.yml`           | `dev`/`main` deps, weekly | Saves the CI caches PRs restore     |
+| `cleanup-caches.yml`        | PR closed                 | Prunes `refs/pull/<n>/merge` caches |
+| `auto-assign.yml`           | Issues / PRs              | Auto-assigns issues and PRs         |
 
 Reusable internal workflows (`_check-pr-target.yml`, `_ci-rust.yml`, `_ci-web-go.yml`,
 `_ci-ios.yml`, `_ci-android.yml`, `_ci-science.yml`, `_ci-tooling.yml`, `_release-build.yml`,
@@ -55,6 +56,31 @@ that. Pull request runs only restore caches, so one copy serves every PR:
 - The setup actions under `.github/actions/` save only on `dev`; `docs.yml` saves its rustdoc cache
   on `main` pushes, and the release build keeps its musl caches for the release PR.
 - `cleanup-caches.yml` deletes what a PR stored when it closes.
+
+### Docker Hub tags
+
+Each Docker Hub repository gets three kinds of tag:
+
+- `pr-<number>-<sha>`: the qualified candidate from a release PR. Editing the PR rebuilds it.
+- `latest`: moved to the healthy digest after each production deploy.
+- `X.Y.Z`: the `Cargo.toml` workspace version, added after the deploy only if the tag does not exist
+  yet. A release without a version bump keeps the earlier image under that version. Sidecars get a
+  version tag only in releases that rebuild them.
+
+Docker Hub's tag mutability setting on each repository makes `^[0-9]+\.[0-9]+\.[0-9]+$` immutable,
+so a version tag can never move or be deleted. `latest` and `pr-*` tags stay mutable.
+
+### Docker Hub descriptions
+
+`docker/hub/<repository>/` holds the short description (`description.txt`, at most 100 characters)
+and overview (`overview.md`) of each Docker Hub repository. `dockerhub-description.yml` checks them
+on pull requests and pushes them to Docker Hub when they change on `main`, so edit them in the
+repository rather than on Docker Hub.
+
+The sync job runs in the `docker-hub` environment, limited to `main`. Its
+`DOCKERHUB_DESCRIPTION_TOKEN` secret is a Docker Hub personal access token for the `DOCKER_USERNAME`
+account with the **Read, Write, Delete** scope, which Docker Hub requires to edit repository
+descriptions. Keep it out of repository-level secrets so pull request workflows never see it.
 
 ## Release & Cloud Run deployment
 

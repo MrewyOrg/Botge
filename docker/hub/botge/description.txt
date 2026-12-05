@@ -1,0 +1,1 @@
+Self-hostable Rust Discord bot for 7TV emotes: chat stacking, the Activity and the Botge apps.

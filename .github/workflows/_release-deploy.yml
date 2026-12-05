@@ -507,3 +507,62 @@ jobs:
           url=$(jq -er '.status.url' <<< "$service")
           printf 'Deployed Activity %s as %s at %s\n\nDeployed merge commit %s\n' \
             "$image" "$revision" "$url" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      # Docker Hub keeps X.Y.Z tags immutable. A version names the first image deployed under it, so a
+      # later release without a version bump keeps the existing tag.
+      - name: Tag the deployed Docker Hub images with the release version
+        if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BUILD_BOT: ${{ inputs.build-bot }}
+          BUILD_QUANTUM: ${{ inputs.build-quantum }}
+          BUILD_CHEMISTRY: ${{ inputs.build-chemistry }}
+          BOT_DIGEST: ${{ inputs.bot-digest }}
+          QUANTUM_DIGEST: ${{ inputs.quantum-digest }}
+          CHEMISTRY_DIGEST: ${{ inputs.chemistry-digest }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: |
+          version=$(
+            gh api "repos/$GITHUB_REPOSITORY/contents/Cargo.toml?ref=$HEAD_SHA" \
+              --header 'Accept: application/vnd.github.raw+json' |
+              sed -n '/^\[workspace\.package\]$/,/^\[/{s/^version = '\''\([^'\'']*\)'\''$/\1/p}'
+          )
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Cargo.toml has no X.Y.Z workspace version: '$version'" >&2
+            exit 1
+          }
+          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/docker-auth-version.XXXXXX")"
+          export DOCKER_CONFIG
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
+          tag_version() {
+            local repository=$1 digest=$2 status
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo "The build did not return a valid $repository digest." >&2
+              return 1
+            }
+            status=$(curl --silent --show-error --retry 3 --output "$RUNNER_TEMP/hub-tag.json" \
+              --write-out '%{http_code}' \
+              "https://hub.docker.com/v2/repositories/mrewy/$repository/tags/$version")
+            case "$status" in
+              404)
+                docker buildx imagetools create --tag "mrewy/$repository:$version" \
+                  "mrewy/$repository@$digest"
+                printf 'Tagged mrewy/%s:%s\n\n' "$repository" "$version" >> "$GITHUB_STEP_SUMMARY"
+                ;;
+              200)
+                printf 'Kept existing mrewy/%s:%s (%s)\n\n' "$repository" "$version" \
+                  "$(jq -r '.digest // "unknown digest"' "$RUNNER_TEMP/hub-tag.json")" \
+                  >> "$GITHUB_STEP_SUMMARY"
+                ;;
+              *)
+                echo "Docker Hub answered HTTP $status for mrewy/$repository:$version" >&2
+                return 1
+                ;;
+            esac
+          }
+          if [[ "$BUILD_BOT" == true ]]; then tag_version botge "$BOT_DIGEST"; fi
+          if [[ "$BUILD_QUANTUM" == true ]]; then tag_version botge-quantum "$QUANTUM_DIGEST"; fi
+          if [[ "$BUILD_CHEMISTRY" == true ]]; then tag_version botge-chemistry "$CHEMISTRY_DIGEST"; fi
