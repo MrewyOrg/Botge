@@ -34,6 +34,8 @@ runs:
       with:
         version-file: pyproject.toml
         enable-cache: true
+        # Only dev saves, so pull requests into dev share one copy instead of storing their own.
+        save-cache: ${{ github.ref == 'refs/heads/dev' }}
         cache-dependency-glob: |
           pyproject.toml
           uv.lock

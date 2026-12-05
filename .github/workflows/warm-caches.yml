@@ -1,26 +1,32 @@
 name: Warm caches
 
-# BotgeQL runs only on pull requests, and Clean closed PR caches deletes each PR's caches when it
-# closes, so its build and tool caches never outlive one PR. Every branch can restore caches from
-# the default branch, so this workflow saves them on main under the exact keys BotgeQL uses. Each
-# job mirrors its BotgeQL job's runner, cache paths and commands, and skips the build when its
-# cache already exists; the weekly run then only touches the caches so GitHub does not evict them
-# after seven idle days.
+# Pull request runs only restore caches; the setup actions save them on dev, and pull requests into
+# dev restore dev's copy. Saving from every pull request filled the 10 GB repository limit with
+# near-identical copies, so this workflow is what saves them. Each job mirrors its CI job's runner,
+# cache paths and commands, and skips the build when its cache already exists.
+#
+# dev holds what pull requests into dev use. main holds only the Rust caches of the jobs that run
+# just on release pull requests and the weekly CI run (Miri and feature combinations), because
+# those can restore from main but not from dev. The weekly run touches both sets, so GitHub does
+# not evict them after seven idle days; it runs on main and dispatches the dev run.
 
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/**/Cargo.toml'
       - 'quantum/proofs/certificate/Cargo.toml'
       - 'rust-toolchain.toml'
-      - '.github/actions/rust-setup/**'
       - 'scripts/botge_dev/rust/ffmpeg.py'
       - 'ios/Tools/Package.swift'
       - 'ios/Tools/Package.resolved'
       - 'scripts/botge_dev/ios/setup.py'
+      - 'android/gradle/**'
+      - 'android/**/*.gradle.kts'
+      - 'android/**/*.lockfile'
+      - 'android/app/src/test/resources/robolectric.properties'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
@@ -44,46 +50,73 @@ defaults:
     shell: bash
 
 jobs:
+  # Scheduled runs always start on the default branch, so the weekly run asks for dev's run too.
+  refresh-dev:
+    name: Refresh dev caches
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Run this workflow on dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run warm-caches.yml --ref dev
+
+  plan:
+    name: Select caches for this branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.plan.outputs.rust }}
+    steps:
+      - name: Select the Rust caches this branch keeps
+        id: plan
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          case "$REF" in
+            refs/heads/dev) branch=dev ;;
+            refs/heads/main) branch=main ;;
+            *)
+              printf 'Caches are kept only on dev and main, not %s.\n' "$REF" >&2
+              exit 1
+              ;;
+          esac
+          rust=$(
+            jq --compact-output --null-input --arg branch "$branch" '[
+              {branch: "dev", "cache-name": "static", "cache-paths": "target/debug",
+               components: "clippy,rustfmt", tools: ""},
+              {branch: "dev", "cache-name": "stable", "cache-paths": "target/stable",
+               components: "", tools: "ffmpeg"},
+              {branch: "dev", "cache-name": "coverage", "cache-paths": "target/llvm-cov-branch",
+               components: "llvm-tools-preview", tools: "cargo-llvm-cov ffmpeg"},
+              {branch: "dev", "cache-name": "quantum-proofs",
+               "cache-paths": "target/debug\ntarget/release", components: "clippy,rustfmt",
+               tools: ""},
+              {branch: "dev", "cache-name": "chemistry-proofs",
+               "cache-paths": "target/debug\ntarget/release", components: "clippy,rustfmt",
+               tools: ""},
+              {branch: "dev", "cache-name": "core-proofs", "cache-paths": "target/debug",
+               components: "clippy,rustfmt", tools: ""},
+              {branch: "main", "cache-name": "miri", "cache-paths": "target/miri\n~/.cache/miri",
+               components: "miri,rust-src", tools: ""},
+              {branch: "main", "cache-name": "dependencies", "cache-paths": "target/debug",
+               components: "", tools: "cargo-hack cargo-udeps"}
+            ] | map(select(.branch == $branch) | del(.branch)) | {include: .}'
+          )
+          printf 'rust=%s\n' "$rust" >> "$GITHUB_OUTPUT"
+
   rust:
     name: Rust ${{ matrix.cache-name }}
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - cache-name: static
-            cache-paths: |
-              target/debug
-              target/stable
-            components: clippy,rustfmt
-            tools: ''
-          - cache-name: coverage
-            cache-paths: target/llvm-cov-branch
-            components: llvm-tools-preview
-            tools: cargo-llvm-cov ffmpeg
-          - cache-name: miri
-            cache-paths: |
-              target/miri
-              ~/.cache/miri
-            components: miri,rust-src
-            tools: ''
-          - cache-name: dependencies
-            cache-paths: target/debug
-            components: ''
-            tools: cargo-hack cargo-udeps
-          - cache-name: quantum-proofs
-            cache-paths: |
-              target/debug
-              target/release
-            components: clippy,rustfmt
-            tools: ''
-          - cache-name: chemistry-proofs
-            cache-paths: |
-              target/debug
-              target/release
-            components: clippy,rustfmt
-            tools: ''
+      matrix: ${{ fromJSON(needs.plan.outputs.rust) }}
     env:
       CARGO_INCREMENTAL: '0'
       OPUS_BUNDLED: '1'
@@ -107,26 +140,25 @@ jobs:
           cache-paths: ${{ matrix.cache-paths }}
           components: ${{ matrix.components }}
           tools: ${{ matrix.tools }}
+          save: 'true'
 
-      # The same commands as the BotgeQL job, so the saved cache holds what that job builds.
-      - name: Build what the BotgeQL job builds
+      - name: Set up Lean
+        if: matrix.cache-name == 'core-proofs' && steps.rust.outputs.cache-hit != 'true'
+        uses: $/.github/actions/lean-setup
+
+      # The same commands as the CI job, so the saved cache holds what that job builds.
+      - name: Build what the CI job builds
         if: steps.rust.outputs.cache-hit != 'true'
         run: |
           case "$CACHE_NAME" in
-            static)
-              .venv/bin/botge-dev rust static
-              toolchain=$(sed -n "s/^rust-version = '\(.*\)'$/\1/p" Cargo.toml)
-              test -n "$toolchain"
-              rustup toolchain install "$toolchain" --no-self-update --profile minimal
-              cargo "+$toolchain" check --workspace --locked --target-dir target/stable
-              ;;
-            coverage | dependencies) .venv/bin/botge-dev rust "$CACHE_NAME" ;;
+            static | stable | coverage | dependencies) .venv/bin/botge-dev rust "$CACHE_NAME" ;;
             miri)
               cargo miri setup
               .venv/bin/botge-dev rust miri
               ;;
             quantum-proofs) .venv/bin/botge-dev proofs quantum --only rust ;;
             chemistry-proofs) .venv/bin/botge-dev proofs chemistry --only rust ;;
+            core-proofs) .venv/bin/botge-dev proofs core ;;
             *)
               printf 'Unknown cache name: %s\n' "$CACHE_NAME" >&2
               exit 1
@@ -135,6 +167,7 @@ jobs:
 
   python:
     name: Python packages
+    if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -152,6 +185,7 @@ jobs:
 
   actionlint:
     name: actionlint
+    if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -163,8 +197,40 @@ jobs:
       - name: Set up actionlint
         uses: $/.github/actions/actionlint-setup
 
+  android:
+    name: Android Gradle
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Android build
+        id: android
+        uses: $/.github/actions/android-setup
+        with:
+          robolectric: 'true'
+
+      # The checks job's command, which also builds the instrumented test APK the device job uses.
+      - name: Build what the Android jobs build
+        if: >-
+          steps.android.outputs.gradle-cache-hit != 'true' ||
+          steps.android.outputs.robolectric-cache-hit != 'true'
+        run: .venv/bin/botge-dev android ci
+
   ios-tools:
     name: iOS tools
+    if: github.ref == 'refs/heads/dev'
     runs-on: xcode-27
     timeout-minutes: 30
     steps:

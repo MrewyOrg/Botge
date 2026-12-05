@@ -1,7 +1,7 @@
 name: Set up Botge iOS tools
 description: >-
-  Selects the newest Xcode 27 installation, restores or builds pinned iOS tools, and saves the
-  cache.
+  Selects the newest Xcode 27 installation, restores or builds pinned iOS tools, and saves the cache
+  on dev.
 
 inputs:
   warm-only:
@@ -50,8 +50,9 @@ runs:
         BOTGE_IOS_USE_CACHED_TOOLS: ${{ steps.ios-tools.outputs.cache-hit }}
       run: .venv/bin/botge-dev ios setup
 
+    # Only dev saves, so pull requests into dev share one copy instead of storing their own.
     - name: Save built iOS tools before validation
-      if: steps.ios-tools.outputs.cache-hit != 'true'
+      if: steps.ios-tools.outputs.cache-hit != 'true' && github.ref == 'refs/heads/dev'
       uses: actions/cache/save@v6.1.0
       with:
         path: ios/Tools/.build
