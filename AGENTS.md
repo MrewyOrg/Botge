@@ -1,16 +1,19 @@
 # Botge guidance
 
-Stack: Rust Discord bot, TypeScript/Go Activity, SwiftUI iOS app. Find code via the
-[source map](#source-map), read [architecture](docs/src/content/docs/development/index.md) for
-cross-crate changes, and keep user/hosting guides in
-[docs/src/content/docs/](docs/src/content/docs/) ([live site](https://mrewyorg.github.io/Botge/)).
+Stack: Rust Discord bot, TypeScript/Go Activity, SwiftUI iOS/macOS app, Kotlin/Compose Android app.
+Find code via the [source map](#source-map), read
+[architecture](docs/src/content/docs/development/index.md) for cross-crate changes, and keep
+user/hosting guides in [docs/src/content/docs/](docs/src/content/docs/)
+([live site](https://mrewyorg.github.io/Botge/)).
 
 Formatters, linters, and compilers enforce style, docs, and safety across languages (rustfmt/Clippy,
-Prettier/ESLint, SwiftFormat/SwiftLint, Ruff/Pyright). Fix findings rather than silencing them;
-justified exceptions require a reasoned `#[expect]` or commented `swiftlint:disable:next` recorded
-in [.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
+Prettier/ESLint, SwiftFormat/SwiftLint, ktlint/detekt/Android Lint, Ruff/Pyright). Fix findings
+rather than silencing them; justified exceptions require a reasoned `#[expect]`, commented
+`swiftlint:disable:next` or commented detekt/Lint setting recorded in
+[.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
-[activity/server/AGENTS.md](activity/server/AGENTS.md), and [quantum/AGENTS.md](quantum/AGENTS.md).
+[android/AGENTS.md](android/AGENTS.md), [activity/server/AGENTS.md](activity/server/AGENTS.md), and
+[quantum/AGENTS.md](quantum/AGENTS.md).
 
 ## Boundaries
 
@@ -53,13 +56,13 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
 
 - Branch flow: work on `<type>/<topic>` (agents: `claude/<topic>`) from `dev`, open a PR into `dev`,
   merge after the required `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot
-  targets `dev`. Agents never push to `dev` or `main` directly.
+  targets `dev`. Nobody pushes to `dev` or `main` directly; rulesets have no bypass actors.
 - Commitlint: before opening/updating a PR, validate title
   (`printf '%s\n' "$PR_TITLE" | npx --no-install commitlint`) and commits
   (`npx --no-install commitlint --from="$BASE_SHA" --to=HEAD --verbose`) against the current
   target-branch SHA.
-- PR labels: add area (`rust`, `swift`, `go`, `docker`, `github_actions`, `documentation`; plus
-  `qsharp`, `lean`, `math` for quantum work) and kind (`enhancement`, `bug`); labels trigger no
+- PR labels: add area (`rust`, `swift`, `kotlin`, `go`, `docker`, `github_actions`, `documentation`;
+  plus `qsharp`, `lean`, `math` for quantum work) and kind (`enhancement`, `bug`); labels trigger no
   workflow.
 - Issues: set issue type (`Task`, `Bug`, or `Feature`), labels, org fields `Priority`/`Effort` via
   `repos/MrewyOrg/Botge/issues/<number>/issue-field-values` (option names), and add to MrewyOrg
@@ -85,8 +88,10 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
   systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, and native
   backup/restore/self-update ([guide](docs/src/content/docs/hosting/botge-control.md)).
 - Rust rules for all crates above: [crates/AGENTS.md](crates/AGENTS.md).
-- `ios/`: SwiftUI app ([guide](ios/README.md), [rules](ios/AGENTS.md)); `BotgeKit` calls bearer-only
-  `/app/v1` routes enabled by `BOTGE_APP_API=true`.
+- `ios/`: SwiftUI iPhone and Mac app ([guide](ios/README.md), [rules](ios/AGENTS.md)); `BotgeKit`
+  calls bearer-only `/app/v1` routes enabled by `BOTGE_APP_API=true`.
+- `android/`: Kotlin/Compose app ([guide](android/README.md), [rules](android/AGENTS.md)); `core`
+  calls the same bearer-only `/app/v1` routes as the iOS app.
 - `activity/`: browser UI ([guide](activity/README.md)); root Vitest runs Activity and tooling
   tests. `activity/server/`: signed Go Activity origin ([rules](activity/server/AGENTS.md)).
 - `quantum/` & `quantum/proofs/`: Q# circuit, CPU-only FastAPI sidecar, Lean

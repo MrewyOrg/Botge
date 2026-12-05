@@ -2,7 +2,9 @@
 
 import cyclopts
 
-app = cyclopts.App(name='ios', help='iOS Xcode, SwiftLint, SwiftFormat, and coverage checks.')
+app = cyclopts.App(
+    name='ios', help='iOS and macOS Xcode, SwiftLint, SwiftFormat, and coverage checks.'
+)
 app.command(
     'botge_dev.ios.checks:static_command',
     name='static',
@@ -52,6 +54,21 @@ app.command(
     'botge_dev.ios.checks:run_command',
     name='run',
     help='Build, install, and launch the iOS app on the simulator.',
+)
+app.command(
+    'botge_dev.ios.mac:mac_build_command',
+    name='mac-build',
+    help='Build the macOS app and its test bundles.',
+)
+app.command(
+    'botge_dev.ios.mac:mac_test_command',
+    name='mac-test',
+    help='Run the macOS tests, signed with the development team so Keychain calls work.',
+)
+app.command(
+    'botge_dev.ios.mac:mac_run_command',
+    name='mac-run',
+    help='Build and open the macOS app.',
 )
 app.command(
     'botge_dev.ios.setup:setup_command',

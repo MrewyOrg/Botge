@@ -2,7 +2,7 @@ public import Foundation
 
 /// One block of a bundled Markdown document, rendered natively instead of in a web view.
 ///
-/// Only the block structure used by `docs/TERMS.md` and `docs/PRIVACY.md` is recognized:
+/// Only the block structure used by `docs/APP_TERMS.md` and `docs/APP_PRIVACY.md` is recognized:
 /// ATX headings, `-` and `*` bullets, and paragraphs joined from wrapped lines. Inline syntax is
 /// left for `AttributedString(markdown:)`.
 public struct MarkdownBlock: Equatable, Identifiable, Sendable {

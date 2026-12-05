@@ -9,7 +9,23 @@ const docsDir = resolve(scriptDir, '..');
 
 const PAIRS: readonly LegalPair[] = [
   { label: 'Terms', rawPath: 'TERMS.md', sitePath: 'src/content/docs/legal/terms.md' },
-  { label: 'Privacy', rawPath: 'PRIVACY.md', sitePath: 'src/content/docs/legal/privacy.md' }
+  { label: 'Privacy', rawPath: 'PRIVACY.md', sitePath: 'src/content/docs/legal/privacy.md' },
+  { label: 'App terms', rawPath: 'APP_TERMS.md', sitePath: 'src/content/docs/legal/app-terms.md' },
+  {
+    label: 'App privacy',
+    rawPath: 'APP_PRIVACY.md',
+    sitePath: 'src/content/docs/legal/app-privacy.md'
+  },
+  {
+    label: 'Android app terms',
+    rawPath: 'ANDROID_TERMS.md',
+    sitePath: 'src/content/docs/legal/android-terms.md'
+  },
+  {
+    label: 'Android app privacy',
+    rawPath: 'ANDROID_PRIVACY.md',
+    sitePath: 'src/content/docs/legal/android-privacy.md'
+  }
 ];
 
 function normalizeShared(content: string): string {

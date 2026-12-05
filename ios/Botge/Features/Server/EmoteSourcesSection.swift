@@ -20,7 +20,7 @@ struct EmoteSourcesSection: View {
           .foregroundStyle(.red)
       }
     }
-    .textInputAutocapitalization(.never)
+    .textCapitalization(.never)
     .autocorrectionDisabled()
   }
 
@@ -49,6 +49,7 @@ struct EmoteSourcesSection: View {
       TextField(text: text, prompt: Text(prompt)) {
         Text(title)
       }
+      .labelsHidden()
       .multilineTextAlignment(.trailing)
     } label: {
       Text(title)

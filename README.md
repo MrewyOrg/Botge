@@ -3,7 +3,7 @@
   Botge
 </h1>
 
-<p align="center">7TV emotes for Discord, in chat, in an Activity and on iPhone.</p>
+<p align="center">7TV emotes for Discord: chat, an Activity, and iPhone, Mac and Android apps.</p>
 
 <p align="center">
   <a
@@ -64,6 +64,12 @@
       alt="Swift"
   /></a>
   <a
+    href="android/"
+    ><img
+      src="https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&amp;logoColor=white"
+      alt="Kotlin"
+  /></a>
+  <a
     href="quantum/"
     ><img
       src="https://img.shields.io/badge/Q%23-5C2D91"
@@ -72,21 +78,23 @@
 </p>
 
 Botge brings 7TV emotes to Discord: send and stack them in chat, browse and compose them in a
-Discord Activity, play a guessing game, and manage each server's catalog from the web or an iPhone.
+Discord Activity, play a guessing game, and manage each server's catalog from the web or the iPhone,
+Mac and Android apps.
 
 ## Features
 
-| Feature                          | What it does                                               |
-| -------------------------------- | ---------------------------------------------------------- |
-| :speech_balloon: **Chat emotes** | Stack emotes and images with `/emote-compose` or `+emote`  |
-| :art: **Discord Activity**       | Browse, compose and manage emotes, with catalog history    |
-| :dart: **Guess**                 | Multiplayer emote guessing in the Activity and the iOS app |
-| :iphone: **iOS app**             | Native SwiftUI app with a Lock Screen Live Activity        |
-| :atom_symbol: **Quantum emotes** | `/quantum-emote` draws a pair from a simulated Q# circuit  |
-| :test_tube: **Chemistry emotes** | `/react-emote` reacts two emotes in an RDKit sidecar       |
-| :wrench: **Server tools**        | Voice status, `/emote-shortcuts` and `/clear-messages`     |
-| :memo: **Personal quotes**       | Save message text and post it later with `/quote`          |
-| :package: **Saved emote stacks** | Save and repost 7TV compositions with `/emote-stack`       |
+| Feature                          | What it does                                              |
+| -------------------------------- | --------------------------------------------------------- |
+| :speech_balloon: **Chat emotes** | Stack emotes and images with `/emote-compose` or `+emote` |
+| :art: **Discord Activity**       | Browse, compose and manage emotes, with catalog history   |
+| :dart: **Guess**                 | Multiplayer emote guessing in the Activity and the apps   |
+| :iphone: **iPhone & Mac app**    | Native SwiftUI app; Lock Screen Live Activity on iPhone   |
+| :robot: **Android app**          | Native Compose app with a Guess match notification        |
+| :atom_symbol: **Quantum emotes** | `/quantum-emote` draws a pair from a simulated Q# circuit |
+| :test_tube: **Chemistry emotes** | `/react-emote` reacts two emotes in an RDKit sidecar      |
+| :wrench: **Server tools**        | Voice status, `/emote-shortcuts` and `/clear-messages`    |
+| :memo: **Personal quotes**       | Save message text and post it later with `/quote`         |
+| :package: **Saved emote stacks** | Save and repost 7TV compositions with `/emote-stack`      |
 
 ## Documentation
 
@@ -94,7 +102,7 @@ The [Botge documentation site](https://mrewyorg.github.io/Botge/) is the single 
 user, hosting, development, and API docs:
 
 - [Getting Started](https://mrewyorg.github.io/Botge/getting-started/) — quick local Compose setup
-- [User Guide](https://mrewyorg.github.io/Botge/user-guide/) — chat commands, Activity, Guess, iOS
+- [User Guide](https://mrewyorg.github.io/Botge/user-guide/) — chat commands, Activity, Guess, apps
 - [Self-Hosting & Ops](https://mrewyorg.github.io/Botge/hosting/) — `.env`, `botge-control`,
   production contracts, backups, and resource limits
 - [Architecture & Development](https://mrewyorg.github.io/Botge/development/) — crate boundaries,
@@ -103,20 +111,25 @@ user, hosting, development, and API docs:
 - [API Reference](https://mrewyorg.github.io/Botge/api/) — generated Rust (`cargo doc`) and Activity
   (`TypeDoc`) docs
 - [Terms of Service](https://mrewyorg.github.io/Botge/legal/terms/) &
-  [Privacy Policy](https://mrewyorg.github.io/Botge/legal/privacy/)
+  [Privacy Policy](https://mrewyorg.github.io/Botge/legal/privacy/), plus the apps'
+  [App Terms](https://mrewyorg.github.io/Botge/legal/app-terms/) &
+  [App Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/) (Android:
+  [Terms](https://mrewyorg.github.io/Botge/legal/android-terms/),
+  [Privacy](https://mrewyorg.github.io/Botge/legal/android-privacy/))
 
 ## Repository
 
-| Path                       | What it holds                                            |
-| -------------------------- | -------------------------------------------------------- |
-| [`crates/`](crates/)       | Rust bot: commands, voice, storage and the Activity API  |
-| [`activity/`](activity/)   | TypeScript Discord Activity and its signed Go origin     |
-| [`ios/`](ios/)             | SwiftUI iOS app, `BotgeKit` and the Live Activity widget |
-| [`quantum/`](quantum/)     | Q# circuit, FastAPI sidecar, specification and proofs    |
-| [`chemistry/`](chemistry/) | RDKit sidecar, 2D diagrams, spec and proofs              |
-| [`docs/`](docs/)           | Starlight documentation site and legal source files      |
-| [`scripts/`](scripts/)     | Python and shell helpers (`botge-dev`)                   |
-| [`tests/`](tests/)         | Cross-language tests and coverage gates                  |
+| Path                       | What it holds                                           |
+| -------------------------- | ------------------------------------------------------- |
+| [`crates/`](crates/)       | Rust bot: commands, voice, storage and the Activity API |
+| [`activity/`](activity/)   | TypeScript Discord Activity and its signed Go origin    |
+| [`ios/`](ios/)             | SwiftUI iPhone and Mac app, `BotgeKit`, Live Activity   |
+| [`android/`](android/)     | Kotlin and Jetpack Compose Android app                  |
+| [`quantum/`](quantum/)     | Q# circuit, FastAPI sidecar, specification and proofs   |
+| [`chemistry/`](chemistry/) | RDKit sidecar, 2D diagrams, spec and proofs             |
+| [`docs/`](docs/)           | Starlight documentation site and legal source files     |
+| [`scripts/`](scripts/)     | Python and shell helpers (`botge-dev`)                  |
+| [`tests/`](tests/)         | Cross-language tests and coverage gates                 |
 
 ## Contributing
 

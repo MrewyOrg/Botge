@@ -1,8 +1,8 @@
 # check=error=true
 
-FROM dhi.io/uv:0.13.9@sha256:d382f4728500d5ca0cd49656b0bc55de4198dec48ab9aca09b33b56b431341b5 AS uv-tool
+FROM dhi.io/uv:0.13.12@sha256:b8aabb7e47fff089e3089e93af98397db6f159228ffeda7a6e2f6973619356ae AS uv-tool
 
-FROM dhi.io/python:3.15.2-debian13-dev@sha256:10500dc8fcfd14a748f6422d0ac9e705a6fba13e80edecf921c200c89a667768 AS builder
+FROM dhi.io/python:3.15.2-debian13-dev@sha256:f1e7def2527bba3205749c11b13b401c5ec2e0bd3ef91f71be380c0e64a95ae0 AS builder
 USER 0:0
 WORKDIR /app
 COPY --from=uv-tool /usr/local/bin/uv /usr/local/bin/uv
@@ -11,7 +11,7 @@ RUN test "$(python3 --version)" = "Python $(cat .python-version)" \
   && UV_PROJECT_ENVIRONMENT=/app/.venv UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy \
     uv sync --locked --no-dev --no-install-project --no-python-downloads --extra quantum
 
-FROM dhi.io/python:3.15.2-debian13@sha256:a85031f7d1403e0d66b427651a528d2d338438cd9c5017b17481df50978eda53 AS quantum
+FROM dhi.io/python:3.15.2-debian13@sha256:e8b42dfa624fca10140536ae2244c711c772f8fd03ee2f860bfb482299a05f1d AS quantum
 WORKDIR /app
 LABEL org.opencontainers.image.authors="Mrewy" \
   org.opencontainers.image.description="CPU-only Q# entanglement sidecar for Botge." \

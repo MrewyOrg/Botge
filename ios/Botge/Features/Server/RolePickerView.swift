@@ -13,31 +13,7 @@ struct RolePickerView: View {
     List {
       Section {
         ForEach(roles) { role in
-          Button {
-            model.toggle(role)
-          } label: {
-            HStack {
-              Text(role.name)
-                .foregroundStyle(.primary)
-              Spacer()
-              if model.policyDraft.allowedRoleIDs.contains(role.id) {
-                Image(systemName: "checkmark")
-                  .foregroundStyle(.tint)
-                  .fontWeight(.semibold)
-                  .accessibilityHidden(true)
-              }
-            }
-            .contentShape(.rect)
-          }
-          // At the limit, unchosen roles are dimmed until one is removed.
-          .disabled(
-            !model.policyDraft.allowedRoleIDs.contains(role.id)
-              && model.policyDraft.allowedRoleIDs.count >= EmotePolicy.maxRoles
-          )
-          .accessibilityAddTraits(
-            model.policyDraft.allowedRoleIDs.contains(role.id) ? .isSelected : []
-          )
-          .accessibilityIdentifier("role.\(role.id)")
+          row(for: role)
         }
       } footer: {
         Text("Choose up to \(EmotePolicy.maxRoles) roles. Save on the Server tab to apply.")
@@ -53,6 +29,41 @@ struct RolePickerView: View {
       }
     }
     .navigationTitle("Manager Roles")
+    #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
+    #endif
+  }
+
+  /// A role that toggles when clicked, with a checkmark while chosen.
+  ///
+  /// - Parameter role: The role.
+  /// - Returns: The row.
+  private func row(for role: GuildRole) -> some View {
+    Button {
+      model.toggle(role)
+    } label: {
+      HStack {
+        Text(role.name)
+          .foregroundStyle(.primary)
+        Spacer()
+        if model.policyDraft.allowedRoleIDs.contains(role.id) {
+          Image(systemName: "checkmark")
+            .foregroundStyle(.tint)
+            .fontWeight(.semibold)
+            .accessibilityHidden(true)
+        }
+      }
+      .contentShape(.rect)
+    }
+    .listRowButtons()
+    // At the limit, unchosen roles are dimmed until one is removed.
+    .disabled(
+      !model.policyDraft.allowedRoleIDs.contains(role.id)
+        && model.policyDraft.allowedRoleIDs.count >= EmotePolicy.maxRoles
+    )
+    .accessibilityAddTraits(
+      model.policyDraft.allowedRoleIDs.contains(role.id) ? .isSelected : []
+    )
+    .accessibilityIdentifier("role.\(role.id)")
   }
 }

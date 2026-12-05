@@ -14,6 +14,7 @@ struct EmotesSourcePicker: View {
       }
     }
     .pickerStyle(.segmented)
+    .labelsHidden()
     .padding(.horizontal)
     .padding(.vertical, Metrics.tightSpacing)
     .onChange(of: model.source) {

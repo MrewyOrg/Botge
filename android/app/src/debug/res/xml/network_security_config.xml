@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds may reach a Botge server on this computer or the local network over HTTP.
+     Domain rules cannot name private IP ranges, so the base configuration allows it, and
+     AppConfiguration accepts plain HTTP only for local hosts. Release builds never allow it. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

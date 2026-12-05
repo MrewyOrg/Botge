@@ -19,7 +19,7 @@ struct ServerScope<Content: View>: View {
       if let guild = model.guilds.first(where: { $0.id == selectedGuildID }) {
         content(guild)
           .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .barTrailing) {
               ServerSwitcher(selection: guild)
             }
           }

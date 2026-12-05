@@ -39,12 +39,16 @@ struct SecuritySection: View {
       if let failure {
         Text(failure)
       } else {
+        #if os(macOS)
+        Text("Ask for \(owner.lockTitle) or your password when opening Botge.")
+        #else
         Text(
           """
           Ask for \(owner.lockTitle) or your passcode when opening Botge. While it is on, the \
           Guess Live Activity hides your server and score.
           """
         )
+        #endif
       }
     }
   }
@@ -69,7 +73,11 @@ struct SecuritySection: View {
     isAuthenticating = true
     defer { isAuthenticating = false }
     guard owner.isAvailable() else {
+      #if os(macOS)
+      failure = String(localized: "Set a login password in System Settings to use App Lock.")
+      #else
       failure = String(localized: "Set a passcode in the Settings app to use App Lock.")
+      #endif
       return
     }
 

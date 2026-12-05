@@ -1,7 +1,11 @@
 #if DEBUG
 import BotgeKit
 import Foundation
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 /// Answers UI-test requests from fixtures, so UI tests never reach the network.
 ///
@@ -18,6 +22,10 @@ struct FixtureTransport: HTTPTransport {
   private static let channels = #"[{"id":"200000000000000001","name":"Lounge"}]"#
   /// Roles for the manager picker.
   private static let roles = #"[{"id":"300000000000000001","name":"Moderators"}]"#
+
+  /// Discord's token response for the UI-test login.
+  private static let tokens = #"{"access_token":"fixture","token_type":"Bearer","#
+    + #""expires_in":604800,"refresh_token":"fixture","scope":"identify"}"#
 
   /// Fixture bodies by app API route.
   private static let bodies: [String: String] = [
@@ -113,11 +121,7 @@ struct FixtureTransport: HTTPTransport {
   /// - Throws: `URLError(.cannotDecodeContentData)` when the image cannot be drawn.
   private static func roundImage(for url: URL) throws -> (Data, URLResponse) {
     let size = CGSize(width: imageSide, height: imageSide)
-    let symbol = UIImage(systemName: "cat.fill")?.withTintColor(.systemOrange)
-    let data = UIGraphicsImageRenderer(size: size).pngData { _ in
-      symbol?.draw(in: CGRect(origin: .zero, size: size))
-    }
-    guard let response = HTTPURLResponse(
+    guard let data = catPNG(size: size), let response = HTTPURLResponse(
       url: url,
       statusCode: okStatus,
       httpVersion: nil,
@@ -127,6 +131,30 @@ struct FixtureTransport: HTTPTransport {
     }
 
     return (data, response)
+  }
+
+  /// A cat symbol drawn in orange as a PNG.
+  ///
+  /// - Parameter size: The image size in points.
+  /// - Returns: The PNG, or `nil` when it cannot be drawn.
+  private static func catPNG(size: CGSize) -> Data? {
+    #if canImport(UIKit)
+    let symbol = UIImage(systemName: "cat.fill")?.withTintColor(.systemOrange)
+    return UIGraphicsImageRenderer(size: size).pngData { _ in
+      symbol?.draw(in: CGRect(origin: .zero, size: size))
+    }
+    #else
+    let orange = NSImage.SymbolConfiguration(paletteColors: [.systemOrange])
+    let symbol = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: nil)?
+      .withSymbolConfiguration(orange)
+    let image = NSImage(size: size, flipped: false) { rect in
+      symbol?.draw(in: rect)
+      return true
+    }
+    return image.tiffRepresentation
+      .flatMap(NSBitmapImageRep.init(data:))?
+      .representation(using: .png, properties: [:])
+    #endif
   }
 
   /// The app API route of `url`, such as `settings/emotes/read`.
@@ -167,6 +195,11 @@ struct FixtureTransport: HTTPTransport {
 
     case "settings/voice":
       return field("voice").map { #"{"voice":\#($0),"channels":\#(channels)}"# }
+
+    case "/api/v10/oauth2/token":
+      // Only the UI-test login's code is accepted, so other logins still fail offline.
+      let form = request.httpBody.flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
+      return form.contains("code=\(UITestSupport.loginCode)&") ? tokens : nil
 
     default:
       return bodies[route]

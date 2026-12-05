@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android Lint runs every check (`checkAllWarnings`) with warnings as errors. Each issue below is
+     a recorded deviation; .agents/references/kotlin/README.md explains them. -->
+<lint>
+    <!-- Queries Maven Central on every run, so results change without code changes. Dependabot
+         proposes updates instead. -->
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <!-- Only affects Android 4.3 and older; the app requires Android 9. -->
+    <issue id="TrulyRandom" severity="ignore" />
+</lint>

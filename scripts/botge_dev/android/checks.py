@@ -1,0 +1,102 @@
+"""Android checks run through the Gradle wrapper in `android/`."""
+
+from pathlib import Path
+from typing import Annotated
+
+import cyclopts
+
+from botge_dev.core.console import fail
+from botge_dev.core.paths import repo_root
+from botge_dev.core.process import run
+
+STATIC_TASKS = ('spotlessCheck', 'detekt', ':core:lint', ':app:lintDebug')
+"""Formatting, detekt and Android Lint for every module, with warnings as errors."""
+
+TEST_TASKS = (
+    ':core:test',
+    ':app:testDebugUnitTest',
+    ':app:verifyRoborazziDebug',
+    ':core:koverVerify',
+    ':app:koverVerifyDebug',
+)
+"""JVM and Robolectric tests, screenshot comparison, and the 90% coverage gates."""
+
+BUILD_TASKS = (':app:assembleRelease', ':app:assembleDebugAndroidTest')
+"""The shrunk release build and the instrumented test APK the emulator job installs."""
+
+DEVICE_TASKS = (':app:connectedDebugAndroidTest',)
+"""Instrumented tests on the connected device or emulator, including Advanced Protection."""
+
+REQUIRE_ADVANCED_PROTECTION = (
+    '-Pandroid.testInstrumentationRunnerArguments.requireAdvancedProtection=true'
+)
+"""Makes the Advanced Protection test fail instead of skipping when the mode cannot turn on."""
+
+CI_ENVIRONMENT = (
+    '-Pbotge.apiBaseUrl=https://botge.invalid/app/v1',
+    '-Pbotge.discordApplicationId=123456789012345678',
+)
+"""Placeholder deployment values, so CI builds show the login screen without real secrets."""
+
+
+def android_dir(root: Path) -> Path:
+    """Return the Gradle project directory, failing when the wrapper is missing."""
+    directory = root / 'android'
+    if not (directory / 'gradlew').is_file():
+        fail(f'Missing {directory / "gradlew"}.')
+    return directory
+
+
+def gradle(*tasks: str, root: Path | None = None) -> None:
+    """Run Gradle wrapper tasks in `android/` and exit with Gradle's status on failure."""
+    directory = android_dir(root or repo_root())
+    run((str(directory / 'gradlew'), '--console=plain', *tasks), cwd=directory)
+
+
+def static_command() -> None:
+    """Run ktlint, detekt, and Android Lint with warnings as errors."""
+    gradle(*STATIC_TASKS)
+
+
+def format_command() -> None:
+    """Rewrite Kotlin files with ktlint through Spotless."""
+    gradle('spotlessApply')
+
+
+def test_command() -> None:
+    """Run unit, Robolectric, and screenshot tests and enforce 90% coverage."""
+    gradle(*TEST_TASKS)
+
+
+def ci_command() -> None:
+    """Run static checks, tests, coverage, and the release and test APK builds."""
+    gradle(*CI_ENVIRONMENT, *STATIC_TASKS, *TEST_TASKS, *BUILD_TASKS)
+
+
+def device_command(
+    *,
+    require_advanced_protection: Annotated[
+        bool,
+        cyclopts.Parameter(
+            help='Fail instead of skipping when Advanced Protection cannot turn on.'
+        ),
+    ] = False,
+) -> None:
+    """Run instrumented tests, including Advanced Protection, on a connected emulator."""
+    required = (REQUIRE_ADVANCED_PROTECTION,) if require_advanced_protection else ()
+    gradle(*CI_ENVIRONMENT, *required, *DEVICE_TASKS)
+
+
+def screenshots_command(
+    *,
+    record: Annotated[
+        bool, cyclopts.Parameter(help='Re-record golden images instead of comparing.')
+    ] = False,
+) -> None:
+    """Compare screenshots with reviewed goldens, or re-record them with --record."""
+    gradle(':app:recordRoborazziDebug' if record else ':app:verifyRoborazziDebug')
+
+
+def lock_command() -> None:
+    """Refresh the Gradle dependency lockfiles."""
+    gradle('--write-locks', *CI_ENVIRONMENT, *STATIC_TASKS, *TEST_TASKS, *BUILD_TASKS)

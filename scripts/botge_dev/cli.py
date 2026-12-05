@@ -23,6 +23,11 @@ app.command(
     help='iOS Xcode, SwiftLint, SwiftFormat, and coverage checks.',
 )
 app.command(
+    'botge_dev.android.app:app',
+    name='android',
+    help='Android Gradle lint, tests, coverage, screenshots, and emulator checks.',
+)
+app.command(
     'botge_dev.activity.app:app',
     name='activity',
     help='Go Activity origin staging and server checks.',

@@ -136,7 +136,7 @@ pub enum Command {
   Restore(RestoreArgs),
   /// Import a legacy data directory into `botge-data` (root only).
   ImportData(ImportDataArgs),
-  /// Update `botge-control` from GitHub Releases with SHA-256 and attestation checks (root only).
+  /// Update `botge-control` from GitHub Packages (GHCR) with SHA-256 and attestation checks (root only).
   SelfUpdate(SelfUpdateArgs),
   /// Re-render and reload systemd units for all configured instances (root only).
   RefreshUnits,

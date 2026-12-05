@@ -249,7 +249,7 @@ jobs:
 
       - name: Set up Node for the Activity build
         if: matrix.id == 'activity-amd64'
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -468,6 +468,8 @@ jobs:
         with:
           cache-name: release-control-amd64-musl
           cache-paths: target/x86_64-unknown-linux-musl/release
+          # Only release pull requests build this; theirs is removed when the PR closes.
+          save: 'true'
 
       - name: Build botge-control release binary (amd64)
         id: build
@@ -514,6 +516,8 @@ jobs:
         with:
           cache-name: release-control-arm64-musl
           cache-paths: target/aarch64-unknown-linux-musl/release
+          # Only release pull requests build this; theirs is removed when the PR closes.
+          save: 'true'
 
       - name: Build botge-control release binary (arm64)
         id: build

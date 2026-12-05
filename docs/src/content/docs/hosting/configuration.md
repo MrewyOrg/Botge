@@ -26,14 +26,14 @@ Never publish port `3081` publicly.
 - `BOTGE_ENABLE_PREFIX_COMPOSE=true`: Enables the `+emote` chat shortcut. Requires the **Message
   Content Intent** in the Discord Developer Portal.
 
-### Activity & iOS app
+### Activity & apps
 
 | Variable                         | Default     | Description                                |
 | -------------------------------- | ----------- | ------------------------------------------ |
 | `DISCORD_ACTIVITY_CLIENT_SECRET` | —           | OAuth client secret (enables API with key) |
 | `DISCORD_ACTIVITY_PUBLIC_KEY`    | —           | Discord application Ed25519 public key     |
 | `ACTIVITY_BIND_HOST`             | `127.0.0.1` | Activity API bind host on port `3080`      |
-| `BOTGE_APP_API`                  | `false`     | Enable `/app/v1` bearer routes for iOS     |
+| `BOTGE_APP_API`                  | `false`     | Enable `/app/v1` bearer routes for apps    |
 
 Use `ACTIVITY_BIND_HOST=0.0.0.0` inside Docker when using `compose.activity.yaml`.
 `BOTGE_APP_API=true` only takes effect when the Activity API is enabled (`APP_ID`,

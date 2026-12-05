@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Last reviewed: 2026-11-19.
+Last reviewed: 2026-12-04.
 
 Botge is self-hosted software. The **operator** runs an instance and must review these use and
 integration requirements. These terms do not certify legal clearance for features, images, or
@@ -87,16 +87,13 @@ in the current Discord conversation. The user-content terms above apply when you
 quoted text. See the [privacy notice](/Botge/legal/privacy/#data-received-and-stored) for storage
 and deletion details.
 
-## iOS app
+## Botge app
 
-The iOS app is part of the same MIT-licensed software and connects to one operator's deployment,
-chosen when the app is built. Using it is subject to the same Discord terms, acceptable use and
-operator terms as the Activity. Builds signed with a free Apple ID run only on the signer's devices
-and expire after seven days; distributing the app through Apple's stores requires the operator to
-accept Apple's own developer and store terms. The operator answers for the app they build and
-distribute, including its privacy notice. App players share Guess room codes themselves; anyone in
-the server who has a code can join that room, so players should share codes only with people they
-want to play with.
+The Botge apps for iPhone, Mac and Android connect to one operator's deployment, chosen when the app
+is built. They have their own
+[app Terms of Service](https://mrewyorg.github.io/Botge/legal/app-terms/) and
+[Android app Terms of Service](https://mrewyorg.github.io/Botge/legal/android-terms/), which apply
+alongside these terms. The operator answers for the app they build and distribute.
 
 ## Operator responsibilities and service terms
 

@@ -39,3 +39,26 @@ jobs:
 
       - name: Analyze, test and enforce coverage from one instrumented build
         run: .venv/bin/botge-dev ios ci
+
+  # The macOS app shares the SwiftUI sources; runners have no development team, so this job builds
+  # the app and its tests unsigned. Signed macOS tests run locally with `botge-dev ios mac-test`.
+  macos:
+    name: macOS build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up iOS tools
+        uses: $/.github/actions/ios-setup
+
+      - name: Build the macOS app and tests
+        run: .venv/bin/botge-dev ios mac-build --unsigned

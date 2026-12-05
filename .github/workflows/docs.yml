@@ -64,7 +64,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -74,6 +74,8 @@ jobs:
         with:
           cache-name: docs-rustdoc
           cache-paths: target/debug
+          # Only main pushes save; pull requests restore main's copy, as every branch can.
+          save: ${{ github.event_name == 'push' && 'true' || 'auto' }}
 
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
@@ -101,7 +103,7 @@ jobs:
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name ==
           'workflow_dispatch'
-        uses: actions/upload-pages-artifact@v4.0.0
+        uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: docs/dist
 
@@ -121,4 +123,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4.0.5
+        uses: actions/deploy-pages@v5.0.1

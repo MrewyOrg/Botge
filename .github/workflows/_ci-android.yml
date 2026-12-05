@@ -1,0 +1,169 @@
+name: CI / Android
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # One-shot CI builds gain nothing from a warm daemon.
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  checks:
+    name: Android lint, tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Android build
+        uses: $/.github/actions/android-setup
+        with:
+          robolectric: 'true'
+
+      - name: Lint, test, enforce coverage and build release
+        run: .venv/bin/botge-dev android ci
+
+      - name: Upload screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-screenshot-diffs
+          path: android/app/build/outputs/roborazzi
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload test, coverage and lint reports
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-check-reports
+          path: |
+            android/*/build/reports
+            android/*/build/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Hardware acceleration needs KVM, which standard Ubuntu runners expose to the runner user once
+  # a udev rule grants access.
+  device:
+    name: Android emulator tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SYSTEM_IMAGE: system-images;android-37.0;google_apis;x86_64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Android build
+        uses: $/.github/actions/android-setup
+
+      - name: Enable KVM
+        run: |
+          printf '%s\n' 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the Android 17 emulator
+        timeout-minutes: 15
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          avdmanager="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          # One AVD directory for avdmanager and the emulator, which otherwise look in different places.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          # Accept the system image's licenses up front; an unanswered prompt would wait forever.
+          # `yes` ends with SIGPIPE once sdkmanager stops reading, which is expected.
+          { yes || true; } | "$sdkmanager" --licenses > /dev/null
+          log="$RUNNER_TEMP/sdkmanager.log"
+          if ! "$sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" < /dev/null \
+            > "$log" 2>&1; then
+            printf 'sdkmanager could not install the emulator and system image.\n' >&2
+            cat "$log" >&2
+            exit 1
+          fi
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -x "$adb"
+          test -d "$ANDROID_HOME/system-images/android-37.0/google_apis/x86_64"
+          printf 'no\n' | "$avdmanager" create avd --force --name botge --package "$SYSTEM_IMAGE" \
+            --device pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd botge -no-window -no-audio \
+            -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          for _ in $(seq 1 120); do
+            # Fail at once when the emulator exits instead of waiting out the boot timeout.
+            if ! kill -0 "$emulator_pid" 2> /dev/null; then
+              printf 'The emulator exited before it finished booting.\n' >&2
+              cat "$RUNNER_TEMP/emulator.log" >&2
+              exit 1
+            fi
+            if [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2> /dev/null |
+              tr -d '\r')" = 1 ]; then
+              "$adb" shell settings put global window_animation_scale 0
+              "$adb" shell settings put global transition_animation_scale 0
+              "$adb" shell settings put global animator_duration_scale 0
+              exit 0
+            fi
+            sleep 5
+          done
+          printf 'The emulator did not finish booting.\n' >&2
+          cat "$RUNNER_TEMP/emulator.log" >&2
+          exit 1
+
+      - name: Run instrumented tests, including Advanced Protection
+        timeout-minutes: 20
+        run: .venv/bin/botge-dev android device --require-advanced-protection
+
+      # A skipped test also passes, so confirm from the device log that the mode was really on.
+      - name: Confirm the Advanced Protection test ran
+        run: |
+          log=$("$ANDROID_HOME/platform-tools/adb" logcat -d -s BotgeDeviceTest:I)
+          printf '%s\n' "$log"
+          if ! grep -q 'Advanced Protection test ran with the mode on' <<< "$log"; then
+            printf 'The Advanced Protection test did not run with the mode on.\n' >&2
+            exit 1
+          fi
+
+      - name: Save the device log
+        if: failure()
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" logcat -d > "$RUNNER_TEMP/logcat.txt" 2>&1 ||
+            printf 'adb logcat failed; the emulator may not be running.\n' >&2
+
+      - name: Upload instrumented test reports and device logs
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-device-reports
+          path: |
+            android/app/build/reports/androidTests
+            android/app/build/outputs/androidTest-results
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/logcat.txt
+            ${{ runner.temp }}/sdkmanager.log
+          if-no-files-found: ignore
+          retention-days: 7

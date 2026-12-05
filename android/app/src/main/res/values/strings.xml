@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Botge</string>
+
+    <!-- Login -->
+    <string name="login_tagline">Browse, manage and play with your server’s emotes.</string>
+    <string name="login_continue">Continue with Discord</string>
+    <string name="try_again">Try again</string>
+    <string name="login_privacy">Botge only asks Discord for your username and avatar.</string>
+    <string name="login_signing_in">Signing in…</string>
+    <string name="login_advanced_protection">Advanced Protection is on. Discord’s login page can take longer to load in your browser.</string>
+    <string name="login_error_cancelled">Login was cancelled.</string>
+    <string name="login_error_browser">No browser could open Discord’s login page. Install or enable a browser and try again.</string>
+    <string name="login_error_malformed">Discord’s answer could not be verified. Try logging in again.</string>
+    <string name="login_error_denied">Discord did not allow the login (%1$s).</string>
+    <string name="login_error_rejected">Discord rejected the login. Log in again.</string>
+    <string name="login_error_network">Discord could not be reached. Check your connection and try again.</string>
+    <string name="login_error_storage">Your login could not be saved on this device. Try again.</string>
+
+    <!-- Configuration -->
+    <string name="config_title">Botge isn’t configured</string>
+    <string name="config_missing_url">Set botge.apiBaseUrl in android/botge.local.properties and rebuild.</string>
+    <string name="config_invalid_url">botge.apiBaseUrl needs HTTPS, or HTTP to a local address in debug builds.</string>
+    <string name="config_missing_id">Set botge.discordApplicationId in android/botge.local.properties and rebuild.</string>
+    <string name="config_invalid_id">botge.discordApplicationId must be the numeric Discord application ID.</string>
+
+    <!-- Servers -->
+    <string name="servers_title">Servers</string>
+    <string name="servers_loading">Loading servers</string>
+    <string name="servers_empty_title">No shared servers</string>
+    <string name="servers_empty_detail">Botge isn’t in any server you belong to.</string>
+    <string name="servers_unavailable">Servers unavailable</string>
+    <string name="servers_administrator">Administrator</string>
+    <string name="servers_selected">Selected</string>
+    <string name="more_options">More options</string>
+    <string name="servers_sign_out">Log out</string>
+    <string name="servers_sign_out_title">Log out of Botge?</string>
+    <string name="servers_switch_title">Switch servers?</string>
+    <string name="servers_switch_match">You leave the Guess match in %1$s.</string>
+    <string name="servers_switch_unsaved">Your unsaved changes to %1$s are discarded.</string>
+    <string name="servers_switch">Switch servers</string>
+    <string name="servers_sign_out_detail">You’ll need to continue with Discord again to use the app.</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Navigation -->
+    <string name="nav_emotes">Emotes</string>
+
+    <!-- Emotes -->
+    <string name="server">Server</string>
+    <string name="emotes_source_trending">Trending</string>
+    <string name="emotes_source_top">Top</string>
+    <string name="emotes_search">Search emotes</string>
+    <string name="emotes_clear_search">Clear search</string>
+    <string name="emotes_filters">Filters</string>
+    <plurals name="emotes_filters_active">
+        <item quantity="one">Filters, %d active</item>
+        <item quantity="other">Filters, %d active</item>
+    </plurals>
+    <string name="emotes_select">Select emotes</string>
+    <string name="emotes_choose_server_title">Choose a server</string>
+    <string name="emotes_choose_server_detail">Pick a server to see its emotes.</string>
+    <string name="emotes_show_servers">Show servers</string>
+    <string name="emotes_loading">Loading emotes</string>
+    <string name="emotes_unavailable">Emotes unavailable</string>
+    <string name="emotes_empty_title">No emotes</string>
+    <string name="emotes_empty_server">This server has no emotes yet. Add some from Trending or Top.</string>
+    <string name="emotes_empty_filtered">No emotes match your search and filters.</string>
+    <string name="emotes_end">You’ve reached the end.</string>
+    <string name="emotes_added_badge">Added</string>
+    <string name="emotes_preview_action">Preview</string>
+    <string name="emotes_select_action">Select</string>
+    <string name="emotes_deselect_action">Deselect</string>
+    <plurals name="emotes_selection_title">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="emotes_cancel_selection">Cancel selection</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
+    <plurals name="emotes_remove_selected_title">
+        <item quantity="one">Remove %d emote from the server?</item>
+        <item quantity="other">Remove %d emotes from the server?</item>
+    </plurals>
+    <string name="emotes_remove_detail">Everyone in %1$s loses these emotes.</string>
+    <plurals name="emotes_batch_added">
+        <item quantity="one">Added %d emote.</item>
+        <item quantity="other">Added %d emotes.</item>
+    </plurals>
+    <plurals name="emotes_batch_removed">
+        <item quantity="one">Removed %d emote.</item>
+        <item quantity="other">Removed %d emotes.</item>
+    </plurals>
+    <plurals name="emotes_batch_failed">
+        <item quantity="one">%1$d of %2$d emote failed: %3$s</item>
+        <item quantity="other">%1$d of %2$d emotes failed: %3$s</item>
+    </plurals>
+    <plurals name="emotes_selection_full">
+        <item quantity="one">You can change up to %d emote at a time.</item>
+        <item quantity="other">You can change up to %d emotes at a time.</item>
+    </plurals>
+
+    <!-- Filters -->
+    <string name="filter_motion">Motion</string>
+    <string name="filter_any">Any</string>
+    <string name="filter_animated">Animated</string>
+    <string name="filter_static">Static</string>
+    <string name="filter_overlay">Overlay</string>
+    <string name="filter_overlaying">Overlaying</string>
+    <string name="filter_regular">Regular</string>
+    <string name="filter_only_added">Only emotes the server added</string>
+    <string name="filter_tags">Tags</string>
+    <string name="filter_tags_hint">Comma-separated, such as cat, dance</string>
+    <string name="filter_reset">Reset filters</string>
+
+    <!-- Emote preview -->
+    <string name="preview_source">Source</string>
+    <string name="preview_kind">Kind</string>
+    <string name="preview_overlay">draws over the previous emote</string>
+    <string name="preview_copy_name">Copy name</string>
+    <string name="preview_share_link">Share link</string>
+    <string name="preview_add">Add to server</string>
+    <string name="preview_remove">Remove from server</string>
+    <string name="preview_remove_title">Remove %1$s from the server?</string>
+    <string name="preview_remove_detail">Everyone in %1$s loses this emote.</string>
+
+    <!-- Catalog history -->
+    <string name="history_title">Catalog history</string>
+    <string name="back">Back</string>
+    <string name="history_refresh">Refresh</string>
+    <string name="history_loading">Loading history</string>
+    <string name="history_current">Current revision #%1$d</string>
+    <string name="history_empty">No catalog changes have been recorded.</string>
+    <string name="history_baseline">Starting catalog</string>
+    <string name="history_added">Emote added</string>
+    <string name="history_removed">Emote removed</string>
+    <string name="history_settings">Settings changed</string>
+    <string name="history_restored">Catalog restored</string>
+    <string name="history_changed">Catalog changed</string>
+    <string name="history_restored_from">Restored from revision #%1$d</string>
+    <string name="history_revision_line">Revision #%1$d · %2$s</string>
+    <string name="history_actor">User %1$s</string>
+    <string name="history_preview_title">Restore revision #%1$d</string>
+    <string name="history_preview_update">Update</string>
+    <string name="history_preview_order">Restores the previous catalog order.</string>
+    <string name="history_preview_current_settings">Current settings</string>
+    <string name="history_preview_restored_settings">Restored settings</string>
+    <string name="history_policy">7TV set: %1$s · All members can edit: %2$s · Manager roles: %3$s</string>
+    <string name="history_on">On</string>
+    <string name="history_off">Off</string>
+    <string name="history_none">None</string>
+    <string name="history_restore">Restore this revision</string>
+    <string name="history_no_changes">This revision already matches the saved catalog.</string>
+    <string name="history_unsaved_settings">Save or discard your server setting changes before restoring a revision.</string>
+    <string name="history_confirm_title">Restore this catalog revision?</string>
+    <string name="history_confirm_detail">The changes shown here will be recorded as a new revision.</string>
+    <string name="history_confirm">Restore catalog</string>
+    <string name="history_saved">Restore saved as revision #%1$d.</string>
+    <string name="history_saved_reload">Restore saved as revision #%1$d. Refresh to load the history.</string>
+
+    <!-- Navigation -->
+    <string name="nav_guess">Guess</string>
+
+    <!-- Server settings -->
+    <string name="server_title">Server settings</string>
+    <string name="server_loading">Loading settings</string>
+    <string name="server_unavailable">Settings unavailable</string>
+    <string name="server_save">Save</string>
+    <string name="server_discard">Discard</string>
+    <string name="server_discard_title">Discard your changes?</string>
+    <string name="server_discard_detail">The saved settings stay as they are.</string>
+    <string name="server_discard_confirm">Discard changes</string>
+    <string name="server_saved">Settings saved.</string>
+    <string name="server_member_note">Only server administrators can change Botge’s voice settings and emote sources.</string>
+    <string name="server_voice">Voice</string>
+    <string name="server_channel">Channel</string>
+    <string name="server_disconnected">Stay disconnected</string>
+    <string name="server_unavailable_channel">Unavailable channel</string>
+    <string name="server_channel_status">Channel status</string>
+    <string name="server_status_text">Status text</string>
+    <string name="server_status_hint">🎮 Gaming</string>
+    <string name="server_voice_detail">Botge applies voice changes shortly after you save.</string>
+    <plurals name="server_status_too_long">
+        <item quantity="one">The status can’t be longer than %d byte.</item>
+        <item quantity="other">The status can’t be longer than %d bytes.</item>
+    </plurals>
+    <string name="server_sources">Emote sources</string>
+    <string name="server_seven_tv_set">7TV set ID</string>
+    <string name="server_sources_detail">Leave the set empty to disable it.</string>
+    <string name="server_set_invalid">A 7TV set ID has 24 or 26 letters and digits.</string>
+    <string name="server_managers">Emote managers</string>
+    <string name="server_everyone">Everyone</string>
+    <string name="server_roles">Roles</string>
+    <string name="server_managers_detail">Administrators can always add and remove emotes.</string>
+    <string name="server_roles_title">Manager roles</string>
+    <plurals name="server_roles_detail">
+        <item quantity="one">Choose up to %d role. Save to apply.</item>
+        <item quantity="other">Choose up to %d roles. Save to apply.</item>
+    </plurals>
+    <string name="server_roles_empty">This server has no roles Botge can offer.</string>
+    <string name="server_unavailable_role">Unavailable role</string>
+    <string name="server_done">Done</string>
+    <string name="server_border">Your emote border</string>
+    <string name="server_border_enabled">Emote border</string>
+    <string name="server_border_color">Color (hex)</string>
+    <string name="server_border_detail">Botge draws this border around emotes it posts for you, in every server.</string>
+    <string name="server_border_invalid">Enter six hexadecimal digits, such as FF8800.</string>
+    <string name="server_border_white">White</string>
+    <string name="server_border_red">Red</string>
+    <string name="server_border_orange">Orange</string>
+    <string name="server_border_yellow">Yellow</string>
+    <string name="server_border_green">Green</string>
+    <string name="server_border_teal">Teal</string>
+    <string name="server_border_blue">Blue</string>
+    <string name="server_border_purple">Purple</string>
+    <string name="server_border_pink">Pink</string>
+    <string name="server_border_black">Black</string>
+
+    <!-- Guess -->
+    <string name="guess_create">Create a room</string>
+    <string name="guess_create_detail">Botge shows blurred emotes from %1$s. Name them in time.</string>
+    <string name="guess_join_title">Join a room</string>
+    <string name="guess_code">Room code</string>
+    <string name="guess_join">Join room</string>
+    <string name="guess_join_detail">Ask a friend in this server for their room code. Discord Activity games are separate.</string>
+    <string name="guess_room">Room %1$s</string>
+    <string name="guess_leave">Leave</string>
+    <string name="guess_leave_title">Leave the match?</string>
+    <string name="guess_leave_detail">Your score stays in this match, but you can’t keep playing it.</string>
+    <string name="guess_leave_confirm">Leave match</string>
+    <string name="guess_invite">Invite</string>
+    <string name="guess_invite_text">Join my Botge Guess room in %1$s: %2$s</string>
+    <string name="guess_unreachable">Can’t reach the room</string>
+    <string name="guess_joining">Joining room %1$s</string>
+    <string name="guess_round">Round %1$d of %2$d</string>
+    <string name="guess_status_alone">You are the only player here. Start whenever you like.</string>
+    <plurals name="guess_status_players">
+        <item quantity="one">%d player is here. Anyone can start.</item>
+        <item quantity="other">%d players are here. Anyone can start.</item>
+    </plurals>
+    <string name="guess_status_loading">Picking emotes…</string>
+    <string name="guess_status_ready">Get ready…</string>
+    <string name="guess_status_round">Type the name of this emote.</string>
+    <string name="guess_status_wrong">Not it. Try again.</string>
+    <string name="guess_status_timeout">Time is up. It was %1$s.</string>
+    <string name="guess_status_you_got_it">You got it: %1$s (+%2$d).</string>
+    <string name="guess_status_got_it">%1$s got it: %2$s (+%3$d).</string>
+    <string name="guess_status_you_win">Match over. You win.</string>
+    <string name="guess_status_wins">Match over. %1$s wins.</string>
+    <string name="guess_status_tie">Match over. It’s a tie.</string>
+    <string name="guess_status_nobody">Match over. Nobody scored.</string>
+    <string name="guess_you">You</string>
+    <string name="guess_player">Player %1$s</string>
+    <string name="guess_hint">Hint: %1$s</string>
+    <string name="guess_blank">blank</string>
+    <string name="guess_reconnecting">Reconnecting…</string>
+    <string name="guess_guesses">Guesses</string>
+    <string name="guess_scores">Scores</string>
+    <string name="guess_start">Start match</string>
+    <string name="guess_play_again">Play again</string>
+    <string name="guess_field">Guess the emote</string>
+    <string name="guess_send">Send</string>
+    <string name="guess_time_left">Time left</string>
+    <string name="guess_blurred">Blurred emote</string>
+    <string name="guess_emote">Emote: %1$s</string>
+    <string name="guess_notification_channel">Guess matches</string>
+    <string name="guess_notification_channel_detail">The round, countdown and your place while a match is played.</string>
+    <string name="guess_notification_title">Botge Guess</string>
+    <string name="guess_notification_server">Guess in %1$s</string>
+    <string name="guess_notification_detail">%1$s · %2$s · place %3$d of %4$d</string>
+    <plurals name="guess_notification_points">
+        <item quantity="one">%d point</item>
+        <item quantity="other">%d points</item>
+    </plurals>
+
+    <!-- Shortcuts -->
+    <string name="shortcut_guess">Play Guess</string>
+
+    <!-- About & legal -->
+    <string name="about_title">About &amp; legal</string>
+    <string name="about_version">Version</string>
+    <string name="about_legal">Legal</string>
+    <string name="about_terms">Terms of Service</string>
+    <string name="about_privacy">Privacy Policy</string>
+    <string name="about_license">License</string>
+    <string name="about_source">Source code</string>
+    <string name="about_loading">Loading document</string>
+
+    <!-- API errors -->
+    <string name="api_error_generic">Botge could not complete the request.</string>
+    <string name="api_error_malformed">Botge sent an answer this version of the app does not understand.</string>
+    <string name="api_error_network">Botge could not be reached. Check your connection and try again.</string>
+    <string name="api_error_signed_out">Your Discord login expired. Log in again.</string>
+</resources>

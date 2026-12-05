@@ -1,12 +1,12 @@
 ---
 title: User Guide
-description: Commands, Discord Activity features, and iOS app guide for Botge.
+description: Commands, Discord Activity features, and app guides for Botge.
 sidebar:
   order: 1
 ---
 
 Botge lets you send and stack 7TV emotes in Discord chat, browse and compose in a Discord Activity,
-play multiplayer Guess, and manage your server's catalog from iPhone.
+play multiplayer Guess, and manage your server's catalog from the iPhone, Mac and Android apps.
 
 ## Command reference
 
@@ -30,6 +30,7 @@ play multiplayer Guess, and manage your server's catalog from iPhone.
 
 - [Chat Emotes & Stacks](/Botge/user-guide/chat-emotes/)
 - [Activity & Guess](/Botge/user-guide/activity-and-guess/)
-- [iOS App](/Botge/user-guide/ios-app/)
+- [iOS & Mac App](/Botge/user-guide/ios-app/)
+- [Android App](/Botge/user-guide/android-app/)
 - [Quantum & Chemistry Emotes](/Botge/user-guide/quantum-and-chemistry/)
 - [Quotes & Server Tools](/Botge/user-guide/quotes-and-tools/)

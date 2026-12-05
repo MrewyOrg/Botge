@@ -201,4 +201,17 @@ public struct GameState: Decodable, Equatable, Sendable {
 
     return value
   }
+
+  /// `text` cut to the hint's length while a round is open, since a longer guess cannot match;
+  /// otherwise `text` unchanged.
+  ///
+  /// - Parameter text: The typed guess.
+  /// - Returns: The guess the field keeps.
+  public func limitedGuess(_ text: String) -> String {
+    guard phase == .round, let hint, text.count > hint.count else {
+      return text
+    }
+
+    return String(text.prefix(hint.count))
+  }
 }

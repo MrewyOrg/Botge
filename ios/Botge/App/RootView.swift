@@ -12,5 +12,6 @@ struct RootView: View {
       .task { await model.restore() }
       .onOpenURL(perform: model.openAppLink)
       .animation(.default, value: model.phase)
+      .fixtureOverrides()
   }
 }
