@@ -1,16 +1,23 @@
 name: Set up Botge Android build
 description: >-
-  Selects the runner's preinstalled JDK 21 and Android SDK and restores the Gradle dependency,
-  wrapper and build caches for the requested job, and optionally Robolectric's Android jars.
+  Selects the runner's preinstalled JDK 21 and Android SDK and restores the Gradle dependency and
+  wrapper caches, and optionally Robolectric's Android jars. Only dev saves them.
 
 inputs:
-  cache-name:
-    description: Distinct cache name so parallel jobs never overwrite each other's Gradle cache.
-    required: true
   robolectric:
     description: Whether to restore the Android jars that Robolectric downloads for unit tests.
     required: false
     default: 'false'
+
+outputs:
+  gradle-cache-hit:
+    description: Whether the Gradle caches were restored from their exact key.
+    value: ${{ steps.gradle.outputs.cache-hit || steps.gradle-restore.outputs.cache-hit }}
+  robolectric-cache-hit:
+    description: Whether the Robolectric jars were restored from their exact key.
+    value: >-
+      ${{ steps.robolectric-cache.outputs.cache-hit || steps.robolectric-restore.outputs.cache-hit
+      }}
 
 runs:
   using: composite
@@ -25,19 +32,40 @@ runs:
         fi
         printf 'JAVA_HOME=%s\n' "$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
 
-    - name: Restore Gradle caches
+    # The checks job builds the instrumented test APK too, so one Gradle cache serves both jobs.
+    # Only dev saves it: pull requests into dev restore dev's copy, and saving from every pull
+    # request would fill the 10 GB repository limit with near-identical copies.
+    - name: Restore and save Gradle caches
+      if: github.ref == 'refs/heads/dev'
       uses: actions/cache@v6.1.0
+      id: gradle
       with:
         path: |
           ~/.gradle/caches
           ~/.gradle/wrapper
         key: >-
-          gradle-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{
+          gradle-${{ runner.os }}-${{ runner.arch }}-${{
           hashFiles('android/gradle/wrapper/gradle-wrapper.properties',
           'android/gradle/libs.versions.toml', 'android/**/*.lockfile', 'android/**/*.gradle.kts')
           }}
         restore-keys: |
-          gradle-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-
+          gradle-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore Gradle caches
+      if: github.ref != 'refs/heads/dev'
+      uses: actions/cache/restore@v6.1.0
+      id: gradle-restore
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: >-
+          gradle-${{ runner.os }}-${{ runner.arch }}-${{
+          hashFiles('android/gradle/wrapper/gradle-wrapper.properties',
+          'android/gradle/libs.versions.toml', 'android/**/*.lockfile', 'android/**/*.gradle.kts')
+          }}
+        restore-keys: |
+          gradle-${{ runner.os }}-${{ runner.arch }}-
 
     # Robolectric downloads one android-all jar per SDK level into the local Maven repository,
     # outside Gradle's caches; the key follows the Robolectric version and the SDK levels tests use.
@@ -60,9 +88,19 @@ runs:
         printf 'prefix=robolectric-%s-%s-\n' "$RUNNER_OS" "$version" >> "$GITHUB_OUTPUT"
         printf 'key=robolectric-%s-%s-%s\n' "$RUNNER_OS" "$version" "$sdks" >> "$GITHUB_OUTPUT"
 
-    - name: Restore Robolectric Android jars
-      if: inputs.robolectric == 'true'
+    - name: Restore and save Robolectric Android jars
+      if: inputs.robolectric == 'true' && github.ref == 'refs/heads/dev'
       uses: actions/cache@v6.1.0
+      id: robolectric-cache
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: ${{ steps.robolectric.outputs.key }}
+        restore-keys: ${{ steps.robolectric.outputs.prefix }}
+
+    - name: Restore Robolectric Android jars
+      if: inputs.robolectric == 'true' && github.ref != 'refs/heads/dev'
+      uses: actions/cache/restore@v6.1.0
+      id: robolectric-restore
       with:
         path: ~/.m2/repository/org/robolectric
         key: ${{ steps.robolectric.outputs.key }}

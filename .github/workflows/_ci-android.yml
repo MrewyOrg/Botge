@@ -33,7 +33,6 @@ jobs:
       - name: Set up Android build
         uses: $/.github/actions/android-setup
         with:
-          cache-name: checks
           robolectric: 'true'
 
       - name: Lint, test, enforce coverage and build release
@@ -80,8 +79,6 @@ jobs:
 
       - name: Set up Android build
         uses: $/.github/actions/android-setup
-        with:
-          cache-name: device
 
       - name: Enable KVM
         run: |

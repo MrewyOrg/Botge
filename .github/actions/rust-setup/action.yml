@@ -19,18 +19,61 @@ inputs:
       Space-separated test tools to provide: cargo-llvm-cov, cargo-hack, cargo-udeps, ffmpeg.
     required: false
     default: ''
+  save:
+    description: >-
+      When to save the caches: auto saves only on dev, which pull requests into dev restore from;
+      true also saves on other refs, for workflows whose caches only they use.
+    required: false
+    default: auto
 
 outputs:
   cache-hit:
     description: Whether the build cache was restored from its exact key, so it will not be saved.
-    value: ${{ steps.build-cache.outputs.cache-hit }}
+    value: >-
+      ${{ steps.build-cache.outputs.cache-hit || steps.build-cache-restore.outputs.cache-hit }}
 
 runs:
   using: composite
   steps:
-    - name: Restore Rust build cache
+    # Only dev keeps build caches by default: pull requests into dev restore them, and saving from
+    # every pull request would fill the 10 GB repository limit with near-identical copies.
+    - name: Decide whether this run saves caches
+      id: mode
+      shell: bash
+      env:
+        SAVE: ${{ inputs.save }}
+        REF: ${{ github.ref }}
+      run: |
+        case "$SAVE" in
+          true) save=true ;;
+          auto) if [ "$REF" = 'refs/heads/dev' ]; then save=true; else save=false; fi ;;
+          *)
+            printf 'Unknown save mode: %s\n' "$SAVE" >&2
+            exit 1
+            ;;
+        esac
+        printf 'save=%s\n' "$save" >> "$GITHUB_OUTPUT"
+
+    - name: Restore and save Rust build cache
+      if: steps.mode.outputs.save == 'true'
       uses: actions/cache@v6.1.0
       id: build-cache
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          ${{ inputs.cache-paths }}
+        key: >-
+          rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{
+          hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.toml', 'crates/**/Cargo.toml',
+          'quantum/proofs/certificate/Cargo.toml', 'Cargo.lock') }}
+        restore-keys: |
+          rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
+
+    - name: Restore Rust build cache
+      if: steps.mode.outputs.save != 'true'
+      uses: actions/cache/restore@v6.1.0
+      id: build-cache-restore
       with:
         path: |
           ~/.cargo/registry
@@ -72,8 +115,8 @@ runs:
         } >> "$GITHUB_ENV"
 
     # Only the requested tools are cached together, so jobs with different tool sets never mix.
-    - name: Restore pinned Rust test tools
-      if: inputs.tools != ''
+    - name: Restore and save pinned Rust test tools
+      if: inputs.tools != '' && steps.mode.outputs.save == 'true'
       uses: actions/cache@v6.1.0
       id: tools
       with:
@@ -83,8 +126,21 @@ runs:
           'scripts/botge_dev/rust/ffmpeg.py') }}-${{ inputs.tools }}-${{ env.CARGO_LLVM_COV_VERSION
           }}-${{ env.CARGO_HACK_VERSION }}-${{ env.CARGO_UDEPS_VERSION }}
 
+    - name: Restore pinned Rust test tools
+      if: inputs.tools != '' && steps.mode.outputs.save != 'true'
+      uses: actions/cache/restore@v6.1.0
+      id: tools-restore
+      with:
+        path: ${{ runner.temp }}/botge-tools
+        key: >-
+          rust-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml',
+          'scripts/botge_dev/rust/ffmpeg.py') }}-${{ inputs.tools }}-${{ env.CARGO_LLVM_COV_VERSION
+          }}-${{ env.CARGO_HACK_VERSION }}-${{ env.CARGO_UDEPS_VERSION }}
+
     - name: Install pinned Rust test tools
-      if: inputs.tools != '' && steps.tools.outputs.cache-hit != 'true'
+      if: >-
+        inputs.tools != '' && steps.tools.outputs.cache-hit != 'true' &&
+        steps.tools-restore.outputs.cache-hit != 'true'
       shell: bash
       env:
         TOOLS: ${{ inputs.tools }}

@@ -74,6 +74,8 @@ jobs:
         with:
           cache-name: docs-rustdoc
           cache-paths: target/debug
+          # Only main pushes save; pull requests restore main's copy, as every branch can.
+          save: ${{ github.event_name == 'push' && 'true' || 'auto' }}
 
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit

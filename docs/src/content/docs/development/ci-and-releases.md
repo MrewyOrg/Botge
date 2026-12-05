@@ -35,7 +35,7 @@ flowchart LR
 | `codeql.yml`              | `main` PRs/pushes, weekly | Actions, Go, Python, Rust, TS       |
 | `dependency-security.yml` | PRs, weekly, dispatch     | Review + npm/Cargo/pip audits       |
 | `ffmpeg-pin.yml`          | Weekly, dispatch          | Opens an issue on stale FFmpeg pin  |
-| `warm-caches.yml`         | `main` manifests, weekly  | Pre-warms GitHub Actions caches     |
+| `warm-caches.yml`         | `dev`/`main` deps, weekly | Saves the CI caches PRs restore     |
 | `cleanup-caches.yml`      | PR closed                 | Prunes `refs/pull/<n>/merge` caches |
 | `auto-assign.yml`         | Issues / PRs              | Auto-assigns issues and PRs         |
 
@@ -43,6 +43,18 @@ Reusable internal workflows (`_check-pr-target.yml`, `_ci-rust.yml`, `_ci-web-go
 `_ci-ios.yml`, `_ci-android.yml`, `_ci-science.yml`, `_ci-tooling.yml`, `_release-build.yml`,
 `_release-deploy.yml`) and composite actions under `.github/actions/` are pinned in
 `.github/workflows/actions.lock` via `gh actions-lock`.
+
+### Actions caches
+
+The repository has 10 GB of Actions cache, and GitHub evicts the least recently used caches beyond
+that. Pull request runs only restore caches, so one copy serves every PR:
+
+- `warm-caches.yml` saves the CI caches on `dev`, which PRs into `dev` restore. On `main` it keeps
+  only the Miri and feature-combination Rust caches, which run just on release PRs and the weekly CI
+  run. Its weekly run touches both sets so they are not evicted after seven idle days.
+- The setup actions under `.github/actions/` save only on `dev`; `docs.yml` saves its rustdoc cache
+  on `main` pushes, and the release build keeps its musl caches for the release PR.
+- `cleanup-caches.yml` deletes what a PR stored when it closes.
 
 ## Release & Cloud Run deployment
 
