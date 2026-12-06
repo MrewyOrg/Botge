@@ -70,6 +70,7 @@ def test_static_and_format_commands_scope_by_platform(
     ):
         monkeypatch.setattr(checks.sys, 'platform', 'darwin')
         checks.static_command()
+        assert all(cwd == tmp_path / checks.WINDOWS_DIR for _, cwd in calls)
         assert [cmd for cmd, _ in calls] == [
             ('dotnet', 'build', checks.CORE, '--nologo'),
             (
@@ -225,7 +226,7 @@ def test_test_command_fails_when_reports_missing_or_coverage_low(tmp_path: Path)
         with pytest.raises(SystemExit):
             checks.test_command()
 
-        report = tmp_path / checks.RESULTS / '0' / 'coverage.cobertura.xml'
+        report = tmp_path / checks.WINDOWS_DIR / checks.RESULTS / '0' / 'coverage.cobertura.xml'
         _write_cobertura(
             report,
             classes_xml=_class_xml(

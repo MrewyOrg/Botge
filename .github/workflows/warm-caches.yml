@@ -277,4 +277,5 @@ jobs:
 
       - name: Restore Windows solution packages
         if: steps.windows.outputs.nuget-cache-hit != 'true'
-        run: dotnet restore windows/Botge.slnx --locked-mode
+        working-directory: windows
+        run: dotnet restore Botge.slnx --locked-mode

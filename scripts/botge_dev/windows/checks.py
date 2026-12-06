@@ -10,24 +10,25 @@ from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
 from botge_dev.windows.coverage import check_windows_coverage
 
-SOLUTION = 'windows/Botge.slnx'
-CORE = 'windows/Botge.Core/Botge.Core.csproj'
-CORE_TESTS = 'windows/Botge.Core.Tests/Botge.Core.Tests.csproj'
-APP = 'windows/Botge.App/Botge.App.csproj'
-APP_TESTS = 'windows/Botge.App.Tests/Botge.App.Tests.csproj'
-RESULTS = 'windows/TestResults'
+WINDOWS_DIR = 'windows'
+SOLUTION = 'Botge.slnx'
+CORE = 'Botge.Core/Botge.Core.csproj'
+CORE_TESTS = 'Botge.Core.Tests/Botge.Core.Tests.csproj'
+APP = 'Botge.App/Botge.App.csproj'
+APP_TESTS = 'Botge.App.Tests/Botge.App.Tests.csproj'
+RESULTS = 'TestResults'
 PUBLISH_PLATFORMS = (('win-x64', 'x64'), ('win-arm64', 'ARM64'))
 
 
 def static_command() -> None:
     """Verify C# formatting and build with warnings as errors."""
-    root = repo_root()
+    windows_root = repo_root() / WINDOWS_DIR
     dotnet = require_tool('dotnet')
     projects: list[tuple[str, tuple[str, ...]]] = [(CORE, ()), (CORE_TESTS, ())]
     if sys.platform == 'win32':
         projects.extend(((APP, ('-p:Platform=x64',)), (APP_TESTS, ('-p:Platform=x64',))))
     for project, extra in projects:
-        run((dotnet, 'build', project, '--nologo', *extra), cwd=root)
+        run((dotnet, 'build', project, '--nologo', *extra), cwd=windows_root)
         run(
             (
                 dotnet,
@@ -38,20 +39,24 @@ def static_command() -> None:
                 '--verbosity',
                 'minimal',
             ),
-            cwd=root,
+            cwd=windows_root,
         )
 
 
 def format_command(*files: str) -> None:
     """Format C# projects, or only the staged files that belong to them."""
     root = repo_root()
+    windows_root = root / WINDOWS_DIR
     dotnet = require_tool('dotnet')
     if not files:
         projects = [CORE, CORE_TESTS]
         if sys.platform == 'win32':
             projects.extend((APP, APP_TESTS))
         for project in projects:
-            run((dotnet, 'format', project, '--no-restore', '--verbosity', 'minimal'), cwd=root)
+            run(
+                (dotnet, 'format', project, '--no-restore', '--verbosity', 'minimal'),
+                cwd=windows_root,
+            )
         return
 
     grouped = _group_staged_files(root, files, win32=sys.platform == 'win32')
@@ -67,19 +72,19 @@ def format_command(*files: str) -> None:
                 '--verbosity',
                 'minimal',
             ),
-            cwd=root,
+            cwd=windows_root,
         )
 
 
 def test_command() -> None:
     """Run the core tests, and the WinUI tests on Windows, then enforce 90% coverage."""
-    root = repo_root()
+    windows_root = repo_root() / WINDOWS_DIR
     dotnet = require_tool('dotnet')
-    results = root / RESULTS
+    results = windows_root / RESULTS
     shutil.rmtree(results, ignore_errors=True)
-    _test(root, dotnet, CORE_TESTS, assembly='Botge.Core')
+    _test(windows_root, dotnet, CORE_TESTS, assembly='Botge.Core')
     if sys.platform == 'win32':
-        _test(root, dotnet, APP_TESTS, assembly='Botge.App', extra=('-p:Platform=x64',))
+        _test(windows_root, dotnet, APP_TESTS, assembly='Botge.App', extra=('-p:Platform=x64',))
     reports = sorted(results.glob('*/coverage.cobertura.xml'))
     if not reports:
         fail('Coverlet did not write a coverage report.')
@@ -90,19 +95,19 @@ def test_command() -> None:
 
 def lock_command() -> None:
     """Refresh the NuGet package lockfiles for the Windows solution."""
-    root = repo_root()
+    windows_root = repo_root() / WINDOWS_DIR
     dotnet = require_tool('dotnet')
-    run((dotnet, 'restore', SOLUTION, '--force-evaluate'), cwd=root)
+    run((dotnet, 'restore', SOLUTION, '--force-evaluate'), cwd=windows_root)
 
 
 def publish_command() -> None:
     """Publish unpackaged win-x64 and win-arm64 builds (self-contained Windows App SDK)."""
     if sys.platform != 'win32':
         fail('Publishing the WinUI app needs Windows.')
-    root = repo_root()
+    windows_root = repo_root() / WINDOWS_DIR
     dotnet = require_tool('dotnet')
     ci_env = {**os.environ, 'CI': 'true'}
-    run((dotnet, 'restore', SOLUTION, '--nologo'), cwd=root, env=ci_env)
+    run((dotnet, 'restore', SOLUTION, '--nologo'), cwd=windows_root, env=ci_env)
     for runtime, platform in PUBLISH_PLATFORMS:
         run(
             (
@@ -118,9 +123,9 @@ def publish_command() -> None:
                 '--self-contained',
                 'false',
                 '-o',
-                f'windows/publish/{runtime}',
+                f'publish/{runtime}',
             ),
-            cwd=root,
+            cwd=windows_root,
             env=ci_env,
         )
 
@@ -133,7 +138,7 @@ def ci_command() -> None:
 
 
 def _test(
-    root: Path,
+    windows_root: Path,
     dotnet: str,
     project: str,
     *,
@@ -153,7 +158,7 @@ def _test(
             '--',
             f'DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[{assembly}]*',
         ),
-        cwd=root,
+        cwd=windows_root,
     )
 
 

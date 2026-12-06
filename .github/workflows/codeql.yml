@@ -164,12 +164,13 @@ jobs:
           queries: security-and-quality
 
       - name: Build the Windows solution for extraction
+        working-directory: windows
         shell: bash
         env:
           CI: 'true'
         run: |
-          dotnet restore windows/Botge.slnx --locked-mode
-          dotnet build windows/Botge.slnx --nologo --no-restore -p:Platform=x64
+          dotnet restore Botge.slnx --locked-mode
+          dotnet build Botge.slnx --nologo --no-restore -p:Platform=x64
 
       - name: CodeQL analysis
         uses: github/codeql-action/analyze@v4.39.5
