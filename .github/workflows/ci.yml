@@ -60,6 +60,7 @@ jobs:
       python: ${{ github.event_name == 'pull_request' && steps.paths.outputs.python || 'false' }}
       ios: ${{ github.event_name == 'pull_request' && steps.paths.outputs.ios || 'false' }}
       android: ${{ github.event_name == 'pull_request' && steps.paths.outputs.android || 'true' }}
+      windows: ${{ github.event_name == 'pull_request' && steps.paths.outputs.windows || 'true' }}
       quantum-proofs:
         ${{ github.event_name == 'pull_request' && steps.paths.outputs.quantum-proofs || 'false' }}
       qsharp: ${{ github.event_name == 'pull_request' && steps.paths.outputs.qsharp || 'false' }}
@@ -123,6 +124,12 @@ jobs:
     if: needs.changes.result == 'success' && needs.changes.outputs.android == 'true'
     uses: $/.github/workflows/_ci-android.yml
 
+  windows:
+    name: Windows
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.windows == 'true'
+    uses: $/.github/workflows/_ci-windows.yml
+
   science:
     name: Science and Proofs
     needs: changes
@@ -166,7 +173,8 @@ jobs:
 
   ci:
     name: CI
-    needs: [check-pr-target, changes, web-go, rust, ios, android, science, tooling, security]
+    needs:
+      [check-pr-target, changes, web-go, rust, ios, android, windows, science, tooling, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -186,8 +194,9 @@ jobs:
           RESULTS: >-
             check-pr-target=${{ needs.check-pr-target.result }} changes=${{ needs.changes.result }}
             web-go=${{ needs.web-go.result }} rust=${{ needs.rust.result }} ios=${{ needs.ios.result
-            }} android=${{ needs.android.result }} science=${{ needs.science.result }} tooling=${{
-            needs.tooling.result }} security=${{ needs.security.result }}
+            }} android=${{ needs.android.result }} windows=${{ needs.windows.result }} science=${{
+            needs.science.result }} tooling=${{ needs.tooling.result }} security=${{
+            needs.security.result }}
         run: |
           args=()
           status=0

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Botge.EmotesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Padding="24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <ComboBox x:Name="Guilds" MinWidth="220" Header="Server" DisplayMemberPath="Name" SelectionChanged="Guilds_SelectionChanged" />
+            <Button x:Name="SignIn" Content="Sign in with Discord" Click="SignIn_Click" VerticalAlignment="Bottom" />
+            <Button x:Name="SignOut" Content="Sign out" Click="SignOut_Click" Visibility="Collapsed" VerticalAlignment="Bottom" />
+            <Button Content="Refresh" Click="Refresh_Click" VerticalAlignment="Bottom" />
+        </StackPanel>
+        <TextBox x:Name="Search" Grid.Row="1" Header="Search" PlaceholderText="Search emotes" TextChanged="Search_TextChanged" />
+        <ListView x:Name="Emotes" Grid.Row="2" SelectionMode="Extended" RightTapped="Emotes_RightTapped">
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+            <Button Content="Add selected" Click="Add_Click" />
+            <Button Content="Remove selected" Click="Remove_Click" />
+            <TextBlock x:Name="Status" VerticalAlignment="Center" />
+        </StackPanel>
+    </Grid>
+</Page>

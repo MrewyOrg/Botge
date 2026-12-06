@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ecosystem: [npm, cargo, python, gradle]
+        ecosystem: [npm, cargo, python, gradle, nuget]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -137,4 +137,36 @@ jobs:
           # Exit 1 means findings; other non-zero statuses indicate a failed scan.
           if [ "$status" -gt 1 ]; then exit "$status"; fi
           # Block on critical advisories, like the other audits; report the rest.
+          .venv/bin/botge-dev ci osv-audit "$report"
+      - name: Restore pinned OSV-Scanner for NuGet
+        if: matrix.ecosystem == 'nuget'
+        id: osv-scanner-nuget-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ runner.temp }}/botge-audit-tools/bin/osv-scanner
+          key: osv-scanner-${{ runner.os }}-${{ runner.arch }}-2.7.1
+      - name: Install pinned OSV-Scanner for NuGet
+        if: matrix.ecosystem == 'nuget' && steps.osv-scanner-nuget-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: >-
+          GOBIN="$RUNNER_TEMP/botge-audit-tools/bin" go install
+          github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+      - name: Set up Python for the NuGet audit
+        if: matrix.ecosystem == 'nuget'
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+      - name: Audit NuGet lockfiles
+        if: matrix.ecosystem == 'nuget'
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/osv-nuget.json"
+          status=0
+          "$RUNNER_TEMP/botge-audit-tools/bin/osv-scanner" scan source --format json \
+            -L windows/Botge.Core/packages.lock.json \
+            -L windows/Botge.Core.Tests/packages.lock.json \
+            -L windows/Botge.App/packages.lock.json \
+            -L windows/Botge.App.Tests/packages.lock.json > "$report" ||
+            status=$?
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
           .venv/bin/botge-dev ci osv-audit "$report"

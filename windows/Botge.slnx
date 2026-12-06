@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Botge.Core/Botge.Core.csproj" />
+  <Project Path="Botge.Core.Tests/Botge.Core.Tests.csproj" />
+  <Project Path="Botge.App/Botge.App.csproj" />
+  <Project Path="Botge.App.Tests/Botge.App.Tests.csproj" />
+</Solution>

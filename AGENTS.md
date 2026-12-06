@@ -1,19 +1,19 @@
 # Botge guidance
 
-Stack: Rust Discord bot, TypeScript/Go Activity, SwiftUI iOS/macOS app, Kotlin/Compose Android app.
-Find code via the [source map](#source-map), read
+Stack: Rust Discord bot, TypeScript/Go Activity, SwiftUI iOS/macOS app, Kotlin/Compose Android app,
+WinUI Windows app. Find code via the [source map](#source-map), read
 [architecture](docs/src/content/docs/development/index.md) for cross-crate changes, and keep
 user/hosting guides in [docs/src/content/docs/](docs/src/content/docs/)
 ([live site](https://mrewyorg.github.io/Botge/)).
 
 Formatters, linters, and compilers enforce style, docs, and safety across languages (rustfmt/Clippy,
-Prettier/ESLint, SwiftFormat/SwiftLint, ktlint/detekt/Android Lint, Ruff/Pyright). Fix findings
-rather than silencing them; justified exceptions require a reasoned `#[expect]`, commented
-`swiftlint:disable:next` or commented detekt/Lint setting recorded in
-[.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
+Prettier/ESLint, SwiftFormat/SwiftLint, ktlint/detekt/Android Lint, `dotnet format` and the .NET
+analyzers, Ruff/Pyright). Fix findings rather than silencing them; justified exceptions require a
+reasoned `#[expect]`, commented `swiftlint:disable:next` or commented detekt/Lint setting recorded
+in [.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
-[android/AGENTS.md](android/AGENTS.md), [activity/server/AGENTS.md](activity/server/AGENTS.md), and
-[quantum/AGENTS.md](quantum/AGENTS.md).
+[android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
+[activity/server/AGENTS.md](activity/server/AGENTS.md), and [quantum/AGENTS.md](quantum/AGENTS.md).
 
 ## Boundaries
 
@@ -92,6 +92,8 @@ rather than silencing them; justified exceptions require a reasoned `#[expect]`,
   calls bearer-only `/app/v1` routes enabled by `BOTGE_APP_API=true`.
 - `android/`: Kotlin/Compose app ([guide](android/README.md), [rules](android/AGENTS.md)); `core`
   calls the same bearer-only `/app/v1` routes as the iOS app.
+- `windows/`: WinUI 3 Windows 11 app ([guide](windows/README.md), [rules](windows/AGENTS.md));
+  `Botge.Core` calls the same bearer-only `/app/v1` routes.
 - `activity/`: browser UI ([guide](activity/README.md)); root Vitest runs Activity and tooling
   tests. `activity/server/`: signed Go Activity origin ([rules](activity/server/AGENTS.md)).
 - `quantum/` & `quantum/proofs/`: Q# circuit, CPU-only FastAPI sidecar, Lean

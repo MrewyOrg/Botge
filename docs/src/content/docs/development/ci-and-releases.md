@@ -32,7 +32,7 @@ flowchart LR
 | `ci.yml`                    | `dev` PRs, Sunday cron    | Path-filtered domain CI + `CI` gate |
 | `release.yml`               | PRs to `main`             | Calls `ci.yml`, qualifies & deploys |
 | `docs.yml`                  | `main` pushes, docs PRs   | Builds Starlight, TypeDoc, rustdoc  |
-| `codeql.yml`                | `main` PRs/pushes, weekly | Actions, Go, Python, Rust, TS       |
+| `codeql.yml`                | `main` PRs/pushes, weekly | Actions, C#, Go, Python, Rust, TS   |
 | `dependency-security.yml`   | PRs, weekly, dispatch     | Review + npm/Cargo/pip audits       |
 | `ffmpeg-pin.yml`            | Weekly, dispatch          | Opens an issue on stale FFmpeg pin  |
 | `dockerhub-description.yml` | `main` pushes, PRs        | Syncs Docker Hub descriptions       |
