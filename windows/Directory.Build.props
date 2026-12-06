@@ -16,6 +16,8 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
     <Deterministic>true</Deterministic>
+    <!-- Lets C# Dev Kit restore the WinUI projects on macOS. Ignored when the host is Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Features>strict</Features>
   </PropertyGroup>
 </Project>

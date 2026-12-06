@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace Botge;
+namespace Botge.ViewModels;
 
 /// <summary>A model the window re-reads after each change.</summary>
 public abstract class ObservableModel : INotifyPropertyChanged
@@ -130,6 +130,10 @@ public sealed class EmotesModel : ObservableModel
     private readonly EmoteFilter _filter = new();
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
     private IReadOnlyList<CatalogEmote> _trending = [];
+    private DiscoveryMode _ranking = DiscoveryMode.Trending;
+    private int _discoveryPage;
+    private int _discoveryPageCount;
+    private int _discoveryTicket;
     private string? _status;
 
     /// <summary>Creates an emote model.</summary>
@@ -158,6 +162,15 @@ public sealed class EmotesModel : ObservableModel
 
     /// <summary>The latest trending page.</summary>
     public IReadOnlyList<CatalogEmote> Trending => _trending;
+
+    /// <summary>The 7TV ranking the discovery list is showing.</summary>
+    public DiscoveryMode Discovery => _ranking;
+
+    /// <summary>The last discovery page that was stored. Pages start at 1.</summary>
+    public int DiscoveryPage => _discoveryPage;
+
+    /// <summary>Whether 7TV has another discovery page after <see cref="DiscoveryPage"/>.</summary>
+    public bool HasMoreDiscovery => _discoveryPage < _discoveryPageCount;
 
     /// <summary>The last confirmation or error.</summary>
     public string? Status => _status;
@@ -229,12 +242,32 @@ public sealed class EmotesModel : ObservableModel
     /// <param name="page">The one-based page number.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>A task that completes when the page is stored.</returns>
-    public async Task LoadTrendingAsync(int page, CancellationToken cancellationToken = default)
+    public Task LoadTrendingAsync(int page, CancellationToken cancellationToken = default) =>
+        LoadDiscoveryAsync(DiscoveryMode.Trending, page, cancellationToken);
+
+    /// <summary>Loads one 7TV discovery page. Page 1 replaces the list. A later page appends.</summary>
+    /// <param name="mode">Trending or top.</param>
+    /// <param name="page">The one-based page number.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>A task that completes when the page is stored.</returns>
+    public async Task LoadDiscoveryAsync(
+        DiscoveryMode mode,
+        int page,
+        CancellationToken cancellationToken = default)
     {
-        var loaded = await _discovery.PageAsync(DiscoveryMode.Trending, page, _filter, cancellationToken)
-            .ConfigureAwait(false);
+        var ticket = Interlocked.Increment(ref _discoveryTicket);
+        var loaded = await _discovery.PageAsync(mode, page, _filter, cancellationToken).ConfigureAwait(false);
+        if (ticket != _discoveryTicket)
+        {
+            return;
+        }
+
+        _ranking = mode;
+        _discoveryPage = page;
+        _discoveryPageCount = loaded.PageCount;
         _trending = page == 1 ? loaded.Emotes : [.. _trending, .. loaded.Emotes];
         Notify(nameof(Trending));
+        Notify(nameof(HasMoreDiscovery));
     }
 }
 

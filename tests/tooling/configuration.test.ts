@@ -43,7 +43,7 @@ test('staged Rust and Go format only the selected files', () => {
     '*.rs': ['rustfmt --config skip_children=true'],
     '*.ts': expect.arrayContaining(['prettier --write']) as unknown,
     '*.go': 'gofmt -w',
-    '!(*.ts|*.html|*.scss|*.md|*.rs|*.go|*.py|*.swift|*.rego|*.qs|*.tex|*.lean|*.webp|*.png|*.pdf)':
+    '!(*.ts|*.html|*.scss|*.md|*.rs|*.go|*.py|*.swift|*.cs|*.rego|*.qs|*.tex|*.lean|*.webp|*.png|*.pdf)':
       expect.arrayContaining(['prettier --write --ignore-unknown']) as unknown
   });
 });
@@ -62,6 +62,22 @@ test('staged Rego, Q#, LaTeX, and Lean files run their dedicated checks', () => 
       expect(qsharpTask(['quantum/src/BotgeQuantum.qs'])).toBe('node quantum/lint-qsharp.ts');
     }
   }
+});
+
+test('staged C# is formatted with dotnet format for the project that contains it', () => {
+  expect(typeof staged).toBe('object');
+  if (typeof staged === 'function') {
+    return;
+  }
+  const csharpTask = staged['*.cs'];
+  expect(typeof csharpTask).toBe('function');
+  if (typeof csharpTask !== 'function') {
+    return;
+  }
+  expect(csharpTask(['/repo/windows/Botge.Core/Api/BotgeApi.cs'])).toEqual([
+    'dotnet format windows/Botge.Core/Botge.Core.csproj --include Api/BotgeApi.cs --verbosity minimal'
+  ]);
+  expect(csharpTask(['/repo/windows/Botge.App/App.xaml.cs'])).toEqual([]);
 });
 
 test('staged Swift is formatted and linted with the pinned iOS tools', () => {

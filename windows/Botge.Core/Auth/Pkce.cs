@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Botge;
+namespace Botge.Auth;
 
 /// <summary>A Proof Key for Code Exchange pair using the S256 method.</summary>
 public sealed class Pkce

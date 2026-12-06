@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Botge;
+namespace Botge.Services;
 
 /// <summary>Opens Discord in the user's browser.</summary>
 public sealed class SystemBrowser : IBrowser

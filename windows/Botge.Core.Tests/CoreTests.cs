@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Xunit;
 
-namespace Botge.Tests;
+namespace Botge.Core.Tests;
 
 public sealed class ConfigurationTests
 {

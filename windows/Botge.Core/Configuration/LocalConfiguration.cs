@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Botge;
+namespace Botge.Configuration;
 
 /// <summary>Reads <c>botge.local.json</c> from the app directory.</summary>
 public static class LocalConfiguration

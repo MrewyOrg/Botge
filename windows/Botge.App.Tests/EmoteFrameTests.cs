@@ -1,7 +1,7 @@
 using SkiaSharp;
 using Xunit;
 
-namespace Botge.Tests;
+namespace Botge.App.Tests;
 
 public sealed class EmoteFrameTests
 {

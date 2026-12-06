@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 
-namespace Botge;
+namespace Botge.Auth;
 
 /// <summary>Why Discord login or token renewal failed.</summary>
 public enum LoginFailure

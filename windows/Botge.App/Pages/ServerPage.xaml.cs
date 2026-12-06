@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
-namespace Botge;
+namespace Botge.Pages;
 
 /// <summary>Server setting drafts. Nothing is sent until Save.</summary>
 public sealed partial class ServerPage : Page
@@ -9,6 +9,7 @@ public sealed partial class ServerPage : Page
     private readonly AppRuntime _runtime;
     private readonly ShellModel _shell;
     private ServerSettingsModel? _settings;
+    private string? _loadedFor;
 
     /// <summary>Creates the page.</summary>
     /// <param name="runtime">The clients.</param>
@@ -30,11 +31,16 @@ public sealed partial class ServerPage : Page
 
     /// <summary>Loads the saved settings for the selected server.</summary>
     /// <returns>A task that completes when the drafts match the server.</returns>
-    public async Task ReloadAsync()
+    public async Task ReloadAsync(bool force = false)
     {
         if (_shell.GuildId is not { } guildId)
         {
             Notice.Text = "Sign in and choose a server.";
+            return;
+        }
+
+        if (!force && _loadedFor == guildId && _settings is not null)
+        {
             return;
         }
 
@@ -44,6 +50,7 @@ public sealed partial class ServerPage : Page
             await _settings.LoadAsync();
             ShowSaved();
             Notice.Text = "";
+            _loadedFor = guildId;
         }
         catch (ApiException exception)
         {
@@ -55,6 +62,12 @@ public sealed partial class ServerPage : Page
     {
         if (_settings is null)
         {
+            return;
+        }
+
+        if (Roles.SelectedItems.Count > EmotePolicy.MaxRoles)
+        {
+            Notice.Text = $"Choose at most {EmotePolicy.MaxRoles} roles.";
             return;
         }
 
@@ -109,6 +122,18 @@ public sealed partial class ServerPage : Page
         ShowSaved();
     }
 
+    private void History_Click(object sender, RoutedEventArgs args)
+    {
+        if (_shell.GuildId is not { } guildId)
+        {
+            Notice.Text = "Sign in and choose a server.";
+            return;
+        }
+
+        var window = new HistoryWindow(_runtime.Api, guildId);
+        window.Activate();
+    }
+
     private void CopyDrafts()
     {
         if (_settings is null)
@@ -116,7 +141,8 @@ public sealed partial class ServerPage : Page
             return;
         }
 
-        var channel = Channel.Text.Trim();
+        var channel = (Channels.SelectedItem as VoiceChannel)?.Id ?? "";
+        var roles = Roles.SelectedItems.OfType<GuildRole>().Select(static role => role.Id).ToArray();
         _settings.EditVoice(new VoiceSettings
         {
             ChannelId = channel.Length == 0 ? null : channel,
@@ -127,6 +153,7 @@ public sealed partial class ServerPage : Page
         {
             SevenTvSet = Set.Text,
             AllowsEveryone = Everyone.IsChecked == true,
+            AllowedRoleIds = roles,
         });
         if (string.IsNullOrWhiteSpace(Border.Text))
         {
@@ -145,7 +172,17 @@ public sealed partial class ServerPage : Page
             return;
         }
 
-        Channel.Text = _settings.Voice.ChannelId ?? "";
+        var channels = new List<VoiceChannel> { new(string.Empty, "Disconnected") };
+        channels.AddRange(_settings.Channels);
+        Channels.ItemsSource = channels;
+        var selected = _settings.Voice.ChannelId ?? "";
+        Channels.SelectedItem = channels.Find(channel => channel.Id == selected) ?? channels[0];
+        Roles.ItemsSource = _settings.Roles;
+        Roles.SelectedItems.Clear();
+        foreach (var role in _settings.Roles.Where(role => _settings.Policy.AllowedRoleIds.Contains(role.Id)))
+        {
+            Roles.SelectedItems.Add(role);
+        }
         Status.Text = _settings.Voice.Status ?? "";
         StatusEnabled.IsChecked = _settings.Voice.IsStatusEnabled;
         Set.Text = _settings.Policy.SevenTvSet ?? "";

@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace Botge;
+namespace Botge.Services;
 
 /// <summary>One decoded emote frame.</summary>
 /// <param name="Bgra">Premultiplied BGRA pixels, top to bottom.</param>
@@ -38,5 +38,34 @@ public static class EmoteFrames
         }
 
         return frames;
+    }
+
+    /// <summary>Returns a blurred copy. A radius under half a pixel returns <paramref name="frame"/>.</summary>
+    /// <param name="frame">The clear frame.</param>
+    /// <param name="radius">The blur radius in pixels.</param>
+    /// <returns>The blurred frame.</returns>
+    public static EmoteFrame Blur(EmoteFrame frame, float radius)
+    {
+        if (radius < 0.5f || frame.Width <= 0 || frame.Height <= 0)
+        {
+            return frame;
+        }
+
+        var info = new SKImageInfo(frame.Width, frame.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var bitmap = new SKBitmap(info);
+        System.Runtime.InteropServices.Marshal.Copy(
+            frame.Bgra,
+            0,
+            bitmap.GetPixels(),
+            Math.Min(frame.Bgra.Length, frame.Width * frame.Height * 4));
+        using var surface = SKSurface.Create(info);
+        using var filter = SKImageFilter.CreateBlur(radius, radius);
+        using var paint = new SKPaint { ImageFilter = filter };
+        surface.Canvas.DrawBitmap(bitmap, 0, 0, paint);
+        using var image = surface.Snapshot();
+        using var copy = new SKBitmap(info);
+        return image.ReadPixels(copy.Info, copy.GetPixels(), copy.RowBytes, 0, 0)
+            ? frame with { Bgra = copy.Bytes }
+            : frame;
     }
 }

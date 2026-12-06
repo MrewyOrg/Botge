@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Page
-    x:Class="Botge.GuessPage"
+    x:Class="Botge.Pages.GuessPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Padding="24" RowSpacing="12">
@@ -19,6 +19,8 @@
         <StackPanel Grid.Row="1" Spacing="8">
             <TextBlock x:Name="Round" TextWrapping="WrapWholeWords" />
             <Image x:Name="Picture" MaxHeight="240" Stretch="Uniform" HorizontalAlignment="Left" />
+            <ListView x:Name="Scores" Header="Scores" MaxHeight="180" />
+            <TextBlock x:Name="Guesses" TextWrapping="WrapWholeWords" />
         </StackPanel>
         <StackPanel Grid.Row="2" Spacing="8">
             <TextBox x:Name="Draft" Header="Guess" KeyDown="Draft_KeyDown" />

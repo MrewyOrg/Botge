@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace Botge;
+namespace Botge.Auth;
 
 /// <summary>Stores Discord tokens between runs.</summary>
 public interface ISecretStore

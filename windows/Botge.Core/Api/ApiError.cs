@@ -1,4 +1,4 @@
-namespace Botge;
+namespace Botge.Api;
 
 /// <summary>How a Botge API request failed.</summary>
 public enum ApiFailure

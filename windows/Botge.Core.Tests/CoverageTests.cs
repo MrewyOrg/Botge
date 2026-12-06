@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Xunit;
 
-namespace Botge.Tests;
+namespace Botge.Core.Tests;
 
 public sealed class CoverageTests
 {
@@ -216,8 +216,16 @@ public sealed class CoverageTests
         discoveryHandler.Enqueue(200, Page("bbbbbbbbbbbbbbbbbbbbbbbbbb", extraImages: false));
         var emotes = new EmotesModel(api, new SevenTvDiscovery(new HttpClient(discoveryHandler)), "1");
         await emotes.LoadTrendingAsync(1);
+        Assert.True(emotes.HasMoreDiscovery);
         await emotes.LoadTrendingAsync(2);
+        Assert.False(emotes.HasMoreDiscovery);
+        Assert.Equal(DiscoveryMode.Trending, emotes.Discovery);
+        Assert.Equal(2, emotes.DiscoveryPage);
         Assert.Equal(2, emotes.Trending.Count);
+        handler.Enqueue(200, "{\"emotes\":[],\"canManageEmotes\":true,\"canComposeDiscovery\":false}");
+        await emotes.LoadAsync();
+        Assert.NotNull(emotes.Catalog);
+        Assert.Empty(emotes.Visible);
         for (var index = 0; index < BotgeApi.MaxBatch; index++)
         {
             Assert.True(emotes.Toggle(index.ToString()));

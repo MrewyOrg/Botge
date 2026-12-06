@@ -7,8 +7,8 @@ sidebar:
 
 The production image builds one Rust binary (`crates/botge`). Discord commands, the Activity API,
 and the app `/app/v1` API share the same emote catalog and `redb` store. The Discord Activity uses
-TypeScript in the browser and Go at the origin; the iPhone and Mac app uses SwiftUI (`BotgeKit`) and
-the Android app uses Kotlin with Jetpack Compose.
+TypeScript in the browser and Go at the origin; the iPhone and Mac app uses SwiftUI (`BotgeKit`),
+the Android app uses Kotlin with Jetpack Compose, and the Windows app uses C# with WinUI 3.
 
 ## Rust workspace boundaries
 
@@ -85,7 +85,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   discordApp(["Discord client"]) --> proxy["Discord Activity proxy"]
-  apps(["iPhone, Mac & Android apps"]) -->|"/app/v1 bearer"| funnel["Tailscale Funnel / HTTPS"]
+  apps(["iOS, Mac, Android & Windows"]) -->|"/app/v1 bearer"| funnel["Tailscale Funnel / HTTPS"]
   proxy -->|"/"| cloudRun["Cloud Run (Go Activity origin)"]
   proxy -->|"/botge-api"| funnel
   proxy -->|"/7tv-api, /7tv-cdn"| seventv["7TV API & CDN"]

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Windows.Security.Credentials;
 
-namespace Botge;
+namespace Botge.Services;
 
 /// <summary>Stores Discord tokens in Credential Locker for the signed-in Windows user.</summary>
 public sealed class PasswordVaultStore : ISecretStore

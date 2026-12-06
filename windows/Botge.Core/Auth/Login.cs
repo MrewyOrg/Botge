@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace Botge;
+namespace Botge.Auth;
 
 /// <summary>Opens a URL in the operator's browser.</summary>
 public interface IBrowser

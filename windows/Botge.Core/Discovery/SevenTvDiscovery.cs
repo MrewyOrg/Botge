@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace Botge;
+namespace Botge.Discovery;
 
 /// <summary>A page of public 7TV emotes.</summary>
 /// <param name="Emotes">Accepted emotes, without server state.</param>

@@ -1,4 +1,4 @@
-namespace Botge;
+namespace Botge.Configuration;
 
 /// <summary>Why a compiled-in deployment value cannot be used.</summary>
 public enum ConfigurationFailure

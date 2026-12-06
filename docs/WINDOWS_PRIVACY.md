@@ -29,24 +29,30 @@ The app talks to one Botge server, the operator's. It sends your Discord access 
 request so the server can confirm who you are and which servers you can see or manage, as it does
 for the Discord Activity. To list your servers, Botge checks your membership in each server it has
 joined. It also sends the changes you make, such as emotes you add or remove, emote sources, roles
-and voice settings, and your emote border color.
+and voice settings, and your emote border color. To fill the voice-channel and role pickers, it
+loads the channels Botge can join and the server's roles. While a catalog is open, it asks the
+server for a one-use watch ticket and sends that ticket on a WebSocket so the catalog can update.
 
 The server stores some of this with your Discord account ID: your emote border color, and, for each
-catalog edit you make, a revision that records your account ID. This version of the Windows app does
-not show catalog history. The server's logs, retention and token handling are covered by the
-[Botge Privacy Policy](https://mrewyorg.github.io/Botge/legal/privacy/).
+catalog edit you make, a revision that records your account ID. Administrators can open that catalog
+history and restore an earlier revision. The server's logs, retention and token handling are covered
+by the [Botge Privacy Policy](https://mrewyorg.github.io/Botge/legal/privacy/).
 
 ## Guess
 
 App players in the guessing game share a room with other app players, not with a Discord Activity.
 Players in a room see each other's Discord account IDs, scores, round winners and shortened wrong
-guesses. Botge keeps rooms, scores and wrong guesses only in memory while the room is open. The app
-does not post a lock-screen notification.
+guesses. Botge keeps rooms, scores and wrong guesses only in memory while the room is open. While a
+match is running, the app posts a Windows notification with the round. When App Lock is on, that
+notification leaves out your place. Windows may show the notification on the lock screen if you
+allow lock-screen notifications.
 
 ## Data on your device
 
 The chosen server is read from `botge.local.json` next to the app. Emote images are decoded in
-memory to be shown. Tokens stay in Credential Locker.
+memory to be shown. The voice-channel and role lists used by the pickers stay in memory until you
+leave the server. Tokens stay in Credential Locker. App Lock, when you turn it on, asks Windows
+Hello on this PC. The app does not receive your biometric data or PIN.
 
 ## Other services
 

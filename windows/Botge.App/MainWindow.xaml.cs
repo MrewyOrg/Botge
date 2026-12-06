@@ -40,6 +40,75 @@ public sealed partial class MainWindow : Window
             OpenSettings();
         };
         Content.KeyboardAccelerators.Add(settings);
+        if (Navigation.SettingsItem is DependencyObject settingsItem)
+        {
+            AutomationProperties.SetAcceleratorKey(settingsItem, "Control+,");
+            ToolTipService.SetToolTip(settingsItem, "Settings (Ctrl+,)");
+        }
+
+        Activated += Window_Activated;
+    }
+
+    private DateTimeOffset? _backgrounded;
+    private bool _sawLaunch;
+
+    private void Window_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState == WindowActivationState.Deactivated)
+        {
+            _backgrounded ??= DateTimeOffset.UtcNow;
+            return;
+        }
+
+        if (!_sawLaunch)
+        {
+            _sawLaunch = true;
+            if (AppLockPreferences.IsEnabled)
+            {
+                ShowLock();
+            }
+
+            return;
+        }
+
+        if (_backgrounded is null)
+        {
+            return;
+        }
+
+        var ask = AppLockPolicy.RequiresUnlock(
+            AppLockPreferences.IsEnabled,
+            AppLockPreferences.Timeout,
+            _backgrounded,
+            DateTimeOffset.UtcNow);
+        _backgrounded = null;
+        if (ask)
+        {
+            ShowLock();
+        }
+    }
+
+    private void ShowLock() => LockCover.Visibility = Visibility.Visible;
+
+    private async void Unlock_Click(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            var result = await Windows.Security.Credentials.UI.UserConsentVerifier.RequestVerificationAsync(
+                "Unlock Botge");
+            if (result == Windows.Security.Credentials.UI.UserConsentVerificationResult.Verified)
+            {
+                LockCover.Visibility = Visibility.Collapsed;
+                LockNotice.Text = "";
+                return;
+            }
+
+            LockNotice.Text = "Windows Hello did not unlock Botge.";
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or InvalidOperationException)
+        {
+            LockNotice.Text = "Windows Hello is not available on this PC.";
+        }
     }
 
     private void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -112,7 +181,7 @@ public sealed partial class MainWindow : Window
 
         if (_shell.Section == AppSection.Server)
         {
-            _ = _server?.ReloadAsync();
+            _ = _server?.ReloadAsync(force: true);
             return;
         }
 

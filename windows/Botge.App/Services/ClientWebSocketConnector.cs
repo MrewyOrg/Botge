@@ -1,6 +1,6 @@
 using System.Net.WebSockets;
 
-namespace Botge;
+namespace Botge.Services;
 
 /// <summary>Opens a Botge WebSocket.</summary>
 public sealed class ClientWebSocketConnector : ISocketConnector

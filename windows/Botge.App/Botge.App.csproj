@@ -13,6 +13,8 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Dev Kit's design-time build uses Platform=Any CPU and no runtime id. -->
+    <RuntimeIdentifier Condition="'$(DesignTimeBuild)' == 'true' and '$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'AnyCPU' or '$(Platform)' == 'Any CPU')">win-x64</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <!-- WinUI handlers resume on the UI thread. ConfigureAwait(false) would hop off it. -->
     <NoWarn>$(NoWarn);CA2007</NoWarn>
@@ -28,4 +30,11 @@
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
+  <!-- The XAML compiler is a Windows executable. Keep the C# project loadable on other hosts. -->
+  <Target Name="SkipXamlDesignTimeCompileOffWindows" BeforeTargets="PrepareForBuild" Condition="'$(OS)' != 'Windows_NT' and '$(DesignTimeBuild)' == 'true'">
+    <ItemGroup>
+      <Page Remove="@(Page)" />
+      <ApplicationDefinition Remove="@(ApplicationDefinition)" />
+    </ItemGroup>
+  </Target>
 </Project>

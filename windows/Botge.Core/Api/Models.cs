@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Botge;
+namespace Botge.Api;
 
 /// <summary>JSON options shared by the app API and the token store.</summary>
 public static class BotgeJson

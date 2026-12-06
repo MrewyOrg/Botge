@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace Botge;
+namespace Botge.Api;
 
 /// <summary>Calls the Botge app API with the signed-in user's Discord token.</summary>
 public sealed class BotgeApi
@@ -147,6 +147,41 @@ public sealed class BotgeApi
         }
 
         return PostAsync<EmotePolicyOptions>("settings/emotes", new EmotePolicyBody(guildId, normalized), cancellationToken);
+    }
+
+    /// <summary>Lists retained catalog revisions.</summary>
+    /// <param name="guildId">The Discord server ID.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The current revision and its history.</returns>
+    public Task<CatalogHistory> CatalogHistoryAsync(string guildId, CancellationToken cancellationToken = default) =>
+        PostAsync<CatalogHistory>("catalog/history", new GuildBody(guildId), cancellationToken);
+
+    /// <summary>Previews restoring one revision.</summary>
+    /// <param name="guildId">The Discord server ID.</param>
+    /// <param name="revision">The revision to preview.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The changes a restore would make.</returns>
+    public Task<CatalogPreview> PreviewCatalogRestoreAsync(
+        string guildId,
+        ulong revision,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<CatalogPreview>("catalog/history/preview", new RevisionBody(guildId, revision), cancellationToken);
+
+    /// <summary>Confirms a preview and returns the new current revision.</summary>
+    /// <param name="guildId">The Discord server ID.</param>
+    /// <param name="preview">The preview the user confirmed.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The revision number after the restore.</returns>
+    public async Task<ulong> RestoreCatalogAsync(
+        string guildId,
+        CatalogPreview preview,
+        CancellationToken cancellationToken = default)
+    {
+        var restored = await PostAsync<RestoredRevision>(
+            "catalog/history/restore",
+            new ConfirmRestoreBody(guildId, preview.TargetRevision, preview.CurrentRevision),
+            cancellationToken).ConfigureAwait(false);
+        return restored.CurrentRevision;
     }
 
     /// <summary>Loads the signed-in user's border color.</summary>

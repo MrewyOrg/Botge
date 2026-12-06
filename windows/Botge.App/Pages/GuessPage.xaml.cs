@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.System;
 
-namespace Botge;
+namespace Botge.Pages;
 
 /// <summary>A Guess room for the selected server. App rooms stay separate from Activity rooms.</summary>
 public sealed partial class GuessPage : Page
@@ -18,6 +18,11 @@ public sealed partial class GuessPage : Page
     private readonly ShellModel _shell;
     private GuessModel? _guess;
     private DispatcherTimer? _frames;
+    private DispatcherTimer? _blur;
+    private IReadOnlyList<EmoteFrame>? _clearFrames;
+    private DateTimeOffset _roundAt;
+    private int _remainingMs;
+    private int _roundMs;
     private string? _shownImage;
 
     /// <summary>Creates the page.</summary>
@@ -114,9 +119,7 @@ public sealed partial class GuessPage : Page
         }
 
         await Model.LeaveAsync();
-        Round.Text = "";
-        Picture.Source = null;
-        _frames?.Stop();
+        ShowState();
     }
 
     private async void Submit_Click(object sender, RoutedEventArgs args) => await SubmitAsync();
@@ -157,12 +160,33 @@ public sealed partial class GuessPage : Page
             return;
         }
 
-        if (_guess.State is { } state)
+        if (_guess.State is not { } state)
         {
-            Round.Text = $"{state.Phase} {state.Round}/{state.Rounds} {state.Hint}";
+            Round.Text = "";
+            Scores.ItemsSource = null;
+            Guesses.Text = "";
+            Picture.Source = null;
+            _frames?.Stop();
+            _blur?.Stop();
+            Notice.Text = _guess.Notice ?? "";
+            GuessNotifier.Show(null);
+            return;
         }
 
+        Round.Text = $"{state.Phase} {state.Round}/{state.Rounds} {state.Hint}";
+        if (!string.IsNullOrEmpty(state.Notice))
+        {
+            Round.Text += "  " + state.Notice;
+        }
+
+        var playerId = _guess.PlayerId;
+        Scores.ItemsSource = state.Players.Select(player => ScoreLabel(player, playerId)).ToArray();
+        Guesses.Text = string.Join("  ", state.Guesses.Select(static guess => $"{Tail(guess.Id)}: {guess.Text}"));
         Notice.Text = _guess.Notice ?? (_guess.WasWrong ? "Wrong." : "");
+        var text = _guess.State is { } playing
+            ? GuessNotice.Text(playing, _guess.PlayerId, AppLockPreferences.IsEnabled)
+            : null;
+        GuessNotifier.Show(text);
         var token = _guess.State?.Image;
         if (token == _shownImage)
         {
@@ -197,7 +221,8 @@ public sealed partial class GuessPage : Page
                 return;
             }
 
-            Play(EmoteFrames.Decode(bytes, animationsEnabled));
+            _clearFrames = EmoteFrames.Decode(bytes, animationsEnabled);
+            TrackRound(_guess?.State);
         }
         catch (HttpRequestException)
         {
@@ -207,6 +232,53 @@ public sealed partial class GuessPage : Page
         {
             Notice.Text = "The round image could not be loaded.";
         }
+    }
+
+    private static string ScoreLabel(GameScore player, string playerId) =>
+        player.Id == playerId ? $"You  {player.Score}" : $"Player {Tail(player.Id)}  {player.Score}";
+
+    private static string Tail(string id) => id.Length <= 4 ? id : id[^4..];
+
+    private void TrackRound(GameState? state)
+    {
+        if (_clearFrames is null || _clearFrames.Count == 0)
+        {
+            return;
+        }
+
+        _frames?.Stop();
+        if (state is not { Phase: GamePhase.Round })
+        {
+            _blur?.Stop();
+            Play(_clearFrames);
+            return;
+        }
+
+        _remainingMs = state.RemainingMilliseconds ?? state.RoundMilliseconds;
+        _roundMs = state.RoundMilliseconds;
+        _roundAt = DateTimeOffset.UtcNow;
+        _blur ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _blur.Tick -= BlurTick;
+        _blur.Tick += BlurTick;
+        _blur.Start();
+        ShowFrame(EmoteFrames.Blur(_clearFrames[0], CurrentBlur()));
+    }
+
+    private void BlurTick(object? sender, object args)
+    {
+        if (_clearFrames is not { Count: > 0 } frames)
+        {
+            return;
+        }
+
+        ShowFrame(EmoteFrames.Blur(frames[0], CurrentBlur()));
+    }
+
+    private float CurrentBlur()
+    {
+        var elapsed = (DateTimeOffset.UtcNow - _roundAt).TotalMilliseconds;
+        var remainingSeconds = Math.Max(0, _remainingMs - elapsed) / 1000;
+        return (float)GameState.Blur(remainingSeconds, _roundMs / 1000.0);
     }
 
     private void Play(IReadOnlyList<EmoteFrame> frames)

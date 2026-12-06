@@ -1,7 +1,7 @@
 using System.Net;
 using Microsoft.UI.Xaml;
 
-namespace Botge;
+namespace Botge.Services;
 
 /// <summary>Wires the window to the core clients.</summary>
 public static class AppHost

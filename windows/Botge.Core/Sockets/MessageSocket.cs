@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace Botge;
+namespace Botge.Sockets;
 
 /// <summary>A text WebSocket.</summary>
 public interface IMessageSocket : IAsyncDisposable

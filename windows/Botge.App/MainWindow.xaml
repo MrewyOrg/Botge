@@ -24,5 +24,12 @@
             </NavigationView.FooterMenuItems>
             <Frame x:Name="Content" />
         </NavigationView>
+        <Grid x:Name="LockCover" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Botge is locked" />
+                <Button Content="Unlock" Click="Unlock_Click" HorizontalAlignment="Center" />
+                <TextBlock x:Name="LockNotice" TextWrapping="WrapWholeWords" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

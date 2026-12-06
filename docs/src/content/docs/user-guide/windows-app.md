@@ -16,10 +16,13 @@ Mac and Android apps, it connects to one self-hosted Botge instance when the ope
 - **Server catalog and 7TV discovery**: Search the server's emote catalog, browse 7TV Trending, and
   add or remove emotes (up to 12 at once) according to your permissions.
 - **Server settings**: Administrators choose Botge's voice channel and channel status, the 7TV set
-  that feeds the catalog, and who may manage emotes. Everyone picks their own emote border color.
-  Changes apply only when you choose **Save**.
+  that feeds the catalog, and who may manage emotes. They can review catalog history and restore an
+  earlier revision. Everyone picks their own emote border color. Changes apply only when you choose
+  **Save**.
 - **Guess rooms**: Create or join multiplayer Guess rooms with shareable room codes. App rooms are
-  separate from Discord Activity rooms.
+  separate from Discord Activity rooms. A Windows notification shows the round and can appear on the
+  lock screen. App Lock hides your place in that notification.
+- **App Lock**: About can require Windows Hello when the app opens or returns from the background.
 - **Shortcuts**: Ctrl+1–3 switch sections, Ctrl+, opens settings, Ctrl+F searches, Ctrl+R refreshes,
   and Ctrl+Shift+C copies the selected emote's name.
 - **About and legal**: About shows the version, the

@@ -20,3 +20,8 @@
 # Gradle generates the wrapper scripts; `./gradlew wrapper` rewrites them.
 /android/gradlew
 /android/gradlew.bat
+# The .NET build writes these; they are not source.
+windows/**/bin
+windows/**/obj
+windows/**/TestResults
+windows/**/publish

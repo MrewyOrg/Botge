@@ -1,7 +1,7 @@
 using System.Net;
 using Xunit;
 
-namespace Botge.Tests;
+namespace Botge.Core.Tests;
 
 public sealed class LoginTests
 {
