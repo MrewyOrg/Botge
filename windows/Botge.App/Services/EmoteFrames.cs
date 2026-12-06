@@ -28,7 +28,11 @@ public static class EmoteFrames
     public static IReadOnlyList<EmoteFrame> Decode(ReadOnlyMemory<byte> bytes, bool animationsEnabled)
     {
         using var stream = new MemoryStream(bytes.ToArray());
-        using var codec = SKCodec.Create(stream) ?? throw new ApiException(ApiFailure.Malformed, "The emote image could not be decoded.");
+        using var codec = SKCodec.Create(stream, out var createResult);
+        if (createResult != SKCodecResult.Success)
+        {
+            throw new ApiException(ApiFailure.Malformed, "The emote image could not be decoded.");
+        }
         var width = codec.Info.Width;
         var height = codec.Info.Height;
         if (width <= 0 || height <= 0 || width > MaxDimension || height > MaxDimension || (long)width * height > MaxPixels)
@@ -85,10 +89,6 @@ public static class EmoteFrames
 
         using var surface = SKSurface.Create(info);
         using var filter = SKImageFilter.CreateBlur(radius, radius);
-        if (surface is null || filter is null)
-        {
-            return frame;
-        }
 
         using var paint = new SKPaint { ImageFilter = filter };
         surface.Canvas.DrawBitmap(bitmap, 0, 0, SKSamplingOptions.Default, paint);

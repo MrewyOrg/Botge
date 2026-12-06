@@ -11,7 +11,7 @@ using Windows.UI.ViewManagement;
 namespace Botge.Pages;
 
 /// <summary>A Guess room for the selected server. App rooms stay separate from Activity rooms.</summary>
-public sealed partial class GuessPage : Page
+public sealed partial class GuessPage : Page, IDisposable
 {
     private readonly AppRuntime _runtime;
     private readonly ShellModel _shell;
@@ -44,13 +44,14 @@ public sealed partial class GuessPage : Page
         Unloaded += OnUnloaded;
     }
 
-    internal void Shutdown()
+    /// <summary>Stops timers, leaves any open room, and clears Guess notifications.</summary>
+    public void Dispose()
     {
         StopTimers();
         if (_guess is not null)
         {
             _guess.PropertyChanged -= OnGuessChanged;
-            _ = _guess.LeaveAsync();
+            _ = _guess.DisposeAsync().AsTask();
             _guess = null;
         }
 
@@ -91,7 +92,7 @@ public sealed partial class GuessPage : Page
         {
             if (_guess is not null && _guess.GuildId != _shell.GuildId && !_guess.NeedsLeaveConfirmation)
             {
-                Shutdown();
+                Dispose();
                 ShowState();
             }
         });

@@ -886,7 +886,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         _animations.Clear();
     }
 
-    private IReadOnlyList<string> Chosen() =>
+    private string[] Chosen() =>
         Emotes.SelectedItems
             .OfType<CatalogEmote>()
             .Select(static emote => emote.SevenTvId)

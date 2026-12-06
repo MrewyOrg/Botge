@@ -53,7 +53,8 @@ public sealed class ClientWebSocketConnector : ISocketConnector
 
                     if (result.MessageType == WebSocketMessageType.Text)
                     {
-                        message.Write(buffer, 0, result.Count);
+                        await message.WriteAsync(buffer.AsMemory(0, result.Count), cancellationToken)
+                            .ConfigureAwait(false);
                     }
                 }
                 while (!result.EndOfMessage);
@@ -101,11 +102,6 @@ public sealed class ClientWebSocketConnector : ISocketConnector
 
         private async Task EnsureConnectedAsync(CancellationToken cancellationToken)
         {
-            if (_socket.State != WebSocketState.None)
-            {
-                return;
-            }
-
             await _connectGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {

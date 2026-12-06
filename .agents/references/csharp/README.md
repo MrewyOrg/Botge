@@ -130,7 +130,9 @@ Builds and CI never fetch reference snapshots.
 - **Non-critical NuGet advisories.** NU1901–NU1903 do not fail the build. NU1904 does. OSV-Scanner
   blocks on critical advisories.
 - **WinUI resumes on the UI thread.** `Botge.App` suppresses CA2007. Core uses
-  `ConfigureAwait(false)`.
+  `ConfigureAwait(false)`. `Botge.App` also suppresses CA5392 solely for the generated
+  `UndockedRegFreeWinRT-AutoInitializer.cs` injected by `Microsoft.WindowsAppSDK.Foundation` (the
+  app itself declares no P/Invokes).
 - **Tests.** `AnalysisMode` is Default and `EnforceCodeStyleInBuild` is false. CA1305, CA1849,
   CA2000, CA2007, CA2025 and CS9113 are off because test doubles and scripted HTTP handlers trip
   them.

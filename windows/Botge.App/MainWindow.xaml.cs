@@ -97,7 +97,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _disposed = true;
         _login?.Dispose();
         _emotes?.Dispose();
-        _guess?.Shutdown();
+        _guess?.Dispose();
         GuessNotifier.Shutdown();
         _runtime.Dispose();
     }
@@ -394,7 +394,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private async Task SignOutAsync()
     {
         _emotes?.Dispose();
-        _guess?.Shutdown();
+        _guess?.Dispose();
         GuessNotifier.Shutdown();
         _emotes = null;
         _guess = null;
