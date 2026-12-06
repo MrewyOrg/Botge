@@ -59,8 +59,8 @@ public sealed class PkceTests
     {
         var pair = Pkce.FromVerifier("verifier");
         Assert.Equal("verifier", pair.Verifier);
+        Assert.Equal("iMnq5o6zALKXGivsnlom_0F5_WYda32GHkxlV7mq7hQ", pair.Challenge);
         Assert.Equal(43, Pkce.Create().Verifier.Length);
-        Assert.DoesNotContain("+", pair.Challenge, StringComparison.Ordinal);
         Assert.Equal("OAuthTokens", new OAuthTokens("secret", null, DateTimeOffset.UnixEpoch, "identify").ToString());
     }
 
@@ -83,10 +83,15 @@ public sealed class OAuthTests
     [Fact]
     public void AuthorizationUrlCarriesPkceAndState()
     {
-        var url = Client().AuthorizationUrl(Pkce.FromVerifier("verifier"), "state");
+        var pair = Pkce.FromVerifier("verifier");
+        var url = Client().AuthorizationUrl(pair, "state-1");
+        Assert.Contains("response_type=code", url.AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains("client_id=12345678901234567", url.AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains($"code_challenge={pair.Challenge}", url.AbsoluteUri, StringComparison.Ordinal);
         Assert.Contains("code_challenge_method=S256", url.AbsoluteUri, StringComparison.Ordinal);
         Assert.Contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A4317%2Fcallback", url.AbsoluteUri, StringComparison.Ordinal);
         Assert.Contains("scope=identify", url.AbsoluteUri, StringComparison.Ordinal);
+        Assert.Contains("state=state-1", url.AbsoluteUri, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -181,6 +186,11 @@ public sealed class ApiTests
         var guilds = await api.GuildsAsync();
         Assert.Equal("Home", guilds[0].Name);
         Assert.True(guilds[0].IsAdministrator);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal("Bearer a", handler.Requests[0].Authorization);
+        Assert.Equal("Bearer b", handler.Requests[1].Authorization);
+        Assert.Equal("https://botge.example.com/app/v1/guilds", handler.Requests[0].Uri.AbsoluteUri);
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
     }
 
     [Fact]
@@ -276,7 +286,8 @@ public sealed class CatalogTests
         Assert.Equal(GameState.StartBlur, GameState.Blur(10, 10), 3);
         Assert.IsType<GameMessage.WrongGuess>(GameMessage.Parse("""{"type":"wrong"}"""));
         Assert.IsType<MatchResult.Tie>(room with { Phase = GamePhase.Final } is { } final ? final.Result : null);
-        Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"nope"}"""));
+        Assert.Null(GameMessage.Parse("""{"type":"nope"}"""));
+        Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":123}"""));
         Assert.Contains("\"type\":\"guess\"", GameCommand.Guess("cat"), StringComparison.Ordinal);
     }
 
@@ -420,15 +431,27 @@ public sealed class ModelTests
         var handler = new ScriptedHandler();
         handler.Enqueue(200, """{"ticket":"t","userId":"me"}""");
         var (api, _) = WatchTests.ApiTestsClient(handler);
-        var sockets = new FakeConnector();
+        var sockets = new FakeConnector(holdOpen: true);
         sockets.Enqueue(["""{"type":"state","state":{"phase":"round","round":1,"rounds":1,"roundMs":1000,"hint":"ab","players":[]}}"""]);
         var guess = new GuessModel(api, sockets, "1");
+        var roomReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        guess.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(GuessModel.State) && guess.State is not null)
+            {
+                roomReady.TrySetResult();
+            }
+        };
         var room = GameRoomCode.Parse("ABC234")!;
         await guess.JoinAsync(room);
-        await Task.Delay(50);
+        await roomReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
         guess.Draft = "abcdef";
         Assert.Equal("ab", guess.Draft);
         Assert.True(guess.NeedsLeaveConfirmation);
+        await guess.StartAsync();
+        await guess.SubmitAsync();
+        Assert.Contains(sockets.Sent, static text => text.Contains("start", StringComparison.Ordinal));
+        Assert.Contains(sockets.Sent, static text => text.Contains("\"guess\"", StringComparison.Ordinal));
         await guess.LeaveAsync();
         Assert.Null(guess.Room);
     }
@@ -441,9 +464,13 @@ internal sealed class FixedClock(DateTimeOffset now) : TimeProvider
     public override DateTimeOffset GetUtcNow() => Now;
 }
 
+internal sealed record RecordedRequest(HttpMethod Method, Uri Uri, string? Authorization, string? Body);
+
 internal sealed class ScriptedHandler : HttpMessageHandler
 {
     private readonly Queue<Func<HttpResponseMessage>> _responses = new();
+
+    public List<RecordedRequest> Requests { get; } = [];
 
     public void Enqueue(int status, string body) =>
         _responses.Enqueue(() => new HttpResponseMessage((HttpStatusCode)status)
@@ -454,18 +481,20 @@ internal sealed class ScriptedHandler : HttpMessageHandler
     public void EnqueueThrow() =>
         _responses.Enqueue(static () => throw new HttpRequestException("down"));
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        Requests.Add(new RecordedRequest(request.Method, request.RequestUri!, request.Headers.Authorization?.ToString(), body));
         if (_responses.Count == 0)
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
-        return Task.FromResult(_responses.Dequeue()());
+        return _responses.Dequeue()();
     }
 }
 
-internal sealed class FakeConnector : ISocketConnector
+internal sealed class FakeConnector(bool holdOpen = false) : ISocketConnector
 {
     private readonly Queue<string[]> _scripts = new();
 
@@ -473,10 +502,12 @@ internal sealed class FakeConnector : ISocketConnector
 
     public void Enqueue(string[] messages) => _scripts.Enqueue(messages);
 
-    public IMessageSocket Connect(Uri url) => new FakeSocket(_scripts.Dequeue(), Sent);
+    public IMessageSocket Connect(Uri url) => new FakeSocket(_scripts.Dequeue(), Sent, holdOpen);
 
-    private sealed class FakeSocket(string[] messages, List<string> sent) : IMessageSocket
+    private sealed class FakeSocket(string[] messages, List<string> sent, bool holdOpen) : IMessageSocket
     {
+        private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public ValueTask SendAsync(string text, CancellationToken cancellationToken)
         {
             sent.Add(text);
@@ -491,8 +522,24 @@ internal sealed class FakeConnector : ISocketConnector
                 yield return message;
                 await Task.Yield();
             }
+
+            if (holdOpen)
+            {
+                try
+                {
+                    await _closed.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Closed or cancelled on leave.
+                }
+            }
         }
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public ValueTask DisposeAsync()
+        {
+            _closed.TrySetResult();
+            return ValueTask.CompletedTask;
+        }
     }
 }

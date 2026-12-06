@@ -47,12 +47,33 @@ public static class EmoteImages
         }
 
         var rest = file[(slash + 1)..];
-        if (rest.EndsWith(".avif", StringComparison.OrdinalIgnoreCase))
+        if (rest.Length == 0
+            || rest.Any(char.IsWhiteSpace)
+            || rest.EndsWith(".avif", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
         var query = queryIndex < 0 ? "" : path[queryIndex..];
-        return new Uri(Host + rest + query);
+        return Uri.TryCreate(Host + rest + query, UriKind.Absolute, out var uri) && uri.Host == "cdn.7tv.app"
+            ? uri
+            : null;
+    }
+}
+
+/// <summary>Resolves the public share URL for an emote.</summary>
+public static class EmoteLink
+{
+    /// <summary>Returns the 7TV emote page when the ID is valid, falling back to the CDN image URL.</summary>
+    /// <param name="emote">A catalog or discovered emote.</param>
+    /// <returns>The shareable URL, or <see langword="null"/> when unavailable.</returns>
+    public static Uri? Url(CatalogEmote emote)
+    {
+        if (emote.SevenTvId is { } id && Api.SevenTvId.IsValid(id))
+        {
+            return new Uri($"https://7tv.app/emotes/{id}");
+        }
+
+        return EmoteImages.RequestUrl(emote.Image);
     }
 }

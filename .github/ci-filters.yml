@@ -154,6 +154,7 @@ windows:
   - '.github/ci-filters.yml'
   - '.github/workflows/ci.yml'
   - '.github/workflows/_ci-windows.yml'
+  - '.github/actions/windows-setup/**'
   - '.github/actions/python-setup/**'
 
 android:

@@ -64,20 +64,8 @@ test('staged Rego, Q#, LaTeX, and Lean files run their dedicated checks', () => 
   }
 });
 
-test('staged C# is formatted with dotnet format for the project that contains it', () => {
-  expect(typeof staged).toBe('object');
-  if (typeof staged === 'function') {
-    return;
-  }
-  const csharpTask = staged['*.cs'];
-  expect(typeof csharpTask).toBe('function');
-  if (typeof csharpTask !== 'function') {
-    return;
-  }
-  expect(csharpTask(['/repo/windows/Botge.Core/Api/BotgeApi.cs'])).toEqual([
-    'dotnet format windows/Botge.Core/Botge.Core.csproj --include Api/BotgeApi.cs --verbosity minimal'
-  ]);
-  expect(csharpTask(['/repo/windows/Botge.App/App.xaml.cs'])).toEqual([]);
+test('staged C# is formatted through the Windows CLI helper', () => {
+  expect(staged).toMatchObject({ '*.cs': '.venv/bin/botge-dev windows format' });
 });
 
 test('staged Swift is formatted and linted with the pinned iOS tools', () => {

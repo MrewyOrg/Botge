@@ -31,3 +31,6 @@ brew "actionlint"
 # Android: JDK 21 for the Gradle toolchain (the build never downloads one) and the SDK tools.
 cask "temurin@21"
 cask "android-commandlinetools"
+
+# Windows companion core library tests and C# formatting (optional on macOS; SDK version pinned in windows/global.json).
+# brew "dotnet" (or install .NET SDK 10.0.404 from dotnet.microsoft.com)

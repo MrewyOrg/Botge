@@ -88,17 +88,20 @@ writes or migrations.
 
 ## Dependency security
 
-Dependency review, npm/Cargo audits, and Docker Scout block critical vulnerabilities. Scout checks
-both Rust image platforms, including unfixed findings. Cargo maintenance warnings and advisories
-without severity scores are informational. Full audits run weekly and on demand. Exceptions need an
-advisory ID, affected path, reachability evidence, owner, expiry, and follow-up fix.
+Dependency review, npm/Cargo/pip/Gradle/NuGet audits, and Docker Scout block critical
+vulnerabilities. Scout checks both Rust image platforms, including unfixed findings. Cargo
+maintenance warnings and advisories without severity scores are informational. Full audits run
+weekly and on demand. Exceptions need an advisory ID, affected path, reachability evidence, owner,
+expiry, and follow-up fix.
 
 ## Monitoring and repository controls
 
 Monitor readiness, restarts, disk space, backup age, and deployment/audit failures. Assign an owner,
 configure a notification destination, and test delivery. The `main` ruleset requires
-`Security / Dependency review`, `Security / Dependency audit (npm)`, and
-`Security / Dependency audit (cargo)` alongside CI checks and the approved `production` deployment.
+`Security / Dependency review`, `Security / Dependency audit (npm)`,
+`Security / Dependency audit (cargo)`, `Security / Dependency audit (python)`,
+`Security / Dependency audit (gradle)`, and `Security / Dependency audit (nuget)` alongside CI
+checks and the approved `production` deployment.
 
 ## Cost policy
 

@@ -14,14 +14,14 @@ reviewer checks it; everything else fails `.venv/bin/botge-dev windows static`, 
   baseline. `csharp-fdg-exception-throwing.md`.
 - **Nullable and async:** nullable enable, CA2007 in Core via `ConfigureAwait(false)`. The WinUI
   project suppresses CA2007 so handlers stay on the UI thread.
-- **Compiler warnings:** `TreatWarningsAsErrors`, `AnalysisLevel` latest-all, `AnalysisMode` All.
+- **Compiler warnings:** `TreatWarningsAsErrors`, `AnalysisLevel` latest, `AnalysisMode` All.
 - **WinUI navigation, settings, dialogs, keyboard access, motion:** Review against
   `csharp-winui-navigationview.md`, `csharp-winui-guidelines-for-app-settings.md`,
   `csharp-winui-dialogs.md`, `csharp-winui-keyboard-accessibility.md`,
   `csharp-winui-accessibility.md` and `csharp-winui-motion.md`. There is no UI automation in this
   version.
 - **Tokens never in logs or roaming settings:** `OAuthTokens.ToString` returns the type name;
-  `PasswordVaultStore` keeps them in Credential Locker. Review.
+  `DpapiSecretStore` encrypts them for the signed-in Windows user with Windows DPAPI. Review.
 - **Coverage:** Coverlet, 90% line per class and 90% line and branch per project
   (`botge-dev windows test`).
 - **Dependencies:** NuGet lockfiles, OSV-Scanner critical audit, Dependabot. NU1901–NU1903 are not

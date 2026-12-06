@@ -2,10 +2,11 @@
 
 Run from any directory via `botge-dev doctor`. Pins come from
 `rust-toolchain.toml`, `.nvmrc`, `.python-version`, `pyproject.toml`, the `go` directive in
-`activity/server/go.mod`, and the Android modules' `jvmToolchain`. Rust and Go probes
-disable automatic toolchain installation. Docker and iOS probes are optional.
+`activity/server/go.mod`, the Android modules' `jvmToolchain`, and `windows/global.json`. Rust
+and Go probes disable automatic toolchain installation. Docker and iOS probes are optional.
 """
 
+import json
 import os
 import re
 import shutil
@@ -175,6 +176,21 @@ def diagnose_android(
     return all(checks)
 
 
+def diagnose_windows(root: Path, runner: Runner) -> bool:
+    """Check the .NET SDK pinned in `windows/global.json`."""
+    try:
+        config = json.loads((root / 'windows' / 'global.json').read_text(encoding='utf-8'))
+        pin = config['sdk']['version']
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f'FAIL Windows prerequisite configuration: {error}')
+        return False
+    if not isinstance(pin, str) or not pin:
+        print('FAIL Windows prerequisite configuration: sdk.version must be a non-empty string')
+        return False
+    version = runner(('dotnet', '--version'))
+    return report(f'.NET SDK {pin}', version, valid=version.output.strip() == pin)
+
+
 def diagnose_proofs(root: Path, runner: Runner) -> bool:
     """Check elan, Lake and the Lean toolchain pinned for the quantum emote proofs."""
     try:
@@ -310,6 +326,9 @@ def doctor_command(
     android: Annotated[
         bool, cyclopts.Parameter(help='Also require the JDK and Android SDK for android/.')
     ] = False,
+    windows: Annotated[
+        bool, cyclopts.Parameter(help='Also require the pinned .NET SDK for windows/.')
+    ] = False,
     docker: Annotated[
         bool | None,
         cyclopts.Parameter(help='Include optional Docker probes (defaults to auto-detect).'),
@@ -330,4 +349,6 @@ def doctor_command(
         healthy = diagnose_proofs(root, run) and healthy
     if android:
         healthy = diagnose_android(root, run) and healthy
+    if windows:
+        healthy = diagnose_windows(root, run) and healthy
     raise SystemExit(0 if healthy else 1)

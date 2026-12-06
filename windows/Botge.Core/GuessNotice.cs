@@ -10,12 +10,14 @@ public static class GuessNotice
     /// <returns>The body text.</returns>
     public static string? Text(GameState state, string playerId, bool isPrivate)
     {
-        if (!state.IsPlaying)
+        if (!state.IsPlaying || state.Phase == GamePhase.Loading)
         {
             return null;
         }
 
-        var summary = $"{state.Phase} {state.Round}/{state.Rounds} {state.Hint}";
+        var summary = string.IsNullOrWhiteSpace(state.Hint)
+            ? $"{state.Phase} {state.Round}/{state.Rounds}"
+            : $"{state.Phase} {state.Round}/{state.Rounds} {state.Hint}";
         if (isPrivate || state.Rank(playerId) is not int rank)
         {
             return summary;

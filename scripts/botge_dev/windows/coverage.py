@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 EXCLUDED_SUFFIXES = ('.g.cs', '.g.i.cs', '.xaml.cs')
 EXCLUDED_FILES = frozenset(
     {
-        'PasswordVaultStore.cs',
+        'DpapiSecretStore.cs',
         'SystemBrowser.cs',
         'AppHost.cs',
         'ClientWebSocketConnector.cs',
+        'GuessNotifier.cs',
+        'WindowsHello.cs',
     }
 )
+CONDITION_COVERAGE = re.compile(r'\((\d+)/(\d+)\)')
 
 
 def check_windows_coverage(reports: list[Path], *, minimum: int = 90) -> list[str]:
@@ -28,10 +32,26 @@ def check_windows_coverage(reports: list[Path], *, minimum: int = 90) -> list[st
 
 def _package_failures(package: ET.Element, minimum: int) -> list[str]:
     name = package.get('name') or 'project'
-    included, skipped, failures = _included(package, minimum)
-    if not included:
-        return failures
-    hits, total, branch_weight = _totals(included)
+    grouped, skipped = _group_classes(package)
+    if not grouped:
+        return []
+    failures: list[str] = []
+    hits = 0
+    total = 0
+    branch_hits = 0
+    branch_total = 0
+    for class_name, (class_hits, class_total, cls_bh, cls_bt) in grouped.items():
+        hits += class_hits
+        total += class_total
+        branch_hits += cls_bh
+        branch_total += cls_bt
+        if class_total == 0:
+            continue
+        percent = 100 * class_hits / class_total
+        if percent + 1e-9 < minimum:
+            short = class_name.rsplit('.', 1)[-1]
+            msg = f'{short} line coverage is {percent:.1f}% ({class_hits}/{class_total})'
+            failures.append(f'{msg}; need {minimum}%.')
     if total:
         line_percent = 100 * hits / total
         if line_percent + 1e-9 < minimum:
@@ -39,71 +59,71 @@ def _package_failures(package: ET.Element, minimum: int) -> list[str]:
                 f'{name} line coverage is {line_percent:.1f}% ({hits}/{total}); need {minimum}%.'
             )
     branch_percent = _branch_percent(
-        package, skipped=skipped, branch_weight=branch_weight, total=total
+        package, skipped=skipped, branch_hits=branch_hits, branch_total=branch_total
     )
     if branch_percent + 1e-9 < minimum:
         failures.append(f'{name} branch coverage is {branch_percent:.1f}%; need {minimum}%.')
     return failures
 
 
-def _included(package: ET.Element, minimum: int) -> tuple[list[ET.Element], bool, list[str]]:
-    included: list[ET.Element] = []
+def _group_classes(package: ET.Element) -> tuple[dict[str, tuple[int, int, int, int]], bool]:
+    grouped: dict[str, tuple[int, int, int, int]] = {}
     skipped = False
-    failures: list[str] = []
     for cls in package.iter('class'):
-        if '<' in (cls.get('name') or ''):
-            continue
         if _excluded(cls):
             skipped = True
             continue
-        included.append(cls)
-        hits, total = _lines(cls)
-        if total == 0:
-            continue
-        percent = 100 * hits / total
-        if percent + 1e-9 < minimum:
-            short = (cls.get('name') or 'class').rsplit('.', 1)[-1]
-            failures.append(
-                f'{short} line coverage is {percent:.1f}% ({hits}/{total}); need {minimum}%.'
-            )
-    return included, skipped, failures
+        owner = _enclosing_class_name(cls.get('name') or 'class')
+        class_hits, class_total, cls_bh, cls_bt = _class_counts(cls)
+        prev_hits, prev_total, prev_bh, prev_bt = grouped.get(owner, (0, 0, 0, 0))
+        grouped[owner] = (
+            prev_hits + class_hits,
+            prev_total + class_total,
+            prev_bh + cls_bh,
+            prev_bt + cls_bt,
+        )
+    return grouped, skipped
+
+
+def _enclosing_class_name(name: str) -> str:
+    for separator in ('/', '+'):
+        if separator in name:
+            head, tail = name.split(separator, 1)
+            if '<' in tail:
+                return head
+    return name
 
 
 def _excluded(cls: ET.Element) -> bool:
-    filename = Path(cls.get('filename') or '').name
+    filename = PurePosixPath((cls.get('filename') or '').replace('\\', '/')).name
     return filename.endswith(EXCLUDED_SUFFIXES) or filename in EXCLUDED_FILES
 
 
-def _totals(classes: list[ET.Element]) -> tuple[int, int, float]:
-    hits = 0
-    total = 0
-    branch_weight = 0.0
-    for cls in classes:
-        class_hits, class_total = _lines(cls)
-        hits += class_hits
-        total += class_total
-        branch_weight += float(cls.get('branch-rate') or 0) * class_total
-    return hits, total, branch_weight
-
-
 def _branch_percent(
-    package: ET.Element, *, skipped: bool, branch_weight: float, total: int
+    package: ET.Element, *, skipped: bool, branch_hits: int, branch_total: int
 ) -> float:
+    if branch_total > 0:
+        return 100 * branch_hits / branch_total
     if not skipped:
         return 100 * float(package.get('branch-rate') or 0)
-    if total == 0:
-        return 100
-    return 100 * branch_weight / total
+    return 100.0
 
 
-def _lines(cls: ET.Element) -> tuple[int, int]:
+def _class_counts(cls: ET.Element) -> tuple[int, int, int, int]:
     lines = cls.find('lines')
     if lines is None:
-        return (0, 0)
+        return (0, 0, 0, 0)
     total = 0
     hits = 0
+    branch_hits = 0
+    branch_total = 0
     for line in lines.findall('line'):
         total += 1
         if int(line.get('hits') or 0) > 0:
             hits += 1
-    return hits, total
+        if line.get('branch') == 'true':
+            match = CONDITION_COVERAGE.search(line.get('condition-coverage') or '')
+            if match is not None:
+                branch_hits += int(match.group(1))
+                branch_total += int(match.group(2))
+    return hits, total, branch_hits, branch_total

@@ -9,8 +9,9 @@ user/hosting guides in [docs/src/content/docs/](docs/src/content/docs/)
 Formatters, linters, and compilers enforce style, docs, and safety across languages (rustfmt/Clippy,
 Prettier/ESLint, SwiftFormat/SwiftLint, ktlint/detekt/Android Lint, `dotnet format` and the .NET
 analyzers, Ruff/Pyright). Fix findings rather than silencing them; justified exceptions require a
-reasoned `#[expect]`, commented `swiftlint:disable:next` or commented detekt/Lint setting recorded
-in [.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
+reasoned `#[expect]`, commented `swiftlint:disable:next`, commented detekt/Lint setting, or
+documented `.editorconfig`/`<NoWarn>` entry recorded in
+[.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
 [activity/server/AGENTS.md](activity/server/AGENTS.md), and [quantum/AGENTS.md](quantum/AGENTS.md).
@@ -61,9 +62,9 @@ in [.agents/references/README.md](.agents/references/README.md). Subdirectory ru
   (`printf '%s\n' "$PR_TITLE" | npx --no-install commitlint`) and commits
   (`npx --no-install commitlint --from="$BASE_SHA" --to=HEAD --verbose`) against the current
   target-branch SHA.
-- PR labels: add area (`rust`, `swift`, `kotlin`, `go`, `docker`, `github_actions`, `documentation`;
-  plus `qsharp`, `lean`, `math` for quantum work) and kind (`enhancement`, `bug`); labels trigger no
-  workflow.
+- PR labels: add area (`rust`, `swift`, `kotlin`, `csharp`, `go`, `docker`, `github_actions`,
+  `documentation`; plus `qsharp`, `lean`, `math` for quantum work) and kind (`enhancement`, `bug`);
+  labels trigger no workflow.
 - Issues: set issue type (`Task`, `Bug`, or `Feature`), labels, org fields `Priority`/`Effort` via
   `repos/MrewyOrg/Botge/issues/<number>/issue-field-values` (option names), and add to MrewyOrg
   project "Botge" (#2) with `Status` and `Phase`. Auto-assign sets assignees.

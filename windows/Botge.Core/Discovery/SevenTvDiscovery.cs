@@ -56,18 +56,9 @@ public sealed class SevenTvDiscovery
             Content = new StringContent(RequestBody(mode, page, filter), Encoding.UTF8, "application/json"),
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        HttpResponseMessage response;
         try
         {
-            response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException)
-        {
-            throw new ApiException(ApiFailure.Network);
-        }
-
-        using (response)
-        {
+            using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if ((int)response.StatusCode is < 200 or > 299)
             {
                 throw new ApiException(ApiFailure.Unavailable, "7TV is unavailable. Try again shortly.");
@@ -75,6 +66,18 @@ public sealed class SevenTvDiscovery
 
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             return Parse(body);
+        }
+        catch (HttpRequestException)
+        {
+            throw new ApiException(ApiFailure.Network);
+        }
+        catch (IOException)
+        {
+            throw new ApiException(ApiFailure.Network);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new ApiException(ApiFailure.Network);
         }
     }
 
@@ -125,7 +128,7 @@ public sealed class SevenTvDiscovery
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            if (root.TryGetProperty("errors", out _))
+            if (root.ValueKind != JsonValueKind.Object || root.TryGetProperty("errors", out _))
             {
                 throw new ApiException(ApiFailure.Malformed);
             }
@@ -160,39 +163,63 @@ public sealed class SevenTvDiscovery
         {
             throw new ApiException(ApiFailure.Malformed);
         }
+        catch (InvalidOperationException)
+        {
+            throw new ApiException(ApiFailure.Malformed);
+        }
+        catch (FormatException)
+        {
+            throw new ApiException(ApiFailure.Malformed);
+        }
     }
 
     private static bool TryEmote(JsonElement item, out CatalogEmote emote)
     {
         emote = null!;
-        if (!item.TryGetProperty("id", out var idElement) || idElement.GetString() is not { } id || !SevenTvId.IsValid(id))
+        if (item.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (!item.TryGetProperty("id", out var idElement)
+            || idElement.ValueKind != JsonValueKind.String
+            || idElement.GetString() is not { } id
+            || !SevenTvId.IsValid(id))
         {
             return false;
         }
 
         if (!item.TryGetProperty("defaultName", out var nameElement)
+            || nameElement.ValueKind != JsonValueKind.String
             || nameElement.GetString() is not { } name
             || !Acceptable(name))
         {
             return false;
         }
 
-        if (!item.TryGetProperty("flags", out var flags))
+        if (!item.TryGetProperty("flags", out var flags) || flags.ValueKind != JsonValueKind.Object)
         {
             return false;
         }
 
-        if (Flag(flags, "nsfw") || Flag(flags, "private") || !Flag(flags, "publicListed"))
+        if (TryFlag(flags, "nsfw") is not false
+            || TryFlag(flags, "private") is not false
+            || TryFlag(flags, "publicListed") is not true
+            || TryFlag(flags, "animated") is not { } isAnimated)
         {
             return false;
         }
 
+        var isOverlay = TryFlag(flags, "defaultZeroWidth") is true;
         var urls = new HashSet<string>(StringComparer.Ordinal);
-        if (item.TryGetProperty("images", out var images))
+        if (item.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array)
         {
             foreach (var image in images.EnumerateArray())
             {
-                if (image.TryGetProperty("url", out var url) && url.GetString() is { } text)
+                if (image.ValueKind == JsonValueKind.Object
+                    && image.TryGetProperty("url", out var url)
+                    && url.ValueKind == JsonValueKind.String
+                    && url.GetString() is { } text)
                 {
                     urls.Add(text);
                 }
@@ -211,8 +238,8 @@ public sealed class SevenTvDiscovery
             Name = name,
             Source = EmoteSource.SevenTv,
             Image = tile,
-            IsAnimated = Flag(flags, "animated"),
-            IsOverlay = Flag(flags, "defaultZeroWidth"),
+            IsAnimated = isAnimated,
+            IsOverlay = isOverlay,
             Tags = ReadTags(item),
             SevenTvId = id,
             Preview = preview == tile ? null : preview,
@@ -220,8 +247,20 @@ public sealed class SevenTvDiscovery
         return true;
     }
 
-    private static bool Flag(JsonElement flags, string name) =>
-        flags.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+    private static bool? TryFlag(JsonElement flags, string name)
+    {
+        if (!flags.TryGetProperty(name, out var value))
+        {
+            return null;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => null,
+        };
+    }
 
     private static List<string> ReadTags(JsonElement item)
     {
@@ -249,7 +288,9 @@ public sealed class SevenTvDiscovery
     }
 
     private static bool Acceptable(string name) =>
-        name.Trim().Length > 0 && name.Length <= 80 && name.All(static character => !char.IsControl(character));
+        name.Trim().Length > 0
+        && name.EnumerateRunes().Count() <= 80
+        && name.All(static character => !char.IsControl(character));
 
     private static string? ImagePath(HashSet<string> urls, string id, IReadOnlyList<string> sizes)
     {

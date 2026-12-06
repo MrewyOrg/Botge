@@ -1,41 +1,67 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Botge.Pages;
 
-/// <summary>Server setting drafts. Nothing is sent until Save.</summary>
+/// <summary>Server setting drafts and personal border color. Nothing is sent until Save.</summary>
 public sealed partial class ServerPage : Page
 {
     private readonly AppRuntime _runtime;
     private readonly ShellModel _shell;
+    private readonly Action<string> _onOpenHistory;
     private ServerSettingsModel? _settings;
     private string? _loadedFor;
+    private bool _subscribed;
+    private bool _dialogOpen;
+    private bool _syncingColor;
 
-    /// <summary>Creates the page.</summary>
-    /// <param name="runtime">The clients.</param>
+    /// <summary>Creates the server settings page.</summary>
+    /// <param name="runtime">Shared clients and caches.</param>
     /// <param name="shell">The signed-in shell.</param>
-    public ServerPage(AppRuntime runtime, ShellModel shell)
+    /// <param name="onOpenHistory">Opens the in-shell catalog history page for the current server.</param>
+    public ServerPage(AppRuntime runtime, ShellModel shell, Action<string> onOpenHistory)
     {
         _runtime = runtime;
         _shell = shell;
+        _onOpenHistory = onOpenHistory;
         InitializeComponent();
-        _shell.PropertyChanged += (_, args) =>
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    internal bool HasUnsavedChanges
+    {
+        get
         {
-            if (args.PropertyName == nameof(ShellModel.GuildId))
+            if (_settings is null)
             {
-                _ = ReloadAsync();
+                return false;
             }
-        };
-        Loaded += async (_, _) => await ReloadAsync();
+
+            CopyDrafts();
+            var borderInvalid = !string.IsNullOrWhiteSpace(Border.Text) && BorderColor.Parse(Border.Text) is null;
+            return _settings.IsDirty || borderInvalid;
+        }
+    }
+
+    internal void DiscardDrafts()
+    {
+        _settings?.Discard();
+        ShowSaved();
     }
 
     /// <summary>Loads the saved settings for the selected server.</summary>
+    /// <param name="force">Whether to reload even when this server is already loaded.</param>
     /// <returns>A task that completes when the drafts match the server.</returns>
     public async Task ReloadAsync(bool force = false)
     {
         if (_shell.GuildId is not { } guildId)
         {
-            Notice.Text = "Sign in and choose a server.";
+            ShowNotice(InfoBarSeverity.Warning, "Sign in and choose a server.");
             return;
         }
 
@@ -44,17 +70,54 @@ public sealed partial class ServerPage : Page
             return;
         }
 
-        _settings = new ServerSettingsModel(_runtime.Api, guildId);
+        var isAdmin = _shell.Guild?.IsAdministrator == true;
+        AdminPanel.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+        HistoryButton.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+
+        _settings = new ServerSettingsModel(_runtime.Api, guildId, isAdmin);
+        LoadingRing.IsActive = true;
         try
         {
             await _settings.LoadAsync();
             ShowSaved();
-            Notice.Text = "";
+            NoticeBar.IsOpen = false;
             _loadedFor = guildId;
         }
         catch (ApiException exception)
         {
-            Notice.Text = exception.Message;
+            ShowNotice(InfoBarSeverity.Error, exception.Message);
+        }
+        finally
+        {
+            LoadingRing.IsActive = false;
+        }
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs args)
+    {
+        if (!_subscribed)
+        {
+            _shell.PropertyChanged += OnShellPropertyChanged;
+            _subscribed = true;
+        }
+
+        _ = ReloadAsync();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs args)
+    {
+        if (_subscribed)
+        {
+            _shell.PropertyChanged -= OnShellPropertyChanged;
+            _subscribed = false;
+        }
+    }
+
+    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(ShellModel.GuildId))
+        {
+            DispatcherQueue.TryEnqueue(() => _ = ReloadAsync(force: true));
         }
     }
 
@@ -65,73 +128,159 @@ public sealed partial class ServerPage : Page
             return;
         }
 
-        if (Roles.SelectedItems.Count > EmotePolicy.MaxRoles)
+        if (_settings.IsAdministrator && Roles.SelectedItems.Count > EmotePolicy.MaxRoles)
         {
-            Notice.Text = $"Choose at most {EmotePolicy.MaxRoles} roles.";
+            ShowNotice(
+                InfoBarSeverity.Warning,
+                string.Create(CultureInfo.InvariantCulture, $"Choose at most {EmotePolicy.MaxRoles} roles."));
             return;
         }
 
         if (!string.IsNullOrWhiteSpace(Border.Text) && BorderColor.Parse(Border.Text) is null)
         {
-            Notice.Text = "Enter a border color like #FF00AA, or leave it blank.";
+            ShowNotice(InfoBarSeverity.Warning, "Enter a border color like #FF00AA, or leave it blank.");
             return;
         }
 
         CopyDrafts();
+        LoadingRing.IsActive = true;
         try
         {
             await _settings.SaveAsync();
             ShowSaved();
-            Notice.Text = _settings.IsDirty ? "Some settings were not saved." : "Saved.";
+            ShowNotice(
+                _settings.IsDirty ? InfoBarSeverity.Warning : InfoBarSeverity.Success,
+                _settings.IsDirty ? "Some settings were not saved." : "Saved.");
         }
         catch (ApiException exception)
         {
-            Notice.Text = exception.Message;
+            ShowNotice(InfoBarSeverity.Error, exception.Message);
+        }
+        finally
+        {
+            LoadingRing.IsActive = false;
         }
     }
 
     private async void Discard_Click(object sender, RoutedEventArgs args)
     {
-        if (_settings is null)
+        if (_settings is null || _dialogOpen || !HasUnsavedChanges)
         {
             return;
         }
 
-        CopyDrafts();
-        var borderInvalid = !string.IsNullOrWhiteSpace(Border.Text) && BorderColor.Parse(Border.Text) is null;
-        if (!_settings.IsDirty && !borderInvalid)
+        _dialogOpen = true;
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                Title = "Discard changes?",
+                Content = "The drafts go back to the last saved settings.",
+                PrimaryButtonText = "Discard",
+                CloseButtonText = "Keep editing",
+                XamlRoot = XamlRoot,
+                DefaultButton = ContentDialogButton.Close,
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+        }
+        catch (COMException)
         {
             return;
         }
-
-        var dialog = new ContentDialog
+        finally
         {
-            Title = "Discard changes?",
-            Content = "The drafts go back to the last saved settings.",
-            PrimaryButtonText = "Discard",
-            CloseButtonText = "Keep editing",
-            XamlRoot = XamlRoot,
-            DefaultButton = ContentDialogButton.Close,
-        };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-        {
-            return;
+            _dialogOpen = false;
         }
 
-        _settings.Discard();
-        ShowSaved();
+        DiscardDrafts();
+        NoticeBar.IsOpen = false;
     }
 
     private void History_Click(object sender, RoutedEventArgs args)
     {
         if (_shell.GuildId is not { } guildId)
         {
-            Notice.Text = "Sign in and choose a server.";
+            ShowNotice(InfoBarSeverity.Warning, "Sign in and choose a server.");
             return;
         }
 
-        var window = new HistoryWindow(_runtime.Api, guildId);
-        window.Activate();
+        _onOpenHistory(guildId);
+    }
+
+    private void Border_TextChanged(object sender, TextChangedEventArgs args)
+    {
+        if (_syncingColor)
+        {
+            return;
+        }
+
+        SyncColorControls(BorderColor.Parse(Border.Text));
+    }
+
+    private void BorderPicker_ColorChanged(ColorPicker sender, ColorChangedEventArgs args)
+    {
+        if (_syncingColor)
+        {
+            return;
+        }
+
+        var color = args.NewColor;
+        var hex = string.Create(CultureInfo.InvariantCulture, $"{color.R:X2}{color.G:X2}{color.B:X2}");
+        _syncingColor = true;
+        try
+        {
+            Border.Text = hex;
+            BorderSwatch.Background = new SolidColorBrush(color);
+        }
+        finally
+        {
+            _syncingColor = false;
+        }
+    }
+
+    private void ClearBorder_Click(object sender, RoutedEventArgs args)
+    {
+        _syncingColor = true;
+        try
+        {
+            Border.Text = "";
+            BorderSwatch.Background = null;
+            BorderPicker.Color = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+        }
+        finally
+        {
+            _syncingColor = false;
+        }
+    }
+
+    private void SyncColorControls(BorderColor? borderColor)
+    {
+        _syncingColor = true;
+        try
+        {
+            if (borderColor is null)
+            {
+                BorderSwatch.Background = null;
+                BorderPicker.Color = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+                return;
+            }
+
+            var rgb = borderColor.Rgb;
+            var uiColor = Windows.UI.Color.FromArgb(
+                255,
+                (byte)((rgb >> 16) & 0xFF),
+                (byte)((rgb >> 8) & 0xFF),
+                (byte)(rgb & 0xFF));
+            BorderSwatch.Background = new SolidColorBrush(uiColor);
+            BorderPicker.Color = uiColor;
+        }
+        finally
+        {
+            _syncingColor = false;
+        }
     }
 
     private void CopyDrafts()
@@ -141,20 +290,24 @@ public sealed partial class ServerPage : Page
             return;
         }
 
-        var channel = (Channels.SelectedItem as VoiceChannel)?.Id ?? "";
-        var roles = Roles.SelectedItems.OfType<GuildRole>().Select(static role => role.Id).ToArray();
-        _settings.EditVoice(new VoiceSettings
+        if (_settings.IsAdministrator)
         {
-            ChannelId = channel.Length == 0 ? null : channel,
-            Status = Status.Text,
-            IsStatusEnabled = StatusEnabled.IsChecked == true,
-        });
-        _settings.EditPolicy(_settings.Policy with
-        {
-            SevenTvSet = Set.Text,
-            AllowsEveryone = Everyone.IsChecked == true,
-            AllowedRoleIds = roles,
-        });
+            var channel = (Channels.SelectedItem as VoiceChannel)?.Id ?? "";
+            var roles = Roles.SelectedItems.OfType<GuildRole>().Select(static role => role.Id).ToArray();
+            _settings.EditVoice(new VoiceSettings
+            {
+                ChannelId = channel.Length == 0 ? null : channel,
+                Status = Status.Text,
+                IsStatusEnabled = StatusEnabled.IsChecked == true,
+            });
+            _settings.EditPolicy(_settings.Policy with
+            {
+                SevenTvSet = Set.Text,
+                AllowsEveryone = Everyone.IsChecked == true,
+                AllowedRoleIds = roles,
+            });
+        }
+
         if (string.IsNullOrWhiteSpace(Border.Text))
         {
             _settings.EditBorder(null);
@@ -172,21 +325,42 @@ public sealed partial class ServerPage : Page
             return;
         }
 
-        var channels = new List<VoiceChannel> { new(string.Empty, "Disconnected") };
-        channels.AddRange(_settings.Channels);
-        Channels.ItemsSource = channels;
-        var selected = _settings.Voice.ChannelId ?? "";
-        Channels.SelectedItem = channels.Find(channel => channel.Id == selected) ?? channels[0];
-        Roles.ItemsSource = _settings.Roles;
-        Roles.SelectedItems.Clear();
-        foreach (var role in _settings.Roles.Where(role => _settings.Policy.AllowedRoleIds.Contains(role.Id)))
+        if (_settings.IsAdministrator)
         {
-            Roles.SelectedItems.Add(role);
+            List<VoiceChannel> channels = [new(string.Empty, "Disconnected"), .. _settings.Channels];
+            Channels.ItemsSource = channels;
+            var selected = _settings.Voice.ChannelId ?? "";
+            Channels.SelectedItem = channels.Find(channel => channel.Id == selected) ?? channels[0];
+            Roles.ItemsSource = _settings.Roles;
+            Roles.SelectedItems.Clear();
+            foreach (var role in _settings.Roles.Where(role => _settings.Policy.AllowedRoleIds.Contains(role.Id)))
+            {
+                Roles.SelectedItems.Add(role);
+            }
+
+            Status.Text = _settings.Voice.Status ?? "";
+            StatusEnabled.IsChecked = _settings.Voice.IsStatusEnabled;
+            Set.Text = _settings.Policy.SevenTvSet ?? "";
+            Everyone.IsChecked = _settings.Policy.AllowsEveryone;
         }
-        Status.Text = _settings.Voice.Status ?? "";
-        StatusEnabled.IsChecked = _settings.Voice.IsStatusEnabled;
-        Set.Text = _settings.Policy.SevenTvSet ?? "";
-        Everyone.IsChecked = _settings.Policy.AllowsEveryone;
-        Border.Text = _settings.Border?.Hex ?? "";
+
+        _syncingColor = true;
+        try
+        {
+            Border.Text = _settings.Border?.Hex ?? "";
+        }
+        finally
+        {
+            _syncingColor = false;
+        }
+
+        SyncColorControls(_settings.Border);
+    }
+
+    private void ShowNotice(InfoBarSeverity severity, string message)
+    {
+        NoticeBar.Severity = severity;
+        NoticeBar.Message = message;
+        NoticeBar.IsOpen = !string.IsNullOrWhiteSpace(message);
     }
 }

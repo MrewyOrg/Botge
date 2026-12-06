@@ -18,11 +18,25 @@ public static class GuessNotifier
         }
 
         _last = text;
+        if (!AppNotificationManager.IsSupported())
+        {
+            return;
+        }
+
         try
         {
             if (!_ready)
             {
-                AppNotificationManager.Default.Register();
+                var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Botge.ico");
+                if (File.Exists(iconPath))
+                {
+                    AppNotificationManager.Default.Register("Botge", new Uri(iconPath));
+                }
+                else
+                {
+                    AppNotificationManager.Default.Register();
+                }
+
                 _ready = true;
             }
 
@@ -45,6 +59,27 @@ public static class GuessNotifier
         catch (System.Runtime.InteropServices.COMException)
         {
             // An unpackaged app without a Start menu identity cannot post toasts.
+        }
+    }
+
+    /// <summary>Clears any active Guess toast and unregisters the notification sink.</summary>
+    public static void Shutdown()
+    {
+        if (!_ready)
+        {
+            return;
+        }
+
+        _last = "";
+        _ready = false;
+        try
+        {
+            _ = AppNotificationManager.Default.RemoveByTagAsync("guess");
+            AppNotificationManager.Default.Unregister();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Ignore shutdown errors in unpackaged hosts.
         }
     }
 }

@@ -4,7 +4,7 @@ description:
   Gradle setup, Discord PKCE login, emotes and 7TV discovery, checks, screenshots, and Advanced
   Protection.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 The Android app targets Android 9 (API 28) and later, is built for Android 17 (API 37), and talks to

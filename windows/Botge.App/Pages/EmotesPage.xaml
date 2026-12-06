@@ -1,49 +1,139 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Page
-    x:Class="Botge.Pages.EmotesPage"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Padding="24" RowSpacing="12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-            <ComboBox x:Name="Guilds" MinWidth="220" Header="Server" DisplayMemberPath="Name" SelectionChanged="Guilds_SelectionChanged" />
-            <Button x:Name="SignIn" Content="Sign in with Discord" Click="SignIn_Click" VerticalAlignment="Bottom" />
-            <Button x:Name="SignOut" Content="Sign out" Click="SignOut_Click" Visibility="Collapsed" VerticalAlignment="Bottom" />
-            <Button x:Name="Refresh" Content="Refresh" Click="Refresh_Click" VerticalAlignment="Bottom" />
-        </StackPanel>
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
-            <TextBox x:Name="Search" Width="220" Header="Search" PlaceholderText="Search emotes" TextChanged="Search_TextChanged" />
-            <ComboBox x:Name="Ranking" Width="140" Header="7TV" SelectionChanged="Ranking_SelectionChanged" VerticalAlignment="Bottom" />
-            <ComboBox x:Name="Motion" Width="140" Header="Motion" SelectionChanged="Filter_SelectionChanged" VerticalAlignment="Bottom" />
-            <ComboBox x:Name="Overlay" Width="140" Header="Overlay" SelectionChanged="Filter_SelectionChanged" VerticalAlignment="Bottom" />
-            <CheckBox x:Name="AddedOnly" Content="Added only" Checked="Filter_SelectionChanged" Unchecked="Filter_SelectionChanged" VerticalAlignment="Bottom" />
-        </StackPanel>
-            <GridView
-                x:Name="Emotes"
-                Grid.Row="2"
-                SelectionMode="Extended"
-                IsItemClickEnabled="False"
-                Loaded="Emotes_Loaded"
-                ContainerContentChanging="Emotes_ContainerContentChanging"
-                RightTapped="Emotes_RightTapped">
-                <GridView.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Width="96" Spacing="4">
-                            <Image Width="72" Height="72" Stretch="Uniform" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding Name}" TextWrapping="WrapWholeWords" TextAlignment="Center" />
-                        </StackPanel>
-                    </DataTemplate>
-                </GridView.ItemTemplate>
-            </GridView>
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
-            <Button Content="Add selected" Click="Add_Click" />
-            <Button Content="Remove selected" Click="Remove_Click" />
-            <TextBlock x:Name="Status" VerticalAlignment="Center" />
-        </StackPanel>
+  x:Class="Botge.Pages.EmotesPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Padding="24" RowSpacing="12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBox
+        x:Name="Search"
+        Width="200"
+        Header="Search"
+        PlaceholderText="Search emotes"
+        TextChanged="Search_TextChanged" />
+      <TextBox
+        x:Name="Tags"
+        Width="180"
+        Header="Tags"
+        PlaceholderText="comma-separated"
+        TextChanged="Tags_TextChanged" />
+      <ComboBox
+        x:Name="Ranking"
+        Width="130"
+        Header="7TV"
+        SelectionChanged="Ranking_SelectionChanged"
+        VerticalAlignment="Bottom" />
+      <ComboBox
+        x:Name="Motion"
+        Width="130"
+        Header="Motion"
+        SelectionChanged="Filter_SelectionChanged"
+        VerticalAlignment="Bottom" />
+      <ComboBox
+        x:Name="Overlay"
+        Width="130"
+        Header="Overlay"
+        SelectionChanged="Filter_SelectionChanged"
+        VerticalAlignment="Bottom" />
+      <CheckBox
+        x:Name="AddedOnly"
+        Content="Added only"
+        Checked="Filter_SelectionChanged"
+        Unchecked="Filter_SelectionChanged"
+        VerticalAlignment="Bottom" />
+      <Button
+        x:Name="Refresh"
+        Content="Refresh"
+        Click="Refresh_Click"
+        VerticalAlignment="Bottom" />
+      <ProgressRing
+        x:Name="LoadingRing"
+        IsActive="False"
+        Width="20"
+        Height="20"
+        VerticalAlignment="Bottom" />
+    </StackPanel>
+    <InfoBar x:Name="StatusBar" Grid.Row="1" IsOpen="False" IsClosable="True" />
+    <Grid Grid.Row="2">
+      <GridView
+        x:Name="Emotes"
+        SelectionMode="Extended"
+        IsItemClickEnabled="True"
+        ItemClick="Emotes_ItemClick"
+        Loaded="Emotes_Loaded"
+        ContainerContentChanging="Emotes_ContainerContentChanging"
+        RightTapped="Emotes_RightTapped">
+        <GridView.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Width="96" Spacing="4">
+              <Image Width="72" Height="72" Stretch="Uniform" HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding Name}" TextWrapping="WrapWholeWords" TextAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </GridView.ItemTemplate>
+      </GridView>
+      <TextBlock
+        x:Name="EmptyState"
+        Text="No emotes match your filters."
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        Visibility="Collapsed" />
     </Grid>
+    <StackPanel Grid.Row="3" Spacing="8">
+      <Border
+        x:Name="ComposeBar"
+        Padding="10"
+        CornerRadius="6"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        Visibility="Collapsed">
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock
+            x:Name="ComposeCount"
+            VerticalAlignment="Center"
+            Style="{StaticResource CaptionTextBlockStyle}" />
+          <ScrollViewer
+            Grid.Column="1"
+            HorizontalScrollBarVisibility="Auto"
+            VerticalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="ComposeLayers">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button
+                    Content="{Binding Label}"
+                    Tag="{Binding Index}"
+                    Click="RemoveLayer_Click"
+                    Padding="8,4" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+            <Button Content="Copy compose" Style="{StaticResource AccentButtonStyle}" Click="CopyCompose_Click" />
+            <Button Content="Clear" Click="ClearCompose_Click" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button x:Name="AddButton" Content="Add selected" Click="Add_Click" IsEnabled="False" />
+        <Button x:Name="RemoveButton" Content="Remove selected" Click="Remove_Click" IsEnabled="False" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
 </Page>

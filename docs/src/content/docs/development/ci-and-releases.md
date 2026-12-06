@@ -2,7 +2,7 @@
 title: CI & Releases
 description: Branch flow, GitHub Actions workflows, candidate qualification, and Cloud Run deploys.
 sidebar:
-  order: 6
+  order: 8
 ---
 
 Changes reach `main` only via same-repository pull requests from `dev`. Merging to `main` does not
@@ -33,7 +33,7 @@ flowchart LR
 | `release.yml`               | PRs to `main`             | Calls `ci.yml`, qualifies & deploys |
 | `docs.yml`                  | `main` pushes, docs PRs   | Builds Starlight, TypeDoc, rustdoc  |
 | `codeql.yml`                | `main` PRs/pushes, weekly | Actions, C#, Go, Python, Rust, TS   |
-| `dependency-security.yml`   | PRs, weekly, dispatch     | Review + npm/Cargo/pip audits       |
+| `dependency-security.yml`   | PRs, weekly, dispatch     | Review + npm/Cargo/pip/Gradle/NuGet |
 | `ffmpeg-pin.yml`            | Weekly, dispatch          | Opens an issue on stale FFmpeg pin  |
 | `dockerhub-description.yml` | `main` pushes, PRs        | Syncs Docker Hub descriptions       |
 | `warm-caches.yml`           | `dev`/`main` deps, weekly | Saves the CI caches PRs restore     |
@@ -41,9 +41,9 @@ flowchart LR
 | `auto-assign.yml`           | Issues / PRs              | Auto-assigns issues and PRs         |
 
 Reusable internal workflows (`_check-pr-target.yml`, `_ci-rust.yml`, `_ci-web-go.yml`,
-`_ci-ios.yml`, `_ci-android.yml`, `_ci-science.yml`, `_ci-tooling.yml`, `_release-build.yml`,
-`_release-deploy.yml`) and composite actions under `.github/actions/` are pinned in
-`.github/workflows/actions.lock` via `gh actions-lock`.
+`_ci-ios.yml`, `_ci-android.yml`, `_ci-windows.yml`, `_ci-science.yml`, `_ci-tooling.yml`,
+`_release-build.yml`, `_release-deploy.yml`) and composite actions under `.github/actions/` are
+pinned in `.github/workflows/actions.lock` via `gh actions-lock`.
 
 ### Actions caches
 

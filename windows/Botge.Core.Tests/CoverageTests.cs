@@ -266,26 +266,43 @@ public sealed class CoverageTests
             """{"type":"error","message":"closed"}""",
         ]);
         var guess = new GuessModel(gameApi, sockets, "1");
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        guess.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(GuessModel.Notice) && guess.Notice == "closed")
+            {
+                closed.TrySetResult();
+            }
+        };
         await guess.StartAsync();
         await guess.SubmitAsync();
         guess.Draft = "same";
         guess.Draft = "same";
         await guess.CreateAsync();
-        await Task.Delay(80);
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(guess.WasWrong);
         Assert.Equal("closed", guess.Notice);
         Assert.Null(guess.State);
+        Assert.Null(guess.Room);
         await guess.StartAsync();
         guess.Draft = new string('a', GameCommand.MaxGuessBytes + 1);
         await guess.SubmitAsync();
-        Assert.Contains(sockets.Sent, static text => text.Contains("start", StringComparison.Ordinal));
+        Assert.DoesNotContain(sockets.Sent, static text => text.Contains("start", StringComparison.Ordinal));
         Assert.DoesNotContain(sockets.Sent, static text => text.Contains("\"guess\"", StringComparison.Ordinal));
         await guess.LeaveAsync();
 
         gameHandler.Enqueue(200, """{"ticket":"bad","userId":"me"}""");
         sockets.Enqueue(["{"]);
+        var malformed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        guess.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(GuessModel.Notice) && !string.IsNullOrEmpty(guess.Notice))
+            {
+                malformed.TrySetResult();
+            }
+        };
         await guess.JoinAsync(GameRoomCode.Parse("ABC234")!);
-        await Task.Delay(80);
+        await malformed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.False(string.IsNullOrEmpty(guess.Notice));
         await guess.LeaveAsync();
 
@@ -436,10 +453,12 @@ public sealed class CoverageTests
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await Task.Yield();
+                if (error is null)
+                {
+                    yield break;
+                }
+
                 throw error;
-#pragma warning disable CS0162
-                yield break;
-#pragma warning restore CS0162
             }
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;

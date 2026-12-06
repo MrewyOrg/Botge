@@ -14,17 +14,18 @@ these terms apply.
 
 ## Who provides the app
 
-The app is part of Botge, which is self-hosted, MIT-licensed software. Each copy of the app connects
-to one Botge deployment, chosen when the app is built. The **operator** who builds and distributes
-that copy runs the deployment and answers for the app they provide, including its privacy notice and
-support. Repository maintainers do not operate or support another person's deployment or build.
-Mandatory consumer and privacy rights remain unaffected.
+The app is part of Botge, which is self-hosted, MIT-licensed software. Each copy of the app reads
+the Botge deployment URL and Discord application ID from `botge.local.json` next to the app. The
+**operator** who builds and distributes that copy runs the deployment and answers for the app they
+provide, including its privacy notice and support. Repository maintainers do not operate or support
+another person's deployment or build. Mandatory consumer and privacy rights remain unaffected.
 
 ## License
 
 The app's source code is licensed under
 [MIT](https://github.com/MrewyOrg/Botge/blob/main/LICENSE.txt). The license does not grant rights in
-third-party emotes, brands, or content shown in the app. The license text is linked from **About**.
+third-party emotes, brands, or content shown in the app. The license text is linked from
+**Settings**.
 
 ## Accounts and access
 
@@ -32,14 +33,36 @@ You sign in with your Discord account in your browser. Using the app requires a 
 good standing, and being old enough to use Discord in your country (at least 13), and is subject to
 Discord's [terms](https://discord.com/terms) and
 [Community Guidelines](https://discord.com/guidelines). The app shows only the servers where you and
-Botge are both members. There is no Microsoft Store listing; you run a copy an operator built.
+the operator's Botge bot are both members, and you can change a server's emotes or settings only
+when that server's roles allow it. You are responsible for activity on your account, including on a
+PC that someone else can unlock. There is no Microsoft Store listing; you run a copy an operator
+built.
 
 ## Acceptable use
 
-Do not use the app to break Discord's terms, the Botge server's rules, or the law. The operator may
-stop a deployment. You can stop using the app and sign out at any time.
+Use the app only as Discord, the operator and the server you manage allow. Do not use it for illegal
+content, intellectual-property infringement, harassment, spam, or attacks on other accounts or
+services, and do not try to get around Botge's permission checks, rate limits or provider access
+controls. Add or remove emotes only where you have the rights and server permissions to do so.
+Adding an emote to a server does not give you or the server rights in its artwork. 7TV emotes remain
+subject to [7TV's terms](https://7tv.app/tos).
 
-## The app is provided as is
+## Guess
 
-The app is provided without warranty, as the MIT license states. The operator of your deployment is
-who you contact about that copy.
+Guess rooms in the app are named by a code that players share themselves. Anyone in the server who
+has a code can join that room, so share codes only with people you want to play with. Guesses and
+scores are visible to everyone in the room.
+
+## Changes and availability
+
+The app is provided as is without warranty, as the MIT license states. Discord, 7TV or the
+operator's deployment can change or stop working, and the operator may limit or discontinue the app
+or its server, subject to applicable law and their published commitments. Nothing in these terms
+excludes liability or statutory rights that cannot lawfully be excluded. The operator should tell
+users about material changes to these terms.
+
+## Contact
+
+For account, privacy or copyright requests, contact the operator of the deployment your app connects
+to. Report software bugs in the [issue tracker](https://github.com/MrewyOrg/Botge/issues), without
+private messages, credentials or personal data.

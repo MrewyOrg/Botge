@@ -1,5 +1,18 @@
 namespace Botge;
 
+/// <summary>The color scheme chosen in Settings.</summary>
+public enum AppearancePreference
+{
+    /// <summary>Follow Windows light or dark mode.</summary>
+    System,
+
+    /// <summary>Always use light mode.</summary>
+    Light,
+
+    /// <summary>Always use dark mode.</summary>
+    Dark,
+}
+
 /// <summary>How long the app may stay in the background before App Lock asks again.</summary>
 public enum AppLockTimeout
 {
@@ -36,7 +49,7 @@ public static class AppLockPolicy
             return false;
         }
 
-        if (backgroundedAt is null)
+        if (backgroundedAt is null || now < backgroundedAt.Value)
         {
             return true;
         }

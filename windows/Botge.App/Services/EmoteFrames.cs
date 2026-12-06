@@ -7,11 +7,19 @@ namespace Botge.Services;
 /// <param name="Width">The width in pixels.</param>
 /// <param name="Height">The height in pixels.</param>
 /// <param name="DurationMilliseconds">How long this frame stays up. Zero for a still image.</param>
-public readonly record struct EmoteFrame(byte[] Bgra, int Width, int Height, int DurationMilliseconds);
+public readonly record struct EmoteFrame(
+    ReadOnlyMemory<byte> Bgra,
+    int Width,
+    int Height,
+    int DurationMilliseconds);
 
 /// <summary>Decodes animated WebP and GIF emotes. WinUI's image control shows only a still frame.</summary>
 public static class EmoteFrames
 {
+    private const int MaxDimension = 4096;
+    private const long MaxPixels = 4096L * 4096L;
+    private const int MaxFrames = 512;
+
     /// <summary>Decodes <paramref name="bytes"/>.</summary>
     /// <param name="bytes">The image file.</param>
     /// <param name="animationsEnabled">Whether later frames are kept. Windows turns this off with Animation effects.</param>
@@ -21,13 +29,31 @@ public static class EmoteFrames
     {
         using var stream = new MemoryStream(bytes.ToArray());
         using var codec = SKCodec.Create(stream) ?? throw new ApiException(ApiFailure.Malformed, "The emote image could not be decoded.");
-        var count = animationsEnabled ? Math.Max(codec.FrameCount, 1) : 1;
-        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var width = codec.Info.Width;
+        var height = codec.Info.Height;
+        if (width <= 0 || height <= 0 || width > MaxDimension || height > MaxDimension || (long)width * height > MaxPixels)
+        {
+            throw new ApiException(ApiFailure.Malformed, "The emote image dimensions are invalid.");
+        }
+
+        var count = animationsEnabled ? Math.Clamp(codec.FrameCount, 1, MaxFrames) : 1;
+        var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
         var frames = new List<EmoteFrame>(count);
         for (var index = 0; index < count; index++)
         {
             using var bitmap = new SKBitmap(info);
-            var result = codec.GetPixels(info, bitmap.GetPixels(), new SKCodecOptions(index));
+            var requiredFrame = codec.FrameInfo.Length > index ? codec.FrameInfo[index].RequiredFrame : -1;
+            if (requiredFrame >= 0 && requiredFrame < frames.Count)
+            {
+                var prior = frames[requiredFrame].Bgra.Span;
+                var target = bitmap.GetPixelSpan();
+                prior[..Math.Min(prior.Length, target.Length)].CopyTo(target);
+            }
+
+            var options = requiredFrame >= 0
+                ? new SKCodecOptions(index, requiredFrame)
+                : new SKCodecOptions(index);
+            var result = codec.GetPixels(info, bitmap.GetPixels(), options);
             if (result is not SKCodecResult.Success and not SKCodecResult.IncompleteInput)
             {
                 throw new ApiException(ApiFailure.Malformed, "The emote image could not be decoded.");
@@ -53,13 +79,17 @@ public static class EmoteFrames
 
         var info = new SKImageInfo(frame.Width, frame.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var bitmap = new SKBitmap(info);
-        System.Runtime.InteropServices.Marshal.Copy(
-            frame.Bgra,
-            0,
-            bitmap.GetPixels(),
-            Math.Min(frame.Bgra.Length, frame.Width * frame.Height * 4));
+        var source = frame.Bgra.Span;
+        var destination = bitmap.GetPixelSpan();
+        source[..Math.Min(source.Length, destination.Length)].CopyTo(destination);
+
         using var surface = SKSurface.Create(info);
         using var filter = SKImageFilter.CreateBlur(radius, radius);
+        if (surface is null || filter is null)
+        {
+            return frame;
+        }
+
         using var paint = new SKPaint { ImageFilter = filter };
         surface.Canvas.DrawBitmap(bitmap, 0, 0, paint);
         using var image = surface.Snapshot();

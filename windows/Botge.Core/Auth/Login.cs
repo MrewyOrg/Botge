@@ -47,18 +47,36 @@ public sealed class LoopbackListener : IAsyncDisposable
         {
             var context = await _listener.GetContextAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
             var url = context.Request.Url;
-            var page = "<!doctype html><title>Botge</title><p>You can close this window.</p>"u8.ToArray();
-            context.Response.Headers.Add("Cache-Control", "no-store");
-            context.Response.ContentType = "text/html; charset=utf-8";
-            context.Response.ContentLength64 = page.Length;
-            await context.Response.OutputStream.WriteAsync(page, cancellationToken).ConfigureAwait(false);
-            context.Response.Close();
-            if (context.Request.IsLocal
+            var matchesCallback = context.Request.IsLocal
                 && url is not null
-                && url.AbsolutePath.Equals("/callback", StringComparison.OrdinalIgnoreCase)
-                && HasState(url, expectedState))
+                && url.AbsolutePath.Equals("/callback", StringComparison.OrdinalIgnoreCase);
+            var accepted = matchesCallback && HasState(url!, expectedState);
+            try
             {
-                return url;
+                if (accepted)
+                {
+                    var page = "<!doctype html><title>Botge</title><p>You can close this window.</p>"u8.ToArray();
+                    context.Response.StatusCode = 200;
+                    context.Response.Headers.Add("Cache-Control", "no-store");
+                    context.Response.ContentType = "text/html; charset=utf-8";
+                    context.Response.ContentLength64 = page.Length;
+                    await context.Response.OutputStream.WriteAsync(page, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    context.Response.StatusCode = matchesCallback ? 400 : 404;
+                }
+
+                context.Response.Close();
+            }
+            catch (HttpListenerException)
+            {
+                // The browser tab may close before reading the reply.
+            }
+
+            if (accepted)
+            {
+                return url!;
             }
         }
     }
@@ -77,11 +95,21 @@ public sealed class LoopbackListener : IAsyncDisposable
         foreach (var part in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var split = part.Split('=', 2);
-            if (split.Length == 2
-                && split[0] == "state"
-                && Uri.UnescapeDataString(split[1]) == expectedState)
+            if (split.Length != 2 || split[0] != "state")
             {
-                return true;
+                continue;
+            }
+
+            try
+            {
+                if (Uri.UnescapeDataString(split[1]) == expectedState)
+                {
+                    return true;
+                }
+            }
+            catch (UriFormatException)
+            {
+                return false;
             }
         }
 
@@ -101,6 +129,9 @@ public sealed class LoopbackListener : IAsyncDisposable
 /// <summary>Signs in through the system browser and a loopback redirect.</summary>
 public static class LoginCoordinator
 {
+    /// <summary>Default wait before an interactive sign-in times out.</summary>
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(5);
+
     /// <summary>Opens Discord, waits for the redirect, and stores the tokens.</summary>
     /// <param name="session">The session that stores the tokens.</param>
     /// <param name="applicationId">The Discord application ID.</param>
@@ -109,11 +140,29 @@ public static class LoginCoordinator
     /// <param name="cancellationToken">Cancels the login. Closing the wait signs nobody in.</param>
     /// <returns>A task that completes when the tokens are saved.</returns>
     /// <exception cref="LoginException">Discord or the redirect failed, or the wait was cancelled.</exception>
+    public static Task SignInAsync(
+        AuthSession session,
+        string applicationId,
+        int? redirectPort,
+        IBrowser browser,
+        CancellationToken cancellationToken = default) =>
+        SignInAsync(session, applicationId, redirectPort, browser, DefaultTimeout, cancellationToken);
+
+    /// <summary>Opens Discord, waits for the redirect up to <paramref name="timeout"/>, and stores the tokens.</summary>
+    /// <param name="session">The session that stores the tokens.</param>
+    /// <param name="applicationId">The Discord application ID.</param>
+    /// <param name="redirectPort">A pinned port, or <see langword="null"/> for an ephemeral one.</param>
+    /// <param name="browser">Opens the authorization page.</param>
+    /// <param name="timeout">Maximum duration to wait for the callback before cancelling.</param>
+    /// <param name="cancellationToken">Cancels the login. Closing the wait signs nobody in.</param>
+    /// <returns>A task that completes when the tokens are saved.</returns>
+    /// <exception cref="LoginException">Discord or the redirect failed, or the wait was cancelled or timed out.</exception>
     public static async Task SignInAsync(
         AuthSession session,
         string applicationId,
         int? redirectPort,
         IBrowser browser,
+        TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
         LoopbackListener listener;
@@ -121,7 +170,7 @@ public static class LoginCoordinator
         {
             listener = LoopbackListener.Start(redirectPort);
         }
-        catch (HttpListenerException)
+        catch (Exception exception) when (exception is HttpListenerException or SocketException)
         {
             throw new LoginException(LoginFailure.Network);
         }
@@ -130,20 +179,20 @@ public static class LoginCoordinator
         {
             var oauth = new DiscordOAuth(applicationId, listener.RedirectUri);
             var pkce = Pkce.Create();
-            var state = Pkce.Create().Verifier;
+            var state = Pkce.Token();
             browser.Open(oauth.AuthorizationUrl(pkce, state));
-            Uri callback;
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(timeout);
             try
             {
-                callback = await listener.WaitAsync(state, cancellationToken).ConfigureAwait(false);
+                var callback = await listener.WaitAsync(state, timeoutCts.Token).ConfigureAwait(false);
+                await session.SignInAsync(oauth, oauth.AuthorizationCode(callback, state), pkce, timeoutCts.Token)
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
                 throw new LoginException(LoginFailure.Cancelled);
             }
-
-            await session.SignInAsync(oauth, oauth.AuthorizationCode(callback, state), pkce, cancellationToken)
-                .ConfigureAwait(false);
         }
     }
 }

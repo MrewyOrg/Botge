@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Botge.Configuration;
 
 /// <summary>Why a compiled-in deployment value cannot be used.</summary>
@@ -116,7 +118,8 @@ public sealed record AppConfiguration
         var portText = redirectPort?.Trim() ?? "";
         if (portText.Length > 0)
         {
-            if (!int.TryParse(portText, out var parsed) || parsed is < 1 or > 65535)
+            if (!int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+                || parsed is < 1 or > 65535)
             {
                 throw new ConfigurationException(ConfigurationFailure.InvalidRedirectPort);
             }
@@ -157,10 +160,10 @@ public sealed record AppConfiguration
 
         var parts = host.Split('.');
         if (parts.Length != 4
-            || !byte.TryParse(parts[0], out var first)
-            || !byte.TryParse(parts[1], out var second)
-            || !byte.TryParse(parts[2], out _)
-            || !byte.TryParse(parts[3], out _))
+            || !byte.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var first)
+            || !byte.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var second)
+            || !byte.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out _)
+            || !byte.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out _))
         {
             return false;
         }

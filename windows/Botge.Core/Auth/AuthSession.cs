@@ -58,7 +58,7 @@ public sealed class AuthSession : IDisposable
     private readonly ISecretStore _store;
     private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private OAuthTokens? _tokens;
+    private volatile OAuthTokens? _tokens;
     private Task<OAuthTokens>? _renewal;
 
     /// <summary>Creates a session and restores tokens saved by an earlier run.</summary>
@@ -99,7 +99,15 @@ public sealed class AuthSession : IDisposable
     {
         var tokens = await ExchangeAsync(DiscordOAuth.TokenUrl, oauth.TokenBody(code, pkce), cancellationToken)
             .ConfigureAwait(false);
-        Save(tokens);
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            Save(tokens);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>Returns an access token that is valid for at least 30 more seconds.</summary>
@@ -114,7 +122,7 @@ public sealed class AuthSession : IDisposable
             return current.AccessToken;
         }
 
-        var renewed = await RenewAsync(cancellationToken).ConfigureAwait(false);
+        var renewed = await RenewAsync(current.AccessToken, cancellationToken).ConfigureAwait(false);
         return renewed.AccessToken;
     }
 
@@ -122,12 +130,30 @@ public sealed class AuthSession : IDisposable
     /// <param name="cancellationToken">Cancels the renewal.</param>
     /// <returns>The renewed tokens.</returns>
     /// <exception cref="SignedOutException">Discord rejected the refresh token.</exception>
-    public async Task<OAuthTokens> RenewAsync(CancellationToken cancellationToken = default)
+    public Task<OAuthTokens> RenewAsync(CancellationToken cancellationToken = default) =>
+        RenewAsync(failedAccessToken: null, cancellationToken);
+
+    /// <summary>Renews the tokens when the current access token still matches <paramref name="failedAccessToken"/>.</summary>
+    /// <param name="failedAccessToken">The rejected access token, or <see langword="null"/> to force renewal.</param>
+    /// <param name="cancellationToken">Cancels waiting for the renewal.</param>
+    /// <returns>The current or renewed tokens.</returns>
+    /// <exception cref="SignedOutException">Discord rejected the refresh token.</exception>
+    public async Task<OAuthTokens> RenewAsync(
+        string? failedAccessToken,
+        CancellationToken cancellationToken = default)
     {
         Task<OAuthTokens> task;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (_tokens is { } existing
+                && failedAccessToken is not null
+                && existing.AccessToken != failedAccessToken
+                && !existing.IsExpiring(_clock.GetUtcNow()))
+            {
+                return existing;
+            }
+
             if (_renewal is not null)
             {
                 task = _renewal;
@@ -141,7 +167,7 @@ public sealed class AuthSession : IDisposable
                     throw new SignedOutException();
                 }
 
-                task = CompleteRenewalAsync(refresh, cancellationToken);
+                task = CompleteRenewalAsync(refresh);
                 _renewal = task;
             }
         }
@@ -153,22 +179,25 @@ public sealed class AuthSession : IDisposable
         return await task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<OAuthTokens> CompleteRenewalAsync(string refresh, CancellationToken cancellationToken)
+    private async Task<OAuthTokens> CompleteRenewalAsync(string refresh)
     {
         try
         {
             OAuthTokens renewed;
             try
             {
-                renewed = await ExchangeAsync(DiscordOAuth.TokenUrl, _oauth.RefreshBody(refresh), cancellationToken)
+                renewed = await ExchangeAsync(DiscordOAuth.TokenUrl, _oauth.RefreshBody(refresh), CancellationToken.None)
                     .ConfigureAwait(false);
             }
             catch (LoginException exception) when (exception.Failure == LoginFailure.Rejected)
             {
-                await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
                 try
                 {
-                    SignOutLocally();
+                    if (_tokens?.RefreshToken == refresh)
+                    {
+                        SignOutLocally();
+                    }
                 }
                 finally
                 {
@@ -178,7 +207,7 @@ public sealed class AuthSession : IDisposable
                 throw new SignedOutException();
             }
 
-            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
             try
             {
                 if (_tokens?.RefreshToken != refresh)
@@ -239,6 +268,10 @@ public sealed class AuthSession : IDisposable
         {
             // Logout still clears the device. A failed revocation expires on its own.
         }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Logout still clears the device if revocation timed out.
+        }
     }
 
     private async Task<OAuthTokens> ExchangeAsync(Uri url, string body, CancellationToken cancellationToken)
@@ -254,6 +287,14 @@ public sealed class AuthSession : IDisposable
         {
             throw new LoginException(LoginFailure.Network);
         }
+        catch (IOException)
+        {
+            throw new LoginException(LoginFailure.Network);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new LoginException(LoginFailure.Network);
+        }
     }
 
     private void Save(OAuthTokens tokens)
@@ -266,7 +307,16 @@ public sealed class AuthSession : IDisposable
 
     private OAuthTokens? ReadStored()
     {
-        var bytes = _store.Read(TokenKey);
+        byte[]? bytes;
+        try
+        {
+            bytes = _store.Read(TokenKey);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+
         if (bytes is null)
         {
             return null;
@@ -275,9 +325,13 @@ public sealed class AuthSession : IDisposable
         try
         {
             var stored = JsonSerializer.Deserialize<StoredTokens>(bytes);
-            return stored is null
-                ? null
-                : new OAuthTokens(stored.AccessToken, stored.RefreshToken, stored.ExpiresAt, stored.Scope);
+            if (stored is null || string.IsNullOrEmpty(stored.AccessToken) || stored.Scope is null)
+            {
+                _store.Delete(TokenKey);
+                return null;
+            }
+
+            return new OAuthTokens(stored.AccessToken, stored.RefreshToken, stored.ExpiresAt, stored.Scope);
         }
         catch (JsonException)
         {

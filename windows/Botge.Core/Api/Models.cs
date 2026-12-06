@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Botge.Api;
 
-/// <summary>JSON options shared by the app API and the token store.</summary>
+/// <summary>JSON options used by the app API.</summary>
 public static class BotgeJson
 {
     /// <summary>Camel-case JSON that omits nulls.</summary>
@@ -23,7 +23,13 @@ public sealed record SharedGuild(
     string Id,
     string Name,
     [property: JsonPropertyName("icon")] Uri? Icon,
-    [property: JsonPropertyName("administrator")] bool IsAdministrator);
+    [property: JsonPropertyName("administrator")] bool IsAdministrator)
+{
+    /// <summary>The Discord CDN icon URL when valid HTTPS, or <see langword="null"/> otherwise.</summary>
+    public Uri? SafeIconUrl => Icon is { IsAbsoluteUri: true, Scheme: "https", Host: "cdn.discordapp.com" }
+        ? Icon
+        : null;
+}
 
 internal sealed record GuildList(
     [property: JsonPropertyName("guilds")] IReadOnlyList<SharedGuild> Guilds);
@@ -149,7 +155,72 @@ public sealed record CatalogEmote
 public sealed record Catalog(
     IReadOnlyList<CatalogEmote> Emotes,
     bool CanManageEmotes,
-    bool CanComposeDiscovery);
+    bool CanComposeDiscovery)
+{
+    /// <summary>Applies the server's added state and compose token to a discovered emote.</summary>
+    /// <param name="discovered">An entry from 7TV discovery.</param>
+    /// <returns>The entry with the server's state applied.</returns>
+    public CatalogEmote Resolve(CatalogEmote discovered)
+    {
+        if (discovered.SevenTvId is not { } id)
+        {
+            return discovered;
+        }
+
+        CatalogEmote? known = null;
+        foreach (var emote in Emotes)
+        {
+            if (emote.SevenTvId == id)
+            {
+                known = emote;
+                break;
+            }
+        }
+
+        return ApplyKnown(discovered, id, known);
+    }
+
+    /// <summary>Applies the server's state to many discovered emotes, indexing the catalog once.</summary>
+    /// <param name="discovered">Entries from 7TV discovery.</param>
+    /// <returns>The entries in the same order with server state applied.</returns>
+    public IReadOnlyList<CatalogEmote> Resolve(IReadOnlyList<CatalogEmote> discovered)
+    {
+        var index = new Dictionary<string, CatalogEmote>(StringComparer.Ordinal);
+        foreach (var emote in Emotes)
+        {
+            if (emote.SevenTvId is { } id && !index.ContainsKey(id))
+            {
+                index[id] = emote;
+            }
+        }
+
+        var resolved = new CatalogEmote[discovered.Count];
+        for (var i = 0; i < discovered.Count; i++)
+        {
+            var entry = discovered[i];
+            if (entry.SevenTvId is not { } id)
+            {
+                resolved[i] = entry;
+                continue;
+            }
+
+            index.TryGetValue(id, out var known);
+            resolved[i] = ApplyKnown(entry, id, known);
+        }
+
+        return resolved;
+    }
+
+    private CatalogEmote ApplyKnown(CatalogEmote discovered, string sevenTvId, CatalogEmote? known)
+    {
+        var token = known?.ComposeToken ?? (CanComposeDiscovery ? $"7tv:{sevenTvId}" : null);
+        return discovered with
+        {
+            IsAdded = known?.IsAdded ?? false,
+            ComposeToken = token,
+        };
+    }
+}
 
 /// <summary>The outcome of one item in a batch emote change.</summary>
 /// <param name="EmoteId">The 7TV emote ID.</param>
@@ -217,6 +288,7 @@ public sealed class EmoteFilter
     /// <summary>The lowercased tag terms, at most <see cref="MaxTagTerms"/>.</summary>
     public IReadOnlyList<string> TagTerms =>
         Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(static term => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToLower(term))
             .Take(MaxTagTerms)
             .ToArray();
 
@@ -637,21 +709,32 @@ public abstract record GameMessage
 
     /// <summary>Decodes one room message.</summary>
     /// <param name="json">The message text.</param>
-    /// <returns>The message.</returns>
-    /// <exception cref="ApiException">The message type is unknown or the body is malformed.</exception>
-    public static GameMessage Parse(string json)
+    /// <returns>The message, or <see langword="null"/> when the message type is unknown.</returns>
+    /// <exception cref="ApiException">The body is malformed.</exception>
+    public static GameMessage? Parse(string json)
     {
         try
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            var type = root.GetProperty("type").GetString();
-            return type switch
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("type", out var typeProperty)
+                || typeProperty.ValueKind != JsonValueKind.String)
             {
-                "state" => new RoomState(ReadState(root.GetProperty("state"))),
+                throw new ApiException(ApiFailure.Malformed);
+            }
+
+            return typeProperty.GetString() switch
+            {
+                "state" => root.TryGetProperty("state", out var stateElement)
+                    ? new RoomState(ReadState(stateElement))
+                    : throw new ApiException(ApiFailure.Malformed),
                 "wrong" => new WrongGuess(),
-                "error" => new RoomError(root.GetProperty("message").GetString() ?? ""),
-                _ => throw new ApiException(ApiFailure.Malformed),
+                "error" => root.TryGetProperty("message", out var messageElement)
+                    && messageElement.ValueKind == JsonValueKind.String
+                    ? new RoomError(messageElement.GetString() ?? "")
+                    : throw new ApiException(ApiFailure.Malformed),
+                _ => null,
             };
         }
         catch (ApiException)

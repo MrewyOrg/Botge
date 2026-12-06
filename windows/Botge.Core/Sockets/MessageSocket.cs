@@ -1,3 +1,4 @@
+using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
 
 namespace Botge.Sockets;
@@ -88,6 +89,10 @@ public sealed class CatalogWatch
             {
                 return;
             }
+            catch (OperationCanceledException)
+            {
+                // HTTP timeout; reconnect after backoff.
+            }
 
             reconnecting = true;
             try
@@ -123,7 +128,13 @@ public sealed class CatalogWatch
                 await foreach (var text in socket.ReceiveAsync(cancellationToken).ConfigureAwait(false))
                 {
                     using var document = System.Text.Json.JsonDocument.Parse(text);
-                    var type = document.RootElement.GetProperty("type").GetString();
+                    if (!document.RootElement.TryGetProperty("type", out var typeElement)
+                        || typeElement.ValueKind != System.Text.Json.JsonValueKind.String)
+                    {
+                        break;
+                    }
+
+                    var type = typeElement.GetString();
                     if (type == "watching")
                     {
                         accepted = true;
@@ -153,6 +164,10 @@ public sealed class CatalogWatch
             catch (InvalidOperationException)
             {
                 // The socket closed.
+            }
+            catch (WebSocketException)
+            {
+                // The WebSocket connection failed; the caller reconnects.
             }
             catch (IOException)
             {

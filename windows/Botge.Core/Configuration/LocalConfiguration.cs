@@ -25,6 +25,11 @@ public static class LocalConfiguration
         {
             using var document = JsonDocument.Parse(File.ReadAllText(path));
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new ConfigurationException(ConfigurationFailure.InvalidApiBaseUrl);
+            }
+
             var url = Text(root, "apiBaseUrl");
             var applicationId = Text(root, "discordApplicationId");
             string? port = null;
@@ -35,7 +40,7 @@ public static class LocalConfiguration
 
             return AppConfiguration.Parse(url, applicationId, allowsLocalHttp, port);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
             throw new ConfigurationException(ConfigurationFailure.InvalidApiBaseUrl);
         }

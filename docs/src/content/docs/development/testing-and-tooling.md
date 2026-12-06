@@ -2,7 +2,7 @@
 title: Testing & Tooling (botge-dev)
 description: Prerequisites, botge-dev CLI subcommands, test suites, and coverage gates.
 sidebar:
-  order: 5
+  order: 7
 ---
 
 Repository tooling, CI helpers, and cross-language verifiers live in `scripts/botge_dev/`, exposed

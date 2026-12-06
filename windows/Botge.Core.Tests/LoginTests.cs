@@ -18,9 +18,9 @@ public sealed class LoginTests
         var state = Query(authorize, "state");
         using var client = new HttpClient();
         using var ignored = await client.GetAsync(new Uri(new Uri(redirect), "/nope"));
-        Assert.Equal(HttpStatusCode.OK, ignored.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, ignored.StatusCode);
         using var wrong = await client.GetAsync(new Uri(redirect + "?code=nope&state=wrong"));
-        Assert.Equal(HttpStatusCode.OK, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         using var response = await client.GetAsync(new Uri(redirect + "?code=abc&state=" + Uri.EscapeDataString(state)));
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -61,8 +61,12 @@ public sealed class LoginTests
                 Assert.Throws<ConfigurationException>(() => LocalConfiguration.Load(directory.FullName, false)).Failure);
             File.WriteAllText(
                 Path.Combine(directory.FullName, LocalConfiguration.FileName),
-                """{"apiBaseUrl":"https://botge.example.com/app/v1","discordApplicationId":"123456789012345678","redirectPort":4317}""");
+                """{"apiBaseUrl":"https://botge.example.com/app/v1","discordApplicationId":"123456789012345678","redirectPort":"4317"}""");
             Assert.Equal(4317, LocalConfiguration.Load(directory.FullName, false).RedirectPort);
+            File.WriteAllText(
+                Path.Combine(directory.FullName, LocalConfiguration.FileName),
+                """{"apiBaseUrl":"https://botge.example.com/app/v1","discordApplicationId":"123456789012345678","redirectPort":null}""");
+            Assert.Null(LocalConfiguration.Load(directory.FullName, false).RedirectPort);
         }
         finally
         {

@@ -48,7 +48,7 @@ public sealed class LoginException : Exception
     public bool IsRetryable => Failure is LoginFailure.Network;
 }
 
-/// <summary>Discord tokens kept in Credential Locker.</summary>
+/// <summary>Discord tokens kept in the user's secret store.</summary>
 public sealed class OAuthTokens
 {
     /// <summary>Creates a token set.</summary>
@@ -208,6 +208,11 @@ public sealed class DiscordOAuth
     /// <exception cref="LoginException">Discord rejected the request or the body is invalid.</exception>
     public static OAuthTokens Tokens(int status, string body, DateTimeOffset now)
     {
+        if (status == 429)
+        {
+            throw new LoginException(LoginFailure.Network);
+        }
+
         if (status is >= 400 and <= 499)
         {
             throw new LoginException(LoginFailure.Rejected);
@@ -222,11 +227,19 @@ public sealed class DiscordOAuth
         {
             using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new LoginException(LoginFailure.Malformed);
+            }
+
             var tokenType = root.GetProperty("token_type").GetString();
             var access = root.GetProperty("access_token").GetString();
             var expiresIn = root.GetProperty("expires_in").GetInt32();
-            var scope = root.TryGetProperty("scope", out var scopeValue) ? scopeValue.GetString() ?? "" : "";
+            var scope = root.TryGetProperty("scope", out var scopeValue) && scopeValue.ValueKind == JsonValueKind.String
+                ? scopeValue.GetString() ?? ""
+                : "";
             string? refresh = root.TryGetProperty("refresh_token", out var refreshValue)
+                && refreshValue.ValueKind == JsonValueKind.String
                 ? refreshValue.GetString()
                 : null;
             if (!string.Equals(tokenType, "Bearer", StringComparison.OrdinalIgnoreCase)
@@ -250,6 +263,14 @@ public sealed class DiscordOAuth
         {
             throw new LoginException(LoginFailure.Malformed);
         }
+        catch (InvalidOperationException)
+        {
+            throw new LoginException(LoginFailure.Malformed);
+        }
+        catch (FormatException)
+        {
+            throw new LoginException(LoginFailure.Malformed);
+        }
     }
 
     /// <summary>Encodes ordered fields as <c>application/x-www-form-urlencoded</c>.</summary>
@@ -262,7 +283,7 @@ public sealed class DiscordOAuth
         callback.Scheme == RedirectUri.Scheme
         && callback.Host == RedirectUri.Host
         && callback.Port == RedirectUri.Port
-        && callback.AbsolutePath == RedirectUri.AbsolutePath;
+        && callback.AbsolutePath.Equals(RedirectUri.AbsolutePath, StringComparison.OrdinalIgnoreCase);
 
     private static Dictionary<string, string> ParseQuery(string query)
     {

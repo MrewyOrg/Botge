@@ -10,7 +10,7 @@ only; the WinUI project needs Windows, and CI builds it.
 
 - Logic belongs in `Botge.Core`, tested with xUnit. Pages stay thin and take the runtime plus the
   shell model.
-- Tokens stay in `PasswordVaultStore`. Never log them or put them in roaming settings.
+- Tokens stay in `DpapiSecretStore`. Never log them or put them in roaming settings.
 - A debug build may use plain HTTP to a local host. Release builds require HTTPS.
 - Destructive actions use a confirm dialog. Server settings are a draft until Save.
 
@@ -30,4 +30,5 @@ Linters cannot judge these. Each names its source in the
 - **Motion:** emote frames respect Windows Animation effects (`csharp-winui-motion.md`).
 - **Accessibility:** controls have visible text; dialogs name the action
   (`csharp-winui-accessibility.md`).
-- **Privacy:** request only `identify`; disclose data in `docs/WINDOWS_PRIVACY.md`.
+- **Privacy:** request only `identify`; disclose data in `docs/WINDOWS_PRIVACY.md` and
+  `docs/src/content/docs/legal/windows-privacy.md`.

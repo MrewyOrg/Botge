@@ -20,6 +20,7 @@ from botge_dev.cli import app as root_app
         ('ios', 'generate', '--help'),
         ('android', '--help'),
         ('android', 'screenshots', '--help'),
+        ('windows', '--help'),
         ('activity', '--help'),
         ('docs', '--help'),
         ('web', '--help'),

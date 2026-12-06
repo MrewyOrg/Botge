@@ -8,8 +8,9 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 
-[*.{cs,csproj,props}]
+[*.cs]
 indent_size = 4
+max_line_length = 100
 
 [*.cs]
 dotnet_sort_system_directives_first = true:error
@@ -33,5 +34,11 @@ dotnet_diagnostic.CA1054.severity = none
 dotnet_diagnostic.CA1055.severity = none
 dotnet_diagnostic.CA1812.severity = none
 
+[*.{csproj,props,slnx,xaml,manifest}]
+indent_size = 2
+
 [*.{md,yml,yaml,json}]
 indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

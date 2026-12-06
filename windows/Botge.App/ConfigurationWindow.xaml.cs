@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 
 namespace Botge;
 
@@ -11,6 +12,12 @@ public sealed partial class ConfigurationWindow : Window
     {
         InitializeComponent();
         SystemBackdrop = new MicaBackdrop();
+        AppHost.ApplyWindowIcon(this);
+        if (Content is FrameworkElement root)
+        {
+            root.RequestedTheme = AppHost.ToElementTheme(AppPreferences.Appearance);
+        }
+
         Message.Text = message;
     }
 }

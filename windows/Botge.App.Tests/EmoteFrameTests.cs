@@ -20,4 +20,22 @@ public sealed class EmoteFrameTests
         Assert.Equal(still[0].Width, animated[0].Width);
         Assert.Throws<ApiException>(() => EmoteFrames.Decode([1, 2, 3], animationsEnabled: true));
     }
+
+    [Fact]
+    public void BlurSkipsTinyRadiiAndInvalidSizesAndBlursValidFrames()
+    {
+        var clear = new EmoteFrame(new byte[4 * 4 * 4], 4, 4, 0);
+        Assert.Equal(clear, EmoteFrames.Blur(clear, 0.2f));
+
+        var empty = new EmoteFrame([], 0, 4, 0);
+        Assert.Equal(empty, EmoteFrames.Blur(empty, 4f));
+
+        var pixels = new byte[4 * 4 * 4];
+        pixels[0] = 255;
+        pixels[3] = 255;
+        var blurred = EmoteFrames.Blur(new EmoteFrame(pixels, 4, 4, 0), 2f);
+        Assert.Equal(4, blurred.Width);
+        Assert.Equal(4, blurred.Height);
+        Assert.Equal(pixels.Length, blurred.Bgra.Length);
+    }
 }

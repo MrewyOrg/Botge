@@ -27,9 +27,7 @@ jobs:
           no-dev: 'true'
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v6.1.0
-        with:
-          global-json-file: windows/global.json
+        uses: $/.github/actions/windows-setup
 
       - name: Lint, test, enforce coverage and publish
         env:

@@ -31,7 +31,10 @@ public enum AppSection
 /// <summary>Signed-in shell state: section, servers, and sign-out.</summary>
 public sealed class ShellModel : ObservableModel
 {
+    private const string GuildsCacheKey = "guilds";
+
     private readonly BotgeApi _api;
+    private readonly SnapshotCache? _cache;
     private AppSection _section = AppSection.Emotes;
     private IReadOnlyList<SharedGuild> _guilds = [];
     private string? _guildId;
@@ -39,7 +42,12 @@ public sealed class ShellModel : ObservableModel
 
     /// <summary>Creates a shell for a signed-in API client.</summary>
     /// <param name="api">The app API.</param>
-    public ShellModel(BotgeApi api) => _api = api;
+    /// <param name="cache">Optional snapshot cache for startup hydration.</param>
+    public ShellModel(BotgeApi api, SnapshotCache? cache = null)
+    {
+        _api = api;
+        _cache = cache;
+    }
 
     /// <summary>The selected section.</summary>
     public AppSection Section
@@ -83,6 +91,35 @@ public sealed class ShellModel : ObservableModel
     /// <summary>The last load error, when the server list failed.</summary>
     public string? Error => _error;
 
+    /// <summary>Hydrates servers from the local snapshot cache when nothing is loaded yet.</summary>
+    /// <param name="preferredGuildId">Optional saved guild ID to restore when still present.</param>
+    /// <returns><see langword="true"/> when cached guilds were applied.</returns>
+    public bool LoadCached(string? preferredGuildId = null)
+    {
+        if (_guilds.Count > 0 || _cache?.Read<IReadOnlyList<SharedGuild>>(GuildsCacheKey) is not { Count: > 0 } cached)
+        {
+            return false;
+        }
+
+        _guilds = cached;
+        var preferred = preferredGuildId is not null && cached.Any(guild => guild.Id == preferredGuildId)
+            ? preferredGuildId
+            : null;
+        if (preferred is not null)
+        {
+            _guildId = preferred;
+        }
+        else if (_guildId is null || _guilds.All(guild => guild.Id != _guildId))
+        {
+            _guildId = _guilds[0].Id;
+        }
+
+        Notify(nameof(Guilds));
+        Notify(nameof(GuildId));
+        Notify(nameof(Guild));
+        return true;
+    }
+
     /// <summary>Loads servers and selects the first one.</summary>
     /// <param name="cancellationToken">Cancels the load.</param>
     /// <returns>A task that completes when the list is stored.</returns>
@@ -91,8 +128,13 @@ public sealed class ShellModel : ObservableModel
         try
         {
             _guilds = await _api.GuildsAsync(cancellationToken).ConfigureAwait(false);
-            _guildId ??= _guilds.Count == 0 ? null : _guilds[0].Id;
+            if (_guildId is null || _guilds.All(guild => guild.Id != _guildId))
+            {
+                _guildId = _guilds.Count == 0 ? null : _guilds[0].Id;
+            }
+
             _error = null;
+            _cache?.Write(GuildsCacheKey, _guilds);
         }
         catch (ApiException exception)
         {
@@ -118,6 +160,18 @@ public sealed class ShellModel : ObservableModel
         Notify(nameof(GuildId));
         Notify(nameof(Guild));
     }
+
+    /// <summary>Clears loaded servers and the active selection on sign-out.</summary>
+    public void Clear()
+    {
+        _guilds = [];
+        _guildId = null;
+        _error = null;
+        Notify(nameof(Guilds));
+        Notify(nameof(GuildId));
+        Notify(nameof(Guild));
+        Notify(nameof(Error));
+    }
 }
 
 /// <summary>Emote catalog, selection, and 7TV discovery for one server.</summary>
@@ -126,6 +180,7 @@ public sealed class EmotesModel : ObservableModel
     private readonly BotgeApi _api;
     private readonly SevenTvDiscovery _discovery;
     private readonly string _guildId;
+    private readonly SnapshotCache? _cache;
     private Catalog? _catalog;
     private readonly EmoteFilter _filter = new();
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
@@ -140,11 +195,13 @@ public sealed class EmotesModel : ObservableModel
     /// <param name="api">The app API.</param>
     /// <param name="discovery">The 7TV client.</param>
     /// <param name="guildId">The Discord server ID.</param>
-    public EmotesModel(BotgeApi api, SevenTvDiscovery discovery, string guildId)
+    /// <param name="cache">Optional snapshot cache for startup hydration.</param>
+    public EmotesModel(BotgeApi api, SevenTvDiscovery discovery, string guildId, SnapshotCache? cache = null)
     {
         _api = api;
         _discovery = discovery;
         _guildId = guildId;
+        _cache = cache;
     }
 
     /// <summary>The loaded catalog.</summary>
@@ -160,8 +217,9 @@ public sealed class EmotesModel : ObservableModel
     /// <summary>Selected 7TV IDs, at most 12.</summary>
     public IReadOnlyList<string> Selected => _selected.ToArray();
 
-    /// <summary>The latest trending page.</summary>
-    public IReadOnlyList<CatalogEmote> Trending => _trending;
+    /// <summary>The latest discovery list resolved against the server catalog when loaded.</summary>
+    public IReadOnlyList<CatalogEmote> Trending =>
+        _catalog is null ? _trending : _catalog.Resolve(_trending);
 
     /// <summary>The 7TV ranking the discovery list is showing.</summary>
     public DiscoveryMode Discovery => _ranking;
@@ -175,14 +233,32 @@ public sealed class EmotesModel : ObservableModel
     /// <summary>The last confirmation or error.</summary>
     public string? Status => _status;
 
+    /// <summary>Hydrates the catalog from the local snapshot cache when not yet loaded.</summary>
+    /// <returns><see langword="true"/> when a cached catalog was applied.</returns>
+    public bool LoadCached()
+    {
+        if (_catalog is not null || _cache?.Read<Catalog>($"catalog-{_guildId}") is not { } cached)
+        {
+            return false;
+        }
+
+        _catalog = cached;
+        Notify(nameof(Catalog));
+        Notify(nameof(Visible));
+        Notify(nameof(Trending));
+        return true;
+    }
+
     /// <summary>Loads the catalog.</summary>
     /// <param name="cancellationToken">Cancels the load.</param>
     /// <returns>A task that completes when the catalog is stored.</returns>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         _catalog = await _api.CatalogAsync(_guildId, cancellationToken).ConfigureAwait(false);
+        _cache?.Write($"catalog-{_guildId}", _catalog);
         Notify(nameof(Catalog));
         Notify(nameof(Visible));
+        Notify(nameof(Trending));
     }
 
     /// <summary>Toggles selection of one emote, up to 12.</summary>
@@ -233,9 +309,15 @@ public sealed class EmotesModel : ObservableModel
         }
 
         _status = string.Join(" ", results.Select(static result => result.Message));
-        await LoadAsync(cancellationToken).ConfigureAwait(false);
-        Notify(nameof(Selected));
-        Notify(nameof(Status));
+        try
+        {
+            await LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Notify(nameof(Selected));
+            Notify(nameof(Status));
+        }
     }
 
     /// <summary>Loads one trending page from 7TV.</summary>
@@ -262,17 +344,20 @@ public sealed class EmotesModel : ObservableModel
             return;
         }
 
+        var replace = page == 1 || mode != _ranking;
         _ranking = mode;
         _discoveryPage = page;
         _discoveryPageCount = loaded.PageCount;
-        _trending = page == 1 ? loaded.Emotes : [.. _trending, .. loaded.Emotes];
+        _trending = replace ? loaded.Emotes : [.. _trending, .. loaded.Emotes];
+        Notify(nameof(Discovery));
+        Notify(nameof(DiscoveryPage));
         Notify(nameof(Trending));
         Notify(nameof(HasMoreDiscovery));
     }
 }
 
 /// <summary>A Guess room for one server.</summary>
-public sealed class GuessModel : ObservableModel
+public sealed class GuessModel : ObservableModel, IAsyncDisposable
 {
     private readonly BotgeApi _api;
     private readonly ISocketConnector _sockets;
@@ -284,6 +369,7 @@ public sealed class GuessModel : ObservableModel
     private bool _wrong;
     private string? _notice;
     private IMessageSocket? _socket;
+    private CancellationTokenSource? _readCts;
 
     /// <summary>Creates a Guess model.</summary>
     /// <param name="api">The app API.</param>
@@ -295,6 +381,10 @@ public sealed class GuessModel : ObservableModel
         _sockets = sockets;
         _guildId = guildId;
     }
+
+    /// <summary>Leaves the room and releases socket and read resources.</summary>
+    /// <returns>A task that completes when cleanup finishes.</returns>
+    public ValueTask DisposeAsync() => new(LeaveAsync());
 
     /// <summary>The Discord server this room belongs to.</summary>
     public string GuildId => _guildId;
@@ -355,18 +445,25 @@ public sealed class GuessModel : ObservableModel
                 System.Text.Json.JsonSerializer.Serialize(new { type = "join", ticket = ticket.Ticket }),
                 cancellationToken).ConfigureAwait(false);
         }
-        catch (System.Net.WebSockets.WebSocketException)
+        catch
         {
             await socket.DisposeAsync().ConfigureAwait(false);
             throw;
         }
 
+        _readCts = new CancellationTokenSource();
         _socket = socket;
         _room = room;
         _playerId = ticket.UserId;
+        _notice = null;
+        _wrong = false;
+        _draft = "";
         Notify(nameof(Room));
         Notify(nameof(PlayerId));
-        _ = ReadAsync(socket, cancellationToken);
+        Notify(nameof(Notice));
+        Notify(nameof(WasWrong));
+        Notify(nameof(Draft));
+        _ = ReadAsync(socket, _readCts.Token);
     }
 
     /// <summary>Asks the room to start a match.</summary>
@@ -406,54 +503,123 @@ public sealed class GuessModel : ObservableModel
     /// <returns>A task that completes when the socket is disposed.</returns>
     public async Task LeaveAsync()
     {
+        if (_readCts is not null)
+        {
+            var cts = _readCts;
+            _readCts = null;
+            await cts.CancelAsync().ConfigureAwait(false);
+            cts.Dispose();
+        }
+
         if (_socket is not null)
         {
-            await _socket.DisposeAsync().ConfigureAwait(false);
+            var socket = _socket;
             _socket = null;
+            await socket.DisposeAsync().ConfigureAwait(false);
         }
 
         _room = null;
         _state = null;
+        _playerId = "";
+        _draft = "";
+        _wrong = false;
+        _notice = null;
         Notify(nameof(Room));
         Notify(nameof(State));
+        Notify(nameof(PlayerId));
+        Notify(nameof(Draft));
+        Notify(nameof(WasWrong));
+        Notify(nameof(Notice));
+        Notify(nameof(NeedsLeaveConfirmation));
     }
 
     private async Task ReadAsync(IMessageSocket socket, CancellationToken cancellationToken)
     {
-        await foreach (var text in socket.ReceiveAsync(cancellationToken).ConfigureAwait(false))
+        try
         {
-            GameMessage message;
-            try
+            await foreach (var text in socket.ReceiveAsync(cancellationToken).ConfigureAwait(false))
             {
-                message = GameMessage.Parse(text);
-            }
-            catch (ApiException exception)
-            {
-                _notice = string.IsNullOrEmpty(exception.Detail) ? exception.Message : exception.Detail;
-                Notify(nameof(Notice));
-                return;
+                if (!ReferenceEquals(_socket, socket))
+                {
+                    return;
+                }
+
+                GameMessage? message;
+                try
+                {
+                    message = GameMessage.Parse(text);
+                }
+                catch (ApiException exception)
+                {
+                    await FailReadAsync(
+                        socket,
+                        string.IsNullOrEmpty(exception.Detail) ? exception.Message : exception.Detail).ConfigureAwait(false);
+                    return;
+                }
+
+                if (message is null)
+                {
+                    continue;
+                }
+
+                switch (message)
+                {
+                    case GameMessage.RoomState state:
+                        _state = state.Value;
+                        _wrong = false;
+                        Notify(nameof(State));
+                        Notify(nameof(WasWrong));
+                        Notify(nameof(NeedsLeaveConfirmation));
+                        break;
+                    case GameMessage.WrongGuess:
+                        _wrong = true;
+                        Notify(nameof(WasWrong));
+                        break;
+                    case GameMessage.RoomError error:
+                        await FailReadAsync(socket, error.Reason).ConfigureAwait(false);
+                        return;
+                }
             }
 
-            switch (message)
+            if (ReferenceEquals(_socket, socket) && !cancellationToken.IsCancellationRequested)
             {
-                case GameMessage.RoomState state:
-                    _state = state.Value;
-                    _wrong = false;
-                    Notify(nameof(State));
-                    Notify(nameof(WasWrong));
-                    break;
-                case GameMessage.WrongGuess:
-                    _wrong = true;
-                    Notify(nameof(WasWrong));
-                    break;
-                case GameMessage.RoomError error:
-                    _state = null;
-                    _notice = error.Reason;
-                    Notify(nameof(State));
-                    Notify(nameof(Notice));
-                    return;
+                await FailReadAsync(socket, "The room connection closed.").ConfigureAwait(false);
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // LeaveAsync cancelled the read loop.
+        }
+        catch (System.Net.WebSockets.WebSocketException)
+        {
+            await FailReadAsync(socket, "The room connection closed.").ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            await FailReadAsync(socket, "The room connection closed.").ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            await FailReadAsync(socket, "The room connection closed.").ConfigureAwait(false);
+        }
+    }
+
+    private async Task FailReadAsync(IMessageSocket socket, string notice)
+    {
+        if (!ReferenceEquals(_socket, socket))
+        {
+            return;
+        }
+
+        _socket = null;
+        await socket.DisposeAsync().ConfigureAwait(false);
+        _room = null;
+        _state = null;
+        _notice = notice;
+        Notify(nameof(Room));
+        Notify(nameof(State));
+        Notify(nameof(Notice));
+        Notify(nameof(NeedsLeaveConfirmation));
     }
 }
 
@@ -462,23 +628,29 @@ public sealed class ServerSettingsModel : ObservableModel
 {
     private readonly BotgeApi _api;
     private readonly string _guildId;
+    private readonly bool _isAdministrator;
     private VoiceSettings _voice = new();
     private VoiceSettings _savedVoice = new();
     private EmotePolicy _policy = new();
     private EmotePolicy _savedPolicy = new();
-    private BorderColor? _border = BorderColor.White;
-    private BorderColor? _savedBorder = BorderColor.White;
+    private BorderColor? _border;
+    private BorderColor? _savedBorder;
     private IReadOnlyList<VoiceChannel> _channels = [];
     private IReadOnlyList<GuildRole> _roles = [];
 
     /// <summary>Creates a settings model.</summary>
     /// <param name="api">The app API.</param>
     /// <param name="guildId">The Discord server ID.</param>
-    public ServerSettingsModel(BotgeApi api, string guildId)
+    /// <param name="isAdministrator">Whether the user administers the server and can edit voice/emote policy.</param>
+    public ServerSettingsModel(BotgeApi api, string guildId, bool isAdministrator = true)
     {
         _api = api;
         _guildId = guildId;
+        _isAdministrator = isAdministrator;
     }
+
+    /// <summary>Whether the user administers this server.</summary>
+    public bool IsAdministrator => _isAdministrator;
 
     /// <summary>The voice draft.</summary>
     public VoiceSettings Voice => _voice;
@@ -497,24 +669,43 @@ public sealed class ServerSettingsModel : ObservableModel
 
     /// <summary>Whether save would change something.</summary>
     public bool IsDirty =>
-        _voice != _savedVoice || _policy != _savedPolicy || _border?.Hex != _savedBorder?.Hex;
+        (_isAdministrator && (_voice != _savedVoice || !PoliciesEqual(_policy, _savedPolicy)))
+        || _border?.Hex != _savedBorder?.Hex;
 
     /// <summary>Loads the saved settings.</summary>
     /// <param name="cancellationToken">Cancels the load.</param>
     /// <returns>A task that completes when the drafts match the server.</returns>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        var voice = await _api.VoiceOptionsAsync(_guildId, cancellationToken).ConfigureAwait(false);
-        var policy = await _api.EmotePolicyAsync(_guildId, cancellationToken).ConfigureAwait(false);
+        if (_isAdministrator)
+        {
+            var voice = await _api.VoiceOptionsAsync(_guildId, cancellationToken).ConfigureAwait(false);
+            var policy = await _api.EmotePolicyAsync(_guildId, cancellationToken).ConfigureAwait(false);
+            _savedVoice = voice.Settings;
+            _voice = voice.Settings;
+            _channels = voice.Choices;
+            _savedPolicy = policy.Policy;
+            _policy = policy.Policy;
+            _roles = policy.Choices;
+        }
+        else
+        {
+            _savedVoice = new VoiceSettings();
+            _voice = _savedVoice;
+            _channels = [];
+            _savedPolicy = new EmotePolicy();
+            _policy = _savedPolicy;
+            _roles = [];
+        }
+
         var border = await _api.BorderColorAsync(_guildId, cancellationToken).ConfigureAwait(false);
-        _savedVoice = voice.Settings;
-        _voice = voice.Settings;
-        _channels = voice.Choices;
-        _savedPolicy = policy.Policy;
-        _policy = policy.Policy;
-        _roles = policy.Choices;
         _savedBorder = border;
         _border = border;
+        Notify(nameof(Voice));
+        Notify(nameof(Channels));
+        Notify(nameof(Policy));
+        Notify(nameof(Roles));
+        Notify(nameof(Border));
         Notify(nameof(IsDirty));
     }
 
@@ -550,7 +741,7 @@ public sealed class ServerSettingsModel : ObservableModel
     /// <returns>A task that completes when the server has the drafts.</returns>
     public async Task SaveAsync(CancellationToken cancellationToken = default)
     {
-        if (_voice != _savedVoice)
+        if (_isAdministrator && _voice != _savedVoice)
         {
             var saved = await _api.SaveVoiceAsync(_guildId, _voice, cancellationToken).ConfigureAwait(false);
             _savedVoice = saved.Settings;
@@ -558,7 +749,7 @@ public sealed class ServerSettingsModel : ObservableModel
             _channels = saved.Choices;
         }
 
-        if (_policy != _savedPolicy)
+        if (_isAdministrator && !PoliciesEqual(_policy, _savedPolicy))
         {
             var saved = await _api.SaveEmotePolicyAsync(_guildId, _policy, cancellationToken).ConfigureAwait(false);
             _savedPolicy = saved.Policy;
@@ -572,8 +763,18 @@ public sealed class ServerSettingsModel : ObservableModel
             _border = _savedBorder;
         }
 
+        Notify(nameof(Voice));
+        Notify(nameof(Channels));
+        Notify(nameof(Policy));
+        Notify(nameof(Roles));
+        Notify(nameof(Border));
         Notify(nameof(IsDirty));
     }
+
+    private static bool PoliciesEqual(EmotePolicy left, EmotePolicy right) =>
+        left.SevenTvSet == right.SevenTvSet
+        && left.AllowsEveryone == right.AllowsEveryone
+        && left.AllowedRoleIds.SequenceEqual(right.AllowedRoleIds, StringComparer.Ordinal);
 
     /// <summary>Drops unsaved edits.</summary>
     public void Discard()

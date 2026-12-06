@@ -179,7 +179,7 @@ user, hosting, development and API docs:
 - Legal: [Terms of Service](https://mrewyorg.github.io/Botge/legal/terms/) and
   [Privacy Policy](https://mrewyorg.github.io/Botge/legal/privacy/), the iPhone and Mac
   [App Terms](https://mrewyorg.github.io/Botge/legal/app-terms/) and
-  [App Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/), and the Android
+  [App Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/), the Android
   [Terms](https://mrewyorg.github.io/Botge/legal/android-terms/) and
   [Privacy Policy](https://mrewyorg.github.io/Botge/legal/android-privacy/), and the Windows
   [Terms](https://mrewyorg.github.io/Botge/legal/windows-terms/) and

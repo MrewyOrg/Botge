@@ -120,8 +120,9 @@ Builds and CI never fetch reference snapshots.
   `ApiException` carry a failure kind. They are not serialized. `csharp-fdg-exception-throwing.md`.
 - **Nested result records.** CA1034 is off for `MatchResult`, `GameMessage` and the other nested
   records. `csharp-fdg-nested-types.md`.
-- **Nullable already rejects null.** CA1062 is off. CA1054 and CA1055 are off where a string is
-  unvalidated configuration text or base64, not a URI.
+- **Nullable already rejects null.** CA1062 is off. CA1054 and CA1055 are suppressed globally in
+  `windows/.editorconfig` so unvalidated configuration strings and base64 payloads do not require
+  `Uri` overloads.
 - **JSON constructs internal DTOs.** CA1812 is off. `csharp-fdg-serialization.md`.
 - **No logger.** CA1848 is off. Tokens are never written to a log.
 - **`var` is a suggestion.** IDE0008 is not an error. File-scoped namespaces, collection expressions
@@ -130,27 +131,31 @@ Builds and CI never fetch reference snapshots.
   blocks on critical advisories.
 - **WinUI resumes on the UI thread.** `Botge.App` suppresses CA2007. Core uses
   `ConfigureAwait(false)`.
-- **Tests.** `AnalysisMode` is Default. CA1305, CA1849, CA2000, CA2007, CA2025 and CS9113 are off
-  because test doubles and scripted HTTP handlers trip them.
+- **Tests.** `AnalysisMode` is Default and `EnforceCodeStyleInBuild` is false. CA1305, CA1849,
+  CA2000, CA2007, CA2025 and CS9113 are off because test doubles and scripted HTTP handlers trip
+  them.
 
 ### Coverage exclusions
 
 Coverlet enforces 90% line coverage per class and 90% line and branch coverage per project
-(`botge-dev windows test`). Compiler-generated async state machines (class names containing `<`) are
-not separate classes. Generated WinUI files (`*.g.cs`, `*.g.i.cs`) and XAML code-behind
-(`*.xaml.cs`) are excluded: the pages stay thin and `dotnet test` does not construct them. Also
-excluded, with the reason that they cannot run under `dotnet test` without a side effect on the
-machine: `PasswordVaultStore.cs` (Credential Locker), `SystemBrowser.cs` (opens the real browser),
-`ClientWebSocketConnector.cs` (opens a network socket) and `AppHost.cs` (composes the window). The
-login flow they call lives in `LoginCoordinator` and stays inside the gate. `EmoteFrames` is tested
-on Windows.
+(`botge-dev windows test`). Compiler-generated async state machines and lambdas are folded into
+their enclosing class so async business logic stays measured. Generated WinUI files (`*.g.cs`,
+`*.g.i.cs`) and XAML code-behind (`*.xaml.cs`) are excluded: the pages stay thin and `dotnet test`
+does not construct them. Also excluded, with the reason that they cannot run under `dotnet test`
+without a side effect on the machine: `DpapiSecretStore.cs` (Windows DPAPI user secret store),
+`SystemBrowser.cs` (opens the real browser), `ClientWebSocketConnector.cs` (opens a network socket),
+`GuessNotifier.cs` (posts Windows app notifications), `WindowsHello.cs` (shows the Windows Hello
+prompt) and `AppHost.cs` (composes the window and WinUI bitmap helpers). The login flow they call
+lives in `LoginCoordinator`, while `AppPreferences` and `EmoteImageCache` are pure managed services,
+so all of them stay inside the gate. `EmoteFrames`, `AppPreferences`, and `EmoteImageCache` are
+tested on Windows.
 
 ## Provenance and licenses
 
 Snapshots retain original bytes and notices; no upstream text was edited.
 
-| Publisher                      | Revision                                   | License   |
-| ------------------------------ | ------------------------------------------ | --------- |
-| .NET docs                      | `657306b1f59a35e9bcf1d7905bd9ee02174075b6` | CC-BY-4.0 |
-| .NET runtime                   | `6d574553e558082e62acb45eec182efb57f44762` | MIT       |
-| MicrosoftDocs/windows-dev-docs | `a3812316d9d6678be4e526ffb4b1c4f3958d956d` | CC-BY-4.0 |
+| Publisher                      | Revision                                   | License         |
+| ------------------------------ | ------------------------------------------ | --------------- |
+| .NET docs                      | `657306b1f59a35e9bcf1d7905bd9ee02174075b6` | CC-BY-4.0 / MIT |
+| .NET runtime                   | `6d574553e558082e62acb45eec182efb57f44762` | MIT             |
+| MicrosoftDocs/windows-dev-docs | `a3812316d9d6678be4e526ffb4b1c4f3958d956d` | CC-BY-4.0 / MIT |

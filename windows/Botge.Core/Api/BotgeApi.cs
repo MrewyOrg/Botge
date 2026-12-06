@@ -117,7 +117,9 @@ public sealed class BotgeApi
         var normalized = settings.Normalized();
         if (!normalized.IsStatusValid)
         {
-            throw new ApiException(ApiFailure.Rejected, "The status can't be longer than 128 bytes.");
+            throw new ApiException(
+                ApiFailure.Rejected,
+                "The status can't contain control characters or exceed 128 bytes.");
         }
 
         return PostAsync<VoiceOptions>("settings/voice", new VoiceBody(guildId, normalized), cancellationToken);
@@ -260,7 +262,7 @@ public sealed class BotgeApi
 
     private async Task<T> PostAsync<T>(string path, object body, CancellationToken cancellationToken)
     {
-        var data = await SendAsync(path, body, renewed: false, cancellationToken).ConfigureAwait(false);
+        var data = await SendAsync(path, body, failedToken: null, cancellationToken).ConfigureAwait(false);
         try
         {
             return JsonSerializer.Deserialize<T>(data, BotgeJson.Options)
@@ -272,13 +274,17 @@ public sealed class BotgeApi
         }
     }
 
-    private async Task<byte[]> SendAsync(string path, object body, bool renewed, CancellationToken cancellationToken)
+    private async Task<byte[]> SendAsync(
+        string path,
+        object body,
+        string? failedToken,
+        CancellationToken cancellationToken)
     {
         string token;
         try
         {
-            token = renewed
-                ? (await _session.RenewAsync(cancellationToken).ConfigureAwait(false)).AccessToken
+            token = failedToken is not null
+                ? (await _session.RenewAsync(failedToken, cancellationToken).ConfigureAwait(false)).AccessToken
                 : await _session.AccessTokenAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (SignedOutException)
@@ -301,18 +307,9 @@ public sealed class BotgeApi
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        HttpResponseMessage response;
         try
         {
-            response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException)
-        {
-            throw new ApiException(ApiFailure.Network);
-        }
-
-        using (response)
-        {
+            using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
             var payload = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
             if ((int)response.StatusCode is >= 200 and <= 299)
             {
@@ -322,15 +319,28 @@ public sealed class BotgeApi
             var failure = TryError(payload);
             if ((int)response.StatusCode == 401)
             {
-                if (failure?.Code != ExpiredCode || renewed)
+                if (failure?.Code != ExpiredCode || failedToken is not null)
                 {
                     throw new ApiException(ApiFailure.SignedOut);
                 }
 
-                return await SendAsync(path, body, renewed: true, cancellationToken).ConfigureAwait(false);
+                return await SendAsync(path, body, token, cancellationToken).ConfigureAwait(false);
             }
 
-            throw new ApiException((int)response.StatusCode, failure?.Message ?? "");
+            var detail = string.IsNullOrEmpty(failure?.Message) ? null : failure.Message;
+            throw new ApiException((int)response.StatusCode, detail);
+        }
+        catch (HttpRequestException)
+        {
+            throw new ApiException(ApiFailure.Network);
+        }
+        catch (IOException)
+        {
+            throw new ApiException(ApiFailure.Network);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new ApiException(ApiFailure.Network);
         }
     }
 

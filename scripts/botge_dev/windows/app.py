@@ -9,17 +9,27 @@ app.command(
     help='Verify C# formatting and build with warnings as errors.',
 )
 app.command(
+    'botge_dev.windows.checks:format_command',
+    name='format',
+    help='Format C# projects, or only the staged files that belong to them.',
+)
+app.command(
     'botge_dev.windows.checks:test_command',
     name='test',
-    help='Run tests and enforce 90% line coverage per class and 90% line and branch coverage.',
+    help='Run the core tests, and the WinUI tests on Windows, then enforce 90% coverage.',
+)
+app.command(
+    'botge_dev.windows.checks:lock_command',
+    name='lock',
+    help='Refresh the NuGet package lockfiles for the Windows solution.',
 )
 app.command(
     'botge_dev.windows.checks:publish_command',
     name='publish',
-    help='Publish self-contained unpackaged win-x64 and win-arm64 builds.',
+    help='Publish unpackaged win-x64 and win-arm64 builds (self-contained Windows App SDK).',
 )
 app.command(
     'botge_dev.windows.checks:ci_command',
     name='ci',
-    help='Run static checks, tests, coverage, and the self-contained publish.',
+    help='Run static checks, tests, the coverage gate, and both unpackaged publishes.',
 )

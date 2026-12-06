@@ -108,20 +108,22 @@ jobs:
             -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
       - name: Restore pinned OSV-Scanner
-        if: matrix.ecosystem == 'gradle'
+        if: matrix.ecosystem == 'gradle' || matrix.ecosystem == 'nuget'
         id: osv-scanner-cache
         uses: actions/cache@v6.1.0
         with:
           path: ${{ runner.temp }}/botge-audit-tools/bin/osv-scanner
           key: osv-scanner-${{ runner.os }}-${{ runner.arch }}-2.7.1
       - name: Install pinned OSV-Scanner
-        if: matrix.ecosystem == 'gradle' && steps.osv-scanner-cache.outputs.cache-hit != 'true'
+        if: >-
+          (matrix.ecosystem == 'gradle' || matrix.ecosystem == 'nuget') &&
+          steps.osv-scanner-cache.outputs.cache-hit != 'true'
         shell: bash
         run: >-
           GOBIN="$RUNNER_TEMP/botge-audit-tools/bin" go install
           github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
-      - name: Set up Python for the Gradle audit
-        if: matrix.ecosystem == 'gradle'
+      - name: Set up Python for OSV-Scanner audits
+        if: matrix.ecosystem == 'gradle' || matrix.ecosystem == 'nuget'
         uses: $/.github/actions/python-setup
         with:
           no-dev: 'true'
@@ -138,24 +140,6 @@ jobs:
           if [ "$status" -gt 1 ]; then exit "$status"; fi
           # Block on critical advisories, like the other audits; report the rest.
           .venv/bin/botge-dev ci osv-audit "$report"
-      - name: Restore pinned OSV-Scanner for NuGet
-        if: matrix.ecosystem == 'nuget'
-        id: osv-scanner-nuget-cache
-        uses: actions/cache@v6.1.0
-        with:
-          path: ${{ runner.temp }}/botge-audit-tools/bin/osv-scanner
-          key: osv-scanner-${{ runner.os }}-${{ runner.arch }}-2.7.1
-      - name: Install pinned OSV-Scanner for NuGet
-        if: matrix.ecosystem == 'nuget' && steps.osv-scanner-nuget-cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: >-
-          GOBIN="$RUNNER_TEMP/botge-audit-tools/bin" go install
-          github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
-      - name: Set up Python for the NuGet audit
-        if: matrix.ecosystem == 'nuget'
-        uses: $/.github/actions/python-setup
-        with:
-          no-dev: 'true'
       - name: Audit NuGet lockfiles
         if: matrix.ecosystem == 'nuget'
         shell: bash

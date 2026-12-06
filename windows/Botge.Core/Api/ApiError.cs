@@ -34,7 +34,7 @@ public sealed class ApiException : Exception
     /// <summary>Creates an error classified from an HTTP status.</summary>
     /// <param name="status">The HTTP status, outside 2xx and 401.</param>
     /// <param name="message">The explanation Botge sent.</param>
-    public ApiException(int status, string message)
+    public ApiException(int status, string? message)
         : this(Classify(status), message)
     {
     }

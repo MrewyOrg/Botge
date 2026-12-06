@@ -1,124 +1,231 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Net.WebSockets;
-using System.Runtime.InteropServices.WindowsRuntime;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.System;
+using Windows.UI.ViewManagement;
 
 namespace Botge.Pages;
 
 /// <summary>A Guess room for the selected server. App rooms stay separate from Activity rooms.</summary>
 public sealed partial class GuessPage : Page
 {
-    private static readonly HttpClient Images = new();
-
     private readonly AppRuntime _runtime;
     private readonly ShellModel _shell;
+    private readonly UISettings _uiSettings = new();
     private GuessModel? _guess;
     private DispatcherTimer? _frames;
     private DispatcherTimer? _blur;
     private IReadOnlyList<EmoteFrame>? _clearFrames;
     private DateTimeOffset _roundAt;
+    private DateTimeOffset _frameChangedAt;
     private int _remainingMs;
     private int _roundMs;
+    private int _roundFrameIndex;
+    private int _blurGeneration;
+    private bool _blurPending;
     private string? _shownImage;
+    private GamePhase? _shownPhase;
+    private bool _subscribed;
+    private bool _dialogOpen;
 
-    /// <summary>Creates the page.</summary>
-    /// <param name="runtime">The clients.</param>
+    /// <summary>Creates the Guess page.</summary>
+    /// <param name="runtime">Shared clients and caches.</param>
     /// <param name="shell">The signed-in shell.</param>
     public GuessPage(AppRuntime runtime, ShellModel shell)
     {
         _runtime = runtime;
         _shell = shell;
         InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
     }
 
-    private GuessModel Model
+    internal void Shutdown()
     {
-        get
+        StopTimers();
+        if (_guess is not null)
         {
-            var guild = _shell.GuildId ?? "";
-            if (_guess is not null && _guess.GuildId == guild)
-            {
-                return _guess;
-            }
+            _guess.PropertyChanged -= OnGuessChanged;
+            _ = _guess.LeaveAsync();
+            _guess = null;
+        }
 
-            if (_guess is not null)
-            {
-                _guess.PropertyChanged -= OnGuessChanged;
-                _ = _guess.LeaveAsync();
-            }
+        _shownImage = null;
+        _shownPhase = null;
+        _clearFrames = null;
+        GuessNotifier.Show(null);
+    }
 
-            _guess = new GuessModel(_runtime.Api, new ClientWebSocketConnector(), guild);
-            _guess.PropertyChanged += OnGuessChanged;
+    private void OnLoaded(object sender, RoutedEventArgs args)
+    {
+        if (!_subscribed)
+        {
+            _shell.PropertyChanged += OnShellPropertyChanged;
+            _subscribed = true;
+        }
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs args)
+    {
+        if (_subscribed)
+        {
+            _shell.PropertyChanged -= OnShellPropertyChanged;
+            _subscribed = false;
+        }
+
+        StopTimers();
+    }
+
+    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(ShellModel.GuildId))
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_guess is not null && _guess.GuildId != _shell.GuildId && !_guess.NeedsLeaveConfirmation)
+            {
+                Shutdown();
+                ShowState();
+            }
+        });
+    }
+
+    private GuessModel? TryGetModel()
+    {
+        if (_shell.GuildId is not { } guild || guild.Length == 0)
+        {
+            return null;
+        }
+
+        if (_guess is not null && _guess.GuildId == guild)
+        {
             return _guess;
         }
+
+        if (_guess is not null)
+        {
+            _guess.PropertyChanged -= OnGuessChanged;
+            _ = _guess.LeaveAsync();
+        }
+
+        StopTimers();
+        _shownImage = null;
+        _shownPhase = null;
+        _clearFrames = null;
+        _guess = new GuessModel(_runtime.Api, new ClientWebSocketConnector(), guild);
+        _guess.PropertyChanged += OnGuessChanged;
+        return _guess;
     }
 
     private async void Create_Click(object sender, RoutedEventArgs args)
     {
+        if (TryGetModel() is not { } model)
+        {
+            ShowNotice(InfoBarSeverity.Warning, "Choose a server first.");
+            return;
+        }
+
         try
         {
-            await Model.CreateAsync();
-            Code.Text = Model.Room?.Code ?? "";
-            Notice.Text = "";
+            await model.CreateAsync();
+            Code.Text = model.Room?.Code ?? "";
+            NoticeBar.IsOpen = false;
+            ShowState();
         }
         catch (ApiException exception)
         {
-            Notice.Text = exception.Message;
+            ShowNotice(InfoBarSeverity.Error, exception.Message);
         }
         catch (WebSocketException)
         {
-            Notice.Text = "The room connection closed.";
+            ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
         }
     }
 
     private async void Join_Click(object sender, RoutedEventArgs args)
     {
+        if (TryGetModel() is not { } model)
+        {
+            ShowNotice(InfoBarSeverity.Warning, "Choose a server first.");
+            return;
+        }
+
         var room = GameRoomCode.Parse(Code.Text);
         if (room is null)
         {
-            Notice.Text = "Enter a room code.";
+            ShowNotice(InfoBarSeverity.Warning, "Enter a room code.");
             return;
         }
 
         try
         {
-            await Model.JoinAsync(room);
-            Notice.Text = "";
+            await model.JoinAsync(room);
+            NoticeBar.IsOpen = false;
+            ShowState();
         }
         catch (ApiException exception)
         {
-            Notice.Text = exception.Message;
+            ShowNotice(InfoBarSeverity.Error, exception.Message);
         }
         catch (WebSocketException)
         {
-            Notice.Text = "The room connection closed.";
+            ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
         }
+    }
+
+    private void CopyCode_Click(object sender, RoutedEventArgs args)
+    {
+        if (_guess?.Room is not { } room)
+        {
+            return;
+        }
+
+        AppHost.CopyText(room.Code);
+        ShowNotice(InfoBarSeverity.Informational, $"Copied room code {room.Code}.");
     }
 
     private async void Start_Click(object sender, RoutedEventArgs args)
     {
+        if (TryGetModel() is not { } model)
+        {
+            ShowNotice(InfoBarSeverity.Warning, "Choose a server first.");
+            return;
+        }
+
         try
         {
-            await Model.StartAsync();
+            await model.StartAsync();
         }
         catch (WebSocketException)
         {
-            Notice.Text = "The room connection closed.";
+            ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
         }
     }
 
     private async void Leave_Click(object sender, RoutedEventArgs args)
     {
-        if (Model.NeedsLeaveConfirmation && !await ConfirmAsync())
+        if (_guess is null)
         {
             return;
         }
 
-        await Model.LeaveAsync();
+        if (_guess.NeedsLeaveConfirmation && !await ConfirmAsync())
+        {
+            return;
+        }
+
+        StopTimers();
+        _shownImage = null;
+        _shownPhase = null;
+        _clearFrames = null;
+        await _guess.LeaveAsync();
         ShowState();
     }
 
@@ -135,18 +242,23 @@ public sealed partial class GuessPage : Page
 
     private async Task SubmitAsync()
     {
-        Model.Draft = Draft.Text;
-        try
+        if (_guess is null)
         {
-            await Model.SubmitAsync();
-        }
-        catch (WebSocketException)
-        {
-            Notice.Text = "The room connection closed.";
             return;
         }
 
-        Draft.Text = Model.Draft;
+        _guess.Draft = _guess.State?.LimitedGuess(Draft.Text) ?? Draft.Text;
+        try
+        {
+            await _guess.SubmitAsync();
+        }
+        catch (WebSocketException)
+        {
+            ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
+            return;
+        }
+
+        Draft.Text = _guess.Draft;
         ShowState();
     }
 
@@ -155,51 +267,114 @@ public sealed partial class GuessPage : Page
 
     private void ShowState()
     {
-        if (_guess is null)
+        if (_guess?.State is not { } state)
         {
-            return;
-        }
-
-        if (_guess.State is not { } state)
-        {
+            var inRoom = _guess?.Room is not null;
+            CopyCodeButton.IsEnabled = inRoom;
+            LeaveButton.IsEnabled = inRoom;
+            StartButton.IsEnabled = false;
+            Draft.IsEnabled = false;
+            SubmitButton.IsEnabled = false;
+            CountdownPanel.Visibility = Visibility.Collapsed;
             Round.Text = "";
             Scores.ItemsSource = null;
             Guesses.Text = "";
             Picture.Source = null;
-            _frames?.Stop();
-            _blur?.Stop();
-            Notice.Text = _guess.Notice ?? "";
+            StopTimers();
+            _shownImage = null;
+            _shownPhase = null;
+            _clearFrames = null;
+            if (!string.IsNullOrEmpty(_guess?.Notice))
+            {
+                ShowNotice(InfoBarSeverity.Warning, _guess.Notice);
+            }
+
             GuessNotifier.Show(null);
             return;
         }
 
-        Round.Text = $"{state.Phase} {state.Round}/{state.Rounds} {state.Hint}";
-        if (!string.IsNullOrEmpty(state.Notice))
-        {
-            Round.Text += "  " + state.Notice;
-        }
+        CopyCodeButton.IsEnabled = _guess.Room is not null;
+        LeaveButton.IsEnabled = _guess.Room is not null;
+        StartButton.IsEnabled = _guess.Room is not null && state.Phase is GamePhase.Lobby or GamePhase.Final;
+        var isRound = state.Phase == GamePhase.Round;
+        Draft.IsEnabled = isRound;
+        SubmitButton.IsEnabled = isRound;
+        CountdownPanel.Visibility = isRound ? Visibility.Visible : Visibility.Collapsed;
 
+        Round.Text = FormatRoundHeader(state, _guess.PlayerId);
         var playerId = _guess.PlayerId;
         Scores.ItemsSource = state.Players.Select(player => ScoreLabel(player, playerId)).ToArray();
         Guesses.Text = string.Join("  ", state.Guesses.Select(static guess => $"{Tail(guess.Id)}: {guess.Text}"));
-        Notice.Text = _guess.Notice ?? (_guess.WasWrong ? "Wrong." : "");
-        var text = _guess.State is { } playing
-            ? GuessNotice.Text(playing, _guess.PlayerId, AppLockPreferences.IsEnabled)
-            : null;
-        GuessNotifier.Show(text);
-        var token = _guess.State?.Image;
-        if (token == _shownImage)
+        if (!string.IsNullOrEmpty(_guess.Notice))
         {
+            ShowNotice(InfoBarSeverity.Warning, _guess.Notice);
+        }
+        else if (_guess.WasWrong)
+        {
+            ShowNotice(InfoBarSeverity.Warning, "Wrong guess.");
+        }
+
+        GuessNotifier.Show(GuessNotice.Text(state, _guess.PlayerId, AppPreferences.IsAppLockEnabled));
+
+        var token = state.Image;
+        if (token != _shownImage)
+        {
+            _shownImage = token;
+            _shownPhase = state.Phase;
+            _ = ShowImageAsync(token);
             return;
         }
 
-        _shownImage = token;
-        _ = ShowImageAsync(token);
+        if (state.Phase != _shownPhase)
+        {
+            _shownPhase = state.Phase;
+            TrackRound(state);
+        }
+    }
+
+    private static string FormatRoundHeader(GameState state, string playerId)
+    {
+        List<string> parts = [string.Create(CultureInfo.InvariantCulture, $"{state.Phase} {state.Round}/{state.Rounds}")];
+        if (!string.IsNullOrWhiteSpace(state.Hint))
+        {
+            parts.Add(state.Hint);
+        }
+
+        if (state.Phase == GamePhase.Reveal && !string.IsNullOrWhiteSpace(state.Answer))
+        {
+            var points = state.Points ?? 0;
+            var winner = state.Winner is null
+                ? "Time's up"
+                : state.Winner == playerId
+                    ? string.Create(CultureInfo.InvariantCulture, $"You got +{points}")
+                    : string.Create(CultureInfo.InvariantCulture, $"Player {Tail(state.Winner)} got +{points}");
+            parts.Add($"{state.Answer} ({winner})");
+        }
+        else if (state.Result is { } result)
+        {
+            parts.Add(result switch
+            {
+                MatchResult.NobodyScored => "Nobody scored",
+                MatchResult.Tie => "Tie match",
+                MatchResult.Won won => won.PlayerId == playerId
+                    ? "You won!"
+                    : $"Player {Tail(won.PlayerId)} won",
+                _ => "",
+            });
+        }
+
+        if (!string.IsNullOrEmpty(state.Notice))
+        {
+            parts.Add(state.Notice);
+        }
+
+        return string.Join("  ", parts.Where(static part => !string.IsNullOrEmpty(part)));
     }
 
     private async Task ShowImageAsync(string? token)
     {
-        _frames?.Stop();
+        StopTimers();
+        _clearFrames = null;
         Picture.Source = null;
         if (token is null)
         {
@@ -212,30 +387,47 @@ public sealed partial class GuessPage : Page
             return;
         }
 
-        var animationsEnabled = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+        var animationsEnabled = _uiSettings.AnimationsEnabled;
+        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"{url}|{(animationsEnabled ? 1 : 0)}");
+        if (_runtime.ImageCache.TryGet(cacheKey, out var cached))
+        {
+            _clearFrames = cached;
+            TrackRound(_guess?.State);
+            return;
+        }
+
         try
         {
-            var bytes = await Images.GetByteArrayAsync(url);
+            var bytes = await _runtime.Http.GetByteArrayAsync(url);
             if (token != _shownImage)
             {
                 return;
             }
 
-            _clearFrames = EmoteFrames.Decode(bytes, animationsEnabled);
+            var decoded = await Task.Run(() => EmoteFrames.Decode(bytes, animationsEnabled));
+            _runtime.ImageCache.Set(cacheKey, decoded);
+            if (token != _shownImage)
+            {
+                return;
+            }
+
+            _clearFrames = decoded;
             TrackRound(_guess?.State);
         }
         catch (HttpRequestException)
         {
-            Notice.Text = "The round image could not be loaded.";
+            ShowNotice(InfoBarSeverity.Error, "The round image could not be loaded.");
         }
         catch (ApiException)
         {
-            Notice.Text = "The round image could not be loaded.";
+            ShowNotice(InfoBarSeverity.Error, "The round image could not be loaded.");
         }
     }
 
     private static string ScoreLabel(GameScore player, string playerId) =>
-        player.Id == playerId ? $"You  {player.Score}" : $"Player {Tail(player.Id)}  {player.Score}";
+        player.Id == playerId
+            ? string.Create(CultureInfo.InvariantCulture, $"You  {player.Score}")
+            : string.Create(CultureInfo.InvariantCulture, $"Player {Tail(player.Id)}  {player.Score}");
 
     private static string Tail(string id) => id.Length <= 4 ? id : id[^4..];
 
@@ -247,6 +439,8 @@ public sealed partial class GuessPage : Page
         }
 
         _frames?.Stop();
+        Interlocked.Increment(ref _blurGeneration);
+        _blurPending = false;
         if (state is not { Phase: GamePhase.Round })
         {
             _blur?.Stop();
@@ -257,21 +451,72 @@ public sealed partial class GuessPage : Page
         _remainingMs = state.RemainingMilliseconds ?? state.RoundMilliseconds;
         _roundMs = state.RoundMilliseconds;
         _roundAt = DateTimeOffset.UtcNow;
+        _frameChangedAt = _roundAt;
+        _roundFrameIndex = 0;
+        UpdateCountdownUi(_remainingMs);
+
         _blur ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _blur.Tick -= BlurTick;
         _blur.Tick += BlurTick;
         _blur.Start();
-        ShowFrame(EmoteFrames.Blur(_clearFrames[0], CurrentBlur()));
+        _ = RenderBlurredFrameAsync(_clearFrames[0], CurrentBlur(), _blurGeneration);
     }
 
     private void BlurTick(object? sender, object args)
     {
         if (_clearFrames is not { Count: > 0 } frames)
         {
+            _blur?.Stop();
             return;
         }
 
-        ShowFrame(EmoteFrames.Blur(frames[0], CurrentBlur()));
+        var now = DateTimeOffset.UtcNow;
+        var elapsed = (now - _roundAt).TotalMilliseconds;
+        var leftMs = Math.Max(0, _remainingMs - elapsed);
+        UpdateCountdownUi(leftMs);
+        if (leftMs <= 0)
+        {
+            _blur?.Stop();
+        }
+
+        if (_uiSettings.AnimationsEnabled && frames.Count > 1)
+        {
+            var duration = Math.Max(frames[_roundFrameIndex].DurationMilliseconds, 16);
+            if ((now - _frameChangedAt).TotalMilliseconds >= duration)
+            {
+                _roundFrameIndex = (_roundFrameIndex + 1) % frames.Count;
+                _frameChangedAt = now;
+            }
+        }
+
+        if (!_blurPending)
+        {
+            _ = RenderBlurredFrameAsync(frames[_roundFrameIndex], CurrentBlur(), _blurGeneration);
+        }
+    }
+
+    private async Task RenderBlurredFrameAsync(EmoteFrame source, float radius, int generation)
+    {
+        _blurPending = true;
+        try
+        {
+            var blurred = await Task.Run(() => EmoteFrames.Blur(source, radius));
+            if (generation == _blurGeneration)
+            {
+                AppHost.WriteFrame(Picture, blurred);
+            }
+        }
+        finally
+        {
+            _blurPending = false;
+        }
+    }
+
+    private void UpdateCountdownUi(double remainingMs)
+    {
+        var seconds = Math.Max(0, remainingMs) / 1000.0;
+        Countdown.Text = string.Create(CultureInfo.InvariantCulture, $"{seconds:F1}s");
+        RoundProgress.Value = _roundMs > 0 ? Math.Clamp(100.0 * remainingMs / _roundMs, 0, 100) : 0;
     }
 
     private float CurrentBlur()
@@ -283,48 +528,72 @@ public sealed partial class GuessPage : Page
 
     private void Play(IReadOnlyList<EmoteFrame> frames)
     {
+        _frames?.Stop();
         var index = 0;
-        ShowFrame(frames[0]);
-        if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled || frames.Count < 2)
+        AppHost.WriteFrame(Picture, frames[0]);
+        if (!_uiSettings.AnimationsEnabled || frames.Count < 2)
         {
             return;
         }
 
-        _frames = new DispatcherTimer
+        var timer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(Math.Max(frames[0].DurationMilliseconds, 16)),
         };
-        _frames.Tick += (_, _) =>
+        timer.Tick += (_, _) =>
         {
             index = (index + 1) % frames.Count;
-            ShowFrame(frames[index]);
-            _frames.Interval = TimeSpan.FromMilliseconds(Math.Max(frames[index].DurationMilliseconds, 16));
+            AppHost.WriteFrame(Picture, frames[index]);
+            timer.Interval = TimeSpan.FromMilliseconds(Math.Max(frames[index].DurationMilliseconds, 16));
         };
-        _frames.Start();
+        _frames = timer;
+        timer.Start();
     }
 
-    private void ShowFrame(EmoteFrame frame)
+    private void StopTimers()
     {
-        var bitmap = new WriteableBitmap(frame.Width, frame.Height);
-        using (var stream = bitmap.PixelBuffer.AsStream())
-        {
-            stream.Write(frame.Bgra, 0, frame.Bgra.Length);
-        }
+        Interlocked.Increment(ref _blurGeneration);
+        _blurPending = false;
+        _frames?.Stop();
+        _frames = null;
+        _blur?.Stop();
+    }
 
-        Picture.Source = bitmap;
+    private void ShowNotice(InfoBarSeverity severity, string message)
+    {
+        NoticeBar.Severity = severity;
+        NoticeBar.Message = message;
+        NoticeBar.IsOpen = !string.IsNullOrWhiteSpace(message);
     }
 
     private async Task<bool> ConfirmAsync()
     {
-        var dialog = new ContentDialog
+        if (_dialogOpen)
         {
-            Title = "Leave the match?",
-            Content = "The match is still running.",
-            PrimaryButtonText = "Leave",
-            CloseButtonText = "Stay",
-            XamlRoot = XamlRoot,
-            DefaultButton = ContentDialogButton.Close,
-        };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            return false;
+        }
+
+        _dialogOpen = true;
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                Title = "Leave the match?",
+                Content = "The match is still running.",
+                PrimaryButtonText = "Leave",
+                CloseButtonText = "Stay",
+                XamlRoot = XamlRoot,
+                DefaultButton = ContentDialogButton.Close,
+            };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        catch (COMException)
+        {
+            return false;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
     }
 }
