@@ -341,7 +341,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         return null;
     }
 
-    private async void Scroller_ViewChanged(object sender, ScrollViewerViewChangedEventArgs args)
+    private async void Scroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
     {
         if (_loadingPage || _emotes is null || _emotes.Filter.ShowsOnlyAdded || !_emotes.HasMoreDiscovery || args.IsIntermediate)
         {

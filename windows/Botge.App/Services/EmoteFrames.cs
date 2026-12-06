@@ -91,7 +91,7 @@ public static class EmoteFrames
         }
 
         using var paint = new SKPaint { ImageFilter = filter };
-        surface.Canvas.DrawBitmap(bitmap, 0, 0, paint);
+        surface.Canvas.DrawBitmap(bitmap, 0, 0, SKSamplingOptions.Default, paint);
         using var image = surface.Snapshot();
         using var copy = new SKBitmap(info);
         return image.ReadPixels(copy.Info, copy.GetPixels(), copy.RowBytes, 0, 0)
