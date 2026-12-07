@@ -4,12 +4,13 @@ using System.Text.Json;
 namespace Botge.Configuration;
 
 /// <summary>Keeps the last loaded guild and catalog snapshots on disk for instant startup.</summary>
-public sealed class SnapshotCache
+/// <param name="directory">Optional target folder. Defaults to <see cref="DefaultDirectory"/>.</param>
+public sealed class SnapshotCache(string? directory = null)
 {
     private static readonly SearchValues<char> KeyChars =
         SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-");
 
-    private readonly string _directory;
+    private readonly string _directory = directory ?? DefaultDirectory;
 
     /// <summary>Default snapshot cache folder under local application data.</summary>
     public static string DefaultDirectory => Path.Join(
@@ -17,11 +18,6 @@ public sealed class SnapshotCache
         "Botge",
         "cache",
         "snapshots");
-
-    /// <summary>Creates a snapshot cache stored in <paramref name="directory"/>.</summary>
-    /// <param name="directory">Optional target folder. Defaults to <see cref="DefaultDirectory"/>.</param>
-    public SnapshotCache(string? directory = null) =>
-        _directory = directory ?? DefaultDirectory;
 
     /// <summary>Reads a cached JSON snapshot for <paramref name="key"/>, or returns <see langword="default"/>.</summary>
     /// <typeparam name="T">The snapshot value type.</typeparam>

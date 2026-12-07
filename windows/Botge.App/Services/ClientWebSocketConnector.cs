@@ -90,6 +90,8 @@ public sealed class ClientWebSocketConnector : ISocketConnector
         {
             _disposed = true;
             using var socket = _socket;
+            using var connectGate = _connectGate;
+            using var sendGate = _sendGate;
             try
             {
                 if (socket.State == WebSocketState.Open)
@@ -114,11 +116,6 @@ public sealed class ClientWebSocketConnector : ISocketConnector
             catch (ObjectDisposedException)
             {
                 // Already disposed.
-            }
-            finally
-            {
-                _connectGate.Dispose();
-                _sendGate.Dispose();
             }
         }
 

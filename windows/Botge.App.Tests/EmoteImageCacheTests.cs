@@ -7,8 +7,8 @@ public sealed class EmoteImageCacheTests
     [Fact]
     public void RejectsNonPositiveCapacityAndTracksLruEvictionAndUpdates()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new EmoteImageCache(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new EmoteImageCache(-8));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new EmoteImageCache(0));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new EmoteImageCache(-8));
 
         var cache = new EmoteImageCache(10);
         EmoteFrame[] f4 = [new EmoteFrame(new byte[4], 1, 1, 0)];

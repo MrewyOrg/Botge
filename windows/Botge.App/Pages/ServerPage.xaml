@@ -12,9 +12,20 @@
       </StackPanel>
       <InfoBar x:Name="NoticeBar" IsOpen="False" IsClosable="True" />
       <StackPanel x:Name="AdminPanel" Spacing="12">
-        <ComboBox x:Name="Channels" Header="Voice channel" DisplayMemberPath="Name" SelectionChanged="Draft_SelectionChanged" />
+        <ComboBox x:Name="Channels" Header="Voice channel" SelectionChanged="Draft_SelectionChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="api:VoiceChannel">
+              <TextBlock Text="{x:Bind Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
         <TextBlock Text="Roles that may manage emotes" />
-        <ListView x:Name="Roles" SelectionMode="Multiple" MaxHeight="220" SelectionChanged="Draft_SelectionChanged">
+        <ListView
+          x:Name="Roles"
+          AutomationProperties.Name="Roles that may manage emotes"
+          SelectionMode="Multiple"
+          MaxHeight="220"
+          SelectionChanged="Draft_SelectionChanged">
           <ListView.ItemTemplate>
             <DataTemplate x:DataType="api:GuildRole">
               <TextBlock Text="{x:Bind Name}" />

@@ -7,7 +7,7 @@
   <Identity
       Name="MrewyOrg.Botge"
       Publisher="__PUBLISHER__"
-      Version="7.2.1.0"
+      Version="__VERSION__"
       ProcessorArchitecture="__ARCHITECTURE__" />
   <Properties>
     <DisplayName>Botge</DisplayName>

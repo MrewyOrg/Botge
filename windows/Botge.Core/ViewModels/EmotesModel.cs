@@ -3,7 +3,17 @@ using System.Globalization;
 namespace Botge.ViewModels;
 
 /// <summary>Emote catalog, selection, and 7TV discovery for one server.</summary>
-public sealed class EmotesModel : ObservableModel
+/// <param name="api">The app API.</param>
+/// <param name="discovery">The 7TV client.</param>
+/// <param name="guildId">The Discord server ID.</param>
+/// <param name="cache">Optional snapshot cache for startup hydration.</param>
+/// <param name="clock">Clock for discovery TTL checks. Tests may fix it.</param>
+public sealed class EmotesModel(
+    BotgeApi api,
+    SevenTvDiscovery discovery,
+    string guildId,
+    SnapshotCache? cache = null,
+    TimeProvider? clock = null) : ObservableModel
 {
     /// <summary>How long cached page-1 7TV discovery results stay fresh.</summary>
     public static readonly TimeSpan DiscoveryCacheTtl = TimeSpan.FromMinutes(2);
@@ -11,85 +21,56 @@ public sealed class EmotesModel : ObservableModel
     /// <summary>Maximum discovery filter/mode combinations retained in memory.</summary>
     public const int MaxDiscoveryCacheEntries = 32;
 
-    private readonly BotgeApi _api;
-    private readonly SevenTvDiscovery _discovery;
-    private readonly string _guildId;
-    private readonly SnapshotCache? _cache;
-    private readonly TimeProvider _clock;
-    private Catalog? _catalog;
-    private readonly EmoteFilter _filter = new();
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly HashSet<string> _selected = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, DiscoveryState> _discoveryCache = [with(StringComparer.Ordinal)];
     private IReadOnlyList<CatalogEmote> _trending = [];
-    private DiscoveryMode _ranking = DiscoveryMode.Trending;
-    private int _discoveryPage;
     private int _discoveryPageCount;
     private int _discoveryTicket;
-    private string? _status;
-
-    /// <summary>Creates an emote model.</summary>
-    /// <param name="api">The app API.</param>
-    /// <param name="discovery">The 7TV client.</param>
-    /// <param name="guildId">The Discord server ID.</param>
-    /// <param name="cache">Optional snapshot cache for startup hydration.</param>
-    /// <param name="clock">Clock for discovery TTL checks. Tests may fix it.</param>
-    public EmotesModel(
-        BotgeApi api,
-        SevenTvDiscovery discovery,
-        string guildId,
-        SnapshotCache? cache = null,
-        TimeProvider? clock = null)
-    {
-        _api = api;
-        _discovery = discovery;
-        _guildId = guildId;
-        _cache = cache;
-        _clock = clock ?? TimeProvider.System;
-    }
 
     /// <summary>The loaded catalog.</summary>
-    public Catalog? Catalog => _catalog;
+    public Catalog? Catalog { get; private set; }
 
     /// <summary>The search and filters.</summary>
-    public EmoteFilter Filter => _filter;
+    public EmoteFilter Filter { get; } = new();
 
     /// <summary>Emotes that pass the filter.</summary>
     public IReadOnlyList<CatalogEmote> Visible =>
-        _catalog is null ? [] : _catalog.Emotes.Where(_filter.Matches).ToArray();
+        Catalog is null ? [] : Catalog.Emotes.Where(Filter.Matches).ToArray();
 
     /// <summary>Selected 7TV IDs, at most 12.</summary>
-    public IReadOnlyList<string> Selected => _selected.ToArray();
+    public IReadOnlyList<string> Selected => [.. _selected];
 
     /// <summary>The latest discovery list resolved against the server catalog when loaded.</summary>
     public IReadOnlyList<CatalogEmote> Trending =>
-        _catalog is null ? _trending : _catalog.Resolve(_trending);
+        Catalog is null ? _trending : Catalog.Resolve(_trending);
 
     /// <summary>Resolved discovery emotes that also satisfy the current client filter.</summary>
     public IReadOnlyList<CatalogEmote> VisibleDiscovery =>
-        Trending.Where(_filter.Matches).ToArray();
+        [.. Trending.Where(Filter.Matches)];
 
     /// <summary>The 7TV ranking the discovery list is showing.</summary>
-    public DiscoveryMode Discovery => _ranking;
+    public DiscoveryMode Discovery { get; private set; } = DiscoveryMode.Trending;
 
     /// <summary>The last discovery page that was stored. Pages start at 1.</summary>
-    public int DiscoveryPage => _discoveryPage;
+    public int DiscoveryPage { get; private set; }
 
     /// <summary>Whether 7TV has another discovery page after <see cref="DiscoveryPage"/>.</summary>
-    public bool HasMoreDiscovery => _discoveryPage < _discoveryPageCount;
+    public bool HasMoreDiscovery => DiscoveryPage < _discoveryPageCount;
 
     /// <summary>The last confirmation or error.</summary>
-    public string? Status => _status;
+    public string? Status { get; private set; }
 
     /// <summary>Hydrates the catalog from the local snapshot cache when not yet loaded.</summary>
     /// <returns><see langword="true"/> when a cached catalog was applied.</returns>
     public bool LoadCached()
     {
-        if (_catalog is not null || _cache?.Read<Catalog>($"catalog-{_guildId}") is not { } cached)
+        if (Catalog is not null || cache?.Read<Catalog>($"catalog-{guildId}") is not { } cached)
         {
             return false;
         }
 
-        _catalog = cached;
+        Catalog = cached;
         Notify(nameof(Catalog));
         Notify(nameof(Visible));
         Notify(nameof(Trending));
@@ -102,8 +83,8 @@ public sealed class EmotesModel : ObservableModel
     /// <returns>A task that completes when the catalog is stored.</returns>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        _catalog = await _api.CatalogAsync(_guildId, cancellationToken).ConfigureAwait(false);
-        _cache?.Write($"catalog-{_guildId}", _catalog);
+        Catalog = await api.CatalogAsync(guildId, cancellationToken).ConfigureAwait(false);
+        cache?.Write($"catalog-{guildId}", Catalog);
         Notify(nameof(Catalog));
         Notify(nameof(Visible));
         Notify(nameof(Trending));
@@ -126,7 +107,7 @@ public sealed class EmotesModel : ObservableModel
             return false;
         }
 
-        _selected.Add(emoteId);
+        _ = _selected.Add(emoteId);
         Notify(nameof(Selected));
         return true;
     }
@@ -148,13 +129,13 @@ public sealed class EmotesModel : ObservableModel
         IReadOnlyList<string> emoteIds,
         CancellationToken cancellationToken = default)
     {
-        var results = await _api.ChangeEmotesAsync(_guildId, action, emoteIds, cancellationToken).ConfigureAwait(false);
+        var results = await api.ChangeEmotesAsync(guildId, action, emoteIds, cancellationToken).ConfigureAwait(false);
         foreach (var result in results.Where(static result => result.Succeeded))
         {
-            _selected.Remove(result.EmoteId);
+            _ = _selected.Remove(result.EmoteId);
         }
 
-        _status = string.Join(" ", results.Select(static result => result.Message));
+        Status = string.Join(" ", results.Select(static result => result.Message));
         try
         {
             await LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -174,7 +155,7 @@ public sealed class EmotesModel : ObservableModel
     /// <returns><see langword="true"/> when cached discovery emotes were applied.</returns>
     public bool TryApplyCachedDiscovery(DiscoveryMode mode)
     {
-        if (!_discoveryCache.TryGetValue(DiscoveryKey(mode, _filter), out var cached) || !IsFresh(cached))
+        if (!_discoveryCache.TryGetValue(DiscoveryKey(mode, Filter), out var cached) || !IsFresh(cached))
         {
             return false;
         }
@@ -213,7 +194,7 @@ public sealed class EmotesModel : ObservableModel
         bool forceRefresh,
         CancellationToken cancellationToken = default)
     {
-        var key = DiscoveryKey(mode, _filter);
+        var key = DiscoveryKey(mode, Filter);
         var ticket = Interlocked.Increment(ref _discoveryTicket);
         if (page == 1
             && !forceRefresh
@@ -224,13 +205,13 @@ public sealed class EmotesModel : ObservableModel
             return;
         }
 
-        var loaded = await _discovery.PageAsync(mode, page, _filter, cancellationToken).ConfigureAwait(false);
+        var loaded = await discovery.PageAsync(mode, page, Filter, cancellationToken).ConfigureAwait(false);
         if (ticket != _discoveryTicket)
         {
             return;
         }
 
-        var replace = page == 1 || mode != _ranking;
+        var replace = page == 1 || mode != Discovery;
         var merged = MergeDiscovery(replace ? [] : _trending, loaded.Emotes);
         var now = _clock.GetUtcNow();
         if (replace)
@@ -250,8 +231,8 @@ public sealed class EmotesModel : ObservableModel
             StoreDiscoveryState(key, new DiscoveryState([.. merged], page, loaded.PageCount, now));
         }
 
-        _ranking = mode;
-        _discoveryPage = page;
+        Discovery = mode;
+        DiscoveryPage = page;
         _discoveryPageCount = loaded.PageCount;
         _trending = merged;
         NotifyDiscovery();
@@ -259,8 +240,8 @@ public sealed class EmotesModel : ObservableModel
 
     private void ApplyDiscoveryState(DiscoveryMode mode, DiscoveryState state)
     {
-        _ranking = mode;
-        _discoveryPage = state.Page;
+        Discovery = mode;
+        DiscoveryPage = state.Page;
         _discoveryPageCount = state.PageCount;
         _trending = [.. state.RawEmotes];
         NotifyDiscovery();
@@ -281,20 +262,9 @@ public sealed class EmotesModel : ObservableModel
     {
         HashSet<string> seen = [with(StringComparer.Ordinal)];
         List<CatalogEmote> merged = [with(existing.Count + incoming.Count)];
-        foreach (var item in existing)
+        foreach (var item in existing.Concat(incoming).Where(item => item.SevenTvId is not { } id || seen.Add(id)))
         {
-            if (item.SevenTvId is not { } id || seen.Add(id))
-            {
-                merged.Add(item);
-            }
-        }
-
-        foreach (var item in incoming)
-        {
-            if (item.SevenTvId is not { } id || seen.Add(id))
-            {
-                merged.Add(item);
-            }
+            merged.Add(item);
         }
 
         return [.. merged];

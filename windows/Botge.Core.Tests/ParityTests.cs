@@ -150,7 +150,7 @@ public sealed class ParityTests
 
         var columns = composition.Columns;
         Assert.Equal(2, columns.Count);
-        Assert.Single(columns[0]);
+        _ = Assert.Single(columns[0]);
         Assert.Equal(2, columns[1].Count);
 
         Assert.False(composition.Move(-1, 0));
@@ -194,14 +194,14 @@ public sealed class ParityTests
             cache.Write("guilds", guilds);
             var loaded = cache.Read<List<SharedGuild>>("guilds");
             Assert.NotNull(loaded);
-            Assert.Single(loaded);
+            _ = Assert.Single(loaded);
             Assert.Equal("1", loaded[0].Id);
 
             File.WriteAllText(Path.Join(root, "corrupt.json"), "{not-json");
             Assert.Null(cache.Read<List<SharedGuild>>("corrupt"));
 
             // Target-as-directory triggers temp cleanup in Write; file-as-directory triggers Read/Write guards.
-            Directory.CreateDirectory(Path.Join(root, "dirkey.json"));
+            _ = Directory.CreateDirectory(Path.Join(root, "dirkey.json"));
             cache.Write("dirkey", guilds);
 
             var blockedDir = Path.Join(root, "blocked-file");
@@ -280,10 +280,12 @@ public sealed class ParityTests
               }
             }
             """;
-            var (api, _) = WatchTests.ApiTestsClient(handler);
+            using var client = WatchTests.ApiTestsClient(handler);
+            var (api, _) = client;
             var discoveryHandler = new ScriptedHandler();
             discoveryHandler.Enqueue(200, discoveryJson);
-            var discovery = new SevenTvDiscovery(new HttpClient(discoveryHandler));
+            using var discoveryHttp = new HttpClient(discoveryHandler);
+            var discovery = new SevenTvDiscovery(discoveryHttp);
 
             var shell = new ShellModel(api, cache);
             Assert.False(shell.LoadCached());
@@ -311,7 +313,7 @@ public sealed class ParityTests
 
             var cachedEmotes = new EmotesModel(api, discovery, "20", cache);
             Assert.True(cachedEmotes.LoadCached());
-            Assert.Single(cachedEmotes.Visible);
+            _ = Assert.Single(cachedEmotes.Visible);
             Assert.False(cachedEmotes.LoadCached());
         }
         finally

@@ -8,7 +8,7 @@ public interface IBrowser
 {
     /// <summary>Opens <paramref name="url"/>.</summary>
     /// <param name="url">The Discord authorization page.</param>
-    void Open(Uri url);
+    public void Open(Uri url);
 }
 
 /// <summary>Accepts one Discord redirect on <c>127.0.0.1</c>.</summary>
@@ -19,10 +19,7 @@ public sealed class LoopbackListener : IAsyncDisposable
 
     private readonly HttpListener _listener = new();
 
-    private LoopbackListener(Uri redirectUri)
-    {
-        RedirectUri = redirectUri;
-    }
+    private LoopbackListener(Uri redirectUri) => RedirectUri = redirectUri;
 
     /// <summary>The redirect Discord must call, including the bound port.</summary>
     public Uri RedirectUri { get; }
@@ -155,7 +152,7 @@ public sealed class ProtocolCallbackBroker
         if (replaced is not null)
         {
             DisposeRegistration(replaced.Registration);
-            replaced.Completion.TrySetCanceled(CancellationToken.None);
+            _ = replaced.Completion.TrySetCanceled(CancellationToken.None);
         }
 
         if (cancellationToken.CanBeCanceled)

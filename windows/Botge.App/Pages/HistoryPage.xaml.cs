@@ -220,6 +220,6 @@ public sealed partial class HistoryPage : Page
         NoticeBar.Message = message;
         NoticeBar.IsOpen = !string.IsNullOrWhiteSpace(message);
     }
-
-    private sealed record RevisionRow(ulong Revision, string Label);
 }
+
+internal sealed record RevisionRow(ulong Revision, string Label);

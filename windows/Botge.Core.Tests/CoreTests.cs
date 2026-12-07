@@ -143,7 +143,7 @@ public sealed class SessionTests
         Assert.Equal("b", await session.AccessTokenAsync());
         await session.SignOutAsync();
         Assert.False(session.IsSignedIn);
-        await Assert.ThrowsAsync<SignedOutException>(() => session.AccessTokenAsync());
+        _ = await Assert.ThrowsAsync<SignedOutException>(() => session.AccessTokenAsync());
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class SessionTests
             """{"AccessToken":"a","RefreshToken":"r","ExpiresAt":"2020-01-01T00:00:00Z","Scope":"identify"}"""));
         var oauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
         using var session = new AuthSession(oauth, new HttpClient(handler), store, new FixedClock(DateTimeOffset.UnixEpoch));
-        await Assert.ThrowsAsync<SignedOutException>(() => session.RenewAsync());
+        _ = await Assert.ThrowsAsync<SignedOutException>(() => session.RenewAsync());
         Assert.False(session.IsSignedIn);
     }
 
@@ -182,7 +182,8 @@ public sealed class ApiTests
         sessionHandler.Enqueue(200, """{"access_token":"b","expires_in":3600,"token_type":"Bearer","scope":"identify","refresh_token":"r2"}""");
         handler.Enqueue(401, """{"code":"oauth_expired","message":"expired"}""");
         handler.Enqueue(200, """{"guilds":[{"id":"1","name":"Home","administrator":true}]}""");
-        var (api, _) = Client(handler, sessionHandler, expiresSoon: false);
+        using var client = Client(handler, sessionHandler, expiresSoon: false);
+        var (api, _) = client;
         var guilds = await api.GuildsAsync();
         Assert.Equal("Home", guilds[0].Name);
         Assert.True(guilds[0].IsAdministrator);
@@ -198,7 +199,8 @@ public sealed class ApiTests
     {
         var handler = new ScriptedHandler();
         handler.Enqueue(403, """{"message":"no"}""");
-        var (api, _) = Client(handler, handler, expiresSoon: false);
+        using var client = Client(handler, handler, expiresSoon: false);
+        var (api, _) = client;
         var error = await Assert.ThrowsAsync<ApiException>(() => api.CatalogAsync("1"));
         Assert.Equal(ApiFailure.PermissionDenied, error.Failure);
     }
@@ -212,7 +214,8 @@ public sealed class ApiTests
     {
         var handler = new ScriptedHandler();
         handler.Enqueue(status, """{"message":"x"}""");
-        var (api, _) = Client(handler, handler, expiresSoon: false);
+        using var client = Client(handler, handler, expiresSoon: false);
+        var (api, _) = client;
         var error = await Assert.ThrowsAsync<ApiException>(() => api.CatalogAsync("1"));
         Assert.Equal(failure, error.Failure);
     }
@@ -220,14 +223,15 @@ public sealed class ApiTests
     [Fact]
     public void BatchRejectsDuplicatesAndTheImageTokenMustBeSafe()
     {
-        var (api, _) = Client(new ScriptedHandler(), new ScriptedHandler(), expiresSoon: false);
-        Assert.Throws<ApiException>(() => api.ChangeEmotesAsync("1", EmoteAction.Add, ["a", "a"]).GetAwaiter().GetResult());
+        using var client = Client(new ScriptedHandler(), new ScriptedHandler(), expiresSoon: false);
+        var (api, _) = client;
+        _ = Assert.Throws<ApiException>(() => api.ChangeEmotesAsync("1", EmoteAction.Add, ["a", "a"]).GetAwaiter().GetResult());
         Assert.Null(api.ImageUrl("../x"));
         Assert.EndsWith("game/image/abc_1", api.ImageUrl("abc_1")!.AbsolutePath, StringComparison.Ordinal);
         Assert.Equal("wss", api.SocketUrl("game/ws").Scheme);
     }
 
-    private static (BotgeApi Api, AuthSession Session) Client(
+    private static ApiClientScope Client(
         ScriptedHandler apiHandler,
         ScriptedHandler sessionHandler,
         bool expiresSoon)
@@ -238,9 +242,11 @@ public sealed class ApiTests
         store.Write(AuthSession.TokenKey, Encoding.UTF8.GetBytes(
             $$"""{"AccessToken":"a","RefreshToken":"r","ExpiresAt":"{{tokens.ExpiresAt:O}}","Scope":"identify"}"""));
         var oauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
-        var session = new AuthSession(oauth, new HttpClient(sessionHandler), store, new FixedClock(now));
-        var api = new BotgeApi(new Uri("https://botge.example.com/app/v1/"), session, new HttpClient(apiHandler));
-        return (api, session);
+        var sessionHttp = new HttpClient(sessionHandler);
+        var session = new AuthSession(oauth, sessionHttp, store, new FixedClock(now));
+        var apiHttp = new HttpClient(apiHandler);
+        var api = new BotgeApi(new Uri("https://botge.example.com/app/v1/"), session, apiHttp);
+        return new ApiClientScope(api, session, sessionHttp, apiHttp);
     }
 }
 
@@ -290,10 +296,10 @@ public sealed class CatalogTests
         Assert.Equal(1, room.Rank("b"));
         Assert.Equal("c_", room.LimitedGuess("c_t_extra"));
         Assert.Equal(GameState.StartBlur, GameState.Blur(10, 10), 3);
-        Assert.IsType<GameMessage.WrongGuess>(GameMessage.Parse("""{"type":"wrong"}"""));
-        Assert.IsType<MatchResult.Tie>(room with { Phase = GamePhase.Final } is { } final ? final.Result : null);
+        _ = Assert.IsType<GameMessage.WrongGuess>(GameMessage.Parse("""{"type":"wrong"}"""));
+        _ = Assert.IsType<MatchResult.Tie>(room with { Phase = GamePhase.Final } is { } final ? final.Result : null);
         Assert.Null(GameMessage.Parse("""{"type":"nope"}"""));
-        Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":123}"""));
+        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":123}"""));
         Assert.Contains("\"type\":\"guess\"", GameCommand.Guess("cat"), StringComparison.Ordinal);
     }
 
@@ -327,10 +333,10 @@ public sealed class CatalogTests
         ]}}}}
         """;
         var page = SevenTvDiscovery.Parse(json);
-        Assert.Single(page.Emotes);
+        _ = Assert.Single(page.Emotes);
         Assert.Equal("meme", page.Emotes[0].Tags[0]);
         Assert.Contains("nsfw", SevenTvDiscovery.RequestBody(DiscoveryMode.Top, 1, new EmoteFilter { Motion = MotionFilter.Still }), StringComparison.Ordinal);
-        Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("""{"errors":[]}"""));
+        _ = Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("""{"errors":[]}"""));
     }
 }
 
@@ -342,7 +348,8 @@ public sealed class WatchTests
         var handler = new ScriptedHandler();
         handler.Enqueue(200, """{"ticket":"t1"}""");
         handler.Enqueue(200, """{"ticket":"t2"}""");
-        var (api, _) = ApiTestsClient(handler);
+        using var client = ApiTestsClient(handler);
+        var (api, _) = client;
         var socket = new FakeConnector();
         socket.Enqueue(["{\"type\":\"watching\"}", "{\"type\":\"changed\"}", "{\"type\":\"error\"}"]);
         socket.Enqueue(["{\"type\":\"watching\"}"]);
@@ -361,18 +368,24 @@ public sealed class WatchTests
         Assert.Equal(2, changes);
     }
 
-    internal static (BotgeApi Api, AuthSession Session) ApiTestsClient(ScriptedHandler handler)
+    internal static ApiClientScope ApiTestsClient(ScriptedHandler handler)
     {
         var now = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
         var store = new MemorySecretStore();
         store.Write(AuthSession.TokenKey, Encoding.UTF8.GetBytes(
             $$"""{"AccessToken":"a","RefreshToken":"r","ExpiresAt":"{{now.AddHours(1):O}}","Scope":"identify"}"""));
+        var sessionHttp = new HttpClient(handler);
         var session = new AuthSession(
             new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback")),
-            new HttpClient(handler),
+            sessionHttp,
             store,
             new FixedClock(now));
-        return (new BotgeApi(new Uri("https://botge.example.com/app/v1/"), session, new HttpClient(handler)), session);
+        var apiHttp = new HttpClient(handler);
+        return new ApiClientScope(
+            new BotgeApi(new Uri("https://botge.example.com/app/v1/"), session, apiHttp),
+            session,
+            sessionHttp,
+            apiHttp);
     }
 }
 
@@ -383,7 +396,8 @@ public sealed class ModelTests
     {
         var handler = new ScriptedHandler();
         handler.Enqueue(200, """{"guilds":[{"id":"1","name":"Home","administrator":false},{"id":"2","name":"Alt","administrator":true}]}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
         var shell = new ShellModel(api);
         await shell.LoadAsync();
         Assert.Equal("1", shell.GuildId);
@@ -400,8 +414,10 @@ public sealed class ModelTests
         handler.Enqueue(200, """{"emotes":[],"canManageEmotes":true,"canComposeDiscovery":false}""");
         handler.Enqueue(200, """[{"emoteId":"a","ok":true,"message":"added"},{"emoteId":"b","ok":false,"message":"full"}]""");
         handler.Enqueue(200, """{"emotes":[],"canManageEmotes":true,"canComposeDiscovery":false}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
-        var emotes = new EmotesModel(api, new SevenTvDiscovery(new HttpClient(handler)), "1");
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
+        using var discoveryHttp = new HttpClient(handler);
+        var emotes = new EmotesModel(api, new SevenTvDiscovery(discoveryHttp), "1");
         await emotes.LoadAsync();
         Assert.True(emotes.Toggle("a"));
         Assert.True(emotes.Toggle("b"));
@@ -418,7 +434,8 @@ public sealed class ModelTests
         handler.Enqueue(200, """{"sevenTvSet":null,"allowEveryone":false,"allowedRoles":[],"roles":[]}""");
         handler.Enqueue(200, """{"color":""}""");
         handler.Enqueue(200, """{"voice":{"channelId":"1","statusEnabled":true,"statusEmoji":"hi"},"channels":[{"id":"1","name":"General"}]}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
         var settings = new ServerSettingsModel(api, "1");
         await settings.LoadAsync();
         Assert.False(settings.IsDirty);
@@ -436,7 +453,8 @@ public sealed class ModelTests
     {
         var handler = new ScriptedHandler();
         handler.Enqueue(200, """{"ticket":"t","userId":"me"}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
         var sockets = new FakeConnector(holdOpen: true);
         sockets.Enqueue(["""{"type":"state","state":{"phase":"round","round":1,"rounds":1,"roundMs":1000,"hint":"ab","players":[]}}"""]);
         var guess = new GuessModel(api, sockets, "1");
@@ -445,7 +463,7 @@ public sealed class ModelTests
         {
             if (args.PropertyName == nameof(GuessModel.State) && guess.State is not null)
             {
-                roomReady.TrySetResult();
+                _ = roomReady.TrySetResult();
             }
         };
         var room = GameRoomCode.Parse("ABC234")!;
@@ -460,6 +478,30 @@ public sealed class ModelTests
         Assert.Contains(sockets.Sent, static text => text.Contains("\"guess\"", StringComparison.Ordinal));
         await guess.LeaveAsync();
         Assert.Null(guess.Room);
+    }
+}
+
+internal sealed class ApiClientScope(
+    BotgeApi api,
+    AuthSession session,
+    HttpClient sessionHttp,
+    HttpClient apiHttp) : IDisposable
+{
+    public BotgeApi Api => api;
+
+    public AuthSession Session => session;
+
+    public void Deconstruct(out BotgeApi apiValue, out AuthSession sessionValue)
+    {
+        apiValue = api;
+        sessionValue = session;
+    }
+
+    public void Dispose()
+    {
+        session.Dispose();
+        sessionHttp.Dispose();
+        apiHttp.Dispose();
     }
 }
 
@@ -491,12 +533,7 @@ internal sealed class ScriptedHandler : HttpMessageHandler
     {
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         Requests.Add(new RecordedRequest(request.Method, request.RequestUri!, request.Headers.Authorization?.ToString(), body));
-        if (_responses.Count == 0)
-        {
-            return new HttpResponseMessage(HttpStatusCode.NotFound);
-        }
-
-        return _responses.Dequeue()();
+        return _responses.Count == 0 ? new HttpResponseMessage(HttpStatusCode.NotFound) : _responses.Dequeue()();
     }
 }
 
@@ -544,7 +581,7 @@ internal sealed class FakeConnector(bool holdOpen = false) : ISocketConnector
 
         public ValueTask DisposeAsync()
         {
-            _closed.TrySetResult();
+            _ = _closed.TrySetResult();
             return ValueTask.CompletedTask;
         }
     }

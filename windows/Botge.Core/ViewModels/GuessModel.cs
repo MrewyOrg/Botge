@@ -1,31 +1,15 @@
 namespace Botge.ViewModels;
 
 /// <summary>A Guess room for one server.</summary>
-public sealed class GuessModel : ObservableModel, IAsyncDisposable
+/// <param name="api">The app API.</param>
+/// <param name="sockets">Opens the room socket.</param>
+/// <param name="guildId">The Discord server ID.</param>
+public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string guildId) : ObservableModel, IAsyncDisposable
 {
-    private readonly BotgeApi _api;
-    private readonly ISocketConnector _sockets;
-    private readonly string _guildId;
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
-    private GameRoomCode? _room;
-    private GameState? _state;
-    private string _playerId = "";
-    private bool _wrong;
-    private string? _notice;
     private IMessageSocket? _socket;
     private CancellationTokenSource? _readCts;
     private long _generation;
-
-    /// <summary>Creates a Guess model.</summary>
-    /// <param name="api">The app API.</param>
-    /// <param name="sockets">Opens the room socket.</param>
-    /// <param name="guildId">The Discord server ID.</param>
-    public GuessModel(BotgeApi api, ISocketConnector sockets, string guildId)
-    {
-        _api = api;
-        _sockets = sockets;
-        _guildId = guildId;
-    }
 
     /// <summary>Leaves the room and releases socket and read resources.</summary>
     /// <returns>A task that completes when cleanup finishes.</returns>
@@ -36,16 +20,16 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
     }
 
     /// <summary>The Discord server this room belongs to.</summary>
-    public string GuildId => _guildId;
+    public string GuildId => guildId;
 
     /// <summary>The joined room.</summary>
-    public GameRoomCode? Room => _room;
+    public GameRoomCode? Room { get; private set; }
 
     /// <summary>The latest room state.</summary>
-    public GameState? State => _state;
+    public GameState? State { get; private set; }
 
     /// <summary>The signed-in player's Discord account ID.</summary>
-    public string PlayerId => _playerId;
+    public string PlayerId { get; private set; } = "";
 
     /// <summary>The guess being typed.</summary>
     public string Draft
@@ -53,7 +37,7 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
         get;
         set
         {
-            var next = _state?.LimitedGuess(value) ?? value;
+            var next = State?.LimitedGuess(value) ?? value;
             if (field == next)
             {
                 return;
@@ -65,13 +49,13 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
     } = "";
 
     /// <summary>Whether the last guess was wrong.</summary>
-    public bool WasWrong => _wrong;
+    public bool WasWrong { get; private set; }
 
     /// <summary>Why the room closed the connection, when it did.</summary>
-    public string? Notice => _notice;
+    public string? Notice { get; private set; }
 
     /// <summary>Whether leaving would abandon a running match.</summary>
-    public bool NeedsLeaveConfirmation => _state?.IsPlaying == true;
+    public bool NeedsLeaveConfirmation => State?.IsPlaying == true;
 
     /// <summary>Creates a room and joins it.</summary>
     /// <param name="cancellationToken">Cancels the join.</param>
@@ -89,8 +73,8 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
         try
         {
             await LeaveCoreAsync().ConfigureAwait(false);
-            var ticket = await _api.GameTicketAsync(_guildId, room.InstanceId, cancellationToken).ConfigureAwait(false);
-            var socket = _sockets.Connect(_api.SocketUrl("game/ws"));
+            var ticket = await api.GameTicketAsync(guildId, room.InstanceId, cancellationToken).ConfigureAwait(false);
+            var socket = sockets.Connect(api.SocketUrl("game/ws"));
             try
             {
                 await socket.SendAsync(
@@ -106,10 +90,10 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
             var generation = ++_generation;
             _readCts = new CancellationTokenSource();
             _socket = socket;
-            _room = room;
-            _playerId = ticket.UserId;
-            _notice = null;
-            _wrong = false;
+            Room = room;
+            PlayerId = ticket.UserId;
+            Notice = null;
+            WasWrong = false;
             Draft = "";
             Notify(nameof(Room));
             Notify(nameof(PlayerId));
@@ -119,7 +103,7 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
         }
         finally
         {
-            _lifecycleGate.Release();
+            _ = _lifecycleGate.Release();
         }
     }
 
@@ -168,7 +152,7 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
         }
         finally
         {
-            _lifecycleGate.Release();
+            _ = _lifecycleGate.Release();
         }
     }
 
@@ -176,11 +160,11 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
     {
         _generation++;
         await CloseTransportAsync().ConfigureAwait(false);
-        _room = null;
-        _state = null;
-        _playerId = "";
-        _wrong = false;
-        _notice = null;
+        Room = null;
+        State = null;
+        PlayerId = "";
+        WasWrong = false;
+        Notice = null;
         Draft = "";
         Notify(nameof(Room));
         Notify(nameof(State));
@@ -241,19 +225,21 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
                 switch (message)
                 {
                     case GameMessage.RoomState state:
-                        _state = state.Value;
-                        _wrong = false;
+                        State = state.Value;
+                        WasWrong = false;
                         Notify(nameof(State));
                         Notify(nameof(WasWrong));
                         Notify(nameof(NeedsLeaveConfirmation));
                         break;
                     case GameMessage.WrongGuess:
-                        _wrong = true;
+                        WasWrong = true;
                         Notify(nameof(WasWrong));
                         break;
                     case GameMessage.RoomError error:
                         await FailReadAsync(socket, generation, error.Reason).ConfigureAwait(false);
                         return;
+                    default:
+                        break;
                 }
             }
 
@@ -299,9 +285,9 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
             }
 
             await CloseTransportAsync().ConfigureAwait(false);
-            _room = null;
-            _state = null;
-            _notice = notice;
+            Room = null;
+            State = null;
+            Notice = notice;
             Notify(nameof(Room));
             Notify(nameof(State));
             Notify(nameof(Notice));
@@ -309,7 +295,7 @@ public sealed class GuessModel : ObservableModel, IAsyncDisposable
         }
         finally
         {
-            _lifecycleGate.Release();
+            _ = _lifecycleGate.Release();
         }
     }
 }

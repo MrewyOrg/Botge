@@ -3,27 +3,48 @@ using System.Text.Json.Serialization;
 
 namespace Botge.Services;
 
+/// <summary>Persisted window size and maximized state.</summary>
+/// <param name="Width">The restored window width in physical pixels.</param>
+/// <param name="Height">The restored window height in physical pixels.</param>
+/// <param name="IsMaximized">Whether the window was maximized.</param>
+public readonly record struct WindowBounds(int Width, int Height, bool IsMaximized);
+
 /// <summary>Persisted local preferences for this Windows user.</summary>
 /// <param name="AppLock">Whether App Lock is on.</param>
 /// <param name="AppLockTimeout">How long the app may stay in the background before it locks.</param>
 /// <param name="Appearance">The chosen app theme.</param>
 /// <param name="SelectedGuildId">The last selected Discord server ID.</param>
+/// <param name="WindowBounds">The last window size and maximized state.</param>
 public readonly record struct UserPreferences(
     bool AppLock,
     AppLockTimeout AppLockTimeout,
     AppearancePreference Appearance,
-    string? SelectedGuildId);
+    string? SelectedGuildId,
+    WindowBounds WindowBounds);
 
 /// <summary>Local user preferences stored atomically in <c>%LOCALAPPDATA%\Botge\preferences.json</c>.</summary>
 public static class AppPreferences
 {
+    /// <summary>Minimum allowed window width in physical pixels.</summary>
+    public const int MinWindowWidth = 640;
+
+    /// <summary>Minimum allowed window height in physical pixels.</summary>
+    public const int MinWindowHeight = 480;
+
+    /// <summary>Maximum persisted window width or height in physical pixels.</summary>
+    public const int MaxWindowSize = 16384;
+
     private static readonly Lock Gate = new();
+
+    /// <summary>Default window size and maximized state.</summary>
+    public static WindowBounds DefaultWindowBounds { get; } = new(1140, 780, IsMaximized: false);
 
     private static readonly UserPreferences Defaults = new(
         AppLock: false,
         AppLockTimeout.Immediately,
         AppearancePreference.System,
-        SelectedGuildId: null);
+        SelectedGuildId: null,
+        DefaultWindowBounds);
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -49,6 +70,9 @@ public static class AppPreferences
 
     /// <summary>The last selected Discord server ID, if any.</summary>
     public static string? SelectedGuildId => Load().SelectedGuildId;
+
+    /// <summary>The last persisted window size and maximized state.</summary>
+    public static WindowBounds WindowBounds => Load().WindowBounds;
 
     /// <summary>Loads preferences from <paramref name="path"/>.</summary>
     /// <param name="path">Optional preferences file path. Defaults to <see cref="DefaultPath"/>.</param>
@@ -86,7 +110,8 @@ public static class AppPreferences
                 normalized.AppLock,
                 normalized.AppLockTimeout,
                 normalized.Appearance,
-                normalized.SelectedGuildId);
+                normalized.SelectedGuildId,
+                normalized.WindowBounds);
             AtomicFile.WriteAllText(target, JsonSerializer.Serialize(stored, JsonOptions));
 
             if (IsDefaultPath(target))
@@ -96,7 +121,7 @@ public static class AppPreferences
         }
     }
 
-    /// <summary>Updates App Lock settings while preserving appearance and selected server.</summary>
+    /// <summary>Updates App Lock settings while preserving appearance, selected server, and window bounds.</summary>
     /// <param name="enabled">Whether App Lock is on.</param>
     /// <param name="timeout">When to ask again.</param>
     /// <param name="path">Optional preferences file path.</param>
@@ -108,7 +133,7 @@ public static class AppPreferences
         }
     }
 
-    /// <summary>Updates Appearance while preserving App Lock and selected server.</summary>
+    /// <summary>Updates Appearance while preserving App Lock, selected server, and window bounds.</summary>
     /// <param name="appearance">The chosen theme.</param>
     /// <param name="path">Optional preferences file path.</param>
     public static void SaveAppearance(AppearancePreference appearance, string? path = null)
@@ -119,7 +144,7 @@ public static class AppPreferences
         }
     }
 
-    /// <summary>Updates SelectedGuildId while preserving App Lock and appearance.</summary>
+    /// <summary>Updates SelectedGuildId while preserving App Lock, appearance, and window bounds.</summary>
     /// <param name="guildId">The selected Discord server ID.</param>
     /// <param name="path">Optional preferences file path.</param>
     public static void SaveSelectedGuild(string? guildId, string? path = null)
@@ -127,6 +152,17 @@ public static class AppPreferences
         lock (Gate)
         {
             Save(Load(path) with { SelectedGuildId = guildId }, path);
+        }
+    }
+
+    /// <summary>Updates WindowBounds while preserving App Lock, appearance, and selected server.</summary>
+    /// <param name="bounds">The window size and maximized state.</param>
+    /// <param name="path">Optional preferences file path.</param>
+    public static void SaveWindowBounds(WindowBounds bounds, string? path = null)
+    {
+        lock (Gate)
+        {
+            Save(Load(path) with { WindowBounds = bounds }, path);
         }
     }
 
@@ -152,7 +188,8 @@ public static class AppPreferences
             var appearance = stored.Appearance is { } rawAppearance && Enum.IsDefined(rawAppearance)
                 ? rawAppearance
                 : AppearancePreference.System;
-            return Normalize(new UserPreferences(stored.AppLock, timeout, appearance, stored.SelectedGuildId));
+            var bounds = stored.WindowBounds ?? DefaultWindowBounds;
+            return Normalize(new UserPreferences(stored.AppLock, timeout, appearance, stored.SelectedGuildId, bounds));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -166,7 +203,14 @@ public static class AppPreferences
             SelectedGuildId = string.IsNullOrWhiteSpace(preferences.SelectedGuildId)
                 ? null
                 : preferences.SelectedGuildId.Trim(),
+            WindowBounds = NormalizeWindowBounds(preferences.WindowBounds),
         };
+
+    private static WindowBounds NormalizeWindowBounds(WindowBounds bounds) =>
+        bounds.Width is >= MinWindowWidth and <= MaxWindowSize
+        && bounds.Height is >= MinWindowHeight and <= MaxWindowSize
+            ? bounds
+            : DefaultWindowBounds with { IsMaximized = bounds.IsMaximized };
 
     private static bool IsDefaultPath(string target) =>
         string.Equals(target, DefaultPath, StringComparison.OrdinalIgnoreCase);
@@ -175,5 +219,6 @@ public static class AppPreferences
         bool AppLock,
         AppLockTimeout? AppLockTimeout,
         AppearancePreference? Appearance,
-        string? SelectedGuildId);
+        string? SelectedGuildId,
+        WindowBounds? WindowBounds = null);
 }

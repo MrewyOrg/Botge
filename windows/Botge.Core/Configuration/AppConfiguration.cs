@@ -24,16 +24,11 @@ public enum ConfigurationFailure
 }
 
 /// <summary>A compiled-in deployment value is missing or malformed.</summary>
-public sealed class ConfigurationException : Exception
+/// <param name="failure">Which value failed.</param>
+public sealed class ConfigurationException(ConfigurationFailure failure) : Exception(MessageFor(failure))
 {
-    /// <summary>Creates an error for one failed value.</summary>
-    /// <param name="failure">Which value failed.</param>
-    public ConfigurationException(ConfigurationFailure failure)
-        : base(MessageFor(failure)) =>
-        Failure = failure;
-
     /// <summary>Which value failed.</summary>
-    public ConfigurationFailure Failure { get; }
+    public ConfigurationFailure Failure { get; } = failure;
 
     /// <summary>The sentence the configuration screen shows.</summary>
     /// <param name="failure">Which value failed.</param>
@@ -151,20 +146,12 @@ public sealed record AppConfiguration
     public static bool IsSnowflake(string text) =>
         text.Length is >= 17 and <= 20 && !text.AsSpan().ContainsAnyExcept(AsciiDigits);
 
-    private static bool IsAcceptedUrl(Uri url, bool allowsLocalHttp)
-    {
-        if (url.Query.Length > 0 || url.Fragment.Length > 0 || string.IsNullOrEmpty(url.Host))
-        {
-            return false;
-        }
-
-        if (url.Scheme == Uri.UriSchemeHttps)
-        {
-            return true;
-        }
-
-        return allowsLocalHttp && url.Scheme == Uri.UriSchemeHttp && IsLocalHost(url.Host);
-    }
+    private static bool IsAcceptedUrl(Uri url, bool allowsLocalHttp) =>
+        url.Query.Length == 0
+        && url.Fragment.Length == 0
+        && !string.IsNullOrEmpty(url.Host)
+        && (url.Scheme == Uri.UriSchemeHttps
+            || (allowsLocalHttp && url.Scheme == Uri.UriSchemeHttp && IsLocalHost(url.Host)));
 
     private static bool IsLocalHost(string host)
     {
@@ -176,11 +163,7 @@ public sealed record AppConfiguration
         var addressText = host.Length >= 2 && host[0] == '[' && host[^1] == ']'
             ? host[1..^1]
             : host;
-        if (!IPAddress.TryParse(addressText, out var ip))
-        {
-            return false;
-        }
-
-        return IPAddress.IsLoopback(ip) || LocalNetworks.Any(network => network.Contains(ip));
+        return IPAddress.TryParse(addressText, out var ip)
+            && (IPAddress.IsLoopback(ip) || LocalNetworks.Any(network => network.Contains(ip)));
     }
 }

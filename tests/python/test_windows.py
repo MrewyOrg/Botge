@@ -159,8 +159,14 @@ def test_test_lock_publish_and_ci_commands(tmp_path: Path, monkeypatch: pytest.M
     calls: list[tuple[tuple[str, ...], dict[str, str] | None]] = []
     manifest_template = tmp_path / checks.WINDOWS_DIR / msix.MANIFEST_TEMPLATE
     manifest_template.parent.mkdir(parents=True, exist_ok=True)
+    props_file = tmp_path / checks.WINDOWS_DIR / 'Directory.Build.props'
+    props_file.write_text(
+        '<Project><PropertyGroup><Version>7.2.1</Version></PropertyGroup></Project>',
+        encoding='utf-8',
+    )
     manifest_template.write_text(
-        '<Package><Identity Publisher="__PUBLISHER__" ProcessorArchitecture="__ARCHITECTURE__" />'
+        '<Package><Identity Publisher="__PUBLISHER__" Version="__VERSION__" '
+        'ProcessorArchitecture="__ARCHITECTURE__" />'
         '<Application>__EXTENSIONS__</Application></Package>',
         encoding='utf-8',
     )
@@ -362,7 +368,39 @@ def test_coverage_folds_async_state_machines_and_measures_branches(tmp_path: Pat
 
 
 def test_msix_manifest_and_app_id(tmp_path: Path) -> None:
-    """MSIX helpers validate app IDs and render manifests with optional protocol."""
+    """MSIX helpers validate versions, app IDs, and render manifests with optional protocol."""
+    props_file = tmp_path / 'Directory.Build.props'
+    with pytest.raises(SystemExit):
+        msix.read_app_version(tmp_path)
+    props_file.write_text('<Project', encoding='utf-8')
+    with pytest.raises(SystemExit):
+        msix.read_app_version(tmp_path)
+    props_file.write_text('<Project><PropertyGroup /></Project>', encoding='utf-8')
+    with pytest.raises(SystemExit):
+        msix.read_app_version(tmp_path)
+    props_file.write_text(
+        '<Project><PropertyGroup><Version>7.2.1-beta</Version></PropertyGroup></Project>',
+        encoding='utf-8',
+    )
+    with pytest.raises(SystemExit):
+        msix.read_app_version(tmp_path)
+    props_file.write_text(
+        '<Project><PropertyGroup><Version>7.2.65536</Version></PropertyGroup></Project>',
+        encoding='utf-8',
+    )
+    with pytest.raises(SystemExit):
+        msix.read_app_version(tmp_path)
+    props_file.write_text(
+        '<Project><PropertyGroup><Version> 7.2.1 </Version></PropertyGroup></Project>',
+        encoding='utf-8',
+    )
+    assert msix.read_app_version(tmp_path) == '7.2.1.0'
+    props_file.write_text(
+        '<Project><PropertyGroup><Version>7.2.1.4</Version></PropertyGroup></Project>',
+        encoding='utf-8',
+    )
+    assert msix.read_app_version(tmp_path) == '7.2.1.4'
+
     assert msix.read_discord_application_id(tmp_path) is None
     config_file = tmp_path / 'botge.local.json'
     config_file.write_text('{bad', encoding='utf-8')
@@ -376,19 +414,21 @@ def test_msix_manifest_and_app_id(tmp_path: Path) -> None:
     config_file.write_text('{"discordApplicationId": " 1501941589944172684 "}', encoding='utf-8')
     assert msix.read_discord_application_id(tmp_path) == '1501941589944172684'
 
-    template = '<P Pub="__PUBLISHER__" Arch="__ARCHITECTURE__">__EXTENSIONS__</P>'
+    template = '<P Pub="__PUBLISHER__" Ver="__VERSION__" Arch="__ARCHITECTURE__">__EXTENSIONS__</P>'
     without_ext = msix.render_manifest(
         template,
         architecture='x64',
         publisher='CN="Botge"',
+        version='7.2.1.0',
         discord_application_id=None,
     )
-    assert 'Pub="CN=&quot;Botge&quot;" Arch="x64"' in without_ext
+    assert 'Pub="CN=&quot;Botge&quot;" Ver="7.2.1.0" Arch="x64"' in without_ext
     assert 'windows.protocol' not in without_ext
     with_ext = msix.render_manifest(
         template,
         architecture='arm64',
         publisher='CN=Botge',
+        version='7.2.1.0',
         discord_application_id='1501941589944172684',
     )
     assert 'Name="discord-1501941589944172684"' in with_ext

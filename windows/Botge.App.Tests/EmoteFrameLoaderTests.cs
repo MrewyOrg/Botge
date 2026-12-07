@@ -18,7 +18,7 @@ public sealed class EmoteFrameLoaderTests
             EmoteFrameLoader.CacheKey(url, animationsEnabled: true));
         using var handler = new ScriptedHandler();
         using var http = new HttpClient(handler);
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new EmoteFrameLoader(http, new EmoteImageCache(), maxConcurrency: 0));
     }
 
@@ -46,7 +46,7 @@ public sealed class EmoteFrameLoaderTests
         Assert.Null(loader.TryGetCached(url1, animationsEnabled: false));
         var unthrottled = await loader.LoadAsync(url1, animationsEnabled: false);
         Assert.NotNull(unthrottled);
-        Assert.Single(unthrottled);
+        _ = Assert.Single(unthrottled);
         Assert.Same(unthrottled, loader.TryGetCached(url1, animationsEnabled: false));
         Assert.Same(unthrottled, await loader.LoadAsync(url1, animationsEnabled: false));
         Assert.Equal(1, handler.Count(url1));
@@ -55,7 +55,7 @@ public sealed class EmoteFrameLoaderTests
         var holding = loader.LoadAsync(url2, animationsEnabled: false, throttled: true);
         var throttledFirst = loader.LoadAsync(url3, animationsEnabled: false, throttled: true);
         var throttledSecond = loader.LoadAsync(url3, animationsEnabled: false, throttled: true);
-        gate.TrySetResult();
+        _ = gate.TrySetResult();
 
         var holdFrames = await holding;
         var frames3A = await throttledFirst;
@@ -108,7 +108,7 @@ public sealed class EmoteFrameLoaderTests
         using var cts = new CancellationTokenSource();
         var pendingCancel = loader.LoadAsync(cancelUrl, animationsEnabled: false, cancellationToken: cts.Token);
         await cts.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pendingCancel);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pendingCancel);
 
         loader.Dispose();
         Assert.Null(await loader.LoadAsync(notFoundUrl, animationsEnabled: false, throttled: true));

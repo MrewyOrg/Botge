@@ -7,7 +7,8 @@ using Windows.Security.Cryptography.DataProtection;
 namespace Botge.Services;
 
 /// <summary>Stores encrypted Discord tokens under <c>%LOCALAPPDATA%\Botge\secrets</c> using Windows DPAPI.</summary>
-public sealed class DpapiSecretStore : ISecretStore
+/// <param name="directory">Optional folder path. Defaults to <c>%LOCALAPPDATA%\Botge\secrets</c>.</param>
+public sealed class DpapiSecretStore(string? directory = null) : ISecretStore
 {
     private const string LegacyDescriptor = "LOCAL=user";
 
@@ -16,15 +17,10 @@ public sealed class DpapiSecretStore : ISecretStore
     private static readonly SearchValues<char> KeyChars =
         SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_.");
 
-    private readonly string _directory;
-
-    /// <summary>Creates a secret store backed by <paramref name="directory"/>.</summary>
-    /// <param name="directory">Optional folder path. Defaults to <c>%LOCALAPPDATA%\Botge\secrets</c>.</param>
-    public DpapiSecretStore(string? directory = null) =>
-        _directory = directory ?? Path.Join(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Botge",
-            "secrets");
+    private readonly string _directory = directory ?? Path.Join(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Botge",
+        "secrets");
 
     /// <inheritdoc />
     public byte[]? Read(string key)
@@ -101,15 +97,8 @@ public sealed class DpapiSecretStore : ISecretStore
             return clearBytes;
         }).GetAwaiter().GetResult();
 
-    private string? FilePath(string key)
-    {
-        if (key.Length == 0
-            || key.Contains("..", StringComparison.Ordinal)
-            || key.AsSpan().ContainsAnyExcept(KeyChars))
-        {
-            return null;
-        }
-
-        return Path.Join(_directory, $"{key}.dpapi");
-    }
+    private string? FilePath(string key) =>
+        key.Length == 0 || key.Contains("..", StringComparison.Ordinal) || key.AsSpan().ContainsAnyExcept(KeyChars)
+            ? null
+            : Path.Join(_directory, $"{key}.dpapi");
 }

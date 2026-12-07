@@ -133,7 +133,7 @@ public sealed partial class ServerPage : Page
     {
         if (args.PropertyName == nameof(ShellModel.GuildId))
         {
-            DispatcherQueue.TryEnqueue(() => _ = ReloadAsync(force: true));
+            _ = DispatcherQueue.TryEnqueue(() => _ = ReloadAsync(force: true));
         }
     }
 
