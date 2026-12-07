@@ -23,7 +23,9 @@ dependency, so its tests run on macOS. The window builds on Windows.
 
 ## First run
 
-1. Install the .NET SDK named in `windows/global.json`.
+1. Install the .NET SDK named in `windows/global.json`. On Windows, `winget import -i winget.json`
+   from the repository root installs the SDK alongside the other Windows developer tools; restart VS
+   Code afterwards so `dotnet` is visible on `PATH`.
 2. Copy `botge.local.example.json` to `botge.local.json` and set `apiBaseUrl` and
    `discordApplicationId`. Debug builds also accept plain HTTP to a local address.
 3. In the Discord Developer Portal, enable **Public Client**. Register
@@ -32,13 +34,13 @@ dependency, so its tests run on macOS. The window builds on Windows.
    `redirectPort` (used by both MSIX and unpackaged runs) or running unpackaged with `redirectPort`
    set to `null` (ephemeral loopback port).
 4. Open `windows/Botge.slnx` on Windows and run `Botge.App`, or build and self-sign MSIX installers
-   with `.venv/bin/botge-dev windows publish --sign`.
+   with `.venv\Scripts\botge-dev.exe windows publish --sign`.
 
 ## Checks
 
 ```sh
-.venv/bin/botge-dev windows static
-.venv/bin/botge-dev windows test
+.venv/bin/botge-dev windows static # Windows: .venv\Scripts\botge-dev.exe windows static
+.venv/bin/botge-dev windows test   # Windows: .venv\Scripts\botge-dev.exe windows test
 ```
 
 `windows static` runs `dotnet format --verify-no-changes` and a warnings-as-errors build.

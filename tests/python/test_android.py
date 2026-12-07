@@ -8,23 +8,28 @@ from botge_dev.android import checks
 from botge_dev.core.process import CommandResult
 
 
-def _android_root(tmp_path: Path) -> Path:
-    (tmp_path / 'android').mkdir(exist_ok=True)
-    (tmp_path / 'android' / 'gradlew').write_text('#!/bin/sh\n', encoding='utf-8')
+def _android_root(tmp_path: Path, *, platform: str = 'linux') -> Path:
+    (tmp_path / 'android').mkdir(parents=True, exist_ok=True)
+    wrapper = 'gradlew.bat' if platform == 'win32' else 'gradlew'
+    (tmp_path / 'android' / wrapper).write_text('#!/bin/sh\n', encoding='utf-8')
     return tmp_path
 
 
-def _tasks_for(command: object, tmp_path: Path, **kwargs: bool) -> list[str]:
-    root = _android_root(tmp_path)
+def _tasks_for(
+    command: object, tmp_path: Path, *, platform: str = 'linux', **kwargs: bool
+) -> list[str]:
+    root = _android_root(tmp_path, platform=platform)
+    expected = 'gradlew.bat' if platform == 'win32' else 'gradlew'
     with (
         patch.object(checks, 'repo_root', return_value=root),
+        patch.object(checks.sys, 'platform', platform),
         patch.object(checks, 'run', return_value=CommandResult(0, '', '')) as run,
     ):
         command(**kwargs)  # type: ignore[operator]
     args = run.call_args
     assert args.kwargs['cwd'] == root / 'android'
     gradlew, console, *tasks = args.args[0]
-    assert gradlew == str(root / 'android' / 'gradlew')
+    assert gradlew == str(root / 'android' / expected)
     assert console == '--console=plain'
     return tasks
 
@@ -61,7 +66,12 @@ def test_ci_and_lock_cover_static_tests_and_builds(tmp_path: Path) -> None:
     assert _tasks_for(checks.lock_command, tmp_path) == ['--write-locks', *ci]
 
 
-def test_missing_wrapper_fails(tmp_path: Path) -> None:
-    """A checkout without `android/gradlew` fails with the missing path."""
+def test_windows_uses_gradlew_bat_and_missing_wrapper_fails(tmp_path: Path) -> None:
+    """Windows uses `gradlew.bat` and a checkout without a wrapper fails cleanly."""
+    assert _tasks_for(checks.static_command, tmp_path / 'win', platform='win32') == list(
+        checks.STATIC_TASKS
+    )
     with pytest.raises(SystemExit, match='gradlew'):
-        checks.android_dir(tmp_path)
+        checks.android_dir(tmp_path / 'empty', platform='linux')
+    with pytest.raises(SystemExit, match=r'gradlew\.bat'):
+        checks.android_dir(tmp_path / 'empty', platform='win32')

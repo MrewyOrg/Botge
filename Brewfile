@@ -1,5 +1,5 @@
-# Homebrew packages for a fresh Mac. Run `brew bundle`, then follow the setup page
-# (docs/src/content/docs/development/testing-and-tooling.md) and `.venv/bin/botge-dev doctor`.
+# Homebrew packages for a fresh Mac. Run `brew bundle` (for Windows, use `winget.json`), then
+# follow docs/src/content/docs/development/testing-and-tooling.md and `.venv/bin/botge-dev doctor`.
 # Versions that must match exactly come from the repository's own pins, not from here:
 # rustup reads rust-toolchain.toml, fnm reads .nvmrc, elan reads lean-toolchain, and doctor
 # checks Go against the go directive in activity/server/go.mod.

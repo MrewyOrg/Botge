@@ -6,7 +6,8 @@ Native WinUI 3 companion for Windows 11. It signs in with Discord, browses the e
 ## First run
 
 1. Install the [.NET 11 SDK](https://dotnet.microsoft.com/download) pinned by `windows/global.json`
-   (the Windows App SDK NuGet package is restored automatically).
+   (on Windows, `winget import -i winget.json` from the repository root installs the current Windows
+   tool stack). The Windows App SDK NuGet package is restored automatically.
 2. Copy `botge.local.example.json` to `botge.local.json` next to the project (it is gitignored) and
    set `apiBaseUrl` and `discordApplicationId`. A debug build may use plain HTTP to a local host.
 3. In the Discord Developer Portal, enable **Public Client** and register

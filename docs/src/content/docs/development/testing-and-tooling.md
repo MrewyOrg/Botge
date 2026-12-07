@@ -6,23 +6,89 @@ sidebar:
 ---
 
 Repository tooling, CI helpers, and cross-language verifiers live in `scripts/botge_dev/`, exposed
-through `.venv/bin/botge-dev`.
+through `.venv/bin/botge-dev` (`.venv\Scripts\botge-dev.exe` on Windows).
+
+## Platform support
+
+| Area                        | macOS | Windows | Linux | Notes                          |
+| --------------------------- | ----- | ------- | ----- | ------------------------------ |
+| Activity, docs, Q#, MD      | Yes   | Yes     | Yes   | Node + `npm ci`                |
+| Python (`botge-dev`, ML)    | Yes   | Yes     | Yes   | `uv` + `.venv`                 |
+| Go Activity server          | Yes   | Yes     | Yes   | `go`, `gopls`, `golangci-lint` |
+| Android app (`android/`)    | Yes   | Yes     | Yes   | JDK 21 + Android SDK           |
+| Lean 4 proofs               | Yes   | Yes     | Yes   | `elan` + `lake`                |
+| Windows Core (`Botge.Core`) | Yes   | Yes     | Yes   | Pure .NET SDK                  |
+| Windows WinUI 3 (`Botge`)   | No    | Yes     | No    | Windows 11 + Windows App SDK   |
+| iOS & macOS (`ios/`)        | Yes   | No      | No    | macOS + Xcode 27               |
+| Rust bot (`crates/`)        | Yes   | Partial | Yes   | Unix `botge-control` / WSL2    |
 
 ## Setup
 
-On a Mac, `brew bundle` installs the system tools from the repository's `Brewfile`: rustup, FFmpeg
-and Opus, fnm, Go and its tools, elan, OPA and Regal, ShellCheck, actionlint, JDK 21 and the Android
-command-line tools. FFmpeg comes from `ffmpeg-full`, because the plain formula has no libwebp; run
-`brew unlink ffmpeg` first if it is installed. Exact versions still come from the repository's pins,
-as below, and Xcode, uv, the Cargo tools and TeX are installed separately.
+Exact versions still come from the repository's pins (`rust-toolchain.toml`, `.nvmrc`,
+`.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and
+`quantum/proofs/lean/lean-toolchain`).
 
-- **Rust:** Install via `rustup` (`rust-toolchain.toml` pins nightly; production builds also target
-  the stable `rust-version` in `Cargo.toml`). Install `opus` + FFmpeg 9+ (`libwebp`, `ffprobe`), and
-  pinned `cargo-llvm-cov`, `cargo-hack`, and `cargo-udeps`.
-- **Node:** Use `.nvmrc` version (`fnm install`) and run `npm ci`.
+### macOS
+
+Run `brew bundle` from the repository root to install the system tools from `Brewfile`: `rustup`,
+`pkgconf`, `opus`, `ffmpeg-full`, `fnm`, `go`, `gopls`, `golangci-lint`, `govulncheck`, `elan-init`,
+`opa`, `regal`, `shellcheck`, `actionlint`, Temurin JDK 21, and Android command-line tools. FFmpeg
+comes from `ffmpeg-full`, because the plain formula has no `libwebp`; run `brew unlink ffmpeg` first
+if it is installed. Install Xcode 27+, `uv` (`required-version` in `pyproject.toml`), and TeX
+separately, then finish with the shared toolchain steps below.
+
+### Windows
+
+Install the base toolchain with WinGet from the repository root (`winget.json`) in an
+**Administrator** PowerShell so `Microsoft.DotNet.SDK.11` can install system-wide under
+`C:\Program Files\dotnet\` (where C# Dev Kit looks by default):
+
+```powershell
+winget import -i winget.json --accept-package-agreements --accept-source-agreements
+```
+
+Enable **Windows Developer Mode** (Settings -> System -> For developers) for symlink creation and
+MSIX sideloading, then restart your terminal and VS Code so `PATH` updates take effect. Install the
+Go developer tools that WinGet does not package separately:
+
+```powershell
+go install golang.org/x/tools/gopls@latest
+go install golang.org/x/vuln/cmd/govulncheck@latest
+go install -ldflags "-X github.com/open-policy-agent/regal/pkg/version.Version=0.43.0" `
+  github.com/open-policy-agent/regal@v0.43.0
+```
+
+Rust voice (`audiopus_sys`) links native dependencies and `crates/botge-control` targets Unix APIs,
+so run full Rust workspace checks in WSL2 on Windows. Run PowerShell commands via
+`.venv\Scripts\botge-dev.exe`; `.vscode/settings.json` lets `ms-python.python` discover `.venv` on
+all platforms, disables `.env` injection into VS Code terminals, and configures Ruff to use the
+environment's executable. If VS Code extension sync enables macOS/Android extensions on a machine
+without their toolchains, disable `swiftlang.swift-vscode` (macOS-only) and either configure
+`ANDROID_HOME` / `android/local.properties` or disable `JetBrains.kotlin-server` in this workspace.
+
+### Linux (Debian / Ubuntu)
+
+Install system build dependencies and developer tools with `apt`:
+
+```sh
+sudo apt update
+sudo apt install -y build-essential pkg-config libopus-dev openjdk-21-jdk shellcheck curl unzip
+```
+
+Install `rustup`, `fnm`, standalone `uv`, Go (exact patch in `activity/server/go.mod`), `elan`, and
+the .NET SDK (`windows/global.json` — optional, for `Botge.Core` and `dotnet format`). Run
+`.venv/bin/botge-dev rust install-ffmpeg` to fetch the pinned FFmpeg/FFprobe binaries with
+`libwebp`, install `golangci-lint`, `opa`, `regal`, and `actionlint` (pinned versions checked by
+`botge-dev doctor`), and install `gopls` and `govulncheck` with `go install`.
+
+### Shared toolchains (all OSes)
+
+- **Rust:** After installing `rustup`, let `rust-toolchain.toml` select the pinned nightly (plus the
+  stable `rust-version` from `Cargo.toml` for production parity), and install `cargo-llvm-cov`,
+  `cargo-hack`, and `cargo-udeps`.
+- **Node:** Install the `.nvmrc` version (`fnm install`) and run `npm ci`.
 - **uv:** Install the exact `required-version` from `pyproject.toml` (`[tool.uv]`) with uv's
-  standalone installer, which `uv self update <version>` can later move; Homebrew's uv only follows
-  the latest release.
+  standalone installer (`uv self update <version>` moves an existing install).
 - **Python:** Sync the pinned environment:
 
 ```sh
@@ -30,8 +96,8 @@ uv sync --locked --group dev --group proofs
 ```
 
 Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
-`.venv/bin/botge-dev doctor` to check missing prerequisites; add `--go`, `--proofs` or `--android`
-for the Activity server, Lean proofs or Android app (JDK and SDK).
+`.venv/bin/botge-dev doctor` (`.venv\Scripts\botge-dev.exe doctor` on Windows) to check missing
+prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for those areas.
 
 ## Check reference
 
