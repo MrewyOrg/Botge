@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import commitlint from '../../commitlint.config.ts';
-import staged from '../../lint-staged.config.ts';
+import staged, { createConfiguration } from '../../lint-staged.config.ts';
 import formatting from '../../prettier.config.ts';
 import styles from '../../stylelint.config.ts';
 
@@ -66,6 +66,21 @@ test('staged Rego, Q#, LaTeX, and Lean files run their dedicated checks', () => 
 
 test('staged C# is formatted through the Windows CLI helper', () => {
   expect(staged).toMatchObject({ '*.cs': '.venv/bin/botge-dev windows format' });
+});
+
+test('lint-staged resolves Windows and POSIX virtualenv tool paths', () => {
+  expect(createConfiguration('win32')).toMatchObject({
+    '*.py': ['.venv/Scripts/python.exe -m ruff format', '.venv/Scripts/python.exe -m ruff check'],
+    '*.swift': ['ios/Tools/bin/swiftformat', '.venv/Scripts/botge-dev.exe ios lint'],
+    '*.cs': '.venv/Scripts/botge-dev.exe windows format',
+    '*.lean': '.venv/Scripts/botge-dev.exe proofs scan-lean'
+  });
+  expect(createConfiguration('linux')).toMatchObject({
+    '*.py': ['.venv/bin/python -m ruff format', '.venv/bin/python -m ruff check'],
+    '*.swift': ['ios/Tools/bin/swiftformat', '.venv/bin/botge-dev ios lint'],
+    '*.cs': '.venv/bin/botge-dev windows format',
+    '*.lean': '.venv/bin/botge-dev proofs scan-lean'
+  });
 });
 
 test('staged Swift is formatted and linted with the pinned iOS tools', () => {

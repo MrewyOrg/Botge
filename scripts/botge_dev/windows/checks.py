@@ -174,7 +174,7 @@ def publish_command(
 
 
 def sign_command() -> None:
-    """Sign published MSIX packages using a local self-signed certificate."""
+    """Sign published MSIX packages with a local self-signed certificate."""
     if sys.platform != 'win32':
         fail('Signing MSIX packages needs Windows.')
     windows_root = repo_root() / WINDOWS_DIR

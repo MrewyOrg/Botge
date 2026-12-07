@@ -369,6 +369,8 @@ def test_msix_manifest_and_app_id(tmp_path: Path) -> None:
     assert msix.read_discord_application_id(tmp_path) is None
     config_file.write_text('[]', encoding='utf-8')
     assert msix.read_discord_application_id(tmp_path) is None
+    config_file.write_text('{}', encoding='utf-8')
+    assert msix.read_discord_application_id(tmp_path) is None
     config_file.write_text('{"discordApplicationId": "bad"}', encoding='utf-8')
     assert msix.read_discord_application_id(tmp_path) is None
     config_file.write_text('{"discordApplicationId": " 1501941589944172684 "}', encoding='utf-8')
@@ -415,8 +417,18 @@ def test_msix_tool_discovery_and_signing_cert(
         / 'x64'
         / 'makeappx.exe'
     )
+    dir_match = (
+        nuget
+        / 'microsoft.windows.sdk.buildtools'
+        / '10.0.26100.99'
+        / 'bin'
+        / '10.0.26100.0'
+        / 'x64'
+        / 'makeappx.exe'
+    )
     older.parent.mkdir(parents=True, exist_ok=True)
     newer.parent.mkdir(parents=True, exist_ok=True)
+    dir_match.mkdir(parents=True, exist_ok=True)
     older.write_text('old', encoding='utf-8')
     newer.write_text('new', encoding='utf-8')
     assert msix.find_sdk_tool('makeappx.exe', nuget_root=nuget) == str(newer)
@@ -428,6 +440,12 @@ def test_msix_tool_discovery_and_signing_cert(
 
     monkeypatch.setenv('NUGET_PACKAGES', str(nuget))
     assert msix.find_sdk_tool('makeappx.exe') == str(newer)
+    monkeypatch.delenv('NUGET_PACKAGES', raising=False)
+    with (
+        patch.object(msix.Path, 'home', return_value=tmp_path),
+        patch.object(msix.shutil, 'which', return_value='/usr/bin/fallback.exe'),
+    ):
+        assert msix.find_sdk_tool('fallback.exe') == '/usr/bin/fallback.exe'
 
     signing_dir = tmp_path / 'signing'
     with patch.object(msix.shutil, 'which', return_value=None), pytest.raises(SystemExit):
