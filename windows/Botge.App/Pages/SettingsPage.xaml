@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+  x:Class="Botge.Pages.SettingsPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:pages="using:Botge.Pages">
+  <ScrollViewer>
+    <StackPanel Padding="24" Spacing="20" MaxWidth="640">
+      <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" />
+      <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+
+      <StackPanel Spacing="8">
+        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Appearance" />
+        <ComboBox
+          x:Name="ThemePicker"
+          Header="App theme"
+          MinWidth="220"
+          SelectionChanged="ThemePicker_SelectionChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="pages:ThemeChoice">
+              <TextBlock Text="{x:Bind Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="App Lock" />
+        <ToggleSwitch
+          x:Name="LockSwitch"
+          Header="Require Windows Hello to unlock"
+          Toggled="LockSwitch_Toggled" />
+        <ComboBox
+          x:Name="LockTimeoutPicker"
+          Header="Lock after leaving Botge"
+          MinWidth="220"
+          SelectionChanged="LockTimeoutPicker_SelectionChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="pages:LockTimeoutChoice">
+              <TextBlock Text="{x:Bind Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Account and cache" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Clear cache" Click="ClearCache_Click" />
+          <Button Content="Sign out" Click="SignOut_Click" />
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="About and legal" />
+        <TextBlock x:Name="VersionText" />
+        <TextBlock
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Text="Sign-in uses Discord identify. Tokens are encrypted for your Windows user with DPAPI. 7TV search goes directly to 7TV."
+          TextWrapping="WrapWholeWords" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <HyperlinkButton Content="Terms" NavigateUri="https://mrewyorg.github.io/Botge/legal/windows-terms/" />
+          <HyperlinkButton Content="Privacy" NavigateUri="https://mrewyorg.github.io/Botge/legal/windows-privacy/" />
+          <HyperlinkButton Content="License" NavigateUri="https://github.com/MrewyOrg/Botge/blob/main/LICENSE.txt" />
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

@@ -128,3 +128,51 @@ jobs:
         uses: github/codeql-action/analyze@v4.39.5
         with:
           category: '/language:${{ matrix.language }}'
+
+  analyze-csharp:
+    name: Analyze (csharp)
+    needs: check-pr-target
+    if: |
+      always() &&
+      (
+        needs.check-pr-target.result == 'success' ||
+        needs.check-pr-target.result == 'skipped'
+      )
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: windows/global.json
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4.39.5
+        with:
+          languages: csharp
+          build-mode: manual
+          config-file: .github/codeql/codeql-config.yml
+          queries: security-and-quality
+
+      - name: Build the Windows solution for extraction
+        working-directory: windows
+        shell: bash
+        env:
+          CI: 'true'
+        run: |
+          dotnet restore Botge.slnx --locked-mode
+          dotnet build Botge.slnx --nologo --no-restore -p:Platform=x64
+
+      - name: CodeQL analysis
+        uses: github/codeql-action/analyze@v4.39.5
+        with:
+          category: /language:csharp

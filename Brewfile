@@ -1,5 +1,5 @@
-# Homebrew packages for a fresh Mac. Run `brew bundle`, then follow the setup page
-# (docs/src/content/docs/development/testing-and-tooling.md) and `.venv/bin/botge-dev doctor`.
+# Homebrew packages for a fresh Mac. Run `brew bundle` (for Windows, use `winget.json`), then
+# follow docs/src/content/docs/development/testing-and-tooling.md and `.venv/bin/botge-dev doctor`.
 # Versions that must match exactly come from the repository's own pins, not from here:
 # rustup reads rust-toolchain.toml, fnm reads .nvmrc, elan reads lean-toolchain, and doctor
 # checks Go against the go directive in activity/server/go.mod.
@@ -31,3 +31,6 @@ brew "actionlint"
 # Android: JDK 21 for the Gradle toolchain (the build never downloads one) and the SDK tools.
 cask "temurin@21"
 cask "android-commandlinetools"
+
+# Windows companion core library tests and C# formatting (optional on macOS; SDK version pinned in windows/global.json).
+# brew "dotnet" (or install .NET SDK 11.0.100 from dotnet.microsoft.com)

@@ -8,8 +8,8 @@ sidebar:
 ---
 
 Botge includes a native Android app (`android/`, Kotlin and Jetpack Compose) for Android 9 and
-later. Like the iPhone and Mac app, it connects to one self-hosted Botge instance when the operator
-enables `BOTGE_APP_API=true` (alongside the Activity API credentials).
+later. Like the iPhone, Mac and Windows apps, it connects to one self-hosted Botge instance when the
+operator enables `BOTGE_APP_API=true` (alongside the Activity API credentials).
 
 ## Features
 

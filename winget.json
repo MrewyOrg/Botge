@@ -1,0 +1,30 @@
+{
+  "$schema": "https://aka.ms/winget-packages.schema.2.0.json",
+  "CreationDate": "2026-12-07T00:00:00.000-00:00",
+  "Sources": [
+    {
+      "Packages": [
+        { "PackageIdentifier": "Microsoft.DotNet.SDK.11" },
+        { "PackageIdentifier": "Rustlang.Rustup" },
+        { "PackageIdentifier": "Kitware.CMake" },
+        { "PackageIdentifier": "Schniz.fnm" },
+        { "PackageIdentifier": "GoLang.Go" },
+        { "PackageIdentifier": "GolangCI.golangci-lint" },
+        { "PackageIdentifier": "Gyan.FFmpeg" },
+        { "PackageIdentifier": "open-policy-agent.opa" },
+        { "PackageIdentifier": "koalaman.shellcheck" },
+        { "PackageIdentifier": "rhysd.actionlint" },
+        { "PackageIdentifier": "Lean.Elan" },
+        { "PackageIdentifier": "EclipseAdoptium.Temurin.21.JDK" },
+        { "PackageIdentifier": "GitHub.cli" }
+      ],
+      "SourceDetails": {
+        "Argument": "https://cdn.winget.microsoft.com/cache",
+        "Identifier": "Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "Name": "winget",
+        "Type": "Microsoft.PreIndexed.Package"
+      }
+    }
+  ],
+  "WinGetVersion": "1.10.340"
+}

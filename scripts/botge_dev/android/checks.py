@@ -1,5 +1,6 @@
 """Android checks run through the Gradle wrapper in `android/`."""
 
+import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -39,18 +40,26 @@ CI_ENVIRONMENT = (
 """Placeholder deployment values, so CI builds show the login screen without real secrets."""
 
 
-def android_dir(root: Path) -> Path:
+def _wrapper_name(*, platform: str | None = None) -> str:
+    """Return the Gradle wrapper script filename for `platform`."""
+    target = sys.platform if platform is None else platform
+    return 'gradlew.bat' if target == 'win32' else 'gradlew'
+
+
+def android_dir(root: Path, *, platform: str | None = None) -> Path:
     """Return the Gradle project directory, failing when the wrapper is missing."""
     directory = root / 'android'
-    if not (directory / 'gradlew').is_file():
-        fail(f'Missing {directory / "gradlew"}.')
+    wrapper = _wrapper_name(platform=platform)
+    if not (directory / wrapper).is_file():
+        fail(f'Missing {directory / wrapper}.')
     return directory
 
 
-def gradle(*tasks: str, root: Path | None = None) -> None:
+def gradle(*tasks: str, root: Path | None = None, platform: str | None = None) -> None:
     """Run Gradle wrapper tasks in `android/` and exit with Gradle's status on failure."""
-    directory = android_dir(root or repo_root())
-    run((str(directory / 'gradlew'), '--console=plain', *tasks), cwd=directory)
+    directory = android_dir(root or repo_root(), platform=platform)
+    wrapper = directory / _wrapper_name(platform=platform)
+    run((str(wrapper), '--console=plain', *tasks), cwd=directory)
 
 
 def static_command() -> None:

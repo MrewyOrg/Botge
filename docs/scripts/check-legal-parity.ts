@@ -25,6 +25,16 @@ const PAIRS: readonly LegalPair[] = [
     label: 'Android app privacy',
     rawPath: 'ANDROID_PRIVACY.md',
     sitePath: 'src/content/docs/legal/android-privacy.md'
+  },
+  {
+    label: 'Windows app terms',
+    rawPath: 'WINDOWS_TERMS.md',
+    sitePath: 'src/content/docs/legal/windows-terms.md'
+  },
+  {
+    label: 'Windows app privacy',
+    rawPath: 'WINDOWS_PRIVACY.md',
+    sitePath: 'src/content/docs/legal/windows-privacy.md'
   }
 ];
 

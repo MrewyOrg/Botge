@@ -1,0 +1,130 @@
+"""Enforce 90% line coverage per class and 90% line and branch coverage per project."""
+
+from __future__ import annotations
+
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path, PurePosixPath
+
+EXCLUDED_SUFFIXES = ('.g.cs', '.g.i.cs', '.xaml.cs')
+EXCLUDED_FILES = frozenset(
+    {
+        'DpapiSecretStore.cs',
+        'SystemBrowser.cs',
+        'AppHost.cs',
+        'ClientWebSocketConnector.cs',
+        'GuessNotifier.cs',
+        'Program.cs',
+        'WindowsHello.cs',
+    }
+)
+CONDITION_COVERAGE = re.compile(r'\((\d+)/(\d+)\)')
+
+
+def check_windows_coverage(reports: list[Path], *, minimum: int = 90) -> list[str]:
+    """Return one message per class or project under the coverage gate."""
+    failures: list[str] = []
+    for report in reports:
+        tree = ET.parse(report)  # noqa: S314 - Coverlet wrote this file locally.
+        for package in tree.getroot().iter('package'):
+            failures.extend(_package_failures(package, minimum))
+    return failures
+
+
+def _package_failures(package: ET.Element, minimum: int) -> list[str]:
+    name = package.get('name') or 'project'
+    grouped, skipped = _group_classes(package)
+    if not grouped:
+        return []
+    failures: list[str] = []
+    hits = 0
+    total = 0
+    branch_hits = 0
+    branch_total = 0
+    for class_name, (class_hits, class_total, cls_bh, cls_bt) in grouped.items():
+        hits += class_hits
+        total += class_total
+        branch_hits += cls_bh
+        branch_total += cls_bt
+        if class_total == 0:
+            continue
+        percent = 100 * class_hits / class_total
+        if percent + 1e-9 < minimum:
+            short = class_name.rsplit('.', 1)[-1]
+            msg = f'{short} line coverage is {percent:.1f}% ({class_hits}/{class_total})'
+            failures.append(f'{msg}; need {minimum}%.')
+    if total:
+        line_percent = 100 * hits / total
+        if line_percent + 1e-9 < minimum:
+            failures.append(
+                f'{name} line coverage is {line_percent:.1f}% ({hits}/{total}); need {minimum}%.'
+            )
+    branch_percent = _branch_percent(
+        package, skipped=skipped, branch_hits=branch_hits, branch_total=branch_total
+    )
+    if branch_percent + 1e-9 < minimum:
+        failures.append(f'{name} branch coverage is {branch_percent:.1f}%; need {minimum}%.')
+    return failures
+
+
+def _group_classes(package: ET.Element) -> tuple[dict[str, tuple[int, int, int, int]], bool]:
+    grouped: dict[str, tuple[int, int, int, int]] = {}
+    skipped = False
+    for cls in package.iter('class'):
+        if _excluded(cls):
+            skipped = True
+            continue
+        owner = _enclosing_class_name(cls.get('name') or 'class')
+        class_hits, class_total, cls_bh, cls_bt = _class_counts(cls)
+        prev_hits, prev_total, prev_bh, prev_bt = grouped.get(owner, (0, 0, 0, 0))
+        grouped[owner] = (
+            prev_hits + class_hits,
+            prev_total + class_total,
+            prev_bh + cls_bh,
+            prev_bt + cls_bt,
+        )
+    return grouped, skipped
+
+
+def _enclosing_class_name(name: str) -> str:
+    for separator in ('/', '+'):
+        if separator in name:
+            head, tail = name.split(separator, 1)
+            if '<' in tail:
+                return head
+    return name
+
+
+def _excluded(cls: ET.Element) -> bool:
+    filename = PurePosixPath((cls.get('filename') or '').replace('\\', '/')).name
+    return filename.endswith(EXCLUDED_SUFFIXES) or filename in EXCLUDED_FILES
+
+
+def _branch_percent(
+    package: ET.Element, *, skipped: bool, branch_hits: int, branch_total: int
+) -> float:
+    if branch_total > 0:
+        return 100 * branch_hits / branch_total
+    if not skipped:
+        return 100 * float(package.get('branch-rate') or 0)
+    return 100.0
+
+
+def _class_counts(cls: ET.Element) -> tuple[int, int, int, int]:
+    lines = cls.find('lines')
+    if lines is None:
+        return (0, 0, 0, 0)
+    total = 0
+    hits = 0
+    branch_hits = 0
+    branch_total = 0
+    for line in lines.findall('line'):
+        total += 1
+        if int(line.get('hits') or 0) > 0:
+            hits += 1
+        if (line.get('branch') or '').lower() == 'true':
+            match = CONDITION_COVERAGE.search(line.get('condition-coverage') or '')
+            if match is not None:
+                branch_hits += int(match.group(1))
+                branch_total += int(match.group(2))
+    return hits, total, branch_hits, branch_total

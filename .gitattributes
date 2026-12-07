@@ -1,5 +1,6 @@
 * text=auto eol=lf
 
+*.cs diff=csharp
 *.go diff=golang
 *.html diff=html
 *.md diff=markdown

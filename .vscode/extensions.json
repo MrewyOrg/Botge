@@ -7,6 +7,9 @@
     "ahmadalli.vscode-nginx-conf",
     "dotenv.dotenv-vscode",
     "golang.go",
+    "ms-dotnettools.csharp",
+    "ms-dotnettools.csdevkit",
+    "Microsoft-WinAppCLI.winapp",
     "JetBrains.kotlin-server",
     "James-Yu.latex-workshop",
     "leanprover.lean4",
@@ -51,6 +54,8 @@
     "christian-kohler.npm-intellisense",
     // Community Kotlin server; JetBrains.kotlin-server is the official replacement.
     "fwcd.kotlin",
+    // IntelliCode uploads completion data. The C# extension and C# Dev Kit are enough.
+    "ms-dotnettools.vscodeintellicode-csharp",
     // Deprecated in the Marketplace; swiftlang.swift-vscode replaces them.
     "sswg.swift-lang",
     "vknabel.vscode-swiftformat",

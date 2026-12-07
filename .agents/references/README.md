@@ -27,6 +27,13 @@ Apple's Human Interface Guidelines; its [audit](swift/AUDIT.md) maps each area t
 pages are DocC JSON with generated text extracts; they stay in the local cache and are never
 committed. Lint and formatter exceptions are listed in that baseline.
 
+## C# and Windows
+
+The [C# baseline](csharp/README.md) lists Botge's deviations from the .NET coding conventions, the
+Framework Design Guidelines, the runtime coding guidelines and the WinUI design pages; its
+[audit](csharp/AUDIT.md) maps each area to its check. Analyzer and coverage exclusions are listed in
+that baseline.
+
 ## Kotlin and Android
 
 The [Kotlin baseline](kotlin/README.md) lists Botge's deviations from the Kotlin coding conventions,

@@ -3,7 +3,9 @@
   Botge
 </h1>
 
-<p align="center">7TV emotes for Discord: chat, an Activity, and iPhone, Mac and Android apps.</p>
+<p align="center">
+  7TV emotes for Discord: chat, an Activity, and iPhone, Mac, Android and Windows apps.
+</p>
 
 <p align="center">
   <a
@@ -70,6 +72,12 @@
       alt="Kotlin"
   /></a>
   <a
+    href="windows/"
+    ><img
+      src="https://img.shields.io/badge/C%23-239120?logo=csharp&amp;logoColor=white"
+      alt="C#"
+  /></a>
+  <a
     href="quantum/"
     ><img
       src="https://img.shields.io/badge/Q%23-5C2D91"
@@ -79,7 +87,7 @@
 
 Botge brings 7TV emotes to Discord. Send and stack them in chat, browse and compose them in a
 Discord Activity, play a multiplayer guessing game, and manage each server's catalog from the web or
-from native iPhone, Mac and Android apps. Everything is open source and self-hostable.
+from native iPhone, Mac, Android and Windows apps. Everything is open source and self-hostable.
 
 ## What's in Botge
 
@@ -92,14 +100,16 @@ from native iPhone, Mac and Android apps. Everything is open source and self-hos
   and play Guess, with a Lock Screen Live Activity on iPhone.
 - :green_heart: **Android app** (Kotlin and Jetpack Compose, Android 9+): the same app for Android,
   with a Guess match notification.
+- :window: **Windows app** (C# and WinUI 3, Windows 11): the same app for Windows, with a Guess
+  notification and App Lock.
 - :atom_symbol: **Quantum and chemistry emotes**: `/quantum-emote` draws a pair from a simulated Q#
   circuit and `/react-emote` reacts two emotes in an RDKit sidecar. Both sidecars are optional and
   come with a specification and proofs.
 - :books: **Documentation site**: a Starlight site with user, hosting, development and API docs.
 - :gear: **`botge-control`**: a host tool for provisioning, rollbacks, backups and self-update.
 
-The iPhone, Mac and Android apps talk to the bot through the same bearer-only `/app/v1` API, which a
-self-hosted instance enables with `BOTGE_APP_API=true`.
+The iPhone, Mac, Android and Windows apps talk to the bot through the same bearer-only `/app/v1`
+API, which a self-hosted instance enables with `BOTGE_APP_API=true`.
 
 ## Run your own Botge
 
@@ -140,6 +150,7 @@ Each component has its own quick commands:
 | Activity         | `npm run dev -w activity`, `npm run check:markup -w activity`            |
 | iPhone & Mac app | `.venv/bin/botge-dev ios setup`, `.venv/bin/botge-dev ios test`          |
 | Android app      | `.venv/bin/botge-dev android static`, `.venv/bin/botge-dev android test` |
+| Windows app      | `.venv/bin/botge-dev windows static`, `.venv/bin/botge-dev windows test` |
 | Docs site        | `.venv/bin/botge-dev docs check`                                         |
 | TypeScript       | `npm run check`                                                          |
 | Proofs           | `.venv/bin/botge-dev proofs core`, `.venv/bin/botge-dev proofs quantum`  |
@@ -168,9 +179,11 @@ user, hosting, development and API docs:
 - Legal: [Terms of Service](https://mrewyorg.github.io/Botge/legal/terms/) and
   [Privacy Policy](https://mrewyorg.github.io/Botge/legal/privacy/), the iPhone and Mac
   [App Terms](https://mrewyorg.github.io/Botge/legal/app-terms/) and
-  [App Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/), and the Android
+  [App Privacy Policy](https://mrewyorg.github.io/Botge/legal/app-privacy/), the Android
   [Terms](https://mrewyorg.github.io/Botge/legal/android-terms/) and
-  [Privacy Policy](https://mrewyorg.github.io/Botge/legal/android-privacy/)
+  [Privacy Policy](https://mrewyorg.github.io/Botge/legal/android-privacy/), and the Windows
+  [Terms](https://mrewyorg.github.io/Botge/legal/windows-terms/) and
+  [Privacy Policy](https://mrewyorg.github.io/Botge/legal/windows-privacy/)
 
 ## Repository layout
 
@@ -180,6 +193,7 @@ user, hosting, development and API docs:
 | [`activity/`](activity/)   | TypeScript Discord Activity and its signed Go origin       |
 | [`ios/`](ios/)             | SwiftUI iPhone and Mac app, `BotgeKit`, Live Activity      |
 | [`android/`](android/)     | Kotlin and Jetpack Compose Android app                     |
+| [`windows/`](windows/)     | WinUI 3 Windows 11 app and `Botge.Core`                    |
 | [`docs/`](docs/)           | Starlight documentation site and legal source files        |
 | [`quantum/`](quantum/)     | Q# circuit, FastAPI sidecar, specification and proofs      |
 | [`chemistry/`](chemistry/) | RDKit sidecar, 2D diagrams, specification and proofs       |

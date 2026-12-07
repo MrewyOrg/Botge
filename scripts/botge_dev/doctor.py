@@ -2,10 +2,11 @@
 
 Run from any directory via `botge-dev doctor`. Pins come from
 `rust-toolchain.toml`, `.nvmrc`, `.python-version`, `pyproject.toml`, the `go` directive in
-`activity/server/go.mod`, and the Android modules' `jvmToolchain`. Rust and Go probes
-disable automatic toolchain installation. Docker and iOS probes are optional.
+`activity/server/go.mod`, the Android modules' `jvmToolchain`, and `windows/global.json`. Rust
+and Go probes disable automatic toolchain installation. Docker and iOS probes are optional.
 """
 
+import json
 import os
 import re
 import shutil
@@ -13,7 +14,7 @@ import subprocess
 import sys
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Annotated
 
 import cyclopts
@@ -85,6 +86,50 @@ def xcode_supported(output: str) -> bool:
     return match is not None and int(match[1]) >= MIN_XCODE_MAJOR
 
 
+def _venv_python(root: Path, *, platform: str = sys.platform) -> Path:
+    """Return the expected virtual-environment Python path for `platform`."""
+    if platform == 'win32':
+        return root / '.venv' / 'Scripts' / 'python.exe'
+    return root / '.venv' / 'bin' / 'python'
+
+
+def _node_bin_installed(root: Path, *, platform: str = sys.platform) -> bool:
+    """Return whether workspace Node CLI binaries are installed."""
+    bin_dir = root / 'node_modules' / '.bin'
+    if platform == 'win32':
+        return (bin_dir / 'eslint.cmd').is_file() or (bin_dir / 'eslint').is_file()
+    return os.access(bin_dir / 'eslint', os.X_OK)
+
+
+def _jdk_install_hint(major: str, *, platform: str) -> str:
+    """Return an OS-specific install command for `major` JDK."""
+    if platform == 'darwin':
+        return f'Install JDK {major}; on macOS: brew install --cask temurin@{major}'
+    if platform == 'win32':
+        return (
+            f'Install JDK {major}; on Windows: winget install EclipseAdoptium.Temurin.{major}.JDK'
+        )
+    return f'Install JDK {major}; on Debian/Ubuntu: sudo apt install openjdk-{major}-jdk'
+
+
+def _default_android_sdk(home: Path, *, platform: str) -> Path:
+    """Return Android Studio's default SDK directory on `platform`."""
+    if platform == 'darwin':
+        return home / 'Library' / 'Android' / 'sdk'
+    if platform == 'win32':
+        return home / 'AppData' / 'Local' / 'Android' / 'Sdk'
+    return home / 'Android' / 'Sdk'
+
+
+def _ffmpeg_hint(*, platform: str) -> str:
+    """Return an OS-specific FFmpeg WebP installation hint."""
+    if platform == 'darwin':
+        return 'on macOS install Homebrew ffmpeg-full (see Brewfile)'
+    if platform == 'win32':
+        return 'on Windows install Gyan.FFmpeg via `winget import -i winget.json`'
+    return 'on Linux run `.venv/bin/botge-dev rust install-ffmpeg`'
+
+
 def diagnose_ios(root: Path, runner: Runner) -> None:
     """Print optional iOS results: Xcode, the iOS 27 simulator and the pinned Swift tools."""
     version = runner(('xcodebuild', '-version'))
@@ -149,14 +194,20 @@ def diagnose_android(
         valid = jdk.returncode == 0
     else:
         java_home = os.environ.get('JAVA_HOME', '')
-        java = str(Path(java_home) / 'bin' / 'java')
-        jdk = runner((java, '-version')) if java_home else Result(1, 'JAVA_HOME is not set')
+        if java_home:
+            java = (
+                str(PureWindowsPath(java_home) / 'bin' / 'java.exe')
+                if platform == 'win32'
+                else str(PurePosixPath(java_home) / 'bin' / 'java')
+            )
+            jdk = runner((java, '-version'))
+        else:
+            jdk = Result(1, 'JAVA_HOME is not set')
         valid = re.search(rf'version "{major}[".]', jdk.output) is not None
     if not valid:
         jdk = Result(
             jdk.returncode or 1,
-            f'{jdk.output.strip()}\nInstall JDK {major}; on macOS: '
-            f'brew install --cask temurin@{major}',
+            f'{jdk.output.strip()}\n{_jdk_install_hint(major, platform=platform)}',
         )
     checks = [report(f'JDK {major}', jdk, valid=valid)]
 
@@ -165,14 +216,36 @@ def diagnose_android(
         local.is_file() and 'sdk.dir=' in local.read_text(encoding='utf-8')
     )
     hint = 'Set ANDROID_HOME or sdk.dir in android/local.properties'
-    # Android Studio's default SDK location on macOS; Gradle does not look there on its own.
-    if platform == 'darwin':
-        studio = (home if home is not None else Path.home()) / 'Library' / 'Android' / 'sdk'
-        if studio.is_dir():
-            hint = f'{hint}, for example: echo "sdk.dir={studio}" > android/local.properties'
+    # Android Studio's default SDK location per OS; Gradle does not look there on its own.
+    resolved_home = home if home is not None else Path.home()
+    studio = _default_android_sdk(resolved_home, platform=platform)
+    if studio.is_dir():
+        hint = f'{hint}, for example: sdk.dir={studio}'
     detail = 'configured' if configured else hint
     checks.append(report('Android SDK', Result(0 if configured else 1, detail)))
     return all(checks)
+
+
+def diagnose_windows(root: Path, runner: Runner, *, platform: str = sys.platform) -> bool:
+    """Check the .NET SDK pinned in `windows/global.json`."""
+    try:
+        config = json.loads((root / 'windows' / 'global.json').read_text(encoding='utf-8'))
+        pin = config['sdk']['version']
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f'FAIL Windows prerequisite configuration: {error}')
+        return False
+    if not isinstance(pin, str) or not pin:
+        print('FAIL Windows prerequisite configuration: sdk.version must be a non-empty string')
+        return False
+    version = runner(('dotnet', '--version'))
+    valid = version.output.strip() == pin
+    if not valid and platform == 'win32':
+        version = Result(
+            version.returncode or 1,
+            f'{version.output.strip()}\nInstall .NET SDK {pin} via '
+            '`winget import -i winget.json` and ensure `dotnet` is on PATH.',
+        )
+    return report(f'.NET SDK {pin}', version, valid=valid)
 
 
 def diagnose_proofs(root: Path, runner: Runner) -> bool:
@@ -192,7 +265,7 @@ def diagnose_proofs(root: Path, runner: Runner) -> bool:
     return all(checks)
 
 
-def diagnose_ffmpeg(runner: Runner) -> list[bool]:
+def diagnose_ffmpeg(runner: Runner, *, platform: str = sys.platform) -> list[bool]:
     """Check FFmpeg's major version and the WebP encoder and demuxer the render fixtures use."""
     checks: list[bool] = []
     version = runner(('ffmpeg', '-version'))
@@ -206,8 +279,7 @@ def diagnose_ffmpeg(runner: Runner) -> list[bool]:
             # The full codec list hides the cause; Homebrew's plain `ffmpeg` formula omits libwebp.
             result = Result(
                 result.returncode or 1,
-                f'`ffmpeg {flag}` lists no {capability}; on macOS install Homebrew ffmpeg-full '
-                '(see Brewfile)',
+                f'`ffmpeg {flag}` lists no {capability}; {_ffmpeg_hint(platform=platform)}',
             )
         checks.append(report(label, result))
     return checks
@@ -234,7 +306,14 @@ def diagnose_rego(root: Path, runner: Runner) -> list[bool]:
     ]
 
 
-def diagnose(root: Path, runner: Runner, *, docker: bool, ios: bool = False) -> bool:
+def diagnose(
+    root: Path,
+    runner: Runner,
+    *,
+    docker: bool,
+    ios: bool = False,
+    platform: str = sys.platform,
+) -> bool:
     """Print required prerequisite results and return whether all of them pass."""
     try:
         channel: object = tomllib.loads((root / 'rust-toolchain.toml').read_text(encoding='utf-8'))[
@@ -259,7 +338,7 @@ def diagnose(root: Path, runner: Runner, *, docker: bool, ios: bool = False) -> 
     checks = [report(f'Rust {channel}', rust, valid=rust.output.startswith(f'{channel}-'))]
     version = runner(('node', '--version'))
     checks.append(report(f'Node {node}', version, valid=version.output.strip() == f'v{node}'))
-    executable = root / '.venv' / 'bin' / 'python'
+    executable = _venv_python(root, platform=platform)
     version = runner((str(executable), '--version'))
     checks.append(
         report(f'Python {python}', version, valid=version.output.strip() == f'Python {python}')
@@ -272,6 +351,11 @@ def diagnose(root: Path, runner: Runner, *, docker: bool, ios: bool = False) -> 
             valid=version.output.split()[:2] == ['uv', manager.removeprefix('==')],
         )
     )
+    native_dep = (
+        ('CMake (native Rust builds)', ('cmake', '--version'))
+        if platform == 'win32'
+        else ('Opus development library', ('pkg-config', '--modversion', 'opus'))
+    )
     for label, command in (
         ('Cargo', ('cargo', '--version')),
         ('Rust formatter', ('cargo', 'fmt', '--version')),
@@ -281,18 +365,18 @@ def diagnose(root: Path, runner: Runner, *, docker: bool, ios: bool = False) -> 
         ('Unused dependencies', ('cargo', 'udeps', '--version')),
         ('Miri', ('cargo', 'miri', '--version')),
         ('npm', ('npm', '--version')),
-        ('Opus development library', ('pkg-config', '--modversion', 'opus')),
+        native_dep,
         ('FFprobe', ('ffprobe', '-version')),
     ):
         checks.append(report(label, runner(command)))
-    installed = os.access(root / 'node_modules' / '.bin' / 'eslint', os.X_OK)
+    installed = _node_bin_installed(root, platform=platform)
     checks.append(
         report(
             'Node dependencies',
             Result(0 if installed else 1, 'installed' if installed else 'Run npm ci'),
         )
     )
-    checks.extend(diagnose_ffmpeg(runner))
+    checks.extend(diagnose_ffmpeg(runner, platform=platform))
     checks.extend(diagnose_rego(root, runner))
     if docker:
         for command in (('docker', 'context', 'show'), ('docker', 'compose', 'ls')):
@@ -309,6 +393,9 @@ def doctor_command(
     proofs: Annotated[bool, cyclopts.Parameter(help='Also require the Lean toolchain.')] = False,
     android: Annotated[
         bool, cyclopts.Parameter(help='Also require the JDK and Android SDK for android/.')
+    ] = False,
+    windows: Annotated[
+        bool, cyclopts.Parameter(help='Also require the pinned .NET SDK for windows/.')
     ] = False,
     docker: Annotated[
         bool | None,
@@ -330,4 +417,6 @@ def doctor_command(
         healthy = diagnose_proofs(root, run) and healthy
     if android:
         healthy = diagnose_android(root, run) and healthy
+    if windows:
+        healthy = diagnose_windows(root, run) and healthy
     raise SystemExit(0 if healthy else 1)

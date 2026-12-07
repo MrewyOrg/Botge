@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Botge</RootNamespace>
+    <AssemblyName>Botge.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Botge" />
+    <InternalsVisibleTo Include="Botge.Core.Tests" />
+  </ItemGroup>
+</Project>

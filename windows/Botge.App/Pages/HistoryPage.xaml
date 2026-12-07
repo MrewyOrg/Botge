@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+  x:Class="Botge.Pages.HistoryPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:pages="using:Botge.Pages">
+  <Grid Padding="24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <TextBlock x:Name="Heading" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+      <Button Content="Refresh" Click="Refresh_Click" />
+      <ProgressRing x:Name="LoadingRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+    </StackPanel>
+    <InfoBar x:Name="NoticeBar" Grid.Row="1" IsOpen="False" IsClosable="True" />
+    <ListView
+      x:Name="Revisions"
+      Grid.Row="2"
+      AutomationProperties.Name="Catalog revisions"
+      SelectionChanged="Revisions_SelectionChanged">
+      <ListView.ItemTemplate>
+        <DataTemplate x:DataType="pages:RevisionRow">
+          <TextBlock Text="{x:Bind Label}" />
+        </DataTemplate>
+      </ListView.ItemTemplate>
+    </ListView>
+    <StackPanel Grid.Row="3" Spacing="8">
+      <TextBlock x:Name="Preview" TextWrapping="WrapWholeWords" />
+      <Button x:Name="RestoreButton" Content="Restore revision" Click="Restore_Click" IsEnabled="False" />
+    </StackPanel>
+  </Grid>
+</Page>

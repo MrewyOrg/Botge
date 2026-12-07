@@ -139,6 +139,24 @@ ios:
   - '.github/workflows/_ci-ios.yml'
   - '.github/actions/ios-setup/**'
 
+windows:
+  - 'windows/**'
+  - '!windows/AGENTS.md'
+  - '!windows/README.md'
+  - 'docs/{WINDOWS_TERMS,WINDOWS_PRIVACY}.md'
+  - 'LICENSE.txt'
+  - 'scripts/botge_dev/windows/**'
+  - 'scripts/botge_dev/core/**'
+  - 'scripts/botge_dev/cli.py'
+  - 'pyproject.toml'
+  - 'uv.lock'
+  - '.python-version'
+  - '.github/ci-filters.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/_ci-windows.yml'
+  - '.github/actions/windows-setup/**'
+  - '.github/actions/python-setup/**'
+
 android:
   - 'android/**'
   - '!android/AGENTS.md'

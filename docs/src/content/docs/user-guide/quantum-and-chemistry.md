@@ -2,7 +2,7 @@
 title: Quantum & Chemistry Emotes
 description: Draw entangled emote pairs and react emotes with Botge's verified science sidecars.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 When the host enables the optional science sidecars, Botge registers two additional slash commands.

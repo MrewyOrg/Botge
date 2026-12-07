@@ -28,6 +28,11 @@ app.command(
     help='Android Gradle lint, tests, coverage, screenshots, and emulator checks.',
 )
 app.command(
+    'botge_dev.windows.app:app',
+    name='windows',
+    help='Windows WinUI lint, tests, coverage, and publish.',
+)
+app.command(
     'botge_dev.activity.app:app',
     name='activity',
     help='Go Activity origin staging and server checks.',

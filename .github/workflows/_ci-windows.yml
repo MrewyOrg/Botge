@@ -1,0 +1,48 @@
+name: CI / Windows
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: Windows lint, tests and publish
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up .NET
+        uses: $/.github/actions/windows-setup
+
+      - name: Lint, test, enforce coverage and publish
+        env:
+          CI: 'true'
+        run: |
+          if [ -x .venv/bin/botge-dev ]; then
+            exec .venv/bin/botge-dev windows ci
+          fi
+          exec .venv/Scripts/botge-dev.exe windows ci
+
+      - name: Upload test and coverage reports
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-check-reports
+          path: windows/TestResults
+          if-no-files-found: ignore
+          retention-days: 7

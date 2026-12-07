@@ -14,6 +14,7 @@ from botge_dev.doctor import (
     diagnose_go,
     diagnose_proofs,
     diagnose_rego,
+    diagnose_windows,
     ffmpeg_supported,
     run,
     xcode_supported,
@@ -34,8 +35,9 @@ def write_regal_pin(root: Path, version: str = 'v0.43.0') -> Path:
     return workflow
 
 
-def prerequisites(root: Path) -> dict[Command, Result]:
+def prerequisites(root: Path, *, platform: str = 'linux') -> dict[Command, Result]:
     """Create a standalone repository fixture and synthetic command responses."""
+    root.mkdir(parents=True, exist_ok=True)
     (root / 'rust-toolchain.toml').write_text(
         '[toolchain]\nchannel = "nightly-2026-11-10"\n', encoding='utf-8'
     )
@@ -44,15 +46,22 @@ def prerequisites(root: Path) -> dict[Command, Result]:
     (root / 'pyproject.toml').write_text(
         '[tool.uv]\nrequired-version = "==0.13.8"\n', encoding='utf-8'
     )
-    executable = root / 'node_modules' / '.bin' / 'eslint'
+    executable = (
+        root / 'node_modules' / '.bin' / ('eslint.cmd' if platform == 'win32' else 'eslint')
+    )
     executable.parent.mkdir(parents=True)
     executable.touch(mode=0o755)
     write_regal_pin(root)
+    python_path = (
+        root / '.venv' / 'Scripts' / 'python.exe'
+        if platform == 'win32'
+        else root / '.venv' / 'bin' / 'python'
+    )
     return {
         ('rustup', 'show', 'active-toolchain'): Result(0, 'nightly-2026-11-10-fixture (default)'),
         ('node', '--version'): Result(0, 'v26.13.0'),
         ('uv', '--version'): Result(0, 'uv 0.13.8'),
-        (str(root / '.venv' / 'bin' / 'python'), '--version'): Result(0, 'Python 3.15.2'),
+        (str(python_path), '--version'): Result(0, 'Python 3.15.2'),
         ('ffmpeg', '-version'): Result(0, 'ffmpeg version 9.0.2'),
         ('ffmpeg', '-hide_banner', '-encoders'): Result(0, 'libwebp'),
         ('ffmpeg', '-hide_banner', '-demuxers'): Result(0, 'webp_anim'),
@@ -64,7 +73,7 @@ def test_required_failures_do_not_stop_later_checks(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Reject mismatches, missing capabilities and command failures without short circuiting."""
-    responses = prerequisites(tmp_path)
+    responses = prerequisites(tmp_path, platform='linux')
     failures = {
         ('rustup', 'show', 'active-toolchain'): Result(0, 'stable-fixture'),
         ('node', '--version'): Result(0, 'v25.0.0'),
@@ -86,15 +95,25 @@ def test_required_failures_do_not_stop_later_checks(
     for command, failure in failures.items():
         calls.clear()
         active = {**responses, command: failure}
-        assert diagnose(tmp_path, runner, docker=False) is False
+        assert diagnose(tmp_path, runner, docker=False, platform='linux') is False
         assert 'FAIL' in capsys.readouterr().out
         assert ('ffmpeg', '-hide_banner', '-demuxers') in calls
 
-    active = {**responses, ('ffmpeg', '-hide_banner', '-encoders'): Result(0, 'V....D gif')}
-    assert diagnose(tmp_path, runner, docker=False) is False
-    out = capsys.readouterr().out
-    assert 'FAIL WebP encoder: `ffmpeg -encoders` lists no libwebp' in out
-    assert 'V....D gif' not in out
+    for target, expected_hint in (
+        ('darwin', 'ffmpeg-full'),
+        ('win32', 'winget import'),
+        ('linux', 'install-ffmpeg'),
+    ):
+        target_root = tmp_path / target
+        active = {
+            **prerequisites(target_root, platform=target),
+            ('ffmpeg', '-hide_banner', '-encoders'): Result(0, 'V....D gif'),
+        }
+        assert diagnose(target_root, runner, docker=False, platform=target) is False
+        out = capsys.readouterr().out
+        assert 'FAIL WebP encoder: `ffmpeg -encoders` lists no libwebp' in out
+        assert expected_hint in out
+        assert 'V....D gif' not in out
 
 
 def test_configuration_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -123,7 +142,12 @@ def test_optional_docker_failure_keeps_healthy(
     """An unavailable daemon does not turn required checks into a failure."""
     responses = prerequisites(tmp_path)
     responses[('docker', 'compose', 'ls')] = Result(1, 'daemon unavailable')
-    assert diagnose(tmp_path, lambda args: responses.get(args, Result(0, 'fixture')), docker=True)
+    assert diagnose(
+        tmp_path,
+        lambda args: responses.get(args, Result(0, 'fixture')),
+        docker=True,
+        platform='linux',
+    )
     assert 'Docker is optional' in capsys.readouterr().out
     assert ffmpeg_supported('ffmpeg version 10.0.0')
     assert not ffmpeg_supported('unrecognized build')
@@ -186,6 +210,7 @@ def test_optional_ios_probes_report_without_failing(
         lambda args: responses.get(args, Result(0, 'fixture')),
         docker=False,
         ios=True,
+        platform='linux',
     )
     assert healthy is True
     out = capsys.readouterr().out
@@ -201,6 +226,7 @@ def test_optional_ios_probes_report_without_failing(
         lambda args: responses.get(args, Result(0, 'fixture')),
         docker=False,
         ios=True,
+        platform='linux',
     )
     assert 'FAIL' not in capsys.readouterr().out
     assert not xcode_supported('unrecognized')
@@ -318,6 +344,65 @@ def test_android_checks_jdk_from_toolchain_pin_and_sdk(
     capsys.readouterr()
 
 
+def test_android_checks_linux_and_windows_paths(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Linux and Windows detect OS-specific JDK hints, SDK paths, and `java.exe`."""
+    script = tmp_path / 'android' / 'core' / 'build.gradle.kts'
+    script.parent.mkdir(parents=True)
+    script.write_text('kotlin {\n    jvmToolchain(21)\n}\n', encoding='utf-8')
+    monkeypatch.delenv('ANDROID_HOME', raising=False)
+    monkeypatch.delenv('JAVA_HOME', raising=False)
+
+    def missing(_args: Command) -> Result:
+        return Result(1, 'missing')
+
+    linux_sdk = tmp_path / 'home' / 'Android' / 'Sdk'
+    linux_sdk.mkdir(parents=True)
+    assert diagnose_android(tmp_path, missing, platform='linux', home=tmp_path / 'home') is False
+    linux_out = capsys.readouterr().out
+    assert 'sudo apt install openjdk-21-jdk' in linux_out
+    assert f'sdk.dir={linux_sdk}' in linux_out
+
+    win_sdk = tmp_path / 'home' / 'AppData' / 'Local' / 'Android' / 'Sdk'
+    win_sdk.mkdir(parents=True)
+    assert diagnose_android(tmp_path, missing, platform='win32', home=tmp_path / 'home') is False
+    win_out = capsys.readouterr().out
+    assert 'winget install EclipseAdoptium.Temurin.21.JDK' in win_out
+    assert f'sdk.dir={win_sdk}' in win_out
+
+    monkeypatch.setenv('JAVA_HOME', r'C:\jdk')
+    monkeypatch.setenv('ANDROID_HOME', r'C:\sdk')
+    win_responses: dict[Command, Result] = {
+        (r'C:\jdk\bin\java.exe', '-version'): Result(0, 'openjdk version "21.0.9" 2025-10-21')
+    }
+    assert diagnose_android(tmp_path, lambda args: win_responses[args], platform='win32') is True
+    capsys.readouterr()
+
+
+def test_windows_checks_pinned_dotnet_sdk(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The Windows check validates `dotnet --version` against `windows/global.json`."""
+    assert diagnose_windows(tmp_path, lambda _: Result(0, ''), platform='linux') is False
+    assert 'FAIL Windows prerequisite configuration' in capsys.readouterr().out
+
+    global_json = tmp_path / 'windows' / 'global.json'
+    global_json.parent.mkdir(parents=True)
+    global_json.write_text('{"sdk": {"version": ""}}', encoding='utf-8')
+    assert diagnose_windows(tmp_path, lambda _: Result(0, ''), platform='linux') is False
+    assert 'non-empty string' in capsys.readouterr().out
+
+    global_json.write_text('{"sdk": {"version": "11.0.100"}}', encoding='utf-8')
+    assert diagnose_windows(tmp_path, lambda _: Result(0, '11.0.000'), platform='win32') is False
+    win_fail_out = capsys.readouterr().out
+    assert 'FAIL .NET SDK 11.0.100' in win_fail_out
+    assert 'winget import -i winget.json' in win_fail_out
+
+    assert diagnose_windows(tmp_path, lambda _: Result(0, '11.0.100\n'), platform='win32') is True
+    assert 'PASS .NET SDK 11.0.100' in capsys.readouterr().out
+
+
 def test_doctor_command_wires_flags(tmp_path: Path) -> None:
     """`doctor_command` propagates combined health status."""
     with (
@@ -326,9 +411,10 @@ def test_doctor_command_wires_flags(tmp_path: Path) -> None:
         patch.object(doctor, 'diagnose_go', return_value=True),
         patch.object(doctor, 'diagnose_proofs', return_value=True),
         patch.object(doctor, 'diagnose_android', return_value=False),
+        patch.object(doctor, 'diagnose_windows', return_value=True),
         pytest.raises(SystemExit) as exc,
     ):
-        doctor.doctor_command(go=True, proofs=True, android=True, docker=False)
+        doctor.doctor_command(go=True, proofs=True, android=True, windows=True, docker=False)
     assert exc.value.code == 1
 
     with (
