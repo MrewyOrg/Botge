@@ -100,8 +100,8 @@ from native iPhone, Mac, Android and Windows apps. Everything is open source and
   and play Guess, with a Lock Screen Live Activity on iPhone.
 - :green_heart: **Android app** (Kotlin and Jetpack Compose, Android 9+): the same app for Android,
   with a Guess match notification.
-- :window: **Windows app** (C# and WinUI 3, Windows 11): the same app for Windows, with a Guess
-  notification and App Lock.
+- :desktop_computer: **Windows app** (C# and WinUI 3, Windows 11): the same app for Windows, with a
+  Guess notification and App Lock.
 - :atom_symbol: **Quantum and chemistry emotes**: `/quantum-emote` draws a pair from a simulated Q#
   circuit and `/react-emote` reacts two emotes in an RDKit sidecar. Both sidecars are optional and
   come with a specification and proofs.
@@ -133,13 +133,14 @@ Add optional overlays by combining Compose files, for example
 
 ## Develop
 
-On a Mac, `brew bundle` installs the system tools from the [`Brewfile`](Brewfile). Then install the
-pinned Node and Python environments and check what is still missing:
+On a Mac, `brew bundle` installs the system tools from the [`Brewfile`](Brewfile); on Windows,
+`winget import -i winget.json` installs the Windows developer tools. Then install the pinned Node
+and Python environments and check what is still missing:
 
 ```sh
 fnm install && npm ci
 uv sync --locked --group dev --group proofs
-.venv/bin/botge-dev doctor # add --go, --proofs or --android as needed
+.venv/bin/botge-dev doctor # add --go, --proofs, --android or --windows as needed
 ```
 
 Each component has its own quick commands:
