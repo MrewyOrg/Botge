@@ -214,7 +214,7 @@
       "Botge": {
         "type": "Project",
         "dependencies": {
-          "Botge.Core": "[7.2.1, )",
+          "Botge.Core": "[7.3.0, )",
           "Microsoft.Windows.SDK.BuildTools": "[10.0.28000.3231, )",
           "Microsoft.WindowsAppSDK": "[2.7.0, )",
           "SkiaSharp": "[4.159.0, )",

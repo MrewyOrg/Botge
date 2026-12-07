@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-Last reviewed: 2026-12-06.
+Last reviewed: 2026-12-07.
 
 This policy covers the Botge app for Windows: what the app keeps on your device and what it sends.
 What happens on the Botge server after it receives a request is described in the
@@ -57,13 +57,14 @@ notification on the lock screen if you allow lock-screen notifications.
 ## Data on your device
 
 The Botge deployment URL and Discord application ID are read from `botge.local.json` next to the
-app. Your App Lock toggle and timeout, light or dark theme preference, and last selected server ID
-are saved locally in `%LOCALAPPDATA%\Botge\preferences.json`. Cached server lists and emote catalogs
-are stored locally in `%LOCALAPPDATA%\Botge\cache\snapshots\` so the app starts quickly before
-refreshing from the server. Emote images are decoded and cached in a bounded in-memory cache while
-open. The voice-channel and role lists used by the pickers stay in memory until you leave the
-server. Encrypted tokens stay in `%LOCALAPPDATA%\Botge\secrets\`. App Lock, when you turn it on or
-off, asks Windows Hello on this PC. The app does not receive your biometric data or PIN.
+app. Your App Lock toggle and timeout, light or dark theme preference, window size and maximized
+state, and last selected server ID are saved locally in `%LOCALAPPDATA%\Botge\preferences.json`.
+Cached server lists and emote catalogs are stored locally in `%LOCALAPPDATA%\Botge\cache\snapshots\`
+so the app starts quickly before refreshing from the server. Emote images are decoded and cached in
+a bounded in-memory cache while open. The voice-channel and role lists used by the pickers stay in
+memory until you leave the server. Encrypted tokens stay in `%LOCALAPPDATA%\Botge\secrets\`. App
+Lock, when you turn it on or off, asks Windows Hello on this PC. The app does not receive your
+biometric data or PIN.
 
 ## Other services
 

@@ -42,7 +42,7 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 1
-        versionName = "7.2.1"
+        versionName = "7.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")

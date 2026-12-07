@@ -20,7 +20,7 @@ Native WinUI 3 companion for Windows 11. It signs in with Discord, browses the e
    produce `Botge-win-x64.msix` and `Botge-win-arm64.msix` packages (with the Windows App SDK
    self-contained) and a local self-signed certificate in `windows/signing/`.
 
-`Botge.Core` and its tests build on macOS. The WinUI window does not.
+`Botge.Core` and its tests build on macOS and Linux. The WinUI window does not.
 
 ## Checks
 
@@ -30,5 +30,5 @@ Native WinUI 3 companion for Windows 11. It signs in with Discord, browses the e
 ```
 
 `windows test` fails when any class is under 90% line coverage, or any project is under 90% line and
-branch coverage. On macOS it runs the core tests. The WinUI build and `Botge.App.Tests`
+branch coverage. On macOS and Linux it runs the core tests. The WinUI build and `Botge.App.Tests`
 (`EmoteFrames`, `AppPreferences`, and `EmoteImageCache`) run on Windows, including CI.
