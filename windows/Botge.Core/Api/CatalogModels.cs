@@ -141,12 +141,9 @@ public sealed record Catalog(
     public IReadOnlyList<CatalogEmote> Resolve(IReadOnlyList<CatalogEmote> discovered)
     {
         Dictionary<string, CatalogEmote> index = [with(StringComparer.Ordinal)];
-        foreach (var emote in Emotes)
+        foreach (var emote in Emotes.Where(static emote => emote.SevenTvId is not null))
         {
-            if (emote.SevenTvId is { } id)
-            {
-                index.TryAdd(id, emote);
-            }
+            _ = index.TryAdd(emote.SevenTvId!, emote);
         }
 
         var resolved = new CatalogEmote[discovered.Count];
@@ -159,7 +156,7 @@ public sealed record Catalog(
                 continue;
             }
 
-            index.TryGetValue(id, out var known);
+            _ = index.TryGetValue(id, out var known);
             resolved[i] = ApplyKnown(entry, id, known);
         }
 
@@ -242,10 +239,11 @@ public sealed class EmoteFilter
 
     /// <summary>The lowercased tag terms, at most <see cref="MaxTagTerms"/>.</summary>
     public IReadOnlyList<string> TagTerms =>
-        Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(static term => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToLower(term))
-            .Take(MaxTagTerms)
-            .ToArray();
+        [
+            .. Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(static term => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToLower(term))
+                .Take(MaxTagTerms),
+        ];
 
     /// <summary>Whether <paramref name="emote"/> passes every active filter.</summary>
     /// <param name="emote">A catalog emote.</param>

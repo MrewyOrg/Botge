@@ -29,7 +29,9 @@ public enum ApiFailure
 }
 
 /// <summary>A failed Botge API request.</summary>
-public sealed class ApiException : Exception
+/// <param name="failure">The kind of failure.</param>
+/// <param name="detail">The explanation Botge sent, when it sent one.</param>
+public sealed class ApiException(ApiFailure failure, string? detail = null) : Exception(detail ?? failure.ToString())
 {
     /// <summary>Creates an error classified from an HTTP status.</summary>
     /// <param name="status">The HTTP status, outside 2xx and 401.</param>
@@ -39,21 +41,11 @@ public sealed class ApiException : Exception
     {
     }
 
-    /// <summary>Creates an error of a known kind.</summary>
-    /// <param name="failure">The kind of failure.</param>
-    /// <param name="detail">The explanation Botge sent, when it sent one.</param>
-    public ApiException(ApiFailure failure, string? detail = null)
-        : base(detail ?? failure.ToString())
-    {
-        Failure = failure;
-        Detail = detail;
-    }
-
     /// <summary>The kind of failure.</summary>
-    public ApiFailure Failure { get; }
+    public ApiFailure Failure { get; } = failure;
 
     /// <summary>The explanation Botge sent, when it sent one.</summary>
-    public string? Detail { get; }
+    public string? Detail { get; } = detail;
 
     private static ApiFailure Classify(int status) =>
         status switch

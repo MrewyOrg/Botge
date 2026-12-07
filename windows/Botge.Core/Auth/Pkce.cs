@@ -28,7 +28,7 @@ public sealed class Pkce
     public static Pkce FromVerifier(string verifier)
     {
         Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
-        SHA256.HashData(Encoding.ASCII.GetBytes(verifier), hash);
+        _ = SHA256.HashData(Encoding.ASCII.GetBytes(verifier), hash);
         return new Pkce(verifier, Base64Url(hash));
     }
 

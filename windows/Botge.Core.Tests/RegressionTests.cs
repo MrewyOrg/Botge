@@ -16,7 +16,8 @@ public sealed class RegressionTests
         handler.Enqueue(200, """{"ticket":"t1"}""");
         handler.Enqueue(200, """{"ticket":"t2"}""");
         handler.Enqueue(200, """{"ticket":"t3"}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
         var socket = new FlakyConnector();
         var pauses = 0;
         var watch = new CatalogWatch(api, socket, (_, _) =>
@@ -33,7 +34,8 @@ public sealed class RegressionTests
     {
         var handler = new ScriptedHandler();
         handler.Enqueue(200, """{"ticket":"t1","userId":"me"}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
         var sockets = new DisconnectingConnector();
         var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var guess = new GuessModel(api, sockets, "1");
@@ -41,7 +43,7 @@ public sealed class RegressionTests
         {
             if (args.PropertyName == nameof(GuessModel.Notice) && guess.Notice == "The room connection closed.")
             {
-                disconnected.TrySetResult();
+                _ = disconnected.TrySetResult();
             }
         };
 
@@ -73,7 +75,7 @@ public sealed class RegressionTests
             {
                 if (args.PropertyName == nameof(GuessModel.Notice) && failing.Notice is not null)
                 {
-                    closed.TrySetResult();
+                    _ = closed.TrySetResult();
                 }
             };
             await failing.JoinAsync(GameRoomCode.Parse("ABC234")!);
@@ -111,7 +113,7 @@ public sealed class RegressionTests
         await holding.Started.WaitAsync(TimeSpan.FromSeconds(5));
         var renew2 = session.RenewAsync("old", CancellationToken.None);
         await cts1.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => renew1);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => renew1);
         holding.Release("""{"access_token":"fresh","expires_in":3600,"token_type":"Bearer","scope":"identify","refresh_token":"r2"}""");
         var result = await renew2;
         Assert.Equal("fresh", result.AccessToken);
@@ -134,11 +136,11 @@ public sealed class RegressionTests
         var empty = SevenTvDiscovery.Parse(missingFlags);
         Assert.Empty(empty.Emotes);
 
-        Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("[]"));
-        Assert.Throws<ApiException>(() => GameMessage.Parse("[]"));
-        Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state"}"""));
-        Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state","state":{"phase":"round","round":-1,"rounds":1,"roundMs":100}}"""));
-        Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"error","message":123}"""));
+        _ = Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("[]"));
+        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("[]"));
+        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state"}"""));
+        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state","state":{"phase":"round","round":-1,"rounds":1,"roundMs":100}}"""));
+        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"error","message":123}"""));
         Assert.Null(GameMessage.Parse("""{"type":"future_event"}"""));
     }
 
@@ -148,7 +150,7 @@ public sealed class RegressionTests
         var filter = new EmoteFilter { Tags = "Funny, CAT" };
         Assert.Equal(["funny", "cat"], filter.TagTerms);
 
-        Assert.Throws<ConfigurationException>(() => AppConfiguration.Parse(
+        _ = Assert.Throws<ConfigurationException>(() => AppConfiguration.Parse(
             "https://botge.example.com/app/v1", "12345678901234567", false, "+4317"));
 
         var directory = Directory.CreateTempSubdirectory("botge-cfg-");
@@ -207,7 +209,8 @@ public sealed class RegressionTests
         var handler = new ScriptedHandler();
         handler.Enqueue(200, """{"guilds":[{"id":"2","name":"Second","administrator":false}]}""");
         handler.Enqueue(200, """{"color":"#112233"}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
         var shell = new ShellModel(api);
         shell.SelectGuild("gone");
         await shell.LoadAsync();
@@ -230,7 +233,8 @@ public sealed class RegressionTests
         handler.Enqueue(200, """{"voice":{"channelId":null,"statusEnabled":false},"channels":[]}""");
         handler.Enqueue(200, """{"sevenTvSet":null,"allowEveryone":false,"allowedRoles":["r1","r2"],"roles":[{"id":"r1","name":"Mod"},{"id":"r2","name":"Admin"}]}""");
         handler.Enqueue(200, """{"color":""}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
         var settings = new ServerSettingsModel(api, "1", isAdministrator: true);
         await settings.LoadAsync();
         settings.EditVoice(new VoiceSettings { ChannelId = "", Status = "   ", IsStatusEnabled = false });
@@ -251,14 +255,17 @@ public sealed class RegressionTests
         store.Write(AuthSession.TokenKey, Encoding.UTF8.GetBytes(
             $$"""{"AccessToken":"a","RefreshToken":"r","ExpiresAt":"{{now.AddHours(1):O}}","Scope":"identify"}"""));
         var oauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
-        using var session = new AuthSession(oauth, new HttpClient(new ScriptedHandler()), store, new FixedClock(now));
-        var api = new BotgeApi(new Uri("https://botge.example.com/app/v1/"), session, new HttpClient(timeout));
+        using var sessionHttp = new HttpClient(new ScriptedHandler());
+        using var session = new AuthSession(oauth, sessionHttp, store, new FixedClock(now));
+        using var timeoutHttp = new HttpClient(timeout);
+        var api = new BotgeApi(new Uri("https://botge.example.com/app/v1/"), session, timeoutHttp);
         var network = await Assert.ThrowsAsync<ApiException>(() => api.GuildsAsync());
         Assert.Equal(ApiFailure.Network, network.Failure);
 
         var bodyless = new ScriptedHandler();
         bodyless.Enqueue(500, """{"message":""}""");
-        var (api2, _) = WatchTests.ApiTestsClient(bodyless);
+        using var client2 = WatchTests.ApiTestsClient(bodyless);
+        var (api2, _) = client2;
         var error = await Assert.ThrowsAsync<ApiException>(() => api2.GuildsAsync());
         Assert.Equal("Unavailable", error.Message);
     }
@@ -285,61 +292,68 @@ public sealed class RegressionTests
         using var deliveredCts = new CancellationTokenSource();
         var waitDelivered = broker.WaitAsync("state-ok", deliveredCts.Token);
         Assert.True(broker.TryDeliver(new Uri("discord-1:/authorize/callback?code=abc&state=state-ok")));
-        await waitDelivered;
+        _ = await waitDelivered;
         await deliveredCts.CancelAsync();
 
         using var activeCts = new CancellationTokenSource();
         var waitCancelled = broker.WaitAsync("state-cancel", activeCts.Token);
         await activeCts.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waitCancelled);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waitCancelled);
         Assert.False(broker.TryDeliver(new Uri("discord-1:/authorize/callback?code=abc&state=state-cancel")));
 
         using var replacedCts = new CancellationTokenSource();
         var waitReplaced = broker.WaitAsync("state-old", replacedCts.Token);
         var waitNew = broker.WaitAsync("state-new", CancellationToken.None);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waitReplaced);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waitReplaced);
         await replacedCts.CancelAsync();
         Assert.True(broker.TryDeliver(new Uri("discord-1:/authorize/callback?code=xyz&state=state-new")));
-        await waitNew;
+        _ = await waitNew;
 
         var now = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
         var apiStore = new MemorySecretStore();
         apiStore.Write(AuthSession.TokenKey, Encoding.UTF8.GetBytes(
             $$"""{"AccessToken":"a","RefreshToken":"r","ExpiresAt":"{{now.AddHours(1):O}}","Scope":"identify"}"""));
         var apiOauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
-        using var apiSession = new AuthSession(apiOauth, new HttpClient(new ScriptedHandler()), apiStore, new FixedClock(now));
+        using var apiSessionHttp = new HttpClient(new ScriptedHandler());
+        using var apiSession = new AuthSession(apiOauth, apiSessionHttp, apiStore, new FixedClock(now));
 
+        using var oversizeHttp = new HttpClient(new OversizeHandler(withContentLength: true, size: (8 * 1024 * 1024) + 1));
         var oversizeApi = new BotgeApi(
             new Uri("https://botge.example.com/app/v1/"),
             apiSession,
-            new HttpClient(new OversizeHandler(withContentLength: true, size: (8 * 1024 * 1024) + 1)));
+            oversizeHttp);
         var headerError = await Assert.ThrowsAsync<ApiException>(() => oversizeApi.GuildsAsync());
         Assert.Equal(ApiFailure.Malformed, headerError.Failure);
 
+        using var streamedHttp = new HttpClient(new OversizeHandler(withContentLength: false, size: (8 * 1024 * 1024) + 64));
         var streamedApi = new BotgeApi(
             new Uri("https://botge.example.com/app/v1/"),
             apiSession,
-            new HttpClient(new OversizeHandler(withContentLength: false, size: (8 * 1024 * 1024) + 64)));
+            streamedHttp);
         var streamError = await Assert.ThrowsAsync<ApiException>(() => streamedApi.GuildsAsync());
         Assert.Equal(ApiFailure.Malformed, streamError.Failure);
 
         var discoveryHandler = new OversizeHandler(withContentLength: true, size: (8 * 1024 * 1024) + 1);
-        var discovery = new SevenTvDiscovery(new HttpClient(discoveryHandler));
+        using var discoveryHttp = new HttpClient(discoveryHandler);
+        var discovery = new SevenTvDiscovery(discoveryHttp);
         var discoveryError = await Assert.ThrowsAsync<ApiException>(() =>
             discovery.PageAsync(DiscoveryMode.Top, 1, new EmoteFilter()));
         Assert.Equal(ApiFailure.Malformed, discoveryError.Failure);
 
-        var ioDiscovery = new SevenTvDiscovery(new HttpClient(new FaultingHandler(static () => new IOException("reset"))));
+        using var ioHttp = new HttpClient(new FaultingHandler(static () => new IOException("reset")));
+        var ioDiscovery = new SevenTvDiscovery(ioHttp);
         Assert.Equal(ApiFailure.Network, (await Assert.ThrowsAsync<ApiException>(() =>
             ioDiscovery.PageAsync(DiscoveryMode.Top, 1, new EmoteFilter()))).Failure);
 
-        var timeoutDiscovery = new SevenTvDiscovery(new HttpClient(new TimeoutHandler()));
+        using var timeoutDiscoveryHttp = new HttpClient(new TimeoutHandler());
+        var timeoutDiscovery = new SevenTvDiscovery(timeoutDiscoveryHttp);
         Assert.Equal(ApiFailure.Network, (await Assert.ThrowsAsync<ApiException>(() =>
             timeoutDiscovery.PageAsync(DiscoveryMode.Top, 1, new EmoteFilter()))).Failure);
 
         var authHandler = new OversizeHandler(withContentLength: true, size: (1024 * 1024) + 1);
         var oauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
-        using var authSession = new AuthSession(oauth, new HttpClient(authHandler), new MemorySecretStore());
+        using var authHttp = new HttpClient(authHandler);
+        using var authSession = new AuthSession(oauth, authHttp, new MemorySecretStore());
         var authError = await Assert.ThrowsAsync<LoginException>(() =>
             authSession.SignInAsync("code", Pkce.FromVerifier("verifier")));
         Assert.Equal(LoginFailure.Malformed, authError.Failure);
@@ -354,7 +368,8 @@ public sealed class RegressionTests
             $$"""{"AccessToken":"old","RefreshToken":"r","ExpiresAt":"{{now.AddHours(1):O}}","Scope":"identify"}"""));
         var holding = new SlowTokenHandler();
         var oauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
-        var session = new AuthSession(oauth, new HttpClient(holding), store, new FixedClock(now));
+        using var holdingHttp = new HttpClient(holding);
+        using var session = new AuthSession(oauth, holdingHttp, store, new FixedClock(now));
         var renewal = session.RenewAsync("old", CancellationToken.None);
         await holding.Started.WaitAsync(TimeSpan.FromSeconds(5));
         session.Dispose();
@@ -364,7 +379,8 @@ public sealed class RegressionTests
 
         var apiHandler = new ScriptedHandler();
         apiHandler.Enqueue(200, """{"ticket":"t1","userId":"me"}""");
-        var (api, _) = WatchTests.ApiTestsClient(apiHandler);
+        using var apiClient = WatchTests.ApiTestsClient(apiHandler);
+        var (api, _) = apiClient;
         var sockets = new FakeConnector(holdOpen: true);
         sockets.Enqueue(["""{"type":"state","state":{"phase":"lobby","round":0,"rounds":0,"roundMs":0,"players":[]}}"""]);
         await using var guess = new GuessModel(api, sockets, "1");
@@ -384,8 +400,8 @@ public sealed class RegressionTests
 
         var clock = new FixedClock(DateTimeOffset.Parse("2026-01-01T00:00:00Z"));
         using var apiHandler = new ScriptedHandler();
-        var (api, session) = WatchTests.ApiTestsClient(apiHandler);
-        using var sessionScope = session;
+        using var client = WatchTests.ApiTestsClient(apiHandler);
+        var (api, _) = client;
         using var discoveryHandler = new ScriptedHandler();
         using var discoveryHttp = new HttpClient(discoveryHandler);
         var discovery = new SevenTvDiscovery(discoveryHttp);
@@ -403,12 +419,12 @@ public sealed class RegressionTests
 
         // Within TTL, page 1 hits the in-memory cache without sending a second HTTP request.
         await emotes.LoadDiscoveryAsync(DiscoveryMode.Trending, 1);
-        Assert.Single(discoveryHandler.Requests);
+        _ = Assert.Single(discoveryHandler.Requests);
 
         // Switching mode and calling TryApplyCachedDiscovery restores Trending without HTTP.
         discoveryHandler.Enqueue(200, DiscoveryJson(1, idC));
         await emotes.LoadDiscoveryAsync(DiscoveryMode.Top, 1);
-        Assert.Single(emotes.VisibleDiscovery);
+        _ = Assert.Single(emotes.VisibleDiscovery);
         Assert.Equal(2, discoveryHandler.Requests.Count);
         Assert.True(emotes.TryApplyCachedDiscovery(DiscoveryMode.Trending));
         Assert.Equal(2, emotes.VisibleDiscovery.Count);
@@ -424,7 +440,7 @@ public sealed class RegressionTests
         // forceRefresh bypasses the cache even within TTL.
         discoveryHandler.Enqueue(200, DiscoveryJson(1, idB));
         await emotes.LoadDiscoveryAsync(DiscoveryMode.Trending, 1, forceRefresh: true);
-        Assert.Single(emotes.VisibleDiscovery);
+        _ = Assert.Single(emotes.VisibleDiscovery);
         Assert.Equal(4, discoveryHandler.Requests.Count);
 
         // Advancing past the 2-minute TTL expires the cached entry.
@@ -455,12 +471,12 @@ public sealed class RegressionTests
     [Fact]
     public void AtomicFileWritesTextAndBytesAndLeavesNoTempFiles()
     {
-        var dir = Path.Combine(Path.GetTempPath(), $"botge-atomic-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        var dir = Path.Join(Path.GetTempPath(), $"botge-atomic-{Guid.NewGuid():N}");
+        _ = Directory.CreateDirectory(dir);
         try
         {
-            var textPath = Path.Combine(dir, "sample.txt");
-            var binPath = Path.Combine(dir, "sample.bin");
+            var textPath = Path.Join(dir, "sample.txt");
+            var binPath = Path.Join(dir, "sample.bin");
 
             Botge.Configuration.AtomicFile.WriteAllText(textPath, "v1");
             Botge.Configuration.AtomicFile.WriteAllText(textPath, "v2");
@@ -491,13 +507,16 @@ public sealed class RegressionTests
 
     private sealed class OversizeHandler(bool withContentLength, int size) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new OversizeContent(withContentLength, size),
-            });
+            };
+        }
     }
 
     private sealed class OversizeContent(bool withContentLength, int size) : HttpContent
@@ -541,12 +560,7 @@ public sealed class RegressionTests
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await Task.Yield();
-                if (attempt == 1)
-                {
-                    throw new WebSocketException("drop");
-                }
-
-                yield return "{}";
+                yield return attempt == 1 ? throw new WebSocketException("drop") : "{}";
             }
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -585,7 +599,7 @@ public sealed class RegressionTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Calls++;
-            _started.TrySetResult();
+            _ = _started.TrySetResult();
             var json = await _body.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {

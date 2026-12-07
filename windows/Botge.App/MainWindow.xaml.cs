@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -23,11 +24,15 @@ public sealed partial class MainWindow : Window, IDisposable
     private HistoryPage? _history;
     private LoginPage? _login;
     private DateTimeOffset? _backgrounded;
+    private Windows.Graphics.SizeInt32 _restoredSize;
     private bool _sawLaunch;
     private bool _verifying;
     private bool _locked;
     private bool _showingSettings;
     private bool _updatingGuilds;
+    private bool _updatingNavigation;
+    private bool _closingConfirmed;
+    private bool _confirmingClose;
     private bool _disposed;
 
     /// <summary>Creates the shell window.</summary>
@@ -40,16 +45,39 @@ public sealed partial class MainWindow : Window, IDisposable
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppHost.ApplyWindowIcon(this);
-        RootGrid.RequestedTheme = AppHost.ToElementTheme(AppPreferences.Appearance);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1140, 780));
+        AppHost.ApplyAppearance(this, RootGrid, AppPreferences.Appearance);
+        var bounds = AppPreferences.WindowBounds;
+        var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var initialWidth = Math.Clamp(
+            bounds.Width,
+            AppPreferences.MinWindowWidth,
+            Math.Max(AppPreferences.MinWindowWidth, workArea.Width));
+        var initialHeight = Math.Clamp(
+            bounds.Height,
+            AppPreferences.MinWindowHeight,
+            Math.Max(AppPreferences.MinWindowHeight, workArea.Height));
+        _restoredSize = new Windows.Graphics.SizeInt32(initialWidth, initialHeight);
+        AppWindow.Resize(_restoredSize);
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = AppPreferences.MinWindowWidth;
+            presenter.PreferredMinimumHeight = AppPreferences.MinWindowHeight;
+            if (bounds.IsMaximized)
+            {
+                presenter.Maximize();
+            }
+        }
+
+        AppWindow.Changed += AppWindow_Changed;
+        AppWindow.Closing += AppWindow_Closing;
 
         SetAccelerator(0, "Control+1");
         SetAccelerator(1, "Control+2");
         SetAccelerator(2, "Control+3");
-        AddAccelerator(VirtualKey.Number1, ShowEmotes);
-        AddAccelerator(VirtualKey.Number2, ShowGuess);
+        AddAccelerator(VirtualKey.Number1, () => AppHost.Observe(NavigateToEmotesAsync()));
+        AddAccelerator(VirtualKey.Number2, () => AppHost.Observe(NavigateToGuessAsync()));
         AddAccelerator(VirtualKey.Number3, ShowServer);
-        AddAccelerator(VirtualKey.F, FocusSearch, VirtualKeyModifiers.Control);
+        AddAccelerator(VirtualKey.F, () => AppHost.Observe(FocusSearchAsync()), VirtualKeyModifiers.Control);
         AddAccelerator(VirtualKey.R, RefreshSection, VirtualKeyModifiers.Control);
         AddAccelerator(VirtualKey.C, CopyEmoteName, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift);
 
@@ -63,7 +91,7 @@ public sealed partial class MainWindow : Window, IDisposable
             args.Handled = true;
             if (!_locked && _runtime.Session.IsSignedIn)
             {
-                ShowSettings();
+                AppHost.Observe(NavigateToSettingsAsync());
             }
         };
         RootGrid.KeyboardAccelerators.Add(settingsAccelerator);
@@ -128,7 +156,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         LoginFrame.Visibility = Visibility.Collapsed;
         Navigation.Visibility = Visibility.Visible;
-        Navigation.SelectedItem = Navigation.MenuItems[0];
+        Select(Navigation.MenuItems[0]);
     }
 
     private void OnSignedIn()
@@ -240,6 +268,110 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
+    private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (!args.DidSizeChange || sender.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored })
+        {
+            return;
+        }
+
+        var size = sender.Size;
+        if (size.Width >= AppPreferences.MinWindowWidth && size.Height >= AppPreferences.MinWindowHeight)
+        {
+            _restoredSize = size;
+        }
+    }
+
+    private void SaveWindowBounds()
+    {
+        try
+        {
+            var isMaximized = false;
+            if (AppWindow.Presenter is OverlappedPresenter presenter)
+            {
+                isMaximized = presenter.State == OverlappedPresenterState.Maximized;
+                if (presenter.State == OverlappedPresenterState.Restored)
+                {
+                    var size = AppWindow.Size;
+                    if (size.Width >= AppPreferences.MinWindowWidth && size.Height >= AppPreferences.MinWindowHeight)
+                    {
+                        _restoredSize = size;
+                    }
+                }
+            }
+
+            AppPreferences.SaveWindowBounds(new WindowBounds(_restoredSize.Width, _restoredSize.Height, isMaximized));
+        }
+        catch (COMException)
+        {
+            // Ignore window handle teardown races when saving bounds.
+        }
+    }
+
+    private void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_closingConfirmed || _locked || !_runtime.Session.IsSignedIn)
+        {
+            SaveWindowBounds();
+            return;
+        }
+
+        var hasUnsavedServer = _server?.HasUnsavedChanges == true;
+        var hasActiveMatch = _guess?.NeedsLeaveConfirmation == true;
+        if (!hasUnsavedServer && !hasActiveMatch)
+        {
+            SaveWindowBounds();
+            return;
+        }
+
+        args.Cancel = true;
+        AppHost.Observe(ConfirmCloseAsync(hasUnsavedServer, hasActiveMatch));
+    }
+
+    private async Task ConfirmCloseAsync(bool hasUnsavedServer, bool hasActiveMatch)
+    {
+        if (_confirmingClose)
+        {
+            return;
+        }
+
+        _confirmingClose = true;
+        try
+        {
+            var (title, message, primary, secondary) = (hasUnsavedServer, hasActiveMatch) switch
+            {
+                (true, true) => (
+                    "Close Botge?",
+                    "Closing drops unsaved server settings and leaves the active Guess match.",
+                    "Close app",
+                    "Stay"),
+                (true, false) => (
+                    "Discard unsaved server settings?",
+                    "Closing drops the changes you have not saved yet.",
+                    "Discard and close",
+                    "Keep editing"),
+                _ => (
+                    "Leave the match and close?",
+                    "The Guess match is still running.",
+                    "Close app",
+                    "Stay"),
+            };
+
+            if (!await AppHost.ConfirmAsync(RootGrid.XamlRoot, title, message, primary, secondary))
+            {
+                return;
+            }
+
+            SaveWindowBounds();
+            _closingConfirmed = true;
+            Close();
+        }
+        finally
+        {
+            _confirmingClose = false;
+        }
+    }
+
     private void Window_Closed(object sender, WindowEventArgs args) => Dispose();
 
     private void Window_Activated(object sender, WindowActivatedEventArgs args)
@@ -319,30 +451,95 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
-    private void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.IsSettingsSelected)
+        if (_updatingNavigation)
         {
-            ShowSettings();
             return;
         }
 
-        switch ((args.SelectedItem as NavigationViewItem)?.Tag as string)
+        try
         {
-            case "Guess":
-                ShowGuess();
-                break;
-            case "Server":
-                ShowServer();
-                break;
-            default:
-                ShowEmotes();
-                break;
+            if (SectionFrame.Content is ServerPage
+                && !await ConfirmLeaveServerAsync("Leaving Server drops the changes you have not saved yet."))
+            {
+                Select(Navigation.MenuItems[2]);
+                return;
+            }
+
+            if (args.IsSettingsSelected)
+            {
+                ShowSettings();
+                return;
+            }
+
+            switch ((args.SelectedItem as NavigationViewItem)?.Tag as string)
+            {
+                case "Guess":
+                    ShowGuess();
+                    break;
+                case "Server":
+                    ShowServer();
+                    break;
+                default:
+                    ShowEmotes();
+                    break;
+            }
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or COMException)
+        {
+            // Window closed while confirming navigation away from unsaved server settings.
         }
     }
 
     private void Navigation_BackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args) =>
         ShowServer();
+
+    private async Task<bool> ConfirmLeaveServerAsync(string message)
+    {
+        if (SectionFrame.Content is not ServerPage || _server?.HasUnsavedChanges != true)
+        {
+            return true;
+        }
+
+        var discard = await AppHost.ConfirmAsync(
+            RootGrid.XamlRoot,
+            "Discard unsaved server settings?",
+            message,
+            "Discard",
+            "Keep editing");
+        if (!discard)
+        {
+            return false;
+        }
+
+        _server.DiscardDrafts();
+        return true;
+    }
+
+    private async Task NavigateToEmotesAsync()
+    {
+        if (await ConfirmLeaveServerAsync("Leaving Server drops the changes you have not saved yet."))
+        {
+            ShowEmotes();
+        }
+    }
+
+    private async Task NavigateToGuessAsync()
+    {
+        if (await ConfirmLeaveServerAsync("Leaving Server drops the changes you have not saved yet."))
+        {
+            ShowGuess();
+        }
+    }
+
+    private async Task NavigateToSettingsAsync()
+    {
+        if (await ConfirmLeaveServerAsync("Leaving Server drops the changes you have not saved yet."))
+        {
+            ShowSettings();
+        }
+    }
 
     private void ShowEmotes()
     {
@@ -371,14 +568,19 @@ public sealed partial class MainWindow : Window, IDisposable
         _showingSettings = false;
         _history = null;
         _shell.Section = AppSection.Server;
-        _server ??= new ServerPage(_runtime, _shell, OpenHistory);
+        _server ??= new ServerPage(_runtime, _shell, guildId => AppHost.Observe(OpenHistoryAsync(guildId)));
         SectionFrame.Content = _server;
         Navigation.IsBackEnabled = false;
         Select(Navigation.MenuItems[2]);
     }
 
-    private void OpenHistory(string guildId)
+    private async Task OpenHistoryAsync(string guildId)
     {
+        if (!await ConfirmLeaveServerAsync("Opening history drops the changes you have not saved yet."))
+        {
+            return;
+        }
+
         _showingSettings = false;
         _history = new HistoryPage(_runtime.Api, guildId, _shell.Guild?.Name ?? "");
         SectionFrame.Content = _history;
@@ -392,14 +594,14 @@ public sealed partial class MainWindow : Window, IDisposable
         _settings ??= new SettingsPage(VerifyWithHelloAsync, ApplyAppearance, SignOutAsync, ClearCache);
         SectionFrame.Content = _settings;
         Navigation.IsBackEnabled = false;
-        if (Navigation.SettingsItem is not null && !ReferenceEquals(Navigation.SelectedItem, Navigation.SettingsItem))
+        if (Navigation.SettingsItem is not null)
         {
-            Navigation.SelectedItem = Navigation.SettingsItem;
+            Select(Navigation.SettingsItem);
         }
     }
 
     private void ApplyAppearance(AppearancePreference appearance) =>
-        RootGrid.RequestedTheme = AppHost.ToElementTheme(appearance);
+        AppHost.ApplyAppearance(this, RootGrid, appearance);
 
     private void ClearCache()
     {
@@ -426,8 +628,13 @@ public sealed partial class MainWindow : Window, IDisposable
         ShowLoginView();
     }
 
-    private void FocusSearch()
+    private async Task FocusSearchAsync()
     {
+        if (!await ConfirmLeaveServerAsync("Leaving Server drops the changes you have not saved yet."))
+        {
+            return;
+        }
+
         ShowEmotes();
         _emotes?.FocusSearch();
     }
@@ -477,9 +684,19 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void Select(object item)
     {
-        if (!ReferenceEquals(Navigation.SelectedItem, item))
+        if (ReferenceEquals(Navigation.SelectedItem, item))
+        {
+            return;
+        }
+
+        _updatingNavigation = true;
+        try
         {
             Navigation.SelectedItem = item;
+        }
+        finally
+        {
+            _updatingNavigation = false;
         }
     }
 

@@ -95,8 +95,24 @@ public static class AppHost
     {
         AppearancePreference.Light => ElementTheme.Light,
         AppearancePreference.Dark => ElementTheme.Dark,
+        AppearancePreference.System => ElementTheme.Default,
         _ => ElementTheme.Default,
     };
+
+    internal static void ApplyAppearance(Window window, FrameworkElement root, AppearancePreference preference)
+    {
+        root.RequestedTheme = ToElementTheme(preference);
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            window.AppWindow.TitleBar.PreferredTheme = preference switch
+            {
+                AppearancePreference.Light => TitleBarTheme.Light,
+                AppearancePreference.Dark => TitleBarTheme.Dark,
+                AppearancePreference.System => TitleBarTheme.UseDefaultAppMode,
+                _ => TitleBarTheme.UseDefaultAppMode,
+            };
+        }
+    }
 
     internal static void ApplyWindowIcon(Window window)
     {

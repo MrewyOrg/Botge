@@ -86,11 +86,8 @@ public sealed partial class EmotesPage : Page, IDisposable
         _tileCts?.Dispose();
         _tileCts = null;
         CancelPreviewLoad();
-        if (_emotesScroller is not null)
-        {
-            _emotesScroller.ViewChanged -= Scroller_ViewChanged;
-            _emotesScroller = null;
-        }
+        _emotesScroller?.ViewChanged -= Scroller_ViewChanged;
+        _emotesScroller = null;
 
         _animator.Clear();
         _composeImages.Clear();
@@ -186,7 +183,7 @@ public sealed partial class EmotesPage : Page, IDisposable
     {
         if (args.PropertyName == nameof(ShellModel.GuildId))
         {
-            DispatcherQueue.TryEnqueue(() => _ = LoadGuildAsync(_shell.GuildId));
+            _ = DispatcherQueue.TryEnqueue(() => _ = LoadGuildAsync(_shell.GuildId));
         }
     }
 
@@ -581,8 +578,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         await LoadNextDiscoveryPageAsync();
     }
 
-    private void ScheduleEnsureDiscoveryFilled(int sourceGeneration)
-    {
+    private void ScheduleEnsureDiscoveryFilled(int sourceGeneration) =>
         _ = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, async () =>
         {
             if (_disposed
@@ -612,7 +608,6 @@ public sealed partial class EmotesPage : Page, IDisposable
             _autoFillBurst++;
             await LoadNextDiscoveryPageAsync();
         });
-    }
 
     private void SelectToggle_Changed(object sender, RoutedEventArgs args)
     {
@@ -935,7 +930,7 @@ public sealed partial class EmotesPage : Page, IDisposable
 
     private void RemoveLayer_Click(object sender, RoutedEventArgs args)
     {
-        if ((sender as FrameworkElement)?.Tag is int index && _composition.RemoveAt(index))
+        if (sender is FrameworkElement { Tag: int index } && _composition.RemoveAt(index))
         {
             RefreshComposeBar();
         }
@@ -1199,7 +1194,7 @@ public sealed partial class EmotesPage : Page, IDisposable
 
     private void CancelDiscovery()
     {
-        Interlocked.Increment(ref _activeDiscoveryRequestId);
+        _ = Interlocked.Increment(ref _activeDiscoveryRequestId);
         _discoveryCts?.Cancel();
         _discoveryCts?.Dispose();
         _discoveryCts = null;
@@ -1302,7 +1297,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
         catch (ApiException exception) when (exception.Failure == ApiFailure.SignedOut)
         {
-            DispatcherQueue.TryEnqueue(() => ShowStatus(InfoBarSeverity.Warning, "Signed out."));
+            _ = DispatcherQueue.TryEnqueue(() => ShowStatus(InfoBarSeverity.Warning, "Signed out."));
         }
         catch (OperationCanceledException)
         {
@@ -1320,7 +1315,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         try
         {
             await _emotes.LoadAsync(cancellationToken);
-            DispatcherQueue.TryEnqueue(() =>
+            _ = DispatcherQueue.TryEnqueue(() =>
             {
                 if (!IsDiscoverySource)
                 {
@@ -1334,7 +1329,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
         catch (ApiException exception)
         {
-            DispatcherQueue.TryEnqueue(() => ShowStatus(InfoBarSeverity.Error, exception.Message));
+            _ = DispatcherQueue.TryEnqueue(() => ShowStatus(InfoBarSeverity.Error, exception.Message));
         }
     }
 

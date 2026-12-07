@@ -6,7 +6,6 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Windows.System;
 using Windows.UI.ViewManagement;
 
@@ -47,6 +46,8 @@ public sealed partial class GuessPage : Page, IDisposable
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
+
+    internal bool NeedsLeaveConfirmation => _guess?.NeedsLeaveConfirmation == true;
 
     /// <summary>Stops timers, leaves any open room, and clears Guess notifications.</summary>
     public void Dispose()
@@ -95,7 +96,7 @@ public sealed partial class GuessPage : Page, IDisposable
             return;
         }
 
-        DispatcherQueue.TryEnqueue(() =>
+        _ = DispatcherQueue.TryEnqueue(() =>
         {
             if (_guess is not null && _guess.GuildId != _shell.GuildId && !_guess.NeedsLeaveConfirmation)
             {
@@ -382,6 +383,7 @@ public sealed partial class GuessPage : Page, IDisposable
             GamePhase.Loading => "Picking emotes...",
             GamePhase.Ready => "Get ready...",
             GamePhase.Final when string.IsNullOrWhiteSpace(state.Notice) => "Match complete.",
+            GamePhase.Round or GamePhase.Reveal or GamePhase.Final => "",
             _ => "",
         };
 
@@ -481,6 +483,7 @@ public sealed partial class GuessPage : Page, IDisposable
                 MatchResult.Won won => won.PlayerId == playerId
                     ? "You won!"
                     : $"Player {Tail(won.PlayerId)} won",
+                _ => "",
             });
         }
 
@@ -554,7 +557,7 @@ public sealed partial class GuessPage : Page, IDisposable
     {
         _animator.Stop(Picture);
         _blur?.Stop();
-        Interlocked.Increment(ref _blurGeneration);
+        _ = Interlocked.Increment(ref _blurGeneration);
         _blurPending = false;
 
         if (_clearFrames is null || _clearFrames.Count == 0 || state is null)
@@ -677,7 +680,7 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private void StopTimers()
     {
-        Interlocked.Increment(ref _blurGeneration);
+        _ = Interlocked.Increment(ref _blurGeneration);
         _blurPending = false;
         _animator.Stop(Picture);
         _blur?.Stop();

@@ -16,12 +16,12 @@ public sealed class EmoteFrameTests
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         var still = EmoteFrames.Decode(data.ToArray(), animationsEnabled: false);
         var animated = EmoteFrames.Decode(data.ToArray(), animationsEnabled: true);
-        Assert.Single(still);
+        _ = Assert.Single(still);
         Assert.Equal(2, still[0].Width);
         Assert.Equal(2, still[0].Height);
         Assert.Equal(0, still[0].DurationMilliseconds);
         Assert.Equal(still[0].Width, animated[0].Width);
-        Assert.Throws<ApiException>(() => EmoteFrames.Decode(new byte[] { 1, 2, 3 }, animationsEnabled: true));
+        _ = Assert.Throws<ApiException>(() => EmoteFrames.Decode(new byte[] { 1, 2, 3 }, animationsEnabled: true));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class EmoteFrameTests
         Assert.Equal(0, frame1[bottomRightOffset + 2]);
 
         var still = EmoteFrames.Decode(gif, animationsEnabled: false);
-        Assert.Single(still);
+        _ = Assert.Single(still);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class EmoteFrameTests
         using var owner = new CustomMemoryManager(data.ToArray());
 
         var frames = EmoteFrames.Decode(owner.Memory, animationsEnabled: false);
-        Assert.Single(frames);
+        _ = Assert.Single(frames);
         Assert.Equal(2, frames[0].Width);
         Assert.Equal(2, frames[0].Height);
     }
@@ -141,8 +141,8 @@ public sealed class EmoteFrameTests
         Assert.Equal((long)(100 * (Stopwatch.Frequency / 1000.0)), EmoteFrameClock.DurationTicks(0));
 
         var clock = new EmoteFrameClock();
-        clock.Reschedule(100, Array.Empty<EmoteFrame>(), 1000);
-        Assert.False(clock.Advance(100, Array.Empty<EmoteFrame>(), 1000));
+        clock.Reschedule(100, [], 1000);
+        Assert.False(clock.Advance(100, [], 1000));
 
         EmoteFrame[] frames =
         [

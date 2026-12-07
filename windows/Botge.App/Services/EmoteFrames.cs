@@ -80,15 +80,10 @@ public static class EmoteFrames
     /// <param name="height">Native frame height in pixels.</param>
     /// <param name="displaySize">Rendered stage box size in DIPs.</param>
     /// <returns>The Gaussian blur sigma in native emote pixels, or <c>0</c> when inactive or invalid.</returns>
-    public static float ScaleBlurSigma(float displayRadius, int width, int height, float displaySize = 240f)
-    {
-        if (displayRadius < 0.5f || width <= 0 || height <= 0 || displaySize <= 0f)
-        {
-            return 0f;
-        }
-
-        return displayRadius * (Math.Max(width, height) / displaySize) * 0.5f;
-    }
+    public static float ScaleBlurSigma(float displayRadius, int width, int height, float displaySize = 240f) =>
+        displayRadius < 0.5f || width <= 0 || height <= 0 || displaySize <= 0f
+            ? 0f
+            : displayRadius * (Math.Max(width, height) / displaySize) * 0.5f;
 
     /// <summary>Returns a blurred copy. A radius under half a pixel returns <paramref name="frame"/>.</summary>
     /// <param name="frame">The clear frame.</param>

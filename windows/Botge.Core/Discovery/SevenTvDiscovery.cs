@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Botge.Discovery;
@@ -20,7 +19,8 @@ public enum DiscoveryMode
 }
 
 /// <summary>Fetches public 7TV discovery pages and drops unsafe entries.</summary>
-public sealed class SevenTvDiscovery
+/// <param name="http">Sends requests to 7TV.</param>
+public sealed class SevenTvDiscovery(HttpClient http)
 {
     /// <summary>Results per page.</summary>
     public const int PageSize = 24;
@@ -32,12 +32,6 @@ public sealed class SevenTvDiscovery
         "query Discover($query: String, $page: Int!, $perPage: Int!, $sort: Sort!, $filters: Filters, $tags: Tags) "
         + "{ emotes { search(query: $query, page: $page, perPage: $perPage, sort: $sort, filters: $filters, tags: $tags) "
         + "{ pageCount items { id defaultName tags flags { animated nsfw private publicListed defaultZeroWidth } images { url } } } } }";
-
-    private readonly HttpClient _http;
-
-    /// <summary>Creates a client.</summary>
-    /// <param name="http">Sends requests to 7TV.</param>
-    public SevenTvDiscovery(HttpClient http) => _http = http;
 
     /// <summary>Fetches one page of a ranking.</summary>
     /// <param name="mode">The ranking.</param>
@@ -58,7 +52,7 @@ public sealed class SevenTvDiscovery
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         try
         {
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -227,20 +221,14 @@ public sealed class SevenTvDiscovery
         };
     }
 
-    private static bool? TryFlag(JsonElement flags, string name)
-    {
-        if (!flags.TryGetProperty(name, out var value))
-        {
-            return null;
-        }
-
-        return value.ValueKind switch
-        {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            _ => null,
-        };
-    }
+    private static bool? TryFlag(JsonElement flags, string name) =>
+        !flags.TryGetProperty(name, out var value)
+            ? null
+            : value.ValueKind == JsonValueKind.True
+                ? true
+                : value.ValueKind == JsonValueKind.False
+                    ? false
+                    : null;
 
     private static List<string> ReadTags(JsonElement item)
     {

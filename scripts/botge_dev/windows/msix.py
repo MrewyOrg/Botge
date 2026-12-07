@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import shutil
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import cast
 from xml.sax.saxutils import escape
@@ -18,6 +19,8 @@ DEFAULT_PUBLISHER = 'CN=Botge Self-Signed'
 MANIFEST_TEMPLATE = 'Botge.App/Package.appxmanifest'
 SIGNING_DIR = 'signing'
 SNOWFLAKE_PATTERN = re.compile(r'^\d{17,20}$')
+VERSION_PATTERN = re.compile(r'^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$')
+MSIX_VERSION_PART_MAX = 65535
 
 
 def read_discord_application_id(windows_root: Path) -> str | None:
@@ -39,14 +42,32 @@ def read_discord_application_id(windows_root: Path) -> str | None:
     return candidate if SNOWFLAKE_PATTERN.fullmatch(candidate) else None
 
 
+def read_app_version(windows_root: Path) -> str:
+    """Read and validate the MSIX 4-part version from `windows/Directory.Build.props`."""
+    props_path = windows_root / 'Directory.Build.props'
+    try:
+        root = ET.fromstring(props_path.read_text(encoding='utf-8'))  # noqa: S314 - Local MSBuild props file.
+    except (OSError, ET.ParseError) as error:
+        fail(f'Could not read {props_path}: {error}')
+    raw = root.findtext('.//Version')
+    match = VERSION_PATTERN.fullmatch(raw.strip()) if raw else None
+    if match is None:
+        fail(f'Missing or invalid <Version> in {props_path}.')
+    parts = [int(group) for group in match.groups('0')]
+    if any(part > MSIX_VERSION_PART_MAX for part in parts):
+        fail(f'<Version> in {props_path} exceeds the 65535 MSIX component limit.')
+    return '.'.join(str(part) for part in parts)
+
+
 def render_manifest(
     template: str,
     *,
     architecture: str,
     publisher: str,
+    version: str,
     discord_application_id: str | None,
 ) -> str:
-    """Fill architecture, publisher, and optional Discord OAuth protocol extension."""
+    """Fill architecture, publisher, version, and optional Discord OAuth protocol extension."""
     extensions = ''
     if discord_application_id:
         extensions = (
@@ -60,6 +81,7 @@ def render_manifest(
     return (
         template.replace('__ARCHITECTURE__', architecture)
         .replace('__PUBLISHER__', escaped_publisher)
+        .replace('__VERSION__', version)
         .replace('__EXTENSIONS__', extensions)
     )
 

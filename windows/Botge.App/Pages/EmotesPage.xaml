@@ -6,19 +6,8 @@
   xmlns:api="using:Botge.Api"
   xmlns:pages="using:Botge.Pages">
   <Grid>
-    <Grid Padding="24" RowSpacing="12">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="*" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <Grid ColumnSpacing="8">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
+    <Grid Padding="24" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <SelectorBar x:Name="SourceBar" SelectionChanged="SourceBar_SelectionChanged">
           <SelectorBarItem x:Name="ServerSourceItem" Text="Server" Tag="Server" IsSelected="True" />
           <SelectorBarItem x:Name="AddedSourceItem" Text="Added only" Tag="Added" />
@@ -111,79 +100,70 @@
           Visibility="Collapsed" />
       </Grid>
       <StackPanel Grid.Row="4" Spacing="8">
-        <Border
+        <Grid
           x:Name="ComposeBar"
           Padding="10"
           CornerRadius="6"
           Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+          RowDefinitions="Auto,Auto"
+          RowSpacing="8"
           Visibility="Collapsed">
-          <Grid RowSpacing="8">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid ColumnSpacing="10">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <Border
-                Height="56"
-                Padding="4"
-                CornerRadius="4"
-                BorderThickness="1"
-                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                  <StackPanel x:Name="ComposePreviewPanel" Orientation="Horizontal" Spacing="2" Height="48" />
-                </ScrollViewer>
-              </Border>
-              <TextBlock
-                x:Name="ComposeCount"
-                Grid.Column="1"
-                VerticalAlignment="Center"
-                Style="{StaticResource CaptionTextBlockStyle}" />
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button Content="Copy compose" Style="{StaticResource AccentButtonStyle}" Click="CopyCompose_Click" />
-                <Button Content="Clear" Click="ClearCompose_Click" />
-              </StackPanel>
-            </Grid>
-            <ScrollViewer
-              Grid.Row="1"
-              HorizontalScrollBarVisibility="Auto"
-              VerticalScrollBarVisibility="Disabled">
-              <ItemsControl x:Name="ComposeLayers">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" Spacing="6" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="pages:ComposeLayerItem">
-                    <Button
-                      Content="{x:Bind Label}"
-                      Tag="{x:Bind Index}"
-                      Click="RemoveLayer_Click"
-                      Padding="8,4" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <Border
+              Height="56"
+              Padding="4"
+              CornerRadius="4"
+              BorderThickness="1"
+              BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ComposePreviewPanel" Orientation="Horizontal" Spacing="2" Height="48" />
+              </ScrollViewer>
+            </Border>
+            <TextBlock
+              x:Name="ComposeCount"
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              Style="{StaticResource CaptionTextBlockStyle}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <Button Content="Copy compose" Style="{StaticResource AccentButtonStyle}" Click="CopyCompose_Click" />
+              <Button Content="Clear" Click="ClearCompose_Click" />
+            </StackPanel>
           </Grid>
-        </Border>
-        <Border
+          <ScrollViewer
+            Grid.Row="1"
+            HorizontalScrollBarVisibility="Auto"
+            VerticalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="ComposeLayers">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="pages:ComposeLayerItem">
+                  <Button
+                    Content="{x:Bind Label}"
+                    Tag="{x:Bind Index}"
+                    Click="RemoveLayer_Click"
+                    Padding="8,4" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+        <StackPanel
           x:Name="SelectionBar"
+          Orientation="Horizontal"
+          Spacing="8"
           Padding="10"
           CornerRadius="6"
           Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
           Visibility="Collapsed">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock x:Name="SelectionCountText" VerticalAlignment="Center" />
-            <Button x:Name="AddButton" Content="Add selected" Style="{StaticResource AccentButtonStyle}" Click="Add_Click" IsEnabled="False" />
-            <Button x:Name="RemoveButton" Content="Remove selected" Click="Remove_Click" IsEnabled="False" />
-            <Button Content="Cancel" Click="CancelSelection_Click" />
-          </StackPanel>
-        </Border>
+          <TextBlock x:Name="SelectionCountText" VerticalAlignment="Center" />
+          <Button x:Name="AddButton" Content="Add selected" Style="{StaticResource AccentButtonStyle}" Click="Add_Click" IsEnabled="False" />
+          <Button x:Name="RemoveButton" Content="Remove selected" Click="Remove_Click" IsEnabled="False" />
+          <Button Content="Cancel" Click="CancelSelection_Click" />
+        </StackPanel>
       </StackPanel>
     </Grid>
 
@@ -197,7 +177,7 @@
       <Border
         Background="{ThemeResource SmokeFillColorDefaultBrush}"
         PointerPressed="PreviewBackdrop_PointerPressed" />
-      <Border
+      <StackPanel
         MinWidth="340"
         MaxWidth="460"
         Padding="24"
@@ -206,62 +186,58 @@
         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
         Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
         HorizontalAlignment="Center"
-        VerticalAlignment="Center">
-        <StackPanel Spacing="12">
-          <Grid ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock
-              x:Name="PreviewTitle"
-              Style="{StaticResource SubtitleTextBlockStyle}"
-              TextWrapping="WrapWholeWords"
-              VerticalAlignment="Center" />
-            <Button
-              Grid.Column="1"
-              Content="✕"
-              Click="ClosePreview_Click"
-              AutomationProperties.Name="Close preview" />
-          </Grid>
-          <Grid Width="144" Height="144" HorizontalAlignment="Center">
-            <Image
-              x:Name="PreviewImage"
-              Width="144"
-              Height="144"
-              Stretch="Uniform" />
-            <ProgressRing
-              x:Name="PreviewLoadingRing"
-              IsActive="False"
-              Width="28"
-              Height="28"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center" />
-          </Grid>
+        VerticalAlignment="Center"
+        Spacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBlock
-            x:Name="PreviewBadges"
-            HorizontalAlignment="Center"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            TextAlignment="Center" />
-          <TextBlock
-            x:Name="PreviewTags"
+            x:Name="PreviewTitle"
+            Style="{StaticResource SubtitleTextBlockStyle}"
             TextWrapping="WrapWholeWords"
-            Visibility="Collapsed" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-            <Button Content="Copy name" Click="PreviewCopyName_Click" />
-            <Button x:Name="PreviewCopyLinkButton" Content="Copy link" Click="PreviewCopyLink_Click" />
-            <Button x:Name="PreviewComposeButton" Content="Add to compose" Click="PreviewCompose_Click" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button
-              x:Name="PreviewManageButton"
-              Style="{StaticResource AccentButtonStyle}"
-              Click="PreviewManage_Click"
-              Visibility="Collapsed" />
-            <Button Content="Close" Click="ClosePreview_Click" />
-          </StackPanel>
+            VerticalAlignment="Center" />
+          <Button
+            Grid.Column="1"
+            Click="ClosePreview_Click"
+            AutomationProperties.Name="Close preview">
+            <FontIcon Glyph="&#xE711;" FontSize="12" />
+          </Button>
+        </Grid>
+        <Grid Width="144" Height="144" HorizontalAlignment="Center">
+          <Image
+            x:Name="PreviewImage"
+            Width="144"
+            Height="144"
+            Stretch="Uniform" />
+          <ProgressRing
+            x:Name="PreviewLoadingRing"
+            IsActive="False"
+            Width="28"
+            Height="28"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center" />
+        </Grid>
+        <TextBlock
+          x:Name="PreviewBadges"
+          HorizontalAlignment="Center"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          TextAlignment="Center" />
+        <TextBlock
+          x:Name="PreviewTags"
+          TextWrapping="WrapWholeWords"
+          Visibility="Collapsed" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <Button Content="Copy name" Click="PreviewCopyName_Click" />
+          <Button x:Name="PreviewCopyLinkButton" Content="Copy link" Click="PreviewCopyLink_Click" />
+          <Button x:Name="PreviewComposeButton" Content="Add to compose" Click="PreviewCompose_Click" />
         </StackPanel>
-      </Border>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button
+            x:Name="PreviewManageButton"
+            Style="{StaticResource AccentButtonStyle}"
+            Click="PreviewManage_Click"
+            Visibility="Collapsed" />
+          <Button Content="Close" Click="ClosePreview_Click" />
+        </StackPanel>
+      </StackPanel>
     </Grid>
   </Grid>
 </Page>

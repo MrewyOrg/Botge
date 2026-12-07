@@ -125,17 +125,25 @@ Builds and CI never fetch reference snapshots.
   `Uri` overloads.
 - **JSON constructs internal DTOs.** CA1812 is off. `csharp-fdg-serialization.md`.
 - **No logger.** CA1848 is off. Tokens are never written to a log.
-- **`var` is a suggestion.** IDE0008 is not an error. File-scoped namespaces, collection expressions
-  and switch expressions are errors. `csharp-runtime-coding-style.md`.
+- **Strict modern C# style.** `AnalysisModeStyle` is `All` alongside `AnalysisMode` `All` so Roslyn
+  `IDE*` code-style analyzers run in CLI/CI builds just as they do in VS Code. Modern C# 15 / .NET
+  11 preferences (`var`, expression-bodied members, auto-properties, primary constructors,
+  `field`-backed properties, conditional expressions, explicit `_ =` discards, exhaustive switches,
+  pattern matching, collection expressions, file-scoped namespaces, simple `using` statements,
+  unused `using` directives, and explicit accessibility modifiers) are enforced as strict errors in
+  `windows/.editorconfig`; `[*.xaml.cs]` disables `IDE0060` because XAML event handlers (`sender`,
+  `args`) are wired in generated `*.g.cs` files that `dotnet format`'s design-time workspace does
+  not compile, and only the listed `CA*` exceptions remain suppressed.
+  `csharp-runtime-coding-style.md`.
 - **Non-critical NuGet advisories.** NU1901–NU1903 do not fail the build. NU1904 does. OSV-Scanner
   blocks on critical advisories.
 - **WinUI resumes on the UI thread.** `Botge.App` suppresses CA2007. Core uses
   `ConfigureAwait(false)`. `Botge.App` also suppresses CA5392 solely for the generated
   `UndockedRegFreeWinRT-AutoInitializer.cs` injected by `Microsoft.WindowsAppSDK.Foundation` (the
   app itself declares no P/Invokes).
-- **Tests.** `AnalysisMode` is Default and `EnforceCodeStyleInBuild` is false. CA1305, CA1849,
-  CA2000, CA2007, CA2025 and CS9113 are off because test doubles and scripted HTTP handlers trip
-  them.
+- **Tests.** `AnalysisMode` and `AnalysisModeStyle` are `Default` and `EnforceCodeStyleInBuild` is
+  false. CA1305, CA1849, CA2000, CA2007, CA2025 and CS9113 are off because test doubles and scripted
+  HTTP handlers trip them.
 
 ### Coverage exclusions
 

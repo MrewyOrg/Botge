@@ -85,7 +85,7 @@ public sealed class LoginTests
 
         var staleWait = broker.WaitAsync("first-state");
         var freshWait = broker.WaitAsync("second-state");
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => staleWait);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => staleWait);
         Assert.False(broker.TryDeliver(new Uri("discord-1501941589944172684:/authorize/callback?code=x&state=wrong")));
         Assert.True(broker.TryDeliver(new Uri("discord-1501941589944172684:/authorize/callback?code=ok&state=second-state")));
         Assert.Equal("ok", Query(await freshWait, "code"));

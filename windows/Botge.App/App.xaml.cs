@@ -12,10 +12,7 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
-        UnhandledException += (_, args) =>
-        {
-            Debug.WriteLine($"Unhandled UI exception: {args.Exception.GetType().Name}");
-        };
+        UnhandledException += (_, args) => Debug.WriteLine($"Unhandled UI exception: {args.Exception.GetType().Name}");
     }
 
     /// <summary>Opens the configuration screen or the signed-in shell.</summary>

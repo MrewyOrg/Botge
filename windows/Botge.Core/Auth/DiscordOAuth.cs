@@ -28,55 +28,38 @@ public enum LoginFailure
 }
 
 /// <summary>A login or renewal failure.</summary>
-public sealed class LoginException : Exception
+/// <param name="failure">The kind of failure.</param>
+/// <param name="detail">An OAuth error code, when Discord sent one.</param>
+public sealed class LoginException(LoginFailure failure, string? detail = null) : Exception(detail ?? failure.ToString())
 {
-    /// <summary>Creates a failure.</summary>
-    /// <param name="failure">The kind of failure.</param>
-    /// <param name="detail">An OAuth error code, when Discord sent one.</param>
-    public LoginException(LoginFailure failure, string? detail = null)
-        : base(detail ?? failure.ToString())
-    {
-        Failure = failure;
-        Detail = detail;
-    }
-
     /// <summary>The kind of failure.</summary>
-    public LoginFailure Failure { get; }
+    public LoginFailure Failure { get; } = failure;
 
     /// <summary>The OAuth error code, when Discord sent one.</summary>
-    public string? Detail { get; }
+    public string? Detail { get; } = detail;
 
     /// <summary>Whether retrying the same action can succeed.</summary>
     public bool IsRetryable => Failure is LoginFailure.Network;
 }
 
 /// <summary>Discord tokens kept in the user's secret store.</summary>
-public sealed class OAuthTokens
+/// <param name="accessToken">The bearer token.</param>
+/// <param name="refreshToken">The refresh token, when Discord issued one.</param>
+/// <param name="expiresAt">When the access token expires.</param>
+/// <param name="scope">Granted scopes, space-separated.</param>
+public sealed class OAuthTokens(string accessToken, string? refreshToken, DateTimeOffset expiresAt, string scope)
 {
-    /// <summary>Creates a token set.</summary>
-    /// <param name="accessToken">The bearer token.</param>
-    /// <param name="refreshToken">The refresh token, when Discord issued one.</param>
-    /// <param name="expiresAt">When the access token expires.</param>
-    /// <param name="scope">Granted scopes, space-separated.</param>
-    public OAuthTokens(string accessToken, string? refreshToken, DateTimeOffset expiresAt, string scope)
-    {
-        AccessToken = accessToken;
-        RefreshToken = refreshToken;
-        ExpiresAt = expiresAt;
-        Scope = scope;
-    }
-
     /// <summary>The bearer token sent to Botge.</summary>
-    public string AccessToken { get; }
+    public string AccessToken { get; } = accessToken;
 
     /// <summary>The refresh token, when Discord issued one.</summary>
-    public string? RefreshToken { get; }
+    public string? RefreshToken { get; } = refreshToken;
 
     /// <summary>When the access token expires.</summary>
-    public DateTimeOffset ExpiresAt { get; }
+    public DateTimeOffset ExpiresAt { get; } = expiresAt;
 
     /// <summary>Granted scopes, space-separated.</summary>
-    public string Scope { get; }
+    public string Scope { get; } = scope;
 
     /// <summary>Whether the access token expires within <paramref name="margin"/> of <paramref name="now"/>.</summary>
     /// <param name="now">The current time.</param>
@@ -91,7 +74,9 @@ public sealed class OAuthTokens
 }
 
 /// <summary>Builds Discord OAuth requests for a public client using PKCE and a loopback redirect.</summary>
-public sealed class DiscordOAuth
+/// <param name="applicationId">The Discord application ID.</param>
+/// <param name="redirectUri">The loopback redirect, such as <c>http://127.0.0.1:4317/callback</c>.</param>
+public sealed class DiscordOAuth(string applicationId, Uri redirectUri)
 {
     /// <summary>The only scope Botge requests.</summary>
     public const string Scope = "identify";
@@ -105,20 +90,11 @@ public sealed class DiscordOAuth
     /// <summary>The revocation endpoint.</summary>
     public static readonly Uri RevokeUrl = new("https://discord.com/api/v10/oauth2/token/revoke");
 
-    /// <summary>Creates a client for one Discord application and redirect.</summary>
-    /// <param name="applicationId">The Discord application ID.</param>
-    /// <param name="redirectUri">The loopback redirect, such as <c>http://127.0.0.1:4317/callback</c>.</param>
-    public DiscordOAuth(string applicationId, Uri redirectUri)
-    {
-        ApplicationId = applicationId;
-        RedirectUri = redirectUri;
-    }
-
     /// <summary>The Discord application ID.</summary>
-    public string ApplicationId { get; }
+    public string ApplicationId { get; } = applicationId;
 
     /// <summary>The redirect URI registered for this login.</summary>
-    public Uri RedirectUri { get; }
+    public Uri RedirectUri { get; } = redirectUri;
 
     /// <summary>Builds the custom-scheme redirect URI used by packaged builds (<c>discord-&lt;id&gt;:/authorize/callback</c>).</summary>
     /// <param name="applicationId">The Discord application ID.</param>
@@ -157,22 +133,13 @@ public sealed class DiscordOAuth
         }
 
         var items = ParseQuery(callback.Query);
-        if (!items.TryGetValue("state", out var state) || !FixedTimeEquals(state, expectedState))
-        {
-            throw new LoginException(LoginFailure.StateMismatch);
-        }
-
-        if (items.TryGetValue("error", out var error))
-        {
-            throw new LoginException(LoginFailure.Denied, error);
-        }
-
-        if (!items.TryGetValue("code", out var code) || code.Length == 0)
-        {
-            throw new LoginException(LoginFailure.Malformed);
-        }
-
-        return code;
+        return !items.TryGetValue("state", out var state) || !FixedTimeEquals(state, expectedState)
+            ? throw new LoginException(LoginFailure.StateMismatch)
+            : items.TryGetValue("error", out var error)
+                ? throw new LoginException(LoginFailure.Denied, error)
+                : !items.TryGetValue("code", out var code) || code.Length == 0
+                    ? throw new LoginException(LoginFailure.Malformed)
+                    : code;
     }
 
     /// <summary>The form body that exchanges an authorization code.</summary>
@@ -246,18 +213,15 @@ public sealed class DiscordOAuth
             var scope = root.TryGetProperty("scope", out var scopeValue) && scopeValue.ValueKind == JsonValueKind.String
                 ? scopeValue.GetString() ?? ""
                 : "";
-            string? refresh = root.TryGetProperty("refresh_token", out var refreshValue)
+            var refresh = root.TryGetProperty("refresh_token", out var refreshValue)
                 && refreshValue.ValueKind == JsonValueKind.String
                 ? refreshValue.GetString()
                 : null;
-            if (!string.Equals(tokenType, "Bearer", StringComparison.OrdinalIgnoreCase)
+            return !string.Equals(tokenType, "Bearer", StringComparison.OrdinalIgnoreCase)
                 || string.IsNullOrEmpty(access)
-                || expiresIn <= 0)
-            {
-                throw new LoginException(LoginFailure.Malformed);
-            }
-
-            return new OAuthTokens(access, refresh, now.AddSeconds(expiresIn), scope);
+                || expiresIn <= 0
+                ? throw new LoginException(LoginFailure.Malformed)
+                : new OAuthTokens(access, refresh, now.AddSeconds(expiresIn), scope);
         }
         catch (LoginException)
         {

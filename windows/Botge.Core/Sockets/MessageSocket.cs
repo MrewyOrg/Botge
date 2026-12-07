@@ -1,5 +1,4 @@
 using System.Net.WebSockets;
-using System.Runtime.CompilerServices;
 
 namespace Botge.Sockets;
 
@@ -10,12 +9,12 @@ public interface IMessageSocket : IAsyncDisposable
     /// <param name="text">The message.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>A task that completes when the message is queued.</returns>
-    ValueTask SendAsync(string text, CancellationToken cancellationToken);
+    public ValueTask SendAsync(string text, CancellationToken cancellationToken);
 
     /// <summary>Reads text messages until the socket closes.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The messages.</returns>
-    IAsyncEnumerable<string> ReceiveAsync(CancellationToken cancellationToken);
+    public IAsyncEnumerable<string> ReceiveAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>Opens WebSocket connections.</summary>
@@ -24,11 +23,17 @@ public interface ISocketConnector
     /// <summary>Opens a connection.</summary>
     /// <param name="url">The ws or wss URL.</param>
     /// <returns>The socket.</returns>
-    IMessageSocket Connect(Uri url);
+    public IMessageSocket Connect(Uri url);
 }
 
 /// <summary>Keeps a catalog watch open and reports when the catalog may have changed.</summary>
-public sealed class CatalogWatch
+/// <param name="api">Issues watch tickets.</param>
+/// <param name="connector">Opens connections.</param>
+/// <param name="pause">Waits between attempts. Tests skip the wait.</param>
+public sealed class CatalogWatch(
+    BotgeApi api,
+    ISocketConnector connector,
+    Func<TimeSpan, CancellationToken, Task>? pause = null)
 {
     /// <summary>The first reconnect delay.</summary>
     public static readonly TimeSpan InitialDelay = TimeSpan.FromSeconds(1);
@@ -36,23 +41,7 @@ public sealed class CatalogWatch
     /// <summary>The longest reconnect delay.</summary>
     public static readonly TimeSpan MaximumDelay = TimeSpan.FromSeconds(30);
 
-    private readonly BotgeApi _api;
-    private readonly ISocketConnector _connector;
-    private readonly Func<TimeSpan, CancellationToken, Task> _pause;
-
-    /// <summary>Creates a watch.</summary>
-    /// <param name="api">Issues watch tickets.</param>
-    /// <param name="connector">Opens connections.</param>
-    /// <param name="pause">Waits between attempts. Tests skip the wait.</param>
-    public CatalogWatch(
-        BotgeApi api,
-        ISocketConnector connector,
-        Func<TimeSpan, CancellationToken, Task>? pause = null)
-    {
-        _api = api;
-        _connector = connector;
-        _pause = pause ?? ((delay, token) => Task.Delay(delay, token));
-    }
+    private readonly Func<TimeSpan, CancellationToken, Task> _pause = pause ?? ((delay, token) => Task.Delay(delay, token));
 
     /// <summary>Watches until cancellation or the login is rejected.</summary>
     /// <param name="guildId">The Discord server ID.</param>
@@ -115,8 +104,8 @@ public sealed class CatalogWatch
         Func<Task> onChange,
         CancellationToken cancellationToken)
     {
-        var ticket = await _api.WatchTicketAsync(guildId, cancellationToken).ConfigureAwait(false);
-        var socket = _connector.Connect(_api.SocketUrl("catalog/ws"));
+        var ticket = await api.WatchTicketAsync(guildId, cancellationToken).ConfigureAwait(false);
+        var socket = connector.Connect(api.SocketUrl("catalog/ws"));
         await using (socket.ConfigureAwait(false))
         {
             var accepted = false;

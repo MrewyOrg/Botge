@@ -19,6 +19,7 @@ from botge_dev.windows.msix import (
     ensure_signing_cert,
     find_sdk_tool,
     pack_msix,
+    read_app_version,
     read_discord_application_id,
     render_manifest,
     sign_msix,
@@ -128,6 +129,7 @@ def publish_command(
     dotnet = require_tool('dotnet')
     makeappx = find_sdk_tool('makeappx.exe')
     template = (windows_root / MANIFEST_TEMPLATE).read_text(encoding='utf-8')
+    version = read_app_version(windows_root)
     application_id = read_discord_application_id(windows_root)
     publish_dir = windows_root / 'publish'
     stage_root = publish_dir / 'stage'
@@ -160,6 +162,7 @@ def publish_command(
             template,
             architecture=arch,
             publisher=DEFAULT_PUBLISHER,
+            version=version,
             discord_application_id=application_id,
         )
         stage_dir.mkdir(parents=True, exist_ok=True)

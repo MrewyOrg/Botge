@@ -67,13 +67,8 @@ public static class EmoteLink
     /// <summary>Returns the 7TV emote page when the ID is valid, falling back to the CDN image URL.</summary>
     /// <param name="emote">A catalog or discovered emote.</param>
     /// <returns>The shareable URL, or <see langword="null"/> when unavailable.</returns>
-    public static Uri? Url(CatalogEmote emote)
-    {
-        if (emote.SevenTvId is { } id && Api.SevenTvId.IsValid(id))
-        {
-            return new Uri($"https://7tv.app/emotes/{id}");
-        }
-
-        return EmoteImages.RequestUrl(emote.Image);
-    }
+    public static Uri? Url(CatalogEmote emote) =>
+        emote.SevenTvId is { } id && Api.SevenTvId.IsValid(id)
+            ? new Uri($"https://7tv.app/emotes/{id}")
+            : EmoteImages.RequestUrl(emote.Image);
 }

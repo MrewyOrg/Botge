@@ -11,16 +11,16 @@ public interface ISecretStore
     /// <summary>Reads the saved secret, or <see langword="null"/> when none is stored.</summary>
     /// <param name="key">The secret name.</param>
     /// <returns>The secret bytes.</returns>
-    byte[]? Read(string key);
+    public byte[]? Read(string key);
 
     /// <summary>Replaces the saved secret.</summary>
     /// <param name="key">The secret name.</param>
     /// <param name="value">The secret bytes.</param>
-    void Write(string key, byte[] value);
+    public void Write(string key, byte[] value);
 
     /// <summary>Removes the saved secret.</summary>
     /// <param name="key">The secret name.</param>
-    void Delete(string key);
+    public void Delete(string key);
 }
 
 /// <summary>An in-memory secret store for tests.</summary>
@@ -128,7 +128,7 @@ public sealed class AuthSession : IDisposable
         }
         finally
         {
-            _gate.Release();
+            _ = _gate.Release();
         }
     }
 
@@ -201,7 +201,7 @@ public sealed class AuthSession : IDisposable
         }
         finally
         {
-            _gate.Release();
+            _ = _gate.Release();
         }
 
         return await task.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -229,7 +229,7 @@ public sealed class AuthSession : IDisposable
                 }
                 finally
                 {
-                    _gate.Release();
+                    _ = _gate.Release();
                 }
 
                 throw new SignedOutException();
@@ -248,32 +248,37 @@ public sealed class AuthSession : IDisposable
             }
             finally
             {
-                _gate.Release();
+                _ = _gate.Release();
             }
         }
         finally
         {
-            await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-            try
-            {
-                _renewal = null;
-            }
-            finally
-            {
-                _gate.Release();
-            }
+            await FinishRenewalAsync().ConfigureAwait(false);
+        }
+    }
 
-            bool disposeNow;
-            lock (_disposeGate)
-            {
-                _renewing = false;
-                disposeNow = _disposed;
-            }
+    private async Task FinishRenewalAsync()
+    {
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            _renewal = null;
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
 
-            if (disposeNow)
-            {
-                _gate.Dispose();
-            }
+        bool disposeNow;
+        lock (_disposeGate)
+        {
+            _renewing = false;
+            disposeNow = _disposed;
+        }
+
+        if (disposeNow)
+        {
+            _gate.Dispose();
         }
     }
 
@@ -291,7 +296,7 @@ public sealed class AuthSession : IDisposable
         }
         finally
         {
-            _gate.Release();
+            _ = _gate.Release();
         }
 
         if (access is null)

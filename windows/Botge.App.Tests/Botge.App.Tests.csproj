@@ -6,6 +6,7 @@
     <Platforms>x64;ARM64</Platforms>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AnalysisMode>Default</AnalysisMode>
+    <AnalysisModeStyle>Default</AnalysisModeStyle>
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
     <NoWarn>$(NoWarn);CA1305;CA1849;CA2000;CA2007;CA2025;CS9113</NoWarn>
   </PropertyGroup>

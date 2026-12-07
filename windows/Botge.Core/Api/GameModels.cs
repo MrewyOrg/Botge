@@ -32,12 +32,9 @@ public sealed class GameRoomCode
             typed = typed[Prefix.Length..];
         }
 
-        if (typed.Length is < 1 or > 32 || typed.AsSpan().ContainsAnyExcept(CharSets.AsciiAlphanumeric))
-        {
-            return null;
-        }
-
-        return new GameRoomCode(typed);
+        return typed.Length is < 1 or > 32 || typed.AsSpan().ContainsAnyExcept(CharSets.AsciiAlphanumeric)
+            ? null
+            : new GameRoomCode(typed);
     }
 
     /// <summary>Creates a random room code.</summary>
@@ -84,7 +81,7 @@ public sealed record GameScore(string Id, int Score);
 public sealed record GameGuess(string Id, string Text);
 
 /// <summary>How a finished match ended.</summary>
-public closed record MatchResult
+public abstract record MatchResult
 {
     private MatchResult()
     {
@@ -155,28 +152,14 @@ public sealed record GameState
     public bool IsPlaying => Phase is GamePhase.Loading or GamePhase.Ready or GamePhase.Reveal or GamePhase.Round;
 
     /// <summary>How the match ended, once it is final.</summary>
-    public MatchResult? Result
-    {
-        get
-        {
-            if (Phase != GamePhase.Final)
-            {
-                return null;
-            }
-
-            if (Players.Count == 0 || Players[0].Score <= 0)
-            {
-                return new MatchResult.NobodyScored();
-            }
-
-            if (Players.Count > 1 && Players[1].Score == Players[0].Score)
-            {
-                return new MatchResult.Tie();
-            }
-
-            return new MatchResult.Won(Players[0].Id);
-        }
-    }
+    public MatchResult? Result =>
+        Phase != GamePhase.Final
+            ? null
+            : Players.Count == 0 || Players[0].Score <= 0
+                ? new MatchResult.NobodyScored()
+                : Players.Count > 1 && Players[1].Score == Players[0].Score
+                    ? new MatchResult.Tie()
+                    : new MatchResult.Won(Players[0].Id);
 
     /// <summary>The blur radius for a round with time left.</summary>
     /// <param name="remaining">Seconds left.</param>
@@ -211,7 +194,7 @@ public sealed record GameState
 }
 
 /// <summary>A message from a Guess room.</summary>
-public closed record GameMessage
+public abstract record GameMessage
 {
     private GameMessage()
     {
@@ -238,25 +221,22 @@ public closed record GameMessage
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
+            return root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("type", out var typeProperty)
-                || typeProperty.ValueKind != JsonValueKind.String)
-            {
-                throw new ApiException(ApiFailure.Malformed);
-            }
-
-            return typeProperty.GetString() switch
-            {
-                "state" => root.TryGetProperty("state", out var stateElement)
-                    ? new RoomState(ReadState(stateElement))
-                    : throw new ApiException(ApiFailure.Malformed),
-                "wrong" => new WrongGuess(),
-                "error" => root.TryGetProperty("message", out var messageElement)
-                    && messageElement.ValueKind == JsonValueKind.String
-                    ? new RoomError(messageElement.GetString() ?? "")
-                    : throw new ApiException(ApiFailure.Malformed),
-                _ => null,
-            };
+                || typeProperty.ValueKind != JsonValueKind.String
+                ? throw new ApiException(ApiFailure.Malformed)
+                : typeProperty.GetString() switch
+                {
+                    "state" => root.TryGetProperty("state", out var stateElement)
+                        ? new RoomState(ReadState(stateElement))
+                        : throw new ApiException(ApiFailure.Malformed),
+                    "wrong" => new WrongGuess(),
+                    "error" => root.TryGetProperty("message", out var messageElement)
+                        && messageElement.ValueKind == JsonValueKind.String
+                        ? new RoomError(messageElement.GetString() ?? "")
+                        : throw new ApiException(ApiFailure.Malformed),
+                    _ => null,
+                };
         }
         catch (ApiException)
         {
@@ -271,15 +251,12 @@ public closed record GameMessage
     private static GameState ReadState(JsonElement element)
     {
         var state = element.Deserialize<GameState>(BotgeJson.Options) ?? throw new ApiException(ApiFailure.Malformed);
-        if (state.Round < 0 || state.Rounds < 0 || state.RoundMilliseconds < 0)
-        {
-            throw new ApiException(ApiFailure.Malformed);
-        }
-
-        return state with
-        {
-            RemainingMilliseconds = state.RemainingMilliseconds is { } remaining ? Math.Max(remaining, 0) : null,
-        };
+        return state.Round < 0 || state.Rounds < 0 || state.RoundMilliseconds < 0
+            ? throw new ApiException(ApiFailure.Malformed)
+            : state with
+            {
+                RemainingMilliseconds = state.RemainingMilliseconds is { } remaining ? Math.Max(remaining, 0) : null,
+            };
     }
 }
 

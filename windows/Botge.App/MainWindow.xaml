@@ -8,11 +8,7 @@
   <Window.SystemBackdrop>
     <MicaBackdrop />
   </Window.SystemBackdrop>
-  <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
+  <Grid x:Name="RootGrid" RowDefinitions="Auto,*" KeyboardAcceleratorPlacementMode="Hidden">
     <TitleBar x:Name="AppTitleBar" Title="Botge" />
     <Frame x:Name="LoginFrame" Grid.Row="1" Visibility="Collapsed" />
     <NavigationView

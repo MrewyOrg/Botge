@@ -7,14 +7,14 @@ namespace Botge.Pages;
 /// <summary>In-shell app preferences, Windows Hello App Lock, cache, account, and legal info.</summary>
 public sealed partial class SettingsPage : Page
 {
-    private static readonly Choice<AppearancePreference>[] ThemeChoices =
+    private static readonly ThemeChoice[] ThemeChoices =
     [
         new(AppearancePreference.System, "Use system setting"),
         new(AppearancePreference.Light, "Light"),
         new(AppearancePreference.Dark, "Dark"),
     ];
 
-    private static readonly Choice<AppLockTimeout>[] TimeoutChoices =
+    private static readonly LockTimeoutChoice[] TimeoutChoices =
     [
         new(AppLockTimeout.Immediately, "Immediately"),
         new(AppLockTimeout.OneMinute, "After 1 minute"),
@@ -49,13 +49,11 @@ public sealed partial class SettingsPage : Page
 
         var preferences = AppPreferences.Load();
         ThemePicker.ItemsSource = ThemeChoices;
-        ThemePicker.DisplayMemberPath = nameof(Choice<>.Label);
         ThemePicker.SelectedItem = Array.Find(ThemeChoices, item => item.Value == preferences.Appearance)
             ?? ThemeChoices[0];
 
         LockSwitch.IsOn = preferences.AppLock;
         LockTimeoutPicker.ItemsSource = TimeoutChoices;
-        LockTimeoutPicker.DisplayMemberPath = nameof(Choice<>.Label);
         LockTimeoutPicker.SelectedItem = Array.Find(TimeoutChoices, item => item.Value == preferences.AppLockTimeout)
             ?? TimeoutChoices[0];
         LockTimeoutPicker.IsEnabled = LockSwitch.IsOn;
@@ -66,7 +64,7 @@ public sealed partial class SettingsPage : Page
 
     private void ThemePicker_SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (!_ready || ThemePicker.SelectedItem is not Choice<AppearancePreference> choice)
+        if (!_ready || ThemePicker.SelectedItem is not ThemeChoice choice)
         {
             return;
         }
@@ -171,7 +169,7 @@ public sealed partial class SettingsPage : Page
     }
 
     private AppLockTimeout SelectedTimeout() =>
-        LockTimeoutPicker.SelectedItem is Choice<AppLockTimeout> choice
+        LockTimeoutPicker.SelectedItem is LockTimeoutChoice choice
             ? choice.Value
             : AppLockTimeout.Immediately;
 
@@ -182,6 +180,8 @@ public sealed partial class SettingsPage : Page
         StatusBar.Message = message;
         StatusBar.IsOpen = true;
     }
-
-    private sealed record Choice<T>(T Value, string Label);
 }
+
+internal sealed record ThemeChoice(AppearancePreference Value, string Label);
+
+internal sealed record LockTimeoutChoice(AppLockTimeout Value, string Label);

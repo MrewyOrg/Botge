@@ -20,7 +20,8 @@ public sealed class CatalogHistoryTests
             """);
         handler.Enqueue(200, """{"currentRevision":4}""");
         handler.Enqueue(200, """{"currentRevision":4,"revisions":[]}""");
-        var (api, _) = WatchTests.ApiTestsClient(handler);
+        using var client = WatchTests.ApiTestsClient(handler);
+        var (api, _) = client;
         var history = new CatalogHistoryModel(api, "1");
         await history.LoadAsync();
         Assert.Equal(3ul, history.History!.CurrentRevision);
@@ -45,8 +46,10 @@ public sealed class CatalogHistoryTests
     public async Task ALateDiscoveryPageDoesNotReplaceTheNewerRanking()
     {
         var gate = new DiscoveryGate();
-        var (api, _) = WatchTests.ApiTestsClient(new ScriptedHandler());
-        var emotes = new EmotesModel(api, new SevenTvDiscovery(new HttpClient(gate)), "1");
+        using var client = WatchTests.ApiTestsClient(new ScriptedHandler());
+        var (api, _) = client;
+        using var discoveryHttp = new HttpClient(gate);
+        var emotes = new EmotesModel(api, new SevenTvDiscovery(discoveryHttp), "1");
         var late = emotes.LoadDiscoveryAsync(DiscoveryMode.Top, 2);
         await Task.Delay(50);
         await emotes.LoadDiscoveryAsync(DiscoveryMode.Trending, 1);
@@ -54,7 +57,7 @@ public sealed class CatalogHistoryTests
         await late;
         Assert.Equal(DiscoveryMode.Trending, emotes.Discovery);
         Assert.Equal(1, emotes.DiscoveryPage);
-        Assert.Single(emotes.Trending);
+        _ = Assert.Single(emotes.Trending);
     }
 
     [Fact]

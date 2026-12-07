@@ -18,11 +18,8 @@ public static class GuessNotice
         var summary = string.IsNullOrWhiteSpace(state.Hint)
             ? $"{state.Phase} {state.Round}/{state.Rounds}"
             : $"{state.Phase} {state.Round}/{state.Rounds} {state.Hint}";
-        if (isPrivate || state.Rank(playerId) is not int rank)
-        {
-            return summary;
-        }
-
-        return $"{summary}  #{rank}";
+        return isPrivate || state.Rank(playerId) is not int rank
+            ? summary
+            : $"{summary}  #{rank}";
     }
 }

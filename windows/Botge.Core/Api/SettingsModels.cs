@@ -108,23 +108,16 @@ public sealed record EmotePolicy
 public sealed record GuildRole(string Id, string Name);
 
 /// <summary>A saved emote policy and the roles the picker can offer.</summary>
+/// <param name="policy">The saved policy.</param>
+/// <param name="roles">The server's roles.</param>
 [JsonConverter(typeof(EmotePolicyOptionsConverter))]
-public sealed class EmotePolicyOptions
+public sealed class EmotePolicyOptions(EmotePolicy policy, IReadOnlyList<GuildRole> roles)
 {
-    /// <summary>Creates policy options.</summary>
-    /// <param name="policy">The saved policy.</param>
-    /// <param name="roles">The server's roles.</param>
-    public EmotePolicyOptions(EmotePolicy policy, IReadOnlyList<GuildRole> roles)
-    {
-        Policy = policy;
-        Roles = roles;
-    }
-
     /// <summary>The saved policy.</summary>
-    public EmotePolicy Policy { get; }
+    public EmotePolicy Policy { get; } = policy;
 
     /// <summary>Roles the administrator can allow.</summary>
-    public IReadOnlyList<GuildRole> Roles { get; }
+    public IReadOnlyList<GuildRole> Roles { get; } = roles;
 
     /// <summary>The picker entries, including saved roles the server no longer lists.</summary>
     public IReadOnlyList<GuildRole> Choices
@@ -179,11 +172,8 @@ public sealed class BorderColor
     public static BorderColor? Parse(string hex)
     {
         var text = hex.StartsWith('#', StringComparison.Ordinal) ? hex[1..] : hex;
-        if (text.Length != 6 || text.AsSpan().ContainsAnyExcept(CharSets.HexDigits))
-        {
-            return null;
-        }
-
-        return new BorderColor(Convert.ToInt32(text, 16));
+        return text.Length != 6 || text.AsSpan().ContainsAnyExcept(CharSets.HexDigits)
+            ? null
+            : new BorderColor(Convert.ToInt32(text, 16));
     }
 }

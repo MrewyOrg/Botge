@@ -1,12 +1,14 @@
 using System.Buffers;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Botge.Api;
 
 /// <summary>Calls the Botge app API with the signed-in user's Discord token.</summary>
-public sealed class BotgeApi
+/// <param name="baseUrl">The app API base URL.</param>
+/// <param name="session">Provides and renews the bearer token.</param>
+/// <param name="http">Sends requests.</param>
+public sealed class BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
 {
     /// <summary>Most emotes one batch request may change.</summary>
     public const int MaxBatch = 12;
@@ -16,22 +18,10 @@ public sealed class BotgeApi
     private static readonly SearchValues<char> TokenChars =
         SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_");
 
-    private readonly AuthSession _session;
-    private readonly HttpClient _http;
-
-    /// <summary>Creates a client for one deployment.</summary>
-    /// <param name="baseUrl">The app API base URL.</param>
-    /// <param name="session">Provides and renews the bearer token.</param>
-    /// <param name="http">Sends requests.</param>
-    public BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
-    {
-        BaseUrl = baseUrl.AbsoluteUri.EndsWith('/', StringComparison.Ordinal) ? baseUrl : new Uri(baseUrl.AbsoluteUri + "/");
-        _session = session;
-        _http = http;
-    }
-
     /// <summary>The app API base URL.</summary>
-    public Uri BaseUrl { get; }
+    public Uri BaseUrl { get; } = baseUrl.AbsoluteUri.EndsWith('/', StringComparison.Ordinal)
+        ? baseUrl
+        : new Uri(baseUrl.AbsoluteUri + "/");
 
     /// <summary>Lists the servers the user shares with Botge.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -88,18 +78,13 @@ public sealed class BotgeApi
         string guildId,
         EmoteAction action,
         IReadOnlyList<string> emoteIds,
-        CancellationToken cancellationToken = default)
-    {
-        if (emoteIds.Count is < 1 or > MaxBatch || emoteIds.Distinct(StringComparer.Ordinal).Count() != emoteIds.Count)
-        {
-            throw new ApiException(ApiFailure.Rejected, $"Choose between 1 and {MaxBatch} different emotes.");
-        }
-
-        return PostAsync<IReadOnlyList<EmoteChange>>(
-            "emotes/batch",
-            new BatchBody(guildId, action, emoteIds),
-            cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        emoteIds.Count is < 1 or > MaxBatch || emoteIds.Distinct(StringComparer.Ordinal).Count() != emoteIds.Count
+            ? throw new ApiException(ApiFailure.Rejected, $"Choose between 1 and {MaxBatch} different emotes.")
+            : PostAsync<IReadOnlyList<EmoteChange>>(
+                "emotes/batch",
+                new BatchBody(guildId, action, emoteIds),
+                cancellationToken);
 
     /// <summary>Loads voice settings and the channels Botge can join.</summary>
     /// <param name="guildId">The Discord server ID.</param>
@@ -119,14 +104,11 @@ public sealed class BotgeApi
         CancellationToken cancellationToken = default)
     {
         var normalized = settings.Normalized();
-        if (!normalized.IsStatusValid)
-        {
-            throw new ApiException(
+        return !normalized.IsStatusValid
+            ? throw new ApiException(
                 ApiFailure.Rejected,
-                "The status can't contain control characters or exceed 128 bytes.");
-        }
-
-        return PostAsync<VoiceOptions>("settings/voice", new VoiceBody(guildId, normalized), cancellationToken);
+                "The status can't contain control characters or exceed 128 bytes.")
+            : PostAsync<VoiceOptions>("settings/voice", new VoiceBody(guildId, normalized), cancellationToken);
     }
 
     /// <summary>Loads the emote policy and the server's roles.</summary>
@@ -147,12 +129,9 @@ public sealed class BotgeApi
         CancellationToken cancellationToken = default)
     {
         var normalized = policy.Normalized();
-        if (!normalized.IsValid)
-        {
-            throw new ApiException(ApiFailure.Rejected, "Check the emote sources and roles.");
-        }
-
-        return PostAsync<EmotePolicyOptions>("settings/emotes", new EmotePolicyBody(guildId, normalized), cancellationToken);
+        return !normalized.IsValid
+            ? throw new ApiException(ApiFailure.Rejected, "Check the emote sources and roles.")
+            : PostAsync<EmotePolicyOptions>("settings/emotes", new EmotePolicyBody(guildId, normalized), cancellationToken);
     }
 
     /// <summary>Lists retained catalog revisions.</summary>
@@ -253,15 +232,10 @@ public sealed class BotgeApi
     /// <summary>The round image URL, or <see langword="null"/> when the token is not a safe path segment.</summary>
     /// <param name="token">The image token from a game state.</param>
     /// <returns>The image URL.</returns>
-    public Uri? ImageUrl(string token)
-    {
-        if (token.Length == 0 || token.AsSpan().ContainsAnyExcept(TokenChars))
-        {
-            return null;
-        }
-
-        return new Uri(BaseUrl, "game/image/" + token);
-    }
+    public Uri? ImageUrl(string token) =>
+        token.Length == 0 || token.AsSpan().ContainsAnyExcept(TokenChars)
+            ? null
+            : new Uri(BaseUrl, "game/image/" + token);
 
     private async Task<T> PostAsync<T>(string path, object body, CancellationToken cancellationToken)
     {
@@ -287,8 +261,8 @@ public sealed class BotgeApi
         try
         {
             token = failedToken is not null
-                ? (await _session.RenewAsync(failedToken, cancellationToken).ConfigureAwait(false)).AccessToken
-                : await _session.AccessTokenAsync(cancellationToken).ConfigureAwait(false);
+                ? (await session.RenewAsync(failedToken, cancellationToken).ConfigureAwait(false)).AccessToken
+                : await session.AccessTokenAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (SignedOutException)
         {
@@ -316,7 +290,7 @@ public sealed class BotgeApi
 
         try
         {
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
             var payload = await BoundedHttp.ReadBytesAsync(response.Content, BoundedHttp.DefaultMaxBytes, cancellationToken)
                 .ConfigureAwait(false);
@@ -328,12 +302,9 @@ public sealed class BotgeApi
             var failure = TryError(payload);
             if ((int)response.StatusCode == 401)
             {
-                if (failure?.Code != ExpiredCode || failedToken is not null)
-                {
-                    throw new ApiException(ApiFailure.SignedOut);
-                }
-
-                return await SendAsync(path, body, token, cancellationToken).ConfigureAwait(false);
+                return failure?.Code != ExpiredCode || failedToken is not null
+                    ? throw new ApiException(ApiFailure.SignedOut)
+                    : await SendAsync(path, body, token, cancellationToken).ConfigureAwait(false);
             }
 
             var detail = string.IsNullOrEmpty(failure?.Message) ? null : failure.Message;
@@ -357,15 +328,10 @@ public sealed class BotgeApi
         }
     }
 
-    private static BorderColor? ParseBorder(string color)
-    {
-        if (color.Length == 0)
-        {
-            return null;
-        }
-
-        return BorderColor.Parse(color) ?? throw new ApiException(ApiFailure.Malformed);
-    }
+    private static BorderColor? ParseBorder(string color) =>
+        color.Length == 0
+            ? null
+            : BorderColor.Parse(color) ?? throw new ApiException(ApiFailure.Malformed);
 
     private static ErrorBody? TryError(byte[] payload)
     {

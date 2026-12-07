@@ -13,7 +13,7 @@ internal static class AtomicFile
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
         {
-            Directory.CreateDirectory(directory);
+            _ = Directory.CreateDirectory(directory);
         }
 
         var temp = $"{path}.{Guid.NewGuid():N}.tmp";

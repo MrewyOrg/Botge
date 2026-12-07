@@ -113,7 +113,7 @@ public sealed class EmoteImageCache
             while (_totalBytes > MaxBytes && _order.Last is { } victim)
             {
                 _order.RemoveLast();
-                _entries.Remove(victim.Value.Key);
+                _ = _entries.Remove(victim.Value.Key);
                 _totalBytes -= victim.Value.Cost;
             }
         }
