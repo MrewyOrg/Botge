@@ -1,5 +1,6 @@
+using System.Buffers;
 using System.Net.Http.Headers;
-using System.Text;
+using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Botge.Api;
@@ -12,6 +13,9 @@ public sealed class BotgeApi
 
     private const string ExpiredCode = "oauth_expired";
 
+    private static readonly SearchValues<char> TokenChars =
+        SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_");
+
     private readonly AuthSession _session;
     private readonly HttpClient _http;
 
@@ -21,7 +25,7 @@ public sealed class BotgeApi
     /// <param name="http">Sends requests.</param>
     public BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
     {
-        BaseUrl = baseUrl.AbsoluteUri.EndsWith('/') ? baseUrl : new Uri(baseUrl.AbsoluteUri + "/");
+        BaseUrl = baseUrl.AbsoluteUri.EndsWith('/', StringComparison.Ordinal) ? baseUrl : new Uri(baseUrl.AbsoluteUri + "/");
         _session = session;
         _http = http;
     }
@@ -251,8 +255,7 @@ public sealed class BotgeApi
     /// <returns>The image URL.</returns>
     public Uri? ImageUrl(string token)
     {
-        if (token.Length == 0 || !token.All(static character =>
-            char.IsAsciiLetterOrDigit(character) || character is '-' or '_'))
+        if (token.Length == 0 || token.AsSpan().ContainsAnyExcept(TokenChars))
         {
             return null;
         }
@@ -291,6 +294,10 @@ public sealed class BotgeApi
         {
             throw new ApiException(ApiFailure.SignedOut);
         }
+        catch (InvalidDataException)
+        {
+            throw new ApiException(ApiFailure.Malformed);
+        }
         catch (HttpRequestException)
         {
             throw new ApiException(ApiFailure.Network);
@@ -302,16 +309,18 @@ public sealed class BotgeApi
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(BaseUrl, path))
         {
-            Content = new StringContent(JsonSerializer.Serialize(body, BotgeJson.Options), Encoding.UTF8, "application/json"),
+            Content = JsonContent.Create(body, options: BotgeJson.Options),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         try
         {
-            using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            var payload = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            if ((int)response.StatusCode is >= 200 and <= 299)
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+            var payload = await BoundedHttp.ReadBytesAsync(response.Content, BoundedHttp.DefaultMaxBytes, cancellationToken)
+                .ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
             {
                 return payload;
             }
@@ -329,6 +338,10 @@ public sealed class BotgeApi
 
             var detail = string.IsNullOrEmpty(failure?.Message) ? null : failure.Message;
             throw new ApiException((int)response.StatusCode, detail);
+        }
+        catch (InvalidDataException)
+        {
+            throw new ApiException(ApiFailure.Malformed);
         }
         catch (HttpRequestException)
         {

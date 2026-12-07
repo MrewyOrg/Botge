@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -28,7 +27,6 @@ public sealed partial class SettingsPage : Page
     private readonly Func<Task> _onSignOut;
     private readonly Action _onClearCache;
     private bool _ready;
-    private bool _dialogOpen;
     private bool _verifyingLock;
     private bool _signingOut;
 
@@ -51,22 +49,18 @@ public sealed partial class SettingsPage : Page
 
         var preferences = AppPreferences.Load();
         ThemePicker.ItemsSource = ThemeChoices;
-        ThemePicker.DisplayMemberPath = nameof(Choice<AppearancePreference>.Label);
+        ThemePicker.DisplayMemberPath = nameof(Choice<>.Label);
         ThemePicker.SelectedItem = Array.Find(ThemeChoices, item => item.Value == preferences.Appearance)
             ?? ThemeChoices[0];
 
         LockSwitch.IsOn = preferences.AppLock;
         LockTimeoutPicker.ItemsSource = TimeoutChoices;
-        LockTimeoutPicker.DisplayMemberPath = nameof(Choice<AppLockTimeout>.Label);
+        LockTimeoutPicker.DisplayMemberPath = nameof(Choice<>.Label);
         LockTimeoutPicker.SelectedItem = Array.Find(TimeoutChoices, item => item.Value == preferences.AppLockTimeout)
             ?? TimeoutChoices[0];
         LockTimeoutPicker.IsEnabled = LockSwitch.IsOn;
 
-        var rawVersion = typeof(SettingsPage).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-            ?.InformationalVersion
-            ?? "7.2.1";
-        VersionText.Text = $"Version {rawVersion.Split('+', 2)[0]}";
+        VersionText.Text = $"Version {AppHost.AppVersion}";
         _ready = true;
     }
 
@@ -118,6 +112,10 @@ public sealed partial class SettingsPage : Page
             LockTimeoutPicker.IsEnabled = next;
             AppPreferences.SaveAppLock(next, SelectedTimeout());
         }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or COMException)
+        {
+            // Window closed during Windows Hello verification.
+        }
         finally
         {
             LockSwitch.IsEnabled = true;
@@ -143,41 +141,28 @@ public sealed partial class SettingsPage : Page
 
     private async void SignOut_Click(object sender, RoutedEventArgs args)
     {
-        if (_dialogOpen || _signingOut || XamlRoot is null)
+        if (_signingOut)
         {
             return;
         }
 
-        _dialogOpen = true;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                Title = "Sign out of Discord?",
-                Content = "Your local tokens and cached server snapshots will be removed.",
-                PrimaryButtonText = "Sign out",
-                CloseButtonText = "Cancel",
-                XamlRoot = XamlRoot,
-                DefaultButton = ContentDialogButton.Close,
-            };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            {
-                return;
-            }
-        }
-        catch (COMException)
+        if (!await AppHost.ConfirmAsync(
+            XamlRoot,
+            "Sign out of Discord?",
+            "Your local tokens and cached server snapshots will be removed.",
+            "Sign out"))
         {
             return;
-        }
-        finally
-        {
-            _dialogOpen = false;
         }
 
         _signingOut = true;
         try
         {
             await _onSignOut();
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or COMException)
+        {
+            // Window closed while signing out.
         }
         finally
         {

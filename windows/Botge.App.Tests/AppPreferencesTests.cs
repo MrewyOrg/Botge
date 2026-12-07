@@ -48,11 +48,17 @@ public sealed class AppPreferencesTests
             File.WriteAllText(path, "{bad json");
             Assert.Equal(new UserPreferences(false, AppLockTimeout.Immediately, AppearancePreference.System, null), AppPreferences.Load(path));
 
+            AppPreferences.Save(new UserPreferences(false, AppLockTimeout.OneHour, AppearancePreference.Light, "   "), path);
+            var trimmed = AppPreferences.Load(path);
+            Assert.Null(trimmed.SelectedGuildId);
+            Assert.Equal(AppLockTimeout.OneHour, trimmed.AppLockTimeout);
+
             Assert.False(string.IsNullOrWhiteSpace(AppPreferences.DefaultPath));
             _ = AppPreferences.IsAppLockEnabled;
             _ = AppPreferences.AppLockTimeout;
             _ = AppPreferences.Appearance;
             _ = AppPreferences.SelectedGuildId;
+            _ = AppPreferences.Load();
         }
         finally
         {

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.Json;
 
 namespace Botge.Configuration;
@@ -5,6 +6,9 @@ namespace Botge.Configuration;
 /// <summary>Keeps the last loaded guild and catalog snapshots on disk for instant startup.</summary>
 public sealed class SnapshotCache
 {
+    private static readonly SearchValues<char> KeyChars =
+        SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-");
+
     private readonly string _directory;
 
     /// <summary>Default snapshot cache folder under local application data.</summary>
@@ -54,19 +58,13 @@ public sealed class SnapshotCache
         }
 
         var json = JsonSerializer.Serialize(value, BotgeJson.Options);
-        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            Directory.CreateDirectory(_directory);
-            File.WriteAllText(temp, json);
-            File.Move(temp, path, overwrite: true);
+            AtomicFile.WriteAllText(path, json);
         }
         catch (Exception exception) when (IsIoOrUnauthorized(exception))
         {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
+            // Ignore cache write errors.
         }
     }
 
@@ -90,7 +88,7 @@ public sealed class SnapshotCache
         exception is IOException or UnauthorizedAccessException;
 
     private string? FilePath(string key) =>
-        key.Length > 0 && key.All(static character => char.IsAsciiLetterOrDigit(character) || character == '-')
+        key.Length > 0 && !key.AsSpan().ContainsAnyExcept(KeyChars)
             ? Path.Join(_directory, $"{key}.json")
             : null;
 }

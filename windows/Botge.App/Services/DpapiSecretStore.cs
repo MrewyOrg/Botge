@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Windows.Security.Cryptography;
 using Windows.Security.Cryptography.DataProtection;
 
@@ -7,7 +9,13 @@ namespace Botge.Services;
 /// <summary>Stores encrypted Discord tokens under <c>%LOCALAPPDATA%\Botge\secrets</c> using Windows DPAPI.</summary>
 public sealed class DpapiSecretStore : ISecretStore
 {
-    private const string Descriptor = "LOCAL=user";
+    private const string LegacyDescriptor = "LOCAL=user";
+
+    private static readonly byte[] Entropy = "Botge.Windows.Dpapi.v1"u8.ToArray();
+
+    private static readonly SearchValues<char> KeyChars =
+        SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_.");
+
     private readonly string _directory;
 
     /// <summary>Creates a secret store backed by <paramref name="directory"/>.</summary>
@@ -39,16 +47,16 @@ public sealed class DpapiSecretStore : ISecretStore
                 return null;
             }
 
-            return Task.Run(async () =>
+            try
             {
-                var provider = new DataProtectionProvider();
-                var buffer = await provider.UnprotectAsync(
-                    CryptographicBuffer.CreateFromByteArray(protectedBytes));
-                CryptographicBuffer.CopyToByteArray(buffer, out var clearBytes);
-                return clearBytes;
-            }).GetAwaiter().GetResult();
+                return ProtectedData.Unprotect(protectedBytes, Entropy, DataProtectionScope.CurrentUser);
+            }
+            catch (CryptographicException)
+            {
+                return ReadLegacy(protectedBytes);
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or COMException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException or COMException)
         {
             return null;
         }
@@ -58,29 +66,8 @@ public sealed class DpapiSecretStore : ISecretStore
     public void Write(string key, byte[] value)
     {
         var path = FilePath(key) ?? throw new ArgumentException("Secret key is invalid.", nameof(key));
-        var protectedBytes = Task.Run(async () =>
-        {
-            var provider = new DataProtectionProvider(Descriptor);
-            var buffer = await provider.ProtectAsync(
-                CryptographicBuffer.CreateFromByteArray(value));
-            CryptographicBuffer.CopyToByteArray(buffer, out var cipherBytes);
-            return cipherBytes;
-        }).GetAwaiter().GetResult();
-
-        Directory.CreateDirectory(_directory);
-        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllBytes(temp, protectedBytes);
-            File.Move(temp, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
-        }
+        var protectedBytes = ProtectedData.Protect(value, Entropy, DataProtectionScope.CurrentUser);
+        AtomicFile.WriteAllBytes(path, protectedBytes);
     }
 
     /// <inheritdoc />
@@ -104,11 +91,21 @@ public sealed class DpapiSecretStore : ISecretStore
         }
     }
 
+    private static byte[] ReadLegacy(byte[] protectedBytes) =>
+        Task.Run(async () =>
+        {
+            var provider = new DataProtectionProvider(LegacyDescriptor);
+            var buffer = await provider.UnprotectAsync(
+                CryptographicBuffer.CreateFromByteArray(protectedBytes));
+            CryptographicBuffer.CopyToByteArray(buffer, out var clearBytes);
+            return clearBytes;
+        }).GetAwaiter().GetResult();
+
     private string? FilePath(string key)
     {
         if (key.Length == 0
             || key.Contains("..", StringComparison.Ordinal)
-            || !key.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))
+            || key.AsSpan().ContainsAnyExcept(KeyChars))
         {
             return null;
         }

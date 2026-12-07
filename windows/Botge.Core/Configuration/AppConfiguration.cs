@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Globalization;
+using System.Net;
 
 namespace Botge.Configuration;
 
@@ -53,6 +55,19 @@ public sealed class ConfigurationException : Exception
 /// <summary>The one Botge deployment this build talks to.</summary>
 public sealed record AppConfiguration
 {
+    private static readonly SearchValues<char> AsciiDigits = SearchValues.Create("0123456789");
+
+    private static readonly IPNetwork[] LocalNetworks =
+    [
+        IPNetwork.Parse("10.0.0.0/8"),
+        IPNetwork.Parse("127.0.0.0/8"),
+        IPNetwork.Parse("169.254.0.0/16"),
+        IPNetwork.Parse("172.16.0.0/12"),
+        IPNetwork.Parse("192.168.0.0/16"),
+        IPNetwork.Parse("fc00::/7"),
+        IPNetwork.Parse("fe80::/10"),
+    ];
+
     /// <summary>Creates a validated configuration.</summary>
     /// <param name="apiBaseUrl">The app API base URL, such as <c>https://botge.example.com/botge-api/app/v1</c>.</param>
     /// <param name="discordApplicationId">The Discord application ID.</param>
@@ -98,7 +113,7 @@ public sealed record AppConfiguration
             throw new ConfigurationException(ConfigurationFailure.InvalidApiBaseUrl);
         }
 
-        if (!url.AbsoluteUri.EndsWith('/'))
+        if (!url.AbsoluteUri.EndsWith('/', StringComparison.Ordinal))
         {
             url = new Uri(url.AbsoluteUri + "/");
         }
@@ -134,7 +149,7 @@ public sealed record AppConfiguration
     /// <param name="text">The candidate ID.</param>
     /// <returns><see langword="true"/> when it is a snowflake.</returns>
     public static bool IsSnowflake(string text) =>
-        text.Length is >= 17 and <= 20 && text.All(static character => char.IsAsciiDigit(character));
+        text.Length is >= 17 and <= 20 && !text.AsSpan().ContainsAnyExcept(AsciiDigits);
 
     private static bool IsAcceptedUrl(Uri url, bool allowsLocalHttp)
     {
@@ -153,26 +168,19 @@ public sealed record AppConfiguration
 
     private static bool IsLocalHost(string host)
     {
-        if (host is "localhost" or "127.0.0.1" or "::1" or "[::1]" || host.EndsWith(".local", StringComparison.Ordinal))
+        if (host == "localhost" || host.EndsWith(".local", StringComparison.Ordinal))
         {
             return true;
         }
 
-        var parts = host.Split('.');
-        if (parts.Length != 4
-            || !byte.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var first)
-            || !byte.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var second)
-            || !byte.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out _)
-            || !byte.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out _))
+        var addressText = host.Length >= 2 && host[0] == '[' && host[^1] == ']'
+            ? host[1..^1]
+            : host;
+        if (!IPAddress.TryParse(addressText, out var ip))
         {
             return false;
         }
 
-        if (first is 10 or 127 || host.StartsWith("169.254.", StringComparison.Ordinal) || first == 192 && second == 168)
-        {
-            return true;
-        }
-
-        return first == 172 && second is >= 16 and <= 31;
+        return IPAddress.IsLoopback(ip) || LocalNetworks.Any(network => network.Contains(ip));
     }
 }

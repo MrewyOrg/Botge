@@ -43,7 +43,7 @@ An operator builds the app; see the [Windows setup guide](/Botge/development/win
 Microsoft Store listing. Copy `windows/botge.local.example.json` to `windows/botge.local.json`, set
 the server URL and Discord application ID, and run `botge-dev windows publish --sign` to build and
 self-sign `Botge-win-x64.msix` and `Botge-win-arm64.msix` (which bundle the Windows App SDK
-self-contained and require the .NET 10 Desktop Runtime). Trust `windows/signing/Botge.cer` once in
+self-contained and require the .NET 11 Desktop Runtime). Trust `windows/signing/Botge.cer` once in
 **Local Machine -> Trusted People** before installing the `.msix`. Packaged MSIX builds with
 `redirectPort` set to `null` use `discord-<APP_ID>:/authorize/callback` on the same Discord
 application the phone apps use (with **Public Client** enabled); pinned `redirectPort` values and

@@ -1,5 +1,5 @@
 using System.Net.Http.Headers;
-using System.Text;
+using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Botge.Discovery;
@@ -53,19 +53,25 @@ public sealed class SevenTvDiscovery
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
         {
-            Content = new StringContent(RequestBody(mode, page, filter), Encoding.UTF8, "application/json"),
+            Content = JsonContent.Create(BuildRequest(mode, page, filter), options: BotgeJson.Options),
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         try
         {
-            using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if ((int)response.StatusCode is < 200 or > 299)
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
             {
                 throw new ApiException(ApiFailure.Unavailable, "7TV is unavailable. Try again shortly.");
             }
 
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var body = await BoundedHttp.ReadStringAsync(response.Content, BoundedHttp.DefaultMaxBytes, cancellationToken)
+                .ConfigureAwait(false);
             return Parse(body);
+        }
+        catch (InvalidDataException)
+        {
+            throw new ApiException(ApiFailure.Malformed);
         }
         catch (HttpRequestException)
         {
@@ -86,37 +92,20 @@ public sealed class SevenTvDiscovery
     /// <param name="page">The one-based page number.</param>
     /// <param name="filter">The search and filter settings.</param>
     /// <returns>The JSON body.</returns>
-    public static string RequestBody(DiscoveryMode mode, int page, EmoteFilter filter)
+    public static string RequestBody(DiscoveryMode mode, int page, EmoteFilter filter) =>
+        JsonSerializer.Serialize(BuildRequest(mode, page, filter), BotgeJson.Options);
+
+    private static GraphQlRequest BuildRequest(DiscoveryMode mode, int page, EmoteFilter filter)
     {
-        var filters = new Dictionary<string, object?> { ["nsfw"] = false };
-        if (filter.Motion != MotionFilter.Any)
-        {
-            filters["animated"] = filter.Motion == MotionFilter.Animated;
-        }
-
-        if (filter.Overlay != OverlayFilter.Any)
-        {
-            filters["defaultZeroWidth"] = filter.Overlay == OverlayFilter.Overlaying;
-        }
-
-        var variables = new Dictionary<string, object?>
-        {
-            ["query"] = filter.Query.Trim(),
-            ["page"] = page,
-            ["perPage"] = PageSize,
-            ["sort"] = new Dictionary<string, string>
-            {
-                ["sortBy"] = mode == DiscoveryMode.Top ? "TOP_ALL_TIME" : "TRENDING_WEEKLY",
-                ["order"] = "DESCENDING",
-            },
-            ["filters"] = filters,
-        };
-        if (filter.TagTerms.Count > 0)
-        {
-            variables["tags"] = new Dictionary<string, object> { ["match"] = "ALL", ["tags"] = filter.TagTerms };
-        }
-
-        return JsonSerializer.Serialize(new Dictionary<string, object?> { ["query"] = QueryText, ["variables"] = variables });
+        var filters = new GraphQlFilters(
+            Nsfw: false,
+            Animated: filter.Motion == MotionFilter.Any ? null : filter.Motion == MotionFilter.Animated,
+            DefaultZeroWidth: filter.Overlay == OverlayFilter.Any ? null : filter.Overlay == OverlayFilter.Overlaying);
+        var sort = new GraphQlSort(mode == DiscoveryMode.Top ? "TOP_ALL_TIME" : "TRENDING_WEEKLY", "DESCENDING");
+        var tags = filter.TagTerms.Count > 0 ? new GraphQlTags("ALL", filter.TagTerms) : null;
+        return new GraphQlRequest(
+            QueryText,
+            new GraphQlVariables(filter.Query.Trim(), page, PageSize, sort, filters, tags));
     }
 
     /// <summary>Decodes a GraphQL page and drops unsafe items.</summary>
@@ -216,7 +205,7 @@ public sealed class SevenTvDiscovery
                     : null)
                 .OfType<string>()
                 .ToHashSet(StringComparer.Ordinal)
-            : new HashSet<string>(StringComparer.Ordinal);
+            : [with(StringComparer.Ordinal)];
 
         var tile = ImagePath(urls, id, ["2x", "1x", "3x", "4x"]);
         if (tile is null)
@@ -255,7 +244,7 @@ public sealed class SevenTvDiscovery
 
     private static List<string> ReadTags(JsonElement item)
     {
-        var tags = new List<string>();
+        List<string> tags = [];
         if (!item.TryGetProperty("tags", out var tagElement) || tagElement.ValueKind != JsonValueKind.Array)
         {
             return tags;
@@ -298,4 +287,20 @@ public sealed class SevenTvDiscovery
 
         return null;
     }
+
+    private sealed record GraphQlRequest(string Query, GraphQlVariables Variables);
+
+    private sealed record GraphQlVariables(
+        string Query,
+        int Page,
+        int PerPage,
+        GraphQlSort Sort,
+        GraphQlFilters Filters,
+        GraphQlTags? Tags);
+
+    private sealed record GraphQlSort(string SortBy, string Order);
+
+    private sealed record GraphQlFilters(bool Nsfw, bool? Animated, bool? DefaultZeroWidth);
+
+    private sealed record GraphQlTags(string Match, IReadOnlyList<string> Tags);
 }

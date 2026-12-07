@@ -332,12 +332,12 @@ def test_windows_checks_pinned_dotnet_sdk(
     assert diagnose_windows(tmp_path, lambda _: Result(0, '')) is False
     assert 'non-empty string' in capsys.readouterr().out
 
-    global_json.write_text('{"sdk": {"version": "10.0.404"}}', encoding='utf-8')
-    assert diagnose_windows(tmp_path, lambda _: Result(0, '10.0.400')) is False
-    assert 'FAIL .NET SDK 10.0.404' in capsys.readouterr().out
+    global_json.write_text('{"sdk": {"version": "11.0.100"}}', encoding='utf-8')
+    assert diagnose_windows(tmp_path, lambda _: Result(0, '11.0.000')) is False
+    assert 'FAIL .NET SDK 11.0.100' in capsys.readouterr().out
 
-    assert diagnose_windows(tmp_path, lambda _: Result(0, '10.0.404\n')) is True
-    assert 'PASS .NET SDK 10.0.404' in capsys.readouterr().out
+    assert diagnose_windows(tmp_path, lambda _: Result(0, '11.0.100\n')) is True
+    assert 'PASS .NET SDK 11.0.100' in capsys.readouterr().out
 
 
 def test_doctor_command_wires_flags(tmp_path: Path) -> None:

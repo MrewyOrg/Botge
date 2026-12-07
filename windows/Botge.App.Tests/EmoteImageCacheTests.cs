@@ -11,10 +11,10 @@ public sealed class EmoteImageCacheTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new EmoteImageCache(-8));
 
         var cache = new EmoteImageCache(10);
-        IReadOnlyList<EmoteFrame> f4 = [new EmoteFrame(new byte[4], 1, 1, 0)];
-        IReadOnlyList<EmoteFrame> f5 = [new EmoteFrame(new byte[5], 1, 1, 0), new EmoteFrame(new byte[2], 1, 1, 100)];
-        IReadOnlyList<EmoteFrame> f6 = [new EmoteFrame(new byte[6], 1, 1, 0)];
-        IReadOnlyList<EmoteFrame> oversized = [new EmoteFrame(new byte[11], 1, 1, 0)];
+        EmoteFrame[] f4 = [new EmoteFrame(new byte[4], 1, 1, 0)];
+        EmoteFrame[] f5 = [new EmoteFrame(new byte[5], 1, 1, 0), new EmoteFrame(new byte[2], 1, 1, 100)];
+        EmoteFrame[] f6 = [new EmoteFrame(new byte[6], 1, 1, 0)];
+        EmoteFrame[] oversized = [new EmoteFrame(new byte[11], 1, 1, 0)];
 
         Assert.Equal(7, EmoteImageCache.CostOf(f5));
         Assert.False(cache.TryGet("missing", out _));

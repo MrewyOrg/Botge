@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace Botge.Auth;
@@ -155,7 +157,7 @@ public sealed class DiscordOAuth
         }
 
         var items = ParseQuery(callback.Query);
-        if (!items.TryGetValue("state", out var state) || state != expectedState)
+        if (!items.TryGetValue("state", out var state) || !FixedTimeEquals(state, expectedState))
         {
             throw new LoginException(LoginFailure.StateMismatch);
         }
@@ -285,6 +287,9 @@ public sealed class DiscordOAuth
     public static string Form(IReadOnlyList<(string Name, string Value)> fields) =>
         string.Join('&', fields.Select(static field => $"{Escape(field.Name)}={Escape(field.Value)}"));
 
+    internal static bool FixedTimeEquals(string left, string right) =>
+        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(left), Encoding.UTF8.GetBytes(right));
+
     private bool SameRedirect(Uri callback) =>
         callback.Scheme == RedirectUri.Scheme
         && callback.Host == RedirectUri.Host
@@ -293,8 +298,8 @@ public sealed class DiscordOAuth
 
     private static Dictionary<string, string> ParseQuery(string query)
     {
-        var items = new Dictionary<string, string>(StringComparer.Ordinal);
-        var text = query.StartsWith('?') ? query[1..] : query;
+        Dictionary<string, string> items = [with(StringComparer.Ordinal)];
+        var text = query.StartsWith('?', StringComparison.Ordinal) ? query[1..] : query;
         if (text.Length == 0)
         {
             return items;

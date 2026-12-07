@@ -14,6 +14,9 @@ public interface IBrowser
 /// <summary>Accepts one Discord redirect on <c>127.0.0.1</c>.</summary>
 public sealed class LoopbackListener : IAsyncDisposable
 {
+    private static readonly byte[] ConfirmationPage =
+        "<!doctype html><title>Botge</title><p>Signed in to Botge. You can close this window.</p>"u8.ToArray();
+
     private readonly HttpListener _listener = new();
 
     private LoopbackListener(Uri redirectUri)
@@ -45,7 +48,13 @@ public sealed class LoopbackListener : IAsyncDisposable
     {
         while (true)
         {
-            var context = await _listener.GetContextAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+            var contextTask = _listener.GetContextAsync();
+            _ = contextTask.ContinueWith(
+                static task => _ = task.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            var context = await contextTask.WaitAsync(cancellationToken).ConfigureAwait(false);
             var url = context.Request.Url;
             var matchesCallback = context.Request.IsLocal
                 && url is not null
@@ -55,12 +64,11 @@ public sealed class LoopbackListener : IAsyncDisposable
             {
                 if (accepted)
                 {
-                    var page = "<!doctype html><title>Botge</title><p>Signed in to Botge. You can close this window.</p>"u8.ToArray();
                     context.Response.StatusCode = 200;
                     context.Response.Headers.Add("Cache-Control", "no-store");
                     context.Response.ContentType = "text/html; charset=utf-8";
-                    context.Response.ContentLength64 = page.Length;
-                    await context.Response.OutputStream.WriteAsync(page, cancellationToken).ConfigureAwait(false);
+                    context.Response.ContentLength64 = ConfirmationPage.Length;
+                    await context.Response.OutputStream.WriteAsync(ConfirmationPage, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
@@ -99,7 +107,7 @@ public sealed class LoopbackListener : IAsyncDisposable
         {
             try
             {
-                if (Uri.UnescapeDataString(rawState) == expectedState)
+                if (DiscordOAuth.FixedTimeEquals(Uri.UnescapeDataString(rawState), expectedState))
                 {
                     return true;
                 }
@@ -126,8 +134,8 @@ public sealed class LoopbackListener : IAsyncDisposable
 /// <summary>Coordinates a single in-flight custom-scheme OAuth callback from protocol activation.</summary>
 public sealed class ProtocolCallbackBroker
 {
-    private readonly object _gate = new();
-    private (string State, TaskCompletionSource<Uri> Completion)? _pending;
+    private readonly Lock _gate = new();
+    private PendingWait? _pending;
 
     /// <summary>Waits for a protocol callback carrying <paramref name="expectedState"/>.</summary>
     /// <param name="expectedState">The state sent to Discord.</param>
@@ -136,28 +144,58 @@ public sealed class ProtocolCallbackBroker
     public Task<Uri> WaitAsync(string expectedState, CancellationToken cancellationToken = default)
     {
         var completion = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource<Uri>? replaced;
+        var pending = new PendingWait(expectedState, completion);
+        PendingWait? replaced;
         lock (_gate)
         {
-            replaced = _pending?.Completion;
-            _pending = (expectedState, completion);
+            replaced = _pending;
+            _pending = pending;
         }
 
-        replaced?.TrySetCanceled(CancellationToken.None);
+        if (replaced is not null)
+        {
+            DisposeRegistration(replaced.Registration);
+            replaced.Completion.TrySetCanceled(CancellationToken.None);
+        }
+
         if (cancellationToken.CanBeCanceled)
         {
-            _ = cancellationToken.Register(() =>
+            var registration = cancellationToken.Register(static state =>
             {
-                lock (_gate)
+                var (broker, target, token) = ((ProtocolCallbackBroker, PendingWait, CancellationToken))state!;
+                var removed = false;
+                lock (broker._gate)
                 {
-                    if (_pending is { Completion: var current } && ReferenceEquals(current, completion))
+                    if (ReferenceEquals(broker._pending, target))
                     {
-                        _pending = null;
+                        broker._pending = null;
+                        removed = true;
                     }
                 }
 
-                _ = completion.TrySetCanceled(cancellationToken);
-            });
+                if (removed)
+                {
+                    _ = target.Completion.TrySetCanceled(token);
+                }
+            }, (this, pending, cancellationToken));
+
+            var cancelImmediately = false;
+            lock (_gate)
+            {
+                if (ReferenceEquals(_pending, pending))
+                {
+                    pending.Registration = registration;
+                }
+                else
+                {
+                    cancelImmediately = true;
+                }
+            }
+
+            if (cancelImmediately)
+            {
+                DisposeRegistration(registration);
+            }
         }
 
         return completion.Task;
@@ -168,14 +206,14 @@ public sealed class ProtocolCallbackBroker
     /// <returns><see langword="true"/> when the callback matched the active waiter; otherwise <see langword="false"/>.</returns>
     public bool TryDeliver(Uri callback)
     {
-        TaskCompletionSource<Uri> target;
+        PendingWait target;
         lock (_gate)
         {
-            if (_pending is { State: var expectedState, Completion: var completion }
+            if (_pending is { State: var expectedState } current
                 && LoopbackListener.HasState(callback, expectedState))
             {
                 _pending = null;
-                target = completion;
+                target = current;
             }
             else
             {
@@ -183,7 +221,18 @@ public sealed class ProtocolCallbackBroker
             }
         }
 
-        return target.TrySetResult(callback);
+        DisposeRegistration(target.Registration);
+        return target.Completion.TrySetResult(callback);
+    }
+
+    private static void DisposeRegistration(CancellationTokenRegistration registration) =>
+        registration.Dispose();
+
+    private sealed class PendingWait(string state, TaskCompletionSource<Uri> completion)
+    {
+        public string State { get; } = state;
+        public TaskCompletionSource<Uri> Completion { get; } = completion;
+        public CancellationTokenRegistration Registration { get; set; }
     }
 }
 

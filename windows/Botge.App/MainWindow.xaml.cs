@@ -12,6 +12,8 @@ namespace Botge;
 /// <summary>The main window: custom title bar, auth gate, server switcher, navigation, and App Lock.</summary>
 public sealed partial class MainWindow : Window, IDisposable
 {
+    private const VirtualKey OemComma = (VirtualKey)0xBC;
+
     private readonly AppRuntime _runtime;
     private readonly ShellModel _shell;
     private EmotesPage? _emotes;
@@ -26,7 +28,6 @@ public sealed partial class MainWindow : Window, IDisposable
     private bool _locked;
     private bool _showingSettings;
     private bool _updatingGuilds;
-    private bool _dialogOpen;
     private bool _disposed;
 
     /// <summary>Creates the shell window.</summary>
@@ -54,7 +55,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
         var settingsAccelerator = new KeyboardAccelerator
         {
-            Key = (VirtualKey)0xBC,
+            Key = OemComma,
             Modifiers = VirtualKeyModifiers.Control,
         };
         settingsAccelerator.Invoked += (_, args) =>
@@ -77,7 +78,7 @@ public sealed partial class MainWindow : Window, IDisposable
         if (_runtime.Session.IsSignedIn)
         {
             ShowSignedInShell();
-            _ = EnterSignedInAsync();
+            AppHost.Observe(EnterSignedInAsync());
         }
         else
         {
@@ -136,7 +137,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _login = null;
         LoginFrame.Content = null;
         ShowSignedInShell();
-        _ = EnterSignedInAsync();
+        AppHost.Observe(EnterSignedInAsync());
     }
 
     private async Task EnterSignedInAsync()
@@ -194,41 +195,49 @@ public sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        if (_server?.HasUnsavedChanges == true)
+        try
         {
-            var discard = await ConfirmAsync(
-                "Discard unsaved server settings?",
-                "Switching servers drops the changes you have not saved yet.",
-                "Discard",
-                "Keep editing");
-            if (!discard)
+            if (_server?.HasUnsavedChanges == true)
             {
-                if (args.RemovedItems.FirstOrDefault() is GuildOption previous)
+                var discard = await AppHost.ConfirmAsync(
+                    RootGrid.XamlRoot,
+                    "Discard unsaved server settings?",
+                    "Switching servers drops the changes you have not saved yet.",
+                    "Discard",
+                    "Keep editing");
+                if (!discard)
                 {
-                    _updatingGuilds = true;
-                    try
+                    if (args.RemovedItems.FirstOrDefault() is GuildOption previous)
                     {
-                        GuildPicker.SelectedItem = previous;
+                        _updatingGuilds = true;
+                        try
+                        {
+                            GuildPicker.SelectedItem = previous;
+                        }
+                        finally
+                        {
+                            _updatingGuilds = false;
+                        }
                     }
-                    finally
-                    {
-                        _updatingGuilds = false;
-                    }
+
+                    return;
                 }
 
-                return;
+                _server.DiscardDrafts();
             }
 
-            _server.DiscardDrafts();
-        }
+            if (SectionFrame.Content is HistoryPage)
+            {
+                ShowServer();
+            }
 
-        if (SectionFrame.Content is HistoryPage)
+            _shell.SelectGuild(next.Guild.Id);
+            AppPreferences.SaveSelectedGuild(next.Guild.Id);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or COMException)
         {
-            ShowServer();
+            // Window closed while confirming server switch.
         }
-
-        _shell.SelectGuild(next.Guild.Id);
-        AppPreferences.SaveSelectedGuild(next.Guild.Id);
     }
 
     private void Window_Closed(object sender, WindowEventArgs args) => Dispose();
@@ -289,18 +298,25 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private async void Unlock_Click(object sender, RoutedEventArgs args)
     {
-        var result = await VerifyWithHelloAsync("Unlock Botge", "Windows Hello did not unlock Botge.");
-        if (result.Verified)
+        try
         {
-            _locked = false;
-            Navigation.IsEnabled = true;
-            LoginFrame.IsEnabled = true;
-            LockCover.Visibility = Visibility.Collapsed;
-            LockNotice.Text = "";
-            return;
-        }
+            var result = await VerifyWithHelloAsync("Unlock Botge", "Windows Hello did not unlock Botge.");
+            if (result.Verified)
+            {
+                _locked = false;
+                Navigation.IsEnabled = true;
+                LoginFrame.IsEnabled = true;
+                LockCover.Visibility = Visibility.Collapsed;
+                LockNotice.Text = "";
+                return;
+            }
 
-        LockNotice.Text = result.Message ?? "Windows Hello did not unlock Botge.";
+            LockNotice.Text = result.Message ?? "Windows Hello did not unlock Botge.";
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or COMException)
+        {
+            // Window closed during Windows Hello verification.
+        }
     }
 
     private void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -474,37 +490,6 @@ public sealed partial class MainWindow : Window, IDisposable
             AutomationProperties.SetAcceleratorKey(item, key);
         }
     }
-
-    private async Task<bool> ConfirmAsync(string title, string message, string confirm, string cancel)
-    {
-        if (_dialogOpen || RootGrid.XamlRoot is null)
-        {
-            return false;
-        }
-
-        _dialogOpen = true;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                Title = title,
-                Content = message,
-                PrimaryButtonText = confirm,
-                CloseButtonText = cancel,
-                XamlRoot = RootGrid.XamlRoot,
-                DefaultButton = ContentDialogButton.Close,
-            };
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
-        }
-        catch (COMException)
-        {
-            return false;
-        }
-        finally
-        {
-            _dialogOpen = false;
-        }
-    }
-
-    private sealed record GuildOption(SharedGuild Guild, string Name, ImageSource? IconImage);
 }
+
+internal sealed record GuildOption(SharedGuild Guild, string Name, ImageSource? IconImage);

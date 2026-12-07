@@ -1,14 +1,19 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.WebSockets;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.UI.ViewManagement;
 
 namespace Botge.Services;
 
@@ -16,6 +21,10 @@ namespace Botge.Services;
 public static class AppHost
 {
     private static WeakReference<Window>? s_window;
+    private static bool s_dialogOpen;
+
+    /// <summary>The cleaned application version string.</summary>
+    internal static string AppVersion { get; } = ReadAppVersion();
 
     /// <summary>Whether this process is running with MSIX package identity.</summary>
     internal static bool IsPackaged { get; } = DetectPackaged();
@@ -105,6 +114,69 @@ public static class AppHost
         Clipboard.SetContent(package);
     }
 
+    internal static async Task<bool> ConfirmAsync(
+        XamlRoot? xamlRoot,
+        string title,
+        string? content,
+        string primaryButtonText,
+        string closeButtonText = "Cancel")
+    {
+        if (s_dialogOpen || xamlRoot is null)
+        {
+            return false;
+        }
+
+        s_dialogOpen = true;
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = content,
+                PrimaryButtonText = primaryButtonText,
+                CloseButtonText = closeButtonText,
+                XamlRoot = xamlRoot,
+                DefaultButton = ContentDialogButton.Close,
+            };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        catch (COMException)
+        {
+            return false;
+        }
+        finally
+        {
+            s_dialogOpen = false;
+        }
+    }
+
+    internal static async void Observe(Task task, [CallerMemberName] string? caller = null)
+    {
+        try
+        {
+            await task;
+        }
+        catch (Exception exception) when (exception is OperationCanceledException
+            or ObjectDisposedException
+            or ApiException
+            or HttpRequestException
+            or IOException
+            or WebSocketException
+            or COMException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Ignored background exception in {caller}: {exception.GetType().Name}");
+        }
+    }
+
+    private static string ReadAppVersion()
+    {
+        var rawVersion = typeof(AppHost).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion
+            ?? "7.2.1";
+        return rawVersion.Split('+', 2)[0];
+    }
+
     internal static void WriteFrame(Image image, EmoteFrame frame)
     {
         if (frame.Width <= 0 || frame.Height <= 0 || frame.Bgra.IsEmpty)
@@ -155,12 +227,7 @@ public sealed class AppRuntime : IDisposable
         {
             Timeout = TimeSpan.FromSeconds(30),
         };
-        var rawVersion = typeof(AppHost).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-            ?.InformationalVersion
-            ?? "7.2.1";
-        var cleanVersion = rawVersion.Split('+', 2)[0];
-        Http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Botge-Windows", cleanVersion));
+        Http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Botge-Windows", AppHost.AppVersion));
 
         var oauth = new DiscordOAuth(configuration.DiscordApplicationId, new Uri("http://127.0.0.1/callback"));
         Session = new AuthSession(oauth, Http, new DpapiSecretStore());
@@ -168,6 +235,7 @@ public sealed class AppRuntime : IDisposable
         Discovery = new SevenTvDiscovery(Http);
         Browser = new SystemBrowser();
         ImageCache = new EmoteImageCache();
+        FrameLoader = new EmoteFrameLoader(Http, ImageCache);
         Snapshots = new SnapshotCache();
     }
 
@@ -192,14 +260,138 @@ public sealed class AppRuntime : IDisposable
     /// <summary>Bounded decoded emote frame cache.</summary>
     public EmoteImageCache ImageCache { get; }
 
+    /// <summary>Shared emote image downloader, decoder, and cache loader.</summary>
+    public EmoteFrameLoader FrameLoader { get; }
+
     /// <summary>On-disk guild and catalog snapshot cache.</summary>
     public SnapshotCache Snapshots { get; }
 
     /// <summary>Disposes owned HTTP and auth resources.</summary>
     public void Dispose()
     {
+        FrameLoader.Dispose();
         Session.Dispose();
         Http.Dispose();
         _handler.Dispose();
     }
+}
+
+internal sealed class EmoteAnimator(UISettings uiSettings)
+{
+    private readonly Dictionary<Image, AnimatedTarget> _targets = [];
+    private readonly List<Image> _stale = [];
+    private bool _active = true;
+    private bool _loaded = true;
+    private bool _hooked;
+
+    public void SetLoaded(bool loaded)
+    {
+        _loaded = loaded;
+        SyncLoop();
+    }
+
+    public void SetActive(bool active)
+    {
+        _active = active;
+        SyncLoop();
+    }
+
+    public void Start(Image image, IReadOnlyList<EmoteFrame> frames)
+    {
+        if (frames.Count < 2)
+        {
+            Stop(image);
+            return;
+        }
+
+        var clock = new EmoteFrameClock();
+        clock.Reset(Stopwatch.GetTimestamp(), frames[0].DurationMilliseconds, Stopwatch.Frequency);
+        _targets[image] = new AnimatedTarget(frames, clock);
+        SyncLoop();
+    }
+
+    public void Stop(Image image)
+    {
+        _ = _targets.Remove(image);
+        if (_targets.Count == 0)
+        {
+            Unhook();
+        }
+    }
+
+    public void Clear()
+    {
+        _targets.Clear();
+        _stale.Clear();
+        Unhook();
+    }
+
+    private void SyncLoop()
+    {
+        if (_active && _loaded && uiSettings.AnimationsEnabled && _targets.Count > 0)
+        {
+            if (!_hooked)
+            {
+                var now = Stopwatch.GetTimestamp();
+                foreach (var target in _targets.Values)
+                {
+                    target.Clock.Reschedule(now, target.Frames, Stopwatch.Frequency);
+                }
+
+                CompositionTarget.Rendering += OnRendering;
+                _hooked = true;
+            }
+        }
+        else
+        {
+            Unhook();
+        }
+    }
+
+    private void Unhook()
+    {
+        if (_hooked)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            _hooked = false;
+        }
+    }
+
+    private void OnRendering(object? sender, object args)
+    {
+        if (!_active || !_loaded || !uiSettings.AnimationsEnabled || _targets.Count == 0)
+        {
+            Unhook();
+            return;
+        }
+
+        var now = Stopwatch.GetTimestamp();
+        _stale.Clear();
+        foreach (var (image, target) in _targets)
+        {
+            if (!image.IsLoaded)
+            {
+                _stale.Add(image);
+                continue;
+            }
+
+            if (target.Clock.Advance(now, target.Frames, Stopwatch.Frequency))
+            {
+                AppHost.WriteFrame(image, target.Frames[target.Clock.Index]);
+            }
+        }
+
+        foreach (var stale in _stale)
+        {
+            _ = _targets.Remove(stale);
+        }
+
+        _stale.Clear();
+        if (_targets.Count == 0)
+        {
+            Unhook();
+        }
+    }
+
+    private sealed record AnimatedTarget(IReadOnlyList<EmoteFrame> Frames, EmoteFrameClock Clock);
 }

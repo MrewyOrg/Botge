@@ -1,8 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -16,19 +14,15 @@ namespace Botge.Pages;
 /// <summary>The emote catalog, 7TV discovery, preview pop-up, and compose builder for the selected server.</summary>
 public sealed partial class EmotesPage : Page, IDisposable
 {
-    private const int MaxAutoFillPages = 3;
-    private static readonly TimeSpan DiscoveryCacheTtl = TimeSpan.FromMinutes(2);
+    private const int MaxAutoFillBurst = 16;
 
     private readonly AppRuntime _runtime;
     private readonly ShellModel _shell;
     private readonly UISettings _uiSettings = new();
+    private readonly EmoteAnimator _animator;
     private readonly ObservableCollection<CatalogEmote> _shown = [];
-    private readonly Dictionary<Image, FrameAnimation> _animations = [];
-    private readonly List<Image> _staleAnimations = [];
     private readonly List<Image> _composeImages = [];
     private readonly Composition _composition = new();
-    private readonly SemaphoreSlim _tileLoadGate = new(6, 6);
-    private readonly Dictionary<string, DiscoveryState> _discoveryCache = new(StringComparer.Ordinal);
     private EmotesModel? _emotes;
     private CatalogEmote? _previewEmote;
     private ScrollViewer? _emotesScroller;
@@ -39,19 +33,16 @@ public sealed partial class EmotesPage : Page, IDisposable
     private CancellationTokenSource? _tileCts;
     private string? _loadedGuildId;
     private EmoteListSource _source = EmoteListSource.Server;
-    private int _discoveryShown;
     private int _tileTicket;
     private int _composeTicket;
     private int _guildGeneration;
     private int _sourceGeneration;
     private int _activeDiscoveryRequestId;
     private int _activeLoads;
+    private int _autoFillBurst;
     private bool _loadingPage;
-    private bool _renderingHooked;
     private readonly bool _filtersReady;
     private bool _subscribed;
-    private bool _dialogOpen;
-    private bool _windowActive = true;
     private bool _disposed;
 
     /// <summary>Creates the emote catalog page.</summary>
@@ -61,6 +52,7 @@ public sealed partial class EmotesPage : Page, IDisposable
     {
         _runtime = runtime;
         _shell = shell;
+        _animator = new EmoteAnimator(_uiSettings);
         InitializeComponent();
         AutomationProperties.SetAcceleratorKey(Search, "Control+F");
         AutomationProperties.SetAcceleratorKey(Refresh, "Control+R");
@@ -94,27 +86,19 @@ public sealed partial class EmotesPage : Page, IDisposable
         _tileCts?.Dispose();
         _tileCts = null;
         CancelPreviewLoad();
-        StopAnimationLoop();
-        _animations.Clear();
-        _staleAnimations.Clear();
+        if (_emotesScroller is not null)
+        {
+            _emotesScroller.ViewChanged -= Scroller_ViewChanged;
+            _emotesScroller = null;
+        }
+
+        _animator.Clear();
         _composeImages.Clear();
-        _tileLoadGate.Dispose();
     }
 
     internal void ShowError(string message) => ShowStatus(InfoBarSeverity.Error, message);
 
-    internal void SetWindowActive(bool active)
-    {
-        _windowActive = active;
-        if (active && IsLoaded)
-        {
-            ResumeAnimations();
-        }
-        else
-        {
-            StopAnimationLoop();
-        }
-    }
+    internal void SetWindowActive(bool active) => _animator.SetActive(active);
 
     /// <summary>Puts keyboard focus in the search box.</summary>
     public void FocusSearch() => Search.Focus(FocusState.Programmatic);
@@ -129,14 +113,15 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
 
         CancelDiscovery();
-        _discoveryCache.Clear();
+        _autoFillBurst = 0;
+        _emotes.ClearDiscoveryCache();
         BeginLoading();
         try
         {
             await _emotes.LoadAsync();
             if (IsDiscoverySource)
             {
-                await LoadRankingAsync(reset: true, forceRefresh: true);
+                await LoadRankingAsync(forceRefresh: true);
             }
 
             ShowAll();
@@ -172,6 +157,7 @@ public sealed partial class EmotesPage : Page, IDisposable
 
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
+        _animator.SetLoaded(true);
         if (!_subscribed)
         {
             _shell.PropertyChanged += OnShellPropertyChanged;
@@ -181,10 +167,6 @@ public sealed partial class EmotesPage : Page, IDisposable
         if (_loadedGuildId != _shell.GuildId)
         {
             _ = LoadGuildAsync(_shell.GuildId);
-        }
-        else if (_windowActive)
-        {
-            ResumeAnimations();
         }
     }
 
@@ -197,7 +179,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
 
         ClosePreview();
-        StopAnimationLoop();
+        _animator.SetLoaded(false);
     }
 
     private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -214,6 +196,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         StopWatch();
         CancelSearch();
         CancelDiscovery();
+        _autoFillBurst = 0;
         ResetTileLoads();
         ClosePreview();
         ExitSelectionMode();
@@ -252,7 +235,7 @@ public sealed partial class EmotesPage : Page, IDisposable
             _emotes = next;
             if (IsDiscoverySource)
             {
-                await LoadRankingAsync(reset: true);
+                await LoadRankingAsync();
                 if (generation != _guildGeneration)
                 {
                     return;
@@ -303,6 +286,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         var sourceGeneration = Interlocked.Increment(ref _sourceGeneration);
         CancelSearch();
         CancelDiscovery();
+        _autoFillBurst = 0;
         ExitSelectionMode();
         if (_emotes is null)
         {
@@ -317,7 +301,7 @@ public sealed partial class EmotesPage : Page, IDisposable
             return;
         }
 
-        if (ActiveDiscoveryState() is not null)
+        if (_emotes.TryApplyCachedDiscovery(ActiveDiscoveryMode))
         {
             ShowAll();
         }
@@ -332,7 +316,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         BeginLoading();
         try
         {
-            await LoadRankingAsync(reset: true);
+            await LoadRankingAsync();
             if (sourceGeneration != _sourceGeneration)
             {
                 return;
@@ -404,7 +388,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         BeginLoading();
         try
         {
-            await LoadRankingAsync(reset: true, cancellationToken: cancellationToken);
+            await LoadRankingAsync(cancellationToken: cancellationToken);
             if (sourceGeneration == _sourceGeneration)
             {
                 ShowAll();
@@ -478,7 +462,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         BeginLoading();
         try
         {
-            await LoadRankingAsync(reset: true);
+            await LoadRankingAsync();
             if (sourceGeneration == _sourceGeneration)
             {
                 ShowAll();
@@ -508,6 +492,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         filter.Motion = Motion.SelectedItem is MotionFilter motion ? motion : MotionFilter.Any;
         filter.Overlay = Overlay.SelectedItem is OverlayFilter overlay ? overlay : OverlayFilter.Any;
         filter.ShowsOnlyAdded = _source == EmoteListSource.Added;
+        _autoFillBurst = 0;
     }
 
     private void Emotes_Loaded(object sender, RoutedEventArgs args)
@@ -523,6 +508,7 @@ public sealed partial class EmotesPage : Page, IDisposable
     {
         if (IsDiscoverySource)
         {
+            _autoFillBurst = 0;
             ScheduleEnsureDiscoveryFilled(_sourceGeneration);
         }
     }
@@ -572,22 +558,28 @@ public sealed partial class EmotesPage : Page, IDisposable
 
     private async void Scroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
     {
-        if (_loadingPage || _emotes is null || !IsDiscoverySource || !HasMoreDiscovery)
+        if (_loadingPage || _emotes is null || !IsDiscoverySource || !_emotes.HasMoreDiscovery)
         {
             return;
         }
 
-        if (sender is not ScrollViewer scroll
-            || (scroll.ScrollableHeight > 40 && scroll.VerticalOffset < scroll.ScrollableHeight - 320))
+        if (sender is not ScrollViewer scroll)
+        {
+            return;
+        }
+
+        if (scroll.ScrollableHeight > 40)
+        {
+            _autoFillBurst = 0;
+        }
+
+        if (scroll.ScrollableHeight > 40 && scroll.VerticalOffset < scroll.ScrollableHeight - 320)
         {
             return;
         }
 
         await LoadNextDiscoveryPageAsync();
     }
-
-    private async void LoadMore_Click(object sender, RoutedEventArgs args) =>
-        await LoadNextDiscoveryPageAsync();
 
     private void ScheduleEnsureDiscoveryFilled(int sourceGeneration)
     {
@@ -605,14 +597,19 @@ public sealed partial class EmotesPage : Page, IDisposable
 
             Emotes.UpdateLayout();
             var scroll = EnsureScrollerHooked();
-            if (scroll is null
-                || ActiveDiscoveryState() is not { HasMore: true } state
-                || state.Page >= MaxAutoFillPages
-                || scroll.ScrollableHeight > 40)
+            if (scroll is null || !_emotes.HasMoreDiscovery || _autoFillBurst >= MaxAutoFillBurst)
             {
                 return;
             }
 
+            var needsMore = scroll.ScrollableHeight <= 40 || scroll.VerticalOffset >= scroll.ScrollableHeight - 320;
+            if (!needsMore)
+            {
+                _autoFillBurst = 0;
+                return;
+            }
+
+            _autoFillBurst++;
             await LoadNextDiscoveryPageAsync();
         });
     }
@@ -662,13 +659,14 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
     }
 
-    private void Emotes_RightTapped(object sender, RightTappedRoutedEventArgs args)
+    private void Emotes_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
         if (FindEmoteFromOrigin(args.OriginalSource as DependencyObject) is not { } emote)
         {
             return;
         }
 
+        args.Handled = true;
         var menu = new MenuFlyout();
         var previewItem = new MenuFlyoutItem { Text = "Preview" };
         previewItem.Click += (_, _) => _ = ShowPreviewAsync(emote);
@@ -708,7 +706,14 @@ public sealed partial class EmotesPage : Page, IDisposable
                 : ActionMenuItem("Add to server", EmoteAction.Add, sevenTvId));
         }
 
-        menu.ShowAt(Emotes, args.GetPosition(Emotes));
+        if (args.TryGetPosition(Emotes, out var position))
+        {
+            menu.ShowAt(Emotes, position);
+        }
+        else
+        {
+            menu.ShowAt(Emotes);
+        }
     }
 
     private static CatalogEmote? FindEmoteFromOrigin(DependencyObject? origin)
@@ -732,7 +737,8 @@ public sealed partial class EmotesPage : Page, IDisposable
         var item = new MenuFlyoutItem { Text = label };
         item.Click += async (_, _) =>
         {
-            if (action == EmoteAction.Remove && !await ConfirmAsync("Remove this emote?", "Remove"))
+            if (action == EmoteAction.Remove
+                && !await AppHost.ConfirmAsync(XamlRoot, "Remove this emote?", null, "Remove"))
             {
                 return;
             }
@@ -751,7 +757,7 @@ public sealed partial class EmotesPage : Page, IDisposable
 
         PreviewTitle.Text = emote.Name;
         PreviewImage.Source = null;
-        StopAnimation(PreviewImage);
+        _animator.Stop(PreviewImage);
         PreviewLoadingRing.IsActive = true;
 
         List<string> badges =
@@ -796,7 +802,8 @@ public sealed partial class EmotesPage : Page, IDisposable
         PreviewOverlay.Visibility = Visibility.Visible;
 
         var animationsEnabled = _uiSettings.AnimationsEnabled;
-        if (TryGetCachedFrames(emote, preferPreview: false, animationsEnabled) is { Count: > 0 } tileFrames)
+        if (EmoteUrl(emote, preferPreview: false) is { } tileUrl
+            && _runtime.FrameLoader.TryGetCached(tileUrl, animationsEnabled) is { Count: > 0 } tileFrames)
         {
             AppHost.WriteFrame(PreviewImage, tileFrames[0]);
         }
@@ -814,7 +821,7 @@ public sealed partial class EmotesPage : Page, IDisposable
                 AppHost.WriteFrame(PreviewImage, frames[0]);
                 if (animationsEnabled && frames.Count > 1)
                 {
-                    StartAnimation(PreviewImage, frames);
+                    _animator.Start(PreviewImage, frames);
                 }
             }
         }
@@ -836,7 +843,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         CancelPreviewLoad();
         _previewEmote = null;
         PreviewLoadingRing.IsActive = false;
-        StopAnimation(PreviewImage);
+        _animator.Stop(PreviewImage);
         PreviewImage.Source = null;
         PreviewOverlay.Visibility = Visibility.Collapsed;
         if (SelectToggle.IsChecked != true)
@@ -904,7 +911,8 @@ public sealed partial class EmotesPage : Page, IDisposable
 
         var action = emote.IsAdded ? EmoteAction.Remove : EmoteAction.Add;
         ClosePreview();
-        if (action == EmoteAction.Remove && !await ConfirmAsync("Remove this emote?", "Remove"))
+        if (action == EmoteAction.Remove
+            && !await AppHost.ConfirmAsync(XamlRoot, "Remove this emote?", null, "Remove"))
         {
             return;
         }
@@ -959,51 +967,70 @@ public sealed partial class EmotesPage : Page, IDisposable
         ComposeLayers.ItemsSource = layers
             .Select(static (layer, index) => new ComposeLayerItem(index, $"{layer.Name} ×"))
             .ToArray();
-        _ = RefreshComposePreviewAsync(layers);
+        _ = RefreshComposePreviewAsync(_composition.Columns);
     }
 
-    private async Task RefreshComposePreviewAsync(IReadOnlyList<CatalogEmote> layers)
+    private async Task RefreshComposePreviewAsync(IReadOnlyList<IReadOnlyList<CatalogEmote>> columns)
     {
         var ticket = Interlocked.Increment(ref _composeTicket);
         foreach (var image in _composeImages)
         {
-            StopAnimation(image);
+            _animator.Stop(image);
         }
 
         _composeImages.Clear();
-        ComposePreviewGrid.Children.Clear();
-        if (layers.Count == 0)
+        ComposePreviewPanel.Children.Clear();
+        if (columns.Count == 0)
         {
             return;
         }
 
         var animationsEnabled = _uiSettings.AnimationsEnabled;
-        List<(Image Image, CatalogEmote Emote)> slots = new(layers.Count);
-        foreach (var layer in layers)
+        List<(Image Image, CatalogEmote Emote)> slots = [with(_composition.Layers.Count)];
+        foreach (var column in columns)
         {
-            var image = new Image
+            var stack = new Grid
             {
-                Width = 48,
                 Height = 48,
-                Stretch = Stretch.Uniform,
+                MinWidth = 48,
             };
-            _composeImages.Add(image);
-            ComposePreviewGrid.Children.Add(image);
-            slots.Add((image, layer));
+            foreach (var layer in column)
+            {
+                var image = new Image
+                {
+                    Height = 48,
+                    MaxWidth = 96,
+                    Stretch = Stretch.Uniform,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                _composeImages.Add(image);
+                stack.Children.Add(image);
+                slots.Add((image, layer));
+            }
+
+            ComposePreviewPanel.Children.Add(stack);
         }
 
         foreach (var (image, layer) in slots)
         {
-            var frames = await LoadFramesAsync(layer, preferPreview: false, animationsEnabled);
-            if (ticket != _composeTicket || frames is null || frames.Count == 0)
+            try
             {
-                continue;
-            }
+                var frames = await LoadFramesAsync(layer, preferPreview: false, animationsEnabled);
+                if (ticket != _composeTicket || frames is null || frames.Count == 0)
+                {
+                    continue;
+                }
 
-            AppHost.WriteFrame(image, frames[0]);
-            if (animationsEnabled && frames.Count > 1)
+                AppHost.WriteFrame(image, frames[0]);
+                if (animationsEnabled && frames.Count > 1)
+                {
+                    _animator.Start(image, frames);
+                }
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
             {
-                StartAnimation(image, frames);
+                return;
             }
         }
     }
@@ -1019,7 +1046,7 @@ public sealed partial class EmotesPage : Page, IDisposable
             return;
         }
 
-        if (!await ConfirmAsync("Remove the selected emotes?", "Remove"))
+        if (!await AppHost.ConfirmAsync(XamlRoot, "Remove the selected emotes?", null, "Remove"))
         {
             return;
         }
@@ -1054,7 +1081,6 @@ public sealed partial class EmotesPage : Page, IDisposable
     }
 
     private async Task LoadRankingAsync(
-        bool reset,
         bool forceRefresh = false,
         CancellationToken cancellationToken = default)
     {
@@ -1064,18 +1090,8 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
 
         var mode = ActiveDiscoveryMode;
-        var filter = _emotes.Filter;
-        var key = DiscoveryKey(mode, filter);
-        if (!forceRefresh
-            && _discoveryCache.TryGetValue(key, out var cached)
-            && (DateTimeOffset.UtcNow - cached.LoadedAt) < DiscoveryCacheTtl
-            && cached.Page >= 1)
+        if (!forceRefresh && _emotes.TryApplyCachedDiscovery(mode))
         {
-            if (reset)
-            {
-                _discoveryShown = 0;
-            }
-
             return;
         }
 
@@ -1086,22 +1102,12 @@ public sealed partial class EmotesPage : Page, IDisposable
         UpdateDiscoveryFooter();
         try
         {
-            var loaded = await _runtime.Discovery.PageAsync(mode, 1, filter, pageToken);
+            await _emotes.LoadDiscoveryAsync(mode, page: 1, forceRefresh, pageToken);
             if (pageToken.IsCancellationRequested
                 || sourceGeneration != _sourceGeneration
                 || guildGeneration != _guildGeneration)
             {
                 return;
-            }
-
-            _discoveryCache[key] = new DiscoveryState(
-                [.. loaded.Emotes],
-                page: 1,
-                loaded.PageCount,
-                DateTimeOffset.UtcNow);
-            if (reset)
-            {
-                _discoveryShown = 0;
             }
 
             if (StatusBar.Severity == InfoBarSeverity.Error)
@@ -1121,23 +1127,23 @@ public sealed partial class EmotesPage : Page, IDisposable
 
     private async Task LoadNextDiscoveryPageAsync()
     {
-        if (_loadingPage || _emotes is null || !IsDiscoverySource || ActiveDiscoveryState() is not { HasMore: true } state)
+        if (_loadingPage || _emotes is null || !IsDiscoverySource || !_emotes.HasMoreDiscovery)
         {
             return;
         }
 
         var mode = ActiveDiscoveryMode;
-        var filter = _emotes.Filter;
-        var nextPage = state.Page + 1;
+        var nextPage = _emotes.DiscoveryPage + 1;
         var sourceGeneration = _sourceGeneration;
         var guildGeneration = _guildGeneration;
         var (requestId, pageToken) = BeginDiscoveryRequest();
         _loadingPage = true;
         UpdateDiscoveryFooter();
         BeginLoading();
+        var loadedMore = false;
         try
         {
-            var loaded = await _runtime.Discovery.PageAsync(mode, nextPage, filter, pageToken);
+            await _emotes.LoadDiscoveryAsync(mode, nextPage, forceRefresh: false, pageToken);
             if (pageToken.IsCancellationRequested
                 || sourceGeneration != _sourceGeneration
                 || guildGeneration != _guildGeneration)
@@ -1145,17 +1151,12 @@ public sealed partial class EmotesPage : Page, IDisposable
                 return;
             }
 
-            state.RawEmotes.AddRange(loaded.Emotes);
-            state.Page = nextPage;
-            state.PageCount = loaded.PageCount;
-            state.LoadedAt = DateTimeOffset.UtcNow;
             AppendDiscovery();
+            loadedMore = true;
             if (StatusBar.Severity == InfoBarSeverity.Error)
             {
                 StatusBar.IsOpen = false;
             }
-
-            ScheduleEnsureDiscoveryFilled(sourceGeneration);
         }
         catch (OperationCanceledException)
         {
@@ -1177,30 +1178,15 @@ public sealed partial class EmotesPage : Page, IDisposable
             }
 
             EndLoading();
+            if (loadedMore && requestId == _activeDiscoveryRequestId)
+            {
+                ScheduleEnsureDiscoveryFilled(sourceGeneration);
+            }
         }
     }
 
     private DiscoveryMode ActiveDiscoveryMode =>
         _source == EmoteListSource.Top ? DiscoveryMode.Top : DiscoveryMode.Trending;
-
-    private DiscoveryState? ActiveDiscoveryState()
-    {
-        if (_emotes is null || !IsDiscoverySource)
-        {
-            return null;
-        }
-
-        return _discoveryCache.TryGetValue(DiscoveryKey(ActiveDiscoveryMode, _emotes.Filter), out var state)
-            ? state
-            : null;
-    }
-
-    private bool HasMoreDiscovery => ActiveDiscoveryState()?.HasMore == true;
-
-    private static string DiscoveryKey(DiscoveryMode mode, EmoteFilter filter) =>
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"{(int)mode}|{filter.Query.Trim()}|{filter.Tags.Trim()}|{(int)filter.Motion}|{(int)filter.Overlay}");
 
     private (int RequestId, CancellationToken Token) BeginDiscoveryRequest(CancellationToken externalToken = default)
     {
@@ -1230,7 +1216,6 @@ public sealed partial class EmotesPage : Page, IDisposable
         ResetTileLoads();
         UpdateSelectionUi();
         _shown.Clear();
-        _discoveryShown = 0;
 
         if (IsDiscoverySource)
         {
@@ -1251,32 +1236,19 @@ public sealed partial class EmotesPage : Page, IDisposable
 
     private void AppendDiscovery()
     {
-        if (_emotes is null || !IsDiscoverySource || ActiveDiscoveryState() is not { } state)
+        if (_emotes is null || !IsDiscoverySource)
         {
             UpdateEmptyState();
             UpdateDiscoveryFooter();
             return;
         }
 
-        var existing = new HashSet<string>(
-            _shown.Select(static emote => emote.SevenTvId).OfType<string>(),
-            StringComparer.Ordinal);
-        var resolved = _emotes.Catalog is { } catalog
-            ? catalog.Resolve(state.RawEmotes)
-            : state.RawEmotes;
-        var discovery = resolved.Where(_emotes.Filter.Matches).ToArray();
-        for (var index = _discoveryShown; index < discovery.Length; index++)
+        var discovery = _emotes.VisibleDiscovery;
+        for (var index = _shown.Count; index < discovery.Count; index++)
         {
-            var item = discovery[index];
-            if (item.SevenTvId is not null && !existing.Add(item.SevenTvId))
-            {
-                continue;
-            }
-
-            _shown.Add(item);
+            _shown.Add(discovery[index]);
         }
 
-        _discoveryShown = discovery.Length;
         UpdateEmptyState();
         UpdateDiscoveryFooter();
     }
@@ -1286,9 +1258,9 @@ public sealed partial class EmotesPage : Page, IDisposable
 
     private void UpdateDiscoveryFooter()
     {
-        var hasMore = IsDiscoverySource && HasMoreDiscovery;
-        DiscoveryFooter.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
-        LoadMoreButton.IsEnabled = hasMore && !_loadingPage;
+        var active = IsDiscoverySource && _loadingPage && _shown.Count > 0;
+        DiscoveryFooter.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        DiscoveryLoadingRing.IsActive = active;
     }
 
     private void UpdateSelectionUi()
@@ -1388,7 +1360,7 @@ public sealed partial class EmotesPage : Page, IDisposable
             return;
         }
 
-        StopAnimation(image);
+        _animator.Stop(image);
         image.Source = null;
         image.Tag = null;
         if (args.InRecycleQueue || args.Item is not CatalogEmote emote)
@@ -1430,7 +1402,7 @@ public sealed partial class EmotesPage : Page, IDisposable
             AppHost.WriteFrame(image, frames[0]);
             if (animationsEnabled && frames.Count > 1)
             {
-                StartAnimation(image, frames);
+                _animator.Start(image, frames);
             }
         }
         catch (OperationCanceledException)
@@ -1439,219 +1411,21 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
     }
 
-    private IReadOnlyList<EmoteFrame>? TryGetCachedFrames(CatalogEmote emote, bool preferPreview, bool animationsEnabled)
+    private static Uri? EmoteUrl(CatalogEmote emote, bool preferPreview)
     {
         var sourcePath = preferPreview && emote.Preview is not null ? emote.Preview : emote.Image;
-        var url = EmoteImages.RequestUrl(EmoteImages.LoadPath(sourcePath, emote.IsAnimated));
-        if (url is null)
-        {
-            return null;
-        }
-
-        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"{url}|{(animationsEnabled ? 1 : 0)}");
-        return _runtime.ImageCache.TryGet(cacheKey, out var cached) ? cached : null;
+        return EmoteImages.RequestUrl(EmoteImages.LoadPath(sourcePath, emote.IsAnimated));
     }
 
-    private async Task<IReadOnlyList<EmoteFrame>?> LoadFramesAsync(
+    private Task<IReadOnlyList<EmoteFrame>?> LoadFramesAsync(
         CatalogEmote emote,
         bool preferPreview,
         bool animationsEnabled,
         bool throttled = false,
-        CancellationToken cancellationToken = default)
-    {
-        var sourcePath = preferPreview && emote.Preview is not null ? emote.Preview : emote.Image;
-        var url = EmoteImages.RequestUrl(EmoteImages.LoadPath(sourcePath, emote.IsAnimated));
-        if (url is null)
-        {
-            return null;
-        }
-
-        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"{url}|{(animationsEnabled ? 1 : 0)}");
-        if (_runtime.ImageCache.TryGet(cacheKey, out var cached))
-        {
-            return cached;
-        }
-
-        if (!throttled)
-        {
-            return await LoadAndDecodeFramesAsync(url, cacheKey, animationsEnabled, cancellationToken);
-        }
-
-        if (_disposed)
-        {
-            return null;
-        }
-
-        try
-        {
-            await _tileLoadGate.WaitAsync(cancellationToken);
-        }
-        catch (ObjectDisposedException)
-        {
-            return null;
-        }
-
-        try
-        {
-            return _runtime.ImageCache.TryGet(cacheKey, out var cachedAfterWait)
-                ? cachedAfterWait
-                : await LoadAndDecodeFramesAsync(url, cacheKey, animationsEnabled, cancellationToken);
-        }
-        finally
-        {
-            try
-            {
-                _tileLoadGate.Release();
-            }
-            catch (ObjectDisposedException)
-            {
-                // Page was disposed while a tile download was finishing.
-            }
-        }
-    }
-
-    private async Task<IReadOnlyList<EmoteFrame>?> LoadAndDecodeFramesAsync(
-        Uri url,
-        string cacheKey,
-        bool animationsEnabled,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var bytes = await _runtime.Http.GetByteArrayAsync(url, cancellationToken);
-            var frames = await Task.Run(() => EmoteFrames.Decode(bytes, animationsEnabled), cancellationToken);
-            _runtime.ImageCache.Set(cacheKey, frames);
-            return frames;
-        }
-        catch (HttpRequestException)
-        {
-            return null;
-        }
-        catch (ApiException)
-        {
-            return null;
-        }
-        catch (ObjectDisposedException)
-        {
-            return null;
-        }
-    }
-
-    private void StartAnimation(Image image, IReadOnlyList<EmoteFrame> frames)
-    {
-        var nextTick = Stopwatch.GetTimestamp() + DurationTicks(frames[0].DurationMilliseconds);
-        _animations[image] = new FrameAnimation(frames, 0, nextTick);
-        StartAnimationLoop();
-    }
-
-    private void StopAnimation(Image image)
-    {
-        _ = _animations.Remove(image);
-        if (_animations.Count == 0)
-        {
-            StopAnimationLoop();
-        }
-    }
-
-    private void ResumeAnimations()
-    {
-        if (!_uiSettings.AnimationsEnabled || _animations.Count == 0)
-        {
-            return;
-        }
-
-        var now = Stopwatch.GetTimestamp();
-        foreach (var animation in _animations.Values)
-        {
-            animation.NextFrameTick = now + DurationTicks(animation.Frames[animation.Index].DurationMilliseconds);
-        }
-
-        StartAnimationLoop();
-    }
-
-    private void StartAnimationLoop()
-    {
-        if (!_renderingHooked && _windowActive && IsLoaded && _uiSettings.AnimationsEnabled && _animations.Count > 0)
-        {
-            CompositionTarget.Rendering += OnCompositionRendering;
-            _renderingHooked = true;
-        }
-    }
-
-    private void StopAnimationLoop()
-    {
-        if (_renderingHooked)
-        {
-            CompositionTarget.Rendering -= OnCompositionRendering;
-            _renderingHooked = false;
-        }
-    }
-
-    private void OnCompositionRendering(object? sender, object args)
-    {
-        if (!_windowActive || !IsLoaded || !_uiSettings.AnimationsEnabled || _animations.Count == 0)
-        {
-            StopAnimationLoop();
-            return;
-        }
-
-        var now = Stopwatch.GetTimestamp();
-        var staleThreshold = Stopwatch.Frequency / 2;
-        _staleAnimations.Clear();
-        foreach (var (image, animation) in _animations)
-        {
-            if (!image.IsLoaded)
-            {
-                _staleAnimations.Add(image);
-                continue;
-            }
-
-            if (now < animation.NextFrameTick)
-            {
-                continue;
-            }
-
-            if (now - animation.NextFrameTick > staleThreshold)
-            {
-                animation.Index = (animation.Index + 1) % animation.Frames.Count;
-                animation.NextFrameTick = now + DurationTicks(animation.Frames[animation.Index].DurationMilliseconds);
-            }
-            else
-            {
-                var steps = 0;
-                while (now >= animation.NextFrameTick && steps < animation.Frames.Count)
-                {
-                    animation.Index = (animation.Index + 1) % animation.Frames.Count;
-                    animation.NextFrameTick += DurationTicks(animation.Frames[animation.Index].DurationMilliseconds);
-                    steps++;
-                }
-
-                if (now >= animation.NextFrameTick)
-                {
-                    animation.NextFrameTick = now + DurationTicks(animation.Frames[animation.Index].DurationMilliseconds);
-                }
-            }
-
-            AppHost.WriteFrame(image, animation.Frames[animation.Index]);
-        }
-
-        foreach (var stale in _staleAnimations)
-        {
-            _ = _animations.Remove(stale);
-        }
-
-        _staleAnimations.Clear();
-        if (_animations.Count == 0)
-        {
-            StopAnimationLoop();
-        }
-    }
-
-    private static int NormalizeFrameDurationMs(int durationMs) =>
-        durationMs <= 0 ? 100 : Math.Max(durationMs, 10);
-
-    private static long DurationTicks(int durationMs) =>
-        (long)(NormalizeFrameDurationMs(durationMs) * (Stopwatch.Frequency / 1000.0));
+        CancellationToken cancellationToken = default) =>
+        EmoteUrl(emote, preferPreview) is { } url
+            ? _runtime.FrameLoader.LoadAsync(url, animationsEnabled, throttled, cancellationToken)
+            : Task.FromResult<IReadOnlyList<EmoteFrame>?>(null);
 
     private void BeginLoading()
     {
@@ -1686,36 +1460,6 @@ public sealed partial class EmotesPage : Page, IDisposable
         StatusBar.IsOpen = !string.IsNullOrWhiteSpace(message);
     }
 
-    private async Task<bool> ConfirmAsync(string message, string confirm)
-    {
-        if (_dialogOpen || XamlRoot is null)
-        {
-            return false;
-        }
-
-        _dialogOpen = true;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                Title = message,
-                PrimaryButtonText = confirm,
-                CloseButtonText = "Cancel",
-                XamlRoot = XamlRoot,
-                DefaultButton = ContentDialogButton.Close,
-            };
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
-        }
-        catch (COMException)
-        {
-            return false;
-        }
-        finally
-        {
-            _dialogOpen = false;
-        }
-    }
-
     private enum EmoteListSource
     {
         Server,
@@ -1723,26 +1467,6 @@ public sealed partial class EmotesPage : Page, IDisposable
         Trending,
         Top,
     }
-
-    private sealed class DiscoveryState(
-        List<CatalogEmote> rawEmotes,
-        int page,
-        int pageCount,
-        DateTimeOffset loadedAt)
-    {
-        public List<CatalogEmote> RawEmotes { get; } = rawEmotes;
-        public int Page { get; set; } = page;
-        public int PageCount { get; set; } = pageCount;
-        public DateTimeOffset LoadedAt { get; set; } = loadedAt;
-        public bool HasMore => Page < PageCount;
-    }
-
-    private sealed class FrameAnimation(IReadOnlyList<EmoteFrame> frames, int index, long nextFrameTick)
-    {
-        public IReadOnlyList<EmoteFrame> Frames { get; } = frames;
-        public int Index { get; set; } = index;
-        public long NextFrameTick { get; set; } = nextFrameTick;
-    }
-
-    private sealed record ComposeLayerItem(int Index, string Label);
 }
+
+internal sealed record ComposeLayerItem(int Index, string Label);

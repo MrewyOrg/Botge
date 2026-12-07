@@ -1,6 +1,6 @@
 ---
 title: Windows App (WinUI 3)
-description: .NET 10 setup, Discord PKCE login, emote and 7TV clients, and the Windows checks.
+description: .NET 11 setup, Discord PKCE login, emote and 7TV clients, and the Windows checks.
 sidebar:
   order: 6
 ---
