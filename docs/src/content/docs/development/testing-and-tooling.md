@@ -52,7 +52,8 @@ tools that WinGet does not package separately:
 ```powershell
 go install golang.org/x/tools/gopls@latest
 go install golang.org/x/vuln/cmd/govulncheck@latest
-go install github.com/styrainc/regal@v0.43.0
+go install -ldflags "-X github.com/open-policy-agent/regal/pkg/version.Version=0.43.0" `
+  github.com/open-policy-agent/regal@v0.43.0
 ```
 
 Rust voice (`audiopus_sys`) links native dependencies and `crates/botge-control` targets Unix APIs,
