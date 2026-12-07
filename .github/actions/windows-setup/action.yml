@@ -1,0 +1,43 @@
+name: Set up Botge Windows build
+description: >-
+  Installs the .NET SDK pinned in windows/global.json and restores the NuGet package cache. Only dev
+  saves it.
+
+outputs:
+  nuget-cache-hit:
+    description: Whether the NuGet package cache was restored from its exact key.
+    value: ${{ steps.nuget.outputs.cache-hit || steps.nuget-restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up .NET
+      uses: actions/setup-dotnet@v6.1.0
+      with:
+        global-json-file: windows/global.json
+
+    # Only dev saves the cache: pull requests into dev restore dev's copy, and saving from every
+    # pull request would fill the 10 GB repository limit with near-identical copies.
+    - name: Restore and save NuGet packages
+      if: github.ref == 'refs/heads/dev'
+      uses: actions/cache@v6.1.0
+      id: nuget
+      with:
+        path: ~/.nuget/packages
+        key: >-
+          nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows/global.json',
+          'windows/Directory.Packages.props', 'windows/**/packages.lock.json') }}
+        restore-keys: |
+          nuget-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Restore NuGet packages
+      if: github.ref != 'refs/heads/dev'
+      uses: actions/cache/restore@v6.1.0
+      id: nuget-restore
+      with:
+        path: ~/.nuget/packages
+        key: >-
+          nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows/global.json',
+          'windows/Directory.Packages.props', 'windows/**/packages.lock.json') }}
+        restore-keys: |
+          nuget-${{ runner.os }}-${{ runner.arch }}-

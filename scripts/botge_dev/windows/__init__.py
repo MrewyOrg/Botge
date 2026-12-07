@@ -1,0 +1,1 @@
+"""Windows companion app checks."""

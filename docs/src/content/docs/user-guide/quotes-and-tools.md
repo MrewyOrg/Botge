@@ -2,7 +2,7 @@
 title: Quotes & Server Tools
 description: Personal quotes, channel message cleanup, and voice channel presence.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 ## Personal quotes

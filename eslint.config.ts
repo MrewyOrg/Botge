@@ -21,7 +21,11 @@ const globalConfig: readonly Readonly<Config>[] = defineConfig([
       'target/',
       'coverage/',
       '.agents/references/cache/',
-      '**/.lake/'
+      '**/.lake/',
+      'windows/**/bin/',
+      'windows/**/obj/',
+      'windows/publish/',
+      'windows/TestResults/'
     ],
     'globalIgnores'
   )

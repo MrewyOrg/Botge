@@ -2,7 +2,7 @@
 
 [Botge](https://github.com/MrewyOrg/Botge) brings 7TV emotes to Discord. This image is the
 self-hostable Rust bot: send and stack emotes in chat, power the Discord Activity, and serve the API
-used by the native iPhone, Mac and Android apps.
+used by the native iPhone, Mac, Android and Windows apps.
 
 ## What it does
 
@@ -11,7 +11,7 @@ used by the native iPhone, Mac and Android apps.
   voice status, `/emote-shortcuts` and `/clear-messages`.
 - **Activity API:** backs the Botge Discord Activity, where people browse, compose and manage each
   server's emotes and play Guess.
-- **App API (`/app/v1`):** the bearer-only API for the Botge iPhone, Mac and Android apps.
+- **App API (`/app/v1`):** the bearer-only API for the Botge iPhone, Mac, Android and Windows apps.
 - **Science emotes (optional):** `/quantum-emote` through
   [`mrewy/botge-quantum`](https://hub.docker.com/r/mrewy/botge-quantum) and `/react-emote` through
   [`mrewy/botge-chemistry`](https://hub.docker.com/r/mrewy/botge-chemistry).
@@ -42,7 +42,8 @@ Add features by combining Compose overlays, for example
 - `DISCORD_TOKEN` and `APP_ID` (required): the Discord bot token and application ID.
 - `DISCORD_ACTIVITY_CLIENT_SECRET` and `DISCORD_ACTIVITY_PUBLIC_KEY`: turn on the signed Activity
   API on port `3080`.
-- `BOTGE_APP_API`: set `true` to turn on the `/app/v1` routes for the iPhone, Mac and Android apps.
+- `BOTGE_APP_API`: set `true` to turn on the `/app/v1` routes for the iPhone, Mac, Android and
+  Windows apps.
 - `BOTGE_ENABLE_PREFIX_COMPOSE`: set `true` for `+emote` prefix composition (needs the Message
   Content Intent).
 - `BOTGE_QUANTUM_URL` and `BOTGE_QUANTUM_SECRET`: point the bot at the quantum sidecar for

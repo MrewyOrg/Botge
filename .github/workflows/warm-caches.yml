@@ -27,6 +27,12 @@ on:
       - 'android/**/*.gradle.kts'
       - 'android/**/*.lockfile'
       - 'android/app/src/test/resources/robolectric.properties'
+      - 'windows/global.json'
+      - 'windows/Directory.Packages.props'
+      - 'windows/Directory.Build.props'
+      - 'windows/**/packages.lock.json'
+      - 'windows/**/*.csproj'
+      - 'windows/Botge.slnx'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
@@ -248,3 +254,28 @@ jobs:
         uses: $/.github/actions/ios-setup
         with:
           warm-only: 'true'
+
+  windows:
+    name: Windows NuGet and Python
+    if: github.ref == 'refs/heads/dev'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Windows build
+        id: windows
+        uses: $/.github/actions/windows-setup
+
+      - name: Restore Windows solution packages
+        if: steps.windows.outputs.nuget-cache-hit != 'true'
+        working-directory: windows
+        run: dotnet restore Botge.slnx --locked-mode

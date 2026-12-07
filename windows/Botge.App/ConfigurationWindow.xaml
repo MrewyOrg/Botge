@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Botge.ConfigurationWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Botge">
+    <Grid Padding="32">
+        <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Botge needs botge.local.json" />
+            <TextBlock x:Name="Message" TextWrapping="WrapWholeWords" />
+        </StackPanel>
+    </Grid>
+</Window>

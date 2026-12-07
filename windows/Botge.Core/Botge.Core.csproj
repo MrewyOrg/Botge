@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Botge</RootNamespace>
+    <AssemblyName>Botge.Core</AssemblyName>
+  </PropertyGroup>
+</Project>

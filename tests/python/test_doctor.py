@@ -14,6 +14,7 @@ from botge_dev.doctor import (
     diagnose_go,
     diagnose_proofs,
     diagnose_rego,
+    diagnose_windows,
     ffmpeg_supported,
     run,
     xcode_supported,
@@ -318,6 +319,27 @@ def test_android_checks_jdk_from_toolchain_pin_and_sdk(
     capsys.readouterr()
 
 
+def test_windows_checks_pinned_dotnet_sdk(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The Windows check validates `dotnet --version` against `windows/global.json`."""
+    assert diagnose_windows(tmp_path, lambda _: Result(0, '')) is False
+    assert 'FAIL Windows prerequisite configuration' in capsys.readouterr().out
+
+    global_json = tmp_path / 'windows' / 'global.json'
+    global_json.parent.mkdir(parents=True)
+    global_json.write_text('{"sdk": {"version": ""}}', encoding='utf-8')
+    assert diagnose_windows(tmp_path, lambda _: Result(0, '')) is False
+    assert 'non-empty string' in capsys.readouterr().out
+
+    global_json.write_text('{"sdk": {"version": "10.0.404"}}', encoding='utf-8')
+    assert diagnose_windows(tmp_path, lambda _: Result(0, '10.0.400')) is False
+    assert 'FAIL .NET SDK 10.0.404' in capsys.readouterr().out
+
+    assert diagnose_windows(tmp_path, lambda _: Result(0, '10.0.404\n')) is True
+    assert 'PASS .NET SDK 10.0.404' in capsys.readouterr().out
+
+
 def test_doctor_command_wires_flags(tmp_path: Path) -> None:
     """`doctor_command` propagates combined health status."""
     with (
@@ -326,9 +348,10 @@ def test_doctor_command_wires_flags(tmp_path: Path) -> None:
         patch.object(doctor, 'diagnose_go', return_value=True),
         patch.object(doctor, 'diagnose_proofs', return_value=True),
         patch.object(doctor, 'diagnose_android', return_value=False),
+        patch.object(doctor, 'diagnose_windows', return_value=True),
         pytest.raises(SystemExit) as exc,
     ):
-        doctor.doctor_command(go=True, proofs=True, android=True, docker=False)
+        doctor.doctor_command(go=True, proofs=True, android=True, windows=True, docker=False)
     assert exc.value.code == 1
 
     with (

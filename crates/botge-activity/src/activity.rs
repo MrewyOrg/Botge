@@ -3,8 +3,8 @@
 //! The Discord Activity's requests carry Discord proxy signature headers and an OAuth bearer
 //! token. A layer on those routes checks the signature before any handler runs. Only the auth
 //! route accepts a one-use code, which it exchanges for that token. When [`AppApi::Enabled`],
-//! the same handlers also answer under `/app/v1` for the Botge iOS app, which exchanges its code
-//! with Discord itself and sends only the bearer token; `/app/v1/guilds` lists the servers the
+//! the same handlers also answer under `/app/v1` for the Botge companion apps, which exchange their code
+//! with Discord itself and send only the bearer token; `/app/v1/guilds` lists the servers the
 //! caller shares with Botge. Discord identifies the token holder, whose guild membership and
 //! permissions are checked separately for operations scoped to a guild. Border preferences
 //! belong to the authenticated user across guilds. The health route only reports HTTP readiness.
@@ -183,7 +183,7 @@ impl IntoResponse for ApiError {
   }
 }
 
-/// Whether the router also serves the bearer-only API used by the Botge iOS app.
+/// Whether the router also serves the bearer-only API used by the Botge companion apps.
 ///
 /// The app API skips the Discord proxy signature, so OAuth identity and the same membership
 /// and permission checks are its only protection. Operators opt in with `BOTGE_APP_API`.

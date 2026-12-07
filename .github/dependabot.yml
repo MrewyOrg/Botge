@@ -50,6 +50,18 @@ updates:
         versions: ['>=0.7']
     target-branch: dev
 
+  - package-ecosystem: nuget
+    directory: '/windows'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '12:49'
+    groups:
+      nuget-dependencies:
+        patterns:
+          - '*'
+    target-branch: dev
+
   - package-ecosystem: gradle
     directory: '/android'
     schedule:

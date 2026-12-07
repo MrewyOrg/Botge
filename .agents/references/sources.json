@@ -1812,6 +1812,710 @@
       "revision": "ab58401298dbc69aec7b6d304f1271e4ddd4b904",
       "repository": "androidx/androidx",
       "license": "Apache-2.0"
+    },
+    {
+      "file": "CSHARP-DOTNET-DOCS-LICENSE",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/LICENSE",
+      "sha256": "243f341367f0ee35271c8924aaf5d075157c62538042e2f3c11ff9a1fcc5539c",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "CSHARP-DOTNET-DOCS-LICENSE-CODE",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/LICENSE-CODE",
+      "sha256": "91f7258203fd43ba6d6f7f72b644eaedee9e3430f035c053beb6f34052f045e2",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-coding-conventions.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/csharp/fundamentals/coding-style/coding-conventions.md",
+      "sha256": "456ffe74bac3c98f7aabbc3f9bb2ede789213b2b3ee2d35895fe9bf0950edc96",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-identifier-names.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/csharp/fundamentals/coding-style/identifier-names.md",
+      "sha256": "98eb76490d02fb9d3139c76bfa1227776a948af70c8ef81c0478b216120b4ac9",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-abstract-class.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/abstract-class.md",
+      "sha256": "1559d08dd97bbfab0155fae4779fb9cf65c73a4d138625536d5d95f0d2f8e5e3",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-abstractions-abstract-types-and-interfaces.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/abstractions-abstract-types-and-interfaces.md",
+      "sha256": "2a38e3af47dbbd6269507322da52ae564ba3f33fe15261c3e6b739d21a3da1f2",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-arrays.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/arrays.md",
+      "sha256": "fd4bd2da9c07c4028a1370342e5cab25e353eb9f58dbf11df2afe64c1f532b4f",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-attributes.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/attributes.md",
+      "sha256": "a6245cdb591786a74bf457a41bbd31718ef9230981914f7e260dee8490c9eff4",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-base-classes-for-implementing-abstractions.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/base-classes-for-implementing-abstractions.md",
+      "sha256": "5336110392b8027a5e810292a4af2f28ce3c1a9546828284f6ce926634c91d77",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-capitalization-conventions.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/capitalization-conventions.md",
+      "sha256": "352d0b2cc3e30c93d874eac877b8f4fb210153095bbf4c22eee810909909ae0b",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-choosing-between-class-and-struct.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/choosing-between-class-and-struct.md",
+      "sha256": "6a7052785a8c8d694fad3995ab840fc6ceb5cdafa1cc1c88b016a2440bef4b31",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-common-design-patterns.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/common-design-patterns.md",
+      "sha256": "86251d4c597ffcf889ae58d6d15841d891dc0e742e040424166760abf28418cb",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-constructor.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/constructor.md",
+      "sha256": "a78cf0caacd07d3ab8d0d5eecb276672c8cac280afca3ba925cbc0746c82902c",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-dependency-properties.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/dependency-properties.md",
+      "sha256": "0954f20835c3be5fd6e4092277dff787b005ea059c6de2f02bbb2dc8bbe64fce",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-designing-for-extensibility.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/designing-for-extensibility.md",
+      "sha256": "bdc238b38e0b0831f986059190cb50de1a56dface3932d144208af5faa66519b",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-dispose-pattern.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/dispose-pattern.md",
+      "sha256": "2223a0339de817fd9dfe2cc955b93eb4488aedea643bf2a7b7a225c1164779f9",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-enum.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/enum.md",
+      "sha256": "ff90ab7b26853bda18f332743a43934e4e1d82d877a309f368d86d445a080779",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-equality-operators.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/equality-operators.md",
+      "sha256": "d27a5dde73c17d69497a7f1e39cbe29f953b9ecd6b6f267c9412b65875db43a6",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-event.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/event.md",
+      "sha256": "c8b46e654395e41c7e471ec6105c9c6f83c1913750de2a33ae7a3b0b0584557c",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-events-and-callbacks.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/events-and-callbacks.md",
+      "sha256": "ca6325c885c7e166bd85f0dec458b9a268a25468c3933d7dba24e49d8a2ddd53",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-exception-throwing.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/exception-throwing.md",
+      "sha256": "621c4da1c69c8023f5f0c1280ec5cc1fc3fc05befd8cb3a304feb77b4fb784d5",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-exceptions-and-performance.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/exceptions-and-performance.md",
+      "sha256": "abd0090977ff176bf58a8f6e318f1690596d83da7eef76316c6622a5a56a1a9c",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-exceptions.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/exceptions.md",
+      "sha256": "07c4f63ace18ccca240558a68925061da75455ca39c08f6ce37c53817854f3f1",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-extension-methods.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/extension-methods.md",
+      "sha256": "7726b9836b1fdfe02216870cc272db619b0f31f37dd14f0989f811a60b0e91ec",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-field.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/field.md",
+      "sha256": "e90bfedc77b676d2724c4692bb3eec66923a6d264ecda3c610f7033dad3114cf",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-general-naming-conventions.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/general-naming-conventions.md",
+      "sha256": "5e78e78601ff0cf31a95ba0fbe30f617cab3df10025aa1a8a239414558f559f6",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-guidelines-for-collections.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/guidelines-for-collections.md",
+      "sha256": "72451540a27bed24d1a3ac0fbc638c9a6d0077f45987d2893fa7070e18c32ce3",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-includes-not-current.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/includes/not-current.md",
+      "sha256": "cd2e01cf0dd1fe2d788ccd277aa2de444712f136329d10f344bc4e51aea44178",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-index.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/index.md",
+      "sha256": "acd16f063f9078345fb3d3895c8315496482bc7aaaa1b2d84612185d7a1216a2",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-interface.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/interface.md",
+      "sha256": "447b3dabcd995d775b4a0bdcf0dfbf1bc3fd0694d0b625829628a261f10ab680",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-member-overloading.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/member-overloading.md",
+      "sha256": "3938dbc35a60285205fbb2e8f61f53b4a89ae6140eb5624d2149fbe44473ba40",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-member.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/member.md",
+      "sha256": "227118ed0babbcfa46aa9bdeaec7c87cf502ef03e79803d8cd4fd6df517be1f0",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-names-of-assemblies-and-dlls.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/names-of-assemblies-and-dlls.md",
+      "sha256": "49dc1cedb00fd9bf257da78c721a6f59448d7952bce5f0913f00e19333807cef",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-names-of-classes-structs-and-interfaces.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+      "sha256": "bd1c0f97d058e93a16bf41404537e38025e9af9b20299af27cb77e528e0b2d2e",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-names-of-namespaces.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/names-of-namespaces.md",
+      "sha256": "c6982a2f3577c9b2a5b9b533747ccfbc20417e4c88dde7a598aa7814dc85edd1",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-names-of-type-members.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/names-of-type-members.md",
+      "sha256": "ecd3643d28a69f506ca7f3f556dca1a3ce54b6462b138c47bdb6974612000b1a",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-naming-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/naming-guidelines.md",
+      "sha256": "68af94109c727ccd08c1b0ed1027b3fa1bb011fe9a7b2d8b9db248ded631242a",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-naming-parameters.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/naming-parameters.md",
+      "sha256": "d43ce1c245c222cab495e5d0b28122eb2406f814795be8a29aeed1592d792c7d",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-naming-resources.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/naming-resources.md",
+      "sha256": "0d0a667d42baafed7650e9ebb66cadc913ccd94e7cea0bef4b42b86e92575811",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-nested-types.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/nested-types.md",
+      "sha256": "b7315f960c92b8808e4879c8ac709d08399d86d9d09e5a4c89c0ac6338821d3d",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-operator-overloads.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/operator-overloads.md",
+      "sha256": "4e59cea63fb53639224eb8ce62221e7005619444d29f0c1424f26139315efca3",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-parameter-design.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/parameter-design.md",
+      "sha256": "519fb912e6495114d0f56cb0cb7a352c9beb7c1e0df6e9027ef6dfe1c602dc39",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-property.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/property.md",
+      "sha256": "0a38b66d82098d7b4c0ba850b9d84353f93321a48169e3c0b9e06400cf3562f8",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-protected-members.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/protected-members.md",
+      "sha256": "595d4e0a37145b99bb8804461f9ac032d6159d69bfd57e5c3502336b24c33ddf",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-sealing.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/sealing.md",
+      "sha256": "5c006eb6631950ffef66750afb379869e1ee30488bf158e64be44a3120048c80",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-serialization.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/serialization.md",
+      "sha256": "df3558dfbc8ff19065eb781d5b9732eb65e79b84ecb92f4909ef648961d8dd1a",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-static-class.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/static-class.md",
+      "sha256": "e724a4f7a18acbc091a94086266e1a778812d5c7d49e26e9b78aaa515cb98d22",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-struct.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/struct.md",
+      "sha256": "993b77fbf5c6aeeb02fba7c58fe04f9f48eaaf71957ec4c99ea2f009661dc4fb",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-system-xml-usage.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/system-xml-usage.md",
+      "sha256": "bf520c82818454dec015eeb712a4acc4c0172b70c827244ad1c552b1540b05be",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-toc.yml",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/toc.yml",
+      "sha256": "5bf6b5b01241e4f1c91cbb073ee05045f42f90d26169265ccdcdbd7a4eb1a22b",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-type.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/type.md",
+      "sha256": "b69aa1b630980ef9c7dd5a14e75f767a123b0511ef0a4b121a30d3aa52738c65",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-unsealed-classes.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/unsealed-classes.md",
+      "sha256": "b3f7a20ff8e3e218c12095dccaae5ec9f3085ca6f3f6f7fba340c1bbf5cacb9c",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-usage-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/usage-guidelines.md",
+      "sha256": "1374a05546b3fe3fa7299375feac0fa69fd49efec7b4e7171ed9209c6a9f66ab",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-using-standard-exception-types.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/using-standard-exception-types.md",
+      "sha256": "7db6152d0b2e20348751fdd6a87b45bb5257a64320479f16d10c42827c3902f7",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-fdg-virtual-members.md",
+      "url": "https://raw.githubusercontent.com/dotnet/docs/657306b1f59a35e9bcf1d7905bd9ee02174075b6/docs/standard/design-guidelines/virtual-members.md",
+      "sha256": "6a05719b3a544513b8acc344fe4526cdb6345f579c99627251f3111134c115ca",
+      "revision": "657306b1f59a35e9bcf1d7905bd9ee02174075b6",
+      "repository": "dotnet/docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "CSHARP-DOTNET-RUNTIME-LICENSE.TXT",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/LICENSE.TXT",
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-EventLogging.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/EventLogging.md",
+      "sha256": "6855460f619cf126c31673d1a5a3473a407dbabc7517751d470de54c9a3c7f35",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-adding-api-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/adding-api-guidelines.md",
+      "sha256": "480f43733996d3934ab8c7bb0879d96f553eb0f29aa5e04ebdb7159d80bedb02",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-api-guidelines-README.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/api-guidelines/README.md",
+      "sha256": "889149e008ed7688cf42f2b8879fb29663e7389e86f851b8e6cbca727c445e3b",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-api-guidelines-System.Memory.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/api-guidelines/System.Memory.md",
+      "sha256": "2352a1b0267db29234a775bfc3a8a8637242521dece6ff96aa3b33c7ac1612de",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-api-guidelines-nullability.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/api-guidelines/nullability.md",
+      "sha256": "9ab0020b2d4c20817f32a3bbf652c4a3b780093464d0fe7ed1188355c2debf3f",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-breaking-change-definitions.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/breaking-change-definitions.md",
+      "sha256": "3f724b78319a736ee0f4b81eac7b7842e984a4c91b307e95c903e4d162e5b1b0",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-breaking-change-rules.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/breaking-change-rules.md",
+      "sha256": "42b280e24e49ca001afb090d28216fdef0f527e747156b76a9054e66688ddb7c",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-breaking-changes.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/breaking-changes.md",
+      "sha256": "c0e00ec26a0a7d034b9bf5f455e545de098b8d68ca695df18e76693d052c4dc9",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-clr-code-guide.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/clr-code-guide.md",
+      "sha256": "c6386c304cd54138a0fa99519b1330f115ff60655ecceb4abfbf0e55dd9f8a92",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-clr-jit-coding-conventions.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/clr-jit-coding-conventions.md",
+      "sha256": "b51c0b4acb8c13273239609b9ae41f7562bc98878339ecc2d68fd866c2c8e287",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-code-formatting-tools.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/code-formatting-tools.md",
+      "sha256": "f8525992f05b9a0eeaa09d840671bec854f79e71f69eedb165e226a2571b0f21",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-coding-style.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/coding-style.md",
+      "sha256": "946ae20377f98773f2d9711eeb5669950c64c676983df84cadf3f871aa541323",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-cross-platform-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/cross-platform-guidelines.md",
+      "sha256": "df9b82b03b73082679dfd9de16a48125d5ccd95d1a7ded61e87763cb9f45644a",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-cross-platform-performance-and-eventing.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/cross-platform-performance-and-eventing.md",
+      "sha256": "ea488a4db2617bd60f9505d8d6e7540bec694886bf3c0798afd77251dc42438e",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-framework-design-guidelines-digest.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/framework-design-guidelines-digest.md",
+      "sha256": "fdeba6796de93381fcd6a77f027ae152d2ee00d6b4b0a409874d58b79007599a",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-interop-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/interop-guidelines.md",
+      "sha256": "4147ff78273d4242eb3268b944d8618675c3c07aae8c5f37be95384505076319",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-libraries-packaging.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/libraries-packaging.md",
+      "sha256": "46031f3d922ca3ad7f6c3298dd606cbdce899bcf149e8a2eab5cefeac922cde6",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-mono-code-guide.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/mono-code-guide.md",
+      "sha256": "1f386d7a9e783836822672c4591f2fb36af53099ec1c85a5ab154edd9cde311f",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-performance-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/performance-guidelines.md",
+      "sha256": "a4eb7b69c17f3231d70faa1dd2940aae4e228b6c55f43d6c5743f0aa1f5672b5",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-project-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/project-guidelines.md",
+      "sha256": "3bd66e8181d5120b62a9ecd0f0f5e2b34e0b94764a8011b70d68057c1590bfb1",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-source-generator-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/source-generator-guidelines.md",
+      "sha256": "548e40b983de4e604ddc7054735488e2439adcb91ed89b24e600a00714063a76",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-updating-ref-source.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/updating-ref-source.md",
+      "sha256": "baa46ab52454ee37c142a9a08352f711df5ec0ca18f155b1748f86e4cd1829e5",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-runtime-vectorization-guidelines.md",
+      "url": "https://raw.githubusercontent.com/dotnet/runtime/6d574553e558082e62acb45eec182efb57f44762/docs/coding-guidelines/vectorization-guidelines.md",
+      "sha256": "8dc93611f8636e191749409c7d2805f49770ab0827109e93b396ce63ad7f86f2",
+      "revision": "6d574553e558082e62acb45eec182efb57f44762",
+      "repository": "dotnet/runtime",
+      "license": "MIT"
+    },
+    {
+      "file": "CSHARP-WINDOWS-DOCS-LICENSE",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/LICENSE",
+      "sha256": "7183ef9749eb9b75e710a81a4c812a9405cc184f087500581a973e5929ac3f5e",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "CSHARP-WINDOWS-DOCS-LICENSE-CODE",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/LICENSE-CODE",
+      "sha256": "91f7258203fd43ba6d6f7f72b644eaedee9e3430f035c053beb6f34052f045e2",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "MIT"
+    },
+    {
+      "file": "csharp-winui-keyboard-accessibility.md",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/hub/apps/design/accessibility/keyboard-accessibility.md",
+      "sha256": "447301562d641289fd1c36e368df9ac8a5f6f3a890afbc7413df82f7d82acab4",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-winui-guidelines-for-app-settings.md",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/hub/apps/design/app-settings/guidelines-for-app-settings.md",
+      "sha256": "72697acc0149061e5f4a5d365f786b7b20466fbbb603feae31f9dfeb5566d1d3",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-winui-motion.md",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/hub/apps/design/signature-experiences/motion.md",
+      "sha256": "389c2d4eae1744d754a8808aebd5a8faf1ed208844b659bb5e52192aadabf600",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-winui-accessibility.md",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/hub/apps/develop/accessibility.md",
+      "sha256": "185a6b220c2aec8ce0d4d76e1a978e4410d17e831dc100aeb253fc4df3a1f1ab",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-winui-navigationview.md",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/hub/apps/develop/ui/controls/navigationview.md",
+      "sha256": "39e3f0d87141805a8e41875a05b3efe30ecf86a9d9abb31283f45a9cf5550fa0",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-winui-dialogs.md",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/hub/apps/develop/ui/controls/dialogs-and-flyouts/dialogs.md",
+      "sha256": "6f7c040849900c69c169bf288f0d4192a25d442b18dcbbd65fca75510611a176",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "csharp-winui-index.md",
+      "url": "https://raw.githubusercontent.com/MicrosoftDocs/windows-dev-docs/a3812316d9d6678be4e526ffb4b1c4f3958d956d/hub/apps/develop/ui/controls/dialogs-and-flyouts/index.md",
+      "sha256": "097bca378e8ff4850f2262358510774446ad16011604bc051e50d2016b83757b",
+      "revision": "a3812316d9d6678be4e526ffb4b1c4f3958d956d",
+      "repository": "MicrosoftDocs/windows-dev-docs",
+      "license": "CC-BY-4.0"
     }
   ]
 }

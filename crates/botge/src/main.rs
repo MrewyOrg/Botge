@@ -106,7 +106,7 @@ struct ActivityOptions {
   public_key: String,
   application_id: NonZeroU64,
   address: SocketAddr,
-  /// Whether the bearer-only API for the Botge iOS app is served under `/app/v1`.
+  /// Whether the bearer-only API for the Botge companion apps is served under `/app/v1`.
   app_api: activity::AppApi,
 }
 
@@ -115,7 +115,7 @@ impl Options {
   ///
   /// The bot token is required. Supplying Activity credentials also requires an application
   /// ID and enables the Activity listener, which defaults to the loopback address on port 3080.
-  /// Command registration, the message prefix, and the iOS app API are enabled only by the
+  /// Command registration, the message prefix, and the companion app API are enabled only by the
   /// literal value `true`. A non-blank `BOTGE_QUANTUM_URL` enables `/quantum-emote`, optionally
   /// with `BOTGE_QUANTUM_SECRET`.
   /// The lookup is borrowed so cold startup parsing shares one implementation across providers.

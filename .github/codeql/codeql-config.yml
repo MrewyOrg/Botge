@@ -14,3 +14,7 @@ paths-ignore:
   - .agents/references/cache
   - .github/codeql/database
   - .github/codeql/output
+  - windows/**/bin
+  - windows/**/obj
+  - windows/publish
+  - windows/TestResults

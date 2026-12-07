@@ -6,7 +6,8 @@ sidebar:
 ---
 
 Botge lets you send and stack 7TV emotes in Discord chat, browse and compose in a Discord Activity,
-play multiplayer Guess, and manage your server's catalog from the iPhone, Mac and Android apps.
+play multiplayer Guess, and manage your server's catalog from the iPhone, Mac, Android and Windows
+apps.
 
 ## Command reference
 
@@ -32,5 +33,6 @@ play multiplayer Guess, and manage your server's catalog from the iPhone, Mac an
 - [Activity & Guess](/Botge/user-guide/activity-and-guess/)
 - [iOS & Mac App](/Botge/user-guide/ios-app/)
 - [Android App](/Botge/user-guide/android-app/)
+- [Windows App](/Botge/user-guide/windows-app/)
 - [Quantum & Chemistry Emotes](/Botge/user-guide/quantum-and-chemistry/)
 - [Quotes & Server Tools](/Botge/user-guide/quotes-and-tools/)

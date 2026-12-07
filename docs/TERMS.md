@@ -1,6 +1,6 @@
 # Terms of Service and hosting guidance
 
-Last reviewed: 2026-12-04.
+Last reviewed: 2026-12-06.
 
 Botge is self-hosted software. The **operator** runs an instance and must review these use and
 integration requirements. These terms do not certify legal clearance for features, images, or
@@ -84,10 +84,11 @@ details.
 
 ## Botge app
 
-The Botge apps for iPhone, Mac and Android connect to one operator's deployment, chosen when the app
-is built. They have their own
-[app Terms of Service](https://mrewyorg.github.io/Botge/legal/app-terms/) and
-[Android app Terms of Service](https://mrewyorg.github.io/Botge/legal/android-terms/), which apply
+The Botge apps for iPhone, Mac, Android and Windows connect to one operator's deployment (chosen
+when the phone and Mac apps are built, or via `botge.local.json` next to the Windows app). They have
+their own [app Terms of Service](https://mrewyorg.github.io/Botge/legal/app-terms/),
+[Android app Terms of Service](https://mrewyorg.github.io/Botge/legal/android-terms/) and
+[Windows app Terms of Service](https://mrewyorg.github.io/Botge/legal/windows-terms/), which apply
 alongside these terms. The operator answers for the app they build and distribute.
 
 ## Operator responsibilities and service terms

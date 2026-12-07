@@ -2,7 +2,7 @@
 title: Testing & Tooling (botge-dev)
 description: Prerequisites, botge-dev CLI subcommands, test suites, and coverage gates.
 sidebar:
-  order: 5
+  order: 7
 ---
 
 Repository tooling, CI helpers, and cross-language verifiers live in `scripts/botge_dev/`, exposed
@@ -49,6 +49,7 @@ for the Activity server, Lean proofs or Android app (JDK and SDK).
 | Go origin   | `.venv/bin/botge-dev activity check`    | Lints, race tests, 90% Go coverage   |
 | iOS         | `.venv/bin/botge-dev ios ci`            | SwiftFormat, SwiftLint, 90% coverage |
 | Android     | `.venv/bin/botge-dev android ci`        | ktlint, detekt, Lint, 90% coverage   |
+| Windows     | `.venv/bin/botge-dev windows ci`        | Format, analyzers, 90% coverage      |
 | Python      | `.venv/bin/botge-dev quality python`    | Ruff `ALL`, strict Pyright, 90% cov  |
 | Shell / CI  | `.venv/bin/botge-dev quality shell`     | ShellCheck                           |
 | Workflows   | `.venv/bin/botge-dev quality workflows` | `actionlint` + inline shell          |

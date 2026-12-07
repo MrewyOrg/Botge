@@ -1,0 +1,360 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+namespace Botge.Auth;
+
+/// <summary>Stores Discord tokens between runs.</summary>
+public interface ISecretStore
+{
+    /// <summary>Reads the saved secret, or <see langword="null"/> when none is stored.</summary>
+    /// <param name="key">The secret name.</param>
+    /// <returns>The secret bytes.</returns>
+    byte[]? Read(string key);
+
+    /// <summary>Replaces the saved secret.</summary>
+    /// <param name="key">The secret name.</param>
+    /// <param name="value">The secret bytes.</param>
+    void Write(string key, byte[] value);
+
+    /// <summary>Removes the saved secret.</summary>
+    /// <param name="key">The secret name.</param>
+    void Delete(string key);
+}
+
+/// <summary>An in-memory secret store for tests.</summary>
+public sealed class MemorySecretStore : ISecretStore
+{
+    private readonly Dictionary<string, byte[]> _values = [];
+
+    /// <inheritdoc />
+    public byte[]? Read(string key) => _values.TryGetValue(key, out var value) ? value : null;
+
+    /// <inheritdoc />
+    public void Write(string key, byte[] value) => _values[key] = value;
+
+    /// <inheritdoc />
+    public void Delete(string key) => _values.Remove(key);
+}
+
+/// <summary>The session cannot provide a token without a new login.</summary>
+public sealed class SignedOutException : Exception
+{
+    /// <summary>Creates the exception.</summary>
+    public SignedOutException()
+        : base("Sign in again.")
+    {
+    }
+}
+
+/// <summary>Owns the signed-in user's Discord tokens.</summary>
+public sealed class AuthSession : IDisposable
+{
+    /// <summary>The secret-store key holding the tokens.</summary>
+    public const string TokenKey = "discord.tokens";
+
+    private readonly DiscordOAuth _oauth;
+    private readonly HttpClient _http;
+    private readonly ISecretStore _store;
+    private readonly TimeProvider _clock;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private volatile OAuthTokens? _tokens;
+    private Task<OAuthTokens>? _renewal;
+
+    /// <summary>Creates a session and restores tokens saved by an earlier run.</summary>
+    /// <param name="oauth">Builds Discord token requests.</param>
+    /// <param name="http">Sends requests to Discord. The token URL is absolute on each request.</param>
+    /// <param name="store">Persists tokens.</param>
+    /// <param name="clock">The clock. Tests fix it.</param>
+    public AuthSession(DiscordOAuth oauth, HttpClient http, ISecretStore store, TimeProvider? clock = null)
+    {
+        _oauth = oauth;
+        _http = http;
+        _store = store;
+        _clock = clock ?? TimeProvider.System;
+        _tokens = ReadStored();
+    }
+
+    /// <summary>Whether tokens are available.</summary>
+    public bool IsSignedIn => _tokens is not null;
+
+    /// <summary>Releases the renewal gate.</summary>
+    public void Dispose() => _gate.Dispose();
+
+    /// <summary>Exchanges an authorization code and saves the tokens.</summary>
+    /// <param name="code">The authorization code.</param>
+    /// <param name="pkce">The pair whose challenge started the login.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>A task that completes when the tokens are saved.</returns>
+    public Task SignInAsync(string code, Pkce pkce, CancellationToken cancellationToken = default) =>
+        SignInAsync(_oauth, code, pkce, cancellationToken);
+
+    /// <summary>Exchanges an authorization code from a redirect this session was not constructed with.</summary>
+    /// <param name="oauth">The client whose redirect received the code.</param>
+    /// <param name="code">The authorization code.</param>
+    /// <param name="pkce">The pair whose challenge started the login.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>A task that completes when the tokens are saved.</returns>
+    public async Task SignInAsync(DiscordOAuth oauth, string code, Pkce pkce, CancellationToken cancellationToken = default)
+    {
+        var tokens = await ExchangeAsync(DiscordOAuth.TokenUrl, oauth.TokenBody(code, pkce), cancellationToken)
+            .ConfigureAwait(false);
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            Save(tokens);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Returns an access token that is valid for at least 30 more seconds.</summary>
+    /// <param name="cancellationToken">Cancels the renewal.</param>
+    /// <returns>The access token.</returns>
+    /// <exception cref="SignedOutException">No usable token remains.</exception>
+    public async Task<string> AccessTokenAsync(CancellationToken cancellationToken = default)
+    {
+        var current = _tokens ?? throw new SignedOutException();
+        if (!current.IsExpiring(_clock.GetUtcNow()))
+        {
+            return current.AccessToken;
+        }
+
+        var renewed = await RenewAsync(current.AccessToken, cancellationToken).ConfigureAwait(false);
+        return renewed.AccessToken;
+    }
+
+    /// <summary>Renews the tokens even when they look valid.</summary>
+    /// <param name="cancellationToken">Cancels the renewal.</param>
+    /// <returns>The renewed tokens.</returns>
+    /// <exception cref="SignedOutException">Discord rejected the refresh token.</exception>
+    public Task<OAuthTokens> RenewAsync(CancellationToken cancellationToken = default) =>
+        RenewAsync(failedAccessToken: null, cancellationToken);
+
+    /// <summary>Renews the tokens when the current access token still matches <paramref name="failedAccessToken"/>.</summary>
+    /// <param name="failedAccessToken">The rejected access token, or <see langword="null"/> to force renewal.</param>
+    /// <param name="cancellationToken">Cancels waiting for the renewal.</param>
+    /// <returns>The current or renewed tokens.</returns>
+    /// <exception cref="SignedOutException">Discord rejected the refresh token.</exception>
+    public async Task<OAuthTokens> RenewAsync(
+        string? failedAccessToken,
+        CancellationToken cancellationToken = default)
+    {
+        Task<OAuthTokens> task;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_tokens is { } existing
+                && failedAccessToken is not null
+                && existing.AccessToken != failedAccessToken
+                && !existing.IsExpiring(_clock.GetUtcNow()))
+            {
+                return existing;
+            }
+
+            if (_renewal is not null)
+            {
+                task = _renewal;
+            }
+            else
+            {
+                var refresh = _tokens?.RefreshToken;
+                if (refresh is null)
+                {
+                    SignOutLocally();
+                    throw new SignedOutException();
+                }
+
+                task = CompleteRenewalAsync(refresh);
+                _renewal = task;
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        return await task.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<OAuthTokens> CompleteRenewalAsync(string refresh)
+    {
+        try
+        {
+            OAuthTokens renewed;
+            try
+            {
+                renewed = await ExchangeAsync(DiscordOAuth.TokenUrl, _oauth.RefreshBody(refresh), CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (LoginException exception) when (exception.Failure == LoginFailure.Rejected)
+            {
+                await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                try
+                {
+                    if (_tokens?.RefreshToken == refresh)
+                    {
+                        SignOutLocally();
+                    }
+                }
+                finally
+                {
+                    _gate.Release();
+                }
+
+                throw new SignedOutException();
+            }
+
+            await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                if (_tokens?.RefreshToken != refresh)
+                {
+                    throw new SignedOutException();
+                }
+
+                Save(renewed);
+                return renewed;
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+        finally
+        {
+            await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                _renewal = null;
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+    }
+
+    /// <summary>Revokes the access token and deletes the saved tokens.</summary>
+    /// <param name="cancellationToken">Cancels the revocation.</param>
+    /// <returns>A task that completes after the local tokens are gone.</returns>
+    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        string? access;
+        try
+        {
+            access = _tokens?.AccessToken;
+            SignOutLocally();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        if (access is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var request = Form(DiscordOAuth.RevokeUrl, _oauth.RevokeBody(access));
+            using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException)
+        {
+            // Logout still clears the device. A failed revocation expires on its own.
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Logout still clears the device if revocation timed out.
+        }
+    }
+
+    private async Task<OAuthTokens> ExchangeAsync(Uri url, string body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = Form(url, body);
+            using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return DiscordOAuth.Tokens((int)response.StatusCode, text, _clock.GetUtcNow());
+        }
+        catch (HttpRequestException)
+        {
+            throw new LoginException(LoginFailure.Network);
+        }
+        catch (IOException)
+        {
+            throw new LoginException(LoginFailure.Network);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new LoginException(LoginFailure.Network);
+        }
+    }
+
+    private void Save(OAuthTokens tokens)
+    {
+        var json = JsonSerializer.Serialize(
+            new StoredTokens(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt, tokens.Scope));
+        _store.Write(TokenKey, Encoding.UTF8.GetBytes(json));
+        _tokens = tokens;
+    }
+
+    private OAuthTokens? ReadStored()
+    {
+        byte[]? bytes;
+        try
+        {
+            bytes = _store.Read(TokenKey);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+
+        if (bytes is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var stored = JsonSerializer.Deserialize<StoredTokens>(bytes);
+            if (stored is null || string.IsNullOrEmpty(stored.AccessToken) || stored.Scope is null)
+            {
+                _store.Delete(TokenKey);
+                return null;
+            }
+
+            return new OAuthTokens(stored.AccessToken, stored.RefreshToken, stored.ExpiresAt, stored.Scope);
+        }
+        catch (JsonException)
+        {
+            _store.Delete(TokenKey);
+            return null;
+        }
+    }
+
+    private void SignOutLocally()
+    {
+        _tokens = null;
+        _store.Delete(TokenKey);
+    }
+
+    private static HttpRequestMessage Form(Uri url, string body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/x-www-form-urlencoded"),
+        };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        return request;
+    }
+
+    private sealed record StoredTokens(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt, string Scope);
+}

@@ -38,4 +38,11 @@ node_modules/
 /ios/Tools/bin/
 DerivedData/
 xcuserdata/
+# Windows companion app build output and the operator's local deployment file.
+/windows/**/bin/
+/windows/**/obj/
+/windows/TestResults/
+/windows/publish/
+/windows/signing/
+/windows/botge.local.json
 *.xcuserstate
