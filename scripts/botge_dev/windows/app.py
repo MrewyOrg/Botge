@@ -26,10 +26,15 @@ app.command(
 app.command(
     'botge_dev.windows.checks:publish_command',
     name='publish',
-    help='Publish unpackaged win-x64 and win-arm64 builds (self-contained Windows App SDK).',
+    help='Publish win-x64 and win-arm64 MSIX packages (self-contained Windows App SDK).',
+)
+app.command(
+    'botge_dev.windows.checks:sign_command',
+    name='sign',
+    help='Sign published MSIX packages with a local self-signed certificate.',
 )
 app.command(
     'botge_dev.windows.checks:ci_command',
     name='ci',
-    help='Run static checks, tests, the coverage gate, and both unpackaged publishes.',
+    help='Run static checks, tests, the coverage gate, and both MSIX publishes.',
 )

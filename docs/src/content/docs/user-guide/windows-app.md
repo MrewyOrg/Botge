@@ -16,10 +16,11 @@ Mac and Android apps, it connects to one self-hosted Botge instance when the ope
   Windows user with Windows Data Protection (DPAPI).
 - **Server switcher**: Switch servers with Discord icons from the navigation sidebar. Your last
   selected server and local catalog snapshots are remembered for faster startup.
-- **Server catalog, preview, and `/emote-compose`**: Search and filter the server's emote catalog
-  (text, comma-separated tags, motion, overlay, and added-only filters), browse 7TV Trending and Top
-  rankings, preview full emotes with links, build up to 32 `/emote-compose` layers, and add or
-  remove up to 12 emotes at once according to your permissions.
+- **Server catalog, preview, and `/emote-compose`**: Switch between **Server**, **Added only**,
+  **7TV Trending**, and **7TV Top** tabs with search, comma-separated tag, motion, and overlay
+  filters, open in-page animated emote previews with links, build up to 32 `/emote-compose` layers
+  with a live animated preview, and use **Select** mode to add or remove up to 12 emotes at once
+  according to your permissions.
 - **Server settings and history**: Administrators choose Botge's voice channel and channel status,
   the 7TV set that feeds the catalog, and who may manage emotes, and can inspect and restore catalog
   revisions inside the shell. Everyone picks their own emote border color with the color picker or
@@ -40,7 +41,10 @@ Windows Animation effects are turned off, in which case the app shows the first 
 
 An operator builds the app; see the [Windows setup guide](/Botge/development/windows/). There is no
 Microsoft Store listing. Copy `windows/botge.local.example.json` to `windows/botge.local.json`, set
-the server URL and Discord application ID, and publish unpackaged `win-x64` or `win-arm64` folders
-(which bundle the Windows App SDK self-contained and require the .NET 10 Desktop Runtime). Register
-the loopback redirect (`http://127.0.0.1:<port>/callback`) on the same Discord application the phone
-apps use, with **Public Client** enabled.
+the server URL and Discord application ID, and run `botge-dev windows publish --sign` to build and
+self-sign `Botge-win-x64.msix` and `Botge-win-arm64.msix` (which bundle the Windows App SDK
+self-contained and require the .NET 10 Desktop Runtime). Trust `windows/signing/Botge.cer` once in
+**Local Machine -> Trusted People** before installing the `.msix`. Packaged MSIX builds with
+`redirectPort` set to `null` use `discord-<APP_ID>:/authorize/callback` on the same Discord
+application the phone apps use (with **Public Client** enabled); pinned `redirectPort` values and
+unpackaged development builds use `http://127.0.0.1:<port>/callback`.

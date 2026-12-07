@@ -9,12 +9,15 @@ Native WinUI 3 companion for Windows 11. It signs in with Discord, browses the e
    (the Windows App SDK NuGet package is restored automatically).
 2. Copy `botge.local.example.json` to `botge.local.json` next to the project (it is gitignored) and
    set `apiBaseUrl` and `discordApplicationId`. A debug build may use plain HTTP to a local host.
-3. In the Discord Developer Portal, enable **Public Client** and register the loopback redirect.
-   Leave `redirectPort` null to bind an ephemeral port, or set a port and register
-   `http://127.0.0.1:<port>/callback`.
+3. In the Discord Developer Portal, enable **Public Client** and register
+   `discord-<APP_ID>:/authorize/callback` when leaving `redirectPort` as `null` in MSIX builds, or
+   `http://127.0.0.1:<port>/callback` when setting a pinned `redirectPort` (used by both MSIX and
+   unpackaged runs) or running unpackaged during development with `redirectPort` set to `null`
+   (ephemeral loopback port).
 4. Build and run `windows/Botge.App` on Windows 11. Publish with
-   `.venv/bin/botge-dev windows publish` for unpackaged `win-x64` and `win-arm64` folders (with the
-   Windows App SDK self-contained).
+   `.venv/bin/botge-dev windows publish` (add `--sign` or run `.venv/bin/botge-dev windows sign`) to
+   produce `Botge-win-x64.msix` and `Botge-win-arm64.msix` packages (with the Windows App SDK
+   self-contained) and a local self-signed certificate in `windows/signing/`.
 
 `Botge.Core` and its tests build on macOS. The WinUI window does not.
 

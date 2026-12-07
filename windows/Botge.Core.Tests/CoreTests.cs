@@ -262,6 +262,12 @@ public sealed class CatalogTests
         };
         var filter = new EmoteFilter { Query = "ca", Motion = MotionFilter.Animated, Overlay = OverlayFilter.Overlaying, ShowsOnlyAdded = true, Tags = "mem" };
         Assert.True(filter.Matches(emote));
+        Assert.True(new EmoteFilter().Matches(emote));
+        Assert.False(new EmoteFilter { Query = "dog" }.Matches(emote));
+        Assert.False(new EmoteFilter { Motion = MotionFilter.Still }.Matches(emote));
+        Assert.False(new EmoteFilter { Overlay = OverlayFilter.Regular }.Matches(emote));
+        Assert.False(new EmoteFilter { ShowsOnlyAdded = true }.Matches(emote with { IsAdded = false }));
+        Assert.False(new EmoteFilter { Tags = "nope" }.Matches(emote));
         Assert.Equal(4, filter.ActiveCount);
         Assert.Equal("FFFFFF", BorderColor.White.Hex);
         Assert.Equal("FF00AA", BorderColor.Parse("#ff00aa")!.Hex);

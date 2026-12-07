@@ -7,7 +7,7 @@
   <Window.SystemBackdrop>
     <MicaBackdrop />
   </Window.SystemBackdrop>
-  <Grid x:Name="RootGrid">
+  <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden">
     <Grid.RowDefinitions>
       <RowDefinition Height="44" />
       <RowDefinition Height="*" />
@@ -26,7 +26,8 @@
       IsBackButtonVisible="Auto"
       IsBackEnabled="False"
       IsSettingsVisible="True"
-      PaneDisplayMode="Left"
+      PaneDisplayMode="Auto"
+      OpenPaneLength="240"
       SelectionChanged="Navigation_SelectionChanged"
       BackRequested="Navigation_BackRequested">
       <NavigationView.PaneHeader>

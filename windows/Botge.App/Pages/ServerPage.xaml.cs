@@ -15,9 +15,12 @@ public sealed partial class ServerPage : Page
     private readonly Action<string> _onOpenHistory;
     private ServerSettingsModel? _settings;
     private string? _loadedFor;
+    private int _loadGeneration;
     private bool _subscribed;
     private bool _dialogOpen;
     private bool _syncingColor;
+    private bool _populating;
+    private bool _saving;
 
     /// <summary>Creates the server settings page.</summary>
     /// <param name="runtime">Shared clients and caches.</param>
@@ -37,7 +40,7 @@ public sealed partial class ServerPage : Page
     {
         get
         {
-            if (_settings is null)
+            if (_settings is null || _populating)
             {
                 return false;
             }
@@ -70,26 +73,41 @@ public sealed partial class ServerPage : Page
             return;
         }
 
+        var generation = Interlocked.Increment(ref _loadGeneration);
         var isAdmin = _shell.Guild?.IsAdministrator == true;
         AdminPanel.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
         HistoryButton.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
 
-        _settings = new ServerSettingsModel(_runtime.Api, guildId, isAdmin);
+        var next = new ServerSettingsModel(_runtime.Api, guildId, isAdmin);
         LoadingRing.IsActive = true;
+        UpdateActionButtons();
         try
         {
-            await _settings.LoadAsync();
+            await next.LoadAsync();
+            if (generation != _loadGeneration)
+            {
+                return;
+            }
+
+            _settings = next;
             ShowSaved();
             NoticeBar.IsOpen = false;
             _loadedFor = guildId;
         }
         catch (ApiException exception)
         {
-            ShowNotice(InfoBarSeverity.Error, exception.Message);
+            if (generation == _loadGeneration)
+            {
+                ShowNotice(InfoBarSeverity.Error, exception.Message);
+            }
         }
         finally
         {
-            LoadingRing.IsActive = false;
+            if (generation == _loadGeneration)
+            {
+                LoadingRing.IsActive = false;
+                UpdateActionButtons();
+            }
         }
     }
 
@@ -123,7 +141,7 @@ public sealed partial class ServerPage : Page
 
     private async void Save_Click(object sender, RoutedEventArgs args)
     {
-        if (_settings is null)
+        if (_settings is null || _saving || !HasUnsavedChanges)
         {
             return;
         }
@@ -143,7 +161,9 @@ public sealed partial class ServerPage : Page
         }
 
         CopyDrafts();
+        _saving = true;
         LoadingRing.IsActive = true;
+        UpdateActionButtons();
         try
         {
             await _settings.SaveAsync();
@@ -158,13 +178,15 @@ public sealed partial class ServerPage : Page
         }
         finally
         {
+            _saving = false;
             LoadingRing.IsActive = false;
+            UpdateActionButtons();
         }
     }
 
     private async void Discard_Click(object sender, RoutedEventArgs args)
     {
-        if (_settings is null || _dialogOpen || !HasUnsavedChanges)
+        if (_settings is null || _dialogOpen || _saving || XamlRoot is null || !HasUnsavedChanges)
         {
             return;
         }
@@ -210,6 +232,15 @@ public sealed partial class ServerPage : Page
         _onOpenHistory(guildId);
     }
 
+    private void Draft_SelectionChanged(object sender, SelectionChangedEventArgs args) =>
+        UpdateActionButtons();
+
+    private void Draft_TextChanged(object sender, TextChangedEventArgs args) =>
+        UpdateActionButtons();
+
+    private void Draft_Checked(object sender, RoutedEventArgs args) =>
+        UpdateActionButtons();
+
     private void Border_TextChanged(object sender, TextChangedEventArgs args)
     {
         if (_syncingColor)
@@ -218,6 +249,7 @@ public sealed partial class ServerPage : Page
         }
 
         SyncColorControls(BorderColor.Parse(Border.Text));
+        UpdateActionButtons();
     }
 
     private void BorderPicker_ColorChanged(ColorPicker sender, ColorChangedEventArgs args)
@@ -239,6 +271,8 @@ public sealed partial class ServerPage : Page
         {
             _syncingColor = false;
         }
+
+        UpdateActionButtons();
     }
 
     private void ClearBorder_Click(object sender, RoutedEventArgs args)
@@ -254,6 +288,8 @@ public sealed partial class ServerPage : Page
         {
             _syncingColor = false;
         }
+
+        UpdateActionButtons();
     }
 
     private void SyncColorControls(BorderColor? borderColor)
@@ -299,13 +335,13 @@ public sealed partial class ServerPage : Page
                 ChannelId = channel.Length == 0 ? null : channel,
                 Status = Status.Text,
                 IsStatusEnabled = StatusEnabled.IsChecked == true,
-            });
-            _settings.EditPolicy(_settings.Policy with
+            }.Normalized());
+            _settings.EditPolicy((_settings.Policy with
             {
                 SevenTvSet = Set.Text,
                 AllowsEveryone = Everyone.IsChecked == true,
                 AllowedRoleIds = roles,
-            });
+            }).Normalized());
         }
 
         if (string.IsNullOrWhiteSpace(Border.Text))
@@ -322,39 +358,57 @@ public sealed partial class ServerPage : Page
     {
         if (_settings is null)
         {
+            UpdateActionButtons();
             return;
         }
 
-        if (_settings.IsAdministrator)
-        {
-            List<VoiceChannel> channels = [new(string.Empty, "Disconnected"), .. _settings.Channels];
-            Channels.ItemsSource = channels;
-            var selected = _settings.Voice.ChannelId ?? "";
-            Channels.SelectedItem = channels.Find(channel => channel.Id == selected) ?? channels[0];
-            Roles.ItemsSource = _settings.Roles;
-            Roles.SelectedItems.Clear();
-            foreach (var role in _settings.Roles.Where(role => _settings.Policy.AllowedRoleIds.Contains(role.Id)))
-            {
-                Roles.SelectedItems.Add(role);
-            }
-
-            Status.Text = _settings.Voice.Status ?? "";
-            StatusEnabled.IsChecked = _settings.Voice.IsStatusEnabled;
-            Set.Text = _settings.Policy.SevenTvSet ?? "";
-            Everyone.IsChecked = _settings.Policy.AllowsEveryone;
-        }
-
-        _syncingColor = true;
+        _populating = true;
         try
         {
-            Border.Text = _settings.Border?.Hex ?? "";
+            if (_settings.IsAdministrator)
+            {
+                List<VoiceChannel> channels = [new(string.Empty, "Disconnected"), .. _settings.Channels];
+                Channels.ItemsSource = channels;
+                var selected = _settings.Voice.ChannelId ?? "";
+                Channels.SelectedItem = channels.Find(channel => channel.Id == selected) ?? channels[0];
+                Roles.ItemsSource = _settings.Roles;
+                Roles.SelectedItems.Clear();
+                foreach (var role in _settings.Roles.Where(role => _settings.Policy.AllowedRoleIds.Contains(role.Id)))
+                {
+                    Roles.SelectedItems.Add(role);
+                }
+
+                Status.Text = _settings.Voice.Status ?? "";
+                StatusEnabled.IsChecked = _settings.Voice.IsStatusEnabled;
+                Set.Text = _settings.Policy.SevenTvSet ?? "";
+                Everyone.IsChecked = _settings.Policy.AllowsEveryone;
+            }
+
+            _syncingColor = true;
+            try
+            {
+                Border.Text = _settings.Border?.Hex ?? "";
+            }
+            finally
+            {
+                _syncingColor = false;
+            }
+
+            SyncColorControls(_settings.Border);
         }
         finally
         {
-            _syncingColor = false;
+            _populating = false;
         }
 
-        SyncColorControls(_settings.Border);
+        UpdateActionButtons();
+    }
+
+    private void UpdateActionButtons()
+    {
+        var dirty = !_populating && !_saving && !LoadingRing.IsActive && HasUnsavedChanges;
+        SaveButton.IsEnabled = dirty;
+        DiscardButton.IsEnabled = dirty;
     }
 
     private void ShowNotice(InfoBarSeverity severity, string message)

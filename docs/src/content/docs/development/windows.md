@@ -26,9 +26,13 @@ dependency, so its tests run on macOS. The window builds on Windows.
 1. Install the .NET SDK named in `windows/global.json`.
 2. Copy `botge.local.example.json` to `botge.local.json` and set `apiBaseUrl` and
    `discordApplicationId`. Debug builds also accept plain HTTP to a local address.
-3. In the Discord Developer Portal, enable **Public Client**. Leave `redirectPort` `null` for an
-   ephemeral port, or pin one and register `http://127.0.0.1:<port>/callback`.
-4. Open `windows/Botge.slnx` on Windows and run `Botge.App`.
+3. In the Discord Developer Portal, enable **Public Client**. Register
+   `discord-<APP_ID>:/authorize/callback` when leaving `redirectPort` as `null` in MSIX builds
+   (matching the iOS and Android apps), or `http://127.0.0.1:<port>/callback` when setting a pinned
+   `redirectPort` (used by both MSIX and unpackaged runs) or running unpackaged with `redirectPort`
+   set to `null` (ephemeral loopback port).
+4. Open `windows/Botge.slnx` on Windows and run `Botge.App`, or build and self-sign MSIX installers
+   with `.venv/bin/botge-dev windows publish --sign`.
 
 ## Checks
 
@@ -39,7 +43,7 @@ dependency, so its tests run on macOS. The window builds on Windows.
 
 `windows static` runs `dotnet format --verify-no-changes` and a warnings-as-errors build.
 `windows test` enforces 90% line coverage per class and 90% line and branch coverage per project. CI
-on `windows-latest` also publishes unpackaged `win-x64` and `win-arm64` folders (with the Windows
+on `windows-latest` also packages `Botge-win-x64.msix` and `Botge-win-arm64.msix` (with the Windows
 App SDK self-contained). CodeQL analyzes C# with `security-and-quality` on the same schedule as the
 other languages, on a Windows runner, because the WinUI compiler does not run on Ubuntu.
 

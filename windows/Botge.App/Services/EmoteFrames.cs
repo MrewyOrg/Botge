@@ -70,6 +70,22 @@ public static class EmoteFrames
         return frames;
     }
 
+    /// <summary>Scales a stage-space blur radius into native emote pixel sigma.</summary>
+    /// <param name="displayRadius">Blur radius calibrated for a CSS-sized display box.</param>
+    /// <param name="width">Native frame width in pixels.</param>
+    /// <param name="height">Native frame height in pixels.</param>
+    /// <param name="displaySize">Rendered stage box size in DIPs.</param>
+    /// <returns>The Gaussian blur sigma in native emote pixels, or <c>0</c> when inactive or invalid.</returns>
+    public static float ScaleBlurSigma(float displayRadius, int width, int height, float displaySize = 240f)
+    {
+        if (displayRadius < 0.5f || width <= 0 || height <= 0 || displaySize <= 0f)
+        {
+            return 0f;
+        }
+
+        return displayRadius * (Math.Max(width, height) / displaySize) * 0.5f;
+    }
+
     /// <summary>Returns a blurred copy. A radius under half a pixel returns <paramref name="frame"/>.</summary>
     /// <param name="frame">The clear frame.</param>
     /// <param name="radius">The blur radius in pixels.</param>
@@ -88,7 +104,7 @@ public static class EmoteFrames
         source[..Math.Min(source.Length, destination.Length)].CopyTo(destination);
 
         using var surface = SKSurface.Create(info);
-        using var filter = SKImageFilter.CreateBlur(radius, radius);
+        using var filter = SKImageFilter.CreateBlur(radius, radius, SKShaderTileMode.Clamp);
 
         using var paint = new SKPaint { ImageFilter = filter };
         surface.Canvas.DrawBitmap(bitmap, 0, 0, SKSamplingOptions.Default, paint);

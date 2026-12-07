@@ -14,6 +14,7 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <!-- Dev Kit's design-time build uses Platform=Any CPU and no runtime id. -->
     <RuntimeIdentifier Condition="'$(DesignTimeBuild)' == 'true' and '$(RuntimeIdentifier)' == '' and ('$(Platform)' == 'AnyCPU' or '$(Platform)' == 'Any CPU')">win-x64</RuntimeIdentifier>
     <!-- WinUI handlers resume on the UI thread (CA2007). Microsoft.WindowsAppSDK.Foundation's
@@ -32,6 +33,10 @@
     <Manifest Include="$(ApplicationManifest)" />
     <Content
       Include="Assets\Botge.ico"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest" />
+    <Content
+      Include="Assets\*.png"
       CopyToOutputDirectory="PreserveNewest"
       CopyToPublishDirectory="PreserveNewest" />
     <Content

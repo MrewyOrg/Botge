@@ -43,5 +43,6 @@ xcuserdata/
 /windows/**/obj/
 /windows/TestResults/
 /windows/publish/
+/windows/signing/
 /windows/botge.local.json
 *.xcuserstate

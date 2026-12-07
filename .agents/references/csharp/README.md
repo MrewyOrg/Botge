@@ -146,11 +146,11 @@ their enclosing class so async business logic stays measured. Generated WinUI fi
 does not construct them. Also excluded, with the reason that they cannot run under `dotnet test`
 without a side effect on the machine: `DpapiSecretStore.cs` (Windows DPAPI user secret store),
 `SystemBrowser.cs` (opens the real browser), `ClientWebSocketConnector.cs` (opens a network socket),
-`GuessNotifier.cs` (posts Windows app notifications), `WindowsHello.cs` (shows the Windows Hello
-prompt) and `AppHost.cs` (composes the window and WinUI bitmap helpers). The login flow they call
-lives in `LoginCoordinator`, while `AppPreferences` and `EmoteImageCache` are pure managed services,
-so all of them stay inside the gate. `EmoteFrames`, `AppPreferences`, and `EmoteImageCache` are
-tested on Windows.
+`GuessNotifier.cs` (posts Windows app notifications), `Program.cs` (single-instance WinUI activation
+entry point), `WindowsHello.cs` (shows the Windows Hello prompt) and `AppHost.cs` (composes the
+window and WinUI bitmap helpers). The login flow they call lives in `LoginCoordinator`, while
+`AppPreferences` and `EmoteImageCache` are pure managed services, so all of them stay inside the
+gate. `EmoteFrames`, `AppPreferences`, and `EmoteImageCache` are tested on Windows.
 
 ## Provenance and licenses
 

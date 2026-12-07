@@ -9,7 +9,7 @@ public sealed partial class LoginPage : Page, IDisposable
 {
     private readonly AppRuntime _runtime;
     private readonly Action _onSignedIn;
-    private CancellationTokenSource? _loginCts;
+    private Action? _cancelLogin;
     private bool _signingIn;
 
     /// <summary>Creates the login page.</summary>
@@ -24,12 +24,7 @@ public sealed partial class LoginPage : Page, IDisposable
     }
 
     /// <summary>Cancels and disposes any active sign-in wait.</summary>
-    public void Dispose()
-    {
-        _loginCts?.Cancel();
-        _loginCts?.Dispose();
-        _loginCts = null;
-    }
+    public void Dispose() => Interlocked.Exchange(ref _cancelLogin, null)?.Invoke();
 
     private async void SignIn_Click(object sender, RoutedEventArgs args)
     {
@@ -40,20 +35,36 @@ public sealed partial class LoginPage : Page, IDisposable
 
         _signingIn = true;
         CancelLogin();
-        var cts = new CancellationTokenSource();
-        _loginCts = cts;
+        using var cts = new CancellationTokenSource();
+        Action cancelAction = cts.Cancel;
+        _cancelLogin = cancelAction;
         SetSigningInUi(active: true);
         StatusBar.IsOpen = false;
 
         try
         {
-            await LoginCoordinator.SignInAsync(
-                _runtime.Session,
-                _runtime.Configuration.DiscordApplicationId,
-                _runtime.Configuration.RedirectPort,
-                _runtime.Browser,
-                LoginCoordinator.DefaultTimeout,
-                cts.Token);
+            if (AppHost.IsPackaged && _runtime.Configuration.RedirectPort is null)
+            {
+                await LoginCoordinator.SignInWithProtocolAsync(
+                    _runtime.Session,
+                    _runtime.Configuration.DiscordApplicationId,
+                    AppHost.ProtocolCallbacks,
+                    _runtime.Browser,
+                    LoginCoordinator.DefaultTimeout,
+                    cts.Token);
+            }
+            else
+            {
+                await LoginCoordinator.SignInAsync(
+                    _runtime.Session,
+                    _runtime.Configuration.DiscordApplicationId,
+                    _runtime.Configuration.RedirectPort,
+                    _runtime.Browser,
+                    LoginCoordinator.DefaultTimeout,
+                    cts.Token);
+            }
+
+            AppHost.BringWindowToFront();
             _onSignedIn();
         }
         catch (LoginException exception)
@@ -68,18 +79,13 @@ public sealed partial class LoginPage : Page, IDisposable
         {
             _signingIn = false;
             SetSigningInUi(active: false);
-            if (ReferenceEquals(_loginCts, cts))
-            {
-                _loginCts = null;
-            }
-
-            cts.Dispose();
+            _ = Interlocked.CompareExchange(ref _cancelLogin, null, cancelAction);
         }
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs args) => CancelLogin();
 
-    private void CancelLogin() => _loginCts?.Cancel();
+    private void CancelLogin() => Interlocked.Exchange(ref _cancelLogin, null)?.Invoke();
 
     private void SetSigningInUi(bool active)
     {

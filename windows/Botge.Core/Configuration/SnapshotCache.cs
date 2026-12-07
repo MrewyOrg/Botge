@@ -8,7 +8,7 @@ public sealed class SnapshotCache
     private readonly string _directory;
 
     /// <summary>Default snapshot cache folder under local application data.</summary>
-    public static string DefaultDirectory => Path.Combine(
+    public static string DefaultDirectory => Path.Join(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Botge",
         "cache",
@@ -91,6 +91,6 @@ public sealed class SnapshotCache
 
     private string? FilePath(string key) =>
         key.Length > 0 && key.All(static character => char.IsAsciiLetterOrDigit(character) || character == '-')
-            ? Path.Combine(_directory, $"{key}.json")
+            ? Path.Join(_directory, $"{key}.json")
             : null;
 }

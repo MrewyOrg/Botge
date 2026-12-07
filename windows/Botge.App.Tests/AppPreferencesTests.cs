@@ -7,8 +7,8 @@ public sealed class AppPreferencesTests
     [Fact]
     public void DefaultsWhenMissingCorruptOrInvalidAndRoundTripsHelpers()
     {
-        var root = Path.Combine(Path.GetTempPath(), $"botge-prefs-{Guid.NewGuid():N}");
-        var path = Path.Combine(root, "preferences.json");
+        var root = Path.Join(Path.GetTempPath(), $"botge-prefs-{Guid.NewGuid():N}");
+        var path = Path.Join(root, "preferences.json");
         try
         {
             var initial = AppPreferences.Load(path);

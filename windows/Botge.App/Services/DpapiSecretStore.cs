@@ -13,7 +13,7 @@ public sealed class DpapiSecretStore : ISecretStore
     /// <summary>Creates a secret store backed by <paramref name="directory"/>.</summary>
     /// <param name="directory">Optional folder path. Defaults to <c>%LOCALAPPDATA%\Botge\secrets</c>.</param>
     public DpapiSecretStore(string? directory = null) =>
-        _directory = directory ?? Path.Combine(
+        _directory = directory ?? Path.Join(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Botge",
             "secrets");
@@ -113,6 +113,6 @@ public sealed class DpapiSecretStore : ISecretStore
             return null;
         }
 
-        return Path.Combine(_directory, $"{key}.dpapi");
+        return Path.Join(_directory, $"{key}.dpapi");
     }
 }

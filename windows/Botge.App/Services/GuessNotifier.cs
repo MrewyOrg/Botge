@@ -27,8 +27,8 @@ public static class GuessNotifier
         {
             if (!_ready)
             {
-                var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Botge.ico");
-                if (File.Exists(iconPath))
+                var iconPath = Path.Join(AppContext.BaseDirectory, "Assets", "Botge.ico");
+                if (!AppHost.IsPackaged && File.Exists(iconPath))
                 {
                     AppNotificationManager.Default.Register("Botge", new Uri(iconPath));
                 }

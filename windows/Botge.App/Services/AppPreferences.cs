@@ -29,7 +29,7 @@ public static class AppPreferences
     };
 
     /// <summary>Default preferences path in local application data.</summary>
-    public static string DefaultPath => Path.Combine(
+    public static string DefaultPath => Path.Join(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Botge",
         "preferences.json");

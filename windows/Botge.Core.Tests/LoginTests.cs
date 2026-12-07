@@ -50,21 +50,21 @@ public sealed class LoginTests
             var missing = Assert.Throws<ConfigurationException>(() => LocalConfiguration.Load(directory.FullName, false));
             Assert.Equal(ConfigurationFailure.MissingApiBaseUrl, missing.Failure);
             File.WriteAllText(
-                Path.Combine(directory.FullName, LocalConfiguration.FileName),
+                Path.Join(directory.FullName, LocalConfiguration.FileName),
                 """{"apiBaseUrl":"https://botge.example.com/app/v1","discordApplicationId":"123456789012345678","redirectPort":4317}""");
             var configuration = LocalConfiguration.Load(directory.FullName, false);
             Assert.Equal(4317, configuration.RedirectPort);
             Assert.Equal("123456789012345678", configuration.DiscordApplicationId);
-            File.WriteAllText(Path.Combine(directory.FullName, LocalConfiguration.FileName), "{");
+            File.WriteAllText(Path.Join(directory.FullName, LocalConfiguration.FileName), "{");
             Assert.Equal(
                 ConfigurationFailure.InvalidApiBaseUrl,
                 Assert.Throws<ConfigurationException>(() => LocalConfiguration.Load(directory.FullName, false)).Failure);
             File.WriteAllText(
-                Path.Combine(directory.FullName, LocalConfiguration.FileName),
+                Path.Join(directory.FullName, LocalConfiguration.FileName),
                 """{"apiBaseUrl":"https://botge.example.com/app/v1","discordApplicationId":"123456789012345678","redirectPort":"4317"}""");
             Assert.Equal(4317, LocalConfiguration.Load(directory.FullName, false).RedirectPort);
             File.WriteAllText(
-                Path.Combine(directory.FullName, LocalConfiguration.FileName),
+                Path.Join(directory.FullName, LocalConfiguration.FileName),
                 """{"apiBaseUrl":"https://botge.example.com/app/v1","discordApplicationId":"123456789012345678","redirectPort":null}""");
             Assert.Null(LocalConfiguration.Load(directory.FullName, false).RedirectPort);
         }
@@ -72,6 +72,43 @@ public sealed class LoginTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task ProtocolLoginStoresTokensAndHandlesCancellationAndMismatches()
+    {
+        var redirect = DiscordOAuth.ProtocolRedirectUri("1501941589944172684");
+        Assert.Equal("discord-1501941589944172684:/authorize/callback", redirect.AbsoluteUri);
+
+        var broker = new ProtocolCallbackBroker();
+        Assert.False(broker.TryDeliver(new Uri("discord-1501941589944172684:/authorize/callback?code=x&state=idle")));
+
+        var staleWait = broker.WaitAsync("first-state");
+        var freshWait = broker.WaitAsync("second-state");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => staleWait);
+        Assert.False(broker.TryDeliver(new Uri("discord-1501941589944172684:/authorize/callback?code=x&state=wrong")));
+        Assert.True(broker.TryDeliver(new Uri("discord-1501941589944172684:/authorize/callback?code=ok&state=second-state")));
+        Assert.Equal("ok", Query(await freshWait, "code"));
+
+        var browser = new RecordingBrowser();
+        var handler = new ScriptedHandler();
+        handler.Enqueue(200, """{"access_token":"proto-token","expires_in":3600,"token_type":"Bearer","scope":"identify","refresh_token":"proto-refresh"}""");
+        using var session = Session(handler);
+        var signing = LoginCoordinator.SignInWithProtocolAsync(session, "1501941589944172684", broker, browser);
+        var authorize = await browser.Opened.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("discord-1501941589944172684:/authorize/callback", Query(authorize, "redirect_uri"));
+        var state = Query(authorize, "state");
+        Assert.True(broker.TryDeliver(new Uri($"discord-1501941589944172684:/authorize/callback?code=abc&state={Uri.EscapeDataString(state)}")));
+        await signing;
+        Assert.Equal("proto-token", await session.AccessTokenAsync());
+
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        using var cancelledSession = Session(new ScriptedHandler());
+        var error = await Assert.ThrowsAsync<LoginException>(() =>
+            LoginCoordinator.SignInWithProtocolAsync(cancelledSession, "1501941589944172684", broker, new RecordingBrowser(), cancellation.Token));
+        Assert.Equal(LoginFailure.Cancelled, error.Failure);
+        Assert.False(cancelledSession.IsSignedIn);
     }
 
     private static AuthSession Session(ScriptedHandler handler) =>
@@ -82,9 +119,10 @@ public sealed class LoginTests
 
     private static string Query(Uri url, string name)
     {
-        foreach (var part in url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var split in url.Query.TrimStart('?')
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(static part => part.Split('=', 2)))
         {
-            var split = part.Split('=', 2);
             if (Uri.UnescapeDataString(split[0]) == name)
             {
                 return Uri.UnescapeDataString(split.Length == 2 ? split[1] : "");

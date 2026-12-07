@@ -39,6 +39,11 @@
         IsOpen="False"
         IsClosable="True"
         Severity="Error" />
+      <TextBlock
+        Style="{StaticResource CaptionTextBlockStyle}"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        Text="After authorizing in your browser, you can close that tab once Botge signs in."
+        TextWrapping="WrapWholeWords" />
     </StackPanel>
   </Grid>
 </Page>

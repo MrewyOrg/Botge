@@ -135,12 +135,9 @@ public sealed record CatalogEmote
                 labels.Add("Added");
             }
 
-            foreach (var tag in Tags)
+            foreach (var tag in Tags.Where(tag => !labels.Contains(tag, StringComparer.Ordinal)))
             {
-                if (!labels.Contains(tag, StringComparer.Ordinal))
-                {
-                    labels.Add(tag);
-                }
+                labels.Add(tag);
             }
 
             return labels;
@@ -186,12 +183,11 @@ public sealed record Catalog(
     public IReadOnlyList<CatalogEmote> Resolve(IReadOnlyList<CatalogEmote> discovered)
     {
         var index = new Dictionary<string, CatalogEmote>(StringComparer.Ordinal);
-        foreach (var emote in Emotes)
+        foreach (var entry in Emotes.SelectMany(static emote => emote.SevenTvId is { } id
+            ? [new KeyValuePair<string, CatalogEmote>(id, emote)]
+            : Array.Empty<KeyValuePair<string, CatalogEmote>>()))
         {
-            if (emote.SevenTvId is { } id && !index.ContainsKey(id))
-            {
-                index[id] = emote;
-            }
+            index.TryAdd(entry.Key, entry.Value);
         }
 
         var resolved = new CatalogEmote[discovered.Count];
@@ -298,12 +294,33 @@ public sealed class EmoteFilter
     public bool Matches(CatalogEmote emote)
     {
         var search = Query.Trim();
+        if (search.Length > 0 && !emote.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (Motion != MotionFilter.Any && emote.IsAnimated != (Motion == MotionFilter.Animated))
+        {
+            return false;
+        }
+
+        if (Overlay != OverlayFilter.Any && emote.IsOverlay != (Overlay == OverlayFilter.Overlaying))
+        {
+            return false;
+        }
+
+        if (ShowsOnlyAdded && !emote.IsAdded)
+        {
+            return false;
+        }
+
+        if (TagTerms.Count == 0)
+        {
+            return true;
+        }
+
         var labels = emote.FilterTags;
-        return (search.Length == 0 || emote.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
-            && (Motion == MotionFilter.Any || emote.IsAnimated == (Motion == MotionFilter.Animated))
-            && (Overlay == OverlayFilter.Any || emote.IsOverlay == (Overlay == OverlayFilter.Overlaying))
-            && (!ShowsOnlyAdded || emote.IsAdded)
-            && TagTerms.All(term => labels.Any(label => label.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        return TagTerms.All(term => labels.Any(label => label.Contains(term, StringComparison.OrdinalIgnoreCase)));
     }
 }
 
@@ -687,6 +704,12 @@ public sealed record GameState
     /// <returns>The text the field keeps.</returns>
     public string LimitedGuess(string text) =>
         Phase == GamePhase.Round && Hint is not null && text.Length > Hint.Length ? text[..Hint.Length] : text;
+
+    /// <summary>Formats <paramref name="hint"/> with spaces between character slots so letter counts stay readable.</summary>
+    /// <param name="hint">The hint string from the room state.</param>
+    /// <returns>The spaced hint string, or empty when <paramref name="hint"/> is blank.</returns>
+    public static string FormatHintSlots(string? hint) =>
+        string.IsNullOrWhiteSpace(hint) ? "" : string.Join<char>(' ', hint);
 }
 
 /// <summary>A message from a Guess room.</summary>

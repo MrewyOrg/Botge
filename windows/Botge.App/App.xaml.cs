@@ -23,6 +23,7 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _window = AppHost.Open();
+        AppHost.RegisterWindow(_window);
         _window.Activate();
     }
 }

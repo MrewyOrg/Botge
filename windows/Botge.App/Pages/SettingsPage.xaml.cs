@@ -29,6 +29,8 @@ public sealed partial class SettingsPage : Page
     private readonly Action _onClearCache;
     private bool _ready;
     private bool _dialogOpen;
+    private bool _verifyingLock;
+    private bool _signingOut;
 
     /// <summary>Creates the settings page.</summary>
     /// <param name="verifyWithHello">Prompts Windows Hello for toggling App Lock.</param>
@@ -58,11 +60,12 @@ public sealed partial class SettingsPage : Page
         LockTimeoutPicker.DisplayMemberPath = nameof(Choice<AppLockTimeout>.Label);
         LockTimeoutPicker.SelectedItem = Array.Find(TimeoutChoices, item => item.Value == preferences.AppLockTimeout)
             ?? TimeoutChoices[0];
+        LockTimeoutPicker.IsEnabled = LockSwitch.IsOn;
 
         var rawVersion = typeof(SettingsPage).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
             ?.InformationalVersion
-            ?? "0.1.0";
+            ?? "7.2.1";
         VersionText.Text = $"Version {rawVersion.Split('+', 2)[0]}";
         _ready = true;
     }
@@ -80,35 +83,46 @@ public sealed partial class SettingsPage : Page
 
     private async void LockSwitch_Toggled(object sender, RoutedEventArgs args)
     {
-        if (!_ready)
+        if (!_ready || _verifyingLock)
         {
             return;
         }
 
-        var next = LockSwitch.IsOn;
-        var prompt = next ? "Turn on Botge App Lock" : "Turn off Botge App Lock";
-        var failure = next
-            ? "Windows Hello could not turn on App Lock."
-            : "Windows Hello is required to turn off App Lock.";
-        var result = await _verifyWithHello(prompt, failure);
-        if (!result.Verified)
+        _verifyingLock = true;
+        LockSwitch.IsEnabled = false;
+        try
         {
-            _ready = false;
-            try
+            var next = LockSwitch.IsOn;
+            var prompt = next ? "Turn on Botge App Lock" : "Turn off Botge App Lock";
+            var failure = next
+                ? "Windows Hello could not turn on App Lock."
+                : "Windows Hello is required to turn off App Lock.";
+            var result = await _verifyWithHello(prompt, failure);
+            if (!result.Verified)
             {
-                LockSwitch.IsOn = !next;
-            }
-            finally
-            {
-                _ready = true;
+                _ready = false;
+                try
+                {
+                    LockSwitch.IsOn = !next;
+                }
+                finally
+                {
+                    _ready = true;
+                }
+
+                ShowStatus(InfoBarSeverity.Warning, "Windows Hello", result.Message ?? failure);
+                return;
             }
 
-            ShowStatus(InfoBarSeverity.Warning, "Windows Hello", result.Message ?? failure);
-            return;
+            StatusBar.IsOpen = false;
+            LockTimeoutPicker.IsEnabled = next;
+            AppPreferences.SaveAppLock(next, SelectedTimeout());
         }
-
-        StatusBar.IsOpen = false;
-        AppPreferences.SaveAppLock(next, SelectedTimeout());
+        finally
+        {
+            LockSwitch.IsEnabled = true;
+            _verifyingLock = false;
+        }
     }
 
     private void LockTimeoutPicker_SelectionChanged(object sender, SelectionChangedEventArgs args)
@@ -129,7 +143,7 @@ public sealed partial class SettingsPage : Page
 
     private async void SignOut_Click(object sender, RoutedEventArgs args)
     {
-        if (_dialogOpen)
+        if (_dialogOpen || _signingOut || XamlRoot is null)
         {
             return;
         }
@@ -160,7 +174,15 @@ public sealed partial class SettingsPage : Page
             _dialogOpen = false;
         }
 
-        await _onSignOut();
+        _signingOut = true;
+        try
+        {
+            await _onSignOut();
+        }
+        finally
+        {
+            _signingOut = false;
+        }
     }
 
     private AppLockTimeout SelectedTimeout() =>

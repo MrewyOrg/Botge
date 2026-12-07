@@ -154,7 +154,7 @@ public sealed class RegressionTests
         var directory = Directory.CreateTempSubdirectory("botge-cfg-");
         try
         {
-            var cfgFile = Path.Combine(directory.FullName, LocalConfiguration.FileName);
+            var cfgFile = Path.Join(directory.FullName, LocalConfiguration.FileName);
             File.WriteAllText(cfgFile, "[]");
             Assert.Equal(
                 ConfigurationFailure.InvalidApiBaseUrl,
@@ -228,13 +228,18 @@ public sealed class RegressionTests
     {
         var handler = new ScriptedHandler();
         handler.Enqueue(200, """{"voice":{"channelId":null,"statusEnabled":false},"channels":[]}""");
-        handler.Enqueue(200, """{"sevenTvSet":null,"allowEveryone":false,"allowedRoles":["r1"],"roles":[{"id":"r1","name":"Mod"}]}""");
+        handler.Enqueue(200, """{"sevenTvSet":null,"allowEveryone":false,"allowedRoles":["r1","r2"],"roles":[{"id":"r1","name":"Mod"},{"id":"r2","name":"Admin"}]}""");
         handler.Enqueue(200, """{"color":""}""");
         var (api, _) = WatchTests.ApiTestsClient(handler);
         var settings = new ServerSettingsModel(api, "1", isAdministrator: true);
         await settings.LoadAsync();
-        settings.EditPolicy(settings.Policy with { AllowedRoleIds = new List<string> { "r1" } });
+        settings.EditVoice(new VoiceSettings { ChannelId = "", Status = "   ", IsStatusEnabled = false });
+        settings.EditPolicy(settings.Policy with { SevenTvSet = " ", AllowedRoleIds = ["r2", "r1"] });
         Assert.False(settings.IsDirty);
+
+        Assert.Equal("", GameState.FormatHintSlots(null));
+        Assert.Equal("", GameState.FormatHintSlots("   "));
+        Assert.Equal("_ _ a _ _", GameState.FormatHintSlots("__a__"));
     }
 
     [Fact]

@@ -30,11 +30,11 @@ public sealed partial class MainWindow : Window, IDisposable
     private bool _disposed;
 
     /// <summary>Creates the shell window.</summary>
-    /// <param name="runtime">Shared clients and caches for this process.</param>
-    public MainWindow(AppRuntime runtime)
+    /// <param name="configuration">The deployment this build talks to.</param>
+    public MainWindow(AppConfiguration configuration)
     {
-        _runtime = runtime;
-        _shell = new ShellModel(runtime.Api, runtime.Snapshots);
+        _runtime = new AppRuntime(configuration);
+        _shell = new ShellModel(_runtime.Api, _runtime.Snapshots);
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -69,7 +69,6 @@ public sealed partial class MainWindow : Window, IDisposable
         if (Navigation.SettingsItem is DependencyObject settingsItem)
         {
             AutomationProperties.SetAcceleratorKey(settingsItem, "Control+,");
-            ToolTipService.SetToolTip(settingsItem, "Settings (Ctrl+,)");
         }
 
         Activated += Window_Activated;
@@ -236,6 +235,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void Window_Activated(object sender, WindowActivatedEventArgs args)
     {
+        _emotes?.SetWindowActive(args.WindowActivationState != WindowActivationState.Deactivated);
         if (_verifying)
         {
             return;
@@ -477,7 +477,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private async Task<bool> ConfirmAsync(string title, string message, string confirm, string cancel)
     {
-        if (_dialogOpen)
+        if (_dialogOpen || RootGrid.XamlRoot is null)
         {
             return false;
         }

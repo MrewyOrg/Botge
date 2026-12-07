@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Botge.Services;
@@ -12,6 +15,53 @@ namespace Botge.Services;
 /// <summary>Wires the window to the core clients.</summary>
 public static class AppHost
 {
+    private static WeakReference<Window>? s_window;
+
+    /// <summary>Whether this process is running with MSIX package identity.</summary>
+    internal static bool IsPackaged { get; } = DetectPackaged();
+
+    /// <summary>Coordinates custom-scheme OAuth callbacks from Windows protocol activation.</summary>
+    internal static ProtocolCallbackBroker ProtocolCallbacks { get; } = new();
+
+    internal static void RegisterWindow(Window window) =>
+        s_window = new WeakReference<Window>(window);
+
+    internal static void DeliverProtocolCallback(Uri callback)
+    {
+        _ = ProtocolCallbacks.TryDeliver(callback);
+        BringWindowToFront();
+    }
+
+    internal static void BringWindowToFront()
+    {
+        if (s_window?.TryGetTarget(out var window) == true)
+        {
+            _ = window.DispatcherQueue?.TryEnqueue(() =>
+            {
+                if (window.AppWindow.Presenter is OverlappedPresenter presenter
+                    && presenter.State == OverlappedPresenterState.Minimized)
+                {
+                    presenter.Restore();
+                }
+
+                window.AppWindow.MoveInZOrderAtTop();
+                window.Activate();
+            });
+        }
+    }
+
+    private static bool DetectPackaged()
+    {
+        try
+        {
+            _ = Package.Current.Id;
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or COMException)
+        {
+            return false;
+        }
+    }
     /// <summary>Opens the configuration screen, or the shell when <c>botge.local.json</c> is valid.</summary>
     /// <returns>The first window.</returns>
     public static Window Open()
@@ -24,7 +74,7 @@ public static class AppHost
         try
         {
             var configuration = LocalConfiguration.Load(AppContext.BaseDirectory, allowsLocalHttp);
-            return new MainWindow(CreateRuntime(configuration));
+            return new MainWindow(configuration);
         }
         catch (ConfigurationException exception)
         {
@@ -41,7 +91,7 @@ public static class AppHost
 
     internal static void ApplyWindowIcon(Window window)
     {
-        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Botge.ico");
+        var iconPath = Path.Join(AppContext.BaseDirectory, "Assets", "Botge.ico");
         if (File.Exists(iconPath))
         {
             window.AppWindow.SetIcon(iconPath);
@@ -57,6 +107,11 @@ public static class AppHost
 
     internal static void WriteFrame(Image image, EmoteFrame frame)
     {
+        if (frame.Width <= 0 || frame.Height <= 0 || frame.Bgra.IsEmpty)
+        {
+            return;
+        }
+
         if (image.Source is WriteableBitmap existing
             && existing.PixelWidth == frame.Width
             && existing.PixelHeight == frame.Height)
@@ -78,75 +133,73 @@ public static class AppHost
 
         image.Source = bitmap;
     }
-
-    private static AppRuntime CreateRuntime(AppConfiguration configuration)
-    {
-        SocketsHttpHandler? handler = null;
-        HttpClient? http = null;
-        AuthSession? session = null;
-        try
-        {
-            handler = new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All };
-            http = new HttpClient(handler, disposeHandler: true)
-            {
-                Timeout = TimeSpan.FromSeconds(30),
-            };
-            handler = null;
-            var rawVersion = typeof(AppHost).Assembly
-                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-                ?.InformationalVersion
-                ?? "0.1.0";
-            var cleanVersion = rawVersion.Split('+', 2)[0];
-            http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Botge-Windows", cleanVersion));
-
-            var oauth = new DiscordOAuth(configuration.DiscordApplicationId, new Uri("http://127.0.0.1/callback"));
-            session = new AuthSession(oauth, http, new DpapiSecretStore());
-            var api = new BotgeApi(configuration.ApiBaseUrl, session, http);
-            var runtime = new AppRuntime(
-                configuration,
-                session,
-                api,
-                new SevenTvDiscovery(http),
-                new SystemBrowser(),
-                http,
-                new EmoteImageCache(),
-                new SnapshotCache());
-            session = null;
-            http = null;
-            return runtime;
-        }
-        finally
-        {
-            session?.Dispose();
-            http?.Dispose();
-            handler?.Dispose();
-        }
-    }
 }
 
 /// <summary>The signed-in app's clients and caches.</summary>
-/// <param name="Configuration">The deployment this build talks to.</param>
-/// <param name="Session">Discord tokens.</param>
-/// <param name="Api">The bearer API.</param>
-/// <param name="Discovery">7TV search.</param>
-/// <param name="Browser">Opens Discord.</param>
-/// <param name="Http">Shared HTTP client.</param>
-/// <param name="ImageCache">Bounded decoded emote frame cache.</param>
-/// <param name="Snapshots">On-disk guild and catalog snapshot cache.</param>
-public sealed record AppRuntime(
-    AppConfiguration Configuration,
-    AuthSession Session,
-    BotgeApi Api,
-    SevenTvDiscovery Discovery,
-    IBrowser Browser,
-    HttpClient Http,
-    EmoteImageCache ImageCache,
-    SnapshotCache Snapshots) : IDisposable
+public sealed class AppRuntime : IDisposable
 {
+    private readonly SocketsHttpHandler _handler;
+
+    /// <summary>Creates the runtime clients and caches for <paramref name="configuration"/>.</summary>
+    /// <param name="configuration">The deployment this build talks to.</param>
+    public AppRuntime(AppConfiguration configuration)
+    {
+        Configuration = configuration;
+        _handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+            ConnectTimeout = TimeSpan.FromSeconds(10),
+        };
+        Http = new HttpClient(_handler, disposeHandler: false)
+        {
+            Timeout = TimeSpan.FromSeconds(30),
+        };
+        var rawVersion = typeof(AppHost).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion
+            ?? "7.2.1";
+        var cleanVersion = rawVersion.Split('+', 2)[0];
+        Http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Botge-Windows", cleanVersion));
+
+        var oauth = new DiscordOAuth(configuration.DiscordApplicationId, new Uri("http://127.0.0.1/callback"));
+        Session = new AuthSession(oauth, Http, new DpapiSecretStore());
+        Api = new BotgeApi(configuration.ApiBaseUrl, Session, Http);
+        Discovery = new SevenTvDiscovery(Http);
+        Browser = new SystemBrowser();
+        ImageCache = new EmoteImageCache();
+        Snapshots = new SnapshotCache();
+    }
+
+    /// <summary>The deployment this build talks to.</summary>
+    public AppConfiguration Configuration { get; }
+
+    /// <summary>Discord tokens.</summary>
+    public AuthSession Session { get; }
+
+    /// <summary>The bearer API.</summary>
+    public BotgeApi Api { get; }
+
+    /// <summary>7TV search.</summary>
+    public SevenTvDiscovery Discovery { get; }
+
+    /// <summary>Opens Discord.</summary>
+    public IBrowser Browser { get; }
+
+    /// <summary>Shared HTTP client.</summary>
+    public HttpClient Http { get; }
+
+    /// <summary>Bounded decoded emote frame cache.</summary>
+    public EmoteImageCache ImageCache { get; }
+
+    /// <summary>On-disk guild and catalog snapshot cache.</summary>
+    public SnapshotCache Snapshots { get; }
+
     /// <summary>Disposes owned HTTP and auth resources.</summary>
     public void Dispose()
     {
         Session.Dispose();
         Http.Dispose();
+        _handler.Dispose();
     }
 }

@@ -14,6 +14,7 @@ EXCLUDED_FILES = frozenset(
         'AppHost.cs',
         'ClientWebSocketConnector.cs',
         'GuessNotifier.cs',
+        'Program.cs',
         'WindowsHello.cs',
     }
 )
@@ -121,7 +122,7 @@ def _class_counts(cls: ET.Element) -> tuple[int, int, int, int]:
         total += 1
         if int(line.get('hits') or 0) > 0:
             hits += 1
-        if line.get('branch') == 'true':
+        if (line.get('branch') or '').lower() == 'true':
             match = CONDITION_COVERAGE.search(line.get('condition-coverage') or '')
             if match is not None:
                 branch_hits += int(match.group(1))

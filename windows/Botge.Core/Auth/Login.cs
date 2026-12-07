@@ -55,7 +55,7 @@ public sealed class LoopbackListener : IAsyncDisposable
             {
                 if (accepted)
                 {
-                    var page = "<!doctype html><title>Botge</title><p>You can close this window.</p>"u8.ToArray();
+                    var page = "<!doctype html><title>Botge</title><p>Signed in to Botge. You can close this window.</p>"u8.ToArray();
                     context.Response.StatusCode = 200;
                     context.Response.Headers.Add("Cache-Control", "no-store");
                     context.Response.ContentType = "text/html; charset=utf-8";
@@ -89,20 +89,17 @@ public sealed class LoopbackListener : IAsyncDisposable
         return ValueTask.CompletedTask;
     }
 
-    private static bool HasState(Uri url, string expectedState)
+    internal static bool HasState(Uri url, string expectedState)
     {
         var query = url.Query.TrimStart('?');
-        foreach (var part in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var rawState in query.Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(static part => part.Split('=', 2))
+            .Where(static split => split.Length == 2 && split[0] == "state")
+            .Select(static split => split[1]))
         {
-            var split = part.Split('=', 2);
-            if (split.Length != 2 || split[0] != "state")
-            {
-                continue;
-            }
-
             try
             {
-                if (Uri.UnescapeDataString(split[1]) == expectedState)
+                if (Uri.UnescapeDataString(rawState) == expectedState)
                 {
                     return true;
                 }
@@ -126,7 +123,71 @@ public sealed class LoopbackListener : IAsyncDisposable
     }
 }
 
-/// <summary>Signs in through the system browser and a loopback redirect.</summary>
+/// <summary>Coordinates a single in-flight custom-scheme OAuth callback from protocol activation.</summary>
+public sealed class ProtocolCallbackBroker
+{
+    private readonly object _gate = new();
+    private (string State, TaskCompletionSource<Uri> Completion)? _pending;
+
+    /// <summary>Waits for a protocol callback carrying <paramref name="expectedState"/>.</summary>
+    /// <param name="expectedState">The state sent to Discord.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The delivered callback URI.</returns>
+    public Task<Uri> WaitAsync(string expectedState, CancellationToken cancellationToken = default)
+    {
+        var completion = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<Uri>? replaced;
+        lock (_gate)
+        {
+            replaced = _pending?.Completion;
+            _pending = (expectedState, completion);
+        }
+
+        replaced?.TrySetCanceled(CancellationToken.None);
+        if (cancellationToken.CanBeCanceled)
+        {
+            _ = cancellationToken.Register(() =>
+            {
+                lock (_gate)
+                {
+                    if (_pending is { Completion: var current } && ReferenceEquals(current, completion))
+                    {
+                        _pending = null;
+                    }
+                }
+
+                _ = completion.TrySetCanceled(cancellationToken);
+            });
+        }
+
+        return completion.Task;
+    }
+
+    /// <summary>Delivers <paramref name="callback"/> if a waiter with a matching state is active.</summary>
+    /// <param name="callback">The protocol URI passed to the app.</param>
+    /// <returns><see langword="true"/> when the callback matched the active waiter; otherwise <see langword="false"/>.</returns>
+    public bool TryDeliver(Uri callback)
+    {
+        TaskCompletionSource<Uri> target;
+        lock (_gate)
+        {
+            if (_pending is { State: var expectedState, Completion: var completion }
+                && LoopbackListener.HasState(callback, expectedState))
+            {
+                _pending = null;
+                target = completion;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return target.TrySetResult(callback);
+    }
+}
+
+/// <summary>Signs in through the system browser and a loopback or protocol redirect.</summary>
 public static class LoginCoordinator
 {
     /// <summary>Default wait before an interactive sign-in times out.</summary>
@@ -193,6 +254,58 @@ public static class LoginCoordinator
             {
                 throw new LoginException(LoginFailure.Cancelled);
             }
+        }
+    }
+
+    /// <summary>Opens Discord, waits for a protocol callback via <paramref name="broker"/>, and stores the tokens.</summary>
+    /// <param name="session">The session that stores the tokens.</param>
+    /// <param name="applicationId">The Discord application ID.</param>
+    /// <param name="broker">Receives the <c>discord-&lt;id&gt;:/authorize/callback</c> URI from Windows.</param>
+    /// <param name="browser">Opens the authorization page.</param>
+    /// <param name="cancellationToken">Cancels the login.</param>
+    /// <returns>A task that completes when the tokens are saved.</returns>
+    /// <exception cref="LoginException">Discord or the redirect failed, or the wait was cancelled.</exception>
+    public static Task SignInWithProtocolAsync(
+        AuthSession session,
+        string applicationId,
+        ProtocolCallbackBroker broker,
+        IBrowser browser,
+        CancellationToken cancellationToken = default) =>
+        SignInWithProtocolAsync(session, applicationId, broker, browser, DefaultTimeout, cancellationToken);
+
+    /// <summary>Opens Discord, waits up to <paramref name="timeout"/> for a protocol callback via <paramref name="broker"/>, and stores the tokens.</summary>
+    /// <param name="session">The session that stores the tokens.</param>
+    /// <param name="applicationId">The Discord application ID.</param>
+    /// <param name="broker">Receives the <c>discord-&lt;id&gt;:/authorize/callback</c> URI from Windows.</param>
+    /// <param name="browser">Opens the authorization page.</param>
+    /// <param name="timeout">Maximum duration to wait for the callback before cancelling.</param>
+    /// <param name="cancellationToken">Cancels the login.</param>
+    /// <returns>A task that completes when the tokens are saved.</returns>
+    /// <exception cref="LoginException">Discord or the redirect failed, or the wait was cancelled or timed out.</exception>
+    public static async Task SignInWithProtocolAsync(
+        AuthSession session,
+        string applicationId,
+        ProtocolCallbackBroker broker,
+        IBrowser browser,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        var oauth = new DiscordOAuth(applicationId, DiscordOAuth.ProtocolRedirectUri(applicationId));
+        var pkce = Pkce.Create();
+        var state = Pkce.Token();
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(timeout);
+        var waiting = broker.WaitAsync(state, timeoutCts.Token);
+        browser.Open(oauth.AuthorizationUrl(pkce, state));
+        try
+        {
+            var callback = await waiting.ConfigureAwait(false);
+            await session.SignInAsync(oauth, oauth.AuthorizationCode(callback, state), pkce, timeoutCts.Token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw new LoginException(LoginFailure.Cancelled);
         }
     }
 }

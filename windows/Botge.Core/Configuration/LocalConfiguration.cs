@@ -15,7 +15,7 @@ public static class LocalConfiguration
     /// <exception cref="ConfigurationException">The file is missing or a value is invalid.</exception>
     public static AppConfiguration Load(string directory, bool allowsLocalHttp)
     {
-        var path = Path.Combine(directory, FileName);
+        var path = Path.Join(directory, FileName);
         if (!File.Exists(path))
         {
             throw new ConfigurationException(ConfigurationFailure.MissingApiBaseUrl);

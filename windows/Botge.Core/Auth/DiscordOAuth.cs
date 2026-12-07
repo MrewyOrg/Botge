@@ -118,6 +118,12 @@ public sealed class DiscordOAuth
     /// <summary>The redirect URI registered for this login.</summary>
     public Uri RedirectUri { get; }
 
+    /// <summary>Builds the custom-scheme redirect URI used by packaged builds (<c>discord-&lt;id&gt;:/authorize/callback</c>).</summary>
+    /// <param name="applicationId">The Discord application ID.</param>
+    /// <returns>The protocol redirect URI.</returns>
+    public static Uri ProtocolRedirectUri(string applicationId) =>
+        new($"discord-{applicationId}:/authorize/callback");
+
     /// <summary>The authorization page URL opened in the system browser.</summary>
     /// <param name="pkce">The pair whose challenge the URL carries.</param>
     /// <param name="state">A random value the callback must echo.</param>
@@ -294,9 +300,8 @@ public sealed class DiscordOAuth
             return items;
         }
 
-        foreach (var pair in text.Split('&'))
+        foreach (var split in text.Split('&').Select(static pair => pair.Split('=', 2)))
         {
-            var split = pair.Split('=', 2);
             var name = WebUtility.UrlDecode(split[0]);
             var value = split.Length == 2 ? WebUtility.UrlDecode(split[1]) : "";
             items[name] = value;

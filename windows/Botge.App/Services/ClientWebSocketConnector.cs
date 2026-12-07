@@ -68,12 +68,14 @@ public sealed class ClientWebSocketConnector : ISocketConnector
 
         public async ValueTask DisposeAsync()
         {
+            using var socket = _socket;
+            using var connectGate = _connectGate;
             try
             {
-                if (_socket.State == WebSocketState.Open)
+                if (socket.State == WebSocketState.Open)
                 {
                     using var closeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                    await _socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", closeTimeout.Token)
+                    await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", closeTimeout.Token)
                         .ConfigureAwait(false);
                 }
             }
@@ -92,11 +94,6 @@ public sealed class ClientWebSocketConnector : ISocketConnector
             catch (ObjectDisposedException)
             {
                 // Already disposed.
-            }
-            finally
-            {
-                _socket.Dispose();
-                _connectGate.Dispose();
             }
         }
 

@@ -140,14 +140,11 @@ public sealed class SevenTvDiscovery
                 throw new ApiException(ApiFailure.Malformed);
             }
 
-            var emotes = new List<CatalogEmote>();
-            foreach (var item in search.GetProperty("items").EnumerateArray())
-            {
-                if (TryEmote(item, out var emote))
-                {
-                    emotes.Add(emote);
-                }
-            }
+            var emotes = search.GetProperty("items")
+                .EnumerateArray()
+                .Select(ParseEmote)
+                .OfType<CatalogEmote>()
+                .ToList();
 
             return new DiscoveryPage(emotes, pageCount);
         }
@@ -173,12 +170,11 @@ public sealed class SevenTvDiscovery
         }
     }
 
-    private static bool TryEmote(JsonElement item, out CatalogEmote emote)
+    private static CatalogEmote? ParseEmote(JsonElement item)
     {
-        emote = null!;
         if (item.ValueKind != JsonValueKind.Object)
         {
-            return false;
+            return null;
         }
 
         if (!item.TryGetProperty("id", out var idElement)
@@ -186,7 +182,7 @@ public sealed class SevenTvDiscovery
             || idElement.GetString() is not { } id
             || !SevenTvId.IsValid(id))
         {
-            return false;
+            return null;
         }
 
         if (!item.TryGetProperty("defaultName", out var nameElement)
@@ -194,12 +190,12 @@ public sealed class SevenTvDiscovery
             || nameElement.GetString() is not { } name
             || !Acceptable(name))
         {
-            return false;
+            return null;
         }
 
         if (!item.TryGetProperty("flags", out var flags) || flags.ValueKind != JsonValueKind.Object)
         {
-            return false;
+            return null;
         }
 
         if (TryFlag(flags, "nsfw") is not false
@@ -207,33 +203,29 @@ public sealed class SevenTvDiscovery
             || TryFlag(flags, "publicListed") is not true
             || TryFlag(flags, "animated") is not { } isAnimated)
         {
-            return false;
+            return null;
         }
 
         var isOverlay = TryFlag(flags, "defaultZeroWidth") is true;
-        var urls = new HashSet<string>(StringComparer.Ordinal);
-        if (item.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var image in images.EnumerateArray())
-            {
-                if (image.ValueKind == JsonValueKind.Object
+        var urls = item.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array
+            ? images.EnumerateArray()
+                .Select(static image => image.ValueKind == JsonValueKind.Object
                     && image.TryGetProperty("url", out var url)
                     && url.ValueKind == JsonValueKind.String
-                    && url.GetString() is { } text)
-                {
-                    urls.Add(text);
-                }
-            }
-        }
+                    ? url.GetString()
+                    : null)
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
 
         var tile = ImagePath(urls, id, ["2x", "1x", "3x", "4x"]);
         if (tile is null)
         {
-            return false;
+            return null;
         }
 
         var preview = ImagePath(urls, id, ["4x", "3x", "2x", "1x"]);
-        emote = new CatalogEmote
+        return new CatalogEmote
         {
             Name = name,
             Source = EmoteSource.SevenTv,
@@ -244,7 +236,6 @@ public sealed class SevenTvDiscovery
             SevenTvId = id,
             Preview = preview == tile ? null : preview,
         };
-        return true;
     }
 
     private static bool? TryFlag(JsonElement flags, string name)
@@ -292,17 +283,16 @@ public sealed class SevenTvDiscovery
         && name.EnumerateRunes().Count() <= 80
         && name.All(static character => !char.IsControl(character));
 
+    private static readonly string[] Formats = ["webp", "avif", "png", "gif"];
+
     private static string? ImagePath(HashSet<string> urls, string id, IReadOnlyList<string> sizes)
     {
-        foreach (var size in sizes)
+        foreach (var path in sizes.SelectMany(size =>
+            Formats.Select(format => $"/emote/{id}/{size}.{format}")))
         {
-            foreach (var format in new[] { "webp", "avif", "png", "gif" })
+            if (urls.Contains("https://cdn.7tv.app" + path))
             {
-                var path = $"/emote/{id}/{size}.{format}";
-                if (urls.Contains("https://cdn.7tv.app" + path))
-                {
-                    return "/7tv-cdn" + path;
-                }
+                return "/7tv-cdn" + path;
             }
         }
 

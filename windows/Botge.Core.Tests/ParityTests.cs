@@ -178,7 +178,7 @@ public sealed class ParityTests
     [Fact]
     public void SnapshotCacheRoundTripsAndIgnoresBadKeysAndCorruptData()
     {
-        var root = Path.Combine(Path.GetTempPath(), $"botge-snap-{Guid.NewGuid():N}");
+        var root = Path.Join(Path.GetTempPath(), $"botge-snap-{Guid.NewGuid():N}");
         var cache = new SnapshotCache(root);
         try
         {
@@ -197,14 +197,14 @@ public sealed class ParityTests
             Assert.Single(loaded);
             Assert.Equal("1", loaded[0].Id);
 
-            File.WriteAllText(Path.Combine(root, "corrupt.json"), "{not-json");
+            File.WriteAllText(Path.Join(root, "corrupt.json"), "{not-json");
             Assert.Null(cache.Read<List<SharedGuild>>("corrupt"));
 
             // Target-as-directory triggers temp cleanup in Write; file-as-directory triggers Read/Write guards.
-            Directory.CreateDirectory(Path.Combine(root, "dirkey.json"));
+            Directory.CreateDirectory(Path.Join(root, "dirkey.json"));
             cache.Write("dirkey", guilds);
 
-            var blockedDir = Path.Combine(root, "blocked-file");
+            var blockedDir = Path.Join(root, "blocked-file");
             File.WriteAllText(blockedDir, "not a directory");
             var blockedCache = new SnapshotCache(blockedDir);
             blockedCache.Write("guilds", guilds);
@@ -227,7 +227,7 @@ public sealed class ParityTests
     [Fact]
     public async Task ShellAndEmotesModelsUseSnapshotCacheAndResolveTrending()
     {
-        var root = Path.Combine(Path.GetTempPath(), $"botge-model-snap-{Guid.NewGuid():N}");
+        var root = Path.Join(Path.GetTempPath(), $"botge-model-snap-{Guid.NewGuid():N}");
         var cache = new SnapshotCache(root);
         try
         {
@@ -281,7 +281,9 @@ public sealed class ParityTests
             }
             """;
             var (api, _) = WatchTests.ApiTestsClient(handler);
-            var discovery = new SevenTvDiscovery(new HttpClient(new DiscoveryStub(discoveryJson)));
+            var discoveryHandler = new ScriptedHandler();
+            discoveryHandler.Enqueue(200, discoveryJson);
+            var discovery = new SevenTvDiscovery(new HttpClient(discoveryHandler));
 
             var shell = new ShellModel(api, cache);
             Assert.False(shell.LoadCached());
@@ -337,15 +339,6 @@ public sealed class ParityTests
                 new NoopBrowser(),
                 TimeSpan.FromMilliseconds(30)));
         Assert.Equal(LoginFailure.Cancelled, failure.Failure);
-    }
-
-    private sealed class DiscoveryStub(string body) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json"),
-            });
     }
 
     private sealed class NoopBrowser : IBrowser

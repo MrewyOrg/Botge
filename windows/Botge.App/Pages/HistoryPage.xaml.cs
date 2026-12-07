@@ -101,7 +101,7 @@ public sealed partial class HistoryPage : Page
 
     private async void Restore_Click(object sender, RoutedEventArgs args)
     {
-        if (_history.Preview is not { HasChanges: true } || _dialogOpen)
+        if (_history.Preview is not { HasChanges: true } || _dialogOpen || _loading || XamlRoot is null)
         {
             return;
         }
@@ -132,6 +132,8 @@ public sealed partial class HistoryPage : Page
             _dialogOpen = false;
         }
 
+        RestoreButton.IsEnabled = false;
+        LoadingRing.IsActive = true;
         try
         {
             await _history.RestoreAsync();
@@ -141,6 +143,11 @@ public sealed partial class HistoryPage : Page
         catch (ApiException exception)
         {
             ShowNotice(InfoBarSeverity.Error, exception.Message);
+            RestoreButton.IsEnabled = _history.Preview is { HasChanges: true };
+        }
+        finally
+        {
+            LoadingRing.IsActive = false;
         }
     }
 

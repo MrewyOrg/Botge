@@ -681,11 +681,11 @@ public sealed class ServerSettingsModel : ObservableModel
         {
             var voice = await _api.VoiceOptionsAsync(_guildId, cancellationToken).ConfigureAwait(false);
             var policy = await _api.EmotePolicyAsync(_guildId, cancellationToken).ConfigureAwait(false);
-            _savedVoice = voice.Settings;
-            _voice = voice.Settings;
+            _savedVoice = voice.Settings.Normalized();
+            _voice = _savedVoice;
             _channels = voice.Choices;
-            _savedPolicy = policy.Policy;
-            _policy = policy.Policy;
+            _savedPolicy = policy.Policy.Normalized();
+            _policy = _savedPolicy;
             _roles = policy.Choices;
         }
         else
@@ -713,7 +713,7 @@ public sealed class ServerSettingsModel : ObservableModel
     /// <param name="settings">The new draft.</param>
     public void EditVoice(VoiceSettings settings)
     {
-        _voice = settings;
+        _voice = settings.Normalized();
         Notify(nameof(Voice));
         Notify(nameof(IsDirty));
     }
@@ -722,7 +722,7 @@ public sealed class ServerSettingsModel : ObservableModel
     /// <param name="policy">The new draft.</param>
     public void EditPolicy(EmotePolicy policy)
     {
-        _policy = policy;
+        _policy = policy.Normalized();
         Notify(nameof(Policy));
         Notify(nameof(IsDirty));
     }
@@ -744,16 +744,16 @@ public sealed class ServerSettingsModel : ObservableModel
         if (_isAdministrator && _voice != _savedVoice)
         {
             var saved = await _api.SaveVoiceAsync(_guildId, _voice, cancellationToken).ConfigureAwait(false);
-            _savedVoice = saved.Settings;
-            _voice = saved.Settings;
+            _savedVoice = saved.Settings.Normalized();
+            _voice = _savedVoice;
             _channels = saved.Choices;
         }
 
         if (_isAdministrator && !PoliciesEqual(_policy, _savedPolicy))
         {
             var saved = await _api.SaveEmotePolicyAsync(_guildId, _policy, cancellationToken).ConfigureAwait(false);
-            _savedPolicy = saved.Policy;
-            _policy = saved.Policy;
+            _savedPolicy = saved.Policy.Normalized();
+            _policy = _savedPolicy;
             _roles = saved.Choices;
         }
 
@@ -774,7 +774,7 @@ public sealed class ServerSettingsModel : ObservableModel
     private static bool PoliciesEqual(EmotePolicy left, EmotePolicy right) =>
         left.SevenTvSet == right.SevenTvSet
         && left.AllowsEveryone == right.AllowsEveryone
-        && left.AllowedRoleIds.SequenceEqual(right.AllowedRoleIds, StringComparer.Ordinal);
+        && left.AllowedRoleIds.ToHashSet(StringComparer.Ordinal).SetEquals(right.AllowedRoleIds);
 
     /// <summary>Drops unsaved edits.</summary>
     public void Discard()

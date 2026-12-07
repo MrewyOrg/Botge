@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 using Windows.UI.ViewManagement;
 
@@ -13,24 +15,29 @@ namespace Botge.Pages;
 /// <summary>A Guess room for the selected server. App rooms stay separate from Activity rooms.</summary>
 public sealed partial class GuessPage : Page, IDisposable
 {
+    private const float StageDisplaySize = 220f;
     private readonly AppRuntime _runtime;
     private readonly ShellModel _shell;
     private readonly UISettings _uiSettings = new();
     private GuessModel? _guess;
-    private DispatcherTimer? _frames;
     private DispatcherTimer? _blur;
     private IReadOnlyList<EmoteFrame>? _clearFrames;
+    private IReadOnlyList<EmoteFrame>? _revealFrames;
     private DateTimeOffset _roundAt;
     private DateTimeOffset _frameChangedAt;
+    private long _revealNextTick;
     private int _remainingMs;
     private int _roundMs;
     private int _roundFrameIndex;
+    private int _revealFrameIndex;
     private int _blurGeneration;
     private bool _blurPending;
+    private bool _revealRenderingHooked;
     private string? _shownImage;
     private GamePhase? _shownPhase;
     private bool _subscribed;
     private bool _dialogOpen;
+    private bool _connecting;
 
     /// <summary>Creates the Guess page.</summary>
     /// <param name="runtime">Shared clients and caches.</param>
@@ -127,12 +134,20 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private async void Create_Click(object sender, RoutedEventArgs args)
     {
+        if (_connecting)
+        {
+            return;
+        }
+
         if (TryGetModel() is not { } model)
         {
             ShowNotice(InfoBarSeverity.Warning, "Choose a server first.");
             return;
         }
 
+        _connecting = true;
+        CreateButton.IsEnabled = false;
+        JoinButton.IsEnabled = false;
         try
         {
             await model.CreateAsync();
@@ -144,14 +159,25 @@ public sealed partial class GuessPage : Page, IDisposable
         {
             ShowNotice(InfoBarSeverity.Error, exception.Message);
         }
-        catch (WebSocketException)
+        catch (Exception exception) when (exception is WebSocketException or IOException or ObjectDisposedException or OperationCanceledException)
         {
             ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
+        }
+        finally
+        {
+            _connecting = false;
+            CreateButton.IsEnabled = true;
+            JoinButton.IsEnabled = true;
         }
     }
 
     private async void Join_Click(object sender, RoutedEventArgs args)
     {
+        if (_connecting)
+        {
+            return;
+        }
+
         if (TryGetModel() is not { } model)
         {
             ShowNotice(InfoBarSeverity.Warning, "Choose a server first.");
@@ -165,6 +191,9 @@ public sealed partial class GuessPage : Page, IDisposable
             return;
         }
 
+        _connecting = true;
+        CreateButton.IsEnabled = false;
+        JoinButton.IsEnabled = false;
         try
         {
             await model.JoinAsync(room);
@@ -175,9 +204,15 @@ public sealed partial class GuessPage : Page, IDisposable
         {
             ShowNotice(InfoBarSeverity.Error, exception.Message);
         }
-        catch (WebSocketException)
+        catch (Exception exception) when (exception is WebSocketException or IOException or ObjectDisposedException or OperationCanceledException)
         {
             ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
+        }
+        finally
+        {
+            _connecting = false;
+            CreateButton.IsEnabled = true;
+            JoinButton.IsEnabled = true;
         }
     }
 
@@ -204,7 +239,7 @@ public sealed partial class GuessPage : Page, IDisposable
         {
             await model.StartAsync();
         }
-        catch (WebSocketException)
+        catch (Exception exception) when (exception is WebSocketException or IOException or ObjectDisposedException or OperationCanceledException)
         {
             ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
         }
@@ -241,6 +276,14 @@ public sealed partial class GuessPage : Page, IDisposable
         }
     }
 
+    private void Draft_TextChanged(object sender, TextChangedEventArgs args)
+    {
+        if (NoticeBar.IsOpen && NoticeBar.Message == "Wrong guess." && Draft.Text.Length > 0)
+        {
+            NoticeBar.IsOpen = false;
+        }
+    }
+
     private async Task SubmitAsync()
     {
         if (_guess is null)
@@ -248,12 +291,17 @@ public sealed partial class GuessPage : Page, IDisposable
             return;
         }
 
+        if (NoticeBar.IsOpen && NoticeBar.Message == "Wrong guess.")
+        {
+            NoticeBar.IsOpen = false;
+        }
+
         _guess.Draft = _guess.State?.LimitedGuess(Draft.Text) ?? Draft.Text;
         try
         {
             await _guess.SubmitAsync();
         }
-        catch (WebSocketException)
+        catch (Exception exception) when (exception is WebSocketException or IOException or ObjectDisposedException or OperationCanceledException)
         {
             ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
             return;
@@ -276,11 +324,16 @@ public sealed partial class GuessPage : Page, IDisposable
             StartButton.IsEnabled = false;
             Draft.IsEnabled = false;
             SubmitButton.IsEnabled = false;
-            CountdownPanel.Visibility = Visibility.Collapsed;
-            Round.Text = "";
+            Countdown.Visibility = Visibility.Collapsed;
+            RoundProgress.Visibility = Visibility.Collapsed;
+            HintPanel.Visibility = Visibility.Collapsed;
+            RevealText.Visibility = Visibility.Collapsed;
+            Round.Text = inRoom ? "Connecting to room..." : "Create or join a room to play";
+            StageStatus.Text = inRoom ? "Waiting for room state..." : "";
             Scores.ItemsSource = null;
-            Guesses.Text = "";
+            Guesses.Text = "No guesses yet.";
             Picture.Source = null;
+            Picture.Visibility = Visibility.Collapsed;
             StopTimers();
             _shownImage = null;
             _shownPhase = null;
@@ -294,18 +347,38 @@ public sealed partial class GuessPage : Page, IDisposable
             return;
         }
 
+        var enteredRound = state.Phase == GamePhase.Round && _shownPhase != GamePhase.Round;
         CopyCodeButton.IsEnabled = _guess.Room is not null;
         LeaveButton.IsEnabled = _guess.Room is not null;
         StartButton.IsEnabled = _guess.Room is not null && state.Phase is GamePhase.Lobby or GamePhase.Final;
         var isRound = state.Phase == GamePhase.Round;
         Draft.IsEnabled = isRound;
         SubmitButton.IsEnabled = isRound;
-        CountdownPanel.Visibility = isRound ? Visibility.Visible : Visibility.Collapsed;
+        Countdown.Visibility = isRound ? Visibility.Visible : Visibility.Collapsed;
+        RoundProgress.Visibility = isRound ? Visibility.Visible : Visibility.Collapsed;
 
         Round.Text = FormatRoundHeader(state, _guess.PlayerId);
+        UpdateHint(state);
+        UpdateReveal(state);
+        StageStatus.Text = state.Phase switch
+        {
+            GamePhase.Lobby => "Press Start when everyone is ready.",
+            GamePhase.Loading => "Picking emotes...",
+            GamePhase.Ready => "Get ready...",
+            GamePhase.Final when string.IsNullOrWhiteSpace(state.Notice) => "Match complete.",
+            _ => "",
+        };
+
         var playerId = _guess.PlayerId;
         Scores.ItemsSource = state.Players.Select(player => ScoreLabel(player, playerId)).ToArray();
-        Guesses.Text = string.Join("  ", state.Guesses.Select(static guess => $"{Tail(guess.Id)}: {guess.Text}"));
+        Guesses.Text = state.Guesses.Count == 0
+            ? "No guesses yet."
+            : string.Join(
+                "\n",
+                state.Guesses.Select(guess => guess.Id == playerId
+                    ? $"You: {guess.Text}"
+                    : $"Player {Tail(guess.Id)}: {guess.Text}"));
+
         if (!string.IsNullOrEmpty(_guess.Notice))
         {
             ShowNotice(InfoBarSeverity.Warning, _guess.Notice);
@@ -313,6 +386,15 @@ public sealed partial class GuessPage : Page, IDisposable
         else if (_guess.WasWrong)
         {
             ShowNotice(InfoBarSeverity.Warning, "Wrong guess.");
+        }
+        else if (enteredRound || state.Phase is GamePhase.Reveal or GamePhase.Final or GamePhase.Ready or GamePhase.Loading)
+        {
+            NoticeBar.IsOpen = false;
+        }
+
+        if (enteredRound)
+        {
+            _ = Draft.Focus(FocusState.Programmatic);
         }
 
         GuessNotifier.Show(GuessNotice.Text(state, _guess.PlayerId, AppPreferences.IsAppLockEnabled));
@@ -333,25 +415,48 @@ public sealed partial class GuessPage : Page, IDisposable
         }
     }
 
-    private static string FormatRoundHeader(GameState state, string playerId)
+    private void UpdateHint(GameState state)
     {
-        List<string> parts = [string.Create(CultureInfo.InvariantCulture, $"{state.Phase} {state.Round}/{state.Rounds}")];
-        if (!string.IsNullOrWhiteSpace(state.Hint))
+        var formatted = GameState.FormatHintSlots(state.Hint);
+        if (formatted.Length == 0 || state.Phase != GamePhase.Round || state.Hint is null)
         {
-            parts.Add(state.Hint);
+            HintPanel.Visibility = Visibility.Collapsed;
+            HintText.Text = "";
+            HintLengthText.Text = "";
+            return;
         }
 
+        HintPanel.Visibility = Visibility.Visible;
+        HintText.Text = formatted;
+        var letterCount = state.Hint.Count(static ch => ch != ' ');
+        HintLengthText.Text = letterCount == state.Hint.Length
+            ? string.Create(CultureInfo.InvariantCulture, $"{letterCount} {(letterCount == 1 ? "letter" : "letters")}")
+            : string.Create(CultureInfo.InvariantCulture, $"{letterCount} letters ({state.Hint.Length} characters)");
+    }
+
+    private void UpdateReveal(GameState state)
+    {
         if (state.Phase == GamePhase.Reveal && !string.IsNullOrWhiteSpace(state.Answer))
         {
             var points = state.Points ?? 0;
             var winner = state.Winner is null
                 ? "Time's up"
-                : state.Winner == playerId
+                : state.Winner == _guess?.PlayerId
                     ? string.Create(CultureInfo.InvariantCulture, $"You got +{points}")
                     : string.Create(CultureInfo.InvariantCulture, $"Player {Tail(state.Winner)} got +{points}");
-            parts.Add($"{state.Answer} ({winner})");
+            RevealText.Text = $"{state.Answer} ({winner})";
+            RevealText.Visibility = Visibility.Visible;
+            return;
         }
-        else if (state.Result is { } result)
+
+        RevealText.Visibility = Visibility.Collapsed;
+        RevealText.Text = "";
+    }
+
+    private static string FormatRoundHeader(GameState state, string playerId)
+    {
+        List<string> parts = [string.Create(CultureInfo.InvariantCulture, $"{state.Phase} {state.Round}/{state.Rounds}")];
+        if (state.Result is { } result)
         {
             parts.Add(result switch
             {
@@ -369,7 +474,7 @@ public sealed partial class GuessPage : Page, IDisposable
             parts.Add(state.Notice);
         }
 
-        return string.Join("  ", parts.Where(static part => !string.IsNullOrEmpty(part)));
+        return string.Join(" · ", parts.Where(static part => !string.IsNullOrEmpty(part)));
     }
 
     private async Task ShowImageAsync(string? token)
@@ -377,6 +482,7 @@ public sealed partial class GuessPage : Page, IDisposable
         StopTimers();
         _clearFrames = null;
         Picture.Source = null;
+        Picture.Visibility = Visibility.Collapsed;
         if (token is null)
         {
             return;
@@ -434,21 +540,34 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private void TrackRound(GameState? state)
     {
-        if (_clearFrames is null || _clearFrames.Count == 0)
+        StopRevealAnimation();
+        _blur?.Stop();
+        Interlocked.Increment(ref _blurGeneration);
+        _blurPending = false;
+
+        if (_clearFrames is null || _clearFrames.Count == 0 || state is null)
         {
+            Picture.Source = null;
+            Picture.Visibility = Visibility.Collapsed;
             return;
         }
 
-        _frames?.Stop();
-        Interlocked.Increment(ref _blurGeneration);
-        _blurPending = false;
-        if (state is not { Phase: GamePhase.Round })
+        if (state.Phase == GamePhase.Reveal)
         {
-            _blur?.Stop();
+            Picture.Visibility = Visibility.Visible;
             Play(_clearFrames);
             return;
         }
 
+        if (state.Phase != GamePhase.Round)
+        {
+            // Keep preloaded frames hidden during Ready so the round starts blurred immediately.
+            Picture.Source = null;
+            Picture.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Picture.Visibility = Visibility.Visible;
         _remainingMs = state.RemainingMilliseconds ?? state.RoundMilliseconds;
         _roundMs = state.RoundMilliseconds;
         _roundAt = DateTimeOffset.UtcNow;
@@ -482,11 +601,27 @@ public sealed partial class GuessPage : Page, IDisposable
 
         if (_uiSettings.AnimationsEnabled && frames.Count > 1)
         {
-            var duration = Math.Max(frames[_roundFrameIndex].DurationMilliseconds, 16);
-            if ((now - _frameChangedAt).TotalMilliseconds >= duration)
+            var duration = NormalizeFrameDurationMs(frames[_roundFrameIndex].DurationMilliseconds);
+            var elapsedFrameMs = (now - _frameChangedAt).TotalMilliseconds;
+            if (elapsedFrameMs >= duration)
             {
-                _roundFrameIndex = (_roundFrameIndex + 1) % frames.Count;
-                _frameChangedAt = now;
+                if (elapsedFrameMs > 500)
+                {
+                    _roundFrameIndex = (_roundFrameIndex + 1) % frames.Count;
+                    _frameChangedAt = now;
+                }
+                else
+                {
+                    var steps = 0;
+                    while (elapsedFrameMs >= duration && steps < frames.Count)
+                    {
+                        _frameChangedAt = _frameChangedAt.AddMilliseconds(duration);
+                        elapsedFrameMs -= duration;
+                        _roundFrameIndex = (_roundFrameIndex + 1) % frames.Count;
+                        duration = NormalizeFrameDurationMs(frames[_roundFrameIndex].DurationMilliseconds);
+                        steps++;
+                    }
+                }
             }
         }
 
@@ -501,7 +636,8 @@ public sealed partial class GuessPage : Page, IDisposable
         _blurPending = true;
         try
         {
-            var blurred = await Task.Run(() => EmoteFrames.Blur(source, radius));
+            var sigma = EmoteFrames.ScaleBlurSigma(radius, source.Width, source.Height, StageDisplaySize);
+            var blurred = await Task.Run(() => EmoteFrames.Blur(source, sigma));
             if (generation == _blurGeneration)
             {
                 AppHost.WriteFrame(Picture, blurred);
@@ -529,36 +665,87 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private void Play(IReadOnlyList<EmoteFrame> frames)
     {
-        _frames?.Stop();
-        var index = 0;
+        StopRevealAnimation();
         AppHost.WriteFrame(Picture, frames[0]);
         if (!_uiSettings.AnimationsEnabled || frames.Count < 2)
         {
             return;
         }
 
-        var timer = new DispatcherTimer
+        _revealFrames = frames;
+        _revealFrameIndex = 0;
+        _revealNextTick = Stopwatch.GetTimestamp() + DurationTicks(frames[0].DurationMilliseconds);
+        if (!_revealRenderingHooked)
         {
-            Interval = TimeSpan.FromMilliseconds(Math.Max(frames[0].DurationMilliseconds, 16)),
-        };
-        timer.Tick += (_, _) =>
+            CompositionTarget.Rendering += RevealAnimation_Rendering;
+            _revealRenderingHooked = true;
+        }
+    }
+
+    private void RevealAnimation_Rendering(object? sender, object args)
+    {
+        if (!IsLoaded || !_uiSettings.AnimationsEnabled || _revealFrames is not { Count: > 1 } frames)
         {
-            index = (index + 1) % frames.Count;
-            AppHost.WriteFrame(Picture, frames[index]);
-            timer.Interval = TimeSpan.FromMilliseconds(Math.Max(frames[index].DurationMilliseconds, 16));
-        };
-        _frames = timer;
-        timer.Start();
+            StopRevealAnimation();
+            return;
+        }
+
+        var now = Stopwatch.GetTimestamp();
+        if (now < _revealNextTick)
+        {
+            return;
+        }
+
+        if (now - _revealNextTick > Stopwatch.Frequency / 2)
+        {
+            _revealFrameIndex = (_revealFrameIndex + 1) % frames.Count;
+            _revealNextTick = now + DurationTicks(frames[_revealFrameIndex].DurationMilliseconds);
+        }
+        else
+        {
+            var steps = 0;
+            while (now >= _revealNextTick && steps < frames.Count)
+            {
+                _revealFrameIndex = (_revealFrameIndex + 1) % frames.Count;
+                _revealNextTick += DurationTicks(frames[_revealFrameIndex].DurationMilliseconds);
+                steps++;
+            }
+
+            if (now >= _revealNextTick)
+            {
+                _revealNextTick = now + DurationTicks(frames[_revealFrameIndex].DurationMilliseconds);
+            }
+        }
+
+        AppHost.WriteFrame(Picture, frames[_revealFrameIndex]);
+    }
+
+    private void StopRevealAnimation()
+    {
+        if (_revealRenderingHooked)
+        {
+            CompositionTarget.Rendering -= RevealAnimation_Rendering;
+            _revealRenderingHooked = false;
+        }
+
+        _revealFrames = null;
+        _revealFrameIndex = 0;
+        _revealNextTick = 0;
     }
 
     private void StopTimers()
     {
         Interlocked.Increment(ref _blurGeneration);
         _blurPending = false;
-        _frames?.Stop();
-        _frames = null;
+        StopRevealAnimation();
         _blur?.Stop();
     }
+
+    private static int NormalizeFrameDurationMs(int durationMs) =>
+        durationMs <= 0 ? 100 : Math.Max(durationMs, 10);
+
+    private static long DurationTicks(int durationMs) =>
+        (long)(NormalizeFrameDurationMs(durationMs) * (Stopwatch.Frequency / 1000.0));
 
     private void ShowNotice(InfoBarSeverity severity, string message)
     {
@@ -569,7 +756,7 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private async Task<bool> ConfirmAsync()
     {
-        if (_dialogOpen)
+        if (_dialogOpen || XamlRoot is null)
         {
             return false;
         }

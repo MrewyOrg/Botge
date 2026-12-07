@@ -319,7 +319,7 @@ public sealed class CoverageTests
         var handler = new ScriptedHandler();
         handler.Enqueue(200, """{"ticket":"t"}""");
         var (api, _) = WatchTests.ApiTestsClient(handler);
-        var cancelled = new CancellationTokenSource();
+        using var cancelled = new CancellationTokenSource();
         var socket = new CancellableConnector();
         var watch = new CatalogWatch(api, socket);
         await watch.RunAsync("1", () =>
