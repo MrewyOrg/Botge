@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using SkiaSharp;
 
 namespace Botge.Services;
@@ -27,7 +29,9 @@ public static class EmoteFrames
     /// <exception cref="ApiException">The file is not a decodable image.</exception>
     public static IReadOnlyList<EmoteFrame> Decode(ReadOnlyMemory<byte> bytes, bool animationsEnabled)
     {
-        using var stream = new MemoryStream(bytes.ToArray());
+        using var stream = MemoryMarshal.TryGetArray(bytes, out var segment) && segment.Array is not null
+            ? new MemoryStream(segment.Array, segment.Offset, segment.Count, writable: false)
+            : new MemoryStream(bytes.ToArray(), writable: false);
         using var codec = SKCodec.Create(stream, out var createResult);
         if (createResult != SKCodecResult.Success)
         {
@@ -42,7 +46,7 @@ public static class EmoteFrames
 
         var count = animationsEnabled ? Math.Clamp(codec.FrameCount, 1, MaxFrames) : 1;
         var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
-        var frames = new List<EmoteFrame>(count);
+        List<EmoteFrame> frames = [with(count)];
         for (var index = 0; index < count; index++)
         {
             using var bitmap = new SKBitmap(info);
@@ -113,5 +117,94 @@ public static class EmoteFrames
         return image.ReadPixels(copy.Info, copy.GetPixels(), copy.RowBytes, 0, 0)
             ? frame with { Bgra = copy.Bytes }
             : frame;
+    }
+}
+
+/// <summary>Advances animated emote frames against a monotonic tick clock.</summary>
+public sealed class EmoteFrameClock
+{
+    /// <summary>Current zero-based frame index.</summary>
+    public int Index { get; private set; }
+
+    /// <summary>Monotonic timestamp when the next frame should appear.</summary>
+    public long NextTick { get; private set; }
+
+    /// <summary>Normalizes a frame delay in milliseconds to a safe animation cadence.</summary>
+    /// <param name="durationMs">Raw frame delay in milliseconds.</param>
+    /// <returns>Normalized delay of at least 10 ms (100 ms when non-positive).</returns>
+    public static int NormalizeDurationMs(int durationMs) =>
+        durationMs <= 0 ? 100 : Math.Max(durationMs, 10);
+
+    /// <summary>Converts a frame delay in milliseconds to monotonic ticks for <paramref name="frequency"/>.</summary>
+    /// <param name="durationMs">Raw frame delay in milliseconds.</param>
+    /// <param name="frequency">Tick frequency per second.</param>
+    /// <returns>Duration in ticks.</returns>
+    public static long DurationTicks(int durationMs, long frequency) =>
+        (long)(NormalizeDurationMs(durationMs) * (frequency / 1000.0));
+
+    /// <summary>Converts a frame delay in milliseconds to <see cref="Stopwatch.Frequency"/> ticks.</summary>
+    /// <param name="durationMs">Raw frame delay in milliseconds.</param>
+    /// <returns>Duration in ticks.</returns>
+    public static long DurationTicks(int durationMs) =>
+        DurationTicks(durationMs, Stopwatch.Frequency);
+
+    /// <summary>Starts or resets playback at frame 0.</summary>
+    /// <param name="now">Current monotonic timestamp.</param>
+    /// <param name="firstFrameDurationMs">First frame delay in milliseconds.</param>
+    /// <param name="frequency">Tick frequency per second.</param>
+    public void Reset(long now, int firstFrameDurationMs, long frequency)
+    {
+        Index = 0;
+        NextTick = now + DurationTicks(firstFrameDurationMs, frequency);
+    }
+
+    /// <summary>Reschedules <see cref="NextTick"/> from <paramref name="now"/> without changing <see cref="Index"/>.</summary>
+    /// <param name="now">Current monotonic timestamp.</param>
+    /// <param name="frames">Animation frames.</param>
+    /// <param name="frequency">Tick frequency per second.</param>
+    public void Reschedule(long now, IReadOnlyList<EmoteFrame> frames, long frequency)
+    {
+        if (frames.Count == 0)
+        {
+            return;
+        }
+
+        Index = Math.Clamp(Index, 0, frames.Count - 1);
+        NextTick = now + DurationTicks(frames[Index].DurationMilliseconds, frequency);
+    }
+
+    /// <summary>Advances <see cref="Index"/> when <paramref name="now"/> reaches <see cref="NextTick"/>.</summary>
+    /// <param name="now">Current monotonic timestamp.</param>
+    /// <param name="frames">Animation frames.</param>
+    /// <param name="frequency">Tick frequency per second.</param>
+    /// <returns><see langword="true"/> when <see cref="Index"/> changed.</returns>
+    public bool Advance(long now, IReadOnlyList<EmoteFrame> frames, long frequency)
+    {
+        if (frames.Count < 2 || now < NextTick)
+        {
+            return false;
+        }
+
+        if (now - NextTick > frequency / 2)
+        {
+            Index = (Index + 1) % frames.Count;
+            NextTick = now + DurationTicks(frames[Index].DurationMilliseconds, frequency);
+            return true;
+        }
+
+        var steps = 0;
+        while (now >= NextTick && steps < frames.Count)
+        {
+            Index = (Index + 1) % frames.Count;
+            NextTick += DurationTicks(frames[Index].DurationMilliseconds, frequency);
+            steps++;
+        }
+
+        if (now >= NextTick)
+        {
+            NextTick = now + DurationTicks(frames[Index].DurationMilliseconds, frequency);
+        }
+
+        return steps > 0;
     }
 }

@@ -27,7 +27,8 @@ public sealed class Pkce
     /// <returns>The pair.</returns>
     public static Pkce FromVerifier(string verifier)
     {
-        var hash = SHA256.HashData(Encoding.ASCII.GetBytes(verifier));
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(Encoding.ASCII.GetBytes(verifier), hash);
         return new Pkce(verifier, Base64Url(hash));
     }
 
@@ -39,5 +40,5 @@ public sealed class Pkce
     /// <param name="bytes">The bytes.</param>
     /// <returns>The encoded text.</returns>
     public static string Base64Url(ReadOnlySpan<byte> bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        System.Buffers.Text.Base64Url.EncodeToString(bytes);
 }

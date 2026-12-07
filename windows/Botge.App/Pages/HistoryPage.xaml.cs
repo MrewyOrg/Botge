@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -12,7 +11,6 @@ public sealed partial class HistoryPage : Page
     private readonly string _guildName;
     private bool _loaded;
     private bool _loading;
-    private bool _dialogOpen;
     private int _selectionGeneration;
 
     /// <summary>Creates the catalog history page for one server.</summary>
@@ -55,6 +53,10 @@ public sealed partial class HistoryPage : Page
         {
             ShowNotice(InfoBarSeverity.Error, exception.Message);
         }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            // Page closed while loading history.
+        }
         finally
         {
             _loading = false;
@@ -90,6 +92,10 @@ public sealed partial class HistoryPage : Page
                 RestoreButton.IsEnabled = false;
             }
         }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            // Page closed while previewing revision.
+        }
         finally
         {
             if (generation == _selectionGeneration)
@@ -101,35 +107,18 @@ public sealed partial class HistoryPage : Page
 
     private async void Restore_Click(object sender, RoutedEventArgs args)
     {
-        if (_history.Preview is not { HasChanges: true } || _dialogOpen || _loading || XamlRoot is null)
+        if (_history.Preview is not { HasChanges: true } || _loading)
         {
             return;
         }
 
-        _dialogOpen = true;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                Title = "Restore this catalog revision?",
-                Content = "The changes shown here will be recorded as a new revision.",
-                PrimaryButtonText = "Restore",
-                CloseButtonText = "Cancel",
-                XamlRoot = XamlRoot,
-                DefaultButton = ContentDialogButton.Close,
-            };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            {
-                return;
-            }
-        }
-        catch (COMException)
+        if (!await AppHost.ConfirmAsync(
+            XamlRoot,
+            "Restore this catalog revision?",
+            "The changes shown here will be recorded as a new revision.",
+            "Restore"))
         {
             return;
-        }
-        finally
-        {
-            _dialogOpen = false;
         }
 
         RestoreButton.IsEnabled = false;
@@ -144,6 +133,10 @@ public sealed partial class HistoryPage : Page
         {
             ShowNotice(InfoBarSeverity.Error, exception.Message);
             RestoreButton.IsEnabled = _history.Preview is { HasChanges: true };
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            // Page closed while restoring revision.
         }
         finally
         {

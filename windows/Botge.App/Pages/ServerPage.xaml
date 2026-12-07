@@ -2,7 +2,8 @@
 <Page
   x:Class="Botge.Pages.ServerPage"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:api="using:Botge.Api">
   <ScrollViewer>
     <StackPanel Padding="24" Spacing="12" MaxWidth="560">
       <StackPanel Orientation="Horizontal" Spacing="8">
@@ -15,8 +16,8 @@
         <TextBlock Text="Roles that may manage emotes" />
         <ListView x:Name="Roles" SelectionMode="Multiple" MaxHeight="220" SelectionChanged="Draft_SelectionChanged">
           <ListView.ItemTemplate>
-            <DataTemplate>
-              <TextBlock Text="{Binding Name}" />
+            <DataTemplate x:DataType="api:GuildRole">
+              <TextBlock Text="{x:Bind Name}" />
             </DataTemplate>
           </ListView.ItemTemplate>
         </ListView>

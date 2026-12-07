@@ -1,10 +1,13 @@
+using System.Runtime.InteropServices;
 using Microsoft.Windows.AppNotifications;
+using Microsoft.Windows.AppNotifications.Builder;
 
 namespace Botge.Services;
 
 /// <summary>Posts the Guess match text. Windows can show it on the lock screen.</summary>
 public static class GuessNotifier
 {
+    private static readonly Lock Gate = new();
     private static bool _ready;
     private static string? _last = "";
 
@@ -12,74 +15,77 @@ public static class GuessNotifier
     /// <param name="text">The match summary from <see cref="GuessNotice"/>.</param>
     public static void Show(string? text)
     {
-        if (text == _last)
-        {
-            return;
-        }
-
-        _last = text;
         if (!AppNotificationManager.IsSupported())
         {
             return;
         }
 
-        try
+        lock (Gate)
         {
-            if (!_ready)
+            if (text == _last)
             {
-                var iconPath = Path.Join(AppContext.BaseDirectory, "Assets", "Botge.ico");
-                if (!AppHost.IsPackaged && File.Exists(iconPath))
-                {
-                    AppNotificationManager.Default.Register("Botge", new Uri(iconPath));
-                }
-                else
-                {
-                    AppNotificationManager.Default.Register();
-                }
-
-                _ready = true;
-            }
-
-            if (text is null)
-            {
-                _ = AppNotificationManager.Default.RemoveByTagAsync("guess");
                 return;
             }
 
-            var body = System.Security.SecurityElement.Escape(text);
-            var notification = new AppNotification(
-                "<toast><visual><binding template=\"ToastGeneric\"><text>Guess</text><text>"
-                + body
-                + "</text></binding></visual></toast>")
+            _last = text;
+            try
             {
-                Tag = "guess",
-            };
-            AppNotificationManager.Default.Show(notification);
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-            // An unpackaged app without a Start menu identity cannot post toasts.
+                if (!_ready)
+                {
+                    var iconPath = Path.Join(AppContext.BaseDirectory, "Assets", "Botge.ico");
+                    if (!AppHost.IsPackaged && File.Exists(iconPath))
+                    {
+                        AppNotificationManager.Default.Register("Botge", new Uri(iconPath));
+                    }
+                    else
+                    {
+                        AppNotificationManager.Default.Register();
+                    }
+
+                    _ready = true;
+                }
+
+                if (text is null)
+                {
+                    AppHost.Observe(AppNotificationManager.Default.RemoveByTagAsync("guess").AsTask());
+                    return;
+                }
+
+                var notification = new AppNotificationBuilder()
+                    .AddText("Guess")
+                    .AddText(text)
+                    .SetTag("guess")
+                    .BuildNotification();
+                AppNotificationManager.Default.Show(notification);
+            }
+            catch (COMException)
+            {
+                // An unpackaged app without a Start menu identity cannot post toasts.
+            }
         }
     }
 
     /// <summary>Clears any active Guess toast and unregisters the notification sink.</summary>
     public static void Shutdown()
     {
-        if (!_ready)
+        lock (Gate)
         {
-            return;
-        }
+            if (!_ready)
+            {
+                return;
+            }
 
-        _last = "";
-        _ready = false;
-        try
-        {
-            _ = AppNotificationManager.Default.RemoveByTagAsync("guess");
-            AppNotificationManager.Default.Unregister();
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-            // Ignore shutdown errors in unpackaged hosts.
+            _last = "";
+            _ready = false;
+            try
+            {
+                AppHost.Observe(AppNotificationManager.Default.RemoveByTagAsync("guess").AsTask());
+                AppNotificationManager.Default.Unregister();
+            }
+            catch (COMException)
+            {
+                // Ignore shutdown errors in unpackaged hosts.
+            }
         }
     }
 }

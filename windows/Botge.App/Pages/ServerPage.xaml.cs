@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -17,7 +16,6 @@ public sealed partial class ServerPage : Page
     private string? _loadedFor;
     private int _loadGeneration;
     private bool _subscribed;
-    private bool _dialogOpen;
     private bool _syncingColor;
     private bool _populating;
     private bool _saving;
@@ -176,6 +174,10 @@ public sealed partial class ServerPage : Page
         {
             ShowNotice(InfoBarSeverity.Error, exception.Message);
         }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            // Page closed while saving settings.
+        }
         finally
         {
             _saving = false;
@@ -186,35 +188,19 @@ public sealed partial class ServerPage : Page
 
     private async void Discard_Click(object sender, RoutedEventArgs args)
     {
-        if (_settings is null || _dialogOpen || _saving || XamlRoot is null || !HasUnsavedChanges)
+        if (_settings is null || _saving || !HasUnsavedChanges)
         {
             return;
         }
 
-        _dialogOpen = true;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                Title = "Discard changes?",
-                Content = "The drafts go back to the last saved settings.",
-                PrimaryButtonText = "Discard",
-                CloseButtonText = "Keep editing",
-                XamlRoot = XamlRoot,
-                DefaultButton = ContentDialogButton.Close,
-            };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            {
-                return;
-            }
-        }
-        catch (COMException)
+        if (!await AppHost.ConfirmAsync(
+            XamlRoot,
+            "Discard changes?",
+            "The drafts go back to the last saved settings.",
+            "Discard",
+            "Keep editing"))
         {
             return;
-        }
-        finally
-        {
-            _dialogOpen = false;
         }
 
         DiscardDrafts();

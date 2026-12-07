@@ -6,8 +6,8 @@ public sealed class EmoteImageCache
     /// <summary>Default decoded pixel budget (64 MiB).</summary>
     public const long DefaultMaxBytes = 64L * 1024L * 1024L;
 
-    private readonly object _gate = new();
-    private readonly Dictionary<string, LinkedListNode<CacheEntry>> _entries = new(StringComparer.Ordinal);
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, LinkedListNode<CacheEntry>> _entries = [with(StringComparer.Ordinal)];
     private readonly LinkedList<CacheEntry> _order = new();
     private long _totalBytes;
 

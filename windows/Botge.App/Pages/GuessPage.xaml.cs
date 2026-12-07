@@ -19,24 +19,20 @@ public sealed partial class GuessPage : Page, IDisposable
     private readonly AppRuntime _runtime;
     private readonly ShellModel _shell;
     private readonly UISettings _uiSettings = new();
+    private readonly EmoteAnimator _animator;
     private GuessModel? _guess;
     private DispatcherTimer? _blur;
     private IReadOnlyList<EmoteFrame>? _clearFrames;
-    private IReadOnlyList<EmoteFrame>? _revealFrames;
-    private DateTimeOffset _roundAt;
-    private DateTimeOffset _frameChangedAt;
-    private long _revealNextTick;
+    private long _roundAt;
+    private long _frameChangedAt;
     private int _remainingMs;
     private int _roundMs;
     private int _roundFrameIndex;
-    private int _revealFrameIndex;
     private int _blurGeneration;
     private bool _blurPending;
-    private bool _revealRenderingHooked;
     private string? _shownImage;
     private GamePhase? _shownPhase;
     private bool _subscribed;
-    private bool _dialogOpen;
     private bool _connecting;
 
     /// <summary>Creates the Guess page.</summary>
@@ -46,6 +42,7 @@ public sealed partial class GuessPage : Page, IDisposable
     {
         _runtime = runtime;
         _shell = shell;
+        _animator = new EmoteAnimator(_uiSettings);
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -55,10 +52,11 @@ public sealed partial class GuessPage : Page, IDisposable
     public void Dispose()
     {
         StopTimers();
+        _animator.Clear();
         if (_guess is not null)
         {
             _guess.PropertyChanged -= OnGuessChanged;
-            _ = _guess.DisposeAsync().AsTask();
+            AppHost.Observe(_guess.DisposeAsync().AsTask());
             _guess = null;
         }
 
@@ -70,6 +68,7 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
+        _animator.SetLoaded(true);
         if (!_subscribed)
         {
             _shell.PropertyChanged += OnShellPropertyChanged;
@@ -79,6 +78,7 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private void OnUnloaded(object sender, RoutedEventArgs args)
     {
+        _animator.SetLoaded(false);
         if (_subscribed)
         {
             _shell.PropertyChanged -= OnShellPropertyChanged;
@@ -252,17 +252,29 @@ public sealed partial class GuessPage : Page, IDisposable
             return;
         }
 
-        if (_guess.NeedsLeaveConfirmation && !await ConfirmAsync())
+        try
         {
-            return;
-        }
+            if (_guess.NeedsLeaveConfirmation && !await AppHost.ConfirmAsync(
+                XamlRoot,
+                "Leave the match?",
+                "The match is still running.",
+                "Leave",
+                "Stay"))
+            {
+                return;
+            }
 
-        StopTimers();
-        _shownImage = null;
-        _shownPhase = null;
-        _clearFrames = null;
-        await _guess.LeaveAsync();
-        ShowState();
+            StopTimers();
+            _shownImage = null;
+            _shownPhase = null;
+            _clearFrames = null;
+            await _guess.LeaveAsync();
+            ShowState();
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or COMException)
+        {
+            // Page closed while leaving room.
+        }
     }
 
     private async void Submit_Click(object sender, RoutedEventArgs args) => await SubmitAsync();
@@ -303,7 +315,11 @@ public sealed partial class GuessPage : Page, IDisposable
         }
         catch (Exception exception) when (exception is WebSocketException or IOException or ObjectDisposedException or OperationCanceledException)
         {
-            ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
+            if (IsLoaded)
+            {
+                ShowNotice(InfoBarSeverity.Error, "The room connection closed.");
+            }
+
             return;
         }
 
@@ -465,7 +481,6 @@ public sealed partial class GuessPage : Page, IDisposable
                 MatchResult.Won won => won.PlayerId == playerId
                     ? "You won!"
                     : $"Player {Tail(won.PlayerId)} won",
-                _ => "",
             });
         }
 
@@ -495,40 +510,37 @@ public sealed partial class GuessPage : Page, IDisposable
         }
 
         var animationsEnabled = _uiSettings.AnimationsEnabled;
-        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"{url}|{(animationsEnabled ? 1 : 0)}");
-        if (_runtime.ImageCache.TryGet(cacheKey, out var cached))
+        if (_runtime.FrameLoader.TryGetCached(url, animationsEnabled) is { } cached)
         {
             _clearFrames = cached;
             TrackRound(_guess?.State);
             return;
         }
 
+        IReadOnlyList<EmoteFrame>? decoded;
         try
         {
-            var bytes = await _runtime.Http.GetByteArrayAsync(url);
-            if (token != _shownImage)
-            {
-                return;
-            }
-
-            var decoded = await Task.Run(() => EmoteFrames.Decode(bytes, animationsEnabled));
-            _runtime.ImageCache.Set(cacheKey, decoded);
-            if (token != _shownImage)
-            {
-                return;
-            }
-
-            _clearFrames = decoded;
-            TrackRound(_guess?.State);
+            decoded = await _runtime.FrameLoader.LoadAsync(url, animationsEnabled);
         }
-        catch (HttpRequestException)
+        catch (OperationCanceledException)
+        {
+            // HTTP timeout or page disposal cancelled the image download.
+            return;
+        }
+
+        if (token != _shownImage)
+        {
+            return;
+        }
+
+        if (decoded is null)
         {
             ShowNotice(InfoBarSeverity.Error, "The round image could not be loaded.");
+            return;
         }
-        catch (ApiException)
-        {
-            ShowNotice(InfoBarSeverity.Error, "The round image could not be loaded.");
-        }
+
+        _clearFrames = decoded;
+        TrackRound(_guess?.State);
     }
 
     private static string ScoreLabel(GameScore player, string playerId) =>
@@ -540,7 +552,7 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private void TrackRound(GameState? state)
     {
-        StopRevealAnimation();
+        _animator.Stop(Picture);
         _blur?.Stop();
         Interlocked.Increment(ref _blurGeneration);
         _blurPending = false;
@@ -555,7 +567,7 @@ public sealed partial class GuessPage : Page, IDisposable
         if (state.Phase == GamePhase.Reveal)
         {
             Picture.Visibility = Visibility.Visible;
-            Play(_clearFrames);
+            _animator.Start(Picture, _clearFrames);
             return;
         }
 
@@ -570,7 +582,7 @@ public sealed partial class GuessPage : Page, IDisposable
         Picture.Visibility = Visibility.Visible;
         _remainingMs = state.RemainingMilliseconds ?? state.RoundMilliseconds;
         _roundMs = state.RoundMilliseconds;
-        _roundAt = DateTimeOffset.UtcNow;
+        _roundAt = Stopwatch.GetTimestamp();
         _frameChangedAt = _roundAt;
         _roundFrameIndex = 0;
         UpdateCountdownUi(_remainingMs);
@@ -579,7 +591,7 @@ public sealed partial class GuessPage : Page, IDisposable
         _blur.Tick -= BlurTick;
         _blur.Tick += BlurTick;
         _blur.Start();
-        _ = RenderBlurredFrameAsync(_clearFrames[0], CurrentBlur(), _blurGeneration);
+        AppHost.Observe(RenderBlurredFrameAsync(_clearFrames[0], CurrentBlur(), _blurGeneration));
     }
 
     private void BlurTick(object? sender, object args)
@@ -590,8 +602,8 @@ public sealed partial class GuessPage : Page, IDisposable
             return;
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var elapsed = (now - _roundAt).TotalMilliseconds;
+        var now = Stopwatch.GetTimestamp();
+        var elapsed = Stopwatch.GetElapsedTime(_roundAt, now).TotalMilliseconds;
         var leftMs = Math.Max(0, _remainingMs - elapsed);
         UpdateCountdownUi(leftMs);
         if (leftMs <= 0)
@@ -601,8 +613,8 @@ public sealed partial class GuessPage : Page, IDisposable
 
         if (_uiSettings.AnimationsEnabled && frames.Count > 1)
         {
-            var duration = NormalizeFrameDurationMs(frames[_roundFrameIndex].DurationMilliseconds);
-            var elapsedFrameMs = (now - _frameChangedAt).TotalMilliseconds;
+            var duration = EmoteFrameClock.NormalizeDurationMs(frames[_roundFrameIndex].DurationMilliseconds);
+            var elapsedFrameMs = Stopwatch.GetElapsedTime(_frameChangedAt, now).TotalMilliseconds;
             if (elapsedFrameMs >= duration)
             {
                 if (elapsedFrameMs > 500)
@@ -615,10 +627,10 @@ public sealed partial class GuessPage : Page, IDisposable
                     var steps = 0;
                     while (elapsedFrameMs >= duration && steps < frames.Count)
                     {
-                        _frameChangedAt = _frameChangedAt.AddMilliseconds(duration);
+                        _frameChangedAt += EmoteFrameClock.DurationTicks(duration);
                         elapsedFrameMs -= duration;
                         _roundFrameIndex = (_roundFrameIndex + 1) % frames.Count;
-                        duration = NormalizeFrameDurationMs(frames[_roundFrameIndex].DurationMilliseconds);
+                        duration = EmoteFrameClock.NormalizeDurationMs(frames[_roundFrameIndex].DurationMilliseconds);
                         steps++;
                     }
                 }
@@ -627,7 +639,7 @@ public sealed partial class GuessPage : Page, IDisposable
 
         if (!_blurPending)
         {
-            _ = RenderBlurredFrameAsync(frames[_roundFrameIndex], CurrentBlur(), _blurGeneration);
+            AppHost.Observe(RenderBlurredFrameAsync(frames[_roundFrameIndex], CurrentBlur(), _blurGeneration));
         }
     }
 
@@ -658,130 +670,23 @@ public sealed partial class GuessPage : Page, IDisposable
 
     private float CurrentBlur()
     {
-        var elapsed = (DateTimeOffset.UtcNow - _roundAt).TotalMilliseconds;
+        var elapsed = Stopwatch.GetElapsedTime(_roundAt).TotalMilliseconds;
         var remainingSeconds = Math.Max(0, _remainingMs - elapsed) / 1000;
         return (float)GameState.Blur(remainingSeconds, _roundMs / 1000.0);
-    }
-
-    private void Play(IReadOnlyList<EmoteFrame> frames)
-    {
-        StopRevealAnimation();
-        AppHost.WriteFrame(Picture, frames[0]);
-        if (!_uiSettings.AnimationsEnabled || frames.Count < 2)
-        {
-            return;
-        }
-
-        _revealFrames = frames;
-        _revealFrameIndex = 0;
-        _revealNextTick = Stopwatch.GetTimestamp() + DurationTicks(frames[0].DurationMilliseconds);
-        if (!_revealRenderingHooked)
-        {
-            CompositionTarget.Rendering += RevealAnimation_Rendering;
-            _revealRenderingHooked = true;
-        }
-    }
-
-    private void RevealAnimation_Rendering(object? sender, object args)
-    {
-        if (!IsLoaded || !_uiSettings.AnimationsEnabled || _revealFrames is not { Count: > 1 } frames)
-        {
-            StopRevealAnimation();
-            return;
-        }
-
-        var now = Stopwatch.GetTimestamp();
-        if (now < _revealNextTick)
-        {
-            return;
-        }
-
-        if (now - _revealNextTick > Stopwatch.Frequency / 2)
-        {
-            _revealFrameIndex = (_revealFrameIndex + 1) % frames.Count;
-            _revealNextTick = now + DurationTicks(frames[_revealFrameIndex].DurationMilliseconds);
-        }
-        else
-        {
-            var steps = 0;
-            while (now >= _revealNextTick && steps < frames.Count)
-            {
-                _revealFrameIndex = (_revealFrameIndex + 1) % frames.Count;
-                _revealNextTick += DurationTicks(frames[_revealFrameIndex].DurationMilliseconds);
-                steps++;
-            }
-
-            if (now >= _revealNextTick)
-            {
-                _revealNextTick = now + DurationTicks(frames[_revealFrameIndex].DurationMilliseconds);
-            }
-        }
-
-        AppHost.WriteFrame(Picture, frames[_revealFrameIndex]);
-    }
-
-    private void StopRevealAnimation()
-    {
-        if (_revealRenderingHooked)
-        {
-            CompositionTarget.Rendering -= RevealAnimation_Rendering;
-            _revealRenderingHooked = false;
-        }
-
-        _revealFrames = null;
-        _revealFrameIndex = 0;
-        _revealNextTick = 0;
     }
 
     private void StopTimers()
     {
         Interlocked.Increment(ref _blurGeneration);
         _blurPending = false;
-        StopRevealAnimation();
+        _animator.Stop(Picture);
         _blur?.Stop();
     }
-
-    private static int NormalizeFrameDurationMs(int durationMs) =>
-        durationMs <= 0 ? 100 : Math.Max(durationMs, 10);
-
-    private static long DurationTicks(int durationMs) =>
-        (long)(NormalizeFrameDurationMs(durationMs) * (Stopwatch.Frequency / 1000.0));
 
     private void ShowNotice(InfoBarSeverity severity, string message)
     {
         NoticeBar.Severity = severity;
         NoticeBar.Message = message;
         NoticeBar.IsOpen = !string.IsNullOrWhiteSpace(message);
-    }
-
-    private async Task<bool> ConfirmAsync()
-    {
-        if (_dialogOpen || XamlRoot is null)
-        {
-            return false;
-        }
-
-        _dialogOpen = true;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                Title = "Leave the match?",
-                Content = "The match is still running.",
-                PrimaryButtonText = "Leave",
-                CloseButtonText = "Stay",
-                XamlRoot = XamlRoot,
-                DefaultButton = ContentDialogButton.Close,
-            };
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
-        }
-        catch (COMException)
-        {
-            return false;
-        }
-        finally
-        {
-            _dialogOpen = false;
-        }
     }
 }

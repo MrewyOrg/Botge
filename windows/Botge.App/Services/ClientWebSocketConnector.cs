@@ -15,13 +15,33 @@ public sealed class ClientWebSocketConnector : ISocketConnector
     {
         private readonly ClientWebSocket _socket = new();
         private readonly SemaphoreSlim _connectGate = new(1, 1);
+        private readonly SemaphoreSlim _sendGate = new(1, 1);
+        private volatile bool _disposed;
 
         public async ValueTask SendAsync(string text, CancellationToken cancellationToken)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             await EnsureConnectedAsync(cancellationToken).ConfigureAwait(false);
             var bytes = System.Text.Encoding.UTF8.GetBytes(text);
-            await _socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                await _sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            try
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                await _socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                ReleaseGate(_sendGate);
+            }
         }
 
         public async IAsyncEnumerable<string> ReceiveAsync(
@@ -68,8 +88,8 @@ public sealed class ClientWebSocketConnector : ISocketConnector
 
         public async ValueTask DisposeAsync()
         {
+            _disposed = true;
             using var socket = _socket;
-            using var connectGate = _connectGate;
             try
             {
                 if (socket.State == WebSocketState.Open)
@@ -95,13 +115,27 @@ public sealed class ClientWebSocketConnector : ISocketConnector
             {
                 // Already disposed.
             }
+            finally
+            {
+                _connectGate.Dispose();
+                _sendGate.Dispose();
+            }
         }
 
         private async Task EnsureConnectedAsync(CancellationToken cancellationToken)
         {
-            await _connectGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                await _connectGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            try
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
                 if (_socket.State == WebSocketState.None)
                 {
                     await _socket.ConnectAsync(url, cancellationToken).ConfigureAwait(false);
@@ -109,7 +143,19 @@ public sealed class ClientWebSocketConnector : ISocketConnector
             }
             finally
             {
-                _connectGate.Release();
+                ReleaseGate(_connectGate);
+            }
+        }
+
+        private static void ReleaseGate(SemaphoreSlim gate)
+        {
+            try
+            {
+                _ = gate.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Socket disposed concurrently while unwinding.
             }
         }
     }

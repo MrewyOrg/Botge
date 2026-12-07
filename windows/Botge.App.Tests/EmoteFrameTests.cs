@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Diagnostics;
 using SkiaSharp;
 using Xunit;
 
@@ -111,5 +113,95 @@ public sealed class EmoteFrameTests
 
         var sigma = EmoteFrames.ScaleBlurSigma(28f, 128, 96, 220f);
         Assert.Equal(28f * (128f / 220f) * 0.5f, sigma, precision: 4);
+    }
+
+    [Fact]
+    public void DecodesNonArrayBackedMemory()
+    {
+        using var bitmap = new SKBitmap(2, 2);
+        bitmap.Erase(SKColors.Blue);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var owner = new CustomMemoryManager(data.ToArray());
+
+        var frames = EmoteFrames.Decode(owner.Memory, animationsEnabled: false);
+        Assert.Single(frames);
+        Assert.Equal(2, frames[0].Width);
+        Assert.Equal(2, frames[0].Height);
+    }
+
+    [Fact]
+    public void FrameClockNormalizesDelaysReschedulesAndAdvancesAccurately()
+    {
+        Assert.Equal(100, EmoteFrameClock.NormalizeDurationMs(-5));
+        Assert.Equal(100, EmoteFrameClock.NormalizeDurationMs(0));
+        Assert.Equal(10, EmoteFrameClock.NormalizeDurationMs(5));
+        Assert.Equal(45, EmoteFrameClock.NormalizeDurationMs(45));
+        Assert.Equal(50, EmoteFrameClock.DurationTicks(50, 1000));
+        Assert.Equal((long)(100 * (Stopwatch.Frequency / 1000.0)), EmoteFrameClock.DurationTicks(0));
+
+        var clock = new EmoteFrameClock();
+        clock.Reschedule(100, Array.Empty<EmoteFrame>(), 1000);
+        Assert.False(clock.Advance(100, Array.Empty<EmoteFrame>(), 1000));
+
+        EmoteFrame[] frames =
+        [
+            new EmoteFrame(new byte[4], 1, 1, 50),
+            new EmoteFrame(new byte[4], 1, 1, 60),
+            new EmoteFrame(new byte[4], 1, 1, 70),
+        ];
+
+        EmoteFrame[] singleFrame = [frames[0]];
+        Assert.False(clock.Advance(200, singleFrame, 1000));
+
+        clock.Reset(now: 1000, firstFrameDurationMs: frames[0].DurationMilliseconds, frequency: 1000);
+        Assert.Equal(0, clock.Index);
+        Assert.Equal(1050, clock.NextTick);
+        Assert.False(clock.Advance(1049, frames, 1000));
+
+        Assert.True(clock.Advance(1050, frames, 1000));
+        Assert.Equal(1, clock.Index);
+        Assert.Equal(1110, clock.NextTick);
+
+        // Multi-step catch-up within half a second advances across two frames and wraps to index 0.
+        Assert.True(clock.Advance(1180, frames, 1000));
+        Assert.Equal(0, clock.Index);
+        Assert.Equal(1230, clock.NextTick);
+
+        // Large catch-up under half a second exceeding one full cycle clamps NextTick past now.
+        EmoteFrame[] fastFrames =
+        [
+            new EmoteFrame(new byte[4], 1, 1, 10),
+            new EmoteFrame(new byte[4], 1, 1, 10),
+            new EmoteFrame(new byte[4], 1, 1, 10),
+        ];
+        clock.Reset(now: 2000, firstFrameDurationMs: 10, frequency: 1000);
+        Assert.True(clock.Advance(2400, fastFrames, 1000));
+        Assert.True(clock.NextTick > 2400);
+
+        // Stale jump (> 0.5s behind) advances once and snaps relative to now.
+        var staleNow = clock.NextTick + 600;
+        Assert.True(clock.Advance(staleNow, fastFrames, 1000));
+        Assert.Equal(staleNow + 10, clock.NextTick);
+
+        var previousIndex = clock.Index;
+        clock.Reschedule(now: 5000, frames, 1000);
+        Assert.Equal(previousIndex, clock.Index);
+        Assert.Equal(5000 + EmoteFrameClock.DurationTicks(frames[previousIndex].DurationMilliseconds, 1000), clock.NextTick);
+    }
+
+    private sealed class CustomMemoryManager(byte[] bytes) : MemoryManager<byte>
+    {
+        public override Span<byte> GetSpan() => bytes;
+
+        public override MemoryHandle Pin(int elementIndex = 0) => throw new NotSupportedException();
+
+        public override void Unpin()
+        {
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+        }
     }
 }

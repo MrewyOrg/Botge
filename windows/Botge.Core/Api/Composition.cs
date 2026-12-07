@@ -24,7 +24,7 @@ public sealed class Composition
     {
         get
         {
-            var grouped = new List<List<CatalogEmote>>();
+            List<List<CatalogEmote>> grouped = [];
             foreach (var layer in _layers)
             {
                 if (layer.IsOverlay && grouped.Count > 0)

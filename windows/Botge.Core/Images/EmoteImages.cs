@@ -20,8 +20,8 @@ public static class EmoteImages
         var queryIndex = path.IndexOf('?', StringComparison.Ordinal);
         var file = queryIndex < 0 ? path : path[..queryIndex];
         var query = queryIndex < 0 ? "" : path[queryIndex..];
-        var dot = file.LastIndexOf('.');
-        var slash = file.LastIndexOf('/');
+        var dot = file.LastIndexOf('.', StringComparison.Ordinal);
+        var slash = file.LastIndexOf('/', StringComparison.Ordinal);
         var stem = dot > slash ? file[..dot] : file;
         return stem + (isAnimated ? ".gif" : ".png") + query;
     }
@@ -31,7 +31,7 @@ public static class EmoteImages
     /// <returns>The CDN URL.</returns>
     public static Uri? RequestUrl(string path)
     {
-        if (!path.StartsWith('/')
+        if (!path.StartsWith('/', StringComparison.Ordinal)
             || path.Contains('\\', StringComparison.Ordinal)
             || path.Contains("..", StringComparison.Ordinal))
         {
@@ -40,7 +40,7 @@ public static class EmoteImages
 
         var queryIndex = path.IndexOf('?', StringComparison.Ordinal);
         var file = queryIndex < 0 ? path : path[..queryIndex];
-        var slash = file.IndexOf('/', 1);
+        var slash = file.IndexOf('/', 1, StringComparison.Ordinal);
         if (slash < 0 || file[..slash] != "/7tv-cdn")
         {
             return null;

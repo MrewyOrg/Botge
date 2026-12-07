@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -58,8 +59,11 @@ public sealed class AuthSession : IDisposable
     private readonly ISecretStore _store;
     private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Lock _disposeGate = new();
     private volatile OAuthTokens? _tokens;
     private Task<OAuthTokens>? _renewal;
+    private bool _disposed;
+    private bool _renewing;
 
     /// <summary>Creates a session and restores tokens saved by an earlier run.</summary>
     /// <param name="oauth">Builds Discord token requests.</param>
@@ -79,7 +83,25 @@ public sealed class AuthSession : IDisposable
     public bool IsSignedIn => _tokens is not null;
 
     /// <summary>Releases the renewal gate.</summary>
-    public void Dispose() => _gate.Dispose();
+    public void Dispose()
+    {
+        bool disposeNow;
+        lock (_disposeGate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            disposeNow = !_renewing;
+        }
+
+        if (disposeNow)
+        {
+            _gate.Dispose();
+        }
+    }
 
     /// <summary>Exchanges an authorization code and saves the tokens.</summary>
     /// <param name="code">The authorization code.</param>
@@ -167,6 +189,12 @@ public sealed class AuthSession : IDisposable
                     throw new SignedOutException();
                 }
 
+                lock (_disposeGate)
+                {
+                    ObjectDisposedException.ThrowIf(_disposed, this);
+                    _renewing = true;
+                }
+
                 task = CompleteRenewalAsync(refresh);
                 _renewal = task;
             }
@@ -234,6 +262,18 @@ public sealed class AuthSession : IDisposable
             {
                 _gate.Release();
             }
+
+            bool disposeNow;
+            lock (_disposeGate)
+            {
+                _renewing = false;
+                disposeNow = _disposed;
+            }
+
+            if (disposeNow)
+            {
+                _gate.Dispose();
+            }
         }
     }
 
@@ -279,9 +319,15 @@ public sealed class AuthSession : IDisposable
         try
         {
             using var request = Form(url, body);
-            using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+            var text = await BoundedHttp.ReadStringAsync(response.Content, BoundedHttp.AuthMaxBytes, cancellationToken)
+                .ConfigureAwait(false);
             return DiscordOAuth.Tokens((int)response.StatusCode, text, _clock.GetUtcNow());
+        }
+        catch (InvalidDataException)
+        {
+            throw new LoginException(LoginFailure.Malformed);
         }
         catch (HttpRequestException)
         {
@@ -299,9 +345,17 @@ public sealed class AuthSession : IDisposable
 
     private void Save(OAuthTokens tokens)
     {
-        var json = JsonSerializer.Serialize(
+        var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(
             new StoredTokens(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt, tokens.Scope));
-        _store.Write(TokenKey, Encoding.UTF8.GetBytes(json));
+        try
+        {
+            _store.Write(TokenKey, jsonBytes);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(jsonBytes);
+        }
+
         _tokens = tokens;
     }
 
@@ -337,6 +391,10 @@ public sealed class AuthSession : IDisposable
         {
             _store.Delete(TokenKey);
             return null;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
         }
     }
 
