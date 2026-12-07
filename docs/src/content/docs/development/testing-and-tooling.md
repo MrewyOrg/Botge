@@ -39,15 +39,17 @@ separately, then finish with the shared toolchain steps below.
 
 ### Windows
 
-Install the base toolchain with WinGet from the repository root (`winget.json`):
+Install the base toolchain with WinGet from the repository root (`winget.json`) in an
+**Administrator** PowerShell so `Microsoft.DotNet.SDK.11` can install system-wide under
+`C:\Program Files\dotnet\` (where C# Dev Kit looks by default):
 
 ```powershell
 winget import -i winget.json --accept-package-agreements --accept-source-agreements
 ```
 
-Restart your terminal and VS Code afterwards so system `PATH` changes (including
-`C:\Program Files\dotnet` for the C# extension and C# Dev Kit) take effect. Install the Go developer
-tools that WinGet does not package separately:
+Enable **Windows Developer Mode** (Settings -> System -> For developers) for symlink creation and
+MSIX sideloading, then restart your terminal and VS Code so `PATH` updates take effect. Install the
+Go developer tools that WinGet does not package separately:
 
 ```powershell
 go install golang.org/x/tools/gopls@latest
@@ -58,8 +60,11 @@ go install -ldflags "-X github.com/open-policy-agent/regal/pkg/version.Version=0
 
 Rust voice (`audiopus_sys`) links native dependencies and `crates/botge-control` targets Unix APIs,
 so run full Rust workspace checks in WSL2 on Windows. Run PowerShell commands via
-`.venv\Scripts\botge-dev.exe`; `.vscode/settings.json` points Python and Ruff at `.venv` on all
-platforms.
+`.venv\Scripts\botge-dev.exe`; `.vscode/settings.json` lets `ms-python.python` discover `.venv` on
+all platforms, disables `.env` injection into VS Code terminals, and configures Ruff to use the
+environment's executable. If VS Code extension sync enables macOS/Android extensions on a machine
+without their toolchains, disable `swiftlang.swift-vscode` (macOS-only) and either configure
+`ANDROID_HOME` / `android/local.properties` or disable `JetBrains.kotlin-server` in this workspace.
 
 ### Linux (Debian / Ubuntu)
 
