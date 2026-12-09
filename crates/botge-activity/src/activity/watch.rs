@@ -81,27 +81,37 @@ fn text(value: &serde_json::Value) -> Message {
   Message::Text(value.to_string().into())
 }
 
+/// Shown when the first message does not redeem a watch ticket.
+pub(super) const WATCH_REFUSAL: &str = "Could not watch the catalog.";
+
+/// A watch failure. `message` is the text the client shows.
+#[must_use]
+pub(super) fn error_message(message: &str) -> serde_json::Value {
+  serde_json::json!({"type": "error", "message": message})
+}
+
+/// The server accepted the watch ticket.
+#[must_use]
+pub(super) fn watching_message() -> serde_json::Value {
+  serde_json::json!({"type": "watching"})
+}
+
+/// The guild catalog may have changed; the client reloads it.
+#[must_use]
+pub(super) fn changed_message() -> serde_json::Value {
+  serde_json::json!({"type": "changed"})
+}
+
 /// Reports changes until either side closes, the peer goes silent, or the lifetime ends.
 ///
 /// Silence follows [`Liveness`], as in the game connection. Any message other than a ping or
 /// pong ends the session.
 async fn session(mut socket: impl Connection, application: &Application) {
   let Some(mut watcher) = admit(&mut socket, application).await else {
-    drop(
-      socket
-        .deliver(text(&serde_json::json!({
-          "type": "error",
-          "message": "Could not watch the catalog.",
-        })))
-        .await,
-    );
+    drop(socket.deliver(text(&error_message(WATCH_REFUSAL))).await);
     return;
   };
-  if socket
-    .deliver(text(&serde_json::json!({"type": "watching"})))
-    .await
-    .is_err()
-  {
+  if socket.deliver(text(&watching_message())).await.is_err() {
     return;
   }
   let lifetime = tokio::time::sleep(MAX_LIFETIME);
@@ -111,7 +121,7 @@ async fn session(mut socket: impl Connection, application: &Application) {
   loop {
     tokio::select! {
       () = watcher.changed() => {
-        if socket.deliver(text(&serde_json::json!({"type": "changed"}))).await.is_err() {
+        if socket.deliver(text(&changed_message())).await.is_err() {
           break;
         }
       }

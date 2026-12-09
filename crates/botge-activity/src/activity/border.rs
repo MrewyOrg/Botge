@@ -44,9 +44,13 @@ fn parse_border(color: &str) -> Result<Option<u32>, ApiError> {
 
 /// Serializes the preference as uppercase hex without a leading `#`, or an empty string.
 fn border_response(color: Option<u32>) -> Json<serde_json::Value> {
-  Json(
-    serde_json::json!({ "color": color.map_or_else(String::new, |color| format!("{color:06X}")) }),
-  )
+  Json(border_body(color))
+}
+
+/// The border route's body. An empty string means the user has no border.
+#[must_use]
+pub(super) fn border_body(color: Option<u32>) -> serde_json::Value {
+  serde_json::json!({ "color": color.map_or_else(String::new, |color| format!("{color:06X}")) })
 }
 
 /// Loads the authenticated user's border preference for use across guilds.

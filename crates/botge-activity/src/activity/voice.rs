@@ -42,7 +42,16 @@ pub(super) async fn read_settings<A: GuildAccess>(
     .application
     .read_voice_settings(&state.access, guild, &credential)
     .await?;
-  Ok(Json(SettingsResponse { voice, channels }))
+  Ok(Json(voice_body(voice, channels)))
+}
+
+/// The voice route's body: the saved preference and the channels the bot can join.
+#[must_use]
+pub(super) const fn voice_body(
+  voice: VoiceSettings,
+  channels: Vec<VoiceChannel>,
+) -> SettingsResponse {
+  SettingsResponse { voice, channels }
 }
 
 /// Persists a joinable channel or a cleared selection and wakes the voice worker.
@@ -72,7 +81,7 @@ pub(super) async fn save_settings<A: GuildAccess>(
       &state.voice_changed,
     )
     .await?;
-  Ok(Json(SettingsResponse { voice, channels }))
+  Ok(Json(voice_body(voice, channels)))
 }
 
 #[cfg(test)]
