@@ -1,4 +1,4 @@
-"""Theorem 4.2: rejection-sampling partial sums, their limits and the acceptance floor."""
+"""Rejection sampling (`thm:rejection`): partial sums, their limits and the acceptance floor."""
 
 import itertools
 
@@ -28,8 +28,8 @@ def verify_rejection() -> None:
     limit = sp.limit(finite_law.subs(p, accepted), trials, sp.oo)
     require(is_zero(limit - mass / accepted), 'conditional law limit')
     verify_phase_distance()
-    require(acceptance_floor_holds(), 'Theorem 4.2 floor has a counterexample')
-    print('Theorem 4.2 (SymPy, Z3): passed')
+    require(acceptance_floor_holds(), 'thm:rejection floor has a counterexample')
+    print('Theorem thm:rejection (SymPy, Z3): passed')
 
 
 def verify_phase_distance() -> None:

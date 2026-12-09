@@ -1,8 +1,8 @@
-"""Cover failure reporting, zero detection and the Pauli matrices."""
+"""Cover failure reporting, zero detection and the schedule."""
 
 import unittest
 
-from symbolic_support import is_zero, pauli, require, sp
+from symbolic_support import SCHEDULE_LEVELS, is_zero, require, schedule_shift, sp
 
 
 class SupportTests(unittest.TestCase):
@@ -20,9 +20,8 @@ class SupportTests(unittest.TestCase):
         self.assertTrue(is_zero(sp.sin(x) ** 2 + sp.cos(x) ** 2 - 1))
         self.assertFalse(is_zero(x))
 
-    def test_pauli_matrices_satisfy_their_algebra(self) -> None:
-        """Each Pauli matrix squares to the identity and `XY = iZ`."""
-        identity, x, y, z = pauli()
-        for matrix in (x, y, z):
-            self.assertEqual(matrix * matrix, identity)
-        self.assertEqual(x * y, sp.I * z)
+    def test_schedule_runs_from_a_quarter_to_three_eighths(self) -> None:
+        """`s_L = (L + 9) / 40` is exact and spans `[1/4, 3/8]` over the six levels."""
+        shifts = [schedule_shift(level) for level in SCHEDULE_LEVELS]
+        self.assertEqual(shifts[0], sp.Rational(1, 4))
+        self.assertEqual(shifts[-1], sp.Rational(3, 8))

@@ -56,7 +56,7 @@ noncomputable def narrowReduction {N : ℕ} (U : Matrix (Fin N) (Fin N) ℂ) :
 noncomputable def schmidtCoefficient {N : ℕ} (U : Matrix (Fin N) (Fin N) ℂ) (k : Fin N) : ℝ :=
   (narrowReduction U k k).re.sqrt
 
-private lemma scale_sq (N : ℕ) (_hN : 0 < N) :
+private lemma scale_sq (N : ℕ) :
     ((N : ℝ)⁻¹.sqrt : ℂ) * ((N : ℝ)⁻¹.sqrt : ℂ) = (N : ℂ)⁻¹ := by
   have hnonneg : 0 ≤ (N : ℝ)⁻¹ := inv_nonneg.mpr (Nat.cast_nonneg _)
   rw [← Complex.ofReal_mul, Real.mul_self_sqrt hnonneg, Complex.ofReal_inv, Complex.ofReal_natCast]
@@ -81,7 +81,7 @@ theorem cor_entanglement (n : ℕ) (hn : 0 < n) (U : Matrix (Fin (2 ^ n)) (Fin (
   have hUmul : U * star U = 1 := (Matrix.mem_unitaryGroup_iff).mp hU
   let s : ℂ := (((2 ^ n : ℕ) : ℝ)⁻¹.sqrt : ℂ)
   have hstar : star s = s := by simp [s, Complex.conj_ofReal]
-  have hsq : s * s = ((2 ^ n : ℕ) : ℂ)⁻¹ := by simpa [s] using scale_sq (2 ^ n) hN
+  have hsq : s * s = ((2 ^ n : ℕ) : ℂ)⁻¹ := by simpa [s] using scale_sq (2 ^ n)
   have hamp : ∀ k y, spectralAmplitude U k y = s * U y k := by
     intro k y
     unfold spectralAmplitude s

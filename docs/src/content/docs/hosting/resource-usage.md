@@ -21,7 +21,7 @@ sidebar:
 | Quote controls      | 512 browsers and 512 forms, with 16 of each per account          |
 | Stack controls      | 512 active controls, up to 16 per account                        |
 | Rendered attachment | At most 20 MiB (plus Discord's reported upload limit)            |
-| Quantum sidecar     | 4 concurrent requests, 3 s deadline; 256 MiB container limit     |
+| Quantum sidecar     | 4 concurrent requests, 15 s deadline; 256 MiB container limit    |
 | Chemistry sidecar   | 4 concurrent, 3 s deadline, 256 KiB body; 256 MiB + 32 MiB tmpfs |
 
 Discord command rendering uses temporary files in `/tmp` (128 MiB tmpfs in Compose), a 5-second
