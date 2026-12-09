@@ -189,7 +189,7 @@ public static class AppHost
         var rawVersion = typeof(AppHost).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
             ?.InformationalVersion
-            ?? "7.3.0";
+            ?? "7.4.0";
         return rawVersion.Split('+', 2)[0];
     }
 
