@@ -4,9 +4,9 @@
     "net11.0-windows10.0.22621": {
       "Microsoft.Windows.SDK.BuildTools": {
         "type": "Direct",
-        "requested": "[10.0.26100.9457, )",
-        "resolved": "10.0.26100.9457",
-        "contentHash": "l9cpRYSJzM7Qh7OgCGb6DgOKQ9UdgDSgMx8kxp13YUO3NeKne5ZrXIxp335IBcgXxp0FVNPFpBnLDJFbUcZLqQ=="
+        "requested": "[10.0.28000.3231, )",
+        "resolved": "10.0.28000.3231",
+        "contentHash": "Dhd/fRMkLrnTMae2lcFbcjjoxv71vNTmNVjQSdxQp4H2rwXnRz7jpSDsY1v3aCRW5BxrtvI3Uz9puWJ3jfvNdw=="
       },
       "Microsoft.WindowsAppSDK": {
         "type": "Direct",

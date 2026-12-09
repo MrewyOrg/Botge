@@ -151,7 +151,7 @@ def test_install_test_ffmpeg(tmp_path: Path) -> None:
         ffmpeg.install_test_ffmpeg(tmp_path, system='Darwin', machine='arm64')
 
     plat, expected_sha = ffmpeg.PINNED_BUILDS[('Linux', 'x86_64')]
-    build = f'ffmpeg-n9.0.2-62-gac1c6e003f-{plat}-lgpl-9.0'
+    build = f'ffmpeg-n9.1-7-gb19b76de55-{plat}-lgpl-9.1'
     tar_buf = io.BytesIO()
     with tarfile.open(fileobj=tar_buf, mode='w:xz') as tar:
         for name in ('ffmpeg', 'ffprobe'):

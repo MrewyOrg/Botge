@@ -39,6 +39,7 @@ node_modules/
 DerivedData/
 xcuserdata/
 # Windows companion app build output and the operator's local deployment file.
+/windows/.vs/
 /windows/**/bin/
 /windows/**/obj/
 /windows/TestResults/

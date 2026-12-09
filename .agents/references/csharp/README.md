@@ -144,6 +144,9 @@ Builds and CI never fetch reference snapshots.
 - **Tests.** `AnalysisMode` and `AnalysisModeStyle` are `Default` and `EnforceCodeStyleInBuild` is
   false. CA1305, CA1849, CA2000, CA2007, CA2025 and CS9113 are off because test doubles and scripted
   HTTP handlers trip them.
+- **CodeQL generated WinUI files.** `paths-ignore` does not apply to C# manual build mode. The
+  CodeQL job sets `UseArtifactsOutput` and an `ArtifactsPath` outside the source root, so generated
+  WinUI output is not reported. Hand-written C# stays in the repository and is still analyzed.
 
 ### Coverage exclusions
 

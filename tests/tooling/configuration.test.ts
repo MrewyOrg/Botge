@@ -27,6 +27,19 @@ test('commit checks skip only Dependabot commits and listed merged commits', () 
       'chore(deps-dev): bump the npm-dependencies group across 1 directory with 5 updates (#292)\n\nBumps the npm-dependencies group with 5 updates.'
     )
   ).toBe(true);
+  expect(
+    ignore?.(
+      'Bump the nuget-dependencies group with 4 updates (#357)\n\nUpdated\n[coverlet.collector](https://github.com/coverlet-coverage/coverlet) from 6.0.4 to 10.1.1.'
+    )
+  ).toBe(true);
+  expect(
+    ignore?.(
+      'Bump the nuget-dependencies group with 4 updates (#357)\n\nUpdated [coverlet.collector](https://github.com/coverlet-coverage/coverlet) from 6.0.4 to 10.1.1.'
+    )
+  ).toBe(true);
+  expect(
+    ignore?.('Bump the nuget-dependencies group with 4 updates (#357)\n\nManual update.')
+  ).toBe(false);
   expect(ignore?.(`${body}\n\nSigned-off-by: Someone <someone@example.com>`)).toBe(false);
   expect(ignore?.(`${body} dependabot[bot]`)).toBe(false);
   expect(ignore?.('chore(deps): bump dependencies\n\nManual update.')).toBe(false);
@@ -36,6 +49,12 @@ test('commit checks skip only Dependabot commits and listed merged commits', () 
     )
   ).toBe(true);
   expect(ignore?.('ci(rust): run the test suite on the stable production toolchain')).toBe(false);
+  expect(
+    ignore?.(
+      'chore(release): bump Botge to 7.3.0, sync main, and refresh docs (#358)\n\n## Summary\n- item'
+    )
+  ).toBe(true);
+  expect(ignore?.('chore(release): bump Botge to 7.3.0, sync main, and refresh docs')).toBe(false);
 });
 
 test('staged Rust and Go format only the selected files', () => {

@@ -13,7 +13,7 @@ Botge brings 7TV emotes to Discord across three surfaces:
   play multiplayer Guess.
 - **Native apps**: Manage server catalogs, browse 7TV, and join Guess rooms from the iPhone and Mac
   app (with a Lock Screen Live Activity on iPhone), the Android app (with a match notification), or
-  the Windows app (with a Windows notification).
+  the Windows app (with a Guess notification and App Lock).
 
 ## Choose your path
 

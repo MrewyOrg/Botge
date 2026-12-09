@@ -1,5 +1,9 @@
 name: Botge source analysis
 
+# These patterns apply to interpreted languages and to compiled languages analyzed with
+# build-mode: none. paths-ignore does not apply to the C# manual build, so that job writes
+# generated WinUI output outside the source root with UseArtifactsOutput.
+
 paths-ignore:
   - target
   - '**/node_modules'
@@ -14,6 +18,7 @@ paths-ignore:
   - .agents/references/cache
   - .github/codeql/database
   - .github/codeql/output
+  - windows/.vs
   - windows/**/bin
   - windows/**/obj
   - windows/publish

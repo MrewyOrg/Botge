@@ -10,7 +10,7 @@ indent_size = 4
 
 [*.cs]
 indent_size = 4
-max_line_length = 100
+max_line_length = 120
 dotnet_sort_system_directives_first = true
 dotnet_separate_import_directive_groups = false
 dotnet_style_operator_placement_when_wrapping = beginning_of_line

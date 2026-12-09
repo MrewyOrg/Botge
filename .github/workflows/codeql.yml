@@ -163,14 +163,21 @@ jobs:
           config-file: .github/codeql/codeql-config.yml
           queries: security-and-quality
 
+      # paths-ignore does not apply to C# manual builds. UseArtifactsOutput writes the
+      # generated WinUI files outside the source root, and CodeQL omits those results.
       - name: Build the Windows solution for extraction
         working-directory: windows
         shell: bash
         env:
           CI: 'true'
+          ARTIFACTS_PATH: ${{ runner.temp }}/codeql-csharp-artifacts
         run: |
-          dotnet restore Botge.slnx --locked-mode
-          dotnet build Botge.slnx --nologo --no-restore -p:Platform=x64
+          dotnet restore Botge.slnx --locked-mode \
+            -p:UseArtifactsOutput=true \
+            -p:ArtifactsPath="$ARTIFACTS_PATH"
+          dotnet build Botge.slnx --nologo --no-restore -p:Platform=x64 \
+            -p:UseArtifactsOutput=true \
+            -p:ArtifactsPath="$ARTIFACTS_PATH"
 
       - name: CodeQL analysis
         uses: github/codeql-action/analyze@v4.39.5
