@@ -24,7 +24,7 @@ def _check_file_entry(file_entry: object) -> list[str]:
     return llvm_cov_failures(
         cast('dict[str, object]', summary),
         minimum=MINIMUM_PERCENT,
-        label=filename,
+        label=str(filename),
         categories=CATEGORIES,
     )
 
