@@ -1,4 +1,4 @@
-# Single source of truth for PR and release path filtering (dorny/paths-filter).
+# Single source of truth for PR, dev-push, and release path filtering (dorny/paths-filter).
 
 python:
   - 'scripts/**/*.py'
