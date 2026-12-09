@@ -44,7 +44,10 @@ impl<'a> Pools<'a> {
       (&mut base, budget.base_pool()),
       (&mut overlay, budget.overlay_pool()),
     ] {
-      pool.sort_by_cached_key(|&emote: &&'a Emote| (identifier_hash(&emote.id), emote.id.clone()));
+      pool.sort_by(|&left, &right| {
+        (identifier_hash(&left.id), left.id.as_str())
+          .cmp(&(identifier_hash(&right.id), right.id.as_str()))
+      });
       pool.truncate(usize::try_from(size).unwrap_or(usize::MAX));
     }
     Ok(Self {

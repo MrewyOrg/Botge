@@ -14,6 +14,12 @@ fn norm_squared(state: &State) -> Interval {
 }
 
 #[test]
+fn bitrev_handles_an_empty_register_and_reverses_bits() {
+  assert_eq!(bitrev(1, 0), 0);
+  assert_eq!(bitrev(0b001, 3), 0b100);
+}
+
+#[test]
 fn closed_form_matches_the_gate_by_gate_circuit() {
   for config in [
     Config::new(1, 1, 3),

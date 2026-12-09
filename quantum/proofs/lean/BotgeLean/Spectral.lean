@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.Field.GeomSum
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+public import Mathlib.Analysis.Real.Sqrt
 
 /-!
 # Spectral master theorem and its corollaries
@@ -21,8 +22,10 @@ namespace BotgeLean
 
 @[expose] public section
 
-/-- The spectral Bell weights on the narrow register sum to one (`def:spectral-bell`). -/
-theorem def_spectral_bell (N : ℕ) (hN : 0 < N) : ∑ _k : Fin N, (1 / (N : ℚ)) = 1 := by
+/-- Each spectral Bell weight is the positive rational `1/N`, and the weights sum to one. -/
+theorem def_spectral_bell (N : ℕ) (hN : 0 < N) :
+    (∀ _k : Fin N, 0 < (1 : ℚ) / N) ∧ (∑ _k : Fin N, (1 : ℚ) / N) = 1 := by
+  refine ⟨fun _ => div_pos one_pos (Nat.cast_pos.mpr hN), ?_⟩
   simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, one_div]
   exact mul_inv_cancel₀ (Nat.cast_ne_zero.mpr hN.ne' : (N : ℚ) ≠ 0)
 
@@ -37,9 +40,22 @@ theorem thm_spectral_form (N : ℕ) (z : ℂ) (hz : z ≠ 1) :
   apply (div_eq_div_iff (sub_ne_zero.mpr hz) (sub_ne_zero.mpr (Ne.symm hz))).mpr
   ring
 
-/-- Schmidt rank of the spectral Bell state is `N_min = 2 ^ n`. -/
-theorem cor_entanglement (n : ℕ) : Fintype.card (Fin (2 ^ n)) = 2 ^ n :=
-  Fintype.card_fin _
+/-- Schmidt coefficient of `|Ψ⟩` across the wide/narrow cut. Every coefficient is `N^{-1/2}`. -/
+noncomputable def schmidtCoefficient (n : ℕ) : Fin (2 ^ n) → ℝ :=
+  fun _ => (2 ^ n : ℝ)⁻¹.sqrt
+
+/-- `cor:entanglement`: for `n > 0` there are `N = 2^n ≥ 2` equal, nonzero Schmidt coefficients
+`N^{-1/2}`, so the Schmidt rank is `N_min`. -/
+theorem cor_entanglement (n : ℕ) (hn : 0 < n) :
+    2 ≤ 2 ^ n ∧
+      (∀ k : Fin (2 ^ n), schmidtCoefficient n k ≠ 0) ∧
+        (∀ k l : Fin (2 ^ n), schmidtCoefficient n k = schmidtCoefficient n l) ∧
+          Fintype.card (Fin (2 ^ n)) = 2 ^ n := by
+  refine ⟨?_, ?_, fun _ _ => rfl, Fintype.card_fin _⟩
+  · exact Nat.pow_le_pow_right (by decide : 1 ≤ 2) (Nat.one_le_of_lt hn)
+  · intro _
+    have hpos : 0 < (2 ^ n : ℝ)⁻¹ := by positivity
+    exact (Real.sqrt_pos.mpr hpos).ne'
 
 /-- Narrow entropy is `n` bits: `log(2^n) / log 2 = n`. -/
 theorem cor_entanglement_entropy (n : ℕ) : Real.log ((2 : ℝ) ^ n) / Real.log 2 = n := by

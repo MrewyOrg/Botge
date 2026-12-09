@@ -56,7 +56,8 @@ fn schedule_and_compile_bounds_match_the_specification() {
 #[test]
 fn table_one_rows_match_the_simulation() {
   // Every `tab:evaluated` row whose third cell is one `(n_b, n_o, L)`, in source order.
-  // The `.tex` checker compares these literals with the printed decimals.
+  // `verify_quantum_tex` reads these string literals from this function. The length check keeps
+  // the whole list in the source the checker scans; the assertions below check the acceptances.
   let rows = [
     "(1, 1, 3, 0.2660, 0.2660, 0.7340, 1.031e-1)",
     "(2, 2, 3, 0.8494, 0.4247, 1.1506, 0.6877, 1.082e-2)",
