@@ -6,6 +6,8 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 
+from botge_dev.core.coverage import DEFAULT_MINIMUM, meets_budget, reported_percent_meets
+
 EXCLUDED_SUFFIXES = ('.g.cs', '.g.i.cs', '.xaml.cs')
 EXCLUDED_FILES = frozenset(
     {
@@ -21,7 +23,7 @@ EXCLUDED_FILES = frozenset(
 CONDITION_COVERAGE = re.compile(r'\((\d+)/(\d+)\)')
 
 
-def check_windows_coverage(reports: list[Path], *, minimum: int = 90) -> list[str]:
+def check_windows_coverage(reports: list[Path], *, minimum: int = DEFAULT_MINIMUM) -> list[str]:
     """Return one message per class or project under the coverage gate."""
     failures: list[str] = []
     for report in reports:
@@ -46,23 +48,28 @@ def _package_failures(package: ET.Element, minimum: int) -> list[str]:
         total += class_total
         branch_hits += cls_bh
         branch_total += cls_bt
-        if class_total == 0:
+        if class_total == 0 or meets_budget(covered=class_hits, total=class_total, minimum=minimum):
             continue
         percent = 100 * class_hits / class_total
-        if percent + 1e-9 < minimum:
-            short = class_name.rsplit('.', 1)[-1]
-            msg = f'{short} line coverage is {percent:.1f}% ({class_hits}/{class_total})'
-            failures.append(f'{msg}; need {minimum}%.')
-    if total:
+        short = class_name.rsplit('.', 1)[-1]
+        msg = f'{short} line coverage is {percent:.1f}% ({class_hits}/{class_total})'
+        failures.append(f'{msg}; need {minimum}%.')
+    if total and not meets_budget(covered=hits, total=total, minimum=minimum):
         line_percent = 100 * hits / total
-        if line_percent + 1e-9 < minimum:
-            failures.append(
-                f'{name} line coverage is {line_percent:.1f}% ({hits}/{total}); need {minimum}%.'
-            )
+        failures.append(
+            f'{name} line coverage is {line_percent:.1f}% ({hits}/{total}); need {minimum}%.'
+        )
     branch_percent = _branch_percent(
         package, skipped=skipped, branch_hits=branch_hits, branch_total=branch_total
     )
-    if branch_percent + 1e-9 < minimum:
+    # Condition counts use the integer budget. A package with no condition
+    # counts falls back to branch-rate and a strict percent compare, with no
+    # 1e-9 slack.
+    if branch_total > 0:
+        branch_under = not meets_budget(covered=branch_hits, total=branch_total, minimum=minimum)
+    else:
+        branch_under = not reported_percent_meets(branch_percent, minimum=minimum)
+    if branch_under:
         failures.append(f'{name} branch coverage is {branch_percent:.1f}%; need {minimum}%.')
     return failures
 

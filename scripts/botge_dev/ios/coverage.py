@@ -1,8 +1,9 @@
 """Enforce per-file 90% Swift coverage across lines, regions, and functions."""
 
-import math
 import re
 from typing import cast
+
+from botge_dev.core.coverage import DEFAULT_MINIMUM, llvm_cov_failures
 
 EXEMPT_FILES = frozenset(
     {
@@ -55,29 +56,16 @@ def _check_file_entry(file_entry: object, minimum: int) -> list[str]:
     if not isinstance(summary, dict):
         msg = f'iOS coverage summary missing for {rel_name}'
         raise TypeError(msg)
-    summary_map = cast('dict[str, object]', summary)
-
-    failures: list[str] = []
-    for key in CATEGORIES:
-        metric = summary_map.get(key)
-        if not isinstance(metric, dict):
-            continue
-        metric_map = cast('dict[str, object]', metric)
-        count = metric_map.get('count')
-        percent = metric_map.get('percent')
-        if (
-            isinstance(count, int)
-            and not isinstance(count, bool)
-            and count > 0
-            and isinstance(percent, int | float)
-            and not isinstance(percent, bool)
-            and percent < minimum
-        ):
-            failures.append(f'{rel_name}: {key} {math.floor(percent)}%')
-    return failures
+    return llvm_cov_failures(
+        cast('dict[str, object]', summary),
+        minimum=minimum,
+        label=rel_name,
+        categories=CATEGORIES,
+        display='floor',
+    )
 
 
-def check_ios_coverage(payload: object, *, minimum: int = 90) -> list[str]:
+def check_ios_coverage(payload: object, *, minimum: int = DEFAULT_MINIMUM) -> list[str]:
     """Return failure messages for Swift files below `minimum` percent coverage.
 
     Raises:

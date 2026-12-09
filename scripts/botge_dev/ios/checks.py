@@ -12,6 +12,7 @@ from typing import Annotated, cast
 import cyclopts
 
 from botge_dev.core.console import fail
+from botge_dev.core.coverage import DEFAULT_MINIMUM
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
 from botge_dev.ios.coverage import check_ios_coverage
@@ -19,7 +20,7 @@ from botge_dev.ios.swift_docs import check as check_swift_docs
 
 DEFAULT_DESTINATION = 'platform=iOS Simulator,name=iPhone 17e,OS=27.2'
 DEFAULT_LOCKDOWN_DEVICE = 'iPhone 17e Lockdown'
-MINIMUM_COVERAGE = 90
+MINIMUM_COVERAGE = DEFAULT_MINIMUM
 
 
 def _ios_dir(root: Path) -> Path:
