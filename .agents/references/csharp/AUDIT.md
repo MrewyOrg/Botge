@@ -26,5 +26,8 @@ reviewer checks it; everything else fails `.venv/bin/botge-dev windows static`, 
   `DpapiSecretStore` encrypts them for the signed-in Windows user with Windows DPAPI. Review.
 - **Coverage:** Coverlet, 90% line per class and 90% line and branch per project
   (`botge-dev windows test`).
+- **CodeQL generated WinUI files:** `botge-dev ci filter-codeql-sarif` drops results whose primary
+  location is under `obj/` or named `*.g.cs` / `*.g.i.cs` after the traced manual build.
+  `paths-ignore` does not apply to that build. Hand-written C# stays in the uploaded SARIF.
 - **Dependencies:** NuGet lockfiles, OSV-Scanner critical audit, Dependabot. NU1901–NU1903 are not
   build errors; NU1904 is.

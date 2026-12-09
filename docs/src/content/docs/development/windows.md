@@ -51,7 +51,10 @@ strict C# 15 rules (`AnalysisMode=All`, `AnalysisModeStyle=All` in `Directory.Bu
 `Package.appxmanifest`, and CI on `windows-latest` packages `Botge-win-x64.msix` and
 `Botge-win-arm64.msix` (with the Windows App SDK self-contained). CodeQL analyzes C# with
 `security-and-quality` on the same schedule as the other languages, on a Windows runner, because the
-WinUI compiler does not run on Ubuntu.
+WinUI compiler does not run on Ubuntu. The manual build still compiles generated files under `obj/`.
+`paths-ignore` does not apply to that traced build, so `botge-dev ci filter-codeql-sarif` removes
+results whose primary location is under `obj/` or in a `*.g.cs` / `*.g.i.cs` file before upload.
+Hand-written C# stays in the uploaded results.
 
 The guideline checklist is in `windows/AGENTS.md`. Deviations and coverage exclusions are in the
 [C# baseline](https://github.com/MrewyOrg/Botge/blob/dev/.agents/references/csharp/README.md).

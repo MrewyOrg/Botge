@@ -144,6 +144,10 @@ Builds and CI never fetch reference snapshots.
 - **Tests.** `AnalysisMode` and `AnalysisModeStyle` are `Default` and `EnforceCodeStyleInBuild` is
   false. CA1305, CA1849, CA2000, CA2007, CA2025 and CS9113 are off because test doubles and scripted
   HTTP handlers trip them.
+- **CodeQL generated WinUI files.** The manual C# build compiles `*.g.cs` into `obj/`, and
+  `paths-ignore` does not apply to traced compiled languages. `botge-dev ci filter-codeql-sarif`
+  drops a result only when its primary location is under `obj/` or named `*.g.cs` / `*.g.i.cs`.
+  Hand-written C# is uploaded unchanged.
 
 ### Coverage exclusions
 
