@@ -115,7 +115,8 @@ the build's application ID.
 [Android app Terms](/Botge/legal/android-terms/) and
 [Privacy Policy](/Botge/legal/android-privacy/), and the license. The build copies
 `docs/ANDROID_TERMS.md`, `docs/ANDROID_PRIVACY.md` and `LICENSE.txt` into the app's assets, so the
-app always shows the reviewed text; `npm run check:legal` in `docs/` keeps the site pages in step.
+app always shows the reviewed text. `npm run check:legal` in `docs/` fails when the generated site
+pages are stale.
 
 ## Checks
 
