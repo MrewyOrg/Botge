@@ -11,6 +11,9 @@ updates:
       github-actions:
         patterns:
           - '*'
+    commit-message:
+      prefix: chore
+      include: scope
     target-branch: dev
 
   - package-ecosystem: docker
@@ -31,6 +34,9 @@ updates:
       docker-images:
         patterns:
           - '*'
+    commit-message:
+      prefix: chore
+      include: scope
     target-branch: dev
 
   - package-ecosystem: cargo
@@ -48,6 +54,9 @@ updates:
       # multiple-crate-versions lint. Remove this once reqwest depends on tower-http 0.7.
       - dependency-name: tower-http
         versions: ['>=0.7']
+    commit-message:
+      prefix: chore
+      include: scope
     target-branch: dev
 
   - package-ecosystem: nuget
@@ -60,6 +69,9 @@ updates:
       nuget-dependencies:
         patterns:
           - '*'
+    commit-message:
+      prefix: chore
+      include: scope
     target-branch: dev
 
   - package-ecosystem: gradle
@@ -72,6 +84,9 @@ updates:
       gradle-dependencies:
         patterns:
           - '*'
+    commit-message:
+      prefix: chore
+      include: scope
     target-branch: dev
 
   - package-ecosystem: gomod
@@ -84,6 +99,9 @@ updates:
       go-tool-dependencies:
         patterns:
           - '*'
+    commit-message:
+      prefix: chore
+      include: scope
     target-branch: dev
 
   - package-ecosystem: npm
@@ -104,4 +122,7 @@ updates:
         versions: ['>=0.17']
     labels:
       - dependencies
+    commit-message:
+      prefix: chore
+      include: scope
     target-branch: dev
