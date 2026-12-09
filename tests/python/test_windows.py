@@ -581,3 +581,12 @@ def test_coverage_exact_budget_and_rounding(tmp_path: Path) -> None:
     assert coverage.check_windows_coverage([near]) == [
         'Botge.Core branch coverage is 90.0%; need 90%.'
     ]
+
+    not_a_number = _write_cobertura(
+        tmp_path / 'nan_branch.cobertura.xml',
+        package_branch_rate='NaN',
+        classes_xml=_class_xml('Botge.Api.BotgeApi', 'BotgeApi.cs', [(1, 1, None)]),
+    )
+    assert coverage.check_windows_coverage([not_a_number]) == [
+        'Botge.Core branch coverage is nan%; need 90%.'
+    ]

@@ -71,8 +71,8 @@ def test_reported_percent_is_strict_and_has_no_epsilon() -> None:
     old_windows_fails = near + 1e-9 < 90
     assert old_windows_fails is False
     assert reported_percent_meets(near, minimum=90) is False
-    # NaN is not `< minimum`, so it still meets the llvm comparison.
-    assert reported_percent_meets(math.nan, minimum=90) is True
+    # A malformed NaN percent fails instead of slipping through a `<` comparison.
+    assert reported_percent_meets(math.nan, minimum=90) is False
 
 
 def test_llvm_cov_boundaries() -> None:
@@ -117,6 +117,13 @@ def test_llvm_cov_boundaries() -> None:
         )
         == []
     )
+    malformed = {'lines': {'count': 4, 'percent': math.nan}}
+    assert llvm_cov_failures(
+        malformed, minimum=90, label='File.swift', categories=('lines',), display='floor'
+    ) == ['File.swift: lines nan%']
+    assert llvm_cov_failures(malformed, minimum=90, label='a.rs', categories=('lines',)) == [
+        'a.rs lines: nan%'
+    ]
     with pytest.raises(TypeError, match='coverage summary is missing'):
         llvm_cov_failures([], minimum=90, label='a.rs', categories=('lines',))
 

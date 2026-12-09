@@ -25,11 +25,10 @@ def meets_budget(*, covered: int, total: int, minimum: int = DEFAULT_MINIMUM) ->
 def reported_percent_meets(percent: float, *, minimum: float) -> bool:
     """Return whether a tool-reported percent meets `minimum`.
 
-    Equality passes. The check is strict less-than with no tolerance, so a
-    shortfall of `1e-9` fails.
+    Equality passes. There is no tolerance, so a shortfall of `1e-9` fails.
+    A NaN percent fails too, so a malformed report cannot pass the gate.
     """
-    # `percent >= minimum` rejects NaN. The llvm gates use `<`, which does not.
-    return not (percent < minimum)
+    return percent >= minimum
 
 
 def llvm_cov_failures(
@@ -91,5 +90,6 @@ def _format_failure(
 ) -> str:
     """Render one llvm-cov failure line. Flooring affects the text only."""
     if display == 'floor':
-        return f'{label}: {category} {math.floor(percent)}%'
+        shown = math.floor(percent) if math.isfinite(percent) else percent
+        return f'{label}: {category} {shown}%'
     return f'{label} {category}: {percent}%'
