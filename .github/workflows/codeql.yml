@@ -163,42 +163,23 @@ jobs:
           config-file: .github/codeql/codeql-config.yml
           queries: security-and-quality
 
+      # paths-ignore does not apply to C# manual builds. UseArtifactsOutput writes the
+      # generated WinUI files outside the source root, and CodeQL omits those results.
       - name: Build the Windows solution for extraction
         working-directory: windows
         shell: bash
         env:
           CI: 'true'
+          ARTIFACTS_PATH: ${{ runner.temp }}/codeql-csharp-artifacts
         run: |
-          dotnet restore Botge.slnx --locked-mode
-          dotnet build Botge.slnx --nologo --no-restore -p:Platform=x64
+          dotnet restore Botge.slnx --locked-mode \
+            -p:UseArtifactsOutput=true \
+            -p:ArtifactsPath="$ARTIFACTS_PATH"
+          dotnet build Botge.slnx --nologo --no-restore -p:Platform=x64 \
+            -p:UseArtifactsOutput=true \
+            -p:ArtifactsPath="$ARTIFACTS_PATH"
 
-      # paths-ignore does not apply to a traced manual build. Keep the SARIF, drop generated
-      # WinUI results, then upload with the same category so default-branch alerts can close.
       - name: CodeQL analysis
         uses: github/codeql-action/analyze@v4.39.5
         with:
-          category: /language:csharp
-          output: ${{ runner.temp }}/codeql-sarif
-          upload: failure-only
-          wait-for-processing: false
-
-      - name: Set up Python
-        uses: $/.github/actions/python-setup
-        with:
-          no-dev: 'true'
-
-      - name: Drop generated WinUI results from the C# SARIF
-        shell: bash
-        run: |
-          if [ -x .venv/bin/botge-dev ]; then
-            botge=.venv/bin/botge-dev
-          else
-            botge=.venv/Scripts/botge-dev.exe
-          fi
-          "$botge" ci filter-codeql-sarif "${RUNNER_TEMP}/codeql-sarif"
-
-      - name: Upload filtered C# SARIF
-        uses: github/codeql-action/upload-sarif@v4.39.5
-        with:
-          sarif_file: ${{ runner.temp }}/codeql-sarif
           category: /language:csharp

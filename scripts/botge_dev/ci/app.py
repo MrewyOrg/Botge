@@ -33,8 +33,3 @@ app.command(
     name='filters',
     help='Validate CI path filters from the command line.',
 )
-app.command(
-    'botge_dev.ci.filter_codeql_sarif:filter_codeql_sarif_command',
-    name='filter-codeql-sarif',
-    help='Drop generated WinUI results from CodeQL SARIF before upload.',
-)

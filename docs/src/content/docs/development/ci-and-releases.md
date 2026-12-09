@@ -40,10 +40,9 @@ flowchart LR
 | `cleanup-caches.yml`        | PR closed                 | Prunes `refs/pull/<n>/merge` caches |
 | `auto-assign.yml`           | Issues / PRs              | Auto-assigns issues and PRs         |
 
-The C# job keeps `build-mode: manual` and then runs `botge-dev ci filter-codeql-sarif` before
-upload. That drops results whose primary location is generated WinUI code (`obj/`, `*.g.cs`,
-`*.g.i.cs`). `paths-ignore` in `.github/codeql/codeql-config.yml` does not apply to a traced
-compiled build.
+The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
+restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL
+drops results from that directory.
 
 Reusable internal workflows (`_check-pr-target.yml`, `_ci-rust.yml`, `_ci-web-go.yml`,
 `_ci-ios.yml`, `_ci-android.yml`, `_ci-windows.yml`, `_ci-science.yml`, `_ci-tooling.yml`,

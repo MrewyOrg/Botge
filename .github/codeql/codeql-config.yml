@@ -1,9 +1,8 @@
 name: Botge source analysis
 
 # These patterns apply to interpreted languages and to compiled languages analyzed with
-# build-mode: none. The C# job uses build-mode: manual, so CodeQL extracts every file the
-# Windows build compiles, including WinUI output under obj/. That job filters those results
-# out of the SARIF before upload (`botge-dev ci filter-codeql-sarif`).
+# build-mode: none. paths-ignore does not apply to the C# manual build, so that job writes
+# generated WinUI output outside the source root with UseArtifactsOutput.
 
 paths-ignore:
   - target
