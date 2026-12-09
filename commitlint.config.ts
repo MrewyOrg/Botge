@@ -4,7 +4,8 @@ import { RuleConfigSeverity, type UserConfig } from '@commitlint/types';
 const DEPENDABOT_SIGN_OFF = /^Signed-off-by: dependabot\[bot\] <support@github\.com>$/mu;
 
 /** GitHub merge commits for Dependabot PRs reuse the PR title and body without the sign-off. */
-const DEPENDABOT_MERGE_COMMIT = /^chore\(deps(?:-dev)?\): bump .+ \(#\d+\)\r?\n\r?\nBumps /u;
+const DEPENDABOT_MERGE_COMMIT =
+  /^(?:chore\(deps(?:-dev)?\): bump|Bump) .+ \(#\d+\)\r?\n\r?\n(?:Bumps |Updated\s+\[)/u;
 
 /**
  * The squash commit already on `dev` whose message cannot be rewritten. #314 wraps "benchmark
@@ -12,6 +13,13 @@ const DEPENDABOT_MERGE_COMMIT = /^chore\(deps(?:-dev)?\): bump .+ \(#\d+\)\r?\n\
  */
 const MERGED_314 =
   /^ci\(rust\): run the test suite on the stable production toolchain \(#314\)(?:\r?\n|$)/u;
+
+/**
+ * The merge commit already on `dev` whose message cannot be rewritten. #358 wraps its PR body
+ * into the merge commit in a way commitlint parses as a footer without a leading blank.
+ */
+const MERGED_358 =
+  /^chore\(release\): bump Botge to 7\.3\.0, sync main, and refresh docs \(#358\)(?:\r?\n|$)/u;
 
 const userConfig: Readonly<UserConfig> = {
   extends: ['@commitlint/config-conventional'],
@@ -24,6 +32,7 @@ const userConfig: Readonly<UserConfig> = {
       DEPENDABOT_SIGN_OFF.test(message)
       || DEPENDABOT_MERGE_COMMIT.test(message)
       || MERGED_314.test(message)
+      || MERGED_358.test(message)
   ],
   rules: {
     'scope-empty': [RuleConfigSeverity.Error, 'never'],
