@@ -51,7 +51,9 @@ strict C# 15 rules (`AnalysisMode=All`, `AnalysisModeStyle=All` in `Directory.Bu
 `Package.appxmanifest`, and CI on `windows-latest` packages `Botge-win-x64.msix` and
 `Botge-win-arm64.msix` (with the Windows App SDK self-contained). CodeQL analyzes C# with
 `security-and-quality` on the same schedule as the other languages, on a Windows runner, because the
-WinUI compiler does not run on Ubuntu.
+WinUI compiler does not run on Ubuntu. `paths-ignore` does not apply to that manual build, so the
+CodeQL job sets `UseArtifactsOutput` and writes generated WinUI output outside the source root.
+CodeQL still extracts those files for type resolution and omits results from outside the repository.
 
 The guideline checklist is in `windows/AGENTS.md`. Deviations and coverage exclusions are in the
 [C# baseline](https://github.com/MrewyOrg/Botge/blob/dev/.agents/references/csharp/README.md).
