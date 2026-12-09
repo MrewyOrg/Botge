@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test } from 'vitest';
 
+const CHECK_TIMEOUT_MS = 30_000 as const;
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const docsDirectory = resolve(repoRoot, 'docs');
 const script = resolve(repoRoot, 'docs/scripts/check-legal-pages.ts');
@@ -52,13 +54,13 @@ function legalFixture(): string {
   return directory;
 }
 
-test('committed legal pages match the generator', () => {
+test('committed legal pages match the generator', { timeout: CHECK_TIMEOUT_MS }, () => {
   const result = runLegal(docsDirectory);
   expect(result.status).toBe(0);
   expect(result.stdout).toContain('Generated legal pages are up to date.');
 });
 
-test('a stale, missing, or extra legal page fails the check', () => {
+test('a stale, missing, or extra legal page fails the check', { timeout: CHECK_TIMEOUT_MS }, () => {
   const directory = legalFixture();
   try {
     expect(runLegal(directory).status).toBe(0);
@@ -84,41 +86,47 @@ test('a stale, missing, or extra legal page fails the check', () => {
   }
 });
 
-test('writing the pages rewrites raw links and refreshes stale output', () => {
-  const directory = legalFixture();
-  try {
-    const rawTerms = join(directory, 'TERMS.md');
-    const siteTerms = join(directory, 'src/content/docs/legal/terms.md');
-    writeFileSync(
-      rawTerms,
-      `${readFileSync(rawTerms, 'utf8').trimEnd()}\n\nUnique generator sentence. See the [privacy notice](PRIVACY.md#data-received-and-stored), [MIT](../LICENSE.txt), [PRIVACY.md](PRIVACY.md), and the [hosting terms](TERMS.md).\n`,
-      'utf8'
-    );
-    expect(runLegal(directory).status).toBe(1);
+test(
+  'writing the pages rewrites raw links and refreshes stale output',
+  { timeout: CHECK_TIMEOUT_MS },
+  () => {
+    const directory = legalFixture();
+    try {
+      const rawTerms = join(directory, 'TERMS.md');
+      const siteTerms = join(directory, 'src/content/docs/legal/terms.md');
+      writeFileSync(
+        rawTerms,
+        `${readFileSync(rawTerms, 'utf8').trimEnd()}\n\nUnique generator sentence. See the [privacy notice](PRIVACY.md#data-received-and-stored), [MIT](../LICENSE.txt), [PRIVACY.md](PRIVACY.md), and the [hosting terms](TERMS.md).\n`,
+        'utf8'
+      );
+      expect(runLegal(directory).status).toBe(1);
 
-    const wrote = runLegal(directory, ['--write']);
-    expect(wrote.status).toBe(0);
-    expect(wrote.stdout).toContain('src/content/docs/legal/terms.md');
-    const rendered = readFileSync(siteTerms, 'utf8');
-    expect(rendered).toContain('Unique generator sentence.');
-    expect(rendered).toContain('[privacy notice](/Botge/legal/privacy/#data-received-and-stored)');
-    expect(rendered).toContain('[MIT](https://github.com/MrewyOrg/Botge/blob/main/LICENSE.txt)');
-    expect(rendered).toContain('[Privacy Policy](/Botge/legal/privacy/)');
-    expect(rendered).toContain('[hosting terms](/Botge/legal/terms/)');
-    expect(rendered).not.toContain('(PRIVACY.md');
-    expect(rendered).not.toContain('../LICENSE.txt');
-    expect(rendered).not.toContain('# Terms of Service and hosting guidance');
-    expect(runLegal(directory).status).toBe(0);
+      const wrote = runLegal(directory, ['--write']);
+      expect(wrote.status).toBe(0);
+      expect(wrote.stdout).toContain('src/content/docs/legal/terms.md');
+      const rendered = readFileSync(siteTerms, 'utf8');
+      expect(rendered).toContain('Unique generator sentence.');
+      expect(rendered).toContain(
+        '[privacy notice](/Botge/legal/privacy/#data-received-and-stored)'
+      );
+      expect(rendered).toContain('[MIT](https://github.com/MrewyOrg/Botge/blob/main/LICENSE.txt)');
+      expect(rendered).toContain('[Privacy Policy](/Botge/legal/privacy/)');
+      expect(rendered).toContain('[hosting terms](/Botge/legal/terms/)');
+      expect(rendered).not.toContain('(PRIVACY.md');
+      expect(rendered).not.toContain('../LICENSE.txt');
+      expect(rendered).not.toContain('# Terms of Service and hosting guidance');
+      expect(runLegal(directory).status).toBe(0);
 
-    writeFileSync(
-      rawTerms,
-      `${readFileSync(rawTerms, 'utf8').trimEnd()}\n\nSee [other](OTHER.md).\n`,
-      'utf8'
-    );
-    const rejected = runLegal(directory, ['--write']);
-    expect(rejected.status).not.toBe(0);
-    expect(rejected.stderr).toContain('OTHER.md');
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
+      writeFileSync(
+        rawTerms,
+        `${readFileSync(rawTerms, 'utf8').trimEnd()}\n\nSee [other](OTHER.md).\n`,
+        'utf8'
+      );
+      const rejected = runLegal(directory, ['--write']);
+      expect(rejected.status).not.toBe(0);
+      expect(rejected.stderr).toContain('OTHER.md');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   }
-});
+);

@@ -1,8 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
+
+import { format, type Options, resolveConfig } from 'prettier';
 
 /**
  * Starlight chrome for one legal document. The prose lives in `docs/<rawPath>`; this record
@@ -188,20 +189,27 @@ function frontmatter(page: LegalPage): string {
   ].join('\n');
 }
 
-function formatMarkdown(source: string, sitePath: string): string {
-  const prettierBin = resolve(repoRoot, 'node_modules/prettier/bin/prettier.cjs');
-  if (!existsSync(prettierBin)) {
-    throw new Error(`Prettier is missing at ${prettierBin}. Run npm ci from the repository root.`);
-  }
-  return execFileSync(
-    process.execPath,
-    [prettierBin, '--stdin-filepath', resolve(repoRoot, 'docs', sitePath)],
-    { encoding: 'utf8', input: source }
-  );
+let markdownFormat: Promise<Options> | undefined;
+
+async function markdownOptions(): Promise<Options> {
+  markdownFormat ??= (async (): Promise<Options> => {
+    const configPath = resolve(repoRoot, 'prettier.config.ts');
+    const resolved = await resolveConfig(configPath, { config: configPath });
+    if (resolved === null) {
+      return {};
+    }
+    return resolved;
+  })();
+  return markdownFormat;
+}
+
+async function formatMarkdown(source: string, sitePath: string): Promise<string> {
+  const options = await markdownOptions();
+  return format(source, { ...options, filepath: resolve(repoRoot, 'docs', sitePath) });
 }
 
 /** Build the committed Starlight page for one raw legal document. */
-function generatedLegalPage(raw: string, page: LegalPage): string {
+async function generatedLegalPage(raw: string, page: LegalPage): Promise<string> {
   const body = rewriteLegalLinks(legalBody(raw, page.label), page.label);
   return formatMarkdown(`${frontmatter(page)}${body}`, page.sitePath);
 }
@@ -257,7 +265,7 @@ function driftMessage(path: string, committed: string, generated: string): strin
 }
 
 /** Differences between committed site pages and the generator. Empty means up to date. */
-function legalPageDrift(directory: string): readonly string[] {
+async function legalPageDrift(directory: string): Promise<readonly string[]> {
   const failures = [...unexpectedLegalFiles(directory)];
   for (const page of LEGAL_PAGES) {
     const rawPath = resolve(directory, page.rawPath);
@@ -271,7 +279,7 @@ function legalPageDrift(directory: string): readonly string[] {
     }
     let generated: string;
     try {
-      generated = generatedLegalPage(readFileSync(rawPath, 'utf8'), page);
+      generated = await generatedLegalPage(readFileSync(rawPath, 'utf8'), page);
     } catch (error: unknown) {
       failures.push(error instanceof Error ? error.message : 'Unknown legal generation error.');
       continue;
@@ -284,10 +292,10 @@ function legalPageDrift(directory: string): readonly string[] {
   return failures;
 }
 
-function writeLegalPages(directory: string): readonly string[] {
+async function writeLegalPages(directory: string): Promise<readonly string[]> {
   const written: string[] = [];
   for (const page of LEGAL_PAGES) {
-    const generated = generatedLegalPage(
+    const generated = await generatedLegalPage(
       readFileSync(resolve(directory, page.rawPath), 'utf8'),
       page
     );
@@ -309,7 +317,7 @@ function runningAsScript(): boolean {
   return resolve(entry) === fileURLToPath(import.meta.url);
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const { values } = parseArgs({
     args: process.argv.slice(2),
     options: { directory: { type: 'string' }, write: { type: 'boolean', default: false } },
@@ -323,7 +331,7 @@ function main(): void {
     return;
   }
   if (values.write) {
-    const written = writeLegalPages(directory);
+    const written = await writeLegalPages(directory);
     console.log(
       written.length === 0 ?
         'Generated legal pages are up to date.'
@@ -331,7 +339,7 @@ function main(): void {
     );
     return;
   }
-  const drift = legalPageDrift(directory);
+  const drift = await legalPageDrift(directory);
   if (drift.length > 0) {
     console.error(drift.join('\n\n'));
     console.error('Run npm run generate:legal -w docs and commit the generated pages.');
@@ -342,5 +350,5 @@ function main(): void {
 }
 
 if (runningAsScript()) {
-  main();
+  await main();
 }
