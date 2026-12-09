@@ -24,7 +24,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Pull requests stay grouped by number. Each dev push uses its own SHA so a
+  # later push cannot cancel the run that classifies the previous range.
+  group:
+    ci-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) ||
+    github.ref }}
   cancel-in-progress: true
 
 defaults:

@@ -41,8 +41,9 @@ flowchart LR
 | `auto-assign.yml`           | Issues / PRs              | Auto-assigns issues and PRs         |
 
 A push to `dev` classifies the same path filters as a pull request, against the commit before the
-push, and runs the domain jobs those paths would run on a `dev` pull request. Rust stays on that
-suite. `check-pr-target` and dependency review stay pull-request only, and the Sunday schedule is
+push, and runs the domain jobs those paths would run on a `dev` pull request. Each push keeps its
+own run, so a later push does not cancel the previous commit. Rust stays on that suite.
+`check-pr-target` and dependency review stay pull-request only, and the Sunday schedule is
 unchanged.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
