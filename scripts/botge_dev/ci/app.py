@@ -36,5 +36,5 @@ app.command(
 app.command(
     'botge_dev.ci.filter_codeql_sarif:filter_codeql_sarif_command',
     name='filter-codeql-sarif',
-    help='Drop generated WinUI results from a CodeQL SARIF file or directory.',
+    help='Drop generated WinUI results from CodeQL SARIF before upload.',
 )
