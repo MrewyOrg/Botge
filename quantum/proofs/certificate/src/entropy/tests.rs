@@ -59,11 +59,14 @@ fn collision_entropy_matches_the_reduced_density_matrix() {
 }
 
 #[test]
-fn two_by_two_collision_entropy_follows_the_corollary_4_4_spectrum() {
+fn collision_entropy_is_the_narrow_width() {
   for level in 1..=6 {
-    let (_, cos) = (coupling_scale(level) / Interval::point(2.0)).sin_cos();
-    let expected = -((Interval::point(1.0) + cos.square()) / Interval::point(2.0)).log2();
     let actual = collision_entropy(Config::new(1, 1, level));
-    assert!(actual.overlaps(expected), "L = {level}");
+    assert!(
+      actual.contains(1.0) && actual.width() < 1e-12,
+      "L = {level}"
+    );
   }
+  assert!(collision_entropy(Config::new(10, 2, 6)).contains(2.0));
+  assert!(collision_entropy(Config::new(2, 7, 1)).contains(2.0));
 }

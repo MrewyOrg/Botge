@@ -130,11 +130,12 @@ fn index_enumerates_every_basis_state_once() {
 }
 
 #[test]
-fn coupling_scale_steps_by_pi_over_nineteen_below_a_right_angle() {
-  let step = Interval::pi() / Interval::point(19.0);
-  assert!(coupling_scale(1).overlaps(Interval::point(4.0) * step));
+fn shift_scale_is_the_ninth_over_forty_schedule() {
+  let step = Interval::point(1.0) / Interval::point(40.0);
+  assert!(shift_scale(1).overlaps(Interval::point(10.0) * step));
   for level in 1..MAX_LEVEL {
-    assert!((coupling_scale(level + 1) - coupling_scale(level)).overlaps(step));
+    assert!((shift_scale(level + 1) - shift_scale(level)).overlaps(step));
   }
-  assert!(coupling_scale(MAX_LEVEL).is_below(Interval::pi() / Interval::point(2.0)));
+  assert!(shift_scale(MAX_LEVEL).overlaps(Interval::point(0.375)));
+  assert!(shift_scale(MAX_LEVEL).is_below(Interval::point(0.5)));
 }

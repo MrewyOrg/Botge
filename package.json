@@ -92,6 +92,14 @@
       "onFail": "error"
     }
   },
+  "overrides": {
+    "@discord/embedded-app-sdk": {
+      "zod": "^4.6.7"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.12"
+    }
+  },
   "knip": {
     "ignoreDependencies": [
       "husky"

@@ -80,7 +80,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
 
-      - name: Check legal docs parity and docs types
+      - name: Check generated legal pages and docs types
         run: |
           npm run check:legal -w docs
           npm run typecheck -w docs

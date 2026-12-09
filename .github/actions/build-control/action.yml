@@ -1,0 +1,76 @@
+name: Build botge-control
+description: >-
+  Builds one musl botge-control release binary and uploads it as an Actions artifact.
+
+inputs:
+  target:
+    description: Rust musl target triple.
+    required: true
+  arch:
+    description: Artifact architecture label, amd64 or arm64.
+    required: true
+
+outputs:
+  sha256:
+    description: SHA-256 digest of the built binary.
+    value: ${{ steps.build.outputs.sha256 }}
+  artifact-id:
+    description: Identifier of the uploaded Actions artifact.
+    value: ${{ steps.upload.outputs.artifact-id }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install musl build tools
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools cmake
+
+    - name: Set up Rust
+      uses: $/.github/actions/rust-setup
+      with:
+        cache-name: release-control-${{ inputs.arch }}-musl
+        cache-paths: target/${{ inputs.target }}/release
+        # Only release pull requests build this; theirs is removed when the PR closes.
+        save: 'true'
+
+    - name: Build botge-control release binary (${{ inputs.arch }})
+      id: build
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        ARCH: ${{ inputs.arch }}
+      run: |
+        case "$ARCH" in
+          amd64)
+            test "$TARGET" = x86_64-unknown-linux-musl
+            export CC_x86_64_unknown_linux_musl=musl-gcc
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
+            ;;
+          arm64)
+            test "$TARGET" = aarch64-unknown-linux-musl
+            export CC_aarch64_unknown_linux_musl=musl-gcc
+            export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
+            ;;
+          *)
+            printf 'Unsupported architecture: %s\n' "$ARCH" >&2
+            exit 1
+            ;;
+        esac
+        toolchain=$(sed -n "s/^rust-version = '\(.*\)'$/\1/p" Cargo.toml)
+        test -n "$toolchain"
+        rustup toolchain install "$toolchain" --no-self-update --profile minimal --target "$TARGET"
+        cargo "+$toolchain" build --release --locked --target "$TARGET" \
+          -p botge-control --bin botge-control
+        install -d "$RUNNER_TEMP/control"
+        binary="$RUNNER_TEMP/control/botge-control-linux-$ARCH"
+        cp "target/$TARGET/release/botge-control" "$binary"
+        printf 'sha256=%s\n' "$(sha256sum "$binary" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+    - name: Upload botge-control ${{ inputs.arch }} artifact
+      id: upload
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: botge-control-linux-${{ inputs.arch }}
+        path: ${{ runner.temp }}/control/botge-control-linux-${{ inputs.arch }}
+        retention-days: 7
+        if-no-files-found: error

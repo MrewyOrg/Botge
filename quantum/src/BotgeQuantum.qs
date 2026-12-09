@@ -1,64 +1,88 @@
-import Std.Arrays.IndexRange;
+import Std.Arrays.Enumerated;
+import Std.Arrays.Reversed;
+import Std.Arrays.Zipped;
+import Std.Canon.ApplyQFT;
 import Std.Canon.ApplyToEachCA;
 import Std.Convert.IntAsDouble;
 import Std.Diagnostics.Fact;
-import Std.Math.MaxI;
 import Std.Math.PI;
 import Std.Measurement.MResetEachZ;
 
-export ApplyIsingRxCircuit, EntangleStack;
+export EntangleStack, PrepareSpectralBell, ApplyFractionalShift, ShiftAtLevel;
+
+// Rev-3 sampler for "Botge Quantum: Spectral Bell Sampling of Emote Pairs".
+// Labels in doc comments refer to quantum/docs/botge-quantum.tex.
+//
+// Rejection sampling: `EntangleStack` returns one raw (base, overlay) index pair per shot and does
+// not reject. Rejection to the retained rectangle (`thm:rejection`) is a loop in the Python service
+// (`server.py`), because the Base target profile forbids branching on measurement results. The
+// service conventions, including the bearer-secret and admission-lock checks, are in Appendix A
+// (`app:service`, `rem:operations`).
 
 /// # Summary
-/// Applies the bipartite position coupling `exp(-i V_L)` as commuting `Rzz` gates
-/// (`prop:compile`, `eq:rzz-pos`).
+/// The shift `s_L = (L + 9) / 40` of the level `L` in `1..6` (`eq:schedule`).
 ///
 /// # Input
-/// ## baseReg
-/// Little-endian base register `B` with `n_b` qubits.
-/// ## overlayReg
-/// Little-endian overlay register `O` with `n_o` qubits.
 /// ## steps
-/// Coupling level `L`.
+/// The paper's level `L`.
+function ShiftAtLevel(steps : Int) : Double {
+    IntAsDouble(steps + 9) / 40.0
+}
+
+/// # Summary
+/// The fractional translation `U_s = Q† D_s Q` on the narrow register (`eq:translation`),
+/// with `D_s` the diagonal that multiplies `|y>` by `exp(2 pi i s bitrev(y) / N)`.
 ///
 /// # Remarks
-/// Each pair `(j, l)` receives `Rzz(theta_jl)` with
-/// `theta_jl = -u_L 2^j 2^l / max(N_b, N_o) < 0` and `u_L = (L + 3) pi / 19`, so the coupling
-/// uses `n_b n_o` pairwise-commuting gates with no global phase. Layer `k` applies the pairs with
-/// `j + l = k (mod max(n_b, n_o))`, which touch each qubit at most once, so the coupling has the
-/// optimal depth `max(n_b, n_o)`.
-operation ApplyPositionCoupling(
-    baseReg : Qubit[],
-    overlayReg : Qubit[],
-    steps : Int
-) : Unit is Adj + Ctl {
-    let coupling = IntAsDouble(steps + 3) * PI() / 19.0;
-    let overlayBits = Length(overlayReg);
-    let wider = Length(baseReg) >= overlayBits ? baseReg | overlayReg;
-    let layers = Length(wider);
-    let largest = IntAsDouble(MaxI(1 <<< Length(baseReg), 1 <<< overlayBits));
-    for k in IndexRange(wider) {
-        for j in IndexRange(baseReg) {
-            let l = (k - j + layers) % layers;
-            if l < overlayBits {
-                let weight = IntAsDouble(1 <<< j) * IntAsDouble(1 <<< l);
-                let theta = -coupling * weight / largest;
-                Rzz(theta, baseReg[j], overlayReg[l]);
-            }
+/// `Q` is the rotation-form Fourier transform of `thm:qft-dft`, which `ApplyQFT` computes with no
+/// closing SWAPs. The `within`/`apply` sandwich is that factorization: `within` runs `ApplyQFT`,
+/// the `apply` block writes the phases of `D_s`, and the compiler closes the sandwich with
+/// `Adjoint ApplyQFT`. Wire `n - 1 - j` carries logical bit `j` after `Q`, so it takes the phase
+/// `2 pi s 2^j / N`.
+operation ApplyFractionalShift(shift : Double, narrow : Qubit[]) : Unit is Adj + Ctl {
+    let unit = 2.0 * PI() * shift / IntAsDouble(1 <<< Length(narrow));
+    within {
+        ApplyQFT(narrow);
+    }
+    apply {
+        for (bit, wire) in Enumerated(Reversed(narrow)) {
+            R1(unit * IntAsDouble(1 <<< bit), wire);
         }
     }
 }
 
 /// # Summary
-/// Fails unless the register widths and coupling level lie in the admissible domain
-/// (`prop:budget`).
+/// Prepares `|Psi> = N^(-1/2) sum_k |+>^D |k> (x) U_s |k>` (`def:spectral-bell`, `thm:spectral`).
 ///
 /// # Input
-/// ## baseBits
-/// Base register width `n_b` (1..10).
-/// ## overlayBits
-/// Overlay register width `n_o` (1..7), with `n_b + n_o <= 16`.
+/// ## wide, narrow
+/// The wider and the narrower register, little-endian, with `Length(wide) >= Length(narrow)`.
+/// ## shift
+/// The fractional shift `s`.
+///
+/// # Remarks
+/// Hadamards on the wide register, a CNOT from wide qubit `D + l` onto narrow qubit `l`
+/// (`D` is the slack), then `U_s` on the narrow register.
+operation PrepareSpectralBell(
+    wide : Qubit[],
+    narrow : Qubit[],
+    shift : Double
+) : Unit is Adj + Ctl {
+    let slack = Length(wide) - Length(narrow);
+    ApplyToEachCA(H, wide);
+    for (control, target) in Zipped(wide[slack...], narrow) {
+        CNOT(control, target);
+    }
+    ApplyFractionalShift(shift, narrow);
+}
+
+/// # Summary
+/// Fails unless the register widths and the level lie in the admissible domain (`prop:budget`):
+/// `n_b` in 1..10, `n_o` in 1..7, `n_b + n_o <= 16`, `L` in 1..6.
+///
+/// # Input
 /// ## steps
-/// Coupling level `L` (1..6).
+/// The paper's level `L`.
 function CheckDomain(baseBits : Int, overlayBits : Int, steps : Int) : Unit {
     Fact(baseBits >= 1 and baseBits <= 10, "baseBits must be in 1..10.");
     Fact(overlayBits >= 1 and overlayBits <= 7, "overlayBits must be in 1..7.");
@@ -67,56 +91,16 @@ function CheckDomain(baseBits : Int, overlayBits : Int, steps : Int) : Unit {
 }
 
 /// # Summary
-/// Prepares the Ising-Rx state `|psi_L> = U_L |0...0>` without measurement (`def:ising-rx`).
-///
-/// # Input
-/// ## baseReg
-/// Little-endian base register `B` (1..10 qubits).
-/// ## overlayReg
-/// Little-endian overlay register `O` (1..7 qubits).
-/// ## steps
-/// Coupling level `L` (1..6).
+/// Samples one (base, overlay) index pair from `|Psi_L>`, little-endian, and resets every qubit.
 ///
 /// # Remarks
-/// `U_L = (R_X^n_b (x) R_X^n_o) exp(-i V_L) (H^n_b (x) H^n_o)` with `R_X = Rx(-pi / 4)`, in
-/// `n_b n_o + 2 (n_b + n_o) <= 95` gates at depth `max(n_b, n_o) + 2 <= 12`, counted before
-/// compilation to native gates and routing. Exposed as an `Adj + Ctl` unitary for testing.
-operation ApplyIsingRxCircuit(
-    baseReg : Qubit[],
-    overlayReg : Qubit[],
-    steps : Int
-) : Unit is Adj + Ctl {
-    let baseBits = Length(baseReg);
-    let overlayBits = Length(overlayReg);
-    CheckDomain(baseBits, overlayBits, steps);
-
-    ApplyToEachCA(H, baseReg + overlayReg);
-    ApplyPositionCoupling(baseReg, overlayReg, steps);
-    ApplyToEachCA(Rx(-PI() / 4.0, _), baseReg + overlayReg);
-}
-
-/// # Summary
-/// Samples one base and overlay index pair from the Ising-Rx state, then resets every qubit.
-///
-/// # Input
-/// ## baseBits
-/// Base register width `n_b` (1..10).
-/// ## overlayBits
-/// Overlay register width `n_o` (1..7).
-/// ## steps
-/// Coupling level `L` (1..6).
-///
-/// # Output
-/// The measured base and overlay registers, least significant bit first.
-///
-/// # Remarks
-/// Runs under `TargetProfile.Base`: no mid-circuit branching, and the caller decodes the
-/// results and performs rejection sampling (`thm:rejection`).
+/// The service entry point. Runs under `TargetProfile.Base`, so rejection to the retained
+/// rectangle (`thm:rejection`) stays with the caller.
 operation EntangleStack(baseBits : Int, overlayBits : Int, steps : Int) : (Result[], Result[]) {
     CheckDomain(baseBits, overlayBits, steps);
-
     use baseReg = Qubit[baseBits];
     use overlayReg = Qubit[overlayBits];
-    ApplyIsingRxCircuit(baseReg, overlayReg, steps);
+    let (wide, narrow) = baseBits >= overlayBits ? (baseReg, overlayReg) | (overlayReg, baseReg);
+    PrepareSpectralBell(wide, narrow, ShiftAtLevel(steps));
     return (MResetEachZ(baseReg), MResetEachZ(overlayReg));
 }

@@ -88,6 +88,54 @@ def test_rust_coverage_gate() -> None:
         coverage.verify_rust_coverage_json('{not json')
 
 
+def test_rust_coverage_boundaries() -> None:
+    """Exactly 95% passes. 94.999 fails and is not rounded up to 95."""
+
+    def payload(percent: float) -> dict[str, object]:
+        return {
+            'data': [
+                {
+                    'totals': {'branches': {'count': 1}},
+                    'files': [
+                        {
+                            'filename': 'a.rs',
+                            'summary': {
+                                'lines': {'count': 10, 'percent': percent},
+                                'branches': {'count': 1, 'percent': 95},
+                                'functions': {'count': 1, 'percent': 100},
+                                'regions': {'count': 1, 'percent': 95.0},
+                            },
+                        }
+                    ],
+                }
+            ]
+        }
+
+    assert coverage.check_rust_coverage(payload(95)) == []
+    assert coverage.check_rust_coverage(payload(95.0)) == []
+    assert round(94.999) == 95
+    assert coverage.check_rust_coverage(payload(94.999)) == ['a.rs lines: 94.999%']
+    assert coverage.check_rust_coverage(payload(94.5)) == ['a.rs lines: 94.5%']
+    empty = {
+        'data': [
+            {
+                'totals': {'branches': {'count': 2}},
+                'files': [
+                    {
+                        'filename': 'a.rs',
+                        'summary': {
+                            'lines': {'count': 0, 'percent': 0},
+                            'branches': {'count': 2, 'percent': 95},
+                            'regions': {'count': 1, 'percent': 95},
+                        },
+                    }
+                ],
+            }
+        ]
+    }
+    assert coverage.check_rust_coverage(empty) == []
+
+
 def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise `static`, `dependencies`, `coverage`, `stable`, `miri`, and `bench` commands."""
     cov_json = json.dumps(

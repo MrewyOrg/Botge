@@ -1,10 +1,12 @@
-"""CPU-only FastAPI sidecar sampling Botge's Q# Ising-Rx circuit under `TargetProfile.Base`."""
+"""CPU-only FastAPI sidecar sampling Botge's spectral Bell circuit under `TargetProfile.Base`."""
 
 import gc
 import os
 import secrets
 import sys
 import threading
+import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,12 +16,14 @@ from fastapi import FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable
+    from collections.abc import AsyncGenerator
 
-# Single-shot rejection sampling (`thm:rejection`): p_A > 1/4, so 256 trials fail with
-# probability below (3/4)^256 < 1.05e-32.
+# Single-shot rejection sampling (`thm:rejection`). The proved floor is above 0.307495.
+# A full budget of 256 draws at (9, 7) takes about eight seconds, so the deadline below
+# has to leave room for that budget and still drop the admission lock when it expires.
 BATCH_SHOTS: Final[int] = 1
 MAX_BATCHES: Final[int] = 256
+SAMPLE_DEADLINE_SECONDS: Final[float] = 15.0
 MAX_QUBITS: Final[int] = 16
 MIN_POOL_SIZE: Final[int] = 2
 MAX_BASE_POOL_SIZE: Final[int] = 1024
@@ -239,11 +243,21 @@ def decode_shot(
 
 
 def verify_bearer(authorization: str | None, expected_secret: str) -> None:
-    """Enforce optional constant-time Bearer token authorization."""
+    """Enforce optional constant-time Bearer token authorization on raw bytes.
+
+    A non-ASCII authorization value fails the check (`rem:operations`): `compare_digest` on
+    `str` rejects non-ASCII, so both sides are encoded and a non-ASCII header is a 401.
+    """
     if not expected_secret:
         return
-    expected_header = f'Bearer {expected_secret}'
-    if not secrets.compare_digest(authorization or '', expected_header):
+    try:
+        supplied = (authorization or '').encode('ascii')
+        expected = f'Bearer {expected_secret}'.encode('ascii')
+    except UnicodeEncodeError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail='unauthorized'
+        ) from None
+    if not secrets.compare_digest(supplied, expected):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='unauthorized')
 
 
@@ -251,13 +265,19 @@ def sample_entangle(
     request: EntangleRequest,
     runner: ShotRunner,
     lock: threading.Lock,
+    *,
+    deadline: float | None = None,
+    clock: Callable[[], float] | None = None,
 ) -> EntangleResponse:
-    """Rejection-sample one in-pool `EntangleStack` shot under a process-wide lock.
+    """Rejection-sample one in-rectangle `EntangleStack` shot under a process-wide lock.
 
-    Each trial is a single shot; the first with `base < M_b` and `overlay < M_o` is returned, so
-    accepted pairs keep their Born probability ratios (`eq:cond-law`). There is no classical
-    fallback: after `MAX_BATCHES` rejected trials the request fails with HTTP 503.
+    Each trial is a single shot; the first with `base < M_b` and `overlay < M_o` is returned.
+    There is no classical fallback. The lock is released when the deadline passes, including
+    when that happens after a batch of rejected draws (`rem:operations`), and when
+    `MAX_BATCHES` trials are exhausted. Either stop is HTTP 503.
     """
+    now = time.monotonic if clock is None else clock
+    limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
     base_bits, overlay_bits, total_qubits = qubit_widths(
         request.base_pool_size,
         request.overlay_pool_size,
@@ -265,18 +285,26 @@ def sample_entangle(
     with lock:
         result_type = runner.result_type
         for _ in range(MAX_BATCHES):
+            if now() >= limit:
+                break
             batch = runner.run_entangle(BATCH_SHOTS, base_bits, overlay_bits, request.steps)
             if not isinstance(batch, list):
                 msg = 'Expected list of shots from Q# runner'
                 raise TypeError(msg)
+            found: EntangleResponse | None = None
             for raw_shot in cast('list[object]', batch):
                 base_idx, overlay_idx = decode_shot(raw_shot, base_bits, overlay_bits, result_type)
                 if base_idx < request.base_pool_size and overlay_idx < request.overlay_pool_size:
-                    return EntangleResponse(
+                    found = EntangleResponse(
                         qubits=total_qubits,
                         base_index=base_idx,
                         overlay_index=overlay_idx,
                     )
+                    break
+            if found is not None:
+                return found
+            if now() >= limit:
+                break
     raise HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail='rejection sampling budget exhausted',

@@ -8,8 +8,8 @@ use crate::{Budget, BudgetError};
 
 /// Base and overlay emotes the circuit can address, each sorted and capped by its [`Budget`].
 ///
-/// The order is `(name.to_ascii_lowercase(), id)`, so index `x` names the same emote for the same
-/// catalog regardless of provider order; no randomness is involved in choosing the slice.
+/// The order is a fixed 64-bit FNV-1a hash of each identifier, with ties broken by the identifier
+/// (`def:order`). Display names do not enter the key.
 #[derive(Clone, Debug)]
 pub struct Pools<'a> {
   base: Vec<&'a Emote>,
@@ -44,9 +44,9 @@ impl<'a> Pools<'a> {
       (&mut base, budget.base_pool()),
       (&mut overlay, budget.overlay_pool()),
     ] {
-      // `sort_by_cached_key` lowercases each name once, which is cheap next to the sidecar call.
-      pool.sort_by_cached_key(|&emote: &&'a Emote| {
-        (emote.name.to_ascii_lowercase(), emote.id.as_str())
+      pool.sort_by(|&left, &right| {
+        (identifier_hash(&left.id), left.id.as_str())
+          .cmp(&(identifier_hash(&right.id), right.id.as_str()))
       });
       pool.truncate(usize::try_from(size).unwrap_or(usize::MAX));
     }
@@ -74,6 +74,16 @@ impl<'a> Pools<'a> {
   pub fn overlay(&self) -> &[&'a Emote] {
     &self.overlay
   }
+}
+
+/// FNV-1a 64-bit hash of an identifier. The offset basis and prime are the standard constants.
+fn identifier_hash(identifier: &str) -> u64 {
+  let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+  for byte in identifier.as_bytes() {
+    hash ^= u64::from(*byte);
+    hash = hash.wrapping_mul(0x0100_0000_01b3);
+  }
+  hash
 }
 
 #[cfg(test)]
