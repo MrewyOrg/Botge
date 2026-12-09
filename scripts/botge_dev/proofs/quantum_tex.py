@@ -16,7 +16,6 @@ FORBIDDEN_TOKENS = (
     'overlay',
     'pool',
     'per-shot',
-    r'n_{\min}',
     'QDK',
     'TargetProfile',
     'BotgeQuantum',
@@ -41,7 +40,11 @@ TEX_CONFIG = re.compile(r'\((\d+), (\d+), (\d+)\)')
 RUST_CONFIG = re.compile(r'Config::new\((\d+), (\d+), (\d+)\)')
 RUST_TABLE_ROW = re.compile(r'\((\d+), (\d+), (\d+), ([^()]*)\)')
 MIN_ACCEPTANCE_QUANTITY = r'\( \min p_A \)'
-TABLE_COLUMNS = 6
+MIN_ACCEPTANCE = '0.469031'
+MIN_ACCEPTANCE_CONFIG: Config = (10, 2, 6)
+ACCEPTANCE_FLOOR = '0.307495'
+MAX_DEPTH = '29'
+MAX_GATES = '79'
 RULE = re.compile(r'\\(?:top|mid|bottom)rule\b')
 RUST_COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/', re.DOTALL)
 PRECISION = 200
@@ -113,22 +116,28 @@ def table_rows(block: str) -> list[list[str]]:
     return [[' '.join(cell.split()) for cell in row.split('&')] for row in rows if '&' in row]
 
 
+def evaluation_rows(text: str) -> list[list[str]]:
+    """Return the three-column rows of the evaluation table (`tab:evaluated`)."""
+    block = section(text, r'\label{tab:evaluated}', r'\end{table}')
+    return [cells for cells in table_rows(block) if len(cells) == 3]  # noqa: PLR2004
+
+
 def tex_table_one(text: str) -> list[Row]:
-    """Parse the body rows of Table 1 (`tab:domain-profile`)."""
-    table = section(text, r'\label{tab:domain-profile}', r'\bottomrule')
-    body = table.split(r'\midrule', 1)[-1]
+    """Parse evaluation rows whose third cell names one `(n_b, n_o, L)` triple."""
     rows: list[Row] = []
-    for cells in table_rows(body):
-        found = configs(TEX_CONFIG, cells[0])
-        values = tuple(number for cell in cells[1:] for number in tex_numbers(cell))
-        require(len(found) == 1 and len(values) == TABLE_COLUMNS, f'malformed Table 1 row {cells}')
+    for cells in evaluation_rows(text):
+        found = configs(TEX_CONFIG, cells[2])
+        if len(found) != 1:
+            continue
+        values = tuple(tex_numbers(cells[1]))
+        require(values, f'malformed evaluation row {cells}')
         rows.append((found[0], values))
     require(rows, 'Table 1 has no rows')
     return rows
 
 
 def certificate_table_one(source: str) -> list[Row]:
-    """Parse the Table 1 rows the certificate asserts in `table_one_rows_match_the_simulation`."""
+    """Parse the evaluation rows the certificate asserts."""
     block = section(source, 'fn table_one_rows_match_the_simulation', '];')
     return [
         ((int(b), int(o), int(level)), tuple(rust_numbers(values)))
@@ -136,17 +145,11 @@ def certificate_table_one(source: str) -> list[Row]:
     ]
 
 
-def proposition_rows(text: str) -> list[list[str]]:
-    """Return the `quantity & value & configurations` rows of Proposition 4.3."""
-    block = section(text, r'\label{prop:certificate}', r'\end{proposition}')
-    return [cells for cells in table_rows(block) if len(cells) == 3]  # noqa: PLR2004
-
-
 def min_acceptance(text: str) -> str:
-    """Return the minimum acceptance Proposition 4.3 prints, such as `0.259488`."""
+    """Return the minimum acceptance the evaluation table prints, such as `0.469031`."""
     values = [
         TEX_NUMBER.findall(cells[1])
-        for cells in proposition_rows(text)
+        for cells in evaluation_rows(text)
         if cells[0] == MIN_ACCEPTANCE_QUANTITY
     ]
     require(len(values) == 1 and len(values[0]) == 1, 'Proposition 4.3 prints no single min p_A')
@@ -154,24 +157,25 @@ def min_acceptance(text: str) -> str:
 
 
 def verify_certificate(text: str, source: str) -> None:
-    """Require the certificate to assert the printed Table 1 and Proposition 4.3 numbers."""
+    """Require the certificate to assert the printed evaluation rows and the rev-3 bounds."""
     source = RUST_COMMENT.sub('', source)
+    require(min_acceptance(text) == MIN_ACCEPTANCE, 'minimum acceptance is not 0.469031')
     printed_rows, proved_rows = tex_table_one(text), certificate_table_one(source)
     require(
         printed_rows == proved_rows,
         f'certificate Table 1 rows {proved_rows} differ from the .tex rows {printed_rows}',
     )
-    proved_numbers, proved_configs = set(rust_numbers(source)), set(configs(RUST_CONFIG, source))
-    rows = proposition_rows(text)
-    require(rows, 'Proposition 4.3 has no rows')
-    missing_numbers = sorted(
-        {number for cells in rows for number in tex_numbers(cells[1])} - proved_numbers
+    proved_configs = set(configs(RUST_CONFIG, source))
+    require(
+        MIN_ACCEPTANCE_CONFIG in proved_configs,
+        f'certificate never checks configurations {[MIN_ACCEPTANCE_CONFIG]}',
     )
-    missing_configs = sorted(
-        {config for cells in rows for config in configs(TEX_CONFIG, cells[2])} - proved_configs
-    )
-    require(not missing_numbers, f'certificate never checks Proposition 4.3 {missing_numbers}')
-    require(not missing_configs, f'certificate never checks configurations {missing_configs}')
+    for token, name in (
+        (ACCEPTANCE_FLOOR, 'acceptance floor'),
+        (MAX_DEPTH, 'logical depth'),
+        (MAX_GATES, 'gate count'),
+    ):
+        require(token in source, f'certificate never checks {name} {token}')
 
 
 def binary_entropy(p: Dynamic) -> Dynamic:
@@ -182,19 +186,17 @@ def binary_entropy(p: Dynamic) -> Dynamic:
     return -(p * iv.log(p) + (1 - p) * iv.log(1 - p)) / iv.log(2)
 
 
-def coupling_scale(level: int) -> Dynamic:
-    """Enclosure of `u_L = (L + 3) π / 19`."""
+def acceptance_floor() -> Dynamic:
+    """Enclosure of the proved floor `½ sinc²(3π/8)`."""
     iv = _iv()
-    return (level + 3) * iv.pi / 19
+    argument = 3 * iv.pi / 8
+    sinc = iv.sin(argument) / argument
+    return iv.mpf('0.5') * sinc**2
 
 
 def verify_constants(text: str, min_acceptance_text: str) -> None:
-    """Prove the decimals of Section 2, Theorems 3.1 and 4.2 and Corollary 3.2 by intervals."""
+    """Prove the rev-3 floor, schedule, depth and gate bound printed in the specification."""
     iv = _iv()
-
-    def check(value: Dynamic, digits: int, expected: str, name: str) -> None:
-        appears(text, expected, name)
-        printed(value, digits, expected, name)
 
     def bound(value: Dynamic, expected: str, name: str, *, upper: bool) -> None:
         appears(text, expected, name)
@@ -202,27 +204,14 @@ def verify_constants(text: str, min_acceptance_text: str) -> None:
         holds = value.b < limit.a if upper else value.a > limit.b
         require(holds, f'{name}: {value} is not {"below" if upper else "above"} {expected}')
 
-    first, sixth = coupling_scale(1), coupling_scale(6)
-    check(first, 8, '0.66138793', 'u_1')
-    check(sixth, 8, '1.48812284', 'u_6')
-    require(sixth.b < (iv.pi / 2).a < coupling_scale(7).a, 'u_6 < pi / 2 < u_7')
-    bound(iv.sin(sixth) / sixth, '0.6696', 'sin(u_6) / u_6', upper=False)
-    bound(iv.cos(first / 2), '0.9460', 'cos(u_1 / 2)', upper=True)
-    angles = {level: coupling_scale(level) / 2 for level in (1, 3, 6)}
-    check(iv.sin(angles[1]), 8, '0.32469947', 'sin(u_1 / 2)')
-    check(iv.sin(angles[6]), 8, '0.67728157', 'sin(u_6 / 2)')
-    check(binary_entropy((1 + iv.cos(angles[3])) / 2), 8, '0.32848854', 'S(rho_B), L = 3')
-    for level, expected in ((3, '0.17021128'), (6, '0.36244867')):
-        information = 1 - binary_entropy((1 + iv.sin(angles[level])) / 2)
-        check(information, 8, expected, f'I(B; O), L = {level}')
-    check((iv.mpf(3) / 4) ** 256 * iv.mpf(10) ** 32, 8, '1.03677240', '(3/4)^256 / 1e-32')
-    require(r'1.03677240\times 10^{-32}' in text, '(3/4)^256: the .tex no longer prints 10^{-32}')
-    rounded = iv.mpf(min_acceptance_text)
-    half_unit = iv.mpf('0.5e-6')
-    acceptance = iv.mpf([(rounded - half_unit).a, (rounded + half_unit).b])
-    bound(1 / acceptance, '3.846', 'E[tau] maximum', upper=True)
-    exhaustion = (1 - acceptance) ** 256 * iv.mpf(10) ** 34
-    check(exhaustion, 2, '3.26', '256-trial exhaustion / 1e-34')
+    require('(L+9)/40' in text, 'the .tex no longer prints s_L = (L+9)/40')
+    bound(acceptance_floor(), ACCEPTANCE_FLOOR, 'acceptance floor', upper=False)
+    bound(1 / iv.mpf(ACCEPTANCE_FLOOR), '3.2521', 'E[tau]', upper=True)
+    appears(text, min_acceptance_text, 'min p_A')
+    require(min_acceptance_text == MIN_ACCEPTANCE, 'minimum acceptance is not 0.469031')
+    appears(text, MAX_DEPTH, 'logical depth')
+    appears(text, MAX_GATES, 'gate count')
+    require(r'4n_{\min}+1' in text, 'the .tex no longer prints depth 4n_{min}+1')
 
 
 def verify_specification_scope(text: str) -> None:

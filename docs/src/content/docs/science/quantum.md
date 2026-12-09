@@ -1,31 +1,33 @@
 ---
 title: Quantum Emotes
-description: Ising-Rx Q# circuit, register budget, rejection sampling, and formal proofs.
+description: Spectral Bell Q# circuit, register budget, rejection sampling, and formal proofs.
 sidebar:
   order: 2
 ---
 
 The quantum sidecar (`quantum/`, `compose.quantum.yaml`) powers `/quantum-emote` with a pure Q#
-Ising-$R_x$ circuit under `TargetProfile.Base` and a 16-qubit ceiling, with no classical randomness
-or mid-circuit branching.
+spectral Bell circuit under `TargetProfile.Base` and a 16-qubit ceiling, with no classical
+randomness or mid-circuit branching.
 
 ## Mathematical specification
 
-For $L \in \{1, \dots, 6\}$ coupling steps, `ApplyIsingRxCircuit` prepares Hadamard superpositions
-on a base register ($n_b$ qubits, $N_b = 2^{n_b}$) and an overlay register ($n_o$ qubits, $N_o =
-2^{n_o}$), applies $n_b n_o$ commuting $R_{zz}(\theta_{j\ell})$ interactions with coupling strength
+For $L \in \{1, \dots, 6\}$, `PrepareSpectralBell` prepares the fractional translation $U_{s_L} =
+Q^\dagger D_{s_L} Q$ of a Bell state on the high part of the wider register and the narrower
+register. The schedule and the library Fourier transform (no closing SWAPs) are
 
 $$
-u_L = \frac{(L + 3)\pi}{19}, \qquad \theta_{j\ell} = -\frac{u_L}{N_{\max}}\,2^{j+\ell}
+s_L = \frac{L + 9}{40}, \qquad Q = BF
 $$
 
-(where $N_{\max} = \max(N_b, N_o)$), and applies fixed $R_x(-\pi / 4)$ readout rotations before
-measuring `(Result[], Result[])` in little-endian order (at most 95 gates).
+where $B$ reverses output wires and $F$ is the discrete Fourier transform. `EntangleStack` measures
+`(Result[], Result[])` in little-endian order. The logical gate count is at most 79 and the logical
+depth is $4n_{\min}+1 \le 29$. Rejection to the retained rectangle stays in `server.py`.
 
 ### Register budget (Proposition 4.1)
 
-`crates/botge-quantum` deduplicates and sorts the guild catalog into base and overlay pools ($M_b
-\in [2, 1024]$, $M_o = \min(C_o, 2^{\min(7, 16 - n_b)}) \in [2, 128]$) and enforces:
+`crates/botge-quantum` deduplicates the guild catalog and orders each pool by a 64-bit hash of its
+identifiers ($M_b \in [2, 1024]$, $M_o = \min(C_o, 2^{\min(7, 16 - n_b)}) \in [2, 128]$) and
+enforces:
 
 $$
 n_b = \lceil \log_2 M_b \rceil \le 10, \quad
@@ -38,14 +40,15 @@ so $n_b + n_o \le 16$ across all 414 admissible configurations.
 
 `EntangleStack` runs single shots (`BATCH_SHOTS = 1`) until the measured
 `(base_index, overlay_index)` lands inside $(0 \dots M_b - 1) \times (0 \dots M_o - 1)$.
-Power-of-two pools accept on the first shot. For all valid pools, per-shot acceptance satisfies:
+Power-of-two pools accept on the first shot. For every admissible triple,
 
 $$
-p_{\text{acc}} \ge \frac{1}{4} + \frac{\sin^2(\pi / 19)}{u_L N_{\min}}
+p_A > \tfrac12 \operatorname{sinc}^2(3\pi/8) > 0.307495.
 $$
 
-where $N_{\min} = \min(N_b, N_o) = \min(2^{n_b}, 2^{n_o})$. After 256 rejected shots (failure
-probability $< (3/4)^{256} \approx 1.037 \times 10^{-32}$), the sidecar returns HTTP `503`.
+The minimum acceptance on the domain is about $0.469031$ at $(n_b, n_o, L) = (10, 2, 6)$. After 256
+rejected shots the sidecar returns HTTP `503`. Pools are ordered by a fixed 64-bit hash of
+identifiers before that truncation.
 
 ## HTTP contract & bot integration
 
@@ -53,7 +56,7 @@ probability $< (3/4)^{256} \approx 1.037 \times 10^{-32}$), the sidecar returns 
 - `POST /v1/entangle`: optional constant-time `Authorization: Bearer <BOTGE_QUANTUM_SECRET>`.
   Accepts `base_pool_size`, `overlay_pool_size`, and `steps`. Pools exceeding 16 qubits return HTTP
   `422`.
-- `crates/botge-quantum` enforces a 3-second deadline and at most 4 in-flight requests, with no
+- `crates/botge-quantum` enforces a 15-second deadline and at most 4 in-flight requests, with no
   retries and no classical fallback.
 
 ## Formal proofs & checks
@@ -63,7 +66,8 @@ probability $< (3/4)^{256} \approx 1.037 \times 10^{-32}$), the sidecar returns 
 - **SymPy & Z3 (`quantum/proofs/symbolic/`)**: section-by-section symbolic checks and counterexample
   tests.
 - **Interval certificate (`botge-quantum-certificate`)**: outward-rounded interval arithmetic
-  verifying all 414 admissible configurations against Table 1 and Proposition 4.3.
+  verifying all 414 admissible configurations against the evaluation table and the certificate
+  proposition.
 - **Full spec**:
   [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex).
 

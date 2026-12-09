@@ -242,8 +242,9 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=2 update --error-on=any
           sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends \
-            chktex lacheck latexmk lmodern texlive-latex-extra texlive-latex-recommended
-          for package in aliascnt cleveref darkmode nag; do
+            chktex lacheck latexmk lmodern texlive-latex-extra texlive-latex-recommended \
+            texlive-science
+          for package in aliascnt cleveref darkmode nag quantikz; do
             kpsewhich "$package.sty" > /dev/null || {
               printf 'TeX Live lacks %s.sty\n' "$package" >&2
               exit 1
