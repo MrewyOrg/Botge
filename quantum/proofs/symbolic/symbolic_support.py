@@ -13,10 +13,9 @@ __all__ = [
     'SCHEDULE_OFFSET',
     'Dynamic',
     'binary_entropy',
-    'coupling_scale',
     'is_zero',
-    'pauli',
     'require',
+    'schedule_shift',
     'sp',
     'verify_decimal',
     'z3',
@@ -48,7 +47,7 @@ def is_zero(expression: Dynamic) -> bool:
     return bool(sp.simplify(expression) == 0)
 
 
-def coupling_scale(level: int) -> Dynamic:
+def schedule_shift(level: int) -> Dynamic:
     """Return the exact scheduled shift `s_L = (L + 9) / 40`."""
     return sp.Rational(level + SCHEDULE_OFFSET, SCHEDULE_DENOMINATOR)
 
@@ -63,13 +62,3 @@ def verify_decimal(expression: Dynamic, printed: str, name: str) -> None:
     half_unit = sp.Rational(1, 2 * 10 ** len(printed.partition('.')[2]))
     error = abs(expression - sp.Rational(printed)).evalf(DIGITS)
     require(error < half_unit, f'{name} value {expression.evalf(8)} is not {printed}')
-
-
-def pauli() -> tuple[Dynamic, Dynamic, Dynamic, Dynamic]:
-    """Return the identity and the Pauli `X`, `Y`, `Z` matrices."""
-    return (
-        sp.eye(2),
-        sp.Matrix([[0, 1], [1, 0]]),
-        sp.Matrix([[0, -sp.I], [sp.I, 0]]),
-        sp.Matrix([[1, 0], [0, -1]]),
-    )

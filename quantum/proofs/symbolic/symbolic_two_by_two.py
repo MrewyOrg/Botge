@@ -1,4 +1,4 @@
-"""Corollary 3.2: one qubit against a register and the `2 x 2` special case."""
+"""The `2 x 2` case of the Fejér law (`cor:sampling`) and the printed schedule values."""
 
 import itertools
 
@@ -6,9 +6,9 @@ from symbolic_support import (
     SCHEDULE_LEVELS,
     Dynamic,
     binary_entropy,
-    coupling_scale,
     is_zero,
     require,
+    schedule_shift,
     sp,
     verify_decimal,
 )
@@ -26,7 +26,7 @@ def verify_one_qubit_spectrum() -> None:
 
 def verify_two_by_two_closed_form() -> None:
     """On one qubit against one qubit the Fejér law is symmetric and maximally mixed."""
-    shift = coupling_scale(3)
+    shift = schedule_shift(3)
     probabilities: list[Dynamic] = []
     for base in (0, 1):
         for overlay in (0, 1):
@@ -38,19 +38,14 @@ def verify_two_by_two_closed_form() -> None:
     require(is_zero(sp.simplify(probabilities[1] - probabilities[2])), 'off-diagonal masses differ')
 
 
-def theta(level: int) -> Dynamic:
-    """Return the scheduled shift `s_L`."""
-    return coupling_scale(level)
-
-
 def printed_values() -> tuple[tuple[Dynamic, str], ...]:
     """Pair each printed schedule value with its exact rational."""
     argument = 3 * sp.pi / 8
     floor = sp.Rational(1, 2) * (sp.sin(argument) / argument) ** 2
     return (
-        (theta(1), '0.25'),
-        (theta(2), '0.275'),
-        (theta(6), '0.375'),
+        (schedule_shift(1), '0.25'),
+        (schedule_shift(2), '0.275'),
+        (schedule_shift(6), '0.375'),
         (floor, '0.307495'),
         (1 / sp.Rational('0.307495'), '3.2521'),
     )
@@ -64,8 +59,8 @@ def verify_two_by_two_numbers(
     The ordered angles lie in the interval where sine increases strictly.
     """
     for expression, printed in checks or printed_values():
-        verify_decimal(expression, printed, 'Corollary 3.2')
-    angles = [theta(level) for level in SCHEDULE_LEVELS]
+        verify_decimal(expression, printed, 'eq:schedule')
+    angles = [schedule_shift(level) for level in SCHEDULE_LEVELS]
     require(angles[0] > 0 and angles[-1] < sp.Rational(1, 2), 's_L outside (0, 1/2)')
     require(all(a < b for a, b in itertools.pairwise(angles)), 's_L not increasing')
-    print('Corollary 3.2 (SymPy): passed')
+    print('Corollary cor:sampling, 2 x 2 case (SymPy): passed')

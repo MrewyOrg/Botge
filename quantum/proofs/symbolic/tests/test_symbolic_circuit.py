@@ -1,18 +1,17 @@
-"""Check the Proposition 2.2 gate expansions."""
+"""Check the `prop:compile` gate count and depth."""
 
 import contextlib
 import io
 import unittest
 
-from symbolic_circuit import verify_coupling, verify_pauli_expansion
+from symbolic_circuit import verify_compile
 
 
 class CircuitTests(unittest.TestCase):
-    """Run the register and coupling expansions."""
+    """Run the gate count and depth maxima."""
 
-    def test_expansions_hold(self) -> None:
-        """Both expansions pass for every checked register width."""
+    def test_compile_maxima_hold(self) -> None:
+        """The largest planner widths use 79 gates at depth 29."""
         with contextlib.redirect_stdout(io.StringIO()) as stdout:
-            verify_pauli_expansion()
-            verify_coupling()
-        self.assertEqual(stdout.getvalue(), 'Proposition 2.2 (SymPy): passed\n')
+            verify_compile()
+        self.assertEqual(stdout.getvalue(), 'Proposition prop:compile (exhaustive): passed\n')

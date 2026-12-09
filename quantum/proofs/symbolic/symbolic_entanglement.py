@@ -1,6 +1,6 @@
-"""Theorem 3.1: Dirichlet kernel, triangular normalization and the coupling-scale bounds."""
+"""Spectral theorem (`thm:spectral`): the Dirichlet sum, the schedule and the acceptance floor."""
 
-from symbolic_support import DIGITS, coupling_scale, is_zero, require, sp
+from symbolic_support import DIGITS, is_zero, require, schedule_shift, sp
 
 
 def verify_entanglement() -> None:
@@ -20,12 +20,12 @@ def verify_entanglement() -> None:
         )
         difference = (quotient.subs(base, phase) - closed).rewrite(sp.exp).expand()
         require(is_zero(difference), 'Dirichlet sum fails')
-    top = coupling_scale(6)
+    top = schedule_shift(6)
     argument = sp.pi * top
     floor = sp.Rational(1, 2) * (sp.sin(argument) / argument) ** 2
     require(floor.evalf(DIGITS) > sp.Rational('0.307495'), 'acceptance floor')
-    require(0 < coupling_scale(1) < top < sp.Rational(1, 2), 'schedule leaves (0, 1/2)')
-    print('Theorem 3.1 (SymPy): passed')
+    require(0 < schedule_shift(1) < top < sp.Rational(1, 2), 'schedule leaves (0, 1/2)')
+    print('Theorem thm:spectral (SymPy): passed')
 
 
 def verify_dirichlet_sum() -> None:
