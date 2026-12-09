@@ -223,10 +223,11 @@ test('decodes the Activity access token', async () => {
   const authenticate = vi.fn<(token: string) => Promise<unknown>>().mockResolvedValue({});
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (path: string) =>
-      await Promise.resolve(
-        path === '/botge-api/auth' ? jsonResponse('access-token') : jsonResponse('border-cleared')
-      )
+    vi.fn(
+      async (path: string) =>
+        await Promise.resolve(
+          path === '/botge-api/auth' ? jsonResponse('access-token') : jsonResponse('border-cleared')
+        )
     )
   );
   const request = createActivityApi({
