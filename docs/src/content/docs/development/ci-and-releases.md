@@ -29,7 +29,7 @@ flowchart LR
 
 | Workflow                    | Trigger                   | Purpose                             |
 | --------------------------- | ------------------------- | ----------------------------------- |
-| `ci.yml`                    | `dev` PRs, Sunday cron    | Path-filtered domain CI + `CI` gate |
+| `ci.yml`                    | `dev` PRs, pushes, cron   | Path-filtered domain CI + `CI` gate |
 | `release.yml`               | PRs to `main`             | Calls `ci.yml`, qualifies & deploys |
 | `docs.yml`                  | `main` pushes, docs PRs   | Builds Starlight, TypeDoc, rustdoc  |
 | `codeql.yml`                | `main` PRs/pushes, weekly | Actions, C#, Go, Python, Rust, TS   |
@@ -39,6 +39,11 @@ flowchart LR
 | `warm-caches.yml`           | `dev`/`main` deps, weekly | Saves the CI caches PRs restore     |
 | `cleanup-caches.yml`        | PR closed                 | Prunes `refs/pull/<n>/merge` caches |
 | `auto-assign.yml`           | Issues / PRs              | Auto-assigns issues and PRs         |
+
+A push to `dev` classifies the same path filters as a pull request, against the commit before the
+push, and runs the domain jobs those paths would run on a `dev` pull request. Rust stays on that
+suite. `check-pr-target` and dependency review stay pull-request only, and the Sunday schedule is
+unchanged.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
 restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL
