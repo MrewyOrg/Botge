@@ -30,5 +30,5 @@ Linters cannot judge these. Each names its source in the
 - **Motion:** emote frames respect Windows Animation effects (`csharp-winui-motion.md`).
 - **Accessibility:** controls have visible text; dialogs name the action
   (`csharp-winui-accessibility.md`).
-- **Privacy:** request only `identify`; disclose data in `docs/WINDOWS_PRIVACY.md` and
-  `docs/src/content/docs/legal/windows-privacy.md`.
+- **Privacy:** request only `identify`; disclose data in `docs/WINDOWS_PRIVACY.md`. The site page is
+  generated from that file.
