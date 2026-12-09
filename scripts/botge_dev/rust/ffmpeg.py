@@ -14,17 +14,17 @@ import cyclopts
 from botge_dev.core.console import fail
 
 RELEASE_BASE = (
-    'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-23-12-43'
+    'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45'
 )
 PINNED_BUILDS: dict[tuple[str, str], tuple[str, str]] = {
     (
         'Linux',
         'x86_64',
-    ): ('linux64', '63648ca32d6f831b6829f60d9fef3c9745f4dc4ad33d9ddd98ba2b5bca87e9e3'),
+    ): ('linux64', 'bf268ec74d429d326b1aabcce78012d463f383ada0a2d1c438f9343a753cb1d6'),
     (
         'Linux',
         'aarch64',
-    ): ('linuxarm64', '5fb88bdc315e808b07a607bedcbcaf609408508295aa2afd4beed810af8878f9'),
+    ): ('linuxarm64', '73e935cda863b75a3b6d7ff9e4ce69c6a07620de345f6bca4d4a1052ae011f34'),
 }
 
 
@@ -41,7 +41,7 @@ def install_test_ffmpeg(
     if target is None:
         fail('The pinned FFmpeg installer supports Linux AMD64 and ARM64.')
     plat, expected_sha256 = target
-    build = f'ffmpeg-n9.0.2-62-gac1c6e003f-{plat}-lgpl-9.0'
+    build = f'ffmpeg-n9.1-7-gb19b76de55-{plat}-lgpl-9.1'
     url = f'{RELEASE_BASE}/{build}.tar.xz'
 
     with tempfile.TemporaryDirectory(prefix='botge-ffmpeg-') as temporary:

@@ -387,10 +387,63 @@ async fn renders_static_webp_and_reports_inaccessible_output_and_invalid_inputs(
   Ok(())
 }
 
+/// ISO-HDLC CRC of a PNG chunk's type and data.
+fn png_crc(bytes: &[u8]) -> u32 {
+  !bytes.iter().fold(0xffff_ffff, |crc, &byte| {
+    (0..8).fold(crc ^ u32::from(byte), |crc, _| {
+      let mask = (crc & 1).wrapping_neg();
+      (crc >> 1) ^ (0xedb8_8320 & mask)
+    })
+  })
+}
+
+/// Returns a one-pixel PNG of exactly `MAX_ASSET` bytes.
+///
+/// `FFmpeg` 9.1 scores `png_pipe` as a retry when bytes follow `IEND` inside the probe buffer, so a
+/// `.png` name then selects `image2` and the format whitelist rejects the file. A `tEXt` chunk
+/// keeps this fixture a single valid PNG at the input-budget size.
+fn max_asset_png() -> Result<Vec<u8>> {
+  let png = crate::tests::png_pixel()?;
+  let iend_tag = png
+    .windows(4)
+    .rposition(|bytes| bytes == b"IEND")
+    .context("png fixture is missing IEND")?;
+  let iend_at = iend_tag
+    .checked_sub(4)
+    .context("png fixture IEND chunk is truncated")?;
+  let (body, iend) = png
+    .split_at_checked(iend_at)
+    .context("png fixture IEND chunk is truncated")?;
+  let data_len = MAX_ASSET
+    .checked_sub(
+      body
+        .len()
+        .checked_add(12)
+        .and_then(|len| len.checked_add(iend.len()))
+        .context("png fixture length overflowed")?,
+    )
+    .filter(|len| *len >= b"Comment\0".len())
+    .context("png fixture does not fit in the input budget")?;
+  let mut data = b"Comment\0".to_vec();
+  data.resize(data_len, b'x');
+  let mut signed = b"tEXt".to_vec();
+  signed.extend(data);
+  let crc = png_crc(&signed);
+  let mut chunk = Vec::new();
+  chunk.extend(u32::try_from(data_len)?.to_be_bytes());
+  chunk.extend(signed);
+  chunk.extend(crc.to_be_bytes());
+  let mut padded = Vec::with_capacity(MAX_ASSET);
+  padded.extend_from_slice(body);
+  padded.extend_from_slice(&chunk);
+  padded.extend_from_slice(iend);
+  anyhow::ensure!(padded.len() == MAX_ASSET, "padded png has the wrong length");
+  Ok(padded)
+}
+
 #[tokio::test]
 async fn rejects_aggregate_input_bytes_and_propagates_encoder_failures() -> Result<()> {
-  let mut padded = crate::tests::png_pixel()?;
-  padded.resize(MAX_ASSET, 0);
+  let padded = max_asset_png()?;
   let server = crate::tests::TestServer::start(Router::new().route(
     "/7tv/emote/padded/2x.png",
     get(move || async move { padded }),
