@@ -7,12 +7,7 @@ from typing import Annotated, cast
 
 import cyclopts
 
-DEFAULT_MINIMUM = 90
-
-
-def meets_budget(*, covered: int, total: int, minimum: int = DEFAULT_MINIMUM) -> bool:
-    """Accept empty categories, reject invalid counts and require at least `minimum` percent."""
-    return 0 <= covered <= total and (total == 0 or covered * 100 >= total * minimum)
+from botge_dev.core.coverage import DEFAULT_MINIMUM, meets_budget
 
 
 def _check_file_entry(path: str, entry: object, minimum: int) -> list[str]:

@@ -3,6 +3,9 @@
 import json
 from typing import cast
 
+from botge_dev.core.coverage import llvm_cov_failures
+
+# Rust stays at 95. The shared helper's default of 90 would loosen this gate.
 MINIMUM_PERCENT = 95
 CATEGORIES = ('branches', 'lines', 'functions', 'regions')
 
@@ -18,25 +21,12 @@ def _check_file_entry(file_entry: object) -> list[str]:
     if not isinstance(summary, dict):
         msg = f'Rust coverage summary missing for {filename}'
         raise TypeError(msg)
-
-    failures: list[str] = []
-    for key in CATEGORIES:
-        metric = cast('dict[str, object]', summary).get(key)
-        if not isinstance(metric, dict):
-            continue
-        metric_map = cast('dict[str, object]', metric)
-        count = metric_map.get('count')
-        percent = metric_map.get('percent')
-        if (
-            isinstance(count, int)
-            and not isinstance(count, bool)
-            and count > 0
-            and isinstance(percent, int | float)
-            and not isinstance(percent, bool)
-            and percent < MINIMUM_PERCENT
-        ):
-            failures.append(f'{filename} {key}: {percent}%')
-    return failures
+    return llvm_cov_failures(
+        cast('dict[str, object]', summary),
+        minimum=MINIMUM_PERCENT,
+        label=f'{filename}',
+        categories=CATEGORIES,
+    )
 
 
 def _check_data_entry(entry: object) -> list[str]:

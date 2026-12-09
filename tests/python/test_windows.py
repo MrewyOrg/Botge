@@ -540,3 +540,44 @@ def test_msix_tool_discovery_and_signing_cert(
         ),
     )
     assert coverage.check_windows_coverage([skipped_no_cond]) == []
+
+
+def test_coverage_exact_budget_and_rounding(tmp_path: Path) -> None:
+    """Exactly 90% passes. A branch rate just under 90 fails even when it prints as 90.0."""
+    exact_lines = [
+        (index, 1 if index < 10 else 0, '100% (9/10)' if index == 1 else None)
+        for index in range(1, 11)
+    ]
+    exact = _write_cobertura(
+        tmp_path / 'exact.cobertura.xml',
+        classes_xml=_class_xml('Botge.Api.BotgeApi', 'BotgeApi.cs', exact_lines),
+    )
+    assert coverage.check_windows_coverage([exact]) == []
+
+    rate_only = _write_cobertura(
+        tmp_path / 'rate_only.cobertura.xml',
+        package_branch_rate='0.9',
+        classes_xml=_class_xml('Botge.Api.BotgeApi', 'BotgeApi.cs', [(1, 1, None)]),
+    )
+    assert coverage.check_windows_coverage([rate_only]) == []
+
+    low_lines: list[tuple[int, int, str | None]] = [
+        (index, 1 if index <= 89 else 0, None) for index in range(1, 101)
+    ]
+    low = _write_cobertura(
+        tmp_path / 'low_lines.cobertura.xml',
+        classes_xml=_class_xml('Botge.Api.BotgeApi', 'BotgeApi.cs', low_lines),
+    )
+    assert coverage.check_windows_coverage([low]) == [
+        'BotgeApi line coverage is 89.0% (89/100); need 90%.',
+        'Botge.Core line coverage is 89.0% (89/100); need 90%.',
+    ]
+
+    near = _write_cobertura(
+        tmp_path / 'near_branch.cobertura.xml',
+        package_branch_rate='0.899999999995',
+        classes_xml=_class_xml('Botge.Api.BotgeApi', 'BotgeApi.cs', [(1, 1, None)]),
+    )
+    assert coverage.check_windows_coverage([near]) == [
+        'Botge.Core branch coverage is 90.0%; need 90%.'
+    ]
