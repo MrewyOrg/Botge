@@ -18,7 +18,7 @@ type LegalPage = {
   readonly order: number;
 };
 
-const LEGAL_PAGES: readonly LegalPage[] = [
+const LEGAL_PAGES = [
   {
     label: 'Terms',
     rawPath: 'TERMS.md',
@@ -83,7 +83,7 @@ const LEGAL_PAGES: readonly LegalPage[] = [
     description: 'Privacy Policy for the Botge app for Windows.',
     order: 9
   }
-];
+] as const satisfies readonly LegalPage[];
 
 const SITE_INDEX = 'src/content/docs/legal/index.md' as const;
 const DIFF_LIMIT = 12 as const;
@@ -215,8 +215,8 @@ async function generatedLegalPage(raw: string, page: LegalPage): Promise<string>
 }
 
 function unexpectedLegalFiles(directory: string): readonly string[] {
-  const rawExpected = new Set(LEGAL_PAGES.map((page) => page.rawPath));
-  const siteExpected = new Set(LEGAL_PAGES.map((page) => page.sitePath));
+  const rawExpected: ReadonlySet<string> = new Set(LEGAL_PAGES.map((page) => page.rawPath));
+  const siteExpected: ReadonlySet<string> = new Set(LEGAL_PAGES.map((page) => page.sitePath));
   const failures: string[] = [];
   for (const name of markdownNames(directory)) {
     if (!rawExpected.has(name)) {
