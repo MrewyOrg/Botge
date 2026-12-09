@@ -22,6 +22,9 @@ mod socket;
 mod voice;
 mod watch;
 
+#[cfg(test)]
+mod golden;
+
 use std::{
   collections::HashMap,
   hash::{BuildHasher as _, RandomState},

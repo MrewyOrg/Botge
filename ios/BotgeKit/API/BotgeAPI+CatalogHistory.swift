@@ -5,7 +5,9 @@ extension BotgeAPI {
     let expectedRevision: UInt64?
   }
 
-  private struct CatalogRestoreResult: Decodable {
+  /// The revision written by a confirmed restore. Internal so the golden fixture can decode it.
+  struct CatalogRestoreResult: Decodable {
+    /// The new current revision.
     let currentRevision: UInt64
   }
 

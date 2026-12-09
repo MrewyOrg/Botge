@@ -31,7 +31,7 @@ type Role = { readonly id: string; readonly name: string };
  * @returns Editable settings and the available guild roles.
  * @throws `Error` if the API reports a failure or any required field is malformed.
  */
-function parseSettings(
+export function parseEmoteSettings(
   payload: unknown
 ): DeepReadonly<{ emotes: EmoteSettings; roles: readonly Role[] }> {
   if (isRecord(payload) && typeof payload['message'] === 'string')
@@ -167,7 +167,7 @@ export function mountEmoteSettings(request: SettingsRequest): EmoteSettingsContr
     feedback.textContent =
       settings === undefined ? 'Loading emote settings…' : 'Saving emote settings…';
     try {
-      const { emotes, roles } = parseSettings(await request(settings));
+      const { emotes, roles } = parseEmoteSettings(await request(settings));
       saved = emotes;
       seven.value = saved.sevenTvSet ?? '';
       everyone.checked = saved.allowEveryone;

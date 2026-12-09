@@ -90,5 +90,11 @@ pub(super) async fn restore<A: GuildAccess>(
       request.expected_revision,
     )
     .await?;
-  Ok(Json(RestoredCatalog { current_revision }))
+  Ok(Json(restored_catalog(current_revision)))
+}
+
+/// The restore route's body: the revision written by the commit.
+#[must_use]
+pub(super) const fn restored_catalog(current_revision: u64) -> RestoredCatalog {
+  RestoredCatalog { current_revision }
 }

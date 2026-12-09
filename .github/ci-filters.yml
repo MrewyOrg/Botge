@@ -39,6 +39,7 @@ go:
 
 rust:
   - '**/*.rs'
+  - 'tests/fixtures/wire/**'
   - 'Cargo.{toml,lock}'
   - 'crates/**/Cargo.toml'
   - 'quantum/proofs/certificate/Cargo.toml'
@@ -71,6 +72,7 @@ static:
 
 activity:
   - 'activity/**/*.{ts,html,scss,css,json,jsonc}'
+  - 'tests/fixtures/wire/**'
   - 'activity/public/**'
   - 'assets/**'
   - 'package{,-lock}.json'
@@ -130,6 +132,7 @@ shell:
 
 ios:
   - 'ios/**'
+  - 'tests/fixtures/wire/**'
   - '!ios/AGENTS.md'
   - 'docs/{APP_TERMS,APP_PRIVACY}.md'
   - 'LICENSE.txt'
@@ -141,6 +144,7 @@ ios:
 
 windows:
   - 'windows/**'
+  - 'tests/fixtures/wire/**'
   - '!windows/AGENTS.md'
   - '!windows/README.md'
   - 'docs/{WINDOWS_TERMS,WINDOWS_PRIVACY}.md'
@@ -159,6 +163,7 @@ windows:
 
 android:
   - 'android/**'
+  - 'tests/fixtures/wire/**'
   - '!android/AGENTS.md'
   - '!android/README.md'
   - 'docs/{ANDROID_TERMS,ANDROID_PRIVACY}.md'
