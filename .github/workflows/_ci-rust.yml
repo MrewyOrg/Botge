@@ -15,14 +15,15 @@ defaults:
   run:
     shell: bash
 
+env:
+  CARGO_INCREMENTAL: '0'
+  OPUS_BUNDLED: '1'
+
 jobs:
   static:
     name: Rust static checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: '0'
-      OPUS_BUNDLED: '1'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -50,9 +51,6 @@ jobs:
     name: Rust tests on stable
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: '0'
-      OPUS_BUNDLED: '1'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -78,9 +76,6 @@ jobs:
     name: Rust tests and coverage
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: '0'
-      OPUS_BUNDLED: '1'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -108,9 +103,6 @@ jobs:
     if: inputs.full
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: '0'
-      OPUS_BUNDLED: '1'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -142,9 +134,6 @@ jobs:
     if: inputs.full
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: '0'
-      OPUS_BUNDLED: '1'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
