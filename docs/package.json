@@ -12,7 +12,8 @@
   "scripts": {
     "dev": "astro dev --host 127.0.0.1",
     "build": "astro build",
-    "check:legal": "node scripts/check-legal-parity.ts",
+    "check:legal": "node scripts/check-legal-pages.ts",
+    "generate:legal": "node scripts/check-legal-pages.ts --write",
     "preview": "astro preview --host 127.0.0.1",
     "typecheck": "ASTRO_TELEMETRY_DISABLED=1 astro sync && tsc --project tsconfig.json",
     "api:activity": "typedoc --tsconfig tsconfig.typedoc.json",
