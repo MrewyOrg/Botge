@@ -387,21 +387,11 @@ async fn renders_static_webp_and_reports_inaccessible_output_and_invalid_inputs(
   Ok(())
 }
 
-/// ISO-HDLC CRC of a PNG chunk's type and data.
-fn png_crc(bytes: &[u8]) -> u32 {
-  !bytes.iter().fold(0xffff_ffff, |crc, &byte| {
-    (0..8).fold(crc ^ u32::from(byte), |crc, _| {
-      let mask = (crc & 1).wrapping_neg();
-      (crc >> 1) ^ (0xedb8_8320 & mask)
-    })
-  })
-}
-
 /// Returns a one-pixel PNG of exactly `MAX_ASSET` bytes.
 ///
 /// `FFmpeg` 9.1 scores `png_pipe` as a retry when bytes follow `IEND` inside the probe buffer, so a
-/// `.png` name then selects `image2` and the format whitelist rejects the file. A `tEXt` chunk
-/// keeps this fixture a single valid PNG at the input-budget size.
+/// `.png` name then selects `image2` and the format whitelist rejects the file. A `tEXt` chunk keeps
+/// `IEND` outside that buffer. Probing accepts a placeholder chunk CRC.
 fn max_asset_png() -> Result<Vec<u8>> {
   let png = crate::tests::png_pixel()?;
   let iend_tag = png
@@ -424,15 +414,16 @@ fn max_asset_png() -> Result<Vec<u8>> {
     )
     .filter(|len| *len >= b"Comment\0".len())
     .context("png fixture does not fit in the input budget")?;
-  let mut data = b"Comment\0".to_vec();
-  data.resize(data_len, b'x');
-  let mut signed = b"tEXt".to_vec();
-  signed.extend(data);
-  let crc = png_crc(&signed);
   let mut chunk = Vec::new();
   chunk.extend(u32::try_from(data_len)?.to_be_bytes());
-  chunk.extend(signed);
-  chunk.extend(crc.to_be_bytes());
+  chunk.extend(b"tEXtComment\0");
+  chunk.resize(
+    data_len
+      .checked_add(8)
+      .context("png chunk length overflowed")?,
+    b'x',
+  );
+  chunk.extend(0u32.to_be_bytes());
   let mut padded = Vec::with_capacity(MAX_ASSET);
   padded.extend_from_slice(body);
   padded.extend_from_slice(&chunk);
