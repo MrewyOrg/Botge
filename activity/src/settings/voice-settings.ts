@@ -23,7 +23,7 @@ type SettingsRequest = (voice?: VoiceSettings) => Promise<unknown>;
  * @returns Voice settings and channels the bot can currently join.
  * @throws `Error` if the API reports a failure or a required field is malformed.
  */
-function parseSettings(
+export function parseVoiceSettings(
   response: unknown
 ): DeepReadonly<{ voice: VoiceSettings; channels: readonly VoiceChannel[] }> {
   if (!isRecord(response)) throw new Error('Invalid settings response.');
@@ -95,7 +95,7 @@ export function mountVoiceSettings(request: SettingsRequest): void {
     feedback.textContent =
       voice === undefined ? 'Loading voice settings…' : 'Saving voice settings…';
     try {
-      const settings = parseSettings(await request(voice));
+      const settings = parseVoiceSettings(await request(voice));
       channel.replaceChildren(
         new Option('Stay disconnected', ''),
         ...settings.channels.map((entry) => new Option(entry.name, entry.id))

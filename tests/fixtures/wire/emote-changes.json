@@ -1,0 +1,12 @@
+[
+  {
+    "emoteId": "0123456789abcdef01234567",
+    "ok": true,
+    "message": "Added KEKW."
+  },
+  {
+    "emoteId": "abcdefghijklmnopqrstuvwxyz",
+    "ok": false,
+    "message": "That name is already used."
+  }
+]

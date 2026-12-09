@@ -1,0 +1,26 @@
+{
+  "currentRevision": 4,
+  "targetRevision": 1,
+  "added": [
+    "Wave"
+  ],
+  "removed": [
+    "KEKW"
+  ],
+  "updated": [
+    "peepo"
+  ],
+  "orderChanged": true,
+  "currentSettings": {
+    "sevenTvSet": "0123456789abcdef01234567",
+    "allowEveryone": false,
+    "allowedRoles": [
+      "323456789012345678"
+    ]
+  },
+  "restoredSettings": {
+    "sevenTvSet": null,
+    "allowEveryone": true,
+    "allowedRoles": []
+  }
+}

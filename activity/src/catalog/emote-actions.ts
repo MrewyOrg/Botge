@@ -1,12 +1,38 @@
 /* Loads the guild's server catalog and applies single and bulk 7TV emote changes to it. */
 
 import type { ActivityOperation } from '../activity-api.ts';
-import { type BrowserEmote, parseCatalog } from './catalog.ts';
+import { type BrowserEmote, parseServerCatalog } from './catalog.ts';
 import type { createEmoteAccess } from './emote-access.ts';
 import type { createEmotePreview } from './emote-preview.ts';
 import type { createEmoteResults } from './emote-results.ts';
 import type { createEmoteSelection } from './emote-selection.ts';
 import { isRecord, requireValue } from '../validation.ts';
+
+/**
+ * Reads a batch emote response, keeping the first failure and only ids this change requested.
+ *
+ * @param changes - The response array.
+ * @param ids - Emote ids the request asked to change.
+ * @returns Ids that succeeded and the first failure text, or an empty failure.
+ */
+export function readEmoteChanges(
+  changes: readonly unknown[],
+  ids: readonly string[]
+): { readonly succeeded: ReadonlySet<string>; readonly failure: string } {
+  const succeeded = new Set<string>();
+  let failure = '';
+  for (const result of changes) {
+    if (
+      !isRecord(result)
+      || typeof result['emoteId'] !== 'string'
+      || !ids.includes(result['emoteId'])
+    )
+      continue;
+    if (result['ok'] === true) succeeded.add(result['emoteId']);
+    else if (failure === '' && typeof result['message'] === 'string') failure = result['message'];
+  }
+  return { succeeded, failure };
+}
 
 type ActionOptions = {
   /** Sends one Activity API operation. */
@@ -94,20 +120,16 @@ export function createEmoteActions(options: ActionOptions): {
     let loaded = false;
     try {
       const payload = await request('catalog', catalogGuildId);
-      if (!isRecord(payload) || !Array.isArray(payload['emotes'])) {
-        reportCatalog(
-          isRecord(payload) && typeof payload['message'] === 'string' ?
-            payload['message']
-          : 'Could not load server emotes.'
-        );
+      const parsed = parseServerCatalog(payload);
+      if (typeof parsed === 'string') {
+        reportCatalog(parsed);
         return;
       }
-      const entries = parseCatalog(payload['emotes'], true);
-      access.setCatalog(entries, {
-        canManageEmotes: payload['canManageEmotes'] === true,
-        canComposeDiscovery: payload['canComposeDiscovery'] === true
+      access.setCatalog(parsed.emotes, {
+        canManageEmotes: parsed.canManageEmotes,
+        canComposeDiscovery: parsed.canComposeDiscovery
       });
-      results.setCatalog(entries);
+      results.setCatalog(parsed.emotes);
       loaded = true;
     } catch {
       reportCatalog('Could not load server emotes.');
@@ -189,20 +211,7 @@ export function createEmoteActions(options: ActionOptions): {
       if (isRecord(payload) && typeof payload['message'] === 'string')
         throw new Error(payload['message']);
       if (!Array.isArray(payload)) throw new Error('Invalid bulk emote response.');
-      const succeeded = new Set<string>();
-      let failure = '';
-      const changes: readonly unknown[] = payload;
-      for (const result of changes) {
-        if (
-          !isRecord(result)
-          || typeof result['emoteId'] !== 'string'
-          || !ids.includes(result['emoteId'])
-        )
-          continue;
-        if (result['ok'] === true) succeeded.add(result['emoteId']);
-        else if (failure === '' && typeof result['message'] === 'string')
-          failure = result['message'];
-      }
+      const { succeeded, failure } = readEmoteChanges(payload, ids);
       // Keep failed items selected so the user can retry them without picking them again.
       const changed = selection.entries().filter((emote) => succeeded.has(emote.sevenTVId ?? ''));
       selection.removeSucceeded([...succeeded]);

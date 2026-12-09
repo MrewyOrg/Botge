@@ -26,7 +26,7 @@ use super::{
 };
 use botge_app::{
   Application,
-  game::{GameTicket, Guess, Seat},
+  game::{GameTicket, Guess, Seat, Snapshot},
 };
 
 /// The largest message a player may send; guesses are short.
@@ -135,14 +135,7 @@ fn content_type(filename: &str) -> &'static str {
 /// closes an empty room.
 async fn session(mut socket: impl Connection, application: &Arc<Application>) {
   let Some(seat) = admit(&mut socket, application).await else {
-    drop(
-      socket
-        .deliver(text(&serde_json::json!({
-          "type": "error",
-          "message": "Could not join the game. Reopen it to try again.",
-        })))
-        .await,
-    );
+    drop(socket.deliver(text(&error_message(JOIN_REFUSAL))).await);
     return;
   };
   let mut changes = seat.changes();
@@ -222,11 +215,7 @@ async fn obey(
         return true;
       }
       *last_guess = Some(now);
-      seat.guess(&guess) != Guess::Wrong
-        || socket
-          .deliver(text(&serde_json::json!({ "type": "wrong" })))
-          .await
-          .is_ok()
+      seat.guess(&guess) != Guess::Wrong || socket.deliver(text(&wrong_message())).await.is_ok()
     }
   }
 }
@@ -237,16 +226,32 @@ async fn obey(
 ///
 /// Returns an error once the connection is closed.
 async fn send_state(socket: &mut impl Connection, seat: &Seat) -> Result<(), axum::Error> {
-  socket
-    .deliver(text(&serde_json::json!({
-      "type": "state",
-      "state": seat.snapshot(),
-    })))
-    .await
+  socket.deliver(text(&state_message(&seat.snapshot()))).await
 }
 
 fn text(value: &serde_json::Value) -> Message {
   Message::Text(value.to_string().into())
+}
+
+/// Shown when the first message does not redeem a ticket.
+pub(super) const JOIN_REFUSAL: &str = "Could not join the game. Reopen it to try again.";
+
+/// The room snapshot sent to every connected player.
+#[must_use]
+pub(super) fn state_message(snapshot: &Snapshot) -> serde_json::Value {
+  serde_json::json!({"type": "state", "state": snapshot})
+}
+
+/// Tells the guessing player that the open round rejected their guess.
+#[must_use]
+pub(super) fn wrong_message() -> serde_json::Value {
+  serde_json::json!({"type": "wrong"})
+}
+
+/// A room failure. `message` is the text the client shows.
+#[must_use]
+pub(super) fn error_message(message: &str) -> serde_json::Value {
+  serde_json::json!({"type": "error", "message": message})
 }
 
 #[cfg(test)]

@@ -30,6 +30,13 @@ export type BrowserEmote = DeepReadonly<{
   sevenTVId?: string;
 }>;
 
+/** A server catalog page: the emotes and what this member may do with them. */
+export type ServerCatalog = DeepReadonly<{
+  emotes: readonly BrowserEmote[];
+  canManageEmotes: boolean;
+  canComposeDiscovery: boolean;
+}>;
+
 function isMappedImage(path: string): boolean {
   if (!/^\/7tv-cdn\/[^\\]+$/u.test(path)) return false;
   const url = URL.parse(path, 'https://activity.invalid');
@@ -109,6 +116,28 @@ export function parseCatalog(input: unknown, server = false): readonly BrowserEm
       ...(isComposeToken(token) ? { composeToken: token } : {})
     };
   });
+}
+
+/**
+ * The server catalog page, or the error text the page shows.
+ *
+ * A missing emote list is the failure the catalog read already reported.
+ *
+ * @param payload - Untrusted catalog response.
+ * @returns The validated page, or the message to show.
+ * @throws `Error` when an emote entry is malformed.
+ */
+export function parseServerCatalog(payload: unknown): ServerCatalog | string {
+  if (!isRecord(payload) || !Array.isArray(payload['emotes'])) {
+    return isRecord(payload) && typeof payload['message'] === 'string' ?
+        payload['message']
+      : 'Could not load server emotes.';
+  }
+  return {
+    emotes: parseCatalog(payload['emotes'], true),
+    canManageEmotes: payload['canManageEmotes'] === true,
+    canComposeDiscovery: payload['canComposeDiscovery'] === true
+  };
 }
 
 /**

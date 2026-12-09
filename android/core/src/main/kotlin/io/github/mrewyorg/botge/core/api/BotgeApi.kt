@@ -55,7 +55,7 @@ public class BotgeApi(
     ): T {
         val data = send(path, body, renewed = false)
         return try {
-            json.decodeFromString(deserializer, data.decodeToString())
+            apiJson.decodeFromString(deserializer, data.decodeToString())
         } catch (_: SerializationException) {
             throw ApiError.MalformedResponse
         } catch (_: IllegalArgumentException) {
@@ -111,7 +111,7 @@ public class BotgeApi(
 
     private fun decodeFailure(body: ByteArray): ApiErrorBody? =
         try {
-            json.decodeFromString(ApiErrorBody.serializer(), body.decodeToString())
+            apiJson.decodeFromString(ApiErrorBody.serializer(), body.decodeToString())
         } catch (_: SerializationException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -122,5 +122,5 @@ public class BotgeApi(
 /** The code Botge sends when it rejected the bearer token. */
 private const val EXPIRED_CODE = "oauth_expired"
 
-/** Decodes API answers, ignoring fields newer servers add. */
-private val json = Json { ignoreUnknownKeys = true }
+/** Decodes API answers, ignoring fields newer servers add. Tests use this same instance. */
+internal val apiJson = Json { ignoreUnknownKeys = true }

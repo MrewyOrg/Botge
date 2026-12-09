@@ -1,0 +1,12 @@
+{
+  "state": {
+    "guesses": [],
+    "notice": "This server needs at least 10 added or personal emotes to play. Add more and try again.",
+    "phase": "lobby",
+    "players": [],
+    "round": 0,
+    "roundMs": 20000,
+    "rounds": 0
+  },
+  "type": "state"
+}
