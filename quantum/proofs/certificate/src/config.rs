@@ -14,10 +14,24 @@ const MAX_QUBITS: u32 = 16;
 /// Deepest circuit the specification certifies.
 const MAX_LEVEL: u32 = 6;
 
-/// An enclosure of the coupling scale `u_L = (L + 3) π / 19` for coupling level `L`.
+/// An enclosure of the shift `s_L = (L + 9) / 40` for level `L`.
 #[must_use]
-pub fn coupling_scale(level: u32) -> Interval {
-  Interval::point(f64::from(level + 3)) * Interval::pi() / Interval::point(19.0)
+pub fn shift_scale(level: u32) -> Interval {
+  Interval::point(f64::from(level + 9)) / Interval::point(40.0)
+}
+
+/// Logical depth `4 n_min + 1` of `prop:compile`.
+#[must_use]
+pub fn logical_depth(config: Config) -> u32 {
+  4 * config.base.min(config.overlay) + 1
+}
+
+/// Logical gate count `n_max + n_min² + 3 n_min` of `prop:compile`.
+#[must_use]
+pub fn logical_gates(config: Config) -> u32 {
+  let narrow = config.base.min(config.overlay);
+  let wide = config.base.max(config.overlay);
+  wide + narrow * narrow + 3 * narrow
 }
 
 /// One register configuration `(n_b, n_o, L)` of the quantum emote circuit.
@@ -29,7 +43,7 @@ pub struct Config {
 }
 
 impl Config {
-  /// Configuration with base width `n_b`, overlay width `n_o` and coupling level `L`.
+  /// Configuration with base width `n_b`, overlay width `n_o` and shift level `L`.
   ///
   /// # Panics
   ///
@@ -69,7 +83,7 @@ impl Config {
     self.overlay
   }
 
-  /// Coupling level `L`.
+  /// Shift level `L`.
   #[must_use]
   pub const fn level(self) -> u32 {
     self.level
@@ -114,7 +128,7 @@ impl Config {
   }
 }
 
-/// All 414 admissible configurations, ordered by base width, overlay width and coupling level.
+/// All 414 admissible configurations, ordered by base width, overlay width and shift level.
 ///
 /// They are `n_b ∈ 1..=10`, `n_o ∈ 1..=7` with `n_b + n_o ≤ 16`, and `L ∈ 1..=6`.
 #[must_use]

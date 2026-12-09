@@ -17,27 +17,24 @@ REPO = repo_root()
 TEX_PATH = REPO / 'quantum' / 'docs' / 'botge-quantum.tex'
 
 TABLE = r"""
-\caption{Metrics.\label{tab:domain-profile}}
-  \((n_b, n_o, L)\) & a & b & c & d & e & f \\
-  \midrule
-  \((1, 1, 3)\) & \(0.1734\) & \(1.0000\) & \(1.0000\) & \(1.00\) & \(0.1702\)
-    & \(1.31 \times 10^{-1}\) \\
-  \bottomrule
-"""
-PROPOSITION = r"""
-\label{prop:certificate}
+\caption{Metrics.\label{tab:evaluated}}
   Quantity & Value & At \\
-  \( \min p_A \) & \( \approx 0.260070 \) & \( (9, 7, 6) \) \\
-  \( \max \Prob(\tau > 256) \) &
-    \( = {(1 - \min p_A)}^{256} \approx 3.26 \times 10^{-34} \) & \( (9, 7, 6) \) \\
-\end{proposition}
+  \midrule
+  profile & \( 0.2660 \), \( 0.2660 \), \( 0.7340 \), \( 1 \),
+    \( 1.031\times 10^{-1} \) & \( (1, 1, 3) \) \\
+  \( \min p_A \) & \( \approx 0.469031 \) & \( (10, 2, 6) \) \\
+  \bottomrule
+\end{table}
 """
 CERTIFICATE = """
-check(&|m| m.acceptance, Config::new(9, 7, 6), &|m| m.acceptance.within(0.260_070, 1e-6));
-let bound = 3.26e-34;
+check(&|m| m.acceptance, Config::new(10, 2, 6), &|m| m.acceptance.within(0.469_031, 1e-7));
+let floor = 0.307495;
+let depth = 29;
+let gates = 79;
 fn table_one_rows_match_the_simulation() {
   let rows = [
-    (1, 1, 3, 0.1734, 1.0000, 1.0000, 1.00, 0.1702, 1.31e-1),
+    (1, 1, 3, 0.2660, 0.2660, 0.7340, 1.031e-1),
+    (10, 2, 6, 0.469031),
   ];
 }
 """
@@ -51,11 +48,11 @@ def test_repository_specification_passes() -> None:
 def test_printed_requires_the_whole_enclosure_to_round() -> None:
     """An enclosure passes only when every real in it rounds to the printed decimal."""
     IV.prec = tex.PRECISION
-    tex.printed(IV.mpf(['0.661387927', '0.661387934']), 8, '0.66138793', 'u_1')
-    with pytest.raises(SystemExit, match=r'u_1 in .* does not print as 0\.66138794'):
-        tex.printed(tex.coupling_scale(1), 8, '0.66138794', 'u_1')
-    with pytest.raises(SystemExit, match=r'does not print as 0\.66138793'):
-        tex.printed(IV.mpf(['0.661387924', '0.661387928']), 8, '0.66138793', 'u_1')
+    tex.printed(IV.mpf(['0.3074951', '0.3074954']), 6, '0.307495', 'floor')
+    with pytest.raises(SystemExit, match=r'floor in .* does not print as 0\.307496'):
+        tex.printed(tex.acceptance_floor(), 6, '0.307496', 'floor')
+    with pytest.raises(SystemExit, match=r'does not print as 0\.307495'):
+        tex.printed(IV.mpf(['0.307494', '0.3074954']), 6, '0.307495', 'floor')
 
 
 def test_constants_must_still_be_printed() -> None:
@@ -63,13 +60,13 @@ def test_constants_must_still_be_printed() -> None:
     text = TEX_PATH.read_text(encoding='utf-8')
     tex.verify_constants(text, tex.min_acceptance(text))
     for edited in (
-        text.replace('0.32848854', '0.32848855'),
-        text.replace('0.32848854', '0.328488541'),
+        text.replace('0.307495', '0.307496'),
+        text.replace('0.307495', '0.3074951'),
     ):
-        with pytest.raises(SystemExit, match=r'no longer prints 0\.32848854'):
+        with pytest.raises(SystemExit, match=r'no longer prints 0\.307495'):
             tex.verify_constants(edited, tex.min_acceptance(edited))
-    with pytest.raises(SystemExit, match=r'no longer prints 0\.9460'):
-        tex.verify_constants(text.replace('0.9460', '0.9461'), tex.min_acceptance(text))
+    with pytest.raises(SystemExit, match=r'no longer prints 0\.469031'):
+        tex.verify_constants(text.replace('0.469031', '0.469032'), tex.min_acceptance(text))
 
 
 def test_binary_entropy_edges() -> None:
@@ -120,7 +117,7 @@ def test_verify_quantum_tex_reads_configured_files(tmp_path: Path) -> None:
     audit_path = tmp_path / 'quantum' / 'proofs' / 'lean' / 'BotgeLean' / 'AuditAxioms.lean'
     audit_path.parent.mkdir(parents=True)
     audit_path.write_text('("prop:two", [`x])\n', encoding='utf-8')
-    with pytest.raises(SystemExit, match=r'prop:certificate.* not found'):
+    with pytest.raises(SystemExit, match=r'tab:evaluated.* not found'):
         tex.verify_quantum_tex(tmp_path)
 
 
@@ -130,32 +127,32 @@ def test_numbers_parse_in_both_notations() -> None:
         tex.Decimal('0.1734'),
         tex.Decimal('0.131'),
     ]
-    assert tex.rust_numbers('within(0.260_070, 1e-6) x1.5 3.26e-34') == [
-        tex.Decimal('0.260070'),
-        tex.Decimal('3.26e-34'),
+    assert tex.rust_numbers('within(0.469_031, 1e-7) x1.5 4.147e-71') == [
+        tex.Decimal('0.469031'),
+        tex.Decimal('4.147e-71'),
     ]
 
 
 def test_matching_certificate_passes() -> None:
     """Equal Table 1 rows and covered Proposition 4.3 values pass, and `min p_A` is read."""
-    text = TABLE + PROPOSITION
+    text = TABLE
     tex.verify_certificate(text, CERTIFICATE)
-    assert tex.min_acceptance(text) == '0.260070'
+    assert tex.min_acceptance(text) == '0.469031'
     assert tex.tex_table_one(text) == tex.certificate_table_one(CERTIFICATE)
 
 
 @pytest.mark.parametrize(
     ('replacement', 'message'),
     [
-        (('0.1702', '0.1703'), 'certificate Table 1 rows'),
-        (('3.26e-34', '3.27e-34'), r'Proposition 4\.3 \[Decimal'),
-        (('Config::new(9, 7, 6)', 'Config::new(9, 7, 5)'), r'\(9, 7, 6\)'),
-        (('let bound = 3.26e-34;', '// 3.26e-34'), r'Proposition 4\.3'),
+        (('0.2660', '0.2661'), 'certificate Table 1 rows'),
+        (('Config::new(10, 2, 6)', 'Config::new(10, 2, 5)'), r'\(10, 2, 6\)'),
+        (('let floor = 0.307495;', '// removed floor'), 'acceptance floor'),
+        (('let depth = 29;', '// removed depth'), 'logical depth'),
     ],
 )
 def test_certificate_differences_are_reported(replacement: tuple[str, str], message: str) -> None:
     """A changed row, an unchecked value or an unchecked configuration fails."""
-    text = TABLE + PROPOSITION
+    text = TABLE
     source = CERTIFICATE.replace(*replacement)
     with pytest.raises(SystemExit, match=message):
         tex.verify_certificate(text, source)
@@ -165,16 +162,18 @@ def test_malformed_sources_are_rejected() -> None:
     """Missing sections, malformed rows, empty tables and an absent `min p_A` fail."""
     with pytest.raises(SystemExit, match='not found'):
         tex.tex_table_one('no table')
-    with pytest.raises(SystemExit, match='malformed Table 1'):
-        tex.tex_table_one(TABLE.replace(r' & \(1.00\)', ''))
+    with pytest.raises(SystemExit, match='malformed evaluation row'):
+        tex.tex_table_one(
+            r'\label{tab:evaluated} quantity & no number here & \( (1, 1, 3) \) \\ \end{table}'
+        )
     with pytest.raises(SystemExit, match='Table 1 has no rows'):
-        tex.tex_table_one(r'\label{tab:domain-profile} \midrule \bottomrule')
+        tex.tex_table_one(r'\label{tab:evaluated} \midrule \end{table}')
     with pytest.raises(SystemExit, match='single min'):
-        tex.min_acceptance(PROPOSITION.replace('min p_A', 'min q_A'))
+        tex.min_acceptance(TABLE.replace('min p_A', 'min q_A'))
     with pytest.raises(SystemExit, match='not found'):
         tex.section(r'\label{prop:certificate}', r'\label', 'never')
-    with pytest.raises(SystemExit, match=r'Proposition 4\.3 has no rows'):
-        tex.verify_certificate(TABLE + r'\label{prop:certificate} \end{proposition}', CERTIFICATE)
+    with pytest.raises(SystemExit, match='minimum acceptance is not'):
+        tex.verify_certificate(TABLE.replace('0.469031', '0.469030'), CERTIFICATE)
 
 
 def test_lean_sources_exist_and_scan_clean() -> None:

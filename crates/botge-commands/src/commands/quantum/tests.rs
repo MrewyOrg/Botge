@@ -207,10 +207,10 @@ async fn draws_the_sampled_pair_from_the_sorted_pools_with_an_honest_caption() -
   else {
     anyhow::bail!("quantum draw failed: {draw:?}");
   };
-  // Sorted pools are [Smile, Wave] and [Glasses, Hat]; the sample selects (1, 0).
+  // Identifier-hash order is [Wave, Smile] and [Glasses, Hat]; the sample selects (1, 0).
   assert_eq!(
     caption,
-    "Drew `Wave` with overlay `Glasses` from one shot of a simulated 2-qubit Ising-Rx circuit \
+    "Drew `Smile` with overlay `Glasses` from one shot of a simulated 2-qubit spectral Bell circuit \
      (5 steps)."
   );
   assert_eq!(filename, "emotes.png");
@@ -329,7 +329,7 @@ async fn edits_successes_and_sends_failures_ephemerally() -> Result<()> {
   assert_eq!(method, "edit");
   let text = String::from_utf8_lossy(&body);
   assert!(
-    text.contains("Drew `Wave` with overlay `Glasses`"),
+    text.contains("Drew `Smile` with overlay `Glasses`"),
     "{text}"
   );
   assert!(body.windows(8).any(|bytes| bytes == b"\x89PNG\r\n\x1a\n"));

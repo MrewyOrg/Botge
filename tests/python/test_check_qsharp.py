@@ -128,11 +128,11 @@ def fake_qir(
     overlay_bits: int,
     *,
     profile: str = 'base_profile',
-    extra_rzz: int = 0,
+    extra_rz: int = 0,
 ) -> str:
     """Build QIR text with one call per gate the circuit applies."""
-    width = base_bits + overlay_bits
-    gates = {'h': width, 'rzz': base_bits * overlay_bits + extra_rzz, 'rx': width, 'm': width}
+    gates = qsharp_runner.expected_base_gates(base_bits, overlay_bits)
+    gates['rz'] += extra_rz
     calls = [
         f'  call void @__quantum__qis__{gate}__body(%Qubit* null)'
         for gate, count in gates.items()
@@ -331,9 +331,30 @@ class InstrumentationTests(unittest.TestCase):
         text, statements, branches, facts = qsharp_coverage.instrument_qsharp_file(
             source, 'src/x.qs'
         )
-        self.assertEqual((len(statements), len(branches)), (27, 14))
+        self.assertEqual((len(statements), len(branches)), (21, 10))
         self.assertEqual(len(facts), 4)
         self.assertIn(qsharp_coverage.COV_HELPERS.splitlines()[0], text)
+
+    def test_within_apply_is_a_statement_not_a_branch(self) -> None:
+        """A conjugation is covered as two statements; both blocks always run."""
+        header = '/// # Summary\n/// Probe.\noperation F(q : Qubit) : Unit {\n'
+        body = '    within {\n        H(q);\n    } apply {\n        Z(q);\n    }\n'
+        with project(('src/Probe.qs', header + body + '}\n')) as root:
+            text, statements, branches, _facts = qsharp_coverage.instrument_qsharp_file(
+                root / 'src' / 'Probe.qs', 'src/Probe.qs'
+            )
+        self.assertEqual(statements, {4, 5, 6, 7})
+        self.assertEqual(branches, set())
+        self.assertIn('__QCOV_S__:src/Probe.qs:4', text)
+        self.assertIn('__QCOV_S__:src/Probe.qs:6', text)
+        split = '    within {\n        H(q);\n    }\n    apply {\n        Z(q);\n    }\n'
+        with project(('src/Probe.qs', header + split + '}\n')) as root:
+            text, statements, branches, _facts = qsharp_coverage.instrument_qsharp_file(
+                root / 'src' / 'Probe.qs', 'src/Probe.qs'
+            )
+        self.assertEqual(statements, {4, 5, 7, 8})
+        self.assertEqual(branches, set())
+        self.assertLess(text.index('}\n    apply {'), text.index('__QCOV_S__:src/Probe.qs:7'))
 
     def test_unmodeled_control_flow_stops_instrumentation(self) -> None:
         """`elif`, loops other than `for`, conjugations and multi-line headers fail closed."""
@@ -345,7 +366,6 @@ class InstrumentationTests(unittest.TestCase):
             ),
             ('    while r < a {\n        r += 1;\n    }\n', 'while'),
             ('    repeat {\n        r += 1;\n    } until r > a;\n', 'repeat'),
-            ('    within {\n        r += 1;\n    } apply {\n        r += 2;\n    }\n', 'within'),
             ('    if a > 1\n    {\n        r += 1;\n    }\n', 'if'),
         ):
             with (
@@ -402,10 +422,10 @@ class QirTests(unittest.TestCase):
     def test_gate_counts_parse_quantum_calls(self) -> None:
         """Only `__quantum__qis__*__body` calls count, grouped by gate."""
         qir = fake_qir(2, 1) + '\n  call void @__quantum__rt__initialize(i8* null)'
-        self.assertEqual(qsharp_runner.qir_gate_counts(qir), {'h': 3, 'rzz': 2, 'rx': 3, 'm': 3})
+        self.assertEqual(qsharp_runner.qir_gate_counts(qir), {'h': 4, 'cx': 1, 'rz': 1, 'm': 3})
 
     def test_repository_widths_compile_with_the_gate_tally(self) -> None:
-        """Every width is compiled; the tally matches `n_b n_o + 2 (n_b + n_o)`."""
+        """Every width is compiled; the tally matches the native spectral Bell lowering."""
         context = FakeContext(namespace(), no_shots)
         qsharp_runner.verify_base_qir(context)
         self.assertEqual(context.compiled, list(qsharp_runner.QIR_WIDTHS))
@@ -414,7 +434,7 @@ class QirTests(unittest.TestCase):
         """A non-Base profile or an extra gate fails the check."""
         for qir, message in (
             (fake_qir(10, 6, profile='adaptive_profile'), 'did not compile to Base QIR'),
-            (fake_qir(10, 6, extra_rzz=1), 'QIR gates .* differ'),
+            (fake_qir(10, 6, extra_rz=1), 'QIR gates .* differ'),
         ):
             context = FakeContext(namespace(), no_shots)
             with (
@@ -450,7 +470,7 @@ class GuardTests(unittest.TestCase):
         qsharp_runner.run_fact_guard_assertions(modules(factory), main, quantum_root=QUANTUM_ROOT)
         cases = len(qsharp_coverage.STACK_GUARD_CASES)
         self.assertEqual((len(main.runs), len(contexts[0].runs)), (cases, cases))
-        self.assertIn('import BotgeQuantum.ApplyIsingRxCircuit;', contexts[0].evaluated[0])
+        self.assertIn('import BotgeQuantum.EntangleStack;', contexts[0].evaluated[0])
         self.assertIn('operation RunCircuitGuard', contexts[0].evaluated[0])
 
     def test_instrumented_guards_record_false_branches(self) -> None:

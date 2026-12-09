@@ -1,9 +1,9 @@
 # Botge quantum sidecar (`mrewy/botge-quantum`)
 
 An optional CPU-only sidecar for [Botge](https://github.com/MrewyOrg/Botge), the 7TV emote bot for
-Discord. It powers `/quantum-emote`: a simulated Q# Ising-Rx entanglement circuit runs a single
-shot, and the measured result picks a base emote and an overlay emote to stack. There is no
-classical fallback.
+Discord. It powers `/quantum-emote`: a simulated Q# spectral Bell circuit runs a single shot, and
+the measured result picks a base emote and an overlay emote to stack. There is no classical
+fallback.
 
 ## Usage
 

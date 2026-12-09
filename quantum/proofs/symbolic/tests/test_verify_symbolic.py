@@ -30,7 +30,7 @@ class EntryPointTests(unittest.TestCase):
                 'Proposition 2.2 (SymPy): passed',
                 'Theorem 3.1 (SymPy): passed',
                 'Corollary 3.2 (SymPy): passed',
-                'Theorem 3.3 (SymPy, Z3): passed',
+                'Corollary cor:sampling (SymPy): passed',
                 'Theorem 4.2 (SymPy, Z3): passed',
                 'All SymPy and Z3 checks passed.',
             ],

@@ -69,7 +69,7 @@ fn resolves_in_pool_indices_and_rejects_inconsistent_samples() -> anyhow::Result
       selection.base().name.as_str(),
       selection.overlay().name.as_str()
     )),
-    Ok(("c", "y"))
+    Ok(("b", "x"))
   );
   assert_eq!(selection.map(|selection| selection.qubits), Ok(3));
   for (qubits, base, overlay) in [(4, 0, 0), (3, 3, 0), (3, 0, 2), (3, u32::MAX, 0)] {
