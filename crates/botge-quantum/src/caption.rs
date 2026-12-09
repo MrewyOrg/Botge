@@ -12,7 +12,7 @@ impl fmt::Display for Selection<'_> {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     write!(
       f,
-      "Drew `{}` with overlay `{}` from one shot of a simulated {}-qubit Ising-Rx circuit \
+      "Drew `{}` with overlay `{}` from one shot of a simulated {}-qubit spectral Bell circuit \
        ({} step{}).",
       Name(&self.base.name),
       Name(&self.overlay.name),

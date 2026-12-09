@@ -131,6 +131,25 @@ def load_qdk() -> QdkModules:
     )
 
 
+def expected_base_gates(base_bits: int, overlay_bits: int) -> dict[str, int]:
+    """Native Base counts of `EntangleStack` at one register width.
+
+    The wide register contributes one Hadamard per qubit. Each `ApplyQFT` contributes one
+    Hadamard per narrow qubit, and the standard controlled-`R1` lowering is two `cx` and three
+    `rz` per controlled phase. The Bell copy is `n_min` `cx` gates and the diagonal is `n_min`
+    `rz` gates. Every qubit is measured.
+    """
+    wide = max(base_bits, overlay_bits)
+    narrow = min(base_bits, overlay_bits)
+    controlled = narrow * (narrow - 1)
+    return {
+        'h': wide + 2 * narrow,
+        'cx': 2 * controlled + narrow,
+        'rz': 3 * controlled + narrow,
+        'm': wide + narrow,
+    }
+
+
 def qir_gate_counts(qir: str) -> dict[str, int]:
     """Count quantum instruction calls in QIR text by gate name."""
     counts: dict[str, int] = {}
@@ -147,8 +166,7 @@ def verify_base_qir(context: QdkContext) -> None:
         if '"qir_profiles"="base_profile"' not in qir:
             msg = f'EntangleStack{(base_bits, overlay_bits, steps)} did not compile to Base QIR'
             raise SystemExit(msg)
-        width = base_bits + overlay_bits
-        expected = {'h': width, 'rzz': base_bits * overlay_bits, 'rx': width, 'm': width}
+        expected = expected_base_gates(base_bits, overlay_bits)
         counts = qir_gate_counts(qir)
         if counts != expected:
             msg = (
@@ -180,7 +198,7 @@ def assert_fact_failure(
 def run_fact_guard_assertions(
     qdk_mods: QdkModules, context: QdkContext, *, quantum_root: Path
 ) -> None:
-    """Assert every Fact guard on `EntangleStack` and `ApplyIsingRxCircuit` rejects invalid args."""
+    """Assert every Fact guard on `EntangleStack` and the circuit wrapper rejects invalid args."""
     entangle_stack = context.code.BotgeQuantum.EntangleStack
     guard_ctx = qdk_mods.create_context(str(quantum_root))
     guard_ctx.eval(CIRCUIT_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunCircuitGuard'))

@@ -20,13 +20,13 @@ Reviewed 2026-11-24 and updated 2026-11-26 for Phase 1 v2 against the
   `quantum/lint-qsharp.ts` through the `qsharp-lang` language service; `deprecatedBorrow` is
   enforced statically by `botge-dev quantum qsharp`.
 - **Imports and exports** ([Q# projects](../cache/qsharp-projects.md)): explicit `import Std.*` and
-  `export ApplyIsingRxCircuit, EntangleStack`.
+  `export EntangleStack, PrepareSpectralBell, ApplyFractionalShift, ShiftAtLevel`.
 - **Comments** ([Comments](../cache/qsharp-lang-program-comments.md)): `/// # Summary`, `# Input`,
   `# Output`, and `# Remarks` doc sections.
 - **Quantum memory** ([Memory management](../cache/qsharp-lang-stmt-memory.md)): `use` allocation
   with `MResetEachZ`, which Base QIR lowers to measure-and-reset without branching.
 - **Functors** ([Specializations](../cache/qsharp-lang-program-specializations.md)): pure
-  `is Adj + Ctl` on `ApplyPositionCoupling` and `ApplyIsingRxCircuit`.
+  `is Adj + Ctl` on `PrepareSpectralBell` and `ApplyFractionalShift`.
 - **Testing and `Fact`** ([Testing code](../cache/qsharp-test-quantum-code.md), `test_utils.py`):
   `@Test()` operations, `qdk.test_utils.run_tests()`, and `Fact` guards.
 - **VS Code and telemetry** ([Extension schema](../cache/qsharp-spec-vscode-package.json)): verified
@@ -50,8 +50,8 @@ Reviewed 2026-11-24 and updated 2026-11-26 for Phase 1 v2 against the
    VS Code's `"telemetry.telemetryLevel": "off"`; disabled `Q#.azure.uploadSupplementalData` and
    update notifications explicitly.
 4. **Auto-generated `Adj + Ctl` constraint:** Verified against the specializations guide that
-   `mutable` locals break auto-generated `Adjoint`, so `ApplyPositionCoupling` and
-   `ApplyIsingRxCircuit` stay pure immutable loops and
+   `mutable` locals break auto-generated `Adjoint`, so `PrepareSpectralBell` and
+   `ApplyFractionalShift` stay pure immutable loops and
    `scripts/botge_dev/quantum/qsharp_coverage.py` instruments coverage using only pure `Message`
    functions.
 5. **Base profile rejects test assertions:** QDK 1.34 reports `UseOfDynamicBool` for

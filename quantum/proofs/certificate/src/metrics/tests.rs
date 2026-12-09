@@ -1,4 +1,4 @@
-//! Checks the derived metrics against the closed-form 2-by-2 law of Corollary 3.2.
+//! Checks the derived metrics against the uniform marginals of the Fejér law.
 
 #![expect(
   clippy::missing_panics_doc,
@@ -6,27 +6,15 @@
 )]
 
 use super::*;
-use crate::config::coupling_scale;
 
 #[test]
-fn two_by_two_metrics_follow_corollary_4_4() {
-  let one = Interval::point(1.0);
+fn two_by_two_metrics_have_uniform_marginals() {
   for level in 1..=6 {
     let metrics = Metrics::new(Config::new(1, 1, level));
-    let (correlation, _) = (coupling_scale(level) / Interval::point(2.0)).sin_cos();
-    let agree = (one + correlation) / Interval::point(2.0);
-    let information = one - entropy(&[agree, one - agree]);
     assert!(metrics.total.contains(1.0));
     assert!(metrics.base_entropy.contains(1.0) && metrics.overlay_entropy.contains(1.0));
-    assert!(
-      metrics.mutual_information.overlaps(information),
-      "L = {level}"
-    );
-    assert!(
-      metrics
-        .min_probability
-        .overlaps((one - correlation) / Interval::point(4.0))
-    );
+    assert!(metrics.ratio.within(1.0, 1e-9), "L = {level}");
+    assert!(metrics.acceptance.contains(1.0));
   }
 }
 
@@ -49,8 +37,9 @@ fn arg_min_requires_a_provably_unique_minimizer() {
     .into_iter()
     .map(|level| Metrics::new(Config::new(1, 1, level)))
     .collect();
+  // Mutual information falls as `s_L` moves toward `1/2`, so level 3 is the unique minimum.
   let found = arg_min(&metrics, |m| m.mutual_information);
-  assert_eq!(found.map(|m| m.config.level()), Some(1));
+  assert_eq!(found.map(|m| m.config.level()), Some(3));
   assert!(arg_min(&metrics, |_| Interval::point(1.0)).is_none());
   assert!(arg_min(&[], |m: &Metrics| m.total).is_none());
 }
