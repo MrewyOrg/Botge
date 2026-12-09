@@ -42,14 +42,18 @@ const TOO_FEW_EMOTES: &str =
 ///
 /// Panics when `value` cannot be serialized or the fixture file is missing or different.
 pub(super) fn assert_golden(name: &str, value: &impl Serialize) {
-  let actual = serde_json::to_string_pretty(value)
-    .unwrap_or_else(|error| panic!("{name} did not serialize: {error}"));
+  let actual = match serde_json::to_string_pretty(value) {
+    Ok(json) => json,
+    Err(error) => panic!("{name} did not serialize: {error}"),
+  };
   let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
     .join("../../tests/fixtures/wire")
     .join(format!("{name}.json"));
   let body = format!("{actual}\n");
-  let expected = std::fs::read_to_string(&path)
-    .unwrap_or_else(|error| panic!("{}: {error}\n{actual}", path.display()));
+  let expected = match std::fs::read_to_string(&path) {
+    Ok(json) => json,
+    Err(error) => panic!("{}: {error}\n{actual}", path.display()),
+  };
   assert_eq!(expected, body, "{name}");
 }
 

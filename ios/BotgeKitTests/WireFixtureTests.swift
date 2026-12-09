@@ -8,10 +8,11 @@ struct WireFixtureTests {
 
   private static func state(_ name: String) throws -> GameState {
     let message = try decode(GameMessage.self, from: name)
-    guard case .state(let room) = message else {
+    guard case let .state(room) = message else {
       Issue.record("Expected a state message in \(name)")
       throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: name))
     }
+
     return room
   }
 
@@ -33,7 +34,7 @@ struct WireFixtureTests {
   }
 
   @Test
-  func catalogPageMatchesTheServerCatalog() throws {
+  func `catalog page matches the server catalog`() throws {
     let catalog = try Self.decode(Catalog.self, from: "catalog-page")
     #expect(catalog.canManageEmotes && !catalog.canComposeDiscovery)
     let first = try #require(catalog.emotes.first)
@@ -47,7 +48,7 @@ struct WireFixtureTests {
   }
 
   @Test
-  func settingsMatchTheirResponseTypes() throws {
+  func `settings match their response types`() throws {
     let voice = try Self.decode(VoiceOptions.self, from: "voice-settings")
     #expect(voice.settings.channelID == "123456789012345678")
     #expect(!voice.settings.isStatusEnabled && voice.settings.status == "🌴")
@@ -62,7 +63,7 @@ struct WireFixtureTests {
   }
 
   @Test
-  func gameMessagesMatchTheRoomConnection() throws {
+  func `game messages match the room connection`() throws {
     let lobby = try Self.state("game-lobby")
     #expect(lobby.phase == .lobby && lobby.roundMilliseconds == 20_000)
     #expect(lobby.notice?.contains("at least 10") == true)
@@ -81,7 +82,7 @@ struct WireFixtureTests {
   }
 
   @Test
-  func watchTicketsDecodeTheConnectionKind() throws {
+  func `watch tickets decode the connection kind`() throws {
     let ticket = try Self.decode(WatchTicket.self, from: "watch-ticket")
     #expect(ticket.ticket == "golden-watch-ticket")
     #expect(try Self.decode(WatchMessage.self, from: "watch-watching").type == "watching")
@@ -90,7 +91,7 @@ struct WireFixtureTests {
   }
 
   @Test
-  func historyGuildsAndChangesMatchTheirTypes() throws {
+  func `history guilds and changes match their types`() throws {
     let history = try Self.decode(CatalogHistory.self, from: "catalog-history")
     #expect(history.currentRevision == 4)
     let newest = try #require(history.revisions.first)

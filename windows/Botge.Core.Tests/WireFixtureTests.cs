@@ -83,7 +83,7 @@ public sealed class WireFixtureTests
         Assert.Equal("42", reveal.Winner);
         Assert.Equal(3, reveal.Points);
 
-        Assert.IsType<GameMessage.WrongGuess>(GameMessage.Parse(Read("game-wrong")));
+        _ = Assert.IsType<GameMessage.WrongGuess>(GameMessage.Parse(Read("game-wrong")));
         var error = Assert.IsType<GameMessage.RoomError>(GameMessage.Parse(Read("game-error")));
         Assert.Equal("Could not join the game. Reopen it to try again.", error.Reason);
 

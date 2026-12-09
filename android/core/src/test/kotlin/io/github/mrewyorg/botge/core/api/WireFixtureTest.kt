@@ -91,7 +91,7 @@ class WireFixtureTest {
     }
 
     @Test
-    fun historyGuildsAndChangesMatchTheirTypes() {
+    fun historyAndPreviewMatchTheirTypes() {
         val history =
             apiJson.decodeFromString(CatalogHistory.serializer(), text("catalog-history"))
         assertEquals(4, history.currentRevision)
@@ -99,13 +99,15 @@ class WireFixtureTest {
             "restored",
             history.revisions
                 .first()
-                .edit.type,
+                .edit
+                .type,
         )
         assertEquals(
             1,
             history.revisions
                 .first()
-                .edit.revision,
+                .edit
+                .revision,
         )
         assertEquals("KEKW", history.revisions[3].edit.name)
         assertNull(history.revisions.last().actorId)
@@ -113,7 +115,8 @@ class WireFixtureTest {
             "baseline",
             history.revisions
                 .last()
-                .edit.type,
+                .edit
+                .type,
         )
 
         val preview =
@@ -132,7 +135,10 @@ class WireFixtureTest {
         val restored =
             apiJson.decodeFromString(CatalogRestoreResult.serializer(), text("catalog-restored"))
         assertEquals(5, restored.currentRevision)
+    }
 
+    @Test
+    fun guildsAndEmoteChangesMatchTheirTypes() {
         val guilds = apiJson.decodeFromString(SharedGuildList.serializer(), text("guilds"))
         assertTrue(guilds.guilds.first().isAdministrator)
         assertTrue(
