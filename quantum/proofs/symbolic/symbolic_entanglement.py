@@ -1,29 +1,30 @@
 """Theorem 3.1: Dirichlet kernel, triangular normalization and the coupling-scale bounds."""
 
-from symbolic_support import DIGITS, coupling_scale, is_zero, require, sp, verify_decimal
+from symbolic_support import DIGITS, coupling_scale, is_zero, require, sp
 
 
 def verify_entanglement() -> None:
-    """Dirichlet sum, triangular identity, trigonometric steps and bounds (SymPy)."""
+    """Geometric-sum form of the fractional-translation amplitudes (`eq:dirichlet`)."""
     verify_dirichlet_sum()
-    scale, delta = sp.symbols('u Delta', real=True, positive=True)
-    for size in (2, 4, 8):
-        grid = [sp.Rational(2 * x - (size - 1), 2) for x in range(size)]
-        dirichlet = sp.Rational(1, size) * sum(
-            sp.exp(sp.I * 2 * scale / size * delta * x) for x in grid
+    base = sp.symbols('z')
+    angle = sp.symbols('theta', real=True)
+    for width in (4, 8):
+        total = sp.summation(base ** sp.symbols('m'), (sp.symbols('m'), 0, width - 1))
+        quotient = (1 - base**width) / (1 - base)
+        require(is_zero(total - quotient), 'geometric sum')
+        phase = sp.exp(2 * sp.pi * sp.I * angle)
+        closed = (
+            sp.exp(sp.pi * sp.I * (width - 1) * angle)
+            * sp.sin(sp.pi * width * angle)
+            / sp.sin(sp.pi * angle)
         )
-        kernel = sp.sin(scale * delta) / (size * sp.sin(scale * delta / size))
-        require(is_zero(sp.trigsimp(dirichlet.rewrite(sp.cos)) - kernel), 'Dirichlet sum fails')
-    size, distance = sp.symbols('N d', integer=True, positive=True)
-    triangle = 1 / size + 2 / size**2 * sp.summation(size - distance, (distance, 1, size - 1))
-    require(is_zero(triangle - 1), 'triangular normalization fails')
-    require(is_zero(sp.sin(scale) / (2 * sp.sin(scale / 2)) - sp.cos(scale / 2)), 'half angle')
-    first, sixth = coupling_scale(1), coupling_scale(6)
-    verify_decimal(first, '0.66138793', 'Definition 2.1 u_1')
-    verify_decimal(sixth, '1.48812284', 'Definition 2.1 u_6')
-    require(sixth < sp.pi / 2 < coupling_scale(7), 'u_6 < π/2 < u_7')
-    require((sp.sin(sixth) / sixth).evalf(DIGITS) > sp.Rational('0.6696'), 'sin(u_6)/u_6 bound')
-    require(sp.cos(first / 2).evalf(DIGITS) < sp.Rational('0.9460'), 'cos(u_1/2) bound')
+        difference = (quotient.subs(base, phase) - closed).rewrite(sp.exp).expand()
+        require(is_zero(difference), 'Dirichlet sum fails')
+    top = coupling_scale(6)
+    argument = sp.pi * top
+    floor = sp.Rational(1, 2) * (sp.sin(argument) / argument) ** 2
+    require(floor.evalf(DIGITS) > sp.Rational('0.307495'), 'acceptance floor')
+    require(0 < coupling_scale(1) < top < sp.Rational(1, 2), 'schedule leaves (0, 1/2)')
     print('Theorem 3.1 (SymPy): passed')
 
 

@@ -4,8 +4,7 @@ use core::{error::Error, fmt};
 
 use serde::{Deserialize, Serialize};
 
-/// Coupling level `L` (Definition 2.1): the coupling `u_L = (L + 3)π / 19` stays below `π / 2` up
-/// to six.
+/// Shift level `L` (Definition 2.1): the schedule `s_L = (L + 9) / 40` runs through six levels.
 ///
 /// The sidecar defaults to three steps, so the command does too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -13,9 +12,9 @@ use serde::{Deserialize, Serialize};
 pub struct Steps(u8);
 
 impl Steps {
-  /// Fewest coupling steps the circuit accepts.
+  /// Fewest shift levels the circuit accepts.
   pub const MIN: u8 = 1;
-  /// Most coupling steps, the largest `L` with `u_L < π / 2`.
+  /// Most shift levels in the admissible domain.
   pub const MAX: u8 = 6;
 
   /// The number of steps, between [`Self::MIN`] and [`Self::MAX`].
@@ -145,7 +144,7 @@ pub struct EntangleRequest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Mode {
-  /// One accepted shot of the Ising-Rx circuit.
+  /// One accepted shot of the spectral Bell circuit.
   Entangle,
 }
 

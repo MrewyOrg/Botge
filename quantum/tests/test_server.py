@@ -11,6 +11,7 @@ from enum import IntEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast, override
 
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 if TYPE_CHECKING:
@@ -195,6 +196,26 @@ class SidecarApiTests(unittest.TestCase):
                 {'mode': 'entangle', 'qubits': 3, 'base_index': 1, 'overlay_index': 0},
             )
         self.assertEqual(stub.calls, [(1, 2, 1, 3)])
+
+    def test_non_ascii_authorization_is_rejected(self) -> None:
+        """A non-ASCII authorization header fails before any shot (`rem:operations`)."""
+        stub = StubRunner([[shot(1, 2, 0, 1)]])
+        with self.assertRaises(HTTPException) as raised:
+            server.verify_bearer('Bearer caf\u00e9', 'ascii-secret')
+        self.assertEqual(raised.exception.status_code, 401)
+        self.assertEqual(stub.calls, [])
+
+    def test_deadline_releases_the_lock_after_a_rejected_batch(self) -> None:
+        """A deadline that falls during rejected draws stops the loop and frees the lock."""
+        stub = StubRunner([[shot(3, 2, 0, 1)]])
+        lock = threading.Lock()
+        request = server.EntangleRequest(base_pool_size=3, overlay_pool_size=2, steps=1)
+        ticks = iter((0.0, 20.0))
+        with self.assertRaises(HTTPException) as raised:
+            server.sample_entangle(request, stub, lock, deadline=10.0, clock=lambda: next(ticks))
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertFalse(lock.locked())
+        self.assertEqual(len(stub.calls), 1)
 
     def test_secret_ignores_surrounding_whitespace(self) -> None:
         """A padded secret matches its trimmed token, and a blank one disables authentication."""

@@ -68,22 +68,14 @@ fn readout_layer_is_unitary() {
 }
 
 #[test]
-fn two_by_two_born_law_matches_corollary_4_4() {
+fn two_by_two_marginals_are_uniform() {
   for level in 1..=6 {
     let config = Config::new(1, 1, level);
-    let (correlation, _) = (coupling_scale(level) / Interval::point(2.0)).sin_cos();
     let probabilities = State::closed_form(config).probabilities();
-    for base in 0..2 {
-      for overlay in 0..2 {
-        let spin = if base == overlay { 1.0 } else { -1.0 };
-        let expected =
-          (Interval::point(1.0) + Interval::point(spin) * correlation) / Interval::point(4.0);
-        let actual = probabilities[config.index(base, overlay)];
-        assert!(
-          actual.overlaps(expected) && actual.width() < 1e-13,
-          "L = {level}, ({base}, {overlay}): {actual:?} vs {expected:?}"
-        );
-      }
-    }
+    let agree = probabilities[config.index(0, 0)];
+    let differ = probabilities[config.index(0, 1)];
+    assert!(agree.overlaps(probabilities[config.index(1, 1)]));
+    assert!(differ.overlaps(probabilities[config.index(1, 0)]));
+    assert!((agree + differ).contains(0.5), "L = {level}");
   }
 }

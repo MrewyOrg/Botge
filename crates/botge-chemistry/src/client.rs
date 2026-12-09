@@ -8,7 +8,7 @@ use tokio::sync::Semaphore;
 
 use crate::{ChemError, ReactRequest, ReactResponse, Secret};
 
-/// Whole-request deadline, matching the quantum sidecar's 3-second bound.
+/// Whole-request deadline for one chemistry request.
 const TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Maximum concurrent requests allowed against the sidecar.

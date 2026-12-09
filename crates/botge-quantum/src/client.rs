@@ -11,10 +11,10 @@ use crate::{EntangleRequest, QuantumError, Sample, Secret};
 
 /// Whole-request deadline, including time queued behind the sidecar's sampling lock.
 ///
-/// A 16-qubit shot takes about 12 ms and acceptance exceeds 1/4 (Theorem 4.2), so a draw needs
-/// fewer than four shots on average. The 256-shot budget behind HTTP 503 would take about as long
-/// as this deadline, so that practically impossible case surfaces as a timeout instead.
-const TIMEOUT: Duration = Duration::from_secs(3);
+/// A full budget of 256 draws at `(9, 7)` takes about eight seconds. This deadline covers that
+/// budget, including time queued behind the sidecar's sampling lock, so a completed rejection
+/// budget surfaces as HTTP 503 rather than a client timeout.
+const TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Requests that may wait on the sidecar at once; it serializes sampling behind one lock.
 const MAX_IN_FLIGHT: usize = 4;
@@ -35,7 +35,7 @@ pub struct QuantumClient {
 }
 
 impl QuantumClient {
-  /// Targets `v1/entangle` under `base`'s path with a three-second deadline and no redirects.
+  /// Targets `v1/entangle` under `base`'s path with a fifteen-second deadline and no redirects.
   ///
   /// `secret`, when present, is sent as a Bearer token.
   ///

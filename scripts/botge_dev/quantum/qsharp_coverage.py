@@ -30,12 +30,9 @@ operation {name}(b : Int, o : Int, steps : Int) : Unit {{
 }}
 """
 CIRCUIT_GUARD_SOURCE = """
-import {alias}.ApplyIsingRxCircuit;
+import {alias}.EntangleStack;
 operation {name}(b : Int, o : Int, steps : Int) : Unit {{
-    use baseReg = Qubit[b];
-    use overlayReg = Qubit[o];
-    ApplyIsingRxCircuit(baseReg, overlayReg, steps);
-    ResetAll(baseReg + overlayReg);
+    let _ = EntangleStack(b, o, steps);
 }}
 """
 
@@ -50,7 +47,9 @@ FOR_RE = re.compile(r'^(\s*)for\s+.+\{\s*$')
 FOR_RANGE_RE = re.compile(
     r'^(\s*)for\s+[A-Za-z_][A-Za-z0-9_]*\s+in\s+(?P<start>.+?)\.\.(?P<stop>[^.{]+?)\s*\{\s*$'
 )
-UNMODELED_RE = re.compile(r'^(?:\}\s*)?(?P<keyword>elif|while|repeat|until|within|apply|fixup)\b')
+WITHIN_RE = re.compile(r'^(\s*)within\s*\{\s*$')
+APPLY_RE = re.compile(r'^(\s*)\}\s*apply\s*\{\s*$')
+UNMODELED_RE = re.compile(r'^(?:\}\s*)?(?P<keyword>elif|while|repeat|until|fixup)\b')
 OPEN_HEADER_RE = re.compile(r'^(?P<keyword>if|for)\b(?!.*\{$)')
 COV_HELPERS = """function __QcovTern<'T>(tag : String, value : 'T) : 'T {
     Message(tag);
@@ -126,6 +125,7 @@ class InstrumentationState:
     block_stack: list[tuple[str, int]]
     in_callable: bool = False
     brace_depth: int = 0
+    pending_apply: bool = False
 
 
 def is_executable_statement(stripped: str) -> bool:
@@ -158,7 +158,10 @@ def instrument_closing_brace(
             state.in_callable = False
         return
     kind, owner_line = state.block_stack.pop()
-    if kind == 'if':
+    if kind == 'within':
+        state.pending_apply = True
+        state.out_lines.append(raw)
+    elif kind == 'if':
         state.out_lines.append(f'{indent}}} else {{')
         state.out_lines.append(f'{indent}    Message("__QCOV_B__:{rel_name}:{owner_line}:F");')
         state.out_lines.append(raw)
@@ -187,6 +190,31 @@ def instrument_ternary(
     )
 
 
+def instrument_within_apply(
+    state: InstrumentationState,
+    rel_name: str,
+    idx: int,
+    raw: str,
+    indent: str,
+) -> bool:
+    """Instrument a `within` or `apply` header as one statement."""
+    if WITHIN_RE.match(raw) is not None:
+        state.statements.add(idx)
+        state.out_lines.append(f'{indent}Message("__QCOV_S__:{rel_name}:{idx}");')
+        state.out_lines.append(raw)
+        state.block_stack.append(('within', idx))
+        return True
+    applying = state.block_stack and state.block_stack[-1][0] == 'within'
+    if APPLY_RE.match(raw) is not None and applying:
+        state.block_stack.pop()
+        state.statements.add(idx)
+        state.out_lines.append(f'{indent}Message("__QCOV_S__:{rel_name}:{idx}");')
+        state.out_lines.append(raw)
+        state.block_stack.append(('apply', idx))
+        return True
+    return False
+
+
 def instrument_block_header(
     state: InstrumentationState,
     rel_name: str,
@@ -194,8 +222,10 @@ def instrument_block_header(
     raw: str,
     indent: str,
 ) -> bool:
-    """Instrument `if`, `else`, `for`, or closing `}` lines; return whether handled."""
+    """Instrument `if`, `else`, `for`, `within`/`apply`, or closing `}` lines."""
     stripped = strip_qsharp_comments(raw).strip()
+    if instrument_within_apply(state, rel_name, idx, raw, indent):
+        return True
     if ELSE_RE.match(raw) is not None and state.block_stack and state.block_stack[-1][0] == 'if':
         _, if_line = state.block_stack.pop()
         state.out_lines.append(raw)
@@ -249,6 +279,17 @@ def instrument_line(
 
     if not was_in_body:
         state.out_lines.append(raw)
+        return
+
+    if state.pending_apply:
+        if re.fullmatch(r'\s*apply\s*\{\s*', raw) is None:
+            msg = f'{rel_name}:{idx}: coverage probes require `apply {{` on the line after `within`'
+            raise SystemExit(msg)
+        state.pending_apply = False
+        state.statements.add(idx)
+        state.out_lines.append(raw)
+        state.out_lines.append(f'{indent}    Message("__QCOV_S__:{rel_name}:{idx}");')
+        state.block_stack.append(('apply', idx))
         return
 
     unmodeled = UNMODELED_RE.match(stripped) or OPEN_HEADER_RE.match(stripped)

@@ -32,9 +32,9 @@ MAX_BASE_BITS = 10
 MAX_OVERLAY_BITS = 7
 MAX_QUBITS = 16
 DIGITS = 50
-SCHEDULE_DENOMINATOR = 19
+SCHEDULE_DENOMINATOR = 40
 SCHEDULE_LEVELS = range(1, 7)
-SCHEDULE_OFFSET = 3
+SCHEDULE_OFFSET = 9
 
 
 def require(condition: object, message: str) -> None:
@@ -49,8 +49,8 @@ def is_zero(expression: Dynamic) -> bool:
 
 
 def coupling_scale(level: int) -> Dynamic:
-    """Return the exact scheduled coupling `u_L = (L + 3) π / 19`."""
-    return (level + SCHEDULE_OFFSET) * sp.pi / SCHEDULE_DENOMINATOR
+    """Return the exact scheduled shift `s_L = (L + 9) / 40`."""
+    return sp.Rational(level + SCHEDULE_OFFSET, SCHEDULE_DENOMINATOR)
 
 
 def binary_entropy(p: Dynamic) -> Dynamic:

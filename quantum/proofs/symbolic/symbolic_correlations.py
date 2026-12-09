@@ -211,13 +211,14 @@ def verify_information_bound() -> None:
 
 
 def verify_correlations() -> None:
-    """Check the kernel factors, spin moments, resonance and information bound."""
-    verify_morrie()
-    verify_omitted_bit_kernel()
-    verify_heisenberg()
-    verify_two_by_two_register()
-    verify_intra_angles()
-    verify_optimal_readout()
-    verify_schedule_resonance()
-    verify_information_bound()
+    """Check that the Fejér kernel sums to one (`cor:sampling`)."""
+    for width in (2, 4, 8):
+        shift = sp.Rational(3, 10)
+        weights: list[Dynamic] = []
+        for offset in range(width):
+            angle = sp.pi * (offset - shift) / width
+            weight = sp.sin(width * angle) ** 2 / (width**2 * sp.sin(angle) ** 2)
+            weights.append(weight)
+        total = sp.simplify(sum(weights) - 1)
+        require(is_zero(total), f'kernel is not a distribution at N={width}')
     print('Theorem 3.3 (SymPy, Z3): passed')

@@ -33,6 +33,11 @@ def verify_coupling() -> None:
             for k in range(overlay_bits)
         )
         require(sp.expand(coupling - gates) == 0, f'eq:rzz-pos fails at {base_bits, overlay_bits}')
-    gate_counts = [base * overlay + 2 * (base + overlay) for base, overlay in widths]
-    require(max(gate_counts) == 95, 'the maximum of n_b n_o + 2(n_b + n_o) is not 95')  # noqa: PLR2004
+    gate_counts = [
+        max(base, overlay) + min(base, overlay) ** 2 + 3 * min(base, overlay)
+        for base, overlay in widths
+    ]
+    depths = [4 * min(base, overlay) + 1 for base, overlay in widths]
+    require(max(gate_counts) == 79, 'the maximum of n_max + n_min^2 + 3 n_min is not 79')  # noqa: PLR2004
+    require(max(depths) == 29, 'the maximum of 4 n_min + 1 is not 29')  # noqa: PLR2004
     print('Proposition 2.2 (SymPy): passed')

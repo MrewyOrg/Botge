@@ -11,7 +11,6 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
 \usepackage{booktabs}
-\usepackage{needspace}
 \usepackage{xcolor}
 
 \definecolor{BotgeBg}{HTML}{0e1117}
@@ -36,10 +35,10 @@
   bookmarksopen=true,%
   pdfdisplaydoctitle=true,%
   pdfstartview=FitH,%
-  pdftitle={Dirichlet Kernels and Bit Correlations in a Bipartite Ising Sampler},%
+  pdftitle={Botge Quantum: Spectral Bell Sampling of Emote Pairs},%
   pdfauthor={The Botge Project},%
-  pdfsubject={Bipartite Ising-Rx Entanglement, Bitwise Correlations, and Rejection Sampling},%
-  pdfkeywords={Ising coupling, entanglement, mutual information, rejection sampling}%
+  pdfsubject={Spectral Bell Sampling, Dirichlet Amplitudes, and the Fejer Law},%
+  pdfkeywords={Bell state, fractional translation, Dirichlet kernel, Fejer kernel}%
 }
 \IfDarkModeTF{%
   \hypersetup{linkcolor=BotgeAccent, citecolor=BotgeAccent, urlcolor=BotgeAccent}%
@@ -73,15 +72,31 @@
 \newcommand{\Tr}{\operatorname{Tr}}
 \newcommand{\Prob}{\mathbb{P}}
 \newcommand{\Exp}{\mathbb{E}}
-\newcommand{\Corr}{\operatorname{Corr}}
+\newcommand{\sinc}{\operatorname{sinc}}
+\newcommand{\bitrev}{\operatorname{bitrev}}
 \newcommand{\ket}[1]{\lvert#1\rangle}
 \newcommand{\ketbra}[2]{\lvert#1\rangle\mkern-2mu\langle#2\rvert}
 \newcommand{\proj}[1]{\ketbra{#1}{#1}}
-
-
-\title{%
-  Dirichlet Kernels and Bit Correlations in a Bipartite Ising Sampler%
+% Loaded after \ket and \proj so quantikz does not replace those commands.
+\usepackage{quantikz}
+\usetikzlibrary{fpu,plotmarks}
+\IfDarkModeTF{%
+  \colorlet{BotgeInk}{fgcolor}%
+  \colorlet{BotgeMark}{BotgeAccent}%
+  \tikzcdset{background color=BotgeBg}%
+}{%
+  \colorlet{BotgeInk}{fgcolor}%
+  \colorlet{BotgeMark}{BotgeLightAccent}%
+  \tikzcdset{background color=white}%
 }
+\colorlet{BotgeSone}{BotgeMark}
+\colorlet{BotgeStwo}{BotgeInk}
+\colorlet{BotgeSthree}{BotgeMark!60!BotgeInk}
+\colorlet{BotgeSfour}{BotgeInk!60!BotgeMark}
+\colorlet{BotgeSfive}{BotgeMark!30!BotgeInk}
+\colorlet{BotgeSsix}{BotgeInk!30!BotgeMark}
+
+\title{Botge Quantum: Spectral Bell Sampling of Emote Pairs}
 \author{The Botge Project}
 \date{}
 
@@ -89,374 +104,415 @@
 \maketitle
 
 \begin{abstract}
-  A centered Dirichlet kernel gives the reduced density matrix of a bipartite Ising circuit of
-  arbitrary register widths, and its binary factorization gives every pairwise bit correlation
-  after a common \( \mathrm{Rx} \) readout. For any coupling strength in \( (0,\pi/2) \), the
-  registers are always entangled, never maximally, and every measured bit is uniform. At angle
-  \( -\pi/4 \), the six-level coupling schedule
-  \( u_L=(L+3)\pi/19 \) avoids most-significant-bit resonance at every pair of register widths,
-  so both indices land in their lower halves with probability greater than \( 1/4 \), and
-  rejection onto any retained rectangle needs fewer than four draws on average.
-  Lean~4 with Mathlib formalizes the analytic results, and interval arithmetic certifies a
-  minimum acceptance probability of about \( 0.260070 \) for the smallest retained rectangles across
-  all \( 414 \) admissible triples.
+  The spectral master theorem gives the Dirichlet amplitudes of a fractional translation of the
+  Bell state of \( \Z/N\Z \), prepared on the high bits of two registers. Maximal entanglement of
+  the two registers and the Fej\'er sampling law, the square of that Dirichlet kernel, are its two
+  corollaries. The level \( L\in \{1,\dots,6\} \) enters only as the shift
+  \( s_L=(L+9)/40 \). Every retained rectangle accepts with probability greater than
+  \( \tfrac12\sinc^{2}(3\pi/8) \), so the expected number of draws is less than
+  \( 2/\sinc^{2}(3\pi/8) \). The logical depth is exactly \( 4n_{\min}+1 \), at most \( 29 \).
 \end{abstract}
 
 \section{Introduction}\label{sec:introduction}
 
-We sample two indices, one from each of two sets represented by registers \( B \) and \( O \).
-If the sets retain their first \( M_b \) and \( M_o \) indices, respectively, we accept exactly
-the pairs in \( \{0,\dots,M_b-1\}\times{\{0,\dots,M_o-1\}} \). We call this the retained rectangle.
-Two binary registers and a bilinear phase define the
-circuit (\cref{sec:circuit}). Tracing out one register averages that phase into a single kernel,
-which governs the entanglement and every bit correlation (\cref{sec:entanglement}). Register
-sizing then fixes the widths, and von Neumann's rejection method restricts the joint law to the
-retained sets (\cref{sec:rejection}).
+We sample two indices, one from each of two finite catalogs represented by registers \( B \) and
+\( O \). The preparation is a spectral Bell state: the canonical maximally entangled state of the
+cyclic group \( \Z/N\Z \), read on one side through a fractional translation. The spectral master
+theorem (\cref{thm:spectral}) gives the prepared state and the Dirichlet amplitudes of that
+translation. Maximal entanglement (\cref{cor:entanglement}) and the Fej\'er sampling law
+(\cref{cor:sampling}) are its two corollaries, and neither is derived from the other. The level
+is only the size of the translation (\cref{sec:circuit,sec:spectral}). Register sizing and von
+Neumann rejection then restrict the law to the retained initial segments (\cref{sec:rejection}).
 
-Register sizing retains strictly more than half of each register, so every retained rectangle
-contains the event that both indices lie in their lower halves, which occurs exactly when both
-most significant bits are zero. We choose the coupling strengths and readout angle to push this
-probability above \( 1/4 \), guaranteeing fewer than four draws on average (\cref{thm:rejection});
-the design-choices paragraph after~\cref{cor:msb-resonance} explains the choice.
+Bell analysed the singlet, the maximally entangled state of two qubits~\cite{Bell1964}. On
+\( \Z/N\Z \) the same role is played by the Weyl-Heisenberg displacement operators, generated
+by the clock and the shift~\cite{Weyl1927}. The sampled weights are the Fej\'er kernel, the
+square of the Dirichlet kernel~\cite{Dirichlet1829,Fejer1904}. The narrow filter is the
+rotation-form quantum Fourier transform~\cite{NielsenChuang}, with the closing reversal omitted
+and absorbed by the wire relabeling of~\cref{thm:qft-dft}.
 
-\paragraph{Verification.} Lean~4~\cite{deMouraUllrich2021} with Mathlib~\cite{Mathlib2020}
-formalizes the analytic numbered statements, except for the gate tally and the preparation and
-readout layers of the depth in~\cref{prop:compile} and the passage from independent trials to
-the stopping-time series in~\cref{thm:rejection}, which are argued on paper along with the
-unnumbered remarks. Interval
-arithmetic~\cite{Moore1966} certifies~\cref{tab:domain-profile} and~\cref{prop:certificate};
-every other printed approximation rounds to its printed digits, and every printed decimal
-inequality bound holds strictly.
+The proportional shifts \( s=L/16 \) leave less variety than the schedule
+of~\cref{def:spectral-bell}. Level \( 3 \) uses \( s_3=3/10 \) in place of \( 3/16 \), and the
+top shift remains \( 3/8 \). Conditional entropies, effective partner counts, information ratios,
+and the comparison that keeps the top shift at \( 3/8 \) are the decimal rows
+of~\cref{tab:evaluated}.
 
-\clearpage
+\paragraph{Verification.}
+The numbered statements are proved in this text. In particular,~\cref{thm:qft-dft} identifies the
+rotation-form Fourier transform with Mathlib's discrete Fourier transform \( \mathtt{ZMod.dft} \)
+up to normalization, reflection, and bit reversal, and is the statement to be formalized in Lean.
+That development is not part of this text.~\Cref{thm:rejection} proves the acceptance floor in
+closed form.~\Cref{prop:compile} proves the logical depth \( 4n_{\min}+1 \). The decimal
+enclosures are~\cref{tab:evaluated}; they are not yet the interval certificate maintained beside
+the Lean development. Identifier order and the service checks are collected
+in~\cref{app:service}.
+
 \subsection{Notation}\label{sec:notation}
 
-Register \( R \in \{B,O\} \) (calling \( B \) the base register) has width \( n_R \ge 1 \),
-size \( N_R = 2^{n_R} \), qubits \( b_0,\dots,b_{n_b-1} \) or \( o_0,\dots,o_{n_o-1} \), and basis
-indices \( x = \sum_j 2^j x_j \) in \( \{0,\dots,N_R-1\} \). Write \( \bar R \) for its partner
-and \( N_{\min}, N_{\max} \) for the smaller and larger sizes. Index differences are ordinary
-integer differences. Lowercase \( b,o \) in subscripts refer to \( B,O \), respectively.
+Register \( R\in \{B,O\} \) has width \( n_R\ge 1 \), size \( N_R=2^{n_R} \), and little-endian
+basis indices \( x=\sum_j 2^j x_j \). Write \( n_{\min} \) and \( n_{\max} \) for the narrower and
+wider widths, and \( N_{\min},N_{\max} \) for the corresponding sizes. The narrow register is the
+one of width \( n_{\min} \); the other is wide. The slack is
+\( \Delta=n_{\max}-n_{\min} \). The high part of a wide index \( w \) is
+\( \lfloor w/2^{\Delta}\rfloor\in \{0,\dots,N_{\min}-1\} \), and its low part is
+\( w\bmod 2^{\Delta} \).
 
-We use the Pauli matrices \( X,Y,Z \), the Hadamard gate \( H \), and
-\( \ket{\pm} = (\ket{0} \pm \ket{1})/\sqrt{2} \). A subscript on a Pauli operator identifies its
-qubit. The readout rotation is \( \mathrm{Rx}(\alpha) = e^{-i\alpha X/2} \), and the coupling gate
-is
-\( \mathrm{Rzz}(\theta) = e^{-i\theta Z\otimes Z/2} \)~\cite{NielsenChuang}.
+We use the Hadamard gate \( H \), the controlled-NOT gate, and the diagonal gate
+\( R_1(\theta)=\operatorname{diag}(1,e^{i\theta}) \). A controlled \( R_1 \) applies that phase
+when the control qubit is \( \ket{1} \). Write \( \omega_N=\exp(2\pi i/N) \). The normalized
+sinc is \( \sinc\theta=\sin\theta/\theta \) for \( \theta\ne 0 \), and \( \sinc 0=1 \). All
+entropies are in bits, with \( 0\log 0=0 \). We use Shannon entropy \( H(\cdot) \), conditional
+entropy \( H(O\mid B) \), mutual information \( I(B;O)=H(B)+H(O)-H(B,O) \), von Neumann entropy
+\( S(\rho)=-\Tr(\rho\log_2\rho) \), and \( S_2(\rho)=-\log_2\Tr(\rho^2) \).
 
-We also write \( B,O \) for the measured indices. Bit \( j \) of \( R \) has spin
-\( s_{R,j}={(-1)}^{R_j} \), so bit zero has spin \( +1 \). Standard readout applies
-\( \mathrm{Rx}(-\pi/4) \) to each qubit and then measures in the computational basis. Write
-\( P \) for the resulting joint law at coupling strength \( u \). At level \( L \), we set
-\( u=u_L \) and write \( P_L \) for this law and \( P_{B,L},P_{O,L} \) for its marginals.
-All entropies are in bits, with \( 0\log 0 = 0 \). We use Shannon entropy \( H(\cdot) \),
-conditional entropy \( H(O \mid B)=H(B,O)-H(B) \) with pointwise value \( H(O \mid B=b) \),
-mutual information \( I(B;O) = H(B)+H(O)-H(B,O) \),
-binary entropy \( h_2(p) = -p\log_2 p-(1-p)\log_2(1-p) \),
-von Neumann entropy \( S(\rho) = -\Tr(\rho\log_2\rho) \), and
-\( S_2(\rho) = -\log_2\Tr(\rho^2) \).
-
-\clearpage
 \section{The Circuit}\label{sec:circuit}
 
-\begin{definition}[Centered Ising readout]\label{def:ising-rx}
-  A basis index \( x \) has centered position \( \tilde x=x-(N-1)/2 \) and operator
-  \begin{equation}\label{eq:centered-x}
-    \hat{\tilde x} = \sum_{x=0}^{N-1}\tilde x\,\proj{x}.
+\begin{definition}[Spectral Bell preparation]\label{def:spectral-bell}
+  For each level \( L\in \{1,\dots,6\} \) set the shift
+  \begin{equation}\label{eq:schedule}
+    s_L=\frac{L+9}{40}
+    \in \{\tfrac14,\ \tfrac{11}{40},\ \tfrac{3}{10},\ 
+          \tfrac{13}{40},\ \tfrac{7}{20},\ \tfrac38\}.
   \end{equation}
-  For each level \( L \in \{1,\dots,6\} \), choose the coupling strength
-  \( u_L=(L+3)\pi/19 \) and set the phase scale \( t=u_L/N_{\max} \).
-  The endpoints \( u_1,u_6 \) are approximately \( 0.66138793 \) and \( 1.48812284 \),
-  respectively, with \( 0<u_L<\pi/2 \). Put \( n_{\mathrm{tot}}=n_b+n_o \) and
-  \( T=\operatorname{diag}(1,e^{i\pi/4}) \). Then
-  \begin{align}
-    \hat V_L &= -2t\,\hat{\tilde x}_b\otimes\hat{\tilde x}_o, \label{eq:pos-ham} \\
-    R_X &= \mathrm{Rx}(-\pi/4) = e^{i\pi/8}HT^\dagger H, \label{eq:rx-gate} \\
-    U_L &= R_X^{\otimes n_{\mathrm{tot}}}e^{-i\hat V_L}H^{\otimes n_{\mathrm{tot}}},
-    \label{eq:ising-rx-unitary} \\
-    \ket{\psi_L} &= U_L\ket{0}^{\otimes n_{\mathrm{tot}}}. \label{eq:ising-rx-state}
-  \end{align}
+  Let \( N=N_{\min} \) and let \( F \) be the unitary Fourier matrix
+  \( F_{mx}=N^{-1/2}\omega_N^{mx} \). The fractional translation by \( s \in \mathbb{R} \) is
+  \begin{equation}\label{eq:translation}
+    U_s=F^{\dagger}{\operatorname{diag}(\omega_N^{sm})}_{m}F.
+  \end{equation}
+  Prepare \( H \) on every wide qubit, then a controlled-NOT from wide qubit \( \Delta+\ell \) onto
+  narrow qubit \( \ell \) for each \( \ell<n_{\min} \), then \( U_{s_L} \) on the narrow register.
+  The resulting state is \( \ket{\Psi_L} \). Measurement in the computational basis yields the
+  index pair. This preparation replaces the centered Ising readout.
 \end{definition}
 
-For parametric results, substitute an arbitrary \( 0<u<\pi/2 \) for \( u_L \), so
-\( t=u/N_{\max} \). Write \( \ket{\psi^{(0)}} \) and \( \rho_R^{(0)} \) for the state and reduced
-states before the readout rotation, and \( \rho_R \) for the reduced state after a local readout
-rotation. The amplitude of \( \ket{\psi^{(0)}} \) at \( (x_b,x_o) \) is
-\( e^{2it\tilde x_b\tilde x_o}/\sqrt{N_b N_o} \).
+The circuit in~\cref{fig:circuit} is the preparation for \( \Delta=1 \) and \( n_{\min}=2 \).
+The low wide qubit receives only \( H \). Each controlled-NOT runs from wide qubit
+\( \Delta+\ell \) to narrow qubit \( \ell \). On the narrow register the filter is three gates,
+\( Q \), then \( D_s \), then \( Q^{\dagger} \), and it contains no SWAP\@.
 
-\begin{proposition}[Gate decomposition]\label{prop:compile}
-  The coupling is exactly the product of the commuting \( \mathrm{Rzz} \) gates on
-  \( (b_j,o_\ell) \), with angles
-  \begin{equation}\label{eq:rzz-pos}
-    \theta_{j\ell}=-t\,2^{j+\ell}<0.
+\begin{figure}[htbp]
+  \centering
+  \begin{quantikz}[column sep=6pt, row sep=4pt, /tikz/color=BotgeInk]
+    \lstick{\( w_0 \)} & \gate{H} & \qw{} & \qw{} & \qw{} & \qw{} & \qw{} & \meter{} \\
+    \lstick{\( w_{\Delta} \)} & \gate{H} & \ctrl{2} & \qw{} & \qw{} & \qw{} & \qw{} & \meter{} \\
+    \lstick{\( w_{\Delta+1} \)} & \gate{H} & \qw{} & \ctrl{2} & \qw{} & \qw{} & \qw{} & \meter{} \\
+    \lstick{\( o_0 \)} & \qw{} & \targ{} & \qw{} & \gate[wires=2]{Q} & \gate[wires=2]{D_s} &
+      \gate[wires=2]{Q^{\dagger}} & \meter{} \\
+    \lstick{\( o_1 \)} & \qw{} & \qw{} & \targ{} & \qw{} & \qw{} & \qw{} & \meter{}
+  \end{quantikz}
+  \caption{Spectral Bell preparation for \( \Delta=1 \) and \( n_{\min}=2 \). Hadamards act on
+    the wide register. A controlled-NOT runs from wide qubit \( \Delta+\ell \) to narrow qubit
+    \( \ell \). The narrow register then applies \( Q \), the diagonal \( D_s \), and
+    \( Q^{\dagger} \), so the filter is \( U_s=Q^{\dagger}D_s Q \). There is no SWAP\@: bit
+    reversal is the wire relabeling of~\cref{thm:qft-dft}. Meters read the index
+    pair.\label{fig:circuit}}
+\end{figure}
+
+For an integer shift, \( U_s\ket{x}=\ket{x+s\bmod N} \). The six levels therefore interpolate
+between neighboring translates of the Bell state. The dial is this continuous near-neighbor
+shift.
+
+Bit reversal on \( \{0,\dots,2^n-1\} \) is
+\( \bitrev\bigl(\sum_j x_j 2^j\bigr)=\sum_j x_j 2^{n-1-j} \).
+The rotation-form gate list uses no SWAP\@. A textbook quantum Fourier transform closes with a
+SWAP network that reverses the output wires~\cite{NielsenChuang}. That network is omitted.
+The reversal is absorbed by reading those wires in bit-reversed order, which
+is~\cref{thm:qft-dft}.
+
+\begin{theorem}[Rotation-form Fourier transform]\label{thm:qft-dft}
+  Let \( N=2^n \) with \( n\ge 1 \), and let \( Q \) be the unitary computed by the following gates
+  on qubits \( 0,\dots,n-1 \). For \( i=n-1,\dots,0 \) in that order, apply \( H \) to qubit \( i \),
+  then, for \( j=0,\dots,i-1 \), the controlled phase \( R_1(\pi/2^{j+1}) \) on target qubit
+  \( i-j-1 \) with control \( i \). The list contains no SWAP gate and no closing reversal. Then
+  \begin{equation}\label{eq:qft-entries}
+    Q_{yx}=N^{-1/2}\omega_N^{x\cdot\bitrev(y)}.
   \end{equation}
-  Including preparation and readout, the gate count is \( n_b n_o+2(n_b+n_o) \). With
-  \( m=\max(n_b,n_o) \), the pairs with \( j+\ell\equiv k\pmod m \) form layer \( k \), which
-  touches every qubit at most once, so the circuit has depth \( m+2 \). No schedule does
-  better, because a qubit of \( B \) meets \( n_o \) coupling gates and one of \( O \) meets
-  \( n_b \). These counts are logical, before compilation to native gates and routing.
+  Equivalently, if \( B \) is the permutation matrix of \( \bitrev \) and \( F \) is the matrix
+  in~\cref{def:spectral-bell}, then \( Q=BF \). Relabel each output wire by
+  \( m=\bitrev(y) \). In that labeling the same gates, still with no SWAP, have matrix \( F \).
+  In Mathlib's normalization, where
+  \( (\mathtt{ZMod.dft}\,\delta_x)(m)=\omega_N^{-xm} \),
+  \begin{equation}\label{eq:qft-mathlib}
+    Q_{yx}=N^{-1/2}\bigl(\mathtt{ZMod.dft}\,\delta_x\bigr)\bigl(-\bitrev(y)\bigr).
+  \end{equation}
+\end{theorem}
+\begin{proof}
+  The character identity \( \omega_N^{-x(-m)}=\omega_N^{xm} \) gives~\eqref{eq:qft-mathlib}
+  from~\eqref{eq:qft-entries}, and \( Q=BF \) is the same formula with the output index relabeled by
+  \( \bitrev \). The relabeling changes which wire carries which logical bit. It adds no gate.
+
+  For~\eqref{eq:qft-entries}, induct on \( n \). The case \( n=1 \) is \( H \): the amplitude of
+  \( \ket{y} \) on input \( \ket{x} \) is \( 2^{-1/2}{(-1)}^{xy}=2^{-1/2}\omega_2^{xy} \), and bit
+  reversal is the identity.
+
+  On \( n \) qubits the first pass applies \( H \) to qubit \( n-1 \) and then controlled phases
+  from that qubit onto each lower qubit \( t \), of angle \( \pi/2^{n-1-t} \). An input
+  \( \ket{x} \) with low part \( x_{\mathrm{lo}}=x\bmod 2^{n-1} \) becomes
+  \[
+    2^{-1/2}\sum_{z\in \{0,1\}}
+      \omega_N^{zx}\,\ket{x_{\mathrm{lo}}}\ket{z},
+  \]
+  because the Hadamard contributes \( \omega_N^{z x_{n-1}2^{n-1}} \) and the controlled phases
+  contribute \( \omega_N^{z x_{\mathrm{lo}}} \). The remaining gates are the same product on the
+  low \( n-1 \) qubits. By induction they send \( \ket{x_{\mathrm{lo}}} \) to
+  \[
+    {(N/2)}^{-1/2}\sum_{y'}
+      \omega_{N/2}^{x_{\mathrm{lo}}\cdot\bitrev_{n-1}(y')}\ket{y'}.
+  \]
+  The scalar \( \omega_N^{zx} \) factors out of that sum. An output whose low bits are \( y' \) and
+  whose highest bit is \( z \) has index \( y=y'+z2^{n-1} \), and
+  \( \bitrev_n(y)=2\bitrev_{n-1}(y')+z \). The inductive phase together with
+  \( \omega_N^{zx} \) is \( \omega_N \) raised to
+  \( zx+2x_{\mathrm{lo}}\bitrev_{n-1}(y') \). This agrees with
+  \( x\cdot\bitrev_n(y)=z x+2x\bitrev_{n-1}(y') \) modulo \( N \), since
+  \( x-x_{\mathrm{lo}}=x_{n-1}2^{n-1} \) and \( 2\cdot 2^{n-1}=N \). The normalizing factors
+  multiply to \( N^{-1/2} \).
+\end{proof}
+
+The fractional translation is the sandwich of a diagonal between \( Q \) and \( Q^{\dagger} \),
+using the output relabeling of~\cref{thm:qft-dft} and no SWAP\@. On the narrow register, after
+\( Q \), apply \( R_1(2\pi s\,2^{j}/N) \) to qubit \( n-1-j \), the wire whose logical bit is
+\( j \), for each \( j<n \), then apply \( Q^{\dagger} \).
+
+\begin{proposition}[Gate count and depth]\label{prop:compile}
+  The preparation uses
+  \( n_{\max}+n_{\min}^{2}+3n_{\min} \)
+  logical gates: \( n_{\max} \) Hadamards, \( n_{\min} \) controlled-NOT gates, two copies of the
+  product in~\cref{thm:qft-dft}, and \( n_{\min} \) final \( R_1 \) gates. Each Hadamard,
+  controlled-NOT, controlled phase, and \( R_1 \) counts as one gate, before compilation to a
+  native set. The count is at most \( 79 \), at widths \( (9,7) \). At \( (10,6) \) it is \( 64 \).
+
+  The logical depth is exactly \( 4n_{\min}+1 \), hence at most \( 29 \), attained whenever
+  \( n_{\min}=7 \). The same gate set admits no shorter schedule.
 \end{proposition}
 \begin{proof}
-  Since \( x_j=(1-{(-1)}^{x_j})/2 \), the centered operator is
-  \begin{equation}\label{eq:pauli-x}
-    \hat{\tilde x}=-\frac12\sum_{j=0}^{n-1}2^j Z_j.
-  \end{equation}
-  Substitution gives \( \hat V_L=\frac12\sum_{j,\ell}\theta_{j\ell}Z_{b,j}Z_{o,\ell} \). In a
-  layer, fixing \( j \) allows at most one \( \ell<n_o\le m \) with \( \ell\equiv k-j\pmod m \),
-  and fixing \( \ell \) allows at most one \( j \). Each qubit of \( B \) meets \( n_o+2 \) gates
-  (preparation, couplings and readout) and each of \( O \) meets \( n_b+2 \); gates sharing a
-  qubit occupy distinct layers, giving depth at least \( m+2 \).
+  The product in~\cref{thm:qft-dft} uses \( n \) Hadamards and
+  \( \sum_{i<n}i=n(n-1)/2 \) controlled phases. Two copies, the \( n \) diagonal phases, the
+  \( n_{\max} \) preparation Hadamards, and the \( n \) controlled-NOT gates sum to
+  \( n_{\max}+n^{2}+3n \) with \( n=n_{\min} \). The quadratic \( n^{2}+3n \) increases with \( n \),
+  and \( n_{\max}=16-n \) on the qubit ceiling, so the maximum on the reachable pairs is at
+  \( (9,7) \): \( 9+49+21=79 \). The pair \( (10,6) \) gives \( 10+36+18=64 \).
+
+  Write \( n=n_{\min} \). Number the forward Fourier layers from \( 0 \). Put the Hadamard on
+  qubit \( i \) in layer \( 2(n-1-i) \), and put the controlled phase from control \( c \) onto
+  target \( t<c \) in layer \( 2(n-1-c)+(c-t) \). The Hadamard on \( c \) precedes every phase it
+  controls, and each such phase precedes the Hadamard on its target, because \( c-t\ge 1 \). The
+  last layer index is \( 2(n-1)=2n-2 \), so the block has depth \( 2n-1 \).
+
+  Gates in one layer are disjoint. Distinct Hadamards occupy distinct layers. A Hadamard on
+  qubit \( i \) shares a layer with the phase \( c\to t \) only if \( c-t=2(c-i) \), hence
+  \( t=2i-c \). That phase uses qubits \( c \) and \( 2i-c \), neither of which is \( i \). Two
+  phases \( c\to t \) and \( c'\to t' \), with \( c>c' \), share a layer only if
+  \( t'=t+c-c' \). Their qubit sets meet only for an illegal target, one at least as large as its
+  control. The block is therefore a legal schedule of depth \( 2n-1 \).
+
+  It is also a lower bound. The Hadamard on qubit \( n-1 \), the adjacent phase onto qubit
+  \( n-2 \), the Hadamard on qubit \( n-2 \), and so on down to the Hadamard on qubit \( 0 \), form
+  a chain of \( 2n-1 \) gates: each controlled phase fails to commute with the Hadamard on either
+  of its qubits, and the product order requires that chain.
+
+  Every forward gate on qubit \( q \) lies in a layer at most \( 2n-2 \). The \( n \) diagonal
+  \( R_1 \) gates commute and occupy the single layer \( 2n-1 \). The adjoint block is the
+  time reversal of the forward schedule, shifted to layers \( 2n,\dots,4n-2 \). It is legal of
+  depth \( 2n-1 \), and the \( R_1 \) on qubit \( 0 \) sits between the forward Hadamard on qubit
+  \( 0 \) and the first adjoint gate on that qubit. The narrow filter therefore has depth
+  \( 4n-1 \), and the chain through both Hadamard spines and the intervening \( R_1 \) shows that
+  nothing shorter exists.
+
+  One layer of Hadamards on the wide register, then one layer of \( n \) disjoint controlled-NOT
+  gates onto the narrow register, precede every narrow gate. Adding those two layers gives depth
+  \( 4n+1 \). Since \( n_o\le 7 \), one has \( n\le 7 \) and depth at most \( 29 \).
 \end{proof}
 
-\clearpage
-\section{Entanglement and Correlations}\label{sec:entanglement}
+\section{The Spectral Theorem}\label{sec:spectral}
 
-For \( N\ge 1 \), define the centered kernel by a finite sum.
-\begin{equation}\label{eq:kernel}
-  D_N(z)=\frac1N\sum_{x=0}^{N-1} e^{2iz(x-(N-1)/2)}
-  =\frac{\sin(Nz)}{N\sin z}\qquad (z\notin\pi\Z).
-\end{equation}
-The sum defines \( D_N \) everywhere, including \( D_N(k\pi)={(-1)}^{k(N-1)} \) for
-integer \( k \). Pairing opposite centered positions makes it real and even, and the
-triangle inequality gives \( |D_N(z)|\le 1 \). The quotient follows by summing the
-geometric progression.
+The preparation of~\cref{def:spectral-bell} is the following state, with Dirichlet amplitudes.
 
-\begin{theorem}[Reduced state and purity]\label{thm:entanglement}
-  Let \( R \) be the smaller register, \( N_R=N_{\min} \). Its reduction before readout is the
-  Toeplitz matrix
-  \begin{equation}\label{eq:toeplitz}
-    {(\rho_R^{(0)})}_{xx'}=\frac{D_{N_{\bar R}}(t(x-x'))}{N_R}.
+\begin{theorem}[Spectral master theorem]\label{thm:spectral}
+  Let \( 0<s<1 \) and let \( \ket{\Psi} \) be the state prepared by~\cref{def:spectral-bell} at
+  shift \( s \). Write \( N=N_{\min} \). Then
+  \begin{equation}\label{eq:state}
+    \ket{\Psi}
+    =N^{-1/2}\sum_{k=0}^{N-1}
+      \ket{+}^{\otimes\Delta}\ket{k}\otimes U_s\ket{k},
   \end{equation}
-  Any local readout rotation preserves its spectrum, and the reduction of \( \bar R \) has the
-  same nonzero spectrum. Its purity is
-  \begin{equation}\label{eq:purity}
-    \Tr(\rho_R^2)=\sum_{|d|<N_R}\frac{N_R-|d|}{N_R^2}\,{\bigl(D_{N_{\bar R}}(td)\bigr)}^2.
-  \end{equation}
-  With \( m=N_{\min} \), the common purity satisfies
-  \begin{equation}\label{eq:purity-bounds}
-    \frac1m+\frac{2(m-1)}{m^2}{\left(\frac{\sin u}{u}\right)}^2
-    < \Tr(\rho_R^2)
-    \le 1-\frac{2(m-1)}{m^2}\sin^2(u/2).
-  \end{equation}
-  In particular, \( 0<S_2(\rho_R)\le S(\rho_R)<\log_2 m \).
-\end{theorem}
-\begin{proof}
-  The partial trace averages the relative phase \( e^{2it(x-x')\tilde y} \) over the
-  partner index \( y \). There are \( N_R-|d| \) entries with difference \( d \).
-  The Schmidt decomposition gives the same nonzero spectrum for both reductions.
-
-  With \( M=N_{\max} \), the decrease of \( \sin z/z \) on \( (0,\pi/2) \) gives
-  \( 2\sin(u/2)\le M\sin(u/M)<u \). Thus
-  \( \sin u/u<D_M(t)\le\cos(u/2) \).
-  For the six scheduled values this yields \( 0.6696<D_M(t)<0.9460 \).
-  Keeping the terms \( d=0,\pm1 \) gives the lower bound. Bounding the remaining squared
-  kernel values by \( 1 \) gives the upper bound. Jensen's inequality gives
-  \( S_2\le S \). The strict bounds on purity exclude both the pure and uniform spectra
-  on \( m \) entries.
-\end{proof}
-
-\begin{remark*}[Schmidt rank]
-  For real \( t \), let \( d \) be the order of \( q=e^{2it} \), with \( d=\infty \) for
-  infinite order. The Schmidt rank is \( \min(N_{\min},d) \). The entropy equals
-  \( \log_2 N_{\min} \) exactly when \( d\ge N_{\min} \) and \( d \) is a finite divisor
-  of \( N_{\max} \). Indeed, row and column phases reduce the amplitude matrix to a
-  multiple of \( {(q^{xy})}_{x,y} \). A Vandermonde minor on the first distinct powers gives
-  the rank, and repeated rows give the upper bound for finite order. Maximal entanglement
-  requires full Schmidt rank \( N_{\min} \), so \( d\ge N_{\min} \), and the first off-diagonal
-  sum must vanish, so \( q\ne 1 \) and \( q^{N_{\max}}=1 \). Conversely, if \( d\ge N_{\min} \) and
-    \( q^{N_{\max}}=1 \), the same geometric sum vanishes for each nonzero row difference. In the
-  circuit range \( 0<tN_{\max}<\pi/2 \) the first
-  \( N_{\min} \) powers are distinct, and \( D_{N_{\max}}(t)>0 \).
-\end{remark*}
-
-A uniform index has independent fair bits. Since
-\( x-(2^n-1)/2=\sum_{k=0}^{n-1}2^k(x_k-1/2) \), averaging the exponential in~\eqref{eq:kernel}
-gives one factor \( \cos(2^k z) \) per bit (Morrie's identity).
-\begin{equation}\label{eq:morrie}
-  D_{2^n}(z)=\prod_{k=0}^{n-1}\cos(2^k z).
-\end{equation}
-
-\begin{corollary}[Strict entropy growth for one qubit against a register]\label{cor:two-by-two}
-  If \( N_{\min}=2 \), put \( M=N_{\max} \). Both reductions have nonzero eigenvalues
-  \( (1\pm D_M(t))/2 \), so \( S(\rho_R)=h_2((1+D_M(t))/2) \) increases strictly with
-  \( u\in(0,\pi/2) \).
-  When \( M=2 \), set \( \vartheta=u/2 \). At standard readout,
-  \begin{equation}\label{eq:two-by-two-state}
-    \ket{\psi}=e^{i\pi/4}
-    \bigl(\cos(\vartheta/2)\ket{++}+\sin(\vartheta/2)\ket{--}\bigr).
-  \end{equation}
-  Then \( D_2(t)=\cos\vartheta \), the bit correlation is \( \sin\vartheta \), and
-  \( I(B;O)=1-h_2((1+\sin\vartheta)/2) \).
-\end{corollary}
-\begin{proof}
-  The smaller Toeplitz matrix has diagonal \( 1/2 \) and off-diagonal \( D_M(t)/2 \).
-  Each cosine in~\eqref{eq:morrie} is positive and strictly decreasing with \( u \)
-  in this range. Hence \( D_M(t) \) stays in \( (0,1) \) and decreases strictly, so the binary
-  entropy increases. For \( M=2 \) the gate \( \mathrm{Rzz}(-\vartheta) \) sends
-  \( \ket{++} \) to \( \cos(\vartheta/2)\ket{++}+i\sin(\vartheta/2)\ket{--} \).
-  Since \( R_X\ket{\pm}=e^{\pm i\pi/8}\ket{\pm} \), the readout rotation multiplies \( \ket{++} \)
-  by \( e^{i\pi/4} \) and \( i\ket{--} \) by \( e^{-i\pi/4} \),
-  giving~\eqref{eq:two-by-two-state}.
-  Squaring the amplitudes gives probabilities
-  \( (1+\sin\vartheta)/4 \) for each equal pair and \( (1-\sin\vartheta)/4 \) for each
-  unequal pair, which gives the information formula.
-\end{proof}
-
-For two qubits, the correlation increases with \( L \) from about \( 0.32469947 \) to
-\( 0.67728157 \). At \( L=3 \), \( S\approx 0.32848854 \) bits and
-\( I(B;O)\approx 0.17021128 \) bits. At \( L=6 \), \( I(B;O)\approx 0.36244867 \) bits.
-
-\clearpage
-We now turn from reduced-state entanglement to correlations between measured bits.
-
-\paragraph{Symmetry.} Complementing every bit negates both centered positions and hence preserves
-their product. The global bit flip therefore commutes with the coupling. It also fixes the uniform
-superposition and commutes with every \( \mathrm{Rx} \) readout rotation. Thus the measured law is
-invariant under joint complement. Every odd spin moment vanishes, every bit is uniform,
-and the correlation of two spins equals their product mean.
-
-Write \( w_j=2^j \) for the weight of bit \( j \) and
-\( g_{j\ell}=-\theta_{j\ell}=t w_{j}w_\ell \) for the magnitude of its coupling to bit
-\( \ell \) in the other register.
-
-\begin{theorem}[Two-bit correlations]\label{thm:bitwise-corr}
-  Let both registers have positive width, let \( 0<u<\pi/2 \), and use a common readout
-  angle \( \alpha \). For bit \( j \) of \( B \) and bit \( \ell \) of \( O \),
-  \begin{equation}\label{eq:bitwise-corr}
-    \Corr_\alpha(s_{b,j},s_{o,\ell})
-    =-\frac{\sin(2\alpha)}{2}\sin g_{j\ell}
-    \left(\prod_{k\ne j}\cos g_{k\ell}+\prod_{k\ne\ell}\cos g_{jk}\right).
-  \end{equation}
-  The first product runs over the remaining bits of \( B \), the second over the remaining
-  bits of \( O \). For bits \( j<j' \) of the same register \( R \),
-  \begin{equation}\label{eq:intra-corr}
-    \Corr_\alpha(s_{R,j},s_{R,j'})
-    =\frac{\sin^2\alpha}{2}
-    \left[D_{N_{\bar R}}\bigl(t(w_{j'}-w_j)\bigr)
-         -D_{N_{\bar R}}\bigl(t(w_{j'}+w_j)\bigr)\right].
+  and the amplitudes of the fractional translation are the Dirichlet kernel. For all
+  \( x,y\in\Z/N\Z \),
+  \begin{equation}\label{eq:dirichlet}
+    \langle y\rvert U_s\ket{x}
+    =N^{-1}\sum_{m=0}^{N-1}\omega_N^{(x+s-y)m}
+    =e^{i\pi(N-1)(x-y+s)/N}
+      \frac{\sin\bigl(\pi(x-y+s)\bigr)}
+           {N\sin\bigl(\pi(x-y+s)/N\bigr)}.
   \end{equation}
 \end{theorem}
 \begin{proof}
-  Fix two qubits \( p,q \). Their moments depend only on their reduced state. Tracing out the
-  other qubits amounts to averaging over their computational basis values before readout,
-  since local readout on those qubits leaves the reduced state of \( p,q \) unchanged. Their
-  spins \( \varepsilon_r \) are
-  independent fair signs because the pre-readout amplitudes have constant modulus.
-  Write \( g_{pr} \) for the coupling magnitude between two qubits, taking it to be zero
-  within a register. Put \( g=g_{pq} \) and
-  \( h_p=\sum_{r\ne p,q}g_{pr}\varepsilon_r \), and define \( h_q \) likewise.
-  Up to an overall phase, the conditional state of the pair is
+  The wide Hadamards and the controlled-NOT gates produce
   \[
-    e^{igZ_{p}Z_q/2}\,e^{ih_{p}Z_p/2}\,e^{ih_{q}Z_q/2}\ket{++}.
+    N_{\max}^{-1/2}\sum_{\mathrm{low}}\sum_{k}
+      \ket{\mathrm{low}}\,\ket{k}\,\ket{k}.
   \]
-
-  The one-qubit state \( e^{ihZ/2}\ket{+} \) has \( Y \)-mean \( -\sin h \).
-  Since \( Z_{p}Z_q \) commutes with \( Y_{p}Y_q \), the conditional \( Y_{p}Y_q \)-mean
-  is \( \sin h_{p}\sin h_q \). For the mixed moment, fixing \( Z_p=a \) shifts the
-  angle at \( q \) to \( h_q+ga \). Thus
+  The narrow gates are the sandwich \( Q^{\dagger}DQ \). By~\cref{thm:qft-dft}, \( Q=BF \). The
+  diagonal \( D \) multiplies \( \ket{y} \) by \( \omega_N^{s\cdot\bitrev(y)} \), because qubit
+  \( n-1-j \) receives angle \( 2\pi s\,2^{j}/N \) and the set bits of \( y \) therefore contribute
+  the bit-reversed integer. Conjugation by the involution \( B \) replaces \( \bitrev(y) \) with
+  \( y \), so
   \[
-    \langle Z_{p}Y_{q}\rangle
-    =-\tfrac12\sum_{a=\pm1}a\sin(h_q+ga)=-\sin g\cos h_q.
+    Q^{\dagger}DQ
+    =F^{\dagger}\operatorname{diag}(\omega_N^{sm})F
+    =U_s.
   \]
-  Exchanging \( p,q \) gives the other mixed moment, and \( \langle Z_{p}Z_{q}\rangle=0 \).
-  The readout rotation pulls each measured \( Z \) back to \( Z\cos\alpha+Y\sin\alpha \).
+  The uniform superposition of the low bits is \( \ket{+}^{\otimes\Delta} \), and the normalizing
+  identity \( N_{\max}^{-1/2}2^{\Delta/2}=N^{-1/2} \) gives~\eqref{eq:state}.
 
-  Across registers, \( h_p,h_q \) depend on disjoint sets of fair signs. Each has a
-  symmetric law, so \( \Exp[\sin h_{p}\sin h_q]=0 \). Averaging the two mixed moments
-  gives the two products in~\eqref{eq:bitwise-corr}, since
-  \( \Exp[\exp(i\sum_k a_{k}\varepsilon_k)]=\prod_{k}\cos a_k \).
-  Their readout coefficient is \( \sin\alpha\cos\alpha=\sin(2\alpha)/2 \).
-
-  Within one register, \( g=0 \), so only the \( Y_{p}Y_q \) term survives.
-  Both fields use the same partner sum \( \sigma=\sum_k w_{k}\varepsilon_k \):
-  \( h_p=t w_j \sigma \) and \( h_q=t w_{j'}\sigma \). By~\eqref{eq:morrie},
-  \( \Exp[\cos(z\sigma)]=D_{N_{\bar R}}(z) \). Applying
-  \( 2\sin a\sin b=\cos(a-b)-\cos(a+b) \) gives~\eqref{eq:intra-corr},
-  with readout coefficient \( \sin^2\alpha \).
+  For~\eqref{eq:dirichlet}, the definition of \( U_s \) gives the geometric sum. Set
+  \( \theta=(x-y+s)/N \) and \( r=\exp(2\pi i\theta) \). Since \( 0<s<1 \) and \( x-y \) is an
+  integer, \( \theta\notin\Z \) and \( r\ne 1 \). The sum is \( (1-r^{N})/(1-r) \). The identities
+  \( 1-r^{N}=-e^{\pi i N\theta}\cdot 2i\sin(\pi N\theta) \) and
+  \( 1-r=-e^{\pi i\theta}\cdot 2i\sin(\pi\theta) \) give
+  \[
+    \sum_{m=0}^{N-1}e^{2\pi i m\theta}
+    =e^{\pi i(N-1)\theta}\frac{\sin(\pi N\theta)}{\sin(\pi\theta)}.
+  \]
+  Here \( \pi N\theta=\pi(x-y+s) \). Dividing by \( N \) gives~\eqref{eq:dirichlet}.
 \end{proof}
 
-\paragraph{Information at standard readout.}
-Let \( r \) be the correlation of any cross-register bit pair at \( \alpha=-\pi/4 \).
-Its spins are uniform, so the outcome \( (a,b)\in{\{-1,1\}}^2 \) has probability
-\( (1+abr)/4 \). Given one spin, the other agrees with it with probability \( (1+r)/2 \).
-Data processing for the two bit projections~\cite{NielsenChuang} therefore gives
-\begin{equation}\label{eq:mi-lower}
-  I(B;O)\ge 1-h_{2}\bigl((1+r)/2\bigr).
-\end{equation}
-For the least significant bits, \( \sin t>0 \) and every cosine argument
-in~\eqref{eq:bitwise-corr} is at most \( u/2 \). Hence \( r>0 \) for this pair and
-\( I(B;O)>0 \) throughout \( 0<u<\pi/2 \), even when the most significant bits are at
-resonance (\cref{cor:msb-resonance}).
-The bound also gives \( I(B;O)\ge r^2/(2\ln 2) \): its right-hand side
-in~\eqref{eq:mi-lower} has value and slope zero at \( r=0 \) and second derivative
-\( 1/((1-r^2)\ln 2)\ge 1/\ln 2 \) for \( |r|<1 \). The endpoints follow by continuity.
-
-\begin{corollary}[Most-significant-bit resonance]\label{cor:msb-resonance}
-  Let \( \eta=t(N_b/2)(N_o/2)=uN_{\min}/4 \) be the coupling magnitude between the
-  most significant bits. Their standard-readout correlation is
-  \begin{equation}\label{eq:msb-corr}
-    c=\sin^2\eta\sum_{R=B,O}\frac{1}{N_{R}\sin(2\eta/N_R)}.
+\begin{corollary}[Maximal entanglement]\label{cor:entanglement}
+  Across the cut between the wide and narrow registers, the Schmidt decomposition of
+  \( \ket{\Psi} \) is
+  \begin{equation}\label{eq:schmidt}
+    \ket{\Psi}
+    =N_{\min}^{-1/2}\sum_{k=0}^{N_{\min}-1}
+      \ket{u_k}\otimes\ket{v_k},
+    \qquad
+    \ket{u_k}=\ket{+}^{\otimes\Delta}\ket{k},
+    \qquad
+    \ket{v_k}=U_s\ket{k}.
   \end{equation}
-  Thus \( c>0 \) exactly when \( \eta\notin\pi\Z \). At common angle \( \alpha \) the
-  correlation is \( -c\sin(2\alpha) \). Off resonance it attains its maximum exactly
-  at \( \alpha\in-\pi/4+\pi\Z \); on resonance it vanishes at every angle.
-
-  For each scheduled coupling \( u_L \) and every positive pair of widths,
-  \( |\eta-q\pi|\ge\pi/19 \) for every \( q\in\Z \). In particular, \( c>0 \).
+  The Schmidt rank is \( N_{\min} \), and every Schmidt coefficient is \( N_{\min}^{-1/2} \).
+  The narrow reduction is \( \rho_{\mathrm{narrow}}=I/N_{\min} \), whose spectrum is the
+  eigenvalue \( N_{\min}^{-1} \) with multiplicity \( N_{\min} \), so
+  \( S(\rho_{\mathrm{narrow}})=n_{\min} \) bits. The same spectrum gives
+  \( S(\rho_{\mathrm{wide}})=S_2(\rho_{\mathrm{narrow}})=n_{\min} \). The wide reduction is
+  \( \proj{+}^{\otimes\Delta}\otimes I/N_{\min} \) on the low and high parts.
 \end{corollary}
 \begin{proof}
-  Omitting the top bit of \( R \) leaves exactly the cosine product
-  \( D_{N_R/2}(2\eta/N_R) \). Its numerator in~\eqref{eq:kernel} is \( \sin\eta \).
-  At standard readout the prefactor in~\eqref{eq:bitwise-corr} is \( \sin\eta/2 \),
-  giving~\eqref{eq:msb-corr}. Both denominators are positive since
-  \( 0<2\eta/N_{R}\le u/2<\pi/4 \). The common-angle formula and its maximizers
-  follow from the factor \( -\sin(2\alpha) \) in~\eqref{eq:bitwise-corr}.
-
-  For the schedule, write \( N_{\min}=2^k \). If \( k=1 \), then
-  \( \eta/\pi=(L+3)/38\in[4/38,9/38] \). If \( k\ge2 \), then
-  \( \eta/\pi=(L+3)2^{k-2}/19 \). Its numerator is coprime to \( 19 \), since
-  \( 4\le L+3\le9 \). In either case the distance to the nearest integer is at
-  least \( 1/19 \).
+  The vectors \( \ket{u_k} \) are orthonormal, and the vectors \( \ket{v_k} \) are orthonormal
+  because \( U_s \) is unitary. Thus~\eqref{eq:schmidt} is the Schmidt decomposition across that
+  cut, and it is the state~\eqref{eq:state}. The narrow reduction therefore has spectrum
+  \( \{N_{\min}^{-1}\} \) with multiplicity \( N_{\min} \), and
+  \[
+    S(\rho_{\mathrm{narrow}})
+    =-\sum_{k=0}^{N_{\min}-1}N_{\min}^{-1}\log_2(N_{\min}^{-1})
+    =\log_2 N_{\min}
+    =n_{\min}.
+  \]
+  The purity identity \( \Tr(\rho_{\mathrm{narrow}}^{2})=N_{\min}^{-1} \) gives the same value of
+  \( S_2 \). Tracing out the wide factor of~\eqref{eq:schmidt} leaves \( I/N_{\min} \). Tracing
+  out the narrow factor leaves the stated wide operator, and the same entropy calculation applies
+  to its nonzero spectrum.
 \end{proof}
 
-\paragraph{Design choices.} We choose all six coupling strengths in \( (0,\pi/2) \), where both
-denominators in~\eqref{eq:msb-corr} are positive. Positive least-significant-bit correlation then
-already gives positive mutual information, but the correlation of the most significant bits,
-which controls acceptance, vanishes exactly when \( \eta \) is a multiple of \( \pi \). We use
-consecutive numerators \( 4,\dots,9 \) to keep an appreciable correlation at the first level.
-Requiring the next step to cross \( \pi/2 \) gives \( 9/d<1/2<10/d \), forcing \( d=19 \), which
-is coprime to every numerator and every power of two and therefore excludes resonance. Among
-readouts applying the same \( \mathrm{Rx}(\alpha) \) to both registers,
-\( \alpha=-\pi/4 \) maximizes the signed correlation of the two most significant bits.
-
-\begin{remark*}[Independent readout angles]
-  Let \( A_R \) denote the contribution of register \( R \) to~\eqref{eq:msb-corr},
-  including the factor \( \sin^2\eta \). With readout angle \( \alpha_b \) on \( B \) and
-  \( \alpha_o \) on \( O \), the two mixed moments give
-  \[
-    -2\bigl(A_{b}\cos\alpha_{b}\sin\alpha_o+A_{o}\sin\alpha_{b}\cos\alpha_{o}\bigr).
-  \]
-  The maximum is \( 2\max(A_b,A_o) \), twice the operator norm of the matrix with
-  off-diagonal entries \( A_b,A_o \) and zero diagonal. Take angle \( 0 \) on a
-  register with maximal \( A_R \) and \( -\pi/2 \) on its partner. The gain over
-  the optimal common readout is \( |A_b-A_o| \).
+\begin{remark*}[Computational-basis samples]
+  Samples from a measurement of \( \ket{\Psi} \) in the computational basis cannot certify that
+  entanglement. The equality \( S(\rho_{\mathrm{narrow}})=n_{\min} \) rests
+  on~\cref{cor:entanglement}, which is a statement about the prepared state.
 \end{remark*}
 
-\begin{remark}[Uniform basis inputs]\label{rem:washout}
-  If \( U_L \) acts on a uniformly random computational basis state and the chosen input is
-  discarded, the input density matrix is \( I/(N_b N_o) \). Every unitary leaves it invariant,
-    giving uniform joint output with \( I(B;O)=0 \). Preparing \( \ket{\psi_L} \) coherently is what
-  produces the
-  positive mutual information of~\eqref{eq:mi-lower}.
-\end{remark}
+\begin{corollary}[Fej\'er sampling law]\label{cor:sampling}
+  Let \( 0<s<1 \), let \( P \) be the Born law of~\eqref{eq:state}, and write \( N=N_{\min} \).
+  Both marginals are uniform. If \( d \) denotes the narrow index minus the high part of the wide
+  index, read in \( \Z/N\Z \), then
+  \begin{equation}\label{eq:born}
+    P=\frac{q_s(d)}{N_{\max}},
+  \end{equation}
+  where \( q_s \) is the square of the Dirichlet kernel~\eqref{eq:dirichlet},
+  \begin{equation}\label{eq:fejer}
+    q_s(d)
+    =\frac{\sin^{2}\bigl(\pi(d-s)\bigr)}
+          {N^{2}\sin^{2}\bigl(\pi(d-s)/N\bigr)}
+  \end{equation}
+  when \( d-s\notin\Z \), and \( q_s(d)=1 \) when \( d-s\in N\Z \). For \( 0<s<1 \) and integer
+  \( d \) the second clause does not occur. Thus \( q_s(d)={D_N\bigl(\pi(d-s)/N\bigr)}^{2} \) with
+  \( D_N(z)=\sin(Nz)/(N\sin z) \) off \( \pi\Z \). In particular \( \sum_d q_s(d)=1 \), the law is
+  invariant under adding the same group element to the narrow index and to the high part of the
+  wide index, and
+  \begin{equation}\label{eq:information}
+    I(B;O)=n_{\min}-H(q_s).
+  \end{equation}
+  The conditional entropy \( H(O\mid B=b) \) does not depend on \( b \): it equals \( H(q_s) \) when
+  \( O \) is the narrow register, and \( H(q_s)+\Delta \) when \( O \) is wide.
+\end{corollary}
+\begin{proof}
+  By~\eqref{eq:dirichlet}, the squared modulus of \( \langle y\rvert U_s\ket{x} \) is
+  \( \sin^{2}\bigl(\pi(x-y+s)\bigr) \) over \( N^{2}\sin^{2}\bigl(\pi(x-y+s)/N\bigr) \). For
+  \( d=y-x \) the numerator equals \( \sin^{2}\bigl(\pi(d-s)\bigr) \), so the squared modulus is
+  \( q_s(d) \). Each column of \( U_s \) is a unit vector, hence \( \sum_d q_s(d)=1 \).
+  Expanding~\eqref{eq:state}, the amplitude of a pair whose narrow index and wide high part differ
+  by \( d \) is \( N_{\max}^{-1/2} \) times a complex number of modulus \( {q_s(d)}^{1/2} \). That
+  is~\eqref{eq:born}. Summing out either index leaves the uniform measure, because every residue
+  \( d \) occurs equally often and \( q_s \) sums to \( 1 \).
 
-\clearpage
+  Thus \( H(B)=n_b \) and \( H(O)=n_o \). Given either index, the matched narrow-versus-high
+  difference is distributed exactly as \( q_s \), and any slack bits of a wide register are
+  uniform and independent of that difference. The conditional entropies follow, and rearranging
+  \( I(B;O)=H(O)-H(O\mid B) \) or \( H(B)-H(B\mid O) \) gives~\eqref{eq:information} in both width
+  orderings.
+\end{proof}
+
+The two corollaries use different clauses of~\cref{thm:spectral}. What a computational-basis
+sample carries is~\eqref{eq:information}. The remark after~\cref{cor:entanglement} records
+what that sample does not certify.~\Cref{fig:kernel} plots
+\( q_{s_L}(d)=\lvert\hat{g}(d)\rvert^{2} \) at narrow width
+\( 7 \).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=12mm, y=52mm, color=BotgeInk]
+    \draw (-3.15,0) -- (8.35,0) node[right, font=\scriptsize] {offset \( d \)};
+    \draw (-3,0) -- (-3,1.08);
+    \node[font=\scriptsize, anchor=south] at (-3,1.08) {\( q_s(d) \)};
+    \foreach \tick in {-3,-2,-1,0,1,2,3,4,5,6,7,8}
+      \draw (\tick,0) -- (\tick,-0.02) node[below, font=\scriptsize] {\( \tick \)};
+    \foreach \tick/\lab in {0/0, 1/1}
+      \draw (-3,\tick) -- (-3.12,\tick) node[left, font=\scriptsize] {\( \lab \)};
+    \draw (-3,{1/2}) -- (-3.12,{1/2}) node[left, font=\scriptsize] {\( 1/2 \)};
+    \begin{scope}[%
+        thick, mark=*, mark size=1pt, domain=-3:8, samples=12,%
+        /pgf/fpu,/pgf/fpu/output format=fixed%
+      ]
+      \draw[BotgeSone] plot (\x, {sin(deg(pi*(\x-1/4)))^2/(128^2*sin(deg(pi*(\x-1/4)/128))^2)});
+      \draw[BotgeStwo, dashed] plot (\x, {sin(deg(pi*(\x-11/40)))^2/(128^2*sin(deg(pi*(\x-11/40)/128))^2)});
+      \draw[BotgeSthree, dotted] plot (\x, {sin(deg(pi*(\x-3/10)))^2/(128^2*sin(deg(pi*(\x-3/10)/128))^2)});
+      \draw[BotgeSfour, dashdotted] plot (\x, {sin(deg(pi*(\x-13/40)))^2/(128^2*sin(deg(pi*(\x-13/40)/128))^2)});
+      \draw[BotgeSfive, densely dashed] plot (\x, {sin(deg(pi*(\x-7/20)))^2/(128^2*sin(deg(pi*(\x-7/20)/128))^2)});
+      \draw[BotgeSsix, loosely dotted] plot (\x, {sin(deg(pi*(\x-3/8)))^2/(128^2*sin(deg(pi*(\x-3/8)/128))^2)});
+    \end{scope}
+    \draw[BotgeSone, thick] (4.6,0.98) -- (5.35,0.98)
+      node[right, font=\scriptsize, text=BotgeInk] {\( s_1=1/4 \)};
+    \draw[BotgeStwo, thick, dashed] (4.6,0.86) -- (5.35,0.86)
+      node[right, font=\scriptsize, text=BotgeInk] {\( s_2=11/40 \)};
+    \draw[BotgeSthree, thick, dotted] (4.6,0.74) -- (5.35,0.74)
+      node[right, font=\scriptsize, text=BotgeInk] {\( s_3=3/10 \)};
+    \draw[BotgeSfour, thick, dashdotted] (6.7,0.98) -- (7.45,0.98)
+      node[right, font=\scriptsize, text=BotgeInk] {\( s_4=13/40 \)};
+    \draw[BotgeSfive, thick, densely dashed] (6.7,0.86) -- (7.45,0.86)
+      node[right, font=\scriptsize, text=BotgeInk] {\( s_5=7/20 \)};
+    \draw[BotgeSsix, thick, loosely dotted] (6.7,0.74) -- (7.45,0.74)
+      node[right, font=\scriptsize, text=BotgeInk] {\( s_6=3/8 \)};
+  \end{tikzpicture}
+  \caption{Fej\'er kernel at narrow width \( 7 \), one curve for each shift
+    \( s_L=(L+9)/40 \).
+    The curves are the closed form~\eqref{eq:fejer} at the offsets
+    \( d=-3,\dots,8 \), computed from that formula.\label{fig:kernel}}
+\end{figure}
+
 \section{Register Sizing and Rejection Sampling}\label{sec:rejection}
 
 \subsection{Register sizing}\label{sec:budget}
 
-
 \begin{proposition}[Budget allocation]\label{prop:budget}
-  For integer set sizes \( C_b,C_o \ge 2 \), allocate the base width first and give the
+  For integer catalog sizes \( C_b,C_o\ge 2 \), allocate the base width first and give the
   second register the remaining budget, subject to its own cap.
   \begin{align}
     M_b &= \min(C_b,2^{10}), &
@@ -466,170 +522,181 @@ readouts applying the same \( \mathrm{Rx}(\alpha) \) to both registers,
     N_b &= 2^{n_b}, &
     N_o &= 2^{n_o}. \label{eq:bit-widths}
   \end{align}
-  The reachable widths are exactly \( 1 \le n_b \le 10 \), \( 1 \le n_o \le 7 \),
-  \( n_b+n_o \le 16 \). Each retained size satisfies \( N_R/2 < M_R \le N_R \).
+  The reachable widths are exactly \( 1\le n_b\le 10 \), \( 1\le n_o\le 7 \),
+  \( n_b+n_o\le 16 \). Each retained size satisfies \( N_R/2<M_R\le N_R \).
 \end{proposition}
 \begin{proof}
-  Since \( C_b\ge 2 \), we have \( M_b\ge 2 \) and \( 1\le n_b\le 10 \); hence \( 16-n_b\ge 6 \),
+  Since \( C_b\ge 2 \), one has \( M_b\ge 2 \) and \( 1\le n_b\le 10 \); hence \( 16-n_b\ge 6 \),
   so \( C_o\ge 2 \) gives \( M_o\ge 2 \) and \( 1\le n_o\le\min(7,16-n_b) \). The ceilings give
   the retained-size bounds. Conversely, take \( C_b=2^{n_b} \) and \( C_o=2^{n_o} \) for any pair
   within the width bounds.
 \end{proof}
 
 There are \( 10\cdot 7-1=69 \) reachable pairs and \( 69\cdot 6=414 \) admissible triples
-\( (n_b,n_o,L) \) with \( 1\le L\le 6 \). At fixed width \( n \), the smallest
-retained size is \( M^{\min}(n)=2^{n-1}+1 \). With the gate count of~\cref{prop:compile}, the
-reachable width pairs need at most \( 95 \) gates: the count increases in \( n_b \) for fixed
-\( n_o \),
-so it is at most \( 92 \) at \( (10,6) \) when \( n_o\le 6 \) and reaches \( 95 \) at \( (9,7) \).
-The depth \( \max(n_b,n_o)+2 \) is at most \( 12 \), reached at \( n_b=10 \).
+\( (n_b,n_o,L) \). At fixed width \( n \), the smallest retained size is
+\( M^{\min}(n)=2^{n-1}+1 \).
 
 \subsection{Rejection}\label{sec:rejection-sampling}
 
-Use independent standard-readout draws \( X_1,X_2,\dots \) with law \( P \) at coupling
-\( 0<u<\pi/2 \). By~\cref{prop:budget}, every retained rectangle contains the lower-half
-rectangle \( Q=\{(b,o):b<N_b/2,\ o<N_o/2\} \); let \( A \) be a retained rectangle. Let
-\( p_A=P(A) \) and let \( \tau \) be the first accepted trial, or \( \infty \) if there is
-none~\cite{vonNeumann1951}.
+Let \( Q \) be the event that both indices lie in their lower halves, equivalently that both most
+significant bits are zero. For a retained rectangle \( A \),~\cref{prop:budget} gives
+\( Q\subset A \). Let \( p_A=P(A) \) and let \( \tau \) be the first accepted draw in an independent
+sequence of preparations, or \( \infty \) if there is none~\cite{vonNeumann1951}.
 
 \begin{theorem}[Acceptance and first accepted draw]\label{thm:rejection}
-  For every positive pair of widths at standard readout,
-  \( p_A\ge P(Q)=(1+c)/4 \). For the scheduled coupling,
+  At every admissible triple,
   \begin{equation}\label{eq:analytic-floor}
-    p_A\ge P_L(Q)=\frac{1+c}{4}
-    \ge\frac14+\frac{\sin^2(\pi/19)}{u_L N_{\min}}>\frac14.
+    p_A\ge P(Q)>\tfrac12\sinc^{2}(\pi s_L)
+    \ge\tfrac12\sinc^{2}(3\pi/8).
   \end{equation}
-  For a retained rectangle of sizes \( N_R/2<M_R\le N_R \), \( p_A \) is nondecreasing
-  in each size, is at least \( 1/2 \) if either register is retained in full, and equals
-  \( 1 \) if both are.
-  For every integer \( K\ge 0 \),
-  \( \Prob(\tau>K)={(1-p_A)}^K \), with the empty product equal to \( 1 \). For \( x\in A \),
+  Hence \( \Exp[\tau]=1/p_A<2/\sinc^{2}(3\pi/8) \). For a retained rectangle,
+  \( p_A \) is nondecreasing in each retained size, is at least \( 1/2 \) if either register is
+  retained in full, and equals \( 1 \) if both are. For every integer \( K\ge 0 \),
+  \( \Prob(\tau>K)={(1-p_A)}^{K} \), with the empty product equal to \( 1 \). For \( x \in A \),
   \begin{equation}\label{eq:finite-law}
-    \Prob(\tau\le K,\ X_\tau=x)
-    =\bigl[1-{(1-p_A)}^K\bigr]\frac{P(x)}{p_A}.
+    \Prob(\tau\le K,\ X_{\tau}=x)
+    =\bigl[1-{(1-p_A)}^{K}\bigr]\frac{P(x)}{p_A}.
   \end{equation}
-  In particular \( \tau<\infty \) almost surely and \( \Exp[\tau]=1/p_A \), which is less
-  than \( 4 \) under the schedule. The accepted law is
-  \begin{equation}\label{eq:cond-law}
-    \Prob(X_\tau=x)=P(x)/p_A\qquad (x\in A).
-  \end{equation}
+  In particular \( \tau<\infty \) almost surely, and the accepted law is
+  \( P(x)/p_A \) on \( A \).
 \end{theorem}
 \begin{proof}
-  Let \( s_b,s_o \) be the spins of the two most significant bits. A register index lies
-  in its lower half exactly when this spin is \( +1 \), so the indicator of \( Q \) is
-  \( (1+s_b)(1+s_o)/4 \). Each spin has mean zero, and their product has mean \( c \)
-    by~\cref{cor:msb-resonance}. Taking expectations gives \( P(Q)=(1+c)/4 \).
-  By~\cref{cor:msb-resonance}, \( \sin^2\eta\ge\sin^2(\pi/19) \)
-  for the schedule, and in~\eqref{eq:msb-corr} each \( N_R\sin(2\eta/N_R)\le 2\eta \), giving
-  \( c\ge \sin^2(\pi/19)/\eta \).
-  Monotonicity follows by inclusion. With one full register the other lower half
-  already has probability \( 1/2 \).
+  Let \( N=N_{\min} \). By~\cref{cor:sampling}, \( P(Q) \) is the sum of \( q_s(d)/N \) over the
+  pairs of lower-half matched indices with difference \( d \). There are \( N/2 \) diagonal pairs,
+  contributing \( q_s(0)/2 \), and every other summand is nonnegative, so
+  \( P(Q)\ge q_s(0)/2 \). For \( 0<s<1 \),
+  \[
+    q_s(0)
+    =\frac{\sin^{2}(\pi s)}{N^{2}\sin^{2}(\pi s/N)}.
+  \]
+  The inequality \( \sin y<y \) at \( y=\pi s/N\in(0,\pi/2) \) gives
+  \( N\sin(\pi s/N)<\pi s \), hence \( q_s(0)>\sinc^{2}(\pi s) \). The function
+  \( \sin\theta/\theta \) decreases on \( (0,\pi) \), and \( \pi s_L\le 3\pi/8<\pi \), so
+  \( \sinc(\pi s_L)\ge\sinc(3\pi/8) \). Therefore
+  \( P(Q)>q_s(0)/2>\tfrac12\sinc^{2}(\pi s_L) \). Inclusion \( Q\subset A \) gives the bound on
+  \( p_A \). Taking reciprocals in~\eqref{eq:analytic-floor} gives
+  \( \Exp[\tau]<2/\sinc^{2}(3\pi/8) \).
 
-  Independence gives the tail and makes the probability of first accepting \( x \)
-  on trial \( k \) equal to \( {(1-p_A)}^{k-1}P(x) \). Summing through \( K \)
-  gives~\eqref{eq:finite-law}. The geometric limit and the sum of the tails give
-  the accepted law and the mean.
+  Monotonicity is inclusion. With one register retained in full, uniformity of its partner's
+  marginal makes the lower half of the other register an event of probability \( 1/2 \).
+  Independence gives the tail. The probability of first accepting \( x \) on trial \( k \) is
+  \( {(1-p_A)}^{k-1}P(x) \). Summing through \( K \) gives~\eqref{eq:finite-law}. The geometric
+  limit and the sum of the tails give the accepted law and the mean.
 \end{proof}
 
-Under the schedule, \( \Prob(\tau>256)<{(3/4)}^{256}\approx 1.03677240\times 10^{-32} \). The
-margin above \( 1/4 \) in~\eqref{eq:analytic-floor} genuinely decays with width: at equal sizes
-\( N \), \( c=2\sin^2(uN/4)/(N\sin(u/2)) \), so no fixed margin holds for \( Q \) over unbounded
-widths. On the reachable widths the certified minimum of \( P_L(Q) \) is about \( 0.250436 \), and
-the smallest retained rectangles, which add a row and a column beyond the lower halves, accept
-with probability at least about \( 0.260070 \) (\cref{prop:certificate}).
+The closed form is not sharp. The least acceptance and the least quadrant mass on the admissible
+triples are the corresponding rows of~\cref{tab:evaluated}.
 
-\medskip
-\noindent
-In~\cref{tab:domain-profile}, \( p_A^{\min} \) refers to the smallest retained rectangle.
-The entropy column takes the smaller of \( H(B)/n_b \) and \( H(O)/n_o \). The max/min ratio
-takes the larger of the two ratios of largest to smallest marginal probability.
-
-\begin{table}[htbp]
-  \centering
-  \small
-  \caption{Representative admissible triples, certified to the last printed
-    digit.\label{tab:domain-profile}}
-  \begin{tabular}{@{}lrrrrrr@{}}
-    \toprule
-    \( (n_b, n_o, L) \) & \( S_2(\rho_B) \) [bits] & \( p_A^{\min} \) & \( \min H/n \) &
-      Max/min ratio & \( I(B; O) \) [bits] & \( \min P_L \) \\
-    \midrule
-    \( (1, 1, 3) \) & \( 0.1734 \) & \( 1.0000 \) & \( 1.0000 \) & \( 1.00 \) &
-      \( 0.1702 \) & \( 1.31 \times 10^{-1} \) \\
-    \( (3, 2, 3) \) & \( 0.8030 \) & \( 0.5556 \) & \( 0.9859 \) & \( 1.79 \) &
-      \( 0.6388 \) & \( 1.70 \times 10^{-3} \) \\
-    \( (5, 4, 3) \) & \( 2.4838 \) & \( 0.3885 \) & \( 0.9893 \) & \( 2.32 \) &
-      \( 0.6737 \) & \( 4.68 \times 10^{-6} \) \\
-    \( (8, 6, 3) \) & \( 4.3829 \) & \( 0.2728 \) & \( 0.9922 \) & \( 2.85 \) &
-      \( 0.8780 \) & \( 4.02 \times 10^{-9} \) \\
-    \( (9, 7, 3) \) & \( 5.3623 \) & \( 0.2619 \) & \( 0.9933 \) & \( 2.86 \) &
-      \( 0.9630 \) & \( 8.49 \times 10^{-11} \) \\
-    \( (10, 6, 3) \) & \( 4.3830 \) & \( 0.2687 \) & \( 0.9922 \) & \( 3.06 \) &
-      \( 0.8785 \) & \( 1.16 \times 10^{-10} \) \\
-    \( (9, 7, 5) \) & \( 5.7714 \) & \( 0.2657 \) & \( 0.9924 \) & \( 3.07 \) &
-      \( 1.0742 \) & \( 8.67 \times 10^{-10} \) \\
-    \( (9, 7, 6) \) & \( 5.9392 \) & \( 0.2601 \) & \( 0.9919 \) & \( 3.23 \) &
-      \( 1.5916 \) & \( 2.79 \times 10^{-10} \) \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\Needspace{24\baselineskip}
-\begin{proposition}[Certified bounds on all admissible triples]\label{prop:certificate}
-  Evaluating~\eqref{eq:ising-rx-unitary} in rigorous interval arithmetic on all \( 414 \)
-  admissible triples \( (n_b, n_o, L) \) gives the following bounds, where \( p_A \) is the
-  acceptance probability on the smallest retained rectangle
-  \( (M^{\min}(n_b), M^{\min}(n_o)) \), which is \( (257, 65) \) at \( (9, 7, 6) \). The last
-  column gives the unique extremizer, or the evaluation point for the \( I(B; O) \) and median
-  rows. The median weights each base index equally and averages the two middle values.
-  \begin{center}
-    \small\upshape
-    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
-      \toprule
-      Quantity & Value or bound & At \\
-      \midrule
-      \( \min p_A \) & \( \approx 0.260070 \) & \( (9, 7, 6) \) \\
-      \( \min \Prob(B < N_b / 2, O < N_o / 2) \) & \( \approx 0.250436 \) & \( (10, 6, 3) \) \\
-      \( \max \Exp[\tau] = \max 1 / p_A \) & \( \le 3.846 \) & \( (9, 7, 6) \) \\
-      \( \max \Prob(\tau > 256) \) &
-        \( = {(1 - \min p_A)}^{256} \approx 3.26 \times 10^{-34} \) & \( (9, 7, 6) \) \\
-      \midrule
-      \( \min \sum_{b < M^{\min}(n_b)} P_{B,L}(b) \) & \( \ge 0.500732 \) & \( (10, 2, 4) \) \\
-      \( \min \sum_{o < M^{\min}(n_o)} P_{O,L}(o) \) & \( \ge 0.505845 \) & \( (2, 7, 4) \) \\
-      \( \min \min(H(B) / n_b, H(O) / n_o) \) & \( \ge 0.9787 \) & \( (2, 2, 5) \) \\
-      \quad on \( 16 \)-qubit triples & \( \ge 0.9895 \) & \( (10, 6, 1) \) \\
-      \( \max \) marginal max/min ratio & \( \le 3.645 \) & \( (10, 4, 6) \) \\
-      \midrule
-      \( \min I(B; O) \) & \( \ge 0.07744 \) bits & \( (1, 1, 1) \) \\
-      \( I(B; O) \) & \( \approx 0.9630 \) and \( 1.5916 \) bits &
-        \( (9, 7, 3) \) and \( (9, 7, 6) \) \\
-      \( \min \min(H(O \mid B) / n_o, H(B \mid O) / n_b) \) &
-        \( \ge 0.5807 \) & \( (10, 1, 6) \) \\
-      median of \( 2^{H(O \mid B = b)} \) over \( b \) &
-        \( \approx 67.9 \) of \( 128 \) & \( (9, 7, 3) \) \\
-      \midrule
-      \( \min_{x_b, x_o} P_L(x_b, x_o) \) & \( \ge 7.928 \times 10^{-12} \) & \( (10, 5, 1) \) \\
-      \bottomrule
-    \end{tabular*}
-  \end{center}
+\begin{proposition}[Evaluated bounds on all admissible triples]\label{prop:certificate}
+  Evaluating~\eqref{eq:born} on all \( 414 \) admissible triples gives~\cref{tab:evaluated}.
+  Information depends on a triple only through \( (n_{\min},L) \). The conditional entropy
+  \( H(O\mid B=b) \) is independent of \( b \). An information extremum holds for every triple
+  with the stated narrow width and level. In the extremum block, \( p_A \) is acceptance on the
+  smallest retained rectangle, and \( p_A^{\min} \) in the profile block is the same quantity.
 \end{proposition}
 \begin{proof}
-  The interval-arithmetic computation encloses each metric using outward rounding and
-  remainder-bounded elementary functions. Endpoint comparisons verify the bounds, displayed
-  precision, and reported extremizers. The tail row follows from~\cref{thm:rejection} because the
-  tail probability decreases with \( p_A \).
+  The identities of~\cref{cor:sampling} reduce every information entry to the entropy of one of
+  \( 42 \) kernels \( q_{s_L} \) on a cyclic group of order \( 2^{1},\dots,2^{7} \). Each kernel
+  value and each entropy was enclosed in \( 20 \)-decimal interval arithmetic. The profile block
+  displays each such enclosure at four decimals, and each longer information entry is the unique
+  rounding of its enclosure. The comparison at shift \( 3/16 \) is the same computation with
+  \( s=3/16 \) in place of \( s_3=3/10 \). The partner counts are \( 2^{H(O\mid B)} \), printed to
+  the digits already obtained. The floor and mean rows are the interval comparisons named in the
+  table. The probe and design-ratio rows record the comparison that keeps the top shift at
+  \( 3/8 \), at narrow width \( 2 \).
+
+  Acceptance, quadrant mass, and the least point mass were evaluated in double precision on all
+  \( 414 \) triples. Every profile row, and every candidate within \( 10^{-4} \) of a reported
+  extreme, was then re-enclosed in \( 20 \)-decimal interval arithmetic. The gap from each
+  reported minimizer to the next triple exceeds \( 10^{-4} \), which is larger than the width of
+  those enclosures. The tail row is \( {(1-\min p_A)}^{256} \). Uniform marginals are part
+  of~\cref{cor:sampling}, so the max/min ratio is exactly \( 1 \). The six bits of slack in
+  \( H(O\mid B) \) at the maximizing triple are the unentangled low qubits
+  of~\cref{cor:entanglement}; the matched high part contributes only \( H(q_{s_6}) \).
 \end{proof}
 
-\clearpage
+\begin{table}[p]
+  \centering
+  \footnotesize
+  \caption{Decimal evaluations of the closed forms. Each profile row lists
+    \( I(B;O) \), \( I/n_{\min} \), \( H(O\mid B) \), \( p_A^{\min} \), and \( \min P \),
+    in that order, rounding each \( 20 \)-decimal enclosure to four digits. The remaining
+    rows are the extrema, the acceptance-floor enclosure, the partner counts, and the
+    schedule comparison.\label{tab:evaluated}}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+    \toprule
+    Quantity & Value & At \\
+    \midrule
+    profile & \( 0.2660 \), \( 0.2660 \), \( 0.7340 \), \( 1 \),
+      \( 1.031\times 10^{-1} \) & \( (1, 1, 3) \) \\
+    profile & \( 0.8494 \), \( 0.4247 \), \( 1.1506 \), \( 0.6877 \),
+      \( 1.082\times 10^{-2} \) & \( (2, 2, 3) \) \\
+    profile & \( 2.5130 \), \( 0.6282 \), \( 1.4870 \), \( 0.5076 \),
+      \( 8.017\times 10^{-5} \) & \( (5, 4, 3) \) \\
+    profile & \( 0.5842 \), \( 0.2921 \), \( 1.4158 \), \( 0.4690 \),
+      \( 5.689\times 10^{-5} \) & \( (10, 2, 6) \) \\
+    profile & \( 5.4109 \), \( 0.7730 \), \( 1.5891 \), \( 0.4972 \),
+      \( 7.803\times 10^{-8} \) & \( (9, 7, 3) \) \\
+    profile & \( 4.4256 \), \( 0.7376 \), \( 1.5744 \), \( 0.4934 \),
+      \( 1.561\times 10^{-7} \) & \( (10, 6, 3) \) \\
+    profile & \( 5.0190 \), \( 0.7170 \), \( 1.9810 \), \( 0.4957 \),
+      \( 1.018\times 10^{-7} \) & \( (9, 7, 6) \) \\
+    \midrule
+    \( \min p_A \) & \( \approx 0.469031 \) & \( (10, 2, 6) \) \\
+    \( \min P(Q) \) & \( \approx 0.345671 \) & narrow width \( 1 \), level \( 6 \) \\
+    \( \max \Exp[\tau]=1/p_A \) & \( \approx 2.132055 \) & \( (10, 2, 6) \) \\
+    \( \max \Prob(\tau>256) \) & \( \approx 4.147\times 10^{-71} \) & \( (10, 2, 6) \) \\
+    \( \min I(B;O) \) & \( \approx 0.108381 \) bits & narrow width \( 1 \), level \( 6 \) \\
+    \( \min I(B;O)/n_{\min} \) for \( n_{\min}\ge 2 \) &
+      \( \approx 0.292098 \) & narrow width \( 2 \), level \( 6 \) \\
+    \( I(B;O) \) & \( \approx 5.410863 \) & \( (9, 7, 3) \) \\
+    \( I(B;O) \) & \( \approx 5.018984 \) & \( (9, 7, 6) \) \\
+    \( H(O\mid B) \) & \( \approx 1.589137 \) &
+      \( (9, 7, 3) \), about \( 3.00869 \) partners \\
+    \( H(O\mid B) \) at shift \( 3/16 \) & \( \approx 0.847121 \) &
+      about \( 1.79891 \) partners \\
+    \( \min H(q_{s_L}) \) & \( \approx 0.600876 \) & \( (n_{\min},L)=(1, 1) \) \\
+    \( \max H(q_{s_L}) \) & \( \approx 1.981016 \) & \( (n_{\min},L)=(7, 6) \) \\
+    \( \max H(O\mid B) \) & \( \approx 6.891619 \) & \( (1, 7, 6) \) \\
+    marginal max/min ratio & \( =1 \) & every triple \\
+    \( \min P \) & \( \approx 5.960689\times 10^{-8} \) & \( (9, 7, 1) \) \\
+    \( \tfrac12\sinc^{2}(3\pi/8) \) & \( >0.307495 \) & floor enclosure \\
+    \( \Exp[\tau] \) & \( <3.2521 \) & since \( 1/0.307495<3.2521 \) \\
+    \( I(B;O)/n_{\min} \) & \( 0.285 \) & shift \( 0.38 \), narrow width \( 2 \) \\
+    design ratio & \( 0.29 \) & threshold of that comparison \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
 \section{Conclusion}\label{sec:conclusion}
 
-The centered kernel determines both the Schmidt spectrum through the reduced matrix and the
-bit correlations through its binary factors. At standard readout the least significant bits give
-positive mutual information throughout
-\( 0<u<\pi/2 \). For the six scheduled couplings, the most significant bits stay at least
-\( \pi/19 \) from resonance, so rejection takes fewer than four draws on average at every
-positive width pair. On the reachable widths, the certified minimum acceptance probability
-for a retained rectangle is about \( 0.260070 \).
+A fractional translation of a Bell state has the Dirichlet amplitudes of the spectral master
+theorem. Maximal entanglement and the Fej\'er sampling law are its two corollaries. The mutual
+information is the narrow width minus the entropy of one kernel. The schedule
+\( s_L=(L+9)/40 \) keeps the top shift at \( 3/8 \) and raises the default level from \( 3/16 \)
+to \( 3/10 \). The proved acceptance floor is \( \tfrac12\sinc^{2}(3\pi/8) \). The rotation-form
+Fourier transform is Mathlib's discrete Fourier transform up to the normalization and bit reversal
+of~\cref{thm:qft-dft}. The logical depth is \( 4n_{\min}+1\le 29 \).
+
+\appendix
+\section{Service conventions}\label{app:service}
+
+\begin{definition}[Identifier order]\label{def:order}
+  Before the truncation of~\cref{prop:budget}, replace each catalog by the increasing order of a
+  fixed \( 64 \)-bit hash of its identifiers, with ties broken by the identifiers themselves. The
+  hash is not the collation of the display names. The retained initial segment is therefore not
+  the lexicographic prefix of those names. Ranks after this permutation are the basis indices
+  of~\cref{def:spectral-bell}.
+\end{definition}
+
+\begin{remark}[Service checks]\label{rem:operations}
+  Two checks sit outside the sampling law. The comparison of a bearer secret has to run on bytes,
+  so a non-ASCII authorization value is a failed authentication check. The admission lock has to
+  be released when the caller reaches its deadline, including when that deadline falls during a
+  batch of rejected draws. The batch cap and the deadline have to be chosen from a timing
+  measurement of this preparation. No such measurement is reported in this text, and a figure of
+  about twelve milliseconds is not a property proved or measured here.
+\end{remark}
 
 \begin{thebibliography}{9}
 
@@ -642,12 +709,29 @@ for a retained rectangle is about \( 0.260070 \).
   The mathlib Community,
   The Lean mathematical library, \emph{CPP~2020}, ACM (2020), 367--381.
 
-  \bibitem{Moore1966}
-  R.~E.~Moore, \emph{Interval Analysis}, Prentice-Hall, 1966.
+  \bibitem{Bell1964}
+  J.~S.~Bell,
+  On the Einstein Podolsky Rosen paradox, \emph{Physics Physique Fizika} \textbf{1}
+  (1964), 195--200.
+
+  \bibitem{Dirichlet1829}
+  G.~Lejeune Dirichlet,
+  Sur la convergence des s\'eries trigonom\'etriques qui servent \`a repr\'esenter une
+  fonction arbitraire entre des limites donn\'ees, \emph{J.\ Reine Angew.\ Math.} \textbf{4}
+  (1829), 157--169.
+
+  \bibitem{Fejer1904}
+  L.~Fej\'er,
+  Untersuchungen \"uber Fouriersche Reihen, \emph{Math.\ Ann.} \textbf{58} (1904), 51--69.
 
   \bibitem{NielsenChuang}
   M.~A.~Nielsen and I.~L.~Chuang,
-  \emph{Quantum Computation and Quantum Information}, Cambridge University Press, 2010.
+  \emph{Quantum Computation and Quantum Information}, 10th anniversary edition,
+  Cambridge University Press, 2010.
+
+  \bibitem{Weyl1927}
+  H.~Weyl,
+  Quantenmechanik und Gruppentheorie, \emph{Z.\ Phys.} \textbf{46} (1927), 1--46.
 
   \bibitem{vonNeumann1951}
   J.~von Neumann,
