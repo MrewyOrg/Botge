@@ -39,6 +39,7 @@ function jsonResponse(name: string): Response {
 /** Records what a connector sends and lets the test play the server's bytes. */
 class FakeSocket extends EventTarget {
   public static readonly OPEN = 1 as const;
+  public static readonly CLOSED = 3 as const;
   public static readonly created: FakeSocket[] = [];
   public readonly sent: string[] = [];
   public readonly url: string;
@@ -55,7 +56,7 @@ class FakeSocket extends EventTarget {
   }
 
   public close(): void {
-    this.readyState = 3;
+    this.readyState = FakeSocket.CLOSED;
     this.dispatchEvent(new Event('close'));
   }
 
@@ -197,9 +198,9 @@ test('decodes game messages from the fixture bytes', async () => {
   connection.close();
 });
 
-test('decodes catalog watch tickets and ignores an error message body', async () => {
+test('decodes catalog watch tickets and ends the connection on an error message', async () => {
   const onChange = vi.fn<() => void>();
-  watchCatalog({
+  const watch = watchCatalog({
     watch: async () => await Promise.resolve(fixture('watch-ticket')),
     onChange,
     socketUrl: 'wss://botge.test/catalog/ws'
@@ -216,7 +217,8 @@ test('decodes catalog watch tickets and ignores an error message body', async ()
   expect(onChange).toHaveBeenCalledOnce();
   room.receive(text('watch-error'));
   expect(onChange).toHaveBeenCalledOnce();
-  expect(room.readyState).toBe(FakeSocket.OPEN);
+  expect(room.readyState).toBe(FakeSocket.CLOSED);
+  watch.stop();
 });
 
 test('decodes the Activity access token', async () => {
