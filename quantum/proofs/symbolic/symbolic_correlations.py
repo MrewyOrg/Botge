@@ -14,4 +14,4 @@ def verify_correlations() -> None:
             weights.append(weight)
         total = sp.simplify(sum(weights) - 1)
         require(is_zero(total), f'kernel is not a distribution at N={width}')
-    print('Theorem 3.3 (SymPy, Z3): passed')
+    print('Corollary cor:sampling (SymPy): passed')
