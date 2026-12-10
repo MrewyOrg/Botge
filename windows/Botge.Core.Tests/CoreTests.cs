@@ -161,6 +161,73 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public async Task RenewalTheStoreRefusesIsStillUsed()
+    {
+        var handler = new ScriptedHandler();
+        handler.Enqueue(200, """{"access_token":"a","expires_in":3600,"token_type":"Bearer","scope":"identify","refresh_token":"r"}""");
+        handler.Enqueue(200, """{"access_token":"b","expires_in":3600,"token_type":"Bearer","scope":"identify","refresh_token":"r2"}""");
+        var store = new FlakyStore();
+        var oauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
+        using var session = new AuthSession(oauth, new HttpClient(handler), store, new FixedClock(DateTimeOffset.UnixEpoch));
+        await session.SignInAsync("code", Pkce.FromVerifier("verifier"));
+        store.FailsWrites = true;
+        _ = await Assert.ThrowsAsync<IOException>(() => session.RenewAsync());
+
+        // Discord may have spent r, so the renewed pair is used without another refresh.
+        Assert.True(session.IsSignedIn);
+        Assert.Equal("b", await session.AccessTokenAsync());
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task SignOutTheStoreRefusesKeepsTheUserSignedIn()
+    {
+        var handler = new ScriptedHandler();
+        handler.Enqueue(200, """{"access_token":"a","expires_in":3600,"token_type":"Bearer","scope":"identify","refresh_token":"r"}""");
+        handler.Enqueue(204, "");
+        var store = new FlakyStore();
+        var oauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
+        var clock = new FixedClock(DateTimeOffset.UnixEpoch);
+        using var session = new AuthSession(oauth, new HttpClient(handler), store, clock);
+        await session.SignInAsync("code", Pkce.FromVerifier("verifier"));
+        store.FailsDeletes = true;
+        _ = await Assert.ThrowsAsync<IOException>(() => session.SignOutAsync());
+
+        // Nothing was forgotten or revoked, so this run and the next agree.
+        Assert.True(session.IsSignedIn);
+        _ = Assert.Single(handler.Requests);
+        using (var relaunched = new AuthSession(oauth, new HttpClient(new ScriptedHandler()), store, clock))
+        {
+            Assert.True(relaunched.IsSignedIn);
+        }
+
+        store.FailsDeletes = false;
+        await session.SignOutAsync();
+        Assert.False(session.IsSignedIn);
+        Assert.Null(store.Read(AuthSession.TokenKey));
+    }
+
+    [Fact]
+    public async Task RejectedRefreshSignsOutEvenWhenTheStoreRefusesTheDelete()
+    {
+        var handler = new ScriptedHandler();
+        handler.Enqueue(400, "{}");
+        var store = new FlakyStore();
+        store.Write(AuthSession.TokenKey, Encoding.UTF8.GetBytes(
+            """{"AccessToken":"a","RefreshToken":"r","ExpiresAt":"2020-01-01T00:00:00Z","Scope":"identify"}"""));
+        store.FailsDeletes = true;
+        var oauth = new DiscordOAuth("12345678901234567", new Uri("http://127.0.0.1:4317/callback"));
+        using var session = new AuthSession(oauth, new HttpClient(handler), store, new FixedClock(DateTimeOffset.UnixEpoch));
+        _ = await Assert.ThrowsAsync<SignedOutException>(() => session.RenewAsync());
+        Assert.False(session.IsSignedIn);
+
+        // Unreadable tokens are skipped even when they cannot be deleted.
+        store.Write(AuthSession.TokenKey, "{"u8.ToArray());
+        using var unreadable = new AuthSession(oauth, new HttpClient(handler), store);
+        Assert.False(unreadable.IsSignedIn);
+    }
+
+    [Fact]
     public void DiscardsUnreadableTokens()
     {
         var store = new MemorySecretStore();
@@ -502,6 +569,39 @@ internal sealed class ApiClientScope(
         session.Dispose();
         sessionHttp.Dispose();
         apiHttp.Dispose();
+    }
+}
+
+/// <summary>Keeps secrets in memory; refuses writes or deletes while told to, like a locked file.</summary>
+internal sealed class FlakyStore : ISecretStore
+{
+    private readonly MemorySecretStore _memory = new();
+
+    public bool FailsWrites { get; set; }
+
+    public bool FailsDeletes { get; set; }
+
+    public byte[]? Read(string key) => _memory.Read(key);
+
+    public void Write(string key, byte[] value)
+    {
+        if (FailsWrites)
+        {
+            throw new IOException("The store is full.");
+        }
+
+        // The session clears its buffer after writing, so keep a copy.
+        _memory.Write(key, [.. value]);
+    }
+
+    public void Delete(string key)
+    {
+        if (FailsDeletes)
+        {
+            throw new IOException("The store is locked.");
+        }
+
+        _memory.Delete(key);
     }
 }
 

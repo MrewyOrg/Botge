@@ -611,6 +611,8 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private async Task SignOutAsync()
     {
+        // A failed delete throws before anything is torn down, so the user stays signed in.
+        await _runtime.Session.SignOutAsync();
         _emotes?.Dispose();
         _guess?.Dispose();
         GuessNotifier.Shutdown();
@@ -620,8 +622,6 @@ public sealed partial class MainWindow : Window, IDisposable
         _history = null;
         _settings = null;
         SectionFrame.Content = null;
-
-        await _runtime.Session.SignOutAsync();
         ClearCache();
         _shell.Clear();
         SyncGuildPicker();

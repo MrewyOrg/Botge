@@ -1,10 +1,12 @@
 package io.github.mrewyorg.botge.core.auth
 
-/** Keeps secrets in memory and refuses writes while [failsWrites] is set. */
+/** Keeps secrets in memory; [failsWrites] and [failsDeletes] make those calls throw. */
 class FlakyStore : SecretStore {
     private val memory = MemorySecretStore()
 
     var failsWrites = false
+
+    var failsDeletes = false
 
     override fun read(key: String): ByteArray? = memory.read(key)
 
@@ -18,5 +20,10 @@ class FlakyStore : SecretStore {
         memory.write(value, key)
     }
 
-    override fun delete(key: String) = memory.delete(key)
+    override fun delete(key: String) {
+        if (failsDeletes) {
+            throw SecretStoreException("locked")
+        }
+        memory.delete(key)
+    }
 }
