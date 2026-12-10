@@ -1,6 +1,8 @@
--- Copyright (c) 2026 MrewyOrg and contributors
--- SPDX-License-Identifier: AGPL-3.0-only
-
+/-
+Copyright (c) 2026 MrewyOrg. All rights reserved.
+Released under the MIT license as described in the file LICENSE.txt.
+Authors: Mrewy
+-/
 module
 
 public import BotgeLean.Acceptance

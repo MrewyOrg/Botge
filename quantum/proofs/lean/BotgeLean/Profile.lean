@@ -1,6 +1,8 @@
--- Copyright (c) 2026 MrewyOrg and contributors
--- SPDX-License-Identifier: AGPL-3.0-only
-
+/-
+Copyright (c) 2026 MrewyOrg. All rights reserved.
+Released under the MIT license as described in the file LICENSE.txt.
+Authors: Mrewy
+-/
 module
 
 public import BotgeLean.Quadrant
@@ -153,6 +155,62 @@ theorem quadrant_one (shift : ℝ) :
     quadrantSum 1 shift = fejer 2 ((0 : ℝ) - shift) := by
   have hsplit := quadrant_split (narrow := 1) (shift := shift) (by decide)
   simpa [Finset.sum_range_zero, Finset.Ico_eq_empty] using hsplit
+
+/-- The two-point central weight is `cos²(π s / 2)`. -/
+theorem fejer_two_cos {s : ℝ} (hs0 : 0 < s) (hs1 : s < 1) :
+    fejer 2 ((0 : ℝ) - s) = Real.cos (Real.pi * s / ((2 : ℕ) : ℝ)) ^ 2 := by
+  unfold fejer
+  have hneg : (0 : ℝ) - s = -s := by rw [zero_sub]
+  rw [hneg, mul_neg, Real.sin_neg]
+  have hsin : Real.sin (-(Real.pi * s) / ((2 : ℕ) : ℝ)) =
+      -Real.sin (Real.pi * s / ((2 : ℕ) : ℝ)) := by
+    rw [show -(Real.pi * s) / ((2 : ℕ) : ℝ) =
+      -(Real.pi * s / ((2 : ℕ) : ℝ)) from neg_div _ _]
+    exact Real.sin_neg _
+  rw [hsin, mul_neg, neg_div_neg_eq]
+  have htwo : ((2 : ℕ) : ℝ) ≠ 0 := by norm_num
+  have hdouble : Real.sin (Real.pi * s) =
+      ((2 : ℕ) : ℝ) * Real.sin (Real.pi * s / ((2 : ℕ) : ℝ)) *
+        Real.cos (Real.pi * s / ((2 : ℕ) : ℝ)) := by
+    have h := Real.sin_two_mul (Real.pi * s / ((2 : ℕ) : ℝ))
+    have hcast : (2 : ℝ) = ((2 : ℕ) : ℝ) := by norm_num
+    rw [hcast] at h
+    have harg : ((2 : ℕ) : ℝ) * (Real.pi * s / ((2 : ℕ) : ℝ)) =
+        Real.pi * s := by
+      rw [mul_div_cancel₀ _ htwo]
+    rw [harg] at h
+    exact h
+  have hnz : Real.sin (Real.pi * s / ((2 : ℕ) : ℝ)) ≠ 0 := by
+    have hpos : 0 < Real.pi * s / ((2 : ℕ) : ℝ) := by
+      exact div_pos (mul_pos Real.pi_pos hs0) (by norm_num)
+    have hlt : Real.pi * s / ((2 : ℕ) : ℝ) < Real.pi := by
+      rw [div_lt_iff₀ (by norm_num : (0 : ℝ) < ((2 : ℕ) : ℝ))]
+      have hs2 : s < ((2 : ℕ) : ℝ) := by
+        have hone : s < 1 := hs1
+        have h12 : (1 : ℝ) < ((2 : ℕ) : ℝ) := by norm_num
+        linarith
+      exact mul_lt_mul_of_pos_left hs2 Real.pi_pos
+    exact (Real.sin_pos_of_pos_of_lt_pi hpos hlt).ne'
+  rw [hdouble]
+  have hcancel : ((2 : ℕ) : ℝ) * Real.sin (Real.pi * s / ((2 : ℕ) : ℝ)) *
+      Real.cos (Real.pi * s / ((2 : ℕ) : ℝ)) /
+      (((2 : ℕ) : ℝ) * Real.sin (Real.pi * s / ((2 : ℕ) : ℝ))) =
+      Real.cos (Real.pi * s / ((2 : ℕ) : ℝ)) := by
+    rw [mul_div_cancel_left₀ _ (mul_ne_zero htwo hnz)]
+  rw [hcancel, pow_two]
+
+/-- `tab:evaluated`: the width-one level-six quadrant rounds to `0.345671`. -/
+theorem pq_one_six :
+    (3456705 / 10000000 : ℝ) < quadrantSum 1 (3 / 8) / 2 ∧
+      quadrantSum 1 (3 / 8) / 2 < (3456715 / 10000000 : ℝ) := by
+  rw [quadrant_one, fejer_two_cos (by norm_num) (by norm_num)]
+  have harg : Real.pi * ((3 : ℝ) / 8) / ((2 : ℕ) : ℝ) =
+      3 * Real.pi / 16 := by
+    rw [div_eq_mul_inv, div_eq_mul_inv, mul_assoc, mul_assoc, ← mul_inv]
+    rw [← div_eq_mul_inv, show (8 : ℝ) * ((2 : ℕ) : ℝ) = 16 by norm_num]
+    rw [mul_comm Real.pi, div_mul_eq_mul_div]
+  rw [harg, ← pq_one_six_form]
+  exact pq_one_six_bin
 
 end
 
