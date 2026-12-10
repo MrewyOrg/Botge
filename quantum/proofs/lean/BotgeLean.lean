@@ -28,6 +28,7 @@ public import BotgeLean.Angles17
 public import BotgeLean.Angles18
 public import BotgeLean.Angles19
 public import BotgeLean.Angles20
+public import BotgeLean.Analytic
 public import BotgeLean.Budget
 public import BotgeLean.Circuit
 public import BotgeLean.Compile
@@ -73,4 +74,5 @@ public import BotgeLean.RectMass
 public import BotgeLean.Rejection
 public import BotgeLean.Service
 public import BotgeLean.Spectral
+public import BotgeLean.Table
 public import BotgeLean.WideCut

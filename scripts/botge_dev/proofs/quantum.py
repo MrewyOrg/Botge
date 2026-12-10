@@ -46,6 +46,7 @@ LEANCHECKER_MODULES = (
     'BotgeLean.Angles18',
     'BotgeLean.Angles19',
     'BotgeLean.Angles20',
+    'BotgeLean.Analytic',
     'BotgeLean.AuditAxioms',
     'BotgeLean.Budget',
     'BotgeLean.Circuit',
@@ -92,6 +93,7 @@ LEANCHECKER_MODULES = (
     'BotgeLean.Rejection',
     'BotgeLean.Service',
     'BotgeLean.Spectral',
+    'BotgeLean.Table',
     'BotgeLean.WideCut',
 )
 
