@@ -277,11 +277,23 @@ pub async fn run_restore(
   Ok(())
 }
 
-/// Stops `botge`, installs `staged_db` into `/app/data/botge.redb` as UID/GID 1000, and verifies it.
+/// Path of the one previous database a restore keeps beside the live `botge.redb`.
+pub const PRE_RESTORE_DB: &str = "/app/data/botge.redb.pre-restore";
+
+/// Installs `/restore.redb` beside the live database, keeps the old one as
+/// [`PRE_RESTORE_DB`], then renames the new file into place.
+const INSTALL_SCRIPT: &str = "install -m 0600 -o 1000 -g 1000 /restore.redb \
+/app/data/.botge.redb.restore
+if [ -e /app/data/botge.redb ]; then mv -f /app/data/botge.redb /app/data/botge.redb.pre-restore; fi
+mv -f /app/data/.botge.redb.restore /app/data/botge.redb";
+
+/// Verifies `staged_db` before anything live changes, then stops `botge`, keeps the current
+/// database as [`PRE_RESTORE_DB`], installs `staged_db` as UID/GID 1000, and verifies it again.
 ///
 /// # Errors
 ///
-/// Returns an error if stopping, installing, or verifying the database fails.
+/// Returns an error if the staged database fails verification (the bot keeps running and the
+/// live database is untouched), or if stopping, installing, or verifying the installed copy fails.
 async fn restore_volume_and_verify(
   runner: &impl CommandRunner,
   config: &InstanceConfig,
@@ -289,6 +301,30 @@ async fn restore_volume_and_verify(
   staged_db: &Path,
 ) -> Result<()> {
   let volume = format!("{}:/restore.redb:ro", staged_db.display());
+  run_checked(
+    runner,
+    &compose_spec(
+      config,
+      env,
+      [
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "--user",
+        "0:0",
+        "--volume",
+        &volume,
+        "--entrypoint",
+        "/app/botge",
+        "botge",
+        "--verify-database",
+        "/restore.redb",
+      ],
+    ),
+  )
+  .await
+  .context("The backup failed verification. Botge and its live database were not changed.")?;
   run_all_checked(
     runner,
     &[
@@ -309,29 +345,37 @@ async fn restore_volume_and_verify(
           "sh",
           "botge",
           "-ec",
-          "install -m 0600 -o 1000 -g 1000 /restore.redb /app/data/botge.redb",
-        ],
-      ),
-      compose_spec(
-        config,
-        env,
-        [
-          "run",
-          "--rm",
-          "--no-deps",
-          "-T",
-          "--user",
-          "1000:1000",
-          "--entrypoint",
-          "/app/botge",
-          "botge",
-          "--verify-database",
-          "/app/data/botge.redb",
+          INSTALL_SCRIPT,
         ],
       ),
     ],
   )
+  .await?;
+  run_checked(
+    runner,
+    &compose_spec(
+      config,
+      env,
+      [
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "--user",
+        "1000:1000",
+        "--entrypoint",
+        "/app/botge",
+        "botge",
+        "--verify-database",
+        "/app/data/botge.redb",
+      ],
+    ),
+  )
   .await
+  .with_context(|| {
+    format!("The restored database failed verification. The previous one is {PRE_RESTORE_DB}.")
+  })?;
+  Ok(())
 }
 
 /// Builds a rootless `docker compose` [`CommandSpec`] with instance overlays.

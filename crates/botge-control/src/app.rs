@@ -225,7 +225,7 @@ async fn run_stack_command<R: CommandRunner>(
       println!("Enabled stack; active stacks: {:?}", cfg.stacks);
     }
     StackCommand::Disable { stack: s } => {
-      let cfg = stack::disable_stack(&cfg_path, (*s).into())?;
+      let cfg = stack::disable_stack(runner, &cfg_path, (*s).into()).await?;
       setup::set_app_ownership(runner, &cfg).await?;
       println!("Disabled stack; active stacks: {:?}", cfg.stacks);
     }
@@ -341,7 +341,6 @@ pub fn build_socket_operation(command: &Command) -> Result<Operation> {
     Command::Deploy(args) => Ok(Operation::Deploy {
       service: args.service.into(),
       digest: parse_optional_digest(args.digest.as_deref())?,
-      unpinned: args.unpinned,
     }),
     Command::Rollback(args) => Ok(Operation::Rollback {
       service: args.service.into(),

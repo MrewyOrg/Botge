@@ -11,12 +11,13 @@ use std::{assert_matches, fs, os::unix::fs::PermissionsExt as _};
 use anyhow::Result;
 use tempfile::tempdir;
 
-use super::{disable_stack, enable_stack, sync_stack_files};
-use crate::{InstanceName, Stack, config::InstanceConfig};
+use super::{disable_stack, enable_stack, stop_stack_containers, sync_stack_files};
+use crate::{InstanceName, Stack, compose::tests::MockRunner, config::InstanceConfig};
 
-#[test]
-fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
+#[tokio::test]
+async fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   let dir = tempdir()?;
+  let runner = MockRunner::default();
   let config_path = dir.path().join("botge.toml");
   let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
   cfg.app_dir = dir.path().join("app");
@@ -45,10 +46,11 @@ fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   assert_eq!(fs::read_to_string(&botge_cfg)?, "{\"custom\":true}\n");
   assert_eq!(fs::read_to_string(&override_path)?, "services: {}\n");
 
-  let disabled = disable_stack(&config_path, Stack::Quantum)?;
+  runner.push_ok(""); // compose rm --stop --force quantum
+  let disabled = disable_stack(&runner, &config_path, Stack::Quantum).await?;
   assert_eq!(disabled.stacks, vec![]);
   // Idempotent second disable.
-  let disabled_again = disable_stack(&config_path, Stack::Quantum)?;
+  let disabled_again = disable_stack(&runner, &config_path, Stack::Quantum).await?;
   assert_eq!(disabled_again.stacks, vec![]);
 
   // Missing config and invalid app_dir return errors.
@@ -57,7 +59,7 @@ fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
     Err(_)
   );
   assert_matches!(
-    disable_stack(&dir.path().join("missing.toml"), Stack::Activity),
+    disable_stack(&runner, &dir.path().join("missing.toml"), Stack::Activity).await,
     Err(_)
   );
   let file_as_dir = dir.path().join("file");
@@ -77,7 +79,10 @@ fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   cfg.app_dir = app_dir3;
   cfg.save_atomic(&config_path)?;
   assert_matches!(enable_stack(&config_path, Stack::Activity), Err(_));
-  assert_matches!(disable_stack(&config_path, Stack::Activity), Err(_));
+  assert_matches!(
+    disable_stack(&runner, &config_path, Stack::Activity).await,
+    Err(_)
+  );
 
   // Symlinked nginx directory is rejected.
   let app_dir4 = dir.path().join("app4");
@@ -97,7 +102,65 @@ fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   cfg.save_atomic(&ro_cfg_path)?;
   fs::set_permissions(&ro_dir, fs::Permissions::from_mode(0o555))?;
   assert_matches!(enable_stack(&ro_cfg_path, Stack::Quantum), Err(_));
-  assert_matches!(disable_stack(&ro_cfg_path, Stack::Activity), Err(_));
+  assert_matches!(
+    disable_stack(&runner, &ro_cfg_path, Stack::Activity).await,
+    Err(_)
+  );
   fs::set_permissions(&ro_dir, fs::Permissions::from_mode(0o755))?;
+  Ok(())
+}
+
+#[tokio::test]
+async fn disabling_a_sidecar_stack_stops_and_removes_its_containers() -> Result<()> {
+  let dir = tempdir()?;
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![Stack::Quantum]);
+  cfg.app_dir = dir.path().to_path_buf();
+  let runner = MockRunner::default();
+
+  runner.push_ok("");
+  stop_stack_containers(&runner, &cfg, Stack::Quantum).await?;
+  let calls = runner.recorded();
+  let rm = calls
+    .first()
+    .map_or_else(Vec::new, |spec| spec.args.clone());
+  assert_eq!(calls.len(), 1);
+  assert!(rm.starts_with(&["-u".to_owned(), "botge".to_owned(), "--".to_owned()]));
+  assert!(
+    rm.contains(
+      &cfg
+        .app_dir
+        .join("compose.quantum.yaml")
+        .display()
+        .to_string()
+    )
+  );
+  assert!(rm.ends_with(&[
+    "rm".to_owned(),
+    "--stop".to_owned(),
+    "--force".to_owned(),
+    "quantum".to_owned()
+  ]));
+
+  // A stack that is not enabled, or runs no container of its own, needs no command.
+  stop_stack_containers(&runner, &cfg, Stack::Chemistry).await?;
+  cfg.stacks.push(Stack::Activity);
+  stop_stack_containers(&runner, &cfg, Stack::Activity).await?;
+  assert_eq!(runner.recorded().len(), 1);
+
+  // A failed stop keeps the stack enabled and says so; so does an unreadable state file.
+  runner.push_err_code(1, "daemon down");
+  let error = stop_stack_containers(&runner, &cfg, Stack::Quantum)
+    .await
+    .err()
+    .map(|error| error.to_string());
+  assert_eq!(
+    error.as_deref(),
+    Some("Could not stop the quantum containers; the stack stays enabled.")
+  );
+  fs::write(cfg.app_dir.join("state.json"), "{bad")?;
+  assert_matches!(
+    stop_stack_containers(&runner, &cfg, Stack::Quantum).await,
+    Err(_)
+  );
   Ok(())
 }

@@ -29,13 +29,27 @@ pub struct PeerInfo {
   pub pid: Option<i32>,
 }
 
-/// Resolved target for a `deploy` or `rollback` operation.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct DeployTarget {
-  /// Image string passed to Compose (either `<repo>@<digest>` or `<repo>`).
-  image: String,
-  /// Parsed digest-pinned reference when deploying an immutable digest.
-  pinned: Option<ImageRef>,
+/// Whether a verified image becomes the newest history entry or only the current pin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DeployKind {
+  /// A deploy by `peer`: the image moves to the front of the rollback history.
+  Deploy(PeerInfo),
+  /// A rollback: the image is pinned but history keeps its order, so the next rollback steps
+  /// further back.
+  Rollback,
+}
+
+/// What an automatic rollback after a failed deploy achieved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RollbackOutcome {
+  /// The previous image is running and passed the deploy checks.
+  Restored,
+  /// No verified previous image was recorded.
+  NothingToRestore,
+  /// Restoring failed, so the service was stopped.
+  Stopped,
+  /// Restoring failed and stopping the service failed too.
+  StopFailed,
 }
 
 /// Core Compose control engine parameterized over mockable runner and environment traits.
@@ -82,19 +96,13 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
     match op {
       Operation::Up => self.exec_up(writer).await,
       Operation::Stop => self.exec_stop(writer).await,
-      Operation::Deploy {
-        service,
-        digest,
-        unpinned,
-      } => {
+      Operation::Deploy { service, digest } => {
         self
-          .exec_deploy(*service, digest.as_ref(), *unpinned, peer, writer)
+          .exec_deploy(*service, digest.as_ref(), peer, writer)
           .await
       }
       Operation::Rollback { service, digest } => {
-        self
-          .exec_rollback(*service, digest.as_ref(), peer, writer)
-          .await
+        self.exec_rollback(*service, digest.as_ref(), writer).await
       }
       Operation::Status => self.exec_status().await,
       Operation::Logs { service, lines } => self.exec_logs(*service, *lines, writer).await,
@@ -155,12 +163,11 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
     }
   }
 
-  /// Handles `deploy <service> [digest] [--unpinned]`.
+  /// Handles `deploy <service> [digest]`.
   async fn exec_deploy<W: AsyncWrite + Unpin + Send>(
     &self,
     service: DeployService,
     digest: Option<&ImageDigest>,
-    unpinned: bool,
     peer: PeerInfo,
     writer: &mut W,
   ) -> ServerMessage {
@@ -185,13 +192,19 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
       }
     }
 
-    let target = match resolve_deploy_target(&state, service, digest, unpinned) {
+    let target = match resolve_deploy_target(&state, service, digest) {
       Ok(target) => target,
       Err(msg) => return ServerMessage::result(ResultStatus::Denied, msg, None),
     };
 
     self
-      .deploy_target(service, &target, &mut state, peer, writer)
+      .deploy_target(
+        service,
+        &target,
+        DeployKind::Deploy(peer),
+        &mut state,
+        writer,
+      )
       .await
   }
 
@@ -200,7 +213,6 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
     &self,
     service: DeployService,
     digest: Option<&ImageDigest>,
-    peer: PeerInfo,
     writer: &mut W,
   ) -> ServerMessage {
     let mut state = match ControlState::load(&self.state_path()) {
@@ -208,130 +220,131 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
       Err(err) => return ServerMessage::result(ResultStatus::Error, err.to_string(), None),
     };
 
-    let target_ref = if let Some(explicit) = digest {
-      ImageRef::from_service_digest(service, explicit)
-    } else if let Some(previous) = state.previous_digest(service) {
-      previous.clone()
-    } else {
-      return ServerMessage::result(
-        ResultStatus::Error,
-        format!("No previous verified digest recorded for {service}."),
-        None,
-      );
-    };
-
-    let target = DeployTarget {
-      image: target_ref.as_str().to_owned(),
-      pinned: Some(target_ref),
+    let target = match resolve_rollback_target(&state, service, digest) {
+      Ok(target) => target,
+      Err(msg) => return ServerMessage::result(ResultStatus::Denied, msg, None),
     };
     self
-      .deploy_target(service, &target, &mut state, peer, writer)
+      .deploy_target(service, &target, DeployKind::Rollback, &mut state, writer)
       .await
   }
 
-  /// Executes deployment, readiness verification, auto-rollback on failure, and atomic state update.
+  /// Deploys `target`, verifies it, rolls back automatically on failure, and saves state.
   async fn deploy_target<W: AsyncWrite + Unpin + Send>(
     &self,
     service: DeployService,
-    target: &DeployTarget,
+    target: &ImageRef,
+    kind: DeployKind,
     state: &mut ControlState,
-    peer: PeerInfo,
     writer: &mut W,
   ) -> ServerMessage {
     let previous = state.current(service).cloned();
-    if target.pinned.is_some()
-      && let Err(err) = self
-        .verify_compose_image(state, service, &target.image)
-        .await
-    {
+    if let Err(err) = self.verify_compose_image(state, service, target).await {
       return ServerMessage::result(ResultStatus::Error, err.to_string(), None);
     }
 
     emit_event(
       writer,
       "deploy",
-      &format!("Deploying {service} ({}).", target.image),
+      &format!("Deploying {service} ({target})."),
     )
     .await;
-    let timeout = self.config.wait_timeout_secs.to_string();
-    let override_img = Some((service, target.image.as_str()));
-    let up_spec = self.compose_command(
-      state,
-      override_img,
-      [
-        "up",
-        "-d",
-        "--no-deps",
-        "--pull",
-        "always",
-        "--wait",
-        "--wait-timeout",
-        &timeout,
-        service.compose_service(),
-      ],
-    );
-    let up_ok = match self.run_and_stream(&up_spec, writer).await {
-      Ok(output) => output.is_success(),
-      Err(err) => {
-        emit_event(writer, "error", &err.to_string()).await;
-        false
-      }
-    };
-    if !up_ok {
-      if target.pinned.is_some() {
-        self
-          .auto_rollback(service, previous.as_ref(), state, writer)
-          .await;
-      }
-      return ServerMessage::result(
-        ResultStatus::Error,
-        format!("Failed to deploy {service} ({}).", target.image),
-        None,
-      );
-    }
-
-    if let Some(pinned_ref) = &target.pinned {
-      if let Err(err) = self
-        .verify_running_container(state, service, pinned_ref)
+    let failure = self
+      .start_and_verify(state, service, target, true, writer)
+      .await
+      .err();
+    if let Some(err) = failure {
+      emit_event(writer, "deploy_failed", &format!("{err:#}")).await;
+      let message = match self
+        .auto_rollback(service, previous.as_ref(), state, writer)
         .await
       {
-        emit_event(writer, "verify_failed", &err.to_string()).await;
-        self
-          .auto_rollback(service, previous.as_ref(), state, writer)
-          .await;
-        return ServerMessage::result(ResultStatus::Error, err.to_string(), None);
-      }
+        RollbackOutcome::Restored | RollbackOutcome::NothingToRestore => {
+          format!("Failed to deploy {service} ({target}): {err:#}")
+        }
+        RollbackOutcome::Stopped => format!(
+          "Failed to deploy {service} ({target}) and to restore the previous image, so \
+           {service} was stopped: {err:#}"
+        ),
+        RollbackOutcome::StopFailed => format!(
+          "Failed to deploy {service} ({target}), to restore the previous image, and to stop \
+           {service}: {err:#}"
+        ),
+      };
+      return ServerMessage::result(ResultStatus::Error, message, None);
+    }
 
-      state.record_deploy(
+    match kind {
+      DeployKind::Deploy(peer) => state.record_deploy(
         service,
         HistoryEntry {
-          image: pinned_ref.clone(),
+          image: target.clone(),
           deployed_at_unix: self.env.now_unix(),
           peer_uid: peer.uid,
           peer_pid: peer.pid,
         },
         self.config.rollback_retention,
-      );
-      if let Err(err) = state.save_atomic(&self.state_path()) {
-        return ServerMessage::result(ResultStatus::Error, err.to_string(), None);
-      }
+      ),
+      DeployKind::Rollback => state.set_current(service, target.clone()),
+    }
+    if let Err(err) = state.save_atomic(&self.state_path()) {
+      return ServerMessage::result(ResultStatus::Error, err.to_string(), None);
     }
 
+    let verb = match kind {
+      DeployKind::Deploy(_) => "Deployed",
+      DeployKind::Rollback => "Rolled back",
+    };
     ServerMessage::result(
       ResultStatus::Ok,
-      format!("Deployed {service} ({}).", target.image),
-      Some(json!({ "service": service, "image": target.image })),
+      format!("{verb} {service} ({target})."),
+      Some(json!({ "service": service, "image": target })),
     )
   }
 
-  /// Attempts to restore the last verified image after a failed digest deployment.
+  /// Starts `service` on `image` with `up --wait`, then checks the running image and health.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if Compose fails, the container is unhealthy, or it runs another image.
+  async fn start_and_verify<W: AsyncWrite + Unpin + Send>(
+    &self,
+    state: &ControlState,
+    service: DeployService,
+    image: &ImageRef,
+    pull: bool,
+    writer: &mut W,
+  ) -> Result<()> {
+    let timeout = self.config.wait_timeout_secs.to_string();
+    let mut args = vec!["up", "-d", "--no-deps"];
+    if pull {
+      args.extend(["--pull", "always"]);
+    }
+    args.extend([
+      "--wait",
+      "--wait-timeout",
+      &timeout,
+      service.compose_service(),
+    ]);
+    let spec = self.compose_command(state, Some((service, image.as_str())), args);
+    let output = self.run_and_stream(&spec, writer).await?;
+    ensure!(
+      output.is_success(),
+      "docker compose up exited with status {}.",
+      output.status_code
+    );
+    self.verify_running_container(state, service, image).await
+  }
+
+  /// Restores the last verified image with the same checks as a deploy, and stops `service`
+  /// when that also fails.
   async fn auto_rollback<W: AsyncWrite + Unpin + Send>(
     &self,
     service: DeployService,
     previous: Option<&ImageRef>,
     state: &ControlState,
     writer: &mut W,
-  ) {
+  ) -> RollbackOutcome {
     let Some(prev_ref) = previous else {
       emit_event(
         writer,
@@ -339,7 +352,7 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
         &format!("No verified previous image to restore for {service}."),
       )
       .await;
-      return;
+      return RollbackOutcome::NothingToRestore;
     };
     emit_event(
       writer,
@@ -347,39 +360,50 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
       &format!("Restoring previous image {prev_ref} for {service}."),
     )
     .await;
-    let timeout = self.config.wait_timeout_secs.to_string();
-    let spec = self.compose_command(
-      state,
-      Some((service, prev_ref.as_str())),
-      [
-        "up",
-        "-d",
-        "--no-deps",
-        "--wait",
-        "--wait-timeout",
-        &timeout,
-        service.compose_service(),
-      ],
-    );
-    match self.run_and_stream(&spec, writer).await {
-      Ok(out) if out.is_success() => {
+    let restored = match self.verify_compose_image(state, service, prev_ref).await {
+      Ok(()) => {
+        self
+          .start_and_verify(state, service, prev_ref, false, writer)
+          .await
+      }
+      Err(err) => Err(err),
+    };
+    let err = match restored {
+      Ok(()) => {
         emit_event(writer, "rollback", &format!("Restored {prev_ref}.")).await;
+        return RollbackOutcome::Restored;
+      }
+      Err(err) => err,
+    };
+    emit_event(
+      writer,
+      "rollback_failed",
+      &format!("Could not restore {prev_ref}: {err:#}"),
+    )
+    .await;
+    let stop_spec = self.compose_command(state, None, ["stop", service.compose_service()]);
+    match self.run_and_stream(&stop_spec, writer).await {
+      Ok(out) if out.is_success() => {
+        emit_event(writer, "stopped", &format!("Stopped {service}.")).await;
+        RollbackOutcome::Stopped
       }
       Ok(out) => {
         emit_event(
           writer,
-          "rollback_failed",
-          &format!("Could not restore {prev_ref} (exit {}).", out.status_code),
+          "stop_failed",
+          &format!("Could not stop {service} (exit {}).", out.status_code),
         )
         .await;
+        RollbackOutcome::StopFailed
       }
       Err(err) => {
         emit_event(
           writer,
-          "rollback_failed",
-          &format!("Could not restore {prev_ref}: {err}"),
+          "stop_failed",
+          &format!("Could not stop {service}: {err}"),
         )
         .await;
+        RollbackOutcome::StopFailed
       }
     }
   }
@@ -414,8 +438,9 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
     &self,
     state: &ControlState,
     service: DeployService,
-    expected_image: &str,
+    expected: &ImageRef,
   ) -> Result<()> {
+    let expected_image = expected.as_str();
     let spec = self.compose_command(
       state,
       Some((service, expected_image)),
@@ -825,39 +850,49 @@ pub fn compose_env(
   env
 }
 
-/// Resolves the target image for `deploy` from explicit digest, pinned state, or `--unpinned`.
+/// Resolves the image for `deploy`: the explicit digest, or else the pinned one.
 ///
 /// # Errors
 ///
-/// Returns an error message if no digest is pinned and `--unpinned` was not set.
+/// Returns a denial message if no digest is given and none is pinned.
 fn resolve_deploy_target(
   state: &ControlState,
   service: DeployService,
   digest: Option<&ImageDigest>,
-  unpinned: bool,
-) -> std::result::Result<DeployTarget, String> {
+) -> std::result::Result<ImageRef, String> {
   if let Some(explicit) = digest {
-    let pinned = ImageRef::from_service_digest(service, explicit);
-    return Ok(DeployTarget {
-      image: pinned.as_str().to_owned(),
-      pinned: Some(pinned),
-    });
+    return Ok(ImageRef::from_service_digest(service, explicit));
   }
-  if unpinned {
-    return Ok(DeployTarget {
-      image: service.repository().to_owned(),
-      pinned: None,
-    });
+  state.current(service).cloned().ok_or_else(|| {
+    format!("No pinned digest recorded for {service}; deploy it with a sha256 digest.")
+  })
+}
+
+/// Resolves the image for `rollback`: `--to` if it is in the history, or else the entry after
+/// the current one, so repeated rollbacks step back through history.
+///
+/// # Errors
+///
+/// Returns a denial message if `--to` is outside the history or no older image is recorded.
+fn resolve_rollback_target(
+  state: &ControlState,
+  service: DeployService,
+  digest: Option<&ImageDigest>,
+) -> std::result::Result<ImageRef, String> {
+  if let Some(explicit) = digest {
+    let target = ImageRef::from_service_digest(service, explicit);
+    return if state.in_history(service, &target) {
+      Ok(target)
+    } else {
+      Err(format!(
+        "{target} is not in the {service} rollback history; deploy it with a digest instead."
+      ))
+    };
   }
-  if let Some(current) = state.current(service) {
-    return Ok(DeployTarget {
-      image: current.as_str().to_owned(),
-      pinned: Some(current.clone()),
-    });
-  }
-  Err(format!(
-    "No pinned digest recorded for {service}; provide a sha256 digest or pass --unpinned."
-  ))
+  state
+    .previous_digest(service)
+    .cloned()
+    .ok_or_else(|| format!("No older verified image recorded for {service}."))
 }
 
 /// Parses `docker compose ps -a --format json` output (JSON array or NDJSON lines).
