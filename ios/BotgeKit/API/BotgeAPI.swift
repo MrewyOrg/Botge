@@ -62,11 +62,19 @@ public actor BotgeAPI {
   /// Botge serves Guess round images only this way, to players seated in the room. The answer is
   /// never stored, since round images change every round.
   ///
-  /// - Parameter url: The resource URL, such as one from ``GameClient/imageURL(for:)``.
+  /// - Parameter url: A round image URL below the API's `game/image/`, such as one from
+  ///   ``GameClient/imageURL(for:)``.
   /// - Returns: The response body.
-  /// - Throws: ``APIError`` as described for ``post(_:body:)``.
+  /// - Throws: ``APIError/rejected(_:)`` without sending anything for any other URL, otherwise
+  ///   ``APIError`` as described for ``post(_:body:)``.
   func authorizedData(at url: URL) async throws(APIError) -> Data {
-    try await send(renewed: false) { token in
+    let images = baseURL.appending(path: "game/image").standardized.absoluteString + "/"
+    let target = url.standardized.absoluteString
+    guard target.count > images.count, target.hasPrefix(images) else {
+      throw .rejected("Round images load only from Botge.")
+    }
+
+    return try await send(renewed: false) { token in
       var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
       request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
       return request

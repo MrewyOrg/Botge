@@ -324,6 +324,30 @@ public sealed class ApiTests
     }
 
     [Fact]
+    public async Task TheBearerNeverLeavesTheApisRoundImagePath()
+    {
+        var handler = new ScriptedHandler();
+        using var client = Client(handler, handler, expiresSoon: false);
+        var (api, _) = client;
+        var image = api.ImageUrl("tok-1")!;
+        Uri[] elsewhere =
+        [
+            new("https://elsewhere.example/game/image/tok-1"),
+            new(image, "./"),
+            new(image, "../user"),
+            new(image.AbsoluteUri.Replace("tok-1", "../../user", StringComparison.Ordinal)),
+        ];
+
+        foreach (var url in elsewhere)
+        {
+            var error = await Assert.ThrowsAsync<ApiException>(() => api.RoundImageAsync(url));
+            Assert.Equal(ApiFailure.Rejected, error.Failure);
+        }
+
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public void BatchRejectsDuplicatesAndTheImageTokenMustBeSafe()
     {
         using var client = Client(new ScriptedHandler(), new ScriptedHandler(), expiresSoon: false);

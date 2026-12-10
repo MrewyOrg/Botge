@@ -105,6 +105,25 @@ struct GameClientTests {
   }
 
   @Test
+  func `the bearer never leaves the API's round image path`() async throws {
+    let transport = StubTransport([])
+    let client = try GameClient(api: TestAPI.signedIn(transport), connector: ScriptedConnector([]))
+    let image = try #require(client.imageURL(for: "tok-1"))
+    let elsewhere = try [
+      #require(URL(string: "https://elsewhere.example/game/image/tok-1")),
+      image.deletingLastPathComponent(),
+      image.deletingLastPathComponent().deletingLastPathComponent().appending(path: "user"),
+      #require(URL(string: image.absoluteString.replacing("tok-1", with: "../../user")))
+    ]
+    for url in elsewhere {
+      await #expect(throws: APIError.rejected("Round images load only from Botge.")) {
+        try await client.roundImage(at: url)
+      }
+    }
+    #expect(transport.requests.isEmpty)
+  }
+
+  @Test
   func `a connection that refuses the ticket is closed`() async throws {
     let transport = StubTransport([StubTransport.json(200, ["ticket": "T1", "userId": "42"])])
     let socket = ScriptedSocket([], failsToSend: true)

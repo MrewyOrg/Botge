@@ -241,12 +241,16 @@ public sealed class BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
     /// Downloads a Guess round image with the bearer token, renewing it once when Botge reports it expired.
     /// Botge serves round images only this way, to players seated in the room.
     /// </summary>
-    /// <param name="url">The URL from <see cref="ImageUrl"/>.</param>
+    /// <param name="url">The URL from <see cref="ImageUrl"/>, below the API's <c>game/image/</c>.</param>
     /// <param name="cancellationToken">Cancels the download.</param>
     /// <returns>The image bytes.</returns>
-    /// <exception cref="ApiException">The image was refused or could not be downloaded.</exception>
+    /// <exception cref="ApiException">
+    /// The URL is outside the API's round images, so nothing was sent, or the image was refused or could not be downloaded.
+    /// </exception>
     public Task<byte[]> RoundImageAsync(Uri url, CancellationToken cancellationToken = default) =>
-        SendAsync(
+        !IsRoundImage(url)
+            ? Task.FromException<byte[]>(new ApiException(ApiFailure.Rejected, "Round images load only from Botge."))
+            : SendAsync(
             token =>
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -256,6 +260,12 @@ public sealed class BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
             BoundedHttp.ImageMaxBytes,
             failedToken: null,
             cancellationToken);
+
+    private bool IsRoundImage(Uri url)
+    {
+        var images = new Uri(BaseUrl, "game/image/");
+        return url.IsAbsoluteUri && images.IsBaseOf(url) && url.AbsoluteUri.Length > images.AbsoluteUri.Length;
+    }
 
     private async Task<T> PostAsync<T>(string path, object body, CancellationToken cancellationToken)
     {
