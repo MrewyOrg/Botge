@@ -34,6 +34,7 @@ public import BotgeLean.Circuit
 public import BotgeLean.Compile
 public import BotgeLean.Enclose
 public import BotgeLean.Entropy
+public import BotgeLean.EntropyW2
 public import BotgeLean.KernelMin
 public import BotgeLean.KernelW2
 public import BotgeLean.KernelW3_0

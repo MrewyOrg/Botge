@@ -708,6 +708,75 @@ theorem entropy_one_one :
   · simpa only [q] using lt_trans hprinted_lo Hlo
   · simpa only [q] using lt_trans Hhi hprinted_hi
 
+/-- `-x log₂ x` is nonincreasing above `1/e`. -/
+theorem negMulLog_anti_le {p r : ℝ} (hp : Real.exp (-1) < p) (hr : p ≤ r) :
+    -(r * Real.log r) / Real.log 2 ≤ -(p * Real.log p) / Real.log 2 := by
+  rcases hr.eq_or_lt with rfl | hlt
+  · rfl
+  · exact (negMulLog_anti (by simpa [Set.mem_Ioi] using hp)
+      (by simpa [Set.mem_Ioi] using lt_trans hp hlt) hlt).le
+
+/-- `-x log₂ x` is nondecreasing below `1/e`. -/
+theorem negMulLog_mono_le {p r : ℝ} (hp : 0 < p) (hr : p ≤ r)
+    (hu : r < Real.exp (-1)) :
+    -(p * Real.log p) / Real.log 2 ≤ -(r * Real.log r) / Real.log 2 := by
+  rcases hr.eq_or_lt with rfl | hlt
+  · rfl
+  · exact (negMulLog_mono ⟨hp, lt_trans hlt hu⟩ ⟨lt_trans hp hlt, hu⟩ hlt).le
+
+/-- A mass above `1/e`, enclosed by rationals, has an entropy contribution. -/
+theorem mass_above (q : ℝ) (qlo qhi ylo yhi sLo0 sHi0 sLo1 sHi1 : ℚ) (k : ℕ)
+    (hqlo : (qlo : ℝ) ≤ q) (hqhi : q ≤ (qhi : ℝ))
+    (he : Real.exp (-1) < (qlo : ℝ))
+    (hylo : (ylo : ℝ) = 1 - (qlo : ℝ) * (2 : ℝ) ^ k)
+    (hyhi : (yhi : ℝ) = 1 - (qhi : ℝ) * (2 : ℝ) ^ k)
+    (hablo : |(ylo : ℝ)| ≤ 1 / 2) (habhi : |(yhi : ℝ)| ≤ 1 / 2)
+    (hsLo0 : sLo0 < logSum 40 ylo) (hsHi0 : logSum 40 ylo < sHi0)
+    (hsLo1 : sLo1 < logSum 40 yhi) (hsHi1 : logSum 40 yhi < sHi1)
+    (hs0 : (0 : ℚ) < sLo0) (hs1 : (0 : ℚ) < sLo1) (hqpos : (0 : ℝ) < qlo) :
+    -(qhi : ℝ) * (-(k : ℝ) - (sLo1 : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo) <
+        -(q * Real.log q) / Real.log 2 ∧
+      -(q * Real.log q) / Real.log 2 <
+        -(qlo : ℝ) * (-(k : ℝ) - (sHi0 : ℝ) / logTwoLo -
+          (2 : ℝ)⁻¹ ^ 40 / logTwoLo) := by
+  have hq_e : Real.exp (-1) < q := lt_of_lt_of_le he hqlo
+  have hqhi_pos : (0 : ℝ) < qhi :=
+    lt_of_lt_of_le hqpos (le_trans hqlo hqhi)
+  have hflo := negMulLog_of_series qlo ylo sLo0 sHi0 k hqpos hylo hablo hsLo0
+    hsHi0 hs0
+  have hfhi := negMulLog_of_series qhi yhi sLo1 sHi1 k hqhi_pos hyhi habhi hsLo1
+    hsHi1 hs1
+  simp only [← negMulLog_eq] at hflo hfhi
+  have hdown_lo := negMulLog_anti_le he hqlo
+  have hdown_hi := negMulLog_anti_le hq_e hqhi
+  exact ⟨lt_of_lt_of_le hfhi.1 hdown_hi, lt_of_le_of_lt hdown_lo hflo.2⟩
+
+/-- A mass below `1/e`, enclosed by rationals, has an entropy contribution. -/
+theorem mass_below (q : ℝ) (qlo qhi ylo yhi sLo0 sHi0 sLo1 sHi1 : ℚ) (k : ℕ)
+    (hqlo : (qlo : ℝ) ≤ q) (hqhi : q ≤ (qhi : ℝ))
+    (hu : (qhi : ℝ) < Real.exp (-1)) (hqpos : (0 : ℝ) < qlo)
+    (hylo : (ylo : ℝ) = 1 - (qlo : ℝ) * (2 : ℝ) ^ k)
+    (hyhi : (yhi : ℝ) = 1 - (qhi : ℝ) * (2 : ℝ) ^ k)
+    (hablo : |(ylo : ℝ)| ≤ 1 / 2) (habhi : |(yhi : ℝ)| ≤ 1 / 2)
+    (hsLo0 : sLo0 < logSum 40 ylo) (hsHi0 : logSum 40 ylo < sHi0)
+    (hsLo1 : sLo1 < logSum 40 yhi) (hsHi1 : logSum 40 yhi < sHi1)
+    (hs0 : (0 : ℚ) < sLo0) (hs1 : (0 : ℚ) < sLo1) :
+    -(qlo : ℝ) * (-(k : ℝ) - (sLo0 : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo) <
+        -(q * Real.log q) / Real.log 2 ∧
+      -(q * Real.log q) / Real.log 2 <
+        -(qhi : ℝ) * (-(k : ℝ) - (sHi1 : ℝ) / logTwoLo -
+          (2 : ℝ)⁻¹ ^ 40 / logTwoLo) := by
+  have hqhi_pos : (0 : ℝ) < qhi :=
+    lt_of_lt_of_le hqpos (le_trans hqlo hqhi)
+  have hflo := negMulLog_of_series qlo ylo sLo0 sHi0 k hqpos hylo hablo hsLo0
+    hsHi0 hs0
+  have hfhi := negMulLog_of_series qhi yhi sLo1 sHi1 k hqhi_pos hyhi habhi hsLo1
+    hsHi1 hs1
+  simp only [← negMulLog_eq] at hflo hfhi
+  have hup_lo := negMulLog_mono_le hqpos hqlo (lt_of_le_of_lt hqhi hu)
+  have hup_hi := negMulLog_mono_le (lt_of_lt_of_le hqpos hqlo) hqhi hu
+  exact ⟨lt_of_lt_of_le hflo.1 hup_lo, lt_of_le_of_lt hup_hi hfhi.2⟩
+
 end
 
 end BotgeLean
