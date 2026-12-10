@@ -361,6 +361,91 @@ theorem acceptance_wide_monotone (wide narrow : ℕ) (shift : ℝ)
     div_nonneg hT (le_of_lt (mul_pos (by norm_num : (0 : ℝ) < 2) hD))
   linarith
 
+theorem sum_range_three (f : ℕ → ℝ) :
+    ∑ i ∈ Finset.range 3, f i = f 0 + f 1 + f 2 := by
+  simp [Finset.sum_range_succ]
+
+theorem sum_range_four (f : ℕ → ℝ) :
+    ∑ i ∈ Finset.range 4, f i = f 0 + f 1 + f 2 + f 3 := by
+  simp [Finset.sum_range_succ]
+
+/-- `(10, 2)` puts 513, 512, 257 and 257 copies on the four width-2 residues. -/
+theorem rectangle_10_2 (shift : ℝ) :
+    rectangleMass 10 2 shift =
+      (513 : ℝ) * fejer 4 ((0 : ℝ) - shift) +
+        (512 : ℝ) * fejer 4 ((1 : ℝ) - shift) +
+        (257 : ℝ) * fejer 4 ((2 : ℝ) - shift) +
+        (257 : ℝ) * fejer 4 ((3 : ℝ) - shift) := by
+  have h0 : highCopies 10 2 0 = 256 := by
+    simpa using highCopies_bulk (wide := 10) (narrow := 2) (h := 0)
+      (by omega) (by omega) (by decide)
+  have h1 : highCopies 10 2 1 = 256 := by
+    simpa using highCopies_bulk (wide := 10) (narrow := 2) (h := 1)
+      (by omega) (by omega) (by decide)
+  have h2 : highCopies 10 2 2 = 1 := by
+    simpa using highCopies_edge (wide := 10) (narrow := 2) (by omega) (by omega)
+  have h3 : highCopies 10 2 3 = 0 := by
+    simpa using highCopies_zero (wide := 10) (narrow := 2) (h := 3)
+      (by omega) (by omega) (by decide)
+  have hthree : 2 ^ (2 - 1) + 1 = 3 := by norm_num
+  have hfour : 2 ^ 2 = 4 := by norm_num
+  unfold rectangleMass mmin
+  rw [hthree, hfour]
+  simp only [sum_range_three, sum_range_four, h0, h1, h2, h3]
+  -- Twelve weights. A negative difference is one full cycle below its residue.
+  have hd01 : fejer 4 ((0 : ℝ) - 1 - shift) = fejer 4 ((3 : ℝ) - shift) := by
+    have hmove := fejer_sub_size 4 ((3 : ℝ) - shift)
+    have harg : (0 : ℝ) - 1 - shift = ((3 : ℝ) - shift) - ((4 : ℕ) : ℝ) := by ring
+    rw [harg]
+    exact hmove
+  have hd02 : fejer 4 ((0 : ℝ) - 2 - shift) = fejer 4 ((2 : ℝ) - shift) := by
+    have hmove := fejer_sub_size 4 ((2 : ℝ) - shift)
+    have harg : (0 : ℝ) - 2 - shift = ((2 : ℝ) - shift) - ((4 : ℕ) : ℝ) := by ring
+    rw [harg]
+    exact hmove
+  have hd03 : fejer 4 ((0 : ℝ) - 3 - shift) = fejer 4 ((1 : ℝ) - shift) := by
+    have hmove := fejer_sub_size 4 ((1 : ℝ) - shift)
+    have harg : (0 : ℝ) - 3 - shift = ((1 : ℝ) - shift) - ((4 : ℕ) : ℝ) := by ring
+    rw [harg]
+    exact hmove
+  have hd12 : fejer 4 ((1 : ℝ) - 2 - shift) = fejer 4 ((3 : ℝ) - shift) := by
+    have hmove := fejer_sub_size 4 ((3 : ℝ) - shift)
+    have harg : (1 : ℝ) - 2 - shift = ((3 : ℝ) - shift) - ((4 : ℕ) : ℝ) := by ring
+    rw [harg]
+    exact hmove
+  have hd13 : fejer 4 ((1 : ℝ) - 3 - shift) = fejer 4 ((2 : ℝ) - shift) := by
+    have hmove := fejer_sub_size 4 ((2 : ℝ) - shift)
+    have harg : (1 : ℝ) - 3 - shift = ((2 : ℝ) - shift) - ((4 : ℕ) : ℝ) := by ring
+    rw [harg]
+    exact hmove
+  have hd23 : fejer 4 ((2 : ℝ) - 3 - shift) = fejer 4 ((3 : ℝ) - shift) := by
+    have hmove := fejer_sub_size 4 ((3 : ℝ) - shift)
+    have harg : (2 : ℝ) - 3 - shift = ((3 : ℝ) - shift) - ((4 : ℕ) : ℝ) := by ring
+    rw [harg]
+    exact hmove
+  simp only [Nat.cast_ofNat, Nat.cast_zero, Nat.cast_one, sub_zero]
+  simp only [hd01, hd02, hd03, hd12, hd13, hd23, zero_mul, add_zero]
+  ring
+
+/-- The grouped window at shift `3/8` is the retained mass at `(10, 2)`. -/
+theorem accept_10_2_6_rectangle :
+    (4690309921 / 10000000000 : ℝ) ≤ rectangleMass 10 2 (3 / 8) / 1024 ∧
+      rectangleMass 10 2 (3 / 8) / 1024 ≤ (4690309924 / 10000000000 : ℝ) := by
+  rw [rectangle_10_2]
+  exact accept_10_2_6_grouped
+
+/-- Growing the wide register any number of steps does not raise acceptance. -/
+theorem acceptance_wide_le (k wide narrow : ℕ) (shift : ℝ)
+    (hge : narrow ≤ wide) (hn : 1 ≤ narrow) :
+    rectangleMass (wide + k) narrow shift / ((2 ^ (wide + k) : ℕ) : ℝ) ≤
+      rectangleMass wide narrow shift / ((2 ^ wide : ℕ) : ℝ) := by
+  induction k with
+  | zero =>
+    simp
+  | succ k ih =>
+    have hstep := acceptance_wide_monotone (wide + k) narrow shift (by omega) hn
+    exact le_trans hstep ih
+
 end
 
 end BotgeLean
