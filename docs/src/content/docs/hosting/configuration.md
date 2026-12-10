@@ -47,13 +47,13 @@ issued to that application with the `identify` scope.
 | ------------------------ | ----------------------- | -------------------------------------- |
 | `BOTGE_QUANTUM_URL`      | unset                   | URL (`compose.quantum.yaml` sets it)   |
 | `BOTGE_QUANTUM_IMAGE`    | `mrewy/botge-quantum`   | Pinned digest for quantum sidecar      |
-| `BOTGE_QUANTUM_SECRET`   | unset                   | Optional Bearer secret (requires URL)  |
+| `BOTGE_QUANTUM_SECRET`   | unset                   | Bearer secret; the sidecar needs it    |
 | `BOTGE_CHEMISTRY_URL`    | unset                   | URL (`compose.chemistry.yaml` sets it) |
 | `BOTGE_CHEMISTRY_IMAGE`  | `mrewy/botge-chemistry` | Pinned digest for chemistry sidecar    |
-| `BOTGE_CHEMISTRY_SECRET` | unset                   | Optional Bearer secret (requires URL)  |
+| `BOTGE_CHEMISTRY_SECRET` | unset                   | Bearer secret; the sidecar needs it    |
 
 The bot still starts when either sidecar is offline; only the corresponding slash command reports it
-unavailable.
+unavailable. Each sidecar refuses to start without its secret, so set it before enabling the stack.
 
 ## `botge.config.json`
 

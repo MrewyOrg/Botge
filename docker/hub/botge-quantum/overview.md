@@ -19,8 +19,9 @@ sidecar is offline.
 
 ## Configuration
 
-- `BOTGE_QUANTUM_SECRET` (default empty): optional shared bearer token for `POST /v1/entangle`. Set
-  the same value on the bot. Empty turns auth off, for an isolated Compose network only.
+- `BOTGE_QUANTUM_SECRET` (required): shared bearer token for every route but `/healthz`. Set the
+  same value on the bot. The sidecar refuses to start when it is empty.
+- `BOTGE_SIDECAR_DOCS` (default off): set to `1` to serve `/docs` and `/openapi.json` for debugging.
 - `QDK_PYTHON_TELEMETRY` (default `none`): keeps QDK telemetry off.
 - `BOTGE_QUANTUM_IMAGE` (default `mrewy/botge-quantum`): Compose override for a tag or `@sha256`
   digest.
