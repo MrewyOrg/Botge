@@ -18,7 +18,13 @@ layer `2 (n - 1 - c) + (c - t)`. The last layer index is `2 (n - 1)`, so the blo
 depth `2 n - 1`. Gates in one layer are disjoint. The diagonal phases occupy layer
 `2 n - 1`, and the adjoint block is the time reversal on layers `2 n, …, 4 n - 2`.
 One wide Hadamard layer and one layer of controlled-NOT gates precede that filter, so
-the logical depth is exactly `4 n + 1`.
+the logical depth of this layering is exactly `4 n + 1`. `prop:compile` also says that
+the same gate set admits no shorter schedule, because each controlled phase on the spine
+fails to commute with the Hadamard on either of its qubits. Those pairs do not commute, so
+the `2 n - 1` forward spine gates occupy strictly increasing layers in every schedule that
+preserves the product. The paper's lower bound then continues through the diagonal phase
+on qubit `0` and the adjoint spine. That phase is not a `QGate`, so the full claim that
+nothing shorter than `4 n + 1` exists is not a theorem in this file.
 -/
 
 namespace BotgeLean
@@ -356,6 +362,266 @@ theorem depth_eq_logical (n : ℕ) (hn : 0 < n) :
 theorem narrow_depth (n : ℕ) (hn : 0 < n) :
     (4 * n - 2) + 1 = 4 * n - 1 := by
   omega
+
+/-- `2 ^ (c + 1) = 4 * 2 ^ (c - 1)` and `2 ^ c = 2 * 2 ^ (c - 1)`. -/
+theorem pow_pair (c : ℕ) (hc : 0 < c) :
+    2 ^ (c + 1) = 4 * 2 ^ (c - 1) ∧ 2 ^ c = 2 * 2 ^ (c - 1) := by
+  cases c with
+  | zero => omega
+  | succ k =>
+    refine ⟨?_, ?_⟩
+    · simp only [Nat.pow_succ]
+      have hk : k + 1 - 1 = k := by omega
+      rw [hk]
+      have hfour : 2 ^ k * 2 * 2 = 2 ^ k * 4 := by
+        rw [Nat.mul_assoc]
+      rw [hfour, Nat.mul_comm]
+    · simp [Nat.pow_succ, Nat.mul_comm]
+
+/-- Bit `q` of `2 ^ q` is `1`. -/
+theorem bit_pow (q : ℕ) : bit q (2 ^ q) = 1 := by
+  simp [bit, Nat.div_self (Nat.two_pow_pos q)]
+
+/-- Both high bits of `2 ^ c + 2 ^ (c - 1)` are `1`. -/
+theorem bit_pair (c : ℕ) (hc : 0 < c) :
+    bit c (2 ^ c + 2 ^ (c - 1)) = 1 ∧ bit (c - 1) (2 ^ c + 2 ^ (c - 1)) = 1 := by
+  have htwo : 2 ^ c = 2 * 2 ^ (c - 1) := by
+    cases c with
+    | zero => omega
+    | succ c =>
+      simp [Nat.pow_succ, Nat.mul_comm]
+  have hp : 0 < 2 ^ (c - 1) := Nat.two_pow_pos _
+  have hsum : 2 ^ c + 2 ^ (c - 1) = 3 * 2 ^ (c - 1) := by
+    rw [htwo]
+    ring
+  refine ⟨?_, ?_⟩
+  · rw [bit, hsum, htwo, Nat.mul_div_mul_right 3 2 hp]
+  · rw [bit, hsum, Nat.mul_div_left _ hp]
+
+/-- A Hadamard followed by a diagonal phase multiplies the column phase. -/
+theorem hadamard_mul_phase (n q c t k : ℕ) (y x : Fin (2 ^ n)) :
+    (gateMatrix n (QGate.H q) * gateMatrix n (QGate.CR c t k)) y x =
+      hAmp q x.1 y.1 * crPhase c t k x.1 := by
+  rw [Matrix.mul_apply]
+  refine (Finset.sum_eq_single x ?_ ?_).trans ?_
+  · intro z _ hzx
+    have hval : z.1 ≠ x.1 := fun h => hzx (Fin.ext h)
+    simp [gateMatrix, gateEntry, hval]
+  · intro hx
+    exact absurd (Finset.mem_univ x) hx
+  · simp [gateMatrix, gateEntry]
+
+/-- A diagonal phase followed by a Hadamard multiplies the row phase. -/
+theorem phase_mul_hadamard (n q c t k : ℕ) (y x : Fin (2 ^ n)) :
+    (gateMatrix n (QGate.CR c t k) * gateMatrix n (QGate.H q)) y x =
+      crPhase c t k y.1 * hAmp q x.1 y.1 := by
+  rw [Matrix.mul_apply]
+  refine (Finset.sum_eq_single y ?_ ?_).trans ?_
+  · intro z _ hzy
+    have hval : y.1 ≠ z.1 := fun h => hzy (Fin.ext h.symm)
+    simp [gateMatrix, gateEntry, hval]
+  · intro hy
+    exact absurd (Finset.mem_univ y) hy
+  · simp [gateMatrix, gateEntry]
+
+/-- The adjacent power-`1` phase does not commute with the Hadamard on its control. -/
+theorem phase_not_commute_control (n c : ℕ) (hc : 0 < c) (hn : c < n) :
+    gateMatrix n (QGate.H c) * gateMatrix n (QGate.CR c (c - 1) 1) ≠
+      gateMatrix n (QGate.CR c (c - 1) 1) * gateMatrix n (QGate.H c) := by
+  let xNat := 2 ^ c + 2 ^ (c - 1)
+  let yNat := 2 ^ (c - 1)
+  have hpow := pow_pair c hc
+  have hxlt : xNat < 2 ^ n := by
+    have hsum : 2 ^ c + 2 ^ (c - 1) = 3 * 2 ^ (c - 1) := by
+      rw [hpow.2]
+      ring
+    have hlt : xNat < 2 ^ (c + 1) := by
+      dsimp [xNat]
+      rw [hsum, hpow.1]
+      exact Nat.mul_lt_mul_of_pos_right (by norm_num) (Nat.two_pow_pos _)
+    exact lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) (by omega))
+  have hylt : yNat < 2 ^ n := by
+    dsimp [yNat]
+    exact Nat.pow_lt_pow_right (by decide : 1 < 2) (by omega)
+  let x : Fin (2 ^ n) := ⟨xNat, hxlt⟩
+  let y : Fin (2 ^ n) := ⟨yNat, hylt⟩
+  intro hcomm
+  have hentry := congr_fun (congr_fun hcomm y) x
+  rw [hadamard_mul_phase, phase_mul_hadamard] at hentry
+  have hbits := bit_pair c hc
+  have hybit : bit c yNat = 0 := by
+    dsimp [yNat]
+    simp only [bit]
+    have hlt : 2 ^ (c - 1) < 2 ^ c :=
+      Nat.pow_lt_pow_right (by decide : 1 < 2) (by omega)
+    rw [Nat.div_eq_of_lt hlt]
+  have hphaseX : crPhase c (c - 1) 1 xNat = Complex.I := by
+    dsimp [xNat, crPhase]
+    rw [hbits.1, hbits.2]
+    simp only [and_self, ↓reduceIte]
+    have harg : Complex.I * ↑Real.pi / 2 = ↑Real.pi / 2 * Complex.I := by ring
+    rw [harg]
+    exact Complex.exp_pi_div_two_mul_I
+  have hphaseY : crPhase c (c - 1) 1 yNat = 1 := by
+    simp [crPhase, hybit]
+  have hamp : hAmp c xNat yNat = amplitudeScale 2 := by
+    have hmod : xNat % 2 ^ c = yNat % 2 ^ c := by
+      dsimp [xNat, yNat]
+      have hlt : 2 ^ (c - 1) < 2 ^ c :=
+        Nat.pow_lt_pow_right (by decide : 1 < 2) (by omega)
+      rw [Nat.add_mod, Nat.mod_self, zero_add, Nat.mod_eq_of_lt hlt]
+      exact Nat.mod_eq_of_lt hlt
+    have hdiv : xNat / 2 ^ (c + 1) = yNat / 2 ^ (c + 1) := by
+      dsimp [xNat, yNat]
+      have hx : xNat < 2 ^ (c + 1) := by
+        have hsum : 2 ^ c + 2 ^ (c - 1) = 3 * 2 ^ (c - 1) := by
+          rw [hpow.2]
+          ring
+        dsimp [xNat]
+        rw [hsum, hpow.1]
+        exact Nat.mul_lt_mul_of_pos_right (by norm_num) (Nat.two_pow_pos _)
+      have hy : yNat < 2 ^ (c + 1) := by
+        dsimp [yNat]
+        exact Nat.pow_lt_pow_right (by decide : 1 < 2) (by omega)
+      rw [Nat.div_eq_of_lt hx, Nat.div_eq_of_lt hy]
+    have hsign : bit c yNat * bit c xNat = 0 := by simp [hybit]
+    simp [hAmp, hmod, hdiv, hsign]
+  rw [hamp, hphaseX, hphaseY] at hentry
+  have hscale : amplitudeScale 2 ≠ 0 := by
+    unfold amplitudeScale
+    change ((2 : ℂ)⁻¹) ^ (1 / 2 : ℂ) ≠ 0
+    rw [Complex.cpow_def_of_ne_zero (by norm_num)]
+    exact Complex.exp_ne_zero _
+  have hdiff : (Complex.I - 1) ≠ 0 := by
+    intro h
+    have := congrArg Complex.re h
+    simp [Complex.sub_re, Complex.I_re, Complex.one_re] at this
+  rw [one_mul] at hentry
+  nth_rw 2 [← mul_one (amplitudeScale 2)] at hentry
+  have hzero : amplitudeScale 2 * Complex.I - amplitudeScale 2 * 1 = 0 :=
+    sub_eq_zero.mpr hentry
+  rw [← mul_sub] at hzero
+  exact mul_ne_zero hscale hdiff hzero
+
+/-- A nonzero scale times `I` is not the scale itself. -/
+theorem amp_phase_ne (a : ℂ) (ha : a ≠ 0) : a * Complex.I ≠ a := by
+  intro h
+  nth_rw 2 [← mul_one a] at h
+  have hzero : a * Complex.I - a * 1 = 0 := sub_eq_zero.mpr h
+  rw [← mul_sub] at hzero
+  have hdiff : Complex.I - 1 ≠ 0 := by
+    intro hI
+    have := congrArg Complex.re hI
+    simp [Complex.sub_re, Complex.I_re, Complex.one_re] at this
+  exact mul_ne_zero ha hdiff hzero
+
+/-- The adjacent power-`1` phase does not commute with the Hadamard on its target. -/
+theorem phase_not_commute_target (n c : ℕ) (hc : 0 < c) (hn : c < n) :
+    gateMatrix n (QGate.H (c - 1)) * gateMatrix n (QGate.CR c (c - 1) 1) ≠
+      gateMatrix n (QGate.CR c (c - 1) 1) * gateMatrix n (QGate.H (c - 1)) := by
+  let xNat := 2 ^ c + 2 ^ (c - 1)
+  let yNat := 2 ^ c
+  have hpow := pow_pair c hc
+  have hxlt : xNat < 2 ^ n := by
+    have hsum : 2 ^ c + 2 ^ (c - 1) = 3 * 2 ^ (c - 1) := by
+      rw [hpow.2]
+      ring
+    have hlt : xNat < 2 ^ (c + 1) := by
+      dsimp [xNat]
+      rw [hsum, hpow.1]
+      exact Nat.mul_lt_mul_of_pos_right (by norm_num) (Nat.two_pow_pos _)
+    exact lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) (by omega))
+  have hylt : yNat < 2 ^ n := by
+    dsimp [yNat]
+    exact Nat.pow_lt_pow_right (by decide : 1 < 2) (Nat.lt_of_le_of_lt (Nat.le_refl c) hn)
+  let x : Fin (2 ^ n) := ⟨xNat, hxlt⟩
+  let y : Fin (2 ^ n) := ⟨yNat, hylt⟩
+  intro hcomm
+  have hentry := congr_fun (congr_fun hcomm y) x
+  rw [hadamard_mul_phase, phase_mul_hadamard] at hentry
+  have hbits := bit_pair c hc
+  have hybit : bit (c - 1) yNat = 0 := by
+    dsimp [yNat]
+    have htwo : 2 ^ c = 2 * 2 ^ (c - 1) := hpow.2
+    simp only [bit, htwo]
+    have hp := Nat.two_pow_pos (c - 1)
+    rw [Nat.div_eq_of_eq_mul_left hp rfl]
+  have hphaseX : crPhase c (c - 1) 1 xNat = Complex.I := by
+    dsimp [xNat, crPhase]
+    rw [hbits.1, hbits.2]
+    simp only [and_self, ↓reduceIte]
+    have harg : Complex.I * ↑Real.pi / 2 = ↑Real.pi / 2 * Complex.I := by ring
+    rw [harg]
+    exact Complex.exp_pi_div_two_mul_I
+  have hphaseY : crPhase c (c - 1) 1 yNat = 1 := by
+    have hneg : ¬ (bit c yNat = 1 ∧ bit (c - 1) yNat = 1) := by
+      rw [hybit]
+      intro hcond
+      exact Nat.zero_ne_one hcond.2
+    simpa only [crPhase] using ite_eq_right hneg
+  have hamp : hAmp (c - 1) xNat yNat = amplitudeScale 2 := by
+    have hp : 0 < 2 ^ (c - 1) := Nat.two_pow_pos _
+    have h3 : 2 ^ c + 2 ^ (c - 1) = 3 * 2 ^ (c - 1) := by
+      rw [hpow.2]
+      ring
+    have hmod : xNat % 2 ^ (c - 1) = yNat % 2 ^ (c - 1) := by
+      dsimp [xNat, yNat]
+      rw [h3, Nat.mul_mod_left, hpow.2, Nat.mul_mod_left]
+    have hc1 : c - 1 + 1 = c := by omega
+    have hdiv : xNat / 2 ^ (c - 1 + 1) = yNat / 2 ^ (c - 1 + 1) := by
+      dsimp [xNat, yNat]
+      rw [hc1, h3, hpow.2, Nat.mul_div_mul_right 3 2 hp]
+      have hpos : 0 < 2 * 2 ^ (c - 1) := Nat.mul_pos (by decide) hp
+      rw [Nat.div_self hpos]
+    have hsign : bit (c - 1) yNat * bit (c - 1) xNat = 0 := by
+      rw [hybit, Nat.zero_mul]
+    simp only [hAmp, hmod, hdiv, hsign, pow_zero, mul_one, and_self, ite_true]
+  rw [hamp, hphaseX, hphaseY, one_mul] at hentry
+  have hscale : amplitudeScale 2 ≠ 0 := by
+    unfold amplitudeScale
+    change ((2 : ℂ)⁻¹) ^ (1 / 2 : ℂ) ≠ 0
+    rw [Complex.cpow_def_of_ne_zero (by norm_num)]
+    exact Complex.exp_ne_zero _
+  exact amp_phase_ne _ hscale hentry
+
+/-- Consecutive spine gates do not commute. -/
+theorem spine_not_commute (n j : ℕ) (hn : 1 < n) (hj : j + 1 < 2 * n - 1) :
+    gateMatrix n (spineGate n j) * gateMatrix n (spineGate n (j + 1)) ≠
+      gateMatrix n (spineGate n (j + 1)) * gateMatrix n (spineGate n j) := by
+  unfold spineGate
+  by_cases he : j % 2 = 0
+  · have ho : (j + 1) % 2 ≠ 0 := by omega
+    have hdiv : (j + 1) / 2 = j / 2 := by omega
+    simp only [he, ho, hdiv, ite_true, ite_false]
+    have hc : 0 < n - 1 - j / 2 := by omega
+    have hlt : n - 1 - j / 2 < n := by omega
+    have htarget : n - 2 - j / 2 = n - 1 - j / 2 - 1 := by omega
+    rw [htarget]
+    exact phase_not_commute_control n _ hc hlt
+  · have ho : (j + 1) % 2 = 0 := by omega
+    have hdiv : (j + 1) / 2 = j / 2 + 1 := by omega
+    simp only [he, ho, hdiv, ite_false, ite_true]
+    have hc : 0 < n - 1 - j / 2 := by omega
+    have hlt : n - 1 - j / 2 < n := by omega
+    have hCR : n - 2 - j / 2 = n - 1 - j / 2 - 1 := by omega
+    have hH : n - 1 - (j / 2 + 1) = n - 1 - j / 2 - 1 := by omega
+    rw [hCR, hH]
+    exact (phase_not_commute_target n _ hc hlt).symm
+
+/-- A strictly increasing spine uses at least `2 n - 1` layers. -/
+theorem spine_depth_lower (n : ℕ) (hn : 0 < n) (layer : ℕ → ℕ)
+    (hinc : ∀ j, j + 1 < 2 * n - 1 → layer j < layer (j + 1)) :
+    layer 0 + (2 * n - 2) ≤ layer (2 * n - 2) := by
+  have hstep : ∀ j, j < 2 * n - 1 → layer 0 + j ≤ layer j := by
+    intro j hj
+    induction j with
+    | zero => simp
+    | succ j ih =>
+      have hlt : j < 2 * n - 1 := by omega
+      have hprev := ih hlt
+      have hup := hinc j (by omega)
+      omega
+  exact hstep (2 * n - 2) (by omega)
 
 end
 
