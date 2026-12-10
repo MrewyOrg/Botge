@@ -1,7 +1,7 @@
 /* Paints the guessing game page from a room state. */
 
 import { requireValue } from '../validation.ts';
-import type { GamePhase, GameState } from './game-state.ts';
+import { type GamePhase, type GameState, limitedGuess } from './game-state.ts';
 
 /** Blur at the start of a round, in pixels on the displayed image. */
 const START_BLUR_PX = 28 as const;
@@ -331,9 +331,10 @@ export function createGameRenderer(options: RendererOptions): {
     drawGuesses(current);
     hint.hidden = !guessing || current.hint === undefined;
     hint.textContent = guessing ? (current.hint ?? '') : '';
-    // The hint has one character per character of the name, so a longer guess cannot be right.
-    guess.maxLength =
-      guessing && current.hint !== undefined ? current.hint.length : DEFAULT_GUESS_LENGTH;
+    // The view cuts a round's guess to the hint by Unicode scalars; maxLength counts UTF-16 units.
+    guess.maxLength = DEFAULT_GUESS_LENGTH;
+    const limited = limitedGuess(current, guess.value);
+    if (limited !== guess.value) guess.value = limited;
     // The input stays on screen between rounds so the keyboard a tap opened on mobile stays up.
     const typing = current.phase !== 'lobby' && current.phase !== 'final';
     const wasGuessing = lastPhase === 'round';

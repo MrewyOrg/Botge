@@ -35,6 +35,25 @@ export type GameState = DeepReadonly<{
   notice?: string;
 }>;
 
+/**
+ * `typed` cut to the hint's length while a round is open, since a longer guess cannot match;
+ * otherwise `typed` unchanged. Lengths count Unicode scalars, as the server builds the hint, so
+ * an emoji or a combining accent is one character on every client.
+ *
+ * @param state - The room state, if any.
+ * @param typed - The typed guess.
+ * @returns The guess the field keeps.
+ */
+export function limitedGuess(
+  state: Pick<GameState, 'phase' | 'hint'> | undefined,
+  typed: string
+): string {
+  if (state?.phase !== 'round' || state.hint === undefined) return typed;
+  const { length } = Array.from(state.hint);
+  const scalars = Array.from(typed);
+  return scalars.length > length ? scalars.slice(0, length).join('') : typed;
+}
+
 /** A message from the room: its new state, a wrong guess, or a failure to join. */
 export type GameMessage =
   | { readonly type: 'state'; readonly state: GameState }

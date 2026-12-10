@@ -2,7 +2,7 @@
 
 import { createGameSession } from './game-connection.ts';
 import { createGameRenderer } from './game-render.ts';
-import type { ConnectGame } from './game-state.ts';
+import { type ConnectGame, limitedGuess } from './game-state.ts';
 
 export { blurAt } from './game-render.ts';
 
@@ -110,6 +110,11 @@ export function mountGame(options: {
   (viewport ?? window).addEventListener('resize', () => {
     renderer.fit();
     renderer.reveal();
+  });
+  // A guess longer than the hint cannot match, so the field keeps only the hint's length.
+  guess.addEventListener('input', () => {
+    const limited = limitedGuess(renderer.state(), guess.value);
+    if (limited !== guess.value) guess.value = limited;
   });
   guess.addEventListener('focus', () => {
     renderer.fit();
