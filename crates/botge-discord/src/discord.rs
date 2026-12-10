@@ -15,36 +15,33 @@
 //! readiness changes.
 
 use std::{
-  collections::HashMap,
-  hash::{BuildHasher as _, Hash, RandomState},
+  hash::{BuildHasher as _, RandomState},
   num::NonZeroU64,
-  sync::{
-    Arc, Mutex, OnceLock, PoisonError,
-    atomic::{AtomicU64, Ordering},
-  },
+  sync::{Arc, Mutex, OnceLock, PoisonError},
   time::{Duration, Instant},
 };
 
 use reqwest::StatusCode;
 use serde::Deserialize;
 use serenity::{
-  all::{
-    ActivityData, ChannelType, CommandInteraction, ComponentInteraction, Context, EventHandler,
-    Guild, GuildId, Interaction, Member, Message, ModalInteraction, Permissions, Ready, UserId,
-  },
-  async_trait,
+  all::{ActivityData, Guild, GuildId, Member, UserId},
   cache::Cache,
   http::Http,
 };
-use tokio::sync::{Notify, watch};
+use tokio::sync::watch;
 
-use botge_app::access::{
-  AccessError as ApiError, AccessToken, Credential, FailureKind, GuildAccess, GuildRole,
-  Membership, SharedGuild, VoiceChannel,
-};
-use futures_util::{StreamExt as _, TryStreamExt as _};
+use botge_app::access::{AccessError as ApiError, AccessToken, Credential, FailureKind};
 
 use botge_domain::settings::discord_id;
+
+mod cache;
+mod events;
+mod guild;
+
+use cache::Expiring;
+pub use cache::MemberCache;
+pub use events::{Events, InteractionHandler};
+use guild::guild_access_error;
 
 /// OAuth application identity configured together to avoid mismatched constructor arguments.
 pub struct OAuthClient {
@@ -89,115 +86,6 @@ const MAX_LISTED_GUILDS: usize = 200;
 /// Membership lookups that may wait on Discord's REST API at once while listing servers.
 const GUILD_LOOKUPS: usize = 4;
 
-/// A bounded map whose entries expire a fixed time after they were stored.
-///
-/// When an insert finds the map full, expired entries are dropped first, then every entry.
-struct Expiring<K, V> {
-  entries: Mutex<HashMap<K, (Instant, V)>>,
-  limit: usize,
-}
-
-impl<K: Eq + Hash, V: Clone> Expiring<K, V> {
-  fn new(limit: usize) -> Self {
-    Self {
-      entries: Mutex::new(HashMap::new()),
-      limit,
-    }
-  }
-
-  /// Returns the value stored for `key` less than `ttl(value)` ago.
-  fn get(&self, key: &K, ttl: impl FnOnce(&V) -> Duration) -> Option<V> {
-    let now = Instant::now();
-    self
-      .entries
-      .lock()
-      .unwrap_or_else(PoisonError::into_inner)
-      .get(key)
-      .filter(|(stored, value)| now.duration_since(*stored) < ttl(value))
-      .map(|(_, value)| value.clone())
-  }
-
-  /// Stores `value`, replacing any earlier entry for `key`.
-  fn insert(&self, key: K, value: V, ttl: Duration) {
-    let now = Instant::now();
-    let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
-    if entries.len() >= self.limit {
-      entries.retain(|_, (stored, _)| now.duration_since(*stored) < ttl);
-      if entries.len() >= self.limit {
-        entries.clear();
-      }
-    }
-    entries.insert(key, (now, value));
-  }
-
-  /// Drops any entry stored for `key`.
-  fn remove(&self, key: &K) {
-    self
-      .entries
-      .lock()
-      .unwrap_or_else(PoisonError::into_inner)
-      .remove(key);
-  }
-}
-
-/// Member records fetched over REST, shared between the Activity API and the gateway handler.
-///
-/// The gateway handler forgets a member as soon as Discord reports them removed, kicked or banned,
-/// so a removed member loses access at once instead of after [`MEMBER_CACHE_TTL`].
-#[derive(Clone)]
-pub struct MemberCache(Arc<RestMembers>);
-
-/// REST member records by guild and user, and a count of removals so a fetch that a removal
-/// overtook is not cached.
-struct RestMembers {
-  /// `None` records that the user is not a member.
-  records: Expiring<(GuildId, UserId), Option<Arc<Member>>>,
-  removals: AtomicU64,
-}
-
-impl Default for MemberCache {
-  fn default() -> Self {
-    Self(Arc::new(RestMembers {
-      records: Expiring::new(USER_CACHE_LIMIT),
-      removals: AtomicU64::new(0),
-    }))
-  }
-}
-
-impl MemberCache {
-  /// Forgets the REST record of `user` in `guild`, so the next request asks Discord again.
-  ///
-  /// A REST fetch already in flight when this runs is not cached when it returns.
-  pub fn forget(&self, guild: GuildId, user: UserId) {
-    self.0.removals.fetch_add(1, Ordering::AcqRel);
-    self.0.records.remove(&(guild, user));
-  }
-
-  /// A mark to pass to [`Self::insert`] once a fetch started before it returns.
-  fn mark(&self) -> u64 {
-    self.0.removals.load(Ordering::Acquire)
-  }
-
-  /// Caches `record` unless a member was forgotten since `mark`, when it may be stale.
-  fn insert(
-    &self,
-    mark: u64,
-    key: (GuildId, UserId),
-    record: Option<Arc<Member>>,
-    window: Duration,
-  ) {
-    if self.mark() == mark {
-      self.0.records.insert(key, record, window);
-    }
-  }
-}
-
-impl std::fmt::Debug for MemberCache {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-    f.debug_struct("MemberCache").finish_non_exhaustive()
-  }
-}
-
 /// Exchanges Activity authorization codes and uses the bot client to check guild permissions.
 pub struct DiscordAccess {
   application_id: NonZeroU64,
@@ -231,79 +119,6 @@ pub struct Gateway {
   pub ready: watch::Receiver<bool>,
   /// REST member records; share it with [`Events::members`] so removals take effect at once.
   pub members: MemberCache,
-}
-
-/// Reports the caller's administrator status and, for administrators, the selectable roles.
-fn membership_in(guild: &Guild, member: &Member) -> Membership {
-  let administrator = guild.member_permissions(member).administrator();
-  let mut roles = Vec::new();
-  if administrator {
-    // Exclude @everyone and integration-managed roles from the selectable roles.
-    roles.extend(
-      guild
-        .roles
-        .values()
-        .filter(|role| role.id.get() != guild.id.get() && !role.managed),
-    );
-    roles.sort_unstable_by_key(|role| (std::cmp::Reverse(role.position), role.id));
-  }
-  Membership {
-    administrator,
-    roles: member.roles.iter().map(ToString::to_string).collect(),
-    available_roles: roles
-      .into_iter()
-      .map(|role| GuildRole {
-        id: role.id.to_string(),
-        name: role.name.clone(),
-      })
-      .collect(),
-  }
-}
-
-/// Describes a cached server for the caller's server picker.
-fn shared_guild(guild: &Guild, member: &Member) -> SharedGuild {
-  SharedGuild {
-    id: guild.id.to_string(),
-    name: guild.name.clone(),
-    icon: guild.icon_url(),
-    administrator: guild.member_permissions(member).administrator(),
-  }
-}
-
-/// Lists the voice channels Botge can view and join, sorted as Discord shows them.
-///
-/// # Errors
-///
-/// Returns a forbidden error unless `member` administers the guild.
-fn voice_choices(
-  guild: &Guild,
-  member: &Member,
-  bot: &Member,
-) -> Result<Vec<VoiceChannel>, ApiError> {
-  if !guild.member_permissions(member).administrator() {
-    return Err(ApiError::FORBIDDEN);
-  }
-  // Evaluate the bot's channel-specific permissions, including Discord overrides.
-  let mut channels: Vec<_> = guild
-    .channels
-    .values()
-    .filter(|channel| {
-      channel.kind == ChannelType::Voice
-        && guild
-          .user_permissions_in(channel, bot)
-          .contains(Permissions::VIEW_CHANNEL | Permissions::CONNECT)
-    })
-    .collect();
-  channels.sort_unstable_by_key(|channel| (channel.position, channel.id));
-  Ok(
-    channels
-      .into_iter()
-      .map(|channel| VoiceChannel {
-        id: channel.id.to_string(),
-        name: channel.name.clone(),
-      })
-      .collect(),
-  )
 }
 
 impl DiscordAccess {
@@ -629,267 +444,6 @@ fn discord_client() -> Result<&'static reqwest::Client, reqwest::Error> {
 /// Keeps OAuth transport and decoding errors out of logs because they may contain credentials.
 fn oauth_error(_error: reqwest::Error) -> ApiError {
   ApiError::upstream("Discord OAuth request failed")
-}
-
-impl GuildAccess for DiscordAccess {
-  async fn exchange_code(&self, code: &str) -> Result<AccessToken, ApiError> {
-    self.exchange_code(code).await
-  }
-
-  /// Resolves the OAuth caller without requesting guild details.
-  ///
-  /// # Errors
-  ///
-  /// Returns credential, Discord transport, or identity-decoding errors from `identify`.
-  async fn user_id(&self, credential: &Credential) -> Result<NonZeroU64, ApiError> {
-    NonZeroU64::new(self.identify(credential).await?.get()).ok_or(ApiError::UNAUTHORIZED)
-  }
-
-  /// Fetches the caller's membership and returns role choices only to administrators.
-  ///
-  /// # Errors
-  ///
-  /// Returns credential errors or failures reading the current guild and member. Missing
-  /// or inaccessible Discord records become membership-denial errors.
-  async fn membership(
-    &self,
-    guild: NonZeroU64,
-    credential: &Credential,
-  ) -> Result<Membership, ApiError> {
-    let user = self.identify(credential).await?;
-    let guild = GuildId::new(guild.get());
-    let member = self.member(guild, user).await?;
-    self.read_guild(guild, |cached| membership_in(cached, &member))
-  }
-
-  /// Lists voice channels where Botge has both View Channel and Connect permissions.
-  ///
-  /// # Errors
-  ///
-  /// Returns an error for invalid credentials, insufficient administrator access, or failed
-  /// Discord guild or member lookups.
-  async fn voice_channels(
-    &self,
-    guild: NonZeroU64,
-    credential: &Credential,
-  ) -> Result<Vec<VoiceChannel>, ApiError> {
-    let user = self.identify(credential).await?;
-    let guild = GuildId::new(guild.get());
-    let (member, bot) =
-      tokio::try_join!(self.member(guild, user), self.member(guild, self.bot_user))?;
-    self.read_guild(guild, |cached| voice_choices(cached, &member, &bot))?
-  }
-
-  /// Checks the caller's membership in each server the gateway has delivered.
-  ///
-  /// Cached members answer at once. Others are fetched over REST, four at a time,
-  /// and share the member and denial windows of [`Self::membership`]. At most
-  /// 200 servers are checked, in ID order.
-  ///
-  /// # Errors
-  ///
-  /// Returns credential errors, a starting error before the gateway is ready, and REST failures
-  /// other than a membership denial.
-  async fn guilds(&self, credential: &Credential) -> Result<Vec<SharedGuild>, ApiError> {
-    let user = self.identify(credential).await?;
-    if !*self.ready.borrow() {
-      return Err(STARTING);
-    }
-    let mut ids: Vec<_> = self
-      .gateway
-      .guilds()
-      .into_iter()
-      .filter(|id| self.gateway.guild(*id).is_some())
-      .collect();
-    ids.sort_unstable();
-    ids.truncate(MAX_LISTED_GUILDS);
-    let found: Vec<Option<SharedGuild>> = futures_util::stream::iter(ids)
-      .map(|id| async move {
-        match self.member(id, user).await {
-          Ok(member) => Ok(
-            self
-              .read_guild(id, |guild| shared_guild(guild, &member))
-              .ok(),
-          ),
-          Err(error) if error.0 == FailureKind::PermissionDenied => Ok(None),
-          Err(error) => Err(error),
-        }
-      })
-      .buffer_unordered(GUILD_LOOKUPS)
-      .try_collect()
-      .await?;
-    let mut guilds: Vec<_> = found.into_iter().flatten().collect();
-    guilds.sort_by_cached_key(|guild| (guild.name.to_lowercase(), guild.id.clone()));
-    Ok(guilds)
-  }
-}
-
-/// Maps inaccessible guild or member records to the Activity's membership error.
-fn guild_access_error(error: serenity::Error) -> ApiError {
-  if matches!(&error, serenity::Error::Http(http) if http.status_code().is_some_and(|code| matches!(code.as_u16(), 403 | 404)))
-  {
-    return ApiError::NOT_MEMBER;
-  }
-  ApiError::upstream(error)
-}
-
-/// Discord interaction and prefix callbacks invoked by the gateway.
-///
-/// [`Events`] stores one handler and forwards ready, interaction, and message callbacks to it.
-pub trait InteractionHandler: std::fmt::Debug + Send + Sync {
-  /// Replaces the bot's global commands with the handler's current set.
-  ///
-  /// # Errors
-  ///
-  /// Returns the handler's registration failure.
-  fn register(&self, http: &Http) -> impl Future<Output = anyhow::Result<()>> + Send;
-
-  /// Answers one slash command.
-  ///
-  /// # Errors
-  ///
-  /// Returns the handler's reply failure.
-  fn respond(
-    &self,
-    http: &Http,
-    command: CommandInteraction,
-  ) -> impl Future<Output = anyhow::Result<()>> + Send;
-
-  /// Returns choices for one slash-command option.
-  ///
-  /// # Errors
-  ///
-  /// Returns the handler's autocomplete failure.
-  fn autocomplete(
-    &self,
-    http: &Http,
-    command: CommandInteraction,
-  ) -> impl Future<Output = anyhow::Result<()>> + Send;
-
-  /// Answers one button or select interaction.
-  ///
-  /// # Errors
-  ///
-  /// Returns the handler's component failure.
-  fn component(
-    &self,
-    http: &Http,
-    button: ComponentInteraction,
-  ) -> impl Future<Output = anyhow::Result<()>> + Send;
-
-  /// Answers one submitted modal.
-  ///
-  /// # Errors
-  ///
-  /// Returns the handler's modal failure.
-  fn modal(
-    &self,
-    http: &Http,
-    modal: ModalInteraction,
-  ) -> impl Future<Output = anyhow::Result<()>> + Send;
-
-  /// Replies to one gateway message when it is a prefix command.
-  ///
-  /// # Errors
-  ///
-  /// Returns the handler's message-reply failure.
-  fn respond_message(
-    &self,
-    http: &Http,
-    message: &Message,
-  ) -> impl Future<Output = anyhow::Result<()>> + Send;
-}
-
-/// Gateway callbacks and the shared state used to start or reconcile workers.
-#[derive(Debug)]
-pub struct Events<H: InteractionHandler> {
-  /// Interaction and prefix command adapter.
-  pub commands: H,
-  /// Whether Ready events may register managed commands.
-  pub register_commands: bool,
-  /// Records the first successful registration. A failed attempt can retry on a later Ready event.
-  pub registration: tokio::sync::OnceCell<()>,
-  /// Gateway readiness shared with health and background workers.
-  pub ready: watch::Sender<bool>,
-  /// Wakes voice reconciliation after gateway events.
-  pub voice_changed: Arc<Notify>,
-  /// REST member records shared with [`Gateway::members`]; member removals evict them.
-  pub members: MemberCache,
-}
-
-impl<H: InteractionHandler> Events<H> {
-  /// Invalidates readiness during reconnects; only Ready or Resumed may restore it.
-  fn set_gateway_stage(&self, stage: serenity::gateway::ConnectionStage) {
-    if stage != serenity::gateway::ConnectionStage::Connected {
-      self.ready.send_replace(false);
-    }
-  }
-}
-
-#[async_trait]
-impl<H: InteractionHandler> EventHandler for Events<H> {
-  /// Signals readiness and attempts global registration if the operator enabled it.
-  async fn ready(&self, ctx: Context, data_about_bot: Ready) {
-    tracing::info!(user = %data_about_bot.user.id, message = "Discord gateway ready");
-    self.ready.send_replace(true);
-    self.voice_changed.notify_one();
-    if self.register_commands
-      && let Err(error) = self
-        .registration
-        .get_or_try_init(|| self.commands.register(&ctx.http))
-        .await
-    {
-      tracing::error!(%error, message = "could not register Discord commands");
-    }
-  }
-
-  /// Dispatches supported interactions and logs reply failures at the gateway boundary.
-  async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
-    let result = match interaction {
-      Interaction::Command(command) => self.commands.respond(&ctx.http, command).await,
-      Interaction::Autocomplete(command) => self.commands.autocomplete(&ctx.http, command).await,
-      Interaction::Component(button) => self.commands.component(&ctx.http, button).await,
-      Interaction::Modal(modal) => self.commands.modal(&ctx.http, modal).await,
-      _ => return,
-    };
-    if let Err(error) = result {
-      tracing::warn!(%error, message = "could not respond to interaction");
-    }
-  }
-
-  /// Passes gateway messages through the prefix reply handler.
-  async fn message(&self, ctx: Context, new_message: Message) {
-    if let Err(error) = self.commands.respond_message(&ctx.http, &new_message).await {
-      tracing::warn!(%error, message = "could not reply to emote message");
-    }
-  }
-
-  /// Forgets a member who left, was kicked or was banned, so the Activity API stops trusting
-  /// their REST record. Discord sends this event for bans too, under `GUILD_MEMBERS`.
-  async fn guild_member_removal(
-    &self,
-    _context: Context,
-    guild_id: GuildId,
-    user: serenity::all::User,
-    _member_data_if_available: Option<Member>,
-  ) {
-    self.members.forget(guild_id, user.id);
-  }
-
-  /// Wakes voice reconciliation after a gateway resume.
-  async fn resume(&self, _context: Context, _event: serenity::all::ResumedEvent) {
-    self.ready.send_replace(true);
-    self.voice_changed.notify_one();
-  }
-
-  /// Removes readiness while the single gateway shard reconnects; Ready/Resumed restores it.
-  async fn shard_stage_update(
-    &self,
-    _context: Context,
-    event: serenity::gateway::ShardStageUpdateEvent,
-  ) {
-    self.set_gateway_stage(event.new);
-  }
 }
 
 #[cfg(test)]

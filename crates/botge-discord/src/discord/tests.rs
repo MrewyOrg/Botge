@@ -6,14 +6,17 @@
   reason = "Fixture failures and assertion panics describe test failures"
 )]
 
-use std::assert_matches;
+use std::{assert_matches, sync::atomic::Ordering};
 
 use axum::{
   Json, Router,
   response::IntoResponse as _,
   routing::{get, post},
 };
+use botge_app::access::GuildAccess;
 use serde_json::json;
+use serenity::all::{CommandInteraction, ComponentInteraction, Message, ModalInteraction};
+use tokio::sync::Notify;
 
 use super::*;
 use crate::test_support::{
