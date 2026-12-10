@@ -436,6 +436,31 @@ fn enables_quantum_only_with_a_valid_sidecar_url() {
 }
 
 #[test]
+fn warns_when_a_sidecar_url_has_no_secret() -> Result<()> {
+  let logs = botge_test_support::TestLogs::default();
+  tracing::subscriber::with_default(logs.subscriber(), || {
+    let env = HashMap::from([
+      ("DISCORD_TOKEN", "fixture"),
+      ("BOTGE_QUANTUM_URL", "http://quantum:3090"),
+      ("BOTGE_CHEMISTRY_URL", "http://chemistry:3091"),
+      ("BOTGE_CHEMISTRY_SECRET", "fixture"),
+    ]);
+    let options = Options::read(&|key| env.get(key).map(ToString::to_string));
+    assert!(options.is_ok_and(|options| options.quantum.is_some()));
+  });
+  let text = logs.text()?;
+  assert_eq!(
+    text
+      .matches("sidecar URL is set without its secret")
+      .count(),
+    1
+  );
+  assert!(text.contains("BOTGE_QUANTUM_SECRET"));
+  assert!(!text.contains("BOTGE_CHEMISTRY_SECRET"));
+  Ok(())
+}
+
+#[test]
 fn enables_chemistry_only_with_a_valid_sidecar_url() {
   let read = |pairs: &[(&str, &str)]| {
     let mut env = HashMap::from([("DISCORD_TOKEN", "fixture")]);

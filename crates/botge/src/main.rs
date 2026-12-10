@@ -116,8 +116,8 @@ impl Options {
   /// The bot token is required. Supplying Activity credentials also requires an application
   /// ID and enables the Activity listener, which defaults to the loopback address on port 3080.
   /// Command registration, the message prefix, and the companion app API are enabled only by the
-  /// literal value `true`. A non-blank `BOTGE_QUANTUM_URL` enables `/quantum-emote`, optionally
-  /// with `BOTGE_QUANTUM_SECRET`.
+  /// literal value `true`. A non-blank `BOTGE_QUANTUM_URL` enables `/quantum-emote` and expects
+  /// `BOTGE_QUANTUM_SECRET`; a URL without it only logs a warning, so the bot still starts.
   /// The lookup is borrowed so cold startup parsing shares one implementation across providers.
   ///
   /// # Errors
@@ -183,6 +183,17 @@ impl Options {
   }
 }
 
+/// Warns at startup when a sidecar URL is set without the secret the sidecar requires, since
+/// the sidecar then refuses to start and every request to it fails.
+fn warn_without_secret(name: &str, missing: bool) {
+  if missing {
+    tracing::warn!(
+      variable = name,
+      message = "sidecar URL is set without its secret; the sidecar refuses to start without it"
+    );
+  }
+}
+
 /// Builds the quantum sidecar client when `BOTGE_QUANTUM_URL` is set and not blank.
 ///
 /// The sidecar is optional at runtime: an offline sidecar only fails `/quantum-emote` requests.
@@ -201,6 +212,7 @@ fn quantum_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<Quantum
     return Ok(None);
   };
   let url = Url::parse(url.trim()).context("invalid BOTGE_QUANTUM_URL")?;
+  warn_without_secret("BOTGE_QUANTUM_SECRET", secret.is_none());
   Ok(Some(
     QuantumClient::new(&url, secret).context("invalid BOTGE_QUANTUM_URL")?,
   ))
@@ -226,6 +238,7 @@ fn chemistry_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<Chemi
     return Ok(None);
   };
   let url = Url::parse(url.trim()).context("invalid BOTGE_CHEMISTRY_URL")?;
+  warn_without_secret("BOTGE_CHEMISTRY_SECRET", secret.is_none());
   Ok(Some(
     ChemistryClient::new(&url, secret).context("invalid BOTGE_CHEMISTRY_URL")?,
   ))

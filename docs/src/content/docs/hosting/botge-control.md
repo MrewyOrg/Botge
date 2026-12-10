@@ -108,6 +108,11 @@ sudo botge-control refresh-units
 sudo botge-control teardown botge
 ```
 
+`stack enable quantum` (or `chemistry`) also writes a random `BOTGE_QUANTUM_SECRET` (or
+`BOTGE_CHEMISTRY_SECRET`) to the instance `.env` when it has no value, and keeps an existing one.
+`stack enable` and `stack disable` take the control lock, so they wait for no deploy: one that is
+running makes them fail with "Another control operation is active."
+
 `stack disable` stops and removes the sidecar's containers before it removes the stack from the
 config. If they cannot be stopped, the stack stays enabled. Run `up` afterwards so Botge picks up
 the change.

@@ -113,7 +113,7 @@ pub struct Secret(String);
 impl Secret {
   /// Wraps a configured secret without surrounding whitespace, as the sidecar reads it.
   ///
-  /// A blank value means the sidecar runs without authentication.
+  /// A blank value means no secret; the sidecar refuses to start without one.
   #[must_use]
   pub fn new(value: &str) -> Option<Self> {
     let value = value.trim();

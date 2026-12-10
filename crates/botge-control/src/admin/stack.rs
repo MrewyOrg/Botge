@@ -27,7 +27,8 @@ const ENV_FILE_MODE: u32 = 0o600;
 /// Directory mode for `nginx` subdirectory.
 const NGINX_DIR_MODE: u32 = 0o755;
 
-/// Enables `stack` in `config_path` and synchronizes embedded Compose files.
+/// Enables `stack` in `config_path`, synchronizes embedded Compose files, and gives a sidecar
+/// stack its bearer secret in `.env` if it has none.
 ///
 /// # Errors
 ///
@@ -39,7 +40,57 @@ pub fn enable_stack(config_path: &Path, stack: Stack) -> Result<InstanceConfig> 
     config.save_atomic(config_path)?;
   }
   sync_stack_files(&config)?;
+  if let Some(name) = stack_secret(stack) {
+    ensure_secret(&config.app_dir.join(".env"), name)?;
+  }
   Ok(config)
+}
+
+/// The value `line` assigns with `prefix` (`NAME=`), if it is that assignment.
+fn assigned<'line>(line: &'line str, prefix: &str) -> Option<&'line str> {
+  line.trim_start().strip_prefix(prefix).map(str::trim)
+}
+
+/// The bearer secret a sidecar `stack` requires, shared by the sidecar and Botge through `.env`.
+const fn stack_secret(stack: Stack) -> Option<&'static str> {
+  match stack {
+    Stack::Activity => None,
+    Stack::Quantum => Some("BOTGE_QUANTUM_SECRET"),
+    Stack::Chemistry => Some("BOTGE_CHEMISTRY_SECRET"),
+  }
+}
+
+/// Gives `name` a random 256-bit hex value in the `.env` at `env_path` unless it already has a
+/// non-blank one. A blank `name=` line is replaced; otherwise the value is appended.
+///
+/// # Errors
+///
+/// Returns an error if `.env` cannot be read or written, or the system has no randomness.
+pub fn ensure_secret(env_path: &Path, name: &str) -> Result<()> {
+  let text = fs::read_to_string(env_path).context("Failed to read .env.")?;
+  let prefix = format!("{name}=");
+  let value = |line| assigned(line, &prefix);
+  if text
+    .lines()
+    .filter_map(value)
+    .any(|value| !value.is_empty())
+  {
+    return Ok(());
+  }
+  let mut bytes = [0_u8; 32];
+  fs::File::open("/dev/urandom")
+    .and_then(|mut random| std::io::Read::read_exact(&mut random, &mut bytes))
+    .context("Failed to read /dev/urandom.")?;
+  let line = format!("{prefix}{}", hex::encode(bytes));
+  let mut lines: Vec<String> = text
+    .lines()
+    .filter(|line| value(line).is_none())
+    .map(str::to_owned)
+    .collect();
+  lines.push(line);
+  let mut updated = lines.join("\n");
+  updated.push('\n');
+  crate::write_atomic(env_path, updated.as_bytes(), ENV_FILE_MODE)
 }
 
 /// Returns the sidecar service a stack runs as its own container, if any.

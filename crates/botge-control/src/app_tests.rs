@@ -24,6 +24,7 @@ use crate::{
   cli::{Cli, Command},
   compose::tests::MockRunner,
   config::InstanceConfig,
+  lock::{ControlLock, LockMode},
   protocol::{Operation, PROTOCOL_VERSION, ResultStatus, ServerMessage, StreamKind},
   runner::{OsRelease, SysEnv},
 };
@@ -209,11 +210,12 @@ async fn dispatch_executes_stack_access_inspect_and_serve() -> Result<()> {
     vec!["botge-control", "stack", "sync"],
     vec!["botge-control", "stack", "disable", "quantum"],
   ] {
-    if argv.get(2) == Some(&"disable") {
-      runner.push_ok(""); // compose rm --stop --force quantum
-    }
-    if argv.get(2) != Some(&"list") {
-      runner.push_ok(""); // chown -R
+    // chown -h lock, compose rm --stop --force quantum, chown -R.
+    let replies = ["sync", "enable", "disable"]
+      .iter()
+      .position(|action| argv.get(2) == Some(action));
+    for _ in 0..replies.map_or(0, |at| at + 1) {
+      runner.push_ok("");
     }
     let cli = Cli::try_parse_from(argv)?;
     dispatch(&cli, &paths, &runner, &AppRootEnv, &fetcher).await?;
@@ -776,10 +778,12 @@ async fn stack_disable_keeps_the_stack_when_its_containers_cannot_be_stopped() -
   let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![Stack::Quantum]);
   cfg.home_dir = paths.home_base.join("botge");
   cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.lock_path = dir.path().join("botge.lock");
   let cfg_path = config_path_for(&paths.config_dir, &cfg.name);
   cfg.save_atomic(&cfg_path)?;
 
   let runner = MockRunner::default();
+  runner.push_ok(""); // chown -h lock
   runner.push_err_code(1, "daemon down");
   assert_matches!(
     dispatch(
@@ -792,6 +796,30 @@ async fn stack_disable_keeps_the_stack_when_its_containers_cannot_be_stopped() -
     .await,
     Err(_)
   );
+  assert_eq!(
+    InstanceConfig::load(&cfg_path)?.stacks,
+    vec![Stack::Quantum]
+  );
+
+  // Enabling or disabling a stack waits for no one: a held control lock refuses both.
+  let held = ControlLock::try_acquire(&cfg.lock_path, LockMode::Exclusive)?;
+  for action in ["enable", "disable"] {
+    let error = dispatch(
+      &Cli::try_parse_from(["botge-control", "stack", action, "chemistry"])?,
+      &paths,
+      &runner,
+      &AppRootEnv,
+      &AppMockFetcher::default(),
+    )
+    .await
+    .err()
+    .map(|error| error.to_string());
+    assert_eq!(
+      error.as_deref(),
+      Some("Another control operation is active.")
+    );
+  }
+  drop(held);
   assert_eq!(
     InstanceConfig::load(&cfg_path)?.stacks,
     vec![Stack::Quantum]
