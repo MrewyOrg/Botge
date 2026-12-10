@@ -260,6 +260,11 @@ impl Application {
 
   /// Rechecks ownership and commits a one-use quote form on a blocking worker.
   ///
+  /// The form is spent only once the change commits or fails for a reason other than the
+  /// input. An invalid or taken name, or a wrong confirmation, leaves it usable, so
+  /// [`Application::reopen_quote_form`] can show it again until it expires. The storage
+  /// version checks keep a form from applying twice.
+  ///
   /// # Errors
   ///
   /// Returns an error if the form was invalid, expired, stale, or issued to someone else,
@@ -273,7 +278,7 @@ impl Application {
     let pending = self
       .quote_controls
       .forms
-      .redeem(owner, token)
+      .read(owner, token)
       .map_err(QuoteProblem::from)?;
     let input = input.to_owned();
     let store = Arc::clone(&self.store);
@@ -298,12 +303,43 @@ impl Application {
       }
     })
     .await?;
+    let retryable = result
+      .as_ref()
+      .err()
+      .and_then(|error| error.downcast_ref())
+      .is_some_and(|problem| {
+        matches!(
+          problem,
+          QuoteProblem::Name | QuoteProblem::DuplicateName | QuoteProblem::Confirmation
+        )
+      });
+    if !retryable {
+      // Already spent or expired by now is fine: the outcome is reported either way.
+      let _spent = self.quote_controls.forms.redeem(owner, token);
+    }
     match result {
       Err(error) if error.downcast_ref() == Some(&QuoteProblem::Missing) => {
         bail!(QuoteProblem::Stale)
       }
       other => other,
     }
+  }
+
+  /// Shows an unspent form again after its input was rejected.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if the form is unknown, expired, spent, or issued to someone else.
+  pub fn reopen_quote_form(&self, owner: NonZeroU64, token: &str) -> Result<QuoteForm> {
+    let pending = self
+      .quote_controls
+      .forms
+      .read(owner, token)
+      .map_err(QuoteProblem::from)?;
+    Ok(QuoteForm {
+      token: token.to_owned(),
+      kind: form_kind(&pending),
+    })
   }
 
   /// Selects a page from one database snapshot without changing the caller's controls.
@@ -323,17 +359,22 @@ impl Application {
   ///
   /// Returns an error if the form control pool is full.
   fn issue_quote_form(&self, owner: NonZeroU64, pending: Pending) -> Result<QuoteForm> {
-    let kind = match &pending {
-      Pending::Save(_) => QuoteFormKind::Save,
-      Pending::Rename(version) => QuoteFormKind::Rename(version.name.clone()),
-      Pending::Delete(version) => QuoteFormKind::Delete(version.name.clone()),
-    };
+    let kind = form_kind(&pending);
     let token = self
       .quote_controls
       .forms
       .issue(owner, pending, FORM_LIFETIME)
       .map_err(QuoteProblem::from)?;
     Ok(QuoteForm { token, kind })
+  }
+}
+
+/// The data a client needs to show the form for `pending`.
+fn form_kind(pending: &Pending) -> QuoteFormKind {
+  match pending {
+    Pending::Save(_) => QuoteFormKind::Save,
+    Pending::Rename(version) => QuoteFormKind::Rename(version.name.clone()),
+    Pending::Delete(version) => QuoteFormKind::Delete(version.name.clone()),
   }
 }
 

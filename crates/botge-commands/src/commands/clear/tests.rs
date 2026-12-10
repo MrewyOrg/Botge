@@ -165,6 +165,12 @@ async fn confirms_clear_and_skips_pins_new_messages_and_already_deleted_messages
         .is_some_and(|text| text.contains(expected))
     );
   }
+  for answer in ["Yes", "yes", " YES ", "yEs"] {
+    assert!(confirmed_before(&modal(custom_id, answer, true, 11)?).is_some());
+  }
+  for answer in ["", "y", "yes please", "No"] {
+    assert!(confirmed_before(&modal(custom_id, answer, true, 11)?).is_none());
+  }
   for invalid in [
     "clear-messages:",
     "clear-messages:7",

@@ -35,6 +35,21 @@ impl CatalogEditor {
   }
 }
 
+/// Refuses an ordinary edit because the live catalog changed outside its recorded history.
+///
+/// A binary predating this history can write to the original tables after a rollback. An
+/// administrator resolves the drift by restoring a revision.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CatalogDrift;
+
+impl std::fmt::Display for CatalogDrift {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    f.write_str("the live catalog changed outside its recorded history")
+  }
+}
+
+impl std::error::Error for CatalogDrift {}
+
 /// Which parts of an earlier revision are allowed to be restored by operator policy.
 #[derive(Clone, Copy, Debug)]
 pub enum RestoreScope {
@@ -51,8 +66,6 @@ pub enum RestoreOutcome {
   Restored(u64),
   /// A different revision is now current, so the preview must be refreshed.
   Stale,
-  /// The live catalog was changed outside its recorded history.
-  Untracked,
   /// The selected revision is unavailable in this guild.
   Missing,
   /// The active state already matches the selected revision.
@@ -139,13 +152,11 @@ impl Store {
       &transaction.open_table(GUILD_EMOTES)?,
       &transaction.open_table(ADDED_EMOTES)?,
     )?;
-    if live == target {
-      return Ok(RestoreOutcome::Unchanged);
-    }
     // A binary predating this history can write to the original tables after a rollback.
+    // Restoring is how an administrator resolves that drift, so it records even a match.
     let recorded = snapshot(&transaction.open_table(SNAPSHOTS)?, guild, current_revision)?;
-    if recorded.as_ref() != Some(&live) {
-      return Ok(RestoreOutcome::Untracked);
+    if live == target && recorded.as_ref() == Some(&live) {
+      return Ok(RestoreOutcome::Unchanged);
     }
     if matches!(scope, RestoreScope::SettingsOnly) && live.additions != target.additions {
       return Ok(RestoreOutcome::AdditionsDisabled);
@@ -178,6 +189,12 @@ impl Store {
       &transaction.open_table(ADDED_EMOTES)?,
     )?;
     let latest = latest(&transaction.open_table(REVISIONS)?, guild)?;
+    let drifted = match latest {
+      Some(revision) => {
+        snapshot(&transaction.open_table(SNAPSHOTS)?, guild, revision)?.as_ref() != Some(&catalog)
+      }
+      None => false,
+    };
     if latest.is_none() {
       write_revision(
         &transaction,
@@ -191,6 +208,9 @@ impl Store {
       ControlFlow::Break(outcome) => return Ok(outcome),
       ControlFlow::Continue(outcome) => outcome,
     };
+    if drifted {
+      return Err(CatalogDrift.into());
+    }
     commit_catalog(
       transaction,
       editor,

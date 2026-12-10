@@ -246,18 +246,61 @@ fn protects_edits_from_an_older_binary_after_a_downgrade() -> Result<()> {
       ..GuildEmotes::default()
     },
   )?;
-  assert_eq!(
-    store.restore_catalog(EDITOR, 0, 1, RestoreScope::All)?,
-    RestoreOutcome::Untracked
-  );
+  // Ordinary edits are refused and write nothing until an administrator restores a revision.
+  let refused = store.add_emote(EDITOR, example("Next", "2"));
+  assert!(refused.is_err_and(|error| error.is::<CatalogDrift>()
+    && error.to_string() == "the live catalog changed outside its recorded history"));
+  let refused = store.remove_emote(EDITOR, "1");
+  assert!(refused.is_err_and(|error| error.is::<CatalogDrift>()));
+  let refused = store.save_guild_emotes(EDITOR, &GuildEmotes::default());
+  assert!(refused.is_err_and(|error| error.is::<CatalogDrift>()));
   assert!(store.guild_emotes(EDITOR.guild)?.allow_everyone);
+  assert_eq!(store.added_emotes(EDITOR.guild)?.len(), 1);
   assert_eq!(store.catalog_history(EDITOR.guild)?.current_revision, 1);
 
-  store.add_emote(EDITOR, example("Next", "2"))?;
+  // Unchanged saves and duplicate additions still answer without writing.
+  assert!(!store.save_guild_emotes(
+    EDITOR,
+    &GuildEmotes {
+      allow_everyone: true,
+      ..GuildEmotes::default()
+    }
+  )?);
   assert_eq!(
-    store.restore_catalog(EDITOR, 0, 2, RestoreScope::All)?,
+    store.add_emote(EDITOR, example("Other", "1"))?,
+    AddEmoteOutcome::DuplicateId
+  );
+
+  // Restoring the recorded revision resolves the drift, then ordinary edits work again.
+  assert_eq!(
+    store.restore_catalog(EDITOR, 1, 1, RestoreScope::All)?,
+    RestoreOutcome::Restored(2)
+  );
+  assert!(!store.guild_emotes(EDITOR.guild)?.allow_everyone);
+  assert_eq!(
+    store.add_emote(EDITOR, example("Next", "2"))?,
+    AddEmoteOutcome::Added
+  );
+  Ok(())
+}
+
+#[test]
+fn restoring_the_live_state_records_a_drifted_catalog() -> Result<()> {
+  let directory = tempfile::tempdir()?;
+  let store = Store::open(&directory.path().join("adopt.redb"))?;
+  store.add_emote(EDITOR, example("Added", "1"))?;
+  store.remove_emote(EDITOR, "1")?;
+  // An older binary writes the additions of revision 1 back without recording a revision.
+  store.save_json(ADDED_EMOTES, EDITOR.guild, &vec![example("Added", "1")])?;
+  assert_eq!(
+    store.restore_catalog(EDITOR, 1, 2, RestoreScope::All)?,
     RestoreOutcome::Restored(3)
   );
+  assert_eq!(
+    store.restore_catalog(EDITOR, 1, 3, RestoreScope::All)?,
+    RestoreOutcome::Unchanged
+  );
+  assert!(store.remove_emote(EDITOR, "1")?);
   Ok(())
 }
 
@@ -340,6 +383,13 @@ fn preserves_live_catalog_after_a_failed_history_write() -> Result<()> {
   transaction
     .open_table(REVISIONS)?
     .insert((guild, u64::MAX), metadata.as_str())?;
+  let live = serde_json::to_string(&CatalogSnapshot {
+    additions: vec![original.clone()],
+    ..CatalogSnapshot::default()
+  })?;
+  transaction
+    .open_table(SNAPSHOTS)?
+    .insert((guild, u64::MAX), live.as_str())?;
   transaction.commit()?;
 
   let error = store
@@ -460,6 +510,19 @@ fn catalog_op_strategy() -> impl Strategy<Value = CatalogOp> {
   ]
 }
 
+/// Formats an ordinary edit's outcome, or `Drift` when [`CatalogDrift`] refused it.
+///
+/// # Errors
+///
+/// Returns every other storage error.
+fn trace_edit<T>(result: Result<T>, format: impl FnOnce(T) -> String) -> Result<String> {
+  match result {
+    Ok(outcome) => Ok(format(outcome)),
+    Err(error) if error.is::<CatalogDrift>() => Ok("Drift".to_owned()),
+    Err(error) => Err(error),
+  }
+}
+
 /// Runs one step against `store` and returns its encoding and its outcome.
 ///
 /// # Errors
@@ -470,19 +533,24 @@ fn run_catalog_op(store: &Store, op: &CatalogOp) -> Result<(String, String)> {
   Ok(match *op {
     CatalogOp::Add { id, name, detail } => (
       format!("A {id} {name} {detail}"),
-      format!(
-        "{:?}",
-        store.add_emote(EDITOR, trace_emote(id, name, detail))?
-      ),
+      trace_edit(
+        store.add_emote(EDITOR, trace_emote(id, name, detail)),
+        |outcome| format!("{outcome:?}"),
+      )?,
     ),
     CatalogOp::Remove { id } => (
       format!("R {id}"),
-      store.remove_emote(EDITOR, &id.to_string())?.to_string(),
+      trace_edit(store.remove_emote(EDITOR, &id.to_string()), |removed| {
+        removed.to_string()
+      })?,
     ),
-    CatalogOp::Settings { policy } => {
-      store.save_guild_emotes(EDITOR, &trace_policy(policy))?;
-      (format!("S {policy}"), "Saved".to_owned())
-    }
+    CatalogOp::Settings { policy } => (
+      format!("S {policy}"),
+      trace_edit(
+        store.save_guild_emotes(EDITOR, &trace_policy(policy)),
+        |_| "Saved".to_owned(),
+      )?,
+    ),
     CatalogOp::Untracked { id, name, detail } => {
       let mut additions = store.added_emotes(guild)?;
       let key = id.to_string();
