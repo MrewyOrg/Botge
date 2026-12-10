@@ -260,28 +260,28 @@ impl Application {
 
   /// Rechecks ownership and commits a one-use quote form on a blocking worker.
   ///
-  /// The form is spent only once the change commits or fails for a reason other than the
-  /// input. An invalid or taken name, or a wrong confirmation, leaves it usable, so
-  /// [`Application::reopen_quote_form`] can show it again until it expires. The storage
-  /// version checks keep a form from applying twice.
+  /// The form is taken before any storage work, so two submissions of one form never both
+  /// commit. An invalid or taken name, or a wrong confirmation, puts it back with its original
+  /// deadline, so [`Application::reopen_quote_form`] can show it again until it expires.
   ///
   /// # Errors
   ///
-  /// Returns an error if the form was invalid, expired, stale, or issued to someone else,
-  /// the requested change was denied, or the storage task failed.
+  /// Returns an error if the form was invalid, expired, stale, already being submitted, or
+  /// issued to someone else, the requested change was denied, or the storage task failed.
   pub async fn submit_quote_form(
     &self,
     owner: NonZeroU64,
     token: &str,
     input: &str,
   ) -> Result<QuoteChange> {
-    let pending = self
+    let (pending, expires) = self
       .quote_controls
       .forms
-      .read(owner, token)
+      .take(owner, token)
       .map_err(QuoteProblem::from)?;
     let input = input.to_owned();
     let store = Arc::clone(&self.store);
+    let retry = pending.clone();
     let result = tokio::task::spawn_blocking(move || match pending {
       Pending::Save(text) => {
         let name = QuoteName::from_str(input.as_str())?;
@@ -313,9 +313,11 @@ impl Application {
           QuoteProblem::Name | QuoteProblem::DuplicateName | QuoteProblem::Confirmation
         )
       });
-    if !retryable {
-      // Already spent or expired by now is fine: the outcome is reported either way.
-      let _spent = self.quote_controls.forms.redeem(owner, token);
+    if retryable {
+      self
+        .quote_controls
+        .forms
+        .put_back(owner, token, retry, expires);
     }
     match result {
       Err(error) if error.downcast_ref() == Some(&QuoteProblem::Missing) => {
