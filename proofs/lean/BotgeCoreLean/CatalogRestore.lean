@@ -15,7 +15,9 @@ natural numbers; only their equality matters. The model proves:
 9. `restore_sets_live`: a successful restore makes the live catalog equal to the selected
    snapshot and records it as the newest revision.
 10. `tracked_*`: every recorded edit and restore keeps the newest snapshot equal to the live
-    catalog, so `tracked_restore_not_untracked` rules out `Untracked` for tracked guilds.
+    catalog. `drifted_edit_keeps_store`: once the live catalog drifts from its newest snapshot, an
+    ordinary edit is refused and writes nothing, and `restored_is_tracked`: a successful restore
+    always leaves the guild tracked again, so restoring resolves drift.
 11. `nodupIds_*`: emote IDs stay unique in the live catalog and in every snapshot.
 12. `preview_additions_unchanged_iff`: with unique IDs, the preview lists no added, removed or
     updated emote and no order change exactly when the additions are equal.
@@ -72,7 +74,6 @@ inductive Scope where
 inductive RestoreOutcome where
   | Restored (revision : Nat)
   | Stale
-  | Untracked
   | Missing
   | Unchanged
   | AdditionsDisabled
@@ -146,16 +147,25 @@ def writeLive (live : Snapshot) : Part → Snapshot → Snapshot
   | .settings, catalog => { live with settings := catalog.settings }
   | .additions, catalog => { live with additions := catalog.additions }
 
+/-- Whether the live catalog differs from its newest recorded snapshot (`CatalogDrift`). -/
+def drifted (s : Store) : Bool :=
+  match latest s with
+  | some current => snapshotAt s current != some s.live
+  | none => false
+
 /-- `edit_catalog`: `change` either refuses with an outcome or returns the outcome, the edited
-    catalog and the live table to write. The first recorded edit also records a baseline. -/
+    catalog and the live table to write. The first recorded edit also records a baseline. A change
+    on a drifted catalog is refused with `none` (`CatalogDrift`) and writes nothing. -/
 def editCatalog {β : Type} (s : Store) (change : Snapshot → β ⊕ (β × Part × Snapshot)) :
-    Store × β :=
+    Store × Option β :=
   match change s.live with
-  | .inl out => (s, out)
+  | .inl out => (s, some out)
   | .inr (out, part, catalog) =>
-    let baseline := if s.history.isEmpty then writeRevision [] none s.live else s.history
-    ({ live := writeLive s.live part catalog,
-       history := writeRevision baseline (some ((latest s).getD 0)) catalog }, out)
+    if drifted s then (s, none)
+    else
+      let baseline := if s.history.isEmpty then writeRevision [] none s.live else s.history
+      ({ live := writeLive s.live part catalog,
+         history := writeRevision baseline (some ((latest s).getD 0)) catalog }, some out)
 
 /-- `add_emote`: rejects a duplicate ID, a duplicate name or a full list, else appends. -/
 def addChange (e : Emote) (c : Snapshot) : AddOutcome ⊕ (AddOutcome × Part × Snapshot) :=
@@ -175,11 +185,11 @@ def settingsChange (settings : Nat) (c : Snapshot) : Unit ⊕ (Unit × Part × S
   if c.settings = settings then .inl ()
   else .inr ((), .settings, { c with settings := settings })
 
-def addEmote (s : Store) (e : Emote) : Store × AddOutcome := editCatalog s (addChange e)
+def addEmote (s : Store) (e : Emote) : Store × Option AddOutcome := editCatalog s (addChange e)
 
-def removeEmote (s : Store) (x : Nat) : Store × Bool := editCatalog s (removeChange x)
+def removeEmote (s : Store) (x : Nat) : Store × Option Bool := editCatalog s (removeChange x)
 
-def saveSettings (s : Store) (settings : Nat) : Store × Unit :=
+def saveSettings (s : Store) (settings : Nat) : Store × Option Unit :=
   editCatalog s (settingsChange settings)
 
 /-- A write to the live additions that bypasses history, as an older binary can make. -/
@@ -198,8 +208,7 @@ def restore (s : Store) (revision expected : Nat) (scope : Scope) : Store × Res
     else match snapshotAt s revision with
       | none => (s, .Missing)
       | some target =>
-        if s.live = target then (s, .Unchanged)
-        else if snapshotAt s current ≠ some s.live then (s, .Untracked)
+        if s.live = target ∧ snapshotAt s current = some s.live then (s, .Unchanged)
         else if scope = .settingsOnly ∧ s.live.additions ≠ target.additions then
           (s, .AdditionsDisabled)
         else
@@ -260,10 +269,13 @@ theorem tracked_editCatalog {β : Type} {s : Store} {change : Snapshot → β �
   | inr res =>
     obtain ⟨out, part, catalog⟩ := res
     have hlive := (hw out part catalog hc).1
-    intro r snap rest h
-    simp only [writeRevision, List.cons.injEq, Prod.mk.injEq] at h
-    obtain ⟨⟨_, rfl⟩, _⟩ := h
-    exact hlive.symm
+    simp only
+    split
+    · exact hs
+    · intro r snap rest h
+      simp only [writeRevision, List.cons.injEq, Prod.mk.injEq] at h
+      obtain ⟨⟨_, rfl⟩, _⟩ := h
+      exact hlive.symm
 
 theorem nodupIds_editCatalog {β : Type} {s : Store}
     {change : Snapshot → β ⊕ (β × Part × Snapshot)} (hs : NodupIds s) (hw : WellFormed s change) :
@@ -274,7 +286,10 @@ theorem nodupIds_editCatalog {β : Type} {s : Store}
   | inr res =>
     obtain ⟨out, part, catalog⟩ := res
     obtain ⟨hlive, hcat⟩ := hw out part catalog hc
-    refine ⟨by simpa [hc, hlive] using hcat, ?_⟩
+    simp only
+    split
+    · exact hs
+    refine ⟨by simpa [hlive] using hcat, ?_⟩
     intro entry hentry
     rcases mem_writeRevision hentry with rfl | hentry
     · exact hcat
@@ -390,13 +405,11 @@ theorem restore_sets_live {s s' : Store} {revision expected r : Nat} {scope : Sc
         · cases h
         · split at h
           · cases h
-          · split at h
-            · cases h
-            · cases h
-              have hce : current = expected := Classical.byContradiction heq
-              refine ⟨target, htarget, rfl, ?_, ?_, by rw [hce]⟩
-              · simp [latest, writeRevision, nextRevision]
-              · simp [snapshotAt, writeRevision, nextRevision]
+          · cases h
+            have hce : current = expected := Classical.byContradiction heq
+            refine ⟨target, htarget, rfl, ?_, ?_, by rw [hce]⟩
+            · simp [latest, writeRevision, nextRevision]
+            · simp [snapshotAt, writeRevision, nextRevision]
 
 /-- 10b. Restores keep the newest snapshot equal to the live catalog. -/
 theorem tracked_restore {s : Store} {revision expected : Nat} {scope : Scope} (hs : Tracked s) :
@@ -417,30 +430,40 @@ theorem tracked_restore {s : Store} {revision expected : Nat} {scope : Scope} (h
     · have := restore_refusal_keeps_store hr (fun r h => hout ⟨r, h⟩)
       simpa [this] using hs
 
-/-- 10c. A tracked guild's restore is never refused as `Untracked`. -/
-theorem tracked_restore_not_untracked {s : Store} {revision expected : Nat} {scope : Scope}
-    (hs : Tracked s) : (restore s revision expected scope).2 ≠ .Untracked := by
-  unfold restore
-  cases hlat : latest s with
-  | none => simp
-  | some current =>
-    cases hh : s.history with
-    | nil => simp [latest, hh] at hlat
-    | cons head rest =>
-      obtain ⟨r, snap⟩ := head
-      have hr : r = current := by simpa [latest, hh] using hlat
-      subst hr
-      have hsnap := snapshotAt_of_head hh
-      rw [hs r snap rest hh] at hsnap
-      simp only
-      split
-      · simp
-      · split
-        · simp
-        · split
-          · simp
-          · simp [hsnap]
-            split <;> simp
+/-- 10c. Once the live catalog drifts from its newest snapshot, an ordinary edit is refused
+    with `none` and writes nothing, whatever the change would have been. -/
+theorem drifted_edit_keeps_store {β : Type} {s : Store}
+    {change : Snapshot → β ⊕ (β × Part × Snapshot)} (hd : drifted s = true) :
+    (editCatalog s change).1 = s ∧
+      ((editCatalog s change).2 = none ↔ ∃ edit, change s.live = .inr edit) := by
+  unfold editCatalog
+  cases hc : change s.live with
+  | inl out => simp
+  | inr res => simp [hd]
+
+/-- 10d. A tracked guild never drifts, so its ordinary edits are never refused for drift. -/
+theorem tracked_not_drifted {s : Store} (hs : Tracked s) : drifted s = false := by
+  unfold drifted
+  cases hh : s.history with
+  | nil => simp [latest, hh]
+  | cons head rest =>
+    obtain ⟨r, snap⟩ := head
+    have hlat : latest s = some r := by simp [latest, hh]
+    have hsnap := snapshotAt_of_head hh
+    rw [hs r snap rest hh] at hsnap
+    simp [hlat, hsnap]
+
+/-- 10e. A successful restore leaves the guild tracked, even when it started drifted, so a
+    restore is how an administrator resolves drift. -/
+theorem restored_is_tracked {s s' : Store} {revision expected r : Nat} {scope : Scope}
+    (h : restore s revision expected scope = (s', .Restored r)) : Tracked s' := by
+  obtain ⟨target, _, hlive, hlat, hsnap, _⟩ := restore_sets_live h
+  intro r' snap rest hh
+  have hr : r' = r := by simpa [latest, hh] using hlat
+  subst hr
+  rw [snapshotAt_of_head hh] at hsnap
+  rw [hlive]
+  exact Option.some.inj hsnap
 
 /-- 11b. Restores keep emote IDs unique. -/
 theorem nodupIds_restore {s : Store} {revision expected : Nat} {scope : Scope} (hn : NodupIds s) :

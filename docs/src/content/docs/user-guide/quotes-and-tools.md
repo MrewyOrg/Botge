@@ -18,10 +18,14 @@ Save message text privately and repost it later without sending Discord mentions
 - **Delete Saved Quote** (message context menu): Removes a saved quote matching the selected
   message's text.
 
+If a quote form is rejected, for example because the name is taken or the delete confirmation was
+mistyped, Botge shows the reason with a **Try again** button that reopens the same form.
+
 ## `/clear-messages`
 
 Guild-only moderation command requiring **Administrator** permission. Fetches channel history,
 confirms with the administrator, and deletes earlier **unpinned** messages in the current channel.
+The administrator confirms by answering `yes` in any letter case within 60 seconds.
 
 ## Voice channel presence
 

@@ -88,10 +88,6 @@ impl Application {
         FailureKind::Conflict,
         "The catalog changed. Open a new restore preview.",
       )),
-      RestoreOutcome::Untracked => Err(AccessError(
-        FailureKind::Conflict,
-        "The catalog changed outside its history. Save a catalog edit before restoring.",
-      )),
       RestoreOutcome::AdditionsDisabled => Err(AccessError(
         FailureKind::PermissionDenied,
         "This revision changes added emotes, which are disabled by the operator.",

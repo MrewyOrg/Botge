@@ -41,10 +41,11 @@ use crate::tickets::Tickets;
 pub(crate) use random::token;
 mod room;
 
-/// Rounds in one match; a smaller pool shortens the match to one round per emote.
+/// Rounds in one match. Every match has exactly this many, because a match needs at least
+/// [`MIN_POOL`] eligible emotes and that is the same number.
 pub const ROUNDS: usize = 10;
 /// Distinct eligible emotes a guild needs before a match can start.
-pub const MIN_POOL: usize = 10;
+pub const MIN_POOL: usize = ROUNDS;
 /// How long players have to name an emote.
 pub const ROUND_TIME: Duration = Duration::from_secs(20);
 /// How long players see "get ready" while the round image loads, before the timer starts.
@@ -285,7 +286,7 @@ impl Rounds for Application {
       return Ok(None);
     }
     shuffle(&mut pool);
-    let rounds = pool.len().min(ROUNDS);
+    let rounds = ROUNDS;
     Ok(Some((
       rounds,
       pool.into_iter().take(rounds * 3).cloned().collect(),

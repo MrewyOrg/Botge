@@ -26,7 +26,12 @@ const NAME_TAKEN: ApiError = ApiError(
 /// The server reached its limit of individually added emotes.
 const CATALOG_FULL: ApiError = ApiError(
   FailureKind::Conflict,
-  "This server already has the maximum of 1,000 added emotes.",
+  botge_domain::emotes::CATALOG_FULL_MESSAGE,
+);
+/// A selected manager role is not one of the server's roles.
+const UNKNOWN_ROLE: ApiError = ApiError(
+  FailureKind::InvalidInput,
+  "One of the selected roles is not a role in this server.",
 );
 
 impl Application {
@@ -190,17 +195,31 @@ impl Application {
   }
 }
 
+/// The live catalog changed outside its history, so ordinary edits wait for a restore.
+const CATALOG_DRIFT: ApiError = ApiError(
+  FailureKind::Conflict,
+  "This server's emote catalog changed outside its history. An administrator must restore a \
+   catalog revision first.",
+);
+
 /// Runs transactional work off the executor and sanitizes local failures.
 ///
 /// # Errors
-/// Returns a sanitized failure if the worker or operation fails.
+/// Returns [`CATALOG_DRIFT`] for an edit refused on a drifted catalog, or a sanitized failure if
+/// the worker or operation fails.
 pub(crate) async fn database<T: Send + 'static>(
   work: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
 ) -> Result<T, ApiError> {
   tokio::task::spawn_blocking(work)
     .await
     .map_err(ApiError::internal)?
-    .map_err(ApiError::internal)
+    .map_err(|error| {
+      if error.is::<botge_storage::CatalogDrift>() {
+        CATALOG_DRIFT
+      } else {
+        ApiError::internal(error)
+      }
+    })
 }
 
 /// A catalog and the current caller's permitted catalog actions.
@@ -425,12 +444,22 @@ impl Application {
       guild,
       actor: Some(user_id(access, credential).await?),
     };
-    let saved = database(move || {
-      store.save_guild_emotes(editor, &saved)?;
-      Ok(saved)
+    let (saved, roles, changed) = database(move || {
+      let current = store.guild_emotes(guild)?;
+      let unknown = saved
+        .allowed_roles
+        .iter()
+        .any(|id| !roles.iter().any(|role| role.id == *id) && !current.allowed_roles.contains(id));
+      if unknown {
+        return Ok(Err(UNKNOWN_ROLE));
+      }
+      let changed = store.save_guild_emotes(editor, &saved)?;
+      Ok(Ok((saved, roles, changed)))
     })
-    .await?;
-    self.catalog_changed(crate::CatalogChange::Guild(guild));
+    .await??;
+    if changed {
+      self.catalog_changed(crate::CatalogChange::Guild(guild));
+    }
     Ok((saved, roles))
   }
   /// Reads a personal border under the current credential's authenticated identity.
