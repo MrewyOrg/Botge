@@ -381,6 +381,85 @@ theorem sin_pi_reflect (t : ℝ) : Real.sin (Real.pi * (1 - t)) = Real.sin (Real
 theorem sin_pi_neg (t : ℝ) : Real.sin (Real.pi * -t) = -Real.sin (Real.pi * t) := by
   rw [mul_neg, Real.sin_neg]
 
+/-- Lower and upper nine-decimal bounds of `log 2`, as rationals. -/
+def logTwoLo : ℚ := 6931471803 / 10000000000
+
+/-- Upper nine-decimal bound of `log 2`, as a rational. -/
+def logTwoHi : ℚ := 6931471808 / 10000000000
+
+theorem log_two_bounds_rat : logTwoLo < Real.log 2 ∧ Real.log 2 < logTwoHi := by
+  have h := log_two_d9
+  have hlo : (logTwoLo : ℝ) = 6931471803 / 10000000000 := by norm_num [logTwoLo]
+  have hhi : (logTwoHi : ℝ) = 6931471808 / 10000000000 := by norm_num [logTwoHi]
+  rw [hlo, hhi]
+  exact h
+
+/-- `log₂ q` for `q * 2^k ∈ [1/2, 1]`, from the degree-40 series of `log(1 - y)`. -/
+theorem log2_rescale (q : ℚ) (k : ℕ) (y : ℚ) (hq : (0 : ℝ) < q)
+    (hy : (y : ℝ) = 1 - (q : ℝ) * (2 : ℝ) ^ k) (hyabs : |(y : ℝ)| ≤ 1 / 2) :
+    |Real.log (q : ℝ) / Real.log 2 -
+        ((-(logSum 40 y) : ℝ) - (k : ℝ) * Real.log 2) / Real.log 2| ≤
+      (2 : ℝ)⁻¹ ^ 40 / Real.log 2 := by
+  have hseries := logSum_half_bound y hyabs
+  have hscale := log_rescale (q := (q : ℝ)) (k := k) hq
+  have hpos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hrewrite : Real.log (q : ℝ) = Real.log (1 - (y : ℝ)) - (k : ℝ) * Real.log 2 := by
+    have hy' : (q : ℝ) * (2 : ℝ) ^ k = 1 - (y : ℝ) := by
+      rw [hy]
+      ring
+    have hadd : Real.log (q : ℝ) + (k : ℝ) * Real.log 2 = Real.log (1 - (y : ℝ)) := by
+      rw [← hscale, hy']
+    linarith
+  have hdiff : |Real.log (q : ℝ) - ((-(logSum 40 y) : ℝ) - (k : ℝ) * Real.log 2)| ≤
+      (2 : ℝ)⁻¹ ^ 40 := by
+    rw [hrewrite]
+    have hinside : Real.log (1 - (y : ℝ)) - (k : ℝ) * Real.log 2 -
+          ((-(logSum 40 y) : ℝ) - (k : ℝ) * Real.log 2) =
+        (logSum 40 y : ℝ) + Real.log (1 - (y : ℝ)) := by
+      ring
+    rw [hinside]
+    exact hseries
+  rw [← sub_div, abs_div, abs_of_pos hpos]
+  exact div_le_div_of_nonneg_right hdiff hpos.le
+
+/-- `|x^2 - a^2| ≤ (2|a| + e) e` when `|x - a| ≤ e`. -/
+theorem sq_abs_error {x a e : ℝ} (h : |x - a| ≤ e) (he : 0 ≤ e) :
+    |x ^ 2 - a ^ 2| ≤ (2 * |a| + e) * e := by
+  have hdiff : x ^ 2 - a ^ 2 = (x - a) * (x + a) := by ring
+  have hsum : |x + a| ≤ |x - a| + 2 * |a| := by
+    have : x + a = (x - a) + 2 * a := by ring
+    rw [this]
+    have hadd := abs_add_le (x - a) (2 * a)
+    have htwo : |2 * a| = 2 * |a| := by rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
+    linarith
+  rw [hdiff, abs_mul]
+  nlinarith [abs_nonneg (x - a), abs_nonneg a]
+
+/-- Quotient bounds when the numerator and denominator lie in positive intervals. -/
+theorem div_interval {u v a b eu ev : ℝ} (hu : |u - a| ≤ eu) (hv : |v - b| ≤ ev)
+    (hpos : ev < b) (heu : 0 ≤ eu) (hev : 0 ≤ ev) (ha : eu ≤ a) :
+    (a - eu) / (b + ev) ≤ u / v ∧ u / v ≤ (a + eu) / (b - ev) := by
+  have hu' : a - eu ≤ u ∧ u ≤ a + eu := by rw [abs_le] at hu; constructor <;> linarith
+  have hv' : b - ev ≤ v ∧ v ≤ b + ev := by rw [abs_le] at hv; constructor <;> linarith
+  have hb_lo : 0 < b - ev := by linarith
+  have hb_hi : 0 < b + ev := by linarith
+  have hvpos : 0 < v := by linarith
+  have hlo_nonneg : 0 ≤ a - eu := by linarith
+  have hhi_nonneg : 0 ≤ a + eu := by linarith
+  refine ⟨?_, ?_⟩
+  · rw [div_le_div_iff₀ hb_hi hvpos]
+    have h1 : (a - eu) * v ≤ (a - eu) * (b + ev) :=
+      mul_le_mul_of_nonneg_left hv'.2 hlo_nonneg
+    have h2 : (a - eu) * (b + ev) ≤ u * (b + ev) :=
+      mul_le_mul_of_nonneg_right hu'.1 hb_hi.le
+    linarith
+  · rw [div_le_div_iff₀ hvpos hb_lo]
+    have h1 : u * (b - ev) ≤ (a + eu) * (b - ev) :=
+      mul_le_mul_of_nonneg_right hu'.2 hb_lo.le
+    have h2 : (a + eu) * (b - ev) ≤ (a + eu) * v :=
+      mul_le_mul_of_nonneg_left hv'.1 hhi_nonneg
+    linarith
+
 /-- Lower twenty-decimal bound of `π`, as a rational. -/
 def piLo : ℚ := 314159265358979323846 / 100000000000000000000
 
@@ -401,6 +480,10 @@ theorem pi_bounds_rat (t : ℚ) (ht : 0 ≤ t) :
 
 /-- Uniform remainder on `[-1, 1]`: `|x| ^ 16 ≤ 1`, so the error is at most `17 / (16! * 16)`. -/
 def unitRem : ℚ := 17 / (Nat.factorial 16 * 16)
+
+/-- Error of one double-angle step whose midpoint is known to `10⁻¹⁴`. -/
+def angleErr : ℚ :=
+  4 * (1 / 100000000000000 + unitRem) + 2 * (1 / 100000000000000 + unitRem) ^ 2
 
 theorem sinPoly_unit (x : ℚ) (hx : |(x : ℝ)| ≤ 1) :
     |Real.sin (x : ℝ) - (sinPoly x : ℝ)| ≤ unitRem := by
