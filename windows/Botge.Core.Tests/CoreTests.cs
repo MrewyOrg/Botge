@@ -288,6 +288,42 @@ public sealed class ApiTests
     }
 
     [Fact]
+    public async Task RoundImagesCarryTheBearerAndRenewOnce()
+    {
+        var handler = new ScriptedHandler();
+        var sessionHandler = new ScriptedHandler();
+        sessionHandler.Enqueue(200, """{"access_token":"b","expires_in":3600,"token_type":"Bearer","scope":"identify","refresh_token":"r2"}""");
+        handler.Enqueue(401, """{"code":"oauth_expired","message":"expired"}""");
+        handler.Enqueue(200, "GIF89a");
+        using var client = Client(handler, sessionHandler, expiresSoon: false);
+        var (api, _) = client;
+        var url = api.ImageUrl("tok-1")!;
+
+        var bytes = await api.RoundImageAsync(url);
+
+        Assert.Equal("GIF89a"u8.ToArray(), bytes);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Requests, request => Assert.Equal(url, request.Uri));
+        Assert.All(handler.Requests, static request => Assert.Equal(HttpMethod.Get, request.Method));
+        Assert.Equal("Bearer a", handler.Requests[0].Authorization);
+        Assert.Equal("Bearer b", handler.Requests[1].Authorization);
+    }
+
+    [Fact]
+    public async Task RefusedRoundImagesAreReported()
+    {
+        var handler = new ScriptedHandler();
+        handler.Enqueue(404, """{"message":"Not seated."}""");
+        using var client = Client(handler, handler, expiresSoon: false);
+        var (api, _) = client;
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => api.RoundImageAsync(api.ImageUrl("tok-1")!));
+
+        Assert.Equal(ApiFailure.NotFound, error.Failure);
+        Assert.Equal("Bearer a", Assert.Single(handler.Requests).Authorization);
+    }
+
+    [Fact]
     public void BatchRejectsDuplicatesAndTheImageTokenMustBeSafe()
     {
         using var client = Client(new ScriptedHandler(), new ScriptedHandler(), expiresSoon: false);

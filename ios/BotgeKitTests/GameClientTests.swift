@@ -68,6 +68,43 @@ struct GameClientTests {
   }
 
   @Test
+  func `round images are downloaded with the bearer token and renewed once`() async throws {
+    let image = Data("gif".utf8)
+    let transport = StubTransport([
+      StubTransport.json(401, ["message": "expired", "code": "oauth_expired"]),
+      StubTransport.json(200, [
+        "access_token": "second",
+        "token_type": "Bearer",
+        "expires_in": 600,
+        "scope": "identify"
+      ]),
+      .response(status: 200, body: image)
+    ])
+    let client = try GameClient(
+      api: TestAPI.signedIn(transport, accessToken: "first", refreshToken: "r"),
+      connector: ScriptedConnector([])
+    )
+    let url = try #require(client.imageURL(for: "tok-1"))
+
+    #expect(try await client.roundImage(at: url) == image)
+    let images = transport.requests.filter { $0.url == url }
+    #expect(images.map { $0.value(forHTTPHeaderField: "Authorization") }
+      == ["Bearer first", "Bearer second"])
+    #expect(images.allSatisfy { $0.httpMethod == "GET" })
+    #expect(images.allSatisfy { $0.cachePolicy == .reloadIgnoringLocalCacheData })
+  }
+
+  @Test
+  func `a refused round image is reported`() async throws {
+    let transport = StubTransport([StubTransport.json(404, ["message": "Not seated."])])
+    let client = try GameClient(api: TestAPI.signedIn(transport), connector: ScriptedConnector([]))
+    let url = try #require(client.imageURL(for: "tok-1"))
+
+    await #expect(throws: APIError.self) { try await client.roundImage(at: url) }
+    #expect(transport.requests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer t")
+  }
+
+  @Test
   func `a connection that refuses the ticket is closed`() async throws {
     let transport = StubTransport([StubTransport.json(200, ["ticket": "T1", "userId": "42"])])
     let socket = ScriptedSocket([], failsToSend: true)

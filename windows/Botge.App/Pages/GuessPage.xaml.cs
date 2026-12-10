@@ -513,22 +513,22 @@ public sealed partial class GuessPage : Page, IDisposable
         }
 
         var animationsEnabled = _uiSettings.AnimationsEnabled;
-        if (_runtime.FrameLoader.TryGetCached(url, animationsEnabled) is { } cached)
-        {
-            _clearFrames = cached;
-            TrackRound(_guess?.State);
-            return;
-        }
-
         IReadOnlyList<EmoteFrame>? decoded;
         try
         {
-            decoded = await _runtime.FrameLoader.LoadAsync(url, animationsEnabled);
+            // Botge serves round images only with the seated player's bearer token.
+            var bytes = await _runtime.Api.RoundImageAsync(url);
+            decoded = await Task.Run(() => EmoteFrames.Decode(bytes, animationsEnabled));
         }
         catch (OperationCanceledException)
         {
             // HTTP timeout or page disposal cancelled the image download.
             return;
+        }
+        catch (ApiException)
+        {
+            // Refused, expired, unreachable or undecodable; the notice below says so.
+            decoded = null;
         }
 
         if (token != _shownImage)

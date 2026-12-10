@@ -18,7 +18,7 @@ enum DiscoveryParser {
   static let previewSizes = ["4x", "3x", "2x", "1x"]
   /// Image formats 7TV publishes, in the Activity's order.
   static let formats = ["webp", "avif", "png", "gif"]
-  /// Longest accepted emote name, in characters.
+  /// Longest accepted emote name, in Unicode scalars, like every other Botge client.
   static let maxNameLength = 80
   /// Most tags kept per emote.
   static let maxTags = 32
@@ -42,7 +42,7 @@ enum DiscoveryParser {
   /// - Returns: Whether to accept it.
   static func isAcceptable(_ name: String) -> Bool {
     !name.trimmingCharacters(in: .whitespaces).isEmpty
-      && name.count <= maxNameLength
+      && name.unicodeScalars.count <= maxNameLength
       && !name.unicodeScalars.contains { $0.properties.generalCategory == .control }
   }
 

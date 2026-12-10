@@ -14,11 +14,17 @@ import kotlin.test.assertTrue
 class GuessLimitFixtureTest {
     @Test
     fun limitsGuessesLikeTheSharedFixture() {
-        val cases = Json.parseToJsonElement(fixture()).jsonObject.getValue("cases").jsonArray
+        val cases =
+            Json
+                .parseToJsonElement(fixture())
+                .jsonObject
+                .getValue("cases")
+                .jsonArray
         assertTrue(cases.isNotEmpty())
         for (case in cases) {
             val fields = case.jsonObject.mapValues { it.value.jsonPrimitive.content }
-            val phase = if (fields.getValue("phase") == "round") GamePhase.Round else GamePhase.Reveal
+            val isRound = fields.getValue("phase") == "round"
+            val phase = if (isRound) GamePhase.Round else GamePhase.Reveal
             val state = GameState(phase, hint = fields.getValue("hint"))
             assertEquals(
                 fields.getValue("expected"),

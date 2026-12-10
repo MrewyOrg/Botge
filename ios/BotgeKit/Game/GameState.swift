@@ -205,13 +205,18 @@ public struct GameState: Decodable, Equatable, Sendable {
   /// `text` cut to the hint's length while a round is open, since a longer guess cannot match;
   /// otherwise `text` unchanged.
   ///
+  /// The server builds the hint with one slot per Unicode scalar of the answer, so both are
+  /// counted in scalars, like every other Botge client.
+  ///
   /// - Parameter text: The typed guess.
   /// - Returns: The guess the field keeps.
   public func limitedGuess(_ text: String) -> String {
-    guard phase == .round, let hint, text.count > hint.count else {
+    guard phase == .round, let hint, text.unicodeScalars.count > hint.unicodeScalars.count else {
       return text
     }
 
-    return String(text.prefix(hint.count))
+    var kept = String.UnicodeScalarView()
+    kept.append(contentsOf: text.unicodeScalars.prefix(hint.unicodeScalars.count))
+    return String(kept)
   }
 }

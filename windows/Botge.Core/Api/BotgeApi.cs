@@ -237,9 +237,34 @@ public sealed class BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
             ? null
             : new Uri(BaseUrl, "game/image/" + token);
 
+    /// <summary>
+    /// Downloads a Guess round image with the bearer token, renewing it once when Botge reports it expired.
+    /// Botge serves round images only this way, to players seated in the room.
+    /// </summary>
+    /// <param name="url">The URL from <see cref="ImageUrl"/>.</param>
+    /// <param name="cancellationToken">Cancels the download.</param>
+    /// <returns>The image bytes.</returns>
+    /// <exception cref="ApiException">The image was refused or could not be downloaded.</exception>
+    public Task<byte[]> RoundImageAsync(Uri url, CancellationToken cancellationToken = default) =>
+        SendAsync(
+            token =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                return request;
+            },
+            BoundedHttp.ImageMaxBytes,
+            failedToken: null,
+            cancellationToken);
+
     private async Task<T> PostAsync<T>(string path, object body, CancellationToken cancellationToken)
     {
-        var data = await SendAsync(path, body, failedToken: null, cancellationToken).ConfigureAwait(false);
+        var data = await SendAsync(
+                token => JsonRequest(path, body, token),
+                BoundedHttp.DefaultMaxBytes,
+                failedToken: null,
+                cancellationToken)
+            .ConfigureAwait(false);
         try
         {
             return JsonSerializer.Deserialize<T>(data, BotgeJson.Options)
@@ -251,9 +276,20 @@ public sealed class BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
         }
     }
 
+    private HttpRequestMessage JsonRequest(string path, object body, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri(BaseUrl, path))
+        {
+            Content = JsonContent.Create(body, options: BotgeJson.Options),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        return request;
+    }
+
     private async Task<byte[]> SendAsync(
-        string path,
-        object body,
+        Func<string, HttpRequestMessage> makeRequest,
+        int maxBytes,
         string? failedToken,
         CancellationToken cancellationToken)
     {
@@ -281,18 +317,13 @@ public sealed class BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
             throw new ApiException(ApiFailure.Network);
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(BaseUrl, path))
-        {
-            Content = JsonContent.Create(body, options: BotgeJson.Options),
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        using var request = makeRequest(token);
 
         try
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
-            var payload = await BoundedHttp.ReadBytesAsync(response.Content, BoundedHttp.DefaultMaxBytes, cancellationToken)
+            var payload = await BoundedHttp.ReadBytesAsync(response.Content, maxBytes, cancellationToken)
                 .ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
             {
@@ -304,7 +335,7 @@ public sealed class BotgeApi(Uri baseUrl, AuthSession session, HttpClient http)
             {
                 return failure?.Code != ExpiredCode || failedToken is not null
                     ? throw new ApiException(ApiFailure.SignedOut)
-                    : await SendAsync(path, body, token, cancellationToken).ConfigureAwait(false);
+                    : await SendAsync(makeRequest, maxBytes, token, cancellationToken).ConfigureAwait(false);
             }
 
             var detail = string.IsNullOrEmpty(failure?.Message) ? null : failure.Message;
