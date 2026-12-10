@@ -6,6 +6,7 @@ Authors: Mrewy
 module
 
 public import Mathlib.Algebra.Field.GeomSum
+public import Mathlib.Analysis.Complex.Trigonometric
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
@@ -14,7 +15,8 @@ public import Mathlib.LinearAlgebra.UnitaryGroup
 /-!
 # Spectral master theorem and its corollaries
 
-`thm:spectral` is the closed geometric sum for one Dirichlet amplitude. `cor:entanglement`
+`thm:spectral` is the closed geometric sum for one Dirichlet amplitude, in sine
+form. The square of that sine does not depend on an integer shift. `cor:entanglement`
 is the narrow reduction of `|Ψ⟩ = N^{-1/2} ∑_k |k⟩ ⊗ U|k⟩` for unitary `U`: it equals `I/N`,
 so the Schmidt coefficients are `N^{-1/2}` and the rank is `N_min`. The wide slack
 `|+⟩^{⊗Δ}` is a product factor on the wide side of that cut, so it does not change those
@@ -135,6 +137,115 @@ noncomputable def fejer (N : ℕ) (delta : ℝ) : ℝ :=
 theorem cor_sampling (N : ℕ) (delta : ℝ) : 0 ≤ fejer N delta := by
   unfold fejer
   exact sq_nonneg _
+
+/-- `1 - exp(φ I)` factors through a sine of half the angle. -/
+theorem one_sub_exp_I (φ : ℂ) :
+    (1 : ℂ) - Complex.exp (φ * Complex.I) =
+      Complex.exp ((φ / 2) * Complex.I) *
+        (-(2 : ℂ) * Complex.I * Complex.sin (φ / 2)) := by
+  set a : ℂ := (φ / 2) * Complex.I
+  have htwo : φ * Complex.I = a + a := by
+    unfold a
+    ring
+  simp only [Complex.sin]
+  have hI : Complex.I ^ 2 = -1 := by simp
+  have hcomm : -((φ / 2) * Complex.I) = -(φ / 2) * Complex.I := by ring
+  have hs : (-(2 : ℂ) * Complex.I *
+      ((Complex.exp (-(φ / 2) * Complex.I) -
+          Complex.exp ((φ / 2) * Complex.I)) * Complex.I / 2)) =
+      Complex.exp (-a) - Complex.exp a := by
+    unfold a
+    rw [← hcomm]
+    ring_nf
+    rw [hI]
+    ring
+  rw [hs, mul_sub, ← Complex.exp_add, ← Complex.exp_add, ← htwo]
+  have hneg : a + -a = 0 := by ring
+  rw [hneg, Complex.exp_zero, htwo]
+
+/-- `sin(π (k + s))²` does not depend on the integer `k`. -/
+theorem sin_sq_integer_shift (k : ℤ) (s : ℝ) :
+    Real.sin (Real.pi * ((k : ℝ) + s)) ^ 2 = Real.sin (Real.pi * s) ^ 2 := by
+  have h := Real.sin_add_int_mul_pi (Real.pi * s) k
+  have harg : Real.pi * s + (k : ℝ) * Real.pi = Real.pi * ((k : ℝ) + s) := by ring
+  rw [← harg, h, mul_pow]
+  have heven : Even ((2 : ℤ) * k) := even_two_mul k
+  have hsign : ((-1 : ℝ) ^ k) ^ 2 = 1 := by
+    rw [pow_two, ← zpow_add₀ (by norm_num : (-1 : ℝ) ≠ 0)]
+    have htwo : k + k = 2 * k := by ring
+    rw [htwo, Even.neg_one_zpow heven]
+  rw [hsign, one_mul]
+
+/-- Sine form of the geometric sum in `eq:dirichlet`. -/
+theorem dirichlet_sine (N : ℕ) (θ : ℝ) (hs : Real.sin (Real.pi * θ) ≠ 0) :
+    ∑ m ∈ Finset.range N, Complex.exp (2 * ↑Real.pi * ↑θ * ↑m * Complex.I) =
+      Complex.exp (↑Real.pi * ((N : ℂ) - 1) * ↑θ * Complex.I) *
+        (↑(Real.sin (Real.pi * (N : ℝ) * θ)) /
+          ↑(Real.sin (Real.pi * θ))) := by
+  let z : ℂ := Complex.exp (2 * ↑Real.pi * ↑θ * Complex.I)
+  have hterm : ∀ m : ℕ,
+      Complex.exp (2 * ↑Real.pi * ↑θ * ↑m * Complex.I) = z ^ m := by
+    intro m
+    unfold z
+    rw [← Complex.exp_nat_mul]
+    congr 1
+    ring
+  simp_rw [hterm]
+  have hsinC : Complex.sin (↑Real.pi * ↑θ) ≠ 0 := by
+    rw [show ↑Real.pi * ↑θ = (↑(Real.pi * θ) : ℂ) by push_cast; ring]
+    rw [← Complex.ofReal_sin]
+    exact_mod_cast hs
+  have hr : z ≠ 1 := by
+    intro hz
+    unfold z at hz
+    have hone := one_sub_exp_I (2 * ↑Real.pi * ↑θ)
+    rw [hz, sub_self] at hone
+    have harg : ((2 : ℂ) * ↑Real.pi * ↑θ) / 2 = ↑Real.pi * ↑θ := by ring
+    rw [harg] at hone
+    have hprod : Complex.exp (↑Real.pi * ↑θ * Complex.I) *
+        (-(2 : ℂ) * Complex.I * Complex.sin (↑Real.pi * ↑θ)) ≠ 0 := by
+      refine mul_ne_zero (Complex.exp_ne_zero _) ?_
+      refine mul_ne_zero (by norm_num) hsinC
+    exact hprod hone.symm
+  have hgeom := thm_spectral_form N z hr
+  rw [thm_spectral_geom N z hr, hgeom]
+  have hpow : z ^ N = Complex.exp (2 * ↑Real.pi * ↑N * ↑θ * Complex.I) := by
+    unfold z
+    rw [← Complex.exp_nat_mul]
+    congr 1
+    ring
+  rw [hpow]
+  have hnum := one_sub_exp_I (2 * ↑Real.pi * ↑N * ↑θ)
+  have hden := one_sub_exp_I (2 * ↑Real.pi * ↑θ)
+  have hargN : (2 * (Real.pi : ℂ) * (N : ℂ) * (θ : ℂ)) / 2 =
+      (Real.pi : ℂ) * (N : ℂ) * (θ : ℂ) := by ring
+  have harg1 : (2 * (Real.pi : ℂ) * (θ : ℂ)) / 2 = (Real.pi : ℂ) * (θ : ℂ) := by ring
+  rw [hnum, hden, hargN, harg1]
+  have hsinN : Complex.sin (↑Real.pi * ↑N * ↑θ) =
+      ↑(Real.sin (Real.pi * (N : ℝ) * θ)) := by
+    rw [show ↑Real.pi * ↑N * ↑θ = (↑(Real.pi * (N : ℝ) * θ) : ℂ) by push_cast; ring]
+    exact (Complex.ofReal_sin _).symm
+  have hsin1 : Complex.sin (↑Real.pi * ↑θ) = ↑(Real.sin (Real.pi * θ)) := by
+    rw [show ↑Real.pi * ↑θ = (↑(Real.pi * θ) : ℂ) by push_cast; ring]
+    exact (Complex.ofReal_sin _).symm
+  rw [hsinN, hsin1]
+  field_simp
+  rw [div_left_inj₀ (by exact_mod_cast hs)]
+  rw [mul_comm (Complex.exp _) _]
+  have hsum : Complex.exp (↑Real.pi * ↑θ * Complex.I) *
+      Complex.exp (↑Real.pi * ↑θ * Complex.I * ((N : ℂ) - 1)) =
+      Complex.exp (↑Real.pi * ↑N * ↑θ * Complex.I) := by
+    rw [← Complex.exp_add]
+    congr 1
+    ring
+  have hassoc : ↑(Real.sin (Real.pi * (N : ℝ) * θ)) *
+      Complex.exp (↑Real.pi * ↑θ * Complex.I) *
+      Complex.exp (↑Real.pi * ↑θ * Complex.I * ((N : ℂ) - 1)) =
+      ↑(Real.sin (Real.pi * (N : ℝ) * θ)) *
+        (Complex.exp (↑Real.pi * ↑θ * Complex.I) *
+          Complex.exp (↑Real.pi * ↑θ * Complex.I * ((N : ℂ) - 1))) :=
+    mul_assoc _ _ _
+  rw [hassoc, hsum]
 
 end
 
