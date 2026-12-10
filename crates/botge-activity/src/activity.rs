@@ -246,6 +246,7 @@ pub fn router<A: GuildAccess>(
   });
   let discord = shared_routes::<A>()
     .route("/auth", post(authenticate::<A>))
+    .route("/game/image/{token}", get(game::image::<A>))
     .route_layer(axum::middleware::from_fn_with_state(
       Arc::clone(&state),
       require_proxy::<A>,
@@ -256,7 +257,9 @@ pub fn router<A: GuildAccess>(
   if app_api == AppApi::Enabled {
     routes = routes.nest(
       "/app/v1",
-      shared_routes::<A>().route("/guilds", post(guilds::<A>)),
+      shared_routes::<A>()
+        .route("/guilds", post(guilds::<A>))
+        .route("/game/image/{token}", get(game::player_image::<A>)),
     );
   }
   routes
@@ -291,6 +294,9 @@ pub fn router<A: GuildAccess>(
 }
 
 /// The routes served to both the Discord Activity and the app; only their gate differs.
+///
+/// Round images are added per tree: the Activity loads them in plain image requests, while apps
+/// send their bearer token and must play in the round's room.
 fn shared_routes<A: GuildAccess>() -> Router<Arc<Activity<A>>> {
   Router::new()
     .route("/settings", post(voice::read_settings::<A>))
@@ -319,7 +325,6 @@ fn shared_routes<A: GuildAccess>() -> Router<Arc<Activity<A>>> {
     .route("/catalog/ws", get(watch::connect::<A>))
     .route("/game/join", post(game::join::<A>))
     .route("/game/ws", get(game::connect::<A>))
-    .route("/game/image/{token}", get(game::image::<A>))
 }
 
 /// Rejects a Discord Activity request whose proxy signature is missing, invalid, or expired
