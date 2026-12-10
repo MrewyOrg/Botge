@@ -29,6 +29,7 @@ public import BotgeLean.Angles18
 public import BotgeLean.Angles19
 public import BotgeLean.Angles20
 public import BotgeLean.Budget
+public import BotgeLean.Circuit
 public import BotgeLean.Compile
 public import BotgeLean.Enclose
 public import BotgeLean.KernelMin

@@ -48,6 +48,7 @@ LEANCHECKER_MODULES = (
     'BotgeLean.Angles20',
     'BotgeLean.AuditAxioms',
     'BotgeLean.Budget',
+    'BotgeLean.Circuit',
     'BotgeLean.Compile',
     'BotgeLean.Enclose',
     'BotgeLean.Fourier',
