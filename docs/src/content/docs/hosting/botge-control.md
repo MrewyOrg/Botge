@@ -112,7 +112,10 @@ the change.
 
 `restore` verifies the backup in a throwaway container before it stops Botge, so a corrupt backup
 leaves the bot running on its live database. It then keeps the replaced database as
-`botge.redb.pre-restore` beside `botge.redb`; each restore overwrites that one copy.
+`botge.redb.pre-restore` beside `botge.redb`; each restore overwrites that one copy. If installing
+the backup or verifying the installed copy fails, `restore` puts the previous database back (and
+starts Botge again with `--start`), so running `restore` again never replaces that copy with the
+rejected one.
 
 ## Cutover from legacy Bash installs
 

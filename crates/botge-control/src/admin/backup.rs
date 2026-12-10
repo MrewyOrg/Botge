@@ -252,27 +252,10 @@ pub async fn run_restore(
   fs::set_permissions(&staged_db, fs::Permissions::from_mode(0o600))?;
   crate::admin::chown_user_recursive(runner, config, stage_dir.path()).await?;
 
-  restore_volume_and_verify(runner, config, &env, &staged_db).await?;
+  restore_volume_and_verify(runner, config, &env, &staged_db, start_after).await?;
 
   if start_after {
-    let timeout = config.wait_timeout_secs.to_string();
-    run_checked(
-      runner,
-      &compose_spec(
-        config,
-        &env,
-        [
-          "up",
-          "-d",
-          "--no-deps",
-          "--wait",
-          "--wait-timeout",
-          &timeout,
-          "botge",
-        ],
-      ),
-    )
-    .await?;
+    start_botge(runner, config, &env).await?;
   }
   Ok(())
 }
@@ -282,23 +265,48 @@ pub const PRE_RESTORE_DB: &str = "/app/data/botge.redb.pre-restore";
 
 /// Installs `/restore.redb` beside the live database, keeps the old one as
 /// [`PRE_RESTORE_DB`], then renames the new file into place.
-const INSTALL_SCRIPT: &str = "install -m 0600 -o 1000 -g 1000 /restore.redb \
-/app/data/.botge.redb.restore
-if [ -e /app/data/botge.redb ]; then mv -f /app/data/botge.redb /app/data/botge.redb.pre-restore; fi
+///
+/// The marker `.botge.redb.restore-moved`
+/// says `live` once the old database is aside, or `none` when there was none; without the marker
+/// nothing was moved, so [`PUT_BACK_SCRIPT`] has nothing to undo.
+const INSTALL_SCRIPT: &str = "rm -f /app/data/.botge.redb.restore-moved
+install -m 0600 -o 1000 -g 1000 /restore.redb /app/data/.botge.redb.restore
+if [ -e /app/data/botge.redb ]; then
+  mv -f /app/data/botge.redb /app/data/botge.redb.pre-restore
+  echo live > /app/data/.botge.redb.restore-moved
+else
+  echo none > /app/data/.botge.redb.restore-moved
+fi
 mv -f /app/data/.botge.redb.restore /app/data/botge.redb";
+
+/// Undoes a failed [`INSTALL_SCRIPT`]: moves [`PRE_RESTORE_DB`] back over the restored copy, or
+/// removes the restored copy when there was no database before. Safe to run more than once.
+const PUT_BACK_SCRIPT: &str = "rm -f /app/data/.botge.redb.restore
+if [ ! -e /app/data/.botge.redb.restore-moved ]; then exit 0; fi
+if [ \"$(cat /app/data/.botge.redb.restore-moved)\" = live ]; then
+  mv -f /app/data/botge.redb.pre-restore /app/data/botge.redb
+else
+  rm -f /app/data/botge.redb
+fi
+rm -f /app/data/.botge.redb.restore-moved";
 
 /// Verifies `staged_db` before anything live changes, then stops `botge`, keeps the current
 /// database as [`PRE_RESTORE_DB`], installs `staged_db` as UID/GID 1000, and verifies it again.
 ///
+/// If installing or that second check fails, the previous database is put back (and started
+/// again when `start_after` is set), so a retry never sees the rejected copy as the live one.
+///
 /// # Errors
 ///
 /// Returns an error if the staged database fails verification (the bot keeps running and the
-/// live database is untouched), or if stopping, installing, or verifying the installed copy fails.
+/// live database is untouched), or if stopping, installing, verifying the installed copy, or
+/// putting the previous database back fails.
 async fn restore_volume_and_verify(
   runner: &impl CommandRunner,
   config: &InstanceConfig,
   env: &BTreeMap<String, String>,
   staged_db: &Path,
+  start_after: bool,
 ) -> Result<()> {
   let volume = format!("{}:/restore.redb:ro", staged_db.display());
   run_checked(
@@ -325,32 +333,49 @@ async fn restore_volume_and_verify(
   )
   .await
   .context("The backup failed verification. Botge and its live database were not changed.")?;
-  run_all_checked(
+  run_checked(
     runner,
-    &[
-      compose_spec(config, env, ["stop", "--timeout", "60", "botge"]),
-      compose_spec(
-        config,
-        env,
-        [
-          "run",
-          "--rm",
-          "--no-deps",
-          "-T",
-          "--user",
-          "0:0",
-          "--volume",
-          &volume,
-          "--entrypoint",
-          "sh",
-          "botge",
-          "-ec",
-          INSTALL_SCRIPT,
-        ],
-      ),
-    ],
+    &compose_spec(config, env, ["stop", "--timeout", "60", "botge"]),
   )
   .await?;
+  let installed = install_and_verify(runner, config, env, &volume).await;
+  let Err(error) = installed else {
+    return Ok(());
+  };
+  run_checked(runner, &root_script(config, env, None, PUT_BACK_SCRIPT))
+    .await
+    .with_context(|| {
+      format!(
+        "{error:#}. Putting the previous database back failed too; it is {PRE_RESTORE_DB} and \
+         Botge is stopped."
+      )
+    })?;
+  if start_after {
+    start_botge(runner, config, env).await.with_context(|| {
+      format!("{error:#}. The previous database was put back, but Botge did not start.")
+    })?;
+    return Err(error.context("The previous database was put back and Botge was started again."));
+  }
+  Err(error.context("The previous database was put back. Botge is stopped."))
+}
+
+/// Installs the mounted backup over the live database and verifies the installed copy.
+///
+/// # Errors
+///
+/// Returns an error if the install script or the installed copy's verification fails.
+async fn install_and_verify(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  env: &BTreeMap<String, String>,
+  volume: &str,
+) -> Result<()> {
+  run_checked(
+    runner,
+    &root_script(config, env, Some(volume), INSTALL_SCRIPT),
+  )
+  .await
+  .context("Installing the backup failed.")?;
   run_checked(
     runner,
     &compose_spec(
@@ -372,9 +397,53 @@ async fn restore_volume_and_verify(
     ),
   )
   .await
-  .with_context(|| {
-    format!("The restored database failed verification. The previous one is {PRE_RESTORE_DB}.")
-  })?;
+  .context("The restored database failed verification.")?;
+  Ok(())
+}
+
+/// A `compose run` of `script` in the `botge` image as root, optionally with `volume` mounted.
+fn root_script(
+  config: &InstanceConfig,
+  env: &BTreeMap<String, String>,
+  volume: Option<&str>,
+  script: &str,
+) -> CommandSpec {
+  let mut args = vec!["run", "--rm", "--no-deps", "-T", "--user", "0:0"];
+  if let Some(volume) = volume {
+    args.extend(["--volume", volume]);
+  }
+  args.extend(["--entrypoint", "sh", "botge", "-ec", script]);
+  compose_spec(config, env, args)
+}
+
+/// Starts `botge` and waits for it to become healthy.
+///
+/// # Errors
+///
+/// Returns an error if `compose up` fails or `botge` does not become healthy in time.
+async fn start_botge(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  env: &BTreeMap<String, String>,
+) -> Result<()> {
+  let timeout = config.wait_timeout_secs.to_string();
+  run_checked(
+    runner,
+    &compose_spec(
+      config,
+      env,
+      [
+        "up",
+        "-d",
+        "--no-deps",
+        "--wait",
+        "--wait-timeout",
+        &timeout,
+        "botge",
+      ],
+    ),
+  )
+  .await?;
   Ok(())
 }
 
