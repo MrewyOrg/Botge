@@ -1032,6 +1032,9 @@ public sealed partial class EmotesPage : Page, IDisposable
             case DiscoveryLoadOutcome.Failed:
                 ShowStatus(InfoBarSeverity.Error, load.Error ?? "");
                 break;
+            case DiscoveryLoadOutcome.Skipped:
+            case DiscoveryLoadOutcome.Cached:
+            case DiscoveryLoadOutcome.Superseded:
             default:
                 break;
         }
@@ -1041,8 +1044,6 @@ public sealed partial class EmotesPage : Page, IDisposable
             ScheduleEnsureDiscoveryFilled(sourceGeneration);
         }
     }
-
-    private void CancelDiscovery() => _page.CancelDiscovery();
 
     private void ShowAll()
     {
@@ -1105,7 +1106,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         var bar = _page.SelectionBar(
             _emotes?.Catalog?.CanManageEmotes == true,
             SelectToggle.IsChecked == true && Emotes.SelectionMode != ListViewSelectionMode.None,
-            [.. Emotes.SelectedItems]);
+            (object[])[.. Emotes.SelectedItems]);
         SelectToggle.Visibility = bar.SelectToggleVisible ? Visibility.Visible : Visibility.Collapsed;
         SelectionBar.Visibility = bar.BarVisible ? Visibility.Visible : Visibility.Collapsed;
         SelectionCountText.Text = bar.CountText;
