@@ -434,6 +434,80 @@ theorem accept_10_2_6_rectangle :
   rw [rectangle_10_2]
   exact accept_10_2_6_grouped
 
+/-- The drop from one more wide qubit is exactly the narrow edge, spread over both copies. -/
+theorem acceptance_wide_gap (wide narrow : ℕ) (shift : ℝ)
+    (hge : narrow ≤ wide) (hn : 1 ≤ narrow) :
+    rectangleMass wide narrow shift / ((2 ^ wide : ℕ) : ℝ) =
+      rectangleMass (wide + 1) narrow shift / ((2 ^ (wide + 1) : ℕ) : ℝ) +
+        (∑ o ∈ Finset.range (mmin narrow),
+            fejer (2 ^ narrow)
+              (((o : ℝ) - ((2 ^ (narrow - 1) : ℕ) : ℝ)) - shift)) /
+          (2 * ((2 ^ wide : ℕ) : ℝ)) := by
+  let half : ℕ := 2 ^ (narrow - 1)
+  let B : ℕ := 2 ^ (wide - narrow)
+  let edge (o : ℕ) : ℝ :=
+    fejer (2 ^ narrow) (((o : ℝ) - ((half : ℕ) : ℝ)) - shift)
+  let block (o : ℕ) : ℝ :=
+    ∑ h ∈ Finset.range half, fejer (2 ^ narrow) (((o : ℝ) - (h : ℝ)) - shift)
+  have hge' : narrow ≤ wide + 1 := by omega
+  have hrow (o : ℕ) :
+      ∑ h ∈ Finset.range (2 ^ narrow),
+          (highCopies wide narrow h : ℝ) *
+            fejer (2 ^ narrow) (((o : ℝ) - (h : ℝ)) - shift) =
+        (B : ℝ) * block o + edge o := by
+    simpa [edge, block, half, B] using row_mass wide narrow shift o hge hn
+  have hdouble : ((2 ^ (wide + 1 - narrow) : ℕ) : ℝ) = 2 * (B : ℝ) := by
+    have hidx : wide + 1 - narrow = (wide - narrow) + 1 := by omega
+    rw [hidx, Nat.pow_succ]
+    simp [B, Nat.cast_mul, mul_comm]
+  have hrow' (o : ℕ) :
+      ∑ h ∈ Finset.range (2 ^ narrow),
+          (highCopies (wide + 1) narrow h : ℝ) *
+            fejer (2 ^ narrow) (((o : ℝ) - (h : ℝ)) - shift) =
+        2 * ((B : ℝ) * block o + edge o) - edge o := by
+    have hmass := row_mass (wide + 1) narrow shift o hge' hn
+    simp only [half, B, edge, block] at hmass ⊢
+    rw [hdouble] at hmass
+    rw [hmass]
+    ring
+  have hmass : rectangleMass wide narrow shift =
+      ∑ o ∈ Finset.range (mmin narrow), ((B : ℝ) * block o + edge o) := by
+    unfold rectangleMass
+    exact Finset.sum_congr rfl fun o _ => hrow o
+  have hmass' : rectangleMass (wide + 1) narrow shift =
+      ∑ o ∈ Finset.range (mmin narrow),
+        (2 * ((B : ℝ) * block o + edge o) - edge o) := by
+    unfold rectangleMass
+    exact Finset.sum_congr rfl fun o _ => hrow' o
+  have hrel : rectangleMass (wide + 1) narrow shift =
+      2 * rectangleMass wide narrow shift -
+        ∑ o ∈ Finset.range (mmin narrow), edge o := by
+    rw [hmass, hmass', Finset.sum_sub_distrib]
+    have hscale :
+        ∑ o ∈ Finset.range (mmin narrow), (2 * ((B : ℝ) * block o + edge o)) =
+          2 * ∑ o ∈ Finset.range (mmin narrow), ((B : ℝ) * block o + edge o) := by
+      rw [Finset.mul_sum]
+    rw [hscale]
+  set mass := rectangleMass wide narrow shift
+  set edgeSum := ∑ o ∈ Finset.range (mmin narrow), edge o
+  have hD : (0 : ℝ) < ((2 ^ wide : ℕ) : ℝ) := by positivity
+  have htwo : ((2 ^ (wide + 1) : ℕ) : ℝ) = 2 * ((2 ^ wide : ℕ) : ℝ) := by
+    have : 2 ^ (wide + 1) = 2 * 2 ^ wide := by rw [Nat.pow_succ, Nat.mul_comm]
+    simp [this, Nat.cast_mul]
+  have hsplit : (2 * mass - edgeSum) / (2 * ((2 ^ wide : ℕ) : ℝ)) =
+      mass / ((2 ^ wide : ℕ) : ℝ) - edgeSum / (2 * ((2 ^ wide : ℕ) : ℝ)) := by
+    rw [sub_div]
+    congr 1
+    exact mul_div_mul_left mass ((2 ^ wide : ℕ) : ℝ) (by norm_num)
+  have hedge : edgeSum =
+      ∑ o ∈ Finset.range (mmin narrow),
+        fejer (2 ^ narrow) (((o : ℝ) - ((2 ^ (narrow - 1) : ℕ) : ℝ)) - shift) := by
+    simp [edgeSum, edge, half]
+  rw [hrel, htwo, hsplit, hedge]
+  have hpos : (0 : ℝ) < 2 * ((2 ^ wide : ℕ) : ℝ) := mul_pos (by norm_num) hD
+  field_simp [hpos.ne']
+  ring
+
 /-- Growing the wide register any number of steps does not raise acceptance. -/
 theorem acceptance_wide_le (k wide narrow : ℕ) (shift : ℝ)
     (hge : narrow ≤ wide) (hn : 1 ≤ narrow) :

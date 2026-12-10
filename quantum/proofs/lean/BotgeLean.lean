@@ -5,6 +5,7 @@ Authors: Mrewy
 -/
 module
 
+public import BotgeLean.Above
 public import BotgeLean.Acceptance
 public import BotgeLean.Angles0
 public import BotgeLean.Angles1
@@ -41,6 +42,13 @@ public import BotgeLean.KernelW4_2
 public import BotgeLean.KernelW4_3
 public import BotgeLean.KernelW4_4
 public import BotgeLean.KernelW4_5
+public import BotgeLean.KernelW6_0
+public import BotgeLean.KernelW6_1
+public import BotgeLean.KernelW6_2
+public import BotgeLean.KernelW6_3
+public import BotgeLean.KernelW7_0
+public import BotgeLean.KernelW7_1
+public import BotgeLean.KernelW7_2
 public import BotgeLean.KernelW5_0
 public import BotgeLean.KernelW5_1
 public import BotgeLean.KernelW5_2
@@ -54,6 +62,8 @@ public import BotgeLean.KernelW5_9
 public import BotgeLean.MinPair
 public import BotgeLean.Quadrant
 public import BotgeLean.QuadW5
+public import BotgeLean.QuadW6
+public import BotgeLean.QuadW7
 public import BotgeLean.KernelW5_10
 public import BotgeLean.KernelW5_11
 public import BotgeLean.Fourier
