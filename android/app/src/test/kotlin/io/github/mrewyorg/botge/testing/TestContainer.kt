@@ -6,7 +6,6 @@ import io.github.mrewyorg.botge.app.LaunchRequests
 import io.github.mrewyorg.botge.core.api.BotgeApi
 import io.github.mrewyorg.botge.core.auth.AuthSession
 import io.github.mrewyorg.botge.core.auth.DiscordOAuth
-import io.github.mrewyorg.botge.core.auth.MemorySecretStore
 import io.github.mrewyorg.botge.core.auth.OAuthTokens
 import io.github.mrewyorg.botge.core.config.ConfigurationError
 import io.github.mrewyorg.botge.core.discovery.SevenTvDiscovery
@@ -37,7 +36,7 @@ class TestContainer(
     val transport = FakeTransport()
     val sevenTv = FakeTransport()
     val rooms = FakeRooms()
-    val store = MemorySecretStore()
+    val store = FlakyDeleteStore()
     val protection = FakeAdvancedProtection(advancedProtectionOn)
     val selection = FakeServerSelection()
     val notifier = FakeGuessNotifier()
