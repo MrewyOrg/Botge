@@ -305,6 +305,39 @@ fn restoring_the_live_state_records_a_drifted_catalog() -> Result<()> {
 }
 
 #[test]
+fn a_settings_only_restore_resolves_drift_in_the_additions() -> Result<()> {
+  let directory = tempfile::tempdir()?;
+  let store = Store::open(&directory.path().join("settings-only.redb"))?;
+  store.add_emote(EDITOR, example("Added", "1"))?;
+  // An older binary adds an emote without recording a revision, and additions are off.
+  let drifted = vec![example("Added", "1"), example("Stray", "2")];
+  store.save_json(ADDED_EMOTES, EDITOR.guild, &drifted)?;
+  let everyone = GuildEmotes {
+    allow_everyone: true,
+    ..GuildEmotes::default()
+  };
+  assert!(
+    store
+      .save_guild_emotes(EDITOR, &everyone)
+      .is_err_and(|error| error.is::<CatalogDrift>())
+  );
+  // No recorded revision has these additions, yet the restore records the live additions
+  // with the selected settings instead of refusing, so the guild is tracked again.
+  assert_eq!(
+    store.restore_catalog(EDITOR, 1, 1, RestoreScope::SettingsOnly)?,
+    RestoreOutcome::Restored(2)
+  );
+  assert_eq!(store.added_emotes(EDITOR.guild)?, drifted);
+  assert!(store.save_guild_emotes(EDITOR, &everyone)?);
+  // Once tracked, a settings-only restore that would change additions is refused as before.
+  assert_eq!(
+    store.restore_catalog(EDITOR, 1, 3, RestoreScope::SettingsOnly)?,
+    RestoreOutcome::AdditionsDisabled
+  );
+  Ok(())
+}
+
+#[test]
 fn rejects_backups_with_missing_or_mismatched_history_records() -> Result<()> {
   let directory = tempfile::tempdir()?;
   let guild = EDITOR.guild;

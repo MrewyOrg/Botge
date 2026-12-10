@@ -29,7 +29,8 @@ Authorized members and server administrators can manage:
 - **Catalog history**: Botge retains up to 32 managed catalog revisions per server, recording who
   made each edit and when. Current administrators can inspect and restore any saved revision. If the
   catalog was changed outside its history, for example by an older Botge after a rollback, ordinary
-  edits are refused until an administrator restores a revision.
+  edits are refused until an administrator restores a revision. When the operator has turned added
+  emotes off, that restore keeps the current added emotes and restores only the settings.
 
 ## Guess game
 
