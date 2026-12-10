@@ -82,6 +82,7 @@ LEANCHECKER_MODULES = (
     'BotgeLean.KernelW5_8',
     'BotgeLean.KernelW5_9',
     'BotgeLean.MinPair',
+    'BotgeLean.Profile',
     'BotgeLean.Quadrant',
     'BotgeLean.QuadW5',
     'BotgeLean.QuadW6',
