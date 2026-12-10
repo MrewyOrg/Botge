@@ -21,8 +21,9 @@ the sidecar is offline.
 
 ## Configuration
 
-- `BOTGE_CHEMISTRY_SECRET` (default empty): optional shared bearer token, checked in constant time.
-  Set the same value on the bot. Empty turns auth off, for an isolated Compose network only.
+- `BOTGE_CHEMISTRY_SECRET` (required): shared bearer token, checked in constant time on every route
+  but `/healthz`. Set the same value on the bot. The sidecar refuses to start when it is empty.
+- `BOTGE_SIDECAR_DOCS` (default off): set to `1` to serve `/docs` and `/openapi.json` for debugging.
 - `BOTGE_CHEMISTRY_IMAGE` (default `mrewy/botge-chemistry`): Compose override for a tag or `@sha256`
   digest.
 

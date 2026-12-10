@@ -53,9 +53,11 @@ identifiers before that truncation.
 ## HTTP contract & bot integration
 
 - `GET /healthz`: unauthenticated `{"status": "ok", "backend": "cpu"}`.
-- `POST /v1/entangle`: optional constant-time `Authorization: Bearer <BOTGE_QUANTUM_SECRET>`.
-  Accepts `base_pool_size`, `overlay_pool_size`, and `steps`. Pools exceeding 16 qubits return HTTP
-  `422`.
+- Every other route requires a constant-time `Authorization: Bearer <BOTGE_QUANTUM_SECRET>`, checked
+  before the body is read, and the sidecar refuses to start without the secret.
+  `BOTGE_SIDECAR_DOCS=1` serves `/docs` and `/openapi.json`; they are off by default.
+- `POST /v1/entangle`: accepts `base_pool_size`, `overlay_pool_size`, and `steps`. Pools exceeding
+  16 qubits return HTTP `422`.
 - `crates/botge-quantum` enforces a 15-second deadline and at most 4 in-flight requests, with no
   retries and no classical fallback.
 

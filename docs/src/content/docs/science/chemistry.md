@@ -22,9 +22,12 @@ CPU-only RDKit bimolecular reaction engine over a deterministic 32-substrate org
 ## HTTP contract
 
 - `GET /healthz`: unauthenticated `{"status": "ok", "backend": "rdkit-cpu"}`.
-- `POST /v1/react`: optional constant-time `Authorization: Bearer <BOTGE_CHEMISTRY_SECRET>`. Accepts
-  `reactant_a` (`0..32`), `reactant_b` (`0..32`), `condition`, `base_pool_size` (`2..=1024`),
-  `overlay_pool_size` (`2..=128`), `exclude_base_indices`, and `include_diagram`.
+- Every other route requires a constant-time `Authorization: Bearer <BOTGE_CHEMISTRY_SECRET>`,
+  checked before the body is read, and the sidecar refuses to start without the secret.
+  `BOTGE_SIDECAR_DOCS=1` serves `/docs` and `/openapi.json`; they are off by default.
+- `POST /v1/react`: accepts `reactant_a` (`0..32`), `reactant_b` (`0..32`), `condition`,
+  `base_pool_size` (`2..=1024`), `overlay_pool_size` (`2..=128`), `exclude_base_indices`, and
+  `include_diagram`.
 - Tagged `"outcome"` response:
   - `"reacted"`: includes `reaction_id`, `reaction_name`, `condition_used`, `product_smiles`,
     `product_formula`, `product_mw`, `inchi_key`, `base_index`, `overlay_index`, and optional

@@ -33,6 +33,7 @@ COPY chemistry/atlas.py /app/chemistry/atlas.py
 COPY chemistry/depict.py /app/chemistry/depict.py
 COPY chemistry/engine.py /app/chemistry/engine.py
 COPY chemistry/server.py /app/chemistry/server.py
+COPY sidecars/sidecar_auth.py /app/chemistry/sidecar_auth.py
 
 USER 65532:65532
 EXPOSE 3091
