@@ -178,28 +178,18 @@ public sealed class EmotesPageModel(TimeProvider? clock = null) : IDisposable
     /// <param name="filter">The catalog filter to update.</param>
     /// <param name="query">The search text.</param>
     /// <param name="tags">The tag text.</param>
-    /// <param name="motion">The selected motion filter, if any.</param>
-    /// <param name="overlay">The selected overlay filter, if any.</param>
-    public void ApplyFilters(EmoteFilter filter, string query, string tags, object? motion, object? overlay)
+    /// <param name="motion">The selected motion filter.</param>
+    /// <param name="overlay">The selected overlay filter.</param>
+    public void ApplyFilters(EmoteFilter filter, string query, string tags, MotionFilter motion, OverlayFilter overlay)
     {
         ArgumentNullException.ThrowIfNull(filter);
         filter.Query = query;
         filter.Tags = tags;
-        filter.Motion = Motion(motion);
-        filter.Overlay = Overlay(overlay);
+        filter.Motion = motion;
+        filter.Overlay = overlay;
         filter.ShowsOnlyAdded = Source == EmoteListSource.Added;
         AutoFillBurst = 0;
     }
-
-    /// <summary>The motion filter a picker item stands for.</summary>
-    /// <param name="selected">The picker's selected item.</param>
-    /// <returns>The filter; anything else is <see cref="MotionFilter.Any"/>.</returns>
-    public static MotionFilter Motion(object? selected) => selected is MotionFilter motion ? motion : MotionFilter.Any;
-
-    /// <summary>The overlay filter a picker item stands for.</summary>
-    /// <param name="selected">The picker's selected item.</param>
-    /// <returns>The filter; anything else is <see cref="OverlayFilter.Any"/>.</returns>
-    public static OverlayFilter Overlay(object? selected) => selected is OverlayFilter overlay ? overlay : OverlayFilter.Any;
 
     /// <summary>Starts a new debounced search, cancelling the previous one.</summary>
     /// <returns>A token cancelled when the next keystroke, list, or server replaces this search.</returns>
@@ -424,13 +414,12 @@ public sealed class EmotesPageModel(TimeProvider? clock = null) : IDisposable
     public void ResetFill() => AutoFillBurst = 0;
 
     /// <summary>The distinct 7TV IDs of the selected emotes that are, or are not, added, at most one batch.</summary>
-    /// <param name="selected">The selected items.</param>
+    /// <param name="selected">The selected emotes.</param>
     /// <param name="isAdded">Whether to choose added emotes (to remove) or the others (to add).</param>
     /// <returns>The 7TV IDs.</returns>
-    public static string[] Chosen(IEnumerable<object> selected, bool isAdded) =>
+    public static string[] Chosen(IEnumerable<CatalogEmote> selected, bool isAdded) =>
     [
         .. selected
-            .OfType<CatalogEmote>()
             .Where(emote => emote.IsAdded == isAdded)
             .Select(static emote => emote.SevenTvId)
             .OfType<string>()
@@ -441,9 +430,9 @@ public sealed class EmotesPageModel(TimeProvider? clock = null) : IDisposable
     /// <summary>What the selection bar shows.</summary>
     /// <param name="canManage">Whether the user may manage the server's emotes.</param>
     /// <param name="selecting">Whether the select toggle is on and the list allows multiple selection.</param>
-    /// <param name="selected">The selected items.</param>
+    /// <param name="selected">The selected emotes.</param>
     /// <returns>The bar's state.</returns>
-    public SelectionBarState SelectionBar(bool canManage, bool selecting, IReadOnlyCollection<object> selected)
+    public SelectionBarState SelectionBar(bool canManage, bool selecting, IReadOnlyCollection<CatalogEmote> selected)
     {
         ArgumentNullException.ThrowIfNull(selected);
         return !canManage || !selecting

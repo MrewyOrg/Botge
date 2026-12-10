@@ -375,7 +375,7 @@ public sealed partial class EmotesPage : Page, IDisposable
             return;
         }
 
-        if (EmotesPageModel.Motion(Motion.SelectedItem) == _emotes.Filter.Motion)
+        if (SelectedMotion == _emotes.Filter.Motion)
         {
             return;
         }
@@ -390,13 +390,19 @@ public sealed partial class EmotesPage : Page, IDisposable
             return;
         }
 
-        if (EmotesPageModel.Overlay(Overlay.SelectedItem) == _emotes.Filter.Overlay)
+        if (SelectedOverlay == _emotes.Filter.Overlay)
         {
             return;
         }
 
         await ApplyFilterAsync();
     }
+
+    /// <summary>Gets the motion filter the picker shows; no selection is <see cref="MotionFilter.Any"/>.</summary>
+    private MotionFilter SelectedMotion => Motion.SelectedItem as MotionFilter? ?? MotionFilter.Any;
+
+    /// <summary>Gets the overlay filter the picker shows; no selection is <see cref="OverlayFilter.Any"/>.</summary>
+    private OverlayFilter SelectedOverlay => Overlay.SelectedItem as OverlayFilter? ?? OverlayFilter.Any;
 
     private async Task ApplyFilterAsync()
     {
@@ -441,7 +447,7 @@ public sealed partial class EmotesPage : Page, IDisposable
     }
 
     private void ApplyCurrentFilters(EmoteFilter filter) =>
-        _page.ApplyFilters(filter, Search.Text, Tags.Text, Motion.SelectedItem, Overlay.SelectedItem);
+        _page.ApplyFilters(filter, Search.Text, Tags.Text, SelectedMotion, SelectedOverlay);
 
     private void Emotes_Loaded(object sender, RoutedEventArgs args)
     {
@@ -1106,7 +1112,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         var bar = _page.SelectionBar(
             _emotes?.Catalog?.CanManageEmotes == true,
             SelectToggle.IsChecked == true && Emotes.SelectionMode != ListViewSelectionMode.None,
-            (object[])[.. Emotes.SelectedItems]);
+            (CatalogEmote[])[.. Emotes.SelectedItems.OfType<CatalogEmote>()]);
         SelectToggle.Visibility = bar.SelectToggleVisible ? Visibility.Visible : Visibility.Collapsed;
         SelectionBar.Visibility = bar.BarVisible ? Visibility.Visible : Visibility.Collapsed;
         SelectionCountText.Text = bar.CountText;
@@ -1264,7 +1270,7 @@ public sealed partial class EmotesPage : Page, IDisposable
     private void EndLoading() => _page.EndLoading();
 
     private string[] Chosen(bool isAdded) =>
-        Emotes.SelectionMode == ListViewSelectionMode.None ? [] : EmotesPageModel.Chosen(Emotes.SelectedItems, isAdded);
+        Emotes.SelectionMode == ListViewSelectionMode.None ? [] : EmotesPageModel.Chosen(Emotes.SelectedItems.OfType<CatalogEmote>(), isAdded);
 
     private void ShowStatus(InfoBarSeverity severity, string message)
     {
