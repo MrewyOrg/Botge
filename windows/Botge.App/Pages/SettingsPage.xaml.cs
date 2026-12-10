@@ -158,6 +158,13 @@ public sealed partial class SettingsPage : Page
         {
             await _onSignOut();
         }
+        catch (IOException)
+        {
+            ShowStatus(
+                InfoBarSeverity.Error,
+                "Couldn’t log out",
+                "Botge couldn’t remove your login from this device, so you’re still logged in.");
+        }
         catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or COMException)
         {
             // Window closed while signing out.

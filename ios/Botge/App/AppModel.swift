@@ -48,6 +48,8 @@ final class AppModel {
   var pendingSearch: String?
   /// Whether the Find command asked the Emotes search field to take focus.
   var isSearchFocusRequested = false
+  /// Whether the last logout could not remove the saved login, so the user is still signed in.
+  var signOutFailed = false
 
   /// OAuth request builder, or `nil` when the build is misconfigured.
   let oauth: DiscordOAuth?
@@ -191,9 +193,19 @@ final class AppModel {
     }
   }
 
-  /// Revokes and forgets the Discord tokens, then returns to the login screen.
+  /// Deletes and revokes the Discord tokens, then returns to the login screen.
+  ///
+  /// When the Keychain refuses the delete, the user stays signed in and ``signOutFailed`` is set,
+  /// so the next launch does not sign them back in unexpectedly.
   func signOut() async {
-    try? await session?.signOut()
+    do {
+      try await session?.signOut()
+    } catch {
+      if await session?.isSignedIn == true {
+        signOutFailed = true
+        return
+      }
+    }
     await imageLoader.clearMemory()
     await snapshots.removeAll()
     guilds = []

@@ -95,8 +95,10 @@ public class AuthSession(
      * Revokes the access token at Discord when possible and deletes the saved tokens.
      *
      * Revocation is best effort: logout completes offline, and the token then expires on its own.
+     * The saved tokens are deleted before the session forgets them, so a failed delete leaves the
+     * user signed in, now and on the next launch, instead of signing them back in later.
      *
-     * @throws SecretStoreException when the saved tokens cannot be deleted.
+     * @throws SecretStoreException when the saved tokens cannot be deleted; nothing is revoked.
      */
     public suspend fun signOut() {
         val accessToken =
@@ -129,14 +131,14 @@ public class AuthSession(
     private suspend fun refresh(current: OAuthTokens): OAuthTokens {
         val refreshToken =
             current.refreshToken ?: run {
-                signOutLocally()
+                signOutLocally(strict = false)
                 throw SignedOutException()
             }
         val renewed =
             try {
                 exchange(oauth.refreshRequest(refreshToken))
             } catch (_: LoginFailure.Rejected) {
-                signOutLocally()
+                signOutLocally(strict = false)
                 throw SignedOutException()
             }
         tokens = renewed
@@ -160,10 +162,23 @@ public class AuthSession(
         signedIn.value = true
     }
 
-    private fun signOutLocally() {
+    /**
+     * Deletes the saved tokens, then forgets them.
+     *
+     * By default a failed delete keeps the user signed in. After Discord refused the tokens the
+     * delete is best effort ([strict] is false), because tokens left in the store are refused again
+     * on the next launch.
+     */
+    private fun signOutLocally(strict: Boolean = true) {
+        try {
+            store.delete(TOKEN_KEY)
+        } catch (failure: SecretStoreException) {
+            if (strict) {
+                throw failure
+            }
+        }
         tokens = null
         signedIn.value = false
-        store.delete(TOKEN_KEY)
     }
 
     private fun restore(): OAuthTokens? =

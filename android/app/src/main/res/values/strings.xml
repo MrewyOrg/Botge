@@ -40,6 +40,9 @@
     <string name="servers_switch_unsaved">Your unsaved changes to %1$s are discarded.</string>
     <string name="servers_switch">Switch servers</string>
     <string name="servers_sign_out_detail">You’ll need to continue with Discord again to use the app.</string>
+    <string name="servers_sign_out_failed_title">Couldn’t log out</string>
+    <string name="servers_sign_out_failed_detail">Botge couldn’t remove your login from this device, so you’re still logged in.</string>
+    <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
 
     <!-- Navigation -->
