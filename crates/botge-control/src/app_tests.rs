@@ -122,10 +122,14 @@ fn socket_helpers_and_message_formatting_work() -> Result<()> {
   assert_eq!(build_socket_operation(&cli_inst.command)?, Operation::Up);
   let cli_stop = Cli::try_parse_from(["botge-control", "stop"])?;
   assert_eq!(build_socket_operation(&cli_stop.command)?, Operation::Stop);
-  let cli_deploy = Cli::try_parse_from(["botge-control", "deploy", "botge", "--unpinned"])?;
+  assert_matches!(
+    Cli::try_parse_from(["botge-control", "deploy", "botge", "--unpinned"]),
+    Err(_)
+  );
+  let cli_deploy = Cli::try_parse_from(["botge-control", "deploy", "botge"])?;
   assert!(matches!(
     build_socket_operation(&cli_deploy.command)?,
-    Operation::Deploy { unpinned: true, .. }
+    Operation::Deploy { digest: None, .. }
   ));
   let cli_rb = Cli::try_parse_from(["botge-control", "rollback", "botge"])?;
   assert!(matches!(
@@ -205,6 +209,9 @@ async fn dispatch_executes_stack_access_inspect_and_serve() -> Result<()> {
     vec!["botge-control", "stack", "sync"],
     vec!["botge-control", "stack", "disable", "quantum"],
   ] {
+    if argv.get(2) == Some(&"disable") {
+      runner.push_ok(""); // compose rm --stop --force quantum
+    }
     if argv.get(2) != Some(&"list") {
       runner.push_ok(""); // chown -R
     }
@@ -363,6 +370,7 @@ async fn dispatch_handles_setup_restore_update_teardown_and_errors() -> Result<(
   runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
+  runner.push_ok(""); // verify staged copy
   runner.push_ok(""); // stop
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
@@ -750,6 +758,43 @@ async fn dispatch_covers_remaining_instance_and_io_error_branches() -> Result<()
   assert_matches!(
     super::prompt_teardown_confirmation_from(&InstanceName::parse("alpha")?, &mut FailingBufRead),
     Err(_)
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn stack_disable_keeps_the_stack_when_its_containers_cannot_be_stopped() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![Stack::Quantum]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  let cfg_path = config_path_for(&paths.config_dir, &cfg.name);
+  cfg.save_atomic(&cfg_path)?;
+
+  let runner = MockRunner::default();
+  runner.push_err_code(1, "daemon down");
+  assert_matches!(
+    dispatch(
+      &Cli::try_parse_from(["botge-control", "stack", "disable", "quantum"])?,
+      &paths,
+      &runner,
+      &AppRootEnv,
+      &AppMockFetcher::default(),
+    )
+    .await,
+    Err(_)
+  );
+  assert_eq!(
+    InstanceConfig::load(&cfg_path)?.stacks,
+    vec![Stack::Quantum]
   );
   Ok(())
 }

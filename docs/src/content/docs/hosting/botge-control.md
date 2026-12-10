@@ -81,9 +81,15 @@ botge-control --instance botge stop
 ```
 
 `deploy` verifies Compose image resolution and container health before updating `state.json`
-(retaining the last 5 verified digests). Failed digest deployments automatically roll back to the
-previous verified image. Calling `deploy <service>` without a digest re-applies the pinned digest;
-pass `--unpinned` explicitly to pull `:latest`.
+(retaining the last 5 verified digests). Every deploy uses a digest: calling `deploy <service>`
+without one re-applies the pinned digest, and is refused when nothing is pinned. A failed deploy
+automatically rolls back to the previous verified image with the same image and health checks. If
+that rollback also fails, `botge-control` stops the service and the command exits non-zero.
+
+Each `rollback <service>` steps one image further back through the verified history, so running it
+twice from the newest image lands on the third newest. `rollback <service> --to sha256:...` accepts
+only a digest from that history; deploy any other digest with `deploy`. A rollback pins the image
+without reordering the history, and the next `deploy` puts its image back at the front.
 
 ## Root administration
 
@@ -99,6 +105,14 @@ sudo botge-control self-update
 sudo botge-control refresh-units
 sudo botge-control teardown botge
 ```
+
+`stack disable` stops and removes the sidecar's containers before it removes the stack from the
+config. If they cannot be stopped, the stack stays enabled. Run `up` afterwards so Botge picks up
+the change.
+
+`restore` verifies the backup in a throwaway container before it stops Botge, so a corrupt backup
+leaves the bot running on its live database. It then keeps the replaced database as
+`botge.redb.pre-restore` beside `botge.redb`; each restore overwrites that one copy.
 
 ## Cutover from legacy Bash installs
 

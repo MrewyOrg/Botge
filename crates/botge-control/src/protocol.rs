@@ -38,18 +38,15 @@ pub enum Operation {
   Up,
   /// Stop all configured Compose services.
   Stop,
-  /// Deploy a specific service, optionally pinned to `digest` or explicitly `--unpinned`.
+  /// Deploy a service at `digest`, or at its pinned digest when `digest` is omitted.
   Deploy {
     /// Target service to deploy.
     service: DeployService,
     /// Optional explicit SHA-256 image digest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     digest: Option<ImageDigest>,
-    /// Explicitly allow pulling `:latest` when no digest is pinned.
-    #[serde(default)]
-    unpinned: bool,
   },
-  /// Roll back a service to its previous verified digest or an explicit digest.
+  /// Roll back a service one step through its verified history, or to a digest in that history.
   Rollback {
     /// Target service to roll back.
     service: DeployService,

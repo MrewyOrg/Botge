@@ -120,16 +120,35 @@ impl ControlState {
       .and_then(|state| state.current.as_ref())
   }
 
-  /// Returns the most recent prior image reference for `service` distinct from `current`.
+  /// Pins `image` as current for `service` without reordering its history (a rollback).
+  pub fn set_current(&mut self, service: DeployService, image: ImageRef) {
+    self.services.entry(service).or_default().current = Some(image);
+  }
+
+  /// Returns whether `image` is in the verified rollback history of `service`.
+  #[must_use]
+  pub fn in_history(&self, service: DeployService, image: &ImageRef) -> bool {
+    self
+      .services
+      .get(&service)
+      .is_some_and(|state| state.history.iter().any(|entry| entry.image == *image))
+  }
+
+  /// Returns the next older verified image for `service`: the history entry after the current
+  /// one, or the newest entry that is not current when the current image is not in history.
   #[must_use]
   pub fn previous_digest(&self, service: DeployService) -> Option<&ImageRef> {
     let service_state = self.services.get(&service)?;
     let current = service_state.current.as_ref();
-    service_state
+    let mut images = service_state.history.iter().map(|entry| &entry.image);
+    match service_state
       .history
       .iter()
-      .map(|entry| &entry.image)
-      .find(|image| Some(*image) != current)
+      .position(|entry| Some(&entry.image) == current)
+    {
+      Some(at) => images.nth(at + 1),
+      None => images.find(|image| Some(*image) != current),
+    }
   }
 
   /// Returns all image references protected from `prune` (current and rollback history).

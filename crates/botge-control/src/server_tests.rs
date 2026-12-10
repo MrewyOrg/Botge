@@ -40,7 +40,6 @@ fn lock_mode_matches_operation_mutability() {
     lock_mode_for(&Operation::Deploy {
       service: DeployService::Botge,
       digest: None,
-      unpinned: false,
     }),
     LockMode::Exclusive
   );

@@ -16,9 +16,10 @@ The `botge-control` socket handler receives the approved digest, verifies Compos
 (or `BOTGE_QUANTUM_IMAGE` / `BOTGE_CHEMISTRY_IMAGE`), waits for readiness, and checks the running
 image reference and health. It atomically saves the reference and up to five prior verified digests
 in `state.json`; `up` and digest-free `deploy` reuse the pinned digest. If the candidate fails to
-start or become healthy, the handler automatically restores the previously saved digest, streams the
-result, and returns `error`. Previous images remain available for `botge-control rollback`. Pass
-`--unpinned` explicitly to pull `:latest` without a pin.
+start or become healthy, the handler automatically restores the previously saved digest with the
+same image and health checks, streams the result, and returns `error`. If that restore fails too,
+the handler stops the service. Previous images remain available for `botge-control rollback`, which
+steps one image back through the history each time. There is no unpinned deploy.
 
 The private listener defaults to `127.0.0.1:3081` and starts without Activity credentials:
 
@@ -77,8 +78,10 @@ additive.
 To restore:
 
 1. Run `sudo botge-control --instance <name> restore <backup-dir> --start`, which verifies
-   `SHA256SUMS`, acquires the maintenance lock, stops Botge, installs `botge.redb` into `/app/data`
-   with `0600` UID/GID `1000` ownership, runs `--verify-database`, and starts Botge.
+   `SHA256SUMS`, acquires the maintenance lock, runs `--verify-database` on the staged copy while
+   Botge keeps running, stops Botge, moves the current database to `botge.redb.pre-restore`,
+   installs `botge.redb` into `/app/data` with `0600` UID/GID `1000` ownership, verifies it again,
+   and starts Botge. A backup that fails verification changes nothing.
 2. Never remove the volume to restore data. Use a separate test application to check guild settings,
    added emotes, rendering, voice selection, and synthetic quotes.
 

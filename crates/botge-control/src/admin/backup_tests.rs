@@ -184,6 +184,7 @@ async fn restore_validates_checksum_and_runs_volume_import() -> Result<()> {
   runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
+  runner.push_ok(""); // verify staged copy
   runner.push_ok(""); // stop
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
@@ -195,6 +196,7 @@ async fn restore_validates_checksum_and_runs_volume_import() -> Result<()> {
   runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
+  runner.push_ok(""); // verify staged copy
   runner.push_ok(""); // stop
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
@@ -252,6 +254,7 @@ async fn restore_validates_checksum_and_runs_volume_import() -> Result<()> {
   runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
+  runner.push_ok(""); // verify staged copy
   runner.push_err_code(1, "stop err");
   assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
   Ok(())
@@ -305,6 +308,7 @@ async fn backup_and_restore_cover_additional_error_paths() -> Result<()> {
   runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
+  runner.push_ok(""); // verify staged copy
   runner.push_ok(""); // stop
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
@@ -420,6 +424,7 @@ async fn backup_and_restore_cover_chown_errors() -> Result<()> {
   runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
+  runner.push_ok(""); // verify staged copy
   runner.push_ok(""); // stop
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
@@ -511,6 +516,75 @@ async fn backup_and_restore_cover_fs_and_metadata_errors() -> Result<()> {
   assert_matches!(
     super::write_backup_metadata(&meta_dir3, &bdir.join("botge.redb"), "img"),
     Err(_)
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn restore_verifies_the_backup_before_touching_the_live_database() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_cfg(dir.path())?;
+  let bdir = dir.path().join("backup");
+  fs::create_dir_all(&bdir)?;
+  fs::write(bdir.join("botge.redb"), b"corrupt")?;
+  let digest = hex::encode(Sha256::digest(b"corrupt"));
+  fs::write(bdir.join("SHA256SUMS"), format!("{digest}  botge.redb\n"))?;
+  let compose_config = r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#;
+  let is_stop = |spec: &CommandSpec| spec.args.iter().any(|arg| arg == "stop");
+
+  // A backup that fails verification stops nothing and installs nothing.
+  let runner = MockRunner::default();
+  runner.push_ok(""); // chown -h lock
+  runner.push_ok(compose_config);
+  runner.push_ok(""); // chown -R stage_dir
+  runner.push_ok(""); // chown -R staged_db
+  runner.push_err_code(1, "schema version 2 is not supported");
+  let error = run_restore(&runner, &cfg, &bdir, true)
+    .await
+    .err()
+    .map(|error| error.to_string());
+  assert_eq!(
+    error.as_deref(),
+    Some("The backup failed verification. Botge and its live database were not changed.")
+  );
+  let calls = runner.recorded();
+  assert!(!calls.iter().any(is_stop));
+  let staged_check = calls.last().map_or_else(Vec::new, |spec| spec.args.clone());
+  assert!(staged_check.ends_with(&["--verify-database".to_owned(), "/restore.redb".to_owned()]));
+
+  // A good backup keeps the previous database as one `.pre-restore` copy beside `botge.redb`.
+  let runner = MockRunner::default();
+  for stdout in ["", compose_config, "", "", "", "", "", ""] {
+    runner.push_ok(stdout);
+  }
+  run_restore(&runner, &cfg, &bdir, false).await?;
+  let calls = runner.recorded();
+  let stop = calls.iter().position(is_stop);
+  let install = calls.iter().position(|spec| {
+    spec
+      .args
+      .iter()
+      .any(|arg| arg.contains("botge.redb.pre-restore"))
+  });
+  assert_eq!(stop.map(|at| at + 1), install);
+  assert!(stop > Some(0));
+
+  // When the installed copy fails verification, the error names the previous database.
+  let runner = MockRunner::default();
+  for stdout in ["", compose_config, "", "", "", "", ""] {
+    runner.push_ok(stdout);
+  }
+  runner.push_err_code(1, "bad");
+  let error = run_restore(&runner, &cfg, &bdir, false)
+    .await
+    .err()
+    .map(|error| error.to_string());
+  assert_eq!(
+    error.as_deref(),
+    Some(
+      "The restored database failed verification. The previous one is \
+       /app/data/botge.redb.pre-restore."
+    )
   );
   Ok(())
 }

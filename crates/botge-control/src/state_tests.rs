@@ -126,3 +126,39 @@ fn record_deploy_deduplicates_trims_and_persists_with_0600_mode() -> Result<()> 
   assert_eq!(quantum_history, Some(0));
   Ok(())
 }
+
+#[test]
+fn rollback_pins_without_reordering_and_steps_back_through_history() -> Result<()> {
+  let [ref_a, ref_b, ref_c] = [
+    sample_ref(DeployService::Botge, 'a')?,
+    sample_ref(DeployService::Botge, 'b')?,
+    sample_ref(DeployService::Botge, 'c')?,
+  ];
+  let mut state = ControlState::default();
+  assert!(!state.in_history(DeployService::Botge, &ref_a));
+  for (at, image) in [(1, &ref_a), (2, &ref_b), (3, &ref_c)] {
+    state.record_deploy(
+      DeployService::Botge,
+      HistoryEntry {
+        image: image.clone(),
+        deployed_at_unix: at,
+        peer_uid: None,
+        peer_pid: None,
+      },
+      5,
+    );
+  }
+  assert!(state.in_history(DeployService::Botge, &ref_a));
+  assert!(!state.in_history(DeployService::Quantum, &ref_a));
+
+  state.set_current(DeployService::Botge, ref_b);
+  assert_eq!(state.previous_digest(DeployService::Botge), Some(&ref_a));
+  state.set_current(DeployService::Botge, ref_a);
+  assert_eq!(state.previous_digest(DeployService::Botge), None);
+
+  // A current image missing from history falls back to the newest history entry.
+  let stray = sample_ref(DeployService::Botge, 'f')?;
+  state.set_current(DeployService::Botge, stray);
+  assert_eq!(state.previous_digest(DeployService::Botge), Some(&ref_c));
+  Ok(())
+}
