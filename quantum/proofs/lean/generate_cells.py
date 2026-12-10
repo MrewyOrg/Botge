@@ -180,8 +180,8 @@ def emit_q(name: str, shift: Fraction, residue: int, size: int, info: dict) -> s
 
 def main() -> None:
     bounds = sin_bounds()
-    # Narrow width 3, every scheduled level. Width 2 is already KernelW2/KernelMin.
-    width = 3
+    # Narrow width 5. Widths 2, 3 and 4 are already generated.
+    width = 5
     size = 1 << width
     jobs = []
     for level in range(1, 7):
@@ -245,7 +245,7 @@ def main() -> None:
             'public import BotgeLean.Spectral',
             '',
             '/-!',
-            '# Fejer weights at narrow width 3.',
+            f'# Fejer weights at narrow width {width}.',
             '-/',
             '',
             'namespace BotgeLean',
@@ -257,7 +257,7 @@ def main() -> None:
         for level, shift, residue, info in chunk:
             parts.append(emit_q(f'fejer_{size}_{level}_{residue}', shift, residue, size, info))
         parts.append('end\n\nend BotgeLean\n')
-        path = ROOT / f'KernelW3_{index}.lean'
+        path = ROOT / f'KernelW{width}_{index}.lean'
         path.write_text('\n'.join(parts))
         count = sum(1 for _ in path.open())
         print(path.name, count)

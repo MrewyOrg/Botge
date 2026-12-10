@@ -34,6 +34,12 @@ public import BotgeLean.KernelW2
 public import BotgeLean.KernelW3_0
 public import BotgeLean.KernelW3_1
 public import BotgeLean.KernelW3_2
+public import BotgeLean.KernelW4_0
+public import BotgeLean.KernelW4_1
+public import BotgeLean.KernelW4_2
+public import BotgeLean.KernelW4_3
+public import BotgeLean.KernelW4_4
+public import BotgeLean.KernelW4_5
 public import BotgeLean.Fourier
 public import BotgeLean.Rejection
 public import BotgeLean.Service
