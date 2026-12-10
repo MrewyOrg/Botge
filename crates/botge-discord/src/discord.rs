@@ -18,7 +18,10 @@ use std::{
   collections::HashMap,
   hash::{BuildHasher as _, Hash, RandomState},
   num::NonZeroU64,
-  sync::{Arc, Mutex, OnceLock, PoisonError},
+  sync::{
+    Arc, Mutex, OnceLock, PoisonError,
+    atomic::{AtomicU64, Ordering},
+  },
   time::{Duration, Instant},
 };
 
@@ -144,19 +147,48 @@ impl<K: Eq + Hash, V: Clone> Expiring<K, V> {
 #[derive(Clone)]
 pub struct MemberCache(Arc<RestMembers>);
 
-/// REST member records by guild and user; `None` records that the user is not a member.
-type RestMembers = Expiring<(GuildId, UserId), Option<Arc<Member>>>;
+/// REST member records by guild and user, and a count of removals so a fetch that a removal
+/// overtook is not cached.
+struct RestMembers {
+  /// `None` records that the user is not a member.
+  records: Expiring<(GuildId, UserId), Option<Arc<Member>>>,
+  removals: AtomicU64,
+}
 
 impl Default for MemberCache {
   fn default() -> Self {
-    Self(Arc::new(Expiring::new(USER_CACHE_LIMIT)))
+    Self(Arc::new(RestMembers {
+      records: Expiring::new(USER_CACHE_LIMIT),
+      removals: AtomicU64::new(0),
+    }))
   }
 }
 
 impl MemberCache {
   /// Forgets the REST record of `user` in `guild`, so the next request asks Discord again.
+  ///
+  /// A REST fetch already in flight when this runs is not cached when it returns.
   pub fn forget(&self, guild: GuildId, user: UserId) {
-    self.0.remove(&(guild, user));
+    self.0.removals.fetch_add(1, Ordering::AcqRel);
+    self.0.records.remove(&(guild, user));
+  }
+
+  /// A mark to pass to [`Self::insert`] once a fetch started before it returns.
+  fn mark(&self) -> u64 {
+    self.0.removals.load(Ordering::Acquire)
+  }
+
+  /// Caches `record` unless a member was forgotten since `mark`, when it may be stale.
+  fn insert(
+    &self,
+    mark: u64,
+    key: (GuildId, UserId),
+    record: Option<Arc<Member>>,
+    window: Duration,
+  ) {
+    if self.mark() == mark {
+      self.0.records.insert(key, record, window);
+    }
   }
 }
 
@@ -348,10 +380,12 @@ impl DiscordAccess {
     if let Some(member) = self
       .members
       .0
+      .records
       .get(&key, |member| Self::window(window, member.as_ref()))
     {
       return member.ok_or(ApiError::NOT_MEMBER);
     }
+    let mark = self.members.mark();
     match guild
       .member(&self.http, user)
       .await
@@ -361,13 +395,12 @@ impl DiscordAccess {
         let member = Arc::new(member);
         self
           .members
-          .0
-          .insert(key, Some(Arc::clone(&member)), window);
+          .insert(mark, key, Some(Arc::clone(&member)), window);
         Ok(member)
       }
       Err(error) => {
         if error.0 == FailureKind::PermissionDenied {
-          self.members.0.insert(key, None, window);
+          self.members.insert(mark, key, None, window);
         }
         Err(error)
       }
