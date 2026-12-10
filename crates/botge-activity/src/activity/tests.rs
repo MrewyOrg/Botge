@@ -404,8 +404,8 @@ fn bounds_production_authentication_and_command_future_sizes() -> anyhow::Result
   let authentication = authenticate(
     State(Arc::clone(&state)),
     Json(Authorize {
-      guild_id: "1".into(),
       code: "fixture".into(),
+      _guild_id: serde::de::IgnoredAny,
     }),
   );
   let commands = crate::commands::Commands::new(Arc::clone(&state.application), None);
@@ -534,8 +534,24 @@ async fn exchanges_codes_and_reuses_tokens_without_skipping_write_authorization(
     StatusCode::UNPROCESSABLE_ENTITY,
     "the auth route needs a code, not a bearer token"
   );
+  // The token is not bound to a guild (RULE-003): the body needs only the code, and the
+  // `guildId` older Activity builds send is ignored, even when malformed.
+  for body in [
+    json!({"code":"admin"}),
+    json!({"guildId":"not-a-guild", "code":"admin"}),
+  ] {
+    assert_eq!(fixture.post("/auth", &body, true).await?.0, StatusCode::OK);
+  }
+  assert_eq!(
+    fixture
+      .post("/auth", &json!({"code":"admin", "extra":true}), true)
+      .await?
+      .0,
+    StatusCode::UNPROCESSABLE_ENTITY,
+    "unknown fields are still refused"
+  );
   for code in ["", "invalid code", &"a".repeat(513)] {
-    let body = json!({"guildId":"1", "code":code});
+    let body = json!({"code":code});
     assert_eq!(
       fixture.post("/auth", &body, true).await?.0,
       StatusCode::BAD_REQUEST
