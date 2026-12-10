@@ -51,6 +51,7 @@ public import BotgeLean.KernelW5_6
 public import BotgeLean.KernelW5_7
 public import BotgeLean.KernelW5_8
 public import BotgeLean.KernelW5_9
+public import BotgeLean.MinPair
 public import BotgeLean.KernelW5_10
 public import BotgeLean.KernelW5_11
 public import BotgeLean.Fourier
