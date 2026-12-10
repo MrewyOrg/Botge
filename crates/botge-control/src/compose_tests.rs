@@ -1336,3 +1336,127 @@ async fn repeated_rollbacks_step_back_through_history() -> Result<()> {
   assert_eq!(status, ResultStatus::Ok);
   Ok(())
 }
+
+/// An environment that puts a non-empty directory where `state.json` goes when a deploy reads the
+/// clock, after the state was loaded, so saving it fails even for root.
+#[derive(Debug, Clone)]
+struct StateBreakingEnv {
+  state_path: std::path::PathBuf,
+}
+
+impl SysEnv for StateBreakingEnv {
+  fn effective_uid(&self) -> impl Future<Output = Result<u32>> + Send {
+    MockEnv { now: 1 }.effective_uid()
+  }
+
+  fn os_release(&self) -> impl Future<Output = Result<OsRelease>> + Send {
+    MockEnv { now: 1 }.os_release()
+  }
+
+  fn now_unix(&self) -> u64 {
+    // A failure here leaves the save working, which the test's assertion then reports.
+    let _broken = fs::create_dir_all(self.state_path.join("kept"));
+    1
+  }
+}
+
+#[tokio::test]
+async fn a_verified_deploy_reports_a_state_file_it_cannot_save() -> Result<()> {
+  let dir = tempdir()?;
+  let config = test_config(dir.path(), vec![])?;
+  let state_path = config.app_dir.join("state.json");
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(config, runner.clone(), StateBreakingEnv { state_path });
+  let image = ImageRef::from_service_digest(DeployService::Botge, &digest('1')?);
+  push_start(&runner, &image, "healthy");
+  let (status, message) = result_of(
+    &engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(digest('1')?),
+        },
+        PeerInfo::default(),
+        &mut Vec::new(),
+      )
+      .await,
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.starts_with("Failed to persist"), "{message}");
+  Ok(())
+}
+
+#[tokio::test]
+async fn a_deploy_whose_container_cannot_be_inspected_fails() -> Result<()> {
+  let dir = tempdir()?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(
+    test_config(dir.path(), vec![])?,
+    runner.clone(),
+    MockEnv { now: 1 },
+  );
+  let image = ImageRef::from_service_digest(DeployService::Botge, &digest('1')?);
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{image}"}}}}}}"#
+  ));
+  runner.push_ok("");
+  runner.push_ok("cid\n");
+  runner.push_err_code(1, "no such container");
+  let (status, message) = result_of(
+    &engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(digest('1')?),
+        },
+        PeerInfo::default(),
+        &mut Vec::new(),
+      )
+      .await,
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(
+    message.contains("docker inspect failed: no such container"),
+    "{message}"
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn a_deploy_whose_container_runs_another_image_fails() -> Result<()> {
+  let dir = tempdir()?;
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(
+    test_config(dir.path(), vec![])?,
+    runner.clone(),
+    MockEnv { now: 1 },
+  );
+  let image = ImageRef::from_service_digest(DeployService::Botge, &digest('1')?);
+  let other = ImageRef::from_service_digest(DeployService::Botge, &digest('2')?);
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{image}"}}}}}}"#
+  ));
+  runner.push_ok("");
+  runner.push_ok("cid\n");
+  runner.push_ok(format!("{other}\nhealthy\n"));
+  let (status, message) = result_of(
+    &engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(digest('1')?),
+        },
+        PeerInfo::default(),
+        &mut Vec::new(),
+      )
+      .await,
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(
+    message.contains(&format!(
+      "Running botge image ({other}) or health (healthy)"
+    )),
+    "{message}"
+  );
+  Ok(())
+}

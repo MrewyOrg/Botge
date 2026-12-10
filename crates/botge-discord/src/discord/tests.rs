@@ -6,14 +6,17 @@
   reason = "Fixture failures and assertion panics describe test failures"
 )]
 
-use std::assert_matches;
+use std::{assert_matches, sync::atomic::Ordering};
 
 use axum::{
   Json, Router,
   response::IntoResponse as _,
   routing::{get, post},
 };
+use botge_app::access::GuildAccess;
 use serde_json::json;
+use serenity::all::{CommandInteraction, ComponentInteraction, Message, ModalInteraction};
+use tokio::sync::Notify;
 
 use super::*;
 use crate::test_support::{
@@ -1072,5 +1075,39 @@ async fn keeps_upstream_member_failures_and_unidentified_exchanges_uncached() ->
     );
   }
   assert_eq!(member_fetches.load(Ordering::Relaxed), 2);
+  Ok(())
+}
+
+#[tokio::test]
+async fn reports_a_server_list_whose_member_lookup_fails_upstream() -> anyhow::Result<()> {
+  let routes = Router::new()
+    .route(
+      "/api/v10/oauth2/@me",
+      get(|| async { Json(authorization("2")) }),
+    )
+    .route(
+      "/api/v10/guilds/1/members/{id}",
+      get(|| async {
+        (
+          StatusCode::SERVICE_UNAVAILABLE,
+          Json(json!({"code":0,"message":"unavailable"})),
+        )
+      }),
+    );
+  let server = TestServer::start(routes).await?;
+  let access = DiscordAccess::new(
+    OAuthClient {
+      application_id: NonZeroU64::MIN,
+      secret: "fixture".into(),
+    },
+    UserId::new(42),
+    Arc::new(http_for(&server)),
+    loaded_gateway()?,
+  )?;
+  // Leaving the server out would hide it until the next refresh, so the whole list fails.
+  assert_matches!(
+    access.guilds(&Credential::new("2".into())).await,
+    Err(ApiError(FailureKind::Upstream, _))
+  );
   Ok(())
 }
