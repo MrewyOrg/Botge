@@ -50,7 +50,7 @@ public sealed class EmotesPageModelTests
         Assert.False(filter.ShowsOnlyAdded);
 
         _ = page.SelectSource(EmoteListSource.Added);
-        page.ApplyFilters(filter, "", "", "not a filter", null);
+        page.ApplyFilters(filter, "", "", MotionFilter.Any, OverlayFilter.Any);
         Assert.Equal(MotionFilter.Any, filter.Motion);
         Assert.Equal(OverlayFilter.Any, filter.Overlay);
         Assert.True(filter.ShowsOnlyAdded);
@@ -128,7 +128,7 @@ public sealed class EmotesPageModelTests
         ];
         Assert.Equal(["a"], EmotesPageModel.Chosen(selected, isAdded: false));
         Assert.Equal(["b"], EmotesPageModel.Chosen(selected, isAdded: true));
-        var many = Enumerable.Range(0, 20).Select(index => (object)Emote(index.ToString(), isAdded: false));
+        var many = Enumerable.Range(0, 20).Select(index => Emote(index.ToString(), isAdded: false));
         Assert.Equal(BotgeApi.MaxBatch, EmotesPageModel.Chosen(many, isAdded: false).Length);
 
         using var page = new EmotesPageModel();
