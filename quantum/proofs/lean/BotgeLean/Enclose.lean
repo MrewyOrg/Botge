@@ -6,8 +6,11 @@ Authors: Mrewy
 module
 
 public import Mathlib.Analysis.Complex.Exponential
+public import Mathlib.Analysis.Complex.ExponentialBounds
+public import Mathlib.Analysis.Real.Pi.Bounds
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 
 /-!
 # Taylor enclosures
@@ -185,8 +188,302 @@ theorem sinPoly_bound (x : Rat) (hx : |(x : ℝ)| ≤ 1) :
   rw [sinPoly_coe]
   exact sinSeries_bound hx
 
+theorem cosApprox_re {x : ℝ} : (cosApprox (x : ℂ)).re = cosSeries x := by
+  have hpow : ∀ n : ℕ, ((x : ℂ) ^ n).re = x ^ n := by
+    intro n
+    rw [← Complex.ofReal_pow, Complex.ofReal_re]
+  have him : ∀ n : ℕ, ((x : ℂ) ^ n).im = 0 := by
+    intro n
+    rw [← Complex.ofReal_pow, Complex.ofReal_im]
+  unfold cosApprox cosSeries
+  simp only [sum_range_succ, Nat.factorial]
+  ring_nf
+  have i2 : (Complex.I ^ 2).re = -1 ∧ (Complex.I ^ 2).im = 0 := by simp [pow_succ]
+  have i4 : (Complex.I ^ 4).re = 1 ∧ (Complex.I ^ 4).im = 0 := by simp [pow_succ]
+  have i6 : (Complex.I ^ 6).re = -1 ∧ (Complex.I ^ 6).im = 0 := by simp [pow_succ]
+  have i8 : (Complex.I ^ 8).re = 1 ∧ (Complex.I ^ 8).im = 0 := by simp [pow_succ]
+  have i10 : (Complex.I ^ 10).re = -1 ∧ (Complex.I ^ 10).im = 0 := by simp [pow_succ]
+  have i12 : (Complex.I ^ 12).re = 1 ∧ (Complex.I ^ 12).im = 0 := by simp [pow_succ]
+  have i14 : (Complex.I ^ 14).re = -1 ∧ (Complex.I ^ 14).im = 0 := by simp [pow_succ]
+  simp only [Complex.add_re, Complex.mul_re, i2, i4, i6, i8, i10, i12, i14, hpow]
+  simp only [Complex.mul_im, i4.1, i4.2, i6.1, i6.2, i8.1, i8.2, i10.1, i10.2, i12.1, i12.2,
+    i14.1, i14.2, him]
+  norm_num
 
+/-- The real cosine lies within the Taylor remainder of `cosSeries` on `[-1, 1]`. -/
+theorem cosSeries_bound {x : ℝ} (hx : |x| ≤ 1) :
+    |Real.cos x - cosSeries x| ≤
+      |x| ^ 16 * ((Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹) := by
+  have h := cosApprox_bound (x := (x : ℂ)) (by simpa using hx)
+  have hre : ((cos (x : ℂ) - cosApprox (x : ℂ))).re = Real.cos x - cosSeries x := by
+    rw [Complex.sub_re, cosApprox_re]
+    have hcos : (cos (x : ℂ)).re = Real.cos x := by
+      rw [← Complex.ofReal_cos, Complex.ofReal_re]
+    simp [hcos]
+  have hle := Complex.abs_re_le_norm (cos (x : ℂ) - cosApprox (x : ℂ))
+  calc
+    |Real.cos x - cosSeries x| = |((cos (x : ℂ) - cosApprox (x : ℂ))).re| := by rw [hre]
+    _ ≤ ‖cos (x : ℂ) - cosApprox (x : ℂ)‖ := hle
+    _ ≤ ‖(x : ℂ)‖ ^ 16 * ((Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹) := h
+    _ = |x| ^ 16 * ((Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹) := by simp
 
+/-- The same cosine polynomial on the rationals. -/
+def cosPoly (x : Rat) : Rat :=
+  1 - x ^ 2 / 2 + x ^ 4 / 24 - x ^ 6 / 720 + x ^ 8 / 40320 - x ^ 10 / 3628800 +
+    x ^ 12 / 479001600 - x ^ 14 / 87178291200
+
+theorem cosPoly_coe (x : Rat) : (cosPoly x : ℝ) = cosSeries (x : ℝ) := by
+  unfold cosPoly cosSeries
+  push_cast
+  rfl
+
+/-- A rational input in `[-1, 1]` has its cosine inside the Taylor remainder. -/
+theorem cosPoly_bound (x : Rat) (hx : |(x : ℝ)| ≤ 1) :
+    |Real.cos (x : ℝ) - (cosPoly x : ℝ)| ≤
+      |(x : ℝ)| ^ 16 * ((Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹) := by
+  rw [cosPoly_coe]
+  exact cosSeries_bound hx
+
+/-- `sin x = 2 sin(x/2) cos(x/2)`. This brings an angle in `(1, π/2]` down to `[-1, 1]`. -/
+theorem sin_double_angle (x : ℝ) :
+    Real.sin x = 2 * Real.sin (x / 2) * Real.cos (x / 2) := by
+  have h := Real.sin_two_mul (x / 2)
+  have htwo : (2 : ℝ) * (x / 2) = x := by ring
+  rw [htwo] at h
+  simpa [mul_assoc] using h
+
+/-- `|2ab - 2sa ca| ≤ 4e + 2e²` when both factors lie in `[-1, 1]` and within `e`. -/
+theorem double_angle_error {a b sa ca e : ℝ} (ha : |a| ≤ 1) (he : 0 ≤ e)
+    (hsa : |a - sa| ≤ e) (hca : |b - ca| ≤ e) (hb : |b| ≤ 1) :
+    |2 * a * b - 2 * sa * ca| ≤ 4 * e + 2 * e ^ 2 := by
+  have hbca : |b - ca| ≤ e := hca
+  have hca_abs : |ca| ≤ 1 + e := by
+    have hback : b + (ca - b) = ca := by ring
+    calc
+      |ca| = |b + (ca - b)| := by rw [hback]
+      _ ≤ |b| + |ca - b| := abs_add_le _ _
+      _ = |b| + |b - ca| := by rw [abs_sub_comm]
+      _ ≤ 1 + e := by linarith
+  have h1 : |a| * |b - ca| ≤ 1 * e :=
+    mul_le_mul ha hbca (abs_nonneg _) (by norm_num)
+  have h2 : |ca| * |a - sa| ≤ (1 + e) * e :=
+    mul_le_mul hca_abs hsa (abs_nonneg _) (by linarith)
+  have hprod : |a * b - sa * ca| ≤ 2 * e + e ^ 2 := by
+    have hsplit : |a * (b - ca) + ca * (a - sa)| ≤ |a * (b - ca)| + |ca * (a - sa)| :=
+      abs_add_le _ _
+    have : |a * b - sa * ca| = |a * (b - ca) + ca * (a - sa)| := by ring_nf
+    rw [this]
+    have hmul : |a * (b - ca)| + |ca * (a - sa)| = |a| * |b - ca| + |ca| * |a - sa| := by
+      rw [abs_mul, abs_mul]
+    linarith
+  have hscale : |2 * a * b - 2 * sa * ca| = 2 * |a * b - sa * ca| := by
+    have : 2 * a * b - 2 * sa * ca = (2 : ℝ) * (a * b - sa * ca) := by ring
+    rw [this, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+  linarith
+
+/-- On `[-2, 2]`, one double-angle step lands in the Taylor disk `[-1, 1]`. -/
+theorem sin_double_bound {x : ℝ} (hx : |x| ≤ 2) :
+    let e := |x / 2| ^ 16 * ((Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹)
+    |Real.sin x - 2 * sinSeries (x / 2) * cosSeries (x / 2)| ≤ 4 * e + 2 * e ^ 2 := by
+  intro e
+  have hhalf : |x / 2| ≤ 1 := by
+    rw [abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
+    linarith
+  have hsin := sinSeries_bound hhalf
+  have hcos := cosSeries_bound hhalf
+  have he : 0 ≤ e := by
+    dsimp [e]
+    positivity
+  have herr :=
+    double_angle_error (a := Real.sin (x / 2)) (b := Real.cos (x / 2))
+      (sa := sinSeries (x / 2)) (ca := cosSeries (x / 2)) (e := e)
+      (Real.abs_sin_le_one _) he hsin hcos (Real.abs_cos_le_one _)
+  rw [← sin_double_angle x] at herr
+  exact herr
+
+/-- Partial sum `∑_{i < n} x^(i+1)/(i+1)`, the series for `-log(1 - x)`. -/
+def logSum : ℕ → ℚ → ℚ
+  | 0, _ => 0
+  | n + 1, x => logSum n x + x ^ (n + 1) / (n + 1)
+
+theorem logSum_coe (n : ℕ) (x : ℚ) :
+    (logSum n x : ℝ) = ∑ i ∈ range n, (x : ℝ) ^ (i + 1) / (i + 1) := by
+  induction n with
+  | zero => simp [logSum]
+  | succ n ih =>
+    simp only [logSum, Finset.sum_range_succ]
+    push_cast [ih]
+    ring
+
+/-- `log(1 - x)` stays within Mathlib's Taylor remainder on `(-1, 1)`. -/
+theorem log_series_bound {x : ℝ} (hx : |x| < 1) (n : ℕ) :
+    |(∑ i ∈ range n, x ^ (i + 1) / (i + 1)) + Real.log (1 - x)| ≤
+      |x| ^ (n + 1) / (1 - |x|) :=
+  Real.abs_log_sub_add_sum_range_le hx n
+
+/-- The rational partial sum has the same remainder. -/
+theorem logSum_bound (x : ℚ) (n : ℕ) (hx : |(x : ℝ)| < 1) :
+    |(logSum n x : ℝ) + Real.log (1 - (x : ℝ))| ≤
+      |(x : ℝ)| ^ (n + 1) / (1 - |(x : ℝ)|) := by
+  rw [logSum_coe]
+  exact log_series_bound hx n
+
+/-- On `|x| ≤ 1/2` the degree-40 remainder is at most `2⁻⁴⁰`. -/
+theorem logSum_half_bound (x : ℚ) (hx : |(x : ℝ)| ≤ 1 / 2) :
+    |(logSum 40 x : ℝ) + Real.log (1 - (x : ℝ))| ≤ (2 : ℝ)⁻¹ ^ 40 := by
+  have habs : |(x : ℝ)| < 1 := lt_of_le_of_lt hx (by norm_num)
+  have h := logSum_bound x 40 habs
+  have hden : (1 : ℝ) / 2 ≤ 1 - |(x : ℝ)| := by linarith
+  have hpow : |(x : ℝ)| ^ 41 ≤ (1 / 2 : ℝ) ^ 41 :=
+    pow_le_pow_left₀ (abs_nonneg _) hx 41
+  have hdiv : |(x : ℝ)| ^ 41 / (1 - |(x : ℝ)|) ≤ ((1 / 2 : ℝ) ^ 41) / (1 / 2) := by
+    refine div_le_div₀ (by positivity) hpow ?_ hden
+    linarith
+  have hsimp : ((1 / 2 : ℝ) ^ 41) / (1 / 2) = (2 : ℝ)⁻¹ ^ 40 := by norm_num
+  have hpow41 : |(x : ℝ)| ^ (40 + 1) = |(x : ℝ)| ^ 41 := rfl
+  rw [hpow41] at h
+  linarith
+
+/-- Rescale a positive number by a power of two before taking `log`. -/
+theorem log_rescale {q : ℝ} {k : ℕ} (hq : 0 < q) :
+    Real.log (q * (2 : ℝ) ^ k) = Real.log q + (k : ℝ) * Real.log 2 := by
+  rw [Real.log_mul hq.ne' (by positivity), Real.log_pow]
+
+/-- Nine-decimal bounds on `log 2`. -/
+theorem log_two_d9 : (6931471803 / 10000000000 : ℝ) < Real.log 2 ∧
+    Real.log 2 < (6931471808 / 10000000000 : ℝ) := by
+  constructor
+  · have h := Real.log_two_gt_d9
+    have heq : (0.6931471803 : ℝ) = 6931471803 / 10000000000 := by norm_num
+    rwa [heq] at h
+  · have h := Real.log_two_lt_d9
+    have heq : (0.6931471808 : ℝ) = 6931471808 / 10000000000 := by norm_num
+    rwa [heq] at h
+
+/-- Twenty-decimal bounds on `π`. -/
+theorem pi_d20 : (314159265358979323846 / 100000000000000000000 : ℝ) < Real.pi ∧
+    Real.pi < (314159265358979323847 / 100000000000000000000 : ℝ) := by
+  constructor
+  · have h := Real.pi_gt_d20
+    have heq : (3.14159265358979323846 : ℝ) =
+        314159265358979323846 / 100000000000000000000 := by norm_num
+    rwa [heq] at h
+  · have h := Real.pi_lt_d20
+    have heq : (3.14159265358979323847 : ℝ) =
+        314159265358979323847 / 100000000000000000000 := by norm_num
+    rwa [heq] at h
+
+/-- `sin(π(1 - t)) = sin(π t)`, folding `(1/2, 1]` into `[0, 1/2]`. -/
+theorem sin_pi_reflect (t : ℝ) : Real.sin (Real.pi * (1 - t)) = Real.sin (Real.pi * t) := by
+  rw [mul_sub, mul_one, Real.sin_pi_sub]
+
+/-- Sine is odd, so a negative multiple of `π` flips sign. -/
+theorem sin_pi_neg (t : ℝ) : Real.sin (Real.pi * -t) = -Real.sin (Real.pi * t) := by
+  rw [mul_neg, Real.sin_neg]
+
+/-- Lower twenty-decimal bound of `π`, as a rational. -/
+def piLo : ℚ := 314159265358979323846 / 100000000000000000000
+
+/-- Upper twenty-decimal bound of `π`, as a rational. -/
+def piHi : ℚ := 314159265358979323847 / 100000000000000000000
+
+theorem pi_bounds_rat (t : ℚ) (ht : 0 ≤ t) :
+    (t : ℝ) * piLo ≤ (t : ℝ) * Real.pi ∧ (t : ℝ) * Real.pi ≤ (t : ℝ) * piHi := by
+  have hpi := pi_d20
+  have hlo : (piLo : ℝ) = 314159265358979323846 / 100000000000000000000 := by
+    norm_num [piLo]
+  have hhi : (piHi : ℝ) = 314159265358979323847 / 100000000000000000000 := by
+    norm_num [piHi]
+  rw [hlo, hhi]
+  constructor
+  · exact mul_le_mul_of_nonneg_left hpi.1.le (by exact_mod_cast ht)
+  · exact mul_le_mul_of_nonneg_left hpi.2.le (by exact_mod_cast ht)
+
+/-- Uniform remainder on `[-1, 1]`: `|x| ^ 16 ≤ 1`, so the error is at most `17 / (16! * 16)`. -/
+def unitRem : ℚ := 17 / (Nat.factorial 16 * 16)
+
+theorem sinPoly_unit (x : ℚ) (hx : |(x : ℝ)| ≤ 1) :
+    |Real.sin (x : ℝ) - (sinPoly x : ℝ)| ≤ unitRem := by
+  have h := sinPoly_bound x hx
+  have hpow : |(x : ℝ)| ^ 16 ≤ 1 := pow_le_one₀ (abs_nonneg _) hx
+  have hC : 0 ≤ (Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹ := by positivity
+  have hmul := mul_le_mul_of_nonneg_right hpow hC
+  have hconst :
+      (Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹ = unitRem := by
+    norm_num [unitRem]
+  linarith
+
+theorem cosPoly_unit (x : ℚ) (hx : |(x : ℝ)| ≤ 1) :
+    |Real.cos (x : ℝ) - (cosPoly x : ℝ)| ≤ unitRem := by
+  have h := cosPoly_bound x hx
+  have hpow : |(x : ℝ)| ^ 16 ≤ 1 := pow_le_one₀ (abs_nonneg _) hx
+  have hC : 0 ≤ (Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹ := by positivity
+  have hmul := mul_le_mul_of_nonneg_right hpow hC
+  have hconst :
+      (Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹ = unitRem := by
+    norm_num [unitRem]
+  linarith
+
+/-- `sin(π t)` for `t ≥ 0`, from one double-angle step at a rational midpoint of `π t / 2`.
+    Callers keep `t ≤ 1/2`, so that midpoint lies in `[-1, 1]`. -/
+theorem sin_pi_double (t mid δ : ℚ) (ht0 : 0 ≤ t) (hm : |(mid : ℝ)| ≤ 1)
+    (hδ : 0 ≤ (δ : ℝ)) (hlo : mid - δ ≤ t / 2 * piLo) (hhi : t / 2 * piHi ≤ mid + δ) :
+    |Real.sin (Real.pi * (t : ℝ)) - 2 * (sinPoly mid : ℝ) * (cosPoly mid : ℝ)| ≤
+      4 * (δ + unitRem) + 2 * (δ + unitRem) ^ 2 := by
+  have ht2 : 0 ≤ t / 2 := by positivity
+  have hpi := pi_bounds_rat (t / 2) ht2
+  have hhalf_lo : (mid : ℝ) - δ ≤ Real.pi * (t / 2 : ℝ) := by
+    have hcast : ((mid - δ : ℚ) : ℝ) ≤ (t / 2 * piLo : ℝ) := by exact_mod_cast hlo
+    have : (t / 2 : ℝ) * piLo ≤ Real.pi * (t / 2 : ℝ) := by simpa [mul_comm] using hpi.1
+    push_cast at hcast
+    linarith
+  have hhalf_hi : Real.pi * (t / 2 : ℝ) ≤ (mid : ℝ) + δ := by
+    have hcast : ((t / 2 * piHi : ℚ) : ℝ) ≤ (mid + δ : ℚ) := by exact_mod_cast hhi
+    have : Real.pi * (t / 2 : ℝ) ≤ (t / 2 : ℝ) * piHi := by simpa [mul_comm] using hpi.2
+    push_cast at hcast
+    linarith
+  have hdist : |Real.pi * (t / 2 : ℝ) - mid| ≤ δ := by
+    rw [abs_le]
+    constructor <;> linarith
+  have hsin := sinPoly_unit mid hm
+  have hcos := cosPoly_unit mid hm
+  have hsin' : |Real.sin (Real.pi * (t / 2 : ℝ)) - (sinPoly mid : ℝ)| ≤ δ + unitRem := by
+    have hlip := Real.abs_sin_sub_sin_le (Real.pi * (t / 2 : ℝ)) (mid : ℝ)
+    have hsplit : |Real.sin (Real.pi * (t / 2 : ℝ)) - (sinPoly mid : ℝ)| ≤
+        |Real.sin (Real.pi * (t / 2 : ℝ)) - Real.sin (mid : ℝ)| +
+          |Real.sin (mid : ℝ) - (sinPoly mid : ℝ)| := by
+      have : Real.sin (Real.pi * (t / 2 : ℝ)) - (sinPoly mid : ℝ) =
+          (Real.sin (Real.pi * (t / 2 : ℝ)) - Real.sin (mid : ℝ)) +
+            (Real.sin (mid : ℝ) - (sinPoly mid : ℝ)) := by ring
+      rw [this]
+      exact abs_add_le _ _
+    linarith
+  have hcos' : |Real.cos (Real.pi * (t / 2 : ℝ)) - (cosPoly mid : ℝ)| ≤ δ + unitRem := by
+    have hlip := Real.abs_cos_sub_cos_le (Real.pi * (t / 2 : ℝ)) (mid : ℝ)
+    have hsplit : |Real.cos (Real.pi * (t / 2 : ℝ)) - (cosPoly mid : ℝ)| ≤
+        |Real.cos (Real.pi * (t / 2 : ℝ)) - Real.cos (mid : ℝ)| +
+          |Real.cos (mid : ℝ) - (cosPoly mid : ℝ)| := by
+      have : Real.cos (Real.pi * (t / 2 : ℝ)) - (cosPoly mid : ℝ) =
+          (Real.cos (Real.pi * (t / 2 : ℝ)) - Real.cos (mid : ℝ)) +
+            (Real.cos (mid : ℝ) - (cosPoly mid : ℝ)) := by ring
+      rw [this]
+      exact abs_add_le _ _
+    linarith
+  have htwo : Real.sin (Real.pi * (t : ℝ)) =
+      2 * Real.sin (Real.pi * (t / 2 : ℝ)) * Real.cos (Real.pi * (t / 2 : ℝ)) := by
+    have h := sin_double_angle (Real.pi * (t : ℝ))
+    have harg : Real.pi * (t : ℝ) / 2 = Real.pi * (t / 2 : ℝ) := by
+      ring
+    simpa [harg] using h
+  have herr :=
+    double_angle_error (a := Real.sin (Real.pi * (t / 2 : ℝ)))
+      (b := Real.cos (Real.pi * (t / 2 : ℝ))) (sa := (sinPoly mid : ℝ))
+      (ca := (cosPoly mid : ℝ)) (e := (δ : ℝ) + unitRem) (Real.abs_sin_le_one _)
+      (by
+        have hrem : (0 : ℝ) ≤ unitRem := by norm_num [unitRem]
+        linarith) hsin' hcos' (Real.abs_cos_le_one _)
+  rw [htwo]
+  exact herr
 
 
 end
