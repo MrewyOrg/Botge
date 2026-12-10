@@ -498,6 +498,216 @@ theorem information_level_min (level : ℕ) (h1 : 1 ≤ level) (h5 : level ≤ 5
   have h := shift_below_top level h1 h5
   exact information_width_one_min h.1 h.2
 
+/-- `cos²(π/8) = (2 + √2) / 4`. -/
+theorem cos_sq_pi_div_eight :
+    Real.cos (Real.pi / 8) ^ 2 = (2 + Real.sqrt 2) / 4 := by
+  have hdouble : Real.cos (Real.pi / 4) =
+      Real.cos (Real.pi / 8) ^ 2 - Real.sin (Real.pi / 8) ^ 2 := by
+    have harg : Real.pi / 4 = Real.pi / 8 + Real.pi / 8 := by
+      have h8 : (8 : ℝ) ≠ 0 := by norm_num
+      apply mul_left_cancel₀ h8
+      rw [mul_add]
+      rw [show (8 : ℝ) * (Real.pi / 4) = 2 * Real.pi by
+        rw [mul_div_assoc', mul_div_right_comm, show (8 : ℝ) / 4 = 2 by norm_num]]
+      rw [show (8 : ℝ) * (Real.pi / 8) = Real.pi by rw [mul_div_cancel₀ _ h8]]
+      rw [show (2 : ℝ) * Real.pi = Real.pi + Real.pi by
+        rw [two_mul]]
+    rw [harg, Real.cos_add, ← pow_two, ← pow_two]
+  have hpyth : Real.sin (Real.pi / 8) ^ 2 = 1 - Real.cos (Real.pi / 8) ^ 2 := by
+    have h := Real.sin_sq_add_cos_sq (Real.pi / 8)
+    rw [add_comm] at h
+    linarith
+  rw [hpyth] at hdouble
+  have hhalf : Real.cos (Real.pi / 8) ^ 2 = (1 + Real.cos (Real.pi / 4)) / 2 := by
+    linarith
+  rw [hhalf, Real.cos_pi_div_four]
+  field_simp
+  ring
+
+/-- Twelve-decimal window for `√2`. -/
+theorem sqrt_two_d12 :
+    (1414213562373 / 1000000000000 : ℝ) < Real.sqrt 2 ∧
+      Real.sqrt 2 < (1414213562374 / 1000000000000 : ℝ) := by
+  constructor
+  · have hsq : (1414213562373 / 1000000000000 : ℝ) ^ 2 < 2 := by norm_num
+    rw [← Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)] at hsq
+    exact (sq_lt_sq₀ (by norm_num) (Real.sqrt_nonneg _)).mp hsq
+  · have hsq : (2 : ℝ) < (1414213562374 / 1000000000000) ^ 2 := by norm_num
+    rw [← Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)] at hsq
+    exact (sq_lt_sq₀ (Real.sqrt_nonneg _) (by norm_num)).mp hsq
+
+/-- The level-one central weight lies between two 12-decimal rationals. -/
+theorem cos_sq_level_one_bounds :
+    (3414213562373 / 4000000000000 : ℝ) < Real.cos (Real.pi / 8) ^ 2 ∧
+      Real.cos (Real.pi / 8) ^ 2 <
+        (1707106781187 / 2000000000000 : ℝ) := by
+  rw [cos_sq_pi_div_eight]
+  have hsqrt := sqrt_two_d12
+  have hlo : (3414213562373 / 4000000000000 : ℝ) =
+      (2 + 1414213562373 / 1000000000000) / 4 := by norm_num
+  have hhi : (1707106781187 / 2000000000000 : ℝ) =
+      (2 + 1414213562374 / 1000000000000) / 4 := by norm_num
+  rw [hlo, hhi]
+  constructor
+  · exact div_lt_div_of_pos_right (by linarith) (by norm_num)
+  · exact div_lt_div_of_pos_right (by linarith) (by norm_num)
+
+/-- Degree-40 series at the lower level-one central mass. -/
+theorem logSum_level_one_lo :
+    (1583471838 / 10000000000 : ℚ) <
+        logSum 40 (585786437627 / 4000000000000) ∧
+      logSum 40 (585786437627 / 4000000000000) <
+        (1583471839 / 10000000000 : ℚ) := by
+  norm_num [logSum]
+
+/-- Degree-40 series at the upper level-one central mass. -/
+theorem logSum_level_one_hi :
+    (1583471838 / 10000000000 : ℚ) <
+        logSum 40 (292893218813 / 2000000000000) ∧
+      logSum 40 (292893218813 / 2000000000000) <
+        (1583471839 / 10000000000 : ℚ) := by
+  norm_num [logSum]
+
+/-- Degree-40 series at the lower level-one side mass. -/
+theorem logSum_level_one_side_lo :
+    (5347999967 / 10000000000 : ℚ) <
+        logSum 40 (207106781187 / 500000000000) ∧
+      logSum 40 (207106781187 / 500000000000) <
+        (5347999968 / 10000000000 : ℚ) := by
+  norm_num [logSum]
+
+/-- Degree-40 series at the upper level-one side mass. -/
+theorem logSum_level_one_side_hi :
+    (5347999967 / 10000000000 : ℚ) <
+        logSum 40 (414213562373 / 1000000000000) ∧
+      logSum 40 (414213562373 / 1000000000000) <
+        (5347999968 / 10000000000 : ℚ) := by
+  norm_num [logSum]
+
+/-- Level one, width one, has entropy in `(0.6008755, 0.6008765)`. -/
+theorem entropy_one_one :
+    (6008755 / 10000000 : ℝ) <
+        binaryEntropy (fejer 2 ((0 : ℝ) - (1 / 4 : ℝ))) ∧
+      binaryEntropy (fejer 2 ((0 : ℝ) - (1 / 4 : ℝ))) <
+        (6008765 / 10000000 : ℝ) := by
+  have hfejer := fejer_two_cos (s := (1 / 4 : ℝ)) (by norm_num) (by norm_num)
+  have harg : Real.pi * ((1 : ℝ) / 4) / ((2 : ℕ) : ℝ) = Real.pi / 8 := by
+    rw [div_eq_mul_inv, div_eq_mul_inv, mul_assoc, mul_assoc, ← mul_inv]
+    rw [← div_eq_mul_inv, show (4 : ℝ) * ((2 : ℕ) : ℝ) = 8 by norm_num]
+    rw [mul_comm Real.pi, div_mul_eq_mul_div, one_mul]
+  rw [hfejer, harg]
+  set q : ℝ := Real.cos (Real.pi / 8) ^ 2
+  set qlo : ℚ := 3414213562373 / 4000000000000
+  set qhi : ℚ := 1707106781187 / 2000000000000
+  set ylo : ℚ := 585786437627 / 4000000000000
+  set yhi : ℚ := 292893218813 / 2000000000000
+  set sLo : ℚ := 1583471838 / 10000000000
+  set sHi : ℚ := 1583471839 / 10000000000
+  set a : ℚ := 292893218813 / 2000000000000
+  set b : ℚ := 585786437627 / 4000000000000
+  set ya : ℚ := 207106781187 / 500000000000
+  set yb : ℚ := 414213562373 / 1000000000000
+  set tLo : ℚ := 5347999967 / 10000000000
+  set tHi : ℚ := 5347999968 / 10000000000
+  have hq := cos_sq_level_one_bounds
+  have hqlo : (qlo : ℝ) < q := by simpa [q, qlo] using hq.1
+  have hqhi : q < (qhi : ℝ) := by simpa [q, qhi] using hq.2
+  have hbelow : Real.exp (-1) < (qlo : ℝ) := by
+    rw [Real.exp_neg]
+    refine (inv_lt_iff_one_lt_mul₀ (Real.exp_pos 1)).mpr ?_
+    have hone : (1 : ℝ) < (qlo : ℝ) * 2 := by
+      rw [← div_lt_iff₀ (by norm_num : (0 : ℝ) < 2)]
+      norm_num [qlo]
+    have hone' : (1 : ℝ) < 2 * (qlo : ℝ) := by rwa [mul_comm] at hone
+    have hmul : 2 * (qlo : ℝ) < Real.exp 1 * (qlo : ℝ) :=
+      mul_lt_mul_of_pos_right Real.exp_one_gt_two (by norm_num [qlo])
+    have hprod : (1 : ℝ) < Real.exp 1 * (qlo : ℝ) := lt_trans hone' hmul
+    rwa [mul_comm] at hprod
+  have habove : (b : ℝ) < Real.exp (-1) := by
+    rw [Real.exp_neg]
+    have hmul : (b : ℝ) * Real.exp 1 < 1 := by
+      have hb : (b : ℝ) < 15 / 100 := by norm_num [b]
+      have h1 : (b : ℝ) * Real.exp 1 < (15 / 100) * Real.exp 1 :=
+        mul_lt_mul_of_pos_right hb (Real.exp_pos _)
+      have h2 : (15 / 100) * Real.exp 1 < (15 / 100) * 3 :=
+        mul_lt_mul_of_pos_left Real.exp_one_lt_three (by norm_num)
+      have h3 : (15 / 100 : ℝ) * 3 < 1 := by norm_num
+      exact lt_trans (lt_trans h1 h2) h3
+    have hinv : (b : ℝ) < 1 * (Real.exp 1)⁻¹ :=
+      (lt_mul_inv_iff₀ (Real.exp_pos 1)).mpr hmul
+    simpa using hinv
+  have hpos_a : (0 : ℝ) < a := by norm_num [a]
+  have hf_qlo := negMulLog_of_series qlo ylo sLo sHi 0 (by norm_num [qlo])
+    (by norm_num [ylo, qlo]) (by norm_num [ylo]) logSum_level_one_lo.1
+    logSum_level_one_lo.2 (by norm_num [sLo])
+  have hf_qhi := negMulLog_of_series qhi yhi sLo sHi 0 (by norm_num [qhi])
+    (by norm_num [yhi, qhi]) (by norm_num [yhi]) logSum_level_one_hi.1
+    logSum_level_one_hi.2 (by norm_num [sLo])
+  have hf_a := negMulLog_of_series a ya tLo tHi 2 hpos_a (by norm_num [ya, a])
+    (by norm_num [ya]) logSum_level_one_side_lo.1 logSum_level_one_side_lo.2
+    (by norm_num [tLo])
+  have hf_b := negMulLog_of_series b yb tLo tHi 2 (by norm_num [b])
+    (by norm_num [yb, b]) (by norm_num [yb]) logSum_level_one_side_hi.1
+    logSum_level_one_side_hi.2 (by norm_num [tLo])
+  rw [← negMulLog_eq] at hf_qlo hf_qhi hf_a hf_b
+  have hmem_lo : (qlo : ℝ) ∈ Set.Ioi (Real.exp (-1)) := by
+    simpa [Set.mem_Ioi] using hbelow
+  have hmem_q : q ∈ Set.Ioi (Real.exp (-1)) := by
+    rw [Set.mem_Ioi]
+    exact lt_trans hbelow hqlo
+  have hmem_hi : (qhi : ℝ) ∈ Set.Ioi (Real.exp (-1)) := by
+    rw [Set.mem_Ioi]
+    exact lt_trans hbelow (lt_trans hqlo hqhi)
+  have hdown_hi := negMulLog_anti hmem_q hmem_hi hqhi
+  have hdown_lo := negMulLog_anti hmem_lo hmem_q hqlo
+  have hmem_a : (a : ℝ) ∈ Set.Ioo 0 (Real.exp (-1)) := by
+    refine ⟨hpos_a, ?_⟩
+    have ha : (a : ℝ) < b := by norm_num [a, b]
+    exact lt_trans ha habove
+  have hmem_side : 1 - q ∈ Set.Ioo 0 (Real.exp (-1)) := by
+    refine ⟨by linarith [hqhi], ?_⟩
+    have hside_hi : 1 - q < (b : ℝ) := by
+      have hbq : (b : ℝ) = 1 - (qlo : ℝ) := by norm_num [b, qlo]
+      rw [hbq]
+      linarith
+    exact lt_trans hside_hi habove
+  have hmem_b : (b : ℝ) ∈ Set.Ioo 0 (Real.exp (-1)) := by
+    refine ⟨by norm_num [b], habove⟩
+  have hup_lo := negMulLog_mono hmem_a hmem_side (by
+    have haq : (a : ℝ) = 1 - (qhi : ℝ) := by norm_num [a, qhi]
+    rw [haq]
+    linarith)
+  have hup_hi := negMulLog_mono hmem_side hmem_b (by
+    have hbq : (b : ℝ) = 1 - (qlo : ℝ) := by norm_num [b, qlo]
+    rw [hbq]
+    linarith)
+  have Hlo : -(qhi : ℝ) *
+        (-(0 : ℝ) - (sLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo) +
+      (-(a : ℝ) * (-(2 : ℝ) - (tLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo)) <
+      binaryEntropy q := by
+    unfold binaryEntropy
+    linarith
+  have Hhi : binaryEntropy q <
+      -(qlo : ℝ) *
+        (-(0 : ℝ) - (sHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo) +
+      (-(b : ℝ) * (-(2 : ℝ) - (tHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo)) := by
+    unfold binaryEntropy
+    linarith
+  have hprinted_lo : (6008755 / 10000000 : ℝ) <
+      -(qhi : ℝ) *
+        (-(0 : ℝ) - (sLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo) +
+      (-(a : ℝ) * (-(2 : ℝ) - (tLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo)) := by
+    norm_num [qhi, a, sLo, tLo, logTwoLo, logTwoHi]
+  have hprinted_hi :
+      -(qlo : ℝ) *
+        (-(0 : ℝ) - (sHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo) +
+      (-(b : ℝ) * (-(2 : ℝ) - (tHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo)) <
+        (6008765 / 10000000 : ℝ) := by
+    norm_num [qlo, b, sHi, tHi, logTwoLo, logTwoHi]
+  constructor
+  · simpa only [q] using lt_trans hprinted_lo Hlo
+  · simpa only [q] using lt_trans Hhi hprinted_hi
+
 end
 
 end BotgeLean
