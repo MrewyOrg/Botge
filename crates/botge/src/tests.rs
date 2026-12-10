@@ -81,6 +81,15 @@ async fn gateway(
             &botge_discord::test_support::gateway_guild("2", &["42"]),
           ))
           .await?;
+        // A member leaving reaches the handler that forgets their REST record.
+        sequence += 1;
+        socket
+          .send(dispatch(
+            "GUILD_MEMBER_REMOVE",
+            sequence,
+            &json!({"guild_id":"1","user":user("3")}),
+          ))
+          .await?;
         sequence += 1;
         socket
           .send(dispatch("RESUMED", sequence, &json!({})))

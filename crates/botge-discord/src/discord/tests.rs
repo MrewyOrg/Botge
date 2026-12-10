@@ -413,6 +413,7 @@ async fn reuses_identity_and_rest_members_until_their_windows_end_or_a_removal()
     "cached member within the window"
   );
   // A removal or ban reported by the gateway applies at once (RULE-006).
+  assert_eq!(format!("{members:?}"), "MemberCache { .. }");
   members.forget(GuildId::new(1), UserId::new(2));
   assert_matches!(
     access.membership(NonZeroU64::MIN, &credential).await,
