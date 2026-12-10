@@ -826,3 +826,59 @@ async fn stack_disable_keeps_the_stack_when_its_containers_cannot_be_stopped() -
   );
   Ok(())
 }
+
+#[tokio::test]
+async fn stack_enable_reports_lock_ownership_and_sync_failures() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  let cfg_path = config_path_for(&paths.config_dir, &cfg.name);
+  let enable = || Cli::try_parse_from(["botge-control", "stack", "enable", "quantum"]);
+  let runner = MockRunner::default();
+  let fetcher = AppMockFetcher::default();
+
+  // A lock path under a file cannot be opened.
+  let blocker = dir.path().join("blocker");
+  fs::write(&blocker, "")?;
+  cfg.lock_path = blocker.join("botge.lock");
+  cfg.save_atomic(&cfg_path)?;
+  assert_matches!(
+    dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
+    Err(_)
+  );
+
+  // The lock's ownership cannot be set.
+  cfg.lock_path = dir.path().join("botge.lock");
+  cfg.save_atomic(&cfg_path)?;
+  runner.push_err_code(1, "chown failed");
+  assert_matches!(
+    dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
+    Err(_)
+  );
+
+  // The app files cannot be set up, or their ownership cannot be set.
+  fs::create_dir_all(&cfg.home_dir)?;
+  fs::write(&cfg.app_dir, "")?;
+  runner.push_ok(""); // chown -h lock
+  assert_matches!(
+    dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
+    Err(_)
+  );
+  fs::remove_file(&cfg.app_dir)?;
+  runner.push_ok(""); // chown -h lock
+  runner.push_err_code(1, "chown -R failed");
+  assert_matches!(
+    dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
+    Err(_)
+  );
+  Ok(())
+}
