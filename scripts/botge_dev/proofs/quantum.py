@@ -26,6 +26,7 @@ LEANCHECKER_MODULES = (
     'BotgeLean.AuditAxioms',
     'BotgeLean.Budget',
     'BotgeLean.Compile',
+    'BotgeLean.Enclose',
     'BotgeLean.Fourier',
     'BotgeLean.Rejection',
     'BotgeLean.Service',
