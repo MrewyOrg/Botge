@@ -454,18 +454,30 @@ fn masks_the_name_and_reveals_at_most_a_third_of_it() {
 /// The shared guess-limit fixture: each client cuts a guess to the hint in Unicode scalars, so
 /// the server's hint for each answer must have one slot per scalar.
 #[test]
-fn builds_the_hints_that_the_shared_guess_limit_fixture_expects() {
+fn builds_the_hints_that_the_shared_guess_limit_fixture_expects() -> Result<()> {
   let fixture: serde_json::Value = serde_json::from_str(include_str!(
     "../../../../tests/fixtures/game/guess-limit.json"
-  ))
-  .unwrap();
-  let cases = fixture["cases"].as_array().unwrap();
-  assert!(!cases.is_empty());
+  ))?;
+  let cases = fixture
+    .get("cases")
+    .and_then(serde_json::Value::as_array)
+    .context("the fixture has no cases")?;
+  assert_ne!(cases.len(), 0);
   for case in cases {
-    let answer = case["answer"].as_str().unwrap();
-    let hint = case["hint"].as_str().unwrap();
-    assert_eq!(masked(answer, Duration::ZERO), hint, "{}", case["about"]);
+    let field = |key: &str| {
+      case
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .context("missing field")
+    };
+    assert_eq!(
+      masked(field("answer")?, Duration::ZERO),
+      field("hint")?,
+      "{}",
+      field("about")?
+    );
   }
+  Ok(())
 }
 
 #[tokio::test]
