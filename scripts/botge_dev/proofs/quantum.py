@@ -23,6 +23,7 @@ STAGES = ('lean', 'symbolic', 'rust', 'tex')
 # The modules below hold every declaration. Each is replayed from its imports,
 # so Mathlib is loaded and not rechecked.
 LEANCHECKER_MODULES = (
+    'BotgeLean.Acceptance',
     'BotgeLean.Angles0',
     'BotgeLean.Angles1',
     'BotgeLean.Angles2',
