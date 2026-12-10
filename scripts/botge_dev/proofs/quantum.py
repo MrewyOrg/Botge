@@ -8,10 +8,29 @@ import cyclopts
 
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool
-from botge_dev.proofs.common import run_lean_suite, run_proof_cmd, run_selected_stages
+from botge_dev.proofs.common import (
+    QUANTUM_FORBIDDEN_LEAN,
+    run_lean_suite,
+    run_proof_cmd,
+    run_selected_stages,
+    scan_lean,
+)
 from botge_dev.proofs.quantum_tex import verify_quantum_tex
 
 STAGES = ('lean', 'symbolic', 'rust', 'tex')
+
+# `leanchecker BotgeLean` (the root import module) segfaults in Lean 4.36.0.
+# The modules below hold every declaration. Each is replayed from its imports,
+# so Mathlib is loaded and not rechecked.
+LEANCHECKER_MODULES = (
+    'BotgeLean.AuditAxioms',
+    'BotgeLean.Budget',
+    'BotgeLean.Compile',
+    'BotgeLean.Fourier',
+    'BotgeLean.Rejection',
+    'BotgeLean.Service',
+    'BotgeLean.Spectral',
+)
 
 
 def lean_sources(root: Path) -> list[Path]:
@@ -21,12 +40,21 @@ def lean_sources(root: Path) -> list[Path]:
 
 
 def check_lean(root: Path) -> None:
-    """Scan, build, lint and axiom-audit the quantum Lean formalization."""
-    run_lean_suite(
-        root / 'quantum' / 'proofs' / 'lean',
+    """Scan, build, lint, recheck and axiom-audit the quantum Lean formalization."""
+    lean_root = root / 'quantum' / 'proofs' / 'lean'
+    errors = scan_lean(
         lean_sources(root),
         root=root,
+        extra_patterns=QUANTUM_FORBIDDEN_LEAN,
+    )
+    if errors:
+        raise SystemExit('\n'.join(errors))
+    run_lean_suite(
+        lean_root,
+        (),
+        root=root,
         lake_hint='install elan and run `lake exe cache get` in quantum/proofs/lean.',
+        checker_modules=LEANCHECKER_MODULES,
     )
 
 

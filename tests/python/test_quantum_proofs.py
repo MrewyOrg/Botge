@@ -214,6 +214,37 @@ def test_scan_lean_reports_each_violation(tmp_path: Path) -> None:
     ]
 
 
+def test_quantum_scan_catches_compiler_trust(tmp_path: Path) -> None:
+    """The quantum scan rejects every shortcut the kernel must not trust."""
+    source = tmp_path / 'Shortcut.lean'
+    source.write_text(
+        'unsafe def raw : Nat := 0\n'
+        '@[implemented_by raw] def hidden : Nat := 1\n'
+        '@[extern "c"] opaque foreign : Nat\n'
+        'example : True := by bv_decide\n'
+        'theorem bad : True := Lean.ofReduceBool true\n'
+        'axiom trust : True := Lean.trustCompiler\n',
+        encoding='utf-8',
+    )
+    found = '\n'.join(
+        common.scan_lean(
+            [source],
+            root=tmp_path,
+            extra_patterns=common.QUANTUM_FORBIDDEN_LEAN,
+        )
+    )
+    for token in (
+        '`unsafe`',
+        '`@[implemented_by]`',
+        '`@[extern]`',
+        '`opaque` declaration',
+        '`bv_decide`',
+        '`Lean.ofReduceBool`',
+        '`Lean.trustCompiler`',
+    ):
+        assert token in found, token
+
+
 def test_check_lean_scans_before_building() -> None:
     """Scan errors stop the stage before Lake runs; a clean scan runs build, lint and audit."""
     with (
@@ -234,6 +265,10 @@ def test_check_lean_scans_before_building() -> None:
     assert [call.args for call in run_mock.call_args_list] == [
         (('lake', 'build'), lean_root),
         (('lake', 'lint'), lean_root),
+        *[
+            (('lake', 'env', 'leanchecker', module), lean_root)
+            for module in quantum.LEANCHECKER_MODULES
+        ],
         (('lake', 'exe', 'audit_axioms'), lean_root),
     ]
 

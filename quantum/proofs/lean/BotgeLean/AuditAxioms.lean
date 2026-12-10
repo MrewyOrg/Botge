@@ -122,6 +122,12 @@ def main : IO UInt32 := do
   if failures.isEmpty then
     IO.println s!"audit_axioms: {auditedTheorems} theorems and {auditedDefs} definitions use only \
       {allowedAxioms}; {texLabels.length} tex labels mapped."
+    for (label, names) in texLabels do
+      for name in names do
+        let ctx : Core.Context := { fileName := "<audit_axioms>", fileMap := default }
+        let state : Core.State := { env }
+        let (all, _) ← (Lean.collectAxioms name : CoreM (Array Name)).toIO ctx state
+        IO.println s!"#print axioms {name}  -- {label}: {all.toList}"
     return 0
   for failure in failures do
     IO.eprintln s!"audit_axioms: {failure}"

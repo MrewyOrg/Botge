@@ -29,6 +29,23 @@ FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\bset_option\b'), '`set_option` (configure options in lakefile.toml)'),
 )
 
+# Quantum proofs reject every route to `Lean.ofReduceBool` or `Lean.trustCompiler`,
+# and every declaration that would hide a proof from the kernel.
+QUANTUM_FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r'\bbv_decide\b'), '`bv_decide` (trusts the compiler)'),
+    (re.compile(r'\bofReduceBool\b'), '`Lean.ofReduceBool`'),
+    (re.compile(r'\btrustCompiler\b'), '`Lean.trustCompiler`'),
+    (re.compile(r'\bunsafe\b'), '`unsafe`'),
+    (re.compile(r'\bimplemented_by\b'), '`@[implemented_by]`'),
+    (re.compile(r'\bextern\b'), '`@[extern]`'),
+    (
+        re.compile(
+            r'^\s*(?:@\[[^\]]*\]\s*)*(?:(?:public|private|protected|noncomputable|partial)\s+)*opaque\s'
+        ),
+        '`opaque` declaration',
+    ),
+)
+
 
 def blank_lean_comments(text: str) -> str:
     """Replace Lean comments with spaces, keeping newlines so line numbers still match."""
@@ -69,6 +86,7 @@ def scan_lean(
     root: Path | None = None,
     *,
     check_formatting: bool = True,
+    extra_patterns: tuple[tuple[re.Pattern[str], str], ...] = (),
 ) -> list[str]:
     """Report forbidden tactics, declarations, and optional formatting issues."""
     resolved_root = (root if root is not None else repo_root()).resolve()
@@ -91,9 +109,10 @@ def scan_lean(
                 if len(line) > MAX_COLUMNS:
                     errors.append(f'{where}: line longer than {MAX_COLUMNS} columns')
             code = code_lines[number - 1]
-            errors.extend(
-                f'{where}: {why}' for pattern, why in FORBIDDEN_LEAN if pattern.search(code)
-            )
+            patterns = FORBIDDEN_LEAN
+            if extra_patterns:
+                patterns = (*patterns, *extra_patterns)
+            errors.extend(f'{where}: {why}' for pattern, why in patterns if pattern.search(code))
     return errors
 
 
@@ -112,14 +131,19 @@ def run_lean_suite(
     *,
     root: Path,
     lake_hint: str,
+    checker_modules: Sequence[str] = (),
 ) -> None:
-    """Scan Lean sources, then run `lake build`, `lake lint`, and `lake exe audit_axioms`."""
+    """Scan Lean sources, then build, lint, recheck named modules, and audit axioms."""
     errors = scan_lean(sources, root=root)
     if errors:
         raise SystemExit('\n'.join(errors))
     lake = require_tool('lake', hint=lake_hint)
     run_proof_cmd((lake, 'build'), lean_root)
     run_proof_cmd((lake, 'lint'), lean_root)
+    # One module per process. Lean 4.36.0's `leanchecker` segfaults when several
+    # module prefixes are passed together, and also on the root import module.
+    for module in checker_modules:
+        run_proof_cmd((lake, 'env', 'leanchecker', module), lean_root)
     run_proof_cmd((lake, 'exe', 'audit_axioms'), lean_root)
 
 
