@@ -1,18 +1,18 @@
 //! Adapts Discord gateway events and OAuth responses to Botge's commands and Activity API.
 //!
-//! [`OAuthClient`] groups one application's identity and secret. [`DiscordAccess`] shares a
-//! bounded transport and keeps each Activity request cheap. Guilds and members come from the
-//! gateway cache, which the `GUILDS` and privileged `GUILD_MEMBERS` intents keep current, so
-//! their changes apply at once. A member the cache lacks is fetched over REST and reused for
-//! [`MEMBER_CACHE_TTL`]. The account behind a token is identified when Botge exchanges the code
-//! and reused for [`IDENTITY_CACHE_TTL`], so a revoked token stops working within that window.
-//! Only tokens Discord issued to Botge's own application with the `identify` scope are accepted.
-//! Denials (a rejected token or a non-member) are reused for
-//! [`DENIAL_CACHE_TTL`], so repeated attempts do not add to Discord's invalid-request limit;
-//! other failures are never cached. When Discord rate-limits an OAuth call, OAuth calls pause
-//! until its retry window ends. OAuth transport/decode failures are
-//! sanitized before they reach logs or HTTP responses. Gateway callbacks route interactions
-//! to commands and notify the voice worker when readiness changes.
+//! [`OAuthClient`] groups one application's identity and secret. [`DiscordAccess`] shares a bounded
+//! transport and keeps each Activity request cheap. Guilds and members come from the gateway cache,
+//! which the `GUILDS` and privileged `GUILD_MEMBERS` intents keep current, so their changes apply
+//! at once. A member the cache lacks is fetched over REST and reused for [`MEMBER_CACHE_TTL`], or
+//! until the gateway reports them removed or banned. The account behind a token is identified when
+//! Botge exchanges the code and reused for [`IDENTITY_CACHE_TTL`], so a revoked token stops working
+//! within that window. Only tokens Discord issued to Botge's own application with the `identify`
+//! scope are accepted. Denials (a rejected token or a non-member) are reused for
+//! [`DENIAL_CACHE_TTL`], so repeated attempts do not add to Discord's invalid-request limit; other
+//! failures are never cached. When Discord rate-limits an OAuth call, OAuth calls pause until its
+//! retry window ends. OAuth transport/decode failures are sanitized before they reach logs or HTTP
+//! responses. Gateway callbacks route interactions to commands and notify the voice worker when
+//! readiness changes.
 
 use std::{
   collections::HashMap,
@@ -126,6 +126,44 @@ impl<K: Eq + Hash, V: Clone> Expiring<K, V> {
     }
     entries.insert(key, (now, value));
   }
+
+  /// Drops any entry stored for `key`.
+  fn remove(&self, key: &K) {
+    self
+      .entries
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .remove(key);
+  }
+}
+
+/// Member records fetched over REST, shared between the Activity API and the gateway handler.
+///
+/// The gateway handler forgets a member as soon as Discord reports them removed, kicked or banned,
+/// so a removed member loses access at once instead of after [`MEMBER_CACHE_TTL`].
+#[derive(Clone)]
+pub struct MemberCache(Arc<RestMembers>);
+
+/// REST member records by guild and user; `None` records that the user is not a member.
+type RestMembers = Expiring<(GuildId, UserId), Option<Arc<Member>>>;
+
+impl Default for MemberCache {
+  fn default() -> Self {
+    Self(Arc::new(Expiring::new(USER_CACHE_LIMIT)))
+  }
+}
+
+impl MemberCache {
+  /// Forgets the REST record of `user` in `guild`, so the next request asks Discord again.
+  pub fn forget(&self, guild: GuildId, user: UserId) {
+    self.0.remove(&(guild, user));
+  }
+}
+
+impl std::fmt::Debug for MemberCache {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    f.debug_struct("MemberCache").finish_non_exhaustive()
+  }
 }
 
 /// Exchanges Activity authorization codes and uses the bot client to check guild permissions.
@@ -137,7 +175,7 @@ pub struct DiscordAccess {
   // Shared connection settings only; credentials belong to individual requests.
   transport: &'static reqwest::Client,
   /// Members the gateway cache lacks; `None` records that the user is not a member.
-  members: Expiring<(GuildId, UserId), Option<Arc<Member>>>,
+  members: MemberCache,
   member_ttl: Duration,
   /// Accounts keyed by a keyed hash of the access token; the token itself is not kept.
   /// `None` records that Discord rejected the token.
@@ -159,6 +197,8 @@ pub struct Gateway {
   pub cache: Arc<Cache>,
   /// True once the gateway is ready; guilds it lists then arrive shortly after.
   pub ready: watch::Receiver<bool>,
+  /// REST member records; share it with [`Events::members`] so removals take effect at once.
+  pub members: MemberCache,
 }
 
 /// Reports the caller's administrator status and, for administrators, the selectable roles.
@@ -253,7 +293,7 @@ impl DiscordAccess {
       bot_user,
       http,
       transport,
-      members: Expiring::new(USER_CACHE_LIMIT),
+      members: gateway.members,
       member_ttl: MEMBER_CACHE_TTL,
       identities: Expiring::new(USER_CACHE_LIMIT),
       token_hasher: RandomState::new(),
@@ -307,6 +347,7 @@ impl DiscordAccess {
     let window = self.member_ttl;
     if let Some(member) = self
       .members
+      .0
       .get(&key, |member| Self::window(window, member.as_ref()))
     {
       return member.ok_or(ApiError::NOT_MEMBER);
@@ -318,12 +359,15 @@ impl DiscordAccess {
     {
       Ok(member) => {
         let member = Arc::new(member);
-        self.members.insert(key, Some(Arc::clone(&member)), window);
+        self
+          .members
+          .0
+          .insert(key, Some(Arc::clone(&member)), window);
         Ok(member)
       }
       Err(error) => {
         if error.0 == FailureKind::PermissionDenied {
-          self.members.insert(key, None, window);
+          self.members.0.insert(key, None, window);
         }
         Err(error)
       }
@@ -736,6 +780,8 @@ pub struct Events<H: InteractionHandler> {
   pub ready: watch::Sender<bool>,
   /// Wakes voice reconciliation after gateway events.
   pub voice_changed: Arc<Notify>,
+  /// REST member records shared with [`Gateway::members`]; member removals evict them.
+  pub members: MemberCache,
 }
 
 impl<H: InteractionHandler> Events<H> {
@@ -783,6 +829,18 @@ impl<H: InteractionHandler> EventHandler for Events<H> {
     if let Err(error) = self.commands.respond_message(&ctx.http, &new_message).await {
       tracing::warn!(%error, message = "could not reply to emote message");
     }
+  }
+
+  /// Forgets a member who left, was kicked or was banned, so the Activity API stops trusting
+  /// their REST record. Discord sends this event for bans too, under `GUILD_MEMBERS`.
+  async fn guild_member_removal(
+    &self,
+    _context: Context,
+    guild_id: GuildId,
+    user: serenity::all::User,
+    _member_data_if_available: Option<Member>,
+  ) {
+    self.members.forget(guild_id, user.id);
   }
 
   /// Wakes voice reconciliation after a gateway resume.

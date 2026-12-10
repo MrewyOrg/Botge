@@ -95,7 +95,7 @@ export function createActivityApi(commands: {
         const response = await fetch('/botge-api/auth', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code, guildId }),
+          body: JSON.stringify({ code }),
           signal: AbortSignal.timeout(45_000)
         });
         const payload: unknown = await response.json();
