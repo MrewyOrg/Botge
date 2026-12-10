@@ -485,6 +485,19 @@ def unitRem : ℚ := 17 / (Nat.factorial 16 * 16)
 def angleErr : ℚ :=
   4 * (1 / 100000000000000 + unitRem) + 2 * (1 / 100000000000000 + unitRem) ^ 2
 
+/-- A polynomial enclosure and the double-angle remainder put `sin(π t)` in an interval. -/
+theorem sin_interval {t mid lo hi : ℚ}
+    (henc : |Real.sin (Real.pi * (t : ℝ)) -
+        2 * (sinPoly mid : ℝ) * (cosPoly mid : ℝ)| ≤ angleErr)
+    (hlo : lo ≤ 2 * sinPoly mid * cosPoly mid)
+    (hhi : 2 * sinPoly mid * cosPoly mid ≤ hi) :
+    lo - angleErr ≤ Real.sin (Real.pi * (t : ℝ)) ∧
+      Real.sin (Real.pi * (t : ℝ)) ≤ hi + angleErr := by
+  have hlo' : (lo : ℝ) ≤ 2 * (sinPoly mid : ℝ) * (cosPoly mid : ℝ) := by exact_mod_cast hlo
+  have hhi' : 2 * (sinPoly mid : ℝ) * (cosPoly mid : ℝ) ≤ (hi : ℝ) := by exact_mod_cast hhi
+  rw [abs_le] at henc
+  constructor <;> linarith
+
 theorem sinPoly_unit (x : ℚ) (hx : |(x : ℝ)| ≤ 1) :
     |Real.sin (x : ℝ) - (sinPoly x : ℝ)| ≤ unitRem := by
   have h := sinPoly_bound x hx
@@ -568,6 +581,95 @@ theorem sin_pi_double (t mid δ : ℚ) (ht0 : 0 ≤ t) (hm : |(mid : ℝ)| ≤ 1
   rw [htwo]
   exact herr
 
+/-- Squaring a nonnegative sine interval. -/
+theorem sin_sq_bounds {t lo hi : ℚ}
+    (h : (lo : ℝ) - angleErr ≤ Real.sin (Real.pi * (t : ℝ)) ∧
+      Real.sin (Real.pi * (t : ℝ)) ≤ (hi : ℝ) + angleErr)
+    (hpos : angleErr ≤ lo) :
+    ((lo : ℝ) - angleErr) ^ 2 ≤ Real.sin (Real.pi * (t : ℝ)) ^ 2 ∧
+      Real.sin (Real.pi * (t : ℝ)) ^ 2 ≤ ((hi : ℝ) + angleErr) ^ 2 := by
+  have h0 : (0 : ℝ) ≤ (lo : ℝ) - angleErr := by
+    have : (angleErr : ℝ) ≤ lo := by exact_mod_cast hpos
+    linarith
+  constructor
+  · exact pow_le_pow_left₀ h0 h.1 2
+  · exact pow_le_pow_left₀ (le_trans h0 h.1) h.2 2
+
+/-- An integer shift does not change `sin²(π(d - s))`. -/
+theorem sin_sq_sub_nat (d : ℕ) (s : ℝ) :
+    Real.sin (Real.pi * ((d : ℝ) - s)) ^ 2 = Real.sin (Real.pi * s) ^ 2 := by
+  have harg : Real.pi * ((d : ℝ) - s) = (d : ℤ) * Real.pi - Real.pi * s := by
+    push_cast
+    ring
+  have hsquare : ((-1 : ℝ) ^ ((2 : ℕ) : ℤ)) = 1 := by
+    rw [zpow_natCast, pow_two]
+    ring
+  have hsign : ((-1 : ℝ) ^ (d : ℤ)) ^ 2 = 1 := by
+    rw [(zpow_natCast ((-1 : ℝ) ^ (d : ℤ)) 2).symm, ← zpow_mul]
+    rw [show (d : ℤ) * ((2 : ℕ) : ℤ) = ((2 : ℕ) : ℤ) * (d : ℤ) by ring]
+    rw [zpow_mul, hsquare, one_zpow]
+  rw [harg, Real.sin_int_mul_pi_sub, neg_sq, mul_pow, hsign, one_mul]
+
+/-- Reflection through `1` preserves `sin²(π ·)`. -/
+theorem sin_sq_one_sub (x : ℝ) :
+    Real.sin (Real.pi * (1 - x)) ^ 2 = Real.sin (Real.pi * x) ^ 2 := by
+  have : Real.pi * (1 - x) = Real.pi - Real.pi * x := by ring
+  rw [this, Real.sin_pi_sub]
+
+/-- Reflection through `2` preserves `sin²(π ·)`. -/
+theorem sin_sq_two_sub (x : ℝ) :
+    Real.sin (Real.pi * (2 - x)) ^ 2 = Real.sin (Real.pi * x) ^ 2 := by
+  have harg : Real.pi * (2 - x) = 2 * Real.pi - Real.pi * x := by ring
+  rw [harg, Real.sin_two_pi_sub, neg_sq]
+
+/-- A shift by an even integer preserves `sin²(π ·)`. -/
+theorem sin_sq_add_two_int (x : ℝ) (k : ℤ) :
+    Real.sin (Real.pi * (x + 2 * k)) ^ 2 = Real.sin (Real.pi * x) ^ 2 := by
+  have harg : Real.pi * (x + 2 * (k : ℝ)) = Real.pi * x + (k : ℝ) * (2 * Real.pi) := by ring
+  rw [harg, Real.sin_add_int_mul_two_pi]
+
+/-- Casting a quotient of squares commutes with the arithmetic. -/
+theorem rat_cast_sq_quot (a b c d : ℚ) :
+    ((((a - b) ^ 2 / (c * (d + b) ^ 2) : ℚ) : ℝ)) =
+      ((a : ℝ) - b) ^ 2 / ((c : ℝ) * (((d : ℝ) + b) ^ 2)) := by
+  rw [Rat.cast_div, Rat.cast_pow, Rat.cast_sub, Rat.cast_mul, Rat.cast_pow, Rat.cast_add]
+
+/-- The same identity with the error subtracted in the denominator. -/
+theorem rat_cast_sq_quot_sub (a b c d : ℚ) :
+    ((((a + b) ^ 2 / (c * (d - b) ^ 2) : ℚ) : ℝ)) =
+      ((a : ℝ) + b) ^ 2 / ((c : ℝ) * (((d : ℝ) - b) ^ 2)) := by
+  rw [Rat.cast_div, Rat.cast_pow, Rat.cast_add, Rat.cast_mul, Rat.cast_pow, Rat.cast_sub]
+
+/-- Quotient bounds for a positive constant times two positive squares. -/
+theorem sq_quot_bounds {num den nlo nhi dlo dhi c : ℝ}
+    (hnum : nlo ≤ num ∧ num ≤ nhi) (hden : dlo ≤ den ∧ den ≤ dhi)
+    (hc : 0 < c) (hdlo : 0 < dlo) (hnlo : 0 ≤ nlo) :
+    nlo / (c * dhi) ≤ num / (c * den) ∧ num / (c * den) ≤ nhi / (c * dlo) := by
+  have hdhi : 0 < dhi := lt_of_lt_of_le hdlo (le_trans hden.1 hden.2)
+  have hden_pos : 0 < den := lt_of_lt_of_le hdlo hden.1
+  have hc_hi : 0 < c * dhi := mul_pos hc hdhi
+  have hc_lo : 0 < c * dlo := mul_pos hc hdlo
+  have hc_den : 0 < c * den := mul_pos hc hden_pos
+  refine ⟨?_, ?_⟩
+  · rw [div_le_div_iff₀ hc_hi hc_den]
+    have hleft : nlo * den ≤ num * dhi := by
+      have h1 : nlo * den ≤ nlo * dhi := mul_le_mul_of_nonneg_left hden.2 hnlo
+      have h2 : nlo * dhi ≤ num * dhi := mul_le_mul_of_nonneg_right hnum.1 hdhi.le
+      linarith
+    have hscale : nlo * (c * den) = c * (nlo * den) ∧ num * (c * dhi) = c * (num * dhi) := by
+      constructor <;> ring
+    rw [hscale.1, hscale.2]
+    exact mul_le_mul_of_nonneg_left hleft hc.le
+  · rw [div_le_div_iff₀ hc_den hc_lo]
+    have hnhi : 0 ≤ nhi := le_trans hnlo (le_trans hnum.1 hnum.2)
+    have hleft : num * dlo ≤ nhi * den := by
+      have h1 : num * dlo ≤ nhi * dlo := mul_le_mul_of_nonneg_right hnum.2 hdlo.le
+      have h2 : nhi * dlo ≤ nhi * den := mul_le_mul_of_nonneg_left hden.1 hnhi
+      linarith
+    have hscale : num * (c * dlo) = c * (num * dlo) ∧ nhi * (c * den) = c * (nhi * den) := by
+      constructor <;> ring
+    rw [hscale.1, hscale.2]
+    exact mul_le_mul_of_nonneg_left hleft hc.le
 
 end
 
