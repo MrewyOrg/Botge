@@ -6,6 +6,7 @@
 //! their changes apply at once. A member the cache lacks is fetched over REST and reused for
 //! [`MEMBER_CACHE_TTL`]. The account behind a token is identified when Botge exchanges the code
 //! and reused for [`IDENTITY_CACHE_TTL`], so a revoked token stops working within that window.
+//! Only tokens Discord issued to Botge's own application with the `identify` scope are accepted.
 //! Denials (a rejected token or a non-member) are reused for
 //! [`DENIAL_CACHE_TTL`], so repeated attempts do not add to Discord's invalid-request limit;
 //! other failures are never cached. When Discord rate-limits an OAuth call, OAuth calls pause
@@ -421,20 +422,38 @@ impl DiscordAccess {
     user.ok_or(ApiError::UNAUTHORIZED)
   }
 
-  /// Asks Discord which account owns `token`; `None` means Discord rejected the token.
+  /// Asks Discord which account authorized `token` for Botge; `None` means it is not accepted.
+  ///
+  /// `GET /oauth2/@me` describes the authorization behind a bearer token, including the
+  /// application it was issued to. Only a token Discord issued to Botge's own application with
+  /// the `identify` scope is accepted. A token another application obtained for the same user,
+  /// which `GET /users/@me` would still answer, is treated like a rejected token.
   ///
   /// # Errors
   ///
   /// Returns an authorization error for an invalid account ID, and client-safe errors for
   /// transport, HTTP, and response-decoding failures.
   async fn fetch_identity(&self, token: &str) -> Result<Option<UserId>, ApiError> {
+    /// The application a token was issued to.
+    #[derive(Deserialize)]
+    struct Application {
+      id: String,
+    }
+    /// The account that granted the token; present only with the `identify` scope.
     #[derive(Deserialize)]
     struct Identity {
       id: String,
     }
+    /// Discord's description of the current authorization.
+    #[derive(Deserialize)]
+    struct Authorization {
+      application: Application,
+      scopes: Vec<String>,
+      user: Option<Identity>,
+    }
     let request = self
       .transport
-      .get("https://discord.com/api/v10/users/@me")
+      .get("https://discord.com/api/v10/oauth2/@me")
       .bearer_auth(token)
       .build()
       .map_err(oauth_error)?;
@@ -442,12 +461,23 @@ impl DiscordAccess {
     if response.status() == StatusCode::UNAUTHORIZED {
       return Ok(None);
     }
-    let user: Identity = response
+    let authorization: Authorization = response
       .error_for_status()
       .map_err(oauth_error)?
       .json()
       .await
       .map_err(oauth_error)?;
+    if discord_id(&authorization.application.id) != Some(self.application_id) {
+      tracing::warn!(message = "Rejected a Discord token issued to another application");
+      return Ok(None);
+    }
+    let Some(user) = authorization
+      .user
+      .filter(|_| authorization.scopes.iter().any(|scope| scope == "identify"))
+    else {
+      tracing::warn!(message = "Rejected a Discord token without the identify scope");
+      return Ok(None);
+    };
     discord_id(&user.id)
       .map(|id| Some(UserId::new(id.get())))
       .ok_or(ApiError::UNAUTHORIZED)

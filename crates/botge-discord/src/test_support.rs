@@ -90,6 +90,32 @@ pub fn gateway_guild(owner: &str, members: &[&str]) -> Value {
   Value::Object(fields)
 }
 
+/// Describes a token Discord issued to the test application (ID 1) for `user_id`.
+///
+/// This is the `GET /oauth2/@me` answer Botge reads to identify the caller.
+#[must_use]
+pub fn authorization(user_id: &str) -> Value {
+  authorization_for("1", user_id, &["identify", "guilds"])
+}
+
+/// Describes a token issued to `application` with `scopes`, as `GET /oauth2/@me` reports it.
+///
+/// The user is present only when the scopes include `identify`, as on Discord.
+#[must_use]
+pub fn authorization_for(application: &str, user_id: &str, scopes: &[&str]) -> Value {
+  let mut fields = serde_json::Map::new();
+  fields.insert(
+    "application".into(),
+    json!({"id": application, "name": "Fixture"}),
+  );
+  fields.insert("scopes".into(), json!(scopes));
+  fields.insert("expires".into(), json!("2099-01-01T00:00:00+00:00"));
+  if scopes.contains(&"identify") {
+    fields.insert("user".into(), user(user_id));
+  }
+  Value::Object(fields)
+}
+
 /// Supplies OAuth and member responses for both access checks and bot startup tests.
 /// The `owner` code resolves to the guild owner. Other valid codes resolve to a regular member.
 pub fn fixture_routes() -> Router {
@@ -135,6 +161,17 @@ pub fn fixture_routes() -> Router {
           .and_then(|value| value.strip_prefix("Bearer "))
           .unwrap_or("42");
         Json(user(id))
+      }),
+    )
+    .route(
+      "/api/v10/oauth2/@me",
+      get(|headers: axum::http::HeaderMap| async move {
+        let id = headers
+          .get("authorization")
+          .and_then(|header| header.to_str().ok())
+          .and_then(|value| value.strip_prefix("Bearer "))
+          .unwrap_or("42");
+        Json(authorization(id))
       }),
     )
     .route(

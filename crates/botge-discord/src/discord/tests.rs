@@ -16,7 +16,9 @@ use axum::{
 use serde_json::json;
 
 use super::*;
-use crate::test_support::{fixture_routes, gateway_member, guild, redirect_oauth};
+use crate::test_support::{
+  authorization, authorization_for, fixture_routes, gateway_member, guild, redirect_oauth,
+};
 use crate::tests::{TestServer, http_for, user};
 
 #[tokio::test]
@@ -43,16 +45,16 @@ async fn distinguishes_client_rejection_and_sanitizes_transport_and_decode_failu
         }),
       )
       .route(
-        "/api/v10/users/@me",
+        "/api/v10/oauth2/@me",
         get(|headers: axum::http::HeaderMap| async move {
           match headers
             .get("authorization")
             .and_then(|value| value.to_str().ok())
           {
-            Some("Bearer bad-id") => (StatusCode::OK, Json(json!({"id":"invalid"}))),
+            Some("Bearer bad-id") => (StatusCode::OK, Json(authorization("invalid"))),
             Some("Bearer bad-json") => (StatusCode::OK, Json(json!({}))),
             Some("Bearer unavailable") => (StatusCode::SERVICE_UNAVAILABLE, Json(json!({}))),
-            _ => (StatusCode::OK, Json(user("2"))),
+            _ => (StatusCode::OK, Json(authorization("2"))),
           }
         }),
       )
@@ -117,6 +119,60 @@ async fn distinguishes_client_rejection_and_sanitizes_transport_and_decode_failu
     .err()
     .ok_or_else(|| anyhow::anyhow!("closed transport accepted"))?;
   assert_eq!(error.0, FailureKind::Upstream);
+  Ok(())
+}
+
+/// SEC-001: a token another application obtained for the same user must not identify them.
+#[tokio::test]
+async fn accepts_only_tokens_issued_to_botge_with_the_identify_scope() -> anyhow::Result<()> {
+  let server = TestServer::start(Router::new().route(
+    "/api/v10/oauth2/@me",
+    get(|headers: axum::http::HeaderMap| async move {
+      let token = headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .unwrap_or_default()
+        .to_owned();
+      Json(match token.as_str() {
+        "other-application" => authorization_for("99", "2", &["identify", "guilds"]),
+        "no-identify" => authorization_for("1", "2", &["guilds"]),
+        "identify-without-user" => {
+          json!({"application":{"id":"1"},"scopes":["identify"],"expires":"2099-01-01T00:00:00+00:00"})
+        }
+        "bad-application" => authorization_for("not-a-snowflake", "2", &["identify"]),
+        _ => authorization("2"),
+      })
+    }),
+  ))
+  .await?;
+  let access = DiscordAccess::new(
+    OAuthClient {
+      application_id: NonZeroU64::MIN,
+      secret: "fixture".into(),
+    },
+    UserId::new(42),
+    Arc::new(http_for(&server)),
+    empty_gateway(),
+  )?;
+  assert_eq!(
+    access.identify(&Credential::new("botge".into())).await.ok(),
+    Some(UserId::new(2))
+  );
+  for token in [
+    "other-application",
+    "no-identify",
+    "identify-without-user",
+    "bad-application",
+  ] {
+    let error = access
+      .identify(&Credential::new(token.into()))
+      .await
+      .err()
+      .ok_or_else(|| anyhow::anyhow!("{token} was accepted"))?;
+    assert_eq!(error.0, ApiError::UNAUTHORIZED.0, "{token}");
+    assert_eq!(error.1, ApiError::UNAUTHORIZED.1, "{token}");
+  }
   Ok(())
 }
 
@@ -299,7 +355,7 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
       }),
     )
     .route(
-      "/api/v10/users/@me",
+      "/api/v10/oauth2/@me",
       get({
         let identities = Arc::clone(&identities);
         let revoked = Arc::clone(&revoked);
@@ -311,7 +367,7 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
             if revoked.load(Ordering::Relaxed) {
               Err(StatusCode::UNAUTHORIZED)
             } else {
-              Ok(Json(user("2")))
+              Ok(Json(authorization("2")))
             }
           }
         }
@@ -530,7 +586,7 @@ async fn forwards_oauth_diagnostics_to_legacy_logging_without_secrets() -> anyho
         }),
       )
       .route(
-        "/api/v10/users/@me",
+        "/api/v10/oauth2/@me",
         get(|headers: axum::http::HeaderMap| async move {
           assert_eq!(
             headers
@@ -538,7 +594,7 @@ async fn forwards_oauth_diagnostics_to_legacy_logging_without_secrets() -> anyho
               .and_then(|value| value.to_str().ok()),
             Some("Bearer never-print-this-token")
           );
-          Json(user("2"))
+          Json(authorization("2"))
         }),
       ),
   )
@@ -586,7 +642,7 @@ async fn reuses_denials_briefly_and_pauses_oauth_after_a_rate_limit() -> anyhow:
   let members = Arc::new(AtomicUsize::new(0));
   let routes = Router::new()
     .route(
-      "/api/v10/users/@me",
+      "/api/v10/oauth2/@me",
       get({
         let identities = Arc::clone(&identities);
         move |headers: axum::http::HeaderMap| {
@@ -603,7 +659,7 @@ async fn reuses_denials_briefly_and_pauses_oauth_after_a_rate_limit() -> anyhow:
                 Json(json!({"message":"You are being rate limited.","retry_after":30})),
               )
                 .into_response(),
-              _ => Json(user("3")).into_response(),
+              _ => Json(authorization("3")).into_response(),
             }
           }
         }
@@ -690,7 +746,7 @@ fn gateway_rest_routes(rest_reads: &Arc<std::sync::atomic::AtomicUsize>) -> Rout
   let rest_reads = Arc::clone(rest_reads);
   Router::new()
     .route(
-      "/api/v10/users/@me",
+      "/api/v10/oauth2/@me",
       get(|headers: axum::http::HeaderMap| async move {
         let id = headers
           .get("authorization")
@@ -698,7 +754,7 @@ fn gateway_rest_routes(rest_reads: &Arc<std::sync::atomic::AtomicUsize>) -> Rout
           .and_then(|value| value.strip_prefix("Bearer "))
           .unwrap_or("42")
           .to_owned();
-        Json(user(&id))
+        Json(authorization(&id))
       }),
     )
     .route(
@@ -904,7 +960,7 @@ async fn keeps_upstream_member_failures_and_unidentified_exchanges_uncached() ->
       post(|| async { Json(json!({"access_token":"unidentified","expires_in":3600})) }),
     )
     .route(
-      "/api/v10/users/@me",
+      "/api/v10/oauth2/@me",
       get(|headers: axum::http::HeaderMap| async move {
         let token = headers
           .get("authorization")
@@ -915,7 +971,7 @@ async fn keeps_upstream_member_failures_and_unidentified_exchanges_uncached() ->
         if token == "unidentified" {
           StatusCode::SERVICE_UNAVAILABLE.into_response()
         } else {
-          Json(user(&token)).into_response()
+          Json(authorization(&token)).into_response()
         }
       }),
     )
