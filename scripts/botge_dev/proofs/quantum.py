@@ -72,6 +72,8 @@ LEANCHECKER_MODULES = (
     'BotgeLean.KernelW5_8',
     'BotgeLean.KernelW5_9',
     'BotgeLean.MinPair',
+    'BotgeLean.Quadrant',
+    'BotgeLean.QuadW5',
     'BotgeLean.KernelW5_10',
     'BotgeLean.KernelW5_11',
     'BotgeLean.RectAbove',
@@ -79,6 +81,7 @@ LEANCHECKER_MODULES = (
     'BotgeLean.Rejection',
     'BotgeLean.Service',
     'BotgeLean.Spectral',
+    'BotgeLean.WideCut',
 )
 
 

@@ -52,6 +52,8 @@ public import BotgeLean.KernelW5_7
 public import BotgeLean.KernelW5_8
 public import BotgeLean.KernelW5_9
 public import BotgeLean.MinPair
+public import BotgeLean.Quadrant
+public import BotgeLean.QuadW5
 public import BotgeLean.KernelW5_10
 public import BotgeLean.KernelW5_11
 public import BotgeLean.Fourier
@@ -60,3 +62,4 @@ public import BotgeLean.RectMass
 public import BotgeLean.Rejection
 public import BotgeLean.Service
 public import BotgeLean.Spectral
+public import BotgeLean.WideCut
