@@ -693,9 +693,10 @@ of~\cref{thm:qft-dft}. The logical depth is \( 4n_{\min}+1\le 29 \).
   Two checks sit outside the sampling law. The comparison of a bearer secret has to run on bytes,
   so a non-ASCII authorization value is a failed authentication check. The admission lock has to
   be released when the caller reaches its deadline, including when that deadline falls during a
-  batch of rejected draws. The batch cap and the deadline have to be chosen from a timing
-  measurement of this preparation. No such measurement is reported in this text, and a figure of
-  about twelve milliseconds is not a property proved or measured here.
+  batch of rejected draws. The deadline is counted from the moment the lock is taken, so time
+  spent waiting for it does not use up the budget. The batch cap and the deadline have to be
+  chosen from a timing measurement of this preparation. No such measurement is reported in this
+  text, and a figure of about twelve milliseconds is not a property proved or measured here.
 \end{remark}
 
 \begin{thebibliography}{9}
