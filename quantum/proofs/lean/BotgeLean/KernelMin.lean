@@ -5,11 +5,11 @@ Authors: Mrewy
 -/
 module
 
-public import BotgeLean.Angles2
 public import BotgeLean.Angles3
-public import BotgeLean.Angles7
-public import BotgeLean.Angles8
-public import BotgeLean.Angles9
+public import BotgeLean.Angles6
+public import BotgeLean.Angles13
+public import BotgeLean.Angles15
+public import BotgeLean.Angles16
 public import BotgeLean.Spectral
 
 /-!
@@ -341,6 +341,10 @@ theorem accept_10_2_6_grouped :
     exact le_trans hdiv_lo hsum_lo
   · rw [div_le_iff₀ (by norm_num : (0 : ℝ) < 1024)]
     exact le_trans hsum_hi hdiv_hi
+
+/-- A constant block of `256` base indices contributes `256` times its weight. -/
+theorem block_256 (c : ℝ) : ∑ _b ∈ Finset.range 256, c = 256 * c := by
+  simp [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
 
 end
 

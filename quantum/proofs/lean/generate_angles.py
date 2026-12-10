@@ -73,14 +73,7 @@ def short_bounds(value: Fraction) -> tuple[Fraction, Fraction]:
 def needed_angles() -> list[Fraction]:
     """Folded arguments of every sine the evaluation table differentiates."""
     shifts = [Fraction(level + 9, 40) for level in range(1, 7)]
-    by_width = {
-        1: {1, 3, 6},
-        2: {3, 6},
-        4: {3, 6},
-        5: set(range(1, 7)),
-        6: {3, 6},
-        7: {1, 3, 6},
-    }
+    by_width = {width: set(range(1, 7)) for width in range(1, 8)}
     found: set[Fraction] = set()
     for width, levels in by_width.items():
         size = 1 << width

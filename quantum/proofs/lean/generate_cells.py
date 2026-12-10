@@ -180,9 +180,14 @@ def emit_q(name: str, shift: Fraction, residue: int, size: int, info: dict) -> s
 
 def main() -> None:
     bounds = sin_bounds()
-    shift = Fraction(3, 8)
-    infos = [q_window(shift, residue, 4, bounds) for residue in range(4)]
-    modules = sorted({info['smod'] for info in infos} | {info['tmod'] for info in infos})
+    # Levels 1..4 at narrow width 2. Level 6 is KernelMin.lean; level 5 follows.
+    jobs = []
+    for level in (1, 2, 3, 4, 5):
+        shift = Fraction(level + 9, 40)
+        for residue in range(4):
+            info = q_window(shift, residue, 4, bounds)
+            jobs.append((level, shift, residue, info))
+    modules = sorted({info['smod'] for *_, info in jobs} | {info['tmod'] for *_, info in jobs})
     header = [
         '-/',
         'Copyright (c) 2026 MrewyOrg. All rights reserved.',
@@ -197,7 +202,7 @@ def main() -> None:
         'public import BotgeLean.Spectral',
         '',
         '/-!',
-        '# Fejer weights at narrow width 2 and shift 3/8.',
+        '# Fejer weights at narrow width 2 and shifts `(L+9)/40` for `L = 1..5`.',
         '-/',
         '',
         'namespace BotgeLean',
@@ -217,11 +222,10 @@ def main() -> None:
     # Fix the opening comment that the split dropped.
     text = '/-\n' + text
     parts = [text]
-    for residue, info in enumerate(infos):
-        parts.append(emit_q(f'fejer_4_6_{residue}', shift, residue, 4, info))
-        print(residue, info['kind'], info['folded'], info['q_lo'], info['q_hi'], info['tmod'])
+    for level, shift, residue, info in jobs:
+        parts.append(emit_q(f'fejer_4_{level}_{residue}', shift, residue, 4, info))
     parts.append('end\n\nend BotgeLean\n')
-    path = ROOT / 'KernelMin.lean'
+    path = ROOT / 'KernelW2.lean'
     path.write_text('\n'.join(parts))
     long = [(i, len(line)) for i, line in enumerate(path.read_text().splitlines(), 1)
             if len(line) > 100]
