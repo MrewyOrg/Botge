@@ -137,7 +137,7 @@ class RoundImageAuthorizationTest {
     }
 
     @Test
-    fun aFailedRenewalKeepsTheRefusal() {
+    fun aFailedRenewalKeepsTheRefusalButAnUnsavedOneIsUsed() {
         val expired = """{"message":"expired","code":"oauth_expired"}"""
         server.enqueue(
             MockResponse
@@ -153,16 +153,21 @@ class RoundImageAuthorizationTest {
                 .body(expired)
                 .build(),
         )
+        server.enqueue(MockResponse.Builder().body("gif").build())
         oauthTransport.fail()
         val flaky = FlakyStore()
 
         assertEquals(401, get(client(), "/app/v1/game/image/tok-1"))
+        assertEquals(1, server.requestCount)
+
+        // A renewal whose save fails still sends the renewed token from memory.
         oauthTransport.respond(200, RENEWED_TOKENS)
         val unsaved = client(flaky)
         flaky.failsWrites = true
-        assertEquals(401, get(unsaved, "/app/v1/game/image/tok-1"))
-
-        assertEquals(2, server.requestCount)
+        assertEquals(200, get(unsaved, "/app/v1/game/image/tok-1"))
+        server.takeRequest()
+        assertEquals("Bearer a1", server.takeRequest().headers["Authorization"])
+        assertEquals("Bearer a2", server.takeRequest().headers["Authorization"])
     }
 
     @Test

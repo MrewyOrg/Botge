@@ -264,7 +264,8 @@ impl<T, Time: Ord + Copy> PersonalTicketTable<T, Time> {
   }
 
   /// Returns a grant from [`Self::take`] under its old token and deadline, unless that deadline
-  /// has passed. The slot it frees on `take` is reused, so the pool limits still hold.
+  /// has passed or the owner's or the pool's limit was reached while it was out; the grant is
+  /// then dropped, as if it had expired.
   pub(crate) fn put_back(
     &mut self,
     owner: NonZeroU64,
@@ -273,7 +274,11 @@ impl<T, Time: Ord + Copy> PersonalTicketTable<T, Time> {
     expires: Time,
     now: Time,
   ) {
-    if expires > now {
+    if expires > now
+      && self
+        .0
+        .has_room(now, |waiting| Self::owner_has_room(waiting, owner))
+    {
       let _previous = self
         .0
         .waiting

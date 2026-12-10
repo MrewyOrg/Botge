@@ -44,16 +44,21 @@ internal class RoundImageAuthorization(
     /**
      * The access token, or `null` when there is none to send; the server then refuses the image.
      *
-     * OkHttp calls interceptors on its own threads, so waiting for the session here blocks no UI.
+     * A renewal whose save failed still holds the new tokens in memory, so the token is read
+     * again once instead of sending no bearer. OkHttp calls interceptors on its own threads, so
+     * waiting for the session here blocks no UI.
      */
-    private fun bearer(renew: Boolean): String? =
+    private fun bearer(
+        renew: Boolean,
+        again: Boolean = true,
+    ): String? =
         try {
             runBlocking { if (renew) session.renew().accessToken else session.accessToken() }
+        } catch (_: SecretStoreException) {
+            if (again) bearer(renew = false, again = false) else null
         } catch (_: SignedOutException) {
             null
         } catch (_: LoginFailure) {
-            null
-        } catch (_: SecretStoreException) {
             null
         }
 

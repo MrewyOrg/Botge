@@ -16,7 +16,7 @@ use anyhow::Result;
 use sha2::{Digest as _, Sha256};
 use tempfile::tempdir;
 
-use super::{INSTALL_SCRIPT, PUT_BACK_SCRIPT, run_backup, run_restore};
+use super::{INSTALL_SCRIPT, PUT_BACK_SCRIPT, VERIFY_SCRIPT, run_backup, run_restore};
 use crate::{
   InstanceName,
   compose::tests::MockRunner,
@@ -693,6 +693,13 @@ fn a_failed_restore_puts_the_previous_database_back_and_can_be_retried() -> Resu
   assert!(run_script(INSTALL_SCRIPT, &data, &good)?);
   assert_eq!(read(&live).as_deref(), Some("good"));
   assert_eq!(read(&pre).as_deref(), Some("original"));
+  // A failed check keeps the install marker for the put-back; a passing one removes it.
+  let marker = data.join(".botge.redb.restore-moved");
+  let check = |result: &str| VERIFY_SCRIPT.replace("/app/botge --verify-database", result);
+  assert!(!run_script(&check("false"), &data, &good)?);
+  assert!(marker.exists());
+  assert!(run_script(&check("true"), &data, &good)?);
+  assert!(!marker.exists());
 
   // Without a database before the restore, undoing removes the rejected copy.
   fs::remove_file(&live)?;

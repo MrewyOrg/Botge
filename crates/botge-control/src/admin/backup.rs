@@ -389,10 +389,10 @@ async fn install_and_verify(
         "--user",
         "1000:1000",
         "--entrypoint",
-        "/app/botge",
+        "sh",
         "botge",
-        "--verify-database",
-        "/app/data/botge.redb",
+        "-ec",
+        VERIFY_SCRIPT,
       ],
     ),
   )
@@ -400,6 +400,11 @@ async fn install_and_verify(
   .context("The restored database failed verification.")?;
   Ok(())
 }
+
+/// Verifies the installed database and, once it passes, removes the install marker, which only
+/// [`PUT_BACK_SCRIPT`] needs. A marker that cannot be removed is left for the next install.
+const VERIFY_SCRIPT: &str = "/app/botge --verify-database /app/data/botge.redb
+rm -f /app/data/.botge.redb.restore-moved || true";
 
 /// A `compose run` of `script` in the `botge` image as root, optionally with `volume` mounted.
 fn root_script(

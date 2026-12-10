@@ -807,5 +807,22 @@ fn personal_table_puts_back_a_taken_grant_until_it_expires() -> Result<()> {
   ensure!(table.take(alice, &tok, 40) == Ok((7, 100)));
   table.put_back(alice, &tok, 7, 100, 100);
   ensure!(table.deadline_of(&tok).is_none());
+
+  // A slot taken while the grant was out keeps the owner's limit: the grant is dropped.
+  let tok = table
+    .issue(alice, 8, 200, 110, fresh_seq(&mut next))
+    .ok()
+    .context("second issue")?;
+  ensure!(table.take(alice, &tok, 120) == Ok((8, 200)));
+  for _ in 0..MAX_OWNER_TICKETS {
+    ensure!(
+      table
+        .issue(alice, 9, 200, 120, fresh_seq(&mut next))
+        .is_ok()
+    );
+  }
+  table.put_back(alice, &tok, 8, 200, 130);
+  ensure!(table.deadline_of(&tok).is_none());
+  ensure!(table.live_count(alice, 130) == MAX_OWNER_TICKETS);
   Ok(())
 }
