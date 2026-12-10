@@ -350,6 +350,7 @@ async fn run(
       .gateway_timeout(Some(Duration::from_secs(10)))
       .driver_timeout(Some(Duration::from_secs(10))),
   );
+  let members = discord::MemberCache::default();
   let mut discord = ClientBuilder::new_with_http(http, gateway_intents(options.prefix_compose))
     .activity(discord::presence())
     .event_handler(Events {
@@ -358,6 +359,7 @@ async fn run(
       register_commands: options.register_commands,
       registration: OnceCell::new(),
       voice_changed: Arc::clone(&voice_changed),
+      members: members.clone(),
     })
     .register_songbird_with(Arc::clone(&songbird))
     .await?;
@@ -368,6 +370,7 @@ async fn run(
     discord::Gateway {
       cache: Arc::clone(&discord.cache),
       ready: gateway_ready,
+      members,
     },
     Arc::clone(&application),
     Arc::clone(&voice_changed),

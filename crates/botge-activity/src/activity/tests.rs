@@ -389,6 +389,7 @@ fn bounds_production_authentication_and_command_future_sizes() -> anyhow::Result
       crate::discord::Gateway {
         cache: Arc::new(serenity::cache::Cache::new()),
         ready: tokio::sync::watch::channel(true).1,
+        members: crate::discord::MemberCache::default(),
       },
     )?,
     proxy: base.proxy,

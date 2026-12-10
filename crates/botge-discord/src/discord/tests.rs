@@ -235,6 +235,7 @@ fn waits_for_ready_after_the_gateway_reconnects() {
     registration: tokio::sync::OnceCell::new(),
     ready,
     voice_changed: Arc::new(Notify::new()),
+    members: MemberCache::default(),
   };
   events.set_gateway_stage(serenity::gateway::ConnectionStage::Disconnected);
   assert!(!*receiver.borrow());
@@ -277,6 +278,7 @@ fn gateway(cache: &Arc<Cache>) -> Gateway {
   Gateway {
     cache: Arc::clone(cache),
     ready: watch::channel(true).1,
+    members: MemberCache::default(),
   }
 }
 
@@ -306,7 +308,8 @@ async fn administrator(access: &DiscordAccess, credential: &Credential) -> anyho
   clippy::too_many_lines,
   reason = "Keep the sequential fixture setup, actions, and assertions in one scenario"
 )]
-async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::Result<()> {
+async fn reuses_identity_and_rest_members_until_their_windows_end_or_a_removal()
+-> anyhow::Result<()> {
   use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
   let exchanges = Arc::new(AtomicUsize::new(0));
   let identities = Arc::new(AtomicUsize::new(0));
@@ -374,6 +377,8 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
       }),
     );
   let server = TestServer::start(routes).await?;
+  let gateway = loaded_gateway()?;
+  let members = gateway.members.clone();
   let mut access = DiscordAccess::new(
     OAuthClient {
       application_id: NonZeroU64::MIN,
@@ -381,7 +386,7 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
     },
     UserId::new(42),
     Arc::new(http_for(&server)),
-    loaded_gateway()?,
+    gateway,
   )?;
   let token = access
     .exchange_code("one-use")
@@ -407,13 +412,20 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
     administrator(&access, &credential).await?,
     "cached member within the window"
   );
-  // Once the REST copy expires, the departure applies.
-  access.set_member_ttl(Duration::ZERO);
+  // A removal or ban reported by the gateway applies at once (RULE-006).
+  members.forget(GuildId::new(1), UserId::new(2));
   assert_matches!(
     access.membership(NonZeroU64::MIN, &credential).await,
     Err(ApiError(FailureKind::PermissionDenied, _))
   );
   assert_eq!(member_fetches.load(Ordering::Relaxed), 2);
+  // Without a gateway event, the departure applies once the REST copy expires.
+  access.set_member_ttl(Duration::ZERO);
+  assert_matches!(
+    access.membership(NonZeroU64::MIN, &credential).await,
+    Err(ApiError(FailureKind::PermissionDenied, _))
+  );
+  assert_eq!(member_fetches.load(Ordering::Relaxed), 3);
   revoked.store(true, Ordering::Relaxed);
   assert!(
     access.user_id(&credential).await.is_ok(),
@@ -869,6 +881,7 @@ async fn lists_shared_servers_from_the_gateway_cache_and_skips_denied_ones() -> 
     Gateway {
       cache: Arc::clone(&cache),
       ready: waiting,
+      members: MemberCache::default(),
     },
   )?;
   let list = async |token: &str| {
@@ -911,6 +924,7 @@ async fn answers_starting_until_the_gateway_delivers_a_guild() -> anyhow::Result
     Gateway {
       cache: Arc::clone(&cache),
       ready: waiting,
+      members: MemberCache::default(),
     },
   )?;
   let owner = Credential::new("2".into());
