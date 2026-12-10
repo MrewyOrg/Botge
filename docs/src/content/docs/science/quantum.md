@@ -58,8 +58,10 @@ identifiers before that truncation.
   `BOTGE_SIDECAR_DOCS=1` serves `/docs` and `/openapi.json`; they are off by default.
 - `POST /v1/entangle`: accepts `base_pool_size`, `overlay_pool_size`, and `steps`. Pools exceeding
   16 qubits return HTTP `422`.
-- `crates/botge-quantum` enforces a 15-second deadline and at most 4 in-flight requests, with no
-  retries and no classical fallback.
+- A request waits at most 10 s for the sampling lock, then gets HTTP `503` (`sidecar busy`) without
+  sampling; sampling itself stops after 15 s.
+- `crates/botge-quantum` enforces a 30-second deadline, which covers that wait and the sampling, and
+  at most 4 in-flight requests, with no retries and no classical fallback.
 
 ## Formal proofs & checks
 

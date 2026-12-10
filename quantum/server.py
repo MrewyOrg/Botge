@@ -7,7 +7,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import AbstractContextManager, asynccontextmanager
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Protocol, Self, SupportsInt, cast
 
@@ -31,6 +31,10 @@ if TYPE_CHECKING:
 BATCH_SHOTS: Final[int] = 1
 MAX_BATCHES: Final[int] = 256
 SAMPLE_DEADLINE_SECONDS: Final[float] = 15.0
+# How long a request may queue for the sampling lock. The bot's whole-request deadline covers
+# this wait plus the sampling deadline, so a queued request it has given up on never samples.
+QUEUE_WAIT_SECONDS: Final[float] = 10.0
+BUSY_DETAIL: Final[str] = 'sidecar busy'
 MAX_QUBITS: Final[int] = 16
 MIN_POOL_SIZE: Final[int] = 2
 MAX_BASE_POOL_SIZE: Final[int] = 1024
@@ -86,6 +90,18 @@ class HealthResponse(BaseModel):
 
     status: Literal['ok'] = 'ok'
     backend: Literal['cpu'] = 'cpu'
+
+
+class SamplingLock(Protocol):
+    """The process-wide lock that serializes sampling, taken with a bounded wait."""
+
+    def acquire(self, *, timeout: float) -> bool:
+        """Take the lock, giving up after `timeout` seconds."""
+        ...
+
+    def release(self) -> None:
+        """Release the lock."""
+        ...
 
 
 class ShotRunner(Protocol):
@@ -253,7 +269,7 @@ def decode_shot(
 def sample_entangle(
     request: EntangleRequest,
     runner: ShotRunner,
-    lock: AbstractContextManager[object],
+    lock: SamplingLock,
     *,
     deadline: float | None = None,
     clock: Callable[[], float] | None = None,
@@ -261,18 +277,20 @@ def sample_entangle(
     """Rejection-sample one in-rectangle `EntangleStack` shot under a process-wide lock.
 
     Each trial is a single shot; the first with `base < M_b` and `overlay < M_o` is returned.
-    There is no classical fallback. The `SAMPLE_DEADLINE_SECONDS` budget starts once the lock
-    is taken, so time spent queued behind another request does not count against it. The lock
-    is released when the deadline passes, including when that happens after a batch of
-    rejected draws (`rem:operations`), and when `MAX_BATCHES` trials are exhausted. Either stop
-    is HTTP 503.
+    There is no classical fallback. A request waits at most `QUEUE_WAIT_SECONDS` for the lock
+    and then fails with HTTP 503 `sidecar busy` without sampling. The `SAMPLE_DEADLINE_SECONDS`
+    budget starts once the lock is taken. The lock is released when the deadline passes,
+    including when that happens after a batch of rejected draws (`rem:operations`), and when
+    `MAX_BATCHES` trials are exhausted. Either stop is HTTP 503.
     """
     now = time.monotonic if clock is None else clock
     base_bits, overlay_bits, total_qubits = qubit_widths(
         request.base_pool_size,
         request.overlay_pool_size,
     )
-    with lock:
+    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
+    try:
         limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
         result_type = runner.result_type
         for _ in range(MAX_BATCHES):
@@ -296,6 +314,8 @@ def sample_entangle(
                 return found
             if now() >= limit:
                 break
+    finally:
+        lock.release()
     raise HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail='rejection sampling budget exhausted',
