@@ -1,0 +1,363 @@
+/-
+Copyright (c) 2026 MrewyOrg. All rights reserved.
+Released under the MIT license as described in the file LICENSE.txt.
+Authors: Mrewy
+-/
+module
+
+public import BotgeLean.Enclose
+public import BotgeLean.Profile
+public import Mathlib.Analysis.Calculus.Deriv.MeanValue
+public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+
+/-!
+# Entropy of a narrow kernel
+
+`-x log₂ x` decreases above `1/e` and increases below it. The degree-40
+logarithm series turns a rational mass into an entropy enclosure.
+-/
+
+namespace BotgeLean
+
+@[expose] public section
+
+/-- Derivative of `x log x` off zero. -/
+theorem hasDerivAt_mul_log {x : ℝ} (hx : 0 < x) :
+    HasDerivAt (fun t => t * Real.log t) (Real.log x + 1) x := by
+  have hlog : HasDerivAt Real.log x⁻¹ x := Real.hasDerivAt_log hx.ne'
+  have hid : HasDerivAt id 1 x := hasDerivAt_id x
+  convert hid.mul hlog using 1
+  · ext t
+    rfl
+  · simp only [id, one_mul, mul_inv_cancel₀ hx.ne']
+
+/-- `-x log₂ x` decreases on `(1/e, ∞)`. -/
+theorem negMulLog_anti :
+    StrictAntiOn (fun x : ℝ => -(x * Real.log x) / Real.log 2)
+      (Set.Ioi (Real.exp (-1))) := by
+  have hsub : Set.Ioi (Real.exp (-1)) ⊆ {0}ᶜ := by
+    intro t ht
+    exact (lt_trans (Real.exp_pos _) ht).ne'
+  refine strictAntiOn_of_deriv_neg (convex_Ioi _)
+    (ContinuousOn.div
+      (ContinuousOn.neg
+        (ContinuousOn.mul continuousOn_id (Real.continuousOn_log.mono hsub)))
+      continuousOn_const fun _ _ => (Real.log_pos (by norm_num)).ne') ?_
+  intro x hx
+  rw [interior_Ioi] at hx
+  have hx0 : 0 < x := lt_trans (Real.exp_pos _) hx
+  have hderiv := hasDerivAt_mul_log hx0
+  have hpos : 0 < Real.log x + 1 := by
+    have hlog := Real.log_lt_log (Real.exp_pos _) hx
+    rw [Real.log_exp] at hlog
+    linarith
+  have hneg : HasDerivAt (fun t => -(t * Real.log t)) (-(Real.log x + 1)) x :=
+    hderiv.neg
+  have hdiv : HasDerivAt (fun t => -(t * Real.log t) / Real.log 2)
+      ((-(Real.log x + 1)) / Real.log 2) x :=
+    hneg.div_const _
+  rw [hdiv.deriv]
+  exact div_neg_of_neg_of_pos (neg_lt_zero.mpr hpos) (Real.log_pos (by norm_num))
+
+/-- `-x log₂ x` increases on `(0, 1/e)`. -/
+theorem negMulLog_mono :
+    StrictMonoOn (fun x : ℝ => -(x * Real.log x) / Real.log 2)
+      (Set.Ioo 0 (Real.exp (-1))) := by
+  have hsub : Set.Ioo 0 (Real.exp (-1)) ⊆ {0}ᶜ := by
+    intro t ht
+    exact ht.1.ne'
+  refine strictMonoOn_of_deriv_pos (convex_Ioo _ _)
+    (ContinuousOn.div
+      (ContinuousOn.neg
+        (ContinuousOn.mul continuousOn_id (Real.continuousOn_log.mono hsub)))
+      continuousOn_const fun _ _ => (Real.log_pos (by norm_num)).ne') ?_
+  intro x hx
+  rw [interior_Ioo] at hx
+  have hderiv := hasDerivAt_mul_log hx.1
+  have hneg : Real.log x + 1 < 0 := by
+    have hlog := Real.log_lt_log hx.1 hx.2
+    rw [Real.log_exp] at hlog
+    linarith
+  have hnegd : HasDerivAt (fun t => -(t * Real.log t)) (-(Real.log x + 1)) x :=
+    hderiv.neg
+  have hdiv : HasDerivAt (fun t => -(t * Real.log t) / Real.log 2)
+      ((-(Real.log x + 1)) / Real.log 2) x :=
+    hnegd.div_const _
+  rw [hdiv.deriv]
+  exact div_pos (neg_pos.mpr hneg) (Real.log_pos (by norm_num))
+
+/-- The level-six central weight lies between two 12-decimal rationals. -/
+theorem cos_sq_level_six_bounds :
+    (2765366864729 / 4000000000000 : ℝ) <
+        Real.cos (3 * Real.pi / 16) ^ 2 ∧
+      Real.cos (3 * Real.pi / 16) ^ 2 <
+        (2765366864732 / 4000000000000 : ℝ) := by
+  have hform : Real.cos (3 * Real.pi / 16) ^ 2 =
+      (2 + Real.sqrt (2 - Real.sqrt 2)) / 4 := by
+    rw [cos_sq_three_pi_div_sixteen, cos_three_pi_div_eight]
+    field_simp
+    ring
+  rw [hform]
+  set slo : ℝ := 1414213562373 / 1000000000000
+  set shi : ℝ := 1414213562374 / 1000000000000
+  set alo : ℝ := 765366864729 / 1000000000000
+  set ahi : ℝ := 765366864732 / 1000000000000
+  have hslo : slo < Real.sqrt 2 := by
+    have hsq : slo ^ 2 < 2 := by norm_num [slo]
+    rw [← Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)] at hsq
+    exact (sq_lt_sq₀ (by norm_num [slo]) (Real.sqrt_nonneg _)).mp hsq
+  have hshi : Real.sqrt 2 < shi := by
+    have hsq : 2 < shi ^ 2 := by norm_num [shi]
+    rw [← Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)] at hsq
+    exact (sq_lt_sq₀ (Real.sqrt_nonneg _) (by norm_num [shi])).mp hsq
+  have hsqrt_lo : alo < Real.sqrt (2 - Real.sqrt 2) := by
+    have hshi2 : shi < 2 := by norm_num [shi]
+    have hpos : 0 ≤ 2 - Real.sqrt 2 := by linarith [lt_trans hshi hshi2]
+    have hsq : alo ^ 2 < 2 - shi := by norm_num [alo, shi]
+    have hlt : alo ^ 2 < (Real.sqrt (2 - Real.sqrt 2)) ^ 2 := by
+      rw [Real.sq_sqrt hpos]
+      linarith
+    exact (sq_lt_sq₀ (by norm_num [alo]) (Real.sqrt_nonneg _)).mp hlt
+  have hsqrt_hi : Real.sqrt (2 - Real.sqrt 2) < ahi := by
+    have hshi2 : shi < 2 := by norm_num [shi]
+    have hpos : 0 ≤ 2 - Real.sqrt 2 := by linarith [lt_trans hshi hshi2]
+    have hsq : 2 - slo < ahi ^ 2 := by norm_num [ahi, slo]
+    have hlt : (Real.sqrt (2 - Real.sqrt 2)) ^ 2 < ahi ^ 2 := by
+      rw [Real.sq_sqrt hpos]
+      linarith
+    exact (sq_lt_sq₀ (Real.sqrt_nonneg _) (by norm_num [ahi])).mp hlt
+  have hleft : (2765366864729 / 4000000000000 : ℝ) = (2 + alo) / 4 := by
+    norm_num [alo]
+  have hright : (2765366864732 / 4000000000000 : ℝ) = (2 + ahi) / 4 := by
+    norm_num [ahi]
+  rw [hleft, hright]
+  constructor
+  · exact div_lt_div_of_pos_right (by linarith) (by norm_num)
+  · exact div_lt_div_of_pos_right (by linarith) (by norm_num)
+
+/-- Degree-40 series at the lower central mass. -/
+theorem logSum_level_six_lo :
+    (3691210533 / 10000000000 : ℚ) <
+        logSum 40 (1234633135271 / 4000000000000) ∧
+      logSum 40 (1234633135271 / 4000000000000) <
+        (3691210534 / 10000000000 : ℚ) := by
+  norm_num [logSum]
+
+/-- Degree-40 series at the upper central mass. -/
+theorem logSum_level_six_hi :
+    (3691210533 / 10000000000 : ℚ) <
+        logSum 40 (1234633135268 / 4000000000000) ∧
+      logSum 40 (1234633135268 / 4000000000000) <
+        (3691210534 / 10000000000 : ℚ) := by
+  norm_num [logSum]
+
+/-- Degree-40 series at the lower side mass, rescaled by two. -/
+theorem logSum_level_six_side_lo :
+    (4823733110 / 10000000000 : ℚ) <
+        logSum 40 (1530733729464 / 4000000000000) ∧
+      logSum 40 (1530733729464 / 4000000000000) <
+        (4823733111 / 10000000000 : ℚ) := by
+  norm_num [logSum]
+
+/-- Degree-40 series at the upper side mass, rescaled by two. -/
+theorem logSum_level_six_side_hi :
+    (4823733110 / 10000000000 : ℚ) <
+        logSum 40 (1530733729458 / 4000000000000) ∧
+      logSum 40 (1530733729458 / 4000000000000) <
+        (4823733111 / 10000000000 : ℚ) := by
+  norm_num [logSum]
+
+/-- `-q log₂ q` written as a product. -/
+theorem negMulLog_eq (q : ℝ) :
+    -(q * Real.log q) / Real.log 2 = -q * (Real.log q / Real.log 2) := by
+  rw [neg_div, mul_div_assoc, neg_mul]
+
+/-- A degree-40 series window encloses `-q log₂ q`. -/
+theorem negMulLog_of_series (q y sLo sHi : ℚ) (k : ℕ) (hq : (0 : ℝ) < q)
+    (hy : (y : ℝ) = 1 - (q : ℝ) * (2 : ℝ) ^ k) (hyabs : |(y : ℝ)| ≤ 1 / 2)
+    (hsLo : sLo < logSum 40 y) (hsHi : logSum 40 y < sHi) (hs0 : (0 : ℚ) < sLo) :
+    -(q : ℝ) * (-(k : ℝ) - (sLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo) <
+        -(q : ℝ) * (Real.log (q : ℝ) / Real.log 2) ∧
+      -(q : ℝ) * (Real.log (q : ℝ) / Real.log 2) <
+        -(q : ℝ) * (-(k : ℝ) - (sHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo) := by
+  have hlog := log2_rescale q k y hq hy hyabs
+  have htwo := log_two_bounds_rat
+  have hln : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hL : 0 < (logTwoLo : ℝ) := by norm_num [logTwoLo]
+  have hH : 0 < (logTwoHi : ℝ) := by norm_num [logTwoHi]
+  have hsLo' : (sLo : ℝ) < (logSum 40 y : ℝ) := Rat.cast_lt.mpr hsLo
+  have hsHi' : (logSum 40 y : ℝ) < (sHi : ℝ) := Rat.cast_lt.mpr hsHi
+  have hspos : (0 : ℝ) < (logSum 40 y : ℝ) := lt_trans (Rat.cast_pos.mpr hs0) hsLo'
+  set eps : ℝ := (2 : ℝ)⁻¹ ^ 40
+  have heps : 0 < eps := by positivity
+  set center : ℝ :=
+    ((-(logSum 40 y) : ℝ) - (k : ℝ) * Real.log 2) / Real.log 2
+  have hcenter : |Real.log (q : ℝ) / Real.log 2 - center| ≤ eps / Real.log 2 := by
+    simpa [center, eps] using hlog
+  have hsplit : center = -(k : ℝ) - (logSum 40 y : ℝ) / Real.log 2 := by
+    unfold center
+    field_simp
+    ring
+  have habs : center - eps / Real.log 2 ≤ Real.log (q : ℝ) / Real.log 2 ∧
+      Real.log (q : ℝ) / Real.log 2 ≤ center + eps / Real.log 2 := by
+    rw [abs_le] at hcenter
+    constructor <;> linarith
+  have hseries_hi : (logSum 40 y : ℝ) / Real.log 2 < (sHi : ℝ) / (logTwoLo : ℝ) := by
+    rw [div_lt_div_iff₀ hln hL]
+    have hleft : (logSum 40 y : ℝ) * (logTwoLo : ℝ) < (logSum 40 y : ℝ) * Real.log 2 :=
+      mul_lt_mul_of_pos_left htwo.1 hspos
+    have hright : (logSum 40 y : ℝ) * Real.log 2 < (sHi : ℝ) * Real.log 2 :=
+      mul_lt_mul_of_pos_right hsHi' hln
+    linarith
+  have hseries_lo : (sLo : ℝ) / (logTwoHi : ℝ) < (logSum 40 y : ℝ) / Real.log 2 := by
+    rw [div_lt_div_iff₀ hH hln]
+    have hleft : (sLo : ℝ) * Real.log 2 < (logSum 40 y : ℝ) * Real.log 2 :=
+      mul_lt_mul_of_pos_right hsLo' hln
+    have hright : (logSum 40 y : ℝ) * Real.log 2 < (logSum 40 y : ℝ) * (logTwoHi : ℝ) :=
+      mul_lt_mul_of_pos_left htwo.2 hspos
+    linarith
+  have herr : eps / Real.log 2 < eps / (logTwoLo : ℝ) := by
+    exact div_lt_div_of_pos_left heps hL htwo.1
+  have hlo : -(k : ℝ) - (sHi : ℝ) / (logTwoLo : ℝ) - eps / (logTwoLo : ℝ) <
+      Real.log (q : ℝ) / Real.log 2 := by
+    have hcenter_lo : -(k : ℝ) - (sHi : ℝ) / (logTwoLo : ℝ) - eps / (logTwoLo : ℝ) <
+        center - eps / Real.log 2 := by
+      rw [hsplit]
+      linarith [hseries_hi, herr]
+    exact lt_of_lt_of_le hcenter_lo habs.1
+  have hhi : Real.log (q : ℝ) / Real.log 2 <
+      -(k : ℝ) - (sLo : ℝ) / (logTwoHi : ℝ) + eps / (logTwoLo : ℝ) := by
+    have hcenter_hi : center + eps / Real.log 2 <
+        -(k : ℝ) - (sLo : ℝ) / (logTwoHi : ℝ) + eps / (logTwoLo : ℝ) := by
+      rw [hsplit]
+      linarith [hseries_lo, herr]
+    exact lt_of_le_of_lt habs.2 hcenter_hi
+  have hnegq : -(q : ℝ) < 0 := neg_lt_zero.mpr hq
+  exact ⟨mul_lt_mul_of_neg_left hhi hnegq, mul_lt_mul_of_neg_left hlo hnegq⟩
+
+/-- Width one at level six has information in `(0.1083805, 0.1083815)`. -/
+theorem information_one_six :
+    (1083805 / 10000000 : ℝ) <
+        1 - ((-(Real.cos (3 * Real.pi / 16) ^ 2 *
+            Real.log (Real.cos (3 * Real.pi / 16) ^ 2)) / Real.log 2) +
+          (-((1 - Real.cos (3 * Real.pi / 16) ^ 2) *
+            Real.log (1 - Real.cos (3 * Real.pi / 16) ^ 2)) / Real.log 2)) ∧
+      1 - ((-(Real.cos (3 * Real.pi / 16) ^ 2 *
+            Real.log (Real.cos (3 * Real.pi / 16) ^ 2)) / Real.log 2) +
+          (-((1 - Real.cos (3 * Real.pi / 16) ^ 2) *
+            Real.log (1 - Real.cos (3 * Real.pi / 16) ^ 2)) / Real.log 2)) <
+        (1083815 / 10000000 : ℝ) := by
+  set q : ℝ := Real.cos (3 * Real.pi / 16) ^ 2
+  set qlo : ℚ := 2765366864729 / 4000000000000
+  set qhi : ℚ := 2765366864732 / 4000000000000
+  set ylo : ℚ := 1234633135271 / 4000000000000
+  set yhi : ℚ := 1234633135268 / 4000000000000
+  set sLo : ℚ := 3691210533 / 10000000000
+  set sHi : ℚ := 3691210534 / 10000000000
+  set a : ℚ := 1234633135268 / 4000000000000
+  set b : ℚ := 1234633135271 / 4000000000000
+  set ya : ℚ := 1530733729464 / 4000000000000
+  set yb : ℚ := 1530733729458 / 4000000000000
+  set tLo : ℚ := 4823733110 / 10000000000
+  set tHi : ℚ := 4823733111 / 10000000000
+  have hq := cos_sq_level_six_bounds
+  have hqlo : (qlo : ℝ) < q := by simpa [q, qlo] using hq.1
+  have hqhi : q < (qhi : ℝ) := by simpa [q, qhi] using hq.2
+  have hbelow : Real.exp (-1) < (qlo : ℝ) := by
+    rw [Real.exp_neg]
+    refine (inv_lt_iff_one_lt_mul₀ (Real.exp_pos 1)).mpr ?_
+    have hone : (1 : ℝ) < (qlo : ℝ) * 2 := by
+      rw [← div_lt_iff₀ (by norm_num : (0 : ℝ) < 2)]
+      norm_num [qlo]
+    have hone' : (1 : ℝ) < 2 * (qlo : ℝ) := by rwa [mul_comm] at hone
+    have hmul : 2 * (qlo : ℝ) < Real.exp 1 * (qlo : ℝ) :=
+      mul_lt_mul_of_pos_right Real.exp_one_gt_two (by norm_num [qlo])
+    have hprod : (1 : ℝ) < Real.exp 1 * (qlo : ℝ) := lt_trans hone' hmul
+    rwa [mul_comm] at hprod
+  have habove : (b : ℝ) < Real.exp (-1) := by
+    rw [Real.exp_neg]
+    have hmul : (b : ℝ) * Real.exp 1 < 1 := by
+      have hb : (b : ℝ) < 31 / 100 := by norm_num [b]
+      have h1 : (b : ℝ) * Real.exp 1 < (31 / 100) * Real.exp 1 :=
+        mul_lt_mul_of_pos_right hb (Real.exp_pos _)
+      have h2 : (31 / 100) * Real.exp 1 < (31 / 100) * 3 :=
+        mul_lt_mul_of_pos_left Real.exp_one_lt_three (by norm_num)
+      have h3 : (31 / 100 : ℝ) * 3 < 1 := by norm_num
+      exact lt_trans (lt_trans h1 h2) h3
+    have hinv : (b : ℝ) < 1 * (Real.exp 1)⁻¹ :=
+      (lt_mul_inv_iff₀ (Real.exp_pos 1)).mpr hmul
+    simpa using hinv
+  have hpos_a : (0 : ℝ) < a := by norm_num [a]
+  have hf_qlo := negMulLog_of_series qlo ylo sLo sHi 0 (by norm_num [qlo])
+    (by norm_num [ylo, qlo]) (by norm_num [ylo]) logSum_level_six_lo.1
+    logSum_level_six_lo.2 (by norm_num [sLo])
+  have hf_qhi := negMulLog_of_series qhi yhi sLo sHi 0 (by norm_num [qhi])
+    (by norm_num [yhi, qhi]) (by norm_num [yhi]) logSum_level_six_hi.1
+    logSum_level_six_hi.2 (by norm_num [sLo])
+  have hf_a := negMulLog_of_series a ya tLo tHi 1 hpos_a (by norm_num [ya, a])
+    (by norm_num [ya]) logSum_level_six_side_lo.1 logSum_level_six_side_lo.2
+    (by norm_num [tLo])
+  have hf_b := negMulLog_of_series b yb tLo tHi 1 (by norm_num [b])
+    (by norm_num [yb, b]) (by norm_num [yb]) logSum_level_six_side_hi.1
+    logSum_level_six_side_hi.2 (by norm_num [tLo])
+  rw [← negMulLog_eq] at hf_qlo hf_qhi hf_a hf_b
+  have hmem_lo : (qlo : ℝ) ∈ Set.Ioi (Real.exp (-1)) := by
+    simpa [Set.mem_Ioi] using hbelow
+  have hmem_q : q ∈ Set.Ioi (Real.exp (-1)) := by
+    rw [Set.mem_Ioi]
+    exact lt_trans hbelow hqlo
+  have hmem_hi : (qhi : ℝ) ∈ Set.Ioi (Real.exp (-1)) := by
+    rw [Set.mem_Ioi]
+    exact lt_trans hbelow (lt_trans hqlo hqhi)
+  have hdown_hi := negMulLog_anti hmem_q hmem_hi hqhi
+  have hdown_lo := negMulLog_anti hmem_lo hmem_q hqlo
+  have hmem_a : (a : ℝ) ∈ Set.Ioo 0 (Real.exp (-1)) := by
+    refine ⟨hpos_a, ?_⟩
+    have ha : (a : ℝ) < b := by norm_num [a, b]
+    exact lt_trans ha habove
+  have hmem_side : 1 - q ∈ Set.Ioo 0 (Real.exp (-1)) := by
+    refine ⟨by linarith [hqhi], ?_⟩
+    have hside_hi : 1 - q < (b : ℝ) := by
+      have hbq : (b : ℝ) = 1 - (qlo : ℝ) := by norm_num [b, qlo]
+      rw [hbq]
+      linarith
+    exact lt_trans hside_hi habove
+  have hmem_b : (b : ℝ) ∈ Set.Ioo 0 (Real.exp (-1)) := by
+    refine ⟨by norm_num [b], habove⟩
+  have hup_lo := negMulLog_mono hmem_a hmem_side (by
+    have haq : (a : ℝ) = 1 - (qhi : ℝ) := by norm_num [a, qhi]
+    rw [haq]
+    linarith)
+  have hup_hi := negMulLog_mono hmem_side hmem_b (by
+    have hbq : (b : ℝ) = 1 - (qlo : ℝ) := by norm_num [b, qlo]
+    rw [hbq]
+    linarith)
+  have Hlo : -(qhi : ℝ) *
+        (-(0 : ℝ) - (sLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo) +
+      (-(a : ℝ) * (-(1 : ℝ) - (tLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo)) <
+      -(q * Real.log q) / Real.log 2 +
+        (-((1 - q) * Real.log (1 - q)) / Real.log 2) := by
+    linarith
+  have Hhi : -(q * Real.log q) / Real.log 2 +
+        (-((1 - q) * Real.log (1 - q)) / Real.log 2) <
+      -(qlo : ℝ) *
+        (-(0 : ℝ) - (sHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo) +
+      (-(b : ℝ) * (-(1 : ℝ) - (tHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo)) := by
+    linarith
+  have hprinted_lo : (1083805 / 10000000 : ℝ) <
+      1 - (-(qlo : ℝ) *
+        (-(0 : ℝ) - (sHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo) +
+      (-(b : ℝ) * (-(1 : ℝ) - (tHi : ℝ) / logTwoLo - (2 : ℝ)⁻¹ ^ 40 / logTwoLo))) := by
+    norm_num [qlo, b, sHi, tHi, logTwoLo, logTwoHi]
+  have hprinted_hi : 1 - (-(qhi : ℝ) *
+        (-(0 : ℝ) - (sLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo) +
+      (-(a : ℝ) * (-(1 : ℝ) - (tLo : ℝ) / logTwoHi + (2 : ℝ)⁻¹ ^ 40 / logTwoLo))) <
+      (1083815 / 10000000 : ℝ) := by
+    norm_num [qhi, a, sLo, tLo, logTwoLo, logTwoHi]
+  constructor
+  · simpa only [q] using lt_trans hprinted_lo (sub_lt_sub_left Hhi 1)
+  · simpa only [q] using lt_trans (sub_lt_sub_left Hlo 1) hprinted_hi
+
+end
+
+end BotgeLean

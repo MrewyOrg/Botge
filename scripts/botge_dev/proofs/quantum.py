@@ -52,6 +52,7 @@ LEANCHECKER_MODULES = (
     'BotgeLean.Circuit',
     'BotgeLean.Compile',
     'BotgeLean.Enclose',
+    'BotgeLean.Entropy',
     'BotgeLean.Fourier',
     'BotgeLean.KernelMin',
     'BotgeLean.KernelW2',
