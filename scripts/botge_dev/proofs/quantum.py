@@ -51,6 +51,7 @@ LEANCHECKER_MODULES = (
     'BotgeLean.Budget',
     'BotgeLean.Circuit',
     'BotgeLean.Compile',
+    'BotgeLean.Schedule',
     'BotgeLean.Enclose',
     'BotgeLean.Entropy',
     'BotgeLean.EntropyW2',

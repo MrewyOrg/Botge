@@ -78,6 +78,7 @@ public import BotgeLean.Fourier
 public import BotgeLean.RectAbove
 public import BotgeLean.RectMass
 public import BotgeLean.Rejection
+public import BotgeLean.Schedule
 public import BotgeLean.Service
 public import BotgeLean.Spectral
 public import BotgeLean.Table
