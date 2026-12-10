@@ -180,12 +180,14 @@ def emit_q(name: str, shift: Fraction, residue: int, size: int, info: dict) -> s
 
 def main() -> None:
     bounds = sin_bounds()
-    # Levels 1..4 at narrow width 2. Level 6 is KernelMin.lean; level 5 follows.
+    # Narrow width 3, every scheduled level. Width 2 is already KernelW2/KernelMin.
+    width = 3
+    size = 1 << width
     jobs = []
-    for level in (1, 2, 3, 4, 5):
+    for level in range(1, 7):
         shift = Fraction(level + 9, 40)
-        for residue in range(4):
-            info = q_window(shift, residue, 4, bounds)
+        for residue in range(size):
+            info = q_window(shift, residue, size, bounds)
             jobs.append((level, shift, residue, info))
     modules = sorted({info['smod'] for *_, info in jobs} | {info['tmod'] for *_, info in jobs})
     header = [
@@ -202,7 +204,7 @@ def main() -> None:
         'public import BotgeLean.Spectral',
         '',
         '/-!',
-        '# Fejer weights at narrow width 2 and shifts `(L+9)/40` for `L = 1..5`.',
+        '# Fejer weights at narrow width 3.',
         '-/',
         '',
         'namespace BotgeLean',
@@ -221,15 +223,46 @@ def main() -> None:
     )
     # Fix the opening comment that the split dropped.
     text = '/-\n' + text
-    parts = [text]
-    for level, shift, residue, info in jobs:
-        parts.append(emit_q(f'fejer_4_{level}_{residue}', shift, residue, 4, info))
-    parts.append('end\n\nend BotgeLean\n')
-    path = ROOT / 'KernelW2.lean'
-    path.write_text('\n'.join(parts))
-    long = [(i, len(line)) for i, line in enumerate(path.read_text().splitlines(), 1)
-            if len(line) > 100]
-    print(path, 'lines', path.read_text().count('\n'), 'long', long[:6])
+    # The header above names every module; each chunk only needs its own, so rebuild per chunk.
+    per_file = 16
+    for index, start in enumerate(range(0, len(jobs), per_file)):
+        chunk = jobs[start : start + per_file]
+        chunk_modules = sorted(
+            {info['smod'] for *_, info in chunk} | {info['tmod'] for *_, info in chunk}
+        )
+        # Replace the import block by regenerating a small header.
+        lines = [
+            '/-',
+            'Copyright (c) 2026 MrewyOrg. All rights reserved.',
+            'Released under the MIT license as described in the file LICENSE.txt.',
+            'Authors: Mrewy',
+            '-/',
+            'module',
+            '',
+        ]
+        lines += [f'public import BotgeLean.{name}' for name in chunk_modules]
+        lines += [
+            'public import BotgeLean.Spectral',
+            '',
+            '/-!',
+            '# Fejer weights at narrow width 3.',
+            '-/',
+            '',
+            'namespace BotgeLean',
+            '',
+            '@[expose] public section',
+            '',
+        ]
+        parts = ['\n'.join(lines)]
+        for level, shift, residue, info in chunk:
+            parts.append(emit_q(f'fejer_{size}_{level}_{residue}', shift, residue, size, info))
+        parts.append('end\n\nend BotgeLean\n')
+        path = ROOT / f'KernelW3_{index}.lean'
+        path.write_text('\n'.join(parts))
+        count = sum(1 for _ in path.open())
+        print(path.name, count)
+        if count > 1500:
+            raise SystemExit('file too long')
 
 
 if __name__ == '__main__':
