@@ -5,6 +5,7 @@ Authors: Mrewy
 -/
 module
 
+public import BotgeLean.Compile
 public import BotgeLean.Enclose
 public import BotgeLean.Profile
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
@@ -357,6 +358,145 @@ theorem information_one_six :
   constructor
   · simpa only [q] using lt_trans hprinted_lo (sub_lt_sub_left Hhi 1)
   · simpa only [q] using lt_trans (sub_lt_sub_left Hlo 1) hprinted_hi
+
+/-- Shannon entropy of a two-point distribution. -/
+noncomputable def binaryEntropy (q : ℝ) : ℝ :=
+  -(q * Real.log q) / Real.log 2 +
+    (-((1 - q) * Real.log (1 - q)) / Real.log 2)
+
+/-- `(1, 7, 6)` adds six unentangled bits to the level-six kernel. -/
+theorem conditional_one_seven_six :
+    (68916185 / 10000000 : ℝ) <
+        6 + binaryEntropy (Real.cos (3 * Real.pi / 16) ^ 2) ∧
+      6 + binaryEntropy (Real.cos (3 * Real.pi / 16) ^ 2) <
+        (68916195 / 10000000 : ℝ) := by
+  have h := information_one_six
+  unfold binaryEntropy at *
+  have hlo : (7 : ℝ) - 1083815 / 10000000 = 68916185 / 10000000 := by norm_num
+  have hhi : (7 : ℝ) - 1083805 / 10000000 = 68916195 / 10000000 := by norm_num
+  have hid : (6 : ℝ) +
+      (-(Real.cos (3 * Real.pi / 16) ^ 2 *
+          Real.log (Real.cos (3 * Real.pi / 16) ^ 2)) / Real.log 2 +
+        (-((1 - Real.cos (3 * Real.pi / 16) ^ 2) *
+          Real.log (1 - Real.cos (3 * Real.pi / 16) ^ 2)) / Real.log 2)) =
+      7 - (1 - (-(Real.cos (3 * Real.pi / 16) ^ 2 *
+          Real.log (Real.cos (3 * Real.pi / 16) ^ 2)) / Real.log 2 +
+        (-((1 - Real.cos (3 * Real.pi / 16) ^ 2) *
+          Real.log (1 - Real.cos (3 * Real.pi / 16) ^ 2)) / Real.log 2))) := by
+    ring
+  constructor <;> linarith
+
+/-- On masses above `1 - 1/e`, moving the weight toward one half raises the entropy. -/
+theorem binaryEntropy_anti {p r : ℝ} (hp : 1 - Real.exp (-1) < p) (hpr : p < r)
+    (hr : r < 1) : binaryEntropy r < binaryEntropy p := by
+  have hhalf : Real.exp (-1) < 1 / 2 := by
+    rw [Real.exp_neg]
+    have hmul : (Real.exp 1)⁻¹ * 2 < 1 := by
+      rw [inv_mul_eq_div, div_lt_one (Real.exp_pos _)]
+      exact Real.exp_one_gt_two
+    have hinv : (Real.exp 1)⁻¹ < 1 * (2 : ℝ)⁻¹ :=
+      (lt_mul_inv_iff₀ (by norm_num : (0 : ℝ) < 2)).mpr hmul
+    simpa using hinv
+  have hp_e : Real.exp (-1) < p := by
+    have hgap : Real.exp (-1) < 1 - Real.exp (-1) := by linarith
+    exact lt_trans hgap hp
+  have hr_e : Real.exp (-1) < r := lt_trans hp_e hpr
+  have hside_p : 1 - p < Real.exp (-1) := by linarith
+  have hside_r : 1 - r < Real.exp (-1) := by linarith
+  have hside_pos : 0 < 1 - r := by linarith
+  have horder : 1 - r < 1 - p := by linarith
+  have hf_r := negMulLog_anti (by simpa [Set.mem_Ioi] using hp_e)
+    (by simpa [Set.mem_Ioi] using hr_e) hpr
+  have hf_side := negMulLog_mono
+    (by exact ⟨hside_pos, hside_r⟩)
+    (by exact ⟨by linarith, hside_p⟩) horder
+  unfold binaryEntropy
+  linarith
+
+/-- `cos²(π t / 2)` decreases on `[0, 1]`. -/
+theorem cos_sq_shift_anti {s t : ℝ} (hs : 0 ≤ s) (hst : s < t) (ht : t ≤ 1) :
+    Real.cos (Real.pi * t / 2) ^ 2 < Real.cos (Real.pi * s / 2) ^ 2 := by
+  have hsarg : 0 ≤ Real.pi * s / 2 := by nlinarith [Real.pi_pos, hs]
+  have htarg : Real.pi * t / 2 ≤ Real.pi / 2 := by
+    have hmul : Real.pi * t ≤ Real.pi := by
+      simpa using mul_le_mul_of_nonneg_left ht Real.pi_pos.le
+    exact div_le_div_of_nonneg_right hmul (by norm_num)
+  have hlt : Real.pi * s / 2 < Real.pi * t / 2 :=
+    div_lt_div_of_pos_right (mul_lt_mul_of_pos_left hst Real.pi_pos) (by norm_num)
+  have htop : Real.pi * t / 2 ≤ Real.pi := by linarith [Real.pi_pos]
+  have hcos := Real.strictAntiOn_cos
+    ⟨hsarg, le_trans (le_of_lt hlt) htop⟩ ⟨by linarith, htop⟩ hlt
+  have hnn_t : 0 ≤ Real.cos (Real.pi * t / 2) :=
+    Real.cos_nonneg_of_mem_Icc ⟨by linarith, htarg⟩
+  have hnn_s : 0 ≤ Real.cos (Real.pi * s / 2) :=
+    Real.cos_nonneg_of_mem_Icc ⟨by linarith, by linarith⟩
+  exact (sq_lt_sq₀ hnn_t hnn_s).mpr hcos
+
+/-- Every shift in `[1/4, 3/8)` has more width-one information than level six. -/
+theorem information_width_one_min {s : ℝ} (hs0 : (1 / 4 : ℝ) ≤ s) (hs1 : s < 3 / 8) :
+    1 - binaryEntropy (fejer 2 ((0 : ℝ) - (3 / 8 : ℝ))) <
+      1 - binaryEntropy (fejer 2 ((0 : ℝ) - s)) := by
+  have htop := fejer_two_cos (s := (3 / 8 : ℝ)) (by norm_num) (by norm_num)
+  have hlow := fejer_two_cos (s := s) (by linarith) (by linarith)
+  have harg_top : Real.pi * ((3 : ℝ) / 8) / ((2 : ℕ) : ℝ) = 3 * Real.pi / 16 := by
+    rw [div_eq_mul_inv, div_eq_mul_inv, mul_assoc, mul_assoc, ← mul_inv]
+    rw [← div_eq_mul_inv, show (8 : ℝ) * ((2 : ℕ) : ℝ) = 16 by norm_num]
+    rw [mul_comm Real.pi, div_mul_eq_mul_div]
+  have hnat : ((2 : ℕ) : ℝ) = 2 := by norm_num
+  have hcos : Real.cos (Real.pi * ((3 : ℝ) / 8) / 2) ^ 2 <
+      Real.cos (Real.pi * s / 2) ^ 2 :=
+    cos_sq_shift_anti (by linarith) hs1 (by linarith)
+  have hmass : fejer 2 ((0 : ℝ) - (3 / 8 : ℝ)) < fejer 2 ((0 : ℝ) - s) := by
+    rw [htop, hlow, hnat]
+    exact hcos
+  have hfloor : 1 - Real.exp (-1) < fejer 2 ((0 : ℝ) - (3 / 8 : ℝ)) := by
+    rw [htop, harg_top]
+    have hq := cos_sq_level_six_bounds.1
+    have hb : (1234633135271 / 4000000000000 : ℝ) < Real.exp (-1) := by
+      rw [Real.exp_neg]
+      have hmul : (1234633135271 / 4000000000000 : ℝ) * Real.exp 1 < 1 := by
+        have hb' : (1234633135271 / 4000000000000 : ℝ) < 31 / 100 := by norm_num
+        have h1 : (1234633135271 / 4000000000000 : ℝ) * Real.exp 1 <
+            (31 / 100) * Real.exp 1 :=
+          mul_lt_mul_of_pos_right hb' (Real.exp_pos _)
+        have h2 : (31 / 100) * Real.exp 1 < (31 / 100) * 3 :=
+          mul_lt_mul_of_pos_left Real.exp_one_lt_three (by norm_num)
+        have h3 : (31 / 100 : ℝ) * 3 < 1 := by norm_num
+        exact lt_trans (lt_trans h1 h2) h3
+      have hinv : (1234633135271 / 4000000000000 : ℝ) < 1 * (Real.exp 1)⁻¹ :=
+        (lt_mul_inv_iff₀ (Real.exp_pos 1)).mpr hmul
+      simpa using hinv
+    linarith
+  have hlt1 : fejer 2 ((0 : ℝ) - s) < 1 := by
+    rw [hlow, hnat]
+    have hpos : 0 < Real.pi * s / 2 := by positivity
+    have hltpi : Real.pi * s / 2 < Real.pi := by
+      have hs_lt : s < 1 := by linarith
+      have hmul : Real.pi * s < Real.pi := by
+        simpa using mul_lt_mul_of_pos_left hs_lt Real.pi_pos
+      have hle : Real.pi * s / 2 ≤ Real.pi * s :=
+        div_le_self (mul_nonneg Real.pi_pos.le (by linarith)) (by norm_num)
+      exact lt_of_le_of_lt hle hmul
+    have hsin := Real.sin_pos_of_pos_of_lt_pi hpos hltpi
+    have hpyth := Real.sin_sq_add_cos_sq (Real.pi * s / 2)
+    linarith [sq_pos_of_pos hsin]
+  have hent := binaryEntropy_anti hfloor hmass hlt1
+  linarith
+
+/-- Levels `1` through `5` sit strictly below the top shift. -/
+theorem shift_below_top (level : ℕ) (h1 : 1 ≤ level) (h5 : level ≤ 5) :
+    (1 / 4 : ℝ) ≤ (shiftNumerator level : ℝ) / 40 ∧
+      (shiftNumerator level : ℝ) / 40 < 3 / 8 := by
+  unfold shiftNumerator
+  interval_cases level <;> norm_num
+
+/-- The width-one information is smallest at level six. -/
+theorem information_level_min (level : ℕ) (h1 : 1 ≤ level) (h5 : level ≤ 5) :
+    1 - binaryEntropy (fejer 2 ((0 : ℝ) - (3 / 8 : ℝ))) <
+      1 - binaryEntropy (fejer 2 ((0 : ℝ) -
+        (shiftNumerator level : ℝ) / 40)) := by
+  have h := shift_below_top level h1 h5
+  exact information_width_one_min h.1 h.2
 
 end
 
