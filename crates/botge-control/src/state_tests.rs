@@ -151,14 +151,63 @@ fn rollback_pins_without_reordering_and_steps_back_through_history() -> Result<(
   assert!(state.in_history(DeployService::Botge, &ref_a));
   assert!(!state.in_history(DeployService::Quantum, &ref_a));
 
-  state.set_current(DeployService::Botge, ref_b);
+  state.set_current(DeployService::Botge, ref_b.clone());
   assert_eq!(state.previous_digest(DeployService::Botge), Some(&ref_a));
-  state.set_current(DeployService::Botge, ref_a);
+  state.set_current(DeployService::Botge, ref_a.clone());
   assert_eq!(state.previous_digest(DeployService::Botge), None);
+
+  // A deploy after a rollback steps back to the image that ran before it, then further back,
+  // and only then to the images the operator rolled away from.
+  let [ref_d, ref_e] = [
+    sample_ref(DeployService::Botge, 'd')?,
+    sample_ref(DeployService::Botge, 'e')?,
+  ];
+  state.set_current(DeployService::Botge, ref_b.clone());
+  let deploy = |state: &mut ControlState, image: &ImageRef| {
+    state.record_deploy(
+      DeployService::Botge,
+      HistoryEntry {
+        image: image.clone(),
+        deployed_at_unix: 4,
+        peer_uid: None,
+        peer_pid: None,
+      },
+      5,
+    );
+  };
+  deploy(&mut state, &ref_d);
+  let order = |state: &ControlState| -> Vec<ImageRef> {
+    state
+      .services
+      .get(&DeployService::Botge)
+      .map_or_else(Vec::new, |service| {
+        service
+          .history
+          .iter()
+          .map(|entry| entry.image.clone())
+          .collect()
+      })
+  };
+  assert_eq!(
+    order(&state),
+    [&ref_d, &ref_b, &ref_a, &ref_c].map(Clone::clone)
+  );
+  assert_eq!(state.previous_digest(DeployService::Botge), Some(&ref_b));
+
+  // Redeploying the pinned image after a rollback steps back to an older image, not a newer one.
+  state.set_current(DeployService::Botge, ref_b.clone());
+  deploy(&mut state, &ref_b);
+  assert_eq!(
+    order(&state),
+    [&ref_b, &ref_a, &ref_c, &ref_d].map(Clone::clone)
+  );
+  assert_eq!(state.previous_digest(DeployService::Botge), Some(&ref_a));
+  deploy(&mut state, &ref_e);
+  assert_eq!(state.previous_digest(DeployService::Botge), Some(&ref_b));
 
   // A current image missing from history falls back to the newest history entry.
   let stray = sample_ref(DeployService::Botge, 'f')?;
   state.set_current(DeployService::Botge, stray);
-  assert_eq!(state.previous_digest(DeployService::Botge), Some(&ref_c));
+  assert_eq!(state.previous_digest(DeployService::Botge), Some(&ref_e));
   Ok(())
 }

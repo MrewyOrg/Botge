@@ -238,7 +238,11 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
     state: &mut ControlState,
     writer: &mut W,
   ) -> ServerMessage {
-    let previous = state.current(service).cloned();
+    // Redeploying the pinned image has no other image to fall back to.
+    let previous = state
+      .current(service)
+      .filter(|current| *current != target)
+      .cloned();
     if let Err(err) = self.verify_compose_image(state, service, target).await {
       return ServerMessage::result(ResultStatus::Error, err.to_string(), None);
     }
@@ -349,7 +353,7 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
       emit_event(
         writer,
         "rollback",
-        &format!("No verified previous image to restore for {service}."),
+        &format!("No other verified image to restore for {service}."),
       )
       .await;
       return RollbackOutcome::NothingToRestore;

@@ -89,7 +89,9 @@ that rollback also fails, `botge-control` stops the service and the command exit
 Each `rollback <service>` steps one image further back through the verified history, so running it
 twice from the newest image lands on the third newest. `rollback <service> --to sha256:...` accepts
 only a digest from that history; deploy any other digest with `deploy`. A rollback pins the image
-without reordering the history, and the next `deploy` puts its image back at the front.
+without reordering the history. The next `deploy` puts its image at the front with the rolled-back
+image right behind it, and moves the images you rolled away from to the back, so the following
+`rollback` returns to what ran before that deploy.
 
 ## Root administration
 
