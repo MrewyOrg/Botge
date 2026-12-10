@@ -7,6 +7,7 @@ module
 
 public import BotgeLean.Budget
 public import BotgeLean.Compile
+public import BotgeLean.Enclose
 public import BotgeLean.Fourier
 public import BotgeLean.Rejection
 public import BotgeLean.Service
