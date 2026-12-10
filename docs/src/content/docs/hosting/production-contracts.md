@@ -81,7 +81,9 @@ To restore:
    `SHA256SUMS`, acquires the maintenance lock, runs `--verify-database` on the staged copy while
    Botge keeps running, stops Botge, moves the current database to `botge.redb.pre-restore`,
    installs `botge.redb` into `/app/data` with `0600` UID/GID `1000` ownership, verifies it again,
-   and starts Botge. A backup that fails verification changes nothing.
+   and starts Botge. A backup that fails verification changes nothing. If installing or the second
+   check fails, the previous database is put back (and started again with `--start`), so a retry
+   starts from it.
 2. Never remove the volume to restore data. Use a separate test application to check guild settings,
    added emotes, rendering, voice selection, and synthetic quotes.
 

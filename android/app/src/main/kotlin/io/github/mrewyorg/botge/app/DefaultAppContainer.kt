@@ -45,6 +45,15 @@ class DefaultAppContainer(
     override val setup: AppSetup =
         makeSetup(context, apiBaseUrl, discordApplicationId, allowsLocalHttp)
 
+    /**
+     * The client Coil loads images with: [httpClient], plus the bearer token for Guess round
+     * images, which Botge serves only to seated players.
+     */
+    val imageHttpClient: OkHttpClient by lazy {
+        val authorization = (setup as? AppSetup.Ready)?.api?.roundImageAuthorization()
+        authorization?.let { httpClient.newBuilder().addInterceptor(it).build() } ?: httpClient
+    }
+
     override val advancedProtection: AdvancedProtectionStatus = SystemAdvancedProtection(context)
 
     override val serverSelection: ServerSelection = PreferencesServerSelection(context)

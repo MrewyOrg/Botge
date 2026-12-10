@@ -120,6 +120,44 @@ class AuthSessionTest {
         }
 
     @Test
+    fun failedDeleteAtSignOutKeepsTheUserSignedIn() =
+        runTest {
+            val flaky = FlakyStore()
+            val session = AuthSession(oauth, transport, flaky) { now }
+            transport.respond(200, tokenBody("a1"))
+            session.signIn("code", Pkce("v"))
+            flaky.failsDeletes = true
+
+            assertFailsWith<SecretStoreException> { session.signOut() }
+
+            // Nothing was forgotten or revoked, so this run and the next agree.
+            assertTrue(session.isSignedIn.value)
+            assertEquals("a1", session.accessToken())
+            assertEquals(1, transport.requests.size)
+            assertTrue(AuthSession(oauth, transport, flaky) { now }.isSignedIn.value)
+            flaky.failsDeletes = false
+            transport.respond(200, "")
+            session.signOut()
+            assertFalse(session.isSignedIn.value)
+            assertFalse(AuthSession(oauth, transport, flaky) { now }.isSignedIn.value)
+        }
+
+    @Test
+    fun rejectedRefreshSignsOutEvenWhenTheDeleteFails() =
+        runTest {
+            val flaky = FlakyStore()
+            val session = AuthSession(oauth, transport, flaky) { now }
+            transport.respond(200, tokenBody("a1"))
+            session.signIn("code", Pkce("v"))
+            flaky.failsDeletes = true
+            transport.respond(400, """{"error":"invalid_grant"}""")
+
+            assertFailsWith<SignedOutException> { session.renew() }
+
+            assertFalse(session.isSignedIn.value)
+        }
+
+    @Test
     fun missingRefreshTokenSignsOut() =
         runTest {
             val session = session()

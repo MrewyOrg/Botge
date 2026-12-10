@@ -192,6 +192,54 @@ async fn message_forms_validate_owner_text_and_name() -> Result<()> {
   Ok(())
 }
 
+/// Checks that two submissions of one Save form, as two "Try again" modals can send, save the
+/// quote once.
+///
+/// # Errors
+///
+/// Returns any fixture setup or unexpected operation error.
+///
+/// # Panics
+///
+/// Panics if a submission reports a different outcome.
+#[tokio::test]
+async fn a_save_form_submitted_twice_at_once_saves_once() -> Result<()> {
+  let dir = tempfile::tempdir()?;
+  let app = application(&dir)?;
+  let form = app
+    .quote_message_form(OWNER, "only once", QuoteMessageAction::Save)
+    .await?;
+  let (first, second) = tokio::join!(
+    app.submit_quote_form(OWNER, &form.token, "One"),
+    app.submit_quote_form(OWNER, &form.token, "Two"),
+  );
+  assert_eq!(first?, QuoteChange::Saved(QuoteName::from_str("One")?));
+  denied(second, QuoteProblem::Stale);
+  let page = app
+    .open_quote_page(OWNER)
+    .await?
+    .context("missing quote page")?;
+  assert_eq!(page.page.total, 1);
+
+  // A rejected name puts the form back with its deadline, and the reopened form still works.
+  let retry = app
+    .quote_message_form(OWNER, "second", QuoteMessageAction::Save)
+    .await?;
+  denied(
+    app.submit_quote_form(OWNER, &retry.token, "one").await,
+    QuoteProblem::DuplicateName,
+  );
+  assert!(matches!(
+    app.reopen_quote_form(OWNER, &retry.token)?.kind,
+    QuoteFormKind::Save
+  ));
+  assert_eq!(
+    app.submit_quote_form(OWNER, &retry.token, "Second").await?,
+    QuoteChange::Saved(QuoteName::from_str("Second")?)
+  );
+  Ok(())
+}
+
 /// Checks that rename and delete operate on the selected quote version.
 ///
 /// # Errors

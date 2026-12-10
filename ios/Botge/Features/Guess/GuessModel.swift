@@ -267,12 +267,18 @@ final class GuessModel {
 
     imageToken = token
     image = nil
-    guard let token, let url = app.makeGameClient()?.imageURL(for: token) else {
+    guard let token, let client = app.makeGameClient(), let url = client.imageURL(for: token) else {
       return
     }
 
     Task {
-      let loaded = await app.imageLoader.roundImage(at: url)
+      // Botge serves round images only with the seated player's bearer token.
+      let loaded: EmoteImage =
+        if let data = try? await client.roundImage(at: url) {
+          await app.imageLoader.roundImage(from: data)
+        } else {
+          .placeholder
+        }
       if imageToken == token {
         image = loaded
       }

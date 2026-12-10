@@ -233,6 +233,29 @@ impl Application {
     rooms.iter().find_map(|room| room.image(token))
   }
 
+  /// Returns the image of a round that is still on screen to a player seated in its room.
+  ///
+  /// Native apps send their bearer token with image requests, so `/app/v1` checks it: knowing
+  /// the round's token is not enough there.
+  ///
+  /// # Errors
+  ///
+  /// Returns an identity failure for the credential, and not found when the round is over or
+  /// the caller is not one of its players.
+  pub async fn player_game_image<A: GuildAccess>(
+    &self,
+    access: &A,
+    credential: &Credential,
+    token: &str,
+  ) -> Result<Arc<Image>, AccessError> {
+    let player = user_id(access, credential).await?;
+    let rooms: Vec<_> = self.games.rooms().values().map(Arc::clone).collect();
+    rooms
+      .iter()
+      .find_map(|room| room.image_for(token, player))
+      .ok_or(ROUND_OVER)
+  }
+
   /// Downloads one emote's original bytes for a round.
   ///
   /// # Errors
@@ -305,6 +328,8 @@ impl Rounds for Application {
   }
 }
 
+/// The round's image is gone, or the caller does not play in its room.
+const ROUND_OVER: AccessError = AccessError(FailureKind::NotFound, "This round is over.");
 /// Too many tickets are waiting; the caller can retry shortly.
 const BUSY: AccessError = AccessError(
   FailureKind::Conflict,

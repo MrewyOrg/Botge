@@ -59,4 +59,14 @@ public struct GameClient: Sendable {
 
     return api.baseURL.appending(path: "game/image/\(token)")
   }
+
+  /// Downloads a round image with the user's bearer token; Botge serves it only to players seated
+  /// in the room.
+  ///
+  /// - Parameter url: The URL from ``imageURL(for:)``.
+  /// - Returns: The image bytes.
+  /// - Throws: ``APIError`` when the image was refused or could not be downloaded.
+  public func roundImage(at url: URL) async throws(APIError) -> Data {
+    try await api.authorizedData(at: url)
+  }
 }

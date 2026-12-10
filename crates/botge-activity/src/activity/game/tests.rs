@@ -445,6 +445,24 @@ async fn serves_the_round_image_and_answers_paced_guesses() -> anyhow::Result<()
   assert_eq!(status, StatusCode::OK);
   assert_eq!(kind.as_deref(), Some("image/png"));
   assert_eq!(body, pixel);
+  // An app loads the image with its bearer, and only a player seated in the room gets it.
+  let app_path = format!("/app/v1/game/image/{token}");
+  let (status, kind, body) = fixture.get_as(&app_path, false, Some("admin")).await?;
+  assert_eq!(status, StatusCode::OK);
+  assert_eq!(kind.as_deref(), Some("image/png"));
+  assert_eq!(body, pixel);
+  assert_eq!(
+    fixture.get_as(&app_path, false, Some("member")).await?.0,
+    StatusCode::NOT_FOUND
+  );
+  assert_eq!(
+    fixture.get_as(&app_path, false, Some("expired")).await?.0,
+    StatusCode::UNAUTHORIZED
+  );
+  assert_eq!(
+    fixture.get(&app_path, false).await?.0,
+    StatusCode::BAD_REQUEST
+  );
 
   // The ready beat and the pacing between guesses run on the paused clock.
   tokio::time::pause();

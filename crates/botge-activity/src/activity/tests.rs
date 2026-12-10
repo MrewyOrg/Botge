@@ -291,7 +291,20 @@ impl Fixture {
     path: &str,
     signed: bool,
   ) -> anyhow::Result<(StatusCode, Option<String>, Vec<u8>)> {
+    self.get_as(path, signed, None).await
+  }
+
+  /// Sends a GET request, signed as the Activity's proxy and with an app's bearer as asked.
+  pub(super) async fn get_as(
+    &self,
+    path: &str,
+    signed: bool,
+    bearer: Option<&str>,
+  ) -> anyhow::Result<(StatusCode, Option<String>, Vec<u8>)> {
     let mut request = Request::builder().method(Method::GET).uri(path);
+    if let Some(bearer) = bearer {
+      request = request.header(header::AUTHORIZATION, format!("Bearer {bearer}"));
+    }
     if signed {
       for (name, value) in self.signature()? {
         request = request.header(name, value);
@@ -812,9 +825,16 @@ async fn app_routes_use_bearer_tokens_without_a_proxy_signature() -> anyhow::Res
       .0,
     StatusCode::NOT_FOUND
   );
-  // Round images load by their token alone on the app route.
+  // Apps send their bearer with round images, so the app route refuses a request without it.
   assert_eq!(
     fixture.get("/app/v1/game/image/unknown", false).await?.0,
+    StatusCode::BAD_REQUEST
+  );
+  assert_eq!(
+    fixture
+      .get_as("/app/v1/game/image/unknown", false, Some("admin"))
+      .await?
+      .0,
     StatusCode::NOT_FOUND
   );
   assert_eq!(

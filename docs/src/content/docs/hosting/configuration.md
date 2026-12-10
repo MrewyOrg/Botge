@@ -53,7 +53,9 @@ issued to that application with the `identify` scope.
 | `BOTGE_CHEMISTRY_SECRET` | unset                   | Bearer secret; the sidecar needs it    |
 
 The bot still starts when either sidecar is offline; only the corresponding slash command reports it
-unavailable. Each sidecar refuses to start without its secret, so set it before enabling the stack.
+unavailable. Each sidecar refuses to start without its secret. `botge-control stack enable` writes a
+random secret to the instance `.env` when it has none; on other hosts, set it before enabling the
+stack. Botge logs a warning at startup when a sidecar URL is set without its secret.
 
 ## `botge.config.json`
 

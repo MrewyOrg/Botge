@@ -1,6 +1,7 @@
 """Offline and Q#-backed unit tests for the Botge quantum sidecar."""
 
 import os
+import re
 import sys
 import threading
 import time
@@ -10,6 +11,7 @@ from contextlib import contextmanager
 from enum import IntEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast, override
+from unittest.mock import patch
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -288,12 +290,13 @@ class SidecarApiTests(unittest.TestCase):
         clock = [0.0]
 
         class SlowLock:
-            """A lock whose acquisition takes 20 s on the fake clock."""
+            """A lock whose acquisition takes 9 s on the fake clock."""
 
-            def __enter__(self) -> None:
-                clock[0] += 20.0
+            def acquire(self, *, timeout: float) -> bool:
+                clock[0] += 9.0
+                return timeout >= server.QUEUE_WAIT_SECONDS
 
-            def __exit__(self, *_exc: object) -> None:
+            def release(self) -> None:
                 return None
 
         stub = StubRunner([[shot(1, 2, 0, 1)]])
@@ -301,6 +304,31 @@ class SidecarApiTests(unittest.TestCase):
         response = server.sample_entangle(request, stub, SlowLock(), clock=lambda: clock[0])
         self.assertEqual(response.base_index, 1)
         self.assertEqual(len(stub.calls), 1)
+
+    def test_a_request_queued_past_its_wait_is_busy_and_never_samples(self) -> None:
+        """A request still queued after `QUEUE_WAIT_SECONDS` gets 503 without running the runner."""
+        lock = threading.Lock()
+        stub = StubRunner([[shot(1, 2, 0, 1)]])
+        request = server.EntangleRequest(base_pool_size=4, overlay_pool_size=2, steps=1)
+        with (
+            patch.object(server, 'QUEUE_WAIT_SECONDS', 0.01),
+            lock,
+            self.assertRaises(HTTPException) as raised,
+        ):
+            server.sample_entangle(request, stub, lock)
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertEqual(raised.exception.detail, server.BUSY_DETAIL)
+        self.assertEqual(stub.calls, [])
+        self.assertFalse(lock.locked())
+
+    def test_the_bot_deadline_covers_the_queue_wait_and_the_sampling_budget(self) -> None:
+        """The bot's whole-request timeout in `client.rs` outlasts a full queue wait and budget."""
+        client = Path(__file__).resolve().parents[2] / 'crates/botge-quantum/src/client.rs'
+        pattern = r'const TIMEOUT: Duration = Duration::from_secs\((\d+)\);'
+        match = re.search(pattern, client.read_text())
+        self.assertIsNotNone(match)
+        timeout = float(match.group(1)) if match else 0.0
+        self.assertGreater(timeout, server.QUEUE_WAIT_SECONDS + server.SAMPLE_DEADLINE_SECONDS)
 
     def test_qubit_widths_follow_the_register_sizing(self) -> None:
         """`n = ceil(log2 M)`, with both 16-qubit maxima at the budget caps."""

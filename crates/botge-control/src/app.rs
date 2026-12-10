@@ -4,7 +4,7 @@ use std::{
   ffi::OsStr,
   io::{self, BufRead},
   os::{fd::AsFd as _, unix::net::UnixStream as StdUnixStream},
-  path::PathBuf,
+  path::{Path, PathBuf},
   time::Duration,
 };
 
@@ -14,17 +14,35 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use crate::{
   InstanceName,
   admin::{
-    HostPaths, access, backup, config_path_for, import, inspect, setup, stack, teardown,
+    HostPaths, access, backup, config_path_for, ensure_lock_owned, import, inspect, setup, stack,
+    teardown,
     update::{self, ReleaseFetcher},
   },
   cli::{AccessCommand, Cli, Command, StackCommand, parse_instance, parse_optional_digest},
   client,
   compose::{ControlEngine, PeerInfo},
   config::InstanceConfig,
+  lock::{ControlLock, LockMode, LockOutcome},
   protocol::{Operation, PROTOCOL_VERSION, Request, ResultStatus, ServerMessage},
   runner::{CommandOutput, CommandRunner, CommandSpec, OsRelease, SysEnv},
   server,
 };
+
+/// Takes the instance's control lock so a stack change cannot race a deploy over the socket.
+///
+/// # Errors
+///
+/// Returns an error if the config cannot be loaded, the lock is busy, or its ownership cannot be
+/// set.
+async fn lock_instance(runner: &impl CommandRunner, cfg_path: &Path) -> Result<ControlLock> {
+  let cfg = InstanceConfig::load(cfg_path)?;
+  let guard = match ControlLock::try_acquire(&cfg.lock_path, LockMode::Exclusive)? {
+    LockOutcome::Acquired(guard) => guard,
+    LockOutcome::Busy => anyhow::bail!("Another control operation is active."),
+  };
+  ensure_lock_owned(runner, &cfg).await?;
+  Ok(guard)
+}
 
 /// Default timeout for client Unix socket operations (15 minutes).
 const CLIENT_TIMEOUT: Duration = Duration::from_mins(15);
@@ -220,11 +238,13 @@ async fn run_stack_command<R: CommandRunner>(
   let cfg_path = config_path_for(&paths.config_dir, &name);
   match action {
     StackCommand::Enable { stack: s } => {
+      let _guard = lock_instance(runner, &cfg_path).await?;
       let cfg = stack::enable_stack(&cfg_path, (*s).into())?;
       setup::set_app_ownership(runner, &cfg).await?;
       println!("Enabled stack; active stacks: {:?}", cfg.stacks);
     }
     StackCommand::Disable { stack: s } => {
+      let _guard = lock_instance(runner, &cfg_path).await?;
       let cfg = stack::disable_stack(runner, &cfg_path, (*s).into()).await?;
       setup::set_app_ownership(runner, &cfg).await?;
       println!("Disabled stack; active stacks: {:?}", cfg.stacks);

@@ -11,7 +11,7 @@ use std::{assert_matches, fs, os::unix::fs::PermissionsExt as _};
 use anyhow::Result;
 use tempfile::tempdir;
 
-use super::{disable_stack, enable_stack, stop_stack_containers, sync_stack_files};
+use super::{disable_stack, enable_stack, ensure_secret, stop_stack_containers, sync_stack_files};
 use crate::{InstanceName, Stack, compose::tests::MockRunner, config::InstanceConfig};
 
 #[tokio::test]
@@ -42,7 +42,10 @@ async fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   let enabled_again = enable_stack(&config_path, Stack::Quantum)?;
   assert_eq!(enabled_again.stacks, vec![Stack::Quantum]);
 
-  assert_eq!(fs::read_to_string(&env_path)?, "DISCORD_TOKEN=secret\n");
+  // The operator's `.env` lines stay; enabling only adds the sidecar secret.
+  let env_text = fs::read_to_string(&env_path)?;
+  assert!(env_text.starts_with("DISCORD_TOKEN=secret\nBOTGE_QUANTUM_SECRET="));
+  assert_eq!(env_text.lines().count(), 2);
   assert_eq!(fs::read_to_string(&botge_cfg)?, "{\"custom\":true}\n");
   assert_eq!(fs::read_to_string(&override_path)?, "services: {}\n");
 
@@ -162,5 +165,50 @@ async fn disabling_a_sidecar_stack_stops_and_removes_its_containers() -> Result<
     stop_stack_containers(&runner, &cfg, Stack::Quantum).await,
     Err(_)
   );
+  Ok(())
+}
+
+#[test]
+fn enabling_a_sidecar_stack_gives_it_a_secret_once() -> Result<()> {
+  let dir = tempdir()?;
+  let mut config = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  config.app_dir = dir.path().join("app");
+  let config_path = dir.path().join("botge.json");
+  config.save_atomic(&config_path)?;
+  let env_path = config.app_dir.join(".env");
+  let secret = |name: &str| -> Result<Vec<String>> {
+    let prefix = format!("{name}=");
+    Ok(
+      fs::read_to_string(&env_path)?
+        .lines()
+        .filter_map(|line| line.strip_prefix(&prefix).map(str::to_owned))
+        .collect(),
+    )
+  };
+
+  let _config = enable_stack(&config_path, Stack::Quantum)?;
+  let first = secret("BOTGE_QUANTUM_SECRET")?;
+  assert_eq!(first.len(), 1);
+  assert!(first.iter().all(|value| value.len() == 64));
+  assert_eq!(fs::metadata(&env_path)?.permissions().mode() & 0o777, 0o600);
+  // Enabling again keeps the secret; the Activity stack needs none.
+  let _config = enable_stack(&config_path, Stack::Quantum)?;
+  let _config = enable_stack(&config_path, Stack::Activity)?;
+  assert_eq!(secret("BOTGE_QUANTUM_SECRET")?, first);
+  assert_eq!(secret("BOTGE_CHEMISTRY_SECRET")?, Vec::<String>::new());
+
+  // A blank assignment is replaced; an operator's own value is kept.
+  fs::write(&env_path, "# notes\nBOTGE_CHEMISTRY_SECRET=\nOTHER=1\n")?;
+  ensure_secret(&env_path, "BOTGE_CHEMISTRY_SECRET")?;
+  let text = fs::read_to_string(&env_path)?;
+  assert!(text.starts_with("# notes\nOTHER=1\nBOTGE_CHEMISTRY_SECRET="));
+  assert_eq!(secret("BOTGE_CHEMISTRY_SECRET")?.len(), 1);
+  fs::write(&env_path, "BOTGE_CHEMISTRY_SECRET=mine\n")?;
+  ensure_secret(&env_path, "BOTGE_CHEMISTRY_SECRET")?;
+  assert_eq!(
+    fs::read_to_string(&env_path)?,
+    "BOTGE_CHEMISTRY_SECRET=mine\n"
+  );
+  assert_matches!(ensure_secret(&dir.path().join("missing"), "X"), Err(_));
   Ok(())
 }

@@ -694,7 +694,9 @@ of~\cref{thm:qft-dft}. The logical depth is \( 4n_{\min}+1\le 29 \).
   so a non-ASCII authorization value is a failed authentication check. The admission lock has to
   be released when the caller reaches its deadline, including when that deadline falls during a
   batch of rejected draws. The deadline is counted from the moment the lock is taken, so time
-  spent waiting for it does not use up the budget. The batch cap and the deadline have to be
+  spent waiting for it does not use up the budget. The wait for the lock is bounded on its own,
+  and a request that is still waiting when that bound passes fails without drawing, so no draws
+  are made for a caller that has already given up. The batch cap and the deadline have to be
   chosen from a timing measurement of this preparation. No such measurement is reported in this
   text, and a figure of about twelve milliseconds is not a property proved or measured here.
 \end{remark}

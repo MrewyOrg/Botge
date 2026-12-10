@@ -18,8 +18,9 @@ public interface ISecretStore
     /// <param name="value">The secret bytes.</param>
     public void Write(string key, byte[] value);
 
-    /// <summary>Removes the saved secret.</summary>
+    /// <summary>Removes the saved secret; removing a missing secret succeeds.</summary>
     /// <param name="key">The secret name.</param>
+    /// <exception cref="IOException">The saved secret could not be removed.</exception>
     public void Delete(string key);
 }
 
@@ -185,7 +186,7 @@ public sealed class AuthSession : IDisposable
                 var refresh = _tokens?.RefreshToken;
                 if (refresh is null)
                 {
-                    SignOutLocally();
+                    Discard();
                     throw new SignedOutException();
                 }
 
@@ -224,7 +225,7 @@ public sealed class AuthSession : IDisposable
                 {
                     if (_tokens?.RefreshToken == refresh)
                     {
-                        SignOutLocally();
+                        Discard();
                     }
                 }
                 finally
@@ -243,6 +244,9 @@ public sealed class AuthSession : IDisposable
                     throw new SignedOutException();
                 }
 
+                // Discord may rotate the refresh token, so the renewed pair is used even when saving
+                // it fails: the next call then sends it instead of the spent refresh token.
+                _tokens = renewed;
                 Save(renewed);
                 return renewed;
             }
@@ -282,9 +286,14 @@ public sealed class AuthSession : IDisposable
         }
     }
 
-    /// <summary>Revokes the access token and deletes the saved tokens.</summary>
+    /// <summary>Deletes the saved tokens, then revokes the access token when possible.</summary>
+    /// <remarks>
+    /// The saved tokens are deleted before the session forgets them, so a failed delete leaves the
+    /// user signed in, now and on the next launch, instead of signing them back in later.
+    /// </remarks>
     /// <param name="cancellationToken">Cancels the revocation.</param>
     /// <returns>A task that completes after the local tokens are gone.</returns>
+    /// <exception cref="IOException">The saved tokens could not be deleted; nothing is revoked.</exception>
     public async Task SignOutAsync(CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
@@ -386,7 +395,7 @@ public sealed class AuthSession : IDisposable
             var stored = JsonSerializer.Deserialize<StoredTokens>(bytes);
             if (stored is null || string.IsNullOrEmpty(stored.AccessToken) || stored.Scope is null)
             {
-                _store.Delete(TokenKey);
+                DeleteBestEffort();
                 return null;
             }
 
@@ -394,7 +403,7 @@ public sealed class AuthSession : IDisposable
         }
         catch (JsonException)
         {
-            _store.Delete(TokenKey);
+            DeleteBestEffort();
             return null;
         }
         finally
@@ -403,10 +412,30 @@ public sealed class AuthSession : IDisposable
         }
     }
 
+    /// <summary>Deletes the saved tokens, then forgets them; a failed delete keeps them.</summary>
     private void SignOutLocally()
     {
-        _tokens = null;
         _store.Delete(TokenKey);
+        _tokens = null;
+    }
+
+    /// <summary>Signs out after Discord refused the tokens; tokens left behind are refused again.</summary>
+    private void Discard()
+    {
+        DeleteBestEffort();
+        _tokens = null;
+    }
+
+    private void DeleteBestEffort()
+    {
+        try
+        {
+            _store.Delete(TokenKey);
+        }
+        catch (IOException)
+        {
+            // Unusable tokens left in the store are refused again when they are next read or renewed.
+        }
     }
 
     private static HttpRequestMessage Form(Uri url, string body)

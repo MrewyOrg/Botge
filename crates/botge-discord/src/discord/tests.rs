@@ -310,7 +310,7 @@ async fn administrator(access: &DiscordAccess, credential: &Credential) -> anyho
 )]
 async fn reuses_identity_and_rest_members_until_their_windows_end_or_a_removal()
 -> anyhow::Result<()> {
-  use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+  use std::sync::atomic::{AtomicBool, AtomicUsize};
   let exchanges = Arc::new(AtomicUsize::new(0));
   let identities = Arc::new(AtomicUsize::new(0));
   let revoked = Arc::new(AtomicBool::new(false));
@@ -443,6 +443,51 @@ async fn reuses_identity_and_rest_members_until_their_windows_end_or_a_removal()
   assert_matches!(access.user_id(&credential).await, Err(_));
   assert_eq!(exchanges.load(Ordering::Relaxed), 1);
   assert_eq!(identities.load(Ordering::Relaxed), 3);
+  Ok(())
+}
+
+/// A removal that arrives while a member's REST fetch is in flight keeps that fetch out of the
+/// cache, so the removed member is asked about again (RULE-006).
+#[tokio::test]
+async fn a_removal_during_a_member_fetch_keeps_the_fetch_uncached() -> anyhow::Result<()> {
+  use std::sync::atomic::AtomicUsize;
+  let gateway = loaded_gateway()?;
+  let members = gateway.members.clone();
+  let fetches = Arc::new(AtomicUsize::new(0));
+  let routes = Router::new()
+    .route(
+      "/api/v10/guilds/1/members/{id}",
+      get({
+        let fetches = Arc::clone(&fetches);
+        move || {
+          // Discord reports the removal after it answered, but before the answer is cached.
+          if fetches.fetch_add(1, Ordering::Relaxed) == 0 {
+            members.forget(GuildId::new(1), UserId::new(2));
+          }
+          std::future::ready(Json(gateway_member("2")))
+        }
+      }),
+    )
+    .route(
+      "/api/v10/oauth2/@me",
+      get(|| std::future::ready(Json(authorization("2")))),
+    );
+  let server = TestServer::start(routes).await?;
+  let access = DiscordAccess::new(
+    OAuthClient {
+      application_id: NonZeroU64::MIN,
+      secret: "fixture".into(),
+    },
+    UserId::new(42),
+    Arc::new(http_for(&server)),
+    gateway,
+  )?;
+  let credential = Credential::new("session".to_owned());
+  assert!(administrator(&access, &credential).await?);
+  assert!(administrator(&access, &credential).await?);
+  assert!(administrator(&access, &credential).await?);
+  // The overtaken fetch was not cached; the next one was.
+  assert_eq!(fetches.load(Ordering::Relaxed), 2);
   Ok(())
 }
 
@@ -644,7 +689,7 @@ fn shows_the_project_link_as_a_watching_status() {
 
 #[tokio::test]
 async fn reuses_denials_briefly_and_pauses_oauth_after_a_rate_limit() -> anyhow::Result<()> {
-  use std::sync::atomic::{AtomicUsize, Ordering};
+  use std::sync::atomic::AtomicUsize;
   drop(
     tracing_subscriber::fmt()
       .with_max_level(tracing::Level::WARN)
@@ -755,7 +800,6 @@ fn gateway_guild(owner: &str, members: &[&str]) -> anyhow::Result<serenity::all:
 
 /// Identity routes plus a member route that counts every read and denies it.
 fn gateway_rest_routes(rest_reads: &Arc<std::sync::atomic::AtomicUsize>) -> Router {
-  use std::sync::atomic::Ordering;
   let rest_reads = Arc::clone(rest_reads);
   Router::new()
     .route(
@@ -786,7 +830,6 @@ fn gateway_rest_routes(rest_reads: &Arc<std::sync::atomic::AtomicUsize>) -> Rout
 
 #[tokio::test]
 async fn reads_guild_rules_and_channels_from_the_gateway_cache() -> anyhow::Result<()> {
-  use std::sync::atomic::Ordering;
   let rest_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
   let routes = gateway_rest_routes(&rest_reads);
   let server = TestServer::start(routes).await?;
@@ -867,7 +910,6 @@ async fn reads_guild_rules_and_channels_from_the_gateway_cache() -> anyhow::Resu
 
 #[tokio::test]
 async fn lists_shared_servers_from_the_gateway_cache_and_skips_denied_ones() -> anyhow::Result<()> {
-  use std::sync::atomic::Ordering;
   let rest_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
   let server = TestServer::start(gateway_rest_routes(&rest_reads)).await?;
   let cache = Arc::new(Cache::new());
@@ -967,7 +1009,7 @@ fn evicts_expired_entries_then_everything_when_full() {
 #[tokio::test]
 async fn keeps_upstream_member_failures_and_unidentified_exchanges_uncached() -> anyhow::Result<()>
 {
-  use std::sync::atomic::{AtomicUsize, Ordering};
+  use std::sync::atomic::AtomicUsize;
   let member_fetches = Arc::new(AtomicUsize::new(0));
   let routes = Router::new()
     .route(

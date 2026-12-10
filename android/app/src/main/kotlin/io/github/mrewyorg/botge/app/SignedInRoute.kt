@@ -32,6 +32,7 @@ import io.github.mrewyorg.botge.server.ServerSettingsRoute
 import io.github.mrewyorg.botge.servers.ServersScreen
 import io.github.mrewyorg.botge.servers.ServersUiState
 import io.github.mrewyorg.botge.servers.ServersViewModel
+import io.github.mrewyorg.botge.servers.SignOutFailedDialog
 import io.github.mrewyorg.botge.servers.SwitchServerDialog
 import io.github.mrewyorg.botge.ui.Placeholder
 
@@ -116,6 +117,7 @@ fun SignedInRoute(
             }
         }
     }
+    SignOutFailure(serversState.signOutFailed, servers::dismissSignOutFailure)
     pendingSwitch?.let { switchTo ->
         SwitchConfirmation(serversState, scopes, onDismiss = { pendingSwitch = null }) {
             pendingSwitch = null
@@ -335,3 +337,14 @@ private val Destination.label: Int
             Destination.Server -> R.string.server
             Destination.Servers -> R.string.servers_title
         }
+
+/** Shows [SignOutFailedDialog] while [failed] is true. */
+@Composable
+private fun SignOutFailure(
+    failed: Boolean,
+    onDismiss: () -> Unit,
+) {
+    if (failed) {
+        SignOutFailedDialog(onDismiss = onDismiss)
+    }
+}

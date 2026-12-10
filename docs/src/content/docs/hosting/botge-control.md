@@ -89,7 +89,9 @@ that rollback also fails, `botge-control` stops the service and the command exit
 Each `rollback <service>` steps one image further back through the verified history, so running it
 twice from the newest image lands on the third newest. `rollback <service> --to sha256:...` accepts
 only a digest from that history; deploy any other digest with `deploy`. A rollback pins the image
-without reordering the history, and the next `deploy` puts its image back at the front.
+without reordering the history. The next `deploy` puts its image at the front with the rolled-back
+image right behind it, and moves the images you rolled away from to the back, so the following
+`rollback` returns to what ran before that deploy.
 
 ## Root administration
 
@@ -106,13 +108,21 @@ sudo botge-control refresh-units
 sudo botge-control teardown botge
 ```
 
+`stack enable quantum` (or `chemistry`) also writes a random `BOTGE_QUANTUM_SECRET` (or
+`BOTGE_CHEMISTRY_SECRET`) to the instance `.env` when it has no value, and keeps an existing one.
+`stack enable` and `stack disable` take the control lock, so they wait for no deploy: one that is
+running makes them fail with "Another control operation is active."
+
 `stack disable` stops and removes the sidecar's containers before it removes the stack from the
 config. If they cannot be stopped, the stack stays enabled. Run `up` afterwards so Botge picks up
 the change.
 
 `restore` verifies the backup in a throwaway container before it stops Botge, so a corrupt backup
 leaves the bot running on its live database. It then keeps the replaced database as
-`botge.redb.pre-restore` beside `botge.redb`; each restore overwrites that one copy.
+`botge.redb.pre-restore` beside `botge.redb`; each restore overwrites that one copy. If installing
+the backup or verifying the installed copy fails, `restore` puts the previous database back (and
+starts Botge again with `--start`), so running `restore` again never replaces that copy with the
+rejected one.
 
 ## Cutover from legacy Bash installs
 

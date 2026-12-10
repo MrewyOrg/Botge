@@ -158,9 +158,21 @@ impl Store {
     if live == target && recorded.as_ref() == Some(&live) {
       return Ok(RestoreOutcome::Unchanged);
     }
-    if matches!(scope, RestoreScope::SettingsOnly) && live.additions != target.additions {
-      return Ok(RestoreOutcome::AdditionsDisabled);
-    }
+    let drifted = recorded.as_ref() != Some(&live);
+    let target =
+      if matches!(scope, RestoreScope::SettingsOnly) && live.additions != target.additions {
+        if !drifted {
+          return Ok(RestoreOutcome::AdditionsDisabled);
+        }
+        // With additions off, a drifted guild keeps its live additions, so restoring its settings
+        // still records the live catalog and resolves the drift.
+        CatalogSnapshot {
+          additions: live.additions,
+          ..target
+        }
+      } else {
+        target
+      };
     commit_catalog(
       transaction,
       editor,

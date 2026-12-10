@@ -138,7 +138,7 @@ fn personal_table_non_interference_and_predicate_rejection_preserve_state() -> R
     .context("initial issue")?;
 
   ensure!(table.read(mallory, &tok, 20) == Err(TicketProblem::Owner));
-  ensure!(table.redeem(mallory, &tok, 20) == Err(TicketProblem::Owner));
+  ensure!(table.take(mallory, &tok, 20) == Err(TicketProblem::Owner));
   ensure!(
     table.rotate_when(
       mallory,
@@ -781,4 +781,48 @@ fn conformance_random_traces_match_lean_specification() -> Result<()> {
       Ok(())
     })
     .map_err(|failure| anyhow::anyhow!("{failure}"))
+}
+
+/// A taken grant can be put back under its token and deadline once, and not after it expires.
+///
+/// # Errors
+///
+/// Returns an error if any assertion fails.
+#[test]
+fn personal_table_puts_back_a_taken_grant_until_it_expires() -> Result<()> {
+  let mut table: PersonalTicketTable<u64, u64> = PersonalTicketTable::default();
+  let mut next = 0_u64;
+  let alice = owner(1)?;
+  let tok = table
+    .issue(alice, 7, 100, 10, fresh_seq(&mut next))
+    .ok()
+    .context("initial issue")?;
+
+  ensure!(table.take(alice, &tok, 20) == Ok((7, 100)));
+  // While it is out, nobody can take or read it again.
+  ensure!(table.take(alice, &tok, 21) == Err(TicketProblem::Stale));
+  ensure!(table.read(alice, &tok, 21) == Err(TicketProblem::Stale));
+  table.put_back(alice, &tok, 7, 100, 30);
+  ensure!(table.deadline_of(&tok) == Some(100));
+  ensure!(table.take(alice, &tok, 40) == Ok((7, 100)));
+  table.put_back(alice, &tok, 7, 100, 100);
+  ensure!(table.deadline_of(&tok).is_none());
+
+  // A slot taken while the grant was out keeps the owner's limit: the grant is dropped.
+  let tok = table
+    .issue(alice, 8, 200, 110, fresh_seq(&mut next))
+    .ok()
+    .context("second issue")?;
+  ensure!(table.take(alice, &tok, 120) == Ok((8, 200)));
+  for _ in 0..MAX_OWNER_TICKETS {
+    ensure!(
+      table
+        .issue(alice, 9, 200, 120, fresh_seq(&mut next))
+        .is_ok()
+    );
+  }
+  table.put_back(alice, &tok, 8, 200, 130);
+  ensure!(table.deadline_of(&tok).is_none());
+  ensure!(table.live_count(alice, 130) == MAX_OWNER_TICKETS);
+  Ok(())
 }

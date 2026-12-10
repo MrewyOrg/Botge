@@ -1239,6 +1239,40 @@ async fn auto_rollback_runs_the_deploy_checks_and_stops_the_bot_when_it_fails() 
 }
 
 #[tokio::test]
+async fn a_failed_redeploy_of_the_pinned_image_does_not_roll_back_to_itself() -> Result<()> {
+  let dir = tempdir()?;
+  let ref1 = ImageRef::from_service_digest(DeployService::Botge, &digest('1')?);
+  let runner = MockRunner::default();
+  let engine = ControlEngine::new(
+    test_config(dir.path(), vec![])?,
+    runner.clone(),
+    MockEnv { now: 1 },
+  );
+  seed_history(&engine, &[&ref1])?;
+  push_start(&runner, &ref1, "unhealthy");
+  let mut sink = Vec::new();
+  let (status, message) = result_of(
+    &engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: None,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.starts_with(&format!("Failed to deploy botge ({ref1}):")));
+  // Only the one deploy ran: no second start of the same image, and no stop.
+  assert_eq!(runner.recorded().len(), 4);
+  let events = String::from_utf8(sink)?;
+  assert!(events.contains("No other verified image to restore for botge."));
+  Ok(())
+}
+
+#[tokio::test]
 async fn repeated_rollbacks_step_back_through_history() -> Result<()> {
   let dir = tempdir()?;
   let runner = MockRunner::default();

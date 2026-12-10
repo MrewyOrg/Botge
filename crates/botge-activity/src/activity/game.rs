@@ -3,8 +3,8 @@
 //! A browser cannot attach a bearer token to a WebSocket or an image request. The join
 //! route therefore authorizes the caller as every other route does and returns a one-use
 //! ticket, which the connection presents in its first message. Round images are addressed
-//! by a random token that changes every round. All three routes require the Discord proxy
-//! signature.
+//! by a random token that changes every round. Under the Discord proxy every route needs its
+//! signature; under `/app/v1`, where apps can send a bearer, images also need a seated player.
 
 use std::{sync::Arc, time::Duration};
 
@@ -93,12 +93,12 @@ pub(super) async fn connect<A: GuildAccess>(
   )
 }
 
-/// Serves the image of a round that is still on screen.
+/// Serves the image of a round that is still on screen to the Discord Activity.
 ///
 /// # Errors
 ///
-/// Returns 404 for an unknown or finished round. The unguessable token is the only credential,
-/// so the image loads in a plain image request.
+/// Returns 404 for an unknown or finished round. Behind the proxy signature, the unguessable
+/// token is the only credential, so the image loads in a plain browser image request.
 pub(super) async fn image<A: GuildAccess>(
   State(state): State<Arc<Activity<A>>>,
   Path(token): Path<String>,
@@ -107,16 +107,41 @@ pub(super) async fn image<A: GuildAccess>(
     .application
     .game_image(&token)
     .ok_or(ApiError::new(StatusCode::NOT_FOUND, "This round is over."))?;
-  Ok(
-    (
-      [
-        (header::CONTENT_TYPE, content_type(image.filename)),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-      ],
-      image.bytes.clone(),
-    )
-      .into_response(),
+  Ok(image_response(image.filename, image.bytes.clone()))
+}
+
+/// Serves the image of a round that is still on screen to one of its players, for native apps.
+///
+/// Unlike the Activity, an app sends its bearer token with image requests, so `/app/v1` refuses
+/// a request without it or from someone who does not play in the round's room.
+///
+/// # Errors
+///
+/// Returns credential and admission errors, and 404 for an unknown or finished round or a caller
+/// who is not one of its players.
+pub(super) async fn player_image<A: GuildAccess>(
+  State(state): State<Arc<Activity<A>>>,
+  headers: HeaderMap,
+  Path(token): Path<String>,
+) -> Result<Response, ApiError> {
+  let (credential, _permit) = state.authorize(&headers)?;
+  let image = state
+    .application
+    .player_game_image(&state.access, &credential, &token)
+    .await?;
+  Ok(image_response(image.filename, image.bytes.clone()))
+}
+
+/// The response body and headers for one round image.
+fn image_response(filename: &str, bytes: Vec<u8>) -> Response {
+  (
+    [
+      (header::CONTENT_TYPE, content_type(filename)),
+      (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ],
+    bytes,
   )
+    .into_response()
 }
 
 /// Maps a round image's filename to the media type its bytes were recognized as.

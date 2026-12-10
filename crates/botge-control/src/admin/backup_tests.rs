@@ -16,7 +16,7 @@ use anyhow::Result;
 use sha2::{Digest as _, Sha256};
 use tempfile::tempdir;
 
-use super::{run_backup, run_restore};
+use super::{INSTALL_SCRIPT, PUT_BACK_SCRIPT, VERIFY_SCRIPT, run_backup, run_restore};
 use crate::{
   InstanceName,
   compose::tests::MockRunner,
@@ -569,22 +569,155 @@ async fn restore_verifies_the_backup_before_touching_the_live_database() -> Resu
   assert_eq!(stop.map(|at| at + 1), install);
   assert!(stop > Some(0));
 
-  // When the installed copy fails verification, the error names the previous database.
+  // When the installed copy fails verification, the previous database is put back.
   let runner = MockRunner::default();
   for stdout in ["", compose_config, "", "", "", "", ""] {
     runner.push_ok(stdout);
   }
   runner.push_err_code(1, "bad");
+  runner.push_ok(""); // put back
   let error = run_restore(&runner, &cfg, &bdir, false)
     .await
     .err()
     .map(|error| error.to_string());
   assert_eq!(
     error.as_deref(),
-    Some(
-      "The restored database failed verification. The previous one is \
-       /app/data/botge.redb.pre-restore."
-    )
+    Some("The previous database was put back. Botge is stopped.")
   );
+  let put_back = runner
+    .recorded()
+    .last()
+    .map_or_else(Vec::new, |spec| spec.args.clone());
+  assert!(put_back.iter().any(|arg| arg == PUT_BACK_SCRIPT));
+
+  Ok(())
+}
+
+#[tokio::test]
+async fn a_failed_install_reports_what_was_put_back_and_started() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_cfg(dir.path())?;
+  let bdir = dir.path().join("backup");
+  fs::create_dir_all(&bdir)?;
+  fs::write(bdir.join("botge.redb"), b"good")?;
+  let digest = hex::encode(Sha256::digest(b"good"));
+  fs::write(bdir.join("SHA256SUMS"), format!("{digest}  botge.redb\n"))?;
+  let compose_config = r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#;
+
+  // With --start, Botge is started again on the database that was put back.
+  let runner = MockRunner::default();
+  for stdout in ["", compose_config, "", "", "", ""] {
+    runner.push_ok(stdout);
+  }
+  runner.push_err_code(1, "install failed");
+  runner.push_ok(""); // put back
+  runner.push_ok(""); // up -d
+  let error = run_restore(&runner, &cfg, &bdir, true)
+    .await
+    .err()
+    .map_or_else(String::new, |error| format!("{error:#}"));
+  assert!(error.starts_with(
+    "The previous database was put back and Botge was started again.: Installing the backup \
+     failed.: "
+  ));
+  assert!(error.ends_with("install failed"));
+
+  // If Botge then fails to start, or the put-back itself fails, the error says so.
+  let runner = MockRunner::default();
+  for stdout in ["", compose_config, "", "", "", ""] {
+    runner.push_ok(stdout);
+  }
+  runner.push_err_code(1, "install failed");
+  runner.push_ok(""); // put back
+  runner.push_err_code(1, "unhealthy");
+  let error = run_restore(&runner, &cfg, &bdir, true)
+    .await
+    .err()
+    .map(|error| error.to_string());
+  assert!(error.is_some_and(|text| text.contains("put back, but Botge did not start")));
+  let runner = MockRunner::default();
+  for stdout in ["", compose_config, "", "", "", ""] {
+    runner.push_ok(stdout);
+  }
+  runner.push_err_code(1, "install failed");
+  runner.push_err_code(1, "docker gone");
+  let error = run_restore(&runner, &cfg, &bdir, true)
+    .await
+    .err()
+    .map(|error| error.to_string());
+  assert!(error.is_some_and(|text| text.contains("/app/data/botge.redb.pre-restore")));
+  Ok(())
+}
+
+/// Runs `script` with `sh -e` against `data` in place of `/app/data`, and `restore` as the
+/// mounted backup. The install owner flags need root, so they are left out.
+fn run_script(script: &str, data: &Path, restore: &Path) -> Result<bool> {
+  let script = script
+    .replace("-o 1000 -g 1000 ", "")
+    .replace("/restore.redb", &restore.display().to_string())
+    .replace("/app/data", &data.display().to_string());
+  Ok(
+    std::process::Command::new("sh")
+      .args(["-ec", &script])
+      .status()?
+      .success(),
+  )
+}
+
+fn read(path: &Path) -> Option<String> {
+  fs::read_to_string(path).ok()
+}
+
+#[test]
+fn a_failed_restore_puts_the_previous_database_back_and_can_be_retried() -> Result<()> {
+  let dir = tempdir()?;
+  let data = dir.path().join("data");
+  fs::create_dir_all(&data)?;
+  let live = data.join("botge.redb");
+  let pre = data.join("botge.redb.pre-restore");
+  let bad = dir.path().join("bad.redb");
+  let good = dir.path().join("good.redb");
+  fs::write(&bad, "bad")?;
+  fs::write(&good, "good")?;
+  fs::write(&live, "original")?;
+  fs::write(&pre, "older")?;
+
+  // A rejected install is undone, and undoing twice changes nothing more.
+  assert!(run_script(INSTALL_SCRIPT, &data, &bad)?);
+  assert_eq!(read(&live).as_deref(), Some("bad"));
+  assert!(run_script(PUT_BACK_SCRIPT, &data, &bad)?);
+  assert!(run_script(PUT_BACK_SCRIPT, &data, &bad)?);
+  assert_eq!(read(&live).as_deref(), Some("original"));
+
+  // The retry keeps the original, not the rejected copy, as the previous database.
+  assert!(run_script(INSTALL_SCRIPT, &data, &good)?);
+  assert_eq!(read(&live).as_deref(), Some("good"));
+  assert_eq!(read(&pre).as_deref(), Some("original"));
+  // A failed check keeps the install marker for the put-back; a passing one removes it.
+  let marker = data.join(".botge.redb.restore-moved");
+  let check = |result: &str| VERIFY_SCRIPT.replace("/app/botge --verify-database", result);
+  assert!(!run_script(&check("false"), &data, &good)?);
+  assert!(marker.exists());
+  assert!(run_script(&check("true"), &data, &good)?);
+  assert!(!marker.exists());
+
+  // Without a database before the restore, undoing removes the rejected copy.
+  fs::remove_file(&live)?;
+  fs::remove_file(&pre)?;
+  assert!(run_script(INSTALL_SCRIPT, &data, &bad)?);
+  assert!(run_script(PUT_BACK_SCRIPT, &data, &bad)?);
+  assert_eq!(read(&live), None);
+
+  // An install that fails before moving anything leaves the live database alone.
+  fs::write(&live, "original")?;
+  fs::write(&pre, "older")?;
+  assert!(!run_script(
+    INSTALL_SCRIPT,
+    &data,
+    &dir.path().join("missing.redb")
+  )?);
+  assert!(run_script(PUT_BACK_SCRIPT, &data, &bad)?);
+  assert_eq!(read(&live).as_deref(), Some("original"));
+  assert_eq!(read(&pre).as_deref(), Some("older"));
   Ok(())
 }

@@ -371,8 +371,18 @@ test('loads the image during the ready beat, then shows the hint and shared gues
   expect(image.hidden).toBe(false);
   expect(element('#game-hint').hidden).toBe(false);
   expect(element('#game-hint').textContent).toBe('W___');
-  // The input accepts no more characters than the name has.
-  expect(control('#game-guess', HTMLInputElement).maxLength).toBe(4);
+  // The input keeps no more characters than the name has, counted in Unicode scalars.
+  const field = control('#game-guess', HTMLInputElement);
+  field.value = 'Wav😀s';
+  field.dispatchEvent(new Event('input'));
+  expect(field.value).toBe('Wav😀');
+  field.value = 'Wav';
+  field.dispatchEvent(new Event('input'));
+  expect(field.value).toBe('Wav');
+  field.value = 'Wavesss';
+  game.emit(state({ ...round, phase: 'round', remainingMs: 8000, hint: 'W___', guesses }));
+  expect(field.value).toBe('Wave');
+  field.value = '';
   const shared = (): readonly (string | null)[] =>
     [...element('#game-guesses').children].map(
       (row: Readonly<Pick<Element, 'textContent'>>) => row.textContent

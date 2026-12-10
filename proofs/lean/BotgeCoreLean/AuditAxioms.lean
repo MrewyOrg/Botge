@@ -45,6 +45,7 @@ def milestoneTheorems : List Name := [
   `BotgeCoreLean.CatalogRestore.drifted_edit_keeps_store,
   `BotgeCoreLean.CatalogRestore.tracked_not_drifted,
   `BotgeCoreLean.CatalogRestore.restored_is_tracked,
+  `BotgeCoreLean.CatalogRestore.drifted_restore_not_disabled,
   `BotgeCoreLean.CatalogRestore.nodupIds_edits,
   `BotgeCoreLean.CatalogRestore.nodupIds_restore,
   `BotgeCoreLean.CatalogRestore.preview_additions_unchanged_iff,

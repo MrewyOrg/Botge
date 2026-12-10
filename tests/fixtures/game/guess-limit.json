@@ -1,0 +1,69 @@
+{
+  "description": "Guess field limits (RULE-048). Every client cuts a round's guess to the hint's length in Unicode scalars; the server builds the hint from the answer, one slot per scalar, at the start of a round.",
+  "cases": [
+    {
+      "about": "Cuts to the hint while a round is open",
+      "phase": "round",
+      "answer": "pepeLaugh",
+      "hint": "_________",
+      "text": "pepeLaughing",
+      "expected": "pepeLaugh"
+    },
+    {
+      "about": "Keeps a guess that fits",
+      "phase": "round",
+      "answer": "catJAM",
+      "hint": "______",
+      "text": "cat",
+      "expected": "cat"
+    },
+    {
+      "about": "Keeps whitespace slots",
+      "phase": "round",
+      "answer": "Pog Champ",
+      "hint": "___ _____",
+      "text": "Pog Champion",
+      "expected": "Pog Champ"
+    },
+    {
+      "about": "Counts precomposed accents once",
+      "phase": "round",
+      "answer": "été",
+      "hint": "___",
+      "text": "étés",
+      "expected": "été"
+    },
+    {
+      "about": "Counts a combining accent as its own scalar",
+      "phase": "round",
+      "answer": "é",
+      "hint": "__",
+      "text": "éx",
+      "expected": "é"
+    },
+    {
+      "about": "Counts an emoji outside the BMP once",
+      "phase": "round",
+      "answer": "😀😀",
+      "hint": "__",
+      "text": "😀😀😀",
+      "expected": "😀😀"
+    },
+    {
+      "about": "Counts each scalar of a joined emoji",
+      "phase": "round",
+      "answer": "👨‍👩",
+      "hint": "___",
+      "text": "👨‍👩‍👧",
+      "expected": "👨‍👩"
+    },
+    {
+      "about": "Leaves the guess alone between rounds",
+      "phase": "reveal",
+      "answer": "c",
+      "hint": "_",
+      "text": "catJAM",
+      "expected": "catJAM"
+    }
+  ]
+}

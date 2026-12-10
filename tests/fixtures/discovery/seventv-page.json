@@ -1,0 +1,120 @@
+{
+  "data": {
+    "emotes": {
+      "search": {
+        "pageCount": 7,
+        "items": [
+          {
+            "id": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+            "defaultName": "catJAM",
+            "flags": {
+              "animated": true,
+              "nsfw": false,
+              "private": false,
+              "publicListed": true,
+              "defaultZeroWidth": false
+            },
+            "images": [
+              { "url": "https://cdn.7tv.app/emote/01JABCDEFGHJKMNPQRSTVWXYZ0/1x.webp" },
+              { "url": "https://cdn.7tv.app/emote/01JABCDEFGHJKMNPQRSTVWXYZ0/2x.webp" },
+              { "url": "https://cdn.7tv.app/emote/01JABCDEFGHJKMNPQRSTVWXYZ0/4x.webp" }
+            ],
+            "tags": [" dance ", "dance", "", "cat"]
+          },
+          {
+            "id": "60ae958e229664e8667aea38",
+            "defaultName": "RainTime",
+            "flags": {
+              "animated": false,
+              "nsfw": false,
+              "private": false,
+              "publicListed": true,
+              "defaultZeroWidth": true
+            },
+            "images": [{ "url": "https://cdn.7tv.app/emote/60ae958e229664e8667aea38/1x.png" }]
+          },
+          {
+            "id": "01JB00000000000000000000EM",
+            "defaultName": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "flags": { "animated": false, "nsfw": false, "private": false, "publicListed": true },
+            "images": [
+              { "url": "https://cdn.7tv.app/emote/01JB00000000000000000000EM/2x.avif" },
+              { "url": "https://cdn.7tv.app/emote/01JB00000000000000000000EM/3x.gif" }
+            ],
+            "tags": [1, "Pog", null]
+          },
+          {
+            "id": "01JC0000000000000000000001",
+            "defaultName": "nsfw",
+            "flags": { "animated": false, "nsfw": true, "private": false, "publicListed": true },
+            "images": [{ "url": "https://cdn.7tv.app/emote/01JC0000000000000000000001/2x.webp" }]
+          },
+          {
+            "id": "01JC0000000000000000000002",
+            "defaultName": "private",
+            "flags": { "animated": false, "nsfw": false, "private": true, "publicListed": true },
+            "images": [{ "url": "https://cdn.7tv.app/emote/01JC0000000000000000000002/2x.webp" }]
+          },
+          {
+            "id": "01JC0000000000000000000003",
+            "defaultName": "unlisted",
+            "flags": { "animated": false, "nsfw": false, "private": false, "publicListed": false },
+            "images": [{ "url": "https://cdn.7tv.app/emote/01JC0000000000000000000003/2x.webp" }]
+          },
+          {
+            "id": "../../etc/passwd",
+            "defaultName": "unsafeId",
+            "flags": { "animated": false, "nsfw": false, "private": false, "publicListed": true },
+            "images": [{ "url": "https://cdn.7tv.app/emote/x/2x.webp" }]
+          },
+          {
+            "id": "01JC0000000000000000000004",
+            "defaultName": "bell\u0007",
+            "flags": { "animated": false, "nsfw": false, "private": false, "publicListed": true },
+            "images": [{ "url": "https://cdn.7tv.app/emote/01JC0000000000000000000004/2x.webp" }]
+          },
+          {
+            "id": "01JC0000000000000000000005",
+            "defaultName": "   ",
+            "flags": { "animated": false, "nsfw": false, "private": false, "publicListed": true },
+            "images": [{ "url": "https://cdn.7tv.app/emote/01JC0000000000000000000005/2x.webp" }]
+          },
+          {
+            "id": "01JC0000000000000000000006",
+            "defaultName": "offCdn",
+            "flags": { "animated": false, "nsfw": false, "private": false, "publicListed": true },
+            "images": [{ "url": "https://evil.example/emote/01JC0000000000000000000006/2x.webp" }]
+          },
+          {
+            "id": "01JC0000000000000000000007",
+            "defaultName": "noMotion",
+            "flags": { "nsfw": false, "private": false, "publicListed": true },
+            "images": [{ "url": "https://cdn.7tv.app/emote/01JC0000000000000000000007/2x.webp" }]
+          },
+          {
+            "id": "01JC0000000000000000000008",
+            "defaultName": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "flags": { "animated": false, "nsfw": false, "private": false, "publicListed": true },
+            "images": [{ "url": "https://cdn.7tv.app/emote/01JC0000000000000000000008/2x.webp" }]
+          },
+          {
+            "id": "01JC0000000000000000000009",
+            "defaultName": "stringFlag",
+            "flags": { "animated": "true", "nsfw": false, "private": false, "publicListed": true },
+            "images": [{ "url": "https://cdn.7tv.app/emote/01JC0000000000000000000009/2x.webp" }]
+          },
+          "not an object",
+          {
+            "id": "01JB00000000000000000000NO",
+            "defaultName": "noOverlayFlag",
+            "flags": { "animated": false, "nsfw": false, "private": false, "publicListed": true },
+            "images": [
+              { "url": "https://cdn.7tv.app/emote/01JB00000000000000000000NO/4x.png" },
+              { "url": "https://cdn.7tv.app/emote/01JB00000000000000000000NO/1x.webp" }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

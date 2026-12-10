@@ -36,6 +36,24 @@ struct EmoteImageLoaderTests {
   }
 
   @Test
+  func `round images decode every frame without downloading`() async {
+    let transport = StubTransport([])
+    let loader = EmoteImageLoader(transport: transport)
+    let image = await loader.roundImage(from: ImageFixtures.gif(frames: 3, delay: 0.1))
+    guard case .animated = image else {
+      Issue.record("Expected every frame")
+      return
+    }
+
+    #expect(transport.requests.isEmpty)
+    let broken = await loader.roundImage(from: Data("nope".utf8))
+    guard case .placeholder = broken else {
+      Issue.record("Expected a placeholder")
+      return
+    }
+  }
+
+  @Test
   func `concurrent requests share one download and are readable synchronously`() async {
     let png = StubTransport.Reply.response(status: 200, body: ImageFixtures.png())
     let transport = StubTransport([png])
