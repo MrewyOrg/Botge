@@ -37,9 +37,9 @@ Never publish port `3081` publicly.
 
 Use `ACTIVITY_BIND_HOST=0.0.0.0` inside Docker when using `compose.activity.yaml`.
 `BOTGE_APP_API=true` only takes effect when the Activity API is enabled (`APP_ID`,
-`DISCORD_ACTIVITY_CLIENT_SECRET`, and `DISCORD_ACTIVITY_PUBLIC_KEY` are all set).
-Native apps must sign in through the same Discord application (`APP_ID`): `/app/v1` accepts
-only tokens Discord issued to that application with the `identify` scope.
+`DISCORD_ACTIVITY_CLIENT_SECRET`, and `DISCORD_ACTIVITY_PUBLIC_KEY` are all set). Native apps must
+sign in through the same Discord application (`APP_ID`): `/app/v1` accepts only tokens Discord
+issued to that application with the `identify` scope.
 
 ### Quantum & Chemistry sidecars
 
