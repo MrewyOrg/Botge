@@ -1,5 +1,6 @@
 """Shared Lean hygiene scanner, Lake runner, and stage selection helpers."""
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -116,13 +117,48 @@ def scan_lean(
     return errors
 
 
-def run_proof_cmd(command: Sequence[str], cwd: Path) -> None:
+def run_proof_cmd(
+    command: Sequence[str],
+    cwd: Path,
+    *,
+    input_text: str | None = None,
+) -> None:
     """Run one proof check command, stopping on the first failure."""
     print(f'$ {" ".join(command)}', flush=True)
-    result = subprocess.run(list(command), cwd=cwd, check=False)  # noqa: S603 - Fixed proof commands.
+    result = subprocess.run(  # noqa: S603 - Fixed proof commands.
+        list(command),
+        cwd=cwd,
+        check=False,
+        input=input_text,
+        text=input_text is not None,
+    )
     if result.returncode != 0:
         msg = f'`{" ".join(command)}` failed with status {result.returncode}'
         raise SystemExit(msg)
+
+
+def checker_jobs() -> int:
+    """How many Lean modules to recheck at once: one process per available core."""
+    affinity = getattr(os, 'sched_getaffinity', None)
+    if affinity is not None:
+        return max(1, len(affinity(0)))
+    return max(1, os.cpu_count() or 1)
+
+
+def run_leancheckers(lake: str, modules: Sequence[str], cwd: Path) -> None:
+    """Recheck modules in parallel. One `leanchecker` process per module.
+
+    Lean 4.36.0 segfaults when several module prefixes share a process, and
+    also on the root import module, so the module list stays one name per
+    invocation.
+    """
+    if not modules:
+        return
+    run_proof_cmd(
+        ('xargs', '-r', '-P', str(checker_jobs()), '-n', '1', lake, 'env', 'leanchecker'),
+        cwd,
+        input_text=''.join(f'{module}\n' for module in modules),
+    )
 
 
 def run_lean_suite(
@@ -140,10 +176,7 @@ def run_lean_suite(
     lake = require_tool('lake', hint=lake_hint)
     run_proof_cmd((lake, 'build'), lean_root)
     run_proof_cmd((lake, 'lint'), lean_root)
-    # One module per process. Lean 4.36.0's `leanchecker` segfaults when several
-    # module prefixes are passed together, and also on the root import module.
-    for module in checker_modules:
-        run_proof_cmd((lake, 'env', 'leanchecker', module), lean_root)
+    run_leancheckers(lake, checker_modules, lean_root)
     run_proof_cmd((lake, 'exe', 'audit_axioms'), lean_root)
 
 

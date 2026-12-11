@@ -265,12 +265,26 @@ def test_check_lean_scans_before_building() -> None:
     assert [call.args for call in run_mock.call_args_list] == [
         (('lake', 'build'), lean_root),
         (('lake', 'lint'), lean_root),
-        *[
-            (('lake', 'env', 'leanchecker', module), lean_root)
-            for module in quantum.LEANCHECKER_MODULES
-        ],
+        (
+            (
+                'xargs',
+                '-r',
+                '-P',
+                str(common.checker_jobs()),
+                '-n',
+                '1',
+                'lake',
+                'env',
+                'leanchecker',
+            ),
+            lean_root,
+        ),
         (('lake', 'exe', 'audit_axioms'), lean_root),
     ]
+    checker = run_mock.call_args_list[-2]
+    assert checker.kwargs['input_text'] == ''.join(
+        f'{module}\n' for module in quantum.LEANCHECKER_MODULES
+    )
 
 
 def test_script_and_cargo_stages_run_fixed_commands() -> None:

@@ -24,10 +24,19 @@
 - `(5, 4, 3)` kernel entropy rounds to `1.4870`, so the information rounds to
   `2.5130` and the ratio to `0.6282` (`kernelEntropy43`,
   `profile_five_four_three`).
+- `(10, 6, 3)` low half: residues `0` through `31` at shift `3/10`.
+  Fejér bounds for residues `4` through `31` are `fejer_64_3_4` through
+  `fejer_64_3_31` in `Kernel63Lo.lean` (residues `0` through `3` were already
+  proved). Their entropy lies in `(1.09493558, 1.09493562)`
+  (`kernelEntropy63Low`, `entropy_ten_six_three_low`).
+- `audit_axioms` caches each constant's axiom set once. `botge-dev proofs`
+  rechecks one module per process, in parallel.
 
 ## Left
 
-- Entropy rows still open: `(9, 7, 3)`, `(10, 6, 3)`, `(9, 7, 6)`, the
+- Entropy rows still open: `(9, 7, 3)`, the high half of `(10, 6, 3)`
+  (residues `32` through `63`; residues `61` through `63` already have Fejér
+  bounds), `(9, 7, 6)`, the
   width-one level-one entropy as a minimum over widths, and the maximum kernel
   entropy at `(7, 6)`. `(1, 1, 3)` still needs `p_A = 1`. `(5, 4, 3)` still
   needs `p_A` and `min P`.
@@ -41,6 +50,7 @@
 
 ## Next
 
-The remaining profile entropies at narrow widths `6` and `7`. The Fejér cells
-are already proved; each row is an entropy sum. Partner counts and the `3/16`
-comparison follow.
+The high half of `(10, 6, 3)`: Fejér bounds for residues `32` through `60`,
+then the entropy of residues `32` through `63`, added to
+`kernelEntropy63Low` to recover `H`, `I`, and `I/n`. Same size as this half.
+Partner counts and the `3/16` comparison follow the remaining entropy rows.
