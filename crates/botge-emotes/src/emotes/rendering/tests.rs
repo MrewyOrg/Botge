@@ -529,3 +529,60 @@ async fn composes_still_images_with_animations_that_switch_pixel_formats() -> Re
   }
   Ok(())
 }
+
+#[tokio::test]
+async fn compose_sequence_deduplicates_downloads_and_normalizes_progress_webp() -> Result<()> {
+  use std::sync::atomic::{AtomicUsize, Ordering};
+
+  let fetches = std::sync::Arc::new(AtomicUsize::new(0));
+  let counter_a = std::sync::Arc::clone(&fetches);
+  let counter_b = std::sync::Arc::clone(&fetches);
+  let pixel = crate::tests::png_pixel()?;
+  let mixed = STANDARD.decode(MIXED_FORMAT)?;
+
+  let server = crate::tests::TestServer::start(
+    Router::new()
+      .route(
+        "/7tv/emote/seq-a/2x.png",
+        get(move || {
+          counter_a.fetch_add(1, Ordering::Relaxed);
+          let bytes = pixel.clone();
+          async move { bytes }
+        }),
+      )
+      .route(
+        "/7tv/emote/seq-b/2x.webp",
+        get(move || {
+          counter_b.fetch_add(1, Ordering::Relaxed);
+          let bytes = mixed.clone();
+          async move { bytes }
+        }),
+      ),
+  )
+  .await?;
+
+  let mut emote_a = botge_test_support::example("SeqA", "seq-a");
+  emote_a.image = "https://cdn.7tv.app/emote/seq-a/2x.png".into();
+  let mut emote_b = botge_test_support::example("SeqB", "seq-b");
+  emote_b.image = "https://cdn.7tv.app/emote/seq-b/2x.webp".into();
+  let layer_a = Layer::emote(&emote_a).context("layer_a")?;
+  let layer_b = Layer::emote(&emote_b).context("layer_b")?;
+
+  let client = Client::new();
+  let image = compose_sequence(
+    &client,
+    &[layer_a.clone(), layer_b.clone(), layer_a, layer_b],
+    Some(&server.origin),
+    RenderOptions {
+      size_pixels: Some(48),
+      stretch: false,
+      border: Some(0x30_363d),
+    },
+  )
+  .await?;
+
+  assert_eq!(image.filename, "path-emote.webp");
+  assert_eq!(fetches.load(Ordering::Relaxed), 2);
+  assert_eq!(delays(&image), [220, 220, 220, 220]);
+  Ok(())
+}

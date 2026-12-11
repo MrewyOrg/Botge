@@ -13,6 +13,7 @@ mod probe;
 mod webp;
 
 use std::{
+  collections::HashMap,
   fmt::Write as _,
   path::{Path, PathBuf},
   process::Stdio,
@@ -283,6 +284,213 @@ pub async fn compose(
     }
   }
   render(temp.path(), &assets, options).await
+}
+
+/// Downloads deduplicated inputs and renders an animated looping WebP worldline sequence.
+///
+/// Each trajectory step takes the first frame of its emote (`trim=end_frame=1`), fits it into a
+/// uniform square cell with transparent padding, appends a 4 px bottom slice-progress bar, and
+/// normalizes per-frame WebP delays (`220 ms` per step). Repeated catalog emotes are fetched once.
+///
+/// # Errors
+///
+/// Fails when fewer than 2 or more than 32 layers are passed, a download or pixel budget check
+/// fails, `FFmpeg` cannot encode within its 25-second deadline, or output exceeds the budget.
+#[expect(
+  clippy::too_many_lines,
+  reason = "Keep deduplicated staging, filter graph construction, and animated WebP encoding together"
+)]
+pub async fn compose_sequence(
+  http: &Client,
+  layers: &[Layer],
+  cache: Option<&Url>,
+  options: RenderOptions,
+) -> Result<Image> {
+  anyhow::ensure!(
+    (2..=MAX_INPUTS).contains(&layers.len()),
+    "use 2–32 path frames"
+  );
+  let mut unique_indices: HashMap<String, usize> = HashMap::with_capacity(layers.len());
+  let mut unique_layers: Vec<&Layer> = Vec::with_capacity(layers.len());
+  let mut step_to_unique: Vec<usize> = Vec::with_capacity(layers.len());
+  for layer in layers {
+    let key = String::from(cache_url(layer.url(), cache));
+    if let Some(&idx) = unique_indices.get(&key) {
+      step_to_unique.push(idx);
+    } else {
+      let idx = unique_layers.len();
+      unique_indices.insert(key, idx);
+      unique_layers.push(layer);
+      step_to_unique.push(idx);
+    }
+  }
+
+  let temp = tempfile::tempdir()?;
+  let mut total_bytes = 0usize;
+  let mut unique_assets: Vec<Asset> = Vec::with_capacity(unique_layers.len());
+  for batch in unique_layers.chunks(4) {
+    let downloads = batch.iter().map(|layer| fetch(http, layer, cache));
+    for download in join_all(downloads).await {
+      let (bytes, ext) = download?;
+      total_bytes += bytes.len();
+      anyhow::ensure!(
+        total_bytes <= 20 * 1024 * 1024,
+        "composition inputs exceed 20 MiB"
+      );
+      let file = temp.path().join(format!("u{}.{ext}", unique_assets.len()));
+      fs::write(&file, bytes).await?;
+      let (info, _duration_ms) = inspect(&file).await?;
+      unique_assets.push(Asset {
+        info,
+        duration_ms: None,
+        path: file,
+        overlay: false,
+        webp_animation: None,
+      });
+    }
+  }
+
+  let mut frame_pixels = 0u64;
+  for asset in &unique_assets {
+    let pixels = u64::from(asset.info.width) * u64::from(asset.info.height);
+    frame_pixels = frame_pixels.saturating_add(pixels.saturating_mul(asset.info.frames as u64));
+  }
+  let mut step_pixels = 0u64;
+  for &idx in &step_to_unique {
+    let asset = unique_assets
+      .get(idx)
+      .context("missing staged frame for sequence step")?;
+    step_pixels =
+      step_pixels.saturating_add(u64::from(asset.info.width) * u64::from(asset.info.height));
+  }
+  anyhow::ensure!(
+    step_pixels <= MAX_SOURCE_PIXELS && frame_pixels <= MAX_FRAME_PIXELS,
+    "path sequence exceeds the decoded pixel budget"
+  );
+
+  let steps = step_to_unique.len();
+  let step_ms = 220u64;
+  let total_ms = (steps as u64) * step_ms;
+  let output = temp.path().join("path-emote.webp");
+  let bytes = tokio::time::timeout(Duration::from_secs(25), async {
+    let mut command = Command::new("ffmpeg");
+    command
+      .kill_on_drop(true)
+      .stdin(Stdio::null())
+      .stdout(Stdio::null())
+      .stderr(Stdio::piped());
+    command.args([
+      "-nostdin",
+      "-y",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-filter_complex_threads",
+      "1",
+    ]);
+    for &idx in &step_to_unique {
+      let asset = unique_assets
+        .get(idx)
+        .context("missing staged frame for sequence step")?;
+      command.args([
+        "-reinit_filter",
+        "0",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-format_whitelist",
+        IMAGE_FORMATS,
+        "-threads",
+        "1",
+        "-max_pixels",
+        "4194304",
+      ]);
+      command.arg("-i").arg(&asset.path);
+    }
+
+    let frame_size = u32::from(options.size_pixels.unwrap_or(112).clamp(32, 160));
+    let bar_h = 4u32;
+    let total_h = frame_size + bar_h;
+    let mut filters = String::new();
+    for step in 0..steps {
+      if step > 0 {
+        filters.push(';');
+      }
+      let fill_w = (((u64::from(frame_size) * (step as u64 + 1)) + (steps as u64 / 2))
+        / steps as u64)
+        .clamp(1, u64::from(frame_size));
+      write!(
+        filters,
+        "[{step}:v]trim=end_frame=1,setpts=PTS-STARTPTS,format=rgba,\
+        scale={frame_size}:{frame_size}:force_original_aspect_ratio=decrease,\
+        pad={frame_size}:{frame_size}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,\
+        pad={frame_size}:{total_h}:0:0:color=0x161b22ff,\
+        drawbox=x=0:y={frame_size}:w={fill_w}:h={bar_h}:color=0x58a6ffff:t=fill,setsar=1[s{step}]"
+      )?;
+    }
+    filters.push(';');
+    for step in 0..steps {
+      write!(filters, "[s{step}]")?;
+    }
+    write!(filters, "concat=n={steps}:v=1:a=0[seq_raw]")?;
+    if let Some(color) = options.border {
+      write!(
+        filters,
+        ";[seq_raw]format=rgba,pad=iw+8:ih+8:4:4:color=0x{color:06x}[decorated]"
+      )?;
+    } else {
+      filters.push_str(";[seq_raw]null[decorated]");
+    }
+    write!(filters, ";[decorated]settb=1/1000,setpts=N*{step_ms}[out]")?;
+
+    command
+      .arg("-filter_complex")
+      .arg(filters)
+      .args(["-map", "[out]", "-an", "-threads", "1", "-fs"])
+      .arg(MAX_ATTACHMENT.to_string())
+      .args([
+        "-c:v",
+        "libwebp_anim",
+        "-pix_fmt",
+        "bgra",
+        "-lossless",
+        "1",
+        "-compression_level",
+        "2",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "1:1000",
+        "-loop",
+        "0",
+        "-t",
+      ])
+      .arg(format!("{total_ms}ms"))
+      .arg(&output);
+
+    let status = command.output().await?;
+    anyhow::ensure!(
+      status.status.success(),
+      "FFmpeg could not render the worldline animation: {}",
+      String::from_utf8_lossy(&status.stderr)
+    );
+    anyhow::ensure!(
+      fs::metadata(&output).await?.len() <= MAX_ATTACHMENT as u64,
+      "worldline animation is too large"
+    );
+    let mut encoded = fs::read(&output).await?;
+    anyhow::ensure!(
+      normalize_webp_timing(&mut encoded, total_ms),
+      "could not normalize worldline animation timing"
+    );
+    Ok::<_, anyhow::Error>(encoded)
+  })
+  .await
+  .context("FFmpeg exceeded its 25-second rendering budget")??;
+
+  Ok(Image {
+    bytes,
+    filename: "path-emote.webp",
+  })
 }
 
 /// First video stream dimensions and its number of image packets.

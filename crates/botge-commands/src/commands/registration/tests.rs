@@ -115,6 +115,27 @@ fn adds_chemistry_options_only_when_configured() -> Result<()> {
   Ok(())
 }
 
+#[test]
+fn adds_analysis_options_only_when_configured() -> Result<()> {
+  let commands =
+    serde_json::to_value(definitions(&[NAMES[0], NAMES[1], NAMES[2], analysis::NAME]))?;
+  assert_eq!(commands.as_array().map(Vec::len), Some(4));
+  let path = commands.pointer("/3").cloned().unwrap_or_default();
+  assert_eq!(path.get("name"), Some(&json!(analysis::NAME)));
+  assert_eq!(path.pointer("/options/0/name"), Some(&json!("start")));
+  assert_eq!(path.pointer("/options/0/autocomplete"), Some(&json!(true)));
+  assert_eq!(path.pointer("/options/1/name"), Some(&json!("end")));
+  assert_eq!(path.pointer("/options/2/name"), Some(&json!("slices")));
+  assert_eq!(path.pointer("/options/2/min_value"), Some(&json!(2)));
+  assert_eq!(path.pointer("/options/2/max_value"), Some(&json!(14)));
+  assert_eq!(path.pointer("/options/3/name"), Some(&json!("horizon")));
+  assert_eq!(path.pointer("/options/4/name"), Some(&json!("omega")));
+  assert_eq!(path.pointer("/options/5/name"), Some(&json!("animate")));
+  assert_eq!(path.pointer("/options/6/name"), Some(&json!("diagram")));
+  assert_eq!(path.pointer("/options/7/name"), Some(&json!("size")));
+  Ok(())
+}
+
 #[tokio::test]
 async fn registers_emote_commands_and_removes_retired_commands_while_preserving_launch()
 -> Result<()> {

@@ -301,6 +301,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "botge-activity",
+ "botge-analysis",
  "botge-app",
  "botge-chemistry",
  "botge-commands",
@@ -359,6 +360,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "botge-analysis"
+version = "7.4.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "base64 0.23.1",
+ "botge-domain",
+ "botge-test-support",
+ "mimalloc",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "botge-app"
 version = "7.4.0"
 dependencies = [
@@ -403,6 +421,7 @@ version = "7.4.0"
 dependencies = [
  "anyhow",
  "axum",
+ "botge-analysis",
  "botge-app",
  "botge-chemistry",
  "botge-domain",
