@@ -95,17 +95,22 @@
   `8.017 × 10⁻⁵` (`acceptance_five_four_three`, `point_five_four_three`).
   The rectangles are `rectangle_2_2` and `rectangle_5_4`. Usage after this
   checkpoint: 80.3 percent.
+- `(9, 7, 3)` acceptance rounds to `0.4972` and its least point mass to
+  `7.803 × 10⁻⁸`, strictly below the other 127 residues
+  (`rectangle_9_7`, `acceptance_nine_seven_three`,
+  `point_nine_seven_three`). The copy counts are `coeffClosed`. The Fejér
+  bounds are `lo97` and `hi97`. Usage after this checkpoint: 82.0 percent.
 - `audit_axioms` caches each constant's axiom set once. `botge-dev proofs`
   rechecks one module per process, in parallel.
 
 ## Left
 
 Ordered by how many printed claims one checkpoint can close. The stop line
-is 90 percent, and this note is at 80.3 percent.
+is 90 percent, and this note is at 82.0 percent.
 
 1. One module each, heavier. `p_A` and `min P` on the finished `N = 128`
-   profiles `(9, 7, 3)`, `(10, 6, 3)`, and `(9, 7, 6)`. Each is a sum of
-   existing Fejér weights over the retained rectangle. `(10, 2, 6)` is
+   profiles `(10, 6, 3)`, then `(9, 7, 6)`. Each is a sum of existing Fejér
+   weights over the retained rectangle. `(10, 2, 6)` and `(9, 7, 3)` are
    already done.
 2. Four slices, same size as `(9, 7, 6)`. Shift `3/16` at `N = 128`:
    `H ≈ 0.847121` and about `1.79891` partners. The value matches width 7.
@@ -132,6 +137,6 @@ is 90 percent, and this note is at 80.3 percent.
 
 ## Next
 
-`p_A` and `min P` at `(9, 7, 3)`. The weights exist; the proof is the
-retained-rectangle sum, the same shape as `rectangle_5_4` at `N = 128`.
-The shift-`3/16` row remains four slices after those three profiles.
+`p_A` and `min P` at `(10, 6, 3)`. The weights exist; the proof is the
+retained-rectangle sum, the same shape as `rectangle_9_7` at `N = 64`.
+The shift-`3/16` row remains four slices after `(9, 7, 6)`.
