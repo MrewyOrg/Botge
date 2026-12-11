@@ -137,6 +137,4 @@ is 90 percent, and this note is at 82.0 percent.
 
 ## Next
 
-`p_A` and `min P` at `(10, 6, 3)`. The weights exist; the proof is the
-retained-rectangle sum, the same shape as `rectangle_9_7` at `N = 64`.
-The shift-`3/16` row remains four slices after `(9, 7, 6)`.
+Stopped at f402cee; weekly usage 90.6 percent used at 05:32 Budapest on 2026-12-11; resume from item 1 of the list above.
