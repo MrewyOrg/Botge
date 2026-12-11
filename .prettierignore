@@ -10,6 +10,8 @@
 # uv generates dependency metadata and hashes.
 /uv.lock
 # Lake writes its manifest; build output and packages are generated.
+/analysis/proofs/lean/.lake/
+/analysis/proofs/lean/lake-manifest.json
 /quantum/proofs/lean/.lake/
 /quantum/proofs/lean/lake-manifest.json
 /chemistry/proofs/lean/.lake/

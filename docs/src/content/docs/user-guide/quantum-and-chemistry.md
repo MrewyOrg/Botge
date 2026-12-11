@@ -5,7 +5,8 @@ sidebar:
   order: 7
 ---
 
-When the host enables the optional science sidecars, Botge registers two additional slash commands.
+When the host enables the optional science sidecars, Botge registers three additional slash
+commands.
 
 ## `/quantum-emote`
 
@@ -28,5 +29,21 @@ Reacts two catalog emotes under organic chemistry rules using the CPU-only RDKit
 | `size`       | Integer | `2`     | Provider image scale (`1`–`4`)                  |
 | `diagram`    | Boolean | `true`  | Attach a dark-mode 2D skeletal reaction diagram |
 
-For the underlying circuit equations, register budgets, 32-substrate atlas, and Lean 4 / SymPy
-formal proofs, see the [Science](/Botge/science/) section.
+## `/path-emote`
+
+Samples a harmonic Euclidean path-integral worldline between two non-overlay catalog emotes using
+the CPU-only analysis sidecar.
+
+| Option    | Type    | Default | Description                                                      |
+| --------- | ------- | ------- | ---------------------------------------------------------------- |
+| `start`   | String  | —       | Starting boundary emote (required, autocomplete)                 |
+| `end`     | String  | —       | Ending boundary emote (required, autocomplete)                   |
+| `slices`  | Integer | `7`     | Interior Euclidean time slices (`2`–`14`)                        |
+| `horizon` | Integer | `2`     | Euclidean time horizon `T` (`1`–`4`)                             |
+| `omega`   | String  | `1`     | Harmonic oscillator frequency (`0.5`, `1`, `2`, autocomplete)    |
+| `animate` | Boolean | `false` | Render a looping WebP sequence with progress bar (`true`)        |
+| `diagram` | Boolean | `false` | Attach a dark-mode worldline & continuum convergence PNG diagram |
+| `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                                   |
+
+For the underlying circuit equations, register budgets, 32-substrate atlas, harmonic path integral
+derivation, and Lean 4 / SymPy formal proofs, see the [Science](/Botge/science/) section.

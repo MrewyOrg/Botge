@@ -79,9 +79,9 @@
 \maketitle
 
 \begin{abstract}
-We specify and formally verify the mathematical foundation for Botge's \texttt{/path-emote}
-Euclidean path-integral sampler. Given two endpoint emotes \( x_a, x_b \in [-2, 2] \) on a
-bounded guild catalog grid, Euclidean time horizon \( T \in \{1, 2, 3, 4\} \), harmonic frequency
+We specify and formally verify the mathematical foundation for Botge's discrete Euclidean
+harmonic path-integral sampler. Given two boundary points \( x_a, x_b \in [-2, 2] \) on a
+bounded finite catalog grid, Euclidean time horizon \( T \in \{1, 2, 3, 4\} \), harmonic frequency
 \( \omega \in \{0.5, 1, 2\} \), and interior time-slice count \( N \in \{2,\dots,14\} \) with lattice
 spacing \( a = T/(N + 1) \), the finite-dimensional lattice path integral over \( \R^N \) with
 symmetric transfer action is an exact strictly log-concave Gaussian bridge. We prove in
@@ -120,7 +120,7 @@ default \( N = 7 \)).
 
 \section{Deterministic Catalog Embedding and Admissible Domain}\label{sec:embedding}
 
-Botge embeds every deduplicated, non-overlay guild emote into \( [-2, 2] \) purely from its
+Each deduplicated catalog item maps deterministically into \( [-2, 2] \) purely from its
 canonical UTF-8 identifier string using the fixed 64-bit FNV-1a offset basis
 \texttt{0xcbf29ce484222325} and prime \verb|0x0100000001b3|.
 

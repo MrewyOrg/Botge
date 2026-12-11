@@ -83,6 +83,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `crates/botge-quantum`: quantum emote register budget, pool planner, and Q# sidecar client.
 - `crates/botge-chemistry`: 32-substrate organic atlas, compatibility bitmasks, pool planner, and
   RDKit sidecar client.
+- `crates/botge-analysis`: `(fnv1a64(id), id)` base pool planner, discrete worldline verifier, and
+  harmonic path-integral sidecar client.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
@@ -103,10 +105,13 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `chemistry/` & `chemistry/proofs/`: CPU-only RDKit organic chemistry sidecar, Lean
   4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` verifiers ([guide](chemistry/README.md),
   [spec](chemistry/docs/botge-chemistry.tex)).
+- `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral sidecar,
+  zero-backdoor Lean 4/SymPy+Z3/mpmath proofs, and `botge-dev proofs analysis` verifiers
+  ([guide](analysis/README.md), [spec](analysis/docs/botge-analysis.tex)).
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) for CI, quality, proofs, Rust, iOS,
   Activity, ops, and agent helpers ([guide](scripts/README.md)).
 - `docker/hub/`: Docker Hub short descriptions and overviews, synced by `dockerhub-description.yml`
   ([guide](docker/hub/README.md)).
-- `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`): see
-  [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing deployment
-  tooling.
+- `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`,
+  `analysis`): see [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing
+  deployment tooling.

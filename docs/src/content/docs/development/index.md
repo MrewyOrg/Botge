@@ -34,6 +34,7 @@ flowchart TB
 
   quantum["botge-quantum (Q# client)"]
   chemistry["botge-chemistry (RDKit client)"]
+  analysis["botge-analysis (Path integral client)"]
   domain["botge-domain (records, IDs, rules)"]
   control["botge-control (standalone VM control plane)"]
 
@@ -42,6 +43,7 @@ flowchart TB
   commandAdapter -->|slash and prefix| app
   commandAdapter -->|/quantum-emote| quantum
   commandAdapter -->|/react-emote| chemistry
+  commandAdapter -->|/path-emote| analysis
   activity --> app
   voice -->|VoiceSettingsSource| app
   app --> storage
@@ -50,6 +52,7 @@ flowchart TB
   emotes --> domain
   quantum --> domain
   chemistry --> domain
+  analysis --> domain
 ```
 
 Adapters never open `redb`, `botge-emotes` never reads storage, and Discord and Activity stay
@@ -93,6 +96,7 @@ flowchart TB
   botge --> nginx["nginx 7TV media cache"]
   botge -.->|"/quantum-emote"| quantum["quantum sidecar :3090"]
   botge -.->|"/react-emote"| chemistry["chemistry sidecar :3091"]
+  botge -.->|"/path-emote"| analysis["analysis sidecar :3092"]
   nginx --> seventv
   botge -->|catalog & events| seventv
 ```

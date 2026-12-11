@@ -1,0 +1,59 @@
+---
+title: Analysis & Path Integrals
+description: 1D Euclidean harmonic path-integral sampler, Mehler kernel, and zero-backdoor proofs.
+sidebar:
+  order: 4
+---
+
+The analysis sidecar (`analysis/`, `compose.analysis.yaml`) powers `/path-emote` using an exact 1D
+Euclidean harmonic lattice path integral between two non-overlay catalog endpoints.
+
+## Mathematical model
+
+1. **Label-independent embedding**: `crates/botge-analysis` filters deduplicated non-overlay base
+   emotes and orders the first `1024` entries by `(fnv1a64(id), id)`, mapping index $i \in [0, M)$
+   onto $[-2, 2]$.
+2. **Symmetric transfer action**: On $N \in [2, 14]$ interior time slices (default $7$) over horizon
+   $T \in \{1, 2, 3, 4\}$ (default $2$) with frequency $\omega \in \{0.5, 1.0, 2.0\}$ (default
+   $1.0$) and spacing $a = T/(N + 1)$, the discrete action decomposes cleanly into the classical
+   saddle $\phi_{\mathrm{cl}} = A_N^{-1} b_N$ plus centered Gaussian fluctuations with Mehler
+   Green's covariance $G_N = A_N^{-1}$.
+3. **Cholesky Gaussian bridge**: The sidecar samples $\phi = \phi_{\mathrm{cl}} + L_N^{-\top} z$ ($z
+   \sim \mathcal{N}(0, I_N)$), projects interior field coordinates back to catalog indices, and
+   evaluates the canonical observable $F[\phi] = \phi(T/2)^2$ alongside the Mehler continuum
+   prefactor ratio $D_N / D_\infty$.
+4. **Worldline visualization**: `/path-emote` renders either a horizontal strip (`animate = false`)
+   or a looping animated WebP with a bottom slice-progress bar (`animate = true`), optionally
+   attaching a dark-mode worldline & continuum convergence diagram ($640 \times 240$ PNG, $\le
+   128\text{ KiB}$).
+
+## HTTP contract
+
+- `GET /healthz`: unauthenticated `{"status": "ok"}`.
+- Every other route requires a constant-time `Authorization: Bearer <BOTGE_ANALYSIS_SECRET>`,
+  checked before the body is read, and the sidecar refuses to start without the secret.
+  `BOTGE_SIDECAR_DOCS=1` enables `/docs` and `/openapi.json` (disabled by default).
+- `POST /v1/path-integral`: accepts `pool_size` (`2..=1024`), `start_index`, `end_index`, `slices`
+  (`2..=14`), `horizon` (`1..=4`), `omega` (`0.5 | 1.0 | 2.0`), optional `seed`, and
+  `include_diagram`; returns `trajectory`, coordinates, dispersion $\kappa$, `prefactor_ratio`,
+  classical & sample actions, discrete & continuum midpoint observables, and optional
+  `diagram_png_b64`.
+- **Zero classical fallback**: if `BOTGE_ANALYSIS_URL` is offline, rejects input, or returns an
+  invalid trajectory, `/path-emote` deletes the placeholder reply and explains the failure
+  ephemerally.
+
+## Formal proofs & checks
+
+- **Lean 4 + Mathlib (`analysis/proofs/lean/`)**: zero-backdoor formalization (zero `sorry`,
+  `axiom`, `opaque`, `native_decide`, or `set_option`) audited at `trustLevel = 0` against only
+  `propext`, `Classical.choice`, and `Quot.sound` and rechecked per module by `leanchecker`.
+- **SymPy, Z3 & 50-digit mpmath (`analysis/proofs/symbolic/`)**: symbolic saddle split, Mehler
+  prefactor/Green's inverse verification, Z3 domain bounds, and continuum convergence.
+- **Full spec**:
+  [botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex).
+
+```sh
+uv sync --locked --extra analysis
+(cd analysis/proofs/lean && lake exe cache get)
+.venv/bin/botge-dev proofs analysis
+```

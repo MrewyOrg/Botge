@@ -22,6 +22,11 @@ app.command(
     help='Run organic chemistry proof checks (`lean`, `symbolic`, `certificate`, `rust`, `tex`).',
 )
 app.command(
+    'botge_dev.proofs.analysis:analysis_command',
+    name='analysis',
+    help='Run harmonic path-integral proof checks (`lean`, `symbolic`, `rust`, `tex`).',
+)
+app.command(
     'botge_dev.proofs.common:scan_lean_command',
     name='scan-lean',
     help='Run the static Lean hygiene scan on the given files without invoking Lake.',

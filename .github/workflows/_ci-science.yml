@@ -15,6 +15,12 @@ on:
       chemistry:
         type: boolean
         default: false
+      analysis-proofs:
+        type: boolean
+        default: false
+      analysis:
+        type: boolean
+        default: false
       core-proofs:
         type: boolean
         default: false
@@ -201,6 +207,82 @@ jobs:
           .venv/bin/python -m coverage json \
             --data-file=coverage/python/.coverage -o coverage/python/chemistry.json
           .venv/bin/botge-dev ci python-coverage coverage/python/chemistry.json
+
+  analysis-proofs:
+    name: Analysis proofs
+    if: inputs.analysis-proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: analysis-proofs
+          cache-paths: |
+            target/debug
+            target/release
+          components: clippy,rustfmt
+
+      - name: Set up Python and analysis dependencies
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+          groups: proofs
+          extras: analysis
+
+      - name: Set up Lean
+        uses: $/.github/actions/lean-setup
+
+      # Mathlib's free cache replaces a multi-hour Mathlib build; nothing is stored in Actions.
+      - name: Fetch prebuilt Mathlib
+        working-directory: analysis/proofs/lean
+        run: lake exe cache get
+
+      - name: Check Lean, symbolic, Rust, and traceability proofs
+        run: .venv/bin/botge-dev proofs analysis
+
+  analysis:
+    name: Analysis sidecar
+    if: inputs.analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python and analysis dependencies
+        uses: $/.github/actions/python-setup
+        with:
+          extras: analysis
+
+      - name: Lint and type-check the sidecar
+        run: |
+          .venv/bin/python -m ruff check analysis/*.py analysis/tests/*.py
+          .venv/bin/python -m ruff format --check analysis/*.py analysis/tests/*.py
+          PYTHONPATH=analysis .venv/bin/python -m pyright analysis/*.py analysis/tests/*.py
+
+      - name: Test the analysis sidecar and enforce coverage
+        run: |
+          mkdir -p coverage/python tmp/pytest_cache
+          .venv/bin/python -m coverage run --branch --data-file=coverage/python/.coverage \
+            --source=analysis,sidecars \
+            --omit='analysis/tests/*,analysis/proofs/*,sidecars/tests/*' \
+            -m pytest -v -o cache_dir=tmp/pytest_cache analysis sidecars \
+            --ignore=analysis/proofs
+          .venv/bin/python -m coverage report \
+            --data-file=coverage/python/.coverage --show-missing
+          .venv/bin/python -m coverage json \
+            --data-file=coverage/python/.coverage -o coverage/python/analysis.json
+          .venv/bin/botge-dev ci python-coverage coverage/python/analysis.json
 
   core-proofs:
     name: Core proofs
