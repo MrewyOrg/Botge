@@ -51,7 +51,7 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - Local CodeQL runs fall back to VS Code's extension CLI (`~/Library/Application`
   `Support/Code/User/globalStorage/github.vscode-codeql/distribution*/codeql/codeql` on macOS) when
   `codeql` is not on `PATH`; see
-  [local workflow checks](.github/workflows/README.md#local-workflow-checks).
+  [local workflow checks](.github/workflows/README.md#quick-commands).
 
 ## Pull requests and issues
 

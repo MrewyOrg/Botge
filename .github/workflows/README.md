@@ -1,8 +1,10 @@
-# GitHub workflows
+# Botge GitHub workflows
 
 CI, release qualification, CodeQL, security audits, and GitHub Pages docs deployment.
 
 ## Quick commands
+
+From the repository root:
 
 ```sh
 .venv/bin/botge-dev quality workflows
