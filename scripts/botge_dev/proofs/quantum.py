@@ -15,7 +15,6 @@ from botge_dev.proofs.common import (
     run_lean_suite,
     run_proof_cmd,
     run_selected_stages,
-    scan_lean,
 )
 from botge_dev.proofs.quantum_tex import verify_quantum_tex
 
@@ -79,7 +78,7 @@ def verify_export_spec(root: Path, *, lake: str) -> None:
 def check_lean(root: Path) -> None:
     """Scan, build, lint, recheck, axiom-audit, and verify exported `spec.json`."""
     lean_root = root / 'quantum' / 'proofs' / 'lean'
-    errors = scan_lean(
+    errors = common.scan_lean(
         lean_sources(root),
         root=root,
         extra_patterns=QUANTUM_FORBIDDEN_LEAN,
