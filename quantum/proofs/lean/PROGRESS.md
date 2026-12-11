@@ -88,45 +88,50 @@
   `tail_window` is the `4.147 × 10⁻⁷¹` tail. The printed shift-`3/16`
   entropy `0.847121` is the width-7 kernel (`N = 128`), not a two-point
   kernel. Its six-decimal bin has less than `10⁻⁶` of room, so the
-  residues cannot be grouped. Usage after this checkpoint: 79.2 percent.
+  residues cannot be grouped.
+- `(2, 2, 3)` acceptance rounds to `0.6877` and its least point mass to
+  `1.082 × 10⁻²` (`acceptance_two_three`, `point_two_three`). `(5, 4, 3)`
+  acceptance rounds to `0.5076` and its least point mass to
+  `8.017 × 10⁻⁵` (`acceptance_five_four_three`, `point_five_four_three`).
+  The rectangles are `rectangle_2_2` and `rectangle_5_4`. Usage after this
+  checkpoint: 80.3 percent.
 - `audit_axioms` caches each constant's axiom set once. `botge-dev proofs`
   rechecks one module per process, in parallel.
 
 ## Left
 
 Ordered by how many printed claims one checkpoint can close. The stop line
-is 90 percent, and this note is at 79.2 percent.
+is 90 percent, and this note is at 80.3 percent.
 
-1. One short module. `p_A` and `min P` at `(5, 4, 3)` and `(2, 2, 3)`. The
-   weights already exist. Four printed numbers.
-2. One module each, heavier. `p_A` and `min P` on the finished `N = 128`
+1. One module each, heavier. `p_A` and `min P` on the finished `N = 128`
    profiles `(9, 7, 3)`, `(10, 6, 3)`, and `(9, 7, 6)`. Each is a sum of
    existing Fejér weights over the retained rectangle. `(10, 2, 6)` is
    already done.
-3. Four slices, same size as `(9, 7, 6)`. Shift `3/16` at `N = 128`:
+2. Four slices, same size as `(9, 7, 6)`. Shift `3/16` at `N = 128`:
    `H ≈ 0.847121` and about `1.79891` partners. The value matches width 7.
    The six-decimal bin has less than `10⁻⁶` of room, so residues cannot be
    grouped. The partner count is one exponential comparison after the sum.
-4. One reflected weight, then a comparison. Least point mass
+3. One reflected weight, then a comparison. Least point mass
    `≈ 5.96×10⁻⁸` at `(9, 7, 1)`, shift `1/4`.
-5. The level-one value `0.600876` is `entropy_one_one`. Calling it the
+4. The level-one value `0.600876` is `entropy_one_one`. Calling it the
    minimum over widths `2` through `7` needs those kernels. Width 7 is
    another four slices; the smaller widths are shorter.
-6. The displayed `min I/n ≈ 0.292098` at width 2, level 6 is one four-point
+5. The displayed `min I/n ≈ 0.292098` at width 2, level 6 is one four-point
    kernel. Certifying it against every wider triple is the large scan, as
    is every other extremum that the proof separates by `10⁻⁴`.
-7. `cor:sampling` and `cor:entanglement` still have only nonnegativity of
+6. `cor:sampling` and `cor:entanglement` still have only nonnegativity of
    the kernel and `S = n`. The Born identification and the prepared state
    are one or two identity modules.
-8. Docstrings quoting the paper, tex numerals checked from Lean, and the
+7. Docstrings quoting the paper, tex numerals checked from Lean, and the
    sentence that the claims are Lean-proved. One writing pass.
-9. JSON export and the drift test. One writing pass.
-10. The unused Rust certificate crate and the redundant symbolic-checker
+8. JSON export and the drift test. One writing pass.
+9. The unused Rust certificate crate and the redundant symbolic-checker
     list. A short note.
-11. PR into `dev`. Run the full `leanchecker` over every module first; the
+10. PR into `dev`. Run the full `leanchecker` over every module first; the
     recent checkpoints checked only the modules they changed.
 
 ## Next
 
-`p_A` and `min P` at `(5, 4, 3)` and `(2, 2, 3)`, one short module. The
-shift-`3/16` row is the next large block: four slices at `N = 128`.
+`p_A` and `min P` at `(9, 7, 3)`. The weights exist; the proof is the
+retained-rectangle sum, the same shape as `rectangle_5_4` at `N = 128`.
+The shift-`3/16` row remains four slices after those three profiles.

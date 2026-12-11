@@ -89,6 +89,7 @@ public import BotgeLean.KernelW5_7
 public import BotgeLean.KernelW5_8
 public import BotgeLean.KernelW5_9
 public import BotgeLean.MinPair
+public import BotgeLean.PairMass
 public import BotgeLean.Printed
 public import BotgeLean.Profile
 public import BotgeLean.Quadrant
