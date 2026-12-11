@@ -35,6 +35,7 @@ public import BotgeLean.Compile
 public import BotgeLean.Enclose
 public import BotgeLean.Entropy
 public import BotgeLean.EntropyW2
+public import BotgeLean.Entropy13
 public import BotgeLean.Entropy23
 public import BotgeLean.Entropy38
 public import BotgeLean.Shift38
