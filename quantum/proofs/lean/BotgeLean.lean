@@ -38,6 +38,7 @@ public import BotgeLean.EntropyW2
 public import BotgeLean.Entropy13
 public import BotgeLean.Entropy43
 public import BotgeLean.Entropy63Lo
+public import BotgeLean.Entropy63Hi
 public import BotgeLean.Entropy23
 public import BotgeLean.Entropy38
 public import BotgeLean.Shift38
@@ -53,6 +54,7 @@ public import BotgeLean.KernelW4_3
 public import BotgeLean.KernelW4_4
 public import BotgeLean.KernelW4_5
 public import BotgeLean.Kernel63Lo
+public import BotgeLean.Kernel63Hi
 public import BotgeLean.KernelW6_0
 public import BotgeLean.KernelW6_1
 public import BotgeLean.KernelW6_2
