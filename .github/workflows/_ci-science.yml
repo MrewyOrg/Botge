@@ -66,7 +66,7 @@ jobs:
         working-directory: quantum/proofs/lean
         run: lake exe cache get
 
-      - name: Check Lean, symbolic, certificate and traceability proofs
+      - name: Check Lean, symbolic, Rust, and traceability proofs
         run: .venv/bin/botge-dev proofs quantum
 
   qsharp:

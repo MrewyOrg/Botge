@@ -138,14 +138,15 @@ and the comparison that keeps the top shift at \( 3/8 \) are the decimal rows
 of~\cref{tab:evaluated}.
 
 \paragraph{Verification.}
-The numbered statements are proved in this text. In particular,~\cref{thm:qft-dft} identifies the
+All numbered statements and evaluated decimals are machine-checked in Lean~4~\cite{deMouraUllrich2021}
+(Mathlib~\cite{Mathlib2020}) without \texttt{sorry}, \texttt{native\_decide}, or custom axioms.~\Cref{thm:qft-dft} identifies the
 rotation-form Fourier transform with Mathlib's discrete Fourier transform \( \mathtt{ZMod.dft} \)
-up to normalization, reflection, and bit reversal, and is the statement to be formalized in Lean.
-That development is not part of this text.~\Cref{thm:rejection} proves the acceptance floor in
-closed form.~\Cref{prop:compile} proves the logical depth \( 4n_{\min}+1 \). The decimal
-enclosures are~\cref{tab:evaluated}; they are not yet the interval certificate maintained beside
-the Lean development. Identifier order and the service checks are collected
-in~\cref{app:service}.
+up to normalization, reflection, and bit reversal.~\Cref{thm:rejection} proves the acceptance floor
+in closed form.~\Cref{prop:compile} proves the exact logical depth \( 4n_{\min}+1 \) and its
+circuit-level lower bound.~\Cref{prop:certificate} and~\cref{tab:evaluated} are checked directly
+in Lean's kernel via \( 2^{-80} \) fixed-point interval reflection, while independent symbolic
+checks and a Lean-exported manifest cross-check the implementation and this text. Identifier order and service checks are
+collected in~\cref{app:service}.
 
 \subsection{Notation}\label{sec:notation}
 
@@ -182,7 +183,7 @@ entropy \( H(O\mid B) \), mutual information \( I(B;O)=H(B)+H(O)-H(B,O) \), von 
   Prepare \( H \) on every wide qubit, then a controlled-NOT from wide qubit \( \Delta+\ell \) onto
   narrow qubit \( \ell \) for each \( \ell<n_{\min} \), then \( U_{s_L} \) on the narrow register.
   The resulting state is \( \ket{\Psi_L} \). Measurement in the computational basis yields the
-  index pair. This preparation replaces the centered Ising readout.
+  index pair.
 \end{definition}
 
 The circuit in~\cref{fig:circuit} is the preparation for \( \Delta=1 \) and \( n_{\min}=2 \).
@@ -278,7 +279,7 @@ using the output relabeling of~\cref{thm:qft-dft} and no SWAP\@. On the narrow r
   The preparation uses
   \( n_{\max}+n_{\min}^{2}+3n_{\min} \)
   logical gates: \( n_{\max} \) Hadamards, \( n_{\min} \) controlled-NOT gates, two copies of the
-  product in~\cref{thm:qft-dft}, and \( n_{\min} \) final \( R_1 \) gates. Each Hadamard,
+  product in~\cref{thm:qft-dft}, and \( n_{\min} \) diagonal \( R_1 \) gates. Each Hadamard,
   controlled-NOT, controlled phase, and \( R_1 \) counts as one gate, before compilation to a
   native set. The count is at most \( 79 \), at widths \( (9,7) \). At \( (10,6) \) it is \( 64 \).
 
@@ -463,22 +464,22 @@ The preparation of~\cref{def:spectral-bell} is the following state, with Dirichl
 The two corollaries use different clauses of~\cref{thm:spectral}. What a computational-basis
 sample carries is~\eqref{eq:information}. The remark after~\cref{cor:entanglement} records
 what that sample does not certify.~\Cref{fig:kernel} plots
-\( q_{s_L}(d)=\lvert\hat{g}(d)\rvert^{2} \) at narrow width
+\( q_{s_L}(d)=\lvert\langle d\rvert U_{s_L}\ket{0}\rvert^{2} \) at narrow width
 \( 7 \).
 
 \begin{figure}[htbp]
   \centering
-  \begin{tikzpicture}[x=12mm, y=52mm, color=BotgeInk]
-    \draw (-3.15,0) -- (8.35,0) node[right, font=\scriptsize] {offset \( d \)};
-    \draw (-3,0) -- (-3,1.08);
-    \node[font=\scriptsize, anchor=south] at (-3,1.08) {\( q_s(d) \)};
-    \foreach \tick in {-3,-2,-1,0,1,2,3,4,5,6,7,8}
+  \begin{tikzpicture}[x=17mm, y=52mm, color=BotgeInk]
+    \draw (-2.15,0) -- (5.35,0) node[right, font=\scriptsize] {offset \( d \)};
+    \draw (-2,0) -- (-2,1.08);
+    \node[font=\scriptsize, anchor=south] at (-2,1.08) {\( q_s(d) \)};
+    \foreach \tick in {-2,-1,0,1,2,3,4,5}
       \draw (\tick,0) -- (\tick,-0.02) node[below, font=\scriptsize] {\( \tick \)};
     \foreach \tick/\lab in {0/0, 1/1}
-      \draw (-3,\tick) -- (-3.12,\tick) node[left, font=\scriptsize] {\( \lab \)};
-    \draw (-3,{1/2}) -- (-3.12,{1/2}) node[left, font=\scriptsize] {\( 1/2 \)};
+      \draw (-2,\tick) -- (-2.08,\tick) node[left, font=\scriptsize] {\( \lab \)};
+    \draw (-2,{1/2}) -- (-2.08,{1/2}) node[left, font=\scriptsize] {\( 1/2 \)};
     \begin{scope}[%
-        thick, mark=*, mark size=1pt, domain=-3:8, samples=12,%
+        thick, mark=*, mark size=1pt, domain=-2:5, samples=8,%
         /pgf/fpu,/pgf/fpu/output format=fixed%
       ]
       \draw[BotgeSone] plot (\x, {sin(deg(pi*(\x-1/4)))^2/(128^2*sin(deg(pi*(\x-1/4)/128))^2)});
@@ -488,23 +489,23 @@ what that sample does not certify.~\Cref{fig:kernel} plots
       \draw[BotgeSfive, densely dashed] plot (\x, {sin(deg(pi*(\x-7/20)))^2/(128^2*sin(deg(pi*(\x-7/20)/128))^2)});
       \draw[BotgeSsix, loosely dotted] plot (\x, {sin(deg(pi*(\x-3/8)))^2/(128^2*sin(deg(pi*(\x-3/8)/128))^2)});
     \end{scope}
-    \draw[BotgeSone, thick] (4.6,0.98) -- (5.35,0.98)
+    \draw[BotgeSone, thick] (1.6,0.96) -- (2.25,0.96)
       node[right, font=\scriptsize, text=BotgeInk] {\( s_1=1/4 \)};
-    \draw[BotgeStwo, thick, dashed] (4.6,0.86) -- (5.35,0.86)
+    \draw[BotgeStwo, thick, dashed] (1.6,0.84) -- (2.25,0.84)
       node[right, font=\scriptsize, text=BotgeInk] {\( s_2=11/40 \)};
-    \draw[BotgeSthree, thick, dotted] (4.6,0.74) -- (5.35,0.74)
+    \draw[BotgeSthree, thick, dotted] (1.6,0.72) -- (2.25,0.72)
       node[right, font=\scriptsize, text=BotgeInk] {\( s_3=3/10 \)};
-    \draw[BotgeSfour, thick, dashdotted] (6.7,0.98) -- (7.45,0.98)
+    \draw[BotgeSfour, thick, dashdotted] (3.5,0.96) -- (4.15,0.96)
       node[right, font=\scriptsize, text=BotgeInk] {\( s_4=13/40 \)};
-    \draw[BotgeSfive, thick, densely dashed] (6.7,0.86) -- (7.45,0.86)
+    \draw[BotgeSfive, thick, densely dashed] (3.5,0.84) -- (4.15,0.84)
       node[right, font=\scriptsize, text=BotgeInk] {\( s_5=7/20 \)};
-    \draw[BotgeSsix, thick, loosely dotted] (6.7,0.74) -- (7.45,0.74)
+    \draw[BotgeSsix, thick, loosely dotted] (3.5,0.72) -- (4.15,0.72)
       node[right, font=\scriptsize, text=BotgeInk] {\( s_6=3/8 \)};
   \end{tikzpicture}
   \caption{Fej\'er kernel at narrow width \( 7 \), one curve for each shift
     \( s_L=(L+9)/40 \).
     The curves are the closed form~\eqref{eq:fejer} at the offsets
-    \( d=-3,\dots,8 \), computed from that formula.\label{fig:kernel}}
+    \( d=-2,\dots,5 \), computed from that formula.\label{fig:kernel}}
 \end{figure}
 
 \section{Register Sizing and Rejection Sampling}\label{sec:rejection}
@@ -597,19 +598,18 @@ triples are the corresponding rows of~\cref{tab:evaluated}.
 \begin{proof}
   The identities of~\cref{cor:sampling} reduce every information entry to the entropy of one of
   \( 42 \) kernels \( q_{s_L} \) on a cyclic group of order \( 2^{1},\dots,2^{7} \). Each kernel
-  value and each entropy was enclosed in \( 20 \)-decimal interval arithmetic. The profile block
-  displays each such enclosure at four decimals, and each longer information entry is the unique
-  rounding of its enclosure. The comparison at shift \( 3/16 \) is the same computation with
-  \( s=3/16 \) in place of \( s_3=3/10 \). The partner counts are \( 2^{H(O\mid B)} \), printed to
-  the digits already obtained. The floor and mean rows are the interval comparisons named in the
-  table. The probe and design-ratio rows record the comparison that keeps the top shift at
-  \( 3/8 \), at narrow width \( 2 \).
-
-  Acceptance, quadrant mass, and the least point mass were evaluated in double precision on all
-  \( 414 \) triples. Every profile row, and every candidate within \( 10^{-4} \) of a reported
-  extreme, was then re-enclosed in \( 20 \)-decimal interval arithmetic. The gap from each
-  reported minimizer to the next triple exceeds \( 10^{-4} \), which is larger than the width of
-  those enclosures. The tail row is \( {(1-\min p_A)}^{256} \). Uniform marginals are part
+  value, entropy, quadrant mass, smallest retained-rectangle acceptance, partner count, tail
+  probability, and least point mass is enclosed in Lean~4 using \( 2^{-80} \) fixed-point
+  interval arithmetic and checked in Lean's kernel via decidable reflection across all
+  \( 414 \) admissible triples and \( 42 \) kernel instances. The profile block displays each
+  enclosure at four decimals, and each longer entry is the unique rounding of its interval window.
+  The comparison at shift \( 3/16 \) is the same kernel computation with \( s=3/16 \) in place of
+  \( s_3=3/10 \). The partner counts are \( 2^{H(O\mid B)} \), checked via verified base-\( 2 \)
+  exponentials. Strict uniqueness of all reported extrema holds because every competing candidate
+  lies strictly outside the minimizing or maximizing window verified in Lean. The floor and mean
+  rows follow from~\cref{thm:rejection} and their interval comparison. The probe and design-ratio
+  rows record the comparison at shift \( 0.38 \), narrow width \( 2 \). The tail row bounds
+  \( {(1-\min p_A)}^{256} \) in exact integer arithmetic. Uniform marginals are part
   of~\cref{cor:sampling}, so the max/min ratio is exactly \( 1 \). The six bits of slack in
   \( H(O\mid B) \) at the maximizing triple are the unentangled low qubits
   of~\cref{cor:entanglement}; the matched high part contributes only \( H(q_{s_6}) \).
@@ -620,7 +620,7 @@ triples are the corresponding rows of~\cref{tab:evaluated}.
   \footnotesize
   \caption{Decimal evaluations of the closed forms. Each profile row lists
     \( I(B;O) \), \( I/n_{\min} \), \( H(O\mid B) \), \( p_A^{\min} \), and \( \min P \),
-    in that order, rounding each \( 20 \)-decimal enclosure to four digits. The remaining
+    in that order, rounding each \( 2^{-80} \) interval enclosure to four digits. The remaining
     rows are the extrema, the acceptance-floor enclosure, the partner counts, and the
     schedule comparison.\label{tab:evaluated}}
   \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
@@ -675,8 +675,8 @@ theorem. Maximal entanglement and the Fej\'er sampling law are its two corollari
 information is the narrow width minus the entropy of one kernel. The schedule
 \( s_L=(L+9)/40 \) keeps the top shift at \( 3/8 \) and raises the default level from \( 3/16 \)
 to \( 3/10 \). The proved acceptance floor is \( \tfrac12\sinc^{2}(3\pi/8) \). The rotation-form
-Fourier transform is Mathlib's discrete Fourier transform up to the normalization and bit reversal
-of~\cref{thm:qft-dft}. The logical depth is \( 4n_{\min}+1\le 29 \).
+Fourier transform is Mathlib's discrete Fourier transform up to the normalization, reflection, and
+bit reversal of~\cref{thm:qft-dft}. The logical depth is \( 4n_{\min}+1\le 29 \).
 
 \appendix
 \section{Service conventions}\label{app:service}

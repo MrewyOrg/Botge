@@ -1,5 +1,5 @@
 [workspace]
-members = ['crates/*', 'quantum/proofs/certificate']
+members = ['crates/*']
 default-members = ['crates/botge']
 resolver = '3'
 
@@ -236,16 +236,8 @@ all = { level = 'deny', priority = -1 }
 [profile.dev]
 debug = 0
 
-# The 414-configuration certificate simulates up to 65,536 amplitudes per configuration; optimize
-# this simulator in every test and coverage build so the full sweep never needs `#[ignore]`.
-[profile.dev.package.botge-quantum-certificate]
-opt-level = 3
-
 [profile.test]
 debug = 0
-
-[profile.test.package.botge-quantum-certificate]
-opt-level = 3
 
 # Profile Botge's hot paths without rebuilding all dependencies with debug symbols.
 

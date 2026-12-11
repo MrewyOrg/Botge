@@ -1,7 +1,10 @@
 """Shared Lean hygiene scanner, Lake runner, and stage selection helpers."""
 
+import os
 import re
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
@@ -15,6 +18,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
 MAX_COLUMNS = 100
+GIB = 1024**3
+LEANCHECKER_GIB_PER_WORKER = 6
+DEFAULT_MEMORY_JOBS = 2
 FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\bsorry\b'), '`sorry`'),
     (re.compile(r'\badmit\b'), '`admit`'),
@@ -27,6 +33,23 @@ FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\bnative_decide\b'), '`native_decide` (trusts the compiler)'),
     (re.compile(r'^\s*#print\s+axioms\b'), '`#print axioms` (use `lake exe audit_axioms`)'),
     (re.compile(r'\bset_option\b'), '`set_option` (configure options in lakefile.toml)'),
+)
+
+# Quantum proofs reject every route to `Lean.ofReduceBool` or `Lean.trustCompiler`,
+# and every declaration that would hide a proof from the kernel.
+QUANTUM_FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r'\bbv_decide\b'), '`bv_decide` (trusts the compiler)'),
+    (re.compile(r'\bofReduceBool\b'), '`Lean.ofReduceBool`'),
+    (re.compile(r'\btrustCompiler\b'), '`Lean.trustCompiler`'),
+    (re.compile(r'\bunsafe\b'), '`unsafe`'),
+    (re.compile(r'\bimplemented_by\b'), '`@[implemented_by]`'),
+    (re.compile(r'\bextern\b'), '`@[extern]`'),
+    (
+        re.compile(
+            r'^\s*(?:@\[[^\]]*\]\s*)*(?:(?:public|private|protected|noncomputable|partial)\s+)*opaque\s'
+        ),
+        '`opaque` declaration',
+    ),
 )
 
 
@@ -69,6 +92,7 @@ def scan_lean(
     root: Path | None = None,
     *,
     check_formatting: bool = True,
+    extra_patterns: tuple[tuple[re.Pattern[str], str], ...] = (),
 ) -> list[str]:
     """Report forbidden tactics, declarations, and optional formatting issues."""
     resolved_root = (root if root is not None else repo_root()).resolve()
@@ -91,19 +115,98 @@ def scan_lean(
                 if len(line) > MAX_COLUMNS:
                     errors.append(f'{where}: line longer than {MAX_COLUMNS} columns')
             code = code_lines[number - 1]
-            errors.extend(
-                f'{where}: {why}' for pattern, why in FORBIDDEN_LEAN if pattern.search(code)
-            )
+            patterns = FORBIDDEN_LEAN
+            if extra_patterns:
+                patterns = (*patterns, *extra_patterns)
+            errors.extend(f'{where}: {why}' for pattern, why in patterns if pattern.search(code))
     return errors
 
 
-def run_proof_cmd(command: Sequence[str], cwd: Path) -> None:
+def run_proof_cmd(
+    command: Sequence[str],
+    cwd: Path,
+    *,
+    input_text: str | None = None,
+) -> None:
     """Run one proof check command, stopping on the first failure."""
     print(f'$ {" ".join(command)}', flush=True)
-    result = subprocess.run(list(command), cwd=cwd, check=False)  # noqa: S603 - Fixed proof commands.
+    result = subprocess.run(  # noqa: S603 - Fixed proof commands.
+        list(command),
+        cwd=cwd,
+        check=False,
+        input=input_text,
+        text=input_text is not None,
+    )
     if result.returncode != 0:
         msg = f'`{" ".join(command)}` failed with status {result.returncode}'
         raise SystemExit(msg)
+
+
+def _memory_limit_jobs() -> int:
+    """Return max concurrent `leanchecker` processes fitting physical RAM (~4.7 GiB peak)."""
+    try:
+        pages = os.sysconf('SC_PHYS_PAGES')
+        page_size = os.sysconf('SC_PAGE_SIZE')
+    except AttributeError, ValueError, OSError:
+        return DEFAULT_MEMORY_JOBS
+    if pages <= 0 or page_size <= 0:
+        return DEFAULT_MEMORY_JOBS
+    return max(1, (pages * page_size) // (LEANCHECKER_GIB_PER_WORKER * GIB))
+
+
+def checker_jobs() -> int:
+    """How many Lean modules to recheck at once, capped by both CPUs and physical RAM."""
+    raw = os.environ.get('BOTGE_LEANCHECKER_JOBS')
+    if raw is not None:
+        try:
+            configured = int(raw)
+        except ValueError as err:
+            fail(f'BOTGE_LEANCHECKER_JOBS must be a positive integer, got {raw!r}: {err}')
+        if configured < 1:
+            fail(f'BOTGE_LEANCHECKER_JOBS must be >= 1, got {configured}')
+        return configured
+    affinity = getattr(os, 'sched_getaffinity', None)
+    cpus = max(1, len(affinity(0))) if affinity is not None else max(1, os.cpu_count() or 1)
+    return max(1, min(cpus, _memory_limit_jobs()))
+
+
+def run_leancheckers(lake: str, modules: Sequence[str], cwd: Path) -> None:
+    """Recheck modules in parallel, printing per-module timings.
+
+    Lean 4.36.0 segfaults when several module prefixes share a process, and
+    also on the root import module, so each module runs in its own invocation.
+    """
+    if not modules:
+        return
+    workers = min(checker_jobs(), len(modules))
+    print(f'$ {lake} env leanchecker ({len(modules)} modules, {workers} workers)', flush=True)
+
+    def _check(module: str) -> tuple[str, float, subprocess.CompletedProcess[str]]:
+        started = time.monotonic()
+        result = subprocess.run(  # noqa: S603 - Fixed Lake leanchecker invocation.
+            (lake, 'env', 'leanchecker', module),
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return module, time.monotonic() - started, result
+
+    failures: list[str] = []
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(_check, module) for module in modules]
+        for future in as_completed(futures):
+            module, elapsed, result = future.result()
+            if result.returncode == 0:
+                print(f'  leanchecker {module}: ok ({elapsed:.1f}s)', flush=True)
+            else:
+                details = (result.stderr or result.stdout).strip()
+                msg = f'leanchecker {module} failed with status {result.returncode}'
+                if details:
+                    msg = f'{msg}:\n{details}'
+                failures.append(msg)
+    if failures:
+        raise SystemExit('\n'.join(failures))
 
 
 def run_lean_suite(
@@ -112,14 +215,16 @@ def run_lean_suite(
     *,
     root: Path,
     lake_hint: str,
+    checker_modules: Sequence[str] = (),
 ) -> None:
-    """Scan Lean sources, then run `lake build`, `lake lint`, and `lake exe audit_axioms`."""
+    """Scan Lean sources, then build, lint, recheck named modules, and audit axioms."""
     errors = scan_lean(sources, root=root)
     if errors:
         raise SystemExit('\n'.join(errors))
     lake = require_tool('lake', hint=lake_hint)
     run_proof_cmd((lake, 'build'), lean_root)
     run_proof_cmd((lake, 'lint'), lean_root)
+    run_leancheckers(lake, checker_modules, lean_root)
     run_proof_cmd((lake, 'exe', 'audit_axioms'), lean_root)
 
 

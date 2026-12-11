@@ -30,7 +30,6 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
     ("botge-domain", &[][..]),
     ("botge-chemistry", &["botge-domain"][..]),
     ("botge-quantum", &["botge-domain"][..]),
-    ("botge-quantum-certificate", &[][..]),
     ("botge-storage", &["botge-domain"][..]),
     ("botge-emotes", &["botge-domain"][..]),
     (
@@ -102,19 +101,12 @@ fn production_features(package: &Value, owner: &str) -> Result<()> {
 }
 
 /// Requires every package, including the executable, to live in the flat crates directory.
-///
-/// The certificate simulator is the one exception: it lives beside the other proofs of the quantum
-/// specification.
 fn sibling_manifest(metadata: &Value, package: &Value, name: &str) -> Result<()> {
   let workspace = metadata
     .get("workspace_root")
     .and_then(Value::as_str)
     .context("missing workspace root")?;
-  let directory = if name == "botge-quantum-certificate" {
-    std::path::Path::new(workspace).join("quantum/proofs/certificate")
-  } else {
-    std::path::Path::new(workspace).join("crates").join(name)
-  };
+  let directory = std::path::Path::new(workspace).join("crates").join(name);
   let expected = directory.join("Cargo.toml");
   assert_eq!(
     package.get("manifest_path").and_then(Value::as_str),

@@ -1,5 +1,6 @@
 """Offline and Q#-backed unit tests for the Botge quantum sidecar."""
 
+import json
 import os
 import re
 import sys
@@ -494,6 +495,17 @@ class SidecarApiTests(unittest.TestCase):
         bad_batch_app = server.create_app(secret=TEST_SECRET, runner=StubRunner(['not-a-list']))
         with client_for(bad_batch_app) as client, self.assertRaises(TypeError):
             client.post('/v1/entangle', json={'base_pool_size': 2, 'overlay_pool_size': 2})
+
+    def test_constants_match_lean_spec(self) -> None:
+        """Sidecar domain constants stay aligned with the Lean-exported manifest."""
+        spec = json.loads((QUANTUM_DIR / 'proofs' / 'spec.json').read_text(encoding='utf-8'))
+        budget = spec['budget']
+        self.assertEqual(server.MIN_POOL_SIZE, budget['min_pool'])
+        self.assertEqual(server.MAX_BASE_POOL_SIZE, budget['max_base_pool'])
+        self.assertEqual(server.MAX_OVERLAY_POOL_SIZE, budget['max_overlay_pool'])
+        self.assertEqual(server.MAX_QUBITS, budget['max_qubits'])
+        self.assertEqual(server.MAX_STEPS, budget['max_level'])
+        self.assertEqual(server.DEFAULT_STEPS, budget['default_level'])
 
 
 if __name__ == '__main__':

@@ -6,8 +6,8 @@
 //! them into an [`EntangleRequest`] and checks the measured [`Sample`], and the resulting
 //! [`Selection`] names the drawn emotes in its caption. [`QuantumClient`] is the only adapter: it
 //! sends one bounded request to the Q# sidecar, never retries and never falls back to classical
-//! randomness. The `botge-quantum-certificate` crate in `quantum/proofs/certificate` checks that the
-//! budget's widths match the 414 admissible configurations it simulates.
+//! randomness. Lean 4 proofs in `quantum/proofs/lean` verify the budget bounds and export
+//! `quantum/proofs/spec.json`, which this crate's unit tests check against the implementation.
 
 mod budget;
 mod caption;

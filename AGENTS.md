@@ -97,10 +97,9 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   `Botge.Core` calls the same bearer-only `/app/v1` routes.
 - `activity/`: browser UI ([guide](activity/README.md)); root Vitest runs Activity and tooling
   tests. `activity/server/`: signed Go Activity origin ([rules](activity/server/AGENTS.md)).
-- `quantum/` & `quantum/proofs/`: Q# circuit, CPU-only FastAPI sidecar, Lean
-  4/SymPy+Z3/`botge-quantum-certificate` proofs, and `botge-dev proofs quantum` /
-  `botge-dev quantum` verifiers ([guide](quantum/README.md), [rules](quantum/AGENTS.md),
-  [spec](quantum/docs/botge-quantum.tex)).
+- `quantum/` & `quantum/proofs/`: Q# circuit, CPU-only FastAPI sidecar, Lean 4/SymPy+Z3 proofs, and
+  `botge-dev proofs quantum` / `botge-dev quantum` verifiers ([guide](quantum/README.md),
+  [rules](quantum/AGENTS.md), [spec](quantum/docs/botge-quantum.tex)).
 - `chemistry/` & `chemistry/proofs/`: CPU-only RDKit organic chemistry sidecar, Lean
   4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` verifiers ([guide](chemistry/README.md),
   [spec](chemistry/docs/botge-chemistry.tex)).
