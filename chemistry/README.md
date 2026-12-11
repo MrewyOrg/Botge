@@ -4,6 +4,8 @@ CPU-only RDKit bimolecular reaction engine, FastAPI sidecar, and formal proofs (
 
 ## Quick commands
 
+From the repository root:
+
 ```sh
 uv sync --locked --extra chemistry
 .venv/bin/botge-dev proofs chemistry

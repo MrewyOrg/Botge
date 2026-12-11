@@ -1,5 +1,12 @@
 # Botge quantum sidecar (`mrewy/botge-quantum`)
 
+![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-banner-1024x576.png)
+
+[![CI](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/releases/latest)
+[![Docker pulls](https://img.shields.io/docker/pulls/mrewy/botge-quantum)](https://hub.docker.com/r/mrewy/botge-quantum)
+[![License](https://img.shields.io/github/license/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/blob/main/LICENSE.txt)
+
 An optional CPU-only sidecar for [Botge](https://github.com/MrewyOrg/Botge), the 7TV emote bot for
 Discord. It powers `/quantum-emote`: a simulated Q# spectral Bell circuit runs a single shot, and
 the measured result picks a base emote and an overlay emote to stack. There is no classical

@@ -5,6 +5,8 @@ CPU-only Q# spectral Bell circuit (`src/`), FastAPI sidecar (`server.py`), and f
 
 ## Quick commands
 
+From the repository root:
+
 ```sh
 uv sync --locked --extra quantum
 .venv/bin/botge-dev quantum qsharp
