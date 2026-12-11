@@ -7,7 +7,10 @@ module
 
 public import BotgeLean.Circuit
 public import BotgeLean.Compile
+public import Mathlib.Analysis.SpecialFunctions.Complex.Log
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Data.Finset.Basic
+public import Mathlib.LinearAlgebra.Matrix.ConjTranspose
 
 /-!
 # Depth schedule (`prop:compile`)
@@ -22,9 +25,11 @@ the logical depth of this layering is exactly `4 n + 1`. `prop:compile` also say
 the same gate set admits no shorter schedule, because each controlled phase on the spine
 fails to commute with the Hadamard on either of its qubits. Those pairs do not commute, so
 the `2 n - 1` forward spine gates occupy strictly increasing layers in every schedule that
-preserves the product. The paper's lower bound then continues through the diagonal phase
-on qubit `0` and the adjoint spine. That phase is not a `QGate`, so the full claim that
-nothing shorter than `4 n + 1` exists is not a theorem in this file.
+preserves the product. The diagonal phase on qubit `0` is `exp (I * π * s)`, and for each
+scheduled shift it fails to commute with the Hadamard on that qubit. The adjoint spine is
+the conjugate transpose of the forward spine, so the same pairs fail to commute in reverse.
+Both spines and that phase therefore occupy `4 n - 1` layers, and the two leading layers
+make the depth at least `4 n + 1`.
 -/
 
 namespace BotgeLean
@@ -298,12 +303,12 @@ theorem spine_share (n j : ℕ) :
 /-- Layer of one narrow-filter step: forward block, diagonal phase, then the reversed adjoint. -/
 def sandwichLayer (n : ℕ) : FilterStep → ℕ
   | FilterStep.forward g => forwardLayer n g
-  | FilterStep.phase _ => 2 * n - 1
+  | FilterStep.phase _ _ => 2 * n - 1
   | FilterStep.adjoint g => 4 * n - 2 - forwardLayer n g
 
 /-- The diagonal phase sits one layer after the last forward Hadamard. -/
-theorem phase_after_forward (n : ℕ) (hn : 0 < n) :
-    sandwichLayer n (FilterStep.phase 0) = forwardLayer n (QGate.H 0) + 1 := by
+theorem phase_after_forward (n : ℕ) (hn : 0 < n) (s : ℚ) :
+    sandwichLayer n (FilterStep.phase 0 s) = forwardLayer n (QGate.H 0) + 1 := by
   simp only [sandwichLayer, hadamard_zero_layer n hn]
   omega
 
@@ -319,8 +324,8 @@ theorem adjoint_layer_range (n : ℕ) (hn : 0 < n) (g : QGate) (hg : g ∈ qftGa
     omega
 
 /-- Every narrow-filter step occupies a layer below `4 n - 1`. -/
-theorem sandwich_layer_lt (n : ℕ) (hn : 0 < n) (s : FilterStep) (hs : s ∈ narrowFilter n) :
-    sandwichLayer n s < 4 * n - 1 := by
+theorem sandwich_layer_lt (n : ℕ) (hn : 0 < n) (shift : ℚ) (s : FilterStep)
+    (hs : s ∈ narrowFilter n shift) : sandwichLayer n s < 4 * n - 1 := by
   rcases List.mem_append.mp hs with hleft | hadj
   · rcases List.mem_append.mp hleft with hforward | hphase
     · rcases List.mem_map.mp hforward with ⟨g, hg, rfl⟩
@@ -345,8 +350,8 @@ theorem adjoint_top_layer (n : ℕ) (hn : 0 < n) :
   simp only [sandwichLayer, hzero, Nat.sub_zero]
 
 /-- The last narrow layer is attained. -/
-theorem adjoint_top_mem (n : ℕ) (hn : 0 < n) :
-    FilterStep.adjoint (QGate.H (n - 1)) ∈ narrowFilter n := by
+theorem adjoint_top_mem (n : ℕ) (hn : 0 < n) (s : ℚ) :
+    FilterStep.adjoint (QGate.H (n - 1)) ∈ narrowFilter n s := by
   have hg : QGate.H (n - 1) ∈ qftGates n := hadamard_mem (n - 1) n (by omega)
   simp only [narrowFilter]
   refine List.mem_append_right _ ?_
@@ -622,6 +627,240 @@ theorem spine_depth_lower (n : ℕ) (hn : 0 < n) (layer : ℕ → ℕ)
       have hup := hinc j (by omega)
       omega
   exact hstep (2 * n - 2) (by omega)
+
+open Complex
+open scoped ComplexConjugate
+
+/-- A nonzero scale times `z` is not the scale when `z` is not `1`. -/
+theorem scale_ne_mul (a z : ℂ) (ha : a ≠ 0) (hz : z ≠ 1) : a * z ≠ a := by
+  intro h
+  nth_rw 2 [← mul_one a] at h
+  have hzero : a * z - a * 1 = 0 := sub_eq_zero.mpr h
+  rw [← mul_sub] at hzero
+  exact mul_ne_zero ha (sub_ne_zero.mpr hz) hzero
+
+/-- `N^{-1/2}` is real. -/
+theorem amplitudeScale_conj (N : ℕ) : star (amplitudeScale N) = amplitudeScale N := by
+  unfold amplitudeScale
+  have hpow : (((N : ℝ)⁻¹ ^ (1 / 2 : ℝ) : ℝ) : ℂ) =
+      ((N : ℂ)⁻¹) ^ (1 / 2 : ℂ) := by
+    rw [Complex.ofReal_cpow (inv_nonneg.mpr (Nat.cast_nonneg N))]
+    push_cast
+    rfl
+  rw [← hpow]
+  simp [Complex.conj_ofReal]
+
+/-- A Hadamard amplitude is real. -/
+theorem hAmp_conj (q x y : ℕ) : star (hAmp q x y) = hAmp q x y := by
+  unfold hAmp
+  split_ifs with h
+  · rw [star_mul, amplitudeScale_conj, star_pow, star_neg, star_one, mul_comm]
+  · rw [star_zero]
+
+/-- Swapping the Hadamard indices does not change the amplitude. -/
+theorem hAmp_symm (q x y : ℕ) : hAmp q x y = hAmp q y x := by
+  unfold hAmp
+  by_cases h : x % 2 ^ q = y % 2 ^ q ∧ x / 2 ^ (q + 1) = y / 2 ^ (q + 1)
+  · have h' : y % 2 ^ q = x % 2 ^ q ∧ y / 2 ^ (q + 1) = x / 2 ^ (q + 1) :=
+      ⟨h.1.symm, h.2.symm⟩
+    rw [ite_eq_left h, ite_eq_left h']
+    rw [Nat.mul_comm (bit q y) (bit q x)]
+  · have h' : ¬ (y % 2 ^ q = x % 2 ^ q ∧ y / 2 ^ (q + 1) = x / 2 ^ (q + 1)) :=
+      fun hc => h ⟨hc.1.symm, hc.2.symm⟩
+    rw [ite_eq_right h, ite_eq_right h']
+
+/-- The Hadamard matrix is equal to its conjugate transpose. -/
+theorem hadamard_self_adjoint (n q : ℕ) :
+    (gateMatrix n (QGate.H q)).conjTranspose = gateMatrix n (QGate.H q) := by
+  ext y x
+  simp only [Matrix.conjTranspose_apply, gateMatrix, gateEntry]
+  rw [hAmp_conj, hAmp_symm]
+
+/-- Diagonal entry `exp (I * π * s / 2 ^ q)` when bit `q` is `1`, otherwise `1`. -/
+noncomputable def phaseFactor (q : ℕ) (s : ℚ) (x : ℕ) : ℂ :=
+  if bit q x = 1 then exp (I * ↑Real.pi * (s : ℂ) / ((2 ^ q : ℕ) : ℂ)) else 1
+
+/-- Diagonal phase matrix carried by `FilterStep.phase`. -/
+noncomputable def phaseMatrix (n q : ℕ) (s : ℚ) : Amp n :=
+  fun y x => if y = x then phaseFactor q s x.1 else 0
+
+/-- A Hadamard followed by a diagonal phase multiplies the column factor. -/
+theorem hadamard_mul_diag (n q : ℕ) (s : ℚ) (y x : Fin (2 ^ n)) :
+    (gateMatrix n (QGate.H q) * phaseMatrix n q s) y x =
+      hAmp q x.1 y.1 * phaseFactor q s x.1 := by
+  rw [Matrix.mul_apply]
+  refine (Finset.sum_eq_single x ?_ ?_).trans ?_
+  · intro z _ hzx
+    simp [phaseMatrix, hzx]
+  · intro hx
+    exact absurd (Finset.mem_univ x) hx
+  · simp [gateMatrix, gateEntry, phaseMatrix]
+
+/-- A diagonal phase followed by a Hadamard multiplies the row factor. -/
+theorem diag_mul_hadamard (n q : ℕ) (s : ℚ) (y x : Fin (2 ^ n)) :
+    (phaseMatrix n q s * gateMatrix n (QGate.H q)) y x =
+      phaseFactor q s y.1 * hAmp q x.1 y.1 := by
+  rw [Matrix.mul_apply]
+  refine (Finset.sum_eq_single y ?_ ?_).trans ?_
+  · intro z _ hzy
+    simp [phaseMatrix, Ne.symm hzy]
+  · intro hy
+    exact absurd (Finset.mem_univ y) hy
+  · simp [gateMatrix, gateEntry, phaseMatrix]
+
+/-- The scheduled shifts are `s_L = (L + 9) / 40`, and `exp (I * π * s_L)` is not `1`. -/
+theorem schedule_phase_ne_one (level : ℕ) (h1 : 1 ≤ level) (h6 : level ≤ 6) :
+    exp (I * ↑Real.pi * ((shiftNumerator level : ℂ) / 40)) ≠ 1 := by
+  intro h
+  have hform : I * ↑Real.pi * ((shiftNumerator level : ℂ) / 40) =
+      2 * ↑Real.pi * I * (shiftNumerator level : ℂ) / (80 : ℂ) := by ring
+  rw [hform] at h
+  have hdiv := (exp_two_pi_mul_I_mul_div_eq_one_iff (by decide : (80 : ℕ) ≠ 0)).1 h
+  have hpos : 0 < shiftNumerator level := by
+    have hk := (shift_in_range level h1 h6).1
+    omega
+  have hle := Nat.le_of_dvd hpos hdiv
+  have hhi := (shift_in_range level h1 h6).2
+  omega
+
+/-- The diagonal phase on qubit `0` does not commute with the Hadamard on qubit `0`. -/
+theorem diag_not_commute_hadamard (n : ℕ) (hn : 0 < n) (s : ℚ)
+    (hs : exp (I * ↑Real.pi * (s : ℂ)) ≠ 1) :
+    gateMatrix n (QGate.H 0) * phaseMatrix n 0 s ≠
+      phaseMatrix n 0 s * gateMatrix n (QGate.H 0) := by
+  let x : Fin (2 ^ n) := ⟨1, Nat.one_lt_pow hn.ne' (by decide : 1 < 2)⟩
+  let y : Fin (2 ^ n) := ⟨0, Nat.two_pow_pos n⟩
+  intro hcomm
+  have hentry := congr_fun (congr_fun hcomm y) x
+  rw [hadamard_mul_diag, diag_mul_hadamard] at hentry
+  have hamp : hAmp 0 1 0 = amplitudeScale 2 := by
+    simp only [hAmp, bit, pow_zero, Nat.mod_one]
+    norm_num
+  have hfx : phaseFactor 0 s 1 = exp (I * ↑Real.pi * (s : ℂ)) := by
+    simp only [phaseFactor, bit, pow_zero, Nat.div_self (by decide : 0 < 1), ite_true,
+      Nat.cast_one, div_one]
+  have hfy : phaseFactor 0 s 0 = 1 := by
+    simp only [phaseFactor, bit, pow_zero, Nat.zero_div, Nat.zero_mod]
+    rw [ite_eq_right (by decide : (0 : ℕ) ≠ 1)]
+  have hscale : amplitudeScale 2 ≠ 0 := by
+    unfold amplitudeScale
+    change ((2 : ℂ)⁻¹) ^ (1 / 2 : ℂ) ≠ 0
+    rw [Complex.cpow_def_of_ne_zero (by norm_num)]
+    exact Complex.exp_ne_zero _
+  rw [hamp, hfx, hfy, one_mul] at hentry
+  exact scale_ne_mul _ _ hscale hs hentry
+
+/-- The forward spine ends at the Hadamard on qubit `0`. -/
+theorem spine_bottom (n : ℕ) (hn : 0 < n) : spineGate n (2 * n - 2) = QGate.H 0 := by
+  have he : (2 * n - 2) % 2 = 0 := by omega
+  simp only [spineGate, he, ite_true]
+  have hdiv : (2 * n - 2) / 2 = n - 1 := by omega
+  have hsub : n - 1 - (n - 1) = 0 := Nat.sub_self _
+  simp only [hdiv, hsub]
+
+/-- Conjugate transpose reverses a failure to commute. -/
+theorem conjTranspose_mul_ne {α : Type} [Fintype α] (A B : Matrix α α ℂ)
+    (h : A * B ≠ B * A) :
+    B.conjTranspose * A.conjTranspose ≠ A.conjTranspose * B.conjTranspose := by
+  intro hcomm
+  apply h
+  simpa [Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose] using
+    congrArg Matrix.conjTranspose hcomm
+
+/-- Matrices of the narrow chain: forward spine, the qubit-`0` phase, then the adjoint spine. -/
+noncomputable def chainMatrix (n j : ℕ) (s : ℚ) : Amp n :=
+  if j + 1 < 2 * n then gateMatrix n (spineGate n j)
+  else if j + 1 = 2 * n then phaseMatrix n 0 s
+  else (gateMatrix n (spineGate n (4 * n - 2 - j))).conjTranspose
+
+/-- Consecutive matrices in the narrow chain do not commute at a scheduled shift. -/
+theorem chain_not_commute (n j level : ℕ) (hn : 0 < n) (h1 : 1 ≤ level) (h6 : level ≤ 6)
+    (hj : j + 1 < 4 * n - 1) :
+    let s : ℚ := (shiftNumerator level : ℚ) / 40
+    chainMatrix n j s * chainMatrix n (j + 1) s ≠
+      chainMatrix n (j + 1) s * chainMatrix n j s := by
+  intro s
+  have hs := schedule_phase_ne_one level h1 h6
+  have hsc : (shiftNumerator level : ℂ) / 40 = (s : ℂ) := by
+    simp only [s]
+    push_cast
+    rfl
+  rw [hsc] at hs
+  by_cases hspine : j + 1 < 2 * n - 1
+  · have hleft : j + 1 < 2 * n := by omega
+    have hright : j + 1 + 1 < 2 * n := by omega
+    have hL : chainMatrix n j s = gateMatrix n (spineGate n j) := by
+      rw [chainMatrix, ite_eq_left hleft]
+    have hR : chainMatrix n (j + 1) s = gateMatrix n (spineGate n (j + 1)) := by
+      rw [chainMatrix, ite_eq_left hright]
+    rw [hL, hR]
+    exact spine_not_commute n j (by omega) hspine
+  · by_cases hjoin : j + 1 = 2 * n - 1
+    · have hleft : j + 1 < 2 * n := by omega
+      have hright : ¬ (j + 1 + 1 < 2 * n) := by omega
+      have heq : j + 1 + 1 = 2 * n := by omega
+      have hgate : spineGate n j = QGate.H 0 := by
+        have hj' : j = 2 * n - 2 := by omega
+        simpa [hj'] using spine_bottom n hn
+      have hL : chainMatrix n j s = gateMatrix n (QGate.H 0) := by
+        rw [chainMatrix, ite_eq_left hleft, hgate]
+      have hR : chainMatrix n (j + 1) s = phaseMatrix n 0 s := by
+        rw [chainMatrix, ite_eq_right hright, ite_eq_left heq]
+      rw [hL, hR]
+      exact diag_not_commute_hadamard n hn s hs
+    · by_cases hphase : j = 2 * n - 1
+      · have hleft : ¬ (j + 1 < 2 * n) := by omega
+        have hleftEq : j + 1 = 2 * n := by omega
+        have hright : ¬ (j + 1 + 1 < 2 * n) := by omega
+        have hrightEq : ¬ (j + 1 + 1 = 2 * n) := by omega
+        have hidx : 4 * n - 2 - (j + 1) = 2 * n - 2 := by omega
+        have hL : chainMatrix n j s = phaseMatrix n 0 s := by
+          rw [chainMatrix, ite_eq_right hleft, ite_eq_left hleftEq]
+        have hR : chainMatrix n (j + 1) s =
+            (gateMatrix n (spineGate n (2 * n - 2))).conjTranspose := by
+          rw [chainMatrix, ite_eq_right hright, ite_eq_right hrightEq, hidx]
+        rw [hL, hR, spine_bottom n hn, hadamard_self_adjoint]
+        exact (diag_not_commute_hadamard n hn s hs).symm
+      · have hleft : ¬ (j + 1 < 2 * n) := by omega
+        have hleftEq : ¬ (j + 1 = 2 * n) := by omega
+        have hright : ¬ (j + 1 + 1 < 2 * n) := by omega
+        have hrightEq : ¬ (j + 1 + 1 = 2 * n) := by omega
+        have hL : chainMatrix n j s =
+            (gateMatrix n (spineGate n (4 * n - 2 - j))).conjTranspose := by
+          rw [chainMatrix, ite_eq_right hleft, ite_eq_right hleftEq]
+        have hR : chainMatrix n (j + 1) s =
+            (gateMatrix n (spineGate n (4 * n - 2 - (j + 1)))).conjTranspose := by
+          rw [chainMatrix, ite_eq_right hright, ite_eq_right hrightEq]
+        rw [hL, hR]
+        have hi : 4 * n - 2 - (j + 1) + 1 = 4 * n - 2 - j := by omega
+        have hlt : 4 * n - 2 - (j + 1) + 1 < 2 * n - 1 := by omega
+        have hn' : 1 < n := by omega
+        have hpair := spine_not_commute n (4 * n - 2 - (j + 1)) hn' hlt
+        rw [hi] at hpair
+        exact conjTranspose_mul_ne _ _ hpair
+
+/-- A strictly increasing narrow chain uses at least `4 n - 1` layers. -/
+theorem chain_depth_lower (n : ℕ) (hn : 0 < n) (layer : ℕ → ℕ)
+    (hinc : ∀ j, j + 1 < 4 * n - 1 → layer j < layer (j + 1)) :
+    layer 0 + (4 * n - 2) ≤ layer (4 * n - 2) := by
+  have hstep : ∀ j, j < 4 * n - 1 → layer 0 + j ≤ layer j := by
+    intro j hj
+    induction j with
+    | zero => simp
+    | succ j ih =>
+      have hlt : j < 4 * n - 1 := by omega
+      have hprev := ih hlt
+      have hup := hinc j (by omega)
+      omega
+  exact hstep (4 * n - 2) (by omega)
+
+/-- `prop:compile`: the two leading layers plus the narrow chain have depth at least `4 n + 1`. -/
+theorem no_shorter_schedule (n : ℕ) (hn : 0 < n) (layer : ℕ → ℕ) (hstart : 2 ≤ layer 0)
+    (hinc : ∀ j, j + 1 < 4 * n - 1 → layer j < layer (j + 1)) :
+    logicalDepth n ≤ layer (4 * n - 2) + 1 := by
+  have hspan := chain_depth_lower n hn layer hinc
+  unfold logicalDepth
+  omega
 
 end
 

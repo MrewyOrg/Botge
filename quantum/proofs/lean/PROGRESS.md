@@ -6,16 +6,19 @@
   (`depth_eq_logical`, `narrow_depth`).
 - Each spine controlled phase fails to commute with the Hadamard on either of its
   qubits (`phase_not_commute_control`, `phase_not_commute_target`, `spine_not_commute`).
-  A product-preserving schedule therefore puts those `2 n - 1` gates in strictly
-  increasing layers (`spine_depth_lower`).
+- `FilterStep.phase q s` carries the shift. On qubit `0` the factor is `exp (I π s)`.
+  For every scheduled `s_L = (L + 9) / 40` that factor is not `1`
+  (`schedule_phase_ne_one`), so the phase does not commute with the Hadamard on
+  qubit `0` (`diag_not_commute_hadamard`). The adjoint spine is the conjugate
+  transpose of the forward spine, and consecutive chain matrices do not commute
+  (`chain_not_commute`). A product-order layering of that chain has narrow depth
+  at least `4 n - 1`; with the two leading layers the depth is at least `4 n + 1`
+  (`no_shorter_schedule`).
 - `M^{\min}(n) = 2^{n-1}+1` is `mmin` in `Acceptance.lean`, already used by the
   acceptance proofs.
 
 ## Left
 
-- The paper's full "no shorter schedule" also uses the diagonal phase on qubit 0
-  between the two spines. `FilterStep.phase` has no angle, so that noncommutation
-  is not a theorem. The paper wording is unchanged.
 - Entropy rows, partner counts, and the `3/16` comparison at `N = 128`.
 - `cor:sampling` and `cor:entanglement`.
 - Docstrings quoting the paper, tex numerals checked from Lean, and the paper
@@ -26,5 +29,5 @@
 
 ## Next
 
-Remaining table cells: entropy rows, partner counts, and the `3/16` comparison at
-`N = 128`.
+Entropy rows of the evaluated table. Partner counts and the `3/16` comparison at
+`N = 128` are the two checkpoints after that.

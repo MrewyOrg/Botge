@@ -125,18 +125,18 @@ theorem qftGates_length (n : ℕ) : (qftGates n).length = n * (n + 1) / 2 := by
 inductive FilterStep
   /-- A gate from the forward Fourier list. -/
   | forward (g : QGate)
-  /-- A diagonal phase on qubit `q`. -/
-  | phase (q : ℕ)
+  /-- Diagonal phase `exp (I * π * s / 2 ^ q)` on qubit `q` when that bit is `1`. -/
+  | phase (q : ℕ) (s : ℚ)
   /-- The adjoint of a forward Fourier gate. -/
   | adjoint (g : QGate)
 
-/-- Narrow filter: forward `qftGates`, then `n` diagonal phases, then the reversed adjoint list. -/
-def narrowFilter (n : ℕ) : List FilterStep :=
-  (qftGates n).map FilterStep.forward ++ (List.range n).map FilterStep.phase ++
+/-- Narrow filter: forward block, diagonal phases at shift `s`, then the reversed adjoint. -/
+def narrowFilter (n : ℕ) (s : ℚ) : List FilterStep :=
+  (qftGates n).map FilterStep.forward ++ (List.range n).map (fun q => FilterStep.phase q s) ++
     ((qftGates n).reverse.map FilterStep.adjoint)
 
 /-- The narrow filter has two Fourier blocks and `n` diagonal phases. -/
-theorem narrowFilter_length (n : ℕ) : (narrowFilter n).length = n ^ 2 + 2 * n := by
+theorem narrowFilter_length (n : ℕ) (s : ℚ) : (narrowFilter n s).length = n ^ 2 + 2 * n := by
   simp only [narrowFilter, List.length_append, List.length_map, List.length_reverse,
     List.length_range, qftGates_length]
   have htwo : 2 * (n * (n + 1) / 2) = n * (n + 1) := by
