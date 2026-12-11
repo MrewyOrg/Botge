@@ -35,12 +35,21 @@
   Added to the low half, the kernel entropy rounds to `1.5744`, the
   information to `4.4256`, and the ratio to `0.7376` (`kernelEntropy63`,
   `profile_ten_six_three`). Usage after this checkpoint: 73.1 percent.
+- `(9, 7, 3)` first slice: residues `0` through `31` at shift `3/10` and
+  `N = 128`. Grouping the far residues fails the four-digit bin. The true
+  entropy is about `1.589137`, only `1.3e-5` under `1.58915`, and skipping one
+  residue already exceeds that. Fejér bounds for residues `3` through `31`
+  are `fejer_128_3_3` through `fejer_128_3_31`. With residues `0` through `2`,
+  the partial entropy lies in `(1.07986327, 1.07986331)`
+  (`kernelEntropy73Low`, `entropy_nine_seven_three_low`). Usage after this
+  checkpoint: 74.1 percent.
 - `audit_axioms` caches each constant's axiom set once. `botge-dev proofs`
   rechecks one module per process, in parallel.
 
 ## Left
 
-- Entropy rows still open: `(9, 7, 3)`, `(9, 7, 6)`, the
+- Entropy rows still open: the rest of `(9, 7, 3)` (residues `32` through
+  `127`), `(9, 7, 6)`, the
   width-one level-one entropy as a minimum over widths, and the maximum kernel
   entropy at `(7, 6)`. `(1, 1, 3)` still needs `p_A = 1`. `(5, 4, 3)` still
   needs `p_A` and `min P`.
@@ -54,7 +63,7 @@
 
 ## Next
 
-The next profile entropy is `(9, 7, 3)` at `N = 128`. It is larger than this
-half: 128 residues, and the Fejér cells are only the acceptance extremes, so
-the first checkpoint should be one half of that sum. Partner counts and the
-`3/16` comparison follow the remaining entropy rows.
+Residues `32` through `63` of `(9, 7, 3)`, the same size as this slice.
+Two slices remain after that. The last one, residues `96` through `127`,
+should also add the four partial sums to recover `H`, `I`, and `I/n`.
+Partner counts and the `3/16` comparison follow the remaining entropy rows.
