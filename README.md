@@ -1,6 +1,6 @@
-<p align="center">
+<h1 align="center">
   <img src="assets/botge-banner-1024x576.png" alt="Botge" width="640">
-</p>
+</h1>
 
 <p align="center">
   7TV emotes for Discord: chat, an Activity, and iPhone, Mac, Android and Windows apps.
@@ -29,15 +29,23 @@ server's catalog. Botge is open source, and you run your own instance.
 
 ## What's in Botge
 
-| Area                  | What it does                                                                         | Stack                   | Docs                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------ | ----------------------- | ----------------------------------------------------------------------------------- |
-| Discord bot           | Stack emotes with `/emote-compose` or `+emote`, save stacks and quotes, server tools | Rust                    | [Chat emotes](https://mrewyorg.github.io/Botge/user-guide/chat-emotes/)             |
-| Discord Activity      | Browse, compose and manage each server's emotes, and play Guess                      | TypeScript, Go origin   | [Activity & Guess](https://mrewyorg.github.io/Botge/user-guide/activity-and-guess/) |
-| iPhone and Mac app    | Manage catalogs, browse 7TV and play Guess, with a Live Activity on iPhone           | SwiftUI                 | [iPhone & Mac](https://mrewyorg.github.io/Botge/user-guide/ios-app/)                |
-| Android app           | The same app for Android 9 and later, with a Guess notification                      | Kotlin, Jetpack Compose | [Android](https://mrewyorg.github.io/Botge/user-guide/android-app/)                 |
-| Windows app           | The same app for Windows 11, with a Guess notification and App Lock                  | C#, WinUI 3             | [Windows](https://mrewyorg.github.io/Botge/user-guide/windows-app/)                 |
-| Quantum and chemistry | Optional sidecars: `/quantum-emote` runs a Q# circuit, `/react-emote` reacts emotes  | Q#, Python, RDKit       | [Science](https://mrewyorg.github.io/Botge/science/)                                |
-| `botge-control`       | Host tool for provisioning, rollbacks, backups and self-update                       | Rust                    | [botge-control](https://mrewyorg.github.io/Botge/hosting/botge-control/)            |
+| Area               | What it does                                 | Stack          | Docs        |
+| ------------------ | -------------------------------------------- | -------------- | ----------- |
+| Discord bot        | Stack emotes in chat, save stacks and quotes | Rust           | [Docs][bot] |
+| Discord Activity   | Browse, compose, manage emotes, play Guess   | TypeScript, Go | [Docs][act] |
+| iPhone and Mac app | Manage catalogs, browse 7TV, play Guess      | SwiftUI        | [Docs][ios] |
+| Android app        | The same app for Android 9 and later         | Kotlin         | [Docs][and] |
+| Windows app        | The same app for Windows 11, with App Lock   | C#, WinUI 3    | [Docs][win] |
+| Science sidecars   | Optional `/quantum-emote` and `/react-emote` | Q#, RDKit      | [Docs][sci] |
+| `botge-control`    | Provisioning, rollbacks, backups, updates    | Rust           | [Docs][ctl] |
+
+[bot]: https://mrewyorg.github.io/Botge/user-guide/chat-emotes/
+[act]: https://mrewyorg.github.io/Botge/user-guide/activity-and-guess/
+[ios]: https://mrewyorg.github.io/Botge/user-guide/ios-app/
+[and]: https://mrewyorg.github.io/Botge/user-guide/android-app/
+[win]: https://mrewyorg.github.io/Botge/user-guide/windows-app/
+[sci]: https://mrewyorg.github.io/Botge/science/
+[ctl]: https://mrewyorg.github.io/Botge/hosting/botge-control/
 
 The apps are not in any store. Build them from source and point them at your own instance, which
 enables their `/app/v1` API with `BOTGE_APP_API=true`.
