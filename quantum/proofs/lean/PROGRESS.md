@@ -49,14 +49,19 @@
 - `(9, 7, 3)` third slice: residues `64` through `95`. Residue `64` is still
   below half a turn; residues `65` through `95` fold through `1`. Their
   entropy lies in `(0.02277236, 0.02277241)` (`kernelEntropy73C`,
-  `entropy_nine_seven_three_c`). Usage after this checkpoint: 75.9 percent.
+  `entropy_nine_seven_three_c`).
+- `(9, 7, 3)` is complete. Residues `96` through `125` are
+  `fejer_128_3_96` through `fejer_128_3_125` (residues `126` and `127` were
+  already proved). Added to the three earlier slices, the kernel entropy
+  rounds to `1.5891`, the information to `5.4109`, and the ratio to `0.7730`
+  (`kernelEntropy73`, `profile_nine_seven_three`). Usage after this
+  checkpoint: 75.9 percent.
 - `audit_axioms` caches each constant's axiom set once. `botge-dev proofs`
   rechecks one module per process, in parallel.
 
 ## Left
 
-- Entropy rows still open: the rest of `(9, 7, 3)` (residues `96` through
-  `127`, then the sum), `(9, 7, 6)`, the
+- Entropy rows still open: `(9, 7, 6)`, the
   width-one level-one entropy as a minimum over widths, and the maximum kernel
   entropy at `(7, 6)`. `(1, 1, 3)` still needs `p_A = 1`. `(5, 4, 3)` still
   needs `p_A` and `min P`.
@@ -70,6 +75,8 @@
 
 ## Next
 
-Residues `96` through `127` of `(9, 7, 3)`, added to the three partial sums
-to recover `H`, `I`, and `I/n`. Residues `126` and `127` already have Fejér
-bounds. Partner counts and the `3/16` comparison follow.
+The first 32 residues of `(9, 7, 6)` at shift `3/8` and `N = 128`. Residues
+`0` through `3` and `125` through `127` already have Fejér bounds, so this
+slice is the same size as one `(9, 7, 3)` slice. Three slices and a sum
+remain after it. Partner counts and the `3/16` comparison follow the
+remaining entropy row.
