@@ -58,12 +58,12 @@ public sealed class SharedFixtureTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (
             directory is not null
-            && !File.Exists(Path.Combine(directory.FullName, "Cargo.toml")))
+            && !File.Exists(Path.Join(directory.FullName, "Cargo.toml")))
         {
             directory = directory.Parent;
         }
 
         Assert.NotNull(directory);
-        return File.ReadAllText(Path.Combine(directory.FullName, "tests", "fixtures", folder, name));
+        return File.ReadAllText(Path.Join(directory.FullName, "tests", "fixtures", folder, name));
     }
 }

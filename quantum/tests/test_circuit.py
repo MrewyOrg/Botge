@@ -12,7 +12,7 @@ import math
 import os
 import unittest
 from pathlib import Path
-from typing import Any, Final, Protocol, cast
+from typing import Final, Protocol, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -41,10 +41,23 @@ class StateDump(Protocol):
         raise NotImplementedError
 
 
+class BotgeQuantumNamespace(Protocol):
+    """Compiled `BotgeQuantum` callables these tests pass to `QdkContext.run`."""
+
+    EntangleStack: object
+    ShiftAtLevel: object
+
+
+class QdkCode(Protocol):
+    """Typed surface of `qdk.Context.code`, the compiled project namespaces."""
+
+    BotgeQuantum: BotgeQuantumNamespace
+
+
 class QdkContext(Protocol):
     """Typed surface of `qdk.Context` used by these tests."""
 
-    code: object
+    code: QdkCode
 
     def eval(self, source: str) -> object:
         """Evaluate Q# statements, keeping their qubits allocated."""
@@ -243,7 +256,7 @@ class SpectralBellStateTests(unittest.TestCase):
     def test_domain_rejects_seven_bad_triples(self) -> None:
         """`EntangleStack` rejects every Fact guard in the admissible-domain check."""
         context = CONTEXT(target_profile=BASE, project_root=str(QUANTUM_DIR))
-        operation = cast('Any', context.code).BotgeQuantum.EntangleStack
+        operation = context.code.BotgeQuantum.EntangleStack
         error_type = cast('type[Exception]', importlib.import_module('qdk.qsharp').QSharpError)
         self.assertEqual(len(DOMAIN_CASES), 7)
         for base_bits, overlay_bits, steps, message in DOMAIN_CASES:
@@ -267,7 +280,7 @@ class SpectralBellStateTests(unittest.TestCase):
         )
         budget = spec['budget']
         context = CONTEXT(target_profile=BASE, project_root=str(QUANTUM_DIR))
-        shift_at_level = cast('Any', context.code).BotgeQuantum.ShiftAtLevel
+        shift_at_level = context.code.BotgeQuantum.ShiftAtLevel
         for level in range(budget['min_level'], budget['max_level'] + 1):
             expected = (level + budget['shift_offset']) / budget['shift_denominator']
             actual = cast('list[float]', context.run(shift_at_level, 1, level))[0]

@@ -2,9 +2,8 @@
 
 import os
 import sys
-import unittest
 from pathlib import Path
-from unittest import mock
+from unittest import TestCase, main, mock
 
 SIDECARS_DIR = Path(__file__).resolve().parent.parent
 if str(SIDECARS_DIR) not in sys.path:
@@ -13,7 +12,7 @@ if str(SIDECARS_DIR) not in sys.path:
 import sidecar_auth  # noqa: E402 - The shared module lives in the parent sidecars directory.
 
 
-class SidecarAuthTests(unittest.TestCase):
+class SidecarAuthTests(TestCase):
     """Cover secret loading, the start-up refusal, bearer matching, and the docs flag."""
 
     def test_configured_secret_prefers_the_override_and_trims(self) -> None:
@@ -54,4 +53,4 @@ class SidecarAuthTests(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    unittest.main()
+    main()

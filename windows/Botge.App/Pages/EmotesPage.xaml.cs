@@ -1109,10 +1109,11 @@ public sealed partial class EmotesPage : Page, IDisposable
 
     private void UpdateSelectionUi()
     {
+        CatalogEmote[] selected = [.. Emotes.SelectedItems.OfType<CatalogEmote>()];
         var bar = _page.SelectionBar(
             _emotes?.Catalog?.CanManageEmotes == true,
             SelectToggle.IsChecked == true && Emotes.SelectionMode != ListViewSelectionMode.None,
-            (CatalogEmote[])[.. Emotes.SelectedItems.OfType<CatalogEmote>()]);
+            selected);
         SelectToggle.Visibility = bar.SelectToggleVisible ? Visibility.Visible : Visibility.Collapsed;
         SelectionBar.Visibility = bar.BarVisible ? Visibility.Visible : Visibility.Collapsed;
         SelectionCountText.Text = bar.CountText;

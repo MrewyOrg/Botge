@@ -73,10 +73,9 @@ fn keeps_every_register_half_occupied_within_sixteen_qubits() {
 
 #[test]
 fn matches_lean_spec_budget() -> Result<(), Box<dyn Error>> {
-  let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-  let spec_path = manifest_dir.join("../../quantum/proofs/spec.json");
-  let text = std::fs::read_to_string(spec_path)?;
-  let spec: serde_json::Value = serde_json::from_str(&text)?;
+  // Embedded at compile time so the test does no file I/O under Miri's isolation.
+  let spec: serde_json::Value =
+    serde_json::from_str(include_str!("../../../../quantum/proofs/spec.json"))?;
   let budget = spec.get("budget").ok_or("missing budget object")?;
   assert_eq!(
     budget.get("min_pool").and_then(serde_json::Value::as_u64),
