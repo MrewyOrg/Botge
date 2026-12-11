@@ -20,7 +20,7 @@ RUN --network=none VITE_ENABLE_ACTIVITY_CATALOG=true \
   npm run build -w activity -- --manifest \
   && node activity/scripts/stage-server-site.ts
 
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.4-debian13-dev@sha256:9a8a57d2e4e8b8539d502f819a8fd9d2827b2fe9da344b0d9a10ecff708165cf AS build
+FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.5-debian13-dev@sha256:4f8f4c151b5db4a1500c6bdce24baba3b83a1893876d2388b29834592abd0dea AS build
 ARG TARGETOS
 ARG TARGETARCH
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off
