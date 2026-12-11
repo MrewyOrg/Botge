@@ -21,12 +21,16 @@
   (`point_one_three`).
 - `(10, 2, 6)` information and conditional entropy are `profile_ten_two_six`.
   `(2, 2, 3)` was already enclosed.
+- `(5, 4, 3)` kernel entropy rounds to `1.4870`, so the information rounds to
+  `2.5130` and the ratio to `0.6282` (`kernelEntropy43`,
+  `profile_five_four_three`).
 
 ## Left
 
-- Entropy rows still open: `(5, 4, 3)`, `(9, 7, 3)`, `(10, 6, 3)`, `(9, 7, 6)`,
-  the width-one level-one entropy as a minimum over widths, and the maximum
-  kernel entropy at `(7, 6)`. `(1, 1, 3)` still needs `p_A = 1`.
+- Entropy rows still open: `(9, 7, 3)`, `(10, 6, 3)`, `(9, 7, 6)`, the
+  width-one level-one entropy as a minimum over widths, and the maximum kernel
+  entropy at `(7, 6)`. `(1, 1, 3)` still needs `p_A = 1`. `(5, 4, 3)` still
+  needs `p_A` and `min P`.
 - Partner counts, then the `3/16` comparison at `N = 128`.
 - `cor:sampling` and `cor:entanglement`.
 - Docstrings quoting the paper, tex numerals checked from Lean, and the paper
@@ -37,6 +41,6 @@
 
 ## Next
 
-The remaining profile entropies at narrow widths `4`, `6`, and `7`. The Fejér
-cells are already proved; each row is an entropy sum. Partner counts and the
-`3/16` comparison follow.
+The remaining profile entropies at narrow widths `6` and `7`. The Fejér cells
+are already proved; each row is an entropy sum. Partner counts and the `3/16`
+comparison follow.
