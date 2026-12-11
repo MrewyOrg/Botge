@@ -24,6 +24,8 @@ fields by spaces.
 | `P` (preview) | revision |
 | `X` (restore) | revision, expected current revision, scope `A` (all) or `S` (settings only) |
 
+An ordinary edit refused because the live catalog drifted from its history prints `Drift`.
+
 Each outcome is followed by the retained revisions, newest first, the live policy and the live
 additions as `ID:name:detail`, so every step compares the whole store.
 -/
@@ -53,7 +55,6 @@ def fmtAdd : AddOutcome → String
 def fmtRestore : RestoreOutcome → String
   | .Restored r => s!"Restored({r})"
   | .Stale => "Stale"
-  | .Untracked => "Untracked"
   | .Missing => "Missing"
   | .Unchanged => "Unchanged"
   | .AdditionsDisabled => "AdditionsDisabled"
@@ -70,10 +71,15 @@ def fmtStore (s : Store) : String :=
   let additions := fmtList (s.live.additions.map fun e => s!"{e.id}:{fmtName e.name}:{e.detail}")
   s!"r={revisions}|s={s.live.settings}|a={additions}"
 
+/-- Formats an ordinary edit's outcome, or `Drift` when it was refused for drift. -/
+def fmtEdit {β : Type} (fmt : β → String) : Option β → String
+  | some out => fmt out
+  | none => "Drift"
+
 def runOp (s : Store) : Op → Store × String
-  | .Add e => let (s', out) := addEmote s e; (s', fmtAdd out)
-  | .Remove x => let (s', out) := removeEmote s x; (s', toString out)
-  | .Settings st => ((saveSettings s st).1, "Saved")
+  | .Add e => let (s', out) := addEmote s e; (s', fmtEdit fmtAdd out)
+  | .Remove x => let (s', out) := removeEmote s x; (s', fmtEdit toString out)
+  | .Settings st => let (s', out) := saveSettings s st; (s', fmtEdit (fun () => "Saved") out)
   | .Untracked e => (untrackedAdd s e, "Written")
   | .Preview r => (s, fmtPreview (preview s r))
   | .Restore r e sc => let (s', out) := restore s r e sc; (s', fmtRestore out)

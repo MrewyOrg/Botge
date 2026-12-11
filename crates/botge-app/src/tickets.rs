@@ -242,24 +242,48 @@ impl<T, Time: Ord + Copy> PersonalTicketTable<T, Time> {
     Ok((ticket, response))
   }
 
-  /// Redeems a grant once, preserving it if the requester fails the ownership check.
+  /// Redeems a grant once, preserving it if the requester fails the ownership check. Its
+  /// deadline comes with it, so [`Self::put_back`] can return it unchanged.
   ///
   /// # Errors
   ///
   /// Returns an error for an unknown, expired, or foreign control.
-  pub(crate) fn redeem(
+  pub(crate) fn take(
     &mut self,
     owner: NonZeroU64,
     ticket: &str,
     now: Time,
-  ) -> Result<T, TicketProblem> {
+  ) -> Result<(T, Time), TicketProblem> {
     Self::authorized(self.0.waiting.get(ticket), owner, now)?;
     self
       .0
       .waiting
       .remove(ticket)
-      .map(|((_, grant), _)| grant)
+      .map(|((_, grant), expires)| (grant, expires))
       .ok_or(TicketProblem::Stale)
+  }
+
+  /// Returns a grant from [`Self::take`] under its old token and deadline, unless that deadline
+  /// has passed or the owner's or the pool's limit was reached while it was out; the grant is
+  /// then dropped, as if it had expired.
+  pub(crate) fn put_back(
+    &mut self,
+    owner: NonZeroU64,
+    ticket: &str,
+    grant: T,
+    expires: Time,
+    now: Time,
+  ) {
+    if expires > now
+      && self
+        .0
+        .has_room(now, |waiting| Self::owner_has_room(waiting, owner))
+    {
+      let _previous = self
+        .0
+        .waiting
+        .insert(ticket.to_owned(), ((owner, grant), expires));
+    }
   }
 
   /// Retires a control after checking `allow`, optionally replacing it in the same slot.
@@ -382,14 +406,24 @@ impl<T: Clone> PersonalTickets<T> {
     )
   }
 
-  /// Redeems a grant once, preserving it if the requester fails the ownership check.
+  /// Takes a grant out once, with its deadline, so a rejected input can [`Self::put_back`] it.
   ///
   /// # Errors
   ///
   /// Returns an error for an unknown, expired, or foreign control.
-  pub(crate) fn redeem(&self, owner: NonZeroU64, ticket: &str) -> Result<T, TicketProblem> {
+  pub(crate) fn take(
+    &self,
+    owner: NonZeroU64,
+    ticket: &str,
+  ) -> Result<(T, Instant), TicketProblem> {
     let mut table = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-    table.redeem(owner, ticket, Instant::now())
+    table.take(owner, ticket, Instant::now())
+  }
+
+  /// Returns a grant from [`Self::take`] under its old token, unless it has expired since.
+  pub(crate) fn put_back(&self, owner: NonZeroU64, ticket: &str, grant: T, expires: Instant) {
+    let mut table = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+    table.put_back(owner, ticket, grant, expires, Instant::now());
   }
 
   /// Retires the currently displayed control, optionally replacing it in the same slot.

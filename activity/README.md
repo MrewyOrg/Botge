@@ -1,8 +1,10 @@
-# Activity workspace
+# Botge Discord Activity
 
 TypeScript/SCSS Discord Activity (`src/`) and signed Go origin (`server/`).
 
 ## Quick commands
+
+From the repository root:
 
 ```sh
 npm run dev -w activity

@@ -119,12 +119,18 @@ fn confirmed_before(modal: &ModalInteraction) -> Option<MessageId> {
       .flat_map(|row| &row.components)
       .any(|component| {
         matches!(component, ActionRowComponent::InputText(input)
-                if input.custom_id == CONFIRMATION && input.value.as_deref() == Some("Yes"))
+                if input.custom_id == CONFIRMATION
+                  && input.value.as_deref().is_some_and(confirms))
       })
   {
     return None;
   }
   Some(MessageId::new(invocation.get()))
+}
+
+/// Accepts "yes" in any case with surrounding spaces, like the quote delete confirmation.
+fn confirms(answer: &str) -> bool {
+  answer.trim().eq_ignore_ascii_case("yes")
 }
 
 /// Rechecks permissions at submission before deleting any messages.

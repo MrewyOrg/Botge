@@ -1,4 +1,5 @@
 import BotgeKit
+import Foundation
 import Testing
 
 struct GuessLimitTests {
@@ -19,8 +20,36 @@ struct GuessLimitTests {
   }
 
   @Test
-  func `the limit counts characters, not bytes`() {
+  func `the limit counts Unicode scalars, not bytes`() {
     let round = GameState(phase: .round, round: 1, hint: "é_")
     #expect(round.limitedGuess("éèê") == "éè")
+  }
+
+  @Test
+  func `guesses are limited like the shared fixture`() throws {
+    struct Case: Decodable {
+      let about: String
+      let phase: String
+      let hint: String
+      let text: String
+      let expected: String
+    }
+    struct Fixture: Decodable {
+      let cases: [Case]
+    }
+
+    let fixture = try JSONDecoder().decode(
+      Fixture.self,
+      from: SharedFixture.data("game/guess-limit.json")
+    )
+    #expect(!fixture.cases.isEmpty)
+    for item in fixture.cases {
+      let state = GameState(
+        phase: item.phase == "round" ? .round : .reveal,
+        round: 1,
+        hint: item.hint
+      )
+      #expect(state.limitedGuess(item.text) == item.expected, "\(item.about)")
+    }
   }
 }

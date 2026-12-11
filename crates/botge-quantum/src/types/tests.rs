@@ -115,3 +115,31 @@ fn labels_are_distinct_and_every_failure_says_nothing_was_drawn() {
     assert!(error.to_string().contains("No emote was drawn"), "{error}");
   }
 }
+
+#[test]
+fn steps_bounds_match_lean_spec() -> Result<(), Box<dyn Error>> {
+  let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+  let spec_path = manifest_dir.join("../../quantum/proofs/spec.json");
+  let text = std::fs::read_to_string(spec_path)?;
+  let spec: serde_json::Value = serde_json::from_str(&text)?;
+  let budget = spec.get("budget").ok_or("missing budget object")?;
+  let min_level = budget
+    .get("min_level")
+    .and_then(serde_json::Value::as_i64)
+    .ok_or("missing min_level")?;
+  let max_level = budget
+    .get("max_level")
+    .and_then(serde_json::Value::as_i64)
+    .ok_or("missing max_level")?;
+  let default_level = budget
+    .get("default_level")
+    .and_then(serde_json::Value::as_u64)
+    .ok_or("missing default_level")?;
+  assert_eq!(u64::from(Steps::default().get()), default_level);
+  assert_eq!(Steps::try_from(min_level - 1).ok(), None);
+  assert_eq!(Steps::try_from(max_level + 1).ok(), None);
+  for level in min_level..=max_level {
+    assert_eq!(i64::from(Steps::try_from(level)?.get()), level);
+  }
+  Ok(())
+}

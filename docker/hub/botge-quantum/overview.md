@@ -1,5 +1,11 @@
 # Botge quantum sidecar (`mrewy/botge-quantum`)
 
+![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-banner-1024x576.png)
+
+[![CI](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/releases/latest)
+[![License](https://img.shields.io/github/license/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/blob/main/LICENSE.txt)
+
 An optional CPU-only sidecar for [Botge](https://github.com/MrewyOrg/Botge), the 7TV emote bot for
 Discord. It powers `/quantum-emote`: a simulated Q# spectral Bell circuit runs a single shot, and
 the measured result picks a base emote and an overlay emote to stack. There is no classical
@@ -19,8 +25,9 @@ sidecar is offline.
 
 ## Configuration
 
-- `BOTGE_QUANTUM_SECRET` (default empty): optional shared bearer token for `POST /v1/entangle`. Set
-  the same value on the bot. Empty turns auth off, for an isolated Compose network only.
+- `BOTGE_QUANTUM_SECRET` (required): shared bearer token for every route but `/healthz`. Set the
+  same value on the bot. The sidecar refuses to start when it is empty.
+- `BOTGE_SIDECAR_DOCS` (default off): set to `1` to serve `/docs` and `/openapi.json` for debugging.
 - `QDK_PYTHON_TELEMETRY` (default `none`): keeps QDK telemetry off.
 - `BOTGE_QUANTUM_IMAGE` (default `mrewy/botge-quantum`): Compose override for a tag or `@sha256`
   digest.

@@ -42,7 +42,7 @@ rust:
   - 'tests/fixtures/wire/**'
   - 'Cargo.{toml,lock}'
   - 'crates/**/Cargo.toml'
-  - 'quantum/proofs/certificate/Cargo.toml'
+  - 'quantum/proofs/spec.json'
   - 'clippy.toml'
   - 'rust*.toml'
   - '.cargo/**'
@@ -204,9 +204,11 @@ quantum-proofs:
 qsharp:
   - 'quantum/*.py'
   - 'quantum/tests/**'
+  - 'sidecars/**'
   - 'quantum/src/**'
   - 'quantum/qsharp.json'
   - 'quantum/docs/botge-quantum.tex'
+  - 'quantum/proofs/spec.json'
   - 'scripts/botge_dev/quantum/**'
   - 'quantum/lint-qsharp.ts'
   - 'package{,-lock}.json'
@@ -245,6 +247,7 @@ chemistry-proofs:
 chemistry:
   - 'chemistry/*.py'
   - 'chemistry/tests/**'
+  - 'sidecars/**'
   - 'chemistry/proofs/certificate/**'
   - 'pyproject.toml'
   - 'uv.lock'
@@ -376,6 +379,7 @@ release-quantum:
   - 'quantum/qsharp.json'
   - 'quantum/server.py'
   - 'quantum/src/BotgeQuantum.qs'
+  - 'sidecars/sidecar_auth.py'
 
 release-chemistry:
   - '.github/ci-filters.yml'
@@ -393,3 +397,4 @@ release-chemistry:
   - 'chemistry/depict.py'
   - 'chemistry/engine.py'
   - 'chemistry/server.py'
+  - 'sidecars/sidecar_auth.py'

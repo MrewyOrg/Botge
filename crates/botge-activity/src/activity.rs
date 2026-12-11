@@ -206,11 +206,17 @@ struct ReadSettings {
 }
 
 /// A one-use authorization code to exchange for the bearer token used by every other route.
+///
+/// The token is not tied to a guild: the Activity shares one token across its guild contexts,
+/// and every guild route checks the caller's membership. Older clients still send `guildId`,
+/// which is accepted and ignored.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Authorize {
-  guild_id: String,
   code: String,
+  /// Sent by Activity builds from before Botge 7.4; never read.
+  #[serde(default, rename = "guildId")]
+  _guild_id: serde::de::IgnoredAny,
 }
 
 /// Builds the Activity router with shared storage, emote resolution, and Discord access.
@@ -240,6 +246,7 @@ pub fn router<A: GuildAccess>(
   });
   let discord = shared_routes::<A>()
     .route("/auth", post(authenticate::<A>))
+    .route("/game/image/{token}", get(game::image::<A>))
     .route_layer(axum::middleware::from_fn_with_state(
       Arc::clone(&state),
       require_proxy::<A>,
@@ -250,7 +257,9 @@ pub fn router<A: GuildAccess>(
   if app_api == AppApi::Enabled {
     routes = routes.nest(
       "/app/v1",
-      shared_routes::<A>().route("/guilds", post(guilds::<A>)),
+      shared_routes::<A>()
+        .route("/guilds", post(guilds::<A>))
+        .route("/game/image/{token}", get(game::player_image::<A>)),
     );
   }
   routes
@@ -285,6 +294,9 @@ pub fn router<A: GuildAccess>(
 }
 
 /// The routes served to both the Discord Activity and the app; only their gate differs.
+///
+/// Round images are added per tree: the Activity loads them in plain image requests, while apps
+/// send their bearer token and must play in the round's room.
 fn shared_routes<A: GuildAccess>() -> Router<Arc<Activity<A>>> {
   Router::new()
     .route("/settings", post(voice::read_settings::<A>))
@@ -313,7 +325,6 @@ fn shared_routes<A: GuildAccess>() -> Router<Arc<Activity<A>>> {
     .route("/catalog/ws", get(watch::connect::<A>))
     .route("/game/join", post(game::join::<A>))
     .route("/game/ws", get(game::connect::<A>))
-    .route("/game/image/{token}", get(game::image::<A>))
 }
 
 /// Rejects a Discord Activity request whose proxy signature is missing, invalid, or expired
@@ -436,13 +447,12 @@ impl<A: GuildAccess> Activity<A> {
 ///
 /// # Errors
 ///
-/// Returns an error for invalid guild or code input, a full request limit, a rejected
-/// exchange, or the 20-second exchange deadline. No token is persisted.
+/// Returns an error for invalid code input, a full request limit, a rejected exchange, or the
+/// 20-second exchange deadline. No token is persisted.
 async fn authenticate<A: GuildAccess>(
   State(state): State<Arc<Activity<A>>>,
   Json(request): Json<Authorize>,
 ) -> Result<Json<AccessToken>, ApiError> {
-  discord_id(&request.guild_id).ok_or(ApiError::INVALID)?;
   let code = request.code;
   if code.is_empty()
     || code.len() > 512

@@ -53,21 +53,25 @@ identifiers before that truncation.
 ## HTTP contract & bot integration
 
 - `GET /healthz`: unauthenticated `{"status": "ok", "backend": "cpu"}`.
-- `POST /v1/entangle`: optional constant-time `Authorization: Bearer <BOTGE_QUANTUM_SECRET>`.
-  Accepts `base_pool_size`, `overlay_pool_size`, and `steps`. Pools exceeding 16 qubits return HTTP
-  `422`.
-- `crates/botge-quantum` enforces a 15-second deadline and at most 4 in-flight requests, with no
-  retries and no classical fallback.
+- Every other route requires a constant-time `Authorization: Bearer <BOTGE_QUANTUM_SECRET>`, checked
+  before the body is read, and the sidecar refuses to start without the secret.
+  `BOTGE_SIDECAR_DOCS=1` serves `/docs` and `/openapi.json`; they are off by default.
+- `POST /v1/entangle`: accepts `base_pool_size`, `overlay_pool_size`, and `steps`. Pools exceeding
+  16 qubits return HTTP `422`.
+- A request waits at most 10 s for the sampling lock, then gets HTTP `503` (`sidecar busy`) without
+  sampling; sampling itself stops after 15 s.
+- `crates/botge-quantum` enforces a 30-second deadline, which covers that wait and the sampling, and
+  at most 4 in-flight requests, with no retries and no classical fallback.
 
 ## Formal proofs & checks
 
-- **Lean 4 + Mathlib (`quantum/proofs/lean/`)**: `BotgeLean` theorems audited by `audit_axioms`
-  (only `propext`, `Classical.choice`, `Quot.sound`).
+- **Lean 4 + Mathlib (`quantum/proofs/lean/`)**: zero-backdoor proofs of all 11 specification labels
+  exported in `BotgeLean.Paper`, native `2⁻⁸⁰` fixed-point reflection certificates across all 42
+  kernels, all 414 triples, and every `tab:evaluated` row (`Cert*`), rechecked per module by
+  `leanchecker` and audited by `audit_axioms` (`[propext, Classical.choice, Quot.sound]`), with
+  constants exported to `quantum/proofs/spec.json`.
 - **SymPy & Z3 (`quantum/proofs/symbolic/`)**: section-by-section symbolic checks and counterexample
   tests.
-- **Interval certificate (`botge-quantum-certificate`)**: outward-rounded interval arithmetic
-  verifying all 414 admissible configurations against the evaluation table and the certificate
-  proposition.
 - **Full spec**:
   [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex).
 

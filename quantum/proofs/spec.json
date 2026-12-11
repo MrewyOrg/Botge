@@ -1,0 +1,124 @@
+{
+  "budget": {
+    "min_pool": 2,
+    "max_qubits": 16,
+    "max_base_bits": 10,
+    "max_overlay_bits": 7,
+    "max_base_pool": 1024,
+    "max_overlay_pool": 128,
+    "min_level": 1,
+    "max_level": 6,
+    "default_level": 3,
+    "admissible_pairs": 69,
+    "admissible_triples": 414,
+    "max_logical_depth": 29,
+    "max_gate_count": 79,
+    "shift_denominator": 40,
+    "shift_offset": 9,
+    "shifts": ["10/40", "11/40", "12/40", "13/40", "14/40", "15/40"]
+  },
+  "bounds": {
+    "acceptance_floor": "0.307495",
+    "exp_tau_upper": "3.2521",
+    "min_acceptance": "0.469031",
+    "min_acceptance_at": [10, 2, 6],
+    "max_exp_tau": "2.132055",
+    "max_tail_256": "4.147e-71",
+    "min_quadrant": "0.345671",
+    "min_info": "0.108381",
+    "min_norm_info_n2": "0.292098",
+    "min_kernel_ent": "0.600876",
+    "max_kernel_ent": "1.981016",
+    "max_cond_ent": "6.891619",
+    "max_cond_ent_at": [1, 7, 6],
+    "min_point_mass": "5.960689e-8",
+    "min_point_mass_at": [9, 7, 1],
+    "shift_038_norm_info": "0.285",
+    "design_ratio": "0.29",
+    "shift_3_16_cond_ent": "0.847121",
+    "shift_3_16_partners": "1.79891",
+    "info_9_7_3": "5.410863",
+    "info_9_7_6": "5.018984",
+    "cond_ent_9_7_3": "1.589137",
+    "partners_9_7_3": "3.00869",
+    "marginal_ratio": 1
+  },
+  "profiles": [
+    {
+      "config": [1, 1, 3],
+      "info": "0.2660",
+      "norm_info": "0.2660",
+      "cond_ent": "0.7340",
+      "accept": "1",
+      "min_prob": "1.031e-1",
+      "theorem": "BotgeLean.profile_1_1_3"
+    },
+    {
+      "config": [2, 2, 3],
+      "info": "0.8494",
+      "norm_info": "0.4247",
+      "cond_ent": "1.1506",
+      "accept": "0.6877",
+      "min_prob": "1.082e-2",
+      "theorem": "BotgeLean.profile_2_2_3"
+    },
+    {
+      "config": [5, 4, 3],
+      "info": "2.5130",
+      "norm_info": "0.6282",
+      "cond_ent": "1.4870",
+      "accept": "0.5076",
+      "min_prob": "8.017e-5",
+      "theorem": "BotgeLean.profile_5_4_3"
+    },
+    {
+      "config": [10, 2, 6],
+      "info": "0.5842",
+      "norm_info": "0.2921",
+      "cond_ent": "1.4158",
+      "accept": "0.4690",
+      "min_prob": "5.689e-5",
+      "theorem": "BotgeLean.profile_10_2_6"
+    },
+    {
+      "config": [9, 7, 3],
+      "info": "5.4109",
+      "norm_info": "0.7730",
+      "cond_ent": "1.5891",
+      "accept": "0.4972",
+      "min_prob": "7.803e-8",
+      "theorem": "BotgeLean.profile_9_7_3"
+    },
+    {
+      "config": [10, 6, 3],
+      "info": "4.4256",
+      "norm_info": "0.7376",
+      "cond_ent": "1.5744",
+      "accept": "0.4934",
+      "min_prob": "1.561e-7",
+      "theorem": "BotgeLean.profile_10_6_3"
+    },
+    {
+      "config": [9, 7, 6],
+      "info": "5.0190",
+      "norm_info": "0.7170",
+      "cond_ent": "1.9810",
+      "accept": "0.4957",
+      "min_prob": "1.018e-7",
+      "theorem": "BotgeLean.profile_9_7_6"
+    }
+  ],
+  "theorems": {
+    "def:spectral-bell": "BotgeLean.Paper.def_spectral_bell",
+    "thm:qft-dft": "BotgeLean.Paper.thm_qft_dft",
+    "prop:compile": "BotgeLean.Paper.prop_compile",
+    "thm:spectral": "BotgeLean.Paper.thm_spectral",
+    "cor:entanglement": "BotgeLean.Paper.cor_entanglement",
+    "cor:sampling": "BotgeLean.Paper.cor_sampling",
+    "prop:budget": "BotgeLean.Paper.prop_budget",
+    "thm:rejection": "BotgeLean.Paper.thm_rejection",
+    "prop:certificate": "BotgeLean.Paper.prop_certificate",
+    "def:order": "BotgeLean.Paper.def_order",
+    "rem:operations": "BotgeLean.Paper.rem_operations"
+  }
+}

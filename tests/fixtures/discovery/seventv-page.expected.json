@@ -1,0 +1,41 @@
+{
+  "pageCount": 7,
+  "emotes": [
+    {
+      "id": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+      "name": "catJAM",
+      "image": "/7tv-cdn/emote/01JABCDEFGHJKMNPQRSTVWXYZ0/2x.webp",
+      "preview": "/7tv-cdn/emote/01JABCDEFGHJKMNPQRSTVWXYZ0/4x.webp",
+      "animated": true,
+      "overlay": false,
+      "tags": ["dance", "cat"]
+    },
+    {
+      "id": "60ae958e229664e8667aea38",
+      "name": "RainTime",
+      "image": "/7tv-cdn/emote/60ae958e229664e8667aea38/1x.png",
+      "preview": null,
+      "animated": false,
+      "overlay": true,
+      "tags": []
+    },
+    {
+      "id": "01JB00000000000000000000EM",
+      "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "image": "/7tv-cdn/emote/01JB00000000000000000000EM/2x.avif",
+      "preview": "/7tv-cdn/emote/01JB00000000000000000000EM/3x.gif",
+      "animated": false,
+      "overlay": false,
+      "tags": ["Pog"]
+    },
+    {
+      "id": "01JB00000000000000000000NO",
+      "name": "noOverlayFlag",
+      "image": "/7tv-cdn/emote/01JB00000000000000000000NO/1x.webp",
+      "preview": "/7tv-cdn/emote/01JB00000000000000000000NO/4x.png",
+      "animated": false,
+      "overlay": false,
+      "tags": []
+    }
+  ]
+}

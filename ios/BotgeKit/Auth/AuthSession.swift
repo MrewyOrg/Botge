@@ -80,10 +80,14 @@ public actor AuthSession {
 
   /// Renews the tokens even if they look valid, after the API reported an expired token.
   ///
+  /// Discord may rotate the refresh token, so the renewed pair replaces the old one in memory
+  /// before it is saved: when saving fails, the next call uses it instead of the spent token.
+  ///
   /// - Returns: The renewed tokens.
   /// - Throws: ``AuthSessionError/signedOut`` without tokens, after a sign-out during the
-  ///   refresh, or when the refresh token is rejected, which signs the user out; otherwise
-  ///   ``LoginFailure`` when renewal fails.
+  ///   refresh, or when the refresh token is rejected, which signs the user out;
+  ///   ``SecretStoreError`` when the renewed tokens cannot be saved, though they are still used
+  ///   until the app ends; otherwise ``LoginFailure`` when renewal fails.
   @discardableResult
   public func renew() async throws -> OAuthTokens {
     if let renewal {
@@ -95,7 +99,7 @@ public actor AuthSession {
       }
     }
     guard let refreshToken = tokens?.refreshToken else {
-      try signOutLocally()
+      discard()
       throw AuthSessionError.signedOut
     }
 
@@ -110,24 +114,28 @@ public actor AuthSession {
         throw AuthSessionError.signedOut
       }
 
+      tokens = renewed
       try save(renewed)
       return renewed
     } catch LoginFailure.rejected {
-      try signOutLocally()
+      discard()
       throw AuthSessionError.signedOut
     }
   }
 
-  /// Revokes the access token at Discord when possible and deletes the saved tokens.
+  /// Deletes the saved tokens, then revokes the access token at Discord when possible.
   ///
+  /// The Keychain item is deleted before the session forgets the tokens, so a failed delete
+  /// leaves the user signed in, now and on the next launch, instead of signing them back in later.
   /// Revocation is best effort: logout completes offline, and the token then expires on its own.
   ///
-  /// - Throws: ``SecretStoreError`` when the Keychain item cannot be deleted.
+  /// - Throws: ``SecretStoreError`` when the Keychain item cannot be deleted; nothing is revoked.
   public func signOut() async throws {
-    if let accessToken = tokens?.accessToken {
+    let accessToken = tokens?.accessToken
+    try signOutLocally()
+    if let accessToken {
       _ = try? await transport.data(for: oauth.revokeRequest(token: accessToken))
     }
-    try signOutLocally()
   }
 
   /// Sends a token request and decodes the answer.
@@ -156,11 +164,20 @@ public actor AuthSession {
     tokens = new
   }
 
-  /// Forgets the tokens without contacting Discord.
+  /// Deletes the saved tokens, then forgets them, without contacting Discord.
   ///
-  /// - Throws: ``SecretStoreError`` when the Keychain item cannot be deleted.
+  /// - Throws: ``SecretStoreError`` when the Keychain item cannot be deleted; the tokens stay.
   private func signOutLocally() throws {
-    tokens = nil
     try store.delete(Self.tokenKey)
+    tokens = nil
+  }
+
+  /// Signs out after Discord refused the tokens.
+  ///
+  /// The delete is best effort: tokens left in the Keychain are refused again when they are next
+  /// renewed, which signs the user out then.
+  private func discard() {
+    try? store.delete(Self.tokenKey)
+    tokens = nil
   }
 }

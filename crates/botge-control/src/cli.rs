@@ -147,11 +147,8 @@ pub enum Command {
 pub struct DeployArgs {
   /// Service to deploy.
   pub service: CliDeployService,
-  /// Optional immutable `sha256:...` digest.
+  /// Immutable `sha256:...` digest; defaults to the pinned digest.
   pub digest: Option<String>,
-  /// Allow pulling `:latest` when no digest is pinned.
-  #[arg(long, conflicts_with = "digest")]
-  pub unpinned: bool,
 }
 
 /// Arguments for `rollback`.
@@ -159,7 +156,7 @@ pub struct DeployArgs {
 pub struct RollbackArgs {
   /// Service to roll back.
   pub service: CliDeployService,
-  /// Optional explicit `sha256:...` digest to roll back to.
+  /// A `sha256:...` digest from the rollback history; defaults to the next older one.
   #[arg(long)]
   pub to: Option<String>,
 }

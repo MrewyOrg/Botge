@@ -1,7 +1,5 @@
 """CPU-only FastAPI sidecar running RDKit organic reactions for Botge."""
 
-import os
-import secrets
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -17,13 +15,22 @@ from engine import (
     PoolTarget,
     ReactedOutcome,
 )
-from fastapi import FastAPI, Header, HTTPException, status
+from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
+from sidecar_auth import (
+    DOCS_URL,
+    OPENAPI_URL,
+    configured_secret,
+    docs_enabled,
+    install_bearer_auth,
+    require_secret,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
 MAX_EXCLUDED_INDICES: Final[int] = 2
+AUTH_ENV_VAR: Final[str] = 'BOTGE_CHEMISTRY_SECRET'
 
 _EXPLICIT_CONDITIONS: Final[dict[str, Literal['heat', 'acid', 'base', 'palladium']]] = {
     'heat': 'heat',
@@ -103,15 +110,6 @@ class HealthResponse(BaseModel):
     backend: Literal['rdkit-cpu'] = 'rdkit-cpu'
 
 
-def verify_bearer(authorization: str | None, expected_secret: str) -> None:
-    """Enforce optional constant-time Bearer token authorization."""
-    if not expected_secret:
-        return
-    expected_header = f'Bearer {expected_secret}'
-    if not secrets.compare_digest(authorization or '', expected_header):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='unauthorized')
-
-
 def _evaluate(
     engine: ChemistryEngine,
     payload: ReactRequest,
@@ -159,18 +157,22 @@ def _evaluate(
     )
 
 
-def create_app(*, secret: str | None = None) -> FastAPI:
-    """Construct the FastAPI chemistry sidecar application."""
-    configured_secret = (
-        os.environ.get('BOTGE_CHEMISTRY_SECRET', '') if secret is None else secret
-    ).strip()
+def create_app(*, secret: str | None = None, docs: bool | None = None) -> FastAPI:
+    """Construct the FastAPI chemistry sidecar application.
+
+    Startup fails when the bearer secret is blank, and every route but `/healthz` (and the docs,
+    when `BOTGE_SIDECAR_DOCS` enables them) needs `Authorization: Bearer <secret>`.
+    """
+    active_secret = configured_secret(AUTH_ENV_VAR, secret)
+    serve_docs = docs_enabled(override=docs)
     engine_holder: list[ChemistryEngine] = []
     executor_holder: list[ThreadPoolExecutor] = []
     lock = threading.Lock()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-        """Compile RDKit templates on startup and shut down the worker cleanly."""
+        """Check the secret, compile RDKit templates, and shut down the worker cleanly."""
+        require_secret(AUTH_ENV_VAR, active_secret)
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='rdkit-worker')
         engine_holder.append(ChemistryEngine())
         executor_holder.append(executor)
@@ -181,7 +183,15 @@ def create_app(*, secret: str | None = None) -> FastAPI:
             executor_holder.clear()
             engine_holder.clear()
 
-    application = FastAPI(title='Botge Chemistry Sidecar', version='1.0.0', lifespan=lifespan)
+    application = FastAPI(
+        title='Botge Chemistry Sidecar',
+        version='1.0.0',
+        lifespan=lifespan,
+        docs_url=DOCS_URL if serve_docs else None,
+        redoc_url=None,
+        openapi_url=OPENAPI_URL if serve_docs else None,
+    )
+    install_bearer_auth(application, active_secret, docs=serve_docs)
 
     @application.get('/healthz')
     def healthz() -> HealthResponse:
@@ -189,12 +199,8 @@ def create_app(*, secret: str | None = None) -> FastAPI:
         return HealthResponse()
 
     @application.post('/v1/react', response_model=ReactedResponse | NoReactionResponse)
-    def react(
-        payload: ReactRequest,
-        authorization: Annotated[str | None, Header()] = None,
-    ) -> ReactedResponse | NoReactionResponse:
+    def react(payload: ReactRequest) -> ReactedResponse | NoReactionResponse:
         """Evaluate one bimolecular reaction and return projected emote indices."""
-        verify_bearer(authorization, configured_secret)
         if not engine_holder or not executor_holder:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

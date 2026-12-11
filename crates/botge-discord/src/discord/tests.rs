@@ -6,17 +6,22 @@
   reason = "Fixture failures and assertion panics describe test failures"
 )]
 
-use std::assert_matches;
+use std::{assert_matches, sync::atomic::Ordering};
 
 use axum::{
   Json, Router,
   response::IntoResponse as _,
   routing::{get, post},
 };
+use botge_app::access::GuildAccess;
 use serde_json::json;
+use serenity::all::{CommandInteraction, ComponentInteraction, Message, ModalInteraction};
+use tokio::sync::Notify;
 
 use super::*;
-use crate::test_support::{fixture_routes, gateway_member, guild, redirect_oauth};
+use crate::test_support::{
+  authorization, authorization_for, fixture_routes, gateway_member, guild, redirect_oauth,
+};
 use crate::tests::{TestServer, http_for, user};
 
 #[tokio::test]
@@ -43,16 +48,16 @@ async fn distinguishes_client_rejection_and_sanitizes_transport_and_decode_failu
         }),
       )
       .route(
-        "/api/v10/users/@me",
+        "/api/v10/oauth2/@me",
         get(|headers: axum::http::HeaderMap| async move {
           match headers
             .get("authorization")
             .and_then(|value| value.to_str().ok())
           {
-            Some("Bearer bad-id") => (StatusCode::OK, Json(json!({"id":"invalid"}))),
+            Some("Bearer bad-id") => (StatusCode::OK, Json(authorization("invalid"))),
             Some("Bearer bad-json") => (StatusCode::OK, Json(json!({}))),
             Some("Bearer unavailable") => (StatusCode::SERVICE_UNAVAILABLE, Json(json!({}))),
-            _ => (StatusCode::OK, Json(user("2"))),
+            _ => (StatusCode::OK, Json(authorization("2"))),
           }
         }),
       )
@@ -120,6 +125,60 @@ async fn distinguishes_client_rejection_and_sanitizes_transport_and_decode_failu
   Ok(())
 }
 
+/// SEC-001: a token another application obtained for the same user must not identify them.
+#[tokio::test]
+async fn accepts_only_tokens_issued_to_botge_with_the_identify_scope() -> anyhow::Result<()> {
+  let server = TestServer::start(Router::new().route(
+    "/api/v10/oauth2/@me",
+    get(|headers: axum::http::HeaderMap| async move {
+      let token = headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .unwrap_or_default()
+        .to_owned();
+      Json(match token.as_str() {
+        "other-application" => authorization_for("99", "2", &["identify", "guilds"]),
+        "no-identify" => authorization_for("1", "2", &["guilds"]),
+        "identify-without-user" => {
+          json!({"application":{"id":"1"},"scopes":["identify"],"expires":"2099-01-01T00:00:00+00:00"})
+        }
+        "bad-application" => authorization_for("not-a-snowflake", "2", &["identify"]),
+        _ => authorization("2"),
+      })
+    }),
+  ))
+  .await?;
+  let access = DiscordAccess::new(
+    OAuthClient {
+      application_id: NonZeroU64::MIN,
+      secret: "fixture".into(),
+    },
+    UserId::new(42),
+    Arc::new(http_for(&server)),
+    empty_gateway(),
+  )?;
+  assert_eq!(
+    access.identify(&Credential::new("botge".into())).await.ok(),
+    Some(UserId::new(2))
+  );
+  for token in [
+    "other-application",
+    "no-identify",
+    "identify-without-user",
+    "bad-application",
+  ] {
+    let error = access
+      .identify(&Credential::new(token.into()))
+      .await
+      .err()
+      .ok_or_else(|| anyhow::anyhow!("{token} was accepted"))?;
+    assert_eq!(error.0, ApiError::UNAUTHORIZED.0, "{token}");
+    assert_eq!(error.1, ApiError::UNAUTHORIZED.1, "{token}");
+  }
+  Ok(())
+}
+
 /// Gateway stand-in that records no interactions.
 #[derive(Debug)]
 struct IdleHandler;
@@ -179,6 +238,7 @@ fn waits_for_ready_after_the_gateway_reconnects() {
     registration: tokio::sync::OnceCell::new(),
     ready,
     voice_changed: Arc::new(Notify::new()),
+    members: MemberCache::default(),
   };
   events.set_gateway_stage(serenity::gateway::ConnectionStage::Disconnected);
   assert!(!*receiver.borrow());
@@ -221,6 +281,7 @@ fn gateway(cache: &Arc<Cache>) -> Gateway {
   Gateway {
     cache: Arc::clone(cache),
     ready: watch::channel(true).1,
+    members: MemberCache::default(),
   }
 }
 
@@ -250,8 +311,9 @@ async fn administrator(access: &DiscordAccess, credential: &Credential) -> anyho
   clippy::too_many_lines,
   reason = "Keep the sequential fixture setup, actions, and assertions in one scenario"
 )]
-async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::Result<()> {
-  use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+async fn reuses_identity_and_rest_members_until_their_windows_end_or_a_removal()
+-> anyhow::Result<()> {
+  use std::sync::atomic::{AtomicBool, AtomicUsize};
   let exchanges = Arc::new(AtomicUsize::new(0));
   let identities = Arc::new(AtomicUsize::new(0));
   let revoked = Arc::new(AtomicBool::new(false));
@@ -299,7 +361,7 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
       }),
     )
     .route(
-      "/api/v10/users/@me",
+      "/api/v10/oauth2/@me",
       get({
         let identities = Arc::clone(&identities);
         let revoked = Arc::clone(&revoked);
@@ -311,13 +373,15 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
             if revoked.load(Ordering::Relaxed) {
               Err(StatusCode::UNAUTHORIZED)
             } else {
-              Ok(Json(user("2")))
+              Ok(Json(authorization("2")))
             }
           }
         }
       }),
     );
   let server = TestServer::start(routes).await?;
+  let gateway = loaded_gateway()?;
+  let members = gateway.members.clone();
   let mut access = DiscordAccess::new(
     OAuthClient {
       application_id: NonZeroU64::MIN,
@@ -325,7 +389,7 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
     },
     UserId::new(42),
     Arc::new(http_for(&server)),
-    loaded_gateway()?,
+    gateway,
   )?;
   let token = access
     .exchange_code("one-use")
@@ -351,13 +415,21 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
     administrator(&access, &credential).await?,
     "cached member within the window"
   );
-  // Once the REST copy expires, the departure applies.
-  access.set_member_ttl(Duration::ZERO);
+  // A removal or ban reported by the gateway applies at once (RULE-006).
+  assert_eq!(format!("{members:?}"), "MemberCache { .. }");
+  members.forget(GuildId::new(1), UserId::new(2));
   assert_matches!(
     access.membership(NonZeroU64::MIN, &credential).await,
     Err(ApiError(FailureKind::PermissionDenied, _))
   );
   assert_eq!(member_fetches.load(Ordering::Relaxed), 2);
+  // Without a gateway event, the departure applies once the REST copy expires.
+  access.set_member_ttl(Duration::ZERO);
+  assert_matches!(
+    access.membership(NonZeroU64::MIN, &credential).await,
+    Err(ApiError(FailureKind::PermissionDenied, _))
+  );
+  assert_eq!(member_fetches.load(Ordering::Relaxed), 3);
   revoked.store(true, Ordering::Relaxed);
   assert!(
     access.user_id(&credential).await.is_ok(),
@@ -374,6 +446,51 @@ async fn reuses_identity_and_rest_members_until_their_windows_end() -> anyhow::R
   assert_matches!(access.user_id(&credential).await, Err(_));
   assert_eq!(exchanges.load(Ordering::Relaxed), 1);
   assert_eq!(identities.load(Ordering::Relaxed), 3);
+  Ok(())
+}
+
+/// A removal that arrives while a member's REST fetch is in flight keeps that fetch out of the
+/// cache, so the removed member is asked about again (RULE-006).
+#[tokio::test]
+async fn a_removal_during_a_member_fetch_keeps_the_fetch_uncached() -> anyhow::Result<()> {
+  use std::sync::atomic::AtomicUsize;
+  let gateway = loaded_gateway()?;
+  let members = gateway.members.clone();
+  let fetches = Arc::new(AtomicUsize::new(0));
+  let routes = Router::new()
+    .route(
+      "/api/v10/guilds/1/members/{id}",
+      get({
+        let fetches = Arc::clone(&fetches);
+        move || {
+          // Discord reports the removal after it answered, but before the answer is cached.
+          if fetches.fetch_add(1, Ordering::Relaxed) == 0 {
+            members.forget(GuildId::new(1), UserId::new(2));
+          }
+          std::future::ready(Json(gateway_member("2")))
+        }
+      }),
+    )
+    .route(
+      "/api/v10/oauth2/@me",
+      get(|| std::future::ready(Json(authorization("2")))),
+    );
+  let server = TestServer::start(routes).await?;
+  let access = DiscordAccess::new(
+    OAuthClient {
+      application_id: NonZeroU64::MIN,
+      secret: "fixture".into(),
+    },
+    UserId::new(42),
+    Arc::new(http_for(&server)),
+    gateway,
+  )?;
+  let credential = Credential::new("session".to_owned());
+  assert!(administrator(&access, &credential).await?);
+  assert!(administrator(&access, &credential).await?);
+  assert!(administrator(&access, &credential).await?);
+  // The overtaken fetch was not cached; the next one was.
+  assert_eq!(fetches.load(Ordering::Relaxed), 2);
   Ok(())
 }
 
@@ -530,7 +647,7 @@ async fn forwards_oauth_diagnostics_to_legacy_logging_without_secrets() -> anyho
         }),
       )
       .route(
-        "/api/v10/users/@me",
+        "/api/v10/oauth2/@me",
         get(|headers: axum::http::HeaderMap| async move {
           assert_eq!(
             headers
@@ -538,7 +655,7 @@ async fn forwards_oauth_diagnostics_to_legacy_logging_without_secrets() -> anyho
               .and_then(|value| value.to_str().ok()),
             Some("Bearer never-print-this-token")
           );
-          Json(user("2"))
+          Json(authorization("2"))
         }),
       ),
   )
@@ -575,7 +692,7 @@ fn shows_the_project_link_as_a_watching_status() {
 
 #[tokio::test]
 async fn reuses_denials_briefly_and_pauses_oauth_after_a_rate_limit() -> anyhow::Result<()> {
-  use std::sync::atomic::{AtomicUsize, Ordering};
+  use std::sync::atomic::AtomicUsize;
   drop(
     tracing_subscriber::fmt()
       .with_max_level(tracing::Level::WARN)
@@ -586,7 +703,7 @@ async fn reuses_denials_briefly_and_pauses_oauth_after_a_rate_limit() -> anyhow:
   let members = Arc::new(AtomicUsize::new(0));
   let routes = Router::new()
     .route(
-      "/api/v10/users/@me",
+      "/api/v10/oauth2/@me",
       get({
         let identities = Arc::clone(&identities);
         move |headers: axum::http::HeaderMap| {
@@ -603,7 +720,7 @@ async fn reuses_denials_briefly_and_pauses_oauth_after_a_rate_limit() -> anyhow:
                 Json(json!({"message":"You are being rate limited.","retry_after":30})),
               )
                 .into_response(),
-              _ => Json(user("3")).into_response(),
+              _ => Json(authorization("3")).into_response(),
             }
           }
         }
@@ -686,11 +803,10 @@ fn gateway_guild(owner: &str, members: &[&str]) -> anyhow::Result<serenity::all:
 
 /// Identity routes plus a member route that counts every read and denies it.
 fn gateway_rest_routes(rest_reads: &Arc<std::sync::atomic::AtomicUsize>) -> Router {
-  use std::sync::atomic::Ordering;
   let rest_reads = Arc::clone(rest_reads);
   Router::new()
     .route(
-      "/api/v10/users/@me",
+      "/api/v10/oauth2/@me",
       get(|headers: axum::http::HeaderMap| async move {
         let id = headers
           .get("authorization")
@@ -698,7 +814,7 @@ fn gateway_rest_routes(rest_reads: &Arc<std::sync::atomic::AtomicUsize>) -> Rout
           .and_then(|value| value.strip_prefix("Bearer "))
           .unwrap_or("42")
           .to_owned();
-        Json(user(&id))
+        Json(authorization(&id))
       }),
     )
     .route(
@@ -717,7 +833,6 @@ fn gateway_rest_routes(rest_reads: &Arc<std::sync::atomic::AtomicUsize>) -> Rout
 
 #[tokio::test]
 async fn reads_guild_rules_and_channels_from_the_gateway_cache() -> anyhow::Result<()> {
-  use std::sync::atomic::Ordering;
   let rest_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
   let routes = gateway_rest_routes(&rest_reads);
   let server = TestServer::start(routes).await?;
@@ -798,7 +913,6 @@ async fn reads_guild_rules_and_channels_from_the_gateway_cache() -> anyhow::Resu
 
 #[tokio::test]
 async fn lists_shared_servers_from_the_gateway_cache_and_skips_denied_ones() -> anyhow::Result<()> {
-  use std::sync::atomic::Ordering;
   let rest_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
   let server = TestServer::start(gateway_rest_routes(&rest_reads)).await?;
   let cache = Arc::new(Cache::new());
@@ -813,6 +927,7 @@ async fn lists_shared_servers_from_the_gateway_cache_and_skips_denied_ones() -> 
     Gateway {
       cache: Arc::clone(&cache),
       ready: waiting,
+      members: MemberCache::default(),
     },
   )?;
   let list = async |token: &str| {
@@ -855,6 +970,7 @@ async fn answers_starting_until_the_gateway_delivers_a_guild() -> anyhow::Result
     Gateway {
       cache: Arc::clone(&cache),
       ready: waiting,
+      members: MemberCache::default(),
     },
   )?;
   let owner = Credential::new("2".into());
@@ -896,7 +1012,7 @@ fn evicts_expired_entries_then_everything_when_full() {
 #[tokio::test]
 async fn keeps_upstream_member_failures_and_unidentified_exchanges_uncached() -> anyhow::Result<()>
 {
-  use std::sync::atomic::{AtomicUsize, Ordering};
+  use std::sync::atomic::AtomicUsize;
   let member_fetches = Arc::new(AtomicUsize::new(0));
   let routes = Router::new()
     .route(
@@ -904,7 +1020,7 @@ async fn keeps_upstream_member_failures_and_unidentified_exchanges_uncached() ->
       post(|| async { Json(json!({"access_token":"unidentified","expires_in":3600})) }),
     )
     .route(
-      "/api/v10/users/@me",
+      "/api/v10/oauth2/@me",
       get(|headers: axum::http::HeaderMap| async move {
         let token = headers
           .get("authorization")
@@ -915,7 +1031,7 @@ async fn keeps_upstream_member_failures_and_unidentified_exchanges_uncached() ->
         if token == "unidentified" {
           StatusCode::SERVICE_UNAVAILABLE.into_response()
         } else {
-          Json(user(&token)).into_response()
+          Json(authorization(&token)).into_response()
         }
       }),
     )
@@ -959,5 +1075,39 @@ async fn keeps_upstream_member_failures_and_unidentified_exchanges_uncached() ->
     );
   }
   assert_eq!(member_fetches.load(Ordering::Relaxed), 2);
+  Ok(())
+}
+
+#[tokio::test]
+async fn reports_a_server_list_whose_member_lookup_fails_upstream() -> anyhow::Result<()> {
+  let routes = Router::new()
+    .route(
+      "/api/v10/oauth2/@me",
+      get(|| async { Json(authorization("2")) }),
+    )
+    .route(
+      "/api/v10/guilds/1/members/{id}",
+      get(|| async {
+        (
+          StatusCode::SERVICE_UNAVAILABLE,
+          Json(json!({"code":0,"message":"unavailable"})),
+        )
+      }),
+    );
+  let server = TestServer::start(routes).await?;
+  let access = DiscordAccess::new(
+    OAuthClient {
+      application_id: NonZeroU64::MIN,
+      secret: "fixture".into(),
+    },
+    UserId::new(42),
+    Arc::new(http_for(&server)),
+    loaded_gateway()?,
+  )?;
+  // Leaving the server out would hide it until the next refresh, so the whole list fails.
+  assert_matches!(
+    access.guilds(&Credential::new("2".into())).await,
+    Err(ApiError(FailureKind::Upstream, _))
+  );
   Ok(())
 }

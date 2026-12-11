@@ -506,13 +506,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "botge-quantum-certificate"
-version = "7.4.0"
-dependencies = [
- "botge-quantum",
-]
-
-[[package]]
 name = "botge-storage"
 version = "7.4.0"
 dependencies = [

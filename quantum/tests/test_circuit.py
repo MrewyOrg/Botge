@@ -7,6 +7,7 @@ The dump is big-endian: the first allocated qubit is the most significant bit.
 import cmath
 import gc
 import importlib
+import json
 import math
 import os
 import unittest
@@ -255,6 +256,22 @@ class SpectralBellStateTests(unittest.TestCase):
         """Comparing state vectors of different sizes is an error, not a silent truncation."""
         with self.assertRaisesRegex(ValueError, 'State sizes differ: 1 and 2'):
             distance(basis(0, 1), basis(0, 2))
+
+    def test_constants_and_schedule_match_lean_spec(self) -> None:
+        """Q# shift schedule and acceptance floor stay aligned with Lean `spec.json`."""
+        spec = json.loads((QUANTUM_DIR / 'proofs' / 'spec.json').read_text(encoding='utf-8'))
+        self.assertAlmostEqual(
+            ACCEPTANCE_FLOOR,
+            float(spec['bounds']['acceptance_floor']),
+            places=12,
+        )
+        budget = spec['budget']
+        context = CONTEXT(target_profile=BASE, project_root=str(QUANTUM_DIR))
+        shift_at_level = cast('Any', context.code).BotgeQuantum.ShiftAtLevel
+        for level in range(budget['min_level'], budget['max_level'] + 1):
+            expected = (level + budget['shift_offset']) / budget['shift_denominator']
+            actual = cast('list[float]', context.run(shift_at_level, 1, level))[0]
+            self.assertAlmostEqual(actual, expected, places=12)
 
 
 def tearDownModule() -> None:

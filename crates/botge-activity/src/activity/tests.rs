@@ -291,7 +291,20 @@ impl Fixture {
     path: &str,
     signed: bool,
   ) -> anyhow::Result<(StatusCode, Option<String>, Vec<u8>)> {
+    self.get_as(path, signed, None).await
+  }
+
+  /// Sends a GET request, signed as the Activity's proxy and with an app's bearer as asked.
+  pub(super) async fn get_as(
+    &self,
+    path: &str,
+    signed: bool,
+    bearer: Option<&str>,
+  ) -> anyhow::Result<(StatusCode, Option<String>, Vec<u8>)> {
     let mut request = Request::builder().method(Method::GET).uri(path);
+    if let Some(bearer) = bearer {
+      request = request.header(header::AUTHORIZATION, format!("Bearer {bearer}"));
+    }
     if signed {
       for (name, value) in self.signature()? {
         request = request.header(name, value);
@@ -389,6 +402,7 @@ fn bounds_production_authentication_and_command_future_sizes() -> anyhow::Result
       crate::discord::Gateway {
         cache: Arc::new(serenity::cache::Cache::new()),
         ready: tokio::sync::watch::channel(true).1,
+        members: crate::discord::MemberCache::default(),
       },
     )?,
     proxy: base.proxy,
@@ -403,8 +417,8 @@ fn bounds_production_authentication_and_command_future_sizes() -> anyhow::Result
   let authentication = authenticate(
     State(Arc::clone(&state)),
     Json(Authorize {
-      guild_id: "1".into(),
       code: "fixture".into(),
+      _guild_id: serde::de::IgnoredAny,
     }),
   );
   let commands = crate::commands::Commands::new(Arc::clone(&state.application), None);
@@ -533,8 +547,24 @@ async fn exchanges_codes_and_reuses_tokens_without_skipping_write_authorization(
     StatusCode::UNPROCESSABLE_ENTITY,
     "the auth route needs a code, not a bearer token"
   );
+  // The token is not bound to a guild (RULE-003): the body needs only the code, and the
+  // `guildId` older Activity builds send is ignored, even when malformed.
+  for body in [
+    json!({"code":"admin"}),
+    json!({"guildId":"not-a-guild", "code":"admin"}),
+  ] {
+    assert_eq!(fixture.post("/auth", &body, true).await?.0, StatusCode::OK);
+  }
+  assert_eq!(
+    fixture
+      .post("/auth", &json!({"code":"admin", "extra":true}), true)
+      .await?
+      .0,
+    StatusCode::UNPROCESSABLE_ENTITY,
+    "unknown fields are still refused"
+  );
   for code in ["", "invalid code", &"a".repeat(513)] {
-    let body = json!({"guildId":"1", "code":code});
+    let body = json!({"code":code});
     assert_eq!(
       fixture.post("/auth", &body, true).await?.0,
       StatusCode::BAD_REQUEST
@@ -795,9 +825,16 @@ async fn app_routes_use_bearer_tokens_without_a_proxy_signature() -> anyhow::Res
       .0,
     StatusCode::NOT_FOUND
   );
-  // Round images load by their token alone on the app route.
+  // Apps send their bearer with round images, so the app route refuses a request without it.
   assert_eq!(
     fixture.get("/app/v1/game/image/unknown", false).await?.0,
+    StatusCode::BAD_REQUEST
+  );
+  assert_eq!(
+    fixture
+      .get_as("/app/v1/game/image/unknown", false, Some("admin"))
+      .await?
+      .0,
     StatusCode::NOT_FOUND
   );
   assert_eq!(

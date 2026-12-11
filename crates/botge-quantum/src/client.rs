@@ -11,10 +11,10 @@ use crate::{EntangleRequest, QuantumError, Sample, Secret};
 
 /// Whole-request deadline, including time queued behind the sidecar's sampling lock.
 ///
-/// A full budget of 256 draws at `(9, 7)` takes about eight seconds. This deadline covers that
-/// budget, including time queued behind the sidecar's sampling lock, so a completed rejection
-/// budget surfaces as HTTP 503 rather than a client timeout.
-const TIMEOUT: Duration = Duration::from_secs(15);
+/// The sidecar waits at most 10 s for its lock and then samples for at most 15 s, answering
+/// HTTP 503 when either runs out. This deadline outlasts both, so the sidecar never samples for
+/// a request the bot has given up on, and its 503 arrives before a client timeout.
+const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Requests that may wait on the sidecar at once; it serializes sampling behind one lock.
 const MAX_IN_FLIGHT: usize = 4;
@@ -24,6 +24,9 @@ const MAX_BODY_BYTES: usize = 1024;
 
 /// The `detail` of the sidecar's HTTP 503 when rejection sampling runs out of shots.
 const EXHAUSTED_DETAIL: &str = "rejection sampling budget exhausted";
+
+/// The `detail` of the sidecar's HTTP 503 when a request waited too long for its sampling lock.
+const BUSY_DETAIL: &str = "sidecar busy";
 
 /// Sends entanglement requests to the Q# sidecar without retries or a classical fallback.
 #[derive(Debug)]
@@ -35,7 +38,7 @@ pub struct QuantumClient {
 }
 
 impl QuantumClient {
-  /// Targets `v1/entangle` under `base`'s path with a fifteen-second deadline and no redirects.
+  /// Targets `v1/entangle` under `base`'s path with a thirty-second deadline and no redirects.
   ///
   /// `secret`, when present, is sent as a Bearer token.
   ///
@@ -130,13 +133,16 @@ impl QuantumClient {
       // Only the sampler's own 503 means exhaustion; any other 503, such as one from a proxy in
       // front of the sidecar, means the sidecar is unavailable.
       let error = if status == StatusCode::SERVICE_UNAVAILABLE {
-        if read_body(&mut response)
+        match read_body(&mut response)
           .await
-          .is_ok_and(|body| exhausted(&body))
+          .ok()
+          .as_deref()
+          .and_then(detail)
+          .as_deref()
         {
-          QuantumError::Exhausted
-        } else {
-          QuantumError::Unavailable
+          Some(EXHAUSTED_DETAIL) => QuantumError::Exhausted,
+          Some(BUSY_DETAIL) => QuantumError::Busy,
+          _ => QuantumError::Unavailable,
         }
       } else if status.is_client_error() {
         QuantumError::Refused
@@ -180,10 +186,11 @@ struct Rejection {
   detail: String,
 }
 
-/// Whether `body` is the sidecar's rejection-sampling exhaustion error.
-fn exhausted(body: &[u8]) -> bool {
+/// The `detail` of the sidecar's JSON error `body`, if it is one.
+fn detail(body: &[u8]) -> Option<String> {
   serde_json::from_slice::<Rejection>(body)
-    .is_ok_and(|rejection| rejection.detail == EXHAUSTED_DETAIL)
+    .ok()
+    .map(|rejection| rejection.detail)
 }
 
 /// A failed request: the client-safe error and a diagnostic detail for the operator log.

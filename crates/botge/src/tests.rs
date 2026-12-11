@@ -81,6 +81,15 @@ async fn gateway(
             &botge_discord::test_support::gateway_guild("2", &["42"]),
           ))
           .await?;
+        // A member leaving reaches the handler that forgets their REST record.
+        sequence += 1;
+        socket
+          .send(dispatch(
+            "GUILD_MEMBER_REMOVE",
+            sequence,
+            &json!({"guild_id":"1","user":user("3")}),
+          ))
+          .await?;
         sequence += 1;
         socket
           .send(dispatch("RESUMED", sequence, &json!({})))
@@ -242,6 +251,7 @@ async fn rejects_activity_startup_when_identity_or_listener_is_unavailable() -> 
       discord::Gateway {
         cache: Arc::new(serenity::cache::Cache::new()),
         ready: watch::channel(true).1,
+        members: discord::MemberCache::default(),
       },
       Arc::clone(&emotes),
       Arc::new(Notify::new()),
@@ -423,6 +433,31 @@ fn enables_quantum_only_with_a_valid_sidecar_url() {
   ] {
     assert!(read(invalid).is_err(), "{invalid:?}");
   }
+}
+
+#[test]
+fn warns_when_a_sidecar_url_has_no_secret() -> Result<()> {
+  let logs = botge_test_support::TestLogs::default();
+  tracing::subscriber::with_default(logs.subscriber(), || {
+    let env = HashMap::from([
+      ("DISCORD_TOKEN", "fixture"),
+      ("BOTGE_QUANTUM_URL", "http://quantum:3090"),
+      ("BOTGE_CHEMISTRY_URL", "http://chemistry:3091"),
+      ("BOTGE_CHEMISTRY_SECRET", "fixture"),
+    ]);
+    let options = Options::read(&|key| env.get(key).map(ToString::to_string));
+    assert!(options.is_ok_and(|options| options.quantum.is_some()));
+  });
+  let text = logs.text()?;
+  assert_eq!(
+    text
+      .matches("sidecar URL is set without its secret")
+      .count(),
+    1
+  );
+  assert!(text.contains("BOTGE_QUANTUM_SECRET"));
+  assert!(!text.contains("BOTGE_CHEMISTRY_SECRET"));
+  Ok(())
 }
 
 #[test]
@@ -679,6 +714,7 @@ async fn keeps_disabled_activity_idle_and_rejects_invalid_api_configuration() ->
       discord::Gateway {
         cache: Arc::new(serenity::cache::Cache::new()),
         ready: watch::channel(true).1,
+        members: discord::MemberCache::default(),
       },
       Arc::clone(&emotes),
       Arc::clone(&changed),
@@ -700,6 +736,7 @@ async fn keeps_disabled_activity_idle_and_rejects_invalid_api_configuration() ->
       discord::Gateway {
         cache: Arc::new(serenity::cache::Cache::new()),
         ready: watch::channel(true).1,
+        members: discord::MemberCache::default(),
       },
       emotes,
       changed,

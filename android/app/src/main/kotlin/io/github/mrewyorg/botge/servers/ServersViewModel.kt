@@ -66,15 +66,31 @@ class ServersViewModel(
         selection.select(id)
     }
 
-    /** Logs out: revokes the token when possible and forgets the selection. */
+    /**
+     * Logs out: removes the saved login, revokes the token when possible and forgets the selection.
+     *
+     * When the saved login cannot be removed, the user stays signed in and is told, so the next
+     * launch does not sign them back in unexpectedly.
+     */
     fun signOut() {
         viewModelScope.launch {
-            selection.clear()
-            try {
-                session.signOut()
-            } catch (_: SecretStoreException) {
-                // The tokens are already forgotten in memory; the file goes on the next login.
+            val signedOut =
+                try {
+                    session.signOut()
+                    true
+                } catch (_: SecretStoreException) {
+                    !session.isSignedIn.value
+                }
+            if (signedOut) {
+                selection.clear()
+            } else {
+                state.update { it.copy(signOutFailed = true) }
             }
         }
+    }
+
+    /** Closes the message that logging out failed. */
+    fun dismissSignOutFailure() {
+        state.update { it.copy(signOutFailed = false) }
     }
 }

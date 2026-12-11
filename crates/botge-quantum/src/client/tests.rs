@@ -101,11 +101,13 @@ async fn maps_error_statuses_without_retrying() -> Result<()> {
   let logs = TestLogs::default();
   let _logging = tracing::subscriber::set_default(logs.subscriber());
   let exhausted = json!({"detail": EXHAUSTED_DETAIL}).to_string();
+  let busy = json!({"detail": BUSY_DETAIL}).to_string();
   let other = json!({"detail": "upstream restarting"}).to_string();
   for (status, body, expected) in [
     (401, "{}".to_owned(), QuantumError::Refused),
     (422, "{}".to_owned(), QuantumError::Refused),
     (503, exhausted, QuantumError::Exhausted),
+    (503, busy, QuantumError::Busy),
     (503, other, QuantumError::Unavailable),
     (503, "{}".to_owned(), QuantumError::Unavailable),
     (

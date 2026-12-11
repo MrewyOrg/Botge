@@ -70,3 +70,50 @@ fn keeps_every_register_half_occupied_within_sixteen_qubits() {
     }
   }
 }
+
+#[test]
+fn matches_lean_spec_budget() -> Result<(), Box<dyn Error>> {
+  let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+  let spec_path = manifest_dir.join("../../quantum/proofs/spec.json");
+  let text = std::fs::read_to_string(spec_path)?;
+  let spec: serde_json::Value = serde_json::from_str(&text)?;
+  let budget = spec.get("budget").ok_or("missing budget object")?;
+  assert_eq!(
+    budget.get("min_pool").and_then(serde_json::Value::as_u64),
+    Some(u64::try_from(MIN_POOL)?)
+  );
+  assert_eq!(
+    budget.get("max_qubits").and_then(serde_json::Value::as_u64),
+    Some(u64::from(QUBIT_BUDGET))
+  );
+  assert_eq!(
+    budget
+      .get("max_base_bits")
+      .and_then(serde_json::Value::as_u64),
+    Some(u64::from(MAX_BASE_BITS))
+  );
+  assert_eq!(
+    budget
+      .get("max_overlay_bits")
+      .and_then(serde_json::Value::as_u64),
+    Some(u64::from(MAX_OVERLAY_BITS))
+  );
+
+  let mut pairs = std::collections::BTreeSet::new();
+  for nb in 1..=MAX_BASE_BITS {
+    for no in 1..=MAX_OVERLAY_BITS {
+      if nb + no <= QUBIT_BUDGET {
+        let built = Budget::new(1 << nb, 1 << no)?;
+        assert_eq!((built.base_bits(), built.overlay_bits()), (nb, no));
+        pairs.insert((nb, no));
+      }
+    }
+  }
+  assert_eq!(
+    budget
+      .get("admissible_pairs")
+      .and_then(serde_json::Value::as_u64),
+    Some(u64::try_from(pairs.len())?)
+  );
+  Ok(())
+}

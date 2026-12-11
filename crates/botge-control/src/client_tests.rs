@@ -58,7 +58,6 @@ async fn client_and_server_roundtrip_over_unix_socket_pair() -> Result<()> {
       op: Operation::Deploy {
         service: DeployService::Botge,
         digest: Some(digest),
-        unpinned: false,
       },
     },
     Duration::from_secs(5),

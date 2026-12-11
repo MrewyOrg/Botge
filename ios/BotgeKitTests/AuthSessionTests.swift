@@ -108,6 +108,68 @@ struct AuthSessionTests {
   }
 
   @Test
+  func `a renewal the Keychain refuses is still used until the app ends`() async throws {
+    let store = FlakySecretStore()
+    let transport = StubTransport([Self.tokenReply("a"), Self.tokenReply("b")])
+    let session = AuthSession(oauth: Self.oauth, transport: transport, store: store) {
+      Self.start
+    }
+    try await session.signIn(code: "c", pkce: .random())
+    store.failsWrites = true
+    await #expect(throws: FlakySecretStore.refusal) {
+      try await session.renew()
+    }
+    // Discord may have spent refresh-a, so the renewed pair is used without another refresh.
+    #expect(await session.isSignedIn)
+    #expect(try await session.accessToken() == "b")
+    #expect(transport.requests.count == 2)
+  }
+
+  @Test
+  func `a sign-out the Keychain refuses keeps the user signed in`() async throws {
+    let store = FlakySecretStore()
+    let transport = StubTransport([Self.tokenReply("a"), .response(status: 200, body: Data())])
+    let session = AuthSession(oauth: Self.oauth, transport: transport, store: store) {
+      Self.start
+    }
+    try await session.signIn(code: "c", pkce: .random())
+    store.failsDeletes = true
+    await #expect(throws: FlakySecretStore.refusal) {
+      try await session.signOut()
+    }
+    // Nothing was forgotten or revoked, so this run and the next agree.
+    #expect(await session.isSignedIn)
+    #expect(transport.requests.count == 1)
+    let relaunched = AuthSession(oauth: Self.oauth, transport: transport, store: store) {
+      Self.start
+    }
+    #expect(await relaunched.isSignedIn)
+
+    store.failsDeletes = false
+    try await session.signOut()
+    #expect(await !session.isSignedIn)
+    #expect(store.read(AuthSession.tokenKey) == nil)
+  }
+
+  @Test
+  func `a rejected refresh signs out even when the Keychain refuses the delete`() async throws {
+    let store = FlakySecretStore()
+    let transport = StubTransport([
+      Self.tokenReply("a"),
+      StubTransport.json(400, ["error": "invalid_grant"])
+    ])
+    let session = AuthSession(oauth: Self.oauth, transport: transport, store: store) {
+      Self.start
+    }
+    try await session.signIn(code: "c", pkce: .random())
+    store.failsDeletes = true
+    await #expect(throws: AuthSessionError.signedOut) {
+      try await session.renew()
+    }
+    #expect(await !session.isSignedIn)
+  }
+
+  @Test
   func `network failures during renewal keep the session`() async throws {
     let transport = StubTransport([Self.tokenReply("a"), .failure(.notConnectedToInternet)])
     let session = Self.session(transport)

@@ -16,10 +16,15 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 CHEMISTRY_DIR = Path(__file__).resolve().parent.parent
-if str(CHEMISTRY_DIR) not in sys.path:
-    sys.path.insert(0, str(CHEMISTRY_DIR))
+SIDECARS_DIR = CHEMISTRY_DIR.parent / 'sidecars'
+for module_dir in (CHEMISTRY_DIR, SIDECARS_DIR):
+    if str(module_dir) not in sys.path:
+        sys.path.insert(0, str(module_dir))
 
 import server  # noqa: E402
+
+TEST_SECRET = 'chemistry-' + 'test-fixture'
+AUTH = {'Authorization': f'Bearer {TEST_SECRET}'}
 
 
 class ApiResponse(Protocol):
@@ -45,16 +50,28 @@ class ApiClient(Protocol):
         url: str,
         *,
         json: object = None,
-        headers: Mapping[str, str] | None = None,
+        headers: Mapping[str, str | bytes] | None = None,
     ) -> ApiResponse:
         """Send an HTTP POST request."""
         raise NotImplementedError
 
 
 @contextmanager
-def client_for(app: FastAPI, *, raise_server_exceptions: bool = True) -> Generator[ApiClient]:
-    """Open a typed TestClient context managing FastAPI lifespan startup and shutdown."""
-    with TestClient(app, raise_server_exceptions=raise_server_exceptions) as raw_client:
+def client_for(
+    app: FastAPI,
+    *,
+    raise_server_exceptions: bool = True,
+    authorized: bool = True,
+) -> Generator[ApiClient]:
+    """Open a typed TestClient context managing FastAPI lifespan startup and shutdown.
+
+    An `authorized` client sends the test bearer secret on every request.
+    """
+    with TestClient(
+        app,
+        raise_server_exceptions=raise_server_exceptions,
+        headers=AUTH if authorized else None,
+    ) as raw_client:
         yield cast('ApiClient', cast('object', raw_client))
 
 
@@ -63,7 +80,7 @@ class ServerTests(unittest.TestCase):
 
     def test_healthz_and_reacted_with_diagram(self) -> None:
         """Health endpoint reports rdkit-cpu and reaction endpoint returns PNG + indices."""
-        with client_for(server.create_app(secret='')) as client:
+        with client_for(server.create_app(secret=TEST_SECRET)) as client:
             health = client.get('/healthz')
             self.assertEqual(health.status_code, 200)
             self.assertEqual(health.json(), {'status': 'ok', 'backend': 'rdkit-cpu'})
@@ -90,7 +107,7 @@ class ServerTests(unittest.TestCase):
 
     def test_all_conditions_and_no_reaction_hints(self) -> None:
         """Every condition branch serializes cleanly and wrong conditions return hints."""
-        with client_for(server.create_app(secret='')) as client:
+        with client_for(server.create_app(secret=TEST_SECRET)) as client:
             for a, b, cond in (
                 (8, 11, 'acid'),
                 (22, 16, 'base'),
@@ -143,10 +160,23 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(inert.json()['outcome'], 'no_reaction')
             self.assertIsNone(inert.json()['hint_condition'])
 
+    def test_startup_refuses_a_blank_secret_and_hides_docs(self) -> None:
+        """A blank secret stops startup; docs are off unless enabled, and open when enabled."""
+        with (
+            self.assertRaisesRegex(RuntimeError, 'BOTGE_CHEMISTRY_SECRET must be set'),
+            client_for(server.create_app(secret=' ' * 2)),
+        ):
+            pass
+        with client_for(server.create_app(secret=TEST_SECRET, docs=False)) as client:
+            self.assertEqual(client.get('/openapi.json').status_code, 404)
+        shown = server.create_app(secret=TEST_SECRET, docs=True)
+        with client_for(shown, authorized=False) as client:
+            self.assertEqual(client.get('/openapi.json').status_code, 200)
+
     def test_bearer_auth_and_strict_validation(self) -> None:
         """Constant-time bearer auth and strict Pydantic bounds reject bad payloads."""
         token = 'chem-secret'  # noqa: S105 - test bearer value
-        with client_for(server.create_app(secret=f'  {token}  ')) as client:
+        with client_for(server.create_app(secret=f'  {token}  '), authorized=False) as client:
             unauth = client.post(
                 '/v1/react',
                 json={
@@ -157,6 +187,14 @@ class ServerTests(unittest.TestCase):
                 },
             )
             self.assertEqual(unauth.status_code, 401)
+            # Authentication runs before body validation, and a non-ASCII header is a 401.
+            self.assertEqual(client.post('/v1/react', json={'extra': 1}).status_code, 401)
+            non_ascii = client.post(
+                '/v1/react',
+                headers={'Authorization': f'Bearer {token}\u00e9'.encode()},
+                json={'extra': 1},
+            )
+            self.assertEqual(non_ascii.status_code, 401)
 
             ok = client.post(
                 '/v1/react',
@@ -211,8 +249,8 @@ class ServerTests(unittest.TestCase):
 
     def test_concurrent_requests_and_uninitialized_error(self) -> None:
         """Concurrent requests succeed and uninitialized app returns HTTP 503."""
-        app = server.create_app(secret='')
-        raw = cast('ApiClient', cast('object', TestClient(app)))
+        app = server.create_app(secret=TEST_SECRET)
+        raw = cast('ApiClient', cast('object', TestClient(app, headers=AUTH)))
         uninit = raw.post(
             '/v1/react',
             json={

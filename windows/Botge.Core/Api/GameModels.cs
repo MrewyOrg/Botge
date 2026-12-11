@@ -180,17 +180,41 @@ public sealed record GameState
         return score is null ? null : Players.Count(player => player.Score > score) + 1;
     }
 
-    /// <summary>Cuts a guess to the hint's length while a round is open.</summary>
+    /// <summary>
+    /// Cuts a guess to the hint's length while a round is open. The server builds the hint with one slot per
+    /// Unicode scalar of the answer, so both are counted in scalars, like every other Botge client.
+    /// </summary>
     /// <param name="text">The typed guess.</param>
     /// <returns>The text the field keeps.</returns>
-    public string LimitedGuess(string text) =>
-        Phase == GamePhase.Round && Hint is not null && text.Length > Hint.Length ? text[..Hint.Length] : text;
+    public string LimitedGuess(string text)
+    {
+        if (Phase != GamePhase.Round || Hint is null)
+        {
+            return text;
+        }
 
-    /// <summary>Formats <paramref name="hint"/> with spaces between character slots so letter counts stay readable.</summary>
+        var slots = Hint.EnumerateRunes().Count();
+        var kept = 0;
+        var end = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (kept == slots)
+            {
+                return text[..end];
+            }
+
+            kept++;
+            end += rune.Utf16SequenceLength;
+        }
+
+        return text;
+    }
+
+    /// <summary>Formats <paramref name="hint"/> with spaces between its slots, one per Unicode scalar, so letter counts stay readable.</summary>
     /// <param name="hint">The hint string from the room state.</param>
     /// <returns>The spaced hint string, or empty when <paramref name="hint"/> is blank.</returns>
     public static string FormatHintSlots(string? hint) =>
-        string.IsNullOrWhiteSpace(hint) ? "" : string.Join<char>(' ', hint);
+        string.IsNullOrWhiteSpace(hint) ? "" : string.Join(' ', hint.EnumerateRunes());
 }
 
 /// <summary>A message from a Guess room.</summary>

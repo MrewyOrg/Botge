@@ -42,6 +42,11 @@ test('serializes simultaneous requests and shares one session across guilds', as
   expect(await Promise.all([one, two])).toEqual([{ saved: 1 }, { saved: 2 }]);
   expect(sdk.authorize).toHaveBeenCalledOnce();
   expect(sdk.authenticate).toHaveBeenCalledExactlyOnceWith('session');
+  // The token serves every guild context, so the exchange names none.
+  expect(fetch).toHaveBeenCalledWith(
+    '/botge-api/auth',
+    expect.objectContaining({ body: JSON.stringify({ code: 'code' }) }) as unknown
+  );
   expect(fetch).toHaveBeenLastCalledWith(
     '/botge-api/settings/border',
     expect.objectContaining({

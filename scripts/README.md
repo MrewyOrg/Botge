@@ -1,8 +1,10 @@
-# Scripts
+# Botge scripts
 
 Repository tooling, CI gates, and developer checks live in `scripts/botge_dev/` (`botge-dev` CLI).
 
 ## Quick commands
+
+From the repository root:
 
 ```sh
 uv sync --locked --group dev --group proofs

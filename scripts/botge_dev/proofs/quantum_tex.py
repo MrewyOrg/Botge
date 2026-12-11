@@ -1,6 +1,7 @@
 """Check the printed constants of quantum/docs/botge-quantum.tex and its Lean traceability."""
 
 import importlib
+import json
 import re
 from decimal import Decimal
 from pathlib import Path
@@ -35,23 +36,17 @@ FORBIDDEN_TOKENS = (
     'EntangleStack',
 )
 TEX_NUMBER = re.compile(r'(\d+\.\d+)(?:\s*\\times\s*10\^\{(-?\d+)\})?')
-RUST_NUMBER = re.compile(r'(?<![\w.])(\d[\d_]*\.\d[\d_]*(?:e-?\d+)?)')
 TEX_CONFIG = re.compile(r'\((\d+), (\d+), (\d+)\)')
-RUST_CONFIG = re.compile(r'Config::new\((\d+), (\d+), (\d+)\)')
-RUST_TABLE_ROW = re.compile(r'\((\d+), (\d+), (\d+), ([^()]*)\)')
 MIN_ACCEPTANCE_QUANTITY = r'\( \min p_A \)'
 MIN_ACCEPTANCE = '0.469031'
-MIN_ACCEPTANCE_CONFIG: Config = (10, 2, 6)
 ACCEPTANCE_FLOOR = '0.307495'
 MAX_DEPTH = '29'
 MAX_GATES = '79'
 RULE = re.compile(r'\\(?:top|mid|bottom)rule\b')
-RUST_COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/', re.DOTALL)
 PRECISION = 200
 
 type Dynamic = Any
 type Config = tuple[int, int, int]
-type Row = tuple[Config, tuple[Decimal, ...]]
 
 
 def _iv() -> Dynamic:
@@ -91,11 +86,6 @@ def tex_numbers(text: str) -> list[Decimal]:
     ]
 
 
-def rust_numbers(text: str) -> list[Decimal]:
-    """Return each floating-point literal in Rust source."""
-    return [Decimal(literal.replace('_', '')) for literal in RUST_NUMBER.findall(text)]
-
-
 def configs(pattern: re.Pattern[str], text: str) -> list[Config]:
     """Return each `(n_b, n_o, L)` triple that `pattern` finds in `text`."""
     return [(int(b), int(o), int(level)) for b, o, level in pattern.findall(text)]
@@ -122,29 +112,6 @@ def evaluation_rows(text: str) -> list[list[str]]:
     return [cells for cells in table_rows(block) if len(cells) == 3]  # noqa: PLR2004
 
 
-def tex_table_one(text: str) -> list[Row]:
-    """Parse evaluation rows whose third cell names one `(n_b, n_o, L)` triple."""
-    rows: list[Row] = []
-    for cells in evaluation_rows(text):
-        found = configs(TEX_CONFIG, cells[2])
-        if len(found) != 1:
-            continue
-        values = tuple(tex_numbers(cells[1]))
-        require(values, f'malformed evaluation row {cells}')
-        rows.append((found[0], values))
-    require(rows, 'Table 1 has no rows')
-    return rows
-
-
-def certificate_table_one(source: str) -> list[Row]:
-    """Parse the evaluation rows the certificate asserts."""
-    block = section(source, 'fn table_one_rows_match_the_simulation', '];')
-    return [
-        ((int(b), int(o), int(level)), tuple(rust_numbers(values)))
-        for b, o, level, values in RUST_TABLE_ROW.findall(block)
-    ]
-
-
 def min_acceptance(text: str) -> str:
     """Return the minimum acceptance the evaluation table prints, such as `0.469031`."""
     values = [
@@ -154,28 +121,6 @@ def min_acceptance(text: str) -> str:
     ]
     require(len(values) == 1 and len(values[0]) == 1, 'Proposition 4.3 prints no single min p_A')
     return values[0][0][0]
-
-
-def verify_certificate(text: str, source: str) -> None:
-    """Require the certificate to assert the printed evaluation rows and the rev-3 bounds."""
-    source = RUST_COMMENT.sub('', source)
-    require(min_acceptance(text) == MIN_ACCEPTANCE, 'minimum acceptance is not 0.469031')
-    printed_rows, proved_rows = tex_table_one(text), certificate_table_one(source)
-    require(
-        printed_rows == proved_rows,
-        f'certificate Table 1 rows {proved_rows} differ from the .tex rows {printed_rows}',
-    )
-    proved_configs = set(configs(RUST_CONFIG, source))
-    require(
-        MIN_ACCEPTANCE_CONFIG in proved_configs,
-        f'certificate never checks configurations {[MIN_ACCEPTANCE_CONFIG]}',
-    )
-    for token, name in (
-        (ACCEPTANCE_FLOOR, 'acceptance floor'),
-        (MAX_DEPTH, 'logical depth'),
-        (MAX_GATES, 'gate count'),
-    ):
-        require(token in source, f'certificate never checks {name} {token}')
 
 
 def binary_entropy(p: Dynamic) -> Dynamic:
@@ -240,15 +185,98 @@ def verify_traceability(text: str, audit: str) -> None:
     require(not stale, f'audit labels missing from the .tex: {stale}')
 
 
+def verify_spec(text: str, spec_path: Path, audit: str | None = None) -> None:
+    """Cross-check `.tex` table rows, bounds, and theorem labels against Lean `spec.json`."""
+    require(spec_path.is_file(), f'Lean specification manifest not found: {spec_path}')
+    spec: Dynamic = json.loads(spec_path.read_text(encoding='utf-8'))
+    budget = spec['budget']
+    appears(text, str(budget['max_logical_depth']), 'spec max_logical_depth')
+    appears(text, str(budget['max_gate_count']), 'spec max_gate_count')
+
+    bounds = spec['bounds']
+    all_decimals = set(tex_numbers(text))
+    decimal_keys = (
+        'acceptance_floor',
+        'exp_tau_upper',
+        'min_acceptance',
+        'max_exp_tau',
+        'max_tail_256',
+        'min_quadrant',
+        'min_info',
+        'min_norm_info_n2',
+        'min_kernel_ent',
+        'max_kernel_ent',
+        'max_cond_ent',
+        'min_point_mass',
+        'shift_038_norm_info',
+        'design_ratio',
+        'shift_3_16_cond_ent',
+        'shift_3_16_partners',
+        'info_9_7_3',
+        'info_9_7_6',
+        'cond_ent_9_7_3',
+        'partners_9_7_3',
+    )
+    for key in decimal_keys:
+        val = str(bounds[key])
+        require(
+            Decimal(val) in all_decimals,
+            f'spec bound {key}={val} missing from botge-quantum.tex',
+        )
+
+    profile_fields = ('info', 'norm_info', 'cond_ent', 'accept', 'min_prob')
+    profile_value = re.compile(
+        r'\\\(\s*(\d+(?:\.\d+)?)(?:\s*\\times\s*10\^\{(-?\d+)\})?\s*\\\)',
+    )
+    tex_profiles: dict[Config, tuple[Decimal, ...]] = {}
+    for cells in evaluation_rows(text):
+        if cells[0] != 'profile':
+            continue
+        found = configs(TEX_CONFIG, cells[2])
+        require(len(found) == 1, f'malformed profile config {cells}')
+        values = tuple(
+            Decimal(mantissa) * Decimal(10) ** int(exponent or '0')
+            for mantissa, exponent in profile_value.findall(cells[1])
+        )
+        require(len(values) == len(profile_fields), f'malformed profile values {cells}')
+        tex_profiles[found[0]] = values
+    require(
+        len(tex_profiles) == len(spec['profiles']),
+        f'spec profiles count {len(spec["profiles"])} differs from .tex {len(tex_profiles)}',
+    )
+    for row in spec['profiles']:
+        cfg = (int(row['config'][0]), int(row['config'][1]), int(row['config'][2]))
+        expected_vals = tuple(Decimal(str(row[field])) for field in profile_fields)
+        require(cfg in tex_profiles, f'spec profile {cfg} missing from tab:evaluated')
+        require(
+            tex_profiles[cfg] == expected_vals,
+            f'spec profile {cfg} {expected_vals} differs from .tex {tex_profiles[cfg]}',
+        )
+
+    theorems: dict[str, str] = spec['theorems']
+    tex_labels = set(ENVIRONMENT_LABEL.findall(text))
+    require(
+        set(theorems) == tex_labels,
+        f'spec theorems {sorted(theorems)} differ from .tex labels {sorted(tex_labels)}',
+    )
+    if audit is not None:
+        for label, thm in theorems.items():
+            require(
+                thm in audit,
+                f'spec theorem {thm} for {label} missing from AuditAxioms.lean',
+            )
+
+
 def verify_quantum_tex(root: Path | None = None) -> None:
-    """Run every quantum `.tex` constant, scope, traceability and certificate check."""
+    """Run every quantum `.tex` constant, scope, traceability, and spec check."""
     resolved = root if root is not None else repo_root()
     tex_path = resolved / 'quantum' / 'docs' / 'botge-quantum.tex'
     audit_path = resolved / 'quantum' / 'proofs' / 'lean' / 'BotgeLean' / 'AuditAxioms.lean'
-    cert_path = resolved / 'quantum' / 'proofs' / 'certificate' / 'tests' / 'certificate_414.rs'
+    spec_path = resolved / 'quantum' / 'proofs' / 'spec.json'
     text = tex_path.read_text(encoding='utf-8')
+    audit_text = audit_path.read_text(encoding='utf-8')
     verify_constants(text, min_acceptance(text))
     verify_specification_scope(text)
-    verify_traceability(text, audit_path.read_text(encoding='utf-8'))
-    verify_certificate(text, cert_path.read_text(encoding='utf-8'))
-    print('The .tex constants, scope, Lean traceability and certificate checks passed.')
+    verify_traceability(text, audit_text)
+    verify_spec(text, spec_path, audit=audit_text)
+    print('The .tex constants, scope, Lean traceability, and spec checks passed.')

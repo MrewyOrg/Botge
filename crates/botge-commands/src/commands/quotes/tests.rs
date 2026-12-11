@@ -313,15 +313,23 @@ async fn denies_foreign_context_and_modal_requests_without_mutating_saved_quotes
   assert!(field(&denied, "/content")?.contains("another user"));
   let cancelled = fixture.submit(OWNER, id, "different", "DELETE").await?;
   assert!(field(&cancelled, "/content")?.contains("confirm"));
+  // A wrong confirmation keeps the form: its Try again button reopens the same form.
+  let retry = field(&cancelled, "/components/0/components/0/custom_id")?;
+  let token = id.strip_prefix(FORM_PREFIX).context("form prefix")?;
+  assert_eq!(retry, format!("{BUTTON_PREFIX}{token}:retry"));
+  let foreign = fixture.click(OTHER, retry).await?;
+  assert!(field(&foreign, "/data/content")?.contains("another user"));
+  let reopened = fixture.click(OWNER, retry).await?;
+  assert_eq!(reopened.get("type"), Some(&json!(9)));
+  assert_eq!(field(&reopened, "/data/custom_id")?, id);
+  let deleted = fixture.submit(OWNER, id, FIELD, "delete").await?;
+  assert_eq!(field(&deleted, "/content")?, "Deleted your saved quote.");
+  assert!(deleted.pointer("/components/0").is_none());
   let stale = fixture.submit(OWNER, id, FIELD, "DELETE").await?;
   assert!(field(&stale, "/content")?.contains("out of date"));
-  let prompt = fixture
-    .command(OWNER, &context_command(DELETE, RAW))
-    .await?;
-  let deleted = fixture
-    .submit(OWNER, field(&prompt, "/data/custom_id")?, FIELD, "DELETE")
-    .await?;
-  assert_eq!(field(&deleted, "/content")?, "Deleted your saved quote.");
+  assert!(stale.pointer("/components/0").is_none());
+  let gone = fixture.click(OWNER, retry).await?;
+  assert!(field(&gone, "/data/content")?.contains("out of date"));
   private_error(
     &fixture
       .command(OWNER, &context_command(DELETE, RAW))

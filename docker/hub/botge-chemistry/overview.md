@@ -1,5 +1,11 @@
 # Botge chemistry sidecar (`mrewy/botge-chemistry`)
 
+![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-banner-1024x576.png)
+
+[![CI](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/releases/latest)
+[![License](https://img.shields.io/github/license/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/blob/main/LICENSE.txt)
+
 An optional CPU-only [RDKit](https://www.rdkit.org/) sidecar for
 [Botge](https://github.com/MrewyOrg/Botge), the 7TV emote bot for Discord. It powers `/react-emote`:
 two emotes map onto a curated 32-molecule organic atlas, a bimolecular reaction runs under the
@@ -21,8 +27,9 @@ the sidecar is offline.
 
 ## Configuration
 
-- `BOTGE_CHEMISTRY_SECRET` (default empty): optional shared bearer token, checked in constant time.
-  Set the same value on the bot. Empty turns auth off, for an isolated Compose network only.
+- `BOTGE_CHEMISTRY_SECRET` (required): shared bearer token, checked in constant time on every route
+  but `/healthz`. Set the same value on the bot. The sidecar refuses to start when it is empty.
+- `BOTGE_SIDECAR_DOCS` (default off): set to `1` to serve `/docs` and `/openapi.json` for debugging.
 - `BOTGE_CHEMISTRY_IMAGE` (default `mrewy/botge-chemistry`): Compose override for a tag or `@sha256`
   digest.
 

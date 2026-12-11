@@ -39,7 +39,10 @@ impl GuildAccess for Access {
     std::future::ready(Ok(Membership {
       administrator: matches!(credential.token(), "admin" | "identity-unavailable"),
       roles: vec![],
-      available_roles: vec![],
+      available_roles: vec![GuildRole {
+        id: "10".into(),
+        name: "Mods".into(),
+      }],
     }))
   }
   fn voice_channels(
@@ -144,30 +147,29 @@ async fn catalog_history_rechecks_identity_and_refuses_outdated_restores() -> Re
       ..Default::default()
     },
   )?;
+  // Ordinary edits wait until an administrator restores a revision.
   assert_matches!(
     enabled
-      .restore_catalog(&Access, guild, &administrator, 0, 1)
+      .save_emote_settings(&Access, guild, &administrator, GuildEmotes::default())
       .await,
-    Err(ApiError(
-      FailureKind::Conflict,
-      "The catalog changed outside its history. Save a catalog edit before restoring."
-    ))
+    Err(ApiError(FailureKind::Conflict, message)) if message == CATALOG_DRIFT.1
   );
   assert_eq!(store.added_emotes(guild)?, [emote]);
-  store.save_guild_emotes(editor, &GuildEmotes::default())?;
+  assert!(store.guild_emotes(guild)?.allow_everyone);
+  assert_eq!(
+    enabled
+      .restore_catalog(&Access, guild, &administrator, 0, 1)
+      .await?,
+    2
+  );
+  assert_eq!(store.added_emotes(guild)?, []);
   assert_matches!(
     enabled
       .restore_catalog(&Access, guild, &administrator, 0, 1)
       .await,
     Err(ApiError(FailureKind::Conflict, _))
   );
-  assert_eq!(
-    enabled
-      .restore_catalog(&Access, guild, &administrator, 0, 2)
-      .await?,
-    3
-  );
-  assert_eq!(store.added_emotes(guild)?, []);
+  store.save_guild_emotes(editor, &GuildEmotes::default())?;
   Ok(())
 }
 
@@ -494,5 +496,49 @@ async fn disabled_additions_never_offer_management_even_to_administrators() -> R
     .map_err(|error| anyhow::anyhow!("{error:?}"))?;
   assert!(!catalog.can_manage);
   assert!(!catalog.can_compose_discovery);
+  Ok(())
+}
+
+#[tokio::test]
+async fn refuses_manager_roles_that_are_not_server_roles() -> Result<()> {
+  use std::assert_matches;
+
+  let directory = tempfile::tempdir()?;
+  let store = Arc::new(Store::open(&directory.path().join("roles.redb"))?);
+  let app = Application::new(Providers::default(), Arc::clone(&store))?;
+  let guild = NonZeroU64::MIN;
+  let admin = Credential::new("admin".into());
+  let policy = |roles: &[&str]| GuildEmotes {
+    allowed_roles: roles.iter().map(|&role| role.to_owned()).collect(),
+    ..GuildEmotes::default()
+  };
+
+  assert_matches!(
+    app
+      .save_emote_settings(&Access, guild, &admin, policy(&["11"]))
+      .await,
+    Err(ApiError(FailureKind::InvalidInput, message)) if message == UNKNOWN_ROLE.1
+  );
+  assert_eq!(store.guild_emotes(guild)?, GuildEmotes::default());
+  let (saved, roles) = app
+    .save_emote_settings(&Access, guild, &admin, policy(&["10"]))
+    .await
+    .map_err(|error| anyhow::anyhow!(error.1))?;
+  assert_eq!(saved, policy(&["10"]));
+  assert_eq!(roles.len(), 1);
+
+  // A saved role that the server later deleted can stay selected, but no new unknown role.
+  store.save_guild_emotes(CatalogEditor::system(guild), &policy(&["10", "12"]))?;
+  app
+    .save_emote_settings(&Access, guild, &admin, policy(&["12"]))
+    .await
+    .map_err(|error| anyhow::anyhow!(error.1))?;
+  assert_matches!(
+    app
+      .save_emote_settings(&Access, guild, &admin, policy(&["12", "13"]))
+      .await,
+    Err(ApiError(FailureKind::InvalidInput, message)) if message == UNKNOWN_ROLE.1
+  );
+  assert_eq!(store.guild_emotes(guild)?, policy(&["12"]));
   Ok(())
 }

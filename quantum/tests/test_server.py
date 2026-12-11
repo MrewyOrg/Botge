@@ -1,6 +1,8 @@
 """Offline and Q#-backed unit tests for the Botge quantum sidecar."""
 
+import json
 import os
+import re
 import sys
 import threading
 import time
@@ -10,6 +12,7 @@ from contextlib import contextmanager
 from enum import IntEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast, override
+from unittest.mock import patch
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -20,10 +23,15 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 QUANTUM_DIR = Path(__file__).resolve().parent.parent
-if str(QUANTUM_DIR) not in sys.path:
-    sys.path.insert(0, str(QUANTUM_DIR))
+SIDECARS_DIR = QUANTUM_DIR.parent / 'sidecars'
+for module_dir in (QUANTUM_DIR, SIDECARS_DIR):
+    if str(module_dir) not in sys.path:
+        sys.path.insert(0, str(module_dir))
 
 import server  # noqa: E402 - The sidecar module lives in the parent quantum directory.
+
+TEST_SECRET = 'quantum-' + 'test-fixture'
+AUTH = {'Authorization': f'Bearer {TEST_SECRET}'}
 
 
 class ApiResponse(Protocol):
@@ -49,16 +57,29 @@ class ApiClient(Protocol):
         url: str,
         *,
         json: object = None,
-        headers: Mapping[str, str] | None = None,
+        headers: Mapping[str, str | bytes] | None = None,
+        content: bytes | None = None,
     ) -> ApiResponse:
         """Send an HTTP POST request."""
         raise NotImplementedError
 
 
 @contextmanager
-def client_for(app: FastAPI, *, raise_server_exceptions: bool = True) -> Generator[ApiClient]:
-    """Open a typed TestClient context managing FastAPI lifespan startup and shutdown."""
-    with TestClient(app, raise_server_exceptions=raise_server_exceptions) as raw_client:
+def client_for(
+    app: FastAPI,
+    *,
+    raise_server_exceptions: bool = True,
+    authorized: bool = True,
+) -> Generator[ApiClient]:
+    """Open a typed TestClient context managing FastAPI lifespan startup and shutdown.
+
+    An `authorized` client sends the test bearer secret on every request.
+    """
+    with TestClient(
+        app,
+        raise_server_exceptions=raise_server_exceptions,
+        headers=AUTH if authorized else None,
+    ) as raw_client:
         yield cast('ApiClient', cast('object', raw_client))
 
 
@@ -145,14 +166,39 @@ class SidecarApiTests(unittest.TestCase):
         """Shut down the shared Q# worker thread cleanly."""
         cls.live_runner.close()
 
-    def test_healthz_succeeds_with_and_without_secret(self) -> None:
-        """GET /healthz returns CPU status without requiring auth."""
-        for configured in ('', 'fixture-auth-value'):
-            app = server.create_app(secret=configured, runner=StubRunner([[]]))
-            with client_for(app) as client:
-                response = client.get('/healthz')
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json(), {'status': 'ok', 'backend': 'cpu'})
+    def test_healthz_needs_no_authorization(self) -> None:
+        """GET /healthz returns CPU status without the bearer secret."""
+        app = server.create_app(secret=TEST_SECRET, runner=StubRunner([[]]))
+        with client_for(app, authorized=False) as client:
+            response = client.get('/healthz')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {'status': 'ok', 'backend': 'cpu'})
+
+    def test_startup_refuses_a_blank_secret(self) -> None:
+        """With no secret configured the sidecar does not start, so it never serves openly."""
+        for blank in ('', ' \t\n'):
+            stub = StubRunner([[]])
+            app = server.create_app(secret=blank, runner=stub)
+            with (
+                self.subTest(blank=blank),
+                self.assertRaisesRegex(RuntimeError, 'BOTGE_QUANTUM_SECRET must be set'),
+                client_for(app),
+            ):
+                pass
+            self.assertEqual(stub.initialized, 0)
+
+    def test_docs_are_served_only_when_enabled(self) -> None:
+        """The OpenAPI schema and docs are off by default and open when the flag is set."""
+        hidden = server.create_app(secret=TEST_SECRET, runner=StubRunner([[]]), docs=False)
+        with client_for(hidden) as client:
+            self.assertEqual(client.get('/openapi.json').status_code, 404)
+            self.assertEqual(client.get('/docs').status_code, 404)
+            self.assertEqual(client.get('/redoc').status_code, 404)
+        shown = server.create_app(secret=TEST_SECRET, runner=StubRunner([[]]), docs=True)
+        with client_for(shown, authorized=False) as client:
+            self.assertEqual(client.get('/openapi.json').status_code, 200)
+            self.assertEqual(client.get('/docs').status_code, 200)
+            self.assertEqual(client.post('/v1/entangle', json={}).status_code, 401)
 
     def test_qdk_telemetry_is_disabled_after_initialization(self) -> None:
         """Initializing the real Q# runner sets QDK_PYTHON_TELEMETRY=none and binds Result."""
@@ -171,7 +217,7 @@ class SidecarApiTests(unittest.TestCase):
         stub = StubRunner([[shot(1, 2, 0, 1)]])
         auth_value = 'alpha-' + 'bearer-fixture'
         app = server.create_app(secret=auth_value, runner=stub)
-        with client_for(app) as client:
+        with client_for(app, authorized=False) as client:
             for headers in (
                 {},
                 {'Authorization': 'Basic YWxwaGEtYmVhcmVyLWZpeHR1cmU='},
@@ -184,6 +230,13 @@ class SidecarApiTests(unittest.TestCase):
                 )
                 self.assertEqual(resp.status_code, 401)
                 self.assertEqual(resp.json(), {'detail': 'unauthorized'})
+
+            # Authentication runs before body validation, even for a malformed body.
+            for bad_body in ({'base_pool_size': 1}, {'unknown': True}):
+                resp = client.post('/v1/entangle', json=bad_body)
+                self.assertEqual(resp.status_code, 401)
+            self.assertEqual(client.post('/v1/entangle', content=b'{not json').status_code, 401)
+            self.assertEqual(client.get('/missing').status_code, 401)
 
             ok = client.post(
                 '/v1/entangle',
@@ -198,11 +251,16 @@ class SidecarApiTests(unittest.TestCase):
         self.assertEqual(stub.calls, [(1, 2, 1, 3)])
 
     def test_non_ascii_authorization_is_rejected(self) -> None:
-        """A non-ASCII authorization header fails before any shot (`rem:operations`)."""
+        """A non-ASCII authorization header is a 401 before any shot (`rem:operations`)."""
         stub = StubRunner([[shot(1, 2, 0, 1)]])
-        with self.assertRaises(HTTPException) as raised:
-            server.verify_bearer('Bearer caf\u00e9', 'ascii-secret')
-        self.assertEqual(raised.exception.status_code, 401)
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
+        with client_for(app, authorized=False) as client:
+            response = client.post(
+                '/v1/entangle',
+                json={'base_pool_size': 4, 'overlay_pool_size': 2},
+                headers={'Authorization': f'Bearer {TEST_SECRET}\u00e9'.encode()},
+            )
+        self.assertEqual(response.status_code, 401)
         self.assertEqual(stub.calls, [])
 
     def test_deadline_releases_the_lock_after_a_rejected_batch(self) -> None:
@@ -218,19 +276,60 @@ class SidecarApiTests(unittest.TestCase):
         self.assertEqual(len(stub.calls), 1)
 
     def test_secret_ignores_surrounding_whitespace(self) -> None:
-        """A padded secret matches its trimmed token, and a blank one disables authentication."""
+        """A padded secret matches its trimmed token."""
         body = {'base_pool_size': 4, 'overlay_pool_size': 2}
         token = 'alpha-' + 'padded-fixture'
-        padded_secret, blank_secret = f' {token}\n', ' ' + '\t'
-        padded = server.create_app(secret=padded_secret, runner=StubRunner([[shot(1, 2, 0, 1)]]))
-        with client_for(padded) as client:
+        padded = server.create_app(secret=f' {token}\n', runner=StubRunner([[shot(1, 2, 0, 1)]]))
+        with client_for(padded, authorized=False) as client:
             resp = client.post(
                 '/v1/entangle', json=body, headers={'Authorization': f'Bearer {token}'}
             )
             self.assertEqual(resp.status_code, 200)
-        blank = server.create_app(secret=blank_secret, runner=StubRunner([[shot(1, 2, 0, 1)]]))
-        with client_for(blank) as client:
-            self.assertEqual(client.post('/v1/entangle', json=body).status_code, 200)
+
+    def test_deadline_starts_once_the_sampling_lock_is_taken(self) -> None:
+        """Time queued behind another request does not count against the 15 s budget."""
+        clock = [0.0]
+
+        class SlowLock:
+            """A lock whose acquisition takes 9 s on the fake clock."""
+
+            def acquire(self, *, timeout: float) -> bool:
+                clock[0] += 9.0
+                return timeout >= server.QUEUE_WAIT_SECONDS
+
+            def release(self) -> None:
+                return None
+
+        stub = StubRunner([[shot(1, 2, 0, 1)]])
+        request = server.EntangleRequest(base_pool_size=4, overlay_pool_size=2, steps=1)
+        response = server.sample_entangle(request, stub, SlowLock(), clock=lambda: clock[0])
+        self.assertEqual(response.base_index, 1)
+        self.assertEqual(len(stub.calls), 1)
+
+    def test_a_request_queued_past_its_wait_is_busy_and_never_samples(self) -> None:
+        """A request still queued after `QUEUE_WAIT_SECONDS` gets 503 without running the runner."""
+        lock = threading.Lock()
+        stub = StubRunner([[shot(1, 2, 0, 1)]])
+        request = server.EntangleRequest(base_pool_size=4, overlay_pool_size=2, steps=1)
+        with (
+            patch.object(server, 'QUEUE_WAIT_SECONDS', 0.01),
+            lock,
+            self.assertRaises(HTTPException) as raised,
+        ):
+            server.sample_entangle(request, stub, lock)
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertEqual(raised.exception.detail, server.BUSY_DETAIL)
+        self.assertEqual(stub.calls, [])
+        self.assertFalse(lock.locked())
+
+    def test_the_bot_deadline_covers_the_queue_wait_and_the_sampling_budget(self) -> None:
+        """The bot's whole-request timeout in `client.rs` outlasts a full queue wait and budget."""
+        client = Path(__file__).resolve().parents[2] / 'crates/botge-quantum/src/client.rs'
+        pattern = r'const TIMEOUT: Duration = Duration::from_secs\((\d+)\);'
+        match = re.search(pattern, client.read_text())
+        self.assertIsNotNone(match)
+        timeout = float(match.group(1)) if match else 0.0
+        self.assertGreater(timeout, server.QUEUE_WAIT_SECONDS + server.SAMPLE_DEADLINE_SECONDS)
 
     def test_qubit_widths_follow_the_register_sizing(self) -> None:
         """`n = ceil(log2 M)`, with both 16-qubit maxima at the budget caps."""
@@ -242,7 +341,7 @@ class SidecarApiTests(unittest.TestCase):
 
     def test_request_validation_and_qubit_budget_cap(self) -> None:
         """Reject invalid bounds, boolean ints, extra fields, and >16-qubit requests with 422."""
-        app = server.create_app(secret='', runner=StubRunner([[shot(0, 1, 0, 1)]]))
+        app = server.create_app(secret=TEST_SECRET, runner=StubRunner([[shot(0, 1, 0, 1)]]))
         invalid_payloads: tuple[dict[str, object], ...] = (
             {'base_pool_size': 1, 'overlay_pool_size': 2},
             {'base_pool_size': 2, 'overlay_pool_size': 1},
@@ -267,7 +366,7 @@ class SidecarApiTests(unittest.TestCase):
 
     def test_live_qsharp_samples_in_pool_indices(self) -> None:
         """Sample on the real Base-profile Q# runner, including both 16-qubit maxima."""
-        app = server.create_app(secret='', runner=self.live_runner)
+        app = server.create_app(secret=TEST_SECRET, runner=self.live_runner)
         cases: tuple[tuple[int, int, int], ...] = (
             (2, 2, 2),
             (3, 3, 4),
@@ -302,7 +401,7 @@ class SidecarApiTests(unittest.TestCase):
     def test_rejection_sampling_accepts_the_second_single_shot(self) -> None:
         """Reject an out-of-pool shot, then accept the next single shot."""
         stub = StubRunner([[shot(3, 2, 1, 2)], [shot(2, 2, 1, 2)]])
-        app = server.create_app(secret='', runner=stub)
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
         with client_for(app) as client:
             response = client.post(
                 '/v1/entangle',
@@ -318,7 +417,7 @@ class SidecarApiTests(unittest.TestCase):
     def test_rejection_checks_the_overlay_pool(self) -> None:
         """An in-pool base with an out-of-pool overlay is rejected too."""
         stub = StubRunner([[shot(0, 2, 3, 2)], [shot(0, 2, 2, 2)]])
-        app = server.create_app(secret='', runner=stub)
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
         with client_for(app) as client:
             response = client.post(
                 '/v1/entangle',
@@ -330,7 +429,7 @@ class SidecarApiTests(unittest.TestCase):
     def test_rejection_sampling_exhaustion_returns_503(self) -> None:
         """Return HTTP 503 after MAX_BATCHES single-shot trials fail acceptance."""
         stub = StubRunner([[shot(7, 3, 0, 1)]])
-        app = server.create_app(secret='', runner=stub)
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
         with client_for(app) as client:
             response = client.post(
                 '/v1/entangle',
@@ -345,7 +444,7 @@ class SidecarApiTests(unittest.TestCase):
     def test_lock_serializes_concurrent_entangle_requests(self) -> None:
         """Concurrent POST /v1/entangle requests never enter the Q# runner simultaneously."""
         stub = StubRunner([[shot(0, 1, 1, 1)]], delay_seconds=0.05)
-        app = server.create_app(secret='', runner=stub)
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
         with client_for(app) as client:
 
             def invoke(_idx: int) -> int:
@@ -393,9 +492,20 @@ class SidecarApiTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 server.decode_shot(bad, 1, 1, FakeResult)
 
-        bad_batch_app = server.create_app(secret='', runner=StubRunner(['not-a-list']))
+        bad_batch_app = server.create_app(secret=TEST_SECRET, runner=StubRunner(['not-a-list']))
         with client_for(bad_batch_app) as client, self.assertRaises(TypeError):
             client.post('/v1/entangle', json={'base_pool_size': 2, 'overlay_pool_size': 2})
+
+    def test_constants_match_lean_spec(self) -> None:
+        """Sidecar domain constants stay aligned with the Lean-exported manifest."""
+        spec = json.loads((QUANTUM_DIR / 'proofs' / 'spec.json').read_text(encoding='utf-8'))
+        budget = spec['budget']
+        self.assertEqual(server.MIN_POOL_SIZE, budget['min_pool'])
+        self.assertEqual(server.MAX_BASE_POOL_SIZE, budget['max_base_pool'])
+        self.assertEqual(server.MAX_OVERLAY_POOL_SIZE, budget['max_overlay_pool'])
+        self.assertEqual(server.MAX_QUBITS, budget['max_qubits'])
+        self.assertEqual(server.MAX_STEPS, budget['max_level'])
+        self.assertEqual(server.DEFAULT_STEPS, budget['default_level'])
 
 
 if __name__ == '__main__':

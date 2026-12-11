@@ -37,7 +37,9 @@ Never publish port `3081` publicly.
 
 Use `ACTIVITY_BIND_HOST=0.0.0.0` inside Docker when using `compose.activity.yaml`.
 `BOTGE_APP_API=true` only takes effect when the Activity API is enabled (`APP_ID`,
-`DISCORD_ACTIVITY_CLIENT_SECRET`, and `DISCORD_ACTIVITY_PUBLIC_KEY` are all set).
+`DISCORD_ACTIVITY_CLIENT_SECRET`, and `DISCORD_ACTIVITY_PUBLIC_KEY` are all set). Native apps must
+sign in through the same Discord application (`APP_ID`): `/app/v1` accepts only tokens Discord
+issued to that application with the `identify` scope.
 
 ### Quantum & Chemistry sidecars
 
@@ -45,13 +47,15 @@ Use `ACTIVITY_BIND_HOST=0.0.0.0` inside Docker when using `compose.activity.yaml
 | ------------------------ | ----------------------- | -------------------------------------- |
 | `BOTGE_QUANTUM_URL`      | unset                   | URL (`compose.quantum.yaml` sets it)   |
 | `BOTGE_QUANTUM_IMAGE`    | `mrewy/botge-quantum`   | Pinned digest for quantum sidecar      |
-| `BOTGE_QUANTUM_SECRET`   | unset                   | Optional Bearer secret (requires URL)  |
+| `BOTGE_QUANTUM_SECRET`   | unset                   | Bearer secret; the sidecar needs it    |
 | `BOTGE_CHEMISTRY_URL`    | unset                   | URL (`compose.chemistry.yaml` sets it) |
 | `BOTGE_CHEMISTRY_IMAGE`  | `mrewy/botge-chemistry` | Pinned digest for chemistry sidecar    |
-| `BOTGE_CHEMISTRY_SECRET` | unset                   | Optional Bearer secret (requires URL)  |
+| `BOTGE_CHEMISTRY_SECRET` | unset                   | Bearer secret; the sidecar needs it    |
 
 The bot still starts when either sidecar is offline; only the corresponding slash command reports it
-unavailable.
+unavailable. Each sidecar refuses to start without its secret. `botge-control stack enable` writes a
+random secret to the instance `.env` when it has none; on other hosts, set it before enabling the
+stack. Botge logs a warning at startup when a sidecar URL is set without its secret.
 
 ## `botge.config.json`
 

@@ -11,6 +11,7 @@ import io.github.mrewyorg.botge.core.api.SharedGuild
  * @property isRefreshing Whether a load is running.
  * @property failure Why the last load failed, if it did.
  * @property selectedId The selected server's ID.
+ * @property signOutFailed Whether the saved login could not be removed, so the user is still in.
  */
 data class ServersUiState(
     val guilds: List<SharedGuild> = emptyList(),
@@ -18,4 +19,5 @@ data class ServersUiState(
     val isRefreshing: Boolean = false,
     val failure: ApiError? = null,
     val selectedId: String? = null,
+    val signOutFailed: Boolean = false,
 )

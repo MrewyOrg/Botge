@@ -151,6 +151,12 @@ impl Commands {
           .quote_page_form(user, token, QuotePageAction::Delete)
           .map(form_response);
       }
+      "retry" => {
+        return self
+          .application
+          .reopen_quote_form(user, token)
+          .map(form_response);
+      }
       _ => return Err(QuoteProblem::Stale.into()),
     };
     let page = within_lookup(self.application.move_quote_page(user, token, movement)).await?;
@@ -170,27 +176,31 @@ impl Commands {
   ) -> Result<()> {
     let user = modal.user.id.into();
     modal.defer_ephemeral(http).await?;
-    let text = match self
+    let result = self
       .application
       .submit_quote_form(user, token, form_input(modal))
-      .await
-    {
+      .await;
+    let mut reply = EditInteractionResponse::new().allowed_mentions(CreateAllowedMentions::new());
+    let text = match result {
       Ok(QuoteChange::Saved(name)) => format!("Saved quote “{}”.", name.as_str()),
       Ok(QuoteChange::Renamed(name)) => format!(
         "Renamed quote to “{}”. Refresh to update the list.",
         name.as_str()
       ),
       Ok(QuoteChange::Deleted) => "Deleted your saved quote.".to_owned(),
-      Err(error) => failure(&error),
+      Err(error) => {
+        if retryable(&error) {
+          // The form is still unspent, so the same token reopens it.
+          reply = reply.components(vec![CreateActionRow::Buttons(vec![
+            CreateButton::new(format!("{BUTTON_PREFIX}{token}:retry"))
+              .label("Try again")
+              .style(ButtonStyle::Primary),
+          ])]);
+        }
+        failure(&error)
+      }
     };
-    modal
-      .edit_response(
-        http,
-        EditInteractionResponse::new()
-          .content(text)
-          .allowed_mentions(CreateAllowedMentions::new()),
-      )
-      .await?;
+    modal.edit_response(http, reply.content(text)).await?;
     Ok(())
   }
 }
@@ -228,6 +238,14 @@ fn response(result: Result<CreateInteractionResponse>) -> CreateInteractionRespo
   result.unwrap_or_else(|error| {
     CreateInteractionResponse::Message(message(failure(&error)).ephemeral(true))
   })
+}
+
+/// Whether new input can fix the failure, which leaves the submitted form usable.
+fn retryable(error: &anyhow::Error) -> bool {
+  matches!(
+    error.downcast_ref::<QuoteProblem>(),
+    Some(QuoteProblem::Name | QuoteProblem::DuplicateName | QuoteProblem::Confirmation)
+  )
 }
 
 /// Displays a known quote error and keeps system diagnostics in the process log.

@@ -9,6 +9,7 @@ struct SettingsView: View {
   @State private var isConfirmingSignOut = false
 
   var body: some View {
+    @Bindable var model = model
     NavigationStack {
       Form {
         AppearanceSection()
@@ -34,6 +35,13 @@ struct SettingsView: View {
         }
       }
       .navigationTitle("Settings")
+      .alert("Couldn’t Log Out", isPresented: $model.signOutFailed) {
+        Button("OK", role: .cancel) {
+          // Dismissing the alert is the only action; the user can try again from Settings.
+        }
+      } message: {
+        Text("Botge couldn’t remove your login from this device, so you’re still logged in.")
+      }
     }
   }
 }
