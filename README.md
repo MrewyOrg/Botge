@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  7TV emotes for Discord: chat, an Activity, and iPhone, Mac, Android and Windows apps.
+  7TV emotes for Discord: chat, Activity, and native apps.
 </p>
 
 <p align="center">
@@ -15,37 +15,40 @@
   <a href="https://github.com/MrewyOrg/Botge/releases/latest"
     ><img src="https://img.shields.io/github/v/release/MrewyOrg/Botge" alt="Latest release"
   /></a>
-  <a href="https://hub.docker.com/r/mrewy/botge"
-    ><img src="https://img.shields.io/docker/pulls/mrewy/botge" alt="Docker pulls"
-  /></a>
   <a href="LICENSE.txt"
     ><img src="https://img.shields.io/github/license/MrewyOrg/Botge" alt="License"
   /></a>
 </p>
 
-Botge brings 7TV emotes to Discord. It stacks emotes in chat, runs a Discord Activity for browsing
-and composing them, hosts a multiplayer guessing game, and serves native apps for managing each
-server's catalog. Botge is open source, and you run your own instance.
+Botge brings 7TV emotes to Discord. It composes emotes in chat, saves quotes, runs a Discord
+Activity for browsing and composing them, hosts a multiplayer guessing game, and serves native apps
+for managing each server's catalog. Botge is open source, and you run your own instance.
 
 ## What's in Botge
 
-| Area               | What it does                                 | Stack          | Docs        |
-| ------------------ | -------------------------------------------- | -------------- | ----------- |
-| Discord bot        | Stack emotes in chat, save stacks and quotes | Rust           | [Docs][bot] |
-| Discord Activity   | Browse, compose, manage emotes, play Guess   | TypeScript, Go | [Docs][act] |
-| iPhone and Mac app | Manage catalogs, browse 7TV, play Guess      | SwiftUI        | [Docs][ios] |
-| Android app        | The same app for Android 9 and later         | Kotlin         | [Docs][and] |
-| Windows app        | The same app for Windows 11, with App Lock   | C#, WinUI 3    | [Docs][win] |
-| Science sidecars   | Optional `/quantum-emote` and `/react-emote` | Q#, RDKit      | [Docs][sci] |
-| `botge-control`    | Provisioning, rollbacks, backups, updates    | Rust           | [Docs][ctl] |
+| Area           | What it does                  | Stack                                | Docs    |
+| -------------- | ----------------------------- | ------------------------------------ | ------- |
+| 🤖 Discord bot | Compose emotes, save composes | ![Rust][rs]                          | [📖][b] |
+| 🎨 Activity    | Browse, compose, play Guess   | ![TypeScript][ts] ![Go][go]          | [📖][a] |
+| 📱 Native apps | iOS, macOS, Android, Windows  | ![Swift][sw] ![Kotlin][kt] ![C#][cs] | [📖][n] |
+| ⚛️ Quantum     | Optional `/quantum-emote`     | ![Q#][qs]                            | [📖][q] |
+| 🧪 Chemistry   | Optional `/react-emote`       | ![Python][py]                        | [📖][c] |
+| ⚙️ Host tool   | `botge-control` operations    | ![Rust][rs]                          | [📖][h] |
 
-[bot]: https://mrewyorg.github.io/Botge/user-guide/chat-emotes/
-[act]: https://mrewyorg.github.io/Botge/user-guide/activity-and-guess/
-[ios]: https://mrewyorg.github.io/Botge/user-guide/ios-app/
-[and]: https://mrewyorg.github.io/Botge/user-guide/android-app/
-[win]: https://mrewyorg.github.io/Botge/user-guide/windows-app/
-[sci]: https://mrewyorg.github.io/Botge/science/
-[ctl]: https://mrewyorg.github.io/Botge/hosting/botge-control/
+[b]: https://mrewyorg.github.io/Botge/user-guide/chat-emotes/
+[a]: https://mrewyorg.github.io/Botge/user-guide/activity-and-guess/
+[n]: https://mrewyorg.github.io/Botge/user-guide/
+[q]: https://mrewyorg.github.io/Botge/science/quantum/
+[c]: https://mrewyorg.github.io/Botge/science/chemistry/
+[h]: https://mrewyorg.github.io/Botge/hosting/botge-control/
+[rs]: https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white
+[ts]: https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white
+[go]: https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white
+[sw]: https://img.shields.io/badge/Swift-F05138?logo=swift&logoColor=white
+[kt]: https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white
+[cs]: https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white
+[qs]: https://img.shields.io/badge/Q%23-5C2D91
+[py]: https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white
 
 The apps are not in any store. Build them from source and point them at your own instance, which
 enables their `/app/v1` API with `BOTGE_APP_API=true`.
