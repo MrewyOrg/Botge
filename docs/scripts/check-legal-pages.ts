@@ -292,6 +292,18 @@ async function legalPageDrift(directory: string): Promise<readonly string[]> {
   return failures;
 }
 
+/** Reads a UTF-8 file, or returns `null` when it does not exist, without a separate existence check. */
+function readIfPresent(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+}
+
 async function writeLegalPages(directory: string): Promise<readonly string[]> {
   const written: string[] = [];
   for (const page of LEGAL_PAGES) {
@@ -300,8 +312,7 @@ async function writeLegalPages(directory: string): Promise<readonly string[]> {
       page
     );
     const sitePath = resolve(directory, page.sitePath);
-    const committed = existsSync(sitePath) ? readFileSync(sitePath, 'utf8') : null;
-    if (committed !== generated) {
+    if (readIfPresent(sitePath) !== generated) {
       writeFileSync(sitePath, generated);
       written.push(page.sitePath);
     }

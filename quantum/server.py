@@ -97,11 +97,9 @@ class SamplingLock(Protocol):
 
     def acquire(self, *, timeout: float) -> bool:
         """Take the lock, giving up after `timeout` seconds."""
-        ...
 
     def release(self) -> None:
         """Release the lock."""
-        ...
 
 
 class ShotRunner(Protocol):
