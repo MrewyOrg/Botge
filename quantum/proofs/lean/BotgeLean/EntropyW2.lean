@@ -12,7 +12,8 @@ public import BotgeLean.KernelMin
 # Entropy at narrow width 2, level 6
 
 Four Fejer masses at shift `3/8`. Their entropy is the printed minimum
-information ratio `0.292098`.
+information ratio `0.292098`. Twice that ratio is the `(10, 2, 6)` information
+`0.5842`, and the complementary entropy rounds to `1.4158`.
 -/
 
 namespace BotgeLean
@@ -91,28 +92,22 @@ theorem logSum_w2_3_hi :
         (6001893713 / 10000000000 : ℚ) := by
   norm_num [logSum]
 
+/-- Information ratio at narrow width 2 and level 6. -/
+noncomputable abbrev ratio26 : ℝ :=
+  (2 - ((-(fejer 4 ((0 : ℝ) - (3 / 8 : ℝ)) *
+        Real.log (fejer 4 ((0 : ℝ) - (3 / 8 : ℝ)))) +
+      (-(fejer 4 ((1 : ℝ) - (3 / 8 : ℝ)) *
+        Real.log (fejer 4 ((1 : ℝ) - (3 / 8 : ℝ)))) +
+      (-(fejer 4 ((2 : ℝ) - (3 / 8 : ℝ)) *
+        Real.log (fejer 4 ((2 : ℝ) - (3 / 8 : ℝ)))) +
+      -(fejer 4 ((3 : ℝ) - (3 / 8 : ℝ)) *
+        Real.log (fejer 4 ((3 : ℝ) - (3 / 8 : ℝ))))))) /
+    Real.log 2)) / 2
+
 /-- `I/n` at narrow width 2 and level 6 rounds to `0.292098`. -/
 theorem information_ratio_two_six :
-    (2920975 / 10000000 : ℝ) <
-        (2 - ((-(fejer 4 ((0 : ℝ) - (3 / 8 : ℝ)) *
-              Real.log (fejer 4 ((0 : ℝ) - (3 / 8 : ℝ)))) +
-            (-(fejer 4 ((1 : ℝ) - (3 / 8 : ℝ)) *
-              Real.log (fejer 4 ((1 : ℝ) - (3 / 8 : ℝ)))) +
-            (-(fejer 4 ((2 : ℝ) - (3 / 8 : ℝ)) *
-              Real.log (fejer 4 ((2 : ℝ) - (3 / 8 : ℝ)))) +
-            -(fejer 4 ((3 : ℝ) - (3 / 8 : ℝ)) *
-              Real.log (fejer 4 ((3 : ℝ) - (3 / 8 : ℝ))))))) /
-          Real.log 2)) / 2 ∧
-      (2 - ((-(fejer 4 ((0 : ℝ) - (3 / 8 : ℝ)) *
-              Real.log (fejer 4 ((0 : ℝ) - (3 / 8 : ℝ)))) +
-            (-(fejer 4 ((1 : ℝ) - (3 / 8 : ℝ)) *
-              Real.log (fejer 4 ((1 : ℝ) - (3 / 8 : ℝ)))) +
-            (-(fejer 4 ((2 : ℝ) - (3 / 8 : ℝ)) *
-              Real.log (fejer 4 ((2 : ℝ) - (3 / 8 : ℝ)))) +
-            -(fejer 4 ((3 : ℝ) - (3 / 8 : ℝ)) *
-              Real.log (fejer 4 ((3 : ℝ) - (3 / 8 : ℝ))))))) /
-          Real.log 2)) / 2 <
-        (2920985 / 10000000 : ℝ) := by
+    (2920975 / 10000000 : ℝ) < ratio26 ∧ ratio26 < (2920985 / 10000000 : ℝ) := by
+  unfold ratio26
   have h0 := mass_above (fejer 4 ((0 : ℝ) - (3 / 8 : ℝ)))
     (1582714181 / 2500000000 : ℚ) (253234269 / 400000000 : ℚ)
     (917285819 / 2500000000 : ℚ) (146765731 / 400000000 : ℚ)
@@ -298,6 +293,35 @@ theorem information_ratio_two_six :
       rw [hconv]
       exact div_lt_div_of_pos_right (by linarith) (by norm_num)
     exact lt_trans hlt hhi_num
+
+/-- Twice a ratio in `(0.2920975, 0.2920985)` is the `(10, 2, 6)` profile. -/
+theorem profile_bounds {E : ℝ}
+    (hE : (2920975 / 10000000 : ℝ) < E ∧ E < (2920985 / 10000000 : ℝ)) :
+    (584195 / 1000000 : ℝ) < 2 * E ∧ 2 * E < (584197 / 1000000 : ℝ) ∧
+      (1415803 / 1000000 : ℝ) < 2 - 2 * E ∧
+        2 - 2 * E < (1415805 / 1000000 : ℝ) := by
+  rcases hE with ⟨hlo, hhi⟩
+  have hpos : (0 : ℝ) < 2 := by norm_num
+  have hIlo := mul_lt_mul_of_pos_left hlo hpos
+  have hIhi := mul_lt_mul_of_pos_left hhi hpos
+  have hscaleLo : (2 : ℝ) * (2920975 / 10000000) = 584195 / 1000000 := by norm_num
+  have hscaleHi : (2 : ℝ) * (2920985 / 10000000) = 584197 / 1000000 := by norm_num
+  rw [hscaleLo] at hIlo
+  rw [hscaleHi] at hIhi
+  have hHhi := sub_lt_sub_left hIlo 2
+  have hHlo := sub_lt_sub_left hIhi 2
+  have hsubLo : (2 : ℝ) - 584197 / 1000000 = 1415803 / 1000000 := by norm_num
+  have hsubHi : (2 : ℝ) - 584195 / 1000000 = 1415805 / 1000000 := by norm_num
+  rw [hsubLo] at hHlo
+  rw [hsubHi] at hHhi
+  exact ⟨hIlo, hIhi, hHlo, hHhi⟩
+
+/-- Profile `(10, 2, 6)`: information rounds to `0.5842` and entropy to `1.4158`. -/
+theorem profile_ten_two_six :
+    (584195 / 1000000 : ℝ) < 2 * ratio26 ∧ 2 * ratio26 < (584197 / 1000000 : ℝ) ∧
+      (1415803 / 1000000 : ℝ) < 2 - 2 * ratio26 ∧
+        2 - 2 * ratio26 < (1415805 / 1000000 : ℝ) :=
+  profile_bounds information_ratio_two_six
 
 end
 

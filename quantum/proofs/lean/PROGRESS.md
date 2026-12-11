@@ -19,7 +19,11 @@
 
 ## Left
 
-- Entropy rows, partner counts, and the `3/16` comparison at `N = 128`.
+- Entropy rows still open: `(1, 1, 3)`, `(5, 4, 3)`, `(9, 7, 3)`, `(10, 6, 3)`,
+  `(9, 7, 6)`, the width-one level-one entropy as a minimum over widths, and the
+  maximum kernel entropy at `(7, 6)`. The `(10, 2, 6)` information and conditional
+  entropy are `profile_ten_two_six`. `(2, 2, 3)` was already enclosed.
+- Partner counts, then the `3/16` comparison at `N = 128`.
 - `cor:sampling` and `cor:entanglement`.
 - Docstrings quoting the paper, tex numerals checked from Lean, and the paper
   sentence that the claims are Lean-proved.
@@ -29,5 +33,5 @@
 
 ## Next
 
-Entropy rows of the evaluated table. Partner counts and the `3/16` comparison at
-`N = 128` are the two checkpoints after that.
+The remaining profile entropies. `(1, 1, 3)` is one cosine. The rows at narrow
+widths `4`, `6`, and `7` need new Fejer kernels.
