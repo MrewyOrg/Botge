@@ -35,19 +35,17 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- Map from each `.tex` environment label to the theorems that formalize it. -/
 def texLabels : List (String × List Name) := [
-  ("def:spectral-bell", [`BotgeLean.def_spectral_bell]),
-  ("thm:qft-dft", [`BotgeLean.thm_qft_dft, `BotgeLean.dft_delta]),
-  ("prop:compile", [`BotgeLean.prop_compile, `BotgeLean.prop_compile_sharp]),
-  ("thm:spectral", [`BotgeLean.thm_spectral_geom]),
-  ("cor:entanglement", [`BotgeLean.cor_entanglement, `BotgeLean.cor_entanglement_entropy]),
-  ("cor:sampling", [`BotgeLean.cor_sampling]),
-  ("prop:budget", [`BotgeLean.prop_4_1_budget, `BotgeLean.prop_4_1_admissible,
-    `BotgeLean.prop_4_1_card_admissible, `BotgeLean.mem_admissibleTriples,
-    `BotgeLean.prop_4_1_reachable, `BotgeLean.prop_4_1_card_widths]),
-  ("thm:rejection", [`BotgeLean.thm_rejection, `BotgeLean.q0_gt_sinc]),
-  ("prop:certificate", [`BotgeLean.prop_certificate]),
-  ("def:order", [`BotgeLean.def_order]),
-  ("rem:operations", [`BotgeLean.rem_operations])]
+  ("def:spectral-bell", [`BotgeLean.Paper.def_spectral_bell]),
+  ("thm:qft-dft", [`BotgeLean.Paper.thm_qft_dft]),
+  ("prop:compile", [`BotgeLean.Paper.prop_compile]),
+  ("thm:spectral", [`BotgeLean.Paper.thm_spectral]),
+  ("cor:entanglement", [`BotgeLean.Paper.cor_entanglement]),
+  ("cor:sampling", [`BotgeLean.Paper.cor_sampling]),
+  ("prop:budget", [`BotgeLean.Paper.prop_budget]),
+  ("thm:rejection", [`BotgeLean.Paper.thm_rejection]),
+  ("prop:certificate", [`BotgeLean.Paper.prop_certificate]),
+  ("def:order", [`BotgeLean.Paper.def_order]),
+  ("rem:operations", [`BotgeLean.Paper.rem_operations])]
 
 /-- Whether a declaration belongs to a `BotgeLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=
@@ -55,22 +53,56 @@ def isOwned (env : Environment) (name : Name) : Bool :=
   | some idx => (env.header.moduleNames[idx.toNat]?.map (·.getRoot == `BotgeLean)).getD false
   | none => false
 
-/-- Every Lean library module under `dir`, excluding `BotgeLean.AuditAxioms`. -/
+/-- Every Lean library module under `dir`, excluding standalone CLI executables. -/
 def discoverLibraryModules (dir : System.FilePath) : IO (Array Name) := do
   let mut mods : Array Name := #[]
   for path in ← System.FilePath.walkDir dir do
     if path.extension == some "lean" then
       let mod := (path.withExtension "").components.foldl Name.str .anonymous
-      if mod != `BotgeLean.AuditAxioms then
+      if mod != `BotgeLean.AuditAxioms && mod != `BotgeLean.ExportSpec then
         mods := mods.push mod
   return mods
 
-/-- The non-standard axioms a declaration depends on. -/
-def badAxioms (env : Environment) (name : Name) : IO (List Name) := do
-  let ctx : Core.Context := { fileName := "<audit_axioms>", fileMap := default }
-  let state : Core.State := { env }
-  let (axioms, _) ← (Lean.collectAxioms name : CoreM (Array Name)).toIO ctx state
-  return axioms.toList.filter (· ∉ allowedAxioms)
+/-- Merge a cached axiom list into an accumulator. -/
+def insertArray (s : NameSet) (axs : Array Name) : NameSet :=
+  axs.foldl (init := s) fun acc ax => acc.insert ax
+
+abbrev CollectM := ReaderT Environment <| StateM (NameMap (Array Name))
+
+/-- Axioms of one constant. The map is shared, so each constant is visited once. -/
+partial def collectOne (name : Name) : CollectM (Array Name) := do
+  if let some axs := (← get).find? name then
+    return axs
+  modify fun seen => seen.insert name #[]
+  let env ← read
+  let absorb (acc : NameSet) (e : Expr) : CollectM NameSet :=
+    e.getUsedConstants.foldlM (init := acc) fun acc n => do
+      return insertArray acc (← collectOne n)
+  let acc ← match env.find? name with
+    | some (.axiomInfo v) => absorb (({} : NameSet).insert name) v.type
+    | some (.defnInfo v) => absorb (← absorb {} v.type) v.value
+    | some (.thmInfo v) => absorb (← absorb {} v.type) v.value
+    | some (.opaqueInfo v) => absorb (← absorb {} v.type) v.value
+    | some (.quotInfo _) => pure {}
+    | some (.ctorInfo v) => absorb {} v.type
+    | some (.recInfo v) => absorb {} v.type
+    | some (.inductInfo v) => do
+      let acc ← absorb {} v.type
+      v.ctors.foldlM (init := acc) fun acc ctor => do
+        return insertArray acc (← collectOne ctor)
+    | none => pure {}
+  let result := acc.toArray.qsort Name.lt
+  modify fun seen => seen.insert name result
+  return result
+
+/-- Axiom set of every name, computed in one shared cache. -/
+def collectCached (env : Environment) (names : Array Name) : NameMap (Array Name) :=
+  let go : CollectM Unit := names.forM fun name => discard <| collectOne name
+  ((go.run env).run {}).2
+
+/-- The non-standard axioms in a cached axiom list. -/
+def badAxioms (axs : Array Name) : List Name :=
+  axs.toList.filter (· ∉ allowedAxioms)
 
 end BotgeLean.AuditAxioms
 
@@ -95,18 +127,25 @@ def main : IO UInt32 := do
     failures := failures.push "missing root module BotgeLean"
   let mut auditedTheorems := 0
   let mut auditedDefs := 0
+  let mut todo : Array Name := #[]
+  for (name, info) in env.constants.map₁.toList do
+    unless isOwned env name do continue
+    match info with
+    | .thmInfo _ | .defnInfo _ | .opaqueInfo _ => todo := todo.push name
+    | _ => pure ()
+  let cache := collectCached env todo
   for (name, info) in env.constants.map₁.toList do
     unless isOwned env name do continue
     match info with
     | .axiomInfo _ => failures := failures.push s!"custom axiom declared: {name}"
     | .thmInfo _ =>
       auditedTheorems := auditedTheorems + 1
-      let bad ← badAxioms env name
+      let bad := badAxioms (cache.getD name #[])
       unless bad.isEmpty do
         failures := failures.push s!"{name} depends on non-standard axioms {bad}"
     | .defnInfo _ | .opaqueInfo _ =>
       auditedDefs := auditedDefs + 1
-      let bad ← badAxioms env name
+      let bad := badAxioms (cache.getD name #[])
       unless bad.isEmpty do
         failures := failures.push s!"{name} depends on non-standard axioms {bad}"
     | _ => pure ()
@@ -122,6 +161,10 @@ def main : IO UInt32 := do
   if failures.isEmpty then
     IO.println s!"audit_axioms: {auditedTheorems} theorems and {auditedDefs} definitions use only \
       {allowedAxioms}; {texLabels.length} tex labels mapped."
+    for (label, names) in texLabels do
+      for name in names do
+        let all := cache.getD name #[]
+        IO.println s!"#print axioms {name}  -- {label}: {all.toList}"
     return 0
   for failure in failures do
     IO.eprintln s!"audit_axioms: {failure}"

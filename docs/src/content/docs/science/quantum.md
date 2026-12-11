@@ -65,13 +65,13 @@ identifiers before that truncation.
 
 ## Formal proofs & checks
 
-- **Lean 4 + Mathlib (`quantum/proofs/lean/`)**: `BotgeLean` theorems audited by `audit_axioms`
-  (only `propext`, `Classical.choice`, `Quot.sound`).
+- **Lean 4 + Mathlib (`quantum/proofs/lean/`)**: zero-backdoor proofs of all 11 specification labels
+  exported in `BotgeLean.Paper`, native `2⁻⁸⁰` fixed-point reflection certificates across all 42
+  kernels, all 414 triples, and every `tab:evaluated` row (`Cert*`), rechecked per module by
+  `leanchecker` and audited by `audit_axioms` (`[propext, Classical.choice, Quot.sound]`), with
+  constants exported to `quantum/proofs/spec.json`.
 - **SymPy & Z3 (`quantum/proofs/symbolic/`)**: section-by-section symbolic checks and counterexample
   tests.
-- **Interval certificate (`botge-quantum-certificate`)**: outward-rounded interval arithmetic
-  verifying all 414 admissible configurations against the evaluation table and the certificate
-  proposition.
 - **Full spec**:
   [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex).
 

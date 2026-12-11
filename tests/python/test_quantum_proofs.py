@@ -26,18 +26,6 @@ TABLE = r"""
   \bottomrule
 \end{table}
 """
-CERTIFICATE = """
-check(&|m| m.acceptance, Config::new(10, 2, 6), &|m| m.acceptance.within(0.469_031, 1e-7));
-let floor = 0.307495;
-let depth = 29;
-let gates = 79;
-fn table_one_rows_match_the_simulation() {
-  let rows = [
-    (1, 1, 3, 0.2660, 0.2660, 0.7340, 1.031e-1),
-    (10, 2, 6, 0.469031),
-  ];
-}
-"""
 
 
 def test_repository_specification_passes() -> None:
@@ -121,59 +109,25 @@ def test_verify_quantum_tex_reads_configured_files(tmp_path: Path) -> None:
         tex.verify_quantum_tex(tmp_path)
 
 
-def test_numbers_parse_in_both_notations() -> None:
-    """LaTeX scientific notation and Rust literals with separators read as exact decimals."""
+def test_numbers_parse_in_tex_notation() -> None:
+    """LaTeX scientific notation reads as exact decimals."""
     assert tex.tex_numbers(r'0.1734 and 1.31 \times 10^{-1}') == [
         tex.Decimal('0.1734'),
         tex.Decimal('0.131'),
     ]
-    assert tex.rust_numbers('within(0.469_031, 1e-7) x1.5 4.147e-71') == [
-        tex.Decimal('0.469031'),
-        tex.Decimal('4.147e-71'),
-    ]
-
-
-def test_matching_certificate_passes() -> None:
-    """Equal Table 1 rows and covered Proposition 4.3 values pass, and `min p_A` is read."""
-    text = TABLE
-    tex.verify_certificate(text, CERTIFICATE)
-    assert tex.min_acceptance(text) == '0.469031'
-    assert tex.tex_table_one(text) == tex.certificate_table_one(CERTIFICATE)
-
-
-@pytest.mark.parametrize(
-    ('replacement', 'message'),
-    [
-        (('0.2660', '0.2661'), 'certificate Table 1 rows'),
-        (('Config::new(10, 2, 6)', 'Config::new(10, 2, 5)'), r'\(10, 2, 6\)'),
-        (('let floor = 0.307495;', '// removed floor'), 'acceptance floor'),
-        (('let depth = 29;', '// removed depth'), 'logical depth'),
-    ],
-)
-def test_certificate_differences_are_reported(replacement: tuple[str, str], message: str) -> None:
-    """A changed row, an unchecked value or an unchecked configuration fails."""
-    text = TABLE
-    source = CERTIFICATE.replace(*replacement)
-    with pytest.raises(SystemExit, match=message):
-        tex.verify_certificate(text, source)
 
 
 def test_malformed_sources_are_rejected() -> None:
-    """Missing sections, malformed rows, empty tables and an absent `min p_A` fail."""
-    with pytest.raises(SystemExit, match='not found'):
-        tex.tex_table_one('no table')
-    with pytest.raises(SystemExit, match='malformed evaluation row'):
-        tex.tex_table_one(
-            r'\label{tab:evaluated} quantity & no number here & \( (1, 1, 3) \) \\ \end{table}'
-        )
-    with pytest.raises(SystemExit, match='Table 1 has no rows'):
-        tex.tex_table_one(r'\label{tab:evaluated} \midrule \end{table}')
+    """Missing sections, absent `min p_A`, and malformed profile rows fail."""
+    assert tex.min_acceptance(TABLE) == '0.469031'
     with pytest.raises(SystemExit, match='single min'):
         tex.min_acceptance(TABLE.replace('min p_A', 'min q_A'))
     with pytest.raises(SystemExit, match='not found'):
         tex.section(r'\label{prop:certificate}', r'\label', 'never')
-    with pytest.raises(SystemExit, match='minimum acceptance is not'):
-        tex.verify_certificate(TABLE.replace('0.469031', '0.469030'), CERTIFICATE)
+    spec_path = REPO / 'quantum' / 'proofs' / 'spec.json'
+    bad_row = TEX_PATH.read_text(encoding='utf-8').replace(r'\( 1 \),', 'bad,')
+    with pytest.raises(SystemExit, match='malformed profile values'):
+        tex.verify_spec(bad_row, spec_path)
 
 
 def test_lean_sources_exist_and_scan_clean() -> None:
@@ -214,6 +168,37 @@ def test_scan_lean_reports_each_violation(tmp_path: Path) -> None:
     ]
 
 
+def test_quantum_scan_catches_compiler_trust(tmp_path: Path) -> None:
+    """The quantum scan rejects every shortcut the kernel must not trust."""
+    source = tmp_path / 'Shortcut.lean'
+    source.write_text(
+        'unsafe def raw : Nat := 0\n'
+        '@[implemented_by raw] def hidden : Nat := 1\n'
+        '@[extern "c"] opaque foreign : Nat\n'
+        'example : True := by bv_decide\n'
+        'theorem bad : True := Lean.ofReduceBool true\n'
+        'axiom trust : True := Lean.trustCompiler\n',
+        encoding='utf-8',
+    )
+    found = '\n'.join(
+        common.scan_lean(
+            [source],
+            root=tmp_path,
+            extra_patterns=common.QUANTUM_FORBIDDEN_LEAN,
+        )
+    )
+    for token in (
+        '`unsafe`',
+        '`@[implemented_by]`',
+        '`@[extern]`',
+        '`opaque` declaration',
+        '`bv_decide`',
+        '`Lean.ofReduceBool`',
+        '`Lean.trustCompiler`',
+    ):
+        assert token in found, token
+
+
 def test_check_lean_scans_before_building() -> None:
     """Scan errors stop the stage before Lake runs; a clean scan runs build, lint and audit."""
     with (
@@ -229,6 +214,8 @@ def test_check_lean_scans_before_building() -> None:
         patch.object(common, 'scan_lean', return_value=[]),
         patch.object(common, 'require_tool', return_value='lake'),
         patch.object(common, 'run_proof_cmd') as run_mock,
+        patch.object(common, 'run_leancheckers') as checker_mock,
+        patch.object(quantum, 'verify_export_spec') as spec_mock,
     ):
         quantum.check_lean(REPO)
     assert [call.args for call in run_mock.call_args_list] == [
@@ -236,6 +223,104 @@ def test_check_lean_scans_before_building() -> None:
         (('lake', 'lint'), lean_root),
         (('lake', 'exe', 'audit_axioms'), lean_root),
     ]
+    checker_mock.assert_called_once_with('lake', quantum.leanchecker_modules(REPO), lean_root)
+    spec_mock.assert_called_once_with(REPO, lake='lake')
+
+
+def test_run_leancheckers_reports_timing_and_failures(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`run_leancheckers` logs per-module durations and reports failing modules."""
+    ok_proc = type('Proc', (), {'returncode': 0, 'stdout': '', 'stderr': ''})()
+    with patch.object(common.subprocess, 'run', return_value=ok_proc) as sub_mock:
+        common.run_leancheckers('lake', ('BotgeLean.A', 'BotgeLean.B'), tmp_path)
+    out = capsys.readouterr().out
+    assert 'leanchecker BotgeLean.A: ok' in out
+    assert 'leanchecker BotgeLean.B: ok' in out
+    assert sub_mock.call_count == 2
+
+    bad_proc = type('Proc', (), {'returncode': 1, 'stdout': '', 'stderr': 'kernel error'})()
+    with (
+        patch.object(common.subprocess, 'run', return_value=bad_proc),
+        pytest.raises(SystemExit, match=r'BotgeLean\.A failed with status 1'),
+    ):
+        common.run_leancheckers('lake', ('BotgeLean.A',), tmp_path)
+
+
+def test_checker_jobs_caps_by_memory_and_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`checker_jobs` limits concurrency by physical RAM and honors `BOTGE_LEANCHECKER_JOBS`."""
+    monkeypatch.delenv('BOTGE_LEANCHECKER_JOBS', raising=False)
+    monkeypatch.setattr(common.os, 'cpu_count', lambda: 10)
+    monkeypatch.setattr(common.os, 'sched_getaffinity', None, raising=False)
+    page_size = 16384
+    gib_16_pages = (16 * common.GIB) // page_size
+    gib_8_pages = (8 * common.GIB) // page_size
+
+    def fake_sysconf_16(name: str) -> int:
+        return page_size if name == 'SC_PAGE_SIZE' else gib_16_pages
+
+    def fake_sysconf_8(name: str) -> int:
+        return page_size if name == 'SC_PAGE_SIZE' else gib_8_pages
+
+    with patch.object(common.os, 'sysconf', side_effect=fake_sysconf_16):
+        assert common.checker_jobs() == 2
+    with patch.object(common.os, 'sysconf', side_effect=fake_sysconf_8):
+        assert common.checker_jobs() == 1
+
+    monkeypatch.setenv('BOTGE_LEANCHECKER_JOBS', '3')
+    assert common.checker_jobs() == 3
+
+    monkeypatch.setenv('BOTGE_LEANCHECKER_JOBS', '0')
+    with pytest.raises(SystemExit, match='BOTGE_LEANCHECKER_JOBS must be >= 1'):
+        common.checker_jobs()
+
+
+def test_verify_export_spec_detects_drift(tmp_path: Path) -> None:
+    """`verify_export_spec` passes on exact match and fails when `spec.json` drifts."""
+    spec_dir = tmp_path / 'quantum' / 'proofs'
+    lean_root = spec_dir / 'lean'
+    lean_root.mkdir(parents=True)
+    with pytest.raises(SystemExit, match='Missing Lean specification manifest'):
+        quantum.verify_export_spec(tmp_path, lake='lake')
+
+    spec_path = spec_dir / 'spec.json'
+    spec_path.write_text('{"ok": true}\n', encoding='utf-8')
+    fake_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": true}\n', 'stderr': ''})()
+    with (
+        patch.object(quantum, 'run_proof_cmd') as run_mock,
+        patch.object(quantum.subprocess, 'run', return_value=fake_proc),
+    ):
+        quantum.verify_export_spec(tmp_path, lake='lake')
+    run_mock.assert_called_once_with(('lake', 'build', 'BotgeLean.ExportSpec'), lean_root)
+
+    failing_proc = type('Proc', (), {'returncode': 1, 'stdout': '', 'stderr': 'boom'})()
+    with (
+        patch.object(quantum, 'run_proof_cmd'),
+        patch.object(quantum.subprocess, 'run', return_value=failing_proc),
+        pytest.raises(SystemExit, match='failed with status 1'),
+    ):
+        quantum.verify_export_spec(tmp_path, lake='lake')
+
+    drifted_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": false}\n', 'stderr': ''})()
+    with (
+        patch.object(quantum, 'run_proof_cmd'),
+        patch.object(quantum.subprocess, 'run', return_value=drifted_proc),
+        pytest.raises(SystemExit, match='out of sync'),
+    ):
+        quantum.verify_export_spec(tmp_path, lake='lake')
+
+
+def test_verify_spec_reports_mismatch() -> None:
+    """`verify_spec` rejects drifted constants against committed `spec.json`."""
+    spec_path = REPO / 'quantum' / 'proofs' / 'spec.json'
+    text = TEX_PATH.read_text(encoding='utf-8')
+    audit = (REPO / 'quantum' / 'proofs' / 'lean' / 'BotgeLean' / 'AuditAxioms.lean').read_text(
+        encoding='utf-8'
+    )
+    tex.verify_spec(text, spec_path, audit=audit)
+    with pytest.raises(SystemExit, match='spec bound acceptance_floor'):
+        tex.verify_spec(text.replace('0.307495', '0.307496'), spec_path, audit=audit)
 
 
 def test_script_and_cargo_stages_run_fixed_commands() -> None:
@@ -252,7 +337,7 @@ def test_script_and_cargo_stages_run_fixed_commands() -> None:
         REPO,
     )
     assert commands[1] == (
-        ('cargo', 'fmt', '--check', '-p', 'botge-quantum', '-p', 'botge-quantum-certificate'),
+        ('cargo', 'fmt', '--check', '-p', 'botge-quantum'),
         REPO,
     )
 

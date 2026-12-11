@@ -1,0 +1,313 @@
+/-
+Copyright (c) 2026 MrewyOrg. All rights reserved.
+Released under the MIT license as described in the file LICENSE.txt.
+Authors: Mrewy
+-/
+module
+
+public import BotgeLean.Analytic
+public import BotgeLean.CertExtrema
+public import BotgeLean.CertProfiles
+public import BotgeLean.Schedule
+public import BotgeLean.Service
+
+/-!
+# Paper theorem registry (`botge-quantum.tex`)
+
+Exports one consolidated formal statement per numbered theorem, proposition, corollary,
+definition, and remark in `quantum/docs/botge-quantum.tex` inside `BotgeLean.Paper`.
+-/
+
+namespace BotgeLean.Paper
+
+@[expose] public section
+
+/-- `def:spectral-bell`: spectral Bell state preparation for `1 ≤ L ≤ 6` uses shift
+`s_L = (L + 9) / 40`, narrow filter equals `translationMatrix`, and wide normalization holds. -/
+theorem def_spectral_bell (nmax nmin L : ℕ) (_h1 : 1 ≤ L) (h6 : L ≤ 6) :
+    scheduleShift L = ((shiftNumerator L : ℝ)) / 40 ∧
+      shiftNumerator L = L + 9 ∧
+      (∀ k : ℤ, scheduleShift L ≠ k) ∧
+      narrowFilterMatrix nmin (scheduleShift L) = translationMatrix nmin (scheduleShift L) ∧
+      (0 < nmax → ((2 ^ (nmax - nmin) : ℕ) : ℝ) ≠ 0) := by
+  refine ⟨by unfold scheduleShift shiftNumerator; push_cast; rfl, rfl, fun k hk => ?_,
+    narrowFilterMatrix_eq_translation nmin _, fun _ => by positivity⟩
+  have hlt0 : (0 : ℝ) < ((L : ℝ) + 9) / 40 := by positivity
+  have hlt1 : ((L : ℝ) + 9) / 40 < 1 := by
+    have : (L : ℝ) ≤ 6 := by exact_mod_cast h6
+    linarith
+  have heq : scheduleShift L = ((L : ℝ) + 9) / 40 := by
+    unfold scheduleShift
+    push_cast
+    rfl
+  rw [heq] at hk
+  have hk0 : 0 < k := Int.cast_pos.mp (hk.symm ▸ hlt0)
+  have hk1 : k < 1 := by exact_mod_cast (hk.symm ▸ hlt1 : (k : ℝ) < 1)
+  omega
+
+/-- `thm:qft-dft`: rotation-form `qftGates n` has no SWAP, factors as `bitrevPerm * fourierMatrix`,
+has unitary `fourierMatrix`, matches `ZMod.dft`, and obeys `dft_delta`. -/
+theorem thm_qft_dft (n : ℕ) (hn : 1 ≤ n) :
+    (∀ g ∈ qftGates n, (∃ q, g = QGate.H q) ∨ (∃ c t k, g = QGate.CR c t k)) ∧
+      circuitMatrix n (qftGates n) = bitrevPerm n * fourierMatrix n ∧
+      (Matrix.conjTranspose (fourierMatrix n) * fourierMatrix n = 1 ∧
+        fourierMatrix n * Matrix.conjTranspose (fourierMatrix n) = 1) ∧
+      (∀ y x : Fin (2 ^ n),
+        circuitMatrix n (qftGates n) y x = qftEntry (N := 2 ^ n) (↑(bitrev n y.1)) (↑x.1) ∧
+          circuitMatrix n (qftGates n) y x =
+            amplitudeScale (2 ^ n) *
+              (ZMod.dft (Pi.single (↑x.1 : ZMod (2 ^ n)) (1 : ℂ)))
+                (-(bitrev n y.1 : ZMod (2 ^ n)))) :=
+  thm_qft_dft_circuit n hn
+
+/-- `prop:compile`: exact gate count `gateCount nmax nmin ≤ 79`, canonical schedule achieving
+`logicalDepth nmin = 4 n_min + 1 ≤ 29`, and sharpness across every legal schedule. -/
+theorem prop_compile (nmax nmin level : ℕ) (hmax : nmax ≤ 10) (hmin : nmin ≤ 7)
+    (hle : nmin ≤ nmax) (hn : 0 < nmin) (hsum : nmax + nmin ≤ 16)
+    (h1 : 1 ≤ level) (h6 : level ≤ 6) :
+    (fullCircuit nmax nmin ((shiftNumerator level : ℚ) / 40)).length = gateCount nmax nmin ∧
+      gateCount nmax nmin ≤ 79 ∧
+      (canonicalSchedule nmax nmin level hle hn).depth = logicalDepth nmin ∧
+      logicalDepth nmin ≤ 29 ∧
+      (∀ S : LegalSchedule nmax nmin level, logicalDepth nmin ≤ S.depth) ∧
+      (gateCount 9 7 = 79 ∧ logicalDepth 7 = 29 ∧ gateCount 10 6 = 64) :=
+  ⟨(prop_compile_circuit hmax hmin hle hn hsum h1 h6).1,
+   (prop_compile_circuit hmax hmin hle hn hsum h1 h6).2.1,
+   (prop_compile_circuit hmax hmin hle hn hsum h1 h6).2.2.1,
+   (prop_compile_circuit hmax hmin hle hn hsum h1 h6).2.2.2.1,
+   (prop_compile_circuit hmax hmin hle hn hsum h1 h6).2.2.2.2,
+   prop_compile_sharp⟩
+
+/-- `thm:spectral`: integer shifts yield Kronecker deltas, non-integer shifts yield the
+Dirichlet phase amplitude and Fejér squared modulus, plus geometric-series core. -/
+theorem thm_spectral (n : ℕ) :
+    (∀ (k : ℤ) (y x : Fin (2 ^ n)),
+      translationMatrix n k y x =
+        if (y.1 : ZMod (2 ^ n)) = (x.1 : ZMod (2 ^ n)) + k then 1 else 0) ∧
+    (∀ {s : ℝ} (_hs : ∀ k : ℤ, s ≠ k) (y x : Fin (2 ^ n)),
+      ‖translationMatrix n s y x‖ ^ 2 = fejer (2 ^ n) (((y.1 : ℝ) - x.1) - s)) ∧
+    (∀ (N : ℕ) (z : ℂ), z ≠ 1 → ∑ m ∈ Finset.range N, z ^ m = (z ^ N - 1) / (z - 1)) :=
+  ⟨fun k y x => translationMatrix_int n k y x,
+   fun hs y x => normSq_translationMatrix_eq_fejer hs y x,
+   fun N z hz => thm_spectral_geom N z hz⟩
+
+/-- `cor:entanglement`: maximally mixed narrow reduced state `I / N_min`, flat Schmidt
+spectrum `N_min^{-1/2}`, entropy `n_min`, purity `1 / N_min`, Rényi-2 `n_min`, and slack. -/
+theorem cor_entanglement (nmax nmin : ℕ) (hn : 0 < nmin) (_hle : nmin ≤ nmax) (s : ℝ) :
+    narrowReduction (translationMatrix nmin s) =
+      ((2 ^ nmin : ℕ) : ℂ)⁻¹ • (1 : Matrix (Fin (2 ^ nmin)) (Fin (2 ^ nmin)) ℂ) ∧
+    (∀ k : Fin (2 ^ nmin), schmidtCoefficient (translationMatrix nmin s) k =
+      Real.sqrt (((2 ^ nmin : ℕ) : ℝ)⁻¹)) ∧
+    Real.log ((2 : ℝ) ^ nmin) / Real.log 2 = nmin ∧
+    (Matrix.trace (narrowReduction (translationMatrix nmin s) *
+      narrowReduction (translationMatrix nmin s)) = (((2 ^ nmin : ℕ) : ℂ))⁻¹ ∧
+      -Real.log ((Matrix.trace (narrowReduction (translationMatrix nmin s) *
+        narrowReduction (translationMatrix nmin s))).re) / Real.log 2 = nmin) ∧
+    wideReduction nmax nmin s = (fun w₁ w₂ =>
+      ((2 ^ (nmax - nmin) : ℕ) : ℂ)⁻¹ *
+        if w₁.2 = w₂.2 then ((2 ^ nmin : ℕ) : ℂ)⁻¹ else 0) := by
+  have hu := translationMatrix_unitary nmin s
+  have hce := BotgeLean.cor_entanglement nmin hn _ hu
+  have hp := cor_entanglement_purity_and_s2 _ hce.1
+  refine ⟨hce.1, hce.2.1, cor_entanglement_entropy nmin, ⟨hp.1, hp.2.1⟩,
+    cor_entanglement_wide nmax nmin s⟩
+
+/-- `cor:sampling`: joint Born law `P(b,o) = q_s(d) / N_max`, shift invariance, uniform marginals,
+unit ratio, normalization, conditional entropy `H(O|B=b)`, and mutual information. -/
+theorem cor_sampling {nb no : ℕ} {s : ℝ} (hs : ∀ k : ℤ, s ≠ k) :
+    (∀ b o, bornProb nb no s b o =
+      fejer (2 ^ min nb no)
+        (((narrowIdx nb no b o : ℝ) -
+          ((wideIdx nb no b o / 2 ^ (max nb no - min nb no) : ℕ) : ℝ)) - s) /
+        ((2 ^ max nb no : ℕ) : ℝ)) ∧
+    (∀ b, (∑ o : Fin (2 ^ no), bornProb nb no s b o) = ((2 ^ nb : ℕ) : ℝ)⁻¹) ∧
+    (∀ o, (∑ b : Fin (2 ^ nb), bornProb nb no s b o) = ((2 ^ no : ℕ) : ℝ)⁻¹) ∧
+    (∑ b : Fin (2 ^ nb), ∑ o : Fin (2 ^ no), bornProb nb no s b o) = 1 ∧
+    (∀ b, condEntGivenB nb no s b =
+      ((no - min nb no : ℕ) : ℝ) +
+        ∑ d ∈ Finset.range (2 ^ min nb no),
+          negMulLogReal (fejer (2 ^ min nb no) ((d : ℝ) - s))) ∧
+    mutualInfo nb no s =
+      ((min nb no : ℕ) : ℝ) -
+        ∑ d ∈ Finset.range (2 ^ min nb no),
+          negMulLogReal (fejer (2 ^ min nb no) ((d : ℝ) - s)) :=
+  ⟨fun b o => bornProb_eq_fejer hs b o,
+   fun b => marginal_base_uniform hs b,
+   fun o => marginal_overlay_uniform hs o,
+   bornProb_sum_eq_one hs,
+   fun b => condEntGivenB_eq hs b,
+   mutualInfo_eq hs⟩
+
+/-- `prop:budget`: register widths from pool sizes, half-occupancy, `16`-qubit cap, `69` reachable
+width pairs, and `414` admissible triples. -/
+theorem prop_budget :
+    (∀ cb co : ℕ, 2 ≤ cb → 2 ≤ co →
+      let Mb := min cb baseCap
+      let nb := width Mb
+      let Mo := min co (overlayCap nb)
+      let no := width Mo
+      1 ≤ nb ∧ nb ≤ 10 ∧ 1 ≤ no ∧ no ≤ 7 ∧ nb + no ≤ 16 ∧
+        2 ^ (nb - 1) < Mb ∧ Mb ≤ 2 ^ nb ∧ 2 ^ (no - 1) < Mo ∧ Mo ≤ 2 ^ no ∧
+        (nb = 1 → Mb = 2) ∧ (no = 1 → Mo = 2) ∧
+        2 ^ nb * 2 ^ no = 2 ^ (nb + no) ∧ 2 ^ (nb + no) ≤ 65536) ∧
+    (∀ nb no L : ℕ, (nb, no, L) ∈ admissibleTriples ↔ Admissible nb no L) ∧
+    admissibleTriples.card = 414 ∧
+    (∀ nb no : ℕ, nb ≤ 10 → no ≤ 7 → nb + no ≤ 16 →
+      width (min (2 ^ nb) baseCap) = nb ∧
+        width (min (2 ^ no) (overlayCap (width (min (2 ^ nb) baseCap)))) = no) ∧
+    ((Finset.range 11 ×ˢ Finset.range 8).filter
+      fun (nb, no) ↦ 1 ≤ nb ∧ 1 ≤ no ∧ nb + no ≤ 16).card = 69 :=
+  ⟨fun cb co hcb hco => prop_4_1_budget cb co hcb hco,
+   fun _ _ _ => mem_admissibleTriples,
+   prop_4_1_card_admissible,
+   fun nb no hb ho hs => prop_4_1_reachable nb no hb ho hs,
+   prop_4_1_card_widths⟩
+
+/-- `thm:rejection`: exact finite-cap output law, asymptotic limit `p_XY / p_A`, `𝔼[τ] = 1 / p_A`,
+and Born acceptance floor `½ sinc²(3π/8) > 0.307495` (`𝔼[τ] < 3.2521`) with monotonicity. -/
+theorem thm_rejection {nb no L Mb Mo : ℕ}
+    (hadm : Admissible nb no L) (hMb1 : mmin nb ≤ Mb) (hMb2 : Mb ≤ 2 ^ nb)
+    (hMo1 : mmin no ≤ Mo) (hMo2 : Mo ≤ 2 ^ no) :
+    let pA : ℝ := ∑ b : Fin (2 ^ nb), ∑ o : Fin (2 ^ no),
+      if b.1 < Mb ∧ o.1 < Mo then bornProb nb no (shiftVal L) b o else 0
+    (307495 / 1000000 : ℝ) < (1 / 2 : ℝ) * (Real.sinc (Real.pi * (3 / 8))) ^ 2 ∧
+      (1 / 2 : ℝ) * (Real.sinc (Real.pi * (3 / 8))) ^ 2 < pA ∧
+      1 / pA < (32521 / 10000 : ℝ) ∧
+      ((Mb = 2 ^ nb ∨ Mo = 2 ^ no) → (1 / 2 : ℝ) ≤ pA) ∧
+      ((Mb = 2 ^ nb ∧ Mo = 2 ^ no) → pA = 1) ∧
+      (∀ (pXY : ℝ) (k : ℕ), ∑ j ∈ Finset.range k, (1 - pA) ^ j * pXY = finiteAcceptLaw pXY pA k) ∧
+      HasSum (tailProb pA) (1 / pA) ∧
+      HasSum (fun k : ℕ => ((k + 1 : ℕ) : ℝ) * (1 - pA) ^ k * pA) (1 / pA) := by
+  intro pA
+  have hf := bornProb_accept_ge_floor hadm hMb1 hMb2 hMo1 hMo2
+  have hp0 : 0 < pA := lt_trans (by norm_num) (lt_trans hf.1 hf.2.1)
+  have hsum_le : (∑ b : Fin (2 ^ nb), ∑ o : Fin (2 ^ no),
+      if b.1 < Mb ∧ o.1 < Mo then bornProb nb no (shiftVal L) b o else 0) ≤
+      ∑ b : Fin (2 ^ nb), ∑ o : Fin (2 ^ no), bornProb nb no (shiftVal L) b o := by
+    refine Finset.sum_le_sum fun b _ => Finset.sum_le_sum fun o _ => ?_
+    split_ifs
+    · exact le_rfl
+    · exact sq_nonneg _
+  rcases hadm with ⟨_, _, _, _, _, hL1, hL6⟩
+  have hp1 : pA ≤ 1 := by
+    dsimp only [pA]
+    rw [← bornProb_sum_eq_one (nb := nb) (no := no) (shiftVal_nonint hL1 hL6)]
+    exact hsum_le
+  exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2,
+    fun pXY k => finiteAcceptLaw_eq_sum hp0.ne' k,
+    expectedDraws_tail_hasSum hp0 hp1,
+    expectedDraws_pmf_hasSum hp0 hp1⟩
+
+/-- `prop:certificate`: all 7 profile rows, all 8 strict global extrema across 414 triples /
+42 kernels, floor/partner/shift-comparison rows in `tab:evaluated`, and Born bridge identities. -/
+theorem prop_certificate :
+    ProfileRowSpec 1 1 3 (26595 / 100000) (26605 / 100000) (26595 / 100000) (26605 / 100000)
+      (73395 / 100000) (73405 / 100000) (99999 / 100000) (100001 / 100000)
+      (10305 / 100000) (10315 / 100000) ∧
+    ProfileRowSpec 2 2 3 (84935 / 100000) (84945 / 100000) (42465 / 100000) (42475 / 100000)
+      (115055 / 100000) (115065 / 100000) (68765 / 100000) (68775 / 100000)
+      (10815 / 1000000) (10825 / 1000000) ∧
+    ProfileRowSpec 5 4 3 (251295 / 100000) (251305 / 100000) (62815 / 100000) (62825 / 100000)
+      (148695 / 100000) (148705 / 100000) (50755 / 100000) (50765 / 100000)
+      (80165 / 1000000000) (80175 / 1000000000) ∧
+    ProfileRowSpec 10 2 6 (58415 / 100000) (58425 / 100000) (29205 / 100000) (29215 / 100000)
+      (141575 / 100000) (141585 / 100000) (46895 / 100000) (46905 / 100000)
+      (56885 / 1000000000) (56895 / 1000000000) ∧
+    ProfileRowSpec 9 7 3 (541085 / 100000) (541095 / 100000) (77295 / 100000) (77305 / 100000)
+      (158905 / 100000) (158915 / 100000) (49715 / 100000) (49725 / 100000)
+      (78025 / 1000000000000) (78035 / 1000000000000) ∧
+    ProfileRowSpec 10 6 3 (442555 / 100000) (442565 / 100000) (73755 / 100000) (73765 / 100000)
+      (157435 / 100000) (157445 / 100000) (49335 / 100000) (49345 / 100000)
+      (15605 / 100000000000) (15615 / 100000000000) ∧
+    ProfileRowSpec 9 7 6 (501895 / 100000) (501905 / 100000) (71695 / 100000) (71705 / 100000)
+      (198095 / 100000) (198105 / 100000) (49565 / 100000) (49575 / 100000)
+      (10175 / 100000000000) (10185 / 100000000000) ∧
+    pairAcceptProb 1 1 3 = 1 ∧
+    ((4690305 / 10000000 : ℝ) < pairAcceptProb 10 2 6 ∧
+      pairAcceptProb 10 2 6 < 4690315 / 10000000) ∧
+    (∀ nb no L, Admissible nb no L → ¬ (nb = 10 ∧ no = 2 ∧ L = 6) →
+      pairAcceptProb 10 2 6 < pairAcceptProb nb no L) ∧
+    ((3456705 / 10000000 : ℝ) < quadProb 1 6 ∧ quadProb 1 6 < 3456715 / 10000000) ∧
+    (∀ n L, 1 ≤ n → n ≤ 7 → 1 ≤ L → L ≤ 6 → ¬ (n = 1 ∧ L = 6) →
+      quadProb 1 6 < quadProb n L) ∧
+    ((1083805 / 10000000 : ℝ) < (1 : ℝ) - kernelEnt 1 6 ∧
+      (1 : ℝ) - kernelEnt 1 6 < 1083815 / 10000000) ∧
+    (∀ nb no L, Admissible nb no L → ¬ (min nb no = 1 ∧ L = 6) →
+      (1 : ℝ) - kernelEnt 1 6 < pairInfo nb no L) ∧
+    ((2920975 / 10000000 : ℝ) < ((2 : ℝ) - kernelEnt 2 6) / 2 ∧
+      ((2 : ℝ) - kernelEnt 2 6) / 2 < 2920985 / 10000000) ∧
+    (∀ nb no L, Admissible nb no L → 2 ≤ min nb no → ¬ (min nb no = 2 ∧ L = 6) →
+      ((2 : ℝ) - kernelEnt 2 6) / 2 < pairNormInfo nb no L) ∧
+    ((6008755 / 10000000 : ℝ) < kernelEnt 1 1 ∧ kernelEnt 1 1 < 6008765 / 10000000) ∧
+    (∀ n L, 1 ≤ n → n ≤ 7 → 1 ≤ L → L ≤ 6 → ¬ (n = 1 ∧ L = 1) →
+      kernelEnt 1 1 < kernelEnt n L) ∧
+    ((19810155 / 10000000 : ℝ) < kernelEnt 7 6 ∧ kernelEnt 7 6 < 19810165 / 10000000) ∧
+    (∀ n L, 1 ≤ n → n ≤ 7 → 1 ≤ L → L ≤ 6 → ¬ (n = 7 ∧ L = 6) →
+      kernelEnt n L < kernelEnt 7 6) ∧
+    ((68916185 / 10000000 : ℝ) < pairCondEnt 1 7 6 ∧
+      pairCondEnt 1 7 6 < 68916195 / 10000000) ∧
+    (∀ nb no L, Admissible nb no L → ¬ (nb = 1 ∧ no = 7 ∧ L = 6) →
+      pairCondEnt nb no L < pairCondEnt 1 7 6) ∧
+    ((59606885 / 1000000000000000 : ℝ) < pairMinProb 9 7 1 ∧
+      pairMinProb 9 7 1 < 59606895 / 1000000000000000) ∧
+    (∀ nb no L, Admissible nb no L → ¬ (nb = 9 ∧ no = 7 ∧ L = 1) →
+      pairMinProb 9 7 1 < pairMinProb nb no L) ∧
+    ((54108625 / 10000000 : ℝ) < pairInfo 9 7 3 ∧ pairInfo 9 7 3 < 54108635 / 10000000) ∧
+    ((15891365 / 10000000 : ℝ) < pairCondEnt 9 7 3 ∧ pairCondEnt 9 7 3 < 15891375 / 10000000) ∧
+    ((3008685 / 1000000 : ℝ) < (2 : ℝ) ^ pairCondEnt 9 7 3 ∧
+      (2 : ℝ) ^ pairCondEnt 9 7 3 < 3008695 / 1000000) ∧
+    ((50189835 / 10000000 : ℝ) < pairInfo 9 7 6 ∧ pairInfo 9 7 6 < 50189845 / 10000000) ∧
+    ((8471205 / 10000000 : ℝ) < entShift316W7 ∧ entShift316W7 < 8471215 / 10000000) ∧
+    ((1798905 / 1000000 : ℝ) < (2 : ℝ) ^ entShift316W7 ∧
+      (2 : ℝ) ^ entShift316W7 < 1798915 / 1000000) ∧
+    ((2845 / 10000 : ℝ) < normInfoShift038W2 ∧ normInfoShift038W2 < 2855 / 10000 ∧
+      normInfoShift038W2 < 29 / 100) ∧
+    ((21320545 / 10000000 : ℝ) < 1 / pairAcceptProb 10 2 6 ∧
+      1 / pairAcceptProb 10 2 6 < 21320555 / 10000000) ∧
+    ((41465 : ℝ) / 10 ^ 75 < (1 - pairAcceptProb 10 2 6) ^ 256 ∧
+      (1 - pairAcceptProb 10 2 6) ^ 256 < (41475 : ℝ) / 10 ^ 75) ∧
+    (∀ (nb no L : ℕ) (_hnb : 1 ≤ nb) (_hno : 1 ≤ no) (_hL1 : 1 ≤ L) (_hL6 : L ≤ 6),
+      (∀ b₁ b₂ : Fin (2 ^ nb),
+        (∑ o : Fin (2 ^ no), bornProb nb no (shiftVal L) b₁ o) /
+          (∑ o : Fin (2 ^ no), bornProb nb no (shiftVal L) b₂ o) = 1) ∧
+      (∀ o₁ o₂ : Fin (2 ^ no),
+        (∑ b : Fin (2 ^ nb), bornProb nb no (shiftVal L) b o₁) /
+          (∑ b : Fin (2 ^ nb), bornProb nb no (shiftVal L) b o₂) = 1)) :=
+  ⟨profile_1_1_3, profile_2_2_3, profile_5_4_3, profile_10_2_6, profile_9_7_3, profile_10_6_3,
+   profile_9_7_6, profile_1_1_3_accept_eq_one,
+   extremum_min_pA_window, fun _ _ _ h hn => extremum_min_pA_unique h hn,
+   extremum_min_quad_window, fun _ _ h1 h2 h3 h4 hn => extremum_min_quad_unique h1 h2 h3 h4 hn,
+   extremum_min_info_window, fun _ _ _ h hn => extremum_min_info_unique h hn,
+   extremum_min_normInfo_window, fun _ _ _ h hn2 hne => extremum_min_normInfo_unique h hn2 hne,
+   extremum_min_kernelEnt_window,
+   fun _ _ h1 h2 h3 h4 hn => extremum_min_kernelEnt_unique h1 h2 h3 h4 hn,
+   extremum_max_kernelEnt_window,
+   fun _ _ h1 h2 h3 h4 hn => extremum_max_kernelEnt_unique h1 h2 h3 h4 hn,
+   extremum_max_condEnt_window, fun _ _ _ h hn => extremum_max_condEnt_unique h hn,
+   extremum_min_pointMass_window, fun _ _ _ h hn => extremum_min_pointMass_unique h hn,
+   eval_9_7_long.1, eval_9_7_long.2.1, eval_9_7_long.2.2.1, eval_9_7_long.2.2.2,
+   eval_shift_3_16.1, eval_shift_3_16.2, eval_shift_038,
+   eval_expected_tau_10_2_6, eval_tail_10_2_6_256,
+   fun _ _ _ _ _ hL1 hL6 => marginal_ratio_one (shiftVal_nonint hL1 hL6)⟩
+
+/-- `def:order`: `orderKey` is injective and induces a strict total order `orderLt` that ignores
+display labels. -/
+theorem def_order {α β : Type} [LinearOrder α] (hash : α → UInt64) :
+    Function.Injective (orderKey hash) ∧
+      (∀ a, ¬ orderLt hash a a) ∧
+      (∀ a b c, orderLt hash a b → orderLt hash b c → orderLt hash a c) ∧
+      (∀ a b, orderLt hash a b ∨ a = b ∨ orderLt hash b a) ∧
+      (∀ (id : α) (l₁ l₂ : β),
+        orderKey hash (LabeledId.mk id l₁).id = orderKey hash (LabeledId.mk id l₂).id) :=
+  ⟨orderKey_injective hash, orderLt_irrefl hash, fun _ _ _ => orderLt_trans hash,
+   orderLt_trichotomous hash, fun _ _ _ => rfl⟩
+
+/-- `rem:operations`: non-ASCII bearer tokens can never match an ASCII bearer secret. -/
+theorem rem_operations {expected supplied : List (Fin 256)}
+    (hsecret : ∀ byte ∈ expected, asciiByte byte)
+    (hauth : ∃ byte ∈ supplied, ¬ asciiByte byte) : supplied ≠ expected :=
+  BotgeLean.rem_operations hsecret hauth
+
+end
+
+end BotgeLean.Paper

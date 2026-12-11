@@ -17,7 +17,6 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/**/Cargo.toml'
-      - 'quantum/proofs/certificate/Cargo.toml'
       - 'rust-toolchain.toml'
       - 'scripts/botge_dev/rust/ffmpeg.py'
       - 'ios/Tools/Package.swift'
