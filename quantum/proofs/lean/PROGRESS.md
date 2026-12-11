@@ -74,29 +74,59 @@
   (`kernelEntropy76D`). The four slices sum to a kernel entropy in
   `(1.98095, 1.98105)`, so `I = 7 - H` rounds to `5.0190` and `I/n` rounds
   to `0.7170` (`profile_nine_seven_six`). The same sum is in
-  `(1.98101595, 1.98101613)` before the four-decimal widening. Usage after
-  this checkpoint: 78.5 percent.
+  `(1.98101595, 1.98101613)` before the four-decimal widening.
+- The six-decimal rows at `(7, 6)` close from those four slices:
+  `kernelEntropy76` rounds to `1.981016` (`kernel_max_seven_six`) and
+  `7 - kernelEntropy76` rounds to `5.018984`
+  (`information_nine_seven_six_long`). Both width-one registers are the
+  whole group, so `p_A = 1` at `(1, 1, 3)` (`acceptance_one_three`).
+  Already proved, and cited rather than repeated: `pq_one_six` is the
+  width-one level-six quadrant `0.345671`; `information_one_six` is
+  `0.108381`; `conditional_one_seven_six` is `6.891619` at `(1, 7, 6)`;
+  `accept_10_2_6_rectangle` puts `p_A` at `(10, 2, 6)` in
+  `(0.4690309921, 0.4690309924)`; `exp_tau_window` is the mean `2.132055`;
+  `tail_window` is the `4.147 × 10⁻⁷¹` tail. The printed shift-`3/16`
+  entropy `0.847121` is the width-7 kernel (`N = 128`), not a two-point
+  kernel. Its six-decimal bin has less than `10⁻⁶` of room, so the
+  residues cannot be grouped. Usage after this checkpoint: 79.2 percent.
 - `audit_axioms` caches each constant's axiom set once. `botge-dev proofs`
   rechecks one module per process, in parallel.
 
 ## Left
 
-- Entropy rows still open: the width-one level-one entropy as a minimum
-  over widths, and the maximum kernel entropy at `(7, 6)`. The `(9, 7, 6)`
-  sum already lies in `(1.98101595, 1.98101613)`, inside the six-decimal bin
-  of the printed maximum `1.981016`. `(1, 1, 3)` still needs `p_A = 1`.
-  `(5, 4, 3)` still needs `p_A` and `min P`.
-- Partner counts, then the `3/16` comparison at `N = 128`.
-- `cor:sampling` and `cor:entanglement`.
-- Docstrings quoting the paper, tex numerals checked from Lean, and the paper
-  sentence that the claims are Lean-proved.
-- JSON export and drift test.
-- Rust certificate crate decision and the redundant symbolic-checker list.
-- PR into `dev` and green CI.
+Ordered by how many printed claims one checkpoint can close. The stop line
+is 90 percent, and this note is at 79.2 percent.
+
+1. One short module. `p_A` and `min P` at `(5, 4, 3)` and `(2, 2, 3)`. The
+   weights already exist. Four printed numbers.
+2. One module each, heavier. `p_A` and `min P` on the finished `N = 128`
+   profiles `(9, 7, 3)`, `(10, 6, 3)`, and `(9, 7, 6)`. Each is a sum of
+   existing Fejér weights over the retained rectangle. `(10, 2, 6)` is
+   already done.
+3. Four slices, same size as `(9, 7, 6)`. Shift `3/16` at `N = 128`:
+   `H ≈ 0.847121` and about `1.79891` partners. The value matches width 7.
+   The six-decimal bin has less than `10⁻⁶` of room, so residues cannot be
+   grouped. The partner count is one exponential comparison after the sum.
+4. One reflected weight, then a comparison. Least point mass
+   `≈ 5.96×10⁻⁸` at `(9, 7, 1)`, shift `1/4`.
+5. The level-one value `0.600876` is `entropy_one_one`. Calling it the
+   minimum over widths `2` through `7` needs those kernels. Width 7 is
+   another four slices; the smaller widths are shorter.
+6. The displayed `min I/n ≈ 0.292098` at width 2, level 6 is one four-point
+   kernel. Certifying it against every wider triple is the large scan, as
+   is every other extremum that the proof separates by `10⁻⁴`.
+7. `cor:sampling` and `cor:entanglement` still have only nonnegativity of
+   the kernel and `S = n`. The Born identification and the prepared state
+   are one or two identity modules.
+8. Docstrings quoting the paper, tex numerals checked from Lean, and the
+   sentence that the claims are Lean-proved. One writing pass.
+9. JSON export and the drift test. One writing pass.
+10. The unused Rust certificate crate and the redundant symbolic-checker
+    list. A short note.
+11. PR into `dev`. Run the full `leanchecker` over every module first; the
+    recent checkpoints checked only the modules they changed.
 
 ## Next
 
-The printed maximum kernel entropy `1.981016` at `(7, 6)`, which is the
-`(9, 7, 6)` sum already enclosed in `(1.98101595, 1.98101613)`. One short
-comparison. The width-one level-one minimum is the next entropy row. Partner
-counts and the `3/16` comparison follow.
+`p_A` and `min P` at `(5, 4, 3)` and `(2, 2, 3)`, one short module. The
+shift-`3/16` row is the next large block: four slices at `N = 128`.
