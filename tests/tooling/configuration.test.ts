@@ -5,9 +5,12 @@ import staged, { createConfiguration } from '../../lint-staged.config.ts';
 import formatting from '../../prettier.config.ts';
 import styles from '../../stylelint.config.ts';
 
-test('commit messages require a meaningful subject and an explicit scope', () => {
+test('commit messages require a meaningful subject and warn on style', () => {
   expect(commitlint.rules).toMatchObject({
-    'scope-empty': [2, 'never'],
+    'scope-empty': [1, 'never'],
+    'subject-case': [1, 'never', ['sentence-case', 'start-case', 'pascal-case', 'upper-case']],
+    'body-max-line-length': [1, 'always', 100],
+    'footer-max-line-length': [1, 'always', 100],
     'subject-min-length': [2, 'always', 3],
     'header-max-length': [2, 'always', 100]
   });
