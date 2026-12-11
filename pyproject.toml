@@ -15,6 +15,13 @@ botge-dev = 'botge_dev.cli:main'
 [project.optional-dependencies]
 quantum = ['qdk==1.34.0', 'fastapi==0.165.1', 'uvicorn==0.55.0', 'httpx==0.29.0']
 chemistry = ['rdkit==2026.9.3', 'fastapi==0.165.1', 'uvicorn==0.55.0', 'httpx==0.29.0']
+analysis = [
+  'numpy==2.5.5',
+  'pillow==13.0.0',
+  'fastapi==0.165.1',
+  'uvicorn==0.55.0',
+  'httpx==0.29.0'
+]
 
 [dependency-groups]
 # SymPy and Z3 back quantum/proofs/symbolic, and mpmath's interval arithmetic the .tex constant
@@ -62,6 +69,8 @@ quote-style = 'single'
 include = [
   'scripts',
   'tests/python',
+  'analysis',
+  'analysis/proofs/symbolic',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
 ]
@@ -73,6 +82,8 @@ reportUnnecessaryTypeIgnoreComment = 'error'
 extraPaths = [
   'scripts',
   'sidecars',
+  'analysis',
+  'analysis/proofs/symbolic',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'tests/python',
@@ -83,6 +94,8 @@ venv = '.venv'
 [tool.pytest.ini_options]
 testpaths = [
   'tests/python',
+  'analysis/tests',
+  'analysis/proofs/symbolic/tests',
   'quantum/proofs/symbolic/tests',
   'chemistry/proofs/symbolic/tests',
 ]

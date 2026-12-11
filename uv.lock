@@ -51,6 +51,13 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+analysis = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "uvicorn" },
+]
 chemistry = [
     { name = "fastapi" },
     { name = "httpx" },
@@ -81,17 +88,22 @@ proofs = [
 [package.metadata]
 requires-dist = [
     { name = "cyclopts" },
+    { name = "fastapi", marker = "extra == 'analysis'", specifier = "==0.165.1" },
     { name = "fastapi", marker = "extra == 'chemistry'", specifier = "==0.165.1" },
     { name = "fastapi", marker = "extra == 'quantum'", specifier = "==0.165.1" },
+    { name = "httpx", marker = "extra == 'analysis'", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'chemistry'", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'quantum'", specifier = "==0.29.0" },
+    { name = "numpy", marker = "extra == 'analysis'", specifier = "==2.5.5" },
+    { name = "pillow", marker = "extra == 'analysis'", specifier = "==13.0.0" },
     { name = "qdk", marker = "extra == 'quantum'", specifier = "==1.34.0" },
     { name = "rdkit", marker = "extra == 'chemistry'", specifier = "==2026.9.3" },
     { name = "rich" },
+    { name = "uvicorn", marker = "extra == 'analysis'", specifier = "==0.55.0" },
     { name = "uvicorn", marker = "extra == 'chemistry'", specifier = "==0.55.0" },
     { name = "uvicorn", marker = "extra == 'quantum'", specifier = "==0.55.0" },
 ]
-provides-extras = ["quantum", "chemistry"]
+provides-extras = ["quantum", "chemistry", "analysis"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -540,6 +552,7 @@ dependencies = [
     { name = "pillow" },
 ]
 wheels = [
+    { url = "https://files.pythonhosted.org/packages/65/de/aab4f2fea07c0c1dcbda29247e2fe04a1f45541255da11cb05281cac29a7/rdkit-2026.9.3-1-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:dcd63d1a1505ecb7b67286a4774c60e270723cd7eed2daf3453bf531805f16f7", size = 25699479, upload-time = "2026-12-11T08:24:20.206Z" },
     { url = "https://files.pythonhosted.org/packages/cf/3b/21d3593de49ad44c94cf01e43549c0f13b1c6f48cd2797b94552da665079/rdkit-2026.9.3-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:331fb3ecfee31a545a49b6468c00b2e968516bd5a35e4e1503debb4aef9287cf", size = 24716143, upload-time = "2026-11-30T07:11:39.502Z" },
     { url = "https://files.pythonhosted.org/packages/60/c0/77621e4d48c3ec972f5dc618abc62b927bbf257d433b6cd75abdcebb0e59/rdkit-2026.9.3-cp315-cp315-manylinux_2_28_aarch64.whl", hash = "sha256:915ba17a1da11e39461a0ff9d3ee385cfb20f449723ae2b2c4a7af5b238c2022", size = 28205359, upload-time = "2026-11-30T07:11:42.711Z" },
     { url = "https://files.pythonhosted.org/packages/99/70/6c17259f295d24c4dd446a22033aecc97daf2c0c5d128e11f0f38f892894/rdkit-2026.9.3-cp315-cp315-manylinux_2_28_x86_64.whl", hash = "sha256:fe1be414fb8fe5854e073f9a79898fcae69cca53f5e832f645e193cdee3b75e5", size = 29677225, upload-time = "2026-11-30T07:11:45.856Z" },

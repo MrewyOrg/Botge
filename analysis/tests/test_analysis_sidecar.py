@@ -1,0 +1,324 @@
+"""Unit and HTTP integration tests for the Botge harmonic path-integral analysis sidecar."""
+
+from __future__ import annotations
+
+import base64
+import io
+import math
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from typing import TYPE_CHECKING, Protocol, cast
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping
+
+    from fastapi import FastAPI
+
+ANALYSIS_DIR = Path(__file__).resolve().parent.parent
+SIDECARS_DIR = ANALYSIS_DIR.parent / 'sidecars'
+for _dir in (ANALYSIS_DIR, SIDECARS_DIR):
+    if str(_dir) not in sys.path:
+        sys.path.insert(0, str(_dir))
+
+import depict  # noqa: E402
+import measure  # noqa: E402
+import operators  # noqa: E402
+import path_integral  # noqa: E402
+import server  # noqa: E402
+
+TEST_SECRET = 'analysis-' + 'test-fixture'
+AUTH = {'Authorization': f'Bearer {TEST_SECRET}'}
+
+
+class ApiResponse(Protocol):
+    """Typed HTTP response surface returned by TestClient."""
+
+    status_code: int
+    text: str
+
+    def json(self) -> dict[str, object]:
+        """Decode JSON response body."""
+        raise NotImplementedError
+
+
+class ApiClient(Protocol):
+    """Typed HTTP client surface wrapping FastAPI's TestClient."""
+
+    def get(
+        self,
+        url: str,
+        *,
+        headers: Mapping[str, str | bytes] | None = None,
+    ) -> ApiResponse:
+        """Send an HTTP GET request."""
+        raise NotImplementedError
+
+    def post(
+        self,
+        url: str,
+        *,
+        json: object = None,
+        headers: Mapping[str, str | bytes] | None = None,
+    ) -> ApiResponse:
+        """Send an HTTP POST request."""
+        raise NotImplementedError
+
+
+@contextmanager
+def client_for(
+    app: FastAPI,
+    *,
+    authorized: bool = True,
+) -> Generator[ApiClient]:
+    """Open a typed TestClient context managing FastAPI lifespan startup and shutdown."""
+    with TestClient(app, headers=AUTH if authorized else None) as raw_client:
+        yield cast('ApiClient', cast('object', raw_client))
+
+
+def test_embedding_roundtrip_and_clamping() -> None:
+    """Grid embedding preserves exact endpoint/interior roundtrips and clamps tails."""
+    for pool_size in (2, 17, 1024):
+        assert measure.grid_coord(pool_size, 0) == pytest.approx(-2.0)
+        assert measure.grid_coord(pool_size, pool_size - 1) == pytest.approx(2.0)
+        for idx in range(pool_size):
+            coord = measure.grid_coord(pool_size, idx)
+            assert -2.0 <= coord <= 2.0
+            assert measure.project_grid(pool_size, coord) == idx
+        assert measure.project_grid(pool_size, -5.0) == 0
+        assert measure.project_grid(pool_size, 5.0) == pool_size - 1
+
+
+def test_measure_domain_errors() -> None:
+    """Measure helpers reject out-of-domain parameters cleanly."""
+    with pytest.raises(ValueError, match='pool_size'):
+        measure.validate_endpoints(pool_size=1, start_index=0, end_index=0)
+    with pytest.raises(ValueError, match='start_index'):
+        measure.validate_endpoints(pool_size=4, start_index=4, end_index=0)
+    with pytest.raises(ValueError, match='end_index'):
+        measure.validate_endpoints(pool_size=4, start_index=0, end_index=-1)
+    with pytest.raises(ValueError, match='slices'):
+        measure.validate_lattice(slices=1, horizon=2, omega=1.0)
+    with pytest.raises(ValueError, match='horizon'):
+        measure.validate_lattice(slices=7, horizon=5, omega=1.0)
+    with pytest.raises(ValueError, match='omega'):
+        measure.validate_lattice(slices=7, horizon=2, omega=1.5)
+    with pytest.raises(ValueError, match='pool_size'):
+        measure.grid_coord(1, 0)
+    with pytest.raises(ValueError, match='index'):
+        measure.grid_coord(4, 4)
+    with pytest.raises(ValueError, match='pool_size'):
+        measure.project_grid(2048, 0.0)
+    with pytest.raises(ValueError, match='lattice_dispersion'):
+        measure.lattice_dispersion(0.0, 1.0)
+    with pytest.raises(ValueError, match='precision_matrix'):
+        measure.precision_matrix(0, 0.25, 1.0)
+    with pytest.raises(ValueError, match='boundary_rhs'):
+        measure.boundary_rhs(0, 0.25, -1.0, 1.0)
+    with pytest.raises(ValueError, match='harmonic_action'):
+        measure.harmonic_action(np.zeros(2), 0.0, 1.0, -1.0, 1.0)
+    with pytest.raises(ValueError, match='continuum_prefactor'):
+        measure.continuum_prefactor(0.0, 1.0)
+    with pytest.raises(ValueError, match='continuum_midpoint_green'):
+        measure.continuum_midpoint_green(2.0, 0.0)
+
+
+def test_green_inverse_and_saddle_split() -> None:
+    """Mehler Green matrix is the exact inverse of A_N and satisfies action stationarity."""
+    a_single = measure.precision_matrix(1, 0.5, 1.0)
+    assert a_single.shape == (1, 1)
+
+    for slices in (2, 7, 14):
+        for horizon in (1, 2, 4):
+            for omega in (0.5, 1.0, 2.0):
+                step = horizon / (slices + 1)
+                prec = measure.precision_matrix(slices, step, omega)
+                green = measure.discrete_green_matrix(slices, step, omega)
+                np.testing.assert_allclose(prec @ green, np.eye(slices), atol=1e-11)
+                np.testing.assert_allclose(green, green.T, atol=1e-12)
+
+    step = 2.0 / 8.0
+    phi_cl = operators.solve_classical_path(7, step, 1.0, -1.75, 1.5)
+    perturbation = np.linspace(-0.3, 0.4, 7, dtype=np.float64)
+    prec = measure.precision_matrix(7, step, 1.0)
+    s_cl = measure.harmonic_action(phi_cl, step, 1.0, -1.75, 1.5)
+    s_pert = measure.harmonic_action(phi_cl + perturbation, step, 1.0, -1.75, 1.5)
+    quad = 0.5 * float(perturbation @ prec @ perturbation)
+    assert s_pert == pytest.approx(s_cl + quad, abs=1e-12)
+
+
+def test_sampling_ensemble_and_observables() -> None:
+    """Cholesky Gaussian bridge reproduces theoretical mean, variance, and continuum trend."""
+    slices = 7
+    horizon = 2
+    omega = 1.0
+    xa = -1.6
+    xb = 1.2
+    step = horizon / (slices + 1)
+    green = measure.discrete_green_matrix(slices, step, omega)
+    expected_var = np.diag(green)
+
+    n_samples = 3000
+    samples = np.empty((n_samples, slices), dtype=np.float64)
+    expected_cl: np.ndarray | None = None
+    for idx in range(n_samples):
+        phi_sample, phi_cl, stddev = operators.sample_harmonic_bridge(
+            slices,
+            horizon,
+            omega,
+            (xa, xb),
+            seed=10_000 + idx,
+        )
+        samples[idx] = phi_sample
+        expected_cl = phi_cl
+        np.testing.assert_allclose(stddev, np.sqrt(expected_var), rtol=1e-12)
+
+    assert expected_cl is not None
+    emp_mean = np.mean(samples, axis=0)
+    emp_var = np.var(samples, axis=0, ddof=1)
+    np.testing.assert_allclose(emp_mean, expected_cl, atol=0.05)
+    np.testing.assert_allclose(emp_var, expected_var, rtol=0.10)
+
+    # Unseeded call exercises secrets.randbits path cleanly.
+    rand_sample, _, _ = operators.sample_harmonic_bridge(
+        slices,
+        horizon,
+        omega,
+        (xa, xb),
+        seed=None,
+    )
+    assert rand_sample.shape == (slices,)
+
+    # Odd and even canonical observables + continuum convergence curve.
+    obs_odd = operators.discrete_canonical_observable(7, horizon, omega, xa, xb)
+    obs_even = operators.discrete_canonical_observable(6, horizon, omega, xa, xb)
+    obs_inf = operators.continuum_canonical_observable(horizon, omega, xa, xb)
+    assert obs_odd > 0.0
+    assert obs_even > 0.0
+    assert obs_inf > 0.0
+
+    curve = operators.convergence_curve(horizon, omega, xa, xb)
+    assert len(curve) == measure.MAX_SLICES - measure.MIN_SLICES + 1
+    assert curve[0][0] == measure.MIN_SLICES
+    assert curve[-1][0] == measure.MAX_SLICES
+    assert curve[0][1] > curve[-1][1] > 1.0
+
+
+def test_diagram_renderer_and_size_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Diagram renderer emits a valid 640x240 PNG under 128 KiB and handles palette cap."""
+    req = path_integral.PathIntegralRequest(
+        pool_size=24,
+        start_index=1,
+        end_index=21,
+        slices=7,
+        horizon=2,
+        omega=1.0,
+        seed=42,
+        include_diagram=True,
+    )
+    res = path_integral.evaluate_path_integral(req)
+    assert res.diagram_png_b64 is not None
+    png = base64.b64decode(res.diagram_png_b64, validate=True)
+    assert png.startswith(b'\x89PNG\r\n\x1a\n')
+    assert len(png) <= depict.MAX_PNG_BYTES
+    with Image.open(io.BytesIO(png)) as img:
+        assert img.size == (depict.IMAGE_WIDTH, depict.IMAGE_HEIGHT)
+
+    # Exercise zero-length dashed segment guard and adaptive palette fallback branch.
+    phi_sample, phi_cl, stddev = operators.sample_harmonic_bridge(7, 2, 1.0, (-1.0, 1.0), seed=7)
+    curve = operators.convergence_curve(2, 1.0, -1.0, 1.0)
+    monkeypatch.setattr(depict, 'MAX_PNG_BYTES', 1)
+    small_png = depict.render_worldline_diagram(
+        depict.WorldlineDiagramData(
+            phi_sample=phi_sample,
+            phi_cl=phi_cl,
+            stddev=stddev,
+            xa=-1.0,
+            xb=1.0,
+            horizon=2,
+            omega=1.0,
+            prefactor_ratio=1.01,
+            curve=curve,
+        )
+    )
+    assert small_png.startswith(b'\x89PNG\r\n\x1a\n')
+
+
+def test_http_endpoints_auth_and_validation() -> None:
+    """Server enforces bearer auth, supports docs toggle, validates bounds, and evaluates paths."""
+    with client_for(server.create_app(secret_override=TEST_SECRET), authorized=False) as unauth:
+        assert unauth.get('/healthz').status_code == 200
+        assert unauth.get('/healthz').json() == {'status': 'ok'}
+        assert (
+            unauth.post(
+                '/v1/path-integral',
+                json={'pool_size': 16, 'start_index': 0, 'end_index': 15},
+            ).status_code
+            == 401
+        )
+        assert (
+            unauth.post(
+                '/v1/path-integral',
+                json={'pool_size': 16, 'start_index': 0, 'end_index': 15},
+                headers={'Authorization': 'Bearer wrong-token'},
+            ).status_code
+            == 401
+        )
+        assert unauth.get('/docs').status_code == 401
+
+    with client_for(server.create_app(secret_override=TEST_SECRET, docs_override=True)) as docs_cli:
+        assert docs_cli.get('/docs').status_code == 200
+
+    with client_for(server.create_app(secret_override=TEST_SECRET)) as client:
+        assert client.get('/docs').status_code == 404
+        res_plain = client.post(
+            '/v1/path-integral',
+            json={
+                'pool_size': 24,
+                'start_index': 2,
+                'end_index': 19,
+                'slices': 7,
+                'horizon': 2,
+                'omega': 1.0,
+                'seed': 42,
+                'include_diagram': False,
+            },
+        )
+        assert res_plain.status_code == 200
+        body_plain = res_plain.json()
+        traj = cast('list[int]', body_plain['trajectory'])
+        assert len(traj) == 9
+        assert traj[0] == 2
+        assert traj[-1] == 19
+        assert body_plain['diagram_png_b64'] is None
+        assert math.isclose(cast('float', body_plain['step_size']), 0.25)
+
+        res_diag = client.post(
+            '/v1/path-integral',
+            json={
+                'pool_size': 24,
+                'start_index': 2,
+                'end_index': 19,
+                'seed': 42,
+                'include_diagram': True,
+            },
+        )
+        assert res_diag.status_code == 200
+        b64 = cast('str', res_diag.json()['diagram_png_b64'])
+        assert base64.b64decode(b64, validate=True).startswith(b'\x89PNG\r\n\x1a\n')
+
+        # Domain & schema rejections
+        for bad_payload in (
+            {'pool_size': 4, 'start_index': 4, 'end_index': 0},
+            {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'horizon': 5},
+            {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'omega': 1.5},
+            {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'slices': 1},
+            {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'unexpected': True},
+        ):
+            bad = client.post('/v1/path-integral', json=bad_payload)
+            assert bad.status_code == 422

@@ -1,0 +1,13 @@
+**
+!.python-version
+!LICENSE.txt
+!pyproject.toml
+!uv.lock
+!analysis/depict.py
+!analysis/measure.py
+!analysis/operators.py
+!analysis/path_integral.py
+!analysis/server.py
+!sidecars/sidecar_auth.py
+**/__pycache__/
+**/.env*
