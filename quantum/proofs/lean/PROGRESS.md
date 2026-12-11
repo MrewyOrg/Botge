@@ -67,18 +67,25 @@
 - `(9, 7, 6)` third slice: residues `64` through `95` at shift `3/8`.
   Residue `64` is still below half a turn; residues `65` through `95` fold
   through `1`. Their entropy lies in `(0.02885598, 0.02885603)`
-  (`kernelEntropy76C`, `entropy_nine_seven_six_c`). Usage after this
-  checkpoint: 77.6 percent.
+  (`kernelEntropy76C`, `entropy_nine_seven_six_c`).
+- `(9, 7, 6)` is complete. Residues `96` through `124` fold through `1`
+  (`fejer_128_6_96` through `fejer_128_6_124`; residues `125` through `127`
+  were already proved). Their entropy lies in `(0.54134434, 0.54134438)`
+  (`kernelEntropy76D`). The four slices sum to a kernel entropy in
+  `(1.98095, 1.98105)`, so `I = 7 - H` rounds to `5.0190` and `I/n` rounds
+  to `0.7170` (`profile_nine_seven_six`). The same sum is in
+  `(1.98101595, 1.98101613)` before the four-decimal widening. Usage after
+  this checkpoint: 78.5 percent.
 - `audit_axioms` caches each constant's axiom set once. `botge-dev proofs`
   rechecks one module per process, in parallel.
 
 ## Left
 
-- Entropy rows still open: the rest of `(9, 7, 6)` (residues `96` through
-  `127`, then the sum), the
-  width-one level-one entropy as a minimum over widths, and the maximum kernel
-  entropy at `(7, 6)`. `(1, 1, 3)` still needs `p_A = 1`. `(5, 4, 3)` still
-  needs `p_A` and `min P`.
+- Entropy rows still open: the width-one level-one entropy as a minimum
+  over widths, and the maximum kernel entropy at `(7, 6)`. The `(9, 7, 6)`
+  sum already lies in `(1.98101595, 1.98101613)`, inside the six-decimal bin
+  of the printed maximum `1.981016`. `(1, 1, 3)` still needs `p_A = 1`.
+  `(5, 4, 3)` still needs `p_A` and `min P`.
 - Partner counts, then the `3/16` comparison at `N = 128`.
 - `cor:sampling` and `cor:entanglement`.
 - Docstrings quoting the paper, tex numerals checked from Lean, and the paper
@@ -89,6 +96,7 @@
 
 ## Next
 
-Residues `96` through `127` of `(9, 7, 6)` at shift `3/8`, added to the three
-partial sums to recover `H`, `I`, and `I/n`. Residues `125` through `127`
-already have Fejér bounds. Partner counts and the `3/16` comparison follow.
+The printed maximum kernel entropy `1.981016` at `(7, 6)`, which is the
+`(9, 7, 6)` sum already enclosed in `(1.98101595, 1.98101613)`. One short
+comparison. The width-one level-one minimum is the next entropy row. Partner
+counts and the `3/16` comparison follow.
