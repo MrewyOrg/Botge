@@ -21,6 +21,15 @@ from botge_dev.ios.swift_docs import check as check_swift_docs
 DEFAULT_DESTINATION = 'platform=iOS Simulator,name=iPhone 17e,OS=27.2'
 DEFAULT_LOCKDOWN_DEVICE = 'iPhone 17e Lockdown'
 MINIMUM_COVERAGE = DEFAULT_MINIMUM
+# Slow CI simulators sometimes fail to start or foreground the app ("Failed to get background
+# assertion"), so a failed test gets one more try in a new process. A real failure fails twice.
+CI_RETRY_ARGS = (
+    '-retry-tests-on-failure',
+    '-test-iterations',
+    '2',
+    '-test-repetition-relaunch-enabled',
+    'YES',
+)
 
 
 def _ios_dir(root: Path) -> Path:
@@ -37,20 +46,7 @@ def _require_ios_tools(ios_dir: Path) -> dict[str, str]:
     return tools
 
 
-def _execute_tests(
-    ios_dir: Path,
-    *,
-    action: str,
-    plan: str,
-    destination: str,
-    result_name: str | None = None,
-) -> int:
-    return _execute_tests_with_args(
-        ios_dir, action=action, plan=plan, destination=destination, result_name=result_name
-    )
-
-
-def _execute_tests_with_args(  # noqa: PLR0913 - Internal xcodebuild test runner options.
+def _execute_tests(  # noqa: PLR0913 - Internal xcodebuild test runner options.
     ios_dir: Path,
     *,
     action: str,
@@ -125,7 +121,7 @@ def _run_tests(  # noqa: PLR0913 - Internal xcodebuild test runner options.
     extra_args: tuple[str, ...] = (),
 ) -> int:
     run((tools['xcodegen'], '--spec', 'project.yml', '--quiet'), cwd=ios_dir)
-    return _execute_tests_with_args(
+    return _execute_tests(
         ios_dir,
         action='test',
         plan=plan,
@@ -369,7 +365,11 @@ def ci_command() -> None:
     )
     destination = boot_simulator(ios_dir, destination)
     status = _execute_tests(
-        ios_dir, action='test-without-building', plan='Botge', destination=destination
+        ios_dir,
+        action='test-without-building',
+        plan='Botge',
+        destination=destination,
+        extra_args=CI_RETRY_ARGS,
     )
     if status != 0:
         raise SystemExit(status)

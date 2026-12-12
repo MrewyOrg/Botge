@@ -355,11 +355,12 @@ def test_ios_error_paths(tmp_path: Path) -> None:
         patch.object(checks, 'repo_root', return_value=tmp_path),
         patch.object(checks, '_analyze_build'),
         patch.object(checks, 'boot_simulator', return_value='platform=iOS Simulator,id=NEW'),
-        patch.object(checks, '_execute_tests', return_value=7),
+        patch.object(checks, '_execute_tests', return_value=7) as execute,
         pytest.raises(SystemExit) as ci_exc,
     ):
         checks.ci_command()
     assert ci_exc.value.code == 7
+    assert execute.call_args.kwargs['extra_args'] == checks.CI_RETRY_ARGS
 
     with (
         patch.object(checks, 'repo_root', return_value=tmp_path),
