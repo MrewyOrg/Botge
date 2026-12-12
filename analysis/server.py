@@ -69,6 +69,7 @@ class HealthResponse(BaseModel):
     """Health-check payload returned by `GET /healthz`."""
 
     status: str
+    backend: str
 
 
 def create_app(
@@ -96,7 +97,7 @@ def create_app(
 
     @application.get('/healthz', response_model=HealthResponse)
     def healthz() -> HealthResponse:
-        return HealthResponse(status='ok')
+        return HealthResponse(status='ok', backend='numpy-cpu')
 
     @application.post('/v1/path-integral', response_model=PathIntegralResponse)
     def post_path_integral(body: PathIntegralBody) -> PathIntegralResponse:

@@ -253,7 +253,7 @@ def test_http_endpoints_auth_and_validation() -> None:
     """Server enforces bearer auth, supports docs toggle, validates bounds, and evaluates paths."""
     with client_for(server.create_app(secret_override=TEST_SECRET), authorized=False) as unauth:
         assert unauth.get('/healthz').status_code == 200
-        assert unauth.get('/healthz').json() == {'status': 'ok'}
+        assert unauth.get('/healthz').json() == {'status': 'ok', 'backend': 'numpy-cpu'}
         assert (
             unauth.post(
                 '/v1/path-integral',

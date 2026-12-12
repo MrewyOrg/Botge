@@ -23,6 +23,7 @@ def build_matrix(
     activity: bool = False,
     quantum: bool = False,
     chemistry: bool = False,
+    analysis: bool = False,
 ) -> dict[str, list[dict[str, str]]]:
     """Return the `{include: [...]}` matrix for the requested candidate images."""
     include: list[dict[str, str]] = []
@@ -99,15 +100,37 @@ def build_matrix(
                 },
             )
         )
+    if analysis:
+        include.extend(
+            (
+                {
+                    'id': 'analysis-amd64',
+                    'name': 'Analysis sidecar AMD64',
+                    'runner': 'ubuntu-24.04',
+                    'arch': 'amd64',
+                    'file': 'analysis/Dockerfile',
+                    'repository': 'docker.io/mrewy/botge-analysis',
+                },
+                {
+                    'id': 'analysis-arm64',
+                    'name': 'Analysis sidecar ARM64',
+                    'runner': 'ubuntu-24.04-arm',
+                    'arch': 'arm64',
+                    'file': 'analysis/Dockerfile',
+                    'repository': 'docker.io/mrewy/botge-analysis',
+                },
+            )
+        )
     return {'include': include}
 
 
-def matrix_command(
+def matrix_command(  # noqa: PLR0913 - CLI flags mirror release targets.
     *,
     bot: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     activity: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     quantum: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     chemistry: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
+    analysis: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     github_output: Annotated[
         Path | None,
         cyclopts.Parameter(help='Append `matrix=...` to this GitHub Actions output file.'),
@@ -120,6 +143,7 @@ def matrix_command(
             activity=_parse_flag(activity, 'activity'),
             quantum=_parse_flag(quantum, 'quantum'),
             chemistry=_parse_flag(chemistry, 'chemistry'),
+            analysis=_parse_flag(analysis, 'analysis'),
         )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc

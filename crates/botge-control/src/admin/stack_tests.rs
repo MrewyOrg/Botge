@@ -196,6 +196,8 @@ fn enabling_a_sidecar_stack_gives_it_a_secret_once() -> Result<()> {
   let _config = enable_stack(&config_path, Stack::Activity)?;
   assert_eq!(secret("BOTGE_QUANTUM_SECRET")?, first);
   assert_eq!(secret("BOTGE_CHEMISTRY_SECRET")?, Vec::<String>::new());
+  let _config = enable_stack(&config_path, Stack::Analysis)?;
+  assert_eq!(secret("BOTGE_ANALYSIS_SECRET")?.len(), 1);
 
   // A blank assignment is replaced; an operator's own value is kept.
   fs::write(&env_path, "# notes\nBOTGE_CHEMISTRY_SECRET=\nOTHER=1\n")?;

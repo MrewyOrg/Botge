@@ -29,7 +29,7 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 
 ## HTTP contract
 
-- `GET /healthz`: unauthenticated `{"status": "ok"}`.
+- `GET /healthz`: unauthenticated `{"status": "ok", "backend": "numpy-cpu"}`.
 - Every other route requires a constant-time `Authorization: Bearer <BOTGE_ANALYSIS_SECRET>`,
   checked before the body is read, and the sidecar refuses to start without the secret.
   `BOTGE_SIDECAR_DOCS=1` enables `/docs` and `/openapi.json` (disabled by default).
