@@ -32,7 +32,9 @@ dependency, so its tests run on macOS and Linux. The window builds on Windows.
    `discord-<APP_ID>:/authorize/callback` when leaving `redirectPort` as `null` in MSIX builds
    (matching the iOS and Android apps), or `http://127.0.0.1:<port>/callback` when setting a pinned
    `redirectPort` (used by both MSIX and unpackaged runs) or running unpackaged with `redirectPort`
-   set to `null` (ephemeral loopback port).
+   set to `null` (ephemeral loopback port). Keep `https://127.0.0.1` first in the redirect list, or
+   the Activity cannot authorize (see
+   [redirect order](/Botge/development/activity/#discord-oauth2-redirects)).
 4. Open `windows/Botge.slnx` on Windows in Visual Studio 2026 or VS Code (with C# Dev Kit and the
    Windows App Development CLI) and run `Botge.App`, or build and self-sign MSIX installers with
    `.venv\Scripts\botge-dev.exe windows publish --sign`.
