@@ -318,12 +318,88 @@ theorem SU3.trace_re_le_three (U : SU3) : U.mat.trace.re ≤ 3 := by
       Finset.sum_le_sum fun i _ => hcol i
     _ = 3 := by norm_num
 
+theorem SU3.trace_re_eq_three_iff (U : SU3) : U.mat.trace.re = 3 ↔ U = 1 := by
+  constructor
+  · intro htr
+    have hsum_col : ∀ i : Fin 3, ∑ k : Fin 3, Complex.normSq (U.mat k i) = 1 := by
+      intro i
+      have hdiag : (U.matᴴ * U.mat) i i = 1 := by rw [U.conjTranspose_mul_self]; simp
+      have hc := congrArg Complex.re hdiag
+      simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, star_def, Complex.one_re] at hc
+      rw [← hc, Complex.re_sum]
+      refine Finset.sum_congr rfl fun k _ => ?_
+      rw [Complex.conj_mul', ← Complex.ofReal_pow, Complex.ofReal_re, ← Complex.normSq_eq_norm_sq]
+    have hle_col : ∀ i : Fin 3, (U.mat i i).re ≤ 1 := by
+      intro i
+      have hle : Complex.normSq (U.mat i i) ≤ 1 := by
+        rw [← hsum_col i]
+        exact Finset.single_le_sum (fun k _ => Complex.normSq_nonneg (U.mat k i))
+          (Finset.mem_univ i)
+      have hsq : (U.mat i i).re ^ 2 ≤ Complex.normSq (U.mat i i) := by
+        rw [Complex.normSq_apply]
+        nlinarith [sq_nonneg (U.mat i i).im]
+      nlinarith
+    have hdiag_re : ∀ i : Fin 3, (U.mat i i).re = 1 := by
+      have htr' : ∑ i : Fin 3, (U.mat i i).re = 3 := by
+        simpa [Matrix.trace, Complex.re_sum] using htr
+      have hsum_zero : ∑ i : Fin 3, (1 - (U.mat i i).re) = 0 := by
+        rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin]
+        norm_num
+        linarith
+      intro i
+      have hzero := (Finset.sum_eq_zero_iff_of_nonneg (fun j _ => by linarith [hle_col j])).mp
+        hsum_zero i (Finset.mem_univ i)
+      linarith
+    have hdiag_eq : ∀ i : Fin 3, U.mat i i = 1 := by
+      intro i
+      have hle : Complex.normSq (U.mat i i) ≤ 1 := by
+        rw [← hsum_col i]
+        exact Finset.single_le_sum (fun k _ => Complex.normSq_nonneg (U.mat k i))
+          (Finset.mem_univ i)
+      have him : (U.mat i i).im = 0 := by
+        rw [Complex.normSq_apply, hdiag_re i] at hle
+        nlinarith
+      exact Complex.ext (hdiag_re i) him
+    apply SU3.ext
+    ext k i
+    simp only [SU3.mat_one, Matrix.one_apply]
+    by_cases hki : k = i
+    · subst hki; simp [hdiag_eq k]
+    · simp only [hki, ↓reduceIte]
+      have hsplit : ∑ j : Fin 3, Complex.normSq (U.mat j i) =
+          Complex.normSq (U.mat i i) +
+            ∑ j ∈ Finset.univ.erase i, Complex.normSq (U.mat j i) :=
+        (Finset.add_sum_erase Finset.univ (fun j => Complex.normSq (U.mat j i))
+          (Finset.mem_univ i)).symm
+      rw [hsum_col i, hdiag_eq i, map_one] at hsplit
+      have hrest : ∑ j ∈ Finset.univ.erase i, Complex.normSq (U.mat j i) = 0 := by linarith
+      have hk0 : Complex.normSq (U.mat k i) = 0 :=
+        (Finset.sum_eq_zero_iff_of_nonneg fun j _ => Complex.normSq_nonneg _).mp hrest k
+          (Finset.mem_erase.mpr ⟨hki, Finset.mem_univ k⟩)
+      exact Complex.normSq_eq_zero.mp hk0
+  · rintro rfl
+    simp [Matrix.trace]
+
 /-- Link configuration on a `R × T` lattice (`open` horizontal/vertical links). -/
 structure LinkConfig (R T : ℕ) where
   /-- Horizontal spatial links `U^x(r, t)`. -/
   horiz : Fin R → Fin (T + 1) → SU3
   /-- Vertical temporal links `U^t(r, t)`. -/
   vert : Fin (R + 1) → Fin T → SU3
+
+@[ext]
+theorem LinkConfig.ext {R T : ℕ} {U V : LinkConfig R T}
+    (hh : U.horiz = V.horiz) (hv : U.vert = V.vert) : U = V := by
+  cases U; cases V; simp only at hh hv; subst hh; subst hv; rfl
+
+noncomputable instance {R T : ℕ} : One (LinkConfig R T) where
+  one := ⟨fun _ _ => 1, fun _ _ => 1⟩
+
+@[simp] theorem LinkConfig.one_horiz {R T : ℕ} (r : Fin R) (t : Fin (T + 1)) :
+    (1 : LinkConfig R T).horiz r t = 1 := rfl
+
+@[simp] theorem LinkConfig.one_vert {R T : ℕ} (r : Fin (R + 1)) (t : Fin T) :
+    (1 : LinkConfig R T).vert r t = 1 := rfl
 
 /-- Local gauge transformation `g : Fin (R + 1) × Fin (T + 1) → SU3`. -/
 abbrev GaugeTransform (R T : ℕ) : Type := Fin (R + 1) → Fin (T + 1) → SU3
@@ -556,6 +632,316 @@ noncomputable def axialPlaquetteEquiv (R T : ℕ) :
       rw [hcast, hsucc, axialReconstruct, dite_eq_left_of_eq_true (eq_true t.isLt)]
       have hfin : (⟨t.1, t.2⟩ : Fin T) = t := Fin.eta t t.2
       rw [hfin, _root_.mul_inv_rev, inv_inv, mul_inv_cancel_left]
+
+/-! ### Pure-Gauge Vacuum Uniqueness and Non-Abelian Plaquette Product -/
+
+/-- Prefix horizontal link product `U^x(0, t) * ... * U^x(r - 1, t)` along row `t`. -/
+noncomputable def horizPrefix {R T : ℕ} (U : LinkConfig R T) (t : Fin (T + 1)) :
+    Fin (R + 1) → SU3
+  | ⟨0, _⟩ => 1
+  | ⟨r + 1, hr⟩ => horizPrefix U t ⟨r, by omega⟩ * U.horiz ⟨r, by omega⟩ t
+
+@[simp] theorem vertPrefix_zero {R T : ℕ} (U : LinkConfig R T) (r : Fin (R + 1)) :
+    vertPrefix U r 0 = 1 := by
+  change vertPrefix U r ⟨0, Nat.zero_lt_succ T⟩ = 1
+  rw [vertPrefix]
+
+@[simp] theorem horizPrefix_zero {R T : ℕ} (U : LinkConfig R T) (t : Fin (T + 1)) :
+    horizPrefix U t 0 = 1 := by
+  change horizPrefix U t ⟨0, Nat.zero_lt_succ R⟩ = 1
+  rw [horizPrefix]
+
+theorem gaugeAct_comp {R T : ℕ} (g₁ g₂ : GaugeTransform R T) (U : LinkConfig R T) :
+    gaugeAct g₁ (gaugeAct g₂ U) = gaugeAct (fun r t => g₁ r t * g₂ r t) U := by
+  apply LinkConfig.ext
+  · funext r t; simp [gaugeAct, _root_.mul_inv_rev, mul_assoc]
+  · funext r t; simp [gaugeAct, _root_.mul_inv_rev, mul_assoc]
+
+theorem gaugeAct_one_transform {R T : ℕ} (U : LinkConfig R T) :
+    gaugeAct (fun _ _ => 1) U = U := by
+  apply LinkConfig.ext
+  · funext r t; simp [gaugeAct]
+  · funext r t; simp [gaugeAct]
+
+theorem wilsonAction_one {R T : ℕ} (β : ℝ) : wilsonAction β (1 : LinkConfig R T) = 0 := by
+  unfold wilsonAction
+  have hterm : ∀ (r : Fin R) (t : Fin T),
+      3 - (plaquette (1 : LinkConfig R T) r t).mat.trace.re = 0 := by
+    intro r t
+    have hp : plaquette (1 : LinkConfig R T) r t = 1 := by simp [plaquette]
+    rw [hp, (SU3.trace_re_eq_three_iff 1).mpr rfl, sub_self]
+  simp [hterm]
+
+theorem wilsonAction_eq_zero_iff {R T : ℕ} {β : ℝ} (hβ : 0 < β) (U : LinkConfig R T) :
+    wilsonAction β U = 0 ↔ ∃ g : GaugeTransform R T, U = gaugeAct g 1 := by
+  constructor
+  · intro hzero
+    unfold wilsonAction at hzero
+    have hsum : ∑ r : Fin R, ∑ t : Fin T, (3 - (plaquette U r t).mat.trace.re) = 0 :=
+      (mul_eq_zero.mp hzero).resolve_left (by positivity)
+    have hplaq_one : ∀ (r : Fin R) (t : Fin T), plaquette U r t = 1 := by
+      intro r t
+      have hnn_inner : ∀ r' : Fin R,
+          0 ≤ ∑ t' : Fin T, (3 - (plaquette U r' t').mat.trace.re) := fun r' =>
+        Finset.sum_nonneg fun t' _ => by linarith [(plaquette U r' t').trace_re_le_three]
+      have hrow := (Finset.sum_eq_zero_iff_of_nonneg fun r' _ => hnn_inner r').mp hsum r
+        (Finset.mem_univ r)
+      have hcell := (Finset.sum_eq_zero_iff_of_nonneg fun t' _ => by
+        linarith [(plaquette U r t').trace_re_le_three]).mp hrow t (Finset.mem_univ t)
+      exact (SU3.trace_re_eq_three_iff _).mp (by linarith)
+    let U' : LinkConfig R T := gaugeAct (axialGauge U) U
+    have hU'_vert : ∀ r t, U'.vert r t = 1 := gaugeAct_axialGauge_vert U
+    have hU'_plaq : ∀ r t, plaquette U' r t = 1 := by
+      intro r t
+      rw [show U' = gaugeAct (axialGauge U) U from rfl, plaquette_gaugeAct, hplaq_one r t,
+        mul_one, mul_inv_cancel]
+    have hU'_horiz_const : ∀ (r : Fin R) (t : Fin (T + 1)), U'.horiz r t = U'.horiz r 0 := by
+      intro r ⟨k, hk⟩
+      induction k with
+      | zero => rfl
+      | succ k ih =>
+        have hkT : k < T := by omega
+        have hp := hU'_plaq r ⟨k, hkT⟩
+        unfold plaquette at hp
+        rw [hU'_vert, hU'_vert, mul_one, inv_one, mul_one] at hp
+        have hstep : U'.horiz r ⟨k + 1, hk⟩ = U'.horiz r ⟨k, by omega⟩ :=
+          (mul_inv_eq_one.mp hp).symm
+        exact hstep.trans (ih (by omega))
+    let g' : GaugeTransform R T := fun r _ => (horizPrefix U' 0 r)⁻¹
+    have hU'_eq : U' = gaugeAct g' 1 := by
+      apply LinkConfig.ext
+      · funext r t
+        rw [hU'_horiz_const r t]
+        simp only [gaugeAct, LinkConfig.one_horiz, mul_one, g', inv_inv]
+        rcases r with ⟨r, hr⟩
+        have hcast : (⟨r, hr⟩ : Fin R).castSucc = ⟨r, by omega⟩ := rfl
+        have hsucc : (⟨r, hr⟩ : Fin R).succ = ⟨r + 1, by omega⟩ := rfl
+        rw [hcast, hsucc, horizPrefix]
+        simp only [inv_mul_cancel_left]
+      · funext r t
+        rw [hU'_vert r t]
+        simp [gaugeAct, g']
+    refine ⟨fun r t => (axialGauge U r t)⁻¹ * g' r t, ?_⟩
+    rw [← gaugeAct_comp, ← hU'_eq, show U' = gaugeAct (axialGauge U) U from rfl, gaugeAct_comp]
+    simp only [inv_mul_cancel]
+    exact (gaugeAct_one_transform U).symm
+  · rintro ⟨g, rfl⟩
+    rw [wilsonAction_gauge_invariant, wilsonAction_one]
+
+/-- Path-ordered parallel transport tail from `(0, 0)` to `(r, t)` along the bottom row then up. -/
+noncomputable def plaquetteTail {R T : ℕ} (U : LinkConfig R T) (r : Fin R) (t : Fin T) : SU3 :=
+  horizPrefix U 0 r.castSucc * vertPrefix U r.castSucc t.castSucc
+
+/-- Plaquette `(r, t)` conjugated back to the basepoint `(0, 0)` along `plaquetteTail`. -/
+noncomputable def conjPlaquette {R T : ℕ} (U : LinkConfig R T) (r : Fin R) (t : Fin T) : SU3 :=
+  plaquetteTail U r t * plaquette U r t * (plaquetteTail U r t)⁻¹
+
+private theorem list_prod_conj (g : SU3) (L : List SU3) :
+    g * L.prod * g⁻¹ = (L.map fun x => g * x * g⁻¹).prod := by
+  induction L with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.prod_cons, List.map_cons]
+    rw [← ih]
+    simp only [mul_assoc, inv_mul_cancel_left]
+
+private theorem vertPrefix_last {R T : ℕ} (U : LinkConfig R T) (r : Fin (R + 1)) :
+    vertPrefix U r (Fin.last T) = vertLine U r := by
+  suffices h : ∀ (k : ℕ) (hk : k ≤ T),
+      vertPrefix U r ⟨k, by omega⟩ =
+        (List.ofFn fun t : Fin k => U.vert r ⟨t.1, by omega⟩).prod by
+    simpa [Fin.last, vertLine] using h T le_rfl
+  intro k hk
+  induction k with
+  | zero =>
+    change vertPrefix U r 0 = _
+    simp
+  | succ k ih =>
+    rw [vertPrefix, ih (by omega), List.ofFn_succ', List.prod_concat]
+    rfl
+
+private theorem horizPrefix_last {R T : ℕ} (U : LinkConfig R T) (t : Fin (T + 1)) :
+    horizPrefix U t (Fin.last R) = horizLine U t := by
+  suffices h : ∀ (k : ℕ) (hk : k ≤ R),
+      horizPrefix U t ⟨k, by omega⟩ =
+        (List.ofFn fun r : Fin k => U.horiz ⟨r.1, by omega⟩ t).prod by
+    simpa [Fin.last, horizLine] using h R le_rfl
+  intro k hk
+  induction k with
+  | zero =>
+    change horizPrefix U t 0 = _
+    simp
+  | succ k ih =>
+    rw [horizPrefix, ih (by omega), List.ofFn_succ', List.prod_concat]
+    rfl
+
+private theorem col_plaquette_prod {R T : ℕ} (U : LinkConfig R T) (r : Fin R) :
+    (List.ofFn fun t : Fin T =>
+        vertPrefix U r.castSucc t.castSucc * plaquette U r t *
+          (vertPrefix U r.castSucc t.castSucc)⁻¹).prod =
+      U.horiz r 0 * vertLine U r.succ *
+        (U.horiz r (Fin.last T))⁻¹ * (vertLine U r.castSucc)⁻¹ := by
+  let rung : Fin (T + 1) → SU3 := fun t =>
+    vertPrefix U r.castSucc t * U.horiz r t * (vertPrefix U r.succ t)⁻¹
+  have hstep : ∀ t : Fin T,
+      vertPrefix U r.castSucc t.castSucc * plaquette U r t *
+          (vertPrefix U r.castSucc t.castSucc)⁻¹ =
+        rung t.castSucc * (rung t.succ)⁻¹ := by
+    intro ⟨t, ht⟩
+    have hvL : vertPrefix U r.castSucc ⟨t + 1, by omega⟩ =
+        vertPrefix U r.castSucc ⟨t, by omega⟩ * U.vert r.castSucc ⟨t, ht⟩ := by
+      rw [vertPrefix]
+    have hvR : vertPrefix U r.succ ⟨t + 1, by omega⟩ =
+        vertPrefix U r.succ ⟨t, by omega⟩ * U.vert r.succ ⟨t, ht⟩ := by
+      rw [vertPrefix]
+    simp only [rung, plaquette]
+    have hcast : (⟨t, ht⟩ : Fin T).castSucc = ⟨t, by omega⟩ := rfl
+    have hsucc : (⟨t, ht⟩ : Fin T).succ = ⟨t + 1, by omega⟩ := rfl
+    rw [hcast, hsucc, hvL, hvR]
+    simp only [_root_.mul_inv_rev, inv_inv, mul_assoc, inv_mul_cancel_left]
+  have htele : ∀ (k : ℕ) (hk : k ≤ T),
+      (List.ofFn fun t : Fin k =>
+          rung ⟨t.1, by omega⟩ * (rung ⟨t.1 + 1, by omega⟩)⁻¹).prod =
+        rung 0 * (rung ⟨k, by omega⟩)⁻¹ := by
+    intro k hk
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [List.ofFn_succ', List.prod_concat]
+      have hsub : (List.ofFn fun i : Fin k =>
+          rung ⟨(i.castSucc : Fin (k + 1)).1, by omega⟩ *
+            (rung ⟨(i.castSucc : Fin (k + 1)).1 + 1, by omega⟩)⁻¹) =
+          List.ofFn fun t : Fin k =>
+            rung ⟨t.1, by omega⟩ * (rung ⟨t.1 + 1, by omega⟩)⁻¹ := rfl
+      rw [hsub, ih (by omega)]
+      simp only [Fin.val_last, mul_assoc, inv_mul_cancel_left]
+  have hlist :
+      (List.ofFn fun t : Fin T =>
+          vertPrefix U r.castSucc t.castSucc * plaquette U r t *
+            (vertPrefix U r.castSucc t.castSucc)⁻¹) =
+        List.ofFn fun t : Fin T =>
+          rung ⟨t.1, by omega⟩ * (rung ⟨t.1 + 1, by omega⟩)⁻¹ := by
+    congr 1; funext t; exact hstep t
+  rw [hlist, htele T le_rfl]
+  have hlast : (⟨T, by omega⟩ : Fin (T + 1)) = Fin.last T := rfl
+  rw [hlast]
+  simp only [rung, vertPrefix_zero, one_mul, inv_one, mul_one, vertPrefix_last]
+  simp only [_root_.mul_inv_rev, inv_inv, mul_assoc]
+
+/-- Non-Abelian Stokes / plaquette-product identity for a rectangular Wilson loop. -/
+theorem rectWilsonLoop_eq_plaquette_prod {R T : ℕ} (U : LinkConfig R T) :
+    rectWilsonLoop U =
+      ((List.ofFn fun r : Fin R =>
+        (List.ofFn fun t : Fin T => conjPlaquette U r t).prod).reverse).prod := by
+  have hcol : ∀ r : Fin R,
+      (List.ofFn fun t : Fin T => conjPlaquette U r t).prod =
+        horizPrefix U 0 r.castSucc *
+          (U.horiz r 0 * vertLine U r.succ *
+            (U.horiz r (Fin.last T))⁻¹ * (vertLine U r.castSucc)⁻¹) *
+          (horizPrefix U 0 r.castSucc)⁻¹ := by
+    intro r
+    rw [← col_plaquette_prod U r, list_prod_conj, List.map_ofFn]
+    congr 2
+    funext t
+    simp only [Function.comp_apply, conjPlaquette, plaquetteTail, _root_.mul_inv_rev, mul_assoc]
+  have htele : ∀ (k : ℕ) (hk : k ≤ R),
+      ((List.ofFn fun r : Fin k =>
+          horizPrefix U 0 ⟨r.1, by omega⟩ *
+            (U.horiz ⟨r.1, by omega⟩ 0 * vertLine U ⟨r.1 + 1, by omega⟩ *
+              (U.horiz ⟨r.1, by omega⟩ (Fin.last T))⁻¹ *
+              (vertLine U ⟨r.1, by omega⟩)⁻¹) *
+            (horizPrefix U 0 ⟨r.1, by omega⟩)⁻¹).reverse).prod =
+        horizPrefix U 0 ⟨k, by omega⟩ * vertLine U ⟨k, by omega⟩ *
+          (horizPrefix U (Fin.last T) ⟨k, by omega⟩)⁻¹ * (vertLine U 0)⁻¹ := by
+    intro k hk
+    induction k with
+    | zero =>
+      change (List.ofFn _).reverse.prod =
+        horizPrefix U 0 0 * vertLine U 0 * (horizPrefix U (Fin.last T) 0)⁻¹ * (vertLine U 0)⁻¹
+      simp
+    | succ k ih =>
+      rw [List.ofFn_succ', List.concat_eq_append, List.reverse_append, List.reverse_singleton,
+        List.singleton_append, List.prod_cons]
+      have hsub : (List.ofFn fun i : Fin k =>
+          horizPrefix U 0 ⟨(i.castSucc : Fin (k + 1)).1, by omega⟩ *
+            (U.horiz ⟨(i.castSucc : Fin (k + 1)).1, by omega⟩ 0 *
+              vertLine U ⟨(i.castSucc : Fin (k + 1)).1 + 1, by omega⟩ *
+              (U.horiz ⟨(i.castSucc : Fin (k + 1)).1, by omega⟩ (Fin.last T))⁻¹ *
+              (vertLine U ⟨(i.castSucc : Fin (k + 1)).1, by omega⟩)⁻¹) *
+            (horizPrefix U 0 ⟨(i.castSucc : Fin (k + 1)).1, by omega⟩)⁻¹) =
+          List.ofFn fun r : Fin k =>
+            horizPrefix U 0 ⟨r.1, by omega⟩ *
+              (U.horiz ⟨r.1, by omega⟩ 0 * vertLine U ⟨r.1 + 1, by omega⟩ *
+                (U.horiz ⟨r.1, by omega⟩ (Fin.last T))⁻¹ *
+                (vertLine U ⟨r.1, by omega⟩)⁻¹) *
+              (horizPrefix U 0 ⟨r.1, by omega⟩)⁻¹ := rfl
+      rw [hsub, ih (by omega)]
+      have hh0 : horizPrefix U 0 ⟨k + 1, by omega⟩ =
+          horizPrefix U 0 ⟨k, by omega⟩ * U.horiz ⟨k, by omega⟩ 0 := by rw [horizPrefix]
+      have hhT : horizPrefix U (Fin.last T) ⟨k + 1, by omega⟩ =
+          horizPrefix U (Fin.last T) ⟨k, by omega⟩ * U.horiz ⟨k, by omega⟩ (Fin.last T) := by
+        rw [horizPrefix]
+      rw [hh0, hhT]
+      simp only [Fin.val_last, _root_.mul_inv_rev, mul_assoc, inv_mul_cancel_left]
+  have hofFn :
+      (List.ofFn fun r : Fin R => (List.ofFn fun t : Fin T => conjPlaquette U r t).prod) =
+        List.ofFn fun r : Fin R =>
+          horizPrefix U 0 ⟨r.1, by omega⟩ *
+            (U.horiz ⟨r.1, by omega⟩ 0 * vertLine U ⟨r.1 + 1, by omega⟩ *
+              (U.horiz ⟨r.1, by omega⟩ (Fin.last T))⁻¹ *
+              (vertLine U ⟨r.1, by omega⟩)⁻¹) *
+            (horizPrefix U 0 ⟨r.1, by omega⟩)⁻¹ := by
+    congr 1; funext r; exact hcol r
+  rw [hofFn, htele R le_rfl]
+  have hlast : (⟨R, by omega⟩ : Fin (R + 1)) = Fin.last R := rfl
+  rw [hlast, horizPrefix_last, horizPrefix_last]
+  rfl
+
+theorem vertPrefix_eq_one_of_axial {R T : ℕ} {U : LinkConfig R T}
+    (hvert : ∀ r t, U.vert r t = 1) (r : Fin (R + 1)) (t : Fin (T + 1)) :
+    vertPrefix U r t = 1 := by
+  rcases t with ⟨k, hk⟩
+  induction k with
+  | zero => exact vertPrefix_zero U r
+  | succ k ih =>
+    rw [vertPrefix, ih (by omega), hvert, mul_one]
+
+theorem horizPrefix_eq_one_of_unit_base {R T : ℕ} {U : LinkConfig R T}
+    (hbase : ∀ r, U.horiz r 0 = 1) (r : Fin (R + 1)) :
+    horizPrefix U 0 r = 1 := by
+  rcases r with ⟨k, hk⟩
+  induction k with
+  | zero => exact horizPrefix_zero U 0
+  | succ k ih =>
+    rw [horizPrefix, ih (by omega), hbase, mul_one]
+
+/-- In axial gauge (`U^t = 1`), `rectWilsonLoop` factors into bottom-conjugated columns. -/
+theorem rectWilsonLoop_axial {R T : ℕ} {U : LinkConfig R T}
+    (hvert : ∀ r t, U.vert r t = 1) :
+    rectWilsonLoop U =
+      ((List.ofFn fun r : Fin R =>
+        horizPrefix U 0 r.castSucc *
+          (List.ofFn fun t : Fin T => plaquette U r t).prod *
+          (horizPrefix U 0 r.castSucc)⁻¹).reverse).prod := by
+  rw [rectWilsonLoop_eq_plaquette_prod]
+  congr 3
+  funext r
+  rw [list_prod_conj, List.map_ofFn]
+  congr 2
+  funext t
+  simp only [Function.comp_apply, conjPlaquette, plaquetteTail,
+    vertPrefix_eq_one_of_axial hvert, mul_one]
+
+/-- In axial gauge with unit bottom row, `rectWilsonLoop` is a direct product of plaquettes. -/
+theorem rectWilsonLoop_axial_unit_base {R T : ℕ} {U : LinkConfig R T}
+    (hvert : ∀ r t, U.vert r t = 1) (hbase : ∀ r, U.horiz r 0 = 1) :
+    rectWilsonLoop U =
+      ((List.ofFn fun r : Fin R =>
+        (List.ofFn fun t : Fin T => plaquette U r t).prod).reverse).prod := by
+  rw [rectWilsonLoop_axial hvert]
+  congr 3
+  funext r
+  rw [horizPrefix_eq_one_of_unit_base hbase, one_mul, inv_one, mul_one]
 
 /-- Bundled `thm:su3-gauge-invariance` theorem. -/
 theorem thm_su3_gauge_invariance {R T : ℕ} (hR : 0 < R) {β : ℝ} (hβ : 0 ≤ β)
