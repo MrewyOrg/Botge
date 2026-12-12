@@ -91,3 +91,6 @@ Review the [Terms of Service](/Botge/legal/terms/) before enabling provider feed
 2. Enable **Message Content Intent** only if `BOTGE_ENABLE_PREFIX_COMPOSE=true`.
 3. For the Activity, map `/` to the Cloud Run Go origin hostname and `/botge-api` to your bot API's
    public HTTPS endpoint.
+4. Under **OAuth2 -> Redirects**, register `https://127.0.0.1` as the **first** redirect, ahead of
+   any native app redirect; otherwise Activity authorization fails (see
+   [redirect order](/Botge/development/activity/#discord-oauth2-redirects)).

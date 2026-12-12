@@ -38,7 +38,9 @@ Compose and Material 3, and uses the wallpaper's colors on Android 12 and later.
    `botge.apiBaseUrl` and `botge.discordApplicationId`. Debug builds also accept plain HTTP to a
    local address, such as `http://10.0.2.2:8080/app/v1` for the emulator's host computer.
 3. In the Discord Developer Portal under OAuth2, the app uses the iPhone app's redirect,
-   `discord-<APP_ID>:/authorize/callback`, with **Public Client** (PKCE) enabled.
+   `discord-<APP_ID>:/authorize/callback`, with **Public Client** (PKCE) enabled. Keep
+   `https://127.0.0.1` first in the redirect list, or the Activity cannot authorize (see
+   [redirect order](/Botge/development/activity/#discord-oauth2-redirects)).
 4. Open `android/` in Android Studio, or run `./gradlew :app:installDebug` with a device attached.
 
 A build without values starts on a screen that names the missing setting. Values are compiled in;

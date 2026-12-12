@@ -65,3 +65,21 @@ tailscale funnel status
 
 Cloudflare Tunnel or a public TLS reverse proxy forwarding to `127.0.0.1:3080` with WebSocket
 upgrades and Discord signature headers intact works equivalently.
+
+## Discord OAuth2 redirects
+
+The Activity calls `authorize` without a `redirect_uri`, so Discord uses the **first** redirect
+registered under **OAuth2 -> Redirects**. Register `https://127.0.0.1` and keep it first. When a
+native app's `discord-<APP_ID>:/authorize/callback` comes first, Discord shows the consent dialog
+but **Authorize** does nothing: no request reaches `/botge-api/auth`, and every Activity panel shows
+its generic "Could not load …" message. The portal keeps redirects in the order they were added, so
+to fix the order, remove the other redirects and add them again after `https://127.0.0.1`.
+
+Native apps share this application (the bot accepts only tokens issued to `APP_ID`), so the full
+list is:
+
+1. `https://127.0.0.1` (Activity; must be first)
+2. `discord-<APP_ID>:/authorize/callback` (iPhone, Mac, Android and packaged Windows apps)
+3. `http://127.0.0.1:<port>/callback` (Windows builds with a pinned or loopback `redirectPort`)
+
+Keep **Public Client** enabled: the native apps exchange codes with PKCE and no client secret.

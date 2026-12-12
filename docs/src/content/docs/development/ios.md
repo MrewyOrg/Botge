@@ -36,7 +36,9 @@ deployment over `/app/v1` when `BOTGE_APP_API=true`.
    `xcconfig` treats `//` as a comment), `BOTGE_BUNDLE_PREFIX`, and `DEVELOPMENT_TEAM`.
 3. Generate the project: `.venv/bin/botge-dev ios generate`.
 4. In the Discord Developer Portal under OAuth2, add redirect `discord-<APP_ID>:/authorize/callback`
-   and enable **Public Client** (PKCE).
+   and enable **Public Client** (PKCE). Keep `https://127.0.0.1` first in the redirect list, or the
+   Activity cannot authorize (see
+   [redirect order](/Botge/development/activity/#discord-oauth2-redirects)).
 5. Free Apple ID device builds expire after seven days; re-run from Xcode to renew.
 
 ## Checks & Lockdown Mode
