@@ -315,6 +315,46 @@ def test_command() -> None:
     check_coverage(ios_dir)
 
 
+def _find_simulator(devices_json: str, *, name: str, os_version: str) -> str | None:
+    """Return the UDID of the named iOS simulator on `os_version` or the newest runtime."""
+    matches: list[tuple[tuple[int, ...], str]] = []
+    for runtime, devices in json.loads(devices_json)['devices'].items():
+        found = re.search(r'\.iOS-([0-9]+(?:-[0-9]+)*)$', runtime)
+        if found is None:
+            continue
+        version = tuple(int(part) for part in found[1].split('-'))
+        if os_version != 'latest' and version != tuple(int(x) for x in os_version.split('.')):
+            continue
+        matches.extend((version, device['udid']) for device in devices if device['name'] == name)
+    return max(matches)[1] if matches else None
+
+
+def boot_simulator(ios_dir: Path, destination: str) -> str:
+    """Boot the destination's simulator, wait until it is ready, and return its exact destination.
+
+    `xcodebuild` launches the test host while a cold simulator is still booting, which fails on slow
+    CI runners with "Unknown application display identifier" or "Mach error -308".
+    """
+    fields = dict(part.split('=', 1) for part in destination.split(',') if '=' in part)
+    if fields.get('platform') != 'iOS Simulator':
+        return destination
+    xcrun = require_tool('xcrun')
+    udid = fields.get('id')
+    if udid is None:
+        listed = run(
+            (xcrun, 'simctl', 'list', 'devices', 'available', '-j'),
+            cwd=ios_dir,
+            capture_output=True,
+        ).stdout
+        udid = _find_simulator(
+            listed, name=fields.get('name', ''), os_version=fields.get('OS', 'latest')
+        )
+    if udid is None:
+        fail(f'Could not find a simulator for {destination}.')
+    run((xcrun, 'simctl', 'bootstatus', udid, '-b'), cwd=ios_dir)
+    return f'platform=iOS Simulator,id={udid}'
+
+
 def ci_command() -> None:
     """Analyze a clean instrumented build, test that build, and check coverage."""
     ios_dir = _ios_dir(repo_root())
@@ -327,6 +367,7 @@ def ci_command() -> None:
         destination=destination,
         extra_args=('-enableCodeCoverage', 'YES', '-parallel-testing-enabled', 'NO'),
     )
+    destination = boot_simulator(ios_dir, destination)
     status = _execute_tests(
         ios_dir, action='test-without-building', plan='Botge', destination=destination
     )

@@ -9,6 +9,16 @@ import pytest
 from botge_dev.core.process import CommandResult
 from botge_dev.ios import checks, coverage, mac, setup
 
+SIMULATORS = json.dumps(
+    {
+        'devices': {
+            'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [{'name': 'iPhone 17e', 'udid': 'OLD'}],
+            'com.apple.CoreSimulator.SimRuntime.iOS-27-10': [{'name': 'iPhone 17e', 'udid': 'NEW'}],
+            'com.apple.CoreSimulator.SimRuntime.tvOS-27-2': [{'name': 'iPhone 17e', 'udid': 'TV'}],
+        }
+    }
+)
+
 
 def _create_ios_tools(root: Path) -> Path:
     ios_dir = root / 'ios'
@@ -206,7 +216,7 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         if 'llvm-cov' in cmd:
             out = cov_json
         elif 'list' in cmd and 'devices' in cmd:
-            out = '== Devices ==\n'
+            out = SIMULATORS
         elif 'list' in cmd and 'runtimes' in cmd:
             out = 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n'
         elif 'read' in cmd and 'LDMGlobalEnabled' in cmd:
@@ -243,6 +253,32 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         checks.targeted_command('SampleTests', 'DiscoveryUITests', 'OtherTests', 'BotgeTests/One')
         checks.run_command(fixtures=False)
         checks.run_command(fixtures=True)
+
+
+def test_ios_ci_boots_simulator_before_testing(tmp_path: Path) -> None:
+    """Boot the exact simulator first and pin the tests to it."""
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        calls.append(cmd)
+        return CommandResult(0, SIMULATORS if '-j' in cmd else '', '')
+
+    with (
+        patch.object(checks, 'run', side_effect=fake_run),
+        patch.object(checks, 'require_tool', return_value='xcrun'),
+    ):
+        boot = checks.boot_simulator
+        sim = 'platform=iOS Simulator'
+        assert boot(tmp_path, f'{sim},name=iPhone 17e,OS=latest') == f'{sim},id=NEW'
+        assert calls[-1] == ('xcrun', 'simctl', 'bootstatus', 'NEW', '-b')
+        assert boot(tmp_path, f'{sim},name=iPhone 17e,OS=27.2') == f'{sim},id=OLD'
+        assert boot(tmp_path, f'{sim},id=GIVEN') == f'{sim},id=GIVEN'
+        assert calls[-1] == ('xcrun', 'simctl', 'bootstatus', 'GIVEN', '-b')
+        count = len(calls)
+        assert boot(tmp_path, 'platform=iOS,id=PHONE') == 'platform=iOS,id=PHONE'
+        assert len(calls) == count
+        with pytest.raises(SystemExit, match='Could not find a simulator'):
+            boot(tmp_path, f'{sim},name=Missing')
 
 
 def test_ios_error_paths(tmp_path: Path) -> None:
@@ -318,6 +354,7 @@ def test_ios_error_paths(tmp_path: Path) -> None:
     with (
         patch.object(checks, 'repo_root', return_value=tmp_path),
         patch.object(checks, '_analyze_build'),
+        patch.object(checks, 'boot_simulator', return_value='platform=iOS Simulator,id=NEW'),
         patch.object(checks, '_execute_tests', return_value=7),
         pytest.raises(SystemExit) as ci_exc,
     ):
