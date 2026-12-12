@@ -2,26 +2,17 @@
 
 from __future__ import annotations
 
-import sys
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
+import measure
+import path_integral
+import sidecar_auth
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
-
-ANALYSIS_DIR = Path(__file__).resolve().parent
-SIDECARS_DIR = ANALYSIS_DIR.parent / 'sidecars'
-for _dir in (ANALYSIS_DIR, SIDECARS_DIR):
-    if str(_dir) not in sys.path:
-        sys.path.insert(0, str(_dir))
-
-import measure  # noqa: E402
-import path_integral  # noqa: E402
-import sidecar_auth  # noqa: E402
 
 AUTH_ENV_VAR: Final[str] = 'BOTGE_ANALYSIS_SECRET'
 
