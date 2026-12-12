@@ -23,11 +23,24 @@ MAX_SLICES = 14
 DEFAULT_SLICES = 7
 MAX_TRAJECTORY_LAYERS = 16
 MAX_TOTAL_LAYERS = 32
-THEOREM_COUNT = 8
+THEOREM_COUNT = 18
 FIELD_MIN = -2
 FIELD_MAX = 2
 CERT_SCALE = 1_000_000
 DISPERSION_DENOM = 24
+SU3_MIN_WIDTH = 2
+SU3_MAX_WIDTH = 6
+SU3_DEFAULT_WIDTH = 4
+SU3_MIN_HEIGHT = 2
+SU3_MAX_HEIGHT = 6
+SU3_DEFAULT_HEIGHT = 4
+SU3_MAX_PLAQUETTES = 36
+SU3_TRACE_MIN = -0.5
+SU3_TRACE_MAX = 1
+SU3_EVALUATED_ROW_COUNT = 9
+SU3_TORUS_AREA_4X4 = 16
+SU3_BARS_CREUTZ_TRUNC = 45
+SU3_TORUS_P_MAX = 16
 
 
 class EvaluatedRow(TypedDict):
@@ -45,6 +58,25 @@ class EvaluatedRow(TypedDict):
     g_mid_hi_1e6: int
 
 
+class SU3EvaluatedRow(TypedDict):
+    """Typed view of an evaluated 2D SU(3) row inside `analysis/proofs/spec.json`."""
+
+    beta_num: int
+    beta_den: int
+    plaq_z_lo_1e6: int
+    plaq_z_hi_1e6: int
+    fund_ratio_lo_1e6: int
+    fund_ratio_hi_1e6: int
+    fund_tension_lo_1e6: int
+    fund_tension_hi_1e6: int
+    adj_ratio_lo_1e6: int
+    adj_ratio_hi_1e6: int
+    adj_tension_lo_1e6: int
+    adj_tension_hi_1e6: int
+    torus_ratio_4x4_lo_1e6: int
+    torus_ratio_4x4_hi_1e6: int
+
+
 class SpecPayload(TypedDict):
     """Top-level structure emitted by `BotgeAnalysisLean.ExportSpec`."""
 
@@ -52,6 +84,8 @@ class SpecPayload(TypedDict):
     domain: dict[str, Any]
     theorems: list[dict[str, str]]
     evaluated_rows: list[EvaluatedRow]
+    su3_domain: dict[str, Any]
+    su3_evaluated_rows: list[SU3EvaluatedRow]
 
 
 def require(*, condition: bool, message: str) -> None:
@@ -180,6 +214,255 @@ def projection_preserves_index_z3(m_val: int) -> bool:
     return bool(solver.check() == z3.unsat)
 
 
+def _alt_laurent(
+    l1: int,
+    l2: int,
+    l3: int,
+    z1: Dynamic,
+    z2: Dynamic,
+) -> Dynamic:
+    """Evaluate the antisymmetric Laurent sum over `S_3` on `SU(3)` diagonal torus."""
+    z3 = 1 / (z1 * z2)
+    exps = (l1, l2, l3)
+    perms = (
+        (1, (0, 1, 2)),
+        (-1, (0, 2, 1)),
+        (-1, (1, 0, 2)),
+        (1, (1, 2, 0)),
+        (1, (2, 0, 1)),
+        (-1, (2, 1, 0)),
+    )
+    return sum(sgn * z1 ** exps[a] * z2 ** exps[b] * z3 ** exps[c] for sgn, (a, b, c) in perms)
+
+
+def verify_su3_algebra_sympy() -> None:
+    """Verify the Steiner deltoid identity, Casimir scaling, and SU(3) Pieri fusion in SymPy."""
+    z1, z2, u = sp.symbols('z1 z2 u', nonzero=True)
+    z3 = 1 / (z1 * z2)
+    vdm_sq = (
+        (z1 - z2)
+        * (1 / z1 - 1 / z2)
+        * (z2 - z3)
+        * (1 / z2 - 1 / z3)
+        * (z3 - z1)
+        * (1 / z3 - 1 / z1)
+    )
+    tr = (z1 + z2 + z3) / 3
+    tr_bar = (1 / z1 + 1 / z2 + 1 / z3) / 3
+    x = (tr + tr_bar) / 2
+    y = (tr - tr_bar) / (2 * sp.I)
+    deltoid = 1 + 8 * (x**3 - 3 * x * y**2) - 6 * (x**2 + y**2) - 3 * (x**2 + y**2) ** 2
+    require(
+        condition=sp.simplify(vdm_sq - 27 * deltoid) == 0,
+        message='SU(3) Vandermonde-deltoid polynomial identity mismatch',
+    )
+
+    g = (2 * u + 1 / u**2) / 3
+    g_bar = (2 / u + u**2) / 3
+    xb = (g + g_bar) / 2
+    yb = (g - g_bar) / (2 * sp.I)
+    boundary_val = 1 + 8 * (xb**3 - 3 * xb * yb**2) - 6 * (xb**2 + yb**2) - 3 * (xb**2 + yb**2) ** 2
+    require(
+        condition=sp.simplify(boundary_val) == 0,
+        message='Steiner deltoid boundary curve does not annihilate D(x, y)',
+    )
+
+    def _dim(p: int, q: int) -> int:
+        return (p + 1) * (q + 1) * (p + q + 2) // 2
+
+    def _casimir(p: int, q: int) -> Dynamic:
+        return sp.Rational(p**2 + p * q + q**2 + 3 * p + 3 * q, 3)
+
+    require(
+        condition=_casimir(1, 1) / _casimir(1, 0) == sp.Rational(9, 4),
+        message='Unexpected adjoint-to-fundamental Casimir ratio',
+    )
+    alt_base = _alt_laurent(2, 1, 0, z1, z2)
+    alt_fund = _alt_laurent(3, 1, 0, z1, z2)
+    for p, q in ((0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (2, 1)):
+        require(
+            condition=_dim(p, q) == _dim(q, p) and _casimir(p, q) == _casimir(q, p),
+            message=f'Conjugate irrep ({p}, {q}) symmetry failed',
+        )
+        lhs = alt_fund * _alt_laurent(p + q + 2, q + 1, 0, z1, z2)
+        rhs_sum = _alt_laurent(p + q + 3, q + 1, 0, z1, z2)
+        if p > 0:
+            rhs_sum += _alt_laurent(p + q + 2, q + 2, 0, z1, z2)
+        if q > 0:
+            rhs_sum += _alt_laurent(p + q + 1, q, 0, z1, z2)
+        require(
+            condition=sp.simplify(lhs - alt_base * rhs_sum) == 0,
+            message=f'SU(3) Pieri fusion failed at ({p}, {q})',
+        )
+
+
+def verify_su3_embedding_z3(
+    *,
+    pool_size_max: int = MAX_POOL,
+    width_max: int = SU3_MAX_WIDTH,
+    height_max: int = SU3_MAX_HEIGHT,
+) -> bool:
+    """Prove `R * T <= 36`, trace-grid monotonicity, and `[-1/2, 1]` clamping via Z3."""
+    m, width, height, i, j = z3.Ints('m width height i j')
+    w_real = z3.Real('w')
+    solver = z3.Solver()
+    solver.add(m >= MIN_POOL, m <= pool_size_max)
+    solver.add(width >= SU3_MIN_WIDTH, width <= width_max)
+    solver.add(height >= SU3_MIN_HEIGHT, height <= height_max)
+    solver.add(i >= 0, i < m, j >= 0, j < m, i < j)
+
+    denom = m - 1
+    # Scale trace coordinate y_k = -1/2 + 3k / (2 (m - 1)) by positive denominator 2 (m - 1).
+    num_i = -denom + 3 * i
+    num_j = -denom + 3 * j
+    half_neg = z3.RealVal('-0.5')
+    one_pos = z3.RealVal('1')
+    clamped = z3.If(w_real < half_neg, half_neg, z3.If(w_real > one_pos, one_pos, w_real))
+    invariants = z3.And(
+        width * height <= SU3_MAX_PLAQUETTES,
+        denom > 0,
+        num_i >= -denom,
+        num_i <= 2 * denom,
+        num_j >= -denom,
+        num_j <= 2 * denom,
+        num_i < num_j,
+        clamped >= half_neg,
+        clamped <= one_pos,
+    )
+    solver.add(z3.Not(invariants))
+    return bool(solver.check() == z3.unsat)
+
+
+def su3_projection_preserves_index_z3(m_val: int) -> bool:
+    """Verify exact trace-grid round-trip `su3ProjectGrid(y_i) == i` for a given `M` in Z3."""
+    i = z3.Int('i')
+    y = z3.RealVal('-0.5') + z3.ToReal(3 * i) / z3.RealVal(2 * (m_val - 1))
+    scaled = (y + z3.RealVal('0.5')) * z3.RealVal(2 * (m_val - 1)) / z3.RealVal('3') + z3.RealVal(
+        '0.5'
+    )
+    k = z3.Int('k')
+    solver = z3.Solver()
+    solver.add(i >= 0, i < m_val)
+    solver.add(z3.ToReal(k) <= scaled, scaled < z3.ToReal(k + 1))
+    solver.add(k != i)
+    return bool(solver.check() == z3.unsat)
+
+
+def _bars_creutz_coeff_mp(
+    p: int,
+    q: int,
+    bessel_cache: list[Dynamic],
+    truncation: int = SU3_BARS_CREUTZ_TRUNC,
+) -> Dynamic:
+    """Compute exact 50-digit Bars-Creutz determinant sum `c_{p,q}(beta)`."""
+    l0 = p + q + 2
+    l1 = q + 1
+    total = mp.mpf(0)
+    for k in range(-(truncation + p + q + 1), truncation + 2):
+        b00 = bessel_cache[abs(l0 - 2 + k)]
+        b01 = bessel_cache[abs(l0 - 1 + k)]
+        b02 = bessel_cache[abs(l0 + k)]
+        b10 = bessel_cache[abs(l1 - 2 + k)]
+        b11 = bessel_cache[abs(l1 - 1 + k)]
+        b12 = bessel_cache[abs(l1 + k)]
+        b20 = bessel_cache[abs(-2 + k)]
+        b21 = bessel_cache[abs(-1 + k)]
+        b22 = bessel_cache[abs(k)]
+        det_k = (
+            b00 * (b11 * b22 - b12 * b21)
+            - b01 * (b10 * b22 - b12 * b20)
+            + b02 * (b10 * b21 - b11 * b20)
+        )
+        total += det_k
+    return total
+
+
+def _verify_su3_spec_mpmath(spec: SpecPayload) -> None:
+    """Verify `su3_domain` and all 9 rows of `su3_evaluated_rows` at 50 decimal digits."""
+    su3_dom = spec['su3_domain']
+    require(
+        condition=su3_dom['min_pool_size'] == MIN_POOL and su3_dom['max_pool_size'] == MAX_POOL,
+        message='Unexpected su3_domain pool bounds',
+    )
+    require(
+        condition=su3_dom['min_width'] == SU3_MIN_WIDTH
+        and su3_dom['max_width'] == SU3_MAX_WIDTH
+        and su3_dom['default_width'] == SU3_DEFAULT_WIDTH,
+        message='Unexpected su3_domain width bounds',
+    )
+    require(
+        condition=su3_dom['min_height'] == SU3_MIN_HEIGHT
+        and su3_dom['max_height'] == SU3_MAX_HEIGHT
+        and su3_dom['default_height'] == SU3_DEFAULT_HEIGHT
+        and su3_dom['max_plaquettes'] == SU3_MAX_PLAQUETTES,
+        message='Unexpected su3_domain height or plaquette budget',
+    )
+    require(
+        condition=su3_dom['trace_min'] == SU3_TRACE_MIN and su3_dom['trace_max'] == SU3_TRACE_MAX,
+        message='Unexpected su3_domain trace interval',
+    )
+
+    rows = spec['su3_evaluated_rows']
+    require(
+        condition=len(rows) == SU3_EVALUATED_ROW_COUNT,
+        message=f'Expected {SU3_EVALUATED_ROW_COUNT} SU(3) evaluated rows, got {len(rows)}',
+    )
+    scale = mp.mpf(CERT_SCALE)
+    max_idx = SU3_BARS_CREUTZ_TRUNC + 2 * SU3_TORUS_P_MAX + 5
+    for row in rows:
+        b_num = row['beta_num']
+        b_den = row['beta_den']
+        beta = mp.mpf(b_num) / mp.mpf(b_den)
+        x = beta / 3
+        cache = [mp.besseli(n, x) for n in range(max_idx)]
+
+        z1 = _bars_creutz_coeff_mp(0, 0, cache)
+        c10 = _bars_creutz_coeff_mp(1, 0, cache)
+        c11 = _bars_creutz_coeff_mp(1, 1, cache)
+        u10 = c10 / (3 * z1)
+        s10 = -mp.log(u10)
+        u11 = c11 / (8 * z1)
+        s11 = -mp.log(u11)
+
+        torus_ratio = mp.mpf(0)
+        sphere_ratio = mp.mpf(0)
+        for p in range(SU3_TORUS_P_MAX + 1):
+            for q in range(SU3_TORUS_P_MAX + 1 - p):
+                c_pq = _bars_creutz_coeff_mp(p, q, cache)
+                dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+                u_pq = c_pq / (dim * z1)
+                term = u_pq**SU3_TORUS_AREA_4X4
+                torus_ratio += term
+                sphere_ratio += (dim**2) * term
+
+        require(
+            condition=mp.mpf(0) < u11 < u10 < mp.mpf(1) and mp.mpf(0) < s10 < s11,
+            message=f'Row ({b_num}/{b_den}): SU(3) positivity/hierarchy failed',
+        )
+        require(
+            condition=mp.mpf(1) < torus_ratio <= sphere_ratio,
+            message=f'Row ({b_num}/{b_den}): torus/sphere comparison failed',
+        )
+        checks = (
+            ('plaq_z', z1, row['plaq_z_lo_1e6'], row['plaq_z_hi_1e6']),
+            ('fund_ratio', u10, row['fund_ratio_lo_1e6'], row['fund_ratio_hi_1e6']),
+            ('fund_tension', s10, row['fund_tension_lo_1e6'], row['fund_tension_hi_1e6']),
+            ('adj_ratio', u11, row['adj_ratio_lo_1e6'], row['adj_ratio_hi_1e6']),
+            ('adj_tension', s11, row['adj_tension_lo_1e6'], row['adj_tension_hi_1e6']),
+            (
+                'torus_ratio_4x4',
+                torus_ratio,
+                row['torus_ratio_4x4_lo_1e6'],
+                row['torus_ratio_4x4_hi_1e6'],
+            ),
+        )
+        for label, value, lo_val, hi_val in checks:
+            require(
+                condition=mp.mpf(lo_val) < value * scale < mp.mpf(hi_val),
+                message=f'Row ({b_num}/{b_den}): SU(3) {label} out of window',
+            )
+
+
 def verify_spec_mpmath(spec: SpecPayload) -> None:
     """Cross-check every `spec.json` row and domain rule at 50 decimal digits of precision."""
     mp.mp.dps = 50
@@ -236,17 +519,25 @@ def verify_spec_mpmath(spec: SpecPayload) -> None:
             message=f'Row ({n}, {t}): dispersion bound violated',
         )
 
+    _verify_su3_spec_mpmath(spec)
+
 
 def run_all() -> None:
     """Run SymPy, Z3, and 50-digit mpmath verification against `spec.json`."""
     spec = load_spec()
     verify_saddle_split_sympy()
     verify_dispersion_bound_sympy()
+    verify_su3_algebra_sympy()
     require(condition=verify_embedding_z3(), message='Z3 embedding verification failed')
+    require(condition=verify_su3_embedding_z3(), message='Z3 SU(3) embedding verification failed')
     for pool_size in (2, 3, 17, 256, 1024):
         require(
             condition=projection_preserves_index_z3(pool_size),
             message=f'Z3 round-trip failed at M={pool_size}',
+        )
+        require(
+            condition=su3_projection_preserves_index_z3(pool_size),
+            message=f'Z3 SU(3) round-trip failed at M={pool_size}',
         )
     verify_spec_mpmath(spec)
 

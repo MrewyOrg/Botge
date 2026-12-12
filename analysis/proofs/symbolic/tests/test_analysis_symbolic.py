@@ -16,8 +16,10 @@ from verify_analysis_symbolic import (  # noqa: E402
     load_spec,
     projection_preserves_index_z3,
     run_all,
+    su3_projection_preserves_index_z3,
     verify_embedding_z3,
     verify_spec_mpmath,
+    verify_su3_embedding_z3,
 )
 
 
@@ -29,12 +31,15 @@ def test_full_symbolic_verification_passes() -> None:
 def test_z3_rejects_excessive_slices_counterexample() -> None:
     """Verify the Z3 budget invariant fails when `N` can exceed `14`."""
     assert not verify_embedding_z3(pool_size_max=1024, slices_max=15)
+    assert not verify_su3_embedding_z3(pool_size_max=1024, width_max=7)
 
 
 def test_z3_round_trip_spot_checks() -> None:
     """Check nearest-grid projection identity for boundary pool sizes."""
     assert projection_preserves_index_z3(2)
     assert projection_preserves_index_z3(1024)
+    assert su3_projection_preserves_index_z3(2)
+    assert su3_projection_preserves_index_z3(1024)
 
 
 def test_mpmath_rejects_corrupted_spec_window() -> None:
@@ -43,3 +48,10 @@ def test_mpmath_rejects_corrupted_spec_window() -> None:
     spec['evaluated_rows'][0]['kappa_hi_1e6'] = spec['evaluated_rows'][0]['kappa_lo_1e6']
     with pytest.raises(ValueError, match='kappa out of window'):
         verify_spec_mpmath(spec)
+
+    spec_su3 = deepcopy(load_spec())
+    spec_su3['su3_evaluated_rows'][0]['fund_ratio_hi_1e6'] = spec_su3['su3_evaluated_rows'][0][
+        'fund_ratio_lo_1e6'
+    ]
+    with pytest.raises(ValueError, match='fund_ratio out of window'):
+        verify_spec_mpmath(spec_su3)

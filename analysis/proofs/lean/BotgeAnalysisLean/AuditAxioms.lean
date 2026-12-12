@@ -42,7 +42,17 @@ def texLabels : List (String × List Name) := [
   ("def:gibbs-measure", [`BotgeAnalysisLean.Paper.def_gibbs_measure]),
   ("thm:continuum-limit", [`BotgeAnalysisLean.Paper.thm_continuum_limit]),
   ("thm:reflection-positivity", [`BotgeAnalysisLean.Paper.thm_reflection_positivity]),
-  ("prop:certificate", [`BotgeAnalysisLean.Paper.prop_certificate])]
+  ("prop:certificate", [`BotgeAnalysisLean.Paper.prop_certificate]),
+  ("def:su3-embedding", [`BotgeAnalysisLean.Paper.def_su3_embedding]),
+  ("thm:su3-gauge-invariance", [`BotgeAnalysisLean.Paper.thm_su3_gauge_invariance]),
+  ("thm:su3-deltoid", [`BotgeAnalysisLean.Paper.thm_su3_deltoid]),
+  ("thm:su3-bessel-fourier", [`BotgeAnalysisLean.Paper.thm_su3_bessel_fourier]),
+  ("thm:su3-weyl-characters", [`BotgeAnalysisLean.Paper.thm_su3_weyl_characters]),
+  ("thm:su3-weyl-bessel", [`BotgeAnalysisLean.Paper.thm_su3_weyl_bessel]),
+  ("thm:su3-migdal-torus", [`BotgeAnalysisLean.Paper.thm_su3_migdal_torus]),
+  ("thm:su3-continuum-limit", [`BotgeAnalysisLean.Paper.thm_su3_continuum_limit]),
+  ("thm:su3-reflection-positivity", [`BotgeAnalysisLean.Paper.thm_su3_reflection_positivity]),
+  ("prop:su3-certificate", [`BotgeAnalysisLean.Paper.prop_su3_certificate])]
 
 /-- Whether a declaration belongs to a `BotgeAnalysisLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

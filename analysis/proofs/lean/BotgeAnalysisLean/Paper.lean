@@ -11,7 +11,15 @@ public import BotgeAnalysisLean.DiscreteLaplacian
 public import BotgeAnalysisLean.Embedding
 public import BotgeAnalysisLean.Gaussian
 public import BotgeAnalysisLean.Gibbs
+public import BotgeAnalysisLean.ModifiedBessel
 public import BotgeAnalysisLean.ReflectionPositivity
+public import BotgeAnalysisLean.SU3BesselPositivity
+public import BotgeAnalysisLean.SU3CertBounds
+public import BotgeAnalysisLean.SU3Continuum
+public import BotgeAnalysisLean.SU3Gauge
+public import BotgeAnalysisLean.SU3MigdalTorus
+public import BotgeAnalysisLean.SU3ReflectionPositivity
+public import BotgeAnalysisLean.SU3WeylIntegral
 
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-analysis.tex`)
@@ -125,6 +133,178 @@ theorem prop_certificate :
     ((210858 : ℝ) / 1000000 < discretePrefactor 7 (2 / 8) 1 ∧
       discretePrefactor 7 (2 / 8) 1 < (210861 : ℝ) / 1000000) :=
   BotgeAnalysisLean.prop_certificate
+
+/-- Label `def:su3-embedding`. -/
+theorem def_su3_embedding (M R T bN bD : ℕ) (hM : 2 ≤ M) (i : Fin M)
+    (hAdm : SU3AdmissibleParams M R T bN bD) :
+    R * T ≤ su3MaxPlaquettes ∧
+      (-(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1) ∧
+      (∀ a b : Fin M, a.1 < b.1 → su3TraceGrid M a < su3TraceGrid M b) ∧
+      su3ProjectGrid M hM (su3TraceGrid M i) = i ∧
+      (∀ w : ℝ, w ≤ -(1 / 2 : ℝ) → (su3ProjectGrid M hM w).1 = 0) ∧
+      (∀ w : ℝ, 1 ≤ w → (su3ProjectGrid M hM w).1 = M - 1) :=
+  BotgeAnalysisLean.def_su3_embedding M R T bN bD hM i hAdm
+
+/-- Label `thm:su3-gauge-invariance`. -/
+theorem thm_su3_gauge_invariance {R T : ℕ} (hR : 0 < R) {β : ℝ} (hβ : 0 ≤ β)
+    (g : GaugeTransform R T) (U : LinkConfig R T) (r : Fin R) (t : Fin T) {ω : ℂ}
+    (hω : ω ^ 3 = 1) :
+    plaquette (gaugeAct g U) r t =
+        g r.castSucc t.castSucc * plaquette U r t * (g r.castSucc t.castSucc)⁻¹ ∧
+      wilsonAction β (gaugeAct g U) = wilsonAction β U ∧
+      (rectWilsonLoop (gaugeAct g U)).mat.trace = (rectWilsonLoop U).mat.trace ∧
+      su3CenterElem hω * U.horiz r t.castSucc = U.horiz r t.castSucc * su3CenterElem hω ∧
+      wilsonAction β (centerSliceAct hω U) = wilsonAction β U ∧
+      horizLine (centerSliceAct hω U) t.castSucc =
+        su3CenterElem hω * horizLine U t.castSucc ∧
+      (∀ r' t', (gaugeAct (axialGauge U) U).vert r' t' = 1) ∧
+      0 ≤ wilsonAction β U :=
+  BotgeAnalysisLean.thm_su3_gauge_invariance hR hβ g U r t hω
+
+/-- Label `thm:su3-deltoid`. -/
+theorem thm_su3_deltoid (θ₁ θ₂ φ : ℝ) :
+    su3VandermondeSq θ₁ θ₂ =
+        27 * su3DeltoidPoly (su3CharTrace θ₁ θ₂).re (su3CharTrace θ₁ θ₂).im ∧
+      0 ≤ su3DeltoidPoly (su3CharTrace θ₁ θ₂).re (su3CharTrace θ₁ θ₂).im ∧
+      (su3DeltoidPoly (su3CharTrace θ₁ θ₂).re (su3CharTrace θ₁ θ₂).im = 0 ↔
+        Complex.exp (Complex.I * θ₁) = Complex.exp (Complex.I * θ₂) ∨
+          Complex.exp (Complex.I * θ₂) = Complex.exp (-Complex.I * (θ₁ + θ₂)) ∨
+          Complex.exp (-Complex.I * (θ₁ + θ₂)) = Complex.exp (Complex.I * θ₁)) ∧
+      (su3DeltoidPoly (su3CharTrace θ₁ θ₂).re (su3CharTrace θ₁ θ₂).im = 0 →
+        ∃ ψ : ℝ, su3CharTrace θ₁ θ₂ = su3DeltoidBoundary ψ) ∧
+      su3DeltoidPoly (su3DeltoidBoundary φ).re (su3DeltoidBoundary φ).im = 0 ∧
+      su3CharTrace 0 0 = 1 ∧
+      su3CharTrace (2 * Real.pi / 3) (2 * Real.pi / 3) =
+        Complex.exp (2 * Real.pi / 3 * Complex.I) ∧
+      su3CharTrace (-2 * Real.pi / 3) (-2 * Real.pi / 3) =
+        Complex.exp (-2 * Real.pi / 3 * Complex.I) ∧
+      su3CharTrace (-θ₁) (-θ₂) = star (su3CharTrace θ₁ θ₂) ∧
+      (-(1 / 2 : ℝ) ≤ (su3CharTrace θ₁ θ₂).re ∧ (su3CharTrace θ₁ θ₂).re ≤ 1) ∧
+      (-(Real.sqrt 3 / 2) ≤ (su3CharTrace θ₁ θ₂).im ∧
+        (su3CharTrace θ₁ θ₂).im ≤ Real.sqrt 3 / 2) :=
+  BotgeAnalysisLean.thm_su3_deltoid θ₁ θ₂ φ
+
+/-- Label `thm:su3-bessel-fourier`. -/
+theorem thm_su3_bessel_fourier (n : ℤ) (m K : ℕ) (x θ : ℝ) (hx : 0 ≤ x)
+    (hK : (x / 2) ^ 2 ≤ ((K + 1) * (K + m + 1) : ℝ) / 2) :
+    besselI (-n) x = besselI n x ∧
+      besselI n 0 = (if n = 0 then 1 else 0) ∧
+      0 ≤ besselI n x ∧
+      HasDerivAt (besselI n) ((besselI (n - 1) x + besselI (n + 1) x) / 2) x ∧
+      2 * (n : ℝ) * besselI n x = x * (besselI (n - 1) x - besselI (n + 1) x) ∧
+      besselI (m : ℤ) x ≤
+        (x / 2) ^ m / (m.factorial : ℝ) * Real.exp ((x / 2) ^ 2 / ((m : ℝ) + 1)) ∧
+      (0 ≤ besselI (m : ℤ) x - ∑ k ∈ Finset.range K, besselTerm m x k ∧
+        besselI (m : ℤ) x - ∑ k ∈ Finset.range K, besselTerm m x k ≤ 2 * besselTerm m x K) ∧
+      Complex.exp ((x * Real.cos θ : ℝ) : ℂ) =
+        ∑' r : ℤ, (besselI r x : ℂ) * Complex.exp (Complex.I * (r : ℂ) * (θ : ℂ)) ∧
+      (2 * Real.pi)⁻¹ *
+        ∫ t in (-Real.pi)..Real.pi, Real.exp (x * Real.cos t) * Real.cos ((n : ℝ) * t) =
+        besselI n x :=
+  BotgeAnalysisLean.thm_su3_bessel_fourier n m K x θ hx hK
+
+/-- Label `thm:su3-weyl-characters`. -/
+theorem thm_su3_weyl_characters (p q p' q' : ℕ) (θ₁ θ₂ : ℝ) :
+    0 < irrepDim p q ∧
+      (irrepDim p q = 1 ↔ p = 0 ∧ q = 0) ∧
+      irrepDim p q = irrepDim q p ∧
+      irrepCasimir p q = irrepCasimir q p ∧
+      ((p ≠ 0 ∨ q ≠ 0) → 0 < irrepCasimir p q) ∧
+      su3Char p q θ₁ θ₂ * altPoly 2 1 0 θ₁ θ₂ =
+        altPoly (irrepShift p q).1 (irrepShift p q).2.1 (irrepShift p q).2.2 θ₁ θ₂ ∧
+      su3Char p q 0 0 = (irrepDim p q : ℂ) ∧
+      ‖su3Char p q θ₁ θ₂‖ ≤ (irrepDim p q : ℝ) ∧
+      ((p ≠ 0 ∨ q ≠ 0) → ‖su3Char p q Real.pi 0‖ < (irrepDim p q : ℝ)) ∧
+      su3Char p q (-θ₁) (-θ₂) = star (su3Char p q θ₁ θ₂) ∧
+      star (su3Char p q θ₁ θ₂) = su3Char q p θ₁ θ₂ ∧
+      su3Char p q (θ₁ + 2 * Real.pi / 3) (θ₂ + 2 * Real.pi / 3) =
+        Complex.exp (2 * Real.pi / 3 * Complex.I * ((p + 2 * q : ℕ) : ℂ)) *
+          su3Char p q θ₁ θ₂ ∧
+      su3Char 1 0 θ₁ θ₂ * su3Char p q θ₁ θ₂ =
+        su3Char (p + 1) q θ₁ θ₂ +
+          (if 0 < p then su3Char (p - 1) (q + 1) θ₁ θ₂ else 0) +
+          (if 0 < q then su3Char p (q - 1) θ₁ θ₂ else 0) ∧
+      su3WeylIntegral (fun a b => star (su3Char p q a b) * su3Char p' q' a b) =
+        if p = p' ∧ q = q' then 1 else 0 :=
+  BotgeAnalysisLean.thm_su3_weyl_characters p q p' q' θ₁ θ₂
+
+/-- Label `thm:su3-weyl-bessel`. -/
+theorem thm_su3_weyl_bessel {p q : ℕ} (hpq : p ≠ 0 ∨ q ≠ 0) {β : ℝ} (hβ : 0 < β)
+    (R T : ℕ) :
+    su3WeylIntegral (fun θ₁ θ₂ =>
+        Complex.exp ((β / 3 * su3CosTrace θ₁ θ₂ : ℝ) : ℂ) * star (su3Char p q θ₁ θ₂)) =
+        (su3CharCoeff p q β : ℂ) ∧
+      su3CharCoeff p q β = su3CharCoeff q p β ∧
+      su3PlaqZ 0 = 1 ∧
+      0 < su3CharCoeff p q β ∧
+      0 < su3CharRatio p q β ∧
+      su3CharRatio p q β < 1 ∧
+      0 < su3StringTension p q β ∧
+      HasDerivAt su3PlaqZ (su3CharCoeff 1 0 β / 3) β ∧
+      su3RectPartition R T β = su3PlaqZ β ^ (R * T) :=
+  BotgeAnalysisLean.thm_su3_weyl_bessel hpq hβ R T
+
+/-- Label `thm:su3-migdal-torus`. -/
+theorem thm_su3_migdal_torus {A L R p q : ℕ} (hA : 2 ≤ A) (hL : 1 ≤ L)
+    (hpq : p ≠ 0 ∨ q ≠ 0) (htri : irrepTriality p q ≠ 0) {β : ℝ} (hβ : 0 < β)
+    (F : Finset (ℕ × ℕ)) (θ₁ θ₂ : ℝ) :
+    ∑ r ∈ F, su3CharCoeff r.1 r.2 β ^ 2 ≤ su3PlaqZ (2 * β) ∧
+      1 < su3TorusRatio A β ∧
+      su3TorusRatio A β ≤ su3SphereRatio A β ∧
+      0 < su3CylinderEig L p q β ∧
+      su3CylinderEig L p q β < 1 ∧
+      0 < su3MassGap L β ∧
+      su3Char p q θ₁ θ₂ +
+        su3Char p q (θ₁ + 2 * Real.pi / 3) (θ₂ + 2 * Real.pi / 3) +
+        su3Char p q (θ₁ + 4 * Real.pi / 3) (θ₂ + 4 * Real.pi / 3) = 0 ∧
+      Filter.Tendsto (fun T' : ℕ => su3TorusFundCorr L R T' β) Filter.atTop
+        (nhds (su3CharRatio 1 0 β ^ (L * R))) ∧
+      Filter.Tendsto (fun A' : ℕ => su3TorusRatio A' β) Filter.atTop (nhds 1) :=
+  BotgeAnalysisLean.thm_su3_migdal_torus hA hL hpq htri hβ F θ₁ θ₂
+
+/-- Label `thm:su3-continuum-limit`. -/
+theorem thm_su3_continuum_limit {p q : ℕ} (hpq : p ≠ 0 ∨ q ≠ 0) :
+    (∀ {β : ℝ}, 0 ≤ β → β ≤ 1 / 2 → |su3CharRatio 1 0 β - β / 18| ≤ 2 * β ^ 2) ∧
+      Filter.Tendsto (fun β : ℝ => su3CharRatio 1 0 β / β)
+        (nhdsWithin 0 (Set.Ioi 0)) (nhds (1 / 18 : ℝ)) ∧
+      StrictMono (su3CharRatio 1 0) ∧
+      StrictAntiOn (su3StringTension 1 0) (Set.Ioi 0) ∧
+      Filter.Tendsto (fun β : ℝ => β * su3StringTension p q β)
+        Filter.atTop (nhds (3 * irrepCasimir p q)) ∧
+      Filter.Tendsto (fun β : ℝ => su3StringTension p q β / su3StringTension 1 0 β)
+        Filter.atTop (nhds (irrepCasimir p q / irrepCasimir 1 0)) :=
+  BotgeAnalysisLean.thm_su3_continuum_limit hpq
+
+/-- Label `thm:su3-reflection-positivity`. -/
+theorem thm_su3_reflection_positivity :
+    (∀ (β : ℝ) (U V : SU3), 0 < su3TransferKernel β U V) ∧
+      (∀ (β : ℝ) (U V : SU3), su3TransferKernel β U V = su3TransferKernel β V U) ∧
+      (∀ (β : ℝ) (G H U V : SU3),
+        su3TransferKernel β (G * U * H) (G * V * H) = su3TransferKernel β U V) ∧
+      (∀ (β : ℝ), 0 ≤ β → ∀ (n : ℕ) (U : Fin n → SU3) (f : Fin n → ℝ),
+        0 ≤ ∑ i : Fin n, ∑ j : Fin n, f i * f j * su3TransferKernel β (U i) (U j)) ∧
+      (∀ (β : ℝ), 0 ≤ β → ∀ (n L : ℕ) (U : Fin n → Fin L → SU3) (f : Fin n → ℝ),
+        0 ≤ ∑ i : Fin n, ∑ j : Fin n,
+          f i * f j * ∏ r : Fin L, su3TransferKernel β (U i r) (U j r)) :=
+  BotgeAnalysisLean.thm_su3_reflection_positivity
+
+/-- Label `prop:su3-certificate`. -/
+theorem prop_su3_certificate :
+    ∀ r ∈ su3EvaluatedRows,
+      0 < r.betaNum ∧ 0 < r.betaDen ∧
+        let β := (r.betaNum : ℝ) / (r.betaDen : ℝ)
+        ((r.plaqZLo : ℝ) / 1000000 < su3PlaqZ β ∧ su3PlaqZ β < (r.plaqZHi : ℝ) / 1000000) ∧
+        ((r.fundRatioLo : ℝ) / 1000000 < su3CharRatio 1 0 β ∧
+          su3CharRatio 1 0 β < (r.fundRatioHi : ℝ) / 1000000) ∧
+        ((r.fundTensionLo : ℝ) / 1000000 < su3StringTension 1 0 β ∧
+          su3StringTension 1 0 β < (r.fundTensionHi : ℝ) / 1000000) ∧
+        ((r.adjRatioLo : ℝ) / 1000000 < su3CharRatio 1 1 β ∧
+          su3CharRatio 1 1 β < (r.adjRatioHi : ℝ) / 1000000) ∧
+        ((r.adjTensionLo : ℝ) / 1000000 < su3StringTension 1 1 β ∧
+          su3StringTension 1 1 β < (r.adjTensionHi : ℝ) / 1000000) ∧
+        ((r.torusRatio4x4Lo : ℝ) / 1000000 < su3TorusRatio 16 β ∧
+          su3TorusRatio 16 β < (r.torusRatio4x4Hi : ℝ) / 1000000) :=
+  BotgeAnalysisLean.prop_su3_certificate
 
 end
 

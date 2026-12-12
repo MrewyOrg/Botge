@@ -35,10 +35,10 @@
   bookmarksopen=true,%
   pdfdisplaydoctitle=true,%
   pdfstartview=FitH,%
-  pdftitle={Discrete-Time Harmonic Euclidean Path Integrals and Bounded Emote Projection},%
+  pdftitle={Discrete-Time Harmonic Euclidean Path Integrals and 2D Special Unitary Lattice Gauge Theory},%
   pdfauthor={The Botge Project},%
-  pdfsubject={Spectral Mehler Kernel, Continuum Convergence, Reflection Positivity, and Formal Verification},%
-  pdfkeywords={Euclidean path integral, harmonic oscillator, Mehler kernel, reflection positivity, formal verification}%
+  pdfsubject={Spectral Mehler Kernel, Migdal Character Expansion, Reflection Positivity, and Formal Verification},%
+  pdfkeywords={Euclidean path integral, harmonic oscillator, Mehler kernel, Wilson lattice gauge theory, Bars-Creutz determinants, Migdal character expansion, reflection positivity, formal verification}%
 }
 \IfDarkModeTF{%
   \hypersetup{linkcolor=BotgeAccent, citecolor=BotgeAccent, urlcolor=BotgeAccent}%
@@ -65,32 +65,44 @@
 
 \newcommand{\N}{\mathbb{N}}
 \newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
 \newcommand{\D}{\mathcal{D}}
 \newcommand{\E}{\mathcal{E}}
 \newcommand{\cO}{\mathcal{O}}
 \newcommand{\Z}{\mathbb{Z}}
+\newcommand{\SU}{\mathrm{SU} (3)}
+\newcommand{\Tr}{\operatorname{Tr}}
 \newcommand{\ip}[2]{\langle{#1},{#2}\rangle}
 
-\title{Discrete-Time Harmonic Euclidean Path Integrals\\and Bounded Emote Worldline Projection}
+\title{Discrete-Time Harmonic Euclidean Path Integrals\\and Two-Dimensional \( \SU \) Wilson Lattice Gauge Theory}
 \author{The Botge Project}
-\date{Version 1.0}
+\date{Version 2.0}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We specify and formally verify the mathematical foundation for Botge's discrete Euclidean
-harmonic path-integral sampler. Given two boundary points \( x_a, x_b \in [-2, 2] \) on a
-bounded finite catalog grid, Euclidean time horizon \( T \in \{1, 2, 3, 4\} \), harmonic frequency
-\( \omega \in \{0.5, 1, 2\} \), and interior time-slice count \( N \in \{2,\dots,14\} \) with lattice
-spacing \( a = T/(N + 1) \), the finite-dimensional lattice path integral over \( \R^N \) with
-symmetric transfer action is an exact strictly log-concave Gaussian bridge. We prove in
-Lean~4 and Mathlib (with zero unverified axioms or backdoors) the discrete Dirichlet
-Laplacian eigensystem, exact saddle-point factorization, closed-form Mehler determinant and
-Green's inverse, Gibbs measure normalization, uniform \( \cO(a^2) \) continuum convergence of the
-canonical observable \( F[\phi] = {\phi(T/2)}^2 \), reflection positivity of the transfer kernel,
-and pure kernel-reduced \( 2^{-80} \) interval enclosures matching \texttt{spec.json}.
+We specify and formally verify two lattice-regularized Euclidean path-integral domains in
+Lean~4 and Mathlib with zero unverified axioms or backdoors.
+\textbf{Part~I} treats the one-dimensional discrete Euclidean harmonic oscillator over \( \R^N \)
+with boundary points \( x_a, x_b \in [-2, 2] \), time horizon \( T \in \{1, 2, 3, 4\} \),
+frequency \( \omega \in \{0.5, 1, 2\} \), and interior slices \( N \in \{2,\dots,14\} \),
+establishing the discrete Dirichlet Laplacian eigensystem, exact saddle-point factorization,
+closed-form Mehler determinant and Green's inverse, Gibbs normalization, uniform \( \cO(a^2) \)
+continuum convergence of \( F[\phi] = {\phi(T/2)}^2 \), reflection positivity, and kernel-checked
+\( 2^{-80} \) certificates.
+\textbf{Part~II} extends the specification to two-dimensional \( \SU \) Wilson lattice gauge
+theory on bounded lattices \( R, T \in \{2,\dots,6\} \) and couplings
+\( \beta \in \{0.5, 1, 2, 3, 4, 6, 9, 12, 18\} \), establishing gauge and \( \Z_3 \) center
+invariance, the Steiner three-cusped deltoid domain of normalized traces, modified Bessel
+Jacobi-Anger identities, Weyl character orthogonality and Pieri fusion, the Bars-Creutz
+Bessel-determinant plaquette series, the genus-1 torus Migdal character expansion and genus-0
+sphere comparison, strong- and weak-coupling Casimir scaling limits, transfer-kernel reflection
+positivity, and kernel-checked \( {10}^{-6} \) certificates matching \texttt{spec.json}.
 \end{abstract}
+
+\part*{Part I, One-Dimensional Harmonic Euclidean Path Integrals}
+\addcontentsline{toc}{part}{Part I, One-Dimensional Harmonic Euclidean Path Integrals}
 
 \section{Introduction and Functional Integral Formulation}\label{sec:intro}
 
@@ -298,6 +310,282 @@ we additionally certify
   \end{tabular}
 \end{table}
 
+\clearpage
+\part*{Part II, Two-Dimensional \texorpdfstring{\( \SU \)}{SU-3} Wilson Lattice Gauge Theory}
+\addcontentsline{toc}{part}{Part II, Two-Dimensional SU-3 Wilson Lattice Gauge Theory}
+
+\section{Wilson Plaquette Action, Trace Grid, and Steiner Deltoid}\label{sec:su3-gauge}
+
+In two-dimensional lattice gauge theory for \( G = \SU \), link matrices
+\( U_e \in \SU \) live on directed edges of an \( R \times T \) rectangular lattice. At inverse
+coupling \( \beta = 6/g_0^2 \), the Euclidean path integral regularizes the Yang-Mills
+measure via the Haar product integral
+\begin{equation}\label{eq:su3-path-integral}
+  \langle \cO \rangle_{R, T, \beta}
+  = \frac{1}{Z_{R, T}(\beta)} \int_{\SU^{|E|}}
+  \cO(U)\,e^{-S_W(U)}\prod_{e \in E} dU_e,
+  \qquad
+  S_W(U) = \beta \sum_{\square} \left(1 - \frac{1}{3}\operatorname{Re}\Tr(U_{\square})\right),
+\end{equation}
+where \( U_{\square} = U_{e_1} U_{e_2} U_{e_3}^{-1} U_{e_4}^{-1} \) denotes the ordered
+plaquette holonomy around face \( \square \).
+
+\begin{definition}[Admissible \( \SU \) domain and normalized trace grid]\label{def:su3-embedding}
+Let \( M \in \N \) satisfy \( 2 \le M \le 1024 \), and let lattice dimensions \( R, T \in \N \)
+satisfy \( 2 \le R \le 6 \) and \( 2 \le T \le 6 \) with exact rational coupling
+\( \beta = \beta_{\mathrm{num}}/\beta_{\mathrm{den}} \in \{1/2, 1, 2, 3, 4, 6, 9, 12, 18\} \).
+\begin{enumerate}
+  \item \emph{Plaquette budget:} the total plaquette count satisfies \( R T \le 36 \).
+  \item \emph{Normalized real-trace grid and projection:} the embedding maps index
+  \( i \in \{0,\dots,M-1\} \) to
+  \[
+    y_i = -\frac{1}{2} + \frac{3i}{2(M - 1)} \in \left[-\frac{1}{2}, 1\right],
+  \]
+  which is strictly increasing in \( i \). The nearest-grid projection
+  \[
+    \pi^{\SU}_M(w) = \mathrm{clamp}\left(\left\lfloor \frac{(\mathrm{clamp}(w, -\tfrac{1}{2}, 1)
+    + \tfrac{1}{2})(M - 1)}{3/2} + \frac{1}{2} \right\rfloor, 0, M - 1\right)
+  \]
+  satisfies \( \pi^{\SU}_M(y_i) = i \), \( \pi^{\SU}_M(w) = 0 \) for \( w \le -\tfrac{1}{2} \),
+  and \( \pi^{\SU}_M(w) = M - 1 \) for \( w \ge 1 \).
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Lattice gauge invariance, center symmetry, and axial gauge]\label{thm:su3-gauge-invariance}
+Let \( R > 0 \), \( \beta \ge 0 \), \( g = \{g_{r,t}\} \subset \SU \) be a site gauge
+transformation, \( U \) be an \( R \times T \) link configuration, and \( \omega \in \C \)
+satisfy \( \omega^3 = 1 \).
+\begin{enumerate}
+  \item Each plaquette transforms covariantly by conjugation,
+  \( {U_{\square}(g \cdot U)}_{r,t} = g_{r,t}\,{U_{\square}(U)}_{r,t}\,g_{r,t}^{-1} \), preserving
+  both the Wilson action \( S_W(g \cdot U) = S_W(U) \ge 0 \) and the closed rectangular
+  Wilson loop trace \( \Tr W_{R,T}(g \cdot U) = \Tr W_{R,T}(U) \).
+  \item Scalar center elements \( z_\omega = \omega I_3 \in \Z_3 \subset \SU \) commute with
+  every link matrix. Acting with \( z_\omega \) on a constant-time slice preserves
+  \( S_W(z_\omega \cdot U) = S_W(U) \) while rotating the temporal Polyakov line across that
+  slice by \( \omega \).
+  \item There exists an explicit site gauge transformation \( g_{\mathrm{ax}}(U) \) such that
+  every vertical link in \( g_{\mathrm{ax}}(U) \cdot U \) equals \( I_3 \) (axial gauge).
+\end{enumerate}
+\end{theorem}
+
+For any \( U \in \SU \), maximal-torus diagonalization brings eigenvalues to
+\( (e^{i\theta_1}, e^{i\theta_2}, e^{-i(\theta_1+\theta_2)}) \) with normalized trace
+\( w(\theta_1,\theta_2) = \frac{1}{3}(e^{i\theta_1} + e^{i\theta_2} + e^{-i(\theta_1+\theta_2)}) \)
+and squared Vandermonde modulus
+\( |\Delta(\theta_1,\theta_2)|^2 = |e^{i\theta_1} - e^{i\theta_2}|^2 |e^{i\theta_2} - e^{-i(\theta_1+\theta_2)}|^2 |e^{-i(\theta_1+\theta_2)} - e^{i\theta_1}|^2 \).
+
+\begin{theorem}[Steiner deltoid domain of normalized \( \SU \) traces]\label{thm:su3-deltoid}
+Define the quartic deltoid discriminant polynomial
+\[
+  D(x, y) \coloneqq 1 + 8(x^3 - 3xy^2) - 6(x^2 + y^2) - 3{(x^2 + y^2)}^2.
+\]
+For all \( \theta_1, \theta_2, \varphi \in \R \), setting \( x = \operatorname{Re} w(\theta_1,\theta_2) \)
+and \( y = \operatorname{Im} w(\theta_1,\theta_2) \):
+\begin{enumerate}
+  \item \( |\Delta(\theta_1,\theta_2)|^2 = 27\,D(x, y) \ge 0 \), with \( D(x, y) = 0 \) if and only
+  if at least two eigenvalues coincide, in which case \( w(\theta_1,\theta_2) \) lies on the
+  three-cusped hypocycloid boundary \( \gamma(\varphi) = \frac{1}{3}(2e^{i\varphi} + e^{-2i\varphi}) \)
+  satisfying \( D(\operatorname{Re}\gamma(\varphi), \operatorname{Im}\gamma(\varphi)) = 0 \).
+  \item The three cusps occur at the center vertices \( w(0,0) = 1 \),
+  \( w(2\pi/3, 2\pi/3) = e^{2\pi i/3} \), and \( w(-2\pi/3, -2\pi/3) = e^{-2\pi i/3} \), with
+  reflection \( w(-\theta_1,-\theta_2) = \overline{w(\theta_1,\theta_2)} \) and coordinate bounds
+  \( -\tfrac{1}{2} \le \operatorname{Re} w(\theta_1,\theta_2) \le 1 \) and
+  \( |\operatorname{Im} w(\theta_1,\theta_2)| \le \sqrt{3}/2 \).
+\end{enumerate}
+\end{theorem}
+
+\section{Modified Bessel Series, Weyl Integration, and Bars-Creutz Expansion}\label{sec:su3-bessel}
+
+\begin{theorem}[Modified Bessel identities and Jacobi-Anger Fourier series]\label{thm:su3-bessel-fourier}
+For \( n \in \Z \), \( m, K \in \N \), \( x \ge 0 \), and \( \theta \in \R \), define
+\[
+  I_n(x) \coloneqq \sum_{k=0}^{\infty} \frac{{(x/2)}^{2k + |n|}}{k!\,(k + |n|)!}.
+\]
+Then \( I_{-n}(x) = I_n(x) \), \( I_n(0) = \delta_{n,0} \), \( I_n(x) \ge 0 \),
+\( I_n'(x) = \tfrac{1}{2}(I_{n-1}(x) + I_{n+1}(x)) \), and \( 2n\,I_n(x) = x(I_{n-1}(x) - I_{n+1}(x)) \).
+Moreover:
+\begin{enumerate}
+  \item \( I_m(x) \le \dfrac{{(x/2)}^m}{m!} \exp\left(\dfrac{{(x/2)}^2}{m + 1}\right) \).
+  \item Whenever \( {(x/2)}^2 \le \tfrac{1}{2}(K + 1)(K + m + 1) \), the \( K \)-term partial sum
+  tail lies in \( \bigl[0, 2\,b_K(m, x)\bigr] \), where \( b_K(m, x) = {(x/2)}^{2K+m}/(K!(K+m)!) \).
+  \item The Jacobi-Anger series and Fourier integral hold:
+  \[
+    e^{x\cos\theta} = \sum_{r=-\infty}^{\infty} I_r(x)\,e^{ir\theta},
+    \qquad
+    \frac{1}{2\pi}\int_{-\pi}^{\pi} e^{x\cos t}\cos(nt)\,dt = I_n(x).
+  \]
+\end{enumerate}
+\end{theorem}
+
+Denote the normalized \( \SU \) Weyl integration functional on conjugation-invariant functions by
+\[
+  \int_{\SU} f(\theta_1,\theta_2)\,dU_{\mathrm{Weyl}}
+  \coloneqq \frac{1}{6{(2\pi)}^2} \int_{-\pi}^{\pi} \int_{-\pi}^{\pi}
+  |\Delta(\theta_1,\theta_2)|^2\,f(\theta_1,\theta_2)\,d\theta_2\,d\theta_1.
+\]
+
+\begin{theorem}[\( \SU \) Weyl characters, Casimir, Pieri fusion, and orthogonality]\label{thm:su3-weyl-characters}
+For highest-weight labels \( p, q, p', q' \in \N \), define shifted weights
+\( \ell(p, q) = (p + q + 2, q + 1, 0) \), representation dimension
+\( d_{p,q} = \frac{1}{2}(p + 1)(q + 1)(p + q + 2) \), quadratic Casimir
+\( C_2(p, q) = \frac{1}{3}(p^2 + pq + q^2 + 3p + 3q) \), and Schur-Weyl character
+\( \chi_{p,q}(\theta_1,\theta_2) = A_{\ell(p,q)}(\theta_1,\theta_2) / A_{(2,1,0)}(\theta_1,\theta_2) \).
+Then:
+\begin{enumerate}
+  \item \( d_{p,q} \ge 1 \) with \( d_{p,q} = 1 \iff (p, q) = (0, 0) \), \( d_{p,q} = d_{q,p} \),
+  \( C_2(p, q) = C_2(q, p) \), and \( C_2(p, q) > 0 \) whenever \( (p, q) \neq (0, 0) \).
+  \item \( \chi_{p,q}(0, 0) = d_{p,q} \), \( |\chi_{p,q}(\theta_1,\theta_2)| \le d_{p,q} \),
+  \( |\chi_{p,q}(\pi, 0)| < d_{p,q} \) for \( (p, q) \neq (0, 0) \),
+  \( \chi_{p,q}(-\theta_1,-\theta_2) = \overline{\chi_{p,q}(\theta_1,\theta_2)} = \chi_{q,p}(\theta_1,\theta_2) \),
+  and central shift satisfies
+  \[
+    \chi_{p,q}\left(\theta_1 + \frac{2\pi}{3}, \theta_2 + \frac{2\pi}{3}\right)
+    = e^{2\pi i(p + 2q)/3}\,\chi_{p,q}(\theta_1,\theta_2).
+  \]
+  \item The fundamental Pieri rule gives
+  \[
+    \chi_{1,0}\chi_{p,q} = \chi_{p+1,q} + \mathbf{1}_{p > 0}\,\chi_{p-1,q+1} + \mathbf{1}_{q > 0}\,\chi_{p,q-1},
+  \]
+  and the Weyl integral satisfies exact \( L^2 \) orthonormality:
+  \[
+    \int_{\SU} \overline{\chi_{p,q}(\theta_1,\theta_2)}\,\chi_{p',q'}(\theta_1,\theta_2)\,dU_{\mathrm{Weyl}}
+    = \delta_{p,p'}\,\delta_{q,q'}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Bars-Creutz Bessel-determinant series and single-plaquette positivity]\label{thm:su3-weyl-bessel}
+Let \( (p, q) \neq (0, 0) \), \( \beta > 0 \), and \( R, T \in \N \). Define the Bars-Creutz
+determinant series
+\[
+  c_{p,q}(\beta) \coloneqq \sum_{k \in \Z} \det_{1 \le a, b \le 3}
+  I_{\ell_a(p,q) - (3 - b) + k}\left(\frac{\beta}{3}\right),
+  \qquad
+  z_1(\beta) \coloneqq c_{0,0}(\beta),
+\]
+normalized ratio \( u_{p,q}(\beta) \coloneqq c_{p,q}(\beta)/(d_{p,q}\,z_1(\beta)) \),
+and string tension \( \sigma_{p,q}(\beta) \coloneqq -\ln u_{p,q}(\beta) \). Then:
+\begin{enumerate}
+  \item Every Boltzmann character coefficient evaluates exactly via the Weyl integral:
+  \[
+    c_{p,q}(\beta) = \int_{\SU}
+    e^{(\beta/3)(\cos\theta_1 + \cos\theta_2 + \cos(\theta_1+\theta_2))}\,
+    \overline{\chi_{p,q}(\theta_1,\theta_2)}\,dU_{\mathrm{Weyl}}.
+  \]
+  \item \( c_{p,q}(\beta) = c_{q,p}(\beta) > 0 \), \( z_1(0) = 1 \),
+  \( 0 < u_{p,q}(\beta) < 1 \), \( \sigma_{p,q}(\beta) > 0 \), and
+  \( z_1'(\beta) = \frac{1}{3}\,c_{1,0}(\beta) \).
+  \item With free boundary conditions on an open \( R \times T \) rectangle, the partition
+  function factorizes completely as \( Z_{R \times T}^{\mathrm{open}}(\beta) = {z_1(\beta)}^{RT} \).
+\end{enumerate}
+\end{theorem}
+
+\section{Migdal Torus Expansion, Continuum Scaling, and Reflection Positivity}\label{sec:su3-migdal}
+
+Because a two-torus \( T^2 \) has Euler characteristic \( \chi(T^2) = 0 \), each irreducible
+representation contributes weight \( d_{p,q}^{2-2g} = 1 \) to the genus-1 torus partition ratio,
+whereas a genus-0 two-sphere \( S^2 \) carries multiplicity \( d_{p,q}^2 \).
+
+\begin{theorem}[Migdal genus-1 torus expansion, sphere bound, and cylinder gap]\label{thm:su3-migdal-torus}
+Let \( A \ge 2 \), \( L \ge 1 \), \( R \in \N \), \( (p, q) \neq (0, 0) \) with nonzero
+triality \( (p + 2q) \bmod 3 \neq 0 \), \( \beta > 0 \), and finite set
+\( F \subset \N \times \N \). Define
+\[
+  \mathcal{R}_{T^2}(A, \beta) \coloneqq \sum_{r \in \N^2} {u_r(\beta)}^A,
+  \qquad
+  \mathcal{R}_{S^2}(A, \beta) \coloneqq \sum_{r \in \N^2} d_r^2\,{u_r(\beta)}^A,
+\]
+cylinder transfer eigenvalue \( \lambda_{L,p,q}(\beta) \coloneqq {u_{p,q}(\beta)}^L \), and
+mass gap \( m_1(L, \beta) \coloneqq L\,\sigma_{1,0}(\beta) \). Then:
+\begin{enumerate}
+  \item \emph{Parseval/Bessel complement bound and topology comparison:}
+  \[
+    \sum_{r \in F} {c_r(\beta)}^2 \le z_1(2\beta),
+    \qquad
+    1 < \mathcal{R}_{T^2}(A, \beta) \le \mathcal{R}_{S^2}(A, \beta).
+  \]
+  \item \emph{Spectral gap and center projection:} \( 0 < \lambda_{L,p,q}(\beta) < 1 \),
+  \( m_1(L, \beta) > 0 \), and summing \( \chi_{p,q} \) over the three \( \Z_3 \) center
+  shifts vanishes identically for every nonzero-triality representation.
+  \item \emph{Asymptotic limits:} as temporal extent \( T' \to \infty \), the fundamental torus
+  \( R \times T' \) correlator converges to \( {u_{1,0}(\beta)}^{LR} \); as area
+  \( A' \to \infty \), \( \mathcal{R}_{T^2}(A', \beta) \to 1 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Strong-coupling asymptotics, monotonicity, and Casimir scaling]\label{thm:su3-continuum-limit}
+Let \( (p, q) \neq (0, 0) \).
+\begin{enumerate}
+  \item For \( 0 \le \beta \le \tfrac{1}{2} \), \( |u_{1,0}(\beta) - \beta/18| \le 2\beta^2 \), so
+  \[
+    \lim_{\beta \to 0^+} \frac{u_{1,0}(\beta)}{\beta} = \frac{1}{18}.
+  \]
+  \item The fundamental ratio \( \beta \mapsto u_{1,0}(\beta) \) is strictly increasing on \( \R \),
+  and the fundamental string tension \( \beta \mapsto \sigma_{1,0}(\beta) \) is strictly
+  decreasing on \( (0, \infty) \).
+  \item In the weak-coupling (continuum) limit \( \beta \to \infty \),
+  \[
+    \lim_{\beta \to \infty} \beta \sigma_{p,q}(\beta) = 3 C_2(p, q),
+    \qquad
+    \lim_{\beta \to \infty} \frac{\sigma_{p,q}(\beta)}{\sigma_{1,0}(\beta)} = \frac{C_2(p, q)}{C_2(1, 0)}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Wilson transfer-kernel reflection positivity]\label{thm:su3-reflection-positivity}
+The single-link \( \SU \) Wilson transfer kernel
+\( K_W(\beta; U, V) \coloneqq \exp\bigl(\tfrac{\beta}{3}\operatorname{Re}\Tr(U V^{-1})\bigr) \)
+is everywhere strictly positive, symmetric (\( K_W(\beta; U, V) = K_W(\beta; V, U) \)), and
+bi-invariant (\( K_W(\beta; G U H, G V H) = K_W(\beta; U, V) \) for all \( G, H \in \SU \)).
+For every \( \beta \ge 0 \), every finite test family \( {\{f_i\}}_{i=1}^n \subset \R \), and
+every collection of single-link or \( L \)-link slice configurations \( {\{U_i\}}_i \),
+\[
+  \sum_{i, j = 1}^{n} f_i f_j\,K_W(\beta; U_i, U_j) \ge 0,
+  \qquad
+  \sum_{i, j = 1}^{n} f_i f_j \prod_{r=1}^{L} K_W(\beta; U_{i,r}, U_{j,r}) \ge 0.
+\]
+\end{theorem}
+
+\section{Kernel-Checked \texorpdfstring{\( \SU \)}{SU-3} Certificates}\label{sec:su3-certificates}
+
+Using \( 2^{-80} \) fixed-point interval arithmetic checked solely by Lean's kernel reducer
+(\texttt{decide +kernel}) against asymmetric Bars-Creutz determinant sums and the spectral
+tail bound \( \sum_{r \notin F} u_r^{16} \le {\bigl(R_F / d_{\min}^2\bigr)}^8 \) with
+\( R_F = z_1(2\beta)/{z_1(\beta)}^2 - \sum_{r \in F} {(c_r/z_1)}^2 \), we certify all nine
+admissible couplings from strong to weak coupling.
+
+\begin{proposition}[Certified \texorpdfstring{\( \SU \)}{SU-3} coupling enclosures]\label{prop:su3-certificate}
+Each row in~\cref{tab:su3-evaluated} has positive \( \beta_{\mathrm{num}}, \beta_{\mathrm{den}} \)
+and its stated strict \( {10}^{-6} \) rational enclosures for \( z_1(\beta) \),
+\( u_{1,0}(\beta) \), \( \sigma_{1,0}(\beta) \), \( u_{1,1}(\beta) \), \( \sigma_{1,1}(\beta) \),
+and the \( 4 \times 4 \) genus-1 torus ratio \( \mathcal{R}_{T^2}(16, \beta) \).
+\end{proposition}
+
+\begin{table}[ht]
+  \centering
+  \caption{Lean kernel-certified \( {10}^{-6} \) intervals for 2D \( \SU \) matched to \texttt{spec.json}.}\label{tab:su3-evaluated}
+  \begingroup
+  \tiny
+  \setlength{\tabcolsep}{2.0pt}
+  \begin{tabular}{@{}rrrrrrr@{}}
+    \toprule
+    \( \beta \) & \( z_1(\beta) \) & \( u_{1,0}(\beta) \) & \( \sigma_{1,0}(\beta) \) & \( u_{1,1}(\beta) \) & \( \sigma_{1,1}(\beta) \) & \( \mathcal{R}_{T^2}(16,\beta) \) \\
+    \midrule
+    \( 0.5 \)  & \( (1.007162, 1.007163) \)       & \( (0.028931, 0.028932) \) & \( (3.542818, 3.542819) \) & \( (0.000916, 0.000917) \) & \( (6.995379, 6.995380) \) & \( (1.000000, 1.000001) \) \\
+    \( 1.0 \)  & \( (1.029743, 1.029744) \)       & \( (0.060126, 0.060127) \) & \( (2.811303, 2.811304) \) & \( (0.003852, 0.003853) \) & \( (5.559124, 5.559125) \) & \( (1.000000, 1.000001) \) \\
+    \( 2.0 \)  & \( (1.130956, 1.130957) \)       & \( (0.128627, 0.128628) \) & \( (2.050832, 2.050833) \) & \( (0.016774, 0.016775) \) & \( (4.087905, 4.087906) \) & \( (1.000000, 1.000001) \) \\
+    \( 3.0 \)  & \( (1.334509, 1.334510) \)       & \( (0.203075, 0.203076) \) & \( (1.594179, 1.594180) \) & \( (0.040085, 0.040086) \) & \( (3.216742, 3.216743) \) & \( (1.000000, 1.000001) \) \\
+    \( 4.0 \)  & \( (1.698793, 1.698794) \)       & \( (0.279619, 0.279620) \) & \( (1.274326, 1.274327) \) & \( (0.073575, 0.073576) \) & \( (2.609448, 2.609449) \) & \( (1.000000, 1.000001) \) \\
+    \( 6.0 \)  & \( (3.441440, 3.441441) \)       & \( (0.422531, 0.422532) \) & \( (0.861490, 0.861491) \) & \( (0.162259, 0.162260) \) & \( (1.818556, 1.818557) \) & \( (1.000002, 1.000003) \) \\
+    \( 9.0 \)  & \( (15.774542, 15.774543) \)     & \( (0.580375, 0.580376) \) & \( (0.544079, 0.544080) \) & \( (0.305280, 0.305281) \) & \( (1.186524, 1.186525) \) & \( (1.000331, 1.000332) \) \\
+    \( 12.0 \) & \( (105.337384, 105.337385) \)   & \( (0.677672, 0.677673) \) & \( (0.389091, 0.389092) \) & \( (0.422462, 0.422463) \) & \( (0.861655, 0.861656) \) & \( (1.003958, 1.003959) \) \\
+    \( 18.0 \) & \( (8737.319228, 8737.319229) \) & \( (0.781847, 0.781848) \) & \( (0.246094, 0.246095) \) & \( (0.576668, 0.576669) \) & \( (0.550487, 0.550488) \) & \( (1.039256, 1.039257) \) \\
+    \bottomrule
+  \end{tabular}
+  \endgroup
+\end{table}
+
 \appendix
 \section{Formal Proof Inventory and Verification Trust Boundary}\label{app:inventory}
 
@@ -307,20 +595,30 @@ and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}.
 
 \begin{table}[ht]
   \centering
-  \footnotesize
+  \scriptsize
   \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
   \begin{tabular}{@{}lll@{}}
     \toprule
     Paper label & Lean~4 module & Formal theorem\\
     \midrule
-    Definition~\ref{def:embedding}               & \texttt{Embedding.lean}            & \texttt{BotgeAnalysisLean.Paper.def\_embedding}\\
-    Theorem~\ref{thm:laplacian-spectrum}      & \texttt{DiscreteLaplacian.lean}    & \texttt{BotgeAnalysisLean.Paper.thm\_laplacian\_spectrum}\\
-    Theorem~\ref{thm:saddle-split}            & \texttt{Gaussian.lean}             & \texttt{BotgeAnalysisLean.Paper.thm\_saddle\_split}\\
-    Theorem~\ref{thm:discrete-mehler}         & \texttt{Gaussian.lean}             & \texttt{BotgeAnalysisLean.Paper.thm\_discrete\_mehler}\\
-    Definition~\ref{def:gibbs-measure}           & \texttt{Gibbs.lean}                & \texttt{BotgeAnalysisLean.Paper.def\_gibbs\_measure}\\
-    Theorem~\ref{thm:continuum-limit}         & \texttt{ContinuumLimit.lean}       & \texttt{BotgeAnalysisLean.Paper.thm\_continuum\_limit}\\
-    Theorem~\ref{thm:reflection-positivity}   & \texttt{ReflectionPositivity.lean} & \texttt{BotgeAnalysisLean.Paper.thm\_reflection\_positivity}\\
-    Proposition~\ref{prop:certificate}            & \texttt{CertBounds.lean}           & \texttt{BotgeAnalysisLean.Paper.prop\_certificate}\\
+    Definition~\ref{def:embedding}               & \texttt{Embedding.lean}               & \texttt{BotgeAnalysisLean.Paper.def\_embedding}\\
+    Theorem~\ref{thm:laplacian-spectrum}         & \texttt{DiscreteLaplacian.lean}       & \texttt{BotgeAnalysisLean.Paper.thm\_laplacian\_spectrum}\\
+    Theorem~\ref{thm:saddle-split}               & \texttt{Gaussian.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_saddle\_split}\\
+    Theorem~\ref{thm:discrete-mehler}            & \texttt{Gaussian.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_discrete\_mehler}\\
+    Definition~\ref{def:gibbs-measure}           & \texttt{Gibbs.lean}                   & \texttt{BotgeAnalysisLean.Paper.def\_gibbs\_measure}\\
+    Theorem~\ref{thm:continuum-limit}            & \texttt{ContinuumLimit.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_continuum\_limit}\\
+    Theorem~\ref{thm:reflection-positivity}      & \texttt{ReflectionPositivity.lean}    & \texttt{BotgeAnalysisLean.Paper.thm\_reflection\_positivity}\\
+    Proposition~\ref{prop:certificate}           & \texttt{CertBounds.lean}              & \texttt{BotgeAnalysisLean.Paper.prop\_certificate}\\
+    Definition~\ref{def:su3-embedding}           & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.def\_su3\_embedding}\\
+    Theorem~\ref{thm:su3-gauge-invariance}       & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_gauge\_invariance}\\
+    Theorem~\ref{thm:su3-deltoid}                & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_deltoid}\\
+    Theorem~\ref{thm:su3-bessel-fourier}         & \texttt{ModifiedBessel.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_bessel\_fourier}\\
+    Theorem~\ref{thm:su3-weyl-characters}        & \texttt{SU3WeylIntegral.lean}         & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_characters}\\
+    Theorem~\ref{thm:su3-weyl-bessel}            & \texttt{SU3BesselPositivity.lean}     & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_bessel}\\
+    Theorem~\ref{thm:su3-migdal-torus}           & \texttt{SU3MigdalTorus.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_migdal\_torus}\\
+    Theorem~\ref{thm:su3-continuum-limit}        & \texttt{SU3Continuum.lean}            & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_continuum\_limit}\\
+    Theorem~\ref{thm:su3-reflection-positivity}  & \texttt{SU3ReflectionPositivity.lean} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_reflection\_positivity}\\
+    Proposition~\ref{prop:su3-certificate}       & \texttt{SU3CertBounds.lean}           & \texttt{BotgeAnalysisLean.Paper.prop\_su3\_certificate}\\
     \bottomrule
   \end{tabular}
 \end{table}

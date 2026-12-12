@@ -34,6 +34,17 @@ def test_tex_checker_rejects_forbidden_tokens_and_label_drift(tmp_path: Path) ->
             root=tmp_path,
         )
 
+    tex_path = REPO / 'analysis' / 'docs' / 'botge-analysis.tex'
+    corrupted = tex_path.read_text(encoding='utf-8').replace('1.007162', '1.007163', 1)
+    with pytest.raises(SystemExit, match=r'SU\(3\) interval mismatch'):
+        analysis_tex.check_su3_evaluated_table(corrupted, root=REPO)
+
+    missing_table = tex_path.read_text(encoding='utf-8').replace(
+        r'\label{tab:su3-evaluated}', r'\label{tab:other}'
+    )
+    with pytest.raises(SystemExit, match=r'Missing tab:su3-evaluated'):
+        analysis_tex.check_su3_evaluated_table(missing_table, root=REPO)
+
 
 def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -> None:
     """Lean sources/modules omit `ExportSpec` and `--only` runs selected stages in order."""
@@ -41,6 +52,7 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
     assert REPO / 'analysis' / 'proofs' / 'lean' / 'BotgeAnalysisLean.lean' in sources
     modules = analysis_check.leanchecker_modules(REPO)
     assert 'BotgeAnalysisLean.Gaussian' in modules
+    assert 'BotgeAnalysisLean.SU3CertBounds' in modules
     assert 'BotgeAnalysisLean.ExportSpec' not in modules
 
     ran: list[str] = []
