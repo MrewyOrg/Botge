@@ -438,4 +438,69 @@ mod tests {
     assert_eq!(format!("{secret:?}"), "Secret([redacted])");
     Ok(())
   }
+
+  #[test]
+  fn domain_bounds_match_lean_spec() -> anyhow::Result<()> {
+    // Embedded at compile time so the test does no file I/O under Miri's isolation.
+    let spec: serde_json::Value =
+      serde_json::from_str(include_str!("../../../analysis/proofs/spec.json"))?;
+    let domain = spec.get("domain").context("missing domain object")?;
+    assert_eq!(
+      domain
+        .get("min_pool_size")
+        .and_then(serde_json::Value::as_u64),
+      Some(u64::try_from(crate::MIN_POOL_SIZE)?)
+    );
+    assert_eq!(
+      domain
+        .get("max_pool_size")
+        .and_then(serde_json::Value::as_u64),
+      Some(u64::try_from(crate::MAX_POOL_SIZE)?)
+    );
+    assert_eq!(
+      domain.get("min_slices").and_then(serde_json::Value::as_u64),
+      Some(u64::from(Slices::MIN))
+    );
+    assert_eq!(
+      domain.get("max_slices").and_then(serde_json::Value::as_u64),
+      Some(u64::from(Slices::MAX))
+    );
+    assert_eq!(
+      domain
+        .get("default_slices")
+        .and_then(serde_json::Value::as_u64),
+      Some(u64::from(Slices::default().get()))
+    );
+    assert_eq!(
+      domain
+        .get("default_horizon")
+        .and_then(serde_json::Value::as_u64),
+      Some(u64::from(Horizon::default().get()))
+    );
+    let horizons: Option<Vec<u64>> = domain
+      .get("allowed_horizons")
+      .and_then(serde_json::Value::as_array)
+      .map(|items| items.iter().filter_map(serde_json::Value::as_u64).collect());
+    assert_eq!(horizons, Some(vec![1, 2, 3, 4]));
+    assert_eq!(
+      domain
+        .get("default_frequency")
+        .and_then(|val| Frequency::parse_option(&val.to_string())),
+      Some(Frequency::default())
+    );
+    let freqs: Option<Vec<Frequency>> = domain
+      .get("allowed_frequencies")
+      .and_then(serde_json::Value::as_array)
+      .map(|items| {
+        items
+          .iter()
+          .filter_map(|val| Frequency::parse_option(&val.to_string()))
+          .collect()
+      });
+    assert_eq!(
+      freqs,
+      Some(vec![Frequency::Half, Frequency::One, Frequency::Two])
+    );
+    Ok(())
+  }
 }
