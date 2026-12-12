@@ -6,7 +6,7 @@ WORKDIR /app
 RUN apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/v3.24/community \
   apk-tools-static
 
-FROM dhi.io/debian-base:trixie-dev@sha256:c0157ccf600227f3f7dd2e58136f4b924f32292773284d13496913ca43fd3258 AS build-tools
+FROM dhi.io/debian-base:trixie-dev@sha256:88e81eebaedfebdb241100cbbdf393aa5841fed895fdbd386720d733d6c66d23 AS build-tools
 USER 0:0
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
