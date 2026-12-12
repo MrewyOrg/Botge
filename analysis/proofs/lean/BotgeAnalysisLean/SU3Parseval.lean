@@ -6,7 +6,6 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysisLean.SU3BesselPositivity
-public import BotgeAnalysisLean.SU3MigdalTorus
 public import Mathlib.Analysis.Fourier.AddCircleMulti
 public import Mathlib.Analysis.Normed.Group.FunctionSeries
 public import Mathlib.MeasureTheory.Measure.Haar.Unique

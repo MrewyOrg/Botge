@@ -999,12 +999,6 @@ theorem su3Char_z3_rot (p q : ℕ) (θ₁ θ₂ : ℝ) :
     su3Char p q (θ₁ + 2 * Real.pi / 3) (θ₂ + 2 * Real.pi / 3) =
       Complex.exp (2 * Real.pi / 3 * Complex.I * ((p + 2 * q : ℕ) : ℂ)) * su3Char p q θ₁ θ₂ := by
   let ω : ℂ := Complex.exp (2 * Real.pi / 3 * Complex.I)
-  have hω3 : ω ^ 3 = 1 := by
-    dsimp [ω]
-    rw [← Complex.exp_nat_mul]
-    have hexp : (3 : ℕ) * (2 * (Real.pi : ℂ) / 3 * Complex.I) = 2 * Real.pi * Complex.I := by
-      push_cast; ring
-    rw [hexp, Complex.exp_two_pi_mul_I]
   have hz1 : Complex.exp (Complex.I * ((θ₁ + 2 * Real.pi / 3 : ℝ) : ℂ)) =
       ω * Complex.exp (Complex.I * (θ₁ : ℂ)) := by
     dsimp [ω]

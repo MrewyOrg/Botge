@@ -36,9 +36,6 @@ namespace BotgeAnalysisLean
 open Complex Matrix MeasureTheory
 open scoped ENNReal InnerProductSpace
 
-open Complex Matrix MeasureTheory
-open scoped ENNReal InnerProductSpace
-
 /-! ### Gauge-Averaged Spatial-Slice Transfer Kernel -/
 
 private theorem SU3.abs_trace_re_le_three (U : SU3) : |U.mat.trace.re| ≤ 3 := by

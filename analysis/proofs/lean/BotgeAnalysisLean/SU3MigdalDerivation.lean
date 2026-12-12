@@ -17,9 +17,11 @@ Haar integrals using `su3SliceTransferKernel_spectral_expansion` and `su3IrrepMa
 - `su3IterKernel_spectral_expansion`: `n`-step transfer kernel spectral sum.
 - `su3HaarTorusZ_eq_migdal` / `su3HaarTorusWilsonZ_eq_migdal`: exact genus-1 torus `Z`.
 - `su3HaarCylinderZ_eq_pow` / `su3HaarCylinder_polyakov_corr`: exact cylinder `Z` and correlator.
-- `su3HaarTorusFundCorr_eq_su3TorusFundCorr`: exact torus Polyakov 2-point correlator (`0 ≤ R < T`).
-- `su3HaarSphereZ_eq_migdal` / `su3HaarSphereWilsonZ_eq_migdal`: exact genus-0 sphere `Z`.
-- `su3Haar_wilsonLoop_area_law_general`: general-irrep `(p, q)` open-lattice Wilson-loop area law.
+
+The genus-1 torus Polyakov 2-point correlator (`su3HaarTorusFundCorr_eq_su3TorusFundCorr`) is
+derived in `SU3TorusCorrelator`, and the genus-0 sphere partition function and general-irrep
+`(p, q)` open-lattice area law (`su3HaarSphereZ_eq_migdal`, `su3Haar_wilsonLoop_area_law_general`)
+are derived in `SU3WilsonGeneral`.
 -/
 
 namespace BotgeAnalysisLean
@@ -752,21 +754,6 @@ theorem su3HaarTorusZ_eq_migdal {L T : ℕ} (hL : 0 < L) (hT : 0 < T) (β : ℝ)
     simpa [mul_one] using congrArg
       ((((su3PlaqZ β * su3CharRatio r.1 r.2 β) ^ (L * (T' + 1)) : ℝ) : ℂ) * ·) hnorm
   simp_rw [hterm]
-  have hsum_r : Summable (fun r : ℕ × ℕ => su3CharRatio r.1 r.2 β ^ (L * (T' + 1))) := by
-    have hb0 := summable_su3SliceKernel_bound (Nat.mul_pos hL (Nat.succ_pos T')) β
-    have hz : 0 < su3PlaqZ β := by rw [← su3HaarPlaqZ_eq_su3PlaqZ]; exact su3HaarPlaqZ_pos β
-    have hpow_z : 0 < su3PlaqZ β ^ (L * (T' + 1)) := pow_pos hz _
-    have hs1 :
-        Summable fun r : ℕ × ℕ => |(su3PlaqZ β * su3CharRatio r.1 r.2 β) ^ (L * (T' + 1))| := by
-      refine Summable.of_nonneg_of_le (fun _ => abs_nonneg _) (fun r => ?_) hb0
-      have hd : (1 : ℝ) ≤ (irrepDim r.1 r.2 : ℝ) ^ 2 := by
-        have h1 : (1 : ℝ) ≤ (irrepDim r.1 r.2 : ℝ) := by exact_mod_cast irrepDim_pos r.1 r.2
-        nlinarith
-      exact le_mul_of_one_le_right (abs_nonneg _) hd
-    refine (hs1.div_const (su3PlaqZ β ^ (L * (T' + 1)))).of_norm_bounded fun r => ?_
-    rw [Real.norm_eq_abs, abs_pow, mul_pow, abs_mul, abs_pow, abs_of_pos hz]
-    field_simp [hpow_z.ne']
-    rw [← abs_pow]
   have heq_c :
       (∑' r : ℕ × ℕ, (((su3PlaqZ β * su3CharRatio r.1 r.2 β) ^ (L * (T' + 1)) : ℝ) : ℂ)) =
         (((su3PlaqZ β ^ (L * (T' + 1)) * su3TorusRatio (L * (T' + 1)) β : ℝ)) : ℂ) := by
@@ -791,7 +778,7 @@ theorem su3HaarTorusWilsonZ_eq_migdal {L T : ℕ} (hL : 0 < L) (hT : 0 < T) (β 
 
 /-! ### Part 4: Cylinder partition function and boundary Polyakov correlator -/
 
-/-- Shifted-Boltzmann Haar partition function on the `L × T` open-time cylinder. -/
+/-- Unshifted-Boltzmann Haar partition function on the `L × T` open-time cylinder. -/
 noncomputable def su3HaarCylinderZ (L T : ℕ) (β : ℝ) : ℝ :=
   ∫ U : CylinderLinkConfig L T,
     ∏ r : Fin L, ∏ t : Fin T, su3HaarPlaqWeight β (cylinderPlaquette U r t)
@@ -1289,7 +1276,8 @@ theorem su3HaarCylinder_polyakov_twoPt {L T : ℕ} (hL : 0 < L) (p q : ℕ) (β 
       rw [hrew, tsum_ite_eq]
     exact hts
 
-/-- Exact cylinder shifted-Boltzmann partition function: `su3HaarCylinderZ L T β = z₁(β)^(L T)`. -/
+/-- Exact cylinder unshifted-Boltzmann partition function:
+`su3HaarCylinderZ L T β = z₁(β)^(L T)`. -/
 theorem su3HaarCylinderZ_eq_pow {L T : ℕ} (hL : 0 < L) (β : ℝ) :
     su3HaarCylinderZ L T β = su3PlaqZ β ^ (L * T) := by
   have hspec := su3HaarCylinder_polyakov_twoPt (T := T) hL 0 0 β

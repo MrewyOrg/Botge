@@ -884,23 +884,26 @@ def _verify_su3_option2_haarexp_mpmath() -> None:
         corr_r0_pieri = mp.mpf(0)
         corr_r1 = mp.mpf(0)
         for (p, q), u_r in ratios.items():
-            if p + 1 + q <= SU3_TORUS_P_MAX and (p - 1 >= 0 or q - 1 >= 0 or (p == 0 and q == 0)):
+            # Dual Pieri multiplicity for edges incoming from p' + q' <= SU3_TORUS_P_MAX - 1.
+            mult_in = (
+                (1 if p > 0 else 0)
+                + (1 if q > 0 and p + q <= SU3_TORUS_P_MAX - 1 else 0)
+                + (1 if p + q <= SU3_TORUS_P_MAX - 2 else 0)
+            )
+            corr_r0_pieri += (u_r**area) * mult_in
+            if p + 1 + q <= SU3_TORUS_P_MAX:
                 pieri_sum_r0 = ratios[(p + 1, q)] ** area
                 pieri_sum_r1 = ratios[(p + 1, q)] ** (l_val * (t_val - r_sep))
-                mult_r0 = mp.mpf(1)
                 if p > 0:
                     pieri_sum_r0 += ratios[(p - 1, q + 1)] ** area
                     pieri_sum_r1 += ratios[(p - 1, q + 1)] ** (l_val * (t_val - r_sep))
-                    mult_r0 += 1
                 if q > 0:
                     pieri_sum_r0 += ratios[(p, q - 1)] ** area
                     pieri_sum_r1 += ratios[(p, q - 1)] ** (l_val * (t_val - r_sep))
-                    mult_r0 += 1
                 corr_r0 += pieri_sum_r0
-                corr_r0_pieri += (u_r**area) * mult_r0
                 corr_r1 += (u_r ** (l_val * r_sep)) * pieri_sum_r1
         require(
-            condition=abs(corr_r0 - corr_r0_pieri) < mp.mpf('1e-40'),
+            condition=abs(corr_r0 - corr_r0_pieri) < mp.mpf('1e-45'),
             message=f'Torus R=0 Pieri norm-squared identity mismatch at beta={beta_str}',
         )
         c_t2_r0 = corr_r0 / r_torus

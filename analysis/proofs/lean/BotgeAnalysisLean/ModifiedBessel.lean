@@ -337,7 +337,6 @@ private theorem tsum_besselTermDerivNat (m : ℕ) (x : ℝ) :
   have hshift_sum : ∀ m₁ : ℕ,
       Summable (fun k : ℕ => if k = 0 then (0 : ℝ) else besselTerm m₁ x (k - 1)) := by
     intro m₁
-    have hs := (summable_nat_add_iff 1).mpr (summable_besselTerm m₁ x)
     rw [← summable_nat_add_iff 1]
     simpa [Nat.add_sub_cancel] using summable_besselTerm m₁ x
   have hshift_eq : ∀ m₁ : ℕ,
@@ -934,7 +933,6 @@ private theorem besselTerm_antidiag_diag (m N : ℕ) (x : ℝ) :
     ∑ j ∈ Finset.range (N + 1), besselTerm m x j * besselTerm m x (N - j) =
       (((2 * N + 2 * m).choose (N + m) : ℕ) : ℝ) /
         ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) * (x / 2) ^ (2 * N + 2 * m) := by
-  have hden_ne : ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) ≠ 0 := by positivity
   have hterm : ∀ j ∈ Finset.range (N + 1),
       besselTerm m x j * besselTerm m x (N - j) =
         (((N.choose (N - j) * (N + 2 * m).choose (j + m) : ℕ) : ℝ) /
@@ -1016,7 +1014,6 @@ private theorem besselTerm_antidiag_off (m N : ℕ) (hm : 1 ≤ m) (x : ℝ) :
     ∑ j ∈ Finset.range (N + 1), besselTerm (m - 1) x j * besselTerm (m + 1) x (N - j) =
       (((2 * N + 2 * m).choose (N + m - 1) : ℕ) : ℝ) /
         ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) * (x / 2) ^ (2 * N + 2 * m) := by
-  have hden_ne : ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) ≠ 0 := by positivity
   have hterm : ∀ j ∈ Finset.range (N + 1),
       besselTerm (m - 1) x j * besselTerm (m + 1) x (N - j) =
         (((N.choose (N - j) * (N + 2 * m).choose (j + m - 1) : ℕ) : ℝ) /

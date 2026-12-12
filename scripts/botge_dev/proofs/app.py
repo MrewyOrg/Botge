@@ -24,7 +24,7 @@ app.command(
 app.command(
     'botge_dev.proofs.analysis:analysis_command',
     name='analysis',
-    help='Run harmonic path-integral proof checks (`lean`, `symbolic`, `rust`, `tex`).',
+    help='Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I and II.',
 )
 app.command(
     'botge_dev.proofs.common:scan_lean_command',

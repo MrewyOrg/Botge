@@ -517,7 +517,6 @@ private theorem squarePiece_disjoint {idx idx' : Fin 6 × (ℤ × ℤ)} (hne : i
       | exact False.elim (hnot_ac (k2' - k2) (by push_cast; linarith))
       | exact False.elim (hnot_ac (k2 - k2') (by push_cast; linarith))
   rw [hi] at hfst hsnd
-  have hpi_ne : 2 * Real.pi ≠ 0 := by positivity
   have hk1 : idx.2.1 = idx'.2.1 := by
     have h0 : ((idx'.2.1 - idx.2.1 : ℤ) : ℝ) = 0 := by nlinarith [Real.pi_pos]
     have h0' : idx'.2.1 - idx.2.1 = 0 := by exact_mod_cast h0

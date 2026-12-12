@@ -16,8 +16,9 @@ Constructs the explicit conjugation chart `su3ConjChart : (Fin 8 → ℝ) → SU
 1. The open Weyl alcove `su3WeylAlcove = {(θ₁, θ₂) | θ₁ < θ₂ ∧ θ₁ + 2 θ₂ < 0 ∧ -2π < 2 θ₁ + θ₂}`
    and its closed triangle `su3WeylAlcoveClosed`, proving strict spectral injectivity and
    surjectivity of conjugation onto `su3WeylAlcoveClosed`.
-2. The 6-parameter flag chart `su3FlagQ : ℝ → ℝ → ℝ → ℝ → ℝ → ℝ → SU3` with positive real
-   first-row entries on columns 0–1 and column-2 phase determined by `det Q = 1`.
+2. The 6-parameter flag chart `su3FlagQ : ℝ → ℝ → ℝ → ℝ → ℝ → ℝ → SU3` with first-row entries
+   on columns 0–1 strictly positive on `su3ChartOpen` (nonnegative on `su3ChartCompact`) and
+   column-2 phase determined by `det Q = 1`.
 3. Global injectivity `injOn_su3ConjChart` on the open domain `su3ChartOpen`, and full
    surjectivity `surjOn_su3ConjChart_compact` of the compact polytope `su3ChartCompact` onto `SU3`.
 -/
@@ -161,7 +162,6 @@ theorem su3WeylAlcove_eq_of_conj {p q : ℝ × ℝ} (hp : p ∈ su3WeylAlcove) (
           Matrix.diagonal ![z - Complex.exp (Complex.I * x), z - Complex.exp (Complex.I * y),
             z - Complex.exp (Complex.I * (-(x + y) : ℝ))] := by
         ext i j
-        have hd := su3Diag_diag_entries x y
         fin_cases i <;> fin_cases j <;> simp [su3Diag, SU3.mat]
         congr 2; ring
       rw [hmat, Matrix.det_diagonal, Fin.prod_univ_three]
@@ -421,8 +421,6 @@ theorem SU3.exists_conj_su3Diag_alcove (U : SU3) :
         v₁ + v₂ + v₃ = u₁ + u₂ + u₃ ∧
         0 ≤ v₁ ∧ v₁ ≤ v₂ ∧ v₂ ≤ v₃ ∧ v₃ < 2 * Real.pi := by
     intro x y z ⟨R, hR⟩ hsum hx hy hz
-    have hdiag_eq : ∀ a b c : ℝ, a + b + c = u₁ + u₂ + u₃ →
-        su3Diag a b = su3Diag a b := fun _ _ _ _ => rfl
     have hswap12_real : ∀ a b c : ℝ, a + b + c = u₁ + u₂ + u₃ →
         su3Swap12 * su3Diag a b * su3Swap12⁻¹ = su3Diag a c := by
       intro a b c habc
@@ -990,7 +988,6 @@ theorem injOn_su3ConjChart : Set.InjOn su3ConjChart su3ChartOpen := by
     rw [su3FlagQ_entry_00, su3FlagQ_entry_00] at h00
     have hcos : Real.cos (x 2) = Real.cos (y 2) := Complex.ofReal_injective h00
     exact Real.injOn_cos ⟨hx2l.le, by linarith⟩ ⟨hy2l.le, by linarith⟩ hcos
-  have hs2_pos : 0 < Real.sin (x 2) := Real.sin_pos_of_pos_of_lt_pi hx2l (by linarith)
   have hx3y3 : x 3 = y 3 := by
     have h10 := congrFun (congrFun (congrArg SU3.mat hQ_eq) 1) 0
     rw [su3FlagQ_entry_10, su3FlagQ_entry_10, hx2y2] at h10

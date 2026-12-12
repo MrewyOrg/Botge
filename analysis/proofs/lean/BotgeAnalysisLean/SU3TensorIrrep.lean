@@ -5,7 +5,7 @@ Authors: Mrewy
 -/
 module
 
-public import BotgeAnalysisLean.SU3WeylFormula
+public import BotgeAnalysisLean.SU3Spectral
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.LinearAlgebra.Trace
 
@@ -806,7 +806,7 @@ theorem symContract_comm (p q : ℕ) (U : SU3) (T : SymTensor (p + 1) (q + 1)) :
       symAction p q U (symContract p q T) :=
   Subtype.ext (contractMap_comm_tensorAction p q U T.1)
 
-theorem symInsert_mem {p q : ℕ} (S : SymTensor p q) :
+private theorem symInsert_mem {p q : ℕ} (S : SymTensor p q) :
     (WithLp.toLp 2 fun x : TensorIdx (p + 1) (q + 1) =>
       ∑ i : Fin (p + 1), ∑ j : Fin (q + 1),
         (if x.1 i = x.2 j then (1 : ℂ) else 0) *

@@ -143,8 +143,6 @@ theorem abs_besselI_le_exp_bound (m : ℤ) (x : ℝ) :
   have hden : (1 : ℝ) ≤ (m.natAbs : ℝ) + 1 := by linarith
   have hexp : Real.exp ((|x| / 2) ^ 2 / ((m.natAbs : ℝ) + 1)) ≤ Real.exp ((|x| / 2) ^ 2) :=
     Real.exp_le_exp.mpr (div_le_self (sq_nonneg _) hden)
-  have hfac_nn : 0 ≤ (|x| / 2) ^ m.natAbs / (m.natAbs.factorial : ℝ) := by positivity
-  have hexp_nn : 0 ≤ Real.exp ((|x| / 2) ^ 2) := by positivity
   calc
     |besselI m x| ≤ besselI (m.natAbs : ℤ) |x| := hle
     _ ≤ (|x| / 2) ^ m.natAbs / (m.natAbs.factorial : ℝ) *
@@ -482,7 +480,6 @@ theorem su3Weyl_boltzmann_eq_barsCreutz (p q : ℕ) (β : ℝ) :
             (star (su3Char p q θ₁ θ₂ * altPoly 2 1 0 θ₁ θ₂) * altPoly 2 1 0 θ₁ θ₂) := by
       rw [su3VandermondeSq_eq_altPoly, star_mul]
       ring
-    have h210 : (2, 1, 0) = irrepShift 0 0 := rfl
     rw [hmul, su3Char_mul_altPoly, altPoly_eq_sum_s3 (irrepShift p q), altPoly_eq_sum_s3 (2, 1, 0),
       star_sum, Finset.sum_mul, Finset.mul_sum]
     refine Finset.sum_congr rfl fun i _ => ?_
@@ -640,8 +637,6 @@ theorem su3Weyl_boltzmann_eq_barsCreutz (p q : ℕ) (β : ℝ) :
     rw [Finset.mul_sum]
     refine Finset.sum_congr rfl fun j _ => by ring
   rw [hlhs, hcast]
-  have hden : (6 * (2 * Real.pi) ^ 2 : ℂ) ≠ 0 := by
-    exact_mod_cast (by positivity : (0 : ℝ) < 6 * (2 * Real.pi) ^ 2).ne'
   calc
     ((6 * (2 * Real.pi) ^ 2 : ℝ) : ℂ)⁻¹ *
         ((((2 * Real.pi) ^ 2 : ℝ) : ℂ) * ((6 * su3CharCoeff p q β : ℝ) : ℂ))

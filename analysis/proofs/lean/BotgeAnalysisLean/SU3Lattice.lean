@@ -22,9 +22,9 @@ Osterwalder–Schrader reflection positivity (`SU3OSReflection`) and end-to-end 
    Haar measure `torusHaar L T`.
 5. `SpherePlaquetteConfig A` (genus-0 sphere with `A - 1` independent plaquettes and Bianchi closing
    face) with conjugation invariance and Haar measure `sphereHaar A`.
-6. `ReflectConfig L T` (2T-slice cylinder split across the `t = 0` bond hyperplane) with
-   time-reflection involution `reflectTheta`, reflection invariance of `reflectWilsonAction`,
-   periodic gauge & `ℤ₃` center invariance, and product Haar measure `reflectHaar L T`.
+6. `ReflectConfig L T` (`(2T + 2)`-slice cylinder with `2T + 1` plaquette rows split across the
+   `t = 0` bond hyperplane) with time-reflection involution `reflectTheta`, reflection invariance
+   of `reflectWilsonAction`, periodic gauge & `ℤ₃` center invariance, and `reflectHaar L T`.
 -/
 
 namespace BotgeAnalysisLean
@@ -661,10 +661,10 @@ instance (A : ℕ) : IsProbabilityMeasure (sphereHaar A) :=
   (Measure.isProbabilityMeasure_map_iff
     (sphereConfigMeasEquiv A).symm.measurable.aemeasurable).mpr inferInstance
 
-/-! ### Time-Reflected `2T`-Slice Cylinder (`ReflectConfig L T`) -/
+/-! ### Time-Reflected `(2T + 2)`-Slice Cylinder (`ReflectConfig L T`) -/
 
-/-- `2T`-slice periodic cylinder split across the `t = 0` bond hyperplane into `neg`, `pos`, and
-crossing temporal links `cross`. -/
+/-- `(2T + 2)`-slice (`2T + 1` plaquette rows) periodic cylinder split across the `t = 0` bond
+hyperplane into `neg`, `pos`, and crossing temporal links `cross`. -/
 structure ReflectConfig (L T : ℕ) where
   /-- Negative-time half-cylinder (`t < 0` reflected to `[0, T]`). -/
   neg : CylinderLinkConfig L T
@@ -689,7 +689,7 @@ noncomputable def reflectCrossPlaquette {L T : ℕ} (U : ReflectConfig L T) (r :
 noncomputable def reflectCrossAction {L T : ℕ} (β : ℝ) (U : ReflectConfig L T) : ℝ :=
   (β / 3) * ∑ r : Fin L, (3 - (reflectCrossPlaquette U r).mat.trace.re)
 
-/-- Full Wilson action on the `2T`-slice reflected cylinder. -/
+/-- Full Wilson action on the `(2T + 2)`-slice (`2T + 1` plaquette layers) reflected cylinder. -/
 noncomputable def reflectWilsonAction {L T : ℕ} (β : ℝ) (U : ReflectConfig L T) : ℝ :=
   cylinderWilsonAction β U.neg + cylinderWilsonAction β U.pos + reflectCrossAction β U
 

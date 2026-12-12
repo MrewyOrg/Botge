@@ -941,7 +941,6 @@ theorem hasDerivAt_su3PlaqZ (β : ℝ) : HasDerivAt su3PlaqZ (su3CharCoeff 1 0 �
   have hg_ptwise : ∀ θ₁ θ₂ : ℝ,
       Filter.Tendsto (fun n : ℕ => g n θ₁ θ₂) Filter.atTop (nhds (gLim θ₁ θ₂)) := by
     intro θ₁ θ₂
-    let φ : ℝ → ℝ := fun t => Real.exp ((t / 3) * su3CosTrace θ₁ θ₂)
     have h1 : HasDerivAt (fun t : ℝ => (t / 3) * su3CosTrace θ₁ θ₂)
         (1 / 3 * su3CosTrace θ₁ θ₂) β :=
       ((hasDerivAt_id β).div_const 3).mul_const (su3CosTrace θ₁ θ₂)
@@ -1049,8 +1048,7 @@ noncomputable def su3WeylProdIntegral : (N : ℕ) → ((Fin N → ℝ × ℝ) �
       su3WeylIntegral (fun θ₁ θ₂ =>
         su3WeylProdIntegral n (fun g => F (Fin.cons (θ₁, θ₂) g)))
 
-theorem su3WeylProdIntegral_prod_fn (N : ℕ) (f : Fin N → ℝ → ℝ → ℂ)
-    (hf : ∀ i : Fin N, Continuous (fun p : ℝ × ℝ => f i p.1 p.2)) :
+theorem su3WeylProdIntegral_prod_fn (N : ℕ) (f : Fin N → ℝ → ℝ → ℂ) :
     su3WeylProdIntegral N (fun θ => ∏ i : Fin N, f i (θ i).1 (θ i).2) =
       ∏ i : Fin N, su3WeylIntegral (f i) := by
   induction N with
@@ -1058,7 +1056,7 @@ theorem su3WeylProdIntegral_prod_fn (N : ℕ) (f : Fin N → ℝ → ℝ → ℂ
       simp [su3WeylProdIntegral]
   | succ n ih =>
       unfold su3WeylProdIntegral
-      have ih' := ih (fun i => f i.succ) (fun i => hf i.succ)
+      have ih' := ih (fun i => f i.succ)
       have heq :
           (fun θ₁ θ₂ : ℝ =>
               su3WeylProdIntegral n (fun g : Fin n → ℝ × ℝ => ∏ i : Fin (n + 1),
@@ -1105,11 +1103,10 @@ theorem su3WeylProdIntegral_prod_fn (N : ℕ) (f : Fin N → ℝ → ℝ → ℂ
           su3WeylIntegral_const_mul, mul_comm]
       rw [hpull, Fin.prod_univ_succ]
 
-theorem su3WeylProdIntegral_prod (N : ℕ) (f : ℝ → ℝ → ℂ)
-    (hf : Continuous (fun p : ℝ × ℝ => f p.1 p.2)) :
+theorem su3WeylProdIntegral_prod (N : ℕ) (f : ℝ → ℝ → ℂ) :
     su3WeylProdIntegral N (fun θ => ∏ i : Fin N, f (θ i).1 (θ i).2) =
       (su3WeylIntegral f) ^ N := by
-  rw [su3WeylProdIntegral_prod_fn N (fun _ => f) (fun _ => hf)]
+  rw [su3WeylProdIntegral_prod_fn N (fun _ => f)]
   simp
 
 /-- Planar `R × T` rectangle Boltzmann partition function in axial-plaquette coordinates. -/
@@ -1117,7 +1114,9 @@ noncomputable def su3RectPartition (R T : ℕ) (β : ℝ) : ℝ :=
   (su3WeylProdIntegral (R * T) (fun θ =>
     ∏ i : Fin (R * T), Complex.exp ((β / 3 * su3CosTrace (θ i).1 (θ i).2 : ℝ) : ℂ))).re
 
-/-- Planar Wilson loop expectation ratio over `A_loop` enclosed plaquettes inside `A_tot`. -/
+/-- Factorized plaquette-product expectation ratio over `A_loop` plaquettes inside `A_tot` in
+independent Weyl-torus coordinates (for the genuine open-lattice matrix Wilson-loop integral over
+`SU(3)^{|E|}`, see `SU3WilsonGeneral.su3Haar_wilsonLoop_area_law_general`). -/
 noncomputable def su3PlanarLoopRatio (A_loop A_tot p q : ℕ) (β : ℝ) : ℝ :=
   (su3WeylProdIntegral A_tot (fun θ =>
     ∏ i : Fin A_tot,
@@ -1129,12 +1128,8 @@ noncomputable def su3PlanarLoopRatio (A_loop A_tot p q : ℕ) (β : ℝ) : ℝ :
 theorem su3RectPartition_eq_pow (R T : ℕ) (β : ℝ) :
     su3RectPartition R T β = su3PlaqZ β ^ (R * T) := by
   unfold su3RectPartition
-  have hcont : Continuous (fun x : ℝ × ℝ =>
-      Complex.exp ((β / 3 * su3CosTrace x.1 x.2 : ℝ) : ℂ)) :=
-    Complex.continuous_exp.comp (Complex.continuous_ofReal.comp
-      (continuous_const.mul continuous_su3CosTrace))
   rw [su3WeylProdIntegral_prod (R * T)
-    (fun θ₁ θ₂ => Complex.exp ((β / 3 * su3CosTrace θ₁ θ₂ : ℝ) : ℂ)) hcont]
+    (fun θ₁ θ₂ => Complex.exp ((β / 3 * su3CosTrace θ₁ θ₂ : ℝ) : ℂ))]
   have hw := su3Weyl_boltzmann_eq_barsCreutz 0 0 β
   simp only [su3Char_zero_zero, star_one, mul_one] at hw
   rw [hw, ← Complex.ofReal_pow, Complex.ofReal_re]
@@ -1148,15 +1143,6 @@ theorem su3PlanarLoopRatio_eq_area_law {A_loop A_tot : ℕ} (hle : A_loop ≤ A_
   let f : Fin A_tot → ℝ → ℝ → ℂ := fun i θ₁ θ₂ =>
     Complex.exp ((β / 3 * su3CosTrace θ₁ θ₂ : ℝ) : ℂ) *
       if i.1 < A_loop then star (su3Char p q θ₁ θ₂) / (irrepDim p q : ℂ) else 1
-  have hcont : ∀ i : Fin A_tot, Continuous (fun x : ℝ × ℝ => f i x.1 x.2) := fun i => by
-    dsimp [f]
-    refine (Complex.continuous_exp.comp (Complex.continuous_ofReal.comp
-      (continuous_const.mul continuous_su3CosTrace))).mul ?_
-    by_cases hi : i.1 < A_loop
-    · simp only [hi, ↓reduceIte]
-      exact (Complex.continuous_conj.comp (continuous_su3Char p q)).div_const _
-    · simp only [hi, ↓reduceIte]
-      exact continuous_const
   have hfn : ∀ i : Fin A_tot,
       su3WeylIntegral (f i) =
         if i.1 < A_loop then ((su3CharCoeff p q β / (irrepDim p q : ℝ) : ℝ) : ℂ)
@@ -1187,7 +1173,7 @@ theorem su3PlanarLoopRatio_eq_area_law {A_loop A_tot : ℕ} (hle : A_loop ≤ A_
       su3WeylProdIntegral A_tot (fun θ => ∏ i : Fin A_tot, f i (θ i).1 (θ i).2) =
         (((su3CharCoeff p q β / (irrepDim p q : ℝ)) ^ A_loop *
           su3PlaqZ β ^ (A_tot - A_loop) : ℝ) : ℂ) := by
-    rw [su3WeylProdIntegral_prod_fn A_tot f hcont]
+    rw [su3WeylProdIntegral_prod_fn A_tot f]
     have hprod_rewrite :
         (∏ i : Fin A_tot, su3WeylIntegral (f i)) =
           ∏ i : Fin A_tot,
@@ -1243,22 +1229,22 @@ theorem su3PlanarLoopRatio_eq_area_law {A_loop A_tot : ℕ} (hle : A_loop ≤ A_
 /-! ### Bundled Paper Theorem (`thm:su3-weyl-bessel`) -/
 
 /-- Bundled `thm:su3-weyl-bessel` theorem. -/
-theorem thm_su3_weyl_bessel {p q : ℕ} (hpq : p ≠ 0 ∨ q ≠ 0) {β : ℝ} (hβ : 0 < β)
-    (R T : ℕ) :
+theorem thm_su3_weyl_bessel (p q R T : ℕ) (β : ℝ) :
     su3WeylIntegral (fun θ₁ θ₂ =>
         Complex.exp ((β / 3 * su3CosTrace θ₁ θ₂ : ℝ) : ℂ) * star (su3Char p q θ₁ θ₂)) =
         (su3CharCoeff p q β : ℂ) ∧
       su3CharCoeff p q β = su3CharCoeff q p β ∧
       su3PlaqZ 0 = 1 ∧
-      0 < su3CharCoeff p q β ∧
-      0 < su3CharRatio p q β ∧
-      su3CharRatio p q β < 1 ∧
-      0 < su3StringTension p q β ∧
+      (0 < β → 0 < su3CharCoeff p q β) ∧
+      (0 < β → 0 < su3CharRatio p q β) ∧
+      ((p ≠ 0 ∨ q ≠ 0) → su3CharRatio p q β < 1) ∧
+      ((p ≠ 0 ∨ q ≠ 0) → 0 < β → 0 < su3StringTension p q β) ∧
       HasDerivAt su3PlaqZ (su3CharCoeff 1 0 β / 3) β ∧
       su3RectPartition R T β = su3PlaqZ β ^ (R * T) :=
   ⟨su3Weyl_boltzmann_eq_barsCreutz p q β, su3CharCoeff_conj p q β, su3PlaqZ_zero,
-    su3CharCoeff_pos hβ, su3CharRatio_pos hβ, su3CharRatio_lt_one hpq β,
-    su3StringTension_pos hpq hβ, hasDerivAt_su3PlaqZ β, su3RectPartition_eq_pow R T β⟩
+    fun hβ => su3CharCoeff_pos hβ, fun hβ => su3CharRatio_pos hβ,
+    fun hpq => su3CharRatio_lt_one hpq β, fun hpq hβ => su3StringTension_pos hpq hβ,
+    hasDerivAt_su3PlaqZ β, su3RectPartition_eq_pow R T β⟩
 
 end
 

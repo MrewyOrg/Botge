@@ -22,7 +22,8 @@ Establishes:
 3. Product Haar measure `linkHaar R T` on open-lattice configurations `LinkConfig R T`, axial-gauge
    reduction, and measure preservation of `axialPlaquetteEquiv R T`.
 4. Exact Haar open-lattice partition function factorization
-   `Z^{Haar}_{R×T}(β) = z₁^{Haar}(β)^(R * T)` (and the shifted Wilson-action form).
+   `Z^{open,Haar}_{R×T}(β) = z₁^{Haar}(β)^(R * T)` (and the shifted Wilson-action form
+   `Z^{Haar}_{R×T}(β) = exp(-β R T) z₁^{Haar}(β)^(R * T)`).
 5. Self-contained Schur-on-`ℂ³` conjugacy averaging lemma and the exact fundamental matrix
    Wilson-loop area law `⟨(1/3) Tr(rectWilsonLoop U)⟩_{R×T} = u_{1,0}^{Haar}(β)^(R * T)`.
 -/
@@ -635,8 +636,8 @@ theorem su3HaarPlaqZ_pos (β : ℝ) : 0 < su3HaarPlaqZ β := by
   rw [integral_const, measureReal_univ_prob, one_smul] at hmono
   exact lt_of_lt_of_le (Real.exp_pos _) hmono
 
-/-- Open-lattice Haar partition function `Z^{Haar}_{R×T}(β)` with unshifted Boltzmann weight
-`exp((β / 3) ∑_{r,t} Re Tr U_□(r, t))`. -/
+/-- Open-lattice Haar partition function `Z^{open,Haar}_{R×T}(β)` with unshifted Boltzmann
+weight `exp((β / 3) ∑_{r,t} Re Tr U_□(r, t))`. -/
 noncomputable def su3HaarRectZ (R T : ℕ) (β : ℝ) : ℝ :=
   ∫ U : LinkConfig R T,
     Real.exp ((β / 3) * ∑ r : Fin R, ∑ t : Fin T, (plaquette U r t).mat.trace.re) ∂linkHaar R T
@@ -712,7 +713,8 @@ theorem continuous_wilsonAction {R T : ℕ} (β : ℝ) :
     continuous_const.sub (Complex.continuous_re.comp
       (SU3.continuous_trace.comp (continuous_plaquette r t))))
 
-/-- Open-lattice Haar partition function factorization: `Z^{Haar}_{R×T}(β) = z₁^{Haar}(β)^(R*T)`. -/
+/-- Open-lattice Haar partition function factorization:
+`Z^{open,Haar}_{R×T}(β) = z₁^{Haar}(β)^(R * T)`. -/
 theorem su3HaarRectZ_eq_pow (R T : ℕ) (β : ℝ) :
     su3HaarRectZ R T β = su3HaarPlaqZ β ^ (R * T) := by
   let Φ : LinkConfig R T → ℝ := fun U =>

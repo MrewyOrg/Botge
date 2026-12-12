@@ -763,7 +763,7 @@ theorem su3Char_z3_orbit_sum_zero {p q : ℕ} (htri : irrepTriality p q ≠ 0) (
 
 /-! ### Exact `T²` Fundamental 2-Point Correlator, Creutz Ratio, and Thermodynamic Limit -/
 
-/-- Exact `T²` normalized fundamental Polyakov 2-point correlator `(1/3)⟨Tr P₀ Tr P_R^*⟩_{L×T}`. -/
+/-- Exact `T²` normalized fundamental Polyakov 2-point correlator `⟨Tr P₀ Tr P_R^*⟩_{L×T}`. -/
 noncomputable def su3TorusFundCorr (L R T : ℕ) (β : ℝ) : ℝ :=
   (∑' r : ℕ × ℕ, su3CharRatio r.1 r.2 β ^ (L * R) *
     (su3CharRatio (r.1 + 1) r.2 β ^ (L * (T - R)) +

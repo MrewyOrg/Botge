@@ -46,7 +46,6 @@ def texLabels : List (String × List Name) := [
   ("def:su3-embedding", [`BotgeAnalysisLean.Paper.def_su3_embedding]),
   ("thm:su3-gauge-invariance", [`BotgeAnalysisLean.Paper.thm_su3_gauge_invariance,
     `BotgeAnalysisLean.Paper.thm_su3_gauge_action_zero_iff,
-    `BotgeAnalysisLean.Paper.thm_su3_wilsonAction_eq_zero_iff,
     `BotgeAnalysisLean.Paper.thm_su3_periodic_lattices]),
   ("thm:su3-deltoid", [`BotgeAnalysisLean.Paper.thm_su3_deltoid,
     `BotgeAnalysisLean.Paper.thm_su3_spectral_deltoid_chars]),

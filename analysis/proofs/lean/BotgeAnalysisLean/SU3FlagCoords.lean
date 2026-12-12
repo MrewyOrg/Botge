@@ -872,7 +872,7 @@ private theorem weylRootMat_det (θ₁ θ₂ : ℝ) :
     rw [← neg_sub, Complex.normSq_neg]
   rw [hsym]; ring
 
-/-- Rotation block `D3ConjMat g` multiplying off-diagonal `(0,2)` and `(1,2)` by `e^{-i g}`. -/
+/-- Rotation block `d3ConjMat g` multiplying off-diagonal `(0,2)` and `(1,2)` by `e^{-i g}`. -/
 private noncomputable def d3ConjMat (g : ℝ) : Matrix (Fin 8) (Fin 8) ℝ :=
   let u := Complex.exp (-Complex.I * (g : ℂ))
   Matrix.of fun i j =>

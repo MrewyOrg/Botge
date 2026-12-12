@@ -6,6 +6,7 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysisLean.SU3TensorIrrep
+public import BotgeAnalysisLean.SU3WeylFormula
 public import Mathlib.LinearAlgebra.Matrix.Basis
 
 /-!
@@ -496,8 +497,6 @@ theorem su3Irrep_irreducible (p q : ℕ) (W : Submodule ℂ (irrepSpace p q))
     have hw1 : W.starProjection v ∈ W := by
       rw [Submodule.starProjection_apply]; exact (W.orthogonalProjectionOnto v).2
     have hw2 : v - W.starProjection v ∈ Wᗮ := Submodule.sub_starProjection_mem_orthogonal v
-    have hP1 : W.starProjection (W.starProjection v) = W.starProjection v :=
-      Submodule.starProjection_eq_self_iff.mpr hw1
     have hW_zero : ∀ z ∈ Wᗮ, W.starProjection z = 0 := fun z hz => by
       have hself : Wᗮ.starProjection z = z := Submodule.starProjection_eq_self_iff.mpr hz
       rw [Submodule.starProjection_orthogonal] at hself

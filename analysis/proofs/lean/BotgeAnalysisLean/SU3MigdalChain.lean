@@ -807,9 +807,6 @@ theorem su3SliceTransferKernel_spectral_expansion {L : ℕ} (hL : 0 < L) (β : �
     funext j
     rw [hjw j]
     rfl
-  have hinner_cont : Continuous (fun p' : SU3 × (Fin L' → SU3) =>
-      su3MatChar r.1 r.2 (slicePolyakov u) * star (su3MatChar r.1 r.2 (slicePolyakov v))) :=
-    continuous_const
   have hg_cont : Continuous g := by
     have hwrap0 : Continuous (fun p' : SU3 × (Fin L' → SU3) =>
         if h0 : 0 < L' then p'.2 ⟨0, h0⟩ else p'.1) := by

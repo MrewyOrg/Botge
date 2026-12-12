@@ -749,8 +749,6 @@ theorem su3Haar_integral_eq_weyl (f : SU3 → ℂ) (hf : Continuous f)
       (ae_restrict_of_forall_mem isOpen_su3ChartOpen.measurableSet fun x hx =>
         (su3Jacobian_pos hx).le)
       continuous_su3Jacobian.aestronglyMeasurable]
-  have hZ_pos : 0 < (su3PushRaw Set.univ).toReal :=
-    ENNReal.toReal_pos su3PushRaw_univ_pos.ne' su3PushRaw_univ_lt_top.ne
   have hhaar_ratio : ∫ U : SU3, f U ∂su3Haar =
       ((su3PushRaw Set.univ).toReal : ℂ)⁻¹ *
         ∫ x in su3ChartOpen, (su3Jacobian x : ℂ) * f (su3ConjChart x) := by
@@ -961,7 +959,7 @@ theorem su3Haar_boltzmann_matChar_eq_charCoeff (p q : ℕ) (β : ℝ) :
 noncomputable def su3HaarCharCoeff (p q : ℕ) (β : ℝ) : ℝ :=
   ∫ P : SU3, (su3MatChar p q P).re * su3HaarPlaqWeight β P ∂su3Haar
 
-/-- Open-lattice rectangular Haar partition function alias matching Milestone M4 notation. -/
+/-- Open-lattice rectangular Haar partition function alias for `su3HaarRectZ R T β`. -/
 noncomputable abbrev su3HaarRectPartition (R T : ℕ) (β : ℝ) : ℝ :=
   su3HaarRectZ R T β
 

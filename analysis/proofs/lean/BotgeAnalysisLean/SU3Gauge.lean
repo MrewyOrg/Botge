@@ -14,10 +14,11 @@ public import Mathlib.LinearAlgebra.UnitaryGroup
 # 2D SU(3) Lattice Gauge Theory, Plaquette Embedding, and Steiner Deltoid
 
 Formalizes the admissible 2D `SU(3)` lattice domain and trace-grid projection (`def:su3-embedding`),
-the special unitary group `SU(3)`, finite open/cylinder/torus 2D lattice gauge configurations,
-plaquette covariance, exact gauge and `ℤ₃` center invariance, explicit axial-gauge fixing, and
-nonnegativity of the Wilson action (`thm:su3-gauge-invariance`), and the Steiner 3-cusped
-hypocycloid (deltoid) characterization of the normalized trace `1/3 Tr(U)` (`thm:su3-deltoid`).
+the special unitary group `SU(3)`, finite open rectangular 2D lattice gauge configurations (periodic
+cylinder, torus, sphere, and time-reflected configurations live in `SU3Lattice`), plaquette
+covariance, exact gauge and `ℤ₃` center invariance, explicit axial-gauge fixing, and nonnegativity
+of the Wilson action (`thm:su3-gauge-invariance`), and the Steiner 3-cusped hypocycloid (deltoid)
+characterization of the normalized trace `1/3 Tr(U)` (`thm:su3-deltoid`).
 -/
 
 namespace BotgeAnalysisLean
@@ -179,18 +180,18 @@ theorem su3ProjectGrid_clamp_hi {M : ℕ} (hM : 2 ≤ M) {w : ℝ} (hw : 1 ≤ w
   omega
 
 /-- Bundled `def:su3-embedding` theorem. -/
-theorem def_su3_embedding (M R T bN bD : ℕ) (hM : 2 ≤ M) (i : Fin M)
+theorem def_su3_embedding (M R T bN bD : ℕ) (i : Fin M)
     (hAdm : SU3AdmissibleParams M R T bN bD) :
     R * T ≤ su3MaxPlaquettes ∧
       (-(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1) ∧
       (∀ a b : Fin M, a.1 < b.1 → su3TraceGrid M a < su3TraceGrid M b) ∧
-      su3ProjectGrid M hM (su3TraceGrid M i) = i ∧
-      (∀ w : ℝ, w ≤ -(1 / 2 : ℝ) → (su3ProjectGrid M hM w).1 = 0) ∧
-      (∀ w : ℝ, 1 ≤ w → (su3ProjectGrid M hM w).1 = M - 1) :=
-  ⟨su3_plaquettes_bounded hAdm, su3TraceGrid_mem_Icc hM i,
-    fun _ _ h => su3TraceGrid_strictMono hM h,
-    su3ProjectGrid_gridCoord hM i, fun _ h => su3ProjectGrid_clamp_lo hM h,
-    fun _ h => su3ProjectGrid_clamp_hi hM h⟩
+      su3ProjectGrid M hAdm.1 (su3TraceGrid M i) = i ∧
+      (∀ w : ℝ, w ≤ -(1 / 2 : ℝ) → (su3ProjectGrid M hAdm.1 w).1 = 0) ∧
+      (∀ w : ℝ, 1 ≤ w → (su3ProjectGrid M hAdm.1 w).1 = M - 1) :=
+  ⟨su3_plaquettes_bounded hAdm, su3TraceGrid_mem_Icc hAdm.1 i,
+    fun _ _ h => su3TraceGrid_strictMono hAdm.1 h,
+    su3ProjectGrid_gridCoord hAdm.1 i, fun _ h => su3ProjectGrid_clamp_lo hAdm.1 h,
+    fun _ h => su3ProjectGrid_clamp_hi hAdm.1 h⟩
 
 /-! ### Algebraic `SU(3)` and 2D Lattice Gauge Configurations -/
 
@@ -497,15 +498,6 @@ theorem rectWilsonLoop_trace_gauge_invariant {R T : ℕ} (g : GaugeTransform R T
     (U : LinkConfig R T) :
     (rectWilsonLoop (gaugeAct g U)).mat.trace = (rectWilsonLoop U).mat.trace := by
   rw [rectWilsonLoop_gaugeAct, trace_conj_eq]
-
-/-- Periodic spatial gauge transform (cylinder/torus boundary `g (Fin.last R) t = g 0 t`). -/
-def PeriodicSpatialGauge {R T : ℕ} (g : GaugeTransform R T) : Prop :=
-  ∀ t : Fin (T + 1), g (Fin.last R) t = g 0 t
-
-theorem polyakov_gauge_covariant {R T : ℕ} (g : GaugeTransform R T) (hg : PeriodicSpatialGauge g)
-    (U : LinkConfig R T) (t : Fin (T + 1)) :
-    horizLine (gaugeAct g U) t = g 0 t * horizLine U t * (g 0 t)⁻¹ := by
-  rw [horizLine_gaugeAct, hg t]
 
 /-- Scale every horizontal link on spatial slice `r = 0` by a `ℤ₃` center element `ω I₃`. -/
 noncomputable def centerSliceAct {R T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (U : LinkConfig R T) :
@@ -939,21 +931,21 @@ theorem rectWilsonLoop_axial_unit_base {R T : ℕ} {U : LinkConfig R T}
 
 /-- Bundled `thm:su3-gauge-invariance` theorem. -/
 theorem thm_su3_gauge_invariance {R T : ℕ} (hR : 0 < R) {β : ℝ} (hβ : 0 ≤ β)
-    (g : GaugeTransform R T) (U : LinkConfig R T) (r : Fin R) (t : Fin T) {ω : ℂ}
-    (hω : ω ^ 3 = 1) :
-    plaquette (gaugeAct g U) r t =
-        g r.castSucc t.castSucc * plaquette U r t * (g r.castSucc t.castSucc)⁻¹ ∧
+    (g : GaugeTransform R T) (U : LinkConfig R T) {ω : ℂ} (hω : ω ^ 3 = 1) :
+    (∀ (r : Fin R) (t : Fin T),
+        plaquette (gaugeAct g U) r t =
+          g r.castSucc t.castSucc * plaquette U r t * (g r.castSucc t.castSucc)⁻¹) ∧
       wilsonAction β (gaugeAct g U) = wilsonAction β U ∧
       (rectWilsonLoop (gaugeAct g U)).mat.trace = (rectWilsonLoop U).mat.trace ∧
-      su3CenterElem hω * U.horiz r t.castSucc = U.horiz r t.castSucc * su3CenterElem hω ∧
+      (∀ V : SU3, su3CenterElem hω * V = V * su3CenterElem hω) ∧
       wilsonAction β (centerSliceAct hω U) = wilsonAction β U ∧
-      horizLine (centerSliceAct hω U) t.castSucc =
-        su3CenterElem hω * horizLine U t.castSucc ∧
+      (∀ t : Fin (T + 1),
+        horizLine (centerSliceAct hω U) t = su3CenterElem hω * horizLine U t) ∧
       (∀ r' t', (gaugeAct (axialGauge U) U).vert r' t' = 1) ∧
       0 ≤ wilsonAction β U :=
-  ⟨plaquette_gaugeAct g U r t, wilsonAction_gauge_invariant β g U,
-    rectWilsonLoop_trace_gauge_invariant g U, su3CenterElem_comm hω (U.horiz r t.castSucc),
-    centerSliceAct_wilsonAction hω β U, centerSliceAct_polyakov hR hω U t.castSucc,
+  ⟨fun r t => plaquette_gaugeAct g U r t, wilsonAction_gauge_invariant β g U,
+    rectWilsonLoop_trace_gauge_invariant g U, fun V => su3CenterElem_comm hω V,
+    centerSliceAct_wilsonAction hω β U, fun t => centerSliceAct_polyakov hR hω U t,
     gaugeAct_axialGauge_vert U, wilsonAction_nonneg hβ U⟩
 
 /-! ### Steiner 3-Cusped Deltoid Geometry (`thm:su3-deltoid`) -/

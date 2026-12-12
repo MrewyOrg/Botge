@@ -272,6 +272,10 @@ def _iv_bars_creutz_coeff(
 
 def _iv_bars_creutz_tail(iv: Dynamic, m_trunc: int, x: Dynamic) -> Dynamic:
     """Symmetric `mpmath.iv` bound `[-96/7 * env^3, +96/7 * env^3]` for truncation `m_trunc`."""
+    require(
+        x.b <= m_trunc + 1,
+        f'Bars-Creutz truncation m_trunc={m_trunc} too small for x={x}',
+    )
     denom = iv.mpf(1)
     for k in range(1, m_trunc + 1):
         denom = denom * k

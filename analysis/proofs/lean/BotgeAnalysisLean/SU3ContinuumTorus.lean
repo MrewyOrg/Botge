@@ -1031,7 +1031,7 @@ theorem tendsto_su3StringTension_strong_div (p q : ℕ) :
 
 /-! ### Part F: Finite-Torus Creutz Ratio Convergence -/
 
-/-- Finite-torus planar Creutz ratio extracted from `su3TorusFundCorr L R T' β`. -/
+/-- Polyakov effective-mass (Creutz) ratio extracted from `su3TorusFundCorr L R T' β`. -/
 noncomputable def su3TorusCreutzRatio (L R T' : ℕ) (β : ℝ) : ℝ :=
   -Real.log (su3TorusFundCorr L (R + 1) T' β / su3TorusFundCorr L R T' β)
 

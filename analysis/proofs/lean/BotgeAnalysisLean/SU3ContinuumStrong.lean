@@ -11,7 +11,7 @@ public import BotgeAnalysisLean.SU3BesselPositivity
 # Strong-Coupling Limit and Strict Monotonicity for 2D `SU(3)` Lattice Gauge Theory
 
 Proves explicit rational strong-coupling bounds for `su3PlaqZ β`, `su3CharCoeff 1 0 β`, and
-`su3CharRatio 1 0 β` on `0 < β ≤ 1 / 2`, deduces `u_{1,0}(β) / β → 1 / 18` as `β → 0⁺`,
+`su3CharRatio 1 0 β` on `0 ≤ β ≤ 1 / 2`, deduces `u_{1,0}(β) / β → 1 / 18` as `β → 0⁺`,
 differentiates `u_{1,0}(β)` via exact variance representation, and proves
 `StrictMono (su3CharRatio 1 0)` and `StrictAntiOn (su3StringTension 1 0) (Set.Ioi 0)`.
 -/
