@@ -6,10 +6,10 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysisLean.SU3AlcoveFlag
-public import Mathlib.MeasureTheory.Group.Measure
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
-public import Mathlib.MeasureTheory.Integral.Prod
-public import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
+
+import Mathlib.MeasureTheory.Integral.Prod
+import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 
 /-!
 # `S₃` Weyl Alcove Tiling of `[-π, π]²`

@@ -5,11 +5,13 @@ Authors: Mrewy
 -/
 module
 
-public import BotgeAnalysisLean.SU3AlcoveTiling
 public import BotgeAnalysisLean.SU3BesselPositivity
 public import BotgeAnalysisLean.SU3FlagCoords
-public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.FDeriv
-public import Mathlib.MeasureTheory.Function.Jacobian
+public import BotgeAnalysisLean.SU3Haar
+
+import BotgeAnalysisLean.SU3AlcoveTiling
+import Mathlib.Analysis.Calculus.InverseFunctionTheorem.FDeriv
+import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
 # Weyl Integration Formula on `SU(3)` and Haar–Weyl Unification
@@ -113,28 +115,6 @@ def su3GoodSet (G : SU3) : Set (Fin 8 → ℝ) :=
 def su3BadSet (G : SU3) : Set (Fin 8 → ℝ) :=
   {x ∈ su3ChartOpen | G * su3ConjChart x ∉ su3ConjChart '' su3ChartOpen}
 
-private theorem continuous_mat_mul {F G : (Fin 8 → ℝ) → Matrix (Fin 3) (Fin 3) ℂ}
-    (hF : Continuous F) (hG : Continuous G) : Continuous (fun x => F x * G x) := by
-  refine continuous_pi fun i => continuous_pi fun j => ?_
-  simp only [Matrix.mul_apply]
-  refine continuous_finsetSum Finset.univ fun k _ => ?_
-  exact (((continuous_apply k).comp ((continuous_apply i).comp hF)).mul
-    ((continuous_apply j).comp ((continuous_apply k).comp hG)))
-
-private theorem continuous_mat_conjTranspose {F : (Fin 8 → ℝ) → Matrix (Fin 3) (Fin 3) ℂ}
-    (hF : Continuous F) : Continuous (fun x => (F x)ᴴ) :=
-  continuous_pi fun i => continuous_pi fun j =>
-    Complex.continuous_conj.comp ((continuous_apply i).comp ((continuous_apply j).comp hF))
-
-private theorem continuous_su3Diag_pair : Continuous (fun p : ℝ × ℝ => su3Diag p.1 p.2) := by
-  refine continuous_induced_rng.mpr (continuous_pi fun i => continuous_pi fun j => ?_)
-  by_cases hij : i = j
-  · subst hij
-    fin_cases i <;>
-      (dsimp [su3Diag, SU3.mat]; fun_prop)
-  · simp only [su3Diag, SU3.mat, Function.comp_apply, Matrix.diagonal_apply_ne _ hij]
-    exact continuous_const
-
 private theorem continuous_su3ConjMC (v : Fin 8 → ℝ) :
     Continuous (fun x : Fin 8 → ℝ => su3ConjMC x v) := by
   have hQ : Continuous (fun x : Fin 8 → ℝ =>
@@ -142,8 +122,8 @@ private theorem continuous_su3ConjMC (v : Fin 8 → ℝ) :
     continuous_iff_continuousAt.mpr fun x =>
       (hasStrictFDerivAt_su3FlagMat x).continuousAt
   have hD : Continuous (fun x : Fin 8 → ℝ => (su3Diag (x 0) (x 1)).mat) :=
-    (continuous_induced_dom : Continuous SU3.mat).comp
-      (continuous_su3Diag_pair.comp
+    SU3.continuous_mat.comp
+      (continuous_su3Diag.comp
         ((continuous_apply (A := fun _ : Fin 8 => ℝ) 0).prodMk (continuous_apply 1)))
   have hS01 : Continuous (fun x : Fin 8 → ℝ => flagS01 (x 2)) := by
     refine continuous_pi fun i => continuous_pi fun j => ?_
@@ -182,23 +162,21 @@ private theorem continuous_su3ConjMC (v : Fin 8 → ℝ) :
       fun_prop
   have hM : Continuous (fun x : Fin 8 → ℝ => omegaM x v) := by
     unfold omegaM
-    have h1 := continuous_mat_mul (continuous_mat_mul (continuous_mat_mul (continuous_mat_mul
-      (continuous_mat_conjTranspose hS01) (continuous_mat_conjTranspose hS12))
-      (continuous_const (y := lamD1 v))) hS12) hS01
-    have h2 := continuous_mat_mul (continuous_mat_mul (continuous_mat_conjTranspose hS01)
-      (continuous_const (y := lamS12 v))) hS01
+    have h1 := (((hS01.matrix_conjTranspose.matrix_mul hS12.matrix_conjTranspose).matrix_mul
+      (continuous_const (y := lamD1 v))).matrix_mul hS12).matrix_mul hS01
+    have h2 := (hS01.matrix_conjTranspose.matrix_mul
+      (continuous_const (y := lamS12 v))).matrix_mul hS01
     exact (h1.add h2).add (continuous_const (y := lamS01 v))
   have homQ : Continuous (fun x : Fin 8 → ℝ => omegaQ x v) := by
     unfold omegaQ
-    have h1 := (continuous_mat_mul (continuous_mat_mul (continuous_mat_conjTranspose hT12) hM)
-      hT12).add hlamT12
-    exact (continuous_mat_mul (continuous_mat_mul (continuous_mat_conjTranspose hD3) h1) hD3).add
+    have h1 := ((hT12.matrix_conjTranspose.matrix_mul hM).matrix_mul hT12).add hlamT12
+    exact ((hD3.matrix_conjTranspose.matrix_mul h1).matrix_mul hD3).add
       (continuous_const (y := lamD3 v))
   unfold su3ConjMC
   dsimp only
   have hinner := ((continuous_const (y := lamDiag v)).add
-    (continuous_mat_mul (continuous_mat_mul (continuous_mat_conjTranspose hD) homQ) hD)).sub homQ
-  exact continuous_mat_mul (continuous_mat_mul hQ hinner) (continuous_mat_conjTranspose hQ)
+    ((hD.matrix_conjTranspose.matrix_mul homQ).matrix_mul hD)).sub homQ
+  exact (hQ.matrix_mul hinner).matrix_mul hQ.matrix_conjTranspose
 
 private theorem continuous_det_localChart_comp_deriv (U₀ : SU3) :
     Continuous (fun x : Fin 8 → ℝ =>
@@ -217,7 +195,7 @@ private theorem continuous_det_localChart_comp_deriv (U₀ : SU3) :
   have hPhi : Continuous (fun x : Fin 8 → ℝ => (su3ConjChart x).mat) :=
     continuous_iff_continuousAt.mpr fun x => (hasStrictFDerivAt_su3ConjChartMat x).continuousAt
   exact (continuous_apply i).comp
-    ((su3LocalChartLin U₀).continuous.comp (continuous_mat_mul hPhi (continuous_su3ConjMC _)))
+    ((su3LocalChartLin U₀).continuous.comp (hPhi.matrix_mul (continuous_su3ConjMC _)))
 
 /-- For every `G ∈ SU(3)`, the omitted locus `su3BadSet G` inside `su3ChartOpen` where `G * Φ(x)`
 lands outside `Φ(su3ChartOpen)` has Lebesgue measure zero. -/
@@ -866,7 +844,7 @@ theorem su3Haar_integral_eq_weyl (f : SU3 → ℂ) (hf : Continuous f)
   have htile := integral_square_eq_six_mul_alcove
     (fun p : ℝ × ℝ => (su3VandermondeSq p.1 p.2 : ℂ) * f (su3Diag p.1 p.2))
     ((Complex.continuous_ofReal.comp continuous_su3VandermondeSq).mul
-      (hf.comp continuous_su3Diag_pair))
+      (hf.comp continuous_su3Diag))
     (fun a b => by rw [hv1, hf1]) (fun a b => by rw [hv2, hf2])
     (fun a b => by rw [hv3, hf3]) (fun a b => by rw [hv4, hf4])
   unfold su3WeylIntegral
@@ -912,7 +890,7 @@ theorem su3Haar_integral_real_eq_weyl (f : SU3 → ℝ) (hf : Continuous f)
   have hK_cont : Continuous (fun p : ℝ × ℝ =>
       (su3VandermondeSq p.1 p.2 : ℂ) * (f (su3Diag p.1 p.2) : ℂ)) :=
     (Complex.continuous_ofReal.comp continuous_su3VandermondeSq).mul
-      (Complex.continuous_ofReal.comp (hf.comp continuous_su3Diag_pair))
+      (Complex.continuous_ofReal.comp (hf.comp continuous_su3Diag))
   have houter_int : IntervalIntegrable
       (fun θ₁ : ℝ => ∫ θ₂ in (-Real.pi)..Real.pi,
         (su3VandermondeSq θ₁ θ₂ : ℂ) * (f (su3Diag θ₁ θ₂) : ℂ))
@@ -936,12 +914,9 @@ private theorem su3HaarPlaqWeight_su3Diag (β θ₁ θ₂ : ℝ) :
     su3HaarPlaqWeight β (su3Diag θ₁ θ₂) = Real.exp ((β / 3) * su3CosTrace θ₁ θ₂) := by
   unfold su3HaarPlaqWeight su3CosTrace
   congr 2
-  rw [show (su3Diag θ₁ θ₂).mat.trace = su3MatChar 1 0 (su3Diag θ₁ θ₂) from rfl,
-    su3MatChar_su3Diag 1 0 θ₁ θ₂]
-  have htr : su3Char 1 0 θ₁ θ₂ =
+  have htr : (su3Diag θ₁ θ₂).mat.trace =
       Complex.exp (Complex.I * (θ₁ : ℂ)) + Complex.exp (Complex.I * (θ₂ : ℂ)) +
         Complex.exp (-Complex.I * ((θ₁ + θ₂ : ℝ) : ℂ)) := by
-    rw [← su3MatChar_su3Diag 1 0 θ₁ θ₂, su3MatChar_one_zero]
     simp [su3Diag, SU3.mat, Matrix.trace, Fin.sum_univ_three]
   rw [htr, Complex.add_re, Complex.add_re]
   have h1 : (Complex.exp (Complex.I * (θ₁ : ℂ))).re = Real.cos θ₁ := by
@@ -953,6 +928,34 @@ private theorem su3HaarPlaqWeight_su3Diag (β θ₁ θ₂ : ℝ) :
       push_cast; ring
     rw [he, Complex.exp_ofReal_mul_I_re, Real.cos_neg]
   rw [h1, h2, h3]
+
+/-- Matrix Haar `L²(SU(3), su3Haar)` orthonormality of irreducible characters `su3MatChar`. -/
+theorem su3Haar_matChar_orthonormal (p q p' q' : ℕ) :
+    ∫ U : SU3, star (su3MatChar p q U) * su3MatChar p' q' U ∂su3Haar =
+      if p = p' ∧ q = q' then 1 else 0 := by
+  rw [su3Haar_integral_eq_weyl
+    (fun U => star (su3MatChar p q U) * su3MatChar p' q' U)
+    ((continuous_star.comp (continuous_su3MatChar p q)).mul (continuous_su3MatChar p' q'))
+    (fun Q U => by rw [su3MatChar_conj, su3MatChar_conj])]
+  simpa only [su3MatChar_su3Diag] using su3Weyl_orthonormal p q p' q'
+
+/-- Complex matrix Haar Fourier–Boltzmann projection: the imaginary part vanishes and the exact
+complex Haar integral equals `(su3CharCoeff p q β : ℂ)`. -/
+theorem su3Haar_boltzmann_matChar_eq_charCoeff (p q : ℕ) (β : ℝ) :
+    ∫ P : SU3, (su3HaarPlaqWeight β P : ℂ) * star (su3MatChar p q P) ∂su3Haar =
+      (su3CharCoeff p q β : ℂ) := by
+  rw [su3Haar_integral_eq_weyl
+    (fun P => (su3HaarPlaqWeight β P : ℂ) * star (su3MatChar p q P))
+    ((Complex.continuous_ofReal.comp (continuous_su3HaarPlaqWeight β)).mul
+      (continuous_star.comp (continuous_su3MatChar p q)))
+    (fun Q U => by rw [su3HaarPlaqWeight_conj, su3MatChar_conj])]
+  have hfn : (fun θ₁ θ₂ : ℝ =>
+      (su3HaarPlaqWeight β (su3Diag θ₁ θ₂) : ℂ) * star (su3MatChar p q (su3Diag θ₁ θ₂))) =
+      fun θ₁ θ₂ => Complex.exp ((β / 3 * su3CosTrace θ₁ θ₂ : ℝ) : ℂ) *
+        star (su3Char p q θ₁ θ₂) := by
+    funext θ₁ θ₂
+    rw [su3HaarPlaqWeight_su3Diag, su3MatChar_su3Diag, Complex.ofReal_exp]
+  rw [hfn, su3Weyl_boltzmann_eq_barsCreutz]
 
 /-- Matrix Haar character coefficient `c_{p,q}^{Haar}(β)`. -/
 noncomputable def su3HaarCharCoeff (p q : ℕ) (β : ℝ) : ℝ :=

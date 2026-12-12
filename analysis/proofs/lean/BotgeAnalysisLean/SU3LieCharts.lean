@@ -5,13 +5,9 @@ Authors: Mrewy
 -/
 module
 
-public import BotgeAnalysisLean.SU3Haar
-public import Mathlib.Analysis.Calculus.FDeriv.Comp
-public import Mathlib.Analysis.Calculus.FDeriv.Linear
-public import Mathlib.Analysis.Calculus.FDeriv.Mul
-public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+public import BotgeAnalysisLean.SU3Spectral
+public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.LinearAlgebra.Determinant
-public import Mathlib.LinearAlgebra.Matrix.Block
 
 /-!
 # Lie Algebra Identification `su(3) ≃ ℝ⁸` and Local Skew-Projection Charts on `SU(3)`

@@ -5,8 +5,9 @@ Authors: Mrewy
 -/
 module
 
-public import BotgeAnalysisLean.SU3LieCharts
-public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
+public import BotgeAnalysisLean.SU3Spectral
+
+import BotgeAnalysisLean.SU3Haar
 
 /-!
 # Open Weyl Alcove, Flag Manifold Parametrization, and Conjugation Chart on `SU(3)`

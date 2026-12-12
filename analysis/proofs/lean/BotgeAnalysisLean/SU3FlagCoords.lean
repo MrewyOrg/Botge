@@ -6,11 +6,10 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysisLean.SU3AlcoveFlag
-public import BotgeAnalysisLean.SU3WeylBessel
-public import Mathlib.Analysis.Complex.RealDeriv
+public import BotgeAnalysisLean.SU3LieCharts
 public import Mathlib.Analysis.Matrix.Normed
-public import Mathlib.Analysis.SpecialFunctions.Complex.Analytic
-public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+
+import BotgeAnalysisLean.SU3WeylBessel
 
 /-!
 # Strict Fréchet Derivative and Decoupled Root-Space Jacobian of `su3ConjChart`
@@ -968,7 +967,6 @@ private theorem flagBlockA4_det (a₁ a₂ : ℝ) :
     simp only [Matrix.submatrix_apply, Fin.succ_zero_eq_one, Fin.succ_one_eq_two,
       Fin.succAbove_zero]
     have hsc := Real.sin_sq_add_cos_sq a₂
-    have he : ∀ (r c : Fin 4), r = 3 ∨ c = 3 → True := fun _ _ _ => trivial
     change (0 : ℝ) * 0 * (-Real.sin a₁ * Real.cos a₂ * Real.sin a₂) -
         0 * 0 * (Real.sin a₁ * Real.cos a₂ * Real.sin a₂) -
       (-Real.sin a₁ * Real.cos a₁ * Real.cos a₂ ^ 2) * Real.sin a₁ *
