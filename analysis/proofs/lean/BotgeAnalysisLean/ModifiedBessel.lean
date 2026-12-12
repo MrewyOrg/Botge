@@ -6,8 +6,10 @@ Authors: Mrewy
 module
 
 public import Mathlib.Analysis.Calculus.SmoothSeries
+public import Mathlib.Analysis.Normed.Ring.InfiniteSum
 public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Complex
+public import Mathlib.Data.Nat.Choose.Vandermonde
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 
 /-!
@@ -856,6 +858,327 @@ theorem besselI_eq_fourier_cos (n : ℤ) (x : ℝ) :
   rw [Complex.re_ofReal_mul, ← Complex.reCLM_apply,
     ← ContinuousLinearMap.intervalIntegral_comp_comm Complex.reCLM hint]
   simp_rw [Complex.reCLM_apply, hre]
+
+theorem deriv_besselI (n : ℤ) (x : ℝ) :
+    deriv (besselI n) x = (besselI (n - 1) x + besselI (n + 1) x) / 2 :=
+  (hasDerivAt_besselI n x).deriv
+
+theorem hasDerivAt_deriv_besselI (n : ℤ) (x : ℝ) :
+    HasDerivAt (deriv (besselI n))
+      ((besselI (n - 2) x + 2 * besselI n x + besselI (n + 2) x) / 4) x := by
+  have hfun : deriv (besselI n) = fun y : ℝ => (besselI (n - 1) y + besselI (n + 1) y) / 2 := by
+    ext y
+    exact deriv_besselI n y
+  rw [hfun]
+  have hd1 := hasDerivAt_besselI (n - 1) x
+  have hd2 := hasDerivAt_besselI (n + 1) x
+  have hsum := (hd1.add hd2).div_const (2 : ℝ)
+  refine hsum.congr_deriv ?_
+  rw [show (n - 1 : ℤ) - 1 = n - 2 by omega, show (n - 1 : ℤ) + 1 = n by omega,
+    show (n + 1 : ℤ) - 1 = n by omega, show (n + 1 : ℤ) + 1 = n + 2 by omega]
+  ring
+
+/-- Modified Bessel differential equation `x² I_n''(x) + x I_n'(x) - (x² + n²) I_n(x) = 0`. -/
+theorem besselI_ode (n : ℤ) (x : ℝ) :
+    x ^ 2 * deriv (deriv (besselI n)) x + x * deriv (besselI n) x -
+      (x ^ 2 + (n : ℝ) ^ 2) * besselI n x = 0 := by
+  have hd1 : deriv (besselI n) x = (besselI (n - 1) x + besselI (n + 1) x) / 2 :=
+    deriv_besselI n x
+  have hd2 : deriv (deriv (besselI n)) x =
+      (besselI (n - 2) x + 2 * besselI n x + besselI (n + 2) x) / 4 :=
+    (hasDerivAt_deriv_besselI n x).deriv
+  have hr0 := besselI_recurrence n x
+  have hrm := besselI_recurrence (n - 1) x
+  have hrp := besselI_recurrence (n + 1) x
+  rw [show (n - 1 : ℤ) - 1 = n - 2 by omega, show (n - 1 : ℤ) + 1 = n by omega] at hrm
+  rw [show (n + 1 : ℤ) - 1 = n by omega, show (n + 1 : ℤ) + 1 = n + 2 by omega] at hrp
+  push_cast at hrm hrp
+  rw [hd1, hd2]
+  linear_combination
+    (x / 4) * hrp - (x / 4) * hrm - ((n : ℝ) / 2) * hr0
+
+private theorem besselI_one_lt_zero (x : ℝ) : besselI 1 x < besselI 0 x := by
+  have h0 := besselI_eq_fourier_cos 0 x
+  have h1 := besselI_eq_fourier_cos 1 x
+  have hcont0 :
+      Continuous fun θ : ℝ => Real.exp (x * Real.cos θ) * Real.cos ((0 : ℤ) * θ) := by
+    fun_prop
+  have hcont1 :
+      Continuous fun θ : ℝ => Real.exp (x * Real.cos θ) * Real.cos ((1 : ℤ) * θ) := by
+    fun_prop
+  have hdiff : besselI 0 x - besselI 1 x =
+      (2 * Real.pi)⁻¹ *
+        ∫ θ in (-Real.pi)..Real.pi, Real.exp (x * Real.cos θ) * (1 - Real.cos θ) := by
+    rw [← h0, ← h1, ← mul_sub,
+      ← intervalIntegral.integral_sub (hcont0.intervalIntegrable _ _)
+        (hcont1.intervalIntegrable _ _)]
+    congr 1
+    refine intervalIntegral.integral_congr fun θ _ => ?_
+    simp only [Int.cast_zero, zero_mul, Real.cos_zero, mul_one, Int.cast_one, one_mul]
+    ring
+  have hint_pos :
+      0 < ∫ θ in (-Real.pi)..Real.pi, Real.exp (x * Real.cos θ) * (1 - Real.cos θ) := by
+    have hcont : Continuous fun θ : ℝ => Real.exp (x * Real.cos θ) * (1 - Real.cos θ) := by
+      fun_prop
+    refine intervalIntegral.integral_pos (by linarith [Real.pi_pos]) hcont.continuousOn
+      (fun θ _ => mul_nonneg (Real.exp_pos _).le (sub_nonneg.mpr (Real.cos_le_one θ)))
+      ⟨Real.pi / 2, ⟨by linarith [Real.pi_pos], by linarith [Real.pi_pos]⟩, ?_⟩
+    rw [Real.cos_pi_div_two]
+    exact mul_pos (Real.exp_pos _) (by norm_num)
+  have hpos : 0 < besselI 0 x - besselI 1 x := by
+    rw [hdiff]
+    exact mul_pos (inv_pos.mpr (by positivity)) hint_pos
+  linarith
+
+private theorem besselTerm_antidiag_diag (m N : ℕ) (x : ℝ) :
+    ∑ j ∈ Finset.range (N + 1), besselTerm m x j * besselTerm m x (N - j) =
+      (((2 * N + 2 * m).choose (N + m) : ℕ) : ℝ) /
+        ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) * (x / 2) ^ (2 * N + 2 * m) := by
+  have hden_ne : ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) ≠ 0 := by positivity
+  have hterm : ∀ j ∈ Finset.range (N + 1),
+      besselTerm m x j * besselTerm m x (N - j) =
+        (((N.choose (N - j) * (N + 2 * m).choose (j + m) : ℕ) : ℝ) /
+          ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ)) * (x / 2) ^ (2 * N + 2 * m) := by
+    intro j hj
+    have hjN : j ≤ N := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
+    have h1 : N.choose j * j.factorial * (N - j).factorial = N.factorial :=
+      Nat.choose_mul_factorial_mul_factorial hjN
+    have hjm : j + m ≤ N + 2 * m := by omega
+    have h2 : (N + 2 * m).choose (j + m) * (j + m).factorial *
+        (N + 2 * m - (j + m)).factorial = (N + 2 * m).factorial :=
+      Nat.choose_mul_factorial_mul_factorial hjm
+    have hsub_eq : N + 2 * m - (j + m) = N - j + m := by omega
+    rw [hsub_eq] at h2
+    rw [← Nat.choose_symm hjN] at h1
+    unfold besselTerm
+    have hpow : (x / 2) ^ (2 * j + m) * (x / 2) ^ (2 * (N - j) + m) =
+        (x / 2) ^ (2 * N + 2 * m) := by
+      rw [← pow_add]
+      congr 1
+      omega
+    have h1R : (N.choose (N - j) : ℝ) * (j.factorial : ℝ) * ((N - j).factorial : ℝ) =
+        (N.factorial : ℝ) := by exact_mod_cast h1
+    have h2R : ((N + 2 * m).choose (j + m) : ℝ) * ((j + m).factorial : ℝ) *
+        ((N - j + m).factorial : ℝ) = ((N + 2 * m).factorial : ℝ) := by exact_mod_cast h2
+    have hfa : (j.factorial : ℝ) ≠ 0 := by positivity
+    have hfb : ((j + m).factorial : ℝ) ≠ 0 := by positivity
+    have hfc : ((N - j).factorial : ℝ) ≠ 0 := by positivity
+    have hfd : ((N - j + m).factorial : ℝ) ≠ 0 := by positivity
+    have hc1 : (N.choose (N - j) : ℝ) ≠ 0 := by
+      exact_mod_cast (Nat.choose_pos (by omega : N - j ≤ N)).ne'
+    have hc2 : ((N + 2 * m).choose (j + m) : ℝ) ≠ 0 := by
+      exact_mod_cast (Nat.choose_pos hjm).ne'
+    calc
+      (x / 2) ^ (2 * j + m) / ((j.factorial * (j + m).factorial : ℕ) : ℝ) *
+          ((x / 2) ^ (2 * (N - j) + m) / (((N - j).factorial * (N - j + m).factorial : ℕ) : ℝ))
+          = (x / 2) ^ (2 * N + 2 * m) /
+              ((j.factorial : ℝ) * ((N - j).factorial : ℝ) *
+                ((j + m).factorial : ℝ) * ((N - j + m).factorial : ℝ)) := by
+            push_cast
+            rw [← hpow]
+            ring
+      _ = (((N.choose (N - j) * (N + 2 * m).choose (j + m) : ℕ) : ℝ) /
+            ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ)) * (x / 2) ^ (2 * N + 2 * m) := by
+            push_cast
+            rw [← h1R, ← h2R]
+            field_simp [hfa, hfb, hfc, hfd, hc1, hc2]
+  rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, ← Finset.sum_div]
+  have hvand :
+      (∑ j ∈ Finset.range (N + 1), N.choose (N - j) * (N + 2 * m).choose (j + m)) =
+        (2 * N + 2 * m).choose (N + m) := by
+    have hadd := Nat.add_choose_eq N (N + 2 * m) (N + m)
+    rw [show N + (N + 2 * m) = 2 * N + 2 * m by omega,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+        (fun a b => N.choose a * (N + 2 * m).choose b) (N + m), Nat.succ_eq_add_one] at hadd
+    have hsub : Finset.range (N + 1) ⊆ Finset.range (N + m + 1) :=
+      Finset.range_mono (by omega)
+    have hzero : ∀ i ∈ Finset.range (N + m + 1), i ∉ Finset.range (N + 1) →
+        N.choose i * (N + 2 * m).choose (N + m - i) = 0 := by
+      intro i _ hi
+      have hlt : N < i := by simpa [Finset.mem_range] using hi
+      rw [Nat.choose_eq_zero_of_lt hlt, zero_mul]
+    rw [← Finset.sum_subset hsub hzero] at hadd
+    rw [hadd, ← Finset.sum_range_reflect (fun i => N.choose i * (N + 2 * m).choose (N + m - i))
+      (N + 1)]
+    refine Finset.sum_congr rfl fun j hj => ?_
+    have hjN : j ≤ N := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
+    have heq1 : N - j = N + 1 - 1 - j := by omega
+    have heq2 : j + m = N + m - (N + 1 - 1 - j) := by omega
+    rw [heq1, heq2]
+  have hvandR :
+      (∑ j ∈ Finset.range (N + 1),
+          ((N.choose (N - j) * (N + 2 * m).choose (j + m) : ℕ) : ℝ)) =
+        (((2 * N + 2 * m).choose (N + m) : ℕ) : ℝ) := by
+    exact_mod_cast hvand
+  rw [hvandR]
+
+private theorem besselTerm_antidiag_off (m N : ℕ) (hm : 1 ≤ m) (x : ℝ) :
+    ∑ j ∈ Finset.range (N + 1), besselTerm (m - 1) x j * besselTerm (m + 1) x (N - j) =
+      (((2 * N + 2 * m).choose (N + m - 1) : ℕ) : ℝ) /
+        ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) * (x / 2) ^ (2 * N + 2 * m) := by
+  have hden_ne : ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) ≠ 0 := by positivity
+  have hterm : ∀ j ∈ Finset.range (N + 1),
+      besselTerm (m - 1) x j * besselTerm (m + 1) x (N - j) =
+        (((N.choose (N - j) * (N + 2 * m).choose (j + m - 1) : ℕ) : ℝ) /
+          ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ)) * (x / 2) ^ (2 * N + 2 * m) := by
+    intro j hj
+    have hjN : j ≤ N := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
+    have h1 : N.choose j * j.factorial * (N - j).factorial = N.factorial :=
+      Nat.choose_mul_factorial_mul_factorial hjN
+    have hjm : j + m - 1 ≤ N + 2 * m := by omega
+    have h2 : (N + 2 * m).choose (j + m - 1) * (j + m - 1).factorial *
+        (N + 2 * m - (j + m - 1)).factorial = (N + 2 * m).factorial :=
+      Nat.choose_mul_factorial_mul_factorial hjm
+    have hsub_eq : N + 2 * m - (j + m - 1) = N - j + (m + 1) := by omega
+    rw [hsub_eq] at h2
+    rw [← Nat.choose_symm hjN] at h1
+    unfold besselTerm
+    have hpow : (x / 2) ^ (2 * j + (m - 1)) * (x / 2) ^ (2 * (N - j) + (m + 1)) =
+        (x / 2) ^ (2 * N + 2 * m) := by
+      rw [← pow_add]
+      congr 1
+      omega
+    have h1R : (N.choose (N - j) : ℝ) * (j.factorial : ℝ) * ((N - j).factorial : ℝ) =
+        (N.factorial : ℝ) := by exact_mod_cast h1
+    have h2R : ((N + 2 * m).choose (j + m - 1) : ℝ) * ((j + m - 1).factorial : ℝ) *
+        ((N - j + (m + 1)).factorial : ℝ) = ((N + 2 * m).factorial : ℝ) := by exact_mod_cast h2
+    have hfa : (j.factorial : ℝ) ≠ 0 := by positivity
+    have hfb : (((j + (m - 1)).factorial : ℕ) : ℝ) ≠ 0 := by positivity
+    have hfc : ((N - j).factorial : ℝ) ≠ 0 := by positivity
+    have hfd : (((N - j + (m + 1)).factorial : ℕ) : ℝ) ≠ 0 := by positivity
+    have hjm_eq : j + (m - 1) = j + m - 1 := by omega
+    have hc1 : (N.choose (N - j) : ℝ) ≠ 0 := by
+      exact_mod_cast (Nat.choose_pos (by omega : N - j ≤ N)).ne'
+    have hc2 : ((N + 2 * m).choose (j + m - 1) : ℝ) ≠ 0 := by
+      exact_mod_cast (Nat.choose_pos hjm).ne'
+    calc
+      (x / 2) ^ (2 * j + (m - 1)) / ((j.factorial * (j + (m - 1)).factorial : ℕ) : ℝ) *
+          ((x / 2) ^ (2 * (N - j) + (m + 1)) /
+            (((N - j).factorial * (N - j + (m + 1)).factorial : ℕ) : ℝ))
+          = (x / 2) ^ (2 * N + 2 * m) /
+              ((j.factorial : ℝ) * ((N - j).factorial : ℝ) *
+                ((j + m - 1).factorial : ℝ) * ((N - j + (m + 1)).factorial : ℝ)) := by
+            push_cast
+            rw [← hpow, hjm_eq]
+            ring
+      _ = (((N.choose (N - j) * (N + 2 * m).choose (j + m - 1) : ℕ) : ℝ) /
+            ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ)) * (x / 2) ^ (2 * N + 2 * m) := by
+            push_cast
+            rw [← h1R, ← h2R]
+            rw [hjm_eq] at hfb
+            field_simp [hfa, hfb, hfc, hfd, hc1, hc2]
+  rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, ← Finset.sum_div]
+  have hvand :
+      (∑ j ∈ Finset.range (N + 1), N.choose (N - j) * (N + 2 * m).choose (j + m - 1)) =
+        (2 * N + 2 * m).choose (N + m - 1) := by
+    have hadd := Nat.add_choose_eq N (N + 2 * m) (N + m - 1)
+    have hsucc : (N + m - 1).succ = N + m := by omega
+    rw [show N + (N + 2 * m) = 2 * N + 2 * m by omega,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+        (fun a b => N.choose a * (N + 2 * m).choose b) (N + m - 1), hsucc] at hadd
+    have hsub : Finset.range (N + 1) ⊆ Finset.range (N + m) :=
+      Finset.range_mono (by omega)
+    have hzero : ∀ i ∈ Finset.range (N + m), i ∉ Finset.range (N + 1) →
+        N.choose i * (N + 2 * m).choose (N + m - 1 - i) = 0 := by
+      intro i _ hi
+      have hlt : N < i := by simpa [Finset.mem_range] using hi
+      rw [Nat.choose_eq_zero_of_lt hlt, zero_mul]
+    rw [← Finset.sum_subset hsub hzero] at hadd
+    rw [hadd, ← Finset.sum_range_reflect
+      (fun i => N.choose i * (N + 2 * m).choose (N + m - 1 - i)) (N + 1)]
+    refine Finset.sum_congr rfl fun j hj => ?_
+    have hjN : j ≤ N := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
+    have heq1 : N - j = N + 1 - 1 - j := by omega
+    have heq2 : j + m - 1 = N + m - 1 - (N + 1 - 1 - j) := by omega
+    rw [heq1, heq2]
+  have hvandR :
+      (∑ j ∈ Finset.range (N + 1),
+          ((N.choose (N - j) * (N + 2 * m).choose (j + m - 1) : ℕ) : ℝ)) =
+        (((2 * N + 2 * m).choose (N + m - 1) : ℕ) : ℝ) := by
+    exact_mod_cast hvand
+  rw [hvandR]
+
+private theorem choose_two_mul_pred_lt {K : ℕ} (hK : 1 ≤ K) :
+    (2 * K).choose (K - 1) < (2 * K).choose K := by
+  have hrec := Nat.choose_succ_right_eq (2 * K) (K - 1)
+  have h1 : K - 1 + 1 = K := by omega
+  have h2 : 2 * K - (K - 1) = K + 1 := by omega
+  rw [h1, h2] at hrec
+  have hpos : 0 < (2 * K).choose (K - 1) := Nat.choose_pos (by omega)
+  nlinarith
+
+private theorem besselI_turan_nat {m : ℕ} (hm : 1 ≤ m) {x : ℝ} (hx : 0 < x) :
+    besselI ((m : ℤ) - 1) x * besselI ((m : ℤ) + 1) x < besselI (m : ℤ) x ^ 2 := by
+  have hm1 : ((m : ℤ) - 1) = ((m - 1 : ℕ) : ℤ) := by omega
+  have hp1 : ((m : ℤ) + 1) = ((m + 1 : ℕ) : ℤ) := by omega
+  rw [hm1, hp1, besselI_eq_nat m x, besselI_eq_nat (m - 1) x, besselI_eq_nat (m + 1) x, sq]
+  have hs_m := (summable_besselTerm m x).norm
+  have hs_m1 := (summable_besselTerm (m - 1) x).norm
+  have hs_p1 := (summable_besselTerm (m + 1) x).norm
+  rw [tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm hs_m hs_m,
+    tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm hs_m1 hs_p1]
+  have hs_lhs : Summable fun N : ℕ =>
+      ∑ ij ∈ Finset.antidiagonal N, besselTerm (m - 1) x ij.1 * besselTerm (m + 1) x ij.2 :=
+    summable_sum_mul_antidiagonal_of_summable_mul (summable_mul_of_summable_norm hs_m1 hs_p1)
+  have hs_rhs : Summable fun N : ℕ =>
+      ∑ ij ∈ Finset.antidiagonal N, besselTerm m x ij.1 * besselTerm m x ij.2 :=
+    summable_sum_mul_antidiagonal_of_summable_mul (summable_mul_of_summable_norm hs_m hs_m)
+  have hle : ∀ N : ℕ,
+      (∑ ij ∈ Finset.antidiagonal N, besselTerm (m - 1) x ij.1 * besselTerm (m + 1) x ij.2) ≤
+        ∑ ij ∈ Finset.antidiagonal N, besselTerm m x ij.1 * besselTerm m x ij.2 := by
+    intro N
+    rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun a b => besselTerm (m - 1) x a *
+        besselTerm (m + 1) x b),
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun a b => besselTerm m x a *
+        besselTerm m x b),
+      besselTerm_antidiag_off m N hm x, besselTerm_antidiag_diag m N x,
+      show 2 * N + 2 * m = 2 * (N + m) by omega]
+    have hlt : ((2 * (N + m)).choose (N + m - 1) : ℝ) < ((2 * (N + m)).choose (N + m) : ℝ) :=
+      by exact_mod_cast choose_two_mul_pred_lt (by omega : 1 ≤ N + m)
+    have hden_pos : (0 : ℝ) < ((N.factorial * (N + 2 * m).factorial : ℕ) : ℝ) := by positivity
+    have hpow_pos : 0 < (x / 2) ^ (2 * (N + m)) := by positivity
+    exact mul_le_mul_of_nonneg_right (div_le_div_of_nonneg_right hlt.le hden_pos.le) hpow_pos.le
+  have hlt0 :
+      (∑ ij ∈ Finset.antidiagonal 0, besselTerm (m - 1) x ij.1 * besselTerm (m + 1) x ij.2) <
+        ∑ ij ∈ Finset.antidiagonal 0, besselTerm m x ij.1 * besselTerm m x ij.2 := by
+    rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun a b => besselTerm (m - 1) x a *
+        besselTerm (m + 1) x b),
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun a b => besselTerm m x a *
+        besselTerm m x b),
+      besselTerm_antidiag_off m 0 hm x, besselTerm_antidiag_diag m 0 x,
+      show 2 * 0 + 2 * m = 2 * (0 + m) by omega]
+    have hlt : ((2 * (0 + m)).choose (0 + m - 1) : ℝ) <
+        ((2 * (0 + m)).choose (0 + m) : ℝ) :=
+      by exact_mod_cast choose_two_mul_pred_lt (by omega : 1 ≤ 0 + m)
+    have hden_pos : (0 : ℝ) < (((0 : ℕ).factorial * (2 * (0 + m)).factorial : ℕ) : ℝ) := by
+      positivity
+    have hpow_pos : 0 < (x / 2) ^ (2 * (0 + m)) := by positivity
+    exact mul_lt_mul_of_pos_right (div_lt_div_of_pos_right hlt hden_pos) hpow_pos
+  exact hs_lhs.tsum_lt_tsum hle hlt0 hs_rhs
+
+/-- Turán inequality `I_{n-1}(x) I_{n+1}(x) < I_n(x)²` for all `n : ℤ` and `x > 0`. -/
+theorem besselI_turan (n : ℤ) {x : ℝ} (hx : 0 < x) :
+    besselI (n - 1) x * besselI (n + 1) x < besselI n x ^ 2 := by
+  rcases lt_trichotomy n 0 with hn | rfl | hn
+  · have hm : 1 ≤ n.natAbs := by omega
+    have hnat : (n.natAbs : ℤ) = -n := Int.ofNat_natAbs_of_nonpos hn.le
+    have ht := besselI_turan_nat hm hx
+    rw [hnat] at ht
+    have h0 : besselI (-n) x = besselI n x := besselI_neg n x
+    have hm1 : besselI (-n - 1) x = besselI (n + 1) x := by
+      rw [show (-n - 1 : ℤ) = -(n + 1) by omega, besselI_neg]
+    have hp1 : besselI (-n + 1) x = besselI (n - 1) x := by
+      rw [show (-n + 1 : ℤ) = -(n - 1) by omega, besselI_neg]
+    rw [h0, hm1, hp1, mul_comm] at ht
+    exact ht
+  · simp only [zero_sub, zero_add, besselI_neg 1 x, ← sq]
+    have hlt := besselI_one_lt_zero x
+    have hpos := besselI_pos 1 hx
+    nlinarith
+  · have hm : 1 ≤ n.natAbs := by omega
+    have hnat : (n.natAbs : ℤ) = n := Int.natAbs_of_nonneg hn.le
+    have ht := besselI_turan_nat hm hx
+    rwa [hnat] at ht
 
 /-- Bundled theorem for `thm:su3-bessel-fourier`. -/
 theorem thm_su3_bessel_fourier (n : ℤ) (m K : ℕ) (x θ : ℝ) (hx : 0 ≤ x)

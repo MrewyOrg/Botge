@@ -22,10 +22,13 @@ public import BotgeAnalysisLean.SU3Characters
 public import BotgeAnalysisLean.SU3Continuum
 public import BotgeAnalysisLean.SU3ContinuumSmallAngle
 public import BotgeAnalysisLean.SU3ContinuumStrong
+public import BotgeAnalysisLean.SU3ContinuumTorus
+public import BotgeAnalysisLean.SU3ContinuumTorusBounds
 public import BotgeAnalysisLean.SU3Gauge
 public import BotgeAnalysisLean.SU3Gaussian
 public import BotgeAnalysisLean.SU3Haar
 public import BotgeAnalysisLean.SU3MigdalTorus
+public import BotgeAnalysisLean.SU3Parseval
 public import BotgeAnalysisLean.SU3ReflectionPositivity
 public import BotgeAnalysisLean.SU3Spectral
 public import BotgeAnalysisLean.SU3WeylBessel
