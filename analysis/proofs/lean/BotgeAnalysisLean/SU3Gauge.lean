@@ -291,18 +291,20 @@ theorem su3CenterElem_comm {ω : ℂ} (hω : ω ^ 3 = 1) (U : SU3) :
   simp only [su3CenterElem, SU3.mat, Matrix.mul_apply, Matrix.scalar_apply, Matrix.diagonal_apply]
   simp [mul_comm]
 
+private theorem SU3.sum_normSq_col (U : SU3) (i : Fin 3) :
+    ∑ k : Fin 3, Complex.normSq (U.mat k i) = 1 := by
+  have hdiag : (U.matᴴ * U.mat) i i = 1 := by rw [U.conjTranspose_mul_self]; simp
+  have hc := congrArg Complex.re hdiag
+  simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, star_def, Complex.one_re] at hc
+  rw [← hc, Complex.re_sum]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [Complex.conj_mul', ← Complex.ofReal_pow, Complex.ofReal_re, ← Complex.normSq_eq_norm_sq]
+
 theorem SU3.trace_re_le_three (U : SU3) : U.mat.trace.re ≤ 3 := by
   have hcol : ∀ i : Fin 3, (U.mat i i).re ≤ 1 := by
     intro i
-    have hdiag : (U.matᴴ * U.mat) i i = 1 := by rw [U.conjTranspose_mul_self]; simp
-    have hsum : ∑ k : Fin 3, Complex.normSq (U.mat k i) = 1 := by
-      have hc := congrArg Complex.re hdiag
-      simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, star_def, Complex.one_re] at hc
-      rw [← hc, Complex.re_sum]
-      refine Finset.sum_congr rfl fun k _ => ?_
-      rw [Complex.conj_mul', ← Complex.ofReal_pow, Complex.ofReal_re, ← Complex.normSq_eq_norm_sq]
     have hle : Complex.normSq (U.mat i i) ≤ 1 := by
-      rw [← hsum]
+      rw [← U.sum_normSq_col i]
       exact Finset.single_le_sum (fun k _ => Complex.normSq_nonneg (U.mat k i)) (Finset.mem_univ i)
     have hre_sq : (U.mat i i).re ^ 2 ≤ 1 := by
       have hsq : (U.mat i i).re ^ 2 ≤ Complex.normSq (U.mat i i) := by
@@ -321,18 +323,10 @@ theorem SU3.trace_re_le_three (U : SU3) : U.mat.trace.re ≤ 3 := by
 theorem SU3.trace_re_eq_three_iff (U : SU3) : U.mat.trace.re = 3 ↔ U = 1 := by
   constructor
   · intro htr
-    have hsum_col : ∀ i : Fin 3, ∑ k : Fin 3, Complex.normSq (U.mat k i) = 1 := by
-      intro i
-      have hdiag : (U.matᴴ * U.mat) i i = 1 := by rw [U.conjTranspose_mul_self]; simp
-      have hc := congrArg Complex.re hdiag
-      simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, star_def, Complex.one_re] at hc
-      rw [← hc, Complex.re_sum]
-      refine Finset.sum_congr rfl fun k _ => ?_
-      rw [Complex.conj_mul', ← Complex.ofReal_pow, Complex.ofReal_re, ← Complex.normSq_eq_norm_sq]
     have hle_col : ∀ i : Fin 3, (U.mat i i).re ≤ 1 := by
       intro i
       have hle : Complex.normSq (U.mat i i) ≤ 1 := by
-        rw [← hsum_col i]
+        rw [← U.sum_normSq_col i]
         exact Finset.single_le_sum (fun k _ => Complex.normSq_nonneg (U.mat k i))
           (Finset.mem_univ i)
       have hsq : (U.mat i i).re ^ 2 ≤ Complex.normSq (U.mat i i) := by
@@ -353,7 +347,7 @@ theorem SU3.trace_re_eq_three_iff (U : SU3) : U.mat.trace.re = 3 ↔ U = 1 := by
     have hdiag_eq : ∀ i : Fin 3, U.mat i i = 1 := by
       intro i
       have hle : Complex.normSq (U.mat i i) ≤ 1 := by
-        rw [← hsum_col i]
+        rw [← U.sum_normSq_col i]
         exact Finset.single_le_sum (fun k _ => Complex.normSq_nonneg (U.mat k i))
           (Finset.mem_univ i)
       have him : (U.mat i i).im = 0 := by
@@ -371,7 +365,7 @@ theorem SU3.trace_re_eq_three_iff (U : SU3) : U.mat.trace.re = 3 ↔ U = 1 := by
             ∑ j ∈ Finset.univ.erase i, Complex.normSq (U.mat j i) :=
         (Finset.add_sum_erase Finset.univ (fun j => Complex.normSq (U.mat j i))
           (Finset.mem_univ i)).symm
-      rw [hsum_col i, hdiag_eq i, map_one] at hsplit
+      rw [U.sum_normSq_col i, hdiag_eq i, map_one] at hsplit
       have hrest : ∑ j ∈ Finset.univ.erase i, Complex.normSq (U.mat j i) = 0 := by linarith
       have hk0 : Complex.normSq (U.mat k i) = 0 :=
         (Finset.sum_eq_zero_iff_of_nonneg fun j _ => Complex.normSq_nonneg _).mp hrest k

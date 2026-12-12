@@ -6,11 +6,11 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysisLean.SU3Spectral
-public import Mathlib.MeasureTheory.Constructions.Pi
-public import Mathlib.MeasureTheory.Group.Measure
-public import Mathlib.MeasureTheory.Integral.Prod
-public import Mathlib.MeasureTheory.Measure.Haar.Unique
-public import Mathlib.Topology.Algebra.Group.Basic
+public import Mathlib.Analysis.InnerProductSpace.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Measure.Haar.Basic
+
+import Mathlib.MeasureTheory.Measure.Haar.Unique
 
 /-!
 # Compact-Group Haar Measure on `SU(3)`, Open-Lattice Factorization, and Matrix Area Law
@@ -60,33 +60,6 @@ private theorem continuous_matrix_entry (i j : Fin 3) :
     Continuous (fun M : Matrix (Fin 3) (Fin 3) ℂ => M i j) :=
   (continuous_apply j).comp (continuous_apply i)
 
-private theorem continuous_matrix_mul :
-    Continuous (fun p : Matrix (Fin 3) (Fin 3) ℂ × Matrix (Fin 3) (Fin 3) ℂ => p.1 * p.2) := by
-  refine continuous_pi fun i => continuous_pi fun j => ?_
-  change Continuous (fun p : Matrix (Fin 3) (Fin 3) ℂ × Matrix (Fin 3) (Fin 3) ℂ =>
-    ∑ k : Fin 3, p.1 i k * p.2 k j)
-  exact continuous_finsetSum _ fun k _ =>
-    ((continuous_matrix_entry i k).comp continuous_fst).mul
-      ((continuous_matrix_entry k j).comp continuous_snd)
-
-private theorem continuous_matrix_conjTranspose :
-    Continuous (fun M : Matrix (Fin 3) (Fin 3) ℂ => Mᴴ) := by
-  refine continuous_pi fun i => continuous_pi fun j => ?_
-  exact continuous_star.comp (continuous_matrix_entry j i)
-
-private theorem continuous_matrix_det :
-    Continuous (fun M : Matrix (Fin 3) (Fin 3) ℂ => M.det) := by
-  have heq : (fun M : Matrix (Fin 3) (Fin 3) ℂ => M.det) = fun M =>
-      M 0 0 * M 1 1 * M 2 2 - M 0 0 * M 1 2 * M 2 1 - M 0 1 * M 1 0 * M 2 2 +
-        M 0 1 * M 1 2 * M 2 0 + M 0 2 * M 1 0 * M 2 1 - M 0 2 * M 1 1 * M 2 0 := by
-    funext M
-    rw [Matrix.det_fin_three]
-  rw [heq]
-  have e := continuous_matrix_entry
-  exact ((((((e 0 0).mul (e 1 1)).mul (e 2 2)).sub (((e 0 0).mul (e 1 2)).mul (e 2 1))).sub
-    (((e 0 1).mul (e 1 0)).mul (e 2 2))).add (((e 0 1).mul (e 1 2)).mul (e 2 0))).add
-      (((e 0 2).mul (e 1 0)).mul (e 2 1)) |>.sub (((e 0 2).mul (e 1 1)).mul (e 2 0))
-
 instance : CompactSpace SU3 := by
   refine ⟨SU3.isInducing_mat.isCompact_iff.mpr ?_⟩
   rw [Set.image_univ]
@@ -105,11 +78,8 @@ instance : CompactSpace SU3 := by
     rw [hrange]
     have : T2Space (Matrix (Fin 3) (Fin 3) ℂ) :=
       (inferInstance : T2Space (Fin 3 → Fin 3 → ℂ))
-    refine IsClosed.inter ?_ ?_
-    · exact isClosed_eq
-        (continuous_matrix_mul.comp (continuous_matrix_conjTranspose.prodMk continuous_id))
-        continuous_const
-    · exact isClosed_eq continuous_matrix_det continuous_const
+    exact (isClosed_eq (continuous_id.matrix_conjTranspose.matrix_mul continuous_id)
+      continuous_const).inter (isClosed_eq continuous_id.matrix_det continuous_const)
   let K : Set (Matrix (Fin 3) (Fin 3) ℂ) :=
     Set.univ.pi fun _ : Fin 3 => Set.univ.pi fun _ : Fin 3 => Metric.closedBall (0 : ℂ) 1
   have hK : IsCompact K :=
@@ -122,12 +92,11 @@ instance : CompactSpace SU3 := by
 instance : IsTopologicalGroup SU3 where
   continuous_mul := by
     rw [SU3.isInducing_mat.continuous_iff]
-    exact continuous_matrix_mul.comp
-      ((SU3.continuous_mat.comp continuous_fst).prodMk (SU3.continuous_mat.comp continuous_snd))
+    exact (SU3.continuous_mat.comp continuous_fst).matrix_mul
+      (SU3.continuous_mat.comp continuous_snd)
   continuous_inv := by
     rw [SU3.isInducing_mat.continuous_iff]
-    change Continuous (fun U : SU3 => U.matᴴ)
-    exact continuous_matrix_conjTranspose.comp SU3.continuous_mat
+    exact SU3.continuous_mat.matrix_conjTranspose
 
 noncomputable instance : MeasurableSpace SU3 := borel SU3
 
@@ -154,7 +123,8 @@ instance : IsProbabilityMeasure su3Haar := by
 instance : Measure.IsMulLeftInvariant su3Haar :=
   Measure.isMulLeftInvariant_haarMeasure su3PositiveCompact
 
-private theorem su3Haar_eq_of_left_invariant_prob (μ : Measure SU3)
+/-- Uniqueness of normalized left-invariant probability measures on `SU(3)`. -/
+theorem su3Haar_eq_of_isMulLeftInvariant (μ : Measure SU3)
     [IsProbabilityMeasure μ] [Measure.IsMulLeftInvariant μ] : μ = su3Haar := by
   have hsmul := Measure.isMulLeftInvariant_eq_smul μ su3Haar
   have huniv := congrArg (fun m : Measure SU3 => m Set.univ) hsmul
@@ -184,7 +154,7 @@ instance : Measure.IsMulRightInvariant su3Haar := by
           (fun x : SU3 => a * x) ⁻¹' ((fun x : SU3 => x * g) ⁻¹' s) := by
         ext x; simp [mul_assoc]
       rw [hpre, measure_preimage_mul]
-    exact su3Haar_eq_of_left_invariant_prob μ'
+    exact su3Haar_eq_of_isMulLeftInvariant μ'
   intro g s hs
   have hmeas_g : Measurable (fun x : SU3 => x * g) :=
     (continuous_id.mul continuous_const).measurable
@@ -209,7 +179,7 @@ instance : Measure.IsInvInvariant su3Haar := by
         (fun x : SU3 => x * a⁻¹) ⁻¹' ((fun x : SU3 => x⁻¹) ⁻¹' s) := by
       ext x; simp [_root_.mul_inv_rev]
     rw [hpre, measure_preimage_mul_right]
-  exact su3Haar_eq_of_left_invariant_prob ν
+  exact su3Haar_eq_of_isMulLeftInvariant ν
 
 theorem measurePreserving_su3Haar_mul_left (g : SU3) :
     MeasurePreserving (fun x : SU3 => g * x) su3Haar su3Haar :=
@@ -253,18 +223,29 @@ def linkConfigEquiv (R T : ℕ) :
 noncomputable instance (R T : ℕ) : TopologicalSpace (LinkConfig R T) :=
   TopologicalSpace.induced (linkConfigEquiv R T) inferInstance
 
-noncomputable instance (R T : ℕ) : MeasurableSpace (LinkConfig R T) :=
-  MeasurableSpace.comap (linkConfigEquiv R T) inferInstance
+noncomputable instance (R T : ℕ) : MeasurableSpace (LinkConfig R T) := borel (LinkConfig R T)
+
+instance (R T : ℕ) : BorelSpace (LinkConfig R T) := ⟨rfl⟩
+
+/-- Homeomorphism identifying `LinkConfig R T` with horizontal × vertical grids. -/
+noncomputable def linkConfigHomeomorph (R T : ℕ) :
+    LinkConfig R T ≃ₜ (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) where
+  toEquiv := linkConfigEquiv R T
+  continuous_toFun := continuous_induced_dom
+  continuous_invFun := continuous_induced_rng.mpr continuous_id
+
+instance (R T : ℕ) : T2Space (LinkConfig R T) := (linkConfigHomeomorph R T).isEmbedding.t2Space
+
+instance (R T : ℕ) : SecondCountableTopology (LinkConfig R T) :=
+  (linkConfigHomeomorph R T).isInducing.secondCountableTopology
+
+instance (R T : ℕ) : CompactSpace (LinkConfig R T) :=
+  (linkConfigHomeomorph R T).symm.compactSpace
 
 /-- Measurable equivalence identifying `LinkConfig R T` with horizontal × vertical grids. -/
 noncomputable def linkConfigMeasEquiv (R T : ℕ) :
-    LinkConfig R T ≃ᵐ (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) where
-  toEquiv := linkConfigEquiv R T
-  measurable_toFun := comap_measurable (linkConfigEquiv R T)
-  measurable_invFun := by
-    rintro s ⟨t, ht, rfl⟩
-    simpa [show (linkConfigEquiv R T).symm ⁻¹' (linkConfigEquiv R T ⁻¹' t) = t by
-      ext p; simp [linkConfigEquiv]] using ht
+    LinkConfig R T ≃ᵐ (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) :=
+  (linkConfigHomeomorph R T).toMeasurableEquiv
 
 /-- Product Haar probability measure on `LinkConfig R T`. -/
 noncomputable def linkHaar (R T : ℕ) : Measure (LinkConfig R T) :=
@@ -336,6 +317,31 @@ private theorem measurePreserving_skew_inv_mul {α : Type*} [MeasurableSpace α]
       (measurePreserving_su3Haar_mul_left (a x)).comp measurePreserving_su3Haar_inv
     exact hmp.measure_preimage hsec.nullMeasurableSet
 
+theorem continuous_axialPlaquetteEquiv_symm (R T : ℕ) :
+    Continuous (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
+      (axialPlaquetteEquiv R T).symm p) := by
+  refine continuous_pi fun r => continuous_pi fun t => ?_
+  rcases t with ⟨k, hk⟩
+  induction k with
+  | zero => exact (continuous_apply r).comp continuous_fst
+  | succ k ih =>
+    have hkT : k < T := by omega
+    have hstep :
+        (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
+          (axialPlaquetteEquiv R T).symm p r ⟨k + 1, hk⟩) =
+        fun p => (p.2 r ⟨k, hkT⟩)⁻¹ * (axialPlaquetteEquiv R T).symm p r ⟨k, by omega⟩ := by
+      funext p
+      change axialReconstruct p.1 p.2 r (k + 1) = _
+      rw [axialReconstruct, dite_eq_left_of_eq_true (eq_true hkT)]
+      rfl
+    rw [hstep]
+    have hr : Continuous (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) => p.2 r) :=
+      (continuous_apply r).comp continuous_snd
+    have h1 : Continuous (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
+        (p.2 r ⟨k, hkT⟩)⁻¹) :=
+      ((continuous_apply (⟨k, hkT⟩ : Fin T)).comp hr).inv
+    exact h1.mul (ih (by omega))
+
 /-- Single-column bijection `(Fin (T + 1) → SU3) ≃ SU3 × (Fin T → SU3)` sending `u` to its base
 `u 0` and adjacent ratios `u t * (u (t + 1))⁻¹`. -/
 noncomputable def colPlaquetteEquiv (T : ℕ) :
@@ -359,24 +365,10 @@ noncomputable def colPlaquetteMeasEquiv (T : ℕ) :
     exact (measurable_pi_apply t.castSucc).mul
       (continuous_inv.measurable.comp (measurable_pi_apply t.succ))
   measurable_invFun := by
-    refine measurable_pi_iff.mpr fun t => ?_
-    rcases t with ⟨k, hk⟩
-    induction k with
-    | zero => exact measurable_fst
-    | succ k ih =>
-      have hkT : k < T := by omega
-      have hstep :
-          (fun p : SU3 × (Fin T → SU3) => (colPlaquetteEquiv T).symm p ⟨k + 1, hk⟩) =
-            fun p => (p.2 ⟨k, hkT⟩)⁻¹ * (colPlaquetteEquiv T).symm p ⟨k, by omega⟩ := by
-        funext p
-        change axialReconstruct (fun _ : Fin 1 => p.1) (fun _ : Fin 1 => p.2) 0 (k + 1) = _
-        rw [axialReconstruct, dite_eq_left_of_eq_true (eq_true hkT)]
-        rfl
-      rw [hstep]
-      have h1 : Measurable (fun p : SU3 × (Fin T → SU3) => (p.2 ⟨k, hkT⟩)⁻¹) :=
-        continuous_inv.measurable.comp
-          ((measurable_pi_apply (⟨k, hkT⟩ : Fin T)).comp measurable_snd)
-      exact h1.mul (ih (by omega))
+    have hcont : Continuous (colPlaquetteEquiv T).symm :=
+      (continuous_apply 0).comp ((continuous_axialPlaquetteEquiv_symm 1 T).comp
+        ((continuous_pi fun _ => continuous_fst).prodMk (continuous_pi fun _ => continuous_snd)))
+    exact hcont.measurable
 
 theorem measurePreserving_colPlaquetteEquiv (T : ℕ) :
     MeasurePreserving (colPlaquetteMeasEquiv T) (rowHaar (T + 1)) (su3Haar.prod (rowHaar T)) := by
@@ -492,28 +484,7 @@ noncomputable def axialPlaquetteMeasEquiv (R T : ℕ) :
     have h2 : Measurable (fun h : Fin R → Fin (T + 1) → SU3 => (h r t.succ)⁻¹) :=
       continuous_inv.measurable.comp ((measurable_pi_apply t.succ).comp (measurable_pi_apply r))
     exact h1.mul h2
-  measurable_invFun := by
-    refine measurable_pi_iff.mpr fun r => measurable_pi_iff.mpr fun t => ?_
-    rcases t with ⟨k, hk⟩
-    induction k with
-    | zero => exact (measurable_pi_apply r).comp measurable_fst
-    | succ k ih =>
-      have hkT : k < T := by omega
-      have hstep :
-          (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
-            (axialPlaquetteEquiv R T).symm p r ⟨k + 1, hk⟩) =
-          fun p => (p.2 r ⟨k, hkT⟩)⁻¹ * (axialPlaquetteEquiv R T).symm p r ⟨k, by omega⟩ := by
-        funext p
-        change axialReconstruct p.1 p.2 r (k + 1) = _
-        rw [axialReconstruct, dite_eq_left_of_eq_true (eq_true hkT)]
-        rfl
-      rw [hstep]
-      have h1 : Measurable (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
-          (p.2 r ⟨k, hkT⟩)⁻¹) :=
-        continuous_inv.measurable.comp
-          ((measurable_pi_apply (⟨k, hkT⟩ : Fin T)).comp
-            ((measurable_pi_apply r).comp measurable_snd))
-      exact h1.mul (ih (by omega))
+  measurable_invFun := (continuous_axialPlaquetteEquiv_symm R T).measurable
 
 /-- `axialPlaquetteEquiv R T` is measure-preserving between `gridHaar R (T + 1)` and
 `(rowHaar R).prod (gridHaar R T)`. -/
@@ -568,12 +539,16 @@ to an integral over `(base, plaq)` on `(rowHaar R).prod (gridHaar R T)`. -/
 theorem integral_linkHaar_eq_axial {R T : ℕ} {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [CompleteSpace E] (Φ : LinkConfig R T → E)
     (hgi : ∀ (g : GaugeTransform R T) (U : LinkConfig R T), Φ (gaugeAct g U) = Φ U)
-    (hint : Integrable (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-      Φ ⟨p.1, p.2⟩) ((gridHaar R (T + 1)).prod (gridHaar (R + 1) T))) :
+    (hint : Integrable Φ (linkHaar R T)) :
     ∫ U, Φ U ∂linkHaar R T =
       ∫ p : (Fin R → SU3) × (Fin R → Fin T → SU3),
         Φ (axialLink p.1 p.2) ∂((rowHaar R).prod (gridHaar R T)) := by
-  rw [integral_linkHaar, integral_prod_symm _ hint]
+  have hint_prod : Integrable
+      (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) => Φ ⟨p.1, p.2⟩)
+      ((gridHaar R (T + 1)).prod (gridHaar (R + 1) T)) :=
+    (measurePreserving_linkConfigMeasEquiv_symm R T).integrable_comp_emb
+      (linkConfigMeasEquiv R T).symm.measurableEmbedding |>.mpr hint
+  rw [integral_linkHaar, integral_prod_symm _ hint_prod]
   have hinner : ∀ v : Fin (R + 1) → Fin T → SU3,
       ∫ h : Fin R → Fin (T + 1) → SU3, Φ ⟨h, v⟩ ∂gridHaar R (T + 1) =
         ∫ h : Fin R → Fin (T + 1) → SU3, Φ ⟨h, fun _ _ => 1⟩ ∂gridHaar R (T + 1) := by
@@ -644,21 +619,6 @@ private theorem abs_beta_div_three_mul_trace_re_le (β : ℝ) (P : SU3) :
   have h1 : |β| / 3 * |P.mat.trace.re| ≤ |β| / 3 * 3 :=
     mul_le_mul_of_nonneg_left habs (by positivity)
   linarith
-
-private theorem exp_plaquette_sum_le {R T : ℕ} (β : ℝ) (U : LinkConfig R T) :
-    Real.exp ((β / 3) * ∑ r : Fin R, ∑ t : Fin T, (plaquette U r t).mat.trace.re) ≤
-      Real.exp (|β| * ((R * T : ℕ) : ℝ)) := by
-  refine Real.exp_le_exp.mpr ?_
-  rw [Finset.mul_sum]
-  calc
-    ∑ r : Fin R, (β / 3) * ∑ t : Fin T, (plaquette U r t).mat.trace.re
-        = ∑ r : Fin R, ∑ t : Fin T, (β / 3) * (plaquette U r t).mat.trace.re :=
-          Finset.sum_congr rfl fun r _ => Finset.mul_sum _ _ _
-    _ ≤ ∑ _r : Fin R, ∑ _t : Fin T, |β| :=
-          Finset.sum_le_sum fun r _ => Finset.sum_le_sum fun t _ =>
-            (abs_le.mp (abs_beta_div_three_mul_trace_re_le β (plaquette U r t))).2
-    _ = |β| * ((R * T : ℕ) : ℝ) := by
-          simp [Finset.sum_const, nsmul_eq_mul, Nat.cast_mul]; ring
 
 /-- Single-plaquette Haar partition function `z₁^{Haar}(β) = ∫_{SU(3)} exp((β/3) Re Tr P) dμ`. -/
 noncomputable def su3HaarPlaqZ (β : ℝ) : ℝ :=
@@ -733,29 +693,24 @@ private theorem integral_gridHaar_prod {m n : ℕ} (f : SU3 → ℝ) :
     rw [heq, integral_prod_mul g1 g2, integral_rowHaar_prod, ih, ← pow_add]
     congr 1; ring
 
-private theorem continuous_plaquette_prod {R T : ℕ} (r : Fin R) (t : Fin T) :
-    Continuous (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-      plaquette ⟨p.1, p.2⟩ r t) := by
-  have hh1 : Continuous (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-      p.1 r t.castSucc) :=
-    (continuous_apply t.castSucc).comp ((continuous_apply r).comp continuous_fst)
-  have hv1 : Continuous (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-      p.2 r.succ t) :=
-    (continuous_apply t).comp ((continuous_apply r.succ).comp continuous_snd)
-  have hh2 : Continuous (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-      p.1 r t.succ) :=
-    (continuous_apply t.succ).comp ((continuous_apply r).comp continuous_fst)
-  have hv2 : Continuous (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-      p.2 r.castSucc t) :=
-    (continuous_apply t).comp ((continuous_apply r.castSucc).comp continuous_snd)
+theorem continuous_plaquette {R T : ℕ} (r : Fin R) (t : Fin T) :
+    Continuous (fun U : LinkConfig R T => plaquette U r t) := by
+  have hc := (linkConfigHomeomorph R T).continuous
+  have hh1 : Continuous (fun U : LinkConfig R T => U.horiz r t.castSucc) :=
+    (continuous_apply t.castSucc).comp ((continuous_apply r).comp (continuous_fst.comp hc))
+  have hv1 : Continuous (fun U : LinkConfig R T => U.vert r.succ t) :=
+    (continuous_apply t).comp ((continuous_apply r.succ).comp (continuous_snd.comp hc))
+  have hh2 : Continuous (fun U : LinkConfig R T => U.horiz r t.succ) :=
+    (continuous_apply t.succ).comp ((continuous_apply r).comp (continuous_fst.comp hc))
+  have hv2 : Continuous (fun U : LinkConfig R T => U.vert r.castSucc t) :=
+    (continuous_apply t).comp ((continuous_apply r.castSucc).comp (continuous_snd.comp hc))
   exact ((hh1.mul hv1).mul hh2.inv).mul hv2.inv
 
-private theorem integrable_of_continuous_bound {α E : Type*} [TopologicalSpace α]
-    [MeasurableSpace α] [OpensMeasurableSpace α] {μ : Measure α} [IsFiniteMeasure μ]
-    [NormedAddCommGroup E] [SecondCountableTopologyEither α E]
-    {f : α → E} (hf : Continuous f) (C : ℝ) (hC : ∀ a, ‖f a‖ ≤ C) :
-    Integrable f μ :=
-  Integrable.of_bound hf.aestronglyMeasurable C (Filter.Eventually.of_forall hC)
+theorem continuous_wilsonAction {R T : ℕ} (β : ℝ) :
+    Continuous (fun U : LinkConfig R T => wilsonAction β U) :=
+  continuous_const.mul (continuous_finsetSum _ fun r _ => continuous_finsetSum _ fun t _ =>
+    continuous_const.sub (Complex.continuous_re.comp
+      (SU3.continuous_trace.comp (continuous_plaquette r t))))
 
 /-- Open-lattice Haar partition function factorization: `Z^{Haar}_{R×T}(β) = z₁^{Haar}(β)^(R*T)`. -/
 theorem su3HaarRectZ_eq_pow (R T : ℕ) (β : ℝ) :
@@ -767,17 +722,11 @@ theorem su3HaarRectZ_eq_pow (R T : ℕ) (β : ℝ) :
     refine congrArg (fun x : ℝ => Real.exp ((β / 3) * x)) ?_
     refine Finset.sum_congr rfl fun r _ => Finset.sum_congr rfl fun t _ => ?_
     rw [plaquette_gaugeAct, SU3.trace_conj]
-  have hcont : Continuous
-      (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) => Φ ⟨p.1, p.2⟩) := by
-    refine Real.continuous_exp.comp (continuous_const.mul ?_)
-    exact continuous_finsetSum _ fun r _ => continuous_finsetSum _ fun t _ =>
-      Complex.continuous_re.comp (SU3.continuous_trace.comp (continuous_plaquette_prod r t))
-  have hint : Integrable
-      (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) => Φ ⟨p.1, p.2⟩)
-      ((gridHaar R (T + 1)).prod (gridHaar (R + 1) T)) :=
-    integrable_of_continuous_bound hcont (Real.exp (|β| * ((R * T : ℕ) : ℝ))) fun p => by
-      rw [Real.norm_of_nonneg (Real.exp_nonneg _)]
-      exact exp_plaquette_sum_le β ⟨p.1, p.2⟩
+  have hcont : Continuous Φ := Real.continuous_exp.comp (continuous_const.mul
+    (continuous_finsetSum _ fun r _ => continuous_finsetSum _ fun t _ =>
+      Complex.continuous_re.comp (SU3.continuous_trace.comp (continuous_plaquette r t))))
+  have hint : Integrable Φ (linkHaar R T) :=
+    hcont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   change ∫ U, Φ U ∂linkHaar R T = _
   rw [integral_linkHaar_eq_axial Φ hgi hint]
   have hexp : ∀ p : (Fin R → SU3) × (Fin R → Fin T → SU3),
@@ -821,29 +770,12 @@ noncomputable def matIntegral {α : Type*} [MeasurableSpace α] (μ : Measure α
     (F : α → Matrix (Fin 3) (Fin 3) ℂ) : Matrix (Fin 3) (Fin 3) ℂ :=
   Matrix.of fun i j => ∫ a, F a i j ∂μ
 
-private theorem integral_sum_fin3 {α : Type*} [MeasurableSpace α] (μ : Measure α)
-    (f : Fin 3 → α → ℂ) (hf : ∀ k : Fin 3, Integrable (f k) μ) :
-    ∫ a, (∑ k : Fin 3, f k a) ∂μ = ∑ k : Fin 3, ∫ a, f k a ∂μ := by
-  simp only [Fin.sum_univ_three]
-  have h1 : ∫ a, ((f 0 a + f 1 a) + f 2 a) ∂μ =
-      (∫ a, (f 0 a + f 1 a) ∂μ) + ∫ a, f 2 a ∂μ :=
-    integral_add ((hf 0).add (hf 1)) (hf 2)
-  rw [h1, integral_add (hf 0) (hf 1)]
-
-private theorem integrable_sum_fin3 {α : Type*} [MeasurableSpace α] (μ : Measure α)
-    (f : Fin 3 → α → ℂ) (hf : ∀ k : Fin 3, Integrable (f k) μ) :
-    Integrable (fun a => ∑ k : Fin 3, f k a) μ := by
-  have heq : (fun a => ∑ k : Fin 3, f k a) = fun a => f 0 a + f 1 a + f 2 a := by
-    funext a; simp [Fin.sum_univ_three]
-  rw [heq]
-  exact ((hf 0).add (hf 1)).add (hf 2)
-
 theorem matIntegral_trace {α : Type*} [MeasurableSpace α] (μ : Measure α)
     {F : α → Matrix (Fin 3) (Fin 3) ℂ}
     (hF : ∀ i j : Fin 3, Integrable (fun a => F a i j) μ) :
     (matIntegral μ F).trace = ∫ a, (F a).trace ∂μ := by
   change ∑ i : Fin 3, ∫ a, F a i i ∂μ = ∫ a, ∑ i : Fin 3, F a i i ∂μ
-  exact (integral_sum_fin3 μ (fun i a => F a i i) (fun i => hF i i)).symm
+  exact (integral_finsetSum Finset.univ fun i _ => hF i i).symm
 
 theorem matIntegral_const_mul {α : Type*} [MeasurableSpace α] (μ : Measure α)
     (A : Matrix (Fin 3) (Fin 3) ℂ) {F : α → Matrix (Fin 3) (Fin 3) ℂ}
@@ -851,7 +783,7 @@ theorem matIntegral_const_mul {α : Type*} [MeasurableSpace α] (μ : Measure α
     A * matIntegral μ F = matIntegral μ (fun a => A * F a) := by
   ext i j
   simp only [matIntegral, Matrix.mul_apply, Matrix.of_apply]
-  rw [integral_sum_fin3 μ (fun k a => A i k * F a k j) (fun k => (hF k j).const_mul (A i k))]
+  rw [integral_finsetSum Finset.univ fun k _ => (hF k j).const_mul (A i k)]
   refine Finset.sum_congr rfl fun k _ => (integral_const_mul _ _).symm
 
 theorem matIntegral_mul_const {α : Type*} [MeasurableSpace α] (μ : Measure α)
@@ -860,7 +792,7 @@ theorem matIntegral_mul_const {α : Type*} [MeasurableSpace α] (μ : Measure α
     matIntegral μ F * B = matIntegral μ (fun a => F a * B) := by
   ext i j
   simp only [matIntegral, Matrix.mul_apply, Matrix.of_apply]
-  rw [integral_sum_fin3 μ (fun k a => F a i k * B k j) (fun k => (hF i k).mul_const (B k j))]
+  rw [integral_finsetSum Finset.univ fun k _ => (hF i k).mul_const (B k j)]
   refine Finset.sum_congr rfl fun k _ => (integral_mul_const _ _).symm
 
 theorem matIntegral_prod_mul {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
@@ -871,8 +803,7 @@ theorem matIntegral_prod_mul {α β : Type*} [MeasurableSpace α] [MeasurableSpa
     matIntegral (μ.prod ν) (fun p => F p.1 * G p.2) = matIntegral μ F * matIntegral ν G := by
   ext i j
   simp only [matIntegral, Matrix.mul_apply, Matrix.of_apply]
-  rw [integral_sum_fin3 (μ.prod ν) (fun k p => F p.1 i k * G p.2 k j)
-    (fun k => (hF i k).mul_prod (hG k j))]
+  rw [integral_finsetSum Finset.univ fun k _ => (hF i k).mul_prod (hG k j)]
   refine Finset.sum_congr rfl fun k _ => integral_prod_mul (fun a => F a i k) (fun b => G b k j)
 
 private noncomputable def su3Sign0 : SU3 :=
@@ -923,8 +854,7 @@ theorem su3Haar_matIntegral_conj_invariant (f : SU3 → ℂ) (hf : Continuous f)
     intro Q
     have hint_l : ∀ i j : Fin 3,
         Integrable (fun P : SU3 => (Q.mat * (f P • P.mat)) i j) su3Haar :=
-      fun i j => integrable_sum_fin3 su3Haar (fun k P => Q.mat i k * (f P • P.mat) k j)
-        (fun k => (hint k j).const_mul (Q.mat i k))
+      fun i j => integrable_finsetSum Finset.univ fun k _ => (hint k j).const_mul (Q.mat i k)
     dsimp [M]
     rw [matIntegral_const_mul su3Haar Q.mat hint, matIntegral_mul_const su3Haar Q.matᴴ hint_l]
     ext i j
@@ -1046,12 +976,11 @@ private theorem continuous_list_prod_matrix {α : Type*} [TopologicalSpace α] {
       (ihm (fun i => g i.succ) (fun i => hg i.succ)).comp
         (continuous_pi fun i => continuous_apply i.succ)
     have heq : (fun x : Fin (m + 1) → α => (List.ofFn fun i : Fin (m + 1) => g i (x i)).prod) =
-        (fun p : Matrix (Fin 3) (Fin 3) ℂ × Matrix (Fin 3) (Fin 3) ℂ => p.1 * p.2) ∘
-          fun x => (g 0 (x 0), (List.ofFn fun i : Fin m => g i.succ (x i.succ)).prod) := by
+        fun x => g 0 (x 0) * (List.ofFn fun i : Fin m => g i.succ (x i.succ)).prod := by
       funext x
-      simp only [Function.comp_apply, List.ofFn_succ, List.prod_cons]
+      simp only [List.ofFn_succ, List.prod_cons]
     rw [heq]
-    exact continuous_matrix_mul.comp (h1.prodMk h2)
+    exact h1.matrix_mul h2
 
 private theorem continuous_reverse_list_prod_matrix {α : Type*} [TopologicalSpace α] {n : ℕ}
     (g : Fin n → α → Matrix (Fin 3) (Fin 3) ℂ) (hg : ∀ i : Fin n, Continuous (g i)) :
@@ -1067,14 +996,13 @@ private theorem continuous_reverse_list_prod_matrix {α : Type*} [TopologicalSpa
         (continuous_pi fun i => continuous_apply i.castSucc)
     have heq : (fun x : Fin (m + 1) → α =>
           (List.ofFn fun i : Fin (m + 1) => g i (x i)).reverse.prod) =
-        (fun p : Matrix (Fin 3) (Fin 3) ℂ × Matrix (Fin 3) (Fin 3) ℂ => p.1 * p.2) ∘
-          fun x => (g (Fin.last m) (x (Fin.last m)),
-            (List.ofFn fun i : Fin m => g i.castSucc (x i.castSucc)).reverse.prod) := by
+        fun x => g (Fin.last m) (x (Fin.last m)) *
+          (List.ofFn fun i : Fin m => g i.castSucc (x i.castSucc)).reverse.prod := by
       funext x
-      simp only [Function.comp_apply, List.ofFn_succ', List.concat_eq_append, List.reverse_append,
+      simp only [List.ofFn_succ', List.concat_eq_append, List.reverse_append,
         List.reverse_singleton, List.singleton_append, List.prod_cons]
     rw [heq]
-    exact continuous_matrix_mul.comp (h1.prodMk h2)
+    exact h1.matrix_mul h2
 
 private theorem matIntegral_list_prod_rowHaar {n : ℕ} (f : SU3 → Matrix (Fin 3) (Fin 3) ℂ)
     (hf : Continuous f) :
@@ -1291,8 +1219,7 @@ private theorem su3Haar_rectWilsonLoop_axial_inner (R T : ℕ) (β : ℝ) (base 
         rfl
     rw [hmat, Matrix.trace_smul, smul_eq_mul]; ring
   have hcont_fCol : ∀ r : Fin R, Continuous (fCol r) := fun r =>
-    continuous_matrix_mul.comp
-      ((continuous_matrix_mul.comp (continuous_const.prodMk hcont_row)).prodMk continuous_const)
+    (continuous_const.matrix_mul hcont_row).matrix_mul continuous_const
   have hint_prod : ∀ i j : Fin 3,
       Integrable (fun plaq : Fin R → Fin T → SU3 =>
         (List.ofFn fun r : Fin R => fCol r (plaq r)).reverse.prod i j) (gridHaar R T) :=
@@ -1315,9 +1242,8 @@ private theorem su3Haar_rectWilsonLoop_axial_inner (R T : ℕ) (β : ℝ) (base 
         ((c r).mat * (List.ofFn fun t : Fin T =>
           (su3HaarPlaqWeight β (row t) : ℂ) • (row t).mat).prod) i j) (rowHaar T) := fun i j =>
       ((continuous_matrix_entry i j).comp
-        (continuous_matrix_mul.comp
-          (continuous_const.prodMk hcont_row))).integrable_of_hasCompactSupport
-            (HasCompactSupport.of_compactSpace _)
+        (continuous_const.matrix_mul hcont_row)).integrable_of_hasCompactSupport
+          (HasCompactSupport.of_compactSpace _)
     change matIntegral (rowHaar T) (fun row => (c r).mat *
       (List.ofFn fun t : Fin T => (su3HaarPlaqWeight β (row t) : ℂ) • (row t).mat).prod *
       (c r)⁻¹.mat) = _
@@ -1334,69 +1260,25 @@ private theorem su3Haar_rectWilsonLoop_axial_inner (R T : ℕ) (β : ℝ) (base 
   rw [houter, Matrix.trace_smul, Matrix.trace_one, Fintype.card_fin]
   simp only [Nat.cast_ofNat, smul_eq_mul]; ring
 
-private theorem continuous_axialPlaquetteEquiv_symm (R T : ℕ) :
-    Continuous (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
-      (axialPlaquetteEquiv R T).symm p) := by
-  refine continuous_pi fun r => continuous_pi fun t => ?_
-  rcases t with ⟨k, hk⟩
-  induction k with
-  | zero => exact (continuous_apply r).comp continuous_fst
-  | succ k ih =>
-    have hkT : k < T := by omega
-    have hstep :
-        (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
-          (axialPlaquetteEquiv R T).symm p r ⟨k + 1, hk⟩) =
-        fun p => (p.2 r ⟨k, hkT⟩)⁻¹ * (axialPlaquetteEquiv R T).symm p r ⟨k, by omega⟩ := by
-      funext p
-      change axialReconstruct p.1 p.2 r (k + 1) = _
-      rw [axialReconstruct, dite_eq_left_of_eq_true (eq_true hkT)]
-      rfl
-    rw [hstep]
-    have hr : Continuous (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) => p.2 r) :=
-      (continuous_apply r).comp continuous_snd
-    have h1 : Continuous (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
-        (p.2 r ⟨k, hkT⟩)⁻¹) :=
-      ((continuous_apply (⟨k, hkT⟩ : Fin T)).comp hr).inv
-    exact h1.mul (ih (by omega))
+theorem continuous_rectWilsonLoop {R T : ℕ} :
+    Continuous (fun U : LinkConfig R T => rectWilsonLoop U) := by
+  have hc := (linkConfigHomeomorph R T).continuous
+  have hh : ∀ t : Fin (T + 1), Continuous (fun U : LinkConfig R T => horizLine U t) := fun t =>
+    continuous_list_prod_su3.comp
+      (continuous_pi fun r => (continuous_apply t).comp
+        ((continuous_apply r).comp (continuous_fst.comp hc)))
+  have hv : ∀ r : Fin (R + 1), Continuous (fun U : LinkConfig R T => vertLine U r) := fun r =>
+    continuous_list_prod_su3.comp
+      (continuous_pi fun t => (continuous_apply t).comp
+        ((continuous_apply r).comp (continuous_snd.comp hc)))
+  exact (((hh 0).mul (hv (Fin.last R))).mul (hh (Fin.last T)).inv).mul (hv 0).inv
 
 private theorem continuous_wilsonIntegrand (R T : ℕ) (β : ℝ) :
-    Continuous (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-      wilsonIntegrand β ⟨p.1, p.2⟩) := by
-  have hh : ∀ t : Fin (T + 1), Continuous
-      (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-        horizLine ⟨p.1, p.2⟩ t) := fun t =>
-    continuous_list_prod_su3.comp
-      (continuous_pi fun r => (continuous_apply t).comp ((continuous_apply r).comp continuous_fst))
-  have hv : ∀ r : Fin (R + 1), Continuous
-      (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-        vertLine ⟨p.1, p.2⟩ r) := fun r =>
-    continuous_list_prod_su3.comp
-      (continuous_pi fun t => (continuous_apply t).comp ((continuous_apply r).comp continuous_snd))
-  have hloop : Continuous
-      (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-        rectWilsonLoop ⟨p.1, p.2⟩) :=
-    (((hh 0).mul (hv (Fin.last R))).mul (hh (Fin.last T)).inv).mul (hv 0).inv
-  exact (continuous_const.mul (SU3.continuous_trace.comp hloop)).mul
+    Continuous (wilsonIntegrand (R := R) (T := T) β) :=
+  (continuous_const.mul (SU3.continuous_trace.comp continuous_rectWilsonLoop)).mul
     (Complex.continuous_ofReal.comp (Real.continuous_exp.comp (continuous_const.mul
       (continuous_finsetSum _ fun r _ => continuous_finsetSum _ fun t _ =>
-        Complex.continuous_re.comp (SU3.continuous_trace.comp (continuous_plaquette_prod r t))))))
-
-private theorem norm_wilsonIntegrand_le {R T : ℕ} (β : ℝ) (U : LinkConfig R T) :
-    ‖wilsonIntegrand β U‖ ≤ Real.exp (|β| * ((R * T : ℕ) : ℝ)) := by
-  unfold wilsonIntegrand
-  rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_nonneg _)]
-  have htr : ‖(1 / 3 : ℂ)‖ * ‖(rectWilsonLoop U).mat.trace‖ ≤ 1 := by
-    have h1 : ‖(1 / 3 : ℂ)‖ = 1 / 3 := by norm_num
-    have h2 : ‖(rectWilsonLoop U).mat.trace‖ ≤ 3 := by
-      simpa [su3MatChar_one_zero, irrepDim_one_zero] using
-        norm_su3MatChar_le 1 0 (rectWilsonLoop U)
-    rw [h1]; linarith
-  calc
-    ‖(1 / 3 : ℂ)‖ * ‖(rectWilsonLoop U).mat.trace‖ *
-        Real.exp ((β / 3) * ∑ r : Fin R, ∑ t : Fin T, (plaquette U r t).mat.trace.re)
-        ≤ 1 * Real.exp (|β| * ((R * T : ℕ) : ℝ)) :=
-          mul_le_mul htr (exp_plaquette_sum_le β U) (Real.exp_nonneg _) zero_le_one
-    _ = Real.exp (|β| * ((R * T : ℕ) : ℝ)) := one_mul _
+        Complex.continuous_re.comp (SU3.continuous_trace.comp (continuous_plaquette r t))))))
 
 private theorem wilsonIntegrand_gauge_invariant {R T : ℕ} (β : ℝ)
     (g : GaugeTransform R T) (U : LinkConfig R T) :
@@ -1409,30 +1291,20 @@ private theorem wilsonIntegrand_gauge_invariant {R T : ℕ} (β : ℝ)
   rw [plaquette_gaugeAct, SU3.trace_conj]
 
 private theorem integrable_wilsonIntegrand (R T : ℕ) (β : ℝ) :
-    Integrable (fun p : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-        wilsonIntegrand β ⟨p.1, p.2⟩)
-      ((gridHaar R (T + 1)).prod (gridHaar (R + 1) T)) :=
-  integrable_of_continuous_bound (continuous_wilsonIntegrand R T β) _
-    (fun p => norm_wilsonIntegrand_le β ⟨p.1, p.2⟩)
+    Integrable (wilsonIntegrand (R := R) (T := T) β) (linkHaar R T) :=
+  (continuous_wilsonIntegrand R T β).integrable_of_hasCompactSupport
+    (HasCompactSupport.of_compactSpace _)
 
 private theorem integrable_wilsonIntegrand_axial (R T : ℕ) (β : ℝ) :
     Integrable (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
         wilsonIntegrand β (axialLink p.1 p.2))
       ((rowHaar R).prod (gridHaar R T)) := by
-  have heq : (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
-        wilsonIntegrand β (axialLink p.1 p.2)) =
-      (fun q : (Fin R → Fin (T + 1) → SU3) × (Fin (R + 1) → Fin T → SU3) =>
-        wilsonIntegrand β ⟨q.1, q.2⟩) ∘
-        fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
-          ((axialPlaquetteEquiv R T).symm p, fun _ _ => 1) := by
-    funext ⟨b, pl⟩; rfl
-  have hcont : Continuous (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
-      wilsonIntegrand β (axialLink p.1 p.2)) := by
-    rw [heq]
-    exact (continuous_wilsonIntegrand R T β).comp
+  have hcont_ax : Continuous (fun p : (Fin R → SU3) × (Fin R → Fin T → SU3) =>
+      axialLink p.1 p.2) :=
+    (linkConfigHomeomorph R T).symm.continuous.comp
       ((continuous_axialPlaquetteEquiv_symm R T).prodMk continuous_const)
-  exact integrable_of_continuous_bound hcont _
-    (fun p => norm_wilsonIntegrand_le β (axialLink p.1 p.2))
+  exact ((continuous_wilsonIntegrand R T β).comp hcont_ax).integrable_of_hasCompactSupport
+    (HasCompactSupport.of_compactSpace _)
 
 /-- Exact numerator Haar integral of `(1 / 3) Tr(rectWilsonLoop U)` against the unshifted
 Boltzmann weight. -/

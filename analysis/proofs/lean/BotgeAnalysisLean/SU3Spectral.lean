@@ -6,11 +6,10 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysisLean.SU3Characters
-public import Mathlib.Analysis.Complex.Polynomial.Basic
-public import Mathlib.Analysis.SpecialFunctions.Complex.Arg
-public import Mathlib.LinearAlgebra.Eigenspace.Triangularizable
-public import Mathlib.LinearAlgebra.Matrix.ToLin
-public import Mathlib.Topology.Algebra.Ring.Basic
+public import Mathlib.Topology.Instances.Matrix
+
+import Mathlib.Analysis.Complex.Polynomial.Basic
+import Mathlib.LinearAlgebra.Eigenspace.Triangularizable
 
 /-!
 # Spectral Diagonalization, Matrix Deltoid Surjectivity, and Matrix Characters on `SU(3)`
@@ -1007,6 +1006,44 @@ private theorem altPolyRing_two_by_two (p q : ℕ) (z₁ z₂ z₃ : ℂ) :
       (z₁ ^ 2 * z₂ - z₁ ^ 2 * z₃ - z₂ ^ 2 * z₁ + z₂ ^ 2 * z₃ + z₃ ^ 2 * z₁ - z₃ ^ 2 * z₂)
   ring
 
+private theorem su3Diag_elem_symm (a b : ℝ) :
+    let z₁ : ℂ := Complex.exp (Complex.I * a)
+    let z₂ : ℂ := Complex.exp (Complex.I * b)
+    let z₃ : ℂ := Complex.exp (-Complex.I * (a + b))
+    z₁ * z₂ * z₃ = 1 ∧
+      (su3Diag a b).mat.trace = z₁ + z₂ + z₃ ∧
+      star (su3Diag a b).mat.trace = z₁ * z₂ + z₂ * z₃ + z₃ * z₁ := by
+  intro z₁ z₂ z₃
+  have hprod : z₁ * z₂ * z₃ = 1 := by
+    dsimp [z₁, z₂, z₃]
+    rw [← Complex.exp_add, ← Complex.exp_add]
+    have hsum : Complex.I * (a : ℂ) + Complex.I * (b : ℂ) +
+        -Complex.I * ((a : ℂ) + (b : ℂ)) = 0 := by ring
+    rw [hsum, Complex.exp_zero]
+  have htr : (su3Diag a b).mat.trace = z₁ + z₂ + z₃ := by
+    rw [su3Diag_trace, su3CharTrace]; dsimp [z₁, z₂, z₃]; ring
+  have hstar_of : ∀ z : ℂ, ‖z‖ = 1 → star z = z⁻¹ := fun z hz =>
+    eq_inv_of_mul_eq_one_right (by rw [Complex.star_def, Complex.mul_conj', hz]; simp)
+  have hz1 : star z₁ = z₂ * z₃ := by
+    have hn : ‖z₁‖ = 1 := by
+      dsimp [z₁]; rw [mul_comm Complex.I (a : ℂ)]; exact Complex.norm_exp_ofReal_mul_I a
+    rw [hstar_of z₁ hn]
+    exact (eq_inv_of_mul_eq_one_right (by linear_combination hprod)).symm
+  have hz2 : star z₂ = z₃ * z₁ := by
+    have hn : ‖z₂‖ = 1 := by
+      dsimp [z₂]; rw [mul_comm Complex.I (b : ℂ)]; exact Complex.norm_exp_ofReal_mul_I b
+    rw [hstar_of z₂ hn]
+    exact (eq_inv_of_mul_eq_one_right (by linear_combination hprod)).symm
+  have hz3 : star z₃ = z₁ * z₂ := by
+    have harg : -Complex.I * ((a : ℂ) + (b : ℂ)) = ((-(a + b) : ℝ) : ℂ) * Complex.I := by
+      push_cast; ring
+    have hn : ‖z₃‖ = 1 := by
+      dsimp [z₃]; rw [harg]; exact Complex.norm_exp_ofReal_mul_I (-(a + b))
+    rw [hstar_of z₃ hn]
+    exact (eq_inv_of_mul_eq_one_right (by linear_combination hprod)).symm
+  refine ⟨hprod, htr, ?_⟩
+  rw [htr, star_add, star_add, hz1, hz2, hz3]; ring
+
 /-- Matrix class functions agree identically with the Weyl characters on the maximal torus. -/
 theorem su3MatChar_su3Diag (p q : ℕ) (θ₁ θ₂ : ℝ) :
     su3MatChar p q (su3Diag θ₁ θ₂) = su3Char p q θ₁ θ₂ := by
@@ -1017,46 +1054,7 @@ theorem su3MatChar_su3Diag (p q : ℕ) (θ₁ θ₂ : ℝ) :
   let z₁ : ℂ := Complex.exp (Complex.I * a)
   let z₂ : ℂ := Complex.exp (Complex.I * b)
   let z₃ : ℂ := Complex.exp (-Complex.I * (a + b))
-  have hprod : z₁ * z₂ * z₃ = 1 := by
-    dsimp [z₁, z₂, z₃]
-    rw [← Complex.exp_add, ← Complex.exp_add]
-    have hsum : Complex.I * (a : ℂ) + Complex.I * (b : ℂ) +
-        -Complex.I * ((a : ℂ) + (b : ℂ)) = 0 := by ring
-    rw [hsum, Complex.exp_zero]
-  have htr : (su3Diag a b).mat.trace = z₁ + z₂ + z₃ := by
-    rw [su3Diag_trace, su3CharTrace]; dsimp [z₁, z₂, z₃]; ring
-  have hstar_tr : star (su3Diag a b).mat.trace = z₁ * z₂ + z₂ * z₃ + z₃ * z₁ := by
-    rw [htr, star_add, star_add]
-    have hz1s : star z₁ = z₂ * z₃ := by
-      have hm : z₁ * star z₁ = 1 := by
-        rw [Complex.star_def, Complex.mul_conj']
-        have hn : ‖z₁‖ = 1 := by
-          dsimp [z₁]; rw [mul_comm Complex.I (a : ℂ)]; exact Complex.norm_exp_ofReal_mul_I a
-        simp [hn]
-      have hi : star z₁ = z₁⁻¹ := eq_inv_of_mul_eq_one_right hm
-      rw [hi]
-      exact (eq_inv_of_mul_eq_one_right (by linear_combination hprod)).symm
-    have hz2s : star z₂ = z₃ * z₁ := by
-      have hm : z₂ * star z₂ = 1 := by
-        rw [Complex.star_def, Complex.mul_conj']
-        have hn : ‖z₂‖ = 1 := by
-          dsimp [z₂]; rw [mul_comm Complex.I (b : ℂ)]; exact Complex.norm_exp_ofReal_mul_I b
-        simp [hn]
-      have hi : star z₂ = z₂⁻¹ := eq_inv_of_mul_eq_one_right hm
-      rw [hi]
-      exact (eq_inv_of_mul_eq_one_right (by linear_combination hprod)).symm
-    have hz3s : star z₃ = z₁ * z₂ := by
-      have hm : z₃ * star z₃ = 1 := by
-        rw [Complex.star_def, Complex.mul_conj']
-        have harg : -Complex.I * ((a : ℂ) + (b : ℂ)) = ((-(a + b) : ℝ) : ℂ) * Complex.I := by
-          push_cast; ring
-        have hn : ‖z₃‖ = 1 := by
-          dsimp [z₃]; rw [harg]; exact Complex.norm_exp_ofReal_mul_I (-(a + b))
-        simp [hn]
-      have hi : star z₃ = z₃⁻¹ := eq_inv_of_mul_eq_one_right hm
-      rw [hi]
-      exact (eq_inv_of_mul_eq_one_right (by linear_combination hprod)).symm
-    rw [hz1s, hz2s, hz3s]; ring
+  obtain ⟨hprod, htr, hstar_tr⟩ := su3Diag_elem_symm a b
   have halt2 : altPoly 2 1 0 a b = altPolyRing 2 1 0 z₁ z₂ z₃ := by
     change altPoly (2 : ℕ) (1 : ℕ) (0 : ℕ) a b = _
     exact altPoly_eq_nat_ring 2 1 0 a b
@@ -1093,43 +1091,7 @@ theorem su3MatChar_su3Diag (p q : ℕ) (θ₁ θ₂ : ℝ) :
       let w₁ : ℂ := Complex.exp (Complex.I * u)
       let w₂ : ℂ := Complex.exp (Complex.I * v)
       let w₃ : ℂ := Complex.exp (-Complex.I * (u + v))
-      have hwprod : w₁ * w₂ * w₃ = 1 := by
-        dsimp [w₁, w₂, w₃]
-        rw [← Complex.exp_add, ← Complex.exp_add]
-        have hsum : Complex.I * (u : ℂ) + Complex.I * (v : ℂ) +
-            -Complex.I * ((u : ℂ) + (v : ℂ)) = 0 := by ring
-        rw [hsum, Complex.exp_zero]
-      have hwtr : (su3Diag u v).mat.trace = w₁ + w₂ + w₃ := by
-        rw [su3Diag_trace, su3CharTrace]; dsimp [w₁, w₂, w₃]; ring
-      have hwstar : star (su3Diag u v).mat.trace = w₁ * w₂ + w₂ * w₃ + w₃ * w₁ := by
-        rw [hwtr, star_add, star_add]
-        have h1 : star w₁ = w₂ * w₃ := by
-          have hm : w₁ * star w₁ = 1 := by
-            rw [Complex.star_def, Complex.mul_conj']
-            have hn : ‖w₁‖ = 1 := by
-              dsimp [w₁]; rw [mul_comm Complex.I (u : ℂ)]; exact Complex.norm_exp_ofReal_mul_I u
-            simp [hn]
-          rw [eq_inv_of_mul_eq_one_right hm]
-          exact (eq_inv_of_mul_eq_one_right (by linear_combination hwprod)).symm
-        have h2 : star w₂ = w₃ * w₁ := by
-          have hm : w₂ * star w₂ = 1 := by
-            rw [Complex.star_def, Complex.mul_conj']
-            have hn : ‖w₂‖ = 1 := by
-              dsimp [w₂]; rw [mul_comm Complex.I (v : ℂ)]; exact Complex.norm_exp_ofReal_mul_I v
-            simp [hn]
-          rw [eq_inv_of_mul_eq_one_right hm]
-          exact (eq_inv_of_mul_eq_one_right (by linear_combination hwprod)).symm
-        have h3 : star w₃ = w₁ * w₂ := by
-          have hm : w₃ * star w₃ = 1 := by
-            rw [Complex.star_def, Complex.mul_conj']
-            have harg : -Complex.I * ((u : ℂ) + (v : ℂ)) = ((-(u + v) : ℝ) : ℂ) * Complex.I := by
-              push_cast; ring
-            have hn : ‖w₃‖ = 1 := by
-              dsimp [w₃]; rw [harg]; exact Complex.norm_exp_ofReal_mul_I (-(u + v))
-            simp [hn]
-          rw [eq_inv_of_mul_eq_one_right hm]
-          exact (eq_inv_of_mul_eq_one_right (by linear_combination hwprod)).symm
-        rw [h1, h2, h3]; ring
+      obtain ⟨hwprod, hwtr, hwstar⟩ := su3Diag_elem_symm u v
       have hwalt : altPoly 2 1 0 u v = altPolyRing 2 1 0 w₁ w₂ w₃ := by
         change altPoly (2 : ℕ) (1 : ℕ) (0 : ℕ) u v = _
         exact altPoly_eq_nat_ring 2 1 0 u v
