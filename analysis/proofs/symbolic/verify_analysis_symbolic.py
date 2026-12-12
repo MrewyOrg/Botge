@@ -43,6 +43,8 @@ SU3_EVALUATED_ROW_COUNT = 9
 SU3_TORUS_AREA_4X4 = 16
 SU3_BARS_CREUTZ_TRUNC = 45
 SU3_TORUS_P_MAX = 16
+SU3_FUND_CASIMIR_SCALED = 4
+SU3_HIGHER_CASIMIR_MIN_SCALED = 9
 
 
 class EvaluatedRow(TypedDict):
@@ -350,6 +352,31 @@ def su3_projection_preserves_index_z3(m_val: int) -> bool:
     return bool(solver.check() == z3.unsat)
 
 
+def verify_su3_casimir_min_z3() -> bool:
+    """Prove `irrepCasimir 1 0 = 4/3 < 3 <= irrepCasimir p q` for nontrivial `(p, q)`."""
+    p, q = z3.Ints('p q')
+    solver = z3.Solver()
+    solver.add(p >= 0, q >= 0)
+    nontrivial_higher = z3.Not(
+        z3.Or(
+            z3.And(p == 0, q == 0),
+            z3.And(p == 1, q == 0),
+            z3.And(p == 0, q == 1),
+        )
+    )
+    solver.add(nontrivial_higher)
+    cas_scaled = p * p + p * q + q * q + 3 * p + 3 * q
+    solver.add(
+        z3.Not(
+            z3.And(
+                cas_scaled >= SU3_HIGHER_CASIMIR_MIN_SCALED,
+                cas_scaled > SU3_FUND_CASIMIR_SCALED,
+            )
+        )
+    )
+    return bool(solver.check() == z3.unsat)
+
+
 def _bars_creutz_coeff_mp(
     p: int,
     q: int,
@@ -427,8 +454,10 @@ def _verify_su3_spec_mpmath(spec: SpecPayload) -> None:
         beta = mp.mpf(b_num) / mp.mpf(b_den)
         x = beta / 3
         cache = [mp.besseli(n, x) for n in range(max_idx)]
+        cache2 = [mp.besseli(n, 2 * x) for n in range(max_idx)]
 
         z1 = _bars_creutz_coeff_mp(0, 0, cache)
+        z2 = _bars_creutz_coeff_mp(0, 0, cache2)
         c10 = _bars_creutz_coeff_mp(1, 0, cache)
         c11 = _bars_creutz_coeff_mp(1, 1, cache)
         u10 = c10 / (3 * z1)
@@ -438,14 +467,33 @@ def _verify_su3_spec_mpmath(spec: SpecPayload) -> None:
 
         torus_ratio = mp.mpf(0)
         sphere_ratio = mp.mpf(0)
+        tri_norm_sq = mp.mpf(0)
         for p in range(SU3_TORUS_P_MAX + 1):
             for q in range(SU3_TORUS_P_MAX + 1 - p):
                 c_pq = _bars_creutz_coeff_mp(p, q, cache)
                 dim = (p + 1) * (q + 1) * (p + q + 2) // 2
                 u_pq = c_pq / (dim * z1)
+                tri_norm_sq += (c_pq / z1) ** 2
+                if (p, q) not in ((0, 0), (1, 0), (0, 1)):
+                    require(
+                        condition=u_pq < u10,
+                        message=f'Row ({b_num}/{b_den}): u_({p},{q}) >= u_(1,0)',
+                    )
                 term = u_pq**SU3_TORUS_AREA_4X4
                 torus_ratio += term
                 sphere_ratio += (dim**2) * term
+
+        raw_rem = z2 / (z1**2) - tri_norm_sq
+        require(
+            condition=raw_rem >= -mp.mpf('1e-45'),
+            message=f'Row ({b_num}/{b_den}): negative Parseval complement remainder',
+        )
+        rem = max(mp.mpf(0), raw_rem)
+        d_min = (SU3_TORUS_P_MAX + 2) * (SU3_TORUS_P_MAX + 3) // 2
+        require(
+            condition=rem < (mp.mpf(d_min) ** 2) * (u10**2),
+            message=f'Row ({b_num}/{b_den}): Parseval complement bound failed',
+        )
 
         require(
             condition=mp.mpf(0) < u11 < u10 < mp.mpf(1) and mp.mpf(0) < s10 < s11,
@@ -534,6 +582,66 @@ def verify_spec_mpmath(spec: SpecPayload) -> None:
     _verify_su3_spec_mpmath(spec)
 
 
+def verify_su3_m2_m3_mpmath() -> None:
+    """Cross-check Bessel Turan, strong scaling, YM2 torus continuum, and strong mass gap."""
+    mp.mp.dps = 50
+    for n in range(-4, 5):
+        for x_val in ('0.1', '1.0', '6.0'):
+            x = mp.mpf(x_val)
+            lhs = mp.besseli(n, x) ** 2
+            rhs = mp.besseli(n - 1, x) * mp.besseli(n + 1, x)
+            require(condition=lhs > rhs, message=f'Turan failed at n={n}, x={x_val}')
+
+    beta_strong = mp.mpf('1e-6')
+    max_idx = SU3_BARS_CREUTZ_TRUNC + 15
+    cache_s = [mp.besseli(n, beta_strong / 3) for n in range(max_idx)]
+    z1_s = _bars_creutz_coeff_mp(0, 0, cache_s)
+    for p, q in ((1, 0), (1, 1), (2, 0), (2, 1)):
+        c_pq = _bars_creutz_coeff_mp(p, q, cache_s)
+        dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+        u_pq = c_pq / (dim * z1_s)
+        scaled = u_pq / ((beta_strong / 6) ** (p + q))
+        expected = mp.mpf(1) / (dim * mp.factorial(p) * mp.factorial(q))
+        require(
+            condition=abs(scaled - expected) < mp.mpf('1e-4'),
+            message=f'Strong-coupling scaling mismatch at ({p}, {q})',
+        )
+
+    beta_cut = mp.mpf(1) / mp.mpf(50)
+    cache_cut = [mp.besseli(n, beta_cut / 3) for n in range(max_idx)]
+    z1_cut = _bars_creutz_coeff_mp(0, 0, cache_cut)
+    u10_cut = _bars_creutz_coeff_mp(1, 0, cache_cut) / (3 * z1_cut)
+    for p, q in ((2, 0), (1, 1), (0, 2), (3, 0), (2, 1)):
+        dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+        u_pq = _bars_creutz_coeff_mp(p, q, cache_cut) / (dim * z1_cut)
+        require(condition=u_pq < u10_cut, message=f'Strong gap failed at ({p}, {q})')
+
+    tau = mp.mpf('2.0')
+    ym2_target = mp.mpf(0)
+    for p in range(10):
+        for q in range(10 - p):
+            cas2 = mp.mpf(p * p + p * q + q * q + 3 * p + 3 * q) / 3
+            ym2_target += mp.exp(-3 * cas2 * tau)
+    errs: list[Dynamic] = []
+    for area in (100, 300):
+        beta_a = mp.mpf(area) / tau
+        cache_a = [mp.besseli(n, beta_a / 3) for n in range(max_idx + 30)]
+        z1_a = _bars_creutz_coeff_mp(0, 0, cache_a, truncation=SU3_BARS_CREUTZ_TRUNC + 25)
+        torus_a = mp.mpf(0)
+        for p in range(10):
+            for q in range(10 - p):
+                dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+                u_pq = _bars_creutz_coeff_mp(
+                    p, q, cache_a, truncation=SU3_BARS_CREUTZ_TRUNC + 25
+                ) / (dim * z1_a)
+                torus_a += u_pq**area
+        errs.append(abs(torus_a - ym2_target))
+    require(
+        condition=errs[1] < errs[0] < mp.mpf('0.01'),
+        message=f'Continuum YM2 torus limit failed to converge: {errs}',
+    )
+
+
 def run_all() -> None:
     """Run SymPy, Z3, and 50-digit mpmath verification against `spec.json`."""
     spec = load_spec()
@@ -542,6 +650,7 @@ def run_all() -> None:
     verify_su3_algebra_sympy()
     require(condition=verify_embedding_z3(), message='Z3 embedding verification failed')
     require(condition=verify_su3_embedding_z3(), message='Z3 SU(3) embedding verification failed')
+    require(condition=verify_su3_casimir_min_z3(), message='Z3 SU(3) Casimir min failed')
     for pool_size in (2, 3, 17, 256, 1024):
         require(
             condition=projection_preserves_index_z3(pool_size),
@@ -552,6 +661,7 @@ def run_all() -> None:
             message=f'Z3 SU(3) round-trip failed at M={pool_size}',
         )
     verify_spec_mpmath(spec)
+    verify_su3_m2_m3_mpmath()
 
 
 if __name__ == '__main__':

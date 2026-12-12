@@ -16,9 +16,16 @@ public import BotgeAnalysisLean.ReflectionPositivity
 public import BotgeAnalysisLean.SU3BesselPositivity
 public import BotgeAnalysisLean.SU3CertBounds
 public import BotgeAnalysisLean.SU3Continuum
+public import BotgeAnalysisLean.SU3ContinuumTorus
 public import BotgeAnalysisLean.SU3Gauge
+public import BotgeAnalysisLean.SU3Haar
+public import BotgeAnalysisLean.SU3Lattice
+public import BotgeAnalysisLean.SU3MassGap
 public import BotgeAnalysisLean.SU3MigdalTorus
+public import BotgeAnalysisLean.SU3OSReflection
+public import BotgeAnalysisLean.SU3Parseval
 public import BotgeAnalysisLean.SU3ReflectionPositivity
+public import BotgeAnalysisLean.SU3Spectral
 public import BotgeAnalysisLean.SU3WeylIntegral
 
 /-!
@@ -307,6 +314,196 @@ theorem prop_su3_certificate :
           ((r.torusRatio4x4Lo : ℝ) / 1000000 < su3TorusRatio 16 β ∧
             su3TorusRatio 16 β < (r.torusRatio4x4Hi : ℝ) / 1000000) :=
   BotgeAnalysisLean.prop_su3_certificate
+
+/-! ### Additional Exported M1–M3 Results -/
+
+/-- Axial-gauge plaquette equivalence exported at the paper interface. -/
+noncomputable abbrev axialPlaquetteEquiv (R T : ℕ) :
+    (Fin R → Fin (T + 1) → SU3) ≃ (Fin R → SU3) × (Fin R → Fin T → SU3) :=
+  BotgeAnalysisLean.axialPlaquetteEquiv R T
+
+/-- Planar Wilson-loop area law for arbitrary embedded region `A_loop ≤ A_tot`. -/
+theorem su3PlanarLoopRatio_eq_area_law {A_loop A_tot : ℕ} (hle : A_loop ≤ A_tot)
+    (p q : ℕ) {β : ℝ} (hβ : 0 < β) :
+    su3PlanarLoopRatio A_loop A_tot p q β = su3CharRatio p q β ^ A_loop ∧
+      su3CharRatio p q β ^ A_loop =
+        Real.exp (-su3StringTension p q β * (A_loop : ℝ)) :=
+  BotgeAnalysisLean.su3PlanarLoopRatio_eq_area_law hle p q hβ
+
+/-- Exact Creutz ratio equals the character-ratio string tension `σ_{p,q}(β)`. -/
+theorem su3CreutzRatio_eq_stringTension (p q R T : ℕ) {β : ℝ} (hβ : 0 < β) :
+    let W : ℕ → ℕ → ℝ := fun r t => su3CharRatio p q β ^ (r * t);
+    -Real.log ((W (R + 1) (T + 1) * W R T) / (W (R + 1) T * W R (T + 1))) =
+      su3StringTension p q β :=
+  BotgeAnalysisLean.su3CreutzRatio_eq_stringTension p q R T hβ
+
+/-- Label `thm:su3-gauge-invariance` (flatness iff zero Wilson action). -/
+theorem thm_su3_gauge_action_zero_iff {R T : ℕ} {β : ℝ} (hβ : 0 < β) (V : SU3)
+    (U : LinkConfig R T) :
+    (V.mat.trace.re = 3 ↔ V = 1) ∧
+      (wilsonAction β U = 0 ↔ ∃ g : GaugeTransform R T, U = gaugeAct g 1) :=
+  ⟨BotgeAnalysisLean.SU3.trace_re_eq_three_iff V,
+    BotgeAnalysisLean.wilsonAction_eq_zero_iff hβ U⟩
+
+/-- Label `thm:su3-gauge-invariance` (zero action iff pure gauge). -/
+theorem thm_su3_wilsonAction_eq_zero_iff {R T : ℕ} {β : ℝ} (hβ : 0 < β) (U : LinkConfig R T) :
+    wilsonAction β U = 0 ↔ ∃ g : GaugeTransform R T, U = gaugeAct g 1 :=
+  BotgeAnalysisLean.wilsonAction_eq_zero_iff hβ U
+
+/-- Label `thm:su3-gauge-invariance` (periodic cylinder, torus, sphere, and reflection lattice
+gauge, `ℤ₃` center, and `Θ` symmetries). -/
+theorem thm_su3_periodic_lattices {A L T : ℕ} (hL : 0 < L) {ω : ℂ} (hω : ω ^ 3 = 1) (β : ℝ)
+    (gc : CylinderGauge L T) (Uc : CylinderLinkConfig L T) (tc : Fin (T + 1))
+    (gt : TorusGauge L T) (Ut : TorusLinkConfig L T) (tt : Fin T)
+    (gs : SU3) (Ps : SpherePlaquetteConfig A)
+    (gNeg gPos : CylinderGauge L T) (Ur : ReflectConfig L T) :
+    cylinderWilsonAction β (cylinderGaugeAct gc Uc) = cylinderWilsonAction β Uc ∧
+      cylinderWilsonAction β (cylinderCenterAct hω Uc) = cylinderWilsonAction β Uc ∧
+      cylinderPolyakov (cylinderCenterAct hω Uc) tc =
+        su3CenterElem hω * cylinderPolyakov Uc tc ∧
+      torusWilsonAction β (torusGaugeAct gt Ut) = torusWilsonAction β Ut ∧
+      torusWilsonAction β (torusCenterAct hω Ut) = torusWilsonAction β Ut ∧
+      torusPolyakov (torusCenterAct hω Ut) tt = su3CenterElem hω * torusPolyakov Ut tt ∧
+      sphereWilsonAction β (sphereConjAct gs Ps) = sphereWilsonAction β Ps ∧
+      reflectTheta (reflectTheta Ur) = Ur ∧
+      reflectWilsonAction β (reflectTheta Ur) = reflectWilsonAction β Ur ∧
+      reflectWilsonAction β (reflectGaugeAct gNeg gPos Ur) = reflectWilsonAction β Ur ∧
+      reflectWilsonAction β (reflectCenterAct hω Ur) = reflectWilsonAction β Ur :=
+  ⟨BotgeAnalysisLean.cylinderWilsonAction_gauge_invariant β gc Uc,
+    BotgeAnalysisLean.cylinderCenterAct_wilsonAction hω β Uc,
+    BotgeAnalysisLean.cylinderCenterAct_polyakov hL hω Uc tc,
+    BotgeAnalysisLean.torusWilsonAction_gauge_invariant β gt Ut,
+    BotgeAnalysisLean.torusCenterAct_wilsonAction hω β Ut,
+    BotgeAnalysisLean.torusCenterAct_polyakov hL hω Ut tt,
+    BotgeAnalysisLean.sphereWilsonAction_conj_invariant β gs Ps,
+    BotgeAnalysisLean.reflectTheta_involutive Ur,
+    BotgeAnalysisLean.reflectWilsonAction_theta β Ur,
+    BotgeAnalysisLean.reflectWilsonAction_gauge_invariant β gNeg gPos Ur,
+    BotgeAnalysisLean.reflectWilsonAction_centerAct hω β Ur⟩
+
+/-- Label `thm:su3-deltoid` (unitary diagonalization, trace deltoid iff, and class-function
+characters). -/
+theorem thm_su3_spectral_deltoid_chars (p q : ℕ) (Q U : SU3) (x y θ₁ θ₂ : ℝ) :
+    (U.mat.trace.re = 3 ↔ U = 1) ∧
+      (∃ P : SU3, ∃ a b : ℝ, P * U * P⁻¹ = su3Diag a b) ∧
+      ((∃ V : SU3, V.mat.trace / 3 = ⟨x, y⟩) ↔ x ^ 2 + y ^ 2 ≤ 1 ∧ 0 ≤ su3DeltoidPoly x y) ∧
+      su3MatChar p q (Q * U * Q⁻¹) = su3MatChar p q U ∧
+      su3MatChar p q (su3Diag θ₁ θ₂) = su3Char p q θ₁ θ₂ ∧
+      su3MatChar 1 0 U = U.mat.trace ∧
+      su3MatChar 0 1 U = star U.mat.trace :=
+  ⟨BotgeAnalysisLean.SU3.trace_re_eq_three_iff U,
+    BotgeAnalysisLean.SU3.exists_conj_su3Diag U,
+    BotgeAnalysisLean.exists_su3_trace_iff_deltoid x y,
+    BotgeAnalysisLean.su3MatChar_conj p q Q U,
+    BotgeAnalysisLean.su3MatChar_su3Diag p q θ₁ θ₂,
+    BotgeAnalysisLean.su3MatChar_one_zero U,
+    BotgeAnalysisLean.su3MatChar_zero_one U⟩
+
+/-- Label `thm:su3-bessel-fourier` (modified Bessel ODE and Turán log-concavity inequality). -/
+theorem thm_su3_bessel_ode_turan (n : ℤ) (x : ℝ) (hx : 0 < x) :
+    (x ^ 2 * deriv (deriv (besselI n)) x + x * deriv (besselI n) x -
+        (x ^ 2 + (n : ℝ) ^ 2) * besselI n x = 0) ∧
+      besselI (n - 1) x * besselI (n + 1) x < besselI n x ^ 2 :=
+  ⟨BotgeAnalysisLean.besselI_ode n x, BotgeAnalysisLean.besselI_turan n hx⟩
+
+/-- Label `thm:su3-weyl-characters` (exact `SU(3)` Parseval equality and Boltzmann expansion). -/
+theorem thm_su3_parseval_expansion (β θ₁ θ₂ : ℝ) :
+    (∑' r : ℕ × ℕ, su3CharCoeff r.1 r.2 β ^ 2 = su3PlaqZ (2 * β)) ∧
+      Complex.exp ((β / 3 * su3CosTrace θ₁ θ₂ : ℝ) : ℂ) =
+        ∑' r : ℕ × ℕ, (su3CharCoeff r.1 r.2 β : ℂ) * su3Char r.1 r.2 θ₁ θ₂ :=
+  ⟨BotgeAnalysisLean.su3_parseval_eq β, BotgeAnalysisLean.su3_boltzmann_char_expansion β θ₁ θ₂⟩
+
+/-- Label `thm:su3-weyl-bessel` (open-lattice Haar partition function factorization and matrix
+Wilson-loop area law). -/
+theorem thm_su3_haar_area_law (R T : ℕ) (β : ℝ) :
+    su3HaarRectZ R T β = su3HaarPlaqZ β ^ (R * T) ∧
+      su3HaarWilsonZ R T β = Real.exp (-β * ((R * T : ℕ) : ℝ)) * su3HaarRectZ R T β ∧
+      (∫ U : LinkConfig R T,
+          (1 / 3 : ℂ) * (rectWilsonLoop U).mat.trace * (Real.exp (-wilsonAction β U) : ℂ)
+          ∂linkHaar R T) / (su3HaarWilsonZ R T β : ℂ) =
+        (((su3HaarFundRatio β ^ (R * T)) : ℝ) : ℂ) :=
+  ⟨BotgeAnalysisLean.su3HaarRectZ_eq_pow R T β,
+    BotgeAnalysisLean.su3HaarWilsonZ_eq_mul_rectZ R T β,
+    BotgeAnalysisLean.su3Haar_wilsonLoop_area_law R T β⟩
+
+/-- Label `thm:su3-migdal-torus` (exact Casimir minimum and universal minimal-gap dominance across
+strong, weak, and all 9 allowed certificate couplings). -/
+theorem thm_su3_mass_gap_minimal :
+    (∀ (p q : ℕ), ¬(p = 0 ∧ q = 0) → ¬(p = 1 ∧ q = 0) → ¬(p = 0 ∧ q = 1) →
+      irrepCasimir 1 0 < irrepCasimir p q) ∧
+      (∀ {β : ℝ}, 0 < β → β ≤ 1 / 50 →
+        ∀ (p q : ℕ), ¬(p = 0 ∧ q = 0) → ¬(p = 1 ∧ q = 0) → ¬(p = 0 ∧ q = 1) →
+          su3CharRatio p q β < su3CharRatio 1 0 β ∧
+            su3StringTension 1 0 β < su3StringTension p q β) ∧
+      (∃ β₀ : ℝ, 0 < β₀ ∧ ∀ {β : ℝ}, β₀ ≤ β →
+        ∀ (p q : ℕ), ¬(p = 0 ∧ q = 0) → ¬(p = 1 ∧ q = 0) → ¬(p = 0 ∧ q = 1) →
+          su3CharRatio p q β < su3CharRatio 1 0 β ∧
+            su3StringTension 1 0 β < su3StringTension p q β) ∧
+      (∀ c ∈ su3AllowedCouplings,
+        let β : ℝ := (c.1 : ℝ) / (c.2 : ℝ)
+        ∀ (p q : ℕ), ¬(p = 0 ∧ q = 0) → ¬(p = 1 ∧ q = 0) → ¬(p = 0 ∧ q = 1) →
+          su3CharRatio p q β < su3CharRatio 1 0 β ∧
+            su3StringTension 1 0 β < su3StringTension p q β) ∧
+      (∀ c ∈ su3AllowedCouplings,
+        let β : ℝ := (c.1 : ℝ) / (c.2 : ℝ)
+        ∀ {L : ℕ}, 1 ≤ L →
+          ∀ (p q : ℕ), ¬(p = 0 ∧ q = 0) → ¬(p = 1 ∧ q = 0) → ¬(p = 0 ∧ q = 1) →
+            su3CylinderEig L p q β < su3CylinderEig L 1 0 β ∧
+              su3MassGap L β < (L : ℝ) * su3StringTension p q β) :=
+  ⟨fun _ _ => BotgeAnalysisLean.irrepCasimir_one_zero_strict_min,
+    fun h0 h1 _ _ => BotgeAnalysisLean.su3_mass_gap_dominance_strong h0 h1,
+    BotgeAnalysisLean.su3_mass_gap_dominance_weak,
+    BotgeAnalysisLean.su3_mass_gap_dominance_allowed,
+    BotgeAnalysisLean.su3_cylinder_mass_gap_minimal_allowed⟩
+
+/-- Label `thm:su3-continuum-limit` (general strong-coupling scaling, continuum YM₂ torus
+convergence, and finite-torus Creutz ratio limit). -/
+theorem thm_su3_continuum_ym2_strong (p q L R : ℕ) (hL : 1 ≤ L) {β τ : ℝ}
+    (hβ : 0 < β) (hτ : 0 < τ) :
+    Tendsto (fun b : ℝ => su3CharRatio p q b / (b / 6) ^ (p + q))
+        (nhdsWithin 0 (Set.Ioi 0))
+        (nhds (1 / ((irrepDim p q : ℝ) * (p.factorial : ℝ) * (q.factorial : ℝ)))) ∧
+      Tendsto (fun b : ℝ => su3StringTension p q b / su3StringTension 1 0 b)
+        (nhdsWithin 0 (Set.Ioi 0)) (nhds ((p + q : ℕ) : ℝ)) ∧
+      Tendsto (fun A : ℕ => su3TorusRatio A ((A : ℝ) / τ)) atTop
+        (nhds (∑' r : ℕ × ℕ, Real.exp (-3 * irrepCasimir r.1 r.2 * τ))) ∧
+      Tendsto (fun T' : ℕ => su3TorusCreutzRatio L R T' β) atTop
+        (nhds ((L : ℝ) * su3StringTension 1 0 β)) :=
+  ⟨BotgeAnalysisLean.tendsto_su3CharRatio_strong_general p q,
+    BotgeAnalysisLean.tendsto_su3StringTension_strong_div p q,
+    BotgeAnalysisLean.tendsto_su3TorusRatio_continuum_ym2 hτ,
+    BotgeAnalysisLean.tendsto_su3TorusCreutzRatio hL hβ⟩
+
+/-- Label `thm:su3-reflection-positivity` (strict PD kernels, multi-slice OS reflection
+positivity, and self-adjoint positive gauge-invariant transfer operator `T_β`). -/
+theorem thm_su3_os_reflection_transfer :
+    (∀ {β : ℝ}, 0 < β → ∀ {n : ℕ} {U : Fin n → SU3}, Function.Injective U →
+      ∀ {f : Fin n → ℝ}, f ≠ 0 →
+        0 < ∑ i : Fin n, ∑ j : Fin n, f i * f j * su3TransferKernel β (U i) (U j)) ∧
+      (∀ {β : ℝ}, 0 < β → ∀ {n L : ℕ} {U : Fin n → Fin L → SU3}, Function.Injective U →
+        ∀ {f : Fin n → ℝ}, f ≠ 0 →
+          0 < ∑ i : Fin n, ∑ j : Fin n,
+            f i * f j * ∏ r : Fin L, su3TransferKernel β (U i r) (U j r)) ∧
+      (∀ {L T : ℕ} {β : ℝ}, 0 ≤ β → ∀ {F : CylinderLinkConfig L T → ℝ}, Continuous F →
+        0 ≤ ∫ U : ReflectConfig L T,
+          F U.pos * F (reflectTheta U).pos * Real.exp (-reflectWilsonAction β U)
+            ∂reflectHaar L T) ∧
+      (∀ (L : ℕ) (β : ℝ), IsSelfAdjoint (su3TransferOp L β)) ∧
+      (∀ (L : ℕ) {β : ℝ}, 0 ≤ β → ∀ ψ : MeasureTheory.Lp ℂ 2 (rowHaar L),
+        0 ≤ (inner ℂ ψ (su3TransferOp L β ψ)).re ∧
+          (inner ℂ ψ (su3TransferOp L β ψ)).im = 0) ∧
+      (∀ (L : ℕ) (β : ℝ) (g : Fin L → SU3) (ψ : MeasureTheory.Lp ℂ 2 (rowHaar L)),
+        su3TransferOp L β (MeasureTheory.Lp.compMeasurePreserving (sliceGaugeAct g)
+          (measurePreserving_sliceGaugeAct L g) ψ) = su3TransferOp L β ψ ∧
+        MeasureTheory.Lp.compMeasurePreserving (sliceGaugeAct g)
+          (measurePreserving_sliceGaugeAct L g) (su3TransferOp L β ψ) = su3TransferOp L β ψ) :=
+  ⟨fun hβ _ _ hU _ hf => BotgeAnalysisLean.su3TransferKernel_strict_pd hβ hU hf,
+    fun hβ _ _ _ hU _ hf => BotgeAnalysisLean.su3SpatialSlice_strict_pd hβ hU hf,
+    fun hβ _ hF => BotgeAnalysisLean.su3_os_reflection_positivity_real hβ hF,
+    BotgeAnalysisLean.su3TransferOp_isSelfAdjoint,
+    fun L _ hβ ψ => BotgeAnalysisLean.su3TransferOp_pos_semidef L hβ ψ,
+    fun L β g ψ => ⟨BotgeAnalysisLean.su3TransferOp_comp_gaugeAct L β g ψ,
+      BotgeAnalysisLean.gaugeAct_comp_su3TransferOp L β g ψ⟩⟩
 
 end
 

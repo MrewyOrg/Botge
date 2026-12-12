@@ -29,7 +29,7 @@ open Complex MeasureTheory
 
 /-! ### Part D: Two-Regime Dominating Bound & Migdal-Witten 2D YM Limit -/
 
-private theorem regime1_exponential_bound
+theorem regime1_exponential_bound
     {β₀ MZ : ℝ} (hβ₀ : 1 ≤ β₀) (hMZ : 0 < MZ)
     (hZ : ∀ {β : ℝ}, β₀ ≤ β → β ^ 4 * (Real.exp (-β) * su3PlaqZ β) ≤ MZ) :
     ∃ c₁ : ℝ, 0 < c₁ ∧ ∀ (p q : ℕ) {β : ℝ}, β₀ ≤ β →
@@ -202,7 +202,7 @@ private theorem osc_interval_lb {ω φ : ℝ} (hω : 8 ≤ |ω|) :
   linarith [show (1 - Real.sin (ω * 1 + φ) / ω) - (1 / 2 - Real.sin (ω * (1 / 2) + φ) / ω) =
     1 / 2 - (Real.sin (ω * 1 + φ) - Real.sin (ω * (1 / 2) + φ)) / ω by ring]
 
-private theorem regime2_oscillation_gap
+theorem regime2_oscillation_gap
     {β₀ MZ : ℝ} (hβ₀ : 1 ≤ β₀) (hMZ : 0 < MZ)
     (hZ : ∀ {β : ℝ}, β₀ ≤ β → β ^ 4 * (Real.exp (-β) * su3PlaqZ β) ≤ MZ) :
     ∃ c₂ : ℝ, 0 < c₂ ∧ c₂ < 1 ∧ ∀ (p q : ℕ) {β : ℝ}, β₀ ≤ β →

@@ -359,51 +359,69 @@ satisfy \( \omega^3 = 1 \).
   \item Each plaquette transforms covariantly by conjugation,
   \( {U_{\square}(g \cdot U)}_{r,t} = g_{r,t}\,{U_{\square}(U)}_{r,t}\,g_{r,t}^{-1} \), preserving
   both the Wilson action \( S_W(g \cdot U) = S_W(U) \ge 0 \) and the closed rectangular
-  Wilson loop trace \( \Tr W_{R,T}(g \cdot U) = \Tr W_{R,T}(U) \).
+  Wilson loop trace \( \Tr W_{R,T}(g \cdot U) = \Tr W_{R,T}(U) \); moreover
+  \( \operatorname{Re}\Tr V = 3 \iff V = I_3 \) and \( S_W(U) = 0 \) if and only if
+  \( U = g \cdot \mathbf{1} \) is pure gauge.
   \item Scalar center elements \( z_\omega = \omega I_3 \in \Z_3 \subset \SU \) commute with
   every link matrix. Acting with \( z_\omega \) on the horizontal links of the constant-space
   slice \( r = 0 \) preserves \( S_W(z_\omega \cdot U) = S_W(U) \) while rotating every
   horizontal Polyakov line across that slice by \( z_\omega \).
-  \item There exists an explicit site gauge transformation \( g_{\mathrm{ax}}(U) \) such that
-  every vertical link in \( g_{\mathrm{ax}}(U) \cdot U \) equals \( I_3 \) (axial gauge).
+  \item An explicit axial-gauge transformation \( g_{\mathrm{ax}}(U) \) sets every vertical link
+  to \( I_3 \), yielding a bijection to base-and-plaquette coordinates. The analogous
+  gauge and \( \Z_3 \) center symmetries extend verbatim to periodic cylinder, two-torus,
+  two-sphere, and time-reflected cylinder lattices together with the time-reflection involution
+  \( \Theta \) satisfying \( \Theta^2 = \mathrm{id} \) and \( S_W^{\mathrm{refl}}(\Theta U) = S_W^{\mathrm{refl}}(U) \).
 \end{enumerate}
 \end{theorem}
 
-For any \( U \in \SU \), maximal-torus diagonalization brings eigenvalues to
-\( (e^{i\theta_1}, e^{i\theta_2}, e^{-i(\theta_1+\theta_2)}) \) with normalized trace
+For any \( U \in \SU \), maximal-torus diagonalization yields \( Q \in \SU \) and
+\( \theta_1, \theta_2 \in \R \) such that
+\( Q U Q^{-1} = \operatorname{diag}(e^{i\theta_1}, e^{i\theta_2}, e^{-i(\theta_1+\theta_2)}) \)
+with normalized trace
 \( w(\theta_1,\theta_2) = \frac{1}{3}(e^{i\theta_1} + e^{i\theta_2} + e^{-i(\theta_1+\theta_2)}) \)
 and squared Vandermonde modulus
 \( |\Delta(\theta_1,\theta_2)|^2 = |e^{i\theta_1} - e^{i\theta_2}|^2 |e^{i\theta_2} - e^{-i(\theta_1+\theta_2)}|^2 |e^{-i(\theta_1+\theta_2)} - e^{i\theta_1}|^2 \).
 
-\begin{theorem}[Steiner deltoid domain of normalized \( \SU \) traces]\label{thm:su3-deltoid}
+\begin{theorem}[Unitary diagonalization, Steiner deltoid, and matrix characters]\label{thm:su3-deltoid}
 Define the quartic deltoid discriminant polynomial
 \[
   D(x, y) \coloneqq 1 + 8(x^3 - 3xy^2) - 6(x^2 + y^2) - 3{(x^2 + y^2)}^2.
 \]
-For all \( \theta_1, \theta_2, \varphi \in \R \), setting \( x = \operatorname{Re} w(\theta_1,\theta_2) \)
-and \( y = \operatorname{Im} w(\theta_1,\theta_2) \):
+For all \( U, Q \in \SU \), \( p, q \in \N \), and \( \theta_1, \theta_2, \varphi, x, y \in \R \):
 \begin{enumerate}
-  \item \( |\Delta(\theta_1,\theta_2)|^2 = 27\,D(x, y) \ge 0 \), with \( D(x, y) = 0 \) if and only
-  if at least two eigenvalues coincide, in which case \( w(\theta_1,\theta_2) \) lies on the
-  three-cusped hypocycloid boundary \( \gamma(\varphi) = \frac{1}{3}(2e^{i\varphi} + e^{-2i\varphi}) \)
-  satisfying \( D(\operatorname{Re}\gamma(\varphi), \operatorname{Im}\gamma(\varphi)) = 0 \).
-  \item The three cusps occur at the center vertices \( w(0,0) = 1 \),
-  \( w(2\pi/3, 2\pi/3) = e^{2\pi i/3} \), and \( w(-2\pi/3, -2\pi/3) = e^{-2\pi i/3} \), with
-  reflection \( w(-\theta_1,-\theta_2) = \overline{w(\theta_1,\theta_2)} \) and coordinate bounds
-  \( -\tfrac{1}{2} \le \operatorname{Re} w(\theta_1,\theta_2) \le 1 \) and
-  \( |\operatorname{Im} w(\theta_1,\theta_2)| \le \sqrt{3}/2 \).
+  \item Every \( U \in \SU \) is unitarily conjugate to a maximal-torus diagonal matrix, and a
+  complex number \( x + i y \) satisfies \( \tfrac{1}{3}\Tr U = x + i y \) for some \( U \in \SU \)
+  if and only if \( x^2 + y^2 \le 1 \) and \( D(x, y) \ge 0 \).
+  \item Setting \( w = w(\theta_1,\theta_2) \),
+  \( |\Delta(\theta_1,\theta_2)|^2 = 27\,D(\operatorname{Re} w, \operatorname{Im} w) \ge 0 \),
+  vanishing if and only if two eigenvalues coincide, with boundary parameterization
+  \( \gamma(\varphi) = \frac{1}{3}(2e^{i\varphi} + e^{-2i\varphi}) \) satisfying
+  \( D(\operatorname{Re}\gamma(\varphi), \operatorname{Im}\gamma(\varphi)) = 0 \), cusps at
+  \( w(0,0) = 1 \) and \( w(\pm 2\pi/3, \pm 2\pi/3) = e^{\pm 2\pi i/3} \),
+  \( -\tfrac{1}{2} \le \operatorname{Re} w \le 1 \), and \( |\operatorname{Im} w| \le \sqrt{3}/2 \).
+  \item Global Schur-Weyl class functions \( \chi_{p,q}^{\mathrm{mat}} \) on \( \SU \) satisfy
+  \[
+    \chi_{p,q}^{\mathrm{mat}}(Q U Q^{-1}) = \chi_{p,q}^{\mathrm{mat}}(U),
+    \qquad
+    \chi_{1,0}^{\mathrm{mat}}(U) = \Tr U,
+    \qquad
+    \chi_{0,1}^{\mathrm{mat}}(U) = \overline{\Tr U},
+  \]
+  and agree with \( \chi_{p,q}(\theta_1, \theta_2) \) on maximal-torus diagonal matrices.
 \end{enumerate}
 \end{theorem}
 
 \section{Modified Bessel Series, Weyl Integration, and Bars-Creutz Expansion}\label{sec:su3-bessel}
 
-\begin{theorem}[Modified Bessel identities and Jacobi-Anger Fourier series]\label{thm:su3-bessel-fourier}
+\begin{theorem}[Modified Bessel ODE, Tur\'an inequality, and Jacobi-Anger series]\label{thm:su3-bessel-fourier}
 For \( n \in \Z \), \( m, K \in \N \), \( x \ge 0 \), and \( \theta \in \R \), define
 \[
   I_n(x) \coloneqq \sum_{k=0}^{\infty} \frac{{(x/2)}^{2k + |n|}}{k!\,(k + |n|)!}.
 \]
 Then \( I_{-n}(x) = I_n(x) \), \( I_n(0) = \delta_{n,0} \), \( I_n(x) \ge 0 \),
-\( I_n'(x) = \tfrac{1}{2}(I_{n-1}(x) + I_{n+1}(x)) \), and \( 2n\,I_n(x) = x(I_{n-1}(x) - I_{n+1}(x)) \).
+\( I_n'(x) = \tfrac{1}{2}(I_{n-1}(x) + I_{n+1}(x)) \), \( 2n\,I_n(x) = x(I_{n-1}(x) - I_{n+1}(x)) \),
+\( x^2 I_n''(x) + x I_n'(x) - (x^2 + n^2) I_n(x) = 0 \), and \( I_{n-1}(x) I_{n+1}(x) < {I_n(x)}^2 \)
+whenever \( x > 0 \).
 Moreover:
 \begin{enumerate}
   \item \( I_m(x) \le \dfrac{{(x/2)}^m}{m!} \exp\left(\dfrac{{(x/2)}^2}{m + 1}\right) \).
@@ -449,16 +467,22 @@ Then:
   \[
     \chi_{1,0}\chi_{p,q} = \chi_{p+1,q} + \mathbf{1}_{p > 0}\,\chi_{p-1,q+1} + \mathbf{1}_{q > 0}\,\chi_{p,q-1},
   \]
-  and the Weyl integral satisfies exact \( L^2 \) orthonormality:
+  and the Weyl integral satisfies exact \( L^2 \) orthonormality, completeness
+  (Parseval identity \( \sum_{r \in \N^2} {c_r(\beta)}^2 = z_1(2\beta) \)), and uniformly
+  convergent Boltzmann character expansion:
   \[
-    \int_{\SU} \overline{\chi_{p,q}(\theta_1,\theta_2)}\,\chi_{p',q'}(\theta_1,\theta_2)\,dU_{\mathrm{Weyl}}
-    = \delta_{p,p'}\,\delta_{q,q'}.
+    \begin{gathered}
+      \int_{\SU} \overline{\chi_{p,q}(\theta_1,\theta_2)}\,\chi_{p',q'}(\theta_1,\theta_2)\,dU_{\mathrm{Weyl}}
+      = \delta_{p,p'}\,\delta_{q,q'}, \\
+      e^{(\beta/3)(\cos\theta_1 + \cos\theta_2 + \cos(\theta_1+\theta_2))}
+      = \sum_{r \in \N^2} c_r(\beta)\,\chi_r(\theta_1,\theta_2).
+    \end{gathered}
   \]
 \end{enumerate}
 \end{theorem}
 
-\begin{theorem}[Bars-Creutz Bessel-determinant series and single-plaquette positivity]\label{thm:su3-weyl-bessel}
-Let \( (p, q) \neq (0, 0) \), \( \beta > 0 \), and \( R, T \in \N \). Define the Bars-Creutz
+\begin{theorem}[Bars-Creutz series, open-lattice Haar factorization, and area law]\label{thm:su3-weyl-bessel}
+Let \( (p, q) \neq (0, 0) \), \( \beta > 0 \), and \( R, T, A_{\mathrm{loop}} \le A_{\mathrm{tot}} \in \N \). Define the Bars-Creutz
 determinant series
 \[
   c_{p,q}(\beta) \coloneqq \sum_{k \in \Z} \det_{1 \le a, b \le 3}
@@ -478,8 +502,12 @@ and string tension \( \sigma_{p,q}(\beta) \coloneqq -\ln u_{p,q}(\beta) \). Then
   \item \( c_{p,q}(\beta) = c_{q,p}(\beta) > 0 \), \( z_1(0) = 1 \),
   \( 0 < u_{p,q}(\beta) < 1 \), \( \sigma_{p,q}(\beta) > 0 \), and
   \( z_1'(\beta) = \frac{1}{3}\,c_{1,0}(\beta) \).
-  \item With free boundary conditions on an open \( R \times T \) rectangle, the partition
-  function factorizes completely as \( Z_{R \times T}^{\mathrm{open}}(\beta) = {z_1(\beta)}^{RT} \).
+  \item Under Weyl-integrated plaquette factorization on \( A_{\mathrm{tot}} \) plaquettes,
+  \( Z_{R \times T}^{\mathrm{open}}(\beta) = {z_1(\beta)}^{RT} \) and any embedded loop of area
+  \( A_{\mathrm{loop}} \) obeys \( {u_{p,q}(\beta)}^{A_{\mathrm{loop}}} = e^{-\sigma_{p,q}(\beta) A_{\mathrm{loop}}} \).
+  Independently on the full matrix link space \( \SU^{|E|} \) with compact Haar product measure,
+  \( Z_{R \times T}^{\mathrm{Haar}}(\beta) = e^{-\beta RT}{z_1^{\mathrm{Haar}}(\beta)}^{RT} \) and
+  \( \bigl\langle \tfrac{1}{3}\Tr W_{R,T} \bigr\rangle_{R,T,\beta}^{\mathrm{Haar}} = {(u_{1,0}^{\mathrm{Haar}}(\beta))}^{RT} \).
 \end{enumerate}
 \end{theorem}
 
@@ -489,8 +517,8 @@ Because a two-torus \( T^2 \) has Euler characteristic \( \chi(T^2) = 0 \), each
 representation contributes weight \( d_{p,q}^{2-2g} = 1 \) to the genus-1 torus partition ratio,
 whereas a genus-0 two-sphere \( S^2 \) carries multiplicity \( d_{p,q}^2 \).
 
-\begin{theorem}[Migdal genus-1 torus expansion, sphere bound, and cylinder gap]\label{thm:su3-migdal-torus}
-Let \( A \ge 2 \), \( L \ge 1 \), \( R \in \N \), \( (p, q) \neq (0, 0) \) with nonzero
+\begin{theorem}[Migdal torus expansion, Creutz ratio, and minimal mass gap]\label{thm:su3-migdal-torus}
+Let \( A \ge 2 \), \( L \ge 1 \), \( R, T \in \N \), \( (p, q) \neq (0, 0) \) with nonzero
 triality \( (p + 2q) \bmod 3 \neq 0 \), \( \beta > 0 \), and finite set
 \( F \subset \N \times \N \). Define
 \[
@@ -507,9 +535,15 @@ mass gap \( m_1(L, \beta) \coloneqq L\,\sigma_{1,0}(\beta) \). Then:
     \qquad
     1 < \mathcal{R}_{T^2}(A, \beta) \le \mathcal{R}_{S^2}(A, \beta).
   \]
-  \item \emph{Spectral gap and center projection:} \( 0 < \lambda_{L,p,q}(\beta) < 1 \),
-  \( m_1(L, \beta) > 0 \), and summing \( \chi_{p,q} \) over the three \( \Z_3 \) center
-  shifts vanishes identically for every nonzero-triality representation.
+  \item \emph{Spectral gap, Creutz ratio, and center projection:} \( 0 < \lambda_{L,p,q}(\beta) < 1 \),
+  \( m_1(L, \beta) > 0 \), the area-law Creutz ratio satisfies
+  \( -\ln \frac{W_{R+1,T+1} W_{R,T}}{W_{R+1,T} W_{R,T+1}} = \sigma_{p,q}(\beta) \), and summing
+  \( \chi_{p,q} \) over the three \( \Z_3 \) center shifts vanishes identically.
+  \item \emph{Minimal-gap dominance:} \( C_2(1, 0) = \tfrac{4}{3} < C_2(p, q) \) for all
+  \( (p, q) \notin \{(0,0),(1,0),(0,1)\} \); moreover \( u_{p,q}(\beta) < u_{1,0}(\beta) \) and
+  \( \sigma_{1,0}(\beta) < \sigma_{p,q}(\beta) \) (hence \( m_1(L, \beta) < L\,\sigma_{p,q}(\beta) \))
+  universally for strong couplings \( 0 < \beta \le 1/50 \), sufficiently weak couplings
+  \( \beta \ge \beta_0 \), and every admissible coupling in~\cref{def:su3-embedding}.
   \item \emph{Asymptotic limits:} for spatial circumference \( L \ge 1 \), separation \( R \in \N \),
   and temporal extent \( T' \ge R \), define the fundamental Polyakov two-point correlator on the
   \( L \times T' \) torus by
@@ -530,37 +564,52 @@ mass gap \( m_1(L, \beta) \coloneqq L\,\sigma_{1,0}(\beta) \). Then:
 \end{enumerate}
 \end{theorem}
 
-\begin{theorem}[Strong-coupling asymptotics, monotonicity, and Casimir scaling]\label{thm:su3-continuum-limit}
-Let \( (p, q) \neq (0, 0) \).
+\begin{theorem}[Strong-coupling asymptotics, continuum \texorpdfstring{\(\mathrm{YM}_2\)}{YM2} torus, and Casimir scaling]\label{thm:su3-continuum-limit}
+Let \( (p, q) \neq (0, 0) \), \( L \ge 1 \), \( R \in \N \), \( \beta > 0 \), and dimensionless
+continuum torus area \( \tau > 0 \).
 \begin{enumerate}
-  \item For \( 0 \le \beta \le \tfrac{1}{2} \), \( |u_{1,0}(\beta) - \beta/18| \le 2\beta^2 \), so
+  \item For \( 0 \le \beta \le \tfrac{1}{2} \), \( |u_{1,0}(\beta) - \beta/18| \le 2\beta^2 \), and
+  for arbitrary representations at strong coupling,
   \[
-    \lim_{\beta \to 0^+} \frac{u_{1,0}(\beta)}{\beta} = \frac{1}{18}.
+    \lim_{\beta \to 0^+} \frac{u_{p,q}(\beta)}{{(\beta/6)}^{p+q}} = \frac{1}{d_{p,q}\,p!\,q!},
+    \qquad
+    \lim_{\beta \to 0^+} \frac{\sigma_{p,q}(\beta)}{\sigma_{1,0}(\beta)} = p + q.
   \]
   \item The fundamental ratio \( \beta \mapsto u_{1,0}(\beta) \) is strictly increasing on \( \R \),
-  and the fundamental string tension \( \beta \mapsto \sigma_{1,0}(\beta) \) is strictly
-  decreasing on \( (0, \infty) \).
+  the string tension \( \beta \mapsto \sigma_{1,0}(\beta) \) is strictly decreasing on \( (0, \infty) \),
+  and the finite-torus Creutz ratio satisfies
+  \( -\ln(C_{T^2}(L, R + 1, T', \beta)/C_{T^2}(L, R, T', \beta)) \to L\,\sigma_{1,0}(\beta) \) as \( T' \to \infty \).
   \item In the weak-coupling (continuum) limit \( \beta \to \infty \),
   \[
-    \lim_{\beta \to \infty} \beta \sigma_{p,q}(\beta) = 3 C_2(p, q),
-    \qquad
-    \lim_{\beta \to \infty} \frac{\sigma_{p,q}(\beta)}{\sigma_{1,0}(\beta)} = \frac{C_2(p, q)}{C_2(1, 0)}.
+    \begin{gathered}
+      \lim_{\beta \to \infty} \beta \sigma_{p,q}(\beta) = 3 C_2(p, q),
+      \qquad
+      \lim_{\beta \to \infty} \frac{\sigma_{p,q}(\beta)}{\sigma_{1,0}(\beta)} = \frac{C_2(p, q)}{C_2(1, 0)}, \\
+      \lim_{A \to \infty} \mathcal{R}_{T^2}(A, A/\tau) = \sum_{r \in \N^2} e^{-3 C_2(r)\tau}.
+    \end{gathered}
   \]
 \end{enumerate}
 \end{theorem}
 
-\begin{theorem}[Wilson transfer-kernel reflection positivity]\label{thm:su3-reflection-positivity}
+\begin{theorem}[Osterwalder-Schrader reflection positivity and transfer operator]\label{thm:su3-reflection-positivity}
 The single-link \( \SU \) Wilson transfer kernel
 \( K_W(\beta; U, V) \coloneqq \exp\bigl(\tfrac{\beta}{3}\operatorname{Re}\Tr(U V^{-1})\bigr) \)
 is everywhere strictly positive, symmetric (\( K_W(\beta; U, V) = K_W(\beta; V, U) \)), and
 bi-invariant (\( K_W(\beta; G U H, G V H) = K_W(\beta; U, V) \) for all \( G, H \in \SU \)).
-For every \( \beta \ge 0 \), every finite test family \( {\{f_i\}}_{i=1}^n \subset \R \), and
-every collection of single-link or \( L \)-link slice configurations \( {\{U_i\}}_i \),
-\[
-  \sum_{i, j = 1}^{n} f_i f_j\,K_W(\beta; U_i, U_j) \ge 0,
-  \qquad
-  \sum_{i, j = 1}^{n} f_i f_j \prod_{r=1}^{L} K_W(\beta; U_{i,r}, U_{j,r}) \ge 0.
-\]
+For every \( \beta \ge 0 \):
+\begin{enumerate}
+  \item \emph{Finite-ensemble positivity:} for all finite families \( {\{f_i\}}_{i=1}^n \subset \R \)
+  and slice configurations \( {\{U_i\}}_i \), the single-link and \( L \)-link kernel quadratic
+  forms are positive semidefinite, and strictly positive whenever \( \beta > 0 \), \( U \) is
+  injective, and \( f \neq 0 \).
+  \item \emph{Multi-slice Osterwalder-Schrader reflection positivity:} for every continuous half-space
+  observable \( F \) on the positive-time cylinder, integration against the reflected Wilson action
+  and Haar product measure satisfies
+  \( \int F(U_+)\,F\bigl({(\Theta U)}_+\bigr)\,e^{-S_W^{\mathrm{refl}}(\beta, U)}\,d\mu_{\mathrm{refl}}(U) \ge 0 \).
+  \item \emph{Transfer operator \( T_\beta \):} Haar gauge averaging produces a bounded self-adjoint
+  positive semidefinite slice-gauge-invariant operator \( T_\beta \ge 0 \) on
+  \( L^2(\SU^L, \mu_{\mathrm{Haar}}^L) \).
+\end{enumerate}
 \end{theorem}
 
 \section{Kernel-Checked \texorpdfstring{\( \SU \)}{SU-3} Certificates}\label{sec:su3-certificates}
@@ -614,6 +663,7 @@ and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}.
 \begin{table}[ht]
   \centering
   \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
   \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
   \begin{tabular}{@{}lll@{}}
     \toprule
@@ -628,14 +678,14 @@ and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}.
     Theorem~\ref{thm:reflection-positivity}      & \texttt{ReflectionPositivity.lean}    & \texttt{BotgeAnalysisLean.Paper.thm\_reflection\_positivity}\\
     Proposition~\ref{prop:certificate}           & \texttt{CertBounds.lean}              & \texttt{BotgeAnalysisLean.Paper.prop\_certificate}\\
     Definition~\ref{def:su3-embedding}           & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.def\_su3\_embedding}\\
-    Theorem~\ref{thm:su3-gauge-invariance}       & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_gauge\_invariance}\\
-    Theorem~\ref{thm:su3-deltoid}                & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_deltoid}\\
+    Theorem~\ref{thm:su3-gauge-invariance}       & \texttt{SU3Gauge}, \texttt{SU3Lattice} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_gauge\_invariance}\\
+    Theorem~\ref{thm:su3-deltoid}                & \texttt{SU3Gauge}, \texttt{SU3Spectral} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_deltoid}\\
     Theorem~\ref{thm:su3-bessel-fourier}         & \texttt{ModifiedBessel.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_bessel\_fourier}\\
-    Theorem~\ref{thm:su3-weyl-characters}        & \texttt{SU3WeylIntegral.lean}         & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_characters}\\
-    Theorem~\ref{thm:su3-weyl-bessel}            & \texttt{SU3BesselPositivity.lean}     & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_bessel}\\
-    Theorem~\ref{thm:su3-migdal-torus}           & \texttt{SU3MigdalTorus.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_migdal\_torus}\\
-    Theorem~\ref{thm:su3-continuum-limit}        & \texttt{SU3Continuum.lean}            & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_continuum\_limit}\\
-    Theorem~\ref{thm:su3-reflection-positivity}  & \texttt{SU3ReflectionPositivity.lean} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_reflection\_positivity}\\
+    Theorem~\ref{thm:su3-weyl-characters}        & \texttt{SU3WeylIntegral}, \texttt{SU3Parseval} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_characters}\\
+    Theorem~\ref{thm:su3-weyl-bessel}            & \texttt{SU3BesselPositivity}, \texttt{SU3Haar} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_bessel}\\
+    Theorem~\ref{thm:su3-migdal-torus}           & \texttt{SU3MigdalTorus}, \texttt{SU3MassGap} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_migdal\_torus}\\
+    Theorem~\ref{thm:su3-continuum-limit}        & \texttt{SU3ContinuumTorus.lean}       & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_continuum\_limit}\\
+    Theorem~\ref{thm:su3-reflection-positivity}  & \texttt{SU3OSReflection.lean}         & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_reflection\_positivity}\\
     Proposition~\ref{prop:su3-certificate}       & \texttt{SU3CertBounds.lean}           & \texttt{BotgeAnalysisLean.Paper.prop\_su3\_certificate}\\
     \bottomrule
   \end{tabular}

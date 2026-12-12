@@ -812,7 +812,7 @@ private theorem torusTriAcc_sound {cs : List (ℕ × ℕ × Fiv)} (z1 : Fiv) {β
     congr 1; ext q; simp only [Finset.mem_filter, Finset.mem_range]; omega
   simpa [torusTriAcc, hsum_F1, hsum_F2] using hmain
 
-private theorem irrepDim_ge_outside_triangle {P p q : ℕ} (h : ¬ (p + q ≤ P)) :
+theorem irrepDim_ge_outside_triangle {P p q : ℕ} (h : ¬ (p + q ≤ P)) :
     (P + 2) * (P + 3) / 2 ≤ irrepDim p q := by
   have hpq : P + 1 ≤ p + q := by omega
   have hmul := two_mul_irrepDim p q
@@ -1008,24 +1008,19 @@ private theorem su3TorusCheck_sound {r : SU3EvalRow} {z1Iv z2W : Fiv} {P : ℕ}
     simp only [hne, Bool.false_eq_true, ↓reduceIte] at hwTor
     exact Fiv.inStrictWindow_sound htor_iv hden_pos hwTor
 
-theorem su3WitnessCheck_sound (w : SU3RowWitness) (hok : su3WitnessCheck w = true) :
-    let r := w.row
-    0 < r.betaNum ∧ 0 < r.betaDen ∧
-      let β := (r.betaNum : ℝ) / (r.betaDen : ℝ)
-      ((r.plaqZLo : ℝ) / 1000000 < su3PlaqZ β ∧ su3PlaqZ β < (r.plaqZHi : ℝ) / 1000000) ∧
-      ((r.fundRatioLo : ℝ) / 1000000 < su3CharRatio 1 0 β ∧
-        su3CharRatio 1 0 β < (r.fundRatioHi : ℝ) / 1000000) ∧
-      ((r.fundTensionLo : ℝ) / 1000000 < su3StringTension 1 0 β ∧
-        su3StringTension 1 0 β < (r.fundTensionHi : ℝ) / 1000000) ∧
-      ((r.adjRatioLo : ℝ) / 1000000 < su3CharRatio 1 1 β ∧
-        su3CharRatio 1 1 β < (r.adjRatioHi : ℝ) / 1000000) ∧
-      ((r.adjTensionLo : ℝ) / 1000000 < su3StringTension 1 1 β ∧
-        su3StringTension 1 1 β < (r.adjTensionHi : ℝ) / 1000000) ∧
-      ((r.torusRatio4x4Lo : ℝ) / 1000000 < su3TorusRatio 16 β ∧
-        su3TorusRatio 16 β < (r.torusRatio4x4Hi : ℝ) / 1000000) := by
+theorem su3WitnessCheck_enclosures (w : SU3RowWitness) (hok : su3WitnessCheck w = true) :
+    0 < w.row.betaNum ∧ 0 < w.row.betaDen ∧
+      let β : ℝ := (w.row.betaNum : ℝ) / (w.row.betaDen : ℝ)
+      ((lookupCoeff 0 0 w.cs1).getD Fiv.zero).contains (su3PlaqZ β) ∧
+      0 < ((lookupCoeff 0 0 w.cs1).getD Fiv.zero).lo ∧
+      ((lookupCoeff 0 1 w.cs1).getD Fiv.zero).contains (su3CharCoeff 1 0 β) ∧
+      ((lookupCoeff 1 1 w.cs1).getD Fiv.zero).contains (su3CharCoeff 1 1 β) ∧
+      w.z2W.contains (su3PlaqZ (2 * β)) ∧
+      (∀ p q : ℕ, p + q ≤ max 1 w.pMax → p ≤ q →
+        ((lookupCoeff p q w.cs1).getD Fiv.zero).contains (su3CharCoeff p q β)) := by
   unfold su3WitnessCheck at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-  rcases hok with ⟨⟨⟨⟨⟨⟨hbasic, htable⟩, hz1lo⟩, hwZ1⟩, hw10⟩, hw11⟩, hwTor⟩
+  rcases hok with ⟨⟨⟨⟨⟨⟨hbasic, htable⟩, hz1lo⟩, _⟩, _⟩, _⟩, _⟩
   simp only [su3BasicCheck, Bool.and_eq_true, decide_eq_true_eq] at hbasic
   rcases hbasic with ⟨⟨⟨⟨⟨⟨hbN, hbD⟩, hx1M⟩, hx2M⟩, ha1⟩, ha2⟩, hlen2⟩
   simp only [su3TableCheck, Bool.and_eq_true] at htable
@@ -1107,19 +1102,54 @@ theorem su3WitnessCheck_sound (w : SU3RowWitness) (hok : su3WitnessCheck w = tru
       rw [List.length_map]; omega
     exact Fiv.encloses_sound
       (su3CharCoeffIv_sound hws2_s hlen2' (by linarith) hx2M_real herr2_s) hz2W
-  have htri_s : ∀ p q : ℕ, p + q ≤ P → p ≤ q →
+  have htri_s : ∀ p q : ℕ, p + q ≤ max 1 P → p ≤ q →
       ((lookupCoeff p q w.cs1).getD Fiv.zero).contains (su3CharCoeff p q β) := by
     intro p q hpq hle
-    have htri' : su3TriCovered w.cs1 P = true := htri
-    unfold su3TriCovered at htri'
-    have hall := List.all_eq_true.mp htri' p (List.mem_range.mpr (by omega))
-    have hall2 := List.all_eq_true.mp hall q (List.mem_range.mpr (by omega))
-    simp only [hle, ↓reduceIte] at hall2
-    exact hget_some p q hall2
+    by_cases hP0 : P = 0
+    · have hp0 : p = 0 := by omega
+      subst hp0
+      have hq01 : q = 0 ∨ q = 1 := by omega
+      rcases hq01 with rfl | rfl
+      · simpa [su3PlaqZ] using hz1
+      · rw [su3CharCoeff_conj 0 1 β]; exact hc10
+    · have hpq' : p + q ≤ P := by omega
+      have htri' : su3TriCovered w.cs1 P = true := htri
+      unfold su3TriCovered at htri'
+      have hall := List.all_eq_true.mp htri' p (List.mem_range.mpr (by omega))
+      have hall2 := List.all_eq_true.mp hall q (List.mem_range.mpr (by omega))
+      simp only [hle, ↓reduceIte] at hall2
+      exact hget_some p q hall2
+  exact ⟨hbN, hbD, hz1, hz1lo, hc10, hc11, hz2, htri_s⟩
+
+theorem su3WitnessCheck_sound (w : SU3RowWitness) (hok : su3WitnessCheck w = true) :
+    let r := w.row
+    0 < r.betaNum ∧ 0 < r.betaDen ∧
+      let β := (r.betaNum : ℝ) / (r.betaDen : ℝ)
+      ((r.plaqZLo : ℝ) / 1000000 < su3PlaqZ β ∧ su3PlaqZ β < (r.plaqZHi : ℝ) / 1000000) ∧
+      ((r.fundRatioLo : ℝ) / 1000000 < su3CharRatio 1 0 β ∧
+        su3CharRatio 1 0 β < (r.fundRatioHi : ℝ) / 1000000) ∧
+      ((r.fundTensionLo : ℝ) / 1000000 < su3StringTension 1 0 β ∧
+        su3StringTension 1 0 β < (r.fundTensionHi : ℝ) / 1000000) ∧
+      ((r.adjRatioLo : ℝ) / 1000000 < su3CharRatio 1 1 β ∧
+        su3CharRatio 1 1 β < (r.adjRatioHi : ℝ) / 1000000) ∧
+      ((r.adjTensionLo : ℝ) / 1000000 < su3StringTension 1 1 β ∧
+        su3StringTension 1 1 β < (r.adjTensionHi : ℝ) / 1000000) ∧
+      ((r.torusRatio4x4Lo : ℝ) / 1000000 < su3TorusRatio 16 β ∧
+        su3TorusRatio 16 β < (r.torusRatio4x4Hi : ℝ) / 1000000) := by
+  have henc := su3WitnessCheck_enclosures w hok
+  rcases henc with ⟨hbN, hbD, hz1, hz1lo, hc10, hc11, hz2, htri_s⟩
+  unfold su3WitnessCheck at hok
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  rcases hok with ⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, hwZ1⟩, hw10⟩, hw11⟩, hwTor⟩
+  set r := w.row
+  set P := w.pMax
+  set β : ℝ := (r.betaNum : ℝ) / (r.betaDen : ℝ)
+  have hβ_pos : 0 < β := div_pos (Nat.cast_pos.mpr hbN) (Nat.cast_pos.mpr hbD)
   have hwZ1' := Fiv.inStrictWindow_sound hz1 (by decide : 0 < 1000000) hwZ1
   have h10 := su3RatioTensionCheck_sound irrepDim_one_zero hc10 hz1 hw10
   have h11 := su3RatioTensionCheck_sound irrepDim_one_one hc11 hz1 hw11
-  have hpair := torusTriAcc_sound _ hz1 hz1lo P htri_s
+  have hpair := torusTriAcc_sound _ hz1 hz1lo P fun p q hpq hle =>
+    htri_s p q (hpq.trans (le_max_right _ _)) hle
   have htor := su3TorusCheck_sound hβ_pos hz1 hz2 hpair.1 hpair.2 hwTor
   exact ⟨hbN, hbD, hwZ1', h10.1, h10.2, h11.1, h11.2, htor⟩
 
@@ -1133,7 +1163,7 @@ private theorem su3RowCheck_6 : su3WitnessCheck su3Witness6 = true := by decide 
 private theorem su3RowCheck_7 : su3WitnessCheck su3Witness7 = true := by decide +kernel
 private theorem su3RowCheck_8 : su3WitnessCheck su3Witness8 = true := by decide +kernel
 
-private theorem su3Witnesses_check : su3Witnesses.all su3WitnessCheck = true := by
+theorem su3Witnesses_check : su3Witnesses.all su3WitnessCheck = true := by
   simp [su3Witnesses, su3RowCheck_0, su3RowCheck_1, su3RowCheck_2, su3RowCheck_3,
     su3RowCheck_4, su3RowCheck_5, su3RowCheck_6, su3RowCheck_7, su3RowCheck_8]
 
