@@ -673,6 +673,11 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
   ))
   .await?;
   let client = Client::new();
+  let opts = || RenderOptions {
+    size_pixels: None,
+    stretch: false,
+    border: None,
+  };
 
   let bad_layer =
     Layer::emote(&botge_test_support::example("Bad", "bad_idat")).context("bad layer")?;
@@ -680,11 +685,7 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
     &client,
     &[bad_layer.clone(), bad_layer],
     Some(&server.origin),
-    RenderOptions {
-      size_pixels: None,
-      stretch: false,
-      border: None,
-    },
+    opts(),
   )
   .await
   .err()
@@ -697,35 +698,17 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
       Layer::emote(&botge_test_support::example("Pad", &format!("p{idx}"))).context("pad layer")?,
     );
   }
-  let size_err = compose_sequence(
-    &client,
-    &many,
-    Some(&server.origin),
-    RenderOptions {
-      size_pixels: None,
-      stretch: false,
-      border: None,
-    },
-  )
-  .await
-  .err()
-  .context("expected aggregate 20 MiB error")?;
+  let size_err = compose_sequence(&client, &many, Some(&server.origin), opts())
+    .await
+    .err()
+    .context("expected aggregate 20 MiB error")?;
   assert!(size_err.to_string().contains("exceed 20 MiB"));
 
   let big = Layer::emote(&botge_test_support::example("Big", "big")).context("big layer")?;
-  let px_err = compose_sequence(
-    &client,
-    &vec![big; 5],
-    Some(&server.origin),
-    RenderOptions {
-      size_pixels: None,
-      stretch: false,
-      border: None,
-    },
-  )
-  .await
-  .err()
-  .context("expected pixel budget error")?;
+  let px_err = compose_sequence(&client, &vec![big; 5], Some(&server.origin), opts())
+    .await
+    .err()
+    .context("expected pixel budget error")?;
   assert!(px_err.to_string().contains("decoded pixel budget"));
 
   Ok(())
