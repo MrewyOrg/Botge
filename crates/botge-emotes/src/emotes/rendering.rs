@@ -14,7 +14,6 @@ mod webp;
 
 use std::{
   collections::HashMap,
-  fmt::Write as _,
   path::{Path, PathBuf},
   process::Stdio,
   time::Duration,
@@ -355,11 +354,12 @@ pub async fn compose_sequence(
     let pixels = u64::from(asset.info.width) * u64::from(asset.info.height);
     frame_pixels = frame_pixels.saturating_add(pixels.saturating_mul(asset.info.frames as u64));
   }
+  let step_assets: Vec<&Asset> = step_to_unique
+    .iter()
+    .filter_map(|&idx| unique_assets.get(idx))
+    .collect();
   let mut step_pixels = 0u64;
-  for &idx in &step_to_unique {
-    let asset = unique_assets
-      .get(idx)
-      .context("missing staged frame for sequence step")?;
+  for asset in &step_assets {
     step_pixels =
       step_pixels.saturating_add(u64::from(asset.info.width) * u64::from(asset.info.height));
   }
@@ -368,7 +368,7 @@ pub async fn compose_sequence(
     "path sequence exceeds the decoded pixel budget"
   );
 
-  let steps = step_to_unique.len();
+  let steps = step_assets.len();
   let step_ms = 600u64;
   let total_ms = (steps as u64) * step_ms;
   let output = temp.path().join("path-emote.webp");
@@ -388,10 +388,7 @@ pub async fn compose_sequence(
       "-filter_complex_threads",
       "1",
     ]);
-    for &idx in &step_to_unique {
-      let asset = unique_assets
-        .get(idx)
-        .context("missing staged frame for sequence step")?;
+    for asset in &step_assets {
       command.args([
         "-reinit_filter",
         "0",
@@ -410,41 +407,36 @@ pub async fn compose_sequence(
     let frame_size = u32::from(options.size_pixels.unwrap_or(112).clamp(32, 160));
     let bar_h = 4u32;
     let total_h = frame_size + bar_h;
-    let mut filters = String::new();
+    let mut filters = Vec::new();
     for step in 0..steps {
-      if step > 0 {
-        filters.push(';');
-      }
       let fill_w = (((u64::from(frame_size) * (step as u64 + 1)) + (steps as u64 / 2))
         / steps as u64)
         .clamp(1, u64::from(frame_size));
-      write!(
-        filters,
+      filters.push(format!(
         "[{step}:v]trim=end_frame=1,setpts=PTS-STARTPTS,format=rgba,\
         scale={frame_size}:{frame_size}:force_original_aspect_ratio=decrease,\
         pad={frame_size}:{frame_size}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,\
         pad={frame_size}:{total_h}:0:0:color=0x161b22ff,\
         drawbox=x=0:y={frame_size}:w={fill_w}:h={bar_h}:color=0x58a6ffff:t=fill,setsar=1[s{step}]"
-      )?;
+      ));
     }
-    filters.push(';');
-    for step in 0..steps {
-      write!(filters, "[s{step}]")?;
-    }
-    write!(filters, "concat=n={steps}:v=1:a=0[seq_raw]")?;
+    let concat_inputs = (0..steps)
+      .map(|step| format!("[s{step}]"))
+      .collect::<Vec<_>>()
+      .concat();
+    filters.push(format!("{concat_inputs}concat=n={steps}:v=1:a=0[seq_raw]"));
     if let Some(color) = options.border {
-      write!(
-        filters,
-        ";[seq_raw]format=rgba,pad=iw+8:ih+8:4:4:color=0x{color:06x}[decorated]"
-      )?;
+      filters.push(format!(
+        "[seq_raw]format=rgba,pad=iw+8:ih+8:4:4:color=0x{color:06x}[decorated]"
+      ));
     } else {
-      filters.push_str(";[seq_raw]null[decorated]");
+      filters.push("[seq_raw]null[decorated]".to_owned());
     }
-    write!(filters, ";[decorated]settb=1/1000,setpts=N*{step_ms}[out]")?;
+    filters.push(format!("[decorated]settb=1/1000,setpts=N*{step_ms}[out]"));
 
     command
       .arg("-filter_complex")
-      .arg(filters)
+      .arg(filters.join(";"))
       .args(["-map", "[out]", "-an", "-threads", "1", "-fs"])
       .arg(MAX_ATTACHMENT.to_string())
       .args([
@@ -634,25 +626,21 @@ async fn encode(
     }
     command.arg("-i").arg(&asset.path);
   }
-  let mut filters = layout(assets, options);
-  if let Some(color) = options.border {
-    write!(
-      filters,
-      ";[canvas]format=rgba,pad=iw+8:ih+8:4:4:color=0x{color:06x}[decorated]"
-    )?;
-  } else {
-    filters.push_str(";[canvas]null[decorated]");
-  }
-  if let Some(duration) = sample {
-    // Dense bursts may contain more frames than fit at the browser's minimum delay.
-    let last_start = duration.saturating_sub(MIN_WEBP_FRAME_MS);
-    write!(
-      filters,
-      ";[decorated]settb=1/1000,select='isnan(prev_selected_pts)+gte(pts-prev_selected_pts,{MIN_WEBP_FRAME_MS})*lte(pts,{last_start})'[out]"
-    )?;
-  } else {
-    filters.push_str(";[decorated]null[out]");
-  }
+  let border_filter = options.border.map_or_else(
+    || "[canvas]null[decorated]".to_owned(),
+    |color| format!("[canvas]format=rgba,pad=iw+8:ih+8:4:4:color=0x{color:06x}[decorated]"),
+  );
+  let sample_filter = sample.map_or_else(
+    || "[decorated]null[out]".to_owned(),
+    |duration| {
+      // Dense bursts may contain more frames than fit at the browser's minimum delay.
+      let last_start = duration.saturating_sub(MIN_WEBP_FRAME_MS);
+      format!(
+        "[decorated]settb=1/1000,select='isnan(prev_selected_pts)+gte(pts-prev_selected_pts,{MIN_WEBP_FRAME_MS})*lte(pts,{last_start})'[out]"
+      )
+    },
+  );
+  let filters = [layout(assets, options), border_filter, sample_filter].join(";");
   command
     .arg("-filter_complex")
     .arg(filters)

@@ -59,3 +59,62 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
         analysis_check.analysis_command(only=('tex', 'symbolic'))
     assert ran == ['symbolic', 'tex']
     assert 'symbolic, tex' in capsys.readouterr().out
+
+
+def test_verify_export_spec_and_stage_runners(tmp_path: Path) -> None:
+    """Verify `verify_export_spec` JSON checks and proof command runners."""
+    spec_dir = tmp_path / 'analysis' / 'proofs'
+    lean_root = spec_dir / 'lean'
+    lean_root.mkdir(parents=True)
+    with pytest.raises(SystemExit, match='Missing Lean specification manifest'):
+        analysis_check.verify_export_spec(tmp_path, lake='lake')
+
+    spec_path = spec_dir / 'spec.json'
+    spec_path.write_text('{"ok": true}\n', encoding='utf-8')
+    ok_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": true}\n', 'stderr': ''})()
+    with (
+        patch.object(analysis_check, 'run_proof_cmd') as run_mock,
+        patch.object(analysis_check.subprocess, 'run', return_value=ok_proc),
+    ):
+        analysis_check.verify_export_spec(tmp_path, lake='lake')
+    run_mock.assert_called_once_with(('lake', 'build', 'BotgeAnalysisLean.ExportSpec'), lean_root)
+
+    bad_proc = type('Proc', (), {'returncode': 1, 'stdout': '', 'stderr': 'err'})()
+    with (
+        patch.object(analysis_check, 'run_proof_cmd'),
+        patch.object(analysis_check.subprocess, 'run', return_value=bad_proc),
+        pytest.raises(SystemExit, match='failed with status 1'),
+    ):
+        analysis_check.verify_export_spec(tmp_path, lake='lake')
+
+    drift_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": false}\n', 'stderr': ''})()
+    with (
+        patch.object(analysis_check, 'run_proof_cmd'),
+        patch.object(analysis_check.subprocess, 'run', return_value=drift_proc),
+        pytest.raises(SystemExit, match='out of sync'),
+    ):
+        analysis_check.verify_export_spec(tmp_path, lake='lake')
+
+    with (
+        patch.object(analysis_check.common, 'scan_lean', return_value=['sorry found']),
+        pytest.raises(SystemExit, match='sorry found'),
+    ):
+        analysis_check.check_lean(REPO)
+
+    with (
+        patch.object(analysis_check.common, 'scan_lean', return_value=[]),
+        patch.object(analysis_check, 'run_lean_suite') as suite_mock,
+        patch.object(analysis_check.common, 'require_tool', return_value='lake'),
+        patch.object(analysis_check, 'verify_export_spec') as export_mock,
+    ):
+        analysis_check.check_lean(REPO)
+    suite_mock.assert_called_once()
+    export_mock.assert_called_once()
+
+    with (
+        patch.object(analysis_check, 'require_tool', return_value='cargo'),
+        patch.object(analysis_check, 'run_proof_cmd') as run_mock,
+    ):
+        analysis_check.check_symbolic(REPO)
+        analysis_check.check_rust(REPO)
+    assert len(run_mock.call_args_list) == 4

@@ -69,7 +69,6 @@ quote-style = 'single'
 include = [
   'scripts',
   'tests/python',
-  'analysis',
   'analysis/proofs/symbolic',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
@@ -82,7 +81,6 @@ reportUnnecessaryTypeIgnoreComment = 'error'
 extraPaths = [
   'scripts',
   'sidecars',
-  'analysis',
   'analysis/proofs/symbolic',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
@@ -94,7 +92,6 @@ venv = '.venv'
 [tool.pytest.ini_options]
 testpaths = [
   'tests/python',
-  'analysis/tests',
   'analysis/proofs/symbolic/tests',
   'quantum/proofs/symbolic/tests',
   'chemistry/proofs/symbolic/tests',

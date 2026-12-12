@@ -27,9 +27,11 @@ const SAMPLE_PNG_B64: &str =
 
 struct Fixture {
   _directory: tempfile::TempDir,
+  store: Arc<crate::storage::Store>,
   commands: Commands,
   server: TestServer,
   answer: Arc<Mutex<(u16, Value)>>,
+  reply_status: Arc<Mutex<u16>>,
   recorded: Arc<Mutex<Vec<Value>>>,
   discord: mpsc::UnboundedReceiver<(&'static str, Bytes)>,
 }
@@ -79,6 +81,7 @@ fn fixture_router(
   pixel: Vec<u8>,
   answer: Arc<Mutex<(u16, Value)>>,
   recorded: Arc<Mutex<Vec<Value>>>,
+  reply_status: Arc<Mutex<u16>>,
   calls: mpsc::UnboundedSender<(&'static str, Bytes)>,
 ) -> Router {
   let (edits, deletes, replies) = (calls.clone(), calls.clone(), calls.clone());
@@ -122,12 +125,23 @@ fn fixture_router(
     )
     .route(
       "/api/v10/channels/10/messages",
-      post(move |body: Bytes| async move {
-        drop(replies.send(("reply", body)));
-        (
-          StatusCode::OK,
-          Json(serde_json::to_value(serenity::all::Message::default()).unwrap_or(Value::Null)),
-        )
+      post(move |body: Bytes| {
+        let (replies, reply_code) = (replies.clone(), Arc::clone(&reply_status));
+        async move {
+          let status = reply_code.lock().map_or(500, |code| *code);
+          if status == 200 {
+            drop(replies.send(("reply", body)));
+            (
+              StatusCode::OK,
+              Json(serde_json::to_value(serenity::all::Message::default()).unwrap_or(Value::Null)),
+            )
+          } else {
+            (
+              StatusCode::from_u16(status).unwrap_or(StatusCode::FORBIDDEN),
+              Json(json!({"code": 50013, "message": "Missing Permissions"})),
+            )
+          }
+        }
       }),
     )
     .route(
@@ -152,12 +166,14 @@ impl Fixture {
     let end_idx = pool.index_of(&emotes[2]).context("Gamma idx")?;
 
     let answer = Arc::new(Mutex::new((200, default_answer(start_idx, end_idx, false))));
+    let reply_status = Arc::new(Mutex::new(200));
     let recorded = Arc::new(Mutex::new(Vec::new()));
     let (calls, discord) = mpsc::unbounded_channel();
     let server = TestServer::start(fixture_router(
       pixel,
       Arc::clone(&answer),
       Arc::clone(&recorded),
+      Arc::clone(&reply_status),
       calls,
     ))
     .await?;
@@ -168,12 +184,15 @@ impl Fixture {
     for emote in &emotes {
       store.add_emote(botge_storage::CatalogEditor::system(GUILD), emote.clone())?;
     }
+    let mut overlay = example("OverlayHat", "4");
+    overlay.overlaying = true;
+    store.add_emote(botge_storage::CatalogEditor::system(GUILD), overlay)?;
     let mut application = Application::new(
       botge_domain::providers::Providers {
         seven_added: true,
         ..Default::default()
       },
-      store,
+      Arc::clone(&store),
     )?;
     application.use_provider_fixture(server.origin.clone());
     let application = Arc::new(application);
@@ -182,15 +201,38 @@ impl Fixture {
     Ok((
       Self {
         _directory: directory,
+        store,
         commands,
         server,
         answer,
+        reply_status,
         recorded,
         discord,
       },
       start_idx,
       end_idx,
     ))
+  }
+
+  fn answer(&self, status: u16, body: Value) -> Result<()> {
+    *self
+      .answer
+      .lock()
+      .map_err(|_error| anyhow::anyhow!("poisoned"))? = (status, body);
+    Ok(())
+  }
+
+  async fn evaluate(&self, options: Value) -> Result<WorldlineReply> {
+    let client = self
+      .commands
+      .analysis
+      .as_ref()
+      .context("analysis client missing")?;
+    let options: Vec<CommandDataOption> = serde_json::from_value(options)?;
+    self
+      .commands
+      .evaluate_path(client, &options, Some(GUILD), NonZeroU64::new(7))
+      .await
   }
 }
 
@@ -270,5 +312,247 @@ async fn renders_strip_animated_webp_with_diagram_and_ephemeral_errors() -> Resu
   let (d2, body) = fx.discord.recv().await.context("followup")?;
   assert_eq!((d1, d2), ("delete", "followup"));
   assert!(String::from_utf8_lossy(&body).contains("analysis sidecar is unavailable"));
+  Ok(())
+}
+
+#[tokio::test]
+async fn diagram_reply_falls_back_to_followup_and_dispatch_falls_through() -> Result<()> {
+  let (mut fx, start_idx, end_idx) = Fixture::new().await?;
+  let http = http_for(&fx.server);
+  fx.answer(200, default_answer(start_idx, end_idx, true))?;
+  if let Ok(mut code) = fx.reply_status.lock() {
+    *code = 403;
+  }
+
+  fx.commands
+    .respond(
+      &http,
+      interaction(
+        &json!([
+          {"name": "start", "type": 3, "value": "Alpha"},
+          {"name": "end", "type": 3, "value": "Gamma"},
+          {"name": "slices", "type": 4, "value": 2},
+          {"name": "horizon", "type": 4, "value": 3},
+          {"name": "omega", "type": 3, "value": "2"},
+          {"name": "animate", "type": 5, "value": true},
+          {"name": "diagram", "type": 5, "value": true},
+          {"name": "size", "type": 4, "value": 1}
+        ]),
+        8 * 1024 * 1024,
+      )?,
+    )
+    .await?;
+  let (e1, _) = fx.discord.recv().await.context("fallback edit")?;
+  let (e2, followup_bytes) = fx.discord.recv().await.context("diagram followup")?;
+  assert_eq!((e1, e2), ("edit", "followup"));
+  assert!(String::from_utf8_lossy(&followup_bytes).contains("worldline-analysis.png"));
+
+  // Non-/path-emote command still routes past `self.analysis` dispatch.
+  let non_analysis: CommandInteraction = serde_json::from_value(json!({
+    "id": "9",
+    "application_id": "42",
+    "guild_id": GUILD.get().to_string(),
+    "channel_id": "10",
+    "token": "fixture",
+    "version": 1,
+    "locale": "en-US",
+    "entitlements": [],
+    "attachment_size_limit": 8 * 1024 * 1024,
+    "user": crate::tests::user("7"),
+    "data": {
+      "id": "1",
+      "name": "emote-shortcuts",
+      "type": 1,
+      "options": [{"name": "emotes", "type": 3, "value": "Alpha"}]
+    }
+  }))?;
+  fx.commands.respond(&http, non_analysis).await?;
+  let (k, body) = fx.discord.recv().await.context("non-analysis edit")?;
+  assert_eq!(k, "edit");
+  assert!(String::from_utf8_lossy(&body).contains("Alpha"));
+
+  Ok(())
+}
+
+#[tokio::test]
+async fn validates_options_pool_sidecar_errors_and_settle() -> Result<()> {
+  let (fx, _start_idx, _end_idx) = Fixture::new().await?;
+
+  for (options, expected) in [
+    (json!([]), "Choose two emotes"),
+    (
+      json!([{"name": "start", "type": 3, "value": "Alpha"}]),
+      "Choose two emotes",
+    ),
+    (
+      json!([
+        {"name": "start", "type": 3, "value": "Alpha"},
+        {"name": "end", "type": 3, "value": "Gamma"},
+        {"name": "slices", "type": 4, "value": 99}
+      ]),
+      "slices",
+    ),
+    (
+      json!([
+        {"name": "start", "type": 3, "value": "Alpha"},
+        {"name": "end", "type": 3, "value": "Gamma"},
+        {"name": "horizon", "type": 4, "value": 9}
+      ]),
+      "horizon",
+    ),
+    (
+      json!([
+        {"name": "start", "type": 3, "value": "Alpha"},
+        {"name": "end", "type": 3, "value": "Gamma"},
+        {"name": "omega", "type": 3, "value": "3"}
+      ]),
+      "Choose `omega`",
+    ),
+    (
+      json!([
+        {"name": "start", "type": 3, "value": "Alpha"},
+        {"name": "end", "type": 3, "value": "Gamma"},
+        {"name": "size", "type": 4, "value": 9}
+      ]),
+      "size",
+    ),
+    (
+      json!([
+        {"name": "start", "type": 3, "value": "MissingStart"},
+        {"name": "end", "type": 3, "value": "Gamma"}
+      ]),
+      "MissingStart",
+    ),
+    (
+      json!([
+        {"name": "start", "type": 3, "value": "Alpha"},
+        {"name": "end", "type": 3, "value": "MissingEnd"}
+      ]),
+      "MissingEnd",
+    ),
+    (
+      json!([
+        {"name": "start", "type": 3, "value": "Alpha"},
+        {"name": "end", "type": 3, "value": "OverlayHat"}
+      ]),
+      "non-overlay base emotes",
+    ),
+  ] {
+    let reply = fx.evaluate(options).await?;
+    assert!(
+      matches!(&reply, WorldlineReply::Failed(msg) if msg.contains(expected)),
+      "expected {expected} in {reply:?}"
+    );
+  }
+
+  for (status, body, expected) in [
+    (400, json!({"detail": "bad"}), AnalysisError::Refused),
+    (503, json!({"detail": "down"}), AnalysisError::Unavailable),
+    (200, json!({"unexpected": true}), AnalysisError::Invalid),
+  ] {
+    fx.answer(status, body)?;
+    let reply = fx
+      .evaluate(json!([
+        {"name": "start", "type": 3, "value": "Alpha"},
+        {"name": "end", "type": 3, "value": "Gamma"}
+      ]))
+      .await?;
+    assert!(
+      matches!(&reply, WorldlineReply::Failed(msg) if msg == &expected.to_string()),
+      "expected {expected} in {reply:?}"
+    );
+  }
+  assert_eq!(outcome_metric(AnalysisError::Busy), AnalysisOutcome::Busy);
+  Ok(())
+}
+
+#[tokio::test]
+async fn handles_saturated_render_too_few_and_settle() -> Result<()> {
+  let (fx, start_idx, end_idx) = Fixture::new().await?;
+
+  // Answer::Text when compose slots are saturated.
+  fx.answer(200, default_answer(start_idx, end_idx, false))?;
+  let busy_render = fx.commands.application.reserve_render_fixture().await?;
+  let saturated = fx
+    .evaluate(json!([
+      {"name": "start", "type": 3, "value": "Alpha"},
+      {"name": "end", "type": 3, "value": "Gamma"},
+      {"name": "slices", "type": 4, "value": 2}
+    ]))
+    .await?;
+  assert!(
+    matches!(&saturated, WorldlineReply::Failed(msg) if msg.contains("rendering too many")),
+    "unexpected saturated reply: {saturated:?}"
+  );
+  drop(busy_render);
+
+  // TooFew base emotes triggers AnalysisOutcome::TooFew.
+  for name in ["Alpha", "Beta"] {
+    let mut list = fx.store.added_emotes(GUILD)?;
+    list.retain(|emote| emote.name == name);
+    for emote in list {
+      fx.store
+        .remove_emote(botge_storage::CatalogEditor::system(GUILD), &emote.id)?;
+    }
+  }
+  let too_few = fx
+    .evaluate(json!([
+      {"name": "start", "type": 3, "value": "Gamma"},
+      {"name": "end", "type": 3, "value": "Gamma"}
+    ]))
+    .await?;
+  assert!(matches!(too_few, WorldlineReply::Failed(msg) if msg.contains("at least 2")));
+  assert!(
+    fx.commands
+      .application
+      .render_metrics()
+      .contains("botge_analysis_requests_total{outcome=\"too_few\"} 1")
+  );
+
+  // `settle` upload limit and timeout branches.
+  let over_bytes = settle(
+    Ok(Ok(WorldlineReply::Rendered {
+      bytes: vec![0; 101],
+      filename: "path-emote.webp",
+      diagram_png: None,
+      caption: "cap".into(),
+    })),
+    100,
+  );
+  assert!(matches!(over_bytes, WorldlineReply::Failed(msg) if msg.contains("upload limit")));
+
+  let over_diagram = settle(
+    Ok(Ok(WorldlineReply::Rendered {
+      bytes: vec![0; 10],
+      filename: "path-emote.webp",
+      diagram_png: Some(vec![0; 101]),
+      caption: "cap".into(),
+    })),
+    100,
+  );
+  assert!(matches!(over_diagram, WorldlineReply::Failed(msg) if msg.contains("upload limit")));
+
+  let elapsed1 = tokio::time::timeout(std::time::Duration::ZERO, std::future::pending::<()>())
+    .await
+    .err()
+    .context("elapsed1")?;
+  assert!(matches!(
+    settle(Err(elapsed1), 100),
+    WorldlineReply::Failed(msg) if msg == TIMED_OUT
+  ));
+
+  let elapsed2 = tokio::time::timeout(std::time::Duration::ZERO, std::future::pending::<()>())
+    .await
+    .err()
+    .context("elapsed2")?;
+  assert!(matches!(
+    settle(Ok(Err(anyhow::Error::new(elapsed2))), 100),
+    WorldlineReply::Failed(msg) if msg == TIMED_OUT
+  ));
+  assert!(matches!(
+    settle(Ok(Err(anyhow::anyhow!("boom"))), 100),
+    WorldlineReply::Failed(msg) if msg == FAILED
+  ));
+
   Ok(())
 }

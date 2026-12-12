@@ -571,7 +571,12 @@ async fn compose_sequence_deduplicates_downloads_and_normalizes_progress_webp() 
   let client = Client::new();
   let image = compose_sequence(
     &client,
-    &[layer_a.clone(), layer_b.clone(), layer_a, layer_b],
+    &[
+      layer_a.clone(),
+      layer_b.clone(),
+      layer_a.clone(),
+      layer_b.clone(),
+    ],
     Some(&server.origin),
     RenderOptions {
       size_pixels: Some(48),
@@ -584,5 +589,144 @@ async fn compose_sequence_deduplicates_downloads_and_normalizes_progress_webp() 
   assert_eq!(image.filename, "path-emote.webp");
   assert_eq!(fetches.load(Ordering::Relaxed), 2);
   assert_eq!(delays(&image), [600, 600, 600, 600]);
+
+  let borderless = compose_sequence(
+    &client,
+    &[layer_a.clone(), layer_b],
+    Some(&server.origin),
+    RenderOptions {
+      size_pixels: Some(48),
+      stretch: false,
+      border: None,
+    },
+  )
+  .await?;
+  assert_eq!(borderless.filename, "path-emote.webp");
+  assert_eq!(delays(&borderless), [600, 600]);
+
+  let too_few_err = compose_sequence(
+    &client,
+    &[layer_a],
+    Some(&server.origin),
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await
+  .err()
+  .context("expected layer count error")?;
+  assert!(too_few_err.to_string().contains("2–32"));
+  Ok(())
+}
+
+#[tokio::test]
+async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
+  let padded = max_asset_png()?;
+  let mut bad_idat = crate::tests::png_pixel()?;
+  if let Some(pos) = bad_idat.windows(4).position(|w| w == b"IDAT")
+    && let Some(byte) = bad_idat.get_mut(pos + 6)
+  {
+    *byte ^= 0xFF;
+  }
+  let big_png = Command::new("ffmpeg")
+    .args([
+      "-nostdin",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=white:s=2048x2048",
+      "-frames:v",
+      "1",
+      "-f",
+      "image2pipe",
+      "-vcodec",
+      "png",
+      "pipe:1",
+    ])
+    .output()
+    .await?
+    .stdout;
+  let server = crate::tests::TestServer::start(Router::new().route(
+    "/7tv/emote/{id}/2x.png",
+    get({
+      let padded = padded.clone();
+      move |axum::extract::Path(id): axum::extract::Path<String>| {
+        let padded = padded.clone();
+        let big = big_png.clone();
+        let bad = bad_idat.clone();
+        async move {
+          if id == "big" {
+            big
+          } else if id == "bad_idat" {
+            bad
+          } else {
+            padded
+          }
+        }
+      }
+    }),
+  ))
+  .await?;
+  let client = Client::new();
+
+  let bad_layer =
+    Layer::emote(&botge_test_support::example("Bad", "bad_idat")).context("bad layer")?;
+  let ffmpeg_err = compose_sequence(
+    &client,
+    &[bad_layer.clone(), bad_layer],
+    Some(&server.origin),
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await
+  .err()
+  .context("expected corrupt IDAT ffmpeg error")?;
+  assert!(ffmpeg_err.to_string().contains("FFmpeg could not render"));
+
+  let mut many = Vec::with_capacity(11);
+  for idx in 0..11 {
+    many.push(
+      Layer::emote(&botge_test_support::example("Pad", &format!("p{idx}"))).context("pad layer")?,
+    );
+  }
+  let size_err = compose_sequence(
+    &client,
+    &many,
+    Some(&server.origin),
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await
+  .err()
+  .context("expected aggregate 20 MiB error")?;
+  assert!(size_err.to_string().contains("exceed 20 MiB"));
+
+  let big = Layer::emote(&botge_test_support::example("Big", "big")).context("big layer")?;
+  let px_err = compose_sequence(
+    &client,
+    &vec![big; 5],
+    Some(&server.origin),
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await
+  .err()
+  .context("expected pixel budget error")?;
+  assert!(px_err.to_string().contains("decoded pixel budget"));
+
   Ok(())
 }
