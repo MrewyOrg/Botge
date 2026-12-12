@@ -642,6 +642,281 @@ def verify_su3_m2_m3_mpmath() -> None:
     )
 
 
+TensorKey = tuple[tuple[int, ...], tuple[int, ...]]
+TensorDict = dict[TensorKey, Dynamic]
+
+
+def _tensor_sym_basis_sympy(p: int) -> list[dict[tuple[int, ...], Dynamic]]:
+    """Construct orthonormal basis of Sym^p(C^3) indexed by occupation triples."""
+    basis: list[dict[tuple[int, ...], Dynamic]] = []
+    for c0 in range(p, -1, -1):
+        for c1 in range(p - c0, -1, -1):
+            c2 = p - c0 - c1
+            orbit_norm = sp.sqrt(
+                sp.Rational(
+                    sp.factorial(c0) * sp.factorial(c1) * sp.factorial(c2),
+                    sp.factorial(p),
+                )
+            )
+            seed = [0] * c0 + [1] * c1 + [2] * c2
+            vec = {
+                tuple(perm): orbit_norm
+                for perm in sp.utilities.iterables.multiset_permutations(seed)
+            }
+            basis.append(vec)
+    return basis
+
+
+def _tensor_dot(lhs: TensorDict, rhs: TensorDict) -> Dynamic:
+    """Compute standard L2 inner product on tensor basis dictionaries."""
+    total = sum(
+        (sp.conjugate(val) * rhs[key] for key, val in lhs.items() if key in rhs),
+        sp.Integer(0),
+    )
+    return sp.simplify(total)
+
+
+def _step_tensor_slot(
+    partials: list[tuple[list[int], list[int], Dynamic]],
+    idx: int,
+    slot_mat: Dynamic,
+    *,
+    contravariant: bool,
+) -> list[tuple[list[int], list[int], Dynamic]]:
+    """Propagate a single tensor slot under `slot_mat`."""
+    out: list[tuple[list[int], list[int], Dynamic]] = []
+    for out_p, out_q, val in partials:
+        for b in range(3):
+            entry = slot_mat[b, idx]
+            if entry != 0:
+                new_p = [*out_p, b] if contravariant else out_p
+                new_q = out_q if contravariant else [*out_q, b]
+                out.append((new_p, new_q, val * entry))
+    return out
+
+
+def _apply_tensor_slots(u_mat: Dynamic, tens: TensorDict) -> TensorDict:
+    """Apply `U` on contravariant slots and `conj(U)` on covariant slots."""
+    u_conj = sp.conjugate(u_mat)
+    out: TensorDict = {}
+    for (idx_p, idx_q), coeff in tens.items():
+        partials: list[tuple[list[int], list[int], Dynamic]] = [([], [], coeff)]
+        for a in idx_p:
+            partials = _step_tensor_slot(partials, a, u_mat, contravariant=True)
+        for a in idx_q:
+            partials = _step_tensor_slot(partials, a, u_conj, contravariant=False)
+        for out_p, out_q, val in partials:
+            key = (tuple(out_p), tuple(out_q))
+            out[key] = out.get(key, sp.Integer(0)) + val
+    return {k: sp.expand(v) for k, v in out.items() if sp.simplify(v) != 0}
+
+
+def _trace_matrix_rows(p: int, q: int, sym_pq: list[TensorDict]) -> list[list[Dynamic]]:
+    """Build contraction matrix from Sym^p x Sym^q to Sym^(p-1) x Sym^(q-1)."""
+    sub_p = _tensor_sym_basis_sympy(p - 1)
+    sub_q = _tensor_sym_basis_sympy(q - 1)
+    trace_rows: list[list[Dynamic]] = []
+    for tens in sym_pq:
+        row_coeffs: list[Dynamic] = []
+        for vp in sub_p:
+            for vq in sub_q:
+                val = sum(
+                    (
+                        sp.conjugate(cp * cq) * tens[((k, *idx_p_sub), (k, *idx_q_sub))]
+                        for idx_p_sub, cp in vp.items()
+                        for idx_q_sub, cq in vq.items()
+                        for k in range(3)
+                        if ((k, *idx_p_sub), (k, *idx_q_sub)) in tens
+                    ),
+                    sp.Integer(0),
+                )
+                row_coeffs.append(sp.simplify(val))
+        trace_rows.append(row_coeffs)
+    return trace_rows
+
+
+def _gram_schmidt_tensors(raw_vecs: list[TensorDict]) -> list[TensorDict]:
+    """Orthonormalize a list of tensor dictionaries with respect to `_tensor_dot`."""
+    ortho: list[TensorDict] = []
+    for cand in raw_vecs:
+        proj = dict(cand)
+        for prev in ortho:
+            alpha = _tensor_dot(prev, proj)
+            if alpha != 0:
+                for key, val in prev.items():
+                    proj[key] = proj.get(key, sp.Integer(0)) - alpha * val
+        norm = sp.sqrt(_tensor_dot(proj, proj))
+        ortho.append({k: sp.simplify(v / norm) for k, v in proj.items() if v != 0})
+    return ortho
+
+
+def _traceless_orthonormal_basis(p: int, q: int) -> list[TensorDict]:
+    """Construct orthonormal basis of traceless symmetric `(p, q)`-tensors over C^3."""
+    basis_p = _tensor_sym_basis_sympy(p)
+    basis_q = _tensor_sym_basis_sympy(q)
+    sym_pq: list[TensorDict] = [
+        {
+            (idx_p, idx_q): val_p * val_q
+            for idx_p, val_p in vp.items()
+            for idx_q, val_q in vq.items()
+        }
+        for vp in basis_p
+        for vq in basis_q
+    ]
+    if p == 0 or q == 0:
+        return sym_pq
+    null_vecs = sp.Matrix(_trace_matrix_rows(p, q, sym_pq)).T.nullspace()
+    raw_vecs: list[TensorDict] = []
+    for nv in null_vecs:
+        comb: TensorDict = {}
+        for idx, coeff in enumerate(nv):
+            if coeff != 0:
+                for key, val in sym_pq[idx].items():
+                    comb[key] = comb.get(key, sp.Integer(0)) + coeff * val
+        raw_vecs.append(comb)
+    return _gram_schmidt_tensors(raw_vecs)
+
+
+def _su3_irrep_mat_sympy(p: int, q: int, mat: Dynamic) -> Dynamic:
+    """Realize `rho_{p,q}(mat)` on traceless symmetric `(p, q)`-tensors over C^3."""
+    orthonormal_basis = _traceless_orthonormal_basis(p, q)
+    transformed = [_apply_tensor_slots(mat, b_vec) for b_vec in orthonormal_basis]
+    rows_out = [[_tensor_dot(bra, ket) for ket in transformed] for bra in orthonormal_basis]
+    return sp.Matrix(rows_out) if orthonormal_basis else sp.Matrix.ones(1, 1)
+
+
+def _verify_su3_explicit_irreps_sympy() -> None:
+    """Verify explicit `(p, q)` unitary irreps, homomorphism, and character traces via SymPy."""
+    v1 = sp.Matrix(
+        [
+            [sp.Rational(3, 5), sp.Rational(4, 5), 0],
+            [-sp.Rational(4, 5), sp.Rational(3, 5), 0],
+            [0, 0, 1],
+        ]
+    )
+    v2 = sp.Matrix(
+        [
+            [1, 0, 0],
+            [0, sp.Rational(5, 13), 12 * sp.I / 13],
+            [0, 12 * sp.I / 13, sp.Rational(5, 13)],
+        ]
+    )
+    u_mat = v1 * v2
+    w_mat = v2 * v1
+    tr_u = sp.trace(u_mat)
+    tr_u2 = sp.trace(u_mat * u_mat)
+    expected_traces = {
+        (0, 0): sp.Integer(1),
+        (1, 0): tr_u,
+        (0, 1): sp.conjugate(tr_u),
+        (2, 0): (tr_u**2 + tr_u2) / 2,
+        (1, 1): tr_u * sp.conjugate(tr_u) - 1,
+    }
+    for (p, q), exp_tr in expected_traces.items():
+        dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+        rho_u = _su3_irrep_mat_sympy(p, q, u_mat)
+        rho_w = _su3_irrep_mat_sympy(p, q, w_mat)
+        rho_uw = _su3_irrep_mat_sympy(p, q, u_mat * w_mat)
+        require(
+            condition=rho_u.shape == (dim, dim),
+            message=f'Unexpected irrep dimension for ({p}, {q}): {rho_u.shape}',
+        )
+        require(
+            condition=sp.simplify(rho_u.H * rho_u - sp.eye(dim)) == sp.zeros(dim, dim),
+            message=f'Unitarity failed for ({p}, {q})',
+        )
+        require(
+            condition=sp.simplify(rho_u * rho_w - rho_uw) == sp.zeros(dim, dim),
+            message=f'Homomorphism failed for ({p}, {q})',
+        )
+        require(
+            condition=sp.simplify(sp.trace(rho_u) - exp_tr) == 0,
+            message=f'Character trace mismatch for ({p}, {q})',
+        )
+
+
+def _verify_su3_option2_haarexp_mpmath() -> None:
+    """Verify Option 2 torus/sphere/cylinder/correlator and general-irrep formulas at 50 digits."""
+    mp.mp.dps = 50
+    max_idx = SU3_BARS_CREUTZ_TRUNC + 2 * SU3_TORUS_P_MAX + 5
+    cache0 = [mp.besseli(n, mp.mpf(0)) for n in range(max_idx)]
+    require(
+        condition=abs(_bars_creutz_coeff_mp(0, 0, cache0) - 1) < mp.mpf('1e-45'),
+        message='z_1(0) != 1',
+    )
+    for beta_str in ('1.0', '6.0'):
+        beta = mp.mpf(beta_str)
+        cache = [mp.besseli(n, beta / 3) for n in range(max_idx)]
+        z1 = _bars_creutz_coeff_mp(0, 0, cache)
+        ratios: dict[tuple[int, int], Dynamic] = {}
+        for p in range(SU3_TORUS_P_MAX + 1):
+            for q in range(SU3_TORUS_P_MAX + 1 - p):
+                c_pq = _bars_creutz_coeff_mp(p, q, cache)
+                dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+                ratios[(p, q)] = c_pq / (dim * z1)
+
+        # Conjugate symmetry and general-irrep (p, q) Wilson-loop decay u_{p,q}^{R T}.
+        require(
+            condition=abs(ratios[(1, 0)] - ratios[(0, 1)]) < mp.mpf('1e-45'),
+            message=f'Conjugate symmetry failed at beta={beta_str}',
+        )
+        require(
+            condition=mp.mpf(0) < ratios[(1, 1)] ** 6 < ratios[(1, 0)] ** 6 < mp.mpf(1),
+            message=f'General-irrep Wilson loop hierarchy failed at beta={beta_str}',
+        )
+
+        # Torus (L=2, T=3) vs Sphere (A=6) partition comparison.
+        l_val, r_sep, t_val = 2, 1, 3
+        area = l_val * t_val
+        r_torus = sum(u**area for u in ratios.values())
+        r_sphere = sum(
+            ((p + 1) * (q + 1) * (p + q + 2) // 2) ** 2 * (u**area) for (p, q), u in ratios.items()
+        )
+        z_torus = (z1**area) * r_torus
+        z_sphere = (z1**area) * r_sphere
+        require(
+            condition=mp.mpf(1) < r_torus < r_sphere and (z1**area) < z_torus < z_sphere,
+            message=f'Torus vs sphere partition hierarchy failed at beta={beta_str}',
+        )
+
+        # Exact torus fundamental Polyakov 2-point correlator at R=0 (Pieri norm^2 check) and R=1.
+        corr_r0 = mp.mpf(0)
+        corr_r0_pieri = mp.mpf(0)
+        corr_r1 = mp.mpf(0)
+        for (p, q), u_r in ratios.items():
+            if p + 1 + q <= SU3_TORUS_P_MAX and (p - 1 >= 0 or q - 1 >= 0 or (p == 0 and q == 0)):
+                pieri_sum_r0 = ratios[(p + 1, q)] ** area
+                pieri_sum_r1 = ratios[(p + 1, q)] ** (l_val * (t_val - r_sep))
+                mult_r0 = mp.mpf(1)
+                if p > 0:
+                    pieri_sum_r0 += ratios[(p - 1, q + 1)] ** area
+                    pieri_sum_r1 += ratios[(p - 1, q + 1)] ** (l_val * (t_val - r_sep))
+                    mult_r0 += 1
+                if q > 0:
+                    pieri_sum_r0 += ratios[(p, q - 1)] ** area
+                    pieri_sum_r1 += ratios[(p, q - 1)] ** (l_val * (t_val - r_sep))
+                    mult_r0 += 1
+                corr_r0 += pieri_sum_r0
+                corr_r0_pieri += (u_r**area) * mult_r0
+                corr_r1 += (u_r ** (l_val * r_sep)) * pieri_sum_r1
+        require(
+            condition=abs(corr_r0 - corr_r0_pieri) < mp.mpf('1e-40'),
+            message=f'Torus R=0 Pieri norm-squared identity mismatch at beta={beta_str}',
+        )
+        c_t2_r0 = corr_r0 / r_torus
+        c_t2_r1 = corr_r1 / r_torus
+        require(
+            condition=mp.mpf(0) < c_t2_r1 < c_t2_r0 <= mp.mpf(9),
+            message=f'Torus Polyakov 2-point correlator bounds failed at beta={beta_str}',
+        )
+
+
+def verify_su3_option2_sympy_mpmath() -> None:
+    """Verify Phase 2B explicit unitary irreps and Phase 2C periodic Haar formulas."""
+    _verify_su3_explicit_irreps_sympy()
+    _verify_su3_option2_haarexp_mpmath()
+
+
 def run_all() -> None:
     """Run SymPy, Z3, and 50-digit mpmath verification against `spec.json`."""
     spec = load_spec()
@@ -662,6 +937,7 @@ def run_all() -> None:
         )
     verify_spec_mpmath(spec)
     verify_su3_m2_m3_mpmath()
+    verify_su3_option2_sympy_mpmath()
 
 
 if __name__ == '__main__':

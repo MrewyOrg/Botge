@@ -949,9 +949,14 @@ private theorem continuous_sliceKernel_left {L : ℕ} (β : ℝ) (v : Fin L → 
     _ = Real.exp (|β| * (L : ℝ)) := by simp [← Real.exp_nat_mul, mul_comm]
 
 /-- Pointwise integral operator `(T_β ψ)(u) = ∫ K_L(u, v) ψ(v) dμ(v)` on `Fin L → SU3`. -/
-noncomputable def su3TransferRaw (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L))
+@[expose] noncomputable def su3TransferRaw (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L))
     (u : Fin L → SU3) : ℂ :=
   ∫ v : Fin L → SU3, (su3SliceTransferKernel β u v : ℂ) * ψ v ∂rowHaar L
+
+theorem su3TransferRaw_apply (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L))
+    (u : Fin L → SU3) :
+    su3TransferRaw L β ψ u =
+      ∫ v : Fin L → SU3, (su3SliceTransferKernel β u v : ℂ) * ψ v ∂rowHaar L := rfl
 
 private theorem continuous_su3TransferRaw (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L)) :
     Continuous (su3TransferRaw L β ψ) := by

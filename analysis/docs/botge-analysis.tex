@@ -478,11 +478,27 @@ Then:
       = \sum_{r \in \N^2} c_r(\beta)\,\chi_r(\theta_1,\theta_2).
     \end{gathered}
   \]
+  \item Explicit traceless symmetric \( (p, q) \)-tensors realize finite-dimensional unitary
+  irreducible representations \( \rho_{p,q} : \SU \to \mathrm{U}(V_{p,q}) \) of dimension
+  \( d_{p,q} \) with \( \Tr \rho_{p,q}(U) = \chi_{p,q}^{\mathrm{mat}}(U) \), satisfying Schur
+  matrix-entry orthogonality against normalized compact Haar measure \( dU \), character
+  convolution, and handle self-gluing:
+  \[
+    \begin{gathered}
+      \int_{\SU} {(\rho_{r_1}(U))}_{i_1 i_2}\,\overline{{(\rho_{r_2}(U))}_{j_1 j_2}}\,dU
+      = \frac{\delta_{r_1,r_2}\,\delta_{i_1,j_1}\,\delta_{i_2,j_2}}{d_{r_1}}, \\
+      \int_{\SU} \chi_{r_1}^{\mathrm{mat}}(AU)\,\chi_{r_2}^{\mathrm{mat}}(U^{-1}B)\,dU
+      = \frac{\delta_{r_1,r_2}}{d_{r_1}}\,\chi_{r_1}^{\mathrm{mat}}(AB), \\
+      \int_{\SU} \chi_r^{\mathrm{mat}}(A U B U^{-1})\,dU
+      = \frac{1}{d_r}\,\chi_r^{\mathrm{mat}}(A)\,\chi_r^{\mathrm{mat}}(B).
+    \end{gathered}
+  \]
 \end{enumerate}
 \end{theorem}
 
-\begin{theorem}[Bars-Creutz series, open-lattice Haar factorization, and area law]\label{thm:su3-weyl-bessel}
-Let \( (p, q) \neq (0, 0) \), \( \beta > 0 \), and \( R, T, A_{\mathrm{loop}} \le A_{\mathrm{tot}} \in \N \). Define the Bars-Creutz
+\begin{theorem}[Bars-Creutz series, Weyl-Haar unification, and general area law]\label{thm:su3-weyl-bessel}
+Let \( p, q \in \N \), \( (p, q) \neq (0, 0) \) where indicated, \( \beta \in \R \)
+(\( \beta > 0 \) for strict positivity/tension bounds), and \( R, T, A_{\mathrm{loop}} \le A_{\mathrm{tot}} \in \N \). Define the Bars-Creutz
 determinant series
 \[
   c_{p,q}(\beta) \coloneqq \sum_{k \in \Z} \det_{1 \le a, b \le 3}
@@ -493,21 +509,29 @@ determinant series
 normalized ratio \( u_{p,q}(\beta) \coloneqq c_{p,q}(\beta)/(d_{p,q}\,z_1(\beta)) \),
 and string tension \( \sigma_{p,q}(\beta) \coloneqq -\ln u_{p,q}(\beta) \). Then:
 \begin{enumerate}
-  \item Every Boltzmann character coefficient evaluates exactly via the Weyl integral:
+  \item By the Weyl integration formula on \( \SU \), every continuous conjugation-invariant
+  class function \( f \) satisfies
+  \( \int_{\SU} f(U)\,dU = \int_{\SU} f(\operatorname{diag}(e^{i\theta_1}, e^{i\theta_2}, e^{-i(\theta_1+\theta_2)}))\,dU_{\mathrm{Weyl}} \);
+  hence \( c_{p,q}^{\mathrm{Haar}}(\beta) = c_{p,q}(\beta) \),
+  \( z_1^{\mathrm{Haar}}(\beta) = z_1(\beta) \),
+  \( u_{1,0}^{\mathrm{Haar}}(\beta) = u_{1,0}(\beta) \), and
   \[
     c_{p,q}(\beta) = \int_{\SU}
     e^{(\beta/3)(\cos\theta_1 + \cos\theta_2 + \cos(\theta_1+\theta_2))}\,
     \overline{\chi_{p,q}(\theta_1,\theta_2)}\,dU_{\mathrm{Weyl}}.
   \]
-  \item \( c_{p,q}(\beta) = c_{q,p}(\beta) > 0 \), \( z_1(0) = 1 \),
+  \item For \( \beta > 0 \), \( c_{p,q}(\beta) = c_{q,p}(\beta) > 0 \), \( z_1(0) = 1 \),
   \( 0 < u_{p,q}(\beta) < 1 \), \( \sigma_{p,q}(\beta) > 0 \), and
   \( z_1'(\beta) = \frac{1}{3}\,c_{1,0}(\beta) \).
-  \item Under Weyl-integrated plaquette factorization on \( A_{\mathrm{tot}} \) plaquettes,
-  \( Z_{R \times T}^{\mathrm{open}}(\beta) = {z_1(\beta)}^{RT} \) and any embedded loop of area
-  \( A_{\mathrm{loop}} \) obeys \( {u_{p,q}(\beta)}^{A_{\mathrm{loop}}} = e^{-\sigma_{p,q}(\beta) A_{\mathrm{loop}}} \).
-  Independently on the full matrix link space \( \SU^{|E|} \) with compact Haar product measure,
-  \( Z_{R \times T}^{\mathrm{Haar}}(\beta) = e^{-\beta RT}{z_1^{\mathrm{Haar}}(\beta)}^{RT} \) and
-  \( \bigl\langle \tfrac{1}{3}\Tr W_{R,T} \bigr\rangle_{R,T,\beta}^{\mathrm{Haar}} = {(u_{1,0}^{\mathrm{Haar}}(\beta))}^{RT} \).
+  \item Under plaquette factorization on \( A_{\mathrm{tot}} \) plaquettes,
+  \( Z_{R \times T}^{\mathrm{open}}(\beta) = {z_1(\beta)}^{RT} \) and
+  \( Z_{R \times T}^{\mathrm{Haar}}(\beta) = e^{-\beta RT}{z_1(\beta)}^{RT} \).
+  On the link product space \( \SU^{|E|} \) with compact Haar measure, every representation
+  \( (p, q) \) obeys the exact matrix Wilson-loop area law
+  \[
+    \Bigl\langle d_{p,q}^{-1}\,\chi_{p,q}^{\mathrm{mat}}(W_{R,T}) \Bigr\rangle_{R,T,\beta}^{\mathrm{Haar}}
+    = {u_{p,q}(\beta)}^{RT} = e^{-\sigma_{p,q}(\beta) RT}.
+  \]
 \end{enumerate}
 \end{theorem}
 
@@ -544,22 +568,42 @@ mass gap \( m_1(L, \beta) \coloneqq L\,\sigma_{1,0}(\beta) \). Then:
   \( \sigma_{1,0}(\beta) < \sigma_{p,q}(\beta) \) (hence \( m_1(L, \beta) < L\,\sigma_{p,q}(\beta) \))
   universally for strong couplings \( 0 < \beta \le 1/50 \), sufficiently weak couplings
   \( \beta \ge \beta_0 \), and every admissible coupling in~\cref{def:su3-embedding}.
-  \item \emph{Asymptotic limits:} for spatial circumference \( L \ge 1 \), separation \( R \in \N \),
-  and temporal extent \( T' \ge R \), define the fundamental Polyakov two-point correlator on the
-  \( L \times T' \) torus by
+  \item \emph{Exact lattice Haar derivations and asymptotics:} for spatial circumference
+  \( L \ge 1 \), separation \( R \in \N \), temporal extent \( T' > R \), and sphere area
+  \( A_0 \ge 1 \), direct compact Haar integration against the uniformly convergent matrix Boltzmann
+  series diagonalizes \( T_\beta \) on orthonormal Polyakov characters,
+  \( T_\beta \chi_{p,q}^{\mathrm{mat}}(P) = {\bigl(z_1(\beta)\,u_{p,q}(\beta)\bigr)}^L\,\chi_{p,q}^{\mathrm{mat}}(P) \),
+  yielding exact periodic partition functions and Polyakov correlators on the cylinder, sphere, and
+  torus:
+  \[
+    \begin{gathered}
+      Z_{L \times T'}^{\mathrm{Haar},\mathrm{cyl}}(\beta) = e^{-\beta L T'}{z_1(\beta)}^{LT'}, \qquad
+      \bigl\langle \overline{\chi_{p,q}^{\mathrm{mat}}(P_0)}\,\chi_{p,q}^{\mathrm{mat}}(P_{T'}) \bigr\rangle_{L,T',\beta}^{\mathrm{Haar},\mathrm{cyl}}
+      = {u_{p,q}(\beta)}^{LT'}, \\
+      Z_{L \times T'}^{\mathrm{Haar},T^2}(\beta)
+      = e^{-\beta L T'}{z_1(\beta)}^{LT'}\,\mathcal{R}_{T^2}(LT', \beta), \qquad
+      Z_{A_0}^{\mathrm{Haar},S^2}(\beta)
+      = e^{-\beta A_0}{z_1(\beta)}^{A_0}\,\mathcal{R}_{S^2}(A_0, \beta).
+    \end{gathered}
+  \]
+  Furthermore, the fundamental Polyakov two-point correlator
+  \( C_{T^2}(L, R, T', \beta) \) on the \( L \times T' \) torus equals
   \[
     \begin{aligned}
-      C_{T^2}(L, R, T', \beta) \coloneqq{}
+      \bigl\langle \Tr P_0\,\overline{\Tr P_R} \bigr\rangle_{L,T',\beta}^{\mathrm{Haar},T^2}
+      ={}
+      & C_{T^2}(L, R, T', \beta) \\
+      ={}
       & \frac{1}{\mathcal{R}_{T^2}(L T', \beta)}
         \sum_{(p',q') \in \N^2} {u_{p',q'}(\beta)}^{LR} \\
       & \quad \times \Bigl(
         {u_{p'+1,q'}(\beta)}^{L(T'-R)}
         + \mathbf{1}_{p'>0}\,{u_{p'-1,q'+1}(\beta)}^{L(T'-R)} \\
       & \qquad\quad + \mathbf{1}_{q'>0}\,{u_{p',q'-1}(\beta)}^{L(T'-R)}
-      \Bigr).
+      \Bigr),
     \end{aligned}
   \]
-  Then \( C_{T^2}(L, R, T', \beta) \to {u_{1,0}(\beta)}^{LR} \) as \( T' \to \infty \), and
+  and satisfies \( C_{T^2}(L, R, T', \beta) \to {u_{1,0}(\beta)}^{LR} \) as \( T' \to \infty \), and
   \( \mathcal{R}_{T^2}(A', \beta) \to 1 \) as \( A' \to \infty \).
 \end{enumerate}
 \end{theorem}
@@ -608,7 +652,8 @@ For every \( \beta \ge 0 \):
   \( \int F(U_+)\,F\bigl({(\Theta U)}_+\bigr)\,e^{-S_W^{\mathrm{refl}}(\beta, U)}\,d\mu_{\mathrm{refl}}(U) \ge 0 \).
   \item \emph{Transfer operator \( T_\beta \):} Haar gauge averaging produces a bounded self-adjoint
   positive semidefinite slice-gauge-invariant operator \( T_\beta \ge 0 \) on
-  \( L^2(\SU^L, \mu_{\mathrm{Haar}}^L) \).
+  \( L^2(\SU^L, \mu_{\mathrm{Haar}}^L) \), diagonalized explicitly on Polyakov loop characters
+  with eigenvalues \( {\bigl(z_1(\beta)\,u_{p,q}(\beta)\bigr)}^L \).
 \end{enumerate}
 \end{theorem}
 
@@ -663,7 +708,7 @@ and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}.
 \begin{table}[ht]
   \centering
   \scriptsize
-  \setlength{\tabcolsep}{3.5pt}
+  \setlength{\tabcolsep}{1.5pt}
   \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
   \begin{tabular}{@{}lll@{}}
     \toprule
@@ -681,9 +726,12 @@ and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}.
     Theorem~\ref{thm:su3-gauge-invariance}       & \texttt{SU3Gauge}, \texttt{SU3Lattice} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_gauge\_invariance}\\
     Theorem~\ref{thm:su3-deltoid}                & \texttt{SU3Gauge}, \texttt{SU3Spectral} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_deltoid}\\
     Theorem~\ref{thm:su3-bessel-fourier}         & \texttt{ModifiedBessel.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_bessel\_fourier}\\
-    Theorem~\ref{thm:su3-weyl-characters}        & \texttt{SU3WeylIntegral}, \texttt{SU3Parseval} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_characters}\\
-    Theorem~\ref{thm:su3-weyl-bessel}            & \texttt{SU3BesselPositivity}, \texttt{SU3Haar} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_bessel}\\
-    Theorem~\ref{thm:su3-migdal-torus}           & \texttt{SU3MigdalTorus}, \texttt{SU3MassGap} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_migdal\_torus}\\
+    Theorem~\ref{thm:su3-weyl-characters}        & \texttt{SU3TensorIrrep}, \texttt{SU3Convolution} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_characters}\\
+                                                 & \texttt{SU3WeylIntegral}, \texttt{SU3Parseval}  & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_unitary\_irreps\_convolution}\\
+    Theorem~\ref{thm:su3-weyl-bessel}            & \texttt{SU3WeylFormula}, \texttt{SU3Haar}        & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_bessel}\\
+                                                 & \texttt{SU3WilsonGeneral}                        & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_formula\_unification}\\
+    Theorem~\ref{thm:su3-migdal-torus}           & \texttt{SU3MigdalDerivation}, \texttt{SU3MassGap} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_migdal\_torus}\\
+                                                 & \texttt{SU3TorusCorrelator}                      & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_migdal\_haar\_derivation}\\
     Theorem~\ref{thm:su3-continuum-limit}        & \texttt{SU3ContinuumTorus.lean}       & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_continuum\_limit}\\
     Theorem~\ref{thm:su3-reflection-positivity}  & \texttt{SU3OSReflection.lean}         & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_reflection\_positivity}\\
     Proposition~\ref{prop:su3-certificate}       & \texttt{SU3CertBounds.lean}           & \texttt{BotgeAnalysisLean.Paper.prop\_su3\_certificate}\\
