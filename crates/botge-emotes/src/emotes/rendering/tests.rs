@@ -583,6 +583,6 @@ async fn compose_sequence_deduplicates_downloads_and_normalizes_progress_webp() 
 
   assert_eq!(image.filename, "path-emote.webp");
   assert_eq!(fetches.load(Ordering::Relaxed), 2);
-  assert_eq!(delays(&image), [220, 220, 220, 220]);
+  assert_eq!(delays(&image), [600, 600, 600, 600]);
   Ok(())
 }

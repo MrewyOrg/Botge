@@ -191,9 +191,9 @@ impl TryFrom<i64> for Size {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RenderMode {
   /// Horizontal composite strip of all `N + 2` worldline slices.
-  #[default]
   Strip,
   /// Animated WebP trajectory with a bottom slice-progress bar.
+  #[default]
   Animate,
 }
 
@@ -416,6 +416,7 @@ mod tests {
     assert_eq!(Frequency::parse_option("3"), None);
 
     assert_eq!(Size::default().get(), 2);
+    assert_eq!(RenderMode::default(), RenderMode::Animate);
     assert_eq!(
       Size::try_from(0),
       Err(OutOfRange {

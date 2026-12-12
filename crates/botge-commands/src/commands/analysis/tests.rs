@@ -199,7 +199,7 @@ async fn renders_strip_animated_webp_with_diagram_and_ephemeral_errors() -> Resu
   let (mut fx, start_idx, end_idx) = Fixture::new().await?;
   let http = http_for(&fx.server);
 
-  // Strip mode without diagram.
+  // Default mode (animate omitted -> animated WebP) without diagram.
   fx.commands
     .respond(
       &http,
@@ -213,15 +213,16 @@ async fn renders_strip_animated_webp_with_diagram_and_ephemeral_errors() -> Resu
       )?,
     )
     .await?;
-  let (kind, _) = fx.discord.recv().await.context("strip edit")?;
+  let (kind, default_edit_bytes) = fx.discord.recv().await.context("default animate edit")?;
   assert_eq!(kind, "edit");
+  assert!(String::from_utf8_lossy(&default_edit_bytes).contains("path-emote.webp"));
   let reqs = fx
     .recorded
     .lock()
     .map_or_else(|_| Vec::new(), |r| r.clone());
   assert_eq!(reqs.len(), 1);
 
-  // Animate mode + diagram attachment.
+  // Explicit strip mode + diagram attachment.
   if let Ok(mut ans) = fx.answer.lock() {
     *ans = (200, default_answer(start_idx, end_idx, true));
   }
@@ -233,19 +234,20 @@ async fn renders_strip_animated_webp_with_diagram_and_ephemeral_errors() -> Resu
           {"name": "start", "type": 3, "value": "Alpha"},
           {"name": "end", "type": 3, "value": "Gamma"},
           {"name": "slices", "type": 4, "value": 2},
-          {"name": "animate", "type": 5, "value": true},
+          {"name": "animate", "type": 5, "value": false},
           {"name": "diagram", "type": 5, "value": true}
         ]),
         8 * 1024 * 1024,
       )?,
     )
     .await?;
-  let (k1, edit_bytes) = fx.discord.recv().await.context("anim edit")?;
+  let (k1, edit_bytes) = fx.discord.recv().await.context("strip edit")?;
   let (k2, reply_bytes) = fx.discord.recv().await.context("diagram reply")?;
   assert_eq!((k1, k2), ("edit", "reply"));
   let edit_text = String::from_utf8_lossy(&edit_bytes);
   let reply_text = String::from_utf8_lossy(&reply_bytes);
-  assert!(edit_text.contains("path-emote.webp"));
+  assert!(!edit_text.contains("path-emote.webp"));
+  assert!(edit_text.contains("emotes.png") || edit_text.contains("emotes.webp"));
   assert!(reply_text.contains("worldline-analysis.png"));
 
   // Sidecar error deletes deferred placeholder and replies ephemerally with zero fallback.

@@ -41,7 +41,7 @@ the CPU-only analysis sidecar.
 | `slices`  | Integer | `7`     | Interior Euclidean time slices (`2`–`14`)                        |
 | `horizon` | Integer | `2`     | Euclidean time horizon `T` (`1`–`4`)                             |
 | `omega`   | String  | `1`     | Harmonic oscillator frequency (`0.5`, `1`, `2`, autocomplete)    |
-| `animate` | Boolean | `false` | Render a looping WebP sequence with progress bar (`true`)        |
+| `animate` | Boolean | `true`  | Looping WebP sequence with progress bar (`false` for strip)      |
 | `diagram` | Boolean | `false` | Attach a dark-mode worldline & continuum convergence PNG diagram |
 | `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                                   |
 

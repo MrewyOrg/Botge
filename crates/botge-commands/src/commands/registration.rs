@@ -67,7 +67,7 @@ fn path_command(command: CreateCommand) -> CreateCommand {
     )
     .add_option(toggle(
       "animate",
-      "Render an animated WebP sequence instead of a strip (default false)",
+      "Render an animated WebP sequence instead of a strip (default true)",
     ))
     .add_option(toggle(
       "diagram",

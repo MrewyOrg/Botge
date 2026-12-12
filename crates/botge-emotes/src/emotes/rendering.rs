@@ -290,7 +290,7 @@ pub async fn compose(
 ///
 /// Each trajectory step takes the first frame of its emote (`trim=end_frame=1`), fits it into a
 /// uniform square cell with transparent padding, appends a 4 px bottom slice-progress bar, and
-/// normalizes per-frame WebP delays (`220 ms` per step). Repeated catalog emotes are fetched once.
+/// normalizes per-frame WebP delays (`600 ms` per step). Repeated catalog emotes are fetched once.
 ///
 /// # Errors
 ///
@@ -369,7 +369,7 @@ pub async fn compose_sequence(
   );
 
   let steps = step_to_unique.len();
-  let step_ms = 220u64;
+  let step_ms = 600u64;
   let total_ms = (steps as u64) * step_ms;
   let output = temp.path().join("path-emote.webp");
   let bytes = tokio::time::timeout(Duration::from_secs(25), async {

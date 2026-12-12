@@ -22,10 +22,10 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
    \sim \mathcal{N}(0, I_N)$), projects interior field coordinates back to catalog indices, and
    evaluates the canonical observable $F[\phi] = \phi(T/2)^2$ alongside the Mehler continuum
    prefactor ratio $D_N / D_\infty$.
-4. **Worldline visualization**: `/path-emote` renders either a horizontal strip (`animate = false`)
-   or a looping animated WebP with a bottom slice-progress bar (`animate = true`), optionally
-   attaching a dark-mode worldline & continuum convergence diagram ($640 \times 240$ PNG, $\le
-   128\text{ KiB}$).
+4. **Worldline visualization**: `/path-emote` renders a looping animated WebP with a bottom
+   slice-progress bar (`animate = true`, default) or a horizontal strip (`animate = false`),
+   optionally attaching a dark-mode worldline & continuum convergence diagram ($640 \times 240$ PNG,
+   $\le 128\text{ KiB}$).
 
 ## HTTP contract
 

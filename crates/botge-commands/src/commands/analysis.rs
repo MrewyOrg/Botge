@@ -2,8 +2,8 @@
 //!
 //! Exists only when `BOTGE_ANALYSIS_URL` configures an [`AnalysisClient`]. Defers first, resolves
 //! `start` and `end` from the guild catalog, queries the analysis sidecar outside the render
-//! permit with zero classical fallback, and renders either a horizontal worldline strip
-//! (`animate = false`, default) or an animated looping WebP (`animate = true`), optionally
+//! permit with zero classical fallback, and renders either an animated looping WebP
+//! (`animate = true`, default) or a horizontal worldline strip (`animate = false`), optionally
 //! attaching the dark-mode worldline & continuum convergence PNG (`worldline-analysis.png`).
 
 use std::num::NonZeroU64;
@@ -238,8 +238,8 @@ fn parse_options(options: &[CommandDataOption]) -> std::result::Result<ParsedOpt
     None => Frequency::default(),
   };
   let mode = match option(options, "animate") {
-    Some(&CommandDataOptionValue::Boolean(true)) => RenderMode::Animate,
-    _ => RenderMode::Strip,
+    Some(&CommandDataOptionValue::Boolean(false)) => RenderMode::Strip,
+    _ => RenderMode::Animate,
   };
   let diagram = match option(options, "diagram") {
     Some(&CommandDataOptionValue::Boolean(true)) => Diagram::Include,
