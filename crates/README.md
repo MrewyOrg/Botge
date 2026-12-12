@@ -1,4 +1,4 @@
-# Rust workspace
+# Botge Rust workspace
 
 Private Rust crates for the Botge bot (`botge`), adapters (`botge-discord`, `botge-commands`,
 `botge-activity`, `botge-voice`), core logic (`botge-app`, `botge-domain`, `botge-storage`,
@@ -6,6 +6,8 @@ Private Rust crates for the Botge bot (`botge`), adapters (`botge-discord`, `bot
 (`botge-control`).
 
 ## Quick commands
+
+From the repository root:
 
 ```sh
 cargo check --workspace

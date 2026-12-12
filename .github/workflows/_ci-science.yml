@@ -66,7 +66,7 @@ jobs:
         working-directory: quantum/proofs/lean
         run: lake exe cache get
 
-      - name: Check Lean, symbolic, certificate and traceability proofs
+      - name: Check Lean, symbolic, Rust, and traceability proofs
         run: .venv/bin/botge-dev proofs quantum
 
   qsharp:
@@ -103,16 +103,20 @@ jobs:
 
       - name: Lint and type-check the sidecar
         run: |
-          .venv/bin/python -m ruff check quantum/*.py quantum/tests/*.py
-          .venv/bin/python -m ruff format --check quantum/*.py quantum/tests/*.py
-          .venv/bin/python -m pyright quantum/*.py quantum/tests/*.py
+          .venv/bin/python -m ruff check \
+            quantum/*.py quantum/tests/*.py sidecars/*.py sidecars/tests/*.py
+          .venv/bin/python -m ruff format --check \
+            quantum/*.py quantum/tests/*.py sidecars/*.py sidecars/tests/*.py
+          .venv/bin/python -m pyright \
+            quantum/*.py quantum/tests/*.py sidecars/*.py sidecars/tests/*.py
 
       - name: Test the sidecar and circuit and enforce coverage
         run: |
           mkdir -p coverage/python tmp/pytest_cache
           .venv/bin/python -m coverage run --branch --data-file=coverage/python/.coverage \
-            --source=quantum --omit='quantum/tests/*,quantum/proofs/*' \
-            -m pytest -v -o cache_dir=tmp/pytest_cache quantum --ignore=quantum/proofs
+            --source=quantum,sidecars \
+            --omit='quantum/tests/*,quantum/proofs/*,sidecars/tests/*' \
+            -m pytest -v -o cache_dir=tmp/pytest_cache quantum sidecars --ignore=quantum/proofs
           .venv/bin/python -m coverage report \
             --data-file=coverage/python/.coverage --show-missing
           .venv/bin/python -m coverage json \
@@ -188,8 +192,10 @@ jobs:
         run: |
           mkdir -p coverage/python tmp/pytest_cache
           .venv/bin/python -m coverage run --branch --data-file=coverage/python/.coverage \
-            --source=chemistry --omit='chemistry/tests/*,chemistry/proofs/*' \
-            -m pytest -v -o cache_dir=tmp/pytest_cache chemistry --ignore=chemistry/proofs
+            --source=chemistry,sidecars \
+            --omit='chemistry/tests/*,chemistry/proofs/*,sidecars/tests/*' \
+            -m pytest -v -o cache_dir=tmp/pytest_cache chemistry sidecars \
+            --ignore=chemistry/proofs
           .venv/bin/python -m coverage report \
             --data-file=coverage/python/.coverage --show-missing
           .venv/bin/python -m coverage json \
@@ -242,8 +248,9 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=2 update --error-on=any
           sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends \
-            chktex lacheck latexmk lmodern texlive-latex-extra texlive-latex-recommended
-          for package in aliascnt cleveref darkmode nag; do
+            chktex lacheck latexmk lmodern texlive-latex-extra texlive-latex-recommended \
+            texlive-science
+          for package in aliascnt cleveref darkmode nag quantikz; do
             kpsewhich "$package.sty" > /dev/null || {
               printf 'TeX Live lacks %s.sty\n' "$package" >&2
               exit 1

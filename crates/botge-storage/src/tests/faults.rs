@@ -140,7 +140,9 @@ fn propagates_read_write_and_commit_failures() -> Result<()> {
         4 => store.save_voice_settings(guild, &VoiceSettings::default()),
         5 => store.all_voice_settings().map(|_| ()),
         6 => store.guild_emotes(guild).map(|_| ()),
-        7 => store.save_guild_emotes(CatalogEditor::system(guild), &GuildEmotes::default()),
+        7 => store
+          .save_guild_emotes(CatalogEditor::system(guild), &GuildEmotes::default())
+          .map(drop),
         8 => store.added_emotes(guild).map(|_| ()),
         9 => store
           .add_emote(
@@ -187,7 +189,9 @@ fn propagates_read_write_and_commit_failures() -> Result<()> {
             .restore_catalog(CatalogEditor::system(guild), 0, 2, RestoreScope::All)
             .map(drop),
           store.save_voice_settings(guild, &VoiceSettings::default()),
-          store.save_guild_emotes(CatalogEditor::system(guild), &GuildEmotes::default()),
+          store
+            .save_guild_emotes(CatalogEditor::system(guild), &GuildEmotes::default())
+            .map(drop),
           store.save_emote_border(guild, Some(3)),
           store
             .remove_emote(CatalogEditor::system(guild), "saved")

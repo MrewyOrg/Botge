@@ -110,9 +110,9 @@ async fn watching(
   Ok(socket)
 }
 
-/// Saves the default emote settings for `guild` as its administrator.
+/// Saves a changed emote policy for `guild` as its administrator, so watchers are told.
 async fn save_settings(fixture: &Fixture, guild: &str) -> anyhow::Result<()> {
-  let body = json!({"guildId":guild,"code":"admin","emotes":{}});
+  let body = json!({"guildId":guild,"code":"admin","emotes":{"allowEveryone":true}});
   let (status, _) = fixture.post("/settings/emotes", &body, true).await?;
   assert_eq!(status, StatusCode::OK);
   Ok(())

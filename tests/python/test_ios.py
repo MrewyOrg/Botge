@@ -80,6 +80,51 @@ def test_ios_coverage_gate() -> None:
         coverage.check_ios_coverage(empty_cov)
 
 
+def test_ios_coverage_boundaries() -> None:
+    """Exactly 90% passes. 89.999 fails and the message floors to 89, not 90."""
+
+    def payload(percent: float) -> dict[str, object]:
+        return {
+            'data': [
+                {
+                    'files': [
+                        {
+                            'filename': '/repo/ios/Botge/App.swift',
+                            'summary': {
+                                'lines': {'count': 10, 'percent': percent},
+                                'regions': {'count': 2, 'percent': 90},
+                                'functions': {'count': 1, 'percent': 100},
+                                'branches': {'count': 4, 'percent': 0},
+                            },
+                        }
+                    ]
+                }
+            ]
+        }
+
+    assert coverage.check_ios_coverage(payload(90)) == []
+    assert coverage.check_ios_coverage(payload(90.0)) == []
+    assert round(89.999) == 90
+    assert coverage.check_ios_coverage(payload(89.999)) == ['Botge/App.swift: lines 89%']
+    empty = {
+        'data': [
+            {
+                'files': [
+                    {
+                        'filename': '/repo/ios/Botge/App.swift',
+                        'summary': {
+                            'lines': {'count': 0, 'percent': 0},
+                            'regions': {'count': 1, 'percent': 90},
+                            'functions': {'count': 1, 'percent': 90.0},
+                        },
+                    }
+                ]
+            }
+        ]
+    }
+    assert coverage.check_ios_coverage(empty) == []
+
+
 def test_ios_setup_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Build or reuse cached iOS tools and symlink into `ios/Tools/bin`."""
     tools_dir = tmp_path / 'ios' / 'Tools'

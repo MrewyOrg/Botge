@@ -5,6 +5,7 @@
 !uv.lock
 !quantum/qsharp.json
 !quantum/server.py
+!sidecars/sidecar_auth.py
 !quantum/src/BotgeQuantum.qs
 **/__pycache__/
 **/.env*

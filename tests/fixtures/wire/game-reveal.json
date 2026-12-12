@@ -1,0 +1,25 @@
+{
+  "state": {
+    "answer": "KEKW",
+    "guesses": [],
+    "image": "round-token",
+    "phase": "reveal",
+    "players": [
+      {
+        "id": "42",
+        "score": 7
+      },
+      {
+        "id": "7",
+        "score": 2
+      }
+    ],
+    "points": 3,
+    "remainingMs": 5000,
+    "round": 2,
+    "roundMs": 20000,
+    "rounds": 10,
+    "winner": "42"
+  },
+  "type": "state"
+}

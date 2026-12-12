@@ -1,4 +1,4 @@
-"""Proposition 4.1: allocate the base width first, then cap the overlay by the remaining width."""
+"""Register budget (`prop:budget`): base width first, then the overlay in the remaining width."""
 
 from symbolic_support import MAX_BASE_BITS, MAX_OVERLAY_BITS, MAX_QUBITS, Dynamic, require, z3
 
@@ -81,7 +81,7 @@ def budget_holds(
 
 
 def verify_budget() -> None:
-    """Proposition 4.1 for every integer domain size, and the 3.0 MiB statevector size."""
-    require(budget_holds(), 'Proposition 4.1 has a counterexample')
+    """`prop:budget` for every integer domain size, and the 3.0 MiB statevector size."""
+    require(budget_holds(), 'prop:budget has a counterexample')
     require((1 << MAX_QUBITS) * 48 == 3 * 1024 * 1024, '16-qubit statevector is not 3.0 MiB')
-    print('Proposition 4.1 (Z3): passed')
+    print('Proposition prop:budget (Z3): passed')

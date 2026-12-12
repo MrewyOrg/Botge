@@ -34,7 +34,7 @@ fn names_the_circuit_and_both_emotes() {
   };
   assert_eq!(
     selection.to_string(),
-    "Drew `Wave` with overlay `Hat` from one shot of a simulated 16-qubit Ising-Rx circuit \
+    "Drew `Wave` with overlay `Hat` from one shot of a simulated 16-qubit spectral Bell circuit \
      (3 steps)."
   );
   let one = Selection {
@@ -45,7 +45,7 @@ fn names_the_circuit_and_both_emotes() {
   assert!(
     one
       .to_string()
-      .ends_with("2-qubit Ising-Rx circuit (1 step)."),
+      .ends_with("2-qubit spectral Bell circuit (1 step)."),
     "{one}"
   );
 }

@@ -1,4 +1,4 @@
-# Single source of truth for PR and release path filtering (dorny/paths-filter).
+# Single source of truth for PR, dev-push, and release path filtering (dorny/paths-filter).
 
 python:
   - 'scripts/**/*.py'
@@ -39,9 +39,10 @@ go:
 
 rust:
   - '**/*.rs'
+  - 'tests/fixtures/wire/**'
   - 'Cargo.{toml,lock}'
   - 'crates/**/Cargo.toml'
-  - 'quantum/proofs/certificate/Cargo.toml'
+  - 'quantum/proofs/spec.json'
   - 'clippy.toml'
   - 'rust*.toml'
   - '.cargo/**'
@@ -71,6 +72,7 @@ static:
 
 activity:
   - 'activity/**/*.{ts,html,scss,css,json,jsonc}'
+  - 'tests/fixtures/wire/**'
   - 'activity/public/**'
   - 'assets/**'
   - 'package{,-lock}.json'
@@ -130,6 +132,7 @@ shell:
 
 ios:
   - 'ios/**'
+  - 'tests/fixtures/wire/**'
   - '!ios/AGENTS.md'
   - 'docs/{APP_TERMS,APP_PRIVACY}.md'
   - 'LICENSE.txt'
@@ -141,6 +144,7 @@ ios:
 
 windows:
   - 'windows/**'
+  - 'tests/fixtures/wire/**'
   - '!windows/AGENTS.md'
   - '!windows/README.md'
   - 'docs/{WINDOWS_TERMS,WINDOWS_PRIVACY}.md'
@@ -159,6 +163,7 @@ windows:
 
 android:
   - 'android/**'
+  - 'tests/fixtures/wire/**'
   - '!android/AGENTS.md'
   - '!android/README.md'
   - 'docs/{ANDROID_TERMS,ANDROID_PRIVACY}.md'
@@ -199,9 +204,11 @@ quantum-proofs:
 qsharp:
   - 'quantum/*.py'
   - 'quantum/tests/**'
+  - 'sidecars/**'
   - 'quantum/src/**'
   - 'quantum/qsharp.json'
   - 'quantum/docs/botge-quantum.tex'
+  - 'quantum/proofs/spec.json'
   - 'scripts/botge_dev/quantum/**'
   - 'quantum/lint-qsharp.ts'
   - 'package{,-lock}.json'
@@ -240,6 +247,7 @@ chemistry-proofs:
 chemistry:
   - 'chemistry/*.py'
   - 'chemistry/tests/**'
+  - 'sidecars/**'
   - 'chemistry/proofs/certificate/**'
   - 'pyproject.toml'
   - 'uv.lock'
@@ -315,6 +323,7 @@ release-control:
   - '.github/ci-filters.yml'
   - '.github/workflows/release.yml'
   - '.github/workflows/_release-*.yml'
+  - '.github/actions/build-control/**'
   - '.github/actions/rust-setup/**'
   - 'crates/botge-control/**'
   - 'Cargo.lock'
@@ -370,6 +379,7 @@ release-quantum:
   - 'quantum/qsharp.json'
   - 'quantum/server.py'
   - 'quantum/src/BotgeQuantum.qs'
+  - 'sidecars/sidecar_auth.py'
 
 release-chemistry:
   - '.github/ci-filters.yml'
@@ -387,3 +397,4 @@ release-chemistry:
   - 'chemistry/depict.py'
   - 'chemistry/engine.py'
   - 'chemistry/server.py'
+  - 'sidecars/sidecar_auth.py'

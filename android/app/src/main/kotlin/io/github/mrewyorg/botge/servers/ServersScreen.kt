@@ -137,6 +137,25 @@ private fun ServersContent(
     }
 }
 
+/**
+ * Tells the user that logging out failed because the saved login could not be removed.
+ *
+ * @param onDismiss Closes the message.
+ */
+@Composable
+fun SignOutFailedDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.servers_sign_out_failed_title)) },
+        text = { Text(stringResource(R.string.servers_sign_out_failed_detail)) },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("servers.signOutFailed")) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+    )
+}
+
 @Composable
 private fun AccountMenu(
     onSignOut: () -> Unit,

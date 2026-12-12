@@ -20,6 +20,9 @@
 # Gradle generates the wrapper scripts; `./gradlew wrapper` rewrites them.
 /android/gradlew
 /android/gradlew.bat
+# Golden fixtures are serde's pretty JSON. Prettier's collapsed objects would
+# change the bytes the Rust drift test compares.
+/tests/fixtures/wire/
 # The .NET build writes these; they are not source.
 /windows/**/bin
 /windows/**/obj

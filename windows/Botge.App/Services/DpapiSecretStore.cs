@@ -76,14 +76,16 @@ public sealed class DpapiSecretStore(string? directory = null) : ISecretStore
 
         try
         {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
+            // Deleting a missing file succeeds, so only a locked or protected file fails.
+            File.Delete(path);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (DirectoryNotFoundException)
         {
-            // Ignore cleanup errors when the secret file is absent or locked.
+            // Nothing was ever saved.
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            throw new IOException("The saved secret could not be removed.", exception);
         }
     }
 

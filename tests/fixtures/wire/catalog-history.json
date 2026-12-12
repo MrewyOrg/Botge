@@ -1,0 +1,50 @@
+{
+  "currentRevision": 4,
+  "revisions": [
+    {
+      "revision": 4,
+      "recordedAt": 1700000004,
+      "actorId": "42",
+      "edit": {
+        "type": "restored",
+        "revision": 1
+      }
+    },
+    {
+      "revision": 3,
+      "recordedAt": 1700000003,
+      "actorId": "42",
+      "edit": {
+        "type": "settings"
+      }
+    },
+    {
+      "revision": 2,
+      "recordedAt": 1700000002,
+      "actorId": "7",
+      "edit": {
+        "type": "removed",
+        "emoteId": "abcdefghijklmnopqrstuvwxyz",
+        "name": "wide pepe"
+      }
+    },
+    {
+      "revision": 1,
+      "recordedAt": 1700000001,
+      "actorId": "7",
+      "edit": {
+        "type": "added",
+        "emoteId": "0123456789abcdef01234567",
+        "name": "KEKW"
+      }
+    },
+    {
+      "revision": 0,
+      "recordedAt": 1700000000,
+      "actorId": null,
+      "edit": {
+        "type": "baseline"
+      }
+    }
+  ]
+}

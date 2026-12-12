@@ -451,6 +451,35 @@ fn masks_the_name_and_reveals_at_most_a_third_of_it() {
   assert_eq!(at("two words", 15), "t__ w____");
 }
 
+/// The shared guess-limit fixture: each client cuts a guess to the hint in Unicode scalars, so
+/// the server's hint for each answer must have one slot per scalar.
+#[test]
+fn builds_the_hints_that_the_shared_guess_limit_fixture_expects() -> Result<()> {
+  let fixture: serde_json::Value = serde_json::from_str(include_str!(
+    "../../../../tests/fixtures/game/guess-limit.json"
+  ))?;
+  let cases = fixture
+    .get("cases")
+    .and_then(serde_json::Value::as_array)
+    .context("the fixture has no cases")?;
+  assert_ne!(cases.len(), 0);
+  for case in cases {
+    let field = |key: &str| {
+      case
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .context("missing field")
+    };
+    assert_eq!(
+      masked(field("answer")?, Duration::ZERO),
+      field("hint")?,
+      "{}",
+      field("about")?
+    );
+  }
+  Ok(())
+}
+
 #[tokio::test]
 async fn shares_recent_wrong_guesses_with_the_room_until_the_next_round() {
   let room = room_with_round("Wave");

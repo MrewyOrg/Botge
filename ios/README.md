@@ -1,9 +1,11 @@
-# Botge iOS and macOS app
+# Botge iPhone and Mac app
 
 Native SwiftUI app (`Botge/`, `BotgeKit/`, `BotgeLiveActivity/`, `BotgeMac/`) for iOS 27+ and macOS
 27+ using `/app/v1`.
 
 ## Quick commands
+
+From the repository root:
 
 ```sh
 .venv/bin/botge-dev ios setup

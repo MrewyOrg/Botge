@@ -66,7 +66,7 @@ runs:
         key: >-
           rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{
           hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.toml', 'crates/**/Cargo.toml',
-          'quantum/proofs/certificate/Cargo.toml', 'Cargo.lock') }}
+          'Cargo.lock') }}
         restore-keys: |
           rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
 
@@ -82,7 +82,7 @@ runs:
         key: >-
           rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{
           hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.toml', 'crates/**/Cargo.toml',
-          'quantum/proofs/certificate/Cargo.toml', 'Cargo.lock') }}
+          'Cargo.lock') }}
         restore-keys: |
           rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
 

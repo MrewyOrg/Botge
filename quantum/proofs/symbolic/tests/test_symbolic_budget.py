@@ -1,4 +1,4 @@
-"""Check Proposition 4.1 and that the solver finds counterexamples to wrong caps."""
+"""Check `prop:budget` and that the solver finds counterexamples to wrong caps."""
 
 import contextlib
 import io
@@ -23,7 +23,7 @@ class BudgetTests(unittest.TestCase):
         """The published caps satisfy every register claim, and the check reports it."""
         with contextlib.redirect_stdout(io.StringIO()) as stdout:
             verify_budget()
-        self.assertEqual(stdout.getvalue(), 'Proposition 4.1 (Z3): passed\n')
+        self.assertEqual(stdout.getvalue(), 'Proposition prop:budget (Z3): passed\n')
 
     def test_caps_that_exceed_sixteen_qubits_have_a_counterexample(self) -> None:
         """A 128-emote overlay beside a 1024-emote base needs 17 qubits; 256 overlays need 8."""

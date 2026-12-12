@@ -1,6 +1,7 @@
 """Check the printed constants of quantum/docs/botge-quantum.tex and its Lean traceability."""
 
 import importlib
+import json
 import re
 from decimal import Decimal
 from pathlib import Path
@@ -16,7 +17,6 @@ FORBIDDEN_TOKENS = (
     'overlay',
     'pool',
     'per-shot',
-    r'n_{\min}',
     'QDK',
     'TargetProfile',
     'BotgeQuantum',
@@ -36,19 +36,17 @@ FORBIDDEN_TOKENS = (
     'EntangleStack',
 )
 TEX_NUMBER = re.compile(r'(\d+\.\d+)(?:\s*\\times\s*10\^\{(-?\d+)\})?')
-RUST_NUMBER = re.compile(r'(?<![\w.])(\d[\d_]*\.\d[\d_]*(?:e-?\d+)?)')
 TEX_CONFIG = re.compile(r'\((\d+), (\d+), (\d+)\)')
-RUST_CONFIG = re.compile(r'Config::new\((\d+), (\d+), (\d+)\)')
-RUST_TABLE_ROW = re.compile(r'\((\d+), (\d+), (\d+), ([^()]*)\)')
 MIN_ACCEPTANCE_QUANTITY = r'\( \min p_A \)'
-TABLE_COLUMNS = 6
+MIN_ACCEPTANCE = '0.469031'
+ACCEPTANCE_FLOOR = '0.307495'
+MAX_DEPTH = '29'
+MAX_GATES = '79'
 RULE = re.compile(r'\\(?:top|mid|bottom)rule\b')
-RUST_COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/', re.DOTALL)
 PRECISION = 200
 
 type Dynamic = Any
 type Config = tuple[int, int, int]
-type Row = tuple[Config, tuple[Decimal, ...]]
 
 
 def _iv() -> Dynamic:
@@ -88,11 +86,6 @@ def tex_numbers(text: str) -> list[Decimal]:
     ]
 
 
-def rust_numbers(text: str) -> list[Decimal]:
-    """Return each floating-point literal in Rust source."""
-    return [Decimal(literal.replace('_', '')) for literal in RUST_NUMBER.findall(text)]
-
-
 def configs(pattern: re.Pattern[str], text: str) -> list[Config]:
     """Return each `(n_b, n_o, L)` triple that `pattern` finds in `text`."""
     return [(int(b), int(o), int(level)) for b, o, level in pattern.findall(text)]
@@ -113,65 +106,21 @@ def table_rows(block: str) -> list[list[str]]:
     return [[' '.join(cell.split()) for cell in row.split('&')] for row in rows if '&' in row]
 
 
-def tex_table_one(text: str) -> list[Row]:
-    """Parse the body rows of Table 1 (`tab:domain-profile`)."""
-    table = section(text, r'\label{tab:domain-profile}', r'\bottomrule')
-    body = table.split(r'\midrule', 1)[-1]
-    rows: list[Row] = []
-    for cells in table_rows(body):
-        found = configs(TEX_CONFIG, cells[0])
-        values = tuple(number for cell in cells[1:] for number in tex_numbers(cell))
-        require(len(found) == 1 and len(values) == TABLE_COLUMNS, f'malformed Table 1 row {cells}')
-        rows.append((found[0], values))
-    require(rows, 'Table 1 has no rows')
-    return rows
-
-
-def certificate_table_one(source: str) -> list[Row]:
-    """Parse the Table 1 rows the certificate asserts in `table_one_rows_match_the_simulation`."""
-    block = section(source, 'fn table_one_rows_match_the_simulation', '];')
-    return [
-        ((int(b), int(o), int(level)), tuple(rust_numbers(values)))
-        for b, o, level, values in RUST_TABLE_ROW.findall(block)
-    ]
-
-
-def proposition_rows(text: str) -> list[list[str]]:
-    """Return the `quantity & value & configurations` rows of Proposition 4.3."""
-    block = section(text, r'\label{prop:certificate}', r'\end{proposition}')
+def evaluation_rows(text: str) -> list[list[str]]:
+    """Return the three-column rows of the evaluation table (`tab:evaluated`)."""
+    block = section(text, r'\label{tab:evaluated}', r'\end{table}')
     return [cells for cells in table_rows(block) if len(cells) == 3]  # noqa: PLR2004
 
 
 def min_acceptance(text: str) -> str:
-    """Return the minimum acceptance Proposition 4.3 prints, such as `0.259488`."""
+    """Return the minimum acceptance the evaluation table prints, such as `0.469031`."""
     values = [
         TEX_NUMBER.findall(cells[1])
-        for cells in proposition_rows(text)
+        for cells in evaluation_rows(text)
         if cells[0] == MIN_ACCEPTANCE_QUANTITY
     ]
     require(len(values) == 1 and len(values[0]) == 1, 'Proposition 4.3 prints no single min p_A')
     return values[0][0][0]
-
-
-def verify_certificate(text: str, source: str) -> None:
-    """Require the certificate to assert the printed Table 1 and Proposition 4.3 numbers."""
-    source = RUST_COMMENT.sub('', source)
-    printed_rows, proved_rows = tex_table_one(text), certificate_table_one(source)
-    require(
-        printed_rows == proved_rows,
-        f'certificate Table 1 rows {proved_rows} differ from the .tex rows {printed_rows}',
-    )
-    proved_numbers, proved_configs = set(rust_numbers(source)), set(configs(RUST_CONFIG, source))
-    rows = proposition_rows(text)
-    require(rows, 'Proposition 4.3 has no rows')
-    missing_numbers = sorted(
-        {number for cells in rows for number in tex_numbers(cells[1])} - proved_numbers
-    )
-    missing_configs = sorted(
-        {config for cells in rows for config in configs(TEX_CONFIG, cells[2])} - proved_configs
-    )
-    require(not missing_numbers, f'certificate never checks Proposition 4.3 {missing_numbers}')
-    require(not missing_configs, f'certificate never checks configurations {missing_configs}')
 
 
 def binary_entropy(p: Dynamic) -> Dynamic:
@@ -182,19 +131,17 @@ def binary_entropy(p: Dynamic) -> Dynamic:
     return -(p * iv.log(p) + (1 - p) * iv.log(1 - p)) / iv.log(2)
 
 
-def coupling_scale(level: int) -> Dynamic:
-    """Enclosure of `u_L = (L + 3) π / 19`."""
+def acceptance_floor() -> Dynamic:
+    """Enclosure of the proved floor `½ sinc²(3π/8)`."""
     iv = _iv()
-    return (level + 3) * iv.pi / 19
+    argument = 3 * iv.pi / 8
+    sinc = iv.sin(argument) / argument
+    return iv.mpf('0.5') * sinc**2
 
 
 def verify_constants(text: str, min_acceptance_text: str) -> None:
-    """Prove the decimals of Section 2, Theorems 3.1 and 4.2 and Corollary 3.2 by intervals."""
+    """Prove the rev-3 floor, schedule, depth and gate bound printed in the specification."""
     iv = _iv()
-
-    def check(value: Dynamic, digits: int, expected: str, name: str) -> None:
-        appears(text, expected, name)
-        printed(value, digits, expected, name)
 
     def bound(value: Dynamic, expected: str, name: str, *, upper: bool) -> None:
         appears(text, expected, name)
@@ -202,27 +149,14 @@ def verify_constants(text: str, min_acceptance_text: str) -> None:
         holds = value.b < limit.a if upper else value.a > limit.b
         require(holds, f'{name}: {value} is not {"below" if upper else "above"} {expected}')
 
-    first, sixth = coupling_scale(1), coupling_scale(6)
-    check(first, 8, '0.66138793', 'u_1')
-    check(sixth, 8, '1.48812284', 'u_6')
-    require(sixth.b < (iv.pi / 2).a < coupling_scale(7).a, 'u_6 < pi / 2 < u_7')
-    bound(iv.sin(sixth) / sixth, '0.6696', 'sin(u_6) / u_6', upper=False)
-    bound(iv.cos(first / 2), '0.9460', 'cos(u_1 / 2)', upper=True)
-    angles = {level: coupling_scale(level) / 2 for level in (1, 3, 6)}
-    check(iv.sin(angles[1]), 8, '0.32469947', 'sin(u_1 / 2)')
-    check(iv.sin(angles[6]), 8, '0.67728157', 'sin(u_6 / 2)')
-    check(binary_entropy((1 + iv.cos(angles[3])) / 2), 8, '0.32848854', 'S(rho_B), L = 3')
-    for level, expected in ((3, '0.17021128'), (6, '0.36244867')):
-        information = 1 - binary_entropy((1 + iv.sin(angles[level])) / 2)
-        check(information, 8, expected, f'I(B; O), L = {level}')
-    check((iv.mpf(3) / 4) ** 256 * iv.mpf(10) ** 32, 8, '1.03677240', '(3/4)^256 / 1e-32')
-    require(r'1.03677240\times 10^{-32}' in text, '(3/4)^256: the .tex no longer prints 10^{-32}')
-    rounded = iv.mpf(min_acceptance_text)
-    half_unit = iv.mpf('0.5e-6')
-    acceptance = iv.mpf([(rounded - half_unit).a, (rounded + half_unit).b])
-    bound(1 / acceptance, '3.846', 'E[tau] maximum', upper=True)
-    exhaustion = (1 - acceptance) ** 256 * iv.mpf(10) ** 34
-    check(exhaustion, 2, '3.26', '256-trial exhaustion / 1e-34')
+    require('(L+9)/40' in text, 'the .tex no longer prints s_L = (L+9)/40')
+    bound(acceptance_floor(), ACCEPTANCE_FLOOR, 'acceptance floor', upper=False)
+    bound(1 / iv.mpf(ACCEPTANCE_FLOOR), '3.2521', 'E[tau]', upper=True)
+    appears(text, min_acceptance_text, 'min p_A')
+    require(min_acceptance_text == MIN_ACCEPTANCE, 'minimum acceptance is not 0.469031')
+    appears(text, MAX_DEPTH, 'logical depth')
+    appears(text, MAX_GATES, 'gate count')
+    require(r'4n_{\min}+1' in text, 'the .tex no longer prints depth 4n_{min}+1')
 
 
 def verify_specification_scope(text: str) -> None:
@@ -251,15 +185,98 @@ def verify_traceability(text: str, audit: str) -> None:
     require(not stale, f'audit labels missing from the .tex: {stale}')
 
 
+def verify_spec(text: str, spec_path: Path, audit: str | None = None) -> None:
+    """Cross-check `.tex` table rows, bounds, and theorem labels against Lean `spec.json`."""
+    require(spec_path.is_file(), f'Lean specification manifest not found: {spec_path}')
+    spec: Dynamic = json.loads(spec_path.read_text(encoding='utf-8'))
+    budget = spec['budget']
+    appears(text, str(budget['max_logical_depth']), 'spec max_logical_depth')
+    appears(text, str(budget['max_gate_count']), 'spec max_gate_count')
+
+    bounds = spec['bounds']
+    all_decimals = set(tex_numbers(text))
+    decimal_keys = (
+        'acceptance_floor',
+        'exp_tau_upper',
+        'min_acceptance',
+        'max_exp_tau',
+        'max_tail_256',
+        'min_quadrant',
+        'min_info',
+        'min_norm_info_n2',
+        'min_kernel_ent',
+        'max_kernel_ent',
+        'max_cond_ent',
+        'min_point_mass',
+        'shift_038_norm_info',
+        'design_ratio',
+        'shift_3_16_cond_ent',
+        'shift_3_16_partners',
+        'info_9_7_3',
+        'info_9_7_6',
+        'cond_ent_9_7_3',
+        'partners_9_7_3',
+    )
+    for key in decimal_keys:
+        val = str(bounds[key])
+        require(
+            Decimal(val) in all_decimals,
+            f'spec bound {key}={val} missing from botge-quantum.tex',
+        )
+
+    profile_fields = ('info', 'norm_info', 'cond_ent', 'accept', 'min_prob')
+    profile_value = re.compile(
+        r'\\\(\s*(\d+(?:\.\d+)?)(?:\s*\\times\s*10\^\{(-?\d+)\})?\s*\\\)',
+    )
+    tex_profiles: dict[Config, tuple[Decimal, ...]] = {}
+    for cells in evaluation_rows(text):
+        if cells[0] != 'profile':
+            continue
+        found = configs(TEX_CONFIG, cells[2])
+        require(len(found) == 1, f'malformed profile config {cells}')
+        values = tuple(
+            Decimal(mantissa) * Decimal(10) ** int(exponent or '0')
+            for mantissa, exponent in profile_value.findall(cells[1])
+        )
+        require(len(values) == len(profile_fields), f'malformed profile values {cells}')
+        tex_profiles[found[0]] = values
+    require(
+        len(tex_profiles) == len(spec['profiles']),
+        f'spec profiles count {len(spec["profiles"])} differs from .tex {len(tex_profiles)}',
+    )
+    for row in spec['profiles']:
+        cfg = (int(row['config'][0]), int(row['config'][1]), int(row['config'][2]))
+        expected_vals = tuple(Decimal(str(row[field])) for field in profile_fields)
+        require(cfg in tex_profiles, f'spec profile {cfg} missing from tab:evaluated')
+        require(
+            tex_profiles[cfg] == expected_vals,
+            f'spec profile {cfg} {expected_vals} differs from .tex {tex_profiles[cfg]}',
+        )
+
+    theorems: dict[str, str] = spec['theorems']
+    tex_labels = set(ENVIRONMENT_LABEL.findall(text))
+    require(
+        set(theorems) == tex_labels,
+        f'spec theorems {sorted(theorems)} differ from .tex labels {sorted(tex_labels)}',
+    )
+    if audit is not None:
+        for label, thm in theorems.items():
+            require(
+                thm in audit,
+                f'spec theorem {thm} for {label} missing from AuditAxioms.lean',
+            )
+
+
 def verify_quantum_tex(root: Path | None = None) -> None:
-    """Run every quantum `.tex` constant, scope, traceability and certificate check."""
+    """Run every quantum `.tex` constant, scope, traceability, and spec check."""
     resolved = root if root is not None else repo_root()
     tex_path = resolved / 'quantum' / 'docs' / 'botge-quantum.tex'
     audit_path = resolved / 'quantum' / 'proofs' / 'lean' / 'BotgeLean' / 'AuditAxioms.lean'
-    cert_path = resolved / 'quantum' / 'proofs' / 'certificate' / 'tests' / 'certificate_414.rs'
+    spec_path = resolved / 'quantum' / 'proofs' / 'spec.json'
     text = tex_path.read_text(encoding='utf-8')
+    audit_text = audit_path.read_text(encoding='utf-8')
     verify_constants(text, min_acceptance(text))
     verify_specification_scope(text)
-    verify_traceability(text, audit_path.read_text(encoding='utf-8'))
-    verify_certificate(text, cert_path.read_text(encoding='utf-8'))
-    print('The .tex constants, scope, Lean traceability and certificate checks passed.')
+    verify_traceability(text, audit_text)
+    verify_spec(text, spec_path, audit=audit_text)
+    print('The .tex constants, scope, Lean traceability, and spec checks passed.')

@@ -27,7 +27,7 @@ fn names<'a>(pool: &[&'a Emote]) -> Vec<&'a str> {
 }
 
 #[test]
-fn sorts_each_pool_case_insensitively_then_by_id() -> Result<(), BudgetError> {
+fn sorts_each_pool_by_identifier_hash_then_by_id() -> Result<(), BudgetError> {
   let catalog = [
     emote("wave", "b", false),
     emote("Hat", "h", true),
@@ -36,8 +36,27 @@ fn sorts_each_pool_case_insensitively_then_by_id() -> Result<(), BudgetError> {
     emote("glasses", "g", true),
   ];
   let pools = Pools::new(&catalog)?;
-  assert_eq!(names(pools.base()), ["apple", "Wave", "wave"]);
-  assert_eq!(names(pools.overlay()), ["glasses", "Hat"]);
+  let ordered = |ids: &[&str]| -> Vec<String> {
+    let mut ids = ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    ids.sort_by_key(|id| (identifier_hash(id), id.clone()));
+    ids
+  };
+  assert_eq!(
+    pools
+      .base()
+      .iter()
+      .map(|emote| emote.id.clone())
+      .collect::<Vec<_>>(),
+    ordered(&["b", "a", "z"])
+  );
+  assert_eq!(
+    pools
+      .overlay()
+      .iter()
+      .map(|emote| emote.id.clone())
+      .collect::<Vec<_>>(),
+    ordered(&["h", "g"])
+  );
   let mut reversed = catalog.clone();
   reversed.reverse();
   let again = Pools::new(&reversed)?;
@@ -98,14 +117,21 @@ fn slices_the_sorted_prefix_at_each_cap_branch() -> Result<(), BudgetError> {
     let catalog = pool(base, overlay);
     let pools = Pools::new(&catalog)?;
     let budget = Budget::new(base, overlay)?;
-    let expected = |prefix: char, count: u32| -> Vec<String> {
-      (0..count)
+    let expected = |prefix: char, count: u32, total: usize| -> Vec<String> {
+      let mut ids: Vec<usize> = (0..total).collect();
+      ids.sort_by_key(|index| (identifier_hash(&format!("{prefix}{index}")), *index));
+      ids.truncate(usize::try_from(count).unwrap_or(0));
+      ids
+        .into_iter()
         .map(|index| format!("{prefix}{index:05}"))
         .collect()
     };
     assert_eq!(pools.budget(), budget);
-    assert_eq!(names(pools.base()), expected('b', budget.base_pool()));
-    assert_eq!(names(pools.overlay()), expected('o', budget.overlay_pool()));
+    assert_eq!(names(pools.base()), expected('b', budget.base_pool(), base));
+    assert_eq!(
+      names(pools.overlay()),
+      expected('o', budget.overlay_pool(), overlay)
+    );
   }
   Ok(())
 }

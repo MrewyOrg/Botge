@@ -34,7 +34,6 @@ async fn read_request_parses_all_valid_operations() -> Result<()> {
       op: Operation::Deploy {
         service: DeployService::Botge,
         digest: Some(digest.clone()),
-        unpinned: false,
       },
     },
     Request {

@@ -1,4 +1,4 @@
-"""Corollary 3.2: one qubit against a register and the `2 x 2` special case."""
+"""The `2 x 2` case of the Fejér law (`cor:sampling`) and the printed schedule values."""
 
 import itertools
 
@@ -6,10 +6,9 @@ from symbolic_support import (
     SCHEDULE_LEVELS,
     Dynamic,
     binary_entropy,
-    coupling_scale,
     is_zero,
-    pauli,
     require,
+    schedule_shift,
     sp,
     verify_decimal,
 )
@@ -26,61 +25,29 @@ def verify_one_qubit_spectrum() -> None:
 
 
 def verify_two_by_two_closed_form() -> None:
-    """Check the `2 x 2` state and `e^{iπ/4}` phase, its Born law, and `rho_B` and its spectrum."""
-    e8, cos_t, sin_t = sp.symbols('e8 cos_t sin_t')
-    cyclotomic = sp.Poly(e8**8 + 1, e8, cos_t, sin_t, domain='QQ')
-    inverse, imaginary = -(e8**7), e8**4
-    root_half = (e8**2 - e8**6) / 2
-    rx = sp.Matrix([[e8 + inverse, e8 - inverse], [e8 - inverse, e8 + inverse]]) / 2
-    rzz = cos_t * sp.eye(4) + imaginary * sin_t * sp.Matrix.diag(1, -1, -1, 1)
-    state = sp.kronecker_product(rx, rx) * rzz * sp.Matrix([1, 1, 1, 1]) / 2
-    plus, minus = sp.Matrix([1, 1]) * root_half, sp.Matrix([1, -1]) * root_half
-    closed = e8**2 * (
-        cos_t * sp.kronecker_product(plus, plus) + sin_t * sp.kronecker_product(minus, minus)
-    )
-    for index in range(4):
-        residue = sp.Poly(state[index] - closed[index], e8, cos_t, sin_t, domain='QQ')
-        require(residue.rem(cyclotomic).is_zero, f'eq:two-by-two-state index {index}')
-    theta = sp.symbols('theta', real=True)
-    eighth = sp.exp(sp.I * sp.pi / 8)
-    phased = closed.subs({e8: eighth, cos_t: sp.cos(theta / 2), sin_t: sp.sin(theta / 2)})
-    signs = (1, -1, -1, 1)
-    for index, sign in enumerate(signs):
-        born = phased[index] * sp.conjugate(phased[index])
-        require(is_zero(born - (1 + sign * sp.sin(theta)) / 4), f'Born probability {index}')
-    # Trace out the overlay qubit, the second Kronecker factor.
-    reduced = sp.Matrix(
-        [
-            [
-                sum(
-                    phased[2 * row + overlay] * sp.conjugate(phased[2 * column + overlay])
-                    for overlay in range(2)
-                )
-                for column in range(2)
-            ]
-            for row in range(2)
-        ]
-    )
-    _, x, _, _ = pauli()
-    require(sp.simplify(reduced - (sp.eye(2) + sp.cos(theta) * x) / 2) == sp.zeros(2, 2), 'rho_B')
-    for vector, value in ((sp.Matrix([1, 1]), 1), (sp.Matrix([1, -1]), -1)):
-        eigen = reduced * vector - (1 + value * sp.cos(theta)) / 2 * vector
-        require(sp.simplify(eigen) == sp.zeros(2, 1), 'rho_B eigenpair')
-
-
-def theta(level: int) -> Dynamic:
-    """`ϑ_L = u_L / 2` for the `(1, 1)` register."""
-    return coupling_scale(level) / 2
+    """On one qubit against one qubit the Fejér law is symmetric and maximally mixed."""
+    shift = schedule_shift(3)
+    probabilities: list[Dynamic] = []
+    for base in (0, 1):
+        for overlay in (0, 1):
+            difference = (overlay - base) % 2
+            angle = sp.pi * (difference - shift) / 2
+            probabilities.append(sp.sin(2 * angle) ** 2 / (4 * 2 * sp.sin(angle) ** 2))
+    require(is_zero(sp.simplify(sum(probabilities) - 1)), '2x2 law is not normalized')
+    require(is_zero(sp.simplify(probabilities[0] - probabilities[3])), 'diagonal masses differ')
+    require(is_zero(sp.simplify(probabilities[1] - probabilities[2])), 'off-diagonal masses differ')
 
 
 def printed_values() -> tuple[tuple[Dynamic, str], ...]:
-    """Pair each value Corollary 3.2 prints with its exact `sin ϑ_L`, `S(rho_B)` or `I(B; O)`."""
+    """Pair each printed schedule value with its exact rational."""
+    argument = 3 * sp.pi / 8
+    floor = sp.Rational(1, 2) * (sp.sin(argument) / argument) ** 2
     return (
-        (sp.sin(theta(1)), '0.32469947'),
-        (binary_entropy((1 + sp.cos(theta(3))) / 2), '0.32848854'),
-        (1 - binary_entropy((1 + sp.sin(theta(3))) / 2), '0.17021128'),
-        (sp.sin(theta(6)), '0.67728157'),
-        (1 - binary_entropy((1 + sp.sin(theta(6))) / 2), '0.36244867'),
+        (schedule_shift(1), '0.25'),
+        (schedule_shift(2), '0.275'),
+        (schedule_shift(6), '0.375'),
+        (floor, '0.307495'),
+        (1 / sp.Rational('0.307495'), '3.2521'),
     )
 
 
@@ -92,8 +59,8 @@ def verify_two_by_two_numbers(
     The ordered angles lie in the interval where sine increases strictly.
     """
     for expression, printed in checks or printed_values():
-        verify_decimal(expression, printed, 'Corollary 3.2')
-    angles = [theta(level) for level in SCHEDULE_LEVELS]
-    require(angles[0] > 0 and angles[-1] < sp.pi / 2, 'ϑ_L outside the increasing sine interval')
-    require(all(a < b for a, b in itertools.pairwise(angles)), 'ϑ_L not increasing')
-    print('Corollary 3.2 (SymPy): passed')
+        verify_decimal(expression, printed, 'eq:schedule')
+    angles = [schedule_shift(level) for level in SCHEDULE_LEVELS]
+    require(angles[0] > 0 and angles[-1] < sp.Rational(1, 2), 's_L outside (0, 1/2)')
+    require(all(a < b for a, b in itertools.pairwise(angles)), 's_L not increasing')
+    print('Corollary cor:sampling, 2 x 2 case (SymPy): passed')

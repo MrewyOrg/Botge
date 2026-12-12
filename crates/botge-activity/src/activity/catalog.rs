@@ -10,7 +10,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{Activity, ApiError, GuildAccess, GuildRole, ReadSettings};
-use botge_domain::emotes::{GuildEmotes, browser_catalog};
+use botge_domain::emotes::{Emote, GuildEmotes, browser_catalog};
 
 /// A single-emote mutation identified by a 7TV ID.
 #[derive(Deserialize)]
@@ -48,9 +48,28 @@ pub(super) async fn read_catalog<A: GuildAccess>(
     .application
     .guild_catalog(&state.access, guild, &credential)
     .await?;
-  Ok(Json(
-    serde_json::json!({"message":"Server emotes loaded.","emotes":browser_catalog(&result.entries),"canManageEmotes":result.can_manage,"canComposeDiscovery":result.can_compose_discovery}),
-  ))
+  Ok(Json(catalog_page(
+    "Server emotes loaded.",
+    &result.entries,
+    result.can_manage,
+    result.can_compose_discovery,
+  )))
+}
+
+/// Serializes the catalog route from the caller's entries and permissions.
+#[must_use]
+pub(super) fn catalog_page<'a>(
+  message: &'a str,
+  entries: impl IntoIterator<Item = &'a Emote, IntoIter: ExactSizeIterator>,
+  can_manage_emotes: bool,
+  can_compose_discovery: bool,
+) -> serde_json::Value {
+  serde_json::json!({
+    "message": message,
+    "emotes": browser_catalog(entries),
+    "canManageEmotes": can_manage_emotes,
+    "canComposeDiscovery": can_compose_discovery,
+  })
 }
 
 /// Adds a 7TV emote to this guild after checking access and catalog conflicts.
@@ -165,7 +184,7 @@ pub(super) async fn read_emote_settings<A: GuildAccess>(
     .application
     .read_emote_settings(&state.access, guild, &credential)
     .await?;
-  Ok(Json(EmoteSettingsResponse { emotes, roles }))
+  Ok(Json(emote_settings_body(emotes, roles)))
 }
 
 /// Validates and replaces the guild's provider selections and manager access rules.
@@ -187,7 +206,16 @@ pub(super) async fn save_emote_settings<A: GuildAccess>(
     .application
     .save_emote_settings(&state.access, guild, &credential, request.emotes)
     .await?;
-  Ok(Json(EmoteSettingsResponse { emotes, roles }))
+  Ok(Json(emote_settings_body(emotes, roles)))
+}
+
+/// The emote-settings route's body: the saved policy and the role picker.
+#[must_use]
+pub(super) const fn emote_settings_body(
+  emotes: GuildEmotes,
+  roles: Vec<GuildRole>,
+) -> EmoteSettingsResponse {
+  EmoteSettingsResponse { emotes, roles }
 }
 
 #[cfg(test)]

@@ -143,17 +143,32 @@ async fn announces_saved_changes_only_to_the_guild_that_changed() -> Result<()> 
   let (_directory, store, application) = application()?;
   let mut first = watcher(&application, guild(1)?).await?;
   let mut second = watcher(&application, guild(2)?).await?;
+  let everyone = GuildEmotes {
+    allow_everyone: true,
+    ..GuildEmotes::default()
+  };
   application
     .save_emote_settings(
       &Access,
       guild(1)?,
       &Credential::new("admin".into()),
-      GuildEmotes::default(),
+      everyone.clone(),
     )
     .await
     .map_err(|error| anyhow::anyhow!(error.1))?;
   assert!(notified(&mut first).await);
   assert!(!notified(&mut second).await);
+  // Saving the policy that is already saved changes nothing, so nobody is told.
+  application
+    .save_emote_settings(
+      &Access,
+      guild(1)?,
+      &Credential::new("admin".into()),
+      everyone,
+    )
+    .await
+    .map_err(|error| anyhow::anyhow!(error.1))?;
+  assert!(!notified(&mut first).await);
   // A rejected save changes nothing, so nobody is told.
   assert_matches!(
     application

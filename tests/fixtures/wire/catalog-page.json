@@ -1,0 +1,32 @@
+{
+  "canComposeDiscovery": false,
+  "canManageEmotes": true,
+  "emotes": [
+    {
+      "added": true,
+      "animated": true,
+      "composeToken": "KEKW",
+      "image": "/7tv-cdn/emote/0123456789abcdef01234567/2x.webp",
+      "name": "KEKW",
+      "overlaying": false,
+      "preview": "/7tv-cdn/emote/0123456789abcdef01234567/4x.webp",
+      "sevenTVId": "0123456789abcdef01234567",
+      "source": "7TV",
+      "tags": [
+        "laugh",
+        "frog"
+      ]
+    },
+    {
+      "added": false,
+      "animated": false,
+      "image": "/7tv-cdn/emote/abcdefghijklmnopqrstuvwxyz/2x.webp",
+      "name": "wide pepe",
+      "overlaying": true,
+      "sevenTVId": "abcdefghijklmnopqrstuvwxyz",
+      "source": "7TV",
+      "tags": []
+    }
+  ],
+  "message": "Server emotes loaded."
+}

@@ -13,6 +13,7 @@ import cyclopts
 
 from botge_dev.core.console import fail
 
+# BtbN keeps each month-end autobuild for two years and prunes daily builds to the latest 14.
 RELEASE_BASE = (
     'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45'
 )

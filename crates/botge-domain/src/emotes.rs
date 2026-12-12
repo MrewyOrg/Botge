@@ -161,6 +161,23 @@ pub struct GuildEmotes {
   pub allowed_roles: Vec<String>,
 }
 
+/// Writes the added-emote cap once, for both the constant and the message text.
+macro_rules! max_added_emotes {
+  () => {
+    1000
+  };
+}
+
+/// Most emotes one guild can add individually.
+pub const MAX_ADDED_EMOTES: usize = max_added_emotes!();
+
+/// Shown when a guild already has [`MAX_ADDED_EMOTES`] additions.
+pub const CATALOG_FULL_MESSAGE: &str = concat!(
+  "This server already has the maximum of ",
+  max_added_emotes!(),
+  " added emotes."
+);
+
 impl GuildEmotes {
   /// Checks IDs, channel names, and the role selection before these values are stored.
   pub fn valid(&self) -> bool {

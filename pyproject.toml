@@ -72,6 +72,7 @@ reportImplicitOverride = 'error'
 reportUnnecessaryTypeIgnoreComment = 'error'
 extraPaths = [
   'scripts',
+  'sidecars',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'tests/python',

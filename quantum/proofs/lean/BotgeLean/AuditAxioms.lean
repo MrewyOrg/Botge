@@ -35,58 +35,17 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- Map from each `.tex` environment label to the theorems that formalize it. -/
 def texLabels : List (String × List Name) := [
-  ("prop:budget", [`BotgeLean.prop_4_1_budget, `BotgeLean.prop_4_1_admissible,
-    `BotgeLean.prop_4_1_card_admissible, `BotgeLean.mem_admissibleTriples,
-    `BotgeLean.prop_4_1_reachable, `BotgeLean.prop_4_1_card_widths,
-    `BotgeLean.prop_2_2_gate_count, `BotgeLean.prop_2_2_gate_count_sharp,
-    `BotgeLean.prop_4_1_depth_le]),
-  ("def:ising-rx", [`BotgeLean.psi_apply, `BotgeLean.prop_2_2_rx_gate, `BotgeLean.uL_bounds]),
-  ("prop:compile", [`BotgeLean.prop_2_2_pauli_x, `BotgeLean.pauliZ_eq_diagonal,
-    `BotgeLean.prop_2_2_coupling, `BotgeLean.prop_2_2_rzz_commute,
-    `BotgeLean.prop_2_2_rzz_factorization, `BotgeLean.circuit_mem_unitary,
-    `BotgeLean.sum_born, `BotgeLean.prop_2_2_theta_neg, `BotgeLean.prop_2_2_layering,
-    `BotgeLean.prop_2_2_layering_optimal]),
-  ("thm:entanglement", [`BotgeLean.dirichlet_eq_exp_average, `BotgeLean.dirichlet_eq_sin_div,
-    `BotgeLean.dirichlet_neg, `BotgeLean.abs_dirichlet_le_one, `BotgeLean.dirichlet_int_mul_pi,
-    `BotgeLean.dirichlet_two_pow, `BotgeLean.thm_3_1_entanglement,
-    `BotgeLean.thm_3_1_entanglement_general, `BotgeLean.ampMat_swap, `BotgeLean.thm_3_1_toeplitz,
-    `BotgeLean.thm_3_1_toeplitz_base, `BotgeLean.thm_3_1_isospectral, `BotgeLean.rhoO_local_unitary,
-    `BotgeLean.thm_3_1_schmidt_purity, `BotgeLean.thm_3_1_entropy_eq,
-    `BotgeLean.thm_3_1_purity_bounds, `BotgeLean.thm_3_1_constants]),
-  ("cor:two-by-two", [`BotgeLean.gL_one_eq_dirichlet, `BotgeLean.cor_3_2_rhoO_family,
-    `BotgeLean.cor_3_2_eigen,
-    `BotgeLean.cor_3_2_kernel_strictAnti, `BotgeLean.cor_3_2_entropy_strictMono,
-    `BotgeLean.cor_3_2_two_by_two, `BotgeLean.cor_3_2_psi, `BotgeLean.cor_3_2_rhoB,
-    `BotgeLean.cor_3_2_entropy, `BotgeLean.cor_3_2_born, `BotgeLean.cor_3_2_corr,
-    `BotgeLean.cor_3_2_entropy_pos, `BotgeLean.cor_3_2_sin_strictMono,
-    `BotgeLean.cor_3_2_mutualInfo, `BotgeLean.mutualInfo_pushPair_equiv]),
-  ("thm:bitwise-corr", [`BotgeLean.thm_3_3_psi_compl, `BotgeLean.thm_3_3_psi_pauliX,
-    `BotgeLean.thm_3_3_jointLaw_compl, `BotgeLean.thm_3_3_margL_compl,
-    `BotgeLean.thm_3_3_margR_compl, `BotgeLean.thm_3_3_odd_moment,
-    `BotgeLean.thm_3_3_uniform_bit, `BotgeLean.thm_3_3_base_domain_half,
-    `BotgeLean.thm_3_3_overlay_domain_half, `BotgeLean.thm_3_3_base_lower_half,
-    `BotgeLean.thm_3_3_overlay_lower_half, `BotgeLean.thm_3_3_heis_rx,
-    `BotgeLean.thm_3_3_heis_rx_quarter, `BotgeLean.expect_two_point_expand,
-    `BotgeLean.sum_spin_cos, `BotgeLean.sum_spin_exp, `BotgeLean.isingTwoPoint,
-    `BotgeLean.corr_spin, `BotgeLean.bitKernel_eq_prod, `BotgeLean.thm_3_3_bitwise_corr,
-    `BotgeLean.thm_3_3_intra_corr_base, `BotgeLean.thm_3_3_intra_corr_overlay,
-    `BotgeLean.thm_3_3_lsb_corr_pos, `BotgeLean.thm_3_3_bit_law, `BotgeLean.thm_3_3_msb_law,
-    `BotgeLean.thm_3_3_bit_mutualInfo, `BotgeLean.thm_3_3_mi_lower,
-    `BotgeLean.thm_3_3_mutualInfo_pos, `BotgeLean.mutualInfo_pushPair_le]),
-  ("cor:msb-resonance", [`BotgeLean.bitKernel_last, `BotgeLean.thm_3_3_msb_corr,
-    `BotgeLean.msb_den_pos, `BotgeLean.thm_3_3_msb_pos_iff, `BotgeLean.schedule_msb_distance,
-    `BotgeLean.schedule_msb_sin_sq, `BotgeLean.thm_3_3_msb_corr_pos,
-    `BotgeLean.thm_3_3_msb_readout, `BotgeLean.thm_3_3_optimal_rx]),
-  ("rem:washout", [`BotgeLean.rem_3_5_unitary_invariant,
-    `BotgeLean.rem_3_5_uniform_mutualInfo_zero, `BotgeLean.rem_3_5_washout,
-    `BotgeLean.rem_3_5_mutualInfo_zero]),
-  ("thm:rejection", [`BotgeLean.thm_4_2_monotonicity, `BotgeLean.thm_4_2_full_domain,
-    `BotgeLean.thm_4_2_quadrant, `BotgeLean.thm_4_2_quadrant_floor,
-    `BotgeLean.schedule_msbCorr_floor, `BotgeLean.thm_4_2_analytic_floor,
-    `BotgeLean.thm_4_2_full_register, `BotgeLean.thm_4_2_finite_law,
-    `BotgeLean.thm_4_2_termination, `BotgeLean.thm_4_2_expected_tau, `BotgeLean.thm_4_2_tail,
-    `BotgeLean.thm_4_2_cond_law, `BotgeLean.thm_4_2_rejection_schedule]),
-  ("prop:certificate", [`BotgeLean.prop_4_3_reduction])]
+  ("def:spectral-bell", [`BotgeLean.Paper.def_spectral_bell]),
+  ("thm:qft-dft", [`BotgeLean.Paper.thm_qft_dft]),
+  ("prop:compile", [`BotgeLean.Paper.prop_compile]),
+  ("thm:spectral", [`BotgeLean.Paper.thm_spectral]),
+  ("cor:entanglement", [`BotgeLean.Paper.cor_entanglement]),
+  ("cor:sampling", [`BotgeLean.Paper.cor_sampling]),
+  ("prop:budget", [`BotgeLean.Paper.prop_budget]),
+  ("thm:rejection", [`BotgeLean.Paper.thm_rejection]),
+  ("prop:certificate", [`BotgeLean.Paper.prop_certificate]),
+  ("def:order", [`BotgeLean.Paper.def_order]),
+  ("rem:operations", [`BotgeLean.Paper.rem_operations])]
 
 /-- Whether a declaration belongs to a `BotgeLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=
@@ -94,22 +53,56 @@ def isOwned (env : Environment) (name : Name) : Bool :=
   | some idx => (env.header.moduleNames[idx.toNat]?.map (·.getRoot == `BotgeLean)).getD false
   | none => false
 
-/-- Every Lean library module under `dir`, excluding `BotgeLean.AuditAxioms`. -/
+/-- Every Lean library module under `dir`, excluding standalone CLI executables. -/
 def discoverLibraryModules (dir : System.FilePath) : IO (Array Name) := do
   let mut mods : Array Name := #[]
   for path in ← System.FilePath.walkDir dir do
     if path.extension == some "lean" then
       let mod := (path.withExtension "").components.foldl Name.str .anonymous
-      if mod != `BotgeLean.AuditAxioms then
+      if mod != `BotgeLean.AuditAxioms && mod != `BotgeLean.ExportSpec then
         mods := mods.push mod
   return mods
 
-/-- The non-standard axioms a declaration depends on. -/
-def badAxioms (env : Environment) (name : Name) : IO (List Name) := do
-  let ctx : Core.Context := { fileName := "<audit_axioms>", fileMap := default }
-  let state : Core.State := { env }
-  let (axioms, _) ← (Lean.collectAxioms name : CoreM (Array Name)).toIO ctx state
-  return axioms.toList.filter (· ∉ allowedAxioms)
+/-- Merge a cached axiom list into an accumulator. -/
+def insertArray (s : NameSet) (axs : Array Name) : NameSet :=
+  axs.foldl (init := s) fun acc ax => acc.insert ax
+
+abbrev CollectM := ReaderT Environment <| StateM (NameMap (Array Name))
+
+/-- Axioms of one constant. The map is shared, so each constant is visited once. -/
+partial def collectOne (name : Name) : CollectM (Array Name) := do
+  if let some axs := (← get).find? name then
+    return axs
+  modify fun seen => seen.insert name #[]
+  let env ← read
+  let absorb (acc : NameSet) (e : Expr) : CollectM NameSet :=
+    e.getUsedConstants.foldlM (init := acc) fun acc n => do
+      return insertArray acc (← collectOne n)
+  let acc ← match env.find? name with
+    | some (.axiomInfo v) => absorb (({} : NameSet).insert name) v.type
+    | some (.defnInfo v) => absorb (← absorb {} v.type) v.value
+    | some (.thmInfo v) => absorb (← absorb {} v.type) v.value
+    | some (.opaqueInfo v) => absorb (← absorb {} v.type) v.value
+    | some (.quotInfo _) => pure {}
+    | some (.ctorInfo v) => absorb {} v.type
+    | some (.recInfo v) => absorb {} v.type
+    | some (.inductInfo v) => do
+      let acc ← absorb {} v.type
+      v.ctors.foldlM (init := acc) fun acc ctor => do
+        return insertArray acc (← collectOne ctor)
+    | none => pure {}
+  let result := acc.toArray.qsort Name.lt
+  modify fun seen => seen.insert name result
+  return result
+
+/-- Axiom set of every name, computed in one shared cache. -/
+def collectCached (env : Environment) (names : Array Name) : NameMap (Array Name) :=
+  let go : CollectM Unit := names.forM fun name => discard <| collectOne name
+  ((go.run env).run {}).2
+
+/-- The non-standard axioms in a cached axiom list. -/
+def badAxioms (axs : Array Name) : List Name :=
+  axs.toList.filter (· ∉ allowedAxioms)
 
 end BotgeLean.AuditAxioms
 
@@ -134,18 +127,25 @@ def main : IO UInt32 := do
     failures := failures.push "missing root module BotgeLean"
   let mut auditedTheorems := 0
   let mut auditedDefs := 0
+  let mut todo : Array Name := #[]
+  for (name, info) in env.constants.map₁.toList do
+    unless isOwned env name do continue
+    match info with
+    | .thmInfo _ | .defnInfo _ | .opaqueInfo _ => todo := todo.push name
+    | _ => pure ()
+  let cache := collectCached env todo
   for (name, info) in env.constants.map₁.toList do
     unless isOwned env name do continue
     match info with
     | .axiomInfo _ => failures := failures.push s!"custom axiom declared: {name}"
     | .thmInfo _ =>
       auditedTheorems := auditedTheorems + 1
-      let bad ← badAxioms env name
+      let bad := badAxioms (cache.getD name #[])
       unless bad.isEmpty do
         failures := failures.push s!"{name} depends on non-standard axioms {bad}"
     | .defnInfo _ | .opaqueInfo _ =>
       auditedDefs := auditedDefs + 1
-      let bad ← badAxioms env name
+      let bad := badAxioms (cache.getD name #[])
       unless bad.isEmpty do
         failures := failures.push s!"{name} depends on non-standard axioms {bad}"
     | _ => pure ()
@@ -161,6 +161,10 @@ def main : IO UInt32 := do
   if failures.isEmpty then
     IO.println s!"audit_axioms: {auditedTheorems} theorems and {auditedDefs} definitions use only \
       {allowedAxioms}; {texLabels.length} tex labels mapped."
+    for (label, names) in texLabels do
+      for name in names do
+        let all := cache.getD name #[]
+        IO.println s!"#print axioms {name}  -- {label}: {all.toList}"
     return 0
   for failure in failures do
     IO.eprintln s!"audit_axioms: {failure}"

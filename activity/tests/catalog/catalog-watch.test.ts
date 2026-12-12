@@ -71,8 +71,6 @@ test('presents its ticket and reloads on each reported change', async () => {
   socket().receive('watching');
   expect(onChange).not.toHaveBeenCalled();
   socket().receive('changed');
-  socket().dispatchEvent(new MessageEvent('message', { data: 'not json' }));
-  socket().receive('unknown');
   expect(onChange).toHaveBeenCalledTimes(1);
   watch.stop();
   expect(socket().closed).toBe(true);
@@ -118,17 +116,56 @@ test('stops watching when Botge refuses to issue a ticket', async () => {
   expect(FakeSocket.created).toHaveLength(0);
 });
 
-test('ignores binary and non-object messages', async () => {
+test.each([
+  ['an error notice', JSON.stringify({ type: 'error', message: 'Could not watch the catalog.' })],
+  ['an unknown type', JSON.stringify({ type: 'unknown' })],
+  ['malformed JSON', 'not json'],
+  ['a non-object', '42'],
+  ['a binary frame', null]
+] as const)('%s ends the connection and reconnects like the native apps', async (_, data) => {
   const onChange = vi.fn<() => void>();
+  let tickets = 0;
   const watch = watchCatalog({
-    watch: async () => await Promise.resolve({ ticket: 'ticket-1' }),
+    async watch() {
+      tickets += 1;
+      return await Promise.resolve({ ticket: `ticket-${String(tickets)}` });
+    },
     onChange
   });
   await settle();
-  socket().open();
-  socket().dispatchEvent(new MessageEvent('message', { data: new ArrayBuffer(1) }));
-  socket().dispatchEvent(new MessageEvent('message', { data: '42' }));
+  const first = socket();
+  first.open();
+  first.receive('watching');
+  first.dispatchEvent(new MessageEvent('message', { data: data ?? new ArrayBuffer(1) }));
+  expect(first.closed).toBe(true);
   expect(onChange).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(tickets).toBe(2);
+  expect(FakeSocket.created).toHaveLength(2);
+  // The new connection catches up on changes made while the watch was down.
+  socket().open();
+  socket().receive('watching');
+  expect(onChange).toHaveBeenCalledTimes(1);
+  watch.stop();
+});
+
+test('doubles the reconnect delay up to thirty seconds', async () => {
+  let tickets = 0;
+  const watch = watchCatalog({
+    async watch() {
+      tickets += 1;
+      return await Promise.reject(new Error('Discord is busy.'));
+    },
+    onChange: vi.fn<() => void>()
+  });
+  await settle();
+  for (const delay of [1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000] as const) {
+    const before = tickets;
+    await vi.advanceTimersByTimeAsync(delay - 1);
+    expect(tickets).toBe(before);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(tickets).toBe(before + 1);
+  }
   watch.stop();
 });
 

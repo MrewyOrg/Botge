@@ -14,7 +14,7 @@ use redb::{Database, ReadableDatabase as _, ReadableTable as _, TableDefinition}
 use serde::{Serialize, de::DeserializeOwned};
 
 use botge_domain::{
-  emotes::{Emote, GuildEmotes},
+  emotes::{Emote, GuildEmotes, MAX_ADDED_EMOTES},
   settings::VoiceSettings,
 };
 
@@ -24,7 +24,7 @@ mod catalog_history;
 mod quotes;
 mod stacks;
 #[doc(inline)]
-pub use catalog_history::{CatalogEditor, RestoreOutcome, RestoreScope};
+pub use catalog_history::{CatalogDrift, CatalogEditor, RestoreOutcome, RestoreScope};
 
 const VOICE_SETTINGS: TableDefinition<'static, NonZeroU64, &str> =
   TableDefinition::new("voice_settings");
@@ -268,14 +268,14 @@ impl Store {
   ///
   /// Returns an error for invalid policy values, serialization failure, or a failed write
   /// transaction. Invalid settings leave the existing row unchanged.
-  pub fn save_guild_emotes(&self, editor: CatalogEditor, settings: &GuildEmotes) -> Result<()> {
+  pub fn save_guild_emotes(&self, editor: CatalogEditor, settings: &GuildEmotes) -> Result<bool> {
     anyhow::ensure!(settings.valid(), "invalid guild emote settings");
     self.edit_catalog(editor, |catalog| {
       if catalog.settings == *settings {
-        return ControlFlow::Break(());
+        return ControlFlow::Break(false);
       }
       catalog.settings = settings.clone();
-      ControlFlow::Continue(((), CatalogEdit::Settings))
+      ControlFlow::Continue((true, CatalogEdit::Settings))
     })
   }
 
@@ -327,7 +327,7 @@ impl Store {
       {
         return ControlFlow::Break(AddEmoteOutcome::DuplicateName);
       }
-      if entries.len() >= 1000 {
+      if entries.len() >= MAX_ADDED_EMOTES {
         return ControlFlow::Break(AddEmoteOutcome::Full);
       }
       let edit = CatalogEdit::Added {

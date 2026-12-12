@@ -72,7 +72,7 @@ public actor EmoteImageLoader {
   {
     guard let url, !Task.isCancelled,
           let (data, response) = try? await transport.data(
-            // Image URLs never change content; Botge's round images are never stored.
+            // Image URLs never change content.
             for: URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad)
           ),
           let status = (response as? HTTPURLResponse)?.statusCode,
@@ -81,6 +81,18 @@ public actor EmoteImageLoader {
       return .placeholder
     }
 
+    return await decode(data, animated: animated, decoder: decoder)
+  }
+
+  /// Decodes downloaded image bytes away from the actor.
+  ///
+  /// - Parameters:
+  ///   - data: The image bytes.
+  ///   - animated: Whether to decode every frame.
+  ///   - decoder: Decodes them.
+  /// - Returns: The image, its first frame, or a placeholder.
+  @concurrent
+  static func decode(_ data: Data, animated: Bool, decoder: any ImageDecoding) async -> EmoteImage {
     if animated, let image = try? decoder.decodeFrames(data) {
       return image
     }
@@ -192,14 +204,14 @@ public actor EmoteImageLoader {
     }
   }
 
-  /// Loads a Guess round image from Botge, decoding every frame.
+  /// Decodes a Guess round image, every frame.
   ///
   /// Round images change every round, so they are not kept in ``memory``.
   ///
-  /// - Parameter url: The round image URL from ``GameClient/imageURL(for:)``.
+  /// - Parameter data: The bytes from ``GameClient/roundImage(at:)``.
   /// - Returns: The image, a still frame, or a placeholder.
-  public func roundImage(at url: URL) async -> EmoteImage {
-    await Self.load(url, animated: true, transport: transport, decoder: decoder)
+  public func roundImage(from data: Data) async -> EmoteImage {
+    await Self.decode(data, animated: true, decoder: decoder)
   }
 
   /// Removes decoded images from memory; the disk cache is cleared through `URLCache`.

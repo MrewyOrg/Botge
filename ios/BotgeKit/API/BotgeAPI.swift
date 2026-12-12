@@ -57,7 +57,31 @@ public actor BotgeAPI {
     return response
   }
 
-  /// Sends one request, renewing the token and retrying once after `oauth_expired`.
+  /// Downloads `url` below the API with the bearer token, renewing it once after `oauth_expired`.
+  ///
+  /// Botge serves Guess round images only this way, to players seated in the room. The answer is
+  /// never stored, since round images change every round.
+  ///
+  /// - Parameter url: A round image URL below the API's `game/image/`, such as one from
+  ///   ``GameClient/imageURL(for:)``.
+  /// - Returns: The response body.
+  /// - Throws: ``APIError/rejected(_:)`` without sending anything for any other URL, otherwise
+  ///   ``APIError`` as described for ``post(_:body:)``.
+  func authorizedData(at url: URL) async throws(APIError) -> Data {
+    let images = baseURL.appending(path: "game/image").standardized.absoluteString + "/"
+    let target = url.standardized.absoluteString
+    guard target.count > images.count, target.hasPrefix(images) else {
+      throw .rejected("Round images load only from Botge.")
+    }
+
+    return try await send(renewed: false) { token in
+      var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+      request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+      return request
+    }
+  }
+
+  /// Posts `body` as JSON to `path`, renewing the token and retrying once after `oauth_expired`.
   ///
   /// - Parameters:
   ///   - path: The route below the API base URL.
@@ -68,17 +92,33 @@ public actor BotgeAPI {
   private func send(_ path: String, body: some Encodable & Sendable, renewed: Bool)
     async throws(APIError) -> Data
   {
-    let token = try await bearer(renew: renewed)
-    var request = URLRequest(url: baseURL.appending(path: path))
-    request.httpMethod = "POST"
-    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-    request.httpBody = try? JSONEncoder().encode(body)
+    let url = baseURL.appending(path: path)
+    let encoded = try? JSONEncoder().encode(body)
+    return try await send(renewed: renewed) { token in
+      var request = URLRequest(url: url)
+      request.httpMethod = "POST"
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+      request.httpBody = encoded
+      return request
+    }
+  }
 
+  /// Sends one request, renewing the token and retrying once after `oauth_expired`.
+  ///
+  /// - Parameters:
+  ///   - renewed: Whether the token was already renewed for this request.
+  ///   - makeRequest: Builds the request that carries the given bearer token.
+  /// - Returns: The successful response body.
+  /// - Throws: ``APIError`` as described for ``post(_:body:)``.
+  private func send(renewed: Bool, _ makeRequest: (String) -> URLRequest)
+    async throws(APIError) -> Data
+  {
+    let token = try await bearer(renew: renewed)
     let data: Data
     let response: URLResponse
     do {
-      (data, response) = try await transport.data(for: request)
+      (data, response) = try await transport.data(for: makeRequest(token))
     } catch {
       throw .network
     }
@@ -96,7 +136,7 @@ public actor BotgeAPI {
         throw .signedOut
       }
 
-      return try await send(path, body: body, renewed: true)
+      return try await send(renewed: true, makeRequest)
     }
     throw APIError(status: status, message: failure?.message ?? "")
   }

@@ -22,11 +22,15 @@ installed.
 
 Authorized members and server administrators can manage:
 
-- **7TV set & role permissions**: Configure which roles may add or manage server emotes.
+- **7TV set & role permissions**: Configure which roles may add or manage server emotes. Only the
+  server's own roles can be selected.
 - **Voice channel & status**: Choose a voice channel for Botge to join muted and set an optional
   channel status.
 - **Catalog history**: Botge retains up to 32 managed catalog revisions per server, recording who
-  made each edit and when. Current administrators can inspect and restore any saved revision.
+  made each edit and when. Current administrators can inspect and restore any saved revision. If the
+  catalog was changed outside its history, for example by an older Botge after a rollback, ordinary
+  edits are refused until an administrator restores a revision. When the operator has turned added
+  emotes off, that restore keeps the current added emotes and restores only the settings.
 
 ## Guess game
 

@@ -1,0 +1,28 @@
+{
+  "state": {
+    "guesses": [
+      {
+        "id": "7",
+        "text": "cat"
+      }
+    ],
+    "hint": "K__W",
+    "image": "round-token",
+    "phase": "round",
+    "players": [
+      {
+        "id": "42",
+        "score": 7
+      },
+      {
+        "id": "7",
+        "score": 2
+      }
+    ],
+    "remainingMs": 5000,
+    "round": 2,
+    "roundMs": 20000,
+    "rounds": 10
+  },
+  "type": "state"
+}

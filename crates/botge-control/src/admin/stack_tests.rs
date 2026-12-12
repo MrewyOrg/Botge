@@ -11,12 +11,13 @@ use std::{assert_matches, fs, os::unix::fs::PermissionsExt as _};
 use anyhow::Result;
 use tempfile::tempdir;
 
-use super::{disable_stack, enable_stack, sync_stack_files};
-use crate::{InstanceName, Stack, config::InstanceConfig};
+use super::{disable_stack, enable_stack, ensure_secret, stop_stack_containers, sync_stack_files};
+use crate::{InstanceName, Stack, compose::tests::MockRunner, config::InstanceConfig};
 
-#[test]
-fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
+#[tokio::test]
+async fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   let dir = tempdir()?;
+  let runner = MockRunner::default();
   let config_path = dir.path().join("botge.toml");
   let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
   cfg.app_dir = dir.path().join("app");
@@ -41,14 +42,18 @@ fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   let enabled_again = enable_stack(&config_path, Stack::Quantum)?;
   assert_eq!(enabled_again.stacks, vec![Stack::Quantum]);
 
-  assert_eq!(fs::read_to_string(&env_path)?, "DISCORD_TOKEN=secret\n");
+  // The operator's `.env` lines stay; enabling only adds the sidecar secret.
+  let env_text = fs::read_to_string(&env_path)?;
+  assert!(env_text.starts_with("DISCORD_TOKEN=secret\nBOTGE_QUANTUM_SECRET="));
+  assert_eq!(env_text.lines().count(), 2);
   assert_eq!(fs::read_to_string(&botge_cfg)?, "{\"custom\":true}\n");
   assert_eq!(fs::read_to_string(&override_path)?, "services: {}\n");
 
-  let disabled = disable_stack(&config_path, Stack::Quantum)?;
+  runner.push_ok(""); // compose rm --stop --force quantum
+  let disabled = disable_stack(&runner, &config_path, Stack::Quantum).await?;
   assert_eq!(disabled.stacks, vec![]);
   // Idempotent second disable.
-  let disabled_again = disable_stack(&config_path, Stack::Quantum)?;
+  let disabled_again = disable_stack(&runner, &config_path, Stack::Quantum).await?;
   assert_eq!(disabled_again.stacks, vec![]);
 
   // Missing config and invalid app_dir return errors.
@@ -57,7 +62,7 @@ fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
     Err(_)
   );
   assert_matches!(
-    disable_stack(&dir.path().join("missing.toml"), Stack::Activity),
+    disable_stack(&runner, &dir.path().join("missing.toml"), Stack::Activity).await,
     Err(_)
   );
   let file_as_dir = dir.path().join("file");
@@ -77,7 +82,10 @@ fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   cfg.app_dir = app_dir3;
   cfg.save_atomic(&config_path)?;
   assert_matches!(enable_stack(&config_path, Stack::Activity), Err(_));
-  assert_matches!(disable_stack(&config_path, Stack::Activity), Err(_));
+  assert_matches!(
+    disable_stack(&runner, &config_path, Stack::Activity).await,
+    Err(_)
+  );
 
   // Symlinked nginx directory is rejected.
   let app_dir4 = dir.path().join("app4");
@@ -97,7 +105,110 @@ fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   cfg.save_atomic(&ro_cfg_path)?;
   fs::set_permissions(&ro_dir, fs::Permissions::from_mode(0o555))?;
   assert_matches!(enable_stack(&ro_cfg_path, Stack::Quantum), Err(_));
-  assert_matches!(disable_stack(&ro_cfg_path, Stack::Activity), Err(_));
+  assert_matches!(
+    disable_stack(&runner, &ro_cfg_path, Stack::Activity).await,
+    Err(_)
+  );
   fs::set_permissions(&ro_dir, fs::Permissions::from_mode(0o755))?;
+  Ok(())
+}
+
+#[tokio::test]
+async fn disabling_a_sidecar_stack_stops_and_removes_its_containers() -> Result<()> {
+  let dir = tempdir()?;
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![Stack::Quantum]);
+  cfg.app_dir = dir.path().to_path_buf();
+  let runner = MockRunner::default();
+
+  runner.push_ok("");
+  stop_stack_containers(&runner, &cfg, Stack::Quantum).await?;
+  let calls = runner.recorded();
+  let rm = calls
+    .first()
+    .map_or_else(Vec::new, |spec| spec.args.clone());
+  assert_eq!(calls.len(), 1);
+  assert!(rm.starts_with(&["-u".to_owned(), "botge".to_owned(), "--".to_owned()]));
+  assert!(
+    rm.contains(
+      &cfg
+        .app_dir
+        .join("compose.quantum.yaml")
+        .display()
+        .to_string()
+    )
+  );
+  assert!(rm.ends_with(&[
+    "rm".to_owned(),
+    "--stop".to_owned(),
+    "--force".to_owned(),
+    "quantum".to_owned()
+  ]));
+
+  // A stack that is not enabled, or runs no container of its own, needs no command.
+  stop_stack_containers(&runner, &cfg, Stack::Chemistry).await?;
+  cfg.stacks.push(Stack::Activity);
+  stop_stack_containers(&runner, &cfg, Stack::Activity).await?;
+  assert_eq!(runner.recorded().len(), 1);
+
+  // A failed stop keeps the stack enabled and says so; so does an unreadable state file.
+  runner.push_err_code(1, "daemon down");
+  let error = stop_stack_containers(&runner, &cfg, Stack::Quantum)
+    .await
+    .err()
+    .map(|error| error.to_string());
+  assert_eq!(
+    error.as_deref(),
+    Some("Could not stop the quantum containers; the stack stays enabled.")
+  );
+  fs::write(cfg.app_dir.join("state.json"), "{bad")?;
+  assert_matches!(
+    stop_stack_containers(&runner, &cfg, Stack::Quantum).await,
+    Err(_)
+  );
+  Ok(())
+}
+
+#[test]
+fn enabling_a_sidecar_stack_gives_it_a_secret_once() -> Result<()> {
+  let dir = tempdir()?;
+  let mut config = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  config.app_dir = dir.path().join("app");
+  let config_path = dir.path().join("botge.json");
+  config.save_atomic(&config_path)?;
+  let env_path = config.app_dir.join(".env");
+  let secret = |name: &str| -> Result<Vec<String>> {
+    let prefix = format!("{name}=");
+    Ok(
+      fs::read_to_string(&env_path)?
+        .lines()
+        .filter_map(|line| line.strip_prefix(&prefix).map(str::to_owned))
+        .collect(),
+    )
+  };
+
+  let _config = enable_stack(&config_path, Stack::Quantum)?;
+  let first = secret("BOTGE_QUANTUM_SECRET")?;
+  assert_eq!(first.len(), 1);
+  assert!(first.iter().all(|value| value.len() == 64));
+  assert_eq!(fs::metadata(&env_path)?.permissions().mode() & 0o777, 0o600);
+  // Enabling again keeps the secret; the Activity stack needs none.
+  let _config = enable_stack(&config_path, Stack::Quantum)?;
+  let _config = enable_stack(&config_path, Stack::Activity)?;
+  assert_eq!(secret("BOTGE_QUANTUM_SECRET")?, first);
+  assert_eq!(secret("BOTGE_CHEMISTRY_SECRET")?, Vec::<String>::new());
+
+  // A blank assignment is replaced; an operator's own value is kept.
+  fs::write(&env_path, "# notes\nBOTGE_CHEMISTRY_SECRET=\nOTHER=1\n")?;
+  ensure_secret(&env_path, "BOTGE_CHEMISTRY_SECRET")?;
+  let text = fs::read_to_string(&env_path)?;
+  assert!(text.starts_with("# notes\nOTHER=1\nBOTGE_CHEMISTRY_SECRET="));
+  assert_eq!(secret("BOTGE_CHEMISTRY_SECRET")?.len(), 1);
+  fs::write(&env_path, "BOTGE_CHEMISTRY_SECRET=mine\n")?;
+  ensure_secret(&env_path, "BOTGE_CHEMISTRY_SECRET")?;
+  assert_eq!(
+    fs::read_to_string(&env_path)?,
+    "BOTGE_CHEMISTRY_SECRET=mine\n"
+  );
+  assert_matches!(ensure_secret(&dir.path().join("missing"), "X"), Err(_));
   Ok(())
 }

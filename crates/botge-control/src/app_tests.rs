@@ -24,6 +24,7 @@ use crate::{
   cli::{Cli, Command},
   compose::tests::MockRunner,
   config::InstanceConfig,
+  lock::{ControlLock, LockMode},
   protocol::{Operation, PROTOCOL_VERSION, ResultStatus, ServerMessage, StreamKind},
   runner::{OsRelease, SysEnv},
 };
@@ -122,10 +123,14 @@ fn socket_helpers_and_message_formatting_work() -> Result<()> {
   assert_eq!(build_socket_operation(&cli_inst.command)?, Operation::Up);
   let cli_stop = Cli::try_parse_from(["botge-control", "stop"])?;
   assert_eq!(build_socket_operation(&cli_stop.command)?, Operation::Stop);
-  let cli_deploy = Cli::try_parse_from(["botge-control", "deploy", "botge", "--unpinned"])?;
+  assert_matches!(
+    Cli::try_parse_from(["botge-control", "deploy", "botge", "--unpinned"]),
+    Err(_)
+  );
+  let cli_deploy = Cli::try_parse_from(["botge-control", "deploy", "botge"])?;
   assert!(matches!(
     build_socket_operation(&cli_deploy.command)?,
-    Operation::Deploy { unpinned: true, .. }
+    Operation::Deploy { digest: None, .. }
   ));
   let cli_rb = Cli::try_parse_from(["botge-control", "rollback", "botge"])?;
   assert!(matches!(
@@ -205,8 +210,12 @@ async fn dispatch_executes_stack_access_inspect_and_serve() -> Result<()> {
     vec!["botge-control", "stack", "sync"],
     vec!["botge-control", "stack", "disable", "quantum"],
   ] {
-    if argv.get(2) != Some(&"list") {
-      runner.push_ok(""); // chown -R
+    // chown -h lock, compose rm --stop --force quantum, chown -R.
+    let replies = ["sync", "enable", "disable"]
+      .iter()
+      .position(|action| argv.get(2) == Some(action));
+    for _ in 0..replies.map_or(0, |at| at + 1) {
+      runner.push_ok("");
     }
     let cli = Cli::try_parse_from(argv)?;
     dispatch(&cli, &paths, &runner, &AppRootEnv, &fetcher).await?;
@@ -363,6 +372,7 @@ async fn dispatch_handles_setup_restore_update_teardown_and_errors() -> Result<(
   runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
+  runner.push_ok(""); // verify staged copy
   runner.push_ok(""); // stop
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
@@ -749,6 +759,125 @@ async fn dispatch_covers_remaining_instance_and_io_error_branches() -> Result<()
   assert_matches!(run_socket_on_stream(closed_sock, &status_cli).await, Err(_));
   assert_matches!(
     super::prompt_teardown_confirmation_from(&InstanceName::parse("alpha")?, &mut FailingBufRead),
+    Err(_)
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn stack_disable_keeps_the_stack_when_its_containers_cannot_be_stopped() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![Stack::Quantum]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.lock_path = dir.path().join("botge.lock");
+  let cfg_path = config_path_for(&paths.config_dir, &cfg.name);
+  cfg.save_atomic(&cfg_path)?;
+
+  let runner = MockRunner::default();
+  runner.push_ok(""); // chown -h lock
+  runner.push_err_code(1, "daemon down");
+  assert_matches!(
+    dispatch(
+      &Cli::try_parse_from(["botge-control", "stack", "disable", "quantum"])?,
+      &paths,
+      &runner,
+      &AppRootEnv,
+      &AppMockFetcher::default(),
+    )
+    .await,
+    Err(_)
+  );
+  assert_eq!(
+    InstanceConfig::load(&cfg_path)?.stacks,
+    vec![Stack::Quantum]
+  );
+
+  // Enabling or disabling a stack waits for no one: a held control lock refuses both.
+  let held = ControlLock::try_acquire(&cfg.lock_path, LockMode::Exclusive)?;
+  for action in ["enable", "disable"] {
+    let error = dispatch(
+      &Cli::try_parse_from(["botge-control", "stack", action, "chemistry"])?,
+      &paths,
+      &runner,
+      &AppRootEnv,
+      &AppMockFetcher::default(),
+    )
+    .await
+    .err()
+    .map(|error| error.to_string());
+    assert_eq!(
+      error.as_deref(),
+      Some("Another control operation is active.")
+    );
+  }
+  drop(held);
+  assert_eq!(
+    InstanceConfig::load(&cfg_path)?.stacks,
+    vec![Stack::Quantum]
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn stack_enable_reports_lock_ownership_and_sync_failures() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  let cfg_path = config_path_for(&paths.config_dir, &cfg.name);
+  let enable = || Cli::try_parse_from(["botge-control", "stack", "enable", "quantum"]);
+  let runner = MockRunner::default();
+  let fetcher = AppMockFetcher::default();
+
+  // A lock path under a file cannot be opened.
+  let blocker = dir.path().join("blocker");
+  fs::write(&blocker, "")?;
+  cfg.lock_path = blocker.join("botge.lock");
+  cfg.save_atomic(&cfg_path)?;
+  assert_matches!(
+    dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
+    Err(_)
+  );
+
+  // The lock's ownership cannot be set.
+  cfg.lock_path = dir.path().join("botge.lock");
+  cfg.save_atomic(&cfg_path)?;
+  runner.push_err_code(1, "chown failed");
+  assert_matches!(
+    dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
+    Err(_)
+  );
+
+  // The app files cannot be set up, or their ownership cannot be set.
+  fs::create_dir_all(&cfg.home_dir)?;
+  fs::write(&cfg.app_dir, "")?;
+  runner.push_ok(""); // chown -h lock
+  assert_matches!(
+    dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
+    Err(_)
+  );
+  fs::remove_file(&cfg.app_dir)?;
+  runner.push_ok(""); // chown -h lock
+  runner.push_err_code(1, "chown -R failed");
+  assert_matches!(
+    dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
     Err(_)
   );
   Ok(())

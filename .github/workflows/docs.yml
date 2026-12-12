@@ -7,8 +7,6 @@ on:
       - 'docs/**'
       - 'crates/**/*.rs'
       - 'crates/**/Cargo.toml'
-      - 'quantum/proofs/certificate/**/*.rs'
-      - 'quantum/proofs/certificate/Cargo.toml'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -25,8 +23,6 @@ on:
       - 'docs/**'
       - 'crates/**/*.rs'
       - 'crates/**/Cargo.toml'
-      - 'quantum/proofs/certificate/**/*.rs'
-      - 'quantum/proofs/certificate/Cargo.toml'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -80,7 +76,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit
 
-      - name: Check legal docs parity and docs types
+      - name: Check generated legal pages and docs types
         run: |
           npm run check:legal -w docs
           npm run typecheck -w docs

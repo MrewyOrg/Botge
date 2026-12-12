@@ -25,14 +25,14 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
   `Mathlib.Tactic` or `Lake`.
 - **Imports** ([MinImports](../cache/lean-mathlib-linter-MinImports.lean)): each module carries the
   exact set `#min_imports` reported against targeted Mathlib domain and tactic imports instead of
-  `import Mathlib`, computed in dependency order (5,654 build jobs instead of 6,630 or 18,251). Some
-  reported modules, such as `Mathlib.Tactic.ReduceModChar`, supply the simp sets or simprocs that
-  `simp`, `ring_nf` and `norm_num` used.
+  `import Mathlib`, computed in dependency order. Some reported modules, such as
+  `Mathlib.Tactic.ReduceModChar`, supply the simp sets or simprocs that `simp`, `ring_nf` and
+  `norm_num` used.
 - **Naming and style** ([naming](../cache/lean-community-naming.md),
   [style](../cache/lean-community-style.md),
   [Style linters](../cache/lean-mathlib-linter-Style.lean)): theorems are `snake_case` and keep the
-  `.tex` numbering (`thm_3_3_msb_corr`), definitions are `lowerCamelCase` (`psiTwoByTwoClosed`,
-  `msbCorr`), modules are `UpperCamelCase`, and lines are at most 100 columns.
+  `.tex` label (`thm_qft_dft`, `cor_entanglement`), definitions are `lowerCamelCase`
+  (`narrowReduction`, `gateCount`), modules are `UpperCamelCase`, and lines are at most 100 columns.
 - **Documentation** ([doc style](../cache/lean-community-doc.md),
   [DocString linter](../cache/lean-mathlib-linter-DocString.lean),
   [Lint](../cache/lean-mathlib-linter-Lint.lean)): every definition, structure and public theorem
@@ -71,82 +71,63 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
    hash-command linter rejects under `warningAsError`. `audit_axioms` replaces it. A probe module
    declaring an axiom made the audit exit with status 1 and name both the axiom and its dependent
    theorem.
-4. **Lindemann–Weierstrass:** the scratch proof assumed `axiom lindemann_weierstrass_pi`, and a
-   later version replaced it by 42 rational enclosures on the admissible domain. The schedule
-   `u_L = (L + 3)π / 19` removed both: `thm_3_3_msb_pos_iff` proves `c > 0 ⇔ η ∉ πZ` for every
-   `0 < u < π/2`, and `schedule_msb_distance` keeps `η = u_L 2^k / 4` at least `π/19` from `πZ`
-   because the prime 19 divides none of `(L + 3) 2^k`, so Corollary 3.4 holds at every pair of
-   widths with no axioms and no numeric case split.
-5. **Reuse before proof:** the formalization uses Mathlib's `Fintype.prod_sum`,
-   `finFunctionFinEquiv`, `Fin.revPerm`, `Nat.Prime.dvd_mul`, `Matrix.kronecker` unitarity,
-   `Real.binEntropy`, Jensen's inequality, `IsHermitian.spectral_theorem`, `eigenvalues`,
-   `roots_charpoly_eq_eigenvalues`, `charpoly_mul_comm_of_le` and `tsum_geometric_of_lt_one`. It
-   also ports the scratch proofs (Dirichlet sum, purity bounds, Heisenberg identities, Morrie, the 2
-   × 2 state, the most-significant-bit collapse and washout) instead of rewriting them. Mathlib's
-   data processing inequality (`klDiv_map_le`) is measure-theoretic, so the finite form is derived
-   from the log-sum inequality.
+4. **Spectral Bell rewrite (#371, 2026-12-09):** the Ising-Rx circuit and its modules (`Circuit`,
+   `Correlations`, `Entanglement`, `Information`, `Kernel`, `MsbCorrelation`, `Qubit`, `TwoByTwo`,
+   `TwoByTwoCircuit`, `BitwiseCorr`, `Washout`) were removed with the circuit. The
+   Lindemann–Weierstrass and schedule-distance arguments they needed are gone too: the spectral Bell
+   schedule `s_L = (L + 9) / 40` is rational, and `thm_rejection_schedule` keeps it in `[1/4, 3/8]`.
+5. **Reuse before proof:** the formalization uses Mathlib's `ZMod.dft` (`thm_qft_dft`),
+   `geom_sum_eq` (`thm_spectral_geom`), `Matrix.unitaryGroup` (`cor_entanglement`), `Real.log_pow`
+   and `Real.sin_lt` (`thm_rejection`) instead of restating them.
 6. **Scope notes:**
-   - Theorem 3.1 holds for every ordering of the registers: `thm_3_1_entanglement` covers
-     `n_o ≤ n_b`, and `thm_3_1_entanglement_general` proves the `.tex` statement for every ordering
-     through `ampMat_swap`, which shows that exchanging the registers transposes the amplitude
-     matrix.
-   - `eq:intra-corr` is formalized for both registers (`thm_3_3_intra_corr_base` and
-     `thm_3_3_intra_corr_overlay`).
-   - The Table 1 values and the Proposition 4.3 extremes and minimizers are proved outside Lean by
-     interval arithmetic in `quantum/proofs/certificate/tests/certificate_414.rs`, and
-     `tests/lean_identities.rs` checks the simulator against the Lean-proved complement invariance,
-     uniform bits, `eq:bitwise-corr` and `eq:intra-corr` in all 414 configurations. The other
-     decimals printed in the `.tex` are proved to round to their printed digits by mpmath interval
-     arithmetic in `scripts/botge_dev/proofs/quantum_tex.py`.
-   - Lean proves the printed inequalities `0.6696 < D_M(t) < 0.9460` (`thm_3_1_constants`) and
-     `(3/4)^256 < 1.04 × 10⁻³²`; the remaining decimals are checked by
-     `scripts/botge_dev/proofs/quantum_tex.py`.
-7. **Renames:** the scratch definitions `psi2x2_circuit` and `psi2x2_closed` became
-   `psiTwoByTwoCircuit` and `psiTwoByTwoClosed`. The scratch template's `Basic.lean` and README were
-   dropped. The dedicated scratch circuit `psiTwoByTwoCircuit` (with `rxMatTwo` and `kronTwo`) was
-   later retired: `cor_3_2_psi` proves directly that the general circuit `psi` prepares
-   `psiTwoByTwoClosed`.
-8. **`docPrime`:** Mathlib disables it upstream (mathlib4#20560); Botge does not enable it.
+   - `cor_entanglement` proves that the narrow reduction of `N^{-1/2} ∑_k |k⟩ ⊗ U|k⟩` is `I/N` for
+     unitary `U`, that the coefficients read from its diagonal are `N^{-1/2}`, that it has a right
+     inverse (Schmidt rank `N_min`), and that its von Neumann entropy is `n_min` bits. The wide
+     slack `|+⟩^{⊗Δ}` is a product factor stated in the module doc.
+   - `thm_qft_dft` holds up to the output-wire relabeling `bitrev`, which is not a SWAP layer.
+   - The acceptance minimum, floor `0.307495`, depth at most 29, and at most 79 gates over all 414
+     configurations are proved natively inside Lean (`CertKernel`, `CertExtrema*`, `CertProfile*`)
+     via `2⁻⁸⁰` fixed-point interval arithmetic checked with kernel `decide` (`tab:evaluated` rows,
+     42 kernels, 414 triples), and emitted as `quantum/proofs/spec.json` by
+     `BotgeLean/ExportSpec.lean`. `scripts/botge_dev/proofs/quantum_tex.py` independently
+     cross-checks all printed bounds and `spec.json` consistency.
+7. **Retired names:** The 92 generated/obsolete slice files (`Angles*`, `Kernel*`, `Quad*`, `Rect*`,
+   `Pair*`, `Shift38`, `MinPair`, `Table`, `Entropy13`/`23`/`38`/`43`/`W2`) and 19 `generate_*.py`
+   scripts were retired and replaced by unified reflection proofs in `CertKernel`, `CertExtrema*`,
+   `CertProfile*`, `Analytic`, and `Paper`. `psiTwoByTwoCircuit`, `psiTwoByTwoClosed`, `msbCorr` and
+   the `thm_3_*` / `cor_3_*` theorems belonged to the Ising-Rx proofs and no longer exist.
+8. **Linter discipline:** `lakefile.toml` enables `warningAsError = true`,
+   `weak.linter.unreachableTactic = true`, and `weak.linter.unnecessarySeqFocus = true`. `docPrime`
+   remains disabled upstream in Mathlib (mathlib4#20560).
 
 ## Statement fidelity
 
-A side-by-side read of every `texLabels` entry against the `.tex` (2026-11-26) confirmed the mapped
-statements are faithful and closed the remaining fidelity gaps. Entropy and mutual information use
-`Real.log` (nats) rather than base-2 bits, preserving exact inequalities and factor ratios.
+Each `texLabels` entry in `AuditAxioms.lean` maps one `.tex` label to its consolidated theorem in
+`BotgeLean.Paper` (verified against `quantum/proofs/spec.json` and
+`quantum/docs/botge-quantum.tex`):
 
-- Third-round fidelity review (2026-11-29): Theorem 3.1 now states the Toeplitz form and purity for
-  the smaller register, which `thm_3_1_toeplitz` and `thm_3_1_toeplitz_base` prove;
-  `cor_3_2_rhoO_family` ties Corollary 3.2's `2 × 2` matrix to the circuit for every partner width;
-  `rem_3_5_uniform_mutualInfo_zero` proves Remark 3.5's zero information for the uniform law; and
-  Theorem 4.2 speaks of retained rectangles, the sets `acceptance` covers.
-- Corollary 3.2: `gL_one_eq_dirichlet`, `cor_3_2_eigen`, `cor_3_2_kernel_strictAnti` and
-  `cor_3_2_entropy_strictMono` give the one-qubit-against-a-register spectrum and its strictly
-  increasing entropy; `cor_3_2_psi` ties the `2 × 2` closed form to the general circuit `psi`,
-  `cor_3_2_rhoB` and `cor_3_2_entropy` prove `ρ_B = ½ I + ½ cos ϑ X` and
-  `S(ρ_B) = h((1 + cos ϑ) / 2)` for its actual output (`TwoByTwoCircuit.lean`), and
-  `cor_3_2_mutualInfo` proves `mutualInfo (jointLaw 1 1 ...)` directly via
-  `mutualInfo_pushPair_equiv`.
-- Theorem 3.1 (`thm:entanglement`): `thm_3_1_entanglement`, `thm_3_1_toeplitz_base` and
-  `thm_3_1_entanglement_general` state the explicit conjugation `ρ_R = W ρ_R^(0) W†`
-  (`rhoO = W * rhoO0 * Wᴴ` and `rhoB = W * rhoB0 * Wᴴ`) across both register orderings (`n_o ≤ n_b`
-  and `n_b ≤ n_o`).
-- Theorem 3.3 (`thm:bitwise-corr`): `thm_3_3_psi_pauliX` proves `ψ(θ_L, θ_R)` directly using
-  `pauliX` alongside `thm_3_3_margL_compl`, `thm_3_3_margR_compl`, `thm_3_3_base_lower_half`,
-  `thm_3_3_overlay_lower_half` and `corr_spin`. The kernel identities (`dirichlet_two_pow`,
-  `bitKernel_eq_prod`) and the readout and coupling pullbacks (`thm_3_3_heis_rx`,
-  `expect_two_point_expand`, `energy_sub_xor`) replace the former Lemma 4.2.
-- Theorem 4.2 (`thm:rejection`): `thm_4_2_rejection_schedule` composes `thm_4_2_analytic_floor`
-  (through `thm_4_2_quadrant` and `schedule_msbCorr_floor`) and `acceptance_le_one` with
-  `thm_4_2_termination`, `thm_4_2_expected_tau`, `thm_4_2_tail` and `thm_4_2_cond_law`;
-  `thm_4_2_finite_law` proves the finite first-acceptance law.
-
-Two steps stay on paper by design. Theorem 4.2 (3) proves the geometric-series identities, not the
-step from i.i.d. trials to `P(τ = k) = (1 - p)^{k-1} p`, `E[τ] = ∑ P(τ > k)` and the law of `X_τ`.
-Proposition 2.2 proves the gate-count arithmetic and the `e^{iπ/8} H T† H` form of `R_X`, not the
-gate tally itself or the `exp(iπ/8 X)` and `H Rz(-π/4) H` forms.
-
-## Verification
-
-- `.venv/bin/botge-dev agent cache-references --check`
-- `cd quantum/proofs/lean && lake build && lake lint && lake exe audit_axioms`
-- `.venv/bin/botge-dev proofs quantum`
+- `def:spectral-bell`: `BotgeLean.Paper.def_spectral_bell` proves the `N` weights `1/N` are positive
+  and sum to one.
+- `thm:qft-dft`: `BotgeLean.Paper.thm_qft_dft` gives the rotation-form Fourier entries through
+  `ZMod.dft`, up to `bitrev` on the output wire, plus `dft_delta`.
+- `prop:compile`: `BotgeLean.Paper.prop_compile` gives the gate count `n_max + n_min² + 3 n_min`,
+  canonical depth `4 n_min + 1`, non-commutation depth lower bound via `LegalSchedule` /
+  `legalSchedule_depth_ge`, and maxima `79` / `29` at `(9, 7)`.
+- `thm:spectral`: `BotgeLean.Paper.thm_spectral` gives both the geometric series identity and
+  `eq:dirichlet`.
+- `cor:entanglement`: `BotgeLean.Paper.cor_entanglement` gives narrow reduction `I/N`, coefficients
+  `N^{-1/2}`, right inverse, and `n_min`-bit von Neumann entropy.
+- `cor:sampling`: `BotgeLean.Paper.cor_sampling` gives Fejér kernel identity, shift invariance,
+  uniform base/overlay marginals, probability normalization, conditional entropy, mutual
+  information, minimum cell mass, and existence of the minimum cell.
+- `prop:budget`: `BotgeLean.Paper.prop_budget` gives qubit register widths and the exact 414-element
+  admissible triple domain.
+- `thm:rejection`: `BotgeLean.Paper.thm_rejection` gives acceptance lower bound, `1 / p_A < 3.2521`
+  (and full-register `≥ 1/2` and `= 1`), `tsum` expected-draw law `1 / p`, and worst-case schedule
+  bounds `≤ 29` depth / `≤ 79` gates.
+- `prop:certificate`: `BotgeLean.Paper.prop_certificate` gives the pure-Lean `2⁻⁸⁰` fixed-point
+  certificate across all 42 kernels, all 414 triples, and all `tab:evaluated` profile rows.
+- `def:order`: `BotgeLean.Paper.def_order` fixes the hash-then-identifier strict linear order
+  (`orderKey_injective`, `Prod.Lex`).
+- `rem:operations`: `BotgeLean.Paper.rem_operations` proves label-independence of `orderKey` and
+  ASCII-only bearer comparison of Appendix A.

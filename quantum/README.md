@@ -1,8 +1,11 @@
 # Botge quantum sidecar
 
-CPU-only Q# Ising-Rx circuit (`src/`), FastAPI sidecar (`server.py`), and formal proofs (`proofs/`).
+CPU-only Q# spectral Bell circuit (`src/`), FastAPI sidecar (`server.py`), and formal proofs
+(`proofs/`).
 
 ## Quick commands
+
+From the repository root:
 
 ```sh
 uv sync --locked --extra quantum

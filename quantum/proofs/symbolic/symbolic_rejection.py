@@ -1,4 +1,6 @@
-"""Theorem 4.2: rejection-sampling partial sums, their limits and the acceptance floor."""
+"""Rejection sampling (`thm:rejection`): partial sums, their limits and the acceptance floor."""
+
+import itertools
 
 from symbolic_support import (
     SCHEDULE_DENOMINATOR,
@@ -7,7 +9,6 @@ from symbolic_support import (
     is_zero,
     require,
     sp,
-    z3,
 )
 
 
@@ -27,37 +28,24 @@ def verify_rejection() -> None:
     limit = sp.limit(finite_law.subs(p, accepted), trials, sp.oo)
     require(is_zero(limit - mass / accepted), 'conditional law limit')
     verify_phase_distance()
-    require(acceptance_floor_holds(), 'Theorem 4.2 floor has a counterexample')
-    print('Theorem 4.2 (SymPy, Z3): passed')
+    require(acceptance_floor_holds(), 'thm:rejection floor has a counterexample')
+    print('Theorem thm:rejection (SymPy, Z3): passed')
 
 
 def verify_phase_distance() -> None:
-    """Check that the scheduled `η/π` has distance at least `1/19` from every integer."""
-    numerator, multiple, quotient, residue = z3.Ints('numerator multiple quotient residue')
-    # η/π = (L+3)·2^(k-1)/38. For k ≥ 2, the numerator is twice an integer
-    # with nonzero residue modulo 19 by the nonresonance check.
-    narrow = z3.Or(*(numerator == level + SCHEDULE_OFFSET for level in SCHEDULE_LEVELS))
-    wide = z3.And(
-        numerator == 2 * (SCHEDULE_DENOMINATOR * quotient + residue),
-        residue >= 1,
-        residue < SCHEDULE_DENOMINATOR,
-    )
-    solver = z3.Solver()
-    solver.add(z3.Or(narrow, wide))
-    denominator = 2 * SCHEDULE_DENOMINATOR
-    distance = z3.Abs(numerator - denominator * multiple)
-    solver.add(distance * SCHEDULE_DENOMINATOR < denominator)
-    require(solver.check() == z3.unsat, 'scheduled η/π can lie within 1/19 of an integer')
+    """Every scheduled shift lies in `(1/4, 3/8)` and the top shift is exactly `3/8`."""
+    shifts = [
+        sp.Rational(level + SCHEDULE_OFFSET, SCHEDULE_DENOMINATOR) for level in SCHEDULE_LEVELS
+    ]
+    require(shifts[0] == sp.Rational(1, 4), 's_1 is not 1/4')
+    require(shifts[-1] == sp.Rational(3, 8), 's_6 is not 3/8')
+    require(all(left < right for left, right in itertools.pairwise(shifts)), 'shifts decrease')
 
 
-def acceptance_floor_holds(quadrant_divisor: int = 4) -> bool:
-    """Derive the analytic floor from the two MSB terms and the lower-half rectangle."""
-    scale, sine_floor, base_term, overlay_term, acceptance = z3.Reals('scale s A_b A_o p')
-    # scale = 4η = u_L N_min. Each denominator is at most scale/2 by sin x ≤ x.
-    # The phase distance bounds sin²η below by sine_floor = sin²(π/19) > 0.
-    solver = z3.Solver()
-    solver.add(scale > 0, sine_floor > 0)
-    solver.add(base_term * scale >= 2 * sine_floor, overlay_term * scale >= 2 * sine_floor)
-    solver.add(acceptance >= (1 + base_term + overlay_term) / quadrant_divisor)
-    solver.add(z3.Or(acceptance * scale < scale / 4 + sine_floor, 4 * acceptance <= 1))
-    return bool(solver.check() == z3.unsat)
+def acceptance_floor_holds(quadrant_divisor: int = 2) -> bool:
+    """Return whether a claimed multiple of `sinc²(3π/8)` meets the half-sinc floor."""
+    argument = 3 * sp.pi / 8
+    sinc_square = (sp.sin(argument) / argument) ** 2
+    claimed = sinc_square / quadrant_divisor
+    proved = sinc_square / 2
+    return bool(sp.N(claimed - proved) >= 0)

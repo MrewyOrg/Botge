@@ -361,6 +361,18 @@ impl Room {
     image
   }
 
+  /// Returns the round image only to a player seated in this room.
+  pub(super) fn image_for(&self, token: &str, player: NonZeroU64) -> Option<Arc<Image>> {
+    let state = self.lock();
+    let image = state
+      .image
+      .as_ref()
+      .filter(|(current, _)| current == token && state.players.contains_key(&player))
+      .map(|(_, image)| Arc::clone(image));
+    drop(state);
+    image
+  }
+
   pub(super) fn snapshot(&self) -> Snapshot {
     let state = self.lock();
     let now = Instant::now();

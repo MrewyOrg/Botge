@@ -1,25 +1,40 @@
-"""CPU-only FastAPI sidecar sampling Botge's Q# Ising-Rx circuit under `TargetProfile.Base`."""
+"""CPU-only FastAPI sidecar sampling Botge's spectral Bell circuit under `TargetProfile.Base`."""
 
 import gc
 import os
-import secrets
 import sys
 import threading
+import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Protocol, Self, SupportsInt, cast
 
-from fastapi import FastAPI, Header, HTTPException, status
+from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from sidecar_auth import (
+    DOCS_URL,
+    OPENAPI_URL,
+    configured_secret,
+    docs_enabled,
+    install_bearer_auth,
+    require_secret,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable
+    from collections.abc import AsyncGenerator
 
-# Single-shot rejection sampling (`thm:rejection`): p_A > 1/4, so 256 trials fail with
-# probability below (3/4)^256 < 1.05e-32.
+# Single-shot rejection sampling (`thm:rejection`). The proved floor is above 0.307495.
+# A full budget of 256 draws at (9, 7) takes about eight seconds, so the deadline below
+# has to leave room for that budget and still drop the admission lock when it expires.
 BATCH_SHOTS: Final[int] = 1
 MAX_BATCHES: Final[int] = 256
+SAMPLE_DEADLINE_SECONDS: Final[float] = 15.0
+# How long a request may queue for the sampling lock. The bot's whole-request deadline covers
+# this wait plus the sampling deadline, so a queued request it has given up on never samples.
+QUEUE_WAIT_SECONDS: Final[float] = 10.0
+BUSY_DETAIL: Final[str] = 'sidecar busy'
 MAX_QUBITS: Final[int] = 16
 MIN_POOL_SIZE: Final[int] = 2
 MAX_BASE_POOL_SIZE: Final[int] = 1024
@@ -28,6 +43,7 @@ MAX_STEPS: Final[int] = 6
 DEFAULT_STEPS: Final[int] = 3
 REGISTER_COUNT: Final[int] = 2
 QUANTUM_ROOT: Final[Path] = Path(__file__).resolve().parent
+AUTH_ENV_VAR: Final[str] = 'BOTGE_QUANTUM_SECRET'
 
 
 def qubit_widths(base_pool_size: int, overlay_pool_size: int) -> tuple[int, int, int]:
@@ -74,6 +90,17 @@ class HealthResponse(BaseModel):
 
     status: Literal['ok'] = 'ok'
     backend: Literal['cpu'] = 'cpu'
+
+
+class SamplingLock(Protocol):
+    """The process-wide lock that serializes sampling, taken with a bounded wait."""
+
+    def acquire(self, *, timeout: float) -> bool:
+        """Take the lock, giving up after `timeout` seconds."""
+        raise NotImplementedError
+
+    def release(self) -> None:
+        """Release the lock."""
 
 
 class ShotRunner(Protocol):
@@ -238,45 +265,56 @@ def decode_shot(
     )
 
 
-def verify_bearer(authorization: str | None, expected_secret: str) -> None:
-    """Enforce optional constant-time Bearer token authorization."""
-    if not expected_secret:
-        return
-    expected_header = f'Bearer {expected_secret}'
-    if not secrets.compare_digest(authorization or '', expected_header):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='unauthorized')
-
-
 def sample_entangle(
     request: EntangleRequest,
     runner: ShotRunner,
-    lock: threading.Lock,
+    lock: SamplingLock,
+    *,
+    deadline: float | None = None,
+    clock: Callable[[], float] | None = None,
 ) -> EntangleResponse:
-    """Rejection-sample one in-pool `EntangleStack` shot under a process-wide lock.
+    """Rejection-sample one in-rectangle `EntangleStack` shot under a process-wide lock.
 
-    Each trial is a single shot; the first with `base < M_b` and `overlay < M_o` is returned, so
-    accepted pairs keep their Born probability ratios (`eq:cond-law`). There is no classical
-    fallback: after `MAX_BATCHES` rejected trials the request fails with HTTP 503.
+    Each trial is a single shot; the first with `base < M_b` and `overlay < M_o` is returned.
+    There is no classical fallback. A request waits at most `QUEUE_WAIT_SECONDS` for the lock
+    and then fails with HTTP 503 `sidecar busy` without sampling. The `SAMPLE_DEADLINE_SECONDS`
+    budget starts once the lock is taken. The lock is released when the deadline passes,
+    including when that happens after a batch of rejected draws (`rem:operations`), and when
+    `MAX_BATCHES` trials are exhausted. Either stop is HTTP 503.
     """
+    now = time.monotonic if clock is None else clock
     base_bits, overlay_bits, total_qubits = qubit_widths(
         request.base_pool_size,
         request.overlay_pool_size,
     )
-    with lock:
+    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
+    try:
+        limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
         result_type = runner.result_type
         for _ in range(MAX_BATCHES):
+            if now() >= limit:
+                break
             batch = runner.run_entangle(BATCH_SHOTS, base_bits, overlay_bits, request.steps)
             if not isinstance(batch, list):
                 msg = 'Expected list of shots from Q# runner'
                 raise TypeError(msg)
+            found: EntangleResponse | None = None
             for raw_shot in cast('list[object]', batch):
                 base_idx, overlay_idx = decode_shot(raw_shot, base_bits, overlay_bits, result_type)
                 if base_idx < request.base_pool_size and overlay_idx < request.overlay_pool_size:
-                    return EntangleResponse(
+                    found = EntangleResponse(
                         qubits=total_qubits,
                         base_index=base_idx,
                         overlay_index=overlay_idx,
                     )
+                    break
+            if found is not None:
+                return found
+            if now() >= limit:
+                break
+    finally:
+        lock.release()
     raise HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail='rejection sampling budget exhausted',
@@ -287,18 +325,22 @@ def create_app(
     *,
     secret: str | None = None,
     runner: ShotRunner | None = None,
+    docs: bool | None = None,
 ) -> FastAPI:
-    """Construct the FastAPI sidecar application."""
-    # Surrounding whitespace is ignored, as the bot ignores it, so a blank value disables auth.
-    configured_secret = (
-        os.environ.get('BOTGE_QUANTUM_SECRET', '') if secret is None else secret
-    ).strip()
+    """Construct the FastAPI sidecar application.
+
+    Startup fails when the bearer secret is blank, and every route but `/healthz` (and the docs,
+    when `BOTGE_SIDECAR_DOCS` enables them) needs `Authorization: Bearer <secret>`.
+    """
+    active_secret = configured_secret(AUTH_ENV_VAR, secret)
     active_runner: ShotRunner = QSharpEntangleRunner() if runner is None else runner
     run_lock = threading.Lock()
+    serve_docs = docs_enabled(override=docs)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-        """Initialize the Q# runtime on startup and release its worker on shutdown."""
+        """Check the secret, initialize the Q# runtime, and release its worker on shutdown."""
+        require_secret(AUTH_ENV_VAR, active_secret)
         with run_lock:
             active_runner.initialize()
         try:
@@ -307,7 +349,15 @@ def create_app(
             with run_lock:
                 active_runner.close()
 
-    application = FastAPI(title='Botge Quantum Sidecar', version='2.0.0', lifespan=lifespan)
+    application = FastAPI(
+        title='Botge Quantum Sidecar',
+        version='2.0.0',
+        lifespan=lifespan,
+        docs_url=DOCS_URL if serve_docs else None,
+        redoc_url=None,
+        openapi_url=OPENAPI_URL if serve_docs else None,
+    )
+    install_bearer_auth(application, active_secret, docs=serve_docs)
 
     @application.get('/healthz')
     def healthz() -> HealthResponse:
@@ -315,12 +365,8 @@ def create_app(
         return HealthResponse()
 
     @application.post('/v1/entangle')
-    def entangle(
-        payload: EntangleRequest,
-        authorization: Annotated[str | None, Header()] = None,
-    ) -> EntangleResponse:
+    def entangle(payload: EntangleRequest) -> EntangleResponse:
         """Sample an entangled base and overlay emote index pair."""
-        verify_bearer(authorization, configured_secret)
         return sample_entangle(payload, active_runner, run_lock)
 
     return application

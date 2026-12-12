@@ -41,10 +41,11 @@ use crate::tickets::Tickets;
 pub(crate) use random::token;
 mod room;
 
-/// Rounds in one match; a smaller pool shortens the match to one round per emote.
+/// Rounds in one match. Every match has exactly this many, because a match needs at least
+/// [`MIN_POOL`] eligible emotes and that is the same number.
 pub const ROUNDS: usize = 10;
 /// Distinct eligible emotes a guild needs before a match can start.
-pub const MIN_POOL: usize = 10;
+pub const MIN_POOL: usize = ROUNDS;
 /// How long players have to name an emote.
 pub const ROUND_TIME: Duration = Duration::from_secs(20);
 /// How long players see "get ready" while the round image loads, before the timer starts.
@@ -232,6 +233,29 @@ impl Application {
     rooms.iter().find_map(|room| room.image(token))
   }
 
+  /// Returns the image of a round that is still on screen to a player seated in its room.
+  ///
+  /// Native apps send their bearer token with image requests, so `/app/v1` checks it: knowing
+  /// the round's token is not enough there.
+  ///
+  /// # Errors
+  ///
+  /// Returns an identity failure for the credential, and not found when the round is over or
+  /// the caller is not one of its players.
+  pub async fn player_game_image<A: GuildAccess>(
+    &self,
+    access: &A,
+    credential: &Credential,
+    token: &str,
+  ) -> Result<Arc<Image>, AccessError> {
+    let player = user_id(access, credential).await?;
+    let rooms: Vec<_> = self.games.rooms().values().map(Arc::clone).collect();
+    rooms
+      .iter()
+      .find_map(|room| room.image_for(token, player))
+      .ok_or(ROUND_OVER)
+  }
+
   /// Downloads one emote's original bytes for a round.
   ///
   /// # Errors
@@ -285,7 +309,7 @@ impl Rounds for Application {
       return Ok(None);
     }
     shuffle(&mut pool);
-    let rounds = pool.len().min(ROUNDS);
+    let rounds = ROUNDS;
     Ok(Some((
       rounds,
       pool.into_iter().take(rounds * 3).cloned().collect(),
@@ -304,6 +328,8 @@ impl Rounds for Application {
   }
 }
 
+/// The round's image is gone, or the caller does not play in its room.
+const ROUND_OVER: AccessError = AccessError(FailureKind::NotFound, "This round is over.");
 /// Too many tickets are waiting; the caller can retry shortly.
 const BUSY: AccessError = AccessError(
   FailureKind::Conflict,

@@ -34,6 +34,7 @@ import io.github.mrewyorg.botge.login.LoginScreen
 import io.github.mrewyorg.botge.login.LoginUiState
 import io.github.mrewyorg.botge.servers.ServersScreen
 import io.github.mrewyorg.botge.servers.ServersUiState
+import io.github.mrewyorg.botge.servers.SignOutFailedDialog
 import io.github.mrewyorg.botge.testing.GUILDS_JSON
 import io.github.mrewyorg.botge.testing.TestContainer
 import io.github.mrewyorg.botge.testing.catalogJson
@@ -96,6 +97,9 @@ class ScreenshotTest(
         capture("servers_failed") {
             ServersScreen(ServersUiState(failure = ApiError.Network), {}, {}, {}, {})
         }
+
+    @Test
+    fun signOutFailed() = capture("sign_out_failed") { SignOutFailedDialog {} }
 
     @Test
     fun serversLoading() =

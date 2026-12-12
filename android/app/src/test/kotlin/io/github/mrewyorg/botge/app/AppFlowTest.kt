@@ -202,6 +202,29 @@ class AppFlowTest {
     }
 
     @Test
+    fun aLoginThatCannotBeRemovedStaysSignedInAndSaysSo() {
+        val container = TestContainer(signedIn = true)
+        container.transport.route("/guilds", 200, GUILDS_JSON)
+        container.transport.route("/catalog", 200, """{"emotes":[]}""")
+        container.store.failsDeletes = true
+        launch(container)
+        compose.onNodeWithText("Zeta").performClick()
+        compose.onNodeWithTag("nav.Servers").performClick()
+
+        compose.onNodeWithTag("servers.menu").performClick()
+        compose.onNodeWithTag("servers.signOut").performClick()
+        compose.onNodeWithTag("servers.confirmSignOut").performClick()
+
+        val failure = hasText("Couldn’t log out")
+        compose.waitUntil { compose.onAllNodes(failure).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(container.session.isSignedIn.value)
+        assertEquals("3", container.selection.selectedId.value)
+        compose.onNodeWithTag("servers.signOutFailed").performClick()
+        compose.waitUntil { compose.onAllNodes(failure).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Selected").assertIsDisplayed()
+    }
+
+    @Test
     fun logoutEndsTheAccountAndTheNextLoginLoadsItsOwnServers() {
         val container = TestContainer(signedIn = true)
         container.transport.route("/guilds", 200, GUILDS_JSON)

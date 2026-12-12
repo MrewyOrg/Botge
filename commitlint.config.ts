@@ -34,16 +34,23 @@ const userConfig: Readonly<UserConfig> = {
       || MERGED_314.test(message)
       || MERGED_358.test(message)
   ],
+  // A missing scope, the subject's case and long body or footer lines only warn: merge commits on
+  // `dev` take their text from PR titles and bodies, and a release PR lints every one of them.
   rules: {
-    'scope-empty': [RuleConfigSeverity.Error, 'never'],
+    'scope-empty': [RuleConfigSeverity.Warning, 'never'],
+    'subject-case': [
+      RuleConfigSeverity.Warning,
+      'never',
+      ['sentence-case', 'start-case', 'pascal-case', 'upper-case']
+    ],
     'scope-case': [RuleConfigSeverity.Error, 'always', 'kebab-case'],
     'header-trim': [RuleConfigSeverity.Error, 'always'],
     'header-max-length': [RuleConfigSeverity.Error, 'always', 100],
     'subject-min-length': [RuleConfigSeverity.Error, 'always', 3],
     'body-leading-blank': [RuleConfigSeverity.Error, 'always'],
-    'body-max-line-length': [RuleConfigSeverity.Error, 'always', 100],
+    'body-max-line-length': [RuleConfigSeverity.Warning, 'always', 100],
     'footer-leading-blank': [RuleConfigSeverity.Error, 'always'],
-    'footer-max-line-length': [RuleConfigSeverity.Error, 'always', 100]
+    'footer-max-line-length': [RuleConfigSeverity.Warning, 'always', 100]
   },
   helpUrl:
     'https://github.com/conventional-changelog/commitlint/blob/master/%40commitlint/config-conventional/README.md'

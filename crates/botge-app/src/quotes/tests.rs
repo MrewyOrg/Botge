@@ -158,11 +158,15 @@ async fn message_forms_validate_owner_text_and_name() -> Result<()> {
     app.submit_quote_form(OWNER, &form.token, "").await,
     QuoteProblem::Name,
   );
+  // The rejected name left the form usable; the valid one spends it.
+  assert_eq!(
+    app.submit_quote_form(OWNER, &form.token, "Alpha").await?,
+    QuoteChange::Saved(QuoteName::from_str("Alpha")?)
+  );
   denied(
     app.submit_quote_form(OWNER, &form.token, "Replay").await,
     QuoteProblem::Stale,
   );
-  save(&app, OWNER, "Alpha", "first").await?;
   save(&app, OWNER, "Zebra", "last").await?;
   denied(
     app
@@ -184,6 +188,54 @@ async fn message_forms_validate_owner_text_and_name() -> Result<()> {
       .submit_quote_form(OWNER, &other_save.token, "aLPha")
       .await,
     QuoteProblem::DuplicateName,
+  );
+  Ok(())
+}
+
+/// Checks that two submissions of one Save form, as two "Try again" modals can send, save the
+/// quote once.
+///
+/// # Errors
+///
+/// Returns any fixture setup or unexpected operation error.
+///
+/// # Panics
+///
+/// Panics if a submission reports a different outcome.
+#[tokio::test]
+async fn a_save_form_submitted_twice_at_once_saves_once() -> Result<()> {
+  let dir = tempfile::tempdir()?;
+  let app = application(&dir)?;
+  let form = app
+    .quote_message_form(OWNER, "only once", QuoteMessageAction::Save)
+    .await?;
+  let (first, second) = tokio::join!(
+    app.submit_quote_form(OWNER, &form.token, "One"),
+    app.submit_quote_form(OWNER, &form.token, "Two"),
+  );
+  assert_eq!(first?, QuoteChange::Saved(QuoteName::from_str("One")?));
+  denied(second, QuoteProblem::Stale);
+  let page = app
+    .open_quote_page(OWNER)
+    .await?
+    .context("missing quote page")?;
+  assert_eq!(page.page.total, 1);
+
+  // A rejected name puts the form back with its deadline, and the reopened form still works.
+  let retry = app
+    .quote_message_form(OWNER, "second", QuoteMessageAction::Save)
+    .await?;
+  denied(
+    app.submit_quote_form(OWNER, &retry.token, "one").await,
+    QuoteProblem::DuplicateName,
+  );
+  assert!(matches!(
+    app.reopen_quote_form(OWNER, &retry.token)?.kind,
+    QuoteFormKind::Save
+  ));
+  assert_eq!(
+    app.submit_quote_form(OWNER, &retry.token, "Second").await?,
+    QuoteChange::Saved(QuoteName::from_str("Second")?)
   );
   Ok(())
 }
@@ -263,6 +315,88 @@ async fn mutations_validate_confirmation_and_the_saved_version() -> Result<()> {
       .move_quote_page(OWNER, &page.token, PageMove::Refresh)
       .await?
       .is_none()
+  );
+  Ok(())
+}
+
+/// Checks that rejected input keeps a form usable until a valid submission spends it.
+///
+/// # Errors
+/// Returns any fixture setup or unexpected operation error.
+///
+/// # Panics
+/// Panics if an observed outcome differs from the expected one.
+#[tokio::test]
+async fn rejected_input_keeps_the_form_usable_until_it_commits() -> Result<()> {
+  let dir = tempfile::tempdir()?;
+  let app = application(&dir)?;
+  save(&app, OWNER, "Taken", "first").await?;
+  let form = app
+    .quote_message_form(OWNER, "second", QuoteMessageAction::Save)
+    .await?;
+  denied(
+    app.submit_quote_form(OWNER, &form.token, " ").await,
+    QuoteProblem::Name,
+  );
+  denied(
+    app.submit_quote_form(OWNER, &form.token, "taken").await,
+    QuoteProblem::DuplicateName,
+  );
+  denied(
+    app.reopen_quote_form(OTHER, &form.token),
+    QuoteProblem::Owner,
+  );
+  let reopened = app.reopen_quote_form(OWNER, &form.token)?;
+  assert_eq!(reopened.token, form.token);
+  assert!(matches!(reopened.kind, QuoteFormKind::Save));
+  assert_eq!(
+    app.submit_quote_form(OWNER, &form.token, "Fresh").await?,
+    QuoteChange::Saved(QuoteName::from_str("Fresh")?)
+  );
+  denied(
+    app.submit_quote_form(OWNER, &form.token, "Other").await,
+    QuoteProblem::Stale,
+  );
+  denied(
+    app.reopen_quote_form(OWNER, &form.token),
+    QuoteProblem::Stale,
+  );
+
+  let delete = app
+    .quote_message_form(OWNER, "first", QuoteMessageAction::Delete)
+    .await?;
+  denied(
+    app.submit_quote_form(OWNER, &delete.token, "yes").await,
+    QuoteProblem::Confirmation,
+  );
+  assert!(matches!(
+    app.reopen_quote_form(OWNER, &delete.token)?.kind,
+    QuoteFormKind::Delete(name) if name.as_str() == "Taken"
+  ));
+  assert_eq!(
+    app
+      .submit_quote_form(OWNER, &delete.token, "Delete")
+      .await?,
+    QuoteChange::Deleted
+  );
+
+  // A failure that new input cannot fix spends the form.
+  let page = app
+    .open_quote_page(OWNER)
+    .await?
+    .context("missing quote page")?;
+  let stale = app.quote_page_form(OWNER, &page.token, QuotePageAction::Delete)?;
+  let rename = app.quote_page_form(OWNER, &page.token, QuotePageAction::Rename)?;
+  app
+    .submit_quote_form(OWNER, &rename.token, "Renamed")
+    .await?;
+  denied(
+    app.submit_quote_form(OWNER, &stale.token, "delete").await,
+    QuoteProblem::Stale,
+  );
+  denied(
+    app.reopen_quote_form(OWNER, &stale.token),
+    QuoteProblem::Stale,
   );
   Ok(())
 }

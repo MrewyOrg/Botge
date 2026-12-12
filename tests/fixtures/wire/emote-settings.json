@@ -1,0 +1,17 @@
+{
+  "sevenTvSet": "0123456789abcdef01234567",
+  "allowEveryone": false,
+  "allowedRoles": [
+    "323456789012345678"
+  ],
+  "roles": [
+    {
+      "id": "323456789012345678",
+      "name": "Emote Manager"
+    },
+    {
+      "id": "423456789012345678",
+      "name": "Moderator"
+    }
+  ]
+}
