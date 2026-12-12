@@ -95,9 +95,10 @@ the .NET SDK (`windows/global.json` — optional, for `Botge.Core` and `dotnet f
 uv sync --locked --group dev --group proofs
 ```
 
-Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
-`.venv/bin/botge-dev doctor` (`.venv\Scripts\botge-dev.exe doctor` on Windows) to check missing
-prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for those areas.
+Add `--extra quantum`, `--extra chemistry`, or `--extra analysis` for the Q#, RDKit, or
+path-integral sidecars. Run `.venv/bin/botge-dev doctor` (`.venv\Scripts\botge-dev.exe doctor` on
+Windows) to check missing prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for
+those areas.
 
 ## Check reference
 
@@ -125,6 +126,7 @@ prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for those are
 | Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces |
 | Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean 4, SymPy/Z3, cert, `.tex`       |
 | Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean 4, SymPy/Z3, 5,120 RDKit check  |
+| Proofs      | `.venv/bin/botge-dev proofs analysis`   | Lean 4, SymPy/Z3, mpmath, `.tex`     |
 | LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds   |
 | Rego        | `regal lint . --format github`          | Rego policy lint                     |
 

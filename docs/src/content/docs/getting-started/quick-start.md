@@ -61,7 +61,7 @@ docker compose -f compose.yaml -f compose.activity.yaml up -d
 ```
 
 Available overlays are `compose.activity.yaml`, `compose.quantum.yaml`, `compose.chemistry.yaml`,
-and `compose.build.yaml` (build images locally).
+`compose.analysis.yaml`, and `compose.build.yaml` (build images locally).
 
 ## 4. Verify health
 

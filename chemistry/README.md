@@ -13,6 +13,6 @@ uv sync --locked --extra chemistry
 
 ## Documentation
 
-- [Chemistry Emotes User Guide](https://mrewyorg.github.io/Botge/user-guide/quantum-and-chemistry/)
+- [Science Emotes User Guide](https://mrewyorg.github.io/Botge/user-guide/science-emotes/)
 - [Organic Chemistry Science & Proofs](https://mrewyorg.github.io/Botge/science/chemistry/)
 - [Formal Specification (LaTeX)](docs/botge-chemistry.tex)

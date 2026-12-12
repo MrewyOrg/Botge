@@ -15,6 +15,6 @@ uv sync --locked --extra analysis
 
 ## Documentation
 
-- [Quantum, Chemistry & Analysis Emotes User Guide](https://mrewyorg.github.io/Botge/user-guide/quantum-and-chemistry/)
+- [Science Emotes User Guide](https://mrewyorg.github.io/Botge/user-guide/science-emotes/)
 - [Analysis Science & Proofs](https://mrewyorg.github.io/Botge/science/analysis/)
 - [Formal Specification (LaTeX)](docs/botge-analysis.tex)

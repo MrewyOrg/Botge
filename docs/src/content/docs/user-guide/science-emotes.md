@@ -1,12 +1,12 @@
 ---
-title: Quantum & Chemistry Emotes
-description: Draw entangled emote pairs and react emotes with Botge's verified science sidecars.
+title: Science Emotes
+description: Sample quantum circuits, react organic emotes, and evaluate harmonic path integrals.
 sidebar:
   order: 7
 ---
 
-When the host enables the optional science sidecars, Botge registers three additional slash
-commands.
+When the host enables the optional science sidecars, Botge registers up to three additional slash
+commands independently based on which sidecars are configured.
 
 ## `/quantum-emote`
 

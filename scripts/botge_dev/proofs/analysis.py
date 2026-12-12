@@ -13,7 +13,7 @@ from botge_dev.core.process import require_tool
 from botge_dev.proofs import common
 from botge_dev.proofs.analysis_tex import verify_analysis_tex
 from botge_dev.proofs.common import (
-    QUANTUM_FORBIDDEN_LEAN,
+    STRICT_FORBIDDEN_LEAN,
     run_lean_suite,
     run_proof_cmd,
     run_selected_stages,
@@ -78,7 +78,7 @@ def check_lean(root: Path) -> None:
     errors = common.scan_lean(
         sources,
         root=root,
-        extra_patterns=QUANTUM_FORBIDDEN_LEAN,
+        extra_patterns=STRICT_FORBIDDEN_LEAN,
     )
     if errors:
         raise SystemExit('\n'.join(errors))

@@ -19,13 +19,15 @@ apps.
 | `/emote-stack`       | Server only  | Create, browse, and repost private saved 7TV stacks       |
 | `/quantum-emote`     | Everywhere\* | Draw an entangled base + overlay pair from the Q# sidecar |
 | `/react-emote`       | Everywhere\* | React two emotes under organic chemistry rules            |
+| `/path-emote`        | Everywhere\* | Sample a harmonic path integral between two emotes        |
 | `/quote`             | Everywhere   | Post one of your saved personal quotes                    |
 | `/quote-list`        | Everywhere   | Browse and delete your saved quotes privately             |
 | `Save Quote`         | Message menu | Save a message's text to your personal quote collection   |
 | `Delete Saved Quote` | Message menu | Delete a matching quote from your personal collection     |
 | `/clear-messages`    | Server admin | Delete earlier unpinned messages in the channel           |
 
-\*`/quantum-emote` and `/react-emote` are registered only when their sidecars are configured.
+\*`/quantum-emote`, `/react-emote`, and `/path-emote` are registered only when their respective
+sidecars are configured.
 
 ## Guides
 
@@ -34,5 +36,5 @@ apps.
 - [iOS & Mac App](/Botge/user-guide/ios-app/)
 - [Android App](/Botge/user-guide/android-app/)
 - [Windows App](/Botge/user-guide/windows-app/)
-- [Quantum & Chemistry Emotes](/Botge/user-guide/quantum-and-chemistry/)
+- [Science Emotes](/Botge/user-guide/science-emotes/)
 - [Quotes & Server Tools](/Botge/user-guide/quotes-and-tools/)
