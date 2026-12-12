@@ -20,6 +20,7 @@ fn embedded_templates_are_non_empty() {
   assert!(stack_template(Stack::Activity).contains("ACTIVITY_BIND_HOST"));
   assert!(stack_template(Stack::Quantum).contains("quantum:"));
   assert!(stack_template(Stack::Chemistry).contains("chemistry:"));
+  assert!(stack_template(Stack::Analysis).contains("analysis:"));
   assert!(NGINX_CONF.contains("server"));
   assert_ne!(ENV_EXAMPLE.len(), 0);
   assert_ne!(CONFIG_EXAMPLE.len(), 0);

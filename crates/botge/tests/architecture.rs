@@ -16,6 +16,7 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
     (
       "botge",
       &[
+        "botge-analysis",
         "botge-app",
         "botge-chemistry",
         "botge-commands",
@@ -28,6 +29,7 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
       ][..],
     ),
     ("botge-domain", &[][..]),
+    ("botge-analysis", &["botge-domain"][..]),
     ("botge-chemistry", &["botge-domain"][..]),
     ("botge-quantum", &["botge-domain"][..]),
     ("botge-storage", &["botge-domain"][..]),
@@ -39,6 +41,7 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
     (
       "botge-commands",
       &[
+        "botge-analysis",
         "botge-app",
         "botge-chemistry",
         "botge-domain",

@@ -51,6 +51,6 @@ sidecar is offline.
 
 ## Documentation
 
-- [Quantum and chemistry emotes](https://mrewyorg.github.io/Botge/user-guide/quantum-and-chemistry/)
+- [Science emotes user guide](https://mrewyorg.github.io/Botge/user-guide/science-emotes/)
 - [Quantum science and proofs](https://mrewyorg.github.io/Botge/science/quantum/)
 - [Source on GitHub](https://github.com/MrewyOrg/Botge/tree/main/quantum), MIT License

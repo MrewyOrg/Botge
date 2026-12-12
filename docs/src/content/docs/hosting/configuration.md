@@ -41,7 +41,7 @@ Use `ACTIVITY_BIND_HOST=0.0.0.0` inside Docker when using `compose.activity.yaml
 sign in through the same Discord application (`APP_ID`): `/app/v1` accepts only tokens Discord
 issued to that application with the `identify` scope.
 
-### Quantum & Chemistry sidecars
+### Science sidecars
 
 | Variable                 | Default                 | Description                            |
 | ------------------------ | ----------------------- | -------------------------------------- |
@@ -51,8 +51,11 @@ issued to that application with the `identify` scope.
 | `BOTGE_CHEMISTRY_URL`    | unset                   | URL (`compose.chemistry.yaml` sets it) |
 | `BOTGE_CHEMISTRY_IMAGE`  | `mrewy/botge-chemistry` | Pinned digest for chemistry sidecar    |
 | `BOTGE_CHEMISTRY_SECRET` | unset                   | Bearer secret; the sidecar needs it    |
+| `BOTGE_ANALYSIS_URL`     | unset                   | URL (`compose.analysis.yaml` sets it)  |
+| `BOTGE_ANALYSIS_IMAGE`   | `mrewy/botge-analysis`  | Pinned digest for analysis sidecar     |
+| `BOTGE_ANALYSIS_SECRET`  | unset                   | Bearer secret; the sidecar needs it    |
 
-The bot still starts when either sidecar is offline; only the corresponding slash command reports it
+The bot still starts when any sidecar is offline; only the corresponding slash command reports it
 unavailable. Each sidecar refuses to start without its secret. `botge-control stack enable` writes a
 random secret to the instance `.env` when it has none; on other hosts, set it before enabling the
 stack. Botge logs a warning at startup when a sidecar URL is set without its secret.
@@ -77,13 +80,14 @@ Review the [Terms of Service](/Botge/legal/terms/) before enabling provider feed
 
 ## Compose overlays
 
-| File                     | Purpose                                                 |
-| ------------------------ | ------------------------------------------------------- |
-| `compose.yaml`           | Core stack: `nginx` cache (`128m`) and `botge` (`512m`) |
-| `compose.build.yaml`     | Build images locally instead of pulling from registry   |
-| `compose.activity.yaml`  | Expose loopback Activity HTTP API on port `3080`        |
-| `compose.quantum.yaml`   | Add CPU-only Q# FastAPI sidecar (`quantum:3090`)        |
-| `compose.chemistry.yaml` | Add CPU-only RDKit FastAPI sidecar (`chemistry:3091`)   |
+| File                     | Purpose                                                      |
+| ------------------------ | ------------------------------------------------------------ |
+| `compose.yaml`           | Core stack: `nginx` cache (`128m`) and `botge` (`512m`)      |
+| `compose.build.yaml`     | Build images locally instead of pulling from registry        |
+| `compose.activity.yaml`  | Expose loopback Activity HTTP API on port `3080`             |
+| `compose.quantum.yaml`   | Add CPU-only Q# FastAPI sidecar (`quantum:3090`)             |
+| `compose.chemistry.yaml` | Add CPU-only RDKit FastAPI sidecar (`chemistry:3091`)        |
+| `compose.analysis.yaml`  | Add CPU-only path-integral FastAPI sidecar (`analysis:3092`) |
 
 ## Discord Developer Portal setup
 

@@ -12,6 +12,7 @@ from botge_dev.core.paths import repo_root
 TEX_FILES = (
     'quantum/docs/botge-quantum.tex',
     'chemistry/docs/botge-chemistry.tex',
+    'analysis/docs/botge-analysis.tex',
 )
 
 LOG_FINDING = re.compile(r'(warning|overfull|underfull|error|undefined|multiply)', re.IGNORECASE)

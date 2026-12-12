@@ -291,6 +291,7 @@ async fn engine_executes_prune_with_protected_history() -> Result<()> {
   runner.push_ok(""); // rmi unused-id
   runner.push_ok(""); // images quantum
   runner.push_ok(""); // images chemistry
+  runner.push_ok(""); // images analysis
   let prune = engine
     .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
     .await;
@@ -1020,6 +1021,7 @@ async fn engine_covers_prune_filtering_and_state_persist_err() -> Result<()> {
   runner.push_spawn_err("rmi spawn err");
   runner.push_ok(""); // images quantum
   runner.push_ok(""); // images chemistry
+  runner.push_ok(""); // images analysis
   assert_matches!(
     engine
       .execute(&Operation::Prune, PeerInfo::default(), &mut sink)

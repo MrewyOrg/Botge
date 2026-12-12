@@ -1,0 +1,44 @@
+# check=error=true
+
+FROM dhi.io/uv:0.13.12@sha256:b8aabb7e47fff089e3089e93af98397db6f159228ffeda7a6e2f6973619356ae AS uv-tool
+
+FROM dhi.io/python:3.15.2-debian13-dev@sha256:f1e7def2527bba3205749c11b13b401c5ec2e0bd3ef91f71be380c0e64a95ae0 AS builder
+USER 0:0
+WORKDIR /app
+COPY --from=uv-tool /usr/local/bin/uv /usr/local/bin/uv
+COPY .python-version pyproject.toml uv.lock ./
+RUN test "$(python3 --version)" = "Python $(cat .python-version)" \
+  && UV_PROJECT_ENVIRONMENT=/app/.venv UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy \
+    uv sync --locked --no-dev --no-install-project --no-python-downloads --extra analysis
+
+FROM dhi.io/python:3.15.2-debian13@sha256:e8b42dfa624fca10140536ae2244c711c772f8fd03ee2f860bfb482299a05f1d AS analysis
+WORKDIR /app
+LABEL org.opencontainers.image.authors="Mrewy" \
+  org.opencontainers.image.description="CPU-only harmonic path-integral analysis sidecar for Botge." \
+  org.opencontainers.image.documentation="https://github.com/MrewyOrg/Botge/tree/main/docs" \
+  org.opencontainers.image.licenses="MIT" \
+  org.opencontainers.image.source="https://github.com/MrewyOrg/Botge" \
+  org.opencontainers.image.title="Botge Analysis Sidecar" \
+  org.opencontainers.image.url="https://github.com/MrewyOrg/Botge" \
+  org.opencontainers.image.vendor="MrewyOrg"
+
+ENV PATH="/app/.venv/bin:${PATH}" \
+  PYTHONDONTWRITEBYTECODE=1 \
+  PYTHONUNBUFFERED=1 \
+  HOME=/tmp
+
+COPY --from=builder /app/.venv /app/.venv
+COPY LICENSE.txt /app/LICENSE.txt
+COPY analysis/depict.py /app/analysis/depict.py
+COPY analysis/measure.py /app/analysis/measure.py
+COPY analysis/operators.py /app/analysis/operators.py
+COPY analysis/path_integral.py /app/analysis/path_integral.py
+COPY analysis/server.py /app/analysis/server.py
+COPY sidecars/sidecar_auth.py /app/analysis/sidecar_auth.py
+
+USER 65532:65532
+EXPOSE 3092
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=3 \
+  CMD ["/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3092/healthz', timeout=2)"]
+CMD ["/app/.venv/bin/uvicorn", "server:app", "--app-dir", "/app/analysis", "--host", "0.0.0.0", "--port", "3092", "--workers", "1"]

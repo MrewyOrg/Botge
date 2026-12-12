@@ -38,6 +38,10 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
     DeployService::from(CliDeployService::Chemistry),
     DeployService::Chemistry
   );
+  assert_eq!(
+    DeployService::from(CliDeployService::Analysis),
+    DeployService::Analysis
+  );
   assert_eq!(LogService::from(CliLogService::Nginx), LogService::Nginx);
   assert_eq!(LogService::from(CliLogService::Botge), LogService::Botge);
   assert_eq!(
@@ -48,9 +52,14 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
     LogService::from(CliLogService::Chemistry),
     LogService::Chemistry
   );
+  assert_eq!(
+    LogService::from(CliLogService::Analysis),
+    LogService::Analysis
+  );
   assert_eq!(Stack::from(CliStack::Activity), Stack::Activity);
   assert_eq!(Stack::from(CliStack::Quantum), Stack::Quantum);
   assert_eq!(Stack::from(CliStack::Chemistry), Stack::Chemistry);
+  assert_eq!(Stack::from(CliStack::Analysis), Stack::Analysis);
 
   let deploy = Cli::try_parse_from([
     "botge-control",

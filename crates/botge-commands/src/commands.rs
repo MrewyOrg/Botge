@@ -1,5 +1,6 @@
 //! Slash, component, modal, and prefix dispatch for one process.
 
+mod analysis;
 mod autocomplete;
 mod chemistry;
 mod clear;
@@ -24,6 +25,7 @@ use serenity::{
 };
 use url::Url;
 
+use botge_analysis::AnalysisClient;
 use botge_app::Application;
 use botge_chemistry::ChemistryClient;
 use botge_quantum::QuantumClient;
@@ -50,6 +52,7 @@ pub struct Commands {
   cache: Option<Url>,
   quantum: Option<QuantumClient>,
   chemistry: Option<ChemistryClient>,
+  analysis: Option<AnalysisClient>,
 }
 
 use botge_app::Composition as Answer;
@@ -63,6 +66,7 @@ impl Commands {
       cache,
       quantum: None,
       chemistry: None,
+      analysis: None,
     }
   }
 
@@ -80,12 +84,20 @@ impl Commands {
     self
   }
 
+  /// Enables `/path-emote`, which samples harmonic worldlines through `client`'s sidecar.
+  #[must_use]
+  pub fn with_analysis(mut self, client: AnalysisClient) -> Self {
+    self.analysis = Some(client);
+    self
+  }
+
   /// Names of the commands this process registers and answers, in registration order.
   fn names(&self) -> impl Iterator<Item = &'static str> {
     NAMES
       .into_iter()
       .chain(self.quantum.as_ref().map(|_| quantum::NAME))
       .chain(self.chemistry.as_ref().map(|_| chemistry::NAME))
+      .chain(self.analysis.as_ref().map(|_| analysis::NAME))
   }
 
   /// Updates Botge's global commands, including `/quantum-emote` only when it is configured.
@@ -131,6 +143,11 @@ impl Commands {
       && command.data.name == chemistry::NAME
     {
       return self.respond_chemistry(http, &command, client).await;
+    }
+    if let Some(client) = &self.analysis
+      && command.data.name == analysis::NAME
+    {
+      return self.respond_analysis(http, &command, client).await;
     }
     let guild = command
       .guild_id

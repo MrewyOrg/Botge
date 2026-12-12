@@ -10,8 +10,20 @@ MINIMUM_PERCENT = 95
 CATEGORIES = ('branches', 'lines', 'functions', 'regions')
 
 
-def _check_file_entry(file_entry: object) -> list[str]:
-    """Check one Rust file's coverage summary."""
+def _matches_only(filename: str, only_files: tuple[str, ...]) -> bool:
+    """Return True when `filename` matches any requested relative suffix."""
+    norm = filename.replace('\\', '/').lstrip('./')
+    return any(
+        norm == target.replace('\\', '/').lstrip('./')
+        or norm.endswith(f'/{target.replace("\\", "/").lstrip("./")}')
+        for target in only_files
+    )
+
+
+def _check_file_entry(
+    file_entry: object, *, only_files: tuple[str, ...] = ()
+) -> tuple[bool, list[str]]:
+    """Check one Rust file's coverage summary, optionally filtered by `only_files`."""
     if not isinstance(file_entry, dict):
         msg = 'Rust coverage file entry must be a JSON object'
         raise TypeError(msg)
@@ -21,15 +33,18 @@ def _check_file_entry(file_entry: object) -> list[str]:
     if not isinstance(summary, dict):
         msg = f'Rust coverage summary missing for {filename}'
         raise TypeError(msg)
-    return llvm_cov_failures(
+    filename_str = str(filename)
+    if only_files and not _matches_only(filename_str, only_files):
+        return False, []
+    return True, llvm_cov_failures(
         cast('dict[str, object]', summary),
         minimum=MINIMUM_PERCENT,
-        label=str(filename),
+        label=filename_str,
         categories=CATEGORIES,
     )
 
 
-def _check_data_entry(entry: object) -> list[str]:
+def _check_data_entry(entry: object, *, only_files: tuple[str, ...] = ()) -> tuple[bool, list[str]]:
     """Validate one `data[]` entry in `cargo llvm-cov` JSON output."""
     if not isinstance(entry, dict):
         msg = 'Rust coverage data entry must be a JSON object'
@@ -51,18 +66,21 @@ def _check_data_entry(entry: object) -> list[str]:
     if not isinstance(files, list):
         msg = 'Rust coverage data entry is missing files'
         raise TypeError(msg)
+    matched = False
     failures: list[str] = []
     for file_entry in cast('list[object]', files):
-        failures.extend(_check_file_entry(file_entry))
-    return failures
+        hit, file_failures = _check_file_entry(file_entry, only_files=only_files)
+        matched = matched or hit
+        failures.extend(file_failures)
+    return matched, failures
 
 
-def check_rust_coverage(payload: object) -> list[str]:
+def check_rust_coverage(payload: object, *, only_files: tuple[str, ...] = ()) -> list[str]:
     """Validate `cargo llvm-cov report --json --summary-only` output.
 
     Raises:
         TypeError: If the JSON structure is malformed.
-        ValueError: If `data` is empty or branch coverage is missing.
+        ValueError: If `data` is empty, branch coverage is missing, or `only_files` matched none.
 
     """
     if not isinstance(payload, dict):
@@ -73,17 +91,23 @@ def check_rust_coverage(payload: object) -> list[str]:
         msg = 'Rust coverage report is missing data entries'
         raise ValueError(msg)
 
+    matched = False
     failures: list[str] = []
     for entry in cast('list[object]', data):
-        failures.extend(_check_data_entry(entry))
+        entry_matched, entry_failures = _check_data_entry(entry, only_files=only_files)
+        matched = matched or entry_matched
+        failures.extend(entry_failures)
+    if only_files and not matched:
+        msg = f'No Rust coverage entries matched: {", ".join(only_files)}'
+        raise ValueError(msg)
     return failures
 
 
-def verify_rust_coverage_json(raw_json: str) -> None:
+def verify_rust_coverage_json(raw_json: str, *, only_files: tuple[str, ...] = ()) -> None:
     """Parse `cargo llvm-cov report` JSON and exit non-zero if any file fails."""
     try:
         payload: object = json.loads(raw_json)
-        failures = check_rust_coverage(payload)
+        failures = check_rust_coverage(payload, only_files=only_files)
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
     if failures:

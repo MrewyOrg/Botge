@@ -2,6 +2,7 @@
 
 import os
 import tomllib
+from pathlib import Path
 from typing import Annotated
 
 import cyclopts
@@ -53,6 +54,19 @@ MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
         'atlas::tests::',
         'budget::tests::',
         'caption::tests::',
+        'catalog::tests::',
+        'planner::tests::',
+        'types::tests::',
+    ),
+    (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
+        'botge-analysis',
+        '--lib',
+        '--',
         'catalog::tests::',
         'planner::tests::',
         'types::tests::',
@@ -125,8 +139,41 @@ def dependencies_command() -> None:
     run((cargo, 'udeps', '--workspace', '--locked', '--all-targets'), cwd=root)
 
 
+MIN_CRATE_FILE_PARTS = 3
+
+
+def _packages_for_files(root: Path, files: tuple[str, ...]) -> tuple[str, ...]:
+    """Infer unique workspace crate names under `crates/<name>/` for `files`."""
+    resolved_root = root.resolve()
+    packages: list[str] = []
+    for raw in files:
+        candidate = Path(raw)
+        rel = (
+            candidate.resolve().relative_to(resolved_root) if candidate.is_absolute() else candidate
+        )
+        parts = rel.parts
+        if len(parts) < MIN_CRATE_FILE_PARTS or parts[0] != 'crates':
+            msg = f'Cannot infer crate under `crates/<name>/` for file: {raw}'
+            raise SystemExit(msg)
+        crate = parts[1]
+        if crate not in packages:
+            packages.append(crate)
+    return tuple(packages)
+
+
 def coverage_command(
     *extra_args: Annotated[str, cyclopts.Parameter(help='Extra arguments for cargo llvm-cov.')],
+    package: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(name=['-p', '--package'], help='Limit coverage to specific crate(s).'),
+    ] = (),
+    files: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(
+            name=['-f', '--file'],
+            help='Limit coverage gate to specific Rust source file(s) under crates/.',
+        ),
+    ] = (),
 ) -> None:
     """Run all Rust tests and enforce the 95% per-file coverage gate."""
     root = repo_root()
@@ -137,9 +184,17 @@ def coverage_command(
     env = dict(os.environ)
     if not env.get('CARGO_LLVM_COV_TARGET_DIR'):
         env['CARGO_LLVM_COV_TARGET_DIR'] = f'target/llvm-cov-branch/{toolchain}'
-    run(
-        (
-            cargo,
+
+    selected = (*package, *(pkg for pkg in _packages_for_files(root, files) if pkg not in package))
+    scope_args = (
+        tuple(arg for pkg in selected for arg in ('-p', pkg))
+        if selected
+        else ('--workspace', '--locked', *NIGHTLY_BENCH_FEATURES)
+    )
+    run_args = (
+        ('llvm-cov', *scope_args, '--locked', '--branch', '--show-missing-lines', *extra_args)
+        if selected
+        else (
             'llvm-cov',
             '--workspace',
             '--locked',
@@ -152,17 +207,19 @@ def coverage_command(
             '95',
             *NIGHTLY_BENCH_FEATURES,
             *extra_args,
-        ),
-        cwd=root,
-        env=env,
+        )
+    )
+    run((cargo, *run_args), cwd=root, env=env)
+    report_scope = (
+        tuple(arg for pkg in selected for arg in ('-p', pkg)) if selected else ('--workspace',)
     )
     report = run(
-        (cargo, 'llvm-cov', 'report', '--workspace', '--offline', '--json', '--summary-only'),
+        (cargo, 'llvm-cov', 'report', *report_scope, '--offline', '--json', '--summary-only'),
         cwd=root,
         env=env,
         capture_output=True,
     )
-    verify_rust_coverage_json(report.stdout)
+    verify_rust_coverage_json(report.stdout, only_files=files)
 
 
 def stable_command() -> None:

@@ -17,6 +17,7 @@ anyhow = '1'
 axum = '0.8'
 base64 = '0.23'
 botge-activity = { path = 'crates/botge-activity', version = '7.4.0' }
+botge-analysis = { path = 'crates/botge-analysis', version = '7.4.0' }
 botge-app = { path = 'crates/botge-app', version = '7.4.0' }
 botge-chemistry = { path = 'crates/botge-chemistry', version = '7.4.0' }
 botge-commands = { path = 'crates/botge-commands', version = '7.4.0' }

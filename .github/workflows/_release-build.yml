@@ -15,6 +15,9 @@ on:
       build-chemistry:
         type: boolean
         default: false
+      build-analysis:
+        type: boolean
+        default: false
       build-control:
         type: boolean
         default: false
@@ -29,6 +32,8 @@ on:
         value: ${{ jobs.publish.outputs.quantum-digest }}
       chemistry-digest:
         value: ${{ jobs.publish.outputs.chemistry-digest }}
+      analysis-digest:
+        value: ${{ jobs.publish.outputs.analysis-digest }}
       activity-amd64:
         value: ${{ jobs.build.outputs.activity-amd64 }}
       activity-archive-sha256:
@@ -54,7 +59,9 @@ defaults:
 jobs:
   build:
     name: Build and qualify ${{ matrix.name }}
-    if: inputs.build-bot || inputs.build-activity || inputs.build-quantum || inputs.build-chemistry
+    if:
+      inputs.build-bot || inputs.build-activity || inputs.build-quantum || inputs.build-chemistry ||
+      inputs.build-analysis
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     permissions:
@@ -73,6 +80,8 @@ jobs:
       quantum-arm64: ${{ steps.store.outputs.quantum-arm64 }}
       chemistry-amd64: ${{ steps.store.outputs.chemistry-amd64 }}
       chemistry-arm64: ${{ steps.store.outputs.chemistry-arm64 }}
+      analysis-amd64: ${{ steps.store.outputs.analysis-amd64 }}
+      analysis-arm64: ${{ steps.store.outputs.analysis-arm64 }}
       activity-amd64: ${{ steps.activity-handoff.outputs.digest }}
       activity-archive-sha256: ${{ steps.activity-handoff.outputs.archive-sha256 }}
       activity-artifact-id: ${{ steps.activity-artifact.outputs.artifact-id }}
@@ -248,6 +257,50 @@ jobs:
           assert png.startswith(b"\x89PNG\r\n\x1a\n")
           '
 
+      - name: Smoke-test the Analysis sidecar
+        if: startsWith(matrix.id, 'analysis-')
+        run: |
+          container=$(docker run -d --pull=never --network=none --memory=256m --read-only \
+            --env BOTGE_ANALYSIS_SECRET=release-smoke \
+            --tmpfs /tmp:size=32m,mode=1777,noexec,nosuid "$SMOKE_IMAGE")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker exec "$container" /app/.venv/bin/python -c '
+          import base64, json, time, urllib.request
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:3092/healthz", timeout=2) as r:
+                      assert json.load(r) == {"status": "ok", "backend": "numpy-cpu"}
+                      break
+              except Exception:
+                  time.sleep(0.5)
+          else:
+              raise SystemExit("analysis /healthz did not become ready")
+          req = urllib.request.Request(
+              "http://127.0.0.1:3092/v1/path-integral",
+              data=json.dumps({
+                  "pool_size": 8,
+                  "start_index": 0,
+                  "end_index": 7,
+                  "slices": 4,
+                  "horizon": 2,
+                  "omega": 1.0,
+                  "seed": 42,
+                  "include_diagram": True,
+              }).encode(),
+              headers={
+                  "Authorization": "Bearer release-smoke",
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=10) as r:
+              body = json.load(r)
+          assert len(body["trajectory"]) == 6
+          assert body["trajectory"][0] == 0 and body["trajectory"][-1] == 7
+          png = base64.b64decode(body["diagram_png_b64"])
+          assert png.startswith(b"\x89PNG\r\n\x1a\n")
+          '
+
       - name: Install the pinned Go toolchain
         if: matrix.id == 'activity-amd64'
         uses: actions/setup-go@v7.1.0
@@ -319,7 +372,7 @@ jobs:
   publish:
     name: Publish qualified Docker Hub candidates
     needs: build
-    if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry
+    if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry || inputs.build-analysis
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -330,6 +383,7 @@ jobs:
       bot-digest: ${{ steps.candidates.outputs.bot-digest }}
       quantum-digest: ${{ steps.quantum-candidates.outputs.quantum-digest }}
       chemistry-digest: ${{ steps.chemistry-candidates.outputs.chemistry-digest }}
+      analysis-digest: ${{ steps.analysis-candidates.outputs.analysis-digest }}
     steps:
       - name: Log in to Docker Hub to publish candidate tags
         uses: docker/login-action@v4.8.0
@@ -448,6 +502,44 @@ jobs:
         with:
           subject-name: docker.io/mrewy/botge-chemistry
           subject-digest: ${{ steps.chemistry-candidates.outputs.chemistry-digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Assemble the Analysis candidate index and verify its published SBOMs
+        if: inputs.build-analysis
+        id: analysis-candidates
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          ANALYSIS_AMD64: ${{ needs.build.outputs.analysis-amd64 }}
+          ANALYSIS_ARM64: ${{ needs.build.outputs.analysis-arm64 }}
+        run: |
+          require_digest() {
+            [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo 'A qualified build did not return a valid digest.' >&2
+              return 1
+            }
+          }
+          require_digest "$ANALYSIS_AMD64"
+          require_digest "$ANALYSIS_ARM64"
+          docker buildx imagetools create --tag "mrewy/botge-analysis:pr-$PR_NUMBER-$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/analysis-index.json" \
+            "mrewy/botge-analysis@$ANALYSIS_AMD64" "mrewy/botge-analysis@$ANALYSIS_ARM64"
+          analysis_digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/analysis-index.json")
+          require_digest "$analysis_digest"
+          for arch in amd64 arm64; do
+            docker buildx imagetools inspect "mrewy/botge-analysis@$analysis_digest" \
+              --format "{{json (index .SBOM \"linux/$arch\").SPDX}}" |
+              jq -e '.SPDXID == "SPDXRef-DOCUMENT"' > /dev/null
+          done
+          printf 'analysis-digest=%s\n' "$analysis_digest" >> "$GITHUB_OUTPUT"
+          printf 'Qualified Analysis sidecar mrewy/botge-analysis@%s\n\n' "$analysis_digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign the qualified Analysis candidate provenance
+        if: inputs.build-analysis
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: docker.io/mrewy/botge-analysis
+          subject-digest: ${{ steps.analysis-candidates.outputs.analysis-digest }}
           push-to-registry: true
           create-storage-record: false
 

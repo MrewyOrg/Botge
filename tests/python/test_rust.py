@@ -34,6 +34,9 @@ def test_rust_coverage_gate() -> None:
         ]
     }
     assert coverage.check_rust_coverage(passing) == []
+    assert coverage.check_rust_coverage(passing, only_files=('crates/botge/src/lib.rs',)) == []
+    with pytest.raises(ValueError, match='No Rust coverage entries matched'):
+        coverage.check_rust_coverage(passing, only_files=('crates/botge/src/missing.rs',))
     coverage.verify_rust_coverage_json(json.dumps(passing))
 
     failing = {
@@ -145,7 +148,7 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
                     'totals': {'branches': {'count': 4}},
                     'files': [
                         {
-                            'filename': 'a.rs',
+                            'filename': 'crates/botge-analysis/src/client.rs',
                             'summary': {'lines': {'count': 4, 'percent': 100.0}},
                         }
                     ],
@@ -175,6 +178,16 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         checks.coverage_command('--lib')
         monkeypatch.setenv('CARGO_LLVM_COV_TARGET_DIR', 'target/custom-cov')
         checks.coverage_command('--lib')
+        checks.coverage_command(
+            package=('botge-analysis',),
+            files=(
+                'crates/botge-analysis/src/client.rs',
+                str(tmp_path / 'crates/botge-analysis/src/types.rs'),
+            ),
+        )
+        checks.coverage_command(files=('crates/botge-analysis/src/client.rs',))
+        with pytest.raises(SystemExit, match='Cannot infer crate'):
+            checks.coverage_command(files=('src/other.rs',))
         (tmp_path / 'Cargo.toml').write_text("[workspace.package]\nrust-version = '1.100.0'\n")
         checks.stable_command()
         checks.miri_command()

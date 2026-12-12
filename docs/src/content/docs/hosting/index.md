@@ -11,8 +11,8 @@ rootless Docker VM deployment.
 ## Deployment options
 
 - **Local Docker Compose**: Run `compose.yaml` with optional overlays (`compose.activity.yaml`,
-  `compose.quantum.yaml`, `compose.chemistry.yaml`, `compose.build.yaml`). See
-  [Configuration](/Botge/hosting/configuration/).
+  `compose.quantum.yaml`, `compose.chemistry.yaml`, `compose.analysis.yaml`, `compose.build.yaml`).
+  See [Configuration](/Botge/hosting/configuration/).
 - **Production VM (`botge-control`)**: Provision a Debian 12/13 or Ubuntu 24.04 LTS host with
   rootless Docker, systemd socket activation, digest-pinned deploys, and automatic rollbacks. See
   [botge-control Setup](/Botge/hosting/botge-control/).

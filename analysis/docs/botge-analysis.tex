@@ -1,0 +1,328 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+\definecolor{BotgeBg}{HTML}{0e1117}
+\definecolor{BotgeFg}{HTML}{e9edf4}
+\definecolor{BotgeAccent}{HTML}{58a6ff}
+\definecolor{BotgeLightAccent}{HTML}{0969da}
+
+\usepackage{darkmode}
+\ifnum\BotgeDarkMode=1\relax
+  \enabledarkmode
+  \pagecolor{BotgeBg}
+  \color{BotgeFg}
+  \colorlet{fgcolor}{BotgeFg}
+\else
+  \disabledarkmode
+\fi
+
+\usepackage{hyperref}
+\hypersetup{%
+  colorlinks=true,%
+  bookmarksnumbered=true,%
+  bookmarksopen=true,%
+  pdfdisplaydoctitle=true,%
+  pdfstartview=FitH,%
+  pdftitle={Discrete-Time Harmonic Euclidean Path Integrals and Bounded Emote Projection},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Spectral Mehler Kernel, Continuum Convergence, Reflection Positivity, and Formal Verification},%
+  pdfkeywords={Euclidean path integral, harmonic oscillator, Mehler kernel, reflection positivity, formal verification}%
+}
+\IfDarkModeTF{%
+  \hypersetup{linkcolor=BotgeAccent, citecolor=BotgeAccent, urlcolor=BotgeAccent}%
+}{%
+  \hypersetup{linkcolor=BotgeLightAccent, citecolor=BotgeLightAccent, urlcolor=BotgeLightAccent}%
+}
+\usepackage{aliascnt}
+\usepackage[capitalise,noabbrev,nameinlink]{cleveref}
+
+\newcommand{\SharedTheorem}[3]{%
+  \newaliascnt{#1}{theorem}%
+  \newtheorem{#1}[#1]{#2}%
+  \aliascntresetthe{#1}%
+  \crefname{#1}{#2}{#3}%
+}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\crefname{theorem}{Theorem}{Theorems}
+\SharedTheorem{proposition}{Proposition}{Propositions}
+\theoremstyle{definition}
+\SharedTheorem{definition}{Definition}{Definitions}
+\theoremstyle{remark}
+\newtheorem*{remark*}{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\E}{\mathcal{E}}
+\newcommand{\cO}{\mathcal{O}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\ip}[2]{\langle{#1},{#2}\rangle}
+
+\title{Discrete-Time Harmonic Euclidean Path Integrals\\and Bounded Emote Worldline Projection}
+\author{The Botge Project}
+\date{Version 1.0}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We specify and formally verify the mathematical foundation for Botge's discrete Euclidean
+harmonic path-integral sampler. Given two boundary points \( x_a, x_b \in [-2, 2] \) on a
+bounded finite catalog grid, Euclidean time horizon \( T \in \{1, 2, 3, 4\} \), harmonic frequency
+\( \omega \in \{0.5, 1, 2\} \), and interior time-slice count \( N \in \{2,\dots,14\} \) with lattice
+spacing \( a = T/(N + 1) \), the finite-dimensional lattice path integral over \( \R^N \) with
+symmetric transfer action is an exact strictly log-concave Gaussian bridge. We prove in
+Lean~4 and Mathlib (with zero unverified axioms or backdoors) the discrete Dirichlet
+Laplacian eigensystem, exact saddle-point factorization, closed-form Mehler determinant and
+Green's inverse, Gibbs measure normalization, uniform \( \cO(a^2) \) continuum convergence of the
+canonical observable \( F[\phi] = {\phi(T/2)}^2 \), reflection positivity of the transfer kernel,
+and pure kernel-reduced \( 2^{-80} \) interval enclosures matching \texttt{spec.json}.
+\end{abstract}
+
+\section{Introduction and Functional Integral Formulation}\label{sec:intro}
+
+In Euclidean quantum mechanics, the expectation value of a functional observable \( F[\phi] \) over
+paths \( \phi : [0, T] \to \R \) pinned at endpoints \( \phi(0) = x_a \) and \( \phi(T) = x_b \) is defined
+through its finite-lattice regularization on \( N \) interior time slices with step \( a = T / (N + 1) \):
+\begin{equation}\label{eq:path-integral}
+  \int_{E} F[\phi]\,\D\phi
+  \sim \lim_{N \to \infty} \frac{1}{Z_N} \int_{\R^N}
+  F(\phi_1, \dots, \phi_N)\,e^{-S_N(\phi_1, \dots, \phi_N; x_a, x_b)}
+  \prod_{k=1}^{N} d\phi_k,
+\end{equation}
+where we fix the Euclidean harmonic potential \( V(\phi) = \frac{1}{2}\omega^2 \phi^2 \) with
+trapezoidal transfer-kernel discretization:
+\begin{equation}\label{eq:action}
+  S_N(\phi_1, \dots, \phi_N; x_a, x_b)
+  = \sum_{k=0}^{N} \left[
+    \frac{{(\phi_{k+1} - \phi_k)}^2}{2a}
+    + \frac{a\omega^2}{4}\bigl(\phi_k^2 + \phi_{k+1}^2\bigr)
+  \right],
+  \qquad \phi_0 \coloneqq x_a,\quad \phi_{N+1} \coloneqq x_b.
+\end{equation}
+Because adjacent terms contribute symmetrically at each slice, \( S_N \) possesses exact
+reflection symmetry, strictly positive-definite quadratic Hessian \( A_N \), and \( \cO(a^2) \)
+continuum discretization error even at small interior slice counts (\( N \in [2, 14] \),
+default \( N = 7 \)).
+
+\section{Deterministic Catalog Embedding and Admissible Domain}\label{sec:embedding}
+
+Each deduplicated catalog item maps deterministically into \( [-2, 2] \) purely from its
+canonical UTF-8 identifier string using the fixed 64-bit FNV-1a offset basis
+\texttt{0xcbf29ce484222325} and prime \verb|0x0100000001b3|.
+
+\begin{definition}[Admissible domain, order invariance, and grid projection]\label{def:embedding}
+Let \( M \in \N \) satisfy \( 2 \le M \le 1024 \), and let interior slice count \( N \in \N \) satisfy
+\( 2 \le N \le 14 \), horizon \( T \in \{1, 2, 3, 4\} \), and frequency \( \omega \in \{0.5, 1, 2\} \).
+\begin{enumerate}
+  \item \emph{Total layer budget:} total trajectory length satisfies \( N + 2 \le 16 \le 32 \).
+  \item \emph{Label-independent total order:} ordering catalog identifiers by
+  \( \mathrm{key}(\mathrm{id}) = (\mathrm{fnv1a64}(\mathrm{id}), \mathrm{id}) \) under
+  lexicographic order is injective and independent of human display names.
+  \item \emph{Symmetric grid and projection:} the embedding assigns index \( i \in \{0,\dots,M-1\} \)
+  to
+  \[
+    x_i = -2 + \frac{4i}{M - 1} \in [-2, 2],
+  \]
+  which is strictly increasing in \( i \). The projection map
+  \( \pi_M(\phi) = \mathrm{clamp}\bigl(\lfloor (\mathrm{clamp}(\phi, -2, 2) + 2)(M - 1)/4 +
+  \tfrac{1}{2} \rfloor, 0, M - 1\bigr) \) satisfies \( \pi_M(x_i) = i \), \( \pi_M(\phi) = 0 \) for
+  \( \phi \le -2 \), and \( \pi_M(\phi) = M - 1 \) for \( \phi \ge 2 \).
+\end{enumerate}
+\end{definition}
+
+\section{Discrete Laplacian, Saddle-Point Split, and Mehler Kernel}\label{sec:mehler}
+
+Expanding~\eqref{eq:action} collects interior quadratic terms into the \( N \times N \) real
+symmetric tridiagonal precision matrix \( A_N = -\Delta_N + \omega^2 I_N \) and linear boundary
+coupling \( b_N = {(x_a/a, 0, \dots, 0, x_b/a)}^\top \):
+\[
+  {(A_N)}_{jk} =
+  \begin{cases}
+    \dfrac{2}{a} + a\omega^2, & j = k,\\[6pt]
+    -\dfrac{1}{a}, & |j - k| = 1,\\[6pt]
+    0, & \text{otherwise.}
+  \end{cases}
+\]
+
+\begin{theorem}[Discrete Dirichlet spectrum and positive definiteness]\label{thm:laplacian-spectrum}
+For every \( N \in \N \), \( a > 0 \), and \( \omega \in \R \), the discrete Dirichlet Laplacian \( -\Delta_N \)
+is symmetric and diagonalized by the orthonormal sine modes
+\[
+  v^{(r)}_j = \sqrt{\frac{2}{N + 1}} \sin\left(\frac{\pi (r + 1)(j + 1)}{N + 1}\right),
+  \qquad j, r \in \{0, \dots, N - 1\},
+\]
+with eigenvalues
+\[
+  \lambda_r(-\Delta_N) = \frac{4}{a^2}\sin^2\left(\frac{\pi (r + 1)}{2(N + 1)}\right) > 0,
+  \qquad
+  \lambda_r(A_N) = a\bigl(\lambda_r(-\Delta_N) + \omega^2\bigr) > 0.
+\]
+Consequently \( v^\top A_N v > 0 \) for every nonzero \( v \in \R^N \), so \( A_N \) is symmetric
+positive definite.
+\end{theorem}
+
+\begin{theorem}[Saddle-point decomposition]\label{thm:saddle-split}
+Let \( \phi_{\mathrm{cl}} \in \R^N \) satisfy the discrete stationarity condition
+\( A_N \phi_{\mathrm{cl}} = b_N \). Then for every fluctuation \( \eta \in \R^N \),
+\[
+  S_N(\phi_{\mathrm{cl}} + \eta; x_a, x_b)
+  = S_N(\phi_{\mathrm{cl}}; x_a, x_b) + \frac{1}{2}\,\ip{\eta}{A_N \eta}.
+\]
+\end{theorem}
+
+\begin{theorem}[Discrete dispersion, Mehler determinant, and Green's inverse]\label{thm:discrete-mehler}
+For \( a > 0 \) and \( \omega > 0 \), define the lattice dispersion
+\[
+  \kappa(a, \omega) \coloneqq \frac{2}{a}\,\operatorname{arsinh}\left(\frac{a\omega}{2}\right) > 0.
+\]
+Then \( \sinh(\kappa a / 2) = a\omega / 2 \) and \( \cosh(\kappa a) = 1 + {(a\omega)}^2 / 2 \), the
+tridiagonal Chebyshev recurrence evaluates the determinant as
+\[
+  \det A_N = a^{-N}\frac{\sinh\bigl(\kappa(N + 1)a\bigr)}{\sinh(\kappa a)},
+\]
+and the matrix \( G_N \in \R^{N \times N} \) with entries
+\[
+  {(G_N)}_{jk} = \frac{a\,\sinh\bigl(\kappa(\min(j, k) + 1)a\bigr)
+    \sinh\bigl(\kappa(N - \max(j, k))a\bigr)}{\sinh(\kappa a)\,\sinh\bigl(\kappa(N + 1)a\bigr)}
+\]
+satisfies \( A_N G_N = I_N \).
+\end{theorem}
+
+\section{Gibbs Path Measure, Continuum Limit, and Reflection Positivity}\label{sec:continuum}
+
+\begin{definition}[Gibbs measure normalization and Gaussian bridge]\label{def:gibbs-measure}
+For \( a > 0 \), \( \omega > 0 \), and \( x_a, x_b \in \R \), the Boltzmann weight
+\( \phi \mapsto e^{-S_N(\phi; x_a, x_b)} \) is Lebesgue integrable on \( \R^N \), and the finite-lattice
+partition function
+\[
+  Z_N(x_a, x_b)
+  \coloneqq {(2\pi a)}^{-(N+1)/2} \int_{\R^N} e^{-S_N(\phi; x_a, x_b)}\prod_{k=1}^{N} d\phi_k
+\]
+equals
+\[
+  Z_N(x_a, x_b)
+  = \sqrt{\frac{\sinh(\kappa a)}{2\pi a\,\sinh(\kappa(N + 1)a)}}\,
+  e^{-S_N(\phi_{\mathrm{cl}}; x_a, x_b)} > 0.
+\]
+The induced Gibbs density \( \rho_N(\phi) \coloneqq Z_N^{-1}{(2\pi a)}^{-(N+1)/2}
+e^{-S_N(\phi; x_a, x_b)} \) is strictly positive and integrates to \( 1 \) on \( \R^N \).
+\end{definition}
+
+\begin{theorem}[Global dispersion bound and continuum convergence]\label{thm:continuum-limit}
+Let \( T > 0 \) and \( \omega > 0 \), and set \( a_N \coloneqq T/(N + 1) \).
+\begin{enumerate}
+  \item For all \( a > 0 \) and \( \omega > 0 \), the lattice dispersion satisfies the global bound
+  \[
+    0 < \omega - \kappa(a, \omega) \le \frac{\omega^3 a^2}{24}.
+  \]
+  \item As \( N \to \infty \), \( \kappa(a_N, \omega) \to \omega \), and the prefactor converges:
+  \[
+    D_N \coloneqq \sqrt{\frac{\sinh(\kappa a_N)}{2\pi a_N\,\sinh(\kappa T)}}
+    \xrightarrow[N \to \infty]{}
+    D_\infty \coloneqq \sqrt{\frac{\omega}{2\pi \sinh(\omega T)}}.
+  \]
+  \item Along odd slice counts \( N = 2m + 1 \) with midpoint slice \( m \), both the Green variance and
+  canonical observable expectation \( \langle {\phi(T/2)}^2 \rangle_{2m+1} \coloneqq
+  \int_{\R^N} \phi_m^2\,\rho_N(\phi)\,d\phi \) converge to their continuum Mehler limits:
+  \begin{gather*}
+    {(G_{2m+1})}_{mm} \xrightarrow[m \to \infty]{}
+    \frac{\sinh^2(\omega T/2)}{\omega\sinh(\omega T)},\\
+    \langle {\phi(T/2)}^2 \rangle_{2m+1} \xrightarrow[m \to \infty]{}
+    {\left(\frac{(x_a + x_b)\sinh(\omega T/2)}{\sinh(\omega T)}\right)}^2
+    + \frac{\sinh^2(\omega T/2)}{\omega\sinh(\omega T)}.
+  \end{gather*}
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Transfer-kernel reflection positivity]\label{thm:reflection-positivity}
+The symmetric one-step harmonic transfer kernel
+\[
+  K_{a,\omega}(x, y)
+  \coloneqq {(2\pi a)}^{-1/2}
+  \exp\left(-\frac{{(x - y)}^2}{2a} - \frac{a\omega^2}{4}(x^2 + y^2)\right),
+  \qquad a > 0,
+\]
+is positive, symmetric (\( K_{a,\omega}(x, y) = K_{a,\omega}(y, x) \)), and positive semidefinite
+for every finite collection of test points \( \{x_i\} \) and coefficients \( \{c_i\} \subset \R \):
+\[
+  \sum_{i, j} c_i c_j\,K_{a,\omega}(x_i, x_j) \ge 0.
+\]
+\end{theorem}
+
+\section{Kernel-Checked Numerical Certificates}\label{sec:certificates}
+
+Using \( 2^{-80} \) fixed-point interval arithmetic verified solely by Lean's kernel reducer
+(\texttt{decide +kernel}), we enclose discrete dispersion, prefactor convergence ratio
+\( D_N / D_\infty \), and midpoint variance across representative admissible parameters.
+
+\begin{proposition}[Certified admissible grid enclosures]\label{prop:certificate}
+Every row in~\cref{tab:evaluated} satisfies \( 2 \le N \), \( 0 < T \), \( \omega T \le 8 \), and its
+stated strict \( {10}^{-6} \) rational bounds, while at canonical defaults \( (N, T, \omega) = (7, 2, 1) \)
+we additionally certify
+\[
+  G_\infty(T/2, T/2) \in (0.380796, 0.380798),
+  \qquad
+  D_7 \in (0.210858, 0.210861).
+\]
+\end{proposition}
+
+\begin{table}[ht]
+  \centering
+  \caption{Lean kernel-certified \( {10}^{-6} \) intervals matched to \texttt{spec.json}.}\label{tab:evaluated}
+  \begin{tabular}{@{}rrrrrr@{}}
+    \toprule
+    \( N \) & \( T \) & \( \omega \) & \( \kappa \) interval & \( D_N / D_\infty \) interval & \( G_N(m, m) \) interval\\
+    \midrule
+    \( 2 \)  & \( 1 \) & \( 0.5 \) & \( (0.499422, 0.499424) \) & \( (1.002356, 1.002358) \) & \( (0.217207, 0.217209) \) \\
+    \( 4 \)  & \( 2 \) & \( 1.0 \) & \( (0.993450, 0.993452) \) & \( (1.016740, 1.016742) \) & \( (0.361083, 0.361085) \) \\
+    \( 7 \)  & \( 2 \) & \( 1.0 \) & \( (0.997413, 0.997415) \) & \( (1.006580, 1.006582) \) & \( (0.377316, 0.377318) \) \\
+    \( 11 \) & \( 2 \) & \( 1.0 \) & \( (0.998845, 0.998847) \) & \( (1.002930, 1.002932) \) & \( (0.379239, 0.379241) \) \\
+    \( 14 \) & \( 2 \) & \( 1.0 \) & \( (0.999260, 0.999262) \) & \( (1.001876, 1.001878) \) & \( (0.378573, 0.378575) \) \\
+    \( 7 \)  & \( 4 \) & \( 2.0 \) & \( (1.924846, 1.924848) \) & \( (1.228864, 1.228866) \) & \( (0.223403, 0.223405) \) \\
+    \( 14 \) & \( 4 \) & \( 2.0 \) & \( (1.977023, 1.977025) \) & \( (1.065160, 1.065162) \) & \( (0.241355, 0.241357) \) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\appendix
+\section{Formal Proof Inventory and Verification Trust Boundary}\label{app:inventory}
+
+All theorems are audited at \texttt{trustLevel = 0} by \texttt{BotgeAnalysisLean.AuditAxioms}
+to depend exclusively on the three standard axioms \texttt{propext}, \texttt{Classical.choice},
+and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}.
+
+\begin{table}[ht]
+  \centering
+  \footnotesize
+  \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Paper label & Lean~4 module & Formal theorem\\
+    \midrule
+    Definition~\ref{def:embedding}               & \texttt{Embedding.lean}            & \texttt{BotgeAnalysisLean.Paper.def\_embedding}\\
+    Theorem~\ref{thm:laplacian-spectrum}      & \texttt{DiscreteLaplacian.lean}    & \texttt{BotgeAnalysisLean.Paper.thm\_laplacian\_spectrum}\\
+    Theorem~\ref{thm:saddle-split}            & \texttt{Gaussian.lean}             & \texttt{BotgeAnalysisLean.Paper.thm\_saddle\_split}\\
+    Theorem~\ref{thm:discrete-mehler}         & \texttt{Gaussian.lean}             & \texttt{BotgeAnalysisLean.Paper.thm\_discrete\_mehler}\\
+    Definition~\ref{def:gibbs-measure}           & \texttt{Gibbs.lean}                & \texttt{BotgeAnalysisLean.Paper.def\_gibbs\_measure}\\
+    Theorem~\ref{thm:continuum-limit}         & \texttt{ContinuumLimit.lean}       & \texttt{BotgeAnalysisLean.Paper.thm\_continuum\_limit}\\
+    Theorem~\ref{thm:reflection-positivity}   & \texttt{ReflectionPositivity.lean} & \texttt{BotgeAnalysisLean.Paper.thm\_reflection\_positivity}\\
+    Proposition~\ref{prop:certificate}            & \texttt{CertBounds.lean}           & \texttt{BotgeAnalysisLean.Paper.prop\_certificate}\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\end{document}

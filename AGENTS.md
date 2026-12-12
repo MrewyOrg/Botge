@@ -14,7 +14,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
-[activity/server/AGENTS.md](activity/server/AGENTS.md), and [quantum/AGENTS.md](quantum/AGENTS.md).
+[activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md), and
+[analysis/AGENTS.md](analysis/AGENTS.md).
 
 ## Boundaries
 
@@ -51,13 +52,18 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - Local CodeQL runs fall back to VS Code's extension CLI (`~/Library/Application`
   `Support/Code/User/globalStorage/github.vscode-codeql/distribution*/codeql/codeql` on macOS) when
   `codeql` is not on `PATH`; see
-  [local workflow checks](.github/workflows/README.md#quick-commands).
+  [local workflow checks](.github/workflows/README.md#quick-commands); remove contents inside
+  `.github/codeql/{database,output}` without deleting tracked `.gitkeep` files.
 
 ## Pull requests and issues
 
 - Branch flow: work on `<type>/<topic>` (agents: `claude/<topic>`) from `dev`, open a PR into `dev`,
   merge after the required `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot
   targets `dev`. Nobody pushes to `dev` or `main` directly; rulesets have no bypass actors.
+- Pre-PR readiness: before opening a PR (or answering whether a branch is ready to open a PR), run
+  `.venv/bin/botge-dev rust coverage`, `.venv/bin/botge-dev quality python`, affected sidecar
+  lint/Pyright/coverage checks, `.venv/bin/botge-dev docs check`, and `commitlint` against the
+  current target-branch SHA.
 - Commitlint: before opening/updating a PR, validate title
   (`printf '%s\n' "$PR_TITLE" | npx --no-install commitlint`) and commits
   (`npx --no-install commitlint --from="$BASE_SHA" --to=HEAD --verbose`) against the current
@@ -83,6 +89,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `crates/botge-quantum`: quantum emote register budget, pool planner, and Q# sidecar client.
 - `crates/botge-chemistry`: 32-substrate organic atlas, compatibility bitmasks, pool planner, and
   RDKit sidecar client.
+- `crates/botge-analysis`: `(fnv1a64(id), id)` base pool planner, discrete worldline verifier, and
+  harmonic path-integral sidecar client.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
@@ -103,10 +111,14 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `chemistry/` & `chemistry/proofs/`: CPU-only RDKit organic chemistry sidecar, Lean
   4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` verifiers ([guide](chemistry/README.md),
   [spec](chemistry/docs/botge-chemistry.tex)).
+- `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral sidecar,
+  zero-backdoor Lean 4/SymPy+Z3/mpmath proofs, and `botge-dev proofs analysis` verifiers
+  ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
+  [spec](analysis/docs/botge-analysis.tex)).
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) for CI, quality, proofs, Rust, iOS,
   Activity, ops, and agent helpers ([guide](scripts/README.md)).
 - `docker/hub/`: Docker Hub short descriptions and overviews, synced by `dockerhub-description.yml`
   ([guide](docker/hub/README.md)).
-- `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`): see
-  [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing deployment
-  tooling.
+- `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`,
+  `analysis`): see [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing
+  deployment tooling.

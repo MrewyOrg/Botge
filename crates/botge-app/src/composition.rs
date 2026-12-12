@@ -190,6 +190,22 @@ impl Application {
       .await
   }
 
+  /// Renders already chosen worldline emotes as an animated sequence with progress bar.
+  ///
+  /// # Errors
+  ///
+  /// Returns preference, provider lookup, download, or rendering failures. Invalid frame counts
+  /// or unavailable emotes return text answers.
+  pub async fn compose_sequence(&self, request: SelectedRequest<'_>) -> Result<Composition> {
+    let started = Instant::now();
+    if !(2..=MAX_LAYERS).contains(&request.emotes.len()) {
+      return Ok(self.reject_count(started));
+    }
+    self
+      .admit(started, self.compose_sequence_admitted(request))
+      .await
+  }
+
   /// Renders admitted catalog records with the placements stored in a validated stack recipe.
   ///
   /// The caller supplies the current catalog records in recipe order. The saved placement wins
@@ -277,6 +293,34 @@ impl Application {
     self
       .render_layers(&layers, request.user, Fit::Natural, request.cache)
       .await
+  }
+
+  /// Builds layers for admitted sequence frames while the caller holds the render permit.
+  ///
+  /// # Errors
+  ///
+  /// Returns preference, provider lookup, download, or animation rendering failures.
+  async fn compose_sequence_admitted(&self, request: SelectedRequest<'_>) -> Result<Composition> {
+    let mut layers = Vec::with_capacity(request.emotes.len());
+    for emote in request.emotes {
+      let Some(layer) = self.layer_for(emote, request.scale).await? else {
+        return Ok(unavailable(&emote.name));
+      };
+      layers.push(layer);
+    }
+    let border = self.border(request.user).await?;
+    let image = rendering::compose_sequence(
+      self.client.http(),
+      &layers,
+      request.cache,
+      RenderOptions {
+        size_pixels: None,
+        stretch: false,
+        border,
+      },
+    )
+    .await?;
+    Ok(Composition::Image(image))
   }
 
   /// Resolves and renders admitted input while the caller holds the render permit.

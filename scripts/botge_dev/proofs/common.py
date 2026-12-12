@@ -35,9 +35,9 @@ FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\bset_option\b'), '`set_option` (configure options in lakefile.toml)'),
 )
 
-# Quantum proofs reject every route to `Lean.ofReduceBool` or `Lean.trustCompiler`,
-# and every declaration that would hide a proof from the kernel.
-QUANTUM_FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
+# Strict zero-backdoor formalizations (`quantum`, `analysis`) reject every route to
+# `Lean.ofReduceBool` or `Lean.trustCompiler`, and every opaque declaration that hides proofs.
+STRICT_FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\bbv_decide\b'), '`bv_decide` (trusts the compiler)'),
     (re.compile(r'\bofReduceBool\b'), '`Lean.ofReduceBool`'),
     (re.compile(r'\btrustCompiler\b'), '`Lean.trustCompiler`'),

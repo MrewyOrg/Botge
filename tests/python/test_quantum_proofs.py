@@ -184,7 +184,7 @@ def test_quantum_scan_catches_compiler_trust(tmp_path: Path) -> None:
         common.scan_lean(
             [source],
             root=tmp_path,
-            extra_patterns=common.QUANTUM_FORBIDDEN_LEAN,
+            extra_patterns=common.STRICT_FORBIDDEN_LEAN,
         )
     )
     for token in (
