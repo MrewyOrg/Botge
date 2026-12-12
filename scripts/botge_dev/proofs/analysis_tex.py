@@ -223,6 +223,10 @@ def _iv_besseli(iv: Dynamic, order: int, x: Dynamic, *, terms: int = 38) -> Dyna
     """Enclose `I_order(x)` via truncated power series and certified geometric tail in `mp.iv`."""
     half_x = x / 2
     half_x_sq = half_x * half_x
+    require(
+        (half_x_sq * 2).b <= (terms + 1) * (terms + order + 1),
+        f'Bessel truncation terms={terms} too small for order={order}, x={x}',
+    )
     denom0 = iv.mpf(1)
     for k in range(1, order + 1):
         denom0 = denom0 * k
@@ -231,8 +235,9 @@ def _iv_besseli(iv: Dynamic, order: int, x: Dynamic, *, terms: int = 38) -> Dyna
     for k in range(terms):
         total = total + term
         term = term * half_x_sq / ((k + 1) * (k + order + 1))
-    # Since x <= 12, (x/2)^2 <= 36 <= (38 + 1)(38 + order + 1)/2, tail <= [0, 2 * term].
-    return total + iv.mpf([0, float(term.b) * 2])
+    # Guaranteed by the check above: (x/2)^2 <= (terms + 1)(terms + order + 1)/2,
+    # so the omitted series tail lies in [0, 2 * term].
+    return total + iv.mpf([0, (term * 2).b])
 
 
 def _iv_bars_creutz_coeff(
@@ -273,7 +278,7 @@ def _iv_bars_creutz_tail(iv: Dynamic, m_trunc: int, x: Dynamic) -> Dynamic:
     half_x = x / 2
     env = ((half_x**m_trunc) / denom) * iv.exp((half_x * half_x) / (m_trunc + 1))
     bound = (iv.mpf(96) / 7) * (env**3)
-    return iv.mpf([-float(bound.b), float(bound.b)])
+    return iv.mpf([(-bound).a, bound.b])
 
 
 def _check_su3_iv_bounds(
@@ -328,8 +333,12 @@ def _check_su3_iv_bounds(
             tri_tor = tri_tor + (u_pq**16)
     d_min = (SU3_TORUS_P_MAX + 2) * (SU3_TORUS_P_MAX + 3) // 2
     rem = z2 / (z1 * z1) - tri_rf
-    tail_hi = float(((rem / (d_min**2)) ** 8).b)
-    torus = tri_tor + iv.mpf([0.0, max(0.0, tail_hi)])
+    require(
+        rem.b >= 0,
+        f'Row beta={b_num}/{b_den}: negative spectral remainder {rem}',
+    )
+    tail = (iv.mpf([0, rem.b]) / (d_min**2)) ** 8
+    torus = tri_tor + iv.mpf([0, tail.b])
 
     scale = iv.mpf(1_000_000)
     checks = (

@@ -361,9 +361,9 @@ satisfy \( \omega^3 = 1 \).
   both the Wilson action \( S_W(g \cdot U) = S_W(U) \ge 0 \) and the closed rectangular
   Wilson loop trace \( \Tr W_{R,T}(g \cdot U) = \Tr W_{R,T}(U) \).
   \item Scalar center elements \( z_\omega = \omega I_3 \in \Z_3 \subset \SU \) commute with
-  every link matrix. Acting with \( z_\omega \) on a constant-time slice preserves
-  \( S_W(z_\omega \cdot U) = S_W(U) \) while rotating the temporal Polyakov line across that
-  slice by \( \omega \).
+  every link matrix. Acting with \( z_\omega \) on the horizontal links of the constant-space
+  slice \( r = 0 \) preserves \( S_W(z_\omega \cdot U) = S_W(U) \) while rotating every
+  horizontal Polyakov line across that slice by \( z_\omega \).
   \item There exists an explicit site gauge transformation \( g_{\mathrm{ax}}(U) \) such that
   every vertical link in \( g_{\mathrm{ax}}(U) \cdot U \) equals \( I_3 \) (axial gauge).
 \end{enumerate}
@@ -429,8 +429,10 @@ Denote the normalized \( \SU \) Weyl integration functional on conjugation-invar
 For highest-weight labels \( p, q, p', q' \in \N \), define shifted weights
 \( \ell(p, q) = (p + q + 2, q + 1, 0) \), representation dimension
 \( d_{p,q} = \frac{1}{2}(p + 1)(q + 1)(p + q + 2) \), quadratic Casimir
-\( C_2(p, q) = \frac{1}{3}(p^2 + pq + q^2 + 3p + 3q) \), and Schur-Weyl character
-\( \chi_{p,q}(\theta_1,\theta_2) = A_{\ell(p,q)}(\theta_1,\theta_2) / A_{(2,1,0)}(\theta_1,\theta_2) \).
+\( C_2(p, q) = \frac{1}{3}(p^2 + pq + q^2 + 3p + 3q) \), and global Schur-Weyl character
+polynomial \( \chi_{p,q}(\theta_1,\theta_2) \) satisfying
+\( \chi_{p,q}(\theta_1,\theta_2)\,A_{(2,1,0)}(\theta_1,\theta_2) = A_{\ell(p,q)}(\theta_1,\theta_2) \)
+everywhere.
 Then:
 \begin{enumerate}
   \item \( d_{p,q} \ge 1 \) with \( d_{p,q} = 1 \iff (p, q) = (0, 0) \), \( d_{p,q} = d_{q,p} \),
@@ -508,9 +510,23 @@ mass gap \( m_1(L, \beta) \coloneqq L\,\sigma_{1,0}(\beta) \). Then:
   \item \emph{Spectral gap and center projection:} \( 0 < \lambda_{L,p,q}(\beta) < 1 \),
   \( m_1(L, \beta) > 0 \), and summing \( \chi_{p,q} \) over the three \( \Z_3 \) center
   shifts vanishes identically for every nonzero-triality representation.
-  \item \emph{Asymptotic limits:} as temporal extent \( T' \to \infty \), the fundamental torus
-  \( R \times T' \) correlator converges to \( {u_{1,0}(\beta)}^{LR} \); as area
-  \( A' \to \infty \), \( \mathcal{R}_{T^2}(A', \beta) \to 1 \).
+  \item \emph{Asymptotic limits:} for spatial circumference \( L \ge 1 \), separation \( R \in \N \),
+  and temporal extent \( T' \ge R \), define the fundamental Polyakov two-point correlator on the
+  \( L \times T' \) torus by
+  \[
+    \begin{aligned}
+      C_{T^2}(L, R, T', \beta) \coloneqq{}
+      & \frac{1}{\mathcal{R}_{T^2}(L T', \beta)}
+        \sum_{(p',q') \in \N^2} {u_{p',q'}(\beta)}^{LR} \\
+      & \quad \times \Bigl(
+        {u_{p'+1,q'}(\beta)}^{L(T'-R)}
+        + \mathbf{1}_{p'>0}\,{u_{p'-1,q'+1}(\beta)}^{L(T'-R)} \\
+      & \qquad\quad + \mathbf{1}_{q'>0}\,{u_{p',q'-1}(\beta)}^{L(T'-R)}
+      \Bigr).
+    \end{aligned}
+  \]
+  Then \( C_{T^2}(L, R, T', \beta) \to {u_{1,0}(\beta)}^{LR} \) as \( T' \to \infty \), and
+  \( \mathcal{R}_{T^2}(A', \beta) \to 1 \) as \( A' \to \infty \).
 \end{enumerate}
 \end{theorem}
 
@@ -556,10 +572,12 @@ tail bound \( \sum_{r \notin F} u_r^{16} \le {\bigl(R_F / d_{\min}^2\bigr)}^8 \)
 admissible couplings from strong to weak coupling.
 
 \begin{proposition}[Certified \texorpdfstring{\( \SU \)}{SU-3} coupling enclosures]\label{prop:su3-certificate}
-Each row in~\cref{tab:su3-evaluated} has positive \( \beta_{\mathrm{num}}, \beta_{\mathrm{den}} \)
-and its stated strict \( {10}^{-6} \) rational enclosures for \( z_1(\beta) \),
-\( u_{1,0}(\beta) \), \( \sigma_{1,0}(\beta) \), \( u_{1,1}(\beta) \), \( \sigma_{1,1}(\beta) \),
-and the \( 4 \times 4 \) genus-1 torus ratio \( \mathcal{R}_{T^2}(16, \beta) \).
+The rows of~\cref{tab:su3-evaluated} cover all nine admissible couplings of~\cref{def:su3-embedding}
+including the default coupling \( \beta = 6 \), and each row has positive
+\( \beta_{\mathrm{num}}, \beta_{\mathrm{den}} \) and its stated strict \( {10}^{-6} \) rational
+enclosures for \( z_1(\beta) \), \( u_{1,0}(\beta) \), \( \sigma_{1,0}(\beta) \),
+\( u_{1,1}(\beta) \), \( \sigma_{1,1}(\beta) \), and the \( 4 \times 4 \) genus-1 torus ratio
+\( \mathcal{R}_{T^2}(16, \beta) \).
 \end{proposition}
 
 \begin{table}[ht]

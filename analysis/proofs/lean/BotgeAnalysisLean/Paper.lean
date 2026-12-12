@@ -290,20 +290,22 @@ theorem thm_su3_reflection_positivity :
 
 /-- Label `prop:su3-certificate`. -/
 theorem prop_su3_certificate :
-    ∀ r ∈ su3EvaluatedRows,
-      0 < r.betaNum ∧ 0 < r.betaDen ∧
-        let β := (r.betaNum : ℝ) / (r.betaDen : ℝ)
-        ((r.plaqZLo : ℝ) / 1000000 < su3PlaqZ β ∧ su3PlaqZ β < (r.plaqZHi : ℝ) / 1000000) ∧
-        ((r.fundRatioLo : ℝ) / 1000000 < su3CharRatio 1 0 β ∧
-          su3CharRatio 1 0 β < (r.fundRatioHi : ℝ) / 1000000) ∧
-        ((r.fundTensionLo : ℝ) / 1000000 < su3StringTension 1 0 β ∧
-          su3StringTension 1 0 β < (r.fundTensionHi : ℝ) / 1000000) ∧
-        ((r.adjRatioLo : ℝ) / 1000000 < su3CharRatio 1 1 β ∧
-          su3CharRatio 1 1 β < (r.adjRatioHi : ℝ) / 1000000) ∧
-        ((r.adjTensionLo : ℝ) / 1000000 < su3StringTension 1 1 β ∧
-          su3StringTension 1 1 β < (r.adjTensionHi : ℝ) / 1000000) ∧
-        ((r.torusRatio4x4Lo : ℝ) / 1000000 < su3TorusRatio 16 β ∧
-          su3TorusRatio 16 β < (r.torusRatio4x4Hi : ℝ) / 1000000) :=
+    su3EvaluatedRows.map (fun r => (r.betaNum, r.betaDen)) = su3AllowedCouplings ∧
+      (su3DefaultCouplingNum, su3DefaultCouplingDen) ∈ su3AllowedCouplings ∧
+      ∀ r ∈ su3EvaluatedRows,
+        0 < r.betaNum ∧ 0 < r.betaDen ∧
+          let β := (r.betaNum : ℝ) / (r.betaDen : ℝ)
+          ((r.plaqZLo : ℝ) / 1000000 < su3PlaqZ β ∧ su3PlaqZ β < (r.plaqZHi : ℝ) / 1000000) ∧
+          ((r.fundRatioLo : ℝ) / 1000000 < su3CharRatio 1 0 β ∧
+            su3CharRatio 1 0 β < (r.fundRatioHi : ℝ) / 1000000) ∧
+          ((r.fundTensionLo : ℝ) / 1000000 < su3StringTension 1 0 β ∧
+            su3StringTension 1 0 β < (r.fundTensionHi : ℝ) / 1000000) ∧
+          ((r.adjRatioLo : ℝ) / 1000000 < su3CharRatio 1 1 β ∧
+            su3CharRatio 1 1 β < (r.adjRatioHi : ℝ) / 1000000) ∧
+          ((r.adjTensionLo : ℝ) / 1000000 < su3StringTension 1 1 β ∧
+            su3StringTension 1 1 β < (r.adjTensionHi : ℝ) / 1000000) ∧
+          ((r.torusRatio4x4Lo : ℝ) / 1000000 < su3TorusRatio 16 β ∧
+            su3TorusRatio 16 β < (r.torusRatio4x4Hi : ℝ) / 1000000) :=
   BotgeAnalysisLean.prop_su3_certificate
 
 end

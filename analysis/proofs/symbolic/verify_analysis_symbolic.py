@@ -37,6 +37,8 @@ SU3_DEFAULT_HEIGHT = 4
 SU3_MAX_PLAQUETTES = 36
 SU3_TRACE_MIN = -0.5
 SU3_TRACE_MAX = 1
+SU3_DEFAULT_BETA_NUM = 6
+SU3_DEFAULT_BETA_DEN = 1
 SU3_EVALUATED_ROW_COUNT = 9
 SU3_TORUS_AREA_4X4 = 16
 SU3_BARS_CREUTZ_TRUNC = 45
@@ -402,10 +404,20 @@ def _verify_su3_spec_mpmath(spec: SpecPayload) -> None:
         message='Unexpected su3_domain trace interval',
     )
 
+    require(
+        condition=su3_dom['default_coupling']
+        == {'beta_num': SU3_DEFAULT_BETA_NUM, 'beta_den': SU3_DEFAULT_BETA_DEN},
+        message='Unexpected su3_domain default_coupling',
+    )
     rows = spec['su3_evaluated_rows']
     require(
         condition=len(rows) == SU3_EVALUATED_ROW_COUNT,
         message=f'Expected {SU3_EVALUATED_ROW_COUNT} SU(3) evaluated rows, got {len(rows)}',
+    )
+    require(
+        condition=[(c['beta_num'], c['beta_den']) for c in su3_dom['allowed_couplings']]
+        == [(r['beta_num'], r['beta_den']) for r in rows],
+        message='su3_domain allowed_couplings mismatch su3_evaluated_rows',
     )
     scale = mp.mpf(CERT_SCALE)
     max_idx = SU3_BARS_CREUTZ_TRUNC + 2 * SU3_TORUS_P_MAX + 5

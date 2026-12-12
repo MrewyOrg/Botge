@@ -55,3 +55,15 @@ def test_mpmath_rejects_corrupted_spec_window() -> None:
     ]
     with pytest.raises(ValueError, match='fund_ratio out of window'):
         verify_spec_mpmath(spec_su3)
+
+    spec_default = deepcopy(load_spec())
+    spec_default['su3_domain']['default_coupling'] = {'beta_num': 5, 'beta_den': 1}
+    with pytest.raises(ValueError, match='default_coupling'):
+        verify_spec_mpmath(spec_default)
+
+    spec_allowed = deepcopy(load_spec())
+    spec_allowed['su3_domain']['allowed_couplings'] = spec_allowed['su3_domain'][
+        'allowed_couplings'
+    ][:-1]
+    with pytest.raises(ValueError, match='allowed_couplings mismatch'):
+        verify_spec_mpmath(spec_allowed)

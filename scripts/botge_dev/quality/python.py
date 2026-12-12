@@ -22,11 +22,13 @@ if TYPE_CHECKING:
 SOURCES = (
     'scripts',
     'tests/python',
+    'analysis/proofs/symbolic',
     'quantum/proofs/symbolic',
     'chemistry/proofs/symbolic',
 )
 
 LEGACY_EXTRA_PATHS = (
+    'analysis/proofs/symbolic',
     'quantum/proofs/symbolic',
     'chemistry/proofs/symbolic',
     'tests/python',
@@ -38,6 +40,7 @@ def measured_sources(root: Path) -> list[Path]:
     return sorted(
         (
             *root.glob('scripts/**/*.py'),
+            *root.glob('analysis/proofs/symbolic/*.py'),
             *root.glob('quantum/proofs/symbolic/*.py'),
             *root.glob('chemistry/proofs/symbolic/*.py'),
         )
