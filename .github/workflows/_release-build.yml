@@ -176,6 +176,7 @@ jobs:
         if: startsWith(matrix.id, 'quantum-')
         run: |
           container=$(docker run -d --pull=never --network=none --memory=256m --read-only \
+            --env BOTGE_QUANTUM_SECRET=release-smoke \
             --tmpfs /tmp:size=32m,mode=1777,noexec,nosuid "$SMOKE_IMAGE")
           trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
           docker exec "$container" /app/.venv/bin/python -c '
@@ -192,7 +193,10 @@ jobs:
           req = urllib.request.Request(
               "http://127.0.0.1:3090/v1/entangle",
               data=json.dumps({"base_pool_size": 4, "overlay_pool_size": 4, "steps": 2}).encode(),
-              headers={"Content-Type": "application/json"},
+              headers={
+                  "Authorization": "Bearer release-smoke",
+                  "Content-Type": "application/json",
+              },
               method="POST",
           )
           with urllib.request.urlopen(req, timeout=5) as r:
@@ -205,6 +209,7 @@ jobs:
         if: startsWith(matrix.id, 'chemistry-')
         run: |
           container=$(docker run -d --pull=never --network=none --memory=256m --read-only \
+            --env BOTGE_CHEMISTRY_SECRET=release-smoke \
             --tmpfs /tmp:size=32m,mode=1777,noexec,nosuid "$SMOKE_IMAGE")
           trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
           docker exec "$container" /app/.venv/bin/python -c '
@@ -228,7 +233,10 @@ jobs:
                   "overlay_pool_size": 4,
                   "include_diagram": True,
               }).encode(),
-              headers={"Content-Type": "application/json"},
+              headers={
+                  "Authorization": "Bearer release-smoke",
+                  "Content-Type": "application/json",
+              },
               method="POST",
           )
           with urllib.request.urlopen(req, timeout=10) as r:
