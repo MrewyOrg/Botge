@@ -2,27 +2,26 @@
 import BotgeKit
 import LocalAuthentication
 import SwiftUI
+import Synchronization
 import Testing
 import ViewInspector
 
-@Suite(.serialized)
 struct SettingsViewTests {
-  init() {
-    UserDefaults.standard.removeObject(forKey: PreferenceKey.appLock)
-    UserDefaults.standard.removeObject(forKey: PreferenceKey.appLockTimeout)
-  }
-
   /// An owner check that always succeeds or fails.
   private static func owner(
     _ approves: Bool,
-    method: UnlockMethod? = UnlockMethod(name: "Face ID", symbol: "faceid")
+    method: UnlockMethod? = UnlockMethod(name: "Face ID", symbol: "faceid"),
+    onAuthenticate: (@Sendable () -> Void)? = nil
   )
     -> OwnerAuthentication
   {
     OwnerAuthentication(
       method: { method },
       isAvailable: { true },
-      authenticate: { _ in approves }
+      authenticate: { _ in
+        onAuthenticate?()
+        return approves
+      }
     )
   }
 
@@ -36,8 +35,10 @@ struct SettingsViewTests {
     await Hosting.show(settings, model: app)
   }
 
-  @Test
-  func `the App Lock setting changes only after the owner authenticates`() async throws {
+  /// Verifies approving, refusing, and unavailable owner checks against `SecuritySection`.
+  ///
+  /// - Throws: ViewInspector lookup or assertion errors.
+  private static func exerciseAppLockSettings() async throws {
     let approving = SecuritySection().environment(\.ownerAuthentication, Self.owner(true))
     try approving.inspect().find(ViewType.Toggle.self).tap()
     await Fixtures.wait { UserDefaults.standard.bool(forKey: PreferenceKey.appLock) }
@@ -46,22 +47,45 @@ struct SettingsViewTests {
     #expect(UserDefaults.standard.integer(forKey: PreferenceKey.appLockTimeout) == 3_600)
     try approving.inspect().find(ViewType.Toggle.self).tap()
     await Fixtures.wait { !UserDefaults.standard.bool(forKey: PreferenceKey.appLock) }
-
-    let refusing = SecuritySection().environment(\.ownerAuthentication, Self.owner(false))
-    try refusing.inspect().find(ViewType.Toggle.self).tap()
-    try await Task.sleep(for: .milliseconds(100))
     #expect(!UserDefaults.standard.bool(forKey: PreferenceKey.appLock))
 
+    let refused = Mutex(0)
+    let refusing = SecuritySection().environment(\.ownerAuthentication, Self.owner(false) {
+      refused.withLock { $0 += 1 }
+    })
+    try refusing.inspect().find(ViewType.Toggle.self).tap()
+    await Fixtures.wait { refused.withLock { $0 } >= 1 }
+    await Task.yield()
+    #expect(!UserDefaults.standard.bool(forKey: PreferenceKey.appLock))
+
+    let checked = Mutex(0)
     let unavailable = OwnerAuthentication(
       method: { nil },
-      isAvailable: { false },
+      isAvailable: {
+        checked.withLock { $0 += 1 }
+        return false
+      },
       authenticate: { _ in true }
     )
     let noPasscode = SecuritySection().environment(\.ownerAuthentication, unavailable)
     try noPasscode.inspect().find(ViewType.Toggle.self).tap()
-    try await Task.sleep(for: .milliseconds(100))
+    await Fixtures.wait { checked.withLock { $0 } >= 1 }
+    await Task.yield()
     #expect(!UserDefaults.standard.bool(forKey: PreferenceKey.appLock))
     await Hosting.show(noPasscode, model: Fixtures.misconfigured())
+  }
+
+  @Test
+  func `the App Lock setting changes only after the owner authenticates`() async throws {
+    try await SharedDefaultsGate.withLock {
+      UserDefaults.standard.removeObject(forKey: PreferenceKey.appLock)
+      UserDefaults.standard.removeObject(forKey: PreferenceKey.appLockTimeout)
+      defer {
+        UserDefaults.standard.removeObject(forKey: PreferenceKey.appLock)
+        UserDefaults.standard.removeObject(forKey: PreferenceKey.appLockTimeout)
+      }
+      try await Self.exerciseAppLockSettings()
+    }
   }
 
   @Test
@@ -70,10 +94,12 @@ struct SettingsViewTests {
     #expect(faceID.lockTitle == "Face ID" && faceID.lockSymbol == "faceid")
     let none = Self.owner(true, method: nil)
     #expect(none.lockTitle == "App Lock" && none.lockSymbol == "lock")
+    #if targetEnvironment(simulator)
     // The simulator has no passcode, so the device check refuses without a prompt.
     _ = OwnerAuthentication.device.method()
     #expect(!OwnerAuthentication.device.isAvailable())
     #expect(await !OwnerAuthentication.device.authenticate("Test"))
+    #endif
   }
 
   @Test

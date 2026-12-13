@@ -2,36 +2,43 @@
 import BotgeKit
 import LocalAuthentication
 import SwiftUI
+import Synchronization
 import Testing
 import ViewInspector
 
-@Suite(.serialized)
 struct LockAndRootTests {
-  init() {
-    UserDefaults.standard.removeObject(forKey: PreferenceKey.appLock)
-  }
-
   @Test
   func `the lock screen covers the app only while App Lock is on`() async throws {
-    let approving = OwnerAuthentication(
-      method: { UnlockMethod(name: "Face ID", symbol: "faceid") },
-      isAvailable: { true },
-      authenticate: { _ in true }
-    )
-    let content = Text("Content").appLock().environment(\.ownerAuthentication, approving)
-    #expect(throws: (any Error).self) { try content.inspect().find(AppLockScreen.self) }
-    UserDefaults.standard.set(true, forKey: PreferenceKey.appLock)
-    defer { UserDefaults.standard.removeObject(forKey: PreferenceKey.appLock) }
-    try content.inspect().find(button: "Unlock").tap()
+    try await SharedDefaultsGate.withLock {
+      UserDefaults.standard.removeObject(forKey: PreferenceKey.appLock)
+      defer { UserDefaults.standard.removeObject(forKey: PreferenceKey.appLock) }
 
-    // The scene moves to the background and back, as when switching apps.
-    let phase = ScenePhaseBox()
-    phase.value = .active
-    let locked = LockedText(phase: phase).environment(\.ownerAuthentication, approving)
-    await Hosting.show(locked, model: Fixtures.misconfigured()) {
-      phase.value = .background
-      try? await Task.sleep(for: .milliseconds(200))
+      let calls = Mutex(0)
+      let approving = OwnerAuthentication(
+        method: { UnlockMethod(name: "Face ID", symbol: "faceid") },
+        isAvailable: { true },
+        authenticate: { _ in
+          calls.withLock { $0 += 1 }
+          return true
+        }
+      )
+      let content = Text("Content").appLock().environment(\.ownerAuthentication, approving)
+      #expect(throws: (any Error).self) { try content.inspect().find(AppLockScreen.self) }
+      UserDefaults.standard.set(true, forKey: PreferenceKey.appLock)
+      try content.inspect().find(button: "Unlock").tap()
+
+      // The scene moves to the background and back, as when switching apps.
+      let phase = ScenePhaseBox()
       phase.value = .active
+      let locked = LockedText(phase: phase).environment(\.ownerAuthentication, approving)
+      await Hosting.show(locked, model: Fixtures.misconfigured()) {
+        await Fixtures.wait { calls.withLock { $0 } >= 1 }
+        phase.value = .background
+        try? await Task.sleep(for: .milliseconds(50))
+        phase.value = .active
+        await Fixtures.wait { calls.withLock { $0 } >= 2 }
+      }
+      #expect(calls.withLock { $0 } >= 2)
     }
   }
 

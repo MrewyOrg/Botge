@@ -22,19 +22,32 @@ struct EmotesModelTests {
 
   @Test
   func `the catalog loads, is saved, and shows at once next time`() async {
-    let app = await Fixtures.signedIn()
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let snapshots = SnapshotCache(directory: directory)
+    let app = await Fixtures.signedIn(snapshots: snapshots)
     let first = EmotesModel(guild: Fixtures.guild, app: app)
     await first.load()
     #expect(first.catalog?.emotes.count == 2)
     #expect(first.visibleEmotes.map(\.name) == ["peepoHey", "Kappa"])
 
-    let offline = await Fixtures.signedIn(transport: RoutedTransport([
-      "catalog": [.failure(.notConnectedToInternet)]
-    ]))
+    let offline = await Fixtures.signedIn(
+      transport: RoutedTransport(["catalog": [.failure(.notConnectedToInternet)]]),
+      snapshots: snapshots
+    )
     let shared = EmotesModel(guild: Fixtures.guild, app: offline)
     await shared.load()
     #expect(shared.failure == .network)
-    #expect(shared.catalog == nil)
+    #expect(shared.catalog?.emotes.count == 2)
+    #expect(shared.visibleEmotes.map(\.name) == ["peepoHey", "Kappa"])
+
+    let cold = await Fixtures.signedIn(transport: RoutedTransport([
+      "catalog": [.failure(.notConnectedToInternet)]
+    ]))
+    let uncached = EmotesModel(guild: Fixtures.guild, app: cold)
+    await uncached.load()
+    #expect(uncached.failure == .network)
+    #expect(uncached.catalog == nil)
   }
 
   @Test
@@ -150,17 +163,23 @@ struct EmotesModelTests {
   @Test
   func `a burst of change notices costs at most two catalog requests`() async {
     let changes = Array(repeating: #"{"type":"changed"}"#, count: 6)
-    let rooms = ScriptedRooms([ScriptedRoom([#"{"type":"watching"}"#] + changes)])
-    let catalog = RoutedTransport.Reply.delayed(.json(
-      status: 200,
-      body: #"{"emotes":[],"canManageEmotes":false,"canComposeDiscovery":false}"#
-    ))
-    let transport = RoutedTransport(["catalog": [catalog]])
+    let room = ScriptedRoom([#"{"type":"watching"}"#] + changes)
+    let rooms = ScriptedRooms([room])
+    let gate = RoutedTransport.ReplyGate()
+    let catalogBody = #"{"emotes":[],"canManageEmotes":false,"canComposeDiscovery":false}"#
+    let immediate = RoutedTransport.Reply.json(status: 200, body: catalogBody)
+    let transport = RoutedTransport(["catalog": [.gated(gate, immediate), immediate]])
     let app = await Fixtures.signedIn(transport: transport, sockets: rooms)
     let model = EmotesModel(guild: Fixtures.guild, app: app)
     let watch = Task { await model.watch() }
-    await Fixtures.wait { model.catalog != nil }
-    try? await Task.sleep(for: .milliseconds(800))
+    await Fixtures.wait {
+      room.isEmpty && transport.requests.count { $0.url?.lastPathComponent == "catalog" } == 1
+    }
+    gate.open()
+    await Fixtures.wait {
+      model.catalog != nil
+        && transport.requests.count { $0.url?.lastPathComponent == "catalog" } == 2
+    }
     watch.cancel()
     await watch.value
     #expect(transport.requests.count { $0.url?.lastPathComponent == "catalog" } == 2)

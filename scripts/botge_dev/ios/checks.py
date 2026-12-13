@@ -376,7 +376,43 @@ def ci_command() -> None:
     check_coverage(ios_dir)
 
 
-def lockdown_command() -> None:
+def _verify_lockdown_results(ios_dir: Path, xcrun: str) -> None:
+    """Confirm that Lockdown unit and UI tests executed and passed without skipping."""
+    result_bundle = ios_dir / 'DerivedData' / 'Lockdown.xcresult'
+    raw = run(
+        (xcrun, 'xcresulttool', 'get', 'test-results', 'tests', '--path', str(result_bundle)),
+        cwd=ios_dir,
+        capture_output=True,
+    ).stdout
+    cases = walk_test_cases(json.loads(raw)) if raw.strip() else []
+    if not cases:
+        fail('Lockdown test plan ran zero test cases.')
+    lockdown_ui = [
+        result
+        for result, name in cases
+        if name.startswith('testLockdownModeIsOnWhenTheLockdownPlanRuns')
+    ]
+    if lockdown_ui != ['Passed']:
+        fail(
+            'Expected testLockdownModeIsOnWhenTheLockdownPlanRuns to pass; '
+            f'got {lockdown_ui or ["missing"]}.'
+        )
+    lockdown_unit = [
+        result
+        for result, name in cases
+        if '7TV emotes load as GIF or PNG and AVIF is never requested' in name
+    ]
+    if lockdown_unit != ['Passed']:
+        fail(f'Expected BotgeKitTests LockdownTests to pass; got {lockdown_unit or ["missing"]}.')
+
+
+def lockdown_command(
+    *,
+    without_building: Annotated[
+        bool,
+        cyclopts.Parameter(help='Reuse the existing DerivedData test build instead of rebuilding.'),
+    ] = False,
+) -> None:
     """Run Lockdown.xctestplan on the Lockdown simulator."""
     ios_dir = _ios_dir(repo_root())
     tools = _require_ios_tools(ios_dir)
@@ -433,11 +469,20 @@ def lockdown_command() -> None:
         run((xcrun, 'simctl', 'boot', device), cwd=ios_dir)
         run((xcrun, 'simctl', 'bootstatus', device, '-b'), cwd=ios_dir)
 
-    status = _run_tests(
-        ios_dir, tools, plan='Lockdown', destination=f'platform=iOS Simulator,name={device}'
-    )
+    destination = f'platform=iOS Simulator,name={device}'
+    if without_building:
+        status = _execute_tests(
+            ios_dir,
+            action='test-without-building',
+            plan='Lockdown',
+            destination=destination,
+            extra_args=CI_RETRY_ARGS,
+        )
+    else:
+        status = _run_tests(ios_dir, tools, plan='Lockdown', destination=destination)
     if status != 0:
         raise SystemExit(status)
+    _verify_lockdown_results(ios_dir, xcrun)
 
 
 def walk_test_cases(node: object) -> list[tuple[str, str]]:

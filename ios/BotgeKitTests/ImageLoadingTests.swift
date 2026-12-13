@@ -51,6 +51,7 @@ struct ImageLoadingTests {
   @Test
   func `snapshots round trip, ignore bad keys and can be cleared`() async throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
     let cache = SnapshotCache(directory: directory)
     let json = #"{"name":"peepoHey","source":"7TV","image":"/7tv-cdn/emote/A/2x.webp","#
       + #""animated":true,"added":true,"sevenTVId":"A","tags":["wave"]}"#

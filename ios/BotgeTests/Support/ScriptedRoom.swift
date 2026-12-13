@@ -5,6 +5,11 @@ import Synchronization
 
 /// A Guess room connection that delivers queued messages, then ends.
 final class ScriptedRoom: MessageSocket {
+  /// Whether every scripted message has been delivered.
+  var isEmpty: Bool {
+    state.withLock(\.isEmpty)
+  }
+
   private let state: Mutex<[String]>
 
   init(_ incoming: [String]) {

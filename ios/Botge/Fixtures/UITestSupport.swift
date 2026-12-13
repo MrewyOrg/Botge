@@ -14,9 +14,9 @@ enum UITestSupport {
 
   /// A model whose session is signed in with fixture tokens, or `nil` outside UI tests.
   ///
+  /// - Parameter environment: The process environment to read test flags from.
   /// - Returns: A signed-in fixture model, or `nil` outside UI tests.
-  static func makeModel() -> AppModel? {
-    let environment = ProcessInfo.processInfo.environment
+  static func makeModel(in environment: [String: String]) -> AppModel? {
     guard environment["BOTGE_UI_TEST"] == "1" else {
       return nil
     }
@@ -54,6 +54,32 @@ enum UITestSupport {
   )
     -> AppModel
   {
+    fixtureModel(
+      signedIn: signedIn,
+      transport: transport,
+      sockets: sockets,
+      snapshots: SnapshotCache(
+        directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+      )
+    )
+  }
+
+  /// A model that answers from fixtures and never reaches the network.
+  ///
+  /// - Parameters:
+  ///   - signedIn: Whether fixture tokens are stored, so the model restores a login.
+  ///   - transport: Answers requests.
+  ///   - sockets: Opens WebSocket connections.
+  ///   - snapshots: Cache for offline emote lists.
+  /// - Returns: A fixture model in the ``AppModel/Phase/restoring`` phase.
+  static func fixtureModel(
+    signedIn: Bool,
+    transport: any HTTPTransport,
+    sockets: any SocketConnecting,
+    snapshots: SnapshotCache
+  )
+    -> AppModel
+  {
     let store = MemorySecretStore()
     if signedIn {
       let tokens = OAuthTokens(
@@ -70,9 +96,7 @@ enum UITestSupport {
       store: store,
       urlCache: URLCache(memoryCapacity: 0, diskCapacity: 0),
       sockets: sockets,
-      snapshots: SnapshotCache(
-        directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-      )
+      snapshots: snapshots
     )
   }
 

@@ -9,6 +9,7 @@ struct KeychainStoreTests {
 
   @Test
   func `values round trip, update, and delete`() throws {
+    defer { try? store.delete("k") }
     #expect(try store.read("k") == nil)
     try store.write(Data("one".utf8), for: "k")
     try store.write(Data("two".utf8), for: "k")

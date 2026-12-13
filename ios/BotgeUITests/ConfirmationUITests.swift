@@ -125,7 +125,7 @@ final class ConfirmationUITests: XCTestCase {
       .firstMatch
     XCTAssertTrue(confirm.waitForExistence(timeout: 5))
     confirm.tap()
-    XCTAssertFalse(confirm.waitForExistence(timeout: 2))
+    XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
   }
 
   @MainActor

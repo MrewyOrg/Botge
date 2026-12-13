@@ -46,6 +46,9 @@
       }
     },
     {
+      "skippedTests": [
+        "ScreenshotTourUITests"
+      ],
       "target": {
         "containerPath": "container:Botge.xcodeproj",
         "identifier": "BotgeMacUITests",

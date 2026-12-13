@@ -101,7 +101,9 @@ struct AuthSessionTests {
     let first = Task { try await session.renew() }
     await transport.waitForHeldRequest()
     let second = Task { try await session.renew() }
-    try await Task.sleep(for: .milliseconds(50))
+    while await session.renewalWaiters == 0 {
+      await Task.yield()
+    }
     transport.open()
     await #expect(throws: AuthSessionError.signedOut) { try await first.value }
     await #expect(throws: AuthSessionError.signedOut) { try await second.value }

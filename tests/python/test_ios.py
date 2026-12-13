@@ -265,7 +265,20 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
             (('read', 'LDMGlobalEnabled'), '0'),
             (
                 ('get', 'tests'),
-                json.dumps({'nodeType': 'Test Case', 'result': 'Passed', 'name': 'testA'}),
+                json.dumps(
+                    [
+                        {
+                            'nodeType': 'Test Case',
+                            'result': 'Passed',
+                            'name': 'testLockdownModeIsOnWhenTheLockdownPlanRuns()',
+                        },
+                        {
+                            'nodeType': 'Test Case',
+                            'result': 'Passed',
+                            'name': '7TV emotes load as GIF or PNG and AVIF is never requested()',
+                        },
+                    ]
+                ),
             ),
         )
         out = next((reply for tokens, reply in responses if all(t in cmd for t in tokens)), '')
@@ -460,6 +473,78 @@ def test_ios_error_paths(tmp_path: Path) -> None:
     ):
         checks.check_coverage(ios_dir)
     assert cov_exc.value.code == 1
+
+
+def test_ios_lockdown_without_building_and_guard_failures(tmp_path: Path) -> None:
+    """Verify `--without-building` reuses DerivedData and catches missing/skipped Lockdown."""
+    _create_ios_tools(tmp_path)
+    recorded_results: list[str] = [
+        json.dumps(
+            [
+                {
+                    'nodeType': 'Test Case',
+                    'result': 'Passed',
+                    'name': 'testLockdownModeIsOnWhenTheLockdownPlanRuns()',
+                },
+                {
+                    'nodeType': 'Test Case',
+                    'result': 'Passed',
+                    'name': '7TV emotes load as GIF or PNG and AVIF is never requested()',
+                },
+            ]
+        ),
+        json.dumps(
+            {
+                'nodeType': 'Test Case',
+                'result': 'Skipped',
+                'name': 'testLockdownModeIsOnWhenTheLockdownPlanRuns()',
+            }
+        ),
+        json.dumps(
+            {
+                'nodeType': 'Test Case',
+                'result': 'Passed',
+                'name': 'testLockdownModeIsOnWhenTheLockdownPlanRuns()',
+            }
+        ),
+        '',
+    ]
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        calls.append(tuple(cmd))
+        if cmd[2:4] == ('list', 'devices'):
+            return CommandResult(0, f'{checks.DEFAULT_LOCKDOWN_DEVICE} (1)', '')
+        if 'read' in cmd:
+            return CommandResult(0, '1', '')
+        if 'get' in cmd and 'tests' in cmd:
+            return CommandResult(0, recorded_results.pop(0), '')
+        return CommandResult(0, '', '')
+
+    def _which(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', side_effect=fake_run),
+        patch.object(checks, '_execute_tests', return_value=0) as execute,
+    ):
+        checks.lockdown_command(without_building=True)
+        execute.assert_called_once()
+        assert execute.call_args.kwargs['action'] == 'test-without-building'
+        assert execute.call_args.kwargs['plan'] == 'Lockdown'
+        assert execute.call_args.kwargs['extra_args'] == checks.CI_RETRY_ARGS
+
+        msg = 'Expected testLockdownModeIsOnWhenTheLockdownPlanRuns'
+        with pytest.raises(SystemExit, match=msg):
+            checks.lockdown_command(without_building=True)
+
+        with pytest.raises(SystemExit, match='Expected BotgeKitTests LockdownTests'):
+            checks.lockdown_command(without_building=True)
+
+        with pytest.raises(SystemExit, match='ran zero test cases'):
+            checks.lockdown_command(without_building=True)
 
 
 def test_ios_empty_env_comment_struct_and_stderr_summary(

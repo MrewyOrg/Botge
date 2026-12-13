@@ -115,8 +115,16 @@ final class AppModel {
   ///
   /// - Returns: A model for this app run, or the UI-test fixture model in debug UI tests.
   static func makeLive() -> AppModel {
+    makeLive(environment: ProcessInfo.processInfo.environment)
+  }
+
+  /// Builds the production model from the bundle's Info.plist and shared caches.
+  ///
+  /// - Parameter environment: The process environment used to check UI-test flags.
+  /// - Returns: A model for this app run, or the UI-test fixture model in debug UI tests.
+  static func makeLive(environment: [String: String]) -> AppModel {
     #if DEBUG
-    if let model = UITestSupport.makeModel() {
+    if let model = UITestSupport.makeModel(in: environment) {
       return model
     }
     #endif
