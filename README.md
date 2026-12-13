@@ -94,6 +94,7 @@ The [Botge documentation site](https://mrewyorg.github.io/Botge/) is the source 
 - [User Guide](https://mrewyorg.github.io/Botge/user-guide/)
 - [Self-Hosting & Ops](https://mrewyorg.github.io/Botge/hosting/)
 - [Architecture & Development](https://mrewyorg.github.io/Botge/development/)
+  ([Project History](https://mrewyorg.github.io/Botge/development/history/))
 - [Science](https://mrewyorg.github.io/Botge/science/)
 - [API Reference](https://mrewyorg.github.io/Botge/api/)
 - [Legal](https://mrewyorg.github.io/Botge/legal/): terms and privacy policies for the bot and apps
