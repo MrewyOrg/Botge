@@ -509,6 +509,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "botge-lang"
+version = "7.4.0"
+dependencies = [
+ "anyhow",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "botge-quantum"
 version = "7.4.0"
 dependencies = [

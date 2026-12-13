@@ -1,0 +1,193 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+\definecolor{BotgeBg}{HTML}{0e1117}
+\definecolor{BotgeFg}{HTML}{e9edf4}
+\definecolor{BotgeAccent}{HTML}{58a6ff}
+\definecolor{BotgeLightAccent}{HTML}{0969da}
+
+\usepackage{darkmode}
+\ifnum\BotgeDarkMode=1\relax
+  \enabledarkmode
+  \pagecolor{BotgeBg}
+  \color{BotgeFg}
+  \colorlet{fgcolor}{BotgeFg}
+\else
+  \disabledarkmode
+\fi
+
+\usepackage{hyperref}
+\hypersetup{%
+  colorlinks=true,%
+  bookmarksnumbered=true,%
+  bookmarksopen=true,%
+  pdfdisplaydoctitle=true,%
+  pdfstartview=FitH,%
+  pdftitle={BotgeLang: A Verified Per-Emote Algebraic Composition Language},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Dihedral Symmetry, Bounded Rational Temporal Monoids, Color Algebra, and Verified Compilation},%
+  pdfkeywords={BotgeLang, dihedral group, temporal monoid, color algebra, formal verification, Lean 4}%
+}
+\IfDarkModeTF{%
+  \hypersetup{linkcolor=BotgeAccent, citecolor=BotgeAccent, urlcolor=BotgeAccent}%
+}{%
+  \hypersetup{linkcolor=BotgeLightAccent, citecolor=BotgeLightAccent, urlcolor=BotgeLightAccent}%
+}
+\usepackage{aliascnt}
+\usepackage[capitalise,noabbrev,nameinlink]{cleveref}
+
+\newcommand{\SharedTheorem}[3]{%
+  \newaliascnt{#1}{theorem}%
+  \newtheorem{#1}[#1]{#2}%
+  \aliascntresetthe{#1}%
+  \crefname{#1}{#2}{#3}%
+}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\crefname{theorem}{Theorem}{Theorems}
+\SharedTheorem{proposition}{Proposition}{Propositions}
+\theoremstyle{definition}
+\SharedTheorem{definition}{Definition}{Definitions}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}[section]
+
+\title{BotgeLang: A Formally Verified Emote Composition Algebra}
+\author{The Botge Project}
+\date{Version 8.0.0 (Phase 1)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+BotgeLang is a pure, non-recursive per-emote transformation language that compiles space-separated
+Discord emote expressions into canonical elements of the product monoid
+\( D_4 \times \mathcal{T} \times \mathcal{C} \) and partitions them into overlay columns. The
+reference compiler is implemented and machine-checked in pure Lean~4 with zero custom axioms and
+no Mathlib dependency.
+\end{abstract}
+
+\section{Grammar and Automatic Column Stacking}
+
+A BotgeLang program \( P = e_1 \, e_2 \, \dots \, e_n \) (\( 1 \le n \le 32 \)) is a
+whitespace-separated sequence of single-emote expressions. There are no binding forms
+(\texttt{let} or \texttt{fn}); juxtaposition stacks emotes side by side while preserving
+automatic overlay detection from the guild catalog. Top-level tokens that do not begin with an
+ASCII identifier followed by an opening parenthesis (including punctuation-bearing emoticons) parse
+as leaf emote tokens; inside operator arguments, double-quoted strings allow punctuation-bearing
+names, and nesting depth is capped at~\( 32 \).
+\begin{align*}
+e &\Coloneqq \tau
+   \mid \operatorname{rotate}(e, \theta)
+   \mid \operatorname{flipH}(e)
+   \mid \operatorname{flipV}(e)
+   \mid \operatorname{speed}(e, k)
+   \mid \operatorname{reverse}(e) \\
+  &\quad\mid \operatorname{freeze}(e, t)
+   \mid \operatorname{loop}(e, m)
+   \mid \operatorname{invert}(e)
+   \mid \operatorname{grayscale}(e)
+   \mid \operatorname{hue}(e, d_{\mathrm{hue}})
+   \mid \operatorname{tint}(e, c)
+   \mid \operatorname{opacity}(e, p),
+\end{align*}
+where \( \theta \in \{90, 180, 270\} \),
+\( k = k_n / k_d \in \mathbb{Q} \cap [\frac{1}{4}, 8] \) with \( 1 \le k_d \le 10000 \),
+\( t = n / d \in \mathbb{Q} \cap [0, 1] \) with \( 1 \le d \le 10000 \),
+\( m \in \{1, \dots, 8\} \), \( d_{\mathrm{hue}} \in \mathbb{Z} \),
+\( c \in {\{0,\dots,255\}}^3 \), and \( p \in [0, 1] \) quantized to basis points
+\( \{0,\dots,10000\} \).
+
+\section{Algebraic Structure}
+
+\subsection{Spatial Symmetry Group \texorpdfstring{\( D_4 \)}{D4}}
+
+Each dihedral element is represented canonically by \( (r, f) \in \mathbb{Z}_4 \times \mathbb{B} \),
+denoting conditional horizontal reflection (\( f \)) followed by counter-clockwise quarter-turns
+(\( r \)).
+
+\begin{theorem}[Dihedral Group Axioms]\label{thm:dihedral-group}
+Under group composition \( \mu \), \( (D_4, \mu, \mathrm{id}, {(\cdot)}^{-1}) \) forms a group
+satisfying associativity, left and right identity, left and right inverse laws, and the defining
+relation \( \mathrm{flipH} \cdot \mathrm{rot}_{90} \cdot \mathrm{flipH} = \mathrm{rot}_{270} \).
+\end{theorem}
+
+\begin{proposition}[Left Group Action on \texorpdfstring{\( \mathbb{Z}^2 \)}{Z2}]\label{prop:dihedral-action}
+The coordinate action \( \operatorname{act} : D_4 \times \mathbb{Z}^2 \to \mathbb{Z}^2 \) satisfies
+\( \operatorname{act}(\mathrm{id}, p) = p \) and
+\( \operatorname{act}(\mu(a, b), p) = \operatorname{act}(a, \operatorname{act}(b, p)) \).
+\end{proposition}
+
+\subsection{Temporal Monoid \texorpdfstring{\( \mathcal{T} \)}{T}}
+
+Temporal states are either absorbing static samples \( \operatorname{Frozen}(n / d) \) with
+\( 0 \le n \le d \) and \( 1 \le d \le 10000 \) or bounded loops
+\( \operatorname{Playing}(s_n / s_d, \mathrm{rev}, L) \) with
+\( \frac{1}{4} \le \frac{s_n}{s_d} \le 8 \), \( 1 \le s_d \le 10000 \), and \( 1 \le L \le 8 \).
+Freezing a reversed inner playback flips the sample coordinate to \( (d - n) / d \).
+
+\begin{proposition}[Temporal Bounds and Absorption]\label{prop:temporal-bounds}
+Every temporal combinator preserves the rational speed, denominator, and loop invariants,
+\( \operatorname{reverse}^2 = \mathrm{id} \), and \( \operatorname{Frozen} \) absorbs
+\( \operatorname{reverse} \), \( \operatorname{speed} \), and \( \operatorname{loop} \) with
+effective animated duration~\( \bot \).
+\end{proposition}
+
+\subsection{Color Monoid \texorpdfstring{\( \mathcal{C} \)}{C}}
+
+Color states track a canonical fixed-stage pixel pipeline in order
+\( \operatorname{hue} \to \operatorname{grayscale} \to \operatorname{tint} \to
+\operatorname{invert} \to \operatorname{opacity} \), preserving hue shift modulo \( 360^\circ \),
+optional byte RGB tint, and basis-point opacity \( p \in [0, 10000] \).
+
+\begin{proposition}[Color Invariants and Laws]\label{prop:color-algebra}
+All color operators preserve \( h \in [0, 359] \), \( p \in [0, 10000] \), and byte RGB bounds,
+while satisfying \( \operatorname{invert}^2 = \mathrm{id} \),
+\( \operatorname{grayscale}^2 = \operatorname{grayscale} \), and additive hue shifts
+modulo~\( 360 \).
+\end{proposition}
+
+\section{Compilation, Normalization, and Budget Soundness}
+
+\begin{theorem}[Resource Budget and Column Partition Soundness]\label{thm:budget-soundness}
+Whenever compilation succeeds with render plan \( \Pi \), we have
+\( 1 \le |\Pi.\mathrm{items}| \le 32 \), flattening \( \Pi.\mathrm{columns} \) equals
+\( \Pi.\mathrm{items} \), and every compiled item satisfies non-empty token, temporal, and color
+invariants.
+\end{theorem}
+
+\begin{theorem}[End-to-End Request Budget Soundness]\label{thm:end-to-end-budget}
+End-to-end compilation from a decoded request via \texttt{compileRequest} yields a render plan
+\( \Pi \) satisfying all budget and column-partition invariants.
+\end{theorem}
+
+\begin{theorem}[Algebraic Rewrite Soundness]\label{thm:rewrite-soundness}
+Nested self-canceling or fusing expressions compile identically to their normal forms:
+\( \operatorname{rotate}_{270} \circ \operatorname{rotate}_{90} = \mathrm{id} \),
+\( \operatorname{flipH}^2 = \mathrm{id} \), \( \operatorname{flipV}^2 = \mathrm{id} \),
+\( \operatorname{invert}^2 = \mathrm{id} \),
+\( \operatorname{grayscale}^2 = \operatorname{grayscale} \),
+and \( \operatorname{reverse}^2 = \mathrm{id} \).
+\end{theorem}
+
+\begin{proposition}[Backward Compatibility on Plain Stacks]\label{prop:plain-stack}
+Every valid sequence of plain emote tokens \( \tau_1 \, \dots \, \tau_n \) (\( 1 \le n \le 32 \))
+compiles to items preserving exact token order.
+\end{proposition}
+
+\begin{remark}[Empty Source Rejection]\label{rem:empty-reject}
+Empty source input deterministically returns the \texttt{empty\_program} diagnostic.
+\end{remark}
+
+\end{document}
