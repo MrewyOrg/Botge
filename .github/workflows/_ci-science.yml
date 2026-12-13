@@ -188,11 +188,14 @@ jobs:
       - name: Lint and type-check the sidecar
         run: |
           .venv/bin/python -m ruff check \
-            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py
+            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py \
+            sidecars/*.py sidecars/tests/*.py
           .venv/bin/python -m ruff format --check \
-            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py
+            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py \
+            sidecars/*.py sidecars/tests/*.py
           PYTHONPATH=chemistry .venv/bin/python -m pyright \
-            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py
+            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py \
+            sidecars/*.py sidecars/tests/*.py
 
       - name: Test the chemistry sidecar and enforce coverage
         run: |
@@ -266,9 +269,12 @@ jobs:
 
       - name: Lint and type-check the sidecar
         run: |
-          .venv/bin/python -m ruff check analysis/*.py analysis/tests/*.py
-          .venv/bin/python -m ruff format --check analysis/*.py analysis/tests/*.py
-          PYTHONPATH=analysis .venv/bin/python -m pyright analysis/*.py analysis/tests/*.py
+          .venv/bin/python -m ruff check \
+            analysis/*.py analysis/tests/*.py sidecars/*.py sidecars/tests/*.py
+          .venv/bin/python -m ruff format --check \
+            analysis/*.py analysis/tests/*.py sidecars/*.py sidecars/tests/*.py
+          PYTHONPATH=analysis .venv/bin/python -m pyright \
+            analysis/*.py analysis/tests/*.py sidecars/*.py sidecars/tests/*.py
 
       - name: Test the analysis sidecar and enforce coverage
         run: |

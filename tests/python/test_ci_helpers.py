@@ -60,10 +60,35 @@ def test_filter_comments_and_missing_paths(tmp_path: Path) -> None:
     (tmp_path / 'dir#name.txt').write_text('ok', encoding='utf-8')
     filters = validate_filters.parse_filters(text)
     errors = validate_filters.validate_paths(filters, tmp_path)
-    assert len(errors) == 3
+    assert len(errors) == 4
     assert 'missing.txt' in errors[0]
     assert 'missing_dir/**' in errors[1]
     assert '!missing_dir/skip.txt' in errors[2]
+    assert '.github/workflows/future.yml' in errors[3]
+
+
+def test_validate_workflow_references(tmp_path: Path) -> None:
+    """Missing and unused filter keys across `ci.yml` and `release.yml` are flagged."""
+    workflows = tmp_path / '.github' / 'workflows'
+    workflows.mkdir(parents=True)
+    (workflows / 'ci.yml').write_text(
+        'outputs:\n  rust: ${{ steps.paths.outputs.rust }}\n'
+        '  ghost: ${{ steps.paths.outputs.ghost }}\n',
+        encoding='utf-8',
+    )
+    (workflows / 'release.yml').write_text(
+        'outputs:\n  bot: ${{ steps.changes.outputs.release-bot }}\n',
+        encoding='utf-8',
+    )
+    (tmp_path / 'Cargo.toml').write_text('', encoding='utf-8')
+    filters_file = tmp_path / '.github' / 'ci-filters.yml'
+    filters_file.write_text(
+        "rust:\n  - 'Cargo.toml'\nrelease-bot:\n  - 'Cargo.toml'\norphan:\n  - 'Cargo.toml'\n",
+        encoding='utf-8',
+    )
+    with pytest.raises(ValueError, match='undefined CI filter: ghost') as exc_info:
+        validate_filters.validate_file(filters_file, tmp_path)
+    assert 'Unused CI filter not referenced by ci.yml or release.yml: orphan' in str(exc_info.value)
 
 
 def test_validate_filters_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
