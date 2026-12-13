@@ -49,7 +49,10 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
       Err(err) => return ServerMessage::result(ResultStatus::Error, err.to_string(), None),
     };
 
-    if matches!(service, DeployService::Quantum | DeployService::Chemistry) {
+    if matches!(
+      service,
+      DeployService::Quantum | DeployService::Chemistry | DeployService::Analysis
+    ) {
       match self.service_configured(&state, service).await {
         Ok(true) => {}
         Ok(false) => {

@@ -9,41 +9,57 @@ from botge_dev.proofs import common, core
 
 
 def test_blank_lean_comments_preserves_strings_and_newlines() -> None:
-    """Comments are blanked while strings, escapes, and line counts stay intact."""
+    """Comments are blanked while strings, escaped quotes/backslashes, and line counts stay."""
     source = (
         '-- sorry line comment\n'
         '/- outer /- nested sorry -/ still comment -/\n'
         'def s := "-- sorry \\"not a comment\\""\n'
+        'def esc := "\\\\" -- trailing comment sorry\n'
+        'theorem leaked : False := by sorry\n'
     )
     cleaned = common.blank_lean_comments(source)
     assert cleaned.count('\n') == source.count('\n')
-    assert 'sorry' not in cleaned.splitlines()[0]
-    assert 'sorry' not in cleaned.splitlines()[1]
-    assert '"-- sorry \\"not a comment\\""' in cleaned.splitlines()[2]
+    lines = cleaned.splitlines()
+    assert 'sorry' not in lines[0]
+    assert 'sorry' not in lines[1]
+    assert '"-- sorry \\"not a comment\\""' in lines[2]
+    assert '"\\\\"' in lines[3]
+    assert 'sorry' not in lines[3]
+    assert 'sorry' in lines[4]
 
 
 def test_scan_lean_hygiene_detects_forbidden_and_ignores_comments(tmp_path: Path) -> None:
-    """Hygiene scan rejects forbidden constructs in code but ignores commented ones."""
+    """Hygiene scan rejects forbidden constructs across root and submodules."""
     lean_root = tmp_path / 'proofs' / 'lean'
     mod_dir = lean_root / 'BotgeCoreLean'
     mod_dir.mkdir(parents=True)
+    (lean_root / 'BotgeCoreLean.lean').write_text('import BotgeCoreLean.Clean\n', encoding='utf-8')
     (mod_dir / 'Clean.lean').write_text(
         '-- sorry\n/- axiom bad : Prop -/\ntheorem ok : True := trivial\n',
         encoding='utf-8',
     )
     assert core.scan_core_lean(tmp_path) == []
 
+    root_lean = lean_root / 'BotgeCoreLean.lean'
+    root_lean.write_text('theorem root_leak : False := by sorry\n', encoding='utf-8')
+    root_failures = core.scan_core_lean(tmp_path)
+    assert len(root_failures) == 1
+    assert 'BotgeCoreLean.lean:1: `sorry`' in root_failures[0]
+
+    (lean_root / 'BotgeCoreLean.lean').write_text('import BotgeCoreLean.Dirty\n', encoding='utf-8')
     (mod_dir / 'Dirty.lean').write_text(
         'theorem bad : False := by sorry\n'
         'axiom custom : Prop\n'
-        'theorem dec : True := by native_decide\n',
+        'theorem dec : True := by native_decide\n'
+        'opaque hidden : Nat\n',
         encoding='utf-8',
     )
     failures = core.scan_core_lean(tmp_path)
-    assert len(failures) == 3
+    assert len(failures) == 4
     assert '`sorry`' in failures[0]
     assert 'axiom declaration' in failures[1]
     assert '`native_decide`' in failures[2]
+    assert '`opaque` declaration' in failures[3]
 
 
 def test_run_checked_returns_stdout_and_raises_on_failure() -> None:

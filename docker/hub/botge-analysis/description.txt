@@ -1,0 +1,1 @@
+Optional CPU-only harmonic path-integral sidecar powering Botge's /path-emote.

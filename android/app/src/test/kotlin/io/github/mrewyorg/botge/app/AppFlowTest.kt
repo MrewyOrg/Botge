@@ -38,14 +38,17 @@ class AppFlowTest {
     val compose = createEmptyComposeRule()
 
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
 
     private fun launch(container: TestContainer): ActivityScenario<MainActivity> {
         application.containerOverride = container
-        return ActivityScenario.launch(MainActivity::class.java)
+        return ActivityScenario.launch(MainActivity::class.java).also(scenarios::add)
     }
 
     @After
     fun reset() {
+        scenarios.forEach(ActivityScenario<MainActivity>::close)
+        scenarios.clear()
         application.containerOverride = null
     }
 

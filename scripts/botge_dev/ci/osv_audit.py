@@ -1,6 +1,7 @@
 """Check an OSV-Scanner JSON report, blocking only on critical vulnerabilities."""
 
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Annotated, cast
@@ -27,9 +28,10 @@ def _score(group: dict[str, object]) -> float | None:
     if not isinstance(raw, str) or not raw:
         return None
     try:
-        return float(raw)
+        value = float(raw)
     except ValueError:
         return None
+    return value if math.isfinite(value) else None
 
 
 def evaluate_report(payload: object) -> tuple[list[str], list[str]]:
@@ -42,9 +44,13 @@ def evaluate_report(payload: object) -> tuple[list[str], list[str]]:
     if not isinstance(payload, dict):
         msg = 'OSV report must be a JSON object'
         raise TypeError(msg)
+    payload_map = cast('dict[str, object]', payload)
+    if 'results' not in payload_map:
+        msg = "OSV report is missing 'results'"
+        raise TypeError(msg)
     critical: list[str] = []
     other: list[str] = []
-    for result in _objects(cast('dict[str, object]', payload).get('results'), 'results'):
+    for result in _objects(payload_map['results'], 'results'):
         for entry in _objects(result.get('packages'), 'packages'):
             package = entry.get('package')
             if not isinstance(package, dict):
@@ -54,7 +60,15 @@ def evaluate_report(payload: object) -> tuple[list[str], list[str]]:
             name = f'{details.get("name", "unknown")}@{details.get("version", "unknown")}'
             for group in _objects(entry.get('groups'), 'groups'):
                 ids = group.get('ids')
-                label = ', '.join(cast('list[str]', ids)) if isinstance(ids, list) else 'unknown'
+                if ids is None:
+                    label = 'unknown'
+                elif isinstance(ids, list) and all(
+                    isinstance(item, str) for item in cast('list[object]', ids)
+                ):
+                    label = ', '.join(cast('list[str]', ids)) or 'unknown'
+                else:
+                    msg = 'OSV group ids must be an array of strings'
+                    raise TypeError(msg)
                 score = _score(group)
                 finding = f'{name}: {label}'
                 if score is not None and score >= CRITICAL_SCORE:

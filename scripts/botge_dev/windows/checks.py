@@ -101,8 +101,10 @@ def test_command() -> None:
     if sys.platform == 'win32':
         _test(windows_root, dotnet, APP_TESTS, assembly='Botge', extra=('-p:Platform=x64',))
     reports = sorted(results.glob('*/coverage.cobertura.xml'))
-    if not reports:
-        fail('Coverlet did not write a coverage report.')
+    expected_reports = 2 if sys.platform == 'win32' else 1
+    if len(reports) < expected_reports:
+        msg = f'Coverlet wrote {len(reports)} coverage report(s); need {expected_reports}.'
+        fail(msg)
     failures = check_windows_coverage(reports)
     if failures:
         fail('\n'.join(failures))
@@ -127,6 +129,8 @@ def publish_command(
         fail('Publishing the WinUI app needs Windows.')
     windows_root = repo_root() / WINDOWS_DIR
     dotnet = require_tool('dotnet')
+    ci_env = {**os.environ, 'CI': 'true'}
+    run((dotnet, 'restore', SOLUTION, '--nologo'), cwd=windows_root, env=ci_env)
     makeappx = find_sdk_tool('makeappx.exe')
     template = (windows_root / MANIFEST_TEMPLATE).read_text(encoding='utf-8')
     version = read_app_version(windows_root)
@@ -134,8 +138,6 @@ def publish_command(
     publish_dir = windows_root / 'publish'
     stage_root = publish_dir / 'stage'
     shutil.rmtree(stage_root, ignore_errors=True)
-    ci_env = {**os.environ, 'CI': 'true'}
-    run((dotnet, 'restore', SOLUTION, '--nologo'), cwd=windows_root, env=ci_env)
     produced: list[Path] = []
     for runtime, platform, arch in PUBLISH_PLATFORMS:
         stage_dir = stage_root / runtime
@@ -233,6 +235,14 @@ def _test(
     )
 
 
+def _strip_dot_slash(raw: str) -> str:
+    """Normalize backslashes and strip leading `./` path segments while keeping dotfiles."""
+    normalized = raw.replace('\\', '/')
+    while normalized.startswith('./'):
+        normalized = normalized.removeprefix('./')
+    return normalized
+
+
 def _group_staged_files(root: Path, files: tuple[str, ...], *, win32: bool) -> dict[str, list[str]]:
     project_dirs = [
         ('windows/Botge.Core.Tests/', CORE_TESTS),
@@ -255,7 +265,7 @@ def _group_staged_files(root: Path, files: tuple[str, ...], *, win32: bool) -> d
             except ValueError:
                 continue
         else:
-            relative = raw.replace('\\', '/').lstrip('./')
+            relative = _strip_dot_slash(raw)
         for prefix, project in project_dirs:
             if relative.startswith(prefix):
                 grouped.setdefault(project, []).append(relative.removeprefix(prefix))

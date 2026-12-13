@@ -31,10 +31,12 @@ public sealed class EmoteFrameLoaderTests
         var url2 = new Uri("https://cdn.example.com/2.png");
         var url3 = new Uri("https://cdn.example.com/3.png");
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         handler.Add(url1, _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(png) });
         handler.AddAsync(url2, async ct =>
         {
+            _ = entered.TrySetResult();
             await gate.Task.WaitAsync(ct);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(png) };
         });
@@ -53,6 +55,7 @@ public sealed class EmoteFrameLoaderTests
 
         // Hold the single semaphore slot on url2, then queue two throttled loads for url3.
         var holding = loader.LoadAsync(url2, animationsEnabled: false, throttled: true);
+        await entered.Task;
         var throttledFirst = loader.LoadAsync(url3, animationsEnabled: false, throttled: true);
         var throttledSecond = loader.LoadAsync(url3, animationsEnabled: false, throttled: true);
         _ = gate.TrySetResult();

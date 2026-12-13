@@ -52,7 +52,6 @@ pub struct HttpReleaseFetcher {
   client: reqwest::Client,
 }
 
-#[cfg_attr(coverage_nightly, coverage(off))]
 impl ReleaseFetcher for HttpReleaseFetcher {
   async fn fetch_bytes(
     &self,

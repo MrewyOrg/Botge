@@ -14,8 +14,17 @@ class ChemistrySymbolicTests(unittest.TestCase):
 
     def test_valid_invariants_pass(self) -> None:
         """All symbolic stoichiometry, commutativity, and Z3 projection checks pass."""
-        sym.main()
         runpy.run_path(str(SCRIPT_PATH), run_name='__main__')
+
+    def test_stoichiometry_catches_imbalanced_and_negative_products(self) -> None:
+        """Corrupted product heavy-atom counts fail conservation or non-negativity checks."""
+        empty_counts: dict[str, int] = {}
+        imbalanced = (('bad_rxn', {'C': 4}, {'C': 4}, {'C': 7}, empty_counts),)
+        with self.assertRaisesRegex(SystemExit, 'bad_rxn: mismatch'):
+            sym.verify_stoichiometry_sympy(imbalanced)
+        negative = (('neg_rxn', {'C': 4}, {'C': 4}, {'C': -1}, empty_counts),)
+        with self.assertRaisesRegex(SystemExit, 'neg_rxn: negative count for C'):
+            sym.verify_stoichiometry_sympy(negative)
 
     def test_z3_catches_broken_avoidance_threshold(self) -> None:
         """Lowering `min_avoid_pool` to 4 leaves `M_b = 3` un-avoided, caught by Z3."""

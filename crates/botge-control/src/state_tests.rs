@@ -6,13 +6,13 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::{assert_matches, fs, os::unix::fs::PermissionsExt as _, path::Path};
+use std::{fs, os::unix::fs::PermissionsExt as _, path::Path};
 
 use anyhow::Result;
 use tempfile::tempdir;
 
 use super::{ControlState, HistoryEntry, STATE_FILE_MODE};
-use crate::{DeployService, ImageDigest, ImageRef};
+use crate::{DeployService, ImageDigest, ImageRef, compose::tests::assert_err_contains};
 
 fn sample_ref(service: DeployService, hex_char: char) -> Result<ImageRef> {
   let digest = ImageDigest::parse(&format!("sha256:{}", hex_char.to_string().repeat(64)))?;
@@ -28,13 +28,16 @@ fn load_missing_returns_default_and_rejects_bad_version() -> Result<()> {
 
   let bad_version = dir.path().join("bad.json");
   fs::write(&bad_version, r#"{"version":99,"services":{}}"#)?;
-  assert_matches!(ControlState::load(&bad_version), Err(_));
+  assert_err_contains(
+    ControlState::load(&bad_version),
+    "Unsupported state.json version: 99",
+  );
 
   let corrupt = dir.path().join("corrupt.json");
   fs::write(&corrupt, "{not-json")?;
-  assert_matches!(ControlState::load(&corrupt), Err(_));
+  assert_err_contains(ControlState::load(&corrupt), "Failed to parse state file");
 
-  assert_matches!(ControlState::load(dir.path()), Err(_));
+  assert_err_contains(ControlState::load(dir.path()), "read state file");
   Ok(())
 }
 
@@ -105,9 +108,12 @@ fn record_deploy_deduplicates_trims_and_persists_with_0600_mode() -> Result<()> 
   let reloaded = ControlState::load(&path)?;
   assert_eq!(reloaded, state);
 
-  assert_matches!(state.save_atomic(Path::new("")), Err(_));
-  assert_matches!(state.save_atomic(dir.path()), Err(_));
-  assert_matches!(state.save_atomic(&path.join("under-file.json")), Err(_));
+  assert_err_contains(state.save_atomic(Path::new("")), "parent");
+  assert_err_contains(state.save_atomic(dir.path()), "Failed to persist");
+  assert_err_contains(
+    state.save_atomic(&path.join("under-file.json")),
+    "Failed to create parent directory",
+  );
 
   state.record_deploy(
     DeployService::Quantum,

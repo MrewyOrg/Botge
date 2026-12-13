@@ -136,11 +136,11 @@ public sealed class RegressionTests
         var empty = SevenTvDiscovery.Parse(missingFlags);
         Assert.Empty(empty.Emotes);
 
-        _ = Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("[]"));
-        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("[]"));
-        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state"}"""));
-        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state","state":{"phase":"round","round":-1,"rounds":1,"roundMs":100}}"""));
-        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"error","message":123}"""));
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("[]")).Failure);
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => GameMessage.Parse("[]")).Failure);
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state"}""")).Failure);
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state","state":{"phase":"round","round":-1,"rounds":1,"roundMs":100}}""")).Failure);
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"error","message":123}""")).Failure);
         Assert.Null(GameMessage.Parse("""{"type":"future_event"}"""));
     }
 
@@ -150,8 +150,10 @@ public sealed class RegressionTests
         var filter = new EmoteFilter { Tags = "Funny, CAT" };
         Assert.Equal(["funny", "cat"], filter.TagTerms);
 
-        _ = Assert.Throws<ConfigurationException>(() => AppConfiguration.Parse(
-            "https://botge.example.com/app/v1", "12345678901234567", false, "+4317"));
+        Assert.Equal(
+            ConfigurationFailure.InvalidRedirectPort,
+            Assert.Throws<ConfigurationException>(() => AppConfiguration.Parse(
+                "https://botge.example.com/app/v1", "12345678901234567", false, "+4317")).Failure);
 
         var directory = Directory.CreateTempSubdirectory("botge-cfg-");
         try
@@ -166,10 +168,16 @@ public sealed class RegressionTests
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(cfgFile, UnixFileMode.None);
-                Assert.Equal(
-                    ConfigurationFailure.InvalidApiBaseUrl,
-                    Assert.Throws<ConfigurationException>(() => LocalConfiguration.Load(directory.FullName, false)).Failure);
-                File.SetUnixFileMode(cfgFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                try
+                {
+                    Assert.Equal(
+                        ConfigurationFailure.InvalidApiBaseUrl,
+                        Assert.Throws<ConfigurationException>(() => LocalConfiguration.Load(directory.FullName, false)).Failure);
+                }
+                finally
+                {
+                    File.SetUnixFileMode(cfgFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
             }
             else
             {

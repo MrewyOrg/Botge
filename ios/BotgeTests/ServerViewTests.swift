@@ -48,9 +48,12 @@ struct ServerViewTests {
     let model = await Self.model()
     await Hosting.show(NavigationStack { ServerView(model: model) }, model: model.app) {
       model.voiceDraft.isStatusEnabled = true
-      try? await Task.sleep(for: .milliseconds(200))
+      await Fixtures.wait { model.app.hasUnsavedServerChanges }
       #expect(model.app.hasUnsavedServerChanges)
       await model.save()
+      await Fixtures.wait { !model.app.hasUnsavedServerChanges }
+      #expect(!model.app.hasUnsavedServerChanges)
+      #expect(model.saveFailure == nil)
     }
   }
 

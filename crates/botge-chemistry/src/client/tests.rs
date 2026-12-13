@@ -14,7 +14,7 @@ use axum::{
 };
 use botge_test_support::{TestLogs, TestServer};
 use serde_json::{Value, json};
-use tokio::{io::AsyncWriteExt as _, net::TcpListener, sync::Notify};
+use tokio::{io::AsyncWriteExt as _, net::TcpListener};
 
 use super::*;
 use crate::{Condition, substrate_index};
@@ -121,39 +121,22 @@ async fn posts_react_with_bearer_and_maps_status_codes() -> Result<()> {
 
 #[tokio::test]
 async fn rejects_busy_saturated_timeouts_and_truncated_bodies() -> Result<()> {
-  let release = Arc::new(Notify::new());
-  let gate = Arc::clone(&release);
-  let slow_router = Router::new().route(
-    "/v1/react",
-    post(move || {
-      let gate = Arc::clone(&gate);
-      async move {
-        gate.notified().await;
-        AxumStatus::SERVICE_UNAVAILABLE
-      }
-    }),
-  );
+  let slow_router = Router::new().route("/v1/react", post(std::future::pending::<AxumStatus>));
   let slow_server = TestServer::start(slow_router).await?;
-  let client = Arc::new(ChemistryClient::with_timeout(
-    &slow_server.origin,
-    None,
-    Duration::from_secs(2),
-  )?);
-  let mut pending = Vec::new();
-  for _ in 0..MAX_IN_FLIGHT {
-    let client = Arc::clone(&client);
-    pending.push(tokio::spawn(async move {
-      client.react(&sample_request()).await
-    }));
-  }
-  while client.in_flight.available_permits() > 0 {
-    tokio::task::yield_now().await;
-  }
+  let client = ChemistryClient::with_timeout(&slow_server.origin, None, Duration::from_secs(2))?;
+  let held = client
+    .in_flight
+    .acquire_many(u32::try_from(MAX_IN_FLIGHT)?)
+    .await?;
   assert_eq!(client.react(&sample_request()).await, Err(ChemError::Busy));
-  release.notify_waiters();
-  for task in pending {
-    assert_eq!(task.await?, Err(ChemError::Unavailable));
-  }
+  drop(held);
+
+  let (unavail_server, _) = sidecar(503, "{}".into()).await?;
+  let unavail_client = ChemistryClient::new(&unavail_server.origin, None)?;
+  assert_eq!(
+    unavail_client.react(&sample_request()).await,
+    Err(ChemError::Unavailable)
+  );
 
   let timeout_client =
     ChemistryClient::with_timeout(&slow_server.origin, None, Duration::from_millis(20))?;

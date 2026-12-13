@@ -103,7 +103,7 @@ fn records_outcomes_and_times_only_successful_renders() {
     Some("3")
   );
   // Every family is introduced exactly once, and no line is left empty.
-  assert_eq!(text.matches("# TYPE ").count(), 7);
+  assert_eq!(text.matches("# TYPE ").count(), 8);
   assert!(text.lines().all(|line| !line.is_empty()));
 }
 
@@ -130,6 +130,32 @@ fn counts_every_chemistry_outcome_under_its_own_label() {
   );
   for (_, label) in outcomes {
     let series = format!("botge_chemistry_reactions_total{{outcome=\"{label}\"}}");
+    assert_eq!(value(&text, &series).as_deref(), Some("1"), "{label}");
+  }
+}
+
+#[test]
+fn counts_every_analysis_outcome_under_its_own_label() {
+  let metrics = Metrics::default();
+  metrics.command("path-emote");
+  let outcomes = [
+    (AnalysisOutcome::Sampled, "sampled"),
+    (AnalysisOutcome::TooFew, "too_few"),
+    (AnalysisOutcome::Busy, "busy"),
+    (AnalysisOutcome::Unavailable, "unavailable"),
+    (AnalysisOutcome::Refused, "refused"),
+    (AnalysisOutcome::Invalid, "invalid"),
+  ];
+  for (outcome, _) in outcomes {
+    metrics.analysis(outcome);
+  }
+  let text = metrics.render(0);
+  assert_eq!(
+    value(&text, "botge_commands_total{command=\"path-emote\"}").as_deref(),
+    Some("1")
+  );
+  for (_, label) in outcomes {
+    let series = format!("botge_analysis_requests_total{{outcome=\"{label}\"}}");
     assert_eq!(value(&text, &series).as_deref(), Some("1"), "{label}");
   }
 }

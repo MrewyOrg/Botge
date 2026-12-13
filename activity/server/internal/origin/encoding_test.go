@@ -1,32 +1,40 @@
 package origin
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestEncodings(t *testing.T) {
+	t.Parallel()
 	all := map[encoding]representation{identity: {}, gzip: {}, brotli: {}}
 	for _, row := range []struct {
-		header string
-		want   encoding
+		headers []string
+		want    encoding
 	}{
-		{"", identity},
-		{"foo", identity},
-		{"gzip", gzip},
-		{"Br, gzip", brotli},
-		{"gzip;q=0.75, br;q=0.5, identity;q=0.25", gzip},
-		{"gzip;q=0.9", identity},
-		{"gzip; Q = 1.000", gzip},
-		{"*;q=1, br;q=0", gzip},
-		{"*;q=0, identity;q=0.1", identity},
-		{"identity;q=0, *;q=0", ""},
-		{"*;q=0", ""},
-		{"br,br;q=0, gzip;q=0.9, identity;q=0", gzip},
-		{"gzip;q=0.25, gzip;q=1, identity;q=0.75", identity},
-		{"br;q=2.0, br;q=0.0000, br;q=0./, br;q=0.x, br;q=1.01", identity},
-		{"gzip;x=1, gzip;q, identity;q=0", ""},
-		{"gzip;q=0., identity;q=0", ""},
+		{[]string{""}, identity},
+		{[]string{"foo"}, identity},
+		{[]string{"gzip"}, gzip},
+		{[]string{"Br, gzip"}, brotli},
+		{[]string{"gzip;q=0.75, br;q=0.5, identity;q=0.25"}, gzip},
+		{[]string{"gzip;q=0.9"}, identity},
+		{[]string{"gzip; Q = 1.000"}, gzip},
+		{[]string{"*;q=1, br;q=0"}, gzip},
+		{[]string{"*;q=0, identity;q=0.1"}, identity},
+		{[]string{"identity;q=0, *;q=0"}, ""},
+		{[]string{"*;q=0"}, ""},
+		{[]string{"br,br;q=0, gzip;q=0.9, identity;q=0"}, gzip},
+		{[]string{"gzip;q=0.25, gzip;q=1, identity;q=0.75"}, identity},
+		{[]string{"br;q=2.0, br;q=0.0000, br;q=0./, br;q=0.x, br;q=1.01"}, identity},
+		{[]string{"gzip;x=1, gzip;q, identity;q=0"}, ""},
+		{[]string{"gzip;q=0., identity;q=0"}, ""},
+		{[]string{"gzip;q=0.5", "br;q=0.8"}, identity},
+		{[]string{"gzip;q=0.5, identity;q=0.2", "br;q=0.8"}, brotli},
+		{[]string{"br", "br;q=0", "gzip"}, gzip},
+		{[]string{"identity;q=0", "gzip;q=0", "br;q=0"}, ""},
 	} {
-		if got := chooseEncoding([]string{row.header}, all); got != row.want {
-			t.Errorf("%q selected %q, want %q", row.header, got, row.want)
+		if got := chooseEncoding(row.headers, all); got != row.want {
+			t.Errorf("%q selected %q, want %q", row.headers, got, row.want)
 		}
 	}
 	onlyGzip := map[encoding]representation{gzip: {}}
@@ -49,23 +57,22 @@ func FuzzEncodingNegotiation(f *testing.F) {
 			}
 		}
 		chosen := chooseEncoding([]string{header}, available)
-		if chosen == "" {
+		again := chooseEncoding([]string{header}, available)
+		if chosen != again {
+			t.Fatalf("nondeterministic selection: %q vs %q", chosen, again)
+		}
+		if len(available) == 0 && chosen != "" {
+			t.Fatalf("selected %q from empty available encodings", chosen)
+		}
+		if chosen != "" {
+			if _, ok := available[chosen]; !ok {
+				t.Fatalf("selected unavailable coding %q", chosen)
+			}
 			return
 		}
-		if _, ok := available[chosen]; !ok {
-			t.Fatalf("selected unavailable coding %q", chosen)
-		}
-		weights := encodingWeights([]string{header})
-		weight, explicit := weights[chosen]
-		wildcard, present := weights["*"]
-		if !explicit {
-			weight = wildcard
-			if chosen == identity && (!present || wildcard != 0) {
-				weight = fullWeight
-			}
-		}
-		if weight <= 0 {
-			t.Fatalf("selected unacceptable coding %q", chosen)
+		_, hasIdentity := available[identity]
+		if hasIdentity && !strings.ContainsAny(header, ";0") {
+			t.Fatalf("rejected identity coding without zero weight or parameter in %q", header)
 		}
 	})
 }

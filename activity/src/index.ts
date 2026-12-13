@@ -15,7 +15,7 @@
 
 import { DiscordSDK } from '@discord/embedded-app-sdk';
 
-import demoEmoteUrl from '../../assets/botge-emoji.png';
+import demoEmoteUrl from '../../assets/botge-emoji-christmas.png';
 import { type ActivityOperation, createActivityApi, waitForDiscord } from './activity-api.ts';
 import { watchCatalog } from './catalog/catalog-watch.ts';
 import { parseCatalog } from './catalog/catalog.ts';

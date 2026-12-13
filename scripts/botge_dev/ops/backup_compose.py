@@ -1,6 +1,5 @@
 """Create a verified offline backup of the Compose bot database."""
 
-import fcntl
 import hashlib
 import json
 import os
@@ -64,6 +63,7 @@ def _copy_and_verify(
             env=env,
             capture=False,
         )
+        db_path.chmod(0o600)
         uid_gid = f'{os.getuid()}:{os.getgid()}'
         _run_docker(
             docker,
@@ -104,25 +104,24 @@ def _copy_and_verify(
             raise SystemExit(restart.returncode)
 
 
-def backup_compose(backup_dir: Path) -> None:
-    """Stop the Compose bot briefly, copy `botge.redb`, verify it offline, and restart."""
-    resolved_dir = backup_dir.resolve()
-    if resolved_dir.exists():
-        msg = 'Choose a new backup directory; existing backups are never overwritten.'
+def _validated_env() -> tuple[Path, Path]:
+    """Validate platform, required env vars, and POSIX lock path for Compose backups."""
+    if sys.platform == 'win32':
+        msg = 'Compose backup requires a POSIX host for file locking and container user mapping.'
         raise SystemExit(msg)
-
     botge_dir_raw = os.environ.get('BOTGE_DIR')
     if not botge_dir_raw:
         msg = 'Set BOTGE_DIR to the installation directory.'
         raise SystemExit(msg)
-    botge_dir = Path(botge_dir_raw)
-
     lock_path_raw = os.environ.get('BOTGE_CONTROL_LOCK')
     if not lock_path_raw:
         msg = 'Set BOTGE_CONTROL_LOCK to the same lock used by the control handler.'
         raise SystemExit(msg)
+    return Path(botge_dir_raw), Path(lock_path_raw)
 
-    docker = require_tool('docker')
+
+def _pinned_compose_env(botge_dir: Path) -> dict[str, str]:
+    """Copy environment and apply validated `.botge-image` pin when present."""
     env = dict(os.environ)
     image_file = botge_dir / '.botge-image'
     if image_file.is_file():
@@ -131,8 +130,26 @@ def backup_compose(backup_dir: Path) -> None:
             msg = f'Invalid pinned image in {image_file}'
             raise SystemExit(msg)
         env['BOTGE_IMAGE'] = pinned_image
+    return env
 
-    with Path(lock_path_raw).open('w', encoding='utf-8') as lock_handle:
+
+def backup_compose(backup_dir: Path) -> None:
+    """Stop the Compose bot briefly, copy `botge.redb`, verify it offline, and restart."""
+    resolved_dir = backup_dir.resolve()
+    if any(ch in str(resolved_dir) for ch in (',', '\n', '\r')):
+        msg = 'Backup directory path must not contain commas or newlines.'
+        raise SystemExit(msg)
+    if resolved_dir.exists():
+        msg = 'Choose a new backup directory; existing backups are never overwritten.'
+        raise SystemExit(msg)
+    botge_dir, lock_path = _validated_env()
+
+    docker = require_tool('docker')
+    env = _pinned_compose_env(botge_dir)
+
+    with lock_path.open('a', encoding='utf-8') as lock_handle:
+        import fcntl  # noqa: PLC0415 - POSIX-only locking imported after platform guard.
+
         try:
             fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
@@ -161,7 +178,11 @@ def backup_compose(backup_dir: Path) -> None:
         )
         previous_umask = os.umask(0o077)
         try:
-            resolved_dir.mkdir(mode=0o700)
+            try:
+                resolved_dir.mkdir(mode=0o700)
+            except FileExistsError as exc:
+                msg = 'Choose a new backup directory; existing backups are never overwritten.'
+                raise SystemExit(msg) from exc
             _copy_and_verify(docker, container, image, resolved_dir, env)
 
             (resolved_dir / 'image-id').write_text(f'{image}\n', encoding='utf-8')

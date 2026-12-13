@@ -26,14 +26,19 @@ def verify_stdlib_only_imports(raw_stream: str) -> None:
     decoder = json.JSONDecoder()
     index = 0
     length = len(raw_stream)
+    seen_entries = False
     while index < length:
         while index < length and raw_stream[index].isspace():
             index += 1
         if index >= length:
             break
-        item, index = decoder.raw_decode(raw_stream, index)
+        try:
+            item, index = decoder.raw_decode(raw_stream, index)
+        except json.JSONDecodeError as exc:
+            fail(f'Invalid Go dependency JSON stream: {exc}')
         if not isinstance(item, dict):
             continue
+        seen_entries = True
         item_map = cast('dict[str, object]', item)
         if item_map.get('Standard'):
             continue
@@ -44,6 +49,8 @@ def verify_stdlib_only_imports(raw_stream: str) -> None:
         if module_path != 'github.com/MrewyOrg/Botge/activity/server':
             import_path = item_map.get('ImportPath', '<unknown>')
             fail(f'Activity origin imports a non-standard dependency: {import_path}')
+    if not seen_entries:
+        fail('Go dependency stream contained no package entries.')
 
 
 def _build_binary(go: str, server: Path, output: Path, *, env: dict[str, str]) -> None:

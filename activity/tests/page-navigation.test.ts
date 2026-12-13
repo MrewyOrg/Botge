@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
-import { beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 
-import html from '../index.html?raw';
 import { createPageNavigation } from '../src/page-navigation.ts';
 import { requireValue } from '../src/validation.ts';
+import { resetActivityDocument } from './fixtures/dom.ts';
 
 function element(selector: string): HTMLElement {
   return requireValue(document.querySelector<HTMLElement>(selector), `Missing ${selector}`);
@@ -14,13 +14,26 @@ function panels(): readonly HTMLDetailsElement[] {
   return [...document.querySelectorAll<HTMLDetailsElement>('#activity-settings details')];
 }
 
+const navigations: ReturnType<typeof createPageNavigation>[] = [];
+
+function createTrackedNavigation(): ReturnType<typeof createPageNavigation> {
+  const navigation = createPageNavigation();
+  navigations.push(navigation);
+  return navigation;
+}
+
 beforeEach(() => {
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
   window.history.replaceState(null, '', '/');
 });
 
+afterEach(() => {
+  for (const navigation of navigations) navigation.dispose();
+  navigations.length = 0;
+});
+
 test('switches pages in place and focuses the top heading of each page', () => {
-  createPageNavigation().enableSettings();
+  createTrackedNavigation().enableSettings();
   expect(panels().some((panel: Readonly<Pick<HTMLDetailsElement, 'open'>>) => panel.open)).toBe(
     false
   );
@@ -49,7 +62,7 @@ test('switches pages in place and focuses the top heading of each page', () => {
 });
 
 test('follows history navigation and ignores Settings until it is enabled', () => {
-  const navigation = createPageNavigation();
+  const navigation = createTrackedNavigation();
   window.history.pushState(null, '', '#activity-settings');
   window.dispatchEvent(new PopStateEvent('popstate'));
   expect(element('#activity-settings').hidden).toBe(true);
@@ -62,7 +75,7 @@ test('follows history navigation and ignores Settings until it is enabled', () =
 });
 
 test('shows the game page once it is enabled and notifies on every visit', () => {
-  const navigation = createPageNavigation();
+  const navigation = createTrackedNavigation();
   window.history.pushState(null, '', '#activity-game');
   window.dispatchEvent(new PopStateEvent('popstate'));
   expect(element('#activity-game').hidden).toBe(true);
@@ -90,7 +103,7 @@ test('shows the game page once it is enabled and notifies on every visit', () =>
 });
 
 test('resets the scroll before the game page positions itself', () => {
-  const navigation = createPageNavigation();
+  const navigation = createTrackedNavigation();
   const events: string[] = [];
   const root = document.documentElement;
   Object.defineProperty(root, 'scrollTop', {
@@ -109,7 +122,7 @@ test('resets the scroll before the game page positions itself', () => {
 });
 
 test('closes the catalog while a match is running', () => {
-  const navigation = createPageNavigation();
+  const navigation = createTrackedNavigation();
   navigation.enableSettings();
   navigation.enableGame(() => undefined);
   expect(

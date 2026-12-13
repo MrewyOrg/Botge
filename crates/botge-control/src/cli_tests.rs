@@ -6,8 +6,6 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::assert_matches;
-
 use anyhow::Result;
 use clap::Parser as _;
 
@@ -15,7 +13,7 @@ use super::{
   AccessCommand, Cli, CliDeployService, CliLogService, CliStack, Command, StackCommand,
   parse_instance, parse_optional_digest,
 };
-use crate::{DeployService, LogService, Stack};
+use crate::{DeployService, LogService, Stack, compose::tests::assert_err_contains};
 
 #[test]
 fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
@@ -24,7 +22,7 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
   assert_eq!(parse_instance("botge")?.as_str(), "botge");
   assert!(parse_optional_digest(Some(&digest))?.is_some());
   assert!(parse_optional_digest(None)?.is_none());
-  assert_matches!(parse_optional_digest(Some("bad")), Err(_));
+  assert_err_contains(parse_optional_digest(Some("bad")), "sha256");
 
   assert_eq!(
     DeployService::from(CliDeployService::Botge),
@@ -38,6 +36,10 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
     DeployService::from(CliDeployService::Chemistry),
     DeployService::Chemistry
   );
+  assert_eq!(
+    DeployService::from(CliDeployService::Analysis),
+    DeployService::Analysis
+  );
   assert_eq!(LogService::from(CliLogService::Nginx), LogService::Nginx);
   assert_eq!(LogService::from(CliLogService::Botge), LogService::Botge);
   assert_eq!(
@@ -48,9 +50,14 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
     LogService::from(CliLogService::Chemistry),
     LogService::Chemistry
   );
+  assert_eq!(
+    LogService::from(CliLogService::Analysis),
+    LogService::Analysis
+  );
   assert_eq!(Stack::from(CliStack::Activity), Stack::Activity);
   assert_eq!(Stack::from(CliStack::Quantum), Stack::Quantum);
   assert_eq!(Stack::from(CliStack::Chemistry), Stack::Chemistry);
+  assert_eq!(Stack::from(CliStack::Analysis), Stack::Analysis);
 
   let deploy = Cli::try_parse_from([
     "botge-control",

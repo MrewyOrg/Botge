@@ -83,15 +83,43 @@ struct AppModelTests {
   }
 
   @Test
-  func `searches open the Emotes tab and caches can be cleared`() async {
-    let model = await Fixtures.signedIn()
+  func `searches open the Emotes tab and caches can be cleared`() async throws {
+    let urlCache = URLCache(memoryCapacity: 1 << 20, diskCapacity: 0)
+    let request = try URLRequest(url: #require(URL(string: "https://botge.example.com/emote.png")))
+    let cachedResponse = try HTTPURLResponse(
+      url: #require(request.url),
+      statusCode: 200,
+      httpVersion: nil,
+      headerFields: ["Cache-Control": "max-age=60"]
+    )
+    let entry = try CachedURLResponse(
+      response: #require(cachedResponse),
+      data: Data("image".utf8)
+    )
+    urlCache.storeCachedResponse(entry, for: request)
+    #expect(urlCache.cachedResponse(for: request) != nil)
+
+    let snapshotDir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: snapshotDir) }
+    let model = AppModel(
+      configuration: .failure(.missingAPIBaseURL),
+      transport: FixtureTransport(),
+      store: MemorySecretStore(),
+      urlCache: urlCache,
+      sockets: FixtureSockets(),
+      snapshots: SnapshotCache(directory: snapshotDir)
+    )
     model.selectedTab = .settings
     model.search("  catJAM\n")
     #expect(model.selectedTab == .emotes)
     #expect(model.pendingSearch == "catJAM")
-    #expect(model.makeCatalogWatch() != nil)
-    #expect(model.makeGameClient() != nil)
+
+    let signedIn = await Fixtures.signedIn()
+    #expect(signedIn.makeCatalogWatch() != nil)
+    #expect(signedIn.makeGameClient() != nil)
+
     await model.clearImageCache()
+    #expect(model.urlCache.cachedResponse(for: request) == nil)
     #expect(model.urlCache.currentMemoryUsage == 0)
   }
 
@@ -99,6 +127,7 @@ struct AppModelTests {
   func `the Keychain service is the bundle ID and intents get the model`() async throws {
     let empty = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: empty) }
     let bundle = try #require(Bundle(url: empty))
     #expect(AppModel.keychainService(in: bundle) == "Botge")
     #expect(AppModel.keychainService(in: .main) == Bundle.main.bundleIdentifier)

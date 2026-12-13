@@ -4,8 +4,10 @@ import hashlib
 import io
 import json
 import tarfile
+from collections.abc import Mapping
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import URLError
 
 import pytest
 from botge_dev.core.process import CommandResult
@@ -34,6 +36,12 @@ def test_rust_coverage_gate() -> None:
         ]
     }
     assert coverage.check_rust_coverage(passing) == []
+    assert coverage.check_rust_coverage(passing, only_files=('crates/botge/src/lib.rs',)) == []
+    with pytest.raises(ValueError, match=r'missing\.rs'):
+        coverage.check_rust_coverage(
+            passing,
+            only_files=('crates/botge/src/lib.rs', 'crates/botge/src/missing.rs'),
+        )
     coverage.verify_rust_coverage_json(json.dumps(passing))
 
     failing = {
@@ -46,6 +54,8 @@ def test_rust_coverage_gate() -> None:
                         'summary': {
                             'lines': {'count': 10, 'percent': 90.0},
                             'branches': {'count': 0, 'percent': 0.0},
+                            'functions': {'count': 1, 'percent': 100.0},
+                            'regions': {'count': 1, 'percent': 100.0},
                         },
                     }
                 ],
@@ -79,6 +89,7 @@ def test_rust_coverage_gate() -> None:
         {'data': [{'totals': {'branches': {'count': 0}}, 'files': []}]},
         {'data': [{'totals': {'branches': {}}, 'files': []}]},
         {'data': [{'totals': {'branches': {'count': True}}, 'files': []}]},
+        {'data': [{'totals': {'branches': {'count': 1}}, 'files': []}]},
     ]
     for bad_val in bad_values:
         with pytest.raises(ValueError, match=r'.+'):
@@ -126,6 +137,7 @@ def test_rust_coverage_boundaries() -> None:
                         'summary': {
                             'lines': {'count': 0, 'percent': 0},
                             'branches': {'count': 2, 'percent': 95},
+                            'functions': {'count': 0, 'percent': 0},
                             'regions': {'count': 1, 'percent': 95},
                         },
                     }
@@ -145,20 +157,44 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
                     'totals': {'branches': {'count': 4}},
                     'files': [
                         {
-                            'filename': 'a.rs',
-                            'summary': {'lines': {'count': 4, 'percent': 100.0}},
-                        }
+                            'filename': './crates/botge-analysis/src/client.rs',
+                            'summary': {
+                                'lines': {'count': 4, 'percent': 100.0},
+                                'branches': {'count': 4, 'percent': 100.0},
+                                'functions': {'count': 1, 'percent': 100.0},
+                                'regions': {'count': 4, 'percent': 100.0},
+                            },
+                        },
+                        {
+                            'filename': str(tmp_path / 'crates/botge-analysis/src/types.rs'),
+                            'summary': {
+                                'lines': {'count': 2, 'percent': 100.0},
+                                'branches': {'count': 2, 'percent': 100.0},
+                                'functions': {'count': 1, 'percent': 100.0},
+                                'regions': {'count': 2, 'percent': 100.0},
+                            },
+                        },
                     ],
                 }
             ]
         }
     )
 
-    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+    seen_envs: list[Mapping[str, str] | None] = []
+
+    def fake_run(
+        cmd: tuple[str, ...],
+        *,
+        env: Mapping[str, str] | None = None,
+        **_kwargs: object,
+    ) -> CommandResult:
+        seen_envs.append(env)
         if 'active-toolchain' in cmd:
             return CommandResult(0, 'nightly-2026-11-23-aarch64 (default)', '')
         if 'report' in cmd:
             return CommandResult(0, cov_json, '')
+        if 'miri' in cmd:
+            return CommandResult(0, 'running 3 tests\n', '')
         return CommandResult(0, '', '')
 
     def _which(name: str) -> str:
@@ -175,12 +211,69 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         checks.coverage_command('--lib')
         monkeypatch.setenv('CARGO_LLVM_COV_TARGET_DIR', 'target/custom-cov')
         checks.coverage_command('--lib')
+        checks.coverage_command(
+            package=('botge-analysis',),
+            files=(
+                'crates/botge-analysis/src/client.rs',
+                str(tmp_path / 'crates/botge-analysis/src/types.rs'),
+            ),
+        )
+        checks.coverage_command(files=('./crates/botge-analysis/src/client.rs',))
+        with pytest.raises(SystemExit, match='Cannot infer crate'):
+            checks.coverage_command(files=('src/other.rs',))
+        with pytest.raises(SystemExit, match='outside repository root'):
+            checks.coverage_command(files=('/outside/crates/botge/src/lib.rs',))
         (tmp_path / 'Cargo.toml').write_text("[workspace.package]\nrust-version = '1.100.0'\n")
         checks.stable_command()
         checks.miri_command()
         checks.bench_command('stack')
     assert run_mock.call_count >= 17
     calls = [call.args[0] for call in run_mock.call_args_list]
+    assert ('/usr/bin/cargo', 'fmt', '--all', '--check') in calls
+    assert (
+        '/usr/bin/cargo',
+        'clippy',
+        '--workspace',
+        '--locked',
+        '--all-targets',
+        '--features',
+        'botge/nightly-bench',
+        '--',
+        '-D',
+        'warnings',
+    ) in calls
+    assert (
+        '/usr/bin/cargo',
+        'doc',
+        '--workspace',
+        '--locked',
+        '--no-deps',
+        '--document-private-items',
+    ) in calls
+    assert ('/usr/bin/cargo', 'test', '--workspace', '--locked', '--doc') in calls
+    assert (
+        '/usr/bin/cargo',
+        'hack',
+        'check',
+        '--workspace',
+        '--locked',
+        '--feature-powerset',
+        '--all-targets',
+    ) in calls
+    assert ('/usr/bin/cargo', 'udeps', '--workspace', '--locked', '--all-targets') in calls
+    assert any(
+        'llvm-cov' in cmd and '--fail-under-file-lines' in cmd and '95' in cmd for cmd in calls
+    )
+    assert any('llvm-cov' in cmd and '-p' in cmd and 'botge-analysis' in cmd for cmd in calls)
+    expected_cov_dir = 'target/llvm-cov-branch/nightly-2026-11-23-aarch64'
+    assert any(
+        env is not None and env.get('CARGO_LLVM_COV_TARGET_DIR') == expected_cov_dir
+        for env in seen_envs
+    )
+    assert any(
+        env is not None and env.get('CARGO_LLVM_COV_TARGET_DIR') == 'target/custom-cov'
+        for env in seen_envs
+    )
     assert (
         '/usr/bin/cargo',
         '+1.100.0',
@@ -191,6 +284,28 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         'target/stable',
     ) in calls
     assert all('nightly-bench' not in ' '.join(cmd) for cmd in calls if '+1.100.0' in cmd)
+    assert sum(1 for cmd in calls if cmd[:2] == ('/usr/bin/cargo', '+1.100.0')) == 1
+    assert sum(1 for cmd in calls if cmd[:3] == ('/usr/bin/cargo', 'miri', 'test')) == len(
+        checks.MIRI_COMMANDS
+    )
+    assert (
+        '/usr/bin/cargo',
+        'bench',
+        '--workspace',
+        '--locked',
+        '--features',
+        'botge/nightly-bench',
+        '--',
+        'stack',
+    ) in calls
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', return_value=CommandResult(0, 'running 0 tests\n', '')),
+        pytest.raises(SystemExit, match='Miri filter matched zero tests'),
+    ):
+        checks.miri_command()
 
 
 def test_install_test_ffmpeg(tmp_path: Path) -> None:
@@ -215,15 +330,39 @@ def test_install_test_ffmpeg(tmp_path: Path) -> None:
         patch.object(ffmpeg, 'PINNED_BUILDS', {('Linux', 'x86_64'): (plat, actual_sha)}),
         patch.object(ffmpeg.platform, 'system', return_value='Linux'),
         patch.object(ffmpeg.platform, 'machine', return_value='x86_64'),
-        patch.object(ffmpeg, 'urlopen', return_value=io.BytesIO(archive_bytes)),
+        patch.object(
+            ffmpeg,
+            'open_https',
+            side_effect=[URLError('transient'), io.BytesIO(archive_bytes)],
+        ),
+        patch.object(ffmpeg.time, 'sleep') as sleep_mock,
     ):
         ffmpeg.install_ffmpeg_command(dest)
     assert (dest / 'ffmpeg').is_file()
+    sleep_mock.assert_called_once_with(ffmpeg.RETRY_BACKOFFS[0])
+
+    with (
+        patch.object(ffmpeg, 'PINNED_BUILDS', {('Linux', 'x86_64'): (plat, actual_sha)}),
+        patch.object(ffmpeg.platform, 'system', return_value='Linux'),
+        patch.object(ffmpeg.platform, 'machine', return_value='x86_64'),
+        patch.object(ffmpeg, 'open_https', side_effect=URLError('offline')),
+        patch.object(ffmpeg.time, 'sleep') as sleep_mock2,
+        pytest.raises(SystemExit, match='Failed to download FFmpeg after 3 attempts'),
+    ):
+        ffmpeg.install_test_ffmpeg(tmp_path / 'fail')
+    assert sleep_mock2.call_count == len(ffmpeg.RETRY_BACKOFFS)
     assert (dest / 'ffprobe').is_file()
 
     with (
         patch.object(ffmpeg, 'PINNED_BUILDS', {('Linux', 'x86_64'): (plat, expected_sha)}),
-        patch.object(ffmpeg, 'urlopen', return_value=io.BytesIO(archive_bytes)),
+        patch.object(ffmpeg, 'open_https', return_value=io.BytesIO(archive_bytes)),
         pytest.raises(SystemExit, match='checksum mismatch'),
+    ):
+        ffmpeg.install_test_ffmpeg(dest, system='Linux', machine='x86_64')
+
+    with (
+        patch.object(ffmpeg, 'MAX_ARCHIVE_BYTES', 4),
+        patch.object(ffmpeg, 'open_https', return_value=io.BytesIO(b'too-large-payload')),
+        pytest.raises(SystemExit, match='exceeds 4 bytes'),
     ):
         ffmpeg.install_test_ffmpeg(dest, system='Linux', machine='x86_64')

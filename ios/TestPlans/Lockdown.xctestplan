@@ -22,6 +22,7 @@
   },
   "testTargets": [
     {
+      "parallelizable": true,
       "target": {
         "containerPath": "container:Botge.xcodeproj",
         "identifier": "BotgeKitTests",
@@ -29,6 +30,10 @@
       }
     },
     {
+      "selectedTests": [
+        "LockdownModeUITests",
+        "EmotesUITests"
+      ],
       "target": {
         "containerPath": "container:Botge.xcodeproj",
         "identifier": "BotgeUITests",

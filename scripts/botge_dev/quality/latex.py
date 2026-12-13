@@ -12,6 +12,7 @@ from botge_dev.core.paths import repo_root
 TEX_FILES = (
     'quantum/docs/botge-quantum.tex',
     'chemistry/docs/botge-chemistry.tex',
+    'analysis/docs/botge-analysis.tex',
 )
 
 LOG_FINDING = re.compile(r'(warning|overfull|underfull|error|undefined|multiply)', re.IGNORECASE)
@@ -32,6 +33,17 @@ def audit_log(log_file: Path) -> None:
     if findings:
         print('\n'.join(findings), file=sys.stderr)
         raise SystemExit(1)
+
+
+def print_log_tail(log_file: Path, *, max_lines: int = 60) -> None:
+    """Print the trailing lines of a failed `latexmk` log before its temp dir vanishes."""
+    if not log_file.is_file():
+        return
+    lines = log_file.read_text(encoding='utf-8', errors='replace').splitlines()
+    if not lines:
+        return
+    print(f'--- {log_file.name} (last {min(len(lines), max_lines)} lines) ---', file=sys.stderr)
+    print('\n'.join(lines[-max_lines:]), file=sys.stderr)
 
 
 def check_latex(root: Path) -> None:
@@ -93,6 +105,7 @@ def check_latex(root: Path) -> None:
                 check=False,
             )
             if dark_res.returncode:
+                print_log_tail(Path(dark_tmp) / f'{stem}.log')
                 raise SystemExit(dark_res.returncode)
 
             light_res = subprocess.run(  # noqa: S603 - Fixed latexmk build on repo .tex files.
@@ -115,6 +128,7 @@ def check_latex(root: Path) -> None:
                 check=False,
             )
             if light_res.returncode:
+                print_log_tail(Path(light_tmp) / f'{stem}.log')
                 raise SystemExit(light_res.returncode)
 
             audit_log(Path(dark_tmp) / f'{stem}.log')

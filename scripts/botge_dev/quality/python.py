@@ -1,6 +1,5 @@
 """Run locked, strict Python checks and pytest coverage from the root environment."""
 
-import contextlib
 import json
 import os
 import shutil
@@ -14,6 +13,7 @@ import coverage
 import pytest
 
 from botge_dev.ci.coverage import check_report
+from botge_dev.core.coverage import DEFAULT_MINIMUM
 from botge_dev.core.paths import repo_root
 
 if TYPE_CHECKING:
@@ -22,11 +22,13 @@ if TYPE_CHECKING:
 SOURCES = (
     'scripts',
     'tests/python',
+    'analysis/proofs/symbolic',
     'quantum/proofs/symbolic',
     'chemistry/proofs/symbolic',
 )
 
 LEGACY_EXTRA_PATHS = (
+    'analysis/proofs/symbolic',
     'quantum/proofs/symbolic',
     'chemistry/proofs/symbolic',
     'tests/python',
@@ -38,6 +40,7 @@ def measured_sources(root: Path) -> list[Path]:
     return sorted(
         (
             *root.glob('scripts/**/*.py'),
+            *root.glob('analysis/proofs/symbolic/*.py'),
             *root.glob('quantum/proofs/symbolic/*.py'),
             *root.glob('chemistry/proofs/symbolic/*.py'),
         )
@@ -92,8 +95,7 @@ def run_pytest_coverage(root: Path, *, pytest_args: Sequence[str] = ()) -> int:
             measured.save()
 
         combined = coverage.Coverage(config_file=str(configuration), data_suffix=False)
-        with contextlib.suppress(coverage.CoverageException):
-            combined.combine(strict=True)
+        combined.combine(strict=True)
         if not combined.get_data().has_arcs():
             message = 'Python branch coverage is missing'
             raise SystemExit(message)
@@ -105,9 +107,9 @@ def run_pytest_coverage(root: Path, *, pytest_args: Sequence[str] = ()) -> int:
         combined.html_report(directory=str(output / 'html'))
 
         payload: object = json.loads(json_path.read_text(encoding='utf-8'))
-        failures = check_report(payload, minimum=90)
+        failures = check_report(payload, minimum=DEFAULT_MINIMUM)
         for line in failures:
-            print(line)
+            print(line, file=sys.stderr)
         return 1 if (exit_code != 0 or failures) else 0
 
 

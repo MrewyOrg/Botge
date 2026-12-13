@@ -6,7 +6,7 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::{assert_matches, collections::BTreeMap, fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use anyhow::Result;
 use clap::Parser as _;
@@ -22,7 +22,7 @@ use crate::{
   InstanceName, Stack,
   admin::{HostPaths, config_path_for, update::ReleaseFetcher},
   cli::{Cli, Command},
-  compose::tests::MockRunner,
+  compose::tests::{MockRunner, assert_err_contains},
   config::InstanceConfig,
   lock::{ControlLock, LockMode},
   protocol::{Operation, PROTOCOL_VERSION, ResultStatus, ServerMessage, StreamKind},
@@ -123,9 +123,9 @@ fn socket_helpers_and_message_formatting_work() -> Result<()> {
   assert_eq!(build_socket_operation(&cli_inst.command)?, Operation::Up);
   let cli_stop = Cli::try_parse_from(["botge-control", "stop"])?;
   assert_eq!(build_socket_operation(&cli_stop.command)?, Operation::Stop);
-  assert_matches!(
-    Cli::try_parse_from(["botge-control", "deploy", "botge", "--unpinned"]),
-    Err(_)
+  assert!(
+    Cli::try_parse_from(["botge-control", "deploy", "botge", "--unpinned"])
+      .is_err_and(|err| err.to_string().contains("--unpinned"))
   );
   let cli_deploy = Cli::try_parse_from(["botge-control", "deploy", "botge"])?;
   assert!(matches!(
@@ -150,7 +150,7 @@ fn socket_helpers_and_message_formatting_work() -> Result<()> {
     build_socket_operation(&cli_prune.command)?,
     Operation::Prune
   );
-  assert_matches!(build_socket_operation(&Command::Inspect), Err(_));
+  assert_err_contains(build_socket_operation(&Command::Inspect), "socket");
 
   let log_msg = ServerMessage::Log {
     v: PROTOCOL_VERSION,
@@ -277,10 +277,10 @@ async fn dispatch_executes_stack_access_inspect_and_serve() -> Result<()> {
   // run_socket_on_stream handles Ok (text + json) and Error results.
   runner.push_ok("[]");
   let (client_ok, server_ok) = duplex(4096);
-  let serve_task =
-    tokio::spawn(
-      async move { serve_on_stream("botge", &paths, &runner, &AppRootEnv, server_ok).await },
-    );
+  let runner_bg = runner.clone();
+  let serve_task = tokio::spawn(async move {
+    serve_on_stream("botge", &paths, &runner_bg, &AppRootEnv, server_ok).await
+  });
   let status_cli = Cli::try_parse_from(["botge-control", "--json", "status"])?;
   run_socket_on_stream(client_ok, &status_cli).await?;
   serve_task.await??;
@@ -292,8 +292,9 @@ async fn dispatch_executes_stack_access_inspect_and_serve() -> Result<()> {
       .await
   });
   let up_cli = Cli::try_parse_from(["botge-control", "up"])?;
-  assert_matches!(run_socket_on_stream(client_err, &up_cli).await, Err(_));
+  assert_err_contains(run_socket_on_stream(client_err, &up_cli).await, "boom");
   err_writer.await??;
+  runner.assert_drained();
   Ok(())
 }
 
@@ -312,9 +313,9 @@ async fn dispatch_handles_setup_restore_update_teardown_and_errors() -> Result<(
   let mut fetcher = AppMockFetcher::default();
 
   let setup_cli = Cli::try_parse_from(["botge-control", "setup", "bad!name"])?;
-  assert_matches!(
+  assert_err_contains(
     dispatch(&setup_cli, &paths, &runner, &AppRootEnv, &fetcher).await,
-    Err(_)
+    "Instance name ",
   );
 
   // SelfUpdate happy path + RefreshUnits.
@@ -350,7 +351,7 @@ async fn dispatch_handles_setup_restore_update_teardown_and_errors() -> Result<(
   for _ in 0..4 {
     runner.push_ok("ok");
   }
-  assert_matches!(
+  assert_err_contains(
     dispatch(
       &Cli::try_parse_from(["botge-control", "inspect"])?,
       &paths,
@@ -359,7 +360,7 @@ async fn dispatch_handles_setup_restore_update_teardown_and_errors() -> Result<(
       &fetcher,
     )
     .await,
-    Err(_)
+    "One or more inspect checks failed",
   );
 
   // Restore happy path via dispatch.
@@ -384,6 +385,7 @@ async fn dispatch_handles_setup_restore_update_teardown_and_errors() -> Result<(
     &fetcher,
   )
   .await?;
+  runner.assert_drained();
   Ok(())
 }
 
@@ -447,23 +449,33 @@ async fn dispatch_handles_teardown_import_and_error_paths() -> Result<()> {
   )
   .await?;
 
-  for argv in [
-    vec!["botge-control", "teardown", "botge", "--yes", "NO"],
-    vec!["botge-control", "backup", "/"],
-    vec!["botge-control", "import-data", "/nonexistent-import"],
-    vec![
-      "botge-control",
-      "--socket",
-      &dir.path().join("missing.sock").display().to_string(),
-      "up",
-    ],
+  for (argv, needle) in [
+    (
+      vec!["botge-control", "teardown", "botge", "--yes", "NO"],
+      "DELETE",
+    ),
+    (vec!["botge-control", "backup", "/"], "existing backups"),
+    (
+      vec!["botge-control", "import-data", "/nonexistent-import"],
+      "directory",
+    ),
+    (
+      vec![
+        "botge-control",
+        "--socket",
+        &dir.path().join("missing.sock").display().to_string(),
+        "up",
+      ],
+      "connect",
+    ),
   ] {
     let cli = Cli::try_parse_from(argv)?;
-    assert_matches!(
+    assert_err_contains(
       dispatch(&cli, &paths, &runner, &AppRootEnv, &fetcher).await,
-      Err(_)
+      needle,
     );
   }
+  runner.assert_drained();
   Ok(())
 }
 
@@ -565,18 +577,19 @@ async fn dispatch_handles_setup_and_socket_helpers_and_errors() -> Result<()> {
     super::prompt_teardown_confirmation_from(&InstanceName::parse("alpha")?, &mut cursor)?,
     "DELETE"
   );
-  assert_matches!(
+  assert_err_contains(
     super::handle_terminal_result(ServerMessage::Event {
       v: PROTOCOL_VERSION,
       stage: "test".to_owned(),
       message: "msg".to_owned(),
     }),
-    Err(_)
+    "Unexpected non-terminal response",
   );
   let borrowed = super::BorrowedEnv(&AppRootEnv);
   assert_eq!(borrowed.effective_uid().await?, 0);
   assert!(borrowed.os_release().await?.is_supported());
   assert_eq!(borrowed.now_unix(), 100);
+  runner.assert_drained();
   Ok(())
 }
 
@@ -598,46 +611,90 @@ async fn dispatch_covers_missing_config_access_and_stream_error_paths() -> Resul
   cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
   let runner = MockRunner::default();
   let fetcher = AppMockFetcher::default();
-  for argv in [
-    vec![
-      "botge-control",
-      "--instance",
-      "missing",
-      "stack",
-      "enable",
-      "activity",
-    ],
-    vec![
-      "botge-control",
-      "--instance",
-      "missing",
-      "stack",
-      "disable",
-      "activity",
-    ],
-    vec!["botge-control", "--instance", "missing", "stack", "sync"],
-    vec!["botge-control", "--instance", "missing", "stack", "list"],
-    vec!["botge-control", "--instance", "missing", "access", "list"],
-    vec![
-      "botge-control",
-      "--instance",
-      "alpha",
-      "restore",
-      "/nonexistent-backup",
-    ],
-    vec![
-      "botge-control",
-      "self-update",
-      "--version",
-      "v9.9.9-missing",
-    ],
+  for (argv, needle) in [
+    (
+      vec![
+        "botge-control",
+        "--instance",
+        "missing",
+        "stack",
+        "enable",
+        "activity",
+      ],
+      "Failed to read instance config",
+    ),
+    (
+      vec![
+        "botge-control",
+        "--instance",
+        "missing",
+        "stack",
+        "disable",
+        "activity",
+      ],
+      "Failed to read instance config",
+    ),
+    (
+      vec!["botge-control", "--instance", "missing", "stack", "sync"],
+      "Failed to read instance config",
+    ),
+    (
+      vec!["botge-control", "--instance", "missing", "stack", "list"],
+      "Failed to read instance config",
+    ),
+    (
+      vec!["botge-control", "--instance", "missing", "access", "list"],
+      "Failed to read instance config",
+    ),
+    (
+      vec![
+        "botge-control",
+        "--instance",
+        "alpha",
+        "restore",
+        "/nonexistent-backup",
+      ],
+      "Missing backup database",
+    ),
+    (
+      vec![
+        "botge-control",
+        "self-update",
+        "--version",
+        "v9.9.9-missing",
+      ],
+      "Missing URL",
+    ),
   ] {
     let cli = Cli::try_parse_from(argv)?;
-    assert_matches!(
+    assert_err_contains(
       dispatch(&cli, &paths, &runner, &AppRootEnv, &fetcher).await,
-      Err(_)
+      needle,
     );
   }
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn dispatch_covers_socket_parse_and_remaining_instance_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("bin").join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("alpha")?, 4300, vec![]);
+  cfg.home_dir = paths.home_base.join("alpha");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.lock_path = dir.path().join("alpha.lock");
+  cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
+  let runner = MockRunner::default();
+  let fetcher = AppMockFetcher::default();
+
   for access_argv in [
     vec![
       "botge-control",
@@ -659,17 +716,21 @@ async fn dispatch_covers_missing_config_access_and_stream_error_paths() -> Resul
   ] {
     runner.push_err_code(1, "group error");
     let cli = Cli::try_parse_from(access_argv)?;
-    assert_matches!(
+    assert_err_contains(
       dispatch(&cli, &paths, &runner, &AppRootEnv, &fetcher).await,
-      Err(_)
+      "group error",
     );
   }
   let bad_deploy = Cli::try_parse_from(["botge-control", "deploy", "botge", "bad-digest"])?;
-  assert_matches!(build_socket_operation(&bad_deploy.command), Err(_));
+  assert_err_contains(build_socket_operation(&bad_deploy.command), "sha256:");
   let (client_bad, _server_bad) = duplex(64);
-  assert_matches!(run_socket_on_stream(client_bad, &bad_deploy).await, Err(_));
+  assert_err_contains(
+    run_socket_on_stream(client_bad, &bad_deploy).await,
+    "sha256:",
+  );
   let bad_rollback = Cli::try_parse_from(["botge-control", "rollback", "botge", "--to", "bad"])?;
-  assert_matches!(build_socket_operation(&bad_rollback.command), Err(_));
+  assert_err_contains(build_socket_operation(&bad_rollback.command), "sha256:");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -695,39 +756,79 @@ async fn dispatch_covers_remaining_instance_and_io_error_branches() -> Result<()
   // Cover remaining ? / error branches in app.rs:
   // - serve_on_stream missing instance
   let (s_client, _s_server) = duplex(64);
-  assert_matches!(
+  assert_err_contains(
     serve_on_stream("missing", &paths, &runner, &AppRootEnv, s_client).await,
-    Err(_)
+    "Failed to read instance config",
   );
   // - dispatch Setup failure, missing instance on Teardown/Backup/Restore/ImportData/Inspect, bad instance on Stack
   runner.push_err_code(1, "apt err");
-  for argv in [
-    vec!["botge-control", "setup", "beta"],
-    vec!["botge-control", "teardown", "missing", "--yes", "DELETE"],
-    vec!["botge-control", "--instance", "missing", "backup", "/tmp/b"],
-    vec![
-      "botge-control",
-      "--instance",
-      "missing",
-      "restore",
-      "/tmp/b",
-    ],
-    vec![
-      "botge-control",
-      "--instance",
-      "missing",
-      "import-data",
-      "/tmp/b",
-    ],
-    vec!["botge-control", "--instance", "missing", "inspect"],
-    vec!["botge-control", "--instance", "bad!name", "stack", "list"],
+  for (argv, needle) in [
+    (vec!["botge-control", "setup", "beta"], "apt err"),
+    (
+      vec!["botge-control", "teardown", "missing", "--yes", "DELETE"],
+      "Failed to read instance config",
+    ),
+    (
+      vec!["botge-control", "--instance", "missing", "backup", "/tmp/b"],
+      "Failed to read instance config",
+    ),
+    (
+      vec![
+        "botge-control",
+        "--instance",
+        "missing",
+        "restore",
+        "/tmp/b",
+      ],
+      "Failed to read instance config",
+    ),
+    (
+      vec![
+        "botge-control",
+        "--instance",
+        "missing",
+        "import-data",
+        "/tmp/b",
+      ],
+      "Failed to read instance config",
+    ),
+    (
+      vec!["botge-control", "--instance", "missing", "inspect"],
+      "Failed to read instance config",
+    ),
+    (
+      vec!["botge-control", "--instance", "bad!name", "stack", "list"],
+      "Instance name ",
+    ),
   ] {
     let cli = Cli::try_parse_from(argv)?;
-    assert_matches!(
+    assert_err_contains(
       dispatch(&cli, &paths, &runner, &AppRootEnv, &fetcher).await,
-      Err(_)
+      needle,
     );
   }
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn dispatch_covers_sync_admin_socket_and_prompt_io_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("bin").join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("alpha")?, 4300, vec![]);
+  cfg.home_dir = paths.home_base.join("alpha");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.lock_path = dir.path().join("alpha.lock");
+  cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
+  let runner = MockRunner::default();
+  let fetcher = AppMockFetcher::default();
   // - StackCommand::Sync failure when app_dir is a file
   let sync_cfg_path = config_path_for(&paths.config_dir, &InstanceName::parse("alpha")?);
   let mut sync_cfg = InstanceConfig::load(&sync_cfg_path)?;
@@ -735,7 +836,7 @@ async fn dispatch_covers_remaining_instance_and_io_error_branches() -> Result<()
   fs::write(&file_app, b"x")?;
   sync_cfg.app_dir = file_app;
   sync_cfg.save_atomic(&sync_cfg_path)?;
-  assert_matches!(
+  assert_err_contains(
     dispatch(
       &Cli::try_parse_from(["botge-control", "--instance", "alpha", "stack", "sync"])?,
       &paths,
@@ -744,23 +845,27 @@ async fn dispatch_covers_remaining_instance_and_io_error_branches() -> Result<()
       &fetcher,
     )
     .await,
-    Err(_)
+    "File exists",
   );
   // - run_admin_command unreachable non-admin arm, resolve_socket_path_with bad instance,
   //   run_socket_on_stream I/O error, and prompt_teardown_confirmation_from I/O error.
   let status_cli = Cli::try_parse_from(["botge-control", "--instance", "bad!name", "status"])?;
-  assert_matches!(
+  assert_err_contains(
     super::run_admin_command(&status_cli, &paths, &runner, &AppRootEnv, &fetcher).await,
-    Err(_)
+    "non-admin command",
   );
-  assert_matches!(super::resolve_socket_path_with(&status_cli, None), Err(_));
+  assert_err_contains(
+    super::resolve_socket_path_with(&status_cli, None),
+    "Instance name ",
+  );
   let (closed_sock, server_drop) = duplex(64);
   drop(server_drop);
-  assert_matches!(run_socket_on_stream(closed_sock, &status_cli).await, Err(_));
-  assert_matches!(
+  assert_err_contains(run_socket_on_stream(closed_sock, &status_cli).await, "pipe");
+  assert_err_contains(
     super::prompt_teardown_confirmation_from(&InstanceName::parse("alpha")?, &mut FailingBufRead),
-    Err(_)
+    "stdin failed",
   );
+  runner.assert_drained();
   Ok(())
 }
 
@@ -785,7 +890,7 @@ async fn stack_disable_keeps_the_stack_when_its_containers_cannot_be_stopped() -
   let runner = MockRunner::default();
   runner.push_ok(""); // chown -h lock
   runner.push_err_code(1, "daemon down");
-  assert_matches!(
+  assert_err_contains(
     dispatch(
       &Cli::try_parse_from(["botge-control", "stack", "disable", "quantum"])?,
       &paths,
@@ -794,8 +899,9 @@ async fn stack_disable_keeps_the_stack_when_its_containers_cannot_be_stopped() -
       &AppMockFetcher::default(),
     )
     .await,
-    Err(_)
+    "stop the quantum containers",
   );
+  runner.assert_drained();
   assert_eq!(
     InstanceConfig::load(&cfg_path)?.stacks,
     vec![Stack::Quantum]
@@ -851,34 +957,35 @@ async fn stack_enable_reports_lock_ownership_and_sync_failures() -> Result<()> {
   fs::write(&blocker, "")?;
   cfg.lock_path = blocker.join("botge.lock");
   cfg.save_atomic(&cfg_path)?;
-  assert_matches!(
+  assert_err_contains(
     dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
-    Err(_)
+    "lock directory",
   );
 
   // The lock's ownership cannot be set.
   cfg.lock_path = dir.path().join("botge.lock");
   cfg.save_atomic(&cfg_path)?;
   runner.push_err_code(1, "chown failed");
-  assert_matches!(
+  assert_err_contains(
     dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
-    Err(_)
+    "chown failed",
   );
 
   // The app files cannot be set up, or their ownership cannot be set.
   fs::create_dir_all(&cfg.home_dir)?;
   fs::write(&cfg.app_dir, "")?;
   runner.push_ok(""); // chown -h lock
-  assert_matches!(
+  assert_err_contains(
     dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
-    Err(_)
+    "File exists",
   );
   fs::remove_file(&cfg.app_dir)?;
   runner.push_ok(""); // chown -h lock
   runner.push_err_code(1, "chown -R failed");
-  assert_matches!(
+  assert_err_contains(
     dispatch(&enable()?, &paths, &runner, &AppRootEnv, &fetcher).await,
-    Err(_)
+    "chown -R failed",
   );
+  runner.assert_drained();
   Ok(())
 }

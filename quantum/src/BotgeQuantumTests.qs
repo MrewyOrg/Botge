@@ -1,10 +1,23 @@
 import BotgeQuantum.EntangleStack;
+import BotgeQuantum.ShiftAtLevel;
+import Std.Convert.IntAsDouble;
 import Std.Diagnostics.Fact;
+import Std.Math.AbsD;
 
 // These tests compile under Base, the profile the sidecar uses. Checks that read simulator state
 // (unitarity, the Corollary 3.2 closed form, complement invariance and entanglement) would need
 // `CheckAllZero`, which Base rejects, so quantum/tests/test_circuit.py makes them on the state
 // vector.
+
+/// # Summary
+/// Verifies `ShiftAtLevel` matches `(steps + 9) / 40` across every coupling level.
+@Test()
+function TestShiftAtLevelValues() : Unit {
+    for steps in 1..6 {
+        let expected = IntAsDouble(steps + 9) / 40.0;
+        Fact(AbsD(ShiftAtLevel(steps) - expected) < 1e-12, "Unexpected shift schedule value.");
+    }
+}
 
 /// # Summary
 /// Verifies `EntangleStack` returns `(10, 6)`-qubit registers at every coupling level.

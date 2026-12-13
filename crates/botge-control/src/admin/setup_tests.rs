@@ -6,8 +6,6 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::assert_matches;
-
 use anyhow::Result;
 use tempfile::tempdir;
 
@@ -15,7 +13,7 @@ use super::{docker_sources_content, gh_sources_content, run_setup};
 use crate::{
   InstanceName, Stack,
   admin::HostPaths,
-  compose::tests::{MockEnv, MockRunner},
+  compose::tests::{MockEnv, MockRunner, assert_err_contains},
   runner::{OsRelease, SysEnv},
 };
 
@@ -88,9 +86,9 @@ async fn setup_provisions_supported_os_and_rejects_invalid_hosts() -> Result<()>
 
   // Non-root rejected.
   let runner = MockRunner::default();
-  assert_matches!(
+  assert_err_contains(
     run_setup(&runner, &MockEnv { now: 0 }, &paths, &name, None, vec![]).await,
-    Err(_)
+    "root",
   );
 
   // Unsupported OS rejected.
@@ -101,9 +99,9 @@ async fn setup_provisions_supported_os_and_rejects_invalid_hosts() -> Result<()>
       version_codename: "edge".to_owned(),
     },
   };
-  assert_matches!(
+  assert_err_contains(
     run_setup(&runner, &alpine_env, &paths, &name, None, vec![]).await,
-    Err(_)
+    "Unsupported",
   );
 
   // Ubuntu 24.04 happy path.
@@ -136,10 +134,9 @@ async fn setup_provisions_supported_os_and_rejects_invalid_hosts() -> Result<()>
       .is_file()
   );
   assert!(created.app_dir.join("compose.activity.yaml").is_file());
+  runner.assert_drained();
 
-  // Non-rootless Docker rejected.
-  queue_setup_happy_path(&runner, "[\"cgroup2\"]\n");
-  // Reset id -u / getent / group / user / trigger for existing-UID path:
+  // Non-rootless Docker rejected on an existing UID.
   let runner2 = MockRunner::default();
   runner2.push_ok(""); // apt update
   runner2.push_ok(""); // apt install
@@ -161,10 +158,11 @@ async fn setup_provisions_supported_os_and_rejects_invalid_hosts() -> Result<()>
   runner2.push_ok(""); // daemon-reload
   runner2.push_ok(""); // enable docker
   runner2.push_ok("[\"cgroup2\"]\n"); // NOT rootless
-  assert_matches!(
+  assert_err_contains(
     run_setup(&runner2, &ubuntu_env, &paths, &name, Some(2005), vec![]).await,
-    Err(_)
+    "rootless",
   );
+  runner2.assert_drained();
 
   // Existing UID mismatch rejected.
   let runner3 = MockRunner::default();
@@ -178,10 +176,11 @@ async fn setup_provisions_supported_os_and_rejects_invalid_hosts() -> Result<()>
   runner3.push_ok(""); // apt install
   runner3.push_ok(""); // systemctl disable
   runner3.push_ok("9999\n"); // existing UID != 2005
-  assert_matches!(
+  assert_err_contains(
     run_setup(&runner3, &ubuntu_env, &paths, &name, Some(2005), vec![]).await,
-    Err(_)
+    "UID",
   );
+  runner3.assert_drained();
   Ok(())
 }
 
@@ -212,10 +211,11 @@ async fn setup_helpers_cover_uid_allocation_and_error_paths() -> Result<()> {
   // Early apt failure surfaces error.
   let runner4 = MockRunner::default();
   runner4.push_err_code(1, "apt failed");
-  assert_matches!(
+  assert_err_contains(
     run_setup(&runner4, &ubuntu_env, &paths, &name, None, vec![]).await,
-    Err(_)
+    "apt failed",
   );
+  runner4.assert_drained();
 
   // resolve_uid with explicit_uid=None handles existing user and taken candidate UIDs.
   let uid_runner = MockRunner::default();
@@ -226,6 +226,7 @@ async fn setup_helpers_cover_uid_allocation_and_error_paths() -> Result<()> {
   uid_runner.push_ok("taken\n"); // getent passwd 4242 -> taken
   uid_runner.push_err_code(2, "free"); // getent passwd 4243 -> free
   assert_eq!(super::resolve_uid(&uid_runner, &name, None).await?, 4243);
+  uid_runner.assert_drained();
 
   // provision_account_and_rootless when user/group/trigger already exist, plus failure paths.
   let acct_runner = MockRunner::default();
@@ -240,19 +241,19 @@ async fn setup_helpers_cover_uid_allocation_and_error_paths() -> Result<()> {
   super::provision_account_and_rootless(&acct_runner, &created).await?;
 
   acct_runner.push_err_code(1, "dpkg err");
-  assert_matches!(
+  assert_err_contains(
     super::configure_apt_repos(&acct_runner, &paths, &ubuntu_env.os_release().await?).await,
-    Err(_)
+    "dpkg err",
   );
   acct_runner.push_err_code(1, "chown err");
-  assert_matches!(
+  assert_err_contains(
     super::set_app_ownership(&acct_runner, &created).await,
-    Err(_)
+    "chown err",
   );
   acct_runner.push_err_code(1, "verify err");
-  assert_matches!(
+  assert_err_contains(
     super::install_systemd_units(&acct_runner, &paths, &created).await,
-    Err(_)
+    "verify err",
   );
 
   // Directory creation failures in configure_apt_repos and install_systemd_units.
@@ -262,14 +263,15 @@ async fn setup_helpers_cover_uid_allocation_and_error_paths() -> Result<()> {
     ..paths.clone()
   };
   acct_runner.push_ok("amd64\n");
-  assert_matches!(
+  assert_err_contains(
     super::configure_apt_repos(&acct_runner, &bad_paths, &ubuntu_env.os_release().await?).await,
-    Err(_)
+    "File exists",
   );
-  assert_matches!(
+  assert_err_contains(
     super::install_systemd_units(&acct_runner, &bad_paths, &created).await,
-    Err(_)
+    "File exists",
   );
+  acct_runner.assert_drained();
   Ok(())
 }
 
@@ -289,6 +291,84 @@ async fn setup_helpers_cover_account_and_docker_verify_errors() -> Result<()> {
   created.home_dir = paths.home_base.join("botge");
   created.app_dir = created.home_dir.join("botge");
   created.save_atomic(&paths.config_dir.join("botge.toml"))?;
+  let acct_runner = MockRunner::default();
+
+  // groupadd / useradd failures in provision_account_and_rootless.
+  acct_runner.push_err_code(2, "no group");
+  acct_runner.push_err_code(1, "groupadd fail");
+  assert_err_contains(
+    super::provision_account_and_rootless(&acct_runner, &created).await,
+    "groupadd fail",
+  );
+  acct_runner.push_ok(""); // group exists
+  acct_runner.push_err_code(1, "no user");
+  acct_runner.push_err_code(1, "useradd fail");
+  assert_err_contains(
+    super::provision_account_and_rootless(&acct_runner, &created).await,
+    "useradd fail",
+  );
+
+  // resolve_uid non-numeric / spawn errors, provision_account_and_rootless spawn/trigger errors,
+  // verify_rootless_docker errors, and apt_sources_dir failure.
+  acct_runner.push_ok("not-a-uid\n");
+  assert_err_contains(super::resolve_uid(&acct_runner, &name, None).await, "digit");
+  acct_runner.push_spawn_err("id spawn");
+  assert_err_contains(
+    super::resolve_uid(&acct_runner, &name, None).await,
+    "id spawn",
+  );
+  acct_runner.push_err_code(1, "no user");
+  acct_runner.push_spawn_err("getent spawn");
+  assert_err_contains(
+    super::resolve_uid(&acct_runner, &name, None).await,
+    "getent spawn",
+  );
+
+  acct_runner.push_spawn_err("getent group spawn");
+  assert_err_contains(
+    super::provision_account_and_rootless(&acct_runner, &created).await,
+    "getent group spawn",
+  );
+  acct_runner.push_ok(""); // group exists
+  acct_runner.push_spawn_err("id spawn");
+  assert_err_contains(
+    super::provision_account_and_rootless(&acct_runner, &created).await,
+    "id spawn",
+  );
+  acct_runner.push_ok(""); // group exists
+  acct_runner.push_ok("4242\n"); // user exists
+  acct_runner.push_spawn_err("getent trigger spawn");
+  assert_err_contains(
+    super::provision_account_and_rootless(&acct_runner, &created).await,
+    "getent trigger spawn",
+  );
+  acct_runner.push_ok(""); // group exists
+  acct_runner.push_ok("4242\n"); // user exists
+  acct_runner.push_err_code(2, "no trigger");
+  acct_runner.push_err_code(1, "groupadd trigger fail");
+  assert_err_contains(
+    super::provision_account_and_rootless(&acct_runner, &created).await,
+    "groupadd trigger fail",
+  );
+  acct_runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn setup_helpers_cover_docker_verify_and_apt_repo_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("bin").join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let name = InstanceName::parse("botge")?;
+  let mut created = crate::config::InstanceConfig::for_new(name, 4242, vec![]);
+  created.home_dir = paths.home_base.join("botge");
+  created.app_dir = created.home_dir.join("botge");
   let ubuntu_env = RootOsEnv {
     os: OsRelease {
       id: "ubuntu".to_owned(),
@@ -298,78 +378,28 @@ async fn setup_helpers_cover_account_and_docker_verify_errors() -> Result<()> {
   };
   let acct_runner = MockRunner::default();
 
-  // groupadd / useradd failures in provision_account_and_rootless.
-  acct_runner.push_err_code(2, "no group");
-  acct_runner.push_err_code(1, "groupadd fail");
-  assert_matches!(
-    super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
-  );
-  acct_runner.push_ok(""); // group exists
-  acct_runner.push_err_code(1, "no user");
-  acct_runner.push_err_code(1, "useradd fail");
-  assert_matches!(
-    super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
-  );
-
-  // resolve_uid non-numeric / spawn errors, provision_account_and_rootless spawn/trigger errors,
-  // verify_rootless_docker errors, and apt_sources_dir failure.
-  acct_runner.push_ok("not-a-uid\n");
-  assert_matches!(super::resolve_uid(&acct_runner, &name, None).await, Err(_));
-  acct_runner.push_spawn_err("id spawn");
-  assert_matches!(super::resolve_uid(&acct_runner, &name, None).await, Err(_));
-  acct_runner.push_err_code(1, "no user");
-  acct_runner.push_spawn_err("getent spawn");
-  assert_matches!(super::resolve_uid(&acct_runner, &name, None).await, Err(_));
-
-  acct_runner.push_spawn_err("getent group spawn");
-  assert_matches!(
-    super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
-  );
-  acct_runner.push_ok(""); // group exists
-  acct_runner.push_spawn_err("id spawn");
-  assert_matches!(
-    super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
-  );
-  acct_runner.push_ok(""); // group exists
-  acct_runner.push_ok("4242\n"); // user exists
-  acct_runner.push_spawn_err("getent trigger spawn");
-  assert_matches!(
-    super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
-  );
-  acct_runner.push_ok(""); // group exists
-  acct_runner.push_ok("4242\n"); // user exists
-  acct_runner.push_err_code(2, "no trigger");
-  acct_runner.push_err_code(1, "groupadd trigger fail");
-  assert_matches!(
-    super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
-  );
-
   acct_runner.push_err_code(1, "docker info err");
-  assert_matches!(
+  assert_err_contains(
     super::verify_rootless_docker(&acct_runner, &created).await,
-    Err(_)
+    "docker info err",
   );
   acct_runner.push_ok("[\"rootless\"]\n");
   acct_runner.push_err_code(1, "compose version err");
-  assert_matches!(
+  assert_err_contains(
     super::verify_rootless_docker(&acct_runner, &created).await,
-    Err(_)
+    "compose version err",
   );
 
+  std::fs::create_dir_all(&paths.config_dir)?;
+  std::fs::write(paths.config_dir.join("botge.toml"), b"file")?;
   let bad_sources = HostPaths {
     apt_sources_dir: paths.config_dir.join("botge.toml"),
     ..paths.clone()
   };
   acct_runner.push_ok("amd64\n");
-  assert_matches!(
+  assert_err_contains(
     super::configure_apt_repos(&acct_runner, &bad_sources, &ubuntu_env.os_release().await?).await,
-    Err(_)
+    "File exists",
   );
 
   // Existing GPG keyring file gets 0644 permissions enforced.
@@ -379,6 +409,7 @@ async fn setup_helpers_cover_account_and_docker_verify_errors() -> Result<()> {
   acct_runner.push_ok(""); // curl docker
   acct_runner.push_ok(""); // curl gh
   super::configure_apt_repos(&acct_runner, &paths, &ubuntu_env.os_release().await?).await?;
+  acct_runner.assert_drained();
   Ok(())
 }
 
@@ -428,9 +459,9 @@ async fn setup_helpers_cover_docker_active_and_os_errors() -> Result<()> {
   acct_runner.push_ok("4242\n"); // user exists
   acct_runner.push_ok(""); // trigger group exists
   acct_runner.push_err_code(1, "linger fail");
-  assert_matches!(
+  assert_err_contains(
     super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
+    "linger fail",
   );
 
   acct_runner.push_ok(""); // group exists
@@ -439,9 +470,9 @@ async fn setup_helpers_cover_docker_active_and_os_errors() -> Result<()> {
   acct_runner.push_ok(""); // enable-linger
   acct_runner.push_ok(""); // systemctl start
   acct_runner.push_spawn_err("is-active spawn");
-  assert_matches!(
+  assert_err_contains(
     super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
+    "is-active spawn",
   );
 
   acct_runner.push_ok(""); // group exists
@@ -451,20 +482,20 @@ async fn setup_helpers_cover_docker_active_and_os_errors() -> Result<()> {
   acct_runner.push_ok(""); // systemctl start
   acct_runner.push_err_code(3, "inactive");
   acct_runner.push_err_code(1, "systemd-run fail");
-  assert_matches!(
+  assert_err_contains(
     super::provision_account_and_rootless(&acct_runner, &created).await,
-    Err(_)
+    "systemd-run fail",
   );
 
   // set_app_ownership failure and env.os_release() error in run_setup.
   acct_runner.push_err_code(1, "chown app fail");
-  assert_matches!(
+  assert_err_contains(
     super::set_app_ownership(&acct_runner, &created).await,
-    Err(_)
+    "chown app fail",
   );
-  assert_matches!(
+  assert_err_contains(
     run_setup(&acct_runner, &ErrOsEnv, &paths, &name, None, vec![]).await,
-    Err(_)
+    "os release fail",
   );
 
   // home_base as an existing regular file fails fs::create_dir_all in provision_account_and_rootless.
@@ -474,9 +505,10 @@ async fn setup_helpers_cover_docker_active_and_os_errors() -> Result<()> {
   bad_base_cfg.home_dir = file_home_base.join("botge");
   acct_runner.push_ok(""); // group exists
   acct_runner.push_err_code(1, "no user");
-  assert_matches!(
+  assert_err_contains(
     super::provision_account_and_rootless(&acct_runner, &bad_base_cfg).await,
-    Err(_)
+    "File exists",
   );
+  acct_runner.assert_drained();
   Ok(())
 }

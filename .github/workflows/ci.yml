@@ -58,31 +58,31 @@ jobs:
         steps.paths.outputs.rust || 'true' }}
       go:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.go || 'false' }}
+        steps.paths.outputs.go || 'true' }}
       static:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.static || 'false' }}
+        steps.paths.outputs.static || 'true' }}
       activity:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.activity || 'false' }}
+        steps.paths.outputs.activity || 'true' }}
       markup:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.markup || 'false' }}
+        steps.paths.outputs.markup || 'true' }}
       tooling:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.tooling || 'false' }}
+        steps.paths.outputs.tooling || 'true' }}
       shell:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.shell || 'false' }}
+        steps.paths.outputs.shell || 'true' }}
       workflows:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.workflows || 'false' }}
+        steps.paths.outputs.workflows || 'true' }}
       python:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.python || 'false' }}
+        steps.paths.outputs.python || 'true' }}
       ios:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.ios || 'false' }}
+        steps.paths.outputs.ios || 'true' }}
       android:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.android || 'true' }}
@@ -91,25 +91,31 @@ jobs:
         steps.paths.outputs.windows || 'true' }}
       quantum-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.quantum-proofs || 'false' }}
+        steps.paths.outputs.quantum-proofs || 'true' }}
       qsharp:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.qsharp || 'false' }}
+        steps.paths.outputs.qsharp || 'true' }}
       chemistry-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.chemistry-proofs || 'false' }}
+        steps.paths.outputs.chemistry-proofs || 'true' }}
       chemistry:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.chemistry || 'false' }}
+        steps.paths.outputs.chemistry || 'true' }}
+      analysis-proofs:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.analysis-proofs || 'true' }}
+      analysis:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.analysis || 'true' }}
       core-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.core-proofs || 'false' }}
+        steps.paths.outputs.core-proofs || 'true' }}
       latex:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.latex || 'false' }}
+        steps.paths.outputs.latex || 'true' }}
       regal:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
-        steps.paths.outputs.regal || 'false' }}
+        steps.paths.outputs.regal || 'true' }}
     steps:
       - name: Sparse-checkout CI path filters
         if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -135,9 +141,9 @@ jobs:
     needs: changes
     if: >-
       needs.changes.result == 'success' && (github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && (needs.changes.outputs.static == 'true' ||
-      needs.changes.outputs.markup == 'true' || needs.changes.outputs.tooling == 'true' ||
-      needs.changes.outputs.activity == 'true' || needs.changes.outputs.go == 'true')))
+      needs.changes.outputs.static == 'true' || needs.changes.outputs.markup == 'true' ||
+      needs.changes.outputs.tooling == 'true' || needs.changes.outputs.activity == 'true' ||
+      needs.changes.outputs.go == 'true')
     uses: $/.github/workflows/_ci-web-go.yml
     with:
       run-static: ${{ needs.changes.outputs.static == 'true' }}
@@ -181,7 +187,8 @@ jobs:
     if: >-
       needs.changes.result == 'success' && (needs.changes.outputs.quantum-proofs == 'true' ||
       needs.changes.outputs.qsharp == 'true' || needs.changes.outputs.chemistry-proofs == 'true' ||
-      needs.changes.outputs.chemistry == 'true' || needs.changes.outputs.core-proofs == 'true' ||
+      needs.changes.outputs.chemistry == 'true' || needs.changes.outputs.analysis-proofs == 'true'
+      || needs.changes.outputs.analysis == 'true' || needs.changes.outputs.core-proofs == 'true' ||
       needs.changes.outputs.latex == 'true')
     uses: $/.github/workflows/_ci-science.yml
     with:
@@ -189,6 +196,8 @@ jobs:
       qsharp: ${{ needs.changes.outputs.qsharp == 'true' }}
       chemistry-proofs: ${{ needs.changes.outputs.chemistry-proofs == 'true' }}
       chemistry: ${{ needs.changes.outputs.chemistry == 'true' }}
+      analysis-proofs: ${{ needs.changes.outputs.analysis-proofs == 'true' }}
+      analysis: ${{ needs.changes.outputs.analysis == 'true' }}
       core-proofs: ${{ needs.changes.outputs.core-proofs == 'true' }}
       latex: ${{ needs.changes.outputs.latex == 'true' }}
 

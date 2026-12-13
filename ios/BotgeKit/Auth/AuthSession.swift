@@ -16,6 +16,8 @@ public actor AuthSession {
   private let store: any SecretStore
   /// Current time; injected so tests control expiry.
   private let clock: @Sendable () -> Date
+  /// Number of callers currently awaiting an in-flight token renewal.
+  private(set) var renewalWaiters = 0
   /// Tokens for the signed-in user, or `nil` when signed out.
   private var tokens: OAuthTokens?
   /// The renewal in flight, shared by concurrent callers.
@@ -91,6 +93,8 @@ public actor AuthSession {
   @discardableResult
   public func renew() async throws -> OAuthTokens {
     if let renewal {
+      renewalWaiters += 1
+      defer { renewalWaiters -= 1 }
       do {
         return try await renewal.value
       } catch LoginFailure.rejected {

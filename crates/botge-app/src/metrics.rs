@@ -24,13 +24,14 @@ const RENDER_BUCKETS: [(u64, &str); 9] = [
 ];
 
 /// Discord command labels; any other name is recorded as `other`.
-const COMMANDS: [&str; 11] = [
+const COMMANDS: [&str; 12] = [
   "emote-compose",
   "emote-shortcuts",
   "clear-messages",
   "prefix-compose",
   "quantum-emote",
   "react-emote",
+  "path-emote",
   "quote",
   "quote-list",
   "Save Quote",
@@ -131,6 +132,37 @@ impl ChemistryOutcome {
   }
 }
 
+/// How a `/path-emote` evaluation ended, before any worldline rendering.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum AnalysisOutcome {
+  /// The sidecar sampled a valid worldline trajectory inside the guild pool.
+  Sampled,
+  /// Fewer than two non-overlay emotes were available; the sidecar was not called.
+  TooFew,
+  /// Too many analysis requests were already waiting on the sidecar.
+  Busy,
+  /// The sidecar could not be reached, timed out, or returned 5xx.
+  Unavailable,
+  /// The sidecar rejected the request.
+  Refused,
+  /// The sidecar's answer failed validation.
+  Invalid,
+}
+
+impl AnalysisOutcome {
+  /// The exposition label value.
+  const fn label(self) -> &'static str {
+    match self {
+      Self::Sampled => "sampled",
+      Self::TooFew => "too_few",
+      Self::Busy => "busy",
+      Self::Unavailable => "unavailable",
+      Self::Refused => "refused",
+      Self::Invalid => "invalid",
+    }
+  }
+}
+
 /// Counter state guarded by one lock; no lock is held across an await.
 #[derive(Clone, Debug, Default)]
 struct State {
@@ -138,6 +170,7 @@ struct State {
   compositions: BTreeMap<Outcome, u64>,
   quantum: BTreeMap<QuantumOutcome, u64>,
   chemistry: BTreeMap<ChemistryOutcome, u64>,
+  analysis: BTreeMap<AnalysisOutcome, u64>,
   requests: BTreeMap<(String, u16), u64>,
   render_buckets: [u64; RENDER_BUCKETS.len()],
   render_count: u64,
@@ -183,6 +216,11 @@ impl Metrics {
     self.update(|state| *state.chemistry.entry(outcome).or_default() += 1);
   }
 
+  /// Counts how one `/path-emote` evaluation ended.
+  pub fn analysis(&self, outcome: AnalysisOutcome) {
+    self.update(|state| *state.analysis.entry(outcome).or_default() += 1);
+  }
+
   /// Counts a composition outcome. Image outcomes also record their duration.
   pub(crate) fn composition(&self, outcome: Outcome, elapsed: Duration) {
     let milliseconds = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
@@ -223,42 +261,30 @@ impl Metrics {
         "botge_commands_total{{command=\"{command}\"}} {count}"
       ));
     }
-    family(
+    outcome_family(
       &mut lines,
       "compositions_total",
-      "counter",
       "Emote compositions by outcome.",
+      state.compositions.iter().map(|(o, c)| (o.label(), c)),
     );
-    for (outcome, count) in &state.compositions {
-      let outcome = outcome.label();
-      lines.push(format!(
-        "botge_compositions_total{{outcome=\"{outcome}\"}} {count}"
-      ));
-    }
-    family(
+    outcome_family(
       &mut lines,
       "quantum_samples_total",
-      "counter",
       "Quantum emote draws by outcome.",
+      state.quantum.iter().map(|(o, c)| (o.label(), c)),
     );
-    for (outcome, count) in &state.quantum {
-      let outcome = outcome.label();
-      lines.push(format!(
-        "botge_quantum_samples_total{{outcome=\"{outcome}\"}} {count}"
-      ));
-    }
-    family(
+    outcome_family(
       &mut lines,
       "chemistry_reactions_total",
-      "counter",
       "Organic chemistry emote reactions by outcome.",
+      state.chemistry.iter().map(|(o, c)| (o.label(), c)),
     );
-    for (outcome, count) in &state.chemistry {
-      let outcome = outcome.label();
-      lines.push(format!(
-        "botge_chemistry_reactions_total{{outcome=\"{outcome}\"}} {count}"
-      ));
-    }
+    outcome_family(
+      &mut lines,
+      "analysis_requests_total",
+      "Harmonic path-integral emote evaluations by outcome.",
+      state.analysis.iter().map(|(o, c)| (o.label(), c)),
+    );
     family(
       &mut lines,
       "render_seconds",
@@ -307,6 +333,18 @@ impl Metrics {
 fn family(lines: &mut Vec<String>, name: &str, kind: &str, help: &str) {
   lines.push(format!("# HELP botge_{name} {help}"));
   lines.push(format!("# TYPE botge_{name} {kind}"));
+}
+
+fn outcome_family<'a>(
+  lines: &mut Vec<String>,
+  name: &str,
+  help: &str,
+  counts: impl Iterator<Item = (&'static str, &'a u64)>,
+) {
+  family(lines, name, "counter", help);
+  for (outcome, count) in counts {
+    lines.push(format!("botge_{name}{{outcome=\"{outcome}\"}} {count}"));
+  }
 }
 
 #[cfg(test)]

@@ -35,9 +35,9 @@ FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\bset_option\b'), '`set_option` (configure options in lakefile.toml)'),
 )
 
-# Quantum proofs reject every route to `Lean.ofReduceBool` or `Lean.trustCompiler`,
-# and every declaration that would hide a proof from the kernel.
-QUANTUM_FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
+# Strict zero-backdoor formalizations (`quantum`, `analysis`) reject every route to
+# `Lean.ofReduceBool` or `Lean.trustCompiler`, and every opaque declaration that hides proofs.
+STRICT_FORBIDDEN_LEAN: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\bbv_decide\b'), '`bv_decide` (trusts the compiler)'),
     (re.compile(r'\bofReduceBool\b'), '`Lean.ofReduceBool`'),
     (re.compile(r'\btrustCompiler\b'), '`Lean.trustCompiler`'),
@@ -80,8 +80,18 @@ def blank_lean_comments(text: str) -> str:
             out.append('\n' if char == '\n' else ' ')
             index += 1
             continue
-        if char == '"' and (index == 0 or text[index - 1] != '\\'):
-            in_string = not in_string
+        if in_string:
+            if char == '\\' and index + 1 < len(text):
+                out.append(pair)
+                index += 2
+                continue
+            if char == '"':
+                in_string = False
+            out.append(char)
+            index += 1
+            continue
+        if char == '"':
+            in_string = True
         out.append(char)
         index += 1
     return ''.join(out)
@@ -99,8 +109,11 @@ def scan_lean(
     errors: list[str] = []
     for path in paths:
         resolved_path = path.resolve()
+        try:
+            name = resolved_path.relative_to(resolved_root)
+        except ValueError:
+            fail(f'Lean file is outside repository root {resolved_root}: {resolved_path}')
         data = resolved_path.read_bytes()
-        name = resolved_path.relative_to(resolved_root)
         if check_formatting and b'\r' in data:
             errors.append(f'{name}: CRLF line endings')
         text = data.decode('utf-8')
@@ -247,12 +260,31 @@ def run_selected_stages(
     return executed
 
 
+STRICT_LEAN_ROOTS: tuple[Path, ...] = (
+    Path('proofs/lean'),
+    Path('quantum/proofs/lean'),
+    Path('analysis/proofs/lean'),
+)
+
+
 def scan_lean_command(
     *paths: Annotated[Path, cyclopts.Parameter(help='Lean files to scan statically.')],
 ) -> None:
     """Run the static Lean hygiene scan on the given files without invoking Lake."""
     if not paths:
         fail('Provide at least one Lean file path to scan.')
-    errors = scan_lean(paths, root=repo_root(), check_formatting=True)
+    root = repo_root().resolve()
+    errors: list[str] = []
+    for path in paths:
+        resolved = path.resolve()
+        strict = any(resolved.is_relative_to(root / rel) for rel in STRICT_LEAN_ROOTS)
+        errors.extend(
+            scan_lean(
+                (resolved,),
+                root=root,
+                check_formatting=True,
+                extra_patterns=STRICT_FORBIDDEN_LEAN if strict else (),
+            )
+        )
     if errors:
         raise SystemExit('\n'.join(errors))

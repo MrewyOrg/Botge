@@ -15,6 +15,8 @@ pub enum CliDeployService {
   Quantum,
   /// Optional `RDKit` chemistry sidecar.
   Chemistry,
+  /// Optional harmonic path-integral analysis sidecar.
+  Analysis,
 }
 
 impl From<CliDeployService> for DeployService {
@@ -23,6 +25,7 @@ impl From<CliDeployService> for DeployService {
       CliDeployService::Botge => Self::Botge,
       CliDeployService::Quantum => Self::Quantum,
       CliDeployService::Chemistry => Self::Chemistry,
+      CliDeployService::Analysis => Self::Analysis,
     }
   }
 }
@@ -36,6 +39,8 @@ pub enum CliLogService {
   Quantum,
   /// Optional `RDKit` chemistry sidecar.
   Chemistry,
+  /// Optional harmonic path-integral analysis sidecar.
+  Analysis,
   /// Internal nginx media cache container.
   Nginx,
 }
@@ -46,6 +51,7 @@ impl From<CliLogService> for LogService {
       CliLogService::Botge => Self::Botge,
       CliLogService::Quantum => Self::Quantum,
       CliLogService::Chemistry => Self::Chemistry,
+      CliLogService::Analysis => Self::Analysis,
       CliLogService::Nginx => Self::Nginx,
     }
   }
@@ -60,6 +66,8 @@ pub enum CliStack {
   Quantum,
   /// `RDKit` chemistry sidecar.
   Chemistry,
+  /// Harmonic path-integral analysis sidecar.
+  Analysis,
 }
 
 impl From<CliStack> for Stack {
@@ -68,6 +76,7 @@ impl From<CliStack> for Stack {
       CliStack::Activity => Self::Activity,
       CliStack::Quantum => Self::Quantum,
       CliStack::Chemistry => Self::Chemistry,
+      CliStack::Analysis => Self::Analysis,
     }
   }
 }
@@ -116,7 +125,7 @@ pub enum Command {
   Setup(SetupArgs),
   /// Remove an instance's systemd units, rootless Docker, user, and config (root only).
   Teardown(TeardownArgs),
-  /// Manage optional Compose overlay stacks (`activity`, `quantum`, `chemistry`) (root only).
+  /// Manage optional Compose overlay stacks (`activity`, `quantum`, `chemistry`, `analysis`) (root only).
   Stack {
     /// Stack action.
     #[command(subcommand)]

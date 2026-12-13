@@ -329,5 +329,6 @@ schemes:
       testPlans:
         - path: TestPlans/BotgeMac.xctestplan
           defaultPlan: true
+        - path: TestPlans/BotgeMacScreenshots.xctestplan
     archive:
       config: Release

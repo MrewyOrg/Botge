@@ -23,6 +23,7 @@ The root `Cargo.toml` is a virtual workspace whose default member is `botge`. Ru
 | `botge-voice`        | Songbird voice reconciliation via `VoiceSettingsSource`         |
 | `botge-quantum`      | Register budget, pool planner, 30 s Q# sidecar client           |
 | `botge-chemistry`    | 32-substrate atlas, pool planner, RDKit sidecar client          |
+| `botge-analysis`     | Harmonic path-integral pool planner, worldline verifier, client |
 | `botge-control`      | Standalone rootless Docker host control plane (`botge-control`) |
 | `botge-test-support` | Dev-only loopback, media, and log fixtures                      |
 

@@ -23,7 +23,8 @@ def test_evaluate_osv_report_cases() -> None:
             {'ids': ['GHSA-2'], 'max_severity': '7.5'},
             {'ids': ['GHSA-3'], 'max_severity': ''},
             {'ids': ['GHSA-4'], 'max_severity': 'high'},
-            {'ids': 'bad'},
+            {'max_severity': 'NaN'},
+            {'ids': None},
         )
     )
     assert critical == ['com.example:lib@1.0: GHSA-1']
@@ -32,14 +33,18 @@ def test_evaluate_osv_report_cases() -> None:
         'com.example:lib@1.0: GHSA-3',
         'com.example:lib@1.0: GHSA-4',
         'com.example:lib@1.0: unknown',
+        'com.example:lib@1.0: unknown',
     ]
-    assert osv_audit.evaluate_report({}) == ([], [])
+    assert osv_audit.evaluate_report({'results': []}) == ([], [])
 
     bad_payloads: list[object] = [
         [],
+        {},
         {'results': 'bad'},
         {'results': [{'packages': ['bad']}]},
         {'results': [{'packages': [{}]}]},
+        _report({'ids': 'bad'}),
+        _report({'ids': [1]}),
     ]
     for payload in bad_payloads:
         with pytest.raises(TypeError):

@@ -1,6 +1,6 @@
 # Botge (`mrewy/botge`)
 
-![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-banner-1024x576.png)
+![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-banner-christmas-1024x576.jpeg)
 
 [![CI](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/releases/latest)
@@ -41,6 +41,7 @@ Add features by combining Compose overlays, for example
 - `compose.activity.yaml`: the Activity and app API on `127.0.0.1:3080`
 - `compose.quantum.yaml`: the `mrewy/botge-quantum` sidecar for `/quantum-emote`
 - `compose.chemistry.yaml`: the `mrewy/botge-chemistry` sidecar for `/react-emote`
+- `compose.analysis.yaml`: the `mrewy/botge-analysis` sidecar for `/path-emote`
 - `compose.build.yaml`: builds the images locally instead of pulling them
 
 ## Key environment variables
@@ -56,6 +57,8 @@ Add features by combining Compose overlays, for example
   `/quantum-emote`.
 - `BOTGE_CHEMISTRY_URL` and `BOTGE_CHEMISTRY_SECRET`: point the bot at the chemistry sidecar for
   `/react-emote`.
+- `BOTGE_ANALYSIS_URL` and `BOTGE_ANALYSIS_SECRET`: point the bot at the analysis sidecar for
+  `/path-emote`.
 
 The [configuration guide](https://mrewyorg.github.io/Botge/hosting/configuration/) lists every
 option in `.env` and `botge.config.json`.

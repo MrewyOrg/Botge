@@ -35,12 +35,16 @@ def test_repository_specification_passes() -> None:
 
 def test_printed_requires_the_whole_enclosure_to_round() -> None:
     """An enclosure passes only when every real in it rounds to the printed decimal."""
+    prior_prec = IV.prec
     IV.prec = tex.PRECISION
-    tex.printed(IV.mpf(['0.3074951', '0.3074954']), 6, '0.307495', 'floor')
-    with pytest.raises(SystemExit, match=r'floor in .* does not print as 0\.307496'):
-        tex.printed(tex.acceptance_floor(), 6, '0.307496', 'floor')
-    with pytest.raises(SystemExit, match=r'does not print as 0\.307495'):
-        tex.printed(IV.mpf(['0.307494', '0.3074954']), 6, '0.307495', 'floor')
+    try:
+        tex.printed(IV.mpf(['0.3074951', '0.3074954']), 6, '0.307495', 'floor')
+        with pytest.raises(SystemExit, match=r'floor in .* does not print as 0\.307496'):
+            tex.printed(tex.acceptance_floor(), 6, '0.307496', 'floor')
+        with pytest.raises(SystemExit, match=r'does not print as 0\.307495'):
+            tex.printed(IV.mpf(['0.307494', '0.3074954']), 6, '0.307495', 'floor')
+    finally:
+        IV.prec = prior_prec
 
 
 def test_constants_must_still_be_printed() -> None:
@@ -184,7 +188,7 @@ def test_quantum_scan_catches_compiler_trust(tmp_path: Path) -> None:
         common.scan_lean(
             [source],
             root=tmp_path,
-            extra_patterns=common.QUANTUM_FORBIDDEN_LEAN,
+            extra_patterns=common.STRICT_FORBIDDEN_LEAN,
         )
     )
     for token in (
@@ -263,10 +267,10 @@ def test_checker_jobs_caps_by_memory_and_env(monkeypatch: pytest.MonkeyPatch) ->
     def fake_sysconf_8(name: str) -> int:
         return page_size if name == 'SC_PAGE_SIZE' else gib_8_pages
 
-    with patch.object(common.os, 'sysconf', side_effect=fake_sysconf_16):
-        assert common.checker_jobs() == 2
-    with patch.object(common.os, 'sysconf', side_effect=fake_sysconf_8):
-        assert common.checker_jobs() == 1
+    monkeypatch.setattr(common.os, 'sysconf', fake_sysconf_16, raising=False)
+    assert common.checker_jobs() == 2
+    monkeypatch.setattr(common.os, 'sysconf', fake_sysconf_8, raising=False)
+    assert common.checker_jobs() == 1
 
     monkeypatch.setenv('BOTGE_LEANCHECKER_JOBS', '3')
     assert common.checker_jobs() == 3

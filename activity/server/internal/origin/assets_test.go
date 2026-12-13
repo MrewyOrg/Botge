@@ -30,6 +30,7 @@ func fixtureSite() fstest.MapFS {
 }
 
 func TestBadSite(t *testing.T) {
+	t.Parallel()
 	for name, manifest := range map[string]string{
 		"bad JSON":        "{",
 		"no index":        `{}`,
@@ -40,6 +41,7 @@ func TestBadSite(t *testing.T) {
 		"absent file":     `{"absent.html":{"mime":"text/html","encodings":["identity"]}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			files := fixtureSite()
 			files["dist/manifest.json"] = &fstest.MapFile{Data: []byte(manifest)}
 			_, err := loadAssets(files)
@@ -57,6 +59,7 @@ func TestBadSite(t *testing.T) {
 }
 
 func TestPublicNames(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{
 		"../foo.js", "assets//main.js", ".env", "_headers", "assets/a%20b.js",
 		"a.js.map", "a.js.br", "a.js.gz", "assets/ä.js",
@@ -68,6 +71,7 @@ func TestPublicNames(t *testing.T) {
 }
 
 func TestETagList(t *testing.T) {
+	t.Parallel()
 	for _, row := range []struct {
 		header string
 		match  bool

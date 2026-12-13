@@ -15,6 +15,6 @@ uv sync --locked --extra quantum
 
 ## Documentation
 
-- [Quantum Emotes User Guide](https://mrewyorg.github.io/Botge/user-guide/quantum-and-chemistry/)
+- [Science Emotes User Guide](https://mrewyorg.github.io/Botge/user-guide/science-emotes/)
 - [Quantum Science & Proofs](https://mrewyorg.github.io/Botge/science/quantum/)
 - [Formal Specification (LaTeX)](docs/botge-quantum.tex)

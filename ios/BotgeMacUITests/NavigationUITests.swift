@@ -67,9 +67,17 @@ final class NavigationUITests: XCTestCase {
     app.buttons["emote.peepoHey"].click()
     XCTAssertTrue(app.popovers.firstMatch.waitForExistence(timeout: FixtureApp.timeout))
     XCTAssertTrue(app.buttons["Copy Name"].waitForExistence(timeout: FixtureApp.timeout))
-    NSPasteboard.general.clearContents()
+    let pasteboard = NSPasteboard.general
+    let prior = pasteboard.string(forType: .string)
+    defer {
+      pasteboard.clearContents()
+      if let prior {
+        pasteboard.setString(prior, forType: .string)
+      }
+    }
+    pasteboard.clearContents()
     app.typeKey("c", modifierFlags: [.command, .shift])
-    let copied = NSPredicate { _, _ in NSPasteboard.general.string(forType: .string) == "peepoHey" }
+    let copied = NSPredicate { _, _ in pasteboard.string(forType: .string) == "peepoHey" }
     expectation(for: copied, evaluatedWith: nil)
     waitForExpectations(timeout: FixtureApp.timeout)
   }

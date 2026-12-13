@@ -1,5 +1,7 @@
 """Smoke tests for the `botge-dev` root CLI and subcommands."""
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -33,9 +35,22 @@ from botge_dev.cli import app as root_app
     ],
 )
 def test_cli_help_succeeds_without_side_effects(args: tuple[str, ...]) -> None:
-    """All registered CLI groups render help cleanly."""
-    result = subprocess.run(  # noqa: S603 - Fixed local CLI invocation with parametrized --help args.
-        (sys.executable, '-m', 'botge_dev.cli', *args),
+    """All registered CLI groups render help cleanly in-process."""
+    stdout = io.StringIO()
+    exit_code = 0
+    with contextlib.redirect_stdout(stdout):
+        try:
+            root_app(list(args))
+        except SystemExit as exc:
+            exit_code = int(exc.code) if isinstance(exc.code, int) else 1
+    assert exit_code == 0
+    assert 'Usage:' in stdout.getvalue()
+
+
+def test_cli_subprocess_help_smoke() -> None:
+    """The CLI module entry point renders `--help` cleanly in a fresh Python process."""
+    result = subprocess.run(
+        (sys.executable, '-m', 'botge_dev.cli', '--help'),
         capture_output=True,
         text=True,
         check=False,

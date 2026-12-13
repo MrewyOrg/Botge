@@ -135,7 +135,8 @@ jobs:
           version=2.15.0
           archive="golangci-lint-${version}-linux-amd64.tar.gz"
           cd "$RUNNER_TEMP"
-          curl --fail --silent --show-error --location --output "$archive" \
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --retry-all-errors \
+            --output "$archive" \
             "https://github.com/golangci/golangci-lint/releases/download/v${version}/${archive}"
           printf '%s  %s\n' \
             9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea "$archive" |

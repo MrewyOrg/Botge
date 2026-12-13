@@ -96,8 +96,9 @@ descriptions. Keep it out of repository-level secrets so pull request workflows 
 ## Release & Cloud Run deployment
 
 - Ready `dev` -> `main` PRs build multi-platform OCI images (`mrewy/botge`, `mrewy/botge-quantum`,
-  `mrewy/botge-chemistry`) with SPDX SBOMs, Docker Scout critical-vulnerability gates, and
-  provenance attestations, plus the AMD64 `botge-activity-server` archive.
+  `mrewy/botge-chemistry`, `mrewy/botge-analysis`) with SPDX SBOMs, Docker Scout
+  critical-vulnerability gates, and provenance attestations, plus the AMD64 `botge-activity-server`
+  archive.
 - After `production` approval, `_release-deploy.yml` deploys changed VM services over Google Cloud
   IAP via `botge-control` and deploys changed Activity images to Artifact Registry and Cloud Run.
 - Commitlint validates PR titles and commit history against the target branch SHA.
