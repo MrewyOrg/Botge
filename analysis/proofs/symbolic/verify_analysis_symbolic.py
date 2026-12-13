@@ -24,7 +24,7 @@ MAX_SLICES = 14
 DEFAULT_SLICES = 7
 MAX_TRAJECTORY_LAYERS = 16
 MAX_TOTAL_LAYERS = 32
-THEOREM_COUNT = 18
+THEOREM_COUNT = 26
 FIELD_MIN = -2
 FIELD_MAX = 2
 CERT_SCALE = 1_000_000
@@ -41,6 +41,9 @@ SU3_TRACE_MAX = 1
 SU3_DEFAULT_BETA_NUM = 6
 SU3_DEFAULT_BETA_DEN = 1
 SU3_EVALUATED_ROW_COUNT = 9
+SU3D_EVALUATED_ROW_COUNT = 6
+SU3D_MIN_DIM = 3
+SU3D_MIN_PLAQ_DEG = 12
 SU3_TORUS_AREA_4X4 = 16
 SU3_BARS_CREUTZ_TRUNC = 45
 SU3_TORUS_P_MAX = 16
@@ -82,6 +85,22 @@ class SU3EvaluatedRow(TypedDict):
     torus_ratio_4x4_hi_1e6: int
 
 
+class SU3DEvaluatedRow(TypedDict):
+    """Typed view of an evaluated D-dimensional SU(3) row inside `analysis/proofs/spec.json`."""
+
+    dim: int
+    beta_num: int
+    beta_den: int
+    plaq_z_lo_1e6: int
+    plaq_z_hi_1e6: int
+    eta_lo_1e6: int
+    eta_hi_1e6: int
+    sigma_lb_lo_1e6: int
+    sigma_lb_hi_1e6: int
+    mass_gap_lb_lo_1e6: int
+    mass_gap_lb_hi_1e6: int
+
+
 class SpecPayload(TypedDict):
     """Top-level structure emitted by `BotgeAnalysisLean.ExportSpec`."""
 
@@ -91,6 +110,7 @@ class SpecPayload(TypedDict):
     evaluated_rows: list[EvaluatedRow]
     su3_domain: dict[str, Any]
     su3_evaluated_rows: list[SU3EvaluatedRow]
+    su3d_evaluated_rows: list[SU3DEvaluatedRow]
 
 
 def require(*, condition: bool, message: str) -> None:
@@ -1068,6 +1088,111 @@ def verify_harmonic_os_hermite_mpmath() -> None:
         )
 
 
+def verify_su3d_sympy_z3_mpmath(spec: SpecPayload) -> None:
+    """Verify Part III Abelian Bianchi, Cartan Laplacian, Z3 degree bounds, and 6 certified rows."""
+    # SymPy: linearized 3-cube Abelian Bianchi identity (d^2 A = 0).
+    link_vars: dict[tuple[tuple[int, int, int], int], Dynamic] = {}
+    for x in (0, 1):
+        for y in (0, 1):
+            for z in (0, 1):
+                for mu in (0, 1, 2):
+                    link_vars[((x, y, z), mu)] = sp.Symbol(f'A_{x}_{y}_{z}_{mu}')
+
+    def _step(site: tuple[int, int, int], mu: int) -> tuple[int, int, int]:
+        coords = list(site)
+        coords[mu] = (coords[mu] + 1) % 2
+        return (coords[0], coords[1], coords[2])
+
+    def _curv(site: tuple[int, int, int], mu: int, nu: int) -> Dynamic:
+        return (
+            link_vars[(site, mu)]
+            + link_vars[(_step(site, mu), nu)]
+            - link_vars[(_step(site, nu), mu)]
+            - link_vars[(site, nu)]
+        )
+
+    origin = (0, 0, 0)
+    bianchi = (
+        (_curv(_step(origin, 2), 0, 1) - _curv(origin, 0, 1))
+        + (_curv(origin, 0, 2) - _curv(_step(origin, 1), 0, 2))
+        + (_curv(_step(origin, 0), 1, 2) - _curv(origin, 1, 2))
+    )
+    require(condition=sp.expand(bianchi) == 0, message='Abelian 3-cube Bianchi identity failed')
+
+    # SymPy: 1D Cartan quadratic Dirichlet sum recovers discrete Laplacian matrix form.
+    a_sym = sp.Symbol('a', positive=True)
+    for n_val in (2, 3, 4):
+        phis = list(sp.symbols(f'p0:{n_val}'))
+        ext = [sp.Integer(0), *phis, sp.Integer(0)]
+        dirichlet = sum((ext[k + 1] - ext[k]) ** 2 / (2 * a_sym) for k in range(n_val + 1))
+        lap = sp.Matrix(
+            [
+                [
+                    2 / a_sym**2 if i == j else (-1 / a_sym**2 if abs(i - j) == 1 else 0)
+                    for j in range(n_val)
+                ]
+                for i in range(n_val)
+            ]
+        )
+        phi_vec = sp.Matrix(phis)
+        lap_form = (a_sym / 2) * (phi_vec.T * lap * phi_vec)[0, 0]
+        require(
+            condition=sp.expand(dirichlet - lap_form) == 0,
+            message=f'Cartan Dirichlet Laplacian identity failed for n={n_val}',
+        )
+
+    # Z3: plaquette coordination degree bound in D >= 3 and strict minimum 12.
+    dim_z3 = z3.Int('D')
+    delta_z3 = 4 * (2 * dim_z3 - SU3D_MIN_DIM)
+    solver = z3.Solver()
+    solver.add(dim_z3 >= SU3D_MIN_DIM)
+    solver.add(z3.Not(delta_z3 >= SU3D_MIN_PLAQ_DEG))
+    require(condition=bool(solver.check() == z3.unsat), message='Z3 plaqMaxDeg >= 12 failed')
+
+    # 50-digit mpmath: verify all 6 Part III certified strong-coupling rows.
+    rows = spec['su3d_evaluated_rows']
+    require(
+        condition=len(rows) == SU3D_EVALUATED_ROW_COUNT,
+        message=f'Expected {SU3D_EVALUATED_ROW_COUNT} Part III rows, got {len(rows)}',
+    )
+    with mp.workdps(50):
+        scale = mp.mpf(CERT_SCALE)
+        exp_half = mp.exp(mp.mpf('0.5'))
+        max_idx = SU3_BARS_CREUTZ_TRUNC + 6
+        for row in rows:
+            dim = row['dim']
+            b_num = row['beta_num']
+            b_den = row['beta_den']
+            require(
+                condition=dim >= SU3D_MIN_DIM and b_num > 0 and b_den > 0,
+                message=f'Bad row {row}',
+            )
+            beta = mp.mpf(b_num) / mp.mpf(b_den)
+            cache = [mp.besseli(n, beta / 3) for n in range(max_idx)]
+            z1 = _bars_creutz_coeff_mp(0, 0, cache)
+            eta = mp.exp(beta) / z1 - 1
+            delta = 4 * (2 * dim - 3)
+            arg_sig = 8 * delta * exp_half * eta
+            arg_gap = 5 * delta * exp_half * eta
+            require(
+                condition=mp.mpf(0) < arg_gap < arg_sig < mp.mpf(1),
+                message=f'Row D={dim}, beta={b_num}/{b_den}: strong-coupling condition failed',
+            )
+            sigma_lb = -mp.log(arg_sig)
+            mass_gap_lb = -4 * mp.log(arg_gap)
+            checks = (
+                ('plaq_z', z1, row['plaq_z_lo_1e6'], row['plaq_z_hi_1e6']),
+                ('eta', eta, row['eta_lo_1e6'], row['eta_hi_1e6']),
+                ('sigma_lb', sigma_lb, row['sigma_lb_lo_1e6'], row['sigma_lb_hi_1e6']),
+                ('mass_gap_lb', mass_gap_lb, row['mass_gap_lb_lo_1e6'], row['mass_gap_lb_hi_1e6']),
+            )
+            for label, val, lo_val, hi_val in checks:
+                require(
+                    condition=mp.mpf(lo_val) < val * scale < mp.mpf(hi_val),
+                    message=f'Row D={dim}, beta={b_num}/{b_den}: {label} out of window',
+                )
+
+
 def run_all() -> None:
     """Run SymPy, Z3, and 50-digit mpmath verification against `spec.json`."""
     spec = load_spec()
@@ -1087,6 +1212,7 @@ def run_all() -> None:
             message=f'Z3 SU(3) round-trip failed at M={pool_size}',
         )
     verify_spec_mpmath(spec)
+    verify_su3d_sympy_z3_mpmath(spec)
     verify_su3_m2_m3_mpmath()
     verify_su3_option2_sympy_mpmath()
     verify_harmonic_os_hermite_mpmath()

@@ -533,6 +533,7 @@ theorem mem_allEdgesOn_iff {M : ℕ} {V : Finset (Fin M)} {e : Sym2 (Fin M)} :
 def IsTreeOn {M : ℕ} (V : Finset (Fin M)) (T : Finset (Sym2 (Fin M))) : Prop :=
   T ⊆ allEdgesOn V ∧ (∃ r ∈ V, compOf V T r = V) ∧ T.card + 1 = V.card
 
+/-- Finset of all spanning trees on vertex subset `V`. -/
 noncomputable def treesOn {M : ℕ} (V : Finset (Fin M)) :
     Finset (Finset (Sym2 (Fin M))) := by
   classical

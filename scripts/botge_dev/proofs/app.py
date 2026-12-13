@@ -24,7 +24,7 @@ app.command(
 app.command(
     'botge_dev.proofs.analysis:analysis_command',
     name='analysis',
-    help='Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I and II.',
+    help='Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I-III.',
 )
 app.command(
     'botge_dev.proofs.common:scan_lean_command',

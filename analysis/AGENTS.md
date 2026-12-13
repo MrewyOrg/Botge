@@ -8,7 +8,7 @@ These rules add to the [root guidance](../AGENTS.md); the [analysis guide](READM
   `Lean.ofReduceBool`, `Lean.trustCompiler`, `unsafe`, `@[implemented_by]`, `@[extern]`,
   `set_option`, or `#print axioms`. `lake exe audit_axioms` reports only `propext`,
   `Classical.choice`, and `Quot.sound`. Reuse Mathlib lemmas instead of re-proving them.
-- Scope covers two formally verified Euclidean path-integral tiers sharing `Embedding.lean`,
+- Scope covers three formally verified Euclidean path-integral tiers sharing `Embedding.lean`,
   `TransferOperator.lean`, and `FixedInterval.lean`:
   - Part I (runtime + proofs): 1D harmonic Euclidean path integral with symmetric transfer-kernel
     action $S_N(\phi_1, \dots, \phi_N; x_a, x_b)$, exact Mehler/Green's operators, Cholesky Gaussian
@@ -23,6 +23,15 @@ These rules add to the [root guidance](../AGENTS.md); the [analysis guide](READM
     genus-0 sphere comparison, strong/weak Casimir scaling limits and Cartan-torus Gaussian bridge,
     multi-slice Osterwalder--Schrader reflection positivity, and kernel-checked $2^{-80}$
     ($10^{-6}$) certificates (reserving $R$ strictly for Polyakov separation).
+  - Part III (formal spec only): $D$-dimensional ($D \ge 2$, $2+1$D and $3+1$D) $\mathrm{SU}(3)$
+    Wilson lattice gauge theory, covering non-Abelian 3-cube lattice Bianchi identities,
+    volume-uniform Elitzur and $\mathbb{Z}_3$ center-vanishing bounds, $D$-dim Osterwalder--Schrader
+    reflection positivity and spatial transfer trace, abstract Kotecký–Preiss polymer expansion and
+    Penrose tree bound, Klarner lattice-animal and 6-plaquette / 4-plaquette slab-girth bounds,
+    strong-coupling Wilson-loop and Polyakov-correlator area laws ($\sigma_{\mathrm{sc}}(D,\beta)$),
+    glueball correlator decay and transfer spectral gap ($m_G(D,\beta)$), weak-coupling $D=2$ /
+    Abelian Bianchi / Cartan-Laplacian bridges, and 6 kernel-checked $2^{-80}$ ($10^{-6}$)
+    strong-coupling certificates in $D \in \{3, 4\}$.
 - Lean: set the license header through `[leanOptions]` in `lakefile.toml`, write lint options with
   an unquoted `weak.` prefix, and regenerate imports with `#min_imports` after edits.
 - Symbolic proofs & Miri: avoid calling `sp.expand` on unsimplified rational `LUsolve` outputs

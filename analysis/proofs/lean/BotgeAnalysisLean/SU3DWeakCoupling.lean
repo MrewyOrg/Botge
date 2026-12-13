@@ -281,7 +281,7 @@ theorem tendsto_su3dEta_div_beta_zero :
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hsinh_lim hexp_lim ?_ ?_
   · refine eventually_mem_nhdsWithin.mono fun β hβ => ?_
     have hpos : 0 < β := hβ
-    have hz1 := one_le_su3PlaqZ β
+    have hz1 := one_le_su3dPlaqZ β
     have hzc := su3PlaqZ_le_cosh β
     have hzpos : 0 < su3PlaqZ β := su3PlaqZ_pos β
     have hcpos : 0 < Real.cosh β := Real.cosh_pos β
@@ -291,7 +291,7 @@ theorem tendsto_su3dEta_div_beta_zero :
     linarith [div_le_div_of_nonneg_left hepos.le hzpos hzc]
   · refine eventually_mem_nhdsWithin.mono fun β hβ => ?_
     have hpos : 0 < β := hβ
-    have hz1 := one_le_su3PlaqZ β
+    have hz1 := one_le_su3dPlaqZ β
     have hzpos : 0 < su3PlaqZ β := su3PlaqZ_pos β
     have hepos : 0 < Real.exp β := Real.exp_pos β
     refine div_le_div_of_nonneg_right ?_ hpos.le

@@ -830,7 +830,9 @@ theorem su3dTransferKernel_integral_pos {d : ℕ} {L_s : Fin d → ℕ} {α : Ty
 /-- Half-space `D`-dimensional lattice cylinder with `T + 1` spatial slices `0..T` and `T`
 temporal slabs `0..(T-1)`. -/
 structure CylinderConfigD (d : ℕ) (L_s : Fin d → ℕ) (T : ℕ) where
+  /-- Spatial link configurations on slices `0..T`. -/
   spat : Fin (T + 1) → LinkConfigD d L_s
+  /-- Temporal gauge links on slabs `0..(T-1)`. -/
   temp : Fin T → GaugeTransformD d L_s
 
 /-- Product equivalence for `CylinderConfigD d L_s T`. -/
@@ -913,8 +915,11 @@ theorem continuous_cylinderWilsonActionD {d : ℕ} {L_s : Fin d → ℕ} {T : �
 
 /-- Reflected double `D`-dimensional lattice joined across temporal boundary links `cross`. -/
 structure ReflectConfigD (d : ℕ) (L_s : Fin d → ℕ) (T : ℕ) where
+  /-- Negative-time half-space cylinder configuration. -/
   neg : CylinderConfigD d L_s T
+  /-- Positive-time half-space cylinder configuration. -/
   pos : CylinderConfigD d L_s T
+  /-- Temporal link slice bridging the reflection plane. -/
   cross : GaugeTransformD d L_s
 
 /-- Product equivalence for `ReflectConfigD d L_s T`. -/

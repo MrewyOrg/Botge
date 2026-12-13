@@ -21,6 +21,7 @@ from verify_analysis_symbolic import (  # noqa: E402
     verify_harmonic_os_hermite_mpmath,
     verify_spec_mpmath,
     verify_su3_embedding_z3,
+    verify_su3d_sympy_z3_mpmath,
 )
 
 
@@ -69,3 +70,15 @@ def test_mpmath_rejects_corrupted_spec_window() -> None:
     ][:-1]
     with pytest.raises(ValueError, match='allowed_couplings mismatch'):
         verify_spec_mpmath(spec_allowed)
+
+    spec_su3d = deepcopy(load_spec())
+    spec_su3d['su3d_evaluated_rows'][0]['sigma_lb_hi_1e6'] = spec_su3d['su3d_evaluated_rows'][0][
+        'sigma_lb_lo_1e6'
+    ]
+    with pytest.raises(ValueError, match='sigma_lb out of window'):
+        verify_su3d_sympy_z3_mpmath(spec_su3d)
+
+    spec_su3d_len = deepcopy(load_spec())
+    spec_su3d_len['su3d_evaluated_rows'] = spec_su3d_len['su3d_evaluated_rows'][:-1]
+    with pytest.raises(ValueError, match='Expected 6 Part III rows'):
+        verify_su3d_sympy_z3_mpmath(spec_su3d_len)

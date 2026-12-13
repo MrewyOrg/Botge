@@ -685,7 +685,7 @@ theorem su3d_glueball_correlator_decay {D : ℕ} {L : Fin D → ℕ} (hD : 3 ≤
   let d : ℕ := su3dTimeDist (L zeroFin) (p₁.1 zeroFin) (p₂.1 zeroFin)
   rcases eq_or_lt_of_le hβ with rfl | hβ_pos
   · have hz0 : su3PlaqZ 0 = 1 := by
-      linarith [one_le_su3PlaqZ 0, su3PlaqZ_le_cosh 0, Real.cosh_zero]
+      linarith [one_le_su3dPlaqZ 0, su3PlaqZ_le_cosh 0, Real.cosh_zero]
     have hinv0 : ∀ p : PlaqD D L, ∀ U : LinkConfigD D L, plaqInvBoltzmann 0 p U = 1 := fun p U => by
       unfold plaqInvBoltzmann
       rw [hz0]
@@ -1224,7 +1224,7 @@ theorem su3d_glueball_correlator_decay {D : ℕ} {L : Fin D → ℕ} (hD : 3 ≤
 /-! ### OS Transfer-Operator Spectral Gap from Correlator Decay (`thm:su3d-glueball-gap`) -/
 
 private theorem sum_osEffectiveMass_telescope {H : Type*} [NormedAddCommGroup H]
-    [InnerProductSpace ℂ H] [CompleteSpace H] (T : H →L[ℂ] H) (ψ : H)
+    [InnerProductSpace ℂ H] (T : H →L[ℂ] H) (ψ : H)
     (hpos_corr : ∀ t : ℕ, 0 < osCorrelator T ψ t) (t₀ N : ℕ) :
     ∑ k ∈ Finset.range N, osEffectiveMass T ψ (t₀ + k) =
       Real.log (osCorrelator T ψ t₀) - Real.log (osCorrelator T ψ (t₀ + N)) := by

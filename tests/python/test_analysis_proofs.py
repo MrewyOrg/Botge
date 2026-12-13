@@ -45,6 +45,16 @@ def test_tex_checker_rejects_forbidden_tokens_and_label_drift(tmp_path: Path) ->
     with pytest.raises(SystemExit, match=r'Missing tab:su3-evaluated'):
         analysis_tex.check_su3_evaluated_table(missing_table, root=REPO)
 
+    corrupted_su3d = tex_path.read_text(encoding='utf-8').replace('1.842934', '1.842935', 1)
+    with pytest.raises(SystemExit, match=r'SU\(3\) D-dim interval mismatch'):
+        analysis_tex.check_su3d_evaluated_table(corrupted_su3d, root=REPO)
+
+    missing_su3d = tex_path.read_text(encoding='utf-8').replace(
+        r'\label{tab:su3d-evaluated}', r'\label{tab:other3d}'
+    )
+    with pytest.raises(SystemExit, match=r'Missing tab:su3d-evaluated'):
+        analysis_tex.check_su3d_evaluated_table(missing_su3d, root=REPO)
+
     drifted_map = tex_path.read_text(encoding='utf-8').replace(
         r'thm\_harmonic\_os\_reflection\_transfer', r'thm\_renamed'
     )
@@ -59,6 +69,8 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
     modules = analysis_check.leanchecker_modules(REPO)
     assert 'BotgeAnalysisLean.Gaussian' in modules
     assert 'BotgeAnalysisLean.SU3CertBounds' in modules
+    assert 'BotgeAnalysisLean.SU3DAreaLaw' in modules
+    assert 'BotgeAnalysisLean.SU3DCertBounds' in modules
     assert 'BotgeAnalysisLean.ExportSpec' not in modules
 
     ran: list[str] = []

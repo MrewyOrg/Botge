@@ -46,7 +46,7 @@ theorem su3dEta_pos_of_pos {β : ℝ} (hβ : 0 < β) : 0 < su3dEta β := by
 
 theorem su3dEta_le_exp_sub_one (β : ℝ) : su3dEta β ≤ Real.exp β - 1 := by
   unfold su3dEta
-  have h1 : 1 ≤ su3PlaqZ β := one_le_su3PlaqZ β
+  have h1 : 1 ≤ su3PlaqZ β := one_le_su3dPlaqZ β
   exact sub_le_sub_right (div_le_self (Real.exp_pos β).le h1) 1
 
 theorem su3dStringTensionLB_pos {D : ℕ} (hD : 2 ≤ D) {β : ℝ} (hβ : 0 < β)

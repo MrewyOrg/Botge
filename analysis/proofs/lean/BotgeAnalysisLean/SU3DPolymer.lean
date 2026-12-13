@@ -88,7 +88,7 @@ theorem integral_su3dPlaqFluct_eq_zero (β : ℝ) :
   change su3HaarPlaqZ β / su3PlaqZ β - 1 = 0
   rw [su3HaarPlaqZ_eq_su3PlaqZ, div_self (su3PlaqZ_pos β).ne', sub_self]
 
-theorem one_le_su3PlaqZ (β : ℝ) : 1 ≤ su3PlaqZ β := by
+theorem one_le_su3dPlaqZ (β : ℝ) : 1 ≤ su3PlaqZ β := by
   rw [← su3HaarPlaqZ_eq_su3PlaqZ]
   unfold su3HaarPlaqZ su3HaarPlaqWeight
   have hint1 : Integrable (fun U : SU3 => 1 + (β / 3) * U.mat.trace.re) su3Haar :=
@@ -673,6 +673,7 @@ theorem abs_su3dPolymerActivity_le {D : ℕ} {L : Fin D → ℕ} {β : ℝ} (hβ
     simpa [Measure.real, measure_univ, ENNReal.toReal_one] using hmono
   exact h1.trans h2
 
+/-- Link-sharing adjacency restricted to plaquette subset `P`. -/
 def restrictPlaqRel {D : ℕ} {L : Fin D → ℕ} (P : Finset (PlaqD D L)) :
     PlaqD D L → PlaqD D L → Prop :=
   fun a b => a ∈ P ∧ b ∈ P ∧ plaqSharesLink a b
@@ -686,6 +687,7 @@ theorem relP_symm {D : ℕ} {L : Fin D → ℕ} {P : Finset (PlaqD D L)} {a b : 
     exact Relation.ReflTransGen.head ⟨hcd.2.1, hcd.1, plaqSharesLink_symm hcd.2.2⟩ ih
 
 open scoped Classical in
+/-- Connected component of plaquette `p` inside `P`. -/
 noncomputable def compIn {D : ℕ} {L : Fin D → ℕ} (P : Finset (PlaqD D L))
     (p : PlaqD D L) : Finset (PlaqD D L) :=
   P.filter fun q => Relation.ReflTransGen (restrictPlaqRel P) p q
@@ -739,6 +741,7 @@ theorem compIn_closed {D : ℕ} {L : Fin D → ℕ} {P : Finset (PlaqD D L)}
   exact (hclosed e ⟨q, hqP, heq⟩).trans (Finset.card_le_card hsub)
 
 open scoped Classical in
+/-- Connected closed-polymer components of a non-dangling plaquette set `P`. -/
 noncomputable def closedCompsOf {D : ℕ} {L : Fin D → ℕ} (P : Finset (PlaqD D L))
     (hclosed : NoDanglingLinks P) : Finset (ClosedPolymerD D L) :=
   P.attach.image fun ⟨p, hp⟩ =>
