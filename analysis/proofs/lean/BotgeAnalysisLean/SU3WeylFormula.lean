@@ -125,34 +125,14 @@ private theorem continuous_su3ConjMC (v : Fin 8 → ℝ) :
     SU3.continuous_mat.comp
       (continuous_su3Diag.comp
         ((continuous_apply (A := fun _ : Fin 8 => ℝ) 0).prodMk (continuous_apply 1)))
-  have hS01 : Continuous (fun x : Fin 8 → ℝ => flagS01 (x 2)) := by
-    refine continuous_pi fun i => continuous_pi fun j => ?_
-    fin_cases i <;> fin_cases j <;>
-      simp only [flagS01, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-        Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, Fin.zero_eta, Fin.mk_one,
-        Fin.reduceFinMk, Fin.isValue] <;>
-      fun_prop
-  have hS12 : Continuous (fun x : Fin 8 → ℝ => flagS12 (x 3)) := by
-    refine continuous_pi fun i => continuous_pi fun j => ?_
-    fin_cases i <;> fin_cases j <;>
-      simp only [flagS12, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-        Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, Fin.zero_eta, Fin.mk_one,
-        Fin.reduceFinMk, Fin.isValue] <;>
-      fun_prop
-  have hT12 : Continuous (fun x : Fin 8 → ℝ => flagT12 (x 6) (x 7)) := by
-    refine continuous_pi fun i => continuous_pi fun j => ?_
-    fin_cases i <;> fin_cases j <;>
-      simp only [flagT12, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-        Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, Fin.zero_eta, Fin.mk_one,
-        Fin.reduceFinMk, Fin.isValue] <;>
-      fun_prop
-  have hD3 : Continuous (fun x : Fin 8 → ℝ => flagD3 (x 4 + x 5 + x 7)) := by
-    refine continuous_pi fun i => continuous_pi fun j => ?_
-    by_cases hij : i = j
-    · subst hij
-      fin_cases i <;> (dsimp [flagD3]; fun_prop)
-    · simp only [flagD3, Matrix.diagonal_apply_ne _ hij]
-      exact continuous_const
+  have hS01 : Continuous (fun x : Fin 8 → ℝ => flagS01 (x 2)) :=
+    continuous_flagS01 (continuous_apply 2)
+  have hS12 : Continuous (fun x : Fin 8 → ℝ => flagS12 (x 3)) :=
+    continuous_flagS12 (continuous_apply 3)
+  have hT12 : Continuous (fun x : Fin 8 → ℝ => flagT12 (x 6) (x 7)) :=
+    continuous_flagT12 (continuous_apply 6) (continuous_apply 7)
+  have hD3 : Continuous (fun x : Fin 8 → ℝ => flagD3 (x 4 + x 5 + x 7)) :=
+    continuous_flagD3 (((continuous_apply 4).add (continuous_apply 5)).add (continuous_apply 7))
   have hlamT12 : Continuous (fun x : Fin 8 → ℝ => lamT12 (x 6) v) := by
     refine continuous_pi fun i => continuous_pi fun j => ?_
     fin_cases i <;> fin_cases j <;>

@@ -822,15 +822,6 @@ private noncomputable def su3Sign1 : SU3 :=
     change (Matrix.diagonal ![(-1 : ℂ), 1, -1]).det = 1
     rw [Matrix.det_diagonal, Fin.prod_univ_three]; norm_num⟩
 
-private noncomputable def su3Cycle : SU3 :=
-  let C : Matrix (Fin 3) (Fin 3) ℂ := !![0, 1, 0; 0, 0, 1; 1, 0, 0]
-  ⟨⟨C, by
-      rw [Matrix.mem_unitaryGroup_iff']
-      ext i j
-      fin_cases i <;> fin_cases j <;>
-        simp [C, star_eq_conjTranspose, Matrix.mul_apply, Fin.sum_univ_three]⟩, by
-    change C.det = 1; rw [Matrix.det_fin_three]; simp [C]⟩
-
 private theorem diag_sign_zero_of_eq {M : Matrix (Fin 3) (Fin 3) ℂ}
     {d : Fin 3 → ℂ} (h : Matrix.diagonal d * M * (Matrix.diagonal d)ᴴ = M)
     {i j : Fin 3} (hi : d i = 1) (hj : d j = -1) :
@@ -880,15 +871,15 @@ theorem su3Haar_matIntegral_conj_invariant (f : SU3 → ℂ) (hf : Continuous f)
       (fun P => (f P • P.mat) i j)
   have hS0 := hcomm su3Sign0
   have hS1 := hcomm su3Sign1
-  have hC := hcomm su3Cycle
+  have hC := hcomm su3CycleLeft
   rcases diag_sign_zero_of_eq hS0 (i := 0) (j := 1) rfl rfl with ⟨h01, h10⟩
   rcases diag_sign_zero_of_eq hS0 (i := 0) (j := 2) rfl rfl with ⟨h02, h20⟩
   rcases diag_sign_zero_of_eq hS1 (i := 1) (j := 2) rfl rfl with ⟨h12, h21⟩
   have h11 : M 1 1 = M 0 0 := by
-    simpa [su3Cycle, SU3.mat, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three] using
-      congrFun (congrFun hC 0) 0
+    simpa [su3CycleLeft, SU3.mat, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three]
+      using congrFun (congrFun hC 0) 0
   have h22 : M 2 2 = M 0 0 :=
-    (by simpa [su3Cycle, SU3.mat, Matrix.mul_apply, Matrix.vecMul, dotProduct,
+    (by simpa [su3CycleLeft, SU3.mat, Matrix.mul_apply, Matrix.vecMul, dotProduct,
       Fin.sum_univ_three] using congrFun (congrFun hC 1) 1 : M 2 2 = M 1 1).trans h11
   have htr_M : M.trace = 3 * M 0 0 := by
     simp only [Matrix.trace, Matrix.diag, Fin.sum_univ_three, h11, h22]; ring

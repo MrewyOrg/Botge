@@ -84,7 +84,7 @@ theorem continuous_intervalIntegral_pi {E : Type*} [NormedAddCommGroup E] [Norme
           field_simp [hpi_ne]; ring
     _ < ε := half_lt_self hε
 
-private theorem continuous_snd_apply {α : Type*} [TopologicalSpace α] {f : ℝ → ℝ → α}
+theorem continuous_snd_apply {α : Type*} [TopologicalSpace α] {f : ℝ → ℝ → α}
     (hf : Continuous (fun p : ℝ × ℝ => f p.1 p.2)) (x : ℝ) :
     Continuous (fun y : ℝ => f x y) :=
   hf.comp (Continuous.prodMk continuous_const continuous_id)
@@ -177,23 +177,16 @@ theorem summable_barsCreutzDet (p q : ℕ) (x : ℝ) :
 
 /-! ### Exact 2D Weyl Integral → Bars–Creutz Identity -/
 
-/-- Exact real normalized Wilson trace `cos θ₁ + cos θ₂ + cos(θ₁ + θ₂)`. -/
-noncomputable def su3CosTrace (θ₁ θ₂ : ℝ) : ℝ :=
-  Real.cos θ₁ + Real.cos θ₂ + Real.cos (θ₁ + θ₂)
-
 theorem su3CosTrace_eq_three_re (θ₁ θ₂ : ℝ) :
     su3CosTrace θ₁ θ₂ = 3 * (su3CharTrace θ₁ θ₂).re := by
   rw [su3CharTrace_re]
-  unfold su3Trace su3CosTrace
   ring
 
-theorem su3CosTrace_le_three (θ₁ θ₂ : ℝ) : su3CosTrace θ₁ θ₂ ≤ 3 := by
-  have hb := su3Trace_bounds θ₁ θ₂
-  simpa [su3CosTrace, su3Trace] using hb.2
+theorem su3CosTrace_le_three (θ₁ θ₂ : ℝ) : su3CosTrace θ₁ θ₂ ≤ 3 :=
+  (su3CosTrace_bounds θ₁ θ₂).2
 
-theorem su3CosTrace_ge_neg_three_halves (θ₁ θ₂ : ℝ) : -(3 / 2 : ℝ) ≤ su3CosTrace θ₁ θ₂ := by
-  have hb := su3Trace_bounds θ₁ θ₂
-  simpa [su3CosTrace, su3Trace] using hb.1
+theorem su3CosTrace_ge_neg_three_halves (θ₁ θ₂ : ℝ) : -(3 / 2 : ℝ) ≤ su3CosTrace θ₁ θ₂ :=
+  (su3CosTrace_bounds θ₁ θ₂).1
 
 theorem continuous_su3CosTrace : Continuous (fun p : ℝ × ℝ => su3CosTrace p.1 p.2) := by
   unfold su3CosTrace

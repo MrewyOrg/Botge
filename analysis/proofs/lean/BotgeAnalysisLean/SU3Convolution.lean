@@ -96,56 +96,17 @@ theorem su3MatChar_mul_comm (p q : ℕ) (A B : SU3) :
   rw [← su3IrrepMat_trace, su3IrrepMat_mul, Matrix.trace_mul_comm, ← su3IrrepMat_mul,
     su3IrrepMat_trace]
 
-private theorem continuous_finset_prod_c {α X : Type*} [TopologicalSpace X] (s : Finset α)
-    (f : α → X → ℂ) (hf : ∀ a ∈ s, Continuous (f a)) :
-    Continuous fun x => ∏ a ∈ s, f a x := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [continuous_const]
-  | @insert a s ha ih =>
-    have h1 : (fun x => ∏ b ∈ insert a s, f b x) = fun x => f a x * ∏ b ∈ s, f b x :=
-      funext fun x => Finset.prod_insert ha
-    rw [h1]
-    exact (hf a (Finset.mem_insert_self a s)).mul
-      (ih fun b hb => hf b (Finset.mem_insert_of_mem hb))
-
-private theorem continuous_finset_sum_c {α X : Type*} [TopologicalSpace X] (s : Finset α)
-    (f : α → X → ℂ) (hf : ∀ a ∈ s, Continuous (f a)) :
-    Continuous fun x => ∑ a ∈ s, f a x := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [continuous_const]
-  | @insert a s ha ih =>
-    have h1 : (fun x => ∑ b ∈ insert a s, f b x) = fun x => f a x + ∑ b ∈ s, f b x :=
-      funext fun x => Finset.sum_insert ha
-    rw [h1]
-    exact (hf a (Finset.mem_insert_self a s)).add
-      (ih fun b hb => hf b (Finset.mem_insert_of_mem hb))
-
 private theorem integrable_su3_continuous (f : SU3 → ℂ) (hf : Continuous f) :
     Integrable f su3Haar :=
   hf.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace f)
-
-private theorem integral_finset_sum_c {α : Type*} (s : Finset α) (f : α → SU3 → ℂ)
-    (hf : ∀ a ∈ s, Continuous (f a)) :
-    ∫ U : SU3, (∑ a ∈ s, f a U) ∂su3Haar = ∑ a ∈ s, ∫ U : SU3, f a U ∂su3Haar := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert a s ha ih =>
-    simp_rw [Finset.sum_insert ha]
-    have h1 : Continuous fun U => ∑ b ∈ s, f b U :=
-      continuous_finset_sum_c s f fun b hb => hf b (Finset.mem_insert_of_mem hb)
-    rw [integral_add (integrable_su3_continuous _ (hf a (Finset.mem_insert_self a s)))
-      (integrable_su3_continuous _ h1), ih fun b hb => hf b (Finset.mem_insert_of_mem hb)]
 
 private theorem continuous_tensorActionMat (p q : ℕ) (x y : TensorIdx p q) :
     Continuous fun U : SU3 => tensorActionMat p q U x y := by
   unfold tensorActionMat
   refine Continuous.mul ?_ ?_
-  · refine continuous_finset_prod_c _ _ fun a _ => ?_
+  · refine continuous_finsetProd _ fun a _ => ?_
     exact (continuous_apply (y.1 a)).comp ((continuous_apply (x.1 a)).comp SU3.continuous_mat)
-  · refine continuous_finset_prod_c _ _ fun b _ => ?_
+  · refine continuous_finsetProd _ fun b _ => ?_
     exact continuous_star.comp
       ((continuous_apply (y.2 b)).comp ((continuous_apply (x.2 b)).comp SU3.continuous_mat))
 
@@ -160,7 +121,7 @@ theorem continuous_su3IrrepMat_entry (p q : ℕ) (i j : Fin (irrepDim p q)) :
     simp_rw [RCLike.inner_apply, starRingEnd_apply, tensorAction_apply, Finset.sum_mul]
     refine Finset.sum_congr rfl fun x _ => Finset.sum_congr rfl fun y _ => by ring
   rw [hfn]
-  refine continuous_finset_sum_c _ _ fun x _ => continuous_finset_sum_c _ _ fun y _ => ?_
+  refine continuous_finsetSum _ fun x _ => continuous_finsetSum _ fun y _ => ?_
   exact continuous_const.mul (continuous_tensorActionMat p q x y)
 
 /-! ### Schur Intertwining Projector, Irreducibility, and Orthogonality -/
@@ -183,7 +144,7 @@ private theorem continuous_intertwine_entry (p₁ q₁ p₂ q₂ : ℕ)
     simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, Finset.sum_mul]
     rw [Finset.sum_comm]
   rw [hexp]
-  refine continuous_finset_sum_c _ _ fun a _ => continuous_finset_sum_c _ _ fun b _ => ?_
+  refine continuous_finsetSum _ fun a _ => continuous_finsetSum _ fun b _ => ?_
   exact ((continuous_su3IrrepMat_entry p₁ q₁ i a).mul continuous_const).mul
     (continuous_star.comp (continuous_su3IrrepMat_entry p₂ q₂ k b))
 
@@ -213,14 +174,16 @@ private theorem intertwineProj_comm (p₁ q₁ p₂ q₂ : ℕ)
     ∑ l, (∫ U : SU3, (su3IrrepMat p₁ q₁ U * A * (su3IrrepMat p₂ q₂ U)ᴴ) i l ∂su3Haar) *
       su3IrrepMat p₂ q₂ V l k
   simp_rw [← integral_const_mul, ← integral_mul_const]
-  have hl := integral_finset_sum_c (Finset.univ : Finset (Fin (irrepDim p₁ q₁)))
-    (fun j U => su3IrrepMat p₁ q₁ V i j *
-      (su3IrrepMat p₁ q₁ U * A * (su3IrrepMat p₂ q₂ U)ᴴ) j k)
-    (fun j _ => continuous_const.mul (continuous_intertwine_entry p₁ q₁ p₂ q₂ A j k))
-  have hr := integral_finset_sum_c (Finset.univ : Finset (Fin (irrepDim p₂ q₂)))
-    (fun l U => (su3IrrepMat p₁ q₁ U * A * (su3IrrepMat p₂ q₂ U)ᴴ) i l * su3IrrepMat p₂ q₂ V l k)
-    (fun l _ => (continuous_intertwine_entry p₁ q₁ p₂ q₂ A i l).mul_const _)
-  rw [← hl, ← hr]
+  rw [← integral_finsetSum (Finset.univ : Finset (Fin (irrepDim p₁ q₁))) fun j _ =>
+      integrable_su3_continuous
+        (fun U => su3IrrepMat p₁ q₁ V i j *
+          (su3IrrepMat p₁ q₁ U * A * (su3IrrepMat p₂ q₂ U)ᴴ) j k)
+        (continuous_const.mul (continuous_intertwine_entry p₁ q₁ p₂ q₂ A j k)),
+    ← integral_finsetSum (Finset.univ : Finset (Fin (irrepDim p₂ q₂))) fun l _ =>
+      integrable_su3_continuous
+        (fun U => (su3IrrepMat p₁ q₁ U * A * (su3IrrepMat p₂ q₂ U)ᴴ) i l *
+          su3IrrepMat p₂ q₂ V l k)
+        ((continuous_intertwine_entry p₁ q₁ p₂ q₂ A i l).mul continuous_const)]
   have hL : (fun U : SU3 => ∑ j, su3IrrepMat p₁ q₁ V i j *
       (su3IrrepMat p₁ q₁ U * A * (su3IrrepMat p₂ q₂ U)ᴴ) j k) =
       fun U : SU3 => (su3IrrepMat p₁ q₁ (V * U) * A * (su3IrrepMat p₂ q₂ (V * U))ᴴ *
@@ -339,35 +302,7 @@ private theorem intertwineProj_trace (p₁ q₁ p₂ q₂ : ℕ) :
     rw [LinearMap.toMatrix_apply]
     change b.repr (intertwineProj p₁ q₁ p₂ q₂ (b (i, k))) (i, k) = _
     have hrep : ∀ M : Matrix (Fin (irrepDim p₁ q₁)) (Fin (irrepDim p₂ q₂)) ℂ,
-        b.repr M (i, k) = M i k := fun M => by
-      have hexp : M = ∑ q : Fin (irrepDim p₁ q₁) × Fin (irrepDim p₂ q₂), M q.1 q.2 • b q := by
-        ext r s
-        simp only [Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul]
-        rw [Fintype.sum_prod_type, Finset.sum_eq_single r]
-        · rw [Finset.sum_eq_single s]
-          · simp [b, Matrix.stdBasis_eq_single]
-          · intro s' _ hs
-            simp [b, Matrix.stdBasis_eq_single, show ¬s' = s from hs]
-          · intro hs; exact absurd (Finset.mem_univ s) hs
-        · intro r' _ hr
-          refine Finset.sum_eq_zero fun s' _ => ?_
-          simp [b, Matrix.stdBasis_eq_single, show ¬r' = r from hr]
-        · intro hr; exact absurd (Finset.mem_univ r) hr
-      have hcoef : ∀ (s : Finset (Fin (irrepDim p₁ q₁) × Fin (irrepDim p₂ q₂))),
-          (∑ q ∈ s, M q.1 q.2 • b.repr (b q)) (i, k) =
-            ∑ q ∈ s, M q.1 q.2 * (b.repr (b q)) (i, k) := fun s => by
-        classical
-        induction s using Finset.induction_on with
-        | empty => simp
-        | @insert a s ha ih =>
-          rw [Finset.sum_insert ha, Finset.sum_insert ha, Finsupp.coe_add, Pi.add_apply,
-            Finsupp.coe_smul, Pi.smul_apply, smul_eq_mul, ih]
-      conv_lhs => rw [hexp, map_sum]
-      simp_rw [map_smul]
-      rw [hcoef Finset.univ, Finset.sum_eq_single (i, k)]
-      · rw [b.repr_self, Finsupp.single_eq_same, mul_one]
-      · intro q _ hq; rw [b.repr_self, Finsupp.single_eq_of_ne hq.symm, mul_zero]
-      · intro hq; exact absurd (Finset.mem_univ (i, k)) hq
+        b.repr M (i, k) = M i k := fun M => by simp [b, Matrix.stdBasis]
     rw [hrep, show b (i, k) = Matrix.single i k (1 : ℂ) from Matrix.stdBasis_eq_single ℂ i k]
     change (∫ U : SU3, (su3IrrepMat p₁ q₁ U * Matrix.single i k (1 : ℂ) *
         (su3IrrepMat p₂ q₂ U)ᴴ) i k ∂su3Haar) = _
@@ -388,17 +323,17 @@ private theorem intertwineProj_trace (p₁ q₁ p₂ q₂ : ℕ) :
         ∫ U : SU3, su3IrrepMat p₁ q₁ U i i * star (su3IrrepMat p₂ q₂ U k k) ∂su3Haar) =
       ∫ U : SU3, ∑ k : Fin (irrepDim p₂ q₂),
         su3IrrepMat p₁ q₁ U i i * star (su3IrrepMat p₂ q₂ U k k) ∂su3Haar := fun i =>
-    (integral_finset_sum_c _ _ fun k _ =>
-      (continuous_su3IrrepMat_entry p₁ q₁ i i).mul
-        (continuous_star.comp (continuous_su3IrrepMat_entry p₂ q₂ k k))).symm
+    (integral_finsetSum _ fun k _ => integrable_su3_continuous _
+      ((continuous_su3IrrepMat_entry p₁ q₁ i i).mul
+        (continuous_star.comp (continuous_su3IrrepMat_entry p₂ q₂ k k)))).symm
   simp_rw [hint_outer]
-  have hint_all := integral_finset_sum_c (Finset.univ : Finset (Fin (irrepDim p₁ q₁)))
-    (fun i U => ∑ k : Fin (irrepDim p₂ q₂),
-      su3IrrepMat p₁ q₁ U i i * star (su3IrrepMat p₂ q₂ U k k))
-    (fun i _ => continuous_finset_sum_c _ _ fun k _ =>
-      (continuous_su3IrrepMat_entry p₁ q₁ i i).mul
-        (continuous_star.comp (continuous_su3IrrepMat_entry p₂ q₂ k k)))
-  rw [← hint_all]
+  rw [← integral_finsetSum (Finset.univ : Finset (Fin (irrepDim p₁ q₁))) fun i _ =>
+    integrable_su3_continuous
+      (fun U => ∑ k : Fin (irrepDim p₂ q₂),
+        su3IrrepMat p₁ q₁ U i i * star (su3IrrepMat p₂ q₂ U k k))
+      (continuous_finsetSum Finset.univ fun k _ =>
+        (continuous_su3IrrepMat_entry p₁ q₁ i i).mul
+          (continuous_star.comp (continuous_su3IrrepMat_entry p₂ q₂ k k)))]
   have htr : ∫ U : SU3, (∑ i, ∑ k, su3IrrepMat p₁ q₁ U i i * star (su3IrrepMat p₂ q₂ U k k))
         ∂su3Haar =
       ∫ U : SU3, star (su3MatChar p₂ q₂ U) * su3MatChar p₁ q₁ U ∂su3Haar := by
@@ -458,7 +393,8 @@ theorem intertwineProj_eq_smul_one (p q : ℕ)
   have htr_proj : (intertwineProj p q p q A).trace = A.trace := by
     change (∑ i, ∫ U : SU3, (su3IrrepMat p q U * A * (su3IrrepMat p q U)ᴴ) i i ∂su3Haar) =
       A.trace
-    rw [← integral_finset_sum_c _ _ fun i _ => continuous_intertwine_entry p q p q A i i]
+    rw [← integral_finsetSum _ fun i _ =>
+      integrable_su3_continuous _ (continuous_intertwine_entry p q p q A i i)]
     have hpt : (fun U : SU3 => ∑ i, (su3IrrepMat p q U * A * (su3IrrepMat p q U)ᴴ) i i) =
         fun _ => A.trace := by
       ext U
@@ -638,18 +574,17 @@ private theorem integral_sum4 {α₁ α₂ α₃ α₄ : Type*} [Fintype α₁] 
     (hf : ∀ a₁ a₂ a₃ a₄, Continuous (f a₁ a₂ a₃ a₄)) :
     ∫ U : SU3, (∑ a₁, ∑ a₂, ∑ a₃, ∑ a₄, f a₁ a₂ a₃ a₄ U) ∂su3Haar =
       ∑ a₁, ∑ a₂, ∑ a₃, ∑ a₄, ∫ U : SU3, f a₁ a₂ a₃ a₄ U ∂su3Haar := by
-  rw [integral_finset_sum_c _ _ fun a₁ _ =>
-    continuous_finset_sum_c _ _ fun a₂ _ => continuous_finset_sum_c _ _ fun a₃ _ =>
-      continuous_finset_sum_c _ _ fun a₄ _ => hf a₁ a₂ a₃ a₄]
+  rw [integral_finsetSum _ fun a₁ _ => integrable_su3_continuous _
+    (continuous_finsetSum _ fun a₂ _ => continuous_finsetSum _ fun a₃ _ =>
+      continuous_finsetSum _ fun a₄ _ => hf a₁ a₂ a₃ a₄)]
   refine Finset.sum_congr rfl fun a₁ _ => ?_
-  rw [integral_finset_sum_c _ _ fun a₂ _ =>
-    continuous_finset_sum_c _ _ fun a₃ _ => continuous_finset_sum_c _ _ fun a₄ _ =>
-      hf a₁ a₂ a₃ a₄]
+  rw [integral_finsetSum _ fun a₂ _ => integrable_su3_continuous _
+    (continuous_finsetSum _ fun a₃ _ => continuous_finsetSum _ fun a₄ _ => hf a₁ a₂ a₃ a₄)]
   refine Finset.sum_congr rfl fun a₂ _ => ?_
-  rw [integral_finset_sum_c _ _ fun a₃ _ =>
-    continuous_finset_sum_c _ _ fun a₄ _ => hf a₁ a₂ a₃ a₄]
+  rw [integral_finsetSum _ fun a₃ _ => integrable_su3_continuous _
+    (continuous_finsetSum _ fun a₄ _ => hf a₁ a₂ a₃ a₄)]
   refine Finset.sum_congr rfl fun a₃ _ =>
-    integral_finset_sum_c _ _ fun a₄ _ => hf a₁ a₂ a₃ a₄
+    integral_finsetSum _ fun a₄ _ => integrable_su3_continuous _ (hf a₁ a₂ a₃ a₄)
 
 /-- Exact character convolution on `(SU(3), su3Haar)`:
 `∫ χ_{p₁,q₁}(A U) χ_{p₂,q₂}(U⁻¹ B) dU = (δ / d_{p₁,q₁}) χ_{p₁,q₁}(A B)`. -/

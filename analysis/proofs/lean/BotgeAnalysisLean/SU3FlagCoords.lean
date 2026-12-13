@@ -512,40 +512,44 @@ private theorem unitary_mul_conj_cancel {U : Matrix (Fin 3) (Fin 3) ℂ}
     (hU : U ∈ Matrix.unitaryGroup (Fin 3) ℂ) : U * Uᴴ = 1 := by
   simpa [star_eq_conjTranspose] using Matrix.mem_unitaryGroup_iff.mp hU
 
-private theorem omegaQ_add (x u v : Fin 8 → ℝ) :
-    omegaQ x (u + v) = omegaQ x u + omegaQ x v := by
+private theorem omegaM_add (x u v : Fin 8 → ℝ) :
+    omegaM x (u + v) = omegaM x u + omegaM x v := by
   have h1 : lamD1 (u + v) = lamD1 u + lamD1 v := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [lamD1] <;> ring
   have h2 : lamS12 (u + v) = lamS12 u + lamS12 v := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [lamS12]; ring
   have h3 : lamS01 (u + v) = lamS01 u + lamS01 v := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [lamS01]; ring
-  have h4 : lamT12 (x 6) (u + v) = lamT12 (x 6) u + lamT12 (x 6) v := by
-    ext i j; fin_cases i <;> fin_cases j <;> simp [lamT12] <;> ring
-  have h5 : lamD3 (u + v) = lamD3 u + lamD3 v := by
-    ext i j; fin_cases i <;> fin_cases j <;> simp [lamD3]; ring
-  have hM : omegaM x (u + v) = omegaM x u + omegaM x v := by
-    unfold omegaM; rw [h1, h2, h3]; noncomm_ring
-  unfold omegaQ; rw [hM, h4, h5]; noncomm_ring
+  unfold omegaM; rw [h1, h2, h3]; noncomm_ring
 
-private theorem omegaQ_smul (x : Fin 8 → ℝ) (c : ℝ) (v : Fin 8 → ℝ) :
-    omegaQ x (c • v) = c • omegaQ x v := by
+private theorem omegaM_smul (x : Fin 8 → ℝ) (c : ℝ) (v : Fin 8 → ℝ) :
+    omegaM x (c • v) = c • omegaM x v := by
   have h1 : lamD1 (c • v) = c • lamD1 v := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [lamD1, Complex.real_smul] <;> ring
   have h2 : lamS12 (c • v) = c • lamS12 v := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [lamS12, Complex.real_smul]
   have h3 : lamS01 (c • v) = c • lamS01 v := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [lamS01, Complex.real_smul]
+  unfold omegaM
+  rw [h1, h2, h3, Matrix.mul_smul, Matrix.smul_mul, Matrix.smul_mul,
+    Matrix.mul_smul, Matrix.smul_mul, ← smul_add, ← smul_add]
+
+private theorem omegaQ_add (x u v : Fin 8 → ℝ) :
+    omegaQ x (u + v) = omegaQ x u + omegaQ x v := by
+  have h4 : lamT12 (x 6) (u + v) = lamT12 (x 6) u + lamT12 (x 6) v := by
+    ext i j; fin_cases i <;> fin_cases j <;> simp [lamT12] <;> ring
+  have h5 : lamD3 (u + v) = lamD3 u + lamD3 v := by
+    ext i j; fin_cases i <;> fin_cases j <;> simp [lamD3]; ring
+  unfold omegaQ; rw [omegaM_add, h4, h5]; noncomm_ring
+
+private theorem omegaQ_smul (x : Fin 8 → ℝ) (c : ℝ) (v : Fin 8 → ℝ) :
+    omegaQ x (c • v) = c • omegaQ x v := by
   have h4 : lamT12 (x 6) (c • v) = c • lamT12 (x 6) v := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [lamT12, Complex.real_smul] <;> ring
   have h5 : lamD3 (c • v) = c • lamD3 v := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [lamD3, Complex.real_smul]; ring
-  have hM : omegaM x (c • v) = c • omegaM x v := by
-    unfold omegaM
-    rw [h1, h2, h3, Matrix.mul_smul, Matrix.smul_mul, Matrix.smul_mul,
-      Matrix.mul_smul, Matrix.smul_mul, ← smul_add, ← smul_add]
   unfold omegaQ
-  rw [hM, h4, h5, Matrix.mul_smul, Matrix.smul_mul, ← smul_add,
+  rw [omegaM_smul, h4, h5, Matrix.mul_smul, Matrix.smul_mul, ← smul_add,
     Matrix.mul_smul, Matrix.smul_mul, ← smul_add]
 
 /-- Strict Fréchet derivative linear map `v ↦ Q(x) Ω_Q(x)(v)` of `su3FlagQ`. -/
@@ -1080,24 +1084,8 @@ private theorem su3ConjDeriv_eq_factorization (x v : Fin 8 → ℝ) :
       Complex.ofReal_re, Complex.ofReal_im]
     simp [w0, triangFlagMat, flagBlockA4, mulVec, dotProduct, Fin.sum_univ_eight, finSumFinEquiv,
       Fin.addCases, Matrix.fromBlocks]
-  have hT_lin : ∀ a b : Fin 8 → ℝ, omegaM x (a + b) = omegaM x a + omegaM x b := fun a b => by
-    have h1 : lamD1 (a + b) = lamD1 a + lamD1 b := by
-      ext i j; fin_cases i <;> fin_cases j <;> simp [lamD1] <;> ring
-    have h2 : lamS12 (a + b) = lamS12 a + lamS12 b := by
-      ext i j; fin_cases i <;> fin_cases j <;> simp [lamS12]; ring
-    have h3 : lamS01 (a + b) = lamS01 a + lamS01 b := by
-      ext i j; fin_cases i <;> fin_cases j <;> simp [lamS01]; ring
-    unfold omegaM; rw [h1, h2, h3]; noncomm_ring
-  have hT_smul : ∀ (c : ℝ) (a : Fin 8 → ℝ), omegaM x (c • a) = c • omegaM x a := fun c a => by
-    have h1 : lamD1 (c • a) = c • lamD1 a := by
-      ext i j; fin_cases i <;> fin_cases j <;> simp [lamD1, Complex.real_smul] <;> ring
-    have h2 : lamS12 (c • a) = c • lamS12 a := by
-      ext i j; fin_cases i <;> fin_cases j <;> simp [lamS12, Complex.real_smul]
-    have h3 : lamS01 (c • a) = c • lamS01 a := by
-      ext i j; fin_cases i <;> fin_cases j <;> simp [lamS01, Complex.real_smul]
-    unfold omegaM
-    rw [h1, h2, h3, Matrix.mul_smul, Matrix.smul_mul, Matrix.smul_mul,
-      Matrix.mul_smul, Matrix.smul_mul, ← smul_add, ← smul_add]
+  have hT_lin : ∀ a b : Fin 8 → ℝ, omegaM x (a + b) = omegaM x a + omegaM x b := omegaM_add x
+  have hT_smul : ∀ (c : ℝ) (a : Fin 8 → ℝ), omegaM x (c • a) = c • omegaM x a := omegaM_smul x
   have hM_decomp : omegaM x v =
       v 2 • omegaM x (Pi.single 2 1) + v 3 • omegaM x (Pi.single 3 1) +
         v 4 • omegaM x (Pi.single 4 1) + v 5 • omegaM x (Pi.single 5 1) := by

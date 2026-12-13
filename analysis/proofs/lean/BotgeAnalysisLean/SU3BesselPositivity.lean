@@ -28,11 +28,6 @@ namespace BotgeAnalysisLean
 
 open Complex MeasureTheory
 
-private theorem continuous_snd_p {α : Type*} [TopologicalSpace α] {f : ℝ → ℝ → α}
-    (hf : Continuous (fun p : ℝ × ℝ => f p.1 p.2)) (x : ℝ) :
-    Continuous (fun y : ℝ => f x y) :=
-  hf.comp (Continuous.prodMk continuous_const continuous_id)
-
 /-! ### Pieri Expansion of `(su3Char 1 0 + su3Char 0 1)^n` -/
 
 /-- One Pieri fusion step for multiplying by the fundamental character `χ_{1,0}`. -/
@@ -355,7 +350,7 @@ private theorem su3WeylIntegral_finset_sum {ι : Type*} (s : Finset ι) (f : ι 
     simp_rw [Finset.mul_sum]
     exact intervalIntegral.integral_finsetSum (f := fun i θ₂ =>
       (su3VandermondeSq θ₁ θ₂ : ℂ) * f i θ₁ θ₂) fun i hi =>
-      (continuous_snd_p (f := fun a b => (su3VandermondeSq a b : ℂ) * f i a b)
+      (continuous_snd_apply (f := fun a b => (su3VandermondeSq a b : ℂ) * f i a b)
         (hterm i hi) θ₁).intervalIntegrable _ _
   simp_rw [hinner]
   rw [intervalIntegral.integral_finsetSum (f := fun i θ₁ =>
@@ -513,7 +508,7 @@ private theorem pieriCoeff_div_pow_le (n p q : ℕ) :
                   norm_integral_le_integral_norm _
             _ ≤ ∫ _θ₂ in Set.Ioc (-Real.pi) Real.pi,
                   64 * ((3 : ℝ) ^ n * (irrepDim p q : ℝ)) :=
-                setIntegral_mono_on (continuous_snd_p hK_cont θ₁).integrableOn_Ioc.norm
+                setIntegral_mono_on (continuous_snd_apply hK_cont θ₁).integrableOn_Ioc.norm
                   continuous_const.integrableOn_Ioc measurableSet_Ioc fun θ₂ _ => hK_bd θ₁ θ₂
             _ = (2 * Real.pi) * (64 * ((3 : ℝ) ^ n * (irrepDim p q : ℝ))) := by
                   rw [setIntegral_const, smul_eq_mul, Real.volume_real_Ioc_of_le hpi]; ring
@@ -603,7 +598,7 @@ theorem su3CharCoeff_eq_tsum_pieri (p q : ℕ) (β : ℝ) :
     intro θ₁
     rw [intervalIntegral.integral_of_le hpi]
     have hint_n : ∀ n : ℕ, IntegrableOn (T n θ₁) (Set.Ioc (-Real.pi) Real.pi) := fun n =>
-      (continuous_snd_p (hT_cont n) θ₁).integrableOn_Ioc
+      (continuous_snd_apply (hT_cont n) θ₁).integrableOn_Ioc
     have hsum_int : Summable fun n : ℕ =>
         ∫ θ₂ in Set.Ioc (-Real.pi) Real.pi, ‖T n θ₁ θ₂‖ := by
       have hM : Summable fun n : ℕ =>
@@ -629,7 +624,7 @@ theorem su3CharCoeff_eq_tsum_pieri (p q : ℕ) (β : ℝ) :
     dsimp [H]
     rw [intervalIntegral.integral_of_le hpi]
     have hint_n : IntegrableOn (T n θ₁) (Set.Ioc (-Real.pi) Real.pi) :=
-      (continuous_snd_p (hT_cont n) θ₁).integrableOn_Ioc
+      (continuous_snd_apply (hT_cont n) θ₁).integrableOn_Ioc
     calc
       ‖∫ θ₂ in Set.Ioc (-Real.pi) Real.pi, T n θ₁ θ₂‖
           ≤ ∫ θ₂ in Set.Ioc (-Real.pi) Real.pi, ‖T n θ₁ θ₂‖ := norm_integral_le_integral_norm _
@@ -858,9 +853,9 @@ private theorem su3CharCoeff_one_zero_div_three (β : ℝ) :
   have hf2_cont : Continuous (fun x : ℝ × ℝ => f₀ x.1 x.2 * (su3Char 0 1 x.1 x.2).re) :=
     hf₀_cont.mul (Complex.continuous_re.comp (continuous_su3Char 0 1))
   have hf1_in : ∀ θ₁ : ℝ, Continuous (fun θ₂ : ℝ => f₀ θ₁ θ₂ * (su3Char 1 0 θ₁ θ₂).re) :=
-    fun θ₁ => continuous_snd_p (f := fun a b => f₀ a b * (su3Char 1 0 a b).re) hf1_cont θ₁
+    fun θ₁ => continuous_snd_apply (f := fun a b => f₀ a b * (su3Char 1 0 a b).re) hf1_cont θ₁
   have hf2_in : ∀ θ₁ : ℝ, Continuous (fun θ₂ : ℝ => f₀ θ₁ θ₂ * (su3Char 0 1 θ₁ θ₂).re) :=
-    fun θ₁ => continuous_snd_p (f := fun a b => f₀ a b * (su3Char 0 1 a b).re) hf2_cont θ₁
+    fun θ₁ => continuous_snd_apply (f := fun a b => f₀ a b * (su3Char 0 1 a b).re) hf2_cont θ₁
   have hint_sum :
       su3CharCoeff 1 0 β + su3CharCoeff 0 1 β = (6 * (2 * Real.pi) ^ 2)⁻¹ *
         ∫ θ₁ in (-Real.pi)..Real.pi, ∫ θ₂ in (-Real.pi)..Real.pi,
@@ -977,7 +972,7 @@ theorem hasDerivAt_su3PlaqZ (β : ℝ) : HasDerivAt su3PlaqZ (su3CharCoeff 1 0 �
       dsimp [G, GLim]
       simp_rw [intervalIntegral.integral_of_le hpi]
       refine MeasureTheory.tendsto_integral_of_dominated_convergence (fun _ => B)
-        (fun n => (continuous_snd_p (hg_cont n) θ₁).aestronglyMeasurable.restrict)
+        (fun n => (continuous_snd_apply (hg_cont n) θ₁).aestronglyMeasurable.restrict)
         continuous_const.integrableOn_Ioc
         (fun n => Filter.Eventually.of_forall fun θ₂ => hg_bound n θ₁ θ₂)
         (Filter.Eventually.of_forall fun θ₂ => hg_ptwise θ₁ θ₂)
@@ -989,7 +984,7 @@ theorem hasDerivAt_su3PlaqZ (β : ℝ) : HasDerivAt su3PlaqZ (su3CharCoeff 1 0 �
       ‖∫ θ₂ in Set.Ioc (-Real.pi) Real.pi, g n θ₁ θ₂‖
           ≤ ∫ θ₂ in Set.Ioc (-Real.pi) Real.pi, ‖g n θ₁ θ₂‖ := norm_integral_le_integral_norm _
       _ ≤ ∫ _θ₂ in Set.Ioc (-Real.pi) Real.pi, B :=
-          setIntegral_mono_on (continuous_snd_p (hg_cont n) θ₁).integrableOn_Ioc.norm
+          setIntegral_mono_on (continuous_snd_apply (hg_cont n) θ₁).integrableOn_Ioc.norm
             continuous_const.integrableOn_Ioc measurableSet_Ioc fun θ₂ _ => hg_bound n θ₁ θ₂
       _ = (2 * Real.pi) * B := by
           rw [setIntegral_const, smul_eq_mul, Real.volume_real_Ioc_of_le hpi]; ring
@@ -1027,8 +1022,8 @@ theorem hasDerivAt_su3PlaqZ (β : ℝ) : HasDerivAt su3PlaqZ (su3CharCoeff 1 0 �
     rw [← intervalIntegral.integral_const_mul]
     refine intervalIntegral.integral_congr fun θ₁ _ => ?_
     rw [← intervalIntegral.integral_sub
-        ((continuous_snd_p hf1_cont θ₁).intervalIntegrable _ _)
-        ((continuous_snd_p hf2_cont θ₁).intervalIntegrable _ _),
+        ((continuous_snd_apply hf1_cont θ₁).intervalIntegrable _ _)
+        ((continuous_snd_apply hf2_cont θ₁).intervalIntegrable _ _),
       ← intervalIntegral.integral_const_mul]
     refine intervalIntegral.integral_congr fun θ₂ _ => ?_
     dsimp [G, g, f₁, f₂]

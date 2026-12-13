@@ -256,27 +256,7 @@ theorem cylinderCenterAct_plaquette {L T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1)
   unfold cylinderPlaquette cylinderCenterAct
   dsimp only
   split_ifs with hr
-  · have hcomm2 :
-        (U.horiz r t.succ)⁻¹ * (su3CenterElem hω)⁻¹ =
-          (su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹ := by
-      have hc := su3CenterElem_comm hω (U.horiz r t.succ)
-      simpa [_root_.mul_inv_rev] using congrArg (· ⁻¹) hc
-    rw [_root_.mul_inv_rev, hcomm2]
-    calc
-      (su3CenterElem hω * U.horiz r t.castSucc) * U.vert (finWrapSucc r) t *
-          ((su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹) * (U.vert r t)⁻¹
-          = (U.horiz r t.castSucc * su3CenterElem hω) * U.vert (finWrapSucc r) t *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹) * (U.vert r t)⁻¹ := by
-            rw [su3CenterElem_comm hω]
-      _ = U.horiz r t.castSucc * (su3CenterElem hω * U.vert (finWrapSucc r) t) *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹) * (U.vert r t)⁻¹ := by
-            simp only [mul_assoc]
-      _ = U.horiz r t.castSucc * (U.vert (finWrapSucc r) t * su3CenterElem hω) *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹) * (U.vert r t)⁻¹ := by
-            rw [su3CenterElem_comm hω]
-      _ = U.horiz r t.castSucc * U.vert (finWrapSucc r) t * (U.horiz r t.succ)⁻¹ *
-            (U.vert r t)⁻¹ := by
-            simp only [mul_assoc, mul_inv_cancel_left]
+  · exact su3CenterElem_plaquette_cancel hω _ _ _ _
   · rfl
 
 theorem cylinderCenterAct_wilsonAction {L T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (β : ℝ)
@@ -442,27 +422,7 @@ theorem torusCenterAct_plaquette {L T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1)
   unfold torusPlaquette torusCenterAct
   dsimp only
   split_ifs with hr
-  · have hcomm2 :
-        (U.horiz r (finWrapSucc t))⁻¹ * (su3CenterElem hω)⁻¹ =
-          (su3CenterElem hω)⁻¹ * (U.horiz r (finWrapSucc t))⁻¹ := by
-      have hc := su3CenterElem_comm hω (U.horiz r (finWrapSucc t))
-      simpa [_root_.mul_inv_rev] using congrArg (· ⁻¹) hc
-    rw [_root_.mul_inv_rev, hcomm2]
-    calc
-      (su3CenterElem hω * U.horiz r t) * U.vert (finWrapSucc r) t *
-          ((su3CenterElem hω)⁻¹ * (U.horiz r (finWrapSucc t))⁻¹) * (U.vert r t)⁻¹
-          = (U.horiz r t * su3CenterElem hω) * U.vert (finWrapSucc r) t *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r (finWrapSucc t))⁻¹) * (U.vert r t)⁻¹ := by
-            rw [su3CenterElem_comm hω]
-      _ = U.horiz r t * (su3CenterElem hω * U.vert (finWrapSucc r) t) *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r (finWrapSucc t))⁻¹) * (U.vert r t)⁻¹ := by
-            simp only [mul_assoc]
-      _ = U.horiz r t * (U.vert (finWrapSucc r) t * su3CenterElem hω) *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r (finWrapSucc t))⁻¹) * (U.vert r t)⁻¹ := by
-            rw [su3CenterElem_comm hω]
-      _ = U.horiz r t * U.vert (finWrapSucc r) t * (U.horiz r (finWrapSucc t))⁻¹ *
-            (U.vert r t)⁻¹ := by
-            simp only [mul_assoc, mul_inv_cancel_left]
+  · exact su3CenterElem_plaquette_cancel hω _ _ _ _
   · rfl
 
 theorem torusCenterAct_wilsonAction {L T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (β : ℝ)
@@ -579,21 +539,13 @@ noncomputable def sphereConjAct {A : ℕ} (g : SU3) (P : SpherePlaquetteConfig A
     SpherePlaquetteConfig A where
   free i := g * P.free i * g⁻¹
 
-private theorem list_prod_conj {α : Type*} [Group α] (g : α) (l : List α) :
-    (l.map fun x => g * x * g⁻¹).prod = g * l.prod * g⁻¹ := by
-  induction l with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.map_cons, List.prod_cons, ih]
-    simp only [mul_assoc, inv_mul_cancel_left]
-
 theorem closingPlaquette_conjAct {A : ℕ} (g : SU3) (P : SpherePlaquetteConfig A) :
     closingPlaquette (sphereConjAct g P) = g * closingPlaquette P * g⁻¹ := by
   unfold closingPlaquette sphereConjAct
   have hmap : (List.ofFn fun i : Fin (A - 1) => g * P.free i * g⁻¹) =
       (List.ofFn P.free).map fun x => g * x * g⁻¹ := by
     rw [List.map_ofFn]; rfl
-  rw [hmap, list_prod_conj, _root_.mul_inv_rev, _root_.mul_inv_rev, inv_inv, mul_assoc]
+  rw [hmap, ← list_prod_conj g _, _root_.mul_inv_rev, _root_.mul_inv_rev, inv_inv, mul_assoc]
 
 theorem sphereWilsonAction_conj_invariant {A : ℕ} (β : ℝ) (g : SU3)
     (P : SpherePlaquetteConfig A) :
@@ -790,27 +742,7 @@ theorem reflectCrossPlaquette_centerAct {L T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1
   unfold reflectCrossPlaquette reflectCenterAct cylinderCenterAct
   dsimp only
   split_ifs with hr
-  · have hcomm2 :
-        (U.pos.horiz r 0)⁻¹ * (su3CenterElem hω)⁻¹ =
-          (su3CenterElem hω)⁻¹ * (U.pos.horiz r 0)⁻¹ := by
-      have hc := su3CenterElem_comm hω (U.pos.horiz r 0)
-      simpa [_root_.mul_inv_rev] using congrArg (· ⁻¹) hc
-    rw [_root_.mul_inv_rev, hcomm2]
-    calc
-      (su3CenterElem hω * U.neg.horiz r 0) * U.cross (finWrapSucc r) *
-          ((su3CenterElem hω)⁻¹ * (U.pos.horiz r 0)⁻¹) * (U.cross r)⁻¹
-          = (U.neg.horiz r 0 * su3CenterElem hω) * U.cross (finWrapSucc r) *
-            ((su3CenterElem hω)⁻¹ * (U.pos.horiz r 0)⁻¹) * (U.cross r)⁻¹ := by
-            rw [su3CenterElem_comm hω]
-      _ = U.neg.horiz r 0 * (su3CenterElem hω * U.cross (finWrapSucc r)) *
-            ((su3CenterElem hω)⁻¹ * (U.pos.horiz r 0)⁻¹) * (U.cross r)⁻¹ := by
-            simp only [mul_assoc]
-      _ = U.neg.horiz r 0 * (U.cross (finWrapSucc r) * su3CenterElem hω) *
-            ((su3CenterElem hω)⁻¹ * (U.pos.horiz r 0)⁻¹) * (U.cross r)⁻¹ := by
-            rw [su3CenterElem_comm hω]
-      _ = U.neg.horiz r 0 * U.cross (finWrapSucc r) * (U.pos.horiz r 0)⁻¹ *
-            (U.cross r)⁻¹ := by
-            simp only [mul_assoc, mul_inv_cancel_left]
+  · exact su3CenterElem_plaquette_cancel hω _ _ _ _
   · rfl
 
 theorem reflectWilsonAction_centerAct {L T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (β : ℝ)

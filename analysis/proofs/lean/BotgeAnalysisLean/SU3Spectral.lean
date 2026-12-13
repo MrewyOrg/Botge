@@ -47,12 +47,35 @@ theorem SU3.continuous_trace : Continuous (fun U : SU3 => U.mat.trace) := by
   exact continuous_finsetSum _ fun i _ =>
     ((continuous_apply i).comp ((continuous_apply i).comp SU3.continuous_mat))
 
-theorem SU3.trace_conj (Q U : SU3) : (Q * U * Q⁻¹).mat.trace = U.mat.trace := by
-  simp only [SU3.mat_mul, SU3.mat_inv]
-  rw [Matrix.trace_mul_cycle, Q.conjTranspose_mul_self, Matrix.one_mul]
-
 theorem SU3.trace_inv (U : SU3) : (U⁻¹).mat.trace = star U.mat.trace := by
   rw [SU3.mat_inv, Matrix.trace_conjTranspose]
+
+/-- Signed permutation matrix in `SU(3)` swapping diagonal entries 0 and 1. -/
+noncomputable def su3Swap01 : SU3 :=
+  ⟨⟨!![0, 1, 0; -1, 0, 0; 0, 0, 1], by
+      rw [Matrix.mem_unitaryGroup_iff']
+      ext i j; fin_cases i <;> fin_cases j <;>
+        simp [star_eq_conjTranspose, Matrix.mul_apply, Fin.sum_univ_three]⟩, by
+    change (!![(0 : ℂ), 1, 0; -1, 0, 0; 0, 0, 1]).det = 1
+    rw [Matrix.det_fin_three]; simp⟩
+
+/-- Signed permutation matrix in `SU(3)` swapping diagonal entries 1 and 2. -/
+noncomputable def su3Swap12 : SU3 :=
+  ⟨⟨!![1, 0, 0; 0, 0, 1; 0, -1, 0], by
+      rw [Matrix.mem_unitaryGroup_iff']
+      ext i j; fin_cases i <;> fin_cases j <;>
+        simp [star_eq_conjTranspose, Matrix.mul_apply, Fin.sum_univ_three]⟩, by
+    change (!![(1 : ℂ), 0, 0; 0, 0, 1; 0, -1, 0]).det = 1
+    rw [Matrix.det_fin_three]; simp⟩
+
+/-- Cyclic permutation matrix in `SU(3)` shifting diagonal entries left. -/
+noncomputable def su3CycleLeft : SU3 :=
+  ⟨⟨!![0, 1, 0; 0, 0, 1; 1, 0, 0], by
+      rw [Matrix.mem_unitaryGroup_iff']
+      ext i j; fin_cases i <;> fin_cases j <;>
+        simp [star_eq_conjTranspose, Matrix.mul_apply, Fin.sum_univ_three]⟩, by
+    change (!![(0 : ℂ), 1, 0; 0, 0, 1; 1, 0, 0]).det = 1
+    rw [Matrix.det_fin_three]; simp⟩
 
 private theorem exp_I_mul_mem_unitary (θ : ℝ) :
     Complex.exp (Complex.I * (θ : ℂ)) ∈ unitary ℂ := by

@@ -421,7 +421,7 @@ theorem plaquette_gaugeAct {R T : ℕ} (g : GaugeTransform R T) (U : LinkConfig 
 noncomputable def wilsonAction {R T : ℕ} (β : ℝ) (U : LinkConfig R T) : ℝ :=
   (β / 3) * ∑ r : Fin R, ∑ t : Fin T, (3 - (plaquette U r t).mat.trace.re)
 
-private theorem trace_conj_eq (A B : SU3) : (A * B * A⁻¹).mat.trace = B.mat.trace := by
+theorem SU3.trace_conj (A B : SU3) : (A * B * A⁻¹).mat.trace = B.mat.trace := by
   simp only [SU3.mat_mul, SU3.mat_inv]
   rw [Matrix.trace_mul_cycle, A.conjTranspose_mul_self, Matrix.one_mul]
 
@@ -431,7 +431,7 @@ theorem wilsonAction_gauge_invariant {R T : ℕ} (β : ℝ) (g : GaugeTransform 
   unfold wilsonAction
   refine congrArg ((β / 3) * ·) (Finset.sum_congr rfl fun r _ => Finset.sum_congr rfl fun t _ => ?_)
   refine congrArg (fun z : ℂ => 3 - z.re) ?_
-  rw [plaquette_gaugeAct, trace_conj_eq]
+  rw [plaquette_gaugeAct, SU3.trace_conj]
 
 theorem wilsonAction_nonneg {R T : ℕ} {β : ℝ} (hβ : 0 ≤ β) (U : LinkConfig R T) :
     0 ≤ wilsonAction β U := by
@@ -497,7 +497,7 @@ theorem rectWilsonLoop_gaugeAct {R T : ℕ} (g : GaugeTransform R T) (U : LinkCo
 theorem rectWilsonLoop_trace_gauge_invariant {R T : ℕ} (g : GaugeTransform R T)
     (U : LinkConfig R T) :
     (rectWilsonLoop (gaugeAct g U)).mat.trace = (rectWilsonLoop U).mat.trace := by
-  rw [rectWilsonLoop_gaugeAct, trace_conj_eq]
+  rw [rectWilsonLoop_gaugeAct, SU3.trace_conj]
 
 /-- Scale every horizontal link on spatial slice `r = 0` by a `ℤ₃` center element `ω I₃`. -/
 noncomputable def centerSliceAct {R T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (U : LinkConfig R T) :
@@ -505,38 +505,29 @@ noncomputable def centerSliceAct {R T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (U : 
   horiz r t := if r.1 = 0 then su3CenterElem hω * U.horiz r t else U.horiz r t
   vert r t := U.vert r t
 
+/-- Cancel a `ℤ₃` center element multiplying opposite edges of a plaquette `a * b * c⁻¹ * d⁻¹`. -/
+theorem su3CenterElem_plaquette_cancel {ω : ℂ} (hω : ω ^ 3 = 1) (a b c d : SU3) :
+    (su3CenterElem hω * a) * b * (su3CenterElem hω * c)⁻¹ * d⁻¹ = a * b * c⁻¹ * d⁻¹ := by
+  have hcomm2 : c⁻¹ * (su3CenterElem hω)⁻¹ = (su3CenterElem hω)⁻¹ * c⁻¹ := by
+    simpa [_root_.mul_inv_rev] using congrArg (· ⁻¹) (su3CenterElem_comm hω c)
+  rw [_root_.mul_inv_rev, hcomm2]
+  calc
+    (su3CenterElem hω * a) * b * ((su3CenterElem hω)⁻¹ * c⁻¹) * d⁻¹
+        = (a * su3CenterElem hω) * b * ((su3CenterElem hω)⁻¹ * c⁻¹) * d⁻¹ := by
+          rw [su3CenterElem_comm hω]
+    _ = a * (su3CenterElem hω * b) * ((su3CenterElem hω)⁻¹ * c⁻¹) * d⁻¹ := by
+          simp only [mul_assoc]
+    _ = a * (b * su3CenterElem hω) * ((su3CenterElem hω)⁻¹ * c⁻¹) * d⁻¹ := by
+          rw [su3CenterElem_comm hω]
+    _ = a * b * c⁻¹ * d⁻¹ := by simp only [mul_assoc, mul_inv_cancel_left]
+
 theorem centerSliceAct_plaquette {R T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (U : LinkConfig R T)
     (r : Fin R) (t : Fin T) :
     plaquette (centerSliceAct hω U) r t = plaquette U r t := by
   unfold plaquette centerSliceAct
   dsimp only
   split_ifs with h
-  · have hcomm2 :
-        (U.horiz r t.succ)⁻¹ * (su3CenterElem hω)⁻¹ =
-          (su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹ := by
-      have hc := su3CenterElem_comm hω (U.horiz r t.succ)
-      have hinv := congrArg (· ⁻¹) hc
-      simpa [_root_.mul_inv_rev] using hinv
-    rw [_root_.mul_inv_rev, hcomm2]
-    have hc1 : su3CenterElem hω * U.horiz r t.castSucc =
-        U.horiz r t.castSucc * su3CenterElem hω := su3CenterElem_comm hω _
-    have hc2 : su3CenterElem hω * U.vert r.succ t =
-        U.vert r.succ t * su3CenterElem hω := su3CenterElem_comm hω _
-    calc
-      (su3CenterElem hω * U.horiz r t.castSucc) * U.vert r.succ t *
-          ((su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹) * (U.vert r.castSucc t)⁻¹
-          = (U.horiz r t.castSucc * su3CenterElem hω) * U.vert r.succ t *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹) * (U.vert r.castSucc t)⁻¹ := by
-            rw [hc1]
-      _ = U.horiz r t.castSucc * (su3CenterElem hω * U.vert r.succ t) *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹) * (U.vert r.castSucc t)⁻¹ := by
-            simp only [mul_assoc]
-      _ = U.horiz r t.castSucc * (U.vert r.succ t * su3CenterElem hω) *
-            ((su3CenterElem hω)⁻¹ * (U.horiz r t.succ)⁻¹) * (U.vert r.castSucc t)⁻¹ := by
-            rw [hc2]
-      _ = U.horiz r t.castSucc * U.vert r.succ t * (U.horiz r t.succ)⁻¹ *
-            (U.vert r.castSucc t)⁻¹ := by
-            simp only [mul_assoc, mul_inv_cancel_left]
+  · exact su3CenterElem_plaquette_cancel hω _ _ _ _
   · rfl
 
 theorem centerSliceAct_wilsonAction {R T : ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (β : ℝ)
@@ -722,14 +713,10 @@ noncomputable def plaquetteTail {R T : ℕ} (U : LinkConfig R T) (r : Fin R) (t 
 noncomputable def conjPlaquette {R T : ℕ} (U : LinkConfig R T) (r : Fin R) (t : Fin T) : SU3 :=
   plaquetteTail U r t * plaquette U r t * (plaquetteTail U r t)⁻¹
 
-private theorem list_prod_conj (g : SU3) (L : List SU3) :
-    g * L.prod * g⁻¹ = (L.map fun x => g * x * g⁻¹).prod := by
-  induction L with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.prod_cons, List.map_cons]
-    rw [← ih]
-    simp only [mul_assoc, inv_mul_cancel_left]
+/-- Conjugating a list product equals the product of the conjugated elements. -/
+theorem list_prod_conj {α : Type*} [Group α] (g : α) (L : List α) :
+    g * L.prod * g⁻¹ = (L.map fun x => g * x * g⁻¹).prod :=
+  (MulAut.conj g).toMonoidHom.map_list_prod L
 
 private theorem vertPrefix_last {R T : ℕ} (U : LinkConfig R T) (r : Fin (R + 1)) :
     vertPrefix U r (Fin.last T) = vertLine U r := by
@@ -956,13 +943,13 @@ noncomputable def su3CharTrace (θ₁ θ₂ : ℝ) : ℂ :=
     (Complex.exp (Complex.I * θ₁) + Complex.exp (Complex.I * θ₂) +
       Complex.exp (-Complex.I * (θ₁ + θ₂)))
 
-/-- Real part `su3Trace θ₁ θ₂ = cos θ₁ + cos θ₂ + cos (θ₁ + θ₂)`. -/
-noncomputable def su3Trace (θ₁ θ₂ : ℝ) : ℝ :=
+/-- Real normalized Wilson trace `su3CosTrace θ₁ θ₂ = cos θ₁ + cos θ₂ + cos (θ₁ + θ₂)`. -/
+noncomputable def su3CosTrace (θ₁ θ₂ : ℝ) : ℝ :=
   Real.cos θ₁ + Real.cos θ₂ + Real.cos (θ₁ + θ₂)
 
 theorem su3CharTrace_re (θ₁ θ₂ : ℝ) :
-    (su3CharTrace θ₁ θ₂).re = su3Trace θ₁ θ₂ / 3 := by
-  unfold su3CharTrace su3Trace
+    (su3CharTrace θ₁ θ₂).re = su3CosTrace θ₁ θ₂ / 3 := by
+  unfold su3CharTrace su3CosTrace
   have h1 : (Complex.exp (Complex.I * (θ₁ : ℂ))).re = Real.cos θ₁ := by
     rw [mul_comm Complex.I (θ₁ : ℂ), Complex.exp_ofReal_mul_I_re]
   have h2 : (Complex.exp (Complex.I * (θ₂ : ℂ))).re = Real.cos θ₂ := by
@@ -1309,7 +1296,7 @@ theorem su3CharTrace_conj_symm (θ₁ θ₂ : ℝ) :
     su3CharTrace (-θ₁) (-θ₂) = star (su3CharTrace θ₁ θ₂) := by
   apply Complex.ext
   · rw [Complex.star_def, Complex.conj_re, su3CharTrace_re, su3CharTrace_re]
-    unfold su3Trace
+    unfold su3CosTrace
     have h : -θ₁ + -θ₂ = -(θ₁ + θ₂) := by ring
     rw [h, Real.cos_neg, Real.cos_neg, Real.cos_neg]
   · rw [Complex.star_def, Complex.conj_im, su3CharTrace_im, su3CharTrace_im]
@@ -1317,9 +1304,9 @@ theorem su3CharTrace_conj_symm (θ₁ θ₂ : ℝ) :
     rw [h, Real.sin_neg, Real.sin_neg, Real.sin_neg]
     ring
 
-theorem su3Trace_bounds (θ₁ θ₂ : ℝ) :
-    -(3 / 2 : ℝ) ≤ su3Trace θ₁ θ₂ ∧ su3Trace θ₁ θ₂ ≤ 3 := by
-  unfold su3Trace
+theorem su3CosTrace_bounds (θ₁ θ₂ : ℝ) :
+    -(3 / 2 : ℝ) ≤ su3CosTrace θ₁ θ₂ ∧ su3CosTrace θ₁ θ₂ ≤ 3 := by
+  unfold su3CosTrace
   refine ⟨?_, ?_⟩
   · have ha : θ₁ = (θ₁ + θ₂) / 2 + (θ₁ - θ₂) / 2 := by ring
     have hb : θ₂ = (θ₁ + θ₂) / 2 - (θ₁ - θ₂) / 2 := by ring
@@ -1354,7 +1341,7 @@ theorem su3CharTrace_box_bounds (θ₁ θ₂ : ℝ) :
   have hre_bound : ∀ a b : ℝ, -(1 / 2 : ℝ) ≤ (su3CharTrace a b).re ∧ (su3CharTrace a b).re ≤ 1 := by
     intro a b
     rw [su3CharTrace_re]
-    rcases su3Trace_bounds a b with ⟨hlo, hhi⟩
+    rcases su3CosTrace_bounds a b with ⟨hlo, hhi⟩
     constructor <;> linarith
   refine ⟨hre_bound θ₁ θ₂, ?_⟩
   have hrot_pos :

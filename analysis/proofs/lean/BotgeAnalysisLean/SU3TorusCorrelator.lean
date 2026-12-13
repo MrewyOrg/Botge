@@ -24,12 +24,6 @@ namespace BotgeAnalysisLean
 open Complex Matrix MeasureTheory
 open scoped BigOperators
 
-private theorem continuous_su3Trace : Continuous (fun U : SU3 => U.mat.trace) := by
-  have hfn : (fun U : SU3 => U.mat.trace) = fun U => su3MatChar 1 0 U := by
-    funext U; exact (su3MatChar_one_zero U).symm
-  rw [hfn]
-  exact continuous_su3MatChar 1 0
-
 private theorem continuous_sliceKernel_c {L : ℕ} (β : ℝ) {X : Type} [TopologicalSpace X]
     {f g : X → Fin L → SU3} (hf : Continuous f) (hg : Continuous g) :
     Continuous (fun x => (su3SliceTransferKernel β (f x) (g x) : ℂ)) := by
@@ -174,7 +168,7 @@ private theorem integral_su3Haar_pieri_normSq (r : ℕ × ℕ) :
     simp only [star_add]
     by_cases hp : 0 < r.1 <;> by_cases hq : 0 < r.2 <;> simp [hp, hq] <;> ring
   have hcTr : Continuous (fun U : SU3 => U.mat.trace * su3MatChar r.1 r.2 U) :=
-    continuous_su3Trace.mul (continuous_su3MatChar r.1 r.2)
+    SU3.continuous_trace.mul (continuous_su3MatChar r.1 r.2)
   have hint : ∀ a b : ℕ, Integrable
       (fun U : SU3 => (U.mat.trace * su3MatChar r.1 r.2 U) * star (su3MatChar a b U)) su3Haar :=
     fun a b =>
@@ -246,7 +240,7 @@ private theorem integral_rowHaar_iterKernel_pieri {L M : ℕ} (hL : 0 < L) (hM :
     (summable_su3SliceKernel_bound (Nat.mul_pos hL hM) β).mul_left (3 * (irrepDim r.1 r.2 : ℝ))
   have hmeas : ∀ s : ℕ × ℕ, AEStronglyMeasurable (F s) (rowHaar L) := fun s => by
     have hTrP : Continuous (fun uR : Fin L → SU3 => (slicePolyakov uR).mat.trace) :=
-      continuous_su3Trace.comp continuous_slicePolyakov
+      SU3.continuous_trace.comp continuous_slicePolyakov
     exact (((continuous_const.mul
       (continuous_star.comp (hTrP.mul ((continuous_su3MatChar r.1 r.2).comp
         continuous_slicePolyakov)))).mul
@@ -297,7 +291,7 @@ private theorem integral_rowHaar_iterKernel_pieri {L M : ℕ} (hL : 0 < L) (hM :
         star (P.mat.trace * su3MatChar r.1 r.2 P * star (su3MatChar s.1 s.2 P)))
         ((rowHaar L).map slicePolyakov) := by
       rw [hmap]
-      exact (continuous_star.comp (((continuous_su3Trace.mul (continuous_su3MatChar r.1 r.2)).mul
+      exact (continuous_star.comp (((SU3.continuous_trace.mul (continuous_su3MatChar r.1 r.2)).mul
         (continuous_star.comp (continuous_su3MatChar s.1 s.2))))).aestronglyMeasurable
     have him := integral_map continuous_slicePolyakov.aemeasurable hmg
     rw [hmap] at him
@@ -629,8 +623,8 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
   let f : (Fin T → Fin L → SU3) → ℂ := fun u =>
     (slicePolyakov (u ⟨0, hT⟩)).mat.trace * star ((slicePolyakov (u ⟨R, hRT⟩)).mat.trace)
   have hf : Continuous f :=
-    (continuous_su3Trace.comp (continuous_slicePolyakov.comp
-      (continuous_apply (⟨0, hT⟩ : Fin T)))).mul (continuous_star.comp (continuous_su3Trace.comp
+    (SU3.continuous_trace.comp (continuous_slicePolyakov.comp
+      (continuous_apply (⟨0, hT⟩ : Fin T)))).mul (continuous_star.comp (SU3.continuous_trace.comp
         (continuous_slicePolyakov.comp (continuous_apply (⟨R, hRT⟩ : Fin T)))))
   have hnum_rew :
       (∫ U : TorusLinkConfig L T, (torusPolyakov U ⟨0, hT⟩).mat.trace *
@@ -716,9 +710,9 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
             rw [hfn]; exact continuous_fst
         have hc_obs : Continuous (fun p' : (Fin L → SU3) × (Fin T' → Fin L → SU3) =>
             (slicePolyakov p'.1).mat.trace * star ((slicePolyakov p'.1).mat.trace)) :=
-          (continuous_su3Trace.comp (continuous_slicePolyakov.comp continuous_fst)).mul
+          (SU3.continuous_trace.comp (continuous_slicePolyakov.comp continuous_fst)).mul
             (continuous_star.comp
-              (continuous_su3Trace.comp (continuous_slicePolyakov.comp continuous_fst)))
+              (SU3.continuous_trace.comp (continuous_slicePolyakov.comp continuous_fst)))
         have hc0 := continuous_sliceKernel_c β continuous_fst hwrap0
         have hc_prod : Continuous (fun p' : (Fin L → SU3) × (Fin T' → Fin L → SU3) =>
             ∏ j : Fin T', (su3SliceTransferKernel β (p'.2 j)
@@ -758,9 +752,9 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
       have hb0 : Summable b0 :=
         (summable_su3SliceKernel_bound (Nat.mul_pos hL (Nat.succ_pos T')) β).mul_left 9
       have hmeas0 : ∀ r : ℕ × ℕ, AEStronglyMeasurable (F0 r) (rowHaar L) := fun r =>
-        ((continuous_const.mul ((continuous_su3Trace.comp continuous_slicePolyakov).mul
+        ((continuous_const.mul ((SU3.continuous_trace.comp continuous_slicePolyakov).mul
           ((continuous_su3MatChar r.1 r.2).comp continuous_slicePolyakov))).mul
-          (continuous_star.comp ((continuous_su3Trace.comp continuous_slicePolyakov).mul
+          (continuous_star.comp ((SU3.continuous_trace.comp continuous_slicePolyakov).mul
             ((continuous_su3MatChar r.1 r.2).comp continuous_slicePolyakov))))
           |>.aestronglyMeasurable
       have hbd0 : ∀ r : ℕ × ℕ, ∀ u₀ : Fin L → SU3, ‖F0 r u₀‖ ≤ b0 r :=
@@ -806,9 +800,9 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
             (P.mat.trace * su3MatChar r.1 r.2 P) * star (P.mat.trace * su3MatChar r.1 r.2 P))
             ((rowHaar L).map slicePolyakov) := by
           rw [hmap]
-          exact ((continuous_su3Trace.mul (continuous_su3MatChar r.1 r.2)).mul
+          exact ((SU3.continuous_trace.mul (continuous_su3MatChar r.1 r.2)).mul
             (continuous_star.comp
-              (continuous_su3Trace.mul (continuous_su3MatChar r.1 r.2)))).aestronglyMeasurable
+              (SU3.continuous_trace.mul (continuous_su3MatChar r.1 r.2)))).aestronglyMeasurable
         have him := integral_map continuous_slicePolyakov.aemeasurable hmg
         rw [hmap] at him
         exact him.symm.trans (integral_su3Haar_pieri_normSq r)
@@ -1014,9 +1008,9 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
         have hcObs : Continuous (fun p' : ((Fin L → SU3) × (Fin a → Fin L → SU3)) ×
             ((Fin L → SU3) × (Fin b → Fin L → SU3)) =>
             (slicePolyakov p'.1.1).mat.trace * star ((slicePolyakov p'.2.1).mat.trace)) :=
-          (continuous_su3Trace.comp (continuous_slicePolyakov.comp
+          (SU3.continuous_trace.comp (continuous_slicePolyakov.comp
             (continuous_fst.comp continuous_fst))).mul
-            (continuous_star.comp (continuous_su3Trace.comp
+            (continuous_star.comp (SU3.continuous_trace.comp
               (continuous_slicePolyakov.comp (continuous_fst.comp continuous_snd))))
         exact hcObs.mul (hcL.mul hcR)
       have hG_int : Integrable G
@@ -1096,9 +1090,9 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
                   if hj : j.1 + 1 < a then q.1.2 ⟨j.1 + 1, hj⟩ else q.2) = fun q => q.2 := by
               funext q; simp [hj]
             rw [hfn]; exact continuous_snd
-        exact (((continuous_su3Trace.comp (continuous_slicePolyakov.comp
+        exact (((SU3.continuous_trace.comp (continuous_slicePolyakov.comp
             (continuous_fst.comp continuous_fst))).mul
-            (continuous_star.comp (continuous_su3Trace.comp
+            (continuous_star.comp (SU3.continuous_trace.comp
               (continuous_slicePolyakov.comp continuous_snd)))).mul
             ((continuous_sliceKernel_c β (continuous_fst.comp continuous_fst) hwa0).mul
               (continuous_finsetProd _ fun j _ => continuous_sliceKernel_c β
@@ -1151,8 +1145,8 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
             ((slicePolyakov uPair.1).mat.trace * star ((slicePolyakov uPair.2).mat.trace)) *
               (su3IterKernel L R β uPair.1 uPair.2 : ℂ) *
               (su3IterKernel L (T - R) β uPair.2 uPair.1 : ℂ)) ((rowHaar L).prod (rowHaar L)) :=
-          (((continuous_su3Trace.comp (continuous_slicePolyakov.comp continuous_fst)).mul
-            (continuous_star.comp (continuous_su3Trace.comp
+          (((SU3.continuous_trace.comp (continuous_slicePolyakov.comp continuous_fst)).mul
+            (continuous_star.comp (SU3.continuous_trace.comp
               (continuous_slicePolyakov.comp continuous_snd)))).mul
             (continuous_iterKernel_c β continuous_fst continuous_snd) |>.mul
             (continuous_iterKernel_c β continuous_snd continuous_fst))
@@ -1187,11 +1181,11 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
       have hbH : Summable bH :=
         (summable_su3SliceKernel_bound (Nat.mul_pos hL hR) β).mul_left (9 * C)
       have hcontH : ∀ r : ℕ × ℕ, Continuous (H r) := fun r =>
-        (((continuous_const.mul ((continuous_su3Trace.comp
+        (((continuous_const.mul ((SU3.continuous_trace.comp
           (continuous_slicePolyakov.comp continuous_fst)).mul
           ((continuous_su3MatChar r.1 r.2).comp
             (continuous_slicePolyakov.comp continuous_fst)))).mul
-          (continuous_star.comp ((continuous_su3Trace.comp
+          (continuous_star.comp ((SU3.continuous_trace.comp
             (continuous_slicePolyakov.comp continuous_snd)).mul
             ((continuous_su3MatChar r.1 r.2).comp
               (continuous_slicePolyakov.comp continuous_snd))))).mul
@@ -1296,7 +1290,7 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
               (P.mat.trace * su3MatChar r.1 r.2 P) * star (su3MatChar s.1 s.2 P))
               ((rowHaar L).map slicePolyakov) := by
             rw [hmap]
-            exact ((continuous_su3Trace.mul (continuous_su3MatChar r.1 r.2)).mul
+            exact ((SU3.continuous_trace.mul (continuous_su3MatChar r.1 r.2)).mul
               (continuous_star.comp (continuous_su3MatChar s.1 s.2))).aestronglyMeasurable
           have him := integral_map continuous_slicePolyakov.aemeasurable hmg
           rw [hmap] at him
@@ -1326,7 +1320,7 @@ theorem su3HaarTorusFundCorr_eq_su3TorusFundCorr {L R T : ℕ}
           have hint_s : ∀ s : ℕ × ℕ, Integrable (fun u₀ : Fin L → SU3 =>
               ((slicePolyakov u₀).mat.trace * su3MatChar r.1 r.2 (slicePolyakov u₀)) *
                 star (su3MatChar s.1 s.2 (slicePolyakov u₀))) (rowHaar L) := fun s =>
-            (((continuous_su3Trace.comp continuous_slicePolyakov).mul
+            (((SU3.continuous_trace.comp continuous_slicePolyakov).mul
               ((continuous_su3MatChar r.1 r.2).comp continuous_slicePolyakov)).mul
               (continuous_star.comp ((continuous_su3MatChar s.1 s.2).comp
                 continuous_slicePolyakov))).integrable_of_hasCompactSupport

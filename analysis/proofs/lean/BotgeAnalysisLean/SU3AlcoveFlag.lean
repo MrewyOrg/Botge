@@ -305,31 +305,6 @@ theorem su3WeylAlcove_eq_of_conj {p q : ℝ × ℝ} (hp : p ∈ su3WeylAlcove) (
     · linarith
     · linarith
 
-/-- Signed permutation matrices in `SU(3)` realizing all 6 permutations of diagonal entries. -/
-private noncomputable def su3Swap01 : SU3 :=
-  ⟨⟨!![0, 1, 0; -1, 0, 0; 0, 0, 1], by
-      rw [Matrix.mem_unitaryGroup_iff']
-      ext i j; fin_cases i <;> fin_cases j <;>
-        simp [star_eq_conjTranspose, Matrix.mul_apply, Fin.sum_univ_three]⟩, by
-    change (!![(0 : ℂ), 1, 0; -1, 0, 0; 0, 0, 1]).det = 1
-    rw [Matrix.det_fin_three]; simp⟩
-
-private noncomputable def su3Swap12 : SU3 :=
-  ⟨⟨!![1, 0, 0; 0, 0, 1; 0, -1, 0], by
-      rw [Matrix.mem_unitaryGroup_iff']
-      ext i j; fin_cases i <;> fin_cases j <;>
-        simp [star_eq_conjTranspose, Matrix.mul_apply, Fin.sum_univ_three]⟩, by
-    change (!![(1 : ℂ), 0, 0; 0, 0, 1; 0, -1, 0]).det = 1
-    rw [Matrix.det_fin_three]; simp⟩
-
-private noncomputable def su3CycleLeft : SU3 :=
-  ⟨⟨!![0, 1, 0; 0, 0, 1; 1, 0, 0], by
-      rw [Matrix.mem_unitaryGroup_iff']
-      ext i j; fin_cases i <;> fin_cases j <;>
-        simp [star_eq_conjTranspose, Matrix.mul_apply, Fin.sum_univ_three]⟩, by
-    change (!![(0 : ℂ), 1, 0; 0, 0, 1; 1, 0, 0]).det = 1
-    rw [Matrix.det_fin_three]; simp⟩
-
 private theorem su3Diag_conj_swap01 (a b : ℝ) :
     su3Swap01 * su3Diag a b * su3Swap01⁻¹ = su3Diag b a := by
   apply SU3.ext; simp only [SU3.mat_mul, SU3.mat_inv]; ext i j
@@ -780,79 +755,38 @@ noncomputable def su3ConjChart (x : Fin 8 → ℝ) : SU3 :=
   su3FlagQ (x 2) (x 3) (x 4) (x 5) (x 6) (x 7) * su3Diag (x 0) (x 1) *
     (su3FlagQ (x 2) (x 3) (x 4) (x 5) (x 6) (x 7))⁻¹
 
+theorem continuous_flagS01 {X : Type*} [TopologicalSpace X] {f : X → ℝ} (hf : Continuous f) :
+    Continuous (fun x => flagS01 (f x)) := by
+  refine continuous_pi fun i => continuous_pi fun j => ?_
+  fin_cases i <;> fin_cases j <;> dsimp [flagS01] <;> fun_prop
+
+theorem continuous_flagS12 {X : Type*} [TopologicalSpace X] {f : X → ℝ} (hf : Continuous f) :
+    Continuous (fun x => flagS12 (f x)) := by
+  refine continuous_pi fun i => continuous_pi fun j => ?_
+  fin_cases i <;> fin_cases j <;> dsimp [flagS12] <;> fun_prop
+
+theorem continuous_flagT12 {X : Type*} [TopologicalSpace X] {f g : X → ℝ}
+    (hf : Continuous f) (hg : Continuous g) :
+    Continuous (fun x => flagT12 (f x) (g x)) := by
+  refine continuous_pi fun i => continuous_pi fun j => ?_
+  fin_cases i <;> fin_cases j <;> dsimp [flagT12] <;> fun_prop
+
+theorem continuous_flagD3 {X : Type*} [TopologicalSpace X] {f : X → ℝ} (hf : Continuous f) :
+    Continuous (fun x => flagD3 (f x)) := by
+  refine continuous_pi fun i => continuous_pi fun j => ?_
+  fin_cases i <;> fin_cases j <;> dsimp [flagD3] <;> fun_prop
+
 theorem continuous_su3FlagQ :
     Continuous (fun x : Fin 8 → ℝ => su3FlagQ (x 2) (x 3) (x 4) (x 5) (x 6) (x 7)) := by
   rw [SU3.isInducing_mat.continuous_iff]
   have hc : ∀ i : Fin 8, Continuous (fun x : Fin 8 → ℝ => x i) := fun i => continuous_apply i
-  have hcos : ∀ i : Fin 8, Continuous (fun x : Fin 8 → ℝ => (Real.cos (x i) : ℂ)) := fun i =>
-    Complex.continuous_ofReal.comp (Real.continuous_cos.comp (hc i))
-  have hsin : ∀ i : Fin 8, Continuous (fun x : Fin 8 → ℝ => (Real.sin (x i) : ℂ)) := fun i =>
-    Complex.continuous_ofReal.comp (Real.continuous_sin.comp (hc i))
-  have hexp : ∀ i : Fin 8, Continuous (fun x : Fin 8 → ℝ => Complex.exp (Complex.I * (x i : ℂ))) :=
-    fun i => Complex.continuous_exp.comp
-      (continuous_const.mul (Complex.continuous_ofReal.comp (hc i)))
   have hD1 : Continuous (fun x : Fin 8 → ℝ => flagD1 (x 4) (x 5)) := by
     refine continuous_pi fun i => continuous_pi fun j => ?_
-    fin_cases i <;> fin_cases j <;> dsimp [flagD1]
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact hexp 4
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact hexp 5
-  have hS12 : Continuous (fun x : Fin 8 → ℝ => flagS12 (x 3)) := by
-    refine continuous_pi fun i => continuous_pi fun j => ?_
-    fin_cases i <;> fin_cases j <;> dsimp [flagS12]
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact hcos 3
-    · exact (hsin 3).neg
-    · exact continuous_const
-    · exact hsin 3
-    · exact hcos 3
-  have hS01 : Continuous (fun x : Fin 8 → ℝ => flagS01 (x 2)) := by
-    refine continuous_pi fun i => continuous_pi fun j => ?_
-    fin_cases i <;> fin_cases j <;> dsimp [flagS01]
-    · exact hcos 2
-    · exact hsin 2
-    · exact continuous_const
-    · exact (hsin 2).neg
-    · exact hcos 2
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-  have hT12 : Continuous (fun x : Fin 8 → ℝ => flagT12 (x 6) (x 7)) := by
-    refine continuous_pi fun i => continuous_pi fun j => ?_
-    fin_cases i <;> fin_cases j <;> dsimp [flagT12]
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact hcos 6
-    · exact (hsin 6).neg
-    · exact continuous_const
-    · exact (hexp 7).mul (hsin 6)
-    · exact (hexp 7).mul (hcos 6)
-  have hD3 : Continuous (fun x : Fin 8 → ℝ => flagD3 (x 4 + x 5 + x 7)) := by
-    refine continuous_pi fun i => continuous_pi fun j => ?_
-    fin_cases i <;> fin_cases j <;> dsimp [flagD3]
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact continuous_const
-    · exact Complex.continuous_exp.comp (continuous_const.mul
-        (Complex.continuous_ofReal.comp (((hc 4).add (hc 5)).add (hc 7))))
-  exact (((hD1.matrix_mul hS12).matrix_mul hS01).matrix_mul hT12).matrix_mul hD3
+    fin_cases i <;> fin_cases j <;> dsimp [flagD1] <;> fun_prop
+  exact (((hD1.matrix_mul (continuous_flagS12 (hc 3))).matrix_mul
+    (continuous_flagS01 (hc 2))).matrix_mul
+    (continuous_flagT12 (hc 6) (hc 7))).matrix_mul
+    (continuous_flagD3 (((hc 4).add (hc 5)).add (hc 7)))
 
 theorem continuous_su3ConjChart : Continuous su3ConjChart :=
   (continuous_su3FlagQ.mul

@@ -376,22 +376,13 @@ private theorem alcovePiece_ae_eq_alcove (i : Fin 6) :
   exact ae_eq_set.mpr ⟨by rw [Set.sdiff_eq_empty.mpr hsub, measure_empty],
     measure_mono_null hdiff hbad0⟩
 
-private def su3PermMat (i : Fin 6) : Matrix (Fin 3) (Fin 3) ℂ :=
-  match i with
-  | 0 => !![1, 0, 0; 0, 1, 0; 0, 0, 1]
-  | 1 => !![0, -1, 0; 1, 0, 0; 0, 0, 1]
-  | 2 => !![1, 0, 0; 0, 0, -1; 0, 1, 0]
-  | 3 => !![0, 1, 0; 0, 0, 1; 1, 0, 0]
-  | 4 => !![0, 0, 1; 1, 0, 0; 0, 1, 0]
-  | 5 => !![0, 0, -1; 0, 1, 0; 1, 0, 0]
-
-private def su3Perm (i : Fin 6) : SU3 :=
-  ⟨⟨su3PermMat i, by
-      rw [Matrix.mem_unitaryGroup_iff]
-      fin_cases i <;>
-        (ext r c; fin_cases r <;> fin_cases c <;>
-          simp [su3PermMat, Matrix.mul_apply, Matrix.star_apply, Fin.sum_univ_three])⟩,
-    by fin_cases i <;> simp [su3PermMat, Matrix.det_fin_three]⟩
+private noncomputable def su3Perm : Fin 6 → SU3
+  | 0 => 1
+  | 1 => su3Swap01⁻¹
+  | 2 => su3Swap12⁻¹
+  | 3 => su3CycleLeft
+  | 4 => su3CycleLeft⁻¹
+  | 5 => su3Swap01⁻¹ * su3CycleLeft
 
 private theorem su3Diag_weylShift_conj (i : Fin 6) (k₁ k₂ : ℤ) (p : ℝ × ℝ) :
     su3Perm i * su3Diag p.1 p.2 * (su3Perm i)⁻¹ =
@@ -431,23 +422,34 @@ private theorem su3Diag_weylShift_conj (i : Fin 6) (k₁ k₂ : ℤ) (p : ℝ ×
       Complex.exp (-(Complex.I * ((p.1 : ℂ) + (p.2 : ℂ)))) := by congr 1; ring
   ext r c
   fin_cases i
-  · fin_cases r <;> fin_cases c <;>
-      simp [su3Perm, su3PermMat, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
-        Matrix.conjTranspose_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three]
-  · fin_cases r <;> fin_cases c <;>
-      simp [su3Perm, su3PermMat, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
-        Matrix.conjTranspose_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three, e1]
-  · fin_cases r <;> fin_cases c <;>
-      simp [su3Perm, su3PermMat, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
+  · simp only [su3Perm, SU3.mat_one]
+    fin_cases r <;> fin_cases c <;>
+      simp [su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply, Fin.sum_univ_three]
+  · simp only [su3Perm, SU3.mat_inv]
+    fin_cases r <;> fin_cases c <;>
+      simp [su3Swap01, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
+        Matrix.conjTranspose_apply, Fin.sum_univ_three, e1]
+  · simp only [su3Perm, SU3.mat_inv]
+    fin_cases r <;> fin_cases c <;>
+      simp [su3Swap12, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
+        Matrix.conjTranspose_apply, Fin.sum_univ_three, e0]
+  · simp only [su3Perm]
+    fin_cases r <;> fin_cases c <;>
+      simp [su3CycleLeft, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
         Matrix.conjTranspose_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three, e0]
-  · fin_cases r <;> fin_cases c <;>
-      simp [su3Perm, su3PermMat, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
-        Matrix.conjTranspose_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three, e0]
-  · fin_cases r <;> fin_cases c <;>
-      simp [su3Perm, su3PermMat, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
-        Matrix.conjTranspose_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three, e0]
-  · fin_cases r <;> fin_cases c <;>
-      simp [su3Perm, su3PermMat, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
+  · simp only [su3Perm, SU3.mat_inv]
+    fin_cases r <;> fin_cases c <;>
+      simp [su3CycleLeft, su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
+        Matrix.conjTranspose_apply, Fin.sum_univ_three, e0]
+  · have hperm5 : (su3Swap01⁻¹ * su3CycleLeft).mat =
+        !![(0 : ℂ), 0, -1; 0, 1, 0; 1, 0, 0] := by
+      rw [SU3.mat_mul, SU3.mat_inv]
+      ext a b; fin_cases a <;> fin_cases b <;>
+        simp [su3Swap01, su3CycleLeft, SU3.mat, Matrix.mul_apply, Matrix.conjTranspose_apply,
+          Fin.sum_univ_three]
+    simp only [su3Perm, hperm5]
+    fin_cases r <;> fin_cases c <;>
+      simp [su3Diag, SU3.mat, weylPermLin, Matrix.mul_apply,
         Matrix.conjTranspose_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three, e0]
 
 private theorem squarePiece_disjoint {idx idx' : Fin 6 × (ℤ × ℤ)} (hne : idx ≠ idx') :

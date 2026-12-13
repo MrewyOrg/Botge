@@ -104,22 +104,18 @@ theorem besselTerm_le_bound (m : ℕ) {x : ℝ} (hx : 0 ≤ x) (k : ℕ) :
   rw [hnum_eq, hpow_div]
   field_simp [h1, h2, h3]
 
-theorem besselTerm_abs_le (m : ℕ) (x : ℝ) (k : ℕ) :
-    |besselTerm m x k| ≤
-      (|x| / 2) ^ m / (m.factorial : ℝ) * (((|x| / 2) ^ 2 / ((m : ℝ) + 1)) ^ k /
-        (k.factorial : ℝ)) := by
-  have heq : |besselTerm m x k| = besselTerm m |x| k := by
-    unfold besselTerm
-    rw [abs_div, abs_pow, abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 2),
-      abs_of_pos (by positivity : (0 : ℝ) < ((k.factorial * (k + m).factorial : ℕ) : ℝ))]
-  rw [heq]
-  simpa using besselTerm_le_bound m (abs_nonneg x) k
-
 theorem besselTerm_abs_eq (m : ℕ) (x : ℝ) (k : ℕ) :
     |besselTerm m x k| = besselTerm m |x| k := by
   unfold besselTerm
   rw [abs_div, abs_pow, abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 2),
     abs_of_pos (by positivity : (0 : ℝ) < ((k.factorial * (k + m).factorial : ℕ) : ℝ))]
+
+theorem besselTerm_abs_le (m : ℕ) (x : ℝ) (k : ℕ) :
+    |besselTerm m x k| ≤
+      (|x| / 2) ^ m / (m.factorial : ℝ) * (((|x| / 2) ^ 2 / ((m : ℝ) + 1)) ^ k /
+        (k.factorial : ℝ)) := by
+  rw [besselTerm_abs_eq]
+  simpa using besselTerm_le_bound m (abs_nonneg x) k
 
 theorem summable_besselTerm (m : ℕ) (x : ℝ) : Summable (besselTerm m x) := by
   have hdom :

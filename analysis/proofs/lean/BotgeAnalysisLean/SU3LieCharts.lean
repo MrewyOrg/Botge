@@ -524,6 +524,13 @@ theorem injOn_su3LocalChart (U₀ : SU3) : Set.InjOn (su3LocalChart U₀) (su3Lo
     have hH2 : (2 : ℂ) • H = E + Eᴴ := by ext i j; simp [H]; ring
     rw [hH2]
     exact eq_neg_of_add_eq_zero_left (by rw [← add_assoc, hexp, hunit])
+  have hle2 : matL1Norm ((B.mat - 1)ᴴ * E) ≤ (1 / 100 : ℝ) * matL1Norm E := by
+    calc
+      matL1Norm ((B.mat - 1)ᴴ * E) ≤ matL1Norm (B.mat - 1)ᴴ * matL1Norm E :=
+        matL1Norm_mul_le _ _
+      _ = matL1Norm (B.mat - 1) * matL1Norm E := by rw [matL1Norm_conjTranspose]
+      _ ≤ (1 / 100 : ℝ) * matL1Norm E :=
+        mul_le_mul_of_nonneg_right hB.le (matL1Norm_nonneg _)
   have hH_le : matL1Norm H ≤ (1 / 100 : ℝ) * matL1Norm E := by
     have h2n : 2 * matL1Norm H = matL1Norm ((2 : ℂ) • H) := by
       simp only [matL1Norm, Matrix.smul_apply, smul_eq_mul, norm_mul, Complex.norm_ofNat,
@@ -541,13 +548,6 @@ theorem injOn_su3LocalChart (U₀ : SU3) : Set.InjOn (su3LocalChart U₀) (su3Lo
         _ ≤ matL1Norm E * (1 / 100 : ℝ) :=
           mul_le_mul_of_nonneg_left hA.le (matL1Norm_nonneg _)
         _ = (1 / 100 : ℝ) * matL1Norm E := mul_comm _ _
-    have hle2 : matL1Norm ((B.mat - 1)ᴴ * E) ≤ (1 / 100 : ℝ) * matL1Norm E := by
-      calc
-        matL1Norm ((B.mat - 1)ᴴ * E) ≤ matL1Norm (B.mat - 1)ᴴ * matL1Norm E :=
-          matL1Norm_mul_le _ _
-        _ = matL1Norm (B.mat - 1) * matL1Norm E := by rw [matL1Norm_conjTranspose]
-        _ ≤ (1 / 100 : ℝ) * matL1Norm E :=
-          mul_le_mul_of_nonneg_right hB.le (matL1Norm_nonneg _)
     have hsum := (matL1Norm_add_le (Eᴴ * (A.mat - 1)) ((B.mat - 1)ᴴ * E)).trans
       (add_le_add hle1 hle2)
     rw [h2H, hneg] at h2n
@@ -563,13 +563,6 @@ theorem injOn_su3LocalChart (U₀ : SU3) : Set.InjOn (su3LocalChart U₀) (su3Lo
     noncomm_ring
   have hM_norm_le : matL1Norm M ≤ (101 / 100 : ℝ) * matL1Norm E := by
     rw [hM_split]
-    have h2 : matL1Norm ((B.mat - 1)ᴴ * E) ≤ (1 / 100 : ℝ) * matL1Norm E := by
-      calc
-        matL1Norm ((B.mat - 1)ᴴ * E) ≤ matL1Norm (B.mat - 1)ᴴ * matL1Norm E :=
-          matL1Norm_mul_le _ _
-        _ = matL1Norm (B.mat - 1) * matL1Norm E := by rw [matL1Norm_conjTranspose]
-        _ ≤ (1 / 100 : ℝ) * matL1Norm E :=
-          mul_le_mul_of_nonneg_right hB.le (matL1Norm_nonneg _)
     linarith [matL1Norm_add_le E ((B.mat - 1)ᴴ * E)]
   have hM_small : matL1Norm M ≤ 3 / 100 := by linarith
   have hM_le_c : matL1Norm M ≤ 3 * |c| := by linarith [abs_nonneg c]
