@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"testing/fstest"
@@ -32,6 +33,7 @@ func publicHex(key ed25519.PrivateKey) string {
 }
 
 func TestStartupConfiguration(t *testing.T) {
+	t.Parallel()
 	key := publicHex(ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize)))
 	logger := slog.New(slog.DiscardHandler)
 	refused := errors.New("listen refused")
@@ -49,6 +51,7 @@ func TestStartupConfiguration(t *testing.T) {
 		{"listener refusal", "8080", key, site.Files(), true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
 			ctx := t.Context()
 			values := map[string]string{"PORT": row.port, "DISCORD_ACTIVITY_PUBLIC_KEY": row.key}
 			called := false
@@ -77,7 +80,32 @@ func TestStartupConfiguration(t *testing.T) {
 	}
 }
 
+func TestExitCode(t *testing.T) {
+	t.Parallel()
+	var log bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&log, nil))
+	if got := exitCode(nil, logger); got != 0 {
+		t.Errorf("exitCode(nil) = %d, want 0", got)
+	}
+	if log.Len() != 0 {
+		t.Errorf("unexpected log output for nil error: %s", log.String())
+	}
+	if got := exitCode(errors.New("boom"), logger); got != 1 {
+		t.Errorf("exitCode(err) = %d, want 1", got)
+	}
+	for _, want := range []string{
+		`"level":"ERROR"`,
+		`"msg":"activity server stopped"`,
+		`"error":"boom"`,
+	} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("exit log %s missing %s", log.String(), want)
+		}
+	}
+}
+
 func TestEmbeddedBinary(t *testing.T) {
+	t.Parallel()
 	work := t.TempDir()
 	binary := filepath.Join(work, "activity-server")
 	coverage := os.Getenv("BOTGE_GO_COVERDIR")

@@ -13,7 +13,12 @@ import (
 	"time"
 )
 
-const scriptPath = "/assets/app-abcdefgh.js"
+const (
+	scriptPath  = "/assets/app-abcdefgh.js"
+	expectedCSP = "default-src 'self'; script-src 'self'; style-src 'self'; " +
+		"img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
+		"form-action 'none'"
+)
 
 // testHandler builds the sample origin with a fixed clock and a caller-owned log sink.
 func testHandler(t *testing.T, log io.Writer) http.Handler {
@@ -28,6 +33,7 @@ func testHandler(t *testing.T, log io.Writer) http.Handler {
 }
 
 func TestStartupValidation(t *testing.T) {
+	t.Parallel()
 	logger := slog.New(slog.DiscardHandler)
 	if _, err := NewHandler(fixtureSite(), "invalid", time.Now, logger); err == nil {
 		t.Fatal("accepted invalid public key")
@@ -38,6 +44,7 @@ func TestStartupValidation(t *testing.T) {
 }
 
 func TestRouteOrder(t *testing.T) {
+	t.Parallel()
 	handler := testHandler(t, io.Discard)
 	for _, row := range []struct {
 		method, path string
@@ -92,6 +99,7 @@ func TestRouteOrder(t *testing.T) {
 }
 
 func TestRepresentationsAndConditionalRequests(t *testing.T) {
+	t.Parallel()
 	handler := testHandler(t, io.Discard)
 	request := func(method, path, encoding, etag string, signed bool) *httptest.ResponseRecorder {
 		r := httptest.NewRequestWithContext(t.Context(), method, path, nil)
@@ -105,8 +113,8 @@ func TestRepresentationsAndConditionalRequests(t *testing.T) {
 		return w
 	}
 	html := request("GET", "/", "", "", true)
-	if html.Code != 200 || html.Body.String() != "<html>Activity</html>" ||
-		html.Header().Get("Content-Security-Policy") != contentSecurityPolicy ||
+	if html.Code != http.StatusOK || html.Body.String() != "<html>Activity</html>" ||
+		html.Header().Get("Content-Security-Policy") != expectedCSP ||
 		html.Header().Get("Cache-Control") != "no-store" ||
 		html.Header().Get("Content-Type") != "text/html; charset=utf-8" {
 		t.Fatalf("unexpected HTML response: %v %q", html.Header(), html.Body.String())
@@ -154,6 +162,7 @@ func (interruptedResponse) Write([]byte) (int, error) {
 }
 
 func TestRequestLogs(t *testing.T) {
+	t.Parallel()
 	var log bytes.Buffer
 	handler := testHandler(t, &log)
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/?private=query", nil)

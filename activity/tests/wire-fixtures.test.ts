@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import html from '../index.html?raw';
 import { createActivityApi } from '../src/activity-api.ts';
 import { watchCatalog } from '../src/catalog/catalog-watch.ts';
 import { parseServerCatalog } from '../src/catalog/catalog.ts';
@@ -18,6 +17,8 @@ import { mountEmoteBorderSettings } from '../src/settings/emote-border-settings.
 import { parseEmoteSettings } from '../src/settings/emote-settings.ts';
 import { parseVoiceSettings } from '../src/settings/voice-settings.ts';
 import { requireValue } from '../src/validation.ts';
+import { resetActivityDocument } from './fixtures/dom.ts';
+import { FakeSocket } from './fixtures/fake-socket.ts';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/wire');
 
@@ -36,47 +37,13 @@ function jsonResponse(name: string): Response {
   return new Response(text(name), { headers: { 'Content-Type': 'application/json' } });
 }
 
-/** Records what a connector sends and lets the test play the server's bytes. */
-class FakeSocket extends EventTarget {
-  public static readonly OPEN = 1 as const;
-  public static readonly CLOSED = 3 as const;
-  public static readonly created: FakeSocket[] = [];
-  public readonly sent: string[] = [];
-  public readonly url: string;
-  public readyState = 0;
-
-  public constructor(url: string) {
-    super();
-    this.url = url;
-    FakeSocket.created.push(this);
-  }
-
-  public send(data: string): void {
-    this.sent.push(data);
-  }
-
-  public close(): void {
-    this.readyState = FakeSocket.CLOSED;
-    this.dispatchEvent(new Event('close'));
-  }
-
-  public open(): void {
-    this.readyState = FakeSocket.OPEN;
-    this.dispatchEvent(new Event('open'));
-  }
-
-  public receive(data: string): void {
-    this.dispatchEvent(new MessageEvent('message', { data }));
-  }
-}
-
 function socket(): FakeSocket {
-  return requireValue(FakeSocket.created.at(-1), 'No socket was opened');
+  return FakeSocket.latest();
 }
 
 beforeEach(() => {
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
-  FakeSocket.created.length = 0;
+  resetActivityDocument();
+  FakeSocket.reset();
   vi.stubGlobal('WebSocket', FakeSocket);
 });
 
@@ -298,7 +265,7 @@ test('decodes a saved border and a cleared border', async () => {
   );
   await border.load();
   expect(colors).toEqual(['#ff7700']);
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
   const cleared = mountEmoteBorderSettings(
     async () => await Promise.resolve(fixture('border-cleared')),
     (color) => {

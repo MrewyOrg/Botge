@@ -2,12 +2,12 @@
 
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import html from '../../index.html?raw';
 import { mountEmoteBorderSettings } from '../../src/settings/emote-border-settings.ts';
 import { requireValue } from '../../src/validation.ts';
+import { resetActivityDocument } from '../fixtures/dom.ts';
 
 beforeEach(() => {
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
 });
 
 function panel(): HTMLDetailsElement {

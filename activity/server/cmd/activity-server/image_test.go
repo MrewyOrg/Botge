@@ -24,15 +24,20 @@ func TestActivityImage(t *testing.T) {
 		"--", image); user != "65532:65532" {
 		t.Fatalf("image user = %q, want 65532:65532", user)
 	}
+	platform := os.Getenv("BOTGE_ACTIVITY_PLATFORM")
+	if platform == "" {
+		platform = dockerOutput(ctx, t, "image", "inspect", "--format",
+			"{{.Os}}/{{.Architecture}}", "--", image)
+	}
 	invalid := exec.CommandContext(ctx, "docker", "run", "--rm", "--pull=never",
-		"--platform=linux/amd64", "--env", "DISCORD_ACTIVITY_PUBLIC_KEY=", "--", image)
+		"--platform="+platform, "--env", "DISCORD_ACTIVITY_PUBLIC_KEY=", "--", image)
 	var failed *exec.ExitError
 	if output, err := invalid.CombinedOutput(); !errors.As(err, &failed) || failed.ExitCode() != 1 {
 		t.Fatalf("startup without a public key: want exit 1, got %v\n%s", err, output)
 	}
 
 	key := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
-	container := dockerOutput(ctx, t, "create", "--pull=never", "--platform=linux/amd64",
+	container := dockerOutput(ctx, t, "create", "--pull=never", "--platform="+platform,
 		"--read-only", "--publish", "127.0.0.1::8080",
 		"--env", "DISCORD_ACTIVITY_PUBLIC_KEY="+publicHex(key), "--", image)
 	t.Cleanup(func() {

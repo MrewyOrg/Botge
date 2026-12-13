@@ -2,9 +2,9 @@
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import html from '../../index.html?raw';
 import { createFilterPanel } from '../../src/catalog/filter-panel.ts';
 import { requireValue } from '../../src/validation.ts';
+import { resetActivityDocument } from '../fixtures/dom.ts';
 
 function element(selector: string): HTMLElement {
   return requireValue(document.querySelector<HTMLElement>(selector), `Missing ${selector}`);
@@ -24,16 +24,26 @@ function clearAction(): HTMLButtonElement {
   );
 }
 
+const panels: ReturnType<typeof createFilterPanel>[] = [];
+
+function createTrackedFilterPanel(): ReturnType<typeof createFilterPanel> {
+  const panel = createFilterPanel();
+  panels.push(panel);
+  return panel;
+}
+
 beforeEach(() => {
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
 });
 
 afterEach(() => {
+  for (const panel of panels) panel.dispose();
+  panels.length = 0;
   vi.unstubAllGlobals();
 });
 
 test('expands the secondary filters and counts active fields', () => {
-  const filters = createFilterPanel();
+  const filters = createTrackedFilterPanel();
   expect(element('#advanced-filters').hidden).toBe(true);
   expect(element('#filter-count').hidden).toBe(true);
   expect(clearAction().disabled).toBe(true);
@@ -58,7 +68,7 @@ test('expands the secondary filters and counts active fields', () => {
 });
 
 test('clears the secondary fields but keeps the search text', () => {
-  const filters = createFilterPanel();
+  const filters = createTrackedFilterPanel();
   const onClear = vi.fn();
   filters.connectClear(onClear);
 
@@ -76,11 +86,47 @@ test('clears the secondary fields but keeps the search text', () => {
 test('starts with static emotes for reduced motion and allows clearing the filter', () => {
   const matchMedia = vi.fn(() => ({ matches: true }) as const);
   vi.stubGlobal('matchMedia', matchMedia);
-  createFilterPanel();
+  createTrackedFilterPanel();
 
   expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
   expect(field('#motion').value).toBe('static');
   expect(element('#filter-count').textContent).toBe('1');
   clearAction().click();
   expect(field('#motion').value).toBe('');
+});
+
+test('focuses search on slash outside fields and stops listening on dispose', () => {
+  const filters = createTrackedFilterPanel();
+  const search = field('#search');
+  const focus = vi.spyOn(search, 'focus');
+
+  const outside = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: '/' });
+  expect(document.body.dispatchEvent(outside)).toBe(false);
+  expect(focus).toHaveBeenCalledOnce();
+
+  focus.mockClear();
+  for (const init of [
+    { key: '/', ctrlKey: true },
+    { key: '/', metaKey: true },
+    { key: '/', altKey: true },
+    { key: 'a' }
+  ] as const) {
+    const ignored = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+    expect(document.body.dispatchEvent(ignored)).toBe(true);
+  }
+  const tagInput = field('#tag-search');
+  expect(
+    tagInput.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: '/' })
+    )
+  ).toBe(true);
+  expect(focus).not.toHaveBeenCalled();
+
+  filters.dispose();
+  expect(
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: '/' })
+    )
+  ).toBe(true);
+  expect(focus).not.toHaveBeenCalled();
 });

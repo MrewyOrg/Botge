@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,17 +18,24 @@ describe.runIf(process.env['BOTGE_TEST_COMPOSE'] === 'true')('Compose integratio
   let directory: string | undefined;
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), 'botge-compose-'));
-    const override = join(directory, 'override.json');
+    const cacheDir = join(directory, 'cache');
+    await mkdir(cacheDir, { recursive: true });
+    const projectDirectory = fileURLToPath(new URL('../../', import.meta.url));
+    const override = join(directory, 'override.yaml');
     await writeFile(
       override,
-      JSON.stringify({
-        services: {
-          botge: { environment: { BOTGE_REGISTER_COMMANDS: 'false' } },
-          nginx: { volumes: [`${directory}/cache:/var/www/cache:rw`] }
-        }
-      })
+      [
+        'services:',
+        '  botge:',
+        '    environment:',
+        "      BOTGE_REGISTER_COMMANDS: 'false'",
+        '  nginx:',
+        '    volumes: !override',
+        `      - ${cacheDir}:/var/www/cache:rw`,
+        `      - ${join(projectDirectory, 'nginx/botge-nginx.conf')}:/etc/nginx/conf.d/default.conf:ro`,
+        ''
+      ].join('\n')
     );
-    const projectDirectory = fileURLToPath(new URL('../../', import.meta.url));
     environment = await new DockerComposeEnvironment(projectDirectory, [
       'compose.yaml',
       'compose.build.yaml',
@@ -40,12 +47,16 @@ describe.runIf(process.env['BOTGE_TEST_COMPOSE'] === 'true')('Compose integratio
       .up();
   }, 180_000);
 
-  test('reaches nginx over the Compose network after the bot logs in', async () => {
+  test('verifies bot readiness and nginx health over the Compose network', async () => {
     if (environment === undefined) throw new Error('Compose did not start.');
-    const health = await environment
+    const botHealth = await environment
       .getContainer('botge-1')
+      .exec(['/app/botge', '--healthcheck']);
+    expect(botHealth.exitCode).toBe(0);
+    const nginxHealth = await environment
+      .getContainer('nginx-1')
       .exec(['wget', '-q', '--spider', 'http://nginx/healthz']);
-    expect(health.exitCode).toBe(0);
+    expect(nginxHealth.exitCode).toBe(0);
   });
 
   afterAll(async () => {

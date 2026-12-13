@@ -9,21 +9,27 @@
  * rings while `data-input` is `pointer`, so they appear only during keyboard use. Listeners run in
  * the capture phase, so the mode is set before any click or key handler moves focus. Before the
  * first interaction the attribute is absent and browsers keep their default behavior.
+ *
+ * @returns Cleanup callback that removes the document listeners.
  */
-export function trackInputModality(): void {
+export function trackInputModality(): () => void {
   const root = document.documentElement;
+  const controller = new AbortController();
   document.addEventListener(
     'pointerdown',
     () => {
       root.dataset['input'] = 'pointer';
     },
-    true
+    { capture: true, signal: controller.signal }
   );
   document.addEventListener(
     'keydown',
     () => {
       root.dataset['input'] = 'keyboard';
     },
-    true
+    { capture: true, signal: controller.signal }
   );
+  return (): void => {
+    controller.abort();
+  };
 }

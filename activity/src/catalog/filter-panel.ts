@@ -20,6 +20,8 @@ export function createFilterPanel(): {
    * @param onClear - Runs after the fields are reset.
    */
   readonly connectClear: (onClear: () => void) => void;
+  /** Stops listening for the search keyboard shortcut. */
+  readonly dispose: () => void;
 } {
   const toggle = requireValue(
     document.querySelector<HTMLButtonElement>('#filters-toggle'),
@@ -73,6 +75,7 @@ export function createFilterPanel(): {
     update();
     onClear();
   });
+  const controller = new AbortController();
   document.addEventListener(
     'keydown',
     (
@@ -97,13 +100,17 @@ export function createFilterPanel(): {
         return;
       event.preventDefault();
       search.focus();
-    }
+    },
+    { signal: controller.signal }
   );
   update();
   return {
     update,
     connectClear(handler: () => void): void {
       onClear = handler;
+    },
+    dispose(): void {
+      controller.abort();
     }
   };
 }

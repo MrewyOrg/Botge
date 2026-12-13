@@ -2,12 +2,12 @@
 
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import html from '../../index.html?raw';
-import { requireValue } from '../../src/validation.ts';
 import { mountVoiceSettings } from '../../src/settings/voice-settings.ts';
+import { requireValue } from '../../src/validation.ts';
+import { resetActivityDocument } from '../fixtures/dom.ts';
 
 beforeEach(() => {
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
 });
 
 const defaults = { channelId: null, statusEnabled: false, statusEmoji: null } as const;

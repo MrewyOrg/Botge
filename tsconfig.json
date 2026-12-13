@@ -2,6 +2,7 @@
   "extends": "./tsconfig.base",
   "files": [
     "commitlint.config.ts",
+    "docs/scripts/check-legal-pages.ts",
     "eslint.config.ts",
     "lint-staged.config.ts",
     "prettier.config.ts",
