@@ -406,6 +406,70 @@ def _verify_lockdown_results(ios_dir: Path, xcrun: str) -> None:
         fail(f'Expected BotgeKitTests LockdownTests to pass; got {lockdown_unit or ["missing"]}.')
 
 
+def _ensure_lockdown_simulator(ios_dir: Path, xcrun: str, device: str) -> str:
+    """Create, isolate, boot, and enable Lockdown Mode on the dedicated Lockdown simulator."""
+    listed = run(
+        (xcrun, 'simctl', 'list', 'devices', 'available', '-j'),
+        cwd=ios_dir,
+        capture_output=True,
+    ).stdout
+    udid = _find_simulator(listed, name=device, os_version='latest')
+    if udid is None:
+        runtimes = run(
+            (xcrun, 'simctl', 'list', 'runtimes'), cwd=ios_dir, capture_output=True
+        ).stdout
+        matches = re.findall(
+            r' - (com\.apple\.CoreSimulator\.SimRuntime\.iOS-27-[0-9-]*[0-9])$',
+            runtimes,
+            re.MULTILINE,
+        )
+        if not matches:
+            fail('Could not find an iOS 27 simulator runtime.')
+        udid = run(
+            (
+                xcrun,
+                'simctl',
+                'create',
+                device,
+                'com.apple.CoreSimulator.SimDeviceType.iPhone-17e',
+                matches[-1],
+            ),
+            cwd=ios_dir,
+            capture_output=True,
+        ).stdout.strip()
+        if not udid:
+            fail(f'Failed to resolve simulator UDID for created device {device}.')
+    run((xcrun, 'simctl', 'shutdown', 'all'), cwd=ios_dir, check=False)
+    run((xcrun, 'simctl', 'boot', udid), cwd=ios_dir, check=False)
+    run((xcrun, 'simctl', 'bootstatus', udid, '-b'), cwd=ios_dir)
+    enabled = run(
+        (xcrun, 'simctl', 'spawn', udid, 'defaults', 'read', '-g', 'LDMGlobalEnabled'),
+        cwd=ios_dir,
+        check=False,
+        capture_output=True,
+    ).stdout.strip()
+    if enabled != '1':
+        run(
+            (
+                xcrun,
+                'simctl',
+                'spawn',
+                udid,
+                'defaults',
+                'write',
+                '-g',
+                'LDMGlobalEnabled',
+                '-bool',
+                'true',
+            ),
+            cwd=ios_dir,
+        )
+        run((xcrun, 'simctl', 'shutdown', udid), cwd=ios_dir)
+        run((xcrun, 'simctl', 'boot', udid), cwd=ios_dir)
+        run((xcrun, 'simctl', 'bootstatus', udid, '-b'), cwd=ios_dir)
+    return udid
+
+
 def lockdown_command(
     *,
     without_building: Annotated[
@@ -418,58 +482,8 @@ def lockdown_command(
     tools = _require_ios_tools(ios_dir)
     xcrun = require_tool('xcrun')
     device = os.environ.get('BOTGE_IOS_LOCKDOWN_DEVICE') or DEFAULT_LOCKDOWN_DEVICE
-    devices = run((xcrun, 'simctl', 'list', 'devices'), cwd=ios_dir, capture_output=True).stdout
-    if f'{device} (' not in devices:
-        runtimes = run(
-            (xcrun, 'simctl', 'list', 'runtimes'), cwd=ios_dir, capture_output=True
-        ).stdout
-        matches = re.findall(
-            r' - (com\.apple\.CoreSimulator\.SimRuntime\.iOS-27-[0-9-]*[0-9])$',
-            runtimes,
-            re.MULTILINE,
-        )
-        if not matches:
-            fail('Could not find an iOS 27 simulator runtime.')
-        run(
-            (
-                xcrun,
-                'simctl',
-                'create',
-                device,
-                'com.apple.CoreSimulator.SimDeviceType.iPhone-17e',
-                matches[-1],
-            ),
-            cwd=ios_dir,
-        )
-    run((xcrun, 'simctl', 'boot', device), cwd=ios_dir, check=False)
-    run((xcrun, 'simctl', 'bootstatus', device, '-b'), cwd=ios_dir)
-    enabled = run(
-        (xcrun, 'simctl', 'spawn', device, 'defaults', 'read', '-g', 'LDMGlobalEnabled'),
-        cwd=ios_dir,
-        check=False,
-        capture_output=True,
-    ).stdout.strip()
-    if enabled != '1':
-        run(
-            (
-                xcrun,
-                'simctl',
-                'spawn',
-                device,
-                'defaults',
-                'write',
-                '-g',
-                'LDMGlobalEnabled',
-                '-bool',
-                'true',
-            ),
-            cwd=ios_dir,
-        )
-        run((xcrun, 'simctl', 'shutdown', device), cwd=ios_dir)
-        run((xcrun, 'simctl', 'boot', device), cwd=ios_dir)
-        run((xcrun, 'simctl', 'bootstatus', device, '-b'), cwd=ios_dir)
-
-    destination = f'platform=iOS Simulator,name={device}'
+    udid = _ensure_lockdown_simulator(ios_dir, xcrun, device)
+    destination = f'platform=iOS Simulator,id={udid}'
     if without_building:
         status = _execute_tests(
             ios_dir,

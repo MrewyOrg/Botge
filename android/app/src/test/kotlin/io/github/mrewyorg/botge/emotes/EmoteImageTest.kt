@@ -24,6 +24,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
 
 /** Emote images show a placeholder while loading and the name when the image is refused. */
@@ -82,15 +83,15 @@ class EmoteImageTest {
             Settings.Global.ANIMATOR_DURATION_SCALE,
             0f,
         )
-        var capturedRequest: ImageRequest? = null
+        val capturedRequest = AtomicReference<ImageRequest?>()
         installLoader { chain ->
-            capturedRequest = chain.request
+            capturedRequest.set(chain.request)
             awaitCancellation()
         }
         compose.setContent { EmoteImage(emote(2, "Pepe"), Modifier.size(56.dp), isPreview = true) }
 
-        compose.waitUntil { capturedRequest != null }
-        assertEquals(0, capturedRequest?.repeatCount)
+        compose.waitUntil { capturedRequest.get() != null }
+        assertEquals(0, capturedRequest.get()?.repeatCount)
         compose.onNodeWithText("Pe").assertDoesNotExist()
     }
 }

@@ -161,7 +161,10 @@ enum Fixtures {
   ///
   /// - Parameter condition: What to wait for.
   static func wait(until condition: () -> Bool) async {
-    for _ in 0 ..< polls where !condition() {
+    for _ in 0 ..< polls {
+      if condition() {
+        return
+      }
       try? await Task.sleep(for: poll)
     }
     if !condition() {

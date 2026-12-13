@@ -424,12 +424,15 @@ class SidecarApiTests(unittest.TestCase):
     def test_lock_serializes_concurrent_entangle_requests(self) -> None:
         """Concurrent POST /v1/entangle requests never enter the Q# runner simultaneously."""
         entered = threading.Event()
+        second_started = threading.Event()
         release = threading.Event()
         stub = StubRunner([[shot(0, 1, 1, 1)]], entered=entered, release=release)
         app = server.create_app(secret=TEST_SECRET, runner=stub)
         with client_for(app) as client:
 
-            def invoke() -> int:
+            def invoke(*, started: threading.Event | None = None) -> int:
+                if started is not None:
+                    started.set()
                 return client.post(
                     '/v1/entangle',
                     json={'base_pool_size': 2, 'overlay_pool_size': 2},
@@ -438,7 +441,8 @@ class SidecarApiTests(unittest.TestCase):
             with ThreadPoolExecutor(max_workers=2) as pool:
                 first = pool.submit(invoke)
                 self.assertTrue(entered.wait(timeout=5.0))
-                second = pool.submit(invoke)
+                second = pool.submit(invoke, started=second_started)
+                self.assertTrue(second_started.wait(timeout=5.0))
                 # While first holds the sampling lock, second cannot enter the runner.
                 self.assertEqual(len(stub.calls), 1)
                 self.assertEqual(stub.max_active, 1)

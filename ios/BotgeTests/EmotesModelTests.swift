@@ -162,8 +162,7 @@ struct EmotesModelTests {
 
   @Test
   func `a burst of change notices costs at most two catalog requests`() async {
-    let changes = Array(repeating: #"{"type":"changed"}"#, count: 6)
-    let room = ScriptedRoom([#"{"type":"watching"}"#] + changes)
+    let room = ScriptedRoom([#"{"type":"watching"}"#, #"{"type":"changed"}"#])
     let rooms = ScriptedRooms([room])
     let gate = RoutedTransport.ReplyGate()
     let catalogBody = #"{"emotes":[],"canManageEmotes":false,"canComposeDiscovery":false}"#
@@ -174,6 +173,9 @@ struct EmotesModelTests {
     let watch = Task { await model.watch() }
     await Fixtures.wait {
       room.isEmpty && transport.requests.count { $0.url?.lastPathComponent == "catalog" } == 1
+    }
+    for _ in 0 ..< 5 {
+      model.catalogChanged()
     }
     gate.open()
     await Fixtures.wait {

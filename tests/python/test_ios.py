@@ -262,6 +262,7 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
             (('llvm-cov',), cov_json),
             (('list', 'devices'), SIMULATORS),
             (('list', 'runtimes'), 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n'),
+            (('simctl', 'create'), 'LOCKDOWN-UDID\n'),
             (('read', 'LDMGlobalEnabled'), '0'),
             (
                 ('get', 'tests'),
@@ -424,19 +425,44 @@ def test_ios_error_paths(tmp_path: Path) -> None:
     assert ci_exc.value.code == 7
     assert execute.call_args.kwargs['extra_args'] == checks.CI_RETRY_ARGS
 
+    lockdown_devices = json.dumps(
+        {
+            'devices': {
+                'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
+                    {'name': checks.DEFAULT_LOCKDOWN_DEVICE, 'udid': 'LOCK-1'}
+                ]
+            }
+        }
+    )
     with (
         patch.object(checks, 'repo_root', return_value=tmp_path),
         patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
         patch.object(
             checks,
             'run',
-            return_value=CommandResult(0, f'{checks.DEFAULT_LOCKDOWN_DEVICE} (1)', ''),
+            return_value=CommandResult(0, lockdown_devices, ''),
         ),
-        patch.object(checks, '_run_tests', return_value=8),
+        patch.object(checks, '_run_tests', return_value=8) as lock_run,
         pytest.raises(SystemExit) as lock_exc,
     ):
         checks.lockdown_command()
     assert lock_exc.value.code == 8
+    assert lock_run.call_args.kwargs['destination'] == 'platform=iOS Simulator,id=LOCK-1'
+
+    def _empty_create_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        if cmd[2:4] == ('list', 'devices'):
+            return CommandResult(0, SIMULATORS, '')
+        if cmd[2:4] == ('list', 'runtimes'):
+            return CommandResult(0, 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n', '')
+        return CommandResult(0, '', '')
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        patch.object(checks, 'run', side_effect=_empty_create_run),
+        pytest.raises(SystemExit, match='Failed to resolve simulator UDID'),
+    ):
+        checks.lockdown_command()
 
     for rel in (
         'BotgeKit.framework/BotgeKit',
@@ -514,12 +540,22 @@ def test_ios_lockdown_without_building_and_guard_failures(tmp_path: Path) -> Non
     def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
         calls.append(tuple(cmd))
         if cmd[2:4] == ('list', 'devices'):
-            return CommandResult(0, f'{checks.DEFAULT_LOCKDOWN_DEVICE} (1)', '')
+            return CommandResult(0, lockdown_devices, '')
         if 'read' in cmd:
             return CommandResult(0, '1', '')
         if 'get' in cmd and 'tests' in cmd:
             return CommandResult(0, recorded_results.pop(0), '')
         return CommandResult(0, '', '')
+
+    lockdown_devices = json.dumps(
+        {
+            'devices': {
+                'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
+                    {'name': checks.DEFAULT_LOCKDOWN_DEVICE, 'udid': 'LOCK-1'}
+                ]
+            }
+        }
+    )
 
     def _which(name: str) -> str:
         return f'/usr/bin/{name}'
@@ -534,7 +570,9 @@ def test_ios_lockdown_without_building_and_guard_failures(tmp_path: Path) -> Non
         execute.assert_called_once()
         assert execute.call_args.kwargs['action'] == 'test-without-building'
         assert execute.call_args.kwargs['plan'] == 'Lockdown'
+        assert execute.call_args.kwargs['destination'] == 'platform=iOS Simulator,id=LOCK-1'
         assert execute.call_args.kwargs['extra_args'] == checks.CI_RETRY_ARGS
+        assert ('/usr/bin/xcrun', 'simctl', 'shutdown', 'all') in calls
 
         msg = 'Expected testLockdownModeIsOnWhenTheLockdownPlanRuns'
         with pytest.raises(SystemExit, match=msg):

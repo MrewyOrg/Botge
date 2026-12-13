@@ -362,10 +362,20 @@ async fn http_release_fetcher_fetches_headers_and_reports_errors() -> Result<()>
       ("404 Not Found", b"".as_slice()),
     ] {
       if let Ok((mut stream, _)) = listener.accept().await {
+        let mut req_bytes = Vec::new();
         let mut buf = [0u8; 2048];
-        let n = stream.read(&mut buf).await.unwrap_or(0);
-        let raw = buf.get(..n).unwrap_or_default();
-        requests.push(String::from_utf8_lossy(raw).to_ascii_lowercase());
+        while !req_bytes.windows(4).any(|window| window == b"\r\n\r\n") && req_bytes.len() < 16_384
+        {
+          match stream.read(&mut buf).await {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+              if let Some(chunk) = buf.get(..n) {
+                req_bytes.extend_from_slice(chunk);
+              }
+            }
+          }
+        }
+        requests.push(String::from_utf8_lossy(&req_bytes).to_ascii_lowercase());
         let resp = format!(
           "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
           body.len()
