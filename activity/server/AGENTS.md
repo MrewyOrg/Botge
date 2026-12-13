@@ -11,5 +11,7 @@
 - Keep representation files and the stage manifest private. Publish only exact manifest paths and
   preserve the origin's HTML Content Security Policy.
 - Use real listeners for wire behavior, synthetic keys for signature tests and `fstest.MapFS` for
-  focused handler tests. The [test guide](../../tests/README.md#go-activity-server) owns build,
+  focused handler tests. The
+  [Testing & Tooling](../../docs/src/content/docs/development/testing-and-tooling.md) and
+  [Activity development](../../docs/src/content/docs/development/activity.md) guides own build,
   fuzzing, and per-file coverage commands. Live Discord testing requires separate authorization.

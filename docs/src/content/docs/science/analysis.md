@@ -32,7 +32,8 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 - `GET /healthz`: unauthenticated `{"status": "ok", "backend": "numpy-cpu"}`.
 - Every other route requires a constant-time `Authorization: Bearer <BOTGE_ANALYSIS_SECRET>`,
   checked before the body is read, and the sidecar refuses to start without the secret.
-  `BOTGE_SIDECAR_DOCS=1` enables `/docs` and `/openapi.json` (disabled by default).
+  `BOTGE_SIDECAR_DOCS=1` (or `true`/`yes`) serves `/docs`, `/docs/oauth2-redirect`, and
+  `/openapi.json` unauthenticated (disabled by default).
 - `POST /v1/path-integral`: accepts `pool_size` (`2..=1024`), `start_index`, `end_index`, `slices`
   (`2..=14`), `horizon` (`1..=4`), `omega` (`0.5 | 1.0 | 2.0`), optional `seed`, and
   `include_diagram`; returns `trajectory`, coordinates, dispersion $\kappa$, `prefactor_ratio`,
@@ -72,7 +73,7 @@ implements Part I).
   Cartan-torus factorization, and $D \in \{3, 4\}$ strong-coupling certificates.
 
 ```sh
-uv sync --locked --extra analysis
+uv sync --locked --group dev --group proofs --extra analysis
 (cd analysis/proofs/lean && lake exe cache get)
 .venv/bin/botge-dev proofs analysis
 ```

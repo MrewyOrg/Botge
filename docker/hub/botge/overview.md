@@ -19,8 +19,9 @@ used by the native iPhone, Mac, Android and Windows apps.
   server's emotes and play Guess.
 - **App API (`/app/v1`):** the bearer-only API for the Botge iPhone, Mac, Android and Windows apps.
 - **Science emotes (optional):** `/quantum-emote` through
-  [`mrewy/botge-quantum`](https://hub.docker.com/r/mrewy/botge-quantum) and `/react-emote` through
-  [`mrewy/botge-chemistry`](https://hub.docker.com/r/mrewy/botge-chemistry).
+  [`mrewy/botge-quantum`](https://hub.docker.com/r/mrewy/botge-quantum), `/react-emote` through
+  [`mrewy/botge-chemistry`](https://hub.docker.com/r/mrewy/botge-chemistry), and `/path-emote`
+  through [`mrewy/botge-analysis`](https://hub.docker.com/r/mrewy/botge-analysis).
 
 ## Quick start
 

@@ -7,7 +7,8 @@ CPU-only RDKit bimolecular reaction engine, FastAPI sidecar, and formal proofs (
 From the repository root:
 
 ```sh
-uv sync --locked --extra chemistry
+uv sync --locked --group dev --group proofs --extra chemistry
+(cd chemistry/proofs/lean && lake exe cache get)
 .venv/bin/botge-dev proofs chemistry
 ```
 

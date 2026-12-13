@@ -36,7 +36,7 @@ attachments outside this job.
 
 Copy `scripts/assets/org.mrewy.botge-github-backup.plist` to
 `~/Library/LaunchAgents/org.mrewy.botge-github-backup.plist` and replace placeholder paths with
-absolute paths to Python, the script, and log files. The template runs at 03:30 local time:
+absolute paths to `.venv/bin/botge-dev` and the log files. The template runs at 03:30 local time:
 
 ```sh
 agent="$HOME/Library/LaunchAgents/org.mrewy.botge-github-backup.plist"

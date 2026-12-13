@@ -43,9 +43,11 @@ deployment over `/app/v1` when `BOTGE_APP_API=true`.
 
 ## Checks & Lockdown Mode
 
-- `.venv/bin/botge-dev ios format` / `lint` / `analyze`
+- `.venv/bin/botge-dev ios format` / `lint` / `analyze` / `static` (SwiftFormat, SwiftLint, and
+  Swift doc tag checks)
 - `.venv/bin/botge-dev ios test` (90% per-file line, region, and function coverage)
-- `.venv/bin/botge-dev ios lockdown` (runs Lockdown Mode test plan)
+- `.venv/bin/botge-dev ios lockdown` (runs `Lockdown.xctestplan` with `BotgeKitTests`,
+  `LockdownModeUITests`, and `EmotesUITests`; CI runs `--without-building`)
 - `.venv/bin/botge-dev ios targeted <Suite>` / `run --fixtures` / `ci`
 
 The app avoids everything Lockdown Mode restricts: it has no web views, renders legal documents
