@@ -39,6 +39,9 @@ def test_budget_boundary_and_invalid_counts(*, covered: int, total: int, expecte
 def test_budget_does_not_round_up_to_the_minimum() -> None:
     """A ratio whose nearest percent is 90 still fails when it is under 90."""
     assert round(100 * 895 / 1000) == 90
+    assert meets_budget(covered=True, total=1) is False
+    assert meets_budget(covered=1, total=True) is False
+    assert meets_budget(covered=1, total=1, minimum=True) is False
     assert meets_budget(covered=895, total=1000) is False
     assert meets_budget(covered=95, total=100, minimum=95) is True
     assert meets_budget(covered=94, total=100, minimum=95) is False
@@ -101,19 +104,26 @@ def test_llvm_cov_boundaries() -> None:
         'a.rs lines: 89.999%'
     ]
     assert math.floor(89.999) == 89
-    missing_and_empty = {
+    empty_only = {
         'lines': {'count': 0, 'percent': 0},
         'regions': {'count': 0, 'percent': 0},
     }
     assert (
         llvm_cov_failures(
-            missing_and_empty,
+            empty_only,
+            minimum=90,
+            label='a.rs',
+            categories=('lines', 'regions'),
+        )
+        == []
+    )
+    with pytest.raises(TypeError, match='is missing'):
+        llvm_cov_failures(
+            empty_only,
             minimum=90,
             label='a.rs',
             categories=('lines', 'regions', 'missing'),
         )
-        == []
-    )
     for bad_metric in (
         {'lines': 'not-a-dict'},
         {'lines': {'count': True, 'percent': 0}},

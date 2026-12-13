@@ -12,13 +12,16 @@ _PERCENT_SCALE = 100
 
 
 def meets_budget(*, covered: int, total: int, minimum: int = DEFAULT_MINIMUM) -> bool:
-    """Accept empty categories, reject invalid counts, and require at least `minimum` percent.
+    """Accept empty categories, reject invalid counts/booleans, and require `minimum` percent.
 
     The ratio uses integer arithmetic (`covered * 100 >= total * minimum`).
     Exactly `minimum` percent passes. Any shortfall fails, including a percent
     that would round to `minimum`. A total of zero is an empty category and
-    passes only when `covered` is zero.
+    passes only when `covered` is zero. Booleans are rejected even though `bool`
+    subclasses `int`.
     """
+    if isinstance(covered, bool) or isinstance(total, bool) or isinstance(minimum, bool):
+        return False
     return 0 <= covered <= total and (total == 0 or covered * _PERCENT_SCALE >= total * minimum)
 
 
@@ -41,18 +44,17 @@ def llvm_cov_failures(
 ) -> list[str]:
     """Return failure lines for llvm-cov summary metrics under `minimum`.
 
-    A missing (`None`) or zero-count category passes as empty. Non-object
-    categories, non-integer/boolean/negative counts, or non-numeric/boolean
-    percents raise `TypeError` or `ValueError` so malformed reports fail
-    closed. Comparison uses `reported_percent_meets` on the tool-reported
-    percent, not a recomputed ratio.
+    A zero-count category passes as empty. Missing or non-object categories,
+    non-integer/boolean/negative counts, or non-numeric/boolean percents raise
+    `TypeError` or `ValueError` so malformed reports fail closed. Comparison uses
+    `reported_percent_meets` on the tool-reported percent, not a recomputed ratio.
 
     `display='exact'` renders `{label} {category}: {percent}%`.
     `display='floor'` renders `{label}: {category} {floor(percent)}%`.
     Flooring changes the message only.
 
     Raises:
-        TypeError: When `summary` or a measured metric field has the wrong type.
+        TypeError: When `summary`, a category, or a metric field is missing or mistyped.
         ValueError: When a metric count is negative.
 
     """
@@ -62,17 +64,18 @@ def llvm_cov_failures(
     summary_map = cast('dict[str, object]', summary)
     failures: list[str] = []
     for key in categories:
-        percent = _metric_percent(summary_map.get(key))
+        percent = _metric_percent(summary_map.get(key), category=key)
         if percent is None or reported_percent_meets(percent, minimum=minimum):
             continue
         failures.append(_format_failure(label, key, percent, display))
     return failures
 
 
-def _metric_percent(metric: object) -> float | None:
-    """Return a measured percent, `None` when absent or empty, or raise on malformed data."""
+def _metric_percent(metric: object, *, category: str) -> float | None:
+    """Return a measured percent, `None` when count is zero, or raise on missing/malformed data."""
     if metric is None:
-        return None
+        msg = f'Coverage metric {category!r} is missing'
+        raise TypeError(msg)
     if not isinstance(metric, dict):
         msg = 'Coverage metric entry must be a JSON object'
         raise TypeError(msg)

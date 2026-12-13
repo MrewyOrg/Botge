@@ -150,9 +150,16 @@ def _packages_for_files(root: Path, files: tuple[str, ...]) -> tuple[str, ...]:
     packages: list[str] = []
     for raw in files:
         candidate = Path(raw)
-        rel = (
-            candidate.resolve().relative_to(resolved_root) if candidate.is_absolute() else candidate
-        )
+        if candidate.is_absolute():
+            try:
+                rel = candidate.resolve().relative_to(resolved_root)
+            except ValueError:
+                fail(f'Path is outside repository root: {raw}')
+        else:
+            cleaned = raw.replace('\\', '/')
+            while cleaned.startswith('./'):
+                cleaned = cleaned.removeprefix('./')
+            rel = Path(cleaned)
         parts = rel.parts
         if len(parts) < MIN_CRATE_FILE_PARTS or parts[0] != 'crates':
             msg = f'Cannot infer crate under `crates/<name>/` for file: {raw}'

@@ -18,6 +18,7 @@ def test_cli_discovers_botge_dev_and_symbolic_modules(tmp_path: Path) -> None:
         'botge_dev.ci.coverage',
         'botge_dev.quality.python',
         'botge_dev.ops.backup_github',
+        'verify_analysis_symbolic',
     ):
         assert (output / f'{name}.html').is_file(), name
     assert (output / 'index.html').is_file()

@@ -121,8 +121,7 @@ def check_substrate_table(tex: str, *, root: Path) -> None:
 def check_rust_python_atlas_sync(*, root: Path) -> None:
     """Verify Rust `atlas.rs` and Python `atlas.py` substrates and compatibility masks match."""
     rust_atlas_path = root / 'crates' / 'botge-chemistry' / 'src' / 'atlas.rs'
-    if not rust_atlas_path.exists():
-        return
+    require(rust_atlas_path.is_file(), f'Missing Rust chemistry atlas: {rust_atlas_path}')
     if str(root / 'chemistry') not in sys.path:
         sys.path.insert(0, str(root / 'chemistry'))
     atlas_mod: Any = importlib.import_module('atlas')
@@ -167,10 +166,13 @@ def verify_chemistry_tex(root: Path | None = None) -> None:
         require(token not in tex, f'Forbidden implementation token in .tex: {token}')
 
     tex_labels = set(ENVIRONMENT_LABEL.findall(tex))
+    require(bool(tex_labels), 'Expected environment labels in botge-chemistry.tex')
     audit_text = audit_path.read_text(encoding='utf-8')
     audit_labels = set(AUDIT_LABEL.findall(audit_text))
     missing = sorted(tex_labels - audit_labels)
     require(not missing, f'Unmapped .tex labels in AuditAxioms.lean: {missing}')
+    unexpected = sorted(audit_labels - tex_labels)
+    require(not unexpected, f'AuditAxioms.lean labels missing from .tex: {unexpected}')
 
     if str(cert_dir) not in sys.path:
         sys.path.insert(0, str(cert_dir))

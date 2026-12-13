@@ -259,6 +259,8 @@ def test_invalid_export_data(tmp_path: Path, route: str, payload: object) -> Non
         ('remote:/root', 30),
         ('remote:.', 30),
         ('remote:folder/../archive', 30),
+        ('remote:a/./b', 30),
+        ('remote:a/../b', 30),
         (REMOTE, 0),
         (REMOTE, 10000),
         (REMOTE, -8),
@@ -314,6 +316,15 @@ def test_compose_backup_data_dir_and_flow(tmp_path: Path, monkeypatch: pytest.Mo
     existing.mkdir()
     with pytest.raises(SystemExit, match='existing backups'):
         backup_compose.backup_compose_command(existing)
+
+    with pytest.raises(SystemExit, match='commas or newlines'):
+        backup_compose.backup_compose(tmp_path / 'bad,dir')
+
+    with (
+        patch.object(backup_compose.sys, 'platform', 'win32'),
+        pytest.raises(SystemExit, match='POSIX host'),
+    ):
+        backup_compose.backup_compose(tmp_path / 'win-out')
 
     target = tmp_path / 'backup-out'
     monkeypatch.delenv('BOTGE_DIR', raising=False)

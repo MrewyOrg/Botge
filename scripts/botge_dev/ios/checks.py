@@ -313,13 +313,18 @@ def test_command() -> None:
 
 def _find_simulator(devices_json: str, *, name: str, os_version: str) -> str | None:
     """Return the UDID of the named iOS simulator on `os_version` or the newest runtime."""
+    expected_version: tuple[int, ...] | None = None
+    if os_version != 'latest':
+        if re.fullmatch(r'\d+(?:\.\d+)*', os_version) is None:
+            fail(f'Malformed iOS simulator version: {os_version!r}')
+        expected_version = tuple(int(part) for part in os_version.split('.'))
     matches: list[tuple[tuple[int, ...], str]] = []
     for runtime, devices in json.loads(devices_json)['devices'].items():
         found = re.search(r'\.iOS-([0-9]+(?:-[0-9]+)*)$', runtime)
         if found is None:
             continue
         version = tuple(int(part) for part in found[1].split('-'))
-        if os_version != 'latest' and version != tuple(int(x) for x in os_version.split('.')):
+        if expected_version is not None and version != expected_version:
             continue
         matches.extend((version, device['udid']) for device in devices if device['name'] == name)
     return max(matches)[1] if matches else None
@@ -534,7 +539,7 @@ def targeted_command(
             target = f'BotgeUITests/{name}'
         elif any(
             re.search(
-                rf'^struct {re.escape(name)} ',
+                rf'^(?:(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?|\b(?:public|internal|fileprivate|private|final)\b)\s+)*(?:struct|class|actor)\s+{re.escape(name)}\b',
                 path.read_text(encoding='utf-8', errors='replace'),
                 re.MULTILINE,
             )

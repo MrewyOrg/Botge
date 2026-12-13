@@ -15,7 +15,7 @@ import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Protocol
 
 import cyclopts
 
@@ -28,8 +28,22 @@ if TYPE_CHECKING:
 MIN_FFMPEG_MAJOR = 9
 # The iOS app targets iOS 27, which needs this Xcode release or later.
 MIN_XCODE_MAJOR = 27
+LEAN_TOOLCHAIN_FILES: tuple[str, ...] = (
+    'proofs/lean/lean-toolchain',
+    'quantum/proofs/lean/lean-toolchain',
+    'chemistry/proofs/lean/lean-toolchain',
+    'analysis/proofs/lean/lean-toolchain',
+)
 type Command = tuple[str, ...]
 type Runner = Callable[[Command], Result]
+
+
+class WindowsRunner(Protocol):
+    """Command runner callback accepting an explicit working directory."""
+
+    def __call__(self, command: Command, *, cwd: Path | None = None) -> Result:
+        """Execute `command` in `cwd` and return its result."""
+        raise NotImplementedError
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +54,7 @@ class Result:
     output: str
 
 
-def run(command: Command, *, root: Path | None = None) -> Result:
+def run(command: Command, *, cwd: Path | None = None) -> Result:
     """Run a fixed diagnostic command for at most 20 seconds.
 
     Missing tools, launch failures and timeouts become failed results. Output
@@ -49,11 +63,11 @@ def run(command: Command, *, root: Path | None = None) -> Result:
     executable = shutil.which(command[0])
     if executable is None:
         return Result(127, f'Missing executable: {command[0]}')
-    cwd = root if root is not None else repo_root()
+    resolved_cwd = cwd if cwd is not None else repo_root()
     try:
         result = subprocess.run(  # noqa: S603 - Fixed diagnostic commands; no shell or CLI inputs.
             (executable, *command[1:]),
-            cwd=cwd,
+            cwd=resolved_cwd,
             env={**os.environ, 'RUSTUP_AUTO_INSTALL': '0', 'GOTOOLCHAIN': 'local'},
             capture_output=True,
             text=True,
@@ -164,10 +178,34 @@ def diagnose_go(root: Path, runner: Runner) -> bool:
     for label, command in (
         ('gopls', ('gopls', 'version')),
         ('golangci-lint', ('golangci-lint', 'version')),
-        ('govulncheck', ('govulncheck', '-help')),
+        (
+            'govulncheck',
+            (
+                'go',
+                '-C',
+                str(root / 'activity' / 'server' / 'tools'),
+                'tool',
+                'govulncheck',
+                '-version',
+            ),
+        ),
     ):
         checks.append(report(label, runner(command)))
     return all(checks)
+
+
+def _has_local_sdk_dir(local: Path) -> bool:
+    """Return whether `local.properties` defines a non-comment, non-empty `sdk.dir`."""
+    if not local.is_file():
+        return False
+    for raw_line in local.read_text(encoding='utf-8').splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith(('#', '!')):
+            continue
+        key, sep, value = stripped.partition('=')
+        if sep and key.strip() == 'sdk.dir' and value.strip():
+            return True
+    return False
 
 
 def diagnose_android(
@@ -212,9 +250,7 @@ def diagnose_android(
     checks = [report(f'JDK {major}', jdk, valid=valid)]
 
     local = root / 'android' / 'local.properties'
-    configured = bool(os.environ.get('ANDROID_HOME')) or (
-        local.is_file() and 'sdk.dir=' in local.read_text(encoding='utf-8')
-    )
+    configured = bool(os.environ.get('ANDROID_HOME')) or _has_local_sdk_dir(local)
     hint = 'Set ANDROID_HOME or sdk.dir in android/local.properties'
     # Android Studio's default SDK location per OS; Gradle does not look there on its own.
     resolved_home = home if home is not None else Path.home()
@@ -226,7 +262,7 @@ def diagnose_android(
     return all(checks)
 
 
-def diagnose_windows(root: Path, runner: Runner, *, platform: str = sys.platform) -> bool:
+def diagnose_windows(root: Path, runner: WindowsRunner, *, platform: str = sys.platform) -> bool:
     """Check the .NET SDK pinned in `windows/global.json`."""
     try:
         config = json.loads((root / 'windows' / 'global.json').read_text(encoding='utf-8'))
@@ -237,7 +273,7 @@ def diagnose_windows(root: Path, runner: Runner, *, platform: str = sys.platform
     if not isinstance(pin, str) or not pin:
         print('FAIL Windows prerequisite configuration: sdk.version must be a non-empty string')
         return False
-    version = runner(('dotnet', '--version'))
+    version = runner(('dotnet', '--version'), cwd=root / 'windows')
     valid = version.output.strip() == pin
     if not valid and platform == 'win32':
         version = Result(
@@ -249,16 +285,24 @@ def diagnose_windows(root: Path, runner: Runner, *, platform: str = sys.platform
 
 
 def diagnose_proofs(root: Path, runner: Runner) -> bool:
-    """Check elan, Lake and the Lean toolchain pinned for the quantum emote proofs."""
-    try:
-        pin = (
-            (root / 'quantum' / 'proofs' / 'lean' / 'lean-toolchain')
-            .read_text(encoding='utf-8')
-            .strip()
-        )
-    except (OSError, ValueError) as error:
-        print(f'FAIL Lean prerequisite configuration: {error}')
+    """Check elan, Lake and the Lean toolchains pinned across every proof project."""
+    pins: dict[str, str] = {}
+    for rel in LEAN_TOOLCHAIN_FILES:
+        try:
+            value = (root / rel).read_text(encoding='utf-8').strip()
+        except (OSError, ValueError) as error:
+            print(f'FAIL Lean prerequisite configuration ({rel}): {error}')
+            return False
+        if not value:
+            print(f'FAIL Lean prerequisite configuration: {rel} is empty')
+            return False
+        pins[rel] = value
+    unique = set(pins.values())
+    if len(unique) != 1:
+        summary = ', '.join(f'{rel}={val}' for rel, val in pins.items())
+        print(f'FAIL Lean prerequisite configuration: mismatched lean-toolchain pins ({summary})')
         return False
+    pin = next(iter(unique))
     toolchains = runner(('elan', 'toolchain', 'list'))
     checks = [report(f'Lean {pin}', toolchains, valid=pin in toolchains.output.split())]
     checks.append(report('Lake', runner(('lake', '--version'))))

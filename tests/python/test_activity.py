@@ -34,6 +34,9 @@ def test_verify_stdlib_only_imports() -> None:
     )
     with pytest.raises(SystemExit, match='non-standard dependency'):
         server.verify_stdlib_only_imports(bad)
+    for empty_or_bad in ('', '{not-json', '[]'):
+        with pytest.raises(SystemExit):
+            server.verify_stdlib_only_imports(empty_or_bad)
 
 
 def _which(name: str) -> str:

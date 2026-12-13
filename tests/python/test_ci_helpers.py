@@ -119,6 +119,10 @@ def test_format_summary_and_errors() -> None:
     assert '| Go | Failed |' in rendered
     assert '| Docs | Cancelled |' in rendered
 
+    rendered_escaped = render_summary.format_summary('Line1\nLine2', {'A|B\nC': 'success'})
+    assert '## Line1 Line2' in rendered_escaped
+    assert '| A\\|B C | Passed |' in rendered_escaped
+
     with pytest.raises(ValueError, match='Invalid status'):
         render_summary.format_summary('Bad', {'Rust': 'unknown'})
 

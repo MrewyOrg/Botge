@@ -9,11 +9,11 @@ import time
 from pathlib import Path
 from typing import Annotated
 from urllib.error import URLError
-from urllib.request import urlopen
 
 import cyclopts
 
 from botge_dev.core.console import fail
+from botge_dev.core.http import open_https
 
 # BtbN keeps each month-end autobuild for two years and prunes daily builds to the latest 14.
 RELEASE_BASE = (
@@ -32,16 +32,24 @@ PINNED_BUILDS: dict[tuple[str, str], tuple[str, str]] = {
 
 
 RETRY_BACKOFFS: tuple[float, ...] = (1.0, 2.0)
+MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
+DOWNLOAD_CHUNK_BYTES = 1024 * 1024
 
 
 def _download_archive(url: str, dest: Path) -> None:
-    """Download `url` to `dest` with bounded retries on transient network errors."""
+    """Download `url` to `dest` with a byte cap and bounded retries on transient errors."""
     attempts = len(RETRY_BACKOFFS) + 1
     for attempt in range(attempts):
         try:
-            with urlopen(url, timeout=120) as response, dest.open('wb') as handle:  # noqa: S310 - Pinned GitHub release URL verified by SHA-256.
-                shutil.copyfileobj(response, handle)
+            written = 0
+            with open_https(url, timeout=120) as response, dest.open('wb') as handle:
+                while chunk := response.read(DOWNLOAD_CHUNK_BYTES):
+                    written += len(chunk)
+                    if written > MAX_ARCHIVE_BYTES:
+                        fail(f'FFmpeg archive exceeds {MAX_ARCHIVE_BYTES} bytes.')
+                    handle.write(chunk)
         except (URLError, TimeoutError, OSError) as exc:
+            dest.unlink(missing_ok=True)
             if attempt >= len(RETRY_BACKOFFS):
                 fail(f'Failed to download FFmpeg after {attempts} attempts: {exc}')
             time.sleep(RETRY_BACKOFFS[attempt])
@@ -83,8 +91,17 @@ def install_test_ffmpeg(
         for binary in ('ffmpeg', 'ffprobe'):
             src = temp_dir / build / 'bin' / binary
             dst = install_dir / binary
-            shutil.copyfile(src, dst)
-            dst.chmod(0o755)
+            with tempfile.NamedTemporaryFile(
+                dir=install_dir, prefix=f'.{binary}-', delete=False
+            ) as staged_file:
+                staged_path = Path(staged_file.name)
+            try:
+                shutil.copyfile(src, staged_path)
+                staged_path.chmod(0o755)
+                staged_path.replace(dst)
+            except BaseException:
+                staged_path.unlink(missing_ok=True)
+                raise
 
 
 def install_ffmpeg_command(

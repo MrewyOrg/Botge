@@ -121,7 +121,7 @@ def test_python_command_runs_gates_and_propagates_failures(tmp_path: Path) -> No
 
 
 def test_run_pytest_coverage_with_mocked_coverage(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Exercise `run_pytest_coverage` path wiring and failure reporting."""
     (tmp_path / 'scripts' / 'botge_dev').mkdir(parents=True)
@@ -164,3 +164,4 @@ def test_run_pytest_coverage_with_mocked_coverage(
         assert str(legacy) not in python_checks.sys.path
         assert python_checks.run_pytest_coverage(tmp_path) == 1
         assert str(legacy) in python_checks.sys.path
+        assert 'low coverage' in capsys.readouterr().err

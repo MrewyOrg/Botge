@@ -247,7 +247,10 @@ def test_go_checks_patch_and_tools(tmp_path: Path, capsys: pytest.CaptureFixture
         ('gopls', 'version'): Result(127, 'missing'),
     }
 
+    recorded_go_calls: list[Command] = []
+
     def runner(args: Command) -> Result:
+        recorded_go_calls.append(args)
         return responses.get(args, Result(0, 'fixture'))
 
     assert diagnose_go(tmp_path, runner) is False
@@ -255,6 +258,14 @@ def test_go_checks_patch_and_tools(tmp_path: Path, capsys: pytest.CaptureFixture
     assert 'FAIL Go 1.27.4' in out
     assert 'FAIL gopls' in out
     assert 'PASS govulncheck' in out
+    assert (
+        'go',
+        '-C',
+        str(tmp_path / 'activity' / 'server' / 'tools'),
+        'tool',
+        'govulncheck',
+        '-version',
+    ) in recorded_go_calls
 
     responses[('go', 'version')] = Result(0, 'go version go1.27.4 darwin/arm64')
     responses[('gopls', 'version')] = Result(0, 'fixture')
@@ -268,8 +279,8 @@ def test_go_checks_patch_and_tools(tmp_path: Path, capsys: pytest.CaptureFixture
 def test_proof_checks_require_pinned_lean_toolchain(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The proof check reports a missing pin, an absent toolchain and a missing Lake."""
-    pin = tmp_path / 'quantum' / 'proofs' / 'lean' / 'lean-toolchain'
+    """The proof check reports missing, empty, or mismatched Lean pins, or missing Lake."""
+    pins = [tmp_path / rel for rel in doctor.LEAN_TOOLCHAIN_FILES]
     responses: dict[Command, Result] = {
         ('elan', 'toolchain', 'list'): Result(0, 'leanprover/lean4:v4.35.0'),
         ('lake', '--version'): Result(127, 'missing'),
@@ -281,8 +292,18 @@ def test_proof_checks_require_pinned_lean_toolchain(
     assert diagnose_proofs(tmp_path, runner) is False
     assert 'FAIL Lean prerequisite configuration' in capsys.readouterr().out
 
-    pin.parent.mkdir(parents=True)
-    pin.write_text('leanprover/lean4:v4.36.0\n', encoding='utf-8')
+    for pin in pins:
+        pin.parent.mkdir(parents=True, exist_ok=True)
+        pin.write_text('leanprover/lean4:v4.36.0\n', encoding='utf-8')
+    pins[0].write_text('\n', encoding='utf-8')
+    assert diagnose_proofs(tmp_path, runner) is False
+    assert 'is empty' in capsys.readouterr().out
+
+    pins[0].write_text('leanprover/lean4:v4.35.0\n', encoding='utf-8')
+    assert diagnose_proofs(tmp_path, runner) is False
+    assert 'mismatched lean-toolchain pins' in capsys.readouterr().out
+
+    pins[0].write_text('leanprover/lean4:v4.36.0\n', encoding='utf-8')
     assert diagnose_proofs(tmp_path, runner) is False
     out = capsys.readouterr().out
     assert 'FAIL Lean leanprover/lean4:v4.36.0' in out
@@ -330,8 +351,12 @@ def test_android_checks_jdk_from_toolchain_pin_and_sdk(
     diagnose_android(tmp_path, missing, platform='darwin', home=tmp_path / 'home')
     assert f'sdk.dir={studio}' in capsys.readouterr().out
 
-    (tmp_path / 'android' / 'local.properties').write_text('sdk.dir=/sdk\n', encoding='utf-8')
+    (tmp_path / 'android' / 'local.properties').write_text('# sdk.dir=/ignored\n', encoding='utf-8')
     found = Result(0, '/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home')
+    assert diagnose_android(tmp_path, lambda _: found, platform='darwin', home=tmp_path) is False
+    capsys.readouterr()
+
+    (tmp_path / 'android' / 'local.properties').write_text('sdk.dir=/sdk\n', encoding='utf-8')
     assert diagnose_android(tmp_path, lambda _: found, platform='darwin', home=tmp_path) is True
     assert 'FAIL' not in capsys.readouterr().out
 
@@ -389,23 +414,36 @@ def test_windows_checks_pinned_dotnet_sdk(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The Windows check validates `dotnet --version` against `windows/global.json`."""
-    assert diagnose_windows(tmp_path, lambda _: Result(0, ''), platform='linux') is False
+    seen_cwds: list[Path | None] = []
+
+    def win_runner(
+        output: str,
+    ) -> doctor.WindowsRunner:
+        def _run(command: Command, *, cwd: Path | None = None) -> Result:
+            assert command == ('dotnet', '--version')
+            seen_cwds.append(cwd)
+            return Result(0, output)
+
+        return _run
+
+    assert diagnose_windows(tmp_path, win_runner(''), platform='linux') is False
     assert 'FAIL Windows prerequisite configuration' in capsys.readouterr().out
 
     global_json = tmp_path / 'windows' / 'global.json'
     global_json.parent.mkdir(parents=True)
     global_json.write_text('{"sdk": {"version": ""}}', encoding='utf-8')
-    assert diagnose_windows(tmp_path, lambda _: Result(0, ''), platform='linux') is False
+    assert diagnose_windows(tmp_path, win_runner(''), platform='linux') is False
     assert 'non-empty string' in capsys.readouterr().out
 
     global_json.write_text('{"sdk": {"version": "11.0.100"}}', encoding='utf-8')
-    assert diagnose_windows(tmp_path, lambda _: Result(0, '11.0.000'), platform='win32') is False
+    assert diagnose_windows(tmp_path, win_runner('11.0.000'), platform='win32') is False
     win_fail_out = capsys.readouterr().out
     assert 'FAIL .NET SDK 11.0.100' in win_fail_out
     assert 'winget import -i winget.json' in win_fail_out
 
-    assert diagnose_windows(tmp_path, lambda _: Result(0, '11.0.100\n'), platform='win32') is True
+    assert diagnose_windows(tmp_path, win_runner('11.0.100\n'), platform='win32') is True
     assert 'PASS .NET SDK 11.0.100' in capsys.readouterr().out
+    assert all(cwd == tmp_path / 'windows' for cwd in seen_cwds)
 
 
 def test_doctor_command_wires_flags(tmp_path: Path) -> None:

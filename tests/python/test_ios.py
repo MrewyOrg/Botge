@@ -62,14 +62,33 @@ def test_ios_coverage_gate() -> None:
             {
                 'files': [
                     {
-                        'filename': '/repo/ios/Botge/App.swift',
-                        'summary': {'lines': {'count': 10, 'percent': 84.9}},
+                        'filename': '/workspace/ios/runner/ios/Botge/App.swift',
+                        'summary': {
+                            'lines': {'count': 10, 'percent': 84.9},
+                            'regions': {'count': 2, 'percent': 100.0},
+                            'functions': {'count': 1, 'percent': 100.0},
+                        },
                     }
                 ]
             }
         ]
     }
-    assert coverage.check_ios_coverage(failing) == ['Botge/App.swift: lines 84%']
+    assert coverage.check_ios_coverage(failing) == ['runner/ios/Botge/App.swift: lines 84%']
+
+    exempt_only = {
+        'data': [
+            {
+                'files': [
+                    {
+                        'filename': '/repo/ios/BotgeLiveActivity/BotgeLiveActivityBundle.swift',
+                        'summary': {'lines': {'count': 10, 'percent': 0.0}},
+                    }
+                ]
+            }
+        ]
+    }
+    with pytest.raises(ValueError, match='no non-exempt source files'):
+        coverage.check_ios_coverage(exempt_only)
 
     bad_roots: list[object] = [[], {}, {'data': ['bad']}, {'data': [{'files': 'bad'}]}]
     for bad in bad_roots:
@@ -215,7 +234,7 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
     ios_dir = _create_ios_tools(tmp_path)
     (ios_dir / 'BotgeTests').mkdir(parents=True)
     (ios_dir / 'BotgeTests' / 'SampleTests.swift').write_text(
-        'struct SampleTests {}\n', encoding='utf-8'
+        'struct SampleTests {}\n@MainActor final class ActorViewTests {}\n', encoding='utf-8'
     )
     prof = ios_dir / 'DerivedData' / 'Build' / 'ProfileData' / 'run1' / 'Coverage.profdata'
     prof.parent.mkdir(parents=True)
@@ -237,7 +256,11 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
                     'files': [
                         {
                             'filename': '/repo/ios/Botge/App.swift',
-                            'summary': {'lines': {'count': 1, 'percent': 100.0}},
+                            'summary': {
+                                'lines': {'count': 1, 'percent': 100.0},
+                                'regions': {'count': 1, 'percent': 100.0},
+                                'functions': {'count': 1, 'percent': 100.0},
+                            },
                         }
                     ]
                 }
@@ -310,7 +333,9 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         checks.test_command()
         checks.ci_command()
         checks.lockdown_command()
-        checks.targeted_command('SampleTests', 'DiscoveryUITests', 'OtherTests', 'BotgeTests/One')
+        checks.targeted_command(
+            'SampleTests', 'ActorViewTests', 'DiscoveryUITests', 'OtherTests', 'BotgeTests/One'
+        )
         checks.run_command(fixtures=False)
         checks.run_command(fixtures=True)
 
@@ -342,6 +367,8 @@ def test_ios_ci_boots_simulator_before_testing(tmp_path: Path) -> None:
         assert len(calls) == count
         with pytest.raises(SystemExit, match='Could not find a simulator'):
             boot(tmp_path, f'{sim},name=Missing')
+        with pytest.raises(SystemExit, match='Malformed iOS simulator version'):
+            boot(tmp_path, f'{sim},name=iPhone 17e,OS=bad')
 
 
 def test_ios_error_paths(tmp_path: Path) -> None:
@@ -485,7 +512,11 @@ def test_ios_error_paths(tmp_path: Path) -> None:
                     'files': [
                         {
                             'filename': '/repo/ios/Botge/App.swift',
-                            'summary': {'lines': {'count': 10, 'percent': 50.0}},
+                            'summary': {
+                                'lines': {'count': 10, 'percent': 50.0},
+                                'regions': {'count': 2, 'percent': 100.0},
+                                'functions': {'count': 1, 'percent': 100.0},
+                            },
                         }
                     ]
                 }

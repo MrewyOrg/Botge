@@ -554,12 +554,27 @@ def test_msix_tool_discovery_and_signing_cert(
         assert (pfx2, cer2, pw2) == (pfx, cer, pw)
         assert len(seen) == 1
 
-    # Empty packages or excluded-only classes pass, and fallback package branch-rate works.
+    # Empty or excluded-only packages and missing branch counts fail closed.
+    assert coverage.check_windows_coverage([]) == ['No Windows coverage reports provided.']
     excluded_only = _write_cobertura(
         tmp_path / 'excluded.cobertura.xml',
         classes_xml=_class_xml('Botge.Pages.EmotesPage', 'EmotesPage.xaml.cs', [(1, 0, None)]),
     )
-    assert coverage.check_windows_coverage([excluded_only]) == []
+    assert coverage.check_windows_coverage([excluded_only]) == [
+        'Botge.Core contains no measured classes.'
+    ]
+
+    missing_cond = _write_cobertura(
+        tmp_path / 'missing_cond.cobertura.xml',
+        classes_xml=_class_xml('Botge.Api.BotgeApi', 'BotgeApi.cs', [(1, 1, 'bad')]),
+    )
+    missing_cond.write_text(
+        missing_cond.read_text(encoding='utf-8').replace('condition-coverage="bad"', ''),
+        encoding='utf-8',
+    )
+    assert coverage.check_windows_coverage([missing_cond]) == [
+        'Botge.Core has branch lines with missing condition-coverage counts.'
+    ]
 
     no_cond = _write_cobertura(
         tmp_path / 'no_cond.cobertura.xml',

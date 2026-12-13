@@ -103,9 +103,10 @@ def validate_paths(filters: dict[str, list[str]], root: Path) -> list[str]:
         for pattern in patterns:
             clean = pattern.removeprefix('!')
             is_glob = GLOB_META.search(clean) is not None
-            if not is_glob and not pattern.startswith('!'):
+            if not is_glob:
                 if not (root / clean).exists():
-                    errors.append(f'{name}: literal path does not exist: {clean}')
+                    kind = 'negated literal path' if pattern.startswith('!') else 'literal path'
+                    errors.append(f'{name}: {kind} does not exist: {pattern}')
                 continue
 
             prefix = _static_prefix(pattern)

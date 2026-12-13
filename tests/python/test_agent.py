@@ -87,7 +87,7 @@ def test_docc_json_extract(tmp_path: Path) -> None:
     source = cache.Source(
         'page.json', 'https://example.invalid', hashlib.sha256(data).hexdigest(), 'page.txt'
     )
-    with patch.object(cache, 'urlopen', return_value=io.BytesIO(data)):
+    with patch.object(cache, 'open_https', return_value=io.BytesIO(data)):
         source.verify(tmp_path, offline=False)
     source.verify(tmp_path, offline=True)
     assert '## Best [Best]' in (tmp_path / 'page.txt').read_text(encoding='utf-8')
@@ -102,7 +102,7 @@ def test_cache_download_extract_and_validation(tmp_path: Path) -> None:
     source = cache.Source(
         'page.html', 'https://example.invalid', hashlib.sha256(data).hexdigest(), 'page.txt'
     )
-    with patch.object(cache, 'urlopen', return_value=io.BytesIO(data)):
+    with patch.object(cache, 'open_https', return_value=io.BytesIO(data)):
         source.verify(tmp_path, offline=False)
     source.verify(tmp_path, offline=True)
     source.verify(tmp_path, offline=False)
@@ -131,9 +131,12 @@ def test_cache_download_extract_and_validation(tmp_path: Path) -> None:
     ):
         with pytest.raises(SystemExit):
             cache.Source.parse({'file': 'x', 'url': url, 'sha256': source.sha256})
-    for bad_name in ('../x', '.'):
+    for bad_name in ('../x', '.', 'a/b', 'a\\b'):
         with pytest.raises(SystemExit):
             cache.filename(bad_name)
+    for bad_level in (True, 0, 7, '2'):
+        with pytest.raises(SystemExit, match='heading level'):
+            cache.DocC.heading({'type': 'heading', 'level': bad_level, 'text': 'Bad'}, '')
 
 
 def test_cache_run_and_command(tmp_path: Path) -> None:
@@ -158,7 +161,7 @@ def test_cache_run_and_command(tmp_path: Path) -> None:
     )
     with (
         patch.object(cache, 'repo_root', return_value=tmp_path),
-        patch.object(cache, 'urlopen', return_value=io.BytesIO(data)),
+        patch.object(cache, 'open_https', return_value=io.BytesIO(data)),
     ):
         cache.cache_references_command(check=False)
         cache.cache_references_command(check=True)

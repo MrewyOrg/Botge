@@ -43,9 +43,6 @@ def leanchecker_modules(root: Path) -> tuple[str, ...]:
     )
 
 
-LEANCHECKER_MODULES = leanchecker_modules(repo_root())
-
-
 def verify_export_spec(root: Path, *, lake: str) -> None:
     """Ensure `quantum/proofs/spec.json` matches Lean's `ExportSpec` output byte-for-byte."""
     lean_root = root / 'quantum' / 'proofs' / 'lean'
