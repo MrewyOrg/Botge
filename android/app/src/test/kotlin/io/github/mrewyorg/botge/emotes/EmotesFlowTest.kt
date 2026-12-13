@@ -35,6 +35,7 @@ import io.github.mrewyorg.botge.testing.emote
 import io.github.mrewyorg.botge.testing.installFakeEmoteImages
 import io.github.mrewyorg.botge.testing.pageBody
 import io.github.mrewyorg.botge.testing.requestedPages
+import io.github.mrewyorg.botge.testing.resetFakeEmoteImages
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -54,6 +55,7 @@ class EmotesFlowTest {
 
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
     private val container = TestContainer(signedIn = true)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
     private val catalog =
         listOf(
             emote(1, "KEKW", isAdded = true, tags = listOf("laugh")),
@@ -70,13 +72,16 @@ class EmotesFlowTest {
 
     @After
     fun reset() {
+        scenarios.forEach(ActivityScenario<MainActivity>::close)
+        scenarios.clear()
+        resetFakeEmoteImages()
         application.containerOverride = null
     }
 
     private fun launch(selectedId: String? = "1"): ActivityScenario<MainActivity> {
         selectedId?.let(container.selection::select)
         application.containerOverride = container
-        return ActivityScenario.launch(MainActivity::class.java)
+        return ActivityScenario.launch(MainActivity::class.java).also(scenarios::add)
     }
 
     private fun routeRanking(pages: Int) {

@@ -48,6 +48,7 @@ class ServerSettingsFlowTest {
 
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
     private val container = TestContainer(signedIn = true)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
 
     @Before
     fun setUp() {
@@ -57,13 +58,15 @@ class ServerSettingsFlowTest {
 
     @After
     fun reset() {
+        scenarios.forEach(ActivityScenario<MainActivity>::close)
+        scenarios.clear()
         application.containerOverride = null
     }
 
     private fun launch(selectedId: String = "1"): ActivityScenario<MainActivity> {
         container.selection.select(selectedId)
         application.containerOverride = container
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val scenario = ActivityScenario.launch(MainActivity::class.java).also(scenarios::add)
         compose.onNodeWithTag("nav.Server").performClick()
         return scenario
     }
