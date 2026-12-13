@@ -46,17 +46,23 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 
 The formal specification
 ([botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex))
-covers both Part I (the 1D harmonic Euclidean path integral above) and Part II (2D $\mathrm{SU}(3)$
-Wilson lattice gauge theory: Steiner deltoid, Weyl integration and characters, Bars--Creutz series,
-Migdal torus/sphere expansions, continuum $\mathrm{YM}_2$ scaling, and Osterwalder--Schrader
-reflection positivity):
+unifies two tiers built atop shared Lean foundations (`Embedding.lean` for affine grid projections,
+`TransferOperator.lean` for exponential-Gram and `SeparableKernel` reflection positivity, and
+`FixedInterval.lean` for $2^{-80}$ `decide +kernel` enclosures): Part I (the 1D harmonic Euclidean
+path integral above, extended with multi-slice Osterwalder--Schrader reflection positivity,
+$T_{a,\omega}$ lattice Hermite diagonalization, and multi-step spectral gap invariance) and Part II
+(2D $\mathrm{SU}(3)$ Wilson lattice gauge theory on $L_r, L_t \in [2, 6]$ with $\mathbb{Z}_3$ center
+$\zeta^3 = 1$, Steiner deltoid, Weyl integration and characters, Bars--Creutz series, Migdal
+torus/sphere expansions, continuum $\mathrm{YM}_2$ Casimir scaling and Cartan-torus Gaussian bridge,
+and Osterwalder--Schrader reflection positivity; formal specification only, while the HTTP sidecar
+implements Part I).
 
 - **Lean 4 + Mathlib (`analysis/proofs/lean/`)**: zero-backdoor formalization (zero `sorry`,
   `axiom`, `opaque`, `native_decide`, or `set_option`) audited at `trustLevel = 0` against only
   `propext`, `Classical.choice`, and `Quot.sound` and rechecked per module by `leanchecker`.
 - **SymPy, Z3 & 50-digit mpmath (`analysis/proofs/symbolic/`)**: symbolic saddle split, Mehler
   prefactor/Green's inverse, $\mathrm{SU}(3)$ irreps/deltoid/Pieri checks, Z3 domain bounds, and
-  50-digit continuum convergence.
+  50-digit continuum convergence, Hermite transfer spectrum, and Cartan-torus factorization.
 
 ```sh
 uv sync --locked --extra analysis

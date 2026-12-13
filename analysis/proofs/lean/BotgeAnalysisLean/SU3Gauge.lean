@@ -27,19 +27,19 @@ namespace BotgeAnalysisLean
 
 open Complex Matrix
 
-/-- Minimum 2D Wilson-loop lattice width `R`. -/
+/-- Minimum 2D Wilson-loop lattice spatial extent `L_r`. -/
 def su3MinWidth : ℕ := 2
-/-- Maximum 2D Wilson-loop lattice width `R`. -/
+/-- Maximum 2D Wilson-loop lattice spatial extent `L_r`. -/
 def su3MaxWidth : ℕ := 6
-/-- Default 2D Wilson-loop lattice width `R`. -/
+/-- Default 2D Wilson-loop lattice spatial extent `L_r`. -/
 def su3DefaultWidth : ℕ := 4
-/-- Minimum 2D Wilson-loop lattice height `T`. -/
+/-- Minimum 2D Wilson-loop lattice temporal extent `L_t`. -/
 def su3MinHeight : ℕ := 2
-/-- Maximum 2D Wilson-loop lattice height `T`. -/
+/-- Maximum 2D Wilson-loop lattice temporal extent `L_t`. -/
 def su3MaxHeight : ℕ := 6
-/-- Default 2D Wilson-loop lattice height `T`. -/
+/-- Default 2D Wilson-loop lattice temporal extent `L_t`. -/
 def su3DefaultHeight : ℕ := 4
-/-- Maximum total plaquettes `R * T` in a 2D composition. -/
+/-- Maximum total plaquettes `L_r * L_t` in a 2D composition. -/
 def su3MaxPlaquettes : ℕ := 36
 /-- Default coupling numerator `β = 6 / 1`. -/
 def su3DefaultCouplingNum : ℕ := 6
@@ -50,145 +50,71 @@ def su3DefaultCouplingDen : ℕ := 1
 def su3AllowedCouplings : List (ℕ × ℕ) :=
   [(1, 2), (1, 1), (2, 1), (3, 1), (4, 1), (6, 1), (9, 1), (12, 1), (18, 1)]
 
-/-- Admissible `(M, R, T, betaNum, betaDen)` parameter tuple for 2D `SU(3)` evaluations. -/
-def SU3AdmissibleParams (M R T betaNum betaDen : ℕ) : Prop :=
+/-- Admissible `(M, L_r, L_t, betaNum, betaDen)` parameter tuple for 2D `SU(3)` evaluations. -/
+def SU3AdmissibleParams (M L_r L_t betaNum betaDen : ℕ) : Prop :=
   minPool ≤ M ∧ M ≤ maxPool ∧
-    su3MinWidth ≤ R ∧ R ≤ su3MaxWidth ∧
-    su3MinHeight ≤ T ∧ T ≤ su3MaxHeight ∧
+    su3MinWidth ≤ L_r ∧ L_r ≤ su3MaxWidth ∧
+    su3MinHeight ≤ L_t ∧ L_t ≤ su3MaxHeight ∧
     (betaNum, betaDen) ∈ su3AllowedCouplings
 
-theorem su3_plaquettes_bounded {M R T bN bD : ℕ} (h : SU3AdmissibleParams M R T bN bD) :
-    R * T ≤ su3MaxPlaquettes := by
-  rcases h with ⟨_, _, _, hR, _, hT, _⟩
-  unfold su3MaxWidth at hR
-  unfold su3MaxHeight at hT
+theorem su3_plaquettes_bounded {M L_r L_t bN bD : ℕ}
+    (h : SU3AdmissibleParams M L_r L_t bN bD) :
+    L_r * L_t ≤ su3MaxPlaquettes := by
+  rcases h with ⟨_, _, _, hLr, _, hLt, _⟩
+  unfold su3MaxWidth at hLr
+  unfold su3MaxHeight at hLt
   unfold su3MaxPlaquettes
   nlinarith
 
 /-- Normalized trace grid coordinate `y_i = -1/2 + 3 i / (2 (M - 1))` on `[-1/2, 1]`. -/
 noncomputable def su3TraceGrid (M : ℕ) (i : Fin M) : ℝ :=
-  -(1 / 2 : ℝ) + 3 * (i.1 : ℝ) / (2 * ((M : ℝ) - 1))
+  affineGridCoord (-(1 / 2 : ℝ)) 1 M i
 
 theorem su3TraceGrid_mem_Icc {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
-    -(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1 := by
-  unfold su3TraceGrid
-  have hm1 : (0 : ℝ) < (M : ℝ) - 1 := by
-    have : (2 : ℝ) ≤ M := by exact_mod_cast hM
-    linarith
-  have hi0 : (0 : ℝ) ≤ i.1 := Nat.cast_nonneg i.1
-  have him : (i.1 : ℝ) ≤ (M : ℝ) - 1 := by
-    have hlt : i.1 + 1 ≤ M := i.2
-    have : (i.1 : ℝ) + 1 ≤ M := by exact_mod_cast hlt
-    linarith
-  constructor
-  · have : 0 ≤ 3 * (i.1 : ℝ) / (2 * ((M : ℝ) - 1)) := by positivity
-    linarith
-  · have hdiv : 3 * (i.1 : ℝ) / (2 * ((M : ℝ) - 1)) ≤ 3 / 2 := by
-      rw [div_le_div_iff₀ (by positivity) (by norm_num)]
-      linarith
-    linarith
+    -(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1 :=
+  affineGridCoord_mem_Icc (by norm_num : -(1 / 2 : ℝ) < 1) hM i
 
 theorem su3TraceGrid_strictMono {M : ℕ} (hM : 2 ≤ M) {i j : Fin M} (hij : i.1 < j.1) :
-    su3TraceGrid M i < su3TraceGrid M j := by
-  unfold su3TraceGrid
-  have hm1 : (0 : ℝ) < (M : ℝ) - 1 := by
-    have : (2 : ℝ) ≤ M := by exact_mod_cast hM
-    linarith
-  have hijR : (i.1 : ℝ) < (j.1 : ℝ) := Nat.cast_lt.mpr hij
-  gcongr
+    su3TraceGrid M i < su3TraceGrid M j :=
+  affineGridCoord_strictMono (by norm_num : -(1 / 2 : ℝ) < 1) hM hij
 
 /-- Nearest-grid index `⌊2 (clamp(w, -1/2, 1) + 1/2) (M - 1) / 3 + 1/2⌋` clamped to `[0, M - 1]`. -/
 noncomputable def su3ProjectNat (M : ℕ) (w : ℝ) : ℕ :=
-  Int.toNat (min ((M : ℤ) - 1)
-    (max 0 ⌊2 * (min 1 (max (-(1 / 2 : ℝ)) w) + 1 / 2) * ((M : ℝ) - 1) / 3 + 1 / 2⌋))
+  affineProjectNat (-(1 / 2 : ℝ)) 1 M w
 
-theorem su3ProjectNat_lt {M : ℕ} (hM : 2 ≤ M) (w : ℝ) : su3ProjectNat M w < M := by
-  unfold su3ProjectNat
-  have h1 : min ((M : ℤ) - 1)
-      (max 0 ⌊2 * (min 1 (max (-(1 / 2 : ℝ)) w) + 1 / 2) * ((M : ℝ) - 1) / 3 + 1 / 2⌋) ≤
-        (M : ℤ) - 1 :=
-    min_le_left _ _
-  have h0 : (0 : ℤ) ≤ min ((M : ℤ) - 1)
-      (max 0 ⌊2 * (min 1 (max (-(1 / 2 : ℝ)) w) + 1 / 2) * ((M : ℝ) - 1) / 3 + 1 / 2⌋) :=
-    le_min (by omega) (le_max_left _ _)
-  omega
+theorem su3ProjectNat_lt {M : ℕ} (hM : 2 ≤ M) (w : ℝ) : su3ProjectNat M w < M :=
+  affineProjectNat_lt (-(1 / 2 : ℝ)) 1 hM w
 
 /-- Total nearest-grid `SU(3)` trace projection into `Fin M`. -/
 noncomputable def su3ProjectGrid (M : ℕ) (hM : 2 ≤ M) (w : ℝ) : Fin M :=
-  ⟨su3ProjectNat M w, su3ProjectNat_lt hM w⟩
+  affineProjectGrid (-(1 / 2 : ℝ)) 1 M hM w
 
 theorem su3ProjectGrid_gridCoord {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
-    su3ProjectGrid M hM (su3TraceGrid M i) = i := by
-  apply Fin.ext
-  simp only [su3ProjectGrid, su3ProjectNat]
-  have hmem := su3TraceGrid_mem_Icc hM i
-  have hclamp : min 1 (max (-(1 / 2 : ℝ)) (su3TraceGrid M i)) = su3TraceGrid M i := by
-    rw [max_eq_right hmem.1, min_eq_right hmem.2]
-  have hm1 : (M : ℝ) - 1 ≠ 0 := by
-    have : (2 : ℝ) ≤ M := by exact_mod_cast hM
-    linarith
-  have hcoord :
-      2 * (su3TraceGrid M i + 1 / 2) * ((M : ℝ) - 1) / 3 + 1 / 2 = (i.1 : ℝ) + 1 / 2 := by
-    unfold su3TraceGrid
-    field_simp [hm1]
-    ring
-  have hfloor : ⌊(i.1 : ℝ) + 1 / 2⌋ = (i.1 : ℤ) := by
-    rw [Int.floor_eq_iff]
-    push_cast
-    constructor <;> linarith
-  rw [hclamp, hcoord, hfloor]
-  have hi0 : (0 : ℤ) ≤ (i.1 : ℤ) := Int.natCast_nonneg i.1
-  have him : (i.1 : ℤ) ≤ (M : ℤ) - 1 := by omega
-  rw [max_eq_right hi0, min_eq_right him]
-  exact Int.toNat_natCast i.1
+    su3ProjectGrid M hM (su3TraceGrid M i) = i :=
+  affineProjectGrid_coord (by norm_num : -(1 / 2 : ℝ) < 1) hM i
 
 theorem su3ProjectGrid_clamp_lo {M : ℕ} (hM : 2 ≤ M) {w : ℝ} (hw : w ≤ -(1 / 2 : ℝ)) :
-    (su3ProjectGrid M hM w).1 = 0 := by
-  simp only [su3ProjectGrid, su3ProjectNat]
-  have hclamp : min 1 (max (-(1 / 2 : ℝ)) w) = -(1 / 2 : ℝ) := by
-    rw [max_eq_left hw]
-    norm_num
-  rw [hclamp]
-  have hval : 2 * (-(1 / 2 : ℝ) + 1 / 2) * ((M : ℝ) - 1) / 3 + 1 / 2 = 1 / 2 := by ring
-  rw [hval]
-  have hfloor : ⌊(1 / 2 : ℝ)⌋ = 0 := by
-    rw [Int.floor_eq_iff]
-    norm_num
-  rw [hfloor]
-  simp
+    (su3ProjectGrid M hM w).1 = 0 :=
+  affineProjectGrid_clamp_lo (by norm_num : -(1 / 2 : ℝ) < 1) hM hw
 
 theorem su3ProjectGrid_clamp_hi {M : ℕ} (hM : 2 ≤ M) {w : ℝ} (hw : 1 ≤ w) :
-    (su3ProjectGrid M hM w).1 = M - 1 := by
-  simp only [su3ProjectGrid, su3ProjectNat]
-  have hclamp : min 1 (max (-(1 / 2 : ℝ)) w) = 1 := by
-    rw [max_eq_right (by linarith), min_eq_left hw]
-  rw [hclamp]
-  have hval : 2 * ((1 : ℝ) + 1 / 2) * ((M : ℝ) - 1) / 3 + 1 / 2 =
-      ((M - 1 : ℕ) : ℝ) + 1 / 2 := by
-    rw [Nat.cast_sub (by omega)]
-    push_cast
-    ring
-  rw [hval]
-  have hfloor : ⌊((M - 1 : ℕ) : ℝ) + 1 / 2⌋ = ((M - 1 : ℕ) : ℤ) := by
-    rw [Int.floor_eq_iff]
-    push_cast
-    constructor <;> linarith
-  rw [hfloor]
-  have h0 : (0 : ℤ) ≤ ((M - 1 : ℕ) : ℤ) := Int.natCast_nonneg _
-  have hm : ((M - 1 : ℕ) : ℤ) = (M : ℤ) - 1 := by omega
-  rw [max_eq_right h0, hm, min_self]
-  omega
+    (su3ProjectGrid M hM w).1 = M - 1 :=
+  affineProjectGrid_clamp_hi (by norm_num : -(1 / 2 : ℝ) < 1) hM hw
 
-/-- Bundled `def:su3-embedding` theorem. -/
-theorem def_su3_embedding (M R T bN bD : ℕ) (i : Fin M)
-    (hAdm : SU3AdmissibleParams M R T bN bD) :
-    R * T ≤ su3MaxPlaquettes ∧
+/-- Bundled `def:su3-embedding` theorem, inheriting Part I's label-independent catalog order. -/
+theorem def_su3_embedding (M L_r L_t bN bD : ℕ) (i : Fin M)
+    (hAdm : SU3AdmissibleParams M L_r L_t bN bD) :
+    (∀ {α β : Type} (hash : α → UInt64) (id : α) (l₁ l₂ : β),
+        Function.Injective (orderKey hash) ∧
+          orderKey hash (LabeledId.mk id l₁).id = orderKey hash (LabeledId.mk id l₂).id) ∧
+      L_r * L_t ≤ su3MaxPlaquettes ∧
       (-(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1) ∧
       (∀ a b : Fin M, a.1 < b.1 → su3TraceGrid M a < su3TraceGrid M b) ∧
       su3ProjectGrid M hAdm.1 (su3TraceGrid M i) = i ∧
       (∀ w : ℝ, w ≤ -(1 / 2 : ℝ) → (su3ProjectGrid M hAdm.1 w).1 = 0) ∧
       (∀ w : ℝ, 1 ≤ w → (su3ProjectGrid M hAdm.1 w).1 = M - 1) :=
-  ⟨su3_plaquettes_bounded hAdm, su3TraceGrid_mem_Icc hAdm.1 i,
+  ⟨fun hash _ _ _ => ⟨orderKey_injective hash, rfl⟩,
+    su3_plaquettes_bounded hAdm, su3TraceGrid_mem_Icc hAdm.1 i,
     fun _ _ h => su3TraceGrid_strictMono hAdm.1 h,
     su3ProjectGrid_gridCoord hAdm.1 i, fun _ h => su3ProjectGrid_clamp_lo hAdm.1 h,
     fun _ h => su3ProjectGrid_clamp_hi hAdm.1 h⟩
@@ -917,22 +843,22 @@ theorem rectWilsonLoop_axial_unit_base {R T : ℕ} {U : LinkConfig R T}
   rw [horizPrefix_eq_one_of_unit_base hbase, one_mul, inv_one, mul_one]
 
 /-- Bundled `thm:su3-gauge-invariance` theorem. -/
-theorem thm_su3_gauge_invariance {R T : ℕ} (hR : 0 < R) {β : ℝ} (hβ : 0 ≤ β)
-    (g : GaugeTransform R T) (U : LinkConfig R T) {ω : ℂ} (hω : ω ^ 3 = 1) :
-    (∀ (r : Fin R) (t : Fin T),
+theorem thm_su3_gauge_invariance {L_r L_t : ℕ} (hLr : 0 < L_r) {β : ℝ} (hβ : 0 ≤ β)
+    (g : GaugeTransform L_r L_t) (U : LinkConfig L_r L_t) {ζ : ℂ} (hζ : ζ ^ 3 = 1) :
+    (∀ (r : Fin L_r) (t : Fin L_t),
         plaquette (gaugeAct g U) r t =
           g r.castSucc t.castSucc * plaquette U r t * (g r.castSucc t.castSucc)⁻¹) ∧
       wilsonAction β (gaugeAct g U) = wilsonAction β U ∧
       (rectWilsonLoop (gaugeAct g U)).mat.trace = (rectWilsonLoop U).mat.trace ∧
-      (∀ V : SU3, su3CenterElem hω * V = V * su3CenterElem hω) ∧
-      wilsonAction β (centerSliceAct hω U) = wilsonAction β U ∧
-      (∀ t : Fin (T + 1),
-        horizLine (centerSliceAct hω U) t = su3CenterElem hω * horizLine U t) ∧
+      (∀ V : SU3, su3CenterElem hζ * V = V * su3CenterElem hζ) ∧
+      wilsonAction β (centerSliceAct hζ U) = wilsonAction β U ∧
+      (∀ t : Fin (L_t + 1),
+        horizLine (centerSliceAct hζ U) t = su3CenterElem hζ * horizLine U t) ∧
       (∀ r' t', (gaugeAct (axialGauge U) U).vert r' t' = 1) ∧
       0 ≤ wilsonAction β U :=
   ⟨fun r t => plaquette_gaugeAct g U r t, wilsonAction_gauge_invariant β g U,
-    rectWilsonLoop_trace_gauge_invariant g U, fun V => su3CenterElem_comm hω V,
-    centerSliceAct_wilsonAction hω β U, fun t => centerSliceAct_polyakov hR hω U t,
+    rectWilsonLoop_trace_gauge_invariant g U, fun V => su3CenterElem_comm hζ V,
+    centerSliceAct_wilsonAction hζ β U, fun t => centerSliceAct_polyakov hLr hζ U t,
     gaugeAct_axialGauge_vert U, wilsonAction_nonneg hβ U⟩
 
 /-! ### Steiner 3-Cusped Deltoid Geometry (`thm:su3-deltoid`) -/

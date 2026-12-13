@@ -7,8 +7,7 @@ module
 
 public import BotgeAnalysisLean.SU3ContinuumSmallAngle
 public import BotgeAnalysisLean.SU3ContinuumStrong
-public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
-public import Mathlib.MeasureTheory.Integral.Prod
+public import BotgeAnalysisLean.TransferOperator
 
 /-!
 # 2D `SU(3)` Gaussian Moments and Scaling Identity
@@ -26,90 +25,6 @@ namespace BotgeAnalysisLean
 open MeasureTheory
 
 /-! ### Separable 2D Gaussian Integrability and Dominated Convergence -/
-
-theorem integrable_abs_pow_mul_exp_neg_sq {c : ℝ} (hc : 0 < c) (k : ℕ) :
-    Integrable (fun u : ℝ => |u| ^ k * Real.exp (-c * u ^ 2)) := by
-  let M : ℝ := max 2 (2 * ((k + 1).factorial : ℝ) / c ^ (k + 1))
-  have hint : Integrable (fun u : ℝ => M * (1 + u ^ 2)⁻¹) :=
-    MeasureTheory.Integrable.const_mul integrable_inv_one_add_sq M
-  have hcont : Continuous (fun u : ℝ => |u| ^ k * Real.exp (-c * u ^ 2)) :=
-    (continuous_abs.pow k).mul (Real.continuous_exp.comp (continuous_const.mul (continuous_pow 2)))
-  refine hint.mono' hcont.aestronglyMeasurable (Filter.Eventually.of_forall fun u => ?_)
-  have hnn : 0 ≤ |u| ^ k * Real.exp (-c * u ^ 2) :=
-    mul_nonneg (pow_nonneg (abs_nonneg u) k) (Real.exp_pos _).le
-  rw [Real.norm_eq_abs, abs_of_nonneg hnn]
-  have h1u2 : 0 < 1 + u ^ 2 := by positivity
-  by_cases hu : |u| ≤ 1
-  · have hk1 : |u| ^ k ≤ 1 := pow_le_one₀ (abs_nonneg u) hu
-    have hexp1 : Real.exp (-c * u ^ 2) ≤ 1 := by
-      rw [Real.exp_le_one_iff]
-      nlinarith [sq_nonneg u]
-    have hmul : |u| ^ k * Real.exp (-c * u ^ 2) ≤ 1 :=
-      calc
-        |u| ^ k * Real.exp (-c * u ^ 2) ≤ 1 * 1 :=
-            mul_le_mul hk1 hexp1 (Real.exp_pos _).le (by norm_num)
-        _ = 1 := one_mul 1
-    have h12 : 1 + u ^ 2 ≤ 2 := by
-      have hsq : u ^ 2 ≤ 1 := by rw [← sq_abs]; nlinarith [abs_nonneg u]
-      linarith
-    have hinv : (1 : ℝ) ≤ 2 * (1 + u ^ 2)⁻¹ := by
-      calc
-        (1 : ℝ) = (1 + u ^ 2) * (1 + u ^ 2)⁻¹ := (mul_inv_cancel₀ h1u2.ne').symm
-        _ ≤ 2 * (1 + u ^ 2)⁻¹ := mul_le_mul_of_nonneg_right h12 (by positivity)
-    have hM2 : 2 * (1 + u ^ 2)⁻¹ ≤ M * (1 + u ^ 2)⁻¹ :=
-      mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity)
-    linarith
-  · have hu1 : 1 ≤ |u| := le_of_not_ge hu
-    have hpow_fac := Real.pow_div_factorial_le_exp (c * u ^ 2) (by positivity) (k + 1)
-    have hexp_pos : 0 < Real.exp (c * u ^ 2) := Real.exp_pos _
-    have hexp_neg : Real.exp (-c * u ^ 2) = (Real.exp (c * u ^ 2))⁻¹ := by
-      rw [show -c * u ^ 2 = -(c * u ^ 2) by ring, Real.exp_neg]
-    have hexp_le : Real.exp (-c * u ^ 2) ≤
-        ((k + 1).factorial : ℝ) / (c * u ^ 2) ^ (k + 1) := by
-      rw [hexp_neg]
-      have h1 : ((c * u ^ 2) ^ (k + 1) / ((k + 1).factorial : ℝ))⁻¹ =
-          ((k + 1).factorial : ℝ) / (c * u ^ 2) ^ (k + 1) := inv_div _ _
-      rw [← h1]
-      have hcu : 0 < (c * u ^ 2) ^ (k + 1) / ((k + 1).factorial : ℝ) := by
-        have hu0 : 0 < u ^ 2 := by rw [← sq_abs]; nlinarith
-        positivity
-      exact (inv_le_inv₀ hexp_pos hcu).mpr hpow_fac
-    have hu_sq : |u| ^ (k + 2) ≤ (u ^ 2) ^ (k + 1) := by
-      have hle : k + 2 ≤ 2 * (k + 1) := by omega
-      have h1 : |u| ^ (k + 2) ≤ |u| ^ (2 * (k + 1)) := pow_le_pow_right₀ hu1 hle
-      rwa [pow_mul, sq_abs] at h1
-    have h1u : 1 + u ^ 2 ≤ 2 * |u| ^ 2 := by
-      have hu2_ge1 : 1 ≤ u ^ 2 := by rw [← sq_abs]; nlinarith
-      rw [sq_abs]
-      linarith
-    have hcomb : |u| ^ k * (1 + u ^ 2) ≤ 2 * (u ^ 2) ^ (k + 1) := by
-      calc
-        |u| ^ k * (1 + u ^ 2) ≤ |u| ^ k * (2 * |u| ^ 2) :=
-            mul_le_mul_of_nonneg_left h1u (by positivity)
-        _ = 2 * |u| ^ (k + 2) := by ring
-        _ ≤ 2 * (u ^ 2) ^ (k + 1) := mul_le_mul_of_nonneg_left hu_sq (by norm_num)
-    have hinv_u : |u| ^ k / (u ^ 2) ^ (k + 1) ≤ 2 * (1 + u ^ 2)⁻¹ := by
-      have hu2p : 0 < (u ^ 2) ^ (k + 1) := by
-        have : 0 < u ^ 2 := by rw [← sq_abs]; nlinarith
-        positivity
-      rw [div_le_iff₀ hu2p]
-      calc
-        |u| ^ k = |u| ^ k * (1 + u ^ 2) * (1 + u ^ 2)⁻¹ := by
-            rw [mul_assoc, mul_inv_cancel₀ h1u2.ne', mul_one]
-        _ ≤ (2 * (u ^ 2) ^ (k + 1)) * (1 + u ^ 2)⁻¹ :=
-            mul_le_mul_of_nonneg_right hcomb (by positivity)
-        _ = 2 * (1 + u ^ 2)⁻¹ * (u ^ 2) ^ (k + 1) := by ring
-    calc
-      |u| ^ k * Real.exp (-c * u ^ 2)
-          ≤ |u| ^ k * (((k + 1).factorial : ℝ) / (c * u ^ 2) ^ (k + 1)) :=
-            mul_le_mul_of_nonneg_left hexp_le (by positivity)
-      _ = (((k + 1).factorial : ℝ) / c ^ (k + 1)) * (|u| ^ k / (u ^ 2) ^ (k + 1)) := by
-            rw [mul_pow]; ring
-      _ ≤ (((k + 1).factorial : ℝ) / c ^ (k + 1)) * (2 * (1 + u ^ 2)⁻¹) :=
-            mul_le_mul_of_nonneg_left hinv_u (by positivity)
-      _ = (2 * ((k + 1).factorial : ℝ) / c ^ (k + 1)) * (1 + u ^ 2)⁻¹ := by ring
-      _ ≤ M * (1 + u ^ 2)⁻¹ :=
-            mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
 
 private theorem add_pow_le_two_pow_sum {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :
     (a + b) ^ n ≤ 2 ^ n * (a ^ n + b ^ n) := by
@@ -754,6 +669,58 @@ theorem su3GaussI1_eq_twelve_mul_su3GaussI0 :
     exact htend
   have heq := hderiv_scale.unique hderiv_int
   linarith
+
+/-! ### Weak-Coupling Cartan-Torus Gaussian Bridge -/
+
+/-- Cubic remainder bound matching the Wilson Cartan-torus action to `su3QuadForm`. -/
+theorem su3CartanAction_quad_approx (θ₁ θ₂ : ℝ) :
+    |3 - su3CosTrace θ₁ θ₂ - su3QuadForm θ₁ θ₂| ≤ 6 * (|θ₁| + |θ₂|) ^ 3 := by
+  have h1 := abs_cos_sub_quad_le θ₁
+  have h2 := abs_cos_sub_quad_le θ₂
+  have h3 := abs_cos_sub_quad_le (θ₁ + θ₂)
+  have hsplit : 3 - su3CosTrace θ₁ θ₂ - su3QuadForm θ₁ θ₂ =
+      ((1 - θ₁ ^ 2 / 2) - Real.cos θ₁) + ((1 - θ₂ ^ 2 / 2) - Real.cos θ₂) +
+        ((1 - (θ₁ + θ₂) ^ 2 / 2) - Real.cos (θ₁ + θ₂)) := by
+    unfold su3CosTrace su3QuadForm; ring
+  have htri : |3 - su3CosTrace θ₁ θ₂ - su3QuadForm θ₁ θ₂| ≤
+      |Real.cos θ₁ - (1 - θ₁ ^ 2 / 2)| + |Real.cos θ₂ - (1 - θ₂ ^ 2 / 2)| +
+        |Real.cos (θ₁ + θ₂) - (1 - (θ₁ + θ₂) ^ 2 / 2)| := by
+    rw [hsplit]
+    calc
+      |((1 - θ₁ ^ 2 / 2) - Real.cos θ₁) + ((1 - θ₂ ^ 2 / 2) - Real.cos θ₂) +
+          ((1 - (θ₁ + θ₂) ^ 2 / 2) - Real.cos (θ₁ + θ₂))|
+          ≤ |((1 - θ₁ ^ 2 / 2) - Real.cos θ₁) + ((1 - θ₂ ^ 2 / 2) - Real.cos θ₂)| +
+              |(1 - (θ₁ + θ₂) ^ 2 / 2) - Real.cos (θ₁ + θ₂)| := abs_add_le _ _
+      _ ≤ |1 - θ₁ ^ 2 / 2 - Real.cos θ₁| + |1 - θ₂ ^ 2 / 2 - Real.cos θ₂| +
+            |1 - (θ₁ + θ₂) ^ 2 / 2 - Real.cos (θ₁ + θ₂)| := by gcongr; exact abs_add_le _ _
+      _ = _ := by rw [abs_sub_comm (1 - θ₁ ^ 2 / 2), abs_sub_comm (1 - θ₂ ^ 2 / 2),
+          abs_sub_comm (1 - (θ₁ + θ₂) ^ 2 / 2)]
+  have hcube12 : |θ₁| ^ 3 + |θ₂| ^ 3 ≤ (|θ₁| + |θ₂|) ^ 3 := by
+    have hnn : 0 ≤ 3 * |θ₁| ^ 2 * |θ₂| + 3 * |θ₁| * |θ₂| ^ 2 := by positivity
+    linarith [show (|θ₁| + |θ₂|) ^ 3 =
+      |θ₁| ^ 3 + |θ₂| ^ 3 + (3 * |θ₁| ^ 2 * |θ₂| + 3 * |θ₁| * |θ₂| ^ 2) by ring]
+  have hcube3 : |θ₁ + θ₂| ^ 3 ≤ (|θ₁| + |θ₂|) ^ 3 :=
+    pow_le_pow_left₀ (abs_nonneg _) (abs_add_le _ _) 3
+  linarith
+
+/-- Scaled Wilson Cartan-torus quadratic action approximation. -/
+theorem su3CartanWilsonAction_quad_approx {β : ℝ} (hβ : 0 ≤ β) (θ₁ θ₂ : ℝ) :
+    |(β / 3) * (3 - su3CosTrace θ₁ θ₂) - (β / 3) * su3QuadForm θ₁ θ₂| ≤
+      2 * β * (|θ₁| + |θ₂|) ^ 3 := by
+  have heq : (β / 3) * (3 - su3CosTrace θ₁ θ₂) - (β / 3) * su3QuadForm θ₁ θ₂ =
+      (β / 3) * (3 - su3CosTrace θ₁ θ₂ - su3QuadForm θ₁ θ₂) := by ring
+  rw [heq, abs_mul, abs_of_nonneg (by positivity : 0 ≤ β / 3)]
+  have hbd := su3CartanAction_quad_approx θ₁ θ₂
+  nlinarith
+
+/-- Factorization of the Cartan-torus Gaussian weight along `θ₁ + θ₂` and `θ₁ - θ₂`. -/
+theorem su3CartanGaussian_factor (β θ₁ θ₂ : ℝ) :
+    Real.exp (-(β / 3) * su3QuadForm θ₁ θ₂) =
+      Real.exp (-(β / 4) * (θ₁ + θ₂) ^ 2) * Real.exp (-(β / 12) * (θ₁ - θ₂) ^ 2) := by
+  rw [← Real.exp_add]
+  congr 1
+  unfold su3QuadForm
+  ring
 
 end
 

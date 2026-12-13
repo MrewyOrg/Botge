@@ -45,6 +45,12 @@ def test_tex_checker_rejects_forbidden_tokens_and_label_drift(tmp_path: Path) ->
     with pytest.raises(SystemExit, match=r'Missing tab:su3-evaluated'):
         analysis_tex.check_su3_evaluated_table(missing_table, root=REPO)
 
+    drifted_map = tex_path.read_text(encoding='utf-8').replace(
+        r'thm\_harmonic\_os\_reflection\_transfer', r'thm\_renamed'
+    )
+    with pytest.raises(SystemExit, match=r'tab:lean-map mismatch'):
+        analysis_tex.check_lean_map(drifted_map, root=REPO)
+
 
 def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -> None:
     """Lean sources/modules omit `ExportSpec` and `--only` runs selected stages in order."""

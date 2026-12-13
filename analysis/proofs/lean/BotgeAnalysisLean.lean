@@ -12,6 +12,8 @@ public import BotgeAnalysisLean.Embedding
 public import BotgeAnalysisLean.FixedInterval
 public import BotgeAnalysisLean.Gaussian
 public import BotgeAnalysisLean.Gibbs
+public import BotgeAnalysisLean.HarmonicHermite
+public import BotgeAnalysisLean.HarmonicOSReflection
 public import BotgeAnalysisLean.ModifiedBessel
 public import BotgeAnalysisLean.Paper
 public import BotgeAnalysisLean.ReflectionPositivity
@@ -47,3 +49,4 @@ public import BotgeAnalysisLean.SU3WeylBessel
 public import BotgeAnalysisLean.SU3WeylFormula
 public import BotgeAnalysisLean.SU3WeylIntegral
 public import BotgeAnalysisLean.SU3WilsonGeneral
+public import BotgeAnalysisLean.TransferOperator

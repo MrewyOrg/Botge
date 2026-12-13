@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
@@ -169,53 +170,88 @@ def verify_dispersion_bound_sympy() -> None:
     )
 
 
+def _verify_affine_grid_z3(
+    grid_spec: tuple[int, int, int],
+    *,
+    pool_size_max: int = MAX_POOL,
+    extra_bounds: tuple[tuple[str, int, int], ...] = (),
+    extra_invariant: Callable[..., Dynamic] | None = None,
+) -> bool:
+    """Prove affine grid bounds/monotonicity and optional domain invariants in Z3."""
+    lo_num, hi_num, den_g = grid_spec
+    m, i, j = z3.Ints('m i j')
+    x_real = z3.Real('x')
+    solver = z3.Solver()
+    solver.add(m >= MIN_POOL, m <= pool_size_max, i >= 0, i < m, j >= 0, j < m, i < j)
+
+    extra_vars = [z3.Int(name) for name, _, _ in extra_bounds]
+    for var, (_, bound_lo, bound_hi) in zip(extra_vars, extra_bounds, strict=True):
+        solver.add(var >= bound_lo, var <= bound_hi)
+
+    d = m - 1
+    span_num = hi_num - lo_num
+    num_i = lo_num * d + span_num * i
+    num_j = lo_num * d + span_num * j
+    lo_val = z3.RealVal(lo_num) / z3.RealVal(den_g)
+    hi_val = z3.RealVal(hi_num) / z3.RealVal(den_g)
+    clamped = z3.If(x_real < lo_val, lo_val, z3.If(x_real > hi_val, hi_val, x_real))
+    checks: list[Dynamic] = [
+        d > 0,
+        num_i >= lo_num * d,
+        num_i <= hi_num * d,
+        num_j >= lo_num * d,
+        num_j <= hi_num * d,
+        num_i < num_j,
+        clamped >= lo_val,
+        clamped <= hi_val,
+    ]
+    if extra_invariant is not None:
+        checks.append(extra_invariant(*extra_vars))
+    solver.add(z3.Not(z3.And(*checks)))
+    return bool(solver.check() == z3.unsat)
+
+
+def _affine_projection_preserves_index_z3(
+    m_val: int,
+    grid_spec: tuple[int, int, int],
+) -> bool:
+    """Verify exact nearest-grid round-trip for `g_{[lo_num/den_g, hi_num/den_g], M}` in Z3."""
+    lo_num, hi_num, den_g = grid_spec
+    i, k = z3.Ints('i k')
+    span_num = hi_num - lo_num
+    lo_val = z3.RealVal(lo_num) / z3.RealVal(den_g)
+    coord = lo_val + z3.ToReal(span_num * i) / z3.RealVal(den_g * (m_val - 1))
+    scaled = (coord - lo_val) * z3.RealVal(den_g * (m_val - 1)) / z3.RealVal(span_num) + z3.RealVal(
+        '0.5'
+    )
+    solver = z3.Solver()
+    solver.add(i >= 0, i < m_val)
+    solver.add(z3.ToReal(k) <= scaled, scaled < z3.ToReal(k + 1))
+    solver.add(k != i)
+    return bool(solver.check() == z3.unsat)
+
+
 def verify_embedding_z3(
     *,
     pool_size_max: int = MAX_POOL,
     slices_max: int = MAX_SLICES,
 ) -> bool:
     """Prove `N + 2 <= 16 <= 32`, monotonicity of `x_i`, and clamping bounds via Z3."""
-    m, n, i, j = z3.Ints('m n i j')
-    phi = z3.Real('phi')
-    solver = z3.Solver()
-    solver.add(m >= MIN_POOL, m <= pool_size_max, n >= MIN_SLICES, n <= slices_max)
-    solver.add(i >= 0, i < m, j >= 0, j < m, i < j)
 
-    # Multiply x_k = -2 + 4k / (m - 1) by positive denominator d = m - 1 > 0.
-    d = m - 1
-    num_i = FIELD_MIN * d + 4 * i
-    num_j = FIELD_MIN * d + 4 * j
-    clamped = z3.If(
-        phi < FIELD_MIN,
-        z3.RealVal(FIELD_MIN),
-        z3.If(phi > FIELD_MAX, z3.RealVal(FIELD_MAX), phi),
+    def _invariant(n_var: Dynamic) -> Dynamic:
+        return n_var + 2 <= MAX_TRAJECTORY_LAYERS
+
+    return _verify_affine_grid_z3(
+        (FIELD_MIN, FIELD_MAX, 1),
+        pool_size_max=pool_size_max,
+        extra_bounds=(('n', MIN_SLICES, slices_max),),
+        extra_invariant=_invariant,
     )
-    invariants = z3.And(
-        n + 2 <= MAX_TRAJECTORY_LAYERS,
-        d > 0,
-        num_i >= FIELD_MIN * d,
-        num_i <= FIELD_MAX * d,
-        num_j >= FIELD_MIN * d,
-        num_j <= FIELD_MAX * d,
-        num_i < num_j,
-        clamped >= FIELD_MIN,
-        clamped <= FIELD_MAX,
-    )
-    solver.add(z3.Not(invariants))
-    return bool(solver.check() == z3.unsat)
 
 
 def projection_preserves_index_z3(m_val: int) -> bool:
     """Verify exact grid round-trip `project_grid(x_i) == i` for a given `M` in Z3."""
-    i = z3.Int('i')
-    x = z3.RealVal(FIELD_MIN) + z3.ToReal(4 * i) / z3.RealVal(m_val - 1)
-    scaled = (x - FIELD_MIN) * z3.RealVal(m_val - 1) / (FIELD_MAX - FIELD_MIN) + z3.RealVal('0.5')
-    k = z3.Int('k')
-    solver = z3.Solver()
-    solver.add(i >= 0, i < m_val)
-    solver.add(z3.ToReal(k) <= scaled, scaled < z3.ToReal(k + 1))
-    solver.add(k != i)
-    return bool(solver.check() == z3.unsat)
+    return _affine_projection_preserves_index_z3(m_val, (FIELD_MIN, FIELD_MAX, 1))
 
 
 def _alt_laurent(
@@ -306,50 +342,25 @@ def verify_su3_embedding_z3(
     width_max: int = SU3_MAX_WIDTH,
     height_max: int = SU3_MAX_HEIGHT,
 ) -> bool:
-    """Prove `R * T <= 36`, trace-grid monotonicity, and `[-1/2, 1]` clamping via Z3."""
-    m, width, height, i, j = z3.Ints('m width height i j')
-    w_real = z3.Real('w')
-    solver = z3.Solver()
-    solver.add(m >= MIN_POOL, m <= pool_size_max)
-    solver.add(width >= SU3_MIN_WIDTH, width <= width_max)
-    solver.add(height >= SU3_MIN_HEIGHT, height <= height_max)
-    solver.add(i >= 0, i < m, j >= 0, j < m, i < j)
+    """Prove `L_r * L_t <= 36`, trace-grid monotonicity, and `[-1/2, 1]` clamping via Z3."""
 
-    denom = m - 1
-    # Scale trace coordinate y_k = -1/2 + 3k / (2 (m - 1)) by positive denominator 2 (m - 1).
-    num_i = -denom + 3 * i
-    num_j = -denom + 3 * j
-    half_neg = z3.RealVal('-0.5')
-    one_pos = z3.RealVal('1')
-    clamped = z3.If(w_real < half_neg, half_neg, z3.If(w_real > one_pos, one_pos, w_real))
-    invariants = z3.And(
-        width * height <= SU3_MAX_PLAQUETTES,
-        denom > 0,
-        num_i >= -denom,
-        num_i <= 2 * denom,
-        num_j >= -denom,
-        num_j <= 2 * denom,
-        num_i < num_j,
-        clamped >= half_neg,
-        clamped <= one_pos,
+    def _invariant(lr_var: Dynamic, lt_var: Dynamic) -> Dynamic:
+        return lr_var * lt_var <= SU3_MAX_PLAQUETTES
+
+    return _verify_affine_grid_z3(
+        (-1, 2, 2),
+        pool_size_max=pool_size_max,
+        extra_bounds=(
+            ('l_r', SU3_MIN_WIDTH, width_max),
+            ('l_t', SU3_MIN_HEIGHT, height_max),
+        ),
+        extra_invariant=_invariant,
     )
-    solver.add(z3.Not(invariants))
-    return bool(solver.check() == z3.unsat)
 
 
 def su3_projection_preserves_index_z3(m_val: int) -> bool:
     """Verify exact trace-grid round-trip `su3ProjectGrid(y_i) == i` for a given `M` in Z3."""
-    i = z3.Int('i')
-    y = z3.RealVal('-0.5') + z3.ToReal(3 * i) / z3.RealVal(2 * (m_val - 1))
-    scaled = (y + z3.RealVal('0.5')) * z3.RealVal(2 * (m_val - 1)) / z3.RealVal('3') + z3.RealVal(
-        '0.5'
-    )
-    k = z3.Int('k')
-    solver = z3.Solver()
-    solver.add(i >= 0, i < m_val)
-    solver.add(z3.ToReal(k) <= scaled, scaled < z3.ToReal(k + 1))
-    solver.add(k != i)
-    return bool(solver.check() == z3.unsat)
+    return _affine_projection_preserves_index_z3(m_val, (-1, 2, 2))
 
 
 def verify_su3_casimir_min_z3() -> bool:
@@ -920,6 +931,143 @@ def verify_su3_option2_sympy_mpmath() -> None:
     _verify_su3_option2_haarexp_mpmath()
 
 
+def _transfer_kernel_mp(a: Dynamic, omega: Dynamic, x: Dynamic, y: Dynamic) -> Dynamic:
+    """Evaluate Part I transfer kernel `K_{a,omega}(x, y)` in active mpmath precision."""
+    return mp.power(2 * mp.pi * a, mp.mpf('-0.5')) * mp.exp(
+        -((x - y) ** 2 / (2 * a) + (a * omega**2 / 4) * (x**2 + y**2))
+    )
+
+
+def _hermite_phys_mp(n: int, x: Dynamic) -> Dynamic:
+    """Evaluate physicist's Hermite polynomial `H_n(x)` by three-term recurrence."""
+    if n == 0:
+        return mp.mpf(1)
+    h_prev, h_curr = mp.mpf(1), 2 * x
+    for k in range(1, n):
+        h_prev, h_curr = h_curr, 2 * x * h_curr - 2 * k * h_prev
+    return h_curr
+
+
+def _eval_hermite_mode_mp(n_mode: int, x_val: Dynamic, alpha: Dynamic) -> Dynamic:
+    """Evaluate normalized lattice Hermite eigenstate `psi_n(x)` with width `alpha`."""
+    scale = mp.sqrt(alpha)
+    norm_c = mp.sqrt(scale / (mp.sqrt(mp.pi) * (2**n_mode) * mp.factorial(n_mode)))
+    return norm_c * _hermite_phys_mp(n_mode, scale * x_val) * mp.exp(-(alpha / 2) * x_val**2)
+
+
+def _make_hermite_overlap_fn(
+    m_mode: int, n_mode: int, alpha: Dynamic
+) -> Callable[[Dynamic], Dynamic]:
+    """Return an integrable overlap integrand `psi_m(y) * psi_n(y)`."""
+
+    def _integrand(y_val: Dynamic) -> Dynamic:
+        return _eval_hermite_mode_mp(m_mode, y_val, alpha) * _eval_hermite_mode_mp(
+            n_mode, y_val, alpha
+        )
+
+    return _integrand
+
+
+def _make_hermite_transfer_fn(
+    step: Dynamic, omega: Dynamic, x_pt: Dynamic, n_mode: int, alpha: Dynamic
+) -> Callable[[Dynamic], Dynamic]:
+    """Return the transfer integrand `K_{a,omega}(x, y) * psi_n(y)`."""
+
+    def _integrand(y_val: Dynamic) -> Dynamic:
+        return _transfer_kernel_mp(step, omega, x_pt, y_val) * _eval_hermite_mode_mp(
+            n_mode, y_val, alpha
+        )
+
+    return _integrand
+
+
+def verify_harmonic_os_hermite_mpmath() -> None:
+    """Verify strict kernel PD, Hermite spectrum/propagation, and Cartan Gaussian bridge."""
+    with mp.workdps(50):
+        pts = [mp.mpf('-1.5'), mp.mpf('-0.4'), mp.mpf('0.2'), mp.mpf('1.3')]
+        a_gram = mp.mpf('0.25')
+        w_gram = mp.mpf('1')
+        gram = mp.matrix(
+            [[_transfer_kernel_mp(a_gram, w_gram, xi, xj) for xj in pts] for xi in pts]
+        )
+        chol = mp.cholesky(gram)
+        for idx in range(len(pts)):
+            require(
+                condition=chol[idx, idx] > 0,
+                message=f'Kernel Gram Cholesky diagonal non-positive at index {idx}',
+            )
+
+        for n_val, t_val, w_num in ((7, 2, 1), (4, 2, 1), (7, 4, 2)):
+            step = mp.mpf(t_val) / (n_val + 1)
+            omega = mp.mpf(w_num)
+            theta = 2 * mp.asinh(step * omega / 2)
+            kappa = theta / step
+            alpha = mp.sinh(theta) / step
+            cutoff = mp.mpf(14) / mp.sqrt(alpha)
+
+            for m_mode in range(4):
+                for n_mode in range(4):
+                    overlap = mp.quad(
+                        _make_hermite_overlap_fn(m_mode, n_mode, alpha),
+                        [-cutoff, cutoff],
+                    )
+                    expected = mp.mpf(1) if m_mode == n_mode else mp.mpf(0)
+                    require(
+                        condition=abs(overlap - expected) < mp.mpf('1e-35'),
+                        message=(
+                            f'Hermite orthonormality failed for ({n_val},{t_val},{w_num}) '
+                            f'modes ({m_mode},{n_mode})'
+                        ),
+                    )
+
+            for n_mode in range(4):
+                eigval = mp.exp(-(mp.mpf(n_mode) + mp.mpf('0.5')) * kappa * step)
+                for x_pt in (mp.mpf('-0.7'), mp.mpf('0'), mp.mpf('1.1')):
+                    applied = mp.quad(
+                        _make_hermite_transfer_fn(step, omega, x_pt, n_mode, alpha),
+                        [-cutoff, cutoff],
+                    )
+                    target = eigval * _eval_hermite_mode_mp(n_mode, x_pt, alpha)
+                    require(
+                        condition=abs(applied - target) < mp.mpf('1e-35'),
+                        message=(
+                            f'Hermite eigenstate check failed for n={n_mode}, x={x_pt}, '
+                            f'grid=({n_val},{t_val},{w_num})'
+                        ),
+                    )
+
+            lam0 = mp.exp(-mp.mpf('0.5') * kappa * step)
+            lam1 = mp.exp(-mp.mpf('1.5') * kappa * step)
+            for k_steps in (1, 3):
+                gap_k = -(1 / (k_steps * step)) * mp.log((lam1**k_steps) / (lam0**k_steps))
+                require(
+                    condition=abs(gap_k - kappa) < mp.mpf('1e-45'),
+                    message=f'Multi-step gap invariance failed for k={k_steps}',
+                )
+
+        beta = mp.mpf(18)
+        a_step = mp.mpf('0.25')
+        t1, t2 = mp.mpf('0.01'), mp.mpf('-0.02')
+        su3_cos = mp.cos(t1) + mp.cos(t2) + mp.cos(t1 + t2)
+        quad_form = t1**2 + t1 * t2 + t2**2
+        quad_err = abs((beta / 3) * (3 - su3_cos) - (beta / 3) * quad_form)
+        require(
+            condition=quad_err <= 2 * beta * (abs(t1) + abs(t2)) ** 3,
+            message='Cartan-torus quadratic remainder bound violated',
+        )
+        w1 = mp.sqrt(beta / (2 * a_step))
+        w2 = mp.sqrt(beta / (6 * a_step))
+        prod_k = (
+            (2 * mp.pi * a_step)
+            * _transfer_kernel_mp(a_step, w1, t1 + t2, t1 + t2)
+            * _transfer_kernel_mp(a_step, w2, t1 - t2, t1 - t2)
+        )
+        require(
+            condition=abs(mp.exp(-(beta / 3) * quad_form) - prod_k) < mp.mpf('1e-45'),
+            message='Cartan-torus Gaussian transfer-kernel factorization mismatch',
+        )
+
+
 def run_all() -> None:
     """Run SymPy, Z3, and 50-digit mpmath verification against `spec.json`."""
     spec = load_spec()
@@ -941,6 +1089,7 @@ def run_all() -> None:
     verify_spec_mpmath(spec)
     verify_su3_m2_m3_mpmath()
     verify_su3_option2_sympy_mpmath()
+    verify_harmonic_os_hermite_mpmath()
 
 
 if __name__ == '__main__':

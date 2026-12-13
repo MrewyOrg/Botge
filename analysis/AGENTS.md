@@ -8,18 +8,21 @@ These rules add to the [root guidance](../AGENTS.md); the [analysis guide](READM
   `Lean.ofReduceBool`, `Lean.trustCompiler`, `unsafe`, `@[implemented_by]`, `@[extern]`,
   `set_option`, or `#print axioms`. `lake exe audit_axioms` reports only `propext`,
   `Classical.choice`, and `Quot.sound`. Reuse Mathlib lemmas instead of re-proving them.
-- Scope covers two formally verified Euclidean path-integral domains:
-  - Part I: 1D harmonic Euclidean path integral with symmetric transfer-kernel action $S_N(\phi_1,
-    \dots, \phi_N; x_a, x_b)$, exact Mehler/Green's operators, Cholesky Gaussian bridge sampling,
-    canonical midpoint observable $F[\phi] = \phi(T/2)^2$, reflection positivity, and kernel-checked
-    $10^{-6}$ certificates.
-  - Part II: 2D $\mathrm{SU}(3)$ Wilson lattice gauge theory on $R, T \in \{2,\dots,6\}$ with exact
-    couplings $\beta \in \{1/2, 1, 2, 3, 4, 6, 9, 12, 18\}$, covering gauge and $\mathbb{Z}_3$
-    center invariance, the Steiner deltoid trace domain, modified Bessel Jacobi--Anger Fourier
-    series, Weyl character orthonormality and Pieri fusion, Bars--Creutz Bessel-determinant
-    expansions, genus-1 torus Migdal expansion ($\chi(T^2) = 0$) and genus-0 sphere comparison,
-    strong/weak Casimir scaling limits, transfer-kernel reflection positivity, and kernel-checked
-    $10^{-6}$ certificates.
+- Scope covers two formally verified Euclidean path-integral tiers sharing `Embedding.lean`,
+  `TransferOperator.lean`, and `FixedInterval.lean`:
+  - Part I (runtime + proofs): 1D harmonic Euclidean path integral with symmetric transfer-kernel
+    action $S_N(\phi_1, \dots, \phi_N; x_a, x_b)$, exact Mehler/Green's operators, Cholesky Gaussian
+    bridge sampling, canonical midpoint observable $F[\phi] = \phi(T/2)^2$, multi-slice
+    Osterwalder--Schrader reflection positivity with lattice Hermite spectrum for $T_{a,\omega}$,
+    and kernel-checked $2^{-80}$ ($10^{-6}$) certificates.
+  - Part II (formal spec only): 2D $\mathrm{SU}(3)$ Wilson lattice gauge theory on $L_r, L_t \in
+    \{2,\dots,6\}$ with exact couplings $\beta \in \{1/2, 1, 2, 3, 4, 6, 9, 12, 18\}$, covering
+    gauge and $\mathbb{Z}_3$ ($\zeta^3 = 1$) center invariance, the Steiner deltoid trace domain,
+    modified Bessel Jacobi--Anger Fourier series, Weyl character orthonormality and Pieri fusion,
+    Bars--Creutz Bessel-determinant expansions, genus-1 torus Migdal expansion ($\chi(T^2) = 0$) and
+    genus-0 sphere comparison, strong/weak Casimir scaling limits and Cartan-torus Gaussian bridge,
+    multi-slice Osterwalder--Schrader reflection positivity, and kernel-checked $2^{-80}$
+    ($10^{-6}$) certificates (reserving $R$ strictly for Polyakov separation).
 - Lean: set the license header through `[leanOptions]` in `lakefile.toml`, write lint options with
   an unquoted `weak.` prefix, and regenerate imports with `#min_imports` after edits.
 - Symbolic proofs & Miri: avoid calling `sp.expand` on unsimplified rational `LUsolve` outputs

@@ -10,6 +10,12 @@ from botge_dev.core.paths import repo_root
 
 ENVIRONMENT_LABEL = re.compile(r'\\label\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
 AUDIT_LABEL = re.compile(r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[')
+LEAN_MAP_BLOCK = re.compile(
+    r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[(.*?)\]', re.DOTALL
+)
+PAPER_IDENT = re.compile(r'BotgeAnalysisLean\.Paper\.[A-Za-z0-9_]+')
+ROW_LABEL_REF = re.compile(r'\\ref\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
+LEAN_MAP_COLS = 3
 FORBIDDEN_TOKENS = (
     'BotgeMuted',
     'enumitem',
@@ -398,6 +404,54 @@ def check_su3_evaluated_table(tex: str, *, root: Path) -> None:
         _check_su3_iv_bounds(iv, s_row=s_row, t_row=t_row)
 
 
+def check_lean_map(tex: str, *, root: Path) -> None:
+    """Require `tab:lean-map` theorem cross-references to match `AuditAxioms.texLabels`."""
+    audit_path = root / 'analysis' / 'proofs' / 'lean' / 'BotgeAnalysisLean' / 'AuditAxioms.lean'
+    audit_text = audit_path.read_text(encoding='utf-8')
+    def_idx = audit_text.find('def texLabels')
+    end_def_idx = audit_text.find('\n/--', def_idx)
+    require(def_idx >= 0 and end_def_idx > def_idx, 'Missing texLabels block in AuditAxioms.lean')
+    audit_block = audit_text[def_idx:end_def_idx]
+
+    expected: dict[str, list[str]] = {}
+    for label, body in LEAN_MAP_BLOCK.findall(audit_block):
+        expected[label] = sorted(PAPER_IDENT.findall(body))
+    require(bool(expected), 'No Paper theorem entries parsed from AuditAxioms.texLabels')
+
+    tab_start = tex.find(r'\label{tab:lean-map}')
+    tab_end = tex.find(r'\end{tabular}', tab_start)
+    require(tab_start >= 0 and tab_end > tab_start, 'Missing tab:lean-map tabular body')
+
+    observed: dict[str, list[str]] = {}
+    current_label: str | None = None
+    for raw_line in tex[tab_start:tab_end].splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith((r'\caption', r'\begin')):
+            continue
+        if stripped in {r'\toprule', r'\midrule', r'\bottomrule'}:
+            continue
+        cols = stripped.split('&')
+        if len(cols) < LEAN_MAP_COLS:
+            continue
+        label_match = ROW_LABEL_REF.search(cols[0])
+        if label_match is not None:
+            matched_label = label_match.group(1)
+            current_label = matched_label
+            observed.setdefault(matched_label, [])
+        elif cols[0].strip():
+            continue
+        if current_label is None:
+            continue
+        cleaned_col = cols[2].replace(r'\_', '_')
+        observed[current_label].extend(PAPER_IDENT.findall(cleaned_col))
+
+    normalized = {k: sorted(v) for k, v in observed.items()}
+    require(
+        normalized == expected,
+        f'tab:lean-map mismatch vs AuditAxioms.texLabels: {normalized} != {expected}',
+    )
+
+
 def verify_analysis_tex(root: Path | None = None) -> None:
     """Verify all formal scope, traceability, and numerical bounds of `botge-analysis.tex`."""
     resolved = root if root is not None else repo_root()
@@ -405,5 +459,6 @@ def verify_analysis_tex(root: Path | None = None) -> None:
     tex = tex_path.read_text(encoding='utf-8')
     check_forbidden_tokens(tex)
     check_traceability(tex, root=resolved)
+    check_lean_map(tex, root=resolved)
     check_evaluated_table(tex, root=resolved)
     check_su3_evaluated_table(tex, root=resolved)

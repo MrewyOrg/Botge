@@ -18,6 +18,7 @@ from verify_analysis_symbolic import (  # noqa: E402
     run_all,
     su3_projection_preserves_index_z3,
     verify_embedding_z3,
+    verify_harmonic_os_hermite_mpmath,
     verify_spec_mpmath,
     verify_su3_embedding_z3,
 )
@@ -26,6 +27,7 @@ from verify_analysis_symbolic import (  # noqa: E402
 def test_full_symbolic_verification_passes() -> None:
     """Execute full SymPy, Z3, and 50-digit mpmath check suite."""
     run_all()
+    verify_harmonic_os_hermite_mpmath()
 
 
 def test_z3_rejects_excessive_slices_counterexample() -> None:

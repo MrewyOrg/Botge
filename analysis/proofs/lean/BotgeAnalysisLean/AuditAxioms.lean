@@ -41,7 +41,10 @@ def texLabels : List (String × List Name) := [
   ("thm:discrete-mehler", [`BotgeAnalysisLean.Paper.thm_discrete_mehler]),
   ("def:gibbs-measure", [`BotgeAnalysisLean.Paper.def_gibbs_measure]),
   ("thm:continuum-limit", [`BotgeAnalysisLean.Paper.thm_continuum_limit]),
-  ("thm:reflection-positivity", [`BotgeAnalysisLean.Paper.thm_reflection_positivity]),
+  ("thm:reflection-positivity", [
+    `BotgeAnalysisLean.Paper.thm_reflection_positivity,
+    `BotgeAnalysisLean.Paper.thm_harmonic_os_reflection_transfer
+  ]),
   ("prop:certificate", [`BotgeAnalysisLean.Paper.prop_certificate]),
   ("def:su3-embedding", [`BotgeAnalysisLean.Paper.def_su3_embedding]),
   ("thm:su3-gauge-invariance", [`BotgeAnalysisLean.Paper.thm_su3_gauge_invariance,
