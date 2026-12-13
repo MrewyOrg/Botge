@@ -74,9 +74,26 @@ impl MockRunner {
       .lock()
       .map_or_else(|_| Vec::new(), |calls| calls.clone())
   }
+
+  /// Asserts that every scripted response in the mock queue was consumed.
+  #[expect(
+    clippy::panic,
+    reason = "Leftover unconsumed mock responses indicate a stale or incomplete fixture"
+  )]
+  pub(crate) fn assert_drained(&self) {
+    if let Ok(queue) = self.responses.lock()
+      && !queue.is_empty()
+    {
+      panic!("Expected empty mock queue, {} responses left", queue.len());
+    }
+  }
 }
 
 impl CommandRunner for MockRunner {
+  #[expect(
+    clippy::panic,
+    reason = "Unqueued mock command indicates a broken test fixture"
+  )]
   fn run(&self, spec: &CommandSpec) -> impl Future<Output = Result<CommandOutput>> + Send {
     if let Ok(mut calls) = self.calls.lock() {
       calls.push(spec.clone());
@@ -87,12 +104,30 @@ impl CommandRunner for MockRunner {
       .ok()
       .and_then(|mut queue| queue.pop_front())
       .unwrap_or_else(|| {
-        Err(anyhow::anyhow!(
-          "No mock response queued for {}",
-          spec.program
-        ))
+        panic!(
+          "No mock response queued for {} {:?}",
+          spec.program, spec.args
+        );
       });
     std::future::ready(next)
+  }
+}
+
+/// Asserts that `result` is `Err` whose formatted error chain contains `needle`.
+#[expect(
+  clippy::panic,
+  reason = "Helper panics with full error chain on mismatch inside unit tests"
+)]
+pub(crate) fn assert_err_contains<T: std::fmt::Debug>(result: Result<T>, needle: &str) {
+  match result {
+    Ok(value) => panic!("Expected Err containing {needle:?}, got Ok({value:?})"),
+    Err(err) => {
+      let msg = format!("{err:#}");
+      assert!(
+        msg.contains(needle),
+        "Expected error containing {needle:?}, got {msg:?}"
+      );
+    }
   }
 }
 
@@ -201,16 +236,13 @@ async fn engine_executes_up_stop_status_logs_and_prune() -> Result<()> {
   ));
 
   runner.push_err_code(1, "boom");
-  let up_fail = engine
-    .execute(&Operation::Up, PeerInfo::default(), &mut sink)
-    .await;
-  assert!(matches!(
-    up_fail,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  let (status, message) = result_of(
+    &engine
+      .execute(&Operation::Up, PeerInfo::default(), &mut sink)
+      .await,
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker compose up exited"), "{message}");
 
   runner.push_ok("");
   let stop = engine
@@ -255,6 +287,7 @@ async fn engine_executes_up_stop_status_logs_and_prune() -> Result<()> {
       ..
     }
   ));
+  runner.assert_drained();
   Ok(())
 }
 
@@ -304,6 +337,7 @@ async fn engine_executes_prune_with_protected_history() -> Result<()> {
     anyhow::bail!("Expected Ok prune result");
   };
   assert_eq!(data.get("removed"), Some(&json!([unused_img.as_str()])));
+  runner.assert_drained();
   Ok(())
 }
 
@@ -358,7 +392,7 @@ async fn engine_handles_deploy_skip_and_refuses_a_deploy_without_a_digest() -> R
       ..
     }
   ));
-
+  runner.assert_drained();
   Ok(())
 }
 
@@ -416,23 +450,20 @@ async fn engine_verifies_digest_deploys_and_auto_rollbacks() -> Result<()> {
   runner.push_ok("Restored\n"); // rollback: up --wait
   runner.push_ok("cid1\n"); // rollback: ps -q
   runner.push_ok(format!("{ref1}\nhealthy\n")); // rollback: inspect
-  let failed2 = engine
-    .execute(
-      &Operation::Deploy {
-        service: DeployService::Botge,
-        digest: Some(d2),
-      },
-      peer,
-      &mut sink,
-    )
-    .await;
-  assert!(matches!(
-    failed2,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  let (status, message) = result_of(
+    &engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(d2),
+        },
+        peer,
+        &mut sink,
+      )
+      .await,
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("Failed to deploy botge"), "{message}");
   let saved = ControlState::load(&engine.state_path())?;
   assert_eq!(saved.current(DeployService::Botge), Some(&ref1));
 
@@ -460,6 +491,7 @@ async fn engine_verifies_digest_deploys_and_auto_rollbacks() -> Result<()> {
       ..
     }
   ));
+  runner.assert_drained();
   Ok(())
 }
 
@@ -548,17 +580,15 @@ async fn engine_handles_manual_rollback_and_error_paths() -> Result<()> {
 
   // Spawn error on `up` surfaces cleanly.
   runner.push_spawn_err("docker missing");
-  let spawn_err = engine
-    .execute(&Operation::Up, PeerInfo::default(), &mut sink)
-    .await;
-  assert!(matches!(
-    spawn_err,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  let (status, message) = result_of(
+    &engine
+      .execute(&Operation::Up, PeerInfo::default(), &mut sink)
+      .await,
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker missing"), "{message}");
   assert_ne!(runner.recorded().len(), 0);
+  runner.assert_drained();
   Ok(())
 }
 
@@ -572,30 +602,26 @@ async fn engine_handles_remaining_error_branches() -> Result<()> {
 
   // Stop, Status, Logs, Prune failures.
   runner.push_err_code(1, "stop err");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Stop, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker compose stop exited"), "{message}");
 
   runner.push_err_code(1, "ps err");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Status, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker compose ps"), "{message}");
 
   runner.push_err_code(1, "logs err");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(
         &Operation::Logs {
           service: LogService::Botge,
@@ -605,22 +631,19 @@ async fn engine_handles_remaining_error_branches() -> Result<()> {
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker compose logs"), "{message}");
 
   runner.push_err_code(1, "ps -aq err");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker compose ps -aq"), "{message}");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -635,8 +658,8 @@ async fn engine_handles_compose_mismatch_and_corrupt_state() -> Result<()> {
   // Compose image mismatch on digest deploy.
   let d1 = digest('d')?;
   runner.push_ok(r#"{"services":{"botge":{"image":"mrewy/botge:latest"}}}"#);
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(
         &Operation::Deploy {
           service: DeployService::Botge,
@@ -646,11 +669,9 @@ async fn engine_handles_compose_mismatch_and_corrupt_state() -> Result<()> {
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("mrewy/botge:latest"), "{message}");
 
   // Digest deploy fails during `compose up` with no previous image.
   let ref1 = ImageRef::from_service_digest(DeployService::Botge, &d1);
@@ -658,8 +679,8 @@ async fn engine_handles_compose_mismatch_and_corrupt_state() -> Result<()> {
     r#"{{"services":{{"botge":{{"image":"{ref1}"}}}}}}"#
   ));
   runner.push_err_code(1, "pull err");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(
         &Operation::Deploy {
           service: DeployService::Botge,
@@ -669,23 +690,20 @@ async fn engine_handles_compose_mismatch_and_corrupt_state() -> Result<()> {
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("compose up exited"), "{message}");
 
   // Corrupt state.json surfaces Error on Up.
   fs::write(engine.state_path(), "{bad-json")?;
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Up, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("Failed to parse state file"), "{message}");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -726,16 +744,17 @@ async fn engine_covers_sidecar_verify_rollback_and_spawn_error_paths() -> Result
     }
   ));
 
-  // Verify empty container + auto-rollback failure (exit code).
+  // Verify empty container triggers auto-rollback (compose config err), then stops chemistry.
   runner.push_ok("nginx\nbotge\nchemistry\n");
   runner.push_ok(format!(
     r#"{{"services":{{"chemistry":{{"image":"{ref2}"}}}}}}"#
   ));
   runner.push_ok("");
   runner.push_ok(""); // empty `ps -q`
-  runner.push_err_code(1, "rollback exit err");
-  assert!(matches!(
-    engine
+  runner.push_err_code(1, "rollback exit err"); // rollback compose config fail
+  runner.push_ok(""); // compose stop chemistry
+  let (status, message) = result_of(
+    &engine
       .execute(
         &Operation::Deploy {
           service: DeployService::Chemistry,
@@ -745,13 +764,11 @@ async fn engine_covers_sidecar_verify_rollback_and_spawn_error_paths() -> Result
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("chemistry was stopped"), "{message}");
 
-  // Verify auto-rollback spawn error.
+  // Verify auto-rollback spawn error also attempts to stop chemistry and reports stop result.
   runner.push_ok("nginx\nbotge\nchemistry\n");
   runner.push_ok(format!(
     r#"{{"services":{{"chemistry":{{"image":"{ref2}"}}}}}}"#
@@ -759,9 +776,10 @@ async fn engine_covers_sidecar_verify_rollback_and_spawn_error_paths() -> Result
   runner.push_ok("");
   runner.push_ok("cid-2\n");
   runner.push_ok(format!("{ref2}\nunhealthy\n"));
-  runner.push_spawn_err("rollback spawn err");
-  assert!(matches!(
-    engine
+  runner.push_spawn_err("rollback spawn err"); // rollback compose config spawn error
+  runner.push_err_code(1, "stop fail"); // stop failure
+  let (status, message) = result_of(
+    &engine
       .execute(
         &Operation::Deploy {
           service: DeployService::Chemistry,
@@ -771,12 +789,10 @@ async fn engine_covers_sidecar_verify_rollback_and_spawn_error_paths() -> Result
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
-
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("and to stop chemistry"), "{message}");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -790,28 +806,26 @@ async fn engine_covers_spawn_errors_on_stop_status_logs_and_prune() -> Result<()
 
   // Spawn errors on Stop, Status, Logs, Prune (docker images).
   runner.push_spawn_err("stop spawn");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Stop, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("stop spawn"), "{message}");
+
   runner.push_spawn_err("status spawn");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Status, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("status spawn"), "{message}");
+
   runner.push_spawn_err("logs spawn");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(
         &Operation::Logs {
           service: LogService::Botge,
@@ -821,22 +835,20 @@ async fn engine_covers_spawn_errors_on_stop_status_logs_and_prune() -> Result<()
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("logs spawn"), "{message}");
+
   runner.push_ok(""); // ps -aq
   runner.push_err_code(1, "images err");
-  assert!(matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
-  ));
+  );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker images"), "{message}");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -869,13 +881,9 @@ async fn engine_covers_explicit_rollback_corrupt_state_and_prune_edge_cases() ->
     },
     Operation::Prune,
   ] {
-    assert_matches!(
-      engine.execute(&op, PeerInfo::default(), &mut sink).await,
-      ServerMessage::Result {
-        status: ResultStatus::Error,
-        ..
-      }
-    );
+    let (status, message) = result_of(&engine.execute(&op, PeerInfo::default(), &mut sink).await);
+    assert_eq!(status, ResultStatus::Error);
+    assert!(message.contains("Failed to parse state file"), "{message}");
   }
   fs::remove_file(cfg.app_dir.join("state.json"))?;
 
@@ -931,22 +939,21 @@ async fn engine_covers_explicit_rollback_corrupt_state_and_prune_edge_cases() ->
 
   // Sidecar service_configured error on Quantum deploy.
   runner.push_err_code(1, "compose config err");
-  assert_matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(
         &Operation::Deploy {
           service: DeployService::Quantum,
-          digest: Some(digest.clone()),
+          digest: Some(digest),
         },
         PeerInfo::default(),
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
   );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker compose config"), "{message}");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -955,18 +962,18 @@ async fn engine_covers_deploy_spawn_rollback_and_prune_edge_cases() -> Result<()
   let dir = tempdir()?;
   let cfg = test_config(dir.path(), vec![])?;
   let runner = MockRunner::default();
-  let engine = ControlEngine::new(cfg.clone(), runner.clone(), MockEnv { now: 1234 });
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 1234 });
   let mut sink = Vec::new();
   let digest = ImageDigest::parse(&format!("sha256:{}", "a".repeat(64)))?;
   let expected_ref = ImageRef::from_service_digest(DeployService::Botge, &digest);
 
-  // Deploy `up` spawn error triggers auto_rollback.
+  // Deploy `up` spawn error with no previous image.
   runner.push_ok(format!(
     r#"{{"services":{{"botge":{{"image":"{expected_ref}"}}}}}}"#
   )); // compose config
   runner.push_spawn_err("up spawn failed"); // up -d
-  assert_matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(
         &Operation::Deploy {
           service: DeployService::Botge,
@@ -976,24 +983,21 @@ async fn engine_covers_deploy_spawn_rollback_and_prune_edge_cases() -> Result<()
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
   );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("up spawn failed"), "{message}");
 
   // Prune: docker images spawn error.
   runner.push_ok(""); // ps -aq
   runner.push_spawn_err("images spawn err");
-  assert_matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
   );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("images spawn err"), "{message}");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -1032,22 +1036,15 @@ async fn engine_covers_prune_filtering_and_state_persist_err() -> Result<()> {
     }
   );
 
-  // Deploy fails when state.json cannot be persisted (directory at state.json).
+  // Deploy fails early when state.json cannot be read (directory at state.json).
   let state_dir = dir.path().join("state_dir");
   fs::create_dir_all(state_dir.join("state.json"))?;
-  let mut bad_state_cfg = cfg.clone();
+  let mut bad_state_cfg = cfg;
   bad_state_cfg.app_dir = state_dir;
   let bad_state_engine = ControlEngine::new(bad_state_cfg, runner.clone(), MockEnv { now: 1234 });
   let digest_d = ImageDigest::parse(&format!("sha256:{}", "d".repeat(64)))?;
-  let ref_d = ImageRef::from_service_digest(DeployService::Botge, &digest_d);
-  runner.push_ok(format!(
-    r#"{{"services":{{"botge":{{"image":"{ref_d}"}}}}}}"#
-  ));
-  runner.push_ok(""); // up -d
-  runner.push_ok("cid1\n"); // ps -q
-  runner.push_ok(format!("{ref_d}\nhealthy\n")); // inspect
-  assert_matches!(
-    bad_state_engine
+  let (status, message) = result_of(
+    &bad_state_engine
       .execute(
         &Operation::Deploy {
           service: DeployService::Botge,
@@ -1057,11 +1054,10 @@ async fn engine_covers_prune_filtering_and_state_persist_err() -> Result<()> {
         &mut sink,
       )
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
   );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("Failed to read state file"), "{message}");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -1092,15 +1088,14 @@ async fn engine_covers_prune_sidecar_error() -> Result<()> {
   runner.push_ok(""); // ps -aq
   runner.push_ok(""); // images botge
   runner.push_err_code(1, "quantum images err");
-  assert_matches!(
-    engine
+  let (status, message) = result_of(
+    &engine
       .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
       .await,
-    ServerMessage::Result {
-      status: ResultStatus::Error,
-      ..
-    }
   );
+  assert_eq!(status, ResultStatus::Error);
+  assert!(message.contains("docker images"), "{message}");
+  runner.assert_drained();
   Ok(())
 }
 

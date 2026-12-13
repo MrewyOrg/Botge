@@ -20,7 +20,7 @@ use crate::{
   DeployService, ImageDigest, InstanceName,
   compose::{
     ControlEngine,
-    tests::{MockEnv, MockRunner},
+    tests::{MockEnv, MockRunner, assert_err_contains},
   },
   config::InstanceConfig,
   protocol::{Operation, PROTOCOL_VERSION, Request, ResultStatus, ServerMessage},
@@ -45,7 +45,7 @@ async fn client_and_server_roundtrip_over_unix_socket_pair() -> Result<()> {
   runner.push_ok("cid-123\n");
   runner.push_ok(format!("{expected_ref}\nhealthy\n"));
 
-  let engine = ControlEngine::new(cfg, runner, MockEnv { now: 42 });
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 42 });
   let (client_stream, server_stream) = UnixStream::pair()?;
 
   let server_task = tokio::spawn(async move { handle_unix_stream(server_stream, &engine).await });
@@ -83,6 +83,7 @@ async fn client_and_server_roundtrip_over_unix_socket_pair() -> Result<()> {
       .iter()
       .any(|msg| matches!(msg, ServerMessage::Log { .. }))
   );
+  runner.assert_drained();
   Ok(())
 }
 
@@ -94,9 +95,9 @@ async fn client_reports_connect_error_eof_and_malformed_ndjson() -> Result<()> {
     v: PROTOCOL_VERSION,
     op: Operation::Status,
   };
-  assert_matches!(
+  assert_err_contains(
     send_request(&missing, &req, Duration::from_secs(1), |_| {}).await,
-    Err(_)
+    "connect",
   );
 
   // Premature EOF after blank line.
@@ -142,9 +143,9 @@ async fn client_reports_connect_error_eof_and_malformed_ndjson() -> Result<()> {
 
   // Timeout waiting for response.
   let (client3, _server3) = duplex(256);
-  assert_matches!(
+  assert_err_contains(
     send_request_stream(client3, &req, Duration::from_millis(20), |_| {}).await,
-    Err(_)
+    "Timed out",
   );
   Ok(())
 }
@@ -238,48 +239,48 @@ async fn client_reports_stream_io_and_send_timeout_errors() -> Result<()> {
     v: PROTOCOL_VERSION,
     op: Operation::Status,
   };
-  assert_matches!(
+  assert_err_contains(
     send_request_stream(
       FailingStream {
         fail_write: true,
-        fail_flush: false
+        fail_flush: false,
       },
       &req,
       Duration::from_secs(1),
-      |_| {}
+      |_| {},
     )
     .await,
-    Err(_)
+    "write failed",
   );
-  assert_matches!(
+  assert_err_contains(
     send_request_stream(
       FailingStream {
         fail_write: false,
-        fail_flush: true
+        fail_flush: true,
       },
       &req,
       Duration::from_secs(1),
-      |_| {}
+      |_| {},
     )
     .await,
-    Err(_)
+    "flush failed",
   );
-  assert_matches!(
+  assert_err_contains(
     send_request_stream(
       FailingStream {
         fail_write: false,
-        fail_flush: false
+        fail_flush: false,
       },
       &req,
       Duration::from_secs(1),
-      |_| {}
+      |_| {},
     )
     .await,
-    Err(_)
+    "read failed",
   );
-  assert_matches!(
+  assert_err_contains(
     send_request_stream(SlowWriteStream, &req, Duration::from_millis(15), |_| {}).await,
-    Err(_)
+    "Timed out",
   );
   Ok(())
 }

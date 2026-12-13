@@ -1,4 +1,4 @@
-//! Unit tests.
+//! Unit tests for offline `redb` backup and restore operations.
 
 #![expect(
   clippy::missing_errors_doc,
@@ -7,7 +7,7 @@
 )]
 
 use std::{
-  assert_matches, fs,
+  fs,
   os::unix::fs::PermissionsExt as _,
   path::{Path, PathBuf},
 };
@@ -19,7 +19,7 @@ use tempfile::tempdir;
 use super::{INSTALL_SCRIPT, PUT_BACK_SCRIPT, VERIFY_SCRIPT, run_backup, run_restore};
 use crate::{
   InstanceName,
-  compose::tests::MockRunner,
+  compose::tests::{MockRunner, assert_err_contains},
   config::InstanceConfig,
   lock::{ControlLock, LockMode},
   runner::{CommandOutput, CommandRunner, CommandSpec},
@@ -51,32 +51,55 @@ fn test_cfg(dir: &Path) -> Result<InstanceConfig> {
   Ok(cfg)
 }
 
+fn seed_backup_dir(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf> {
+  let bdir = dir.join(name);
+  fs::create_dir_all(&bdir)?;
+  fs::write(bdir.join("botge.redb"), bytes)?;
+  let digest = hex::encode(Sha256::digest(bytes));
+  fs::write(bdir.join("SHA256SUMS"), format!("{digest}  botge.redb\n"))?;
+  Ok(bdir)
+}
+
+fn queue_compose_config_ok(runner: &MockRunner) {
+  runner.push_ok(""); // chown -h lock
+  runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
+}
+
 #[tokio::test]
-async fn backup_verifies_and_restarts_even_on_failure() -> Result<()> {
+async fn backup_rejects_existing_dest_busy_lock_and_bad_data_dir() -> Result<()> {
   let dir = tempdir()?;
   let cfg = test_cfg(dir.path())?;
   let runner = MockRunner::default();
 
   let existing = dir.path().join("existing");
   fs::create_dir_all(&existing)?;
-  assert_matches!(run_backup(&runner, &cfg, &existing).await, Err(_));
+  assert_err_contains(
+    run_backup(&runner, &cfg, &existing).await,
+    "existing backups",
+  );
 
-  // Busy lock rejected.
   let held = ControlLock::try_acquire(&cfg.lock_path, LockMode::Exclusive)?;
-  assert_matches!(
+  assert_err_contains(
     run_backup(&runner, &cfg, &dir.path().join("b1")).await,
-    Err(_)
+    "Another control or backup operation is active",
   );
   drop(held);
 
-  // Unsupported BOTGE_DATA_DIR rejected before stopping.
   let bad_dir = dir.path().join("b_bad");
   runner.push_ok(""); // chown -h lock
   runner.push_ok("cid1\n");
   runner.push_ok(r#"{"WorkingDir":"/custom","Env":["BOTGE_DATA_DIR=/tmp/x"]}"#);
-  assert_matches!(run_backup(&runner, &cfg, &bad_dir).await, Err(_));
+  assert_err_contains(run_backup(&runner, &cfg, &bad_dir).await, "/app/data");
+  runner.assert_drained();
+  Ok(())
+}
 
-  // Copy failure still triggers restart.
+#[tokio::test]
+async fn backup_restarts_container_even_when_copy_fails_and_records_ok_modes() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+
   let fail_dir = dir.path().join("b_fail");
   runner.push_ok(""); // chown -h lock
   runner.push_ok("cid1\n");
@@ -86,15 +109,15 @@ async fn backup_verifies_and_restarts_even_on_failure() -> Result<()> {
   runner.push_ok(""); // stop
   runner.push_err_code(1, "cp failed"); // cp
   runner.push_ok(""); // unconditional restart (up -d)
-  assert_matches!(run_backup(&runner, &cfg, &fail_dir).await, Err(_));
+  assert_err_contains(run_backup(&runner, &cfg, &fail_dir).await, "cp failed");
   assert!(
     runner
       .recorded()
       .iter()
       .any(|spec| spec.args.contains(&"up".to_owned()))
   );
+  runner.assert_drained();
 
-  // Happy path creates botge.redb, image-id, and SHA256SUMS with 0600/0700 modes.
   let cp_runner = BackupCpRunner {
     inner: MockRunner::default(),
   };
@@ -123,46 +146,65 @@ async fn backup_verifies_and_restarts_even_on_failure() -> Result<()> {
     fs::read_to_string(ok_dir.join("image-id"))?,
     "sha256:img123\n"
   );
-
-  // Empty container, verify failure, and restart failure paths.
-  runner.push_ok(""); // empty `ps -q`
-  assert_matches!(
-    run_backup(&runner, &cfg, &dir.path().join("b_no_cid")).await,
-    Err(_)
-  );
-
-  cp_runner.inner.push_ok("cid1\n");
-  cp_runner
-    .inner
-    .push_ok(r#"{"WorkingDir":"/app","Env":["BOTGE_DATA_DIR=/app/data"]}"#);
-  cp_runner.inner.push_ok("sha256:img123\n");
-  cp_runner.inner.push_ok(""); // stop
-  cp_runner.inner.push_ok(""); // cp
-  cp_runner.inner.push_err_code(1, "verify fail"); // verify
-  cp_runner.inner.push_ok(""); // restart
-  assert_matches!(
-    run_backup(&cp_runner, &cfg, &dir.path().join("b_verify_err")).await,
-    Err(_)
-  );
-
-  cp_runner.inner.push_ok("cid1\n");
-  cp_runner
-    .inner
-    .push_ok(r#"{"WorkingDir":"/app","Env":["BOTGE_DATA_DIR=/app/data"]}"#);
-  cp_runner.inner.push_ok("sha256:img123\n");
-  cp_runner.inner.push_ok(""); // stop
-  cp_runner.inner.push_ok(""); // cp
-  cp_runner.inner.push_ok(""); // verify
-  cp_runner.inner.push_err_code(1, "start fail"); // restart fail
-  assert_matches!(
-    run_backup(&cp_runner, &cfg, &dir.path().join("b_start_err")).await,
-    Err(_)
-  );
+  cp_runner.inner.assert_drained();
   Ok(())
 }
 
 #[tokio::test]
-async fn restore_validates_checksum_and_runs_volume_import() -> Result<()> {
+async fn backup_reports_empty_container_verify_error_and_restart_failures() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+
+  runner.push_ok(""); // chown -h lock
+  runner.push_ok(""); // empty `ps -q`
+  assert_err_contains(
+    run_backup(&runner, &cfg, &dir.path().join("b_no_cid")).await,
+    "must be running",
+  );
+  runner.assert_drained();
+
+  let cp_runner = BackupCpRunner {
+    inner: MockRunner::default(),
+  };
+  cp_runner.inner.push_ok(""); // chown -h lock
+  cp_runner.inner.push_ok("cid1\n");
+  cp_runner
+    .inner
+    .push_ok(r#"{"WorkingDir":"/app","Env":["BOTGE_DATA_DIR=/app/data"]}"#);
+  cp_runner.inner.push_ok("sha256:img123\n");
+  cp_runner.inner.push_ok(""); // chown -R stage_dir
+  cp_runner.inner.push_ok(""); // stop
+  cp_runner.inner.push_ok(""); // cp
+  cp_runner.inner.push_err_code(1, "verify fail"); // verify
+  cp_runner.inner.push_ok(""); // restart
+  assert_err_contains(
+    run_backup(&cp_runner, &cfg, &dir.path().join("b_verify_err")).await,
+    "verify fail",
+  );
+  cp_runner.inner.assert_drained();
+
+  cp_runner.inner.push_ok(""); // chown -h lock
+  cp_runner.inner.push_ok("cid1\n");
+  cp_runner
+    .inner
+    .push_ok(r#"{"WorkingDir":"/app","Env":["BOTGE_DATA_DIR=/app/data"]}"#);
+  cp_runner.inner.push_ok("sha256:img123\n");
+  cp_runner.inner.push_ok(""); // chown -R stage_dir
+  cp_runner.inner.push_ok(""); // stop
+  cp_runner.inner.push_ok(""); // cp
+  cp_runner.inner.push_ok(""); // verify
+  cp_runner.inner.push_err_code(1, "start fail"); // restart fail
+  assert_err_contains(
+    run_backup(&cp_runner, &cfg, &dir.path().join("b_start_err")).await,
+    "start fail",
+  );
+  cp_runner.inner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn restore_validates_checksum_and_runs_with_or_without_restart() -> Result<()> {
   let dir = tempdir()?;
   let cfg = test_cfg(dir.path())?;
   let runner = MockRunner::default();
@@ -176,12 +218,11 @@ async fn restore_validates_checksum_and_runs_volume_import() -> Result<()> {
     bdir.join("SHA256SUMS"),
     format!("{}  botge.redb\n", "0".repeat(64)),
   )?;
-  assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
+  assert_err_contains(run_restore(&runner, &cfg, &bdir, false).await, "mismatch");
 
   fs::write(bdir.join("SHA256SUMS"), format!("{digest}  botge.redb\n"))?;
   fs::set_permissions(&bdir, fs::Permissions::from_mode(0o700))?;
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
+  queue_compose_config_ok(&runner);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
   runner.push_ok(""); // verify staged copy
@@ -191,9 +232,7 @@ async fn restore_validates_checksum_and_runs_volume_import() -> Result<()> {
   runner.push_ok(""); // up -d
   run_restore(&runner, &cfg, &bdir, true).await?;
 
-  // start_after = false skips `docker compose up`.
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
+  queue_compose_config_ok(&runner);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
   runner.push_ok(""); // verify staged copy
@@ -201,111 +240,101 @@ async fn restore_validates_checksum_and_runs_volume_import() -> Result<()> {
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
   run_restore(&runner, &cfg, &bdir, false).await?;
+  assert!(
+    !runner
+      .recorded()
+      .last()
+      .is_some_and(|spec| spec.args.contains(&"up".to_owned()))
+  );
+  runner.assert_drained();
+  Ok(())
+}
 
-  // Missing backup files, busy lock, and bad BOTGE_DATA_DIR rejected.
-  assert_matches!(
+#[tokio::test]
+async fn restore_rejects_missing_files_busy_lock_and_bad_data_dir() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_cfg(dir.path())?;
+  let bdir = seed_backup_dir(dir.path(), "backup", b"redb-bytes")?;
+  let runner = MockRunner::default();
+
+  assert_err_contains(
     run_restore(&runner, &cfg, &dir.path().join("missing"), false).await,
-    Err(_)
+    "Missing backup database",
   );
   let held = ControlLock::try_acquire(&cfg.lock_path, LockMode::Exclusive)?;
-  assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
+  assert_err_contains(run_restore(&runner, &cfg, &bdir, false).await, "active");
   drop(held);
 
   runner.push_ok(""); // chown -h lock
   runner.push_ok(
     r#"{"services":{"botge":{"working_dir":"/app","environment":{"BOTGE_DATA_DIR":"/tmp/bad"}}}}"#,
   );
-  assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
+  assert_err_contains(run_restore(&runner, &cfg, &bdir, false).await, "/app/data");
 
-  // Backup and restore intermediate command errors.
+  let empty_bdir = dir.path().join("empty_bdir");
+  fs::create_dir_all(&empty_bdir)?;
+  assert_err_contains(
+    run_restore(&runner, &cfg, &empty_bdir, false).await,
+    "Missing backup database",
+  );
+  fs::write(empty_bdir.join("SHA256SUMS"), b"00  botge.redb\n")?;
+  assert_err_contains(
+    run_restore(&runner, &cfg, &empty_bdir, false).await,
+    "Missing backup database",
+  );
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn backup_and_restore_propagate_compose_command_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+  let bdir = seed_backup_dir(dir.path(), "backup", b"redb-data")?;
   let bdest_err = dir.path().join("backup_err");
+
   runner.push_ok(""); // chown -h lock
   runner.push_err_code(1, "ps err");
-  assert_matches!(run_backup(&runner, &cfg, &bdest_err).await, Err(_));
+  assert_err_contains(run_backup(&runner, &cfg, &bdest_err).await, "ps err");
 
   runner.push_ok(""); // chown -h lock
   runner.push_ok("cid1\n");
   runner.push_ok("{bad-json");
-  assert_matches!(run_backup(&runner, &cfg, &bdest_err).await, Err(_));
+  assert_err_contains(
+    run_backup(&runner, &cfg, &bdest_err).await,
+    "key must be a string",
+  );
 
   runner.push_ok(""); // chown -h lock
   runner.push_ok("cid1\n");
   runner.push_ok(r#"{"WorkingDir":"/app","Env":[]}"#);
   runner.push_ok("   \n"); // empty image ID
-  assert_matches!(run_backup(&runner, &cfg, &bdest_err).await, Err(_));
-
-  // Restore missing SHA256SUMS, missing botge.redb, config err, bad json, missing service, stop err.
-  let empty_bdir = dir.path().join("empty_bdir");
-  fs::create_dir_all(&empty_bdir)?;
-  assert_matches!(run_restore(&runner, &cfg, &empty_bdir, false).await, Err(_));
-  fs::write(empty_bdir.join("SHA256SUMS"), b"00  botge.redb\n")?;
-  assert_matches!(run_restore(&runner, &cfg, &empty_bdir, false).await, Err(_));
+  assert_err_contains(run_backup(&runner, &cfg, &bdest_err).await, "empty image");
 
   runner.push_ok(""); // chown -h lock
   runner.push_err_code(1, "cfg err");
-  assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
+  assert_err_contains(run_restore(&runner, &cfg, &bdir, false).await, "cfg err");
+
   runner.push_ok(""); // chown -h lock
   runner.push_ok("{bad");
-  assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
+  assert_err_contains(
+    run_restore(&runner, &cfg, &bdir, false).await,
+    "key must be a string",
+  );
+
   runner.push_ok(""); // chown -h lock
   runner.push_ok(r#"{"services":{}}"#);
-  assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
+  assert_err_contains(run_restore(&runner, &cfg, &bdir, false).await, "botge");
+
+  queue_compose_config_ok(&runner);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
   runner.push_ok(""); // verify staged copy
   runner.push_err_code(1, "stop err");
-  assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
-  Ok(())
-}
+  assert_err_contains(run_restore(&runner, &cfg, &bdir, false).await, "stop err");
 
-#[tokio::test]
-async fn backup_and_restore_cover_additional_error_paths() -> Result<()> {
-  let dir = tempdir()?;
-  let cfg = test_cfg(dir.path())?;
-  let runner = MockRunner::default();
-  let bdir = dir.path().join("backup");
-  fs::create_dir_all(&bdir)?;
-  let db = bdir.join("botge.redb");
-  fs::write(&db, b"redb-data")?;
-  let hex = hex::encode(Sha256::digest(b"redb-data"));
-  fs::write(bdir.join("SHA256SUMS"), format!("{hex}  botge.redb\n"))?;
-  let bdest_err = dir.path().join("backup_err");
-
-  // Additional backup/restore failure paths: busy lock, empty ps, inspect err, start_after fail.
-  let held2 = ControlLock::try_acquire(&cfg.lock_path, LockMode::Exclusive)?;
-  assert_matches!(run_backup(&runner, &cfg, &bdest_err).await, Err(_));
-  drop(held2);
-
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok("\n"); // empty container id
-  assert_matches!(run_backup(&runner, &cfg, &bdest_err).await, Err(_));
-
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok("cid1\n");
-  runner.push_err_code(1, "inspect cfg err");
-  assert_matches!(run_backup(&runner, &cfg, &bdest_err).await, Err(_));
-
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok("cid1\n");
-  runner.push_ok(r#"{"WorkingDir":"/app","Env":[]}"#);
-  runner.push_err_code(1, "inspect img err");
-  assert_matches!(run_backup(&runner, &cfg, &bdest_err).await, Err(_));
-
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok("cid1\n");
-  runner.push_ok(r#"{"WorkingDir":"/app","Env":[]}"#);
-  runner.push_ok("sha256:abc\n");
-  // /dev/null/sub cannot be created as a directory -> fs::create_dir_all fails.
-  assert_matches!(
-    run_backup(&runner, &cfg, Path::new("/dev/null/sub")).await,
-    Err(_)
-  );
-
-  // Restore with start_after = true when final start fails.
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
+  queue_compose_config_ok(&runner);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
   runner.push_ok(""); // verify staged copy
@@ -313,7 +342,58 @@ async fn backup_and_restore_cover_additional_error_paths() -> Result<()> {
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
   runner.push_err_code(1, "start failed");
-  assert_matches!(run_restore(&runner, &cfg, &bdir, true).await, Err(_));
+  assert_err_contains(
+    run_restore(&runner, &cfg, &bdir, true).await,
+    "start failed",
+  );
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn backup_covers_io_state_and_restart_spawn_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+  let bdir = seed_backup_dir(dir.path(), "backup", b"redb-data")?;
+  let bdest_err = dir.path().join("backup_err");
+
+  let held2 = ControlLock::try_acquire(&cfg.lock_path, LockMode::Exclusive)?;
+  assert_err_contains(run_backup(&runner, &cfg, &bdest_err).await, "active");
+  drop(held2);
+
+  runner.push_ok(""); // chown -h lock
+  runner.push_ok("\n"); // empty container id
+  assert_err_contains(
+    run_backup(&runner, &cfg, &bdest_err).await,
+    "must be running",
+  );
+
+  runner.push_ok(""); // chown -h lock
+  runner.push_ok("cid1\n");
+  runner.push_err_code(1, "inspect cfg err");
+  assert_err_contains(
+    run_backup(&runner, &cfg, &bdest_err).await,
+    "inspect cfg err",
+  );
+
+  runner.push_ok(""); // chown -h lock
+  runner.push_ok("cid1\n");
+  runner.push_ok(r#"{"WorkingDir":"/app","Env":[]}"#);
+  runner.push_err_code(1, "inspect img err");
+  assert_err_contains(
+    run_backup(&runner, &cfg, &bdest_err).await,
+    "inspect img err",
+  );
+
+  runner.push_ok(""); // chown -h lock
+  runner.push_ok("cid1\n");
+  runner.push_ok(r#"{"WorkingDir":"/app","Env":[]}"#);
+  runner.push_ok("sha256:abc\n");
+  assert_err_contains(
+    run_backup(&runner, &cfg, Path::new("/dev/null/sub")).await,
+    "Not a directory",
+  );
 
   // Missing botge.redb after cp triggers sha256_file error; corrupt state.json triggers load error.
   let bdest_nocp = dir.path().join("backup_nocp");
@@ -326,30 +406,37 @@ async fn backup_and_restore_cover_additional_error_paths() -> Result<()> {
   runner.push_ok(""); // cp (did not create botge.redb)
   runner.push_ok(""); // verify
   runner.push_ok(""); // up -d
-  assert_matches!(run_backup(&runner, &cfg, &bdest_nocp).await, Err(_));
+  assert_err_contains(
+    run_backup(&runner, &cfg, &bdest_nocp).await,
+    "No such file or directory",
+  );
 
   fs::write(cfg.app_dir.join("state.json"), "{bad")?;
   runner.push_ok(""); // chown -h lock
-  assert_matches!(
+  assert_err_contains(
     run_backup(&runner, &cfg, &dir.path().join("b_bad_state")).await,
-    Err(_)
+    "Failed to parse state file",
   );
   runner.push_ok(""); // chown -h lock
-  assert_matches!(run_restore(&runner, &cfg, &bdir, false).await, Err(_));
+  assert_err_contains(
+    run_restore(&runner, &cfg, &bdir, false).await,
+    "Failed to parse state file",
+  );
+  runner.assert_drained();
 
-  // Invalid lock path (/) covers ControlLock::try_acquire error; spawn error on restart covers restart_result?.
   let mut bad_lock_cfg = test_cfg(dir.path())?;
   bad_lock_cfg.lock_path = PathBuf::from("/");
-  assert_matches!(
+  assert_err_contains(
     run_backup(&runner, &bad_lock_cfg, &dir.path().join("b_bad_lock")).await,
-    Err(_)
+    "parent directory",
   );
-  assert_matches!(
+  assert_err_contains(
     run_restore(&runner, &bad_lock_cfg, &bdir, false).await,
-    Err(_)
+    "parent directory",
   );
 
-  let cfg2 = test_cfg(dir.path())?;
+  let dir2 = tempdir()?;
+  let cfg2 = test_cfg(dir2.path())?;
   let cp_runner = BackupCpRunner {
     inner: MockRunner::default(),
   };
@@ -362,10 +449,11 @@ async fn backup_and_restore_cover_additional_error_paths() -> Result<()> {
   cp_runner.inner.push_ok(""); // cp
   cp_runner.inner.push_ok(""); // verify
   cp_runner.inner.push_spawn_err("start spawn err");
-  assert_matches!(
+  assert_err_contains(
     run_backup(&cp_runner, &cfg2, &dir.path().join("b_restart_spawn")).await,
-    Err(_)
+    "start spawn err",
   );
+  cp_runner.inner.assert_drained();
   Ok(())
 }
 
@@ -374,32 +462,29 @@ async fn backup_and_restore_cover_chown_errors() -> Result<()> {
   let dir = tempdir()?;
   let cfg2 = test_cfg(dir.path())?;
   let runner = MockRunner::default();
-  let bdir = dir.path().join("backup");
-  fs::create_dir_all(&bdir)?;
-  fs::write(bdir.join("botge.redb"), b"redb-data")?;
-  let hex = hex::encode(Sha256::digest(b"redb-data"));
-  fs::write(bdir.join("SHA256SUMS"), format!("{hex}  botge.redb\n"))?;
+  let bdir = seed_backup_dir(dir.path(), "backup", b"redb-data")?;
 
-  // chown -h lock failure and create_user_stage_dir failure propagate cleanly.
   runner.push_err_code(1, "chown lock err");
-  assert_matches!(
+  assert_err_contains(
     run_backup(&runner, &cfg2, &dir.path().join("b_chown_err")).await,
-    Err(_)
+    "chown lock err",
   );
   runner.push_err_code(1, "chown lock err");
-  assert_matches!(run_restore(&runner, &cfg2, &bdir, false).await, Err(_));
+  assert_err_contains(
+    run_restore(&runner, &cfg2, &bdir, false).await,
+    "chown lock err",
+  );
 
   runner.push_ok(""); // chown -h lock
   runner.push_ok("cid1\n");
   runner.push_ok(r#"{"WorkingDir":"/app","Env":[]}"#);
   runner.push_ok("sha256:abc\n");
   runner.push_err_code(1, "chown stage err");
-  assert_matches!(
+  assert_err_contains(
     run_backup(&runner, &cfg2, &dir.path().join("b_stage_err")).await,
-    Err(_)
+    "chown stage err",
   );
 
-  // Non-zero exit on restart after backup propagates cleanly.
   runner.push_ok(""); // chown -h lock
   runner.push_ok("cid1\n");
   runner.push_ok(r#"{"WorkingDir":"/app","Env":[]}"#);
@@ -409,19 +494,20 @@ async fn backup_and_restore_cover_chown_errors() -> Result<()> {
   runner.push_ok(""); // cp
   runner.push_ok(""); // verify
   runner.push_err_code(1, "up failed");
-  assert_matches!(
+  assert_err_contains(
     run_backup(&runner, &cfg2, &dir.path().join("b_restart_fail")).await,
-    Err(_)
+    "up failed",
   );
 
-  // Missing SHA256SUMS fails restore; start_after = false succeeds without up -d.
   let no_sums = dir.path().join("no_sums");
   fs::create_dir_all(&no_sums)?;
   fs::write(no_sums.join("botge.redb"), b"redb-data")?;
-  assert_matches!(run_restore(&runner, &cfg2, &no_sums, false).await, Err(_));
+  assert_err_contains(
+    run_restore(&runner, &cfg2, &no_sums, false).await,
+    "SHA256SUMS",
+  );
 
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
+  queue_compose_config_ok(&runner);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged_db
   runner.push_ok(""); // verify staged copy
@@ -429,6 +515,7 @@ async fn backup_and_restore_cover_chown_errors() -> Result<()> {
   runner.push_ok(""); // run install
   runner.push_ok(""); // run verify
   run_restore(&runner, &cfg2, &bdir, false).await?;
+  runner.assert_drained();
   Ok(())
 }
 
@@ -437,13 +524,10 @@ async fn backup_and_restore_cover_fs_and_metadata_errors() -> Result<()> {
   let dir = tempdir()?;
   let cfg2 = test_cfg(dir.path())?;
   let runner = MockRunner::default();
-  let bdir = dir.path().join("backup");
-  fs::create_dir_all(&bdir)?;
-  fs::write(bdir.join("botge.redb"), b"redb-data")?;
+  let bdir = seed_backup_dir(dir.path(), "backup", b"redb-data")?;
   let hex = hex::encode(Sha256::digest(b"redb-data"));
-  fs::write(bdir.join("SHA256SUMS"), format!("{hex}  botge.redb\n"))?;
 
-  // 1) Unreadable SHA256SUMS (0000) fails read_to_string; unreadable botge.redb (0000) fails sha256_file.
+  // Unreadable SHA256SUMS (0000) fails read_to_string; unreadable botge.redb (0000) fails sha256_file.
   let sums_dir_bak = dir.path().join("sums_dir_bak");
   fs::create_dir_all(&sums_dir_bak)?;
   fs::write(sums_dir_bak.join("SHA256SUMS"), b"x")?;
@@ -457,7 +541,7 @@ async fn backup_and_restore_cover_fs_and_metadata_errors() -> Result<()> {
     sums_dir_bak.join("SHA256SUMS"),
     fs::Permissions::from_mode(0o600),
   )?;
-  assert_matches!(res_sums, Err(_));
+  assert_err_contains(res_sums, "Permission denied");
 
   let db_dir_bak = dir.path().join("db_dir_bak");
   fs::create_dir_all(&db_dir_bak)?;
@@ -475,47 +559,46 @@ async fn backup_and_restore_cover_fs_and_metadata_errors() -> Result<()> {
     db_dir_bak.join("botge.redb"),
     fs::Permissions::from_mode(0o600),
   )?;
-  assert_matches!(res_db, Err(_));
+  assert_err_contains(res_db, "SHA-256");
 
-  // 2) chown -R staged_db failure in run_restore.
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
+  queue_compose_config_ok(&runner);
   runner.push_ok(""); // chown -R stage_dir
   runner.push_err_code(1, "chown staged db err");
-  assert_matches!(run_restore(&runner, &cfg2, &bdir, false).await, Err(_));
+  assert_err_contains(
+    run_restore(&runner, &cfg2, &bdir, false).await,
+    "chown staged db err",
+  );
 
-  // 3) create_user_stage_dir failure in run_restore when home_dir is a file.
   let mut file_home_cfg = test_cfg(dir.path())?;
   let file_home = dir.path().join("home_as_file");
   fs::write(&file_home, b"not-a-dir")?;
   file_home_cfg.home_dir = file_home;
-  runner.push_ok(""); // chown -h lock
-  runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
-  assert_matches!(
+  queue_compose_config_ok(&runner);
+  assert_err_contains(
     run_restore(&runner, &file_home_cfg, &bdir, false).await,
-    Err(_)
+    "File exists",
   );
+  runner.assert_drained();
 
-  // 4) write_backup_metadata error paths (image-id dir, missing db_dest, SHA256SUMS dir).
   let meta_dir1 = dir.path().join("meta1");
   fs::create_dir_all(meta_dir1.join("image-id"))?;
-  assert_matches!(
+  assert_err_contains(
     super::write_backup_metadata(&meta_dir1, &bdir.join("botge.redb"), "img"),
-    Err(_)
+    "directory",
   );
 
   let meta_dir2 = dir.path().join("meta2");
   fs::create_dir_all(&meta_dir2)?;
-  assert_matches!(
+  assert_err_contains(
     super::write_backup_metadata(&meta_dir2, &meta_dir2.join("missing.redb"), "img"),
-    Err(_)
+    "SHA-256",
   );
 
   let meta_dir3 = dir.path().join("meta3");
   fs::create_dir_all(meta_dir3.join("SHA256SUMS"))?;
-  assert_matches!(
+  assert_err_contains(
     super::write_backup_metadata(&meta_dir3, &bdir.join("botge.redb"), "img"),
-    Err(_)
+    "directory",
   );
   Ok(())
 }
@@ -524,15 +607,10 @@ async fn backup_and_restore_cover_fs_and_metadata_errors() -> Result<()> {
 async fn restore_verifies_the_backup_before_touching_the_live_database() -> Result<()> {
   let dir = tempdir()?;
   let cfg = test_cfg(dir.path())?;
-  let bdir = dir.path().join("backup");
-  fs::create_dir_all(&bdir)?;
-  fs::write(bdir.join("botge.redb"), b"corrupt")?;
-  let digest = hex::encode(Sha256::digest(b"corrupt"));
-  fs::write(bdir.join("SHA256SUMS"), format!("{digest}  botge.redb\n"))?;
+  let bdir = seed_backup_dir(dir.path(), "backup", b"corrupt")?;
   let compose_config = r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#;
   let is_stop = |spec: &CommandSpec| spec.args.iter().any(|arg| arg == "stop");
 
-  // A backup that fails verification stops nothing and installs nothing.
   let runner = MockRunner::default();
   runner.push_ok(""); // chown -h lock
   runner.push_ok(compose_config);
@@ -551,8 +629,8 @@ async fn restore_verifies_the_backup_before_touching_the_live_database() -> Resu
   assert!(!calls.iter().any(is_stop));
   let staged_check = calls.last().map_or_else(Vec::new, |spec| spec.args.clone());
   assert!(staged_check.ends_with(&["--verify-database".to_owned(), "/restore.redb".to_owned()]));
+  runner.assert_drained();
 
-  // A good backup keeps the previous database as one `.pre-restore` copy beside `botge.redb`.
   let runner = MockRunner::default();
   for stdout in ["", compose_config, "", "", "", "", "", ""] {
     runner.push_ok(stdout);
@@ -568,8 +646,8 @@ async fn restore_verifies_the_backup_before_touching_the_live_database() -> Resu
   });
   assert_eq!(stop.map(|at| at + 1), install);
   assert!(stop > Some(0));
+  runner.assert_drained();
 
-  // When the installed copy fails verification, the previous database is put back.
   let runner = MockRunner::default();
   for stdout in ["", compose_config, "", "", "", "", ""] {
     runner.push_ok(stdout);
@@ -589,7 +667,7 @@ async fn restore_verifies_the_backup_before_touching_the_live_database() -> Resu
     .last()
     .map_or_else(Vec::new, |spec| spec.args.clone());
   assert!(put_back.iter().any(|arg| arg == PUT_BACK_SCRIPT));
-
+  runner.assert_drained();
   Ok(())
 }
 
@@ -597,14 +675,9 @@ async fn restore_verifies_the_backup_before_touching_the_live_database() -> Resu
 async fn a_failed_install_reports_what_was_put_back_and_started() -> Result<()> {
   let dir = tempdir()?;
   let cfg = test_cfg(dir.path())?;
-  let bdir = dir.path().join("backup");
-  fs::create_dir_all(&bdir)?;
-  fs::write(bdir.join("botge.redb"), b"good")?;
-  let digest = hex::encode(Sha256::digest(b"good"));
-  fs::write(bdir.join("SHA256SUMS"), format!("{digest}  botge.redb\n"))?;
+  let bdir = seed_backup_dir(dir.path(), "backup", b"good")?;
   let compose_config = r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#;
 
-  // With --start, Botge is started again on the database that was put back.
   let runner = MockRunner::default();
   for stdout in ["", compose_config, "", "", "", ""] {
     runner.push_ok(stdout);
@@ -621,8 +694,8 @@ async fn a_failed_install_reports_what_was_put_back_and_started() -> Result<()> 
      failed.: "
   ));
   assert!(error.ends_with("install failed"));
+  runner.assert_drained();
 
-  // If Botge then fails to start, or the put-back itself fails, the error says so.
   let runner = MockRunner::default();
   for stdout in ["", compose_config, "", "", "", ""] {
     runner.push_ok(stdout);
@@ -635,6 +708,8 @@ async fn a_failed_install_reports_what_was_put_back_and_started() -> Result<()> 
     .err()
     .map(|error| error.to_string());
   assert!(error.is_some_and(|text| text.contains("put back, but Botge did not start")));
+  runner.assert_drained();
+
   let runner = MockRunner::default();
   for stdout in ["", compose_config, "", "", "", ""] {
     runner.push_ok(stdout);
@@ -646,6 +721,7 @@ async fn a_failed_install_reports_what_was_put_back_and_started() -> Result<()> 
     .err()
     .map(|error| error.to_string());
   assert!(error.is_some_and(|text| text.contains("/app/data/botge.redb.pre-restore")));
+  runner.assert_drained();
   Ok(())
 }
 
