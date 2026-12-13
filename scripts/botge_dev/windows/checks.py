@@ -101,8 +101,10 @@ def test_command() -> None:
     if sys.platform == 'win32':
         _test(windows_root, dotnet, APP_TESTS, assembly='Botge', extra=('-p:Platform=x64',))
     reports = sorted(results.glob('*/coverage.cobertura.xml'))
-    if not reports:
-        fail('Coverlet did not write a coverage report.')
+    expected_reports = 2 if sys.platform == 'win32' else 1
+    if len(reports) < expected_reports:
+        msg = f'Coverlet wrote {len(reports)} coverage report(s); need {expected_reports}.'
+        fail(msg)
     failures = check_windows_coverage(reports)
     if failures:
         fail('\n'.join(failures))

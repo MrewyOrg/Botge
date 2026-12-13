@@ -51,7 +51,7 @@ public sealed class CatalogHistoryTests
         using var discoveryHttp = new HttpClient(gate);
         var emotes = new EmotesModel(api, new SevenTvDiscovery(discoveryHttp), "1");
         var late = emotes.LoadDiscoveryAsync(DiscoveryMode.Top, 2);
-        await Task.Delay(50);
+        await gate.FirstEntered;
         await emotes.LoadDiscoveryAsync(DiscoveryMode.Trending, 1);
         gate.Release();
         await late;
@@ -106,8 +106,11 @@ public sealed class CatalogHistoryTests
 
     private sealed class DiscoveryGate : HttpMessageHandler
     {
+        private readonly TaskCompletionSource _firstEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _calls;
+
+        public Task FirstEntered => _firstEntered.Task;
 
         public void Release() => _gate.TrySetResult();
 
@@ -118,6 +121,7 @@ public sealed class CatalogHistoryTests
             var call = Interlocked.Increment(ref _calls);
             if (call == 1)
             {
+                _ = _firstEntered.TrySetResult();
                 await _gate.Task.WaitAsync(cancellationToken);
             }
 

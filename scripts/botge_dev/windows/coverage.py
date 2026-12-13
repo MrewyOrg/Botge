@@ -28,7 +28,11 @@ def check_windows_coverage(reports: list[Path], *, minimum: int = DEFAULT_MINIMU
     failures: list[str] = []
     for report in reports:
         tree = ET.parse(report)  # noqa: S314 - Coverlet wrote this file locally.
-        for package in tree.getroot().iter('package'):
+        packages = list(tree.getroot().iter('package'))
+        if not packages:
+            failures.append(f'{report.name} contains no coverage packages.')
+            continue
+        for package in packages:
             failures.extend(_package_failures(package, minimum))
     return failures
 
