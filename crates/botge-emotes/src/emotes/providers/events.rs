@@ -19,6 +19,20 @@ use super::ProviderClient;
 /// How long the session waits for a 7TV hello or heartbeat before reconnecting.
 const HEARTBEAT: Duration = Duration::from_secs(60);
 
+/// Pause before reconnecting after the 7TV watcher disconnects or errors.
+#[cfg(not(test))]
+const RECONNECT_DELAY: Duration = Duration::from_secs(10);
+/// Shortened reconnect pause under `#[cfg(test)]` so loopback reconnect tests stay sub-second.
+#[cfg(test)]
+const RECONNECT_DELAY: Duration = Duration::from_millis(25);
+
+/// How often an active session reconciles cached 7TV set subscriptions.
+#[cfg(not(test))]
+const SUBSCRIPTION_REFRESH: Duration = Duration::from_secs(5);
+/// Shortened subscription reconciliation cadence under `#[cfg(test)]`.
+#[cfg(test)]
+const SUBSCRIPTION_REFRESH: Duration = Duration::from_millis(25);
+
 /// What the session loop does after a text frame.
 enum Event {
   /// The server confirmed the connection is alive.
@@ -41,7 +55,7 @@ impl ProviderClient {
         tracing::warn!(%error, message = "7TV event stream disconnected");
       }
       self.reconnects.fetch_add(1, Ordering::Relaxed);
-      tokio::time::sleep(Duration::from_secs(10)).await;
+      tokio::time::sleep(RECONNECT_DELAY).await;
     }
   }
 
@@ -69,7 +83,7 @@ impl ProviderClient {
     // Refresh snapshots after reconnect so changes missed while offline are recovered.
     self.expire_sets(None).await;
     let mut subscriptions = BTreeSet::new();
-    let mut refresh = tokio::time::interval(Duration::from_secs(5));
+    let mut refresh = tokio::time::interval(SUBSCRIPTION_REFRESH);
     let heartbeat = tokio::time::sleep(HEARTBEAT);
     tokio::pin!(heartbeat);
     loop {

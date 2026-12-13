@@ -5,8 +5,10 @@ import platform
 import shutil
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 from typing import Annotated
+from urllib.error import URLError
 from urllib.request import urlopen
 
 import cyclopts
@@ -29,6 +31,24 @@ PINNED_BUILDS: dict[tuple[str, str], tuple[str, str]] = {
 }
 
 
+RETRY_BACKOFFS: tuple[float, ...] = (1.0, 2.0)
+
+
+def _download_archive(url: str, dest: Path) -> None:
+    """Download `url` to `dest` with bounded retries on transient network errors."""
+    attempts = len(RETRY_BACKOFFS) + 1
+    for attempt in range(attempts):
+        try:
+            with urlopen(url, timeout=120) as response, dest.open('wb') as handle:  # noqa: S310 - Pinned GitHub release URL verified by SHA-256.
+                shutil.copyfileobj(response, handle)
+        except (URLError, TimeoutError, OSError) as exc:
+            if attempt >= len(RETRY_BACKOFFS):
+                fail(f'Failed to download FFmpeg after {attempts} attempts: {exc}')
+            time.sleep(RETRY_BACKOFFS[attempt])
+        else:
+            return
+
+
 def install_test_ffmpeg(
     install_dir: Path,
     *,
@@ -48,8 +68,7 @@ def install_test_ffmpeg(
     with tempfile.TemporaryDirectory(prefix='botge-ffmpeg-') as temporary:
         temp_dir = Path(temporary)
         archive = temp_dir / 'ffmpeg.tar.xz'
-        with urlopen(url, timeout=120) as response, archive.open('wb') as handle:  # noqa: S310 - Pinned GitHub release URL verified by SHA-256.
-            shutil.copyfileobj(response, handle)
+        _download_archive(url, archive)
         with archive.open('rb') as handle:
             actual = hashlib.file_digest(handle, 'sha256').hexdigest()
         if actual != expected_sha256:

@@ -28,6 +28,10 @@ fn shared_and_exclusive_lock_semantics_hold() -> Result<()> {
   assert_matches!(excl_while_shared, LockOutcome::Busy);
 
   drop(shared_one);
+  assert_matches!(
+    ControlLock::try_acquire(&lock_path, LockMode::Exclusive)?,
+    LockOutcome::Busy
+  );
   drop(shared_two);
 
   let excl = ControlLock::try_acquire(&lock_path, LockMode::Exclusive)?;

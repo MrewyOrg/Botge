@@ -7,6 +7,7 @@ import tarfile
 from collections.abc import Mapping
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import URLError
 
 import pytest
 from botge_dev.core.process import CommandResult
@@ -83,6 +84,7 @@ def test_rust_coverage_gate() -> None:
         {'data': [{'totals': {'branches': {'count': 0}}, 'files': []}]},
         {'data': [{'totals': {'branches': {}}, 'files': []}]},
         {'data': [{'totals': {'branches': {'count': True}}, 'files': []}]},
+        {'data': [{'totals': {'branches': {'count': 1}}, 'files': []}]},
     ]
     for bad_val in bad_values:
         with pytest.raises(ValueError, match=r'.+'):
@@ -171,6 +173,8 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
             return CommandResult(0, 'nightly-2026-11-23-aarch64 (default)', '')
         if 'report' in cmd:
             return CommandResult(0, cov_json, '')
+        if 'miri' in cmd:
+            return CommandResult(0, 'running 3 tests\n', '')
         return CommandResult(0, '', '')
 
     def _which(name: str) -> str:
@@ -258,6 +262,7 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         'target/stable',
     ) in calls
     assert all('nightly-bench' not in ' '.join(cmd) for cmd in calls if '+1.100.0' in cmd)
+    assert sum(1 for cmd in calls if cmd[:2] == ('/usr/bin/cargo', '+1.100.0')) == 1
     assert sum(1 for cmd in calls if cmd[:3] == ('/usr/bin/cargo', 'miri', 'test')) == len(
         checks.MIRI_COMMANDS
     )
@@ -271,6 +276,14 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         '--',
         'stack',
     ) in calls
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', return_value=CommandResult(0, 'running 0 tests\n', '')),
+        pytest.raises(SystemExit, match='Miri filter matched zero tests'),
+    ):
+        checks.miri_command()
 
 
 def test_install_test_ffmpeg(tmp_path: Path) -> None:
@@ -295,10 +308,27 @@ def test_install_test_ffmpeg(tmp_path: Path) -> None:
         patch.object(ffmpeg, 'PINNED_BUILDS', {('Linux', 'x86_64'): (plat, actual_sha)}),
         patch.object(ffmpeg.platform, 'system', return_value='Linux'),
         patch.object(ffmpeg.platform, 'machine', return_value='x86_64'),
-        patch.object(ffmpeg, 'urlopen', return_value=io.BytesIO(archive_bytes)),
+        patch.object(
+            ffmpeg,
+            'urlopen',
+            side_effect=[URLError('transient'), io.BytesIO(archive_bytes)],
+        ),
+        patch.object(ffmpeg.time, 'sleep') as sleep_mock,
     ):
         ffmpeg.install_ffmpeg_command(dest)
     assert (dest / 'ffmpeg').is_file()
+    sleep_mock.assert_called_once_with(ffmpeg.RETRY_BACKOFFS[0])
+
+    with (
+        patch.object(ffmpeg, 'PINNED_BUILDS', {('Linux', 'x86_64'): (plat, actual_sha)}),
+        patch.object(ffmpeg.platform, 'system', return_value='Linux'),
+        patch.object(ffmpeg.platform, 'machine', return_value='x86_64'),
+        patch.object(ffmpeg, 'urlopen', side_effect=URLError('offline')),
+        patch.object(ffmpeg.time, 'sleep') as sleep_mock2,
+        pytest.raises(SystemExit, match='Failed to download FFmpeg after 3 attempts'),
+    ):
+        ffmpeg.install_test_ffmpeg(tmp_path / 'fail')
+    assert sleep_mock2.call_count == len(ffmpeg.RETRY_BACKOFFS)
     assert (dest / 'ffprobe').is_file()
 
     with (

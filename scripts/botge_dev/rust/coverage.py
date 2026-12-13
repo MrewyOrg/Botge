@@ -66,6 +66,9 @@ def _check_data_entry(entry: object, *, only_files: tuple[str, ...] = ()) -> tup
     if not isinstance(files, list):
         msg = 'Rust coverage data entry is missing files'
         raise TypeError(msg)
+    if not files:
+        msg = 'Rust coverage data entry has no file entries'
+        raise ValueError(msg)
     matched = False
     failures: list[str] = []
     for file_entry in cast('list[object]', files):
