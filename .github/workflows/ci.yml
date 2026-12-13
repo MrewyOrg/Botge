@@ -107,6 +107,9 @@ jobs:
       analysis:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.analysis || 'false' }}
+      lang-proofs:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.lang-proofs || 'false' }}
       core-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.core-proofs || 'false' }}
@@ -188,8 +191,8 @@ jobs:
       needs.changes.result == 'success' && (needs.changes.outputs.quantum-proofs == 'true' ||
       needs.changes.outputs.qsharp == 'true' || needs.changes.outputs.chemistry-proofs == 'true' ||
       needs.changes.outputs.chemistry == 'true' || needs.changes.outputs.analysis-proofs == 'true'
-      || needs.changes.outputs.analysis == 'true' || needs.changes.outputs.core-proofs == 'true' ||
-      needs.changes.outputs.latex == 'true')
+      || needs.changes.outputs.analysis == 'true' || needs.changes.outputs.lang-proofs == 'true' ||
+      needs.changes.outputs.core-proofs == 'true' || needs.changes.outputs.latex == 'true')
     uses: $/.github/workflows/_ci-science.yml
     with:
       quantum-proofs: ${{ needs.changes.outputs.quantum-proofs == 'true' }}
@@ -198,6 +201,7 @@ jobs:
       chemistry: ${{ needs.changes.outputs.chemistry == 'true' }}
       analysis-proofs: ${{ needs.changes.outputs.analysis-proofs == 'true' }}
       analysis: ${{ needs.changes.outputs.analysis == 'true' }}
+      lang-proofs: ${{ needs.changes.outputs.lang-proofs == 'true' }}
       core-proofs: ${{ needs.changes.outputs.core-proofs == 'true' }}
       latex: ${{ needs.changes.outputs.latex == 'true' }}
 

@@ -21,6 +21,7 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
         "botge-chemistry",
         "botge-commands",
         "botge-domain",
+        "botge-lang",
         "botge-storage",
         "botge-discord",
         "botge-activity",
@@ -34,10 +35,15 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
     ("botge-lang", &[][..]),
     ("botge-quantum", &["botge-domain"][..]),
     ("botge-storage", &["botge-domain"][..]),
-    ("botge-emotes", &["botge-domain"][..]),
+    ("botge-emotes", &["botge-domain", "botge-lang"][..]),
     (
       "botge-app",
-      &["botge-domain", "botge-storage", "botge-emotes"][..],
+      &[
+        "botge-domain",
+        "botge-storage",
+        "botge-emotes",
+        "botge-lang",
+      ][..],
     ),
     (
       "botge-commands",
@@ -120,6 +126,38 @@ fn sibling_manifest(metadata: &Value, package: &Value, name: &str) -> Result<()>
   Ok(())
 }
 
+/// Returns the infrastructure dependencies forbidden inside `owner`.
+fn forbidden_infrastructure(owner: &str) -> &'static [&'static str] {
+  match owner {
+    "botge-app" => &[
+      "axum",
+      "serenity",
+      "songbird",
+      "reqwest",
+      "redb",
+      "tokio-tungstenite",
+    ],
+    "botge-storage" => &["axum", "serenity", "songbird", "reqwest", "tokio"],
+    "botge-emotes" => &["redb", "axum", "serenity", "songbird"],
+    "botge-activity" => &["redb", "serenity", "songbird", "reqwest"],
+    "botge-commands" => &["axum", "redb", "reqwest", "songbird"],
+    "botge-discord" => &["axum", "redb", "songbird"],
+    "botge-voice" => &["axum", "redb", "reqwest"],
+    "botge-quantum" => &["axum", "redb", "serenity", "songbird", "tokio-tungstenite"],
+    "botge-lang" => &[
+      "axum",
+      "redb",
+      "reqwest",
+      "serenity",
+      "songbird",
+      "tokio-tungstenite",
+    ],
+    "botge-control" => &["axum", "serenity", "songbird", "redb", "tokio-tungstenite"],
+    "botge" => &["redb"],
+    _ => &[],
+  }
+}
+
 #[test]
 fn production_dependencies_follow_application_boundaries() -> Result<()> {
   let output = Command::new(env!("CARGO"))
@@ -187,26 +225,7 @@ fn production_dependencies_follow_application_boundaries() -> Result<()> {
           .any(|feature| feature.as_str() == Some("test-util")),
         "Production dependency enables fixtures: {name} -> {target}"
       );
-      let forbidden: &[&str] = match name {
-        "botge-app" => &[
-          "axum",
-          "serenity",
-          "songbird",
-          "reqwest",
-          "redb",
-          "tokio-tungstenite",
-        ],
-        "botge-storage" => &["axum", "serenity", "songbird", "reqwest", "tokio"],
-        "botge-emotes" => &["redb", "axum", "serenity", "songbird"],
-        "botge-activity" => &["redb", "serenity", "songbird", "reqwest"],
-        "botge-commands" => &["axum", "redb", "reqwest", "songbird"],
-        "botge-discord" => &["axum", "redb", "songbird"],
-        "botge-voice" => &["axum", "redb", "reqwest"],
-        "botge-quantum" => &["axum", "redb", "serenity", "songbird", "tokio-tungstenite"],
-        "botge-control" => &["axum", "serenity", "songbird", "redb", "tokio-tungstenite"],
-        "botge" => &["redb"],
-        _ => &[],
-      };
+      let forbidden = forbidden_infrastructure(name);
       assert!(
         !forbidden.contains(&target),
         "Infrastructure crossed a responsibility boundary: {name} -> {target}"

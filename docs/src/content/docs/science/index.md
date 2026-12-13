@@ -16,13 +16,15 @@ interval/exhaustive certificate proofs:
 - **[Analysis & Path Integrals](/Botge/science/analysis/)**: Samples an exact Cholesky Gaussian
   bridge over a 1D Euclidean harmonic lattice with Mehler continuum convergence metrics for
   `/path-emote`.
+- **[BotgeLang](/Botge/science/botgelang/)**: Pure Lean 4 ($D_4 \times \mathcal{T} \times
+  \mathcal{C}$) algebraic compiler and verified `FFmpeg` lowering for `+emote`.
 
-All three sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
-an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
-outcome.
+All sidecars and `botge_lang` enforce strict input bounds: on failure or rejection, Botge reports
+the diagnostic rather than falling back to unverified behavior.
 
 ## Formal LaTeX specifications
 
 - [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex)
 - [botge-chemistry.tex](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex)
 - [botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)
+- [botge-lang.tex](https://github.com/MrewyOrg/Botge/blob/main/lang/docs/botge-lang.tex)

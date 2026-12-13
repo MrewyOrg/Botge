@@ -9,7 +9,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{NAMES, analysis, chemistry, clear, quantum, quotes, stacks};
+use super::{analysis, chemistry, clear, quantum, quotes, stacks};
 
 /// Creates a Discord text option with the common input length limit.
 fn input(name: &str, description: &str) -> CreateCommandOption {
@@ -118,36 +118,12 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
   let [post, list, save, delete] = quotes::definitions();
   [
     (
-      NAMES[0],
+      "emote-shortcuts",
       command(
-        NAMES[0],
-        "Send one emote or combine emotes, custom emoji, and Discord images",
+        "emote-shortcuts",
+        "Find the shortest unique name for each emote",
       )
       .add_option(
-        input(
-          "emotes",
-          "Space-separated emote names, custom emoji or Discord image URLs",
-        )
-        .required(true)
-        .set_autocomplete(true),
-      )
-      .add_option(
-        integer(
-          "size",
-          "Provider image scale (1–4; nearest available size)",
-          4,
-        )
-        .set_autocomplete(true),
-      )
-      .add_option(toggle(
-        "fullsize",
-        "Use the largest provider scale (up to 4)",
-      ))
-      .add_option(toggle("stretch", "Stretch overlays to fill their column")),
-    ),
-    (
-      NAMES[1],
-      command(NAMES[1], "Find the shortest unique name for each emote").add_option(
         input("emotes", "Space-separated emote names")
           .required(true)
           .set_autocomplete(true),

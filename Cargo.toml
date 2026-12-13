@@ -24,6 +24,7 @@ botge-commands = { path = 'crates/botge-commands', version = '7.4.0' }
 botge-discord = { path = 'crates/botge-discord', version = '7.4.0' }
 botge-domain = { path = 'crates/botge-domain', version = '7.4.0' }
 botge-emotes = { path = 'crates/botge-emotes', version = '7.4.0' }
+botge-lang = { path = 'crates/botge-lang', version = '7.4.0' }
 botge-quantum = { path = 'crates/botge-quantum', version = '7.4.0' }
 botge-storage = { path = 'crates/botge-storage', version = '7.4.0' }
 botge-test-support = { path = 'crates/botge-test-support', version = '7.4.0' }

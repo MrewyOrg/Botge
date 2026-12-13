@@ -10,6 +10,7 @@
 
 mod layout;
 mod probe;
+mod transform;
 mod webp;
 
 use std::{
@@ -20,6 +21,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
+use botge_lang::{CanonicalTransform, TemporalTransform};
 use futures_util::future::join_all;
 use reqwest::{Client, Url};
 use serde::Deserialize;
@@ -40,6 +42,9 @@ const MAX_ATTACHMENT: usize = 20 * 1024 * 1024;
 // Bound simultaneous decoder canvases and the source animation's decoded pixel work.
 const MAX_SOURCE_PIXELS: u64 = 16 * 1024 * 1024;
 const MAX_FRAME_PIXELS: u64 = 256 * 1024 * 1024;
+const MAX_REVERSE_PIXELS: u64 = 32 * 1024 * 1024;
+const MAX_DURATION_MS: u64 = 60_000;
+const MAX_LOOP_FRAMES: usize = 32_767;
 // Chromium treats delays at or below 10 ms as 100 ms; use the first unaffected millisecond.
 const MIN_WEBP_FRAME_MS: u64 = 11;
 const IMAGE_FORMATS: &str = "png_pipe,jpeg_pipe,gif,webp_pipe,webp_anim,apng";
@@ -62,6 +67,8 @@ pub struct Layer {
   url: Url,
   /// Place this input over the current column when a preceding layer exists.
   pub overlay: bool,
+  /// Canonical `BotgeLang` per-emote spatial, temporal, and color transform.
+  pub transform: CanonicalTransform,
 }
 
 impl Layer {
@@ -85,6 +92,13 @@ impl Layer {
     &self.url
   }
 
+  /// Attaches a compiled [`CanonicalTransform`] to this layer.
+  #[must_use]
+  pub const fn with_transform(mut self, transform: CanonicalTransform) -> Self {
+    self.transform = transform;
+    self
+  }
+
   /// Accepts a catalog entry whose image URL passes the rules for its declared provider.
   #[cfg(test)]
   #[must_use]
@@ -92,6 +106,7 @@ impl Layer {
     Some(Self {
       url: cdn_url(&emote.image)?,
       overlay: emote.overlaying,
+      transform: CanonicalTransform::default(),
     })
   }
 
@@ -101,6 +116,7 @@ impl Layer {
     Some(Self {
       url: cdn_url(emote.image_at(scale))?,
       overlay: emote.overlaying,
+      transform: CanonicalTransform::default(),
     })
   }
 
@@ -142,6 +158,7 @@ impl Layer {
     Some(Self {
       url,
       overlay: false,
+      transform: CanonicalTransform::default(),
     })
   }
 }
@@ -278,6 +295,7 @@ pub async fn compose(
         duration_ms,
         path: file,
         overlay: layer.overlay,
+        transform: layer.transform,
         webp_animation,
       });
     }
@@ -344,6 +362,7 @@ pub async fn compose_sequence(
         duration_ms: None,
         path: file,
         overlay: false,
+        transform: CanonicalTransform::default(),
         webp_animation: None,
       });
     }
@@ -489,7 +508,7 @@ pub async fn compose_sequence(
 ///
 /// [`inspect`] rejects zero dimensions and bounds decoded pixel counts before construction
 /// reaches layout planning.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 struct Dimensions {
   width: u32,
   height: u32,
@@ -500,11 +519,35 @@ struct Dimensions {
 /// Probed media staged for one render. The composition owns the temporary directory.
 struct Asset {
   info: Dimensions,
-  /// The duration of one playback cycle, or `None` for a static image.
+  /// The duration of one raw playback cycle, or `None` for a static image.
   duration_ms: Option<u64>,
   path: PathBuf,
   overlay: bool,
+  transform: CanonicalTransform,
   webp_animation: Option<WebpAnimation>,
+}
+
+impl Asset {
+  /// Returns the post-transform playback cycle duration in milliseconds.
+  fn effective_duration_ms(&self) -> Option<u64> {
+    self
+      .transform
+      .temporal
+      .effective_duration_ms(self.duration_ms)
+  }
+
+  /// Returns decoded dimensions after canonical dihedral rotation (`90`/`270` deg swaps axes).
+  const fn effective_dimensions(&self) -> Dimensions {
+    if self.transform.dihedral.rot % 2 == 1 {
+      Dimensions {
+        width: self.info.height,
+        height: self.info.width,
+        frames: self.info.frames,
+      }
+    } else {
+      self.info
+    }
+  }
 }
 
 /// Renders a PNG or WebP and fits animation timing within one rendering deadline.
@@ -515,21 +558,53 @@ struct Asset {
 ///
 /// # Errors
 ///
-/// Returns an error for excessive decoded pixels or animation work, failed encoding, the
-/// shared 25-second deadline, or animation timing that cannot be preserved.
+/// Returns an error for excessive decoded pixels or animation work, excessive output duration,
+/// failed encoding, the shared 25-second deadline, or animation timing that cannot be preserved.
 async fn render(directory: &Path, assets: &[Asset], options: RenderOptions) -> Result<Image> {
   let mut source_pixels = 0u64;
   let mut frame_pixels = 0u64;
+  let mut reverse_pixels = 0u64;
   for asset in assets {
     let pixels = u64::from(asset.info.width) * u64::from(asset.info.height);
+    let asset_frame_pixels = pixels.saturating_mul(asset.info.frames as u64);
     source_pixels = source_pixels.saturating_add(pixels);
-    frame_pixels = frame_pixels.saturating_add(pixels.saturating_mul(asset.info.frames as u64));
+    frame_pixels = frame_pixels.saturating_add(asset_frame_pixels);
+    if asset.duration_ms.is_some()
+      && matches!(
+        asset.transform.temporal,
+        TemporalTransform::Playing { reversed: true, .. }
+      )
+    {
+      reverse_pixels = reverse_pixels.saturating_add(asset_frame_pixels);
+    }
   }
   anyhow::ensure!(
-    source_pixels <= MAX_SOURCE_PIXELS && frame_pixels <= MAX_FRAME_PIXELS,
+    source_pixels <= MAX_SOURCE_PIXELS
+      && frame_pixels <= MAX_FRAME_PIXELS
+      && reverse_pixels <= MAX_REVERSE_PIXELS,
     "composition exceeds the decoded pixel budget; use fewer or smaller images"
   );
-  let duration_ms = assets.iter().filter_map(|asset| asset.duration_ms).max();
+  let duration_ms = assets.iter().filter_map(Asset::effective_duration_ms).max();
+  anyhow::ensure!(
+    duration_ms.is_none_or(|ms| ms <= MAX_DURATION_MS),
+    "composition exceeds the 60-second animation budget"
+  );
+  if let Some(target_ms) = duration_ms {
+    for asset in assets {
+      if asset.duration_ms.is_some()
+        && matches!(
+          asset.transform.temporal,
+          TemporalTransform::Playing { loops, .. }
+            if loops > 1 || asset.effective_duration_ms().is_some_and(|eff| eff < target_ms)
+        )
+      {
+        anyhow::ensure!(
+          asset.info.frames <= MAX_LOOP_FRAMES,
+          "composition exceeds the loop frame budget"
+        );
+      }
+    }
+  }
   let single_webp = match assets {
     [asset] => asset.path.extension().is_some_and(|ext| ext == "webp"),
     _ => false,
@@ -566,7 +641,8 @@ async fn render(directory: &Path, assets: &[Asset], options: RenderOptions) -> R
 ///
 /// `sample` supplies a playback duration for the retry filter, which drops frame boundaries
 /// that are too close together. Animated output uses a millisecond time base and preserves a
-/// single WebP's loop count when available. Multi-input animation loops indefinitely.
+/// single unmodified WebP's loop count when available; transformed or multi-input animations loop
+/// indefinitely.
 ///
 /// # Errors
 ///
@@ -583,9 +659,7 @@ async fn encode(
   duration_ms: Option<u64>,
   sample: Option<u64>,
 ) -> Result<Vec<u8>> {
-  let composition_duration = duration_ms
-    .filter(|_| assets.len() > 1)
-    .map(|duration| format!("{duration}ms"));
+  let output_duration = duration_ms.map(|duration| format!("{duration}ms"));
   let mut command = Command::new("ffmpeg");
   command
     .kill_on_drop(true)
@@ -605,8 +679,11 @@ async fn encode(
     // Animated WebP decoders switch pixel formats between lossy and lossless frames. Rebuilding
     // the graph on such a switch would drop already finished still inputs and stall `hstack`
     // and `overlay`; the scale filter converts each frame's format without a rebuild instead.
-    command.args(["-reinit_filter", "0"]);
+    // Demuxers stay at default `-ignore_loop 1` so each input emits 1 cycle cleanly; multi-cycle
+    // extension uses the filtergraph `loop` filter after `reverse` and before `setpts`.
     command.args([
+      "-reinit_filter",
+      "0",
       "-protocol_whitelist",
       "file,pipe",
       "-format_whitelist",
@@ -618,11 +695,6 @@ async fn encode(
     ]);
     if asset.webp_animation.is_some() {
       command.args(["-min_delay", "1"]);
-    }
-    if let Some(duration) = composition_duration.as_ref()
-      && asset.duration_ms.is_some()
-    {
-      command.args(["-ignore_loop", "0", "-t", duration]);
     }
     command.arg("-i").arg(&asset.path);
   }
@@ -640,15 +712,20 @@ async fn encode(
       )
     },
   );
-  let filters = [layout(assets, options), border_filter, sample_filter].join(";");
+  let filters = [
+    layout(assets, options, duration_ms),
+    border_filter,
+    sample_filter,
+  ]
+  .join(";");
   command
     .arg("-filter_complex")
     .arg(filters)
     .args(["-map", "[out]", "-an", "-threads", "1", "-fs"])
     .arg(MAX_ATTACHMENT.to_string());
-  if duration_ms.is_some() {
+  if let Some(duration) = output_duration.as_ref() {
     let loops = match assets {
-      [asset] => asset
+      [asset] if asset.transform.temporal.is_identity() => asset
         .webp_animation
         .as_ref()
         .map_or(0, |source| source.loops),
@@ -670,10 +747,8 @@ async fn encode(
         "1:1000",
         "-loop",
       ])
-      .arg(loops.to_string());
-    if let Some(duration) = composition_duration.as_ref() {
-      command.args(["-t", duration]);
-    }
+      .arg(loops.to_string())
+      .args(["-t", duration]);
   } else {
     command.args(["-frames:v", "1", "-update", "1"]);
     if output.extension().is_some_and(|ext| ext == "webp") {

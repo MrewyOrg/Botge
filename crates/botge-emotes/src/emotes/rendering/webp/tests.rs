@@ -120,6 +120,7 @@ async fn keeps_browser_playback_duration_when_frames_are_too_short() -> Result<(
         duration_ms: Some(duration),
         path,
         overlay: false,
+        transform: botge_lang::CanonicalTransform::default(),
         webp_animation: Some(animation),
       }],
       RenderOptions {

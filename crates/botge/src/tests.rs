@@ -102,7 +102,7 @@ async fn gateway(
                 }))).await?;
         sequence += 1;
         socket.send(dispatch("INTERACTION_CREATE", sequence, &json!({
-          "type":4,"id":"10","application_id":"42","data":{"id":"7","name":"emote-compose","type":1,"options":[]},
+          "type":4,"id":"10","application_id":"42","data":{"id":"7","name":"emote-shortcuts","type":1,"options":[]},
           "guild_id":"1","channel_id":"42","token":"autocomplete","version":1,
           "locale":"en-US","entitlements":[],"attachment_size_limit":10_485_760
         }))).await?;
@@ -324,6 +324,7 @@ async fn aborts_queued_provider_work_and_reports_startup_and_shutdown_failures()
       quantum: None,
       chemistry: None,
       analysis: None,
+      lang: busy.then(|| botge_lang::Compiler::new("/unused/botge_lang")),
       register_commands: false,
       prefix_compose: false,
       health_address: if busy {
@@ -526,6 +527,24 @@ fn enables_analysis_only_with_a_valid_sidecar_url() {
 }
 
 #[test]
+fn configures_lang_compiler_from_non_blank_binary_path() -> Result<()> {
+  let read = |pairs: &[(&str, &str)]| {
+    let mut env = HashMap::from([("DISCORD_TOKEN", "fixture")]);
+    env.extend(pairs.iter().copied());
+    Options::read(&|key| env.get(key).map(ToString::to_string)).map(|options| options.lang)
+  };
+  assert!(read(&[])?.is_none());
+  assert!(read(&[("BOTGE_LANG_BIN", "   ")])?.is_none());
+  let configured = read(&[("BOTGE_LANG_BIN", " /usr/local/bin/botge_lang ")])?
+    .ok_or_else(|| anyhow::anyhow!("expected lang compiler"))?;
+  assert_eq!(
+    configured.binary_path(),
+    Path::new("/usr/local/bin/botge_lang")
+  );
+  Ok(())
+}
+
+#[test]
 fn only_requests_message_content_when_prefix_compose_is_enabled() {
   let default =
     GatewayIntents::GUILDS | GatewayIntents::GUILD_MEMBERS | GatewayIntents::GUILD_VOICE_STATES;
@@ -632,6 +651,7 @@ async fn starts_gateway_and_http_reconciles_voice_and_handles_shutdown() -> Resu
     quantum: Some(QuantumClient::new(&http.origin, None)?),
     chemistry: None,
     analysis: None,
+    lang: None,
     register_commands: true,
     prefix_compose: true,
     health_address: "127.0.0.1:0".parse()?,
@@ -856,6 +876,7 @@ async fn rejects_activity_configuration_and_discord_identity_before_gateway_star
       quantum: None,
       chemistry: None,
       analysis: None,
+      lang: None,
       register_commands: false,
       prefix_compose: false,
       health_address: "127.0.0.1:0".parse()?,

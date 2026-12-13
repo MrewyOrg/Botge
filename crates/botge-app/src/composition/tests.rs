@@ -393,3 +393,157 @@ async fn renders_selected_records_without_resolving_names_again() -> Result<()> 
   }
   Ok(())
 }
+
+fn write_lang_mock(dir: &std::path::Path, name: &str, script: &str) -> Result<std::path::PathBuf> {
+  let path = dir.join(name);
+  std::fs::write(&path, script)?;
+  #[cfg(unix)]
+  {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?
+  };
+  Ok(path)
+}
+
+#[tokio::test]
+async fn compiles_and_renders_with_lang_compiler_or_surfaces_diagnostics() -> Result<()> {
+  use std::assert_matches;
+
+  let fixture = Fixture::new().await?;
+  let mock_dir = tempfile::tempdir()?;
+  let mut wave = botge_test_support::example("Wave", "wave");
+  wave.sizes.insert(2, wave.image.clone());
+  let mut multi = botge_test_support::example("Two Words", "two");
+  multi.sizes.insert(2, multi.image.clone());
+  let mut blocked_multi = botge_test_support::example("Blocked Multi", "bm");
+  blocked_multi.added = false;
+  blocked_multi.image = "https://untrusted.example/x.png".into();
+  for emote in [wave, multi, blocked_multi] {
+    assert_eq!(
+      fixture
+        .store
+        .add_emote(botge_storage::CatalogEditor::system(NonZeroU64::MIN), emote)?,
+      botge_storage::AddEmoteOutcome::Added
+    );
+  }
+
+  let script = write_lang_mock(
+    mock_dir.path(),
+    "mock-lang.sh",
+    r#"#!/bin/sh
+req=$(cat)
+case "$req" in
+  *rotate*)
+    printf '%s\n' '{"ok":true,"plan":{"items":[{"token":"Wave","overlay":false,"transform":{"dihedral":{"rot":1,"flip":false},"temporal":{"kind":"playing","speed_num":1,"speed_den":1,"reversed":false,"loops":1},"color":{"invert":false,"grayscale":false,"hue_deg":0,"tint":null,"opacity_bps":10000}}}],"columns":[[{"token":"Wave","overlay":false,"transform":{"dihedral":{"rot":1,"flip":false},"temporal":{"kind":"playing","speed_num":1,"speed_den":1,"reversed":false,"loops":1},"color":{"invert":false,"grayscale":false,"hue_deg":0,"tint":null,"opacity_bps":10000}}}]]}}'
+    ;;
+  *missing*)
+    printf '%s\n' '{"ok":true,"plan":{"items":[{"token":"Absent","overlay":false,"transform":{"dihedral":{"rot":0,"flip":false},"temporal":{"kind":"playing","speed_num":1,"speed_den":1,"reversed":false,"loops":1},"color":{"invert":false,"grayscale":false,"hue_deg":0,"tint":null,"opacity_bps":10000}}}],"columns":[[{"token":"Absent","overlay":false,"transform":{"dihedral":{"rot":0,"flip":false},"temporal":{"kind":"playing","speed_num":1,"speed_den":1,"reversed":false,"loops":1},"color":{"invert":false,"grayscale":false,"hue_deg":0,"tint":null,"opacity_bps":10000}}}]]}}'
+    ;;
+  *diag*)
+    printf '%s\n' '{"ok":false,"error":{"code":"bad_expr","message":"Bad BotgeLang expression."}}'
+    ;;
+  *crash*)
+    echo "boom" >&2
+    exit 1
+    ;;
+  *)
+    printf '%s\n' '{"ok":true,"plan":{"items":[{"token":"Wave","overlay":false,"transform":{"dihedral":{"rot":0,"flip":false},"temporal":{"kind":"playing","speed_num":1,"speed_den":1,"reversed":false,"loops":1},"color":{"invert":false,"grayscale":false,"hue_deg":0,"tint":null,"opacity_bps":10000}}}],"columns":[[{"token":"Wave","overlay":false,"transform":{"dihedral":{"rot":0,"flip":false},"temporal":{"kind":"playing","speed_num":1,"speed_den":1,"reversed":false,"loops":1},"color":{"invert":false,"grayscale":false,"hue_deg":0,"tint":null,"opacity_bps":10000}}}]]}}'
+    ;;
+esac
+"#,
+  )?;
+
+  let app = fixture
+    .application
+    .with_lang(botge_lang::Compiler::new(script));
+  let req = |input| ComposeRequest {
+    input,
+    guild: Some(NonZeroU64::MIN),
+    user: None,
+    scale: None,
+    fit: Fit::Natural,
+    cache: Some(&fixture.server.origin),
+  };
+
+  // Whitespace-only input is rejected.
+  assert_matches!(
+    app.compose(req("   ")).await?,
+    Composition::Text(msg) if msg.contains("1 and 32")
+  );
+  // Non-identity transform triggers FFmpeg rendering (emotes.png) instead of original.
+  assert_matches!(
+    app.compose(req("rotate(Wave, 90)")).await?,
+    Composition::Image(img) if img.filename == "emotes.png"
+  );
+  // Identity single layer keeps fast-path original bytes (emote.png).
+  assert_matches!(
+    app.compose(req("Wave")).await?,
+    Composition::Image(img) if img.filename == "emote.png"
+  );
+  // Multi-word exact catalog match resolves without invoking compiler.
+  assert_matches!(
+    app.compose(req("Two Words")).await?,
+    Composition::Image(img) if img.filename == "emote.png"
+  );
+  assert_matches!(
+    app.compose(req("Blocked Multi")).await?,
+    Composition::Text(msg) if msg.contains("Blocked Multi")
+  );
+  // Missing compiled token returns unavailable text.
+  assert_matches!(
+    app.compose(req("missing")).await?,
+    Composition::Text(msg) if msg.contains("Absent")
+  );
+  // Compile diagnostics return user-facing text.
+  assert_matches!(
+    app.compose(req("diag")).await?,
+    Composition::Text(msg) if msg == "Bad BotgeLang expression."
+  );
+  // Oversized source returns friendly limit message.
+  let long = "a".repeat(botge_lang::MAX_SOURCE_BYTES + 1);
+  assert_matches!(
+    app.compose(req(&long)).await?,
+    Composition::Text(msg) if msg.contains("too long")
+  );
+  // Subprocess crash propagates fail-closed error.
+  assert_matches!(app.compose(req("crash")).await, Err(_));
+  Ok(())
+}
+
+#[tokio::test]
+async fn real_lean_binary_composes_end_to_end_when_present() -> Result<()> {
+  let bin = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    .join("..")
+    .join("..")
+    .join("lang")
+    .join("proofs")
+    .join("lean")
+    .join(".lake")
+    .join("build")
+    .join("bin")
+    .join("botge_lang");
+  if !bin.is_file() {
+    return Ok(());
+  }
+  let fixture = Fixture::new().await?;
+  let mut wave = botge_test_support::example("Wave", "wave");
+  wave.sizes.insert(2, wave.image.clone());
+  fixture
+    .store
+    .add_emote(botge_storage::CatalogEditor::system(NonZeroU64::MIN), wave)?;
+  let app = fixture
+    .application
+    .with_lang(botge_lang::Compiler::new(bin));
+  let image = app
+    .compose(ComposeRequest {
+      input: "invert(rotate(Wave, 90))",
+      guild: Some(NonZeroU64::MIN),
+      user: None,
+      scale: None,
+      fit: Fit::Natural,
+      cache: Some(&fixture.server.origin),
+    })
+    .await?;
+  std::assert_matches!(image, Composition::Image(img) if img.filename == "emotes.png");
+  Ok(())
+}

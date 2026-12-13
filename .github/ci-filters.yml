@@ -281,6 +281,25 @@ analysis-proofs:
   - '.github/workflows/ci.yml'
   - '.github/workflows/_ci-science.yml'
 
+lang-proofs:
+  - 'lang/proofs/**'
+  - 'lang/docs/**'
+  - 'crates/botge-lang/**'
+  - 'scripts/botge_dev/proofs/**'
+  - '.github/actions/rust-setup/**'
+  - '.github/actions/python-setup/**'
+  - '.github/actions/lean-setup/**'
+  - '.cargo/**'
+  - 'clippy.toml'
+  - 'rust*.toml'
+  - 'Cargo.{toml,lock}'
+  - 'pyproject.toml'
+  - 'uv.lock'
+  - '.python-version'
+  - '.github/ci-filters.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/_ci-science.yml'
+
 analysis:
   - 'analysis/*.py'
   - 'analysis/tests/**'
@@ -320,6 +339,7 @@ latex:
   - 'quantum/docs/**'
   - 'chemistry/docs/**'
   - 'analysis/docs/**'
+  - 'lang/docs/**'
   - '.chktexrc'
   - 'scripts/botge_dev/quality/latex.py'
   - '.github/ci-filters.yml'

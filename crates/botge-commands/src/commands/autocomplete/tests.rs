@@ -105,16 +105,14 @@ async fn sends_name_and_size_choices_to_discord() -> Result<()> {
   let commands = Commands::new(Arc::new(emotes), None);
   let http = crate::tests::http_for(&server);
   for (name, field, kind, value, expected) in [
-    ("emote-compose", "emotes", 3, "Wa", json!("Wave")),
-    ("emote-compose", "size", 4, "3", json!(3)),
+    ("emote-shortcuts", "emotes", 3, "Wa", json!("Wave")),
     (
-      "emote-compose",
+      "emote-shortcuts",
       "emotes",
       3,
       "First Wa",
       json!("First Wave"),
     ),
-    ("emote-shortcuts", "emotes", 3, "Wa", json!("Wave")),
     (
       "emote-shortcuts",
       "emotes",
@@ -122,7 +120,6 @@ async fn sends_name_and_size_choices_to_discord() -> Result<()> {
       "Global",
       json!("GlobalWave"),
     ),
-    ("emote-compose", "emotes", 3, "Global", json!("GlobalWave")),
     ("react-emote", "reactant_a", 3, "Wa", json!("Wave")),
     ("react-emote", "reactant_b", 3, "Glo", json!("GlobalWave")),
   ] {
@@ -258,7 +255,7 @@ async fn returns_empty_choices_for_unavailable_catalogs_and_propagates_callback_
   };
   let http = botge_test_support::http_for(&server);
   commands
-    .autocomplete(&http, interaction("emote-compose", true)?)
+    .autocomplete(&http, interaction("emote-shortcuts", true)?)
     .await?;
   commands
     .autocomplete(&http, interaction("react-emote", true)?)
@@ -274,14 +271,14 @@ async fn returns_empty_choices_for_unavailable_catalogs_and_propagates_callback_
     .autocomplete(&http, serde_json::from_value(chem_reactant_a)?)
     .await?;
   commands
-    .autocomplete(&http, interaction("emote-compose", false)?)
+    .autocomplete(&http, interaction("emote-shortcuts", false)?)
     .await?;
   let unavailable = botge_test_support::TestServer::start(Router::new()).await?;
   std::assert_matches!(
     commands
       .autocomplete(
         &botge_test_support::http_for(&unavailable),
-        interaction("emote-compose", true)?
+        interaction("emote-shortcuts", true)?
       )
       .await,
     Err(_)

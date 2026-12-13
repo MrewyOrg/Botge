@@ -58,6 +58,7 @@ async fn rejects_decoder_memory_and_animation_work_before_starting_ffmpeg() -> R
         duration_ms: Some(5000),
         path: directory.path().join(format!("missing-{index}.png")),
         overlay: false,
+        transform: CanonicalTransform::default(),
         webp_animation: None,
       })
       .collect();
@@ -347,6 +348,7 @@ async fn renders_static_webp_and_reports_inaccessible_output_and_invalid_inputs(
     duration_ms: None,
     path: png,
     overlay: false,
+    transform: CanonicalTransform::default(),
     webp_animation: None,
   };
   let options = RenderOptions {
@@ -469,6 +471,7 @@ async fn rejects_aggregate_input_bytes_and_propagates_encoder_failures() -> Resu
     path: directory.path().join("absent.png"),
     duration_ms: None,
     overlay: false,
+    transform: CanonicalTransform::default(),
     webp_animation: None,
   };
   let error = render(
@@ -710,6 +713,399 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
     .err()
     .context("expected pixel budget error")?;
   assert!(px_err.to_string().contains("decoded pixel budget"));
+
+  Ok(())
+}
+
+async fn raw_rgba_frames(bytes: &[u8]) -> Result<(u32, u32, Vec<Vec<u8>>)> {
+  let dir = tempfile::tempdir()?;
+  let path = dir.path().join("out.webp");
+  fs::write(&path, bytes).await?;
+  let (dims, _) = inspect(&path).await?;
+  let out = Command::new("ffmpeg")
+    .args(["-v", "error", "-i"])
+    .arg(&path)
+    .args(["-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"])
+    .output()
+    .await?;
+  anyhow::ensure!(out.status.success(), "ffmpeg decode failed");
+  let frame_bytes = (dims.width as usize) * (dims.height as usize) * 4;
+  anyhow::ensure!(frame_bytes > 0, "empty frame");
+  let frames = out
+    .stdout
+    .chunks_exact(frame_bytes)
+    .map(<[u8]>::to_vec)
+    .collect();
+  Ok((dims.width, dims.height, frames))
+}
+
+#[tokio::test]
+#[expect(
+  clippy::too_many_lines,
+  reason = "Exercises all 8 D4 symmetries, color stages, and temporal filters end-to-end"
+)]
+async fn lowers_dihedral_color_and_temporal_transforms_with_alpha_and_loops() -> Result<()> {
+  use botge_lang::{ColorTransform, Dihedral, Rgb, TemporalTransform};
+
+  // Asymmetric 2×2 RGBA test image: TL=(255,0,0,255), TR=(0,255,0,255), BL=(0,0,255,255), BR=(255,255,0,255).
+  let quad = Command::new("ffmpeg")
+    .args([
+      "-nostdin",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "nullsrc=s=2x2,format=rgba,geq=r='if(lt(X,1),if(lt(Y,1),255,0),if(lt(Y,1),0,255))':g='if(lt(X,1),0,255)':b='if(lt(X,1),if(lt(Y,1),0,255),0)':a='255'",
+      "-frames:v",
+      "1",
+      "-f",
+      "image2pipe",
+      "-vcodec",
+      "png",
+      "pipe:1",
+    ])
+    .output()
+    .await?
+    .stdout;
+  let rect = Command::new("ffmpeg")
+    .args([
+      "-nostdin",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=red@0.5:s=4x2,format=rgba",
+      "-frames:v",
+      "1",
+      "-f",
+      "image2pipe",
+      "-vcodec",
+      "png",
+      "pipe:1",
+    ])
+    .output()
+    .await?
+    .stdout;
+  let anim_base = STANDARD.decode(ANIMATED_BASE)?;
+  let anim_overlay = STANDARD.decode(ANIMATED_OVERLAY)?;
+
+  let server = crate::tests::TestServer::start(
+    Router::new()
+      .route("/7tv/emote/quad/2x.png", get(move || async move { quad }))
+      .route("/7tv/emote/rect/2x.png", get(move || async move { rect }))
+      .route(
+        "/7tv/emote/base/2x.webp",
+        get(move || async move { anim_base }),
+      )
+      .route(
+        "/7tv/emote/ov/2x.webp",
+        get(move || async move { anim_overlay }),
+      ),
+  )
+  .await?;
+  let client = Client::new();
+  let opts = || RenderOptions {
+    size_pixels: None,
+    stretch: false,
+    border: None,
+  };
+  let make_layer = |id: &str, ext: &str| -> Result<Layer> {
+    let mut emote = botge_test_support::example("Fx", id);
+    emote.image = format!("https://cdn.7tv.app/emote/{id}/2x.{ext}");
+    Layer::emote(&emote).context("invalid fixture layer")
+  };
+
+  // Check D4 corner permutations on 2×2.
+  let tl_expected = [
+    ((0u8, false), [255u8, 0, 0, 255]),
+    ((1, false), [0, 255, 0, 255]),
+    ((2, false), [255, 255, 0, 255]),
+    ((3, false), [0, 0, 255, 255]),
+    ((0, true), [0, 255, 0, 255]),
+    ((1, true), [255, 0, 0, 255]),
+    ((2, true), [0, 0, 255, 255]),
+    ((3, true), [255, 255, 0, 255]),
+  ];
+  for ((rot, flip), expected_tl) in tl_expected {
+    let layer = make_layer("quad", "png")?.with_transform(CanonicalTransform {
+      dihedral: Dihedral { rot, flip },
+      ..Default::default()
+    });
+    let out = compose(&client, &[layer], Some(&server.origin), opts()).await?;
+    let (_, _, frames) = raw_rgba_frames(&out.bytes).await?;
+    assert_eq!(
+      frames.first().and_then(|f| f.get(..4)),
+      Some(expected_tl.as_slice()),
+      "D4 ({rot}, {flip}) mismatch"
+    );
+  }
+
+  // Quarter turns swap effective dimensions (4×2 -> 2×4).
+  for (rot, expected_dims) in [(0, (4, 2)), (1, (2, 4)), (2, (4, 2)), (3, (2, 4))] {
+    let layer = make_layer("rect", "png")?.with_transform(CanonicalTransform {
+      dihedral: Dihedral { rot, flip: false },
+      ..Default::default()
+    });
+    let out = compose(&client, &[layer], Some(&server.origin), opts()).await?;
+    assert_eq!(
+      crate::tests::png_dimensions(&out.bytes)?,
+      expected_dims,
+      "rot={rot}"
+    );
+  }
+
+  // Alpha-preserving color pipeline on 50% opaque red pixel.
+  let color_layer = make_layer("rect", "png")?.with_transform(CanonicalTransform {
+    color: ColorTransform {
+      hue_deg: 120,
+      grayscale: false,
+      tint: None,
+      invert: true,
+      opacity_bps: 5_000,
+    },
+    ..Default::default()
+  });
+  let colored = compose(&client, &[color_layer], Some(&server.origin), opts()).await?;
+  let (_, _, c_frames) = raw_rgba_frames(&colored.bytes).await?;
+  let c_px = c_frames
+    .first()
+    .and_then(|f| f.get(..4))
+    .context("missing colored pixel")?;
+  let c_alpha = c_px.get(3).copied().context("missing alpha")?;
+  assert!(
+    (60..=68).contains(&c_alpha),
+    "expected ~64 alpha, got {c_px:?}"
+  );
+
+  let tinted_gray = make_layer("rect", "png")?.with_transform(CanonicalTransform {
+    color: ColorTransform {
+      hue_deg: 0,
+      grayscale: true,
+      tint: Some(Rgb {
+        r: 255,
+        g: 128,
+        b: 0,
+      }),
+      invert: false,
+      opacity_bps: 10_000,
+    },
+    ..Default::default()
+  });
+  let tg_out = compose(&client, &[tinted_gray], Some(&server.origin), opts()).await?;
+  let (_, _, tg_frames) = raw_rgba_frames(&tg_out.bytes).await?;
+  let tg_px = tg_frames
+    .first()
+    .and_then(|f| f.get(..4))
+    .context("missing tinted gray pixel")?;
+  let tg_alpha = tg_px.get(3).copied().context("missing alpha")?;
+  assert!((124..=132).contains(&tg_alpha), "alpha dropped: {tg_px:?}");
+  assert_eq!(
+    tg_px.get(2).copied(),
+    Some(0),
+    "blue channel should be zeroed by orange tint"
+  );
+
+  // Temporal speed(2x) and reverse(base).
+  let fast = make_layer("base", "webp")?.with_transform(CanonicalTransform {
+    temporal: TemporalTransform::Playing {
+      speed_num: 2,
+      speed_den: 1,
+      reversed: false,
+      loops: 1,
+    },
+    ..Default::default()
+  });
+  let fast_out = compose(&client, &[fast], Some(&server.origin), opts()).await?;
+  assert_eq!(
+    webp_animation(&fast_out.bytes)
+      .context("missing fast anim")?
+      .duration_ms,
+    2095
+  );
+
+  let reversed = make_layer("base", "webp")?.with_transform(CanonicalTransform {
+    temporal: TemporalTransform::Playing {
+      speed_num: 1,
+      speed_den: 1,
+      reversed: true,
+      loops: 1,
+    },
+    ..Default::default()
+  });
+  let rev_out = compose(&client, &[reversed], Some(&server.origin), opts()).await?;
+  let (_, _, rev_frames) = raw_rgba_frames(&rev_out.bytes).await?;
+  assert_eq!(
+    rev_frames.first().and_then(|f| f.get(..4)),
+    Some([0u8, 0, 255, 255].as_slice())
+  );
+  assert_eq!(
+    rev_frames.last().and_then(|f| f.get(..4)),
+    Some([255u8, 0, 0, 255].as_slice())
+  );
+
+  // Freeze samples one static frame.
+  for (num, den, expected_rgb) in [
+    (0, 1, [255u8, 0, 0]),
+    (1, 2, [0, 128, 0]),
+    (1, 1, [0, 0, 255]),
+  ] {
+    let frozen = make_layer("base", "webp")?.with_transform(CanonicalTransform {
+      temporal: TemporalTransform::Frozen { num, den },
+      ..Default::default()
+    });
+    let f_out = compose(&client, &[frozen], Some(&server.origin), opts()).await?;
+    assert!(webp_animation(&f_out.bytes).is_none());
+    let (_, _, f_frames) = raw_rgba_frames(&f_out.bytes).await?;
+    assert_eq!(f_frames.len(), 1);
+    assert_eq!(
+      f_frames.first().and_then(|f| f.get(..3)),
+      Some(expected_rgb.as_slice())
+    );
+  }
+
+  // Multi-input finite-loop overlay (ov has loops=3, 249ms) must keep looping across 4190ms base!
+  let base_plain = make_layer("base", "webp")?;
+  let mut ov_plain = make_layer("ov", "webp")?;
+  ov_plain.overlay = true;
+  let combined = compose(
+    &client,
+    &[base_plain, ov_plain],
+    Some(&server.origin),
+    opts(),
+  )
+  .await?;
+  let combined_delays = delays(&combined);
+  assert!(
+    combined_delays.len() > 25,
+    "short finite-loop overlay stopped early: only {} frames",
+    combined_delays.len()
+  );
+  assert_eq!(
+    webp_animation(&combined.bytes)
+      .context("missing combined anim")?
+      .duration_ms,
+    4190
+  );
+
+  Ok(())
+}
+
+#[tokio::test]
+#[expect(
+  clippy::too_many_lines,
+  reason = "Tests three separate budget failure modes in sequence"
+)]
+async fn rejects_duration_reverse_and_loop_budgets_before_starting_ffmpeg() -> Result<()> {
+  use botge_lang::TemporalTransform;
+
+  let directory = tempfile::tempdir()?;
+  let dummy = directory.path().join("missing.webp");
+
+  let too_long = Asset {
+    info: Dimensions {
+      width: 64,
+      height: 64,
+      frames: 10,
+    },
+    duration_ms: Some(10_000),
+    path: dummy.clone(),
+    overlay: false,
+    transform: CanonicalTransform {
+      temporal: TemporalTransform::Playing {
+        speed_num: 1,
+        speed_den: 1,
+        reversed: false,
+        loops: 7,
+      },
+      ..Default::default()
+    },
+    webp_animation: None,
+  };
+  let dur_err = render(
+    directory.path(),
+    &[too_long],
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await
+  .err()
+  .context("expected duration budget error")?;
+  assert!(dur_err.to_string().contains("60-second animation budget"));
+
+  let too_big_reverse = Asset {
+    info: Dimensions {
+      width: 2048,
+      height: 1024,
+      frames: 20,
+    },
+    duration_ms: Some(1000),
+    path: dummy.clone(),
+    overlay: false,
+    transform: CanonicalTransform {
+      temporal: TemporalTransform::Playing {
+        speed_num: 1,
+        speed_den: 1,
+        reversed: true,
+        loops: 1,
+      },
+      ..Default::default()
+    },
+    webp_animation: None,
+  };
+  let rev_err = render(
+    directory.path(),
+    &[too_big_reverse],
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await
+  .err()
+  .context("expected reverse pixel budget error")?;
+  assert!(rev_err.to_string().contains("decoded pixel budget"));
+
+  let too_many_loop_frames = Asset {
+    info: Dimensions {
+      width: 16,
+      height: 16,
+      frames: 32_768,
+    },
+    duration_ms: Some(1000),
+    path: dummy,
+    overlay: false,
+    transform: CanonicalTransform {
+      temporal: TemporalTransform::Playing {
+        speed_num: 1,
+        speed_den: 1,
+        reversed: false,
+        loops: 2,
+      },
+      ..Default::default()
+    },
+    webp_animation: None,
+  };
+  let loop_err = render(
+    directory.path(),
+    &[too_many_loop_frames],
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await
+  .err()
+  .context("expected loop frame budget error")?;
+  assert!(loop_err.to_string().contains("loop frame budget"));
 
   Ok(())
 }

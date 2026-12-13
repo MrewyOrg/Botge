@@ -1,4 +1,4 @@
-//! Handles attached `+emote` message shortcuts and their optional provider scale.
+//! Handles attached `+emote` message shortcuts (including `BotgeLang` expressions) and scale.
 
 use std::num::NonZeroU64;
 
@@ -17,8 +17,8 @@ impl Commands {
   /// Handles `+emote` in human-authored messages and replies without pinging the author.
   ///
   /// Bot messages, webhooks, and non-conversation messages are ignored. The remainder
-  /// after `+` uses the same renderer as the slash command and can end in a provider scale
-  /// from 1 to 4.
+  /// after `+` accepts `BotgeLang` expressions or space-separated emotes and can end in a
+  /// provider scale from 1 to 4.
   ///
   /// # Errors
   ///

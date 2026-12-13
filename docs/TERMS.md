@@ -52,8 +52,8 @@ necessary to enforce these rules or provider requirements.
 
 ## Emotes and generated images
 
-`/emote-compose` and the `+` message shortcut download images, process them with FFmpeg, and upload
-Discord attachments. The optional nginx cache retains source images. Public CDN or API access and
+`+emote` and `/emote-stack` download images, process them with FFmpeg, and upload Discord
+attachments. The optional nginx cache retains source images. Public CDN or API access and
 open-source software licenses do not establish rights to the artwork. The Activity's optional 7TV
 discovery displays provider-hosted images and lets authorized members save references.
 

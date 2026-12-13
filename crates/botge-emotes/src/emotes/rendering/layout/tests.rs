@@ -46,6 +46,7 @@ async fn bounds_mixed_native_sizes_and_border_padding() -> Result<()> {
         duration_ms: None,
         path: path.clone(),
         overlay: false,
+        transform: botge_lang::CanonicalTransform::default(),
         webp_animation: None,
       })
       .collect();

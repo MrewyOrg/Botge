@@ -22,6 +22,7 @@ botge-chemistry.workspace = true
 botge-commands.workspace = true
 botge-discord.workspace = true
 botge-domain.workspace = true
+botge-lang.workspace = true
 botge-quantum.workspace = true
 botge-storage.workspace = true
 botge-voice.workspace = true

@@ -15,6 +15,7 @@ test-util = ['botge-emotes/test-util']
 anyhow.workspace = true
 botge-domain.workspace = true
 botge-emotes.workspace = true
+botge-lang.workspace = true
 botge-storage.workspace = true
 futures-util.workspace = true
 serde.workspace = true

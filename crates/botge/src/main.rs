@@ -98,6 +98,8 @@ struct Options {
   chemistry: Option<ChemistryClient>,
   /// Client for the optional analysis sidecar that enables `/path-emote`.
   analysis: Option<AnalysisClient>,
+  /// Compiled `BotgeLang` binary for `+emote` expression compilation.
+  lang: Option<botge_lang::Compiler>,
   register_commands: bool,
   prefix_compose: bool,
   health_address: SocketAddr,
@@ -173,6 +175,7 @@ impl Options {
       quantum: quantum_client(get)?,
       chemistry: chemistry_client(get)?,
       analysis: analysis_client(get)?,
+      lang: lang_compiler(get),
       register_commands: get("BOTGE_REGISTER_COMMANDS").as_deref() == Some("true"),
       prefix_compose: get("BOTGE_ENABLE_PREFIX_COMPOSE").as_deref() == Some("true"),
       health_address: SocketAddr::new(
@@ -274,6 +277,13 @@ fn analysis_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<Analys
   ))
 }
 
+/// Builds the `BotgeLang` compiler client when `BOTGE_LANG_BIN` is set and not blank.
+fn lang_compiler(get: &dyn Fn(&str) -> Option<String>) -> Option<botge_lang::Compiler> {
+  get(botge_lang::ENV_BOTGE_LANG_BIN)
+    .filter(|path| !path.trim().is_empty())
+    .map(|path| botge_lang::Compiler::new(path.trim()))
+}
+
 /// Selects one process-wide TLS provider before any client or background task is created.
 fn initialize_tls() {
   // Reqwest and voice dependencies enable different providers; feature inference is ambiguous.
@@ -370,6 +380,9 @@ async fn run(
   let config = config::Config::load(config_path)?;
   let mut application = Application::new(config.general, Arc::clone(&store))?;
   application.set_game_cache(options.cache.clone());
+  if let Some(compiler) = options.lang {
+    application = application.with_lang(compiler);
+  }
   let application = Arc::new(application);
   // Without sidecar URLs, `/quantum-emote`, `/react-emote`, and `/path-emote` are neither
   // registered nor answered.

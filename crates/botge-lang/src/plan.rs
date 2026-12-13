@@ -55,18 +55,31 @@ impl Default for TemporalTransform {
 }
 
 impl TemporalTransform {
-  /// Computes effective playback duration in milliseconds matching `BotgeLangLean.Temporal`.
-  ///
-  /// Returns `None` for static inputs or `Frozen` transforms.
+  /// Returns `true` when this transform is identity playback (`1x` forward, 1 loop).
   #[must_use]
-  pub fn effective_duration_ms(self, raw_ms: Option<u64>) -> Option<u64> {
+  pub const fn is_identity(self) -> bool {
+    matches!(
+      self,
+      Self::Playing {
+        speed_num,
+        speed_den,
+        reversed: false,
+        loops: 1,
+      } if speed_num == speed_den
+    )
+  }
+
+  /// Computes single-cycle duration in milliseconds before repeating `loops` times.
+  ///
+  /// Returns `None` for static inputs, `Frozen` transforms, or zero speed.
+  #[must_use]
+  pub fn single_cycle_duration_ms(self, raw_ms: Option<u64>) -> Option<u64> {
     let ms = raw_ms?;
     match self {
       Self::Frozen { .. } => None,
       Self::Playing {
         speed_num,
         speed_den,
-        loops,
         ..
       } => {
         let sn = u64::from(speed_num);
@@ -74,9 +87,21 @@ impl TemporalTransform {
           return None;
         }
         let sd = u64::from(speed_den);
-        let scaled = ms.saturating_mul(sd).saturating_add(sn - 1) / sn;
-        Some(scaled.saturating_mul(u64::from(loops)))
+        Some(ms.saturating_mul(sd).saturating_add(sn - 1) / sn)
       }
+    }
+  }
+
+  /// Computes effective playback duration in milliseconds matching `BotgeLangLean.Temporal`.
+  ///
+  /// Returns `None` for static inputs or `Frozen` transforms.
+  #[must_use]
+  pub fn effective_duration_ms(self, raw_ms: Option<u64>) -> Option<u64> {
+    match self {
+      Self::Frozen { .. } => None,
+      Self::Playing { loops, .. } => self
+        .single_cycle_duration_ms(raw_ms)
+        .map(|scaled| scaled.saturating_mul(u64::from(loops))),
     }
   }
 }
@@ -107,6 +132,18 @@ pub struct ColorTransform {
   pub opacity_bps: u16,
 }
 
+impl ColorTransform {
+  /// Returns `true` when every color channel adjustment is an identity.
+  #[must_use]
+  pub const fn is_identity(self) -> bool {
+    !self.invert
+      && !self.grayscale
+      && self.hue_deg == 0
+      && self.tint.is_none()
+      && self.opacity_bps == 10_000
+  }
+}
+
 impl Default for ColorTransform {
   fn default() -> Self {
     Self {
@@ -128,6 +165,14 @@ pub struct CanonicalTransform {
   pub temporal: TemporalTransform,
   /// Color transform.
   pub color: ColorTransform,
+}
+
+impl CanonicalTransform {
+  /// Returns `true` when spatial, temporal, and color transforms are all identities.
+  #[must_use]
+  pub const fn is_identity(self) -> bool {
+    self.dihedral.is_identity() && self.temporal.is_identity() && self.color.is_identity()
+  }
 }
 
 /// One resolved input emote and its canonical fused transform.

@@ -155,6 +155,14 @@ impl Application {
   /// Every outcome is counted in [`Self::metrics`]; images also record their duration.
   pub async fn compose(&self, request: ComposeRequest<'_>) -> Result<Composition> {
     let started = Instant::now();
+    if let Some(compiler) = &self.lang {
+      if request.input.trim().is_empty() {
+        return Ok(self.reject_count(started));
+      }
+      return self
+        .admit(started, self.compose_lang_admitted(request, compiler))
+        .await;
+    }
     let tokens: Vec<_> = request
       .input
       .split_whitespace()
@@ -352,9 +360,26 @@ impl Application {
     }
 
     let scale = scale.unwrap_or(DEFAULT_SCALE);
+    let layers = self.resolve_tokens(&catalog, &tokens, scale).await?;
+    match layers {
+      Ok(layers) => self.render_layers(&layers, user, fit, cache).await,
+      Err(text) => Ok(text),
+    }
+  }
+
+  /// Resolves token batches while preserving catalog order and reporting the first missing token.
+  ///
+  /// # Errors
+  ///
+  /// Returns provider lookup failures when resolving explicit `7tv:` or legacy additions.
+  async fn resolve_tokens(
+    &self,
+    catalog: &Catalog,
+    tokens: &[&str],
+    scale: u16,
+  ) -> Result<std::result::Result<Vec<Layer>, Composition>> {
     let mut layers = Vec::with_capacity(tokens.len());
     for batch in tokens.chunks(4) {
-      let catalog = &catalog;
       let found = futures_util::future::join_all(batch.iter().map(|&name| async move {
         let layer = self.resolve_layer(catalog, name, scale).await?;
         Ok::<_, anyhow::Error>((name, layer))
@@ -363,15 +388,66 @@ impl Application {
       for result in found {
         let (name, layer) = result?;
         let Some(layer) = layer else {
-          return Ok(unavailable(name));
+          return Ok(Err(unavailable(name)));
         };
         layers.push(layer);
       }
     }
+    Ok(Ok(layers))
+  }
+
+  /// Compiles a `BotgeLang` expression, resolves its emote tokens, and renders the plan.
+  ///
+  /// # Errors
+  ///
+  /// Returns catalog, compiler subprocess, preference, provider, download, or rendering failures.
+  async fn compose_lang_admitted(
+    &self,
+    request: ComposeRequest<'_>,
+    compiler: &botge_lang::Compiler,
+  ) -> Result<Composition> {
+    let ComposeRequest {
+      input,
+      guild,
+      user,
+      scale,
+      fit,
+      cache,
+    } = request;
+    let catalog = self.catalog(guild).await?;
+    let trimmed = input.trim();
+    let scale = scale.unwrap_or(DEFAULT_SCALE);
+    if trimmed.contains(char::is_whitespace)
+      && catalog
+        .iter()
+        .any(|emote| emote.name.eq_ignore_ascii_case(trimmed))
+    {
+      return match self.resolve_tokens(&catalog, &[trimmed], scale).await? {
+        Ok(layers) => self.render_layers(&layers, user, fit, cache).await,
+        Err(text) => Ok(text),
+      };
+    }
+
+    let plan = match compiler.compile(trimmed, &[]).await {
+      Ok(plan) => plan,
+      Err(botge_lang::LangError::Compile(diag)) => return Ok(Composition::Text(diag.message)),
+      Err(botge_lang::LangError::SourceTooLarge) => {
+        return Ok(Composition::Text("Expression is too long.".into()));
+      }
+      Err(error) => return Err(error.into()),
+    };
+    let tokens: Vec<_> = plan.items.iter().map(|item| item.token.as_str()).collect();
+    let mut layers = match self.resolve_tokens(&catalog, &tokens, scale).await? {
+      Ok(layers) => layers,
+      Err(text) => return Ok(text),
+    };
+    for (layer, item) in layers.iter_mut().zip(plan.items) {
+      layer.transform = item.transform;
+    }
     self.render_layers(&layers, user, fit, cache).await
   }
 
-  /// Applies the user's border and renders the layers, keeping a lone unbordered original.
+  /// Applies the user's border and renders the layers, keeping a lone unmodified original.
   ///
   /// # Errors
   ///
@@ -387,6 +463,7 @@ impl Application {
     // A single unmodified image can retain its original bytes and timing.
     if let [layer] = layers
       && border.is_none()
+      && layer.transform.is_identity()
     {
       return Ok(Composition::Image(
         rendering::original(self.client.http(), layer, cache).await?,

@@ -13,8 +13,7 @@ apps.
 
 | Command / Action     | Scope        | What it does                                              |
 | -------------------- | ------------ | --------------------------------------------------------- |
-| `/emote-compose`     | Everywhere   | Render and stack emotes, custom emoji, or image URLs      |
-| `+emote`             | Chat         | Prefix shortcut for `/emote-compose` (when enabled)       |
+| `+emote`             | Chat         | Render, stack, and transform emotes with BotgeLang        |
 | `/emote-shortcuts`   | Everywhere   | Find the shortest unique name prefix for each emote       |
 | `/emote-stack`       | Server only  | Create, browse, and repost private saved 7TV stacks       |
 | `/quantum-emote`     | Everywhere\* | Draw an entangled base + overlay pair from the Q# sidecar |

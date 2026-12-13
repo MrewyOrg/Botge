@@ -63,12 +63,18 @@ fn effective_duration_matches_lean_rules() {
     reversed: false,
     loops: 3,
   };
+  assert_eq!(playing.single_cycle_duration_ms(Some(1000)), Some(500));
+  assert_eq!(playing.single_cycle_duration_ms(Some(1001)), Some(501));
+  assert_eq!(playing.single_cycle_duration_ms(None), None);
   assert_eq!(playing.effective_duration_ms(Some(1000)), Some(1500));
   assert_eq!(playing.effective_duration_ms(Some(1001)), Some(1503));
   assert_eq!(playing.effective_duration_ms(None), None);
+  assert!(!playing.is_identity());
 
   let frozen = TemporalTransform::Frozen { num: 1, den: 2 };
+  assert_eq!(frozen.single_cycle_duration_ms(Some(1000)), None);
   assert_eq!(frozen.effective_duration_ms(Some(1000)), None);
+  assert!(!frozen.is_identity());
 
   let zero_speed = TemporalTransform::Playing {
     speed_num: 0,
@@ -76,7 +82,42 @@ fn effective_duration_matches_lean_rules() {
     reversed: false,
     loops: 1,
   };
+  assert_eq!(zero_speed.single_cycle_duration_ms(Some(1000)), None);
   assert_eq!(zero_speed.effective_duration_ms(Some(1000)), None);
+  assert!(!zero_speed.is_identity());
+}
+
+#[test]
+fn identity_predicates_detect_non_identity_transforms() {
+  assert!(TemporalTransform::default().is_identity());
+  assert!(
+    !TemporalTransform::Playing {
+      speed_num: 1,
+      speed_den: 1,
+      reversed: true,
+      loops: 1,
+    }
+    .is_identity()
+  );
+  assert!(
+    !TemporalTransform::Playing {
+      speed_num: 1,
+      speed_den: 1,
+      reversed: false,
+      loops: 2,
+    }
+    .is_identity()
+  );
+  assert!(
+    TemporalTransform::Playing {
+      speed_num: 2,
+      speed_den: 2,
+      reversed: false,
+      loops: 1,
+    }
+    .is_identity()
+  );
+
   assert!(Dihedral::default().is_identity());
   assert!(
     !Dihedral {
@@ -85,10 +126,80 @@ fn effective_duration_matches_lean_rules() {
     }
     .is_identity()
   );
-  assert_eq!(ColorTransform::default().opacity_bps, 10_000);
-  assert_eq!(
-    CanonicalTransform::default().temporal,
-    TemporalTransform::default()
+  assert!(!Dihedral { rot: 0, flip: true }.is_identity());
+}
+
+#[test]
+fn color_and_canonical_identity_checks() {
+  let frozen = TemporalTransform::Frozen { num: 1, den: 2 };
+  let default_color = ColorTransform::default();
+  assert_eq!(default_color.opacity_bps, 10_000);
+  assert!(default_color.is_identity());
+  assert!(
+    !ColorTransform {
+      invert: true,
+      ..default_color
+    }
+    .is_identity()
+  );
+  assert!(
+    !ColorTransform {
+      grayscale: true,
+      ..default_color
+    }
+    .is_identity()
+  );
+  assert!(
+    !ColorTransform {
+      hue_deg: 90,
+      ..default_color
+    }
+    .is_identity()
+  );
+  assert!(
+    !ColorTransform {
+      tint: Some(Rgb { r: 1, g: 2, b: 3 }),
+      ..default_color
+    }
+    .is_identity()
+  );
+  assert!(
+    !ColorTransform {
+      opacity_bps: 5_000,
+      ..default_color
+    }
+    .is_identity()
+  );
+
+  let default_canonical = CanonicalTransform::default();
+  assert_eq!(default_canonical.temporal, TemporalTransform::default());
+  assert!(default_canonical.is_identity());
+  assert!(
+    !CanonicalTransform {
+      dihedral: Dihedral {
+        rot: 2,
+        flip: false
+      },
+      ..default_canonical
+    }
+    .is_identity()
+  );
+  assert!(
+    !CanonicalTransform {
+      temporal: frozen,
+      ..default_canonical
+    }
+    .is_identity()
+  );
+  assert!(
+    !CanonicalTransform {
+      color: ColorTransform {
+        invert: true,
+        ..default_color
+      },
+      ..default_canonical
+    }
+    .is_identity()
   );
 }
 
@@ -390,4 +501,8 @@ fn error_display_and_from_env_messages_are_clear() {
       Err(LangError::BinaryNotFound(_))
     ));
   }
+  assert!(matches!(
+    crate::compiler::zip_pipes::<(), (), ()>(None, None, None),
+    Err(LangError::ProcessFailed(_))
+  ));
 }

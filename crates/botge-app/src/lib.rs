@@ -28,6 +28,7 @@ pub struct Application {
   catalog_watch: catalog_watch::CatalogWatch,
   quote_controls: quotes::QuoteControls,
   stack_controls: stacks::StackControls,
+  lang: Option<botge_lang::Compiler>,
 }
 
 impl Application {
@@ -47,7 +48,15 @@ impl Application {
       catalog_watch: catalog_watch::CatalogWatch::default(),
       quote_controls: quotes::QuoteControls::default(),
       stack_controls: stacks::StackControls::default(),
+      lang: None,
     })
+  }
+
+  /// Configures the compiled Lean `botge_lang` binary for `BotgeLang` composition expressions.
+  #[must_use]
+  pub fn with_lang(mut self, compiler: botge_lang::Compiler) -> Self {
+    self.lang = Some(compiler);
+    self
   }
 
   /// Shares the operation counters with the adapters that record them.
@@ -188,6 +197,8 @@ pub use catalog_watch::{CatalogChange, CatalogWatcher, WatchTicket};
 mod metrics;
 #[doc(inline)]
 pub use botge_emotes::{catalog::Catalog, rendering::Layer};
+#[doc(inline)]
+pub use botge_lang::Compiler as LangCompiler;
 #[doc(inline)]
 pub use composition::{
   COMPOSITION_DEADLINE, ComposeRequest, Composition, DEFAULT_SCALE, Fit, SelectedRequest,

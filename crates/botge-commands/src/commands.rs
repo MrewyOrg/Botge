@@ -20,7 +20,7 @@ use serenity::{
     CommandDataOption, CommandDataOptionValue, CommandInteraction, ComponentInteraction,
     ModalInteraction,
   },
-  builder::{CreateAllowedMentions, CreateAttachment, EditInteractionResponse},
+  builder::{CreateAllowedMentions, EditInteractionResponse},
   http::Http,
 };
 use url::Url;
@@ -30,12 +30,10 @@ use botge_app::Application;
 use botge_chemistry::ChemistryClient;
 use botge_quantum::QuantumClient;
 
-use compose::render_reply;
 use shortcuts::shortcuts;
 
-/// Commands registered in every deployment; `/quantum-emote` follows them when configured.
-const NAMES: [&str; 8] = [
-  "emote-compose",
+/// Commands registered in every deployment; optional science commands follow when configured.
+const NAMES: [&str; 7] = [
   "emote-shortcuts",
   clear::NAME,
   quotes::POST,
@@ -152,22 +150,16 @@ impl Commands {
     let guild = command
       .guild_id
       .and_then(|guild| NonZeroU64::new(guild.get()));
-    let answer = render_reply(self.answer(
-      &command.data.name,
-      &command.data.options,
-      guild,
-      NonZeroU64::new(command.user.id.get()),
-    ))
-    .await;
-    let response = EditInteractionResponse::new().allowed_mentions(CreateAllowedMentions::new());
-    let response = match answer {
-      Answer::Text(text) => response.content(text),
-      Answer::Image(image) if image.bytes.len() > command.attachment_size_limit as usize => response
-        .content("The rendered image exceeds Discord's upload limit for this interaction. Try a smaller size."),
-      Answer::Image(image) => {
-        response.new_attachment(CreateAttachment::bytes(image.bytes, image.filename))
+    let text = match self.shortcuts_answer(&command.data.options, guild).await {
+      Ok(text) => text,
+      Err(error) => {
+        tracing::warn!(%error, message = "emote shortcuts failed");
+        compose::FAILED.to_owned()
       }
     };
+    let response = EditInteractionResponse::new()
+      .allowed_mentions(CreateAllowedMentions::new())
+      .content(text);
     command.edit_response(http, response).await?;
     Ok(())
   }
@@ -199,52 +191,21 @@ impl Commands {
     self.quote_button(http, button).await
   }
 
-  /// Builds an answer from slash command options without sending it to Discord.
+  /// Computes the shortest unique shortcuts reply without sending it to Discord.
   ///
   /// # Errors
   ///
-  /// Returns catalog, preference, download, or rendering failures. Invalid user input is
-  /// represented by [`Answer::Text`] without sending a Discord response.
-  async fn answer(
+  /// Returns catalog lookup or blocking-task failures.
+  async fn shortcuts_answer(
     &self,
-    command: &str,
     options: &[CommandDataOption],
     guild: Option<NonZeroU64>,
-    user: Option<NonZeroU64>,
-  ) -> Result<Answer> {
-    match command {
-      "emote-shortcuts" => {
-        let emotes = self.application.catalog(guild).await?;
-        let input = string(options, "emotes").unwrap_or_default().to_owned();
-        // Ambiguous catalogs can require many substring comparisons. Keep that CPU work
-        // off gateway/API executor threads while retaining shared snapshot ownership.
-        let reply = tokio::task::spawn_blocking(move || shortcuts(&emotes, &input)).await?;
-        Ok(Answer::Text(reply))
-      }
-      "emote-compose" => {
-        let Some(input) = string(options, "emotes") else {
-          return Ok(Answer::Text(
-            "Enter emote names or Discord image links.".into(),
-          ));
-        };
-        let size = match option(options, "size") {
-          Some(CommandDataOptionValue::Integer(size)) => {
-            let Ok(size @ 1..=4) = u16::try_from(*size) else {
-              return Ok(Answer::Text("Choose a provider size from 1 to 4.".into()));
-            };
-            Some(size)
-          }
-          _ => flag(options, "fullsize").then_some(4),
-        };
-        let fit = if flag(options, "stretch") {
-          botge_app::Fit::Stretch
-        } else {
-          botge_app::Fit::Natural
-        };
-        self.compose(input, guild, user, size, fit).await
-      }
-      _ => Ok(Answer::Text("This command is unavailable.".into())),
-    }
+  ) -> Result<String> {
+    let emotes = self.application.catalog(guild).await?;
+    let input = string(options, "emotes").unwrap_or_default().to_owned();
+    // Ambiguous catalogs can require many substring comparisons. Keep that CPU work
+    // off gateway/API executor threads while retaining shared snapshot ownership.
+    Ok(tokio::task::spawn_blocking(move || shortcuts(&emotes, &input)).await?)
   }
 }
 
@@ -262,14 +223,6 @@ fn string<'a>(options: &'a [CommandDataOption], name: &str) -> Option<&'a str> {
     Some(CommandDataOptionValue::String(value)) => Some(value.as_str()),
     _ => None,
   }
-}
-
-/// Reads an optional boolean option, defaulting to `false`.
-fn flag(options: &[CommandDataOption], name: &str) -> bool {
-  matches!(
-    option(options, name),
-    Some(CommandDataOptionValue::Boolean(true))
-  )
 }
 
 #[cfg(test)]

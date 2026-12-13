@@ -12,9 +12,9 @@ used by the native iPhone, Mac, Android and Windows apps.
 
 ## What it does
 
-- **Chat:** stack emotes and images with `/emote-compose` or `+emote`, save and repost 7TV
-  compositions with `/emote-stack`, save message text with `/quote`, and use server tools such as
-  voice status, `/emote-shortcuts` and `/clear-messages`.
+- **Chat:** stack and transform emotes with `+emote` (BotgeLang), save and repost 7TV compositions
+  with `/emote-stack`, save message text with `/quote`, and use server tools such as voice status,
+  `/emote-shortcuts` and `/clear-messages`.
 - **Activity API:** backs the Botge Discord Activity, where people browse, compose and manage each
   server's emotes and play Guess.
 - **App API (`/app/v1`):** the bearer-only API for the Botge iPhone, Mac, Android and Windows apps.
@@ -53,6 +53,8 @@ Add features by combining Compose overlays, for example
   Windows apps.
 - `BOTGE_ENABLE_PREFIX_COMPOSE`: set `true` for `+emote` prefix composition (needs the Message
   Content Intent).
+- `BOTGE_LANG_BIN`: optional path to the compiled Lean 4 `botge_lang` binary for BotgeLang
+  transforms in `+emote`.
 - `BOTGE_QUANTUM_URL` and `BOTGE_QUANTUM_SECRET`: point the bot at the quantum sidecar for
   `/quantum-emote`.
 - `BOTGE_CHEMISTRY_URL` and `BOTGE_CHEMISTRY_SECRET`: point the bot at the chemistry sidecar for

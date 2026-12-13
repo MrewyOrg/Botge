@@ -100,28 +100,20 @@ impl Compiler {
       .spawn()
       .map_err(|err| spawn_err(&self.binary, &err))?;
 
-    let (Some(mut stdin), Some(stdout_pipe), Some(mut stderr_pipe)) =
-      (child.stdin.take(), child.stdout.take(), child.stderr.take())
-    else {
-      return Err(process_err("missing child stdio pipe"));
-    };
+    let (mut stdin, stdout_pipe, mut stderr_pipe) =
+      zip_pipes(child.stdin.take(), child.stdout.take(), child.stderr.take())?;
     stdin.write_all(&payload).await.map_err(process_err)?;
-    stdin.shutdown().await.map_err(process_err)?;
     drop(stdin);
 
     let result = tokio::time::timeout(self.timeout, async {
       let mut bounded_out = stdout_pipe.take((MAX_STDOUT_BYTES + 1) as u64);
       let mut out_buf = Vec::new();
       let mut err_buf = Vec::new();
-      tokio::try_join!(
-        async {
-          bounded_out
-            .read_to_end(&mut out_buf)
-            .await
-            .map_err(process_err)
-        },
+      let (out_res, err_res) = tokio::join!(
+        bounded_out.read_to_end(&mut out_buf),
         drain_bounded_stderr(&mut stderr_pipe, &mut err_buf)
-      )?;
+      );
+      out_res.and(err_res).map_err(process_err)?;
       if out_buf.len() > MAX_STDOUT_BYTES {
         return Err(LangError::OutputTooLarge);
       }
@@ -154,6 +146,23 @@ impl Compiler {
   }
 }
 
+/// Collects piped child stdio handles.
+///
+/// # Errors
+///
+/// Returns [`LangError::ProcessFailed`] when any stdio pipe is missing.
+pub(crate) fn zip_pipes<I, O, E>(
+  stdin: Option<I>,
+  stdout: Option<O>,
+  stderr: Option<E>,
+) -> Result<(I, O, E), LangError> {
+  stdin
+    .zip(stdout)
+    .zip(stderr)
+    .map(|((i, o), e)| (i, o, e))
+    .ok_or_else(|| process_err("missing child stdio pipe"))
+}
+
 fn process_err(err: impl std::fmt::Display) -> LangError {
   LangError::ProcessFailed(err.to_string())
 }
@@ -162,25 +171,23 @@ fn process_err(err: impl std::fmt::Display) -> LangError {
 ///
 /// # Errors
 ///
-/// Returns [`LangError::ProcessFailed`] if reading from the child stderr pipe fails.
+/// Returns an `std::io::Error` if reading from the child stderr pipe fails.
 async fn drain_bounded_stderr(
   stderr: &mut tokio::process::ChildStderr,
   err_buf: &mut Vec<u8>,
-) -> Result<usize, LangError> {
+) -> std::io::Result<usize> {
   const MAX_STDERR_CAPTURE: usize = 4096;
   let mut chunk = [0u8; 1024];
   let mut total = 0usize;
   loop {
-    let read = stderr.read(&mut chunk).await.map_err(process_err)?;
+    let read = stderr.read(&mut chunk).await?;
     if read == 0 {
       return Ok(total);
     }
     total = total.saturating_add(read);
     let remaining = MAX_STDERR_CAPTURE.saturating_sub(err_buf.len());
-    if remaining > 0
-      && let Some(slice) = chunk.get(..read.min(remaining))
-    {
-      err_buf.extend_from_slice(slice);
+    if remaining > 0 {
+      err_buf.extend(chunk.iter().take(read.min(remaining)).copied());
     }
   }
 }

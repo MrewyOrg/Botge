@@ -21,6 +21,9 @@ on:
       analysis:
         type: boolean
         default: false
+      lang-proofs:
+        type: boolean
+        default: false
       core-proofs:
         type: boolean
         default: false
@@ -247,6 +250,39 @@ jobs:
 
       - name: Check Lean, symbolic, Rust, and traceability proofs
         run: .venv/bin/botge-dev proofs analysis
+
+  lang-proofs:
+    name: BotgeLang proofs
+    if: inputs.lang-proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: lang-proofs
+          cache-paths: |
+            target/debug
+            target/release
+          components: clippy,rustfmt
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Lean
+        uses: $/.github/actions/lean-setup
+
+      - name: Check Lean proofs, Rust wrapper, and LaTeX traceability
+        run: .venv/bin/botge-dev proofs lang
 
   analysis:
     name: Analysis sidecar

@@ -35,6 +35,7 @@ flowchart TB
   quantum["botge-quantum (Q# client)"]
   chemistry["botge-chemistry (RDKit client)"]
   analysis["botge-analysis (Path integral client)"]
+  lang["botge-lang (Lean 4 compiler client)"]
   domain["botge-domain (records, IDs, rules)"]
   control["botge-control (standalone VM control plane)"]
 
@@ -48,6 +49,8 @@ flowchart TB
   voice -->|VoiceSettingsSource| app
   app --> storage
   app --> emotes
+  app -->|BotgeLang| lang
+  emotes -->|transforms| lang
   storage --> domain
   emotes --> domain
   quantum --> domain
@@ -62,11 +65,12 @@ independent. `crates/botge/tests/architecture.rs` enforces these edges.
 
 ```mermaid
 flowchart TB
-  subgraph commands["Discord commands: /emote-compose or +emote"]
+  subgraph commands["Discord commands: +emote (BotgeLang)"]
     direction LR
     user(["User"]) --> gateway["Discord gateway"] --> discord["botge-discord"]
     discord --> commandCrate["botge-commands"]
     commandCrate --> compose["botge-app"]
+    compose --> langBin["botge_lang (Lean 4)"]
     saved[("botge-storage")] --> compose
     snapshots["botge-emotes snapshots"] --> compose
     compose --> render["botge-emotes FFmpeg"] --> reply(["Attachment reply"])

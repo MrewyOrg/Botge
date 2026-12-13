@@ -47,7 +47,7 @@ impl TryFrom<i64> for Steps {
   }
 }
 
-/// Provider image scale for the rendered emotes, the same `1..=4` range as `/emote-compose`.
+/// Provider image scale for the rendered emotes, the same `1..=4` range as `+emote`.
 ///
 /// Defaults to 2, as the command option states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

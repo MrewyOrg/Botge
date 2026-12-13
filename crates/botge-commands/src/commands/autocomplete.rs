@@ -61,15 +61,7 @@ impl Commands {
           }
         }
       }
-      ("emote-compose", "size") => {
-        for size in [1, 2, 3, 4] {
-          let label = size.to_string();
-          if label.starts_with(focused.value) {
-            response = response.add_int_choice(label, size);
-          }
-        }
-      }
-      ("emote-compose" | "emote-shortcuts", "emotes") => {
+      ("emote-shortcuts", "emotes") => {
         let guild = command
           .guild_id
           .and_then(|guild| NonZeroU64::new(guild.get()));

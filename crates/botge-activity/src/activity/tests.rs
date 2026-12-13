@@ -424,7 +424,7 @@ fn bounds_production_authentication_and_command_future_sizes() -> anyhow::Result
   let commands = crate::commands::Commands::new(Arc::clone(&state.application), None);
   let interaction = serde_json::from_value(json!({
     "id":"9", "application_id":"42", "type":2,
-    "data":{"id":"7", "name":"emote-compose", "type":1},
+    "data":{"id":"7", "name":"emote-shortcuts", "type":1},
     "channel_id":"42", "token":"fixture", "version":1,
     "locale":"en-US", "entitlements":[], "attachment_size_limit":10_485_760,
     "user":crate::tests::user("3")

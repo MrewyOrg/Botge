@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc::error::TryRecvError;
 
 use super::*;
+use crate::commands::NAMES;
 
 #[test]
 fn exposes_registered_commands_and_clear_permissions() -> Result<()> {
@@ -27,15 +28,15 @@ fn exposes_registered_commands_and_clear_permissions() -> Result<()> {
   }
   assert_eq!(commands.as_array().map(Vec::len), Some(NAMES.len()));
   assert_eq!(
-    commands.pointer("/3/options/0/autocomplete"),
+    commands.pointer("/2/options/0/autocomplete"),
     Some(&json!(true))
   );
+  assert_eq!(commands.pointer("/4/type"), Some(&json!(3)));
   assert_eq!(commands.pointer("/5/type"), Some(&json!(3)));
-  assert_eq!(commands.pointer("/6/type"), Some(&json!(3)));
-  assert_eq!(commands.pointer("/2/integration_types"), Some(&json!([0])));
-  assert_eq!(commands.pointer("/2/contexts"), Some(&json!([0])));
+  assert_eq!(commands.pointer("/1/integration_types"), Some(&json!([0])));
+  assert_eq!(commands.pointer("/1/contexts"), Some(&json!([0])));
   assert_eq!(
-    commands.pointer("/2/default_member_permissions"),
+    commands.pointer("/1/default_member_permissions"),
     Some(&json!("8"))
   );
   assert_eq!(
@@ -185,12 +186,12 @@ async fn registers_emote_commands_and_removes_retired_commands_while_preserving_
     &[NAMES[0], NAMES[1], NAMES[2], quantum::NAME],
   )
   .await?;
-  for retired in ["11", "13", "14"] {
+  for retired in ["11", "13", "14", "15"] {
     assert_eq!(removals.try_recv()?.as_str(), retired);
   }
   assert_matches!(removals.try_recv(), Err(TryRecvError::Empty));
   register(&crate::tests::http_for(&server), &NAMES).await?;
-  for retired in ["11", "13", "14", "16"] {
+  for retired in ["11", "13", "14", "15", "16"] {
     assert_eq!(removals.try_recv()?.as_str(), retired);
   }
   assert_matches!(removals.try_recv(), Err(TryRecvError::Empty));

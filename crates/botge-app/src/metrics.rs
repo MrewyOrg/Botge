@@ -24,8 +24,7 @@ const RENDER_BUCKETS: [(u64, &str); 9] = [
 ];
 
 /// Discord command labels; any other name is recorded as `other`.
-const COMMANDS: [&str; 12] = [
-  "emote-compose",
+const COMMANDS: [&str; 11] = [
   "emote-shortcuts",
   "clear-messages",
   "prefix-compose",

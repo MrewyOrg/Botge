@@ -5,29 +5,34 @@ sidebar:
   order: 2
 ---
 
-## `/emote-compose`
+## `+emote` message composer & BotgeLang
 
-Renders one or more emotes, Discord custom emoji, or Discord image URLs into a single attachment.
+When the host enables `BOTGE_ENABLE_PREFIX_COMPOSE=true` with Discord's Message Content intent (and
+optionally `BOTGE_LANG_BIN` for BotgeLang transforms), you can compose and transform emotes directly
+in chat:
 
-| Option     | Type    | Description                                                |
-| ---------- | ------- | ---------------------------------------------------------- |
-| `emotes`   | String  | Space-separated emote names, custom emoji, or Discord URLs |
-| `size`     | Integer | Provider image scale (`1`–`4`; nearest available size)     |
-| `fullsize` | Boolean | Use the largest available provider scale (up to `4`)       |
-| `stretch`  | Boolean | Stretch overlay layers to fill their column                |
-
-Autocomplete suggests matching emotes from the server's catalog as you type.
-
-## `+emote` message shortcut
-
-When the host enables `BOTGE_ENABLE_PREFIX_COMPOSE=true` with Discord's Message Content intent, you
-can compose directly from a chat message without slash command syntax:
-
-- Start the message with `+` immediately followed by the first token (for example `+KEKW` or
-  `+wave hat`).
+- Start the message with `+` immediately followed by an emote or BotgeLang expression (for example
+  `+KEKW`, `+wave hat`, or `+rotate(KEKW, 90) speed(catJam, 2) flipH(Pog)`).
 - Messages starting with `+` followed by whitespace or `++` are ignored.
 - Append `:1` through `:4` at the end to choose a provider scale (for example `+wave hat:3`).
+- Use double quotes around emoticons containing parentheses inside operators (for example
+  `+flipH(":)")`). Plain emoticons like `+:) (>_<)` work without quotes.
 - Bot messages and webhooks are ignored; Botge replies without pinging the author.
+
+| Operator        | Domain                    | Effect                                |
+| --------------- | ------------------------- | ------------------------------------- |
+| `rotate(e, a)`  | `90`, `180`, `270`        | Counter-clockwise rotation in $D_4$   |
+| `flipH(e)`      | spatial                   | Horizontal reflection                 |
+| `flipV(e)`      | spatial                   | Vertical reflection                   |
+| `speed(e, k)`   | `0.25`–`8` (optional `x`) | Scales animated playback speed        |
+| `reverse(e)`    | temporal                  | Reverses animated frame order         |
+| `freeze(e, t)`  | `0`–`1`                   | Samples one static normalized frame   |
+| `loop(e, n)`    | `1`–`8`                   | Repeats animation cycles in sequence  |
+| `invert(e)`     | color                     | Inverts RGB channels preserving alpha |
+| `grayscale(e)`  | color                     | Rec.709 grayscale preserving alpha    |
+| `hue(e, deg)`   | signed integer degrees    | Shifts hue around the color wheel     |
+| `tint(e, #hex)` | `#rrggbb`                 | Multiplies RGB channels by tint color |
+| `opacity(e, p)` | `0`–`1`                   | Scales alpha opacity                  |
 
 ## `/emote-shortcuts`
 

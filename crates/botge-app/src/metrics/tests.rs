@@ -20,9 +20,9 @@ fn bounds_command_labels_and_counts_responses_by_route() {
   let metrics = Metrics::default();
   let quote_names = ["quote", "quote-list", "Save Quote", "Delete Saved Quote"];
   for name in [
-    "emote-compose",
-    "emote-compose",
     "prefix-compose",
+    "prefix-compose",
+    "emote-shortcuts",
     "emote-stack",
     "drop table",
     "x",
@@ -42,8 +42,8 @@ fn bounds_command_labels_and_counts_responses_by_route() {
       &format!("botge_commands_total{{command=\"{name}\"}}"),
     )
   };
-  assert_eq!(command("emote-compose").as_deref(), Some("2"));
-  assert_eq!(command("prefix-compose").as_deref(), Some("1"));
+  assert_eq!(command("prefix-compose").as_deref(), Some("2"));
+  assert_eq!(command("emote-shortcuts").as_deref(), Some("1"));
   assert_eq!(command("emote-stack").as_deref(), Some("1"));
   for name in quote_names {
     assert_eq!(command(name).as_deref(), Some("1"));

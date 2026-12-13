@@ -39,7 +39,7 @@ async fn separates_gateway_readiness_from_liveness_and_recovers() -> anyhow::Res
 #[tokio::test]
 async fn exposes_counters_readiness_and_version_as_prometheus_text() -> anyhow::Result<()> {
   let (_directory, application) = application()?;
-  application.metrics().command("emote-compose");
+  application.metrics().command("prefix-compose");
   let (sender, receiver) = watch::channel(false);
   let server = TestServer::start(router(receiver, application)).await?;
   let url = server.origin.join("metrics")?;
@@ -53,7 +53,7 @@ async fn exposes_counters_readiness_and_version_as_prometheus_text() -> anyhow::
     kind.as_ref().map(axum::http::HeaderValue::as_bytes),
     Some(&b"text/plain; version=0.0.4; charset=utf-8"[..])
   );
-  assert!(text.contains("botge_commands_total{command=\"emote-compose\"} 1\n"));
+  assert!(text.contains("botge_commands_total{command=\"prefix-compose\"} 1\n"));
   assert!(text.contains("botge_gateway_ready 0\n"));
   let version = format!(
     "botge_build_info{{version=\"{}\"}} 1\n",
