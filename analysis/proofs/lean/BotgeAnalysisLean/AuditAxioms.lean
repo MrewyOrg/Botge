@@ -42,7 +42,31 @@ def texLabels : List (String × List Name) := [
   ("def:gibbs-measure", [`BotgeAnalysisLean.Paper.def_gibbs_measure]),
   ("thm:continuum-limit", [`BotgeAnalysisLean.Paper.thm_continuum_limit]),
   ("thm:reflection-positivity", [`BotgeAnalysisLean.Paper.thm_reflection_positivity]),
-  ("prop:certificate", [`BotgeAnalysisLean.Paper.prop_certificate])]
+  ("prop:certificate", [`BotgeAnalysisLean.Paper.prop_certificate]),
+  ("def:su3-embedding", [`BotgeAnalysisLean.Paper.def_su3_embedding]),
+  ("thm:su3-gauge-invariance", [`BotgeAnalysisLean.Paper.thm_su3_gauge_invariance,
+    `BotgeAnalysisLean.Paper.thm_su3_gauge_action_zero_iff,
+    `BotgeAnalysisLean.Paper.thm_su3_periodic_lattices]),
+  ("thm:su3-deltoid", [`BotgeAnalysisLean.Paper.thm_su3_deltoid,
+    `BotgeAnalysisLean.Paper.thm_su3_spectral_deltoid_chars]),
+  ("thm:su3-bessel-fourier", [`BotgeAnalysisLean.Paper.thm_su3_bessel_fourier,
+    `BotgeAnalysisLean.Paper.thm_su3_bessel_ode_turan]),
+  ("thm:su3-weyl-characters", [`BotgeAnalysisLean.Paper.thm_su3_weyl_characters,
+    `BotgeAnalysisLean.Paper.thm_su3_parseval_expansion,
+    `BotgeAnalysisLean.Paper.thm_su3_unitary_irreps_convolution]),
+  ("thm:su3-weyl-bessel", [`BotgeAnalysisLean.Paper.thm_su3_weyl_bessel,
+    `BotgeAnalysisLean.Paper.su3PlanarLoopRatio_eq_area_law,
+    `BotgeAnalysisLean.Paper.thm_su3_haar_area_law,
+    `BotgeAnalysisLean.Paper.thm_su3_weyl_formula_unification]),
+  ("thm:su3-migdal-torus", [`BotgeAnalysisLean.Paper.thm_su3_migdal_torus,
+    `BotgeAnalysisLean.Paper.su3CreutzRatio_eq_stringTension,
+    `BotgeAnalysisLean.Paper.thm_su3_mass_gap_minimal,
+    `BotgeAnalysisLean.Paper.thm_su3_migdal_haar_derivation]),
+  ("thm:su3-continuum-limit", [`BotgeAnalysisLean.Paper.thm_su3_continuum_limit,
+    `BotgeAnalysisLean.Paper.thm_su3_continuum_ym2_strong]),
+  ("thm:su3-reflection-positivity", [`BotgeAnalysisLean.Paper.thm_su3_reflection_positivity,
+    `BotgeAnalysisLean.Paper.thm_su3_os_reflection_transfer]),
+  ("prop:su3-certificate", [`BotgeAnalysisLean.Paper.prop_su3_certificate])]
 
 /-- Whether a declaration belongs to a `BotgeAnalysisLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

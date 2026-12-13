@@ -1,4 +1,4 @@
-"""Run proof checks for the harmonic Euclidean path-integral specification."""
+"""Run proof checks for the 1D harmonic path-integral and 2D SU(3) lattice specifications."""
 
 import json
 import subprocess
@@ -125,7 +125,7 @@ def analysis_command(
         cyclopts.Parameter(help='Run only selected stage(s): lean, symbolic, rust, tex.'),
     ] = (),
 ) -> None:
-    """Run harmonic path-integral proof checks (`lean`, `symbolic`, `rust`, `tex`)."""
+    """Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I and II."""
     root = repo_root()
     checks = {
         'lean': lambda: check_lean(root),

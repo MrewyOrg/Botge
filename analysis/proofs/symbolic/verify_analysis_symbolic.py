@@ -23,11 +23,28 @@ MAX_SLICES = 14
 DEFAULT_SLICES = 7
 MAX_TRAJECTORY_LAYERS = 16
 MAX_TOTAL_LAYERS = 32
-THEOREM_COUNT = 8
+THEOREM_COUNT = 18
 FIELD_MIN = -2
 FIELD_MAX = 2
 CERT_SCALE = 1_000_000
 DISPERSION_DENOM = 24
+SU3_MIN_WIDTH = 2
+SU3_MAX_WIDTH = 6
+SU3_DEFAULT_WIDTH = 4
+SU3_MIN_HEIGHT = 2
+SU3_MAX_HEIGHT = 6
+SU3_DEFAULT_HEIGHT = 4
+SU3_MAX_PLAQUETTES = 36
+SU3_TRACE_MIN = -0.5
+SU3_TRACE_MAX = 1
+SU3_DEFAULT_BETA_NUM = 6
+SU3_DEFAULT_BETA_DEN = 1
+SU3_EVALUATED_ROW_COUNT = 9
+SU3_TORUS_AREA_4X4 = 16
+SU3_BARS_CREUTZ_TRUNC = 45
+SU3_TORUS_P_MAX = 16
+SU3_FUND_CASIMIR_SCALED = 4
+SU3_HIGHER_CASIMIR_MIN_SCALED = 9
 
 
 class EvaluatedRow(TypedDict):
@@ -45,6 +62,25 @@ class EvaluatedRow(TypedDict):
     g_mid_hi_1e6: int
 
 
+class SU3EvaluatedRow(TypedDict):
+    """Typed view of an evaluated 2D SU(3) row inside `analysis/proofs/spec.json`."""
+
+    beta_num: int
+    beta_den: int
+    plaq_z_lo_1e6: int
+    plaq_z_hi_1e6: int
+    fund_ratio_lo_1e6: int
+    fund_ratio_hi_1e6: int
+    fund_tension_lo_1e6: int
+    fund_tension_hi_1e6: int
+    adj_ratio_lo_1e6: int
+    adj_ratio_hi_1e6: int
+    adj_tension_lo_1e6: int
+    adj_tension_hi_1e6: int
+    torus_ratio_4x4_lo_1e6: int
+    torus_ratio_4x4_hi_1e6: int
+
+
 class SpecPayload(TypedDict):
     """Top-level structure emitted by `BotgeAnalysisLean.ExportSpec`."""
 
@@ -52,6 +88,8 @@ class SpecPayload(TypedDict):
     domain: dict[str, Any]
     theorems: list[dict[str, str]]
     evaluated_rows: list[EvaluatedRow]
+    su3_domain: dict[str, Any]
+    su3_evaluated_rows: list[SU3EvaluatedRow]
 
 
 def require(*, condition: bool, message: str) -> None:
@@ -180,6 +218,311 @@ def projection_preserves_index_z3(m_val: int) -> bool:
     return bool(solver.check() == z3.unsat)
 
 
+def _alt_laurent(
+    l1: int,
+    l2: int,
+    l3: int,
+    z1: Dynamic,
+    z2: Dynamic,
+) -> Dynamic:
+    """Evaluate the antisymmetric Laurent sum over `S_3` on `SU(3)` diagonal torus."""
+    z3 = 1 / (z1 * z2)
+    exps = (l1, l2, l3)
+    perms = (
+        (1, (0, 1, 2)),
+        (-1, (0, 2, 1)),
+        (-1, (1, 0, 2)),
+        (1, (1, 2, 0)),
+        (1, (2, 0, 1)),
+        (-1, (2, 1, 0)),
+    )
+    return sum(sgn * z1 ** exps[a] * z2 ** exps[b] * z3 ** exps[c] for sgn, (a, b, c) in perms)
+
+
+def verify_su3_algebra_sympy() -> None:
+    """Verify the Steiner deltoid identity, Casimir scaling, and SU(3) Pieri fusion in SymPy."""
+    z1, z2, u = sp.symbols('z1 z2 u', nonzero=True)
+    z3 = 1 / (z1 * z2)
+    vdm_sq = (
+        (z1 - z2)
+        * (1 / z1 - 1 / z2)
+        * (z2 - z3)
+        * (1 / z2 - 1 / z3)
+        * (z3 - z1)
+        * (1 / z3 - 1 / z1)
+    )
+    tr = (z1 + z2 + z3) / 3
+    tr_bar = (1 / z1 + 1 / z2 + 1 / z3) / 3
+    x = (tr + tr_bar) / 2
+    y = (tr - tr_bar) / (2 * sp.I)
+    deltoid = 1 + 8 * (x**3 - 3 * x * y**2) - 6 * (x**2 + y**2) - 3 * (x**2 + y**2) ** 2
+    require(
+        condition=sp.simplify(vdm_sq - 27 * deltoid) == 0,
+        message='SU(3) Vandermonde-deltoid polynomial identity mismatch',
+    )
+
+    g = (2 * u + 1 / u**2) / 3
+    g_bar = (2 / u + u**2) / 3
+    xb = (g + g_bar) / 2
+    yb = (g - g_bar) / (2 * sp.I)
+    boundary_val = 1 + 8 * (xb**3 - 3 * xb * yb**2) - 6 * (xb**2 + yb**2) - 3 * (xb**2 + yb**2) ** 2
+    require(
+        condition=sp.simplify(boundary_val) == 0,
+        message='Steiner deltoid boundary curve does not annihilate D(x, y)',
+    )
+
+    def _dim(p: int, q: int) -> int:
+        return (p + 1) * (q + 1) * (p + q + 2) // 2
+
+    def _casimir(p: int, q: int) -> Dynamic:
+        return sp.Rational(p**2 + p * q + q**2 + 3 * p + 3 * q, 3)
+
+    require(
+        condition=_casimir(1, 1) / _casimir(1, 0) == sp.Rational(9, 4),
+        message='Unexpected adjoint-to-fundamental Casimir ratio',
+    )
+    alt_base = _alt_laurent(2, 1, 0, z1, z2)
+    alt_fund = _alt_laurent(3, 1, 0, z1, z2)
+    for p, q in ((0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (2, 1)):
+        require(
+            condition=_dim(p, q) == _dim(q, p) and _casimir(p, q) == _casimir(q, p),
+            message=f'Conjugate irrep ({p}, {q}) symmetry failed',
+        )
+        lhs = alt_fund * _alt_laurent(p + q + 2, q + 1, 0, z1, z2)
+        rhs_sum = _alt_laurent(p + q + 3, q + 1, 0, z1, z2)
+        if p > 0:
+            rhs_sum += _alt_laurent(p + q + 2, q + 2, 0, z1, z2)
+        if q > 0:
+            rhs_sum += _alt_laurent(p + q + 1, q, 0, z1, z2)
+        require(
+            condition=sp.simplify(lhs - alt_base * rhs_sum) == 0,
+            message=f'SU(3) Pieri fusion failed at ({p}, {q})',
+        )
+
+
+def verify_su3_embedding_z3(
+    *,
+    pool_size_max: int = MAX_POOL,
+    width_max: int = SU3_MAX_WIDTH,
+    height_max: int = SU3_MAX_HEIGHT,
+) -> bool:
+    """Prove `R * T <= 36`, trace-grid monotonicity, and `[-1/2, 1]` clamping via Z3."""
+    m, width, height, i, j = z3.Ints('m width height i j')
+    w_real = z3.Real('w')
+    solver = z3.Solver()
+    solver.add(m >= MIN_POOL, m <= pool_size_max)
+    solver.add(width >= SU3_MIN_WIDTH, width <= width_max)
+    solver.add(height >= SU3_MIN_HEIGHT, height <= height_max)
+    solver.add(i >= 0, i < m, j >= 0, j < m, i < j)
+
+    denom = m - 1
+    # Scale trace coordinate y_k = -1/2 + 3k / (2 (m - 1)) by positive denominator 2 (m - 1).
+    num_i = -denom + 3 * i
+    num_j = -denom + 3 * j
+    half_neg = z3.RealVal('-0.5')
+    one_pos = z3.RealVal('1')
+    clamped = z3.If(w_real < half_neg, half_neg, z3.If(w_real > one_pos, one_pos, w_real))
+    invariants = z3.And(
+        width * height <= SU3_MAX_PLAQUETTES,
+        denom > 0,
+        num_i >= -denom,
+        num_i <= 2 * denom,
+        num_j >= -denom,
+        num_j <= 2 * denom,
+        num_i < num_j,
+        clamped >= half_neg,
+        clamped <= one_pos,
+    )
+    solver.add(z3.Not(invariants))
+    return bool(solver.check() == z3.unsat)
+
+
+def su3_projection_preserves_index_z3(m_val: int) -> bool:
+    """Verify exact trace-grid round-trip `su3ProjectGrid(y_i) == i` for a given `M` in Z3."""
+    i = z3.Int('i')
+    y = z3.RealVal('-0.5') + z3.ToReal(3 * i) / z3.RealVal(2 * (m_val - 1))
+    scaled = (y + z3.RealVal('0.5')) * z3.RealVal(2 * (m_val - 1)) / z3.RealVal('3') + z3.RealVal(
+        '0.5'
+    )
+    k = z3.Int('k')
+    solver = z3.Solver()
+    solver.add(i >= 0, i < m_val)
+    solver.add(z3.ToReal(k) <= scaled, scaled < z3.ToReal(k + 1))
+    solver.add(k != i)
+    return bool(solver.check() == z3.unsat)
+
+
+def verify_su3_casimir_min_z3() -> bool:
+    """Prove `irrepCasimir 1 0 = 4/3 < 3 <= irrepCasimir p q` for nontrivial `(p, q)`."""
+    p, q = z3.Ints('p q')
+    solver = z3.Solver()
+    solver.add(p >= 0, q >= 0)
+    nontrivial_higher = z3.Not(
+        z3.Or(
+            z3.And(p == 0, q == 0),
+            z3.And(p == 1, q == 0),
+            z3.And(p == 0, q == 1),
+        )
+    )
+    solver.add(nontrivial_higher)
+    cas_scaled = p * p + p * q + q * q + 3 * p + 3 * q
+    solver.add(
+        z3.Not(
+            z3.And(
+                cas_scaled >= SU3_HIGHER_CASIMIR_MIN_SCALED,
+                cas_scaled > SU3_FUND_CASIMIR_SCALED,
+            )
+        )
+    )
+    return bool(solver.check() == z3.unsat)
+
+
+def _bars_creutz_coeff_mp(
+    p: int,
+    q: int,
+    bessel_cache: list[Dynamic],
+    truncation: int = SU3_BARS_CREUTZ_TRUNC,
+) -> Dynamic:
+    """Compute exact 50-digit Bars-Creutz determinant sum `c_{p,q}(beta)`."""
+    l0 = p + q + 2
+    l1 = q + 1
+    total = mp.mpf(0)
+    for k in range(-(truncation + p + q + 1), truncation + 2):
+        b00 = bessel_cache[abs(l0 - 2 + k)]
+        b01 = bessel_cache[abs(l0 - 1 + k)]
+        b02 = bessel_cache[abs(l0 + k)]
+        b10 = bessel_cache[abs(l1 - 2 + k)]
+        b11 = bessel_cache[abs(l1 - 1 + k)]
+        b12 = bessel_cache[abs(l1 + k)]
+        b20 = bessel_cache[abs(-2 + k)]
+        b21 = bessel_cache[abs(-1 + k)]
+        b22 = bessel_cache[abs(k)]
+        det_k = (
+            b00 * (b11 * b22 - b12 * b21)
+            - b01 * (b10 * b22 - b12 * b20)
+            + b02 * (b10 * b21 - b11 * b20)
+        )
+        total += det_k
+    return total
+
+
+def _verify_su3_spec_mpmath(spec: SpecPayload) -> None:
+    """Verify `su3_domain` and all 9 rows of `su3_evaluated_rows` at 50 decimal digits."""
+    su3_dom = spec['su3_domain']
+    require(
+        condition=su3_dom['min_pool_size'] == MIN_POOL and su3_dom['max_pool_size'] == MAX_POOL,
+        message='Unexpected su3_domain pool bounds',
+    )
+    require(
+        condition=su3_dom['min_width'] == SU3_MIN_WIDTH
+        and su3_dom['max_width'] == SU3_MAX_WIDTH
+        and su3_dom['default_width'] == SU3_DEFAULT_WIDTH,
+        message='Unexpected su3_domain width bounds',
+    )
+    require(
+        condition=su3_dom['min_height'] == SU3_MIN_HEIGHT
+        and su3_dom['max_height'] == SU3_MAX_HEIGHT
+        and su3_dom['default_height'] == SU3_DEFAULT_HEIGHT
+        and su3_dom['max_plaquettes'] == SU3_MAX_PLAQUETTES,
+        message='Unexpected su3_domain height or plaquette budget',
+    )
+    require(
+        condition=su3_dom['trace_min'] == SU3_TRACE_MIN and su3_dom['trace_max'] == SU3_TRACE_MAX,
+        message='Unexpected su3_domain trace interval',
+    )
+
+    require(
+        condition=su3_dom['default_coupling']
+        == {'beta_num': SU3_DEFAULT_BETA_NUM, 'beta_den': SU3_DEFAULT_BETA_DEN},
+        message='Unexpected su3_domain default_coupling',
+    )
+    rows = spec['su3_evaluated_rows']
+    require(
+        condition=len(rows) == SU3_EVALUATED_ROW_COUNT,
+        message=f'Expected {SU3_EVALUATED_ROW_COUNT} SU(3) evaluated rows, got {len(rows)}',
+    )
+    require(
+        condition=[(c['beta_num'], c['beta_den']) for c in su3_dom['allowed_couplings']]
+        == [(r['beta_num'], r['beta_den']) for r in rows],
+        message='su3_domain allowed_couplings mismatch su3_evaluated_rows',
+    )
+    scale = mp.mpf(CERT_SCALE)
+    max_idx = SU3_BARS_CREUTZ_TRUNC + 2 * SU3_TORUS_P_MAX + 5
+    for row in rows:
+        b_num = row['beta_num']
+        b_den = row['beta_den']
+        beta = mp.mpf(b_num) / mp.mpf(b_den)
+        x = beta / 3
+        cache = [mp.besseli(n, x) for n in range(max_idx)]
+        cache2 = [mp.besseli(n, 2 * x) for n in range(max_idx)]
+
+        z1 = _bars_creutz_coeff_mp(0, 0, cache)
+        z2 = _bars_creutz_coeff_mp(0, 0, cache2)
+        c10 = _bars_creutz_coeff_mp(1, 0, cache)
+        c11 = _bars_creutz_coeff_mp(1, 1, cache)
+        u10 = c10 / (3 * z1)
+        s10 = -mp.log(u10)
+        u11 = c11 / (8 * z1)
+        s11 = -mp.log(u11)
+
+        torus_ratio = mp.mpf(0)
+        sphere_ratio = mp.mpf(0)
+        tri_norm_sq = mp.mpf(0)
+        for p in range(SU3_TORUS_P_MAX + 1):
+            for q in range(SU3_TORUS_P_MAX + 1 - p):
+                c_pq = _bars_creutz_coeff_mp(p, q, cache)
+                dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+                u_pq = c_pq / (dim * z1)
+                tri_norm_sq += (c_pq / z1) ** 2
+                if (p, q) not in ((0, 0), (1, 0), (0, 1)):
+                    require(
+                        condition=u_pq < u10,
+                        message=f'Row ({b_num}/{b_den}): u_({p},{q}) >= u_(1,0)',
+                    )
+                term = u_pq**SU3_TORUS_AREA_4X4
+                torus_ratio += term
+                sphere_ratio += (dim**2) * term
+
+        raw_rem = z2 / (z1**2) - tri_norm_sq
+        require(
+            condition=raw_rem >= -mp.mpf('1e-45'),
+            message=f'Row ({b_num}/{b_den}): negative Parseval complement remainder',
+        )
+        rem = max(mp.mpf(0), raw_rem)
+        d_min = (SU3_TORUS_P_MAX + 2) * (SU3_TORUS_P_MAX + 3) // 2
+        require(
+            condition=rem < (mp.mpf(d_min) ** 2) * (u10**2),
+            message=f'Row ({b_num}/{b_den}): Parseval complement bound failed',
+        )
+
+        require(
+            condition=mp.mpf(0) < u11 < u10 < mp.mpf(1) and mp.mpf(0) < s10 < s11,
+            message=f'Row ({b_num}/{b_den}): SU(3) positivity/hierarchy failed',
+        )
+        require(
+            condition=mp.mpf(1) < torus_ratio <= sphere_ratio,
+            message=f'Row ({b_num}/{b_den}): torus/sphere comparison failed',
+        )
+        checks = (
+            ('plaq_z', z1, row['plaq_z_lo_1e6'], row['plaq_z_hi_1e6']),
+            ('fund_ratio', u10, row['fund_ratio_lo_1e6'], row['fund_ratio_hi_1e6']),
+            ('fund_tension', s10, row['fund_tension_lo_1e6'], row['fund_tension_hi_1e6']),
+            ('adj_ratio', u11, row['adj_ratio_lo_1e6'], row['adj_ratio_hi_1e6']),
+            ('adj_tension', s11, row['adj_tension_lo_1e6'], row['adj_tension_hi_1e6']),
+            (
+                'torus_ratio_4x4',
+                torus_ratio,
+                row['torus_ratio_4x4_lo_1e6'],
+                row['torus_ratio_4x4_hi_1e6'],
+            ),
+        )
+        for label, value, lo_val, hi_val in checks:
+            require(
+                condition=mp.mpf(lo_val) < value * scale < mp.mpf(hi_val),
+                message=f'Row ({b_num}/{b_den}): SU(3) {label} out of window',
+            )
+
+
 def verify_spec_mpmath(spec: SpecPayload) -> None:
     """Cross-check every `spec.json` row and domain rule at 50 decimal digits of precision."""
     mp.mp.dps = 50
@@ -236,19 +579,368 @@ def verify_spec_mpmath(spec: SpecPayload) -> None:
             message=f'Row ({n}, {t}): dispersion bound violated',
         )
 
+    _verify_su3_spec_mpmath(spec)
+
+
+def verify_su3_m2_m3_mpmath() -> None:
+    """Cross-check Bessel Turan, strong scaling, YM2 torus continuum, and strong mass gap."""
+    mp.mp.dps = 50
+    for n in range(-4, 5):
+        for x_val in ('0.1', '1.0', '6.0'):
+            x = mp.mpf(x_val)
+            lhs = mp.besseli(n, x) ** 2
+            rhs = mp.besseli(n - 1, x) * mp.besseli(n + 1, x)
+            require(condition=lhs > rhs, message=f'Turan failed at n={n}, x={x_val}')
+
+    beta_strong = mp.mpf('1e-6')
+    max_idx = SU3_BARS_CREUTZ_TRUNC + 15
+    cache_s = [mp.besseli(n, beta_strong / 3) for n in range(max_idx)]
+    z1_s = _bars_creutz_coeff_mp(0, 0, cache_s)
+    for p, q in ((1, 0), (1, 1), (2, 0), (2, 1)):
+        c_pq = _bars_creutz_coeff_mp(p, q, cache_s)
+        dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+        u_pq = c_pq / (dim * z1_s)
+        scaled = u_pq / ((beta_strong / 6) ** (p + q))
+        expected = mp.mpf(1) / (dim * mp.factorial(p) * mp.factorial(q))
+        require(
+            condition=abs(scaled - expected) < mp.mpf('1e-4'),
+            message=f'Strong-coupling scaling mismatch at ({p}, {q})',
+        )
+
+    beta_cut = mp.mpf(1) / mp.mpf(50)
+    cache_cut = [mp.besseli(n, beta_cut / 3) for n in range(max_idx)]
+    z1_cut = _bars_creutz_coeff_mp(0, 0, cache_cut)
+    u10_cut = _bars_creutz_coeff_mp(1, 0, cache_cut) / (3 * z1_cut)
+    for p, q in ((2, 0), (1, 1), (0, 2), (3, 0), (2, 1)):
+        dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+        u_pq = _bars_creutz_coeff_mp(p, q, cache_cut) / (dim * z1_cut)
+        require(condition=u_pq < u10_cut, message=f'Strong gap failed at ({p}, {q})')
+
+    tau = mp.mpf('2.0')
+    ym2_target = mp.mpf(0)
+    for p in range(10):
+        for q in range(10 - p):
+            cas2 = mp.mpf(p * p + p * q + q * q + 3 * p + 3 * q) / 3
+            ym2_target += mp.exp(-3 * cas2 * tau)
+    errs: list[Dynamic] = []
+    for area in (100, 300):
+        beta_a = mp.mpf(area) / tau
+        cache_a = [mp.besseli(n, beta_a / 3) for n in range(max_idx + 30)]
+        z1_a = _bars_creutz_coeff_mp(0, 0, cache_a, truncation=SU3_BARS_CREUTZ_TRUNC + 25)
+        torus_a = mp.mpf(0)
+        for p in range(10):
+            for q in range(10 - p):
+                dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+                u_pq = _bars_creutz_coeff_mp(
+                    p, q, cache_a, truncation=SU3_BARS_CREUTZ_TRUNC + 25
+                ) / (dim * z1_a)
+                torus_a += u_pq**area
+        errs.append(abs(torus_a - ym2_target))
+    require(
+        condition=errs[1] < errs[0] < mp.mpf('0.01'),
+        message=f'Continuum YM2 torus limit failed to converge: {errs}',
+    )
+
+
+TensorKey = tuple[tuple[int, ...], tuple[int, ...]]
+TensorDict = dict[TensorKey, Dynamic]
+
+
+def _tensor_sym_basis_sympy(p: int) -> list[dict[tuple[int, ...], Dynamic]]:
+    """Construct orthonormal basis of Sym^p(C^3) indexed by occupation triples."""
+    basis: list[dict[tuple[int, ...], Dynamic]] = []
+    for c0 in range(p, -1, -1):
+        for c1 in range(p - c0, -1, -1):
+            c2 = p - c0 - c1
+            orbit_norm = sp.sqrt(
+                sp.Rational(
+                    sp.factorial(c0) * sp.factorial(c1) * sp.factorial(c2),
+                    sp.factorial(p),
+                )
+            )
+            seed = [0] * c0 + [1] * c1 + [2] * c2
+            vec = {
+                tuple(perm): orbit_norm
+                for perm in sp.utilities.iterables.multiset_permutations(seed)
+            }
+            basis.append(vec)
+    return basis
+
+
+def _tensor_dot(lhs: TensorDict, rhs: TensorDict) -> Dynamic:
+    """Compute standard L2 inner product on tensor basis dictionaries."""
+    total = sum(
+        (sp.conjugate(val) * rhs[key] for key, val in lhs.items() if key in rhs),
+        sp.Integer(0),
+    )
+    return sp.simplify(total)
+
+
+def _step_tensor_slot(
+    partials: list[tuple[list[int], list[int], Dynamic]],
+    idx: int,
+    slot_mat: Dynamic,
+    *,
+    contravariant: bool,
+) -> list[tuple[list[int], list[int], Dynamic]]:
+    """Propagate a single tensor slot under `slot_mat`."""
+    out: list[tuple[list[int], list[int], Dynamic]] = []
+    for out_p, out_q, val in partials:
+        for b in range(3):
+            entry = slot_mat[b, idx]
+            if entry != 0:
+                new_p = [*out_p, b] if contravariant else out_p
+                new_q = out_q if contravariant else [*out_q, b]
+                out.append((new_p, new_q, val * entry))
+    return out
+
+
+def _apply_tensor_slots(u_mat: Dynamic, tens: TensorDict) -> TensorDict:
+    """Apply `U` on contravariant slots and `conj(U)` on covariant slots."""
+    u_conj = sp.conjugate(u_mat)
+    out: TensorDict = {}
+    for (idx_p, idx_q), coeff in tens.items():
+        partials: list[tuple[list[int], list[int], Dynamic]] = [([], [], coeff)]
+        for a in idx_p:
+            partials = _step_tensor_slot(partials, a, u_mat, contravariant=True)
+        for a in idx_q:
+            partials = _step_tensor_slot(partials, a, u_conj, contravariant=False)
+        for out_p, out_q, val in partials:
+            key = (tuple(out_p), tuple(out_q))
+            out[key] = out.get(key, sp.Integer(0)) + val
+    return {k: sp.expand(v) for k, v in out.items() if sp.simplify(v) != 0}
+
+
+def _trace_matrix_rows(p: int, q: int, sym_pq: list[TensorDict]) -> list[list[Dynamic]]:
+    """Build contraction matrix from Sym^p x Sym^q to Sym^(p-1) x Sym^(q-1)."""
+    sub_p = _tensor_sym_basis_sympy(p - 1)
+    sub_q = _tensor_sym_basis_sympy(q - 1)
+    trace_rows: list[list[Dynamic]] = []
+    for tens in sym_pq:
+        row_coeffs: list[Dynamic] = []
+        for vp in sub_p:
+            for vq in sub_q:
+                val = sum(
+                    (
+                        sp.conjugate(cp * cq) * tens[((k, *idx_p_sub), (k, *idx_q_sub))]
+                        for idx_p_sub, cp in vp.items()
+                        for idx_q_sub, cq in vq.items()
+                        for k in range(3)
+                        if ((k, *idx_p_sub), (k, *idx_q_sub)) in tens
+                    ),
+                    sp.Integer(0),
+                )
+                row_coeffs.append(sp.simplify(val))
+        trace_rows.append(row_coeffs)
+    return trace_rows
+
+
+def _gram_schmidt_tensors(raw_vecs: list[TensorDict]) -> list[TensorDict]:
+    """Orthonormalize a list of tensor dictionaries with respect to `_tensor_dot`."""
+    ortho: list[TensorDict] = []
+    for cand in raw_vecs:
+        proj = dict(cand)
+        for prev in ortho:
+            alpha = _tensor_dot(prev, proj)
+            if alpha != 0:
+                for key, val in prev.items():
+                    proj[key] = proj.get(key, sp.Integer(0)) - alpha * val
+        norm = sp.sqrt(_tensor_dot(proj, proj))
+        ortho.append({k: sp.simplify(v / norm) for k, v in proj.items() if v != 0})
+    return ortho
+
+
+def _traceless_orthonormal_basis(p: int, q: int) -> list[TensorDict]:
+    """Construct orthonormal basis of traceless symmetric `(p, q)`-tensors over C^3."""
+    basis_p = _tensor_sym_basis_sympy(p)
+    basis_q = _tensor_sym_basis_sympy(q)
+    sym_pq: list[TensorDict] = [
+        {
+            (idx_p, idx_q): val_p * val_q
+            for idx_p, val_p in vp.items()
+            for idx_q, val_q in vq.items()
+        }
+        for vp in basis_p
+        for vq in basis_q
+    ]
+    if p == 0 or q == 0:
+        return sym_pq
+    null_vecs = sp.Matrix(_trace_matrix_rows(p, q, sym_pq)).T.nullspace()
+    raw_vecs: list[TensorDict] = []
+    for nv in null_vecs:
+        comb: TensorDict = {}
+        for idx, coeff in enumerate(nv):
+            if coeff != 0:
+                for key, val in sym_pq[idx].items():
+                    comb[key] = comb.get(key, sp.Integer(0)) + coeff * val
+        raw_vecs.append(comb)
+    return _gram_schmidt_tensors(raw_vecs)
+
+
+def _su3_irrep_mat_sympy(p: int, q: int, mat: Dynamic) -> Dynamic:
+    """Realize `rho_{p,q}(mat)` on traceless symmetric `(p, q)`-tensors over C^3."""
+    orthonormal_basis = _traceless_orthonormal_basis(p, q)
+    transformed = [_apply_tensor_slots(mat, b_vec) for b_vec in orthonormal_basis]
+    rows_out = [[_tensor_dot(bra, ket) for ket in transformed] for bra in orthonormal_basis]
+    return sp.Matrix(rows_out) if orthonormal_basis else sp.Matrix.ones(1, 1)
+
+
+def _verify_su3_explicit_irreps_sympy() -> None:
+    """Verify explicit `(p, q)` unitary irreps, homomorphism, and character traces via SymPy."""
+    v1 = sp.Matrix(
+        [
+            [sp.Rational(3, 5), sp.Rational(4, 5), 0],
+            [-sp.Rational(4, 5), sp.Rational(3, 5), 0],
+            [0, 0, 1],
+        ]
+    )
+    v2 = sp.Matrix(
+        [
+            [1, 0, 0],
+            [0, sp.Rational(5, 13), 12 * sp.I / 13],
+            [0, 12 * sp.I / 13, sp.Rational(5, 13)],
+        ]
+    )
+    u_mat = v1 * v2
+    w_mat = v2 * v1
+    tr_u = sp.trace(u_mat)
+    tr_u2 = sp.trace(u_mat * u_mat)
+    expected_traces = {
+        (0, 0): sp.Integer(1),
+        (1, 0): tr_u,
+        (0, 1): sp.conjugate(tr_u),
+        (2, 0): (tr_u**2 + tr_u2) / 2,
+        (1, 1): tr_u * sp.conjugate(tr_u) - 1,
+    }
+    for (p, q), exp_tr in expected_traces.items():
+        dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+        rho_u = _su3_irrep_mat_sympy(p, q, u_mat)
+        rho_w = _su3_irrep_mat_sympy(p, q, w_mat)
+        rho_uw = _su3_irrep_mat_sympy(p, q, u_mat * w_mat)
+        require(
+            condition=rho_u.shape == (dim, dim),
+            message=f'Unexpected irrep dimension for ({p}, {q}): {rho_u.shape}',
+        )
+        require(
+            condition=sp.simplify(rho_u.H * rho_u - sp.eye(dim)) == sp.zeros(dim, dim),
+            message=f'Unitarity failed for ({p}, {q})',
+        )
+        require(
+            condition=sp.simplify(rho_u * rho_w - rho_uw) == sp.zeros(dim, dim),
+            message=f'Homomorphism failed for ({p}, {q})',
+        )
+        require(
+            condition=sp.simplify(sp.trace(rho_u) - exp_tr) == 0,
+            message=f'Character trace mismatch for ({p}, {q})',
+        )
+
+
+def _verify_su3_option2_haarexp_mpmath() -> None:
+    """Verify Option 2 torus/sphere/cylinder/correlator and general-irrep formulas at 50 digits."""
+    mp.mp.dps = 50
+    max_idx = SU3_BARS_CREUTZ_TRUNC + 2 * SU3_TORUS_P_MAX + 5
+    cache0 = [mp.besseli(n, mp.mpf(0)) for n in range(max_idx)]
+    require(
+        condition=abs(_bars_creutz_coeff_mp(0, 0, cache0) - 1) < mp.mpf('1e-45'),
+        message='z_1(0) != 1',
+    )
+    for beta_str in ('1.0', '6.0'):
+        beta = mp.mpf(beta_str)
+        cache = [mp.besseli(n, beta / 3) for n in range(max_idx)]
+        z1 = _bars_creutz_coeff_mp(0, 0, cache)
+        ratios: dict[tuple[int, int], Dynamic] = {}
+        for p in range(SU3_TORUS_P_MAX + 1):
+            for q in range(SU3_TORUS_P_MAX + 1 - p):
+                c_pq = _bars_creutz_coeff_mp(p, q, cache)
+                dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+                ratios[(p, q)] = c_pq / (dim * z1)
+
+        # Conjugate symmetry and general-irrep (p, q) Wilson-loop decay u_{p,q}^{R T}.
+        require(
+            condition=abs(ratios[(1, 0)] - ratios[(0, 1)]) < mp.mpf('1e-45'),
+            message=f'Conjugate symmetry failed at beta={beta_str}',
+        )
+        require(
+            condition=mp.mpf(0) < ratios[(1, 1)] ** 6 < ratios[(1, 0)] ** 6 < mp.mpf(1),
+            message=f'General-irrep Wilson loop hierarchy failed at beta={beta_str}',
+        )
+
+        # Torus (L=2, T=3) vs Sphere (A=6) partition comparison.
+        l_val, r_sep, t_val = 2, 1, 3
+        area = l_val * t_val
+        r_torus = sum(u**area for u in ratios.values())
+        r_sphere = sum(
+            ((p + 1) * (q + 1) * (p + q + 2) // 2) ** 2 * (u**area) for (p, q), u in ratios.items()
+        )
+        z_torus = (z1**area) * r_torus
+        z_sphere = (z1**area) * r_sphere
+        require(
+            condition=mp.mpf(1) < r_torus < r_sphere and (z1**area) < z_torus < z_sphere,
+            message=f'Torus vs sphere partition hierarchy failed at beta={beta_str}',
+        )
+
+        # Exact torus fundamental Polyakov 2-point correlator at R=0 (Pieri norm^2 check) and R=1.
+        corr_r0 = mp.mpf(0)
+        corr_r0_pieri = mp.mpf(0)
+        corr_r1 = mp.mpf(0)
+        for (p, q), u_r in ratios.items():
+            # Dual Pieri multiplicity for edges incoming from p' + q' <= SU3_TORUS_P_MAX - 1.
+            mult_in = (
+                (1 if p > 0 else 0)
+                + (1 if q > 0 and p + q <= SU3_TORUS_P_MAX - 1 else 0)
+                + (1 if p + q <= SU3_TORUS_P_MAX - 2 else 0)
+            )
+            corr_r0_pieri += (u_r**area) * mult_in
+            if p + 1 + q <= SU3_TORUS_P_MAX:
+                pieri_sum_r0 = ratios[(p + 1, q)] ** area
+                pieri_sum_r1 = ratios[(p + 1, q)] ** (l_val * (t_val - r_sep))
+                if p > 0:
+                    pieri_sum_r0 += ratios[(p - 1, q + 1)] ** area
+                    pieri_sum_r1 += ratios[(p - 1, q + 1)] ** (l_val * (t_val - r_sep))
+                if q > 0:
+                    pieri_sum_r0 += ratios[(p, q - 1)] ** area
+                    pieri_sum_r1 += ratios[(p, q - 1)] ** (l_val * (t_val - r_sep))
+                corr_r0 += pieri_sum_r0
+                corr_r1 += (u_r ** (l_val * r_sep)) * pieri_sum_r1
+        require(
+            condition=abs(corr_r0 - corr_r0_pieri) < mp.mpf('1e-45'),
+            message=f'Torus R=0 Pieri norm-squared identity mismatch at beta={beta_str}',
+        )
+        c_t2_r0 = corr_r0 / r_torus
+        c_t2_r1 = corr_r1 / r_torus
+        require(
+            condition=mp.mpf(0) < c_t2_r1 < c_t2_r0 <= mp.mpf(9),
+            message=f'Torus Polyakov 2-point correlator bounds failed at beta={beta_str}',
+        )
+
+
+def verify_su3_option2_sympy_mpmath() -> None:
+    """Verify Phase 2B explicit unitary irreps and Phase 2C periodic Haar formulas."""
+    _verify_su3_explicit_irreps_sympy()
+    _verify_su3_option2_haarexp_mpmath()
+
 
 def run_all() -> None:
     """Run SymPy, Z3, and 50-digit mpmath verification against `spec.json`."""
     spec = load_spec()
     verify_saddle_split_sympy()
     verify_dispersion_bound_sympy()
+    verify_su3_algebra_sympy()
     require(condition=verify_embedding_z3(), message='Z3 embedding verification failed')
+    require(condition=verify_su3_embedding_z3(), message='Z3 SU(3) embedding verification failed')
+    require(condition=verify_su3_casimir_min_z3(), message='Z3 SU(3) Casimir min failed')
     for pool_size in (2, 3, 17, 256, 1024):
         require(
             condition=projection_preserves_index_z3(pool_size),
             message=f'Z3 round-trip failed at M={pool_size}',
         )
+        require(
+            condition=su3_projection_preserves_index_z3(pool_size),
+            message=f'Z3 SU(3) round-trip failed at M={pool_size}',
+        )
     verify_spec_mpmath(spec)
+    verify_su3_m2_m3_mpmath()
+    verify_su3_option2_sympy_mpmath()
 
 
 if __name__ == '__main__':

@@ -44,13 +44,19 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 
 ## Formal proofs & checks
 
+The formal specification
+([botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex))
+covers both Part I (the 1D harmonic Euclidean path integral above) and Part II (2D $\mathrm{SU}(3)$
+Wilson lattice gauge theory: Steiner deltoid, Weyl integration and characters, Bars--Creutz series,
+Migdal torus/sphere expansions, continuum $\mathrm{YM}_2$ scaling, and Osterwalder--Schrader
+reflection positivity):
+
 - **Lean 4 + Mathlib (`analysis/proofs/lean/`)**: zero-backdoor formalization (zero `sorry`,
   `axiom`, `opaque`, `native_decide`, or `set_option`) audited at `trustLevel = 0` against only
   `propext`, `Classical.choice`, and `Quot.sound` and rechecked per module by `leanchecker`.
 - **SymPy, Z3 & 50-digit mpmath (`analysis/proofs/symbolic/`)**: symbolic saddle split, Mehler
-  prefactor/Green's inverse verification, Z3 domain bounds, and continuum convergence.
-- **Full spec**:
-  [botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex).
+  prefactor/Green's inverse, $\mathrm{SU}(3)$ irreps/deltoid/Pieri checks, Z3 domain bounds, and
+  50-digit continuum convergence.
 
 ```sh
 uv sync --locked --extra analysis
