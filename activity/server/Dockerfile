@@ -10,7 +10,7 @@ COPY tsconfig.base.json ./
 COPY activity/index.html activity/tsconfig*.json activity/vite.config.ts activity/
 COPY activity/public/ activity/public/
 COPY activity/src/ activity/src/
-COPY assets/botge-emoji.png assets/botge-icon.png assets/
+COPY assets/botge-emoji-christmas.png assets/botge-icon-christmas.jpeg assets/
 COPY activity/scripts/stage-server-site.ts activity/scripts/
 RUN --network=none VITE_ENABLE_ACTIVITY_CATALOG=true \
   VITE_ENABLE_ACTIVITY_ADDS=true \

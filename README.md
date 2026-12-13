@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="assets/botge-banner-1024x576.png" alt="Botge" width="640">
+  <img src="assets/botge-banner-christmas-1024x576.jpeg" alt="Botge" width="640">
 </h1>
 
 <p align="center">
