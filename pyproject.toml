@@ -90,6 +90,15 @@ venvPath = '.'
 venv = '.venv'
 
 [tool.pytest.ini_options]
+addopts = ['--import-mode=importlib']
+pythonpath = [
+  'scripts',
+  'sidecars',
+  'analysis/proofs/symbolic',
+  'quantum/proofs/symbolic',
+  'chemistry/proofs/symbolic',
+  'tests/python',
+]
 testpaths = [
   'tests/python',
   'analysis/proofs/symbolic/tests',

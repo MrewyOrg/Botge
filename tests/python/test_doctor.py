@@ -117,22 +117,27 @@ def test_required_failures_do_not_stop_later_checks(
 
 
 def test_configuration_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Reject missing or invalid version pin files cleanly."""
-    assert diagnose(tmp_path, doctor.run, docker=False) is False
+    """Reject missing or invalid version pin files cleanly without running host tools."""
+
+    def forbid_run(args: Command) -> Result:
+        msg = f'Offline config test should not execute host tool: {args}'
+        raise AssertionError(msg)
+
+    assert diagnose(tmp_path, forbid_run, docker=False) is False
     (tmp_path / 'rust-toolchain.toml').write_text('[toolchain]\nchannel = false', encoding='utf-8')
     (tmp_path / '.nvmrc').write_text('26', encoding='utf-8')
     (tmp_path / '.python-version').write_text('3.15.2', encoding='utf-8')
     (tmp_path / 'pyproject.toml').write_text(
         '[tool.uv]\nrequired-version = "==0.13.8"', encoding='utf-8'
     )
-    assert diagnose(tmp_path, doctor.run, docker=False) is False
+    assert diagnose(tmp_path, forbid_run, docker=False) is False
     (tmp_path / 'rust-toolchain.toml').write_text(
         '[toolchain]\nchannel = "nightly"', encoding='utf-8'
     )
     (tmp_path / 'pyproject.toml').write_text(
         '[tool.uv]\nrequired-version = ">=0.13"', encoding='utf-8'
     )
-    assert diagnose(tmp_path, doctor.run, docker=False) is False
+    assert diagnose(tmp_path, forbid_run, docker=False) is False
     capsys.readouterr()
 
 

@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import tarfile
+from collections.abc import Mapping
 from pathlib import Path
 from unittest.mock import patch
 
@@ -157,7 +158,15 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         }
     )
 
-    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+    seen_envs: list[Mapping[str, str] | None] = []
+
+    def fake_run(
+        cmd: tuple[str, ...],
+        *,
+        env: Mapping[str, str] | None = None,
+        **_kwargs: object,
+    ) -> CommandResult:
+        seen_envs.append(env)
         if 'active-toolchain' in cmd:
             return CommandResult(0, 'nightly-2026-11-23-aarch64 (default)', '')
         if 'report' in cmd:
@@ -194,6 +203,51 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         checks.bench_command('stack')
     assert run_mock.call_count >= 17
     calls = [call.args[0] for call in run_mock.call_args_list]
+    assert ('/usr/bin/cargo', 'fmt', '--all', '--check') in calls
+    assert (
+        '/usr/bin/cargo',
+        'clippy',
+        '--workspace',
+        '--locked',
+        '--all-targets',
+        '--features',
+        'botge/nightly-bench',
+        '--',
+        '-D',
+        'warnings',
+    ) in calls
+    assert (
+        '/usr/bin/cargo',
+        'doc',
+        '--workspace',
+        '--locked',
+        '--no-deps',
+        '--document-private-items',
+    ) in calls
+    assert ('/usr/bin/cargo', 'test', '--workspace', '--locked', '--doc') in calls
+    assert (
+        '/usr/bin/cargo',
+        'hack',
+        'check',
+        '--workspace',
+        '--locked',
+        '--feature-powerset',
+        '--all-targets',
+    ) in calls
+    assert ('/usr/bin/cargo', 'udeps', '--workspace', '--locked', '--all-targets') in calls
+    assert any(
+        'llvm-cov' in cmd and '--fail-under-file-lines' in cmd and '95' in cmd for cmd in calls
+    )
+    assert any('llvm-cov' in cmd and '-p' in cmd and 'botge-analysis' in cmd for cmd in calls)
+    expected_cov_dir = 'target/llvm-cov-branch/nightly-2026-11-23-aarch64'
+    assert any(
+        env is not None and env.get('CARGO_LLVM_COV_TARGET_DIR') == expected_cov_dir
+        for env in seen_envs
+    )
+    assert any(
+        env is not None and env.get('CARGO_LLVM_COV_TARGET_DIR') == 'target/custom-cov'
+        for env in seen_envs
+    )
     assert (
         '/usr/bin/cargo',
         '+1.100.0',
@@ -204,6 +258,19 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         'target/stable',
     ) in calls
     assert all('nightly-bench' not in ' '.join(cmd) for cmd in calls if '+1.100.0' in cmd)
+    assert sum(1 for cmd in calls if cmd[:3] == ('/usr/bin/cargo', 'miri', 'test')) == len(
+        checks.MIRI_COMMANDS
+    )
+    assert (
+        '/usr/bin/cargo',
+        'bench',
+        '--workspace',
+        '--locked',
+        '--features',
+        'botge/nightly-bench',
+        '--',
+        'stack',
+    ) in calls
 
 
 def test_install_test_ffmpeg(tmp_path: Path) -> None:

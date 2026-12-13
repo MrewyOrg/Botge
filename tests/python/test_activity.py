@@ -43,8 +43,10 @@ def _which(name: str) -> str:
 def test_activity_stage_and_check_commands(tmp_path: Path) -> None:
     """Exercise `stage_command` and `check_command` (both full and vulnerabilities-only)."""
     deps = json.dumps({'Standard': True, 'ImportPath': 'fmt'})
+    calls: list[tuple[str, ...]] = []
 
     def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        calls.append(tuple(cmd))
         if '-deps' in cmd:
             return CommandResult(0, deps, '')
         if 'go-test-coverage' in cmd:
@@ -60,16 +62,34 @@ def test_activity_stage_and_check_commands(tmp_path: Path) -> None:
         server.check_command(vulnerabilities_only=True)
         server.check_command(vulnerabilities_only=False)
 
+    assert calls[0] == ('/usr/bin/npm', 'run', 'build', '-w', 'activity', '--', '--manifest')
+    assert calls[1] == ('/usr/bin/node', 'activity/scripts/stage-server-site.ts')
+    assert any('build' in cmd and './cmd/activity-server' in cmd for cmd in calls)
+    assert any('govulncheck' in cmd and './...' in cmd for cmd in calls)
+    assert any('/usr/bin/golangci-lint' in cmd and 'run' in cmd for cmd in calls)
+    assert any('test' in cmd and '-race' in cmd and '-covermode=atomic' in cmd for cmd in calls)
+    assert any('go-test-coverage' in cmd and '--threshold-file' in cmd for cmd in calls)
+
     def go_only(name: str) -> str:
         assert name != 'golangci-lint'
         return f'/usr/bin/{name}'
 
+    vuln_calls: list[tuple[str, ...]] = []
+
+    def fake_vuln_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        vuln_calls.append(tuple(cmd))
+        return CommandResult(0, '', '')
+
     with (
         patch.object(server, 'repo_root', return_value=tmp_path),
         patch.object(server, 'require_tool', side_effect=go_only),
-        patch.object(server, 'run', side_effect=fake_run),
+        patch.object(server, 'run', side_effect=fake_vuln_run),
     ):
         server.check_command(vulnerabilities_only=True)
+    assert len(vuln_calls) == 3
+    assert 'build' in vuln_calls[0]
+    assert 'govulncheck' in vuln_calls[1]
+    assert 'govulncheck' in vuln_calls[2]
 
 
 def test_activity_coverage_failure_exits(tmp_path: Path) -> None:
@@ -93,7 +113,7 @@ def test_activity_coverage_failure_exits(tmp_path: Path) -> None:
 
 
 def test_web_commands(tmp_path: Path) -> None:
-    """Delegate `web` subcommands to `npm`."""
+    """Delegate `web` subcommands to the expected `npm` scripts."""
     with (
         patch.object(web, 'repo_root', return_value=tmp_path),
         patch.object(web, 'require_tool', return_value='/usr/bin/npm'),
@@ -103,4 +123,10 @@ def test_web_commands(tmp_path: Path) -> None:
         web.static_command()
         web.test_command()
         web.coverage_command()
-    assert run_mock.call_count == 4
+    invoked = [call.args[0] for call in run_mock.call_args_list]
+    assert invoked == [
+        ('/usr/bin/npm', 'run', 'check'),
+        ('/usr/bin/npm', 'run', 'check:static'),
+        ('/usr/bin/npm', 'test', '--', '--run'),
+        ('/usr/bin/npm', 'run', 'test:coverage'),
+    ]

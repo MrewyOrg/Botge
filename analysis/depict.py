@@ -46,7 +46,7 @@ class WorldlineDiagramData:
     curve: list[tuple[int, float, float]]
 
 
-def _draw_dashed_polyline(
+def draw_dashed_polyline(
     draw: ImageDraw.ImageDraw,
     pts: list[tuple[float, float]],
     *,
@@ -60,6 +60,8 @@ def _draw_dashed_polyline(
         dx = x1 - x0
         dy = y1 - y0
         length = (dx * dx + dy * dy) ** 0.5
+        if length <= 0.0:
+            continue
         ux, uy = dx / length, dy / length
         pos = 0.0
         while pos < length:
@@ -119,7 +121,7 @@ def _draw_worldline_panel(
         py = lp_t + (measure.FIELD_MAX - clamped) / measure.FIELD_SPAN * (lp_b - lp_t)
         return (px, py)
 
-    _draw_dashed_polyline(draw, [lp_xy(k, ext_cl[k]) for k in range(total)], fill=ACCENT)
+    draw_dashed_polyline(draw, [lp_xy(k, ext_cl[k]) for k in range(total)], fill=ACCENT)
 
     sample_pts = [lp_xy(k, ext_sample[k]) for k in range(total)]
     draw.line(sample_pts, fill=GREEN, width=2)

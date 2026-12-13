@@ -5,7 +5,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from botge_dev.core.paths import repo_root
 from botge_dev.quality import pydoc as doc_python
 
 
@@ -78,4 +77,3 @@ def test_empty_or_missing_output_fails(tmp_path: Path) -> None:
         pytest.raises(SystemExit, match='Missing pydoc output'),
     ):
         doc_python.build(tmp_path, tmp_path / 'out')
-    assert repo_root().is_dir()

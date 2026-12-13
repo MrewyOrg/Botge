@@ -556,121 +556,121 @@ def _verify_su3_spec_mpmath(spec: SpecPayload) -> None:
 
 def verify_spec_mpmath(spec: SpecPayload) -> None:
     """Cross-check every `spec.json` row and domain rule at 50 decimal digits of precision."""
-    mp.mp.dps = 50
-    domain = spec['domain']
-    require(condition=domain['min_pool_size'] == MIN_POOL, message='Unexpected min_pool_size')
-    require(condition=domain['max_pool_size'] == MAX_POOL, message='Unexpected max_pool_size')
-    require(condition=domain['min_slices'] == MIN_SLICES, message='Unexpected min_slices')
-    require(condition=domain['max_slices'] == MAX_SLICES, message='Unexpected max_slices')
-    require(
-        condition=domain['default_slices'] == DEFAULT_SLICES,
-        message='Unexpected default_slices',
-    )
-    require(
-        condition=domain['max_total_layers'] == MAX_TOTAL_LAYERS,
-        message='Unexpected max_total_layers',
-    )
-    require(
-        condition=len(spec['theorems']) == THEOREM_COUNT,
-        message='Unexpected theorem count',
-    )
-
-    scale = mp.mpf(CERT_SCALE)
-    for row in spec['evaluated_rows']:
-        n = row['n']
-        t = row['t']
-        w = mp.mpf(row['omega_num']) / mp.mpf(row['omega_den'])
-        a = mp.mpf(t) / (n + 1)
-        k = (2 / a) * mp.asinh(a * w / 2)
-        d_n = mp.sqrt(mp.sinh(k * a) / (2 * mp.pi * a * mp.sinh(k * (n + 1) * a)))
-        d_inf = mp.sqrt(w / (2 * mp.pi * mp.sinh(w * t)))
-        ratio = d_n / d_inf
-        m = (n - 1) // 2
-        g_mid = (
-            mp.sinh(k * a * (m + 1))
-            * mp.sinh(k * a * (n - m))
-            / ((mp.sinh(k * a) / a) * mp.sinh(k * a * (n + 1)))
+    with mp.workdps(50):
+        domain = spec['domain']
+        require(condition=domain['min_pool_size'] == MIN_POOL, message='Unexpected min_pool_size')
+        require(condition=domain['max_pool_size'] == MAX_POOL, message='Unexpected max_pool_size')
+        require(condition=domain['min_slices'] == MIN_SLICES, message='Unexpected min_slices')
+        require(condition=domain['max_slices'] == MAX_SLICES, message='Unexpected max_slices')
+        require(
+            condition=domain['default_slices'] == DEFAULT_SLICES,
+            message='Unexpected default_slices',
+        )
+        require(
+            condition=domain['max_total_layers'] == MAX_TOTAL_LAYERS,
+            message='Unexpected max_total_layers',
+        )
+        require(
+            condition=len(spec['theorems']) == THEOREM_COUNT,
+            message='Unexpected theorem count',
         )
 
-        require(
-            condition=mp.mpf(row['kappa_lo_1e6']) < k * scale < mp.mpf(row['kappa_hi_1e6']),
-            message=f'Row ({n}, {t}): kappa out of window',
-        )
-        require(
-            condition=mp.mpf(row['ratio_lo_1e6']) < ratio * scale < mp.mpf(row['ratio_hi_1e6']),
-            message=f'Row ({n}, {t}): ratio out of window',
-        )
-        require(
-            condition=mp.mpf(row['g_mid_lo_1e6']) < g_mid * scale < mp.mpf(row['g_mid_hi_1e6']),
-            message=f'Row ({n}, {t}): g_mid out of window',
-        )
-        disp_err = w - k
-        require(
-            condition=mp.mpf(0) < disp_err <= w**3 * a**2 / DISPERSION_DENOM,
-            message=f'Row ({n}, {t}): dispersion bound violated',
-        )
+        scale = mp.mpf(CERT_SCALE)
+        for row in spec['evaluated_rows']:
+            n = row['n']
+            t = row['t']
+            w = mp.mpf(row['omega_num']) / mp.mpf(row['omega_den'])
+            a = mp.mpf(t) / (n + 1)
+            k = (2 / a) * mp.asinh(a * w / 2)
+            d_n = mp.sqrt(mp.sinh(k * a) / (2 * mp.pi * a * mp.sinh(k * (n + 1) * a)))
+            d_inf = mp.sqrt(w / (2 * mp.pi * mp.sinh(w * t)))
+            ratio = d_n / d_inf
+            m = (n - 1) // 2
+            g_mid = (
+                mp.sinh(k * a * (m + 1))
+                * mp.sinh(k * a * (n - m))
+                / ((mp.sinh(k * a) / a) * mp.sinh(k * a * (n + 1)))
+            )
 
-    _verify_su3_spec_mpmath(spec)
+            require(
+                condition=mp.mpf(row['kappa_lo_1e6']) < k * scale < mp.mpf(row['kappa_hi_1e6']),
+                message=f'Row ({n}, {t}): kappa out of window',
+            )
+            require(
+                condition=mp.mpf(row['ratio_lo_1e6']) < ratio * scale < mp.mpf(row['ratio_hi_1e6']),
+                message=f'Row ({n}, {t}): ratio out of window',
+            )
+            require(
+                condition=mp.mpf(row['g_mid_lo_1e6']) < g_mid * scale < mp.mpf(row['g_mid_hi_1e6']),
+                message=f'Row ({n}, {t}): g_mid out of window',
+            )
+            disp_err = w - k
+            require(
+                condition=mp.mpf(0) < disp_err <= w**3 * a**2 / DISPERSION_DENOM,
+                message=f'Row ({n}, {t}): dispersion bound violated',
+            )
+
+        _verify_su3_spec_mpmath(spec)
 
 
 def verify_su3_m2_m3_mpmath() -> None:
     """Cross-check Bessel Turan, strong scaling, YM2 torus continuum, and strong mass gap."""
-    mp.mp.dps = 50
-    for n in range(-4, 5):
-        for x_val in ('0.1', '1.0', '6.0'):
-            x = mp.mpf(x_val)
-            lhs = mp.besseli(n, x) ** 2
-            rhs = mp.besseli(n - 1, x) * mp.besseli(n + 1, x)
-            require(condition=lhs > rhs, message=f'Turan failed at n={n}, x={x_val}')
+    with mp.workdps(50):
+        for n in range(-4, 5):
+            for x_val in ('0.1', '1.0', '6.0'):
+                x = mp.mpf(x_val)
+                lhs = mp.besseli(n, x) ** 2
+                rhs = mp.besseli(n - 1, x) * mp.besseli(n + 1, x)
+                require(condition=lhs > rhs, message=f'Turan failed at n={n}, x={x_val}')
 
-    beta_strong = mp.mpf('1e-6')
-    max_idx = SU3_BARS_CREUTZ_TRUNC + 15
-    cache_s = [mp.besseli(n, beta_strong / 3) for n in range(max_idx)]
-    z1_s = _bars_creutz_coeff_mp(0, 0, cache_s)
-    for p, q in ((1, 0), (1, 1), (2, 0), (2, 1)):
-        c_pq = _bars_creutz_coeff_mp(p, q, cache_s)
-        dim = (p + 1) * (q + 1) * (p + q + 2) // 2
-        u_pq = c_pq / (dim * z1_s)
-        scaled = u_pq / ((beta_strong / 6) ** (p + q))
-        expected = mp.mpf(1) / (dim * mp.factorial(p) * mp.factorial(q))
-        require(
-            condition=abs(scaled - expected) < mp.mpf('1e-4'),
-            message=f'Strong-coupling scaling mismatch at ({p}, {q})',
-        )
+        beta_strong = mp.mpf('1e-6')
+        max_idx = SU3_BARS_CREUTZ_TRUNC + 15
+        cache_s = [mp.besseli(n, beta_strong / 3) for n in range(max_idx)]
+        z1_s = _bars_creutz_coeff_mp(0, 0, cache_s)
+        for p, q in ((1, 0), (1, 1), (2, 0), (2, 1)):
+            c_pq = _bars_creutz_coeff_mp(p, q, cache_s)
+            dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+            u_pq = c_pq / (dim * z1_s)
+            scaled = u_pq / ((beta_strong / 6) ** (p + q))
+            expected = mp.mpf(1) / (dim * mp.factorial(p) * mp.factorial(q))
+            require(
+                condition=abs(scaled - expected) < mp.mpf('1e-4'),
+                message=f'Strong-coupling scaling mismatch at ({p}, {q})',
+            )
 
-    beta_cut = mp.mpf(1) / mp.mpf(50)
-    cache_cut = [mp.besseli(n, beta_cut / 3) for n in range(max_idx)]
-    z1_cut = _bars_creutz_coeff_mp(0, 0, cache_cut)
-    u10_cut = _bars_creutz_coeff_mp(1, 0, cache_cut) / (3 * z1_cut)
-    for p, q in ((2, 0), (1, 1), (0, 2), (3, 0), (2, 1)):
-        dim = (p + 1) * (q + 1) * (p + q + 2) // 2
-        u_pq = _bars_creutz_coeff_mp(p, q, cache_cut) / (dim * z1_cut)
-        require(condition=u_pq < u10_cut, message=f'Strong gap failed at ({p}, {q})')
+        beta_cut = mp.mpf(1) / mp.mpf(50)
+        cache_cut = [mp.besseli(n, beta_cut / 3) for n in range(max_idx)]
+        z1_cut = _bars_creutz_coeff_mp(0, 0, cache_cut)
+        u10_cut = _bars_creutz_coeff_mp(1, 0, cache_cut) / (3 * z1_cut)
+        for p, q in ((2, 0), (1, 1), (0, 2), (3, 0), (2, 1)):
+            dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+            u_pq = _bars_creutz_coeff_mp(p, q, cache_cut) / (dim * z1_cut)
+            require(condition=u_pq < u10_cut, message=f'Strong gap failed at ({p}, {q})')
 
-    tau = mp.mpf('2.0')
-    ym2_target = mp.mpf(0)
-    for p in range(10):
-        for q in range(10 - p):
-            cas2 = mp.mpf(p * p + p * q + q * q + 3 * p + 3 * q) / 3
-            ym2_target += mp.exp(-3 * cas2 * tau)
-    errs: list[Dynamic] = []
-    for area in (100, 300):
-        beta_a = mp.mpf(area) / tau
-        cache_a = [mp.besseli(n, beta_a / 3) for n in range(max_idx + 30)]
-        z1_a = _bars_creutz_coeff_mp(0, 0, cache_a, truncation=SU3_BARS_CREUTZ_TRUNC + 25)
-        torus_a = mp.mpf(0)
+        tau = mp.mpf('2.0')
+        ym2_target = mp.mpf(0)
         for p in range(10):
             for q in range(10 - p):
-                dim = (p + 1) * (q + 1) * (p + q + 2) // 2
-                u_pq = _bars_creutz_coeff_mp(
-                    p, q, cache_a, truncation=SU3_BARS_CREUTZ_TRUNC + 25
-                ) / (dim * z1_a)
-                torus_a += u_pq**area
-        errs.append(abs(torus_a - ym2_target))
-    require(
-        condition=errs[1] < errs[0] < mp.mpf('0.01'),
-        message=f'Continuum YM2 torus limit failed to converge: {errs}',
-    )
+                cas2 = mp.mpf(p * p + p * q + q * q + 3 * p + 3 * q) / 3
+                ym2_target += mp.exp(-3 * cas2 * tau)
+        errs: list[Dynamic] = []
+        for area in (100, 300):
+            beta_a = mp.mpf(area) / tau
+            cache_a = [mp.besseli(n, beta_a / 3) for n in range(max_idx + 30)]
+            z1_a = _bars_creutz_coeff_mp(0, 0, cache_a, truncation=SU3_BARS_CREUTZ_TRUNC + 25)
+            torus_a = mp.mpf(0)
+            for p in range(10):
+                for q in range(10 - p):
+                    dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+                    u_pq = _bars_creutz_coeff_mp(
+                        p, q, cache_a, truncation=SU3_BARS_CREUTZ_TRUNC + 25
+                    ) / (dim * z1_a)
+                    torus_a += u_pq**area
+            errs.append(abs(torus_a - ym2_target))
+        require(
+            condition=errs[1] < errs[0] < mp.mpf('0.01'),
+            message=f'Continuum YM2 torus limit failed to converge: {errs}',
+        )
 
 
 TensorKey = tuple[tuple[int, ...], tuple[int, ...]]
@@ -868,81 +868,82 @@ def _verify_su3_explicit_irreps_sympy() -> None:
 
 def _verify_su3_option2_haarexp_mpmath() -> None:
     """Verify Option 2 torus/sphere/cylinder/correlator and general-irrep formulas at 50 digits."""
-    mp.mp.dps = 50
-    max_idx = SU3_BARS_CREUTZ_TRUNC + 2 * SU3_TORUS_P_MAX + 5
-    cache0 = [mp.besseli(n, mp.mpf(0)) for n in range(max_idx)]
-    require(
-        condition=abs(_bars_creutz_coeff_mp(0, 0, cache0) - 1) < mp.mpf('1e-45'),
-        message='z_1(0) != 1',
-    )
-    for beta_str in ('1.0', '6.0'):
-        beta = mp.mpf(beta_str)
-        cache = [mp.besseli(n, beta / 3) for n in range(max_idx)]
-        z1 = _bars_creutz_coeff_mp(0, 0, cache)
-        ratios: dict[tuple[int, int], Dynamic] = {}
-        for p in range(SU3_TORUS_P_MAX + 1):
-            for q in range(SU3_TORUS_P_MAX + 1 - p):
-                c_pq = _bars_creutz_coeff_mp(p, q, cache)
-                dim = (p + 1) * (q + 1) * (p + q + 2) // 2
-                ratios[(p, q)] = c_pq / (dim * z1)
-
-        # Conjugate symmetry and general-irrep (p, q) Wilson-loop decay u_{p,q}^{R T}.
+    with mp.workdps(50):
+        max_idx = SU3_BARS_CREUTZ_TRUNC + 2 * SU3_TORUS_P_MAX + 5
+        cache0 = [mp.besseli(n, mp.mpf(0)) for n in range(max_idx)]
         require(
-            condition=abs(ratios[(1, 0)] - ratios[(0, 1)]) < mp.mpf('1e-45'),
-            message=f'Conjugate symmetry failed at beta={beta_str}',
+            condition=abs(_bars_creutz_coeff_mp(0, 0, cache0) - 1) < mp.mpf('1e-45'),
+            message='z_1(0) != 1',
         )
-        require(
-            condition=mp.mpf(0) < ratios[(1, 1)] ** 6 < ratios[(1, 0)] ** 6 < mp.mpf(1),
-            message=f'General-irrep Wilson loop hierarchy failed at beta={beta_str}',
-        )
+        for beta_str in ('1.0', '6.0'):
+            beta = mp.mpf(beta_str)
+            cache = [mp.besseli(n, beta / 3) for n in range(max_idx)]
+            z1 = _bars_creutz_coeff_mp(0, 0, cache)
+            ratios: dict[tuple[int, int], Dynamic] = {}
+            for p in range(SU3_TORUS_P_MAX + 1):
+                for q in range(SU3_TORUS_P_MAX + 1 - p):
+                    c_pq = _bars_creutz_coeff_mp(p, q, cache)
+                    dim = (p + 1) * (q + 1) * (p + q + 2) // 2
+                    ratios[(p, q)] = c_pq / (dim * z1)
 
-        # Torus (L=2, T=3) vs Sphere (A=6) partition comparison.
-        l_val, r_sep, t_val = 2, 1, 3
-        area = l_val * t_val
-        r_torus = sum(u**area for u in ratios.values())
-        r_sphere = sum(
-            ((p + 1) * (q + 1) * (p + q + 2) // 2) ** 2 * (u**area) for (p, q), u in ratios.items()
-        )
-        z_torus = (z1**area) * r_torus
-        z_sphere = (z1**area) * r_sphere
-        require(
-            condition=mp.mpf(1) < r_torus < r_sphere and (z1**area) < z_torus < z_sphere,
-            message=f'Torus vs sphere partition hierarchy failed at beta={beta_str}',
-        )
-
-        # Exact torus fundamental Polyakov 2-point correlator at R=0 (Pieri norm^2 check) and R=1.
-        corr_r0 = mp.mpf(0)
-        corr_r0_pieri = mp.mpf(0)
-        corr_r1 = mp.mpf(0)
-        for (p, q), u_r in ratios.items():
-            # Dual Pieri multiplicity for edges incoming from p' + q' <= SU3_TORUS_P_MAX - 1.
-            mult_in = (
-                (1 if p > 0 else 0)
-                + (1 if q > 0 and p + q <= SU3_TORUS_P_MAX - 1 else 0)
-                + (1 if p + q <= SU3_TORUS_P_MAX - 2 else 0)
+            # Conjugate symmetry and general-irrep (p, q) Wilson-loop decay u_{p,q}^{R T}.
+            require(
+                condition=abs(ratios[(1, 0)] - ratios[(0, 1)]) < mp.mpf('1e-45'),
+                message=f'Conjugate symmetry failed at beta={beta_str}',
             )
-            corr_r0_pieri += (u_r**area) * mult_in
-            if p + 1 + q <= SU3_TORUS_P_MAX:
-                pieri_sum_r0 = ratios[(p + 1, q)] ** area
-                pieri_sum_r1 = ratios[(p + 1, q)] ** (l_val * (t_val - r_sep))
-                if p > 0:
-                    pieri_sum_r0 += ratios[(p - 1, q + 1)] ** area
-                    pieri_sum_r1 += ratios[(p - 1, q + 1)] ** (l_val * (t_val - r_sep))
-                if q > 0:
-                    pieri_sum_r0 += ratios[(p, q - 1)] ** area
-                    pieri_sum_r1 += ratios[(p, q - 1)] ** (l_val * (t_val - r_sep))
-                corr_r0 += pieri_sum_r0
-                corr_r1 += (u_r ** (l_val * r_sep)) * pieri_sum_r1
-        require(
-            condition=abs(corr_r0 - corr_r0_pieri) < mp.mpf('1e-45'),
-            message=f'Torus R=0 Pieri norm-squared identity mismatch at beta={beta_str}',
-        )
-        c_t2_r0 = corr_r0 / r_torus
-        c_t2_r1 = corr_r1 / r_torus
-        require(
-            condition=mp.mpf(0) < c_t2_r1 < c_t2_r0 <= mp.mpf(9),
-            message=f'Torus Polyakov 2-point correlator bounds failed at beta={beta_str}',
-        )
+            require(
+                condition=mp.mpf(0) < ratios[(1, 1)] ** 6 < ratios[(1, 0)] ** 6 < mp.mpf(1),
+                message=f'General-irrep Wilson loop hierarchy failed at beta={beta_str}',
+            )
+
+            # Torus (L=2, T=3) vs Sphere (A=6) partition comparison.
+            l_val, r_sep, t_val = 2, 1, 3
+            area = l_val * t_val
+            r_torus = sum(u**area for u in ratios.values())
+            r_sphere = sum(
+                ((p + 1) * (q + 1) * (p + q + 2) // 2) ** 2 * (u**area)
+                for (p, q), u in ratios.items()
+            )
+            z_torus = (z1**area) * r_torus
+            z_sphere = (z1**area) * r_sphere
+            require(
+                condition=mp.mpf(1) < r_torus < r_sphere and (z1**area) < z_torus < z_sphere,
+                message=f'Torus vs sphere partition hierarchy failed at beta={beta_str}',
+            )
+
+            # Exact torus fundamental Polyakov 2-point correlator at R=0 and R=1.
+            corr_r0 = mp.mpf(0)
+            corr_r0_pieri = mp.mpf(0)
+            corr_r1 = mp.mpf(0)
+            for (p, q), u_r in ratios.items():
+                # Dual Pieri multiplicity for edges incoming from p' + q' <= SU3_TORUS_P_MAX - 1.
+                mult_in = (
+                    (1 if p > 0 else 0)
+                    + (1 if q > 0 and p + q <= SU3_TORUS_P_MAX - 1 else 0)
+                    + (1 if p + q <= SU3_TORUS_P_MAX - 2 else 0)
+                )
+                corr_r0_pieri += (u_r**area) * mult_in
+                if p + 1 + q <= SU3_TORUS_P_MAX:
+                    pieri_sum_r0 = ratios[(p + 1, q)] ** area
+                    pieri_sum_r1 = ratios[(p + 1, q)] ** (l_val * (t_val - r_sep))
+                    if p > 0:
+                        pieri_sum_r0 += ratios[(p - 1, q + 1)] ** area
+                        pieri_sum_r1 += ratios[(p - 1, q + 1)] ** (l_val * (t_val - r_sep))
+                    if q > 0:
+                        pieri_sum_r0 += ratios[(p, q - 1)] ** area
+                        pieri_sum_r1 += ratios[(p, q - 1)] ** (l_val * (t_val - r_sep))
+                    corr_r0 += pieri_sum_r0
+                    corr_r1 += (u_r ** (l_val * r_sep)) * pieri_sum_r1
+            require(
+                condition=abs(corr_r0 - corr_r0_pieri) < mp.mpf('1e-45'),
+                message=f'Torus R=0 Pieri norm-squared identity mismatch at beta={beta_str}',
+            )
+            c_t2_r0 = corr_r0 / r_torus
+            c_t2_r1 = corr_r1 / r_torus
+            require(
+                condition=mp.mpf(0) < c_t2_r1 < c_t2_r0 <= mp.mpf(9),
+                message=f'Torus Polyakov 2-point correlator bounds failed at beta={beta_str}',
+            )
 
 
 def verify_su3_option2_sympy_mpmath() -> None:

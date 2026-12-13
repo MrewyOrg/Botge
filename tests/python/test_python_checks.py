@@ -44,6 +44,7 @@ class _FakeCov:
         Path(outfile).write_text(
             json.dumps(
                 {
+                    'meta': {'branch_coverage': True},
                     'files': {
                         'scripts/botge_dev/sample.py': {
                             'summary': {
@@ -53,7 +54,7 @@ class _FakeCov:
                                 'covered_branches': 0,
                             }
                         }
-                    }
+                    },
                 }
             ),
             encoding='utf-8',
@@ -76,7 +77,13 @@ def test_python_command_runs_gates_and_propagates_failures(tmp_path: Path) -> No
         patch.object(python_checks, 'run_pytest_coverage', return_value=0),
     ):
         python_checks.python_command()
-    assert run_mock.call_count == 4
+    cmds = [call.args[0] for call in run_mock.call_args_list]
+    assert len(cmds) == 4
+    assert cmds[0] == ('/usr/bin/tool', 'lock', '--check', '--offline', '--no-python-downloads')
+    assert cmds[1][1:3] == ('-m', 'ruff')
+    assert cmds[1][3] == 'check'
+    assert cmds[2][1:4] == ('-m', 'ruff', 'format')
+    assert cmds[3][1:3] == ('-m', 'pyright')
 
     with (
         patch.object(python_checks, 'repo_root', return_value=tmp_path),
@@ -154,5 +161,6 @@ def test_run_pytest_coverage_with_mocked_coverage(
         patch.object(python_checks.pytest, 'main', return_value=0),
         patch.object(python_checks, 'check_report', return_value=['low coverage']),
     ):
+        assert str(legacy) not in python_checks.sys.path
         assert python_checks.run_pytest_coverage(tmp_path) == 1
-        assert python_checks.run_pytest_coverage(tmp_path) == 1
+        assert str(legacy) in python_checks.sys.path

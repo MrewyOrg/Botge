@@ -89,12 +89,21 @@ class EngineTests(unittest.TestCase):
                 self.assertEqual(auto.reaction_id, rid)
 
     def test_self_reaction_aldol_succeeds(self) -> None:
-        """Self-aldol of acetaldehyde succeeds and avoids its excluded base index."""
-        res = self.engine.react(18, 18, 'base', PoolTarget(10, 4, (0,), include_diagram=False))
+        """Self-aldol of acetaldehyde succeeds and genuinely shifts off its unexcluded slot."""
+        baseline = self.engine.react(18, 18, 'base', PoolTarget(10, 4, (), include_diagram=False))
+        self.assertIsInstance(baseline, ReactedOutcome)
+        if not isinstance(baseline, ReactedOutcome):
+            return
+        res = self.engine.react(
+            18,
+            18,
+            'base',
+            PoolTarget(10, 4, (baseline.base_index,), include_diagram=False),
+        )
         self.assertIsInstance(res, ReactedOutcome)
         if isinstance(res, ReactedOutcome):
             self.assertEqual(res.reaction_id, 'aldol_condensation')
-            self.assertNotEqual(res.base_index, 0)
+            self.assertNotEqual(res.base_index, baseline.base_index)
 
     def test_no_reaction_with_and_without_hint(self) -> None:
         """Incompatible pairs return `NoReactionOutcome` with condition hints when applicable."""
@@ -150,6 +159,12 @@ class EngineTests(unittest.TestCase):
         base_2, _ = project_product('SYNTHETIC-TEST-KEY', 5, 2, (base_0, base_1))
         self.assertNotIn(base_2, (base_0, base_1))
 
+        # Exclusion of `pool - 1` wraps modulo `pool` back to index 0.
+        wrapped, _ = project_product('WRAP-KEY', 4, 2, (3,))
+        self.assertEqual(project_product('WRAP-KEY', 4, 2, (wrapped,))[0], (wrapped + 1) % 4)
+        at_end = next(idx for idx in range(200) if project_product(f'END-{idx}', 4, 2)[0] == 3)
+        self.assertEqual(project_product(f'END-{at_end}', 4, 2, (3,))[0], 0)
+
         # With pool size 2, avoidance is disabled so collisions remain possible.
         b2, o2 = project_product('SYNTHETIC-TEST-KEY', 2, 2, (0, 1))
         self.assertIn(b2, (0, 1))
@@ -158,7 +173,13 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             project_product('KEY', 1, 2)
         with self.assertRaises(ValueError):
+            project_product('KEY', 1025, 2)
+        with self.assertRaises(ValueError):
             project_product('KEY', 2, 1)
+        with self.assertRaises(ValueError):
+            project_product('KEY', 2, 129)
+        with self.assertRaises(ValueError):
+            self.engine.react(-1, 0, 'auto', PoolTarget(4, 4))
         with self.assertRaises(ValueError):
             self.engine.react(32, 0, 'auto', PoolTarget(4, 4))
         with self.assertRaises(ValueError):

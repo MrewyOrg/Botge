@@ -147,4 +147,19 @@ def test_verify_export_spec_and_stage_runners(tmp_path: Path) -> None:
     ):
         analysis_check.check_symbolic(REPO)
         analysis_check.check_rust(REPO)
-    assert len(run_mock.call_args_list) == 4
+    cmds = [list(call.args[0]) for call in run_mock.call_args_list]
+    assert len(cmds) == 4
+    assert any(str(cmd[-1]).endswith('verify_analysis_symbolic.py') for cmd in cmds)
+    assert ['cargo', 'fmt', '--check', '-p', 'botge-analysis'] in cmds
+    assert [
+        'cargo',
+        'clippy',
+        '--locked',
+        '-p',
+        'botge-analysis',
+        '--all-targets',
+        '--',
+        '-D',
+        'warnings',
+    ] in cmds
+    assert ['cargo', 'test', '--locked', '-p', 'botge-analysis', '--release'] in cmds

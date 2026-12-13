@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 from unittest.mock import patch
 
@@ -176,6 +177,39 @@ def test_ios_setup_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         setup.setup_ios_tools(tmp_path)
 
 
+def _assert_ios_command_calls(
+    calls: list[tuple[str, ...]],
+    sub_calls: list[tuple[str, ...]],
+    launch_envs: list[Mapping[str, str] | None],
+) -> None:
+    assert any(cmd[0].endswith('swiftformat') and '--lint' in cmd for cmd in calls)
+    assert any(
+        cmd[0].endswith('swiftlint') and 'lint' in cmd and '--strict' in cmd for cmd in calls
+    )
+    assert any(cmd[0].endswith('swiftlint') and 'analyze' in cmd for cmd in calls)
+    assert any(cmd[0].endswith('xcodegen') and '--spec' in cmd for cmd in calls)
+    assert any('build-for-testing' in cmd for cmd in sub_calls)
+    assert any(cmd[1:2] == ('test',) and 'Botge' in cmd for cmd in calls)
+    assert any(
+        cmd[1:2] == ('test-without-building',) and '-retry-tests-on-failure' in cmd for cmd in calls
+    )
+    assert any(cmd[1:2] == ('test',) and 'Lockdown' in cmd for cmd in calls)
+    assert any(
+        '-only-testing:BotgeTests/SampleTests' in cmd
+        and '-only-testing:BotgeUITests/DiscoveryUITests' in cmd
+        for cmd in calls
+    )
+    launch_calls = [cmd for cmd in calls if 'simctl' in cmd and 'launch' in cmd]
+    assert len(launch_calls) == 2
+    assert all('org.mrewy.Botge' in cmd for cmd in launch_calls)
+    assert any(
+        env is not None and env.get('SIMCTL_CHILD_BOTGE_UI_TEST') == '1' for env in launch_envs
+    )
+    assert any(
+        env is not None and env.get('SIMCTL_CHILD_BOTGE_UI_TEST') != '1' for env in launch_envs
+    )
+
+
 def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
     """Exercise iOS static, lint, format, analyze, test, and ci flows."""
     ios_dir = _create_ios_tools(tmp_path)
@@ -211,21 +245,37 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         }
     )
 
-    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
-        out = ''
-        if 'llvm-cov' in cmd:
-            out = cov_json
-        elif 'list' in cmd and 'devices' in cmd:
-            out = SIMULATORS
-        elif 'list' in cmd and 'runtimes' in cmd:
-            out = 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n'
-        elif 'read' in cmd and 'LDMGlobalEnabled' in cmd:
-            out = '0'
-        elif 'get' in cmd and 'tests' in cmd:
-            out = json.dumps({'nodeType': 'Test Case', 'result': 'Passed', 'name': 'testA'})
-        elif 'PlistBuddy' in cmd[0]:
+    calls: list[tuple[str, ...]] = []
+    sub_calls: list[tuple[str, ...]] = []
+    launch_envs: list[Mapping[str, str] | None] = []
+
+    def fake_run(
+        cmd: tuple[str, ...],
+        *,
+        env: Mapping[str, str] | None = None,
+        **_kwargs: object,
+    ) -> CommandResult:
+        calls.append(tuple(cmd))
+        if 'simctl' in cmd and 'launch' in cmd:
+            launch_envs.append(env)
+        responses = (
+            (('llvm-cov',), cov_json),
+            (('list', 'devices'), SIMULATORS),
+            (('list', 'runtimes'), 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n'),
+            (('read', 'LDMGlobalEnabled'), '0'),
+            (
+                ('get', 'tests'),
+                json.dumps({'nodeType': 'Test Case', 'result': 'Passed', 'name': 'testA'}),
+            ),
+        )
+        out = next((reply for tokens, reply in responses if all(t in cmd for t in tokens)), '')
+        if not out and 'PlistBuddy' in cmd[0]:
             out = 'org.mrewy.Botge'
         return CommandResult(0, out, '')
+
+    def fake_sub_run(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        sub_calls.append(tuple(cmd))
+        return subprocess.CompletedProcess(list(cmd), 0, 'ok', '')
 
     def _which(name: str) -> str:
         return f'/usr/bin/{name}'
@@ -234,12 +284,8 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         patch.object(checks, 'repo_root', return_value=tmp_path),
         patch.object(checks, 'require_tool', side_effect=_which),
         patch.object(checks, 'run', side_effect=fake_run),
-        patch.object(checks, 'check_swift_docs', return_value=[]),
-        patch.object(
-            checks.subprocess,
-            'run',
-            return_value=subprocess.CompletedProcess(['xcodebuild'], 0, 'ok', ''),
-        ),
+        patch.object(checks, 'check_swift_docs', return_value=[]) as swift_docs_mock,
+        patch.object(checks.subprocess, 'run', side_effect=fake_sub_run),
     ):
         checks.static_command()
         checks.lint_command()
@@ -253,6 +299,9 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         checks.targeted_command('SampleTests', 'DiscoveryUITests', 'OtherTests', 'BotgeTests/One')
         checks.run_command(fixtures=False)
         checks.run_command(fixtures=True)
+
+    swift_docs_mock.assert_called_once_with(tmp_path)
+    _assert_ios_command_calls(calls, sub_calls, launch_envs)
 
 
 def test_ios_ci_boots_simulator_before_testing(tmp_path: Path) -> None:

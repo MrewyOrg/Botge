@@ -41,17 +41,19 @@ def llvm_cov_failures(
 ) -> list[str]:
     """Return failure lines for llvm-cov summary metrics under `minimum`.
 
-    A category is skipped when it is missing, not an object, has a non-positive
-    count, or has a non-numeric percent. A count of zero is an empty category
-    and passes. Booleans are neither counts nor percents. Comparison uses
-    `reported_percent_meets` on the tool-reported percent, not a recomputed ratio.
+    A missing (`None`) or zero-count category passes as empty. Non-object
+    categories, non-integer/boolean/negative counts, or non-numeric/boolean
+    percents raise `TypeError` or `ValueError` so malformed reports fail
+    closed. Comparison uses `reported_percent_meets` on the tool-reported
+    percent, not a recomputed ratio.
 
     `display='exact'` renders `{label} {category}: {percent}%`.
     `display='floor'` renders `{label}: {category} {floor(percent)}%`.
     Flooring changes the message only.
 
     Raises:
-        TypeError: When `summary` is not a JSON object.
+        TypeError: When `summary` or a measured metric field has the wrong type.
+        ValueError: When a metric count is negative.
 
     """
     if not isinstance(summary, dict):
@@ -68,21 +70,27 @@ def llvm_cov_failures(
 
 
 def _metric_percent(metric: object) -> float | None:
-    """Return a measured percent, or None when the category is empty or unusable."""
-    if not isinstance(metric, dict):
+    """Return a measured percent, `None` when absent or empty, or raise on malformed data."""
+    if metric is None:
         return None
+    if not isinstance(metric, dict):
+        msg = 'Coverage metric entry must be a JSON object'
+        raise TypeError(msg)
     metric_map = cast('dict[str, object]', metric)
     count = metric_map.get('count')
+    if not isinstance(count, int) or isinstance(count, bool):
+        msg = 'Coverage metric count must be an integer'
+        raise TypeError(msg)
+    if count < 0:
+        msg = f'Coverage metric count must be non-negative, got {count}'
+        raise ValueError(msg)
+    if count == 0:
+        return None
     percent = metric_map.get('percent')
-    if (
-        isinstance(count, int)
-        and not isinstance(count, bool)
-        and count > 0
-        and isinstance(percent, int | float)
-        and not isinstance(percent, bool)
-    ):
-        return percent
-    return None
+    if not isinstance(percent, int | float) or isinstance(percent, bool):
+        msg = 'Coverage metric percent must be numeric'
+        raise TypeError(msg)
+    return percent
 
 
 def _format_failure(

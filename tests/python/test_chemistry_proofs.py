@@ -268,8 +268,8 @@ def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
     fail_proc = subprocess.CompletedProcess[str](['cmd'], 2)
     with (
         patch.object(chem_check, 'require_tool', return_value='/usr/bin/fake'),
-        patch.object(common.subprocess, 'run', return_value=ok),
-        patch.object(chem_check, 'verify_chemistry_tex'),
+        patch.object(common.subprocess, 'run', return_value=ok) as run_mock,
+        patch.object(chem_check, 'verify_chemistry_tex') as tex_mock,
         patch.object(common, 'require_tool', return_value='lake'),
     ):
         chem_check.check_lean(REPO)
@@ -277,6 +277,26 @@ def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
         chem_check.check_certificate(REPO)
         chem_check.check_rust(REPO)
         chem_check.chemistry_command(only=('symbolic',))
+        chem_check.chemistry_command(only=('tex',))
+    cmds = [list(call.args[0]) for call in run_mock.call_args_list]
+    assert ['lake', 'build'] in cmds
+    assert ['lake', 'exe', 'audit_axioms'] in cmds
+    assert any(str(cmd[-1]).endswith('verify_chem_symbolic.py') for cmd in cmds)
+    assert any(str(cmd[-1]).endswith('verify_matrix.py') for cmd in cmds)
+    assert ['/usr/bin/fake', 'fmt', '--check', '-p', 'botge-chemistry'] in cmds
+    assert [
+        '/usr/bin/fake',
+        'clippy',
+        '--locked',
+        '-p',
+        'botge-chemistry',
+        '--all-targets',
+        '--',
+        '-D',
+        'warnings',
+    ] in cmds
+    assert ['/usr/bin/fake', 'test', '--locked', '-p', 'botge-chemistry', '--release'] in cmds
+    tex_mock.assert_called_once_with(REPO)
 
     with (
         patch.object(common.subprocess, 'run', return_value=fail_proc),

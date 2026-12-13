@@ -349,7 +349,8 @@ def test_compose_backup_data_dir_and_flow(tmp_path: Path, monkeypatch: pytest.Mo
     ):
         backup_compose.backup_compose(target)
     assert (target / 'image-id').read_text(encoding='utf-8') == 'sha256:img\n'
-    assert (target / 'SHA256SUMS').is_file()
+    expected_digest = hashlib.sha256(b'redb-bytes').hexdigest()
+    assert (target / 'SHA256SUMS').read_text(encoding='utf-8') == f'{expected_digest}  botge.redb\n'
 
     # Missing BOTGE_CONTROL_LOCK
     target2 = tmp_path / 'backup-out-2'

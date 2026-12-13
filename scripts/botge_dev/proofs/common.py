@@ -80,8 +80,18 @@ def blank_lean_comments(text: str) -> str:
             out.append('\n' if char == '\n' else ' ')
             index += 1
             continue
-        if char == '"' and (index == 0 or text[index - 1] != '\\'):
-            in_string = not in_string
+        if in_string:
+            if char == '\\' and index + 1 < len(text):
+                out.append(pair)
+                index += 2
+                continue
+            if char == '"':
+                in_string = False
+            out.append(char)
+            index += 1
+            continue
+        if char == '"':
+            in_string = True
         out.append(char)
         index += 1
     return ''.join(out)

@@ -236,6 +236,7 @@ def test_cargo_audit_command(tmp_path: Path, capsys: pytest.CaptureFixture[str])
 def test_check_report_passes_and_fails() -> None:
     """Accept >=90% files and report files below threshold."""
     ok = {
+        'meta': {'branch_coverage': True},
         'files': {
             'mod.py': {
                 'summary': {
@@ -245,11 +246,12 @@ def test_check_report_passes_and_fails() -> None:
                     'covered_branches': 0,
                 }
             }
-        }
+        },
     }
     assert coverage.check_report(ok) == []
 
     low = {
+        'meta': {'branch_coverage': True},
         'files': {
             'mod.py': {
                 'summary': {
@@ -259,7 +261,7 @@ def test_check_report_passes_and_fails() -> None:
                     'covered_branches': 3,
                 }
             }
-        }
+        },
     }
     failures = coverage.check_report(low)
     assert len(failures) == 2
@@ -268,17 +270,22 @@ def test_check_report_passes_and_fails() -> None:
 
 
 def test_check_report_validation_errors() -> None:
-    """Reject invalid thresholds, empty files, and malformed JSON structures."""
+    """Reject invalid thresholds, missing branch metadata, empty files, and malformed JSON."""
     with pytest.raises(ValueError, match='between 0 and 100'):
-        coverage.check_report({'files': {}}, minimum=101)
+        coverage.check_report({'meta': {'branch_coverage': True}, 'files': {}}, minimum=101)
+    with pytest.raises(ValueError, match='branch coverage is missing'):
+        coverage.check_report({'files': {'a.py': {}}})
+    with pytest.raises(ValueError, match='branch coverage is missing'):
+        coverage.check_report({'meta': {'branch_coverage': False}, 'files': {'a.py': {}}})
     with pytest.raises(ValueError, match='No Python files'):
-        coverage.check_report({'files': {}})
+        coverage.check_report({'meta': {'branch_coverage': True}, 'files': {}})
     bad_payloads: list[object] = [
         [],
-        {},
-        {'files': {'a.py': 'bad'}},
-        {'files': {'a.py': {}}},
+        {'meta': {'branch_coverage': True}},
+        {'meta': {'branch_coverage': True}, 'files': {'a.py': 'bad'}},
+        {'meta': {'branch_coverage': True}, 'files': {'a.py': {}}},
         {
+            'meta': {'branch_coverage': True},
             'files': {
                 'a.py': {
                     'summary': {
@@ -288,7 +295,7 @@ def test_check_report_validation_errors() -> None:
                         'covered_branches': 0,
                     }
                 }
-            }
+            },
         },
     ]
     for bad in bad_payloads:
@@ -302,6 +309,7 @@ def test_python_coverage_command(tmp_path: Path, capsys: pytest.CaptureFixture[s
     ok_path.write_text(
         json.dumps(
             {
+                'meta': {'branch_coverage': True},
                 'files': {
                     'a.py': {
                         'summary': {
@@ -311,7 +319,7 @@ def test_python_coverage_command(tmp_path: Path, capsys: pytest.CaptureFixture[s
                             'covered_branches': 2,
                         }
                     }
-                }
+                },
             }
         ),
         encoding='utf-8',
@@ -322,6 +330,7 @@ def test_python_coverage_command(tmp_path: Path, capsys: pytest.CaptureFixture[s
     low_path.write_text(
         json.dumps(
             {
+                'meta': {'branch_coverage': True},
                 'files': {
                     'a.py': {
                         'summary': {
@@ -331,7 +340,7 @@ def test_python_coverage_command(tmp_path: Path, capsys: pytest.CaptureFixture[s
                             'covered_branches': 1,
                         }
                     }
-                }
+                },
             }
         ),
         encoding='utf-8',
