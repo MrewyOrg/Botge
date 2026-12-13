@@ -12,12 +12,12 @@ use anyhow::Result;
 use tempfile::tempdir;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, duplex};
 
-use super::{handle_stream, lock_mode_for};
+use super::{handle_stream, handle_unix_stream, lock_mode_for};
 use crate::{
   DeployService, InstanceName, LogService,
   compose::{
     ControlEngine, PeerInfo,
-    tests::{MockEnv, MockRunner},
+    tests::{MockEnv, MockRunner, assert_err_contains},
   },
   config::InstanceConfig,
   lock::{ControlLock, LockMode, LockOutcome},
@@ -132,7 +132,7 @@ async fn handle_stream_handles_denied_busy_and_shared_requests() -> Result<()> {
   // Invalid lock path (directory) returns ResultStatus::Error.
   let mut bad_lock_cfg = shared_cfg;
   bad_lock_cfg.lock_path = dir.path().to_path_buf();
-  let bad_engine = ControlEngine::new(bad_lock_cfg, runner, MockEnv { now: 10 });
+  let bad_engine = ControlEngine::new(bad_lock_cfg, runner.clone(), MockEnv { now: 10 });
   let (mut client, server) = duplex(1024);
   client
     .write_all(format!("{status_req}\n").as_bytes())
@@ -142,12 +142,49 @@ async fn handle_stream_handles_denied_busy_and_shared_requests() -> Result<()> {
   client.read_to_string(&mut err_resp).await?;
   let err_msg: ServerMessage = serde_json::from_str(err_resp.trim())?;
   assert_matches!(
-    err_msg,
+    &err_msg,
     ServerMessage::Result {
       status: ResultStatus::Error,
+      message,
+      ..
+    } if !message.is_empty()
+  );
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn handle_unix_stream_extracts_peer_credentials_and_serves_status() -> Result<()> {
+  let dir = tempdir()?;
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.app_dir = dir.path().to_path_buf();
+  cfg.home_dir = dir.path().to_path_buf();
+  cfg.lock_path = dir.path().join("unix.lock");
+
+  let runner = MockRunner::default();
+  runner.push_ok("[]");
+  let engine = ControlEngine::new(cfg, runner.clone(), MockEnv { now: 10 });
+  let (mut client, server) = tokio::net::UnixStream::pair()?;
+  let status_req = serde_json::to_string(&Request {
+    v: PROTOCOL_VERSION,
+    op: Operation::Status,
+  })?;
+  client
+    .write_all(format!("{status_req}\n").as_bytes())
+    .await?;
+  client.shutdown().await?;
+  handle_unix_stream(server, &engine).await?;
+  let mut reply = String::new();
+  client.read_to_string(&mut reply).await?;
+  let msg: ServerMessage = serde_json::from_str(reply.trim())?;
+  assert_matches!(
+    msg,
+    ServerMessage::Result {
+      status: ResultStatus::Ok,
       ..
     }
   );
+  runner.assert_drained();
   Ok(())
 }
 
@@ -166,9 +203,9 @@ async fn handle_stream_propagates_write_errors_on_closed_client() -> Result<()> 
   let (mut client, server) = duplex(1024);
   client.write_all(b"not-json\n").await?;
   drop(client);
-  assert_matches!(
+  assert_err_contains(
     handle_stream(server, PeerInfo::default(), &bad_engine).await,
-    Err(_)
+    "pipe",
   );
 
   let (mut client, server) = duplex(1024);
@@ -176,9 +213,9 @@ async fn handle_stream_propagates_write_errors_on_closed_client() -> Result<()> 
     .write_all(format!("{status_req}\n").as_bytes())
     .await?;
   drop(client);
-  assert_matches!(
+  assert_err_contains(
     handle_stream(server, PeerInfo::default(), &bad_engine).await,
-    Err(_)
+    "pipe",
   );
   Ok(())
 }

@@ -30,9 +30,12 @@ class AboutFlowTest {
 
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
     private val container = TestContainer(signedIn = true)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
 
     @After
     fun reset() {
+        scenarios.forEach(ActivityScenario<MainActivity>::close)
+        scenarios.clear()
         application.containerOverride = null
     }
 
@@ -47,7 +50,7 @@ class AboutFlowTest {
     fun showsTheVersionAndEachDocument() {
         container.transport.route("/guilds", 200, GUILDS_JSON)
         application.containerOverride = container
-        ActivityScenario.launch(MainActivity::class.java)
+        ActivityScenario.launch(MainActivity::class.java).also(scenarios::add)
 
         compose.onNodeWithTag("servers.menu").performClick()
         compose.onNodeWithTag("servers.about").performClick()

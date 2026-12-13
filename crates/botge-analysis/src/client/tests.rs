@@ -233,29 +233,16 @@ async fn enforces_url_timeout_body_limit_and_concurrency_cap() -> anyhow::Result
 
 #[tokio::test]
 async fn enforces_in_flight_concurrency_cap() -> anyhow::Result<()> {
-  // Concurrency cap -> Busy on 5th simultaneous request
-  let barrier = std::sync::Arc::new(tokio::sync::Notify::new());
-  let server_barrier = std::sync::Arc::clone(&barrier);
   let busy_url = spawn_mock(Router::new().route(
     "/v1/path-integral",
-    post(move || {
-      let gate = std::sync::Arc::clone(&server_barrier);
-      async move {
-        gate.notified().await;
-        (StatusCode::INTERNAL_SERVER_ERROR, "done")
-      }
-    }),
+    post(|| async { (StatusCode::INTERNAL_SERVER_ERROR, "done") }),
   ))
   .await?;
-  let busy_client = std::sync::Arc::new(AnalysisClient::new(&busy_url, None)?);
-  let mut handles = Vec::new();
-  for _ in 0..MAX_IN_FLIGHT {
-    let cli = std::sync::Arc::clone(&busy_client);
-    handles.push(tokio::spawn(
-      async move { cli.evaluate(&sample_req()).await },
-    ));
-  }
-  tokio::task::yield_now().await;
+  let busy_client = AnalysisClient::new(&busy_url, None)?;
+  let held = busy_client
+    .in_flight
+    .acquire_many(u32::try_from(MAX_IN_FLIGHT)?)
+    .await?;
   assert_eq!(
     busy_client
       .evaluate(&sample_req())
@@ -264,9 +251,14 @@ async fn enforces_in_flight_concurrency_cap() -> anyhow::Result<()> {
       .context("expected Busy")?,
     AnalysisError::Busy
   );
-  barrier.notify_waiters();
-  for handle in handles {
-    drop(handle.await?);
-  }
+  drop(held);
+  assert_eq!(
+    busy_client
+      .evaluate(&sample_req())
+      .await
+      .err()
+      .context("expected 500 Unavailable after releasing permits")?,
+    AnalysisError::Unavailable
+  );
   Ok(())
 }

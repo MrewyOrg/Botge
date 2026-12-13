@@ -7,10 +7,14 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.mrewyorg.botge.testing.installFakeEmoteImages
+import io.github.mrewyorg.botge.testing.resetFakeEmoteImages
 import io.github.mrewyorg.botge.ui.BotgeTheme
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.robolectric.RuntimeEnvironment
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Renders screens on one device in one appearance, with Botge's own colors, and saves them as
@@ -25,16 +29,30 @@ abstract class ScreenshotHarness(
     @get:Rule
     val compose = createComposeRule()
 
+    private var previousLocale: Locale? = null
+    private var previousTimeZone: TimeZone? = null
+
     private val appearance: String
         get() = if (isDark) "dark" else "light"
 
     @Before
     fun configureDevice() {
+        previousLocale = Locale.getDefault()
+        previousTimeZone = TimeZone.getDefault()
+        Locale.setDefault(Locale.US)
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         installFakeEmoteImages(RuntimeEnvironment.getApplication())
         RuntimeEnvironment.setQualifiers(device.qualifiers)
         if (isDark) {
             RuntimeEnvironment.setQualifiers("+night")
         }
+    }
+
+    @After
+    fun tearDown() {
+        resetFakeEmoteImages()
+        previousLocale?.let(Locale::setDefault)
+        previousTimeZone?.let(TimeZone::setDefault)
     }
 
     protected fun setThemedContent(content: @Composable () -> Unit) {

@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from botge_dev.core.paths import repo_root
-from botge_dev.proofs.common import scan_lean
+from botge_dev.proofs.common import STRICT_FORBIDDEN_LEAN, scan_lean
 
 
 def run_checked(cmd: list[str], *, cwd: Path) -> str:
@@ -19,12 +19,17 @@ def run_checked(cmd: list[str], *, cwd: Path) -> str:
 
 
 def scan_core_lean(root: Path) -> list[str]:
-    """Return any forbidden-construct violations in `proofs/lean/BotgeCoreLean`."""
+    """Return any forbidden-construct violations in `proofs/lean/`."""
     lean_root = root / 'proofs' / 'lean'
+    root_module = lean_root / 'BotgeCoreLean.lean'
+    sources = sorted(lean_root.glob('BotgeCoreLean/**/*.lean'))
+    if root_module.is_file():
+        sources = [root_module, *sources]
     return scan_lean(
-        sorted(lean_root.glob('BotgeCoreLean/**/*.lean')),
+        sources,
         root=root,
         check_formatting=False,
+        extra_patterns=STRICT_FORBIDDEN_LEAN,
     )
 
 

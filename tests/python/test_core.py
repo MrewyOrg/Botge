@@ -1,11 +1,16 @@
 """Tests for `botge_dev.core` utilities."""
 
+import io
 import subprocess
+import urllib.request
+from http.client import HTTPMessage
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import URLError
 
 import pytest
 from botge_dev.core.console import fail, stderr_console, stdout_console
+from botge_dev.core.http import HttpsOnlyRedirectHandler, open_https
 from botge_dev.core.json_validation import (
     non_bool_int,
     positive_number,
@@ -87,6 +92,61 @@ def test_require_tool_and_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]
         run(['false'], check=True, capture_output=True)
     assert silent_exc.value.code == 3
     assert capsys.readouterr().err == ''
+
+    both_fail: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
+        ['false'], 4, 'out\n', 'err\n'
+    )
+    with (
+        patch('subprocess.run', return_value=both_fail),
+        pytest.raises(SystemExit) as both_exc,
+    ):
+        run(['false'], check=True, capture_output=True, timeout=5)
+    assert both_exc.value.code == 4
+    assert capsys.readouterr().err == 'err\nout\n'
+
+    for error in (OSError('no binary'), subprocess.TimeoutExpired(['sleep'], 1)):
+        with (
+            patch('subprocess.run', side_effect=error),
+            pytest.raises(SystemExit, match='Command failed'),
+        ):
+            run(['sleep'], timeout=1)
+
+
+def test_http_open_https_and_redirects() -> None:
+    """Reject insecure URLs/redirects and forward verified HTTPS responses."""
+    for bad_url in (
+        'http://example.invalid/file',
+        'https:///missing-host',
+        'https://user:pass@example.invalid/file',
+    ):
+        with pytest.raises(URLError, match='Refusing non-HTTPS'):
+            open_https(bad_url, timeout=5)
+
+    stream = io.BytesIO(b'ok')
+
+    class _FakeOpener:
+        def open(self, url: str, *, timeout: float) -> io.BytesIO:
+            assert url == 'https://example.invalid/file'
+            assert timeout == 5
+            return stream
+
+    with patch('botge_dev.core.http.build_opener', return_value=_FakeOpener()):
+        assert open_https('https://example.invalid/file', timeout=5) is stream
+
+    handler = HttpsOnlyRedirectHandler()
+    req = urllib.request.Request('https://example.invalid/start')
+    fp = io.BytesIO(b'')
+    headers = HTTPMessage()
+    with pytest.raises(URLError, match='Refusing non-HTTPS'):
+        handler.redirect_request(req, fp, 302, 'Found', headers, 'http://example.invalid/downgrade')
+    with patch.object(
+        urllib.request.HTTPRedirectHandler, 'redirect_request', return_value=req
+    ) as super_redirect:
+        assert (
+            handler.redirect_request(req, fp, 302, 'Found', headers, 'https://example.invalid/next')
+            is req
+        )
+        super_redirect.assert_called_once()
 
 
 def test_json_validators(tmp_path: Path) -> None:

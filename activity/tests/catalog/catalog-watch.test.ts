@@ -3,41 +3,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { watchCatalog } from '../../src/catalog/catalog-watch.ts';
-import { requireValue } from '../../src/validation.ts';
-
-/** Records what the watcher sends and lets the test play the server's part. */
-class FakeSocket extends EventTarget {
-  public static readonly created: FakeSocket[] = [];
-  public readonly sent: string[] = [];
-  public readonly url: string;
-  public closed = false;
-
-  public constructor(url: string) {
-    super();
-    this.url = url;
-    FakeSocket.created.push(this);
-  }
-
-  public send(data: string): void {
-    this.sent.push(data);
-  }
-
-  public close(): void {
-    this.closed = true;
-    this.dispatchEvent(new Event('close'));
-  }
-
-  public open(): void {
-    this.dispatchEvent(new Event('open'));
-  }
-
-  public receive(type: string): void {
-    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type }) }));
-  }
-}
+import { FakeSocket } from '../fixtures/fake-socket.ts';
 
 function socket(): FakeSocket {
-  return requireValue(FakeSocket.created.at(-1), 'No socket was opened');
+  return FakeSocket.latest();
 }
 
 /** Lets pending ticket requests settle without advancing the retry timers. */
@@ -46,7 +15,7 @@ async function settle(): Promise<void> {
 }
 
 beforeEach(() => {
-  FakeSocket.created.length = 0;
+  FakeSocket.reset();
   vi.stubGlobal('WebSocket', FakeSocket);
   vi.useFakeTimers();
 });
@@ -68,9 +37,9 @@ test('presents its ticket and reloads on each reported change', async () => {
   socket().open();
   expect(socket().sent).toEqual([JSON.stringify({ type: 'watch', ticket: 'ticket-1' })]);
   // The first confirmation follows the page's own load, so it reloads nothing.
-  socket().receive('watching');
+  socket().receiveEvent('watching');
   expect(onChange).not.toHaveBeenCalled();
-  socket().receive('changed');
+  socket().receiveEvent('changed');
   expect(onChange).toHaveBeenCalledTimes(1);
   watch.stop();
   expect(socket().closed).toBe(true);
@@ -91,7 +60,7 @@ test('reconnects with growing delays and reloads once after reconnecting', async
   });
   await settle();
   socket().open();
-  socket().receive('watching');
+  socket().receiveEvent('watching');
   socket().close();
   // The first retry waits one second and its ticket request fails; the next waits two.
   await vi.advanceTimersByTimeAsync(999);
@@ -102,7 +71,7 @@ test('reconnects with growing delays and reloads once after reconnecting', async
   await vi.advanceTimersByTimeAsync(2_000);
   expect(tickets).toBe(3);
   socket().open();
-  socket().receive('watching');
+  socket().receiveEvent('watching');
   expect(onChange).toHaveBeenCalledTimes(1);
   watch.stop();
 });
@@ -135,8 +104,8 @@ test.each([
   await settle();
   const first = socket();
   first.open();
-  first.receive('watching');
-  first.dispatchEvent(new MessageEvent('message', { data: data ?? new ArrayBuffer(1) }));
+  first.receiveEvent('watching');
+  first.receive(data ?? new ArrayBuffer(1));
   expect(first.closed).toBe(true);
   expect(onChange).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1_000);
@@ -144,7 +113,7 @@ test.each([
   expect(FakeSocket.created).toHaveLength(2);
   // The new connection catches up on changes made while the watch was down.
   socket().open();
-  socket().receive('watching');
+  socket().receiveEvent('watching');
   expect(onChange).toHaveBeenCalledTimes(1);
   watch.stop();
 });

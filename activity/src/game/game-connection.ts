@@ -57,15 +57,19 @@ export function createGameSession(connect: ConnectGame): {
    * @param next - Callbacks invoked until the page is discarded.
    */
   readonly listen: (next: SessionHandlers) => void;
+  /** Stops pending reconnects and closes any active connection. */
+  readonly dispose: () => void;
 } {
   let handlers!: SessionHandlers;
   let connection: GameConnection | undefined;
   let connecting = false;
+  let disposed = false;
   let failure: string | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let attempts = 0;
 
   function receive(message: GameMessage): void {
+    if (disposed) return;
     switch (message.type) {
       case 'state':
         attempts = 0;
@@ -118,17 +122,23 @@ export function createGameSession(connect: ConnectGame): {
       onMessage: receive,
       onClose(): void {
         connection = undefined;
+        if (disposed) return;
         if (failure === undefined) reconnectLater(rejoin);
         else disconnected(failure);
       }
     })
       .then(
         (opened) => {
+          if (disposed) {
+            opened.close();
+            return;
+          }
           connection = opened;
           // A state can arrive before the connection is returned; draw it with the player's ID.
           handlers.onJoined();
         },
         (error: unknown) => {
+          if (disposed) return;
           if (reconnecting) reconnectLater(rejoin);
           else disconnected(error instanceof Error ? error.message : 'Could not join the game.');
         }
@@ -140,7 +150,7 @@ export function createGameSession(connect: ConnectGame): {
 
   return {
     open(): void {
-      if (connection !== undefined || connecting || retry !== undefined) return;
+      if (disposed || connection !== undefined || connecting || retry !== undefined) return;
       join(false);
     },
     connection(): GameConnection | undefined {
@@ -148,6 +158,14 @@ export function createGameSession(connect: ConnectGame): {
     },
     listen(next: SessionHandlers): void {
       handlers = next;
+    },
+    dispose(): void {
+      disposed = true;
+      clearTimeout(retry);
+      retry = undefined;
+      const active = connection;
+      connection = undefined;
+      active?.close();
     }
   };
 }

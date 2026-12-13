@@ -1,0 +1,31 @@
+{
+  "configurations": [
+    {
+      "id": "4C2E9A71-8D13-4E56-B1A4-9E7F2C3D8A04",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "environmentVariableEntries": [
+      {
+        "key": "BOTGE_UI_TEST",
+        "value": "1"
+      }
+    ],
+    "testTimeoutsEnabled": true
+  },
+  "testTargets": [
+    {
+      "selectedTests": [
+        "ScreenshotTourUITests"
+      ],
+      "target": {
+        "containerPath": "container:Botge.xcodeproj",
+        "identifier": "BotgeMacUITests",
+        "name": "BotgeMacUITests"
+      }
+    }
+  ],
+  "version": 1
+}

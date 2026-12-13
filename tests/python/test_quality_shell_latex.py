@@ -60,15 +60,25 @@ def test_shell_command(tmp_path: Path) -> None:
     assert exc.value.code == 2
 
 
-def test_check_latex_success_and_failures(tmp_path: Path) -> None:
-    """Run ChkTeX, LaCheck, dark/light builds, and audit logs/directories."""
+def _seed_latex_tree(tmp_path: Path) -> None:
     for rel in latex.TEX_FILES:
         tex_path = tmp_path / rel
         tex_path.parent.mkdir(parents=True, exist_ok=True)
         tex_path.write_text('\\documentclass{article}\n', encoding='utf-8')
         (tex_path.parent / f'{tex_path.stem}.pdf').write_bytes(b'%PDF')
 
+
+def _which_tool(name: str) -> str:
+    return f'/usr/bin/{name}'
+
+
+def test_check_latex_success_and_tool_failures(tmp_path: Path) -> None:
+    """Run ChkTeX, LaCheck, dark/light builds, and reject tool or log failures."""
+    _seed_latex_tree(tmp_path)
+    seen_cmds: list[tuple[str, ...]] = []
+
     def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen_cmds.append(tuple(cmd))
         if cmd[0].endswith('latexmk'):
             aux_arg = next(arg for arg in cmd if arg.startswith('-auxdir='))
             aux_dir = Path(aux_arg.split('=', 1)[1])
@@ -76,51 +86,59 @@ def test_check_latex_success_and_failures(tmp_path: Path) -> None:
             (aux_dir / f'{stem}.log').write_text('No complaints by nag.\n', encoding='utf-8')
         return subprocess.CompletedProcess(cmd, 0, '', '')
 
-    def which_tool(name: str) -> str:
-        return f'/usr/bin/{name}'
-
     with (
-        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(latex.shutil, 'which', side_effect=_which_tool),
         patch.object(latex.subprocess, 'run', side_effect=fake_run),
     ):
         latex.check_latex(tmp_path)
+    count = len(latex.TEX_FILES)
+    assert len(seen_cmds) == 4 * count
+    assert sum(1 for c in seen_cmds if c[0].endswith('chktex')) == count
+    assert sum(1 for c in seen_cmds if c[0].endswith('lacheck')) == count
+    assert (
+        sum(1 for c in seen_cmds if c[0].endswith('latexmk') and '-usepretex' not in ' '.join(c))
+        == count
+    )
+    assert (
+        sum(
+            1
+            for c in seen_cmds
+            if c[0].endswith('latexmk') and r'-usepretex=\def\BotgeDarkMode{0}' in c
+        )
+        == count
+    )
 
-    # Missing tool
     with (
         patch.object(latex.shutil, 'which', return_value=None),
         pytest.raises(SystemExit, match='Missing chktex'),
     ):
         latex.check_latex(tmp_path)
 
-    # LaCheck output fails
     def lacheck_warn(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         if cmd[0].endswith('lacheck'):
             return subprocess.CompletedProcess(cmd, 0, 'warning line\n', '')
         return subprocess.CompletedProcess(cmd, 0, '', '')
 
     with (
-        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(latex.shutil, 'which', side_effect=_which_tool),
         patch.object(latex.subprocess, 'run', side_effect=lacheck_warn),
         pytest.raises(SystemExit),
     ):
         latex.check_latex(tmp_path)
 
-    # Log missing nag confirmation
     bad_log = tmp_path / 'bad.log'
     bad_log.write_text('everything fine\n', encoding='utf-8')
     with pytest.raises(SystemExit, match='Expected nag confirmation'):
         latex.audit_log(bad_log)
 
-    # Log with overfull warning
     warn_log = tmp_path / 'warn.log'
     warn_log.write_text('No complaints by nag.\nOverfull \\hbox\n', encoding='utf-8')
     with pytest.raises(SystemExit) as exc:
         latex.audit_log(warn_log)
     assert exc.value.code == 1
 
-    # ChkTeX failure
     with (
-        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(latex.shutil, 'which', side_effect=_which_tool),
         patch.object(
             latex.subprocess,
             'run',
@@ -131,25 +149,65 @@ def test_check_latex_success_and_failures(tmp_path: Path) -> None:
         latex.check_latex(tmp_path)
     assert chk_exc.value.code == 3
 
-    # dark latexmk failure
+
+def test_check_latex_build_failures_and_artifacts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Print log tails on dark/light `latexmk` failures and reject stray doc files."""
+    _seed_latex_tree(tmp_path)
+
     def dark_fail(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
-        code = 4 if cmd[0].endswith('latexmk') else 0
-        return subprocess.CompletedProcess(cmd, code, '', '')
+        if cmd[0].endswith('latexmk'):
+            aux_arg = next(arg for arg in cmd if arg.startswith('-auxdir='))
+            aux_dir = Path(aux_arg.split('=', 1)[1])
+            stem = Path(cmd[-1]).stem
+            (aux_dir / f'{stem}.log').write_text('! Emergency stop.\n', encoding='utf-8')
+            return subprocess.CompletedProcess(cmd, 4, '', '')
+        return subprocess.CompletedProcess(cmd, 0, '', '')
 
     with (
-        patch.object(latex.shutil, 'which', side_effect=which_tool),
+        patch.object(latex.shutil, 'which', side_effect=_which_tool),
         patch.object(latex.subprocess, 'run', side_effect=dark_fail),
         pytest.raises(SystemExit) as dark_exc,
     ):
         latex.check_latex(tmp_path)
     assert dark_exc.value.code == 4
+    assert '! Emergency stop.' in capsys.readouterr().err
 
-    # Unexpected artifact in doc_dir
+    def light_fail(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if cmd[0].endswith('latexmk'):
+            aux_arg = next(arg for arg in cmd if arg.startswith('-auxdir='))
+            aux_dir = Path(aux_arg.split('=', 1)[1])
+            stem = Path(cmd[-1]).stem
+            if any(arg.startswith('-usepretex=') for arg in cmd):
+                (aux_dir / f'{stem}.log').write_text('! Light mode error.\n', encoding='utf-8')
+                return subprocess.CompletedProcess(cmd, 5, '', '')
+            (aux_dir / f'{stem}.log').write_text('No complaints by nag.\n', encoding='utf-8')
+        return subprocess.CompletedProcess(cmd, 0, '', '')
+
+    with (
+        patch.object(latex.shutil, 'which', side_effect=_which_tool),
+        patch.object(latex.subprocess, 'run', side_effect=light_fail),
+        pytest.raises(SystemExit) as light_exc,
+    ):
+        latex.check_latex(tmp_path)
+    assert light_exc.value.code == 5
+    assert '! Light mode error.' in capsys.readouterr().err
+
+    empty_log = tmp_path / 'empty.log'
+    empty_log.write_text('', encoding='utf-8')
+    latex.print_log_tail(empty_log)
+
     extra_file = (tmp_path / latex.TEX_FILES[0]).parent / 'extra.aux'
     extra_file.write_text('junk', encoding='utf-8')
     with (
-        patch.object(latex.shutil, 'which', side_effect=which_tool),
-        patch.object(latex.subprocess, 'run', side_effect=fake_run),
+        patch.object(latex.shutil, 'which', side_effect=_which_tool),
+        patch.object(
+            latex.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['x'], 0, '', ''),
+        ),
+        patch.object(latex, 'audit_log'),
         pytest.raises(SystemExit) as dir_exc,
     ):
         latex.check_latex(tmp_path)

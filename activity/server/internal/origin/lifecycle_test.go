@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ func listenLocally(t *testing.T) net.Listener {
 }
 
 func TestServeAndShutdown(t *testing.T) {
+	t.Parallel()
 	listener := listenLocally(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -69,6 +71,7 @@ func TestServeAndShutdown(t *testing.T) {
 }
 
 func TestListenerFailure(t *testing.T) {
+	t.Parallel()
 	listener := listenLocally(t)
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
@@ -79,6 +82,7 @@ func TestListenerFailure(t *testing.T) {
 }
 
 func TestShutdownDeadline(t *testing.T) {
+	t.Parallel()
 	listener := listenLocally(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -116,4 +120,39 @@ func TestShutdownDeadline(t *testing.T) {
 		t.Fatalf("serve returned %v on shutdown, want context.DeadlineExceeded", err)
 	}
 	requestDone.Wait()
+}
+
+func TestMaxHeaderBytesLimit(t *testing.T) {
+	t.Parallel()
+	listener := listenLocally(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- Serve(ctx, listener, testHandler(t, io.Discard)) }()
+
+	transport := &http.Transport{DisableKeepAlives: true}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Timeout: time.Second, Transport: transport}
+	address := "http://" + listener.Addr().String() + "/"
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header = signedHeaders()
+	request.Header.Set("X-Oversized", strings.Repeat("a", 20<<10))
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := response.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusRequestHeaderFieldsTooLarge {
+		t.Fatalf("GET with >16KiB header returned %d, want %d",
+			response.StatusCode, http.StatusRequestHeaderFieldsTooLarge)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
 }

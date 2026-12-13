@@ -51,8 +51,14 @@ def check_report(payload: object, *, minimum: int = DEFAULT_MINIMUM) -> list[str
     if not isinstance(payload, dict):
         msg = 'Coverage report must be a JSON object'
         raise TypeError(msg)
+    payload_map = cast('dict[str, object]', payload)
+    meta = payload_map.get('meta')
+    branch_ok = isinstance(meta, dict) and cast('dict[str, object]', meta).get('branch_coverage')
+    if branch_ok is not True:
+        msg = 'Python branch coverage is missing'
+        raise ValueError(msg)
 
-    files = cast('dict[str, object]', payload).get('files')
+    files = payload_map.get('files')
     if not isinstance(files, dict):
         msg = 'Coverage report is missing a files mapping'
         raise TypeError(msg)

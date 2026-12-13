@@ -2,11 +2,11 @@
 
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import html from '../../index.html?raw';
 import type { BrowserEmote } from '../../src/catalog/catalog.ts';
 import { MAX_EMOTE_COMPOSE_INPUTS } from '../../src/composer/compose-layout.ts';
 import { createComposer } from '../../src/composer/composer.ts';
 import { requireValue } from '../../src/validation.ts';
+import { resetActivityDocument } from '../fixtures/dom.ts';
 
 const base = {
   name: 'Wave',
@@ -30,7 +30,7 @@ function tokens(): string {
 }
 
 beforeEach(() => {
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
 });
 
 test('layers overlays, reorders inputs, removes inputs, and clears the preview', () => {

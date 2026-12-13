@@ -12,7 +12,8 @@ runs:
         version=4.5.0
         archive=elan-x86_64-unknown-linux-gnu.tar.gz
         cd "$RUNNER_TEMP"
-        curl --fail --silent --show-error --location --output "$archive" \
+        curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --retry-all-errors \
+          --output "$archive" \
           "https://github.com/leanprover/elan/releases/download/v${version}/${archive}"
         printf '%s  %s\n' \
           797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4 "$archive" |

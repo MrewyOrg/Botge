@@ -39,17 +39,24 @@ def run(  # noqa: PLR0913 - Subprocess helper mirrors subprocess.run keyword con
     check: bool = True,
     capture_output: bool = False,
     input_text: str | None = None,
+    timeout: float | None = None,
 ) -> CommandResult:
     """Execute a command without a shell and optionally raise `SystemExit` on failure."""
-    completed = subprocess.run(  # noqa: S603 - Repository-controlled command list, no shell.
-        list(command),
-        cwd=cwd,
-        env=dict(env) if env is not None else None,
-        check=False,
-        capture_output=capture_output,
-        input=input_text,
-        text=True,
-    )
+    try:
+        completed = subprocess.run(  # noqa: S603 - Repository-controlled command list, no shell.
+            list(command),
+            cwd=cwd,
+            env=dict(env) if env is not None else None,
+            check=False,
+            capture_output=capture_output,
+            input=input_text,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        fail(f'Command failed ({command[0]}): {exc}')
     result = CommandResult(
         returncode=completed.returncode,
         stdout=completed.stdout or '',
@@ -57,8 +64,8 @@ def run(  # noqa: PLR0913 - Subprocess helper mirrors subprocess.run keyword con
     )
     if check and result.returncode != 0:
         if capture_output:
-            output = result.stderr or result.stdout
-            if output:
-                print(output, end='', file=sys.stderr)
+            for chunk in (result.stderr, result.stdout):
+                if chunk:
+                    print(chunk, end='', file=sys.stderr)
         raise SystemExit(result.returncode)
     return result

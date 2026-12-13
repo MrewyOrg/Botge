@@ -17,6 +17,10 @@ def test_missing_tools_fail(
         assert lint_workflows.lint(Path('/unused')) == 1
     assert 'Install actionlint and ShellCheck' in capsys.readouterr().err
 
+    with patch.object(lint_workflows.shutil, 'which', return_value='/bin/tool'):
+        assert lint_workflows.lint(Path('/nonexistent-root')) == 1
+    assert 'Missing workflow lint configuration' in capsys.readouterr().err
+
 
 @pytest.mark.parametrize(('with_action', 'status'), [(True, 7), (False, 0)])
 def test_stages_workflows_and_propagates_status(

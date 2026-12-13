@@ -60,10 +60,35 @@ def test_filter_comments_and_missing_paths(tmp_path: Path) -> None:
     (tmp_path / 'dir#name.txt').write_text('ok', encoding='utf-8')
     filters = validate_filters.parse_filters(text)
     errors = validate_filters.validate_paths(filters, tmp_path)
-    assert len(errors) == 3
+    assert len(errors) == 4
     assert 'missing.txt' in errors[0]
     assert 'missing_dir/**' in errors[1]
     assert '!missing_dir/skip.txt' in errors[2]
+    assert '.github/workflows/future.yml' in errors[3]
+
+
+def test_validate_workflow_references(tmp_path: Path) -> None:
+    """Missing and unused filter keys across `ci.yml` and `release.yml` are flagged."""
+    workflows = tmp_path / '.github' / 'workflows'
+    workflows.mkdir(parents=True)
+    (workflows / 'ci.yml').write_text(
+        'outputs:\n  rust: ${{ steps.paths.outputs.rust }}\n'
+        '  ghost: ${{ steps.paths.outputs.ghost }}\n',
+        encoding='utf-8',
+    )
+    (workflows / 'release.yml').write_text(
+        'outputs:\n  bot: ${{ steps.changes.outputs.release-bot }}\n',
+        encoding='utf-8',
+    )
+    (tmp_path / 'Cargo.toml').write_text('', encoding='utf-8')
+    filters_file = tmp_path / '.github' / 'ci-filters.yml'
+    filters_file.write_text(
+        "rust:\n  - 'Cargo.toml'\nrelease-bot:\n  - 'Cargo.toml'\norphan:\n  - 'Cargo.toml'\n",
+        encoding='utf-8',
+    )
+    with pytest.raises(ValueError, match='undefined CI filter: ghost') as exc_info:
+        validate_filters.validate_file(filters_file, tmp_path)
+    assert 'Unused CI filter not referenced by ci.yml or release.yml: orphan' in str(exc_info.value)
 
 
 def test_validate_filters_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -93,6 +118,10 @@ def test_format_summary_and_errors() -> None:
     assert '| iOS | Skipped (unchanged) |' in rendered
     assert '| Go | Failed |' in rendered
     assert '| Docs | Cancelled |' in rendered
+
+    rendered_escaped = render_summary.format_summary('Line1\nLine2', {'A|B\nC': 'success'})
+    assert '## Line1 Line2' in rendered_escaped
+    assert '| A\\|B C | Passed |' in rendered_escaped
 
     with pytest.raises(ValueError, match='Invalid status'):
         render_summary.format_summary('Bad', {'Rust': 'unknown'})
@@ -236,6 +265,7 @@ def test_cargo_audit_command(tmp_path: Path, capsys: pytest.CaptureFixture[str])
 def test_check_report_passes_and_fails() -> None:
     """Accept >=90% files and report files below threshold."""
     ok = {
+        'meta': {'branch_coverage': True},
         'files': {
             'mod.py': {
                 'summary': {
@@ -245,11 +275,12 @@ def test_check_report_passes_and_fails() -> None:
                     'covered_branches': 0,
                 }
             }
-        }
+        },
     }
     assert coverage.check_report(ok) == []
 
     low = {
+        'meta': {'branch_coverage': True},
         'files': {
             'mod.py': {
                 'summary': {
@@ -259,7 +290,7 @@ def test_check_report_passes_and_fails() -> None:
                     'covered_branches': 3,
                 }
             }
-        }
+        },
     }
     failures = coverage.check_report(low)
     assert len(failures) == 2
@@ -268,17 +299,22 @@ def test_check_report_passes_and_fails() -> None:
 
 
 def test_check_report_validation_errors() -> None:
-    """Reject invalid thresholds, empty files, and malformed JSON structures."""
+    """Reject invalid thresholds, missing branch metadata, empty files, and malformed JSON."""
     with pytest.raises(ValueError, match='between 0 and 100'):
-        coverage.check_report({'files': {}}, minimum=101)
+        coverage.check_report({'meta': {'branch_coverage': True}, 'files': {}}, minimum=101)
+    with pytest.raises(ValueError, match='branch coverage is missing'):
+        coverage.check_report({'files': {'a.py': {}}})
+    with pytest.raises(ValueError, match='branch coverage is missing'):
+        coverage.check_report({'meta': {'branch_coverage': False}, 'files': {'a.py': {}}})
     with pytest.raises(ValueError, match='No Python files'):
-        coverage.check_report({'files': {}})
+        coverage.check_report({'meta': {'branch_coverage': True}, 'files': {}})
     bad_payloads: list[object] = [
         [],
-        {},
-        {'files': {'a.py': 'bad'}},
-        {'files': {'a.py': {}}},
+        {'meta': {'branch_coverage': True}},
+        {'meta': {'branch_coverage': True}, 'files': {'a.py': 'bad'}},
+        {'meta': {'branch_coverage': True}, 'files': {'a.py': {}}},
         {
+            'meta': {'branch_coverage': True},
             'files': {
                 'a.py': {
                     'summary': {
@@ -288,7 +324,7 @@ def test_check_report_validation_errors() -> None:
                         'covered_branches': 0,
                     }
                 }
-            }
+            },
         },
     ]
     for bad in bad_payloads:
@@ -302,6 +338,7 @@ def test_python_coverage_command(tmp_path: Path, capsys: pytest.CaptureFixture[s
     ok_path.write_text(
         json.dumps(
             {
+                'meta': {'branch_coverage': True},
                 'files': {
                     'a.py': {
                         'summary': {
@@ -311,7 +348,7 @@ def test_python_coverage_command(tmp_path: Path, capsys: pytest.CaptureFixture[s
                             'covered_branches': 2,
                         }
                     }
-                }
+                },
             }
         ),
         encoding='utf-8',
@@ -322,6 +359,7 @@ def test_python_coverage_command(tmp_path: Path, capsys: pytest.CaptureFixture[s
     low_path.write_text(
         json.dumps(
             {
+                'meta': {'branch_coverage': True},
                 'files': {
                     'a.py': {
                         'summary': {
@@ -331,7 +369,7 @@ def test_python_coverage_command(tmp_path: Path, capsys: pytest.CaptureFixture[s
                             'covered_branches': 1,
                         }
                     }
-                }
+                },
             }
         ),
         encoding='utf-8',

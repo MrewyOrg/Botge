@@ -1,6 +1,7 @@
 @testable import Botge
 import BotgeKit
 import Foundation
+import Testing
 
 /// Shared values for app tests.
 enum Fixtures {
@@ -50,6 +51,7 @@ enum Fixtures {
   /// A model with the fixture backend, before it restores the login.
   ///
   /// - Parameter signedIn: Whether fixture tokens are stored.
+  /// - Returns: The configured fixture model.
   static func model(signedIn: Bool) -> AppModel {
     model(signedIn: signedIn, transport: FixtureTransport(), sockets: FixtureSockets())
   }
@@ -60,6 +62,7 @@ enum Fixtures {
   ///   - signedIn: Whether fixture tokens are stored.
   ///   - transport: Answers requests.
   ///   - sockets: Opens WebSocket connections.
+  /// - Returns: The configured fixture model.
   static func model(
     signedIn: Bool,
     transport: any HTTPTransport,
@@ -71,20 +74,54 @@ enum Fixtures {
   }
 
   /// A model with the fixture backend, restored to the signed-in phase.
+  ///
+  /// - Returns: A signed-in fixture model.
   static func signedIn() async -> AppModel {
     await signedIn(transport: FixtureTransport(), sockets: FixtureSockets())
+  }
+
+  /// A model with the fixture backend and a shared snapshot cache, restored to signed-in.
+  ///
+  /// - Parameter snapshots: Snapshot cache shared across restarts.
+  /// - Returns: A signed-in fixture model.
+  static func signedIn(snapshots: SnapshotCache) async -> AppModel {
+    await signedIn(transport: FixtureTransport(), snapshots: snapshots)
   }
 
   /// A signed-in model whose requests `transport` answers.
   ///
   /// - Parameter transport: Answers requests.
+  /// - Returns: A signed-in fixture model.
   static func signedIn(transport: any HTTPTransport) async -> AppModel {
     await signedIn(transport: transport, sockets: FixtureSockets())
+  }
+
+  /// A signed-in model with scripted requests and a shared snapshot cache.
+  ///
+  /// - Parameters:
+  ///   - transport: Answers requests.
+  ///   - snapshots: Snapshot cache shared across restarts.
+  /// - Returns: A signed-in fixture model.
+  static func signedIn(
+    transport: any HTTPTransport,
+    snapshots: SnapshotCache
+  )
+    async -> AppModel
+  {
+    let model = UITestSupport.fixtureModel(
+      signedIn: true,
+      transport: transport,
+      sockets: FixtureSockets(),
+      snapshots: snapshots
+    )
+    await model.restore()
+    return model
   }
 
   /// A signed-in model whose connections `sockets` opens.
   ///
   /// - Parameter sockets: Opens WebSocket connections.
+  /// - Returns: A signed-in fixture model.
   static func signedIn(sockets: any SocketConnecting) async -> AppModel {
     await signedIn(transport: FixtureTransport(), sockets: sockets)
   }
@@ -94,6 +131,7 @@ enum Fixtures {
   /// - Parameters:
   ///   - transport: Answers requests.
   ///   - sockets: Opens WebSocket connections.
+  /// - Returns: A signed-in fixture model.
   static func signedIn(
     transport: any HTTPTransport,
     sockets: any SocketConnecting
@@ -119,12 +157,18 @@ enum Fixtures {
     )
   }
 
-  /// Waits until `condition` holds, polling for up to two seconds.
+  /// Waits until `condition` holds, polling for up to five seconds.
   ///
   /// - Parameter condition: What to wait for.
   static func wait(until condition: () -> Bool) async {
-    for _ in 0 ..< polls where !condition() {
+    for _ in 0 ..< polls {
+      if condition() {
+        return
+      }
       try? await Task.sleep(for: poll)
+    }
+    if !condition() {
+      Issue.record("Timed out waiting for condition.")
     }
   }
 }

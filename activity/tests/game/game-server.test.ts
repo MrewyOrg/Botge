@@ -4,47 +4,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { connectGameServer } from '../../src/game/game-server.ts';
 import type { GameMessage } from '../../src/game/game-state.ts';
-import { requireValue } from '../../src/validation.ts';
-
-/** Records what the connector sends and lets the test play the server's part. */
-class FakeSocket extends EventTarget {
-  public static readonly OPEN = 1 as const;
-  public static readonly created: FakeSocket[] = [];
-  public readonly sent: string[] = [];
-  public readonly url: string;
-  public readyState = 0;
-
-  public constructor(url: string) {
-    super();
-    this.url = url;
-    FakeSocket.created.push(this);
-  }
-
-  public send(data: string): void {
-    this.sent.push(data);
-  }
-
-  public close(): void {
-    this.readyState = 3;
-    this.dispatchEvent(new Event('close'));
-  }
-
-  public open(): void {
-    this.readyState = FakeSocket.OPEN;
-    this.dispatchEvent(new Event('open'));
-  }
-
-  public receive(data: unknown): void {
-    this.dispatchEvent(new MessageEvent('message', { data }));
-  }
-}
+import { FakeSocket } from '../fixtures/fake-socket.ts';
 
 function socket(): FakeSocket {
-  return requireValue(FakeSocket.created.at(-1), 'No socket was opened');
+  return FakeSocket.latest();
 }
 
 beforeEach(() => {
-  FakeSocket.created.length = 0;
+  FakeSocket.reset();
   vi.stubGlobal('WebSocket', FakeSocket);
 });
 

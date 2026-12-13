@@ -12,7 +12,7 @@ EXEMPT_FILES = frozenset(
     }
 )
 CATEGORIES = ('lines', 'regions', 'functions')
-IOS_PREFIX = re.compile(r'^.*/ios/')
+IOS_PREFIX = re.compile(r'^.*?/ios/')
 
 
 def _collect_files(payload: object) -> list[object]:
@@ -40,7 +40,7 @@ def _collect_files(payload: object) -> list[object]:
     return all_files
 
 
-def _check_file_entry(file_entry: object, minimum: int) -> list[str]:
+def _check_file_entry(file_entry: object, minimum: int) -> tuple[bool, list[str]]:
     if not isinstance(file_entry, dict):
         msg = 'iOS coverage file entry must be a JSON object'
         raise TypeError(msg)
@@ -51,12 +51,12 @@ def _check_file_entry(file_entry: object, minimum: int) -> list[str]:
         raise TypeError(msg)
     rel_name = IOS_PREFIX.sub('', raw_name)
     if rel_name in EXEMPT_FILES:
-        return []
+        return False, []
     summary = file_map.get('summary')
     if not isinstance(summary, dict):
         msg = f'iOS coverage summary missing for {rel_name}'
         raise TypeError(msg)
-    return llvm_cov_failures(
+    return True, llvm_cov_failures(
         cast('dict[str, object]', summary),
         minimum=minimum,
         label=rel_name,
@@ -70,10 +70,17 @@ def check_ios_coverage(payload: object, *, minimum: int = DEFAULT_MINIMUM) -> li
 
     Raises:
         TypeError: If the JSON structure is malformed.
-        ValueError: If no source files are present.
+        ValueError: If no non-exempt source files are present.
 
     """
     failures: list[str] = []
+    checked = 0
     for file_entry in _collect_files(payload):
-        failures.extend(_check_file_entry(file_entry, minimum))
+        measured, file_failures = _check_file_entry(file_entry, minimum)
+        if measured:
+            checked += 1
+        failures.extend(file_failures)
+    if checked == 0:
+        msg = 'iOS coverage report contains no non-exempt source files'
+        raise ValueError(msg)
     return failures

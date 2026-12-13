@@ -32,6 +32,7 @@ class ApiResponse(Protocol):
 
     status_code: int
     text: str
+    headers: Mapping[str, str]
 
     def json(self) -> dict[str, object]:
         """Decode the JSON response body."""
@@ -51,8 +52,13 @@ class ApiClient(Protocol):
         *,
         json: object = None,
         headers: Mapping[str, str | bytes] | None = None,
+        content: bytes | None = None,
     ) -> ApiResponse:
         """Send an HTTP POST request."""
+        raise NotImplementedError
+
+    def close(self) -> None:
+        """Close the HTTP test client."""
         raise NotImplementedError
 
 
@@ -187,6 +193,7 @@ class ServerTests(unittest.TestCase):
                 },
             )
             self.assertEqual(unauth.status_code, 401)
+            self.assertEqual(unauth.headers.get('www-authenticate'), 'Bearer')
             # Authentication runs before body validation, and a non-ASCII header is a 401.
             self.assertEqual(client.post('/v1/react', json={'extra': 1}).status_code, 401)
             non_ascii = client.post(
@@ -208,20 +215,102 @@ class ServerTests(unittest.TestCase):
             )
             self.assertEqual(ok.status_code, 200)
 
-            bad_extra = client.post(
-                '/v1/react',
-                headers={'Authorization': f'Bearer {token}'},
-                json={
+            bad_payloads: tuple[dict[str, object], ...] = (
+                {
                     'reactant_a': 0,
                     'reactant_b': 4,
                     'base_pool_size': 4,
                     'overlay_pool_size': 4,
                     'extra': 1,
                 },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'base_pool_size': 8,
+                    'overlay_pool_size': 4,
+                    'exclude_base_indices': [0, 1, 2],
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 4,
+                    'exclude_base_indices': [4],
+                },
+                {
+                    'reactant_a': -1,
+                    'reactant_b': 4,
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 4,
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 32,
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 4,
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'base_pool_size': 1,
+                    'overlay_pool_size': 4,
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'base_pool_size': 1025,
+                    'overlay_pool_size': 4,
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 1,
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 129,
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'condition': 'plasma',
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 4,
+                },
+                {
+                    'reactant_a': True,
+                    'reactant_b': 4,
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 4,
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 4,
+                    'include_diagram': 'true',
+                },
+                {
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'base_pool_size': 4,
+                    'overlay_pool_size': 4,
+                    'exclude_base_indices': [-1],
+                },
             )
-            self.assertEqual(bad_extra.status_code, 422)
+            for payload in bad_payloads:
+                with self.subTest(payload=payload):
+                    bad = client.post(
+                        '/v1/react',
+                        headers={'Authorization': f'Bearer {token}'},
+                        json=payload,
+                    )
+                    self.assertEqual(bad.status_code, 422)
 
-            bad_excl_len = client.post(
+            dup_excl = client.post(
                 '/v1/react',
                 headers={'Authorization': f'Bearer {token}'},
                 json={
@@ -229,42 +318,44 @@ class ServerTests(unittest.TestCase):
                     'reactant_b': 4,
                     'base_pool_size': 8,
                     'overlay_pool_size': 4,
-                    'exclude_base_indices': [0, 1, 2],
+                    'exclude_base_indices': [1, 1],
                 },
             )
-            self.assertEqual(bad_excl_len.status_code, 422)
+            self.assertEqual(dup_excl.status_code, 200)
+            self.assertNotEqual(dup_excl.json()['base_index'], 1)
 
-            bad_excl_range = client.post(
+            malformed = client.post(
                 '/v1/react',
-                headers={'Authorization': f'Bearer {token}'},
+                headers={
+                    'Authorization': f'Bearer {token}',
+                    'Content-Type': 'application/json',
+                },
+                content=b'{bad-json',
+            )
+            self.assertEqual(malformed.status_code, 422)
+
+    def test_concurrent_requests_and_uninitialized_error(self) -> None:
+        """Concurrent requests succeed identically and uninitialized app returns HTTP 503."""
+        app = server.create_app(secret=TEST_SECRET)
+        raw_tc = TestClient(app, headers=AUTH)
+        raw_client = cast('ApiClient', cast('object', raw_tc))
+        try:
+            uninit = raw_client.post(
+                '/v1/react',
                 json={
                     'reactant_a': 0,
                     'reactant_b': 4,
                     'base_pool_size': 4,
                     'overlay_pool_size': 4,
-                    'exclude_base_indices': [4],
                 },
             )
-            self.assertEqual(bad_excl_range.status_code, 422)
-
-    def test_concurrent_requests_and_uninitialized_error(self) -> None:
-        """Concurrent requests succeed and uninitialized app returns HTTP 503."""
-        app = server.create_app(secret=TEST_SECRET)
-        raw = cast('ApiClient', cast('object', TestClient(app, headers=AUTH)))
-        uninit = raw.post(
-            '/v1/react',
-            json={
-                'reactant_a': 0,
-                'reactant_b': 4,
-                'base_pool_size': 4,
-                'overlay_pool_size': 4,
-            },
-        )
-        self.assertEqual(uninit.status_code, 503)
+            self.assertEqual(uninit.status_code, 503)
+        finally:
+            raw_client.close()
 
         with client_for(app) as client:
 
-            def call(_idx: int) -> int:
+            def call(_idx: int) -> tuple[int, dict[str, object]]:
                 resp = client.post(
                     '/v1/react',
                     json={
@@ -272,13 +363,19 @@ class ServerTests(unittest.TestCase):
                         'reactant_b': 4,
                         'base_pool_size': 16,
                         'overlay_pool_size': 8,
+                        'include_diagram': False,
                     },
                 )
-                return resp.status_code
+                return resp.status_code, resp.json()
 
             with ThreadPoolExecutor(max_workers=4) as pool:
-                statuses = list(pool.map(call, range(4)))
-            self.assertEqual(statuses, [200, 200, 200, 200])
+                results = list(pool.map(call, range(4)))
+            self.assertEqual([code for code, _ in results], [200, 200, 200, 200])
+            bodies = [body for _, body in results]
+            for body in bodies:
+                self.assertEqual(body['outcome'], 'reacted')
+                self.assertEqual(body['reaction_id'], 'diels_alder')
+                self.assertEqual(body, bodies[0])
 
 
 if __name__ == '__main__':

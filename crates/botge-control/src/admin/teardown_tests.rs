@@ -6,7 +6,7 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::{assert_matches, fs};
+use std::fs;
 
 use anyhow::Result;
 use tempfile::tempdir;
@@ -15,7 +15,7 @@ use super::run_teardown;
 use crate::{
   InstanceName,
   admin::{HostPaths, config_path_for},
-  compose::tests::{MockEnv, MockRunner},
+  compose::tests::{MockEnv, MockRunner, assert_err_contains},
   config::InstanceConfig,
   runner::{OsRelease, SysEnv},
 };
@@ -61,13 +61,13 @@ async fn teardown_requires_root_and_delete_confirmation() -> Result<()> {
   fs::write(paths.systemd_dir.join("botge-control-botge@.service"), "")?;
 
   let runner = MockRunner::default();
-  assert_matches!(
+  assert_err_contains(
     run_teardown(&runner, &MockEnv { now: 0 }, &paths, &cfg, "DELETE").await,
-    Err(_)
+    "root",
   );
-  assert_matches!(
+  assert_err_contains(
     run_teardown(&runner, &RootEnv, &paths, &cfg, "no").await,
-    Err(_)
+    "DELETE",
   );
 
   runner.push_ok(""); // systemctl disable socket
@@ -128,32 +128,32 @@ async fn teardown_propagates_command_and_filesystem_errors() -> Result<()> {
   runner.push_ok(""); // terminate-user
   runner.push_ok(""); // stop user@2000.service
   runner.push_err_code(1, "userdel busy"); // userdel -r
-  assert_matches!(
+  assert_err_contains(
     run_teardown(&runner, &RootEnv, &paths, &cfg, "DELETE").await,
-    Err(_)
+    "userdel busy",
   );
 
   // Spawn error on systemctl list-units propagates.
   runner.push_spawn_err("systemctl missing");
-  assert_matches!(
+  assert_err_contains(
     run_teardown(&runner, &RootEnv, &paths, &cfg, "DELETE").await,
-    Err(_)
+    "systemctl missing",
   );
 
   // Spawn error on id -u and getent group propagate.
   runner.push_ok(""); // list-units
   runner.push_spawn_err("id missing");
-  assert_matches!(
+  assert_err_contains(
     run_teardown(&runner, &RootEnv, &paths, &cfg, "DELETE").await,
-    Err(_)
+    "id missing",
   );
 
   runner.push_ok(""); // list-units
   runner.push_err_code(1, "no user"); // id -u
   runner.push_spawn_err("getent missing");
-  assert_matches!(
+  assert_err_contains(
     run_teardown(&runner, &RootEnv, &paths, &cfg, "DELETE").await,
-    Err(_)
+    "getent missing",
   );
 
   // remove_file fails when socket_file is a directory.
@@ -164,18 +164,23 @@ async fn teardown_propagates_command_and_filesystem_errors() -> Result<()> {
   runner.push_err_code(1, "no user"); // id -u
   runner.push_err_code(2, "no group"); // getent group trigger
   runner.push_err_code(2, "no group"); // getent group user
-  assert_matches!(
+  let rm_expected = if cfg!(target_os = "macos") {
+    "Operation not permitted"
+  } else {
+    "Is a directory"
+  };
+  assert_err_contains(
     run_teardown(&runner, &RootEnv, &paths, &cfg, "DELETE").await,
-    Err(_)
+    rm_expected,
   );
   fs::remove_dir(&sock_dir)?;
 
   // Spawn errors on systemctl disable (when socket file exists) and daemon-reload.
   fs::write(paths.systemd_dir.join("botge-control-botge.socket"), "")?;
   runner.push_spawn_err("disable err");
-  assert_matches!(
+  assert_err_contains(
     run_teardown(&runner, &RootEnv, &paths, &cfg, "DELETE").await,
-    Err(_)
+    "disable err",
   );
   fs::remove_file(paths.systemd_dir.join("botge-control-botge.socket"))?;
 
@@ -184,9 +189,9 @@ async fn teardown_propagates_command_and_filesystem_errors() -> Result<()> {
   runner.push_err_code(2, "no group"); // getent trigger
   runner.push_err_code(2, "no group"); // getent user
   runner.push_spawn_err("daemon-reload err");
-  assert_matches!(
+  assert_err_contains(
     run_teardown(&runner, &RootEnv, &paths, &cfg, "DELETE").await,
-    Err(_)
+    "daemon-reload err",
   );
 
   // Empty `id -u` stdout skips `systemctl stop user@.service` cleanly.
@@ -201,5 +206,6 @@ async fn teardown_propagates_command_and_filesystem_errors() -> Result<()> {
   runner.push_ok(""); // daemon-reload
   runner.push_ok(""); // reset-failed
   run_teardown(&runner, &RootEnv, &paths, &cfg, "DELETE").await?;
+  runner.assert_drained();
   Ok(())
 }

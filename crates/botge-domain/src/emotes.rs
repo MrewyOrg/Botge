@@ -244,4 +244,4 @@ pub fn find_emote<'a>(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

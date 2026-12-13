@@ -1,5 +1,6 @@
 package io.github.mrewyorg.botge.core.game
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -66,16 +67,18 @@ class OkHttpSocketConnectorTest {
     @Test
     fun exchangesTextAndBinaryFrames() =
         runBlocking<Unit> {
+            val serverSocket = CompletableDeferred<WebSocket>()
             serve { socket ->
                 socket.send("hello")
                 socket.send("bytes".encodeUtf8())
-                socket.close(1000, null)
+                serverSocket.complete(socket)
             }
             val socket = connector.connect(url)
 
             withTimeout(TIMEOUT) {
                 socket.send("join")
                 assertEquals("join", received.receive())
+                serverSocket.await().close(1000, null)
                 assertEquals("hello", socket.receive())
                 assertEquals("bytes", socket.receive())
                 assertFailsWith<IOException> { socket.receive() }

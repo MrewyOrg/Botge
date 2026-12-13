@@ -13,6 +13,7 @@ import {
   serverEmote,
   waitForText
 } from '../fixtures/activity-page.ts';
+import { FakeSocket } from '../fixtures/fake-socket.ts';
 
 test('refreshes the server catalog, browses discovery, and adds an emote through Discord', async () => {
   vi.stubGlobal('location', new URL('https://12345.discordsays.com/'));
@@ -337,24 +338,7 @@ test('offers no server changes and sends none without the manage permission', as
 });
 
 test('reloads the server catalog quietly when Botge reports a change', async () => {
-  /** Lets the test play the server's side of the watch connection. */
-  class FakeSocket extends EventTarget {
-    public static readonly created: FakeSocket[] = [];
-    public readonly sent: string[] = [];
-    public constructor() {
-      super();
-      FakeSocket.created.push(this);
-    }
-    public send(data: string): void {
-      this.sent.push(data);
-    }
-    public close(): void {
-      this.dispatchEvent(new Event('close'));
-    }
-    public receive(type: string): void {
-      this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type }) }));
-    }
-  }
+  FakeSocket.reset();
   vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal('location', new URL('https://12345.discordsays.com/'));
   vi.stubEnv('VITE_ENABLE_ACTIVITY_CATALOG', 'true');
@@ -378,14 +362,14 @@ test('reloads the server catalog quietly when Botge reports a change', async () 
 
   await import('../../src/index.ts');
   await waitForText('#message', 'Showing 1 of 1');
-  const socket = await vi.waitFor(() => requireValue(FakeSocket.created.at(0), 'No socket'));
-  socket.dispatchEvent(new Event('open'));
+  const socket = await vi.waitFor(() => FakeSocket.latest());
+  socket.open();
   expect(socket.sent).toEqual([JSON.stringify({ type: 'watch', ticket: 'ticket-1' })]);
-  socket.receive('watching');
+  socket.receiveEvent('watching');
   // Two changes in a row: the second arrives mid-load and runs once that load ends.
-  socket.receive('changed');
+  socket.receiveEvent('changed');
   expect(element('#message').textContent).not.toContain('Loading');
-  socket.receive('changed');
+  socket.receiveEvent('changed');
   await waitForText('#message', 'Showing 3 of 3');
   expect(catalogCount).toBe(3);
   expect(element('#refresh-catalog').hidden).toBe(true);

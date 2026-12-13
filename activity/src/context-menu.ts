@@ -42,6 +42,8 @@ export function createContextMenu(): {
   ) => void;
   /** Closes the menu and returns focus to its trigger. */
   readonly dismiss: () => void;
+  /** Stops listening for global dismissal events. */
+  readonly dispose: () => void;
 } {
   const menu = requireValue(
     document.querySelector<HTMLElement>('#emote-context-menu'),
@@ -66,28 +68,37 @@ export function createContextMenu(): {
     if (restoreFocus) trigger?.focus({ preventScroll: true });
   }
 
+  const controller = new AbortController();
   if (native)
     menu.addEventListener('toggle', () => {
       if (!menu.matches(':popover-open')) close();
     });
   else
-    document.addEventListener('pointerdown', (event: { readonly target: unknown }) => {
-      if (
-        event.target instanceof Node
-        && !menu.contains(event.target)
-        && !(owner?.hasAttribute('aria-haspopup') === true && owner.contains(event.target))
-      )
-        close();
-    });
-  window.addEventListener('resize', () => {
-    close();
-  });
+    document.addEventListener(
+      'pointerdown',
+      (event: { readonly target: unknown }) => {
+        if (
+          event.target instanceof Node
+          && !menu.contains(event.target)
+          && !(owner?.hasAttribute('aria-haspopup') === true && owner.contains(event.target))
+        )
+          close();
+      },
+      { signal: controller.signal }
+    );
+  window.addEventListener(
+    'resize',
+    () => {
+      close();
+    },
+    { signal: controller.signal }
+  );
   window.addEventListener(
     'scroll',
     () => {
       close();
     },
-    { capture: true }
+    { capture: true, signal: controller.signal }
   );
 
   menu.addEventListener(
@@ -152,6 +163,9 @@ export function createContextMenu(): {
       menu.style.left = `${Math.max(8, Math.min(pointer ? x : anchor.left, window.innerWidth - menu.offsetWidth - 8))}px`;
       menu.style.top = `${Math.max(8, Math.min(pointer ? y : anchor.bottom, window.innerHeight - menu.offsetHeight - 8))}px`;
       (pointer ? menu : buttons.at(focusLast ? -1 : 0))?.focus({ preventScroll: true });
+    },
+    dispose(): void {
+      controller.abort();
     }
   };
 }

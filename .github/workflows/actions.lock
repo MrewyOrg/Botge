@@ -14,6 +14,7 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
+        - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
     '.github/workflows/_ci-rust.yml':
         - 'actions/cache@v6.1.0'

@@ -20,13 +20,17 @@ def lint(root: Path) -> int:
         return 1
 
     source = root / '.github'
+    config = source / 'actionlint.yml'
+    if not config.is_file():
+        print(f'Missing workflow lint configuration: {config}', file=sys.stderr)
+        return 1
     with TemporaryDirectory(prefix='botge-actionlint.') as temporary:
         workspace = Path(temporary)
         github = workspace / '.github'
         workflows = github / 'workflows'
         workflows.mkdir(parents=True)
         (workspace / '.git').mkdir()
-        shutil.copyfile(source / 'actionlint.yml', github / 'actionlint.yml')
+        shutil.copyfile(config, github / 'actionlint.yml')
         if (source / 'actions').is_dir():
             shutil.copytree(source / 'actions', github / 'actions')
         for workflow in sorted((source / 'workflows').glob('*.y*ml')):

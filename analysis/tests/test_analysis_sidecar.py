@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import math
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
@@ -13,7 +15,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
@@ -41,6 +43,7 @@ class ApiResponse(Protocol):
 
     status_code: int
     text: str
+    headers: Mapping[str, str]
 
     def json(self) -> dict[str, object]:
         """Decode JSON response body."""
@@ -114,6 +117,9 @@ def test_measure_domain_errors() -> None:
         measure.grid_coord(4, 4)
     with pytest.raises(ValueError, match='pool_size'):
         measure.project_grid(2048, 0.0)
+    for bad_phi in (float('nan'), float('inf'), float('-inf')):
+        with pytest.raises(ValueError, match='phi must be finite'):
+            measure.project_grid(8, bad_phi)
     with pytest.raises(ValueError, match='lattice_dispersion'):
         measure.lattice_dispersion(0.0, 1.0)
     with pytest.raises(ValueError, match='precision_matrix'):
@@ -166,6 +172,7 @@ def test_sampling_ensemble_and_observables() -> None:
     n_samples = 3000
     samples = np.empty((n_samples, slices), dtype=np.float64)
     expected_cl: np.ndarray | None = None
+    sample_stddev: np.ndarray | None = None
     for idx in range(n_samples):
         phi_sample, phi_cl, stddev = operators.sample_harmonic_bridge(
             slices,
@@ -176,9 +183,11 @@ def test_sampling_ensemble_and_observables() -> None:
         )
         samples[idx] = phi_sample
         expected_cl = phi_cl
-        np.testing.assert_allclose(stddev, np.sqrt(expected_var), rtol=1e-12)
+        sample_stddev = stddev
 
     assert expected_cl is not None
+    assert sample_stddev is not None
+    np.testing.assert_allclose(sample_stddev, np.sqrt(expected_var), rtol=1e-12)
     emp_mean = np.mean(samples, axis=0)
     emp_var = np.var(samples, axis=0, ddof=1)
     np.testing.assert_allclose(emp_mean, expected_cl, atol=0.05)
@@ -229,7 +238,13 @@ def test_diagram_renderer_and_size_cap(monkeypatch: pytest.MonkeyPatch) -> None:
     with Image.open(io.BytesIO(png)) as img:
         assert img.size == (depict.IMAGE_WIDTH, depict.IMAGE_HEIGHT)
 
-    # Exercise zero-length dashed segment guard and adaptive palette fallback branch.
+    # Exercise zero-length dashed segment guard directly and adaptive palette fallback branch.
+    zero_canvas = Image.new('RGB', (32, 32), '#000000')
+    depict.draw_dashed_polyline(
+        ImageDraw.Draw(zero_canvas),
+        [(10.0, 10.0), (10.0, 10.0), (20.0, 10.0)],
+        fill='#ffffff',
+    )
     phi_sample, phi_cl, stddev = operators.sample_harmonic_bridge(7, 2, 1.0, (-1.0, 1.0), seed=7)
     curve = operators.convergence_curve(2, 1.0, -1.0, 1.0)
     monkeypatch.setattr(depict, 'MAX_PNG_BYTES', 1)
@@ -249,33 +264,69 @@ def test_diagram_renderer_and_size_cap(monkeypatch: pytest.MonkeyPatch) -> None:
     assert small_png.startswith(b'\x89PNG\r\n\x1a\n')
 
 
-def test_http_endpoints_auth_and_validation() -> None:
-    """Server enforces bearer auth, supports docs toggle, validates bounds, and evaluates paths."""
+def test_constants_match_lean_spec() -> None:
+    """Sidecar lattice bounds stay aligned with the Lean-exported `spec.json`."""
+    spec_path = ANALYSIS_DIR / 'proofs' / 'spec.json'
+    domain = cast('dict[str, object]', json.loads(spec_path.read_text(encoding='utf-8'))['domain'])
+    assert domain['min_pool_size'] == measure.MIN_POOL_SIZE
+    assert domain['max_pool_size'] == measure.MAX_POOL_SIZE
+    assert domain['min_slices'] == measure.MIN_SLICES
+    assert domain['max_slices'] == measure.MAX_SLICES
+    assert domain['default_slices'] == measure.DEFAULT_SLICES
+    assert domain['default_horizon'] == measure.DEFAULT_HORIZON
+    assert domain['default_frequency'] == measure.DEFAULT_FREQUENCY
+    assert domain['allowed_horizons'] == sorted(measure.ALLOWED_HORIZONS)
+    assert domain['allowed_frequencies'] == sorted(measure.ALLOWED_FREQUENCIES)
+
+
+def test_http_endpoints_auth_and_docs() -> None:
+    """Server refuses blank secrets, enforces bearer auth, and toggles docs without redoc."""
+    with pytest.raises(RuntimeError, match='BOTGE_ANALYSIS_SECRET must be set'):
+        server.create_app(secret_override='   ')  # noqa: S106 - Intentional blank secret fixture.
+
     with client_for(server.create_app(secret_override=TEST_SECRET), authorized=False) as unauth:
         assert unauth.get('/healthz').status_code == 200
         assert unauth.get('/healthz').json() == {'status': 'ok', 'backend': 'numpy-cpu'}
-        assert (
-            unauth.post(
-                '/v1/path-integral',
-                json={'pool_size': 16, 'start_index': 0, 'end_index': 15},
-            ).status_code
-            == 401
+        missing = unauth.post(
+            '/v1/path-integral',
+            json={'pool_size': 16, 'start_index': 0, 'end_index': 15},
         )
-        assert (
-            unauth.post(
-                '/v1/path-integral',
-                json={'pool_size': 16, 'start_index': 0, 'end_index': 15},
-                headers={'Authorization': 'Bearer wrong-token'},
-            ).status_code
-            == 401
+        assert missing.status_code == 401
+        assert missing.headers.get('www-authenticate') == 'Bearer'
+        wrong = unauth.post(
+            '/v1/path-integral',
+            json={'pool_size': 16, 'start_index': 0, 'end_index': 15},
+            headers={'Authorization': 'Bearer wrong-token'},
         )
+        assert wrong.status_code == 401
+        assert wrong.headers.get('www-authenticate') == 'Bearer'
+        non_ascii = unauth.post(
+            '/v1/path-integral',
+            json={'pool_size': 16, 'start_index': 0, 'end_index': 15},
+            headers={'Authorization': f'Bearer {TEST_SECRET}\u00e9'.encode()},
+        )
+        assert non_ascii.status_code == 401
         assert unauth.get('/docs').status_code == 401
+        assert unauth.get('/redoc').status_code == 401
 
-    with client_for(server.create_app(secret_override=TEST_SECRET, docs_override=True)) as docs_cli:
+    with client_for(
+        server.create_app(secret_override=TEST_SECRET, docs_override=True), authorized=False
+    ) as docs_cli:
         assert docs_cli.get('/docs').status_code == 200
+        assert docs_cli.get('/docs/oauth2-redirect').status_code == 200
+        assert docs_cli.get('/openapi.json').status_code == 200
+        assert docs_cli.get('/redoc').status_code == 401
+        assert (
+            docs_cli.get('/redoc', headers={'Authorization': f'Bearer {TEST_SECRET}'}).status_code
+            == 404
+        )
 
+
+def test_http_endpoints_evaluation_and_validation() -> None:
+    """Server evaluates paths concurrently, rejects bad schemas, and verifies all fields."""
     with client_for(server.create_app(secret_override=TEST_SECRET)) as client:
         assert client.get('/docs').status_code == 404
+        assert client.get('/redoc').status_code == 404
         res_plain = client.post(
             '/v1/path-integral',
             json={
@@ -291,12 +342,45 @@ def test_http_endpoints_auth_and_validation() -> None:
         )
         assert res_plain.status_code == 200
         body_plain = res_plain.json()
+        assert set(body_plain) == {
+            'trajectory',
+            'start_coord',
+            'end_coord',
+            'interior_coords',
+            'classical_coords',
+            'step_size',
+            'dispersion_kappa',
+            'prefactor_ratio',
+            'classical_action',
+            'sample_action',
+            'discrete_observable',
+            'continuum_observable',
+            'diagram_png_b64',
+        }
         traj = cast('list[int]', body_plain['trajectory'])
         assert len(traj) == 9
         assert traj[0] == 2
         assert traj[-1] == 19
+        assert len(cast('list[float]', body_plain['interior_coords'])) == 7
+        assert len(cast('list[float]', body_plain['classical_coords'])) == 7
         assert body_plain['diagram_png_b64'] is None
         assert math.isclose(cast('float', body_plain['step_size']), 0.25)
+        assert cast('float', body_plain['sample_action']) >= cast(
+            'float', body_plain['classical_action']
+        )
+        assert cast('float', body_plain['prefactor_ratio']) > 1.0
+        assert cast('float', body_plain['discrete_observable']) > 0.0
+        assert cast('float', body_plain['continuum_observable']) > 0.0
+
+        # Degenerate identical endpoints + unseeded (`seed=None`) request.
+        same_end = client.post(
+            '/v1/path-integral',
+            json={'pool_size': 16, 'start_index': 5, 'end_index': 5, 'seed': None},
+        )
+        assert same_end.status_code == 200
+        same_traj = cast('list[int]', same_end.json()['trajectory'])
+        assert same_traj[0] == 5
+        assert same_traj[-1] == 5
 
         res_diag = client.post(
             '/v1/path-integral',
@@ -312,12 +396,31 @@ def test_http_endpoints_auth_and_validation() -> None:
         b64 = cast('str', res_diag.json()['diagram_png_b64'])
         assert base64.b64decode(b64, validate=True).startswith(b'\x89PNG\r\n\x1a\n')
 
-        # Domain & schema rejections
+        # Concurrent HTTP requests return identical deterministic results for a fixed seed.
+        def call_http(_idx: int) -> tuple[int, dict[str, object]]:
+            resp = client.post(
+                '/v1/path-integral',
+                json={'pool_size': 16, 'start_index': 1, 'end_index': 12, 'seed': 7},
+            )
+            return resp.status_code, resp.json()
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            concurrent = list(pool.map(call_http, range(4)))
+        assert [code for code, _ in concurrent] == [200, 200, 200, 200]
+        assert all(body == concurrent[0][1] for _, body in concurrent)
+
+        # Domain & strict schema rejections
         for bad_payload in (
             {'pool_size': 4, 'start_index': 4, 'end_index': 0},
             {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'horizon': 5},
             {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'omega': 1.5},
             {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'slices': 1},
+            {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'seed': -1},
+            {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'seed': 2**63},
+            {'pool_size': '8', 'start_index': 0, 'end_index': 1},
+            {'pool_size': 8, 'start_index': True, 'end_index': 1},
+            {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'include_diagram': 'yes'},
+            {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'omega': True},
             {'pool_size': 8, 'start_index': 0, 'end_index': 1, 'unexpected': True},
         ):
             bad = client.post('/v1/path-integral', json=bad_payload)

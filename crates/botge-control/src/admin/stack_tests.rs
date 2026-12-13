@@ -6,13 +6,17 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::{assert_matches, fs, os::unix::fs::PermissionsExt as _};
+use std::{fs, os::unix::fs::PermissionsExt as _};
 
 use anyhow::Result;
 use tempfile::tempdir;
 
 use super::{disable_stack, enable_stack, ensure_secret, stop_stack_containers, sync_stack_files};
-use crate::{InstanceName, Stack, compose::tests::MockRunner, config::InstanceConfig};
+use crate::{
+  InstanceName, Stack,
+  compose::tests::{MockRunner, assert_err_contains},
+  config::InstanceConfig,
+};
 
 #[tokio::test]
 async fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
@@ -57,34 +61,34 @@ async fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   assert_eq!(disabled_again.stacks, vec![]);
 
   // Missing config and invalid app_dir return errors.
-  assert_matches!(
+  assert_err_contains(
     enable_stack(&dir.path().join("missing.toml"), Stack::Activity),
-    Err(_)
+    "Failed to read instance config",
   );
-  assert_matches!(
+  assert_err_contains(
     disable_stack(&runner, &dir.path().join("missing.toml"), Stack::Activity).await,
-    Err(_)
+    "Failed to read instance config",
   );
   let file_as_dir = dir.path().join("file");
   fs::write(&file_as_dir, b"x")?;
   cfg.app_dir = file_as_dir;
-  assert_matches!(sync_stack_files(&cfg), Err(_));
+  assert_err_contains(sync_stack_files(&cfg), "File exists");
 
   let app_dir2 = dir.path().join("app2");
   fs::create_dir_all(&app_dir2)?;
   fs::write(app_dir2.join("nginx"), b"not-a-dir")?;
   cfg.app_dir = app_dir2;
-  assert_matches!(sync_stack_files(&cfg), Err(_));
+  assert_err_contains(sync_stack_files(&cfg), "File exists");
 
   // compose.yaml as a directory triggers write_atomic error in sync_stack_files, enable_stack, and disable_stack.
   let app_dir3 = dir.path().join("app3");
   fs::create_dir_all(app_dir3.join("compose.yaml"))?;
   cfg.app_dir = app_dir3;
   cfg.save_atomic(&config_path)?;
-  assert_matches!(enable_stack(&config_path, Stack::Activity), Err(_));
-  assert_matches!(
+  assert_err_contains(enable_stack(&config_path, Stack::Activity), "directory");
+  assert_err_contains(
     disable_stack(&runner, &config_path, Stack::Activity).await,
-    Err(_)
+    "directory",
   );
 
   // Symlinked nginx directory is rejected.
@@ -94,7 +98,7 @@ async fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   fs::create_dir_all(&sym_target)?;
   std::os::unix::fs::symlink(&sym_target, app_dir4.join("nginx"))?;
   cfg.app_dir = app_dir4;
-  assert_matches!(sync_stack_files(&cfg), Err(_));
+  assert_err_contains(sync_stack_files(&cfg), "symlink");
 
   // Read-only config directory triggers save_atomic error in enable_stack and disable_stack.
   let ro_dir = dir.path().join("ro_cfg");
@@ -104,12 +108,16 @@ async fn enable_disable_and_sync_preserve_operator_files() -> Result<()> {
   cfg.stacks = vec![Stack::Activity];
   cfg.save_atomic(&ro_cfg_path)?;
   fs::set_permissions(&ro_dir, fs::Permissions::from_mode(0o555))?;
-  assert_matches!(enable_stack(&ro_cfg_path, Stack::Quantum), Err(_));
-  assert_matches!(
+  assert_err_contains(
+    enable_stack(&ro_cfg_path, Stack::Quantum),
+    "Permission denied",
+  );
+  assert_err_contains(
     disable_stack(&runner, &ro_cfg_path, Stack::Activity).await,
-    Err(_)
+    "Permission denied",
   );
   fs::set_permissions(&ro_dir, fs::Permissions::from_mode(0o755))?;
+  runner.assert_drained();
   Ok(())
 }
 
@@ -161,10 +169,11 @@ async fn disabling_a_sidecar_stack_stops_and_removes_its_containers() -> Result<
     Some("Could not stop the quantum containers; the stack stays enabled.")
   );
   fs::write(cfg.app_dir.join("state.json"), "{bad")?;
-  assert_matches!(
+  assert_err_contains(
     stop_stack_containers(&runner, &cfg, Stack::Quantum).await,
-    Err(_)
+    "Failed to parse state file",
   );
+  runner.assert_drained();
   Ok(())
 }
 
@@ -211,6 +220,6 @@ fn enabling_a_sidecar_stack_gives_it_a_secret_once() -> Result<()> {
     fs::read_to_string(&env_path)?,
     "BOTGE_CHEMISTRY_SECRET=mine\n"
   );
-  assert_matches!(ensure_secret(&dir.path().join("missing"), "X"), Err(_));
+  assert_err_contains(ensure_secret(&dir.path().join("missing"), "X"), "read");
   Ok(())
 }

@@ -493,10 +493,9 @@ class GuardTests(unittest.TestCase):
             modules(constant(context)), context, {'src/a.qs': {12: 6}}, hits
         )
         self.assertEqual(hits, {'src/a.qs': {'6:F'}})
-        self.assertEqual(len(context.runs), 2 * len(qsharp_coverage.STACK_GUARD_CASES))
-        self.assertEqual(len(context.evaluated), 2)
+        self.assertEqual(len(context.runs), len(qsharp_coverage.STACK_GUARD_CASES))
+        self.assertEqual(len(context.evaluated), 1)
         self.assertIn('import BotgeQuantum.EntangleStack;', context.evaluated[0])
-        self.assertIn('operation CovRunCircuitGuard', context.evaluated[1])
 
 
 class CoverageTests(unittest.TestCase):
@@ -599,6 +598,15 @@ class CoverageTests(unittest.TestCase):
                         {'src/a.qs': good, 'src/b.qs': summary}, coverage_out=cov_out
                     )
                 self.assertIn(gap, stdout.getvalue())
+            with self.assertRaisesRegex(SystemExit, 'No Q# coverage summaries'):
+                qsharp_coverage.write_and_enforce_coverage({}, coverage_out=cov_out)
+            with self.assertRaisesRegex(SystemExit, 'require single-line'):
+                multiline = root / 'src' / 'MultiFact.qs'
+                multiline.write_text(
+                    'operation Bad() : Unit {\n    Fact(\n        true, "x");\n}\n',
+                    encoding='utf-8',
+                )
+                qsharp_coverage.instrument_qsharp_file(multiline, 'src/MultiFact.qs')
 
 
 class LanguageServiceTests(unittest.TestCase):

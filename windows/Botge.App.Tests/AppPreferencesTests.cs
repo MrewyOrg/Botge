@@ -78,12 +78,12 @@ public sealed class AppPreferencesTests
             Assert.Equal(new WindowBounds(900, 700, IsMaximized: false), trimmed.WindowBounds);
 
             Assert.False(string.IsNullOrWhiteSpace(AppPreferences.DefaultPath));
-            _ = AppPreferences.IsAppLockEnabled;
-            _ = AppPreferences.AppLockTimeout;
-            _ = AppPreferences.Appearance;
-            _ = AppPreferences.SelectedGuildId;
-            _ = AppPreferences.WindowBounds;
-            _ = AppPreferences.Load();
+            var current = AppPreferences.Load();
+            Assert.Equal(current.AppLock, AppPreferences.IsAppLockEnabled);
+            Assert.Equal(current.AppLockTimeout, AppPreferences.AppLockTimeout);
+            Assert.Equal(current.Appearance, AppPreferences.Appearance);
+            Assert.Equal(current.SelectedGuildId, AppPreferences.SelectedGuildId);
+            Assert.Equal(current.WindowBounds, AppPreferences.WindowBounds);
         }
         finally
         {

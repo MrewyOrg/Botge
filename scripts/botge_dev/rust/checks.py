@@ -1,12 +1,14 @@
 """Run Rust static, dependency, coverage, stable, Miri, and benchmark checks."""
 
 import os
+import re
 import tomllib
 from pathlib import Path
 from typing import Annotated
 
 import cyclopts
 
+from botge_dev.core.console import fail
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
 from botge_dev.rust.coverage import verify_rust_coverage_json
@@ -148,9 +150,16 @@ def _packages_for_files(root: Path, files: tuple[str, ...]) -> tuple[str, ...]:
     packages: list[str] = []
     for raw in files:
         candidate = Path(raw)
-        rel = (
-            candidate.resolve().relative_to(resolved_root) if candidate.is_absolute() else candidate
-        )
+        if candidate.is_absolute():
+            try:
+                rel = candidate.resolve().relative_to(resolved_root)
+            except ValueError:
+                fail(f'Path is outside repository root: {raw}')
+        else:
+            cleaned = raw.replace('\\', '/')
+            while cleaned.startswith('./'):
+                cleaned = cleaned.removeprefix('./')
+            rel = Path(cleaned)
         parts = rel.parts
         if len(parts) < MIN_CRATE_FILE_PARTS or parts[0] != 'crates':
             msg = f'Cannot infer crate under `crates/<name>/` for file: {raw}'
@@ -233,8 +242,18 @@ def stable_command() -> None:
         (rustup, 'toolchain', 'install', toolchain, '--no-self-update', '--profile', 'minimal'),
         cwd=root,
     )
-    for args in (('check', '--workspace', '--locked'), ('test', '--workspace', '--locked')):
-        run((cargo, f'+{toolchain}', *args, '--target-dir', 'target/stable'), cwd=root)
+    run(
+        (
+            cargo,
+            f'+{toolchain}',
+            'test',
+            '--workspace',
+            '--locked',
+            '--target-dir',
+            'target/stable',
+        ),
+        cwd=root,
+    )
 
 
 def miri_command() -> None:
@@ -242,7 +261,11 @@ def miri_command() -> None:
     root = repo_root()
     cargo = require_tool('cargo')
     for cmd in MIRI_COMMANDS:
-        run((cargo, *cmd[1:]), cwd=root)
+        result = run((cargo, *cmd[1:]), cwd=root, capture_output=True)
+        if result.stdout:
+            print(result.stdout, end='', flush=True)
+        if not re.search(r'\brunning [1-9]\d* tests?\b', result.stdout):
+            fail(f'Miri filter matched zero tests: {" ".join(cmd)}')
 
 
 def bench_command(

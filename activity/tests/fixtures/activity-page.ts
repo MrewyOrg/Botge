@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, type Mock, vi } from 'vitest';
 
-import html from '../../index.html?raw';
-import { requireValue } from '../../src/validation.ts';
 import type { BrowserEmote } from '../../src/catalog/catalog.ts';
+import { requireValue } from '../../src/validation.ts';
+import { resetActivityDocument } from './dom.ts';
 
 type MockParticipants = {
   readonly participants: readonly {
@@ -97,7 +97,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_ENABLE_ACTIVITY_CATALOG', 'false');
   vi.stubEnv('VITE_ENABLE_7TV_DISCOVERY', 'false');
   vi.stubEnv('VITE_ENABLE_ACTIVITY_SETTINGS', 'false');
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
   // jsdom does not implement modal dialog methods.
   const dialog = previewDialog();
   dialog.showModal = (): void => {

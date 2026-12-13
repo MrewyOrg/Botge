@@ -171,3 +171,6 @@ impl CatalogPreview {
     }
   }
 }
+
+#[cfg(test)]
+mod tests;

@@ -7,11 +7,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, cast, override
 from urllib.parse import urlsplit
-from urllib.request import urlopen
 
 import cyclopts
 
 from botge_dev.core.console import fail
+from botge_dev.core.http import open_https
 from botge_dev.core.json_validation import read_json, record, sequence, text
 from botge_dev.core.paths import repo_root
 
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 MAX_BYTES = 4 * 1024 * 1024  # Bound each reference download independently of remote headers.
 SHA256_LENGTH = 64
+MAX_HEADING_LEVEL = 6
 
 
 class Text(HTMLParser):
@@ -120,7 +121,13 @@ class DocC:
         anchor = node.get('anchor')
         tag = f' [{anchor}]' if isinstance(anchor, str) else ''
         level = node.get('level')
-        marks = '#' * (level if isinstance(level, int) else 2)
+        if (
+            isinstance(level, bool)
+            or not isinstance(level, int)
+            or not 1 <= level <= MAX_HEADING_LEVEL
+        ):
+            fail(f'DocC heading level must be an integer in 1..{MAX_HEADING_LEVEL}: {level!r}')
+        marks = '#' * level
         return [f'\n{marks} {text(node.get("text"))}{tag}']
 
     def paragraph(self, node: Mapping[str, object], prefix: str) -> list[str]:
@@ -158,7 +165,7 @@ class DocC:
 
 def docc_text(data: bytes) -> str:
     """Render a DocC JSON page as plain text with its title and abstract first."""
-    page = record(json.loads(data.decode()))
+    page = record(json.loads(data.decode('utf-8')))
     render = DocC(record(page.get('references', {})))
     title = text(record(page.get('metadata')).get('title'))
     lines = [f'# {title}', render.inline(page.get('abstract', []))]
@@ -170,7 +177,7 @@ def docc_text(data: bytes) -> str:
 def filename(value: object) -> str:
     """Reject traversal and non-file cache names."""
     name = text(value)
-    if Path(name).name != name or name in ('.', '..'):
+    if '/' in name or '\\' in name or Path(name).name != name or name in ('.', '..'):
         fail('Reference filenames must be flat')
     return name
 
@@ -206,7 +213,7 @@ class Source:
         elif offline:
             fail(f'Missing {self.file}; run botge-dev agent cache-references')
         else:
-            with urlopen(self.url, timeout=30) as response:  # noqa: S310 - Verified HTTPS URL in parse().
+            with open_https(self.url, timeout=30) as response:
                 data: bytes = response.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
             fail(f'Reference exceeds the download budget: {self.file}')
@@ -223,7 +230,7 @@ class Source:
             raw = docc_text(data)
         else:
             extractor = Text()
-            extractor.feed(data.decode())
+            extractor.feed(data.decode('utf-8'))
             raw = ''.join(extractor.parts)
         body = '\n'.join(line.rstrip() for line in raw.splitlines() if line.strip())
         if not body:
@@ -233,10 +240,10 @@ class Source:
             f'See accompanying licenses and ../sources.json.\n\n{body}\n'
         )
         if offline:
-            if not path.exists() or path.read_text() != content:
+            if not path.exists() or path.read_text(encoding='utf-8') != content:
                 fail(f'Missing or stale text extract: {path.name}')
         else:
-            path.write_text(content)
+            path.write_text(content, encoding='utf-8')
 
 
 def run_cache(references: Path, *, check: bool) -> None:

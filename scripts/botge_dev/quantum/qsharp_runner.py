@@ -12,8 +12,8 @@ from typing import Protocol, cast
 
 from botge_dev.core.paths import repo_root
 from botge_dev.quantum.qsharp_coverage import (
-    CIRCUIT_GUARD_SOURCE,
     STACK_GUARD_CASES,
+    STACK_GUARD_SOURCE,
     collect_test_callables,
     run_coverage_gate,
     write_and_enforce_coverage,
@@ -201,7 +201,7 @@ def run_fact_guard_assertions(
     """Assert every Fact guard on `EntangleStack` and the circuit wrapper rejects invalid args."""
     entangle_stack = context.code.BotgeQuantum.EntangleStack
     guard_ctx = qdk_mods.create_context(str(quantum_root))
-    guard_ctx.eval(CIRCUIT_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunCircuitGuard'))
+    guard_ctx.eval(STACK_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunCircuitGuard'))
     circuit_guard = guard_ctx.code.RunCircuitGuard
     for base_bits, overlay_bits, steps, expected in STACK_GUARD_CASES:
         args = (base_bits, overlay_bits, steps)

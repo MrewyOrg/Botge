@@ -2,7 +2,6 @@
 
 import { afterEach, beforeEach, expect, type MockInstance, test, vi } from 'vitest';
 
-import html from '../../index.html?raw';
 import type {
   GameCommand,
   GameConnection,
@@ -12,6 +11,7 @@ import type {
 } from '../../src/game/game-state.ts';
 import { blurAt, mountGame } from '../../src/game/game-view.ts';
 import { requireValue } from '../../src/validation.ts';
+import { resetActivityDocument } from '../fixtures/dom.ts';
 
 function element(selector: string): HTMLElement {
   return requireValue(document.querySelector<HTMLElement>(selector), `Missing ${selector}`);
@@ -40,6 +40,9 @@ function state(fields: Partial<GameState>): GameMessage {
     }
   };
 }
+
+/** Mounted views tracked for deterministic teardown in `afterEach`. */
+const views: ReturnType<typeof mountGame>[] = [];
 
 /** A room the test drives by hand. */
 function room(): {
@@ -80,6 +83,7 @@ function room(): {
       playing.push(now);
     }
   });
+  views.push(view);
   return {
     sent,
     playing,
@@ -102,11 +106,13 @@ let scrolled: MockInstance<typeof window.scrollBy>;
 
 beforeEach(() => {
   scrolled = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
   element('#activity-game').hidden = false;
 });
 
 afterEach(() => {
+  for (const view of views) view.dispose();
+  views.length = 0;
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -166,7 +172,7 @@ test('compacts the stage for the keyboard only on touch screens with the guess f
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: touch && query.includes('coarse')
     }));
-    document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+    resetActivityDocument();
     element('#activity-game').hidden = false;
     const game = room();
     game.view.open();
@@ -179,6 +185,7 @@ test('compacts the stage for the keyboard only on touch screens with the guess f
     guess.blur();
     expect(keyboard()).toBe(false);
     document.documentElement.classList.remove('game-keyboard');
+    game.view.dispose();
   }
 });
 
@@ -266,7 +273,7 @@ test('refits the stage to the visible height and keeps it in view on a resize', 
   game.emit(state({ phase: 'final', players: [{ id: 'me', score: 0 }] }));
   scrolled.mockClear();
   window.dispatchEvent(new Event('resize'));
-  expect(scrolled).not.toHaveBeenCalledWith(toStage);
+  expect(scrolled).not.toHaveBeenCalled();
 });
 
 test('reopening the page returns to a running match or centers the start button', async () => {
@@ -297,8 +304,7 @@ test('reopening the page returns to a running match or centers the start button'
   game.view.open();
   window.dispatchEvent(new Event('resize'));
   game.emit(state({}));
-  expect(scrolled).not.toHaveBeenCalledWith(toStage);
-  expect(scrolled).not.toHaveBeenCalledWith(toStart);
+  expect(scrolled).not.toHaveBeenCalled();
 });
 
 test('reveals the answer, names the winner, and offers another match', async () => {
@@ -475,6 +481,7 @@ test('shows why joining failed', async () => {
     connect: async () => await Promise.reject(new Error('Open Botge inside Discord.')),
     playerName: () => undefined
   });
+  views.push(view);
   view.open();
   await vi.waitFor(() => {
     expect(element('#game-status').textContent).toBe('Open Botge inside Discord.');

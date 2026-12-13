@@ -67,6 +67,9 @@ def project_grid(pool_size: int, phi: float) -> int:
     if not (MIN_POOL_SIZE <= pool_size <= MAX_POOL_SIZE):
         msg = f'pool_size out of bounds: {pool_size}'
         raise ValueError(msg)
+    if not math.isfinite(phi):
+        msg = f'phi must be finite, got {phi}'
+        raise ValueError(msg)
     clamped = min(FIELD_MAX, max(FIELD_MIN, phi))
     scaled = (clamped - FIELD_MIN) * (pool_size - 1) / FIELD_SPAN + 0.5
     return max(0, min(pool_size - 1, math.floor(scaled)))

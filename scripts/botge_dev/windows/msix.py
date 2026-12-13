@@ -179,6 +179,10 @@ def _default_nuget_packages() -> Path:
     return Path.home() / '.nuget' / 'packages'
 
 
-def _version_key(path: Path) -> tuple[int, ...]:
-    numbers = re.findall(r'\d+', path.as_posix())
-    return tuple(int(part) for part in numbers)
+def _version_key(path: Path) -> tuple[tuple[int, ...], ...]:
+    versions = tuple(
+        tuple(int(segment) for segment in part.split('.'))
+        for part in path.parts
+        if re.fullmatch(r'\d+(?:\.\d+)+', part)
+    )
+    return versions or ((0,),)

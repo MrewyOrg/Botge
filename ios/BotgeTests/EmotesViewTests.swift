@@ -4,6 +4,7 @@ import SwiftUI
 import Testing
 import ViewInspector
 
+@Suite(.serialized)
 struct EmotesViewTests {
   private static func model(
     _ routes: [String: [RoutedTransport.Reply]] = [:],
@@ -80,6 +81,8 @@ struct EmotesViewTests {
     let actions = EmoteActions(emote: Fixtures.added, model: model) { _ in removals += 1 }
     try actions.inspect().find(button: "Add to Composition").tap()
     #expect(model.composition.layers.count == 1)
+    let priorPasteboard = UIPasteboard.general.string
+    defer { UIPasteboard.general.string = priorPasteboard }
     try actions.inspect().find(button: "Copy Name").tap()
     #expect(UIPasteboard.general.string == "peepoHey")
     #expect(throws: Never.self) { try actions.inspect().find(ViewType.ShareLink.self) }
@@ -153,6 +156,8 @@ struct EmotesViewTests {
     model.compose(overlay)
     let binding = Binding { model.composition } set: { model.composition = $0 }
     let composer = ComposerView(composition: binding)
+    let priorPasteboard = UIPasteboard.general.string
+    defer { UIPasteboard.general.string = priorPasteboard }
     try composer.inspect().find(button: "Copy").tap()
     #expect(UIPasteboard.general.string == model.composition.commandText)
     try composer.inspect().find(ViewType.ForEach.self).callOnMove(IndexSet(integer: 0), 2)
@@ -191,6 +196,7 @@ struct EmotesViewTests {
     #expect(throws: Never.self) { try preview.removalMessage().inspect().text() }
     try preview.removalActions().inspect().button().tap()
     await Fixtures.wait { model.haptic != nil }
+    #expect(model.haptic != nil)
     let unloaded = await Self.model(loaded: false)
     #expect(throws: Never.self) {
       try EmotePreviewView(opened: Fixtures.added, model: unloaded)
@@ -249,7 +255,7 @@ struct EmotesViewTests {
     app.pendingSearch = "pee"
     let model = EmotesModel(guild: Fixtures.guild, app: app)
     let view = NavigationStack { EmotesView(model: model) }
-    await Hosting.show(view, model: app, settle: .milliseconds(600)) {
+    await Hosting.show(view, model: app) {
       // CI simulators are slower, so wait for each load instead of a fixed time.
       await Fixtures.wait { model.catalog != nil }
       #expect(model.filter.query == "pee" && model.source == .server)

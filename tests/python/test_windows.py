@@ -269,21 +269,60 @@ def test_test_command_fails_when_reports_missing_or_coverage_low(tmp_path: Path)
         patch.object(checks, 'require_tool', return_value='dotnet'),
         patch.object(checks, 'run', return_value=CommandResult(0, '', '')),
         patch.object(checks.sys, 'platform', 'darwin'),
+        pytest.raises(SystemExit),
     ):
-        with pytest.raises(SystemExit):
-            checks.test_command()
+        checks.test_command()
 
-        report = tmp_path / checks.WINDOWS_DIR / checks.RESULTS / '0' / 'coverage.cobertura.xml'
-        _write_cobertura(
-            report,
-            classes_xml=_class_xml(
-                'Botge.Api.BotgeApi',
-                'windows/Botge.Core/Api/BotgeApi.cs',
-                [(1, 0, '0% (0/2)')],
-            ),
-        )
-        with pytest.raises(SystemExit):
-            checks.test_command()
+    def fake_low_coverage(cmd: tuple[str, ...], *, cwd: Path, **_kwargs: object) -> CommandResult:
+        if cmd[1] == 'test':
+            _write_cobertura(
+                cwd / checks.RESULTS / '0' / 'coverage.cobertura.xml',
+                classes_xml=_class_xml(
+                    'Botge.Api.BotgeApi',
+                    'windows/Botge.Core/Api/BotgeApi.cs',
+                    [(1, 0, '0% (0/2)')],
+                ),
+            )
+        return CommandResult(0, '', '')
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', return_value='dotnet'),
+        patch.object(checks, 'run', side_effect=fake_low_coverage),
+        patch.object(checks.sys, 'platform', 'darwin'),
+        pytest.raises(SystemExit),
+    ):
+        checks.test_command()
+
+    empty_packages = tmp_path / 'empty.cobertura.xml'
+    empty_packages.write_text(
+        '<?xml version="1.0" encoding="utf-8"?><coverage><packages /></coverage>',
+        encoding='utf-8',
+    )
+    assert coverage.check_windows_coverage([empty_packages]) == [
+        'empty.cobertura.xml contains no coverage packages.'
+    ]
+
+    wrote = False
+
+    def fake_one_report(cmd: tuple[str, ...], *, cwd: Path, **_kwargs: object) -> CommandResult:
+        nonlocal wrote
+        if cmd[1] == 'test' and not wrote:
+            wrote = True
+            _write_cobertura(
+                cwd / checks.RESULTS / '0' / 'coverage.cobertura.xml',
+                classes_xml=_class_xml('Botge.Api.BotgeApi', 'BotgeApi.cs', [(1, 1, '100% (2/2)')]),
+            )
+        return CommandResult(0, '', '')
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', return_value='dotnet'),
+        patch.object(checks, 'run', side_effect=fake_one_report),
+        patch.object(checks.sys, 'platform', 'win32'),
+        pytest.raises(SystemExit),
+    ):
+        checks.test_command()
 
 
 def test_coverage_folds_async_state_machines_and_measures_branches(tmp_path: Path) -> None:
@@ -515,12 +554,27 @@ def test_msix_tool_discovery_and_signing_cert(
         assert (pfx2, cer2, pw2) == (pfx, cer, pw)
         assert len(seen) == 1
 
-    # Empty packages or excluded-only classes pass, and fallback package branch-rate works.
+    # Empty or excluded-only packages and missing branch counts fail closed.
+    assert coverage.check_windows_coverage([]) == ['No Windows coverage reports provided.']
     excluded_only = _write_cobertura(
         tmp_path / 'excluded.cobertura.xml',
         classes_xml=_class_xml('Botge.Pages.EmotesPage', 'EmotesPage.xaml.cs', [(1, 0, None)]),
     )
-    assert coverage.check_windows_coverage([excluded_only]) == []
+    assert coverage.check_windows_coverage([excluded_only]) == [
+        'Botge.Core contains no measured classes.'
+    ]
+
+    missing_cond = _write_cobertura(
+        tmp_path / 'missing_cond.cobertura.xml',
+        classes_xml=_class_xml('Botge.Api.BotgeApi', 'BotgeApi.cs', [(1, 1, 'bad')]),
+    )
+    missing_cond.write_text(
+        missing_cond.read_text(encoding='utf-8').replace('condition-coverage="bad"', ''),
+        encoding='utf-8',
+    )
+    assert coverage.check_windows_coverage([missing_cond]) == [
+        'Botge.Core has branch lines with missing condition-coverage counts.'
+    ]
 
     no_cond = _write_cobertura(
         tmp_path / 'no_cond.cobertura.xml',

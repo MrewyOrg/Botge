@@ -214,7 +214,8 @@ async function generatedLegalPage(raw: string, page: LegalPage): Promise<string>
   return formatMarkdown(`${frontmatter(page)}${body}`, page.sitePath);
 }
 
-function unexpectedLegalFiles(directory: string): readonly string[] {
+/** Reports raw/generated legal document mismatches. */
+export function unexpectedLegalFiles(directory: string): readonly string[] {
   const rawExpected: ReadonlySet<string> = new Set(LEGAL_PAGES.map((page) => page.rawPath));
   const siteExpected: ReadonlySet<string> = new Set(LEGAL_PAGES.map((page) => page.sitePath));
   const failures: string[] = [];
@@ -265,7 +266,7 @@ function driftMessage(path: string, committed: string, generated: string): strin
 }
 
 /** Differences between committed site pages and the generator. Empty means up to date. */
-async function legalPageDrift(directory: string): Promise<readonly string[]> {
+export async function legalPageDrift(directory: string): Promise<readonly string[]> {
   const failures = [...unexpectedLegalFiles(directory)];
   for (const page of LEGAL_PAGES) {
     const rawPath = resolve(directory, page.rawPath);
@@ -304,7 +305,8 @@ function readIfPresent(path: string): string | null {
   }
 }
 
-async function writeLegalPages(directory: string): Promise<readonly string[]> {
+/** Regenerates stale or missing legal pages inside `directory` and returns updated site paths. */
+export async function writeLegalPages(directory: string): Promise<readonly string[]> {
   const written: string[] = [];
   for (const page of LEGAL_PAGES) {
     const generated = await generatedLegalPage(
@@ -328,36 +330,49 @@ function runningAsScript(): boolean {
   return resolve(entry) === fileURLToPath(import.meta.url);
 }
 
-async function main(): Promise<void> {
+/** Output callbacks used by `runLegalCli`. */
+export type LegalCliIo = Readonly<{ log: (line: string) => void; error: (line: string) => void }>;
+
+/** Runs the legal page check or rewrite command and returns an exit status code. */
+export async function runLegalCli(
+  args: readonly string[],
+  io: LegalCliIo = console
+): Promise<number> {
   const { values } = parseArgs({
-    args: process.argv.slice(2),
+    args,
     options: { directory: { type: 'string' }, write: { type: 'boolean', default: false } },
     strict: true
   });
   const directory = values.directory ?? docsDir;
   const inventory = unexpectedLegalFiles(directory);
   if (inventory.length > 0) {
-    console.error(inventory.join('\n'));
-    process.exitCode = 1;
-    return;
+    io.error(inventory.join('\n'));
+    return 1;
   }
   if (values.write) {
     const written = await writeLegalPages(directory);
-    console.log(
+    io.log(
       written.length === 0 ?
         'Generated legal pages are up to date.'
       : `Wrote ${written.join(', ')}.`
     );
-    return;
+    return 0;
   }
   const drift = await legalPageDrift(directory);
   if (drift.length > 0) {
-    console.error(drift.join('\n\n'));
-    console.error('Run npm run generate:legal -w docs and commit the generated pages.');
-    process.exitCode = 1;
-    return;
+    io.error(drift.join('\n\n'));
+    io.error('Run npm run generate:legal -w docs and commit the generated pages.');
+    return 1;
   }
-  console.log('Generated legal pages are up to date.');
+  io.log('Generated legal pages are up to date.');
+  return 0;
+}
+
+async function main(): Promise<void> {
+  const code = await runLegalCli(process.argv.slice(2));
+  if (code !== 0) {
+    process.exitCode = code;
+  }
 }
 
 if (runningAsScript()) {

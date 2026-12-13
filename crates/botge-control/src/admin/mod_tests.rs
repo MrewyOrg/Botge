@@ -6,7 +6,7 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::{assert_matches, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use anyhow::Result;
 use serde_json::json;
@@ -18,7 +18,7 @@ use super::{
 };
 use crate::{
   InstanceName,
-  compose::tests::{MockEnv, MockRunner},
+  compose::tests::{MockEnv, MockRunner, assert_err_contains},
   config::InstanceConfig,
   runner::{OsRelease, SysEnv},
 };
@@ -48,7 +48,7 @@ impl SysEnv for RootEnv {
 #[tokio::test]
 async fn ensure_root_and_host_paths_work() -> Result<()> {
   ensure_root(&RootEnv).await?;
-  assert_matches!(ensure_root(&MockEnv { now: 0 }).await, Err(_));
+  assert_err_contains(ensure_root(&MockEnv { now: 0 }).await, "root");
   let paths = HostPaths::system();
   assert_eq!(paths, HostPaths::system());
   assert_ne!(format!("{paths:?}"), "");
@@ -80,12 +80,15 @@ fn sha256_and_verify_sha256sums_validate_digests() -> Result<()> {
 
   let sums = format!("\n{digest}  *botge-control-linux-amd64\n");
   verify_sha256sums(&sums, "botge-control-linux-amd64", &digest)?;
-  assert_matches!(
+  assert_err_contains(
     verify_sha256sums(&sums, "botge-control-linux-amd64", &"0".repeat(64)),
-    Err(_)
+    "mismatch",
   );
-  assert_matches!(verify_sha256sums(&sums, "other-file", &digest), Err(_));
-  assert_matches!(sha256_file(&dir.path().join("missing")), Err(_));
+  assert_err_contains(
+    verify_sha256sums(&sums, "other-file", &digest),
+    "other-file",
+  );
+  assert_err_contains(sha256_file(&dir.path().join("missing")), "SHA-256");
 
   // copy_dir_all copies nested directories and regular files, and rejects symlinks.
   let src = dir.path().join("src");
@@ -99,16 +102,19 @@ fn sha256_and_verify_sha256sums_validate_digests() -> Result<()> {
   assert_eq!(fs::read_to_string(dst.join("sub/b.txt"))?, "beta");
 
   std::os::unix::fs::symlink(src.join("a.txt"), src.join("link.txt"))?;
-  assert_matches!(super::copy_dir_all(&src, &dir.path().join("dst2")), Err(_));
-  assert_matches!(
+  assert_err_contains(
+    super::copy_dir_all(&src, &dir.path().join("dst2")),
+    "Symlinks are not allowed",
+  );
+  assert_err_contains(
     super::copy_dir_all(&dir.path().join("missing_src"), &dir.path().join("dst3")),
-    Err(_)
+    "No such file",
   );
   let dst_file = dir.path().join("dst_file");
   fs::write(&dst_file, b"x")?;
-  assert_matches!(super::copy_dir_all(&src, &dst_file), Err(_));
-  assert_matches!(sha256_file(&dir.path().join("missing_file")), Err(_));
-  assert_matches!(sha256_file(dir.path()), Err(_));
+  assert_err_contains(super::copy_dir_all(&src, &dst_file), "File exists");
+  assert_err_contains(sha256_file(&dir.path().join("missing_file")), "SHA-256");
+  assert_err_contains(sha256_file(dir.path()), "directory");
   Ok(())
 }
 
@@ -129,20 +135,21 @@ async fn stage_dir_and_lock_ownership_propagate_errors() -> Result<()> {
 
   let dir = tempdir()?;
   let runner = MockRunner::default();
-  assert_matches!(ensure_root(&FailingUidEnv).await, Err(_));
+  assert_err_contains(ensure_root(&FailingUidEnv).await, "uid err");
   let mut bad_home_cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
   let file_home = dir.path().join("file_home");
   fs::write(&file_home, b"not-a-dir")?;
   bad_home_cfg.home_dir = file_home;
-  assert_matches!(
+  assert_err_contains(
     super::create_user_stage_dir(&runner, &bad_home_cfg, "tmp-").await,
-    Err(_)
+    "File exists",
   );
   runner.push_err_code(1, "chown lock fail");
-  assert_matches!(
+  assert_err_contains(
     super::ensure_lock_owned(&runner, &bad_home_cfg).await,
-    Err(_)
+    "chown lock fail",
   );
+  runner.assert_drained();
   Ok(())
 }
 

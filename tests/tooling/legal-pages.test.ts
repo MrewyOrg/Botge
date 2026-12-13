@@ -6,6 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, test } from 'vitest';
 
+import {
+  legalPageDrift,
+  runLegalCli,
+  unexpectedLegalFiles,
+  writeLegalPages
+} from '../../docs/scripts/check-legal-pages.ts';
+
 const CHECK_TIMEOUT_MS = 30_000 as const;
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -36,12 +43,21 @@ const SITE_PAGES = [
 
 type CommandResult = { readonly status: number; readonly stdout: string; readonly stderr: string };
 
-function runLegal(directory: string, args: readonly string[] = []): CommandResult {
-  const result = spawnSync(process.execPath, [script, '--directory', directory, ...args], {
-    cwd: repoRoot,
-    encoding: 'utf8'
+async function runCli(
+  directory: string,
+  extraArgs: readonly string[] = []
+): Promise<CommandResult> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const status = await runLegalCli(['--directory', directory, ...extraArgs], {
+    log(line): void {
+      out.push(line);
+    },
+    error(line): void {
+      err.push(line);
+    }
   });
-  return { status: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
+  return { status, stdout: out.join('\n'), stderr: err.join('\n') };
 }
 
 function legalFixture(): string {
@@ -54,54 +70,107 @@ function legalFixture(): string {
   return directory;
 }
 
-test('committed legal pages match the generator', { timeout: CHECK_TIMEOUT_MS }, () => {
-  const result = runLegal(docsDirectory);
+test('committed legal pages match the generator CLI', { timeout: CHECK_TIMEOUT_MS }, () => {
+  const result = spawnSync(process.execPath, [script, '--directory', docsDirectory], {
+    cwd: repoRoot,
+    encoding: 'utf8'
+  });
   expect(result.status).toBe(0);
   expect(result.stdout).toContain('Generated legal pages are up to date.');
 });
 
-test('a stale, missing, or extra legal page fails the check', { timeout: CHECK_TIMEOUT_MS }, () => {
-  const directory = legalFixture();
-  try {
-    expect(runLegal(directory).status).toBe(0);
-
-    const terms = join(directory, 'src/content/docs/legal/terms.md');
-    writeFileSync(terms, 'stale\n', 'utf8');
-    const stale = runLegal(directory);
-    expect(stale.status).toBe(1);
-    expect(stale.stderr).toContain('src/content/docs/legal/terms.md');
-
-    rmSync(terms);
-    expect(runLegal(directory).stderr).toContain('Missing generated page');
-
-    mkdirSync(dirname(terms), { recursive: true });
-    writeFileSync(terms, 'stale\n', 'utf8');
-    writeFileSync(join(directory, 'src/content/docs/legal/extra.md'), '# Extra\n', 'utf8');
-    writeFileSync(join(directory, 'NOTES.md'), '# Notes\n', 'utf8');
-    const inventory = runLegal(directory).stderr;
-    expect(inventory).toContain('extra.md');
-    expect(inventory).toContain('docs/NOTES.md');
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
 test(
-  'writing the pages rewrites raw links and refreshes stale output',
+  'a stale, missing, or extra legal page fails the check',
   { timeout: CHECK_TIMEOUT_MS },
-  () => {
+  async () => {
     const directory = legalFixture();
     try {
+      expect(await runCli(directory)).toMatchObject({
+        status: 0,
+        stdout: 'Generated legal pages are up to date.'
+      });
+
+      const terms = join(directory, 'src/content/docs/legal/terms.md');
+      writeFileSync(terms, Array.from({ length: 20 }, (_, i) => `stale ${String(i)}`).join('\n'));
+      const stale = await runCli(directory);
+      expect(stale.status).toBe(1);
+      expect(stale.stderr).toContain('src/content/docs/legal/terms.md');
+      expect(stale.stderr).toContain('  ...');
+
+      rmSync(terms);
+      expect((await legalPageDrift(directory)).join('\n')).toContain('Missing generated page');
+
+      const rawTerms = join(directory, 'TERMS.md');
+      const savedRawTerms = readFileSync(rawTerms, 'utf8');
+      rmSync(rawTerms);
+      expect(unexpectedLegalFiles(directory)).toContain('Missing raw legal file TERMS.md.');
+      expect(await legalPageDrift(directory)).toContain('Missing raw legal file TERMS.md.');
+      writeFileSync(rawTerms, savedRawTerms);
+
+      mkdirSync(dirname(terms), { recursive: true });
+      writeFileSync(terms, 'stale\n', 'utf8');
+      writeFileSync(join(directory, 'src/content/docs/legal/extra.md'), '# Extra\n', 'utf8');
+      writeFileSync(join(directory, 'NOTES.md'), '# Notes\n', 'utf8');
+      const inventory = (await runCli(directory)).stderr;
+      expect(inventory).toContain('extra.md');
+      expect(inventory).toContain('docs/NOTES.md');
+
+      rmSync(join(directory, 'src/content/docs/legal'), { recursive: true, force: true });
+      expect(unexpectedLegalFiles(directory)).toContain('Missing docs/src/content/docs/legal.');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+);
+
+test(
+  'writing the pages rewrites raw links, refreshes stale output, and rejects bad raw markup',
+  { timeout: CHECK_TIMEOUT_MS },
+  async () => {
+    const directory = legalFixture();
+    try {
+      const upToDate = await runCli(directory, ['--write']);
+      expect(upToDate).toMatchObject({
+        status: 0,
+        stdout: 'Generated legal pages are up to date.'
+      });
+
+      const out: string[] = [];
+      const err: string[] = [];
+      expect(
+        await runLegalCli([], {
+          log(line): void {
+            out.push(line);
+          },
+          error(line): void {
+            err.push(line);
+          }
+        })
+      ).toBe(0);
+      expect(err).toEqual([]);
+      expect(out.join('\n')).toContain('Generated legal pages are up to date.');
+
       const rawTerms = join(directory, 'TERMS.md');
       const siteTerms = join(directory, 'src/content/docs/legal/terms.md');
+      writeFileSync(rawTerms, '# Short\n\nTiny.\n', 'utf8');
+      writeFileSync(
+        siteTerms,
+        Array.from({ length: 14 }, (_, i) => `extra ${String(i)}`).join('\n'),
+        'utf8'
+      );
+      expect((await legalPageDrift(directory)).join('\n')).toContain('  + ');
+      writeFileSync(rawTerms, readFileSync(join(docsDirectory, 'TERMS.md'), 'utf8'), 'utf8');
+      rmSync(siteTerms);
+      expect(await writeLegalPages(directory)).toContain('src/content/docs/legal/terms.md');
+
       writeFileSync(
         rawTerms,
         `${readFileSync(rawTerms, 'utf8').trimEnd()}\n\nUnique generator sentence. See the [privacy notice](PRIVACY.md#data-received-and-stored), [MIT](../LICENSE.txt), [PRIVACY.md](PRIVACY.md), and the [hosting terms](TERMS.md).\n`,
         'utf8'
       );
-      expect(runLegal(directory).status).toBe(1);
+      expect((await runCli(directory)).status).toBe(1);
 
-      const wrote = runLegal(directory, ['--write']);
+      const wrote = await runCli(directory, ['--write']);
       expect(wrote.status).toBe(0);
       expect(wrote.stdout).toContain('src/content/docs/legal/terms.md');
       const rendered = readFileSync(siteTerms, 'utf8');
@@ -115,16 +184,19 @@ test(
       expect(rendered).not.toContain('(PRIVACY.md');
       expect(rendered).not.toContain('../LICENSE.txt');
       expect(rendered).not.toContain('# Terms of Service and hosting guidance');
-      expect(runLegal(directory).status).toBe(0);
+      expect(await writeLegalPages(directory)).toEqual([]);
 
-      writeFileSync(
-        rawTerms,
-        `${readFileSync(rawTerms, 'utf8').trimEnd()}\n\nSee [other](OTHER.md).\n`,
-        'utf8'
-      );
-      const rejected = runLegal(directory, ['--write']);
-      expect(rejected.status).not.toBe(0);
-      expect(rejected.stderr).toContain('OTHER.md');
+      for (const [badContent, fragment] of [
+        ['# Heading\r\n\r\nBody\r\n', 'CR line endings'],
+        ['No heading\n\nBody\n', 'level-1 heading'],
+        ['# Empty Heading\n\n   \n', 'no body'],
+        ['# Heading\n\nSee [other](OTHER.md).\n', 'OTHER.md']
+      ] as const) {
+        writeFileSync(rawTerms, badContent, 'utf8');
+        const drift = (await legalPageDrift(directory)).join('\n');
+        expect(drift).toContain(fragment);
+      }
+      await expect(runCli(directory, ['--write'])).rejects.toThrow('OTHER.md');
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 from unittest.mock import patch
 
@@ -61,14 +62,33 @@ def test_ios_coverage_gate() -> None:
             {
                 'files': [
                     {
-                        'filename': '/repo/ios/Botge/App.swift',
-                        'summary': {'lines': {'count': 10, 'percent': 84.9}},
+                        'filename': '/workspace/ios/runner/ios/Botge/App.swift',
+                        'summary': {
+                            'lines': {'count': 10, 'percent': 84.9},
+                            'regions': {'count': 2, 'percent': 100.0},
+                            'functions': {'count': 1, 'percent': 100.0},
+                        },
                     }
                 ]
             }
         ]
     }
-    assert coverage.check_ios_coverage(failing) == ['Botge/App.swift: lines 84%']
+    assert coverage.check_ios_coverage(failing) == ['runner/ios/Botge/App.swift: lines 84%']
+
+    exempt_only = {
+        'data': [
+            {
+                'files': [
+                    {
+                        'filename': '/repo/ios/BotgeLiveActivity/BotgeLiveActivityBundle.swift',
+                        'summary': {'lines': {'count': 10, 'percent': 0.0}},
+                    }
+                ]
+            }
+        ]
+    }
+    with pytest.raises(ValueError, match='no non-exempt source files'):
+        coverage.check_ios_coverage(exempt_only)
 
     bad_roots: list[object] = [[], {}, {'data': ['bad']}, {'data': [{'files': 'bad'}]}]
     for bad in bad_roots:
@@ -176,12 +196,45 @@ def test_ios_setup_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         setup.setup_ios_tools(tmp_path)
 
 
+def _assert_ios_command_calls(
+    calls: list[tuple[str, ...]],
+    sub_calls: list[tuple[str, ...]],
+    launch_envs: list[Mapping[str, str] | None],
+) -> None:
+    assert any(cmd[0].endswith('swiftformat') and '--lint' in cmd for cmd in calls)
+    assert any(
+        cmd[0].endswith('swiftlint') and 'lint' in cmd and '--strict' in cmd for cmd in calls
+    )
+    assert any(cmd[0].endswith('swiftlint') and 'analyze' in cmd for cmd in calls)
+    assert any(cmd[0].endswith('xcodegen') and '--spec' in cmd for cmd in calls)
+    assert any('build-for-testing' in cmd for cmd in sub_calls)
+    assert any(cmd[1:2] == ('test',) and 'Botge' in cmd for cmd in calls)
+    assert any(
+        cmd[1:2] == ('test-without-building',) and '-retry-tests-on-failure' in cmd for cmd in calls
+    )
+    assert any(cmd[1:2] == ('test',) and 'Lockdown' in cmd for cmd in calls)
+    assert any(
+        '-only-testing:BotgeTests/SampleTests' in cmd
+        and '-only-testing:BotgeUITests/DiscoveryUITests' in cmd
+        for cmd in calls
+    )
+    launch_calls = [cmd for cmd in calls if 'simctl' in cmd and 'launch' in cmd]
+    assert len(launch_calls) == 2
+    assert all('org.mrewy.Botge' in cmd for cmd in launch_calls)
+    assert any(
+        env is not None and env.get('SIMCTL_CHILD_BOTGE_UI_TEST') == '1' for env in launch_envs
+    )
+    assert any(
+        env is not None and env.get('SIMCTL_CHILD_BOTGE_UI_TEST') != '1' for env in launch_envs
+    )
+
+
 def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
     """Exercise iOS static, lint, format, analyze, test, and ci flows."""
     ios_dir = _create_ios_tools(tmp_path)
     (ios_dir / 'BotgeTests').mkdir(parents=True)
     (ios_dir / 'BotgeTests' / 'SampleTests.swift').write_text(
-        'struct SampleTests {}\n', encoding='utf-8'
+        'struct SampleTests {}\n@MainActor final class ActorViewTests {}\n', encoding='utf-8'
     )
     prof = ios_dir / 'DerivedData' / 'Build' / 'ProfileData' / 'run1' / 'Coverage.profdata'
     prof.parent.mkdir(parents=True)
@@ -203,7 +256,11 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
                     'files': [
                         {
                             'filename': '/repo/ios/Botge/App.swift',
-                            'summary': {'lines': {'count': 1, 'percent': 100.0}},
+                            'summary': {
+                                'lines': {'count': 1, 'percent': 100.0},
+                                'regions': {'count': 1, 'percent': 100.0},
+                                'functions': {'count': 1, 'percent': 100.0},
+                            },
                         }
                     ]
                 }
@@ -211,21 +268,51 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         }
     )
 
-    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
-        out = ''
-        if 'llvm-cov' in cmd:
-            out = cov_json
-        elif 'list' in cmd and 'devices' in cmd:
-            out = SIMULATORS
-        elif 'list' in cmd and 'runtimes' in cmd:
-            out = 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n'
-        elif 'read' in cmd and 'LDMGlobalEnabled' in cmd:
-            out = '0'
-        elif 'get' in cmd and 'tests' in cmd:
-            out = json.dumps({'nodeType': 'Test Case', 'result': 'Passed', 'name': 'testA'})
-        elif 'PlistBuddy' in cmd[0]:
+    calls: list[tuple[str, ...]] = []
+    sub_calls: list[tuple[str, ...]] = []
+    launch_envs: list[Mapping[str, str] | None] = []
+
+    def fake_run(
+        cmd: tuple[str, ...],
+        *,
+        env: Mapping[str, str] | None = None,
+        **_kwargs: object,
+    ) -> CommandResult:
+        calls.append(tuple(cmd))
+        if 'simctl' in cmd and 'launch' in cmd:
+            launch_envs.append(env)
+        responses = (
+            (('llvm-cov',), cov_json),
+            (('list', 'devices'), SIMULATORS),
+            (('list', 'runtimes'), 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n'),
+            (('simctl', 'create'), 'LOCKDOWN-UDID\n'),
+            (('read', 'LDMGlobalEnabled'), '0'),
+            (
+                ('get', 'tests'),
+                json.dumps(
+                    [
+                        {
+                            'nodeType': 'Test Case',
+                            'result': 'Passed',
+                            'name': 'testLockdownModeIsOnWhenTheLockdownPlanRuns()',
+                        },
+                        {
+                            'nodeType': 'Test Case',
+                            'result': 'Passed',
+                            'name': '7TV emotes load as GIF or PNG and AVIF is never requested()',
+                        },
+                    ]
+                ),
+            ),
+        )
+        out = next((reply for tokens, reply in responses if all(t in cmd for t in tokens)), '')
+        if not out and 'PlistBuddy' in cmd[0]:
             out = 'org.mrewy.Botge'
         return CommandResult(0, out, '')
+
+    def fake_sub_run(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        sub_calls.append(tuple(cmd))
+        return subprocess.CompletedProcess(list(cmd), 0, 'ok', '')
 
     def _which(name: str) -> str:
         return f'/usr/bin/{name}'
@@ -234,12 +321,8 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         patch.object(checks, 'repo_root', return_value=tmp_path),
         patch.object(checks, 'require_tool', side_effect=_which),
         patch.object(checks, 'run', side_effect=fake_run),
-        patch.object(checks, 'check_swift_docs', return_value=[]),
-        patch.object(
-            checks.subprocess,
-            'run',
-            return_value=subprocess.CompletedProcess(['xcodebuild'], 0, 'ok', ''),
-        ),
+        patch.object(checks, 'check_swift_docs', return_value=[]) as swift_docs_mock,
+        patch.object(checks.subprocess, 'run', side_effect=fake_sub_run),
     ):
         checks.static_command()
         checks.lint_command()
@@ -250,9 +333,14 @@ def test_ios_checks_static_lint_format_analyze_test_ci(tmp_path: Path) -> None:
         checks.test_command()
         checks.ci_command()
         checks.lockdown_command()
-        checks.targeted_command('SampleTests', 'DiscoveryUITests', 'OtherTests', 'BotgeTests/One')
+        checks.targeted_command(
+            'SampleTests', 'ActorViewTests', 'DiscoveryUITests', 'OtherTests', 'BotgeTests/One'
+        )
         checks.run_command(fixtures=False)
         checks.run_command(fixtures=True)
+
+    swift_docs_mock.assert_called_once_with(tmp_path)
+    _assert_ios_command_calls(calls, sub_calls, launch_envs)
 
 
 def test_ios_ci_boots_simulator_before_testing(tmp_path: Path) -> None:
@@ -279,6 +367,8 @@ def test_ios_ci_boots_simulator_before_testing(tmp_path: Path) -> None:
         assert len(calls) == count
         with pytest.raises(SystemExit, match='Could not find a simulator'):
             boot(tmp_path, f'{sim},name=Missing')
+        with pytest.raises(SystemExit, match='Malformed iOS simulator version'):
+            boot(tmp_path, f'{sim},name=iPhone 17e,OS=bad')
 
 
 def test_ios_error_paths(tmp_path: Path) -> None:
@@ -362,19 +452,44 @@ def test_ios_error_paths(tmp_path: Path) -> None:
     assert ci_exc.value.code == 7
     assert execute.call_args.kwargs['extra_args'] == checks.CI_RETRY_ARGS
 
+    lockdown_devices = json.dumps(
+        {
+            'devices': {
+                'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
+                    {'name': checks.DEFAULT_LOCKDOWN_DEVICE, 'udid': 'LOCK-1'}
+                ]
+            }
+        }
+    )
     with (
         patch.object(checks, 'repo_root', return_value=tmp_path),
         patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
         patch.object(
             checks,
             'run',
-            return_value=CommandResult(0, f'{checks.DEFAULT_LOCKDOWN_DEVICE} (1)', ''),
+            return_value=CommandResult(0, lockdown_devices, ''),
         ),
-        patch.object(checks, '_run_tests', return_value=8),
+        patch.object(checks, '_run_tests', return_value=8) as lock_run,
         pytest.raises(SystemExit) as lock_exc,
     ):
         checks.lockdown_command()
     assert lock_exc.value.code == 8
+    assert lock_run.call_args.kwargs['destination'] == 'platform=iOS Simulator,id=LOCK-1'
+
+    def _empty_create_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        if cmd[2:4] == ('list', 'devices'):
+            return CommandResult(0, SIMULATORS, '')
+        if cmd[2:4] == ('list', 'runtimes'):
+            return CommandResult(0, 'iOS 27.2 - com.apple.CoreSimulator.SimRuntime.iOS-27-2\n', '')
+        return CommandResult(0, '', '')
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', return_value='/usr/bin/xcrun'),
+        patch.object(checks, 'run', side_effect=_empty_create_run),
+        pytest.raises(SystemExit, match='Failed to resolve simulator UDID'),
+    ):
+        checks.lockdown_command()
 
     for rel in (
         'BotgeKit.framework/BotgeKit',
@@ -397,7 +512,11 @@ def test_ios_error_paths(tmp_path: Path) -> None:
                     'files': [
                         {
                             'filename': '/repo/ios/Botge/App.swift',
-                            'summary': {'lines': {'count': 10, 'percent': 50.0}},
+                            'summary': {
+                                'lines': {'count': 10, 'percent': 50.0},
+                                'regions': {'count': 2, 'percent': 100.0},
+                                'functions': {'count': 1, 'percent': 100.0},
+                            },
                         }
                     ]
                 }
@@ -411,6 +530,90 @@ def test_ios_error_paths(tmp_path: Path) -> None:
     ):
         checks.check_coverage(ios_dir)
     assert cov_exc.value.code == 1
+
+
+def test_ios_lockdown_without_building_and_guard_failures(tmp_path: Path) -> None:
+    """Verify `--without-building` reuses DerivedData and catches missing/skipped Lockdown."""
+    _create_ios_tools(tmp_path)
+    recorded_results: list[str] = [
+        json.dumps(
+            [
+                {
+                    'nodeType': 'Test Case',
+                    'result': 'Passed',
+                    'name': 'testLockdownModeIsOnWhenTheLockdownPlanRuns()',
+                },
+                {
+                    'nodeType': 'Test Case',
+                    'result': 'Passed',
+                    'name': '7TV emotes load as GIF or PNG and AVIF is never requested()',
+                },
+            ]
+        ),
+        json.dumps(
+            {
+                'nodeType': 'Test Case',
+                'result': 'Skipped',
+                'name': 'testLockdownModeIsOnWhenTheLockdownPlanRuns()',
+            }
+        ),
+        json.dumps(
+            {
+                'nodeType': 'Test Case',
+                'result': 'Passed',
+                'name': 'testLockdownModeIsOnWhenTheLockdownPlanRuns()',
+            }
+        ),
+        '',
+    ]
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> CommandResult:
+        calls.append(tuple(cmd))
+        if cmd[2:4] == ('list', 'devices'):
+            return CommandResult(0, lockdown_devices, '')
+        if 'read' in cmd:
+            return CommandResult(0, '1', '')
+        if 'get' in cmd and 'tests' in cmd:
+            return CommandResult(0, recorded_results.pop(0), '')
+        return CommandResult(0, '', '')
+
+    lockdown_devices = json.dumps(
+        {
+            'devices': {
+                'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
+                    {'name': checks.DEFAULT_LOCKDOWN_DEVICE, 'udid': 'LOCK-1'}
+                ]
+            }
+        }
+    )
+
+    def _which(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', side_effect=fake_run),
+        patch.object(checks, '_execute_tests', return_value=0) as execute,
+    ):
+        checks.lockdown_command(without_building=True)
+        execute.assert_called_once()
+        assert execute.call_args.kwargs['action'] == 'test-without-building'
+        assert execute.call_args.kwargs['plan'] == 'Lockdown'
+        assert execute.call_args.kwargs['destination'] == 'platform=iOS Simulator,id=LOCK-1'
+        assert execute.call_args.kwargs['extra_args'] == checks.CI_RETRY_ARGS
+        assert ('/usr/bin/xcrun', 'simctl', 'shutdown', 'all') in calls
+
+        msg = 'Expected testLockdownModeIsOnWhenTheLockdownPlanRuns'
+        with pytest.raises(SystemExit, match=msg):
+            checks.lockdown_command(without_building=True)
+
+        with pytest.raises(SystemExit, match='Expected BotgeKitTests LockdownTests'):
+            checks.lockdown_command(without_building=True)
+
+        with pytest.raises(SystemExit, match='ran zero test cases'):
+            checks.lockdown_command(without_building=True)
 
 
 def test_ios_empty_env_comment_struct_and_stderr_summary(

@@ -201,6 +201,10 @@ def test_verify_tex_constants_rejects_broken_inputs(tmp_path: Path) -> None:
     cases = (
         ('RDKit leaked here.\n', 'Forbidden implementation token'),
         (tex + '\n\\label{thm:unmapped}\n', 'Unmapped .tex labels'),
+        (
+            re.sub(r'\\label\{(?:thm|prop|lem|cor|rem|def):', r'\\label{eq:', tex),
+            'Expected environment labels',
+        ),
         (tex.replace('Total reactive & & 166', 'Total reactive & & 999'), 'Total reactive row'),
         (tex.replace('valid PNG of at most', 'valid PNG of'), 'Printed max PNG byte bound'),
         (tex.replace('10{,}000', '1{,}000'), 'exceeds printed bound'),
@@ -213,11 +217,23 @@ def test_verify_tex_constants_rejects_broken_inputs(tmp_path: Path) -> None:
             with pytest.raises(SystemExit, match=expected_msg):
                 chem_tex.verify_chemistry_tex(tmp_path)
 
+        _seed_chem_tree(tmp_path, tex)
+        audit_path = (
+            tmp_path / 'chemistry' / 'proofs' / 'lean' / 'BotgeChemLean' / 'AuditAxioms.lean'
+        )
+        audit_path.write_text(
+            audit_path.read_text(encoding='utf-8') + '\n("lem:extra", [`x])\n',
+            encoding='utf-8',
+        )
+        with pytest.raises(SystemExit, match=r'AuditAxioms\.lean labels missing'):
+            chem_tex.verify_chemistry_tex(tmp_path)
+
 
 def test_rust_atlas_sync_missing_and_mismatched(tmp_path: Path) -> None:
-    """Rust/Python atlas cross-check handles missing file and catches drift."""
+    """Rust/Python atlas cross-check rejects missing file and catches drift."""
     with patch.dict(sys.modules, _fake_rdkit_modules()):
-        chem_tex.check_rust_python_atlas_sync(root=tmp_path)
+        with pytest.raises(SystemExit, match='Missing Rust chemistry atlas'):
+            chem_tex.check_rust_python_atlas_sync(root=tmp_path)
 
         rust_path = tmp_path / 'crates' / 'botge-chemistry' / 'src' / 'atlas.rs'
         rust_path.parent.mkdir(parents=True)
@@ -268,8 +284,8 @@ def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
     fail_proc = subprocess.CompletedProcess[str](['cmd'], 2)
     with (
         patch.object(chem_check, 'require_tool', return_value='/usr/bin/fake'),
-        patch.object(common.subprocess, 'run', return_value=ok),
-        patch.object(chem_check, 'verify_chemistry_tex'),
+        patch.object(common.subprocess, 'run', return_value=ok) as run_mock,
+        patch.object(chem_check, 'verify_chemistry_tex') as tex_mock,
         patch.object(common, 'require_tool', return_value='lake'),
     ):
         chem_check.check_lean(REPO)
@@ -277,6 +293,26 @@ def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
         chem_check.check_certificate(REPO)
         chem_check.check_rust(REPO)
         chem_check.chemistry_command(only=('symbolic',))
+        chem_check.chemistry_command(only=('tex',))
+    cmds = [list(call.args[0]) for call in run_mock.call_args_list]
+    assert ['lake', 'build'] in cmds
+    assert ['lake', 'exe', 'audit_axioms'] in cmds
+    assert any(str(cmd[-1]).endswith('verify_chem_symbolic.py') for cmd in cmds)
+    assert any(str(cmd[-1]).endswith('verify_matrix.py') for cmd in cmds)
+    assert ['/usr/bin/fake', 'fmt', '--check', '-p', 'botge-chemistry'] in cmds
+    assert [
+        '/usr/bin/fake',
+        'clippy',
+        '--locked',
+        '-p',
+        'botge-chemistry',
+        '--all-targets',
+        '--',
+        '-D',
+        'warnings',
+    ] in cmds
+    assert ['/usr/bin/fake', 'test', '--locked', '-p', 'botge-chemistry', '--release'] in cmds
+    tex_mock.assert_called_once_with(REPO)
 
     with (
         patch.object(common.subprocess, 'run', return_value=fail_proc),
@@ -296,6 +332,21 @@ def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
         pytest.raises(SystemExit, match='`admit`'),
     ):
         common.scan_lean_command(bad_file)
+
+    strict_bad = tmp_path / 'proofs' / 'lean' / 'Strict.lean'
+    strict_bad.parent.mkdir(parents=True)
+    strict_bad.write_text('opaque hidden : Nat\n', encoding='utf-8')
+    with (
+        patch.object(common, 'repo_root', return_value=tmp_path),
+        pytest.raises(SystemExit, match='opaque'),
+    ):
+        common.scan_lean_command(strict_bad)
+
+    with (
+        patch.object(common, 'repo_root', return_value=tmp_path),
+        pytest.raises(SystemExit, match='outside repository root'),
+    ):
+        common.scan_lean([tmp_path.parent / 'Outside.lean'], root=tmp_path)
 
     with pytest.raises(SystemExit, match='at least one Lean file'):
         common.scan_lean_command()

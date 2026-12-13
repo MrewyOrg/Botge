@@ -107,6 +107,7 @@ struct AppConfigurationTests {
   func `reads the Info.plist keys written by the build`() throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
     let info = [
       AppConfiguration.apiBaseURLKey: "https://botge.example.com",
       AppConfiguration.applicationIDKey: Self.applicationID

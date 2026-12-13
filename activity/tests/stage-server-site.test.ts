@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
@@ -17,7 +17,10 @@ async function createBuild(input: string, script: string): Promise<void> {
       'lazy': { file: 'assets/lazy-abcdefgh.js' }
     } as const)
   );
-  await writeFile(join(input, 'index.html'), `<script type="module" src="./${script}"></script>`);
+  await writeFile(
+    join(input, 'index.html'),
+    `<!-- staged --><p>Botge</p><script type="module" src="./${script}"></script>`
+  );
   await writeFile(join(input, 'catalog.json'), '[]');
   await writeFile(join(input, script), 'export const original = true;');
   await writeFile(join(input, 'assets/lazy-abcdefgh.js'), 'export const lazy = true;');
@@ -77,6 +80,73 @@ test('stages only approved files and removes stale URLs on replacement', async (
     await expect(readFile(join(output, 'identity', oldScript))).rejects.toMatchObject({
       code: 'ENOENT'
     } as const);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects invalid Vite manifests, unsafe HTML links, and build symlinks', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'botge-stage-invalid-'));
+  try {
+    const input = join(directory, 'build');
+    const output = join(directory, 'site');
+    const script = 'assets/app-abcdefgh.js' as const;
+    await createBuild(input, script);
+
+    await writeFile(join(input, '.vite/manifest.json'), '{}');
+    await expect(stageServerSite(input, output)).rejects.toThrow('no index.html entry');
+
+    await writeFile(join(input, '.vite/manifest.json'), JSON.stringify({ 'index.html': 42 }));
+    await expect(stageServerSite(input, output)).rejects.toThrow('Invalid entry in Vite manifest');
+
+    await writeFile(
+      join(input, '.vite/manifest.json'),
+      JSON.stringify({ 'index.html': { file: script, css: [123] } })
+    );
+    await expect(stageServerSite(input, output)).rejects.toThrow(
+      'Invalid references in Vite manifest'
+    );
+
+    await writeFile(
+      join(input, '.vite/manifest.json'),
+      JSON.stringify({ 'index.html': { file: 'assets/unfingerprinted.js' } })
+    );
+    await expect(stageServerSite(input, output)).rejects.toThrow('Unexpected Vite output');
+
+    await writeFile(
+      join(input, '.vite/manifest.json'),
+      JSON.stringify({ 'index.html': { file: 'assets/app-abcdefgh.exe' } })
+    );
+    await expect(stageServerSite(input, output)).rejects.toThrow('Unexpected Vite output');
+
+    await writeFile(
+      join(input, '.vite/manifest.json'),
+      JSON.stringify({ 'index.html': { file: script, imports: ['missing-chunk'] } })
+    );
+    await expect(stageServerSite(input, output)).rejects.toThrow('Missing Vite manifest entry');
+
+    await createBuild(input, script);
+    await writeFile(join(input, 'index.html'), '<base href="https://example.invalid/" />');
+    await expect(stageServerSite(input, output)).rejects.toThrow('override the asset base');
+
+    await writeFile(
+      join(input, 'index.html'),
+      '<link rel="stylesheet" href="https://cdn.example.invalid/style.css" />'
+    );
+    await expect(stageServerSite(input, output)).rejects.toThrow('unstaged asset');
+
+    await createBuild(input, script);
+    const linked = join(input, 'assets/linked-abcdefgh.js');
+    await symlink(join(input, 'catalog.json'), linked);
+    await writeFile(
+      join(input, '.vite/manifest.json'),
+      JSON.stringify({ 'index.html': { file: 'assets/linked-abcdefgh.js' } })
+    );
+    await writeFile(
+      join(input, 'index.html'),
+      '<script type="module" src="./assets/linked-abcdefgh.js"></script>'
+    );
+    await expect(stageServerSite(input, output)).rejects.toThrow('Symlink in build output');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

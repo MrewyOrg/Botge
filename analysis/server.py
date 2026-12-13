@@ -9,7 +9,7 @@ import measure
 import path_integral
 import sidecar_auth
 from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -22,18 +22,18 @@ class PathIntegralBody(BaseModel):
 
     model_config = ConfigDict(extra='forbid')
 
-    pool_size: int = Field(ge=measure.MIN_POOL_SIZE, le=measure.MAX_POOL_SIZE)
-    start_index: int = Field(ge=0, lt=measure.MAX_POOL_SIZE)
-    end_index: int = Field(ge=0, lt=measure.MAX_POOL_SIZE)
-    slices: int = Field(
+    pool_size: StrictInt = Field(ge=measure.MIN_POOL_SIZE, le=measure.MAX_POOL_SIZE)
+    start_index: StrictInt = Field(ge=0, lt=measure.MAX_POOL_SIZE)
+    end_index: StrictInt = Field(ge=0, lt=measure.MAX_POOL_SIZE)
+    slices: StrictInt = Field(
         default=measure.DEFAULT_SLICES,
         ge=measure.MIN_SLICES,
         le=measure.MAX_SLICES,
     )
-    horizon: int = Field(default=measure.DEFAULT_HORIZON)
-    omega: float = Field(default=measure.DEFAULT_FREQUENCY)
-    seed: int | None = Field(default=None, ge=0, le=2**63 - 1)
-    include_diagram: bool = False
+    horizon: StrictInt = Field(default=measure.DEFAULT_HORIZON)
+    omega: StrictFloat | StrictInt = Field(default=measure.DEFAULT_FREQUENCY)
+    seed: StrictInt | None = Field(default=None, ge=0, le=2**63 - 1)
+    include_diagram: StrictBool = False
 
 
 class PathIntegralResponse(BaseModel):
@@ -82,6 +82,7 @@ def create_app(
         version='1.0.0',
         docs_url=sidecar_auth.DOCS_URL if docs_on else None,
         openapi_url=sidecar_auth.OPENAPI_URL if docs_on else None,
+        redoc_url=None,
         lifespan=lifespan,
     )
     sidecar_auth.install_bearer_auth(application, secret, docs=docs_on)

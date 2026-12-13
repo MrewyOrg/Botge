@@ -313,13 +313,18 @@ def test_command() -> None:
 
 def _find_simulator(devices_json: str, *, name: str, os_version: str) -> str | None:
     """Return the UDID of the named iOS simulator on `os_version` or the newest runtime."""
+    expected_version: tuple[int, ...] | None = None
+    if os_version != 'latest':
+        if re.fullmatch(r'\d+(?:\.\d+)*', os_version) is None:
+            fail(f'Malformed iOS simulator version: {os_version!r}')
+        expected_version = tuple(int(part) for part in os_version.split('.'))
     matches: list[tuple[tuple[int, ...], str]] = []
     for runtime, devices in json.loads(devices_json)['devices'].items():
         found = re.search(r'\.iOS-([0-9]+(?:-[0-9]+)*)$', runtime)
         if found is None:
             continue
         version = tuple(int(part) for part in found[1].split('-'))
-        if os_version != 'latest' and version != tuple(int(x) for x in os_version.split('.')):
+        if expected_version is not None and version != expected_version:
             continue
         matches.extend((version, device['udid']) for device in devices if device['name'] == name)
     return max(matches)[1] if matches else None
@@ -376,14 +381,45 @@ def ci_command() -> None:
     check_coverage(ios_dir)
 
 
-def lockdown_command() -> None:
-    """Run Lockdown.xctestplan on the Lockdown simulator."""
-    ios_dir = _ios_dir(repo_root())
-    tools = _require_ios_tools(ios_dir)
-    xcrun = require_tool('xcrun')
-    device = os.environ.get('BOTGE_IOS_LOCKDOWN_DEVICE') or DEFAULT_LOCKDOWN_DEVICE
-    devices = run((xcrun, 'simctl', 'list', 'devices'), cwd=ios_dir, capture_output=True).stdout
-    if f'{device} (' not in devices:
+def _verify_lockdown_results(ios_dir: Path, xcrun: str) -> None:
+    """Confirm that Lockdown unit and UI tests executed and passed without skipping."""
+    result_bundle = ios_dir / 'DerivedData' / 'Lockdown.xcresult'
+    raw = run(
+        (xcrun, 'xcresulttool', 'get', 'test-results', 'tests', '--path', str(result_bundle)),
+        cwd=ios_dir,
+        capture_output=True,
+    ).stdout
+    cases = walk_test_cases(json.loads(raw)) if raw.strip() else []
+    if not cases:
+        fail('Lockdown test plan ran zero test cases.')
+    lockdown_ui = [
+        result
+        for result, name in cases
+        if name.startswith('testLockdownModeIsOnWhenTheLockdownPlanRuns')
+    ]
+    if lockdown_ui != ['Passed']:
+        fail(
+            'Expected testLockdownModeIsOnWhenTheLockdownPlanRuns to pass; '
+            f'got {lockdown_ui or ["missing"]}.'
+        )
+    lockdown_unit = [
+        result
+        for result, name in cases
+        if '7TV emotes load as GIF or PNG and AVIF is never requested' in name
+    ]
+    if lockdown_unit != ['Passed']:
+        fail(f'Expected BotgeKitTests LockdownTests to pass; got {lockdown_unit or ["missing"]}.')
+
+
+def _ensure_lockdown_simulator(ios_dir: Path, xcrun: str, device: str) -> str:
+    """Create, isolate, boot, and enable Lockdown Mode on the dedicated Lockdown simulator."""
+    listed = run(
+        (xcrun, 'simctl', 'list', 'devices', 'available', '-j'),
+        cwd=ios_dir,
+        capture_output=True,
+    ).stdout
+    udid = _find_simulator(listed, name=device, os_version='latest')
+    if udid is None:
         runtimes = run(
             (xcrun, 'simctl', 'list', 'runtimes'), cwd=ios_dir, capture_output=True
         ).stdout
@@ -394,7 +430,7 @@ def lockdown_command() -> None:
         )
         if not matches:
             fail('Could not find an iOS 27 simulator runtime.')
-        run(
+        udid = run(
             (
                 xcrun,
                 'simctl',
@@ -404,11 +440,15 @@ def lockdown_command() -> None:
                 matches[-1],
             ),
             cwd=ios_dir,
-        )
-    run((xcrun, 'simctl', 'boot', device), cwd=ios_dir, check=False)
-    run((xcrun, 'simctl', 'bootstatus', device, '-b'), cwd=ios_dir)
+            capture_output=True,
+        ).stdout.strip()
+        if not udid:
+            fail(f'Failed to resolve simulator UDID for created device {device}.')
+    run((xcrun, 'simctl', 'shutdown', 'all'), cwd=ios_dir, check=False)
+    run((xcrun, 'simctl', 'boot', udid), cwd=ios_dir, check=False)
+    run((xcrun, 'simctl', 'bootstatus', udid, '-b'), cwd=ios_dir)
     enabled = run(
-        (xcrun, 'simctl', 'spawn', device, 'defaults', 'read', '-g', 'LDMGlobalEnabled'),
+        (xcrun, 'simctl', 'spawn', udid, 'defaults', 'read', '-g', 'LDMGlobalEnabled'),
         cwd=ios_dir,
         check=False,
         capture_output=True,
@@ -419,7 +459,7 @@ def lockdown_command() -> None:
                 xcrun,
                 'simctl',
                 'spawn',
-                device,
+                udid,
                 'defaults',
                 'write',
                 '-g',
@@ -429,15 +469,39 @@ def lockdown_command() -> None:
             ),
             cwd=ios_dir,
         )
-        run((xcrun, 'simctl', 'shutdown', device), cwd=ios_dir)
-        run((xcrun, 'simctl', 'boot', device), cwd=ios_dir)
-        run((xcrun, 'simctl', 'bootstatus', device, '-b'), cwd=ios_dir)
+        run((xcrun, 'simctl', 'shutdown', udid), cwd=ios_dir)
+        run((xcrun, 'simctl', 'boot', udid), cwd=ios_dir)
+        run((xcrun, 'simctl', 'bootstatus', udid, '-b'), cwd=ios_dir)
+    return udid
 
-    status = _run_tests(
-        ios_dir, tools, plan='Lockdown', destination=f'platform=iOS Simulator,name={device}'
-    )
+
+def lockdown_command(
+    *,
+    without_building: Annotated[
+        bool,
+        cyclopts.Parameter(help='Reuse the existing DerivedData test build instead of rebuilding.'),
+    ] = False,
+) -> None:
+    """Run Lockdown.xctestplan on the Lockdown simulator."""
+    ios_dir = _ios_dir(repo_root())
+    tools = _require_ios_tools(ios_dir)
+    xcrun = require_tool('xcrun')
+    device = os.environ.get('BOTGE_IOS_LOCKDOWN_DEVICE') or DEFAULT_LOCKDOWN_DEVICE
+    udid = _ensure_lockdown_simulator(ios_dir, xcrun, device)
+    destination = f'platform=iOS Simulator,id={udid}'
+    if without_building:
+        status = _execute_tests(
+            ios_dir,
+            action='test-without-building',
+            plan='Lockdown',
+            destination=destination,
+            extra_args=CI_RETRY_ARGS,
+        )
+    else:
+        status = _run_tests(ios_dir, tools, plan='Lockdown', destination=destination)
     if status != 0:
         raise SystemExit(status)
+    _verify_lockdown_results(ios_dir, xcrun)
 
 
 def walk_test_cases(node: object) -> list[tuple[str, str]]:
@@ -475,7 +539,7 @@ def targeted_command(
             target = f'BotgeUITests/{name}'
         elif any(
             re.search(
-                rf'^struct {re.escape(name)} ',
+                rf'^(?:(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?|\b(?:public|internal|fileprivate|private|final)\b)\s+)*(?:struct|class|actor)\s+{re.escape(name)}\b',
                 path.read_text(encoding='utf-8', errors='replace'),
                 re.MULTILINE,
             )

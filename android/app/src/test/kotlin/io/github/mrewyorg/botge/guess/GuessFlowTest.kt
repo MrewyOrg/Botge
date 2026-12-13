@@ -23,6 +23,7 @@ import io.github.mrewyorg.botge.testing.TICKET_JSON
 import io.github.mrewyorg.botge.testing.TestContainer
 import io.github.mrewyorg.botge.testing.catalogJson
 import io.github.mrewyorg.botge.testing.installFakeEmoteImages
+import io.github.mrewyorg.botge.testing.resetFakeEmoteImages
 import io.github.mrewyorg.botge.testing.stateMessage
 import org.junit.After
 import org.junit.Before
@@ -44,6 +45,7 @@ class GuessFlowTest {
 
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
     private val container = TestContainer(signedIn = true)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
     private val round =
         stateMessage("round", """"round":1,"remainingMs":20000,"hint":"K__W","image":"tok-1"""")
 
@@ -57,13 +59,16 @@ class GuessFlowTest {
 
     @After
     fun reset() {
+        scenarios.forEach(ActivityScenario<MainActivity>::close)
+        scenarios.clear()
+        resetFakeEmoteImages()
         application.containerOverride = null
     }
 
     private fun launch(): ActivityScenario<MainActivity> {
         container.selection.select("1")
         application.containerOverride = container
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val scenario = ActivityScenario.launch(MainActivity::class.java).also(scenarios::add)
         compose.onNodeWithTag("nav.Guess").performClick()
         return scenario
     }

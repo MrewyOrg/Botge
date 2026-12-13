@@ -6,7 +6,7 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::{assert_matches, time::Duration};
+use std::time::Duration;
 
 use anyhow::Result;
 use tokio::io::{AsyncWriteExt as _, BufReader, duplex};
@@ -15,7 +15,7 @@ use super::{
   MAX_LOG_LINES, MAX_REQUEST_BYTES, Operation, PROTOCOL_VERSION, Request, ResultStatus,
   ServerMessage, StreamKind, read_request, write_message,
 };
-use crate::{DeployService, ImageDigest, LogService};
+use crate::{DeployService, ImageDigest, LogService, compose::tests::assert_err_contains};
 
 #[tokio::test]
 async fn read_request_parses_all_valid_operations() -> Result<()> {
@@ -94,50 +94,63 @@ async fn read_request_parses_all_valid_operations() -> Result<()> {
 
 #[tokio::test]
 async fn read_request_rejects_invalid_inputs_and_timeouts() -> Result<()> {
-  let cases = [
-    String::new(),
-    "   \n".to_owned(),
-    "{not json}\n".to_owned(),
-    "{\"v\":99,\"op\":\"status\"}\n".to_owned(),
-    "{\"v\":1,\"op\":\"logs\",\"service\":\"botge\",\"lines\":0}\n".to_owned(),
-    "{\"v\":1,\"op\":\"logs\",\"service\":\"botge\",\"lines\":501}\n".to_owned(),
-    format!(
-      "{{\"v\":1,\"op\":\"status\",\"pad\":\"{}\"}}\n",
-      "x".repeat(MAX_REQUEST_BYTES)
+  for (payload, needle) in [
+    (String::new(), "Empty control request"),
+    ("   \n".to_owned(), "Blank control request"),
+    ("{not json}\n".to_owned(), "Invalid control request JSON"),
+    (
+      "{\"v\":99,\"op\":\"status\"}\n".to_owned(),
+      "protocol version",
     ),
-    format!(
-      "{{\"v\":1,\"op\":\"status\",\"pad\":\"{}\"}}",
-      "x".repeat(MAX_REQUEST_BYTES)
+    (
+      "{\"v\":1,\"op\":\"logs\",\"service\":\"botge\",\"lines\":0}\n".to_owned(),
+      "Log line count",
     ),
-  ];
-
-  for payload in cases {
+    (
+      "{\"v\":1,\"op\":\"logs\",\"service\":\"botge\",\"lines\":501}\n".to_owned(),
+      "Log line count",
+    ),
+    (
+      format!(
+        "{{\"v\":1,\"op\":\"status\",\"pad\":\"{}\"}}\n",
+        "x".repeat(MAX_REQUEST_BYTES)
+      ),
+      "exceeds maximum size",
+    ),
+    (
+      format!(
+        "{{\"v\":1,\"op\":\"status\",\"pad\":\"{}\"}}",
+        "x".repeat(MAX_REQUEST_BYTES)
+      ),
+      "exceeds maximum size",
+    ),
+  ] {
     let mut reader = BufReader::new(payload.as_bytes());
-    assert_matches!(
+    assert_err_contains(
       read_request(&mut reader, Duration::from_secs(1)).await,
-      Err(_)
+      needle,
     );
   }
 
   let invalid_utf8: &[u8] = &[0xff, 0xfe, b'\n'];
   let mut bad_utf8_reader = BufReader::new(invalid_utf8);
-  assert_matches!(
+  assert_err_contains(
     read_request(&mut bad_utf8_reader, Duration::from_secs(1)).await,
-    Err(_)
+    "UTF-8",
   );
 
   let invalid_utf8_eof: &[u8] = &[0xff, 0xfe];
   let mut bad_utf8_eof_reader = BufReader::new(invalid_utf8_eof);
-  assert_matches!(
+  assert_err_contains(
     read_request(&mut bad_utf8_eof_reader, Duration::from_secs(1)).await,
-    Err(_)
+    "UTF-8",
   );
 
   let (_client, server) = duplex(64);
   let mut slow_reader = BufReader::new(server);
-  assert_matches!(
+  assert_err_contains(
     read_request(&mut slow_reader, Duration::from_millis(20)).await,
-    Err(_)
+    "Timed out",
   );
   Ok(())
 }
@@ -177,38 +190,38 @@ async fn write_message_streams_valid_ndjson_lines() -> Result<()> {
   // Writing to a closed duplex stream returns an error.
   let (mut closed_writer, reader) = duplex(8);
   drop(reader);
-  assert_matches!(
+  assert_err_contains(
     write_message(
       &mut closed_writer,
-      &ServerMessage::result(ResultStatus::Error, "closed", None)
+      &ServerMessage::result(ResultStatus::Error, "closed", None),
     )
     .await,
-    Err(_)
+    "pipe",
   );
 
   // Failing AsyncRead / AsyncWrite covers fill_buf, write_all, and flush error paths.
   let mut fail_reader = BufReader::new(FailingIo { fail_write: true });
-  assert_matches!(
+  assert_err_contains(
     read_request(&mut fail_reader, Duration::from_secs(1)).await,
-    Err(_)
+    "read failed",
   );
   let mut fail_writer = FailingIo { fail_write: true };
-  assert_matches!(
+  assert_err_contains(
     write_message(
       &mut fail_writer,
-      &ServerMessage::result(ResultStatus::Ok, "ok", None)
+      &ServerMessage::result(ResultStatus::Ok, "ok", None),
     )
     .await,
-    Err(_)
+    "write failed",
   );
   let mut fail_flusher = FailingIo { fail_write: false };
-  assert_matches!(
+  assert_err_contains(
     write_message(
       &mut fail_flusher,
-      &ServerMessage::result(ResultStatus::Ok, "ok", None)
+      &ServerMessage::result(ResultStatus::Ok, "ok", None),
     )
     .await,
-    Err(_)
+    "flush failed",
   );
   Ok(())
 }

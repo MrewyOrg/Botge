@@ -17,6 +17,7 @@ import io.github.mrewyorg.botge.testing.TICKET_JSON
 import io.github.mrewyorg.botge.testing.TestContainer
 import io.github.mrewyorg.botge.testing.catalogJson
 import io.github.mrewyorg.botge.testing.installFakeEmoteImages
+import io.github.mrewyorg.botge.testing.resetFakeEmoteImages
 import io.github.mrewyorg.botge.testing.routeSettings
 import io.github.mrewyorg.botge.testing.stateMessage
 import org.junit.After
@@ -37,6 +38,7 @@ class ServerSwitchFlowTest {
 
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
     private val container = TestContainer(signedIn = true)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
 
     @Before
     fun setUp() {
@@ -47,11 +49,14 @@ class ServerSwitchFlowTest {
         container.transport.routeSettings()
         container.selection.select("1")
         application.containerOverride = container
-        ActivityScenario.launch(MainActivity::class.java)
+        ActivityScenario.launch(MainActivity::class.java).also(scenarios::add)
     }
 
     @After
     fun reset() {
+        scenarios.forEach(ActivityScenario<MainActivity>::close)
+        scenarios.clear()
+        resetFakeEmoteImages()
         application.containerOverride = null
     }
 

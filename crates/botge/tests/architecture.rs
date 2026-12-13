@@ -201,7 +201,9 @@ fn production_dependencies_follow_application_boundaries() -> Result<()> {
         "botge-commands" => &["axum", "redb", "reqwest", "songbird"],
         "botge-discord" => &["axum", "redb", "songbird"],
         "botge-voice" => &["axum", "redb", "reqwest"],
-        "botge-quantum" => &["axum", "redb", "serenity", "songbird", "tokio-tungstenite"],
+        "botge-quantum" | "botge-chemistry" | "botge-analysis" => {
+          &["axum", "redb", "serenity", "songbird", "tokio-tungstenite"]
+        }
         "botge-control" => &["axum", "serenity", "songbird", "redb", "tokio-tungstenite"],
         "botge" => &["redb"],
         _ => &[],

@@ -10,19 +10,28 @@ MINIMUM_PERCENT = 95
 CATEGORIES = ('branches', 'lines', 'functions', 'regions')
 
 
-def _matches_only(filename: str, only_files: tuple[str, ...]) -> bool:
-    """Return True when `filename` matches any requested relative suffix."""
-    norm = filename.replace('\\', '/').lstrip('./')
-    return any(
-        norm == target.replace('\\', '/').lstrip('./')
-        or norm.endswith(f'/{target.replace("\\", "/").lstrip("./")}')
-        for target in only_files
-    )
+def _strip_dot_slash(raw: str) -> str:
+    """Normalize separators and remove leading `./` segments while keeping dotfiles."""
+    norm = raw.replace('\\', '/')
+    while norm.startswith('./'):
+        norm = norm.removeprefix('./')
+    return norm
+
+
+def _matched_targets(filename: str, only_files: tuple[str, ...]) -> set[str]:
+    """Return every entry in `only_files` whose suffix matches `filename`."""
+    norm = _strip_dot_slash(filename)
+    matched: set[str] = set()
+    for target in only_files:
+        clean = _strip_dot_slash(target)
+        if clean and (norm == clean or norm.endswith(f'/{clean}')):
+            matched.add(target)
+    return matched
 
 
 def _check_file_entry(
     file_entry: object, *, only_files: tuple[str, ...] = ()
-) -> tuple[bool, list[str]]:
+) -> tuple[set[str], list[str]]:
     """Check one Rust file's coverage summary, optionally filtered by `only_files`."""
     if not isinstance(file_entry, dict):
         msg = 'Rust coverage file entry must be a JSON object'
@@ -34,9 +43,10 @@ def _check_file_entry(
         msg = f'Rust coverage summary missing for {filename}'
         raise TypeError(msg)
     filename_str = str(filename)
-    if only_files and not _matches_only(filename_str, only_files):
-        return False, []
-    return True, llvm_cov_failures(
+    matched: set[str] = _matched_targets(filename_str, only_files) if only_files else set()
+    if only_files and not matched:
+        return matched, []
+    return matched, llvm_cov_failures(
         cast('dict[str, object]', summary),
         minimum=MINIMUM_PERCENT,
         label=filename_str,
@@ -44,7 +54,9 @@ def _check_file_entry(
     )
 
 
-def _check_data_entry(entry: object, *, only_files: tuple[str, ...] = ()) -> tuple[bool, list[str]]:
+def _check_data_entry(
+    entry: object, *, only_files: tuple[str, ...] = ()
+) -> tuple[set[str], list[str]]:
     """Validate one `data[]` entry in `cargo llvm-cov` JSON output."""
     if not isinstance(entry, dict):
         msg = 'Rust coverage data entry must be a JSON object'
@@ -66,11 +78,14 @@ def _check_data_entry(entry: object, *, only_files: tuple[str, ...] = ()) -> tup
     if not isinstance(files, list):
         msg = 'Rust coverage data entry is missing files'
         raise TypeError(msg)
-    matched = False
+    if not files:
+        msg = 'Rust coverage data entry has no file entries'
+        raise ValueError(msg)
+    matched: set[str] = set()
     failures: list[str] = []
     for file_entry in cast('list[object]', files):
-        hit, file_failures = _check_file_entry(file_entry, only_files=only_files)
-        matched = matched or hit
+        hit_targets, file_failures = _check_file_entry(file_entry, only_files=only_files)
+        matched |= hit_targets
         failures.extend(file_failures)
     return matched, failures
 
@@ -80,7 +95,7 @@ def check_rust_coverage(payload: object, *, only_files: tuple[str, ...] = ()) ->
 
     Raises:
         TypeError: If the JSON structure is malformed.
-        ValueError: If `data` is empty, branch coverage is missing, or `only_files` matched none.
+        ValueError: If `data` is empty, branch coverage is missing, or any target is unmatched.
 
     """
     if not isinstance(payload, dict):
@@ -91,15 +106,17 @@ def check_rust_coverage(payload: object, *, only_files: tuple[str, ...] = ()) ->
         msg = 'Rust coverage report is missing data entries'
         raise ValueError(msg)
 
-    matched = False
+    matched: set[str] = set()
     failures: list[str] = []
     for entry in cast('list[object]', data):
         entry_matched, entry_failures = _check_data_entry(entry, only_files=only_files)
-        matched = matched or entry_matched
+        matched |= entry_matched
         failures.extend(entry_failures)
-    if only_files and not matched:
-        msg = f'No Rust coverage entries matched: {", ".join(only_files)}'
-        raise ValueError(msg)
+    if only_files:
+        unmatched = [target for target in only_files if target not in matched]
+        if unmatched:
+            msg = f'No Rust coverage entries matched: {", ".join(unmatched)}'
+            raise ValueError(msg)
     return failures
 
 
