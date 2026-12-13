@@ -10,6 +10,12 @@ from botge_dev.core.paths import repo_root
 
 ENVIRONMENT_LABEL = re.compile(r'\\label\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
 AUDIT_LABEL = re.compile(r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[')
+LEAN_MAP_BLOCK = re.compile(
+    r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[(.*?)\]', re.DOTALL
+)
+PAPER_IDENT = re.compile(r'BotgeAnalysisLean\.Paper\.[A-Za-z0-9_]+')
+ROW_LABEL_REF = re.compile(r'\\ref\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
+LEAN_MAP_COLS = 3
 FORBIDDEN_TOKENS = (
     'BotgeMuted',
     'enumitem',
@@ -35,9 +41,18 @@ TABLE_ROW = re.compile(
 PRECISION = 200
 EVALUATED_ROW_COUNT = 7
 SU3_EVALUATED_ROW_COUNT = 9
+SU3D_EVALUATED_ROW_COUNT = 6
 OMEGA_TOLERANCE = 1e-12
 SU3_BESSEL_TRUNC = 42
 SU3_TORUS_P_MAX = 12
+SU3D_TABLE_ROW = re.compile(
+    r'^\\\(\s*(?P<dim>\d+)\s*\\\)\s*&\s*'
+    r'\\\(\s*(?P<beta>[0-9.]+)\s*\\\)\s*&\s*'
+    r'\\\(\s*\((?P<zlo>[0-9.]+),\s*(?P<zhi>[0-9.]+)\)\s*\\\)\s*&\s*'
+    r'\\\(\s*\((?P<etalo>[0-9.]+),\s*(?P<etahi>[0-9.]+)\)\s*\\\)\s*&\s*'
+    r'\\\(\s*\((?P<siglo>[0-9.]+),\s*(?P<sighi>[0-9.]+)\)\s*\\\)\s*&\s*'
+    r'\\\(\s*\((?P<gaplo>[0-9.]+),\s*(?P<gaphi>[0-9.]+)\)\s*\\\)\s*\\\\$'
+)
 SU3_TABLE_ROW = re.compile(
     r'^\\\(\s*(?P<beta>[0-9.]+)\s*\\\)\s*&\s*'
     r'\\\(\s*\((?P<zlo>[0-9.]+),\s*(?P<zhi>[0-9.]+)\)\s*\\\)\s*&\s*'
@@ -398,6 +413,161 @@ def check_su3_evaluated_table(tex: str, *, root: Path) -> None:
         _check_su3_iv_bounds(iv, s_row=s_row, t_row=t_row)
 
 
+def _parse_su3d_evaluated_rows(tex: str) -> list[dict[str, Any]]:
+    """Parse the 6 evaluated D-dim SU(3) strong-coupling rows from `tab:su3d-evaluated`."""
+    start = tex.find(r'\label{tab:su3d-evaluated}')
+    end = tex.find(r'\end{tabular}', start)
+    require(start >= 0 and end > start, 'Missing tab:su3d-evaluated tabular body')
+    parsed: list[dict[str, Any]] = []
+    for raw_line in tex[start:end].splitlines():
+        match = SU3D_TABLE_ROW.match(raw_line.strip())
+        if match:
+            parsed.append(
+                {
+                    'dim': int(match.group('dim')),
+                    'beta': float(match.group('beta')),
+                    'zlo': int(match.group('zlo').replace('.', '')),
+                    'zhi': int(match.group('zhi').replace('.', '')),
+                    'etalo': int(match.group('etalo').replace('.', '')),
+                    'etahi': int(match.group('etahi').replace('.', '')),
+                    'siglo': int(match.group('siglo').replace('.', '')),
+                    'sighi': int(match.group('sighi').replace('.', '')),
+                    'gaplo': int(match.group('gaplo').replace('.', '')),
+                    'gaphi': int(match.group('gaphi').replace('.', '')),
+                }
+            )
+    return parsed
+
+
+def _check_su3d_iv_bounds(
+    iv: Dynamic,
+    *,
+    s_row: dict[str, Any],
+    t_row: dict[str, Any],
+) -> None:
+    """Enclose `z1`, `eta`, `sigma_sc`, and `m_G` at 200-bit iv for Part III rows."""
+    dim = int(s_row['dim'])
+    b_num = int(s_row['beta_num'])
+    b_den = int(s_row['beta_den'])
+    beta = iv.mpf(b_num) / b_den
+    x1 = beta / 3
+    bessel1 = [_iv_besseli(iv, m, x1, terms=24) for m in range(SU3_BESSEL_TRUNC + 6)]
+    err1 = _iv_bars_creutz_tail(iv, SU3_BESSEL_TRUNC, x1)
+    z1 = _iv_bars_creutz_coeff(iv, 0, 0, bessel1, tail_err=err1)
+    eta = iv.exp(beta) / z1 - 1
+    delta = 4 * (2 * dim - 3)
+    exp_half = iv.exp(iv.mpf(1) / 2)
+    arg_sig = 8 * delta * exp_half * eta
+    arg_gap = 5 * delta * exp_half * eta
+    require(
+        arg_sig.b < 1 and arg_gap.b < 1,
+        f'Row D={dim}, beta={b_num}/{b_den}: strong-coupling condition >= 1',
+    )
+    sigma_lb = -iv.log(arg_sig)
+    mass_gap_lb = -4 * iv.log(arg_gap)
+    require(
+        sigma_lb.a > 0 and mass_gap_lb.a > 0,
+        f'Row D={dim}, beta={b_num}/{b_den}: non-positive strong-coupling rate',
+    )
+    scale = iv.mpf(1_000_000)
+    checks = (
+        ('plaq_z', z1, t_row['zlo'], t_row['zhi']),
+        ('eta', eta, t_row['etalo'], t_row['etahi']),
+        ('sigma_lb', sigma_lb, t_row['siglo'], t_row['sighi']),
+        ('mass_gap_lb', mass_gap_lb, t_row['gaplo'], t_row['gaphi']),
+    )
+    for label, val, lo_1e6, hi_1e6 in checks:
+        scaled = val * scale
+        require(
+            iv.mpf(lo_1e6).b < scaled.a and scaled.b < iv.mpf(hi_1e6).a,
+            f'Row D={dim}, beta={b_num}/{b_den}: {label}={scaled} outside ({lo_1e6}, {hi_1e6})',
+        )
+
+
+def check_su3d_evaluated_table(tex: str, *, root: Path) -> None:
+    """Verify every row of `tab:su3d-evaluated` against `spec.json` and 200-bit iv bounds."""
+    spec_path = root / 'analysis' / 'proofs' / 'spec.json'
+    spec = cast('dict[str, Any]', json.loads(spec_path.read_text(encoding='utf-8')))
+    spec_rows = cast('list[dict[str, Any]]', spec.get('su3d_evaluated_rows', []))
+    tex_rows = _parse_su3d_evaluated_rows(tex)
+    require(
+        len(tex_rows) == len(spec_rows) == SU3D_EVALUATED_ROW_COUNT,
+        f'Expected {SU3D_EVALUATED_ROW_COUNT} SU(3) D-dim evaluated rows, got {len(tex_rows)}',
+    )
+
+    iv = _iv()
+    for t_row, s_row in zip(tex_rows, spec_rows, strict=True):
+        expected_beta = int(s_row['beta_num']) / int(s_row['beta_den'])
+        require(
+            t_row['dim'] == int(s_row['dim'])
+            and abs(t_row['beta'] - expected_beta) < OMEGA_TOLERANCE,
+            f'Dimension/coupling mismatch between TeX row {t_row} and spec row {s_row}',
+        )
+        expected_pairs = (
+            (t_row['zlo'], t_row['zhi'], 'plaq_z_lo_1e6', 'plaq_z_hi_1e6'),
+            (t_row['etalo'], t_row['etahi'], 'eta_lo_1e6', 'eta_hi_1e6'),
+            (t_row['siglo'], t_row['sighi'], 'sigma_lb_lo_1e6', 'sigma_lb_hi_1e6'),
+            (t_row['gaplo'], t_row['gaphi'], 'mass_gap_lb_lo_1e6', 'mass_gap_lb_hi_1e6'),
+        )
+        for lo_val, hi_val, lo_key, hi_key in expected_pairs:
+            require(
+                (lo_val, hi_val) == (int(s_row[lo_key]), int(s_row[hi_key])),
+                (
+                    f'SU(3) D-dim interval mismatch for {lo_key} between '
+                    f'TeX row {t_row} and spec row {s_row}'
+                ),
+            )
+        _check_su3d_iv_bounds(iv, s_row=s_row, t_row=t_row)
+
+
+def check_lean_map(tex: str, *, root: Path) -> None:
+    """Require `tab:lean-map` theorem cross-references to match `AuditAxioms.texLabels`."""
+    audit_path = root / 'analysis' / 'proofs' / 'lean' / 'BotgeAnalysisLean' / 'AuditAxioms.lean'
+    audit_text = audit_path.read_text(encoding='utf-8')
+    def_idx = audit_text.find('def texLabels')
+    end_def_idx = audit_text.find('\n/--', def_idx)
+    require(def_idx >= 0 and end_def_idx > def_idx, 'Missing texLabels block in AuditAxioms.lean')
+    audit_block = audit_text[def_idx:end_def_idx]
+
+    expected: dict[str, list[str]] = {}
+    for label, body in LEAN_MAP_BLOCK.findall(audit_block):
+        expected[label] = sorted(PAPER_IDENT.findall(body))
+    require(bool(expected), 'No Paper theorem entries parsed from AuditAxioms.texLabels')
+
+    tab_start = tex.find(r'\label{tab:lean-map}')
+    tab_end = tex.find(r'\end{tabular}', tab_start)
+    require(tab_start >= 0 and tab_end > tab_start, 'Missing tab:lean-map tabular body')
+
+    observed: dict[str, list[str]] = {}
+    current_label: str | None = None
+    for raw_line in tex[tab_start:tab_end].splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith((r'\caption', r'\begin')):
+            continue
+        if stripped in {r'\toprule', r'\midrule', r'\bottomrule'}:
+            continue
+        cols = stripped.split('&')
+        if len(cols) < LEAN_MAP_COLS:
+            continue
+        label_match = ROW_LABEL_REF.search(cols[0])
+        if label_match is not None:
+            matched_label = label_match.group(1)
+            current_label = matched_label
+            observed.setdefault(matched_label, [])
+        elif cols[0].strip():
+            continue
+        if current_label is None:
+            continue
+        cleaned_col = cols[2].replace(r'\_', '_')
+        observed[current_label].extend(PAPER_IDENT.findall(cleaned_col))
+
+    normalized = {k: sorted(v) for k, v in observed.items()}
+    require(
+        normalized == expected,
+        f'tab:lean-map mismatch vs AuditAxioms.texLabels: {normalized} != {expected}',
+    )
+
+
 def verify_analysis_tex(root: Path | None = None) -> None:
     """Verify all formal scope, traceability, and numerical bounds of `botge-analysis.tex`."""
     resolved = root if root is not None else repo_root()
@@ -405,5 +575,7 @@ def verify_analysis_tex(root: Path | None = None) -> None:
     tex = tex_path.read_text(encoding='utf-8')
     check_forbidden_tokens(tex)
     check_traceability(tex, root=resolved)
+    check_lean_map(tex, root=resolved)
     check_evaluated_table(tex, root=resolved)
     check_su3_evaluated_table(tex, root=resolved)
+    check_su3d_evaluated_table(tex, root=resolved)

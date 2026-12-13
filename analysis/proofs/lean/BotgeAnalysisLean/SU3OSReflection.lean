@@ -7,11 +7,6 @@ module
 
 public import BotgeAnalysisLean.SU3Lattice
 public import BotgeAnalysisLean.SU3ReflectionPositivity
-public import Mathlib.Analysis.InnerProductSpace.Adjoint
-public import Mathlib.MeasureTheory.Function.L2Space
-
-import Mathlib.MeasureTheory.Integral.DominatedConvergence
-import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
 # Multi-Slice Osterwalder–Schrader Reflection Positivity and Transfer Operator `T_β`
@@ -920,259 +915,58 @@ private theorem aestronglyMeasurable_sliceKernel_right {L : ℕ} (β : ℝ) (u :
     ((continuous_su3SliceTransferKernel β).measurable.comp
       (measurable_const.prodMk measurable_id))).aestronglyMeasurable
 
-private theorem continuous_sliceKernel_left {L : ℕ} (β : ℝ) (v : Fin L → SU3) :
-    Continuous (fun u : Fin L → SU3 => (su3SliceTransferKernel β u v : ℂ)) := by
-  refine Complex.continuous_ofReal.comp ?_
-  unfold su3SliceTransferKernel
-  let F : (Fin L → SU3) → (Fin L → SU3) → ℝ := fun u c =>
-    ∏ r : Fin L, su3TransferKernel β (sliceGaugeAct c u r) (v r)
-  have hF_meas : ∀ u : Fin L → SU3, AEStronglyMeasurable (F u) (rowHaar L) :=
-    fun u => (continuous_slice_prod β u v).aestronglyMeasurable
-  have hF_cont : ∀ c : Fin L → SU3, Continuous (fun u => F u c) := fun c => by
-    dsimp [F]
-    refine continuous_finsetProd _ fun r _ => ?_
-    unfold su3TransferKernel sliceGaugeAct
-    refine Real.continuous_exp.comp (continuous_const.mul (Complex.continuous_re.comp
-      (SU3.continuous_trace.comp ?_)))
-    exact ((continuous_const.mul (continuous_apply r)).mul continuous_const).mul continuous_const
-  refine continuous_of_dominated hF_meas (fun u => ae_of_all _ fun c => ?_)
-    (integrable_const (Real.exp (|β| * (L : ℝ)))) (ae_of_all _ hF_cont)
-  rw [Real.norm_eq_abs, abs_of_nonneg (Finset.prod_nonneg fun r _ =>
-    (su3TransferKernel_pos β _ _).le)]
-  calc
-    F u c ≤ ∏ _r : Fin L, Real.exp |β| :=
-      Finset.prod_le_prod₀ (fun r _ => (su3TransferKernel_pos β _ _).le)
-        (fun r _ => su3TransferKernel_le_exp_abs β _ _)
-    _ = Real.exp (|β| * (L : ℝ)) := by simp [← Real.exp_nat_mul, mul_comm]
+/-- Separable-kernel bundle for the `SU(3)` spatial-slice transfer kernel on `rowHaar L`. -/
+@[expose] noncomputable def su3SeparableKernel (L : ℕ) (β : ℝ) :
+    SeparableKernel (Fin L → SU3) (rowHaar L) where
+  kernel := su3SliceTransferKernel β
+  bound := fun _ => Real.exp (|β| * (L : ℝ) / 2)
+  kernel_meas := (continuous_su3SliceTransferKernel β).measurable
+  kernel_symm := su3SliceTransferKernel_symm β
+  bound_nonneg := fun _ => (Real.exp_pos _).le
+  bound_memLp := memLp_const _
+  kernel_le u v := by
+    rw [abs_of_pos (su3SliceTransferKernel_pos β u v), ← Real.exp_add]
+    have hhalf : |β| * (L : ℝ) / 2 + |β| * (L : ℝ) / 2 = |β| * (L : ℝ) := by ring
+    rw [hhalf]
+    exact su3SliceTransferKernel_le β u v
 
 /-- Pointwise integral operator `(T_β ψ)(u) = ∫ K_L(u, v) ψ(v) dμ(v)` on `Fin L → SU3`. -/
 @[expose] noncomputable def su3TransferRaw (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L))
     (u : Fin L → SU3) : ℂ :=
-  ∫ v : Fin L → SU3, (su3SliceTransferKernel β u v : ℂ) * ψ v ∂rowHaar L
+  (su3SeparableKernel L β).rawOp ψ u
 
 theorem su3TransferRaw_apply (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L))
     (u : Fin L → SU3) :
     su3TransferRaw L β ψ u =
       ∫ v : Fin L → SU3, (su3SliceTransferKernel β u v : ℂ) * ψ v ∂rowHaar L := rfl
 
-private theorem continuous_su3TransferRaw (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L)) :
-    Continuous (su3TransferRaw L β ψ) := by
-  have hψ_int : Integrable (fun v : Fin L → SU3 => ψ v) (rowHaar L) :=
-    (Lp.memLp ψ).integrable (by norm_num)
-  have hmeas : ∀ u : Fin L → SU3,
-      AEStronglyMeasurable (fun v : Fin L → SU3 =>
-        (su3SliceTransferKernel β u v : ℂ) * ψ v) (rowHaar L) := fun u =>
-    (aestronglyMeasurable_sliceKernel_right β u).mul (Lp.aestronglyMeasurable ψ)
-  unfold su3TransferRaw
-  refine continuous_of_dominated hmeas (fun u => ae_of_all _ fun v => ?_)
-    (hψ_int.norm.const_mul (Real.exp (|β| * (L : ℝ)))) (ae_of_all _ fun v => ?_)
-  · rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg (su3SliceTransferKernel_pos β u v).le]
-    exact mul_le_mul_of_nonneg_right (su3SliceTransferKernel_le β u v) (norm_nonneg _)
-  · exact (continuous_sliceKernel_left β v).mul continuous_const
-
-private theorem norm_su3TransferRaw_le (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L))
-    (u : Fin L → SU3) :
-    ‖su3TransferRaw L β ψ u‖ ≤ Real.exp (|β| * (L : ℝ)) * ‖ψ‖ := by
-  have hψ_int : Integrable (fun v : Fin L → SU3 => ψ v) (rowHaar L) :=
-    (Lp.memLp ψ).integrable (by norm_num)
-  have hle_exp : ∫ v : Fin L → SU3, ‖(su3SliceTransferKernel β u v : ℂ) * ψ v‖ ∂rowHaar L ≤
-      Real.exp (|β| * (L : ℝ)) * ∫ v : Fin L → SU3, ‖ψ v‖ ∂rowHaar L := by
-    rw [← integral_const_mul]
-    have hk : AEStronglyMeasurable (fun v : Fin L → SU3 =>
-        (su3SliceTransferKernel β u v : ℂ) * ψ v) (rowHaar L) :=
-      (aestronglyMeasurable_sliceKernel_right β u).mul (Lp.aestronglyMeasurable ψ)
-    refine integral_mono (hψ_int.norm.const_mul _ |>.mono' hk.norm
-      (ae_of_all _ fun v => by
-        rw [Real.norm_eq_abs, abs_norm, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-          abs_of_nonneg (su3SliceTransferKernel_pos β u v).le]
-        exact mul_le_mul_of_nonneg_right (su3SliceTransferKernel_le β u v) (norm_nonneg _)))
-      (hψ_int.norm.const_mul _) (fun v => ?_)
-    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg (su3SliceTransferKernel_pos β u v).le]
-    exact mul_le_mul_of_nonneg_right (su3SliceTransferKernel_le β u v) (norm_nonneg _)
-  have hint_norm_le : ∫ v : Fin L → SU3, ‖ψ v‖ ∂rowHaar L ≤ ‖ψ‖ := by
-    have h1 : (∫ v : Fin L → SU3, ‖ψ v‖ ∂rowHaar L) = (eLpNorm ψ 1 (rowHaar L)).toReal := by
-      rw [eLpNorm_one_eq_lintegral_eNorm]
-      · have hl : (∫⁻ v : Fin L → SU3, ‖ψ v‖ₑ ∂rowHaar L) =
-            ENNReal.ofReal (∫ v : Fin L → SU3, ‖ψ v‖ ∂rowHaar L) := by
-          simp_rw [← ofReal_norm]
-          exact (ofReal_integral_eq_lintegral_ofReal hψ_int.norm
-            (ae_of_all _ fun _ => norm_nonneg _)).symm
-        rw [hl, ENNReal.toReal_ofReal (integral_nonneg fun _ => norm_nonneg _)]
-      · exact Lp.aestronglyMeasurable ψ
-    rw [h1, Lp.norm_def]
-    exact ENNReal.toReal_mono (Lp.memLp ψ).eLpNorm_ne_top
-      (eLpNorm_le_eLpNorm_of_exponent_le (by norm_num : (1 : ℝ≥0∞) ≤ 2))
-  exact (norm_integral_le_integral_norm _).trans
-    (hle_exp.trans (mul_le_mul_of_nonneg_left hint_norm_le (Real.exp_pos _).le))
-
-private theorem integrable_slice_kernel_mul {L : ℕ} (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L))
-    (u : Fin L → SU3) :
-    Integrable (fun v : Fin L → SU3 => (su3SliceTransferKernel β u v : ℂ) * ψ v) (rowHaar L) := by
-  have hψ_int : Integrable (fun v : Fin L → SU3 => ψ v) (rowHaar L) :=
-    (Lp.memLp ψ).integrable (by norm_num)
-  refine (hψ_int.norm.const_mul (Real.exp (|β| * (L : ℝ)))).mono'
-    ((aestronglyMeasurable_sliceKernel_right β u).mul (Lp.aestronglyMeasurable ψ))
-    (ae_of_all _ fun v => ?_)
-  rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
-    abs_of_nonneg (su3SliceTransferKernel_pos β u v).le]
-  exact mul_le_mul_of_nonneg_right (su3SliceTransferKernel_le β u v) (norm_nonneg _)
-
-private theorem memLp_su3TransferRaw (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L)) :
-    MemLp (su3TransferRaw L β ψ) 2 (rowHaar L) :=
-  MemLp.of_bound (continuous_su3TransferRaw L β ψ).aestronglyMeasurable
-    (Real.exp (|β| * (L : ℝ)) * ‖ψ‖) (ae_of_all _ (norm_su3TransferRaw_le L β ψ))
-
-private theorem su3TransferRaw_add (L : ℕ) (β : ℝ) (φ ψ : Lp ℂ 2 (rowHaar L)) :
-    su3TransferRaw L β (φ + ψ) = fun u => su3TransferRaw L β φ u + su3TransferRaw L β ψ u := by
-  funext u
-  unfold su3TransferRaw
-  have hae : (fun v : Fin L → SU3 => (su3SliceTransferKernel β u v : ℂ) * (φ + ψ) v) =ᵐ[rowHaar L]
-      fun v => (su3SliceTransferKernel β u v : ℂ) * φ v +
-        (su3SliceTransferKernel β u v : ℂ) * ψ v := by
-    filter_upwards [Lp.coeFn_add φ ψ] with v hv
-    rw [Pi.add_apply] at hv
-    rw [hv, mul_add]
-  rw [integral_congr_ae hae,
-    integral_add (integrable_slice_kernel_mul β φ u) (integrable_slice_kernel_mul β ψ u)]
-
-private theorem su3TransferRaw_smul (L : ℕ) (β : ℝ) (c : ℂ) (ψ : Lp ℂ 2 (rowHaar L)) :
-    su3TransferRaw L β (c • ψ) = fun u => c * su3TransferRaw L β ψ u := by
-  funext u
-  unfold su3TransferRaw
-  have hae : (fun v : Fin L → SU3 => (su3SliceTransferKernel β u v : ℂ) * (c • ψ) v) =ᵐ[rowHaar L]
-      fun v => c * ((su3SliceTransferKernel β u v : ℂ) * ψ v) := by
-    filter_upwards [Lp.coeFn_smul c ψ] with v hv
-    rw [Pi.smul_apply, smul_eq_mul] at hv
-    rw [hv]
-    ring
-  rw [integral_congr_ae hae, integral_const_mul]
-
-private noncomputable def su3TransferLinear (L : ℕ) (β : ℝ) :
-    Lp ℂ 2 (rowHaar L) →ₗ[ℂ] Lp ℂ 2 (rowHaar L) where
-  toFun ψ := (memLp_su3TransferRaw L β ψ).toLp (su3TransferRaw L β ψ)
-  map_add' φ ψ := by
-    ext
-    have h1 := MemLp.coeFn_toLp (memLp_su3TransferRaw L β (φ + ψ))
-    have h2 := Lp.coeFn_add ((memLp_su3TransferRaw L β φ).toLp (su3TransferRaw L β φ))
-      ((memLp_su3TransferRaw L β ψ).toLp (su3TransferRaw L β ψ))
-    have h3 := MemLp.coeFn_toLp (memLp_su3TransferRaw L β φ)
-    have h4 := MemLp.coeFn_toLp (memLp_su3TransferRaw L β ψ)
-    filter_upwards [h1, h2, h3, h4] with v hv1 hv2 hv3 hv4
-    rw [hv1, su3TransferRaw_add, hv2, Pi.add_apply, hv3, hv4]
-  map_smul' c ψ := by
-    ext
-    have h1 := MemLp.coeFn_toLp (memLp_su3TransferRaw L β (c • ψ))
-    have h2 := Lp.coeFn_smul c ((memLp_su3TransferRaw L β ψ).toLp (su3TransferRaw L β ψ))
-    have h3 := MemLp.coeFn_toLp (memLp_su3TransferRaw L β ψ)
-    filter_upwards [h1, h2, h3] with v hv1 hv2 hv3
-    rw [hv1, su3TransferRaw_smul, RingHom.id_apply, hv2, Pi.smul_apply, smul_eq_mul, hv3]
-
 /-- Bounded linear Wilson transfer operator `T_β` on `L²(Fin L → SU3, rowHaar L)`. -/
 noncomputable def su3TransferOp (L : ℕ) (β : ℝ) :
     Lp ℂ 2 (rowHaar L) →L[ℂ] Lp ℂ 2 (rowHaar L) :=
-  (su3TransferLinear L β).mkContinuous (Real.exp (|β| * (L : ℝ))) fun ψ => by
-    change ‖(memLp_su3TransferRaw L β ψ).toLp (su3TransferRaw L β ψ)‖ ≤
-      Real.exp (|β| * (L : ℝ)) * ‖ψ‖
-    rw [Lp.norm_toLp]
-    have hbd := eLpNorm_le_of_ae_bound (μ := rowHaar L) (p := 2)
-      (continuous_su3TransferRaw L β ψ).measurable.aestronglyMeasurable
-      (ae_of_all _ (norm_su3TransferRaw_le L β ψ))
-    have hprob : (rowHaar L Set.univ) ^ (ENNReal.toReal 2)⁻¹ = 1 := by simp
-    rw [hprob, one_mul] at hbd
-    exact (ENNReal.toReal_mono ENNReal.ofReal_ne_top hbd).trans_eq
-      (ENNReal.toReal_ofReal (mul_nonneg (Real.exp_pos _).le (norm_nonneg _)))
+  (su3SeparableKernel L β).transferOp
 
 theorem su3TransferOp_apply_ae (L : ℕ) (β : ℝ) (ψ : Lp ℂ 2 (rowHaar L)) :
     su3TransferOp L β ψ =ᵐ[rowHaar L] su3TransferRaw L β ψ :=
-  MemLp.coeFn_toLp (memLp_su3TransferRaw L β ψ)
+  (su3SeparableKernel L β).transferOp_apply_ae ψ
 
 theorem su3TransferOp_isSymmetric (L : ℕ) (β : ℝ) :
-    (su3TransferOp L β).toLinearMap.IsSymmetric := by
-  intro φ ψ
-  rw [L2.inner_def, L2.inner_def]
-  have h1 :
-      (∫ u : Fin L → SU3, ⟪(su3TransferOp L β φ) u, ψ u⟫_ℂ ∂rowHaar L) =
-        ∫ u : Fin L → SU3,
-          (∫ v : Fin L → SU3, star (φ v) * (su3SliceTransferKernel β u v : ℂ) * ψ u ∂rowHaar L)
-          ∂rowHaar L := by
-    refine integral_congr_ae ?_
-    filter_upwards [su3TransferOp_apply_ae L β φ] with u hu
-    rw [hu, RCLike.inner_apply]
-    unfold su3TransferRaw
-    have hstar :
-        starRingEnd ℂ (∫ v : Fin L → SU3, (su3SliceTransferKernel β u v : ℂ) * φ v ∂rowHaar L) =
-          ∫ v : Fin L → SU3, star (φ v) * (su3SliceTransferKernel β u v : ℂ) ∂rowHaar L := by
-      rw [← integral_conj]
-      refine integral_congr_ae (ae_of_all _ fun v => ?_)
-      simp [mul_comm]
-    rw [hstar, ← integral_const_mul]
-    refine integral_congr_ae (ae_of_all _ fun v => by ring)
-  have h2 :
-      (∫ u : Fin L → SU3, ⟪φ u, (su3TransferOp L β ψ) u⟫_ℂ ∂rowHaar L) =
-        ∫ u : Fin L → SU3,
-          (∫ v : Fin L → SU3, star (φ u) * (su3SliceTransferKernel β u v : ℂ) * ψ v ∂rowHaar L)
-          ∂rowHaar L := by
-    refine integral_congr_ae ?_
-    filter_upwards [su3TransferOp_apply_ae L β ψ] with u hu
-    rw [hu, RCLike.inner_apply, starRingEnd_apply]
-    unfold su3TransferRaw
-    rw [← integral_mul_const]
-    refine integral_congr_ae (ae_of_all _ fun v => by ring)
-  dsimp only [ContinuousLinearMap.coe_coe]
-  rw [h1, h2]
-  have hφ_int : Integrable (fun u : Fin L → SU3 => φ u) (rowHaar L) :=
-    (Lp.memLp φ).integrable (by norm_num)
-  have hψ_int : Integrable (fun v : Fin L → SU3 => ψ v) (rowHaar L) :=
-    (Lp.memLp ψ).integrable (by norm_num)
-  have hint_prod : Integrable (fun p : (Fin L → SU3) × (Fin L → SU3) =>
-      star (φ p.2) * (su3SliceTransferKernel β p.1 p.2 : ℂ) * ψ p.1)
-      ((rowHaar L).prod (rowHaar L)) := by
-    have hm : AEStronglyMeasurable (fun p : (Fin L → SU3) × (Fin L → SU3) =>
-        star (φ p.2) * (su3SliceTransferKernel β p.1 p.2 : ℂ) * ψ p.1)
-        ((rowHaar L).prod (rowHaar L)) :=
-      (((Complex.conjCLE.toContinuousLinearMap.integrable_comp
-          (hφ_int.comp_snd (μ := rowHaar L))).aestronglyMeasurable).mul
-        (Complex.continuous_ofReal.measurable.comp
-          (continuous_su3SliceTransferKernel β).measurable).aestronglyMeasurable).mul
-        (hψ_int.aestronglyMeasurable.comp_fst)
-    refine (((hψ_int.norm.const_mul (Real.exp (|β| * (L : ℝ)))).mul_prod hφ_int.norm)).mono' hm
-      (ae_of_all _ fun p => ?_)
-    rw [norm_mul, norm_mul, norm_star, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg (su3SliceTransferKernel_pos β p.1 p.2).le]
-    calc
-      ‖φ p.2‖ * su3SliceTransferKernel β p.1 p.2 * ‖ψ p.1‖
-          ≤ ‖φ p.2‖ * Real.exp (|β| * (L : ℝ)) * ‖ψ p.1‖ :=
-            mul_le_mul_of_nonneg_right
-              (mul_le_mul_of_nonneg_left (su3SliceTransferKernel_le β p.1 p.2) (norm_nonneg _))
-              (norm_nonneg _)
-      _ = Real.exp (|β| * (L : ℝ)) * ‖ψ p.1‖ * ‖φ p.2‖ := by ring
-  rw [integral_integral_swap hint_prod]
-  refine integral_congr_ae (ae_of_all _ fun v => integral_congr_ae (ae_of_all _ fun u => ?_))
-  dsimp only
-  rw [su3SliceTransferKernel_symm]
+    (su3TransferOp L β).toLinearMap.IsSymmetric :=
+  (su3SeparableKernel L β).transferOp_isSymmetric
 
 theorem su3TransferOp_isSelfAdjoint (L : ℕ) (β : ℝ) : IsSelfAdjoint (su3TransferOp L β) :=
-  ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mpr (su3TransferOp_isSymmetric L β)
+  (su3SeparableKernel L β).transferOp_isSelfAdjoint
 
 theorem su3TransferOp_pos_semidef (L : ℕ) {β : ℝ} (hβ : 0 ≤ β) (ψ : Lp ℂ 2 (rowHaar L)) :
     0 ≤ (⟪ψ, su3TransferOp L β ψ⟫_ℂ).re ∧ (⟪ψ, su3TransferOp L β ψ⟫_ℂ).im = 0 := by
-  have hψ_int : Integrable (fun u : Fin L → SU3 => ψ u) (rowHaar L) :=
-    (Lp.memLp ψ).integrable (by norm_num)
-  have hinner :
-      ⟪ψ, su3TransferOp L β ψ⟫_ℂ =
-        ∫ u : Fin L → SU3, ∫ v : Fin L → SU3,
-          star (ψ u) * (su3SliceTransferKernel β u v : ℂ) * ψ v ∂rowHaar L ∂rowHaar L := by
-    rw [L2.inner_def]
-    refine integral_congr_ae ?_
-    filter_upwards [su3TransferOp_apply_ae L β ψ] with u hu
-    rw [hu, RCLike.inner_apply, starRingEnd_apply]
-    unfold su3TransferRaw
-    rw [← integral_mul_const]
-    refine integral_congr_ae (ae_of_all _ fun v => by ring)
-  rw [hinner]
-  exact su3SliceTransferKernel_integral_pos (rowHaar L) hβ id measurable_id (fun u => ψ u) hψ_int
+  refine (su3SeparableKernel L β).transferOp_pos_semidef (fun w hw_meas hw_bd => ?_) ψ
+  have hw_int : Integrable w (rowHaar L) := by
+    have hneg : Real.exp (-(|β| * (L : ℝ) / 2)) * Real.exp (|β| * (L : ℝ) / 2) = 1 := by
+      rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
+    refine (hw_bd.const_mul (Real.exp (-(|β| * (L : ℝ) / 2)))).mono' hw_meas
+      (ae_of_all _ fun u => ?_)
+    dsimp [su3SeparableKernel]
+    rw [← mul_assoc, hneg, one_mul]
+  exact su3SliceTransferKernel_integral_pos (rowHaar L) hβ id measurable_id w hw_int
 
 theorem su3TransferOp_comp_gaugeAct (L : ℕ) (β : ℝ) (g : Fin L → SU3)
     (ψ : Lp ℂ 2 (rowHaar L)) :
@@ -1184,7 +978,7 @@ theorem su3TransferOp_comp_gaugeAct (L : ℕ) (β : ℝ) (g : Fin L → SU3)
   have h2 := su3TransferOp_apply_ae L β ψ
   filter_upwards [h1, h2] with u' hu1 hu2
   rw [hu1, hu2]
-  unfold su3TransferRaw
+  rw [su3TransferRaw_apply, su3TransferRaw_apply]
   have hcoe := Lp.coeFn_compMeasurePreserving ψ (measurePreserving_sliceGaugeAct L g)
   have hae : (fun v : Fin L → SU3 => (su3SliceTransferKernel β u' v : ℂ) *
       (Lp.compMeasurePreserving (sliceGaugeAct g)
@@ -1223,7 +1017,7 @@ theorem gaugeAct_comp_su3TransferOp (L : ℕ) (β : ℝ) (g : Fin L → SU3)
       fun u' => su3TransferRaw L β ψ (sliceGaugeAct g u') := hmp.quasiMeasurePreserving.ae h1
   filter_upwards [hcoe, h1, h1_comp] with u' hu_coe hu1 hu1_c
   rw [hu_coe, Function.comp_apply, hu1_c, hu1]
-  unfold su3TransferRaw
+  rw [su3TransferRaw_apply, su3TransferRaw_apply]
   refine integral_congr_ae (ae_of_all _ fun v => ?_)
   have hg := su3SliceTransferKernel_gauge β g (fun _ => 1) u' v
   rw [sliceGaugeAct_one] at hg

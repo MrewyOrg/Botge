@@ -46,6 +46,20 @@ private def su3EvalRowToJson (r : SU3EvalRow) : Lean.Json :=
     , ("torus_ratio_4x4_lo_1e6", Lean.Json.num r.torusRatio4x4Lo)
     , ("torus_ratio_4x4_hi_1e6", Lean.Json.num r.torusRatio4x4Hi) ]
 
+private def su3dEvalRowToJson (r : SU3DEvalRow) : Lean.Json :=
+  Lean.Json.mkObj
+    [ ("dim", Lean.Json.num r.dim)
+    , ("beta_num", Lean.Json.num r.betaNum)
+    , ("beta_den", Lean.Json.num r.betaDen)
+    , ("plaq_z_lo_1e6", Lean.Json.num r.plaqZLo)
+    , ("plaq_z_hi_1e6", Lean.Json.num r.plaqZHi)
+    , ("eta_lo_1e6", Lean.Json.num r.etaLo)
+    , ("eta_hi_1e6", Lean.Json.num r.etaHi)
+    , ("sigma_lb_lo_1e6", Lean.Json.num r.sigmaLBlo)
+    , ("sigma_lb_hi_1e6", Lean.Json.num r.sigmaLBhi)
+    , ("mass_gap_lb_lo_1e6", Lean.Json.num r.massGapLBlo)
+    , ("mass_gap_lb_hi_1e6", Lean.Json.num r.massGapLBhi) ]
+
 private def su3CouplingToJson (c : ℕ × ℕ) : Lean.Json :=
   Lean.Json.mkObj
     [ ("beta_num", Lean.Json.num c.1)
@@ -96,7 +110,31 @@ private def theoremLabelsJson : Lean.Json :=
         , ("lean", "BotgeAnalysisLean.Paper.thm_su3_reflection_positivity") ]
      , Lean.Json.mkObj
         [ ("tex", "prop:su3-certificate")
-        , ("lean", "BotgeAnalysisLean.Paper.prop_su3_certificate") ] ]
+        , ("lean", "BotgeAnalysisLean.Paper.prop_su3_certificate") ]
+     , Lean.Json.mkObj
+        [ ("tex", "def:su3d-lattice")
+        , ("lean", "BotgeAnalysisLean.Paper.def_su3d_lattice") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3d-elitzur-center")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3d_elitzur_center") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3d-os-reflection")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3d_os_reflection") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:kotecky-preiss")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_kotecky_preiss") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3d-polymer-convergence")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3d_polymer_convergence") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3d-area-law")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3d_area_law") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3d-glueball-gap")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3d_glueball_gap") ]
+     , Lean.Json.mkObj
+        [ ("tex", "prop:su3d-certificate")
+        , ("lean", "BotgeAnalysisLean.Paper.prop_su3d_certificate") ] ]
 
 private def su3DomainJson : Lean.Json :=
   Lean.Json.mkObj
@@ -134,7 +172,9 @@ def specJson : Lean.Json :=
     , ("theorems", theoremLabelsJson)
     , ("evaluated_rows", Lean.Json.arr (evaluatedRows.toArray.map evalRowToJson))
     , ("su3_domain", su3DomainJson)
-    , ("su3_evaluated_rows", Lean.Json.arr (su3EvaluatedRows.toArray.map su3EvalRowToJson)) ]
+    , ("su3_evaluated_rows", Lean.Json.arr (su3EvaluatedRows.toArray.map su3EvalRowToJson))
+    , ("su3d_evaluated_rows",
+        Lean.Json.arr (su3dEvaluatedRows.toArray.map su3dEvalRowToJson)) ]
 
 /-- Print canonical formatted JSON specification to stdout. -/
 def main : IO Unit :=

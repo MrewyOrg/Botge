@@ -1,8 +1,12 @@
 # Botge analysis sidecar
 
 CPU-only harmonic Euclidean path integral engine (`measure.py`, `operators.py`, `path_integral.py`,
-`depict.py`), FastAPI sidecar (`server.py`), and formal proofs (`proofs/`) covering Part I (1D
-harmonic path integral) and Part II (2D $\mathrm{SU}(3)$ Wilson lattice gauge theory).
+`depict.py`), FastAPI sidecar (`server.py`, executing Part I), and formal proofs (`proofs/`)
+covering Part I (1D harmonic path integral with OS reflection positivity and Hermite spectrum), Part
+II (2D $\mathrm{SU}(3)$ Wilson lattice gauge theory; formal specification only), and Part III
+($D$-dimensional $\mathrm{SU}(3)$ strong-coupling area law, glueball mass gap, and weak-coupling
+bridges; formal specification only) on shared `Embedding.lean`, `TransferOperator.lean`, and
+`FixedInterval.lean` foundations.
 
 ## Quick commands
 

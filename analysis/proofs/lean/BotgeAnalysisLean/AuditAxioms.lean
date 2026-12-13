@@ -41,7 +41,10 @@ def texLabels : List (String × List Name) := [
   ("thm:discrete-mehler", [`BotgeAnalysisLean.Paper.thm_discrete_mehler]),
   ("def:gibbs-measure", [`BotgeAnalysisLean.Paper.def_gibbs_measure]),
   ("thm:continuum-limit", [`BotgeAnalysisLean.Paper.thm_continuum_limit]),
-  ("thm:reflection-positivity", [`BotgeAnalysisLean.Paper.thm_reflection_positivity]),
+  ("thm:reflection-positivity", [
+    `BotgeAnalysisLean.Paper.thm_reflection_positivity,
+    `BotgeAnalysisLean.Paper.thm_harmonic_os_reflection_transfer
+  ]),
   ("prop:certificate", [`BotgeAnalysisLean.Paper.prop_certificate]),
   ("def:su3-embedding", [`BotgeAnalysisLean.Paper.def_su3_embedding]),
   ("thm:su3-gauge-invariance", [`BotgeAnalysisLean.Paper.thm_su3_gauge_invariance,
@@ -66,7 +69,15 @@ def texLabels : List (String × List Name) := [
     `BotgeAnalysisLean.Paper.thm_su3_continuum_ym2_strong]),
   ("thm:su3-reflection-positivity", [`BotgeAnalysisLean.Paper.thm_su3_reflection_positivity,
     `BotgeAnalysisLean.Paper.thm_su3_os_reflection_transfer]),
-  ("prop:su3-certificate", [`BotgeAnalysisLean.Paper.prop_su3_certificate])]
+  ("prop:su3-certificate", [`BotgeAnalysisLean.Paper.prop_su3_certificate]),
+  ("def:su3d-lattice", [`BotgeAnalysisLean.Paper.def_su3d_lattice]),
+  ("thm:su3d-elitzur-center", [`BotgeAnalysisLean.Paper.thm_su3d_elitzur_center]),
+  ("thm:su3d-os-reflection", [`BotgeAnalysisLean.Paper.thm_su3d_os_reflection]),
+  ("thm:kotecky-preiss", [`BotgeAnalysisLean.Paper.thm_kotecky_preiss]),
+  ("thm:su3d-polymer-convergence", [`BotgeAnalysisLean.Paper.thm_su3d_polymer_convergence]),
+  ("thm:su3d-area-law", [`BotgeAnalysisLean.Paper.thm_su3d_area_law]),
+  ("thm:su3d-glueball-gap", [`BotgeAnalysisLean.Paper.thm_su3d_glueball_gap]),
+  ("prop:su3d-certificate", [`BotgeAnalysisLean.Paper.prop_su3d_certificate])]
 
 /-- Whether a declaration belongs to a `BotgeAnalysisLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

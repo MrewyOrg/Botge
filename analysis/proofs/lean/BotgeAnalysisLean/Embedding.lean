@@ -117,70 +117,79 @@ theorem orderKey_label_independent {α β : Type} [LT α] (hash : α → UInt64)
         (orderLt hash z x₁.id ↔ orderLt hash z x₂.id)) :=
   ⟨rfl, fun _ => ⟨Iff.rfl, Iff.rfl⟩⟩
 
-/-- Symmetric coordinate `x_i = -2 + 4 i / (M - 1)` on `[-2, 2]`. -/
-noncomputable def gridCoord (M : ℕ) (i : Fin M) : ℝ :=
-  -2 + 4 * (i.1 : ℝ) / ((M : ℝ) - 1)
+/-- Generic affine grid coordinate `g_{[lo, hi], M}(i) = lo + (hi - lo) i / (M - 1)`. -/
+noncomputable def affineGridCoord (lo hi : ℝ) (M : ℕ) (i : Fin M) : ℝ :=
+  lo + (hi - lo) * (i.1 : ℝ) / ((M : ℝ) - 1)
 
-theorem gridCoord_mem_Icc {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
-    -2 ≤ gridCoord M i ∧ gridCoord M i ≤ 2 := by
-  unfold gridCoord
+theorem affineGridCoord_mem_Icc {lo hi : ℝ} (hlo : lo < hi) {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
+    lo ≤ affineGridCoord lo hi M i ∧ affineGridCoord lo hi M i ≤ hi := by
+  unfold affineGridCoord
   have hm1 : (0 : ℝ) < (M : ℝ) - 1 := by
     have : (2 : ℝ) ≤ M := by exact_mod_cast hM
     linarith
+  have hspan : 0 < hi - lo := sub_pos.mpr hlo
   have hi0 : (0 : ℝ) ≤ i.1 := Nat.cast_nonneg i.1
   have him : (i.1 : ℝ) ≤ (M : ℝ) - 1 := by
     have hlt : i.1 + 1 ≤ M := i.2
     have : (i.1 : ℝ) + 1 ≤ M := by exact_mod_cast hlt
     linarith
   constructor
-  · have : 0 ≤ 4 * (i.1 : ℝ) / ((M : ℝ) - 1) := div_nonneg (mul_nonneg (by norm_num) hi0) hm1.le
+  · have : 0 ≤ (hi - lo) * (i.1 : ℝ) / ((M : ℝ) - 1) :=
+      div_nonneg (mul_nonneg hspan.le hi0) hm1.le
     linarith
-  · have hdiv : 4 * (i.1 : ℝ) / ((M : ℝ) - 1) ≤ 4 := by
+  · have hdiv : (hi - lo) * (i.1 : ℝ) / ((M : ℝ) - 1) ≤ hi - lo := by
       rw [div_le_iff₀ hm1]
-      linarith
+      nlinarith
     linarith
 
-theorem gridCoord_strictMono {M : ℕ} (hM : 2 ≤ M) {i j : Fin M} (hij : i.1 < j.1) :
-    gridCoord M i < gridCoord M j := by
-  unfold gridCoord
+theorem affineGridCoord_strictMono {lo hi : ℝ} (hlo : lo < hi) {M : ℕ} (hM : 2 ≤ M)
+    {i j : Fin M} (hij : i.1 < j.1) :
+    affineGridCoord lo hi M i < affineGridCoord lo hi M j := by
+  unfold affineGridCoord
   have hm1 : (0 : ℝ) < (M : ℝ) - 1 := by
     have : (2 : ℝ) ≤ M := by exact_mod_cast hM
     linarith
+  have hspan : 0 < hi - lo := sub_pos.mpr hlo
   have hijR : (i.1 : ℝ) < (j.1 : ℝ) := Nat.cast_lt.mpr hij
   gcongr
 
-/-- Total nearest-grid index `π_M(φ)` via `floor((clamp(φ, -2, 2) + 2)(M - 1)/4 + 1/2)`. -/
-noncomputable def projectNat (M : ℕ) (φ : ℝ) : ℕ :=
+/-- Generic nearest-grid index on `[lo, hi]`. -/
+noncomputable def affineProjectNat (lo hi : ℝ) (M : ℕ) (x : ℝ) : ℕ :=
   Int.toNat (min ((M : ℤ) - 1)
-    (max 0 ⌊(min 2 (max (-2) φ) + 2) * ((M : ℝ) - 1) / 4 + 1 / 2⌋))
+    (max 0 ⌊(min hi (max lo x) - lo) * ((M : ℝ) - 1) / (hi - lo) + 1 / 2⌋))
 
-theorem projectNat_lt {M : ℕ} (hM : 2 ≤ M) (φ : ℝ) : projectNat M φ < M := by
-  unfold projectNat
+theorem affineProjectNat_lt (lo hi : ℝ) {M : ℕ} (hM : 2 ≤ M) (x : ℝ) :
+    affineProjectNat lo hi M x < M := by
+  unfold affineProjectNat
   have h1 : min ((M : ℤ) - 1)
-      (max 0 ⌊(min 2 (max (-2) φ) + 2) * ((M : ℝ) - 1) / 4 + 1 / 2⌋) ≤ (M : ℤ) - 1 :=
+      (max 0 ⌊(min hi (max lo x) - lo) * ((M : ℝ) - 1) / (hi - lo) + 1 / 2⌋) ≤
+        (M : ℤ) - 1 :=
     min_le_left _ _
   have h0 : (0 : ℤ) ≤ min ((M : ℤ) - 1)
-      (max 0 ⌊(min 2 (max (-2) φ) + 2) * ((M : ℝ) - 1) / 4 + 1 / 2⌋) :=
+      (max 0 ⌊(min hi (max lo x) - lo) * ((M : ℝ) - 1) / (hi - lo) + 1 / 2⌋) :=
     le_min (by omega) (le_max_left _ _)
   omega
 
-/-- Total nearest-grid projection into `Fin M`. -/
-noncomputable def projectGrid (M : ℕ) (hM : 2 ≤ M) (φ : ℝ) : Fin M :=
-  ⟨projectNat M φ, projectNat_lt hM φ⟩
+/-- Generic nearest-grid projection into `Fin M` on `[lo, hi]`. -/
+noncomputable def affineProjectGrid (lo hi : ℝ) (M : ℕ) (hM : 2 ≤ M) (x : ℝ) : Fin M :=
+  ⟨affineProjectNat lo hi M x, affineProjectNat_lt lo hi hM x⟩
 
-theorem projectGrid_gridCoord {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
-    projectGrid M hM (gridCoord M i) = i := by
+theorem affineProjectGrid_coord {lo hi : ℝ} (hlo : lo < hi) {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
+    affineProjectGrid lo hi M hM (affineGridCoord lo hi M i) = i := by
   apply Fin.ext
-  simp only [projectGrid, projectNat]
-  have hmem := gridCoord_mem_Icc hM i
-  have hclamp : min 2 (max (-2) (gridCoord M i)) = gridCoord M i := by
+  simp only [affineProjectGrid, affineProjectNat]
+  have hmem := affineGridCoord_mem_Icc hlo hM i
+  have hclamp : min hi (max lo (affineGridCoord lo hi M i)) = affineGridCoord lo hi M i := by
     rw [max_eq_right hmem.1, min_eq_right hmem.2]
   have hm1 : (M : ℝ) - 1 ≠ 0 := by
     have : (2 : ℝ) ≤ M := by exact_mod_cast hM
     linarith
-  have hcoord : (gridCoord M i + 2) * ((M : ℝ) - 1) / 4 + 1 / 2 = (i.1 : ℝ) + 1 / 2 := by
-    unfold gridCoord
-    field_simp [hm1]
+  have hspan : hi - lo ≠ 0 := (sub_pos.mpr hlo).ne'
+  have hcoord :
+      (affineGridCoord lo hi M i - lo) * ((M : ℝ) - 1) / (hi - lo) + 1 / 2 =
+        (i.1 : ℝ) + 1 / 2 := by
+    unfold affineGridCoord
+    field_simp [hm1, hspan]
     ring
   have hfloor : ⌊(i.1 : ℝ) + 1 / 2⌋ = (i.1 : ℤ) := by
     rw [Int.floor_eq_iff]
@@ -192,14 +201,14 @@ theorem projectGrid_gridCoord {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
   rw [max_eq_right hi0, min_eq_right him]
   exact Int.toNat_natCast i.1
 
-theorem projectGrid_clamp_lo {M : ℕ} (hM : 2 ≤ M) {φ : ℝ} (hφ : φ ≤ -2) :
-    (projectGrid M hM φ).1 = 0 := by
-  simp only [projectGrid, projectNat]
-  have hclamp : min 2 (max (-2) φ) = -2 := by
-    rw [max_eq_left hφ]
-    norm_num
+theorem affineProjectGrid_clamp_lo {lo hi : ℝ} (hlo : lo < hi) {M : ℕ} (hM : 2 ≤ M)
+    {x : ℝ} (hx : x ≤ lo) :
+    (affineProjectGrid lo hi M hM x).1 = 0 := by
+  simp only [affineProjectGrid, affineProjectNat]
+  have hclamp : min hi (max lo x) = lo := by
+    rw [max_eq_left hx, min_eq_right hlo.le]
   rw [hclamp]
-  have hval : (-2 + 2 : ℝ) * ((M : ℝ) - 1) / 4 + 1 / 2 = 1 / 2 := by ring
+  have hval : (lo - lo) * ((M : ℝ) - 1) / (hi - lo) + 1 / 2 = 1 / 2 := by ring
   rw [hval]
   have hfloor : ⌊(1 / 2 : ℝ)⌋ = 0 := by
     rw [Int.floor_eq_iff]
@@ -207,19 +216,18 @@ theorem projectGrid_clamp_lo {M : ℕ} (hM : 2 ≤ M) {φ : ℝ} (hφ : φ ≤ -
   rw [hfloor]
   simp
 
-theorem projectGrid_clamp_hi {M : ℕ} (hM : 2 ≤ M) {φ : ℝ} (hφ : 2 ≤ φ) :
-    (projectGrid M hM φ).1 = M - 1 := by
-  simp only [projectGrid, projectNat]
-  have hclamp : min 2 (max (-2) φ) = 2 := by
-    rw [max_eq_right (by linarith), min_eq_left hφ]
+theorem affineProjectGrid_clamp_hi {lo hi : ℝ} (hlo : lo < hi) {M : ℕ} (hM : 2 ≤ M)
+    {x : ℝ} (hx : hi ≤ x) :
+    (affineProjectGrid lo hi M hM x).1 = M - 1 := by
+  simp only [affineProjectGrid, affineProjectNat]
+  have hclamp : min hi (max lo x) = hi := by
+    rw [max_eq_right (le_trans hlo.le hx), min_eq_left hx]
   rw [hclamp]
-  have hval : (2 + 2 : ℝ) * ((M : ℝ) - 1) / 4 + 1 / 2 = ((M - 1 : ℕ) : ℝ) + 1 / 2 := by
-    have : (1 : ℝ) ≤ M := by
-      have : (2 : ℝ) ≤ M := by exact_mod_cast hM
-      linarith
+  have hspan : hi - lo ≠ 0 := (sub_pos.mpr hlo).ne'
+  have hval : (hi - lo) * ((M : ℝ) - 1) / (hi - lo) + 1 / 2 = ((M - 1 : ℕ) : ℝ) + 1 / 2 := by
     rw [Nat.cast_sub (by omega)]
     push_cast
-    ring
+    field_simp [hspan]
   rw [hval]
   have hfloor : ⌊((M - 1 : ℕ) : ℝ) + 1 / 2⌋ = ((M - 1 : ℕ) : ℤ) := by
     rw [Int.floor_eq_iff]
@@ -230,6 +238,41 @@ theorem projectGrid_clamp_hi {M : ℕ} (hM : 2 ≤ M) {φ : ℝ} (hφ : 2 ≤ φ
   have hm : ((M - 1 : ℕ) : ℤ) = (M : ℤ) - 1 := by omega
   rw [max_eq_right h0, hm, min_self]
   omega
+
+/-- Symmetric coordinate `x_i = -2 + 4 i / (M - 1)` on `[-2, 2]`. -/
+noncomputable def gridCoord (M : ℕ) (i : Fin M) : ℝ :=
+  affineGridCoord (-2) 2 M i
+
+theorem gridCoord_mem_Icc {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
+    -2 ≤ gridCoord M i ∧ gridCoord M i ≤ 2 :=
+  affineGridCoord_mem_Icc (by norm_num : (-2 : ℝ) < 2) hM i
+
+theorem gridCoord_strictMono {M : ℕ} (hM : 2 ≤ M) {i j : Fin M} (hij : i.1 < j.1) :
+    gridCoord M i < gridCoord M j :=
+  affineGridCoord_strictMono (by norm_num : (-2 : ℝ) < 2) hM hij
+
+/-- Total nearest-grid index `π_M(φ)` via `floor((clamp(φ, -2, 2) + 2)(M - 1)/4 + 1/2)`. -/
+noncomputable def projectNat (M : ℕ) (φ : ℝ) : ℕ :=
+  affineProjectNat (-2) 2 M φ
+
+theorem projectNat_lt {M : ℕ} (hM : 2 ≤ M) (φ : ℝ) : projectNat M φ < M :=
+  affineProjectNat_lt (-2) 2 hM φ
+
+/-- Total nearest-grid projection into `Fin M`. -/
+noncomputable def projectGrid (M : ℕ) (hM : 2 ≤ M) (φ : ℝ) : Fin M :=
+  affineProjectGrid (-2) 2 M hM φ
+
+theorem projectGrid_gridCoord {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
+    projectGrid M hM (gridCoord M i) = i :=
+  affineProjectGrid_coord (by norm_num : (-2 : ℝ) < 2) hM i
+
+theorem projectGrid_clamp_lo {M : ℕ} (hM : 2 ≤ M) {φ : ℝ} (hφ : φ ≤ -2) :
+    (projectGrid M hM φ).1 = 0 :=
+  affineProjectGrid_clamp_lo (by norm_num : (-2 : ℝ) < 2) hM hφ
+
+theorem projectGrid_clamp_hi {M : ℕ} (hM : 2 ≤ M) {φ : ℝ} (hφ : 2 ≤ φ) :
+    (projectGrid M hM φ).1 = M - 1 :=
+  affineProjectGrid_clamp_hi (by norm_num : (-2 : ℝ) < 2) hM hφ
 
 /-- Combined `def:embedding` specification statement. -/
 theorem def_embedding {α β : Type} [LinearOrder α] (hash : α → UInt64)

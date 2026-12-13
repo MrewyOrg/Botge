@@ -6,6 +6,7 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysisLean.Gibbs
+public import BotgeAnalysisLean.TransferOperator
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.FourierTransform
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 
@@ -40,6 +41,58 @@ theorem transferKernel_pos {a : ℝ} (ha : 0 < a) (ω x y : ℝ) :
     0 < transferKernel a ω x y := by
   unfold transferKernel
   exact mul_pos (Real.rpow_pos_of_pos (by positivity) _) (Real.exp_pos _)
+
+theorem transferKernel_parity (a ω x y : ℝ) :
+    transferKernel a ω (-x) (-y) = transferKernel a ω x y := by
+  unfold transferKernel
+  have h1 : (-x - -y) ^ 2 = (x - y) ^ 2 := by ring
+  have h2 : (-x) ^ 2 + (-y) ^ 2 = x ^ 2 + y ^ 2 := by ring
+  rw [h1, h2]
+
+theorem exp_neg_sq_div_two_mul_eq_complex_integral {a : ℝ} (ha : 0 < a) (u : ℝ) :
+    ((Real.exp (-u ^ 2 / (2 * a)) : ℝ) : ℂ) =
+      (Real.sqrt (a / (2 * Real.pi)) : ℂ) *
+        ∫ p : ℝ, Complex.exp (I * (p : ℂ) * (u : ℂ)) * (Real.exp (-(a / 2) * p ^ 2) : ℂ) := by
+  have hb : 0 < (((a / 2 : ℝ) : ℂ)).re := by
+    simp only [ofReal_re]
+    linarith
+  have hfg := fourierIntegral_gaussian hb (u : ℂ)
+  have hrhs :
+      (↑Real.pi / ((a / 2 : ℝ) : ℂ)) ^ (1 / 2 : ℂ) *
+          Complex.exp (-(u : ℂ) ^ 2 / (4 * ((a / 2 : ℝ) : ℂ))) =
+        (Real.sqrt (2 * Real.pi / a) : ℂ) * (Real.exp (-u ^ 2 / (2 * a)) : ℂ) := by
+    have hc1 : (↑Real.pi / ((a / 2 : ℝ) : ℂ)) ^ (1 / 2 : ℂ) =
+        ((Real.sqrt (2 * Real.pi / a) : ℝ) : ℂ) := by
+      have hdiv : (↑Real.pi / ((a / 2 : ℝ) : ℂ)) = (((2 * Real.pi / a : ℝ) : ℂ)) := by
+        push_cast
+        field_simp [ha.ne']
+      have hhalf : (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) := by push_cast; rfl
+      rw [hdiv, hhalf, ← ofReal_cpow (by positivity), ← Real.sqrt_eq_rpow]
+    have hc2 : Complex.exp (-(u : ℂ) ^ 2 / (4 * ((a / 2 : ℝ) : ℂ))) =
+        ((Real.exp (-u ^ 2 / (2 * a)) : ℝ) : ℂ) := by
+      have hdiv : -(u : ℂ) ^ 2 / (4 * ((a / 2 : ℝ) : ℂ)) = (((-u ^ 2 / (2 * a) : ℝ) : ℂ)) := by
+        push_cast
+        field_simp [ha.ne']
+        ring
+      rw [hdiv, ← ofReal_exp]
+    rw [hc1, hc2]
+  have hprod : Real.sqrt (a / (2 * Real.pi)) * Real.sqrt (2 * Real.pi / a) = 1 := by
+    rw [← Real.sqrt_mul (by positivity)]
+    have hone : a / (2 * Real.pi) * (2 * Real.pi / a) = 1 := by
+      field_simp [ha.ne', Real.pi_pos.ne']
+    rw [hone, Real.sqrt_one]
+  have hfn : (fun p : ℝ =>
+      Complex.exp (I * (p : ℂ) * (u : ℂ)) * (Real.exp (-(a / 2) * p ^ 2) : ℂ)) =
+      fun p : ℝ =>
+        Complex.exp (I * (u : ℂ) * (p : ℂ)) * Complex.exp (-((a / 2 : ℝ) : ℂ) * (p : ℂ) ^ 2) := by
+    ext p
+    have hexp2 : (Real.exp (-(a / 2) * p ^ 2) : ℂ) =
+        Complex.exp (-((a / 2 : ℝ) : ℂ) * (p : ℂ) ^ 2) := by
+      push_cast; rfl
+    rw [hexp2]
+    congr 2
+    ring
+  rw [hfn, hfg, hrhs, ← mul_assoc, ← ofReal_mul, hprod, ofReal_one, one_mul]
 
 private theorem exp_neg_sq_div_two_mul_eq_integral {a : ℝ} (ha : 0 < a) (u : ℝ) :
     Real.exp (-u ^ 2 / (2 * a)) =
@@ -212,6 +265,49 @@ theorem thm_reflection_positivity {ι : Type*} [Fintype ι]
   rw [hdecomp]
   refine mul_nonneg hpre (integral_nonneg fun p => ?_)
   exact mul_nonneg (add_nonneg (sq_nonneg _) (sq_nonneg _)) (Real.exp_pos _).le
+
+/-- Strict positive definiteness of `transferKernel` for injective test points. -/
+theorem transferKernel_strict_pd {n : ℕ} {a : ℝ} (ha : 0 < a) (ω : ℝ) {x : Fin n → ℝ}
+    (hx : Function.Injective x) {c : Fin n → ℝ} (hc : c ≠ 0) :
+    0 < ∑ i : Fin n, ∑ j : Fin n, c i * c j * transferKernel a ω (x i) (x j) := by
+  let f : Fin n → ℝ := fun i => c i * Real.exp (-(1 / (2 * a) + a * ω ^ 2 / 4) * x i ^ 2)
+  have hf : f ≠ 0 := by
+    intro h0
+    apply hc
+    ext i
+    have hi := congrFun h0 i
+    dsimp [f] at hi
+    exact (mul_eq_zero.mp hi).resolve_right (Real.exp_pos _).ne'
+  let v : Fin n → Unit → ℝ := fun i _ => x i
+  have hv : Function.Injective v := fun i j hij => hx (congrFun hij ())
+  have hgram := exp_gram_strict_pd (one_div_pos.mpr ha) hv hf
+  have hpre : 0 < (2 * Real.pi * a) ^ (-(1 / 2 : ℝ)) :=
+    Real.rpow_pos_of_pos (by positivity) _
+  have heq :
+      ∑ i : Fin n, ∑ j : Fin n, c i * c j * transferKernel a ω (x i) (x j) =
+        (2 * Real.pi * a) ^ (-(1 / 2 : ℝ)) *
+          ∑ i : Fin n, ∑ j : Fin n,
+            f i * f j * Real.exp ((1 / a) * ∑ _u : Unit, v i () * v j ()) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    unfold transferKernel
+    dsimp [f, v]
+    rw [Fintype.sum_unique]
+    have hexp :
+        Real.exp (-((x i - x j) ^ 2 / (2 * a) + a * ω ^ 2 / 4 * (x i ^ 2 + x j ^ 2))) =
+          Real.exp (-(1 / (2 * a) + a * ω ^ 2 / 4) * x i ^ 2) *
+            Real.exp (-(1 / (2 * a) + a * ω ^ 2 / 4) * x j ^ 2) *
+            Real.exp ((1 / a) * (x i * x j)) := by
+      rw [← Real.exp_add, ← Real.exp_add]
+      congr 1
+      field_simp [ha.ne']
+      ring
+    rw [hexp]
+    ring
+  rw [heq]
+  exact mul_pos hpre hgram
 
 end
 

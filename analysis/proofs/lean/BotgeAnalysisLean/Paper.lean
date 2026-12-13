@@ -11,14 +11,33 @@ public import BotgeAnalysisLean.DiscreteLaplacian
 public import BotgeAnalysisLean.Embedding
 public import BotgeAnalysisLean.Gaussian
 public import BotgeAnalysisLean.Gibbs
+public import BotgeAnalysisLean.HarmonicHermite
+public import BotgeAnalysisLean.HarmonicOSReflection
+public import BotgeAnalysisLean.LatticeAnimals
 public import BotgeAnalysisLean.ModifiedBessel
+public import BotgeAnalysisLean.PenroseTree
+public import BotgeAnalysisLean.PlaquetteGirth
+public import BotgeAnalysisLean.PolymerCluster
+public import BotgeAnalysisLean.PolymerExpansion
+public import BotgeAnalysisLean.PolymerODE
 public import BotgeAnalysisLean.ReflectionPositivity
 public import BotgeAnalysisLean.SU3BesselPositivity
 public import BotgeAnalysisLean.SU3CertBounds
 public import BotgeAnalysisLean.SU3Continuum
 public import BotgeAnalysisLean.SU3ContinuumTorus
 public import BotgeAnalysisLean.SU3Convolution
+public import BotgeAnalysisLean.SU3DAreaLaw
+public import BotgeAnalysisLean.SU3DCertBounds
+public import BotgeAnalysisLean.SU3DElitzur
+public import BotgeAnalysisLean.SU3DLattice
+public import BotgeAnalysisLean.SU3DMassGap
+public import BotgeAnalysisLean.SU3DOSReflection
+public import BotgeAnalysisLean.SU3DPolymer
+public import BotgeAnalysisLean.SU3DSliceArea
+public import BotgeAnalysisLean.SU3DTransferTrace
+public import BotgeAnalysisLean.SU3DWeakCoupling
 public import BotgeAnalysisLean.SU3Gauge
+public import BotgeAnalysisLean.SU3Gaussian
 public import BotgeAnalysisLean.SU3Haar
 public import BotgeAnalysisLean.SU3Lattice
 public import BotgeAnalysisLean.SU3MassGap
@@ -125,6 +144,89 @@ theorem thm_reflection_positivity {ι : Type*} [Fintype ι]
     0 ≤ ∑ i : ι, ∑ j : ι, c i * c j * transferKernel a ω (x i) (x j) :=
   BotgeAnalysisLean.thm_reflection_positivity ha ω c x
 
+/-- Label `thm:reflection-positivity` (strict PD kernels, complex/real multi-slice OS
+reflection positivity, self-adjoint positive parity-commuting transfer operator `T_{a,ω}`, and
+exact lattice Hermite spectral gap). -/
+theorem thm_harmonic_os_reflection_transfer :
+    (∀ {a : ℝ}, 0 < a → ∀ (ω x y : ℝ), 0 < transferKernel a ω x y) ∧
+      (∀ (a ω x y : ℝ), transferKernel a ω x y = transferKernel a ω y x) ∧
+      (∀ (a ω x y : ℝ), transferKernel a ω (-x) (-y) = transferKernel a ω x y) ∧
+      (∀ {a : ℝ}, 0 < a → ∀ (ω : ℝ) {n : ℕ} {x : Fin n → ℝ}, Function.Injective x →
+        ∀ {c : Fin n → ℝ}, c ≠ 0 →
+          0 < ∑ i : Fin n, ∑ j : Fin n, c i * c j * transferKernel a ω (x i) (x j)) ∧
+      (∀ {m : ℕ} (Φ : HarmonicReflectConfig m),
+        harmonicReflectTheta (harmonicReflectTheta Φ) = Φ) ∧
+      (∀ (m : ℕ) (a ω : ℝ) (Φ : HarmonicReflectConfig m),
+        harmonicReflectAction m a ω (harmonicReflectTheta Φ) =
+          harmonicReflectAction m a ω Φ) ∧
+      (∀ {m : ℕ} {a ω : ℝ}, 0 < a → 0 < ω →
+        ∀ {F : HalfPath m → ℂ}, Continuous F →
+        (∃ C : ℝ, ∀ φ : HalfPath m, ‖F φ‖ ≤ C) →
+        0 ≤ (MeasureTheory.integral MeasureTheory.volume fun Φ : HarmonicReflectConfig m =>
+            F Φ.2 * star (F (harmonicReflectTheta Φ).2) *
+              (Real.exp (-harmonicReflectAction m a ω Φ) : ℂ)).re ∧
+          (MeasureTheory.integral MeasureTheory.volume fun Φ : HarmonicReflectConfig m =>
+            F Φ.2 * star (F (harmonicReflectTheta Φ).2) *
+              (Real.exp (-harmonicReflectAction m a ω Φ) : ℂ)).im = 0) ∧
+      (∀ {m : ℕ} {a ω : ℝ}, 0 < a → 0 < ω →
+        ∀ {F : HalfPath m → ℝ}, Continuous F →
+        (∃ C : ℝ, ∀ φ : HalfPath m, |F φ| ≤ C) →
+        0 ≤ MeasureTheory.integral MeasureTheory.volume fun Φ : HarmonicReflectConfig m =>
+          F Φ.2 * F (harmonicReflectTheta Φ).2 * Real.exp (-harmonicReflectAction m a ω Φ)) ∧
+      (∀ {a ω : ℝ} (ha : 0 < a) (hω : 0 < ω), IsSelfAdjoint (harmonicTransferOp ha hω)) ∧
+      (∀ {a ω : ℝ} (ha : 0 < a) (hω : 0 < ω)
+          (ψ : MeasureTheory.Lp ℂ 2 (MeasureTheory.volume : MeasureTheory.Measure ℝ)),
+        0 ≤ (inner ℂ ψ (harmonicTransferOp ha hω ψ)).re ∧
+          (inner ℂ ψ (harmonicTransferOp ha hω ψ)).im = 0) ∧
+      (∀ {a ω : ℝ} (ha : 0 < a) (hω : 0 < ω)
+          (ψ : MeasureTheory.Lp ℂ 2 (MeasureTheory.volume : MeasureTheory.Measure ℝ)),
+        harmonicTransferOp ha hω (MeasureTheory.Lp.compMeasurePreserving Neg.neg
+            (MeasureTheory.Measure.measurePreserving_neg MeasureTheory.volume) ψ) =
+          MeasureTheory.Lp.compMeasurePreserving Neg.neg
+            (MeasureTheory.Measure.measurePreserving_neg MeasureTheory.volume)
+            (harmonicTransferOp ha hω ψ)) ∧
+      (∀ {a ω : ℝ} (ha : 0 < a) (hω : 0 < ω) (m n : ℕ),
+        inner ℂ (harmonicEigenstateLp ha hω m) (harmonicEigenstateLp ha hω n) =
+          if m = n then (1 : ℂ) else 0) ∧
+      (∀ {a ω : ℝ} (ha : 0 < a) (hω : 0 < ω) (n : ℕ),
+        MeasureTheory.Lp.compMeasurePreserving Neg.neg
+            (MeasureTheory.Measure.measurePreserving_neg MeasureTheory.volume)
+            (harmonicEigenstateLp ha hω n) =
+          ((-1 : ℂ) ^ n) • harmonicEigenstateLp ha hω n) ∧
+      (∀ {a ω : ℝ} (ha : 0 < a) (hω : 0 < ω) (n : ℕ),
+        harmonicTransferOp ha hω (harmonicEigenstateLp ha hω n) =
+          (harmonicEigenval a ω n : ℂ) • harmonicEigenstateLp ha hω n) ∧
+      (∀ {a ω : ℝ}, 0 < a → 0 < ω → ∀ {m n : ℕ}, m < n →
+        harmonicEigenval a ω n < harmonicEigenval a ω m) ∧
+      (∀ {a ω : ℝ}, 0 < a → 0 < ω →
+        -(1 / a) * Real.log (harmonicEigenval a ω 1 / harmonicEigenval a ω 0) =
+          latticeDispersion a ω) ∧
+      (∀ {a ω : ℝ} (ha : 0 < a) (hω : 0 < ω) (k n : ℕ),
+        (harmonicTransferOp ha hω ^ k) (harmonicEigenstateLp ha hω n) =
+          ((harmonicEigenval a ω n ^ k : ℝ) : ℂ) • harmonicEigenstateLp ha hω n) ∧
+      (∀ {a ω : ℝ}, 0 < a → 0 < ω → ∀ {k : ℕ}, 0 < k →
+        -(1 / ((k : ℝ) * a)) *
+            Real.log (harmonicEigenval a ω 1 ^ k / harmonicEigenval a ω 0 ^ k) =
+          latticeDispersion a ω) :=
+  ⟨fun ha ω x y => BotgeAnalysisLean.transferKernel_pos ha ω x y,
+    BotgeAnalysisLean.transferKernel_symm,
+    BotgeAnalysisLean.transferKernel_parity,
+    fun ha ω _ _ hx _ hc => BotgeAnalysisLean.transferKernel_strict_pd ha ω hx hc,
+    fun Φ => BotgeAnalysisLean.harmonicReflectTheta_involutive Φ,
+    BotgeAnalysisLean.harmonicReflectAction_theta,
+    fun ha hω _ hF hbd => BotgeAnalysisLean.harmonic_os_reflection_positivity ha hω hF hbd,
+    fun ha hω _ hF hbd => BotgeAnalysisLean.harmonic_os_reflection_positivity_real ha hω hF hbd,
+    fun ha hω => BotgeAnalysisLean.harmonicTransferOp_isSelfAdjoint ha hω,
+    fun ha hω ψ => BotgeAnalysisLean.harmonicTransferOp_pos_semidef ha hω ψ,
+    fun ha hω ψ => BotgeAnalysisLean.harmonicTransferOp_comm_parity ha hω ψ,
+    fun ha hω m n => BotgeAnalysisLean.harmonicEigenstateLp_orthonormal ha hω m n,
+    fun ha hω n => BotgeAnalysisLean.harmonicEigenstateLp_parity ha hω n,
+    fun ha hω n => BotgeAnalysisLean.harmonicTransferOp_eigenstate ha hω n,
+    fun ha hω _ _ hmn => BotgeAnalysisLean.harmonicEigenval_strictAnti ha hω hmn,
+    fun ha hω => BotgeAnalysisLean.harmonicMassGap_eq_dispersion ha hω,
+    fun ha hω k n => BotgeAnalysisLean.harmonicTransferOp_pow_eigenstate ha hω k n,
+    fun ha hω _ hk => BotgeAnalysisLean.harmonicMassGap_pow_eq_dispersion ha hω hk⟩
+
 /-- Label `prop:certificate`. -/
 theorem prop_certificate :
     (∀ r ∈ evaluatedRows,
@@ -148,31 +250,34 @@ theorem prop_certificate :
   BotgeAnalysisLean.prop_certificate
 
 /-- Label `def:su3-embedding`. -/
-theorem def_su3_embedding (M R T bN bD : ℕ) (i : Fin M)
-    (hAdm : SU3AdmissibleParams M R T bN bD) :
-    R * T ≤ su3MaxPlaquettes ∧
+theorem def_su3_embedding (M L_r L_t bN bD : ℕ) (i : Fin M)
+    (hAdm : SU3AdmissibleParams M L_r L_t bN bD) :
+    (∀ {α β : Type} (hash : α → UInt64) (id : α) (l₁ l₂ : β),
+        Function.Injective (orderKey hash) ∧
+          orderKey hash (LabeledId.mk id l₁).id = orderKey hash (LabeledId.mk id l₂).id) ∧
+      L_r * L_t ≤ su3MaxPlaquettes ∧
       (-(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1) ∧
       (∀ a b : Fin M, a.1 < b.1 → su3TraceGrid M a < su3TraceGrid M b) ∧
       su3ProjectGrid M hAdm.1 (su3TraceGrid M i) = i ∧
       (∀ w : ℝ, w ≤ -(1 / 2 : ℝ) → (su3ProjectGrid M hAdm.1 w).1 = 0) ∧
       (∀ w : ℝ, 1 ≤ w → (su3ProjectGrid M hAdm.1 w).1 = M - 1) :=
-  BotgeAnalysisLean.def_su3_embedding M R T bN bD i hAdm
+  BotgeAnalysisLean.def_su3_embedding M L_r L_t bN bD i hAdm
 
 /-- Label `thm:su3-gauge-invariance`. -/
-theorem thm_su3_gauge_invariance {R T : ℕ} (hR : 0 < R) {β : ℝ} (hβ : 0 ≤ β)
-    (g : GaugeTransform R T) (U : LinkConfig R T) {ω : ℂ} (hω : ω ^ 3 = 1) :
-    (∀ (r : Fin R) (t : Fin T),
+theorem thm_su3_gauge_invariance {L_r L_t : ℕ} (hLr : 0 < L_r) {β : ℝ} (hβ : 0 ≤ β)
+    (g : GaugeTransform L_r L_t) (U : LinkConfig L_r L_t) {ζ : ℂ} (hζ : ζ ^ 3 = 1) :
+    (∀ (r : Fin L_r) (t : Fin L_t),
         plaquette (gaugeAct g U) r t =
           g r.castSucc t.castSucc * plaquette U r t * (g r.castSucc t.castSucc)⁻¹) ∧
       wilsonAction β (gaugeAct g U) = wilsonAction β U ∧
       (rectWilsonLoop (gaugeAct g U)).mat.trace = (rectWilsonLoop U).mat.trace ∧
-      (∀ V : SU3, su3CenterElem hω * V = V * su3CenterElem hω) ∧
-      wilsonAction β (centerSliceAct hω U) = wilsonAction β U ∧
-      (∀ t : Fin (T + 1),
-        horizLine (centerSliceAct hω U) t = su3CenterElem hω * horizLine U t) ∧
+      (∀ V : SU3, su3CenterElem hζ * V = V * su3CenterElem hζ) ∧
+      wilsonAction β (centerSliceAct hζ U) = wilsonAction β U ∧
+      (∀ t : Fin (L_t + 1),
+        horizLine (centerSliceAct hζ U) t = su3CenterElem hζ * horizLine U t) ∧
       (∀ r' t', (gaugeAct (axialGauge U) U).vert r' t' = 1) ∧
       0 ≤ wilsonAction β U :=
-  BotgeAnalysisLean.thm_su3_gauge_invariance hR hβ g U hω
+  BotgeAnalysisLean.thm_su3_gauge_invariance hLr hβ g U hζ
 
 /-- Label `thm:su3-deltoid`. -/
 theorem thm_su3_deltoid (θ₁ θ₂ φ : ℝ) :
@@ -480,14 +585,55 @@ theorem thm_su3_continuum_ym2_strong (p q L R : ℕ) (hL : 1 ≤ L) {β τ : ℝ
       Tendsto (fun A : ℕ => su3TorusRatio A ((A : ℝ) / τ)) atTop
         (nhds (∑' r : ℕ × ℕ, Real.exp (-3 * irrepCasimir r.1 r.2 * τ))) ∧
       Tendsto (fun T' : ℕ => su3TorusCreutzRatio L R T' β) atTop
-        (nhds ((L : ℝ) * su3StringTension 1 0 β)) :=
+        (nhds ((L : ℝ) * su3StringTension 1 0 β)) ∧
+      (∀ θ₁ θ₂ : ℝ,
+        |(β / 3) * (3 - su3CosTrace θ₁ θ₂) - (β / 3) * su3QuadForm θ₁ θ₂| ≤
+          2 * β * (|θ₁| + |θ₂|) ^ 3) ∧
+      (∀ {a : ℝ}, 0 < a → ∀ θ₁ θ₂ : ℝ,
+        Real.exp (-(β / 3) * su3QuadForm θ₁ θ₂) =
+          (2 * Real.pi * a) *
+            transferKernel a (Real.sqrt (β / (2 * a))) (θ₁ + θ₂) (θ₁ + θ₂) *
+            transferKernel a (Real.sqrt (β / (6 * a))) (θ₁ - θ₂) (θ₁ - θ₂)) :=
   ⟨BotgeAnalysisLean.tendsto_su3CharRatio_strong_general p q,
     BotgeAnalysisLean.tendsto_su3StringTension_strong_div p q,
     by
       have hs := BotgeAnalysisLean.summable_ym2_torus_term (t := 3 * τ) (by positivity)
       simpa [mul_assoc, mul_comm, mul_left_comm, neg_mul] using hs,
     BotgeAnalysisLean.tendsto_su3TorusRatio_continuum_ym2 hτ,
-    BotgeAnalysisLean.tendsto_su3TorusCreutzRatio hL hβ⟩
+    BotgeAnalysisLean.tendsto_su3TorusCreutzRatio hL hβ,
+    fun θ₁ θ₂ => BotgeAnalysisLean.su3CartanWilsonAction_quad_approx hβ.le θ₁ θ₂,
+    fun {a} ha θ₁ θ₂ => by
+      rw [BotgeAnalysisLean.su3CartanGaussian_factor β θ₁ θ₂]
+      unfold transferKernel
+      have hsq1 : Real.sqrt (β / (2 * a)) ^ 2 = β / (2 * a) :=
+        Real.sq_sqrt (by positivity)
+      have hsq2 : Real.sqrt (β / (6 * a)) ^ 2 = β / (6 * a) :=
+        Real.sq_sqrt (by positivity)
+      have hpre : (2 * Real.pi * a) * ((2 * Real.pi * a) ^ (-(1 / 2 : ℝ)) *
+          (2 * Real.pi * a) ^ (-(1 / 2 : ℝ))) = 1 := by
+        rw [← Real.rpow_add (by positivity), show -(1 / 2 : ℝ) + -(1 / 2 : ℝ) = -1 by norm_num,
+          Real.rpow_neg_one]
+        field_simp [(by positivity : 0 < 2 * Real.pi * a).ne']
+      have hexp1 : Real.exp (-((θ₁ + θ₂ - (θ₁ + θ₂)) ^ 2 / (2 * a) +
+          a * Real.sqrt (β / (2 * a)) ^ 2 / 4 * ((θ₁ + θ₂) ^ 2 + (θ₁ + θ₂) ^ 2))) =
+          Real.exp (-(β / 4) * (θ₁ + θ₂) ^ 2) := by
+        rw [hsq1]; congr 1; field_simp [ha.ne']; ring
+      have hexp2 : Real.exp (-((θ₁ - θ₂ - (θ₁ - θ₂)) ^ 2 / (2 * a) +
+          a * Real.sqrt (β / (6 * a)) ^ 2 / 4 * ((θ₁ - θ₂) ^ 2 + (θ₁ - θ₂) ^ 2))) =
+          Real.exp (-(β / 12) * (θ₁ - θ₂) ^ 2) := by
+        rw [hsq2]; congr 1; field_simp [ha.ne']; ring
+      calc
+        Real.exp (-(β / 4) * (θ₁ + θ₂) ^ 2) * Real.exp (-(β / 12) * (θ₁ - θ₂) ^ 2)
+            = 1 * (Real.exp (-(β / 4) * (θ₁ + θ₂) ^ 2) *
+                Real.exp (-(β / 12) * (θ₁ - θ₂) ^ 2)) := (one_mul _).symm
+        _ = ((2 * Real.pi * a) * ((2 * Real.pi * a) ^ (-(1 / 2 : ℝ)) *
+              (2 * Real.pi * a) ^ (-(1 / 2 : ℝ)))) *
+              (Real.exp (-((θ₁ + θ₂ - (θ₁ + θ₂)) ^ 2 / (2 * a) +
+                  a * Real.sqrt (β / (2 * a)) ^ 2 / 4 * ((θ₁ + θ₂) ^ 2 + (θ₁ + θ₂) ^ 2))) *
+                Real.exp (-((θ₁ - θ₂ - (θ₁ - θ₂)) ^ 2 / (2 * a) +
+                  a * Real.sqrt (β / (6 * a)) ^ 2 / 4 * ((θ₁ - θ₂) ^ 2 + (θ₁ - θ₂) ^ 2)))) := by
+              rw [hpre, hexp1, hexp2]
+        _ = _ := by ring⟩
 
 /-- Label `thm:su3-reflection-positivity` (strict PD kernels, complex/real multi-slice OS
 reflection positivity, and self-adjoint positive gauge-invariant transfer operator `T_β`). -/
@@ -665,6 +811,336 @@ theorem thm_su3_migdal_haar_derivation :
     fun hL hT hRT => BotgeAnalysisLean.su3HaarTorusWilsonFundCorr_eq_su3TorusFundCorr hL hT hRT,
     fun hA => BotgeAnalysisLean.su3HaarSphereZ_eq_migdal hA,
     fun hA => BotgeAnalysisLean.su3HaarSphereWilsonZ_eq_migdal hA⟩
+
+/-- Label `def:su3d-lattice`. -/
+theorem def_su3d_lattice :
+    (∀ {D : ℕ} {L : Fin D → ℕ} {β : ℝ}, 0 ≤ β → ∀ U : LinkConfigD D L,
+        0 ≤ wilsonActionD β U) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (g : GaugeTransformD D L) (U : LinkConfigD D L)
+          (p : PlaqD D L),
+        plaquetteD (gaugeActD g U) p = g p.1 * plaquetteD U p * (g p.1)⁻¹) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (β : ℝ) (g : GaugeTransformD D L) (U : LinkConfigD D L),
+        wilsonActionD β (gaugeActD g U) = wilsonActionD β U) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (hD : 2 ≤ D) (x₀ : SiteD D L) (R T : ℕ)
+          (g : GaugeTransformD D L) (U : LinkConfigD D L),
+        rectWilsonLoopD hD x₀ R T (gaugeActD g U) =
+          g x₀ * rectWilsonLoopD hD x₀ R T U * (g x₀)⁻¹) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (μ : Fin D) (s : Fin (L μ))
+          (U : LinkConfigD D L) (p : PlaqD D L),
+        plaquetteD (centerSheetActDAt hω μ s U) p = plaquetteD U p) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (β : ℝ) (μ : Fin D)
+          (s : Fin (L μ)) (U : LinkConfigD D L),
+        wilsonActionD β (centerSheetActDAt hω μ s U) = wilsonActionD β U) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} {ω : ℂ} (hω : ω ^ 3 = 1) (x : SiteD D L) (μ : Fin D)
+          (s : Fin (L μ)) (U : LinkConfigD D L),
+        polyakovD x μ (centerSheetActDAt hω μ s U) = su3CenterElem hω * polyakovD x μ U) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (U : LinkConfigD D L) (x : SiteD D L) (μ ν ρ : Fin D),
+        orientedPlaqD U x μ ν *
+          (U (x, ν) * orientedPlaqD U (stepSucc x ν) μ ρ * (U (x, ν))⁻¹) *
+          orientedPlaqD U x ν ρ *
+          (U (x, ρ) * (orientedPlaqD U (stepSucc x ρ) μ ν)⁻¹ * (U (x, ρ))⁻¹) *
+          (orientedPlaqD U x μ ρ)⁻¹ *
+          (U (x, μ) * (orientedPlaqD U (stepSucc x μ) ν ρ)⁻¹ * (U (x, μ))⁻¹) = 1) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ}, (∀ α, 2 ≤ L α) → ∀ e : LinkD D L,
+        (linkPlaqs e).card = 2 * (D - 1)) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ}, 2 ≤ D → ∀ p : PlaqD D L,
+        (Finset.univ.filter (fun q : PlaqD D L => q ≠ p ∧ plaqSharesLink p q)).card ≤
+          plaqMaxDeg D) :=
+  ⟨fun hβ U => BotgeAnalysisLean.wilsonActionD_nonneg hβ U,
+    fun g U p => BotgeAnalysisLean.plaquetteD_gaugeActD g U p,
+    fun β g U => BotgeAnalysisLean.wilsonActionD_gaugeActD β g U,
+    fun hD x₀ R T g U => BotgeAnalysisLean.rectWilsonLoopD_gaugeActD hD x₀ R T g U,
+    fun hω μ s U p => BotgeAnalysisLean.plaquetteD_centerSheetActDAt hω μ s U p,
+    fun hω β μ s U => BotgeAnalysisLean.wilsonActionD_centerSheetActDAt hω β μ s U,
+    fun hω x μ s U => BotgeAnalysisLean.polyakovD_centerSheetActDAt hω x μ s U,
+    fun U x μ ν ρ => BotgeAnalysisLean.su3d_bianchi_cube U x μ ν ρ,
+    fun hL e => BotgeAnalysisLean.linkPlaqs_card_eq hL e,
+    fun hD p => BotgeAnalysisLean.plaq_neighbors_card_le hD p⟩
+
+/-- Label `thm:su3d-elitzur-center`. -/
+theorem thm_su3d_elitzur_center :
+    (∀ {D : ℕ} {L : Fin D → ℕ} (β : ℝ) {F : LinkConfigD D L → ℂ}, Continuous F →
+        (∫ U : LinkConfigD D L,
+          F U * (Real.exp (-wilsonActionD β U) : ℂ) ∂linkHaarD D L) =
+        ∫ U : LinkConfigD D L,
+          (∫ g : GaugeTransformD D L, F (gaugeActD g U) ∂gaugeHaarD D L) *
+            (Real.exp (-wilsonActionD β U) : ℂ) ∂linkHaarD D L) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (β : ℝ) (x : SiteD D L) (γ : List (Fin D × Bool)),
+        pathEnd x γ ≠ x → ∀ {p q : ℕ}, (p ≠ 0 ∨ q ≠ 0) →
+          ∀ i j : Fin (irrepDim p q),
+          ∫ U : LinkConfigD D L,
+            su3IrrepMat p q (pathHolonomyD U x γ) i j *
+              (Real.exp (-wilsonActionD β U) : ℂ) ∂linkHaarD D L = 0) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (β : ℝ) (x : SiteD D L) (μ : Fin D),
+        ∫ U : LinkConfigD D L,
+          (polyakovD x μ U).mat.trace * (Real.exp (-wilsonActionD β U) : ℂ)
+            ∂linkHaarD D L = 0) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (x₀ : SiteD D L) (μ : Fin D), 2 ≤ L μ → ∀ β h : ℝ,
+        ‖su3dFieldExpectation (D := D) (L := L) β h
+            (fun U => (1 / 3 : ℂ) * (U (x₀, μ)).mat.trace)‖ ≤
+          Real.exp (4 * (D : ℝ) * |h|) - 1) :=
+  ⟨by intro D L β F hF; exact BotgeAnalysisLean.su3d_gauge_averaging β hF,
+    by intro D L β x γ hopen p q hpq i j
+       exact BotgeAnalysisLean.su3d_open_path_irrep_expectation_zero β x γ hopen hpq i j,
+    by intro D L β x μ; exact BotgeAnalysisLean.su3d_polyakov_expectation_zero β x μ,
+    by intro D L x₀ μ hL β h; exact BotgeAnalysisLean.elitzur_external_field_bound x₀ μ hL β h⟩
+
+/-- Label `thm:su3d-os-reflection`. -/
+theorem thm_su3d_os_reflection :
+    (∀ {d T : ℕ} {L_s : Fin d → ℕ} {β : ℝ}, 0 ≤ β →
+        ∀ {F : CylinderConfigD d L_s T → ℂ}, Continuous F →
+          0 ≤ (∫ U : ReflectConfigD d L_s T,
+              F U.pos * star (F (reflectThetaD U).pos) *
+                (Real.exp (-reflectWilsonActionD β U) : ℂ) ∂reflectHaarD d L_s T).re ∧
+            (∫ U : ReflectConfigD d L_s T,
+              F U.pos * star (F (reflectThetaD U).pos) *
+                (Real.exp (-reflectWilsonActionD β U) : ℂ) ∂reflectHaarD d L_s T).im = 0) ∧
+      (∀ (d : ℕ) (L_s : Fin d → ℕ) (β : ℝ),
+        IsSelfAdjoint (su3dTransferOp d L_s β)) ∧
+      (∀ (d : ℕ) (L_s : Fin d → ℕ) {β : ℝ}, 0 ≤ β →
+        ∀ ψ : MeasureTheory.Lp ℂ 2 (linkHaarD d L_s),
+          0 ≤ (@inner ℂ _ _ ψ (su3dTransferOp d L_s β ψ)).re ∧
+            (@inner ℂ _ _ ψ (su3dTransferOp d L_s β ψ)).im = 0) ∧
+      (∀ {d T : ℕ} (L_s : Fin d → ℕ) (β : ℝ),
+        su3dPartitionZ (D := d + 1) (L := Fin.cons (T + 1) L_s) β =
+          Real.exp (-β * ((T + 1 : ℕ) * Fintype.card (LinkD d L_s) : ℝ)) *
+            su3dIterKernelTrace d L_s (T + 1) β) ∧
+      (∀ {H : Type} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+          {T : H →L[ℂ] H}, IsSelfAdjoint T →
+          (∀ φ : H, 0 ≤ (@inner ℂ _ _ φ (T φ)).re ∧ (@inner ℂ _ _ φ (T φ)).im = 0) →
+          ∀ (ψ : H) (t : ℕ), 0 < osCorrelator T ψ t → 0 < osCorrelator T ψ (t + 1) →
+            osEffectiveMass T ψ (t + 1) ≤ osEffectiveMass T ψ t) :=
+  ⟨by intro d T L_s β hβ F hF; exact BotgeAnalysisLean.su3d_os_reflection_positivity hβ hF,
+    BotgeAnalysisLean.su3dTransferOp_isSelfAdjoint,
+    by intro d L_s β hβ ψ; exact BotgeAnalysisLean.su3dTransferOp_pos_semidef d L_s hβ ψ,
+    by intro d T L_s β; exact BotgeAnalysisLean.su3d_torus_partition_eq_transfer_trace L_s β,
+    by intro H _ _ _ T hsa hpos ψ t h0 h1
+       exact BotgeAnalysisLean.osEffectiveMass_antitone hsa hpos ψ t h0 h1⟩
+
+/-- Label `thm:kotecky-preiss`. -/
+theorem thm_kotecky_preiss :
+    (∀ {Γ : Type} [DecidableEq Γ] (incompat : Γ → Γ → Prop) [DecidableRel incompat],
+        (∀ a b, incompat a b → incompat b a) → (∀ γ, incompat γ γ) →
+        ∀ (w a : Γ → ℝ) (Λ : Finset Γ), (∀ γ ∈ Λ, 0 ≤ a γ) →
+          (∀ γ ∈ Λ, ∑ γ' ∈ Λ.filter (incompat γ), |w γ'| * Real.exp (a γ') ≤ a γ) →
+          polymerZ incompat w Λ = Real.exp (∑' k : ℕ, clusterTerm incompat w Λ k) ∧
+            0 < polymerZ incompat w Λ ∧
+            |Real.log (polymerZ incompat w Λ)| ≤ ∑ γ ∈ Λ, |w γ| * Real.exp (a γ)) ∧
+      (∀ {Γ : Type} [DecidableEq Γ] (incompat : Γ → Γ → Prop) [DecidableRel incompat],
+        (∀ a b, incompat a b → incompat b a) → (∀ γ, incompat γ γ) →
+        ∀ (w a : Γ → ℝ) (B Λ : Finset Γ), B ⊆ Λ → (∀ γ ∈ Λ, 0 ≤ a γ) →
+          (∀ γ ∈ Λ, ∑ γ' ∈ Λ.filter (incompat γ), |w γ'| * Real.exp (a γ') ≤ a γ) →
+          |Real.log (polymerZ incompat w Λ / polymerZ incompat w B)| ≤
+            ∑ γ ∈ Λ \ B, |w γ| * Real.exp (a γ)) ∧
+      (∀ {Γ : Type} (incompat : Γ → Γ → Prop) [DecidableRel incompat],
+        (∀ a b, incompat a b → incompat b a) →
+        ∀ (w a size : Γ → ℝ) (Λ : Finset Γ) (c D_min : ℝ)
+          (hitsA : Γ → Prop) [DecidablePred hitsA],
+          0 ≤ c → (∀ γ ∈ Λ, 0 ≤ a γ) →
+          (∀ γ ∈ Λ,
+            ∑ γ' ∈ Λ.filter (incompat γ), |w γ'| * Real.exp (a γ' + c * size γ') ≤ a γ) →
+          ∑' k : ℕ, (1 / (((k + 1).factorial : ℕ) : ℝ)) *
+            ∑ v ∈ Finset.univ.filter (fun v : Fin (k + 1) → Λ =>
+              (∃ i, hitsA (v i)) ∧ D_min ≤ ∑ i, size (v i)),
+              |ursellCoeff incompat (fun i => (v i : Γ))| * ∏ i : Fin (k + 1), |w (v i)| ≤
+            Real.exp (-c * D_min) *
+              ∑ γ ∈ Λ.filter hitsA, |w γ| * Real.exp (a γ + c * size γ)) :=
+  ⟨by intro Γ _ incompat _ hsymm hrefl w a Λ ha hkp
+      exact ⟨BotgeAnalysisLean.polymerZ_eq_exp_clusterSum incompat hsymm hrefl w a Λ ha hkp,
+        BotgeAnalysisLean.polymerZ_pos incompat hsymm hrefl w a Λ ha hkp,
+        BotgeAnalysisLean.polymerZ_log_bound incompat hsymm hrefl w a Λ ha hkp⟩,
+    by intro Γ _ incompat _ hsymm hrefl w a B Λ hBΛ ha hkp
+       exact BotgeAnalysisLean.polymerZ_ratio_bound incompat hsymm hrefl w a B Λ hBΛ ha hkp,
+    by intro Γ incompat _ hsymm w a size Λ c D_min hitsA _ hc ha hkpt
+       exact (BotgeAnalysisLean.kotecky_preiss_connected_decay incompat hsymm w a size Λ c D_min
+         hitsA hc ha hkpt).2⟩
+
+open scoped Classical in
+/-- Label `thm:su3d-polymer-convergence`. -/
+theorem thm_su3d_polymer_convergence :
+    (∀ {D : ℕ} {L : Fin D → ℕ}, (∀ α, 3 ≤ L α) →
+        ∀ {P : Finset (PlaqD D L)}, P.Nonempty → NoDanglingLinks P → 6 ≤ P.card) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (hD : 2 ≤ D),
+        (∀ μ : Fin D, μ.1 ≠ 0 → 4 ≤ L μ) → ∀ s : Fin (L ⟨0, by omega⟩),
+          ∀ {P : Finset (PlaqD D L)}, NoDanglingLinks P →
+            (temporalSlabPlaqs (by omega) s P).Nonempty →
+            4 ≤ (temporalSlabPlaqs (by omega) s P).card) ∧
+      (∀ {V : Type} [Fintype V] [DecidableEq V] (adj : V → V → Prop) [DecidableRel adj]
+          (Δ : ℕ), 0 < Δ →
+          (∀ v : V, (Finset.univ.filter fun u : V => u ≠ v ∧ adj v u).card ≤ Δ) →
+          ∀ (r : V) (n : ℕ),
+            (Finset.univ.filter fun S : Finset V =>
+              r ∈ S ∧ S.card = n + 1 ∧ IsConnectedOn adj S).card ≤
+              (4 * Δ) ^ n) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ}, 2 ≤ D → ∀ [∀ μ, NeZero (L μ)]
+          (B : Finset (PlaqD D L)) (q : ℝ),
+        0 ≤ q → 5 * (plaqMaxDeg D : ℝ) * q ≤ 1 →
+        ∑ S ∈ Finset.univ.filter (fun S : Finset (PlaqD D L) =>
+            S.Nonempty ∧ (S ∩ B).Nonempty ∧ IsConnectedOn plaqSharesLink S),
+          q ^ S.card ≤ (B.card : ℝ) * (5 * q)) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ}, 3 ≤ D → (∀ α, 3 ≤ L α) → ∀ {β : ℝ}, 0 ≤ β →
+        5 * (plaqMaxDeg D : ℝ) * Real.exp (1 / 2) * su3dEta β ≤ 1 →
+        ∀ P ∈ closedPolymers D L,
+          ∑ Q ∈ (closedPolymers D L).filter
+              (plaqPolyIncompat (D := D) (L := L) P),
+            |su3dPolymerActivity β Q| * Real.exp ((1 / 2 : ℝ) * (Q.1.card : ℝ)) ≤
+          (1 / 2 : ℝ) * (P.1.card : ℝ)) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ}, 3 ≤ D → (∀ α, 3 ≤ L α) → ∀ {β : ℝ}, 0 ≤ β →
+        5 * (plaqMaxDeg D : ℝ) * Real.exp (1 / 2) * su3dEta β ≤ 1 →
+        let Z_norm := (∫ U : LinkConfigD D L,
+          Real.exp (-wilsonActionD β U + β * (Fintype.card (PlaqD D L) : ℝ))
+            ∂linkHaarD D L) / su3PlaqZ β ^ Fintype.card (PlaqD D L)
+        0 < Z_norm ∧ |Real.log Z_norm| ≤ (Fintype.card (PlaqD D L) : ℝ) *
+          (5120 * (plaqMaxDeg D : ℝ) ^ 5 * Real.exp 3 * su3dEta β ^ 6)) :=
+  ⟨by intro D L hL P hne hcl; exact BotgeAnalysisLean.closed_polymer_card_ge_six hL hne hcl,
+    by intro D L hD hL s P hcl hne
+       exact BotgeAnalysisLean.temporal_slab_card_ge_girth hD hL s hcl hne,
+    by intro V _ _ adj _ Δ hΔ hdeg r n
+       exact BotgeAnalysisLean.connected_card_le_four_mul_deg_pow adj Δ hΔ hdeg r n,
+    by intro D L hD _ B q hq0 hq
+       exact BotgeAnalysisLean.boundary_anchored_plaq_sum_le hD B q hq0 hq,
+    by intro D L hD hL β hβ hkp; exact BotgeAnalysisLean.su3d_kotecky_preiss hD hL hβ hkp,
+    by intro D L hD hL β hβ hkp
+       exact BotgeAnalysisLean.su3d_free_energy_deviation_bound hD hL hβ hkp⟩
+
+/-- Label `thm:su3d-area-law`. -/
+theorem thm_su3d_area_law :
+    (∀ {D : ℕ}, 2 ≤ D → ∀ {β : ℝ}, 0 < β →
+        8 * (plaqMaxDeg D : ℝ) * Real.exp (1 / 2) * su3dEta β < 1 →
+        0 < su3dStringTensionLB D β) ∧
+      (∀ {D : ℕ}, 2 ≤ D →
+        Tendsto (su3dStringTensionLB D) (nhdsWithin 0 (Set.Ioi 0)) atTop) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (hD : 2 ≤ D) (x₀ : SiteD D L) (R T : ℕ),
+        R ≤ L ⟨1, by omega⟩ → 2 * T ≤ L ⟨0, by omega⟩ → ∀ (β : ℝ) (P : Finset (PlaqD D L)),
+        (∫ U : LinkConfigD D L,
+          (rectWilsonLoopD hD x₀ R T U).mat.trace.re *
+            (∏ p ∈ P, su3dPlaqFluct β (plaquetteD U p)) ∂linkHaarD D L) ≠ 0 →
+        R * T ≤ P.card) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (hD : 2 ≤ D) (x₀ : SiteD D L) (R : ℕ),
+        2 * R ≤ L ⟨1, by omega⟩ → ∀ (β : ℝ) (P : Finset (PlaqD D L)),
+        (∫ U : LinkConfigD D L,
+          ((polyakovD x₀ ⟨0, by omega⟩ U).mat.trace *
+            star (polyakovD (shiftSite x₀ ⟨1, by omega⟩ R) ⟨0, by omega⟩ U).mat.trace).re *
+            (∏ p ∈ P, su3dPlaqFluct β (plaquetteD U p)) ∂linkHaarD D L) ≠ 0 →
+        R * L ⟨0, by omega⟩ ≤ P.card) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (hD : 3 ≤ D), (∀ α, 3 ≤ L α) →
+        ∀ (x₀ : SiteD D L) (R T : ℕ), R ≤ L ⟨1, by omega⟩ → 2 * T ≤ L ⟨0, by omega⟩ →
+          ∀ {β : ℝ}, 0 ≤ β → 8 * (plaqMaxDeg D : ℝ) * Real.exp (1 / 2) * su3dEta β < 1 →
+          |(∫ U : LinkConfigD D L,
+              (1 / 3 : ℝ) * (rectWilsonLoopD (by omega) x₀ R T U).mat.trace.re *
+                Real.exp (-wilsonActionD β U) ∂linkHaarD D L) /
+              su3dPartitionZ (D := D) (L := L) β| ≤
+            Real.exp (3 * (D : ℝ) * ((R + T : ℕ) : ℝ)) *
+              Real.exp (-su3dStringTensionLB D β * ((R * T : ℕ) : ℝ))) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (hD : 3 ≤ D), (∀ α, 3 ≤ L α) →
+        ∀ (x₀ : SiteD D L) {R T : ℕ}, 0 < R → 0 < T →
+          R ≤ L ⟨1, by omega⟩ → 2 * T ≤ L ⟨0, by omega⟩ → ∀ {β : ℝ}, 0 ≤ β →
+          8 * (plaqMaxDeg D : ℝ) * Real.exp (1 / 2) * su3dEta β < 1 →
+          (∫ U : LinkConfigD D L,
+              (1 / 3 : ℝ) * (rectWilsonLoopD (by omega) x₀ R T U).mat.trace.re *
+                Real.exp (-wilsonActionD β U) ∂linkHaarD D L) /
+              su3dPartitionZ (D := D) (L := L) β ≠ 0 →
+          su3dStringTensionLB D β -
+              3 * (D : ℝ) * ((R + T : ℕ) : ℝ) / ((R * T : ℕ) : ℝ) ≤
+            -Real.log |(∫ U : LinkConfigD D L,
+              (1 / 3 : ℝ) * (rectWilsonLoopD (by omega) x₀ R T U).mat.trace.re *
+                Real.exp (-wilsonActionD β U) ∂linkHaarD D L) /
+              su3dPartitionZ (D := D) (L := L) β| / ((R * T : ℕ) : ℝ)) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (hD : 3 ≤ D), (∀ α, 3 ≤ L α) →
+        ∀ (x₀ : SiteD D L) (R : ℕ), 2 * R ≤ L ⟨1, by omega⟩ → ∀ {β : ℝ}, 0 ≤ β →
+          8 * (plaqMaxDeg D : ℝ) * Real.exp (1 / 2) * su3dEta β < 1 →
+          |(∫ U : LinkConfigD D L,
+              polyakovCorrObs (by omega) x₀ R U *
+                Real.exp (-wilsonActionD β U) ∂linkHaarD D L) /
+              su3dPartitionZ (D := D) (L := L) β| ≤
+            Real.exp (3 * (D : ℝ) * (L ⟨0, by omega⟩ : ℝ)) *
+              Real.exp (-su3dStringTensionLB D β * ((R * L ⟨0, by omega⟩ : ℕ) : ℝ))) ∧
+      (∀ (L T : ℕ) (β : ℝ),
+        su3dPartitionZ (D := 2) (L := ![L, T]) β =
+          ∫ V : TorusLinkConfig L T, Real.exp (-torusWilsonAction β V) ∂torusHaar L T) ∧
+      (∀ {D : ℕ}, 3 ≤ D →
+        Tendsto (fun β : ℝ => su3dStringTensionLB D β / su3StringTension 1 0 β)
+          (nhdsWithin 0 (Set.Ioi 0)) (nhds 1)) :=
+  ⟨by intro D hD β hβ hstrong; exact BotgeAnalysisLean.su3dStringTensionLB_pos hD hβ hstrong,
+    by intro D hD; exact BotgeAnalysisLean.tendsto_su3dStringTensionLB_atTop hD,
+    by intro D L hD x₀ R T hR hT β P hne
+       exact BotgeAnalysisLean.su3d_wilson_loop_minimal_area hD x₀ R T hR hT β P hne,
+    by intro D L hD x₀ R hR β P hne
+       exact BotgeAnalysisLean.su3d_polyakov_minimal_area hD x₀ R hR β P hne,
+    by intro D L hD hL x₀ R T hR hT β hβ hstrong
+       exact BotgeAnalysisLean.su3d_wilson_loop_area_law hD hL x₀ R T hR hT hβ hstrong,
+    by intro D L hD hL x₀ R T hR0 hT0 hR hT β hβ hstrong hne
+       exact BotgeAnalysisLean.su3d_effective_string_tension_lower_bound hD hL x₀ hR0 hT0 hR hT
+         hβ hstrong hne,
+    by intro D L hD hL x₀ R hR β hβ hstrong
+       exact BotgeAnalysisLean.su3d_polyakov_correlator_area_law hD hL x₀ R hR hβ hstrong,
+    by intro L T β; exact (BotgeAnalysisLean.su3d_dim2_equiv_torus L T β).2.2,
+    by intro D hD; exact BotgeAnalysisLean.tendsto_su3d_stringTension_div_2d hD⟩
+
+/-- Label `thm:su3d-glueball-gap`. -/
+theorem thm_su3d_glueball_gap :
+    (∀ {D : ℕ}, 3 ≤ D → ∀ {β : ℝ}, 0 < β →
+        5 * (plaqMaxDeg D : ℝ) * Real.exp (1 / 2) * su3dEta β < 1 →
+        0 < su3dGlueballGapLB D β) ∧
+      (∀ {D : ℕ}, 3 ≤ D →
+        Tendsto (su3dGlueballGapLB D) (nhdsWithin 0 (Set.Ioi 0)) atTop) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (hD : 3 ≤ D), (∀ α, 4 ≤ L α) → ∀ {β : ℝ}, 0 ≤ β →
+        5 * (plaqMaxDeg D : ℝ) * Real.exp (1 / 2) * su3dEta β < 1 →
+        ∀ p₁ p₂ : PlaqD D L, p₁.2.1.1 ≠ ⟨0, by omega⟩ → p₂.2.1.1 ≠ ⟨0, by omega⟩ →
+          |su3dPlaqInvCorr₂ β p₁ p₂ - su3dPlaqInvExp β p₁ * su3dPlaqInvExp β p₂| ≤
+            Real.exp 1 * Real.exp (-su3dGlueballGapLB D β *
+              (su3dTimeDist (L ⟨0, by omega⟩) (p₁.1 ⟨0, by omega⟩)
+                (p₂.1 ⟨0, by omega⟩) : ℝ))) ∧
+      (∀ (d : ℕ) (L_s : Fin d → ℕ) {β m C₀ : ℝ}, 0 ≤ β → 0 < C₀ →
+        ∀ ψ : MeasureTheory.Lp ℂ 2 (linkHaarD d L_s),
+          (∀ t : ℕ, 0 < osCorrelator (su3dTransferOp d L_s β) ψ t) →
+          (∀ t : ℕ, osCorrelator (su3dTransferOp d L_s β) ψ t ≤ C₀ * Real.exp (-m * (t : ℝ))) →
+          (∀ t : ℕ, m ≤ osEffectiveMass (su3dTransferOp d L_s β) ψ t) ∧
+            osCorrelator (su3dTransferOp d L_s β) ψ 1 ≤
+              Real.exp (-m) * osCorrelator (su3dTransferOp d L_s β) ψ 0) ∧
+      (∀ {D : ℕ} {L : Fin D → ℕ} (A : LinkD D L → ℝ) (x : SiteD D L) {μ ν ρ : Fin D}
+          (hμν : μ < ν) (hνρ : ν < ρ),
+        (abelianCurvature A (stepSucc x ρ, ⟨(μ, ν), hμν⟩) -
+          abelianCurvature A (x, ⟨(μ, ν), hμν⟩)) +
+        (abelianCurvature A (x, ⟨(μ, ρ), hμν.trans hνρ⟩) -
+          abelianCurvature A (stepSucc x ν, ⟨(μ, ρ), hμν.trans hνρ⟩)) +
+        (abelianCurvature A (stepSucc x μ, ⟨(ν, ρ), hνρ⟩) -
+          abelianCurvature A (x, ⟨(ν, ρ), hνρ⟩)) = 0) ∧
+      (∀ θ₁ θ₂ : ℝ,
+        |3 - (Real.cos θ₁ + Real.cos θ₂ + Real.cos (θ₁ + θ₂)) -
+            (θ₁ ^ 2 + θ₁ * θ₂ + θ₂ ^ 2)| ≤
+          (1 / 24 : ℝ) * (θ₁ ^ 4 + θ₂ ^ 4 + (θ₁ + θ₂) ^ 4)) ∧
+      (∀ (n : ℕ) {a : ℝ}, a ≠ 0 → ∀ φ : Fin n → ℝ,
+        ∑ k ∈ Finset.range (n + 1), (zeroPad n φ (k + 1) - zeroPad n φ k) ^ 2 / (2 * a) =
+          (a / 2) * dotProduct φ (laplacianMat n a *ᵥ φ)) :=
+  ⟨by intro D hD β hβ hstrong; exact BotgeAnalysisLean.su3dGlueballGapLB_pos hD hβ hstrong,
+    by intro D hD; exact BotgeAnalysisLean.tendsto_su3dGlueballGapLB_atTop hD,
+    by intro D L hD hL β hβ hstrong p₁ p₂ hp₁ hp₂
+       exact BotgeAnalysisLean.su3d_glueball_correlator_decay hD hL hβ hstrong p₁ p₂ hp₁ hp₂,
+    by intro d L_s β m C₀ hβ hC₀ ψ hpos hdec
+       exact BotgeAnalysisLean.su3d_os_glueball_spectral_gap d L_s hβ hC₀ ψ hpos hdec,
+    by intro D L A x μ ν ρ hμν hνρ
+       exact BotgeAnalysisLean.abelian_bianchi_cube A x hμν hνρ,
+    by intro θ₁ θ₂; exact BotgeAnalysisLean.su3_diag_plaquette_quad_bound θ₁ θ₂,
+    by intro n a ha φ; exact BotgeAnalysisLean.su3d_cartan_dirichlet_eq_laplacian n ha φ⟩
+
+/-- Label `prop:su3d-certificate`. -/
+theorem prop_su3d_certificate :
+    su3dEvaluatedRows.length = 6 ∧
+      ∀ r ∈ su3dEvaluatedRows,
+        3 ≤ r.dim ∧ 0 < r.betaNum ∧ 0 < r.betaDen ∧
+          let β : ℝ := (r.betaNum : ℝ) / (r.betaDen : ℝ)
+          8 * (plaqMaxDeg r.dim : ℝ) * Real.exp (1 / 2) * su3dEta β < 1 ∧
+          5 * (plaqMaxDeg r.dim : ℝ) * Real.exp (1 / 2) * su3dEta β < 1 ∧
+          0 < su3dStringTensionLB r.dim β ∧
+          0 < su3dGlueballGapLB r.dim β ∧
+          ((r.plaqZLo : ℝ) / 1000000 < su3PlaqZ β ∧ su3PlaqZ β < (r.plaqZHi : ℝ) / 1000000) ∧
+          ((r.etaLo : ℝ) / 1000000 < su3dEta β ∧ su3dEta β < (r.etaHi : ℝ) / 1000000) ∧
+          ((r.sigmaLBlo : ℝ) / 1000000 < su3dStringTensionLB r.dim β ∧
+            su3dStringTensionLB r.dim β < (r.sigmaLBhi : ℝ) / 1000000) ∧
+          ((r.massGapLBlo : ℝ) / 1000000 < su3dGlueballGapLB r.dim β ∧
+            su3dGlueballGapLB r.dim β < (r.massGapLBhi : ℝ) / 1000000) :=
+  BotgeAnalysisLean.prop_su3d_certificate
 
 end
 
