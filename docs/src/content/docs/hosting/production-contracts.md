@@ -105,11 +105,10 @@ expiry, and follow-up fix.
 ## Monitoring and repository controls
 
 Monitor readiness, restarts, disk space, backup age, and deployment/audit failures. Assign an owner,
-configure a notification destination, and test delivery. The `main` ruleset requires
-`Security / Dependency review`, `Security / Dependency audit (npm)`,
-`Security / Dependency audit (cargo)`, `Security / Dependency audit (python)`,
-`Security / Dependency audit (gradle)`, and `Security / Dependency audit (nuget)` alongside CI
-checks and the approved `production` deployment.
+configure a notification destination, and test delivery. The `main` ruleset requires `Validate / CI`
+(including dependency review and npm/Cargo/pip/Gradle/NuGet audits), `Analyze (actions)`,
+`Analyze (go)`, `Analyze (python)`, `Analyze (rust)`, `Analyze (typescript)`, `Analyze (csharp)`,
+CodeQL code scanning, and the approved `production` deployment.
 
 ## Cost policy
 

@@ -64,6 +64,7 @@ jobs:
       inputs.build-analysis
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
+    environment: release-candidates
     permissions:
       contents: read
       id-token: write
@@ -375,6 +376,7 @@ jobs:
     if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry || inputs.build-analysis
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    environment: release-candidates
     permissions:
       contents: read
       id-token: write

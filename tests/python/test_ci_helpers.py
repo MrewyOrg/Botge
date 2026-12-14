@@ -68,7 +68,7 @@ def test_filter_comments_and_missing_paths(tmp_path: Path) -> None:
 
 
 def test_validate_workflow_references(tmp_path: Path) -> None:
-    """Missing and unused filter keys across `ci.yml` and `release.yml` are flagged."""
+    """Missing and unused filter keys across `ci.yml`, `release.yml`, and `codeql.yml` fail."""
     workflows = tmp_path / '.github' / 'workflows'
     workflows.mkdir(parents=True)
     (workflows / 'ci.yml').write_text(
@@ -80,15 +80,24 @@ def test_validate_workflow_references(tmp_path: Path) -> None:
         'outputs:\n  bot: ${{ steps.changes.outputs.release-bot }}\n',
         encoding='utf-8',
     )
+    (workflows / 'codeql.yml').write_text(
+        'env:\n  RUN_RUST: ${{ steps.paths.outputs.codeql-rust }}\n',
+        encoding='utf-8',
+    )
     (tmp_path / 'Cargo.toml').write_text('', encoding='utf-8')
     filters_file = tmp_path / '.github' / 'ci-filters.yml'
     filters_file.write_text(
-        "rust:\n  - 'Cargo.toml'\nrelease-bot:\n  - 'Cargo.toml'\norphan:\n  - 'Cargo.toml'\n",
+        "rust:\n  - 'Cargo.toml'\n"
+        "release-bot:\n  - 'Cargo.toml'\n"
+        "codeql-rust:\n  - 'Cargo.toml'\n"
+        "orphan:\n  - 'Cargo.toml'\n",
         encoding='utf-8',
     )
     with pytest.raises(ValueError, match='undefined CI filter: ghost') as exc_info:
         validate_filters.validate_file(filters_file, tmp_path)
-    assert 'Unused CI filter not referenced by ci.yml or release.yml: orphan' in str(exc_info.value)
+    assert 'Unused CI filter not referenced by ci.yml, release.yml, or codeql.yml: orphan' in str(
+        exc_info.value
+    )
 
 
 def test_validate_filters_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
