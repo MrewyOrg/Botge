@@ -106,7 +106,7 @@ jobs:
         run: |
           uv export --locked --no-emit-project --all-extras --all-groups --no-hashes \
             -o "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
       - name: Restore pinned OSV-Scanner
         if: matrix.ecosystem == 'gradle' || matrix.ecosystem == 'nuget'
         id: osv-scanner-cache

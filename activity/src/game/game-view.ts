@@ -16,6 +16,8 @@ type GameView = {
   readonly open: () => void;
   /** Redraws player names after the participant list changes. */
   readonly refresh: () => void;
+  /** Disconnects the room and stops listening for viewport resizes. */
+  readonly dispose: () => void;
 };
 
 /**
@@ -106,11 +108,16 @@ export function mountGame(options: {
 
   // The on-screen keyboard shrinks only the visual viewport, so a resize of it refits the stage.
   // It is absent in some embedded browsers and test environments.
+  const controller = new AbortController();
   const viewport: VisualViewport | null | undefined = window.visualViewport;
-  (viewport ?? window).addEventListener('resize', () => {
-    renderer.fit();
-    renderer.reveal();
-  });
+  (viewport ?? window).addEventListener(
+    'resize',
+    () => {
+      renderer.fit();
+      renderer.reveal();
+    },
+    { signal: controller.signal }
+  );
   // A guess longer than the hint cannot match, so the field keeps only the hint's length.
   guess.addEventListener('input', () => {
     const limited = limitedGuess(renderer.state(), guess.value);
@@ -131,6 +138,10 @@ export function mountGame(options: {
     },
     refresh(): void {
       renderer.draw();
+    },
+    dispose(): void {
+      controller.abort();
+      session.dispose();
     }
   };
 }

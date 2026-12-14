@@ -348,11 +348,12 @@ public sealed class ApiTests
     }
 
     [Fact]
-    public void BatchRejectsDuplicatesAndTheImageTokenMustBeSafe()
+    public async Task BatchRejectsDuplicatesAndTheImageTokenMustBeSafe()
     {
         using var client = Client(new ScriptedHandler(), new ScriptedHandler(), expiresSoon: false);
         var (api, _) = client;
-        _ = Assert.Throws<ApiException>(() => api.ChangeEmotesAsync("1", EmoteAction.Add, ["a", "a"]).GetAwaiter().GetResult());
+        var duplicate = await Assert.ThrowsAsync<ApiException>(() => api.ChangeEmotesAsync("1", EmoteAction.Add, ["a", "a"]));
+        Assert.Equal(ApiFailure.Rejected, duplicate.Failure);
         Assert.Null(api.ImageUrl("../x"));
         Assert.EndsWith("game/image/abc_1", api.ImageUrl("abc_1")!.AbsolutePath, StringComparison.Ordinal);
         Assert.Equal("wss", api.SocketUrl("game/ws").Scheme);

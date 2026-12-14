@@ -1,11 +1,11 @@
 ---
 title: Science
-description: Formally verified Quantum and Organic Chemistry sidecars for Botge.
+description: Formally verified Quantum, Organic Chemistry, and Analysis sidecars for Botge.
 sidebar:
   order: 1
 ---
 
-Botge includes two optional, CPU-only scientific sidecars backed by formal Lean 4, SymPy/Z3, and
+Botge includes three optional, CPU-only scientific sidecars backed by formal Lean 4, SymPy/Z3, and
 interval/exhaustive certificate proofs:
 
 - **[Quantum Emotes](/Botge/science/quantum/)**: Samples a spectral Bell Q# circuit
@@ -13,12 +13,57 @@ interval/exhaustive certificate proofs:
   `/quantum-emote`.
 - **[Organic Chemistry Emotes](/Botge/science/chemistry/)**: Evaluates eight heavy-atom-balanced
   SMARTS reaction templates across a 32-substrate organic atlas in RDKit for `/react-emote`.
+- **[Analysis & Path Integrals](/Botge/science/analysis/)**: Samples an exact Cholesky Gaussian
+  bridge over a 1D Euclidean harmonic lattice with Mehler continuum convergence metrics for
+  `/path-emote`.
 
-Both sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects a
-pair, or exhausts its sampling budget, Botge reports the failure ephemerally instead of faking an
+All three sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
+an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
 outcome.
+
+## Vertical comparison
+
+| Vertical  | Command & runtime         | Lean library        | `.tex`     | Checks               |
+| --------- | ------------------------- | ------------------- | ---------- | -------------------- |
+| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 11         | SymPy/Z3             |
+| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`     | 7 (10 thm) | SymPy/Z3, 5,120 cert |
+| Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 26 (I-III) | SymPy/Z3, 50d mpmath |
+
+## Verification pipeline
+
+```mermaid
+flowchart LR
+  tex["LaTeX spec (.tex)"] --> lean["Lean 4 + Mathlib (lake build, lint, leanchecker)"]
+  lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
+  audit --> spec["ExportSpec -> spec.json"]
+  spec --> xcheck["Rust include_str!, Python checks & .tex parity"]
+  audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
+```
+
+Every proof suite disallows `sorry`, `admit`, `axiom`, `opaque`, `native_decide`, `bv_decide`,
+`Lean.ofReduceBool`, `Lean.trustCompiler`, and `set_option`. `audit_axioms --write-owned` verifies
+that every owned declaration uses only `[propext, Classical.choice, Quot.sound]` and exports all
+required specification theorems into `owned.txt`. Pure Python confirms those required theorems
+appear in both `owned.txt` and `export.ndjson` before `--paranoid` replays the exported cone across
+five independent Lean `v4.36.0` kernels (`leanchecker-paranoid`, `lean4lean`, `con-leche`,
+`con-ron`, and `nanoda_bin`).
+
+Core protocol proofs in `proofs/lean/` (`BotgeCoreLean`, 26 milestone theorems covering tickets,
+stack controls, and catalog restore) run `--paranoid` on every CI run; Mathlib science suites run
+`--paranoid` on `main` release PRs, weekly Sunday runs, and manual dispatches. See
+[Testing & Tooling](/Botge/development/testing-and-tooling/) and
+[CI & Releases](/Botge/development/ci-and-releases/).
 
 ## Formal LaTeX specifications
 
-- [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex)
-- [botge-chemistry.tex](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex)
+Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light themes):
+
+- **Quantum Emotes**: [Dark PDF](/Botge/papers/botge-quantum.pdf) ·
+  [Light PDF](/Botge/papers/botge-quantum-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex)
+- **Organic Chemistry Emotes**: [Dark PDF](/Botge/papers/botge-chemistry.pdf) ·
+  [Light PDF](/Botge/papers/botge-chemistry-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex)
+- **Analysis & Lattice Gauge Theory**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)

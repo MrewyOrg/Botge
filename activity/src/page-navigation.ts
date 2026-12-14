@@ -12,6 +12,8 @@ type PageNavigation = {
    * game page, and a visitor already on the catalog is moved to the game page.
    */
   readonly lockCatalog: (locked: boolean) => void;
+  /** Stops listening for browser history and hash navigation events. */
+  readonly dispose: () => void;
 };
 
 type Page = 'catalog' | 'settings' | 'game';
@@ -94,9 +96,10 @@ export function createPageNavigation(): PageNavigation {
     headings[page].focus({ preventScroll: true });
   }
 
+  const controller = new AbortController();
   // Back and forward restore the page recorded for each fragment.
-  window.addEventListener('hashchange', followUrl);
-  window.addEventListener('popstate', followUrl);
+  window.addEventListener('hashchange', followUrl, { signal: controller.signal });
+  window.addEventListener('popstate', followUrl, { signal: controller.signal });
   for (const page of pages) {
     links[page].addEventListener('click', (event: Readonly<Pick<Event, 'preventDefault'>>) => {
       event.preventDefault();
@@ -118,6 +121,9 @@ export function createPageNavigation(): PageNavigation {
       links.catalog.setAttribute('aria-disabled', String(locked));
       // Showing the catalog while it is locked redirects to the game and fixes the address.
       if (locked && shown === 'catalog') show('catalog');
+    },
+    dispose(): void {
+      controller.abort();
     }
   };
 }

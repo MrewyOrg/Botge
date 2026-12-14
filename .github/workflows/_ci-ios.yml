@@ -40,6 +40,21 @@ jobs:
       - name: Analyze, test and enforce coverage from one instrumented build
         run: .venv/bin/botge-dev ios ci
 
+      - name: Run Lockdown Mode tests
+        run: .venv/bin/botge-dev ios lockdown --without-building
+
+      - name: Upload iOS diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-check-reports
+          path: |
+            ios/DerivedData/analyze.log
+            ios/DerivedData/coverage-summary.json
+            ios/DerivedData/*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The macOS app shares the SwiftUI sources; runners have no development team, so this job builds
   # the app and its tests unsigned. Signed macOS tests run locally with `botge-dev ios mac-test`.
   macos:

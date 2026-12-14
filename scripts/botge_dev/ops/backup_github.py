@@ -9,7 +9,7 @@ import subprocess
 import tarfile
 import tempfile
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Annotated, BinaryIO, cast
 from urllib.parse import quote
 from uuid import uuid4
@@ -241,7 +241,7 @@ def _deployments(root: Path) -> None:
     actions = f'{REPO_API}/actions'
     permissions = _rest(actions, '/permissions', root / 'actions.json')
     _rest(actions, '/permissions/workflow', root / 'actions-workflow.json')
-    if permissions['allowed_actions'] == 'selected':
+    if permissions.get('allowed_actions') == 'selected':
         _rest(actions, '/permissions/selected-actions', root / 'actions-allowed.json')
     for prefix in ('', 'organization-'):
         _entries(actions, f'/{prefix}secrets', root / f'{prefix}secret-names.json', key='secrets')
@@ -375,14 +375,15 @@ def _rotate(remote: str, snapshot: str, keep: int) -> None:
 
 def validate_destination(value: str) -> str:
     """Validate an rclone crypt remote and subfolder."""
-    remote = value.removesuffix('/')
+    remote = value.rstrip('/')
     _, _, path = remote.partition(':')
+    parts = PurePosixPath(path).parts if path else ()
     if (
         not REMOTE.fullmatch(remote)
         or not path
         or path.startswith('/')
-        or '..' in path
-        or path == '.'
+        or '..' in parts
+        or '.' in parts
     ):
         message = 'Use a dedicated rclone crypt remote and folder'
         raise ValueError(message)

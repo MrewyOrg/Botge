@@ -1,11 +1,12 @@
 # LaTeX references
 
-Reviewed 2026-11-25 for [Botge's quantum specification](../../../quantum/docs/botge-quantum.tex),
-its generated dark-mode PDF, workspace ChkTeX rules, and VS Code LaTeX Workshop configuration. The
-[audit](AUDIT.md) maps each guide and subguide to local rules, lint settings, and verification
-results. The [manifest](../sources.json) pins every source URL and its SHA-256. Run
-`.venv/bin/botge-dev agent cache-references` to populate the ignored cache, or add `--check` to
-verify the cached bytes offline.
+Reviewed 2026-11-25 for [Botge's quantum specification](../../../quantum/docs/botge-quantum.tex)
+(and now applied via `botge-dev quality latex` to `chemistry/docs/botge-chemistry.tex` and
+`analysis/docs/botge-analysis.tex`), its generated dark-mode PDF, workspace ChkTeX rules, and VS
+Code LaTeX Workshop configuration. The [audit](AUDIT.md) maps each guide and subguide to local
+rules, lint settings, and verification results. The [manifest](../sources.json) pins every source
+URL and its SHA-256. Run `.venv/bin/botge-dev agent cache-references` to populate the ignored cache,
+or add `--check` to verify the cached bytes offline.
 
 ## Source inventory
 

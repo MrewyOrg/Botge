@@ -2,48 +2,75 @@
 
 import subprocess
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 from botge_dev.proofs import common, core
 
 
 def test_blank_lean_comments_preserves_strings_and_newlines() -> None:
-    """Comments are blanked while strings, escapes, and line counts stay intact."""
+    """Comments are blanked while strings, escaped quotes/backslashes, and line counts stay."""
     source = (
         '-- sorry line comment\n'
         '/- outer /- nested sorry -/ still comment -/\n'
         'def s := "-- sorry \\"not a comment\\""\n'
+        'def esc := "\\\\" -- trailing comment sorry\n'
+        'theorem leaked : False := by sorry\n'
     )
     cleaned = common.blank_lean_comments(source)
     assert cleaned.count('\n') == source.count('\n')
-    assert 'sorry' not in cleaned.splitlines()[0]
-    assert 'sorry' not in cleaned.splitlines()[1]
-    assert '"-- sorry \\"not a comment\\""' in cleaned.splitlines()[2]
+    lines = cleaned.splitlines()
+    assert 'sorry' not in lines[0]
+    assert 'sorry' not in lines[1]
+    assert '"-- sorry \\"not a comment\\""' in lines[2]
+    assert '"\\\\"' in lines[3]
+    assert 'sorry' not in lines[3]
+    assert 'sorry' in lines[4]
 
 
 def test_scan_lean_hygiene_detects_forbidden_and_ignores_comments(tmp_path: Path) -> None:
-    """Hygiene scan rejects forbidden constructs in code but ignores commented ones."""
+    """Hygiene scan rejects forbidden constructs across root and submodules."""
     lean_root = tmp_path / 'proofs' / 'lean'
     mod_dir = lean_root / 'BotgeCoreLean'
     mod_dir.mkdir(parents=True)
+    (lean_root / 'BotgeCoreLean.lean').write_text('import BotgeCoreLean.Clean\n', encoding='utf-8')
     (mod_dir / 'Clean.lean').write_text(
         '-- sorry\n/- axiom bad : Prop -/\ntheorem ok : True := trivial\n',
         encoding='utf-8',
     )
     assert core.scan_core_lean(tmp_path) == []
 
+    root_lean = lean_root / 'BotgeCoreLean.lean'
+    root_lean.write_text('theorem root_leak : False := by sorry\n', encoding='utf-8')
+    root_failures = core.scan_core_lean(tmp_path)
+    assert len(root_failures) == 1
+    assert 'BotgeCoreLean.lean:1: `sorry`' in root_failures[0]
+
+    (lean_root / 'BotgeCoreLean.lean').write_text('import BotgeCoreLean.Dirty\n', encoding='utf-8')
     (mod_dir / 'Dirty.lean').write_text(
         'theorem bad : False := by sorry\n'
         'axiom custom : Prop\n'
-        'theorem dec : True := by native_decide\n',
+        'theorem dec : True := by native_decide\n'
+        'opaque hidden : Nat\n',
         encoding='utf-8',
     )
     failures = core.scan_core_lean(tmp_path)
-    assert len(failures) == 3
+    assert len(failures) == 4
     assert '`sorry`' in failures[0]
     assert 'axiom declaration' in failures[1]
     assert '`native_decide`' in failures[2]
+    assert '`opaque` declaration' in failures[3]
+
+    (mod_dir / 'Dirty.lean').write_text('def bad_ws := 1  \n', encoding='utf-8')
+    ws_failures = core.scan_core_lean(tmp_path)
+    assert any('trailing whitespace' in item for item in ws_failures)
+
+    real_modules = core.leanchecker_modules(Path())
+    assert real_modules == (
+        'BotgeCoreLean.CatalogRestore',
+        'BotgeCoreLean.StackControls',
+        'BotgeCoreLean.Tickets',
+    )
 
 
 def test_run_checked_returns_stdout_and_raises_on_failure() -> None:
@@ -82,6 +109,7 @@ def test_core_happy_path_and_failure_modes(
     ]
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', return_value='lake'),
         patch.object(core, 'run_checked', side_effect=side_effects) as runs,
     ):
         assert core.check_core_proofs(tmp_path) == 0
@@ -98,6 +126,7 @@ def test_core_happy_path_and_failure_modes(
     stop_effects = [*side_effects[:4], 'Err(Busy);Ok(Page)\n']
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', return_value='lake'),
         patch.object(core, 'run_checked', side_effect=stop_effects) as runs,
     ):
         assert core.check_core_proofs(tmp_path) == 1
@@ -112,18 +141,57 @@ def test_core_happy_path_and_failure_modes(
     ]
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', return_value='lake'),
         patch.object(core, 'run_checked', side_effect=mismatch_effects),
     ):
         assert core.check_core_proofs(tmp_path) == 1
     assert 'conformance mismatch:' in capsys.readouterr().err
 
     with (
+        patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', side_effect=SystemExit('missing lake')),
+        pytest.raises(SystemExit, match='missing lake'),
+    ):
+        core.check_core_proofs(tmp_path)
+
+    with (
         patch.object(core, 'repo_root', return_value=tmp_path),
-        patch.object(core, 'check_core_proofs', return_value=0),
+        patch.object(core, 'check_core_proofs', return_value=0) as check_mock,
         pytest.raises(SystemExit) as exc,
     ):
         core.core_command()
     assert exc.value.code == 0
+    check_mock.assert_called_once_with(tmp_path, paranoid=False, include_nanoda=True)
+
+    with (
+        patch.object(core, 'repo_root', return_value=tmp_path),
+        patch.object(core, 'check_core_proofs', return_value=0) as check_mock,
+        pytest.raises(SystemExit) as exc,
+    ):
+        core.core_command(paranoid=True, skip_nanoda=True)
+    assert exc.value.code == 0
+    check_mock.assert_called_once_with(tmp_path, paranoid=True, include_nanoda=False)
+
+    lean_root = tmp_path / 'proofs' / 'lean' / 'BotgeCoreLean'
+    lean_root.mkdir(parents=True, exist_ok=True)
+    (lean_root / 'Sample.lean').write_text('def ok : Nat := 0\n', encoding='utf-8')
+    with (
+        patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'run_checked', side_effect=side_effects) as runs,
+        patch.object(core, 'require_tool', return_value='lake'),
+        patch.object(core, 'run_leancheckers') as lc_mock,
+        patch.object(core, 'run_paranoid_checkers') as paranoid_mock,
+    ):
+        assert core.check_core_proofs(tmp_path, paranoid=True, include_nanoda=False) == 0
+    lc_mock.assert_called_once()
+    paranoid_mock.assert_called_once_with(
+        'lake',
+        'BotgeCoreLean',
+        tmp_path / 'proofs' / 'lean',
+        config=common.ParanoidConfig(include_nanoda=False, owned_path=ANY),
+    )
+    audit_cmd = runs.call_args_list[1].args[0]
+    assert audit_cmd[:4] == ['lake', 'exe', 'audit_axioms', '--write-owned']
 
 
 def test_random_traces_parse_only_prefixed_lines() -> None:

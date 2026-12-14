@@ -2,71 +2,19 @@
 \pdfinfoomitdate=1
 \pdfsuppressptexinfo=15
 \pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
 \providecommand{\BotgeDarkMode}{1}
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{microtype}
-\usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm,mathtools}
-\usepackage{booktabs}
-\usepackage{xcolor}
-
-\definecolor{BotgeBg}{HTML}{0e1117}
-\definecolor{BotgeFg}{HTML}{e9edf4}
-\definecolor{BotgeAccent}{HTML}{58a6ff}
-\definecolor{BotgeLightAccent}{HTML}{0969da}
-
-\usepackage{darkmode}
-\ifnum\BotgeDarkMode=1\relax
-  \enabledarkmode
-  \pagecolor{BotgeBg}
-  \color{BotgeFg}
-  \colorlet{fgcolor}{BotgeFg}
-\else
-  \disabledarkmode
-\fi
-
-\usepackage{hyperref}
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Specification}
 \hypersetup{%
-  colorlinks=true,%
-  bookmarksnumbered=true,%
-  bookmarksopen=true,%
-  pdfdisplaydoctitle=true,%
-  pdfstartview=FitH,%
   pdftitle={Botge Quantum: Spectral Bell Sampling of Emote Pairs},%
   pdfauthor={The Botge Project},%
-  pdfsubject={Spectral Bell Sampling, Dirichlet Amplitudes, and the Fejer Law},%
-  pdfkeywords={Bell state, fractional translation, Dirichlet kernel, Fejer kernel}%
+  pdfsubject={Spectral Bell Sampling, Dirichlet Amplitudes, and the Fejér Law},%
+  pdfkeywords={Bell state, fractional translation, Dirichlet kernel, Fejér kernel}%
 }
-\IfDarkModeTF{%
-  \hypersetup{linkcolor=BotgeAccent, citecolor=BotgeAccent, urlcolor=BotgeAccent}%
-}{%
-  \hypersetup{linkcolor=BotgeLightAccent, citecolor=BotgeLightAccent, urlcolor=BotgeLightAccent}%
-}
-% Loaded before the theorem declarations so environments sharing a counter keep their own names.
-\usepackage{aliascnt}
-\usepackage[capitalise,noabbrev,nameinlink]{cleveref}
-
-% One counter per section, shared by every numbered environment. Each environment counts with an
-% alias of it, so cleveref names references by environment.
-\newcommand{\SharedTheorem}[3]{%
-  \newaliascnt{#1}{theorem}%
-  \newtheorem{#1}[#1]{#2}%
-  \aliascntresetthe{#1}%
-  \crefname{#1}{#2}{#3}%
-}
-\theoremstyle{plain}
-\newtheorem{theorem}{Theorem}[section]
-\crefname{theorem}{Theorem}{Theorems}
-\SharedTheorem{proposition}{Proposition}{Propositions}
-\SharedTheorem{corollary}{Corollary}{Corollaries}
-\theoremstyle{definition}
-\SharedTheorem{definition}{Definition}{Definitions}
-\theoremstyle{remark}
-\SharedTheorem{remark}{Remark}{Remarks}
-\newtheorem*{remark*}{Remark}
 
 \newcommand{\Z}{\mathbb{Z}}
 \newcommand{\Tr}{\operatorname{Tr}}
@@ -81,12 +29,8 @@
 \usepackage{quantikz}
 \usetikzlibrary{fpu,plotmarks}
 \IfDarkModeTF{%
-  \colorlet{BotgeInk}{fgcolor}%
-  \colorlet{BotgeMark}{BotgeAccent}%
   \tikzcdset{background color=BotgeBg}%
 }{%
-  \colorlet{BotgeInk}{fgcolor}%
-  \colorlet{BotgeMark}{BotgeLightAccent}%
   \tikzcdset{background color=white}%
 }
 \colorlet{BotgeSone}{BotgeMark}
@@ -144,9 +88,12 @@ rotation-form Fourier transform with Mathlib's discrete Fourier transform \( \ma
 up to normalization, reflection, and bit reversal.~\Cref{thm:rejection} proves the acceptance floor
 in closed form.~\Cref{prop:compile} proves the exact logical depth \( 4n_{\min}+1 \) and its
 circuit-level lower bound.~\Cref{prop:certificate} and~\cref{tab:evaluated} are checked directly
-in Lean's kernel via \( 2^{-80} \) fixed-point interval reflection, while independent symbolic
-checks and a Lean-exported manifest cross-check the implementation and this text. Identifier order and service checks are
-collected in~\cref{app:service}.
+in Lean's kernel via \( 2^{-80} \) fixed-point interval reflection, rechecked per module by
+\texttt{leanchecker}, and audited at \texttt{trustLevel = 0} by \texttt{audit\_axioms}, while
+independent symbolic checks and a Lean-exported manifest cross-check the implementation and this
+text; \texttt{--paranoid} mode replays the exported proof cone across five independent Lean~4
+kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-leche}, \texttt{con-ron},
+and \texttt{nanoda\_bin}). Identifier order and service checks are collected in~\cref{app:service}.
 
 \subsection{Notation}\label{sec:notation}
 
@@ -172,8 +119,8 @@ entropy \( H(O\mid B) \), mutual information \( I(B;O)=H(B)+H(O)-H(B,O) \), von 
   For each level \( L\in \{1,\dots,6\} \) set the shift
   \begin{equation}\label{eq:schedule}
     s_L=\frac{L+9}{40}
-    \in \{\tfrac14,\ \tfrac{11}{40},\ \tfrac{3}{10},\ 
-          \tfrac{13}{40},\ \tfrac{7}{20},\ \tfrac38\}.
+    \in \{\tfrac14,\ \tfrac{11}{40},\ \tfrac{3}{10},
+          \ \tfrac{13}{40},\ \tfrac{7}{20},\ \tfrac38\}.
   \end{equation}
   Let \( N=N_{\min} \) and let \( F \) be the unitary Fourier matrix
   \( F_{mx}=N^{-1/2}\omega_N^{mx} \). The fractional translation by \( s \in \mathbb{R} \) is
@@ -701,21 +648,54 @@ bit reversal of~\cref{thm:qft-dft}. The logical depth is \( 4n_{\min}+1\le 29 \)
   text, and a figure of about twelve milliseconds is not a property proved or measured here.
 \end{remark}
 
+\section{Formal Proof Inventory}\label{app:inventory}
+
+All statements in this document are formalized in \texttt{BotgeLean.Paper}, audited at
+\texttt{trustLevel = 0} by \texttt{BotgeLean.AuditAxioms} (\cref{tab:lean-map}), and matched
+against \texttt{spec.json}.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Paper label & Lean~4 module & Formal theorem \\
+    \midrule
+    {\Cref{def:spectral-bell}} & \texttt{Spectral.lean} & \texttt{BotgeLean.Paper.def\_spectral\_bell} \\
+    {\Cref{thm:qft-dft}} & \texttt{Fourier.lean}, \texttt{Circuit.lean} & \texttt{BotgeLean.Paper.thm\_qft\_dft} \\
+    {\Cref{prop:compile}} & \texttt{Compile.lean}, \texttt{Schedule.lean} & \texttt{BotgeLean.Paper.prop\_compile} \\
+    {\Cref{thm:spectral}} & \texttt{Spectral.lean} & \texttt{BotgeLean.Paper.thm\_spectral} \\
+    {\Cref{cor:entanglement}} & \texttt{Entanglement.lean} & \texttt{BotgeLean.Paper.cor\_entanglement} \\
+    {\Cref{cor:sampling}} & \texttt{Sampling.lean} & \texttt{BotgeLean.Paper.cor\_sampling} \\
+    {\Cref{prop:budget}} & \texttt{Budget.lean} & \texttt{BotgeLean.Paper.prop\_budget} \\
+    {\Cref{thm:rejection}} & \texttt{Rejection.lean}, \texttt{Acceptance.lean} & \texttt{BotgeLean.Paper.thm\_rejection} \\
+    {\Cref{prop:certificate}} & \texttt{CertData.lean}, \texttt{CertProfiles.lean} & \texttt{BotgeLean.Paper.prop\_certificate} \\
+    {\Cref{def:order}} & \texttt{Service.lean} & \texttt{BotgeLean.Paper.def\_order} \\
+    {\Cref{rem:operations}} & \texttt{Service.lean} & \texttt{BotgeLean.Paper.rem\_operations} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 \begin{thebibliography}{9}
 
   \bibitem{deMouraUllrich2021}
   L.~de~Moura and S.~Ullrich,
   The Lean~4 theorem prover and programming language, \emph{CADE~28}, LNCS \textbf{12699}
-  (2021), 625--635.
+  (2021), 625--635,
+  \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
 
   \bibitem{Mathlib2020}
   The mathlib Community,
-  The Lean mathematical library, \emph{CPP~2020}, ACM (2020), 367--381.
+  The Lean mathematical library, \emph{CPP~2020}, ACM (2020), 367--381,
+  \href{https://doi.org/10.1145/3372885.3373824}{doi:10.1145/3372885.3373824}.
 
   \bibitem{Bell1964}
   J.~S.~Bell,
   On the Einstein Podolsky Rosen paradox, \emph{Physics Physique Fizika} \textbf{1}
-  (1964), 195--200.
+  (1964), 195--200,
+  \href{https://doi.org/10.1103/PhysicsPhysiqueFizika.1.195}{doi:10.1103/PhysicsPhysiqueFizika.1.195}.
 
   \bibitem{Dirichlet1829}
   G.~Lejeune Dirichlet,
@@ -734,7 +714,8 @@ bit reversal of~\cref{thm:qft-dft}. The logical depth is \( 4n_{\min}+1\le 29 \)
 
   \bibitem{Weyl1927}
   H.~Weyl,
-  Quantenmechanik und Gruppentheorie, \emph{Z.\ Phys.} \textbf{46} (1927), 1--46.
+  Quantenmechanik und Gruppentheorie, \emph{Z.\ Phys.} \textbf{46} (1927), 1--46,
+  \href{https://doi.org/10.1007/BF02055756}{doi:10.1007/BF02055756}.
 
   \bibitem{vonNeumann1951}
   J.~von Neumann,

@@ -323,6 +323,7 @@ async fn aborts_queued_provider_work_and_reports_startup_and_shutdown_failures()
       cache: None,
       quantum: None,
       chemistry: None,
+      analysis: None,
       register_commands: false,
       prefix_compose: false,
       health_address: if busy {
@@ -493,6 +494,38 @@ fn enables_chemistry_only_with_a_valid_sidecar_url() {
 }
 
 #[test]
+fn enables_analysis_only_with_a_valid_sidecar_url() {
+  let read = |pairs: &[(&str, &str)]| {
+    let mut env = HashMap::from([("DISCORD_TOKEN", "fixture")]);
+    env.extend(pairs.iter().copied());
+    Options::read(&|key| env.get(key).map(ToString::to_string)).map(|options| options.analysis)
+  };
+  assert_matches!(read(&[]), Ok(None));
+  assert_matches!(
+    read(&[("BOTGE_ANALYSIS_URL", " "), ("BOTGE_ANALYSIS_SECRET", "")]),
+    Ok(None)
+  );
+  assert_matches!(
+    read(&[("BOTGE_ANALYSIS_URL", "http://analysis:3092")]),
+    Ok(Some(_))
+  );
+  assert_matches!(
+    read(&[
+      ("BOTGE_ANALYSIS_URL", "http://analysis:3092"),
+      ("BOTGE_ANALYSIS_SECRET", "fixture")
+    ]),
+    Ok(Some(_))
+  );
+  for invalid in [
+    &[("BOTGE_ANALYSIS_URL", "analysis:3092")][..],
+    &[("BOTGE_ANALYSIS_URL", "not a url")],
+    &[("BOTGE_ANALYSIS_SECRET", "fixture")],
+  ] {
+    assert!(read(invalid).is_err(), "{invalid:?}");
+  }
+}
+
+#[test]
 fn only_requests_message_content_when_prefix_compose_is_enabled() {
   let default =
     GatewayIntents::GUILDS | GatewayIntents::GUILD_MEMBERS | GatewayIntents::GUILD_VOICE_STATES;
@@ -598,6 +631,7 @@ async fn starts_gateway_and_http_reconciles_voice_and_handles_shutdown() -> Resu
     cache: Some(http.origin.clone()),
     quantum: Some(QuantumClient::new(&http.origin, None)?),
     chemistry: None,
+    analysis: None,
     register_commands: true,
     prefix_compose: true,
     health_address: "127.0.0.1:0".parse()?,
@@ -821,6 +855,7 @@ async fn rejects_activity_configuration_and_discord_identity_before_gateway_star
       cache: None,
       quantum: None,
       chemistry: None,
+      analysis: None,
       register_commands: false,
       prefix_compose: false,
       health_address: "127.0.0.1:0".parse()?,

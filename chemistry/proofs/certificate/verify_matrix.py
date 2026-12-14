@@ -96,9 +96,10 @@ def verify_matrix() -> dict[str, object]:
 
     for condition in ('auto', *CONDITIONS):
         for i in range(ATLAS_SIZE):
-            for j in range(ATLAS_SIZE):
+            for j in range(i, ATLAS_SIZE):
+                weight = 1 if i == j else 2
                 fwd = engine.react(i, j, condition, target)
-                rev = engine.react(j, i, condition, target)
+                rev = fwd if i == j else engine.react(j, i, condition, target)
                 if isinstance(fwd, ReactedOutcome):
                     png_len = _verify_reacted_triple(
                         engine,
@@ -109,15 +110,15 @@ def verify_matrix() -> dict[str, object]:
                     )
                     max_png_bytes = max(max_png_bytes, png_len)
                     target_counter = auto_counts if condition == 'auto' else explicit_counts
-                    target_counter[fwd.reaction_id] += 1
+                    target_counter[fwd.reaction_id] += weight
                 else:
                     if not isinstance(rev, NoReactionOutcome):
                         msg = f'Commutativity failure on non-reactive {(i, j, condition)}'
                         raise SystemExit(msg)
                     if condition == 'auto':
-                        non_reactive_auto += 1
+                        non_reactive_auto += weight
                     else:
-                        non_reactive_explicit += 1
+                        non_reactive_explicit += weight
 
     if dict(explicit_counts) != EXPECTED_EXPLICIT_COUNTS:
         msg = f'Explicit counts mismatch: {dict(explicit_counts)}'

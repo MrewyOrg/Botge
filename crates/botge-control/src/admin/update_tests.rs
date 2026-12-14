@@ -6,12 +6,16 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::{assert_matches, collections::BTreeMap, fs, os::unix::fs::PermissionsExt as _};
+use std::{collections::BTreeMap, fs, os::unix::fs::PermissionsExt as _};
 
 use anyhow::Result;
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tempfile::tempdir;
+use tokio::{
+  io::{AsyncReadExt as _, AsyncWriteExt as _},
+  net::TcpListener,
+};
 
 use super::{
   BUNDLE_ASSET, ReleaseFetcher, binary_asset_name, current_release_arch, ghcr_blob_url,
@@ -20,7 +24,7 @@ use super::{
 use crate::{
   InstanceName,
   admin::{HostPaths, config_path_for},
-  compose::tests::{MockEnv, MockRunner},
+  compose::tests::{MockEnv, MockRunner, assert_err_contains},
   config::InstanceConfig,
   runner::{OsRelease, SysEnv},
 };
@@ -120,7 +124,7 @@ fn insert_ghcr_release(
 async fn self_update_verifies_sha256_and_attestation_and_refreshes_units() -> Result<()> {
   assert_eq!(super::release_arch_for("x86_64")?, "amd64");
   assert_eq!(super::release_arch_for("aarch64")?, "arm64");
-  assert_matches!(super::release_arch_for("riscv64"), Err(_));
+  assert_err_contains(super::release_arch_for("riscv64"), "Unsupported");
   assert_ne!(current_release_arch()?, "");
   let asset = binary_asset_name("amd64");
   assert_eq!(asset, "botge-control-linux-amd64");
@@ -179,22 +183,23 @@ async fn self_update_verifies_sha256_and_attestation_and_refreshes_units() -> Re
   // Attestation failure rejects update before writing binary_path.
   let bin_before = fs::read(&paths.binary_path)?;
   runner.push_err_code(1, "bad attestation");
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v1.0.0"), "amd64").await,
-    Err(_)
+    "attestation",
   );
   assert_eq!(fs::read(&paths.binary_path)?, bin_before);
+  runner.assert_drained();
 
   // Non-root caller and invalid tags are rejected.
   let non_root = MockEnv { now: 0 };
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &non_root, &fetcher, &paths, None, "amd64").await,
-    Err(_)
+    "root",
   );
   for bad_tag in ["", "../v1", "v1/../../etc", "bad tag"] {
-    assert_matches!(
+    assert_err_contains(
       run_self_update(&runner, &RootEnv, &fetcher, &paths, Some(bad_tag), "amd64").await,
-      Err(_)
+      "Release version tag",
     );
   }
   Ok(())
@@ -216,44 +221,44 @@ async fn self_update_covers_ghcr_token_manifest_and_blob_errors() -> Result<()> 
 
   // 1) Token fetch/JSON/empty errors.
   let mut fetcher = MockFetcher::default();
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
-    Err(_)
+    "Missing mock URL",
   );
   fetcher.files.insert(ghcr_token_url(), b"not-json".to_vec());
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
-    Err(_)
+    "Invalid GHCR token JSON",
   );
   fetcher
     .files
     .insert(ghcr_token_url(), br#"{"token":""}"#.to_vec());
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
-    Err(_)
+    "empty token",
   );
 
   // 2) Manifest fetch/JSON/layer errors.
   fetcher
     .files
     .insert(ghcr_token_url(), br#"{"token":"tok"}"#.to_vec());
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
-    Err(_)
+    "Missing mock URL",
   );
   fetcher
     .files
     .insert(ghcr_manifest_url("latest"), b"bad-json".to_vec());
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
-    Err(_)
+    "Invalid OCI manifest JSON",
   );
   fetcher
     .files
     .insert(ghcr_manifest_url("latest"), br#"{"layers":[]}"#.to_vec());
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
-    Err(_)
+    "Missing OCI layer",
   );
   fetcher.files.insert(
     ghcr_manifest_url("latest"),
@@ -263,9 +268,9 @@ async fn self_update_covers_ghcr_token_manifest_and_blob_errors() -> Result<()> 
     .to_string()
     .into_bytes(),
   );
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, None, "amd64").await,
-    Err(_)
+    "Invalid OCI layer digest",
   );
   Ok(())
 }
@@ -297,16 +302,16 @@ async fn self_update_covers_ghcr_blob_and_utf8_errors() -> Result<()> {
     .files
     .remove(&ghcr_blob_url(&bin_dig))
     .unwrap_or_default();
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.0.0"), "amd64").await,
-    Err(_)
+    "Missing mock URL",
   );
   fetcher
     .files
     .insert(ghcr_blob_url(&bin_dig), b"tampered".to_vec());
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.0.0"), "amd64").await,
-    Err(_)
+    "blob digest mismatch",
   );
   fetcher.files.insert(ghcr_blob_url(&bin_dig), saved_bin);
 
@@ -314,18 +319,18 @@ async fn self_update_covers_ghcr_blob_and_utf8_errors() -> Result<()> {
     .files
     .remove(&ghcr_blob_url(&bundle_dig))
     .unwrap_or_default();
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.0.0"), "amd64").await,
-    Err(_)
+    "Missing mock URL",
   );
   fetcher
     .files
     .insert(ghcr_blob_url(&bundle_dig), saved_bundle);
 
   fetcher.files.remove(&ghcr_blob_url(&sums_dig));
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.0.0"), "amd64").await,
-    Err(_)
+    "Missing mock URL",
   );
 
   // Non-UTF8 SHA256SUMS.
@@ -337,22 +342,89 @@ async fn self_update_covers_ghcr_blob_and_utf8_errors() -> Result<()> {
     &[0xff, 0xfe],
     b"{}\n",
   );
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v2.1.0"), "amd64").await,
-    Err(_)
+    "not valid UTF-8",
   );
+  runner.assert_drained();
+  Ok(())
+}
 
-  // Live HttpReleaseFetcher fails cleanly on unreachable localhost port.
+#[tokio::test]
+async fn http_release_fetcher_fetches_headers_and_reports_errors() -> Result<()> {
+  let listener = TcpListener::bind("127.0.0.1:0").await?;
+  let addr = listener.local_addr()?;
+  let server = tokio::spawn(async move {
+    let mut requests = Vec::new();
+    for (status, body) in [
+      ("200 OK", b"hello-bytes".as_slice()),
+      ("200 OK", b"plain-bytes".as_slice()),
+      ("404 Not Found", b"".as_slice()),
+    ] {
+      if let Ok((mut stream, _)) = listener.accept().await {
+        let mut req_bytes = Vec::new();
+        let mut buf = [0u8; 2048];
+        while !req_bytes.windows(4).any(|window| window == b"\r\n\r\n") && req_bytes.len() < 16_384
+        {
+          match stream.read(&mut buf).await {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+              if let Some(chunk) = buf.get(..n) {
+                req_bytes.extend_from_slice(chunk);
+              }
+            }
+          }
+        }
+        requests.push(String::from_utf8_lossy(&req_bytes).to_ascii_lowercase());
+        let resp = format!(
+          "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+          body.len()
+        );
+        drop(stream.write_all(resp.as_bytes()).await);
+        drop(stream.write_all(body).await);
+      }
+    }
+    requests
+  });
   let live_fetcher = super::HttpReleaseFetcher::default();
-  assert_matches!(
+  let got = live_fetcher
+    .fetch_bytes(
+      &format!("http://{addr}/asset"),
+      Some("tok"),
+      Some("application/json"),
+    )
+    .await?;
+  assert_eq!(got, b"hello-bytes");
+  let got_plain = live_fetcher
+    .fetch_bytes(&format!("http://{addr}/plain"), None, None)
+    .await?;
+  assert_eq!(got_plain, b"plain-bytes");
+  assert_err_contains(
+    live_fetcher
+      .fetch_bytes(&format!("http://{addr}/missing"), None, None)
+      .await,
+    "HTTP error fetching release URL.",
+  );
+  let seen_requests = server.await?;
+  let first = seen_requests.first().map_or("", String::as_str);
+  assert!(first.contains("user-agent: botge-control"));
+  assert!(first.contains("authorization: bearer tok"));
+  assert!(first.contains("accept: application/json"));
+  let second = seen_requests.get(1).map_or("", String::as_str);
+  assert!(!second.contains("authorization:"));
+
+  let closed_port = TcpListener::bind("127.0.0.1:0").await?;
+  let closed_addr = closed_port.local_addr()?;
+  drop(closed_port);
+  assert_err_contains(
     live_fetcher
       .fetch_bytes(
-        "http://127.0.0.1:1/missing",
+        &format!("http://{closed_addr}/missing"),
         Some("tok"),
-        Some("application/json")
+        Some("application/json"),
       )
       .await,
-    Err(_)
+    "Failed to fetch release URL.",
   );
   Ok(())
 }
@@ -391,17 +463,17 @@ async fn self_update_covers_bad_checksum_binary_dir_and_corrupt_etc() -> Result<
     format!("{}  {asset}\n", "0".repeat(64)).as_bytes(),
     b"{}\n",
   );
-  assert_matches!(
+  assert_err_contains(
     run_self_update(
       &runner,
       &RootEnv,
       &bad_sum_fetcher,
       &paths,
       Some("v3.0.0"),
-      "amd64"
+      "amd64",
     )
     .await,
-    Err(_)
+    "SHA-256 mismatch",
   );
 
   let dir_bin = dir.path().join("bin_is_dir");
@@ -411,23 +483,23 @@ async fn self_update_covers_bad_checksum_binary_dir_and_corrupt_etc() -> Result<
     ..paths.clone()
   };
   runner.push_ok(""); // gh attestation verify
-  assert_matches!(
+  assert_err_contains(
     run_self_update(
       &runner,
       &RootEnv,
       &fetcher,
       &dir_bin_paths,
       Some("v1.0.0"),
-      "amd64"
+      "amd64",
     )
     .await,
-    Err(_)
+    "directory",
   );
 
   runner.push_err_code(1, "verify err");
-  assert_matches!(
+  assert_err_contains(
     super::refresh_all_instance_units(&runner, &paths).await,
-    Err(_)
+    "systemd-analyze",
   );
 
   let corrupt_etc = dir.path().join("corrupt_etc");
@@ -437,15 +509,16 @@ async fn self_update_covers_bad_checksum_binary_dir_and_corrupt_etc() -> Result<
     config_dir: corrupt_etc,
     ..paths.clone()
   };
-  assert_matches!(
+  assert_err_contains(
     super::refresh_all_instance_units(&runner, &corrupt_paths).await,
-    Err(_)
+    "parse",
   );
 
   fs::set_permissions(&corrupt_paths.config_dir, fs::Permissions::from_mode(0o000))?;
   let read_dir_res = super::refresh_all_instance_units(&runner, &corrupt_paths).await;
   fs::set_permissions(&corrupt_paths.config_dir, fs::Permissions::from_mode(0o700))?;
-  assert_matches!(read_dir_res, Err(_));
+  assert_err_contains(read_dir_res, "Permission denied");
+  runner.assert_drained();
   Ok(())
 }
 
@@ -475,10 +548,11 @@ async fn self_update_covers_refresh_and_readonly_binary_errors() -> Result<()> {
   // refresh-units failure propagates from run_self_update.
   runner.push_ok(""); // gh attestation verify
   runner.push_err_code(1, "refresh-units failed");
-  assert_matches!(
+  assert_err_contains(
     run_self_update(&runner, &RootEnv, &fetcher, &paths, Some("v1.0.0"), "amd64").await,
-    Err(_)
+    "refresh-units failed",
   );
+  runner.assert_drained();
 
   // refresh_all_instance_units succeeds when config_dir is missing, ignores non-toml files.
   let runner2 = MockRunner::default();
@@ -513,6 +587,7 @@ async fn self_update_covers_refresh_and_readonly_binary_errors() -> Result<()> {
   )
   .await;
   fs::set_permissions(&ro_bin_dir, fs::Permissions::from_mode(0o755))?;
-  assert_matches!(ro_res, Err(_));
+  assert_err_contains(ro_res, "Permission denied");
+  runner2.assert_drained();
   Ok(())
 }

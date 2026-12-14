@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.SingletonImageLoader
 import coil3.asImage
+import coil3.gif.AnimatedImageDecoder
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import io.github.mrewyorg.botge.BuildConfig
@@ -12,7 +13,9 @@ import io.github.mrewyorg.botge.core.config.AppConfiguration
 import io.github.mrewyorg.botge.core.config.ConfigurationError
 import io.github.mrewyorg.botge.core.config.InvalidConfigurationException
 import io.github.mrewyorg.botge.testing.APPLICATION_ID
+import io.github.mrewyorg.botge.testing.resetFakeEmoteImages
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
@@ -24,10 +27,25 @@ import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class DefaultAppContainerTest {
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
+
+    @After
+    fun restoreImageLoader() {
+        resetFakeEmoteImages()
+    }
+
+    @Test
+    fun applicationRegistersAnimatedDecoder() {
+        resetFakeEmoteImages()
+        val loader = SingletonImageLoader.get(application)
+        assertTrue(
+            loader.components.decoderFactories.any { it is AnimatedImageDecoder.Factory },
+        )
+    }
 
     @Test
     fun buildsServicesFromValidValues() {

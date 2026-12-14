@@ -14,7 +14,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
-[activity/server/AGENTS.md](activity/server/AGENTS.md), and [quantum/AGENTS.md](quantum/AGENTS.md).
+[activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
+[chemistry/AGENTS.md](chemistry/AGENTS.md), and [analysis/AGENTS.md](analysis/AGENTS.md).
 
 ## Boundaries
 
@@ -24,7 +25,7 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - Live Discord tests require a separate test application and explicit authorization; check for an
   existing stack first and register commands only on that test app.
 - Routine checks never deploy, set up, tear down, import, or prune; Docker cleanup is manual; keep
-  [approval-gated deployment](.github/workflows/README.md).
+  [approval-gated deployment](docs/src/content/docs/development/ci-and-releases.md).
 - Keep tooling/services free (standard public-repo GitHub runners; no paid infra, larger runners,
   storage, or trial credits); check
   [cost policy](docs/src/content/docs/hosting/production-contracts.md#cost-policy).
@@ -43,28 +44,34 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 
 ## Validation
 
-- [tests/README.md](tests/README.md) owns check commands, coverage gates, and prerequisites. Run
-  targeted tests for changed code; run whole suites/coverage gates only when asked (CI runs them).
-  Report failures and skipped checks.
-- Python helpers follow [scripts/README.md](scripts/README.md); run `.venv/bin/botge-dev doctor`
-  after environment changes.
+- [Testing & Tooling](docs/src/content/docs/development/testing-and-tooling.md) owns check commands,
+  coverage gates, and prerequisites. Run targeted tests for changed code; run whole suites/coverage
+  gates only when asked (CI runs them). Report failures and skipped checks.
+- Python helpers follow the [Python reference](.agents/references/python/README.md) and
+  [Testing & Tooling](docs/src/content/docs/development/testing-and-tooling.md); run
+  `.venv/bin/botge-dev doctor` after environment changes.
 - Local CodeQL runs fall back to VS Code's extension CLI (`~/Library/Application`
   `Support/Code/User/globalStorage/github.vscode-codeql/distribution*/codeql/codeql` on macOS) when
   `codeql` is not on `PATH`; see
-  [local workflow checks](.github/workflows/README.md#quick-commands).
+  [local workflow checks](docs/src/content/docs/development/ci-and-releases.md); remove contents
+  inside `.github/codeql/{database,output}` without deleting tracked `.gitkeep` files.
 
 ## Pull requests and issues
 
 - Branch flow: work on `<type>/<topic>` (agents: `claude/<topic>`) from `dev`, open a PR into `dev`,
   merge after the required `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot
   targets `dev`. Nobody pushes to `dev` or `main` directly; rulesets have no bypass actors.
+- Pre-PR readiness: before opening a PR (or answering whether a branch is ready to open a PR), run
+  `.venv/bin/botge-dev rust coverage`, `.venv/bin/botge-dev quality python`, affected sidecar
+  lint/Pyright/coverage checks, `.venv/bin/botge-dev docs check`, and `commitlint` against the
+  current target-branch SHA.
 - Commitlint: before opening/updating a PR, validate title
   (`printf '%s\n' "$PR_TITLE" | npx --no-install commitlint`) and commits
   (`npx --no-install commitlint --from="$BASE_SHA" --to=HEAD --verbose`) against the current
   target-branch SHA.
 - PR labels: add area (`rust`, `swift`, `kotlin`, `csharp`, `go`, `docker`, `github_actions`,
-  `documentation`; plus `qsharp`, `lean`, `math` for quantum work) and kind (`enhancement`, `bug`);
-  labels trigger no workflow.
+  `documentation`; `lean` and `math` for science/proof work; plus `qsharp` for quantum) and kind
+  (`enhancement`, `bug`); labels trigger no workflow.
 - Issues: set issue type (`Task`, `Bug`, or `Feature`), labels, org fields `Priority`/`Effort` via
   `repos/MrewyOrg/Botge/issues/<number>/issue-field-values` (option names), and add to MrewyOrg
   project "Botge" (#2) with `Status` and `Phase`. Auto-assign sets assignees.
@@ -83,6 +90,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `crates/botge-quantum`: quantum emote register budget, pool planner, and Q# sidecar client.
 - `crates/botge-chemistry`: 32-substrate organic atlas, compatibility bitmasks, pool planner, and
   RDKit sidecar client.
+- `crates/botge-analysis`: `(fnv1a64(id), id)` base pool planner, discrete worldline verifier, and
+  harmonic path-integral sidecar client.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
@@ -101,12 +110,24 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   `botge-dev proofs quantum` / `botge-dev quantum` verifiers ([guide](quantum/README.md),
   [rules](quantum/AGENTS.md), [spec](quantum/docs/botge-quantum.tex)).
 - `chemistry/` & `chemistry/proofs/`: CPU-only RDKit organic chemistry sidecar, Lean
-  4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` verifiers ([guide](chemistry/README.md),
+  4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` (`--paranoid` optional) verifiers
+  ([guide](chemistry/README.md), [rules](chemistry/AGENTS.md),
   [spec](chemistry/docs/botge-chemistry.tex)).
-- `scripts/botge_dev/`: Python CLI package (`botge-dev`) for CI, quality, proofs, Rust, iOS,
-  Activity, ops, and agent helpers ([guide](scripts/README.md)).
+- `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral sidecar and
+  zero-backdoor Lean 4/SymPy+Z3/mpmath proofs covering Part I (harmonic path integral), Part II (2D
+  SU(3) Wilson lattice gauge theory), and Part III (D-dim SU(3) area law, glueball mass gap, and
+  weak-coupling bridges), run via `botge-dev proofs analysis` (`--paranoid` optional)
+  ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
+  [spec](analysis/docs/botge-analysis.tex)).
+- `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all three
+  science sidecars.
+- `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, and catalog restore, run via
+  `botge-dev proofs core` (`--paranoid` in CI).
+- `scripts/botge_dev/`: Python CLI package (`botge-dev`) with `doctor`, `ci`, `quality`, `proofs`,
+  `rust`, `ios`, `android`, `windows`, `activity`, `web`, `docs`, `quantum`, `ops`, and `agent`
+  helpers ([guide](scripts/README.md)).
 - `docker/hub/`: Docker Hub short descriptions and overviews, synced by `dockerhub-description.yml`
   ([guide](docker/hub/README.md)).
-- `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`): see
-  [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing deployment
-  tooling.
+- `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`,
+  `analysis`): see [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing
+  deployment tooling.

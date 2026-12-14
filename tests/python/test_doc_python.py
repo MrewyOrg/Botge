@@ -5,7 +5,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from botge_dev.core.paths import repo_root
 from botge_dev.quality import pydoc as doc_python
 
 
@@ -19,6 +18,7 @@ def test_cli_discovers_botge_dev_and_symbolic_modules(tmp_path: Path) -> None:
         'botge_dev.ci.coverage',
         'botge_dev.quality.python',
         'botge_dev.ops.backup_github',
+        'verify_analysis_symbolic',
     ):
         assert (output / f'{name}.html').is_file(), name
     assert (output / 'index.html').is_file()
@@ -78,4 +78,3 @@ def test_empty_or_missing_output_fails(tmp_path: Path) -> None:
         pytest.raises(SystemExit, match='Missing pydoc output'),
     ):
         doc_python.build(tmp_path, tmp_path / 'out')
-    assert repo_root().is_dir()

@@ -25,17 +25,18 @@ through `.venv/bin/botge-dev` (`.venv\Scripts\botge-dev.exe` on Windows).
 ## Setup
 
 Exact versions still come from the repository's pins (`rust-toolchain.toml`, `.nvmrc`,
-`.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and
-`quantum/proofs/lean/lean-toolchain`).
+`.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and the four
+`lean-toolchain` files under `proofs/`, `quantum/proofs/`, `chemistry/proofs/`, and
+`analysis/proofs/`).
 
 ### macOS
 
 Run `brew bundle` from the repository root to install the system tools from `Brewfile`: `rustup`,
 `pkgconf`, `opus`, `ffmpeg-full`, `fnm`, `go`, `gopls`, `golangci-lint`, `govulncheck`, `elan-init`,
-`opa`, `regal`, `shellcheck`, `actionlint`, Temurin JDK 21, and Android command-line tools. FFmpeg
-comes from `ffmpeg-full`, because the plain formula has no `libwebp`; run `brew unlink ffmpeg` first
-if it is installed. Install Xcode 27+, `uv` (`required-version` in `pyproject.toml`), and TeX
-separately, then finish with the shared toolchain steps below.
+`poppler`, `opa`, `regal`, `shellcheck`, `actionlint`, Temurin JDK 21, and Android command-line
+tools. FFmpeg comes from `ffmpeg-full`, because the plain formula has no `libwebp`; run
+`brew unlink ffmpeg` first if it is installed. Install Xcode 27+, `uv` (`required-version` in
+`pyproject.toml`), and TeX separately, then finish with the shared toolchain steps below.
 
 ### Windows
 
@@ -72,7 +73,8 @@ Install system build dependencies and developer tools with `apt`:
 
 ```sh
 sudo apt update
-sudo apt install -y build-essential pkg-config libopus-dev openjdk-21-jdk shellcheck curl unzip
+sudo apt install -y build-essential pkg-config libopus-dev openjdk-21-jdk shellcheck curl unzip \
+  poppler-utils
 ```
 
 Install `rustup`, `fnm`, standalone `uv`, Go (exact patch in `activity/server/go.mod`), `elan`, and
@@ -95,38 +97,48 @@ the .NET SDK (`windows/global.json` — optional, for `Botge.Core` and `dotnet f
 uv sync --locked --group dev --group proofs
 ```
 
-Add `--extra quantum` or `--extra chemistry` for the Q# or RDKit sidecars. Run
-`.venv/bin/botge-dev doctor` (`.venv\Scripts\botge-dev.exe doctor` on Windows) to check missing
-prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for those areas.
+Add `--extra quantum`, `--extra chemistry`, or `--extra analysis` for the Q#, RDKit, or
+path-integral sidecars. Run `.venv/bin/botge-dev doctor` (`.venv\Scripts\botge-dev.exe doctor` on
+Windows) to check missing prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for
+those areas (add `--latex` for TeX Live and Poppler PDF checks).
 
 ## Check reference
 
-| Area        | Command                                 | What it checks                       |
-| ----------- | --------------------------------------- | ------------------------------------ |
-| Rust        | `.venv/bin/botge-dev rust static`       | rustfmt, Clippy, Rustdoc, doctests   |
-| Rust        | `.venv/bin/botge-dev rust coverage`     | All tests + per-file coverage gate   |
-| Rust        | `.venv/bin/botge-dev rust stable`       | All tests on stable `rust-version`   |
-| Rust        | `.venv/bin/botge-dev rust miri`         | Pure Rust tests under Miri           |
-| Rust        | `.venv/bin/botge-dev rust bench`        | Nightly libtest benchmarks           |
-| Rust        | `.venv/bin/botge-dev rust dependencies` | `cargo-hack` + `cargo-udeps`         |
-| TS / Docs   | `npm run check:static`                  | TypeScript, ESLint, Stylelint, Knip  |
-| TS          | `npm run test:coverage`                 | Vitest + coverage gate               |
-| Activity    | `npm run check:markup -w activity`      | Vite build + `html-validate`         |
-| Go origin   | `.venv/bin/botge-dev activity check`    | Lints, race tests, 90% Go coverage   |
-| iOS         | `.venv/bin/botge-dev ios ci`            | SwiftFormat, SwiftLint, 90% coverage |
-| Android     | `.venv/bin/botge-dev android ci`        | ktlint, detekt, Lint, 90% coverage   |
-| Windows     | `.venv/bin/botge-dev windows ci`        | Format, analyzers, 90% coverage      |
-| Python      | `.venv/bin/botge-dev quality python`    | Ruff `ALL`, strict Pyright, 90% cov  |
-| Shell / CI  | `.venv/bin/botge-dev quality shell`     | ShellCheck                           |
-| Workflows   | `.venv/bin/botge-dev quality workflows` | `actionlint` + inline shell          |
-| Markdown    | `npm run markdownlint`                  | Markdownlint across `.md` files      |
-| Docs site   | `.venv/bin/botge-dev docs check`        | Markdownlint, Starlight, link check  |
-| Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage     |
-| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces |
-| Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean 4, SymPy/Z3, cert, `.tex`       |
-| Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean 4, SymPy/Z3, 5,120 RDKit check  |
-| LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds   |
-| Rego        | `regal lint . --format github`          | Rego policy lint                     |
+| Area        | Command                                 | What it checks                          |
+| ----------- | --------------------------------------- | --------------------------------------- |
+| Rust        | `.venv/bin/botge-dev rust static`       | rustfmt, Clippy, Rustdoc, doctests      |
+| Rust        | `.venv/bin/botge-dev rust coverage`     | All tests + per-file coverage gate      |
+| Rust        | `.venv/bin/botge-dev rust stable`       | All tests on stable `rust-version`      |
+| Rust        | `.venv/bin/botge-dev rust miri`         | Pure Rust tests under Miri              |
+| Rust        | `.venv/bin/botge-dev rust bench`        | Nightly libtest benchmarks              |
+| Rust        | `.venv/bin/botge-dev rust dependencies` | `cargo-hack` + `cargo-udeps`            |
+| TS / Docs   | `npm run check:static`                  | TypeScript, ESLint, Stylelint, Knip     |
+| TS          | `npm run test:coverage`                 | Vitest + coverage gate                  |
+| Activity    | `npm run check:markup -w activity`      | Vite build + `html-validate`            |
+| Go origin   | `.venv/bin/botge-dev activity check`    | Lints, `govulncheck`, race tests, cov   |
+| iOS         | `.venv/bin/botge-dev ios ci`            | XcodeGen, analyze, tests, 90% cov       |
+| iOS         | `.venv/bin/botge-dev ios static`        | SwiftFormat, lint, doc tags             |
+| iOS         | `.venv/bin/botge-dev ios lockdown`      | `Lockdown.xctestplan` with Lockdown     |
+| Android     | `.venv/bin/botge-dev android ci`        | ktlint, detekt, Lint, 90% coverage      |
+| Windows     | `.venv/bin/botge-dev windows ci`        | Format, analyzers, 90% cov, MSIX        |
+| Python      | `.venv/bin/botge-dev quality python`    | Ruff `ALL`, strict Pyright, 90% cov     |
+| Shell / CI  | `.venv/bin/botge-dev quality shell`     | ShellCheck                              |
+| Workflows   | `.venv/bin/botge-dev quality workflows` | `actionlint` + inline shell             |
+| CI filters  | `.venv/bin/botge-dev ci filters`        | `.github/ci-filters.yml` parity         |
+| Markdown    | `npm run markdownlint`                  | Markdownlint across `.md` files         |
+| Docs site   | `.venv/bin/botge-dev docs check`        | Markdownlint, Starlight, link check     |
+| Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage        |
+| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces    |
+| Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean, spec, SymPy/Z3, Rust, TeX         |
+| Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean, spec, SymPy/Z3, RDKit, Rust, TeX  |
+| Proofs      | `.venv/bin/botge-dev proofs analysis`   | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
+| LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds      |
+| Rego        | `regal lint . --format github`          | Rego policy lint                        |
+
+All four `botge-dev proofs` commands accept `--paranoid` to export the transitive owned Lean cone
+with `leanexport` and replay it across five independent Lean `v4.36.0` checkers
+(`leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, and single-threaded `nanoda_bin`; add
+`--skip-nanoda` to omit `nanoda_bin` during quick local loops).
 
 Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
 benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`

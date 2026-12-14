@@ -29,7 +29,7 @@ The administrator confirms by answering `yes` in any letter case within 60 secon
 
 ## Voice channel presence
 
-Configured from the Discord Activity server settings:
+Configured from the Discord Activity or the iPhone, Mac, Android, and Windows apps' Server settings:
 
 - Botge joins the selected voice channel **muted** and never records or transcribes audio.
 - Operators/admins can set an optional voice channel status string and toggle it on or off.

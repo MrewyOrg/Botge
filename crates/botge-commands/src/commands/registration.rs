@@ -9,7 +9,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{NAMES, chemistry, clear, quantum, quotes, stacks};
+use super::{NAMES, analysis, chemistry, clear, quantum, quotes, stacks};
 
 /// Creates a Discord text option with the common input length limit.
 fn input(name: &str, description: &str) -> CreateCommandOption {
@@ -23,9 +23,57 @@ fn toggle(name: &str, description: &str) -> CreateCommandOption {
 
 /// Creates a Discord bounded positive integer option (`1..=max`).
 fn integer(name: &str, description: &str, max: u64) -> CreateCommandOption {
+  bounded_integer(name, description, 1, max)
+}
+
+/// Creates a Discord bounded integer option (`min..=max`).
+fn bounded_integer(name: &str, description: &str, min: u64, max: u64) -> CreateCommandOption {
   CreateCommandOption::new(CommandOptionType::Integer, name, description)
-    .min_int_value(1)
+    .min_int_value(min)
     .max_int_value(max)
+}
+
+/// Builds the `/path-emote` slash command definition.
+fn path_command(command: CreateCommand) -> CreateCommand {
+  command
+    .add_option(
+      input("start", "Starting boundary emote")
+        .required(true)
+        .set_autocomplete(true),
+    )
+    .add_option(
+      input("end", "Ending boundary emote")
+        .required(true)
+        .set_autocomplete(true),
+    )
+    .add_option(bounded_integer(
+      "slices",
+      "Interior Euclidean time slices (2–14, default 7)",
+      2,
+      14,
+    ))
+    .add_option(integer(
+      "horizon",
+      "Euclidean time horizon T (1–4, default 2)",
+      4,
+    ))
+    .add_option(
+      CreateCommandOption::new(
+        CommandOptionType::String,
+        "omega",
+        "Harmonic oscillator frequency omega (0.5, 1, or 2; default 1)",
+      )
+      .set_autocomplete(true),
+    )
+    .add_option(toggle(
+      "animate",
+      "Render an animated WebP sequence instead of a strip (default true)",
+    ))
+    .add_option(toggle(
+      "diagram",
+      "Attach the dark-mode worldline & continuum convergence PNG (default false)",
+    ))
+    .add_option(integer("size", "Provider image scale (1–4, default 2)", 4))
 }
 
 /// Builds the `/react-emote` slash command definition.
@@ -138,6 +186,13 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
       react_command(command(
         chemistry::NAME,
         "React two catalog emotes under organic chemistry rules",
+      )),
+    ),
+    (
+      analysis::NAME,
+      path_command(command(
+        analysis::NAME,
+        "Sample a harmonic Euclidean path integral worldline between two emotes",
       )),
     ),
   ]

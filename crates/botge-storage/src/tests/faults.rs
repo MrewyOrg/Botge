@@ -199,8 +199,12 @@ fn propagates_read_write_and_commit_failures() -> Result<()> {
         ];
         assert!(attempts.iter().any(Result::is_err));
       }
+      let untouched = remaining.load(Ordering::SeqCst) > 0;
       remaining.store(-1, Ordering::SeqCst);
       drop(store);
+      if result.is_ok() && untouched {
+        break;
+      }
     }
     assert!(
       failures > 0,
@@ -226,8 +230,13 @@ fn propagates_initialization_failures_without_publishing_a_partial_store() -> Re
     if initialized.is_err() {
       failures += 1;
     }
+    let untouched = remaining.load(Ordering::SeqCst) > 0;
     remaining.store(-1, Ordering::SeqCst);
+    let ok = initialized.is_ok();
     drop(initialized);
+    if ok && untouched {
+      break;
+    }
   }
   assert!(failures > 0);
   // Reopening saved data also reads the schema marker through the failing backend.
@@ -239,8 +248,13 @@ fn propagates_initialization_failures_without_publishing_a_partial_store() -> Re
     if reopened.is_err() {
       reopen_failures += 1;
     }
+    let untouched = remaining.load(Ordering::SeqCst) > 0;
     remaining.store(-1, Ordering::SeqCst);
+    let ok = reopened.is_ok();
     drop(reopened);
+    if ok && untouched {
+      break;
+    }
   }
   assert!(reopen_failures > 0);
   Ok(())
@@ -292,7 +306,11 @@ fn quotes_propagate_backend_failures_during_reads_and_transactions() -> Result<(
         drop(store.rename_quote(owner, &saved.version, &new_name));
         drop(store.delete_quote(owner, &saved.version));
       }
+      let untouched = remaining.load(Ordering::SeqCst) > 0;
       remaining.store(-1, Ordering::SeqCst);
+      if result.is_ok() && untouched {
+        break;
+      }
     }
     assert!(
       failures > 0,
@@ -358,7 +376,11 @@ fn stacks_propagate_backend_failures_during_reads_and_transactions() -> Result<(
         drop(store.save_stack(scope, Some(&saved), &new_name, &recipe));
         drop(store.delete_stack(scope, &saved));
       }
+      let untouched = remaining.load(Ordering::SeqCst) > 0;
       remaining.store(-1, Ordering::SeqCst);
+      if result.is_ok() && untouched {
+        break;
+      }
     }
     assert!(
       failures > 0,

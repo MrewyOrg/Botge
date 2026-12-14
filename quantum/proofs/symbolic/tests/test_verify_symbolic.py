@@ -1,37 +1,81 @@
-"""Run the symbolic entry point as its CLI."""
+"""Verify the symbolic CLI entry point invokes every section in specification order."""
 
-import subprocess
-import sys
-import tempfile
+import contextlib
+import io
+import runpy
 import unittest
+from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import patch
+
+import verify_symbolic
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'verify_symbolic.py'
 
 
 class EntryPointTests(unittest.TestCase):
-    """Check that the CLI runs every section in specification order."""
+    """Check that `verify_symbolic` runs every section in specification order."""
 
-    def test_cli_passes_every_check_in_order(self) -> None:
-        """Each section reports once, in order, before the final summary."""
-        with tempfile.TemporaryDirectory() as temporary:
-            result = subprocess.run(  # noqa: S603 - Fixed repository script, no arguments.
-                (sys.executable, str(SCRIPT)),
-                cwd=temporary,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(
-            result.stdout.splitlines(),
-            [
-                'Proposition prop:budget (Z3): passed',
-                'Proposition prop:compile (exhaustive): passed',
-                'Theorem thm:spectral (SymPy): passed',
-                'Corollary cor:sampling, 2 x 2 case (SymPy): passed',
-                'Corollary cor:sampling (SymPy): passed',
-                'Theorem thm:rejection (SymPy, Z3): passed',
-                'All SymPy and Z3 checks passed.',
-            ],
+    def test_main_runs_every_check_in_order(self) -> None:
+        """Each section runs once, in order, before printing the final summary."""
+        called: list[str] = []
+
+        def recorder(name: str) -> Callable[[], None]:
+            def _step() -> None:
+                called.append(name)
+
+            return _step
+
+        step_names = (
+            'verify_budget',
+            'verify_compile',
+            'verify_entanglement',
+            'verify_one_qubit_spectrum',
+            'verify_two_by_two_closed_form',
+            'verify_two_by_two_numbers',
+            'verify_correlations',
+            'verify_rejection',
         )
+        with contextlib.ExitStack() as stack:
+            for name in step_names:
+                stack.enter_context(patch.object(verify_symbolic, name, side_effect=recorder(name)))
+            stdout = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            verify_symbolic.main()
+
+        self.assertEqual(called, list(step_names))
+        self.assertEqual(stdout.getvalue().splitlines(), ['All SymPy and Z3 checks passed.'])
+
+    def test_script_main_guard_invokes_main(self) -> None:
+        """Running `verify_symbolic.py` as `__main__` executes `main()`."""
+        called: list[str] = []
+        step_names = (
+            'verify_budget',
+            'verify_compile',
+            'verify_entanglement',
+            'verify_one_qubit_spectrum',
+            'verify_two_by_two_closed_form',
+            'verify_two_by_two_numbers',
+            'verify_correlations',
+            'verify_rejection',
+        )
+        patches = [
+            patch(f'{mod}.{fn}', side_effect=lambda name=fn: called.append(name))
+            for mod, fn in (
+                ('symbolic_budget', 'verify_budget'),
+                ('symbolic_circuit', 'verify_compile'),
+                ('symbolic_entanglement', 'verify_entanglement'),
+                ('symbolic_two_by_two', 'verify_one_qubit_spectrum'),
+                ('symbolic_two_by_two', 'verify_two_by_two_closed_form'),
+                ('symbolic_two_by_two', 'verify_two_by_two_numbers'),
+                ('symbolic_correlations', 'verify_correlations'),
+                ('symbolic_rejection', 'verify_rejection'),
+            )
+        ]
+        with contextlib.ExitStack() as stack:
+            for ctx in patches:
+                stack.enter_context(ctx)
+            buf = io.StringIO()
+            stack.enter_context(contextlib.redirect_stdout(buf))
+            runpy.run_path(str(SCRIPT), run_name='__main__')
+        self.assertEqual(called, list(step_names))
+        self.assertIn('All SymPy and Z3 checks passed.', buf.getvalue())

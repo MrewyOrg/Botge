@@ -8,12 +8,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
+from botge_dev.core.coverage import meets_budget
 from botge_dev.quantum.qsharp_lint import CALLABLE_RE, strip_qsharp_comments
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
 MIN_COVERAGE = 1.0
+MIN_COVERAGE_PERCENT = 100
 STACK_GUARD_CASES: tuple[tuple[int, int, int, str], ...] = (
     (0, 1, 1, 'baseBits must be in 1..10.'),
     (11, 1, 1, 'baseBits must be in 1..10.'),
@@ -24,12 +26,6 @@ STACK_GUARD_CASES: tuple[tuple[int, int, int, str], ...] = (
     (1, 1, 7, 'steps must be in 1..6.'),
 )
 STACK_GUARD_SOURCE = """
-import {alias}.EntangleStack;
-operation {name}(b : Int, o : Int, steps : Int) : Unit {{
-    let _ = EntangleStack(b, o, steps);
-}}
-"""
-CIRCUIT_GUARD_SOURCE = """
 import {alias}.EntangleStack;
 operation {name}(b : Int, o : Int, steps : Int) : Unit {{
     let _ = EntangleStack(b, o, steps);
@@ -69,7 +65,6 @@ class CoverageCodeRoot(Protocol):
     """Dynamic guard namespaces on a Q# coverage context."""
 
     CovRunStackGuard: object
-    CovRunCircuitGuard: object
 
 
 class CoverageContext(Protocol):
@@ -264,6 +259,29 @@ def instrument_block_header(
     return False
 
 
+def _instrument_fact_line(
+    state: InstrumentationState,
+    rel_name: str,
+    idx: int,
+    raw: str,
+    stripped: str,
+) -> bool:
+    """Instrument single-line `Fact(...)` calls and reject multiline `Fact(` forms."""
+    indent = raw[: len(raw) - len(raw.lstrip())]
+    if FACT_RE.match(raw) is not None:
+        state.statements.add(idx)
+        state.branches.update((f'{idx}:T', f'{idx}:F'))
+        state.out_lines.append(f'{indent}Message("__QCOV_S__:{rel_name}:{idx}");')
+        state.fact_map[len(state.out_lines) + 1] = idx
+        state.out_lines.append(raw)
+        state.out_lines.append(f'{indent}Message("__QCOV_B__:{rel_name}:{idx}:T");')
+        return True
+    if stripped.startswith('Fact(') and not stripped.endswith(';'):
+        msg = f'{rel_name}:{idx}: coverage probes require single-line `Fact(...)` calls'
+        raise SystemExit(msg)
+    return False
+
+
 def instrument_line(
     state: InstrumentationState,
     rel_name: str,
@@ -308,13 +326,7 @@ def instrument_line(
         instrument_ternary(state, rel_name, idx, indent, tern_match)
         return
 
-    if FACT_RE.match(raw) is not None:
-        state.statements.add(idx)
-        state.branches.update((f'{idx}:T', f'{idx}:F'))
-        state.out_lines.append(f'{indent}Message("__QCOV_S__:{rel_name}:{idx}");')
-        state.fact_map[len(state.out_lines) + 1] = idx
-        state.out_lines.append(raw)
-        state.out_lines.append(f'{indent}Message("__QCOV_B__:{rel_name}:{idx}:T");')
+    if _instrument_fact_line(state, rel_name, idx, raw, stripped):
         return
 
     if is_executable_statement(stripped):
@@ -403,19 +415,19 @@ def exercise_instrumented_fact_guards(
     ctx = cast('CoverageContext', cov_ctx)
     mods = cast('CoverageQdk', qdk_mods)
     ctx.eval(STACK_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunStackGuard'))
-    ctx.eval(CIRCUIT_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunCircuitGuard'))
-    guards = (ctx.code.CovRunStackGuard, ctx.code.CovRunCircuitGuard)
-    frame_re = re.compile(r'at\s+\S+\s+in\s+[^:\n]+?(src/[^:\n]+\.qs):(\d+):\d+')
+    guards = (ctx.code.CovRunStackGuard,)
+    frame_re = re.compile(r'at\s+\S+\s+in\s+[^:\n]+?(src[/\\][^:\n]+\.qs):(\d+):\d+')
     for fn in guards:
         for base_bits, overlay_bits, steps, _ in STACK_GUARD_CASES:
             try:
                 ctx.run(fn, 1, base_bits, overlay_bits, steps, save_events=True)
             except mods.qsharp_error as error:
                 for rel_match, line_str in frame_re.findall(str(error)):
-                    if rel_match in fact_maps:
-                        orig = fact_maps[rel_match].get(int(line_str))
+                    rel_norm = rel_match.replace('\\', '/')
+                    if rel_norm in fact_maps:
+                        orig = fact_maps[rel_norm].get(int(line_str))
                         if orig is not None:
-                            hit_branches[rel_match].add(f'{orig}:F')
+                            hit_branches[rel_norm].add(f'{orig}:F')
 
 
 def copy_qsharp_project(quantum_root: Path, destination: Path) -> None:
@@ -447,7 +459,7 @@ def run_coverage_gate(qdk_mods: object, *, quantum_root: Path) -> dict[str, Cove
         hit_branches: dict[str, set[str]] = {}
 
         for src in prod_files:
-            rel = str(src.relative_to(quantum_root))
+            rel = src.relative_to(quantum_root).as_posix()
             instrumented, stmts, brs, fact_map = instrument_qsharp_file(src, rel)
             (tmp_root / rel).write_text(instrumented, encoding='utf-8')
             expected_statements[rel] = stmts
@@ -487,6 +499,9 @@ def write_and_enforce_coverage(
     summaries: dict[str, CoverageSummary], *, coverage_out: Path
 ) -> None:
     """Persist Q# coverage report and fail if statements or branches fall below 100%."""
+    if not summaries:
+        msg = 'No Q# coverage summaries recorded.'
+        raise SystemExit(msg)
     coverage_out.parent.mkdir(parents=True, exist_ok=True)
     report_payload = {
         rel: {
@@ -510,7 +525,9 @@ def write_and_enforce_coverage(
     failed = False
     for rel, summary in summaries.items():
         stmt_ratio = summary.statements_covered / max(1, summary.statements_total)
-        branch_ratio = summary.branches_covered / max(1, summary.branches_total)
+        branch_ratio = (
+            summary.branches_covered / summary.branches_total if summary.branches_total else 1.0
+        )
         print(
             f'Q# coverage {rel}: '
             f'statements {summary.statements_covered}/{summary.statements_total} '
@@ -521,7 +538,17 @@ def write_and_enforce_coverage(
             print(f'  missing statements: {list(summary.missing_statements)}')
         if summary.missing_branches:
             print(f'  missing branches: {list(summary.missing_branches)}')
-        if stmt_ratio < MIN_COVERAGE or branch_ratio < MIN_COVERAGE:
+        statements_ok = summary.statements_total > 0 and meets_budget(
+            covered=summary.statements_covered,
+            total=summary.statements_total,
+            minimum=MIN_COVERAGE_PERCENT,
+        )
+        branches_ok = meets_budget(
+            covered=summary.branches_covered,
+            total=summary.branches_total,
+            minimum=MIN_COVERAGE_PERCENT,
+        )
+        if not statements_ok or not branches_ok:
             failed = True
 
     if failed:

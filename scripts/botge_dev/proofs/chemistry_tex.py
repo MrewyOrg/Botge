@@ -1,13 +1,17 @@
 """Check chemistry/docs/botge-chemistry.tex scope, Table 1 constants, and Lean traceability."""
 
 import importlib
+import json
 import re
 import sys
+import types
 from pathlib import Path
 from typing import Any, cast
 
 from botge_dev.core.paths import repo_root
+from botge_dev.proofs.common import verify_lean_map
 
+CHEM_IDENT = re.compile(r'BotgeChemLean\.[A-Za-z0-9_]+')
 ENVIRONMENT_LABEL = re.compile(r'\\label\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
 AUDIT_LABEL = re.compile(r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[')
 FORBIDDEN_TOKENS = (
@@ -121,8 +125,7 @@ def check_substrate_table(tex: str, *, root: Path) -> None:
 def check_rust_python_atlas_sync(*, root: Path) -> None:
     """Verify Rust `atlas.rs` and Python `atlas.py` substrates and compatibility masks match."""
     rust_atlas_path = root / 'crates' / 'botge-chemistry' / 'src' / 'atlas.rs'
-    if not rust_atlas_path.exists():
-        return
+    require(rust_atlas_path.is_file(), f'Missing Rust chemistry atlas: {rust_atlas_path}')
     if str(root / 'chemistry') not in sys.path:
         sys.path.insert(0, str(root / 'chemistry'))
     atlas_mod: Any = importlib.import_module('atlas')
@@ -155,6 +158,83 @@ def check_rust_python_atlas_sync(*, root: Path) -> None:
         require(actual == expected, f'Rust/Python {const_name} compatibility mask mismatch')
 
 
+def check_spec_json(
+    *,
+    root: Path,
+    audit_text: str,
+    summary: dict[str, object],
+    atlas_mod: types.ModuleType,
+) -> None:
+    """Verify `chemistry/proofs/spec.json` agrees with Lean labels, atlas, and matrix counts."""
+    spec_path = root / 'chemistry' / 'proofs' / 'spec.json'
+    require(spec_path.is_file(), f'Missing Lean specification manifest: {spec_path}')
+    spec = cast('dict[str, Any]', json.loads(spec_path.read_text(encoding='utf-8')))
+
+    atlas_size = int(cast('int', atlas_mod.ATLAS_SIZE))
+    reactions = cast('tuple[Any, ...]', atlas_mod.REACTIONS)
+    condition_count = len(cast('frozenset[str]', atlas_mod.VALID_CONDITIONS))
+    expected_budget = {
+        'min_pool': 2,
+        'max_base_pool': 1024,
+        'max_overlay_pool': 128,
+        'atlas_size': atlas_size,
+        'reaction_count': len(reactions),
+        'condition_count': condition_count,
+        'max_avoid_shifts': 2,
+        'avoid_min_base_pool': 3,
+    }
+    require(
+        spec.get('budget') == expected_budget,
+        f'spec.json budget mismatch: {spec.get("budget")}',
+    )
+
+    explicit_counts = cast('dict[str, int]', summary['explicit_counts'])
+    auto_counts = cast('dict[str, int]', summary['auto_counts'])
+    non_reactive_explicit = int(cast('int', summary['non_reactive_explicit']))
+    non_reactive_auto = int(cast('int', summary['non_reactive_auto']))
+    exp_react = sum(explicit_counts.values())
+    auto_react = sum(auto_counts.values())
+    expected_cert = {
+        'explicit_reactive': exp_react,
+        'auto_reactive': auto_react,
+        'total_reactive': exp_react + auto_react,
+        'non_reactive_explicit': non_reactive_explicit,
+        'non_reactive_auto': non_reactive_auto,
+        'total_non_reactive': non_reactive_explicit + non_reactive_auto,
+        'total_triples': atlas_size * atlas_size * condition_count,
+    }
+    require(
+        spec.get('certificate') == expected_cert,
+        f'spec.json certificate mismatch: {spec.get("certificate")}',
+    )
+
+    elements = ('C', 'O', 'N', 'Cl', 'Br', 'B')
+    expected_byproducts = {
+        str(r.id): {
+            el: int(cast('dict[str, int]', r.byproduct_atoms).get(el, 0)) for el in elements
+        }
+        for r in reactions
+    }
+    require(
+        spec.get('byproducts') == expected_byproducts,
+        'spec.json byproducts mismatch with chemistry/atlas.py',
+    )
+
+    spec_theorems = cast('dict[str, list[str]]', spec.get('theorems', {}))
+    audit_labels = set(AUDIT_LABEL.findall(audit_text))
+    require(
+        set(spec_theorems) == audit_labels,
+        f'spec.json labels {sorted(spec_theorems)} differ from AuditAxioms {sorted(audit_labels)}',
+    )
+    for label, thm_names in spec_theorems.items():
+        require(bool(thm_names), f'spec.json label {label} has no theorems')
+        for thm_name in thm_names:
+            require(
+                thm_name in audit_text,
+                f'spec.json theorem {thm_name} for {label} missing from AuditAxioms.lean',
+            )
+
+
 def verify_chemistry_tex(root: Path | None = None) -> None:
     """Verify chemistry `.tex` scope, Lean label traceability, Table 1 counts, and atlas sync."""
     resolved = root if root is not None else repo_root()
@@ -167,10 +247,13 @@ def verify_chemistry_tex(root: Path | None = None) -> None:
         require(token not in tex, f'Forbidden implementation token in .tex: {token}')
 
     tex_labels = set(ENVIRONMENT_LABEL.findall(tex))
+    require(bool(tex_labels), 'Expected environment labels in botge-chemistry.tex')
     audit_text = audit_path.read_text(encoding='utf-8')
     audit_labels = set(AUDIT_LABEL.findall(audit_text))
     missing = sorted(tex_labels - audit_labels)
     require(not missing, f'Unmapped .tex labels in AuditAxioms.lean: {missing}')
+    unexpected = sorted(audit_labels - tex_labels)
+    require(not unexpected, f'AuditAxioms.lean labels missing from .tex: {unexpected}')
 
     if str(cert_dir) not in sys.path:
         sys.path.insert(0, str(cert_dir))
@@ -214,4 +297,12 @@ def verify_chemistry_tex(root: Path | None = None) -> None:
     )
     check_substrate_table(tex, root=resolved)
     check_rust_python_atlas_sync(root=resolved)
+    atlas_mod = importlib.import_module('atlas')
+    check_spec_json(
+        root=resolved,
+        audit_text=audit_text,
+        summary=summary,
+        atlas_mod=atlas_mod,
+    )
+    verify_lean_map(tex, audit_text=audit_text, ident_pattern=CHEM_IDENT)
     print(f'Chemistry .tex verification passed ({len(tex_labels)} labels, max PNG {max_png} B).')

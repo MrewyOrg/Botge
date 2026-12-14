@@ -18,6 +18,12 @@ STATE_LABELS: dict[str, str] = {
 }
 
 
+def _sanitize_cell(value: str, *, escape_pipes: bool = True) -> str:
+    """Normalize line breaks and optionally escape Markdown table delimiters."""
+    cleaned = ' '.join(value.replace('\r', ' ').replace('\n', ' ').split())
+    return cleaned.replace('|', '\\|') if escape_pipes else cleaned
+
+
 def format_summary(title: str, statuses: Mapping[str, str]) -> str:
     """Format a GitHub Markdown summary table for domain outcomes.
 
@@ -25,12 +31,14 @@ def format_summary(title: str, statuses: Mapping[str, str]) -> str:
         ValueError: When any status value is not a recognized GitHub Actions job result.
 
     """
-    lines = [f'## {title}', '', '| Domain | Result |', '| --- | --- |']
+    safe_title = _sanitize_cell(title, escape_pipes=False)
+    lines = [f'## {safe_title}', '', '| Domain | Result |', '| --- | --- |']
     for domain, state in statuses.items():
         if state not in STATE_LABELS:
             msg = f'Invalid status {state!r} for domain {domain!r}'
             raise ValueError(msg)
-        lines.append(f'| {domain} | {STATE_LABELS[state]} |')
+        safe_domain = _sanitize_cell(domain)
+        lines.append(f'| {safe_domain} | {STATE_LABELS[state]} |')
     lines.append('')
     return '\n'.join(lines)
 

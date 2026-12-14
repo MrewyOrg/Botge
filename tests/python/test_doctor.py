@@ -12,6 +12,7 @@ from botge_dev.doctor import (
     diagnose,
     diagnose_android,
     diagnose_go,
+    diagnose_latex,
     diagnose_proofs,
     diagnose_rego,
     diagnose_windows,
@@ -117,22 +118,27 @@ def test_required_failures_do_not_stop_later_checks(
 
 
 def test_configuration_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Reject missing or invalid version pin files cleanly."""
-    assert diagnose(tmp_path, doctor.run, docker=False) is False
+    """Reject missing or invalid version pin files cleanly without running host tools."""
+
+    def forbid_run(args: Command) -> Result:
+        msg = f'Offline config test should not execute host tool: {args}'
+        raise AssertionError(msg)
+
+    assert diagnose(tmp_path, forbid_run, docker=False) is False
     (tmp_path / 'rust-toolchain.toml').write_text('[toolchain]\nchannel = false', encoding='utf-8')
     (tmp_path / '.nvmrc').write_text('26', encoding='utf-8')
     (tmp_path / '.python-version').write_text('3.15.2', encoding='utf-8')
     (tmp_path / 'pyproject.toml').write_text(
         '[tool.uv]\nrequired-version = "==0.13.8"', encoding='utf-8'
     )
-    assert diagnose(tmp_path, doctor.run, docker=False) is False
+    assert diagnose(tmp_path, forbid_run, docker=False) is False
     (tmp_path / 'rust-toolchain.toml').write_text(
         '[toolchain]\nchannel = "nightly"', encoding='utf-8'
     )
     (tmp_path / 'pyproject.toml').write_text(
         '[tool.uv]\nrequired-version = ">=0.13"', encoding='utf-8'
     )
-    assert diagnose(tmp_path, doctor.run, docker=False) is False
+    assert diagnose(tmp_path, forbid_run, docker=False) is False
     capsys.readouterr()
 
 
@@ -242,7 +248,10 @@ def test_go_checks_patch_and_tools(tmp_path: Path, capsys: pytest.CaptureFixture
         ('gopls', 'version'): Result(127, 'missing'),
     }
 
+    recorded_go_calls: list[Command] = []
+
     def runner(args: Command) -> Result:
+        recorded_go_calls.append(args)
         return responses.get(args, Result(0, 'fixture'))
 
     assert diagnose_go(tmp_path, runner) is False
@@ -250,6 +259,14 @@ def test_go_checks_patch_and_tools(tmp_path: Path, capsys: pytest.CaptureFixture
     assert 'FAIL Go 1.27.4' in out
     assert 'FAIL gopls' in out
     assert 'PASS govulncheck' in out
+    assert (
+        'go',
+        '-C',
+        str(tmp_path / 'activity' / 'server' / 'tools'),
+        'tool',
+        'govulncheck',
+        '-version',
+    ) in recorded_go_calls
 
     responses[('go', 'version')] = Result(0, 'go version go1.27.4 darwin/arm64')
     responses[('gopls', 'version')] = Result(0, 'fixture')
@@ -263,8 +280,8 @@ def test_go_checks_patch_and_tools(tmp_path: Path, capsys: pytest.CaptureFixture
 def test_proof_checks_require_pinned_lean_toolchain(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The proof check reports a missing pin, an absent toolchain and a missing Lake."""
-    pin = tmp_path / 'quantum' / 'proofs' / 'lean' / 'lean-toolchain'
+    """The proof check reports missing, empty, or mismatched Lean pins, or missing Lake."""
+    pins = [tmp_path / rel for rel in doctor.LEAN_TOOLCHAIN_FILES]
     responses: dict[Command, Result] = {
         ('elan', 'toolchain', 'list'): Result(0, 'leanprover/lean4:v4.35.0'),
         ('lake', '--version'): Result(127, 'missing'),
@@ -276,8 +293,18 @@ def test_proof_checks_require_pinned_lean_toolchain(
     assert diagnose_proofs(tmp_path, runner) is False
     assert 'FAIL Lean prerequisite configuration' in capsys.readouterr().out
 
-    pin.parent.mkdir(parents=True)
-    pin.write_text('leanprover/lean4:v4.36.0\n', encoding='utf-8')
+    for pin in pins:
+        pin.parent.mkdir(parents=True, exist_ok=True)
+        pin.write_text('leanprover/lean4:v4.36.0\n', encoding='utf-8')
+    pins[0].write_text('\n', encoding='utf-8')
+    assert diagnose_proofs(tmp_path, runner) is False
+    assert 'is empty' in capsys.readouterr().out
+
+    pins[0].write_text('leanprover/lean4:v4.35.0\n', encoding='utf-8')
+    assert diagnose_proofs(tmp_path, runner) is False
+    assert 'mismatched lean-toolchain pins' in capsys.readouterr().out
+
+    pins[0].write_text('leanprover/lean4:v4.36.0\n', encoding='utf-8')
     assert diagnose_proofs(tmp_path, runner) is False
     out = capsys.readouterr().out
     assert 'FAIL Lean leanprover/lean4:v4.36.0' in out
@@ -325,8 +352,12 @@ def test_android_checks_jdk_from_toolchain_pin_and_sdk(
     diagnose_android(tmp_path, missing, platform='darwin', home=tmp_path / 'home')
     assert f'sdk.dir={studio}' in capsys.readouterr().out
 
-    (tmp_path / 'android' / 'local.properties').write_text('sdk.dir=/sdk\n', encoding='utf-8')
+    (tmp_path / 'android' / 'local.properties').write_text('# sdk.dir=/ignored\n', encoding='utf-8')
     found = Result(0, '/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home')
+    assert diagnose_android(tmp_path, lambda _: found, platform='darwin', home=tmp_path) is False
+    capsys.readouterr()
+
+    (tmp_path / 'android' / 'local.properties').write_text('sdk.dir=/sdk\n', encoding='utf-8')
     assert diagnose_android(tmp_path, lambda _: found, platform='darwin', home=tmp_path) is True
     assert 'FAIL' not in capsys.readouterr().out
 
@@ -384,23 +415,36 @@ def test_windows_checks_pinned_dotnet_sdk(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The Windows check validates `dotnet --version` against `windows/global.json`."""
-    assert diagnose_windows(tmp_path, lambda _: Result(0, ''), platform='linux') is False
+    seen_cwds: list[Path | None] = []
+
+    def win_runner(
+        output: str,
+    ) -> doctor.WindowsRunner:
+        def _run(command: Command, *, cwd: Path | None = None) -> Result:
+            assert command == ('dotnet', '--version')
+            seen_cwds.append(cwd)
+            return Result(0, output)
+
+        return _run
+
+    assert diagnose_windows(tmp_path, win_runner(''), platform='linux') is False
     assert 'FAIL Windows prerequisite configuration' in capsys.readouterr().out
 
     global_json = tmp_path / 'windows' / 'global.json'
     global_json.parent.mkdir(parents=True)
     global_json.write_text('{"sdk": {"version": ""}}', encoding='utf-8')
-    assert diagnose_windows(tmp_path, lambda _: Result(0, ''), platform='linux') is False
+    assert diagnose_windows(tmp_path, win_runner(''), platform='linux') is False
     assert 'non-empty string' in capsys.readouterr().out
 
     global_json.write_text('{"sdk": {"version": "11.0.100"}}', encoding='utf-8')
-    assert diagnose_windows(tmp_path, lambda _: Result(0, '11.0.000'), platform='win32') is False
+    assert diagnose_windows(tmp_path, win_runner('11.0.000'), platform='win32') is False
     win_fail_out = capsys.readouterr().out
     assert 'FAIL .NET SDK 11.0.100' in win_fail_out
     assert 'winget import -i winget.json' in win_fail_out
 
-    assert diagnose_windows(tmp_path, lambda _: Result(0, '11.0.100\n'), platform='win32') is True
+    assert diagnose_windows(tmp_path, win_runner('11.0.100\n'), platform='win32') is True
     assert 'PASS .NET SDK 11.0.100' in capsys.readouterr().out
+    assert all(cwd == tmp_path / 'windows' for cwd in seen_cwds)
 
 
 def test_doctor_command_wires_flags(tmp_path: Path) -> None:
@@ -410,11 +454,14 @@ def test_doctor_command_wires_flags(tmp_path: Path) -> None:
         patch.object(doctor, 'diagnose', return_value=True),
         patch.object(doctor, 'diagnose_go', return_value=True),
         patch.object(doctor, 'diagnose_proofs', return_value=True),
+        patch.object(doctor, 'diagnose_latex', return_value=True),
         patch.object(doctor, 'diagnose_android', return_value=False),
         patch.object(doctor, 'diagnose_windows', return_value=True),
         pytest.raises(SystemExit) as exc,
     ):
-        doctor.doctor_command(go=True, proofs=True, android=True, windows=True, docker=False)
+        doctor.doctor_command(
+            go=True, proofs=True, latex=True, android=True, windows=True, docker=False
+        )
     assert exc.value.code == 1
 
     with (
@@ -424,3 +471,28 @@ def test_doctor_command_wires_flags(tmp_path: Path) -> None:
     ):
         doctor.doctor_command(docker=False)
     assert exc_ok.value.code == 0
+
+
+def test_diagnose_latex_checks_tools_packages_and_sty(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`diagnose_latex` checks TeX Live, Poppler, required `.sty` files, and `botge-spec.sty`."""
+    assert diagnose_latex(tmp_path, lambda _cmd: Result(0, '')) is False
+    assert 'FAIL botge-spec.sty' in capsys.readouterr().out
+
+    sty = tmp_path / 'docs' / 'latex' / 'botge-spec.sty'
+    sty.parent.mkdir(parents=True)
+    sty.write_text('% style\n', encoding='utf-8')
+    assert diagnose_latex(tmp_path, lambda _cmd: Result(0, '')) is True
+    out = capsys.readouterr().out
+    assert 'PASS LaCheck: available' in out
+    assert 'PASS botge-spec.sty' in out
+
+    assert (
+        diagnose_latex(
+            tmp_path,
+            lambda cmd: Result(127, 'missing') if cmd[0] == 'pdffonts' else Result(0, 'ok\n'),
+        )
+        is False
+    )
+    capsys.readouterr()

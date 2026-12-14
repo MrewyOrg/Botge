@@ -6,7 +6,7 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::{assert_matches, fs};
+use std::fs;
 
 use anyhow::Result;
 use tempfile::tempdir;
@@ -14,7 +14,7 @@ use tempfile::tempdir;
 use super::run_import_data;
 use crate::{
   InstanceName,
-  compose::tests::{MockEnv, MockRunner},
+  compose::tests::{MockEnv, MockRunner, assert_err_contains},
   config::InstanceConfig,
   runner::{OsRelease, SysEnv},
 };
@@ -53,18 +53,18 @@ async fn import_data_validates_preconditions_and_runs_import() -> Result<()> {
   cfg.lock_path = dir.path().join("botge.lock");
 
   let runner = MockRunner::default();
-  assert_matches!(
+  assert_err_contains(
     run_import_data(&runner, &MockEnv { now: 0 }, &cfg, &src).await,
-    Err(_)
+    "root",
   );
-  assert_matches!(
+  assert_err_contains(
     run_import_data(&runner, &RootEnv, &cfg, &dir.path().join("missing")).await,
-    Err(_)
+    "directory",
   );
 
   // UID mismatch rejected.
   runner.push_ok("9999\n");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(run_import_data(&runner, &RootEnv, &cfg, &src).await, "UID");
 
   // Unsupported BOTGE_DATA_DIR rejected.
   runner.push_ok("2000\n");
@@ -72,7 +72,10 @@ async fn import_data_validates_preconditions_and_runs_import() -> Result<()> {
   runner.push_ok(
     r#"{"services":{"botge":{"working_dir":"/app","environment":{"BOTGE_DATA_DIR":"/tmp/x"}}}}"#,
   );
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "/app/data",
+  );
 
   // Happy path.
   runner.push_ok("2000\n");
@@ -88,12 +91,33 @@ async fn import_data_validates_preconditions_and_runs_import() -> Result<()> {
   let held =
     crate::lock::ControlLock::try_acquire(&cfg.lock_path, crate::lock::LockMode::Exclusive)?;
   runner.push_ok("2000\n");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "Another control operation",
+  );
   drop(held);
 
   // Missing control user rejected.
   runner.push_err_code(1, "no such user");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "does not exist",
+  );
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn import_data_propagates_command_and_symlink_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let src = dir.path().join("legacy_data");
+  fs::create_dir_all(&src)?;
+
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.app_dir = dir.path().to_path_buf();
+  cfg.home_dir = dir.path().to_path_buf();
+  cfg.lock_path = dir.path().join("botge.lock");
+  let runner = MockRunner::default();
 
   // Container import failure surfaces error.
   runner.push_ok("2000\n");
@@ -103,26 +127,41 @@ async fn import_data_validates_preconditions_and_runs_import() -> Result<()> {
   runner.push_ok(""); // chown -R staged files
   runner.push_ok(""); // stop
   runner.push_err_code(1, "not empty");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "not empty",
+  );
 
   // Non-numeric UID, compose config error, bad JSON, missing botge service, and stop failure.
   runner.push_ok("not-a-uid\n");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "digit",
+  );
 
   runner.push_ok("2000\n");
   runner.push_ok(""); // chown -h lock
   runner.push_err_code(1, "cfg err");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "cfg err",
+  );
 
   runner.push_ok("2000\n");
   runner.push_ok(""); // chown -h lock
   runner.push_ok("{bad");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "key must be a string",
+  );
 
   runner.push_ok("2000\n");
   runner.push_ok(""); // chown -h lock
   runner.push_ok(r#"{"services":{}}"#);
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "botge",
+  );
 
   runner.push_ok("2000\n");
   runner.push_ok(""); // chown -h lock
@@ -130,12 +169,18 @@ async fn import_data_validates_preconditions_and_runs_import() -> Result<()> {
   runner.push_ok(""); // chown -R stage_dir
   runner.push_ok(""); // chown -R staged files
   runner.push_err_code(1, "stop err");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "stop err",
+  );
 
   // chown -h lock failure and symlink inside source_dir are rejected.
   runner.push_ok("2000\n");
   runner.push_err_code(1, "chown lock err");
-  assert_matches!(run_import_data(&runner, &RootEnv, &cfg, &src).await, Err(_));
+  assert_err_contains(
+    run_import_data(&runner, &RootEnv, &cfg, &src).await,
+    "chown lock err",
+  );
 
   let sym_src = dir.path().join("sym_src");
   fs::create_dir_all(&sym_src)?;
@@ -145,9 +190,10 @@ async fn import_data_validates_preconditions_and_runs_import() -> Result<()> {
   runner.push_ok(""); // chown -h lock
   runner.push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
   runner.push_ok(""); // chown -R stage_dir
-  assert_matches!(
+  assert_err_contains(
     run_import_data(&runner, &RootEnv, &cfg, &sym_src).await,
-    Err(_)
+    "Symlinks are not allowed",
   );
+  runner.assert_drained();
   Ok(())
 }

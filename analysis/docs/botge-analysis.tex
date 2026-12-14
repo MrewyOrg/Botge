@@ -1,0 +1,1446 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Specification}
+\hypersetup{%
+  pdftitle={Discrete-Time Harmonic Euclidean Path Integrals and D-Dimensional Special Unitary Wilson Lattice Gauge Theory},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Spectral Mehler Kernel, Migdal Character Expansion, Kotecký–Preiss Polymer Expansion, Area Law, Glueball Mass Gap, and Formal Verification},%
+  pdfkeywords={Euclidean path integral, harmonic oscillator, Mehler kernel, Wilson lattice gauge theory, Bars–Creutz determinants, Migdal character expansion, Kotecký–Preiss cluster expansion, Wilson area law, glueball mass gap, reflection positivity, formal verification}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\E}{\mathcal{E}}
+\newcommand{\cO}{\mathcal{O}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\SU}{\operatorname{SU} (3)}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\ip}[2]{\langle{#1},{#2}\rangle}
+
+\title{Discrete-Time Harmonic Euclidean Path Integrals\\and \( D \)-Dimensional \( \SU \) Wilson Lattice Gauge Theory}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We specify and formally verify three lattice-regularized Euclidean path-integral tiers in Lean~4
+and Mathlib~\cite{deMouraUllrich2021,Mathlib2020} with zero unverified axioms or backdoors, built
+on a shared pipeline of affine grid embeddings, exponential-Gram and separable-kernel reflection
+positivity, exact transfer-operator diagonalization, and kernel-checked \( 2^{-80} \) fixed-point
+certificates.
+\textbf{Part~I} treats the \( 0+1 \)-dimensional discrete Euclidean harmonic oscillator over
+\( \R^N \) with boundary points \( x_a, x_b \in [-2, 2] \), time horizon
+\( T \in \{1, 2, 3, 4\} \), frequency \( \omega \in \{0.5, 1, 2\} \), and interior slices
+\( N \in \{2,\dots,14\} \), establishing the discrete Dirichlet Laplacian eigensystem, exact
+saddle-point factorization, closed-form Mehler determinant and Green's inverse, Gibbs
+normalization, uniform \( \cO(a^2) \) continuum convergence of \( F[\phi] = {\phi(T/2)}^2 \),
+multi-slice Osterwalder--Schrader reflection positivity together with exact lattice Hermite
+diagonalization and spectral gap \( \kappa(a,\omega) \) of \( T_{a,\omega} \) on \( L^2(\R) \),
+and kernel-checked \( 2^{-80} \) certificates.
+\textbf{Part~II} lifts this architecture to \( 1+1 \)-dimensional compact \( \SU \) Wilson
+lattice gauge theory on bounded lattices \( L_r, L_t \in \{2,\dots,6\} \) with couplings
+\( \beta \in \{0.5, 1, 2, 3, 4, 6, 9, 12, 18\} \), establishing gauge and \( \Z_3 \) center
+symmetry (\( \zeta^3 = 1 \)), the Steiner three-cusped deltoid domain of normalized traces,
+modified Bessel Jacobi--Anger identities, Weyl character orthogonality and Pieri fusion, the
+Bars--Creutz Bessel-determinant plaquette series, the genus-1 torus Migdal character expansion and
+genus-0 sphere comparison, strong- and weak-coupling Casimir scaling limits, multi-slice
+Osterwalder--Schrader reflection positivity with Polyakov-character diagonalization of
+\( T_\beta \), and kernel-checked \( 2^{-80} \) certificates.
+\textbf{Part~III} extends compact \( \SU \) Wilson lattice gauge theory to arbitrary periodic
+spacetime dimension \( D \ge 2 \) (focusing on \( 2+1 \)D and \( 3+1 \)D, \( D \ge 3 \)),
+establishing non-Abelian 3-cube lattice Bianchi identities, quantitative volume-uniform
+Elitzur and \( \Z_3 \) center-vanishing theorems, \( D \)-dimensional Osterwalder--Schrader
+reflection positivity and trace representation via \( T_D \ge 0 \), an abstract Koteck\'{y}--Preiss
+polymer cluster expansion via the Penrose tree-graph inequality, Klarner lattice-animal and
+\( 6 \)-plaquette / \( 4 \)-plaquette slab-girth combinatorics, strong-coupling Wilson-loop and
+Polyakov-correlator area laws with positive string tension \( \sigma_{\mathrm{sc}}(D,\beta) \),
+exponential clustering of the inverse-Boltzmann glueball correlator with transfer-operator spectral
+gap \( m_G(D,\beta) \), weak-coupling \( D = 2 \) and Abelian Cartan-Laplacian bridges, and six
+kernel-checked \( 2^{-80} \) strong-coupling certificates in \( D \in \{3, 4\} \) matching
+\texttt{spec.json}.
+\end{abstract}
+
+\tableofcontents
+
+\section*{Unified Framework and Notation}\label{sec:framework}
+\addcontentsline{toc}{section}{Unified Framework and Notation}
+
+All three tiers share a single formal architecture spanning discretization, positivity, spectral
+analysis, and numerical certification:
+\begin{enumerate}
+  \item \emph{Shared affine embedding (\texttt{Embedding.lean}):} finite catalog objects are ordered
+  deterministically by \( (\mathrm{fnv1a64}(\mathrm{id}), \mathrm{id}) \) and mapped onto
+  uniform affine grids \( g_{[u,v],M}(i) = u + \frac{v-u}{M-1} i \) with nearest-index
+  projections \( \pi_{[u,v],M} \), specialized to \( [-2,2] \) in Part~I and
+  \( [-\tfrac{1}{2}, 1] \) in Part~II\@.
+  \item \emph{Shared reflection positivity and transfer operators (\texttt{TransferOperator.lean}):}
+  both the harmonic and Wilson transfer kernels factor as symmetric exponential Grams verified
+  positive definite on finite ensembles, extend to multi-slice Osterwalder--Schrader reflection
+  positivity under time reflection \( \Theta \), and instantiate a unified \texttt{SeparableKernel}
+  bundle producing bounded self-adjoint positive semidefinite symmetry-commuting transfer operators
+  diagonalized on orthonormal eigenbases or trace subspaces.
+  \item \emph{Shared fixed-point certification (\texttt{FixedInterval.lean}) and weak-coupling
+  bridge:} all three tiers certify \( 2^{-80} \) scaled-integer interval arithmetic solely via
+  \texttt{decide +kernel}. Part~I resolves the lattice Hermite spectrum of \( T_{a,\omega} \) on
+  non-compact \( L^2(\R) \), Part~II resolves the irreducible Polyakov character spectrum of
+  \( T_\beta \) on compact \( L^2(\SU^L) \), and Part~III bounds higher-dimensional transfer gaps
+  while bridging small-angle Cartan fluctuations back to the flat Gaussian weights of Part~I\@.
+\end{enumerate}
+
+\paragraph{Notation convention.}
+Part~I reserves \( T \in \R_{>0} \) for the physical Euclidean time horizon and \( \omega > 0 \)
+for the harmonic angular frequency. Part~II avoids symbol collision by denoting rectangular lattice
+extents by \( (L_r, L_t) \), the primitive cube root of unity generating \( \Z_3 \subset \SU \)
+by \( \zeta \coloneqq e^{2\pi i/3} \) (with center matrix \( z_\zeta = \zeta I_3 \)), periodic
+spatial circumference and temporal extent by \( L \ge 1 \) and \( L_t \), and reserving \( R \in \N \)
+exclusively for spatial Polyakov-loop separation on the two-torus.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.5pt}
+  \caption{Structural correspondence across Part~I (flat Gaussian), Part~II (2D gauge), and Part~III (\( D \)-dim gauge).}\label{tab:comparison}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Aspect & Part~I (Harmonic) & Part~II (2D \( \SU \)) & Part~III (\( D \)-Dim \( \SU \)) \\
+    \midrule
+    Dimension / group & \( 0+1 \)D, \( \R \) & \( 1+1 \)D, \( \SU \) & \( D \ge 2 \) (\( 2+1 \)D, \( 3+1 \)D), \( \SU \) \\
+    Global symmetry & \( \Z_2 \) parity & Local \( \SU \), \( \Z_3 \) center & Local \( \SU \), \( \Z_3 \) center-sheets \\
+    Domain / regime & \( N \in [2,14] \), \( \omega \le 2 \) & \( L_r, L_t \in [2,6] \), \( \beta \le 18 \) & \( L_\alpha \ge 3 \) (or \( \ge 4 \)), \( 8\Delta_D e^{1/2}\eta(\beta) < 1 \) \\
+    Euclidean action & Trapezoidal \( S_N \) & 2D Wilson \( S_W \) & \( D \)-dim electric+magnetic \( S_W^{(D)} \) \\
+    Transfer operator & \( T_{a,\omega} \) on \( L^2(\R) \) & \( T_\beta \) on \( L^2(\SU^L) \) & \( T_D \ge 0 \) on \( L^2(\SU^{|E_s|}) \) \\
+    Expansion tool & Mehler eigenbasis & Migdal characters & Koteck\'{y}--Preiss \& Penrose trees \\
+    Mass / area rate & Gap \( \kappa(a,\omega) > 0 \) & Tension \( \sigma_{1,0}(\beta) > 0 \) & \( \sigma_{\mathrm{sc}}(D,\beta) > 0 \), \( m_G(D,\beta) > 0 \) \\
+    Weak coupling & \( \cO(a^2) \) continuum & \( \mathrm{YM}_2 \) Casimir scaling & \( D=2 \) equiv., Abelian Bianchi, Cartan \( \Delta_n \) \\
+    Shared foundation & \multicolumn{3}{l}{\texttt{Embedding.lean}, \texttt{TransferOperator.lean}, \texttt{FixedInterval.lean}} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+    node distance=5mm and 5mm,
+    tier/.style={%
+      draw=BotgeInk!70, rounded corners=2pt, fill=BotgeSurface,
+      minimum width=3.9cm, minimum height=1.55cm,
+      align=center, font=\scriptsize\color{BotgeInk}, inner sep=4pt
+    },
+    base/.style={%
+      draw=BotgeMark, thick, rounded corners=2pt, fill=BotgeTint,
+      minimum width=12.6cm, minimum height=0.98cm,
+      align=center, font=\scriptsize\color{BotgeInk}, inner sep=4pt
+    },
+    linkarrow/.style={-{Latex[length=1.8mm]}, draw=BotgeInk!75, semithick},
+    bridgearrow/.style={-{Latex[length=1.8mm]}, draw=BotgeMark, semithick, dashed}
+  ]
+    \node[base] (base) at (0,0) {%
+      \textbf{Shared Foundations}\\[2pt]
+      \texttt{Embedding.lean} (\(\mathrm{fnv1a64}\)) \(\cdot\)
+      \texttt{TransferOperator.lean} (OS + \texttt{SeparableKernel}) \(\cdot\)
+      \texttt{FixedInterval.lean} (\( 2^{-80} \))%
+    };
+    \node[tier] (p1) at (-4.35, 2.05) {%
+      \textbf{Part~I: \( 0+1 \)D Harmonic}\\[2pt]
+      \( \R \), \( T_{a,\omega} \), Mehler basis\\
+      gap \( \kappa(a,\omega) > 0 \)%
+    };
+    \node[tier] (p2) at (0, 2.05) {%
+      \textbf{Part~II: \( 1+1 \)D \( \SU \)}\\[2pt]
+      \( \SU \), \( T_\beta \), Migdal characters\\
+      tension \( \sigma_{1,0}(\beta) > 0 \)%
+    };
+    \node[tier] (p3) at (4.35, 2.05) {%
+      \textbf{Part~III: \( D \)-Dim \( \SU \)}\\[2pt]
+      \( D \ge 2 \), \( T_D \ge 0 \), Polymers\\
+      \( \sigma_{\mathrm{sc}}(D,\beta) > 0 \), \( m_G(D,\beta) > 0 \)%
+    };
+    \draw[linkarrow] (base.north -| p1.south) -- (p1.south);
+    \draw[linkarrow] (base.north) -- (p2.south);
+    \draw[linkarrow] (base.north -| p3.south) -- (p3.south);
+    \draw[bridgearrow] (p3.140) to[out=145, in=35]
+      node[midway, below=1pt, font=\scriptsize, color=BotgeInk] {\( D = 2 \) torus} (p2.40);
+    \draw[bridgearrow] (p3.90) to[out=150, in=30]
+      node[midway, above=3pt, font=\scriptsize, color=BotgeInk] {Cartan \( \Delta_n \) weak-coupling bridge} (p1.90);
+  \end{tikzpicture}
+  \caption{Three-tier architecture summary (\cref{tab:comparison}): shared Lean foundations feed
+    harmonic, two-dimensional, and arbitrary-dimension gauge theories, with weak-coupling bridges
+    returning from Part~III to Parts~II and~I.}\label{fig:tier-architecture}
+\end{figure}
+
+\part*{Part I, One-Dimensional Harmonic Euclidean Path Integrals}
+\addcontentsline{toc}{part}{Part I, One-Dimensional Harmonic Euclidean Path Integrals}
+
+\section{Introduction and Functional Integral Formulation}\label{sec:intro}
+
+In Euclidean quantum mechanics, the expectation value of a functional observable \( F[\phi] \) over
+paths \( \phi : [0, T] \to \R \) pinned at endpoints \( \phi(0) = x_a \) and \( \phi(T) = x_b \) is defined
+through its finite-lattice regularization on \( N \) interior time slices with step \( a = T / (N + 1) \):
+\begin{equation}\label{eq:path-integral}
+  \int_{E} F[\phi]\,\D\phi
+  \sim \lim_{N \to \infty} \frac{1}{Z_N} \int_{\R^N}
+  F(\phi_1, \dots, \phi_N)\,e^{-S_N(\phi_1, \dots, \phi_N; x_a, x_b)}
+  \prod_{k=1}^{N} d\phi_k,
+\end{equation}
+where we fix the Euclidean harmonic potential \( V(\phi) = \frac{1}{2}\omega^2 \phi^2 \) with
+trapezoidal transfer-kernel discretization:
+\begin{equation}\label{eq:action}
+  S_N(\phi_1, \dots, \phi_N; x_a, x_b)
+  = \sum_{k=0}^{N} \left[
+    \frac{{(\phi_{k+1} - \phi_k)}^2}{2a}
+    + \frac{a\omega^2}{4}\bigl(\phi_k^2 + \phi_{k+1}^2\bigr)
+  \right],
+  \qquad \phi_0 \coloneqq x_a,\quad \phi_{N+1} \coloneqq x_b.
+\end{equation}
+Because adjacent terms contribute symmetrically at each slice, \( S_N \) possesses exact
+reflection symmetry, strictly positive-definite quadratic Hessian \( A_N \), and \( \cO(a^2) \)
+continuum discretization error even at small interior slice counts (\( N \in [2, 14] \),
+default \( N = 7 \)).
+
+\section{Deterministic Catalog Embedding and Admissible Domain}\label{sec:embedding}
+
+Each deduplicated catalog item maps deterministically into \( [-2, 2] \) purely from its
+canonical UTF-8 identifier string using the fixed 64-bit FNV-1a offset basis
+\texttt{0xcbf29ce484222325} and prime \verb|0x0100000001b3|.
+
+\begin{definition}[Admissible domain, order invariance, and grid projection]\label{def:embedding}
+For any closed interval \( [u, v] \) with \( u < v \) and resolution \( M \in \N \) satisfying
+\( 2 \le M \le 1024 \), define the generic affine grid and nearest-grid projection
+\[
+  \begin{gathered}
+    g_{[u,v],M}(i) \coloneqq u + \frac{v - u}{M - 1}\,i \in [u, v], \\
+    \pi_{[u,v],M}(x) \coloneqq \mathrm{clamp}\!\left(\left\lfloor
+      \frac{(\mathrm{clamp}(x, u, v) - u)(M - 1)}{v - u} + \frac{1}{2}
+    \right\rfloor, 0, M - 1\right).
+  \end{gathered}
+\]
+In Part~I, let interior slice count \( N \in \N \) satisfy \( 2 \le N \le 14 \), horizon
+\( T \in \{1, 2, 3, 4\} \), and frequency \( \omega \in \{0.5, 1, 2\} \).
+\begin{enumerate}
+  \item \emph{Total layer budget:} total trajectory length satisfies \( N + 2 \le 16 \le 32 \).
+  \item \emph{Label-independent total order:} ordering catalog identifiers by
+  \( \mathrm{key}(\mathrm{id}) = (\mathrm{fnv1a64}(\mathrm{id}), \mathrm{id}) \) under
+  lexicographic order is injective and independent of human display names.
+  \item \emph{Symmetric grid and projection:} the embedding instantiates
+  \( x_i \coloneqq g_{[-2,2],M}(i) = -2 + \frac{4i}{M - 1} \in [-2, 2] \) (strictly increasing in
+  \( i \)) and nearest-grid projection \( \pi_M \coloneqq \pi_{[-2,2],M} \), which satisfies
+  \( \pi_M(x_i) = i \), \( \pi_M(\phi) = 0 \) for \( \phi \le -2 \), and
+  \( \pi_M(\phi) = M - 1 \) for \( \phi \ge 2 \).
+\end{enumerate}
+\end{definition}
+
+\section{Discrete Laplacian, Saddle-Point Split, and Mehler Kernel}\label{sec:mehler}
+
+Expanding~\eqref{eq:action} collects interior quadratic terms into the \( N \times N \) real
+symmetric tridiagonal precision matrix \( A_N = -\Delta_N + \omega^2 I_N \) and linear boundary
+coupling \( b_N = {(x_a/a, 0, \dots, 0, x_b/a)}^\top \):
+\[
+  {(A_N)}_{jk} =
+  \begin{cases}
+    \dfrac{2}{a} + a\omega^2, & j = k,\\[6pt]
+    -\dfrac{1}{a}, & |j - k| = 1,\\[6pt]
+    0, & \text{otherwise.}
+  \end{cases}
+\]
+
+\begin{theorem}[Discrete Dirichlet spectrum and positive definiteness]\label{thm:laplacian-spectrum}
+For every \( N \in \N \), \( a > 0 \), and \( \omega \in \R \), the discrete Dirichlet Laplacian \( -\Delta_N \)
+is symmetric and diagonalized by the orthonormal sine modes
+\[
+  v^{(r)}_j = \sqrt{\frac{2}{N + 1}} \sin\left(\frac{\pi (r + 1)(j + 1)}{N + 1}\right),
+  \qquad j, r \in \{0, \dots, N - 1\},
+\]
+with eigenvalues
+\[
+  \lambda_r(-\Delta_N) = \frac{4}{a^2}\sin^2\left(\frac{\pi (r + 1)}{2(N + 1)}\right) > 0,
+  \qquad
+  \lambda_r(A_N) = a\bigl(\lambda_r(-\Delta_N) + \omega^2\bigr) > 0.
+\]
+Consequently \( v^\top A_N v > 0 \) for every nonzero \( v \in \R^N \), so \( A_N \) is symmetric
+positive definite.
+\end{theorem}
+
+\begin{theorem}[Saddle-point decomposition]\label{thm:saddle-split}
+Let \( \phi_{\mathrm{cl}} \in \R^N \) satisfy the discrete stationarity condition
+\( A_N \phi_{\mathrm{cl}} = b_N \). Then for every fluctuation \( \eta \in \R^N \),
+\[
+  S_N(\phi_{\mathrm{cl}} + \eta; x_a, x_b)
+  = S_N(\phi_{\mathrm{cl}}; x_a, x_b) + \frac{1}{2}\,\ip{\eta}{A_N \eta}.
+\]
+\end{theorem}
+
+\begin{theorem}[Discrete dispersion, Mehler determinant, and Green's inverse]\label{thm:discrete-mehler}
+For \( a > 0 \) and \( \omega > 0 \), define the lattice dispersion
+\[
+  \kappa(a, \omega) \coloneqq \frac{2}{a}\,\operatorname{arsinh}\left(\frac{a\omega}{2}\right) > 0.
+\]
+Then \( \sinh(\kappa a / 2) = a\omega / 2 \) and \( \cosh(\kappa a) = 1 + {(a\omega)}^2 / 2 \), the
+tridiagonal Chebyshev recurrence evaluates the determinant as
+\[
+  \det A_N = a^{-N}\frac{\sinh\bigl(\kappa(N + 1)a\bigr)}{\sinh(\kappa a)},
+\]
+and the matrix \( G_N \in \R^{N \times N} \) with entries
+\[
+  {(G_N)}_{jk} = \frac{a\,\sinh\bigl(\kappa(\min(j, k) + 1)a\bigr)
+    \sinh\bigl(\kappa(N - \max(j, k))a\bigr)}{\sinh(\kappa a)\,\sinh\bigl(\kappa(N + 1)a\bigr)}
+\]
+satisfies \( A_N G_N = I_N \).
+\end{theorem}
+
+\section{Gibbs Path Measure, Continuum Limit, and Reflection Positivity}\label{sec:continuum}
+
+\begin{definition}[Gibbs measure normalization and Gaussian bridge]\label{def:gibbs-measure}
+For \( a > 0 \), \( \omega > 0 \), and \( x_a, x_b \in \R \), the Boltzmann weight
+\( \phi \mapsto e^{-S_N(\phi; x_a, x_b)} \) is Lebesgue integrable on \( \R^N \), and the finite-lattice
+partition function
+\[
+  Z_N(x_a, x_b)
+  \coloneqq {(2\pi a)}^{-(N+1)/2} \int_{\R^N} e^{-S_N(\phi; x_a, x_b)}\prod_{k=1}^{N} d\phi_k
+\]
+equals
+\[
+  Z_N(x_a, x_b)
+  = \sqrt{\frac{\sinh(\kappa a)}{2\pi a\,\sinh(\kappa(N + 1)a)}}\,
+  e^{-S_N(\phi_{\mathrm{cl}}; x_a, x_b)} > 0.
+\]
+The induced Gibbs density \( \rho_N(\phi) \coloneqq Z_N^{-1}{(2\pi a)}^{-(N+1)/2}
+e^{-S_N(\phi; x_a, x_b)} \) is strictly positive and integrates to \( 1 \) on \( \R^N \).
+\end{definition}
+
+\begin{theorem}[Global dispersion bound and continuum convergence]\label{thm:continuum-limit}
+Let \( T > 0 \) and \( \omega > 0 \), and set \( a_N \coloneqq T/(N + 1) \).
+\begin{enumerate}
+  \item For all \( a > 0 \) and \( \omega > 0 \), the lattice dispersion satisfies the global bound
+  \[
+    0 < \omega - \kappa(a, \omega) \le \frac{\omega^3 a^2}{24}.
+  \]
+  \item As \( N \to \infty \), \( \kappa(a_N, \omega) \to \omega \), and the prefactor converges:
+  \[
+    D_N \coloneqq \sqrt{\frac{\sinh(\kappa a_N)}{2\pi a_N\,\sinh(\kappa T)}}
+    \xrightarrow[N \to \infty]{}
+    D_\infty \coloneqq \sqrt{\frac{\omega}{2\pi \sinh(\omega T)}}.
+  \]
+  \item Along odd slice counts \( N = 2m + 1 \) with midpoint slice \( m \), both the Green variance and
+  canonical observable expectation \( \langle {\phi(T/2)}^2 \rangle_{2m+1} \coloneqq
+  \int_{\R^N} \phi_m^2\,\rho_N(\phi)\,d\phi \) converge to their continuum Mehler limits~\cite{Mehler1866}:
+  \begin{gather*}
+    {(G_{2m+1})}_{mm} \xrightarrow[m \to \infty]{}
+    \frac{\sinh^2(\omega T/2)}{\omega\sinh(\omega T)},\\
+    \langle {\phi(T/2)}^2 \rangle_{2m+1} \xrightarrow[m \to \infty]{}
+    {\left(\frac{(x_a + x_b)\sinh(\omega T/2)}{\sinh(\omega T)}\right)}^2
+    + \frac{\sinh^2(\omega T/2)}{\omega\sinh(\omega T)}.
+  \end{gather*}
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=2.6cm, y=1.15cm]
+    \draw[->, BotgeInk!60, semithick] (0, -0.1) -- (2.25, -0.1) node[right, font=\scriptsize, color=BotgeInk] {\( \tau \)};
+    \draw[->, BotgeInk!60, semithick] (0, -0.25) -- (0, 1.55) node[above, font=\scriptsize, color=BotgeInk] {\( \phi(\tau) \)};
+    \draw[BotgeInk!30, dashed] (2.0, -0.1) -- (2.0, 1.45);
+    \node[below, font=\scriptsize, color=BotgeInk] at (0, -0.1) {\( 0 \)};
+    \node[below, font=\scriptsize, color=BotgeInk] at (2.0, -0.1) {\( T \)};
+
+    % +/- 1 sigma fluctuation envelope around saddle
+    \draw[BotgeMark!50, dotted, thick] plot[smooth] coordinates {(0,0.45) (0.5,0.72) (1.0,0.92) (1.5,1.08) (2.0,1.05)};
+    \draw[BotgeMark!50, dotted, thick] plot[smooth] coordinates {(0,0.45) (0.5,0.34) (1.0,0.38) (1.5,0.62) (2.0,1.05)};
+    % Classical saddle curve phi_cl
+    \draw[BotgeMark, very thick] plot[smooth] coordinates {(0,0.45) (0.5,0.53) (1.0,0.65) (1.5,0.85) (2.0,1.05)};
+    \node[above right, font=\scriptsize, color=BotgeMark] at (1.02, 0.63) {\( \phi_{\mathrm{cl}} \)};
+
+    % Discrete Gaussian bridge sample path
+    \draw[BotgeInk, semithick] (0,0.45) -- (0.4,0.68) -- (0.8,0.44) -- (1.2,0.83) -- (1.6,0.78) -- (2.0,1.05);
+    \foreach \x/\y in {0.4/0.68, 0.8/0.44, 1.2/0.83, 1.6/0.78}{%
+      \fill[BotgeInk] (\x,\y) circle (1.5pt);%
+    }
+    \fill[BotgeMark] (0,0.45) circle (2pt) node[left, font=\scriptsize, color=BotgeInk] {\( x_a \)};
+    \fill[BotgeMark] (2.0,1.05) circle (2pt) node[right, font=\scriptsize, color=BotgeInk] {\( x_b \)};
+  \end{tikzpicture}
+  \caption{Harmonic Euclidean bridge decomposition: classical saddle \( \phi_{\mathrm{cl}} \) plus
+    fluctuations around \( \pm\sigma \) over slices \( t_1, \dots, t_N \).}\label{fig:harmonic-bridge}
+\end{figure}
+
+\begin{theorem}[Osterwalder--Schrader reflection positivity and Hermite transfer spectrum]\label{thm:reflection-positivity}
+The symmetric one-step harmonic transfer kernel~\cite{OsterwalderSchrader1973,OsterwalderSchrader1975}
+\[
+  K_{a,\omega}(x, y)
+  \coloneqq {(2\pi a)}^{-1/2}
+  \exp\left(-\frac{{(x - y)}^2}{2a} - \frac{a\omega^2}{4}(x^2 + y^2)\right),
+  \qquad a > 0,
+\]
+is everywhere strictly positive, symmetric, and parity-invariant, satisfying
+\( K_{a,\omega}(x, y) = K_{a,\omega}(y, x) \) and
+\( K_{a,\omega}(-x, -y) = K_{a,\omega}(x, y) \). Moreover, for all \( a > 0 \) and \( \omega > 0 \):
+\begin{enumerate}
+  \item \emph{Finite-ensemble positivity:} for every finite collection of points \( {\{x_i\}}_{i=1}^n \subset \R \)
+  and coefficients \( {\{c_i\}}_{i=1}^n \subset \R \),
+  \( \sum_{i, j} c_i c_j\,K_{a,\omega}(x_i, x_j) \ge 0 \), with strict positivity whenever the
+  points \( x_i \) are pairwise distinct and \( c \neq 0 \).
+  \item \emph{Multi-slice Osterwalder--Schrader reflection positivity:} for every half-space chain
+  length \( m \in \N \) and bounded continuous half-space observable
+  \( F : \R^{m+1} \to \C \) (or \( \R \)), time reflection
+  \( \Theta(\phi_-, \phi_+) = (\phi_+, \phi_-) \) satisfies \( \Theta^2 = \mathrm{id} \) and
+  \( S_m^{\mathrm{refl}}(\Theta\phi) = S_m^{\mathrm{refl}}(\phi) \), and integration against
+  \( S_m^{\mathrm{refl}} \) satisfies
+  \[
+    \int_{\R^{m+1} \times \R^{m+1}} F(\phi_+)\,\overline{F\bigl({(\Theta\phi)}_+\bigr)}\,
+    e^{-S_m^{\mathrm{refl}}(\phi)}\,d\phi \ge 0
+  \]
+  (real and non-negative, with vanishing imaginary part).
+  \item \emph{Transfer operator \( T_{a,\omega} \) and lattice Hermite gap:} the integral operator
+  \( (T_{a,\omega}\psi)(x) = \int_\R K_{a,\omega}(x, y)\,\psi(y)\,dy \) defines a bounded,
+  self-adjoint, positive semidefinite, parity-commuting operator \( T_{a,\omega} \ge 0 \)
+  (\( T_{a,\omega} P = P T_{a,\omega} \)) on \( L^2(\R, dx) \). On the orthonormal lattice Hermite
+  eigenbasis \( {\{\psi_n\}}_{n \ge 0} \) of width \( \alpha = \frac{1}{a}\sinh(\kappa(a,\omega)a) \)
+  satisfying parity \( P\psi_n = {(-1)}^n \psi_n \), it diagonalizes with strictly decreasing
+  eigenvalues as
+  \[
+    T_{a,\omega} \psi_n = \lambda_n \psi_n,
+    \qquad
+    \lambda_n = e^{-(n + 1/2)\kappa(a,\omega)a},
+    \qquad
+    -\frac{1}{a}\ln\frac{\lambda_1}{\lambda_0} = \kappa(a,\omega) > 0,
+  \]
+  and for every \( k \ge 1 \), \( T_{a,\omega}^k \psi_n = \lambda_n^k \psi_n \) with invariant
+  \( k \)-step gap \( -\frac{1}{ka}\ln(\lambda_1^k / \lambda_0^k) = \kappa(a,\omega) \).
+\end{enumerate}
+\end{theorem}
+
+\section{Kernel-Checked Numerical Certificates}\label{sec:certificates}
+
+Using \( 2^{-80} \) fixed-point interval arithmetic verified solely by Lean's kernel reducer
+(\texttt{decide +kernel}), we enclose discrete dispersion, prefactor convergence ratio
+\( D_N / D_\infty \), and midpoint variance across representative admissible parameters.
+
+\begin{proposition}[Certified admissible grid enclosures]\label{prop:certificate}
+Every row in~\cref{tab:evaluated} satisfies \( 2 \le N \), \( 0 < T \), \( \omega T \le 8 \), and its
+stated strict \( {10}^{-6} \) rational bounds, while at canonical defaults \( (N, T, \omega) = (7, 2, 1) \)
+we additionally certify
+\[
+  G_\infty(T/2, T/2) \in (0.380796, 0.380798),
+  \qquad
+  D_7 \in (0.210858, 0.210861).
+\]
+\end{proposition}
+
+\begin{table}[ht]
+  \centering
+  \caption{Lean kernel-certified \( {10}^{-6} \) intervals matched to \texttt{spec.json}.}\label{tab:evaluated}
+  \begin{tabular}{@{}rrrrrr@{}}
+    \toprule
+    \( N \) & \( T \) & \( \omega \) & \( \kappa \) interval & \( D_N / D_\infty \) interval & \( G_N(m, m) \) interval\\
+    \midrule
+    \( 2 \)  & \( 1 \) & \( 0.5 \) & \( (0.499422, 0.499424) \) & \( (1.002356, 1.002358) \) & \( (0.217207, 0.217209) \) \\
+    \( 4 \)  & \( 2 \) & \( 1.0 \) & \( (0.993450, 0.993452) \) & \( (1.016740, 1.016742) \) & \( (0.361083, 0.361085) \) \\
+    \( 7 \)  & \( 2 \) & \( 1.0 \) & \( (0.997413, 0.997415) \) & \( (1.006580, 1.006582) \) & \( (0.377316, 0.377318) \) \\
+    \( 11 \) & \( 2 \) & \( 1.0 \) & \( (0.998845, 0.998847) \) & \( (1.002930, 1.002932) \) & \( (0.379239, 0.379241) \) \\
+    \( 14 \) & \( 2 \) & \( 1.0 \) & \( (0.999260, 0.999262) \) & \( (1.001876, 1.001878) \) & \( (0.378573, 0.378575) \) \\
+    \( 7 \)  & \( 4 \) & \( 2.0 \) & \( (1.924846, 1.924848) \) & \( (1.228864, 1.228866) \) & \( (0.223403, 0.223405) \) \\
+    \( 14 \) & \( 4 \) & \( 2.0 \) & \( (1.977023, 1.977025) \) & \( (1.065160, 1.065162) \) & \( (0.241355, 0.241357) \) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\clearpage
+\part*{Part II, Two-Dimensional \texorpdfstring{\( \SU \)}{SU-3} Wilson Lattice Gauge Theory}
+\addcontentsline{toc}{part}{Part II, Two-Dimensional SU-3 Wilson Lattice Gauge Theory}
+
+\section{Wilson Plaquette Action, Trace Grid, and Steiner Deltoid}\label{sec:su3-gauge}
+
+Part~II lifts the Euclidean lattice framework of Part~I from the \( 0+1 \)-dimensional real line
+to \( 1+1 \)-dimensional compact \( \SU \) lattice gauge theory, retaining the same affine
+embedding discipline, multi-slice Osterwalder--Schrader reflection positivity, and exact
+transfer-operator diagonalization while replacing non-compact Hermite modes on \( L^2(\R) \)
+with irreducible Polyakov characters on \( L^2(\SU^L) \). Near the identity matrix, weak-coupling
+eigenphase fluctuations recover a quadratic Gaussian action of the Part~I type on the Cartan
+torus. Here link matrices \( U_e \in \SU \) live on directed edges of an \( L_r \times L_t \)
+rectangular lattice, and at inverse coupling \( \beta = 6/g_0^2 \) the Euclidean path integral
+regularizes the Yang--Mills measure via Wilson's Haar product integral~\cite{Wilson1974}
+\begin{equation}\label{eq:su3-path-integral}
+  \langle \cO \rangle_{L_r, L_t, \beta}
+  = \frac{1}{Z_{L_r, L_t}(\beta)} \int_{\SU^{|E|}}
+  \cO(U)\,e^{-S_W(U)}\prod_{e \in E} dU_e,
+  \qquad
+  S_W(U) = \beta \sum_{\square} \left(1 - \frac{1}{3}\operatorname{Re}\Tr(U_{\square})\right),
+\end{equation}
+where \( U_{\square} = U_{e_1} U_{e_2} U_{e_3}^{-1} U_{e_4}^{-1} \) denotes the ordered
+plaquette holonomy around face \( \square \).
+
+\begin{definition}[Admissible \( \SU \) domain and normalized trace grid]\label{def:su3-embedding}
+Inheriting the \( 2 \le M \le 1024 \) resolution bound and label-independent
+\( (\mathrm{fnv1a64}(\mathrm{id}), \mathrm{id}) \) total order of~\cref{def:embedding}, let
+rectangular lattice dimensions \( L_r, L_t \in \N \) satisfy \( 2 \le L_r \le 6 \) and
+\( 2 \le L_t \le 6 \) with exact rational coupling
+\( \beta = \beta_{\mathrm{num}}/\beta_{\mathrm{den}} \in \{1/2, 1, 2, 3, 4, 6, 9, 12, 18\} \).
+\begin{enumerate}
+  \item \emph{Plaquette budget:} the total plaquette count satisfies \( L_r L_t \le 36 \).
+  \item \emph{Normalized real-trace grid and projection:} the embedding instantiates the shared
+  affine map of~\cref{def:embedding} on \( [-\tfrac{1}{2}, 1] \), assigning
+  \( y_i \coloneqq g_{[-1/2,1],M}(i) = -\frac{1}{2} + \frac{3i}{2(M - 1)} \in \left[-\frac{1}{2}, 1\right] \)
+  (strictly increasing in \( i \)) and nearest-grid projection
+  \( \pi^{\SU}_M \coloneqq \pi_{[-1/2,1],M} \), which satisfies \( \pi^{\SU}_M(y_i) = i \),
+  \( \pi^{\SU}_M(w) = 0 \) for \( w \le -\tfrac{1}{2} \), and
+  \( \pi^{\SU}_M(w) = M - 1 \) for \( w \ge 1 \).
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Lattice gauge invariance, center symmetry, and axial gauge]\label{thm:su3-gauge-invariance}
+Let \( L_r > 0 \), \( \beta \ge 0 \), \( g = \{g_{r,t}\} \subset \SU \) be a site gauge
+transformation, \( U \) be an \( L_r \times L_t \) link configuration, and \( \zeta \in \C \)
+satisfy \( \zeta^3 = 1 \).
+\begin{enumerate}
+  \item Each plaquette transforms covariantly by conjugation,
+  \( {U_{\square}(g \cdot U)}_{r,t} = g_{r,t}\,{U_{\square}(U)}_{r,t}\,g_{r,t}^{-1} \), preserving
+  both the Wilson action \( S_W(g \cdot U) = S_W(U) \ge 0 \) and the closed rectangular
+  Wilson loop trace \( \Tr W_{L_r,L_t}(g \cdot U) = \Tr W_{L_r,L_t}(U) \); moreover
+  \( \operatorname{Re}\Tr V = 3 \iff V = I_3 \) and, for \( \beta > 0 \), \( S_W(U) = 0 \) if and only if
+  \( U = g \cdot \mathbf{1} \) is pure gauge.
+  \item Scalar center elements \( z_\zeta = \zeta I_3 \in \Z_3 \subset \SU \) commute with
+  every link matrix. Acting with \( z_\zeta \) on the horizontal links of the constant-space
+  slice \( r = 0 \) preserves \( S_W(z_\zeta \cdot U) = S_W(U) \) while rotating every
+  horizontal Polyakov line across that slice by \( z_\zeta \).
+  \item An explicit axial-gauge transformation \( g_{\mathrm{ax}}(U) \) sets every vertical link
+  to \( I_3 \), yielding a bijection to base-and-plaquette coordinates. The analogous
+  gauge and \( \Z_3 \) center symmetries extend verbatim to periodic cylinder and two-torus
+  link configurations, to the two-sphere in gauge-fixed Bianchi-plaquette coordinates
+  (conjugation invariance across \( A - 1 \) independent plaquettes and closing face), and to
+  time-reflected cylinder lattices together with the time-reflection involution \( \Theta \)
+  satisfying \( \Theta^2 = \mathrm{id} \) and \( S_W^{\mathrm{refl}}(\Theta U) = S_W^{\mathrm{refl}}(U) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=1.0]
+    \draw[BotgeInk!45, thin] (0,0) grid[xstep=1.6, ystep=1.5] (4.8, 3.0);
+    \draw[BotgeMark, very thick] (0,0) rectangle (4.8, 3.0);
+    \draw[-{Latex[length=2.1mm]}, BotgeMark, very thick] (0,0) -- (2.5,0);
+    \draw[-{Latex[length=2.1mm]}, BotgeMark, very thick] (4.8,0) -- (4.8,1.65);
+    \draw[-{Latex[length=2.1mm]}, BotgeMark, very thick] (4.8,3.0) -- (2.3,3.0);
+    \draw[-{Latex[length=2.1mm]}, BotgeMark, very thick] (0,3.0) -- (0,1.35);
+
+    % Shaded elementary plaquette
+    \fill[BotgeTint] (1.6,0) rectangle (3.2,1.5);
+    \draw[BotgeMark, semithick] (1.6,0) rectangle (3.2,1.5);
+    \node[font=\scriptsize, color=BotgeMark] at (2.4,0.75) {\( U_\square \)};
+    \node[above=1pt, font=\tiny, color=BotgeInk] at (2.4,0.02) {\( U_{\hat r} \)};
+    \node[left=1pt, font=\tiny, color=BotgeInk] at (3.18,0.75) {\( U_{\hat t} \)};
+    \node[below=1pt, font=\tiny, color=BotgeInk] at (2.4,1.48) {\( U_{\hat r}^\dagger \)};
+    \node[right=1pt, font=\tiny, color=BotgeInk] at (1.62,0.75) {\( U_{\hat t}^\dagger \)};
+
+    % Center slice highlight
+    \draw[BotgeInk, ultra thick] (0,1.5) -- (1.6,1.5);
+    \foreach \r in {0,1,2,3}{%
+      \foreach \t in {0,1,2}{%
+        \fill[BotgeInk] (1.6*\r, 1.5*\t) circle (1.5pt);%
+      }%
+    }%
+
+    % Axes and callouts
+    \draw[->, BotgeInk!60, semithick] (0,-0.45) -- (1.6,-0.45) node[right, font=\scriptsize, color=BotgeInk] {\( r \)};
+    \draw[->, BotgeInk!60, semithick] (-0.45,0) -- (-0.45,1.5) node[above, font=\scriptsize, color=BotgeInk] {\( t \)};
+    \node[right, font=\scriptsize, color=BotgeMark, align=left] at (5.2, 2.55)
+      {Wilson loop \( W_{L_r,L_t} \)\\(gauge-invariant trace)};
+    \node[right, font=\scriptsize, color=BotgeInk, align=left] at (5.2, 1.5)
+      {Axial gauge:\\vertical \( U_{\hat t} = I_3 \)};
+    \node[right, font=\scriptsize, color=BotgeInk, align=left] at (5.2, 0.35)
+      {\( \Z_3 \) center slice \( z_\zeta = \zeta I_3 \)\\(rotates Polyakov loop)};
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!60, thin] (5.15, 2.55) -- (4.86, 2.55);
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!60, thin] (5.15, 1.5) -- (4.86, 1.15);
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!60, thin] (5.15, 0.35) to[out=195, in=295] (0.8, 1.42);
+  \end{tikzpicture}
+  \caption{Two-dimensional Wilson lattice conventions (\cref{thm:su3-gauge-invariance}):
+    elementary plaquette \( U_\square \), rectangular loop \( W_{L_r, L_t} \), vertical axial
+    gauge fixing, and \( \Z_3 \) center slice.}\label{fig:wilson-lattice}
+\end{figure}
+
+For any \( U \in \SU \), maximal-torus diagonalization yields \( Q \in \SU \) and
+\( \theta_1, \theta_2 \in \R \) such that
+\( Q U Q^{-1} = \operatorname{diag}(e^{i\theta_1}, e^{i\theta_2}, e^{-i(\theta_1+\theta_2)}) \)
+with normalized trace
+\( w(\theta_1,\theta_2) = \frac{1}{3}(e^{i\theta_1} + e^{i\theta_2} + e^{-i(\theta_1+\theta_2)}) \)
+and squared Vandermonde modulus
+\( |\Delta(\theta_1,\theta_2)|^2 = |e^{i\theta_1} - e^{i\theta_2}|^2 |e^{i\theta_2} - e^{-i(\theta_1+\theta_2)}|^2 |e^{-i(\theta_1+\theta_2)} - e^{i\theta_1}|^2 \).
+
+\begin{theorem}[Unitary diagonalization, Steiner deltoid, and matrix characters]\label{thm:su3-deltoid}
+Define the quartic deltoid discriminant polynomial
+\[
+  D(x, y) \coloneqq 1 + 8(x^3 - 3xy^2) - 6(x^2 + y^2) - 3{(x^2 + y^2)}^2.
+\]
+For all \( U, Q \in \SU \), \( p, q \in \N \), and \( \theta_1, \theta_2, \varphi, x, y \in \R \):
+\begin{enumerate}
+  \item Every \( U \in \SU \) is unitarily conjugate to a maximal-torus diagonal matrix, and a
+  complex number \( x + i y \) satisfies \( \tfrac{1}{3}\Tr U = x + i y \) for some \( U \in \SU \)
+  if and only if \( x^2 + y^2 \le 1 \) and \( D(x, y) \ge 0 \).
+  \item Setting \( w = w(\theta_1,\theta_2) \),
+  \( |\Delta(\theta_1,\theta_2)|^2 = 27\,D(\operatorname{Re} w, \operatorname{Im} w) \ge 0 \),
+  vanishing if and only if two eigenvalues coincide, with boundary parameterization
+  \( \gamma(\varphi) = \frac{1}{3}(2e^{i\varphi} + e^{-2i\varphi}) \) satisfying
+  \( D(\operatorname{Re}\gamma(\varphi), \operatorname{Im}\gamma(\varphi)) = 0 \), cusps at
+  \( w(0,0) = 1 \) and \( w(\pm 2\pi/3, \pm 2\pi/3) = e^{\pm 2\pi i/3} \),
+  \( -\tfrac{1}{2} \le \operatorname{Re} w \le 1 \), and \( |\operatorname{Im} w| \le \sqrt{3}/2 \)
+  (\cref{fig:su3-deltoid}).
+  \item Global Schur-Weyl class functions \( \chi_{p,q}^{\mathrm{mat}} \) on \( \SU \) satisfy
+  \[
+    \chi_{p,q}^{\mathrm{mat}}(Q U Q^{-1}) = \chi_{p,q}^{\mathrm{mat}}(U),
+    \qquad
+    \chi_{1,0}^{\mathrm{mat}}(U) = \Tr U,
+    \qquad
+    \chi_{0,1}^{\mathrm{mat}}(U) = \overline{\Tr U},
+  \]
+  and agree with \( \chi_{p,q}(\theta_1, \theta_2) \) on maximal-torus diagonal matrices.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=1.95]
+    \draw[BotgeInk!35, dashed] (0, 0) circle (1);
+    \draw[->, BotgeInk!55, semithick] (-1.2, 0) -- (1.25, 0) node[right, font=\scriptsize, color=BotgeInk] {\( \operatorname{Re} w \)};
+    \draw[->, BotgeInk!55, semithick] (0, -1.1) -- (0, 1.15) node[above, font=\scriptsize, color=BotgeInk] {\( \operatorname{Im} w \)};
+    \draw[BotgeMark, very thick, fill=BotgeTint]
+      plot[domain=0:360, samples=121, smooth]
+      ({(2*cos(\x) + cos(2*\x))/3}, {(2*sin(\x) - sin(2*\x))/3}) -- cycle;
+    \fill[BotgeMark] (1, 0) circle (1.4pt) node[above right, font=\scriptsize, color=BotgeInk] {\( 1 \)};
+    \fill[BotgeMark] (-0.5, 0.866) circle (1.4pt) node[above left, font=\scriptsize, color=BotgeInk] {\( \zeta \)};
+    \fill[BotgeMark] (-0.5, -0.866) circle (1.4pt) node[below left, font=\scriptsize, color=BotgeInk] {\( \zeta^2 \)};
+    \fill[BotgeInk] (-0.333, 0) circle (1.1pt) node[below left, font=\scriptsize, color=BotgeInk] {\( -\tfrac{1}{3} \)};
+  \end{tikzpicture}
+  \caption{Steiner three-cusped deltoid of normalized \( \SU \) traces \( \tfrac{1}{3}\Tr U \)
+    with \( \Z_3 \) cusps at \( 1, \zeta, \zeta^2 \) (\cref{thm:su3-deltoid}).}\label{fig:su3-deltoid}
+\end{figure}
+
+\section{Modified Bessel Series, Weyl Integration, and Bars--Creutz Expansion}\label{sec:su3-bessel}
+
+\begin{theorem}[Modified Bessel ODE, Tur\'an inequality, and Jacobi--Anger series]\label{thm:su3-bessel-fourier}
+For \( n \in \Z \), \( m, K \in \N \), \( x \ge 0 \), and \( \theta \in \R \), define
+\[
+  I_n(x) \coloneqq \sum_{k=0}^{\infty} \frac{{(x/2)}^{2k + |n|}}{k!\,(k + |n|)!}.
+\]
+Then \( I_{-n}(x) = I_n(x) \), \( I_n(0) = \delta_{n,0} \), \( I_n(x) \ge 0 \),
+\( I_n'(x) = \tfrac{1}{2}(I_{n-1}(x) + I_{n+1}(x)) \), \( 2n\,I_n(x) = x(I_{n-1}(x) - I_{n+1}(x)) \),
+\( x^2 I_n''(x) + x I_n'(x) - (x^2 + n^2) I_n(x) = 0 \), and \( I_{n-1}(x) I_{n+1}(x) < {I_n(x)}^2 \)
+whenever \( x > 0 \).
+Moreover:
+\begin{enumerate}
+  \item \( I_m(x) \le \dfrac{{(x/2)}^m}{m!} \exp\left(\dfrac{{(x/2)}^2}{m + 1}\right) \).
+  \item Whenever \( {(x/2)}^2 \le \tfrac{1}{2}(K + 1)(K + m + 1) \), the \( K \)-term partial sum
+  tail lies in \( \bigl[0, 2\,b_K(m, x)\bigr] \), where \( b_K(m, x) = {(x/2)}^{2K+m}/(K!(K+m)!) \).
+  \item The Jacobi--Anger series and Fourier integral hold:
+  \[
+    e^{x\cos\theta} = \sum_{r=-\infty}^{\infty} I_r(x)\,e^{ir\theta},
+    \qquad
+    \frac{1}{2\pi}\int_{-\pi}^{\pi} e^{x\cos t}\cos(nt)\,dt = I_n(x).
+  \]
+\end{enumerate}
+\end{theorem}
+
+Denote the normalized \( \SU \) Weyl integration functional on conjugation-invariant functions by
+\[
+  \int_{\SU} f(\theta_1,\theta_2)\,dU_{\mathrm{Weyl}}
+  \coloneqq \frac{1}{6{(2\pi)}^2} \int_{-\pi}^{\pi} \int_{-\pi}^{\pi}
+  |\Delta(\theta_1,\theta_2)|^2\,f(\theta_1,\theta_2)\,d\theta_2\,d\theta_1.
+\]
+
+\begin{theorem}[\( \SU \) Weyl characters, Casimir, Pieri fusion, and orthogonality]\label{thm:su3-weyl-characters}
+For highest-weight labels \( p, q, p', q' \in \N \), define shifted weights
+\( \ell(p, q) = (p + q + 2, q + 1, 0) \), representation dimension
+\( d_{p,q} = \frac{1}{2}(p + 1)(q + 1)(p + q + 2) \), quadratic Casimir
+\( C_2(p, q) = \frac{1}{3}(p^2 + pq + q^2 + 3p + 3q) \), and global Schur-Weyl character
+polynomial \( \chi_{p,q}(\theta_1,\theta_2) \) satisfying
+\( \chi_{p,q}(\theta_1,\theta_2)\,A_{(2,1,0)}(\theta_1,\theta_2) = A_{\ell(p,q)}(\theta_1,\theta_2) \)
+everywhere.
+Then:
+\begin{enumerate}
+  \item \( d_{p,q} \ge 1 \) with \( d_{p,q} = 1 \iff (p, q) = (0, 0) \), \( d_{p,q} = d_{q,p} \),
+  \( C_2(p, q) = C_2(q, p) \), and \( C_2(p, q) > 0 \) whenever \( (p, q) \neq (0, 0) \).
+  \item \( \chi_{p,q}(0, 0) = d_{p,q} \), \( |\chi_{p,q}(\theta_1,\theta_2)| \le d_{p,q} \),
+  \( |\chi_{p,q}(\pi, 0)| < d_{p,q} \) for \( (p, q) \neq (0, 0) \),
+  \( \chi_{p,q}(-\theta_1,-\theta_2) = \overline{\chi_{p,q}(\theta_1,\theta_2)} = \chi_{q,p}(\theta_1,\theta_2) \),
+  and central shift satisfies
+  \[
+    \chi_{p,q}\left(\theta_1 + \frac{2\pi}{3}, \theta_2 + \frac{2\pi}{3}\right)
+    = e^{2\pi i(p + 2q)/3}\,\chi_{p,q}(\theta_1,\theta_2).
+  \]
+  \item The fundamental Pieri rule gives
+  \[
+    \chi_{1,0}\chi_{p,q} = \chi_{p+1,q} + \mathbf{1}_{p > 0}\,\chi_{p-1,q+1} + \mathbf{1}_{q > 0}\,\chi_{p,q-1},
+  \]
+  and the Weyl integral satisfies exact \( L^2 \) orthonormality, completeness
+  (Parseval identity \( \sum_{r \in \N^2} {c_r(\beta)}^2 = z_1(2\beta) \)), and uniformly
+  convergent Boltzmann character expansion:
+  \[
+    \begin{gathered}
+      \int_{\SU} \overline{\chi_{p,q}(\theta_1,\theta_2)}\,\chi_{p',q'}(\theta_1,\theta_2)\,dU_{\mathrm{Weyl}}
+      = \delta_{p,p'}\,\delta_{q,q'}, \\
+      e^{(\beta/3)(\cos\theta_1 + \cos\theta_2 + \cos(\theta_1+\theta_2))}
+      = \sum_{r \in \N^2} c_r(\beta)\,\chi_r(\theta_1,\theta_2).
+    \end{gathered}
+  \]
+  \item Explicit traceless symmetric \( (p, q) \)-tensors realize finite-dimensional unitary
+  irreducible representations \( \rho_{p,q} : \SU \to \mathrm{U}(V_{p,q}) \) of dimension
+  \( d_{p,q} \) with \( \Tr \rho_{p,q}(U) = \chi_{p,q}^{\mathrm{mat}}(U) \), satisfying Schur
+  matrix-entry orthogonality against normalized compact Haar measure \( dU \), character
+  convolution, and handle self-gluing:
+  \[
+    \begin{gathered}
+      \int_{\SU} {(\rho_{r_1}(U))}_{i_1 i_2}\,\overline{{(\rho_{r_2}(U))}_{j_1 j_2}}\,dU
+      = \frac{\delta_{r_1,r_2}\,\delta_{i_1,j_1}\,\delta_{i_2,j_2}}{d_{r_1}}, \\
+      \int_{\SU} \chi_{r_1}^{\mathrm{mat}}(AU)\,\chi_{r_2}^{\mathrm{mat}}(U^{-1}B)\,dU
+      = \frac{\delta_{r_1,r_2}}{d_{r_1}}\,\chi_{r_1}^{\mathrm{mat}}(AB), \\
+      \int_{\SU} \chi_r^{\mathrm{mat}}(A U B U^{-1})\,dU
+      = \frac{1}{d_r}\,\chi_r^{\mathrm{mat}}(A)\,\chi_r^{\mathrm{mat}}(B).
+    \end{gathered}
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Bars--Creutz series, Weyl--Haar unification, and general area law]\label{thm:su3-weyl-bessel}
+Let \( p, q \in \N \), \( (p, q) \neq (0, 0) \) where indicated, \( \beta \in \R \)
+(\( \beta > 0 \) for strict positivity/tension bounds), and \( L_r, L_t \in \N \). Define the Bars--Creutz~\cite{Bars1980,Creutz1978}
+determinant series
+\[
+  c_{p,q}(\beta) \coloneqq \sum_{k \in \Z} \det_{1 \le a, b \le 3}
+  I_{\ell_a(p,q) - (3 - b) + k}\left(\frac{\beta}{3}\right),
+  \qquad
+  z_1(\beta) \coloneqq c_{0,0}(\beta),
+\]
+normalized ratio \( u_{p,q}(\beta) \coloneqq c_{p,q}(\beta)/(d_{p,q}\,z_1(\beta)) \),
+and string tension \( \sigma_{p,q}(\beta) \coloneqq -\ln u_{p,q}(\beta) \). Then:
+\begin{enumerate}
+  \item By the Weyl integration formula on \( \SU \), every continuous conjugation-invariant
+  class function \( f \) satisfies
+  \( \int_{\SU} f(U)\,dU = \int_{\SU} f(\operatorname{diag}(e^{i\theta_1}, e^{i\theta_2}, e^{-i(\theta_1+\theta_2)}))\,dU_{\mathrm{Weyl}} \);
+  hence \( c_{p,q}^{\mathrm{Haar}}(\beta) = c_{p,q}(\beta) \),
+  \( z_1^{\mathrm{Haar}}(\beta) = z_1(\beta) \),
+  \( u_{1,0}^{\mathrm{Haar}}(\beta) = u_{1,0}(\beta) \), and
+  \[
+    c_{p,q}(\beta) = \int_{\SU}
+    e^{(\beta/3)(\cos\theta_1 + \cos\theta_2 + \cos(\theta_1+\theta_2))}\,
+    \overline{\chi_{p,q}(\theta_1,\theta_2)}\,dU_{\mathrm{Weyl}}.
+  \]
+  \item For \( \beta > 0 \), \( c_{p,q}(\beta) = c_{q,p}(\beta) > 0 \), \( z_1(0) = 1 \),
+  \( z_1'(\beta) = \frac{1}{3}\,c_{1,0}(\beta) \), and, for \( (p, q) \neq (0, 0) \),
+  \( 0 < u_{p,q}(\beta) < 1 \) and \( \sigma_{p,q}(\beta) > 0 \).
+  \item Under plaquette factorization,
+  \( Z_{L_r \times L_t}^{\mathrm{open}}(\beta) = {z_1(\beta)}^{L_r L_t} \) and
+  \( Z_{L_r \times L_t}^{\mathrm{Haar}}(\beta) = e^{-\beta L_r L_t}{z_1(\beta)}^{L_r L_t} \).
+  On the link product space \( \SU^{|E|} \) with compact Haar measure, every representation
+  \( (p, q) \) obeys the exact matrix Wilson-loop area law
+  \[
+    \Bigl\langle d_{p,q}^{-1}\,\chi_{p,q}^{\mathrm{mat}}(W_{L_r,L_t}) \Bigr\rangle_{L_r,L_t,\beta}^{\mathrm{Haar}}
+    = {u_{p,q}(\beta)}^{L_r L_t} = e^{-\sigma_{p,q}(\beta) L_r L_t}
+  \]
+  (with the exponential form holding for \( \beta > 0 \)).
+\end{enumerate}
+\end{theorem}
+
+\section{Migdal Torus Expansion, Continuum Scaling, and Reflection Positivity}\label{sec:su3-migdal}
+
+Because a two-torus \( T^2 \) has Euler characteristic \( \chi(T^2) = 0 \), each irreducible
+representation contributes weight \( d_{p,q}^{2-2g} = 1 \) to the genus-1 torus partition ratio,
+whereas a genus-0 two-sphere \( S^2 \) carries multiplicity \( d_{p,q}^2 \).
+
+\begin{theorem}[Migdal torus expansion, Creutz ratio, and minimal mass gap]\label{thm:su3-migdal-torus}
+Let \( A \ge 2 \), \( L \ge 1 \), \( L_r, L_t \in \N \), \( (p, q) \neq (0, 0) \), \( \beta > 0 \), and finite set
+\( F \subset \N \times \N \). Define
+\[
+  \mathcal{R}_{T^2}(A, \beta) \coloneqq \sum_{r \in \N^2} {u_r(\beta)}^A,
+  \qquad
+  \mathcal{R}_{S^2}(A, \beta) \coloneqq \sum_{r \in \N^2} d_r^2\,{u_r(\beta)}^A,
+\]
+cylinder transfer eigenvalue \( \lambda_{L,p,q}(\beta) \coloneqq {u_{p,q}(\beta)}^L \), and
+mass gap \( m_1(L, \beta) \coloneqq L\,\sigma_{1,0}(\beta) \). Then:
+\begin{enumerate}
+  \item \emph{Parseval/Bessel complement bound and topology comparison:}
+  \[
+    \sum_{r \in F} {c_r(\beta)}^2 \le z_1(2\beta),
+    \qquad
+    1 < \mathcal{R}_{T^2}(A, \beta) \le \mathcal{R}_{S^2}(A, \beta).
+  \]
+  \item \emph{Spectral gap, Creutz ratio, and center projection:} \( 0 < \lambda_{L,p,q}(\beta) < 1 \),
+  \( m_1(L, \beta) > 0 \), the area-law Creutz ratio~\cite{Migdal1975,Creutz1980} satisfies
+  \( -\ln \frac{W_{L_r+1,L_t+1} W_{L_r,L_t}}{W_{L_r+1,L_t} W_{L_r,L_t+1}} = \sigma_{p,q}(\beta) \), and whenever
+  \( (p + 2q) \bmod 3 \neq 0 \), summing
+  \( \chi_{p,q} \) over the three \( \Z_3 \) center shifts vanishes identically.
+  \item \emph{Minimal-gap dominance:} \( C_2(1, 0) = \tfrac{4}{3} < C_2(p, q) \) for all
+  \( (p, q) \notin \{(0,0),(1,0),(0,1)\} \); moreover \( u_{p,q}(\beta) < u_{1,0}(\beta) \) and
+  \( \sigma_{1,0}(\beta) < \sigma_{p,q}(\beta) \) (hence \( m_1(L, \beta) < L\,\sigma_{p,q}(\beta) \))
+  universally for strong couplings \( 0 < \beta \le 1/50 \), sufficiently weak couplings
+  \( \beta \ge \beta_0 \), and every admissible coupling in~\cref{def:su3-embedding}.
+  \item \emph{Exact lattice Haar derivations and asymptotics:} for spatial circumference
+  \( L \ge 1 \), Polyakov separation \( R \in \N \), temporal extent \( L_t > R \), and sphere area
+  \( A_0 \ge 1 \) (with \( S^2 \) parameterized in gauge-fixed Bianchi-plaquette coordinates),
+  direct compact Haar integration against the uniformly convergent matrix Boltzmann
+  series diagonalizes \( T_\beta \) on orthonormal Polyakov characters,
+  \( T_\beta \chi_{p,q}^{\mathrm{mat}}(P) = {\bigl(z_1(\beta)\,u_{p,q}(\beta)\bigr)}^L\,\chi_{p,q}^{\mathrm{mat}}(P) \),
+  yielding exact periodic partition functions and Polyakov correlators on the cylinder, sphere, and
+  torus:
+  \[
+    \begin{gathered}
+      Z_{L \times L_t}^{\mathrm{Haar},\mathrm{cyl}}(\beta) = e^{-\beta L L_t}{z_1(\beta)}^{L L_t}, \qquad
+      \bigl\langle \overline{\chi_{p,q}^{\mathrm{mat}}(P_0)}\,\chi_{p,q}^{\mathrm{mat}}(P_{L_t}) \bigr\rangle_{L,L_t,\beta}^{\mathrm{Haar},\mathrm{cyl}}
+      = {u_{p,q}(\beta)}^{L L_t}, \\
+      Z_{L \times L_t}^{\mathrm{Haar},T^2}(\beta)
+      = e^{-\beta L L_t}{z_1(\beta)}^{L L_t}\,\mathcal{R}_{T^2}(L L_t, \beta), \qquad
+      Z_{A_0}^{\mathrm{Haar},S^2}(\beta)
+      = e^{-\beta A_0}{z_1(\beta)}^{A_0}\,\mathcal{R}_{S^2}(A_0, \beta).
+    \end{gathered}
+  \]
+  Furthermore, the fundamental Polyakov two-point correlator
+  \( C_{T^2}(L, R, L_t, \beta) \) on the \( L \times L_t \) torus equals
+  \[
+    \begin{aligned}
+      \bigl\langle \Tr P_0\,\overline{\Tr P_R} \bigr\rangle_{L,L_t,\beta}^{\mathrm{Haar},T^2}
+      ={}
+      & C_{T^2}(L, R, L_t, \beta) \\
+      ={}
+      & \frac{1}{\mathcal{R}_{T^2}(L L_t, \beta)}
+        \sum_{(p',q') \in \N^2} {u_{p',q'}(\beta)}^{LR} \\
+      & \quad \times \Bigl(
+        {u_{p'+1,q'}(\beta)}^{L(L_t-R)}
+        + \mathbf{1}_{p'>0}\,{u_{p'-1,q'+1}(\beta)}^{L(L_t-R)} \\
+      & \qquad\quad + \mathbf{1}_{q'>0}\,{u_{p',q'-1}(\beta)}^{L(L_t-R)}
+      \Bigr),
+    \end{aligned}
+  \]
+  and satisfies \( C_{T^2}(L, R, L_t, \beta) \to {u_{1,0}(\beta)}^{LR} \) as \( L_t \to \infty \), and
+  \( \mathcal{R}_{T^2}(A', \beta) \to 1 \) as \( A' \to \infty \).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Strong-coupling asymptotics, continuum \texorpdfstring{\(\mathrm{YM}_2\)}{YM2} torus, and Casimir scaling]\label{thm:su3-continuum-limit}
+Let \( (p, q) \neq (0, 0) \), \( L \ge 1 \), \( R \in \N \), \( \beta > 0 \), and dimensionless
+continuum torus area \( \tau > 0 \).
+\begin{enumerate}
+  \item For \( 0 \le \beta \le \tfrac{1}{2} \), \( |u_{1,0}(\beta) - \beta/18| \le 2\beta^2 \), and
+  for arbitrary representations at strong coupling,
+  \[
+    \lim_{\beta \to 0^+} \frac{u_{p,q}(\beta)}{{(\beta/6)}^{p+q}} = \frac{1}{d_{p,q}\,p!\,q!},
+    \qquad
+    \lim_{\beta \to 0^+} \frac{\sigma_{p,q}(\beta)}{\sigma_{1,0}(\beta)} = p + q.
+  \]
+  \item The fundamental ratio \( \beta \mapsto u_{1,0}(\beta) \) is strictly increasing on \( \R \),
+  the string tension \( \beta \mapsto \sigma_{1,0}(\beta) \) is strictly decreasing on \( (0, \infty) \),
+  and the finite-torus Creutz ratio satisfies
+  \( -\ln(C_{T^2}(L, R + 1, L_t, \beta)/C_{T^2}(L, R, L_t, \beta)) \to L\,\sigma_{1,0}(\beta) \) as \( L_t \to \infty \).
+  \item In the weak-coupling (continuum) limit \( \beta \to \infty \),
+  \[
+    \begin{gathered}
+      \lim_{\beta \to \infty} \beta \sigma_{p,q}(\beta) = 3 C_2(p, q),
+      \qquad
+      \lim_{\beta \to \infty} \frac{\sigma_{p,q}(\beta)}{\sigma_{1,0}(\beta)} = \frac{C_2(p, q)}{C_2(1, 0)}, \\
+      \lim_{A \to \infty} \mathcal{R}_{T^2}(A, A/\tau) = \sum_{r \in \N^2} e^{-3 C_2(r)\tau}.
+    \end{gathered}
+  \]
+  Moreover, near \( U = I_3 \) the Cartan-torus Wilson weight satisfies
+  \( \bigl|(\beta/3)(3 - \cos\theta_1 - \cos\theta_2 - \cos(\theta_1+\theta_2)) - (\beta/3)Q(\theta_1,\theta_2)\bigr| \le 2\beta{\bigl(|\theta_1|+|\theta_2|\bigr)}^3 \)
+  for \( Q(\theta_1,\theta_2) \coloneqq \theta_1^2 + \theta_1\theta_2 + \theta_2^2 \), and for
+  every \( a > 0 \) factors as
+  \( e^{-(\beta/3)Q(\theta_1,\theta_2)} = (2\pi a)\,K_{a,\sqrt{\beta/(2a)}}(\theta_1+\theta_2,\theta_1+\theta_2)\,K_{a,\sqrt{\beta/(6a)}}(\theta_1-\theta_2,\theta_1-\theta_2) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Osterwalder--Schrader reflection positivity and transfer operator]\label{thm:su3-reflection-positivity}
+The single-link \( \SU \) Wilson transfer kernel
+\( K_W(\beta; U, V) \coloneqq \exp\bigl(\tfrac{\beta}{3}\operatorname{Re}\Tr(U V^{-1})\bigr) \)
+is everywhere strictly positive, symmetric (\( K_W(\beta; U, V) = K_W(\beta; V, U) \)), and
+bi-invariant (\( K_W(\beta; G U H, G V H) = K_W(\beta; U, V) \) for all \( G, H \in \SU \)).
+For every \( \beta \ge 0 \):
+\begin{enumerate}
+  \item \emph{Finite-ensemble positivity:} for all finite families \( {\{f_i\}}_{i=1}^n \subset \R \)
+  and slice configurations \( {\{U_i\}}_i \), the single-link and \( L \)-link kernel quadratic
+  forms are positive semidefinite, and strictly positive whenever \( \beta > 0 \), \( U \) is
+  injective, and \( f \neq 0 \).
+  \item \emph{Multi-slice Osterwalder--Schrader reflection positivity:} for every continuous half-space
+  observable \( F \) on the positive-time cylinder, integration against the reflected Wilson action
+  and Haar product measure satisfies
+  \( \int F(U_+)\,\overline{F\bigl({(\Theta U)}_+\bigr)}\,e^{-S_W^{\mathrm{refl}}(\beta, U)}\,d\mu_{\mathrm{refl}}(U) \ge 0 \).
+  \item \emph{Transfer operator \( T_\beta \):} Haar gauge averaging produces a bounded self-adjoint
+  positive semidefinite slice-gauge-invariant operator \( T_\beta \ge 0 \) on
+  \( L^2(\SU^L, \mu_{\mathrm{Haar}}^L) \), and for \( L \ge 1 \) it is diagonalized explicitly on
+  orthonormal Polyakov loop characters with eigenvalues \( {\bigl(z_1(\beta)\,u_{p,q}(\beta)\bigr)}^L \).
+\end{enumerate}
+\end{theorem}
+
+\section{Kernel-Checked \texorpdfstring{\( \SU \)}{SU-3} Certificates}\label{sec:su3-certificates}
+
+Using \( 2^{-80} \) fixed-point interval arithmetic checked solely by Lean's kernel reducer
+(\texttt{decide +kernel}) against asymmetric Bars--Creutz determinant sums and the spectral
+tail bound \( \sum_{r \notin F} u_r^{16} \le {\bigl(R_F / d_{\min}^2\bigr)}^8 \) with
+\( R_F = z_1(2\beta)/{z_1(\beta)}^2 - \sum_{r \in F} {(c_r/z_1)}^2 \), we certify all nine
+admissible couplings from strong to weak coupling.
+
+\begin{proposition}[Certified \texorpdfstring{\( \SU \)}{SU-3} coupling enclosures]\label{prop:su3-certificate}
+The rows of~\cref{tab:su3-evaluated} cover all nine admissible couplings of~\cref{def:su3-embedding}
+including the default coupling \( \beta = 6 \), and each row has positive
+\( \beta_{\mathrm{num}}, \beta_{\mathrm{den}} \) and its stated strict \( {10}^{-6} \) rational
+enclosures for \( z_1(\beta) \), \( u_{1,0}(\beta) \), \( \sigma_{1,0}(\beta) \),
+\( u_{1,1}(\beta) \), \( \sigma_{1,1}(\beta) \), and the \( 4 \times 4 \) genus-1 torus ratio
+\( \mathcal{R}_{T^2}(16, \beta) \).
+\end{proposition}
+
+\begin{table}[ht]
+  \centering
+  \caption{Lean kernel-certified \( {10}^{-6} \) intervals for 2D \( \SU \) matched to \texttt{spec.json}.}\label{tab:su3-evaluated}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{1.8pt}
+  \begin{tabular}{@{}rrrrrrr@{}}
+    \toprule
+    \( \beta \) & \( z_1(\beta) \) & \( u_{1,0}(\beta) \) & \( \sigma_{1,0}(\beta) \) & \( u_{1,1}(\beta) \) & \( \sigma_{1,1}(\beta) \) & \( \mathcal{R}_{T^2}(16,\beta) \) \\
+    \midrule
+    \( 0.5 \)  & \( (1.007162, 1.007163) \)       & \( (0.028931, 0.028932) \) & \( (3.542818, 3.542819) \) & \( (0.000916, 0.000917) \) & \( (6.995379, 6.995380) \) & \( (1.000000, 1.000001) \) \\
+    \( 1.0 \)  & \( (1.029743, 1.029744) \)       & \( (0.060126, 0.060127) \) & \( (2.811303, 2.811304) \) & \( (0.003852, 0.003853) \) & \( (5.559124, 5.559125) \) & \( (1.000000, 1.000001) \) \\
+    \( 2.0 \)  & \( (1.130956, 1.130957) \)       & \( (0.128627, 0.128628) \) & \( (2.050832, 2.050833) \) & \( (0.016774, 0.016775) \) & \( (4.087905, 4.087906) \) & \( (1.000000, 1.000001) \) \\
+    \( 3.0 \)  & \( (1.334509, 1.334510) \)       & \( (0.203075, 0.203076) \) & \( (1.594179, 1.594180) \) & \( (0.040085, 0.040086) \) & \( (3.216742, 3.216743) \) & \( (1.000000, 1.000001) \) \\
+    \( 4.0 \)  & \( (1.698793, 1.698794) \)       & \( (0.279619, 0.279620) \) & \( (1.274326, 1.274327) \) & \( (0.073575, 0.073576) \) & \( (2.609448, 2.609449) \) & \( (1.000000, 1.000001) \) \\
+    \( 6.0 \)  & \( (3.441440, 3.441441) \)       & \( (0.422531, 0.422532) \) & \( (0.861490, 0.861491) \) & \( (0.162259, 0.162260) \) & \( (1.818556, 1.818557) \) & \( (1.000002, 1.000003) \) \\
+    \( 9.0 \)  & \( (15.774542, 15.774543) \)     & \( (0.580375, 0.580376) \) & \( (0.544079, 0.544080) \) & \( (0.305280, 0.305281) \) & \( (1.186524, 1.186525) \) & \( (1.000331, 1.000332) \) \\
+    \( 12.0 \) & \( (105.337384, 105.337385) \)   & \( (0.677672, 0.677673) \) & \( (0.389091, 0.389092) \) & \( (0.422462, 0.422463) \) & \( (0.861655, 0.861656) \) & \( (1.003958, 1.003959) \) \\
+    \( 18.0 \) & \( (8737.319228, 8737.319229) \) & \( (0.781847, 0.781848) \) & \( (0.246094, 0.246095) \) & \( (0.576668, 0.576669) \) & \( (0.550487, 0.550488) \) & \( (1.039256, 1.039257) \) \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\part*{Part III, \( D \)-Dimensional \( \SU \) Strong-Coupling Theory}
+\addcontentsline{toc}{part}{Part III, D-Dimensional Special Unitary Strong-Coupling Theory}
+
+\section{\texorpdfstring{\( D \)}{D}-Dimensional Lattice Kinematics and Bianchi Identity}\label{sec:su3d-lattice}
+
+We now lift compact \( \SU \) lattice gauge theory to an arbitrary \( D \)-dimensional
+periodic hypertorus \( \Lambda_L = \prod_{\alpha=0}^{D-1} \Z/L_\alpha\Z \) with links
+\( (x, \mu) \) and oriented plaquettes \( (x, \mu < \nu) \).
+
+\begin{definition}[\( D \)-dimensional Wilson lattice, Bianchi identity, and plaquette degree]\label{def:su3d-lattice}
+Fix \( D \ge 2 \) and side lengths \( L : \mathrm{Fin}\,D \to \N \) with \( L_\alpha \ge 2 \).
+For any \( \beta \ge 0 \) and link configuration \( U : \mathrm{Link}_D \to \SU \):
+\begin{enumerate}
+  \item The Wilson action \( S_W^{(D)}(\beta, U) = \beta \sum_p \bigl(1 - \tfrac{1}{3}\operatorname{Re}\Tr U_\square(p)\bigr) \ge 0 \)
+  splits into temporal electric plaquettes (\( \mu = 0 \)) and spatial magnetic plaquettes
+  (\( 0 < \mu < \nu \)), transforms covariantly under site gauge maps
+  \( {U_\square(g \cdot U)}_p = g_{p_0} {U_\square(U)}_p g_{p_0}^{-1} \) leaving
+  \( S_W^{(D)}(\beta, g \cdot U) = S_W^{(D)}(\beta, U) \) and \( \Tr W_{R,T} \) invariant, and is
+  preserved by any \( \Z_3 \) center-sheet shift on slice \( (x_\mu = s) \) while multiplying
+  every Polyakov loop wrapping direction \( \mu \) by \( z_\zeta \).
+  \item Around every elementary 3-cube \( (x; \mu, \nu, \rho) \), the parallel-transported product of
+  the six face plaquettes equals the identity \( I_3 \) (the non-Abelian lattice Bianchi identity).
+  \item Each lattice link meets exactly \( 2(D - 1) \) plaquettes, and any plaquette \( p \)
+  shares a link with at most
+  \( \Delta_D \coloneqq 4(2D - 3) \) distinct neighboring plaquettes.
+\end{enumerate}
+\end{definition}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=1.0]
+    % Visible face tints
+    \fill[BotgeSurface] (0,0) -- (2.3,0) -- (2.3,2.3) -- (0,2.3) -- cycle;
+    \fill[BotgeTint] (0,2.3) -- (2.3,2.3) -- (3.35,3.15) -- (1.05,3.15) -- cycle;
+    \fill[BotgeSurface!70!BotgeTint] (2.3,0) -- (3.35,0.85) -- (3.35,3.15) -- (2.3,2.3) -- cycle;
+
+    % Hidden back edges
+    \draw[BotgeInk!40, dashed] (0,0) -- (1.05,0.85);
+    \draw[BotgeInk!40, dashed] (1.05,0.85) -- (3.35,0.85);
+    \draw[BotgeInk!40, dashed] (1.05,0.85) -- (1.05,3.15);
+
+    % Visible cube edges
+    \draw[BotgeInk!85, semithick] (0,0) -- (2.3,0) -- (2.3,2.3) -- (0,2.3) -- cycle;
+    \draw[BotgeInk!85, semithick] (0,2.3) -- (1.05,3.15) -- (3.35,3.15) -- (2.3,2.3);
+    \draw[BotgeInk!85, semithick] (2.3,0) -- (3.35,0.85) -- (3.35,3.15);
+
+    % Face circulation loops
+    \draw[-{Latex[length=1.6mm]}, BotgeMark, semithick] (1.42,1.15) arc (0:290:0.27);
+    \draw[-{Latex[length=1.6mm]}, BotgeMark, semithick] (1.92,2.72) arc (0:290:0.24 and 0.12);
+    \draw[-{Latex[length=1.6mm]}, BotgeMark, semithick] (2.97,1.58) arc (0:290:0.15 and 0.24);
+
+    % Basis directions
+    \draw[-{Latex[length=1.8mm]}, BotgeMark, thick] (0,0) -- (2.8,0) node[right, font=\scriptsize, color=BotgeInk] {\( \hat\mu \)};
+    \draw[-{Latex[length=1.8mm]}, BotgeMark, thick] (0,0) -- (0,2.8) node[above, font=\scriptsize, color=BotgeInk] {\( \hat\rho \)};
+    \draw[-{Latex[length=1.8mm]}, BotgeMark, thick] (3.35,3.15) -- (3.72,3.45) node[above right, font=\scriptsize, color=BotgeInk] {\( \hat\nu \)};
+    \fill[BotgeMark] (0,0) circle (1.7pt) node[below left, font=\scriptsize, color=BotgeInk] {\( x \)};
+
+    % Annotations
+    \node[draw=BotgeInk!55, rounded corners=2pt, fill=BotgeSurface,
+      font=\scriptsize\color{BotgeInk}, align=left, inner sep=6pt, anchor=west] at (4.45, 1.65) {%
+      \textbf{Elementary 3-cube} \( (x;\mu,\nu,\rho) \)\\[4pt]
+      1.~Bianchi closure: \( \prod_{f=1}^6 \widetilde{U}_{\square,f} = I_3 \)\\
+      \quad(\cref{def:su3d-lattice})\\[2pt]
+      2.~Plaquette degree: \( \le \Delta_D = 4(2D-3) \)\\[2pt]
+      3.~Minimal closed polymer girth \( |P| \ge 6 \)\\
+      \quad(\cref{thm:su3d-polymer-convergence})%
+    };
+  \end{tikzpicture}
+  \caption{Three-dimensional lattice cube unifying the non-Abelian Bianchi identity on six face
+    plaquettes with the minimal six-plaquette closed polymer bound.}\label{fig:cube-bianchi}
+\end{figure}
+
+\section{Volume-Uniform Elitzur Theorem and Center Vanishing}\label{sec:su3d-elitzur}
+
+Haar gauge averaging across \( \SU^{|\Lambda_L|} \) forbids spontaneous breaking of local gauge
+symmetry~\cite{Elitzur1975} and forces exact vanishing of non-trivial open-path and Polyakov expectations.
+
+\begin{theorem}[Gauge averaging, open-path vanishing, and quantitative Elitzur bound]\label{thm:su3d-elitzur-center}
+For all \( D \ge 1 \), positive side lengths \( L \), and couplings \( \beta \in \R \):
+\begin{enumerate}
+  \item Finite-volume Wilson expectations are invariant under full lattice Haar gauge averaging, and
+  both every non-trivial irreducible representation matrix entry along a strictly open lattice path
+  and every winding Polyakov loop trace \( \Tr P_\mu(x) \) have identically zero expectation.
+  \item Adding a local external symmetry-breaking field \( h\,\sum_{x,\mu}\bigl(1 - \tfrac{1}{3}\operatorname{Re}\Tr U(x,\mu)\bigr) \)
+  leaves every single-link expectation bounded uniformly in volume whenever \( L_\mu \ge 2 \):
+  \[
+    \Bigl\lVert\bigl\langle \tfrac{1}{3}\Tr U(x_0, \mu) \bigr\rangle_{\beta, h}\Bigr\rVert
+    \le e^{4D|h|} - 1 \xrightarrow{h \to 0} 0.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{\texorpdfstring{\( D \)}{D}-Dimensional Osterwalder--Schrader Reflection Positivity}\label{sec:su3d-os}
+
+Decomposing the \((d+1)\)-dimensional lattice into temporal links \( U_0(t, x) \) and spatial
+slices \( U_s(t) \) extends the separable-kernel positivity framework to higher dimension.
+
+\begin{theorem}[\( D \)-dimensional OS reflection positivity and transfer operator]\label{thm:su3d-os-reflection}
+Let \( d \ge 0 \), spatial extents \( L_s : \mathrm{Fin}\,d \to \N \), \( T \in \N \), and
+\( \beta \ge 0 \):
+\begin{enumerate}
+  \item Every continuous positive-half-space cylinder observable \( F \) satisfies multi-slice
+  Osterwalder--Schrader reflection positivity against the reflected Wilson measure:
+  \[
+    \int F(U_+)\,\overline{F({(\Theta U)}_+)}\,e^{-S_W^{\mathrm{refl}}(\beta, U)}\,d\mu_{\mathrm{refl}}(U) \ge 0.
+  \]
+  \item The gauge-averaged spatial transfer operator \( T_D(\beta) \) on
+  \( L^2(\SU^{|E_s|}, d\mu_{\mathrm{Haar}}) \) is bounded, self-adjoint, positive semidefinite
+  (\( T_D(\beta) \ge 0 \)), and obeys the periodic torus trace identity
+  \( Z_{T+1, L_s}(\beta) = e^{-\beta(T+1)|E_s|}\,\Tr\bigl({T_D(\beta)}^{T+1}\bigr) \) together with
+  monotone non-increasing effective masses \( m_{\mathrm{eff}}(t+1) \le m_{\mathrm{eff}}(t) \) for
+  all positive transfer correlators.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=1.0]
+    % Positive and reflected observable regions
+    \fill[BotgeSurface, rounded corners=2pt] (-2.75, 0.42) rectangle (2.75, 2.02);
+    \fill[BotgeSurface, rounded corners=2pt] (-2.75, -2.02) rectangle (2.75, -0.42);
+
+    % Temporal links
+    \foreach \x in {-2.25,-0.75,0.75,2.25}{%
+      \draw[BotgeInk!65, semithick] (\x, -1.72) -- (\x, -0.68);%
+      \draw[BotgeMark, thick] (\x, -0.68) -- (\x, 0.68);%
+      \draw[BotgeInk!65, semithick] (\x, 0.68) -- (\x, 1.72);%
+    }%
+
+    % Spatial slices
+    \foreach \y/\lbl in {-1.72/{t=-2}, -0.68/{t=-1}, 0.68/{t=+1}, 1.72/{t=+2}}{%
+      \draw[BotgeInk!85, semithick] (-2.65, \y) -- (2.65, \y);%
+      \node[right, font=\scriptsize, color=BotgeInk] at (2.78, \y) {\( U_s(\lbl) \)};%
+      \foreach \x in {-2.25,-0.75,0.75,2.25}{%
+        \fill[BotgeInk] (\x, \y) circle (1.5pt);%
+      }%
+    }%
+
+    % Reflection plane Theta
+    \draw[BotgeMark, very thick, dashed] (-3.25, 0) -- (3.35, 0);
+    \node[right, font=\scriptsize, color=BotgeMark] at (3.42, 0) {\( \Theta \) reflection cut};
+
+    % Involution arrow on left
+    \draw[{Latex[length=1.8mm]}-{Latex[length=1.8mm]}, BotgeMark, semithick]
+      (-3.15, -1.2) to[out=145, in=215] (-3.15, 1.2);
+    \node[left, font=\scriptsize, color=BotgeInk] at (-3.55, 0) {\( \Theta \)};
+
+    % Observable labels inside center channel
+    \node[font=\scriptsize, color=BotgeMark] at (0, 1.2) {\( F(U_+) \)};
+    \node[font=\scriptsize, color=BotgeMark] at (0, -1.2) {\( \overline{F({(\Theta U)}_+)} \)};
+    \node[above, font=\scriptsize, color=BotgeInk] at (0, 2.08) {Positive Euclidean half-space (\( t > 0 \))};
+    \node[below, font=\scriptsize, color=BotgeInk] at (0, -2.08) {Reflected half-space (\( t < 0 \))};
+
+    % Transfer operator step bracket on right
+    \draw[{Latex[length=1.5mm]}-{Latex[length=1.5mm]}, BotgeInk!75, semithick]
+      (4.85, 0.68) -- (4.85, 1.72)
+      node[midway, right, font=\scriptsize, color=BotgeInk, align=left]
+      {\( T_D(\beta) \ge 0 \)\\step};
+    \node[right, font=\scriptsize, color=BotgeInk] at (4.85, -1.2) {\( m_{\mathrm{eff}}(t+1) \le m_{\mathrm{eff}}(t) \)};
+  \end{tikzpicture}
+  \caption{Osterwalder--Schrader time reflection across \( \Theta \) in \( d+1 \) dimensions
+    (\cref{thm:su3d-os-reflection}): pairing \( F(U_+) \) with \( \overline{F({(\Theta U)}_+)} \)
+    induces the positive transfer operator \( T_D(\beta) \ge 0 \).}\label{fig:os-reflection}
+\end{figure}
+
+\section{Abstract Koteck\'{y}--Preiss Expansion and Polymer Convergence}\label{sec:su3d-polymer}
+
+We isolate an abstract finite polymer gas on any symmetric reflexive incompatibility relation
+and instantiate it on connected non-dangling closed plaquette surfaces.
+
+\begin{theorem}[Abstract Koteck\'{y}--Preiss criterion and Penrose tree bound]\label{thm:kotecky-preiss}
+Let \( \Lambda \) be a finite polymer set with symmetric reflexive incompatibility \( \sim \),
+activities \( w : \Lambda \to \R \), and test function \( a : \Lambda \to \R_{\ge 0} \)
+satisfying the Koteck\'{y}--Preiss~\cite{KoteckyPreiss1986,Penrose1963} condition
+\( \sum_{\gamma' \in \Lambda : \gamma' \sim \gamma} |w(\gamma')|\,e^{a(\gamma')} \le a(\gamma) \)
+for every \( \gamma \in \Lambda \). Then:
+\begin{enumerate}
+  \item The Ursell cluster series converges absolutely and satisfies
+  \( Z_\Lambda = \exp\bigl(\sum_{k=0}^\infty \Phi_k(\Lambda)\bigr) > 0 \) and
+  \( |\ln Z_\Lambda| \le \sum_{\gamma \in \Lambda} |w(\gamma)|\,e^{a(\gamma)} \).
+  \item For every subset \( B \subseteq \Lambda \),
+  \( |\ln(Z_\Lambda / Z_B)| \le \sum_{\gamma \in \Lambda \setminus B} |w(\gamma)|\,e^{a(\gamma)} \).
+  \item Under a tilted condition with \( c \ge 0 \) and size weight \( \mathrm{size}(\gamma) \),
+  connected cluster sums anchored at a predicate \( A \) with total size at least \( D_{\min} \)
+  decay exponentially at rate \( e^{-c D_{\min}} \).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[\( D \)-dimensional polymer convergence and girth bounds]\label{thm:su3d-polymer-convergence}
+Let \( D \ge 3 \) and \( L_\alpha \ge 3 \) for all \( \alpha \).
+\begin{enumerate}
+  \item Every nonempty closed non-dangling plaquette set \( P \) contains at least \( 6 \)
+  plaquettes; if \( L_\mu \ge 4 \) for all spatial directions \( \mu \ne 0 \), every nonempty
+  temporal-slab cross-section of \( P \) contains at least \( 4 \) plaquettes.
+  \item In any finite graph of max out-degree \( \le \Delta \), rooted connected sets of size
+  \( n + 1 \) number at most \( {(4\Delta)}^n \), yielding the boundary-anchored plaquette
+  estimate \( \sum_{S \cap B \ne \emptyset} q^{|S|} \le 5 q |B| \) whenever \( 5\Delta_D q \le 1 \).
+  \item For every \( \beta \ge 0 \) satisfying \( 5\Delta_D e^{1/2}\eta(\beta) \le 1 \), where
+  \( \eta(\beta) \coloneqq e^\beta / z_1(\beta) - 1 \) is the maximal normalized plaquette
+  fluctuation amplitude, the closed-polymer system satisfies~\cref{thm:kotecky-preiss} with
+  \( a(P) = \tfrac{1}{2}|P| \), and the normalized partition function satisfies
+  \( |\ln Z_{\mathrm{norm}}| \le |\mathcal{P}|\cdot\bigl(5120\,\Delta_D^5 e^3 {\eta(\beta)}^6\bigr) \).
+\end{enumerate}
+\end{theorem}
+
+\section{Strong-Coupling Area Law, Glueball Mass Gap, and Weak Coupling}\label{sec:su3d-physics}
+
+Combining~\cref{thm:su3d-polymer-convergence} with \( \Z_3 \) center-sheet minimal-area arguments
+yields strict confinement and spectral clustering at strong coupling alongside two-dimensional
+and Cartan weak-coupling bridges.
+
+\begin{theorem}[\( D \)-dimensional strong-coupling Wilson and Polyakov area laws]\label{thm:su3d-area-law}
+Define the strong-coupling string-tension lower bound
+\( \sigma_{\mathrm{sc}}(D, \beta) \coloneqq -\ln\bigl(8\Delta_D e^{1/2}\eta(\beta)\bigr) \).
+For \( D \ge 3 \), \( L_\alpha \ge 3 \), and \( 8\Delta_D e^{1/2}\eta(\beta) < 1 \):
+\begin{enumerate}
+  \item Any plaquette family contributing to a rectangular \( R \times T \) Wilson loop
+  (\( R \le L_1 \), \( 2T \le L_0 \)) or Polyakov two-point correlator (\( 2R \le L_1 \)) has
+  cardinality at least the minimal area \( R T \) or \( R L_0 \), respectively.
+  \item The normalized Wilson loop and Polyakov correlator obey
+  \[
+    \begin{gathered}
+      \bigl|\langle \tfrac{1}{3}\operatorname{Re}\Tr W_{R,T}\rangle_\beta\bigr|
+      \le e^{3D(R+T)}\,e^{-\sigma_{\mathrm{sc}}(D,\beta) R T}, \\
+      \bigl|\langle \tfrac{1}{9}\operatorname{Re}(\Tr P_0 \overline{\Tr P_R})\rangle_\beta\bigr|
+      \le e^{3D L_0}\,e^{-\sigma_{\mathrm{sc}}(D,\beta) R L_0},
+    \end{gathered}
+  \]
+  and Creutz ratios satisfy
+  \( \sigma_{\mathrm{sc}}(D, \beta) - 3D(R+T)/(RT) \le -{(RT)}^{-1}\ln\bigl|\langle \tfrac{1}{3}\operatorname{Re}\Tr W_{R,T}\rangle_\beta\bigr| \).
+  \item As \( \beta \to 0^+ \), \( \sigma_{\mathrm{sc}}(D,\beta) \to +\infty \) and
+  \( \sigma_{\mathrm{sc}}(D,\beta) / \sigma_{1,0}(\beta) \to 1 \); moreover, at \( D = 2 \) the
+  general partition function coincides identically with the Part~II periodic two-torus integral.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Strong-coupling glueball mass gap and weak-coupling bridges]\label{thm:su3d-glueball-gap}
+Define the strong-coupling glueball gap bound
+\( m_G(D, \beta) \coloneqq -4\ln\bigl(5\Delta_D e^{1/2}\eta(\beta)\bigr) \).
+\begin{enumerate}
+  \item For \( D \ge 3 \), \( L_\alpha \ge 4 \), and \( 5\Delta_D e^{1/2}\eta(\beta) < 1 \), the
+  connected inverse-Boltzmann two-plaquette glueball correlator decays exponentially across
+  spatial plaquettes \( p_1, p_2 \) at periodic temporal distance
+  \( d = \operatorname{dist}_{L_0}(t_1, t_2) \):
+  \[
+    \bigl|{\langle \mathcal{O}_{p_1} \mathcal{O}_{p_2} \rangle}_c\bigr|
+    \le e \cdot e^{-m_G(D,\beta)\,d},
+    \qquad
+    \lim_{\beta \to 0^+} m_G(D,\beta) = +\infty.
+  \]
+  \item Any state \( \psi \in L^2(\SU^{|E_s|}) \) with positive OS correlators decaying at rate
+  \( m \) satisfies \( m \le m_{\mathrm{eff}}(t) \) for every \( t \ge 0 \) and
+  \( C_\psi(1) \le e^{-m} C_\psi(0) \) under the transfer operator \( T_D(\beta) \).
+  \item In weak coupling, an Abelian link connection satisfies the exact linearized 3-cube Bianchi
+  identity \( d^2 A = 0 \), Cartan-torus eigenphases obey
+  \( |3 - \cos\theta_1 - \cos\theta_2 - \cos(\theta_1+\theta_2) - Q(\theta_1,\theta_2)| \le \tfrac{1}{24}(\theta_1^4 + \theta_2^4 + {(\theta_1+\theta_2)}^4) \),
+  and the one-dimensional Cartan quadratic Dirichlet sum recovers the Part~I matrix Laplacian
+  \( \tfrac{a}{2}\,\varphi^\top (-\Delta_n)\,\varphi \).
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=1.0]
+    % Panel (a): Wilson area law
+    \begin{scope}[xshift=0cm]
+      \node[font=\scriptsize\color{BotgeInk}] at (1.5, 2.9)
+        {\textbf{(a)}~Wilson Area Law (\cref{thm:su3d-area-law})};
+      \fill[BotgeSurface] (0,0.4) rectangle (3.0,2.2);
+      \draw[BotgeInk!45, thin] (0,0.4) grid[xstep=0.75, ystep=0.6] (3.0,2.2);
+      \draw[BotgeMark, very thick] (0,0.4) rectangle (3.0,2.2);
+      \draw[-{Latex[length=1.9mm]}, BotgeMark, very thick] (0,0.4) -- (1.65,0.4);
+      \draw[-{Latex[length=1.9mm]}, BotgeMark, very thick] (3.0,0.4) -- (3.0,1.42);
+      \draw[-{Latex[length=1.9mm]}, BotgeMark, very thick] (3.0,2.2) -- (1.35,2.2);
+      \draw[-{Latex[length=1.9mm]}, BotgeMark, very thick] (0,2.2) -- (0,1.18);
+      \draw[{Latex[length=1.4mm]}-{Latex[length=1.4mm]}, BotgeInk!70, thin]
+        (0,0.08) -- (3.0,0.08) node[midway, below, font=\scriptsize, color=BotgeInk] {\( R \)};
+      \draw[{Latex[length=1.4mm]}-{Latex[length=1.4mm]}, BotgeInk!70, thin]
+        (-0.32,0.4) -- (-0.32,2.2) node[midway, left, font=\scriptsize, color=BotgeInk] {\( T \)};
+      \node[font=\scriptsize, color=BotgeMark, fill=BotgeSurface, inner sep=1.5pt, rounded corners=1pt] at (1.5, 1.3) {\( |P| \ge R T \)};
+      \node[font=\scriptsize, color=BotgeInk] at (1.5, -0.52)
+        {\( W_{R,T} \) tiled by \( R T \) plaquettes (\( \sim e^{-\sigma_{\mathrm{sc}} R T} \))};
+    \end{scope}
+
+    % Panel (b): Glueball mass gap tube
+    \begin{scope}[xshift=5.8cm]
+      \node[font=\scriptsize\color{BotgeInk}] at (1.68, 2.9)
+        {\textbf{(b)}~Glueball Mass Gap Tube (\cref{thm:su3d-glueball-gap})};
+      % Tube walls (front and right vertical slabs across 2 steps)
+      \fill[BotgeSurface] (0.6,0.4) -- (2.0,0.4) -- (2.0,2.2) -- (0.6,2.2) -- cycle;
+      \fill[BotgeSurface!70!BotgeTint] (2.0,0.4) -- (2.75,0.85) -- (2.75,2.65) -- (2.0,2.2) -- cycle;
+      % Back dashed vertical and bottom/mid edges
+      \draw[BotgeInk!40, dashed] (0.6,0.4) -- (1.35,0.85) -- (2.75,0.85);
+      \draw[BotgeInk!40, dashed] (1.35,0.85) -- (1.35,2.65);
+      \draw[BotgeInk!40, dashed] (0.6,1.3) -- (1.35,1.75) -- (2.75,1.75);
+      % Visible grid edges on front & right slab walls
+      \draw[BotgeInk!75, semithick] (0.6,0.4) -- (2.0,0.4) -- (2.0,2.2) -- (0.6,2.2) -- cycle;
+      \draw[BotgeInk!75, semithick] (2.0,0.4) -- (2.75,0.85) -- (2.75,2.65) -- (2.0,2.2);
+      \draw[BotgeInk!75, semithick] (0.6,1.3) -- (2.0,1.3) -- (2.75,1.75);
+      \draw[BotgeInk!75, semithick] (0.6,2.2) -- (1.35,2.65) -- (2.75,2.65);
+      % Highlighted spatial plaquettes p1 (bottom) and p2 (top)
+      \draw[BotgeMark, very thick] (0.6,0.4) -- (2.0,0.4) -- (2.75,0.85);
+      \fill[BotgeTint] (0.6,2.2) -- (2.0,2.2) -- (2.75,2.65) -- (1.35,2.65) -- cycle;
+      \draw[BotgeMark, very thick] (0.6,2.2) -- (2.0,2.2) -- (2.75,2.65) -- (1.35,2.65) -- cycle;
+      \node[left, font=\scriptsize, color=BotgeMark] at (0.55, 0.45) {\( p_1 \)};
+      \node[left, font=\scriptsize, color=BotgeMark] at (0.55, 2.25) {\( p_2 \)};
+      % Slab distance callout
+      \draw[{Latex[length=1.4mm]}-{Latex[length=1.4mm]}, BotgeInk!70, thin]
+        (3.1, 0.62) -- (3.1, 2.42)
+        node[midway, right, font=\scriptsize, color=BotgeInk, align=left] {\( d \) steps\\(\( 4 \)/slab)};
+      \node[font=\scriptsize, color=BotgeInk] at (1.68, -0.52)
+        {\( |P| \ge 4 d \) slab walls (\( \sim e^{-m_G d} \))};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Strong-coupling polymer geometry in \( D \ge 3 \): \textbf{(a)} minimal \( R \times T \)
+    spanning surface for the Wilson loop area law; \textbf{(b)} minimal four-wall-plaquette flux
+    tube bounding the connected two-plaquette glueball correlator.}\label{fig:confinement-glueball}
+\end{figure}
+
+\begin{remark*}[Strong-Coupling vs.\ Continuum Scope]
+Confinement (\( \sigma_{\mathrm{sc}} > 0 \)) and the glueball mass gap (\( m_G > 0 \)) established
+in~\cref{thm:su3d-area-law} and~\cref{thm:su3d-glueball-gap} hold rigorously throughout the
+verified strong-coupling convergence regime \( 8\Delta_D e^{1/2}\eta(\beta) < 1 \) (in particular
+for the certified rows in~\cref{tab:su3d-evaluated}), whereas \( \beta \to \infty \) continuum Yang--Mills
+existence and scaling in \( D \ge 3 \) remain open outside that regime.
+\end{remark*}
+
+\section{Kernel-Checked \texorpdfstring{\( D \)}{D}-Dimensional Certificates}\label{sec:su3d-certificates}
+
+Evaluating \( z_1(\beta) \), \( \eta(\beta) = e^\beta / z_1(\beta) - 1 \),
+\( \sigma_{\mathrm{sc}}(D,\beta) \), and \( m_G(D,\beta) \) inside \( 2^{-80} \) fixed-point
+interval arithmetic yields six strict \( {10}^{-6} \) strong-coupling certificates across
+\( D \in \{3, 4\} \).
+
+\begin{proposition}[Certified \( D \)-dimensional strong-coupling enclosures]\label{prop:su3d-certificate}
+All six rows of~\cref{tab:su3d-evaluated} satisfy \( D \ge 3 \),
+\( 8\Delta_D e^{1/2}\eta(\beta) < 1 \), \( 5\Delta_D e^{1/2}\eta(\beta) < 1 \),
+\( \sigma_{\mathrm{sc}}(D,\beta) > 0 \), \( m_G(D,\beta) > 0 \), and their stated strict
+\( {10}^{-6} \) rational bounds.
+\end{proposition}
+
+\begin{table}[ht]
+  \centering
+  \caption{Lean kernel-certified \( {10}^{-6} \) strong-coupling intervals in \( D \in \{3, 4\} \) matched to \texttt{spec.json}.}\label{tab:su3d-evaluated}
+  \begingroup
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \begin{tabular}{@{}rrllll@{}}
+    \toprule
+    \( D \) & \( \beta \) & \( z_1(\beta) \) & \( \eta(\beta) \) & \( \sigma_{\mathrm{sc}}(D,\beta) \) & \( m_G(D,\beta) \) \\
+    \midrule
+    \( 3 \) & \( 0.0010 \) & \( (1.000000, 1.000001) \) & \( (0.001000, 0.001001) \) & \( (1.842934, 1.842935) \) & \( (9.251753, 9.251754) \) \\
+    \( 3 \) & \( 0.0020 \) & \( (1.000000, 1.000001) \) & \( (0.002001, 0.002002) \) & \( (1.149315, 1.149316) \) & \( (6.477275, 6.477276) \) \\
+    \( 3 \) & \( 0.0040 \) & \( (1.000000, 1.000001) \) & \( (0.004007, 0.004008) \) & \( (0.455223, 0.455224) \) & \( (3.700908, 3.700909) \) \\
+    \( 4 \) & \( 0.0010 \) & \( (1.000000, 1.000001) \) & \( (0.001000, 0.001001) \) & \( (1.332109, 1.332110) \) & \( (7.208451, 7.208452) \) \\
+    \( 4 \) & \( 0.0020 \) & \( (1.000000, 1.000001) \) & \( (0.002001, 0.002002) \) & \( (0.638489, 0.638490) \) & \( (4.433973, 4.433974) \) \\
+    \( 4 \) & \( 0.0025 \) & \( (1.000000, 1.000001) \) & \( (0.002502, 0.002503) \) & \( (0.415110, 0.415111) \) & \( (3.540454, 3.540455) \) \\
+    \bottomrule
+  \end{tabular}
+  \endgroup
+\end{table}
+
+\appendix
+\section{Formal Proof Inventory and Verification Trust Boundary}\label{app:inventory}
+
+All theorems are audited at \texttt{trustLevel = 0} by \texttt{BotgeAnalysisLean.AuditAxioms}
+to depend exclusively on the three standard axioms \texttt{propext}, \texttt{Classical.choice},
+and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}; \texttt{--paranoid}
+mode additionally exports the transitive owned proof cone and replays it across five independent
+Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-leche},
+\texttt{con-ron}, and \texttt{nanoda\_bin}).
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.0pt}
+  \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Paper label & Lean~4 module & Formal theorem\\
+    \midrule
+    {\Cref{def:embedding}}                    & \texttt{Embedding.lean}               & \texttt{BotgeAnalysisLean.Paper.def\_embedding}\\
+    {\Cref{thm:laplacian-spectrum}}           & \texttt{DiscreteLaplacian.lean}       & \texttt{BotgeAnalysisLean.Paper.thm\_laplacian\_spectrum}\\
+    {\Cref{thm:saddle-split}}                 & \texttt{Gaussian.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_saddle\_split}\\
+    {\Cref{thm:discrete-mehler}}              & \texttt{Gaussian.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_discrete\_mehler}\\
+    {\Cref{def:gibbs-measure}}                & \texttt{Gibbs.lean}                   & \texttt{BotgeAnalysisLean.Paper.def\_gibbs\_measure}\\
+    {\Cref{thm:continuum-limit}}              & \texttt{ContinuumLimit.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_continuum\_limit}\\
+    {\Cref{thm:reflection-positivity}}        & \texttt{ReflectionPositivity},        & \texttt{BotgeAnalysisLean.Paper.thm\_reflection\_positivity}\\
+                                            & \texttt{TransferOperator},            & \texttt{BotgeAnalysisLean.Paper.thm\_harmonic\_os\_reflection\_transfer}\\
+                                            & \texttt{HarmonicOSReflection},        & \\
+                                            & \texttt{HarmonicHermite}              & \\
+    {\Cref{prop:certificate}}                 & \texttt{CertBounds}, \texttt{FixedInterval} & \texttt{BotgeAnalysisLean.Paper.prop\_certificate}\\
+    {\Cref{def:su3-embedding}}                & \texttt{SU3Gauge}, \texttt{Embedding} & \texttt{BotgeAnalysisLean.Paper.def\_su3\_embedding}\\
+    {\Cref{thm:su3-gauge-invariance}}         & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_gauge\_invariance}\\
+                                            & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_gauge\_action\_zero\_iff}\\
+                                            & \texttt{SU3Lattice.lean}              & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_periodic\_lattices}\\
+    {\Cref{thm:su3-deltoid}}                  & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_deltoid}\\
+                                            & \texttt{SU3Spectral.lean}             & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_spectral\_deltoid\_chars}\\
+    {\Cref{thm:su3-bessel-fourier}}           & \texttt{ModifiedBessel.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_bessel\_fourier}\\
+                                            & \texttt{ModifiedBessel.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_bessel\_ode\_turan}\\
+    {\Cref{thm:su3-weyl-characters}}          & \texttt{SU3WeylIntegral.lean}         & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_characters}\\
+                                            & \texttt{SU3Parseval.lean}             & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_parseval\_expansion}\\
+                                            & \texttt{SU3TensorIrrep},              & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_unitary\_irreps\_convolution}\\
+                                            & \texttt{SU3Convolution}               & \\
+    {\Cref{thm:su3-weyl-bessel}}              & \texttt{SU3BesselPositivity.lean}     & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_bessel}\\
+                                            & \texttt{SU3BesselPositivity.lean}     & \texttt{BotgeAnalysisLean.Paper.su3PlanarLoopRatio\_eq\_area\_law}\\
+                                            & \texttt{SU3Haar.lean}                 & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_haar\_area\_law}\\
+                                            & \texttt{SU3WeylFormula},              & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weyl\_formula\_unification}\\
+                                            & \texttt{SU3WilsonGeneral}             & \\
+    {\Cref{thm:su3-migdal-torus}}             & \texttt{SU3MigdalTorus.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_migdal\_torus}\\
+                                            & \texttt{SU3MigdalTorus.lean}          & \texttt{BotgeAnalysisLean.Paper.su3CreutzRatio\_eq\_stringTension}\\
+                                            & \texttt{SU3MassGap.lean}              & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_mass\_gap\_minimal}\\
+                                            & \texttt{SU3MigdalChain},              & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_migdal\_haar\_derivation}\\
+                                            & \texttt{SU3MigdalDerivation},         & \\
+                                            & \texttt{SU3TorusCorrelator},          & \\
+                                            & \texttt{SU3WilsonGeneral}             & \\
+    {\Cref{thm:su3-continuum-limit}}          & \texttt{SU3Continuum.lean}            & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_continuum\_limit}\\
+                                            & \texttt{SU3ContinuumTorus},           & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_continuum\_ym2\_strong}\\
+                                            & \texttt{SU3Gaussian}                  & \\
+    {\Cref{thm:su3-reflection-positivity}}    & \texttt{SU3ReflectionPositivity},     & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_reflection\_positivity}\\
+                                            & \texttt{TransferOperator},            & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_os\_reflection\_transfer}\\
+                                            & \texttt{SU3OSReflection},             & \\
+                                            & \texttt{SU3MigdalChain}               & \\
+    {\Cref{prop:su3-certificate}}             & \texttt{SU3CertBounds}, \texttt{SU3CertData} & \texttt{BotgeAnalysisLean.Paper.prop\_su3\_certificate}\\
+    {\Cref{def:su3d-lattice}}                 & \texttt{SU3DLattice.lean}             & \texttt{BotgeAnalysisLean.Paper.def\_su3d\_lattice}\\
+    {\Cref{thm:su3d-elitzur-center}}          & \texttt{SU3DElitzur.lean}             & \texttt{BotgeAnalysisLean.Paper.thm\_su3d\_elitzur\_center}\\
+    {\Cref{thm:su3d-os-reflection}}           & \texttt{SU3DOSReflection},            & \texttt{BotgeAnalysisLean.Paper.thm\_su3d\_os\_reflection}\\
+                                            & \texttt{SU3DTransferTrace}            & \\
+    {\Cref{thm:kotecky-preiss}}               & \texttt{PenroseTree},                 & \texttt{BotgeAnalysisLean.Paper.thm\_kotecky\_preiss}\\
+                                            & \texttt{PolymerCluster},              & \\
+                                            & \texttt{PolymerExpansion},            & \\
+                                            & \texttt{PolymerODE}                   & \\
+    {\Cref{thm:su3d-polymer-convergence}}     & \texttt{PlaquetteGirth},              & \texttt{BotgeAnalysisLean.Paper.thm\_su3d\_polymer\_convergence}\\
+                                            & \texttt{LatticeAnimals},              & \\
+                                            & \texttt{SU3DPolymer.lean}             & \\
+    {\Cref{thm:su3d-area-law}}                & \texttt{SU3DSliceArea},               & \texttt{BotgeAnalysisLean.Paper.thm\_su3d\_area\_law}\\
+                                            & \texttt{SU3DAreaLaw},                 & \\
+                                            & \texttt{SU3DWeakCoupling.lean}        & \\
+    {\Cref{thm:su3d-glueball-gap}}            & \texttt{SU3DMassGap},                 & \texttt{BotgeAnalysisLean.Paper.thm\_su3d\_glueball\_gap}\\
+                                            & \texttt{SU3DWeakCoupling}             & \\
+    {\Cref{prop:su3d-certificate}}            & \texttt{SU3DCertBounds}, \texttt{SU3DCertData} & \texttt{BotgeAnalysisLean.Paper.prop\_su3d\_certificate}\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{thebibliography}{13}
+
+  \bibitem{Bars1980}
+  I.~Bars,
+  \( \mathrm{U} (N) \) integral for the generating functional in lattice gauge theory,
+  \emph{J.\ Math.\ Phys.} \textbf{21} (1980), 2678--2681,
+  \href{https://doi.org/10.1063/1.524368}{doi:10.1063/1.524368}.
+
+  \bibitem{Creutz1978}
+  M.~Creutz,
+  On invariant integration over \( \mathrm{SU} (N) \),
+  \emph{J.\ Math.\ Phys.} \textbf{19} (1978), 2043--2046,
+  \href{https://doi.org/10.1063/1.523581}{doi:10.1063/1.523581}.
+
+  \bibitem{Creutz1980}
+  M.~Creutz,
+  Asymptotic-freedom scales,
+  \emph{Phys.\ Rev.\ Lett.} \textbf{45} (1980), 313--316,
+  \href{https://doi.org/10.1103/PhysRevLett.45.313}{doi:10.1103/PhysRevLett.45.313}.
+
+  \bibitem{deMouraUllrich2021}
+  L.~de~Moura and S.~Ullrich,
+  The Lean~4 theorem prover and programming language, \emph{CADE~28}, LNCS \textbf{12699}
+  (2021), 625--635,
+  \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
+
+  \bibitem{Elitzur1975}
+  S.~Elitzur,
+  Impossibility of spontaneously breaking local symmetries,
+  \emph{Phys.\ Rev.\ D} \textbf{12} (1975), 3978--3982,
+  \href{https://doi.org/10.1103/PhysRevD.12.3978}{doi:10.1103/PhysRevD.12.3978}.
+
+  \bibitem{KoteckyPreiss1986}
+  R.~Koteck\'y and D.~Preiss,
+  Cluster expansion for abstract polymer models,
+  \emph{Commun.\ Math.\ Phys.} \textbf{103} (1986), 491--498,
+  \href{https://doi.org/10.1007/BF01211762}{doi:10.1007/BF01211762}.
+
+  \bibitem{Mathlib2020}
+  The mathlib Community,
+  The Lean mathematical library, \emph{CPP~2020}, ACM (2020), 367--381,
+  \href{https://doi.org/10.1145/3372885.3373824}{doi:10.1145/3372885.3373824}.
+
+  \bibitem{Mehler1866}
+  F.~G.~Mehler,
+  Ueber die Entwicklung einer Function von beliebig vielen Variablen nach Laplaceschen
+  Functionen h\"oherer Ordnung,
+  \emph{J.\ Reine Angew.\ Math.} \textbf{66} (1866), 161--176,
+  \href{https://doi.org/10.1515/crll.1866.66.161}{doi:10.1515/crll.1866.66.161}.
+
+  \bibitem{Migdal1975}
+  A.~A.~Migdal,
+  Recursion equations in gauge field theories,
+  \emph{Zh.\ Eksp.\ Teor.\ Fiz.} \textbf{69} (1975), 810--822.
+
+  \bibitem{OsterwalderSchrader1973}
+  K.~Osterwalder and R.~Schrader,
+  Axioms for Euclidean Green's functions~I,
+  \emph{Commun.\ Math.\ Phys.} \textbf{31} (1973), 83--112,
+  \href{https://doi.org/10.1007/BF01645738}{doi:10.1007/BF01645738}.
+
+  \bibitem{OsterwalderSchrader1975}
+  K.~Osterwalder and R.~Schrader,
+  Axioms for Euclidean Green's functions~II,
+  \emph{Commun.\ Math.\ Phys.} \textbf{42} (1975), 281--305,
+  \href{https://doi.org/10.1007/BF01608978}{doi:10.1007/BF01608978}.
+
+  \bibitem{Penrose1963}
+  O.~Penrose,
+  Convergence of fugacity expansions for fluids and lattice gases,
+  \emph{J.\ Math.\ Phys.} \textbf{4} (1963), 1312--1320,
+  \href{https://doi.org/10.1063/1.1703946}{doi:10.1063/1.1703946}.
+
+  \bibitem{Wilson1974}
+  K.~G.~Wilson,
+  Confinement of quarks,
+  \emph{Phys.\ Rev.\ D} \textbf{10} (1974), 2445--2459,
+  \href{https://doi.org/10.1103/PhysRevD.10.2445}{doi:10.1103/PhysRevD.10.2445}.
+
+\end{thebibliography}
+
+\end{document}

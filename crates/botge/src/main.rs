@@ -75,6 +75,7 @@ use tokio::{
 };
 use tracing_subscriber::EnvFilter;
 
+use botge_analysis::{AnalysisClient, Secret as AnalysisSecret};
 use botge_app::Application;
 use botge_chemistry::{ChemistryClient, Secret as ChemistrySecret};
 use botge_quantum::{QuantumClient, Secret};
@@ -95,6 +96,8 @@ struct Options {
   quantum: Option<QuantumClient>,
   /// Client for the optional `RDKit` sidecar that enables `/react-emote`.
   chemistry: Option<ChemistryClient>,
+  /// Client for the optional analysis sidecar that enables `/path-emote`.
+  analysis: Option<AnalysisClient>,
   register_commands: bool,
   prefix_compose: bool,
   health_address: SocketAddr,
@@ -169,6 +172,7 @@ impl Options {
         .context("invalid LOCAL_CACHE_BASE")?,
       quantum: quantum_client(get)?,
       chemistry: chemistry_client(get)?,
+      analysis: analysis_client(get)?,
       register_commands: get("BOTGE_REGISTER_COMMANDS").as_deref() == Some("true"),
       prefix_compose: get("BOTGE_ENABLE_PREFIX_COMPOSE").as_deref() == Some("true"),
       health_address: SocketAddr::new(
@@ -241,6 +245,32 @@ fn chemistry_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<Chemi
   warn_without_secret("BOTGE_CHEMISTRY_SECRET", secret.is_none());
   Ok(Some(
     ChemistryClient::new(&url, secret).context("invalid BOTGE_CHEMISTRY_URL")?,
+  ))
+}
+
+/// Builds the analysis sidecar client when `BOTGE_ANALYSIS_URL` is set and not blank.
+///
+/// The sidecar is optional at runtime: an offline sidecar only fails `/path-emote` requests.
+///
+/// # Errors
+///
+/// Returns an error for an unparsable or non-HTTP sidecar URL, a non-blank
+/// `BOTGE_ANALYSIS_SECRET` without a URL, or a client that cannot be built.
+fn analysis_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<AnalysisClient>> {
+  let secret = get("BOTGE_ANALYSIS_SECRET")
+    .as_deref()
+    .and_then(AnalysisSecret::new);
+  let Some(url) = get("BOTGE_ANALYSIS_URL").filter(|url| !url.trim().is_empty()) else {
+    anyhow::ensure!(
+      secret.is_none(),
+      "BOTGE_ANALYSIS_SECRET requires BOTGE_ANALYSIS_URL"
+    );
+    return Ok(None);
+  };
+  let url = Url::parse(url.trim()).context("invalid BOTGE_ANALYSIS_URL")?;
+  warn_without_secret("BOTGE_ANALYSIS_SECRET", secret.is_none());
+  Ok(Some(
+    AnalysisClient::new(&url, secret).context("invalid BOTGE_ANALYSIS_URL")?,
   ))
 }
 
@@ -341,7 +371,8 @@ async fn run(
   let mut application = Application::new(config.general, Arc::clone(&store))?;
   application.set_game_cache(options.cache.clone());
   let application = Arc::new(application);
-  // Without sidecar URLs, `/quantum-emote` and `/react-emote` are neither registered nor answered.
+  // Without sidecar URLs, `/quantum-emote`, `/react-emote`, and `/path-emote` are neither
+  // registered nor answered.
   let commands = options.quantum.into_iter().fold(
     Commands::new(Arc::clone(&application), options.cache),
     Commands::with_quantum,
@@ -350,6 +381,10 @@ async fn run(
     .chemistry
     .into_iter()
     .fold(commands, Commands::with_chemistry);
+  let commands = options
+    .analysis
+    .into_iter()
+    .fold(commands, Commands::with_analysis);
   let watch_sets = config.general.watches_seven_tv_sets();
   let voice_changed = Arc::new(Notify::new());
   let (ready, voice_ready) = watch::channel(false);

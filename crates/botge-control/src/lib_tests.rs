@@ -6,9 +6,8 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::assert_matches;
-
 use super::{DeployService, ImageDigest, ImageRef, InstanceName, LogService, Stack};
+use crate::compose::tests::assert_err_contains;
 use anyhow::Result;
 
 #[test]
@@ -22,17 +21,16 @@ fn instance_name_validates_bounds_and_characters() -> Result<()> {
   assert_eq!(InstanceName::parse(&max_len)?.as_str(), max_len);
 
   for invalid in ["", "1bot", "-bot", "Bot", "bot.ge", &"a".repeat(25)] {
-    assert_matches!(
-      InstanceName::parse(invalid),
-      Err(_),
-      "expected error for {invalid}"
-    );
+    assert_err_contains(InstanceName::parse(invalid), "Instance name ");
   }
 
   let json = serde_json::to_string(&valid)?;
   let parsed: InstanceName = serde_json::from_str(&json)?;
   assert_eq!(parsed, valid);
-  assert_matches!(serde_json::from_str::<InstanceName>("\"BadName\""), Err(_));
+  assert_err_contains(
+    serde_json::from_str::<InstanceName>("\"BadName\"").map_err(anyhow::Error::from),
+    "Instance name ",
+  );
   Ok(())
 }
 
@@ -49,6 +47,8 @@ fn deploy_service_log_service_and_stack_metadata_match_compose() {
     "mrewy/botge-chemistry"
   );
   assert_eq!(DeployService::Chemistry.env_var(), "BOTGE_CHEMISTRY_IMAGE");
+  assert_eq!(DeployService::Analysis.repository(), "mrewy/botge-analysis");
+  assert_eq!(DeployService::Analysis.env_var(), "BOTGE_ANALYSIS_IMAGE");
   assert_eq!(DeployService::Botge.to_string(), "botge");
 
   assert_eq!(
@@ -63,18 +63,25 @@ fn deploy_service_log_service_and_stack_metadata_match_compose() {
     DeployService::from_repository("mrewy/botge-chemistry"),
     Some(DeployService::Chemistry)
   );
+  assert_eq!(
+    DeployService::from_repository("mrewy/botge-analysis"),
+    Some(DeployService::Analysis)
+  );
   assert_eq!(DeployService::from_repository("nginx"), None);
 
   assert_eq!(LogService::Nginx.as_str(), "nginx");
   assert_eq!(LogService::Quantum.to_string(), "quantum");
   assert_eq!(LogService::Chemistry.as_str(), "chemistry");
+  assert_eq!(LogService::Analysis.as_str(), "analysis");
   assert_eq!(LogService::Botge.as_str(), "botge");
 
   assert_eq!(Stack::Activity.as_str(), "activity");
   assert_eq!(Stack::Chemistry.as_str(), "chemistry");
+  assert_eq!(Stack::Analysis.as_str(), "analysis");
   assert_eq!(Stack::Activity.compose_file(), "compose.activity.yaml");
   assert_eq!(Stack::Quantum.compose_file(), "compose.quantum.yaml");
   assert_eq!(Stack::Chemistry.compose_file(), "compose.chemistry.yaml");
+  assert_eq!(Stack::Analysis.compose_file(), "compose.analysis.yaml");
   assert_eq!(Stack::Quantum.to_string(), "quantum");
 }
 
@@ -92,7 +99,7 @@ fn image_digest_and_ref_validate_format() -> Result<()> {
     "md5:1234",
     &format!("sha256:{}", "A".repeat(64)),
   ] {
-    assert_matches!(ImageDigest::parse(bad), Err(_));
+    assert_err_contains(ImageDigest::parse(bad), "sha256:");
   }
 
   let image_ref = ImageRef::from_service_digest(DeployService::Quantum, &digest);
@@ -104,18 +111,30 @@ fn image_digest_and_ref_validate_format() -> Result<()> {
   assert_eq!(image_ref.as_ref(), image_ref.as_str());
   assert_eq!(ImageRef::parse(image_ref.as_str())?, image_ref);
 
-  assert_matches!(ImageRef::parse("mrewy/botge"), Err(_));
-  assert_matches!(ImageRef::parse(&format!("evil/repo@{raw_digest}")), Err(_));
-  assert_matches!(ImageRef::parse("mrewy/botge@sha256:bad"), Err(_));
+  assert_err_contains(
+    ImageRef::parse("mrewy/botge"),
+    "Image reference must contain '@'",
+  );
+  assert_err_contains(
+    ImageRef::parse(&format!("evil/repo@{raw_digest}")),
+    "repository",
+  );
+  assert_err_contains(ImageRef::parse("mrewy/botge@sha256:bad"), "sha256:");
 
   let serialized = serde_json::to_string(&image_ref)?;
   let deserialized: ImageRef = serde_json::from_str(&serialized)?;
   assert_eq!(deserialized, image_ref);
-  assert_matches!(serde_json::from_str::<ImageDigest>("\"bad\""), Err(_));
-  assert_matches!(serde_json::from_str::<ImageRef>("\"bad\""), Err(_));
-  assert_matches!(
+  assert_err_contains(
+    serde_json::from_str::<ImageDigest>("\"bad\"").map_err(anyhow::Error::from),
+    "sha256:",
+  );
+  assert_err_contains(
+    serde_json::from_str::<ImageRef>("\"bad\"").map_err(anyhow::Error::from),
+    "Image reference must contain '@'",
+  );
+  assert_err_contains(
     super::write_atomic(std::path::Path::new("/"), b"x", 0o600),
-    Err(_)
+    "parent directory",
   );
   Ok(())
 }

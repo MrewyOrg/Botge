@@ -295,12 +295,13 @@ dependencies = [
 
 [[package]]
 name = "botge"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
  "base64 0.23.1",
  "botge-activity",
+ "botge-analysis",
  "botge-app",
  "botge-chemistry",
  "botge-commands",
@@ -331,7 +332,7 @@ dependencies = [
 
 [[package]]
 name = "botge-activity"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -359,8 +360,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "botge-analysis"
+version = "7.5.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "base64 0.23.1",
+ "botge-domain",
+ "botge-test-support",
+ "mimalloc",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "botge-app"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -382,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "botge-chemistry"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -399,10 +417,11 @@ dependencies = [
 
 [[package]]
 name = "botge-commands"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
+ "botge-analysis",
  "botge-app",
  "botge-chemistry",
  "botge-domain",
@@ -421,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "botge-control"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -440,7 +459,7 @@ dependencies = [
 
 [[package]]
 name = "botge-discord"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -460,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "botge-domain"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "mimalloc",
@@ -471,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "botge-emotes"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -491,7 +510,7 @@ dependencies = [
 
 [[package]]
 name = "botge-quantum"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -507,7 +526,7 @@ dependencies = [
 
 [[package]]
 name = "botge-storage"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "botge-domain",
@@ -522,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "botge-test-support"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -540,7 +559,7 @@ dependencies = [
 
 [[package]]
 name = "botge-voice"
-version = "7.4.0"
+version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",

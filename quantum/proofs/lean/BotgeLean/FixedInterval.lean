@@ -61,6 +61,16 @@ theorem Fiv.contains_iff_mul (iv : Fiv) (x : ℝ) :
   unfold Fiv.contains
   rw [div_le_iff₀ scaleR_pos, le_div_iff₀ scaleR_pos]
 
+/-- Check that witness interval `w` encloses `iv`: `w.lo ≤ iv.lo` and `iv.hi ≤ w.hi`. -/
+def Fiv.encloses (w iv : Fiv) : Bool :=
+  decide (w.lo ≤ iv.lo) && decide (iv.hi ≤ w.hi)
+
+theorem Fiv.encloses_sound {w iv : Fiv} {x : ℝ} (hiv : iv.contains x)
+    (hok : w.encloses iv = true) : w.contains x := by
+  simp only [Fiv.encloses, Bool.and_eq_true, decide_eq_true_eq] at hok
+  rw [Fiv.contains_iff_mul] at hiv ⊢
+  exact ⟨le_trans (Int.cast_le.mpr hok.1) hiv.1, le_trans hiv.2 (Int.cast_le.mpr hok.2)⟩
+
 /-- Floor integer division `⌊a / b⌋`. -/
 @[inline] def fdiv (a b : ℤ) : ℤ := a / b
 
@@ -492,9 +502,7 @@ theorem Fiv.lt_sound {a b : Fiv} {x y : ℝ} (hx : a.contains x) (hy : b.contain
   exact lt_of_mul_lt_mul_right (lt_of_le_of_lt hx.2 (lt_of_lt_of_le hlt hy.1)) scaleR_pos.le
 
 /-- Tight 20-decimal enclosure of `π`. -/
-def piIv : Fiv :=
-  ⟨fdiv (314159265358979323846 * scaleInt) (10 ^ 20),
-   cdiv (314159265358979323847 * scaleInt) (10 ^ 20)⟩
+def piIv : Fiv := ⟨3797952473636338580784797, 3797952473636338580796888⟩
 
 theorem piIv_sound : piIv.contains Real.pi := by
   have hpi := pi_d20
@@ -508,17 +516,18 @@ theorem piIv_sound : piIv.contains Real.pi := by
     have h := Fiv.ofRat_sound 314159265358979323847 (by positivity : 0 < 10 ^ 20)
     norm_num at h ⊢
     exact h
-  rw [Fiv.contains_iff_mul] at hlo hhi ⊢
-  exact ⟨le_trans hlo.1 (mul_le_mul_of_nonneg_right hpi.1.le scaleR_pos.le),
-    le_trans (mul_le_mul_of_nonneg_right hpi.2.le scaleR_pos.le) hhi.2⟩
+  have hpiBounds : (⟨(Fiv.ofRat 314159265358979323846 (10 ^ 20)).lo,
+      (Fiv.ofRat 314159265358979323847 (10 ^ 20)).hi⟩ : Fiv).contains Real.pi := by
+    rw [Fiv.contains_iff_mul] at hlo hhi ⊢
+    exact ⟨le_trans hlo.1 (mul_le_mul_of_nonneg_right hpi.1.le scaleR_pos.le),
+      le_trans (mul_le_mul_of_nonneg_right hpi.2.le scaleR_pos.le) hhi.2⟩
+  exact Fiv.encloses_sound hpiBounds (by decide +kernel)
 
 /-- Denominator of the degree-16 Taylor remainder. -/
 def unitRemDen : ℕ := Nat.factorial 16 * 16
 
 /-- Scaled remainder `⌈(17 / (16! * 16)) * 2^80⌉`. -/
-def unitRemScaled : Fiv :=
-  let r := cdiv (17 * scaleInt) (unitRemDen : ℤ)
-  ⟨-r, r⟩
+def unitRemScaled : Fiv := ⟨-61391606484, 61391606484⟩
 
 theorem unitRemScaled_sound {e : ℝ} (he : |e| ≤ (Nat.succ 16 : ℝ) *
     ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹) : unitRemScaled.contains e := by
@@ -530,18 +539,17 @@ theorem unitRemScaled_sound {e : ℝ} (he : |e| ≤ (Nat.succ 16 : ℝ) *
     push_cast [scaleInt_cast_real]
     ring
   rw [hcast] at hle
-  rw [Fiv.contains_iff_mul]
   rw [abs_le] at he
-  have hbound : ((Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹) * scaleR ≤
-      (cdiv (17 * scaleInt) (unitRemDen : ℤ) : ℝ) := le_trans hle le_rfl
-  have hes : -(e * scaleR) ≤ ((Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹) * scaleR ∧
-      e * scaleR ≤ ((Nat.succ 16 : ℝ) * ((Nat.factorial 16 * 16 : ℕ) : ℝ)⁻¹) * scaleR := by
-    constructor
-    · have := mul_le_mul_of_nonneg_right he.1 scaleR_pos.le
-      linarith
-    · exact mul_le_mul_of_nonneg_right he.2 scaleR_pos.le
-  simp only [unitRemScaled, Int.cast_neg]
-  exact ⟨by linarith, by linarith⟩
+  let r := cdiv (17 * scaleInt) (unitRemDen : ℤ)
+  have hraw : (⟨-r, r⟩ : Fiv).contains e := by
+    rw [Fiv.contains_iff_mul]
+    have hlo : -(e * scaleR) ≤ (r : ℝ) :=
+      le_trans (by linarith [mul_le_mul_of_nonneg_right he.1 scaleR_pos.le]) hle
+    have hhi : e * scaleR ≤ (r : ℝ) :=
+      le_trans (mul_le_mul_of_nonneg_right he.2 scaleR_pos.le) hle
+    simp only [Int.cast_neg]
+    exact ⟨by linarith, by linarith⟩
+  exact Fiv.encloses_sound hraw (by decide +kernel)
 
 /-- Degree-15 Taylor polynomial of `sin` via Horner's rule. -/
 def sinPolyHorner (x : Fiv) : Fiv :=
@@ -912,9 +920,7 @@ theorem atanh_log_bound {u : ℝ} (hu : |u| ≤ 1 / 3) :
 def atanhRemDen : ℕ := 3 ^ 40
 
 /-- Scaled remainder `⌈3⁻⁴⁰ * 2⁸⁰⌉`. -/
-def atanhRemScaled : Fiv :=
-  let r := cdiv scaleInt (atanhRemDen : ℤ)
-  ⟨-r, r⟩
+def atanhRemScaled : Fiv := ⟨-99438, 99438⟩
 
 theorem atanhRemScaled_sound {e : ℝ} (he : |e| ≤ (3 : ℝ)⁻¹ ^ 40) :
     atanhRemScaled.contains e := by
@@ -925,17 +931,17 @@ theorem atanhRemScaled_sound {e : ℝ} (he : |e| ≤ (3 : ℝ)⁻¹ ^ 40) :
       rw [Int.cast_natCast, atanhRemDen, Nat.cast_pow, Nat.cast_ofNat]
     rw [hden3, scaleInt_cast_real, div_eq_mul_inv, inv_pow, mul_comm]
   rw [hcast] at hle
-  have hbound : (3 : ℝ)⁻¹ ^ 40 * scaleR ≤ (cdiv scaleInt (atanhRemDen : ℤ) : ℝ) :=
-    le_trans hle le_rfl
-  rw [Fiv.contains_iff_mul]
   rw [abs_le] at he
-  have hes : -(e * scaleR) ≤ (3 : ℝ)⁻¹ ^ 40 * scaleR ∧ e * scaleR ≤ (3 : ℝ)⁻¹ ^ 40 * scaleR := by
-    constructor
-    · have := mul_le_mul_of_nonneg_right he.1 scaleR_pos.le
-      linarith
-    · exact mul_le_mul_of_nonneg_right he.2 scaleR_pos.le
-  simp only [atanhRemScaled, Int.cast_neg]
-  exact ⟨by linarith, by linarith⟩
+  let r := cdiv scaleInt (atanhRemDen : ℤ)
+  have hraw : (⟨-r, r⟩ : Fiv).contains e := by
+    rw [Fiv.contains_iff_mul]
+    have hlo : -(e * scaleR) ≤ (r : ℝ) :=
+      le_trans (by linarith [mul_le_mul_of_nonneg_right he.1 scaleR_pos.le]) hle
+    have hhi : e * scaleR ≤ (r : ℝ) :=
+      le_trans (mul_le_mul_of_nonneg_right he.2 scaleR_pos.le) hle
+    simp only [Int.cast_neg]
+    exact ⟨by linarith, by linarith⟩
+  exact Fiv.encloses_sound hraw (by decide +kernel)
 
 /-- Enclose `Real.log ((1 + u) / (1 - u))` for `|u| ≤ 1/3`. -/
 def twoAtanhIv (u : Fiv) : Fiv :=
@@ -967,7 +973,7 @@ theorem twoAtanhIv_sound {u : Fiv} {r : ℝ} (hu : u.contains r) (hr : |r| ≤ 1
   rwa [hid] at hadd
 
 /-- 20-decimal enclosure of `Real.log 2` from `2 atanh(1/3)`. -/
-def logTwoIv : Fiv := twoAtanhIv (Fiv.ofRat 1 3)
+def logTwoIv : Fiv := ⟨837963523372001241218658, 837963523372001241417540⟩
 
 theorem logTwoIv_sound : logTwoIv.contains (Real.log 2) := by
   have hu : (Fiv.ofRat 1 3).contains ((1 : ℝ) / 3) := by
@@ -975,9 +981,9 @@ theorem logTwoIv_sound : logTwoIv.contains (Real.log 2) := by
   have h := twoAtanhIv_sound hu (by norm_num)
   have h2 : (1 + (1 : ℝ) / 3) / (1 - (1 : ℝ) / 3) = 2 := by norm_num
   rw [h2] at h
-  exact h
+  exact Fiv.encloses_sound h (by decide +kernel)
 
-theorem logTwoIv_pos : 0 < logTwoIv.lo := by decide +kernel
+theorem logTwoIv_pos : 0 < logTwoIv.lo := by decide
 
 private theorem log_zpow_two (e : ℤ) : Real.log ((2 : ℝ) ^ e) = (e : ℝ) * Real.log 2 := by
   rw [Real.log_zpow]
@@ -1185,10 +1191,11 @@ theorem expUnitIv_sound {x : Fiv} {r : ℝ} (hx : x.contains r) (hr : |r| ≤ 1)
   exact Fiv.add_sound hpoly (Fiv.mul_sound (Fiv.pow16_sound hx) (unitRemScaled_sound hc))
 
 /-- Tight enclosure of `1 / e = Real.exp (-1)`. -/
-def invEIv : Fiv := expUnitIv (Fiv.ofInt (-1))
+def invEIv : Fiv := ⟨444738954937441712905207, 444738954937564496118176⟩
 
 theorem invEIv_sound : invEIv.contains (Real.exp (-1)) :=
-  expUnitIv_sound (by simpa using Fiv.ofInt_sound (-1)) (by norm_num)
+  Fiv.encloses_sound (expUnitIv_sound (by simpa using Fiv.ofInt_sound (-1)) (by norm_num))
+    (by decide +kernel)
 
 /-- `-x log₂ x` evaluated on a positive real `x`. -/
 noncomputable def negMulLogReal (x : ℝ) : ℝ :=
@@ -1285,13 +1292,12 @@ private theorem negMulLogReal_le_max (x : ℝ) (hx : 0 < x) :
 /-- Evaluate `negMulLogReal` at point `m / 2^80` (`m > 0`). -/
 def negMulLogPoint (m : ℕ) : Fiv :=
   let p := Fiv.point (m : ℤ)
-  (p.neg).mul (p.log2)
+  (p.neg).mul ((logAtNat m).div logTwoIv)
 
 theorem negMulLogPoint_sound {m : ℕ} (hm : 0 < m) :
     (negMulLogPoint m).contains (negMulLogReal ((m : ℝ) / scaleR)) := by
   have hp := Fiv.point_contains (m : ℤ)
-  have hpos : (0 : ℤ) < (m : ℤ) := Int.natCast_pos.mpr hm
-  have hl2 := Fiv.log2_sound hp hpos
+  have hl2 := Fiv.div_sound (logAtNat_sound hm) logTwoIv_sound logTwoIv_pos
   have hmul := Fiv.mul_sound (Fiv.neg_sound hp) hl2
   have heq : -((m : ℝ) / scaleR) * (Real.log ((m : ℝ) / scaleR) / Real.log 2) =
       negMulLogReal ((m : ℝ) / scaleR) := by

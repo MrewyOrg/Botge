@@ -33,20 +33,22 @@ public sealed class CoverageTests
         Assert.Equal("removed", await api.RemoveEmoteAsync("1", "a"));
         Assert.Equal("FF00AA", (await api.SaveBorderAsync("1", BorderColor.White))!.Hex);
         Assert.Null(await api.SaveBorderAsync("1", null));
-        _ = await Assert.ThrowsAsync<ApiException>(() => api.SaveBorderAsync("1", BorderColor.White));
+        Assert.Equal(ApiFailure.Malformed, (await Assert.ThrowsAsync<ApiException>(() => api.SaveBorderAsync("1", BorderColor.White))).Failure);
         var saved = await api.SaveEmotePolicyAsync("1", new EmotePolicy { AllowsEveryone = true });
         Assert.True(saved.Policy.AllowsEveryone);
-        _ = await Assert.ThrowsAsync<ApiException>(() => api.CatalogAsync("1"));
+        Assert.Equal(ApiFailure.Malformed, (await Assert.ThrowsAsync<ApiException>(() => api.CatalogAsync("1"))).Failure);
         Assert.Equal(ApiFailure.SignedOut, (await Assert.ThrowsAsync<ApiException>(() => api.GuildsAsync())).Failure);
         Assert.Equal(
             ApiFailure.SignedOut,
             (await Assert.ThrowsAsync<ApiException>(() => api.GuildsAsync())).Failure);
         Assert.Equal(ApiFailure.Network, (await Assert.ThrowsAsync<ApiException>(() => api.GuildsAsync())).Failure);
-        _ = Assert.Throws<ApiException>(() => api.SaveVoiceAsync("1", new VoiceSettings { Status = new string('a', 200) }).GetAwaiter().GetResult());
-        _ = Assert.Throws<ApiException>(() => api.SaveEmotePolicyAsync(
-            "1",
-            new EmotePolicy { AllowedRoleIds = [.. Enumerable.Range(0, 26).Select(static index => index.ToString())] }).GetAwaiter().GetResult());
-        _ = Assert.Throws<ApiException>(() => api.ChangeEmotesAsync("1", EmoteAction.Remove, []).GetAwaiter().GetResult());
+        Assert.Equal(ApiFailure.Rejected, (await Assert.ThrowsAsync<ApiException>(() => api.SaveVoiceAsync("1", new VoiceSettings { Status = new string('a', 200) }))).Failure);
+        Assert.Equal(
+            ApiFailure.Rejected,
+            (await Assert.ThrowsAsync<ApiException>(() => api.SaveEmotePolicyAsync(
+                "1",
+                new EmotePolicy { AllowedRoleIds = [.. Enumerable.Range(0, 26).Select(static index => index.ToString())] }))).Failure);
+        Assert.Equal(ApiFailure.Rejected, (await Assert.ThrowsAsync<ApiException>(() => api.ChangeEmotesAsync("1", EmoteAction.Remove, []))).Failure);
         Assert.Null(api.ImageUrl(""));
         using var localSessionHttp = new HttpClient(new ScriptedHandler());
         using var localSession = SignedSession(localSessionHttp);
@@ -120,9 +122,9 @@ public sealed class CoverageTests
         Assert.Equal(ApiFailure.Unavailable, (await Assert.ThrowsAsync<ApiException>(() => discovery.PageAsync(DiscoveryMode.Top, 1, new EmoteFilter()))).Failure);
         Assert.Equal(ApiFailure.Network, (await Assert.ThrowsAsync<ApiException>(() => discovery.PageAsync(DiscoveryMode.Top, 1, new EmoteFilter()))).Failure);
         Assert.Contains("defaultZeroWidth", SevenTvDiscovery.RequestBody(DiscoveryMode.Trending, 1, filter), StringComparison.Ordinal);
-        _ = Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("""{"data":{"emotes":{"search":{"pageCount":-1,"items":[]}}}}"""));
-        _ = Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("""{"data":{}}"""));
-        _ = Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("{"));
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("""{"data":{"emotes":{"search":{"pageCount":-1,"items":[]}}}}""")).Failure);
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("""{"data":{}}""")).Failure);
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => SevenTvDiscovery.Parse("{")).Failure);
         var dropped = SevenTvDiscovery.Parse(Page(id, flags: """{"animated":false,"nsfw":false,"private":true,"publicListed":true}"""));
         const string gaps = """
         {"data":{"emotes":{"search":{"pageCount":1,"items":[
@@ -157,8 +159,8 @@ public sealed class CoverageTests
         Assert.Equal(GameState.EndBlur, GameState.Blur(5, 0), 3);
         Assert.Equal("{\"type\":\"start\"}", GameCommand.Start());
         Assert.Equal("closed", Assert.IsType<GameMessage.RoomError>(GameMessage.Parse("""{"type":"error","message":"closed"}""")).Reason);
-        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("{"));
-        _ = Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state","state":{"phase":"lobby","round":-1,"rounds":1,"roundMs":1}}"""));
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => GameMessage.Parse("{")).Failure);
+        Assert.Equal(ApiFailure.Malformed, Assert.Throws<ApiException>(() => GameMessage.Parse("""{"type":"state","state":{"phase":"lobby","round":-1,"rounds":1,"roundMs":1}}""")).Failure);
         Assert.Equal("app-ABC234", GameRoomCode.Parse("  app-abc234  ")!.InstanceId);
         Assert.Null(GameRoomCode.Parse("!!!"));
         Assert.Null(GameRoomCode.Parse(new string('A', 33)));
@@ -193,7 +195,9 @@ public sealed class CoverageTests
         Assert.Equal(Uri.UriSchemeHttp, AppConfiguration.Parse("http://[::1]/app/v1", "12345678901234567", true).ApiBaseUrl.Scheme);
         Assert.Equal(Uri.UriSchemeHttp, AppConfiguration.Parse("http://169.254.1.1/app/v1", "12345678901234567", true).ApiBaseUrl.Scheme);
         Assert.Equal(Uri.UriSchemeHttp, AppConfiguration.Parse("http://172.31.0.1/app/v1", "12345678901234567", true).ApiBaseUrl.Scheme);
-        _ = Assert.Throws<ConfigurationException>(() => AppConfiguration.Parse("http://example.com/app/v1", "12345678901234567", true));
+        Assert.Equal(
+            ConfigurationFailure.InvalidApiBaseUrl,
+            Assert.Throws<ConfigurationException>(() => AppConfiguration.Parse("http://example.com/app/v1", "12345678901234567", true)).Failure);
         Assert.False(AppConfiguration.IsSnowflake("1234567890123456"));
         Assert.False(AppConfiguration.IsSnowflake("123456789012345678901"));
     }

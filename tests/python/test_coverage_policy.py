@@ -39,6 +39,9 @@ def test_budget_boundary_and_invalid_counts(*, covered: int, total: int, expecte
 def test_budget_does_not_round_up_to_the_minimum() -> None:
     """A ratio whose nearest percent is 90 still fails when it is under 90."""
     assert round(100 * 895 / 1000) == 90
+    assert meets_budget(covered=True, total=1) is False
+    assert meets_budget(covered=1, total=True) is False
+    assert meets_budget(covered=1, total=1, minimum=True) is False
     assert meets_budget(covered=895, total=1000) is False
     assert meets_budget(covered=95, total=100, minimum=95) is True
     assert meets_budget(covered=94, total=100, minimum=95) is False
@@ -101,22 +104,41 @@ def test_llvm_cov_boundaries() -> None:
         'a.rs lines: 89.999%'
     ]
     assert math.floor(89.999) == 89
-    skipped = {
-        'lines': {'count': True, 'percent': 0},
-        'regions': {'count': -1, 'percent': 0},
-        'functions': {'count': 4, 'percent': True},
-        'branches': {'count': 4, 'percent': '0'},
-        'instantiations': 'bad',
+    empty_only = {
+        'lines': {'count': 0, 'percent': 0},
+        'regions': {'count': 0, 'percent': 0},
     }
     assert (
         llvm_cov_failures(
-            skipped,
+            empty_only,
             minimum=90,
             label='a.rs',
-            categories=('lines', 'regions', 'functions', 'branches', 'instantiations', 'missing'),
+            categories=('lines', 'regions'),
         )
         == []
     )
+    with pytest.raises(TypeError, match='is missing'):
+        llvm_cov_failures(
+            empty_only,
+            minimum=90,
+            label='a.rs',
+            categories=('lines', 'regions', 'missing'),
+        )
+    for bad_metric in (
+        {'lines': 'not-a-dict'},
+        {'lines': {'count': True, 'percent': 0}},
+        {'lines': {'count': 4, 'percent': True}},
+        {'lines': {'count': 4, 'percent': '0'}},
+    ):
+        with pytest.raises(TypeError):
+            llvm_cov_failures(bad_metric, minimum=90, label='a.rs', categories=('lines',))
+    with pytest.raises(ValueError, match='non-negative'):
+        llvm_cov_failures(
+            {'lines': {'count': -1, 'percent': 0}},
+            minimum=90,
+            label='a.rs',
+            categories=('lines',),
+        )
     malformed = {'lines': {'count': 4, 'percent': math.nan}}
     assert llvm_cov_failures(
         malformed, minimum=90, label='File.swift', categories=('lines',), display='floor'
@@ -133,6 +155,7 @@ def test_python_report_exact_and_rounded_boundary() -> None:
 
     def report(covered: int, total: int) -> dict[str, object]:
         return {
+            'meta': {'branch_coverage': True},
             'files': {
                 'mod.py': {
                     'summary': {
@@ -142,7 +165,7 @@ def test_python_report_exact_and_rounded_boundary() -> None:
                         'covered_branches': 0,
                     }
                 }
-            }
+            },
         }
 
     assert check_report(report(9, 10)) == []

@@ -14,6 +14,13 @@ use serenity::{
 use super::{Commands, quotes, stacks, string};
 
 /// Canonical Discord choices for `/react-emote`'s `condition` option in priority order.
+const FREQUENCY_CHOICES: [(&str, &str); 3] = [
+  ("0.5 (loose harmonic trap)", "0.5"),
+  ("1.0 (unit frequency)", "1"),
+  ("2.0 (tight harmonic trap)", "2"),
+];
+
+/// Canonical Discord choices for `/react-emote`'s `condition` option in priority order.
 const CONDITION_CHOICES: [(Condition, &str); 5] = [
   (Condition::Auto, "auto (first compatible)"),
   (Condition::Heat, "heat (Diels-Alder)"),
@@ -81,6 +88,29 @@ impl Commands {
         response = self
           .complete_chemistry(response, &command, field, focused.value)
           .await;
+      }
+      ("path-emote", "omega") => {
+        let query = focused.value.trim().to_ascii_lowercase();
+        for (label, value) in FREQUENCY_CHOICES {
+          if label.to_ascii_lowercase().contains(&query) {
+            response = response.add_string_choice(label, value);
+          }
+        }
+      }
+      ("path-emote", "start" | "end") => {
+        let guild = command
+          .guild_id
+          .and_then(|guild| NonZeroU64::new(guild.get()));
+        if let Ok(Ok(emotes)) = tokio::time::timeout(
+          Duration::from_secs(2),
+          self.application.catalog_for_autocomplete(guild),
+        )
+        .await
+        {
+          for value in analysis_suggestions(&emotes, focused.value) {
+            response = response.add_string_choice(value.clone(), value);
+          }
+        }
       }
       _ => {}
     }
@@ -262,6 +292,37 @@ pub(super) fn condition_suggestions(
       }
     })
     .map(|(condition, label)| (label, condition.as_str()))
+    .collect()
+}
+
+fn analysis_suggestions(emotes: &botge_app::Catalog, value: &str) -> Vec<String> {
+  let query = value.trim().to_ascii_lowercase();
+  let mut seen = HashSet::with_capacity(emotes.len());
+  let mut matches = Vec::with_capacity(emotes.len());
+  for emote in emotes {
+    if emote.overlaying || emote.name.is_empty() || emote.name.chars().count() > 100 {
+      continue;
+    }
+    let name = emote.name.to_ascii_lowercase();
+    let Some(offset) = name.find(&query) else {
+      continue;
+    };
+    let rank = if name == query {
+      0
+    } else if offset == 0 {
+      1
+    } else {
+      2
+    };
+    if seen.insert(name) {
+      matches.push((rank, emote.name.as_str()));
+    }
+  }
+  matches.sort_by_key(|(rank, _)| *rank);
+  matches
+    .into_iter()
+    .take(25)
+    .map(|(_, name)| name.to_owned())
     .collect()
 }
 

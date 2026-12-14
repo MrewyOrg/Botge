@@ -1,10 +1,12 @@
 """Exercise the quantum proof checks without Lean, Cargo or network access."""
 
 import importlib
+import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 from botge_dev.core.paths import repo_root
@@ -35,12 +37,16 @@ def test_repository_specification_passes() -> None:
 
 def test_printed_requires_the_whole_enclosure_to_round() -> None:
     """An enclosure passes only when every real in it rounds to the printed decimal."""
+    prior_prec = IV.prec
     IV.prec = tex.PRECISION
-    tex.printed(IV.mpf(['0.3074951', '0.3074954']), 6, '0.307495', 'floor')
-    with pytest.raises(SystemExit, match=r'floor in .* does not print as 0\.307496'):
-        tex.printed(tex.acceptance_floor(), 6, '0.307496', 'floor')
-    with pytest.raises(SystemExit, match=r'does not print as 0\.307495'):
-        tex.printed(IV.mpf(['0.307494', '0.3074954']), 6, '0.307495', 'floor')
+    try:
+        tex.printed(IV.mpf(['0.3074951', '0.3074954']), 6, '0.307495', 'floor')
+        with pytest.raises(SystemExit, match=r'floor in .* does not print as 0\.307496'):
+            tex.printed(tex.acceptance_floor(), 6, '0.307496', 'floor')
+        with pytest.raises(SystemExit, match=r'does not print as 0\.307495'):
+            tex.printed(IV.mpf(['0.307494', '0.3074954']), 6, '0.307495', 'floor')
+    finally:
+        IV.prec = prior_prec
 
 
 def test_constants_must_still_be_printed() -> None:
@@ -184,7 +190,7 @@ def test_quantum_scan_catches_compiler_trust(tmp_path: Path) -> None:
         common.scan_lean(
             [source],
             root=tmp_path,
-            extra_patterns=common.QUANTUM_FORBIDDEN_LEAN,
+            extra_patterns=common.STRICT_FORBIDDEN_LEAN,
         )
     )
     for token in (
@@ -226,6 +232,17 @@ def test_check_lean_scans_before_building() -> None:
     checker_mock.assert_called_once_with('lake', quantum.leanchecker_modules(REPO), lean_root)
     spec_mock.assert_called_once_with(REPO, lake='lake')
 
+    with (
+        patch.object(common, 'require_tool', return_value='lake'),
+        patch.object(common, 'run_proof_cmd') as run_mock,
+        patch.object(common, 'run_leancheckers'),
+    ):
+        common.run_lean_suite(lean_root, lake_hint='hint', write_owned=lean_root / 'owned.txt')
+    assert run_mock.call_args_list[-1].args == (
+        ('lake', 'exe', 'audit_axioms', '--write-owned', str(lean_root / 'owned.txt')),
+        lean_root,
+    )
+
 
 def test_run_leancheckers_reports_timing_and_failures(
     tmp_path: Path,
@@ -263,10 +280,10 @@ def test_checker_jobs_caps_by_memory_and_env(monkeypatch: pytest.MonkeyPatch) ->
     def fake_sysconf_8(name: str) -> int:
         return page_size if name == 'SC_PAGE_SIZE' else gib_8_pages
 
-    with patch.object(common.os, 'sysconf', side_effect=fake_sysconf_16):
-        assert common.checker_jobs() == 2
-    with patch.object(common.os, 'sysconf', side_effect=fake_sysconf_8):
-        assert common.checker_jobs() == 1
+    monkeypatch.setattr(common.os, 'sysconf', fake_sysconf_16, raising=False)
+    assert common.checker_jobs() == 2
+    monkeypatch.setattr(common.os, 'sysconf', fake_sysconf_8, raising=False)
+    assert common.checker_jobs() == 1
 
     monkeypatch.setenv('BOTGE_LEANCHECKER_JOBS', '3')
     assert common.checker_jobs() == 3
@@ -359,3 +376,270 @@ def test_quantum_command_runs_selected_stages_in_order(
         pytest.raises(SystemExit, match='Unknown stage'),
     ):
         quantum.quantum_command(only=('coq',))
+
+    qmods = quantum.leanchecker_modules(REPO)
+    assert 'BotgeLean.AuditAxioms' not in qmods
+    assert 'BotgeLean.ExportSpec' not in qmods
+
+    with (
+        patch.object(quantum, 'repo_root', return_value=REPO),
+        patch.object(quantum, 'check_lean') as lean_mock,
+    ):
+        quantum.quantum_command(only=('lean',), paranoid=True, skip_nanoda=True)
+    lean_mock.assert_called_once_with(REPO, paranoid=True, include_nanoda=False)
+
+    with (
+        patch.object(quantum.common, 'scan_lean', return_value=['bad.lean:1: `sorry`']),
+        pytest.raises(SystemExit, match='`sorry`'),
+    ):
+        quantum.check_lean(REPO)
+
+    with (
+        patch.object(quantum.common, 'scan_lean', return_value=[]),
+        patch.object(quantum, 'run_lean_suite') as suite_mock,
+        patch.object(quantum.common, 'require_tool', return_value='lake'),
+        patch.object(quantum, 'verify_export_spec') as export_mock,
+        patch.object(quantum, 'run_paranoid_checkers') as paranoid_mock,
+    ):
+        quantum.check_lean(REPO)
+        quantum.check_lean(REPO, paranoid=True, include_nanoda=False)
+    assert suite_mock.call_count == 2
+    assert suite_mock.call_args_list[0].kwargs['write_owned'] is None
+    assert isinstance(suite_mock.call_args_list[1].kwargs['write_owned'], Path)
+    assert export_mock.call_count == 2
+    paranoid_mock.assert_called_once_with(
+        'lake',
+        'BotgeLean',
+        REPO / 'quantum' / 'proofs' / 'lean',
+        config=common.ParanoidConfig(
+            include_nanoda=False,
+            owned_path=ANY,
+            required_theorems=common.spec_required_theorems(
+                REPO / 'quantum' / 'proofs' / 'spec.json'
+            ),
+        ),
+    )
+
+
+def test_paranoid_jobs_and_verify_export_axioms(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`paranoid_jobs` caps worker count and `verify_export_axioms` checks axioms/theorems."""
+    monkeypatch.delenv('BOTGE_LEANCHECKER_JOBS', raising=False)
+    monkeypatch.setattr(common.os, 'cpu_count', lambda: 16)
+    monkeypatch.setattr(common.os, 'sched_getaffinity', None, raising=False)
+    assert common.paranoid_jobs() == common.MAX_PARANOID_JOBS
+    monkeypatch.setenv('BOTGE_LEANCHECKER_JOBS', '2')
+    assert common.paranoid_jobs() == 2
+
+    export_file = tmp_path / 'export.ndjson'
+    export_file.write_text(
+        '{"in":1,"str":{"pre":0,"str":"propext"}}\n'
+        '{"in":2,"str":{"pre":0,"str":"Classical"}}\n'
+        '{"in":3,"str":{"pre":2,"str":"choice"}}\n'
+        '{"in":4,"num":{"pre":2,"i":0}}\n'
+        '{"in":5,"other":{}}\n'
+        '{"in":6,"str":{"pre":0,"str":"MyThm"}}\n'
+        '{"def":{"name":1}}\n'
+        '{"thm":{"name":0}}\n'
+        '{"thm":{"name":6}}\n'
+        '{"axiom":{"isUnsafe":false,"name":1}}\n'
+        '{"axiom":{"isUnsafe":false,"name":3}}\n\n',
+        encoding='utf-8',
+    )
+    assert common.verify_export_axioms(export_file, required_theorems=('MyThm',)) == {
+        'propext',
+        'Classical.choice',
+    }
+    with pytest.raises(SystemExit, match='Missing required theorem'):
+        common.verify_export_axioms(export_file, required_theorems=('MyThm', 'OtherThm'))
+
+    unsafe_file = tmp_path / 'unsafe.ndjson'
+    unsafe_file.write_text(
+        '{"in":1,"str":{"pre":0,"str":"propext"}}\n{"axiom":{"isUnsafe":true,"name":1}}\n',
+        encoding='utf-8',
+    )
+    with pytest.raises(SystemExit, match='Unsafe exported axiom'):
+        common.verify_export_axioms(unsafe_file)
+
+    bad_file = tmp_path / 'bad.ndjson'
+    bad_file.write_text(
+        '{"in":1,"str":{"pre":0,"str":"sorryAx"}}\n{"axiom":{"isUnsafe":false,"name":1}}\n',
+        encoding='utf-8',
+    )
+    with pytest.raises(SystemExit, match='Non-standard exported axiom'):
+        common.verify_export_axioms(bad_file)
+
+
+def test_spec_required_theorems_parses_all_layouts(tmp_path: Path) -> None:
+    """`spec_required_theorems` handles dict-of-str, dict-of-list, and list-of-dicts shapes."""
+    assert 'BotgeLean.Paper.thm_qft_dft' in common.spec_required_theorems(
+        REPO / 'quantum' / 'proofs' / 'spec.json'
+    )
+    assert 'BotgeChemLean.thm_3_2_stoichiometry' in common.spec_required_theorems(
+        REPO / 'chemistry' / 'proofs' / 'spec.json'
+    )
+    assert 'BotgeAnalysisLean.Paper.thm_su3d_area_law' in common.spec_required_theorems(
+        REPO / 'analysis' / 'proofs' / 'spec.json'
+    )
+    mixed = tmp_path / 'mixed.json'
+    mixed.write_text('{"theorems": {"a": 42, "b": ["T1", 99]}}', encoding='utf-8')
+    assert common.spec_required_theorems(mixed) == ('T1',)
+    bad = tmp_path / 'bad.json'
+    bad.write_text('{"theorems": "invalid"}', encoding='utf-8')
+    with pytest.raises(SystemExit, match='Missing or malformed `theorems`'):
+        common.spec_required_theorems(bad)
+
+
+def _fake_write_owned(cmd: list[str] | tuple[str, ...], _cwd: Path) -> None:
+    cmd_list = list(cmd)
+    if '--write-owned' in cmd_list:
+        Path(cmd_list[-1]).write_text('BotgeLean.One\n', encoding='utf-8')
+
+
+def test_run_paranoid_checkers_executes_all_kernels(tmp_path: Path) -> None:
+    """`run_paranoid_checkers` exports once and invokes all 5 bundled Lean 4 kernels."""
+    ran: list[list[str]] = []
+    seen_nanoda_cfg: list[dict[str, object]] = []
+
+    def fake_subproc_run(
+        cmd: list[str],
+        *,
+        stdout: object = None,
+        **_kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        ran.append(list(cmd))
+        if 'leanexport' in cmd and hasattr(stdout, 'write'):
+            stdout.write(b'{"in":1,"str":{"pre":0,"str":"propext"}}\n')  # type: ignore[union-attr]
+        if 'nanoda_bin' in cmd:
+            seen_nanoda_cfg.append(json.loads(Path(cmd[-1]).read_text(encoding='utf-8')))
+        return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
+
+    with (
+        patch.object(common, 'run_proof_cmd', side_effect=_fake_write_owned),
+        patch.object(common.subprocess, 'run', side_effect=fake_subproc_run),
+        patch.object(common, 'paranoid_jobs', return_value=3),
+    ):
+        common.run_paranoid_checkers(
+            'lake', 'BotgeLean', tmp_path, config=common.ParanoidConfig(include_nanoda=True)
+        )
+
+    assert len(seen_nanoda_cfg) == 1
+    assert seen_nanoda_cfg[0]['num_threads'] == 1
+    assert seen_nanoda_cfg[0]['unpermitted_axiom_hard_error'] is True
+    assert any('con-leche' in c and '--jobs=3' in c for c in ran)
+    assert any('con-ron' in c and '--jobs=3' in c for c in ran)
+
+
+def test_run_paranoid_checkers_handles_failures(tmp_path: Path) -> None:
+    """`run_paranoid_checkers` formats exit reasons, empty owned lists, and export failures."""
+
+    def fail_con_ron(
+        cmd: list[str], *, stdout: object = None, **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        if 'leanexport' in cmd and hasattr(stdout, 'write'):
+            stdout.write(b'{"in":1,"str":{"pre":0,"str":"propext"}}\n')  # type: ignore[union-attr]
+            return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
+        if 'con-ron' in cmd:
+            return subprocess.CompletedProcess(cmd, 2, stdout='', stderr='declined')
+        return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
+
+    with (
+        patch.object(common, 'run_proof_cmd', side_effect=_fake_write_owned),
+        patch.object(common.subprocess, 'run', side_effect=fail_con_ron),
+        pytest.raises(SystemExit, match=r'con-ron declined inductive block class \(status 2\)'),
+    ):
+        common.run_paranoid_checkers(
+            'lake',
+            'BotgeLean',
+            tmp_path,
+            config=common.ParanoidConfig(include_nanoda=False),
+        )
+
+    def empty_owned(cmd: list[str] | tuple[str, ...], _cwd: Path) -> None:
+        Path(cmd[-1]).write_text('\n', encoding='utf-8')
+
+    with (
+        patch.object(common, 'run_proof_cmd', side_effect=empty_owned),
+        pytest.raises(SystemExit, match='produced no declarations'),
+    ):
+        common.run_paranoid_checkers('lake', 'BotgeLean', tmp_path)
+
+    def fail_export(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(cmd, 1, stdout=b'', stderr=b'export boom')
+
+    with (
+        patch.object(common, 'run_proof_cmd', side_effect=_fake_write_owned),
+        patch.object(common.subprocess, 'run', side_effect=fail_export),
+        pytest.raises(SystemExit, match='leanexport BotgeLean failed with status 1'),
+    ):
+        common.run_paranoid_checkers('lake', 'BotgeLean', tmp_path)
+
+    def fail_silent_con_leche(
+        cmd: list[str], *, stdout: object = None, **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        if 'leanexport' in cmd and hasattr(stdout, 'write'):
+            stdout.write(b'{"in":1,"str":{"pre":0,"str":"propext"}}\n')  # type: ignore[union-attr]
+            return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
+        if 'con-leche' in cmd:
+            return subprocess.CompletedProcess(cmd, 1, stdout='', stderr='')
+        return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
+
+    with (
+        patch.object(common, 'run_proof_cmd', side_effect=_fake_write_owned),
+        patch.object(common.subprocess, 'run', side_effect=fail_silent_con_leche),
+        pytest.raises(SystemExit, match=r'con-leche rejected proof \(status 1\)'),
+    ):
+        common.run_paranoid_checkers(
+            'lake',
+            'BotgeLean',
+            tmp_path,
+            config=common.ParanoidConfig(include_nanoda=False),
+        )
+
+
+def test_run_paranoid_checkers_reuses_preowned(tmp_path: Path) -> None:
+    """`run_paranoid_checkers` reuses `owned_path` and checks required theorems."""
+    preowned = tmp_path / 'preowned.txt'
+    preowned.write_text('BotgeLean.One\n', encoding='utf-8')
+
+    def fake_preowned_run(
+        cmd: list[str], *, stdout: object = None, **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        if 'leanexport' in cmd and hasattr(stdout, 'write'):
+            stdout.write(  # type: ignore[union-attr]
+                b'{"in":1,"str":{"pre":0,"str":"BotgeLean"}}\n'
+                b'{"in":2,"str":{"pre":1,"str":"One"}}\n'
+                b'{"thm":{"name":2}}\n'
+            )
+        return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
+
+    with (
+        patch.object(common, 'run_proof_cmd') as rpc_mock,
+        patch.object(common.subprocess, 'run', side_effect=fake_preowned_run),
+    ):
+        common.run_paranoid_checkers(
+            'lake',
+            'BotgeLean',
+            tmp_path,
+            config=common.ParanoidConfig(
+                include_nanoda=False,
+                owned_path=preowned,
+                required_theorems=('BotgeLean.One',),
+            ),
+        )
+    rpc_mock.assert_not_called()
+
+    with pytest.raises(SystemExit, match='missing required theorem'):
+        common.run_paranoid_checkers(
+            'lake',
+            'BotgeLean',
+            tmp_path,
+            config=common.ParanoidConfig(
+                include_nanoda=False,
+                owned_path=preowned,
+                required_theorems=('BotgeLean.Two',),
+            ),
+        )
+
+    assert common.discover_leanchecker_modules(tmp_path / 'missing', 'Pkg') == ()

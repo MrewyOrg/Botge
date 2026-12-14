@@ -30,7 +30,14 @@ pub enum LockOutcome {
 #[derive(Debug)]
 pub struct ControlLock {
   /// Underlying file descriptor holding the advisory lock until dropped.
-  _file: File,
+  file: File,
+}
+
+impl Drop for ControlLock {
+  /// Explicitly unlocks the file descriptor so child FDs across fork/exec cannot pin the lock.
+  fn drop(&mut self) {
+    drop(self.file.unlock());
+  }
 }
 
 impl ControlLock {
@@ -77,7 +84,7 @@ fn map_try_lock_outcome(
   file: File,
 ) -> Result<LockOutcome> {
   match attempt {
-    Ok(()) => Ok(LockOutcome::Acquired(ControlLock { _file: file })),
+    Ok(()) => Ok(LockOutcome::Acquired(ControlLock { file })),
     Err(TryLockError::WouldBlock) => Ok(LockOutcome::Busy),
     Err(TryLockError::Error(err)) => Err(err).context("Failed to acquire advisory lock."),
   }

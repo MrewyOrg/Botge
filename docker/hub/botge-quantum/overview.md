@@ -1,6 +1,6 @@
 # Botge quantum sidecar (`mrewy/botge-quantum`)
 
-![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-banner-1024x576.png)
+![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-banner-christmas-1024x576.jpeg)
 
 [![CI](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/releases/latest)
@@ -51,6 +51,6 @@ sidecar is offline.
 
 ## Documentation
 
-- [Quantum and chemistry emotes](https://mrewyorg.github.io/Botge/user-guide/quantum-and-chemistry/)
+- [Science emotes user guide](https://mrewyorg.github.io/Botge/user-guide/science-emotes/)
 - [Quantum science and proofs](https://mrewyorg.github.io/Botge/science/quantum/)
 - [Source on GitHub](https://github.com/MrewyOrg/Botge/tree/main/quantum), MIT License

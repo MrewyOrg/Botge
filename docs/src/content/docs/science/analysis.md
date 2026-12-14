@@ -1,0 +1,92 @@
+---
+title: Analysis & Path Integrals
+description: 1D Euclidean harmonic path-integral sampler, Mehler kernel, and zero-backdoor proofs.
+sidebar:
+  order: 4
+---
+
+The analysis sidecar (`analysis/`, `compose.analysis.yaml`) powers `/path-emote` using an exact 1D
+Euclidean harmonic lattice path integral between two non-overlay catalog endpoints.
+
+## Mathematical model
+
+1. **Label-independent embedding**: `crates/botge-analysis` filters deduplicated non-overlay base
+   emotes and orders the first `1024` entries by `(fnv1a64(id), id)`, mapping index $i \in [0, M)$
+   onto $[-2, 2]$.
+2. **Symmetric transfer action**: On $N \in [2, 14]$ interior time slices (default $7$) over horizon
+   $T \in \{1, 2, 3, 4\}$ (default $2$) with frequency $\omega \in \{0.5, 1.0, 2.0\}$ (default
+   $1.0$) and spacing $a = T/(N + 1)$, the discrete action decomposes cleanly into the classical
+   saddle $\phi_{\mathrm{cl}} = A_N^{-1} b_N$ plus centered Gaussian fluctuations with Mehler
+   Green's covariance $G_N = A_N^{-1}$.
+3. **Cholesky Gaussian bridge**: The sidecar samples $\phi = \phi_{\mathrm{cl}} + L_N^{-\top} z$ ($z
+   \sim \mathcal{N}(0, I_N)$), projects interior field coordinates back to catalog indices, and
+   evaluates the canonical observable $F[\phi] = \phi(T/2)^2$ alongside the Mehler continuum
+   prefactor ratio $D_N / D_\infty$.
+4. **Worldline visualization**: `/path-emote` renders a looping animated WebP with a bottom
+   slice-progress bar (`animate = true`, default) or a horizontal strip (`animate = false`),
+   optionally attaching a dark-mode worldline & continuum convergence diagram ($640 \times 240$ PNG,
+   $\le 128\text{ KiB}$).
+
+## HTTP contract & bot integration
+
+- `GET /healthz`: unauthenticated `{"status": "ok", "backend": "numpy-cpu"}`.
+- Every other route requires a constant-time `Authorization: Bearer <BOTGE_ANALYSIS_SECRET>`,
+  checked before the body is read, and the sidecar refuses to start without the secret.
+  `BOTGE_SIDECAR_DOCS=1` (or `true`/`yes`) serves `/docs`, `/docs/oauth2-redirect`, and
+  `/openapi.json` unauthenticated (disabled by default).
+- `POST /v1/path-integral`: accepts `pool_size` (`2..=1024`), `start_index`, `end_index`, `slices`
+  (`2..=14`), `horizon` (`1..=4`), `omega` (`0.5 | 1.0 | 2.0`), optional `seed`, and
+  `include_diagram`; returns `trajectory`, coordinates, dispersion $\kappa$, `prefactor_ratio`,
+  classical & sample actions, discrete & continuum midpoint observables, and optional
+  `diagram_png_b64`.
+- `crates/botge-analysis` enforces a 3-second deadline, at most 4 in-flight requests, and a 256 KiB
+  response cap, with no retries and **zero classical fallback**: if `BOTGE_ANALYSIS_URL` is offline,
+  rejects input, or returns an invalid trajectory, `/path-emote` deletes the placeholder reply and
+  explains the failure ephemerally.
+
+## Formal proofs & checks
+
+The formal specification ([Dark PDF](/Botge/papers/botge-analysis.pdf) ·
+[Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
+[botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex))
+unifies three tiers built atop shared Lean foundations (`Embedding.lean` for affine grid
+projections, `TransferOperator.lean` for exponential-Gram and `SeparableKernel` reflection
+positivity, and `FixedInterval.lean` for $2^{-80}$ `decide +kernel` enclosures): Part I (the 1D
+harmonic Euclidean path integral above, extended with multi-slice Osterwalder--Schrader
+$T_{a,\omega}$ lattice Hermite diagonalization, and multi-step spectral gap invariance), Part II (2D
+$\mathrm{SU}(3)$ Wilson lattice gauge theory on $L_r, L_t \in [2, 6]$ with $\mathbb{Z}_3$ center
+$\zeta^3 = 1$, Steiner deltoid, Weyl integration and characters, Bars--Creutz series, Migdal
+torus/sphere expansions, continuum $\mathrm{YM}_2$ Casimir scaling and Cartan-torus Gaussian bridge,
+and Osterwalder--Schrader reflection positivity), and Part III ($D$-dimensional $\mathrm{SU}(3)$
+strong-coupling theory for $D \ge 2$, proving non-Abelian 3-cube Bianchi identities, volume-uniform
+Elitzur and center vanishing, $D$-dim OS reflection positivity and spatial transfer trace, abstract
+Kotecký–Preiss polymer expansion via Penrose trees, Klarner lattice-animal and girth bounds,
+Wilson/Polyakov area laws with $\sigma_{\mathrm{sc}}(D, \beta) > 0$, exponential glueball clustering
+with gap $m_G(D, \beta) > 0$, weak-coupling $D=2$/Abelian/Cartan bridges, and six $D \in \{3, 4\}$
+strong-coupling certificates; Parts II and III are formal specification only, while the HTTP sidecar
+implements Part I).
+
+- **Lean 4 + Mathlib (`analysis/proofs/lean/`)**: zero-backdoor formalization mapping all 26 `.tex`
+  labels (8 Part I, 10 Part II, 8 Part III) in `BotgeAnalysisLean.Paper`, with precomputed $2^{-80}$
+  witness-enclosure modules (`SU3CertData.lean`, `SU3DCertData.lean`). Rechecked per module by
+  `leanchecker`, audited in a single pass by memoized `audit_axioms --write-owned` at
+  `trustLevel = 0` (`propext`, `Classical.choice`, `Quot.sound`), checked for `owned.txt` and
+  `export.ndjson` theorem completeness, and verified by 5-kernel `--paranoid` replay
+  (`leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, `nanoda_bin`; pass `--skip-nanoda`
+  to omit `nanoda_bin`).
+- **Specification export (`analysis/proofs/spec.json`)**: generated by
+  `BotgeAnalysisLean/ExportSpec.lean`, embedded in `crates/botge-analysis` via `include_str!` for
+  Miri parity, and cross-checked by `analysis_tex.py` across Part I's 7 evaluated rows, Part II's 9
+  couplings, and Part III's 6 $D \in \{3, 4\}$ strong-coupling rows.
+- **SymPy, Z3 & 50-digit mpmath (`analysis/proofs/symbolic/`)**: symbolic saddle split, Mehler
+  prefactor/Green's inverse, $\mathrm{SU}(3)$ irreps/deltoid/Pieri/Abelian Bianchi/Cartan Laplacian
+  checks, Z3 domain bounds, and 50-digit continuum convergence, Hermite transfer spectrum,
+  Cartan-torus factorization, and $D \in \{3, 4\}$ strong-coupling certificates.
+
+```sh
+uv sync --locked --group dev --group proofs --extra analysis
+(cd analysis/proofs/lean && lake exe cache get)
+.venv/bin/botge-dev proofs analysis
+# Optional 5-kernel --paranoid replay:
+.venv/bin/botge-dev proofs analysis --paranoid
+```

@@ -16,6 +16,7 @@ nightly-bench = ['botge-commands/nightly-bench']
 anyhow.workspace = true
 axum.workspace = true
 botge-activity.workspace = true
+botge-analysis.workspace = true
 botge-app.workspace = true
 botge-chemistry.workspace = true
 botge-commands.workspace = true

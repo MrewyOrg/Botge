@@ -15,8 +15,8 @@
 !activity/server/go.mod
 !activity/server/cmd/**/*.go
 !activity/server/internal/**/*.go
-!assets/botge-emoji.png
-!assets/botge-icon.png
+!assets/botge-emoji-christmas.png
+!assets/botge-icon-christmas.jpeg
 **/.env*
 **/*_test.go
 **/testdata/

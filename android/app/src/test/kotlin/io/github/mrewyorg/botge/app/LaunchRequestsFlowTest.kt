@@ -12,6 +12,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.mrewyorg.botge.testing.GUILDS_JSON
 import io.github.mrewyorg.botge.testing.TestContainer
 import io.github.mrewyorg.botge.testing.catalogJson
@@ -34,6 +35,7 @@ class LaunchRequestsFlowTest {
 
     private val application: BotgeApplication = ApplicationProvider.getApplicationContext()
     private val container = TestContainer(signedIn = true)
+    private val scenarios = mutableListOf<ActivityScenario<MainActivity>>()
 
     @Before
     fun setUp() {
@@ -45,13 +47,15 @@ class LaunchRequestsFlowTest {
 
     @After
     fun reset() {
+        scenarios.forEach(ActivityScenario<MainActivity>::close)
+        scenarios.clear()
         application.containerOverride = null
     }
 
-    private fun launch(request: LaunchRequest): ActivityScenario<MainActivity> =
-        ActivityScenario.launch(
-            Intent(application, MainActivity::class.java).setAction(request.action),
-        )
+    private fun launch(request: LaunchRequest): ActivityScenario<MainActivity> {
+        val intent = Intent(application, MainActivity::class.java).setAction(request.action)
+        return ActivityScenario.launch<MainActivity>(intent).also(scenarios::add)
+    }
 
     @Test
     fun publishesBothShortcuts() {
@@ -84,16 +88,17 @@ class LaunchRequestsFlowTest {
 
     @Test
     fun handlesARequestWhileRunning() {
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val scenario = ActivityScenario.launch(MainActivity::class.java).also(scenarios::add)
         compose.onNodeWithTag("emote.KEKW").assertIsDisplayed()
 
         scenario.onActivity { activity ->
-            val intent = Intent(activity, MainActivity::class.java)
-            activity.startActivity(intent.setAction(LaunchRequest.OpenGuess.action))
+            val intent =
+                Intent(activity, MainActivity::class.java).setAction(LaunchRequest.OpenGuess.action)
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, intent)
         }
-        container.launchRequests.deliver(LaunchRequest.OpenGuess)
 
         compose.onNodeWithTag("guess.create").assertIsDisplayed()
+        assertNull(container.launchRequests.latest.value)
     }
 
     @Test

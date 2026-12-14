@@ -1,10 +1,25 @@
 # Lean 4 and Mathlib baseline audit
 
-Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md). Scope:
-[`quantum/proofs/lean`](../../../quantum/proofs/lean) (`lakefile.toml`, `BotgeLean/*.lean`,
-`audit_axioms`), [`proofs/quantum.py`](../../../scripts/botge_dev/proofs/quantum.py),
-[`.editorconfig`](../../../.editorconfig) and the Lean settings in
+Reviewed 2026-11-26 (and expanded 2026-12-14 across all four Lean suites) against the
+[pinned Lean guides and linter specs](README.md). Scope: [`proofs/lean`](../../../proofs/lean),
+[`quantum/proofs/lean`](../../../quantum/proofs/lean),
+[`chemistry/proofs/lean`](../../../chemistry/proofs/lean), and
+[`analysis/proofs/lean`](../../../analysis/proofs/lean), their `Botge*Lean` libraries,
+`audit_axioms`, `ExportSpec`, [`scripts/botge_dev/proofs/`](../../../scripts/botge_dev/proofs),
+[`.editorconfig`](../../../.editorconfig), and the Lean settings in
 [`.vscode/settings.json`](../../../.vscode/settings.json).
+
+## Suite inventory
+
+| Suite     | Root library        | Spec / trace parity          | Audited scope      | CI      |
+| --------- | ------------------- | ---------------------------- | ------------------ | ------- |
+| Core      | `BotgeCoreLean`     | Conformance + catalog        | 26 milestones      | Always  |
+| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 11 .tex + CertData | Full CI |
+| Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 7 .tex (10 thms)   | Full CI |
+| Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 26 .tex + SU3*Data | Full CI |
+
+Full CI (`--paranoid` on Mathlib suites) runs on `main` release PRs, the weekly Sunday schedule, and
+manual `workflow_dispatch`.
 
 ## Review matrix
 
@@ -86,9 +101,9 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
      slack `|+⟩^{⊗Δ}` is a product factor stated in the module doc.
    - `thm_qft_dft` holds up to the output-wire relabeling `bitrev`, which is not a SWAP layer.
    - The acceptance minimum, floor `0.307495`, depth at most 29, and at most 79 gates over all 414
-     configurations are proved natively inside Lean (`CertKernel`, `CertExtrema*`, `CertProfile*`)
-     via `2⁻⁸⁰` fixed-point interval arithmetic checked with kernel `decide` (`tab:evaluated` rows,
-     42 kernels, 414 triples), and emitted as `quantum/proofs/spec.json` by
+     configurations are proved natively inside Lean (`CertData`, `CertKernel`, `CertExtrema*`,
+     `CertProfile*`) via `2⁻⁸⁰` fixed-point witness enclosures checked with kernel `decide`
+     (`tab:evaluated` rows, 42 kernels, 414 triples), and emitted as `quantum/proofs/spec.json` by
      `BotgeLean/ExportSpec.lean`. `scripts/botge_dev/proofs/quantum_tex.py` independently
      cross-checks all printed bounds and `spec.json` consistency.
 7. **Retired names:** The 92 generated/obsolete slice files (`Angles*`, `Kernel*`, `Quad*`, `Rect*`,
@@ -96,9 +111,38 @@ Reviewed 2026-11-26 against the [pinned Lean guides and linter specs](README.md)
    scripts were retired and replaced by unified reflection proofs in `CertKernel`, `CertExtrema*`,
    `CertProfile*`, `Analytic`, and `Paper`. `psiTwoByTwoCircuit`, `psiTwoByTwoClosed`, `msbCorr` and
    the `thm_3_*` / `cor_3_*` theorems belonged to the Ising-Rx proofs and no longer exist.
-8. **Linter discipline:** `lakefile.toml` enables `warningAsError = true`,
-   `weak.linter.unreachableTactic = true`, and `weak.linter.unnecessarySeqFocus = true`. `docPrime`
-   remains disabled upstream in Mathlib (mathlib4#20560).
+8. **Linter discipline & package parity (2026-12-14):** All four `lakefile.toml` manifests set
+   library-only `defaultTargets` (`BotgeCoreLean`, `BotgeLean`, `BotgeChemLean`,
+   `BotgeAnalysisLean`) so `lake build` compiles libraries without building `audit_axioms`
+   (`import Lean`). `proofs/lean/lakefile.toml` enables core linters (`linter.unusedVariables`,
+   `linter.unusedSimpArgs`, `linter.unnecessarySimpa`, `linter.constructorNameAsVariable`) and keeps
+   `supportInterpreter = true` only on `audit_axioms`. `chemistry/proofs/lean` matches Quantum and
+   Analysis with `weak.linter.unreachableTactic = true`, `weak.linter.unnecessarySeqFocus = true`,
+   memoized `collectCached` in `AuditAxioms.lean`, and `BotgeChemLean.ExportSpec` generating
+   [`chemistry/proofs/spec.json`](../../../chemistry/proofs/spec.json) (verified in Rust and
+   Python). `docPrime` remains disabled upstream in Mathlib (mathlib4#20560).
+9. **Multi-kernel `--paranoid` replay (2026-12-14):** All four `AuditAxioms.lean` binaries support
+   `--write-owned PATH` to emit sorted non-private owned declarations after checking that every
+   milestone / `texLabels` theorem is present. `botge-dev proofs <suite> --paranoid` runs
+   single-pass `audit_axioms --write-owned`, verifies in pure Python
+   (`scripts/botge_dev/proofs/common.py`) that all `spec.json` required theorems appear in both
+   `owned.txt` and `export.ndjson` `'thm'` records and use no unsafe/non-standard axioms, runs
+   `leanexport <RootLib> -- <owned_decls...>` once (pruning unimported Mathlib and
+   `Init.Prelude.sorryAx`), and replays all five bundled Lean `v4.36.0` kernels
+   (`leanchecker-paranoid`, `lean4lean`, `con-leche --verified --jobs=min(cpus,4)`,
+   `con-ron --verified --jobs=min(cpus,4)`, and single-threaded `nanoda_bin`; `--skip-nanoda` skips
+   `nanoda_bin`). Recorded local benchmarks:
+   - **Core** (`BotgeCoreLean`, 380 decls, 9.3 MiB): `leanexport` 0.4s, `leanchecker-paranoid` 0.6s,
+     `lean4lean` 0.6s, `con-leche` 1.1s, `con-ron` 1.3s, `nanoda_bin` 0.2s.
+   - **Chemistry** (`BotgeChemLean`, 49 decls, 6.9 MiB): `leanexport` 1.2s, `leanchecker-paranoid`
+     0.9s, `lean4lean` 1.0s, `con-leche` 1.5s, `con-ron` 1.7s, `nanoda_bin` 0.7s.
+   - **Quantum** (`BotgeLean`, 897 decls, 195.1 MiB, with `CertData.lean` witness enclosures):
+     `leanexport` 7.0s, `leanchecker-paranoid` 121.6s, `lean4lean` 123.2s, `con-leche` 62.8s,
+     `con-ron` 43.4s, `nanoda_bin` 66.8s (11m15s total including symbolic/Rust/TeX, down from 35m21s
+     Lean-only before `CertData.lean`).
+   - **Analysis** (`BotgeAnalysisLean`, 2340 decls, 629.3 MiB): `leanexport` 19.7s,
+     `leanchecker-paranoid` 87.3s, `lean4lean` 92.3s, `con-leche` 47.6s, `con-ron` 36.7s,
+     `nanoda_bin` 45.4s (12m15s total).
 
 ## Statement fidelity
 

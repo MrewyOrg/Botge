@@ -259,6 +259,8 @@ def test_invalid_export_data(tmp_path: Path, route: str, payload: object) -> Non
         ('remote:/root', 30),
         ('remote:.', 30),
         ('remote:folder/../archive', 30),
+        ('remote:a/./b', 30),
+        ('remote:a/../b', 30),
         (REMOTE, 0),
         (REMOTE, 10000),
         (REMOTE, -8),
@@ -315,6 +317,15 @@ def test_compose_backup_data_dir_and_flow(tmp_path: Path, monkeypatch: pytest.Mo
     with pytest.raises(SystemExit, match='existing backups'):
         backup_compose.backup_compose_command(existing)
 
+    with pytest.raises(SystemExit, match='commas or newlines'):
+        backup_compose.backup_compose(tmp_path / 'bad,dir')
+
+    with (
+        patch.object(backup_compose.sys, 'platform', 'win32'),
+        pytest.raises(SystemExit, match='POSIX host'),
+    ):
+        backup_compose.backup_compose(tmp_path / 'win-out')
+
     target = tmp_path / 'backup-out'
     monkeypatch.delenv('BOTGE_DIR', raising=False)
     with pytest.raises(SystemExit, match='BOTGE_DIR'):
@@ -349,7 +360,8 @@ def test_compose_backup_data_dir_and_flow(tmp_path: Path, monkeypatch: pytest.Mo
     ):
         backup_compose.backup_compose(target)
     assert (target / 'image-id').read_text(encoding='utf-8') == 'sha256:img\n'
-    assert (target / 'SHA256SUMS').is_file()
+    expected_digest = hashlib.sha256(b'redb-bytes').hexdigest()
+    assert (target / 'SHA256SUMS').read_text(encoding='utf-8') == f'{expected_digest}  botge.redb\n'
 
     # Missing BOTGE_CONTROL_LOCK
     target2 = tmp_path / 'backup-out-2'

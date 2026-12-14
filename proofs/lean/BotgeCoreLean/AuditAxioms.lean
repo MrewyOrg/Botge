@@ -73,10 +73,43 @@ def badAxioms (env : Environment) (name : Name) : IO (List Name) := do
   let (axioms, _) ← (Lean.collectAxioms name : CoreM (Array Name)).toIO ctx state
   return axioms.toList.filter (· ∉ allowedAxioms)
 
+/-- Parse optional `--write-owned PATH` CLI flag. -/
+def parseArgs : List String → Except String (Option System.FilePath)
+  | [] => .ok none
+  | ["--write-owned", path] => .ok (some path)
+  | _ => .error "usage: audit_axioms [--write-owned PATH]"
+
+/-- Write non-private, non-internal owned theorem/definition names to `path`, verifying all
+`required` milestone theorems are included. -/
+def writeOwnedDecls (env : Environment) (path : System.FilePath) (required : List Name) :
+    IO Unit := do
+  let mut owned : Array Name := #[]
+  let mut ownedSet : NameSet := {}
+  for (name, info) in env.constants.map₁.toList do
+    unless isOwned env name do continue
+    if isPrivateName name || name.isInternal then continue
+    match info with
+    | .thmInfo _ | .defnInfo _ | .opaqueInfo _ =>
+      owned := owned.push name
+      ownedSet := ownedSet.insert name
+    | _ => pure ()
+  for req in required do
+    unless ownedSet.contains req do
+      throw <|
+        IO.userError s!"audit_axioms: required theorem {req} missing from owned export list"
+  let sorted := owned.qsort Name.lt
+  let text := String.intercalate "\n" (sorted.toList.map toString) ++ "\n"
+  IO.FS.writeFile path text
+
 end BotgeCoreLean.AuditAxioms
 
 open BotgeCoreLean.AuditAxioms in
-def main : IO UInt32 := do
+def main (args : List String) : IO UInt32 := do
+  let writeOwnedPath ← match parseArgs args with
+    | .ok p => pure p
+    | .error err =>
+      IO.eprintln s!"audit_axioms: {err}"
+      return 1
   initSearchPath (← findSysroot)
   let rawEnv ← importModules #[{ module := `BotgeCoreLean, importAll := true }] {}
     (trustLevel := 0) (level := .private)
@@ -117,6 +150,8 @@ def main : IO UInt32 := do
         failures := failures.push s!"milestone theorem {name} is external"
     | _ => failures := failures.push s!"missing milestone theorem {name}"
   if failures.isEmpty then
+    if let some path := writeOwnedPath then
+      writeOwnedDecls env path milestoneTheorems
     IO.println s!"audit_axioms: {auditedTheorems} theorems and {auditedDefs} definitions use only \
       {allowedAxioms}; {milestoneTheorems.length} milestone theorems verified."
     return 0

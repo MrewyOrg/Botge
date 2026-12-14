@@ -12,6 +12,7 @@ use anyhow::Result;
 use tempfile::tempdir;
 
 use super::{ControlLock, LockMode, LockOutcome};
+use crate::compose::tests::assert_err_contains;
 
 #[test]
 fn shared_and_exclusive_lock_semantics_hold() -> Result<()> {
@@ -28,6 +29,10 @@ fn shared_and_exclusive_lock_semantics_hold() -> Result<()> {
   assert_matches!(excl_while_shared, LockOutcome::Busy);
 
   drop(shared_one);
+  assert_matches!(
+    ControlLock::try_acquire(&lock_path, LockMode::Exclusive)?,
+    LockOutcome::Busy
+  );
   drop(shared_two);
 
   let excl = ControlLock::try_acquire(&lock_path, LockMode::Exclusive)?;
@@ -45,49 +50,49 @@ fn shared_and_exclusive_lock_semantics_hold() -> Result<()> {
   assert_ne!(format!("{reacquired:?}"), "");
 
   let temp_file = tempfile::tempfile()?;
-  assert_matches!(
+  assert_err_contains(
     super::map_try_lock_outcome(
       Err(std::fs::TryLockError::Error(std::io::Error::other("io"))),
       temp_file,
     ),
-    Err(_)
+    "advisory lock",
   );
 
   let symlink_target = dir.path().join("target.lock");
   std::fs::write(&symlink_target, b"")?;
   let symlink_lock = dir.path().join("sym.lock");
   std::os::unix::fs::symlink(&symlink_target, &symlink_lock)?;
-  assert_matches!(
+  assert_err_contains(
     ControlLock::try_acquire(&symlink_lock, LockMode::Exclusive),
-    Err(_)
+    "open lock file",
   );
 
   let dir_lock = dir.path().join("dir.lock");
   std::fs::create_dir_all(&dir_lock)?;
-  assert_matches!(
+  assert_err_contains(
     ControlLock::try_acquire(&dir_lock, LockMode::Exclusive),
-    Err(_)
+    "open lock file",
   );
   assert_ne!(format!("{:?}", LockMode::Shared), "");
 
   // Passing an existing directory, a path under a regular file, or an empty path triggers an error.
   let regular_file = dir.path().join("regular");
   std::fs::write(&regular_file, b"x")?;
-  assert_matches!(
+  assert_err_contains(
     ControlLock::try_acquire(&regular_file.join("lock"), LockMode::Exclusive),
-    Err(_)
+    "lock directory",
   );
-  assert_matches!(
+  assert_err_contains(
     ControlLock::try_acquire(dir.path(), LockMode::Exclusive),
-    Err(_)
+    "open lock file",
   );
-  assert_matches!(
+  assert_err_contains(
     ControlLock::try_acquire(Path::new(""), LockMode::Exclusive),
-    Err(_)
+    "parent directory",
   );
-  assert_matches!(
+  assert_err_contains(
     ControlLock::try_acquire(Path::new("/dev/null"), LockMode::Exclusive),
-    Err(_)
+    "regular file",
   );
   Ok(())
 }

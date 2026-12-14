@@ -1,7 +1,8 @@
 # iOS guidance
 
-These rules add to the [root guidance](../AGENTS.md) for the SwiftUI app; the [iOS guide](README.md)
-covers setup, signing and troubleshooting, and SwiftFormat and SwiftLint enforce the rest.
+These rules add to the [root guidance](../AGENTS.md) for the SwiftUI app; the
+[iOS guide](../docs/src/content/docs/development/ios.md) covers setup, signing and troubleshooting,
+and SwiftFormat and SwiftLint enforce the rest.
 
 Edit `project.yml`, not the generated Xcode project, and regenerate it after adding files. SwiftLint
 runs in every build, so even temporary code must pass it.

@@ -21,12 +21,16 @@ export default defineConfig({
       title: 'Botge',
       description:
         '7TV emotes for Discord, in chat, in an Activity, and on iPhone, Mac, Android, and Windows.',
-      logo: { src: './src/assets/botge-icon.png', alt: 'Botge logo' },
+      logo: { src: './src/assets/botge-icon-christmas.jpeg', alt: 'Botge logo' },
       favicon: '/favicon.png',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/MrewyOrg/Botge' }],
       editLink: { baseUrl: 'https://github.com/MrewyOrg/Botge/edit/dev/docs/' },
       customCss: ['./src/styles/custom.scss', 'katex/dist/katex.min.css'],
-      plugins: [starlightLinksValidator({ exclude: ['/Botge/api/**', '/api/**'] })],
+      plugins: [
+        starlightLinksValidator({
+          exclude: ['/Botge/api/**', '/api/**', '/Botge/papers/**', '/papers/**']
+        })
+      ],
       sidebar: [
         { label: 'Getting Started', items: [{ autogenerate: { directory: 'getting-started' } }] },
         { label: 'User Guide', items: [{ autogenerate: { directory: 'user-guide' } }] },

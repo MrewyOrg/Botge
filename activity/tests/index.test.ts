@@ -3,6 +3,7 @@
 import { expect, test, vi } from 'vitest';
 
 import { click, element, sdk, waitForText } from './fixtures/activity-page.ts';
+import { FakeSocket } from './fixtures/fake-socket.ts';
 
 test('uses the demo when the curated catalog is empty', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([])));
@@ -19,49 +20,29 @@ test('reports a failed curated catalog load', async () => {
   expect(error).toHaveBeenCalledOnce();
 });
 
-/** Plays the game server's part of the room connection. */
-class FakeSocket extends EventTarget {
-  public static readonly OPEN = 1 as const;
-  public static last: FakeSocket | undefined;
-  public readonly sent: string[] = [];
-  public readyState = 0;
-
-  public constructor() {
-    super();
-    FakeSocket.last = this;
-  }
-
-  public send(data: string): void {
-    this.sent.push(data);
-  }
-
-  public close(): void {
-    this.readyState = 3;
-  }
-
-  public accept(players: readonly string[]): void {
-    this.readyState = FakeSocket.OPEN;
-    this.dispatchEvent(new Event('open'));
-    const state = {
-      phase: 'lobby',
-      round: 0,
-      rounds: 0,
-      roundMs: 20_000,
-      players: players.map((id) => ({ id, score: 0 })),
-      guesses: []
-    } as const;
-    this.dispatchEvent(
-      new MessageEvent('message', { data: JSON.stringify({ type: 'state', state }) })
-    );
-  }
+/** Delivers a lobby room state to an open mock game socket. */
+function acceptLobby(
+  socket: Readonly<Pick<FakeSocket, 'open' | 'receive'>>,
+  players: readonly string[]
+): void {
+  socket.open();
+  const state = {
+    phase: 'lobby',
+    round: 0,
+    rounds: 0,
+    roundMs: 20_000,
+    players: players.map((id) => ({ id, score: 0 })),
+    guesses: []
+  } as const;
+  socket.receive(JSON.stringify({ type: 'state', state }));
 }
 
 /** Opens the Guess tab inside Discord and returns the join request bodies. */
 async function openGame(): Promise<readonly unknown[]> {
   vi.stubGlobal('location', new URL('https://12345.discordsays.com/'));
   vi.stubEnv('VITE_ENABLE_ACTIVITY_GAME', 'true');
+  FakeSocket.reset();
   vi.stubGlobal('WebSocket', FakeSocket);
-  FakeSocket.last = undefined;
   sdk.ready.mockResolvedValue();
   sdk.commands.authorize.mockResolvedValue({ code: 'oauth-code' });
   const joins: unknown[] = [];
@@ -83,7 +64,7 @@ async function openGame(): Promise<readonly unknown[]> {
   });
   click('#game-link');
   await vi.waitFor(() => {
-    expect(FakeSocket.last).toBeDefined();
+    expect(FakeSocket.created).toHaveLength(1);
   });
   return joins;
 }
@@ -108,7 +89,7 @@ test('names the players of a Discord game room from the participant list', async
     expect.any(Function)
   );
 
-  FakeSocket.last?.accept(['42', '7', '8', '1239']);
+  acceptLobby(FakeSocket.latest(), ['42', '7', '8', '1239']);
   const players = element('#game-players');
   await waitForText('#game-players', 'Nick');
   expect(players.textContent).toContain('seven');
@@ -125,7 +106,7 @@ test('keeps the game usable when Discord withholds the participant list', async 
   sdk.subscribe.mockResolvedValue();
   sdk.commands.getInstanceConnectedParticipants.mockRejectedValue(new Error('Denied'));
   await openGame();
-  FakeSocket.last?.accept(['42']);
+  acceptLobby(FakeSocket.latest(), ['42']);
   await waitForText('#game-players', 'Player 42');
   expect(error).toHaveBeenCalledOnce();
 });

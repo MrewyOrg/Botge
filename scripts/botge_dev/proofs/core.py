@@ -4,9 +4,22 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Annotated
+
+import cyclopts
 
 from botge_dev.core.paths import repo_root
-from botge_dev.proofs.common import scan_lean
+from botge_dev.core.process import require_tool
+from botge_dev.proofs.common import (
+    STRICT_FORBIDDEN_LEAN,
+    ParanoidConfig,
+    discover_leanchecker_modules,
+    run_leancheckers,
+    run_paranoid_checkers,
+    scan_lean,
+)
+
+LAKE_HINT = 'install elan and run `lake build` in proofs/lean.'
 
 
 def run_checked(cmd: list[str], *, cwd: Path) -> str:
@@ -19,12 +32,26 @@ def run_checked(cmd: list[str], *, cwd: Path) -> str:
 
 
 def scan_core_lean(root: Path) -> list[str]:
-    """Return any forbidden-construct violations in `proofs/lean/BotgeCoreLean`."""
+    """Return any forbidden-construct violations in `proofs/lean/`."""
     lean_root = root / 'proofs' / 'lean'
+    root_module = lean_root / 'BotgeCoreLean.lean'
+    sources = sorted(lean_root.glob('BotgeCoreLean/**/*.lean'))
+    if root_module.is_file():
+        sources = [root_module, *sources]
     return scan_lean(
-        sorted(lean_root.glob('BotgeCoreLean/**/*.lean')),
+        sources,
         root=root,
-        check_formatting=False,
+        check_formatting=True,
+        extra_patterns=STRICT_FORBIDDEN_LEAN,
+    )
+
+
+def leanchecker_modules(root: Path) -> tuple[str, ...]:
+    """Discover compiled `BotgeCoreLean.*` library modules for `leanchecker`."""
+    return discover_leanchecker_modules(
+        root / 'proofs' / 'lean',
+        'BotgeCoreLean',
+        exclude=('AuditAxioms.lean', 'Conformance.lean', 'CatalogConformance.lean'),
     )
 
 
@@ -56,6 +83,7 @@ def check_random_traces(
     *,
     prefix: str = RANDOM_PREFIX,
     lean_exe: tuple[str, ...] = ('conformance_traces', '--traces'),
+    lake: str = 'lake',
 ) -> int:
     """Replay a Rust test's random traces through a Lean runner and require identical outcomes."""
     pairs = random_traces(rust_out, prefix)
@@ -66,7 +94,7 @@ def check_random_traces(
     with tempfile.TemporaryDirectory(prefix='botge-core-traces-') as temporary:
         traces = Path(temporary) / 'traces.txt'
         traces.write_text(''.join(f'{trace}\n' for trace, _ in pairs), encoding='utf-8')
-        lean_out = run_checked(['lake', 'exe', *lean_exe, str(traces)], cwd=lean_root).splitlines()
+        lean_out = run_checked([lake, 'exe', *lean_exe, str(traces)], cwd=lean_root).splitlines()
     if len(lean_out) != len(pairs):
         print(
             f'conformance mismatch: Lean replayed {len(lean_out)} of {len(pairs)} {label} traces',
@@ -87,8 +115,13 @@ def check_random_traces(
     return 0
 
 
-def check_core_proofs(root: Path) -> int:
-    """Run Lean hygiene, build, axiom audit, and Lean-vs-Rust conformance."""
+def check_core_proofs(
+    root: Path,
+    *,
+    paranoid: bool = False,
+    include_nanoda: bool = True,
+) -> int:
+    """Run Lean hygiene, build, axiom audit, optional paranoid kernels, and Rust conformance."""
     lean_root = root / 'proofs' / 'lean'
     violations = scan_core_lean(root)
     if violations:
@@ -96,13 +129,32 @@ def check_core_proofs(root: Path) -> int:
             print(item, file=sys.stderr)
         return 1
 
-    run_checked(['lake', 'build'], cwd=lean_root)
-    audit_out = run_checked(['lake', 'exe', 'audit_axioms'], cwd=lean_root).strip()
-    print(audit_out)
+    lake = require_tool('lake', hint=LAKE_HINT)
+    run_checked([lake, 'build'], cwd=lean_root)
+    modules = leanchecker_modules(root)
+    if modules:
+        run_leancheckers(lake, modules, lean_root)
+    if paranoid:
+        with tempfile.TemporaryDirectory(prefix='botge-core-owned-') as owned_dir:
+            owned_path = Path(owned_dir) / 'owned.txt'
+            audit_out = run_checked(
+                [lake, 'exe', 'audit_axioms', '--write-owned', str(owned_path)],
+                cwd=lean_root,
+            ).strip()
+            print(audit_out)
+            run_paranoid_checkers(
+                lake,
+                'BotgeCoreLean',
+                lean_root,
+                config=ParanoidConfig(include_nanoda=include_nanoda, owned_path=owned_path),
+            )
+    else:
+        audit_out = run_checked([lake, 'exe', 'audit_axioms'], cwd=lean_root).strip()
+        print(audit_out)
 
     lean_trace = [
         line.strip()
-        for line in run_checked(['lake', 'exe', 'conformance_traces'], cwd=lean_root).splitlines()
+        for line in run_checked([lake, 'exe', 'conformance_traces'], cwd=lean_root).splitlines()
         if line.strip()
     ]
 
@@ -134,7 +186,7 @@ def check_core_proofs(root: Path) -> int:
         return 1
 
     print(f'conformance: {len(lean_trace)} trace steps match between Lean and Rust.')
-    if check_random_traces(lean_root, rust_out):
+    if check_random_traces(lean_root, rust_out, lake=lake):
         return 1
 
     catalog_out = run_checked(
@@ -151,10 +203,26 @@ def check_core_proofs(root: Path) -> int:
         cwd=root,
     )
     return check_random_traces(
-        lean_root, catalog_out, prefix=CATALOG_PREFIX, lean_exe=('catalog_traces',)
+        lean_root,
+        catalog_out,
+        prefix=CATALOG_PREFIX,
+        lean_exe=('catalog_traces',),
+        lake=lake,
     )
 
 
-def core_command() -> None:
+def core_command(
+    *,
+    paranoid: Annotated[
+        bool,
+        cyclopts.Parameter(help='Run bundled external Lean 4 kernels over the exported proofs.'),
+    ] = False,
+    skip_nanoda: Annotated[
+        bool,
+        cyclopts.Parameter(help='Omit `nanoda_bin` when running `--paranoid`.'),
+    ] = False,
+) -> None:
     """Run core Lean proofs and their Rust conformance traces."""
-    raise SystemExit(check_core_proofs(repo_root()))
+    raise SystemExit(
+        check_core_proofs(repo_root(), paranoid=paranoid, include_nanoda=not skip_nanoda)
+    )

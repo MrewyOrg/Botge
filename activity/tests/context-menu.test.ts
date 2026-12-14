@@ -1,13 +1,26 @@
 // @vitest-environment jsdom
 
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { createContextMenu } from '../src/context-menu.ts';
 import { requireValue } from '../src/validation.ts';
 
+const menus: ReturnType<typeof createContextMenu>[] = [];
+
+function createTrackedMenu(): ReturnType<typeof createContextMenu> {
+  const menu = createContextMenu();
+  menus.push(menu);
+  return menu;
+}
+
 beforeEach(() => {
   document.body.innerHTML =
     '<button id="tile">Emote</button><div id="emote-context-menu" hidden></div>';
+});
+
+afterEach(() => {
+  for (const menu of menus) menu.dispose();
+  menus.length = 0;
 });
 
 function fixture(): Readonly<{ tile: HTMLButtonElement; menu: HTMLElement }> {
@@ -22,7 +35,7 @@ test('opens beside the pointer and clamps to the viewport', () => {
   Object.defineProperty(menu, 'offsetWidth', { value: 160 });
   Object.defineProperty(menu, 'offsetHeight', { value: 80 });
   const action = vi.fn();
-  const context = createContextMenu();
+  const context = createTrackedMenu();
   context.open(tile, window.innerWidth, window.innerHeight, [{ label: 'Compose', run: action }]);
   expect(menu.style.left).toBe(`${window.innerWidth - 168}px`);
   expect(menu.style.top).toBe(`${window.innerHeight - 88}px`);
@@ -35,7 +48,7 @@ test('opens beside the pointer and clamps to the viewport', () => {
 
 test('uses the tile as a keyboard anchor and supports navigation and dismissal', () => {
   const { tile, menu } = fixture();
-  const context = createContextMenu();
+  const context = createTrackedMenu();
   const actions = [
     { label: 'Compose', run: vi.fn() },
     { label: 'Details', run: vi.fn() }
@@ -73,7 +86,7 @@ test('uses the tile as a keyboard anchor and supports navigation and dismissal',
 
 test('starts pointer-opened menu navigation at the first or last action', () => {
   const { tile, menu } = fixture();
-  const context = createContextMenu();
+  const context = createTrackedMenu();
   const actions = [
     { label: 'Compose', run: vi.fn() },
     { label: 'Remove', run: vi.fn() },
@@ -104,7 +117,7 @@ test('tracks native popover dismissal and restores focus on explicit dismissal',
     .spyOn(menu, 'matches')
     .mockImplementation((selector) => (selector === ':popover-open' ? open : matches(selector)));
   try {
-    const context = createContextMenu();
+    const context = createTrackedMenu();
     const actions = [{ label: 'Details', run: vi.fn() }] as const;
     context.open(tile, 0, 0, actions);
     expect(show).toHaveBeenCalledWith({ source: tile });
@@ -128,7 +141,7 @@ test('tracks native popover dismissal and restores focus on explicit dismissal',
 test('keeps the fallback menu open through a pointer down on its trigger', () => {
   const { tile, menu } = fixture();
   tile.setAttribute('aria-haspopup', 'menu');
-  const context = createContextMenu();
+  const context = createTrackedMenu();
   context.open(tile, 0, 0, [{ label: 'Details', run: vi.fn() }]);
   tile.dispatchEvent(new Event('pointerdown', { bubbles: true }));
   expect(menu.hidden).toBe(false);

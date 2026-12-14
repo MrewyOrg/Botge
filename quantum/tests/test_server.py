@@ -5,7 +5,6 @@ import os
 import re
 import sys
 import threading
-import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -39,6 +38,7 @@ class ApiResponse(Protocol):
 
     status_code: int
     text: str
+    headers: Mapping[str, str]
 
     def json(self) -> dict[str, object]:
         """Decode the JSON response body."""
@@ -110,11 +110,15 @@ class StubRunner:
         self,
         batches: list[object],
         *,
-        delay_seconds: float = 0.0,
+        entered: threading.Event | None = None,
+        release: threading.Event | None = None,
+        error: Exception | None = None,
     ) -> None:
         """Initialize a stub with scripted batch results and concurrency tracking."""
         self.batches = list(batches)
-        self.delay_seconds = delay_seconds
+        self.entered = entered
+        self.release = release
+        self.error = error
         self.calls: list[tuple[int, int, int, int]] = []
         self.initialized = 0
         self.closed = 0
@@ -137,8 +141,13 @@ class StubRunner:
             self.max_active = max(self.max_active, self.active)
             self.calls.append((shots, base_bits, overlay_bits, steps))
         try:
-            if self.delay_seconds > 0.0:
-                time.sleep(self.delay_seconds)
+            if self.entered is not None:
+                self.entered.set()
+            if self.release is not None and not self.release.wait(timeout=5.0):
+                msg = 'Timed out waiting for test barrier release'
+                raise RuntimeError(msg)
+            if self.error is not None:
+                raise self.error
             if len(self.batches) > 1:
                 return self.batches.pop(0)
             return self.batches[0]
@@ -148,23 +157,7 @@ class StubRunner:
 
 
 class SidecarApiTests(unittest.TestCase):
-    """Exercise health, auth, validation, sampling, and concurrency serialization."""
-
-    live_runner: server.QSharpEntangleRunner
-    lazy_sample: object
-
-    @override
-    @classmethod
-    def setUpClass(cls) -> None:
-        """Lazily initialize the shared CPU Q# engine once for live simulation tests."""
-        cls.live_runner = server.QSharpEntangleRunner()
-        cls.lazy_sample = cls.live_runner.run_entangle(1, 1, 1, 1)
-
-    @override
-    @classmethod
-    def tearDownClass(cls) -> None:
-        """Shut down the shared Q# worker thread cleanly."""
-        cls.live_runner.close()
+    """Exercise offline health, auth, validation, sampling, and locking."""
 
     def test_healthz_needs_no_authorization(self) -> None:
         """GET /healthz returns CPU status without the bearer secret."""
@@ -200,13 +193,6 @@ class SidecarApiTests(unittest.TestCase):
             self.assertEqual(client.get('/docs').status_code, 200)
             self.assertEqual(client.post('/v1/entangle', json={}).status_code, 401)
 
-    def test_qdk_telemetry_is_disabled_after_initialization(self) -> None:
-        """Initializing the real Q# runner sets QDK_PYTHON_TELEMETRY=none and binds Result."""
-        self.assertIsInstance(self.lazy_sample, list)
-        self.assertEqual(os.environ.get('QDK_PYTHON_TELEMETRY'), 'none')
-        self.live_runner.initialize()
-        self.assertEqual(self.live_runner.result_type.__name__, 'Result')
-
     def test_uninitialized_runner_has_no_result_type(self) -> None:
         """Reading the result type before initialization fails instead of guessing."""
         with self.assertRaisesRegex(RuntimeError, 'not initialized'):
@@ -230,6 +216,7 @@ class SidecarApiTests(unittest.TestCase):
                 )
                 self.assertEqual(resp.status_code, 401)
                 self.assertEqual(resp.json(), {'detail': 'unauthorized'})
+                self.assertEqual(resp.headers.get('www-authenticate'), 'Bearer')
 
             # Authentication runs before body validation, even for a malformed body.
             for bad_body in ({'base_pool_size': 1}, {'unknown': True}):
@@ -274,6 +261,29 @@ class SidecarApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 503)
         self.assertFalse(lock.locked())
         self.assertEqual(len(stub.calls), 1)
+
+    def test_pre_expired_deadline_stops_before_first_shot(self) -> None:
+        """A deadline already expired when the lock is acquired never samples."""
+        stub = StubRunner([[shot(0, 1, 0, 1)]])
+        lock = threading.Lock()
+        request = server.EntangleRequest(base_pool_size=3, overlay_pool_size=2, steps=1)
+        with self.assertRaises(HTTPException) as raised:
+            server.sample_entangle(request, stub, lock, deadline=5.0, clock=lambda: 5.0)
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertFalse(lock.locked())
+        self.assertEqual(stub.calls, [])
+
+    def test_runner_exception_releases_lock(self) -> None:
+        """An unexpected runner exception still releases the admission lock cleanly."""
+        stub = StubRunner([[shot(0, 1, 0, 1)]], error=RuntimeError('qdk boom'))
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
+        with client_for(app, raise_server_exceptions=False) as client:
+            res = client.post('/v1/entangle', json={'base_pool_size': 2, 'overlay_pool_size': 2})
+            self.assertEqual(res.status_code, 500)
+        stub.error = None
+        with client_for(app) as client:
+            ok = client.post('/v1/entangle', json={'base_pool_size': 2, 'overlay_pool_size': 2})
+            self.assertEqual(ok.status_code, 200)
 
     def test_secret_ignores_surrounding_whitespace(self) -> None:
         """A padded secret matches its trimmed token."""
@@ -352,8 +362,12 @@ class SidecarApiTests(unittest.TestCase):
             {'base_pool_size': True, 'overlay_pool_size': 2},
             {'base_pool_size': 4, 'overlay_pool_size': True},
             {'base_pool_size': 4, 'overlay_pool_size': 2, 'steps': True},
-            {'base_pool_size': 4, 'overlay_pool_size': 2, 'extra': 1},
+            {'base_pool_size': 2.0, 'overlay_pool_size': 2},
+            {'base_pool_size': '4', 'overlay_pool_size': 2},
+            {'base_pool_size': -1, 'overlay_pool_size': 2},
+            {'base_pool_size': None, 'overlay_pool_size': 2},
             {'base_pool_size': 4},
+            {'base_pool_size': 4, 'overlay_pool_size': 2, 'extra': 1},
             # n_b = 10 and n_o = 7: 17 qubits exceed the 16-qubit budget.
             {'base_pool_size': 513, 'overlay_pool_size': 65},
             {'base_pool_size': 1024, 'overlay_pool_size': 65},
@@ -363,40 +377,6 @@ class SidecarApiTests(unittest.TestCase):
                 with self.subTest(payload=payload):
                     response = client.post('/v1/entangle', json=payload)
                     self.assertEqual(response.status_code, 422, response.text)
-
-    def test_live_qsharp_samples_in_pool_indices(self) -> None:
-        """Sample on the real Base-profile Q# runner, including both 16-qubit maxima."""
-        app = server.create_app(secret=TEST_SECRET, runner=self.live_runner)
-        cases: tuple[tuple[int, int, int], ...] = (
-            (2, 2, 2),
-            (3, 3, 4),
-            (5, 100, 10),
-            (512, 128, 16),
-            (1024, 64, 16),
-        )
-        with client_for(app) as client:
-            for base_size, overlay_size, expected_qubits in cases:
-                with self.subTest(base=base_size, overlay=overlay_size):
-                    response = client.post(
-                        '/v1/entangle',
-                        json={
-                            'base_pool_size': base_size,
-                            'overlay_pool_size': overlay_size,
-                            'steps': 3,
-                        },
-                    )
-                    self.assertEqual(response.status_code, 200, response.text)
-                    body = response.json()
-                    self.assertEqual(set(body), {'mode', 'qubits', 'base_index', 'overlay_index'})
-                    self.assertEqual(body['mode'], 'entangle')
-                    self.assertEqual(body['qubits'], expected_qubits)
-                    base_idx = body['base_index']
-                    overlay_idx = body['overlay_index']
-                    self.assertIsInstance(base_idx, int)
-                    self.assertIsInstance(overlay_idx, int)
-                    if isinstance(base_idx, int) and isinstance(overlay_idx, int):
-                        self.assertIn(base_idx, range(base_size))
-                        self.assertIn(overlay_idx, range(overlay_size))
 
     def test_rejection_sampling_accepts_the_second_single_shot(self) -> None:
         """Reject an out-of-pool shot, then accept the next single shot."""
@@ -443,20 +423,33 @@ class SidecarApiTests(unittest.TestCase):
 
     def test_lock_serializes_concurrent_entangle_requests(self) -> None:
         """Concurrent POST /v1/entangle requests never enter the Q# runner simultaneously."""
-        stub = StubRunner([[shot(0, 1, 1, 1)]], delay_seconds=0.05)
+        entered = threading.Event()
+        second_started = threading.Event()
+        release = threading.Event()
+        stub = StubRunner([[shot(0, 1, 1, 1)]], entered=entered, release=release)
         app = server.create_app(secret=TEST_SECRET, runner=stub)
         with client_for(app) as client:
 
-            def invoke(_idx: int) -> int:
+            def invoke(*, started: threading.Event | None = None) -> int:
+                if started is not None:
+                    started.set()
                 return client.post(
                     '/v1/entangle',
                     json={'base_pool_size': 2, 'overlay_pool_size': 2},
                 ).status_code
 
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                statuses = list(pool.map(invoke, range(4)))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(invoke)
+                self.assertTrue(entered.wait(timeout=5.0))
+                second = pool.submit(invoke, started=second_started)
+                self.assertTrue(second_started.wait(timeout=5.0))
+                # While first holds the sampling lock, second cannot enter the runner.
+                self.assertEqual(len(stub.calls), 1)
+                self.assertEqual(stub.max_active, 1)
+                release.set()
+                statuses = [first.result(timeout=5.0), second.result(timeout=5.0)]
 
-        self.assertEqual(statuses, [200, 200, 200, 200])
+        self.assertEqual(statuses, [200, 200])
         self.assertEqual(stub.max_active, 1)
         self.assertEqual(stub.closed, 1)
 
@@ -506,6 +499,73 @@ class SidecarApiTests(unittest.TestCase):
         self.assertEqual(server.MAX_QUBITS, budget['max_qubits'])
         self.assertEqual(server.MAX_STEPS, budget['max_level'])
         self.assertEqual(server.DEFAULT_STEPS, budget['default_level'])
+
+
+class LiveQSharpSidecarTests(unittest.TestCase):
+    """Exercise the real `QSharpEntangleRunner` lifecycle and sampling bounds."""
+
+    live_runner: server.QSharpEntangleRunner
+    lazy_sample: object
+    _prior_telemetry: str | None
+
+    @override
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Lazily initialize the shared CPU Q# engine once for live simulation tests."""
+        cls._prior_telemetry = os.environ.get('QDK_PYTHON_TELEMETRY')
+        cls.live_runner = server.QSharpEntangleRunner()
+        cls.lazy_sample = cls.live_runner.run_entangle(1, 1, 1, 1)
+
+    @override
+    @classmethod
+    def tearDownClass(cls) -> None:
+        """Shut down the shared Q# worker thread and restore telemetry env."""
+        cls.live_runner.close()
+        if cls._prior_telemetry is None:
+            os.environ.pop('QDK_PYTHON_TELEMETRY', None)
+        else:
+            os.environ['QDK_PYTHON_TELEMETRY'] = cls._prior_telemetry
+
+    def test_qdk_telemetry_is_disabled_after_initialization(self) -> None:
+        """Initializing the real Q# runner sets QDK_PYTHON_TELEMETRY=none and binds Result."""
+        self.assertIsInstance(self.lazy_sample, list)
+        self.assertEqual(os.environ.get('QDK_PYTHON_TELEMETRY'), 'none')
+        self.live_runner.initialize()
+        self.assertEqual(self.live_runner.result_type.__name__, 'Result')
+
+    def test_live_qsharp_samples_in_pool_indices(self) -> None:
+        """Sample on the real Base-profile Q# runner, including both 16-qubit maxima."""
+        app = server.create_app(secret=TEST_SECRET, runner=self.live_runner)
+        cases: tuple[tuple[int, int, int], ...] = (
+            (2, 2, 2),
+            (3, 3, 4),
+            (5, 100, 10),
+            (512, 128, 16),
+            (1024, 64, 16),
+        )
+        with client_for(app) as client:
+            for base_size, overlay_size, expected_qubits in cases:
+                with self.subTest(base=base_size, overlay=overlay_size):
+                    response = client.post(
+                        '/v1/entangle',
+                        json={
+                            'base_pool_size': base_size,
+                            'overlay_pool_size': overlay_size,
+                            'steps': 3,
+                        },
+                    )
+                    self.assertEqual(response.status_code, 200, response.text)
+                    body = response.json()
+                    self.assertEqual(set(body), {'mode', 'qubits', 'base_index', 'overlay_index'})
+                    self.assertEqual(body['mode'], 'entangle')
+                    self.assertEqual(body['qubits'], expected_qubits)
+                    base_idx = body['base_index']
+                    overlay_idx = body['overlay_index']
+                    self.assertIsInstance(base_idx, int)
+                    self.assertIsInstance(overlay_idx, int)
+                    if isinstance(base_idx, int) and isinstance(overlay_idx, int):
+                        self.assertIn(base_idx, range(base_size))
+                        self.assertIn(overlay_idx, range(overlay_size))
 
 
 if __name__ == '__main__':

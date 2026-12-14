@@ -6,14 +6,13 @@
   reason = "Unit tests propagate Result and use assertions"
 )]
 
-use std::assert_matches;
-
 use anyhow::Result;
 
 use super::{
   CommandRunner as _, CommandSpec, SysEnv as _, SystemEnv, SystemRunner, parse_os_release,
   parse_proc_status_uid,
 };
+use crate::compose::tests::assert_err_contains;
 
 #[test]
 fn parse_os_release_validates_supported_distros() -> Result<()> {
@@ -32,22 +31,25 @@ fn parse_os_release_validates_supported_distros() -> Result<()> {
     "NO_EQUALS\nPRETTY_NAME=\"Alpine\"\nID=alpine\nVERSION_ID=3.20\nVERSION_CODENAME=edge\n";
   assert!(!parse_os_release(alpine)?.is_supported());
 
-  assert_matches!(parse_os_release("ID=debian\nVERSION_ID=13\n"), Err(_));
-  assert_matches!(
+  assert_err_contains(
+    parse_os_release("ID=debian\nVERSION_ID=13\n"),
+    "VERSION_CODENAME",
+  );
+  assert_err_contains(
     parse_os_release("ID=\nVERSION_ID=13\nVERSION_CODENAME=trixie\n"),
-    Err(_)
+    "ID",
   );
-  assert_matches!(
+  assert_err_contains(
     parse_os_release("ID=debian\nVERSION_ID=\nVERSION_CODENAME=trixie\n"),
-    Err(_)
+    "VERSION_ID",
   );
-  assert_matches!(
+  assert_err_contains(
     parse_os_release("ID=debian\nVERSION_CODENAME=trixie\n"),
-    Err(_)
+    "VERSION_ID",
   );
-  assert_matches!(
+  assert_err_contains(
     parse_os_release("VERSION_ID=13\nVERSION_CODENAME=trixie\n"),
-    Err(_)
+    "ID",
   );
   Ok(())
 }
@@ -56,9 +58,12 @@ fn parse_os_release_validates_supported_distros() -> Result<()> {
 fn parse_proc_status_uid_reads_effective_uid() -> Result<()> {
   let status = "Name:\tbotge-control\nUid:\t1000\t0\t0\t0\nGid:\t1000\t1000\t1000\t1000\n";
   assert_eq!(parse_proc_status_uid(status)?, 0);
-  assert_matches!(parse_proc_status_uid("Name:\tx\n"), Err(_));
-  assert_matches!(parse_proc_status_uid("Uid:\t1000\n"), Err(_));
-  assert_matches!(parse_proc_status_uid("Uid:\t1000\tabc\n"), Err(_));
+  assert_err_contains(parse_proc_status_uid("Name:\tx\n"), "/proc/self/status");
+  assert_err_contains(parse_proc_status_uid("Uid:\t1000\n"), "/proc/self/status");
+  assert_err_contains(
+    parse_proc_status_uid("Uid:\t1000\tabc\n"),
+    "/proc/self/status",
+  );
   Ok(())
 }
 
@@ -77,7 +82,7 @@ async fn system_runner_and_env_execute_basic_queries() -> Result<()> {
   assert!(!failed.is_success());
 
   let missing = CommandSpec::new("/nonexistent-botge-control-binary");
-  assert_matches!(SystemRunner.run(&missing).await, Err(_));
+  assert_err_contains(SystemRunner.run(&missing).await, "nonexistent");
 
   let env = SystemEnv;
   let uid = env.effective_uid().await?;
@@ -92,9 +97,9 @@ async fn system_runner_and_env_execute_basic_queries() -> Result<()> {
     "ID=debian\nVERSION_ID=\"13\"\nVERSION_CODENAME=trixie\n",
   )?;
   assert!(super::read_os_release_from(&os_file)?.is_supported());
-  assert_matches!(
+  assert_err_contains(
     super::read_os_release_from(&dir.path().join("missing")),
-    Err(_)
+    "os-release",
   );
   Ok(())
 }

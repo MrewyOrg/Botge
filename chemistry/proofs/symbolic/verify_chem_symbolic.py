@@ -17,15 +17,29 @@ MAX_EXCLUDED = 2
 DEFAULT_AVOID_POOL = 3
 ATLAS_SIZE = 32
 
-REACTIONS_STOICHIOMETRY: tuple[tuple[str, dict[str, int], dict[str, int], dict[str, int]], ...] = (
-    ('diels_alder', {'C': 4}, {'C': 4, 'O': 3}, {}),
-    ('fischer_esterification', {'C': 2, 'O': 2}, {'C': 1, 'O': 1}, {'O': 1}),
-    ('imine_condensation', {'C': 7, 'O': 1}, {'C': 6, 'N': 1}, {'O': 1}),
-    ('amide_coupling', {'C': 2, 'O': 1, 'Cl': 1}, {'C': 6, 'N': 1}, {'Cl': 1}),
-    ('williamson_sn2', {'C': 1, 'O': 1}, {'C': 4, 'Br': 1}, {'Br': 1}),
-    ('aldol_condensation', {'C': 3, 'O': 1}, {'C': 7, 'O': 1}, {'O': 1}),
-    ('michael_addition', {'C': 5, 'O': 2}, {'C': 4, 'O': 2}, {}),
-    ('suzuki_miyaura', {'C': 6, 'Br': 1}, {'C': 6, 'B': 1, 'O': 2}, {'B': 1, 'O': 2, 'Br': 1}),
+REACTIONS_STOICHIOMETRY: tuple[
+    tuple[str, dict[str, int], dict[str, int], dict[str, int], dict[str, int]], ...
+] = (
+    ('diels_alder', {'C': 4}, {'C': 4, 'O': 3}, {'C': 8, 'O': 3}, {}),
+    ('fischer_esterification', {'C': 2, 'O': 2}, {'C': 1, 'O': 1}, {'C': 3, 'O': 2}, {'O': 1}),
+    ('imine_condensation', {'C': 7, 'O': 1}, {'C': 6, 'N': 1}, {'C': 13, 'N': 1}, {'O': 1}),
+    (
+        'amide_coupling',
+        {'C': 2, 'O': 1, 'Cl': 1},
+        {'C': 6, 'N': 1},
+        {'C': 8, 'N': 1, 'O': 1},
+        {'Cl': 1},
+    ),
+    ('williamson_sn2', {'C': 1, 'O': 1}, {'C': 4, 'Br': 1}, {'C': 5, 'O': 1}, {'Br': 1}),
+    ('aldol_condensation', {'C': 3, 'O': 1}, {'C': 7, 'O': 1}, {'C': 10, 'O': 1}, {'O': 1}),
+    ('michael_addition', {'C': 5, 'O': 2}, {'C': 4, 'O': 2}, {'C': 9, 'O': 4}, {}),
+    (
+        'suzuki_miyaura',
+        {'C': 6, 'Br': 1},
+        {'C': 6, 'B': 1, 'O': 2},
+        {'C': 12},
+        {'B': 1, 'O': 2, 'Br': 1},
+    ),
 )
 
 
@@ -35,17 +49,21 @@ def require(*, condition: bool, message: str) -> None:
         raise SystemExit(message)
 
 
-def verify_stoichiometry_sympy() -> None:
+def verify_stoichiometry_sympy(
+    reactions: tuple[
+        tuple[str, dict[str, int], dict[str, int], dict[str, int], dict[str, int]], ...
+    ] = REACTIONS_STOICHIOMETRY,
+) -> None:
     """Verify Theorem 3.2 conservation equations symbolically in SymPy."""
     symbols = {el: sp.Symbol(el, integer=True, nonnegative=True) for el in ELEMENTS}
-    for name, a_counts, b_counts, byp_counts in REACTIONS_STOICHIOMETRY:
-        prod_counts = {
-            el: a_counts.get(el, 0) + b_counts.get(el, 0) - byp_counts.get(el, 0) for el in ELEMENTS
-        }
-        for el, count in prod_counts.items():
-            require(condition=count >= 0, message=f'{name}: negative count for {el}')
+    for name, a_counts, b_counts, prod_counts, byp_counts in reactions:
+        for el in ELEMENTS:
+            require(
+                condition=prod_counts.get(el, 0) >= 0,
+                message=f'{name}: negative count for {el}',
+            )
         lhs = sum((a_counts.get(el, 0) + b_counts.get(el, 0)) * symbols[el] for el in ELEMENTS)
-        rhs = sum((prod_counts[el] + byp_counts.get(el, 0)) * symbols[el] for el in ELEMENTS)
+        rhs = sum((prod_counts.get(el, 0) + byp_counts.get(el, 0)) * symbols[el] for el in ELEMENTS)
         require(condition=bool(sp.simplify(lhs - rhs) == 0), message=f'{name}: mismatch')
 
 

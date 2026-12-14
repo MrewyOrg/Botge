@@ -5,9 +5,9 @@ on:
     - cron: '49 12 * * 1'
   push:
     branches: [main]
-  # PRs into dev are Dependabot updates; every change still reaches main through a PR.
+  # PRs into dev run selective CodeQL for changed languages; main runs every language.
   pull_request:
-    branches: [main]
+    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
@@ -24,15 +24,90 @@ jobs:
 
     permissions: {}
 
+  changes:
+    name: Select CodeQL languages
+    needs: check-pr-target
+    if: >-
+      always() && !cancelled() && (needs.check-pr-target.result == 'success' ||
+      needs.check-pr-target.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      linux-matrix: ${{ steps.plan.outputs.linux-matrix }}
+      has-linux: ${{ steps.plan.outputs.has-linux }}
+      csharp: ${{ steps.plan.outputs.csharp }}
+    steps:
+      - name: Sparse-checkout CI path filters
+        if: >-
+          github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev' &&
+          github.actor != 'dependabot[bot]'
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci-filters.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Classify changed CodeQL languages
+        if: >-
+          github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev' &&
+          github.actor != 'dependabot[bot]'
+        uses: dorny/paths-filter@v4.0.3
+        id: paths
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: .github/ci-filters.yml
+
+      - name: Build CodeQL language matrix
+        id: plan
+        env:
+          IS_DEV_PR:
+            ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
+            }}
+          IS_DEPENDABOT: ${{ github.actor == 'dependabot[bot]' }}
+          RUN_ACTIONS: ${{ steps.paths.outputs.codeql-actions }}
+          RUN_GO: ${{ steps.paths.outputs.codeql-go }}
+          RUN_PYTHON: ${{ steps.paths.outputs.codeql-python }}
+          RUN_RUST: ${{ steps.paths.outputs.codeql-rust }}
+          RUN_TYPESCRIPT: ${{ steps.paths.outputs.codeql-typescript }}
+          RUN_CSHARP: ${{ steps.paths.outputs.codeql-csharp }}
+        run: |
+          if [ "$IS_DEV_PR" != 'true' ]; then
+            linux='{"include":[{"language":"actions"},{"language":"go"},{"language":"python"},{"language":"rust"},{"language":"typescript"}]}'
+            has_linux='true'
+            csharp='true'
+          elif [ "$IS_DEPENDABOT" = 'true' ]; then
+            linux='{"include":[]}'
+            has_linux='false'
+            csharp='false'
+          else
+            langs=()
+            [ "$RUN_ACTIONS" = 'true' ] && langs+=(actions)
+            [ "$RUN_GO" = 'true' ] && langs+=(go)
+            [ "$RUN_PYTHON" = 'true' ] && langs+=(python)
+            [ "$RUN_RUST" = 'true' ] && langs+=(rust)
+            [ "$RUN_TYPESCRIPT" = 'true' ] && langs+=(typescript)
+            if [ "${#langs[@]}" -gt 0 ]; then
+              linux=$(printf '%s\n' "${langs[@]}" | jq -Rc '{language: .}' | jq -sc '{include: .}')
+              has_linux='true'
+            else
+              linux='{"include":[]}'
+              has_linux='false'
+            fi
+            csharp=$([ "$RUN_CSHARP" = 'true' ] && printf 'true' || printf 'false')
+          fi
+          {
+            printf 'linux-matrix=%s\n' "$linux"
+            printf 'has-linux=%s\n' "$has_linux"
+            printf 'csharp=%s\n' "$csharp"
+          } >> "$GITHUB_OUTPUT"
+
   analyze:
     name: Analyze (${{ matrix.language }})
-    needs: check-pr-target
-    if: |
-      always() &&
-      (
-        needs.check-pr-target.result == 'success' ||
-        needs.check-pr-target.result == 'skipped'
-      )
+    needs: [check-pr-target, changes]
+    if: needs.changes.result == 'success' && needs.changes.outputs.has-linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -47,13 +122,7 @@ jobs:
 
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - language: actions
-          - language: go
-          - language: python
-          - language: rust
-          - language: typescript
+      matrix: ${{ fromJSON(needs.changes.outputs.linux-matrix) }}
 
     steps:
       - name: Checkout repository
@@ -131,13 +200,8 @@ jobs:
 
   analyze-csharp:
     name: Analyze (csharp)
-    needs: check-pr-target
-    if: |
-      always() &&
-      (
-        needs.check-pr-target.result == 'success' ||
-        needs.check-pr-target.result == 'skipped'
-      )
+    needs: [check-pr-target, changes]
+    if: needs.changes.result == 'success' && needs.changes.outputs.csharp == 'true'
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:

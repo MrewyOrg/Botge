@@ -521,3 +521,93 @@ async fn completes_condition_option_from_selected_reactants() -> Result<()> {
   }
   Ok(())
 }
+
+#[tokio::test]
+async fn completes_path_emote_omega_and_non_overlay_endpoints() -> Result<()> {
+  use axum::{Json, Router, http::StatusCode, routing::post};
+  use tokio::sync::mpsc;
+
+  let mut entries = [
+    botge_test_support::example("Kappa", "a1"),
+    botge_test_support::example("KappaPlus", "a2"),
+    botge_test_support::example("SuperKappa", "a3"),
+    botge_test_support::example("kappa", "a4"),
+    botge_test_support::example("", "empty"),
+    botge_test_support::example(&"z".repeat(101), "long"),
+  ]
+  .to_vec();
+  let mut hat = botge_test_support::example("KappaHat", "a5");
+  hat.overlaying = true;
+  entries.push(hat);
+
+  let catalog = botge_app::Catalog::new(entries.clone(), vec![]);
+  assert_eq!(
+    analysis_suggestions(&catalog, "kappa"),
+    vec!["Kappa", "KappaPlus", "SuperKappa"]
+  );
+  assert_eq!(
+    analysis_suggestions(&catalog, "nonexistent"),
+    Vec::<String>::new()
+  );
+
+  let dir = tempfile::tempdir()?;
+  let store = Arc::new(crate::storage::Store::open(&dir.path().join("botge.redb"))?);
+  for emote in entries {
+    store.add_emote(botge_storage::CatalogEditor::system(NonZeroU64::MIN), emote)?;
+  }
+  let app = Application::new(
+    botge_domain::providers::Providers {
+      seven_added: true,
+      ..Default::default()
+    },
+    store,
+  )?;
+  let (sender, mut choices) = mpsc::unbounded_channel();
+  let server = crate::tests::TestServer::start(Router::new().route(
+    "/api/v10/interactions/9/fixture/callback",
+    post(move |Json(body): Json<Value>| async move {
+      drop(sender.send(body));
+      StatusCode::NO_CONTENT
+    }),
+  ))
+  .await?;
+  let commands = Commands::new(Arc::new(app), None);
+  let http = crate::tests::http_for(&server);
+
+  for (options, expected_values) in [
+    (
+      json!([{"name": "omega", "type": 3, "value": "0.5", "focused": true}]),
+      vec!["0.5"],
+    ),
+    (
+      json!([{"name": "omega", "type": 3, "value": "999", "focused": true}]),
+      Vec::<&str>::new(),
+    ),
+    (
+      json!([{"name": "start", "type": 3, "value": "Kappa", "focused": true}]),
+      vec!["Kappa", "KappaPlus", "SuperKappa"],
+    ),
+    (
+      json!([{"name": "end", "type": 3, "value": "Plus", "focused": true}]),
+      vec!["KappaPlus"],
+    ),
+  ] {
+    let interaction = serde_json::from_value(json!({
+      "id":"9", "application_id":"42", "guild_id":"1", "channel_id":"2",
+      "token":"fixture", "version":1, "locale":"en-US", "entitlements":[],
+      "attachment_size_limit":10_485_760,
+      "data":{"id":"7","type":1,"name":"path-emote","options":options}
+    }))?;
+    commands.autocomplete(&http, interaction).await?;
+    let response = choices.try_recv()?;
+    let actual: Vec<&str> = response
+      .pointer("/data/choices")
+      .and_then(Value::as_array)
+      .into_iter()
+      .flatten()
+      .filter_map(|choice| choice.get("value").and_then(Value::as_str))
+      .collect();
+    assert_eq!(actual, expected_values);
+  }
+  Ok(())
+}

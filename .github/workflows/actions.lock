@@ -14,6 +14,7 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
+        - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
     '.github/workflows/_ci-rust.yml':
         - 'actions/cache@v6.1.0'
@@ -79,6 +80,7 @@ workflows:
         - 'actions/setup-node@v7.2.0'
         - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
+        - 'dorny/paths-filter@v4.0.3'
         - 'github/codeql-action@v4.39.5'
     '.github/workflows/dependency-security.yml':
         - 'actions/cache@v6.1.0'
@@ -93,8 +95,13 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'
+        - 'actions/download-artifact@v8.0.2'
         - 'actions/setup-node@v7.2.0'
+        - 'actions/setup-python@v7.1.0'
+        - 'actions/upload-artifact@v7.0.2'
         - 'actions/upload-pages-artifact@v5.0.0'
+        - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
+        - 'dorny/paths-filter@v4.0.3'
     '.github/workflows/ffmpeg-pin.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/release.yml':

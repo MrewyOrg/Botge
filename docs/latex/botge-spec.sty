@@ -1,0 +1,97 @@
+%%
+%% Shared LaTeX styling and deterministic PDF setup for Botge scientific specifications.
+%% Load via TEXINPUTS=docs/latex: after the standardized 8-line pre-\documentclass header.
+%%
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{botge-spec}[2026/12/14 Botge science specification styling]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\RequirePackage{microtype}
+\RequirePackage[margin=1in,headheight=24pt]{geometry}
+\RequirePackage{amsmath,amssymb,amsthm,mathtools}
+\RequirePackage{booktabs}
+\RequirePackage{xcolor}
+
+\definecolor{BotgeBg}{HTML}{0e1117}
+\definecolor{BotgeFg}{HTML}{e9edf4}
+\definecolor{BotgeAccent}{HTML}{58a6ff}
+\definecolor{BotgeLightAccent}{HTML}{0969da}
+
+\RequirePackage{darkmode}
+\ifnum\BotgeDarkMode=1\relax
+  \enabledarkmode
+  \pagecolor{BotgeBg}
+  \color{BotgeFg}
+  \colorlet{fgcolor}{BotgeFg}
+  \colorlet{BotgeInk}{fgcolor}
+  \colorlet{BotgeMark}{BotgeAccent}
+  \colorlet{BotgeSurface}{BotgeMark!14!BotgeBg}
+  \colorlet{BotgeTint}{BotgeMark!24!BotgeBg}
+\else
+  \disabledarkmode
+  \colorlet{BotgeInk}{fgcolor}
+  \colorlet{BotgeMark}{BotgeLightAccent}
+  \colorlet{BotgeSurface}{BotgeMark!8!white}
+  \colorlet{BotgeTint}{BotgeMark!14!white}
+\fi
+
+\RequirePackage{graphicx}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric}
+
+\RequirePackage{fancyhdr}
+\RequirePackage{lastpage}
+\newcommand{\BotgeShortTitle}{}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\ #1}{}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{BotgeInk!70}\BotgeShortTitle}
+\fancyhead[R]{\small\color{BotgeInk!70}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\color{BotgeInk!70}Page~\thepage{} of~\pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{BotgeInk!30}\leaders\hrule height \headrulewidth\hfill}}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\color{BotgeInk!70}Page~\thepage{} of~\pageref*{LastPage}}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+\RequirePackage{hyperref}
+\hypersetup{%
+  pdfencoding=auto,%
+  colorlinks=true,%
+  bookmarksnumbered=true,%
+  bookmarksopen=true,%
+  pdfdisplaydoctitle=true,%
+  pdfstartview=FitH%
+}
+\IfDarkModeTF{%
+  \hypersetup{linkcolor=BotgeAccent, citecolor=BotgeAccent, urlcolor=BotgeAccent}%
+}{%
+  \hypersetup{linkcolor=BotgeLightAccent, citecolor=BotgeLightAccent, urlcolor=BotgeLightAccent}%
+}
+
+% Loaded before theorem declarations so environments sharing a counter keep their own cref names.
+\RequirePackage{aliascnt}
+\RequirePackage[capitalise,noabbrev,nameinlink]{cleveref}
+
+\newcommand{\SharedTheorem}[3]{%
+  \newaliascnt{#1}{theorem}%
+  \newtheorem{#1}[#1]{#2}%
+  \aliascntresetthe{#1}%
+  \crefname{#1}{#2}{#3}%
+}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\crefname{theorem}{Theorem}{Theorems}
+\SharedTheorem{proposition}{Proposition}{Propositions}
+\SharedTheorem{corollary}{Corollary}{Corollaries}
+\theoremstyle{definition}
+\SharedTheorem{definition}{Definition}{Definitions}
+\theoremstyle{remark}
+\SharedTheorem{remark}{Remark}{Remarks}
+\newtheorem*{remark*}{Remark}
+
+% Prevent underfull lines in bibliography entries containing unbreakable DOIs.
+\AddToHook{env/thebibliography/begin}{\raggedright}

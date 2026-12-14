@@ -45,10 +45,11 @@ struct GuessViewTests {
     #expect(model.room != nil)
     try GuessStartView(model: model).inspect().find(ViewType.TextField.self).callOnSubmit()
     #expect(throws: Never.self) { try view.inspect().find(GuessRoomView.self) }
-    await Hosting.show(NavigationStack { view }, model: model.app) {
+    try await Hosting.show(NavigationStack { view }, model: model.app) {
       model.retry()
-      try? model.open(#require(GameRoomCode("AB")))
+      try model.open(#require(GameRoomCode("AB")))
     }
+    #expect(model.room?.code == "AB")
   }
 
   @Test
@@ -81,11 +82,12 @@ struct GuessViewTests {
     #expect(throws: Never.self) { try view.inspect().find(GuessPlayView.self) }
     try view.inspect().find(button: "Start Match").tap()
     await Fixtures.wait { model.state?.phase == .round }
-    await Hosting.show(NavigationStack { view }, model: model.app) {
+    try await Hosting.show(NavigationStack { view }, model: model.app) {
       model.guess = "nope"
-      try? GuessInputBar(model: model).inspect().find(button: "Send").tap()
-      try? GuessInputBar(model: model).inspect().find(ViewType.TextField.self).callOnSubmit()
+      try GuessInputBar(model: model).inspect().find(button: "Send").tap()
+      try GuessInputBar(model: model).inspect().find(ViewType.TextField.self).callOnSubmit()
       await Fixtures.wait { model.wrongGuesses > 0 }
+      #expect(model.wrongGuesses > 0)
     }
     play.cancel()
     await play.value

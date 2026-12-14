@@ -2,12 +2,12 @@
 
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import html from '../../index.html?raw';
 import { mountCatalogHistory } from '../../src/settings/catalog-history.ts';
 import { requireValue } from '../../src/validation.ts';
+import { resetActivityDocument } from '../fixtures/dom.ts';
 
 beforeEach(() => {
-  document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+  resetActivityDocument();
 });
 
 const POLICY = { sevenTvSet: null, allowEveryone: false, allowedRoles: [] } as const;

@@ -30,6 +30,7 @@ def _discover_modules(root: Path) -> tuple[list[str], list[Path]]:
                 rel = path.with_suffix('').relative_to(root / 'scripts')
                 modules.append('.'.join(rel.parts))
     for symbolic_dir in (
+        root / 'analysis' / 'proofs' / 'symbolic',
         root / 'quantum' / 'proofs' / 'symbolic',
         root / 'chemistry' / 'proofs' / 'symbolic',
     ):

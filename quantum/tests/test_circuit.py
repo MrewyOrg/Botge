@@ -12,7 +12,7 @@ import math
 import os
 import unittest
 from pathlib import Path
-from typing import Final, Protocol, cast
+from typing import Final, Protocol, cast, override
 
 import numpy as np
 from numpy.typing import NDArray
@@ -66,7 +66,7 @@ class QdkContext(Protocol):
         """Return the simulator state."""
         raise NotImplementedError
 
-    def run(self, entry_expr: object, shots: int, *args: object) -> object:
+    def run(self, entry_expr: object, shots: int, *args: object, seed: int | None = None) -> object:
         """Execute a compiled Q# callable."""
         raise NotImplementedError
 
@@ -80,19 +80,24 @@ class ContextFactory(Protocol):
 
 
 def load_base_context_factory() -> tuple[ContextFactory, object]:
-    """Disable telemetry, then load `qdk.Context` and `TargetProfile.Base`."""
+    """Load `qdk.Context` and `TargetProfile.Base` with telemetry disabled."""
     os.environ['QDK_PYTHON_TELEMETRY'] = 'none'
     qdk = importlib.import_module('qdk')
     qsharp = importlib.import_module('qdk.qsharp')
     return cast('ContextFactory', qdk.Context), cast('object', qsharp.TargetProfile.Base)
 
 
-CONTEXT, BASE = load_base_context_factory()
+def _decode_bits(bits: object) -> int:
+    value = 0
+    for index, bit in enumerate(cast('list[object]', bits)):
+        if str(bit) == 'One':
+            value |= 1 << index
+    return value
 
 
-def simulate(statements: str) -> State:
+def simulate(context_factory: ContextFactory, base_profile: object, statements: str) -> State:
     """Run Q# statements under Base in a fresh project context and return the state vector."""
-    context = CONTEXT(target_profile=BASE, project_root=str(QUANTUM_DIR))
+    context = context_factory(target_profile=base_profile, project_root=str(QUANTUM_DIR))
     context.eval(statements)
     return np.asarray(context.dump_machine().as_dense_state(), dtype=np.complex128)
 
@@ -174,6 +179,30 @@ def basis(index: int, size: int) -> State:
 class SpectralBellStateTests(unittest.TestCase):
     """Check `PrepareSpectralBell` against `eq:state`, the DFT, and the Fejér law."""
 
+    context_factory: ContextFactory
+    base_profile: object
+    run_context: QdkContext
+    _prior_telemetry: str | None
+
+    @override
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Load QDK once, preserve telemetry env, and compile a shared `.run` context."""
+        cls._prior_telemetry = os.environ.get('QDK_PYTHON_TELEMETRY')
+        cls.context_factory, cls.base_profile = load_base_context_factory()
+        cls.run_context = cls.context_factory(
+            target_profile=cls.base_profile, project_root=str(QUANTUM_DIR)
+        )
+
+    @override
+    @classmethod
+    def tearDownClass(cls) -> None:
+        """Restore the telemetry environment variable."""
+        if cls._prior_telemetry is None:
+            os.environ.pop('QDK_PYTHON_TELEMETRY', None)
+        else:
+            os.environ['QDK_PYTHON_TELEMETRY'] = cls._prior_telemetry
+
     def test_state_matches_equation(self) -> None:
         """The prepared state matches `eq:state` for both choices of the wide register."""
         for wide_bits, narrow_bits, shift in ((3, 2, 0.3), (2, 2, 0.25), (4, 3, 0.375)):
@@ -182,8 +211,9 @@ class SpectralBellStateTests(unittest.TestCase):
                     f'use w = Qubit[{wide_bits}]; use n = Qubit[{narrow_bits}]; '
                     f'BotgeQuantum.PrepareSpectralBell(w, n, {shift});'
                 )
+                actual = simulate(self.context_factory, self.base_profile, source)
                 self.assertLess(
-                    distance(simulate(source), spectral_state(wide_bits, narrow_bits, shift)),
+                    distance(actual, spectral_state(wide_bits, narrow_bits, shift)),
                     TOLERANCE,
                 )
 
@@ -195,12 +225,17 @@ class SpectralBellStateTests(unittest.TestCase):
         little = np.zeros(1 << bits, dtype=np.complex128)
         little[1 << 1] = 1.0
         expected = to_dump(unitary @ little, bits)
-        self.assertLess(distance(simulate(source), expected), TOLERANCE)
+        actual = simulate(self.context_factory, self.base_profile, source)
+        self.assertLess(distance(actual, expected), TOLERANCE)
 
     def test_fejer_law_matches_the_closed_form(self) -> None:
-        """Born probabilities equal `q_s(d) / N_max` (`eq:born`)."""
+        """Born probabilities from Q# `PrepareSpectralBell` equal `q_s(d) / N_max` (`eq:born`)."""
         wide_bits, narrow_bits, shift = 3, 2, 0.3
-        state = spectral_state(wide_bits, narrow_bits, shift)
+        source = (
+            f'use w = Qubit[{wide_bits}]; use n = Qubit[{narrow_bits}]; '
+            f'BotgeQuantum.PrepareSpectralBell(w, n, {shift});'
+        )
+        state = simulate(self.context_factory, self.base_profile, source)
         qubits = wide_bits + narrow_bits
         little = np.zeros_like(state)
         for index, amplitude in enumerate(state):
@@ -216,27 +251,66 @@ class SpectralBellStateTests(unittest.TestCase):
                 self.assertAlmostEqual(probability, expected, places=9)
 
     def test_loose_floor_chi_square(self) -> None:
-        """Seeded samples of the Born law stay above the floor and near the closed form."""
-        wide_bits, narrow_bits, shift = 2, 2, 0.375
-        state = spectral_state(wide_bits, narrow_bits, shift)
-        qubits = wide_bits + narrow_bits
-        little = np.zeros_like(state)
-        for index, amplitude in enumerate(state):
-            little[bitrev(index, qubits)] = amplitude
-        simulated = np.abs(little) ** 2
-        expected = np.zeros(simulated.size, dtype=np.float64)
+        """4,000 Q# `EntangleStack` shots stay above the floor and match the Fejér law."""
+        wide_bits, narrow_bits, steps = 2, 2, 6
+        shift = (steps + 9) / 40.0
+        draws = 4_000
+        shots = cast(
+            'list[tuple[object, object]]',
+            self.run_context.run(
+                self.run_context.code.BotgeQuantum.EntangleStack,
+                draws,
+                wide_bits,
+                narrow_bits,
+                steps,
+                seed=0,
+            ),
+        )
+        counts = np.zeros(1 << (wide_bits + narrow_bits), dtype=np.float64)
+        for base_res, overlay_res in shots:
+            wide = _decode_bits(base_res)
+            narrow = _decode_bits(overlay_res)
+            counts[wide + (narrow << wide_bits)] += 1.0
+        expected = np.zeros(counts.size, dtype=np.float64)
         for wide in range(1 << wide_bits):
             for narrow in range(1 << narrow_bits):
                 difference = (narrow - wide) % (1 << narrow_bits)
                 weight = fejer(difference, 1 << narrow_bits, shift)
                 expected[wide + (narrow << wide_bits)] = weight / (1 << wide_bits)
-        generator = np.random.default_rng(0)
-        draws = 4_000
-        counts = generator.multinomial(draws, simulated)
         chi_square = float(np.sum((counts - expected * draws) ** 2 / (expected * draws)))
         self.assertLess(chi_square, 8.0 * (counts.size - 1))
-        retained = simulated.reshape(4, 4)[:3, :3].sum()
+        retained = counts.reshape(4, 4)[:3, :3].sum() / draws
         self.assertGreater(float(retained), ACCEPTANCE_FLOOR)
+
+    def test_entangle_stack_swaps_when_overlay_is_wider_than_base(self) -> None:
+        """`EntangleStack(1, 2, 3)` swaps registers so overlay is wide and base is narrow."""
+        base_bits, overlay_bits, steps = 1, 2, 3
+        shift = (steps + 9) / 40.0
+        draws = 4_000
+        shots = cast(
+            'list[tuple[object, object]]',
+            self.run_context.run(
+                self.run_context.code.BotgeQuantum.EntangleStack,
+                draws,
+                base_bits,
+                overlay_bits,
+                steps,
+                seed=7,
+            ),
+        )
+        counts = np.zeros((1 << base_bits, 1 << overlay_bits), dtype=np.float64)
+        for base_res, overlay_res in shots:
+            counts[_decode_bits(base_res), _decode_bits(overlay_res)] += 1.0
+        expected = np.zeros_like(counts)
+        slack = overlay_bits - base_bits
+        for base_idx in range(1 << base_bits):
+            for overlay_idx in range(1 << overlay_bits):
+                difference = (base_idx - (overlay_idx >> slack)) % (1 << base_bits)
+                expected[base_idx, overlay_idx] = fejer(difference, 1 << base_bits, shift) / (
+                    1 << overlay_bits
+                )
+        chi_square = float(np.sum((counts - expected * draws) ** 2 / (expected * draws)))
+        self.assertLess(chi_square, 8.0 * (counts.size - 1))
 
     def test_adjoint_restores_zero(self) -> None:
         """`U† U = I` on an asymmetric register and one 16-qubit corner."""
@@ -251,18 +325,18 @@ class SpectralBellStateTests(unittest.TestCase):
                 undo = 'Adjoint ' + call
                 source = f'use b = Qubit[{base_bits}]; use o = Qubit[{overlay_bits}]; {call} {undo}'
                 size = 1 << (base_bits + overlay_bits)
-                self.assertLess(distance(simulate(source), basis(0, size)), TOLERANCE)
+                actual = simulate(self.context_factory, self.base_profile, source)
+                self.assertLess(distance(actual, basis(0, size)), TOLERANCE)
 
     def test_domain_rejects_seven_bad_triples(self) -> None:
         """`EntangleStack` rejects every Fact guard in the admissible-domain check."""
-        context = CONTEXT(target_profile=BASE, project_root=str(QUANTUM_DIR))
-        operation = context.code.BotgeQuantum.EntangleStack
+        operation = self.run_context.code.BotgeQuantum.EntangleStack
         error_type = cast('type[Exception]', importlib.import_module('qdk.qsharp').QSharpError)
         self.assertEqual(len(DOMAIN_CASES), 7)
         for base_bits, overlay_bits, steps, message in DOMAIN_CASES:
             with self.subTest(base=base_bits, overlay=overlay_bits, steps=steps):
                 with self.assertRaises(error_type) as raised:
-                    context.run(operation, 1, base_bits, overlay_bits, steps)
+                    self.run_context.run(operation, 1, base_bits, overlay_bits, steps)
                 self.assertIn(message, str(raised.exception))
 
     def test_helpers_reject_mismatched_states(self) -> None:
@@ -279,11 +353,10 @@ class SpectralBellStateTests(unittest.TestCase):
             places=12,
         )
         budget = spec['budget']
-        context = CONTEXT(target_profile=BASE, project_root=str(QUANTUM_DIR))
-        shift_at_level = context.code.BotgeQuantum.ShiftAtLevel
+        shift_at_level = self.run_context.code.BotgeQuantum.ShiftAtLevel
         for level in range(budget['min_level'], budget['max_level'] + 1):
             expected = (level + budget['shift_offset']) / budget['shift_denominator']
-            actual = cast('list[float]', context.run(shift_at_level, 1, level))[0]
+            actual = cast('list[float]', self.run_context.run(shift_at_level, 1, level))[0]
             self.assertAlmostEqual(actual, expected, places=12)
 
 

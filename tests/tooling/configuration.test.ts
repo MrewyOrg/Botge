@@ -58,6 +58,16 @@ test('commit checks skip only Dependabot commits and listed merged commits', () 
     )
   ).toBe(true);
   expect(ignore?.('chore(release): bump Botge to 7.3.0, sync main, and refresh docs')).toBe(false);
+  expect(
+    ignore?.(
+      'chore(proofs): harden Lean and LaTeX checks, add 5-kernel verification, and refresh science docs (#409)\n\n## Summary\n- item'
+    )
+  ).toBe(true);
+  expect(
+    ignore?.(
+      'chore(proofs): harden Lean and LaTeX checks, add 5-kernel verification, and refresh science docs'
+    )
+  ).toBe(false);
 });
 
 test('staged Rust and Go format only the selected files', () => {

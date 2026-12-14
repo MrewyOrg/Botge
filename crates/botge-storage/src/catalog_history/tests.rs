@@ -686,18 +686,41 @@ fn conformance_random_catalog_traces_match_lean_specification() -> Result<()> {
       &proptest::collection::vec(catalog_op_strategy(), 1..=TRACE_STEPS),
       |trace| {
         let fail = |error: anyhow::Error| TestCaseError::fail(error.to_string());
-        let directory = tempfile::tempdir().map_err(|error| fail(error.into()))?;
-        let store = Store::open(&directory.path().join("history.redb")).map_err(fail)?;
+        let database = redb::Database::builder()
+          .create_with_backend(redb::backends::InMemoryBackend::new())
+          .map_err(|error| fail(error.into()))?;
+        let store = Store::initialize(database).map_err(fail)?;
         let mut steps = Vec::with_capacity(trace.len());
         let mut outcomes = Vec::with_capacity(trace.len());
         for op in &trace {
           let (step, outcome) = run_catalog_op(&store, op).map_err(fail)?;
+          let history = store.catalog_history(EDITOR.guild).map_err(fail)?;
+          if u64::try_from(history.revisions.len()).map_err(|error| fail(error.into()))?
+            > RETAINED_REVISIONS
+          {
+            return Err(TestCaseError::fail("retained revisions exceeded bound"));
+          }
+          if !history
+            .revisions
+            .is_sorted_by(|left, right| left.revision > right.revision)
+          {
+            return Err(TestCaseError::fail("revisions must be strictly decreasing"));
+          }
+          if let Some(newest) = history.revisions.first()
+            && newest.revision != history.current_revision
+          {
+            return Err(TestCaseError::fail(
+              "newest revision must match current_revision",
+            ));
+          }
           steps.push(step);
           outcomes.push(format!(
             "{outcome}|{}",
             catalog_digest(&store).map_err(fail)?
           ));
         }
+        let read = store.0.begin_read().map_err(|error| fail(error.into()))?;
+        verify(&read).map_err(fail)?;
         println!(
           "RANDOM-CATALOG: {} => {}",
           steps.join(","),

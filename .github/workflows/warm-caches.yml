@@ -104,6 +104,9 @@ jobs:
               {branch: "dev", "cache-name": "chemistry-proofs",
                "cache-paths": "target/debug\ntarget/release", components: "clippy,rustfmt",
                tools: ""},
+              {branch: "dev", "cache-name": "analysis-proofs",
+               "cache-paths": "target/debug\ntarget/release", components: "clippy,rustfmt",
+               tools: ""},
               {branch: "dev", "cache-name": "core-proofs", "cache-paths": "target/debug",
                components: "clippy,rustfmt", tools: ""},
               {branch: "main", "cache-name": "miri", "cache-paths": "target/miri\n~/.cache/miri",
@@ -163,6 +166,7 @@ jobs:
               ;;
             quantum-proofs) .venv/bin/botge-dev proofs quantum --only rust ;;
             chemistry-proofs) .venv/bin/botge-dev proofs chemistry --only rust ;;
+            analysis-proofs) .venv/bin/botge-dev proofs analysis --only rust ;;
             core-proofs) .venv/bin/botge-dev proofs core ;;
             *)
               printf 'Unknown cache name: %s\n' "$CACHE_NAME" >&2
@@ -186,7 +190,7 @@ jobs:
         uses: $/.github/actions/python-setup
         with:
           groups: proofs
-          extras: quantum chemistry
+          extras: quantum chemistry analysis
 
   actionlint:
     name: actionlint

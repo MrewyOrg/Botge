@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           status=0
-          for repository in botge botge-quantum botge-chemistry; do
+          for repository in botge botge-quantum botge-chemistry botge-analysis; do
             folder="docker/hub/$repository"
             if [[ ! -s "$folder/description.txt" || ! -s "$folder/overview.md" ]]; then
               printf '::error file=%s::Add description.txt and overview.md\n' "$folder"
@@ -99,7 +99,7 @@ jobs:
               jq -er '.access_token'
           )
           echo "::add-mask::$access_token"
-          for repository in botge botge-quantum botge-chemistry; do
+          for repository in botge botge-quantum botge-chemistry botge-analysis; do
             folder="docker/hub/$repository"
             description=$(<"$folder/description.txt")
             jq -n --arg description "$description" --rawfile overview "$folder/overview.md" \

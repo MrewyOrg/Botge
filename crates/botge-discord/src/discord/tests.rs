@@ -240,8 +240,17 @@ fn waits_for_ready_after_the_gateway_reconnects() {
     voice_changed: Arc::new(Notify::new()),
     members: MemberCache::default(),
   };
-  events.set_gateway_stage(serenity::gateway::ConnectionStage::Disconnected);
-  assert!(!*receiver.borrow());
+  events.set_gateway_stage(serenity::gateway::ConnectionStage::Connected);
+  assert!(*receiver.borrow());
+  for stage in [
+    serenity::gateway::ConnectionStage::Connecting,
+    serenity::gateway::ConnectionStage::Resuming,
+    serenity::gateway::ConnectionStage::Disconnected,
+  ] {
+    events.ready.send_replace(true);
+    events.set_gateway_stage(stage);
+    assert!(!*receiver.borrow());
+  }
   events.set_gateway_stage(serenity::gateway::ConnectionStage::Connected);
   assert!(!*receiver.borrow());
 }
