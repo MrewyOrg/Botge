@@ -12,15 +12,14 @@ class HttpStream(Protocol):
 
     def __enter__(self) -> Self:
         """Enter the response context."""
-        ...
+        raise NotImplementedError
 
     def __exit__(self, *args: object) -> None:
         """Exit and close the response context."""
-        ...
 
     def read(self, size: int = -1, /) -> bytes:
         """Read up to `size` bytes (or all remaining bytes when negative)."""
-        ...
+        raise NotImplementedError
 
 
 def _require_https_url(url: str) -> str:

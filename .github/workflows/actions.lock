@@ -80,6 +80,7 @@ workflows:
         - 'actions/setup-node@v7.2.0'
         - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
+        - 'dorny/paths-filter@v4.0.3'
         - 'github/codeql-action@v4.39.5'
     '.github/workflows/dependency-security.yml':
         - 'actions/cache@v6.1.0'

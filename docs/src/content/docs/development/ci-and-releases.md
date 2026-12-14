@@ -12,7 +12,7 @@ The repository deletes head branches after merge, so merging the `dev` -> `main`
 delete `dev`. `DevBranchRuleset` and the deletion-only `DevDeletionRuleset` both block that with no
 bypass actors; keep `DevDeletionRuleset` bypass-free even if `DevBranchRuleset` ever regains one.
 Merge with a short commitlint-clean commit message: the next release PR lints every commit since
-`main`, and GitHub defaults the merge message to the PR body.
+`main`, and GitHub merges PRs with their title and a blank body.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ flowchart LR
 | `ci.yml`                    | PRs, `dev`, cron, dispatch | Filtered PR/push; full cron/dispatch |
 | `release.yml`               | PRs to `main`              | Calls `ci.yml`, qualifies & deploys  |
 | `docs.yml`                  | `main`, PRs, dispatch      | Builds Starlight, TypeDoc, rustdoc   |
-| `codeql.yml`                | `main` PRs/pushes, weekly  | Actions, C#, Go, Python, Rust, TS    |
+| `codeql.yml`                | PRs, `main`, weekly        | Selective on `dev`; all 6 on `main`  |
 | `dependency-security.yml`   | PRs, weekly, dispatch      | Review + npm/Cargo/pip/Gradle/NuGet  |
 | `ffmpeg-pin.yml`            | Weekly, dispatch           | Opens an issue on stale FFmpeg pin   |
 | `dockerhub-description.yml` | `main` pushes, PRs         | Syncs Docker Hub descriptions        |
@@ -49,7 +49,9 @@ Web/Go, Science/Proofs, and Tooling.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
 restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL
-drops results from that directory.
+drops results from that directory. Non-Dependabot `dev` PRs run `codeql.yml` selectively for changed
+languages (advisory inline alerts), while `main` PRs, pushes, the weekly schedule, and manual
+dispatches run all six languages (`actions`, `go`, `python`, `rust`, `typescript`, `csharp`).
 
 Reusable internal workflows (`_check-pr-target.yml`, `_ci-rust.yml`, `_ci-web-go.yml`,
 `_ci-ios.yml`, `_ci-android.yml`, `_ci-windows.yml`, `_ci-science.yml`, `_ci-tooling.yml`,
@@ -97,10 +99,10 @@ descriptions. Keep it out of repository-level secrets so pull request workflows 
 ## Release & Cloud Run deployment
 
 - Ready `dev` -> `main` PRs build multi-platform OCI images (`mrewy/botge`, `mrewy/botge-quantum`,
-  `mrewy/botge-chemistry`, `mrewy/botge-analysis`) with SPDX SBOMs, Docker Scout
-  critical-vulnerability gates, and provenance attestations, plus the AMD64 `botge-activity-server`
-  archive and the Linux AMD64/ARM64 `botge-control` binaries when `crates/botge-control` or host
-  templates change.
+  `mrewy/botge-chemistry`, `mrewy/botge-analysis`) in the `release-candidates` environment
+  (`refs/pull/*/merge`) with SPDX SBOMs, Docker Scout critical-vulnerability gates, and provenance
+  attestations, plus the AMD64 `botge-activity-server` archive and the Linux AMD64/ARM64
+  `botge-control` binaries when `crates/botge-control` or host templates change.
 - After `production` approval, `_release-deploy.yml` deploys changed VM services over Google Cloud
   IAP via `botge-control`, deploys changed Activity images to Artifact Registry and Cloud Run, and
   publishes the attested `botge-control` OCI artifact to `ghcr.io/mrewyorg/botge-control`.

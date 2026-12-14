@@ -118,9 +118,9 @@ impl CommandRunner for MockRunner {
   clippy::panic,
   reason = "Helper panics with full error chain on mismatch inside unit tests"
 )]
-pub(crate) fn assert_err_contains<T: std::fmt::Debug>(result: Result<T>, needle: &str) {
+pub(crate) fn assert_err_contains<T>(result: Result<T>, needle: &str) {
   match result {
-    Ok(value) => panic!("Expected Err containing {needle:?}, got Ok({value:?})"),
+    Ok(_) => panic!("Expected Err containing {needle:?}, got Ok"),
     Err(err) => {
       let msg = format!("{err:#}");
       assert!(

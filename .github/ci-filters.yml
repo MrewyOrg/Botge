@@ -533,3 +533,59 @@ release-analysis:
   - 'analysis/path_integral.py'
   - 'analysis/server.py'
   - 'sidecars/sidecar_auth.py'
+
+codeql-actions:
+  - '.github/workflows/**'
+  - '.github/actions/**'
+  - '.github/codeql/**'
+
+codeql-go:
+  - 'activity/server/**'
+  - 'activity/src/**'
+  - 'activity/public/**'
+  - 'activity/index.html'
+  - 'activity/package.json'
+  - 'activity/tsconfig*.json'
+  - 'activity/vite.config.ts'
+  - 'activity/scripts/stage-server-site.ts'
+  - 'assets/botge-emoji-christmas.png'
+  - 'assets/botge-icon-christmas.jpeg'
+  - 'package{,-lock}.json'
+  - 'tsconfig.base.json'
+  - '.nvmrc'
+  - '.github/codeql/**'
+  - '.github/workflows/codeql.yml'
+
+codeql-python:
+  - '**/*.py'
+  - '.python-version'
+  - 'pyproject.toml'
+  - 'uv.lock'
+  - '.github/codeql/**'
+  - '.github/workflows/codeql.yml'
+
+codeql-rust:
+  - 'crates/**'
+  - 'Cargo.{toml,lock}'
+  - 'rust-toolchain.toml'
+  - '.github/codeql/**'
+  - '.github/workflows/codeql.yml'
+
+codeql-typescript:
+  - '**/*.ts'
+  - '**/*.js'
+  - '**/*.mjs'
+  - '**/*.cjs'
+  - '**/*.mts'
+  - '**/*.astro'
+  - 'package{,-lock}.json'
+  - 'tsconfig*.json'
+  - '.github/codeql/**'
+  - '.github/workflows/codeql.yml'
+
+codeql-csharp:
+  - 'windows/**'
+  - '!windows/AGENTS.md'
+  - '!windows/README.md'
+  - '.github/codeql/**'
+  - '.github/workflows/codeql.yml'

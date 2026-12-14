@@ -116,7 +116,7 @@ def validate_paths(filters: dict[str, list[str]], root: Path) -> list[str]:
 
 
 def validate_workflow_references(filters: dict[str, list[str]], root: Path) -> list[str]:
-    """Return mismatch errors between filter keys and references in `ci.yml` / `release.yml`."""
+    """Return mismatch errors between filter keys and `ci.yml`/`release.yml`/`codeql.yml`."""
     workflows_dir = root / '.github' / 'workflows'
     ci_path = workflows_dir / 'ci.yml'
     release_path = workflows_dir / 'release.yml'
@@ -126,12 +126,15 @@ def validate_workflow_references(filters: dict[str, list[str]], root: Path) -> l
     referenced = set(CI_FILTER_REF.findall(ci_path.read_text(encoding='utf-8'))) | set(
         RELEASE_FILTER_REF.findall(release_path.read_text(encoding='utf-8'))
     )
+    codeql_path = workflows_dir / 'codeql.yml'
+    if codeql_path.is_file():
+        referenced |= set(CI_FILTER_REF.findall(codeql_path.read_text(encoding='utf-8')))
     defined = set(filters)
     errors = [
         f'Workflow references undefined CI filter: {name}' for name in sorted(referenced - defined)
     ]
     errors.extend(
-        f'Unused CI filter not referenced by ci.yml or release.yml: {name}'
+        f'Unused CI filter not referenced by ci.yml, release.yml, or codeql.yml: {name}'
         for name in sorted(defined - referenced)
     )
     return errors
