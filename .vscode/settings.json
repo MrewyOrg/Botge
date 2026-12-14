@@ -251,6 +251,8 @@
       "name": "latexmk-dark",
       "command": "latexmk",
       "args": [
+        "-norc",
+        "-no-shell-escape",
         "-synctex=0",
         "-interaction=nonstopmode",
         "-halt-on-error",
@@ -260,12 +262,19 @@
         "-outdir=%OUTDIR%",
         "-auxdir=%AUXDIR%",
         "%DOC%"
-      ]
+      ],
+      "env": {
+        "TEXINPUTS": "%WORKSPACE_FOLDER%/docs/latex:",
+        "shell_escape": "f",
+        "openout_any": "p"
+      }
     },
     {
       "name": "latexmk-light",
       "command": "latexmk",
       "args": [
+        "-norc",
+        "-no-shell-escape",
         "-synctex=0",
         "-interaction=nonstopmode",
         "-halt-on-error",
@@ -276,7 +285,12 @@
         "-auxdir=%AUXDIR%",
         "-usepretex=\\def\\BotgeDarkMode{0}",
         "%DOC%"
-      ]
+      ],
+      "env": {
+        "TEXINPUTS": "%WORKSPACE_FOLDER%/docs/latex:",
+        "shell_escape": "f",
+        "openout_any": "p"
+      }
     }
   ],
   "latex-workshop.linting.chktex.enabled": true,

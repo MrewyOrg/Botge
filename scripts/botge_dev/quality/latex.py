@@ -7,9 +7,15 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
+
+import cyclopts
 
 from botge_dev.core.paths import repo_root
+
+STYLE_FILE = 'docs/latex/botge-spec.sty'
 
 TEX_FILES = (
     'quantum/docs/botge-quantum.tex',
@@ -22,6 +28,11 @@ REQUIRED_PREAMBLE = (
     r'\pdfinfoomitdate=1',
     r'\pdfsuppressptexinfo=15',
     r'\pdftrailerid{}',
+    r'\pdfobjcompresslevel=2',
+    r'\pdfcompresslevel=9',
+    r'\providecommand{\BotgeDarkMode}{1}',
+    r'\usepackage{botge-spec}',
+    r'\date{}',
 )
 
 SHELL_ESCAPE_RE = re.compile(r'\\write18\b|\\(?:input|openin|openout)\s*\{\s*\|')
@@ -29,6 +40,8 @@ LABEL_RE = re.compile(r'\\label\{([^}]+)\}')
 BIBITEM_RE = re.compile(r'\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}')
 CITE_RE = re.compile(r'\\cite(?:\[[^\]]*\])?\{([^}]+)\}')
 UNRESOLVED_PDF_RE = re.compile(r'\?\?|\[(?:\?)\]')
+PDFTITLE_RE = re.compile(r'pdftitle=\{([^}]+)\}')
+PDFFONTS_DIVIDER_RE = re.compile(r'^-{3,}(?:\s+-{3,})+\s*$')
 
 LOG_FINDING = re.compile(r'(warning|overfull|underfull|error|undefined|multiply)', re.IGNORECASE)
 LOG_ALLOWED = re.compile(
@@ -37,14 +50,54 @@ LOG_ALLOWED = re.compile(
 )
 
 
+@dataclass(frozen=True, slots=True)
+class PopplerTools:
+    """Resolved Poppler PDF inspection executables (optional locally, required in CI)."""
+
+    pdftotext: str | None
+    pdfinfo: str | None
+    pdffonts: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class CheckContext:
+    """Bundled paths, executables, and options for checking each `.tex` file."""
+
+    root: Path
+    tools: dict[str, str]
+    poppler: PopplerTools
+    dirs: tuple[str, str]
+    light_out: Path | None = None
+    check_fresh: bool = False
+
+
+def resolve_poppler(*, ci: bool) -> PopplerTools:
+    """Resolve `pdftotext`, `pdfinfo`, and `pdffonts`, failing in CI if any is missing."""
+    resolved = {tool: shutil.which(tool) for tool in ('pdftotext', 'pdfinfo', 'pdffonts')}
+    if ci:
+        missing = [tool for tool, path in resolved.items() if path is None]
+        if missing:
+            joined = ', '.join(missing)
+            msg = f'Missing {joined}; install poppler-utils before running CI LaTeX checks.'
+            raise SystemExit(msg)
+    return PopplerTools(
+        pdftotext=resolved['pdftotext'],
+        pdfinfo=resolved['pdfinfo'],
+        pdffonts=resolved['pdffonts'],
+    )
+
+
 def _strip_tex_comments(text: str) -> str:
     """Strip unescaped LaTeX `%` comments from each line."""
     return '\n'.join(re.sub(r'(?<!\\)%.*', '', line) for line in text.splitlines())
 
 
-def _latexmk_env() -> dict[str, str]:
-    """Return environment forcing disabled TeX shell escapes and paranoid output paths."""
-    return {**os.environ, 'shell_escape': 'f', 'openout_any': 'p'}
+def _latexmk_env(root: Path) -> dict[str, str]:
+    """Return env adding `docs/latex` to `TEXINPUTS`, blocking shell escapes and openout."""
+    sty_dir = str(root / 'docs' / 'latex')
+    existing = os.environ.get('TEXINPUTS')
+    texinputs = f'{sty_dir}{os.pathsep}{existing}' if existing else f'{sty_dir}{os.pathsep}'
+    return {**os.environ, 'TEXINPUTS': texinputs, 'shell_escape': 'f', 'openout_any': 'p'}
 
 
 def _audit_tex_whitespace(tex_file: Path, raw: bytes, text: str) -> list[str]:
@@ -58,16 +111,17 @@ def _audit_tex_whitespace(tex_file: Path, raw: bytes, text: str) -> list[str]:
     return findings
 
 
-def audit_tex_source(tex_file: Path) -> None:
+def audit_tex_source(tex_file: Path, *, require_preamble: bool = True) -> None:
     """Verify source encoding hygiene, reproducible preamble, safety, labels, and citations."""
     raw = tex_file.read_bytes()
     text = raw.decode('utf-8')
     findings = _audit_tex_whitespace(tex_file, raw, text)
-    findings.extend(
-        f'{tex_file}: missing required preamble directive {item}'
-        for item in REQUIRED_PREAMBLE
-        if item not in text
-    )
+    if require_preamble:
+        findings.extend(
+            f'{tex_file}: missing required preamble directive {item}'
+            for item in REQUIRED_PREAMBLE
+            if item not in text
+        )
 
     stripped = _strip_tex_comments(text)
     if SHELL_ESCAPE_RE.search(stripped):
@@ -96,13 +150,89 @@ def audit_tex_source(tex_file: Path) -> None:
         raise SystemExit(1)
 
 
-def audit_pdf(pdf_file: Path, pdftotext: str | None) -> None:
-    """Verify the built PDF header and scan extracted text for unresolved reference markers."""
-    if not pdf_file.is_file() or not pdf_file.read_bytes()[:5].startswith(b'%PDF-'):
-        print(f'Missing or invalid PDF header in {pdf_file}', file=sys.stderr)
+def _read_pdfinfo_meta(pdf_file: Path, pdfinfo: str) -> dict[str, str]:
+    """Read key-value metadata lines from `pdfinfo`."""
+    res = subprocess.run(  # noqa: S603 - Fixed pdfinfo check on repo PDF.
+        (pdfinfo, str(pdf_file)),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode:
+        if res.stderr.strip():
+            print(res.stderr.strip(), file=sys.stderr)
+        raise SystemExit(res.returncode)
+
+    meta: dict[str, str] = {}
+    for line in res.stdout.splitlines():
+        if ':' not in line:
+            continue
+        key, value = line.split(':', 1)
+        meta[key.strip()] = value.strip()
+    return meta
+
+
+def _audit_pdfinfo(pdf_file: Path, pdfinfo: str) -> None:
+    """Verify omitted timestamps, title/author presence, and positive page count via `pdfinfo`."""
+    meta = _read_pdfinfo_meta(pdf_file, pdfinfo)
+
+    for forbidden_key in ('CreationDate', 'ModDate'):
+        if meta.get(forbidden_key):
+            print(f'Unexpected {forbidden_key} metadata in {pdf_file}', file=sys.stderr)
+            raise SystemExit(1)
+    for required_key in ('Title', 'Author'):
+        if not meta.get(required_key):
+            print(f'Missing {required_key} metadata in {pdf_file}', file=sys.stderr)
+            raise SystemExit(1)
+    pages_raw = meta.get('Pages', '')
+    if not pages_raw.isdigit() or int(pages_raw) < 1:
+        print(f'Invalid page count ({pages_raw!r}) in {pdf_file}', file=sys.stderr)
         raise SystemExit(1)
-    if pdftotext is None:
-        return
+
+
+def _audit_pdffonts(pdf_file: Path, pdffonts: str) -> None:
+    """Verify every font in `pdf_file` is embedded, subsetted, and not Type 3."""
+    res = subprocess.run(  # noqa: S603 - Fixed pdffonts check on repo PDF.
+        (pdffonts, str(pdf_file)),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode:
+        if res.stderr.strip():
+            print(res.stderr.strip(), file=sys.stderr)
+        raise SystemExit(res.returncode)
+
+    lines = res.stdout.splitlines()
+    divider_idx = next(
+        (idx for idx, line in enumerate(lines) if PDFFONTS_DIVIDER_RE.match(line)), -1
+    )
+    if divider_idx < 0:
+        print(f'Malformed pdffonts output for {pdf_file}', file=sys.stderr)
+        raise SystemExit(1)
+
+    spans = [(match.start(), match.end()) for match in re.finditer(r'-+', lines[divider_idx])]
+    min_cols = 5
+    rows = [line for line in lines[divider_idx + 1 :] if line.strip()]
+    if len(spans) < min_cols or not rows:
+        print(f'No embedded fonts found in {pdf_file}', file=sys.stderr)
+        raise SystemExit(1)
+
+    type_span = spans[1]
+    for row in rows:
+        font_type = row[type_span[0] : type_span[1]].strip()
+        fields = row.split()
+        emb, sub = fields[-5], fields[-4]
+        if font_type == 'Type 3' or emb != 'yes' or sub != 'yes':
+            print(
+                f'Font policy violation in {pdf_file}: {row.strip()}',
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+
+
+def _read_pdftotext(pdf_file: Path, pdftotext: str) -> str:
+    """Extract plain text from `pdf_file` via `pdftotext`."""
     res = subprocess.run(  # noqa: S603 - Fixed pdftotext check on repo PDF.
         (pdftotext, str(pdf_file), '-'),
         capture_output=True,
@@ -113,9 +243,57 @@ def audit_pdf(pdf_file: Path, pdftotext: str | None) -> None:
         if res.stderr.strip():
             print(res.stderr.strip(), file=sys.stderr)
         raise SystemExit(res.returncode)
-    if UNRESOLVED_PDF_RE.search(res.stdout):
+    return res.stdout
+
+
+def audit_pdf(pdf_file: Path, poppler: PopplerTools) -> None:
+    """Verify PDF header, unresolved markers, metadata invariants, and embedded fonts."""
+    if not pdf_file.is_file() or not pdf_file.read_bytes()[:5].startswith(b'%PDF-'):
+        print(f'Missing or invalid PDF header in {pdf_file}', file=sys.stderr)
+        raise SystemExit(1)
+    if poppler.pdftotext is not None and UNRESOLVED_PDF_RE.search(
+        _read_pdftotext(pdf_file, poppler.pdftotext)
+    ):
         print(f'Unresolved reference marker in {pdf_file}', file=sys.stderr)
         raise SystemExit(1)
+    if poppler.pdfinfo is not None:
+        _audit_pdfinfo(pdf_file, poppler.pdfinfo)
+    if poppler.pdffonts is not None:
+        _audit_pdffonts(pdf_file, poppler.pdffonts)
+
+
+def audit_committed_pdf_freshness(tex_file: Path, pdf_file: Path, poppler: PopplerTools) -> None:
+    """Verify the pre-build committed PDF reflects the spec `pdftitle` and Appendix heading."""
+    if poppler.pdftotext is None and poppler.pdfinfo is None:
+        return
+    if not pdf_file.is_file():
+        print(f'Missing committed PDF {pdf_file}', file=sys.stderr)
+        raise SystemExit(1)
+    tex = tex_file.read_text(encoding='utf-8')
+    title_match = PDFTITLE_RE.search(tex)
+    if title_match is None:
+        print(f'Missing pdftitle in {tex_file}', file=sys.stderr)
+        raise SystemExit(1)
+    title_words = re.sub(r'\s+', ' ', title_match.group(1)).strip()
+
+    if poppler.pdfinfo is not None:
+        meta = _read_pdfinfo_meta(pdf_file, poppler.pdfinfo)
+        pdf_title = re.sub(r'\s+', ' ', meta.get('Title', '')).strip()
+        if pdf_title != title_words:
+            print(
+                f'Stale committed PDF {pdf_file}; rebuild locally with `botge-dev quality latex`',
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+
+    if poppler.pdftotext is not None:
+        normalized_pdf = re.sub(r'\s+', ' ', _read_pdftotext(pdf_file, poppler.pdftotext))
+        if 'Formal Proof Inventory' not in normalized_pdf:
+            print(
+                f'Stale committed PDF {pdf_file}; rebuild locally with `botge-dev quality latex`',
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
 
 
 def audit_log(log_file: Path) -> None:
@@ -172,7 +350,7 @@ def _run_latexmk(
             str(tex_file),
         ),
         cwd=root,
-        env=_latexmk_env(),
+        env=_latexmk_env(root),
         stdout=subprocess.DEVNULL,
         check=False,
     )
@@ -181,31 +359,29 @@ def _run_latexmk(
         raise SystemExit(res.returncode)
 
 
-def _check_one_tex(
-    root: Path,
-    tex_file: Path,
-    tools: dict[str, str],
-    pdftotext: str | None,
-    dirs: tuple[str, str],
-) -> None:
-    """Lint, build dark/light PDFs, audit logs/artifacts, and verify PDF for one `.tex` spec."""
-    dark_tmp, light_tmp = dirs
+def _check_one_tex(tex_file: Path, ctx: CheckContext) -> None:
+    """Lint, build dark/light PDFs, audit logs/artifacts, and verify PDFs for one `.tex` spec."""
+    dark_tmp, light_tmp = ctx.dirs
     doc_dir = tex_file.parent
     stem = tex_file.stem
+    dark_pdf = doc_dir / f'{stem}.pdf'
+    light_pdf = Path(light_tmp) / f'{stem}.pdf'
 
     audit_tex_source(tex_file)
+    if ctx.check_fresh:
+        audit_committed_pdf_freshness(tex_file, dark_pdf, ctx.poppler)
 
     chktex_res = subprocess.run(  # noqa: S603 - Fixed TeX linter on repo .tex files.
-        (tools['chktex'], '-eall', '-n22', '-n30', '-q', str(tex_file)),
-        cwd=root,
+        (ctx.tools['chktex'], '-eall', '-n22', '-n30', '-q', str(tex_file)),
+        cwd=ctx.root,
         check=False,
     )
     if chktex_res.returncode:
         raise SystemExit(chktex_res.returncode)
 
     lacheck_res = subprocess.run(  # noqa: S603 - Fixed TeX linter on repo .tex files.
-        (tools['lacheck'], str(tex_file)),
-        cwd=root,
+        (ctx.tools['lacheck'], str(tex_file)),
+        cwd=ctx.root,
         capture_output=True,
         text=True,
         check=False,
@@ -216,12 +392,12 @@ def _check_one_tex(
             print(lacheck_out, file=sys.stderr)
         raise SystemExit(lacheck_res.returncode or 1)
 
-    _run_latexmk(tools['latexmk'], tex_file, (dark_tmp, str(doc_dir)), root)
+    _run_latexmk(ctx.tools['latexmk'], tex_file, (dark_tmp, str(doc_dir)), ctx.root)
     _run_latexmk(
-        tools['latexmk'],
+        ctx.tools['latexmk'],
         tex_file,
         (light_tmp, light_tmp),
-        root,
+        ctx.root,
         extra_args=(r'-usepretex=\def\BotgeDarkMode{0}',),
     )
 
@@ -237,11 +413,20 @@ def _check_one_tex(
         )
         raise SystemExit(1)
 
-    audit_pdf(doc_dir / f'{stem}.pdf', pdftotext)
+    audit_pdf(dark_pdf, ctx.poppler)
+    audit_pdf(light_pdf, ctx.poppler)
+    if ctx.light_out is not None:
+        ctx.light_out.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(light_pdf, ctx.light_out / f'{stem}-light.pdf')
 
 
-def check_latex(root: Path) -> None:
-    """Run static `.tex` audits, ChkTeX, LaCheck, dark/light builds, log, dir, and PDF audits."""
+def check_latex(
+    root: Path,
+    *,
+    light_out: Path | None = None,
+    check_fresh: bool = False,
+) -> None:
+    """Run static `.tex`/`.sty` audits, ChkTeX, LaCheck, dark/light builds, and PDF audits."""
     tools: dict[str, str] = {}
     for tool in ('chktex', 'lacheck', 'latexmk'):
         resolved = shutil.which(tool)
@@ -249,18 +434,39 @@ def check_latex(root: Path) -> None:
             msg = f'Missing {tool}; install TeX Live before running LaTeX checks.'
             raise SystemExit(msg)
         tools[tool] = resolved
-    pdftotext = shutil.which('pdftotext')
+
+    ci = os.environ.get('CI') == 'true'
+    poppler = resolve_poppler(ci=ci)
+    audit_tex_source(root / STYLE_FILE, require_preamble=False)
 
     with (
         tempfile.TemporaryDirectory(prefix='botge-latex-') as dark_tmp,
         tempfile.TemporaryDirectory(prefix='botge-latex-light-') as light_tmp,
     ):
+        ctx = CheckContext(
+            root=root,
+            tools=tools,
+            poppler=poppler,
+            dirs=(dark_tmp, light_tmp),
+            light_out=light_out,
+            check_fresh=check_fresh or ci,
+        )
         for rel in TEX_FILES:
-            _check_one_tex(root, root / rel, tools, pdftotext, (dark_tmp, light_tmp))
+            _check_one_tex(root / rel, ctx)
 
     print('LaTeX static, ChkTeX, LaCheck, dark/light PDF builds, log, dir, and PDF checks passed.')
 
 
-def latex_command() -> None:
-    """Run ChkTeX, LaCheck, dark/light LaTeX builds, and log/directory audits."""
-    check_latex(repo_root())
+def latex_command(
+    *,
+    light_out: Annotated[
+        Path | None,
+        cyclopts.Parameter(help='Copy built light-mode PDFs into this directory.'),
+    ] = None,
+    check_fresh: Annotated[
+        bool,
+        cyclopts.Parameter(help='Verify committed PDFs match current titles before rebuilding.'),
+    ] = False,
+) -> None:
+    """Run static, ChkTeX, LaCheck, dark/light LaTeX builds, log, dir, and PDF audits."""
+    check_latex(repo_root(), light_out=light_out, check_fresh=check_fresh)

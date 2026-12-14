@@ -56,6 +56,14 @@ stack controls, and catalog restore) run `--paranoid` on every CI run; Mathlib s
 
 ## Formal LaTeX specifications
 
-- [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex)
-- [botge-chemistry.tex](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex)
-- [botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)
+Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light themes):
+
+- **Quantum Emotes**: [Dark PDF](/Botge/papers/botge-quantum.pdf) ·
+  [Light PDF](/Botge/papers/botge-quantum-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex)
+- **Organic Chemistry Emotes**: [Dark PDF](/Botge/papers/botge-chemistry.pdf) ·
+  [Light PDF](/Botge/papers/botge-chemistry-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex)
+- **Analysis & Lattice Gauge Theory**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)

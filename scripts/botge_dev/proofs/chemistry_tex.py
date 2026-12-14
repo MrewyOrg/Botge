@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any, cast
 
 from botge_dev.core.paths import repo_root
+from botge_dev.proofs.common import verify_lean_map
 
+CHEM_IDENT = re.compile(r'BotgeChemLean\.[A-Za-z0-9_]+')
 ENVIRONMENT_LABEL = re.compile(r'\\label\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
 AUDIT_LABEL = re.compile(r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[')
 FORBIDDEN_TOKENS = (
@@ -302,4 +304,5 @@ def verify_chemistry_tex(root: Path | None = None) -> None:
         summary=summary,
         atlas_mod=atlas_mod,
     )
+    verify_lean_map(tex, audit_text=audit_text, ident_pattern=CHEM_IDENT)
     print(f'Chemistry .tex verification passed ({len(tex_labels)} labels, max PNG {max_png} B).')

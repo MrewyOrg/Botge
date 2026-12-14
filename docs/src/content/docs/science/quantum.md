@@ -82,7 +82,8 @@ identifiers before that truncation.
   `nanoda_bin` (pass `--skip-nanoda` to omit `nanoda_bin`).
 - **SymPy & Z3 (`quantum/proofs/symbolic/`)**: section-by-section symbolic checks and counterexample
   tests.
-- **Full spec**:
+- **Full spec**: [Dark PDF](/Botge/papers/botge-quantum.pdf) ·
+  [Light PDF](/Botge/papers/botge-quantum-light.pdf) ·
   [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex).
 
 ```sh

@@ -56,7 +56,8 @@ CPU-only RDKit bimolecular reaction engine over a deterministic 32-substrate org
 - **Exhaustive RDKit certificate**: verifies all 5,120 `(reactant_a, reactant_b, condition)` triples
   (`332` reactive: `166` explicit + `166` auto; `4,788` non-reactive: `3,930` explicit + `858`
   auto).
-- **Full spec**:
+- **Full spec**: [Dark PDF](/Botge/papers/botge-chemistry.pdf) ·
+  [Light PDF](/Botge/papers/botge-chemistry-light.pdf) ·
   [botge-chemistry.tex](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex).
 
 ```sh

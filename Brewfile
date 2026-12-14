@@ -19,8 +19,9 @@ brew "gopls"
 brew "golangci-lint"
 brew "govulncheck"
 
-# Lean proofs.
+# Lean proofs and LaTeX PDF checks.
 brew "elan-init"
+brew "poppler"
 
 # Policy, shell and workflow linters used by lint-staged and botge-dev quality.
 brew "opa"

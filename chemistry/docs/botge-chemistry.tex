@@ -2,66 +2,19 @@
 \pdfinfoomitdate=1
 \pdfsuppressptexinfo=15
 \pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
 \providecommand{\BotgeDarkMode}{1}
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{microtype}
-\usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm,mathtools}
-\usepackage{booktabs}
-\usepackage{xcolor}
-
-\definecolor{BotgeBg}{HTML}{0e1117}
-\definecolor{BotgeFg}{HTML}{e9edf4}
-\definecolor{BotgeAccent}{HTML}{58a6ff}
-\definecolor{BotgeLightAccent}{HTML}{0969da}
-
-\usepackage{darkmode}
-\ifnum\BotgeDarkMode=1\relax
-  \enabledarkmode
-  \pagecolor{BotgeBg}
-  \color{BotgeFg}
-  \colorlet{fgcolor}{BotgeFg}
-\else
-  \disabledarkmode
-\fi
-
-\usepackage{hyperref}
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge Organic Chemistry Specification}
 \hypersetup{%
-  colorlinks=true,%
-  bookmarksnumbered=true,%
-  bookmarksopen=true,%
-  pdfdisplaydoctitle=true,%
-  pdfstartview=FitH,%
   pdftitle={A Deterministic Bimolecular Reaction Atlas and Bounded Catalog Projection},%
   pdfauthor={The Botge Project},%
   pdfsubject={Stoichiometric Conservation, Order Invariance, and Reactant-Avoiding Projection},%
   pdfkeywords={bimolecular organic reactions, SMARTS, InChIKey, stoichiometry, FNV-1a projection, formal verification}%
 }
-\IfDarkModeTF{%
-  \hypersetup{linkcolor=BotgeAccent, citecolor=BotgeAccent, urlcolor=BotgeAccent}%
-}{%
-  \hypersetup{linkcolor=BotgeLightAccent, citecolor=BotgeLightAccent, urlcolor=BotgeLightAccent}%
-}
-\usepackage{aliascnt}
-\usepackage[capitalise,noabbrev,nameinlink]{cleveref}
-
-\newcommand{\SharedTheorem}[3]{%
-  \newaliascnt{#1}{theorem}%
-  \newtheorem{#1}[#1]{#2}%
-  \aliascntresetthe{#1}%
-  \crefname{#1}{#2}{#3}%
-}
-\theoremstyle{plain}
-\newtheorem{theorem}{Theorem}[section]
-\crefname{theorem}{Theorem}{Theorems}
-\SharedTheorem{proposition}{Proposition}{Propositions}
-\theoremstyle{definition}
-\SharedTheorem{definition}{Definition}{Definitions}
-\theoremstyle{remark}
-\newtheorem*{remark*}{Remark}
 
 \newcommand{\N}{\mathbb{N}}
 \newcommand{\Z}{\mathbb{Z}}
@@ -389,8 +342,37 @@ across \( \Conds \) in strict priority order.
   \( E = \emptyset \) and \( t^* = 0 \); if \( m = 1 \) then \( x_0 \neq x_1 \) guarantees
   \( \{x_0, x_1\} \not\subseteq E \); if \( m = 2 \) then \( \{x_0, x_1, x_2\} \not\subseteq E \)).
   Stopping at the least such \( t^* \) yields \( \pi_b(h_b, M_b, E) = x_{t^*} \notin E \) after
-  at most \( 2 \) modular increments.
+  at most \( 2 \) modular increments (\cref{fig:chem-pipeline}).
 \end{proof}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+    node distance=6mm and 7mm,
+    stage/.style={%
+      draw=BotgeInk!70, rounded corners=2pt, minimum height=9mm,
+      align=center, font=\scriptsize\color{BotgeInk}, inner sep=4pt
+    },
+    accent/.style={%
+      draw=BotgeMark, thick, rounded corners=2pt, minimum height=9mm,
+      align=center, font=\scriptsize\color{BotgeInk}, inner sep=4pt
+    },
+    edge/.style={-{Latex[length=2mm]}, draw=BotgeInk!75, semithick}
+  ]
+    \node[stage] (in) {Substrate pair\\\( (a, b) \in {\Z_{32}}^2 \)};
+    \node[accent, right=of in] (canon) {Canonicalize\\\( (\min,\max) \)};
+    \node[stage, right=of canon] (smarts) {Priority \( \Reacts \)\\under \( c \in \Conds_* \)};
+    \node[accent, right=of smarts] (hash) {\( \FNV \) keys\\+ \( \pi_b \) avoid \( E \)};
+    \node[stage, right=of hash] (out) {Target indices\\\( (b^*, o^*) \)};
+
+    \draw[edge] (in) -- (canon);
+    \draw[edge] (canon) -- (smarts);
+    \draw[edge] (smarts) -- (hash);
+    \draw[edge] (hash) -- (out);
+  \end{tikzpicture}
+  \caption{Deterministic canonicalization, priority-ordered template evaluation, and
+    reactant-avoiding catalog projection.}\label{fig:chem-pipeline}
+\end{figure}
 
 \section{Exhaustive Atlas Certification}\label{sec:certificate}
 
@@ -469,63 +451,105 @@ invariance, and pigeonhole-guaranteed reactant-avoiding catalog projection whene
 \( M_b \ge 3 \), while surfacing honest incompatibility diagnostics whenever two functional
 groups fail to match.
 
+\appendix
+\section{Formal Proof Inventory}\label{app:inventory}
+
+All seven numbered statements in this specification are formalized across ten theorems in
+\texttt{BotgeChemLean}, audited at \texttt{trustLevel = 0} by
+\texttt{BotgeChemLean.AuditAxioms} (\cref{tab:lean-map}), and exported to \texttt{spec.json}.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Paper label & Lean~4 module & Formal theorem \\
+    \midrule
+    {\Cref{prop:chem-budget}} & \texttt{Budget.lean} & \texttt{BotgeChemLean.prop\_2\_1\_chem\_budget} \\
+    & \texttt{Budget.lean} & \texttt{BotgeChemLean.prop\_2\_1\_avoidance\_nonempty} \\
+    {\Cref{def:substrate-map}} & \texttt{Budget.lean} & \texttt{BotgeChemLean.def\_2\_2\_substrate\_bucket} \\
+    {\Cref{def:reaction-set}} & \texttt{Stoichiometry.lean} & \texttt{BotgeChemLean.def\_3\_1\_reaction\_count} \\
+    {\Cref{thm:stoichiometry}} & \texttt{Stoichiometry.lean} & \texttt{BotgeChemLean.thm\_3\_2\_stoichiometry} \\
+    {\Cref{thm:commutativity}} & \texttt{Commutativity.lean} & \texttt{BotgeChemLean.thm\_4\_1\_canonPair\_comm} \\
+    & \texttt{Commutativity.lean} & \texttt{BotgeChemLean.thm\_4\_1\_eval\_comm} \\
+    {\Cref{thm:projection}} & \texttt{Projection.lean} & \texttt{BotgeChemLean.thm\_4\_2\_projection\_bounds} \\
+    & \texttt{Projection.lean} & \texttt{BotgeChemLean.thm\_4\_2\_projection\_avoids} \\
+    {\Cref{prop:chem-certificate}} & \texttt{Stoichiometry.lean} & \texttt{BotgeChemLean.prop\_5\_1\_table\_totals} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 \begin{thebibliography}{13}
 
   \bibitem{Baumann1886}
   E.~Baumann,
   Ueber eine einfache Methode der Darstellung von Benzo\"es\"aure\"athern,
-  \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{19} (1886), 3218--3222.
+  \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{19} (1886), 3218--3222,
+  \href{https://doi.org/10.1002/cber.188601902348}{doi:10.1002/cber.188601902348}.
 
   \bibitem{deMouraUllrich2021}
   L.~de~Moura and S.~Ullrich,
   The Lean~4 theorem prover and programming language, \emph{CADE~28}, LNCS \textbf{12699}
-  (2021), 625--635.
+  (2021), 625--635,
+  \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
 
   \bibitem{DielsAlder1928}
   O.~Diels and K.~Alder,
   Synthesen in der hydroaromatischen Reihe, \emph{Justus Liebigs Ann.\ Chem.} \textbf{460}
-  (1928), 98--122.
+  (1928), 98--122,
+  \href{https://doi.org/10.1002/jlac.19284600106}{doi:10.1002/jlac.19284600106}.
 
   \bibitem{FischerSpeier1895}
   E.~Fischer and A.~Speier,
-  Darstellung der Ester, \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{28} (1895), 3252--3258.
+  Darstellung der Ester, \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{28} (1895), 3252--3258,
+  \href{https://doi.org/10.1002/cber.189502803176}{doi:10.1002/cber.189502803176}.
 
   \bibitem{Heller2015}
   S.~R.~Heller, A.~McNaught, I.~Pletnev, S.~Stein, and D.~Tchekhovskoi,
-  InChI, the IUPAC International Chemical Identifier, \emph{J.\ Cheminform.} \textbf{7} (2015), 23.
+  InChI, the IUPAC International Chemical Identifier, \emph{J.\ Cheminform.} \textbf{7} (2015),
+  23, \href{https://doi.org/10.1186/s13321-015-0068-4}{doi:10.1186/s13321-015-0068-4}.
 
   \bibitem{Mathlib2020}
   The mathlib Community,
-  The Lean mathematical library, \emph{CPP~2020}, ACM (2020), 367--381.
+  The Lean mathematical library, \emph{CPP~2020}, ACM (2020), 367--381,
+  \href{https://doi.org/10.1145/3372885.3373824}{doi:10.1145/3372885.3373824}.
 
   \bibitem{Michael1887}
   A.~Michael,
   Ueber die Addition von Natriumacetessig- und Natriummalons\"aure\"athern zu den Aethern
-  unges\"attigter S\"auren, \emph{J.\ Prakt.\ Chem.} \textbf{35} (1887), 349--356.
+  unges\"attigter S\"auren, \emph{J.\ Prakt.\ Chem.} \textbf{35} (1887), 349--356,
+  \href{https://doi.org/10.1002/prac.18870350136}{doi:10.1002/prac.18870350136}.
 
   \bibitem{MiyauraSuzuki1995}
   N.~Miyaura and A.~Suzuki,
   Palladium-catalyzed cross-coupling reactions of organoboron compounds, \emph{Chem.\ Rev.}
-  \textbf{95} (1995), 2457--2483.
+  \textbf{95} (1995), 2457--2483,
+  \href{https://doi.org/10.1021/cr00039a007}{doi:10.1021/cr00039a007}.
 
   \bibitem{Schiff1864}
   H.~Schiff,
   Mittheilungen aus dem Universit\"atslaboratorium in Pisa: eine neue Reihe organischer Basen,
-  \emph{Justus Liebigs Ann.\ Chem.} \textbf{131} (1864), 118--119.
+  \emph{Justus Liebigs Ann.\ Chem.} \textbf{131} (1864), 118--119,
+  \href{https://doi.org/10.1002/jlac.18641310113}{doi:10.1002/jlac.18641310113}.
 
   \bibitem{Schotten1884}
   C.~Schotten,
   Ueber die Oxydation des Piperidins,
-  \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{17} (1884), 2544--2547.
+  \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{17} (1884), 2544--2547,
+  \href{https://doi.org/10.1002/cber.188401702178}{doi:10.1002/cber.188401702178}.
 
   \bibitem{Weininger1988}
   D.~Weininger,
   SMILES, a chemical language and information system.\ 1.\ Introduction to methodology and encoding
-  rules, \emph{J.\ Chem.\ Inf.\ Comput.\ Sci.} \textbf{28} (1988), 31--36.
+  rules, \emph{J.\ Chem.\ Inf.\ Comput.\ Sci.} \textbf{28} (1988), 31--36,
+  \href{https://doi.org/10.1021/ci00057a005}{doi:10.1021/ci00057a005}.
 
   \bibitem{Williamson1850}
   A.~W.~Williamson,
-  Theory of \ae{}therification, \emph{Philos.\ Mag.} \textbf{37} (1850), 350--356.
+  Theory of \ae{}therification, \emph{Philos.\ Mag.} \textbf{37} (1850), 350--356,
+  \href{https://doi.org/10.1080/14786445008646627}{doi:10.1080/14786445008646627}.
 
   \bibitem{Wurtz1872}
   A.~Wurtz,

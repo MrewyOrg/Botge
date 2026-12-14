@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from botge_dev.core.paths import repo_root
+from botge_dev.proofs.common import verify_lean_map
 
+PAPER_IDENT = re.compile(r'BotgeLean\.Paper\.[A-Za-z0-9_]+')
 ENVIRONMENT_LABEL = re.compile(r'\\label\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
 AUDIT_LABEL = re.compile(r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[')
 FORBIDDEN_TOKENS = (
@@ -279,4 +281,5 @@ def verify_quantum_tex(root: Path | None = None) -> None:
     verify_specification_scope(text)
     verify_traceability(text, audit_text)
     verify_spec(text, spec_path, audit=audit_text)
+    verify_lean_map(text, audit_text=audit_text, ident_pattern=PAPER_IDENT)
     print('The .tex constants, scope, Lean traceability, and spec checks passed.')
