@@ -24,18 +24,18 @@
     "npm": ">=11.20.0"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "^7.3.10",
+    "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/starlight": "^0.43.2",
-    "astro": "^7.4.14",
-    "astro-mermaid": "^2.2.1",
+    "astro": "^7.5.0",
+    "astro-mermaid": "^2.2.2",
     "katex": "~0.16.47",
     "mermaid": "^12.4.1",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
-    "starlight-links-validator": "^0.27.1"
+    "starlight-links-validator": "^0.27.2"
   },
   "devDependencies": {
-    "sass": "^1.108.2",
+    "sass": "^1.109.0",
     "typedoc": "^0.28.20"
   }
 }
