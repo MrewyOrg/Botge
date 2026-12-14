@@ -26,7 +26,11 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/MrewyOrg/Botge' }],
       editLink: { baseUrl: 'https://github.com/MrewyOrg/Botge/edit/dev/docs/' },
       customCss: ['./src/styles/custom.scss', 'katex/dist/katex.min.css'],
-      plugins: [starlightLinksValidator({ exclude: ['/Botge/api/**', '/api/**'] })],
+      plugins: [
+        starlightLinksValidator({
+          exclude: ['/Botge/api/**', '/api/**', '/Botge/papers/**', '/papers/**']
+        })
+      ],
       sidebar: [
         { label: 'Getting Started', items: [{ autogenerate: { directory: 'getting-started' } }] },
         { label: 'User Guide', items: [{ autogenerate: { directory: 'user-guide' } }] },

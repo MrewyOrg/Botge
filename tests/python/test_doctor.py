@@ -12,6 +12,7 @@ from botge_dev.doctor import (
     diagnose,
     diagnose_android,
     diagnose_go,
+    diagnose_latex,
     diagnose_proofs,
     diagnose_rego,
     diagnose_windows,
@@ -453,11 +454,14 @@ def test_doctor_command_wires_flags(tmp_path: Path) -> None:
         patch.object(doctor, 'diagnose', return_value=True),
         patch.object(doctor, 'diagnose_go', return_value=True),
         patch.object(doctor, 'diagnose_proofs', return_value=True),
+        patch.object(doctor, 'diagnose_latex', return_value=True),
         patch.object(doctor, 'diagnose_android', return_value=False),
         patch.object(doctor, 'diagnose_windows', return_value=True),
         pytest.raises(SystemExit) as exc,
     ):
-        doctor.doctor_command(go=True, proofs=True, android=True, windows=True, docker=False)
+        doctor.doctor_command(
+            go=True, proofs=True, latex=True, android=True, windows=True, docker=False
+        )
     assert exc.value.code == 1
 
     with (
@@ -467,3 +471,28 @@ def test_doctor_command_wires_flags(tmp_path: Path) -> None:
     ):
         doctor.doctor_command(docker=False)
     assert exc_ok.value.code == 0
+
+
+def test_diagnose_latex_checks_tools_packages_and_sty(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`diagnose_latex` checks TeX Live, Poppler, required `.sty` files, and `botge-spec.sty`."""
+    assert diagnose_latex(tmp_path, lambda _cmd: Result(0, '')) is False
+    assert 'FAIL botge-spec.sty' in capsys.readouterr().out
+
+    sty = tmp_path / 'docs' / 'latex' / 'botge-spec.sty'
+    sty.parent.mkdir(parents=True)
+    sty.write_text('% style\n', encoding='utf-8')
+    assert diagnose_latex(tmp_path, lambda _cmd: Result(0, '')) is True
+    out = capsys.readouterr().out
+    assert 'PASS LaCheck: available' in out
+    assert 'PASS botge-spec.sty' in out
+
+    assert (
+        diagnose_latex(
+            tmp_path,
+            lambda cmd: Result(127, 'missing') if cmd[0] == 'pdffonts' else Result(0, 'ok\n'),
+        )
+        is False
+    )
+    capsys.readouterr()

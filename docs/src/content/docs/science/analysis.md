@@ -46,8 +46,9 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 
 ## Formal proofs & checks
 
-The formal specification
-([botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex))
+The formal specification ([Dark PDF](/Botge/papers/botge-analysis.pdf) ·
+[Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
+[botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex))
 unifies three tiers built atop shared Lean foundations (`Embedding.lean` for affine grid
 projections, `TransferOperator.lean` for exponential-Gram and `SeparableKernel` reflection
 positivity, and `FixedInterval.lean` for $2^{-80}$ `decide +kernel` enclosures): Part I (the 1D

@@ -26,5 +26,5 @@ app.command(
 app.command(
     'botge_dev.quality.latex:latex_command',
     name='latex',
-    help='Run ChkTeX, LaCheck, dark/light LaTeX builds, and log/directory audits.',
+    help='Run static, ChkTeX, LaCheck, dark/light LaTeX builds, log, dir, and PDF audits.',
 )

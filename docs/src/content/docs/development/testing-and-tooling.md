@@ -33,10 +33,10 @@ Exact versions still come from the repository's pins (`rust-toolchain.toml`, `.n
 
 Run `brew bundle` from the repository root to install the system tools from `Brewfile`: `rustup`,
 `pkgconf`, `opus`, `ffmpeg-full`, `fnm`, `go`, `gopls`, `golangci-lint`, `govulncheck`, `elan-init`,
-`opa`, `regal`, `shellcheck`, `actionlint`, Temurin JDK 21, and Android command-line tools. FFmpeg
-comes from `ffmpeg-full`, because the plain formula has no `libwebp`; run `brew unlink ffmpeg` first
-if it is installed. Install Xcode 27+, `uv` (`required-version` in `pyproject.toml`), and TeX
-separately, then finish with the shared toolchain steps below.
+`poppler`, `opa`, `regal`, `shellcheck`, `actionlint`, Temurin JDK 21, and Android command-line
+tools. FFmpeg comes from `ffmpeg-full`, because the plain formula has no `libwebp`; run
+`brew unlink ffmpeg` first if it is installed. Install Xcode 27+, `uv` (`required-version` in
+`pyproject.toml`), and TeX separately, then finish with the shared toolchain steps below.
 
 ### Windows
 
@@ -73,7 +73,8 @@ Install system build dependencies and developer tools with `apt`:
 
 ```sh
 sudo apt update
-sudo apt install -y build-essential pkg-config libopus-dev openjdk-21-jdk shellcheck curl unzip
+sudo apt install -y build-essential pkg-config libopus-dev openjdk-21-jdk shellcheck curl unzip \
+  poppler-utils
 ```
 
 Install `rustup`, `fnm`, standalone `uv`, Go (exact patch in `activity/server/go.mod`), `elan`, and
@@ -99,7 +100,7 @@ uv sync --locked --group dev --group proofs
 Add `--extra quantum`, `--extra chemistry`, or `--extra analysis` for the Q#, RDKit, or
 path-integral sidecars. Run `.venv/bin/botge-dev doctor` (`.venv\Scripts\botge-dev.exe doctor` on
 Windows) to check missing prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for
-those areas.
+those areas (add `--latex` for TeX Live and Poppler PDF checks).
 
 ## Check reference
 

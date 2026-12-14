@@ -387,6 +387,7 @@ latex:
   - 'quantum/docs/**'
   - 'chemistry/docs/**'
   - 'analysis/docs/**'
+  - 'docs/latex/**'
   - '.chktexrc'
   - 'scripts/botge_dev/quality/latex.py'
   - 'scripts/botge_dev/core/**'

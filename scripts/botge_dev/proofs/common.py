@@ -618,6 +618,65 @@ STRICT_LEAN_ROOTS: tuple[Path, ...] = (
 )
 
 
+LEAN_MAP_BLOCK = re.compile(
+    r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[(.*?)\]', re.DOTALL
+)
+LEAN_MAP_ROW_REF = re.compile(r'\\[cC]?ref\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
+LEAN_MAP_COLS = 3
+
+
+def _parse_tex_labels_block(
+    audit_text: str, ident_pattern: re.Pattern[str]
+) -> dict[str, list[str]]:
+    """Parse `AuditAxioms.texLabels` mapping `.tex` label -> sorted theorem identifiers."""
+    def_idx = audit_text.find('def texLabels')
+    end_def_idx = audit_text.find('\n/--', def_idx)
+    if def_idx < 0 or end_def_idx <= def_idx:
+        fail('Missing texLabels block in AuditAxioms.lean')
+    audit_block = audit_text[def_idx:end_def_idx]
+    expected = {
+        label: sorted(ident_pattern.findall(body))
+        for label, body in LEAN_MAP_BLOCK.findall(audit_block)
+    }
+    if not expected:
+        fail('No theorem entries parsed from AuditAxioms.texLabels')
+    return expected
+
+
+def verify_lean_map(tex: str, *, audit_text: str, ident_pattern: re.Pattern[str]) -> None:
+    """Require `tab:lean-map` theorem cross-references to match `AuditAxioms.texLabels`."""
+    expected = _parse_tex_labels_block(audit_text, ident_pattern)
+    tab_start = tex.find(r'\label{tab:lean-map}')
+    tab_end = tex.find(r'\end{tabular}', tab_start)
+    if tab_start < 0 or tab_end <= tab_start:
+        fail('Missing tab:lean-map tabular body')
+
+    observed: dict[str, list[str]] = {}
+    current_label: str | None = None
+    for raw_line in tex[tab_start:tab_end].splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith((r'\caption', r'\begin')):
+            continue
+        if stripped in {r'\toprule', r'\midrule', r'\bottomrule'}:
+            continue
+        cols = stripped.split('&')
+        if len(cols) < LEAN_MAP_COLS:
+            continue
+        label_match = LEAN_MAP_ROW_REF.search(cols[0])
+        if label_match is not None:
+            matched_label = label_match.group(1)
+            current_label = matched_label
+            observed.setdefault(matched_label, [])
+        elif cols[0].strip() or current_label is None:
+            continue
+        if current_label is not None:
+            observed[current_label].extend(ident_pattern.findall(cols[2].replace(r'\_', '_')))
+
+    normalized = {k: sorted(v) for k, v in observed.items()}
+    if normalized != expected:
+        fail(f'tab:lean-map mismatch vs AuditAxioms.texLabels: {normalized} != {expected}')
+
+
 def scan_lean_command(
     *paths: Annotated[Path, cyclopts.Parameter(help='Lean files to scan statically.')],
 ) -> None:

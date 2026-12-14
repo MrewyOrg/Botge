@@ -284,6 +284,40 @@ def diagnose_windows(root: Path, runner: WindowsRunner, *, platform: str = sys.p
     return report(f'.NET SDK {pin}', version, valid=valid)
 
 
+def diagnose_latex(root: Path, runner: Runner) -> bool:
+    """Check TeX Live linters/compilers, Poppler PDF utilities, and shared `botge-spec.sty`."""
+    checks: list[bool] = []
+    lacheck = runner(('lacheck', os.devnull))
+    checks.append(
+        report(
+            'LaCheck',
+            Result(0, 'available')
+            if lacheck.returncode == 0 and not lacheck.output.strip()
+            else lacheck,
+        )
+    )
+    for label, command in (
+        ('ChkTeX', ('chktex', '--version')),
+        ('latexmk', ('latexmk', '-version')),
+        ('pdftotext', ('pdftotext', '-v')),
+        ('pdfinfo', ('pdfinfo', '-v')),
+        ('pdffonts', ('pdffonts', '-v')),
+    ):
+        checks.append(report(label, runner(command)))
+    checks.extend(
+        report(f'TeX package {pkg}', runner(('kpsewhich', f'{pkg}.sty')))
+        for pkg in ('aliascnt', 'cleveref', 'darkmode', 'fancyhdr', 'lastpage', 'nag', 'quantikz')
+    )
+    sty = root / 'docs' / 'latex' / 'botge-spec.sty'
+    checks.append(
+        report(
+            'botge-spec.sty',
+            Result(0 if sty.is_file() else 1, str(sty) if sty.is_file() else f'Missing {sty}'),
+        )
+    )
+    return all(checks)
+
+
 def diagnose_proofs(root: Path, runner: Runner) -> bool:
     """Check elan, Lake and the Lean toolchains pinned across every proof project."""
     pins: dict[str, str] = {}
@@ -431,10 +465,13 @@ def diagnose(
     return all(checks)
 
 
-def doctor_command(
+def doctor_command(  # noqa: PLR0913 - CLI flags mirror optional doctor targets.
     *,
     go: Annotated[bool, cyclopts.Parameter(help='Also require Activity server Go tools.')] = False,
     proofs: Annotated[bool, cyclopts.Parameter(help='Also require the Lean toolchain.')] = False,
+    latex: Annotated[
+        bool, cyclopts.Parameter(help='Also require TeX Live and Poppler PDF tools.')
+    ] = False,
     android: Annotated[
         bool, cyclopts.Parameter(help='Also require the JDK and Android SDK for android/.')
     ] = False,
@@ -459,6 +496,8 @@ def doctor_command(
         healthy = diagnose_go(root, run) and healthy
     if proofs:
         healthy = diagnose_proofs(root, run) and healthy
+    if latex:
+        healthy = diagnose_latex(root, run) and healthy
     if android:
         healthy = diagnose_android(root, run) and healthy
     if windows:
