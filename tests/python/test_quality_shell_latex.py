@@ -455,10 +455,11 @@ def test_audit_pdf_metadata_fonts_and_freshness(
 
 
 def test_check_latex_build_failures_and_artifacts(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Print log tails on dark/light `latexmk` failures and reject stray doc files."""
     _seed_latex_tree(tmp_path)
+    monkeypatch.delenv('CI', raising=False)
 
     def dark_fail(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         if cmd[0].endswith('latexmk'):
