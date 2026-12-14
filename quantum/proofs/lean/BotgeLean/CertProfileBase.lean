@@ -5,15 +5,16 @@ Authors: Mrewy
 -/
 module
 
-public import BotgeLean.CertKernel
+public import BotgeLean.CertExtrema6
+public import BotgeLean.CertExtremaLo
 
 /-!
 # Shared profile helpers and small-width / floor / tail certificates (`tab:evaluated`)
 
-Exports `ProfileRowSpec`, `checkProfileRow`, `checkProfileRow_sound`, the small/medium profile rows
-(`(1,1,3)`, `(2,2,3)`, `(5,4,3)`, `(10,2,6)`, `(10,6,3)`), shift `0.38` width-2 design comparison,
-analytic floor enclosure `> 0.307495` and `1/floor < 3.2521`, expected draws `1/p_A` at `(10,2,6)`,
-and the 256-attempt tail bound `(1 - p_A)^256`.
+Exports `ProfileRowSpec`, `checkProfileRowWs`, `checkProfileRowWs_sound`, the small/medium profile
+rows (`(1,1,3)`, `(2,2,3)`, `(5,4,3)`, `(10,2,6)`, `(10,6,3)`), shift `0.38` width-2 design
+comparison, analytic floor enclosure `> 0.307495` and `1/floor < 3.2521`, expected draws `1/p_A`
+at `(10,2,6)`, and the 256-attempt tail bound `(1 - p_A)^256`.
 -/
 
 namespace BotgeLean
@@ -29,30 +30,31 @@ def ProfileRowSpec (nb no L : ℕ)
     (paLo < pairAcceptProb nb no L ∧ pairAcceptProb nb no L < paHi) ∧
     (mpLo < pairMinProb nb no L ∧ pairMinProb nb no L < mpHi)
 
-/-- Boolean fixed-point window checker for a `tab:evaluated` profile row. -/
-def checkProfileRow (nb no L : ℕ)
+/-- Boolean fixed-point window checker for a `tab:evaluated` profile row using precomputed
+`(ws, ent)`. -/
+def checkProfileRowWs (nb no : ℕ) (ws : List Fiv) (ent : Fiv)
     (iLo iHi inLo inHi hLo hHi paLo paHi mpLo mpHi : ℤ) : Bool :=
   let wide := max nb no
   let narrow := min nb no
-  let ws := fejerWeights narrow (shiftNum L) shiftDen
-  let ent := kernelEntropyWs ws
   let infoIv := (Fiv.ofNat narrow).sub ent
   let normIv := infoIv.divNat narrow
   let condIv := (Fiv.ofNat (no - narrow)).add ent
   let accIv := rectAcceptWs wide narrow ws
   let mpIv := minPointMassWs wide ws
-  allPos ws &&
-    infoIv.inStrictWindow iLo iHi 100000 &&
+  infoIv.inStrictWindow iLo iHi 100000 &&
     normIv.inStrictWindow inLo inHi 100000 &&
     condIv.inStrictWindow hLo hHi 100000 &&
     accIv.inStrictWindow paLo paHi 100000 &&
     mpIv.inStrictWindow mpLo mpHi 1000000000000
 
-/-- Soundness bridge from `checkProfileRow` to `ProfileRowSpec`. -/
-theorem checkProfileRow_sound {nb no L : ℕ} (hadm : Admissible nb no L)
+/-- Soundness bridge from `checkProfileRowWs` and `KernelCertified` to `ProfileRowSpec`. -/
+theorem checkProfileRowWs_sound {nb no L : ℕ} (hadm : Admissible nb no L)
+    (hcert : KernelCertified (min nb no) L)
     {iLo iHi inLo inHi hLo hHi paLo paHi mpLo mpHi : ℤ}
     {iLoR iHiR inLoR inHiR hLoR hHiR paLoR paHiR mpLoR mpHiR : ℝ}
-    (hok : checkProfileRow nb no L iLo iHi inLo inHi hLo hHi paLo paHi mpLo mpHi = true)
+    (hok :
+      checkProfileRowWs nb no (kernelWs (min nb no) L) (kernelEntW (min nb no) L)
+        iLo iHi inLo inHi hLo hHi paLo paHi mpLo mpHi = true)
     (hi1 : ((iLo : ℤ) : ℝ) / ((100000 : ℕ) : ℝ) = iLoR)
     (hi2 : ((iHi : ℤ) : ℝ) / ((100000 : ℕ) : ℝ) = iHiR)
     (hin1 : ((inLo : ℤ) : ℝ) / ((100000 : ℕ) : ℝ) = inLoR)
@@ -69,45 +71,34 @@ theorem checkProfileRow_sound {nb no L : ℕ} (hadm : Admissible nb no L)
   unfold Admissible at hadm
   have hn1 : 1 ≤ narrow := by omega
   have hge : narrow ≤ wide := by omega
-  have hden : 0 < shiftDen := by decide
-  have hnum0 : 0 < shiftNum L := by unfold shiftNum; omega
-  have hnum1 : shiftNum L < shiftDen := by unfold shiftNum shiftDen; omega
-  simp only [checkProfileRow, Bool.and_eq_true] at hok
-  rcases hok with ⟨⟨⟨⟨⟨hvalid, hiOk⟩, hinOk⟩, hhOk⟩, hpaOk⟩, hmpOk⟩
-  have hvalid' : kernelWeightsValid narrow (shiftNum L) shiftDen = true := hvalid
-  have hent :
-      (kernelEntropyWs (fejerWeights narrow (shiftNum L) shiftDen)).contains
-        (kernelEnt narrow L) := by
-    simpa [kernelEnt, shiftVal] using kernelEntropyWs_sound hden hnum0 hnum1 hvalid'
-  have hinfoSound :
-      ((Fiv.ofNat narrow).sub
-          (kernelEntropyWs (fejerWeights narrow (shiftNum L) shiftDen))).contains
-        (pairInfo nb no L) := by
+  simp only [checkProfileRowWs, Bool.and_eq_true] at hok
+  rcases hok with ⟨⟨⟨⟨hiOk, hinOk⟩, hhOk⟩, hpaOk⟩, hmpOk⟩
+  have hws :
+      ListContainsRev (fun d => fejer (2 ^ narrow) ((d : ℝ) - (shiftNum L : ℝ) / shiftDen))
+        (2 ^ narrow) (kernelWs narrow L) := by
+    simpa [narrow, shiftVal] using hcert.1
+  have hent : (kernelEntW narrow L).contains (kernelEnt narrow L) := hcert.2
+  have hinfoSound : ((Fiv.ofNat narrow).sub (kernelEntW narrow L)).contains (pairInfo nb no L) := by
     change _ ≤ _ ∧ _ ≤ _
     exact Fiv.sub_sound (Fiv.ofNat_sound narrow) hent
   have hnormSound :
-      (((Fiv.ofNat narrow).sub
-          (kernelEntropyWs (fejerWeights narrow (shiftNum L) shiftDen))).divNat narrow).contains
+      (((Fiv.ofNat narrow).sub (kernelEntW narrow L)).divNat narrow).contains
         (pairNormInfo nb no L) := by
     change _ ≤ _ ∧ _ ≤ _
     exact Fiv.divNat_sound hinfoSound hn1
   have hcondSound :
-      ((Fiv.ofNat (no - narrow)).add
-          (kernelEntropyWs (fejerWeights narrow (shiftNum L) shiftDen))).contains
-        (pairCondEnt nb no L) := by
+      ((Fiv.ofNat (no - narrow)).add (kernelEntW narrow L)).contains (pairCondEnt nb no L) := by
     change _ ≤ _ ∧ _ ≤ _
     exact Fiv.add_sound (Fiv.ofNat_sound (no - narrow)) hent
   have hpaSound :
-      (rectAcceptWs wide narrow (fejerWeights narrow (shiftNum L) shiftDen)).contains
-        (pairAcceptProb nb no L) := by
-    have h := rectAcceptWs_sound (wide := wide) hden hnum0 hnum1 hvalid'
+      (rectAcceptWs wide narrow (kernelWs narrow L)).contains (pairAcceptProb nb no L) := by
+    have h := rectAcceptWs_sound_of_contains (wide := wide) hws
     rw [← rectangleMass_eq_sum_rectCoeff wide narrow _ hge hn1] at h
-    simpa [pairAcceptProb, shiftVal] using h
+    simpa [pairAcceptProb, wide, narrow, shiftVal] using h
   have hmpSound :
-      (minPointMassWs wide (fejerWeights narrow (shiftNum L) shiftDen)).contains
-        (pairMinProb nb no L) := by
-    have h := minPointMassWs_sound (wide := wide) hden hnum0 hnum1 hvalid'
-    simpa [pairMinProb, kernelMinWeight, shiftVal] using h
+      (minPointMassWs wide (kernelWs narrow L)).contains (pairMinProb nb no L) := by
+    have h := minPointMassWs_sound_of_contains (wide := wide) hws
+    simpa [pairMinProb, kernelMinWeight, wide, narrow, shiftVal] using h
   refine ⟨win_cast hinfoSound (by decide) hiOk hi1 hi2,
     win_cast hnormSound (by decide) hinOk hin1 hin2,
     win_cast hcondSound (by decide) hhOk hh1 hh2,
@@ -115,24 +106,24 @@ theorem checkProfileRow_sound {nb no L : ℕ} (hadm : Admissible nb no L)
     win_cast hmpSound (by decide) hmpOk hmp1 hmp2⟩
 
 private theorem cert_prof_113 :
-    checkProfileRow 1 1 3 26595 26605 26595 26605 73395 73405
+    checkProfileRowWs 1 1 (kernelWs 1 3) (kernelEntW 1 3) 26595 26605 26595 26605 73395 73405
       99999 100001 103050000000 103150000000 = true := by decide +kernel
 
 private theorem cert_prof_223 :
-    checkProfileRow 2 2 3 84935 84945 42465 42475 115055 115065
+    checkProfileRowWs 2 2 (kernelWs 2 3) (kernelEntW 2 3) 84935 84945 42465 42475 115055 115065
       68765 68775 10815000000 10825000000 = true := by decide +kernel
 
 private theorem cert_prof_543 :
-    checkProfileRow 5 4 3 251295 251305 62815 62825 148695 148705
+    checkProfileRowWs 5 4 (kernelWs 4 3) (kernelEntW 4 3) 251295 251305 62815 62825 148695 148705
       50755 50765 80165000 80175000 = true := by decide +kernel
 
 private theorem cert_prof_1026 :
-    checkProfileRow 10 2 6 58415 58425 29205 29215 141575 141585
+    checkProfileRowWs 10 2 (kernelWs 2 6) (kernelEntW 2 6) 58415 58425 29205 29215 141575 141585
       46895 46905 56885000 56895000 = true := by decide +kernel
 
 private theorem cert_prof_1063 :
-    checkProfileRow 10 6 3 442555 442565 73755 73765 157435 157445
-      49335 49345 156050 156150 = true := by decide +kernel
+    checkProfileRowWs 10 6 (kernelWs 6 3) (kernelEntW 6 3) 442555 442565 73755 73765 157435
+      157445 49335 49345 156050 156150 = true := by decide +kernel
 
 /-- Profile row `(1, 1, 3)` in `tab:evaluated` (`p_A = 1` exact). -/
 theorem profile_1_1_3 :
@@ -142,7 +133,9 @@ theorem profile_1_1_3 :
       (73395 / 100000) (73405 / 100000)
       (99999 / 100000) (100001 / 100000)
       (10305 / 100000) (10315 / 100000) := by
-  exact checkProfileRow_sound (by unfold Admissible; decide) cert_prof_113
+  exact checkProfileRowWs_sound (nb := 1) (no := 1) (L := 3) (by unfold Admissible; decide)
+    (kernelCertified_lo (n := 1) (L := 3) (by decide) (by decide) (by decide) (by decide))
+    cert_prof_113
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by norm_num) (by norm_num)
@@ -155,7 +148,9 @@ theorem profile_2_2_3 :
       (115055 / 100000) (115065 / 100000)
       (68765 / 100000) (68775 / 100000)
       (10815 / 1000000) (10825 / 1000000) := by
-  exact checkProfileRow_sound (by unfold Admissible; decide) cert_prof_223
+  exact checkProfileRowWs_sound (nb := 2) (no := 2) (L := 3) (by unfold Admissible; decide)
+    (kernelCertified_lo (n := 2) (L := 3) (by decide) (by decide) (by decide) (by decide))
+    cert_prof_223
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by norm_num) (by norm_num)
@@ -168,7 +163,9 @@ theorem profile_5_4_3 :
       (148695 / 100000) (148705 / 100000)
       (50755 / 100000) (50765 / 100000)
       (80165 / 1000000000) (80175 / 1000000000) := by
-  exact checkProfileRow_sound (by unfold Admissible; decide) cert_prof_543
+  exact checkProfileRowWs_sound (nb := 5) (no := 4) (L := 3) (by unfold Admissible; decide)
+    (kernelCertified_lo (n := 4) (L := 3) (by decide) (by decide) (by decide) (by decide))
+    cert_prof_543
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by norm_num) (by norm_num)
@@ -181,7 +178,9 @@ theorem profile_10_2_6 :
       (141575 / 100000) (141585 / 100000)
       (46895 / 100000) (46905 / 100000)
       (56885 / 1000000000) (56895 / 1000000000) := by
-  exact checkProfileRow_sound (by unfold Admissible; decide) cert_prof_1026
+  exact checkProfileRowWs_sound (nb := 10) (no := 2) (L := 6) (by unfold Admissible; decide)
+    (kernelCertified_lo (n := 2) (L := 6) (by decide) (by decide) (by decide) (by decide))
+    cert_prof_1026
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by norm_num) (by norm_num)
@@ -194,7 +193,8 @@ theorem profile_10_6_3 :
       (157435 / 100000) (157445 / 100000)
       (49335 / 100000) (49345 / 100000)
       (15605 / 100000000000) (15615 / 100000000000) := by
-  exact checkProfileRow_sound (by unfold Admissible; decide) cert_prof_1063
+  exact checkProfileRowWs_sound (nb := 10) (no := 6) (L := 3) (by unfold Admissible; decide)
+    (kernelCertified_6 (L := 3) (by decide) (by decide)) cert_prof_1063
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl) (by push_cast; rfl)
     (by norm_num) (by norm_num)

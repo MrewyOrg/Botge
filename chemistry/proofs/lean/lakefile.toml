@@ -2,7 +2,7 @@
 name = 'botge_chem_lean'
 version = '0.1.0'
 keywords = ['math', 'chemistry']
-defaultTargets = ['BotgeChemLean', 'audit_axioms']
+defaultTargets = ['BotgeChemLean']
 lintDriver = 'batteries/runLinter'
 lintDriverArgs = ['BotgeChemLean']
 
@@ -20,8 +20,8 @@ weak.linter.style.nameCheck = true
 weak.linter.unusedVariables = true
 weak.linter.unusedTactic = true
 weak.linter.dupNamespace = true
-weak.linter.unreachableTactic = false
-weak.linter.unnecessarySeqFocus = false
+weak.linter.unreachableTactic = true
+weak.linter.unnecessarySeqFocus = true
 
 [[require]]
 name = 'mathlib'

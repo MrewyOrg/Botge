@@ -2,7 +2,7 @@
 name = 'botge_analysis_lean'
 version = '0.1.0'
 keywords = ['math', 'analysis', 'path-integral']
-defaultTargets = ['BotgeAnalysisLean', 'audit_axioms']
+defaultTargets = ['BotgeAnalysisLean']
 lintDriver = 'batteries/runLinter'
 lintDriverArgs = ['BotgeAnalysisLean']
 

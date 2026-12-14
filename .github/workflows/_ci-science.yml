@@ -27,6 +27,10 @@ on:
       latex:
         type: boolean
         default: false
+      full:
+        description: Run full 5-kernel --paranoid Lean verification for Mathlib proof suites.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -73,7 +77,12 @@ jobs:
         run: lake exe cache get
 
       - name: Check Lean, symbolic, Rust, and traceability proofs
+        if: ${{ !inputs.full }}
         run: .venv/bin/botge-dev proofs quantum
+
+      - name: Check Lean (paranoid), symbolic, Rust, and traceability proofs
+        if: ${{ inputs.full }}
+        run: .venv/bin/botge-dev proofs quantum --paranoid
 
   qsharp:
     name: Q# circuit and sidecar
@@ -167,7 +176,12 @@ jobs:
         run: lake exe cache get
 
       - name: Check Lean, symbolic, certificate, Rust and traceability proofs
+        if: ${{ !inputs.full }}
         run: .venv/bin/botge-dev proofs chemistry
+
+      - name: Check Lean (paranoid), symbolic, certificate, Rust and traceability proofs
+        if: ${{ inputs.full }}
+        run: .venv/bin/botge-dev proofs chemistry --paranoid
 
   chemistry:
     name: Chemistry sidecar
@@ -215,7 +229,7 @@ jobs:
     name: Analysis proofs
     if: inputs.analysis-proofs
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       CARGO_INCREMENTAL: '0'
     steps:
@@ -249,7 +263,12 @@ jobs:
         run: lake exe cache get
 
       - name: Check Lean, symbolic, Rust, and traceability proofs
+        if: ${{ !inputs.full }}
         run: .venv/bin/botge-dev proofs analysis
+
+      - name: Check Lean (paranoid), symbolic, Rust, and traceability proofs
+        if: ${{ inputs.full }}
+        run: .venv/bin/botge-dev proofs analysis --paranoid
 
   analysis:
     name: Analysis sidecar
@@ -319,7 +338,7 @@ jobs:
         uses: $/.github/actions/lean-setup
 
       - name: Check Lean proofs and Rust conformance
-        run: .venv/bin/botge-dev proofs core
+        run: .venv/bin/botge-dev proofs core --paranoid
 
   latex:
     name: LaTeX specification

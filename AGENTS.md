@@ -14,8 +14,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [.agents/references/README.md](.agents/references/README.md). Subdirectory rules live in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
-[activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md), and
-[analysis/AGENTS.md](analysis/AGENTS.md).
+[activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
+[chemistry/AGENTS.md](chemistry/AGENTS.md), and [analysis/AGENTS.md](analysis/AGENTS.md).
 
 ## Boundaries
 
@@ -110,17 +110,19 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   `botge-dev proofs quantum` / `botge-dev quantum` verifiers ([guide](quantum/README.md),
   [rules](quantum/AGENTS.md), [spec](quantum/docs/botge-quantum.tex)).
 - `chemistry/` & `chemistry/proofs/`: CPU-only RDKit organic chemistry sidecar, Lean
-  4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` verifiers ([guide](chemistry/README.md),
+  4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` (`--paranoid` optional) verifiers
+  ([guide](chemistry/README.md), [rules](chemistry/AGENTS.md),
   [spec](chemistry/docs/botge-chemistry.tex)).
 - `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral sidecar and
   zero-backdoor Lean 4/SymPy+Z3/mpmath proofs covering Part I (harmonic path integral), Part II (2D
   SU(3) Wilson lattice gauge theory), and Part III (D-dim SU(3) area law, glueball mass gap, and
-  weak-coupling bridges), run via `botge-dev proofs analysis` ([guide](analysis/README.md),
-  [rules](analysis/AGENTS.md), [spec](analysis/docs/botge-analysis.tex)).
+  weak-coupling bridges), run via `botge-dev proofs analysis` (`--paranoid` optional)
+  ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
+  [spec](analysis/docs/botge-analysis.tex)).
 - `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all three
   science sidecars.
 - `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, and catalog restore, run via
-  `botge-dev proofs core`.
+  `botge-dev proofs core` (`--paranoid` in CI).
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) with `doctor`, `ci`, `quality`, `proofs`,
   `rust`, `ios`, `android`, `windows`, `activity`, `web`, `docs`, `quantum`, `ops`, and `agent`
   helpers ([guide](scripts/README.md)).

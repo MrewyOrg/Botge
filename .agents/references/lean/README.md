@@ -1,13 +1,15 @@
 # Lean 4 and Mathlib references
 
-Reviewed 2026-11-25 for [Botge's Lean formalization](../../../quantum/proofs/lean) of the
-[quantum specification](../../../quantum/docs/botge-quantum.tex) (and now shared across
-`proofs/lean`, `quantum/proofs/lean`, `chemistry/proofs/lean`, and `analysis/proofs/lean`), its
-strict Lake configuration, `audit_axioms`, and the VS Code Lean 4 settings. The [audit](AUDIT.md)
-maps each guide and linter spec to local options, code and verification results. The
-[manifest](../sources.json) pins every source URL and its SHA-256. Run
-`.venv/bin/botge-dev agent cache-references` to populate the ignored cache, or add `--check` to
-verify the cached bytes offline.
+Reviewed 2026-11-25 (and expanded 2026-12-14) for
+[Botge's Lean formalization](../../../quantum/proofs/lean) of the
+[quantum specification](../../../quantum/docs/botge-quantum.tex), and now shared across
+`proofs/lean`, `quantum/proofs/lean`, `chemistry/proofs/lean`, and `analysis/proofs/lean`, covering
+strict library-only `defaultTargets` Lake configuration, `audit_axioms`, `leanchecker`, `--paranoid`
+5-kernel replay (`leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, `nanoda_bin`), and the
+VS Code Lean 4 settings. The [audit](AUDIT.md) maps each guide and linter spec to local options,
+code and verification results. The [manifest](../sources.json) pins every source URL and its
+SHA-256. Run `.venv/bin/botge-dev agent cache-references` to populate the ignored cache, or add
+`--check` to verify the cached bytes offline.
 
 ## Source inventory
 

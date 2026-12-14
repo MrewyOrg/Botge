@@ -2,7 +2,7 @@
 name = 'botge_lean'
 version = '0.1.0'
 keywords = ['math', 'quantum']
-defaultTargets = ['BotgeLean', 'audit_axioms']
+defaultTargets = ['BotgeLean']
 lintDriver = 'batteries/runLinter'
 lintDriverArgs = ['BotgeLean']
 

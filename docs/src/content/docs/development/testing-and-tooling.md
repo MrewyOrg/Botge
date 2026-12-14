@@ -129,10 +129,15 @@ those areas.
 | Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage        |
 | Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces    |
 | Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean, spec, SymPy/Z3, Rust, TeX         |
-| Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean, SymPy/Z3, RDKit, Rust, TeX        |
+| Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean, spec, SymPy/Z3, RDKit, Rust, TeX  |
 | Proofs      | `.venv/bin/botge-dev proofs analysis`   | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
 | LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds      |
 | Rego        | `regal lint . --format github`          | Rego policy lint                        |
+
+All four `botge-dev proofs` commands accept `--paranoid` to export the transitive owned Lean cone
+with `leanexport` and replay it across five independent Lean `v4.36.0` checkers
+(`leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, and single-threaded `nanoda_bin`; add
+`--skip-nanoda` to omit `nanoda_bin` during quick local loops).
 
 Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
 benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`

@@ -1,0 +1,49 @@
+{
+  "budget": {
+    "min_pool": 2,
+    "max_base_pool": 1024,
+    "max_overlay_pool": 128,
+    "atlas_size": 32,
+    "reaction_count": 8,
+    "condition_count": 5,
+    "max_avoid_shifts": 2,
+    "avoid_min_base_pool": 3
+  },
+  "certificate": {
+    "explicit_reactive": 166,
+    "auto_reactive": 166,
+    "total_reactive": 332,
+    "non_reactive_explicit": 3930,
+    "non_reactive_auto": 858,
+    "total_non_reactive": 4788,
+    "total_triples": 5120
+  },
+  "byproducts": {
+    "diels_alder": { "C": 0, "O": 0, "N": 0, "Cl": 0, "Br": 0, "B": 0 },
+    "fischer_esterification": { "C": 0, "O": 1, "N": 0, "Cl": 0, "Br": 0, "B": 0 },
+    "imine_condensation": { "C": 0, "O": 1, "N": 0, "Cl": 0, "Br": 0, "B": 0 },
+    "amide_coupling": { "C": 0, "O": 0, "N": 0, "Cl": 1, "Br": 0, "B": 0 },
+    "williamson_sn2": { "C": 0, "O": 0, "N": 0, "Cl": 0, "Br": 1, "B": 0 },
+    "aldol_condensation": { "C": 0, "O": 1, "N": 0, "Cl": 0, "Br": 0, "B": 0 },
+    "michael_addition": { "C": 0, "O": 0, "N": 0, "Cl": 0, "Br": 0, "B": 0 },
+    "suzuki_miyaura": { "C": 0, "O": 2, "N": 0, "Cl": 0, "Br": 1, "B": 1 }
+  },
+  "theorems": {
+    "prop:chem-budget": [
+      "BotgeChemLean.prop_2_1_chem_budget",
+      "BotgeChemLean.prop_2_1_avoidance_nonempty"
+    ],
+    "def:substrate-map": ["BotgeChemLean.def_2_2_substrate_bucket"],
+    "def:reaction-set": ["BotgeChemLean.def_3_1_reaction_count"],
+    "thm:stoichiometry": ["BotgeChemLean.thm_3_2_stoichiometry"],
+    "thm:commutativity": [
+      "BotgeChemLean.thm_4_1_canonPair_comm",
+      "BotgeChemLean.thm_4_1_eval_comm"
+    ],
+    "thm:projection": [
+      "BotgeChemLean.thm_4_2_projection_bounds",
+      "BotgeChemLean.thm_4_2_projection_avoids"
+    ],
+    "prop:chem-certificate": ["BotgeChemLean.prop_5_1_table_totals"]
+  }
+}

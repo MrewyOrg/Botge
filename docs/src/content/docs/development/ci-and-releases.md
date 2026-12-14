@@ -45,7 +45,9 @@ push, and runs the domain jobs those paths would run on a `dev` pull request. Ea
 own run, so a later push does not cancel the previous commit. Rust stays on that suite.
 `check-pr-target` and dependency review stay pull-request only. Both the Sunday `schedule` and
 manual `workflow_dispatch` runs execute all 21 CI stages unfiltered, including iOS Lockdown Mode,
-Web/Go, Science/Proofs, and Tooling.
+Web/Go, Science/Proofs, and Tooling. `core-proofs` always runs `--paranoid` multi-kernel Lean
+verification, while `main` PRs, weekly schedule runs, and manual dispatches also enable `--paranoid`
+across `quantum-proofs`, `chemistry-proofs`, and `analysis-proofs`.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
 restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL

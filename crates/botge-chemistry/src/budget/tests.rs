@@ -35,3 +35,35 @@ fn budget_caps_pools_and_rejects_under_two() -> anyhow::Result<()> {
   );
   Ok(())
 }
+
+#[test]
+fn matches_lean_spec_budget_and_atlas() -> anyhow::Result<()> {
+  // Embedded at compile time so Miri stays isolated from filesystem I/O.
+  let spec: serde_json::Value =
+    serde_json::from_str(include_str!("../../../../chemistry/proofs/spec.json"))?;
+  let budget = spec
+    .get("budget")
+    .and_then(serde_json::Value::as_object)
+    .ok_or_else(|| anyhow::anyhow!("missing budget object in chemistry/proofs/spec.json"))?;
+  assert_eq!(
+    budget.get("min_pool").and_then(serde_json::Value::as_u64),
+    Some(u64::try_from(MIN_POOL)?)
+  );
+  assert_eq!(
+    budget
+      .get("max_base_pool")
+      .and_then(serde_json::Value::as_u64),
+    Some(u64::try_from(MAX_BASE_POOL)?)
+  );
+  assert_eq!(
+    budget
+      .get("max_overlay_pool")
+      .and_then(serde_json::Value::as_u64),
+    Some(u64::try_from(MAX_OVERLAY_POOL)?)
+  );
+  assert_eq!(
+    budget.get("atlas_size").and_then(serde_json::Value::as_u64),
+    Some(u64::from(crate::ATLAS_SIZE))
+  );
+  Ok(())
+}

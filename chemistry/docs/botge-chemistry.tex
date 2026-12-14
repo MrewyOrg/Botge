@@ -127,10 +127,15 @@ functional-group diagnostics rather than heuristic fallback substitutions.
 \paragraph{Verification.} Pool bounds, FNV-1a index totality, reactant-order invariance,
 bounded reactant-avoiding projection, and heavy-atom multiset conservation are formalized in
 Lean~4~\cite{deMouraUllrich2021} using Mathlib~\cite{Mathlib2020} with only the three standard
-Lean and Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
-Symbolic linear integer conservation and threshold minimality are cross-checked with SymPy
-and Z3, and exhaustive execution over all \( 5{,}120 \) ordered triples confirms zero valence
-sanitization failures, zero stoichiometric mismatches, and exact commutativity.
+Lean and Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}),
+rechecked per module by \texttt{leanchecker}, and audited at \texttt{trustLevel = 0} by
+\texttt{audit\_axioms}. Constants and theorem labels are exported to \texttt{spec.json} and
+cross-checked independently against this specification, \texttt{--paranoid} mode replays the
+exported proof cone across five Lean~4 kernels (\texttt{leanchecker-paranoid},
+\texttt{lean4lean}, \texttt{con-leche}, \texttt{con-ron}, and \texttt{nanoda\_bin}), symbolic
+linear integer conservation and threshold minimality are cross-checked with SymPy and Z3, and
+exhaustive execution over all \( 5{,}120 \) ordered triples confirms zero valence sanitization
+failures, zero stoichiometric mismatches, and exact commutativity.
 
 \subsection{Notation}\label{sec:notation}
 

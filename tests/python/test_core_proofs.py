@@ -2,7 +2,7 @@
 
 import subprocess
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 from botge_dev.proofs import common, core
@@ -61,6 +61,17 @@ def test_scan_lean_hygiene_detects_forbidden_and_ignores_comments(tmp_path: Path
     assert '`native_decide`' in failures[2]
     assert '`opaque` declaration' in failures[3]
 
+    (mod_dir / 'Dirty.lean').write_text('def bad_ws := 1  \n', encoding='utf-8')
+    ws_failures = core.scan_core_lean(tmp_path)
+    assert any('trailing whitespace' in item for item in ws_failures)
+
+    real_modules = core.leanchecker_modules(Path())
+    assert real_modules == (
+        'BotgeCoreLean.CatalogRestore',
+        'BotgeCoreLean.StackControls',
+        'BotgeCoreLean.Tickets',
+    )
+
 
 def test_run_checked_returns_stdout_and_raises_on_failure() -> None:
     """Successful commands return stdout; non-zero exits raise RuntimeError."""
@@ -98,6 +109,7 @@ def test_core_happy_path_and_failure_modes(
     ]
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', return_value='lake'),
         patch.object(core, 'run_checked', side_effect=side_effects) as runs,
     ):
         assert core.check_core_proofs(tmp_path) == 0
@@ -114,6 +126,7 @@ def test_core_happy_path_and_failure_modes(
     stop_effects = [*side_effects[:4], 'Err(Busy);Ok(Page)\n']
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', return_value='lake'),
         patch.object(core, 'run_checked', side_effect=stop_effects) as runs,
     ):
         assert core.check_core_proofs(tmp_path) == 1
@@ -128,18 +141,57 @@ def test_core_happy_path_and_failure_modes(
     ]
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', return_value='lake'),
         patch.object(core, 'run_checked', side_effect=mismatch_effects),
     ):
         assert core.check_core_proofs(tmp_path) == 1
     assert 'conformance mismatch:' in capsys.readouterr().err
 
     with (
+        patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', side_effect=SystemExit('missing lake')),
+        pytest.raises(SystemExit, match='missing lake'),
+    ):
+        core.check_core_proofs(tmp_path)
+
+    with (
         patch.object(core, 'repo_root', return_value=tmp_path),
-        patch.object(core, 'check_core_proofs', return_value=0),
+        patch.object(core, 'check_core_proofs', return_value=0) as check_mock,
         pytest.raises(SystemExit) as exc,
     ):
         core.core_command()
     assert exc.value.code == 0
+    check_mock.assert_called_once_with(tmp_path, paranoid=False, include_nanoda=True)
+
+    with (
+        patch.object(core, 'repo_root', return_value=tmp_path),
+        patch.object(core, 'check_core_proofs', return_value=0) as check_mock,
+        pytest.raises(SystemExit) as exc,
+    ):
+        core.core_command(paranoid=True, skip_nanoda=True)
+    assert exc.value.code == 0
+    check_mock.assert_called_once_with(tmp_path, paranoid=True, include_nanoda=False)
+
+    lean_root = tmp_path / 'proofs' / 'lean' / 'BotgeCoreLean'
+    lean_root.mkdir(parents=True, exist_ok=True)
+    (lean_root / 'Sample.lean').write_text('def ok : Nat := 0\n', encoding='utf-8')
+    with (
+        patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'run_checked', side_effect=side_effects) as runs,
+        patch.object(core, 'require_tool', return_value='lake'),
+        patch.object(core, 'run_leancheckers') as lc_mock,
+        patch.object(core, 'run_paranoid_checkers') as paranoid_mock,
+    ):
+        assert core.check_core_proofs(tmp_path, paranoid=True, include_nanoda=False) == 0
+    lc_mock.assert_called_once()
+    paranoid_mock.assert_called_once_with(
+        'lake',
+        'BotgeCoreLean',
+        tmp_path / 'proofs' / 'lean',
+        config=common.ParanoidConfig(include_nanoda=False, owned_path=ANY),
+    )
+    audit_cmd = runs.call_args_list[1].args[0]
+    assert audit_cmd[:4] == ['lake', 'exe', 'audit_axioms', '--write-owned']
 
 
 def test_random_traces_parse_only_prefixed_lines() -> None:
