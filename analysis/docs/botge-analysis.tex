@@ -1034,7 +1034,10 @@ All six rows of~\cref{tab:su3d-evaluated} satisfy \( D \ge 3 \),
 
 All theorems are audited at \texttt{trustLevel = 0} by \texttt{BotgeAnalysisLean.AuditAxioms}
 to depend exclusively on the three standard axioms \texttt{propext}, \texttt{Classical.choice},
-and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}.
+and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}; \texttt{--paranoid}
+mode additionally exports the transitive owned proof cone and replays it across five independent
+Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-leche},
+\texttt{con-ron}, and \texttt{nanoda\_bin}).
 
 \begin{table}[ht]
   \centering
@@ -1078,7 +1081,7 @@ and \texttt{Quot.sound}, and rechecked per submodule by \texttt{leanchecker}.
                                                  & \texttt{SU3ContinuumTorus}, \texttt{SU3Gaussian} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_continuum\_ym2\_strong}\\
     Theorem~\ref{thm:su3-reflection-positivity}  & \texttt{SU3ReflectionPositivity}, \texttt{TransferOperator} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_reflection\_positivity}\\
                                                  & \texttt{SU3OSReflection}, \texttt{SU3MigdalChain} & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_os\_reflection\_transfer}\\
-    Proposition~\ref{prop:su3-certificate}       & \texttt{SU3CertBounds}, \texttt{FixedInterval} & \texttt{BotgeAnalysisLean.Paper.prop\_su3\_certificate}\\
+    Proposition~\ref{prop:su3-certificate}       & \texttt{SU3CertBounds}, \texttt{SU3CertData} & \texttt{BotgeAnalysisLean.Paper.prop\_su3\_certificate}\\
     Definition~\ref{def:su3d-lattice}            & \texttt{SU3DLattice.lean}             & \texttt{BotgeAnalysisLean.Paper.def\_su3d\_lattice}\\
     Theorem~\ref{thm:su3d-elitzur-center}        & \texttt{SU3DElitzur.lean}             & \texttt{BotgeAnalysisLean.Paper.thm\_su3d\_elitzur\_center}\\
     Theorem~\ref{thm:su3d-os-reflection}         & \texttt{SU3DOSReflection}, \texttt{SU3DTransferTrace} & \texttt{BotgeAnalysisLean.Paper.thm\_su3d\_os\_reflection}\\

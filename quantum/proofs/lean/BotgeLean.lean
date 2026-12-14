@@ -8,6 +8,7 @@ module
 public import BotgeLean.Acceptance
 public import BotgeLean.Analytic
 public import BotgeLean.Budget
+public import BotgeLean.CertData
 public import BotgeLean.CertExtrema
 public import BotgeLean.CertExtrema6
 public import BotgeLean.CertExtrema7A

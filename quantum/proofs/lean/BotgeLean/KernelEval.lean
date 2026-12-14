@@ -160,6 +160,94 @@ theorem fejerWeights_contains {n num den : ℕ} (hden : 0 < den)
   fejerWeightsRev_contains (Nat.two_pow_pos n) hden hnum0 hnum1
     (Fiv.sq_sound (sinPiIv_sound num hden)) (2 ^ n) hok
 
+/-- Check a precomputed witness interval `w` against `numSq / fejerDenIv N num den d` without
+calling `Fiv.div`. -/
+def fejerWeightCheck (N num den : ℕ) (numSq w : Fiv) (d : ℕ) : Bool :=
+  let denIv := fejerDenIv N num den d
+  decide (0 < w.lo) && decide (0 < denIv.lo) &&
+    decide (w.lo * denIv.hi ≤ numSq.lo * scaleInt) &&
+    decide (numSq.hi * scaleInt ≤ w.hi * denIv.lo)
+
+theorem fejerWeightCheck_sound {N num den : ℕ} (hN : 0 < N) (hden : 0 < den)
+    (hnum0 : 0 < num) (hnum1 : num < den) {numSq w : Fiv}
+    (hnumSq : numSq.contains (Real.sin (Real.pi * ((num : ℝ) / (den : ℝ))) ^ 2))
+    (d : ℕ) (hok : fejerWeightCheck N num den numSq w d = true) :
+    w.contains (fejer N ((d : ℝ) - (num : ℝ) / (den : ℝ))) ∧ 0 < w.lo := by
+  simp only [fejerWeightCheck, Bool.and_eq_true, decide_eq_true_eq] at hok
+  rcases hok with ⟨⟨⟨hwpos, hdpos⟩, hlo⟩, hhi⟩
+  have hden_iv := fejerDenIv_sound hN hden hnum0 hnum1 d
+  have hnum_eq : Real.sin (Real.pi * ((d : ℝ) - (num : ℝ) / (den : ℝ))) ^ 2 =
+      Real.sin (Real.pi * ((num : ℝ) / (den : ℝ))) ^ 2 :=
+    sin_sq_sub_nat d ((num : ℝ) / (den : ℝ))
+  have hfejer : fejer N ((d : ℝ) - (num : ℝ) / (den : ℝ)) =
+      Real.sin (Real.pi * ((num : ℝ) / (den : ℝ))) ^ 2 /
+        (((N : ℝ) * Real.sin (Real.pi * ((d : ℝ) - (num : ℝ) / (den : ℝ)) / (N : ℝ))) ^ 2) := by
+    unfold fejer
+    rw [div_pow, hnum_eq]
+  rw [hfejer]
+  set s := Real.sin (Real.pi * ((num : ℝ) / (den : ℝ))) ^ 2
+  set D := ((N : ℝ) * Real.sin (Real.pi * ((d : ℝ) - (num : ℝ) / (den : ℝ)) / (N : ℝ))) ^ 2
+  rw [Fiv.contains_iff_mul] at hnumSq hden_iv ⊢
+  have hwloR : (0 : ℝ) < (w.lo : ℝ) := Int.cast_pos.mpr hwpos
+  have hdloR : (0 : ℝ) < (fejerDenIv N num den d).lo := Int.cast_pos.mpr hdpos
+  have hDR : 0 < D * scaleR := lt_of_lt_of_le hdloR hden_iv.1
+  have hs0 : 0 ≤ s := sq_nonneg _
+  have hnumSqHi0 : (0 : ℝ) ≤ numSq.hi := le_trans (mul_nonneg hs0 scaleR_pos.le) hnumSq.2
+  have hwhi0 : (0 : ℝ) ≤ w.hi := by
+    have hhiR : (numSq.hi : ℝ) * scaleR ≤ (w.hi : ℝ) * (fejerDenIv N num den d).lo := by
+      have h' : ((numSq.hi * scaleInt : ℤ) : ℝ) ≤ ((w.hi * (fejerDenIv N num den d).lo : ℤ) : ℝ) :=
+        Int.cast_le.mpr hhi
+      simpa [scaleInt_cast_real] using h'
+    have hprod0 : 0 ≤ (w.hi : ℝ) * (fejerDenIv N num den d).lo :=
+      le_trans (mul_nonneg hnumSqHi0 scaleR_pos.le) hhiR
+    exact nonneg_of_mul_nonneg_left hprod0 hdloR
+  have hquot : (s / D) * scaleR = (s * scaleR * scaleR) / (D * scaleR) := by
+    have hDne : D ≠ 0 := fun hD => by rw [hD, zero_mul] at hDR; exact lt_irrefl 0 hDR
+    field_simp [scaleR_pos.ne', hDne]
+  rw [hquot]
+  refine ⟨⟨?_, ?_⟩, hwpos⟩
+  · rw [le_div_iff₀ hDR]
+    have h1 : (w.lo : ℝ) * (D * scaleR) ≤ (w.lo : ℝ) * (fejerDenIv N num den d).hi :=
+      mul_le_mul_of_nonneg_left hden_iv.2 hwloR.le
+    have h2 : (w.lo : ℝ) * (fejerDenIv N num den d).hi ≤ (numSq.lo : ℝ) * scaleR := by
+      have h' : ((w.lo * (fejerDenIv N num den d).hi : ℤ) : ℝ) ≤ ((numSq.lo * scaleInt : ℤ) : ℝ) :=
+        Int.cast_le.mpr hlo
+      simpa [scaleInt_cast_real] using h'
+    have h3 : (numSq.lo : ℝ) * scaleR ≤ (s * scaleR) * scaleR :=
+      mul_le_mul_of_nonneg_right hnumSq.1 scaleR_pos.le
+    exact le_trans h1 (le_trans h2 h3)
+  · rw [div_le_iff₀ hDR]
+    have h1 : (s * scaleR) * scaleR ≤ (numSq.hi : ℝ) * scaleR :=
+      mul_le_mul_of_nonneg_right hnumSq.2 scaleR_pos.le
+    have h2 : (numSq.hi : ℝ) * scaleR ≤ (w.hi : ℝ) * (fejerDenIv N num den d).lo := by
+      have h' : ((numSq.hi * scaleInt : ℤ) : ℝ) ≤ ((w.hi * (fejerDenIv N num den d).lo : ℤ) : ℝ) :=
+        Int.cast_le.mpr hhi
+      simpa [scaleInt_cast_real] using h'
+    have h3 : (w.hi : ℝ) * (fejerDenIv N num den d).lo ≤ (w.hi : ℝ) * (D * scaleR) :=
+      mul_le_mul_of_nonneg_left hden_iv.1 hwhi0
+    exact le_trans h1 (le_trans h2 h3)
+
+/-- Check a reversed list `[w_{m-1}, ..., w_0]` of Fejér weight witnesses. -/
+def fejerWeightsRevCheck (N num den : ℕ) (numSq : Fiv) : ℕ → List Fiv → Bool
+  | 0, [] => true
+  | _ + 1, [] => false
+  | 0, _ :: _ => false
+  | m + 1, w :: ws =>
+    fejerWeightCheck N num den numSq w m && fejerWeightsRevCheck N num den numSq m ws
+
+theorem fejerWeightsRevCheck_sound {N num den : ℕ} (hN : 0 < N) (hden : 0 < den)
+    (hnum0 : 0 < num) (hnum1 : num < den) {numSq : Fiv}
+    (hnumSq : numSq.contains (Real.sin (Real.pi * ((num : ℝ) / (den : ℝ))) ^ 2)) :
+    ∀ m ws, fejerWeightsRevCheck N num den numSq m ws = true →
+      ListContainsRev (fun d => fejer N ((d : ℝ) - (num : ℝ) / den)) m ws
+  | 0, [], _ => trivial
+  | _ + 1, [], h => by simp [fejerWeightsRevCheck] at h
+  | 0, _ :: _, h => by simp [fejerWeightsRevCheck] at h
+  | m + 1, w :: ws, hok => by
+    simp only [fejerWeightsRevCheck, Bool.and_eq_true] at hok
+    have hw := fejerWeightCheck_sound hN hden hnum0 hnum1 hnumSq m hok.1
+    exact ⟨hw.1, hw.2, fejerWeightsRevCheck_sound hN hden hnum0 hnum1 hnumSq m ws hok.2⟩
+
 /-- Sum of `negMulLog` over a reversed list of positive weights. -/
 def entropyRev : List Fiv → Fiv
   | [] => Fiv.zero
@@ -238,20 +326,36 @@ theorem weightedSumRev_sound {coeff : ℕ → ℕ} {f : ℕ → ℝ} : ∀ {m : 
 def rectAcceptWs (wide narrow : ℕ) (ws : List Fiv) : Fiv :=
   (weightedSumRev (rectCoeff wide narrow) (2 ^ narrow) ws).divNat (2 ^ wide)
 
+theorem rectAcceptWs_sound_of_contains {wide narrow num den : ℕ} {ws : List Fiv}
+    (hws : ListContainsRev (fun d => fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den))
+      (2 ^ narrow) ws) :
+    (rectAcceptWs wide narrow ws).contains
+      ((∑ d ∈ Finset.range (2 ^ narrow),
+          (rectCoeff wide narrow d : ℝ) * fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den)) /
+        ((2 ^ wide : ℕ) : ℝ)) :=
+  Fiv.divNat_sound (weightedSumRev_sound hws) (Nat.two_pow_pos wide)
+
 theorem rectAcceptWs_sound {wide narrow num den : ℕ} (hden : 0 < den)
     (hnum0 : 0 < num) (hnum1 : num < den)
     (hok : kernelWeightsValid narrow num den = true) :
     (rectAcceptWs wide narrow (fejerWeights narrow num den)).contains
       ((∑ d ∈ Finset.range (2 ^ narrow),
           (rectCoeff wide narrow d : ℝ) * fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den)) /
-        ((2 ^ wide : ℕ) : ℝ)) := by
-  unfold rectAcceptWs
-  exact Fiv.divNat_sound (weightedSumRev_sound (fejerWeights_contains hden hnum0 hnum1 hok))
-    (Nat.two_pow_pos wide)
+        ((2 ^ wide : ℕ) : ℝ)) :=
+  rectAcceptWs_sound_of_contains (fejerWeights_contains hden hnum0 hnum1 hok)
 
 /-- Enclosure of `(∑ d < 2^narrow, quadCoeff narrow d * q(d)) / 2^narrow`. -/
 def quadAcceptWs (narrow : ℕ) (ws : List Fiv) : Fiv :=
   (weightedSumRev (quadCoeff narrow) (2 ^ narrow) ws).divNat (2 ^ narrow)
+
+theorem quadAcceptWs_sound_of_contains {narrow num den : ℕ} {ws : List Fiv}
+    (hws : ListContainsRev (fun d => fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den))
+      (2 ^ narrow) ws) :
+    (quadAcceptWs narrow ws).contains
+      ((∑ d ∈ Finset.range (2 ^ narrow),
+          (quadCoeff narrow d : ℝ) * fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den)) /
+        ((2 ^ narrow : ℕ) : ℝ)) :=
+  Fiv.divNat_sound (weightedSumRev_sound hws) (Nat.two_pow_pos narrow)
 
 theorem quadAcceptWs_sound {narrow num den : ℕ} (hden : 0 < den)
     (hnum0 : 0 < num) (hnum1 : num < den)
@@ -259,10 +363,8 @@ theorem quadAcceptWs_sound {narrow num den : ℕ} (hden : 0 < den)
     (quadAcceptWs narrow (fejerWeights narrow num den)).contains
       ((∑ d ∈ Finset.range (2 ^ narrow),
           (quadCoeff narrow d : ℝ) * fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den)) /
-        ((2 ^ narrow : ℕ) : ℝ)) := by
-  unfold quadAcceptWs
-  exact Fiv.divNat_sound (weightedSumRev_sound (fejerWeights_contains hden hnum0 hnum1 hok))
-    (Nat.two_pow_pos narrow)
+        ((2 ^ narrow : ℕ) : ℝ)) :=
+  quadAcceptWs_sound_of_contains (fejerWeights_contains hden hnum0 hnum1 hok)
 
 /-- Real-valued minimum over `f 0, ..., f (m - 1)` for `m ≥ 1`. -/
 noncomputable def minPrefix (f : ℕ → ℝ) : ℕ → ℝ
@@ -327,14 +429,21 @@ theorem minWeightRev_sound {f : ℕ → ℝ} : ∀ {m : ℕ} {ws : List Fiv},
 def minPointMassWs (wide : ℕ) (ws : List Fiv) : Fiv :=
   (minWeightRev ws).divNat (2 ^ wide)
 
+theorem minPointMassWs_sound_of_contains {wide narrow num den : ℕ} {ws : List Fiv}
+    (hws : ListContainsRev (fun d => fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den))
+      (2 ^ narrow) ws) :
+    (minPointMassWs wide ws).contains
+      (minPrefix (fun d => fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den)) (2 ^ narrow) /
+        ((2 ^ wide : ℕ) : ℝ)) :=
+  Fiv.divNat_sound (minWeightRev_sound (Nat.two_pow_pos narrow) hws) (Nat.two_pow_pos wide)
+
 theorem minPointMassWs_sound {wide narrow num den : ℕ} (hden : 0 < den)
     (hnum0 : 0 < num) (hnum1 : num < den)
     (hok : kernelWeightsValid narrow num den = true) :
     (minPointMassWs wide (fejerWeights narrow num den)).contains
       (minPrefix (fun d => fejer (2 ^ narrow) ((d : ℝ) - (num : ℝ) / den)) (2 ^ narrow) /
         ((2 ^ wide : ℕ) : ℝ)) :=
-  Fiv.divNat_sound (minWeightRev_sound (Nat.two_pow_pos narrow)
-    (fejerWeights_contains hden hnum0 hnum1 hok)) (Nat.two_pow_pos wide)
+  minPointMassWs_sound_of_contains (fejerWeights_contains hden hnum0 hnum1 hok)
 
 end
 

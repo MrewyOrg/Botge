@@ -192,6 +192,9 @@ jobs:
       needs.changes.outputs.latex == 'true')
     uses: $/.github/workflows/_ci-science.yml
     with:
+      full:
+        ${{ (github.event_name != 'pull_request' && github.event_name != 'push') ||
+        github.event.pull_request.base.ref == 'main' }}
       quantum-proofs: ${{ needs.changes.outputs.quantum-proofs == 'true' }}
       qsharp: ${{ needs.changes.outputs.qsharp == 'true' }}
       chemistry-proofs: ${{ needs.changes.outputs.chemistry-proofs == 'true' }}

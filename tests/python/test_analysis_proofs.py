@@ -1,12 +1,12 @@
 """Offline unit tests for the analysis proof orchestrator and TeX spec checker."""
 
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 from botge_dev.core.paths import repo_root
 from botge_dev.proofs import analysis as analysis_check
-from botge_dev.proofs import analysis_tex
+from botge_dev.proofs import analysis_tex, common
 
 REPO = repo_root()
 
@@ -72,6 +72,7 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
     assert 'BotgeAnalysisLean.SU3DAreaLaw' in modules
     assert 'BotgeAnalysisLean.SU3DCertBounds' in modules
     assert 'BotgeAnalysisLean.ExportSpec' not in modules
+    assert 'BotgeAnalysisLean.AuditAxioms' not in modules
 
     ran: list[str] = []
 
@@ -136,10 +137,31 @@ def test_verify_export_spec_and_stage_runners(tmp_path: Path) -> None:
         patch.object(analysis_check, 'run_lean_suite') as suite_mock,
         patch.object(analysis_check.common, 'require_tool', return_value='lake'),
         patch.object(analysis_check, 'verify_export_spec') as export_mock,
+        patch.object(analysis_check, 'run_paranoid_checkers') as paranoid_mock,
     ):
         analysis_check.check_lean(REPO)
-    suite_mock.assert_called_once()
-    export_mock.assert_called_once()
+        analysis_check.check_lean(REPO, paranoid=True, include_nanoda=False)
+    assert suite_mock.call_count == 2
+    assert export_mock.call_count == 2
+    paranoid_mock.assert_called_once_with(
+        'lake',
+        'BotgeAnalysisLean',
+        REPO / 'analysis' / 'proofs' / 'lean',
+        config=common.ParanoidConfig(
+            include_nanoda=False,
+            owned_path=ANY,
+            required_theorems=common.spec_required_theorems(
+                REPO / 'analysis' / 'proofs' / 'spec.json'
+            ),
+        ),
+    )
+
+    with (
+        patch.object(analysis_check, 'repo_root', return_value=REPO),
+        patch.object(analysis_check, 'check_lean') as lean_mock,
+    ):
+        analysis_check.analysis_command(only=('lean',), paranoid=True, skip_nanoda=True)
+    lean_mock.assert_called_once_with(REPO, paranoid=True, include_nanoda=False)
 
     with (
         patch.object(analysis_check, 'require_tool', return_value='cargo'),

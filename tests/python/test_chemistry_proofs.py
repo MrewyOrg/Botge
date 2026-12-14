@@ -5,7 +5,7 @@ import subprocess
 import sys
 import types
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import pytest
 from botge_dev.core.paths import repo_root
@@ -176,6 +176,10 @@ def _seed_chem_tree(root: Path, tex_content: str, rust_content: str | None = Non
     audit_path.parent.mkdir(parents=True, exist_ok=True)
     real_audit = REPO / 'chemistry' / 'proofs' / 'lean' / 'BotgeChemLean' / 'AuditAxioms.lean'
     audit_path.write_text(real_audit.read_text(encoding='utf-8'), encoding='utf-8')
+    spec_path = root / 'chemistry' / 'proofs' / 'spec.json'
+    spec_path.parent.mkdir(parents=True, exist_ok=True)
+    real_spec = REPO / 'chemistry' / 'proofs' / 'spec.json'
+    spec_path.write_text(real_spec.read_text(encoding='utf-8'), encoding='utf-8')
     if rust_content is not None:
         rust_path = root / 'crates' / 'botge-chemistry' / 'src' / 'atlas.rs'
         rust_path.parent.mkdir(parents=True, exist_ok=True)
@@ -228,6 +232,35 @@ def test_verify_tex_constants_rejects_broken_inputs(tmp_path: Path) -> None:
         with pytest.raises(SystemExit, match=r'AuditAxioms\.lean labels missing'):
             chem_tex.verify_chemistry_tex(tmp_path)
 
+        _seed_chem_tree(tmp_path, tex)
+        audit_text = audit_path.read_text(encoding='utf-8')
+        atlas_mod = chem_tex.importlib.import_module('atlas')
+        fake_summary = _fake_rdkit_modules()['verify_matrix'].verify_matrix()
+        spec_path = tmp_path / 'chemistry' / 'proofs' / 'spec.json'
+        real_spec = spec_path.read_text(encoding='utf-8')
+        spec_path.write_text(
+            real_spec.replace('"max_base_pool": 1024', '"max_base_pool": 512'),
+            encoding='utf-8',
+        )
+        with pytest.raises(SystemExit, match=r'spec\.json budget mismatch'):
+            chem_tex.check_spec_json(
+                root=tmp_path,
+                audit_text=audit_text,
+                summary=fake_summary,
+                atlas_mod=atlas_mod,
+            )
+        spec_path.write_text(
+            real_spec.replace('"suzuki_miyaura": {', '"suzuki_x": {'),
+            encoding='utf-8',
+        )
+        with pytest.raises(SystemExit, match=r'spec\.json byproducts mismatch'):
+            chem_tex.check_spec_json(
+                root=tmp_path,
+                audit_text=audit_text,
+                summary=fake_summary,
+                atlas_mod=atlas_mod,
+            )
+
 
 def test_rust_atlas_sync_missing_and_mismatched(tmp_path: Path) -> None:
     """Rust/Python atlas cross-check rejects missing file and catches drift."""
@@ -278,7 +311,44 @@ def test_scan_lean_comments_and_hygiene_violations(tmp_path: Path) -> None:
     assert '`sorry`' in joined
 
 
-def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
+def test_chemistry_leanchecker_modules_and_export_spec(tmp_path: Path) -> None:
+    """`leanchecker_modules` excludes CLI modules and `verify_export_spec` catches drift."""
+    modules = chem_check.leanchecker_modules(REPO)
+    assert modules == (
+        'BotgeChemLean.Budget',
+        'BotgeChemLean.Commutativity',
+        'BotgeChemLean.Projection',
+        'BotgeChemLean.Stoichiometry',
+    )
+
+    with pytest.raises(SystemExit, match='Missing Lean specification manifest'):
+        chem_check.verify_export_spec(tmp_path, lake='lake')
+
+    spec_dir = tmp_path / 'chemistry' / 'proofs'
+    (spec_dir / 'lean').mkdir(parents=True)
+    spec_path = spec_dir / 'spec.json'
+    spec_path.write_text('{"ok": true}\n', encoding='utf-8')
+    ok_spec_proc = subprocess.CompletedProcess[str](['lake'], 0, stdout='{"ok": true}\n', stderr='')
+    with (
+        patch.object(chem_check, 'run_proof_cmd') as spec_run,
+        patch.object(chem_check.subprocess, 'run', return_value=ok_spec_proc),
+    ):
+        chem_check.verify_export_spec(tmp_path, lake='lake')
+    spec_run.assert_called_once_with(
+        ('lake', 'build', 'BotgeChemLean.ExportSpec'),
+        spec_dir / 'lean',
+    )
+
+    drift_proc = subprocess.CompletedProcess[str](['lake'], 0, stdout='{"ok": false}\n', stderr='')
+    with (
+        patch.object(chem_check, 'run_proof_cmd'),
+        patch.object(chem_check.subprocess, 'run', return_value=drift_proc),
+        pytest.raises(SystemExit, match='out of sync'),
+    ):
+        chem_check.verify_export_spec(tmp_path, lake='lake')
+
+
+def test_check_chemistry_stages_and_scan_lean_cli() -> None:
     """Stage runners, tool lookup, and `scan-lean` / `--only` work cleanly."""
     ok = subprocess.CompletedProcess[str](['cmd'], 0)
     fail_proc = subprocess.CompletedProcess[str](['cmd'], 2)
@@ -286,17 +356,42 @@ def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
         patch.object(chem_check, 'require_tool', return_value='/usr/bin/fake'),
         patch.object(common.subprocess, 'run', return_value=ok) as run_mock,
         patch.object(chem_check, 'verify_chemistry_tex') as tex_mock,
+        patch.object(chem_check, 'verify_export_spec') as export_mock,
+        patch.object(chem_check, 'run_paranoid_checkers') as paranoid_mock,
         patch.object(common, 'require_tool', return_value='lake'),
     ):
         chem_check.check_lean(REPO)
+        chem_check.check_lean(REPO, paranoid=True, include_nanoda=False)
         chem_check.check_symbolic(REPO)
         chem_check.check_certificate(REPO)
         chem_check.check_rust(REPO)
         chem_check.chemistry_command(only=('symbolic',))
         chem_check.chemistry_command(only=('tex',))
+        chem_check.chemistry_command(only=('lean',), paranoid=True, skip_nanoda=True)
+    export_mock.assert_called()
+    assert paranoid_mock.call_count == 2
+
+    with (
+        patch.object(chem_check.common, 'scan_lean', return_value=['bad.lean:1: `sorry`']),
+        pytest.raises(SystemExit, match='`sorry`'),
+    ):
+        chem_check.check_lean(REPO)
+    paranoid_mock.assert_called_with(
+        'lake',
+        'BotgeChemLean',
+        REPO / 'chemistry' / 'proofs' / 'lean',
+        config=common.ParanoidConfig(
+            include_nanoda=False,
+            owned_path=ANY,
+            required_theorems=common.spec_required_theorems(
+                REPO / 'chemistry' / 'proofs' / 'spec.json'
+            ),
+        ),
+    )
     cmds = [list(call.args[0]) for call in run_mock.call_args_list]
     assert ['lake', 'build'] in cmds
     assert ['lake', 'exe', 'audit_axioms'] in cmds
+    assert any(cmd[:4] == ['lake', 'exe', 'audit_axioms', '--write-owned'] for cmd in cmds)
     assert any(str(cmd[-1]).endswith('verify_chem_symbolic.py') for cmd in cmds)
     assert any(str(cmd[-1]).endswith('verify_matrix.py') for cmd in cmds)
     assert ['/usr/bin/fake', 'fmt', '--check', '-p', 'botge-chemistry'] in cmds
@@ -320,6 +415,9 @@ def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
     ):
         common.run_proof_cmd(['fake'], REPO)
 
+
+def test_scan_lean_command_hygiene_and_root_bounds(tmp_path: Path) -> None:
+    """`scan-lean` rejects forbidden constructs inside strict roots and outside-repo paths."""
     lean_file = tmp_path / 'Good.lean'
     lean_file.write_text('def ok : Nat := 0\n', encoding='utf-8')
     with patch.object(common, 'repo_root', return_value=tmp_path):
@@ -341,6 +439,15 @@ def test_check_chemistry_stages_and_scan_lean_cli(tmp_path: Path) -> None:
         pytest.raises(SystemExit, match='opaque'),
     ):
         common.scan_lean_command(strict_bad)
+
+    chem_strict = tmp_path / 'chemistry' / 'proofs' / 'lean' / 'Strict.lean'
+    chem_strict.parent.mkdir(parents=True)
+    chem_strict.write_text('opaque hidden : Nat\n', encoding='utf-8')
+    with (
+        patch.object(common, 'repo_root', return_value=tmp_path),
+        pytest.raises(SystemExit, match='opaque'),
+    ):
+        common.scan_lean_command(chem_strict)
 
     with (
         patch.object(common, 'repo_root', return_value=tmp_path),

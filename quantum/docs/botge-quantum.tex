@@ -144,9 +144,12 @@ rotation-form Fourier transform with Mathlib's discrete Fourier transform \( \ma
 up to normalization, reflection, and bit reversal.~\Cref{thm:rejection} proves the acceptance floor
 in closed form.~\Cref{prop:compile} proves the exact logical depth \( 4n_{\min}+1 \) and its
 circuit-level lower bound.~\Cref{prop:certificate} and~\cref{tab:evaluated} are checked directly
-in Lean's kernel via \( 2^{-80} \) fixed-point interval reflection, while independent symbolic
-checks and a Lean-exported manifest cross-check the implementation and this text. Identifier order and service checks are
-collected in~\cref{app:service}.
+in Lean's kernel via \( 2^{-80} \) fixed-point interval reflection, rechecked per module by
+\texttt{leanchecker}, and audited at \texttt{trustLevel = 0} by \texttt{audit\_axioms}, while
+independent symbolic checks and a Lean-exported manifest cross-check the implementation and this
+text; \texttt{--paranoid} mode replays the exported proof cone across five independent Lean~4
+kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-leche}, \texttt{con-ron},
+and \texttt{nanoda\_bin}). Identifier order and service checks are collected in~\cref{app:service}.
 
 \subsection{Notation}\label{sec:notation}
 
@@ -172,8 +175,8 @@ entropy \( H(O\mid B) \), mutual information \( I(B;O)=H(B)+H(O)-H(B,O) \), von 
   For each level \( L\in \{1,\dots,6\} \) set the shift
   \begin{equation}\label{eq:schedule}
     s_L=\frac{L+9}{40}
-    \in \{\tfrac14,\ \tfrac{11}{40},\ \tfrac{3}{10},\ 
-          \tfrac{13}{40},\ \tfrac{7}{20},\ \tfrac38\}.
+    \in \{\tfrac14,\ \tfrac{11}{40},\ \tfrac{3}{10},
+          \ \tfrac{13}{40},\ \tfrac{7}{20},\ \tfrac38\}.
   \end{equation}
   Let \( N=N_{\min} \) and let \( F \) be the unitary Fourier matrix
   \( F_{mx}=N^{-1/2}\omega_N^{mx} \). The fractional translation by \( s \in \mathbb{R} \) is

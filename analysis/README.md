@@ -16,6 +16,8 @@ From the repository root:
 uv sync --locked --group dev --group proofs --extra analysis
 (cd analysis/proofs/lean && lake exe cache get)
 .venv/bin/botge-dev proofs analysis
+# Optional 5-kernel --paranoid replay:
+.venv/bin/botge-dev proofs analysis --paranoid
 ```
 
 ## Documentation

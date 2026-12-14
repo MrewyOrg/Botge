@@ -27,8 +27,11 @@ existing science verticals (`quantum`, `chemistry`, `analysis`).
    `Tooling and lint` when sidecar extras are absent. Sidecar CI runs `PYTHONPATH=<name>` in
    `.github/workflows/_ci-science.yml`.
 4. **CI, release & Docker Hub**:
-   - Update `.github/ci-filters.yml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`,
-     and `docker/hub/` descriptions synced by `dockerhub-description.yml`.
+   - Update `.github/ci-filters.yml` (including adding `<name>/proofs/spec.json` to `python:` and
+     `rust:`), `.github/workflows/ci.yml`, `.github/workflows/_ci-science.yml` (gating `--paranoid`
+     with `inputs.full`), `.github/workflows/release.yml`, and `docker/hub/` descriptions synced by
+     `dockerhub-description.yml`.
+   - Add `<name>/AGENTS.md` and link it from root `AGENTS.md`.
    - In `.github/workflows/_release-build.yml`, pass `--env BOTGE_<NAME>_SECRET=release-smoke` and
      `-H "Authorization: Bearer release-smoke"` to the container smoke test so
      `sidecars/sidecar_auth.py` fail-closed auth succeeds.
@@ -40,8 +43,14 @@ existing science verticals (`quantum`, `chemistry`, `analysis`).
 
 1. **Lean 4**: Disallow `sorry`, `admit`, `axiom`, `opaque`, `native_decide`, `bv_decide`,
    `Lean.ofReduceBool`, `Lean.trustCompiler`, `unsafe`, `@[implemented_by]`, `@[extern]`,
-   `set_option`, and `#print axioms`. Enforce `trustLevel = 0` axiom audit (`propext`,
-   `Classical.choice`, `Quot.sound`), per-module `leanchecker`, and `ExportSpec` == `spec.json`.
+   `set_option`, and `#print axioms`. Keep library-only `defaultTargets` and strict Mathlib linters
+   (`warningAsError = true`, `weak.linter.unreachableTactic`, `weak.linter.unnecessarySeqFocus`) in
+   `lakefile.toml`, run memoized single-pass `audit_axioms --write-owned` (`trustLevel = 0`,
+   `propext`, `Classical.choice`, `Quot.sound`), verify required `spec.json` theorems in both
+   `owned.txt` and `export.ndjson` `'thm'` records, run per-module `leanchecker` and 5-kernel
+   `--paranoid` replay, keep `ExportSpec` == `spec.json`, and isolate precomputed `2⁻⁸⁰` witness
+   enclosures in dedicated data modules (`CertData.lean` / `SU3CertData.lean` / `SU3DCertData.lean`)
+   so kernel `decide` avoids thunk duplication.
 2. **SymPy symbolic checks**: Never call `sp.expand(...)` on unsimplified rational outputs from
    `Matrix.LUsolve(...)`; simplify/cancel or substitute numerical/rational points first to avoid
    exponential expression blowup.
