@@ -8,11 +8,11 @@ sidebar:
 ---
 
 Botge began on October 27, 2024 as two plain JavaScript files (`index.js` and `c.js`, 436 lines
-total). Across 1,396 commits (939 first-parent commits and 35 tags through December 13, 2026), it
-grew in two distinct pacing regimes: 24 months of steady JavaScript and TypeScript iteration (`833`
-first-parent commits by Tresster/Mrewy with early contributions from `bob`/`gentlebob`), followed by
-35 days of AI-accelerated multi-platform engineering and formal mathematical physics (`106`
-first-parent pull requests across November and December 2026).
+total). Across more than 1,410 commits (over 940 first-parent commits and 35 tags through December
+2026), it grew in two distinct pacing regimes: 24 months of steady JavaScript and TypeScript
+iteration (`833` first-parent commits by Tresster/Mrewy with early contributions from
+`bob`/`gentlebob`), followed by over 35 days of AI-accelerated multi-platform engineering and formal
+mathematical physics (over `105` first-parent pull requests across November and December 2026).
 
 ```mermaid
 flowchart LR
@@ -139,21 +139,21 @@ $D$-dimensional $\mathrm{SU}(3)$ Wilson lattice gauge theory.
 
 ## Major release tags
 
-| Tag                             | Date       | Headline shift                                    |
-| ------------------------------- | ---------- | ------------------------------------------------- |
-| [`v2.9.0`][t-v290]              | 2026-04-20 | Manager-class TS refactor after `Mrewy` rebrand   |
-| [`v3.0.1`][t-v301]              | 2026-06-15 | `node:sqlite` + git hooks + strict TS baseline    |
-| [`v4.0.0`][t-v400]              | 2026-11-08 | Live 7TV subscriptions, `botge_control`           |
-| [`typescript-final`][t-tsfinal] | 2026-11-10 | Final TypeScript snapshot with Activity & banner  |
-| [`v5.0.0`][t-v500]              | 2026-11-11 | Complete Rust + `redb` bot cutover                |
-| [`v5.4.0`][t-v540]              | 2026-11-15 | Modular Rust crate workspace + 95% coverage gate  |
-| [`v6.0.0`][t-v600]              | 2026-11-19 | Native SwiftUI iOS app + bearer `/app/v1` API     |
-| [`v6.1.0`][t-v610]              | 2026-11-23 | Signed Go origin, restore history, 7TV-only       |
-| [`v7.0.0`][t-v700]              | 2026-11-27 | Quantum Q# sidecar & `/quantum-emote`             |
-| [`v7.1.0`][t-v710]              | 2026-12-02 | Starlight docs, `botge-control`, `botge-dev`      |
-| [`v7.2.0`][t-v720]              | 2026-12-05 | Native macOS & Android apps + Lean proof updates  |
-| [`v7.3.0`][t-v730]              | 2026-12-09 | Native Windows 11 WinUI 3 app (.NET 11 / C# 15)   |
-| [`v7.4.0`][t-v740]              | 2026-12-12 | Full Quantum Lean proofs + Analysis `/path-emote` |
+| Tag                             | Date       | Headline shift                                   |
+| ------------------------------- | ---------- | ------------------------------------------------ |
+| [`v2.9.0`][t-v290]              | 2026-04-20 | Manager-class TS refactor after `Mrewy` rebrand  |
+| [`v3.0.1`][t-v301]              | 2026-06-15 | `node:sqlite` + git hooks + strict TS baseline   |
+| [`v4.0.0`][t-v400]              | 2026-11-08 | Live 7TV subscriptions, `botge_control`          |
+| [`typescript-final`][t-tsfinal] | 2026-11-10 | Final TypeScript snapshot with Activity & banner |
+| [`v5.0.0`][t-v500]              | 2026-11-11 | Complete Rust + `redb` bot cutover               |
+| [`v5.4.0`][t-v540]              | 2026-11-15 | Modular Rust crate workspace + 95% coverage gate |
+| [`v6.0.0`][t-v600]              | 2026-11-19 | Native SwiftUI iOS app + bearer `/app/v1` API    |
+| [`v6.1.0`][t-v610]              | 2026-11-23 | Signed Go origin, restore history, 7TV-only      |
+| [`v7.0.0`][t-v700]              | 2026-11-27 | Quantum Q# sidecar & `/quantum-emote`            |
+| [`v7.1.0`][t-v710]              | 2026-12-02 | Starlight docs, `botge-control`, `botge-dev`     |
+| [`v7.2.0`][t-v720]              | 2026-12-05 | Native macOS & Android apps                      |
+| [`v7.3.0`][t-v730]              | 2026-12-09 | Native Windows 11 WinUI 3 app (.NET 11 / C# 15)  |
+| [`v7.4.0`][t-v740]              | 2026-12-12 | Full Quantum Lean proofs, bearer auth & checks   |
 
 ## Updating this page
 

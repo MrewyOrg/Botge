@@ -24,7 +24,8 @@ CPU-only RDKit bimolecular reaction engine over a deterministic 32-substrate org
 - `GET /healthz`: unauthenticated `{"status": "ok", "backend": "rdkit-cpu"}`.
 - Every other route requires a constant-time `Authorization: Bearer <BOTGE_CHEMISTRY_SECRET>`,
   checked before the body is read, and the sidecar refuses to start without the secret.
-  `BOTGE_SIDECAR_DOCS=1` serves `/docs` and `/openapi.json`; they are off by default.
+  `BOTGE_SIDECAR_DOCS=1` (or `true`/`yes`) serves `/docs`, `/docs/oauth2-redirect`, and
+  `/openapi.json` unauthenticated; they are off by default.
 - `POST /v1/react`: accepts `reactant_a` (`0..32`), `reactant_b` (`0..32`), `condition`,
   `base_pool_size` (`2..=1024`), `overlay_pool_size` (`2..=128`), `exclude_base_indices`, and
   `include_diagram`.
@@ -45,7 +46,7 @@ CPU-only RDKit bimolecular reaction engine over a deterministic 32-substrate org
   [botge-chemistry.tex](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex).
 
 ```sh
-uv sync --locked --extra chemistry
+uv sync --locked --group dev --group proofs --extra chemistry
 (cd chemistry/proofs/lean && lake exe cache get)
 .venv/bin/botge-dev proofs chemistry
 ```

@@ -2,8 +2,8 @@
 
 These rules add to the [root guidance](../AGENTS.md) for the Rust workspace. rustfmt, Clippy (`all`,
 `pedantic`, `nursery`, `cargo` and selected restriction lints) and Rustdoc lints enforce the rest.
-The [workspace guide](README.md) owns the crate dependency policy, which
-`botge/tests/architecture.rs` enforces.
+The [Rust workspace guide](../docs/src/content/docs/development/rust-workspace.md) owns the crate
+dependency policy, which `botge/tests/architecture.rs` enforces.
 
 Use the dated nightly from `rust-toolchain.toml` for development and checks; production code must
 also build and pass its tests on the stable `rust-version` (`.venv/bin/botge-dev rust stable`). Put

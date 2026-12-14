@@ -103,34 +103,36 @@ those areas.
 
 ## Check reference
 
-| Area        | Command                                 | What it checks                        |
-| ----------- | --------------------------------------- | ------------------------------------- |
-| Rust        | `.venv/bin/botge-dev rust static`       | rustfmt, Clippy, Rustdoc, doctests    |
-| Rust        | `.venv/bin/botge-dev rust coverage`     | All tests + per-file coverage gate    |
-| Rust        | `.venv/bin/botge-dev rust stable`       | All tests on stable `rust-version`    |
-| Rust        | `.venv/bin/botge-dev rust miri`         | Pure Rust tests under Miri            |
-| Rust        | `.venv/bin/botge-dev rust bench`        | Nightly libtest benchmarks            |
-| Rust        | `.venv/bin/botge-dev rust dependencies` | `cargo-hack` + `cargo-udeps`          |
-| TS / Docs   | `npm run check:static`                  | TypeScript, ESLint, Stylelint, Knip   |
-| TS          | `npm run test:coverage`                 | Vitest + coverage gate                |
-| Activity    | `npm run check:markup -w activity`      | Vite build + `html-validate`          |
-| Go origin   | `.venv/bin/botge-dev activity check`    | Lints, `govulncheck`, race tests, cov |
-| iOS         | `.venv/bin/botge-dev ios ci`            | SwiftFormat, SwiftLint, 90% coverage  |
-| iOS         | `.venv/bin/botge-dev ios lockdown`      | `Lockdown.xctestplan` with Lockdown   |
-| Android     | `.venv/bin/botge-dev android ci`        | ktlint, detekt, Lint, 90% coverage    |
-| Windows     | `.venv/bin/botge-dev windows ci`        | Format, analyzers, 90% coverage       |
-| Python      | `.venv/bin/botge-dev quality python`    | Ruff `ALL`, strict Pyright, 90% cov   |
-| Shell / CI  | `.venv/bin/botge-dev quality shell`     | ShellCheck                            |
-| Workflows   | `.venv/bin/botge-dev quality workflows` | `actionlint` + inline shell           |
-| Markdown    | `npm run markdownlint`                  | Markdownlint across `.md` files       |
-| Docs site   | `.venv/bin/botge-dev docs check`        | Markdownlint, Starlight, link check   |
-| Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage      |
-| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces  |
-| Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean 4, SymPy/Z3, cert, `.tex`        |
-| Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean 4, SymPy/Z3, 5,120 RDKit check   |
-| Proofs      | `.venv/bin/botge-dev proofs analysis`   | Lean 4, SymPy/Z3, mpmath, `.tex`      |
-| LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds    |
-| Rego        | `regal lint . --format github`          | Rego policy lint                      |
+| Area        | Command                                 | What it checks                          |
+| ----------- | --------------------------------------- | --------------------------------------- |
+| Rust        | `.venv/bin/botge-dev rust static`       | rustfmt, Clippy, Rustdoc, doctests      |
+| Rust        | `.venv/bin/botge-dev rust coverage`     | All tests + per-file coverage gate      |
+| Rust        | `.venv/bin/botge-dev rust stable`       | All tests on stable `rust-version`      |
+| Rust        | `.venv/bin/botge-dev rust miri`         | Pure Rust tests under Miri              |
+| Rust        | `.venv/bin/botge-dev rust bench`        | Nightly libtest benchmarks              |
+| Rust        | `.venv/bin/botge-dev rust dependencies` | `cargo-hack` + `cargo-udeps`            |
+| TS / Docs   | `npm run check:static`                  | TypeScript, ESLint, Stylelint, Knip     |
+| TS          | `npm run test:coverage`                 | Vitest + coverage gate                  |
+| Activity    | `npm run check:markup -w activity`      | Vite build + `html-validate`            |
+| Go origin   | `.venv/bin/botge-dev activity check`    | Lints, `govulncheck`, race tests, cov   |
+| iOS         | `.venv/bin/botge-dev ios ci`            | XcodeGen, analyze, tests, 90% cov       |
+| iOS         | `.venv/bin/botge-dev ios static`        | SwiftFormat, lint, doc tags             |
+| iOS         | `.venv/bin/botge-dev ios lockdown`      | `Lockdown.xctestplan` with Lockdown     |
+| Android     | `.venv/bin/botge-dev android ci`        | ktlint, detekt, Lint, 90% coverage      |
+| Windows     | `.venv/bin/botge-dev windows ci`        | Format, analyzers, 90% cov, MSIX        |
+| Python      | `.venv/bin/botge-dev quality python`    | Ruff `ALL`, strict Pyright, 90% cov     |
+| Shell / CI  | `.venv/bin/botge-dev quality shell`     | ShellCheck                              |
+| Workflows   | `.venv/bin/botge-dev quality workflows` | `actionlint` + inline shell             |
+| CI filters  | `.venv/bin/botge-dev ci filters`        | `.github/ci-filters.yml` parity         |
+| Markdown    | `npm run markdownlint`                  | Markdownlint across `.md` files         |
+| Docs site   | `.venv/bin/botge-dev docs check`        | Markdownlint, Starlight, link check     |
+| Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage        |
+| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces    |
+| Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean, spec, SymPy/Z3, Rust, TeX         |
+| Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean, SymPy/Z3, RDKit, Rust, TeX        |
+| Proofs      | `.venv/bin/botge-dev proofs analysis`   | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
+| LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds      |
+| Rego        | `regal lint . --format github`          | Rego policy lint                        |
 
 Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
 benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`

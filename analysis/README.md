@@ -13,7 +13,7 @@ bridges; formal specification only) on shared `Embedding.lean`, `TransferOperato
 From the repository root:
 
 ```sh
-uv sync --locked --extra analysis
+uv sync --locked --group dev --group proofs --extra analysis
 (cd analysis/proofs/lean && lake exe cache get)
 .venv/bin/botge-dev proofs analysis
 ```

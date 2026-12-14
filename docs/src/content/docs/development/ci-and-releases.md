@@ -27,24 +27,25 @@ flowchart LR
 
 ## Workflows
 
-| Workflow                    | Trigger                   | Purpose                             |
-| --------------------------- | ------------------------- | ----------------------------------- |
-| `ci.yml`                    | `dev` PRs, pushes, cron   | Path-filtered domain CI + `CI` gate |
-| `release.yml`               | PRs to `main`             | Calls `ci.yml`, qualifies & deploys |
-| `docs.yml`                  | `main` pushes, docs PRs   | Builds Starlight, TypeDoc, rustdoc  |
-| `codeql.yml`                | `main` PRs/pushes, weekly | Actions, C#, Go, Python, Rust, TS   |
-| `dependency-security.yml`   | PRs, weekly, dispatch     | Review + npm/Cargo/pip/Gradle/NuGet |
-| `ffmpeg-pin.yml`            | Weekly, dispatch          | Opens an issue on stale FFmpeg pin  |
-| `dockerhub-description.yml` | `main` pushes, PRs        | Syncs Docker Hub descriptions       |
-| `warm-caches.yml`           | `dev`/`main` deps, weekly | Saves the CI caches PRs restore     |
-| `cleanup-caches.yml`        | PR closed                 | Prunes `refs/pull/<n>/merge` caches |
-| `auto-assign.yml`           | Issues / PRs              | Auto-assigns issues and PRs         |
+| Workflow                    | Trigger                    | Purpose                              |
+| --------------------------- | -------------------------- | ------------------------------------ |
+| `ci.yml`                    | PRs, `dev`, cron, dispatch | Filtered PR/push; full cron/dispatch |
+| `release.yml`               | PRs to `main`              | Calls `ci.yml`, qualifies & deploys  |
+| `docs.yml`                  | `main`, PRs, dispatch      | Builds Starlight, TypeDoc, rustdoc   |
+| `codeql.yml`                | `main` PRs/pushes, weekly  | Actions, C#, Go, Python, Rust, TS    |
+| `dependency-security.yml`   | PRs, weekly, dispatch      | Review + npm/Cargo/pip/Gradle/NuGet  |
+| `ffmpeg-pin.yml`            | Weekly, dispatch           | Opens an issue on stale FFmpeg pin   |
+| `dockerhub-description.yml` | `main` pushes, PRs         | Syncs Docker Hub descriptions        |
+| `warm-caches.yml`           | `dev`/`main` deps, weekly  | Saves the CI caches PRs restore      |
+| `cleanup-caches.yml`        | PR closed                  | Prunes `refs/pull/<n>/merge` caches  |
+| `auto-assign.yml`           | Issues / PRs               | Auto-assigns issues and PRs          |
 
 A push to `dev` classifies the same path filters as a pull request, against the commit before the
 push, and runs the domain jobs those paths would run on a `dev` pull request. Each push keeps its
 own run, so a later push does not cancel the previous commit. Rust stays on that suite.
-`check-pr-target` and dependency review stay pull-request only, and the Sunday schedule is
-unchanged.
+`check-pr-target` and dependency review stay pull-request only. Both the Sunday `schedule` and
+manual `workflow_dispatch` runs execute all 21 CI stages unfiltered, including iOS Lockdown Mode,
+Web/Go, Science/Proofs, and Tooling.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
 restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL
@@ -75,7 +76,7 @@ Each Docker Hub repository gets three kinds of tag:
 - `latest`: moved to the healthy digest after each production deploy.
 - `X.Y.Z`: the `Cargo.toml` workspace version, added after the deploy only if the tag does not exist
   yet. A rebuilt image gets it on its new digest, and an image the release did not rebuild gets it
-  on its current `latest`, so every release version exists in all three repositories. A release
+  on its current `latest`, so every release version exists in all four repositories. A release
   without a version bump keeps the earlier images under that version.
 
 Docker Hub's tag mutability setting on each repository makes `^[0-9]+\.[0-9]+\.[0-9]+$` immutable,
@@ -98,7 +99,9 @@ descriptions. Keep it out of repository-level secrets so pull request workflows 
 - Ready `dev` -> `main` PRs build multi-platform OCI images (`mrewy/botge`, `mrewy/botge-quantum`,
   `mrewy/botge-chemistry`, `mrewy/botge-analysis`) with SPDX SBOMs, Docker Scout
   critical-vulnerability gates, and provenance attestations, plus the AMD64 `botge-activity-server`
-  archive.
+  archive and the Linux AMD64/ARM64 `botge-control` binaries when `crates/botge-control` or host
+  templates change.
 - After `production` approval, `_release-deploy.yml` deploys changed VM services over Google Cloud
-  IAP via `botge-control` and deploys changed Activity images to Artifact Registry and Cloud Run.
+  IAP via `botge-control`, deploys changed Activity images to Artifact Registry and Cloud Run, and
+  publishes the attested `botge-control` OCI artifact to `ghcr.io/mrewyorg/botge-control`.
 - Commitlint validates PR titles and commit history against the target branch SHA.

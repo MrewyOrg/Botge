@@ -55,7 +55,8 @@ identifiers before that truncation.
 - `GET /healthz`: unauthenticated `{"status": "ok", "backend": "cpu"}`.
 - Every other route requires a constant-time `Authorization: Bearer <BOTGE_QUANTUM_SECRET>`, checked
   before the body is read, and the sidecar refuses to start without the secret.
-  `BOTGE_SIDECAR_DOCS=1` serves `/docs` and `/openapi.json`; they are off by default.
+  `BOTGE_SIDECAR_DOCS=1` (or `true`/`yes`) serves `/docs`, `/docs/oauth2-redirect`, and
+  `/openapi.json` unauthenticated; they are off by default.
 - `POST /v1/entangle`: accepts `base_pool_size`, `overlay_pool_size`, and `steps`. Pools exceeding
   16 qubits return HTTP `422`.
 - A request waits at most 10 s for the sampling lock, then gets HTTP `503` (`sidecar busy`) without
@@ -76,7 +77,7 @@ identifiers before that truncation.
   [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex).
 
 ```sh
-uv sync --locked --extra quantum
+uv sync --locked --group dev --group proofs --extra quantum
 .venv/bin/botge-dev quantum qsharp
 (cd quantum/proofs/lean && lake exe cache get)
 .venv/bin/botge-dev proofs quantum

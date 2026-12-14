@@ -96,7 +96,8 @@ writes or migrations.
 ## Dependency security
 
 Dependency review, npm/Cargo/pip/Gradle/NuGet audits, and Docker Scout block critical
-vulnerabilities. Scout checks both Rust image platforms, including unfixed findings. Cargo
+vulnerabilities. Scout checks both AMD64 and ARM64 platforms across all four Docker Hub images
+(`botge`, `botge-quantum`, `botge-chemistry`, `botge-analysis`), including unfixed findings. Cargo
 maintenance warnings and advisories without severity scores are informational. Full audits run
 weekly and on demand. Exceptions need an advisory ID, affected path, reachability evidence, owner,
 expiry, and follow-up fix.

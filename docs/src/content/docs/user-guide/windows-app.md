@@ -23,10 +23,9 @@ Mac and Android apps, it connects to one self-hosted Botge instance when the ope
   according to your permissions.
 - **Server settings and history**: Administrators choose Botge's voice channel and channel status,
   the 7TV set that feeds the catalog, and who may manage emotes, and can inspect and restore catalog
-  and voice settings, and can inspect and restore catalog revisions inside the shell. Everyone picks
-  their own emote border color with the color picker or hex field. Changes apply only when you
-  choose **Save**, and leaving **Server settings** or closing the window while unsaved edits or an
-  active Guess room are open asks for confirmation first.
+  revisions inside the shell. Everyone picks their own emote border color with the color picker or
+  hex field. Changes apply only when you choose **Save**, and leaving **Server settings** or closing
+  the window while unsaved edits or an active Guess room are open asks for confirmation first.
 - **Guess rooms**: Create or join multiplayer Guess rooms, copy room codes, follow a live round
   countdown, and get Windows toast updates. App Lock hides your place in that notification.
 - **Settings**: Choose **System**, **Light**, or **Dark** appearance, turn Windows Hello App Lock on

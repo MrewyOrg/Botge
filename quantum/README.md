@@ -8,7 +8,8 @@ CPU-only Q# spectral Bell circuit (`src/`), FastAPI sidecar (`server.py`), and f
 From the repository root:
 
 ```sh
-uv sync --locked --extra quantum
+uv sync --locked --group dev --group proofs --extra quantum
+(cd quantum/proofs/lean && lake exe cache get)
 .venv/bin/botge-dev quantum qsharp
 .venv/bin/botge-dev proofs quantum
 ```

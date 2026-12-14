@@ -1,6 +1,7 @@
 # Analysis guidance
 
-These rules add to the [root guidance](../AGENTS.md); the [analysis guide](README.md) owns setup and
+These rules add to the [root guidance](../AGENTS.md); the
+[analysis guide](../docs/src/content/docs/science/analysis.md) owns setup and
 `botge-dev proofs analysis`.
 
 - `analysis/docs/botge-analysis.tex` is the specification; change proofs and code to match it.

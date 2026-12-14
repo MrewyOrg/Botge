@@ -26,20 +26,22 @@ for managing each server's catalog. Botge is open source, and you run your own i
 
 ## What's in Botge
 
-| Area           | What it does                  | Stack                                | Docs    |
-| -------------- | ----------------------------- | ------------------------------------ | ------- |
-| 🤖 Discord bot | Compose emotes, save composes | ![Rust][rs]                          | [📖][b] |
-| 🎨 Activity    | Browse, compose, play Guess   | ![TypeScript][ts] ![Go][go]          | [📖][a] |
-| 📱 Native apps | iOS, macOS, Android, Windows  | ![Swift][sw] ![Kotlin][kt] ![C#][cs] | [📖][n] |
-| ⚛️ Quantum     | Optional `/quantum-emote`     | ![Q#][qs]                            | [📖][q] |
-| 🧪 Chemistry   | Optional `/react-emote`       | ![Python][py]                        | [📖][c] |
-| ⚙️ Host tool   | `botge-control` operations    | ![Rust][rs]                          | [📖][h] |
+| Area           | What it does                  | Stack                                | Docs     |
+| -------------- | ----------------------------- | ------------------------------------ | -------- |
+| 🤖 Discord bot | Compose emotes, save composes | ![Rust][rs]                          | [📖][b]  |
+| 🎨 Activity    | Browse, compose, play Guess   | ![TypeScript][ts] ![Go][go]          | [📖][a]  |
+| 📱 Native apps | iOS, macOS, Android, Windows  | ![Swift][sw] ![Kotlin][kt] ![C#][cs] | [📖][n]  |
+| ⚛️ Quantum     | Optional `/quantum-emote`     | ![Q#][qs]                            | [📖][q]  |
+| 🧪 Chemistry   | Optional `/react-emote`       | ![Python][py]                        | [📖][c]  |
+| 📐 Analysis    | Optional `/path-emote`        | ![Python][py]                        | [📖][an] |
+| ⚙️ Host tool   | `botge-control` operations    | ![Rust][rs]                          | [📖][h]  |
 
 [b]: https://mrewyorg.github.io/Botge/user-guide/chat-emotes/
 [a]: https://mrewyorg.github.io/Botge/user-guide/activity-and-guess/
 [n]: https://mrewyorg.github.io/Botge/user-guide/
 [q]: https://mrewyorg.github.io/Botge/science/quantum/
 [c]: https://mrewyorg.github.io/Botge/science/chemistry/
+[an]: https://mrewyorg.github.io/Botge/science/analysis/
 [h]: https://mrewyorg.github.io/Botge/hosting/botge-control/
 [rs]: https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white
 [ts]: https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white
@@ -66,8 +68,8 @@ docker compose exec botge /app/botge --healthcheck
 ```
 
 Add the Activity, the science sidecars or local image builds with the `compose.activity.yaml`,
-`compose.quantum.yaml`, `compose.chemistry.yaml` and `compose.build.yaml` overlays, for example
-`docker compose -f compose.yaml -f compose.activity.yaml up -d`. See the
+`compose.quantum.yaml`, `compose.chemistry.yaml`, `compose.analysis.yaml` and `compose.build.yaml`
+overlays, for example `docker compose -f compose.yaml -f compose.activity.yaml up -d`. See the
 [Quick Start](https://mrewyorg.github.io/Botge/getting-started/quick-start/) and
 [Self-Hosting & Ops](https://mrewyorg.github.io/Botge/hosting/) for production hosts and backups.
 

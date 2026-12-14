@@ -15,8 +15,12 @@ API credentials).
 
 - **Discord sign-in**: Opens Discord's system sign-in sheet using OAuth `identify` with PKCE. Access
   and refresh tokens stay in the device Keychain and are excluded from iCloud and backups.
-- **Server catalog & 7TV discovery**: Browse your servers' emote catalogs, search 7TV trending/top
-  feeds, and manage emotes according to your server permissions.
+- **Server catalog, preview & `/emote-compose`**: Browse your servers' emote catalogs, search 7TV
+  trending/top feeds, build `/emote-compose` stacks with a live preview, and manage emotes according
+  to your server permissions.
+- **Server settings & history**: Administrators configure Botge's voice channel and channel status,
+  7TV set, and manager roles, and can inspect and restore catalog revisions. Everyone can pick their
+  emote border color.
 - **Guess rooms**: Create or join multiplayer Guess rooms with shareable room codes. (iOS rooms are
   separate from Discord Activity rooms.)
 - **Live Activity**: Displays the active Guess round, countdown, score, and place on the Lock Screen

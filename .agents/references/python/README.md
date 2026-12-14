@@ -24,11 +24,13 @@ after reviewing upstream changes.
 
 ## Botge application
 
-Botge uses four spaces, single quotes, 100 columns, Ruff, strict Pyright, unittest, Husky and uv.
-The audit records differences from upstream tool, formatting, import and header preferences. These
-are CLI tools, not an Azure SDK or published Python library. SDK packaging, cloud policies,
-compatibility matrices and service-client protocols have no current surface here. New language
-features require a concrete benefit and verification against interpreter, editor and CI.
+Botge uses four spaces, single quotes, 100 columns, Ruff, strict Pyright, pytest (with legacy
+`unittest.TestCase` suites), Husky and uv. The audit records differences from upstream tool,
+formatting, import and header preferences. These cover CLI tooling (`scripts/botge_dev/`), the three
+FastAPI science sidecars (`quantum/`, `chemistry/`, `analysis/`), and shared bearer auth
+(`sidecars/sidecar_auth.py`), not an Azure SDK or published Python library. SDK packaging, cloud
+policies, compatibility matrices and service-client protocols have no current surface here. New
+language features require a concrete benefit and verification against interpreter, editor and CI.
 
 ## Provenance and licenses
 

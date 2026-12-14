@@ -461,12 +461,15 @@ jobs:
             echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
             exit 1
           }
+          remote_digest=$(printf '%q' "$ANALYSIS_DIGEST")
+          remote_socket=$(printf '%q' "$BOTGE_CONTROL_SOCKET")
+          remote_cmd="help=\$(/usr/local/bin/botge-control deploy --help) || exit \$?; case \"\$help\" in *analysis*) /usr/local/bin/botge-control deploy analysis $remote_digest --socket $remote_socket ;; *) echo 'Host botge-control predates analysis support; run sudo botge-control self-update before enabling the analysis stack.' >&2 ;; esac"
           gcloud compute ssh "$GCLOUD_INSTANCE" \
             --project="$GCLOUD_PROJECT_ID" \
             --zone="$GCLOUD_ZONE" \
             --tunnel-through-iap \
             --quiet \
-            --command="/usr/local/bin/botge-control deploy analysis $(printf '%q' "$ANALYSIS_DIGEST") --socket $(printf '%q' "$BOTGE_CONTROL_SOCKET")"
+            --command="$remote_cmd"
           printf 'Reconciled analysis sidecar mrewy/botge-analysis@%s (skipped on host if analysis service is not configured)\n\nDeployed merge commit %s\n' \
             "$ANALYSIS_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
