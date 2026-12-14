@@ -21,6 +21,13 @@ const MERGED_314 =
 const MERGED_358 =
   /^chore\(release\): bump Botge to 7\.3\.0, sync main, and refresh docs \(#358\)(?:\r?\n|$)/u;
 
+/**
+ * The squash commit already on `dev` whose message cannot be rewritten. #409 had a 97-character PR
+ * title and GitHub appended ` (#409)` on merge, reaching 103 characters over `header-max-length`.
+ */
+const MERGED_409 =
+  /^chore\(proofs\): harden Lean and LaTeX checks, add 5-kernel verification, and refresh science docs \(#409\)(?:\r?\n|$)/u;
+
 const userConfig: Readonly<UserConfig> = {
   extends: ['@commitlint/config-conventional'],
   formatter: '@commitlint/format',
@@ -33,6 +40,7 @@ const userConfig: Readonly<UserConfig> = {
       || DEPENDABOT_MERGE_COMMIT.test(message)
       || MERGED_314.test(message)
       || MERGED_358.test(message)
+      || MERGED_409.test(message)
   ],
   // A missing scope, the subject's case and long body or footer lines only warn: merge commits on
   // `dev` take their text from PR titles and bodies, and a release PR lints every one of them.
