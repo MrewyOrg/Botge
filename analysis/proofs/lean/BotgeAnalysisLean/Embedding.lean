@@ -15,10 +15,12 @@ public import Mathlib.Tactic.Ring
 /-!
 # Deterministic catalog embedding and parameter budget (`def:embedding`)
 
-Formalizes the guild base-pool ordering (`Prod.Lex` on `(fnv1a64 id, id)`), the admissible
+Formalizes the guild base-pool ordering (`Prod.Lex` on `(fold label, id)`), the endpoint-covering
+pool window and stride for catalogs above `1024` emotes, the admissible
 parameter domain (`M ∈ [2, 1024]`, `N ∈ [2, 14]`, `T ∈ {1..4}`, `ω ∈ {1/2, 1, 2}`), the
 symmetric coordinate grid `x_i = -2 + 4 i / (M - 1) ∈ [-2, 2]`, and the total nearest-grid
-projection `π_M : ℝ → Fin M` with exact round-trip `π_M(x_i) = i`.
+projection `π_M : ℝ → Fin M` with exact round-trip `π_M(x_i) = i`, and the reflecting fold
+`ρ : ℝ → [-2, 2]` that the worldline projection `π_M ∘ ρ` applies before snapping to the grid.
 -/
 
 namespace BotgeAnalysisLean
@@ -52,17 +54,31 @@ theorem totalSlices_bounded {M N T wNum : ℕ} (h : AdmissibleParams M N T wNum)
   unfold maxLayers
   omega
 
-/-- Identifier order: a fixed 64-bit hash, then the identifier. Display names are excluded. -/
-def orderKey {α : Type} (hash : α → UInt64) (id : α) : UInt64 × α := (hash id, id)
+/-- A catalog item: canonical identifier and mutable display label. -/
+structure LabeledId (α β : Type) where
+  /-- Canonical identifier, the tie-break of `orderKey`. -/
+  id : α
+  /-- Display label, compared after lowercasing. -/
+  label : β
 
-theorem orderKey_injective {α : Type} (hash : α → UInt64) :
-    Function.Injective (orderKey hash) := by
-  intro id₁ id₂ h
-  exact (Prod.ext_iff.mp h).2
+/-- Catalog order key: the lowercased display label, then the identifier. -/
+def orderKey {α β κ : Type} (fold : β → κ) (x : LabeledId α β) : κ × α :=
+  (fold x.label, x.id)
 
-/-- Strict lexicographic comparison on `(hash id, id)`. -/
-def orderLt {α : Type} [LT α] (hash : α → UInt64) (id₁ id₂ : α) : Prop :=
-  Prod.Lex (· < ·) (· < ·) (orderKey hash id₁) (orderKey hash id₂)
+/-- Equal keys mean equal identifiers, so deduplicated catalogs order without ties. -/
+theorem orderKey_id_eq {α β κ : Type} (fold : β → κ) {x y : LabeledId α β}
+    (h : orderKey fold x = orderKey fold y) : x.id = y.id :=
+  (Prod.ext_iff.mp h).2
+
+/-- Labels with the same lowercase form give the same key: a case-only rename moves nothing. -/
+theorem orderKey_fold_invariant {α β κ : Type} (fold : β → κ) (id : α) {l₁ l₂ : β}
+    (h : fold l₁ = fold l₂) :
+    orderKey fold (LabeledId.mk id l₁) = orderKey fold (LabeledId.mk id l₂) := by
+  simp only [orderKey, h]
+
+/-- Strict lexicographic comparison on `(fold label, id)`. -/
+def orderLt {α β κ : Type} [LT α] [LT κ] (fold : β → κ) (x y : LabeledId α β) : Prop :=
+  Prod.Lex (· < ·) (· < ·) (orderKey fold x) (orderKey fold y)
 
 private theorem prod_lex_iff {γ α : Type} (r : γ → γ → Prop) (s : α → α → Prop) (x y : γ × α) :
     Prod.Lex r s x y ↔ r x.1 y.1 ∨ (x.1 = y.1 ∧ s x.2 y.2) := by
@@ -79,43 +95,70 @@ private theorem prod_lex_iff {γ α : Type} (r : γ → γ → Prop) (s : α →
       subst heq
       exact Prod.Lex.right _ hlt
 
-private theorem uint64_lt_iff (u v : UInt64) : u < v ↔ u.toNat < v.toNat := Iff.rfl
-
-theorem orderLt_irrefl {α : Type} [Preorder α] (hash : α → UInt64) (a : α) :
-    ¬ orderLt hash a a := by
-  rw [orderLt, prod_lex_iff, uint64_lt_iff]
+theorem orderLt_irrefl {α β κ : Type} [Preorder α] [Preorder κ] (fold : β → κ)
+    (x : LabeledId α β) : ¬ orderLt fold x x := by
+  rw [orderLt, prod_lex_iff]
   rintro (hlt | ⟨_, hlt⟩)
-  · exact Nat.lt_irrefl _ hlt
+  · exact lt_irrefl _ hlt
   · exact lt_irrefl _ hlt
 
-theorem orderLt_trichotomous {α : Type} [LinearOrder α] (hash : α → UInt64) (a b : α) :
-    orderLt hash a b ∨ a = b ∨ orderLt hash b a := by
+theorem orderLt_trans {α β κ : Type} [Preorder α] [Preorder κ] (fold : β → κ)
+    {x y z : LabeledId α β} (hxy : orderLt fold x y) (hyz : orderLt fold y z) :
+    orderLt fold x z := by
+  rw [orderLt, prod_lex_iff] at hxy hyz ⊢
+  simp only [orderKey] at hxy hyz ⊢
+  rcases hxy with h1 | ⟨e1, h1⟩ <;> rcases hyz with h2 | ⟨e2, h2⟩
+  · exact Or.inl (lt_trans h1 h2)
+  · exact Or.inl (by rw [← e2]; exact h1)
+  · exact Or.inl (by rw [e1]; exact h2)
+  · exact Or.inr ⟨e1.trans e2, lt_trans h1 h2⟩
+
+theorem orderLt_trichotomous {α β κ : Type} [LinearOrder α] [LinearOrder κ] (fold : β → κ)
+    (x y : LabeledId α β) :
+    orderLt fold x y ∨ orderKey fold x = orderKey fold y ∨ orderLt fold y x := by
   rw [orderLt, orderLt, prod_lex_iff, prod_lex_iff]
-  simp only [orderKey, uint64_lt_iff]
-  rcases Nat.lt_trichotomy (hash a).toNat (hash b).toNat with hlt | heq | hgt
+  simp only [orderKey]
+  rcases lt_trichotomy (fold x.label) (fold y.label) with hlt | heq | hgt
   · exact Or.inl (Or.inl hlt)
-  · have heqU : hash a = hash b := UInt64.toNat_inj.mp heq
-    rcases lt_trichotomy a b with ha | rfl | hb
-    · exact Or.inl (Or.inr ⟨heqU, ha⟩)
-    · exact Or.inr (Or.inl rfl)
-    · exact Or.inr (Or.inr (Or.inr ⟨heqU.symm, hb⟩))
+  · rcases lt_trichotomy x.id y.id with ha | he | hb
+    · exact Or.inl (Or.inr ⟨heq, ha⟩)
+    · exact Or.inr (Or.inl (Prod.ext heq he))
+    · exact Or.inr (Or.inr (Or.inr ⟨heq.symm, hb⟩))
   · exact Or.inr (Or.inr (Or.inl hgt))
 
-/-- An identifier paired with a mutable display label. -/
-structure LabeledId (α β : Type) where
-  /-- Canonical identifier used in `orderKey`. -/
-  id : α
-  /-- Mutable display label excluded from `orderKey`. -/
-  label : β
+/-- Start of the `W`-wide pool window over sorted endpoint positions `s ≤ e` among `n` items. -/
+def windowStart (W n s e : ℕ) : ℕ :=
+  min (s - (W - (e - s + 1)) / 2) (n - W)
 
-theorem orderKey_label_independent {α β : Type} [LT α] (hash : α → UInt64)
-    (id : α) (label₁ label₂ : β) :
-    let x₁ : LabeledId α β := ⟨id, label₁⟩
-    let x₂ : LabeledId α β := ⟨id, label₂⟩
-    orderKey hash x₁.id = orderKey hash x₂.id ∧
-      (∀ z : α, (orderLt hash x₁.id z ↔ orderLt hash x₂.id z) ∧
-        (orderLt hash z x₁.id ↔ orderLt hash z x₂.id)) :=
-  ⟨rfl, fun _ => ⟨Iff.rfl, Iff.rfl⟩⟩
+/-- When the endpoints span at most `W` items, the window holds both and stays in range. -/
+theorem windowStart_covers {W n s e : ℕ} (hW : W ≤ n) (hse : s ≤ e) (he : e < n)
+    (hspan : e - s + 1 ≤ W) :
+    windowStart W n s e ≤ s ∧ e < windowStart W n s e + W ∧ windowStart W n s e + W ≤ n := by
+  unfold windowStart
+  omega
+
+/-- `k`-th strided pool position between sorted endpoint positions `s ≤ e`. -/
+def stridePos (W s e k : ℕ) : ℕ :=
+  s + k * (e - s) / (W - 1)
+
+theorem stridePos_zero (W s e : ℕ) : stridePos W s e 0 = s := by
+  simp [stridePos]
+
+theorem stridePos_last {W s e : ℕ} (hW : 2 ≤ W) (hse : s ≤ e) : stridePos W s e (W - 1) = e := by
+  unfold stridePos
+  rw [Nat.mul_div_cancel_left (e - s) (by omega)]
+  omega
+
+/-- With more than `W - 1` steps between the endpoints, strided positions strictly increase. -/
+theorem stridePos_lt_succ {W s e : ℕ} (hW : 2 ≤ W) (hspan : W - 1 ≤ e - s) (k : ℕ) :
+    stridePos W s e k < stridePos W s e (k + 1) := by
+  unfold stridePos
+  have hc : 0 < W - 1 := by omega
+  have h1 : 1 ≤ (e - s) / (W - 1) := (Nat.le_div_iff_mul_le hc).mpr (by omega)
+  have h2 := @Nat.div_add_div_le_add_div (k * (e - s)) (e - s) (W - 1)
+  have h3 : (k + 1) * (e - s) = k * (e - s) + (e - s) := by ring
+  rw [h3]
+  omega
 
 /-- Generic affine grid coordinate `g_{[lo, hi], M}(i) = lo + (hi - lo) i / (M - 1)`. -/
 noncomputable def affineGridCoord (lo hi : ℝ) (M : ℕ) (i : Fin M) : ℝ :=
@@ -274,20 +317,143 @@ theorem projectGrid_clamp_hi {M : ℕ} (hM : 2 ≤ M) {φ : ℝ} (hφ : 2 ≤ φ
     (projectGrid M hM φ).1 = M - 1 :=
   affineProjectGrid_clamp_hi (by norm_num : (-2 : ℝ) < 2) hM hφ
 
+/-! ### Reflecting walls at `±2` -/
+
+/-- Folds an offset `t ∈ [0, 2w)` back into `[0, w]`, mirroring the upper half. -/
+noncomputable def foldOffset (w t : ℝ) : ℝ :=
+  if t ≤ w then t else 2 * w - t
+
+private theorem foldOffset_frac_mem {w f : ℝ} (hw : 0 < w) (hf0 : 0 ≤ f) (hf1 : f < 1) :
+    0 ≤ foldOffset w (2 * w * f) ∧ foldOffset w (2 * w * f) ≤ w := by
+  unfold foldOffset
+  split_ifs with h
+  · exact ⟨by positivity, h⟩
+  · constructor <;> nlinarith
+
+private theorem foldOffset_fract_neg {w : ℝ} (y : ℝ) :
+    foldOffset w (2 * w * Int.fract (-y)) = foldOffset w (2 * w * Int.fract y) := by
+  by_cases hy : Int.fract y = 0
+  · rw [Int.fract_neg_eq_zero.mpr hy, hy]
+  · rw [Int.fract_neg hy]
+    have hsplit : 2 * w * (1 - Int.fract y) = 2 * w - 2 * w * Int.fract y := by ring
+    rw [hsplit]
+    unfold foldOffset
+    split_ifs <;> linarith
+
+/-- Mirror fold of `ℝ` onto `[lo, hi]` with reflecting walls at both ends. -/
+noncomputable def affineReflect (lo hi x : ℝ) : ℝ :=
+  lo + foldOffset (hi - lo) (2 * (hi - lo) * Int.fract ((x - lo) / (2 * (hi - lo))))
+
+theorem affineReflect_mem_Icc {lo hi : ℝ} (hlo : lo < hi) (x : ℝ) :
+    lo ≤ affineReflect lo hi x ∧ affineReflect lo hi x ≤ hi := by
+  obtain ⟨h0, h1⟩ := foldOffset_frac_mem (sub_pos.mpr hlo)
+    (Int.fract_nonneg ((x - lo) / (2 * (hi - lo))))
+    (Int.fract_lt_one ((x - lo) / (2 * (hi - lo))))
+  unfold affineReflect
+  constructor <;> linarith
+
+theorem affineReflect_of_mem {lo hi x : ℝ} (hlo : lo < hi) (h0 : lo ≤ x) (h1 : x ≤ hi) :
+    affineReflect lo hi x = x := by
+  have hw : (0 : ℝ) < 2 * (hi - lo) := by linarith
+  have hq : Int.fract ((x - lo) / (2 * (hi - lo))) = (x - lo) / (2 * (hi - lo)) := by
+    rw [Int.fract_eq_self]
+    exact ⟨div_nonneg (by linarith) hw.le, (div_lt_one hw).mpr (by linarith)⟩
+  have ht : 2 * (hi - lo) * ((x - lo) / (2 * (hi - lo))) = x - lo := by
+    field_simp
+  unfold affineReflect foldOffset
+  rw [hq, ht]
+  split_ifs with h
+  · ring
+  · exact absurd (by linarith) h
+
+/-- The fold mirrors at the lower wall: `ρ(2 lo - x) = ρ(x)`. -/
+theorem affineReflect_mirror_lo (lo hi x : ℝ) :
+    affineReflect lo hi (2 * lo - x) = affineReflect lo hi x := by
+  unfold affineReflect
+  have h : (2 * lo - x - lo) / (2 * (hi - lo)) = -((x - lo) / (2 * (hi - lo))) := by ring
+  rw [h, foldOffset_fract_neg]
+
+/-- The fold mirrors at the upper wall: `ρ(2 hi - x) = ρ(x)`. -/
+theorem affineReflect_mirror_hi {lo hi : ℝ} (hlo : lo < hi) (x : ℝ) :
+    affineReflect lo hi (2 * hi - x) = affineReflect lo hi x := by
+  have hw : 2 * (hi - lo) ≠ 0 := by
+    have : (0 : ℝ) < 2 * (hi - lo) := by linarith
+    exact this.ne'
+  have h : (2 * hi - x - lo) / (2 * (hi - lo)) = -((x - lo) / (2 * (hi - lo))) + 1 := by
+    field_simp
+    ring
+  unfold affineReflect
+  rw [h, Int.fract_add_one, foldOffset_fract_neg]
+
+/-- Part I reflecting fold `ρ : ℝ → [-2, 2]`. -/
+noncomputable def reflectField (φ : ℝ) : ℝ :=
+  affineReflect (-2) 2 φ
+
+theorem reflectField_mem_Icc (φ : ℝ) : -2 ≤ reflectField φ ∧ reflectField φ ≤ 2 :=
+  affineReflect_mem_Icc (by norm_num) φ
+
+theorem reflectField_of_mem {φ : ℝ} (h0 : -2 ≤ φ) (h1 : φ ≤ 2) : reflectField φ = φ :=
+  affineReflect_of_mem (by norm_num) h0 h1
+
+theorem reflectField_mirror_lo (φ : ℝ) : reflectField (-4 - φ) = reflectField φ := by
+  have h : -4 - φ = 2 * (-2) - φ := by ring
+  rw [reflectField, reflectField, h, affineReflect_mirror_lo]
+
+theorem reflectField_mirror_hi (φ : ℝ) : reflectField (4 - φ) = reflectField φ := by
+  have h : 4 - φ = 2 * 2 - φ := by ring
+  rw [reflectField, reflectField, h, affineReflect_mirror_hi (by norm_num)]
+
+/-- Worldline projection `π_M ∘ ρ`: reflect into `[-2, 2]`, then snap to the nearest grid index. -/
+noncomputable def worldlineProject (M : ℕ) (hM : 2 ≤ M) (φ : ℝ) : Fin M :=
+  projectGrid M hM (reflectField φ)
+
+theorem worldlineProject_gridCoord {M : ℕ} (hM : 2 ≤ M) (i : Fin M) :
+    worldlineProject M hM (gridCoord M i) = i := by
+  obtain ⟨h0, h1⟩ := gridCoord_mem_Icc hM i
+  rw [worldlineProject, reflectField_of_mem h0 h1, projectGrid_gridCoord]
+
+theorem worldlineProject_mirror_lo {M : ℕ} (hM : 2 ≤ M) (φ : ℝ) :
+    worldlineProject M hM (-4 - φ) = worldlineProject M hM φ := by
+  rw [worldlineProject, worldlineProject, reflectField_mirror_lo]
+
+theorem worldlineProject_mirror_hi {M : ℕ} (hM : 2 ≤ M) (φ : ℝ) :
+    worldlineProject M hM (4 - φ) = worldlineProject M hM φ := by
+  rw [worldlineProject, worldlineProject, reflectField_mirror_hi]
+
 /-- Combined `def:embedding` specification statement. -/
-theorem def_embedding {α β : Type} [LinearOrder α] (hash : α → UInt64)
-    (M : ℕ) (hM : 2 ≤ M) (i : Fin M) (id : α) (label₁ label₂ : β) :
-    Function.Injective (orderKey hash) ∧
-      (∀ z : α, (orderLt hash id z ↔ orderLt hash id z)) ∧
-      orderKey hash (LabeledId.mk id label₁).id = orderKey hash (LabeledId.mk id label₂).id ∧
+theorem def_embedding {α β κ : Type} [LinearOrder α] [LinearOrder κ] (fold : β → κ)
+    (M : ℕ) (hM : 2 ≤ M) (i : Fin M) (x y : LabeledId α β) (id : α) (l₁ l₂ : β) :
+    (orderKey fold x = orderKey fold y → x.id = y.id) ∧
+      ¬ orderLt fold x x ∧
+      (∀ z : LabeledId α β, orderLt fold x y → orderLt fold y z → orderLt fold x z) ∧
+      (orderLt fold x y ∨ orderKey fold x = orderKey fold y ∨ orderLt fold y x) ∧
+      (fold l₁ = fold l₂ →
+        orderKey fold (LabeledId.mk id l₁) = orderKey fold (LabeledId.mk id l₂)) ∧
+      (∀ W n s e : ℕ, W ≤ n → s ≤ e → e < n → e - s + 1 ≤ W →
+        windowStart W n s e ≤ s ∧ e < windowStart W n s e + W ∧
+          windowStart W n s e + W ≤ n) ∧
+      (∀ W s e : ℕ, 2 ≤ W → s ≤ e → W - 1 ≤ e - s →
+        stridePos W s e 0 = s ∧ stridePos W s e (W - 1) = e ∧
+          ∀ k : ℕ, stridePos W s e k < stridePos W s e (k + 1)) ∧
       (-2 ≤ gridCoord M i ∧ gridCoord M i ≤ 2) ∧
       (∀ a b : Fin M, a.1 < b.1 → gridCoord M a < gridCoord M b) ∧
       projectGrid M hM (gridCoord M i) = i ∧
-      (∀ φ : ℝ, φ ≤ -2 → (projectGrid M hM φ).1 = 0) ∧
-      (∀ φ : ℝ, 2 ≤ φ → (projectGrid M hM φ).1 = M - 1) :=
-  ⟨orderKey_injective hash, fun _ => Iff.rfl, rfl, gridCoord_mem_Icc hM i,
-    fun _ _ h => gridCoord_strictMono hM h, projectGrid_gridCoord hM i,
-    fun _ h => projectGrid_clamp_lo hM h, fun _ h => projectGrid_clamp_hi hM h⟩
+      (∀ φ : ℝ, -2 ≤ reflectField φ ∧ reflectField φ ≤ 2) ∧
+      (∀ φ : ℝ, -2 ≤ φ → φ ≤ 2 → reflectField φ = φ) ∧
+      (∀ φ : ℝ, reflectField (-4 - φ) = reflectField φ ∧ reflectField (4 - φ) = reflectField φ) ∧
+      worldlineProject M hM (gridCoord M i) = i ∧
+      (∀ φ : ℝ, worldlineProject M hM (-4 - φ) = worldlineProject M hM φ) ∧
+      (∀ φ : ℝ, worldlineProject M hM (4 - φ) = worldlineProject M hM φ) :=
+  ⟨orderKey_id_eq fold, orderLt_irrefl fold x, fun _ hxy hyz => orderLt_trans fold hxy hyz,
+    orderLt_trichotomous fold x y, orderKey_fold_invariant fold id,
+    fun _ _ _ _ hW hse he hspan => windowStart_covers hW hse he hspan,
+    fun _ _ _ hW hse hspan =>
+      ⟨stridePos_zero _ _ _, stridePos_last hW hse, stridePos_lt_succ hW hspan⟩,
+    gridCoord_mem_Icc hM i, fun _ _ h => gridCoord_strictMono hM h, projectGrid_gridCoord hM i,
+    reflectField_mem_Icc, fun _ h0 h1 => reflectField_of_mem h0 h1,
+    fun φ => ⟨reflectField_mirror_lo φ, reflectField_mirror_hi φ⟩,
+    worldlineProject_gridCoord hM i, worldlineProject_mirror_lo hM,
+    worldlineProject_mirror_hi hM⟩
 
 end
 

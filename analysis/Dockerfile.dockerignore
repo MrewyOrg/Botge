@@ -4,6 +4,7 @@
 !pyproject.toml
 !uv.lock
 !analysis/depict.py
+!analysis/gauge.py
 !analysis/measure.py
 !analysis/operators.py
 !analysis/path_integral.py

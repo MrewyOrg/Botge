@@ -187,10 +187,14 @@ pub use catalog_watch::{CatalogChange, CatalogWatcher, WatchTicket};
 
 mod metrics;
 #[doc(inline)]
-pub use botge_emotes::{catalog::Catalog, rendering::Layer};
+pub use botge_emotes::{
+  catalog::Catalog,
+  rendering::{Layer, Tile},
+};
 #[doc(inline)]
 pub use composition::{
-  COMPOSITION_DEADLINE, ComposeRequest, Composition, DEFAULT_SCALE, Fit, SelectedRequest,
+  COMPOSITION_DEADLINE, ComposeRequest, Composition, DEFAULT_SCALE, Fit, GridRequest,
+  SelectedRequest,
 };
 #[doc(inline)]
 pub use metrics::{AnalysisOutcome, ChemistryOutcome, Metrics, QuantumOutcome};

@@ -7,9 +7,8 @@ use botge_app::{paging::PageMove, stacks::StackSave};
 use botge_domain::stacks::{MAX_STACK_NAME, StackProblem, StackScope};
 use serenity::{
   all::{
-    CommandDataOption, CommandDataOptionValue, CommandInteraction, CommandOptionType,
-    ComponentInteraction, GuildId, InstallationContext, InteractionContext, Member,
-    ModalInteraction, Permissions,
+    CommandInteraction, CommandOptionType, ComponentInteraction, GuildId, InstallationContext,
+    InteractionContext, Member, ModalInteraction, Permissions,
   },
   builder::{
     CreateAllowedMentions, CreateAutocompleteResponse, CreateCommand, CreateCommandOption,
@@ -18,7 +17,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{Commands, string};
+use super::{Commands, string, subcommand};
 
 mod post;
 mod views;
@@ -348,15 +347,6 @@ impl Commands {
     }
     Ok(())
   }
-}
-
-/// Reads the only top-level slash option and its subcommand arguments.
-fn subcommand(options: &[CommandDataOption]) -> Option<(&str, &[CommandDataOption])> {
-  let [command] = options else { return None };
-  let CommandDataOptionValue::SubCommand(arguments) = &command.value else {
-    return None;
-  };
-  Some((command.name.as_str(), arguments))
 }
 
 /// Uses authenticated interaction membership and channel access to identify the library.

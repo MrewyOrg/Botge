@@ -20,8 +20,8 @@ used by the native iPhone, Mac, Android and Windows apps.
 - **App API (`/app/v1`):** the bearer-only API for the Botge iPhone, Mac, Android and Windows apps.
 - **Science emotes (optional):** `/quantum-emote` through
   [`mrewy/botge-quantum`](https://hub.docker.com/r/mrewy/botge-quantum), `/react-emote` through
-  [`mrewy/botge-chemistry`](https://hub.docker.com/r/mrewy/botge-chemistry), and `/path-emote`
-  through [`mrewy/botge-analysis`](https://hub.docker.com/r/mrewy/botge-analysis).
+  [`mrewy/botge-chemistry`](https://hub.docker.com/r/mrewy/botge-chemistry), and `/path-emote` and
+  `/gauge-emote` through [`mrewy/botge-analysis`](https://hub.docker.com/r/mrewy/botge-analysis).
 
 ## Quick start
 
@@ -42,7 +42,7 @@ Add features by combining Compose overlays, for example
 - `compose.activity.yaml`: the Activity and app API on `127.0.0.1:3080`
 - `compose.quantum.yaml`: the `mrewy/botge-quantum` sidecar for `/quantum-emote`
 - `compose.chemistry.yaml`: the `mrewy/botge-chemistry` sidecar for `/react-emote`
-- `compose.analysis.yaml`: the `mrewy/botge-analysis` sidecar for `/path-emote`
+- `compose.analysis.yaml`: the `mrewy/botge-analysis` sidecar for `/path-emote` and `/gauge-emote`
 - `compose.build.yaml`: builds the images locally instead of pulling them
 
 ## Key environment variables
@@ -59,7 +59,7 @@ Add features by combining Compose overlays, for example
 - `BOTGE_CHEMISTRY_URL` and `BOTGE_CHEMISTRY_SECRET`: point the bot at the chemistry sidecar for
   `/react-emote`.
 - `BOTGE_ANALYSIS_URL` and `BOTGE_ANALYSIS_SECRET`: point the bot at the analysis sidecar for
-  `/path-emote`.
+  `/path-emote` and `/gauge-emote`.
 
 The [configuration guide](https://mrewyorg.github.io/Botge/hosting/configuration/) lists every
 option in `.env` and `botge.config.json`.

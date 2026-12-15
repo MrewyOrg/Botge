@@ -132,10 +132,10 @@ impl ChemistryOutcome {
   }
 }
 
-/// How a `/path-emote` evaluation ended, before any worldline rendering.
+/// How a `/path-emote` evaluation or `/gauge-emote mosaic` sample ended, before rendering.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum AnalysisOutcome {
-  /// The sidecar sampled a valid worldline trajectory inside the guild pool.
+  /// The sidecar sampled a valid worldline or mosaic inside the guild pool.
   Sampled,
   /// Fewer than two non-overlay emotes were available; the sidecar was not called.
   TooFew,
@@ -171,6 +171,7 @@ struct State {
   quantum: BTreeMap<QuantumOutcome, u64>,
   chemistry: BTreeMap<ChemistryOutcome, u64>,
   analysis: BTreeMap<AnalysisOutcome, u64>,
+  gauge: BTreeMap<AnalysisOutcome, u64>,
   requests: BTreeMap<(String, u16), u64>,
   render_buckets: [u64; RENDER_BUCKETS.len()],
   render_count: u64,
@@ -219,6 +220,11 @@ impl Metrics {
   /// Counts how one `/path-emote` evaluation ended.
   pub fn analysis(&self, outcome: AnalysisOutcome) {
     self.update(|state| *state.analysis.entry(outcome).or_default() += 1);
+  }
+
+  /// Counts how one `/gauge-emote mosaic` sample ended.
+  pub fn gauge(&self, outcome: AnalysisOutcome) {
+    self.update(|state| *state.gauge.entry(outcome).or_default() += 1);
   }
 
   /// Counts a composition outcome. Image outcomes also record their duration.
@@ -284,6 +290,12 @@ impl Metrics {
       "analysis_requests_total",
       "Harmonic path-integral emote evaluations by outcome.",
       state.analysis.iter().map(|(o, c)| (o.label(), c)),
+    );
+    outcome_family(
+      &mut lines,
+      "gauge_mosaics_total",
+      "SU(3) plaquette mosaic emote samples by outcome.",
+      state.gauge.iter().map(|(o, c)| (o.label(), c)),
     );
     family(
       &mut lines,

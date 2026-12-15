@@ -683,7 +683,7 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
     Layer::emote(&botge_test_support::example("Bad", "bad_idat")).context("bad layer")?;
   let ffmpeg_err = compose_sequence(
     &client,
-    &[bad_layer.clone(), bad_layer],
+    &[bad_layer.clone(), bad_layer.clone()],
     Some(&server.origin),
     opts(),
   )
@@ -704,12 +704,194 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
     .context("expected aggregate 20 MiB error")?;
   assert!(size_err.to_string().contains("exceed 20 MiB"));
 
-  let big = Layer::emote(&botge_test_support::example("Big", "big")).context("big layer")?;
-  let px_err = compose_sequence(&client, &vec![big; 5], Some(&server.origin), opts())
+  let big = vec![Layer::emote(&botge_test_support::example("Big", "big")).context("big layer")?; 5];
+  let px_err = compose_sequence(&client, &big, Some(&server.origin), opts())
     .await
     .err()
     .context("expected pixel budget error")?;
   assert!(px_err.to_string().contains("decoded pixel budget"));
 
+  let tile = [Some(Tile {
+    layer: 0,
+    opacity: 1.0,
+  })];
+  for (layers, message) in [
+    (&[bad_layer][..], "FFmpeg could not render"),
+    (&*many, "exceed 20 MiB"),
+    (&*big, "decoded pixel budget"),
+  ] {
+    let error = compose_grid(&client, layers, &tile, 1, Some(&server.origin), opts())
+      .await
+      .err()
+      .context("expected a grid staging error")?;
+    assert!(error.to_string().contains(message), "{error}");
+  }
+
+  Ok(())
+}
+
+#[tokio::test]
+async fn compose_grid_draws_faded_first_frames_on_a_card() -> Result<()> {
+  let pixel = crate::tests::png_pixel()?;
+  let mixed = STANDARD.decode(MIXED_FORMAT)?;
+  let server = crate::tests::TestServer::start(
+    Router::new()
+      .route(
+        "/7tv/emote/grid-a/2x.png",
+        get(move || {
+          let bytes = pixel.clone();
+          async move { bytes }
+        }),
+      )
+      .route(
+        "/7tv/emote/grid-b/2x.webp",
+        get(move || {
+          let bytes = mixed.clone();
+          async move { bytes }
+        }),
+      ),
+  )
+  .await?;
+  let mut emote_a = botge_test_support::example("GridA", "grid-a");
+  emote_a.image = "https://cdn.7tv.app/emote/grid-a/2x.png".into();
+  let mut emote_b = botge_test_support::example("GridB", "grid-b");
+  emote_b.image = "https://cdn.7tv.app/emote/grid-b/2x.webp".into();
+  let layers = [
+    Layer::emote(&emote_a).context("layer_a")?,
+    Layer::emote(&emote_b).context("layer_b")?,
+  ];
+  let tile = |layer, opacity| Some(Tile { layer, opacity });
+  let cells = [
+    tile(0, 1.0),
+    tile(1, 0.25),
+    tile(0, 0.05),
+    None,
+    tile(1, 1.0),
+    None,
+  ];
+  let options = |border| RenderOptions {
+    size_pixels: Some(32),
+    stretch: false,
+    border,
+  };
+  let client = Client::new();
+  let image = compose_grid(
+    &client,
+    &layers,
+    &cells,
+    3,
+    Some(&server.origin),
+    options(None),
+  )
+  .await?;
+  assert_eq!(image.filename, "gauge-emote.png");
+  // Three 32 px columns and two rows with 4 px gaps around and between cells.
+  let size = |bytes: &[u8], at: usize| {
+    bytes
+      .get(at..at + 4)
+      .and_then(|word| <[u8; 4]>::try_from(word).ok())
+      .map(u32::from_be_bytes)
+  };
+  assert!(image.bytes.starts_with(b"\x89PNG"));
+  assert_eq!(
+    (size(&image.bytes, 16), size(&image.bytes, 20)),
+    (Some(112), Some(76))
+  );
+  let bordered = compose_grid(
+    &client,
+    &layers,
+    &cells,
+    3,
+    Some(&server.origin),
+    options(Some(0x30_363d)),
+  )
+  .await?;
+  assert_eq!(size(&bordered.bytes, 16), Some(120));
+
+  for (bad_cells, columns, message) in [
+    (&[][..], 1, "full rows"),
+    (&cells[..5], 3, "full rows"),
+    (&cells[..], 0, "full rows"),
+    (&[tile(2, 1.0)][..], 1, "name a layer"),
+    (&[tile(0, 0.0)][..], 1, "opacity"),
+    (&[tile(0, 1.5)][..], 1, "opacity"),
+  ] {
+    let error = compose_grid(
+      &client,
+      &layers,
+      bad_cells,
+      columns,
+      Some(&server.origin),
+      options(None),
+    )
+    .await
+    .err()
+    .context("expected a grid validation error")?;
+    assert!(error.to_string().contains(message), "{error}");
+  }
+  Ok(())
+}
+
+#[test]
+fn grid_budget_counts_every_animation_frame() {
+  let asset = |frames| Asset {
+    info: Dimensions {
+      width: 2048,
+      height: 2048,
+      frames,
+    },
+    duration_ms: None,
+    path: PathBuf::new(),
+    overlay: false,
+    webp_animation: None,
+  };
+  assert!(within_still_budget(&[asset(1), asset(1)]));
+  // One frame fits the canvas budget, but 100 frames exceed the animation work budget.
+  assert!(!within_still_budget(&[asset(100)]));
+  assert!(!within_still_budget(&[
+    asset(1),
+    asset(1),
+    asset(1),
+    asset(1),
+    asset(1)
+  ]));
+}
+
+#[test]
+fn grid_filters_leave_unused_inputs_unconnected() {
+  let tile = |layer| {
+    Some(Tile {
+      layer,
+      opacity: 1.0,
+    })
+  };
+  let options = RenderOptions {
+    size_pixels: Some(32),
+    stretch: false,
+    border: None,
+  };
+  // Input 1 has no tile, and input 0 is split once per tile in reading order.
+  let filters = grid_filters(&[2, 0], &[tile(0), None, tile(0), None], 2, &options);
+  assert!(filters.contains("split=2[u0_0][u0_1]"), "{filters}");
+  assert!(!filters.contains("[1:v]"), "{filters}");
+  assert!(filters.contains("[u0_1]"), "{filters}");
+}
+
+#[tokio::test]
+async fn compose_grid_refuses_an_empty_layer_list_before_downloading() -> Result<()> {
+  let cells = [Some(Tile {
+    layer: 0,
+    opacity: 1.0,
+  })];
+  let options = RenderOptions {
+    size_pixels: None,
+    stretch: false,
+    border: None,
+  };
+  let error = compose_grid(&Client::new(), &[], &cells, 1, None, options)
+    .await
+    .err()
+    .context("expected a layer count error")?;
+  assert!(error.to_string().contains("grid layers"), "{error}");
   Ok(())
 }

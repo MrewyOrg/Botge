@@ -611,3 +611,56 @@ async fn completes_path_emote_omega_and_non_overlay_endpoints() -> Result<()> {
   }
   Ok(())
 }
+
+#[tokio::test]
+async fn completes_gauge_couplings_per_subcommand_and_dimension() -> Result<()> {
+  use axum::{Json, Router, http::StatusCode, routing::post};
+  use tokio::sync::mpsc;
+
+  let dir = tempfile::tempdir()?;
+  let store = Arc::new(crate::storage::Store::open(&dir.path().join("botge.redb"))?);
+  let app = Application::new(botge_domain::providers::Providers::default(), store)?;
+  let (sender, mut choices) = mpsc::unbounded_channel();
+  let server = crate::tests::TestServer::start(Router::new().route(
+    "/api/v10/interactions/9/fixture/callback",
+    post(move |Json(body): Json<Value>| async move {
+      drop(sender.send(body));
+      StatusCode::NO_CONTENT
+    }),
+  ))
+  .await?;
+  let commands = Commands::new(Arc::new(app), None);
+  let http = crate::tests::http_for(&server);
+  let beta = |value: &str| json!({"name": "beta", "type": 3, "value": value, "focused": true});
+
+  for (subcommand, options, expected_values) in [
+    ("mosaic", json!([beta("1")]), vec!["1/2", "1", "12", "18"]),
+    (
+      "confine",
+      json!([{"name": "dimension", "type": 4, "value": 3}, beta("")]),
+      vec!["1/1000", "1/500", "1/250"],
+    ),
+    ("confine", json!([beta("4")]), vec!["1/400"]),
+    ("confine", json!([beta("250")]), Vec::<&str>::new()),
+  ] {
+    let interaction = serde_json::from_value(json!({
+      "id":"9", "application_id":"42", "guild_id":"1", "channel_id":"2",
+      "token":"fixture", "version":1, "locale":"en-US", "entitlements":[],
+      "attachment_size_limit":10_485_760,
+      "data":{"id":"7","type":1,"name":"gauge-emote","options":[
+        {"name": subcommand, "type": 1, "options": options}
+      ]}
+    }))?;
+    commands.autocomplete(&http, interaction).await?;
+    let response = choices.try_recv()?;
+    let actual: Vec<&str> = response
+      .pointer("/data/choices")
+      .and_then(Value::as_array)
+      .into_iter()
+      .flatten()
+      .filter_map(|choice| choice.get("value").and_then(Value::as_str))
+      .collect();
+    assert_eq!(actual, expected_values, "{subcommand}");
+  }
+  Ok(())
+}

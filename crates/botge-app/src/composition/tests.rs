@@ -393,3 +393,62 @@ async fn renders_selected_records_without_resolving_names_again() -> Result<()> 
   }
   Ok(())
 }
+
+#[tokio::test]
+async fn rejects_sequence_and_grid_counts_and_unavailable_layers() -> Result<()> {
+  use std::assert_matches;
+  let fixture = Fixture::new().await?;
+  let mut base = botge_test_support::example("wave", "base");
+  base.sizes.insert(2, base.image.clone());
+  let mut blocked = botge_test_support::example("`Blocked`", "blocked");
+  blocked.added = false;
+  blocked.image = "https://untrusted.example/image.png".into();
+  let cache = Some(&fixture.server.origin);
+  let selected = |emotes| SelectedRequest {
+    emotes,
+    user: None,
+    scale: 2,
+    cache,
+  };
+  let (single, unusable) = ([&base], [&base, &blocked]);
+  assert_matches!(
+    fixture.application.compose_sequence(selected(&single)).await?,
+    Composition::Text(message) if message.contains("1 and 32")
+  );
+  assert_matches!(
+    fixture.application.compose_sequence(selected(&unusable)).await?,
+    Composition::Text(message) if message == "No available emote matches `Blocked`."
+  );
+
+  let tile = Some(Tile {
+    layer: 0,
+    opacity: 1.0,
+  });
+  let grid = |emotes, cells| GridRequest {
+    emotes,
+    cells,
+    columns: 1,
+    user: None,
+    scale: 2,
+    cache,
+  };
+  let many = vec![&base; MAX_LAYERS + 1];
+  let crowded = vec![tile; MAX_LAYERS + 1];
+  let one = [tile];
+  for (emotes, cells) in [
+    (&[][..], &one[..]),
+    (&*many, &one[..]),
+    (&single[..], &*crowded),
+  ] {
+    assert_matches!(
+      fixture.application.compose_grid(grid(emotes, cells)).await?,
+      Composition::Text(message) if message.contains("1 and 32")
+    );
+  }
+  let blocked_only = [&blocked];
+  assert_matches!(
+    fixture.application.compose_grid(grid(&blocked_only, &one)).await?,
+    Composition::Text(message) if message == "No available emote matches `Blocked`."
+  );
+  Ok(())
+}

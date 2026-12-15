@@ -13,7 +13,8 @@ base64.workspace = true
 botge-domain.workspace = true
 reqwest.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# Exact float parsing lets `Plan::resolve` re-project sampled slices bit for bit.
+serde_json = { workspace = true, features = ['float_roundtrip'] }
 tokio.workspace = true
 tracing.workspace = true
 

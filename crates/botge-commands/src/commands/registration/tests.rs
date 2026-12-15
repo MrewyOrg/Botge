@@ -136,6 +136,52 @@ fn adds_analysis_options_only_when_configured() -> Result<()> {
   Ok(())
 }
 
+#[test]
+fn adds_gauge_subcommands_only_when_configured() -> Result<()> {
+  let commands = serde_json::to_value(definitions(&[NAMES[0], gauge::NAME]))?;
+  assert_eq!(commands.as_array().map(Vec::len), Some(2));
+  let gauge = commands.pointer("/1").cloned().unwrap_or_default();
+  assert_eq!(gauge.get("name"), Some(&json!(gauge::NAME)));
+  assert_eq!(
+    gauge.pointer("/options/0/name"),
+    Some(&json!(gauge::MOSAIC))
+  );
+  assert_eq!(gauge.pointer("/options/0/type"), Some(&json!(1)));
+  assert_eq!(
+    gauge.pointer("/options/0/options/0/name"),
+    Some(&json!("width"))
+  );
+  assert_eq!(
+    gauge.pointer("/options/0/options/0/max_value"),
+    Some(&json!(6))
+  );
+  assert_eq!(
+    gauge.pointer("/options/0/options/2/name"),
+    Some(&json!("beta"))
+  );
+  assert_eq!(
+    gauge.pointer("/options/0/options/2/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    gauge.pointer("/options/1/name"),
+    Some(&json!(gauge::CONFINE))
+  );
+  assert_eq!(
+    gauge.pointer("/options/1/options/0/required"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    gauge.pointer("/options/1/options/2/choices/1/value"),
+    Some(&json!(4))
+  );
+  assert_eq!(
+    gauge.pointer("/options/1/options/4/max_value"),
+    Some(&json!(8))
+  );
+  Ok(())
+}
+
 #[tokio::test]
 async fn registers_emote_commands_and_removes_retired_commands_while_preserving_launch()
 -> Result<()> {

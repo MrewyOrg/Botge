@@ -6,12 +6,14 @@ use anyhow::Result;
 use botge_chemistry::{AtlasIndex, Condition, can_react, can_react_any, substrate_index};
 use botge_domain::emotes::find_emote;
 use serenity::{
-  all::CommandInteraction,
+  all::{CommandDataOptionValue, CommandInteraction},
   builder::{CreateAutocompleteResponse, CreateInteractionResponse},
   http::Http,
 };
 
-use super::{Commands, quotes, stacks, string};
+use botge_analysis::{Coupling, Dimension, StrongCoupling};
+
+use super::{Commands, gauge, option, quotes, stacks, string, subcommand};
 
 /// Canonical Discord choices for `/react-emote`'s `condition` option in priority order.
 const FREQUENCY_CHOICES: [(&str, &str); 3] = [
@@ -97,7 +99,10 @@ impl Commands {
           }
         }
       }
-      ("path-emote", "start" | "end") => {
+      (gauge::NAME, "beta") => {
+        response = gauge_beta_choices(response, &command, focused.value);
+      }
+      ("path-emote" | gauge::NAME, "start" | "end") => {
         let guild = command
           .guild_id
           .and_then(|guild| NonZeroU64::new(guild.get()));
@@ -293,6 +298,37 @@ pub(super) fn condition_suggestions(
     })
     .map(|(condition, label)| (label, condition.as_str()))
     .collect()
+}
+
+/// Lists `/gauge-emote` couplings matching `value`: the nine 2D couplings for `mosaic`, or the
+/// certified strong-coupling rows of the selected dimension for `confine`.
+fn gauge_beta_choices(
+  mut response: CreateAutocompleteResponse,
+  command: &CommandInteraction,
+  value: &str,
+) -> CreateAutocompleteResponse {
+  let query = value.trim();
+  if let Some((gauge::CONFINE, arguments)) = subcommand(&command.data.options) {
+    let dimension = match option(arguments, "dimension") {
+      Some(&CommandDataOptionValue::Integer(value)) => {
+        Dimension::try_from(value).unwrap_or_default()
+      }
+      _ => Dimension::default(),
+    };
+    for row in StrongCoupling::choices(dimension) {
+      let label = row.label();
+      if label.contains(query) {
+        response = response.add_string_choice(label.clone(), label);
+      }
+    }
+  } else {
+    for coupling in Coupling::ALL {
+      if coupling.label().contains(query) {
+        response = response.add_string_choice(coupling.label(), coupling.label());
+      }
+    }
+  }
+  response
 }
 
 fn analysis_suggestions(emotes: &botge_app::Catalog, value: &str) -> Vec<String> {

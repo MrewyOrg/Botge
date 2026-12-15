@@ -43,7 +43,7 @@ flowchart TB
   commandAdapter -->|slash and prefix| app
   commandAdapter -->|/quantum-emote| quantum
   commandAdapter -->|/react-emote| chemistry
-  commandAdapter -->|/path-emote| analysis
+  commandAdapter -->|/path-emote, /gauge-emote mosaic| analysis
   activity --> app
   voice -->|VoiceSettingsSource| app
   app --> storage
@@ -96,7 +96,7 @@ flowchart TB
   botge --> nginx["nginx 7TV media cache"]
   botge -.->|"/quantum-emote"| quantum["quantum sidecar :3090"]
   botge -.->|"/react-emote"| chemistry["chemistry sidecar :3091"]
-  botge -.->|"/path-emote"| analysis["analysis sidecar :3092"]
+  botge -.->|"/path-emote, /gauge-emote"| analysis["analysis sidecar :3092"]
   nginx --> seventv
   botge -->|catalog & events| seventv
 ```

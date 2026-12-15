@@ -33,10 +33,11 @@ The private listener defaults to `127.0.0.1:3081` and starts without Activity cr
 `/metrics` reports Discord commands by name, compositions by outcome (`image`, `rejected`, `busy`,
 `error`), quantum emote sidecar sample outcomes (`botge_quantum_samples_total{outcome}`), chemistry
 sidecar reaction outcomes (`botge_chemistry_reactions_total{outcome}`), analysis sidecar path
-evaluations (`botge_analysis_requests_total{outcome}`), a render-time histogram for successful
-compositions, Activity API responses by route and status, 7TV event stream reconnects, gateway
-readiness, and the running version. Labels come from fixed sets, so the series count stays bounded.
-Counters reset on restart. Read it from the host with:
+evaluations (`botge_analysis_requests_total{outcome}`), gauge mosaic samples
+(`botge_gauge_mosaics_total{outcome}`), a render-time histogram for successful compositions,
+Activity API responses by route and status, 7TV event stream reconnects, gateway readiness, and the
+running version. Labels come from fixed sets, so the series count stays bounded. Counters reset on
+restart. Read it from the host with:
 
 ```bash
 docker compose exec botge wget -qO- http://127.0.0.1:3081/metrics

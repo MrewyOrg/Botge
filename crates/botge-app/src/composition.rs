@@ -3,7 +3,7 @@ use super::{Application, Catalog, metrics::Outcome};
 use anyhow::Result;
 use botge_domain::emotes::{Emote, find_emote, valid_seven_id};
 use botge_domain::stacks::{Placement, StackFit, StackProblem, StackRecipe};
-use botge_emotes::rendering::{self, Layer, RenderOptions};
+use botge_emotes::rendering::{self, Layer, RenderOptions, Tile};
 use std::{
   num::NonZeroU64,
   time::{Duration, Instant},
@@ -50,6 +50,23 @@ pub struct ComposeRequest<'a> {
 pub struct SelectedRequest<'a> {
   /// Catalog records in display order; each overlay draws over the preceding base emote.
   pub emotes: &'a [&'a Emote],
+  /// Authenticated command author whose saved border applies.
+  pub user: Option<NonZeroU64>,
+  /// Provider variant scale.
+  pub scale: u16,
+  /// Optional operator-configured media cache URL.
+  pub cache: Option<&'a Url>,
+}
+
+/// Already chosen catalog records laid out as a static grid of first frames.
+#[derive(Clone, Copy, Debug)]
+pub struct GridRequest<'a> {
+  /// Distinct catalog records that the cells draw from.
+  pub emotes: &'a [&'a Emote],
+  /// Row-major cells indexing [`Self::emotes`]; `None` leaves a cell empty.
+  pub cells: &'a [Option<Tile>],
+  /// Cells per row.
+  pub columns: usize,
   /// Authenticated command author whose saved border applies.
   pub user: Option<NonZeroU64>,
   /// Provider variant scale.
@@ -206,6 +223,26 @@ impl Application {
       .await
   }
 
+  /// Renders already chosen catalog records as a static grid under the same admission and
+  /// metrics as [`Self::compose`].
+  ///
+  /// # Errors
+  ///
+  /// Returns preference, provider lookup, download, or rendering failures. An empty or oversized
+  /// selection, a record without an image and admission rejection are returned as text answers.
+  pub async fn compose_grid(&self, request: GridRequest<'_>) -> Result<Composition> {
+    let started = Instant::now();
+    if request.emotes.is_empty()
+      || request.emotes.len() > MAX_LAYERS
+      || request.cells.len() > MAX_LAYERS
+    {
+      return Ok(self.reject_count(started));
+    }
+    self
+      .admit(started, self.compose_grid_admitted(request))
+      .await
+  }
+
   /// Renders admitted catalog records with the placements stored in a validated stack recipe.
   ///
   /// The caller supplies the current catalog records in recipe order. The saved placement wins
@@ -312,6 +349,36 @@ impl Application {
     let image = rendering::compose_sequence(
       self.client.http(),
       &layers,
+      request.cache,
+      RenderOptions {
+        size_pixels: None,
+        stretch: false,
+        border,
+      },
+    )
+    .await?;
+    Ok(Composition::Image(image))
+  }
+
+  /// Builds layers for an admitted grid while the caller holds the render permit.
+  ///
+  /// # Errors
+  ///
+  /// Returns preference, provider lookup, download, or grid rendering failures.
+  async fn compose_grid_admitted(&self, request: GridRequest<'_>) -> Result<Composition> {
+    let mut layers = Vec::with_capacity(request.emotes.len());
+    for emote in request.emotes {
+      let Some(layer) = self.layer_for(emote, request.scale).await? else {
+        return Ok(unavailable(&emote.name));
+      };
+      layers.push(layer);
+    }
+    let border = self.border(request.user).await?;
+    let image = rendering::compose_grid(
+      self.client.http(),
+      &layers,
+      request.cells,
+      request.columns,
       request.cache,
       RenderOptions {
         size_pixels: None,

@@ -33,7 +33,7 @@ for managing each server's catalog. Botge is open source, and you run your own i
 | 📱 Native apps | iOS, macOS, Android, Windows  | ![Swift][sw] ![Kotlin][kt] ![C#][cs] | [📖][n]  |
 | ⚛️ Quantum     | Optional `/quantum-emote`     | ![Q#][qs]                            | [📖][q]  |
 | 🧪 Chemistry   | Optional `/react-emote`       | ![Python][py]                        | [📖][c]  |
-| 📐 Analysis    | Optional `/path-emote`        | ![Python][py]                        | [📖][an] |
+| 📐 Analysis    | Optional path & gauge emotes  | ![Python][py]                        | [📖][an] |
 | ⚙️ Host tool   | `botge-control` operations    | ![Rust][rs]                          | [📖][h]  |
 
 [b]: https://mrewyorg.github.io/Botge/user-guide/chat-emotes/

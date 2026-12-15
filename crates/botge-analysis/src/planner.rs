@@ -6,7 +6,7 @@ use botge_domain::emotes::Emote;
 
 use crate::{
   AnalysisError, Diagram, Frequency, Horizon, PathIntegralRequest, PathIntegralResponse, Pool,
-  PoolError, Slices, types::decode_diagram_png,
+  Slices, physics, types::decode_diagram_png,
 };
 
 /// Bounded harmonic lattice and output options for [`Plan::new`].
@@ -28,33 +28,19 @@ pub struct Plan<'a> {
   pool: Pool<'a>,
   start: &'a Emote,
   end: &'a Emote,
-  start_index: u16,
-  end_index: u16,
   config: LatticeConfig,
 }
 
 impl<'a> Plan<'a> {
-  /// Creates a validated path-integral plan between two non-overlay base emotes in `pool`.
-  ///
-  /// # Errors
-  ///
-  /// Returns [`PoolError::EndpointNotEligible`] if `start` or `end` is not inside `pool`.
-  pub fn new(
-    pool: Pool<'a>,
-    start: &'a Emote,
-    end: &'a Emote,
-    config: LatticeConfig,
-  ) -> Result<Self, PoolError> {
-    let start_index = pool.index_of(start).ok_or(PoolError::EndpointNotEligible)?;
-    let end_index = pool.index_of(end).ok_or(PoolError::EndpointNotEligible)?;
-    Ok(Self {
+  /// Creates a path-integral plan between the endpoints that `pool` was built around.
+  #[must_use]
+  pub const fn new(pool: Pool<'a>, config: LatticeConfig) -> Self {
+    Self {
+      start: pool.start(),
+      end: pool.end(),
       pool,
-      start,
-      end,
-      start_index,
-      end_index,
       config,
-    })
+    }
   }
 
   /// Builds the strict JSON request payload for `POST /v1/path-integral`.
@@ -62,8 +48,8 @@ impl<'a> Plan<'a> {
   pub fn request(&self) -> PathIntegralRequest {
     PathIntegralRequest {
       pool_size: self.pool.len(),
-      start_index: self.start_index,
-      end_index: self.end_index,
+      start_index: self.pool.start_index(),
+      end_index: self.pool.end_index(),
       slices: self.config.slices.get(),
       horizon: self.config.horizon.get(),
       omega: self.config.omega.as_f64(),
@@ -73,22 +59,26 @@ impl<'a> Plan<'a> {
 
   /// Validates a sidecar [`PathIntegralResponse`] against this plan's pool and parameters.
   ///
+  /// Recomputes everything the sidecar derives deterministically: the boundary grid coordinates,
+  /// lattice spacing, dispersion, classical saddle, prefactor ratio, both actions, both
+  /// observables, and the reflected projection of every sampled slice onto the trajectory.
+  ///
   /// # Errors
   ///
-  /// Returns [`AnalysisError::Invalid`] if trajectory endpoints/length do not match, any index
-  /// is out of range, metrics contain non-finite/non-positive invariants, or the diagram PNG is
+  /// Returns [`AnalysisError::Invalid`] if the trajectory shape, endpoints, or projection do not
+  /// match, any value is non-finite or disagrees with its closed form, or the diagram PNG is
   /// missing, unexpected, oversized, or malformed.
   pub fn resolve(&self, response: PathIntegralResponse) -> Result<Worldline<'a>, AnalysisError> {
     let interior_len = self.config.slices.usize_len();
+    let (start_index, end_index) = (self.pool.start_index(), self.pool.end_index());
     if response.trajectory.len() != interior_len + 2
-      || response.trajectory.first().copied() != Some(self.start_index)
-      || response.trajectory.last().copied() != Some(self.end_index)
+      || response.trajectory.first().copied() != Some(start_index)
+      || response.trajectory.last().copied() != Some(end_index)
       || response.interior_coords.len() != interior_len
       || response.classical_coords.len() != interior_len
+      || !all_finite(&response)
+      || !self.matches_closed_forms(&response)
     {
-      return Err(AnalysisError::Invalid);
-    }
-    if !all_valid_floats(&response) {
       return Err(AnalysisError::Invalid);
     }
 
@@ -122,10 +112,51 @@ impl<'a> Plan<'a> {
       diagram_png,
     })
   }
+
+  /// Checks every deterministic response field against its closed form and the trajectory against
+  /// the reflected projection of the sampled slices.
+  fn matches_closed_forms(&self, response: &PathIntegralResponse) -> bool {
+    let (pool_size, config) = (self.pool.len(), self.config);
+    let (start_index, end_index) = (self.pool.start_index(), self.pool.end_index());
+    let (start, end) = (
+      physics::grid_coord(pool_size, start_index),
+      physics::grid_coord(pool_size, end_index),
+    );
+    let lattice = physics::Lattice::new(config, start, end);
+    let exact = response.start_coord.to_bits() == start.to_bits()
+      && response.end_coord.to_bits() == end.to_bits()
+      && response.step_size.to_bits() == lattice.step().to_bits();
+    let projected = response
+      .interior_coords
+      .iter()
+      .zip(response.trajectory.iter().skip(1))
+      .all(|(&phi, &index)| index < pool_size && physics::projects_to(pool_size, phi, index));
+    let classical = lattice.classical_path();
+    let saddle = response
+      .classical_coords
+      .iter()
+      .zip(&classical)
+      .all(|(&actual, &expected)| physics::close(actual, expected));
+    exact
+      && projected
+      && saddle
+      && physics::close(response.dispersion_kappa, lattice.kappa())
+      && physics::close(response.prefactor_ratio, lattice.prefactor_ratio())
+      && physics::close(response.classical_action, lattice.action(&classical))
+      && physics::close(
+        response.sample_action,
+        lattice.action(&response.interior_coords),
+      )
+      && physics::close(response.discrete_observable, lattice.discrete_observable())
+      && physics::close(
+        response.continuum_observable,
+        lattice.continuum_observable(),
+      )
+  }
 }
 
-fn all_valid_floats(response: &PathIntegralResponse) -> bool {
-  let scalars_finite = [
+fn all_finite(response: &PathIntegralResponse) -> bool {
+  [
     response.start_coord,
     response.end_coord,
     response.step_size,
@@ -137,19 +168,9 @@ fn all_valid_floats(response: &PathIntegralResponse) -> bool {
     response.continuum_observable,
   ]
   .into_iter()
-  .all(f64::is_finite);
-  let coords_finite = response
-    .interior_coords
-    .iter()
-    .chain(&response.classical_coords)
-    .all(|value| value.is_finite());
-  scalars_finite
-    && coords_finite
-    && response.step_size > 0.0
-    && response.dispersion_kappa > 0.0
-    && response.prefactor_ratio > 0.0
-    && response.discrete_observable >= 0.0
-    && response.continuum_observable >= 0.0
+  .chain(response.interior_coords.iter().copied())
+  .chain(response.classical_coords.iter().copied())
+  .all(f64::is_finite)
 }
 
 /// Validated Euclidean worldline trajectory ready for emote composition.

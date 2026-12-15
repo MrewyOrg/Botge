@@ -1,33 +1,39 @@
-//! Bounded HTTP client for the analysis sidecar's `POST /v1/path-integral`.
+//! Bounded HTTP client for the analysis sidecar's `POST /v1/path-integral` and `POST /v1/wilson`.
 
 use core::{error::Error, fmt};
 use std::time::Duration;
 
 use reqwest::{Response, Url, redirect::Policy};
+use serde::{Serialize, de::DeserializeOwned};
 use tokio::sync::Semaphore;
 
-use crate::{AnalysisError, PathIntegralRequest, PathIntegralResponse, Secret};
+use crate::{
+  AnalysisError, PathIntegralRequest, PathIntegralResponse, Secret, WilsonRequest, WilsonResponse,
+};
 
-/// Whole-request deadline for one path-integral evaluation.
+/// Whole-request deadline for one evaluation.
 const TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Maximum concurrent requests allowed against the analysis sidecar.
 const MAX_IN_FLIGHT: usize = 4;
 
-/// Maximum JSON body size accepted (covers <= 128 KiB PNG base64 plus metadata).
+/// Maximum JSON body size accepted (covers <= 128 KiB PNG base64 plus metadata, or a 30-plaquette
+/// mosaic of about 25 KiB).
 const MAX_BODY_BYTES: usize = 256 * 1024;
 
-/// Evaluates bounded Euclidean path integrals on the `FastAPI` sidecar without fallback.
+/// Evaluates bounded path integrals and plaquette mosaics on the `FastAPI` sidecar without fallback.
 #[derive(Debug)]
 pub struct AnalysisClient {
   http: reqwest::Client,
-  endpoint: Url,
+  path_integral: Url,
+  wilson: Url,
   secret: Option<Secret>,
   in_flight: Semaphore,
 }
 
 impl AnalysisClient {
-  /// Targets `v1/path-integral` under `base`'s path with a 3-second deadline and no redirects.
+  /// Targets `v1/path-integral` and `v1/wilson` under `base`'s path with a 3-second deadline and
+  /// no redirects.
   ///
   /// # Errors
   ///
@@ -52,15 +58,17 @@ impl AnalysisClient {
       directory.set_path(&format!("{}/", directory.path()));
     }
     // Every parsed `http` or `https` URL has a host, so the scheme check is sufficient.
-    let endpoint = directory
-      .join("v1/path-integral")
-      .ok()
-      .filter(|_| {
-        matches!(base.scheme(), "http" | "https")
-          && base.query().is_none()
-          && base.fragment().is_none()
-      })
-      .ok_or(ClientError::Url)?;
+    let usable = matches!(base.scheme(), "http" | "https")
+      && base.query().is_none()
+      && base.fragment().is_none();
+    let endpoint = |path| {
+      directory
+        .join(path)
+        .ok()
+        .filter(|_| usable)
+        .ok_or(ClientError::Url)
+    };
+    let (path_integral, wilson) = (endpoint("v1/path-integral")?, endpoint("v1/wilson")?);
     let http = reqwest::Client::builder()
       .timeout(timeout)
       .redirect(Policy::none())
@@ -69,7 +77,8 @@ impl AnalysisClient {
       .map_err(ClientError::Http)?;
     Ok(Self {
       http,
-      endpoint,
+      path_integral,
+      wilson,
       secret,
       in_flight: Semaphore::new(MAX_IN_FLIGHT),
     })
@@ -86,17 +95,42 @@ impl AnalysisClient {
     &self,
     request: &PathIntegralRequest,
   ) -> Result<PathIntegralResponse, AnalysisError> {
+    self.call(&self.path_integral, request).await
+  }
+
+  /// Samples a plaquette mosaic for `request` and returns the strictly decoded response.
+  ///
+  /// # Errors
+  ///
+  /// Returns the same errors as [`Self::evaluate`].
+  pub async fn wilson(&self, request: &WilsonRequest) -> Result<WilsonResponse, AnalysisError> {
+    self.call(&self.wilson, request).await
+  }
+
+  /// Posts `request` to `endpoint` under the in-flight bound and logs failures.
+  ///
+  /// # Errors
+  ///
+  /// Returns the same errors as [`Self::evaluate`].
+  async fn call<Q: Serialize + Sync, R: DeserializeOwned>(
+    &self,
+    endpoint: &Url,
+    request: &Q,
+  ) -> Result<R, AnalysisError> {
     let Ok(_permit) = self.in_flight.try_acquire() else {
       return Err(AnalysisError::Busy);
     };
-    self.send(request).await.map_err(|Failure(error, detail)| {
-      tracing::warn!(
-        outcome = error.label(),
-        %detail,
-        message = "analysis sidecar request failed"
-      );
-      error
-    })
+    self
+      .send(endpoint, request)
+      .await
+      .map_err(|Failure(error, detail)| {
+        tracing::warn!(
+          outcome = error.label(),
+          %detail,
+          message = "analysis sidecar request failed"
+        );
+        error
+      })
   }
 
   /// Sends one evaluation request and decodes the JSON response.
@@ -104,8 +138,12 @@ impl AnalysisClient {
   /// # Errors
   ///
   /// Returns client-safe [`AnalysisError`] variants wrapped with operator log details.
-  async fn send(&self, request: &PathIntegralRequest) -> Result<PathIntegralResponse, Failure> {
-    let mut builder = self.http.post(self.endpoint.clone()).json(request);
+  async fn send<Q: Serialize + Sync, R: DeserializeOwned>(
+    &self,
+    endpoint: &Url,
+    request: &Q,
+  ) -> Result<R, Failure> {
+    let mut builder = self.http.post(endpoint.clone()).json(request);
     if let Some(secret) = &self.secret {
       builder = builder.bearer_auth(secret.expose());
     }

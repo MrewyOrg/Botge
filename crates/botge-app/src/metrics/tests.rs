@@ -103,7 +103,7 @@ fn records_outcomes_and_times_only_successful_renders() {
     Some("3")
   );
   // Every family is introduced exactly once, and no line is left empty.
-  assert_eq!(text.matches("# TYPE ").count(), 8);
+  assert_eq!(text.matches("# TYPE ").count(), 9);
   assert!(text.lines().all(|line| !line.is_empty()));
 }
 
@@ -158,6 +158,27 @@ fn counts_every_analysis_outcome_under_its_own_label() {
     let series = format!("botge_analysis_requests_total{{outcome=\"{label}\"}}");
     assert_eq!(value(&text, &series).as_deref(), Some("1"), "{label}");
   }
+}
+
+#[test]
+fn counts_gauge_mosaics_apart_from_worldlines() {
+  let metrics = Metrics::default();
+  metrics.gauge(AnalysisOutcome::Sampled);
+  metrics.gauge(AnalysisOutcome::Invalid);
+  metrics.gauge(AnalysisOutcome::Invalid);
+  let text = metrics.render(0);
+  assert_eq!(
+    value(&text, "botge_gauge_mosaics_total{outcome=\"sampled\"}").as_deref(),
+    Some("1")
+  );
+  assert_eq!(
+    value(&text, "botge_gauge_mosaics_total{outcome=\"invalid\"}").as_deref(),
+    Some("2")
+  );
+  assert_eq!(
+    value(&text, "botge_analysis_requests_total{outcome=\"sampled\"}"),
+    None
+  );
 }
 
 #[test]

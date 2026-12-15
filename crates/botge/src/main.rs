@@ -96,7 +96,7 @@ struct Options {
   quantum: Option<QuantumClient>,
   /// Client for the optional `RDKit` sidecar that enables `/react-emote`.
   chemistry: Option<ChemistryClient>,
-  /// Client for the optional analysis sidecar that enables `/path-emote`.
+  /// Client for the optional analysis sidecar that enables `/path-emote` and `/gauge-emote`.
   analysis: Option<AnalysisClient>,
   register_commands: bool,
   prefix_compose: bool,

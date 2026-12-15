@@ -10,8 +10,9 @@ An optional CPU-only harmonic Euclidean path-integral sidecar for
 [Botge](https://github.com/MrewyOrg/Botge), the 7TV emote bot for Discord. It powers `/path-emote`:
 start and end catalog emotes map onto `[-2, 2]`, an exact Cholesky Gaussian bridge samples interior
 coordinates over `N` Euclidean time slices, and the projected trajectory renders as a strip or
-looping animated WebP with an optional worldline and Mehler convergence diagram. Sidecar failures
-report an error instead of faking a path.
+looping animated WebP with an optional worldline and Mehler convergence diagram. It also powers
+`/gauge-emote mosaic`, which samples exact 2D SU(3) Wilson plaquettes and lays them out as an emote
+mosaic. Sidecar failures report an error instead of faking a result.
 
 ## Usage
 
