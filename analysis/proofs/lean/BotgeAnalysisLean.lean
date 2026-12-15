@@ -14,6 +14,9 @@ public import BotgeAnalysisLean.Gaussian
 public import BotgeAnalysisLean.Gibbs
 public import BotgeAnalysisLean.HarmonicHermite
 public import BotgeAnalysisLean.HarmonicOSReflection
+public import BotgeAnalysisLean.HarmonicRates
+public import BotgeAnalysisLean.HarmonicThermalTrace
+public import BotgeAnalysisLean.HarmonicWallPoisson
 public import BotgeAnalysisLean.LatticeAnimals
 public import BotgeAnalysisLean.ModifiedBessel
 public import BotgeAnalysisLean.Paper

@@ -45,8 +45,12 @@ Mathlib~\cite{deMouraUllrich2021,Mathlib2020}, with no unverified axioms or back
 default lattice (\( N = 7 \), \( T = 2 \), \( \omega = 1 \)) the discrete Mehler prefactor sits
 \( 0.66\% \) above its continuum value, \( D_N / D_\infty = 1.0066 \), and the midpoint observable
 \( {\langle {\phi(T/2)}^2 \rangle}_N = 0.3773 \) trails the continuum's \( 0.3808 \). The proofs
-show that this gap closes as \( N \to \infty \) and bound the lattice dispersion error by
-\( \omega^3 a^2 / 24 \); they give no rate for the observable itself.
+show that this gap closes at explicit global \( \cO(a^2) \) rates across every parameter
+\( a, \omega, T > 0 \), bounding the lattice dispersion error by \( \omega^3 a^2 / 24 \),
+the logarithmic prefactor bias by \( \bigl(\omega^2 / 16 + \omega^3 T \coth(\omega T) / 48\bigr) a^2 \),
+and the midpoint observable discrepancy by
+\( \bigl(\omega^2 T / 96 + \omega \tanh(\omega T / 2) / 16 +
+{(x_a + x_b)}^2 \omega^3 T \tanh(\omega T / 2) / 96\bigr) a^2 \).
 \textbf{Parts~II and~III} carry the same machinery (affine embeddings, reflection positivity,
 transfer operators, and \( 2^{-80} \) fixed-point certificates) to \( \SU \) Wilson lattice gauge
 theory, first on a two-dimensional torus and then in \( D \ge 3 \) dimensions, where they
@@ -137,8 +141,11 @@ and~III reuse it.
 \( N \in \{2,\dots,14\} \), establishing the discrete Dirichlet Laplacian eigensystem, exact
 saddle-point factorization, closed-form Mehler determinant and Green's inverse, Gibbs
 normalization, a global \( \cO(a^2) \) dispersion bound with continuum convergence of
-\( F[\phi] = {\phi(T/2)}^2 \),
-multi-slice Osterwalder--Schrader reflection positivity together with exact lattice Hermite
+\( F[\phi] = {\phi(T/2)}^2 \) with global \( \cO(a^2) \) error rates and directional biases,
+folded Gibbs pushforward measures and one-dimensional Neumann cosine Poisson duality,
+exact Gaussian source moment-generating functions and lattice Schwinger\textendash{}Dyson identities,
+multi-slice Osterwalder--Schrader reflection positivity with Feynman\textendash{}Kac iterated kernels,
+periodic thermal circle traces, Cauchy\textendash{}Schwarz effective-mass monotonicity, and exact lattice Hermite
 diagonalization and spectral gap \( \kappa(a,\omega) \) of \( T_{a,\omega} \) on \( L^2(\R) \),
 and kernel-checked \( 2^{-80} \) certificates.
 \textbf{Part~II} lifts this architecture to \( 1+1 \)-dimensional compact \( \SU \) Wilson
@@ -210,7 +217,7 @@ exclusively for spatial Polyakov-loop separation on the two-torus.
     Transfer operator & \( T_{a,\omega} \) on \( L^2(\R) \) & \( T_\beta \) on \( L^2(\SU^L) \) & \( T_D \ge 0 \) on \( L^2(\SU^{|E_s|}) \) \\
     Expansion tool & Mehler eigenbasis & Migdal characters & Koteck\'{y}--Preiss \& Penrose trees \\
     Mass / area rate & Gap \( \kappa(a,\omega) > 0 \) & Tension \( \sigma_{1,0}(\beta) > 0 \) & \( \sigma_{\mathrm{sc}}(D,\beta) > 0 \), \( m_G(D,\beta) > 0 \) \\
-    Weak coupling & \( \cO(a^2) \) dispersion & \( \mathrm{YM}_2 \) Casimir scaling & \( D=2 \) equiv., Abelian Bianchi, Cartan \( \Delta_n \) \\
+    Weak coupling & Global \( \cO(a^2) \) rates \& biases & \( \mathrm{YM}_2 \) Casimir scaling & \( D=2 \) equiv., Abelian Bianchi, Cartan \( \Delta_n \) \\
     Shared foundation & \multicolumn{3}{l}{\texttt{Embedding.lean}, \texttt{TransferOperator.lean}, \texttt{FixedInterval.lean}} \\
     \bottomrule
   \end{tabular}
@@ -336,8 +343,24 @@ In Part~I, let interior slice count \( N \in \N \) satisfy \( 2 \le N \le 14 \),
   \item \emph{Reflecting walls:} with \( f(t) \coloneqq t \) for \( t \le 4 \) and
   \( f(t) \coloneqq 8 - t \) otherwise, the fold
   \( \rho(x) \coloneqq -2 + f\bigl(8\,\mathrm{frac}((x + 2)/8)\bigr) \) maps \( \R \) into
-  \( [-2, 2] \), fixes \( [-2, 2] \) pointwise, and mirrors at both walls,
-  \( \rho(-4 - x) = \rho(x) = \rho(4 - x) \). The worldline projection
+  \( [-2, 2] \), is \( 1 \)-Lipschitz (\( |\rho(x) - \rho(y)| \le |x - y| \)), is
+  \( 8 \)-periodic, fixes \( [-2, 2] \) pointwise, has fibers
+  \( \rho(y) = \rho(x) \iff y \in \{x + 8k,\, 4 - x + 8k : k \in \Z \} \), and mirrors at both
+  walls, \( \rho(-4 - x) = \rho(x) = \rho(4 - x) \). Pushing forward the normalized uniform
+  measure on the period cell \( \{y \in \R : -2 < y \le 6\} \) yields the normalized uniform measure on \( [-2, 2] \),
+  and the folded Gibbs pushforward \( {(\rho^{\otimes N})}_*\mu_N \) is a probability measure
+  supported on \( {[-2, 2]}^N \). Moreover, summing the free heat kernel
+  \( K^{\mathrm{free}}_t(x, y) \coloneqq {(4\pi t)}^{-1/2} e^{-{(x - y)}^2 / (4t)} \) over the
+  reflection orbit yields exact one-dimensional Neumann cosine Poisson duality for all
+  \( t > 0 \) and \( x, y \in \R \):
+  \begin{multline*}
+    \sum_{k \in \Z} \bigl(K^{\mathrm{free}}_t(x, y + 8k) + K^{\mathrm{free}}_t(x, 4 - y + 8k)\bigr) \\
+    = \frac{1}{4} + \frac{1}{2} \sum_{n=0}^{\infty}
+      e^{-{\bigl(\frac{(n+1)\pi}{4}\bigr)}^2 t}
+      \cos\left(\frac{(n+1)\pi}{4}(x + 2)\right)
+      \cos\left(\frac{(n+1)\pi}{4}(y + 2)\right).
+  \end{multline*}
+  The worldline projection
   \( \pi_M \circ \rho \) therefore satisfies \( (\pi_M \circ \rho)(x_i) = i \) and
   \( (\pi_M \circ \rho)(-4 - x) = (\pi_M \circ \rho)(x) = (\pi_M \circ \rho)(4 - x) \).
 \end{enumerate}
@@ -398,7 +421,17 @@ and the matrix \( G_N \in \R^{N \times N} \) with entries
   {(G_N)}_{jk} = \frac{a\,\sinh\bigl(\kappa(\min(j, k) + 1)a\bigr)
     \sinh\bigl(\kappa(N - \max(j, k))a\bigr)}{\sinh(\kappa a)\,\sinh\bigl(\kappa(N + 1)a\bigr)}
 \]
-satisfies \( A_N G_N = I_N \).
+satisfies \( A_N G_N = I_N \). Solving \( A_N \phi_{\mathrm{cl}} = b_N \) gives the explicit
+hyperbolic saddle and minimal classical action
+\begin{gather*}
+  \phi_{\mathrm{cl},j}
+  = \frac{x_a \sinh\bigl(\kappa(N - j)a\bigr) + x_b \sinh\bigl(\kappa(j + 1)a\bigr)}
+    {\sinh\bigl(\kappa(N + 1)a\bigr)}, \\
+  S_N(\phi_{\mathrm{cl}}; x_a, x_b)
+  = \frac{\sinh(\kappa a)}{a}\,
+    \frac{{(x_a^2 + x_b^2)}\cosh\bigl(\kappa(N + 1)a\bigr) - 2 x_a x_b}
+      {2\sinh\bigl(\kappa(N + 1)a\bigr)}.
+\end{gather*}
 \end{theorem}
 
 \section{Gibbs Path Measure, Continuum Limit, and Reflection Positivity}\label{sec:continuum}
@@ -418,7 +451,20 @@ equals
   e^{-S_N(\phi_{\mathrm{cl}}; x_a, x_b)} > 0.
 \]
 The induced Gibbs density \( \rho_N(\phi) \coloneqq Z_N^{-1}{(2\pi a)}^{-(N+1)/2}
-e^{-S_N(\phi; x_a, x_b)} \) is strictly positive and integrates to \( 1 \) on \( \R^N \).
+e^{-S_N(\phi; x_a, x_b)} \) is strictly positive and integrates to \( 1 \), defining a probability
+measure \( d\mu_N(\phi) = \rho_N(\phi)\,d\phi \) on \( \R^N \) whose Gaussian source
+moment-generating function, general two-point correlator, and finite-lattice Schwinger\textendash{}Dyson
+integration-by-parts identity hold for every \( J \in \R^N \), \( j, l \in \{0, \dots, N - 1\} \),
+and differentiable \( F : \R^N \to \R \) of integrable growth:
+\begin{gather*}
+  \mathbb{E}_N\bigl[e^{\ip{J}{\phi}}\bigr]
+  = \exp\left(\ip{J}{\phi_{\mathrm{cl}}} + \frac{1}{2}\ip{J}{G_N J}\right),
+  \qquad
+  \mathbb{E}_N[\phi_j \phi_l]
+  = \phi_{\mathrm{cl},j}\phi_{\mathrm{cl},l} + {(G_N)}_{jl}, \\
+  \sum_{k=0}^{N-1} {(A_N)}_{jk}\,\mathbb{E}_N[\phi_k F(\phi)]
+  = {(b_N)}_j\,\mathbb{E}_N[F(\phi)] + \mathbb{E}_N[\partial_j F(\phi)].
+\end{gather*}
 \end{definition}
 
 \begin{theorem}[Global dispersion bound and continuum convergence]\label{thm:continuum-limit}
@@ -444,6 +490,30 @@ Let \( T > 0 \) and \( \omega > 0 \), and set \( a_N \coloneqq T/(N + 1) \).
     {\left(\frac{(x_a + x_b)\sinh(\omega T/2)}{\sinh(\omega T)}\right)}^2
     + \frac{\sinh^2(\omega T/2)}{\omega\sinh(\omega T)}.
   \end{gather*}
+  \item \emph{Global \( \cO(a^2) \) convergence rates, directional biases, and mirror symmetry:}
+  for all \( N, m \in \N \), \( T > 0 \), \( \omega > 0 \), and \( x_a, x_b \in \R \), setting
+  \( a_N \coloneqq T/(N + 1) \) and \( a_{2m+1} \coloneqq T/(2m + 2) \), the lattice
+  approximations carry definite bias signs and global hypothesis-free \( \cO(a^2) \) bounds:
+  \begin{gather*}
+    D_N > D_\infty,
+    \qquad
+    \ln\left(\frac{D_N}{D_\infty}\right)
+    < \left(\frac{\omega^2}{16} + \frac{\omega^3 T \coth(\omega T)}{48}\right) a_N^2, \\
+    0 < G_\infty(T/2, T/2) - {(G_{2m+1})}_{mm}
+    \le \left(\frac{\omega^2 T}{96} + \frac{\omega\tanh(\omega T / 2)}{16}\right) a_{2m+1}^2, \\
+    0 \le {\phi_{\mathrm{cl},m}}^2 - {\phi_{\mathrm{cl},\infty}(T/2)}^2
+    \le \frac{{(x_a + x_b)}^2 \omega^3 T \tanh(\omega T / 2)}{96}\,a_{2m+1}^2,
+  \end{gather*}
+  so the midpoint observable discrepancy obeys
+  \begin{multline*}
+    \bigl|\langle {\phi(T/2)}^2 \rangle_{2m+1} - {\phi_{\mathrm{cl},\infty}(T/2)}^2 - G_\infty(T/2, T/2)\bigr| \\
+    \le \left(\frac{{(x_a + x_b)}^2 \omega^3 T \tanh(\omega T / 2)}{96}
+      + \frac{\omega^2 T}{96} + \frac{\omega\tanh(\omega T / 2)}{16}\right) a_{2m+1}^2.
+  \end{multline*}
+  Moreover, for every \( N \ge 1 \) and \( j \in \{0, \dots, N - 1\} \),
+  \( {(G_N)}_{j,j} = {(G_N)}_{N - 1 - j,\, N - 1 - j} \); in particular the midpoint index
+  \( m = \lfloor (N - 1)/2 \rfloor \) and its mirror partner \( N - 1 - m = \lfloor N/2 \rfloor \)
+  yield identical diagonal Green variances on even lattices as well.
 \end{enumerate}
 \end{theorem}
 
@@ -518,6 +588,29 @@ is everywhere strictly positive, symmetric, and parity-invariant, satisfying
   \]
   and for every \( k \ge 1 \), \( T_{a,\omega}^k \psi_n = \lambda_n^k \psi_n \) with invariant
   \( k \)-step gap \( -\frac{1}{ka}\ln(\lambda_1^k / \lambda_0^k) = \kappa(a,\omega) \).
+  \item \emph{Feynman\textendash{}Kac kernel, periodic thermal trace, and effective-mass monotonicity:}
+  iterating \( K_{a,\omega} \) over \( k \) interior slices reproduces the Dirichlet partition
+  function \( K_{a,\omega}^{k+1}(x, y) = Z_k(x, y) \) and represents \( T_{a,\omega}^{k+1} \)
+  on \( L^2(\R) \). Closing the path periodically over \( M = m + 1 \ge 1 \) slices with cyclic
+  tridiagonal precision matrix \( A_M^{\mathrm{per}} \) gives the exact thermal trace identity and
+  continuum limit
+  \begin{gather*}
+    Z^{\mathrm{per}}_M(a, \omega)
+    \coloneqq \int_\R K_{a,\omega}^M(x, x)\,dx
+    = \frac{1}{2\sinh(M\kappa a / 2)}
+    = \sum_{n=0}^{\infty} \lambda_n^M, \\
+    Z^{\mathrm{per}}_M(\beta / M, \omega) \xrightarrow[M \to \infty]{} \frac{1}{2\sinh(\omega\beta/2)}.
+  \end{gather*}
+  By self-adjointness and positivity of \( T_{a,\omega} \), every Euclidean correlator obeys
+  Cauchy\textendash{}Schwarz log-convexity
+  \( {\bigl(\operatorname{Re}\ip{\psi}{T_{a,\omega}^{k+1}\psi}\bigr)}^2
+  \le \bigl(\operatorname{Re}\ip{\psi}{T_{a,\omega}^k\psi}\bigr)
+  \bigl(\operatorname{Re}\ip{\psi}{T_{a,\omega}^{k+2}\psi}\bigr) \),
+  and for any nonnegative spectral correlator \( C_w(k) = \sum_{n \ge 0} w_n \lambda_n^k \) in the
+  parity-odd sector (\( w_0 = 0 < w_1 \)) the effective mass gap
+  \( m_{\mathrm{eff}}(k) \coloneqq a^{-1}\ln\bigl(C_w(k)/C_w(k+1)\bigr) - \kappa/2 \) is
+  monotone non-increasing (\( m_{\mathrm{eff}}(k+1) \le m_{\mathrm{eff}}(k) \)) and converges from
+  above to \( \kappa(a, \omega) \).
 \end{enumerate}
 \end{theorem}
 
@@ -529,8 +622,10 @@ Using \( 2^{-80} \) fixed-point interval arithmetic verified solely by Lean's ke
 
 \begin{proposition}[Certified admissible grid enclosures]\label{prop:certificate}
 Every row in~\cref{tab:evaluated} satisfies \( 2 \le N \), \( 0 < T \), \( \omega T \le 8 \), and its
-stated strict \( {10}^{-6} \) rational bounds, while at canonical defaults \( (N, T, \omega) = (7, 2, 1) \)
-we additionally certify
+stated strict \( {10}^{-6} \) rational bounds, with midpoint index \( m \coloneqq \lfloor (N - 1)/2 \rfloor \)
+(which on even \( N \) shares the exact diagonal Green variance with its mirror partner
+\( N - 1 - m = \lfloor N/2 \rfloor \) by~\cref{thm:continuum-limit}), while at canonical defaults
+\( (N, T, \omega) = (7, 2, 1) \) we additionally certify
 \[
   G_\infty(T/2, T/2) \in (0.380796, 0.380798),
   \qquad
@@ -540,7 +635,8 @@ we additionally certify
 
 \begin{table}[ht]
   \centering
-  \caption{Lean kernel-certified \( {10}^{-6} \) intervals matched to \texttt{spec.json}.}\label{tab:evaluated}
+  \caption{Lean kernel-certified \( {10}^{-6} \) intervals matched to \texttt{spec.json}
+    at midpoint index \( m = \lfloor (N - 1)/2 \rfloor \).}\label{tab:evaluated}
   \begin{tabular}{@{}rrrrrr@{}}
     \toprule
     \( N \) & \( T \) & \( \omega \) & \( \kappa \) interval & \( D_N / D_\infty \) interval & \( G_N(m, m) \) interval\\
@@ -1414,16 +1510,20 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
     \toprule
     Paper label & Lean~4 module & Formal theorem\\
     \midrule
-    {\Cref{def:embedding}}                    & \texttt{Embedding.lean}               & \texttt{BotgeAnalysisLean.Paper.def\_embedding}\\
+    {\Cref{def:embedding}}                    & \texttt{Embedding.lean},              & \texttt{BotgeAnalysisLean.Paper.def\_embedding}\\
+                                            & \texttt{HarmonicWallPoisson.lean}     & \texttt{BotgeAnalysisLean.Paper.thm\_harmonic\_wall\_poisson}\\
     {\Cref{thm:laplacian-spectrum}}           & \texttt{DiscreteLaplacian.lean}       & \texttt{BotgeAnalysisLean.Paper.thm\_laplacian\_spectrum}\\
     {\Cref{thm:saddle-split}}                 & \texttt{Gaussian.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_saddle\_split}\\
     {\Cref{thm:discrete-mehler}}              & \texttt{Gaussian.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_discrete\_mehler}\\
     {\Cref{def:gibbs-measure}}                & \texttt{Gibbs.lean}                   & \texttt{BotgeAnalysisLean.Paper.def\_gibbs\_measure}\\
-    {\Cref{thm:continuum-limit}}              & \texttt{ContinuumLimit.lean}          & \texttt{BotgeAnalysisLean.Paper.thm\_continuum\_limit}\\
+                                            & \texttt{Gibbs.lean}                   & \texttt{BotgeAnalysisLean.Paper.thm\_harmonic\_schwinger\_dyson}\\
+    {\Cref{thm:continuum-limit}}              & \texttt{ContinuumLimit.lean},         & \texttt{BotgeAnalysisLean.Paper.thm\_continuum\_limit}\\
+                                            & \texttt{HarmonicRates.lean}           & \texttt{BotgeAnalysisLean.Paper.thm\_harmonic\_rates}\\
     {\Cref{thm:reflection-positivity}}        & \texttt{ReflectionPositivity},        & \texttt{BotgeAnalysisLean.Paper.thm\_reflection\_positivity}\\
                                             & \texttt{TransferOperator},            & \texttt{BotgeAnalysisLean.Paper.thm\_harmonic\_os\_reflection\_transfer}\\
-                                            & \texttt{HarmonicOSReflection},        & \\
-                                            & \texttt{HarmonicHermite}              & \\
+                                            & \texttt{HarmonicOSReflection},        & \texttt{BotgeAnalysisLean.Paper.thm\_harmonic\_thermal\_trace}\\
+                                            & \texttt{HarmonicHermite},             & \\
+                                            & \texttt{HarmonicThermalTrace}         & \\
     {\Cref{prop:certificate}}                 & \texttt{CertBounds}, \texttt{FixedInterval} & \texttt{BotgeAnalysisLean.Paper.prop\_certificate}\\
     {\Cref{def:su3-embedding}}                & \texttt{SU3Gauge}, \texttt{Embedding} & \texttt{BotgeAnalysisLean.Paper.def\_su3\_embedding}\\
     {\Cref{thm:su3-gauge-invariance}}         & \texttt{SU3Gauge.lean}                & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_gauge\_invariance}\\

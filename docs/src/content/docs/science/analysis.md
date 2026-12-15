@@ -84,12 +84,16 @@ The formal specification ([Dark PDF](/Botge/papers/botge-analysis.pdf) ·
 unifies three tiers built atop shared Lean foundations (`Embedding.lean` for affine grid
 projections, `TransferOperator.lean` for exponential-Gram and `SeparableKernel` reflection
 positivity, and `FixedInterval.lean` for $2^{-80}$ `decide +kernel` enclosures): Part I (the 1D
-harmonic Euclidean path integral above, extended with multi-slice Osterwalder--Schrader
-$T_{a,\omega}$ lattice Hermite diagonalization, and multi-step spectral gap invariance), Part II (2D
-$\mathrm{SU}(3)$ Wilson lattice gauge theory on $L_r, L_t \in [2, 6]$ with $\mathbb{Z}_3$ center
-$\zeta^3 = 1$, Steiner deltoid, Weyl integration and characters, Bars--Creutz series, Migdal
-torus/sphere expansions, continuum $\mathrm{YM}_2$ Casimir scaling and Cartan-torus Gaussian bridge,
-and Osterwalder--Schrader reflection positivity), and Part III ($D$-dimensional $\mathrm{SU}(3)$
+harmonic Euclidean path integral above, extended with folded Gibbs pushforward and 1D Neumann cosine
+Poisson duality, exact Gaussian MGF and lattice Schwinger--Dyson IBP identities, global
+$\mathcal{O}(a^2)$ convergence rates and directional biases, even-$N$ midpoint mirror symmetry,
+multi-slice Osterwalder--Schrader reflection positivity with Feynman--Kac iterated kernels and
+periodic thermal circle trace, Cauchy--Schwarz effective-mass monotonicity, $T_{a,\omega}$ lattice
+Hermite diagonalization, and multi-step spectral gap invariance), Part II (2D $\mathrm{SU}(3)$
+Wilson lattice gauge theory on $L_r, L_t \in [2, 6]$ with $\mathbb{Z}_3$ center $\zeta^3 = 1$,
+Steiner deltoid, Weyl integration and characters, Bars--Creutz series, Migdal torus/sphere
+expansions, continuum $\mathrm{YM}_2$ Casimir scaling and Cartan-torus Gaussian bridge, and
+Osterwalder--Schrader reflection positivity), and Part III ($D$-dimensional $\mathrm{SU}(3)$
 strong-coupling theory for $D \ge 2$, proving non-Abelian 3-cube Bianchi identities, volume-uniform
 Elitzur and center vanishing, $D$-dim OS reflection positivity and spatial transfer trace, abstract
 Kotecký–Preiss polymer expansion via Penrose trees, Klarner lattice-animal and girth bounds,

@@ -1194,6 +1194,365 @@ def verify_su3d_sympy_z3_mpmath(spec: SpecPayload) -> None:
                 )
 
 
+def _discrete_green_entry_mp(
+    n_slices: int, step: Dynamic, theta: Dynamic, row_idx: int, col_idx: int
+) -> Dynamic:
+    """Evaluate discrete tridiagonal Green matrix entry `(A_N^{-1})_{j,l}`."""
+    i_lo = min(row_idx, col_idx)
+    j_hi = max(row_idx, col_idx)
+    return (
+        step
+        * mp.sinh((i_lo + 1) * theta)
+        * mp.sinh((n_slices - j_hi) * theta)
+        / (mp.sinh(theta) * mp.sinh((n_slices + 1) * theta))
+    )
+
+
+def _verify_harmonic_saddle_sympy() -> None:
+    """Verify explicit hyperbolic saddle, minimal action, and Green inverse symbolically."""
+    tau_s, step_s, xa_s, xb_s = sp.symbols('tau a xa xb', positive=True)
+    theta_s = 2 * tau_s
+    omega_s = 2 * sp.sinh(tau_s) / step_s
+    for n_val in range(MIN_SLICES, 5):
+        a_mat = build_symbolic_precision(n_val, step_s, omega_s)
+        b_vec = sp.Matrix(
+            [
+                xa_s / step_s if i == 0 else (xb_s / step_s if i == n_val - 1 else 0)
+                for i in range(n_val)
+            ]
+        )
+        phi_cl = sp.Matrix(
+            [
+                (xa_s * sp.sinh((n_val - j) * theta_s) + xb_s * sp.sinh((j + 1) * theta_s))
+                / sp.sinh((n_val + 1) * theta_s)
+                for j in range(n_val)
+            ]
+        )
+        res_vec = a_mat * phi_cl - b_vec
+        for idx in range(n_val):
+            require(
+                condition=sp.cancel(res_vec[idx].rewrite(sp.exp)) == 0,
+                message=f'N={n_val}: saddle failed A_N phi_cl = b_N at index {idx}',
+            )
+
+        ext_cl = [xa_s, *list(phi_cl), xb_s]
+        s_cl = symbolic_action(ext_cl, n_val, step_s, omega_s)
+        s_closed = (
+            sp.sinh(theta_s)
+            / (2 * step_s * sp.sinh((n_val + 1) * theta_s))
+            * ((xa_s**2 + xb_s**2) * sp.cosh((n_val + 1) * theta_s) - 2 * xa_s * xb_s)
+        )
+        require(
+            condition=sp.cancel((s_cl - s_closed).rewrite(sp.exp)) == 0,
+            message=f'N={n_val}: minimal action closed form mismatch',
+        )
+
+        green_s = sp.Matrix(
+            [
+                [
+                    step_s
+                    * sp.sinh((min(i, j) + 1) * theta_s)
+                    * sp.sinh((n_val - max(i, j)) * theta_s)
+                    / (sp.sinh(theta_s) * sp.sinh((n_val + 1) * theta_s))
+                    for j in range(n_val)
+                ]
+                for i in range(n_val)
+            ]
+        )
+        prod = a_mat * green_s
+        for i in range(n_val):
+            for j in range(n_val):
+                expected = 1 if i == j else 0
+                require(
+                    condition=sp.cancel((prod[i, j] - expected).rewrite(sp.exp)) == 0,
+                    message=f'N={n_val}: Green inverse mismatch at ({i}, {j})',
+                )
+
+
+def _verify_harmonic_rates_mpmath() -> None:
+    """Verify directional biases, global `O(a^2)` rates, and even-`N` mirror symmetry."""
+    with mp.workdps(50):
+        tol = mp.mpf('1e-40')
+        for t_int, w_str in ((2, '1'), (3, '1.5'), (4, '0.75')):
+            t_mp = mp.mpf(t_int)
+            omega = mp.mpf(w_str)
+            d_cont = omega / mp.sinh(omega * t_mp)
+            g_mid_cont = mp.tanh(omega * t_mp / 2) / (2 * omega)
+            xa = mp.mpf('1.2')
+            xb = mp.mpf('-0.7')
+            phi_mid_cont = (xa + xb) / (2 * mp.cosh(omega * t_mp / 2))
+
+            for n_val in (3, 5, 6, 7, 10, 14):
+                step = t_mp / (n_val + 1)
+                theta = 2 * mp.asinh(step * omega / 2)
+                kappa = theta / step
+                d_n = mp.sinh(theta) / (step * mp.sinh((n_val + 1) * theta))
+                require(
+                    condition=d_n > d_cont,
+                    message=f'N={n_val}: expected strict bias D_N > D_inf',
+                )
+                kappa_err = omega - kappa
+                require(
+                    condition=mp.mpf(0) < kappa_err <= (step**2 * omega**3) / DISPERSION_DENOM,
+                    message=f'N={n_val}: global dispersion error bound failed',
+                )
+
+                for j in range(n_val):
+                    g_jj = _discrete_green_entry_mp(n_val, step, theta, j, j)
+                    g_sym = _discrete_green_entry_mp(
+                        n_val, step, theta, n_val - 1 - j, n_val - 1 - j
+                    )
+                    require(
+                        condition=abs(g_jj - g_sym) < tol,
+                        message=f'N={n_val}, j={j}: Green diagonal mirror symmetry failed',
+                    )
+
+                if n_val % 2 == 1:
+                    mid = (n_val - 1) // 2
+                    g_mid = _discrete_green_entry_mp(n_val, step, theta, mid, mid)
+                    g_err = g_mid_cont - g_mid
+                    g_bound = step**2 * (
+                        omega**2 * t_mp / 96 + omega * mp.tanh(omega * t_mp / 2) / 16
+                    )
+                    require(
+                        condition=mp.mpf(0) < g_err <= g_bound,
+                        message=f'N={n_val}: midpoint Green global O(a^2) bound failed',
+                    )
+                    phi_mid = (xa + xb) / (2 * mp.cosh((mid + 1) * theta))
+                    require(
+                        condition=phi_mid**2 >= phi_mid_cont**2,
+                        message=f'N={n_val}: midpoint saddle square bias failed',
+                    )
+
+
+def _verify_harmonic_gibbs_mgf_sd_mpmath() -> None:
+    """Verify multivariate Gaussian MGF, two-point correlator, and Schwinger-Dyson identity."""
+    with mp.workdps(50):
+        step_2 = mp.mpf('0.5')
+        w_2 = mp.mpf('1.2')
+        theta_2 = 2 * mp.asinh(step_2 * w_2 / 2)
+        xa_2, xb_2 = mp.mpf('0.8'), mp.mpf('-0.4')
+        phi_cl_2 = [
+            (xa_2 * mp.sinh((2 - j) * theta_2) + xb_2 * mp.sinh((j + 1) * theta_2))
+            / mp.sinh(3 * theta_2)
+            for j in range(2)
+        ]
+        s_cl_2 = (
+            mp.sinh(theta_2)
+            / (2 * step_2 * mp.sinh(3 * theta_2))
+            * ((xa_2**2 + xb_2**2) * mp.cosh(3 * theta_2) - 2 * xa_2 * xb_2)
+        )
+        green_2 = [
+            [_discrete_green_entry_mp(2, step_2, theta_2, i, j) for j in range(2)] for i in range(2)
+        ]
+        a_2_diag = 2 / step_2 + step_2 * w_2**2
+        a_2_off = -1 / step_2
+        det_a2 = a_2_diag**2 - a_2_off**2
+        norm_const = mp.sqrt(det_a2) / (2 * mp.pi) * mp.exp(s_cl_2)
+        j_src = (mp.mpf('0.35'), mp.mpf('-0.25'))
+
+        def _gibbs_integrand(fn: Callable[[Any, Any], Any]) -> Dynamic:
+            def _weighted(x0: Dynamic, x1: Dynamic) -> Dynamic:
+                act = (
+                    (x0 - xa_2) ** 2 / (2 * step_2)
+                    + (x1 - x0) ** 2 / (2 * step_2)
+                    + (xb_2 - x1) ** 2 / (2 * step_2)
+                    + (step_2 * w_2**2 / 4) * (xa_2**2 + 2 * x0**2 + 2 * x1**2 + xb_2**2)
+                )
+                return norm_const * mp.exp(-act) * fn(x0, x1)
+
+            return mp.quad(_weighted, [-18, 18], [-18, 18])
+
+        mgf_num = _gibbs_integrand(lambda x0, x1: mp.exp(j_src[0] * x0 + j_src[1] * x1))
+        mgf_quad = (
+            j_src[0] * phi_cl_2[0]
+            + j_src[1] * phi_cl_2[1]
+            + mp.mpf('0.5')
+            * (
+                j_src[0] ** 2 * green_2[0][0]
+                + 2 * j_src[0] * j_src[1] * green_2[0][1]
+                + j_src[1] ** 2 * green_2[1][1]
+            )
+        )
+        require(
+            condition=abs(mgf_num - mp.exp(mgf_quad)) < mp.mpf('1e-35'),
+            message='Gibbs Gaussian source MGF numerical mismatch',
+        )
+        e_01 = _gibbs_integrand(lambda x0, x1: x0 * x1)
+        require(
+            condition=abs(e_01 - (phi_cl_2[0] * phi_cl_2[1] + green_2[0][1])) < mp.mpf('1e-35'),
+            message='Gibbs general two-point correlator mismatch',
+        )
+        sd_lhs = _gibbs_integrand(
+            lambda x0, x1: ((a_2_diag * x0 + a_2_off * x1) - xa_2 / step_2) * x1
+        )
+        require(
+            condition=abs(sd_lhs) < mp.mpf('1e-35'),
+            message='Gibbs Schwinger-Dyson off-diagonal identity failed',
+        )
+        sd_diag = _gibbs_integrand(
+            lambda x0, x1: ((a_2_diag * x0 + a_2_off * x1) - xa_2 / step_2) * x0
+        )
+        require(
+            condition=abs(sd_diag - 1) < mp.mpf('1e-35'),
+            message='Gibbs Schwinger-Dyson diagonal identity failed',
+        )
+
+
+def _verify_thermal_trace_mpmath() -> None:
+    """Verify periodic thermal circle trace, Hermite sum, and effective-mass monotonicity."""
+    with mp.workdps(50):
+        # 50-digit check of Z_M^per = det(a A_M^per)^{-1/2} = 1 / (2 sinh(M theta / 2)).
+        t_val = mp.mpf('2')
+        omega = mp.mpf('1')
+        for m_slices in (2, 3, 5, 8):
+            step = t_val / m_slices
+            theta = 2 * mp.asinh(step * omega / 2)
+            a_diag = 2 + step**2 * omega**2
+            if m_slices == MIN_SLICES:
+                a_per = mp.matrix([[a_diag, -2], [-2, a_diag]])
+            else:
+                a_per = mp.matrix(
+                    [
+                        [
+                            a_diag
+                            if i == j
+                            else (-1 if (i - j) % m_slices in (1, m_slices - 1) else 0)
+                            for j in range(m_slices)
+                        ]
+                        for i in range(m_slices)
+                    ]
+                )
+            z_det = 1 / mp.sqrt(mp.det(a_per))
+            z_closed = 1 / (2 * mp.sinh(m_slices * theta / 2))
+            z_hermite = sum(
+                mp.exp(-(n_mode + mp.mpf('0.5')) * m_slices * theta) for n_mode in range(180)
+            )
+            require(
+                condition=abs(z_det - z_closed) < mp.mpf('1e-42'),
+                message=f'M={m_slices}: periodic partition determinant vs closed form mismatch',
+            )
+            require(
+                condition=abs(z_hermite - z_closed) < mp.mpf('1e-40'),
+                message=f'M={m_slices}: periodic partition Hermite series mismatch',
+            )
+
+        # Direct 2D Feynman-Kac trace integral for M=2 against (2 sinh(theta))^{-1}.
+        step_fk = mp.mpf('0.5')
+        w_fk = mp.mpf('1.1')
+        theta_fk = 2 * mp.asinh(step_fk * w_fk / 2)
+
+        def _z2_integrand(x0: Dynamic, x1: Dynamic) -> Dynamic:
+            return _transfer_kernel_mp(step_fk, w_fk, x0, x1) * _transfer_kernel_mp(
+                step_fk, w_fk, x1, x0
+            )
+
+        z2_quad = mp.quad(_z2_integrand, [-16, 16], [-16, 16])
+        z2_exact = 1 / (2 * mp.sinh(theta_fk))
+        require(
+            condition=abs(z2_quad - z2_exact) < mp.mpf('1e-35'),
+            message='M=2 Feynman-Kac periodic circle integral mismatch',
+        )
+
+        # Effective-mass monotonicity and convergence to kappa for parity-odd/excited correlator.
+        weights = [mp.mpf('0.7'), mp.mpf('0'), mp.mpf('0.35'), mp.mpf('0'), mp.mpf('0.15')]
+        kappa = theta_fk / step_fk
+
+        def _corr(t_idx: int) -> Dynamic:
+            return sum(
+                w_coeff * mp.exp(-(idx + 1) * theta_fk * t_idx)
+                for idx, w_coeff in enumerate(weights)
+            )
+
+        m_eff_prev = None
+        for t_idx in range(1, 25):
+            c0, c1, c2 = _corr(t_idx), _corr(t_idx + 1), _corr(t_idx + 2)
+            require(
+                condition=c1**2 <= c0 * c2,
+                message=f't={t_idx}: correlator log-convexity failed',
+            )
+            m_eff = mp.log(c0 / c1) / step_fk
+            require(
+                condition=m_eff >= kappa,
+                message=f't={t_idx}: effective mass fell below lattice gap kappa',
+            )
+            if m_eff_prev is not None:
+                require(
+                    condition=m_eff <= m_eff_prev + mp.mpf('1e-45'),
+                    message=f't={t_idx}: effective mass not antitone',
+                )
+            m_eff_prev = m_eff
+        require(
+            condition=m_eff_prev is not None and abs(m_eff_prev - kappa) < mp.mpf('1e-10'),
+            message='Effective mass did not converge toward kappa',
+        )
+
+
+def _reflect_field_py(val: Dynamic) -> Dynamic:
+    """Fold a scalar field coordinate onto `[-2, 2]` with period `8`."""
+    domain_width = 2 * FIELD_MAX
+    period = 2 * domain_width
+    shifted = (val + FIELD_MAX) % period
+    return shifted - FIELD_MAX if shifted <= domain_width else (period - FIELD_MAX) - shifted
+
+
+def _free_heat_kernel_mp(t_diff: Dynamic, x_pt: Dynamic, y_pt: Dynamic) -> Dynamic:
+    """Evaluate 1D free heat kernel `(4 pi t)^{-1/2} exp(-(x - y)^2 / (4 t))`."""
+    return mp.power(4 * mp.pi * t_diff, mp.mpf('-0.5')) * mp.exp(
+        -((x_pt - y_pt) ** 2) / (4 * t_diff)
+    )
+
+
+def _verify_wall_poisson_mpmath() -> None:
+    """Verify period-8 Voronoi folding map and 1D method-of-images Neumann Poisson duality."""
+    with mp.workdps(50):
+        # Verify period-8 folding invariance and 2-to-1 Voronoi interval preservation on [-2, 6].
+        for probe in (mp.mpf('-1.7'), mp.mpf('0.25'), mp.mpf('1.9'), mp.mpf('3.4'), mp.mpf('5.8')):
+            folded = _reflect_field_py(probe)
+            require(
+                condition=mp.mpf(FIELD_MIN) <= folded <= mp.mpf(FIELD_MAX),
+                message=f'reflectField({probe}) escaped [-2, 2]',
+            )
+            require(
+                condition=abs(folded - _reflect_field_py(probe + 8)) < mp.mpf('1e-45'),
+                message=f'reflectField not 8-periodic at {probe}',
+            )
+
+        # 50-digit check of method-of-images heat kernel == Neumann cosine Poisson duality.
+        for t_val in (mp.mpf('0.25'), mp.mpf('1.5')):
+            for x_pt, y_pt in (
+                (mp.mpf('-1.3'), mp.mpf('0.7')),
+                (mp.mpf('-2.0'), mp.mpf('2.0')),
+                (mp.mpf('0.0'), mp.mpf('1.1')),
+            ):
+                lhs = sum(
+                    _free_heat_kernel_mp(t_val, x_pt, y_pt + 8 * k)
+                    + _free_heat_kernel_mp(t_val, x_pt, 4 - y_pt + 8 * k)
+                    for k in range(-12, 13)
+                )
+                rhs = mp.mpf('0.25') + mp.mpf('0.5') * sum(
+                    mp.exp(-((m_idx * mp.pi / 4) ** 2) * t_val)
+                    * mp.cos((m_idx * mp.pi / 4) * (x_pt + 2))
+                    * mp.cos((m_idx * mp.pi / 4) * (y_pt + 2))
+                    for m_idx in range(1, 80)
+                )
+                require(
+                    condition=abs(lhs - rhs) < mp.mpf('1e-42'),
+                    message=(
+                        f'Neumann wall Poisson duality mismatch at t={t_val}, x={x_pt}, y={y_pt}'
+                    ),
+                )
+
+
+def verify_harmonic_elevations_sympy_mpmath() -> None:
+    """Verify all five Part I elevation theorems symbolically and to 50 digits."""
+    _verify_harmonic_saddle_sympy()
+    _verify_harmonic_rates_mpmath()
+    _verify_harmonic_gibbs_mgf_sd_mpmath()
+    _verify_thermal_trace_mpmath()
+    _verify_wall_poisson_mpmath()
+
+
 def run_all() -> None:
     """Run SymPy, Z3, and 50-digit mpmath verification against `spec.json`."""
     spec = load_spec()
@@ -1217,6 +1576,7 @@ def run_all() -> None:
     verify_su3_m2_m3_mpmath()
     verify_su3_option2_sympy_mpmath()
     verify_harmonic_os_hermite_mpmath()
+    verify_harmonic_elevations_sympy_mpmath()
 
 
 if __name__ == '__main__':

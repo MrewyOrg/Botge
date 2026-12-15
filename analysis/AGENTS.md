@@ -15,10 +15,15 @@ linter settings, `--paranoid` multi-kernel verification, and benchmarks.
 - Scope covers three formally verified Euclidean path-integral tiers sharing `Embedding.lean`,
   `TransferOperator.lean`, and `FixedInterval.lean`:
   - Part I (runtime + proofs): 1D harmonic Euclidean path integral with symmetric transfer-kernel
-    action $S_N(\phi_1, \dots, \phi_N; x_a, x_b)$, exact Mehler/Green's operators, Cholesky Gaussian
-    bridge sampling, canonical midpoint observable $F[\phi] = \phi(T/2)^2$, multi-slice
-    Osterwalder--Schrader reflection positivity with lattice Hermite spectrum for $T_{a,\omega}$,
-    and kernel-checked $2^{-80}$ ($10^{-6}$) certificates.
+    action $S_N(\phi_1, \dots, \phi_N; x_a, x_b)$, closed-form hyperbolic saddle, exact
+    Mehler/Green's operators with even-$N$ diagonal mirror symmetry, Gaussian source MGF and lattice
+    Schwinger--Dyson IBP (`Gibbs.lean`), global $\mathcal{O}(a^2)$ convergence rates & directional
+    biases (`HarmonicRates.lean`), Cholesky Gaussian bridge sampling, folded Gibbs pushforward & 1D
+    Neumann cosine Poisson duality (`HarmonicWallPoisson.lean`), canonical midpoint observable
+    $F[\phi] = \phi(T/2)^2$, multi-slice Osterwalder--Schrader reflection positivity with
+    Feynman--Kac kernel, periodic thermal circle trace, Cauchy--Schwarz effective-mass monotonicity,
+    and lattice Hermite spectrum for $T_{a,\omega}$ (`HarmonicHermite.lean`,
+    `HarmonicThermalTrace.lean`), and kernel-checked $2^{-80}$ ($10^{-6}$) certificates.
   - Part II (proofs + `/gauge-emote mosaic` sampler): 2D $\mathrm{SU}(3)$ Wilson lattice gauge
     theory on $L_r, L_t \in \{2,\dots,6\}$ with exact couplings $\beta \in \{1/2, 1, 2, 3, 4, 6, 9,
     12, 18\}$, covering gauge and $\mathbb{Z}_3$ ($\zeta^3 = 1$) center invariance, the Steiner
