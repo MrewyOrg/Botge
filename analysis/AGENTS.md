@@ -34,9 +34,10 @@ linter settings, `--paranoid` multi-kernel verification, and benchmarks.
     $D$-dim Osterwalder--Schrader reflection positivity and spatial transfer trace, abstract
     Kotecký–Preiss polymer expansion and Penrose tree bound, Klarner lattice-animal and 6-plaquette
     / 4-plaquette slab-girth bounds, strong-coupling Wilson-loop and Polyakov-correlator area laws
-    ($\sigma_{\mathrm{sc}}(D,\beta)$), glueball correlator decay and transfer spectral gap
-    ($m_G(D,\beta)$), weak-coupling $D=2$ / Abelian Bianchi / Cartan-Laplacian bridges, and 6
-    kernel-checked $2^{-80}$ ($10^{-6}$) strong-coupling certificates in $D \in \{3, 4\}$.
+    (string-tension lower bound $\sigma_{\mathrm{sc}}(D,\beta)$), inverse-Boltzmann plaquette
+    correlator decay (rate lower bound $m_G(D,\beta)$; not a transfer spectral gap), weak-coupling
+    $D=2$ / Abelian Bianchi / Cartan-Laplacian bridges, and 6 kernel-checked $2^{-80}$ ($10^{-6}$)
+    strong-coupling certificates in $D \in \{3, 4\}$.
 - Lean: set the license header through `[leanOptions]` in `lakefile.toml`, keep `defaultTargets`
   library-only (`['BotgeAnalysisLean']`), write lint options with an unquoted `weak.` prefix, and
   regenerate imports with `#min_imports` after edits.

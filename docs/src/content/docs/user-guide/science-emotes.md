@@ -72,10 +72,11 @@ the mean plaquette and the Wilson loop of the whole grid with their exact expect
 
 ### `confine`
 
-Joins two emotes by a confining flux tube. Nothing is sampled: the top row fades the `start` emote
-by the proved area-law factor `e^(−σ d)`, and the bottom row fades the `end` emote by the glueball
-correlator bound `e · e^(−m_G d)`. These are strong-coupling bounds, not a continuum Yang–Mills
-result.
+Joins two emotes by a confining flux tube. Nothing is sampled: the tube fades the `start` emote by
+the area-law factor `e^(−σ d)` on its way to `end`, as an illustration of confinement. The caption
+gives the proved bounds: `σ` and the clustering rate `m_G` are certified lower bounds, not the
+string tension or a glueball mass. These are classical strong-coupling lattice results, not a
+continuum Yang–Mills result.
 
 | Option      | Type    | Default  | Description                                           |
 | ----------- | ------- | -------- | ----------------------------------------------------- |

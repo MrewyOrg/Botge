@@ -52,7 +52,7 @@ fn rows_match_the_kernel_checked_certificates() -> anyhow::Result<()> {
     );
     assert_eq!(
       (field("mass_gap_lb_lo_1e6")?, field("mass_gap_lb_hi_1e6")?),
-      (certified.mass_gap.0.into(), certified.mass_gap.1.into())
+      (certified.clustering.0.into(), certified.clustering.1.into())
     );
   }
   Ok(())
@@ -83,29 +83,41 @@ fn parses_certified_couplings_per_dimension() -> anyhow::Result<()> {
 }
 
 #[test]
-fn draws_two_rows_faded_by_the_certified_bounds() -> anyhow::Result<()> {
+fn draws_one_row_faded_by_the_certified_tension() -> anyhow::Result<()> {
   let (start, end) = (emote("Aww"), emote("Ez"));
   let coupling = StrongCoupling::strongest(Dimension::Four);
   let tube = FluxTube::new(&start, &end, coupling, Length::try_from(3)?);
   assert_eq!(tube.columns(), 5);
   let cells = tube.cells();
-  assert_eq!(cells.len(), 10);
-  let opacity = |at: usize| cells.get(at).copied().flatten().map(|cell| cell.opacity);
-  let source = |at: usize| cells.get(at).copied().flatten().map(|cell| cell.source);
+  assert_eq!(cells.len(), tube.columns());
+  let opacity = |at: usize| cells.get(at).map(|cell| cell.opacity);
+  let source = |at: usize| cells.get(at).map(|cell| cell.source);
   assert_eq!(source(0), Some(Source::Start));
+  assert_eq!(source(1), Some(Source::Start));
   assert_eq!(source(4), Some(Source::End));
-  assert_eq!(cells.get(5), Some(&None));
-  assert_eq!(cells.get(9), Some(&None));
   assert_eq!(opacity(0), Some(1.0));
+  assert_eq!(opacity(4), Some(1.0));
   // The tube fades monotonically by the area factor of the lower tension bound.
   assert_eq!(opacity(1), Some((-1.332_109_f64).exp()));
   assert!(opacity(2) < opacity(1) && opacity(3) < opacity(2));
-  // The glueball row stays at or below one and fades by the lower gap bound.
-  assert_eq!(opacity(6), Some((1.0 - 7.208_451_f64).exp()));
-  assert_eq!(source(6), Some(Source::End));
+  // The clustering bound would draw below 8% at d = 1 for every row, so it is caption-only.
+  for row in
+    StrongCoupling::choices(Dimension::Three).chain(StrongCoupling::choices(Dimension::Four))
+  {
+    assert!(row.clustering_rate().0 > 3.5, "{}", row.label());
+  }
   let caption = tube.to_string();
   assert!(caption.contains("D = 4 · β = 1/1000 · R = 3"), "{caption}");
-  assert!(caption.contains("(1.332109, 1.332110)"), "{caption}");
+  assert!(
+    caption.contains("String-tension lower bound σ_sc ∈ (1.332109, 1.332110)"),
+    "{caption}"
+  );
+  assert!(
+    caption.contains("Clustering-rate lower bound m_G ∈ (7.208451, 7.208452)"),
+    "{caption}"
+  );
+  // The caption never presents a bound as the string tension or a mass gap.
+  assert!(!caption.contains("Glueball gap"), "{caption}");
   assert!(
     caption.contains("not a continuum Yang–Mills result"),
     "{caption}"

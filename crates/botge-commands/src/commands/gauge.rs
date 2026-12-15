@@ -216,7 +216,7 @@ impl Commands {
     let cells: Vec<_> = tube
       .cells()
       .into_iter()
-      .map(|cell| cell.map(tile))
+      .map(|cell| Some(tile(cell)))
       .collect();
     let grid = GridRequest {
       emotes: &emotes,

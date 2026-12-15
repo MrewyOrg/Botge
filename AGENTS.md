@@ -115,10 +115,10 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   [spec](chemistry/docs/botge-chemistry.tex)).
 - `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral and 2D SU(3)
   plaquette sidecar and zero-backdoor Lean 4/SymPy+Z3/mpmath proofs covering Part I (harmonic path
-  integral), Part II (2D SU(3) Wilson lattice gauge theory), and Part III (D-dim SU(3) area law,
-  glueball mass gap, and weak-coupling bridges), run via `botge-dev proofs analysis` (`--paranoid`
-  optional) ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
-  [spec](analysis/docs/botge-analysis.tex)).
+  integral), Part II (2D SU(3) Wilson lattice gauge theory), and Part III (D-dim SU(3)
+  strong-coupling area law, correlator clustering, and weak-coupling bridges), run via
+  `botge-dev proofs analysis` (`--paranoid` optional) ([guide](analysis/README.md),
+  [rules](analysis/AGENTS.md), [spec](analysis/docs/botge-analysis.tex)).
 - `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all three
   science sidecars.
 - `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, and catalog restore, run via

@@ -1,9 +1,11 @@
-//! `/gauge-emote confine`: a deterministic flux-tube card drawn from the kernel-checked
-//! strong-coupling area law and glueball gap of the `D`-dimensional `SU(3)` tier.
+//! `/gauge-emote confine`: a deterministic flux-tube card from the `D`-dimensional `SU(3)` tier.
 //!
+//! The tier's kernel-checked strong-coupling area law and correlator clustering formalize classical
+//! Osterwalder–Seiler results.
 //! Part III proves bounds, not distributions, and certifies only `β ≤ 1/400`, where links are
 //! almost Haar-random. The card therefore samples nothing: it fades tiles by the certified
-//! string tension `σ_sc(D, β)` and glueball gap `m_G(D, β)` (`tab:su3d-evaluated`).
+//! string-tension lower bound `σ_sc(D, β)` and quotes the clustering-rate lower bound `m_G(D, β)`
+//! (`tab:su3d-evaluated`). Both are lower bounds, not the string tension or a glueball mass.
 
 use core::fmt;
 
@@ -51,7 +53,7 @@ pub struct StrongCoupling {
   dimension: Dimension,
   beta_den: u16,
   tension: (u32, u32),
-  mass_gap: (u32, u32),
+  clustering: (u32, u32),
 }
 
 /// The strongest `D = 4` row, the default card.
@@ -101,13 +103,13 @@ const fn row(
   dimension: Dimension,
   beta_den: u16,
   tension: (u32, u32),
-  mass_gap: (u32, u32),
+  clustering: (u32, u32),
 ) -> StrongCoupling {
   StrongCoupling {
     dimension,
     beta_den,
     tension,
-    mass_gap,
+    clustering,
   }
 }
 
@@ -149,16 +151,17 @@ impl StrongCoupling {
     format!("{}", 1.0 / f64::from(self.beta_den))
   }
 
-  /// Kernel-checked interval around the string tension `σ_sc(D, β)`.
+  /// Kernel-checked interval around the string-tension lower bound `σ_sc(D, β)`.
   #[must_use]
   pub fn tension(self) -> (f64, f64) {
     (micro(self.tension.0), micro(self.tension.1))
   }
 
-  /// Kernel-checked interval around the glueball gap `m_G(D, β)`.
+  /// Kernel-checked interval around the clustering-rate lower bound `m_G(D, β)` of the
+  /// inverse-Boltzmann plaquette correlator.
   #[must_use]
-  pub fn mass_gap(self) -> (f64, f64) {
-    (micro(self.mass_gap.0), micro(self.mass_gap.1))
+  pub fn clustering_rate(self) -> (f64, f64) {
+    (micro(self.clustering.0), micro(self.clustering.1))
   }
 }
 
@@ -169,7 +172,7 @@ pub struct Length(u8);
 impl Length {
   /// Shortest tube.
   pub const MIN: u8 = 1;
-  /// Longest tube; `R + 2` columns over two rows stay within one composition.
+  /// Longest tube; its `R + 2` tiles stay within one composition.
   pub const MAX: u8 = 8;
 
   /// The tube length `R`.
@@ -248,48 +251,37 @@ impl<'a> FluxTube<'a> {
     [self.start, self.end]
   }
 
-  /// Cells per row (`R + 2`).
+  /// Cells in the card's single row (`R + 2`).
   #[must_use]
   pub const fn columns(&self) -> usize {
     self.length.0 as usize + 2
   }
 
-  /// Row-major cells of the two-row card; `None` leaves a cell empty.
+  /// Cells of the one-row card: `start`, `R` tube tiles, and `end`.
   ///
-  /// The top row is `start`, `R` tube tiles, and `end`; tube tile `d` shows `start` at the area
-  /// factor `e^{-σ_sc d}` of a `d × 1` Wilson loop. The bottom row shows `end` at the glueball
-  /// correlator bound `min(1, e · e^{-m_G d})` under each tube tile. Lower bounds on `σ_sc` and
-  /// `m_G` keep both opacities upper bounds.
+  /// Tube tile `d` shows `start` at the area factor `e^{-σ_sc d}` alone. This only illustrates the
+  /// area law: the proved bound on a `d × 1` loop also carries the perimeter factor
+  /// `e^{3D(d+1)}`, which exceeds one for every tile. The clustering bound `e · e^{-m_G d}` is at
+  /// most `e^{1 - 3.54} < 0.08` at `d = 1` for every certified row, so it stays in the caption
+  /// rather than drawing a row of invisible tiles.
   #[must_use]
-  pub fn cells(&self) -> Vec<Option<Cell>> {
+  pub fn cells(&self) -> Vec<Cell> {
     let length = usize::from(self.length.0);
     let (tension, _) = self.coupling.tension();
-    let (gap, _) = self.coupling.mass_gap();
-    let tube = (1..=self.length.0).map(|d| {
-      Some(Cell {
-        source: Source::Start,
-        opacity: (-tension * f64::from(d)).exp(),
-      })
+    let tube = (1..=self.length.0).map(|d| Cell {
+      source: Source::Start,
+      opacity: (-tension * f64::from(d)).exp(),
     });
-    let glueball = (1..=self.length.0).map(|d| {
-      Some(Cell {
-        source: Source::End,
-        opacity: gap.mul_add(-f64::from(d), 1.0).exp().min(1.0),
-      })
-    });
-    let mut cells = Vec::with_capacity(2 * (length + 2));
-    cells.push(Some(Cell {
+    let mut cells = Vec::with_capacity(length + 2);
+    cells.push(Cell {
       source: Source::Start,
       opacity: 1.0,
-    }));
+    });
     cells.extend(tube);
-    cells.push(Some(Cell {
+    cells.push(Cell {
       source: Source::End,
       opacity: 1.0,
-    }));
-    cells.push(None);
-    cells.extend(glueball);
-    cells.push(None);
+    });
     cells
   }
 }
@@ -298,15 +290,17 @@ impl fmt::Display for FluxTube<'_> {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     let dimension = self.coupling.dimension.get();
     let (sigma_low, sigma_high) = self.coupling.tension();
-    let (gap_low, gap_high) = self.coupling.mass_gap();
+    let (rate_low, rate_high) = self.coupling.clustering_rate();
     write!(
       f,
       "**Confining flux tube** · D = {dimension} · β = {} · R = {}\n\
-       String tension σ_sc ∈ ({sigma_low:.6}, {sigma_high:.6}): \
+       String-tension lower bound σ_sc ∈ ({sigma_low:.6}, {sigma_high:.6}): \
        |⟨W_R,T⟩| ≤ e^(3D(R+T)) · e^(−σ_sc R T)\n\
-       Glueball gap m_G ∈ ({gap_low:.6}, {gap_high:.6}): connected correlator ≤ e · e^(−m_G d)\n\
-       Top row fades by e^(−σ_sc d), bottom row by e · e^(−m_G d). Lean kernel-checked \
-       strong-coupling bounds, not a continuum Yang–Mills result.",
+       Clustering-rate lower bound m_G ∈ ({rate_low:.6}, {rate_high:.6}): \
+       connected plaquette correlator ≤ e · e^(−m_G d)\n\
+       The tube fades by the area factor e^(−σ_sc d) alone, as an illustration. These are \
+       Lean-checked classical (Osterwalder–Seiler) lattice bounds at strong coupling, not a \
+       continuum Yang–Mills result.",
       self.coupling.label(),
       self.length.0,
     )

@@ -43,10 +43,13 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
   and the loop of the whole grid has exact expectation $u_{1,0}(\beta)^{L_r L_t}$, both shown
   against the kernel-checked intervals.
 - **`/gauge-emote confine` (Part III)**: a deterministic card from the six strong-coupling rows of
-  `tab:su3d-evaluated`. Tube tiles fade by the area factor $e^{-\sigma_{\mathrm{sc}} d}$ and the
-  glueball row by $e \cdot e^{-m_G d}$, using the certified lower bounds so both opacities remain
-  upper bounds. Part III certifies only $\beta \le 1/400$, where links are almost Haar-random, so
-  the card samples nothing and makes no sidecar call.
+  `tab:su3d-evaluated`. Tube tiles fade by the area factor $e^{-\sigma_{\mathrm{sc}} d}$ alone, as
+  an illustration: the proved bound on a $d \times 1$ loop also carries a perimeter factor
+  $e^{3D(d+1)}$ that exceeds one for every tile. The clustering bound $e \cdot e^{-m_G d}$ is below
+  $0.08$ at $d = 1$ for every row, so it appears only in the caption. $\sigma_{\mathrm{sc}}$ and
+  $m_G$ are lower bounds, not the string tension or a glueball mass. Part III certifies only $\beta
+  \le 1/400$, where links are almost Haar-random, so the card samples nothing and makes no sidecar
+  call.
 
 ## HTTP contract & bot integration
 
@@ -90,10 +93,13 @@ and Osterwalder--Schrader reflection positivity), and Part III ($D$-dimensional 
 strong-coupling theory for $D \ge 2$, proving non-Abelian 3-cube Bianchi identities, volume-uniform
 Elitzur and center vanishing, $D$-dim OS reflection positivity and spatial transfer trace, abstract
 Kotecký–Preiss polymer expansion via Penrose trees, Klarner lattice-animal and girth bounds,
-Wilson/Polyakov area laws with $\sigma_{\mathrm{sc}}(D, \beta) > 0$, exponential glueball clustering
-with gap $m_G(D, \beta) > 0$, weak-coupling $D=2$/Abelian/Cartan bridges, and six $D \in \{3, 4\}$
-strong-coupling certificates; Parts II and III are formal specification only, while the HTTP sidecar
-implements Part I).
+Wilson/Polyakov area laws with string-tension lower bound $\sigma_{\mathrm{sc}}(D, \beta) > 0$,
+exponential clustering of the inverse-Boltzmann plaquette correlator at rate at least $m_G(D,
+\beta) > 0$, weak-coupling $D=2$/Abelian/Cartan bridges, and six $D \in \{3, 4\}$ strong-coupling
+certificates; the HTTP sidecar implements Part I and the Part II mosaic sampler, while Part III is
+formal specification only). The strong-coupling results are classical (Osterwalder–Seiler, 1978);
+the contribution is their kernel-checked formalization. All of it holds at fixed lattice spacing and
+says nothing about continuum Yang–Mills theory or its mass gap.
 
 - **Lean 4 + Mathlib (`analysis/proofs/lean/`)**: zero-backdoor formalization mapping all 26 `.tex`
   labels (8 Part I, 10 Part II, 8 Part III) in `BotgeAnalysisLean.Paper`, with precomputed $2^{-80}$

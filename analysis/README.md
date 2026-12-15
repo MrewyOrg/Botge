@@ -5,9 +5,10 @@ CPU-only harmonic Euclidean path integral engine (`measure.py`, `operators.py`, 
 (`server.py`, executing Part I and the Part II mosaic), and formal proofs (`proofs/`) covering Part
 I (1D harmonic path integral with OS reflection positivity and Hermite spectrum), Part II (2D
 $\mathrm{SU}(3)$ Wilson lattice gauge theory; sampled by `/gauge-emote mosaic`), and Part III
-($D$-dimensional $\mathrm{SU}(3)$ strong-coupling area law, glueball mass gap, and weak-coupling
-bridges; drawn from its certificates by `/gauge-emote confine`) on shared `Embedding.lean`,
-`TransferOperator.lean`, and `FixedInterval.lean` foundations.
+($D$-dimensional $\mathrm{SU}(3)$ strong-coupling area law, correlator clustering, and weak-coupling
+bridges, formalizing classical Osterwalder–Seiler lattice results; drawn from its certificates by
+`/gauge-emote confine`) on shared `Embedding.lean`, `TransferOperator.lean`, and
+`FixedInterval.lean` foundations.
 
 ## Quick commands
 
