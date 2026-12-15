@@ -304,6 +304,17 @@ async fn draws_a_flux_tube_without_the_sidecar() -> Result<()> {
     )
     .await?;
   assert!(followup(&calls).contains("`Missing`"));
+
+  let calls = fx
+    .run(
+      CONFINE,
+      &json!([
+        {"name": "start", "type": 3, "value": "OverlayHat"},
+        {"name": "end", "type": 3, "value": "Gamma"}
+      ]),
+    )
+    .await?;
+  assert!(followup(&calls).contains("`OverlayHat` is an overlay emote"));
   Ok(())
 }
 

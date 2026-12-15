@@ -564,7 +564,10 @@ pub async fn compose_grid(
       "1",
     ]);
     for asset in &assets {
+      // A mid-stream pixel format change must not rebuild the graph and drop finished inputs.
       command.args([
+        "-reinit_filter",
+        "0",
         "-protocol_whitelist",
         "file,pipe",
         "-format_whitelist",
@@ -617,8 +620,8 @@ pub async fn compose_grid(
 ///
 /// # Errors
 ///
-/// Fails on a download, probe, or write failure, inputs above 20 MiB, or decoded source pixels
-/// above the budget.
+/// Fails on a download, probe, or write failure, inputs above 20 MiB, or decoded source pixels or
+/// animation frame work above the budgets `compose_sequence` uses.
 async fn stage_stills(
   http: &Client,
   layers: &[Layer],
@@ -626,7 +629,6 @@ async fn stage_stills(
   directory: &Path,
 ) -> Result<Vec<Asset>> {
   let mut total_bytes = 0usize;
-  let mut source_pixels = 0u64;
   let mut assets: Vec<Asset> = Vec::with_capacity(layers.len());
   for batch in layers.chunks(4) {
     let downloads = batch.iter().map(|layer| fetch(http, layer, cache));
@@ -640,7 +642,6 @@ async fn stage_stills(
       let file = directory.join(format!("g{}.{ext}", assets.len()));
       fs::write(&file, bytes).await?;
       let (info, _duration_ms) = inspect(&file).await?;
-      source_pixels = source_pixels.saturating_add(u64::from(info.width) * u64::from(info.height));
       assets.push(Asset {
         info,
         duration_ms: None,
@@ -651,10 +652,23 @@ async fn stage_stills(
     }
   }
   anyhow::ensure!(
-    source_pixels <= MAX_SOURCE_PIXELS,
+    within_still_budget(&assets),
     "grid exceeds the decoded pixel budget"
   );
   Ok(assets)
+}
+
+/// Whether staged inputs fit the decoder canvas budget and, counting every frame `FFmpeg` may decode
+/// from an animation, the animation work budget.
+fn within_still_budget(assets: &[Asset]) -> bool {
+  let mut source_pixels = 0u64;
+  let mut frame_pixels = 0u64;
+  for asset in assets {
+    let pixels = u64::from(asset.info.width) * u64::from(asset.info.height);
+    source_pixels = source_pixels.saturating_add(pixels);
+    frame_pixels = frame_pixels.saturating_add(pixels.saturating_mul(asset.info.frames as u64));
+  }
+  source_pixels <= MAX_SOURCE_PIXELS && frame_pixels <= MAX_FRAME_PIXELS
 }
 
 /// Builds the grid filter graph: one split per used input, faded tiles, and overlays on a card.

@@ -29,6 +29,6 @@ services:
 
   botge:
     environment:
-      # Optional sidecar URL; /path-emote reports an error if analysis is offline.
+      # Optional; /path-emote and /gauge-emote mosaic report an error if analysis is offline.
       - BOTGE_ANALYSIS_URL=http://analysis:3092
       - BOTGE_ANALYSIS_SECRET=${BOTGE_ANALYSIS_SECRET:-}

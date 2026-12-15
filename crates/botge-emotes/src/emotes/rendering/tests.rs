@@ -814,3 +814,28 @@ async fn compose_grid_draws_faded_first_frames_on_a_card() -> Result<()> {
   }
   Ok(())
 }
+
+#[test]
+fn grid_budget_counts_every_animation_frame() {
+  let asset = |frames| Asset {
+    info: Dimensions {
+      width: 2048,
+      height: 2048,
+      frames,
+    },
+    duration_ms: None,
+    path: PathBuf::new(),
+    overlay: false,
+    webp_animation: None,
+  };
+  assert!(within_still_budget(&[asset(1), asset(1)]));
+  // One frame fits the canvas budget, but 100 frames exceed the animation work budget.
+  assert!(!within_still_budget(&[asset(100)]));
+  assert!(!within_still_budget(&[
+    asset(1),
+    asset(1),
+    asset(1),
+    asset(1),
+    asset(1)
+  ]));
+}

@@ -143,7 +143,7 @@ impl Commands {
       Ok(pool) => pool,
       Err(error) => {
         if matches!(error, PoolError::TooFew { .. }) {
-          metrics.analysis(AnalysisOutcome::TooFew);
+          metrics.gauge(AnalysisOutcome::TooFew);
         }
         return Ok(GaugeReply::Failed(format!(
           "Cannot sample a plaquette mosaic: {error}."
@@ -158,11 +158,11 @@ impl Commands {
     {
       Ok(mosaic) => mosaic,
       Err(error) => {
-        metrics.analysis(outcome_metric(error));
+        metrics.gauge(outcome_metric(error));
         return Ok(GaugeReply::Failed(error.to_string()));
       }
     };
-    metrics.analysis(AnalysisOutcome::Sampled);
+    metrics.gauge(AnalysisOutcome::Sampled);
     let (emotes, cells) = distinct(mosaic.emotes());
     let grid = GridRequest {
       emotes: &emotes,
@@ -191,13 +191,18 @@ impl Commands {
       Err(reason) => return Ok(GaugeReply::Failed(reason)),
     };
     let catalog = self.application.catalog(guild).await?;
+    // Endpoints match `/path-emote`: overlays draw over other emotes, so they cannot anchor a tube.
     let mut endpoints = [parsed.start, parsed.end].map(|query| {
-      find_emote(&catalog, query).ok_or_else(|| {
-        format!(
-          "Could not find an unambiguous emote matching `{}` in this catalog.",
-          query.replace('`', "")
-        )
-      })
+      let query = query.replace('`', "");
+      match find_emote(&catalog, &query) {
+        Some(emote) if emote.overlaying => Err(format!(
+          "`{query}` is an overlay emote; choose non-overlay emotes for the flux tube."
+        )),
+        Some(emote) => Ok(emote),
+        None => Err(format!(
+          "Could not find an unambiguous emote matching `{query}` in this catalog."
+        )),
+      }
     });
     let [start, end] = &mut endpoints;
     let (start, end) = match (start, end) {
