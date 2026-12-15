@@ -7,10 +7,12 @@ module
 
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 public import Mathlib.Algebra.Order.Floor.Ring
+public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 public import Mathlib.Order.Defs.LinearOrder
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
+public import Mathlib.Topology.MetricSpace.Lipschitz
 
 /-!
 # Deterministic catalog embedding and parameter budget (`def:embedding`)
@@ -402,6 +404,142 @@ theorem reflectField_mirror_lo (φ : ℝ) : reflectField (-4 - φ) = reflectFiel
 theorem reflectField_mirror_hi (φ : ℝ) : reflectField (4 - φ) = reflectField φ := by
   have h : 4 - φ = 2 * 2 - φ := by ring
   rw [reflectField, reflectField, h, affineReflect_mirror_hi (by norm_num)]
+
+private theorem foldOffset_four_eq (f : ℝ) :
+    foldOffset 4 (8 * f) = 4 - 8 * |f - 1 / 2| := by
+  unfold foldOffset
+  split_ifs with h
+  · rw [abs_of_nonpos (by linarith)]; ring
+  · rw [abs_of_pos (by linarith)]; ring
+
+theorem reflectField_eq_abs_fract (φ : ℝ) :
+    reflectField φ = 2 - 8 * |Int.fract ((φ + 2) / 8) - 1 / 2| := by
+  unfold reflectField affineReflect
+  rw [show (2 : ℝ) - (-2) = 4 by norm_num,
+    show (φ - -2) / (2 * 4) = (φ + 2) / 8 by ring,
+    show 2 * (4 : ℝ) * Int.fract ((φ + 2) / 8) = 8 * Int.fract ((φ + 2) / 8) by ring,
+    foldOffset_four_eq]
+  ring
+
+private theorem abs_fract_sub_half_le_of_le {u v : ℝ} (huv : u ≤ v) :
+    |(|Int.fract u - 1 / 2| - |Int.fract v - 1 / 2|)| ≤ |u - v| := by
+  let u' := u - (⌊u⌋ : ℝ)
+  let v' := v - (⌊u⌋ : ℝ)
+  have hu'0 : 0 ≤ u' := by simp only [u']; exact Int.fract_nonneg u
+  have hu'1 : u' < 1 := by simp only [u']; exact Int.fract_lt_one u
+  have hfu : Int.fract u = u' := by simp only [u', Int.fract]
+  have hfv : Int.fract v = Int.fract v' := by
+    simp only [v', sub_eq_add_neg, ← Int.cast_neg, Int.fract_add_intCast]
+  have hsub : |u - v| = v' - u' := by
+    rw [abs_of_nonpos (sub_nonpos.mpr huv)]
+    simp only [u', v']; ring
+  rw [hfu, hfv, hsub]
+  have huv' : u' ≤ v' := by simp only [u', v']; linarith
+  by_cases hv1 : v' < 1
+  · have hfv' : Int.fract v' = v' := Int.fract_eq_self.mpr ⟨by linarith, hv1⟩
+    rw [hfv']
+    have htri := abs_abs_sub_abs_le_abs_sub (u' - 1 / 2) (v' - 1 / 2)
+    rw [show u' - 1 / 2 - (v' - 1 / 2) = u' - v' by ring,
+      abs_of_nonpos (sub_nonpos.mpr huv')] at htri
+    linarith
+  · push Not at hv1
+    let r := Int.fract v'
+    have hr0 : 0 ≤ r := Int.fract_nonneg v'
+    have hr1 : r < 1 := Int.fract_lt_one v'
+    have hk : (1 : ℤ) ≤ ⌊v'⌋ := Int.le_floor.mpr (by simpa using hv1)
+    by_cases hk1 : ⌊v'⌋ = 1
+    · have hv_eq : v' = 1 + r := by
+        have h := Int.floor_add_fract v'
+        rw [hk1, Int.cast_one] at h
+        exact h.symm
+      have hfr : Int.fract v' = r := rfl
+      rw [hfr, hv_eq]
+      change |(|u' - 1 / 2| - |r - 1 / 2|)| ≤ 1 + r - u'
+      rw [abs_le]
+      constructor
+      · by_cases hu2 : u' ≤ 1 / 2 <;> by_cases hr2 : r ≤ 1 / 2
+        · rw [abs_of_nonpos (by linarith), abs_of_nonpos (by linarith)]; linarith
+        · rw [abs_of_nonpos (by linarith), abs_of_pos (by linarith)]; linarith
+        · rw [abs_of_pos (by linarith), abs_of_nonpos (by linarith)]; linarith
+        · rw [abs_of_pos (by linarith), abs_of_pos (by linarith)]; linarith
+      · by_cases hu2 : u' ≤ 1 / 2 <;> by_cases hr2 : r ≤ 1 / 2
+        · rw [abs_of_nonpos (by linarith), abs_of_nonpos (by linarith)]; linarith
+        · rw [abs_of_nonpos (by linarith), abs_of_pos (by linarith)]; linarith
+        · rw [abs_of_pos (by linarith), abs_of_nonpos (by linarith)]; linarith
+        · rw [abs_of_pos (by linarith), abs_of_pos (by linarith)]; linarith
+    · have hk2 : (2 : ℝ) ≤ (⌊v'⌋ : ℝ) := by
+        have h2 : (2 : ℤ) ≤ ⌊v'⌋ := by omega
+        exact_mod_cast h2
+      have hv_ge : 2 + r ≤ v' := by
+        have h := Int.floor_add_fract v'
+        linarith
+      have hbu : |u' - 1 / 2| ≤ 1 / 2 := abs_le.mpr ⟨by linarith, by linarith⟩
+      have hbr : |r - 1 / 2| ≤ 1 / 2 := abs_le.mpr ⟨by linarith, by linarith⟩
+      have hdiff : |(|u' - 1 / 2| - |r - 1 / 2|)| ≤ 1 := by
+        rw [abs_le]
+        constructor <;> linarith [abs_nonneg (u' - 1 / 2), abs_nonneg (r - 1 / 2)]
+      change |(|u' - 1 / 2| - |r - 1 / 2|)| ≤ v' - u'
+      linarith
+
+theorem reflectField_lipschitz : LipschitzWith 1 reflectField := by
+  rw [lipschitzWith_iff_dist_le_mul]
+  intro x y
+  simp only [NNReal.coe_one, one_mul, Real.dist_eq, reflectField_eq_abs_fract]
+  have heq : 2 - 8 * |Int.fract ((x + 2) / 8) - 1 / 2| -
+      (2 - 8 * |Int.fract ((y + 2) / 8) - 1 / 2|) =
+      (-8) * (|Int.fract ((x + 2) / 8) - 1 / 2| - |Int.fract ((y + 2) / 8) - 1 / 2|) := by ring
+  rw [heq, abs_mul, show |(-8 : ℝ)| = 8 by norm_num]
+  have hle : |(|Int.fract ((x + 2) / 8) - 1 / 2| - |Int.fract ((y + 2) / 8) - 1 / 2|)| ≤
+      |(x + 2) / 8 - (y + 2) / 8| := by
+    rcases le_total ((x + 2) / 8) ((y + 2) / 8) with hxy | hyx
+    · exact abs_fract_sub_half_le_of_le hxy
+    · rw [abs_sub_comm (|Int.fract ((x + 2) / 8) - 1 / 2|),
+        abs_sub_comm ((x + 2) / 8) ((y + 2) / 8)]
+      exact abs_fract_sub_half_le_of_le hyx
+  have hdiv : |(x + 2) / 8 - (y + 2) / 8| = |x - y| / 8 := by
+    rw [show (x + 2) / 8 - (y + 2) / 8 = (x - y) / 8 by ring, abs_div,
+      show |(8 : ℝ)| = 8 by norm_num]
+  linarith
+
+theorem continuous_reflectField : Continuous reflectField :=
+  reflectField_lipschitz.continuous
+
+theorem measurable_reflectField : Measurable reflectField :=
+  continuous_reflectField.measurable
+
+theorem reflectField_periodic (φ : ℝ) : reflectField (φ + 8) = reflectField φ := by
+  rw [reflectField_eq_abs_fract, reflectField_eq_abs_fract,
+    show (φ + 8 + 2) / 8 = (φ + 2) / 8 + 1 by ring, Int.fract_add_one]
+
+theorem reflectField_add_mul_eight (φ : ℝ) (k : ℤ) :
+    reflectField (φ + 8 * (k : ℝ)) = reflectField φ := by
+  rw [reflectField_eq_abs_fract, reflectField_eq_abs_fract,
+    show (φ + 8 * (k : ℝ) + 2) / 8 = (φ + 2) / 8 + (k : ℝ) by ring, Int.fract_add_intCast]
+
+theorem reflectField_eq_iff (x y : ℝ) :
+    reflectField y = reflectField x ↔
+      ∃ k : ℤ, y = x + 8 * (k : ℝ) ∨ y = 4 - x + 8 * (k : ℝ) := by
+  constructor
+  · intro h
+    rw [reflectField_eq_abs_fract, reflectField_eq_abs_fract] at h
+    have habs : |Int.fract ((y + 2) / 8) - 1 / 2| = |Int.fract ((x + 2) / 8) - 1 / 2| := by
+      linarith
+    rcases abs_eq_abs.mp habs with hsame | hopp
+    · have hfrac : Int.fract ((y + 2) / 8) = Int.fract ((x + 2) / 8) := by linarith
+      refine ⟨⌊(y + 2) / 8⌋ - ⌊(x + 2) / 8⌋, Or.inl ?_⟩
+      have hy := Int.floor_add_fract ((y + 2) / 8)
+      have hx := Int.floor_add_fract ((x + 2) / 8)
+      push_cast
+      linarith
+    · have hfrac : Int.fract ((y + 2) / 8) + Int.fract ((x + 2) / 8) = 1 := by linarith
+      refine ⟨⌊(y + 2) / 8⌋ + ⌊(x + 2) / 8⌋, Or.inr ?_⟩
+      have hy := Int.floor_add_fract ((y + 2) / 8)
+      have hx := Int.floor_add_fract ((x + 2) / 8)
+      push_cast
+      linarith
+  · rintro ⟨k, rfl | rfl⟩
+    · exact reflectField_add_mul_eight x k
+    · rw [reflectField_add_mul_eight, reflectField_mirror_hi]
 
 /-- Worldline projection `π_M ∘ ρ`: reflect into `[-2, 2]`, then snap to the nearest grid index. -/
 noncomputable def worldlineProject (M : ℕ) (hM : 2 ≤ M) (φ : ℝ) : Fin M :=
