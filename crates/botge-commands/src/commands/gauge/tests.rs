@@ -25,6 +25,8 @@ use super::*;
 /// `POST /v1/wilson` for the three-emote pool, `2 × 2`, `β = 6`, seed 2.
 const ANSWER: &str = include_str!("mosaic.json");
 const GUILD: NonZeroU64 = NonZeroU64::MIN;
+/// A guild whose only emote has an untrusted image.
+const SOLO: NonZeroU64 = NonZeroU64::MIN.saturating_add(1);
 
 type Recorded = Arc<Mutex<Vec<Value>>>;
 type Answer = Arc<Mutex<(u16, Value)>>;
@@ -38,11 +40,11 @@ struct Fixture {
   discord: mpsc::UnboundedReceiver<(&'static str, Bytes)>,
 }
 
-fn interaction(subcommand: &str, options: &Value) -> Result<CommandInteraction> {
+fn interaction(guild: NonZeroU64, subcommand: &str, options: &Value) -> Result<CommandInteraction> {
   Ok(serde_json::from_value(json!({
     "id": "9",
     "application_id": "42",
-    "guild_id": GUILD.get().to_string(),
+    "guild_id": guild.get().to_string(),
     "channel_id": "10",
     "token": "fixture",
     "version": 1,
@@ -133,6 +135,10 @@ impl Fixture {
     ] {
       store.add_emote(botge_storage::CatalogEditor::system(GUILD), emote)?;
     }
+    let mut broken = example("Broken", "5");
+    broken.added = false;
+    broken.image = "https://untrusted.example/image.png".into();
+    store.add_emote(botge_storage::CatalogEditor::system(SOLO), broken)?;
     let mut overlay = example("OverlayHat", "4");
     overlay.overlaying = true;
     store.add_emote(botge_storage::CatalogEditor::system(GUILD), overlay)?;
@@ -174,10 +180,20 @@ impl Fixture {
 
   /// Sends one interaction and returns the Discord calls it made.
   async fn run(&mut self, subcommand: &str, options: &Value) -> Result<Vec<(&str, String)>> {
+    self.run_in(GUILD, subcommand, options).await
+  }
+
+  /// Sends one interaction from `guild` and returns the Discord calls it made.
+  async fn run_in(
+    &mut self,
+    guild: NonZeroU64,
+    subcommand: &str,
+    options: &Value,
+  ) -> Result<Vec<(&str, String)>> {
     let http = http_for(&self.server);
     self
       .commands
-      .respond(&http, interaction(subcommand, options)?)
+      .respond(&http, interaction(guild, subcommand, options)?)
       .await?;
     let mut calls = Vec::new();
     while let Ok((kind, body)) = self.discord.try_recv() {
@@ -325,4 +341,103 @@ fn collapses_repeated_tiles_into_layers() {
   assert_eq!(layers.len(), 2);
   let indices: Vec<_> = cells.iter().flatten().map(|cell| cell.layer).collect();
   assert_eq!(indices, [0, 1, 0, 0]);
+}
+
+#[tokio::test]
+async fn explains_invalid_options_and_unusable_catalogs_privately() -> Result<()> {
+  let mut fx = Fixture::new().await?;
+  let calls = fx.run("unknown", &json!([])).await?;
+  assert!(followup(&calls).contains("`mosaic` or `confine`"));
+  let endpoints = |extra: Value| {
+    let mut options = vec![
+      json!({"name": "start", "type": 3, "value": "Alpha"}),
+      json!({"name": "end", "type": 3, "value": "Gamma"}),
+    ];
+    options.push(extra);
+    Value::Array(options)
+  };
+  for (options, message) in [
+    (
+      json!([{"name": "start", "type": 3, "value": "Alpha"}]),
+      "Choose two emotes",
+    ),
+    (
+      endpoints(json!({"name": "dimension", "type": 4, "value": 5})),
+      "dimension",
+    ),
+    (
+      endpoints(json!({"name": "length", "type": 4, "value": 9})),
+      "length",
+    ),
+    (
+      endpoints(json!({"name": "size", "type": 4, "value": 9})),
+      "size",
+    ),
+  ] {
+    let calls = fx.run(CONFINE, &options).await?;
+    assert!(followup(&calls).contains(message), "{message}: {calls:?}");
+  }
+  assert_eq!(fx.requests().len(), 0);
+
+  let calls = fx.run_in(SOLO, MOSAIC, &json!([])).await?;
+  assert!(
+    followup(&calls).contains("Cannot sample a plaquette mosaic"),
+    "{calls:?}"
+  );
+  let calls = fx
+    .run_in(
+      SOLO,
+      CONFINE,
+      &json!([
+        {"name": "start", "type": 3, "value": "Broken"},
+        {"name": "end", "type": 3, "value": "Broken"}
+      ]),
+    )
+    .await?;
+  assert!(
+    followup(&calls).contains("No available emote matches `Broken`"),
+    "{calls:?}"
+  );
+  assert!(
+    fx.commands
+      .application
+      .render_metrics()
+      .contains("botge_gauge_mosaics_total{outcome=\"too_few\"} 1"),
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn settles_oversized_failed_and_late_renders() -> Result<()> {
+  let rendered = || {
+    Ok(Ok(GaugeReply::Rendered {
+      bytes: vec![0; 8],
+      filename: "gauge-emote.png",
+      caption: String::new(),
+    }))
+  };
+  assert!(matches!(settle(rendered(), 8), GaugeReply::Rendered { .. }));
+  assert!(matches!(
+    settle(rendered(), 7),
+    GaugeReply::Failed(message) if message.contains("upload limit")
+  ));
+  assert!(matches!(
+    settle(Ok(Err(anyhow::anyhow!("boom"))), 8),
+    GaugeReply::Failed(message) if message == FAILED
+  ));
+  let elapsed = || async {
+    tokio::time::timeout(std::time::Duration::ZERO, std::future::pending::<()>())
+      .await
+      .err()
+      .context("a zero timeout elapses")
+  };
+  assert!(matches!(
+    settle(Ok(Err(elapsed().await?.into())), 8),
+    GaugeReply::Failed(message) if message == TIMED_OUT
+  ));
+  assert!(matches!(
+    settle(Err(elapsed().await?), 8),
+    GaugeReply::Failed(message) if message == TIMED_OUT
+  ));
+  Ok(())
 }

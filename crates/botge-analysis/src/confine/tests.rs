@@ -70,6 +70,8 @@ fn parses_certified_couplings_per_dimension() -> anyhow::Result<()> {
   let row = StrongCoupling::parse_option(Dimension::Four, "0.0025").context("1/400")?;
   assert_eq!(row.label(), "1/400");
   assert_eq!(StrongCoupling::parse_option(Dimension::Four, "1/250"), None);
+  let label = StrongCoupling::parse_option(Dimension::Three, " 1/250 ").context("1/250")?;
+  assert_eq!(label.decimal(), "0.004");
   assert_eq!(
     StrongCoupling::strongest(Dimension::Four).tension(),
     (1.332_109, 1.332_11)

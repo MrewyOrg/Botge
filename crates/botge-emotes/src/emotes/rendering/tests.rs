@@ -683,7 +683,7 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
     Layer::emote(&botge_test_support::example("Bad", "bad_idat")).context("bad layer")?;
   let ffmpeg_err = compose_sequence(
     &client,
-    &[bad_layer.clone(), bad_layer],
+    &[bad_layer.clone(), bad_layer.clone()],
     Some(&server.origin),
     opts(),
   )
@@ -704,12 +704,28 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
     .context("expected aggregate 20 MiB error")?;
   assert!(size_err.to_string().contains("exceed 20 MiB"));
 
-  let big = Layer::emote(&botge_test_support::example("Big", "big")).context("big layer")?;
-  let px_err = compose_sequence(&client, &vec![big; 5], Some(&server.origin), opts())
+  let big = vec![Layer::emote(&botge_test_support::example("Big", "big")).context("big layer")?; 5];
+  let px_err = compose_sequence(&client, &big, Some(&server.origin), opts())
     .await
     .err()
     .context("expected pixel budget error")?;
   assert!(px_err.to_string().contains("decoded pixel budget"));
+
+  let tile = [Some(Tile {
+    layer: 0,
+    opacity: 1.0,
+  })];
+  for (layers, message) in [
+    (&[bad_layer][..], "FFmpeg could not render"),
+    (&*many, "exceed 20 MiB"),
+    (&*big, "decoded pixel budget"),
+  ] {
+    let error = compose_grid(&client, layers, &tile, 1, Some(&server.origin), opts())
+      .await
+      .err()
+      .context("expected a grid staging error")?;
+    assert!(error.to_string().contains(message), "{error}");
+  }
 
   Ok(())
 }
@@ -793,6 +809,7 @@ async fn compose_grid_draws_faded_first_frames_on_a_card() -> Result<()> {
   assert_eq!(size(&bordered.bytes, 16), Some(120));
 
   for (bad_cells, columns, message) in [
+    (&[][..], 1, "full rows"),
     (&cells[..5], 3, "full rows"),
     (&cells[..], 0, "full rows"),
     (&[tile(2, 1.0)][..], 1, "name a layer"),
@@ -838,4 +855,43 @@ fn grid_budget_counts_every_animation_frame() {
     asset(1),
     asset(1)
   ]));
+}
+
+#[test]
+fn grid_filters_leave_unused_inputs_unconnected() {
+  let tile = |layer| {
+    Some(Tile {
+      layer,
+      opacity: 1.0,
+    })
+  };
+  let options = RenderOptions {
+    size_pixels: Some(32),
+    stretch: false,
+    border: None,
+  };
+  // Input 1 has no tile, and input 0 is split once per tile in reading order.
+  let filters = grid_filters(&[2, 0], &[tile(0), None, tile(0), None], 2, &options);
+  assert!(filters.contains("split=2[u0_0][u0_1]"), "{filters}");
+  assert!(!filters.contains("[1:v]"), "{filters}");
+  assert!(filters.contains("[u0_1]"), "{filters}");
+}
+
+#[tokio::test]
+async fn compose_grid_refuses_an_empty_layer_list_before_downloading() -> Result<()> {
+  let cells = [Some(Tile {
+    layer: 0,
+    opacity: 1.0,
+  })];
+  let options = RenderOptions {
+    size_pixels: None,
+    stretch: false,
+    border: None,
+  };
+  let error = compose_grid(&Client::new(), &[], &cells, 1, None, options)
+    .await
+    .err()
+    .context("expected a layer count error")?;
+  assert!(error.to_string().contains("grid layers"), "{error}");
+  Ok(())
 }

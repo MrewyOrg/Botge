@@ -57,61 +57,47 @@ pub struct StrongCoupling {
 }
 
 /// The strongest `D = 4` row, the default card.
-const STRONGEST_FOUR: StrongCoupling = row(
-  Dimension::Four,
-  1000,
-  (1_332_109, 1_332_110),
-  (7_208_451, 7_208_452),
-);
+const STRONGEST_FOUR: StrongCoupling = StrongCoupling {
+  dimension: Dimension::Four,
+  beta_den: 1000,
+  tension: (1_332_109, 1_332_110),
+  clustering: (7_208_451, 7_208_452),
+};
 
 /// The six certified rows of `tab:su3d-evaluated`.
 const ROWS: [StrongCoupling; 6] = [
-  row(
-    Dimension::Three,
-    1000,
-    (1_842_934, 1_842_935),
-    (9_251_753, 9_251_754),
-  ),
-  row(
-    Dimension::Three,
-    500,
-    (1_149_315, 1_149_316),
-    (6_477_275, 6_477_276),
-  ),
-  row(
-    Dimension::Three,
-    250,
-    (455_223, 455_224),
-    (3_700_908, 3_700_909),
-  ),
-  STRONGEST_FOUR,
-  row(
-    Dimension::Four,
-    500,
-    (638_489, 638_490),
-    (4_433_973, 4_433_974),
-  ),
-  row(
-    Dimension::Four,
-    400,
-    (415_110, 415_111),
-    (3_540_454, 3_540_455),
-  ),
-];
-
-const fn row(
-  dimension: Dimension,
-  beta_den: u16,
-  tension: (u32, u32),
-  clustering: (u32, u32),
-) -> StrongCoupling {
   StrongCoupling {
-    dimension,
-    beta_den,
-    tension,
-    clustering,
-  }
-}
+    dimension: Dimension::Three,
+    beta_den: 1000,
+    tension: (1_842_934, 1_842_935),
+    clustering: (9_251_753, 9_251_754),
+  },
+  StrongCoupling {
+    dimension: Dimension::Three,
+    beta_den: 500,
+    tension: (1_149_315, 1_149_316),
+    clustering: (6_477_275, 6_477_276),
+  },
+  StrongCoupling {
+    dimension: Dimension::Three,
+    beta_den: 250,
+    tension: (455_223, 455_224),
+    clustering: (3_700_908, 3_700_909),
+  },
+  STRONGEST_FOUR,
+  StrongCoupling {
+    dimension: Dimension::Four,
+    beta_den: 500,
+    tension: (638_489, 638_490),
+    clustering: (4_433_973, 4_433_974),
+  },
+  StrongCoupling {
+    dimension: Dimension::Four,
+    beta_den: 400,
+    tension: (415_110, 415_111),
+    clustering: (3_540_454, 3_540_455),
+  },
+];
 
 impl StrongCoupling {
   /// Certified rows for `dimension`, strongest coupling first.
@@ -132,12 +118,6 @@ impl StrongCoupling {
   #[must_use]
   pub fn strongest(dimension: Dimension) -> Self {
     Self::choices(dimension).next().unwrap_or(STRONGEST_FOUR)
-  }
-
-  /// Lattice dimension of this row.
-  #[must_use]
-  pub const fn dimension(self) -> Dimension {
-    self.dimension
   }
 
   /// Option label `1/den`.
@@ -174,12 +154,6 @@ impl Length {
   pub const MIN: u8 = 1;
   /// Longest tube; its `R + 2` tiles stay within one composition.
   pub const MAX: u8 = 8;
-
-  /// The tube length `R`.
-  #[must_use]
-  pub const fn get(self) -> u8 {
-    self.0
-  }
 }
 
 impl Default for Length {

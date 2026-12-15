@@ -539,12 +539,15 @@ pub async fn compose_grid(
 
   let temp = tempfile::tempdir()?;
   let assets = stage_stills(http, layers, cache, temp.path()).await?;
-  let mut uses = vec![0usize; assets.len()];
-  for tile in cells.iter().flatten() {
-    if let Some(count) = uses.get_mut(tile.layer) {
-      *count += 1;
-    }
-  }
+  let uses: Vec<usize> = (0..assets.len())
+    .map(|layer| {
+      cells
+        .iter()
+        .flatten()
+        .filter(|tile| tile.layer == layer)
+        .count()
+    })
+    .collect();
   let filters = grid_filters(&uses, cells, columns, &options);
   let output = temp.path().join("gauge-emote.png");
   let bytes = tokio::time::timeout(Duration::from_secs(25), async {
@@ -712,15 +715,17 @@ fn grid_filters(
   filters.push(format!(
     "color=c=0x161b22ff:s={width}x{height}:r=1:d=1,format=rgba[card0]"
   ));
-  let mut next_copy = vec![0usize; uses.len()];
   let mut card = 0usize;
   for (position, tile) in cells.iter().enumerate() {
     let Some(tile) = tile else { continue };
-    let Some(copy) = next_copy.get_mut(tile.layer) else {
-      continue;
-    };
+    // Earlier tiles of the same layer consumed that many split outputs.
+    let copy = cells
+      .iter()
+      .take(position)
+      .flatten()
+      .filter(|earlier| earlier.layer == tile.layer)
+      .count();
     let source = format!("u{}_{copy}", tile.layer);
-    *copy += 1;
     let faded = format!("t{position}");
     if tile.opacity < 1.0 {
       filters.push(format!(

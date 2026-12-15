@@ -75,9 +75,12 @@ impl<'a> Pool<'a> {
   pub fn spanning(emotes: impl IntoIterator<Item = &'a Emote>) -> Result<Self, PoolError> {
     let sorted = sorted(emotes)?;
     let emotes = select(&sorted, 0, sorted.len() - 1);
-    let (Some(&first), Some(&last)) = (emotes.first(), emotes.last()) else {
-      return Err(PoolError::TooFew { found: 0 });
-    };
+    // `sorted` holds at least two emotes, so `select` keeps a first and a last one.
+    let (first, last) = emotes
+      .first()
+      .copied()
+      .zip(emotes.last().copied())
+      .ok_or(PoolError::TooFew { found: 0 })?;
     let last_index = u16::try_from(emotes.len() - 1).unwrap_or(u16::MAX);
     Ok(Self {
       emotes,

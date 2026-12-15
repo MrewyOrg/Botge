@@ -185,7 +185,7 @@ fn plaquette(response: &mut WilsonResponse, at: usize, change: impl FnOnce(&mut 
 fn refuses_every_tampered_mosaic() -> anyhow::Result<()> {
   let emotes = emotes(8);
   let plan = plan(&emotes)?;
-  let tamperings: [(&str, Tamper); 13] = [
+  let tamperings: [(&str, Tamper); 18] = [
     ("tile", |r| tile(r, 0, |t| *t += 1)),
     ("tile beyond pool", |r| tile(r, 1, |t| *t = 8)),
     ("missing plaquette", |r| {
@@ -203,9 +203,24 @@ fn refuses_every_tampered_mosaic() -> anyhow::Result<()> {
     ("non-finite entry", |r| {
       plaquette(r, 2, |p| p.matrix[0][0][1] = f64::NAN);
     }),
+    ("non-finite phase", |r| {
+      plaquette(r, 1, |p| p.phases[0] = f64::NAN);
+    }),
+    ("determinant -1", |r| {
+      plaquette(r, 2, |p| {
+        for entry in p.matrix.iter_mut().flatten().flatten() {
+          *entry = -*entry;
+        }
+      });
+    }),
     ("loop real", |r| r.loop_trace[0] += 1e-6),
+    ("non-finite loop real", |r| r.loop_trace[0] = f64::NAN),
+    ("non-finite loop imaginary", |r| {
+      r.loop_trace[1] = f64::INFINITY
+    }),
     ("loop imaginary", |r| r.loop_trace[1] = -r.loop_trace[1]),
     ("mean", |r| r.mean_trace += 1e-6),
+    ("non-finite mean", |r| r.mean_trace = f64::NAN),
     ("swapped plaquettes", |r| r.plaquettes.swap(0, 3)),
   ];
   let untouched = fixture()?;
