@@ -1,12 +1,15 @@
 ---
 title: Science Emotes
-description: Sample quantum circuits, react organic emotes, and evaluate harmonic path integrals.
+description:
+  Sample quantum circuits, react organic emotes, evaluate harmonic path integrals, and picture SU(3)
+  gauge theory.
 sidebar:
   order: 7
 ---
 
-When the host enables the optional science sidecars, Botge registers up to three additional slash
-commands independently based on which sidecars are configured.
+When the host enables the optional science sidecars, Botge registers up to four additional slash
+commands independently based on which sidecars are configured. The analysis sidecar enables both
+`/path-emote` and `/gauge-emote`.
 
 ## `/quantum-emote`
 
@@ -46,6 +49,45 @@ in catalogs above 1024 emotes.
 | `animate` | Boolean | `true`  | Looping WebP sequence with progress bar (`false` for strip)      |
 | `diagram` | Boolean | `false` | Attach a dark-mode worldline & continuum convergence PNG diagram |
 | `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                                   |
+
+## `/gauge-emote`
+
+Pictures `SU(3)` lattice gauge theory with catalog emotes. Both subcommands reply with a static PNG
+grid and a caption of Lean kernel-checked values.
+
+### `mosaic`
+
+Samples a 2D Wilson lattice exactly: each plaquette (lattice square) is an independent `SU(3)`
+matrix, and its normalized trace picks an emote from the whole catalog in alphabetical order. Strong
+coupling (`beta = 1/2`) scatters the mosaic across the catalog; weak coupling (`beta = 18`) keeps
+plaquettes near the identity, so most tiles are the last emotes alphabetically. The caption compares
+the mean plaquette and the Wilson loop of the whole grid with their exact expectations.
+
+| Option   | Type    | Default | Description                                                |
+| -------- | ------- | ------- | ---------------------------------------------------------- |
+| `width`  | Integer | `4`     | Plaquettes per row (`2`–`6`)                               |
+| `height` | Integer | `4`     | Rows of plaquettes (`2`–`6`); at most 30 plaquettes in all |
+| `beta`   | String  | `6`     | Coupling (`1/2`, `1`, `2`, `3`, `4`, `6`, `9`, `12`, `18`) |
+| `size`   | Integer | `2`     | Provider image scale (`1`–`4`)                             |
+
+### `confine`
+
+Joins two emotes by a confining flux tube. Nothing is sampled: the top row fades the `start` emote
+by the proved area-law factor `e^(−σ d)`, and the bottom row fades the `end` emote by the glueball
+correlator bound `e · e^(−m_G d)`. These are strong-coupling bounds, not a continuum Yang–Mills
+result.
+
+| Option      | Type    | Default  | Description                                           |
+| ----------- | ------- | -------- | ----------------------------------------------------- |
+| `start`     | String  | —        | Emote at one end of the tube (required, autocomplete) |
+| `end`       | String  | —        | Emote at the other end (required, autocomplete)       |
+| `dimension` | Integer | `4`      | Lattice dimension `D` (`3` or `4`)                    |
+| `beta`      | String  | `1/1000` | Certified coupling for `D` (autocomplete)             |
+| `length`    | Integer | `4`      | Tube length `R` (`1`–`8`)                             |
+| `size`      | Integer | `2`      | Provider image scale (`1`–`4`)                        |
+
+The certified couplings are `1/1000`, `1/500`, and `1/250` for `D = 3`, and `1/1000`, `1/500`, and
+`1/400` for `D = 4`.
 
 For the underlying circuit equations, register budgets, 32-substrate atlas, harmonic path integral
 derivation, and Lean 4 / SymPy formal proofs, see the [Science](/Botge/science/) section.

@@ -223,6 +223,13 @@ pub struct OutOfRange {
   max: u16,
 }
 
+impl OutOfRange {
+  /// Describes an option that accepts `min..=max`.
+  pub(crate) const fn new(option: &'static str, min: u16, max: u16) -> Self {
+    Self { option, min, max }
+  }
+}
+
 impl fmt::Display for OutOfRange {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     let Self { option, min, max } = self;
@@ -319,7 +326,7 @@ pub(crate) fn decode_diagram_png(encoded: &str) -> Result<Vec<u8>, AnalysisError
   Ok(bytes)
 }
 
-/// Client-safe failure modes for `/path-emote`.
+/// Client-safe failure modes for `/path-emote` and `/gauge-emote mosaic`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnalysisError {
   /// Too many analysis requests are already in flight.

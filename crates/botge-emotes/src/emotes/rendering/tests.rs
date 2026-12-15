@@ -713,3 +713,104 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
 
   Ok(())
 }
+
+#[tokio::test]
+async fn compose_grid_draws_faded_first_frames_on_a_card() -> Result<()> {
+  let pixel = crate::tests::png_pixel()?;
+  let mixed = STANDARD.decode(MIXED_FORMAT)?;
+  let server = crate::tests::TestServer::start(
+    Router::new()
+      .route(
+        "/7tv/emote/grid-a/2x.png",
+        get(move || {
+          let bytes = pixel.clone();
+          async move { bytes }
+        }),
+      )
+      .route(
+        "/7tv/emote/grid-b/2x.webp",
+        get(move || {
+          let bytes = mixed.clone();
+          async move { bytes }
+        }),
+      ),
+  )
+  .await?;
+  let mut emote_a = botge_test_support::example("GridA", "grid-a");
+  emote_a.image = "https://cdn.7tv.app/emote/grid-a/2x.png".into();
+  let mut emote_b = botge_test_support::example("GridB", "grid-b");
+  emote_b.image = "https://cdn.7tv.app/emote/grid-b/2x.webp".into();
+  let layers = [
+    Layer::emote(&emote_a).context("layer_a")?,
+    Layer::emote(&emote_b).context("layer_b")?,
+  ];
+  let tile = |layer, opacity| Some(Tile { layer, opacity });
+  let cells = [
+    tile(0, 1.0),
+    tile(1, 0.25),
+    tile(0, 0.05),
+    None,
+    tile(1, 1.0),
+    None,
+  ];
+  let options = |border| RenderOptions {
+    size_pixels: Some(32),
+    stretch: false,
+    border,
+  };
+  let client = Client::new();
+  let image = compose_grid(
+    &client,
+    &layers,
+    &cells,
+    3,
+    Some(&server.origin),
+    options(None),
+  )
+  .await?;
+  assert_eq!(image.filename, "gauge-emote.png");
+  // Three 32 px columns and two rows with 4 px gaps around and between cells.
+  let size = |bytes: &[u8], at: usize| {
+    bytes
+      .get(at..at + 4)
+      .and_then(|word| <[u8; 4]>::try_from(word).ok())
+      .map(u32::from_be_bytes)
+  };
+  assert!(image.bytes.starts_with(b"\x89PNG"));
+  assert_eq!(
+    (size(&image.bytes, 16), size(&image.bytes, 20)),
+    (Some(112), Some(76))
+  );
+  let bordered = compose_grid(
+    &client,
+    &layers,
+    &cells,
+    3,
+    Some(&server.origin),
+    options(Some(0x30_363d)),
+  )
+  .await?;
+  assert_eq!(size(&bordered.bytes, 16), Some(120));
+
+  for (bad_cells, columns, message) in [
+    (&cells[..5], 3, "full rows"),
+    (&cells[..], 0, "full rows"),
+    (&[tile(2, 1.0)][..], 1, "name a layer"),
+    (&[tile(0, 0.0)][..], 1, "opacity"),
+    (&[tile(0, 1.5)][..], 1, "opacity"),
+  ] {
+    let error = compose_grid(
+      &client,
+      &layers,
+      bad_cells,
+      columns,
+      Some(&server.origin),
+      options(None),
+    )
+    .await
+    .err()
+    .context("expected a grid validation error")?;
+    assert!(error.to_string().contains(message), "{error}");
+  }
+  Ok(())
+}

@@ -139,3 +139,23 @@ fn rejects_fewer_than_two_non_overlay_emotes_and_formats_errors() -> anyhow::Res
   );
   Ok(())
 }
+
+#[test]
+fn spans_the_whole_alphabet() -> anyhow::Result<()> {
+  let small = named(5);
+  let pool = Pool::spanning(&small)?;
+  assert_eq!(
+    (pool.start_index(), pool.end_index(), pool.len()),
+    (0, 4, 5)
+  );
+  let large = named(5000);
+  let pool = Pool::spanning(&large)?;
+  assert_eq!(usize::from(pool.len()), MAX_POOL_SIZE);
+  assert_eq!(pool.start().id, "id00000");
+  assert_eq!(pool.end().id, "id04999");
+  assert!(matches!(
+    Pool::spanning(&named(1)),
+    Err(PoolError::TooFew { found: 1 })
+  ));
+  Ok(())
+}

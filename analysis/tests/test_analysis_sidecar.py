@@ -29,6 +29,7 @@ for _dir in (ANALYSIS_DIR, SIDECARS_DIR):
         sys.path.insert(0, str(_dir))
 
 import depict  # noqa: E402
+import gauge  # noqa: E402
 import measure  # noqa: E402
 import operators  # noqa: E402
 import path_integral  # noqa: E402
@@ -447,3 +448,123 @@ def test_http_endpoints_evaluation_and_validation() -> None:
         ):
             bad = client.post('/v1/path-integral', json=bad_payload)
             assert bad.status_code == 422
+
+
+def _spec() -> dict[str, object]:
+    return cast(
+        'dict[str, object]',
+        json.loads((ANALYSIS_DIR / 'proofs' / 'spec.json').read_text(encoding='utf-8')),
+    )
+
+
+def test_gauge_constants_match_lean_spec() -> None:
+    """Mosaic bounds stay inside the Lean-certified 2D SU(3) domain."""
+    domain = cast('dict[str, object]', _spec()['su3_domain'])
+    assert domain['min_width'] == domain['min_height'] == gauge.MIN_SIDE
+    assert domain['max_width'] == domain['max_height'] == gauge.MAX_SIDE
+    assert domain['trace_min'] == gauge.TRACE_MIN
+    assert domain['trace_max'] == gauge.TRACE_MAX
+    assert cast('int', domain['max_plaquettes']) >= gauge.MAX_TILES
+    couplings = cast('list[dict[str, int]]', domain['allowed_couplings'])
+    assert {(c['beta_num'], c['beta_den']) for c in couplings} == gauge.ALLOWED_COUPLINGS
+
+
+def test_trace_projection_covers_the_deltoid_interval() -> None:
+    """`pi^SU_M` hits every grid point, clamps both ends, and matches the cosine trace."""
+    for pool_size in (2, 7, 1024):
+        for index in range(pool_size):
+            y = gauge.TRACE_MIN + gauge.TRACE_SPAN * index / (pool_size - 1)
+            assert gauge.project_trace(pool_size, y) == index
+        assert gauge.project_trace(pool_size, -3.0) == 0
+        assert gauge.project_trace(pool_size, 2.0) == pool_size - 1
+    assert gauge.normalized_trace(0.0, 0.0) == 1.0
+    third = 2.0 * math.pi / 3.0
+    assert gauge.normalized_trace(third, -third) == pytest.approx(0.0, abs=1e-15)
+    assert gauge.normalized_trace(third, third) == pytest.approx(-0.5, abs=1e-15)
+    with pytest.raises(ValueError, match='finite'):
+        gauge.project_trace(8, math.nan)
+    with pytest.raises(ValueError, match='pool_size'):
+        gauge.project_trace(1, 0.0)
+
+
+def test_mosaic_domain_errors() -> None:
+    """Shapes, tile cap, pool size, and couplings outside the certified domain are refused."""
+    good = {'pool_size': 8, 'width': 4, 'height': 4, 'beta_num': 6, 'beta_den': 1}
+    gauge.validate_mosaic(**good)
+    for change, message in (
+        ({'width': 1}, 'width'),
+        ({'height': 7}, 'height'),
+        ({'width': 6, 'height': 6}, 'at most 30'),
+        ({'pool_size': 1}, 'pool_size'),
+        ({'beta_num': 5}, 'certified'),
+        ({'beta_num': 1, 'beta_den': 3}, 'certified'),
+    ):
+        with pytest.raises(ValueError, match=message):
+            gauge.validate_mosaic(**(good | change))
+
+
+@pytest.mark.parametrize('row', range(6))
+def test_plaquette_sampler_matches_certified_mean(row: int) -> None:
+    """The Weyl rejection sampler's mean trace matches the kernel-checked `u_{1,0}(beta)`."""
+    entry = cast('list[dict[str, int]]', _spec()['su3_evaluated_rows'])[row]
+    beta = entry['beta_num'] / entry['beta_den']
+    phases = gauge.sample_phases(np.random.default_rng(row), beta, 20_000)
+    traces = (np.cos(phases[:, 0]) + np.cos(phases[:, 1]) + np.cos(phases.sum(axis=1))) / 3.0
+    expected = entry['fund_ratio_lo_1e6'] / 1e6
+    assert abs(float(traces.mean()) - expected) < 5.0 * float(traces.std()) / math.sqrt(20_000)
+
+
+def test_wilson_mosaic_is_consistent_and_reproducible() -> None:
+    """Plaquettes are in SU(3), traces match phases and tiles, and the loop is their product."""
+    request = gauge.WilsonRequest(pool_size=24, width=6, height=5, beta_num=18, beta_den=1, seed=11)
+    result = gauge.evaluate_wilson(request)
+    assert result == gauge.evaluate_wilson(request)
+    assert len(result.tiles) == len(result.plaquettes) == 30
+    loop = np.eye(3, dtype=np.complex128)
+    for tile, plaquette in zip(result.tiles, result.plaquettes, strict=True):
+        matrix = np.array([[complex(re, im) for re, im in row] for row in plaquette.matrix])
+        np.testing.assert_allclose(matrix @ matrix.conj().T, np.eye(3), atol=1e-12)
+        assert abs(np.linalg.det(matrix) - 1.0) < 1e-12
+        assert plaquette.trace == gauge.normalized_trace(*plaquette.phases)
+        assert abs(np.trace(matrix).real / 3.0 - plaquette.trace) < 1e-12
+        assert tile == gauge.project_trace(24, plaquette.trace)
+        loop = loop @ matrix
+    assert abs(complex(*result.loop_trace) - np.trace(loop)) < 1e-12
+    assert result.mean_trace == pytest.approx(sum(p.trace for p in result.plaquettes) / 30)
+    # Weak coupling keeps plaquettes near the identity, so most tiles sit at the top of the pool.
+    assert sum(tile >= 18 for tile in result.tiles) >= 20
+
+
+def test_wilson_sampler_budget_is_finite(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A sampler that never accepts reports exhaustion instead of looping forever."""
+    monkeypatch.setattr(gauge, 'MAX_PROPOSAL_ROUNDS', 1)
+    monkeypatch.setattr(gauge, 'PROPOSAL_BATCH', 1)
+    with pytest.raises(RuntimeError, match='budget'):
+        gauge.sample_phases(np.random.default_rng(0), 18.0, 1_000)
+
+
+def test_http_wilson_endpoint() -> None:
+    """`POST /v1/wilson` returns a strict mosaic and refuses inputs outside the domain."""
+    app = server.create_app(secret_override=TEST_SECRET)
+    with client_for(app) as client:
+        body = {'pool_size': 16, 'width': 3, 'height': 2, 'beta_num': 1, 'beta_den': 2, 'seed': 5}
+        resp = client.post('/v1/wilson', json=body)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert set(data) == {'tiles', 'plaquettes', 'loop_trace', 'mean_trace'}
+        tiles = cast('list[int]', data['tiles'])
+        assert len(tiles) == 6
+        assert all(0 <= tile < 16 for tile in tiles)
+        plaquettes = cast('list[dict[str, object]]', data['plaquettes'])
+        assert set(plaquettes[0]) == {'phases', 'trace', 'matrix'}
+        assert client.post('/v1/wilson', json=body).json() == data
+        for bad in (
+            body | {'width': 6, 'height': 6},
+            body | {'beta_num': 5},
+            body | {'width': 1},
+            body | {'pool_size': '16'},
+            body | {'unexpected': 1},
+        ):
+            assert client.post('/v1/wilson', json=bad).status_code == 422
+    with client_for(app, authorized=False) as client:
+        assert client.post('/v1/wilson', json={}).status_code == 401

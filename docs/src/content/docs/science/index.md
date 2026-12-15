@@ -15,7 +15,7 @@ interval/exhaustive certificate proofs:
   SMARTS reaction templates across a 32-substrate organic atlas in RDKit for `/react-emote`.
 - **[Analysis & Path Integrals](/Botge/science/analysis/)**: Samples an exact Cholesky Gaussian
   bridge over a 1D Euclidean harmonic lattice with Mehler continuum convergence metrics for
-  `/path-emote`.
+  `/path-emote`, and pictures the SU(3) gauge tiers with `/gauge-emote`.
 
 All three sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
 an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an

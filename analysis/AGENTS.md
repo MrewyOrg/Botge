@@ -19,23 +19,24 @@ linter settings, `--paranoid` multi-kernel verification, and benchmarks.
     bridge sampling, canonical midpoint observable $F[\phi] = \phi(T/2)^2$, multi-slice
     Osterwalder--Schrader reflection positivity with lattice Hermite spectrum for $T_{a,\omega}$,
     and kernel-checked $2^{-80}$ ($10^{-6}$) certificates.
-  - Part II (formal spec only): 2D $\mathrm{SU}(3)$ Wilson lattice gauge theory on $L_r, L_t \in
-    \{2,\dots,6\}$ with exact couplings $\beta \in \{1/2, 1, 2, 3, 4, 6, 9, 12, 18\}$, covering
-    gauge and $\mathbb{Z}_3$ ($\zeta^3 = 1$) center invariance, the Steiner deltoid trace domain,
-    modified Bessel Jacobi--Anger Fourier series, Weyl character orthonormality and Pieri fusion,
-    Bars--Creutz Bessel-determinant expansions, genus-1 torus Migdal expansion ($\chi(T^2) = 0$) and
-    genus-0 sphere comparison, strong/weak Casimir scaling limits and Cartan-torus Gaussian bridge,
-    multi-slice Osterwalder--Schrader reflection positivity, and kernel-checked $2^{-80}$
-    ($10^{-6}$) certificates (reserving $R$ strictly for Polyakov separation).
-  - Part III (formal spec only): $D$-dimensional ($D \ge 2$, $2+1$D and $3+1$D) $\mathrm{SU}(3)$
-    Wilson lattice gauge theory, covering non-Abelian 3-cube lattice Bianchi identities,
-    volume-uniform Elitzur and $\mathbb{Z}_3$ center-vanishing bounds, $D$-dim Osterwalder--Schrader
-    reflection positivity and spatial transfer trace, abstract Kotecký–Preiss polymer expansion and
-    Penrose tree bound, Klarner lattice-animal and 6-plaquette / 4-plaquette slab-girth bounds,
-    strong-coupling Wilson-loop and Polyakov-correlator area laws ($\sigma_{\mathrm{sc}}(D,\beta)$),
-    glueball correlator decay and transfer spectral gap ($m_G(D,\beta)$), weak-coupling $D=2$ /
-    Abelian Bianchi / Cartan-Laplacian bridges, and 6 kernel-checked $2^{-80}$ ($10^{-6}$)
-    strong-coupling certificates in $D \in \{3, 4\}$.
+  - Part II (proofs + `/gauge-emote mosaic` sampler): 2D $\mathrm{SU}(3)$ Wilson lattice gauge
+    theory on $L_r, L_t \in \{2,\dots,6\}$ with exact couplings $\beta \in \{1/2, 1, 2, 3, 4, 6, 9,
+    12, 18\}$, covering gauge and $\mathbb{Z}_3$ ($\zeta^3 = 1$) center invariance, the Steiner
+    deltoid trace domain, modified Bessel Jacobi--Anger Fourier series, Weyl character
+    orthonormality and Pieri fusion, Bars--Creutz Bessel-determinant expansions, genus-1 torus
+    Migdal expansion ($\chi(T^2) = 0$) and genus-0 sphere comparison, strong/weak Casimir scaling
+    limits and Cartan-torus Gaussian bridge, multi-slice Osterwalder--Schrader reflection
+    positivity, and kernel-checked $2^{-80}$ ($10^{-6}$) certificates (reserving $R$ strictly for
+    Polyakov separation).
+  - Part III (proofs; `/gauge-emote confine` draws its certificates): $D$-dimensional ($D \ge 2$,
+    $2+1$D and $3+1$D) $\mathrm{SU}(3)$ Wilson lattice gauge theory, covering non-Abelian 3-cube
+    lattice Bianchi identities, volume-uniform Elitzur and $\mathbb{Z}_3$ center-vanishing bounds,
+    $D$-dim Osterwalder--Schrader reflection positivity and spatial transfer trace, abstract
+    Kotecký–Preiss polymer expansion and Penrose tree bound, Klarner lattice-animal and 6-plaquette
+    / 4-plaquette slab-girth bounds, strong-coupling Wilson-loop and Polyakov-correlator area laws
+    ($\sigma_{\mathrm{sc}}(D,\beta)$), glueball correlator decay and transfer spectral gap
+    ($m_G(D,\beta)$), weak-coupling $D=2$ / Abelian Bianchi / Cartan-Laplacian bridges, and 6
+    kernel-checked $2^{-80}$ ($10^{-6}$) strong-coupling certificates in $D \in \{3, 4\}$.
 - Lean: set the license header through `[leanOptions]` in `lakefile.toml`, keep `defaultTargets`
   library-only (`['BotgeAnalysisLean']`), write lint options with an unquoted `weak.` prefix, and
   regenerate imports with `#min_imports` after edits.

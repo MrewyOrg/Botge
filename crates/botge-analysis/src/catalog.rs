@@ -41,17 +41,7 @@ impl<'a> Pool<'a> {
     start: &Emote,
     end: &Emote,
   ) -> Result<Self, PoolError> {
-    let iter = emotes.into_iter();
-    let mut seen = HashSet::with_capacity(iter.size_hint().0);
-    let mut sorted: Vec<&'a Emote> = iter
-      .filter(|emote| is_eligible(emote) && seen.insert(emote.id.as_str()))
-      .collect();
-    if sorted.len() < MIN_POOL_SIZE {
-      return Err(PoolError::TooFew {
-        found: sorted.len(),
-      });
-    }
-    sorted.sort_by_cached_key(|&emote: &&'a Emote| (emote.name.to_lowercase(), emote.id.as_str()));
+    let sorted = sorted(emotes)?;
     let position = |target: &Emote| {
       if is_eligible(target) {
         sorted.iter().position(|emote| emote.id == target.id)
@@ -72,6 +62,28 @@ impl<'a> Pool<'a> {
     };
     let (start, end) = (index(start)?, index(end)?);
     Ok(Self { emotes, start, end })
+  }
+
+  /// Spans the whole name-ordered catalog from its first to its last eligible emote.
+  ///
+  /// Catalogs above [`MAX_POOL_SIZE`] keep the first and last emotes plus evenly strided emotes
+  /// between them, so the pool samples every part of the alphabet.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`PoolError::TooFew`] when fewer than two distinct non-overlay emotes remain.
+  pub fn spanning(emotes: impl IntoIterator<Item = &'a Emote>) -> Result<Self, PoolError> {
+    let sorted = sorted(emotes)?;
+    let emotes = select(&sorted, 0, sorted.len() - 1);
+    let (Some(&first), Some(&last)) = (emotes.first(), emotes.last()) else {
+      return Err(PoolError::TooFew { found: 0 });
+    };
+    let last_index = u16::try_from(emotes.len() - 1).unwrap_or(u16::MAX);
+    Ok(Self {
+      emotes,
+      start: (0, first),
+      end: (last_index, last),
+    })
   }
 
   /// Number of emotes in this pool (`2..=1024`).
@@ -142,6 +154,26 @@ fn is_eligible(emote: &Emote) -> bool {
 }
 
 /// Picks at most [`MAX_POOL_SIZE`] sorted emotes holding positions `low <= high`.
+/// Keeps eligible emotes once by ID and sorts them by `(lowercase name, id)`.
+///
+/// # Errors
+///
+/// Returns [`PoolError::TooFew`] when fewer than [`MIN_POOL_SIZE`] emotes remain.
+fn sorted<'a>(emotes: impl IntoIterator<Item = &'a Emote>) -> Result<Vec<&'a Emote>, PoolError> {
+  let iter = emotes.into_iter();
+  let mut seen = HashSet::with_capacity(iter.size_hint().0);
+  let mut sorted: Vec<&'a Emote> = iter
+    .filter(|emote| is_eligible(emote) && seen.insert(emote.id.as_str()))
+    .collect();
+  if sorted.len() < MIN_POOL_SIZE {
+    return Err(PoolError::TooFew {
+      found: sorted.len(),
+    });
+  }
+  sorted.sort_by_cached_key(|&emote: &&'a Emote| (emote.name.to_lowercase(), emote.id.as_str()));
+  Ok(sorted)
+}
+
 fn select<'a>(sorted: &[&'a Emote], low: usize, high: usize) -> Vec<&'a Emote> {
   let total = sorted.len();
   if total <= MAX_POOL_SIZE {

@@ -14,6 +14,7 @@ mod webp;
 
 use std::{
   collections::HashMap,
+  fmt::Write as _,
   path::{Path, PathBuf},
   process::Stdio,
   time::Duration,
@@ -483,6 +484,255 @@ pub async fn compose_sequence(
     bytes,
     filename: "path-emote.webp",
   })
+}
+
+/// One drawn grid cell: an index into the grid's layers and an opacity in `(0, 1]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tile {
+  /// Index into the layers passed to [`compose_grid`].
+  pub layer: usize,
+  /// Opacity applied to the layer's alpha channel.
+  pub opacity: f64,
+}
+
+/// Most cells one grid renders; each cell is one overlay in the filter graph.
+const MAX_GRID_CELLS: usize = 32;
+/// Transparent spacing around and between grid cells, in pixels.
+const GRID_GAP: u32 = 4;
+
+/// Renders a static PNG grid of first frames, `columns` cells wide, over a dark card.
+///
+/// Each layer is downloaded and decoded once, however many cells show it. Cells are square,
+/// sized by `options.size_pixels` (clamped to `32..=128`, default `72`); `None` leaves a cell
+/// empty, and a [`Tile`] fades its layer by its opacity.
+///
+/// # Errors
+///
+/// Fails when the layer, cell, or column counts are out of bounds, a tile names a missing layer
+/// or has an opacity outside `(0, 1]`, a download or pixel budget check fails, `FFmpeg` cannot
+/// encode within its 25-second deadline, or the output exceeds the attachment budget.
+pub async fn compose_grid(
+  http: &Client,
+  layers: &[Layer],
+  cells: &[Option<Tile>],
+  columns: usize,
+  cache: Option<&Url>,
+  options: RenderOptions,
+) -> Result<Image> {
+  anyhow::ensure!(
+    (1..=MAX_INPUTS).contains(&layers.len()),
+    "use 1–32 grid layers"
+  );
+  anyhow::ensure!(
+    (1..=MAX_GRID_CELLS).contains(&cells.len())
+      && columns > 0
+      && cells.len().is_multiple_of(columns),
+    "use 1–32 grid cells in full rows"
+  );
+  anyhow::ensure!(
+    cells
+      .iter()
+      .flatten()
+      .all(|tile| { tile.layer < layers.len() && tile.opacity > 0.0 && tile.opacity <= 1.0 }),
+    "grid tiles must name a layer and have an opacity in (0, 1]"
+  );
+
+  let temp = tempfile::tempdir()?;
+  let assets = stage_stills(http, layers, cache, temp.path()).await?;
+  let mut uses = vec![0usize; assets.len()];
+  for tile in cells.iter().flatten() {
+    if let Some(count) = uses.get_mut(tile.layer) {
+      *count += 1;
+    }
+  }
+  let filters = grid_filters(&uses, cells, columns, &options);
+  let output = temp.path().join("gauge-emote.png");
+  let bytes = tokio::time::timeout(Duration::from_secs(25), async {
+    let mut command = Command::new("ffmpeg");
+    command
+      .kill_on_drop(true)
+      .stdin(Stdio::null())
+      .stdout(Stdio::null())
+      .stderr(Stdio::piped());
+    command.args([
+      "-nostdin",
+      "-y",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-filter_complex_threads",
+      "1",
+    ]);
+    for asset in &assets {
+      command.args([
+        "-protocol_whitelist",
+        "file,pipe",
+        "-format_whitelist",
+        IMAGE_FORMATS,
+        "-threads",
+        "1",
+        "-max_pixels",
+        "4194304",
+      ]);
+      command.arg("-i").arg(&asset.path);
+    }
+    command
+      .arg("-filter_complex")
+      .arg(filters)
+      .args([
+        "-map",
+        "[out]",
+        "-an",
+        "-threads",
+        "1",
+        "-frames:v",
+        "1",
+        "-fs",
+      ])
+      .arg(MAX_ATTACHMENT.to_string())
+      .args(["-c:v", "png", "-pix_fmt", "rgba"])
+      .arg(&output);
+    let status = command.output().await?;
+    anyhow::ensure!(
+      status.status.success(),
+      "FFmpeg could not render the grid: {}",
+      String::from_utf8_lossy(&status.stderr)
+    );
+    anyhow::ensure!(
+      fs::metadata(&output).await?.len() <= MAX_ATTACHMENT as u64,
+      "grid image is too large"
+    );
+    Ok::<_, anyhow::Error>(fs::read(&output).await?)
+  })
+  .await
+  .context("FFmpeg exceeded its 25-second rendering budget")??;
+
+  Ok(Image {
+    bytes,
+    filename: "gauge-emote.png",
+  })
+}
+
+/// Downloads and probes each layer once for a still render, within the byte and pixel budgets.
+///
+/// # Errors
+///
+/// Fails on a download, probe, or write failure, inputs above 20 MiB, or decoded source pixels
+/// above the budget.
+async fn stage_stills(
+  http: &Client,
+  layers: &[Layer],
+  cache: Option<&Url>,
+  directory: &Path,
+) -> Result<Vec<Asset>> {
+  let mut total_bytes = 0usize;
+  let mut source_pixels = 0u64;
+  let mut assets: Vec<Asset> = Vec::with_capacity(layers.len());
+  for batch in layers.chunks(4) {
+    let downloads = batch.iter().map(|layer| fetch(http, layer, cache));
+    for download in join_all(downloads).await {
+      let (bytes, ext) = download?;
+      total_bytes += bytes.len();
+      anyhow::ensure!(
+        total_bytes <= 20 * 1024 * 1024,
+        "composition inputs exceed 20 MiB"
+      );
+      let file = directory.join(format!("g{}.{ext}", assets.len()));
+      fs::write(&file, bytes).await?;
+      let (info, _duration_ms) = inspect(&file).await?;
+      source_pixels = source_pixels.saturating_add(u64::from(info.width) * u64::from(info.height));
+      assets.push(Asset {
+        info,
+        duration_ms: None,
+        path: file,
+        overlay: false,
+        webp_animation: None,
+      });
+    }
+  }
+  anyhow::ensure!(
+    source_pixels <= MAX_SOURCE_PIXELS,
+    "grid exceeds the decoded pixel budget"
+  );
+  Ok(assets)
+}
+
+/// Builds the grid filter graph: one split per used input, faded tiles, and overlays on a card.
+///
+/// `uses[i]` counts the tiles that show input `i`; inputs with no tile are left unconnected.
+fn grid_filters(
+  uses: &[usize],
+  cells: &[Option<Tile>],
+  columns: usize,
+  options: &RenderOptions,
+) -> String {
+  let cell = u32::from(options.size_pixels.unwrap_or(72).clamp(32, 128));
+  let rows = cells.len().div_ceil(columns.max(1));
+  let span = |count: usize| {
+    let count = u32::try_from(count).unwrap_or(u32::MAX);
+    count
+      .saturating_mul(cell)
+      .saturating_add(count.saturating_add(1).saturating_mul(GRID_GAP))
+  };
+  let (width, height) = (span(columns), span(rows));
+  let mut filters = Vec::with_capacity(uses.len() + 2 * cells.len() + 2);
+  for (input, &count) in uses.iter().enumerate() {
+    if count == 0 {
+      continue;
+    }
+    let mut outputs = String::new();
+    for copy in 0..count {
+      #[expect(
+        clippy::let_underscore_must_use,
+        reason = "Writing into a String cannot fail"
+      )]
+      let _ = write!(outputs, "[u{input}_{copy}]");
+    }
+    filters.push(format!(
+      "[{input}:v]trim=end_frame=1,setpts=PTS-STARTPTS,format=rgba,\
+      scale={cell}:{cell}:force_original_aspect_ratio=decrease,\
+      pad={cell}:{cell}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,setsar=1,\
+      split={count}{outputs}"
+    ));
+  }
+  filters.push(format!(
+    "color=c=0x161b22ff:s={width}x{height}:r=1:d=1,format=rgba[card0]"
+  ));
+  let mut next_copy = vec![0usize; uses.len()];
+  let mut card = 0usize;
+  for (position, tile) in cells.iter().enumerate() {
+    let Some(tile) = tile else { continue };
+    let Some(copy) = next_copy.get_mut(tile.layer) else {
+      continue;
+    };
+    let source = format!("u{}_{copy}", tile.layer);
+    *copy += 1;
+    let faded = format!("t{position}");
+    if tile.opacity < 1.0 {
+      filters.push(format!(
+        "[{source}]colorchannelmixer=aa={:.6}[{faded}]",
+        tile.opacity
+      ));
+    } else {
+      filters.push(format!("[{source}]null[{faded}]"));
+    }
+    let (row, column) = (position / columns.max(1), position % columns.max(1));
+    let x = GRID_GAP + u32::try_from(column).unwrap_or(0) * (cell + GRID_GAP);
+    let y = GRID_GAP + u32::try_from(row).unwrap_or(0) * (cell + GRID_GAP);
+    filters.push(format!(
+      "[card{card}][{faded}]overlay=x={x}:y={y}:format=auto[card{}]",
+      card + 1
+    ));
+    card += 1;
+  }
+  if let Some(color) = options.border {
+    filters.push(format!(
+      "[card{card}]pad=iw+8:ih+8:4:4:color=0x{color:06x}[out]"
+    ));
+  } else {
+    filters.push(format!("[card{card}]null[out]"));
+  }
+  filters.join(";")
 }
 
 /// First video stream dimensions and its number of image packets.

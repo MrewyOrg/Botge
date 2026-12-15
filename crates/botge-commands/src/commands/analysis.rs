@@ -285,7 +285,7 @@ fn settle(
   }
 }
 
-const fn outcome_metric(error: AnalysisError) -> AnalysisOutcome {
+pub(super) const fn outcome_metric(error: AnalysisError) -> AnalysisOutcome {
   match error {
     AnalysisError::Busy => AnalysisOutcome::Busy,
     AnalysisError::Unavailable => AnalysisOutcome::Unavailable,

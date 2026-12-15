@@ -6,7 +6,8 @@ sidebar:
 ---
 
 The analysis sidecar (`analysis/`, `compose.analysis.yaml`) powers `/path-emote` using an exact 1D
-Euclidean harmonic lattice path integral between two non-overlay catalog endpoints.
+Euclidean harmonic lattice path integral between two non-overlay catalog endpoints, and
+`/gauge-emote` for the `SU(3)` lattice gauge tiers (Parts II and III).
 
 ## Mathematical model
 
@@ -30,6 +31,23 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
    optionally attaching a dark-mode worldline & continuum convergence diagram ($640 \times 240$ PNG,
    $\le 128\text{ KiB}$).
 
+## Gauge tiers in Botge
+
+- **`/gauge-emote mosaic` (Part II)**: in planar axial gauge the plaquettes of an $L_r \times L_t$
+  lattice ($2 \le L_r, L_t \le 6$, at most 30 plaquettes so one composition holds every tile) are
+  independent, each with density $\propto \exp((\beta/3)\,\mathrm{Re}\,\mathrm{Tr}\,U)$ against Haar
+  measure. The sidecar draws eigenphases from the Weyl density $|\Delta(\theta)|^2
+  \exp((\beta/3)\,\mathrm{Re}\,\mathrm{Tr}\,U)$ by exact rejection against the uniform torus (bound
+  $27$), conjugates by a Haar frame, and snaps each normalized trace $w \in [-1/2, 1]$ to the whole
+  name-ordered catalog through $\pi^{\mathrm{SU}}_M$. The mean plaquette estimates $u_{1,0}(\beta)$
+  and the loop of the whole grid has exact expectation $u_{1,0}(\beta)^{L_r L_t}$, both shown
+  against the kernel-checked intervals.
+- **`/gauge-emote confine` (Part III)**: a deterministic card from the six strong-coupling rows of
+  `tab:su3d-evaluated`. Tube tiles fade by the area factor $e^{-\sigma_{\mathrm{sc}} d}$ and the
+  glueball row by $e \cdot e^{-m_G d}$, using the certified lower bounds so both opacities remain
+  upper bounds. Part III certifies only $\beta \le 1/400$, where links are almost Haar-random, so
+  the card samples nothing and makes no sidecar call.
+
 ## HTTP contract & bot integration
 
 - `GET /healthz`: unauthenticated `{"status": "ok", "backend": "numpy-cpu"}`.
@@ -42,6 +60,12 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
   `include_diagram`; returns `trajectory`, coordinates, dispersion $\kappa$, `prefactor_ratio`,
   classical & sample actions, discrete & continuum midpoint observables, and optional
   `diagram_png_b64`.
+- `POST /v1/wilson`: accepts `pool_size` (`2..=1024`), `width` and `height` (`2..=6`, product at
+  most 30), a certified `beta_num`/`beta_den`, and optional `seed`; returns row-major `tiles`, each
+  plaquette's eigenphases, normalized trace, and `SU(3)` matrix, the ordered `loop_trace`, and
+  `mean_trace`. `MosaicPlan::resolve` checks every matrix is unitary with unit determinant and
+  matches its eigenphases, re-projects every trace bit for bit, and recomputes the loop product and
+  mean before rendering.
 - `crates/botge-analysis` enforces a 3-second deadline, at most 4 in-flight requests, and a 256 KiB
   response cap, with no retries and **zero classical fallback**: if `BOTGE_ANALYSIS_URL` is offline,
   rejects input, or returns an invalid trajectory, `/path-emote` deletes the placeholder reply and

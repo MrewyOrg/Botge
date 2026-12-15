@@ -90,8 +90,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `crates/botge-quantum`: quantum emote register budget, pool planner, and Q# sidecar client.
 - `crates/botge-chemistry`: 32-substrate organic atlas, compatibility bitmasks, pool planner, and
   RDKit sidecar client.
-- `crates/botge-analysis`: `(lowercase name, id)` endpoint-covering pool planner, closed-form
-  worldline verifier, and harmonic path-integral sidecar client.
+- `crates/botge-analysis`: `(lowercase name, id)` pool planner, closed-form worldline and `SU(3)`
+  plaquette verifiers, certified flux-tube card, and analysis sidecar client.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
@@ -113,11 +113,11 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` (`--paranoid` optional) verifiers
   ([guide](chemistry/README.md), [rules](chemistry/AGENTS.md),
   [spec](chemistry/docs/botge-chemistry.tex)).
-- `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral sidecar and
-  zero-backdoor Lean 4/SymPy+Z3/mpmath proofs covering Part I (harmonic path integral), Part II (2D
-  SU(3) Wilson lattice gauge theory), and Part III (D-dim SU(3) area law, glueball mass gap, and
-  weak-coupling bridges), run via `botge-dev proofs analysis` (`--paranoid` optional)
-  ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
+- `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral and 2D SU(3)
+  plaquette sidecar and zero-backdoor Lean 4/SymPy+Z3/mpmath proofs covering Part I (harmonic path
+  integral), Part II (2D SU(3) Wilson lattice gauge theory), and Part III (D-dim SU(3) area law,
+  glueball mass gap, and weak-coupling bridges), run via `botge-dev proofs analysis` (`--paranoid`
+  optional) ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
   [spec](analysis/docs/botge-analysis.tex)).
 - `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all three
   science sidecars.
