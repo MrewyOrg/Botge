@@ -9,16 +9,21 @@ public import BotgeAnalysisLean.SU3DAreaLaw
 public import BotgeAnalysisLean.SU3DTransferTrace
 
 /-!
-# D-Dimensional Strong-Coupling Glueball Mass Gap and OS Spectral Gap (`thm:su3d-glueball-gap`)
+# D-Dimensional Strong-Coupling Glueball Correlator Clustering (`thm:su3d-glueball-gap`)
 
-Proves the strong-coupling connected inverse-Boltzmann two-plaquette glueball correlator
+Proves the strong-coupling connected inverse-Boltzmann two-plaquette correlator
 exponential decay `|⟨O_{p₁} O_{p₂}⟩_c| ≤ e · exp(-m_G(D, β) · dist(t₁, t₂))` for
 `5 * plaqMaxDeg D * exp(1/2) * η(β) < 1`, where
 `m_G(D, β) = -4 log (5 * plaqMaxDeg D * exp(1/2) * η(β))`, via cluster inclusion-exclusion,
 `temporal_slab_card_ge_girth` (`≥ 4` plaquettes per crossed temporal slab), and tilted
 Kotecký–Preiss bounds (`kotecky_preiss_connected_decay`), together with asymptotic growth
-`m_G(D, β) → ∞` as `β → 0⁺` and the OS transfer-operator spectral gap
-`su3d_os_glueball_spectral_gap`.
+`m_G(D, β) → ∞` as `β → 0⁺`, and the general OS effective-mass bound
+`su3d_os_effective_mass_ge_decay_rate`.
+
+`m_G` is a lower bound on the clustering rate of the single observable `O_p`, not a mass gap:
+nothing here proves a spectral gap of the transfer operator, and
+`su3d_os_effective_mass_ge_decay_rate` only relates a decay rate assumed for some state to that
+state's effective masses.
 -/
 
 namespace BotgeAnalysisLean
@@ -28,9 +33,10 @@ namespace BotgeAnalysisLean
 open Complex Matrix MeasureTheory
 open scoped InnerProductSpace
 
-/-! ### Strong-Coupling Glueball Mass-Gap Rate -/
+/-! ### Strong-Coupling Clustering-Rate Lower Bound -/
 
-/-- Strong-coupling glueball mass-gap lower bound in `D` dimensions (`D ≥ 3`):
+/-- Strong-coupling lower bound on the clustering rate of the inverse-Boltzmann plaquette
+correlator in `D` dimensions (`D ≥ 3`), not a bound on a glueball mass:
 `m_G(D, β) = -4 log(5 · Δ_D · e^{1/2} · η(β))`, matching the `4`-plaquette temporal slab
 girth lower bound of a closed non-dangling surface (`temporal_slab_card_ge_girth`). -/
 noncomputable def su3dGlueballGapLB (D : ℕ) (β : ℝ) : ℝ :=
@@ -665,7 +671,7 @@ private theorem abs_exp_sub_one_le_two_mul {x : ℝ} (hx : |x| ≤ 1 / 2) :
     linarith
 
 open scoped Classical in
-/-- Strong-coupling connected glueball correlator exponential decay for spatial plaquettes
+/-- Strong-coupling connected inverse-Boltzmann plaquette correlator decay for spatial plaquettes
 `p₁, p₂` in `D ≥ 3` dimensions on a periodic torus `L α ≥ 4`:
 `⟨O_{p₁} O_{p₂}⟩_c ≤ e · exp(-m_G(D, β) · su3dTimeDist (L 0) t₁ t₂)`
 under `5 * plaqMaxDeg D * exp(1/2) * su3dEta β < 1`. -/
@@ -1221,7 +1227,7 @@ theorem su3d_glueball_correlator_decay {D : ℕ} {L : Fin D → ℕ} (hD : 3 ≤
             (Real.exp_pos _).le
     _ = Real.exp 1 * Real.exp (-su3dGlueballGapLB D β * (d : ℝ)) := by ring
 
-/-! ### OS Transfer-Operator Spectral Gap from Correlator Decay (`thm:su3d-glueball-gap`) -/
+/-! ### OS Effective Mass Bounded by an Assumed Decay Rate (`thm:su3d-glueball-gap`) -/
 
 private theorem sum_osEffectiveMass_telescope {H : Type*} [NormedAddCommGroup H]
     [InnerProductSpace ℂ H] (T : H →L[ℂ] H) (ψ : H)
@@ -1237,10 +1243,11 @@ private theorem sum_osEffectiveMass_telescope {H : Type*} [NormedAddCommGroup H]
     rw [show t₀ + (N + 1) = t₀ + N + 1 by omega]
     ring
 
-/-- Osterwalder–Schrader transfer-operator spectral gap extraction: any state `ψ` in the `D`-dim
-Hilbert space with positive OS correlators decaying at rate `m` satisfies `m ≤ osEffectiveMass` at
-every Euclidean step and `osCorrelator T ψ 1 ≤ exp(-m) · osCorrelator T ψ 0`. -/
-theorem su3d_os_glueball_spectral_gap (d : ℕ) (L_s : Fin d → ℕ) {β m C₀ : ℝ}
+/-- Osterwalder–Schrader effective-mass bound: any state `ψ` in the `D`-dim Hilbert space with
+positive OS correlators decaying at rate `m` satisfies `m ≤ osEffectiveMass` at every Euclidean
+step and `osCorrelator T ψ 1 ≤ exp(-m) · osCorrelator T ψ 0`. The decay is assumed, not proved, so
+this gives no spectral gap of `T` on its own. -/
+theorem su3d_os_effective_mass_ge_decay_rate (d : ℕ) (L_s : Fin d → ℕ) {β m C₀ : ℝ}
     (hβ : 0 ≤ β) (hC₀ : 0 < C₀) (ψ : Lp ℂ 2 (linkHaarD d L_s))
     (hpos_corr : ∀ t : ℕ, 0 < osCorrelator (su3dTransferOp d L_s β) ψ t)
     (hdecay : ∀ t : ℕ, osCorrelator (su3dTransferOp d L_s β) ψ t ≤ C₀ * Real.exp (-m * (t : ℝ))) :

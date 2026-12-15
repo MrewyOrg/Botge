@@ -1132,7 +1132,7 @@ theorem thm_su3d_glueball_gap :
     by intro D L hD hL β hβ hstrong p₁ p₂ hp₁ hp₂
        exact BotgeAnalysisLean.su3d_glueball_correlator_decay hD hL hβ hstrong p₁ p₂ hp₁ hp₂,
     by intro d L_s β m C₀ hβ hC₀ ψ hpos hdec
-       exact BotgeAnalysisLean.su3d_os_glueball_spectral_gap d L_s hβ hC₀ ψ hpos hdec,
+       exact BotgeAnalysisLean.su3d_os_effective_mass_ge_decay_rate d L_s hβ hC₀ ψ hpos hdec,
     by intro D L A x μ ν ρ hμν hνρ
        exact BotgeAnalysisLean.abelian_bianchi_cube A x hμν hνρ,
     by intro θ₁ θ₂; exact BotgeAnalysisLean.su3_diag_plaquette_quad_bound θ₁ θ₂,

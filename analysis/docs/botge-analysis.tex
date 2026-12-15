@@ -44,8 +44,9 @@ This document specifies that path integral exactly and proves it in Lean~4 with
 Mathlib~\cite{deMouraUllrich2021,Mathlib2020}, with no unverified axioms or backdoors. On the
 default lattice (\( N = 7 \), \( T = 2 \), \( \omega = 1 \)) the discrete Mehler prefactor sits
 \( 0.66\% \) above its continuum value, \( D_N / D_\infty = 1.0066 \), and the midpoint observable
-\( {\langle {\phi(T/2)}^2 \rangle}_N = 0.3773 \) trails the continuum's \( 0.3808 \) by a gap the
-proofs bound uniformly by \( \cO(a^2) \).
+\( {\langle {\phi(T/2)}^2 \rangle}_N = 0.3773 \) trails the continuum's \( 0.3808 \). The proofs
+show that this gap closes as \( N \to \infty \) and bound the lattice dispersion error by
+\( \omega^3 a^2 / 24 \); they give no rate for the observable itself.
 \textbf{Parts~II and~III} carry the same machinery (affine embeddings, reflection positivity,
 transfer operators, and \( 2^{-80} \) fixed-point certificates) to \( \SU \) Wilson lattice gauge
 theory, first on a two-dimensional torus and then in \( D \ge 3 \) dimensions, where they
@@ -120,8 +121,8 @@ edges as likely as their neighbours. The answer also reports the classical actio
 observables, and Botge recomputes each from its closed form before it trusts the sampler.
 
 The rest of Part~I makes each step exact: the embedding and walls (\cref{def:embedding}), the
-Mehler kernel behind \( \phi_{\mathrm{cl}} \) and the fluctuations, the \( \cO(a^2) \) continuum
-limit, reflection positivity, and the certified numbers. The framework below shows how Parts~II
+Mehler kernel behind \( \phi_{\mathrm{cl}} \) and the fluctuations, the continuum limit with its
+\( \cO(a^2) \) dispersion bound, reflection positivity, and the certified numbers. The framework below shows how Parts~II
 and~III reuse it.
 
 \tableofcontents
@@ -135,7 +136,8 @@ and~III reuse it.
 \( T \in \{1, 2, 3, 4\} \), frequency \( \omega \in \{0.5, 1, 2\} \), and interior slices
 \( N \in \{2,\dots,14\} \), establishing the discrete Dirichlet Laplacian eigensystem, exact
 saddle-point factorization, closed-form Mehler determinant and Green's inverse, Gibbs
-normalization, uniform \( \cO(a^2) \) continuum convergence of \( F[\phi] = {\phi(T/2)}^2 \),
+normalization, a global \( \cO(a^2) \) dispersion bound with continuum convergence of
+\( F[\phi] = {\phi(T/2)}^2 \),
 multi-slice Osterwalder--Schrader reflection positivity together with exact lattice Hermite
 diagonalization and spectral gap \( \kappa(a,\omega) \) of \( T_{a,\omega} \) on \( L^2(\R) \),
 and kernel-checked \( 2^{-80} \) certificates.
@@ -208,7 +210,7 @@ exclusively for spatial Polyakov-loop separation on the two-torus.
     Transfer operator & \( T_{a,\omega} \) on \( L^2(\R) \) & \( T_\beta \) on \( L^2(\SU^L) \) & \( T_D \ge 0 \) on \( L^2(\SU^{|E_s|}) \) \\
     Expansion tool & Mehler eigenbasis & Migdal characters & Koteck\'{y}--Preiss \& Penrose trees \\
     Mass / area rate & Gap \( \kappa(a,\omega) > 0 \) & Tension \( \sigma_{1,0}(\beta) > 0 \) & \( \sigma_{\mathrm{sc}}(D,\beta) > 0 \), \( m_G(D,\beta) > 0 \) \\
-    Weak coupling & \( \cO(a^2) \) continuum & \( \mathrm{YM}_2 \) Casimir scaling & \( D=2 \) equiv., Abelian Bianchi, Cartan \( \Delta_n \) \\
+    Weak coupling & \( \cO(a^2) \) dispersion & \( \mathrm{YM}_2 \) Casimir scaling & \( D=2 \) equiv., Abelian Bianchi, Cartan \( \Delta_n \) \\
     Shared foundation & \multicolumn{3}{l}{\texttt{Embedding.lean}, \texttt{TransferOperator.lean}, \texttt{FixedInterval.lean}} \\
     \bottomrule
   \end{tabular}
@@ -290,9 +292,9 @@ trapezoidal transfer-kernel discretization:
   \qquad \phi_0 \coloneqq x_a,\quad \phi_{N+1} \coloneqq x_b.
 \end{equation}
 Because adjacent terms contribute symmetrically at each slice, \( S_N \) possesses exact
-reflection symmetry, strictly positive-definite quadratic Hessian \( A_N \), and \( \cO(a^2) \)
-continuum discretization error even at small interior slice counts (\( N \in [2, 14] \),
-default \( N = 7 \)).
+reflection symmetry, a strictly positive-definite quadratic Hessian \( A_N \), and a lattice
+dispersion within \( \omega^3 a^2 / 24 \) of \( \omega \) (\cref{thm:continuum-limit}) even at small
+interior slice counts (\( N \in [2, 14] \), default \( N = 7 \)).
 
 \section{Deterministic Catalog Embedding and Admissible Domain}\label{sec:embedding}
 
