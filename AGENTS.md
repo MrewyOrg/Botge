@@ -90,8 +90,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `crates/botge-quantum`: quantum emote register budget, pool planner, and Q# sidecar client.
 - `crates/botge-chemistry`: 32-substrate organic atlas, compatibility bitmasks, pool planner, and
   RDKit sidecar client.
-- `crates/botge-analysis`: `(fnv1a64(id), id)` base pool planner, discrete worldline verifier, and
-  harmonic path-integral sidecar client.
+- `crates/botge-analysis`: `(lowercase name, id)` endpoint-covering pool planner, closed-form
+  worldline verifier, and harmonic path-integral sidecar client.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,

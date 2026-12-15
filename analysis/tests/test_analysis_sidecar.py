@@ -97,6 +97,26 @@ def test_embedding_roundtrip_and_clamping() -> None:
         assert measure.project_grid(pool_size, 5.0) == pool_size - 1
 
 
+def test_reflecting_walls_mirror_tails_back_into_the_field() -> None:
+    """The fold is the identity inside `[-2, 2]`, mirrors at both walls, and has period 8."""
+    for phi in (-2.0, -1.25, 0.0, 0.5, 2.0):
+        assert measure.reflect_field(phi) == phi
+    assert measure.reflect_field(2.5) == pytest.approx(1.5)
+    assert measure.reflect_field(-2.5) == pytest.approx(-1.5)
+    assert measure.reflect_field(6.0) == pytest.approx(-2.0)
+    assert measure.reflect_field(9.0) == pytest.approx(measure.reflect_field(1.0))
+    for phi in (-7.3, -3.1, -0.4, 1.9, 2.6, 5.5):
+        folded = measure.reflect_field(phi)
+        assert -2.0 <= folded <= 2.0
+        assert measure.reflect_field(-4.0 - phi) == pytest.approx(folded)
+        assert measure.reflect_field(4.0 - phi) == pytest.approx(folded)
+    for pool_size in (2, 17, 1024):
+        assert measure.project_worldline(pool_size, -2.5) == measure.project_grid(pool_size, -1.5)
+        assert measure.project_worldline(pool_size, 2.5) == measure.project_grid(pool_size, 1.5)
+    with pytest.raises(ValueError, match='phi must be finite'):
+        measure.reflect_field(float('nan'))
+
+
 def test_measure_domain_errors() -> None:
     """Measure helpers reject out-of-domain parameters cleanly."""
     with pytest.raises(ValueError, match='pool_size'):
@@ -361,7 +381,9 @@ def test_http_endpoints_evaluation_and_validation() -> None:
         assert len(traj) == 9
         assert traj[0] == 2
         assert traj[-1] == 19
-        assert len(cast('list[float]', body_plain['interior_coords'])) == 7
+        interior = cast('list[float]', body_plain['interior_coords'])
+        assert len(interior) == 7
+        assert traj[1:-1] == [measure.project_worldline(24, phi) for phi in interior]
         assert len(cast('list[float]', body_plain['classical_coords'])) == 7
         assert body_plain['diagram_png_b64'] is None
         assert math.isclose(cast('float', body_plain['step_size']), 0.25)

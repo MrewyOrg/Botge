@@ -101,19 +101,20 @@ theorem su3ProjectGrid_clamp_hi {M : ℕ} (hM : 2 ≤ M) {w : ℝ} (hw : 1 ≤ w
     (su3ProjectGrid M hM w).1 = M - 1 :=
   affineProjectGrid_clamp_hi (by norm_num : -(1 / 2 : ℝ) < 1) hM hw
 
-/-- Bundled `def:su3-embedding` theorem, inheriting Part I's label-independent catalog order. -/
+/-- Bundled `def:su3-embedding` theorem, inheriting Part I's lowercased name catalog order. -/
 theorem def_su3_embedding (M L_r L_t bN bD : ℕ) (i : Fin M)
     (hAdm : SU3AdmissibleParams M L_r L_t bN bD) :
-    (∀ {α β : Type} (hash : α → UInt64) (id : α) (l₁ l₂ : β),
-        Function.Injective (orderKey hash) ∧
-          orderKey hash (LabeledId.mk id l₁).id = orderKey hash (LabeledId.mk id l₂).id) ∧
+    (∀ {α β κ : Type} (fold : β → κ) (id : α) (l₁ l₂ : β),
+        (∀ x y : LabeledId α β, orderKey fold x = orderKey fold y → x.id = y.id) ∧
+          (fold l₁ = fold l₂ →
+            orderKey fold (LabeledId.mk id l₁) = orderKey fold (LabeledId.mk id l₂))) ∧
       L_r * L_t ≤ su3MaxPlaquettes ∧
       (-(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1) ∧
       (∀ a b : Fin M, a.1 < b.1 → su3TraceGrid M a < su3TraceGrid M b) ∧
       su3ProjectGrid M hAdm.1 (su3TraceGrid M i) = i ∧
       (∀ w : ℝ, w ≤ -(1 / 2 : ℝ) → (su3ProjectGrid M hAdm.1 w).1 = 0) ∧
       (∀ w : ℝ, 1 ≤ w → (su3ProjectGrid M hAdm.1 w).1 = M - 1) :=
-  ⟨fun hash _ _ _ => ⟨orderKey_injective hash, rfl⟩,
+  ⟨fun fold id _ _ => ⟨fun _ _ h => orderKey_id_eq fold h, orderKey_fold_invariant fold id⟩,
     su3_plaquettes_bounded hAdm, su3TraceGrid_mem_Icc hAdm.1 i,
     fun _ _ h => su3TraceGrid_strictMono hAdm.1 h,
     su3ProjectGrid_gridCoord hAdm.1 i, fun _ h => su3ProjectGrid_clamp_lo hAdm.1 h,

@@ -32,7 +32,9 @@ Reacts two catalog emotes under organic chemistry rules using the CPU-only RDKit
 ## `/path-emote`
 
 Samples a harmonic Euclidean path-integral worldline between two non-overlay catalog emotes using
-the CPU-only analysis sidecar.
+the CPU-only analysis sidecar. Emotes sit on the field in alphabetical order, so the reply walks
+through the alphabet from `start` to `end`; any enabled non-overlay emote works as an endpoint, even
+in catalogs above 1024 emotes.
 
 | Option    | Type    | Default | Description                                                      |
 | --------- | ------- | ------- | ---------------------------------------------------------------- |

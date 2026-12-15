@@ -67,17 +67,30 @@ namespace BotgeAnalysisLean.Paper
 open Filter Matrix Topology
 
 /-- Label `def:embedding`. -/
-theorem def_embedding {α β : Type} [LinearOrder α] (hash : α → UInt64)
-    (M : ℕ) (hM : 2 ≤ M) (i : Fin M) (id : α) (label₁ label₂ : β) :
-    Function.Injective (orderKey hash) ∧
-      (∀ z : α, (orderLt hash id z ↔ orderLt hash id z)) ∧
-      orderKey hash (LabeledId.mk id label₁).id = orderKey hash (LabeledId.mk id label₂).id ∧
+theorem def_embedding {α β κ : Type} [LinearOrder α] [LinearOrder κ] (fold : β → κ)
+    (M : ℕ) (hM : 2 ≤ M) (i : Fin M) (x y : LabeledId α β) (id : α) (l₁ l₂ : β) :
+    (orderKey fold x = orderKey fold y → x.id = y.id) ∧
+      ¬ orderLt fold x x ∧
+      (∀ z : LabeledId α β, orderLt fold x y → orderLt fold y z → orderLt fold x z) ∧
+      (orderLt fold x y ∨ orderKey fold x = orderKey fold y ∨ orderLt fold y x) ∧
+      (fold l₁ = fold l₂ →
+        orderKey fold (LabeledId.mk id l₁) = orderKey fold (LabeledId.mk id l₂)) ∧
+      (∀ W n s e : ℕ, W ≤ n → s ≤ e → e < n → e - s + 1 ≤ W →
+        windowStart W n s e ≤ s ∧ e < windowStart W n s e + W ∧
+          windowStart W n s e + W ≤ n) ∧
+      (∀ W s e : ℕ, 2 ≤ W → s ≤ e → W - 1 ≤ e - s →
+        stridePos W s e 0 = s ∧ stridePos W s e (W - 1) = e ∧
+          ∀ k : ℕ, stridePos W s e k < stridePos W s e (k + 1)) ∧
       (-2 ≤ gridCoord M i ∧ gridCoord M i ≤ 2) ∧
       (∀ a b : Fin M, a.1 < b.1 → gridCoord M a < gridCoord M b) ∧
       projectGrid M hM (gridCoord M i) = i ∧
-      (∀ φ : ℝ, φ ≤ -2 → (projectGrid M hM φ).1 = 0) ∧
-      (∀ φ : ℝ, 2 ≤ φ → (projectGrid M hM φ).1 = M - 1) :=
-  BotgeAnalysisLean.def_embedding hash M hM i id label₁ label₂
+      (∀ φ : ℝ, -2 ≤ reflectField φ ∧ reflectField φ ≤ 2) ∧
+      (∀ φ : ℝ, -2 ≤ φ → φ ≤ 2 → reflectField φ = φ) ∧
+      (∀ φ : ℝ, reflectField (-4 - φ) = reflectField φ ∧ reflectField (4 - φ) = reflectField φ) ∧
+      worldlineProject M hM (gridCoord M i) = i ∧
+      (∀ φ : ℝ, worldlineProject M hM (-4 - φ) = worldlineProject M hM φ) ∧
+      (∀ φ : ℝ, worldlineProject M hM (4 - φ) = worldlineProject M hM φ) :=
+  BotgeAnalysisLean.def_embedding fold M hM i x y id l₁ l₂
 
 /-- Label `thm:laplacian-spectrum`. -/
 theorem thm_laplacian_spectrum (n : ℕ) {a : ℝ} (ha : 0 < a) (ω : ℝ) :
@@ -252,9 +265,10 @@ theorem prop_certificate :
 /-- Label `def:su3-embedding`. -/
 theorem def_su3_embedding (M L_r L_t bN bD : ℕ) (i : Fin M)
     (hAdm : SU3AdmissibleParams M L_r L_t bN bD) :
-    (∀ {α β : Type} (hash : α → UInt64) (id : α) (l₁ l₂ : β),
-        Function.Injective (orderKey hash) ∧
-          orderKey hash (LabeledId.mk id l₁).id = orderKey hash (LabeledId.mk id l₂).id) ∧
+    (∀ {α β κ : Type} (fold : β → κ) (id : α) (l₁ l₂ : β),
+        (∀ x y : LabeledId α β, orderKey fold x = orderKey fold y → x.id = y.id) ∧
+          (fold l₁ = fold l₂ →
+            orderKey fold (LabeledId.mk id l₁) = orderKey fold (LabeledId.mk id l₂))) ∧
       L_r * L_t ≤ su3MaxPlaquettes ∧
       (-(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1) ∧
       (∀ a b : Fin M, a.1 < b.1 → su3TraceGrid M a < su3TraceGrid M b) ∧

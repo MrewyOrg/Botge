@@ -35,11 +35,98 @@
 \maketitle
 
 \begin{abstract}
-We specify and formally verify three lattice-regularized Euclidean path-integral tiers in Lean~4
-and Mathlib~\cite{deMouraUllrich2021,Mathlib2020} with zero unverified axioms or backdoors, built
-on a shared pipeline of affine grid embeddings, exponential-Gram and separable-kernel reflection
-positivity, exact transfer-operator diagonalization, and kernel-checked \( 2^{-80} \) fixed-point
-certificates.
+Pick two pictures from a named catalogue. Botge lines the catalogue up alphabetically on the
+interval \( [-2, 2] \), pins the Euclidean path of a quantum harmonic oscillator at the two picks,
+and samples one path across \( N \) time slices. Each slice snaps to its nearest picture, so the
+answer is a short film that wanders from the first picture to the second
+(\cref{fig:worldline-example}).
+This document specifies that path integral exactly and proves it in Lean~4 with
+Mathlib~\cite{deMouraUllrich2021,Mathlib2020}, with no unverified axioms or backdoors. On the
+default lattice (\( N = 7 \), \( T = 2 \), \( \omega = 1 \)) the discrete Mehler prefactor sits
+\( 0.66\% \) above its continuum value, \( D_N / D_\infty = 1.0066 \), and the midpoint observable
+\( {\langle {\phi(T/2)}^2 \rangle}_N = 0.3773 \) trails the continuum's \( 0.3808 \) by a gap the
+proofs bound uniformly by \( \cO(a^2) \).
+\textbf{Parts~II and~III} carry the same machinery (affine embeddings, reflection positivity,
+transfer operators, and \( 2^{-80} \) fixed-point certificates) to \( \SU \) Wilson lattice gauge
+theory, first on a two-dimensional torus and then in \( D \ge 3 \) dimensions, where at strong
+coupling they prove an area law and a glueball mass gap with kernel-checked values such as
+\( \sigma_{\mathrm{sc}}(4, 0.001) \in (1.332109, 1.332110) \) and
+\( m_G(4, 0.001) \in (7.208451, 7.208452) \). Part~I runs in Botge; Parts~II and~III are formal
+mathematics only.
+\end{abstract}
+
+\section*{A Worldline Between Two Pictures}\label{sec:example}
+\addcontentsline{toc}{section}{A Worldline Between Two Pictures}
+
+Take a catalogue of five pictures named \texttt{Aww}, \texttt{Bonk}, \texttt{Clap},
+\texttt{Dance}, and \texttt{Ez}.
+Sorted by lowercase name they sit at \( x = -2, -1, 0, 1, 2 \). Ask for a path from
+\texttt{Aww} to \texttt{Ez} with \( N = 7 \) interior slices, horizon \( T = 2 \), and frequency
+\( \omega = 1 \), so each slice lasts \( a = T / (N + 1) = 1/4 \).
+
+\begin{figure}[!ht]
+  \centering
+  \begin{tikzpicture}[x=1.1cm, y=0.72cm]
+    \fill[BotgeTint] (0,-2.7) rectangle (8,-2);
+    \fill[BotgeTint] (0,2) rectangle (8,2.4);
+    \foreach \level/\name in {-2/Aww, -1/Bonk, 0/Clap, 1/Dance, 2/Ez}{%
+      \draw[BotgeInk!25] (0,\level) -- (8,\level);
+      \node[anchor=east, font=\scriptsize\color{BotgeInk}] at (-0.1,\level) {\texttt{\name}};
+    }
+    \draw[BotgeMark, very thick] (0,-2) -- (8,-2);
+    \draw[BotgeMark, very thick] (0,2) -- (8,2);
+    \foreach \slice in {0,1,2,3,4,5,6,7,8}{%
+      \node[font=\scriptsize\color{BotgeInk}] at (\slice,-3.0) {\( \slice \)};
+    }
+    \node[font=\scriptsize\color{BotgeInk}] at (4,-3.45) {slice \( k \) (time \( t = k/4 \))};
+    \draw[BotgeInk!70, dashed, thick] plot coordinates {(0,-2) (1,-1.400) (2,-0.887)
+      (3,-0.430) (4,0) (5,0.430) (6,0.887) (7,1.400) (8,2)};
+    \draw[BotgeMark, thick] plot coordinates {(0,-2) (1,-1.304) (2,-2.155) (3,-0.824)
+      (4,-0.813) (5,-0.346) (6,0.117) (7,0.514) (8,2)};
+    \draw[-{Latex[length=1.5mm]}, BotgeMark] (2.08,-2.155) to[bend right=60] (2.08,-1.845);
+    \fill[BotgeMark] (2,-2.155) circle (1.4pt);
+    \draw[BotgeMark, fill=BotgeSurface] (2,-1.845) circle (1.4pt);
+    \foreach \slice/\value/\snap in {1/-1.304/-1, 3/-0.824/-1, 4/-0.813/-1, 5/-0.346/0,
+      6/0.117/0, 7/0.514/1}{%
+      \fill[BotgeMark] (\slice,\value) circle (1.4pt);
+      \draw[BotgeInk, thick] (\slice,\snap) circle (3pt);
+    }
+    \draw[BotgeInk, thick] (2,-2) circle (3pt);
+    \fill[BotgeInk] (0,-2) circle (2pt);
+    \fill[BotgeInk] (8,2) circle (2pt);
+  \end{tikzpicture}
+  \caption{One worldline from \texttt{Aww} to \texttt{Ez}: the dashed
+    classical path, a sampled path (solid), the overshoot at slice~2 mirrored back inside the wall,
+    and the picture each slice snaps to (rings).}\label{fig:worldline-example}
+\end{figure}
+
+The path of least action is
+\( \phi_{\mathrm{cl}} = (-1.400, -0.887, -0.430, 0, 0.430, 0.887, 1.400) \). It cuts the corner:
+the potential \( \frac{1}{2}\omega^2\phi^2 \) pulls every slice towards the middle picture. Quantum
+fluctuations scatter a sample around it, here
+\( (-1.304, -2.155, -0.824, -0.813, -0.346, 0.117, 0.514) \). The second slice overshoots the wall at
+\( -2 \); the reflecting fold \( \rho \) mirrors it back to \( -1.845 \), and the projection
+\( \pi_M \) snaps every slice to its nearest picture:
+\[
+  \texttt{Aww} \to \texttt{Bonk} \to \texttt{Aww} \to \texttt{Bonk} \to \texttt{Bonk}
+  \to \texttt{Clap} \to \texttt{Clap} \to \texttt{Dance} \to \texttt{Ez}.
+\]
+Clamping instead of mirroring would pile every overshoot onto the edge picture; the wall keeps the
+edges as likely as their neighbours. The answer also reports the classical action
+\( S_N(\phi_{\mathrm{cl}}) = 5.301 \), the prefactor ratio \( 1.0066 \), and both midpoint
+observables, and Botge recomputes each from its closed form before it trusts the sampler.
+
+The rest of Part~I makes each step exact: the embedding and walls (\cref{def:embedding}), the
+Mehler kernel behind \( \phi_{\mathrm{cl}} \) and the fluctuations, the \( \cO(a^2) \) continuum
+limit, reflection positivity, and the certified numbers. The framework below shows how Parts~II
+and~III reuse it.
+
+\tableofcontents
+
+\section*{Unified Framework and Notation}\label{sec:framework}
+\addcontentsline{toc}{section}{Unified Framework and Notation}
+
+\paragraph{What is verified.}
 \textbf{Part~I} treats the \( 0+1 \)-dimensional discrete Euclidean harmonic oscillator over
 \( \R^N \) with boundary points \( x_a, x_b \in [-2, 2] \), time horizon
 \( T \in \{1, 2, 3, 4\} \), frequency \( \omega \in \{0.5, 1, 2\} \), and interior slices
@@ -70,18 +157,13 @@ exponential clustering of the inverse-Boltzmann glueball correlator with transfe
 gap \( m_G(D,\beta) \), weak-coupling \( D = 2 \) and Abelian Cartan-Laplacian bridges, and six
 kernel-checked \( 2^{-80} \) strong-coupling certificates in \( D \in \{3, 4\} \) matching
 \texttt{spec.json}.
-\end{abstract}
 
-\tableofcontents
-
-\section*{Unified Framework and Notation}\label{sec:framework}
-\addcontentsline{toc}{section}{Unified Framework and Notation}
-
+\paragraph{Shared architecture.}
 All three tiers share a single formal architecture spanning discretization, positivity, spectral
 analysis, and numerical certification:
 \begin{enumerate}
   \item \emph{Shared affine embedding (\texttt{Embedding.lean}):} finite catalog objects are ordered
-  deterministically by \( (\mathrm{fnv1a64}(\mathrm{id}), \mathrm{id}) \) and mapped onto
+  deterministically by \( (\mathrm{lower}(\mathrm{name}), \mathrm{id}) \) and mapped onto
   uniform affine grids \( g_{[u,v],M}(i) = u + \frac{v-u}{M-1} i \) with nearest-index
   projections \( \pi_{[u,v],M} \), specialized to \( [-2,2] \) in Part~I and
   \( [-\tfrac{1}{2}, 1] \) in Part~II\@.
@@ -148,7 +230,7 @@ exclusively for spatial Polyakov-loop separation on the two-torus.
   ]
     \node[base] (base) at (0,0) {%
       \textbf{Shared Foundations}\\[2pt]
-      \texttt{Embedding.lean} (\(\mathrm{fnv1a64}\)) \(\cdot\)
+      \texttt{Embedding.lean} (name order, walls) \(\cdot\)
       \texttt{TransferOperator.lean} (OS + \texttt{SeparableKernel}) \(\cdot\)
       \texttt{FixedInterval.lean} (\( 2^{-80} \))%
     };
@@ -211,11 +293,12 @@ default \( N = 7 \)).
 
 \section{Deterministic Catalog Embedding and Admissible Domain}\label{sec:embedding}
 
-Each deduplicated catalog item maps deterministically into \( [-2, 2] \) purely from its
-canonical UTF-8 identifier string using the fixed 64-bit FNV-1a offset basis
-\texttt{0xcbf29ce484222325} and prime \verb|0x0100000001b3|.
+Each deduplicated catalog item takes its place on the field by name: the pool sorts items by
+Unicode-lowercased name and breaks ties by canonical identifier, so grid neighbours are
+alphabetical neighbours and a worldline reads as a walk through the alphabet. A catalogue with more
+than \( 1024 \) items keeps a \( 1024 \)-item slice that always holds both endpoints.
 
-\begin{definition}[Admissible domain, order invariance, and grid projection]\label{def:embedding}
+\begin{definition}[Admissible domain, name order, pool slice, grid projection, and walls]\label{def:embedding}
 For any closed interval \( [u, v] \) with \( u < v \) and resolution \( M \in \N \) satisfying
 \( 2 \le M \le 1024 \), define the generic affine grid and nearest-grid projection
 \[
@@ -230,14 +313,28 @@ In Part~I, let interior slice count \( N \in \N \) satisfy \( 2 \le N \le 14 \),
 \( T \in \{1, 2, 3, 4\} \), and frequency \( \omega \in \{0.5, 1, 2\} \).
 \begin{enumerate}
   \item \emph{Total layer budget:} total trajectory length satisfies \( N + 2 \le 16 \le 32 \).
-  \item \emph{Label-independent total order:} ordering catalog identifiers by
-  \( \mathrm{key}(\mathrm{id}) = (\mathrm{fnv1a64}(\mathrm{id}), \mathrm{id}) \) under
-  lexicographic order is injective and independent of human display names.
+  \item \emph{Lowercased name order:} ordering catalog items \( x \) by
+  \( \mathrm{key}(x) = (\mathrm{lower}(\mathrm{name}_x), \mathrm{id}_x) \) under lexicographic order
+  is a strict total order (irreflexive, transitive, and trichotomous up to equal keys) in which
+  equal keys force equal identifiers, and a rename that changes
+  only letter case (\( \mathrm{lower}(\ell_1) = \mathrm{lower}(\ell_2) \)) leaves the key unchanged.
+  \item \emph{Endpoint-covering pool slice:} among \( n > W = 1024 \) sorted items with endpoint
+  positions \( s \le e \), if \( e - s + 1 \le W \) the pool is the contiguous window starting at
+  \( w \coloneqq \min\bigl(\max(0, s - \lfloor (W - (e - s + 1))/2 \rfloor),\, n - W\bigr) \),
+  which satisfies \( w \le s \) and \( e < w + W \le n \); otherwise it is the \( W \) strided
+  positions \( p_k \coloneqq s + \lfloor k (e - s)/(W - 1) \rfloor \), \( 0 \le k < W \), which
+  satisfy \( p_0 = s \), \( p_{W-1} = e \), and \( p_k < p_{k+1} \).
   \item \emph{Symmetric grid and projection:} the embedding instantiates
   \( x_i \coloneqq g_{[-2,2],M}(i) = -2 + \frac{4i}{M - 1} \in [-2, 2] \) (strictly increasing in
   \( i \)) and nearest-grid projection \( \pi_M \coloneqq \pi_{[-2,2],M} \), which satisfies
-  \( \pi_M(x_i) = i \), \( \pi_M(\phi) = 0 \) for \( \phi \le -2 \), and
-  \( \pi_M(\phi) = M - 1 \) for \( \phi \ge 2 \).
+  \( \pi_M(x_i) = i \).
+  \item \emph{Reflecting walls:} with \( f(t) \coloneqq t \) for \( t \le 4 \) and
+  \( f(t) \coloneqq 8 - t \) otherwise, the fold
+  \( \rho(x) \coloneqq -2 + f\bigl(8\,\mathrm{frac}((x + 2)/8)\bigr) \) maps \( \R \) into
+  \( [-2, 2] \), fixes \( [-2, 2] \) pointwise, and mirrors at both walls,
+  \( \rho(-4 - x) = \rho(x) = \rho(4 - x) \). The worldline projection
+  \( \pi_M \circ \rho \) therefore satisfies \( (\pi_M \circ \rho)(x_i) = i \) and
+  \( (\pi_M \circ \rho)(-4 - x) = (\pi_M \circ \rho)(x) = (\pi_M \circ \rho)(4 - x) \).
 \end{enumerate}
 \end{definition}
 
@@ -480,8 +577,8 @@ where \( U_{\square} = U_{e_1} U_{e_2} U_{e_3}^{-1} U_{e_4}^{-1} \) denotes the 
 plaquette holonomy around face \( \square \).
 
 \begin{definition}[Admissible \( \SU \) domain and normalized trace grid]\label{def:su3-embedding}
-Inheriting the \( 2 \le M \le 1024 \) resolution bound and label-independent
-\( (\mathrm{fnv1a64}(\mathrm{id}), \mathrm{id}) \) total order of~\cref{def:embedding}, let
+Inheriting the \( 2 \le M \le 1024 \) resolution bound and lowercased
+\( (\mathrm{lower}(\mathrm{name}), \mathrm{id}) \) total order of~\cref{def:embedding}, let
 rectangular lattice dimensions \( L_r, L_t \in \N \) satisfy \( 2 \le L_r \le 6 \) and
 \( 2 \le L_t \le 6 \) with exact rational coupling
 \( \beta = \beta_{\mathrm{num}}/\beta_{\mathrm{den}} \in \{1/2, 1, 2, 3, 4, 6, 9, 12, 18\} \).

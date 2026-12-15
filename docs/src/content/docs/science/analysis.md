@@ -10,18 +10,21 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 
 ## Mathematical model
 
-1. **Label-independent embedding**: `crates/botge-analysis` filters deduplicated non-overlay base
-   emotes and orders the first `1024` entries by `(fnv1a64(id), id)`, mapping index $i \in [0, M)$
-   onto $[-2, 2]$.
+1. **Alphabetical embedding**: `crates/botge-analysis` filters deduplicated non-overlay emotes,
+   orders them by `(lowercase name, id)`, and maps index $i \in [0, M)$ onto $[-2, 2]$, so grid
+   neighbours are alphabetical neighbours. Above `1024` emotes the pool keeps a `1024`-emote slice
+   that always holds both endpoints: a window centred on them when they are at most `1024` apart,
+   otherwise both endpoints plus evenly strided emotes between them.
 2. **Symmetric transfer action**: On $N \in [2, 14]$ interior time slices (default $7$) over horizon
    $T \in \{1, 2, 3, 4\}$ (default $2$) with frequency $\omega \in \{0.5, 1.0, 2.0\}$ (default
    $1.0$) and spacing $a = T/(N + 1)$, the discrete action decomposes cleanly into the classical
    saddle $\phi_{\mathrm{cl}} = A_N^{-1} b_N$ plus centered Gaussian fluctuations with Mehler
    Green's covariance $G_N = A_N^{-1}$.
 3. **Cholesky Gaussian bridge**: The sidecar samples $\phi = \phi_{\mathrm{cl}} + L_N^{-\top} z$ ($z
-   \sim \mathcal{N}(0, I_N)$), projects interior field coordinates back to catalog indices, and
-   evaluates the canonical observable $F[\phi] = \phi(T/2)^2$ alongside the Mehler continuum
-   prefactor ratio $D_N / D_\infty$.
+   \sim \mathcal{N}(0, I_N)$), folds each interior coordinate back into $[-2, 2]$ with reflecting
+   walls (so overshoots mirror instead of piling onto the edge emote), snaps it to the nearest
+   catalog index, and evaluates the canonical observable $F[\phi] = \phi(T/2)^2$ alongside the
+   Mehler continuum prefactor ratio $D_N / D_\infty$.
 4. **Worldline visualization**: `/path-emote` renders a looping animated WebP with a bottom
    slice-progress bar (`animate = true`, default) or a horizontal strip (`animate = false`),
    optionally attaching a dark-mode worldline & continuum convergence diagram ($640 \times 240$ PNG,
@@ -42,7 +45,9 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 - `crates/botge-analysis` enforces a 3-second deadline, at most 4 in-flight requests, and a 256 KiB
   response cap, with no retries and **zero classical fallback**: if `BOTGE_ANALYSIS_URL` is offline,
   rejects input, or returns an invalid trajectory, `/path-emote` deletes the placeholder reply and
-  explains the failure ephemerally.
+  explains the failure ephemerally. `Plan::resolve` recomputes every deterministic field (boundary
+  coordinates, spacing, dispersion, classical saddle, prefactor ratio, both actions, both
+  observables) from its closed form and re-projects each sampled slice before it renders anything.
 
 ## Formal proofs & checks
 
