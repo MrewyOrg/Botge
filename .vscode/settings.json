@@ -150,9 +150,12 @@
   "terminal.integrated.tabs.title": "botge${separator}${process}",
 
   // Rust
-  "rust-analyzer.check.allTargets": true,
-  "rust-analyzer.check.command": "clippy",
+  // Keep editor checks scoped to fast single-crate `cargo check` so opening the multi-crate
+  // workspace does not saturate CPU/RAM. Run full Clippy via `.venv/bin/botge-dev rust` and CI.
+  "rust-analyzer.check.allTargets": false,
+  "rust-analyzer.check.command": "check",
   "rust-analyzer.check.extraArgs": ["--locked"],
+  "rust-analyzer.check.workspace": false,
 
   // Python helpers use an isolated, pinned environment and the same strict checks as CI.
   "python.analysis.useDefaultExcludes": false,
@@ -203,6 +206,9 @@
   "intellij.projects": [
     { "type": "gradle", "path": "file:///$PROJECT_DIR$/android/build.gradle.kts" }
   ],
+  // Prevent vscjava.vscode-gradle (if installed globally) from spawning a duplicate Gradle daemon
+  // alongside JetBrains.kotlin-server.
+  "gradle.autoDetect": "off",
 
   // C# (windows/). The Roslyn language server and C# Dev Kit load Botge.slnx.
   // `dotnet format` in CI uses windows/.editorconfig, and the C# extension formats with that too.
@@ -366,8 +372,9 @@
   "opa.bundleMode": false,
   "opa.checkOnSave": true,
   "opa.formatter": "opa-fmt",
-  // Regal shows the same lints as `regal lint` in lint-staged, using .regal.yaml.
-  "opa.languageServers": ["regal"],
+  // Note: tsandall.opa v0.26+ ignores deprecated `opa.languageServers` and always launches Regal,
+  // which continuously scans the monorepo. Enable tsandall.opa only when editing Dockerfile.rego
+  // (e.g., via `.vscode/profiles/security.code-profile`); lint-staged (`regal lint`) and CI still enforce .regal.yaml.
   "opa.strictMode": true,
 
   // Docker

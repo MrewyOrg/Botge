@@ -54,6 +54,8 @@
     "christian-kohler.npm-intellisense",
     // Community Kotlin server; JetBrains.kotlin-server is the official replacement.
     "fwcd.kotlin",
+    // JetBrains.kotlin-server handles Gradle; running both spawns duplicate Gradle JVMs on startup.
+    "vscjava.vscode-gradle",
     // IntelliCode uploads completion data. The C# extension and C# Dev Kit are enough.
     "ms-dotnettools.vscodeintellicode-csharp",
     // Deprecated in the Marketplace; swiftlang.swift-vscode replaces them.
