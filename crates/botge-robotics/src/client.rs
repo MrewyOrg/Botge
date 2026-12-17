@@ -81,7 +81,7 @@ impl RoboticsClient {
   /// Returns [`RoboticsError::Busy`] when concurrency is saturated, [`RoboticsError::Refused`] for
   /// 4xx responses, [`RoboticsError::Unavailable`] for transport, timeout, or 5xx errors, and
   /// [`RoboticsError::Invalid`] for oversized or malformed JSON bodies.
-  pub async fn compose(
+  pub async fn compose_rollout(
     &self,
     request: &ComposeRolloutRequest,
   ) -> Result<ComposeRolloutResponse, RoboticsError> {

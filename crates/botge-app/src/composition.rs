@@ -157,6 +157,37 @@ impl Application {
     Ok(Layer::emote_at(emote, scale))
   }
 
+  /// Extracts one 64×64 PNG thumbnail per emote while holding a render permit.
+  ///
+  /// The permit is dropped before this function returns, so a later sidecar call does not keep a
+  /// render slot.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error when every render slot is busy, a saved emote cannot be refreshed, or
+  /// thumbnail rendering fails. An emote without an allowlisted image yields `None`.
+  pub async fn emote_thumbnails(
+    &self,
+    emotes: &[Emote],
+    scale: u16,
+    cache: Option<&Url>,
+  ) -> Result<Vec<Option<Vec<u8>>>> {
+    let Ok(permit) = self.render_slot.try_acquire() else {
+      anyhow::bail!("Botge is rendering too many emotes right now. Try again shortly.");
+    };
+    let mut thumbnails = Vec::with_capacity(emotes.len());
+    for emote in emotes {
+      let Some(layer) = self.layer_for(emote, scale).await? else {
+        thumbnails.push(None);
+        continue;
+      };
+      let png = rendering::thumbnail_png(self.client.http(), &layer, cache).await?;
+      thumbnails.push(Some(png));
+    }
+    drop(permit);
+    Ok(thumbnails)
+  }
+
   /// Resolves the input in order and holds a render permit through the download and composition.
   ///
   /// A `7tv:` token resolves by ID when individual 7TV additions are enabled. Other tokens

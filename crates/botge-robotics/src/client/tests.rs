@@ -89,12 +89,12 @@ async fn handles_ok_refused_unavailable_invalid_and_url() -> anyhow::Result<()> 
   .await?;
   let prefixed = reqwest::Url::parse(&format!("{url}prefix"))?;
   let ok_client = RoboticsClient::new(&prefixed, Secret::new("good"))?;
-  let response = ok_client.compose(&sample_req()).await?;
+  let response = ok_client.compose_rollout(&sample_req()).await?;
   assert_eq!(response.num_columns, 1);
 
   let bad_auth = RoboticsClient::new(&prefixed, Secret::new("wrong"))?;
   assert_eq!(
-    bad_auth.compose(&sample_req()).await.unwrap_err(),
+    bad_auth.compose_rollout(&sample_req()).await.unwrap_err(),
     RoboticsError::Refused
   );
 
@@ -105,7 +105,7 @@ async fn handles_ok_refused_unavailable_invalid_and_url() -> anyhow::Result<()> 
   .await?;
   let bad_json = RoboticsClient::new(&bad_json_url, None)?;
   assert_eq!(
-    bad_json.compose(&sample_req()).await.unwrap_err(),
+    bad_json.compose_rollout(&sample_req()).await.unwrap_err(),
     RoboticsError::Invalid
   );
 
@@ -116,14 +116,14 @@ async fn handles_ok_refused_unavailable_invalid_and_url() -> anyhow::Result<()> 
   .await?;
   let err500 = RoboticsClient::new(&err500_url, None)?;
   assert_eq!(
-    err500.compose(&sample_req()).await.unwrap_err(),
+    err500.compose_rollout(&sample_req()).await.unwrap_err(),
     RoboticsError::Unavailable
   );
 
   let truncated_url = raw_response(b"HTTP/1.1 200 OK\r\ncontent-length: 64\r\n\r\n{\"num").await?;
   let truncated = RoboticsClient::new(&truncated_url, None)?;
   assert_eq!(
-    truncated.compose(&sample_req()).await.unwrap_err(),
+    truncated.compose_rollout(&sample_req()).await.unwrap_err(),
     RoboticsError::Unavailable
   );
 
@@ -178,7 +178,10 @@ async fn enforces_url_timeout_body_limit_and_concurrency_cap() -> anyhow::Result
   .await?;
   let fast_timeout = RoboticsClient::with_timeout(&slow_url, None, Duration::from_millis(30))?;
   assert_eq!(
-    fast_timeout.compose(&sample_req()).await.unwrap_err(),
+    fast_timeout
+      .compose_rollout(&sample_req())
+      .await
+      .unwrap_err(),
     RoboticsError::Unavailable
   );
 
@@ -192,7 +195,7 @@ async fn enforces_url_timeout_body_limit_and_concurrency_cap() -> anyhow::Result
   .await?;
   let big_client = RoboticsClient::new(&big_url, None)?;
   assert_eq!(
-    big_client.compose(&sample_req()).await.unwrap_err(),
+    big_client.compose_rollout(&sample_req()).await.unwrap_err(),
     RoboticsError::Invalid
   );
   let log_text = logs.text()?;
@@ -216,12 +219,18 @@ async fn enforces_in_flight_concurrency_cap() -> anyhow::Result<()> {
     .acquire_many(u32::try_from(MAX_IN_FLIGHT)?)
     .await?;
   assert_eq!(
-    busy_client.compose(&sample_req()).await.unwrap_err(),
+    busy_client
+      .compose_rollout(&sample_req())
+      .await
+      .unwrap_err(),
     RoboticsError::Busy
   );
   drop(held);
   assert_eq!(
-    busy_client.compose(&sample_req()).await.unwrap_err(),
+    busy_client
+      .compose_rollout(&sample_req())
+      .await
+      .unwrap_err(),
     RoboticsError::Unavailable
   );
   Ok(())

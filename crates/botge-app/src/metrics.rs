@@ -24,7 +24,7 @@ const RENDER_BUCKETS: [(u64, &str); 9] = [
 ];
 
 /// Discord command labels; any other name is recorded as `other`.
-const COMMANDS: [&str; 12] = [
+const COMMANDS: [&str; 13] = [
   "emote-compose",
   "emote-shortcuts",
   "clear-messages",
@@ -37,6 +37,7 @@ const COMMANDS: [&str; 12] = [
   "Save Quote",
   "Delete Saved Quote",
   "emote-stack",
+  "robot-emote",
 ];
 
 /// How a composition request ended.
@@ -132,6 +133,34 @@ impl ChemistryOutcome {
   }
 }
 
+/// How a `/robot-emote` rollout ended, before the reply is edited.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum RoboticsOutcome {
+  /// The sidecar returned a rollout that passed closed-form verification.
+  Built,
+  /// Too many robotics requests were already waiting on the sidecar.
+  Busy,
+  /// The sidecar could not be reached, timed out, or returned 5xx.
+  Unavailable,
+  /// The sidecar rejected the request.
+  Refused,
+  /// The sidecar's answer failed validation.
+  Invalid,
+}
+
+impl RoboticsOutcome {
+  /// The exposition label value.
+  const fn label(self) -> &'static str {
+    match self {
+      Self::Built => "built",
+      Self::Busy => "busy",
+      Self::Unavailable => "unavailable",
+      Self::Refused => "refused",
+      Self::Invalid => "invalid",
+    }
+  }
+}
+
 /// How a `/path-emote` evaluation or `/gauge-emote mosaic` sample ended, before rendering.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum AnalysisOutcome {
@@ -172,6 +201,7 @@ struct State {
   chemistry: BTreeMap<ChemistryOutcome, u64>,
   analysis: BTreeMap<AnalysisOutcome, u64>,
   gauge: BTreeMap<AnalysisOutcome, u64>,
+  robotics: BTreeMap<RoboticsOutcome, u64>,
   requests: BTreeMap<(String, u16), u64>,
   render_buckets: [u64; RENDER_BUCKETS.len()],
   render_count: u64,
@@ -225,6 +255,11 @@ impl Metrics {
   /// Counts how one `/gauge-emote mosaic` sample ended.
   pub fn gauge(&self, outcome: AnalysisOutcome) {
     self.update(|state| *state.gauge.entry(outcome).or_default() += 1);
+  }
+
+  /// Counts how one `/robot-emote` rollout ended.
+  pub fn robotics(&self, outcome: RoboticsOutcome) {
+    self.update(|state| *state.robotics.entry(outcome).or_default() += 1);
   }
 
   /// Counts a composition outcome. Image outcomes also record their duration.
@@ -296,6 +331,12 @@ impl Metrics {
       "gauge_mosaics_total",
       "SU(3) plaquette mosaic emote samples by outcome.",
       state.gauge.iter().map(|(o, c)| (o.label(), c)),
+    );
+    outcome_family(
+      &mut lines,
+      "robotics_rollouts_total",
+      "3D emote-compose rollouts by outcome.",
+      state.robotics.iter().map(|(o, c)| (o.label(), c)),
     );
     family(
       &mut lines,

@@ -895,3 +895,37 @@ async fn compose_grid_refuses_an_empty_layer_list_before_downloading() -> Result
   assert!(error.to_string().contains("grid layers"), "{error}");
   Ok(())
 }
+
+#[tokio::test]
+async fn renders_a_64_pixel_thumbnail_and_rejects_an_unrecognized_download() -> Result<()> {
+  let png = std::sync::Arc::new(crate::tests::png_pixel()?);
+  let pixels = std::sync::Arc::clone(&png);
+  let server = crate::tests::TestServer::start(Router::new().route(
+    "/7tv/emote/{id}/2x.png",
+    get(
+      move |axum::extract::Path(id): axum::extract::Path<String>| {
+        let pixels = std::sync::Arc::clone(&pixels);
+        async move {
+          if id == "thumb" {
+            pixels.as_ref().clone()
+          } else {
+            b"not-an-image".to_vec()
+          }
+        }
+      },
+    ),
+  ))
+  .await?;
+  let http = Client::new();
+  let layer = Layer::emote(&botge_test_support::example("Thumb", "thumb")).context("layer")?;
+  let thumbnail = thumbnail_png(&http, &layer, Some(&server.origin)).await?;
+  assert!(thumbnail.starts_with(b"\x89PNG"));
+  assert!(thumbnail.len() <= 16 * 1024);
+  let broken = Layer::emote(&botge_test_support::example("Broken", "broken")).context("layer")?;
+  let error = thumbnail_png(&http, &broken, Some(&server.origin))
+    .await
+    .err()
+    .context("expected an unrecognized image")?;
+  assert!(error.to_string().contains("unrecognized"), "{error}");
+  Ok(())
+}

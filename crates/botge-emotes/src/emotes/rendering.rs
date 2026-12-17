@@ -213,6 +213,72 @@ pub async fn original(http: &Client, layer: &Layer, cache: Option<&Url>) -> Resu
   Ok(Image { bytes, filename })
 }
 
+/// Downloads one layer and returns a 64×64 padded PNG thumbnail.
+///
+/// The download uses the CDN allowlist and byte cap. `FFmpeg` reads only the staged local file
+/// and writes one PNG frame to its stdout pipe.
+///
+/// # Errors
+///
+/// Returns an error when the download, probe, or `FFmpeg` invocation fails, or when the PNG is
+/// larger than 16 KiB.
+pub async fn thumbnail_png(http: &Client, layer: &Layer, cache: Option<&Url>) -> Result<Vec<u8>> {
+  let (bytes, extension) = fetch(http, layer, cache).await?;
+  let temp = tempfile::tempdir().context("could not stage the thumbnail")?;
+  let input = temp.path().join(format!("source.{extension}"));
+  fs::write(&input, &bytes).await?;
+  let _probe = inspect(&input).await?;
+  let mut command = Command::new("ffmpeg");
+  command
+    .kill_on_drop(true)
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+  command.args([
+    "-nostdin",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-protocol_whitelist",
+    "file,pipe",
+    "-format_whitelist",
+    IMAGE_FORMATS,
+    "-threads",
+    "1",
+    "-i",
+  ]);
+  command.arg(&input);
+  command.args([
+    "-frames:v",
+    "1",
+    "-vf",
+    "scale=64:64:force_original_aspect_ratio=decrease,pad=64:64:(ow-iw)/2:(oh-ih)/2:color=0x00000000",
+    "-f",
+    "image2pipe",
+    "-vcodec",
+    "png",
+    "-",
+  ]);
+  let output = tokio::time::timeout(Duration::from_secs(25), command.output())
+    .await
+    .context("FFmpeg exceeded its 25-second thumbnail budget")?
+    .context("could not run FFmpeg")?;
+  let stderr = String::from_utf8_lossy(&output.stderr);
+  anyhow::ensure!(
+    output.status.success(),
+    "FFmpeg could not render the thumbnail: {stderr}"
+  );
+  anyhow::ensure!(
+    output.stdout.len() <= 16 * 1024,
+    "thumbnail exceeds 16384 bytes"
+  );
+  anyhow::ensure!(
+    output.stdout.starts_with(b"\x89PNG\r\n\x1a\n"),
+    "thumbnail is not a PNG"
+  );
+  Ok(output.stdout)
+}
+
 /// Output choices shared by slash commands and message shortcuts.
 #[derive(Debug)]
 pub struct RenderOptions {
