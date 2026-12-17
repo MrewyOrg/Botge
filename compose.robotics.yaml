@@ -1,0 +1,34 @@
+services:
+  robotics:
+    image: ${BOTGE_ROBOTICS_IMAGE:-mrewy/botge-robotics}
+    mem_limit: 512m
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    environment:
+      - BOTGE_ROBOTICS_SECRET=${BOTGE_ROBOTICS_SECRET:-}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/app/.venv/bin/python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3093/healthz', timeout=2)"
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+  botge:
+    environment:
+      # Optional; /robot-emote reports an error if robotics is offline.
+      - BOTGE_ROBOTICS_URL=http://robotics:3093
+      - BOTGE_ROBOTICS_SECRET=${BOTGE_ROBOTICS_SECRET:-}

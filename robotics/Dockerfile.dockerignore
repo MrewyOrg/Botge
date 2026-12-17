@@ -1,0 +1,15 @@
+**
+!.python-version
+!LICENSE.txt
+!pyproject.toml
+!uv.lock
+!robotics/controller.py
+!robotics/depict.py
+!robotics/kinematics.py
+!robotics/layout.py
+!robotics/server.py
+!robotics/simulator.py
+!robotics/spec_builder.py
+!sidecars/sidecar_auth.py
+**/__pycache__/
+**/.env*

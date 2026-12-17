@@ -1,0 +1,722 @@
+"""CPU perspective renderer for the MuJoCo emote-compose rollout."""
+
+from __future__ import annotations
+
+import io
+import math
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
+
+import numpy as np
+from layout import (
+    BAG_RIM_Z,
+    BAG_X,
+    BAG_Y,
+    RAIL_TOP_Z,
+    STAGE_Y,
+    TILE_DEPTH_BASE,
+    TILE_DEPTH_OV,
+    TILE_H,
+    TILE_W,
+    Z_BASE,
+)
+from PIL import Image, ImageDraw, ImageFont
+from spec_builder import (
+    BAG_INNER_X0,
+    BAG_INNER_X1,
+    BAG_INNER_Y0,
+    BAG_INNER_Y1,
+    FINGER_CLOSED_X,
+    FINGER_PAD_M,
+    GRIP_OPEN_M,
+    PEDESTAL_RADIUS_M,
+    RAIL_HALF_X,
+    RAIL_HALF_Y,
+    RAIL_OFFSET_Y,
+    WALL_THICKNESS_M,
+)
+
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+    from simulator import RolloutTrace
+
+CANVAS_W: Final[int] = 480
+CANVAS_H: Final[int] = 270
+EYE: Final[tuple[float, float, float]] = (-0.20, -1.28, 0.72)
+TARGET: Final[tuple[float, float, float]] = (-0.08, -0.22, 0.14)
+UP: Final[tuple[float, float, float]] = (0.0, 0.0, 1.0)
+FOVY_DEG: Final[float] = 38.0
+BG: Final[str] = '#0e1117'
+CARD: Final[str] = '#161b22'
+BORDER: Final[str] = '#30363d'
+FG: Final[str] = '#e9edf4'
+MUTED: Final[str] = '#8b949e'
+ACCENT: Final[str] = '#58a6ff'
+GREEN: Final[str] = '#3fb950'
+ORANGE: Final[str] = '#f78166'
+SPRITE_PX: Final[int] = 64
+WEBP_QUALITY: Final[int] = 80
+WEBP_QUALITY_FALLBACK: Final[int] = 65
+WEBP_FRAME_MS: Final[int] = 67
+WEBP_METHOD: Final[int] = 4
+MAX_WEBP_BYTES: Final[int] = 512 * 1024
+MAX_STRIP_BYTES: Final[int] = 256 * 1024
+MAX_DIAGRAM_BYTES: Final[int] = 128 * 1024
+DIAGRAM_W: Final[int] = 640
+DIAGRAM_H: Final[int] = 240
+STRIP_BUILD_FRAMES: Final[int] = 4
+DEPTH_EPSILON: Final[float] = 1e-4
+AXIS_LIMIT: Final[float] = 0.9
+GRID_X_MAX: Final[float] = 0.8
+GRID_Y_MAX: Final[float] = 0.4
+MIN_POLYLINE: Final[int] = 2
+SHADOW_ASPECT: Final[float] = 0.45
+PALETTE_COLORS: Final[int] = 64
+OFFSCREEN: Final[tuple[float, float]] = (-1.0, -1.0)
+LIGHT: Final[tuple[float, float, float]] = (-0.25, -0.55, 0.80)
+Vec3 = tuple[float, float, float]
+Rgb = tuple[int, int, int]
+
+_FOCAL: Final[float] = (CANVAS_H / 2.0) / math.tan(math.radians(FOVY_DEG) / 2.0)
+
+
+def _unit(vector: NDArray[np.float64]) -> NDArray[np.float64]:
+    return vector / np.linalg.norm(vector)
+
+
+def _camera() -> tuple[
+    NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]
+]:
+    eye = np.asarray(EYE, dtype=np.float64)
+    forward = _unit(np.asarray(TARGET, dtype=np.float64) - eye)
+    right = _unit(np.cross(forward, np.asarray(UP, dtype=np.float64)))
+    cam_up = _unit(np.cross(right, forward))
+    return eye, right, cam_up, forward
+
+
+_EYE, _RIGHT, _CAM_UP, _FORWARD = _camera()
+_LIGHT = _unit(np.asarray(LIGHT, dtype=np.float64))
+
+
+def _rgb(hex_color: str) -> Rgb:
+    value = hex_color.removeprefix('#')
+    return (int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16))
+
+
+def project(pt_3d: Vec3) -> tuple[float, float, float]:
+    """Project a world point to `(u, v, depth)` with the fixed 3/4 camera."""
+    rel = np.asarray(pt_3d, dtype=np.float64) - _EYE
+    depth = float(np.dot(rel, _FORWARD))
+    if depth <= DEPTH_EPSILON:
+        return (OFFSCREEN[0], OFFSCREEN[1], depth)
+    u_coord = CANVAS_W / 2.0 + _FOCAL * float(np.dot(rel, _RIGHT)) / depth
+    v_coord = CANVAS_H / 2.0 - _FOCAL * float(np.dot(rel, _CAM_UP)) / depth
+    return (u_coord, v_coord, depth)
+
+
+def find_perspective_coeffs(
+    dst_quad: tuple[Vec2, ...],
+    src_quad: tuple[Vec2, ...],
+) -> tuple[float, ...]:
+    """Solve the 8x8 map from canvas quad `dst_quad` back to sprite quad `src_quad`."""
+    matrix = np.zeros((8, 8), dtype=np.float64)
+    rhs = np.zeros(8, dtype=np.float64)
+    for index, ((x_coord, y_coord), (u_coord, v_coord)) in enumerate(
+        zip(dst_quad, src_quad, strict=True)
+    ):
+        matrix[index * 2] = [
+            x_coord,
+            y_coord,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            -u_coord * x_coord,
+            -u_coord * y_coord,
+        ]
+        rhs[index * 2] = u_coord
+        matrix[index * 2 + 1] = [
+            0.0,
+            0.0,
+            0.0,
+            x_coord,
+            y_coord,
+            1.0,
+            -v_coord * x_coord,
+            -v_coord * y_coord,
+        ]
+        rhs[index * 2 + 1] = v_coord
+    solved = np.linalg.solve(matrix, rhs)
+    return tuple(float(value) for value in solved)
+
+
+Vec2 = tuple[float, float]
+
+
+def _lambert(color: Rgb, normal: Vec3) -> Rgb:
+    shade = 0.28 + 0.72 * max(
+        0.0,
+        normal[0] * float(_LIGHT[0]) + normal[1] * float(_LIGHT[1]) + normal[2] * float(_LIGHT[2]),
+    )
+    return (int(color[0] * shade), int(color[1] * shade), int(color[2] * shade))
+
+
+def _transform(center: Vec3, rotation: tuple[float, ...], local: Vec3) -> Vec3:
+    x_coord = rotation[0] * local[0] + rotation[1] * local[1] + rotation[2] * local[2]
+    y_coord = rotation[3] * local[0] + rotation[4] * local[1] + rotation[5] * local[2]
+    z_coord = rotation[6] * local[0] + rotation[7] * local[1] + rotation[8] * local[2]
+    return (center[0] + x_coord, center[1] + y_coord, center[2] + z_coord)
+
+
+def project_polygon(points: tuple[Vec3, ...]) -> tuple[tuple[Vec2, ...], float] | None:
+    """Project a polygon, or return None when any vertex is behind the camera."""
+    projected = tuple(project(point) for point in points)
+    if any(item[2] <= DEPTH_EPSILON for item in projected):
+        return None
+    depth = sum(item[2] for item in projected) / len(projected)
+    flat = tuple((item[0], item[1]) for item in projected)
+    return flat, depth
+
+
+def _draw_poly(draw: ImageDraw.ImageDraw, points: tuple[Vec2, ...], color: Rgb) -> None:
+    draw.polygon(points, fill=color)
+
+
+@dataclass(frozen=True, slots=True)
+class _Poly:
+    depth: float
+    points: tuple[Vec2, ...]
+    color: Rgb
+
+
+@dataclass(frozen=True, slots=True)
+class _Warp:
+    depth: float
+    coeffs: tuple[float, ...]
+    sprite: Image.Image
+
+
+def _box_items(
+    center: Vec3,
+    rotation: tuple[float, ...],
+    half: Vec3,
+    color: Rgb,
+    sprite: Image.Image | None,
+) -> tuple[list[_Poly], _Warp | None]:
+    hx, hy, hz = half
+    corners = {
+        (sx, sy, sz): _transform(center, rotation, (sx * hx, sy * hy, sz * hz))
+        for sx in (-1.0, 1.0)
+        for sy in (-1.0, 1.0)
+        for sz in (-1.0, 1.0)
+    }
+    faces = (
+        (
+            (-1.0, -1.0, 1.0),
+            (1.0, -1.0, 1.0),
+            (1.0, -1.0, -1.0),
+            (-1.0, -1.0, -1.0),
+            (0.0, -1.0, 0.0),
+        ),
+        ((-1.0, 1.0, 1.0), (-1.0, 1.0, -1.0), (1.0, 1.0, -1.0), (1.0, 1.0, 1.0), (0.0, 1.0, 0.0)),
+        ((-1.0, -1.0, 1.0), (-1.0, 1.0, 1.0), (1.0, 1.0, 1.0), (1.0, -1.0, 1.0), (0.0, 0.0, 1.0)),
+        (
+            (-1.0, -1.0, -1.0),
+            (1.0, -1.0, -1.0),
+            (1.0, 1.0, -1.0),
+            (-1.0, 1.0, -1.0),
+            (0.0, 0.0, -1.0),
+        ),
+        (
+            (-1.0, -1.0, -1.0),
+            (-1.0, -1.0, 1.0),
+            (-1.0, 1.0, 1.0),
+            (-1.0, 1.0, -1.0),
+            (-1.0, 0.0, 0.0),
+        ),
+        ((1.0, -1.0, -1.0), (1.0, 1.0, -1.0), (1.0, 1.0, 1.0), (1.0, -1.0, 1.0), (1.0, 0.0, 0.0)),
+    )
+    polys: list[_Poly] = []
+    warp: _Warp | None = None
+    for signs in faces:
+        world = tuple(corners[(sign[0], sign[1], sign[2])] for sign in signs[:4])
+        normal = _rotate_normal(rotation, signs[4])
+        projected = project_polygon(world)
+        if projected is None:
+            continue
+        flat, depth = projected
+        front = signs[4] == (0.0, -1.0, 0.0)
+        if front and sprite is not None:
+            src = (
+                (0.0, 0.0),
+                (float(SPRITE_PX), 0.0),
+                (float(SPRITE_PX), float(SPRITE_PX)),
+                (0.0, float(SPRITE_PX)),
+            )
+            warp = _Warp(
+                depth=depth - 1e-4,
+                coeffs=find_perspective_coeffs(flat, src),
+                sprite=sprite,
+            )
+        polys.append(_Poly(depth=depth, points=flat, color=_lambert(color, normal)))
+    return polys, warp
+
+
+def _rotate_normal(rotation: tuple[float, ...], normal: Vec3) -> Vec3:
+    return _transform((0.0, 0.0, 0.0), rotation, normal)
+
+
+def tube_polys(start: Vec3, end: Vec3, radius: float, color: Rgb) -> list[_Poly]:
+    """Tessellate a shaded tube between two world points."""
+    delta = (end[0] - start[0], end[1] - start[1], end[2] - start[2])
+    length = math.sqrt(delta[0] ** 2 + delta[1] ** 2 + delta[2] ** 2)
+    if length <= DEPTH_EPSILON:
+        return []
+    direction = (delta[0] / length, delta[1] / length, delta[2] / length)
+    helper = (1.0, 0.0, 0.0) if abs(direction[0]) < AXIS_LIMIT else (0.0, 1.0, 0.0)
+    side = _cross(direction, helper)
+    side_len = math.sqrt(side[0] ** 2 + side[1] ** 2 + side[2] ** 2)
+    side = (side[0] / side_len, side[1] / side_len, side[2] / side_len)
+    up = _cross(direction, side)
+    segments = 8
+    rings: list[list[Vec3]] = []
+    for center in (start, end):
+        ring: list[Vec3] = []
+        for index in range(segments):
+            angle = 2.0 * math.pi * index / segments
+            offset = (
+                radius * (math.cos(angle) * side[0] + math.sin(angle) * up[0]),
+                radius * (math.cos(angle) * side[1] + math.sin(angle) * up[1]),
+                radius * (math.cos(angle) * side[2] + math.sin(angle) * up[2]),
+            )
+            ring.append((center[0] + offset[0], center[1] + offset[1], center[2] + offset[2]))
+        rings.append(ring)
+    polys: list[_Poly] = []
+    for index in range(segments):
+        nxt = (index + 1) % segments
+        quad = (rings[0][index], rings[0][nxt], rings[1][nxt], rings[1][index])
+        projected = project_polygon(quad)
+        if projected is None:
+            continue
+        flat, depth = projected
+        normal = _cross(
+            (quad[1][0] - quad[0][0], quad[1][1] - quad[0][1], quad[1][2] - quad[0][2]),
+            (quad[3][0] - quad[0][0], quad[3][1] - quad[0][1], quad[3][2] - quad[0][2]),
+        )
+        norm = math.sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2)
+        if norm <= DEPTH_EPSILON:
+            continue
+        unit = (normal[0] / norm, normal[1] / norm, normal[2] / norm)
+        polys.append(_Poly(depth=depth, points=flat, color=_lambert(color, unit)))
+    return polys
+
+
+def _cross(left: Vec3, right: Vec3) -> Vec3:
+    return (
+        left[1] * right[2] - left[2] * right[1],
+        left[2] * right[0] - left[0] * right[2],
+        left[0] * right[1] - left[1] * right[0],
+    )
+
+
+def ball_poly(center: Vec3, radius: float, color: Rgb) -> _Poly | None:
+    """Project a joint sphere, or return None when the center is behind the camera."""
+    projected = project(center)
+    if projected[2] <= DEPTH_EPSILON:
+        return None
+    pixel = max(2.0, _FOCAL * radius / projected[2])
+    steps = 8
+    points: list[Vec2] = []
+    for index in range(steps):
+        angle = 2.0 * math.pi * index / steps
+        points.append(
+            (projected[0] + pixel * math.cos(angle), projected[1] + pixel * math.sin(angle))
+        )
+    return _Poly(depth=projected[2], points=tuple(points), color=_lambert(color, (0.2, -0.4, 0.8)))
+
+
+def draw_quad(draw: ImageDraw.ImageDraw, corners: tuple[Vec3, ...], color: Rgb) -> None:
+    """Fill one world-space quad when every corner is in front of the camera."""
+    projected = project_polygon(corners)
+    if projected is None:
+        return
+    flat, _depth = projected
+    _draw_poly(draw, flat, color)
+
+
+def _static_canvas() -> Image.Image:
+    image = Image.new('RGBA', (CANVAS_W, CANVAS_H), _rgb(BG))
+    draw = ImageDraw.Draw(image)
+    draw_quad(
+        draw,
+        ((-1.15, -1.2, 0.0), (0.95, -1.2, 0.0), (0.95, 0.6, 0.0), (-1.15, 0.6, 0.0)),
+        (18, 22, 30),
+    )
+    grid = _rgb(BORDER)
+    x_value = -1.0
+    while x_value <= GRID_X_MAX:
+        draw_line_3d(draw, (x_value, -1.0, 0.001), (x_value, 0.45, 0.001), grid)
+        x_value += 0.1
+    y_value = -1.0
+    while y_value <= GRID_Y_MAX:
+        draw_line_3d(draw, (-1.0, y_value, 0.001), (0.8, y_value, 0.001), grid)
+        y_value += 0.1
+    rail_y = STAGE_Y - RAIL_OFFSET_Y
+    _box_world(
+        draw,
+        (0.0, rail_y, RAIL_TOP_Z / 2.0),
+        (RAIL_HALF_X, RAIL_HALF_Y, RAIL_TOP_Z / 2.0),
+        (42, 52, 68),
+    )
+    _box_world(
+        draw,
+        (BAG_X, BAG_Y, RAIL_TOP_Z / 2.0),
+        (
+            (BAG_INNER_X1 - BAG_INNER_X0) / 2.0,
+            (BAG_INNER_Y1 - BAG_INNER_Y0) / 2.0,
+            RAIL_TOP_Z / 2.0,
+        ),
+        (36, 48, 64),
+    )
+    wall_z = (RAIL_TOP_Z + BAG_RIM_Z) / 2.0
+    wall_hz = (BAG_RIM_Z - RAIL_TOP_Z) / 2.0
+    half_t = WALL_THICKNESS_M / 2.0
+    span_x = (BAG_INNER_X1 - BAG_INNER_X0) / 2.0 + WALL_THICKNESS_M
+    span_y = (BAG_INNER_Y1 - BAG_INNER_Y0) / 2.0
+    _box_world(
+        draw, (BAG_X, BAG_INNER_Y1 + half_t, wall_z), (span_x, half_t, wall_hz), (58, 74, 96)
+    )
+    _box_world(
+        draw, (BAG_INNER_X0 - half_t, BAG_Y, wall_z), (half_t, span_y, wall_hz), (58, 74, 96)
+    )
+    _box_world(
+        draw, (BAG_INNER_X1 + half_t, BAG_Y, wall_z), (half_t, span_y, wall_hz), (58, 74, 96)
+    )
+    _cylinder(draw, (0.0, 0.0, Z_BASE / 2.0), PEDESTAL_RADIUS_M, Z_BASE, (28, 58, 96))
+    return image
+
+
+def draw_line_3d(draw: ImageDraw.ImageDraw, start: Vec3, end: Vec3, color: Rgb) -> None:
+    """Stroke a world-space segment when both ends are in front of the camera."""
+    a_u, a_v, a_depth = project(start)
+    b_u, b_v, b_depth = project(end)
+    if a_depth <= DEPTH_EPSILON or b_depth <= DEPTH_EPSILON:
+        return
+    draw.line([(a_u, a_v), (b_u, b_v)], fill=color, width=1)
+
+
+def _box_world(draw: ImageDraw.ImageDraw, center: Vec3, half: Vec3, color: Rgb) -> None:
+    identity = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+    polys, _warp = _box_items(center, identity, half, color, None)
+    for poly in polys:
+        _draw_poly(draw, poly.points, poly.color)
+
+
+def _cylinder(
+    draw: ImageDraw.ImageDraw, center: Vec3, radius: float, height: float, color: Rgb
+) -> None:
+    steps = 10
+    bottom = center[2] - height / 2.0
+    top = center[2] + height / 2.0
+    ring_b: list[Vec3] = []
+    ring_t: list[Vec3] = []
+    for index in range(steps):
+        angle = 2.0 * math.pi * index / steps
+        x_coord = center[0] + radius * math.cos(angle)
+        y_coord = center[1] + radius * math.sin(angle)
+        ring_b.append((x_coord, y_coord, bottom))
+        ring_t.append((x_coord, y_coord, top))
+    for index in range(steps):
+        nxt = (index + 1) % steps
+        draw_quad(draw, (ring_b[index], ring_b[nxt], ring_t[nxt], ring_t[index]), color)
+    draw_quad(draw, tuple(ring_t), _lambert(color, (0.0, 0.0, 1.0)))
+
+
+_STATIC = _static_canvas()
+
+
+def _placeholder(name: str, *, overlay: bool) -> Image.Image:
+    alpha = 110 if overlay else 255
+    fill = (88, 166, 255, alpha) if overlay else (63, 185, 80, alpha)
+    image = Image.new('RGBA', (SPRITE_PX, SPRITE_PX), fill)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([1, 1, SPRITE_PX - 2, SPRITE_PX - 2], outline=(233, 237, 244, 255))
+    draw.text((4, 24), name[:8], fill=(233, 237, 244, 255))
+    return image
+
+
+def _sprite(source: Image.Image | None, name: str, *, overlay: bool) -> Image.Image:
+    if source is None:
+        return _placeholder(name, overlay=overlay)
+    return source.convert('RGBA').resize((SPRITE_PX, SPRITE_PX), Image.Resampling.BILINEAR)
+
+
+def _paint_items(base: Image.Image, polys: list[_Poly], warps: list[_Warp]) -> None:
+    draw = ImageDraw.Draw(base)
+    items: list[_Poly | _Warp] = [*polys, *warps]
+    items.sort(key=_item_depth)
+    for item in items:
+        if isinstance(item, _Poly):
+            _draw_poly(draw, item.points, item.color)
+            continue
+        sheet = Image.new('RGBA', (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
+        warped = item.sprite.transform(
+            (CANVAS_W, CANVAS_H),
+            Image.Transform.PERSPECTIVE,
+            item.coeffs,
+            Image.Resampling.BILINEAR,
+        )
+        sheet.alpha_composite(warped)
+        base.alpha_composite(sheet)
+
+
+def _item_depth(item: _Poly | _Warp) -> float:
+    return -item.depth
+
+
+def draw_front_lip(image: Image.Image) -> None:
+    """Composite the translucent near wall of the emote bag."""
+    overlay = Image.new('RGBA', (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    corners = (
+        (BAG_INNER_X0, BAG_INNER_Y0, RAIL_TOP_Z),
+        (BAG_INNER_X1, BAG_INNER_Y0, RAIL_TOP_Z),
+        (BAG_INNER_X1, BAG_INNER_Y0, BAG_RIM_Z),
+        (BAG_INNER_X0, BAG_INNER_Y0, BAG_RIM_Z),
+    )
+    projected = project_polygon(corners)
+    if projected is None:
+        image.alpha_composite(overlay)
+        return
+    flat, _depth = projected
+    draw.polygon(flat, fill=(88, 166, 255, 96))
+    image.alpha_composite(overlay)
+
+
+def _hud(image: Image.Image, phase: str, progress: float) -> None:
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=12)
+    draw.rounded_rectangle([8, 6, 236, 28], radius=6, fill=_rgb(CARD), outline=_rgb(BORDER))
+    draw.text((16, 10), 'BotgeArm-5R · MuJoCo 3D', fill=_rgb(FG), font=font)
+    draw.rounded_rectangle(
+        [248, 6, CANVAS_W - 8, 28], radius=6, fill=_rgb(CARD), outline=_rgb(ACCENT)
+    )
+    draw.text((258, 10), phase.replace('_', ' '), fill=_rgb(ACCENT), font=font)
+    span = max(0.0, min(1.0, progress))
+    draw.rectangle([0, CANVAS_H - 5, int(CANVAS_W * span), CANVAS_H - 1], fill=_rgb(ACCENT))
+
+
+def draw_shadow(draw: ImageDraw.ImageDraw, center: Vec3, radius: float) -> None:
+    """Paint a soft contact ellipse, skipping points behind the camera."""
+    floor = (center[0], center[1], 0.012)
+    projected = project(floor)
+    edge = project((floor[0] + radius, floor[1], floor[2]))
+    if projected[2] <= DEPTH_EPSILON or edge[2] <= DEPTH_EPSILON:
+        return
+    pixel = max(2.0, abs(edge[0] - projected[0]))
+    box = [
+        projected[0] - pixel,
+        projected[1] - pixel * SHADOW_ASPECT,
+        projected[0] + pixel,
+        projected[1] + pixel * SHADOW_ASPECT,
+    ]
+    draw.ellipse(box, fill=(0, 0, 0, 70))
+
+
+def render_frame(
+    trace: RolloutTrace,
+    sprites: tuple[Image.Image | None, ...],
+    names: tuple[str, ...],
+    index: int,
+) -> Image.Image:
+    """Render one perspective frame, including the bag lip and HUD."""
+    frame = trace.frames[index]
+    image = _STATIC.copy()
+    shadow_layer = Image.new('RGBA', (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
+    shadow_draw = ImageDraw.Draw(shadow_layer)
+    polys: list[_Poly] = []
+    warps: list[_Warp] = []
+    for slot, sprite, name in zip(trace.slots, sprites, names, strict=True):
+        pose = frame.tile_poses[slot.index]
+        draw_shadow(shadow_draw, pose[0], TILE_W / 2.0)
+        depth = TILE_DEPTH_OV if slot.overlay else TILE_DEPTH_BASE
+        tile_polys, warp = _box_items(
+            pose[0],
+            pose[1],
+            (TILE_W / 2.0, depth / 2.0, TILE_H / 2.0),
+            (230, 234, 240),
+            _sprite(sprite, name, overlay=slot.overlay),
+        )
+        polys.extend(tile_polys)
+        if warp is not None:
+            warps.append(warp)
+    points = frame.joint_pts
+    draw_shadow(shadow_draw, points[0], PEDESTAL_RADIUS_M)
+    polys.extend(tube_polys(points[1], points[2], 0.02, _rgb(ACCENT)))
+    polys.extend(tube_polys(points[2], points[3], 0.016, _rgb(ACCENT)))
+    polys.extend(tube_polys(points[3], points[4], 0.01, _rgb(ORANGE)))
+    for center, radius, color in (
+        (points[1], 0.028, _rgb(ORANGE)),
+        (points[2], 0.022, _rgb(ORANGE)),
+        (points[3], 0.018, _rgb(GREEN)),
+    ):
+        ball = ball_poly(center, radius, color)
+        if ball is not None:
+            polys.append(ball)
+    slide = frame.grip_open * GRIP_OPEN_M
+    for sign in (-1.0, 1.0):
+        finger = (
+            points[4][0] + sign * (FINGER_CLOSED_X + slide),
+            points[4][1],
+            points[4][2],
+        )
+        finger_polys, _warp = _box_items(
+            finger,
+            (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0),
+            FINGER_PAD_M,
+            (214, 196, 72),
+            None,
+        )
+        polys.extend(finger_polys)
+    image.alpha_composite(shadow_layer)
+    _paint_items(image, polys, warps)
+    draw_front_lip(image)
+    count = max(1, len(trace.frames) - 1)
+    _hud(image, trace.phases[index], index / count)
+    return image
+
+
+def _frames(
+    trace: RolloutTrace,
+    sprites: tuple[Image.Image | None, ...],
+    names: tuple[str, ...],
+) -> tuple[Image.Image, ...]:
+    return tuple(render_frame(trace, sprites, names, index) for index in range(len(trace.frames)))
+
+
+def _encode_webp(frames: tuple[Image.Image, ...], quality: int) -> bytes:
+    buffer = io.BytesIO()
+    first = frames[0].convert('RGB')
+    rest = [frame.convert('RGB') for frame in frames[1:]]
+    first.save(
+        buffer,
+        format='WEBP',
+        save_all=True,
+        append_images=rest,
+        loop=0,
+        duration=WEBP_FRAME_MS,
+        quality=quality,
+        method=WEBP_METHOD,
+    )
+    return buffer.getvalue()
+
+
+def render_rollout_webp(
+    trace: RolloutTrace,
+    sprites: tuple[Image.Image | None, ...],
+    names: tuple[str, ...],
+) -> bytes:
+    """Encode the rollout as a looping animated WebP at most 512 KiB."""
+    frames = _frames(trace, sprites, names)
+    payload = _encode_webp(frames, WEBP_QUALITY)
+    if len(payload) > MAX_WEBP_BYTES:
+        payload = _encode_webp(frames, WEBP_QUALITY_FALLBACK)
+    if len(payload) > MAX_WEBP_BYTES:
+        message = 'animated WebP exceeds 512 KiB'
+        raise RuntimeError(message)
+    return payload
+
+
+def encode_png(image: Image.Image, *, quantized: bool) -> bytes:
+    """Encode `image` as a PNG, optionally with an adaptive palette."""
+    buffer = io.BytesIO()
+    if quantized:
+        image.convert('P', palette=Image.Palette.ADAPTIVE, colors=PALETTE_COLORS).save(
+            buffer, format='PNG', optimize=True
+        )
+    else:
+        image.convert('RGB').save(buffer, format='PNG', optimize=True)
+    return buffer.getvalue()
+
+
+def png_under(image: Image.Image, limit: int) -> bytes:
+    """Return a PNG, quantizing once if the first encoding exceeds `limit`.
+
+    Raises:
+        RuntimeError: Both encodings exceed `limit`.
+
+    """
+    payload = encode_png(image, quantized=False)
+    if len(payload) > limit:
+        payload = encode_png(image, quantized=True)
+    if len(payload) > limit:
+        message = 'png exceeds byte budget'
+        raise RuntimeError(message)
+    return payload
+
+
+def render_keyframe_strip_png(
+    trace: RolloutTrace,
+    sprites: tuple[Image.Image | None, ...],
+    names: tuple[str, ...],
+) -> bytes:
+    """Lay out four build frames plus the settled frame as one PNG."""
+    frames = _frames(trace, sprites, names)
+    last = len(frames) - 1
+    selected = [
+        frames[round(index * last / STRIP_BUILD_FRAMES)] for index in range(STRIP_BUILD_FRAMES)
+    ]
+    selected.append(frames[last])
+    strip = Image.new('RGB', (CANVAS_W * len(selected), CANVAS_H), _rgb(BG))
+    for index, frame in enumerate(selected):
+        strip.paste(frame.convert('RGB'), (index * CANVAS_W, 0))
+    return png_under(strip, MAX_STRIP_BYTES)
+
+
+def series_points(
+    values: list[float], left: float, right: float, top: float, bottom: float
+) -> list[Vec2]:
+    """Map a series into a panel, returning an empty list when `values` is empty."""
+    if not values:
+        return []
+    low = min(values)
+    high = max(values)
+    span = max(high - low, 1e-6)
+    count = max(len(values) - 1, 1)
+    points: list[Vec2] = []
+    for index, value in enumerate(values):
+        x_coord = left + (right - left) * index / count
+        y_coord = bottom - (bottom - top) * (value - low) / span
+        points.append((x_coord, y_coord))
+    return points
+
+
+def render_telemetry_png(trace: RolloutTrace) -> bytes:
+    """Draw joint trajectories plus park Lyapunov energy and rim clearance."""
+    image = Image.new('RGBA', (DIAGRAM_W, DIAGRAM_H), _rgb(BG))
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=11)
+    draw.rounded_rectangle([8, 8, 312, 232], radius=8, fill=_rgb(CARD), outline=_rgb(BORDER))
+    draw.rounded_rectangle([324, 8, 632, 232], radius=8, fill=_rgb(CARD), outline=_rgb(BORDER))
+    draw.text((20, 16), 'Joints q0 q1 q2', fill=_rgb(FG), font=font)
+    draw.text((338, 16), 'Park V and rim clearance', fill=_rgb(FG), font=font)
+    times = [frame.t_s for frame in trace.frames]
+    for component, color in ((0, ACCENT), (1, GREEN), (2, ORANGE)):
+        series = series_points([frame.q[component] for frame in trace.frames], 24, 296, 40, 214)
+        if len(series) >= MIN_POLYLINE:
+            draw.line(series, fill=_rgb(color), width=2)
+    park_v = [
+        frame.lyapunov_v
+        for frame, phase in zip(trace.frames, trace.phases, strict=True)
+        if phase == 'park_regulate'
+    ]
+    rim = [frame.rim_clearance_m for frame in trace.frames]
+    v_line = series_points(park_v, 340, 616, 40, 140)
+    rim_line = series_points(rim, 340, 616, 150, 214)
+    if len(v_line) >= MIN_POLYLINE:
+        draw.line(v_line, fill=_rgb(GREEN), width=2)
+    if len(rim_line) >= MIN_POLYLINE:
+        draw.line(rim_line, fill=_rgb(ORANGE), width=2)
+    draw.text((24, 214), f't {times[0]:.2f}s', fill=_rgb(MUTED), font=font)
+    draw.text((250, 214), f'{times[-1]:.2f}s', fill=_rgb(MUTED), font=font)
+    return png_under(image, MAX_DIAGRAM_BYTES)
