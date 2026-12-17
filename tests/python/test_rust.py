@@ -289,6 +289,20 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         checks.MIRI_COMMANDS
     )
     assert (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
+        'botge-robotics',
+        '--lib',
+        '--',
+        'layout::tests::',
+        'physics::tests::',
+        'planner::tests::',
+        'types::tests::',
+    ) in checks.MIRI_COMMANDS
+    assert (
         '/usr/bin/cargo',
         'bench',
         '--workspace',

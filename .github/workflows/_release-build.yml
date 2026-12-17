@@ -18,6 +18,9 @@ on:
       build-analysis:
         type: boolean
         default: false
+      build-robotics:
+        type: boolean
+        default: false
       build-control:
         type: boolean
         default: false
@@ -34,6 +37,8 @@ on:
         value: ${{ jobs.publish.outputs.chemistry-digest }}
       analysis-digest:
         value: ${{ jobs.publish.outputs.analysis-digest }}
+      robotics-digest:
+        value: ${{ jobs.publish.outputs.robotics-digest }}
       activity-amd64:
         value: ${{ jobs.build.outputs.activity-amd64 }}
       activity-archive-sha256:
@@ -61,7 +66,7 @@ jobs:
     name: Build and qualify ${{ matrix.name }}
     if:
       inputs.build-bot || inputs.build-activity || inputs.build-quantum || inputs.build-chemistry ||
-      inputs.build-analysis
+      inputs.build-analysis || inputs.build-robotics
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     environment: release-candidates
@@ -83,6 +88,8 @@ jobs:
       chemistry-arm64: ${{ steps.store.outputs.chemistry-arm64 }}
       analysis-amd64: ${{ steps.store.outputs.analysis-amd64 }}
       analysis-arm64: ${{ steps.store.outputs.analysis-arm64 }}
+      robotics-amd64: ${{ steps.store.outputs.robotics-amd64 }}
+      robotics-arm64: ${{ steps.store.outputs.robotics-arm64 }}
       activity-amd64: ${{ steps.activity-handoff.outputs.digest }}
       activity-archive-sha256: ${{ steps.activity-handoff.outputs.archive-sha256 }}
       activity-artifact-id: ${{ steps.activity-artifact.outputs.artifact-id }}
@@ -302,6 +309,56 @@ jobs:
           assert png.startswith(b"\x89PNG\r\n\x1a\n")
           '
 
+      - name: Smoke-test the Robotics sidecar
+        if: startsWith(matrix.id, 'robotics-')
+        run: |
+          container=$(docker run -d --pull=never --network=none --memory=512m --read-only \
+            --env BOTGE_ROBOTICS_SECRET=release-smoke \
+            --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid "$SMOKE_IMAGE")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker exec "$container" /app/.venv/bin/python -c '
+          import json, time, urllib.error, urllib.request
+          for _ in range(40):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:3093/healthz", timeout=2) as r:
+                      assert json.load(r) == {"status": "ok", "backend": "mujoco-cpu"}
+                      break
+              except Exception:
+                  time.sleep(0.5)
+          else:
+              raise SystemExit("robotics /healthz did not become ready")
+          unauth = urllib.request.Request(
+              "http://127.0.0.1:3093/v1/compose-rollout",
+              data=b"{}",
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              urllib.request.urlopen(unauth, timeout=10)
+          except urllib.error.HTTPError as error:
+              assert error.code == 401
+          else:
+              raise SystemExit("unauthenticated compose-rollout was accepted")
+          req = urllib.request.Request(
+              "http://127.0.0.1:3093/v1/compose-rollout",
+              data=json.dumps({
+                  "items": [{"name": "wave", "overlay": False, "sprite_png_b64": None}],
+                  "animate": False,
+                  "include_diagram": False,
+              }).encode(),
+              headers={
+                  "Authorization": "Bearer release-smoke",
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=60) as r:
+              body = json.load(r)
+          assert body["num_columns"] == 1
+          assert body["media_mime"] == "image/png"
+          assert body["media_b64"]
+          '
+
       - name: Install the pinned Go toolchain
         if: matrix.id == 'activity-amd64'
         uses: actions/setup-go@v7.1.0
@@ -373,7 +430,9 @@ jobs:
   publish:
     name: Publish qualified Docker Hub candidates
     needs: build
-    if: inputs.build-bot || inputs.build-quantum || inputs.build-chemistry || inputs.build-analysis
+    if:
+      inputs.build-bot || inputs.build-quantum || inputs.build-chemistry || inputs.build-analysis ||
+      inputs.build-robotics
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release-candidates
@@ -386,6 +445,7 @@ jobs:
       quantum-digest: ${{ steps.quantum-candidates.outputs.quantum-digest }}
       chemistry-digest: ${{ steps.chemistry-candidates.outputs.chemistry-digest }}
       analysis-digest: ${{ steps.analysis-candidates.outputs.analysis-digest }}
+      robotics-digest: ${{ steps.robotics-candidates.outputs.robotics-digest }}
     steps:
       - name: Log in to Docker Hub to publish candidate tags
         uses: docker/login-action@v4.8.0
@@ -542,6 +602,44 @@ jobs:
         with:
           subject-name: docker.io/mrewy/botge-analysis
           subject-digest: ${{ steps.analysis-candidates.outputs.analysis-digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Assemble the Robotics candidate index and verify its published SBOMs
+        if: inputs.build-robotics
+        id: robotics-candidates
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          ROBOTICS_AMD64: ${{ needs.build.outputs.robotics-amd64 }}
+          ROBOTICS_ARM64: ${{ needs.build.outputs.robotics-arm64 }}
+        run: |
+          require_digest() {
+            [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo 'A qualified build did not return a valid digest.' >&2
+              return 1
+            }
+          }
+          require_digest "$ROBOTICS_AMD64"
+          require_digest "$ROBOTICS_ARM64"
+          docker buildx imagetools create --tag "mrewy/botge-robotics:pr-$PR_NUMBER-$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/robotics-index.json" \
+            "mrewy/botge-robotics@$ROBOTICS_AMD64" "mrewy/botge-robotics@$ROBOTICS_ARM64"
+          robotics_digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/robotics-index.json")
+          require_digest "$robotics_digest"
+          for arch in amd64 arm64; do
+            docker buildx imagetools inspect "mrewy/botge-robotics@$robotics_digest" \
+              --format "{{json (index .SBOM \"linux/$arch\").SPDX}}" |
+              jq -e '.SPDXID == "SPDXRef-DOCUMENT"' > /dev/null
+          done
+          printf 'robotics-digest=%s\n' "$robotics_digest" >> "$GITHUB_OUTPUT"
+          printf 'Qualified Robotics sidecar mrewy/botge-robotics@%s\n\n' "$robotics_digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign the qualified Robotics candidate provenance
+        if: inputs.build-robotics
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: docker.io/mrewy/botge-robotics
+          subject-digest: ${{ steps.robotics-candidates.outputs.robotics-digest }}
           push-to-registry: true
           create-storage-record: false
 

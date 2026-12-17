@@ -104,6 +104,8 @@ pub enum DeployService {
   Chemistry,
   /// Optional harmonic path-integral analysis sidecar.
   Analysis,
+  /// Optional `MuJoCo` emote-compose sidecar.
+  Robotics,
 }
 
 impl DeployService {
@@ -115,6 +117,7 @@ impl DeployService {
       Self::Quantum => "quantum",
       Self::Chemistry => "chemistry",
       Self::Analysis => "analysis",
+      Self::Robotics => "robotics",
     }
   }
 
@@ -132,6 +135,7 @@ impl DeployService {
       Self::Quantum => "mrewy/botge-quantum",
       Self::Chemistry => "mrewy/botge-chemistry",
       Self::Analysis => "mrewy/botge-analysis",
+      Self::Robotics => "mrewy/botge-robotics",
     }
   }
 
@@ -143,6 +147,7 @@ impl DeployService {
       Self::Quantum => "BOTGE_QUANTUM_IMAGE",
       Self::Chemistry => "BOTGE_CHEMISTRY_IMAGE",
       Self::Analysis => "BOTGE_ANALYSIS_IMAGE",
+      Self::Robotics => "BOTGE_ROBOTICS_IMAGE",
     }
   }
 
@@ -154,6 +159,7 @@ impl DeployService {
       "mrewy/botge-quantum" => Some(Self::Quantum),
       "mrewy/botge-chemistry" => Some(Self::Chemistry),
       "mrewy/botge-analysis" => Some(Self::Analysis),
+      "mrewy/botge-robotics" => Some(Self::Robotics),
       _ => None,
     }
   }
@@ -177,6 +183,8 @@ pub enum LogService {
   Chemistry,
   /// Optional harmonic path-integral analysis sidecar.
   Analysis,
+  /// Optional `MuJoCo` emote-compose sidecar.
+  Robotics,
   /// Internal nginx media cache container.
   Nginx,
 }
@@ -190,6 +198,7 @@ impl LogService {
       Self::Quantum => "quantum",
       Self::Chemistry => "chemistry",
       Self::Analysis => "analysis",
+      Self::Robotics => "robotics",
       Self::Nginx => "nginx",
     }
   }
@@ -213,6 +222,8 @@ pub enum Stack {
   Chemistry,
   /// Harmonic path-integral analysis sidecar (`compose.analysis.yaml`).
   Analysis,
+  /// `MuJoCo` emote-compose sidecar (`compose.robotics.yaml`).
+  Robotics,
 }
 
 impl Stack {
@@ -224,6 +235,7 @@ impl Stack {
       Self::Quantum => "quantum",
       Self::Chemistry => "chemistry",
       Self::Analysis => "analysis",
+      Self::Robotics => "robotics",
     }
   }
 
@@ -235,6 +247,7 @@ impl Stack {
       Self::Quantum => "compose.quantum.yaml",
       Self::Chemistry => "compose.chemistry.yaml",
       Self::Analysis => "compose.analysis.yaml",
+      Self::Robotics => "compose.robotics.yaml",
     }
   }
 }

@@ -26,6 +26,7 @@ jobs:
       quantum: ${{ steps.changes.outputs.release-quantum }}
       chemistry: ${{ steps.changes.outputs.release-chemistry }}
       analysis: ${{ steps.changes.outputs.release-analysis }}
+      robotics: ${{ steps.changes.outputs.release-robotics }}
       control: ${{ steps.changes.outputs.release-control }}
       candidates: ${{ steps.candidates.outputs.matrix }}
     steps:
@@ -54,6 +55,7 @@ jobs:
           BUILD_QUANTUM: ${{ steps.changes.outputs.release-quantum }}
           BUILD_CHEMISTRY: ${{ steps.changes.outputs.release-chemistry }}
           BUILD_ANALYSIS: ${{ steps.changes.outputs.release-analysis }}
+          BUILD_ROBOTICS: ${{ steps.changes.outputs.release-robotics }}
         run: |
           .venv/bin/botge-dev ci matrix \
             --bot "$BUILD_BOT" \
@@ -61,6 +63,7 @@ jobs:
             --quantum "$BUILD_QUANTUM" \
             --chemistry "$BUILD_CHEMISTRY" \
             --analysis "$BUILD_ANALYSIS" \
+            --robotics "$BUILD_ROBOTICS" \
             --github-output "$GITHUB_OUTPUT"
 
   validate:
@@ -84,9 +87,10 @@ jobs:
     if: >-
       (needs.filter-paths.outputs.bot == 'true' || needs.filter-paths.outputs.activity == 'true' ||
       needs.filter-paths.outputs.quantum == 'true' || needs.filter-paths.outputs.chemistry == 'true'
-      || needs.filter-paths.outputs.analysis == 'true' || needs.filter-paths.outputs.control ==
-      'true') && !github.event.pull_request.draft && github.event.pull_request.head.ref == 'dev' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      || needs.filter-paths.outputs.analysis == 'true' || needs.filter-paths.outputs.robotics ==
+      'true' || needs.filter-paths.outputs.control == 'true') && !github.event.pull_request.draft &&
+      github.event.pull_request.head.ref == 'dev' && github.event.pull_request.head.repo.full_name
+      == github.repository
     uses: $/.github/workflows/_release-build.yml
     permissions:
       contents: read
@@ -99,6 +103,7 @@ jobs:
       build-quantum: ${{ needs.filter-paths.outputs.quantum == 'true' }}
       build-chemistry: ${{ needs.filter-paths.outputs.chemistry == 'true' }}
       build-analysis: ${{ needs.filter-paths.outputs.analysis == 'true' }}
+      build-robotics: ${{ needs.filter-paths.outputs.robotics == 'true' }}
       build-control: ${{ needs.filter-paths.outputs.control == 'true' }}
       candidates: ${{ needs.filter-paths.outputs.candidates }}
 
@@ -110,11 +115,12 @@ jobs:
       'success' && needs.filter-paths.result == 'success' && (((needs.filter-paths.outputs.bot ==
       'true' || needs.filter-paths.outputs.activity == 'true' || needs.filter-paths.outputs.quantum
       == 'true' || needs.filter-paths.outputs.chemistry == 'true' ||
-      needs.filter-paths.outputs.analysis == 'true' || needs.filter-paths.outputs.control == 'true')
-      && needs.build.result == 'success') || (needs.filter-paths.outputs.bot == 'false' &&
-      needs.filter-paths.outputs.activity == 'false' && needs.filter-paths.outputs.quantum ==
-      'false' && needs.filter-paths.outputs.chemistry == 'false' &&
-      needs.filter-paths.outputs.analysis == 'false' && needs.filter-paths.outputs.control ==
+      needs.filter-paths.outputs.analysis == 'true' || needs.filter-paths.outputs.robotics == 'true'
+      || needs.filter-paths.outputs.control == 'true') && needs.build.result == 'success') ||
+      (needs.filter-paths.outputs.bot == 'false' && needs.filter-paths.outputs.activity == 'false'
+      && needs.filter-paths.outputs.quantum == 'false' && needs.filter-paths.outputs.chemistry ==
+      'false' && needs.filter-paths.outputs.analysis == 'false' &&
+      needs.filter-paths.outputs.robotics == 'false' && needs.filter-paths.outputs.control ==
       'false' && needs.build.result == 'skipped'))
     uses: $/.github/workflows/_release-deploy.yml
     permissions:
@@ -130,11 +136,13 @@ jobs:
       build-quantum: ${{ needs.filter-paths.outputs.quantum == 'true' }}
       build-chemistry: ${{ needs.filter-paths.outputs.chemistry == 'true' }}
       build-analysis: ${{ needs.filter-paths.outputs.analysis == 'true' }}
+      build-robotics: ${{ needs.filter-paths.outputs.robotics == 'true' }}
       build-control: ${{ needs.filter-paths.outputs.control == 'true' }}
       bot-digest: ${{ needs.build.outputs.bot-digest }}
       quantum-digest: ${{ needs.build.outputs.quantum-digest }}
       chemistry-digest: ${{ needs.build.outputs.chemistry-digest }}
       analysis-digest: ${{ needs.build.outputs.analysis-digest }}
+      robotics-digest: ${{ needs.build.outputs.robotics-digest }}
       activity-amd64: ${{ needs.build.outputs.activity-amd64 }}
       activity-archive-sha256: ${{ needs.build.outputs.activity-archive-sha256 }}
       activity-artifact-id: ${{ needs.build.outputs.activity-artifact-id }}
