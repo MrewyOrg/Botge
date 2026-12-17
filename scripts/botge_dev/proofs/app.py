@@ -27,6 +27,11 @@ app.command(
     help='Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I-III.',
 )
 app.command(
+    'botge_dev.proofs.robotics:robotics_command',
+    name='robotics',
+    help='Run robotics proof checks (`lean`, `symbolic`, `rust`, `tex`).',
+)
+app.command(
     'botge_dev.proofs.common:scan_lean_command',
     name='scan-lean',
     help='Run the static Lean hygiene scan on the given files without invoking Lake.',
