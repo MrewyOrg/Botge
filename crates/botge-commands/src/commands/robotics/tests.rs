@@ -7,13 +7,17 @@
   reason = "Fixture failures and assertion panics describe test failures"
 )]
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+  Arc, Mutex,
+  atomic::{AtomicBool, Ordering},
+};
 
 use anyhow::Context as _;
 use axum::{
   Json, Router,
   body::Bytes,
   http::StatusCode,
+  response::IntoResponse as _,
   routing::{delete, get, patch, post},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -32,6 +36,8 @@ struct Fixture {
   commands: Commands,
   server: TestServer,
   discord: mpsc::UnboundedReceiver<(&'static str, Bytes)>,
+  sidecar: Arc<Mutex<(u16, Value)>>,
+  channel_ok: Arc<AtomicBool>,
 }
 
 fn rollout_body(include_diagram: bool) -> Value {
@@ -78,6 +84,10 @@ fn rollout_body(include_diagram: bool) -> Value {
 }
 
 fn interaction(emotes: &str) -> Result<CommandInteraction> {
+  interaction_with(&json!([{"name": "emotes", "type": 3, "value": emotes}]))
+}
+
+fn interaction_with(options: &Value) -> Result<CommandInteraction> {
   Ok(serde_json::from_value(json!({
     "id": "9",
     "application_id": "42",
@@ -93,15 +103,24 @@ fn interaction(emotes: &str) -> Result<CommandInteraction> {
       "id": "1",
       "name": NAME,
       "type": 1,
-      "options": [{"name": "emotes", "type": 3, "value": emotes}]
+      "options": options
     }
   }))?)
 }
 
+fn command_options(value: Value) -> Vec<CommandDataOption> {
+  serde_json::from_value(value).unwrap()
+}
+
 impl Fixture {
+  #[expect(
+    clippy::too_many_lines,
+    reason = "The loopback routes are one fixture and stay beside the assertions"
+  )]
   async fn new(include_diagram: bool) -> Result<Self> {
     let pixel = crate::tests::png_pixel()?;
     let answer = Arc::new(Mutex::new((200, rollout_body(include_diagram))));
+    let channel_ok = Arc::new(AtomicBool::new(false));
     let (calls, discord) = mpsc::unbounded_channel();
     let reply = Arc::clone(&answer);
     let edits = calls.clone();
@@ -150,6 +169,28 @@ impl Fixture {
             drop(followups.send(("followup", body)));
             Json(serenity::all::Message::default())
           }),
+        )
+        .route(
+          "/api/v10/channels/10/messages",
+          post({
+            let channel_ok = Arc::clone(&channel_ok);
+            let calls = calls.clone();
+            move |body: Bytes| {
+              let channel_ok = Arc::clone(&channel_ok);
+              let calls = calls.clone();
+              async move {
+                drop(calls.send(("channel", body)));
+                if channel_ok.load(Ordering::Relaxed) {
+                  let mut message = serenity::all::Message::default();
+                  message.id = serenity::all::MessageId::new(78);
+                  message.channel_id = serenity::all::ChannelId::new(10);
+                  Json(message).into_response()
+                } else {
+                  StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                }
+              }
+            }
+          }),
         ),
     )
     .await?;
@@ -161,6 +202,10 @@ impl Fixture {
     store.add_emote(
       botge_storage::CatalogEditor::system(guild),
       example("Alpha", "1"),
+    )?;
+    store.add_emote(
+      botge_storage::CatalogEditor::system(guild),
+      example("Beta", "2"),
     )?;
     let mut application = Application::new(
       botge_domain::providers::Providers {
@@ -178,6 +223,8 @@ impl Fixture {
       commands,
       server,
       discord,
+      sidecar: answer,
+      channel_ok,
     })
   }
 }
@@ -211,5 +258,275 @@ async fn rejects_an_unknown_emote_without_calling_the_sidecar() -> Result<()> {
   let (kind, followup) = fixture.discord.recv().await.context("missing followup")?;
   assert_eq!(kind, "followup");
   assert!(String::from_utf8_lossy(&followup).contains("unambiguous"));
+  Ok(())
+}
+
+#[test]
+fn parse_options_rejects_bad_lists_and_reads_mode_flags() -> Result<()> {
+  let missing = parse_options(&[]).err().context("missing emotes")?;
+  assert!(missing.contains("Enter between 1 and 4"), "{missing}");
+  let blank = command_options(json!([{"name": "emotes", "type": 3, "value": "   "}]));
+  let empty = parse_options(&blank).err().context("no names")?;
+  assert!(empty.contains("Choose between 1 and 4"), "{empty}");
+  let five = command_options(json!([{"name": "emotes", "type": 3, "value": "a b c d e"}]));
+  assert!(parse_options(&five).is_err());
+  let size = command_options(json!([
+    {"name": "emotes", "type": 3, "value": "Alpha"},
+    {"name": "size", "type": 4, "value": 9}
+  ]));
+  assert!(parse_options(&size).is_err());
+  let flags = command_options(json!([
+    {"name": "emotes", "type": 3, "value": "Alpha"},
+    {"name": "animate", "type": 5, "value": false},
+    {"name": "diagram", "type": 5, "value": true},
+    {"name": "size", "type": 4, "value": 2}
+  ]));
+  let parsed = parse_options(&flags).unwrap();
+  assert!(!parsed.config.mode.animate());
+  assert!(parsed.config.diagram.is_included());
+  assert_eq!(parsed.config.size.get(), 2);
+  Ok(())
+}
+
+#[test]
+fn settle_limits_uploads_and_classifies_timeouts() {
+  let oversized = RoboticsReply::Rendered {
+    bytes: vec![1; 8],
+    filename: "robot-compose.webp",
+    diagram_png: None,
+    caption: String::new(),
+  };
+  assert!(matches!(
+    settle(Ok(Ok(oversized)), 4),
+    RoboticsReply::Failed(text) if text.contains("upload limit")
+  ));
+  let diagram = RoboticsReply::Rendered {
+    bytes: vec![1],
+    filename: "robot-compose.png",
+    diagram_png: Some(vec![2; 8]),
+    caption: String::new(),
+  };
+  assert!(matches!(
+    settle(Ok(Ok(diagram)), 4),
+    RoboticsReply::Failed(text) if text.contains("upload limit")
+  ));
+  let pending = std::future::pending::<()>();
+  let elapsed = tokio::runtime::Builder::new_current_thread()
+    .enable_time()
+    .build()
+    .unwrap()
+    .block_on(async { tokio::time::timeout(std::time::Duration::from_millis(1), pending).await })
+    .unwrap_err();
+  assert!(matches!(
+    settle(Err(elapsed), 100),
+    RoboticsReply::Failed(text) if text == TIMED_OUT
+  ));
+  assert!(matches!(
+    settle(Ok(Err(anyhow::anyhow!("boom"))), 100),
+    RoboticsReply::Failed(text) if text == FAILED
+  ));
+  let elapsed = tokio::runtime::Builder::new_current_thread()
+    .enable_time()
+    .build()
+    .unwrap()
+    .block_on(async {
+      tokio::time::timeout(
+        std::time::Duration::from_millis(1),
+        std::future::pending::<()>(),
+      )
+      .await
+    })
+    .unwrap_err();
+  assert!(matches!(
+    settle(Ok(Err(anyhow::Error::new(elapsed))), 100),
+    RoboticsReply::Failed(text) if text == TIMED_OUT
+  ));
+}
+
+#[test]
+fn counted_plan_and_request_record_invalid_rollouts() {
+  let metrics = botge_app::Metrics::default();
+  let mut emote = example("Ghost", "9");
+  emote.name.clear();
+  assert!(matches!(
+    counted_plan(vec![emote], RolloutConfig::default(), &metrics),
+    Err(RoboticsReply::Failed(text)) if text.contains("invalid")
+  ));
+  let plan = counted_plan(
+    vec![example("Alpha", "1")],
+    RolloutConfig::default(),
+    &metrics,
+  )
+  .unwrap();
+  assert!(matches!(
+    counted_request(&plan, &[], &metrics),
+    Err(RoboticsReply::Failed(text)) if text.contains("invalid")
+  ));
+}
+
+#[tokio::test]
+async fn rejects_a_blank_emote_list_before_rendering() -> Result<()> {
+  let mut fixture = Fixture::new(false).await?;
+  let http = crate::tests::http_for(&fixture.server);
+  fixture
+    .commands
+    .respond(
+      &http,
+      interaction_with(&json!([{"name": "emotes", "type": 3, "value": "   "}]))?,
+    )
+    .await?;
+  let mut rejected = false;
+  while let Ok(event) = fixture.discord.try_recv() {
+    rejected |=
+      event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("Choose between 1 and 4");
+  }
+  assert!(rejected);
+  Ok(())
+}
+
+#[test]
+fn outcome_metric_labels_every_sidecar_failure() {
+  assert_eq!(outcome_metric(RoboticsError::Busy), RoboticsOutcome::Busy);
+  assert_eq!(
+    outcome_metric(RoboticsError::Unavailable),
+    RoboticsOutcome::Unavailable
+  );
+  assert_eq!(
+    outcome_metric(RoboticsError::Refused),
+    RoboticsOutcome::Refused
+  );
+  assert_eq!(
+    outcome_metric(RoboticsError::Invalid),
+    RoboticsOutcome::Invalid
+  );
+}
+
+#[tokio::test]
+async fn sends_a_png_strip_when_animation_is_off() -> Result<()> {
+  let mut fixture = Fixture::new(false).await?;
+  let png =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+  if let Ok(mut body) = fixture.sidecar.lock()
+    && let Some(payload) = body.1.as_object_mut()
+  {
+    payload.insert("media_mime".into(), json!("image/png"));
+    payload.insert("media_b64".into(), json!(png));
+  }
+  let http = crate::tests::http_for(&fixture.server);
+  let options = json!([
+    {"name": "emotes", "type": 3, "value": "Alpha"},
+    {"name": "animate", "type": 5, "value": false}
+  ]);
+  fixture
+    .commands
+    .respond(&http, interaction_with(&options)?)
+    .await?;
+  let (_kind, edit) = fixture.discord.recv().await.context("missing edit")?;
+  assert!(
+    String::from_utf8_lossy(&edit).contains("robot-compose.png"),
+    "{edit:?}"
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn posts_a_diagram_and_falls_back_to_a_followup() -> Result<()> {
+  let mut posted = Fixture::new(true).await?;
+  posted.channel_ok.store(true, Ordering::Relaxed);
+  let http = crate::tests::http_for(&posted.server);
+  let options = json!([
+    {"name": "emotes", "type": 3, "value": "Alpha"},
+    {"name": "diagram", "type": 5, "value": true}
+  ]);
+  posted
+    .commands
+    .respond(&http, interaction_with(&options)?)
+    .await?;
+  let mut saw_channel = false;
+  while let Ok(event) = posted.discord.try_recv() {
+    saw_channel |= event.0 == "channel";
+  }
+  assert!(saw_channel);
+
+  let mut fallback = Fixture::new(true).await?;
+  let http = crate::tests::http_for(&fallback.server);
+  fallback
+    .commands
+    .respond(&http, interaction_with(&options)?)
+    .await?;
+  let mut saw_followup = false;
+  while let Ok(event) = fallback.discord.try_recv() {
+    if event.0 == "followup" {
+      saw_followup = true;
+      assert!(String::from_utf8_lossy(&event.1).contains("robotics-telemetry.png"));
+    }
+  }
+  assert!(saw_followup);
+  Ok(())
+}
+
+#[tokio::test]
+async fn explains_a_busy_renderer_and_sidecar_failures() -> Result<()> {
+  let mut fixture = Fixture::new(false).await?;
+  let permit = fixture
+    .commands
+    .application
+    .reserve_render_fixture()
+    .await?;
+  let http = crate::tests::http_for(&fixture.server);
+  fixture
+    .commands
+    .respond(&http, interaction("Alpha")?)
+    .await?;
+  drop(permit);
+  let mut busy = false;
+  while let Ok(event) = fixture.discord.try_recv() {
+    busy |= event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("too many emotes");
+  }
+  assert!(busy);
+
+  let mut missing = Fixture::new(false).await?;
+  let http = crate::tests::http_for(&missing.server);
+  missing
+    .commands
+    .respond(&http, interaction("Beta")?)
+    .await?;
+  let mut thumbnail_failed = false;
+  while let Ok(event) = missing.discord.try_recv() {
+    thumbnail_failed |=
+      event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("Could not load");
+  }
+  assert!(thumbnail_failed);
+
+  for (status, needle) in [(400_u16, "refused"), (503, "unavailable")] {
+    let mut fixture = Fixture::new(false).await?;
+    if let Ok(mut body) = fixture.sidecar.lock() {
+      *body = (status, json!({}));
+    }
+    let http = crate::tests::http_for(&fixture.server);
+    fixture
+      .commands
+      .respond(&http, interaction("Alpha")?)
+      .await?;
+    let mut matched = false;
+    while let Ok(event) = fixture.discord.try_recv() {
+      matched |= event.0 == "followup" && String::from_utf8_lossy(&event.1).contains(needle);
+    }
+    assert!(matched, "{status}");
+  }
+  let mut fixture = Fixture::new(false).await?;
+  if let Ok(mut body) = fixture.sidecar.lock() {
+    *body = (200, json!({}));
+  }
+  let http = crate::tests::http_for(&fixture.server);
+  fixture
+    .commands
+    .respond(&http, interaction("Alpha")?)
+    .await?;
+  let mut invalid = false;
+  while let Ok(event) = fixture.discord.try_recv() {
+    invalid |= event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("invalid");
+  }
+  assert!(invalid);
   Ok(())
 }

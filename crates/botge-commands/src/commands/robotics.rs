@@ -134,12 +134,9 @@ impl Commands {
         "Could not find an unambiguous emote matching that name in this catalog.".into(),
       ));
     };
-    let plan = match RolloutPlan::new(emotes.clone(), parsed.config) {
+    let plan = match counted_plan(emotes.clone(), parsed.config, metrics) {
       Ok(plan) => plan,
-      Err(error) => {
-        metrics.robotics(outcome_metric(error));
-        return Ok(RoboticsReply::Failed(error.to_string()));
-      }
+      Err(reply) => return Ok(reply),
     };
     let thumbnails = match self
       .application
@@ -152,12 +149,9 @@ impl Commands {
       }
       Err(error) => return Err(error),
     };
-    let request = match plan.request(&thumbnails) {
+    let request = match counted_request(&plan, &thumbnails, metrics) {
       Ok(request) => request,
-      Err(error) => {
-        metrics.robotics(outcome_metric(error));
-        return Ok(RoboticsReply::Failed(error.to_string()));
-      }
+      Err(reply) => return Ok(reply),
     };
     let verified = match client
       .compose_rollout(&request)
@@ -188,6 +182,44 @@ impl Commands {
 struct ParsedOptions {
   queries: Vec<String>,
   config: RolloutConfig,
+}
+
+/// Plans the rollout, recording an invalid list on the robotics counter.
+///
+/// # Errors
+///
+/// Returns a failed reply when the emote names cannot be laid out.
+fn counted_plan(
+  emotes: Vec<Emote>,
+  config: RolloutConfig,
+  metrics: &botge_app::Metrics,
+) -> Result<RolloutPlan, RoboticsReply> {
+  match RolloutPlan::new(emotes, config) {
+    Ok(plan) => Ok(plan),
+    Err(error) => {
+      metrics.robotics(outcome_metric(error));
+      Err(RoboticsReply::Failed(error.to_string()))
+    }
+  }
+}
+
+/// Encodes the sidecar request, recording a thumbnail mismatch on the counter.
+///
+/// # Errors
+///
+/// Returns a failed reply when `thumbnails` does not match the planned emotes.
+fn counted_request(
+  plan: &RolloutPlan,
+  thumbnails: &[Option<Vec<u8>>],
+  metrics: &botge_app::Metrics,
+) -> Result<botge_robotics::ComposeRolloutRequest, RoboticsReply> {
+  match plan.request(thumbnails) {
+    Ok(request) => Ok(request),
+    Err(error) => {
+      metrics.robotics(outcome_metric(error));
+      Err(RoboticsReply::Failed(error.to_string()))
+    }
+  }
 }
 
 fn resolve_emotes<'a>(

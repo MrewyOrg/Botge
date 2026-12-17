@@ -20,8 +20,10 @@ namespace BotgeRoboticsLean
 
 @[expose] public section
 
+/-- Quintic blend `s(τ) = 10τ³ - 15τ⁴ + 6τ⁵`. -/
 def quintic (τ : ℝ) : ℝ := 10 * τ ^ 3 - 15 * τ ^ 4 + 6 * τ ^ 5
 
+/-- Derivative `s'(τ) = 30τ²(1-τ)²`. -/
 def quinticDeriv (τ : ℝ) : ℝ := 30 * τ ^ 2 * (1 - τ) ^ 2
 
 theorem quintic_hasDerivAt (τ : ℝ) : HasDerivAt quintic (quinticDeriv τ) τ := by

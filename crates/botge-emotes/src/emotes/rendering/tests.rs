@@ -927,5 +927,22 @@ async fn renders_a_64_pixel_thumbnail_and_rejects_an_unrecognized_download() -> 
     .err()
     .context("expected an unrecognized image")?;
   assert!(error.to_string().contains("unrecognized"), "{error}");
+  let corrupt = std::sync::Arc::new(b"\x89PNG\r\n\x1a\ntruncated".to_vec());
+  let bytes = std::sync::Arc::clone(&corrupt);
+  let corrupt_server = crate::tests::TestServer::start(Router::new().route(
+    "/7tv/emote/{id}/2x.png",
+    get(move || {
+      let bytes = std::sync::Arc::clone(&bytes);
+      async move { bytes.as_ref().clone() }
+    }),
+  ))
+  .await?;
+  let corrupt_layer =
+    Layer::emote(&botge_test_support::example("Corrupt", "corrupt")).context("layer")?;
+  let error = thumbnail_png(&http, &corrupt_layer, Some(&corrupt_server.origin))
+    .await
+    .err()
+    .context("expected a corrupt image to fail")?;
+  assert!(error.to_string().contains("pixel limit"), "{error}");
   Ok(())
 }

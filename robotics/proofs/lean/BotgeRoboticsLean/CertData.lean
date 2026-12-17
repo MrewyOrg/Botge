@@ -19,18 +19,25 @@ namespace BotgeRoboticsLean
 
 @[expose] public section
 
+/-- Integer lower witness for `√455` at scale `2^80`. -/
 def sqrt455Lo : ℕ := 25787269048613132034637711
 
+/-- Numerator of the certified `|sin q₂|` floor. -/
 def sinQ2Num : ℕ := 25787269048613132034637711
 
+/-- Denominator of the certified `|sin q₂|` floor. -/
 def sinQ2Den : ℕ := 58028439341502200385896448
 
+/-- Numerator of the certified Jacobian floor. -/
 def jacNum : ℕ := 696256264312554564935218197
 
+/-- Denominator of the certified Jacobian floor. -/
 def jacDen : ℕ := 48357032784585166988247040000
 
+/-- Numerator of the certified `λ_min` floor. -/
 def lambdaNum : ℕ := 27
 
+/-- Denominator of the certified `λ_min` floor. -/
 def lambdaDen : ℕ := 3475
 
 theorem sin_fraction :
@@ -44,6 +51,11 @@ theorem jac_fraction :
 theorem lambda_fraction :
     (lambdaNum : ℚ) / lambdaDen = lambdaMinLower := by
   norm_num [lambdaNum, lambdaDen, lambdaMinLower]
+
+theorem sqrt455_enclosure :
+    sqrt455Lo ^ 2 ≤ 455 * (2 ^ 80) ^ 2 ∧
+      455 * (2 ^ 80) ^ 2 < (sqrt455Lo + 1) ^ 2 := by
+  norm_num [sqrt455Lo]
 
 end
 
