@@ -104,10 +104,11 @@ those areas (add `--latex` for TeX Live and Poppler PDF checks).
 
 ### VS Code profiles
 
-Enabling all 36 recommended extensions from `.vscode/extensions.json` in one window starts Rust,
-Kotlin/Gradle, C#/.NET, CodeQL, and Regal language servers at once. To keep CPU and memory low,
-import the extension-only templates in `.vscode/profiles/` via **Profiles: Import Profile...** (each
-includes shared base tooling and preserves personal settings/keybindings):
+`.vscode/extensions.json` recommends only the shared core stack (`Botge: Core`) so opening the
+monorepo does not install or launch Kotlin/Gradle, C#/.NET, CodeQL, or Regal language servers at
+once. For other verticals, import the extension-only templates in `.vscode/profiles/` via
+**Profiles: Import Profile...** (each includes shared base tooling and preserves personal
+settings/keybindings):
 
 | Profile           | File                                     | Verticals                        |
 | ----------------- | ---------------------------------------- | -------------------------------- |
