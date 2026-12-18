@@ -210,7 +210,7 @@ async fn dispatch_executes_stack_access_inspect_and_serve() -> Result<()> {
     vec!["botge-control", "stack", "sync"],
     vec!["botge-control", "stack", "disable", "quantum"],
   ] {
-    // chown -h lock, compose rm --stop --force quantum, chown -R.
+    // chown -h lock, compose rm --stop --force quantum, chown -h.
     let replies = ["sync", "enable", "disable"]
       .iter()
       .position(|action| argv.get(2) == Some(action));

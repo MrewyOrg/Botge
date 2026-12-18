@@ -245,6 +245,7 @@ async fn setup_helpers_cover_uid_allocation_and_error_paths() -> Result<()> {
     super::configure_apt_repos(&acct_runner, &paths, &ubuntu_env.os_release().await?).await,
     "dpkg err",
   );
+  std::fs::create_dir_all(&created.app_dir)?;
   acct_runner.push_err_code(1, "chown err");
   assert_err_contains(
     super::set_app_ownership(&acct_runner, &created).await,
@@ -488,6 +489,7 @@ async fn setup_helpers_cover_docker_active_and_os_errors() -> Result<()> {
   );
 
   // set_app_ownership failure and env.os_release() error in run_setup.
+  std::fs::create_dir_all(&created.app_dir)?;
   acct_runner.push_err_code(1, "chown app fail");
   assert_err_contains(
     super::set_app_ownership(&acct_runner, &created).await,
@@ -510,5 +512,96 @@ async fn setup_helpers_cover_docker_active_and_os_errors() -> Result<()> {
     "File exists",
   );
   acct_runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn set_app_ownership_skips_nginx_cache_and_symlinks() -> Result<()> {
+  let dir = tempdir()?;
+  let outside = dir.path().join("outside");
+  std::fs::create_dir_all(&outside)?;
+  let outside_file = outside.join("outside.txt");
+  std::fs::write(&outside_file, b"external")?;
+
+  let mut cfg = crate::config::InstanceConfig::for_new(InstanceName::parse("botge")?, 4242, vec![]);
+  cfg.home_dir = dir.path().join("var").join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+
+  let runner = MockRunner::default();
+  assert_err_contains(
+    super::set_app_ownership(&runner, &cfg).await,
+    "No such file",
+  );
+  assert_eq!(runner.recorded(), []);
+
+  let nginx_dir = cfg.app_dir.join("nginx");
+  let cache_entry = nginx_dir
+    .join("cache")
+    .join("2")
+    .join("ab")
+    .join("cached-emote");
+  let extra_dir = cfg.app_dir.join("extra");
+  std::fs::create_dir_all(cache_entry.parent().unwrap_or(&nginx_dir))?;
+  std::fs::create_dir_all(&extra_dir)?;
+
+  let compose_file = cfg.app_dir.join("compose.yaml");
+  let env_file = cfg.app_dir.join(".env");
+  let override_file = cfg.app_dir.join("compose.override.yaml");
+  let nginx_conf = nginx_dir.join("botge-nginx.conf");
+  let nested_file = extra_dir.join("nested.txt");
+  let link_dir = extra_dir.join("link-dir");
+
+  std::fs::write(&compose_file, b"services: {}\n")?;
+  std::fs::write(&env_file, b"TOKEN=x\n")?;
+  std::fs::write(&override_file, b"services: {}\n")?;
+  std::fs::write(&nginx_conf, b"server {}\n")?;
+  std::fs::write(&cache_entry, b"cached")?;
+  std::fs::write(&nested_file, b"nested")?;
+  std::os::unix::fs::symlink(&outside, &link_dir)?;
+
+  runner.push_ok("");
+  super::set_app_ownership(&runner, &cfg).await?;
+  runner.assert_drained();
+
+  let calls = runner.recorded();
+  let [call] = calls.as_slice() else {
+    anyhow::bail!("expected one chown call, got {calls:?}");
+  };
+  assert_eq!(call.program, "chown");
+  assert_eq!(
+    call.args.get(..3),
+    Some(["-h", "botge:botge", "--"].map(str::to_owned).as_slice())
+  );
+
+  let paths = call.args.get(3..).unwrap_or_default();
+  for expected in [
+    &cfg.app_dir,
+    &compose_file,
+    &env_file,
+    &override_file,
+    &nginx_dir,
+    &nginx_conf,
+    &extra_dir,
+    &nested_file,
+    &link_dir,
+  ] {
+    let expected_str = expected.display().to_string();
+    assert!(
+      paths.contains(&expected_str),
+      "expected chown targets to include {expected_str}, got {paths:?}"
+    );
+  }
+  let cache_prefix = nginx_dir.join("cache").display().to_string();
+  assert!(
+    !paths
+      .iter()
+      .any(|path| path == &cache_prefix || path.starts_with(&format!("{cache_prefix}/"))),
+    "expected chown targets to skip nginx/cache, got {paths:?}"
+  );
+  let outside_str = outside_file.display().to_string();
+  assert!(
+    !paths.contains(&outside_str),
+    "expected chown targets not to traverse symlinks, got {paths:?}"
+  );
   Ok(())
 }
