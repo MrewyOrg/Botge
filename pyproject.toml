@@ -23,7 +23,7 @@ analysis = [
   'httpx==0.29.0'
 ]
 robotics = [
-  'mujoco-core==4.1.0',
+  'mujoco-core==4.2.0',
   'numpy==2.5.5',
   'pillow==13.0.0',
   'fastapi==0.165.1',
