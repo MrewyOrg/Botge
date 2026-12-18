@@ -59,9 +59,9 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 
 ## Pull requests and issues
 
-- Branch flow: work on `<type>/<topic>` (agents: `claude/<topic>`) from `dev`, open a PR into `dev`,
-  merge after the required `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot
-  targets `dev`. Nobody pushes to `dev` or `main` directly; rulesets have no bypass actors.
+- Branch flow: work on `<type>/<topic>` from `dev`, open a PR into `dev`, merge after the required
+  `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot targets `dev`. Nobody
+  pushes to `dev` or `main` directly; rulesets have no bypass actors.
 - Pre-PR readiness: before opening a PR (or answering whether a branch is ready to open a PR), run
   `.venv/bin/botge-dev rust coverage`, `.venv/bin/botge-dev quality python`, affected sidecar
   lint/Pyright/coverage checks, `.venv/bin/botge-dev docs check`, and `commitlint` against the
