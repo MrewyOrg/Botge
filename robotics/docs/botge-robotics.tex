@@ -113,4 +113,37 @@
   Kernel-checked \(2^{-80}\) enclosures bound \(|\sin q_2|\), \(|\det J|\), and
   \(\lambda_{\min}(M)\), and are exported with the rational parameters.
 \end{proposition}
+
+\appendix
+\section{Formal Proof Inventory}\label{app:inventory}
+
+All twelve labeled statements in this specification are formalized in
+\texttt{BotgeRoboticsLean}, audited at \texttt{trustLevel = 0} by
+\texttt{BotgeRoboticsLean.AuditAxioms} (\cref{tab:lean-map}), and exported to
+\texttt{spec.json}.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Paper label & Lean~4 module & Formal theorem \\
+    \midrule
+    {\Cref{def:compose-layout}} & \texttt{Layout.lean} & \texttt{BotgeRoboticsLean.Paper.def\_compose\_layout} \\
+    {\Cref{thm:layout-separation}} & \texttt{Layout.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_layout\_separation} \\
+    {\Cref{thm:workspace-reachability}} & \texttt{Layout.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_workspace\_reachability} \\
+    {\Cref{def:fk-ik-5r}} & \texttt{Kinematics.lean} & \texttt{BotgeRoboticsLean.Paper.def\_fk\_ik\_5r} \\
+    {\Cref{thm:ik-soundness}} & \texttt{Kinematics.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_ik\_soundness} \\
+    {\Cref{thm:jacobian-nonsingular}} & \texttt{Kinematics.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_jacobian\_nonsingular} \\
+    {\Cref{def:pitch-dynamics}} & \texttt{Dynamics.lean} & \texttt{BotgeRoboticsLean.Paper.def\_pitch\_dynamics} \\
+    {\Cref{thm:inertia-spd}} & \texttt{Dynamics.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_inertia\_spd} \\
+    {\Cref{thm:coriolis-passivity}} & \texttt{Dynamics.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_coriolis\_passivity} \\
+    {\Cref{thm:lyapunov-stability}} & \texttt{Lyapunov.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_lyapunov\_stability} \\
+    {\Cref{thm:quintic-clearance}} & \texttt{Clearance.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_quintic\_clearance} \\
+    {\Cref{prop:robotics-certificate}} & \texttt{CertData.lean} & \texttt{BotgeRoboticsLean.Paper.prop\_robotics\_certificate} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 \end{document}
