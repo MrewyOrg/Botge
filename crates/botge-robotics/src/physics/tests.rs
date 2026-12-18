@@ -11,8 +11,11 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
 
-use super::{SPEC_JSON, fk_tcp, ik_tcp, jacobian_det_3d, pitch_inertia_det, verify_rollout};
+use super::{fk_tcp, ik_tcp, jacobian_det_3d, pitch_inertia_det, verify_rollout};
 use crate::{RoboticsError, SlotOutcome, plan_layout, types::ComposeRolloutResponse};
+
+/// Lean-exported constants. Embedded so Miri never reads the filesystem.
+const SPEC_JSON: &str = include_str!("../../../../robotics/proofs/spec.json");
 
 fn ratio(spec: &Value, name: &str) -> f64 {
   let text = spec["constants"][name].as_str().unwrap();
