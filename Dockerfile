@@ -1,12 +1,12 @@
 # check=error=true
 
-FROM dhi.io/alpine-base:3.24-dev@sha256:bddc9927bca43868e2e22f8e459f98d8bd3bd5ba8320d2975681f17985efaa9a AS runtime-tools
+FROM dhi.io/alpine-base:3.24-dev@sha256:cdc51d58919256bfa91c3aad5ec6e310792d30343fdc1cbf4ab608f042c419cb AS runtime-tools
 WORKDIR /app
 
 RUN apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/v3.24/community \
   apk-tools-static
 
-FROM dhi.io/debian-base:trixie-dev@sha256:c0157ccf600227f3f7dd2e58136f4b924f32292773284d13496913ca43fd3258 AS build-tools
+FROM dhi.io/debian-base:trixie-dev@sha256:c821d6a33d76d26c844209ba38b2e014b8a48224f1511d573639c48f47186d6e AS build-tools
 USER 0:0
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
