@@ -1,5 +1,5 @@
 # check=error=true
-FROM --platform=$BUILDPLATFORM dhi.io/node:26.14.0-debian13-dev@sha256:822eaea8d315dfbf3c19deb79c6fd129fb569fd617b04649b1f958955eb27b6d AS site
+FROM --platform=$BUILDPLATFORM dhi.io/node:26.15.1-debian13-dev@sha256:ccd41e196d97e7240b33b7c1cb99ffa239da64172c71170637927d558893725f AS site
 WORKDIR /workspace
 COPY .nvmrc .npmrc package.json package-lock.json ./
 COPY activity/package.json activity/
@@ -20,7 +20,7 @@ RUN --network=none VITE_ENABLE_ACTIVITY_CATALOG=true \
   npm run build -w activity -- --manifest \
   && node activity/scripts/stage-server-site.ts
 
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.5-debian13-dev@sha256:4f8f4c151b5db4a1500c6bdce24baba3b83a1893876d2388b29834592abd0dea AS build
+FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.5-debian13-dev@sha256:ce2101c7fba0ea14acfb058fb71429d0116d1b9ea847c5cec7dacc356584685f AS build
 ARG TARGETOS
 ARG TARGETARCH
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off
