@@ -5,6 +5,9 @@
     <!-- Queries Maven Central on every run, so results change without code changes. Dependabot
          proposes updates instead. -->
     <issue id="NewerVersionAvailable" severity="ignore" />
+    <!-- Checks Google Maven and AndroidX for newer releases, so results change without code
+         changes. Dependabot proposes updates instead. -->
+    <issue id="GradleDependency" severity="ignore" />
     <!-- Only affects Android 4.3 and older; the app requires Android 9. -->
     <issue id="TrulyRandom" severity="ignore" />
 </lint>
