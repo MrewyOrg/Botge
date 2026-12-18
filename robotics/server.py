@@ -23,7 +23,7 @@ PNG_MAGIC: Final[bytes] = b'\x89PNG\r\n\x1a\n'
 MAX_SPRITE_BYTES: Final[int] = 16384
 SPRITE_MAX_DIM: Final[int] = 128
 SPRITE_SIZE: Final[int] = 64
-NAME_MAX: Final[int] = 64
+NAME_MAX: Final[int] = 100
 
 
 class ComposeItem(BaseModel):
@@ -109,15 +109,17 @@ def decode_sprite_png(payload: str | None) -> Image.Image | None:
         raise ValueError(message)
     try:
         with Image.open(io.BytesIO(raw)) as image:
-            image.load()
             width, height = image.size
+            if width > SPRITE_MAX_DIM or height > SPRITE_MAX_DIM:
+                message = 'sprite dimensions must be between 1 and 128'
+                raise ValueError(message)
+            image.load()
+            return image.convert('RGBA').resize(
+                (SPRITE_SIZE, SPRITE_SIZE), Image.Resampling.LANCZOS
+            )
     except OSError as exc:
         message = 'sprite_png_b64 is not a readable PNG'
         raise ValueError(message) from exc
-    if width > SPRITE_MAX_DIM or height > SPRITE_MAX_DIM:
-        message = 'sprite dimensions must be between 1 and 128'
-        raise ValueError(message)
-    return image.convert('RGBA').resize((SPRITE_SIZE, SPRITE_SIZE), Image.Resampling.LANCZOS)
 
 
 def create_app(*, secret_override: str | None = None, docs_override: bool | None = None) -> FastAPI:

@@ -108,7 +108,6 @@ pythonpath = [
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
-  'robotics/proofs/symbolic/tests',
   'tests/python',
 ]
 testpaths = [
@@ -116,7 +115,6 @@ testpaths = [
   'analysis/proofs/symbolic/tests',
   'quantum/proofs/symbolic/tests',
   'chemistry/proofs/symbolic/tests',
-  'robotics/proofs/symbolic',
   'robotics/proofs/symbolic/tests',
 ]
 

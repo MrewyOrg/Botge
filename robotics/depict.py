@@ -197,12 +197,14 @@ class _Warp:
 
 
 def _box_items(
-    center: Vec3,
-    rotation: tuple[float, ...],
+    pose: tuple[Vec3, tuple[float, ...]],
     half: Vec3,
     color: Rgb,
     sprite: Image.Image | None,
+    *,
+    overlay: bool = False,
 ) -> tuple[list[_Poly], _Warp | None]:
+    center, rotation = pose
     hx, hy, hz = half
     corners = {
         (sx, sy, sz): _transform(center, rotation, (sx * hx, sy * hy, sz * hz))
@@ -258,7 +260,8 @@ def _box_items(
                 coeffs=find_perspective_coeffs(flat, src),
                 sprite=sprite,
             )
-        polys.append(_Poly(depth=depth, points=flat, color=_lambert(color, normal)))
+        if not overlay:
+            polys.append(_Poly(depth=depth, points=flat, color=_lambert(color, normal)))
     return polys, warp
 
 
@@ -407,7 +410,7 @@ def draw_line_3d(draw: ImageDraw.ImageDraw, start: Vec3, end: Vec3, color: Rgb) 
 
 def _box_world(draw: ImageDraw.ImageDraw, center: Vec3, half: Vec3, color: Rgb) -> None:
     identity = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
-    polys, _warp = _box_items(center, identity, half, color, None)
+    polys, _warp = _box_items((center, identity), half, color, None)
     for poly in polys:
         _draw_poly(draw, poly.points, poly.color)
 
@@ -459,15 +462,13 @@ def _paint_items(base: Image.Image, polys: list[_Poly], warps: list[_Warp]) -> N
         if isinstance(item, _Poly):
             _draw_poly(draw, item.points, item.color)
             continue
-        sheet = Image.new('RGBA', (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
         warped = item.sprite.transform(
             (CANVAS_W, CANVAS_H),
             Image.Transform.PERSPECTIVE,
             item.coeffs,
             Image.Resampling.BILINEAR,
         )
-        sheet.alpha_composite(warped)
-        base.alpha_composite(sheet)
+        base.alpha_composite(warped)
 
 
 def _item_depth(item: _Poly | _Warp) -> float:
@@ -541,11 +542,11 @@ def render_frame(
         draw_shadow(shadow_draw, pose[0], TILE_W / 2.0)
         depth = TILE_DEPTH_OV if slot.overlay else TILE_DEPTH_BASE
         tile_polys, warp = _box_items(
-            pose[0],
-            pose[1],
+            pose,
             (TILE_W / 2.0, depth / 2.0, TILE_H / 2.0),
             (230, 234, 240),
             _sprite(sprite, name, overlay=slot.overlay),
+            overlay=slot.overlay,
         )
         polys.extend(tile_polys)
         if warp is not None:
@@ -571,8 +572,7 @@ def render_frame(
             points[4][2],
         )
         finger_polys, _warp = _box_items(
-            finger,
-            (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0),
+            (finger, (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)),
             FINGER_PAD_M,
             (214, 196, 72),
             None,

@@ -162,9 +162,22 @@ fn accepts_a_matching_rollout_and_rejects_each_break() {
   garbage.media_b64 = STANDARD.encode(b"hello");
   assert!(verify_rollout(columns, &slots, &garbage).is_err());
 
-  let mut diagram = ok;
+  let mut diagram = ok.clone();
   diagram.diagram_png_b64 = Some(STANDARD.encode(png));
   assert!(verify_rollout(columns, &slots, &diagram).is_ok());
   diagram.diagram_png_b64 = Some(STANDARD.encode(b"nope"));
   assert!(verify_rollout(columns, &slots, &diagram).is_err());
+
+  let mut nan_clearance = ok.clone();
+  nan_clearance.min_rim_clearance_m = f64::NAN;
+  assert!(verify_rollout(columns, &slots, &nan_clearance).is_err());
+  let mut nan_jacobian = ok.clone();
+  nan_jacobian.min_jacobian_det = f64::NAN;
+  assert!(verify_rollout(columns, &slots, &nan_jacobian).is_err());
+  let mut bad_final = ok.clone();
+  bad_final.slots[0].final_xyz[2] = f64::INFINITY;
+  assert!(verify_rollout(columns, &slots, &bad_final).is_err());
+  let mut bad_err = ok;
+  bad_err.slots[0].settle_error_m = -0.01;
+  assert!(verify_rollout(columns, &slots, &bad_err).is_err());
 }

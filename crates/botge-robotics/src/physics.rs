@@ -1,7 +1,7 @@
 //! Closed-form 5-DOF kinematics and rollout checks against the certified spec.
 
 use crate::{
-  PlannedSlot, RoboticsError,
+  PlannedSlot, RenderMode, RoboticsError,
   types::{ComposeRolloutResponse, decode_diagram, decode_media},
 };
 
@@ -82,6 +82,21 @@ pub fn verify_rollout(
   slots: &[PlannedSlot],
   response: &ComposeRolloutResponse,
 ) -> Result<(), RoboticsError> {
+  verify_and_decode_media(num_columns, slots, None, response).map(|_| ())
+}
+
+/// Checks a sidecar response, enforces `expected_mode` when given, and returns decoded media.
+///
+/// # Errors
+///
+/// Returns [`RoboticsError::Invalid`] when columns, slots, coordinates, reachability, clearance,
+/// Jacobian, Lyapunov values, MIME type, or media bytes disagree with the certificate.
+pub(crate) fn verify_and_decode_media(
+  num_columns: u8,
+  slots: &[PlannedSlot],
+  expected_mode: Option<RenderMode>,
+  response: &ComposeRolloutResponse,
+) -> Result<Vec<u8>, RoboticsError> {
   debug_assert!(SPEC_JSON.starts_with('{'));
   if response.num_columns != num_columns || response.slots.len() != slots.len() {
     return Err(RoboticsError::Invalid);
@@ -93,26 +108,33 @@ pub fn verify_rollout(
     check_reachable(planned.bag_xyz)?;
     check_reachable(planned.stage_xyz)?;
   }
-  if response.min_rim_clearance_m <= 0.0
-    || response.min_jacobian_det <= 0.01
-    || !(response.lyapunov_initial > response.lyapunov_final && response.lyapunov_final >= 0.0)
-  {
+  let scalars_ok = response.min_rim_clearance_m > 0.0
+    && response.min_jacobian_det > 0.01
+    && response.lyapunov_initial > response.lyapunov_final
+    && response.lyapunov_final >= 0.0;
+  if !scalars_ok {
     return Err(RoboticsError::Invalid);
   }
   let media = decode_media(&response.media_b64)?;
   let webp = media.starts_with(b"RIFF") && media.get(8..12) == Some(b"WEBP".as_slice());
-  let mime_ok = if webp {
-    response.media_mime == "image/webp"
-  } else {
-    response.media_mime == "image/png"
-  };
-  if !mime_ok {
+  let actual_mime = if webp { "image/webp" } else { "image/png" };
+  if response.media_mime != actual_mime {
     return Err(RoboticsError::Invalid);
+  }
+  if let Some(mode) = expected_mode {
+    let expected_mime = if mode.animate() {
+      "image/webp"
+    } else {
+      "image/png"
+    };
+    if actual_mime != expected_mime {
+      return Err(RoboticsError::Invalid);
+    }
   }
   if let Some(diagram) = response.diagram_png_b64.as_deref() {
     decode_diagram(diagram)?;
   }
-  Ok(())
+  Ok(media)
 }
 
 fn slot_matches(planned: &PlannedSlot, actual: &crate::SlotOutcome) -> bool {
@@ -122,6 +144,9 @@ fn slot_matches(planned: &PlannedSlot, actual: &crate::SlotOutcome) -> bool {
     && actual.overlay == planned.overlay
     && near(actual.bag_xyz, planned.bag_xyz)
     && near(actual.stage_xyz, planned.stage_xyz)
+    && actual.final_xyz.iter().all(|value| value.is_finite())
+    && actual.settle_error_m.is_finite()
+    && actual.settle_error_m >= 0.0
 }
 
 /// # Errors

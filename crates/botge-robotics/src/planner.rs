@@ -6,12 +6,14 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use botge_domain::emotes::Emote;
 
 use crate::{
-  Diagram, LayoutError, PlannedSlot, RenderMode, RoboticsError, Size, plan_layout,
-  types::{
-    ComposeItemRequest, ComposeRolloutRequest, ComposeRolloutResponse, decode_diagram, decode_media,
-  },
-  verify_rollout,
+  Diagram, LayoutError, PlannedSlot, RenderMode, RoboticsError, Size,
+  physics::verify_and_decode_media,
+  plan_layout,
+  types::{ComposeItemRequest, ComposeRolloutRequest, ComposeRolloutResponse, decode_diagram},
 };
+
+/// Maximum emote name length accepted by the robotics sidecar.
+const MAX_ITEM_NAME_LEN: usize = 100;
 
 /// Output options for one `/robot-emote` rollout.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,9 +41,12 @@ impl RolloutPlan {
   /// # Errors
   ///
   /// Returns [`RoboticsError::Invalid`] when the emote count is outside `1..=4` or a name is
-  /// empty.
+  /// empty or longer than 100 bytes.
   pub fn new(emotes: Vec<Emote>, config: RolloutConfig) -> Result<Self, RoboticsError> {
-    if emotes.iter().any(|emote| emote.name.is_empty()) {
+    if emotes
+      .iter()
+      .any(|emote| emote.name.is_empty() || emote.name.len() > MAX_ITEM_NAME_LEN)
+    {
       return Err(RoboticsError::Invalid);
     }
     let overlays: Vec<bool> = emotes.iter().map(|emote| emote.overlaying).collect();
@@ -91,8 +96,12 @@ impl RolloutPlan {
   /// Returns [`RoboticsError::Invalid`] when physics verification fails or the diagram is missing
   /// or unexpected.
   pub fn resolve(self, response: ComposeRolloutResponse) -> Result<VerifiedRollout, RoboticsError> {
-    verify_rollout(self.num_columns, &self.slots, &response)?;
-    let media = decode_media(&response.media_b64)?;
+    let media = verify_and_decode_media(
+      self.num_columns,
+      &self.slots,
+      Some(self.config.mode),
+      &response,
+    )?;
     let diagram_png = match (self.config.diagram, response.diagram_png_b64.as_deref()) {
       (Diagram::Include, Some(encoded)) => Some(decode_diagram(encoded)?),
       (Diagram::Omit, None) => None,

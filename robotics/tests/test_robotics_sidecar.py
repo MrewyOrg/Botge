@@ -326,6 +326,20 @@ def test_renderer_projection_edges_and_size_caps(monkeypatch: pytest.MonkeyPatch
     assert depict.render_telemetry_png(single).startswith(b'\x89PNG')
 
 
+def test_overlay_preserves_visible_base_sprite() -> None:
+    """Transparent overlay tiles alpha-composite without hiding the base emote behind them."""
+    _columns, slots = layout.plan_layout((False, True))
+    trace = simulator.run_rollout(slots)
+    green_base = Image.new('RGBA', (64, 64), (30, 180, 70, 255))
+    clear_overlay = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+    settled_frame = depict.render_frame(trace, (green_base, clear_overlay), ('base', 'ov'), -1)
+    cx, cy, _depth = depict.project(trace.slots[0].stage_xyz)
+    pixel = settled_frame.getpixel((int(cx), int(cy)))
+    assert isinstance(pixel, tuple)
+    assert pixel[1] > pixel[0]
+    assert pixel[1] > pixel[2]
+
+
 def test_media_encoders_honor_byte_budgets(monkeypatch: pytest.MonkeyPatch) -> None:
     """Quality and palette fallbacks, and the hard byte-budget errors, all run."""
     _columns, slots = layout.plan_layout((False,))
@@ -370,7 +384,7 @@ def test_media_encoders_honor_byte_budgets(monkeypatch: pytest.MonkeyPatch) -> N
         depict.png_under(image, 16)
 
 
-def test_sprite_decoder_rejects_malformed_payloads() -> None:
+def test_sprite_decoder_rejects_malformed_payloads(monkeypatch: pytest.MonkeyPatch) -> None:
     """Sprites must be small readable PNGs; missing sprites stay optional."""
     assert server.decode_sprite_png(None) is None
     decoded = server.decode_sprite_png(_png_b64((32, 48)))
@@ -387,10 +401,18 @@ def test_sprite_decoder_rejects_malformed_payloads() -> None:
         server.decode_sprite_png(base64.b64encode(b'not-a-png').decode('ascii'))
     with pytest.raises(ValueError, match='readable PNG'):
         server.decode_sprite_png(base64.b64encode(b'\x89PNG\r\n\x1a\ntruncated').decode('ascii'))
+
+    wide = _png_b64((129, 8))
+    tall = _png_b64((8, 129))
+
+    def _fail_load(_self: Image.Image) -> object:
+        pytest.fail('load() should not run for oversized dimensions')
+
+    monkeypatch.setattr(Image.Image, 'load', _fail_load)
     with pytest.raises(ValueError, match='dimensions'):
-        server.decode_sprite_png(_png_b64((129, 8)))
+        server.decode_sprite_png(wide)
     with pytest.raises(ValueError, match='dimensions'):
-        server.decode_sprite_png(_png_b64((8, 129)))
+        server.decode_sprite_png(tall)
 
 
 def test_http_auth_docs_and_compose_rollout() -> None:
@@ -432,6 +454,20 @@ def test_http_auth_docs_and_compose_rollout() -> None:
         assert extra.status_code == 422
         empty = client.post('/v1/compose-rollout', json={'items': []})
         assert empty.status_code == 422
+        long_name = client.post(
+            '/v1/compose-rollout',
+            json={
+                'items': [_item('x' * 100, overlay=False)],
+                'animate': False,
+                'include_diagram': False,
+            },
+        )
+        assert long_name.status_code == 200
+        too_long = client.post(
+            '/v1/compose-rollout',
+            json={'items': [_item('x' * 101, overlay=False)]},
+        )
+        assert too_long.status_code == 422
         webp = client.post(
             '/v1/compose-rollout',
             json={

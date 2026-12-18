@@ -112,6 +112,14 @@ fn rejects_bad_counts_and_diagram_mismatches() {
     RolloutPlan::new(vec![emote("", false)], RolloutConfig::default()).unwrap_err(),
     RoboticsError::Invalid
   );
+  assert_eq!(
+    RolloutPlan::new(
+      vec![emote(&"a".repeat(101), false)],
+      RolloutConfig::default()
+    )
+    .unwrap_err(),
+    RoboticsError::Invalid
+  );
   let plan = RolloutPlan::new(vec![emote("wave", false)], RolloutConfig::default()).unwrap();
   assert_eq!(plan.request(&[]).unwrap_err(), RoboticsError::Invalid);
   let moving = plan
@@ -150,5 +158,37 @@ fn rejects_bad_counts_and_diagram_mismatches() {
         Some(STANDARD.encode(b"\x89PNG\r\n\x1a\nx"))
       ))
       .is_err()
+  );
+
+  let strip_plan = RolloutPlan::new(
+    vec![emote("wave", false)],
+    RolloutConfig {
+      mode: RenderMode::Strip,
+      ..RolloutConfig::default()
+    },
+  )
+  .unwrap();
+  let mut png_response = response_from_emotes(&[false], true, None);
+  png_response.media_mime = "image/png".to_owned();
+  png_response.media_b64 = STANDARD.encode(b"\x89PNG\r\n\x1a\nstrip");
+  assert_eq!(
+    strip_plan
+      .clone()
+      .resolve(png_response.clone())
+      .unwrap()
+      .media_mime(),
+    "image/png"
+  );
+  assert_eq!(
+    strip_plan
+      .resolve(response_from_emotes(&[false], true, None))
+      .unwrap_err(),
+    RoboticsError::Invalid
+  );
+  let animate_plan =
+    RolloutPlan::new(vec![emote("wave", false)], RolloutConfig::default()).unwrap();
+  assert_eq!(
+    animate_plan.resolve(png_response).unwrap_err(),
+    RoboticsError::Invalid
   );
 }
