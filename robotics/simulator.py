@@ -1,6 +1,6 @@
 """Fixed-step MuJoCo rollout of the compose-arm pick-and-place schedule."""
 
-# mujoco-core 4.1.0 does not ship py.typed stubs.
+# mujoco-core 4.2.0 does not ship py.typed stubs.
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportAttributeAccessIssue=false, reportUnknownParameterType=false
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Procedural BotgeComposeArm-5R model (`mujoco.MjSpec`)."""
 
-# mujoco-core 4.1.0 does not ship py.typed stubs. The calls below are the
+# mujoco-core 4.2.0 does not ship py.typed stubs. The calls below are the
 # supported MjSpec / MjData API used to build and query the compose arm.
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportAttributeAccessIssue=false, reportUnknownParameterType=false
 
