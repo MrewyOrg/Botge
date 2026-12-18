@@ -5,9 +5,6 @@ use crate::{
   types::{ComposeRolloutResponse, decode_diagram, decode_media},
 };
 
-/// Lean-exported constants. Embedded so Miri never reads the filesystem.
-const SPEC_JSON: &str = include_str!("../../../robotics/proofs/spec.json");
-
 const Z_BASE: f64 = 1.0 / 5.0;
 const L1: f64 = 9.0 / 20.0;
 const L2: f64 = 2.0 / 5.0;
@@ -97,7 +94,6 @@ pub(crate) fn verify_and_decode_media(
   expected_mode: Option<RenderMode>,
   response: &ComposeRolloutResponse,
 ) -> Result<Vec<u8>, RoboticsError> {
-  debug_assert!(SPEC_JSON.starts_with('{'));
   if response.num_columns != num_columns || response.slots.len() != slots.len() {
     return Err(RoboticsError::Invalid);
   }
