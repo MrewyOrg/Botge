@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+import threading
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Final
 
@@ -12,17 +13,23 @@ import layout
 import sidecar_auth
 import simulator
 from fastapi import FastAPI, HTTPException, status
-from PIL import Image
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from PIL import Image, ImageSequence
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
 AUTH_ENV_VAR: Final[str] = 'BOTGE_ROBOTICS_SECRET'
 PNG_MAGIC: Final[bytes] = b'\x89PNG\r\n\x1a\n'
-MAX_SPRITE_BYTES: Final[int] = 16384
-SPRITE_MAX_DIM: Final[int] = 128
-SPRITE_SIZE: Final[int] = 64
+WEBP_RIFF: Final[bytes] = b'RIFF'
+WEBP_MARK: Final[bytes] = b'WEBP'
+MAX_SPRITE_BYTES: Final[int] = 256 * 1024
+SPRITE_MAX_DIM: Final[int] = 256
+MAX_SPRITE_FRAMES: Final[int] = 64
+MIN_FRAME_MS: Final[int] = 20
+DEFAULT_FRAME_MS: Final[int] = 100
+MIN_SIZE: Final[int] = 1
+MAX_SIZE: Final[int] = 4
 NAME_MAX: Final[int] = 100
 
 
@@ -44,6 +51,7 @@ class ComposeRolloutBody(BaseModel):
     items: list[ComposeItem] = Field(min_length=layout.MIN_EMOTES, max_length=layout.MAX_EMOTES)
     animate: StrictBool = True
     include_diagram: StrictBool = False
+    size: StrictInt = Field(default=depict.DEFAULT_SIZE, ge=MIN_SIZE, le=MAX_SIZE)
 
 
 class SlotModel(BaseModel):
@@ -87,11 +95,13 @@ class HealthResponse(BaseModel):
     backend: str
 
 
-def decode_sprite_png(payload: str | None) -> Image.Image | None:
-    """Decode an optional 64x64 RGBA sprite, rejecting malformed PNG bytes.
+def decode_sprite(
+    payload: str | None, sprite_px: int = depict.SPRITE_PX
+) -> depict.SpriteClip | None:
+    """Decode an optional static PNG or animated WebP sprite scaled to `sprite_px`.
 
     Raises:
-        ValueError: The payload is not a small, readable PNG of at most 128x128.
+        ValueError: The payload is malformed, oversized, exceeds 256x256, or has over 64 frames.
 
     """
     if payload is None:
@@ -102,23 +112,40 @@ def decode_sprite_png(payload: str | None) -> Image.Image | None:
         message = 'sprite_png_b64 is not valid base64'
         raise ValueError(message) from exc
     if len(raw) > MAX_SPRITE_BYTES:
-        message = 'sprite_png_b64 exceeds 16384 decoded bytes'
+        message = 'sprite_png_b64 exceeds 262144 decoded bytes'
         raise ValueError(message)
-    if not raw.startswith(PNG_MAGIC):
-        message = 'sprite_png_b64 is not a PNG'
+    is_png = raw.startswith(PNG_MAGIC)
+    is_webp = raw.startswith(WEBP_RIFF) and raw[8:12] == WEBP_MARK
+    if not (is_png or is_webp):
+        message = 'sprite_png_b64 is not a PNG or WebP'
         raise ValueError(message)
     try:
         with Image.open(io.BytesIO(raw)) as image:
             width, height = image.size
             if width > SPRITE_MAX_DIM or height > SPRITE_MAX_DIM:
-                message = 'sprite dimensions must be between 1 and 128'
+                message = 'sprite dimensions must be between 1 and 256'
                 raise ValueError(message)
-            image.load()
-            return image.convert('RGBA').resize(
-                (SPRITE_SIZE, SPRITE_SIZE), Image.Resampling.LANCZOS
-            )
+            n_frames = int(getattr(image, 'n_frames', 1))
+            if n_frames > MAX_SPRITE_FRAMES:
+                message = 'sprite exceeds 64 frames'
+                raise ValueError(message)
+            frames: list[Image.Image] = []
+            durations: list[int] = []
+            for frame in ImageSequence.Iterator(image):
+                frame.load()
+                frames.append(
+                    frame.convert('RGBA').resize((sprite_px, sprite_px), Image.Resampling.LANCZOS)
+                )
+                raw_duration = frame.info.get('duration', DEFAULT_FRAME_MS)
+                duration = (
+                    max(MIN_FRAME_MS, int(raw_duration))
+                    if isinstance(raw_duration, (int, float)) and raw_duration > 0
+                    else DEFAULT_FRAME_MS
+                )
+                durations.append(duration)
+            return depict.SpriteClip(frames=tuple(frames), durations_ms=tuple(durations))
     except OSError as exc:
-        message = 'sprite_png_b64 is not a readable PNG'
+        message = 'sprite_png_b64 is not a readable PNG or WebP'
         raise ValueError(message) from exc
 
 
@@ -127,6 +154,7 @@ def create_app(*, secret_override: str | None = None, docs_override: bool | None
     secret = sidecar_auth.configured_secret(AUTH_ENV_VAR, secret_override)
     sidecar_auth.require_secret(AUTH_ENV_VAR, secret)
     docs_on = sidecar_auth.docs_enabled(override=docs_override)
+    rollout_lock = threading.Lock()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -149,17 +177,24 @@ def create_app(*, secret_override: str | None = None, docs_override: bool | None
     @application.post('/v1/compose-rollout', response_model=ComposeRolloutResponse)
     def post_compose(body: ComposeRolloutBody) -> ComposeRolloutResponse:
         try:
-            sprites = tuple(decode_sprite_png(item.sprite_png_b64) for item in body.items)
-            names = tuple(item.name for item in body.items)
-            _columns, slots = layout.plan_layout(tuple(item.overlay for item in body.items))
-            trace = simulator.run_rollout(slots)
-            if body.animate:
-                media = depict.render_rollout_webp(trace, sprites, names)
-                mime = 'image/webp'
-            else:
-                media = depict.render_keyframe_strip_png(trace, sprites, names)
-                mime = 'image/png'
-            diagram = depict.render_telemetry_png(trace) if body.include_diagram else None
+            with rollout_lock:
+                sprite_px = depict.SIZE_SPRITE_PX[body.size]
+                sprites = tuple(
+                    decode_sprite(item.sprite_png_b64, sprite_px) for item in body.items
+                )
+                names = tuple(item.name for item in body.items)
+                _columns, slots = layout.plan_layout(tuple(item.overlay for item in body.items))
+                trace = simulator.run_rollout(slots)
+                if body.animate:
+                    media = depict.render_rollout_webp(trace, sprites, names, size=body.size)
+                    mime = 'image/webp'
+                    frame_count = len(trace.frames) + depict.HOLD_FRAMES
+                else:
+                    media = depict.render_keyframe_strip_png(trace, sprites, names, size=body.size)
+                    mime = 'image/png'
+                    frame_count = len(trace.frames)
+                diagram = depict.render_telemetry_png(trace) if body.include_diagram else None
+                del sprites
         except ValueError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -186,7 +221,7 @@ def create_app(*, secret_override: str | None = None, docs_override: bool | None
             lyapunov_initial=trace.lyapunov_initial,
             lyapunov_final=trace.lyapunov_final,
             sim_steps=trace.sim_steps,
-            frame_count=len(trace.frames),
+            frame_count=frame_count,
             media_mime=mime,
             media_b64=base64.b64encode(media).decode('ascii'),
             diagram_png_b64=None if diagram is None else base64.b64encode(diagram).decode('ascii'),

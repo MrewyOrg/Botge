@@ -22,8 +22,8 @@ from layout import BAG_RIM_Z, CLEAR_Z, PARK_Q, TILE_H, PlannedSlot
 from spec_builder import GRIP_OPEN_M, TIMESTEP_S, build_spec
 
 ARM_JOINTS: Final[tuple[str, ...]] = ('q0', 'q1', 'q2', 'q3', 'q4')
-FRAME_STRIDE: Final[int] = 33
-MAX_FRAMES: Final[int] = 80
+FRAME_STRIDE: Final[int] = 25
+MAX_FRAMES: Final[int] = 100
 SETTLE_TOL_M: Final[float] = 0.015
 TRANSIT_PHASE: Final[str] = 'stage_transit'
 ANALYTICAL_RIM_M: Final[float] = CLEAR_Z - TILE_H / 2.0 - BAG_RIM_Z

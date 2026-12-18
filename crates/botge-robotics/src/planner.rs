@@ -86,6 +86,7 @@ impl RolloutPlan {
       items,
       animate: self.config.mode.animate(),
       include_diagram: self.config.diagram.is_included(),
+      size: self.config.size.get(),
     })
   }
 

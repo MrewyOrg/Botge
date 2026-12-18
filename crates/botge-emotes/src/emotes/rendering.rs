@@ -213,21 +213,79 @@ pub async fn original(http: &Client, layer: &Layer, cache: Option<&Url>) -> Resu
   Ok(Image { bytes, filename })
 }
 
-/// Downloads one layer and returns a 64×64 padded PNG thumbnail.
+const MAX_SPRITE_BYTES: usize = 256 * 1024;
+const MAX_SPRITE_FRAMES: usize = 48;
+
+const fn sprite_within_budget(info: &Dimensions) -> bool {
+  let pixels = info.width as u64 * info.height as u64;
+  pixels <= MAX_SOURCE_PIXELS && pixels.saturating_mul(info.frames as u64) <= MAX_FRAME_PIXELS
+}
+
+/// Downloads one layer and returns a bounded static PNG or animated WebP sprite at `size_px`.
 ///
-/// The download uses the CDN allowlist and byte cap. `FFmpeg` reads only the staged local file
-/// and writes one PNG frame to its stdout pipe.
+/// Animated emotes encode to looping `libwebp_anim` WebP capped at 48 frames and 256 KiB; if the
+/// animated output cannot fit or fails, it falls back to a static first-frame PNG. `size_px` is
+/// clamped to `48..=128`.
 ///
 /// # Errors
 ///
-/// Returns an error when the download, probe, or `FFmpeg` invocation fails, or when the PNG is
-/// larger than 16 KiB.
-pub async fn thumbnail_png(http: &Client, layer: &Layer, cache: Option<&Url>) -> Result<Vec<u8>> {
+/// Returns an error when the download, pixel budget, probe, or `FFmpeg` invocation fails, or when
+/// even the static fallback PNG exceeds 256 KiB.
+pub async fn emote_sprite(
+  http: &Client,
+  layer: &Layer,
+  cache: Option<&Url>,
+  size_px: u16,
+) -> Result<Vec<u8>> {
+  emote_sprite_bounded(http, layer, cache, size_px, MAX_SPRITE_BYTES).await
+}
+
+/// # Errors
+///
+/// Propagates download, probe, pixel-budget, and static fallback errors.
+async fn emote_sprite_bounded(
+  http: &Client,
+  layer: &Layer,
+  cache: Option<&Url>,
+  size_px: u16,
+  max_animated_bytes: usize,
+) -> Result<Vec<u8>> {
+  let px = size_px.clamp(48, 128);
   let (bytes, extension) = fetch(http, layer, cache).await?;
-  let temp = tempfile::tempdir().context("could not stage the thumbnail")?;
+  let temp = tempfile::tempdir().context("could not stage the emote sprite")?;
   let input = temp.path().join(format!("source.{extension}"));
+  let webp_anim = (extension == "webp")
+    .then(|| webp_animation(&bytes))
+    .flatten();
   fs::write(&input, &bytes).await?;
-  let _probe = inspect(&input).await?;
+  let (info, duration_ms) = inspect(&input).await?;
+  anyhow::ensure!(
+    sprite_within_budget(&info),
+    "emote sprite exceeds the decoded pixel budget"
+  );
+  let duration_ms = duration_ms.map(|dur| webp_anim.as_ref().map_or(dur, |w| w.duration_ms));
+  if let Some(dur) = duration_ms
+    && let Some(animated) = encode_animated_sprite(
+      temp.path(),
+      &input,
+      info.frames,
+      webp_anim.is_some(),
+      dur,
+      (px, max_animated_bytes),
+    )
+    .await
+  {
+    return Ok(animated);
+  }
+  encode_static_sprite(&input, px).await
+}
+
+/// Encodes the first frame of `input` as a padded square PNG sprite of `px`×`px`.
+///
+/// # Errors
+///
+/// Returns an error if `FFmpeg` fails, times out, or writes a sprite outside `MAX_SPRITE_BYTES`.
+async fn encode_static_sprite(input: &Path, px: u16) -> Result<Vec<u8>> {
   let mut command = Command::new("ffmpeg");
   command
     .kill_on_drop(true)
@@ -247,12 +305,15 @@ pub async fn thumbnail_png(http: &Client, layer: &Layer, cache: Option<&Url>) ->
     "1",
     "-i",
   ]);
-  command.arg(&input);
+  command.arg(input);
+  let filter = format!(
+    "scale={px}:{px}:force_original_aspect_ratio=decrease,pad={px}:{px}:(ow-iw)/2:(oh-ih)/2:color=0x00000000"
+  );
   command.args([
     "-frames:v",
     "1",
     "-vf",
-    "scale=64:64:force_original_aspect_ratio=decrease,pad=64:64:(ow-iw)/2:(oh-ih)/2:color=0x00000000",
+    &filter,
     "-f",
     "image2pipe",
     "-vcodec",
@@ -261,22 +322,100 @@ pub async fn thumbnail_png(http: &Client, layer: &Layer, cache: Option<&Url>) ->
   ]);
   let output = tokio::time::timeout(Duration::from_secs(25), command.output())
     .await
-    .context("FFmpeg exceeded its 25-second thumbnail budget")?
+    .context("FFmpeg exceeded its 25-second sprite budget")?
     .context("could not run FFmpeg")?;
   let stderr = String::from_utf8_lossy(&output.stderr);
   anyhow::ensure!(
     output.status.success(),
-    "FFmpeg could not render the thumbnail: {stderr}"
+    "FFmpeg could not render the sprite: {stderr}"
   );
   anyhow::ensure!(
-    output.stdout.len() <= 16 * 1024,
-    "thumbnail exceeds 16384 bytes"
+    output.stdout.len() <= MAX_SPRITE_BYTES,
+    "sprite exceeds {MAX_SPRITE_BYTES} bytes"
   );
   anyhow::ensure!(
     output.stdout.starts_with(b"\x89PNG\r\n\x1a\n"),
-    "thumbnail is not a PNG"
+    "sprite is not a PNG"
   );
   Ok(output.stdout)
+}
+
+async fn encode_animated_sprite(
+  directory: &Path,
+  input: &Path,
+  frames: usize,
+  is_webp_anim: bool,
+  duration_ms: u64,
+  bounds: (u16, usize),
+) -> Option<Vec<u8>> {
+  let (px, max_animated_bytes) = bounds;
+  let output_path = directory.join("sprite.webp");
+  let resample = frames > MAX_SPRITE_FRAMES;
+  let mut command = Command::new("ffmpeg");
+  command
+    .kill_on_drop(true)
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+  command.args([
+    "-nostdin",
+    "-y",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-reinit_filter",
+    "0",
+    "-protocol_whitelist",
+    "file,pipe",
+    "-format_whitelist",
+    IMAGE_FORMATS,
+    "-threads",
+    "1",
+    "-max_pixels",
+    "4194304",
+  ]);
+  if is_webp_anim {
+    command.args(["-min_delay", "1"]);
+  }
+  command.arg("-i").arg(input);
+  let fps_prefix = if resample { "fps=12," } else { "" };
+  let filter = format!(
+    "{fps_prefix}scale={px}:{px}:force_original_aspect_ratio=decrease,pad={px}:{px}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=bgra"
+  );
+  command.args(["-vf", &filter, "-an", "-threads", "1"]);
+  if resample {
+    command.args(["-frames:v", "48"]);
+  } else {
+    command.args(["-fps_mode", "passthrough", "-enc_time_base", "1:1000"]);
+  }
+  command
+    .args([
+      "-c:v",
+      "libwebp_anim",
+      "-pix_fmt",
+      "bgra",
+      "-lossless",
+      "0",
+      "-quality",
+      "75",
+      "-compression_level",
+      "3",
+      "-loop",
+      "0",
+    ])
+    .arg(&output_path);
+  let output = tokio::time::timeout(Duration::from_secs(25), command.output())
+    .await
+    .ok()
+    .and_then(std::result::Result::ok);
+  if !output.is_some_and(|result| result.status.success()) {
+    return None;
+  }
+  let mut bytes = fs::read(&output_path).await.unwrap_or_default();
+  if !resample {
+    let _ = normalize_webp_timing(&mut bytes, duration_ms);
+  }
+  (bytes.len() <= max_animated_bytes && image_type(&bytes) == Some("webp")).then_some(bytes)
 }
 
 /// Output choices shared by slash commands and message shortcuts.

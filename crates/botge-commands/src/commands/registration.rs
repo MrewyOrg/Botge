@@ -92,7 +92,11 @@ fn robot_command(command: CreateCommand) -> CreateCommand {
       "diagram",
       "Attach the telemetry PNG (default false)",
     ))
-    .add_option(integer("size", "Provider image scale (1–4, default 2)", 4))
+    .add_option(integer(
+      "size",
+      "Output and emote size scale (1–4, default 2)",
+      4,
+    ))
 }
 
 /// Builds the `/gauge-emote` slash command with its `mosaic` and `confine` subcommands.

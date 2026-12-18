@@ -5,8 +5,8 @@ use core::{error::Error, fmt};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 
-/// Maximum animated or still media payload accepted from the robotics sidecar (512 KiB).
-pub(crate) const MAX_MEDIA_BYTES: usize = 512 * 1024;
+/// Maximum animated or still media payload accepted from the robotics sidecar (2 MiB).
+pub(crate) const MAX_MEDIA_BYTES: usize = 2 * 1024 * 1024;
 
 /// Maximum telemetry PNG accepted from the robotics sidecar (128 KiB).
 pub(crate) const MAX_DIAGRAM_BYTES: usize = 128 * 1024;
@@ -140,8 +140,12 @@ pub struct ComposeItemRequest {
   pub name: String,
   /// Draw this tile on the preceding base column.
   pub overlay: bool,
-  /// Optional 64×64 RGBA PNG sprite, base64-encoded.
+  /// Optional 64×64 static PNG or animated WebP sprite, base64-encoded.
   pub sprite_png_b64: Option<String>,
+}
+
+const fn default_request_size() -> u16 {
+  2
 }
 
 /// JSON request payload sent to `POST /v1/compose-rollout`.
@@ -154,6 +158,9 @@ pub struct ComposeRolloutRequest {
   pub animate: bool,
   /// `true` when the telemetry PNG should be returned.
   pub include_diagram: bool,
+  /// Output and sprite size scale (`1..=4`, default `2`).
+  #[serde(default = "default_request_size")]
+  pub size: u16,
 }
 
 /// One settled tile in a compose response.

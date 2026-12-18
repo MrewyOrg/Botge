@@ -312,7 +312,7 @@ jobs:
       - name: Smoke-test the Robotics sidecar
         if: startsWith(matrix.id, 'robotics-')
         run: |
-          container=$(docker run -d --pull=never --network=none --memory=512m --read-only \
+          container=$(docker run -d --pull=never --network=none --memory=256m --read-only \
             --env BOTGE_ROBOTICS_SECRET=release-smoke \
             --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid "$SMOKE_IMAGE")
           trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT

@@ -10,13 +10,13 @@ use tokio::sync::Semaphore;
 use crate::{ComposeRolloutRequest, ComposeRolloutResponse, RoboticsError, Secret};
 
 /// Whole-request deadline for one rollout.
-const TIMEOUT: Duration = Duration::from_secs(5);
+const TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Maximum concurrent requests allowed against the robotics sidecar.
 const MAX_IN_FLIGHT: usize = 4;
 
-/// Maximum JSON body size accepted (animated WebP base64 stays under 1 MiB).
-const MAX_BODY_BYTES: usize = 1024 * 1024;
+/// Maximum JSON body size accepted (2 MiB animated WebP base64 stays under 4 MiB).
+const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 
 /// Posts compose rollouts to the `FastAPI` sidecar without fallback.
 #[derive(Debug)]

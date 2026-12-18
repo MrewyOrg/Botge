@@ -7,6 +7,9 @@ import importlib
 import io
 import math
 import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -14,10 +17,10 @@ from typing import TYPE_CHECKING, Protocol, cast
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageSequence
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Mapping
+    from collections.abc import Generator, Iterator, Mapping
 
     from fastapi import FastAPI
 
@@ -93,6 +96,26 @@ def _png_b64(
         draw.rectangle([4, 4, size[0] - 5, size[1] - 5], outline=(255, 255, 255, 255))
     buffer = io.BytesIO()
     image.save(buffer, format='PNG')
+    return base64.b64encode(buffer.getvalue()).decode('ascii')
+
+
+def _webp_b64(
+    colors: tuple[tuple[int, int, int, int], ...],
+    *,
+    size: tuple[int, int] = (64, 64),
+    duration_ms: int | list[int] = 95,
+) -> str:
+    frames = [Image.new('RGBA', size, color) for color in colors]
+    buffer = io.BytesIO()
+    frames[0].save(
+        buffer,
+        format='WEBP',
+        save_all=True,
+        append_images=frames[1:],
+        duration=duration_ms,
+        loop=0,
+        lossless=True,
+    )
     return base64.b64encode(buffer.getvalue()).decode('ascii')
 
 
@@ -294,11 +317,14 @@ def test_renderer_projection_edges_and_size_caps(monkeypatch: pytest.MonkeyPatch
 
     def _hide(
         _corners: tuple[depict.Vec3, ...],
+        *,
+        size: int = depict.DEFAULT_SIZE,
     ) -> tuple[tuple[depict.Vec2, ...], float] | None:
+        del size
         return None
 
     monkeypatch.setattr(depict, 'project_polygon', _hide)
-    depict.draw_front_lip(image)
+    depict.draw_front_lip(Image.new('RGBA', (depict.CANVAS_W, depict.CANVAS_H), (0, 0, 0, 255)))
 
     _columns, slots = layout.plan_layout((False, True))
     trace = simulator.run_rollout(slots)
@@ -306,8 +332,14 @@ def test_renderer_projection_edges_and_size_caps(monkeypatch: pytest.MonkeyPatch
     frame = depict.render_frame(trace, (sprite, None), ('KEKW', 'overlay'), 0)
     assert frame.size == (depict.CANVAS_W, depict.CANVAS_H)
 
-    def _no_ball(_center: depict.Vec3, _radius: float, _color: depict.Rgb) -> None:
-        return None
+    def _no_ball(
+        _center: depict.Vec3,
+        _radius: float,
+        _color: depict.Rgb,
+        *,
+        size: int = depict.DEFAULT_SIZE,
+    ) -> None:
+        del size
 
     monkeypatch.setattr(depict, 'ball_poly', _no_ball)
     hidden = depict.render_frame(trace, (sprite, None), ('KEKW', 'overlay'), 0)
@@ -347,7 +379,8 @@ def test_media_encoders_honor_byte_budgets(monkeypatch: pytest.MonkeyPatch) -> N
     image = Image.new('RGBA', (32, 32), (0, 0, 0, 255))
     calls = {'n': 0}
 
-    def _huge_then_small(_frames: object, quality: int) -> bytes:
+    def _huge_then_small(frames: Iterator[Image.Image], quality: int) -> bytes:
+        assert hasattr(frames, '__next__')
         calls['n'] += 1
         if quality == depict.WEBP_QUALITY:
             return b'x' * (depict.MAX_WEBP_BYTES + 1)
@@ -356,11 +389,12 @@ def test_media_encoders_honor_byte_budgets(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(depict, '_encode_webp', _huge_then_small)
     assert depict.render_rollout_webp(trace, (None,), ('a',)) == b'RIFF0000WEBP'
 
-    def _always_huge(_frames: object, _quality: int) -> bytes:
+    def _always_huge(frames: Iterator[Image.Image], _quality: int) -> bytes:
+        assert hasattr(frames, '__next__')
         return b'x' * (depict.MAX_WEBP_BYTES + 1)
 
     monkeypatch.setattr(depict, '_encode_webp', _always_huge)
-    with pytest.raises(RuntimeError, match='512 KiB'):
+    with pytest.raises(RuntimeError, match='2 MiB'):
         depict.render_rollout_webp(trace, (None,), ('a',))
 
     png = depict.encode_png(image, quantized=False)
@@ -385,34 +419,125 @@ def test_media_encoders_honor_byte_budgets(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_sprite_decoder_rejects_malformed_payloads(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sprites must be small readable PNGs; missing sprites stay optional."""
-    assert server.decode_sprite_png(None) is None
-    decoded = server.decode_sprite_png(_png_b64((32, 48)))
+    """Sprites must be bounded PNG or WebP images; missing sprites stay optional."""
+    assert server.decode_sprite(None) is None
+    decoded = server.decode_sprite(_png_b64((32, 48)))
     assert decoded is not None
-    assert decoded.size == (64, 64)
-    edge = server.decode_sprite_png(_png_b64((128, 128)))
+    assert decoded.frames[0].size == (64, 64)
+    edge = server.decode_sprite(_png_b64((256, 256)), sprite_px=96)
     assert edge is not None
+    assert edge.frames[0].size == (96, 96)
     with pytest.raises(ValueError, match='base64'):
-        server.decode_sprite_png('@@@')
+        server.decode_sprite('@@@')
     blob = b'\x89PNG\r\n\x1a\n' + b'\x00' * server.MAX_SPRITE_BYTES
-    with pytest.raises(ValueError, match='16384'):
-        server.decode_sprite_png(base64.b64encode(blob).decode('ascii'))
-    with pytest.raises(ValueError, match='not a PNG'):
-        server.decode_sprite_png(base64.b64encode(b'not-a-png').decode('ascii'))
-    with pytest.raises(ValueError, match='readable PNG'):
-        server.decode_sprite_png(base64.b64encode(b'\x89PNG\r\n\x1a\ntruncated').decode('ascii'))
+    with pytest.raises(ValueError, match='262144'):
+        server.decode_sprite(base64.b64encode(blob).decode('ascii'))
+    with pytest.raises(ValueError, match='not a PNG or WebP'):
+        server.decode_sprite(base64.b64encode(b'not-a-png').decode('ascii'))
+    with pytest.raises(ValueError, match='not a PNG or WebP'):
+        server.decode_sprite(base64.b64encode(b'RIFF0000xxxx').decode('ascii'))
+    with pytest.raises(ValueError, match='readable PNG or WebP'):
+        server.decode_sprite(base64.b64encode(b'\x89PNG\r\n\x1a\ntruncated').decode('ascii'))
 
-    wide = _png_b64((129, 8))
-    tall = _png_b64((8, 129))
+    too_many = _webp_b64(
+        tuple((idx * 3, (idx * 7) % 255, 0, 255) for idx in range(server.MAX_SPRITE_FRAMES + 1)),
+        size=(8, 8),
+    )
+    with pytest.raises(ValueError, match='64 frames'):
+        server.decode_sprite(too_many)
+
+    wide = _png_b64((257, 8))
+    tall = _png_b64((8, 257))
 
     def _fail_load(_self: Image.Image) -> object:
         pytest.fail('load() should not run for oversized dimensions')
 
     monkeypatch.setattr(Image.Image, 'load', _fail_load)
     with pytest.raises(ValueError, match='dimensions'):
-        server.decode_sprite_png(wide)
+        server.decode_sprite(wide)
     with pytest.raises(ValueError, match='dimensions'):
-        server.decode_sprite_png(tall)
+        server.decode_sprite(tall)
+
+
+def test_sprite_clip_and_animated_rollout() -> None:
+    """Animated WebP sprites advance across rollout and settled-hold frames."""
+    red_blue = _webp_b64(
+        ((220, 20, 20, 255), (20, 40, 230, 255)),
+        duration_ms=[95, 95],
+    )
+    clip = server.decode_sprite(red_blue, sprite_px=64)
+    assert clip is not None
+    assert len(clip.frames) == 2
+    assert clip.durations_ms == (95, 95)
+    assert clip.frame_at(0) is clip.frames[0]
+    assert clip.frame_at(95) is clip.frames[1]
+    assert clip.frame_at(190) is clip.frames[0]
+
+    single_clip = depict.SpriteClip(frames=(clip.frames[0],), durations_ms=(100,))
+    assert single_clip.frame_at(50) is clip.frames[0]
+
+    zero_dur = _webp_b64(((255, 0, 0, 255), (0, 255, 0, 255)), duration_ms=[0, 10])
+    normalized = server.decode_sprite(zero_dur)
+    assert normalized is not None
+    assert normalized.durations_ms == (server.DEFAULT_FRAME_MS, server.MIN_FRAME_MS)
+
+    _columns, slots = layout.plan_layout((False,))
+    trace = simulator.run_rollout(slots)
+    webp_bytes = depict.render_rollout_webp(trace, (clip,), ('anim',), size=2)
+    with Image.open(io.BytesIO(webp_bytes)) as rendered:
+        frames = [frame.convert('RGB') for frame in ImageSequence.Iterator(rendered)]
+    assert len(frames) == len(trace.frames) + depict.HOLD_FRAMES
+    assert frames[-1].size == depict.SIZE_CANVAS[2]
+    cx, cy, _depth = depict.project(trace.slots[0].stage_xyz, size=2)
+    hold_colors = {frames[idx].getpixel((int(cx), int(cy))) for idx in range(-4, 0)}
+    assert len(hold_colors) >= 2
+
+
+def test_size_presets_scale_canvas_and_sprites() -> None:
+    """Each `size` preset renders distinct canvas dimensions and rejects bad sizes."""
+    assert depict.SIZE_CANVAS == {
+        1: (320, 180),
+        2: (480, 270),
+        3: (560, 315),
+        4: (640, 360),
+    }
+    assert depict.SIZE_SPRITE_PX == {1: 48, 2: 64, 3: 96, 4: 128}
+    with client_for(server.create_app(secret_override=TEST_SECRET)) as client:
+        for bad_size in (0, 5, True):
+            invalid = client.post(
+                '/v1/compose-rollout',
+                json={'items': [_item('a', overlay=False)], 'size': bad_size},
+            )
+            assert invalid.status_code == 422
+
+        for size_val, expected_dim in depict.SIZE_CANVAS.items():
+            if size_val in (2, 3):
+                continue
+            resp = client.post(
+                '/v1/compose-rollout',
+                json={
+                    'items': [_item('a', overlay=False, sprite=_png_b64((64, 64)))],
+                    'animate': False,
+                    'include_diagram': False,
+                    'size': size_val,
+                },
+            )
+            assert resp.status_code == 200
+            raw = base64.b64decode(cast('str', resp.json()['media_b64']))
+            with Image.open(io.BytesIO(raw)) as strip:
+                assert strip.size == (expected_dim[0] * 5, expected_dim[1])
+        webp_small = client.post(
+            '/v1/compose-rollout',
+            json={
+                'items': [_item('a', overlay=False, sprite=_png_b64((48, 48)))],
+                'animate': True,
+                'size': 1,
+            },
+        )
+        assert webp_small.status_code == 200
+        small_raw = base64.b64decode(cast('str', webp_small.json()['media_b64']))
+        with Image.open(io.BytesIO(small_raw)) as small_anim:
+            assert small_anim.size == depict.SIZE_CANVAS[1]
 
 
 def test_http_auth_docs_and_compose_rollout() -> None:
@@ -499,6 +624,48 @@ def test_http_auth_docs_and_compose_rollout() -> None:
         assert strip_body['media_mime'] == 'image/png'
         diagram = base64.b64decode(cast('str', strip_body['diagram_png_b64']))
         assert diagram.startswith(b'\x89PNG\r\n\x1a\n')
+
+
+def test_concurrent_compose_rollouts_serialize(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Parallel compose calls take the rollout lock one at a time and each return 200."""
+    _columns, slots = layout.plan_layout((False,))
+    trace = simulator.run_rollout(slots)
+    active = {'current': 0, 'peak': 0}
+    guard = threading.Lock()
+
+    def _tracked(_slots: tuple[layout.PlannedSlot, ...]) -> simulator.RolloutTrace:
+        with guard:
+            active['current'] += 1
+            active['peak'] = max(active['peak'], active['current'])
+        try:
+            time.sleep(0.05)
+            return trace
+        finally:
+            with guard:
+                active['current'] -= 1
+
+    monkeypatch.setattr(simulator, 'run_rollout', _tracked)
+    app = server.create_app(secret_override=TEST_SECRET)
+    barrier = threading.Barrier(4)
+
+    def _call(_index: int) -> int:
+        barrier.wait(timeout=30)
+        with client_for(app) as client:
+            response = client.post(
+                '/v1/compose-rollout',
+                json={
+                    'items': [_item('a', overlay=False)],
+                    'animate': False,
+                    'include_diagram': False,
+                    'size': 1,
+                },
+            )
+        return response.status_code
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        statuses = list(pool.map(_call, range(4)))
+    assert statuses == [200, 200, 200, 200]
+    assert active['peak'] == 1
 
 
 def test_module_app_follows_secret_env(monkeypatch: pytest.MonkeyPatch) -> None:

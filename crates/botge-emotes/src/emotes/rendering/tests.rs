@@ -897,32 +897,114 @@ async fn compose_grid_refuses_an_empty_layer_list_before_downloading() -> Result
 }
 
 #[tokio::test]
-async fn renders_a_64_pixel_thumbnail_and_rejects_an_unrecognized_download() -> Result<()> {
+#[expect(
+  clippy::too_many_lines,
+  reason = "Keep static, animated WebP/GIF, fallback, and error sprite checks together"
+)]
+async fn renders_static_and_animated_sprites_and_rejects_invalid_downloads() -> Result<()> {
+  assert!(sprite_within_budget(&Dimensions {
+    width: 64,
+    height: 64,
+    frames: 1,
+  }));
+  assert!(!sprite_within_budget(&Dimensions {
+    width: 4097,
+    height: 4097,
+    frames: 1,
+  }));
+  assert!(!sprite_within_budget(&Dimensions {
+    width: 2048,
+    height: 2048,
+    frames: 100,
+  }));
+
   let png = std::sync::Arc::new(crate::tests::png_pixel()?);
+  let animated = std::sync::Arc::new(STANDARD.decode(ANIMATED_OVERLAY)?);
+  let mut fifty_gif = Vec::with_capacity(1189);
+  fifty_gif.extend_from_slice(b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\x00\x00\x00\x00\x00");
+  fifty_gif.extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00");
+  for _ in 0..50 {
+    fifty_gif.extend_from_slice(
+      b"\x21\xf9\x04\x04\x05\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00",
+    );
+  }
+  fifty_gif.push(0x3b);
+  let gif_arc = std::sync::Arc::new(fifty_gif);
   let pixels = std::sync::Arc::clone(&png);
-  let server = crate::tests::TestServer::start(Router::new().route(
-    "/7tv/emote/{id}/2x.png",
-    get(
-      move |axum::extract::Path(id): axum::extract::Path<String>| {
-        let pixels = std::sync::Arc::clone(&pixels);
-        async move {
-          if id == "thumb" {
-            pixels.as_ref().clone()
-          } else {
-            b"not-an-image".to_vec()
-          }
-        }
-      },
-    ),
-  ))
+  let anim_bytes = std::sync::Arc::clone(&animated);
+  let gif_bytes = std::sync::Arc::clone(&gif_arc);
+  let server = crate::tests::TestServer::start(
+    Router::new()
+      .route(
+        "/7tv/emote/{id}/2x.png",
+        get(
+          move |axum::extract::Path(id): axum::extract::Path<String>| {
+            let pixels = std::sync::Arc::clone(&pixels);
+            async move {
+              if id == "thumb" {
+                pixels.as_ref().clone()
+              } else {
+                b"not-an-image".to_vec()
+              }
+            }
+          },
+        ),
+      )
+      .route(
+        "/7tv/emote/anim/2x.webp",
+        get(move || {
+          let anim_bytes = std::sync::Arc::clone(&anim_bytes);
+          async move { anim_bytes.as_ref().clone() }
+        }),
+      )
+      .route(
+        "/7tv/emote/fifty/2x.gif",
+        get(move || {
+          let gif_bytes = std::sync::Arc::clone(&gif_bytes);
+          async move { gif_bytes.as_ref().clone() }
+        }),
+      ),
+  )
   .await?;
   let http = Client::new();
   let layer = Layer::emote(&botge_test_support::example("Thumb", "thumb")).context("layer")?;
-  let thumbnail = thumbnail_png(&http, &layer, Some(&server.origin)).await?;
-  assert!(thumbnail.starts_with(b"\x89PNG"));
-  assert!(thumbnail.len() <= 16 * 1024);
+  let sprite = emote_sprite(&http, &layer, Some(&server.origin), 64).await?;
+  assert!(sprite.starts_with(b"\x89PNG"));
+  assert!(sprite.len() <= MAX_SPRITE_BYTES);
+
+  let mut anim_record = botge_test_support::example("Anim", "anim");
+  anim_record.image = "https://cdn.7tv.app/emote/anim/2x.webp".to_owned();
+  let anim_layer = Layer::emote(&anim_record).context("anim layer")?;
+  let anim_sprite = emote_sprite(&http, &anim_layer, Some(&server.origin), 96).await?;
+  assert_eq!(image_type(&anim_sprite), Some("webp"));
+  assert!(anim_sprite.len() <= MAX_SPRITE_BYTES);
+
+  let fallback = emote_sprite_bounded(&http, &anim_layer, Some(&server.origin), 64, 1).await?;
+  assert!(fallback.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+  let mut gif_record = botge_test_support::example("Fifty", "fifty");
+  gif_record.image = "https://cdn.7tv.app/emote/fifty/2x.gif".to_owned();
+  let gif_layer = Layer::emote(&gif_record).context("gif layer")?;
+  let gif_sprite = emote_sprite(&http, &gif_layer, Some(&server.origin), 48).await?;
+  assert_eq!(image_type(&gif_sprite), Some("webp"));
+  assert!(gif_sprite.len() <= MAX_SPRITE_BYTES);
+
+  let missing_dir = tempfile::tempdir()?;
+  assert!(
+    encode_animated_sprite(
+      missing_dir.path(),
+      &missing_dir.path().join("missing.gif"),
+      2,
+      false,
+      100,
+      (64, MAX_SPRITE_BYTES),
+    )
+    .await
+    .is_none()
+  );
+
   let broken = Layer::emote(&botge_test_support::example("Broken", "broken")).context("layer")?;
-  let error = thumbnail_png(&http, &broken, Some(&server.origin))
+  let error = emote_sprite(&http, &broken, Some(&server.origin), 64)
     .await
     .err()
     .context("expected an unrecognized image")?;
@@ -939,7 +1021,7 @@ async fn renders_a_64_pixel_thumbnail_and_rejects_an_unrecognized_download() -> 
   .await?;
   let corrupt_layer =
     Layer::emote(&botge_test_support::example("Corrupt", "corrupt")).context("layer")?;
-  let error = thumbnail_png(&http, &corrupt_layer, Some(&corrupt_server.origin))
+  let error = emote_sprite(&http, &corrupt_layer, Some(&corrupt_server.origin), 64)
     .await
     .err()
     .context("expected a corrupt image to fail")?;

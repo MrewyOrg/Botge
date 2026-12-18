@@ -51,6 +51,7 @@ fn captions_a_settled_two_column_rollout() -> anyhow::Result<()> {
   let request = plan.request(&thumbs)?;
   assert!(request.animate);
   assert!(!request.include_diagram);
+  assert_eq!(request.size, 3);
   assert_eq!(
     request.items[1].sprite_png_b64.as_deref(),
     Some(STANDARD.encode(b"\x89PNG\r\n\x1a\n").as_str())

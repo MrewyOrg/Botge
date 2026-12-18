@@ -11,7 +11,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 
 use super::{
   ComposeRolloutRequest, Diagram, MAX_DIAGRAM_BYTES, MAX_MEDIA_BYTES, RenderMode, RoboticsError,
-  Secret, Size, decode_diagram, decode_media,
+  Secret, Size, decode_diagram, decode_limited, decode_media,
 };
 
 #[test]
@@ -59,21 +59,34 @@ fn decodes_webp_and_png_and_rejects_the_rest() {
   );
   assert_eq!(decode_media("!!!"), Err(RoboticsError::Invalid));
   assert_eq!(decode_media(""), Err(RoboticsError::Invalid));
+  assert_eq!(
+    decode_limited(&STANDARD.encode(vec![b'P'; 17]), 16),
+    Err(RoboticsError::Invalid)
+  );
   let too_long = "A".repeat(MAX_MEDIA_BYTES.div_ceil(3) * 4 + 5);
   assert_eq!(decode_media(&too_long), Err(RoboticsError::Invalid));
-  let huge = STANDARD.encode(vec![b'P'; MAX_MEDIA_BYTES + 1]);
-  assert_eq!(decode_media(&huge), Err(RoboticsError::Invalid));
+  #[cfg(not(miri))]
+  {
+    let huge = STANDARD.encode(vec![b'P'; MAX_MEDIA_BYTES + 1]);
+    assert_eq!(decode_media(&huge), Err(RoboticsError::Invalid))
+  };
 
   assert!(decode_diagram(&png).is_ok());
   assert_eq!(decode_diagram(&webp), Err(RoboticsError::Invalid));
   let long_diagram = "A".repeat(MAX_DIAGRAM_BYTES.div_ceil(3) * 4 + 5);
   assert_eq!(decode_diagram(&long_diagram), Err(RoboticsError::Invalid));
-  let huge_png = STANDARD.encode([0x89, b'P', b'N', b'G', 0, 0, 0, 0].repeat(MAX_DIAGRAM_BYTES));
-  assert_eq!(decode_diagram(&huge_png), Err(RoboticsError::Invalid));
+  #[cfg(not(miri))]
+  {
+    let huge_png = STANDARD.encode([0x89, b'P', b'N', b'G', 0, 0, 0, 0].repeat(MAX_DIAGRAM_BYTES));
+    assert_eq!(decode_diagram(&huge_png), Err(RoboticsError::Invalid))
+  };
 }
 
 #[test]
-fn rejects_unknown_request_fields() {
+fn rejects_unknown_request_fields_and_defaults_size() {
+  let decoded: ComposeRolloutRequest =
+    serde_json::from_str(r#"{"items":[],"animate":true,"include_diagram":false}"#).unwrap();
+  assert_eq!(decoded.size, 2);
   let error = serde_json::from_str::<ComposeRolloutRequest>(
     r#"{"items":[],"animate":true,"include_diagram":false,"extra":1}"#,
   );

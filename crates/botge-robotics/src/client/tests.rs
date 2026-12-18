@@ -51,6 +51,7 @@ fn sample_req() -> ComposeRolloutRequest {
     items: Vec::new(),
     animate: true,
     include_diagram: false,
+    size: 2,
   }
 }
 
