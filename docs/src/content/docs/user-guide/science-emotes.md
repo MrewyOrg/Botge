@@ -1,15 +1,15 @@
 ---
 title: Science Emotes
 description:
-  Sample quantum circuits, react organic emotes, evaluate harmonic path integrals, and picture SU(3)
-  gauge theory.
+  Sample quantum circuits, react organic emotes, evaluate harmonic path integrals, picture SU(3)
+  gauge theory, and compose emotes with a MuJoCo arm.
 sidebar:
   order: 7
 ---
 
-When the host enables the optional science sidecars, Botge registers up to four additional slash
+When the host enables the optional science sidecars, Botge registers up to five additional slash
 commands independently based on which sidecars are configured. The analysis sidecar enables both
-`/path-emote` and `/gauge-emote`.
+`/path-emote` and `/gauge-emote`. The robotics sidecar enables `/robot-emote`.
 
 ## `/quantum-emote`
 
@@ -90,5 +90,19 @@ continuum Yang–Mills result.
 The certified couplings are `1/1000`, `1/500`, and `1/250` for `D = 3`, and `1/1000`, `1/500`, and
 `1/400` for `D = 4`.
 
+## `/robot-emote`
+
+Places one to four catalog emotes with a CPU-only MuJoCo arm. Names are space-separated and use the
+same autocomplete as `/emote-compose`. Overlays stack on the preceding base. The reply is an
+animated WebP by default, or a still PNG strip when `animate` is off.
+
+| Option    | Type    | Default | Description                                   |
+| --------- | ------- | ------- | --------------------------------------------- |
+| `emotes`  | String  | —       | Space-separated catalog names (required, 1–4) |
+| `animate` | Boolean | `true`  | Animated WebP instead of a still PNG strip    |
+| `diagram` | Boolean | `false` | Attach the telemetry PNG                      |
+| `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                |
+
 For the underlying circuit equations, register budgets, 32-substrate atlas, harmonic path integral
-derivation, and Lean 4 / SymPy formal proofs, see the [Science](/Botge/science/) section.
+derivation, compose-arm certificates, and Lean 4 / SymPy formal proofs, see the
+[Science](/Botge/science/) section.

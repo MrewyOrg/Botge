@@ -23,6 +23,7 @@ botge-commands.workspace = true
 botge-discord.workspace = true
 botge-domain.workspace = true
 botge-quantum.workspace = true
+botge-robotics.workspace = true
 botge-storage.workspace = true
 botge-voice.workspace = true
 jsonc-parser.workspace = true

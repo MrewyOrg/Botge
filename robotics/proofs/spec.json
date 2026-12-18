@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "constants": {
+    "min_emotes": 1,
+    "max_emotes": 4,
+    "z_base": "1/5",
+    "l1": "9/20",
+    "l2": "2/5",
+    "d_grip": "3/50",
+    "rho_min": "1/5",
+    "rho_max": "4/5",
+    "tile_w": "1/10",
+    "tile_h": "1/10",
+    "tile_depth_base": "3/100",
+    "tile_depth_ov": "1/100",
+    "col_spacing": "13/100",
+    "layer_step_y": "-11/500",
+    "stage_y": "-21/50",
+    "rail_top_z": "1/50",
+    "place_z": "7/100",
+    "bag_x": "-2/5",
+    "bag_y": "-1/10",
+    "bag_half_x": "13/200",
+    "bag_half_y": "11/200",
+    "bag_rim_z": "7/50",
+    "clear_z": "9/25",
+    "m1": "4/5",
+    "c1": "9/40",
+    "i1_com": "27/2000",
+    "m2": "3/5",
+    "c2": "1/5",
+    "i2_com": "1/125",
+    "alpha": "83/400",
+    "beta": "4/125",
+    "gamma": "27/500",
+    "gravity": "981/100"
+  },
+  "bounds": {
+    "col_gap_min": "3/100",
+    "overlay_gap_min": "3/250",
+    "c2_min": "-43/48",
+    "c2_max": "37/48",
+    "det_m_min": "27/10000",
+    "trace_m_max": "139/400",
+    "lambda_min_lower": "27/3475",
+    "quintic_ds_max": "15/8",
+    "rim_clearance_min": "17/100"
+  },
+  "certificates": {
+    "tolerance_pow2": -80,
+    "sin_q2_abs_min": { "num": 25787269048613132034637711, "den": 58028439341502200385896448 },
+    "jacobian_det_min": {
+      "num": 696256264312554564935218197,
+      "den": 48357032784585166988247040000
+    },
+    "lambda_min_decimal": { "num": 27, "den": 3475 }
+  },
+  "required_theorems": [
+    "BotgeRoboticsLean.Paper.def_compose_layout",
+    "BotgeRoboticsLean.Paper.thm_layout_separation",
+    "BotgeRoboticsLean.Paper.thm_workspace_reachability",
+    "BotgeRoboticsLean.Paper.def_fk_ik_5r",
+    "BotgeRoboticsLean.Paper.thm_ik_soundness",
+    "BotgeRoboticsLean.Paper.thm_jacobian_nonsingular",
+    "BotgeRoboticsLean.Paper.def_pitch_dynamics",
+    "BotgeRoboticsLean.Paper.thm_inertia_spd",
+    "BotgeRoboticsLean.Paper.thm_coriolis_passivity",
+    "BotgeRoboticsLean.Paper.thm_lyapunov_stability",
+    "BotgeRoboticsLean.Paper.thm_quintic_clearance",
+    "BotgeRoboticsLean.Paper.prop_robotics_certificate"
+  ],
+  "theorems": [
+    { "tex": "def:compose-layout", "lean": "BotgeRoboticsLean.Paper.def_compose_layout" },
+    { "tex": "thm:layout-separation", "lean": "BotgeRoboticsLean.Paper.thm_layout_separation" },
+    {
+      "tex": "thm:workspace-reachability",
+      "lean": "BotgeRoboticsLean.Paper.thm_workspace_reachability"
+    },
+    { "tex": "def:fk-ik-5r", "lean": "BotgeRoboticsLean.Paper.def_fk_ik_5r" },
+    { "tex": "thm:ik-soundness", "lean": "BotgeRoboticsLean.Paper.thm_ik_soundness" },
+    {
+      "tex": "thm:jacobian-nonsingular",
+      "lean": "BotgeRoboticsLean.Paper.thm_jacobian_nonsingular"
+    },
+    { "tex": "def:pitch-dynamics", "lean": "BotgeRoboticsLean.Paper.def_pitch_dynamics" },
+    { "tex": "thm:inertia-spd", "lean": "BotgeRoboticsLean.Paper.thm_inertia_spd" },
+    { "tex": "thm:coriolis-passivity", "lean": "BotgeRoboticsLean.Paper.thm_coriolis_passivity" },
+    { "tex": "thm:lyapunov-stability", "lean": "BotgeRoboticsLean.Paper.thm_lyapunov_stability" },
+    { "tex": "thm:quintic-clearance", "lean": "BotgeRoboticsLean.Paper.thm_quintic_clearance" },
+    {
+      "tex": "prop:robotics-certificate",
+      "lean": "BotgeRoboticsLean.Paper.prop_robotics_certificate"
+    }
+  ]
+}

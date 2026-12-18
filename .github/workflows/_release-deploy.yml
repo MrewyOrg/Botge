@@ -18,6 +18,9 @@ on:
       build-analysis:
         type: boolean
         default: false
+      build-robotics:
+        type: boolean
+        default: false
       build-control:
         type: boolean
         default: false
@@ -31,6 +34,9 @@ on:
         type: string
         default: ''
       analysis-digest:
+        type: string
+        default: ''
+      robotics-digest:
         type: string
         default: ''
       activity-amd64:
@@ -309,10 +315,14 @@ jobs:
         if: ${{ !inputs.build-analysis }}
         run: echo 'Retained the current analysis image.' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Record an unchanged robotics image
+        if: ${{ !inputs.build-robotics }}
+        run: echo 'Retained the current robotics image.' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Authenticate to Google Cloud
         if:
           inputs.build-bot || inputs.build-quantum || inputs.build-chemistry ||
-          inputs.build-analysis
+          inputs.build-analysis || inputs.build-robotics
         uses: google-github-actions/auth@v3.0.0
         with:
           workload_identity_provider: ${{ secrets.GCLOUD_WORKLOAD_IDENTITY_PROVIDER }}
@@ -322,7 +332,7 @@ jobs:
       - name: Set up Google Cloud
         if:
           inputs.build-bot || inputs.build-quantum || inputs.build-chemistry ||
-          inputs.build-analysis
+          inputs.build-analysis || inputs.build-robotics
         uses: google-github-actions/setup-gcloud@v3.0.1
 
       - name: Deploy Botge
@@ -487,6 +497,49 @@ jobs:
           docker buildx imagetools create --tag mrewy/botge-analysis:latest \
             "mrewy/botge-analysis@$ANALYSIS_DIGEST"
 
+      - name: Deploy Robotics sidecar
+        if: inputs.build-robotics
+        env:
+          GCLOUD_INSTANCE: ${{ secrets.GCLOUD_INSTANCE }}
+          GCLOUD_PROJECT_ID: ${{ secrets.GCLOUD_PROJECT_ID }}
+          GCLOUD_ZONE: ${{ secrets.GCLOUD_ZONE }}
+          BOTGE_CONTROL_SOCKET: ${{ secrets.BOTGE_CONTROL_SOCKET }}
+          ROBOTICS_DIGEST: ${{ inputs.robotics-digest }}
+        run: |
+          [[ "$ROBOTICS_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo 'The build did not return a valid robotics image digest.' >&2
+            exit 1
+          }
+          test -n "$BOTGE_CONTROL_SOCKET" || {
+            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
+            exit 1
+          }
+          remote_digest=$(printf '%q' "$ROBOTICS_DIGEST")
+          remote_socket=$(printf '%q' "$BOTGE_CONTROL_SOCKET")
+          remote_cmd="help=\$(/usr/local/bin/botge-control deploy --help) || exit \$?; case \"\$help\" in *robotics*) /usr/local/bin/botge-control deploy robotics $remote_digest --socket $remote_socket ;; *) echo 'Host botge-control predates robotics support; run sudo botge-control self-update before enabling the robotics stack.' >&2 ;; esac"
+          gcloud compute ssh "$GCLOUD_INSTANCE" \
+            --project="$GCLOUD_PROJECT_ID" \
+            --zone="$GCLOUD_ZONE" \
+            --tunnel-through-iap \
+            --quiet \
+            --command="$remote_cmd"
+          printf 'Reconciled robotics sidecar mrewy/botge-robotics@%s (skipped on host if robotics service is not configured)\n\nDeployed merge commit %s\n' \
+            "$ROBOTICS_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tag the healthy robotics digest as latest
+        if: inputs.build-robotics
+        env:
+          ROBOTICS_DIGEST: ${{ inputs.robotics-digest }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: |
+          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/docker-auth-robotics.XXXXXX")"
+          export DOCKER_CONFIG
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
+          docker buildx imagetools create --tag mrewy/botge-robotics:latest \
+            "mrewy/botge-robotics@$ROBOTICS_DIGEST"
+
       - name: Authenticate the approved Activity deployment to Google Cloud
         if: inputs.build-activity
         id: activity-auth
@@ -576,10 +629,12 @@ jobs:
           BUILD_QUANTUM: ${{ inputs.build-quantum }}
           BUILD_CHEMISTRY: ${{ inputs.build-chemistry }}
           BUILD_ANALYSIS: ${{ inputs.build-analysis }}
+          BUILD_ROBOTICS: ${{ inputs.build-robotics }}
           BOT_DIGEST: ${{ inputs.bot-digest }}
           QUANTUM_DIGEST: ${{ inputs.quantum-digest }}
           CHEMISTRY_DIGEST: ${{ inputs.chemistry-digest }}
           ANALYSIS_DIGEST: ${{ inputs.analysis-digest }}
+          ROBOTICS_DIGEST: ${{ inputs.robotics-digest }}
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
         run: |
@@ -631,3 +686,4 @@ jobs:
           tag_version botge-quantum "$BUILD_QUANTUM" "$QUANTUM_DIGEST"
           tag_version botge-chemistry "$BUILD_CHEMISTRY" "$CHEMISTRY_DIGEST"
           tag_version botge-analysis "$BUILD_ANALYSIS" "$ANALYSIS_DIGEST"
+          tag_version botge-robotics "$BUILD_ROBOTICS" "$ROBOTICS_DIGEST"

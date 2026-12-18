@@ -49,6 +49,8 @@ fn deploy_service_log_service_and_stack_metadata_match_compose() {
   assert_eq!(DeployService::Chemistry.env_var(), "BOTGE_CHEMISTRY_IMAGE");
   assert_eq!(DeployService::Analysis.repository(), "mrewy/botge-analysis");
   assert_eq!(DeployService::Analysis.env_var(), "BOTGE_ANALYSIS_IMAGE");
+  assert_eq!(DeployService::Robotics.repository(), "mrewy/botge-robotics");
+  assert_eq!(DeployService::Robotics.env_var(), "BOTGE_ROBOTICS_IMAGE");
   assert_eq!(DeployService::Botge.to_string(), "botge");
 
   assert_eq!(
@@ -67,12 +69,17 @@ fn deploy_service_log_service_and_stack_metadata_match_compose() {
     DeployService::from_repository("mrewy/botge-analysis"),
     Some(DeployService::Analysis)
   );
+  assert_eq!(
+    DeployService::from_repository("mrewy/botge-robotics"),
+    Some(DeployService::Robotics)
+  );
   assert_eq!(DeployService::from_repository("nginx"), None);
 
   assert_eq!(LogService::Nginx.as_str(), "nginx");
   assert_eq!(LogService::Quantum.to_string(), "quantum");
   assert_eq!(LogService::Chemistry.as_str(), "chemistry");
   assert_eq!(LogService::Analysis.as_str(), "analysis");
+  assert_eq!(LogService::Robotics.as_str(), "robotics");
   assert_eq!(LogService::Botge.as_str(), "botge");
 
   assert_eq!(Stack::Activity.as_str(), "activity");
@@ -82,6 +89,8 @@ fn deploy_service_log_service_and_stack_metadata_match_compose() {
   assert_eq!(Stack::Quantum.compose_file(), "compose.quantum.yaml");
   assert_eq!(Stack::Chemistry.compose_file(), "compose.chemistry.yaml");
   assert_eq!(Stack::Analysis.compose_file(), "compose.analysis.yaml");
+  assert_eq!(Stack::Robotics.as_str(), "robotics");
+  assert_eq!(Stack::Robotics.compose_file(), "compose.robotics.yaml");
   assert_eq!(Stack::Quantum.to_string(), "quantum");
 }
 

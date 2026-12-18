@@ -51,7 +51,10 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
 
     if matches!(
       service,
-      DeployService::Quantum | DeployService::Chemistry | DeployService::Analysis
+      DeployService::Quantum
+        | DeployService::Chemistry
+        | DeployService::Analysis
+        | DeployService::Robotics
     ) {
       match self.service_configured(&state, service).await {
         Ok(true) => {}

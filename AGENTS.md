@@ -15,7 +15,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
 [activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
-[chemistry/AGENTS.md](chemistry/AGENTS.md), and [analysis/AGENTS.md](analysis/AGENTS.md).
+[chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md), and
+[robotics/AGENTS.md](robotics/AGENTS.md).
 
 ## Boundaries
 
@@ -92,6 +93,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   RDKit sidecar client.
 - `crates/botge-analysis`: `(lowercase name, id)` pool planner, closed-form worldline and `SU(3)`
   plaquette verifiers, certified flux-tube card, and analysis sidecar client.
+- `crates/botge-robotics`: 5-DOF compose-arm planner, closed-form rollout verifier, and MuJoCo
+  sidecar client for `/robot-emote`.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
@@ -119,8 +122,12 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   strong-coupling area law, correlator clustering, and weak-coupling bridges), run via
   `botge-dev proofs analysis` (`--paranoid` optional) ([guide](analysis/README.md),
   [rules](analysis/AGENTS.md), [spec](analysis/docs/botge-analysis.tex)).
-- `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all three
-  science sidecars.
+- `robotics/` & `robotics/proofs/`: CPU-only MuJoCo emote-compose sidecar and zero-backdoor Lean
+  4/SymPy+Z3/mpmath proofs for the 5-DOF compose arm, run via `botge-dev proofs robotics`
+  (`--paranoid` optional) ([guide](robotics/README.md), [rules](robotics/AGENTS.md),
+  [spec](robotics/docs/botge-robotics.tex)).
+- `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all four science
+  sidecars.
 - `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, and catalog restore, run via
   `botge-dev proofs core` (`--paranoid` in CI).
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) with `doctor`, `ci`, `quality`, `proofs`,

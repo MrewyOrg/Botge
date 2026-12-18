@@ -309,6 +309,7 @@ dependencies = [
  "botge-domain",
  "botge-emotes",
  "botge-quantum",
+ "botge-robotics",
  "botge-storage",
  "botge-test-support",
  "botge-voice",
@@ -421,11 +422,13 @@ version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
+ "base64 0.23.1",
  "botge-analysis",
  "botge-app",
  "botge-chemistry",
  "botge-domain",
  "botge-quantum",
+ "botge-robotics",
  "botge-storage",
  "botge-test-support",
  "mimalloc",
@@ -514,6 +517,23 @@ version = "7.5.0"
 dependencies = [
  "anyhow",
  "axum",
+ "botge-domain",
+ "botge-test-support",
+ "mimalloc",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "botge-robotics"
+version = "7.5.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "base64 0.23.1",
  "botge-domain",
  "botge-test-support",
  "mimalloc",

@@ -371,6 +371,54 @@ def test_ios_ci_boots_simulator_before_testing(tmp_path: Path) -> None:
             boot(tmp_path, f'{sim},name=iPhone 17e,OS=bad')
 
 
+def test_ios_ci_retries_when_the_simulator_kills_the_ui_runner(tmp_path: Path) -> None:
+    """Boot again and rerun once after the UI runner dies before it connects."""
+    ios_dir = _create_ios_tools(tmp_path)
+    (ios_dir / 'DerivedData' / 'Botge.xcresult').mkdir(parents=True)
+    attempts: list[int] = []
+
+    def execute(*_args: object, **_kwargs: object) -> int:
+        attempts.append(1)
+        return 65 if len(attempts) == 1 else 0
+
+    died = json.dumps(
+        {
+            'testFailures': [
+                {'failureText': 'Test crashed with signal term before establishing connection.'}
+            ]
+        }
+    )
+    destination = 'platform=iOS Simulator,id=NEW'
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, '_analyze_build'),
+        patch.object(checks, 'boot_simulator', return_value=destination) as boot,
+        patch.object(checks, '_execute_tests', side_effect=execute),
+        patch.object(checks, 'require_tool', return_value='xcrun'),
+        patch.object(checks, 'run', return_value=CommandResult(0, died, '')),
+        patch.object(checks, 'check_coverage') as covered,
+    ):
+        checks.ci_command()
+    assert attempts == [1, 1]
+    assert boot.call_count == 2
+    covered.assert_called_once()
+
+    assertion = json.dumps({'testFailures': [{'failureText': 'XCTAssertEqual failed'}]})
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, '_analyze_build'),
+        patch.object(checks, 'boot_simulator', return_value=destination) as boot,
+        patch.object(checks, '_execute_tests', return_value=65) as execute_once,
+        patch.object(checks, 'require_tool', return_value='xcrun'),
+        patch.object(checks, 'run', return_value=CommandResult(0, assertion, '')),
+        pytest.raises(SystemExit) as exc,
+    ):
+        checks.ci_command()
+    assert exc.value.code == 65
+    execute_once.assert_called_once()
+    boot.assert_called_once()
+
+
 def test_ios_error_paths(tmp_path: Path) -> None:
     """Verify missing tools, missing targeted names, and coverage failure exits."""
     with (

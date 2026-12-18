@@ -79,6 +79,7 @@ use botge_analysis::{AnalysisClient, Secret as AnalysisSecret};
 use botge_app::Application;
 use botge_chemistry::{ChemistryClient, Secret as ChemistrySecret};
 use botge_quantum::{QuantumClient, Secret};
+use botge_robotics::{RoboticsClient, Secret as RoboticsSecret};
 
 use crate::{
   discord::{DiscordAccess, Events},
@@ -98,6 +99,8 @@ struct Options {
   chemistry: Option<ChemistryClient>,
   /// Client for the optional analysis sidecar that enables `/path-emote` and `/gauge-emote`.
   analysis: Option<AnalysisClient>,
+  /// Client for the optional robotics sidecar that enables `/robot-emote`.
+  robotics: Option<RoboticsClient>,
   register_commands: bool,
   prefix_compose: bool,
   health_address: SocketAddr,
@@ -173,6 +176,7 @@ impl Options {
       quantum: quantum_client(get)?,
       chemistry: chemistry_client(get)?,
       analysis: analysis_client(get)?,
+      robotics: robotics_client(get)?,
       register_commands: get("BOTGE_REGISTER_COMMANDS").as_deref() == Some("true"),
       prefix_compose: get("BOTGE_ENABLE_PREFIX_COMPOSE").as_deref() == Some("true"),
       health_address: SocketAddr::new(
@@ -275,6 +279,32 @@ fn analysis_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<Analys
 }
 
 /// Selects one process-wide TLS provider before any client or background task is created.
+/// Builds the robotics sidecar client when `BOTGE_ROBOTICS_URL` is set and not blank.
+///
+/// The sidecar is optional at runtime: an offline sidecar only fails `/robot-emote` requests.
+///
+/// # Errors
+///
+/// Returns an error for an unparsable or non-HTTP sidecar URL, a non-blank
+/// `BOTGE_ROBOTICS_SECRET` without a URL, or a client that cannot be built.
+fn robotics_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<RoboticsClient>> {
+  let secret = get("BOTGE_ROBOTICS_SECRET")
+    .as_deref()
+    .and_then(RoboticsSecret::new);
+  let Some(url) = get("BOTGE_ROBOTICS_URL").filter(|url| !url.trim().is_empty()) else {
+    anyhow::ensure!(
+      secret.is_none(),
+      "BOTGE_ROBOTICS_SECRET requires BOTGE_ROBOTICS_URL"
+    );
+    return Ok(None);
+  };
+  let url = Url::parse(url.trim()).context("invalid BOTGE_ROBOTICS_URL")?;
+  warn_without_secret("BOTGE_ROBOTICS_SECRET", secret.is_none());
+  Ok(Some(
+    RoboticsClient::new(&url, secret).context("invalid BOTGE_ROBOTICS_URL")?,
+  ))
+}
+
 fn initialize_tls() {
   // Reqwest and voice dependencies enable different providers; feature inference is ambiguous.
   // An existing selection is preserved if initialization is called more than once.
@@ -371,8 +401,8 @@ async fn run(
   let mut application = Application::new(config.general, Arc::clone(&store))?;
   application.set_game_cache(options.cache.clone());
   let application = Arc::new(application);
-  // Without sidecar URLs, `/quantum-emote`, `/react-emote`, and `/path-emote` are neither
-  // registered nor answered.
+  // Without sidecar URLs, `/quantum-emote`, `/react-emote`, `/path-emote`, and `/robot-emote`
+  // are neither registered nor answered.
   let commands = options.quantum.into_iter().fold(
     Commands::new(Arc::clone(&application), options.cache),
     Commands::with_quantum,
@@ -385,6 +415,10 @@ async fn run(
     .analysis
     .into_iter()
     .fold(commands, Commands::with_analysis);
+  let commands = options
+    .robotics
+    .into_iter()
+    .fold(commands, Commands::with_robotics);
   let watch_sets = config.general.watches_seven_tv_sets();
   let voice_changed = Arc::new(Notify::new());
   let (ready, voice_ready) = watch::channel(false);

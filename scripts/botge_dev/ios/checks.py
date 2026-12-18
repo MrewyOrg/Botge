@@ -30,6 +30,8 @@ CI_RETRY_ARGS = (
     '-test-repetition-relaunch-enabled',
     'YES',
 )
+# xcodebuild's own retry never starts: the runner is already dead, so the session fails outright.
+_RUNNER_DIED = 'signal term before establishing connection'
 
 
 def _ios_dir(root: Path) -> Path:
@@ -356,6 +358,70 @@ def boot_simulator(ios_dir: Path, destination: str) -> str:
     return f'platform=iOS Simulator,id={udid}'
 
 
+def _runner_terminated_early(ios_dir: Path, plan: str) -> bool:
+    """Return whether the UI runner was SIGTERM'd before XCTest connected."""
+    bundle = ios_dir / 'DerivedData' / f'{plan}.xcresult'
+    if not bundle.is_dir():
+        return False
+    xcrun = require_tool('xcrun')
+    summary = run(
+        (
+            xcrun,
+            'xcresulttool',
+            'get',
+            'test-results',
+            'summary',
+            '--path',
+            str(bundle),
+            '--compact',
+        ),
+        cwd=ios_dir,
+        check=False,
+        capture_output=True,
+    )
+    return _RUNNER_DIED in (summary.stdout or summary.stderr)
+
+
+def _execute_tests_or_retry_dead_simulator(
+    ios_dir: Path,
+    *,
+    action: str,
+    plan: str,
+    destination: str,
+    extra_args: tuple[str, ...] = (),
+) -> int:
+    """Run tests, and once more if the simulator host died under the UI runner.
+
+    On the `xcode-27` image, SimLaunchHost SIGBUS-crashes when a runtime cryptex is
+    force-unmounted while `liblaunch_sim.dylib` is still mapped. The booted simulator
+    shuts down and `BotgeUITests-Runner` receives SIGTERM before it connects. Unit tests
+    have already passed. Booting again and repeating the action succeeds; an assertion
+    failure does not contain this crash text, so it is not retried.
+    """
+    status = _execute_tests(
+        ios_dir,
+        action=action,
+        plan=plan,
+        destination=destination,
+        extra_args=extra_args,
+    )
+    if status == 0 or not _runner_terminated_early(ios_dir, plan):
+        return status
+    print(
+        'The simulator shut down before the UI test runner connected; '
+        'booting it and retrying once.',
+        file=sys.stderr,
+    )
+    destination = boot_simulator(ios_dir, destination)
+    return _execute_tests(
+        ios_dir,
+        action=action,
+        plan=plan,
+        destination=destination,
+        extra_args=extra_args,
+    )
+
+
 def ci_command() -> None:
     """Analyze a clean instrumented build, test that build, and check coverage."""
     ios_dir = _ios_dir(repo_root())
@@ -369,7 +435,7 @@ def ci_command() -> None:
         extra_args=('-enableCodeCoverage', 'YES', '-parallel-testing-enabled', 'NO'),
     )
     destination = boot_simulator(ios_dir, destination)
-    status = _execute_tests(
+    status = _execute_tests_or_retry_dead_simulator(
         ios_dir,
         action='test-without-building',
         plan='Botge',
@@ -490,7 +556,7 @@ def lockdown_command(
     udid = _ensure_lockdown_simulator(ios_dir, xcrun, device)
     destination = f'platform=iOS Simulator,id={udid}'
     if without_building:
-        status = _execute_tests(
+        status = _execute_tests_or_retry_dead_simulator(
             ios_dir,
             action='test-without-building',
             plan='Lockdown',

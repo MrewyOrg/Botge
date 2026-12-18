@@ -17,6 +17,8 @@ pub enum CliDeployService {
   Chemistry,
   /// Optional harmonic path-integral analysis sidecar.
   Analysis,
+  /// Optional `MuJoCo` emote-compose sidecar.
+  Robotics,
 }
 
 impl From<CliDeployService> for DeployService {
@@ -26,6 +28,7 @@ impl From<CliDeployService> for DeployService {
       CliDeployService::Quantum => Self::Quantum,
       CliDeployService::Chemistry => Self::Chemistry,
       CliDeployService::Analysis => Self::Analysis,
+      CliDeployService::Robotics => Self::Robotics,
     }
   }
 }
@@ -41,6 +44,8 @@ pub enum CliLogService {
   Chemistry,
   /// Optional harmonic path-integral analysis sidecar.
   Analysis,
+  /// Optional `MuJoCo` emote-compose sidecar.
+  Robotics,
   /// Internal nginx media cache container.
   Nginx,
 }
@@ -52,6 +57,7 @@ impl From<CliLogService> for LogService {
       CliLogService::Quantum => Self::Quantum,
       CliLogService::Chemistry => Self::Chemistry,
       CliLogService::Analysis => Self::Analysis,
+      CliLogService::Robotics => Self::Robotics,
       CliLogService::Nginx => Self::Nginx,
     }
   }
@@ -68,6 +74,8 @@ pub enum CliStack {
   Chemistry,
   /// Harmonic path-integral analysis sidecar.
   Analysis,
+  /// `MuJoCo` emote-compose sidecar.
+  Robotics,
 }
 
 impl From<CliStack> for Stack {
@@ -77,6 +85,7 @@ impl From<CliStack> for Stack {
       CliStack::Quantum => Self::Quantum,
       CliStack::Chemistry => Self::Chemistry,
       CliStack::Analysis => Self::Analysis,
+      CliStack::Robotics => Self::Robotics,
     }
   }
 }
@@ -125,7 +134,7 @@ pub enum Command {
   Setup(SetupArgs),
   /// Remove an instance's systemd units, rootless Docker, user, and config (root only).
   Teardown(TeardownArgs),
-  /// Manage optional Compose overlay stacks (`activity`, `quantum`, `chemistry`, `analysis`) (root only).
+  /// Manage optional Compose overlay stacks (`activity`, `quantum`, `chemistry`, `analysis`, `robotics`) (root only).
   Stack {
     /// Stack action.
     #[command(subcommand)]

@@ -10,6 +10,7 @@ mod prefix;
 mod quantum;
 mod quotes;
 mod registration;
+mod robotics;
 mod shortcuts;
 mod stacks;
 
@@ -30,6 +31,7 @@ use botge_analysis::AnalysisClient;
 use botge_app::Application;
 use botge_chemistry::ChemistryClient;
 use botge_quantum::QuantumClient;
+use botge_robotics::RoboticsClient;
 
 use compose::render_reply;
 use shortcuts::shortcuts;
@@ -54,6 +56,7 @@ pub struct Commands {
   quantum: Option<QuantumClient>,
   chemistry: Option<ChemistryClient>,
   analysis: Option<AnalysisClient>,
+  robotics: Option<RoboticsClient>,
 }
 
 use botge_app::Composition as Answer;
@@ -68,6 +71,7 @@ impl Commands {
       quantum: None,
       chemistry: None,
       analysis: None,
+      robotics: None,
     }
   }
 
@@ -93,6 +97,13 @@ impl Commands {
     self
   }
 
+  /// Enables `/robot-emote`, which composes emotes through `client`'s sidecar.
+  #[must_use]
+  pub fn with_robotics(mut self, client: RoboticsClient) -> Self {
+    self.robotics = Some(client);
+    self
+  }
+
   /// Names of the commands this process registers and answers, in registration order.
   fn names(&self) -> impl Iterator<Item = &'static str> {
     NAMES
@@ -101,6 +112,7 @@ impl Commands {
       .chain(self.chemistry.as_ref().map(|_| chemistry::NAME))
       .chain(self.analysis.as_ref().map(|_| analysis::NAME))
       .chain(self.analysis.as_ref().map(|_| gauge::NAME))
+      .chain(self.robotics.as_ref().map(|_| robotics::NAME))
   }
 
   /// Updates Botge's global commands, including `/quantum-emote` only when it is configured.
@@ -156,6 +168,11 @@ impl Commands {
       && command.data.name == gauge::NAME
     {
       return self.respond_gauge(http, &command, client).await;
+    }
+    if let Some(client) = &self.robotics
+      && command.data.name == robotics::NAME
+    {
+      return self.respond_robotics(http, &command, client).await;
     }
     let guild = command
       .guild_id

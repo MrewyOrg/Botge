@@ -9,7 +9,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{NAMES, analysis, chemistry, clear, gauge, quantum, quotes, stacks};
+use super::{NAMES, analysis, chemistry, clear, gauge, quantum, quotes, robotics, stacks};
 
 /// Creates a Discord text option with the common input length limit.
 fn input(name: &str, description: &str) -> CreateCommandOption {
@@ -74,6 +74,29 @@ fn path_command(command: CreateCommand) -> CreateCommand {
       "Attach the dark-mode worldline & continuum convergence PNG (default false)",
     ))
     .add_option(integer("size", "Provider image scale (1–4, default 2)", 4))
+}
+
+/// Builds the `/robot-emote` slash command definition.
+fn robot_command(command: CreateCommand) -> CreateCommand {
+  command
+    .add_option(
+      input("emotes", "Space-separated catalog emote names (1–4)")
+        .required(true)
+        .set_autocomplete(true),
+    )
+    .add_option(toggle(
+      "animate",
+      "Render an animated WebP instead of a still PNG strip (default true)",
+    ))
+    .add_option(toggle(
+      "diagram",
+      "Attach the telemetry PNG (default false)",
+    ))
+    .add_option(integer(
+      "size",
+      "Output and emote size scale (1–4, default 2)",
+      4,
+    ))
 }
 
 /// Builds the `/gauge-emote` slash command with its `mosaic` and `confine` subcommands.
@@ -168,6 +191,10 @@ fn react_command(command: CreateCommand) -> CreateCommand {
 }
 
 /// Returns the definitions of the commands in `names`, in registration order.
+#[expect(
+  clippy::too_many_lines,
+  reason = "Each slash command stays beside the name list that registers it"
+)]
 fn definitions(names: &[&str]) -> Vec<CreateCommand> {
   let command = |name, description| {
     CreateCommand::new(name)
@@ -263,6 +290,13 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
       gauge_command(command(
         gauge::NAME,
         "Picture SU(3) lattice gauge theory with emotes",
+      )),
+    ),
+    (
+      robotics::NAME,
+      robot_command(command(
+        robotics::NAME,
+        "Compose one to four catalog emotes with a certified 3D arm",
       )),
     ),
   ]
