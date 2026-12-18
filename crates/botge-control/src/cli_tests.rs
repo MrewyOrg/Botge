@@ -24,41 +24,6 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
   assert!(parse_optional_digest(None)?.is_none());
   assert_err_contains(parse_optional_digest(Some("bad")), "sha256");
 
-  assert_eq!(
-    DeployService::from(CliDeployService::Botge),
-    DeployService::Botge
-  );
-  assert_eq!(
-    DeployService::from(CliDeployService::Quantum),
-    DeployService::Quantum
-  );
-  assert_eq!(
-    DeployService::from(CliDeployService::Chemistry),
-    DeployService::Chemistry
-  );
-  assert_eq!(
-    DeployService::from(CliDeployService::Analysis),
-    DeployService::Analysis
-  );
-  assert_eq!(LogService::from(CliLogService::Nginx), LogService::Nginx);
-  assert_eq!(LogService::from(CliLogService::Botge), LogService::Botge);
-  assert_eq!(
-    LogService::from(CliLogService::Quantum),
-    LogService::Quantum
-  );
-  assert_eq!(
-    LogService::from(CliLogService::Chemistry),
-    LogService::Chemistry
-  );
-  assert_eq!(
-    LogService::from(CliLogService::Analysis),
-    LogService::Analysis
-  );
-  assert_eq!(Stack::from(CliStack::Activity), Stack::Activity);
-  assert_eq!(Stack::from(CliStack::Quantum), Stack::Quantum);
-  assert_eq!(Stack::from(CliStack::Chemistry), Stack::Chemistry);
-  assert_eq!(Stack::from(CliStack::Analysis), Stack::Analysis);
-
   let deploy = Cli::try_parse_from([
     "botge-control",
     "--instance",
@@ -121,4 +86,51 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
     assert_eq!(parsed.instance, "botge");
   }
   Ok(())
+}
+
+#[test]
+fn cli_service_enums_convert_to_control_types() {
+  assert_eq!(
+    DeployService::from(CliDeployService::Botge),
+    DeployService::Botge
+  );
+  assert_eq!(
+    DeployService::from(CliDeployService::Quantum),
+    DeployService::Quantum
+  );
+  assert_eq!(
+    DeployService::from(CliDeployService::Chemistry),
+    DeployService::Chemistry
+  );
+  assert_eq!(
+    DeployService::from(CliDeployService::Analysis),
+    DeployService::Analysis
+  );
+  assert_eq!(
+    DeployService::from(CliDeployService::Robotics),
+    DeployService::Robotics
+  );
+  assert_eq!(LogService::from(CliLogService::Nginx), LogService::Nginx);
+  assert_eq!(LogService::from(CliLogService::Botge), LogService::Botge);
+  assert_eq!(
+    LogService::from(CliLogService::Quantum),
+    LogService::Quantum
+  );
+  assert_eq!(
+    LogService::from(CliLogService::Chemistry),
+    LogService::Chemistry
+  );
+  assert_eq!(
+    LogService::from(CliLogService::Analysis),
+    LogService::Analysis
+  );
+  assert_eq!(
+    LogService::from(CliLogService::Robotics),
+    LogService::Robotics
+  );
+  assert_eq!(Stack::from(CliStack::Activity), Stack::Activity);
+  assert_eq!(Stack::from(CliStack::Quantum), Stack::Quantum);
+  assert_eq!(Stack::from(CliStack::Chemistry), Stack::Chemistry);
+  assert_eq!(Stack::from(CliStack::Analysis), Stack::Analysis);
+  assert_eq!(Stack::from(CliStack::Robotics), Stack::Robotics);
 }

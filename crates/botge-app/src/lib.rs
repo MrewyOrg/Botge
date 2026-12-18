@@ -187,13 +187,17 @@ pub use catalog_watch::{CatalogChange, CatalogWatcher, WatchTicket};
 
 mod metrics;
 #[doc(inline)]
-pub use botge_emotes::{catalog::Catalog, rendering::Layer};
-#[doc(inline)]
-pub use composition::{
-  COMPOSITION_DEADLINE, ComposeRequest, Composition, DEFAULT_SCALE, Fit, SelectedRequest,
+pub use botge_emotes::{
+  catalog::Catalog,
+  rendering::{Layer, Tile},
 };
 #[doc(inline)]
-pub use metrics::{AnalysisOutcome, ChemistryOutcome, Metrics, QuantumOutcome};
+pub use composition::{
+  COMPOSITION_DEADLINE, ComposeRequest, Composition, DEFAULT_SCALE, Fit, GridRequest,
+  SelectedRequest,
+};
+#[doc(inline)]
+pub use metrics::{AnalysisOutcome, ChemistryOutcome, Metrics, QuantumOutcome, RoboticsOutcome};
 impl Application {
   /// Holds every render slot while a fixture verifies busy responses.
   ///

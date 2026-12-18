@@ -75,6 +75,21 @@ def project_grid(pool_size: int, phi: float) -> int:
     return max(0, min(pool_size - 1, math.floor(scaled)))
 
 
+def reflect_field(phi: float) -> float:
+    """Fold real `phi` into `[-2, 2]` with reflecting walls at both ends (period `8`)."""
+    if not math.isfinite(phi):
+        msg = f'phi must be finite, got {phi}'
+        raise ValueError(msg)
+    offset = (phi - FIELD_MIN) % (2.0 * FIELD_SPAN)
+    folded = offset if offset <= FIELD_SPAN else 2.0 * FIELD_SPAN - offset
+    return FIELD_MIN + folded
+
+
+def project_worldline(pool_size: int, phi: float) -> int:
+    """Reflect `phi` into `[-2, 2]`, then snap it to the nearest catalog index."""
+    return project_grid(pool_size, reflect_field(phi))
+
+
 def lattice_dispersion(a: float, omega: float) -> float:
     """Compute discrete Euclidean dispersion `kappa = (2 / a) * asinh(a * omega / 2)`."""
     if a <= 0 or omega <= 0:

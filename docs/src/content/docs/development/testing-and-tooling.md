@@ -102,6 +102,22 @@ path-integral sidecars. Run `.venv/bin/botge-dev doctor` (`.venv\Scripts\botge-d
 Windows) to check missing prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for
 those areas (add `--latex` for TeX Live and Poppler PDF checks).
 
+### VS Code profiles
+
+`.vscode/extensions.json` recommends only the shared core stack (`Botge: Core`) so opening the
+monorepo does not install or launch Kotlin/Gradle, C#/.NET, CodeQL, or Regal language servers at
+once. For other verticals, import the extension-only templates in `.vscode/profiles/` via
+**Profiles: Import Profile...** (each includes shared base tooling and preserves personal
+settings/keybindings):
+
+| Profile           | File                                     | Verticals                        |
+| ----------------- | ---------------------------------------- | -------------------------------- |
+| `Botge: Core`     | `.vscode/profiles/core.code-profile`     | Rust, TS/Activity/Docs, Go, Py   |
+| `Botge: Mobile`   | `.vscode/profiles/mobile.code-profile`   | iOS/macOS (`ios/`), Android      |
+| `Botge: Proofs`   | `.vscode/profiles/proofs.code-profile`   | Lean 4, LaTeX, Q#, Python proofs |
+| `Botge: Windows`  | `.vscode/profiles/windows.code-profile`  | C#/.NET and WinUI 3 (`windows/`) |
+| `Botge: Security` | `.vscode/profiles/security.code-profile` | CodeQL, SARIF, OPA/Rego          |
+
 ## Check reference
 
 | Area        | Command                                 | What it checks                          |

@@ -1,4 +1,7 @@
 {
+  // Keep workspace recommendations scoped to the shared Core stack (`Botge: Core`) so "Install
+  // Recommended Extensions" never pulls in heavy vertical language servers. Vertical extensions
+  // (Mobile, Proofs, Windows, Security) live in `.vscode/profiles/*.code-profile`.
   "recommendations": [
     // Development environment
     "docker.docker",
@@ -7,20 +10,11 @@
     "ahmadalli.vscode-nginx-conf",
     "dotenv.dotenv-vscode",
     "golang.go",
-    "ms-dotnettools.csharp",
-    "ms-dotnettools.csdevkit",
-    "Microsoft-WinAppCLI.winapp",
-    "JetBrains.kotlin-server",
-    "James-Yu.latex-workshop",
-    "leanprover.lean4",
     "redhat.vscode-yaml",
     "rust-lang.rust-analyzer",
-    "swiftlang.swift-vscode",
     "ms-python.python",
     "ms-python.vscode-pylance",
-    "quantum.qsharp-lang-vscode",
     "tamasfe.even-better-toml",
-    "tsandall.opa",
     "TypeScriptTeam.native-preview",
     "unifiedjs.vscode-mdx",
     "xlaoyu.npmrc-helper",
@@ -43,10 +37,6 @@
     "github.vscode-github-actions",
     "GitHub.vscode-pull-request-github",
 
-    // Security analysis
-    "GitHub.vscode-codeql",
-    "MS-SarifVSCode.sarif-viewer",
-
     // Appearance
     "vscode-icons-team.vscode-icons"
   ],
@@ -54,6 +44,8 @@
     "christian-kohler.npm-intellisense",
     // Community Kotlin server; JetBrains.kotlin-server is the official replacement.
     "fwcd.kotlin",
+    // JetBrains.kotlin-server handles Gradle; running both spawns duplicate Gradle JVMs on startup.
+    "vscjava.vscode-gradle",
     // IntelliCode uploads completion data. The C# extension and C# Dev Kit are enough.
     "ms-dotnettools.vscodeintellicode-csharp",
     // Deprecated in the Marketplace; swiftlang.swift-vscode replaces them.

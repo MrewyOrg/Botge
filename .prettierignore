@@ -31,3 +31,5 @@
 /windows/**/TestResults
 /windows/**/publish
 /windows/**/packages.lock.json
+# Google Search Console checks the exact verification file bytes.
+/docs/public/google*.html

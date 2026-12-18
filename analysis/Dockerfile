@@ -30,6 +30,7 @@ ENV PATH="/app/.venv/bin:${PATH}" \
 COPY --from=builder /app/.venv /app/.venv
 COPY LICENSE.txt /app/LICENSE.txt
 COPY analysis/depict.py /app/analysis/depict.py
+COPY analysis/gauge.py /app/analysis/gauge.py
 COPY analysis/measure.py /app/analysis/measure.py
 COPY analysis/operators.py /app/analysis/operators.py
 COPY analysis/path_integral.py /app/analysis/path_integral.py

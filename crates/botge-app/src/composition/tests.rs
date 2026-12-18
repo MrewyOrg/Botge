@@ -274,6 +274,41 @@ async fn propagates_legacy_lookup_download_and_preference_failures_without_leaki
 }
 
 #[tokio::test]
+async fn emote_thumbnails_report_a_full_renderer_and_skip_a_disallowed_image() -> Result<()> {
+  use anyhow::Context as _;
+
+  let fixture = Fixture::new().await?;
+  let permit = fixture.application.reserve_render_fixture().await?;
+  let wave = botge_test_support::example("Wave", "wave");
+  let error = fixture
+    .application
+    .emote_thumbnails(std::slice::from_ref(&wave), 2, Some(&fixture.server.origin))
+    .await
+    .err()
+    .context("busy renderer")?;
+  assert!(error.to_string().contains("too many emotes"), "{error}");
+  drop(permit);
+  let mut blank = botge_test_support::example("Blank", "blank");
+  blank.image = "http://example.invalid/blank.png".into();
+  blank.added = false;
+  let skipped = fixture
+    .application
+    .emote_thumbnails(&[blank], 2, Some(&fixture.server.origin))
+    .await?;
+  assert_eq!(skipped, vec![None]);
+  let rendered = fixture
+    .application
+    .emote_thumbnails(&[wave], 2, Some(&fixture.server.origin))
+    .await?;
+  let png = rendered
+    .first()
+    .and_then(Option::as_ref)
+    .context("thumbnail")?;
+  assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "{png:?}");
+  Ok(())
+}
+
+#[tokio::test]
 async fn shares_admission_between_requests_and_resolves_distinct_stored_names() -> Result<()> {
   let fixture = Fixture::new().await?;
   let mut wave = botge_test_support::example("Wave", "wave");
@@ -391,5 +426,64 @@ async fn renders_selected_records_without_resolving_names_again() -> Result<()> 
     let series = format!("botge_compositions_total{{outcome=\"{outcome}\"}} {count}");
     assert!(text.lines().any(|line| line == series), "{series}\n{text}");
   }
+  Ok(())
+}
+
+#[tokio::test]
+async fn rejects_sequence_and_grid_counts_and_unavailable_layers() -> Result<()> {
+  use std::assert_matches;
+  let fixture = Fixture::new().await?;
+  let mut base = botge_test_support::example("wave", "base");
+  base.sizes.insert(2, base.image.clone());
+  let mut blocked = botge_test_support::example("`Blocked`", "blocked");
+  blocked.added = false;
+  blocked.image = "https://untrusted.example/image.png".into();
+  let cache = Some(&fixture.server.origin);
+  let selected = |emotes| SelectedRequest {
+    emotes,
+    user: None,
+    scale: 2,
+    cache,
+  };
+  let (single, unusable) = ([&base], [&base, &blocked]);
+  assert_matches!(
+    fixture.application.compose_sequence(selected(&single)).await?,
+    Composition::Text(message) if message.contains("1 and 32")
+  );
+  assert_matches!(
+    fixture.application.compose_sequence(selected(&unusable)).await?,
+    Composition::Text(message) if message == "No available emote matches `Blocked`."
+  );
+
+  let tile = Some(Tile {
+    layer: 0,
+    opacity: 1.0,
+  });
+  let grid = |emotes, cells| GridRequest {
+    emotes,
+    cells,
+    columns: 1,
+    user: None,
+    scale: 2,
+    cache,
+  };
+  let many = vec![&base; MAX_LAYERS + 1];
+  let crowded = vec![tile; MAX_LAYERS + 1];
+  let one = [tile];
+  for (emotes, cells) in [
+    (&[][..], &one[..]),
+    (&*many, &one[..]),
+    (&single[..], &*crowded),
+  ] {
+    assert_matches!(
+      fixture.application.compose_grid(grid(emotes, cells)).await?,
+      Composition::Text(message) if message.contains("1 and 32")
+    );
+  }
+  let blocked_only = [&blocked];
+  assert_matches!(
+    fixture.application.compose_grid(grid(&blocked_only, &one)).await?,
+    Composition::Text(message) if message == "No available emote matches `Blocked`."
+  );
   Ok(())
 }

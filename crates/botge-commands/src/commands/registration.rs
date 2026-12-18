@@ -9,7 +9,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{NAMES, analysis, chemistry, clear, quantum, quotes, stacks};
+use super::{NAMES, analysis, chemistry, clear, gauge, quantum, quotes, robotics, stacks};
 
 /// Creates a Discord text option with the common input length limit.
 fn input(name: &str, description: &str) -> CreateCommandOption {
@@ -76,6 +76,92 @@ fn path_command(command: CreateCommand) -> CreateCommand {
     .add_option(integer("size", "Provider image scale (1–4, default 2)", 4))
 }
 
+/// Builds the `/robot-emote` slash command definition.
+fn robot_command(command: CreateCommand) -> CreateCommand {
+  command
+    .add_option(
+      input("emotes", "Space-separated catalog emote names (1–4)")
+        .required(true)
+        .set_autocomplete(true),
+    )
+    .add_option(toggle(
+      "animate",
+      "Render an animated WebP instead of a still PNG strip (default true)",
+    ))
+    .add_option(toggle(
+      "diagram",
+      "Attach the telemetry PNG (default false)",
+    ))
+    .add_option(integer(
+      "size",
+      "Output and emote size scale (1–4, default 2)",
+      4,
+    ))
+}
+
+/// Builds the `/gauge-emote` slash command with its `mosaic` and `confine` subcommands.
+fn gauge_command(command: CreateCommand) -> CreateCommand {
+  let subcommand =
+    |name, description| CreateCommandOption::new(CommandOptionType::SubCommand, name, description);
+  let beta = |description| {
+    CreateCommandOption::new(CommandOptionType::String, "beta", description).set_autocomplete(true)
+  };
+  let size = || integer("size", "Provider image scale (1–4, default 2)", 4);
+  command
+    .add_option(
+      subcommand(
+        gauge::MOSAIC,
+        "Sample a 2D SU(3) Wilson plaquette mosaic from the emote catalog",
+      )
+      .add_sub_option(bounded_integer(
+        "width",
+        "Plaquettes per row L_r (2–6, default 4; at most 30 in all)",
+        2,
+        6,
+      ))
+      .add_sub_option(bounded_integer(
+        "height",
+        "Rows of plaquettes L_t (2–6, default 4; at most 30 in all)",
+        2,
+        6,
+      ))
+      .add_sub_option(beta(
+        "Certified coupling beta (1/2, 1, 2, 3, 4, 6, 9, 12, or 18; default 6)",
+      ))
+      .add_sub_option(size()),
+    )
+    .add_option(
+      subcommand(
+        gauge::CONFINE,
+        "Join two emotes by a certified strong-coupling flux tube",
+      )
+      .add_sub_option(
+        input("start", "Emote at one end of the tube")
+          .required(true)
+          .set_autocomplete(true),
+      )
+      .add_sub_option(
+        input("end", "Emote at the other end of the tube")
+          .required(true)
+          .set_autocomplete(true),
+      )
+      .add_sub_option(
+        CreateCommandOption::new(
+          CommandOptionType::Integer,
+          "dimension",
+          "Lattice dimension D (3 or 4, default 4)",
+        )
+        .add_int_choice("3", 3)
+        .add_int_choice("4", 4),
+      )
+      .add_sub_option(beta(
+        "Certified coupling beta for the chosen D (default 1/1000)",
+      ))
+      .add_sub_option(integer("length", "Tube length R (1–8, default 4)", 8))
+      .add_sub_option(size()),
+    )
+}
+
 /// Builds the `/react-emote` slash command definition.
 fn react_command(command: CreateCommand) -> CreateCommand {
   command
@@ -105,6 +191,10 @@ fn react_command(command: CreateCommand) -> CreateCommand {
 }
 
 /// Returns the definitions of the commands in `names`, in registration order.
+#[expect(
+  clippy::too_many_lines,
+  reason = "Each slash command stays beside the name list that registers it"
+)]
 fn definitions(names: &[&str]) -> Vec<CreateCommand> {
   let command = |name, description| {
     CreateCommand::new(name)
@@ -193,6 +283,20 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
       path_command(command(
         analysis::NAME,
         "Sample a harmonic Euclidean path integral worldline between two emotes",
+      )),
+    ),
+    (
+      gauge::NAME,
+      gauge_command(command(
+        gauge::NAME,
+        "Picture SU(3) lattice gauge theory with emotes",
+      )),
+    ),
+    (
+      robotics::NAME,
+      robot_command(command(
+        robotics::NAME,
+        "Compose one to four catalog emotes with a certified 3D arm",
       )),
     ),
   ]

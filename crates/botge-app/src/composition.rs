@@ -3,7 +3,7 @@ use super::{Application, Catalog, metrics::Outcome};
 use anyhow::Result;
 use botge_domain::emotes::{Emote, find_emote, valid_seven_id};
 use botge_domain::stacks::{Placement, StackFit, StackProblem, StackRecipe};
-use botge_emotes::rendering::{self, Layer, RenderOptions};
+use botge_emotes::rendering::{self, Layer, RenderOptions, Tile};
 use std::{
   num::NonZeroU64,
   time::{Duration, Instant},
@@ -50,6 +50,23 @@ pub struct ComposeRequest<'a> {
 pub struct SelectedRequest<'a> {
   /// Catalog records in display order; each overlay draws over the preceding base emote.
   pub emotes: &'a [&'a Emote],
+  /// Authenticated command author whose saved border applies.
+  pub user: Option<NonZeroU64>,
+  /// Provider variant scale.
+  pub scale: u16,
+  /// Optional operator-configured media cache URL.
+  pub cache: Option<&'a Url>,
+}
+
+/// Already chosen catalog records laid out as a static grid of first frames.
+#[derive(Clone, Copy, Debug)]
+pub struct GridRequest<'a> {
+  /// Distinct catalog records that the cells draw from.
+  pub emotes: &'a [&'a Emote],
+  /// Row-major cells indexing [`Self::emotes`]; `None` leaves a cell empty.
+  pub cells: &'a [Option<Tile>],
+  /// Cells per row.
+  pub columns: usize,
   /// Authenticated command author whose saved border applies.
   pub user: Option<NonZeroU64>,
   /// Provider variant scale.
@@ -140,6 +157,41 @@ impl Application {
     Ok(Layer::emote_at(emote, scale))
   }
 
+  /// Extracts one static PNG or animated WebP sprite per emote while holding a render permit.
+  ///
+  /// The `scale` (`1..=4`) maps to target sprite pixels (`48`, `64`, `96`, `128`). The permit is
+  /// dropped before this function returns, so a later sidecar call does not keep a render slot.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error when every render slot is busy, a saved emote cannot be refreshed, or
+  /// sprite extraction fails. An emote without an allowlisted image yields `None`.
+  pub async fn emote_thumbnails(
+    &self,
+    emotes: &[Emote],
+    scale: u16,
+    cache: Option<&Url>,
+  ) -> Result<Vec<Option<Vec<u8>>>> {
+    let Ok(permit) = self.render_slot.try_acquire() else {
+      anyhow::bail!("Botge is rendering too many emotes right now. Try again shortly.");
+    };
+    let sprite_px = [48u16, 64, 96, 128]
+      .get(usize::from(scale.saturating_sub(1)))
+      .copied()
+      .unwrap_or(128);
+    let mut thumbnails = Vec::with_capacity(emotes.len());
+    for emote in emotes {
+      let Some(layer) = self.layer_for(emote, scale).await? else {
+        thumbnails.push(None);
+        continue;
+      };
+      let sprite = rendering::emote_sprite(self.client.http(), &layer, cache, sprite_px).await?;
+      thumbnails.push(Some(sprite));
+    }
+    drop(permit);
+    Ok(thumbnails)
+  }
+
   /// Resolves the input in order and holds a render permit through the download and composition.
   ///
   /// A `7tv:` token resolves by ID when individual 7TV additions are enabled. Other tokens
@@ -203,6 +255,26 @@ impl Application {
     }
     self
       .admit(started, self.compose_sequence_admitted(request))
+      .await
+  }
+
+  /// Renders already chosen catalog records as a static grid under the same admission and
+  /// metrics as [`Self::compose`].
+  ///
+  /// # Errors
+  ///
+  /// Returns preference, provider lookup, download, or rendering failures. An empty or oversized
+  /// selection, a record without an image and admission rejection are returned as text answers.
+  pub async fn compose_grid(&self, request: GridRequest<'_>) -> Result<Composition> {
+    let started = Instant::now();
+    if request.emotes.is_empty()
+      || request.emotes.len() > MAX_LAYERS
+      || request.cells.len() > MAX_LAYERS
+    {
+      return Ok(self.reject_count(started));
+    }
+    self
+      .admit(started, self.compose_grid_admitted(request))
       .await
   }
 
@@ -312,6 +384,36 @@ impl Application {
     let image = rendering::compose_sequence(
       self.client.http(),
       &layers,
+      request.cache,
+      RenderOptions {
+        size_pixels: None,
+        stretch: false,
+        border,
+      },
+    )
+    .await?;
+    Ok(Composition::Image(image))
+  }
+
+  /// Builds layers for an admitted grid while the caller holds the render permit.
+  ///
+  /// # Errors
+  ///
+  /// Returns preference, provider lookup, download, or grid rendering failures.
+  async fn compose_grid_admitted(&self, request: GridRequest<'_>) -> Result<Composition> {
+    let mut layers = Vec::with_capacity(request.emotes.len());
+    for emote in request.emotes {
+      let Some(layer) = self.layer_for(emote, request.scale).await? else {
+        return Ok(unavailable(&emote.name));
+      };
+      layers.push(layer);
+    }
+    let border = self.border(request.user).await?;
+    let image = rendering::compose_grid(
+      self.client.http(),
+      &layers,
+      request.cells,
+      request.columns,
       request.cache,
       RenderOptions {
         size_pixels: None,

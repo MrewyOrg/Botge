@@ -70,6 +70,14 @@ quantum = [
     { name = "qdk" },
     { name = "uvicorn" },
 ]
+robotics = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "mujoco-core" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "uvicorn" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -91,19 +99,25 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'analysis'", specifier = "==0.165.1" },
     { name = "fastapi", marker = "extra == 'chemistry'", specifier = "==0.165.1" },
     { name = "fastapi", marker = "extra == 'quantum'", specifier = "==0.165.1" },
+    { name = "fastapi", marker = "extra == 'robotics'", specifier = "==0.165.1" },
     { name = "httpx", marker = "extra == 'analysis'", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'chemistry'", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'quantum'", specifier = "==0.29.0" },
+    { name = "httpx", marker = "extra == 'robotics'", specifier = "==0.29.0" },
+    { name = "mujoco-core", marker = "extra == 'robotics'", specifier = "==4.2.0" },
     { name = "numpy", marker = "extra == 'analysis'", specifier = "==2.5.5" },
+    { name = "numpy", marker = "extra == 'robotics'", specifier = "==2.5.5" },
     { name = "pillow", marker = "extra == 'analysis'", specifier = "==13.0.0" },
+    { name = "pillow", marker = "extra == 'robotics'", specifier = "==13.0.0" },
     { name = "qdk", marker = "extra == 'quantum'", specifier = "==1.34.0" },
     { name = "rdkit", marker = "extra == 'chemistry'", specifier = "==2026.9.3" },
     { name = "rich" },
     { name = "uvicorn", marker = "extra == 'analysis'", specifier = "==0.55.0" },
     { name = "uvicorn", marker = "extra == 'chemistry'", specifier = "==0.55.0" },
     { name = "uvicorn", marker = "extra == 'quantum'", specifier = "==0.55.0" },
+    { name = "uvicorn", marker = "extra == 'robotics'", specifier = "==0.55.0" },
 ]
-provides-extras = ["quantum", "chemistry", "analysis"]
+provides-extras = ["quantum", "chemistry", "analysis", "robotics"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -314,6 +328,25 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e0/47/dd32fa426cc72114383ac549964eecb20ecfd886d1e5ccf5340b55b02f57/mpmath-1.3.0.tar.gz", hash = "sha256:7a28eb2a9774d00c7bc92411c19a89209d5da7c4c9a9e227be8330a23a25b91f", size = 508106, upload-time = "2023-03-07T16:47:11.061Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl", hash = "sha256:a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c", size = 536198, upload-time = "2023-03-07T16:47:09.197Z" },
+]
+
+[[package]]
+name = "mujoco-core"
+version = "4.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/56/97/fba58399446836e53b2a1754cbdfa2aaa7c8754919660ee14106c89c2ff7/mujoco_core-4.2.0.tar.gz", hash = "sha256:63febf2fc1b49be9e664509b6131cf455bc92fe8070fb18bca9c36389409b343", size = 1974458, upload-time = "2026-12-16T20:12:14.745Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b1/3a/b6075f229273bb802c950de01d36d07424fc356b9fbd1f60e2a3b623a9f0/mujoco_core-4.2.0-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:ae87b5a291c3e78c0b7dd18f977a0a7afecf93e4ba9dda764b508c3fdb4ef4e9", size = 7790725, upload-time = "2026-12-16T20:11:54.937Z" },
+    { url = "https://files.pythonhosted.org/packages/b6/44/992ec77cf681ecd15f238e20c444169a6c783c8d1d39a8324f399352fdaa/mujoco_core-4.2.0-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:bfe0b3885ede76c75a7ef1d1152778ad396c2206f59d94a125a6b9ef80224f43", size = 9282721, upload-time = "2026-12-16T20:11:58.077Z" },
+    { url = "https://files.pythonhosted.org/packages/cd/1a/b3bda98bdc9824479e0747d3abe00f5209047daa187eb8f0fc97ef0b7986/mujoco_core-4.2.0-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:bf707b83922f7ea07bd31fe40d014df9842a62a4f331c16263d7a93b287aa973", size = 10016909, upload-time = "2026-12-16T20:12:00.709Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/cd/7bea176c61e9ada6265058c1a7e38fe5fc8a8832b43b3c6d406f2e8ad85f/mujoco_core-4.2.0-cp315-cp315-win_amd64.whl", hash = "sha256:928c473aa37e4398c8d593dc110ab4c59ef05665a337bf25e2bfa02379cd8980", size = 9034402, upload-time = "2026-12-16T20:12:03.296Z" },
+    { url = "https://files.pythonhosted.org/packages/93/d0/662c901d31514dacbada42d121ded33fb2ed13093cc3d8c5fbb1a288f2ba/mujoco_core-4.2.0-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:5caf24626fa0fe6bc739880057669d9af08a5bda64aa2cf08ba31bc0ab5f622c", size = 7886848, upload-time = "2026-12-16T20:12:05.695Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/91/fa9d33e0004f25055a6ac1e77476a54d373594f162fe2dae7669ac0b15bd/mujoco_core-4.2.0-cp315-cp315t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:aa0d5cd94a575d256da741b29a43bccb20193f43fe72362fd8b4c43c01e9972a", size = 9487594, upload-time = "2026-12-16T20:12:07.615Z" },
+    { url = "https://files.pythonhosted.org/packages/0b/c1/8e4fe5c48a90b78bc02dd732c086bfef88e1f4eb5a501915076b32538d6b/mujoco_core-4.2.0-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:3547bb8146a14eb2ec55af64e316fc3cd7c466800f8bfd5861ce345a16555445", size = 10141225, upload-time = "2026-12-16T20:12:09.916Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/86/354ef1bc6424b974b106c3fe124b6e7a63c2ddfda39cc50ab7b460373d18/mujoco_core-4.2.0-cp315-cp315t-win_amd64.whl", hash = "sha256:d0e3830a0096571f92d67daa5eec7778ac834cf02f7c6d9c4b891f460b0cd8d8", size = 9209637, upload-time = "2026-12-16T20:12:12.35Z" },
 ]
 
 [[package]]

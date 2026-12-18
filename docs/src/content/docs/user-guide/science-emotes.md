@@ -1,12 +1,15 @@
 ---
 title: Science Emotes
-description: Sample quantum circuits, react organic emotes, and evaluate harmonic path integrals.
+description:
+  Sample quantum circuits, react organic emotes, evaluate harmonic path integrals, picture SU(3)
+  gauge theory, and compose emotes with a MuJoCo arm.
 sidebar:
   order: 7
 ---
 
-When the host enables the optional science sidecars, Botge registers up to three additional slash
-commands independently based on which sidecars are configured.
+When the host enables the optional science sidecars, Botge registers up to five additional slash
+commands independently based on which sidecars are configured. The analysis sidecar enables both
+`/path-emote` and `/gauge-emote`. The robotics sidecar enables `/robot-emote`.
 
 ## `/quantum-emote`
 
@@ -32,7 +35,9 @@ Reacts two catalog emotes under organic chemistry rules using the CPU-only RDKit
 ## `/path-emote`
 
 Samples a harmonic Euclidean path-integral worldline between two non-overlay catalog emotes using
-the CPU-only analysis sidecar.
+the CPU-only analysis sidecar. Emotes sit on the field in alphabetical order, so the reply walks
+through the alphabet from `start` to `end`; any enabled non-overlay emote works as an endpoint, even
+in catalogs above 1024 emotes.
 
 | Option    | Type    | Default | Description                                                      |
 | --------- | ------- | ------- | ---------------------------------------------------------------- |
@@ -45,5 +50,59 @@ the CPU-only analysis sidecar.
 | `diagram` | Boolean | `false` | Attach a dark-mode worldline & continuum convergence PNG diagram |
 | `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                                   |
 
+## `/gauge-emote`
+
+Pictures `SU(3)` lattice gauge theory with catalog emotes. Both subcommands reply with a static PNG
+grid and a caption of Lean kernel-checked values.
+
+### `mosaic`
+
+Samples a 2D Wilson lattice exactly: each plaquette (lattice square) is an independent `SU(3)`
+matrix, and its normalized trace picks an emote from the whole catalog in alphabetical order. Strong
+coupling (`beta = 1/2`) scatters the mosaic across the catalog; weak coupling (`beta = 18`) keeps
+plaquettes near the identity, so most tiles are the last emotes alphabetically. The caption compares
+the mean plaquette and the Wilson loop of the whole grid with their exact expectations.
+
+| Option   | Type    | Default | Description                                                |
+| -------- | ------- | ------- | ---------------------------------------------------------- |
+| `width`  | Integer | `4`     | Plaquettes per row (`2`–`6`)                               |
+| `height` | Integer | `4`     | Rows of plaquettes (`2`–`6`); at most 30 plaquettes in all |
+| `beta`   | String  | `6`     | Coupling (`1/2`, `1`, `2`, `3`, `4`, `6`, `9`, `12`, `18`) |
+| `size`   | Integer | `2`     | Provider image scale (`1`–`4`)                             |
+
+### `confine`
+
+Joins two emotes by a confining flux tube. Nothing is sampled: the tube fades the `start` emote by
+the area-law factor `e^(−σ d)` on its way to `end`, as an illustration of confinement. The caption
+gives the proved bounds: `σ` and the clustering rate `m_G` are certified lower bounds, not the
+string tension or a glueball mass. These are classical strong-coupling lattice results, not a
+continuum Yang–Mills result.
+
+| Option      | Type    | Default  | Description                                           |
+| ----------- | ------- | -------- | ----------------------------------------------------- |
+| `start`     | String  | —        | Emote at one end of the tube (required, autocomplete) |
+| `end`       | String  | —        | Emote at the other end (required, autocomplete)       |
+| `dimension` | Integer | `4`      | Lattice dimension `D` (`3` or `4`)                    |
+| `beta`      | String  | `1/1000` | Certified coupling for `D` (autocomplete)             |
+| `length`    | Integer | `4`      | Tube length `R` (`1`–`8`)                             |
+| `size`      | Integer | `2`      | Provider image scale (`1`–`4`)                        |
+
+The certified couplings are `1/1000`, `1/500`, and `1/250` for `D = 3`, and `1/1000`, `1/500`, and
+`1/400` for `D = 4`.
+
+## `/robot-emote`
+
+Places one to four catalog emotes with a CPU-only MuJoCo arm. Names are space-separated and use the
+same autocomplete as `/emote-compose`. Overlays stack on the preceding base. The reply is an
+animated WebP by default, or a still PNG strip when `animate` is off.
+
+| Option    | Type    | Default | Description                                   |
+| --------- | ------- | ------- | --------------------------------------------- |
+| `emotes`  | String  | —       | Space-separated catalog names (required, 1–4) |
+| `animate` | Boolean | `true`  | Animated WebP instead of a still PNG strip    |
+| `diagram` | Boolean | `false` | Attach the telemetry PNG                      |
+| `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                |
+
 For the underlying circuit equations, register budgets, 32-substrate atlas, harmonic path integral
-derivation, and Lean 4 / SymPy formal proofs, see the [Science](/Botge/science/) section.
+derivation, compose-arm certificates, and Lean 4 / SymPy formal proofs, see the
+[Science](/Botge/science/) section.

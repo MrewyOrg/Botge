@@ -10,7 +10,7 @@ use std::num::NonZeroU64;
 
 use anyhow::Result;
 use botge_analysis::{
-  AnalysisClient, AnalysisError, Diagram, Frequency, Horizon, LatticeConfig, Plan, Pool,
+  AnalysisClient, AnalysisError, Diagram, Frequency, Horizon, LatticeConfig, Plan, Pool, PoolError,
   RenderMode, Size, Slices,
 };
 use botge_app::{AnalysisOutcome, SelectedRequest};
@@ -152,23 +152,18 @@ impl Commands {
       )));
     };
 
-    let pool = match Pool::new(&catalog) {
+    let pool = match Pool::new(&catalog, emote_start, emote_end) {
       Ok(pool) => pool,
       Err(error) => {
-        metrics.analysis(AnalysisOutcome::TooFew);
+        if matches!(error, PoolError::TooFew { .. }) {
+          metrics.analysis(AnalysisOutcome::TooFew);
+        }
         return Ok(WorldlineReply::Failed(format!(
           "Cannot compute an emote path integral: {error}."
         )));
       }
     };
-    let plan = match Plan::new(pool, emote_start, emote_end, parsed.config) {
-      Ok(plan) => plan,
-      Err(error) => {
-        return Ok(WorldlineReply::Failed(format!(
-          "Cannot compute an emote path integral: {error}."
-        )));
-      }
-    };
+    let plan = Plan::new(pool, parsed.config);
 
     let worldline = match client
       .evaluate(&plan.request())
@@ -290,7 +285,7 @@ fn settle(
   }
 }
 
-const fn outcome_metric(error: AnalysisError) -> AnalysisOutcome {
+pub(super) const fn outcome_metric(error: AnalysisError) -> AnalysisOutcome {
   match error {
     AnalysisError::Busy => AnalysisOutcome::Busy,
     AnalysisError::Unavailable => AnalysisOutcome::Unavailable,

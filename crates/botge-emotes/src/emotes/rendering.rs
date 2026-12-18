@@ -14,6 +14,7 @@ mod webp;
 
 use std::{
   collections::HashMap,
+  fmt::Write as _,
   path::{Path, PathBuf},
   process::Stdio,
   time::Duration,
@@ -210,6 +211,211 @@ pub async fn original(http: &Client, layer: &Layer, cache: Option<&Url>) -> Resu
     _ => "emote.png",
   };
   Ok(Image { bytes, filename })
+}
+
+const MAX_SPRITE_BYTES: usize = 256 * 1024;
+const MAX_SPRITE_FRAMES: usize = 48;
+
+const fn sprite_within_budget(info: &Dimensions) -> bool {
+  let pixels = info.width as u64 * info.height as u64;
+  pixels <= MAX_SOURCE_PIXELS && pixels.saturating_mul(info.frames as u64) <= MAX_FRAME_PIXELS
+}
+
+/// Downloads one layer and returns a bounded static PNG or animated WebP sprite at `size_px`.
+///
+/// Animated emotes encode to looping `libwebp_anim` WebP capped at 48 frames and 256 KiB; if the
+/// animated output cannot fit or fails, it falls back to a static first-frame PNG. `size_px` is
+/// clamped to `48..=128`.
+///
+/// # Errors
+///
+/// Returns an error when the download, pixel budget, probe, or `FFmpeg` invocation fails, or when
+/// even the static fallback PNG exceeds 256 KiB.
+pub async fn emote_sprite(
+  http: &Client,
+  layer: &Layer,
+  cache: Option<&Url>,
+  size_px: u16,
+) -> Result<Vec<u8>> {
+  emote_sprite_bounded(http, layer, cache, size_px, MAX_SPRITE_BYTES).await
+}
+
+/// # Errors
+///
+/// Propagates download, probe, pixel-budget, and static fallback errors.
+async fn emote_sprite_bounded(
+  http: &Client,
+  layer: &Layer,
+  cache: Option<&Url>,
+  size_px: u16,
+  max_animated_bytes: usize,
+) -> Result<Vec<u8>> {
+  let px = size_px.clamp(48, 128);
+  let (bytes, extension) = fetch(http, layer, cache).await?;
+  let temp = tempfile::tempdir().context("could not stage the emote sprite")?;
+  let input = temp.path().join(format!("source.{extension}"));
+  let webp_anim = (extension == "webp")
+    .then(|| webp_animation(&bytes))
+    .flatten();
+  fs::write(&input, &bytes).await?;
+  let (info, duration_ms) = inspect(&input).await?;
+  anyhow::ensure!(
+    sprite_within_budget(&info),
+    "emote sprite exceeds the decoded pixel budget"
+  );
+  let duration_ms = duration_ms.map(|dur| webp_anim.as_ref().map_or(dur, |w| w.duration_ms));
+  if let Some(dur) = duration_ms
+    && let Some(animated) = encode_animated_sprite(
+      temp.path(),
+      &input,
+      info.frames,
+      webp_anim.is_some(),
+      dur,
+      (px, max_animated_bytes),
+    )
+    .await
+  {
+    return Ok(animated);
+  }
+  encode_static_sprite(&input, px).await
+}
+
+/// Encodes the first frame of `input` as a padded square PNG sprite of `px`×`px`.
+///
+/// # Errors
+///
+/// Returns an error if `FFmpeg` fails, times out, or writes a sprite outside `MAX_SPRITE_BYTES`.
+async fn encode_static_sprite(input: &Path, px: u16) -> Result<Vec<u8>> {
+  let mut command = Command::new("ffmpeg");
+  command
+    .kill_on_drop(true)
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+  command.args([
+    "-nostdin",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-protocol_whitelist",
+    "file,pipe",
+    "-format_whitelist",
+    IMAGE_FORMATS,
+    "-threads",
+    "1",
+    "-i",
+  ]);
+  command.arg(input);
+  let filter = format!(
+    "scale={px}:{px}:force_original_aspect_ratio=decrease,pad={px}:{px}:(ow-iw)/2:(oh-ih)/2:color=0x00000000"
+  );
+  command.args([
+    "-frames:v",
+    "1",
+    "-vf",
+    &filter,
+    "-f",
+    "image2pipe",
+    "-vcodec",
+    "png",
+    "-",
+  ]);
+  let output = tokio::time::timeout(Duration::from_secs(25), command.output())
+    .await
+    .context("FFmpeg exceeded its 25-second sprite budget")?
+    .context("could not run FFmpeg")?;
+  let stderr = String::from_utf8_lossy(&output.stderr);
+  anyhow::ensure!(
+    output.status.success(),
+    "FFmpeg could not render the sprite: {stderr}"
+  );
+  anyhow::ensure!(
+    output.stdout.len() <= MAX_SPRITE_BYTES,
+    "sprite exceeds {MAX_SPRITE_BYTES} bytes"
+  );
+  anyhow::ensure!(
+    output.stdout.starts_with(b"\x89PNG\r\n\x1a\n"),
+    "sprite is not a PNG"
+  );
+  Ok(output.stdout)
+}
+
+async fn encode_animated_sprite(
+  directory: &Path,
+  input: &Path,
+  frames: usize,
+  is_webp_anim: bool,
+  duration_ms: u64,
+  bounds: (u16, usize),
+) -> Option<Vec<u8>> {
+  let (px, max_animated_bytes) = bounds;
+  let output_path = directory.join("sprite.webp");
+  let resample = frames > MAX_SPRITE_FRAMES;
+  let mut command = Command::new("ffmpeg");
+  command
+    .kill_on_drop(true)
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+  command.args([
+    "-nostdin",
+    "-y",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-reinit_filter",
+    "0",
+    "-protocol_whitelist",
+    "file,pipe",
+    "-format_whitelist",
+    IMAGE_FORMATS,
+    "-threads",
+    "1",
+    "-max_pixels",
+    "4194304",
+  ]);
+  if is_webp_anim {
+    command.args(["-min_delay", "1"]);
+  }
+  command.arg("-i").arg(input);
+  let fps_prefix = if resample { "fps=12," } else { "" };
+  let filter = format!(
+    "{fps_prefix}scale={px}:{px}:force_original_aspect_ratio=decrease,pad={px}:{px}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=bgra"
+  );
+  command.args(["-vf", &filter, "-an", "-threads", "1"]);
+  if resample {
+    command.args(["-frames:v", "48"]);
+  } else {
+    command.args(["-fps_mode", "passthrough", "-enc_time_base", "1:1000"]);
+  }
+  command
+    .args([
+      "-c:v",
+      "libwebp_anim",
+      "-pix_fmt",
+      "bgra",
+      "-lossless",
+      "0",
+      "-quality",
+      "75",
+      "-compression_level",
+      "3",
+      "-loop",
+      "0",
+    ])
+    .arg(&output_path);
+  let output = tokio::time::timeout(Duration::from_secs(25), command.output())
+    .await
+    .ok()
+    .and_then(std::result::Result::ok);
+  if !output.is_some_and(|result| result.status.success()) {
+    return None;
+  }
+  let mut bytes = fs::read(&output_path).await.unwrap_or_default();
+  if !resample {
+    let _ = normalize_webp_timing(&mut bytes, duration_ms);
+  }
+  (bytes.len() <= max_animated_bytes && image_type(&bytes) == Some("webp")).then_some(bytes)
 }
 
 /// Output choices shared by slash commands and message shortcuts.
@@ -483,6 +689,274 @@ pub async fn compose_sequence(
     bytes,
     filename: "path-emote.webp",
   })
+}
+
+/// One drawn grid cell: an index into the grid's layers and an opacity in `(0, 1]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tile {
+  /// Index into the layers passed to [`compose_grid`].
+  pub layer: usize,
+  /// Opacity applied to the layer's alpha channel.
+  pub opacity: f64,
+}
+
+/// Most cells one grid renders; each cell is one overlay in the filter graph.
+const MAX_GRID_CELLS: usize = 32;
+/// Transparent spacing around and between grid cells, in pixels.
+const GRID_GAP: u32 = 4;
+
+/// Renders a static PNG grid of first frames, `columns` cells wide, over a dark card.
+///
+/// Each layer is downloaded and decoded once, however many cells show it. Cells are square,
+/// sized by `options.size_pixels` (clamped to `32..=128`, default `72`); `None` leaves a cell
+/// empty, and a [`Tile`] fades its layer by its opacity.
+///
+/// # Errors
+///
+/// Fails when the layer, cell, or column counts are out of bounds, a tile names a missing layer
+/// or has an opacity outside `(0, 1]`, a download or pixel budget check fails, `FFmpeg` cannot
+/// encode within its 25-second deadline, or the output exceeds the attachment budget.
+pub async fn compose_grid(
+  http: &Client,
+  layers: &[Layer],
+  cells: &[Option<Tile>],
+  columns: usize,
+  cache: Option<&Url>,
+  options: RenderOptions,
+) -> Result<Image> {
+  anyhow::ensure!(
+    (1..=MAX_INPUTS).contains(&layers.len()),
+    "use 1–32 grid layers"
+  );
+  anyhow::ensure!(
+    (1..=MAX_GRID_CELLS).contains(&cells.len())
+      && columns > 0
+      && cells.len().is_multiple_of(columns),
+    "use 1–32 grid cells in full rows"
+  );
+  anyhow::ensure!(
+    cells
+      .iter()
+      .flatten()
+      .all(|tile| { tile.layer < layers.len() && tile.opacity > 0.0 && tile.opacity <= 1.0 }),
+    "grid tiles must name a layer and have an opacity in (0, 1]"
+  );
+
+  let temp = tempfile::tempdir()?;
+  let assets = stage_stills(http, layers, cache, temp.path()).await?;
+  let uses: Vec<usize> = (0..assets.len())
+    .map(|layer| {
+      cells
+        .iter()
+        .flatten()
+        .filter(|tile| tile.layer == layer)
+        .count()
+    })
+    .collect();
+  let filters = grid_filters(&uses, cells, columns, &options);
+  let output = temp.path().join("gauge-emote.png");
+  let bytes = tokio::time::timeout(Duration::from_secs(25), async {
+    let mut command = Command::new("ffmpeg");
+    command
+      .kill_on_drop(true)
+      .stdin(Stdio::null())
+      .stdout(Stdio::null())
+      .stderr(Stdio::piped());
+    command.args([
+      "-nostdin",
+      "-y",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-filter_complex_threads",
+      "1",
+    ]);
+    for asset in &assets {
+      // A mid-stream pixel format change must not rebuild the graph and drop finished inputs.
+      command.args([
+        "-reinit_filter",
+        "0",
+        "-protocol_whitelist",
+        "file,pipe",
+        "-format_whitelist",
+        IMAGE_FORMATS,
+        "-threads",
+        "1",
+        "-max_pixels",
+        "4194304",
+      ]);
+      command.arg("-i").arg(&asset.path);
+    }
+    command
+      .arg("-filter_complex")
+      .arg(filters)
+      .args([
+        "-map",
+        "[out]",
+        "-an",
+        "-threads",
+        "1",
+        "-frames:v",
+        "1",
+        "-fs",
+      ])
+      .arg(MAX_ATTACHMENT.to_string())
+      .args(["-c:v", "png", "-pix_fmt", "rgba"])
+      .arg(&output);
+    let status = command.output().await?;
+    anyhow::ensure!(
+      status.status.success(),
+      "FFmpeg could not render the grid: {}",
+      String::from_utf8_lossy(&status.stderr)
+    );
+    anyhow::ensure!(
+      fs::metadata(&output).await?.len() <= MAX_ATTACHMENT as u64,
+      "grid image is too large"
+    );
+    Ok::<_, anyhow::Error>(fs::read(&output).await?)
+  })
+  .await
+  .context("FFmpeg exceeded its 25-second rendering budget")??;
+
+  Ok(Image {
+    bytes,
+    filename: "gauge-emote.png",
+  })
+}
+
+/// Downloads and probes each layer once for a still render, within the byte and pixel budgets.
+///
+/// # Errors
+///
+/// Fails on a download, probe, or write failure, inputs above 20 MiB, or decoded source pixels or
+/// animation frame work above the budgets `compose_sequence` uses.
+async fn stage_stills(
+  http: &Client,
+  layers: &[Layer],
+  cache: Option<&Url>,
+  directory: &Path,
+) -> Result<Vec<Asset>> {
+  let mut total_bytes = 0usize;
+  let mut assets: Vec<Asset> = Vec::with_capacity(layers.len());
+  for batch in layers.chunks(4) {
+    let downloads = batch.iter().map(|layer| fetch(http, layer, cache));
+    for download in join_all(downloads).await {
+      let (bytes, ext) = download?;
+      total_bytes += bytes.len();
+      anyhow::ensure!(
+        total_bytes <= 20 * 1024 * 1024,
+        "composition inputs exceed 20 MiB"
+      );
+      let file = directory.join(format!("g{}.{ext}", assets.len()));
+      fs::write(&file, bytes).await?;
+      let (info, _duration_ms) = inspect(&file).await?;
+      assets.push(Asset {
+        info,
+        duration_ms: None,
+        path: file,
+        overlay: false,
+        webp_animation: None,
+      });
+    }
+  }
+  anyhow::ensure!(
+    within_still_budget(&assets),
+    "grid exceeds the decoded pixel budget"
+  );
+  Ok(assets)
+}
+
+/// Whether staged inputs fit the decoder canvas budget and, counting every frame `FFmpeg` may decode
+/// from an animation, the animation work budget.
+fn within_still_budget(assets: &[Asset]) -> bool {
+  let mut source_pixels = 0u64;
+  let mut frame_pixels = 0u64;
+  for asset in assets {
+    let pixels = u64::from(asset.info.width) * u64::from(asset.info.height);
+    source_pixels = source_pixels.saturating_add(pixels);
+    frame_pixels = frame_pixels.saturating_add(pixels.saturating_mul(asset.info.frames as u64));
+  }
+  source_pixels <= MAX_SOURCE_PIXELS && frame_pixels <= MAX_FRAME_PIXELS
+}
+
+/// Builds the grid filter graph: one split per used input, faded tiles, and overlays on a card.
+///
+/// `uses[i]` counts the tiles that show input `i`; inputs with no tile are left unconnected.
+fn grid_filters(
+  uses: &[usize],
+  cells: &[Option<Tile>],
+  columns: usize,
+  options: &RenderOptions,
+) -> String {
+  let cell = u32::from(options.size_pixels.unwrap_or(72).clamp(32, 128));
+  let rows = cells.len().div_ceil(columns.max(1));
+  let span = |count: usize| {
+    let count = u32::try_from(count).unwrap_or(u32::MAX);
+    count
+      .saturating_mul(cell)
+      .saturating_add(count.saturating_add(1).saturating_mul(GRID_GAP))
+  };
+  let (width, height) = (span(columns), span(rows));
+  let mut filters = Vec::with_capacity(uses.len() + 2 * cells.len() + 2);
+  for (input, &count) in uses.iter().enumerate() {
+    if count == 0 {
+      continue;
+    }
+    let mut outputs = String::new();
+    for copy in 0..count {
+      #[expect(
+        clippy::let_underscore_must_use,
+        reason = "Writing into a String cannot fail"
+      )]
+      let _ = write!(outputs, "[u{input}_{copy}]");
+    }
+    filters.push(format!(
+      "[{input}:v]trim=end_frame=1,setpts=PTS-STARTPTS,format=rgba,\
+      scale={cell}:{cell}:force_original_aspect_ratio=decrease,\
+      pad={cell}:{cell}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,setsar=1,\
+      split={count}{outputs}"
+    ));
+  }
+  filters.push(format!(
+    "color=c=0x161b22ff:s={width}x{height}:r=1:d=1,format=rgba[card0]"
+  ));
+  let mut card = 0usize;
+  for (position, tile) in cells.iter().enumerate() {
+    let Some(tile) = tile else { continue };
+    // Earlier tiles of the same layer consumed that many split outputs.
+    let copy = cells
+      .iter()
+      .take(position)
+      .flatten()
+      .filter(|earlier| earlier.layer == tile.layer)
+      .count();
+    let source = format!("u{}_{copy}", tile.layer);
+    let faded = format!("t{position}");
+    if tile.opacity < 1.0 {
+      filters.push(format!(
+        "[{source}]colorchannelmixer=aa={:.6}[{faded}]",
+        tile.opacity
+      ));
+    } else {
+      filters.push(format!("[{source}]null[{faded}]"));
+    }
+    let (row, column) = (position / columns.max(1), position % columns.max(1));
+    let x = GRID_GAP + u32::try_from(column).unwrap_or(0) * (cell + GRID_GAP);
+    let y = GRID_GAP + u32::try_from(row).unwrap_or(0) * (cell + GRID_GAP);
+    filters.push(format!(
+      "[card{card}][{faded}]overlay=x={x}:y={y}:format=auto[card{}]",
+      card + 1
+    ));
+    card += 1;
+  }
+  if let Some(color) = options.border {
+    filters.push(format!(
+      "[card{card}]pad=iw+8:ih+8:4:4:color=0x{color:06x}[out]"
+    ));
+  } else {
+    filters.push(format!("[card{card}]null[out]"));
+  }
+  filters.join(";")
 }
 
 /// First video stream dimensions and its number of image packets.

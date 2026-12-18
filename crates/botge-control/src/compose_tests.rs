@@ -325,6 +325,7 @@ async fn engine_executes_prune_with_protected_history() -> Result<()> {
   runner.push_ok(""); // images quantum
   runner.push_ok(""); // images chemistry
   runner.push_ok(""); // images analysis
+  runner.push_ok(""); // images robotics
   let prune = engine
     .execute(&Operation::Prune, PeerInfo::default(), &mut sink)
     .await;
@@ -1026,6 +1027,7 @@ async fn engine_covers_prune_filtering_and_state_persist_err() -> Result<()> {
   runner.push_ok(""); // images quantum
   runner.push_ok(""); // images chemistry
   runner.push_ok(""); // images analysis
+  runner.push_ok(""); // images robotics
   assert_matches!(
     engine
       .execute(&Operation::Prune, PeerInfo::default(), &mut sink)

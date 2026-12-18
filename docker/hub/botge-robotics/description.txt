@@ -1,0 +1,1 @@
+Optional CPU-only MuJoCo sidecar powering Botge's /robot-emote compose arm.

@@ -1,0 +1,149 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge Robotics Specification}
+\hypersetup{%
+  pdftitle={Certified layout, kinematics, and pitch stability of a 5-DOF compose arm},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Layout separation, annular reach, elbow-up inverse kinematics, %
+    pitch inertia, passivity, Lyapunov stability, and quintic clearance},%
+  pdfkeywords={compose arm, inverse kinematics, inertia, Coriolis passivity, %
+    Lyapunov function, quintic blend, formal verification}%
+}
+\date{}
+\title{Certified layout, kinematics, and pitch stability of a 5-DOF compose arm}
+\author{The Botge Project}
+\begin{document}
+\maketitle
+\begin{abstract}
+  A cylindrical two-revolute wrist, kept upright and world-aligned, places one to four tiles.
+  Column pitch, overlay offset, annular reach, inertia, passivity, and a quintic transit
+  clearance are recorded as exact rational statements.
+\end{abstract}
+
+\begin{definition}[Compose layout]\label{def:compose-layout}
+  For \(1\le n\le 4\) flags \({(\varepsilon_i)}_{i=0}^{n-1}\), start at column \(-1\).
+  A base flag, or a flag while the column is still \(-1\), opens a new column at layer \(0\).
+  An overlay flag in an open column increments the layer.
+  With \(C\) columns the stage point of column \(c\) and layer \(l\) is
+  \[
+    x=\Bigl(c-\frac{C-1}{2}\Bigr)\frac{13}{100},\qquad
+    y=-\frac{21}{50}-\frac{11}{500}l,\qquad
+    z=\frac{7}{100}.
+  \]
+  Bag slot \(i\) is
+  \(x=-2/5+{(-1)}^{i\bmod 2}(13/200)\),
+  \(y=-1/10+{(-1)}^{[i<2]}(11/200)\),
+  \(z=7/100\).
+\end{definition}
+
+\begin{theorem}[Layout separation]\label{thm:layout-separation}
+  Column indices are monotone. Distinct columns are at least \(13/100\) apart, and
+  \(13/100>1/10\). Consecutive overlay layers differ in \(y\) by \(11/500\), and
+  \(11/500>1/100\).
+\end{theorem}
+
+\begin{theorem}[Workspace reachability]\label{thm:workspace-reachability}
+  Every bag point, rim lift at height \(9/25\), transit at that height, and stage point
+  satisfies \(\rho\in[1/5,4/5]\) and horizontal radius \(r\ge 9/50\).
+\end{theorem}
+
+\begin{definition}[Forward and inverse kinematics]\label{def:fk-ik-5r}
+  With \(l_1=9/20\), \(l_2=2/5\), \(z_b=1/5\), and \(d=3/50\),
+  \[
+    r(q)=l_1\cos q_1+l_2\cos(q_1+q_2),\qquad
+    \tilde z(q)=l_1\sin q_1+l_2\sin(q_1+q_2),
+  \]
+  \[
+    \mathrm{FK}(q)=\bigl(r\cos q_0,\, r\sin q_0,\, z_b+\tilde z-d\bigr).
+  \]
+  On the annulus the elbow-up inverse uses \({\arctan}\) on each half-plane,
+  with \(q_3=-(q_1+q_2)\) and \(q_4=-q_0\).
+\end{definition}
+
+\begin{theorem}[Inverse kinematics is sound]\label{thm:ik-soundness}
+  If \(r>0\) and \(\rho^2\) lies between \({(1/5)}^2\) and \({(4/5)}^2\), then
+  \(\mathrm{FK}(\mathrm{IK}(x,y,z))=(x,y,z)\), \(q_1+q_2+q_3=0\), and \(q_0+q_4=0\).
+\end{theorem}
+
+\begin{theorem}[Jacobian bound]\label{thm:jacobian-nonsingular}
+  \(\det J_{3\times 3}=r\, l_1 l_2\sin q_2\). On \(c_2\in[-43/48,37/48]\) and \(r\ge 9/50\),
+  \(|\det J_{3\times 3}|>0\).
+\end{theorem}
+
+\begin{definition}[Pitch dynamics]\label{def:pitch-dynamics}
+  With \(\alpha=83/400\), \(\beta=4/125\), \(\gamma=27/500\), and \(c=\cos q_2\),
+  \[
+    M(q_2)=\begin{pmatrix}\alpha+2\gamma c&\beta+\gamma c\\ \beta+\gamma c&\beta\end{pmatrix},
+    \qquad
+    h(q_2)=-\gamma\sin q_2.
+  \]
+  Gravity uses \(g=981/100\), \(m_1=4/5\), \(c_1=9/40\), \(m_2=3/5\), and \(c_2=1/5\).
+\end{definition}
+
+\begin{theorem}[Inertia is SPD]\label{thm:inertia-spd}
+  \(M(q_2)\) is symmetric, \(\det M(q_2)\ge 27/10000>0\), and
+  \(\lambda_{\min}(M(q_2))\ge 27/3475>0\) for every real \(q_2\).
+\end{theorem}
+
+\begin{theorem}[Coriolis passivity]\label{thm:coriolis-passivity}
+  \(\dot M-2C\) is skew-symmetric, so \(\frac{d}{dt}\bigl(\tfrac12\dot q^{\mathrm{T}} M\dot q\bigr)
+  =\dot q^{\mathrm{T}}{\tau}\) along the controlled pitch equations.
+\end{theorem}
+
+\begin{theorem}[Lyapunov stability]\label{thm:lyapunov-stability}
+  For \(K_p=\operatorname{diag}(120,90)\) and \(K_d=\operatorname{diag}(24,18)\),
+  the energy \(V\) is nonnegative, vanishes only at the regulation state, and
+  \(\dot V=-\dot q^{\mathrm{T}} K_d\dot q\le 0\).
+\end{theorem}
+
+\begin{theorem}[Quintic clearance]\label{thm:quintic-clearance}
+  \(s(\tau)=10\tau^3-15\tau^4+6\tau^5\) satisfies \(0\le s'(\tau)\le 15/8\) on \([0,1]\),
+  and the transit clearance equals
+  \(9/25-1/20-7/50=17/100>0\).
+\end{theorem}
+
+\begin{proposition}[Certificate]\label{prop:robotics-certificate}
+  Kernel-checked \(2^{-80}\) enclosures bound \(|\sin q_2|\), \(|\det J|\), and
+  \(\lambda_{\min}(M)\), and are exported with the rational parameters.
+\end{proposition}
+
+\appendix
+\section{Formal Proof Inventory}\label{app:inventory}
+
+All twelve labeled statements in this specification are formalized in
+\texttt{BotgeRoboticsLean}, audited at \texttt{trustLevel = 0} by
+\texttt{BotgeRoboticsLean.AuditAxioms} (\cref{tab:lean-map}), and exported to
+\texttt{spec.json}.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Paper label & Lean~4 module & Formal theorem \\
+    \midrule
+    {\Cref{def:compose-layout}} & \texttt{Layout.lean} & \texttt{BotgeRoboticsLean.Paper.def\_compose\_layout} \\
+    {\Cref{thm:layout-separation}} & \texttt{Layout.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_layout\_separation} \\
+    {\Cref{thm:workspace-reachability}} & \texttt{Layout.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_workspace\_reachability} \\
+    {\Cref{def:fk-ik-5r}} & \texttt{Kinematics.lean} & \texttt{BotgeRoboticsLean.Paper.def\_fk\_ik\_5r} \\
+    {\Cref{thm:ik-soundness}} & \texttt{Kinematics.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_ik\_soundness} \\
+    {\Cref{thm:jacobian-nonsingular}} & \texttt{Kinematics.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_jacobian\_nonsingular} \\
+    {\Cref{def:pitch-dynamics}} & \texttt{Dynamics.lean} & \texttt{BotgeRoboticsLean.Paper.def\_pitch\_dynamics} \\
+    {\Cref{thm:inertia-spd}} & \texttt{Dynamics.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_inertia\_spd} \\
+    {\Cref{thm:coriolis-passivity}} & \texttt{Dynamics.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_coriolis\_passivity} \\
+    {\Cref{thm:lyapunov-stability}} & \texttt{Lyapunov.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_lyapunov\_stability} \\
+    {\Cref{thm:quintic-clearance}} & \texttt{Clearance.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_quintic\_clearance} \\
+    {\Cref{prop:robotics-certificate}} & \texttt{CertData.lean} & \texttt{BotgeRoboticsLean.Paper.prop\_robotics\_certificate} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\end{document}

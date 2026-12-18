@@ -172,13 +172,14 @@ def test_summary_command_outputs_and_validation(
 
 
 def test_build_matrix_all_targets() -> None:
-    """All nine candidate entries are generated when every flag is enabled."""
+    """All eleven candidate entries are generated when every flag is enabled."""
     matrix = candidate_matrix.build_matrix(
         bot=True,
         activity=True,
         quantum=True,
         chemistry=True,
         analysis=True,
+        robotics=True,
     )
     assert [entry['id'] for entry in matrix['include']] == [
         'bot-amd64',
@@ -190,6 +191,8 @@ def test_build_matrix_all_targets() -> None:
         'chemistry-arm64',
         'analysis-amd64',
         'analysis-arm64',
+        'robotics-amd64',
+        'robotics-arm64',
     ]
     assert candidate_matrix.build_matrix() == {'include': []}
 

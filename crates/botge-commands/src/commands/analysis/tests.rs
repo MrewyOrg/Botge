@@ -38,21 +38,42 @@ struct Fixture {
 
 const GUILD: NonZeroU64 = NonZeroU64::MIN;
 
+/// Sidecar answer for `N = 2`, `T = 2`, `ω = 1` with sampled slices `(-0.5, 0.5)`, computed by the
+/// Python sidecar's closed forms so `Plan::resolve` accepts it.
 fn default_answer(start_idx: u16, end_idx: u16, with_diagram: bool) -> Value {
   json!({
-    "trajectory": [start_idx, 0, 1, end_idx],
+    "trajectory": [start_idx, 1, 1, end_idx],
     "start_coord": -2.0,
     "end_coord": 2.0,
     "interior_coords": [-0.5, 0.5],
-    "classical_coords": [-0.4, 0.4],
-    "step_size": 0.666_666_7,
-    "dispersion_kappa": 1.0,
-    "prefactor_ratio": 1.04,
-    "classical_action": 1.2,
-    "sample_action": 1.4,
-    "discrete_observable": 0.35,
-    "continuum_observable": 0.34,
+    "classical_coords": [-0.580_645_161_290_322_6, 0.580_645_161_290_322_6],
+    "step_size": 0.666_666_666_666_666_6,
+    "dispersion_kappa": 0.982_350_450_711_775_3,
+    "prefactor_ratio": 1.045_685_380_276_781_8,
+    "classical_action": 5.591_397_849_462_366,
+    "sample_action": 5.625,
+    "discrete_observable": 0.664_692_227_647_482_7,
+    "continuum_observable": 0.380_797_077_977_882_37,
     "diagram_png_b64": if with_diagram { json!(SAMPLE_PNG_B64) } else { Value::Null }
+  })
+}
+
+/// The same slices for `N = 2`, `T = 3`, `ω = 2`.
+fn stiff_answer(start_idx: u16, end_idx: u16) -> Value {
+  json!({
+    "trajectory": [start_idx, 1, 1, end_idx],
+    "start_coord": -2.0,
+    "end_coord": 2.0,
+    "interior_coords": [-0.5, 0.5],
+    "classical_coords": [-0.285_714_285_714_285_8, 0.285_714_285_714_285_64],
+    "step_size": 1.0,
+    "dispersion_kappa": 1.762_747_174_039_086,
+    "prefactor_ratio": 1.697_532_483_889_817,
+    "classical_action": 11.428_571_428_571_43,
+    "sample_action": 11.75,
+    "discrete_observable": 0.253_061_224_489_795_96,
+    "continuum_observable": 0.248_763_688_421_682_64,
+    "diagram_png_b64": SAMPLE_PNG_B64
   })
 }
 
@@ -161,9 +182,8 @@ impl Fixture {
       example("Beta", "2"),
       example("Gamma", "3"),
     ];
-    let pool = Pool::new(&emotes)?;
-    let start_idx = pool.index_of(&emotes[0]).context("Alpha idx")?;
-    let end_idx = pool.index_of(&emotes[2]).context("Gamma idx")?;
+    let pool = Pool::new(&emotes, &emotes[0], &emotes[2])?;
+    let (start_idx, end_idx) = (pool.start_index(), pool.end_index());
 
     let answer = Arc::new(Mutex::new((200, default_answer(start_idx, end_idx, false))));
     let reply_status = Arc::new(Mutex::new(200));
@@ -319,7 +339,7 @@ async fn renders_strip_animated_webp_with_diagram_and_ephemeral_errors() -> Resu
 async fn diagram_reply_falls_back_to_followup_and_dispatch_falls_through() -> Result<()> {
   let (mut fx, start_idx, end_idx) = Fixture::new().await?;
   let http = http_for(&fx.server);
-  fx.answer(200, default_answer(start_idx, end_idx, true))?;
+  fx.answer(200, stiff_answer(start_idx, end_idx))?;
   if let Ok(mut code) = fx.reply_status.lock() {
     *code = 403;
   }
@@ -435,7 +455,7 @@ async fn validates_options_pool_sidecar_errors_and_settle() -> Result<()> {
         {"name": "start", "type": 3, "value": "Alpha"},
         {"name": "end", "type": 3, "value": "OverlayHat"}
       ]),
-      "non-overlay base emotes",
+      "non-overlay emotes",
     ),
   ] {
     let reply = fx.evaluate(options).await?;

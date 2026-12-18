@@ -683,7 +683,7 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
     Layer::emote(&botge_test_support::example("Bad", "bad_idat")).context("bad layer")?;
   let ffmpeg_err = compose_sequence(
     &client,
-    &[bad_layer.clone(), bad_layer],
+    &[bad_layer.clone(), bad_layer.clone()],
     Some(&server.origin),
     opts(),
   )
@@ -704,12 +704,327 @@ async fn compose_sequence_enforces_input_and_pixel_budgets() -> Result<()> {
     .context("expected aggregate 20 MiB error")?;
   assert!(size_err.to_string().contains("exceed 20 MiB"));
 
-  let big = Layer::emote(&botge_test_support::example("Big", "big")).context("big layer")?;
-  let px_err = compose_sequence(&client, &vec![big; 5], Some(&server.origin), opts())
+  let big = vec![Layer::emote(&botge_test_support::example("Big", "big")).context("big layer")?; 5];
+  let px_err = compose_sequence(&client, &big, Some(&server.origin), opts())
     .await
     .err()
     .context("expected pixel budget error")?;
   assert!(px_err.to_string().contains("decoded pixel budget"));
 
+  let tile = [Some(Tile {
+    layer: 0,
+    opacity: 1.0,
+  })];
+  for (layers, message) in [
+    (&[bad_layer][..], "FFmpeg could not render"),
+    (&*many, "exceed 20 MiB"),
+    (&*big, "decoded pixel budget"),
+  ] {
+    let error = compose_grid(&client, layers, &tile, 1, Some(&server.origin), opts())
+      .await
+      .err()
+      .context("expected a grid staging error")?;
+    assert!(error.to_string().contains(message), "{error}");
+  }
+
+  Ok(())
+}
+
+#[tokio::test]
+async fn compose_grid_draws_faded_first_frames_on_a_card() -> Result<()> {
+  let pixel = crate::tests::png_pixel()?;
+  let mixed = STANDARD.decode(MIXED_FORMAT)?;
+  let server = crate::tests::TestServer::start(
+    Router::new()
+      .route(
+        "/7tv/emote/grid-a/2x.png",
+        get(move || {
+          let bytes = pixel.clone();
+          async move { bytes }
+        }),
+      )
+      .route(
+        "/7tv/emote/grid-b/2x.webp",
+        get(move || {
+          let bytes = mixed.clone();
+          async move { bytes }
+        }),
+      ),
+  )
+  .await?;
+  let mut emote_a = botge_test_support::example("GridA", "grid-a");
+  emote_a.image = "https://cdn.7tv.app/emote/grid-a/2x.png".into();
+  let mut emote_b = botge_test_support::example("GridB", "grid-b");
+  emote_b.image = "https://cdn.7tv.app/emote/grid-b/2x.webp".into();
+  let layers = [
+    Layer::emote(&emote_a).context("layer_a")?,
+    Layer::emote(&emote_b).context("layer_b")?,
+  ];
+  let tile = |layer, opacity| Some(Tile { layer, opacity });
+  let cells = [
+    tile(0, 1.0),
+    tile(1, 0.25),
+    tile(0, 0.05),
+    None,
+    tile(1, 1.0),
+    None,
+  ];
+  let options = |border| RenderOptions {
+    size_pixels: Some(32),
+    stretch: false,
+    border,
+  };
+  let client = Client::new();
+  let image = compose_grid(
+    &client,
+    &layers,
+    &cells,
+    3,
+    Some(&server.origin),
+    options(None),
+  )
+  .await?;
+  assert_eq!(image.filename, "gauge-emote.png");
+  // Three 32 px columns and two rows with 4 px gaps around and between cells.
+  let size = |bytes: &[u8], at: usize| {
+    bytes
+      .get(at..at + 4)
+      .and_then(|word| <[u8; 4]>::try_from(word).ok())
+      .map(u32::from_be_bytes)
+  };
+  assert!(image.bytes.starts_with(b"\x89PNG"));
+  assert_eq!(
+    (size(&image.bytes, 16), size(&image.bytes, 20)),
+    (Some(112), Some(76))
+  );
+  let bordered = compose_grid(
+    &client,
+    &layers,
+    &cells,
+    3,
+    Some(&server.origin),
+    options(Some(0x30_363d)),
+  )
+  .await?;
+  assert_eq!(size(&bordered.bytes, 16), Some(120));
+
+  for (bad_cells, columns, message) in [
+    (&[][..], 1, "full rows"),
+    (&cells[..5], 3, "full rows"),
+    (&cells[..], 0, "full rows"),
+    (&[tile(2, 1.0)][..], 1, "name a layer"),
+    (&[tile(0, 0.0)][..], 1, "opacity"),
+    (&[tile(0, 1.5)][..], 1, "opacity"),
+  ] {
+    let error = compose_grid(
+      &client,
+      &layers,
+      bad_cells,
+      columns,
+      Some(&server.origin),
+      options(None),
+    )
+    .await
+    .err()
+    .context("expected a grid validation error")?;
+    assert!(error.to_string().contains(message), "{error}");
+  }
+  Ok(())
+}
+
+#[test]
+fn grid_budget_counts_every_animation_frame() {
+  let asset = |frames| Asset {
+    info: Dimensions {
+      width: 2048,
+      height: 2048,
+      frames,
+    },
+    duration_ms: None,
+    path: PathBuf::new(),
+    overlay: false,
+    webp_animation: None,
+  };
+  assert!(within_still_budget(&[asset(1), asset(1)]));
+  // One frame fits the canvas budget, but 100 frames exceed the animation work budget.
+  assert!(!within_still_budget(&[asset(100)]));
+  assert!(!within_still_budget(&[
+    asset(1),
+    asset(1),
+    asset(1),
+    asset(1),
+    asset(1)
+  ]));
+}
+
+#[test]
+fn grid_filters_leave_unused_inputs_unconnected() {
+  let tile = |layer| {
+    Some(Tile {
+      layer,
+      opacity: 1.0,
+    })
+  };
+  let options = RenderOptions {
+    size_pixels: Some(32),
+    stretch: false,
+    border: None,
+  };
+  // Input 1 has no tile, and input 0 is split once per tile in reading order.
+  let filters = grid_filters(&[2, 0], &[tile(0), None, tile(0), None], 2, &options);
+  assert!(filters.contains("split=2[u0_0][u0_1]"), "{filters}");
+  assert!(!filters.contains("[1:v]"), "{filters}");
+  assert!(filters.contains("[u0_1]"), "{filters}");
+}
+
+#[tokio::test]
+async fn compose_grid_refuses_an_empty_layer_list_before_downloading() -> Result<()> {
+  let cells = [Some(Tile {
+    layer: 0,
+    opacity: 1.0,
+  })];
+  let options = RenderOptions {
+    size_pixels: None,
+    stretch: false,
+    border: None,
+  };
+  let error = compose_grid(&Client::new(), &[], &cells, 1, None, options)
+    .await
+    .err()
+    .context("expected a layer count error")?;
+  assert!(error.to_string().contains("grid layers"), "{error}");
+  Ok(())
+}
+
+#[tokio::test]
+#[expect(
+  clippy::too_many_lines,
+  reason = "Keep static, animated WebP/GIF, fallback, and error sprite checks together"
+)]
+async fn renders_static_and_animated_sprites_and_rejects_invalid_downloads() -> Result<()> {
+  assert!(sprite_within_budget(&Dimensions {
+    width: 64,
+    height: 64,
+    frames: 1,
+  }));
+  assert!(!sprite_within_budget(&Dimensions {
+    width: 4097,
+    height: 4097,
+    frames: 1,
+  }));
+  assert!(!sprite_within_budget(&Dimensions {
+    width: 2048,
+    height: 2048,
+    frames: 100,
+  }));
+
+  let png = std::sync::Arc::new(crate::tests::png_pixel()?);
+  let animated = std::sync::Arc::new(STANDARD.decode(ANIMATED_OVERLAY)?);
+  let mut fifty_gif = Vec::with_capacity(1189);
+  fifty_gif.extend_from_slice(b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\x00\x00\x00\x00\x00");
+  fifty_gif.extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00");
+  for _ in 0..50 {
+    fifty_gif.extend_from_slice(
+      b"\x21\xf9\x04\x04\x05\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00",
+    );
+  }
+  fifty_gif.push(0x3b);
+  let gif_arc = std::sync::Arc::new(fifty_gif);
+  let pixels = std::sync::Arc::clone(&png);
+  let anim_bytes = std::sync::Arc::clone(&animated);
+  let gif_bytes = std::sync::Arc::clone(&gif_arc);
+  let server = crate::tests::TestServer::start(
+    Router::new()
+      .route(
+        "/7tv/emote/{id}/2x.png",
+        get(
+          move |axum::extract::Path(id): axum::extract::Path<String>| {
+            let pixels = std::sync::Arc::clone(&pixels);
+            async move {
+              if id == "thumb" {
+                pixels.as_ref().clone()
+              } else {
+                b"not-an-image".to_vec()
+              }
+            }
+          },
+        ),
+      )
+      .route(
+        "/7tv/emote/anim/2x.webp",
+        get(move || {
+          let anim_bytes = std::sync::Arc::clone(&anim_bytes);
+          async move { anim_bytes.as_ref().clone() }
+        }),
+      )
+      .route(
+        "/7tv/emote/fifty/2x.gif",
+        get(move || {
+          let gif_bytes = std::sync::Arc::clone(&gif_bytes);
+          async move { gif_bytes.as_ref().clone() }
+        }),
+      ),
+  )
+  .await?;
+  let http = Client::new();
+  let layer = Layer::emote(&botge_test_support::example("Thumb", "thumb")).context("layer")?;
+  let sprite = emote_sprite(&http, &layer, Some(&server.origin), 64).await?;
+  assert!(sprite.starts_with(b"\x89PNG"));
+  assert!(sprite.len() <= MAX_SPRITE_BYTES);
+
+  let mut anim_record = botge_test_support::example("Anim", "anim");
+  anim_record.image = "https://cdn.7tv.app/emote/anim/2x.webp".to_owned();
+  let anim_layer = Layer::emote(&anim_record).context("anim layer")?;
+  let anim_sprite = emote_sprite(&http, &anim_layer, Some(&server.origin), 96).await?;
+  assert_eq!(image_type(&anim_sprite), Some("webp"));
+  assert!(anim_sprite.len() <= MAX_SPRITE_BYTES);
+
+  let fallback = emote_sprite_bounded(&http, &anim_layer, Some(&server.origin), 64, 1).await?;
+  assert!(fallback.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+  let mut gif_record = botge_test_support::example("Fifty", "fifty");
+  gif_record.image = "https://cdn.7tv.app/emote/fifty/2x.gif".to_owned();
+  let gif_layer = Layer::emote(&gif_record).context("gif layer")?;
+  let gif_sprite = emote_sprite(&http, &gif_layer, Some(&server.origin), 48).await?;
+  assert_eq!(image_type(&gif_sprite), Some("webp"));
+  assert!(gif_sprite.len() <= MAX_SPRITE_BYTES);
+
+  let missing_dir = tempfile::tempdir()?;
+  assert!(
+    encode_animated_sprite(
+      missing_dir.path(),
+      &missing_dir.path().join("missing.gif"),
+      2,
+      false,
+      100,
+      (64, MAX_SPRITE_BYTES),
+    )
+    .await
+    .is_none()
+  );
+
+  let broken = Layer::emote(&botge_test_support::example("Broken", "broken")).context("layer")?;
+  let error = emote_sprite(&http, &broken, Some(&server.origin), 64)
+    .await
+    .err()
+    .context("expected an unrecognized image")?;
+  assert!(error.to_string().contains("unrecognized"), "{error}");
+  let corrupt = std::sync::Arc::new(b"\x89PNG\r\n\x1a\ntruncated".to_vec());
+  let bytes = std::sync::Arc::clone(&corrupt);
+  let corrupt_server = crate::tests::TestServer::start(Router::new().route(
+    "/7tv/emote/{id}/2x.png",
+    get(move || {
+      let bytes = std::sync::Arc::clone(&bytes);
+      async move { bytes.as_ref().clone() }
+    }),
+  ))
+  .await?;
+  let corrupt_layer =
+    Layer::emote(&botge_test_support::example("Corrupt", "corrupt")).context("layer")?;
+  let error = emote_sprite(&http, &corrupt_layer, Some(&corrupt_server.origin), 64)
+    .await
+    .err()
+    .context("expected a corrupt image to fail")?;
+  assert!(error.to_string().contains("pixel limit"), "{error}");
   Ok(())
 }

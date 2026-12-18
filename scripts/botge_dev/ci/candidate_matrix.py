@@ -17,13 +17,14 @@ def _parse_flag(value: str, name: str) -> bool:
     raise ValueError(msg)
 
 
-def build_matrix(
+def build_matrix(  # noqa: PLR0913 - One flag per release image.
     *,
     bot: bool = False,
     activity: bool = False,
     quantum: bool = False,
     chemistry: bool = False,
     analysis: bool = False,
+    robotics: bool = False,
 ) -> dict[str, list[dict[str, str]]]:
     """Return the `{include: [...]}` matrix for the requested candidate images."""
     include: list[dict[str, str]] = []
@@ -121,6 +122,27 @@ def build_matrix(
                 },
             )
         )
+    if robotics:
+        include.extend(
+            (
+                {
+                    'id': 'robotics-amd64',
+                    'name': 'Robotics sidecar AMD64',
+                    'runner': 'ubuntu-24.04',
+                    'arch': 'amd64',
+                    'file': 'robotics/Dockerfile',
+                    'repository': 'docker.io/mrewy/botge-robotics',
+                },
+                {
+                    'id': 'robotics-arm64',
+                    'name': 'Robotics sidecar ARM64',
+                    'runner': 'ubuntu-24.04-arm',
+                    'arch': 'arm64',
+                    'file': 'robotics/Dockerfile',
+                    'repository': 'docker.io/mrewy/botge-robotics',
+                },
+            )
+        )
     return {'include': include}
 
 
@@ -131,6 +153,7 @@ def matrix_command(  # noqa: PLR0913 - CLI flags mirror release targets.
     quantum: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     chemistry: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     analysis: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
+    robotics: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     github_output: Annotated[
         Path | None,
         cyclopts.Parameter(help='Append `matrix=...` to this GitHub Actions output file.'),
@@ -144,6 +167,7 @@ def matrix_command(  # noqa: PLR0913 - CLI flags mirror release targets.
             quantum=_parse_flag(quantum, 'quantum'),
             chemistry=_parse_flag(chemistry, 'chemistry'),
             analysis=_parse_flag(analysis, 'analysis'),
+            robotics=_parse_flag(robotics, 'robotics'),
         )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc

@@ -67,8 +67,8 @@ surface (`unsafe_code` is forbidden). Deliberate choices that differ from the gu
 - Sharing uses explicit `Arc` rather than cloneable service handles (M-SERVICES-CLONE).
 - HTTP-client statics cache connections, never business state.
 - Trait methods return `impl Future + Send` to state the executor requirement (M-ASYNC-FN).
-- The application's `Catalog` and `Layer` exports form its small facade; other consumers import
-  owning crates directly.
+- The application's `Catalog`, `Layer`, and `Tile` exports form its small facade; other consumers
+  import owning crates directly.
 - Default hashers stay, because they protect untrusted keys (M-FAST-HASHER).
 - Native builds use measured mimalloc and generic CPU targets for portable AMD64 and ARM64 images
   (M-MIMALLOC-APPS, M-TARGET-CPU). Profiles and budgets are in

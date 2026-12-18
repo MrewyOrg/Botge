@@ -54,6 +54,9 @@ issued to that application with the `identify` scope.
 | `BOTGE_ANALYSIS_URL`     | unset                   | URL (`compose.analysis.yaml` sets it)  |
 | `BOTGE_ANALYSIS_IMAGE`   | `mrewy/botge-analysis`  | Pinned digest for analysis sidecar     |
 | `BOTGE_ANALYSIS_SECRET`  | unset                   | Bearer secret; the sidecar needs it    |
+| `BOTGE_ROBOTICS_URL`     | unset                   | URL (`compose.robotics.yaml` sets it)  |
+| `BOTGE_ROBOTICS_IMAGE`   | `mrewy/botge-robotics`  | Pinned digest for robotics sidecar     |
+| `BOTGE_ROBOTICS_SECRET`  | unset                   | Bearer secret; the sidecar needs it    |
 
 The bot still starts when any sidecar is offline; only the corresponding slash command reports it
 unavailable. Each sidecar refuses to start without its secret. `botge-control stack enable` writes a
@@ -88,6 +91,7 @@ Review the [Terms of Service](/Botge/legal/terms/) before enabling provider feed
 | `compose.quantum.yaml`   | Add CPU-only Q# FastAPI sidecar (`quantum:3090`)             |
 | `compose.chemistry.yaml` | Add CPU-only RDKit FastAPI sidecar (`chemistry:3091`)        |
 | `compose.analysis.yaml`  | Add CPU-only path-integral FastAPI sidecar (`analysis:3092`) |
+| `compose.robotics.yaml`  | Add CPU-only MuJoCo compose sidecar (`robotics:3093`)        |
 
 ## Discord Developer Portal setup
 

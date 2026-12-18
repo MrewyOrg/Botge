@@ -1,11 +1,11 @@
 ---
 title: Science
-description: Formally verified Quantum, Organic Chemistry, and Analysis sidecars for Botge.
+description: Formally verified Quantum, Chemistry, Analysis, and Robotics sidecars for Botge.
 sidebar:
   order: 1
 ---
 
-Botge includes three optional, CPU-only scientific sidecars backed by formal Lean 4, SymPy/Z3, and
+Botge includes four optional, CPU-only scientific sidecars backed by formal Lean 4, SymPy/Z3, and
 interval/exhaustive certificate proofs:
 
 - **[Quantum Emotes](/Botge/science/quantum/)**: Samples a spectral Bell Q# circuit
@@ -15,9 +15,11 @@ interval/exhaustive certificate proofs:
   SMARTS reaction templates across a 32-substrate organic atlas in RDKit for `/react-emote`.
 - **[Analysis & Path Integrals](/Botge/science/analysis/)**: Samples an exact Cholesky Gaussian
   bridge over a 1D Euclidean harmonic lattice with Mehler continuum convergence metrics for
-  `/path-emote`.
+  `/path-emote`, and pictures the SU(3) gauge tiers with `/gauge-emote`.
+- **[Robotics Compose Arm](/Botge/science/robotics/)**: Places one to four catalog emotes with a
+  CPU-only MuJoCo arm for `/robot-emote`, then checks layout, reach, and pitch stability.
 
-All three sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
+All four sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
 an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
 outcome.
 
@@ -28,6 +30,7 @@ outcome.
 | Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 11         | SymPy/Z3             |
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`     | 7 (10 thm) | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 26 (I-III) | SymPy/Z3, 50d mpmath |
+| Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean` | 12         | SymPy/Z3, mpmath     |
 
 ## Verification pipeline
 
@@ -67,3 +70,6 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Analysis & Lattice Gauge Theory**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
   [Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)
+- **Robotics Compose Arm**: [Dark PDF](/Botge/papers/botge-robotics.pdf) ·
+  [Light PDF](/Botge/papers/botge-robotics-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex)

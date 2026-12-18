@@ -55,10 +55,12 @@ through `cmd advanced_protection` and checks that login still works.
 ### Lint exceptions
 
 Android Lint runs every check (`checkAllWarnings`, `checkDependencies`, test sources included) with
-warnings as errors. `android/lint.xml` ignores two issues:
+warnings as errors. `android/lint.xml` ignores three issues:
 
 - `NewerVersionAvailable`: queries Maven Central on each run, so results change without code
   changes; Dependabot proposes updates.
+- `GradleDependency`: flags newer Google Maven and AndroidX releases without code changes;
+  Dependabot proposes updates.
 - `TrulyRandom`: only affects Android 4.3 and older; the app requires Android 9.
 
 ### Coverage exclusions

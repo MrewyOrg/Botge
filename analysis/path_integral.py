@@ -67,7 +67,7 @@ def evaluate_path_integral(req: PathIntegralRequest) -> PathIntegralResult:
         (xa, xb),
         seed=req.seed,
     )
-    projected = tuple(measure.project_grid(req.pool_size, float(v)) for v in phi_sample)
+    projected = tuple(measure.project_worldline(req.pool_size, float(v)) for v in phi_sample)
     trajectory = (req.start_index, *projected, req.end_index)
 
     kappa = measure.lattice_dispersion(a, req.omega)

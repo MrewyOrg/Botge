@@ -17,6 +17,9 @@ pub const COMPOSE_CHEMISTRY: &str = include_str!("../../../compose.chemistry.yam
 /// Analysis sidecar overlay (`compose.analysis.yaml`).
 pub const COMPOSE_ANALYSIS: &str = include_str!("../../../compose.analysis.yaml");
 
+/// Robotics sidecar overlay (`compose.robotics.yaml`).
+pub const COMPOSE_ROBOTICS: &str = include_str!("../../../compose.robotics.yaml");
+
 /// Internal nginx media cache configuration (`nginx/botge-nginx.conf`).
 pub const NGINX_CONF: &str = include_str!("../../../nginx/botge-nginx.conf");
 
@@ -34,6 +37,7 @@ pub const fn stack_template(stack: Stack) -> &'static str {
     Stack::Quantum => COMPOSE_QUANTUM,
     Stack::Chemistry => COMPOSE_CHEMISTRY,
     Stack::Analysis => COMPOSE_ANALYSIS,
+    Stack::Robotics => COMPOSE_ROBOTICS,
   }
 }
 

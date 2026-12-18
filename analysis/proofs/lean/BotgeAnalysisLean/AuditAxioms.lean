@@ -35,15 +35,25 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- Map from each `.tex` environment label to the theorems that formalize it. -/
 def texLabels : List (String × List Name) := [
-  ("def:embedding", [`BotgeAnalysisLean.Paper.def_embedding]),
+  ("def:embedding", [
+    `BotgeAnalysisLean.Paper.def_embedding,
+    `BotgeAnalysisLean.Paper.thm_harmonic_wall_poisson
+  ]),
   ("thm:laplacian-spectrum", [`BotgeAnalysisLean.Paper.thm_laplacian_spectrum]),
   ("thm:saddle-split", [`BotgeAnalysisLean.Paper.thm_saddle_split]),
   ("thm:discrete-mehler", [`BotgeAnalysisLean.Paper.thm_discrete_mehler]),
-  ("def:gibbs-measure", [`BotgeAnalysisLean.Paper.def_gibbs_measure]),
-  ("thm:continuum-limit", [`BotgeAnalysisLean.Paper.thm_continuum_limit]),
+  ("def:gibbs-measure", [
+    `BotgeAnalysisLean.Paper.def_gibbs_measure,
+    `BotgeAnalysisLean.Paper.thm_harmonic_schwinger_dyson
+  ]),
+  ("thm:continuum-limit", [
+    `BotgeAnalysisLean.Paper.thm_continuum_limit,
+    `BotgeAnalysisLean.Paper.thm_harmonic_rates
+  ]),
   ("thm:reflection-positivity", [
     `BotgeAnalysisLean.Paper.thm_reflection_positivity,
-    `BotgeAnalysisLean.Paper.thm_harmonic_os_reflection_transfer
+    `BotgeAnalysisLean.Paper.thm_harmonic_os_reflection_transfer,
+    `BotgeAnalysisLean.Paper.thm_harmonic_thermal_trace
   ]),
   ("prop:certificate", [`BotgeAnalysisLean.Paper.prop_certificate]),
   ("def:su3-embedding", [`BotgeAnalysisLean.Paper.def_su3_embedding]),

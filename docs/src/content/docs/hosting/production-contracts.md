@@ -13,14 +13,14 @@ Install and update `/usr/local/bin/botge-control` before the first digest deploy
 deployments do not update host binaries or instance configs.
 
 The `botge-control` socket handler receives the approved digest, verifies Compose uses `BOTGE_IMAGE`
-(or `BOTGE_QUANTUM_IMAGE` / `BOTGE_CHEMISTRY_IMAGE` / `BOTGE_ANALYSIS_IMAGE`), waits for readiness,
-and checks the running image reference and health. It atomically saves the reference and up to five
-prior verified digests in `state.json`; `up` and digest-free `deploy` reuse the pinned digest. If
-the candidate fails to start or become healthy, the handler automatically restores the previously
-saved digest with the same image and health checks, streams the result, and returns `error`. If that
-restore fails too, the handler stops the service. Previous images remain available for
-`botge-control rollback`, which steps one image back through the history each time. There is no
-unpinned deploy.
+(or `BOTGE_QUANTUM_IMAGE` / `BOTGE_CHEMISTRY_IMAGE` / `BOTGE_ANALYSIS_IMAGE` /
+`BOTGE_ROBOTICS_IMAGE`), waits for readiness, and checks the running image reference and health. It
+atomically saves the reference and up to five prior verified digests in `state.json`; `up` and
+digest-free `deploy` reuse the pinned digest. If the candidate fails to start or become healthy, the
+handler automatically restores the previously saved digest with the same image and health checks,
+streams the result, and returns `error`. If that restore fails too, the handler stops the service.
+Previous images remain available for `botge-control rollback`, which steps one image back through
+the history each time. There is no unpinned deploy.
 
 The private listener defaults to `127.0.0.1:3081` and starts without Activity credentials:
 
@@ -33,10 +33,12 @@ The private listener defaults to `127.0.0.1:3081` and starts without Activity cr
 `/metrics` reports Discord commands by name, compositions by outcome (`image`, `rejected`, `busy`,
 `error`), quantum emote sidecar sample outcomes (`botge_quantum_samples_total{outcome}`), chemistry
 sidecar reaction outcomes (`botge_chemistry_reactions_total{outcome}`), analysis sidecar path
-evaluations (`botge_analysis_requests_total{outcome}`), a render-time histogram for successful
-compositions, Activity API responses by route and status, 7TV event stream reconnects, gateway
-readiness, and the running version. Labels come from fixed sets, so the series count stays bounded.
-Counters reset on restart. Read it from the host with:
+evaluations (`botge_analysis_requests_total{outcome}`), robotics rollouts
+(`botge_robotics_rollouts_total{outcome}`), gauge mosaic samples
+(`botge_gauge_mosaics_total{outcome}`), a render-time histogram for successful compositions,
+Activity API responses by route and status, 7TV event stream reconnects, gateway readiness, and the
+running version. Labels come from fixed sets, so the series count stays bounded. Counters reset on
+restart. Read it from the host with:
 
 ```bash
 docker compose exec botge wget -qO- http://127.0.0.1:3081/metrics
@@ -96,11 +98,11 @@ writes or migrations.
 ## Dependency security
 
 Dependency review, npm/Cargo/pip/Gradle/NuGet audits, and Docker Scout block critical
-vulnerabilities. Scout checks both AMD64 and ARM64 platforms across all four Docker Hub images
-(`botge`, `botge-quantum`, `botge-chemistry`, `botge-analysis`), including unfixed findings. Cargo
-maintenance warnings and advisories without severity scores are informational. Full audits run
-weekly and on demand. Exceptions need an advisory ID, affected path, reachability evidence, owner,
-expiry, and follow-up fix.
+vulnerabilities. Scout checks both AMD64 and ARM64 platforms across all five Docker Hub images
+(`botge`, `botge-quantum`, `botge-chemistry`, `botge-analysis`, `botge-robotics`), including unfixed
+findings. Cargo maintenance warnings and advisories without severity scores are informational. Full
+audits run weekly and on demand. Exceptions need an advisory ID, affected path, reachability
+evidence, owner, expiry, and follow-up fix.
 
 ## Monitoring and repository controls
 

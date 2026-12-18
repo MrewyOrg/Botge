@@ -13,6 +13,9 @@ public import BotgeAnalysisLean.Gaussian
 public import BotgeAnalysisLean.Gibbs
 public import BotgeAnalysisLean.HarmonicHermite
 public import BotgeAnalysisLean.HarmonicOSReflection
+public import BotgeAnalysisLean.HarmonicRates
+public import BotgeAnalysisLean.HarmonicThermalTrace
+public import BotgeAnalysisLean.HarmonicWallPoisson
 public import BotgeAnalysisLean.LatticeAnimals
 public import BotgeAnalysisLean.ModifiedBessel
 public import BotgeAnalysisLean.PenroseTree
@@ -67,17 +70,30 @@ namespace BotgeAnalysisLean.Paper
 open Filter Matrix Topology
 
 /-- Label `def:embedding`. -/
-theorem def_embedding {α β : Type} [LinearOrder α] (hash : α → UInt64)
-    (M : ℕ) (hM : 2 ≤ M) (i : Fin M) (id : α) (label₁ label₂ : β) :
-    Function.Injective (orderKey hash) ∧
-      (∀ z : α, (orderLt hash id z ↔ orderLt hash id z)) ∧
-      orderKey hash (LabeledId.mk id label₁).id = orderKey hash (LabeledId.mk id label₂).id ∧
+theorem def_embedding {α β κ : Type} [LinearOrder α] [LinearOrder κ] (fold : β → κ)
+    (M : ℕ) (hM : 2 ≤ M) (i : Fin M) (x y : LabeledId α β) (id : α) (l₁ l₂ : β) :
+    (orderKey fold x = orderKey fold y → x.id = y.id) ∧
+      ¬ orderLt fold x x ∧
+      (∀ z : LabeledId α β, orderLt fold x y → orderLt fold y z → orderLt fold x z) ∧
+      (orderLt fold x y ∨ orderKey fold x = orderKey fold y ∨ orderLt fold y x) ∧
+      (fold l₁ = fold l₂ →
+        orderKey fold (LabeledId.mk id l₁) = orderKey fold (LabeledId.mk id l₂)) ∧
+      (∀ W n s e : ℕ, W ≤ n → s ≤ e → e < n → e - s + 1 ≤ W →
+        windowStart W n s e ≤ s ∧ e < windowStart W n s e + W ∧
+          windowStart W n s e + W ≤ n) ∧
+      (∀ W s e : ℕ, 2 ≤ W → s ≤ e → W - 1 ≤ e - s →
+        stridePos W s e 0 = s ∧ stridePos W s e (W - 1) = e ∧
+          ∀ k : ℕ, stridePos W s e k < stridePos W s e (k + 1)) ∧
       (-2 ≤ gridCoord M i ∧ gridCoord M i ≤ 2) ∧
       (∀ a b : Fin M, a.1 < b.1 → gridCoord M a < gridCoord M b) ∧
       projectGrid M hM (gridCoord M i) = i ∧
-      (∀ φ : ℝ, φ ≤ -2 → (projectGrid M hM φ).1 = 0) ∧
-      (∀ φ : ℝ, 2 ≤ φ → (projectGrid M hM φ).1 = M - 1) :=
-  BotgeAnalysisLean.def_embedding hash M hM i id label₁ label₂
+      (∀ φ : ℝ, -2 ≤ reflectField φ ∧ reflectField φ ≤ 2) ∧
+      (∀ φ : ℝ, -2 ≤ φ → φ ≤ 2 → reflectField φ = φ) ∧
+      (∀ φ : ℝ, reflectField (-4 - φ) = reflectField φ ∧ reflectField (4 - φ) = reflectField φ) ∧
+      worldlineProject M hM (gridCoord M i) = i ∧
+      (∀ φ : ℝ, worldlineProject M hM (-4 - φ) = worldlineProject M hM φ) ∧
+      (∀ φ : ℝ, worldlineProject M hM (4 - φ) = worldlineProject M hM φ) :=
+  BotgeAnalysisLean.def_embedding fold M hM i x y id l₁ l₂
 
 /-- Label `thm:laplacian-spectrum`. -/
 theorem thm_laplacian_spectrum (n : ℕ) {a : ℝ} (ha : 0 < a) (ω : ℝ) :
@@ -227,6 +243,102 @@ theorem thm_harmonic_os_reflection_transfer :
     fun ha hω k n => BotgeAnalysisLean.harmonicTransferOp_pow_eigenstate ha hω k n,
     fun ha hω _ hk => BotgeAnalysisLean.harmonicMassGap_pow_eq_dispersion ha hω hk⟩
 
+/-- Label `def:embedding` (folded Gibbs pushforward probability measure on `[-2, 2]^N`, uniform
+period-8 Voronoi preservation, and 1D method-of-images Neumann cosine Poisson duality). -/
+theorem thm_harmonic_wall_poisson (n : ℕ) {a ω t : ℝ} (ha : 0 < a) (hω : 0 < ω) (ht : 0 < t)
+    (xa xb x y : ℝ) :
+    MeasureTheory.IsProbabilityMeasure (foldedGibbsMeasure n a ω xa xb) ∧
+      foldedGibbsMeasure n a ω xa xb
+        {ψ : Fin n → ℝ | ∀ j : Fin n, ψ j ∈ Set.Icc (-2) 2} = 1 ∧
+      MeasureTheory.Measure.map reflectField
+          ((8 : ENNReal)⁻¹ • MeasureTheory.volume.restrict (Set.Ioc (-2 : ℝ) 6)) =
+        (4 : ENNReal)⁻¹ • MeasureTheory.volume.restrict (Set.Icc (-2 : ℝ) 2) ∧
+      (∑' k : ℤ, (freeHeatKernel t x (y + 8 * (k : ℝ)) +
+          freeHeatKernel t x (4 - y + 8 * (k : ℝ)))) =
+        1 / 4 + (1 / 2) * ∑' m : ℕ,
+          Real.exp (-(((m : ℝ) + 1) * Real.pi / 4) ^ 2 * t) *
+            Real.cos ((((m : ℝ) + 1) * Real.pi / 4) * (x + 2)) *
+            Real.cos ((((m : ℝ) + 1) * Real.pi / 4) * (y + 2)) :=
+  BotgeAnalysisLean.thm_harmonic_wall_poisson n ha hω ht xa xb x y
+
+/-- Label `def:gibbs-measure` (Gibbs probability measure, Gaussian MGF, general two-point
+correlator, and finite-lattice Schwinger–Dyson integration-by-parts identity). -/
+theorem thm_harmonic_schwinger_dyson (n : ℕ) {a ω : ℝ} (ha : 0 < a) (hω : 0 < ω)
+    (xa xb : ℝ) (j l : Fin n) (J : Fin n → ℝ) :
+    MeasureTheory.IsProbabilityMeasure (gibbsMeasure n a ω xa xb) ∧
+      MeasureTheory.integral MeasureTheory.volume
+          (fun φ : Fin n → ℝ => Real.exp (dotProduct J φ) * gibbsDensity n a ω xa xb φ) =
+        Real.exp (dotProduct J (discreteGreenMat n a ω *ᵥ boundaryRhs n a xa xb) +
+          (1 / 2) * dotProduct J (discreteGreenMat n a ω *ᵥ J)) ∧
+      MeasureTheory.integral MeasureTheory.volume
+          (fun φ : Fin n → ℝ => φ j * φ l * gibbsDensity n a ω xa xb φ) =
+        (discreteGreenMat n a ω *ᵥ boundaryRhs n a xa xb) j *
+            (discreteGreenMat n a ω *ᵥ boundaryRhs n a xa xb) l +
+          discreteGreen n a ω j l ∧
+      (∀ (F dFj : (Fin n → ℝ) → ℝ),
+        (∀ φ : Fin n → ℝ, HasDerivAt (fun t : ℝ => F (Function.update φ j t)) (dFj φ) (φ j)) →
+        MeasureTheory.Integrable (fun φ => F φ * gibbsDensity n a ω xa xb φ) →
+        (∀ k : Fin n,
+          MeasureTheory.Integrable (fun φ => φ k * F φ * gibbsDensity n a ω xa xb φ)) →
+        MeasureTheory.Integrable (fun φ => dFj φ * gibbsDensity n a ω xa xb φ) →
+        ∑ k : Fin n, precisionMat n a ω j k *
+            (MeasureTheory.integral MeasureTheory.volume
+              (fun φ : Fin n → ℝ => φ k * F φ * gibbsDensity n a ω xa xb φ)) =
+          boundaryRhs n a xa xb j *
+              (MeasureTheory.integral MeasureTheory.volume
+                (fun φ : Fin n → ℝ => F φ * gibbsDensity n a ω xa xb φ)) +
+            MeasureTheory.integral MeasureTheory.volume
+              (fun φ : Fin n → ℝ => dFj φ * gibbsDensity n a ω xa xb φ)) :=
+  BotgeAnalysisLean.thm_harmonic_schwinger_dyson n ha hω xa xb j l J
+
+/-- Label `thm:continuum-limit` (universal `O(a^2)` convergence rates, directional biases, and
+even-`N` midpoint diagonal mirror symmetry). -/
+theorem thm_harmonic_rates (N m : ℕ) {T ω : ℝ} (hT : 0 < T) (hω : 0 < ω) (xa xb : ℝ) :
+    (continuumPrefactor T ω < discretePrefactor N (T / ((N : ℝ) + 1)) ω ∧
+      Real.log (discretePrefactor N (T / ((N : ℝ) + 1)) ω / continuumPrefactor T ω) <
+        (ω ^ 2 / 16 + ω ^ 3 * T * (Real.cosh (ω * T) / Real.sinh (ω * T)) / 48) *
+          (T / ((N : ℝ) + 1)) ^ 2) ∧
+      (0 < continuumGreenMid T ω -
+          discreteGreen (2 * m + 1) (T / (((2 * m + 1 : ℕ) : ℝ) + 1)) ω
+            ⟨m, by omega⟩ ⟨m, by omega⟩ ∧
+        continuumGreenMid T ω -
+            discreteGreen (2 * m + 1) (T / (((2 * m + 1 : ℕ) : ℝ) + 1)) ω
+              ⟨m, by omega⟩ ⟨m, by omega⟩ ≤
+          (ω ^ 2 * T / 96 + ω * Real.tanh (ω * T / 2) / 16) *
+            (T / (((2 * m + 1 : ℕ) : ℝ) + 1)) ^ 2) ∧
+      (0 ≤ classicalSaddle (2 * m + 1) (T / (((2 * m + 1 : ℕ) : ℝ) + 1)) ω xa xb
+            ⟨m, by omega⟩ ^ 2 - continuumSaddleMid T ω xa xb ^ 2 ∧
+        classicalSaddle (2 * m + 1) (T / (((2 * m + 1 : ℕ) : ℝ) + 1)) ω xa xb
+              ⟨m, by omega⟩ ^ 2 - continuumSaddleMid T ω xa xb ^ 2 ≤
+          ((xa + xb) ^ 2 * ω ^ 3 * T * Real.tanh (ω * T / 2) / 96) *
+            (T / (((2 * m + 1 : ℕ) : ℝ) + 1)) ^ 2) ∧
+      |canonicalMidpointExpectation m T ω xa xb - canonicalMidpointContinuum T ω xa xb| ≤
+        ((xa + xb) ^ 2 * ω ^ 3 * T * Real.tanh (ω * T / 2) / 96 +
+          (ω ^ 2 * T / 96 + ω * Real.tanh (ω * T / 2) / 16)) *
+          (T / (((2 * m + 1 : ℕ) : ℝ) + 1)) ^ 2 ∧
+      (∀ (n : ℕ) (hn : 1 ≤ n) (a : ℝ),
+        discreteGreen n a ω ⟨(n - 1) / 2, by omega⟩ ⟨(n - 1) / 2, by omega⟩ =
+          discreteGreen n a ω ⟨n / 2, by omega⟩ ⟨n / 2, by omega⟩) :=
+  BotgeAnalysisLean.thm_harmonic_rates N m hT hω xa xb
+
+/-- Label `thm:reflection-positivity` (multi-slice Feynman–Kac kernel, periodic thermal circle
+trace identity, continuum thermal limit, and Cauchy–Schwarz correlator log-convexity). -/
+theorem thm_harmonic_thermal_trace (k m : ℕ) {a ω β : ℝ} (ha : 0 < a) (hω : 0 < ω)
+    (hβ : 0 < β) (x y : ℝ)
+    (ψ : MeasureTheory.Lp ℂ 2 (MeasureTheory.volume : MeasureTheory.Measure ℝ)) :
+    harmonicIterKernel a ω k x y = partitionZ k a ω x y ∧
+      ((harmonicTransferOp ha hω ^ (k + 1)) ψ) =ᵐ[MeasureTheory.volume]
+        (fun u : ℝ =>
+          MeasureTheory.integral MeasureTheory.volume
+            fun v : ℝ => (harmonicIterKernel a ω k u v : ℂ) * ψ v) ∧
+      periodicPartitionZ m a ω = ∑' n : ℕ, harmonicEigenval a ω n ^ (m + 1) ∧
+      Tendsto (fun M : ℕ => periodicPartitionZ M (β / ((M : ℝ) + 1)) ω) atTop
+        (𝓝 ((2 * Real.sinh (ω * β / 2))⁻¹)) ∧
+      (inner ℂ ψ ((harmonicTransferOp ha hω ^ (k + 1)) ψ)).re ^ 2 ≤
+        (inner ℂ ψ ((harmonicTransferOp ha hω ^ k) ψ)).re *
+          (inner ℂ ψ ((harmonicTransferOp ha hω ^ (k + 2)) ψ)).re :=
+  BotgeAnalysisLean.thm_harmonic_thermal_trace k m ha hω hβ x y ψ
+
 /-- Label `prop:certificate`. -/
 theorem prop_certificate :
     (∀ r ∈ evaluatedRows,
@@ -252,9 +364,10 @@ theorem prop_certificate :
 /-- Label `def:su3-embedding`. -/
 theorem def_su3_embedding (M L_r L_t bN bD : ℕ) (i : Fin M)
     (hAdm : SU3AdmissibleParams M L_r L_t bN bD) :
-    (∀ {α β : Type} (hash : α → UInt64) (id : α) (l₁ l₂ : β),
-        Function.Injective (orderKey hash) ∧
-          orderKey hash (LabeledId.mk id l₁).id = orderKey hash (LabeledId.mk id l₂).id) ∧
+    (∀ {α β κ : Type} (fold : β → κ) (id : α) (l₁ l₂ : β),
+        (∀ x y : LabeledId α β, orderKey fold x = orderKey fold y → x.id = y.id) ∧
+          (fold l₁ = fold l₂ →
+            orderKey fold (LabeledId.mk id l₁) = orderKey fold (LabeledId.mk id l₂))) ∧
       L_r * L_t ≤ su3MaxPlaquettes ∧
       (-(1 / 2 : ℝ) ≤ su3TraceGrid M i ∧ su3TraceGrid M i ≤ 1) ∧
       (∀ a b : Fin M, a.1 < b.1 → su3TraceGrid M a < su3TraceGrid M b) ∧
@@ -1118,7 +1231,7 @@ theorem thm_su3d_glueball_gap :
     by intro D L hD hL β hβ hstrong p₁ p₂ hp₁ hp₂
        exact BotgeAnalysisLean.su3d_glueball_correlator_decay hD hL hβ hstrong p₁ p₂ hp₁ hp₂,
     by intro d L_s β m C₀ hβ hC₀ ψ hpos hdec
-       exact BotgeAnalysisLean.su3d_os_glueball_spectral_gap d L_s hβ hC₀ ψ hpos hdec,
+       exact BotgeAnalysisLean.su3d_os_effective_mass_ge_decay_rate d L_s hβ hC₀ ψ hpos hdec,
     by intro D L A x μ ν ρ hμν hνρ
        exact BotgeAnalysisLean.abelian_bianchi_cube A x hμν hνρ,
     by intro θ₁ θ₂; exact BotgeAnalysisLean.su3_diag_plaquette_quad_bound θ₁ θ₂,
