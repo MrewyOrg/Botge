@@ -1,0 +1,13 @@
+**
+!.python-version
+!LICENSE.txt
+!pyproject.toml
+!uv.lock
+!orbital/__init__.py
+!orbital/depict.py
+!orbital/integrator.py
+!orbital/scenarios.py
+!orbital/server.py
+!sidecars/sidecar_auth.py
+**/__pycache__/
+**/.env*
