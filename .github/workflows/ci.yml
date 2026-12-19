@@ -122,6 +122,9 @@ jobs:
       regal:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.regal || 'true' }}
+      sandbox-kits:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.sandbox-kits || 'true' }}
     steps:
       - name: Sparse-checkout CI path filters
         if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -219,7 +222,8 @@ jobs:
     if: >-
       needs.changes.result == 'success' && (needs.changes.outputs.shell == 'true' ||
       needs.changes.outputs.workflows == 'true' || needs.changes.outputs.python == 'true' ||
-      needs.changes.outputs.ios == 'true' || needs.changes.outputs.regal == 'true')
+      needs.changes.outputs.ios == 'true' || needs.changes.outputs.regal == 'true' ||
+      needs.changes.outputs.sandbox-kits == 'true')
     uses: $/.github/workflows/_ci-tooling.yml
     with:
       shell: ${{ needs.changes.outputs.shell == 'true' }}
@@ -227,6 +231,7 @@ jobs:
       python: ${{ needs.changes.outputs.python == 'true' }}
       ios: ${{ needs.changes.outputs.ios == 'true' }}
       regal: ${{ needs.changes.outputs.regal == 'true' }}
+      sandbox-kits: ${{ needs.changes.outputs.sandbox-kits == 'true' }}
 
   security:
     name: Dependency Security

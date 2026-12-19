@@ -1,0 +1,66 @@
+# syntax=docker/sandbox-kit:3.0.0-m.14@sha256:fcd2684c83ae7b17dd4b757d8ff1ab207908453cd457e013c21cc574fd6e20cd
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/v3.0.0-m.14/schema/kit.schema.json
+schemaVersion: '3'
+kind: mixin
+displayName: 'Botge: Security'
+author: Mrewy
+description: >-
+  OPA, Regal, ShellCheck, actionlint, and optional CodeQL CLI setup matching the Botge: Security VS
+  Code profile.
+sourceUrl: https://github.com/MrewyOrg/Botge
+licenses: [MIT]
+version: '7.5.0'
+provides: ['io.github.mrewyorg.botge/security@7.5.0']
+integrates: ['io.github.mrewyorg.botge/core']
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - deb.debian.org
+          - security.debian.org
+          - archive.ubuntu.com
+          - security.ubuntu.com
+          - ports.ubuntu.com
+          - github.com
+          - objects.githubusercontent.com
+          - release-assets.githubusercontent.com
+      runtime:
+        allow:
+          - github.com
+          - api.github.com
+          - objects.githubusercontent.com
+          - release-assets.githubusercontent.com
+          - ghcr.io
+          - pkg-containers.githubusercontent.com
+        deny:
+          - discord.com
+          - '**.discord.com'
+          - discordapp.com
+          - '**.discordapp.com'
+          - discord.gg
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command: ['/usr/local/libexec/botge-sandbox/install-security.sh']
+          user: '0'
+          env: ['HOME', 'PATH']
+          description: Install ShellCheck, pinned Regal, actionlint, and OPA binaries.
+
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: progressive
+      content: |
+        Botge Security vertical (`security.code-profile`): Rego policy, ShellCheck, actionlint, and CodeQL.
+
+        Common checks:
+        - Rego policy lint: `regal lint . --format github`
+        - OPA tests: `opa test .`
+        - Shell lint: `.venv/bin/botge-dev quality shell`
+        - Workflows & filters: `.venv/bin/botge-dev quality workflows`, `.venv/bin/botge-dev ci filters`
+
+        Local CodeQL runs: clean contents inside `.github/codeql/{database,output}` without deleting
+        tracked `.gitkeep` files. Re-run `install-security.sh` with `INSTALL_CODEQL=1` if you want the
+        CodeQL CLI bundle installed inside `/opt/botge/codeql`.

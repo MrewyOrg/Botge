@@ -8,6 +8,7 @@ python:
   - 'robotics/proofs/symbolic/**/*.py'
   - 'sidecars/**'
   - 'tests/python/**/*.py'
+  - 'docker/sandbox-kits/**'
   - 'analysis/proofs/spec.json'
   - 'chemistry/proofs/spec.json'
   - 'quantum/proofs/spec.json'
@@ -154,6 +155,7 @@ tooling:
 
 shell:
   - 'scripts/**/*.sh'
+  - 'docker/sandbox-kits/**/*.sh'
   - '.husky/{pre-commit,commit-msg,post-merge}'
   - '.shellcheckrc'
   - 'scripts/botge_dev/quality/shell.py'
@@ -461,6 +463,12 @@ workflows:
 regal:
   - '.regal.yaml'
   - '**/*.rego'
+  - '.github/ci-filters.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/_ci-tooling.yml'
+
+sandbox-kits:
+  - 'docker/sandbox-kits/**'
   - '.github/ci-filters.yml'
   - '.github/workflows/ci.yml'
   - '.github/workflows/_ci-tooling.yml'

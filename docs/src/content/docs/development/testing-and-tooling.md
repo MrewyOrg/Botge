@@ -118,6 +118,45 @@ settings/keybindings):
 | `Botge: Windows`  | `.vscode/profiles/windows.code-profile`  | C#/.NET and WinUI 3 (`windows/`) |
 | `Botge: Security` | `.vscode/profiles/security.code-profile` | CodeQL, SARIF, OPA/Rego          |
 
+### Docker Sandbox Kits
+
+Five composable Docker Sandbox Kit v3 (`kind: mixin`) overlays under `docker/sandbox-kits/` mirror
+the VS Code profiles above. Each kit installs its pinned Linux toolchains via a `lifecycle@1` hook,
+writes a POSIX `/etc/profile.d/` script, and denies live Discord endpoints at runtime:
+
+| Kit        | VS Code profile         | Toolchains installed                                |
+| ---------- | ----------------------- | --------------------------------------------------- |
+| `core`     | `core.code-profile`     | Rust (nightly + stable), Node, uv/Python, Go, Opus  |
+| `mobile`   | `mobile.code-profile`   | JDK 21, Android command-line tools (`ios/` docs)    |
+| `proofs`   | `proofs.code-profile`   | Lean 4 (`elan`), TeX Live, Poppler PDF tools        |
+| `windows`  | `windows.code-profile`  | Pinned .NET SDK (`Botge.Core` Linux tests/format)   |
+| `security` | `security.code-profile` | ShellCheck, Regal, `actionlint`, OPA, opt-in CodeQL |
+
+Run a single vertical or stack multiple kits with the free local `sbx` CLI (avoid paid cloud
+sandboxes such as `sbx flex` / `sbx+` per the cost policy):
+
+```sh
+sbx run sbx/antigravity:latest --kit ./docker/sandbox-kits/core
+sbx run claude --kit ./docker/sandbox-kits/core
+sbx run codex --kit ./docker/sandbox-kits/core --kit ./docker/sandbox-kits/proofs
+```
+
+Validate changes locally without pushing to a registry using Buildx and `kit-tck`:
+
+```sh
+docker buildx create --name kit-builder --driver docker-container --bootstrap
+docker buildx build --builder kit-builder docker/sandbox-kits/core \
+  -f docker/sandbox-kits/core/core.yaml \
+  --platform linux/amd64 \
+  -t ghcr.io/mrewyorg/botge-sandbox-core:7.5.0 \
+  --output type=oci,dest=/tmp/botge-sandbox-core,tar=false
+kit-tck validate --layout /tmp/botge-sandbox-core 7.5.0
+```
+
+iOS Xcode 27 builds (`ios/`) and WinUI 3 / MSIX builds (`windows/Botge.App`) still require native
+macOS and Windows hosts; inside Linux sandboxes, `mobile` covers Android checks and
+`ios swift-docs`, and `windows` covers pure .NET `Botge.Core` checks.
+
 ## Check reference
 
 | Area        | Command                                 | What it checks                          |

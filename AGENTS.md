@@ -135,6 +135,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   helpers ([guide](scripts/README.md)).
 - `docker/hub/`: Docker Hub short descriptions and overviews, synced by `dockerhub-description.yml`
   ([guide](docker/hub/README.md)).
+- `docker/sandbox-kits/`: composable Docker Sandbox Kit v3 mixins matching `.vscode/profiles/`
+  (`core`, `mobile`, `proofs`, `windows`, `security`) ([guide](docker/sandbox-kits/README.md)).
 - `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`,
   `analysis`): see [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing
   deployment tooling.

@@ -19,11 +19,16 @@ def test_find_shell_scripts_and_lint_shell(tmp_path: Path) -> None:
     (tmp_path / '.husky' / '_').mkdir(parents=True)
     (tmp_path / '.husky' / '_' / 'skip.sh').write_text('#!/bin/sh\n', encoding='utf-8')
     (tmp_path / '.husky' / 'pre-commit').write_text('#!/bin/sh\necho hook\n', encoding='utf-8')
+    (tmp_path / 'docker' / 'sandbox-kits' / 'core').mkdir(parents=True)
+    (tmp_path / 'docker' / 'sandbox-kits' / 'core' / 'install.sh').write_text(
+        '#!/usr/bin/env bash\necho install\n', encoding='utf-8'
+    )
 
     found = shell.find_shell_scripts(tmp_path)
     assert [p.relative_to(tmp_path).as_posix() for p in found] == [
         'scripts/ok.sh',
         '.husky/pre-commit',
+        'docker/sandbox-kits/core/install.sh',
     ]
 
     with patch.object(shell.shutil, 'which', return_value=None):
@@ -42,6 +47,7 @@ def test_find_shell_scripts_and_lint_shell(tmp_path: Path) -> None:
             '/usr/bin/shellcheck',
             'scripts/ok.sh',
             '.husky/pre-commit',
+            'docker/sandbox-kits/core/install.sh',
         )
 
     empty_root = tmp_path / 'empty'
