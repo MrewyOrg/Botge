@@ -180,6 +180,7 @@ def test_build_matrix_all_targets() -> None:
         chemistry=True,
         analysis=True,
         robotics=True,
+        orbital=True,
     )
     assert [entry['id'] for entry in matrix['include']] == [
         'bot-amd64',
@@ -193,6 +194,8 @@ def test_build_matrix_all_targets() -> None:
         'analysis-arm64',
         'robotics-amd64',
         'robotics-arm64',
+        'orbital-amd64',
+        'orbital-arm64',
     ]
     assert candidate_matrix.build_matrix() == {'include': []}
 

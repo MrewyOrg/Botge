@@ -61,14 +61,108 @@ fn parse_helpers_reject_bad_inputs() {
   assert_eq!(parse_rat("bad/2"), Err(OrbitalError::Invalid));
   assert_eq!(parse_rat("1/bad"), Err(OrbitalError::Invalid));
   assert_eq!(parse_rat("NaN"), Err(OrbitalError::Invalid));
+  assert_eq!(parse_rat("NaN/1"), Err(OrbitalError::Invalid));
+  assert_eq!(parse_rat("1/NaN"), Err(OrbitalError::Invalid));
   assert_eq!(parse_rat("not-a-num"), Err(OrbitalError::Invalid));
+  assert_eq!(
+    load_spec("not-json", Scenario::Classic),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    load_spec(r#"{"scenarios":[]}"#, Scenario::Classic),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_triplet(&["bad".into(), "1".into(), "1".into()]),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_pairs(&[
+      ["bad".into(), "0".into()],
+      ["0".into(), "0".into()],
+      ["0".into(), "0".into()]
+    ]),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_scalars(&["bad", "0", "0", "0"]),
+    Err(OrbitalError::Invalid)
+  );
+  let bad_cases = [
+    r#"{"scenarios":[{"name":"classic","masses":["bad","1","1"],"positions":[["0","0"],["0","0"],["0","0"]],"momenta":[["0","0"],["0","0"],["0","0"]],"ang_mom":"0","kinetic":"0","inertia":"1","inertia_dot":"0","exact_energy":null,"sundman_floor_num":0,"sundman_floor_den":1}]}"#,
+    r#"{"scenarios":[{"name":"classic","masses":["1","1","1"],"positions":[["bad","0"],["0","0"],["0","0"]],"momenta":[["0","0"],["0","0"],["0","0"]],"ang_mom":"0","kinetic":"0","inertia":"1","inertia_dot":"0","exact_energy":null,"sundman_floor_num":0,"sundman_floor_den":1}]}"#,
+    r#"{"scenarios":[{"name":"classic","masses":["1","1","1"],"positions":[["0","0"],["0","0"],["0","0"]],"momenta":[["bad","0"],["0","0"],["0","0"]],"ang_mom":"0","kinetic":"0","inertia":"1","inertia_dot":"0","exact_energy":null,"sundman_floor_num":0,"sundman_floor_den":1}]}"#,
+    r#"{"scenarios":[{"name":"classic","masses":["1","1","1"],"positions":[["0","0"],["0","0"],["0","0"]],"momenta":[["0","0"],["0","0"],["0","0"]],"ang_mom":"bad","kinetic":"0","inertia":"1","inertia_dot":"0","exact_energy":null,"sundman_floor_num":0,"sundman_floor_den":1}]}"#,
+    r#"{"scenarios":[{"name":"classic","masses":["1","1","1"],"positions":[["0","0"],["0","0"],["0","0"]],"momenta":[["0","0"],["0","0"],["0","0"]],"ang_mom":"0","kinetic":"0","inertia":"1","inertia_dot":"0","exact_energy":"bad","sundman_floor_num":0,"sundman_floor_den":1}]}"#,
+  ];
+  for bad in bad_cases {
+    assert_eq!(
+      load_spec(bad, Scenario::Classic),
+      Err(OrbitalError::Invalid)
+    );
+  }
+  assert_eq!(
+    parse_triplet(&["1".into(), "bad".into(), "1".into()]),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_triplet(&["1".into(), "1".into(), "bad".into()]),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_pairs(&[
+      ["0".into(), "0".into()],
+      ["bad".into(), "0".into()],
+      ["0".into(), "0".into()],
+    ]),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_pairs(&[
+      ["0".into(), "0".into()],
+      ["0".into(), "0".into()],
+      ["bad".into(), "0".into()],
+    ]),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_scalars(&["0", "bad", "0", "0"]),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_scalars(&["0", "0", "bad", "0"]),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
+    parse_scalars(&["0", "0", "0", "bad"]),
+    Err(OrbitalError::Invalid)
+  );
+}
 
+#[test]
+fn verify_spec_invariants_rejects_bad_masses_com_momentum_and_sundman() {
   let mut spec = certified_spec(Scenario::Classic).expect("spec");
   spec.masses[0] = 0.0;
   assert_eq!(verify_spec_invariants(&spec), Err(OrbitalError::Invalid));
 
   let mut spec = certified_spec(Scenario::Classic).expect("spec");
+  spec.masses[0] = f64::NAN;
+  assert_eq!(verify_spec_invariants(&spec), Err(OrbitalError::Invalid));
+
+  let mut spec = certified_spec(Scenario::Classic).expect("spec");
   spec.positions[0][0] += 1.0;
+  assert_eq!(verify_spec_invariants(&spec), Err(OrbitalError::Invalid));
+
+  let mut spec = certified_spec(Scenario::Classic).expect("spec");
+  spec.positions[0][1] += 1.0;
+  assert_eq!(verify_spec_invariants(&spec), Err(OrbitalError::Invalid));
+
+  let mut spec = certified_spec(Scenario::Classic).expect("spec");
+  spec.momenta[0][0] += 1.0;
+  assert_eq!(verify_spec_invariants(&spec), Err(OrbitalError::Invalid));
+
+  let mut spec = certified_spec(Scenario::Classic).expect("spec");
+  spec.momenta[0][1] += 1.0;
   assert_eq!(verify_spec_invariants(&spec), Err(OrbitalError::Invalid));
 
   let mut spec = certified_spec(Scenario::Classic).expect("spec");
@@ -137,4 +231,74 @@ fn verify_rollout_accepts_valid_and_rejects_bad_diagnostics() {
     verify_rollout(Scenario::Classic, &bad),
     Err(OrbitalError::Invalid)
   );
+
+  let mut bad = valid_response(Scenario::Classic, true);
+  bad.initial_energy = f64::NAN;
+  assert_eq!(
+    verify_rollout(Scenario::Classic, &bad),
+    Err(OrbitalError::Invalid)
+  );
+
+  let mut bad = valid_response(Scenario::Classic, true);
+  bad.initial_ang_mom += 1.0;
+  assert_eq!(
+    verify_rollout(Scenario::Classic, &bad),
+    Err(OrbitalError::Invalid)
+  );
+
+  let mut bad = valid_response(Scenario::Classic, true);
+  bad.sundman_floor += 1.0;
+  assert_eq!(
+    verify_rollout(Scenario::Classic, &bad),
+    Err(OrbitalError::Invalid)
+  );
+
+  let mut bad = valid_response(Scenario::Classic, true);
+  bad.max_ang_mom_drift = ANG_MOM_DRIFT_MAX + 1.0;
+  assert_eq!(
+    verify_rollout(Scenario::Classic, &bad),
+    Err(OrbitalError::Invalid)
+  );
+
+  let mut bad = valid_response(Scenario::Classic, true);
+  bad.min_inertia = -1.0;
+  assert_eq!(
+    verify_rollout(Scenario::Classic, &bad),
+    Err(OrbitalError::Invalid)
+  );
+
+  let mut bad = valid_response(Scenario::Classic, true);
+  bad.sim_steps = 0;
+  assert_eq!(
+    verify_rollout(Scenario::Classic, &bad),
+    Err(OrbitalError::Invalid)
+  );
+
+  let mut bad = valid_response(Scenario::Classic, true);
+  bad.frame_count = 0;
+  assert_eq!(
+    verify_rollout(Scenario::Classic, &bad),
+    Err(OrbitalError::Invalid)
+  );
+}
+
+#[test]
+fn verify_rollout_rejects_non_finite_and_negative_bounds() {
+  let mutators: [fn(&mut OrbitalRolloutResponse); 7] = [
+    |r| r.initial_ang_mom = f64::NAN,
+    |r| r.max_energy_drift = -1.0,
+    |r| r.max_energy_drift = f64::NAN,
+    |r| r.max_ang_mom_drift = -1.0,
+    |r| r.max_ang_mom_drift = f64::NAN,
+    |r| r.min_inertia = f64::NAN,
+    |r| r.min_separation = f64::NAN,
+  ];
+  for mutate in mutators {
+    let mut bad = valid_response(Scenario::Classic, true);
+    mutate(&mut bad);
+    assert_eq!(
+      verify_rollout(Scenario::Classic, &bad),
+      Err(OrbitalError::Invalid)
+    );
+  }
 }

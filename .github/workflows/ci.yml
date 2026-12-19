@@ -113,6 +113,12 @@ jobs:
       robotics:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.robotics || 'true' }}
+      orbital-proofs:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.orbital-proofs || 'true' }}
+      orbital:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.orbital || 'true' }}
       core-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.core-proofs || 'true' }}
@@ -198,7 +204,8 @@ jobs:
       needs.changes.outputs.qsharp == 'true' || needs.changes.outputs.chemistry-proofs == 'true' ||
       needs.changes.outputs.chemistry == 'true' || needs.changes.outputs.analysis-proofs == 'true'
       || needs.changes.outputs.analysis == 'true' || needs.changes.outputs.robotics-proofs == 'true'
-      || needs.changes.outputs.robotics == 'true' || needs.changes.outputs.core-proofs == 'true' ||
+      || needs.changes.outputs.robotics == 'true' || needs.changes.outputs.orbital-proofs == 'true'
+      || needs.changes.outputs.orbital == 'true' || needs.changes.outputs.core-proofs == 'true' ||
       needs.changes.outputs.latex == 'true')
     uses: $/.github/workflows/_ci-science.yml
     with:
@@ -213,6 +220,8 @@ jobs:
       analysis: ${{ needs.changes.outputs.analysis == 'true' }}
       robotics-proofs: ${{ needs.changes.outputs.robotics-proofs == 'true' }}
       robotics: ${{ needs.changes.outputs.robotics == 'true' }}
+      orbital-proofs: ${{ needs.changes.outputs.orbital-proofs == 'true' }}
+      orbital: ${{ needs.changes.outputs.orbital == 'true' }}
       core-proofs: ${{ needs.changes.outputs.core-proofs == 'true' }}
       latex: ${{ needs.changes.outputs.latex == 'true' }}
 

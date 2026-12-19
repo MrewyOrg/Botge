@@ -76,6 +76,10 @@ fn decode_helpers_enforce_bounds_and_signatures() {
     Err(OrbitalError::Invalid)
   );
   assert_eq!(
+    decode_media(&STANDARD.encode(b"RIFF0000NOPEdata")),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
     decode_diagram(&STANDARD.encode(webp)),
     Err(OrbitalError::Invalid)
   );
@@ -86,7 +90,22 @@ fn decode_helpers_enforce_bounds_and_signatures() {
     Err(OrbitalError::Invalid)
   );
   assert_eq!(
+    decode_limited(&STANDARD.encode([b'P'; 17]), 16),
+    Err(OrbitalError::Invalid)
+  );
+  assert_eq!(
     decode_limited(&"A".repeat(40), 16),
     Err(OrbitalError::Invalid)
+  );
+  let decoded: OrbitalRolloutRequest = serde_json::from_str(
+    r#"{"items":[],"scenario":"classic","animate":true,"include_diagram":false}"#,
+  )
+  .expect("default size request");
+  assert_eq!(decoded.size, 2);
+  assert!(
+    serde_json::from_str::<OrbitalRolloutRequest>(
+      r#"{"items":[],"scenario":"classic","animate":true,"include_diagram":false,"extra":1}"#,
+    )
+    .is_err()
   );
 }

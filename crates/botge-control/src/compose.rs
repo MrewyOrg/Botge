@@ -267,6 +267,7 @@ pub fn compose_env(
     DeployService::Chemistry,
     DeployService::Analysis,
     DeployService::Robotics,
+    DeployService::Orbital,
   ] {
     if let Some(pinned) = state.current(service) {
       env.insert(service.env_var().to_owned(), pinned.as_str().to_owned());

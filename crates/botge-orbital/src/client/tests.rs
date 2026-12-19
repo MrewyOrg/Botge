@@ -102,6 +102,10 @@ async fn rollout_succeeds_and_forwards_bearer_secret() -> anyhow::Result<()> {
       },
     ),
   );
+  let ok_url = reqwest::Url::parse("http://example.com/sub").unwrap();
+  OrbitalClient::new(&ok_url, None).unwrap();
+  let tls_url = reqwest::Url::parse("https://example.com/").unwrap();
+  OrbitalClient::new(&tls_url, None).unwrap();
   let base = spawn_mock(app).await?;
   let client = OrbitalClient::new(&base, Secret::new("top-secret"))?;
   let resp = client.rollout(&sample_request()).await?;
@@ -192,5 +196,35 @@ async fn maps_5xx_malformed_oversized_timeout_and_busy() -> anyhow::Result<()> {
     slow_client.rollout(&sample_request()).await.unwrap_err(),
     OrbitalError::Busy
   );
+
+  let trunc_listener = TcpListener::bind("127.0.0.1:0").await?;
+  let trunc_url = reqwest::Url::parse(&format!("http://{}", trunc_listener.local_addr()?))?;
+  tokio::spawn(async move {
+    if let Ok((mut socket, _)) = trunc_listener.accept().await {
+      let mut buf = [0u8; 512];
+      drop(socket.read(&mut buf).await);
+      let head = "HTTP/1.1 200 OK\r\nContent-Length: 50\r\nConnection: close\r\n\r\nhi";
+      drop(socket.write_all(head.as_bytes()).await);
+      drop(socket.shutdown().await);
+    }
+  });
+  let trunc_client = OrbitalClient::new(&trunc_url, None)?;
+  assert_eq!(
+    trunc_client.rollout(&sample_request()).await.unwrap_err(),
+    OrbitalError::Unavailable
+  );
+
+  let http_err = reqwest::Client::new()
+    .get("http://[::1]:0/")
+    .send()
+    .await
+    .err()
+    .ok_or_else(|| anyhow::anyhow!("port zero accepted a connection"))?;
+  let client_err = ClientError::Http(http_err);
+  assert_eq!(
+    client_err.to_string(),
+    "the orbital sidecar HTTP client could not be built"
+  );
+  assert!(client_err.source().is_some());
   Ok(())
 }

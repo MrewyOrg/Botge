@@ -110,6 +110,10 @@ fn cli_service_enums_convert_to_control_types() {
     DeployService::from(CliDeployService::Robotics),
     DeployService::Robotics
   );
+  assert_eq!(
+    DeployService::from(CliDeployService::Orbital),
+    DeployService::Orbital
+  );
   assert_eq!(LogService::from(CliLogService::Nginx), LogService::Nginx);
   assert_eq!(LogService::from(CliLogService::Botge), LogService::Botge);
   assert_eq!(
@@ -128,9 +132,14 @@ fn cli_service_enums_convert_to_control_types() {
     LogService::from(CliLogService::Robotics),
     LogService::Robotics
   );
+  assert_eq!(
+    LogService::from(CliLogService::Orbital),
+    LogService::Orbital
+  );
   assert_eq!(Stack::from(CliStack::Activity), Stack::Activity);
   assert_eq!(Stack::from(CliStack::Quantum), Stack::Quantum);
   assert_eq!(Stack::from(CliStack::Chemistry), Stack::Chemistry);
   assert_eq!(Stack::from(CliStack::Analysis), Stack::Analysis);
   assert_eq!(Stack::from(CliStack::Robotics), Stack::Robotics);
+  assert_eq!(Stack::from(CliStack::Orbital), Stack::Orbital);
 }

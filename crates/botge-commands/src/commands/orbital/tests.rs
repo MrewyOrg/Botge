@@ -8,9 +8,12 @@
   reason = "Fixture failures and assertion panics describe test failures"
 )]
 
-use std::sync::{
-  Arc, Mutex,
-  atomic::{AtomicBool, Ordering},
+use std::{
+  sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+  },
+  time::Duration,
 };
 
 use axum::{
@@ -273,8 +276,8 @@ fn parse_options_validates_tokens_scenario_and_size() {
   assert!(parse_options(&[str_opt("emotes", "a b c"), int_opt("size", 9)]).is_err());
 }
 
-#[test]
-fn settle_and_metrics_map_every_outcome() {
+#[tokio::test]
+async fn settle_and_metrics_map_every_outcome() {
   assert!(matches!(
     settle(
       Ok(Ok(OrbitalReply::Rendered {
@@ -290,6 +293,50 @@ fn settle_and_metrics_map_every_outcome() {
   assert!(matches!(
     settle(Ok(Err(anyhow::anyhow!("boom"))), 1024),
     OrbitalReply::Failed(_)
+  ));
+  assert!(matches!(
+    settle(
+      Ok(Ok(OrbitalReply::Rendered {
+        bytes: vec![0; 8],
+        filename: "orbit-emote.webp",
+        diagram_png: Some(vec![0; 32]),
+        caption: "ok".into(),
+      })),
+      16
+    ),
+    OrbitalReply::Failed(_)
+  ));
+  let elapsed = tokio::time::timeout(Duration::from_nanos(1), async {
+    tokio::time::sleep(Duration::from_millis(20)).await;
+  })
+  .await
+  .unwrap_err();
+  assert!(matches!(
+    settle(Err(elapsed), 1024),
+    OrbitalReply::Failed(_)
+  ));
+  let elapsed2 = tokio::time::timeout(Duration::from_nanos(1), async {
+    tokio::time::sleep(Duration::from_millis(20)).await;
+  })
+  .await
+  .unwrap_err();
+  assert!(matches!(
+    settle(Ok(Err(anyhow::Error::new(elapsed2))), 1024),
+    OrbitalReply::Failed(_)
+  ));
+  let metrics = botge_app::Metrics::default();
+  let plan = RolloutPlan::new(
+    vec![
+      example("Alpha", "1"),
+      example("Beta", "2"),
+      example("Gamma", "3"),
+    ],
+    RolloutConfig::default(),
+  )
+  .unwrap();
+  assert!(matches!(
+    counted_request(&plan, &[], &metrics),
+    Err(OrbitalReply::Failed(_))
   ));
   assert_eq!(outcome_metric(OrbitalError::Busy), OrbitalOutcome::Busy);
   assert_eq!(
@@ -357,9 +404,22 @@ async fn respond_orbital_covers_success_fallback_and_errors() -> Result<()> {
 
   // Sidecar 502 -> delete + ephemeral followup
   *fx.sidecar.lock().unwrap() = (502, json!({}));
-  fx.commands.respond(&http, strip).await?;
+  fx.commands.respond(&http, strip.clone()).await?;
   assert_eq!(fx.discord.try_recv()?.0, "delete");
   assert_eq!(fx.discord.try_recv()?.0, "followup");
+
+  // Render busy -> delete + ephemeral followup
+  let permit = fx.commands.application.reserve_render_fixture().await?;
+  fx.commands.respond(&http, strip).await?;
+  drop(permit);
+  assert_eq!(fx.discord.try_recv()?.0, "delete");
+  assert_eq!(fx.discord.try_recv()?.0, "followup");
+
+  // Names list includes orbit-emote, and unrelated command skips respond_orbital
+  assert!(fx.commands.names().any(|name| name == NAME));
+  let mut other = Fixture::interaction(vec![]);
+  other.data.name = "emote-shortcuts".into();
+  fx.commands.respond(&http, other).await?;
 
   Ok(())
 }

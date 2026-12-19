@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type PaperSpec = {
-  readonly id: 'quantum' | 'chemistry' | 'analysis' | 'robotics';
+  readonly id: 'quantum' | 'chemistry' | 'analysis' | 'robotics' | 'orbital';
   readonly title: string;
   readonly stem: string;
   readonly darkRel: string;
@@ -43,6 +43,13 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-robotics',
     darkRel: 'robotics/docs/botge-robotics.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex'
+  } as const,
+  {
+    id: 'orbital',
+    title: 'Orbital Three-Body Dynamics Specification',
+    stem: 'botge-orbital',
+    darkRel: 'orbital/docs/botge-orbital.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/orbital/docs/botge-orbital.tex'
   } as const
 ] as const;
 

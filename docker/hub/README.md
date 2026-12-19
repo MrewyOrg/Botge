@@ -4,8 +4,9 @@ The short description and overview of each Docker Hub repository Botge publishes
 [`mrewy/botge`](https://hub.docker.com/r/mrewy/botge),
 [`mrewy/botge-quantum`](https://hub.docker.com/r/mrewy/botge-quantum),
 [`mrewy/botge-chemistry`](https://hub.docker.com/r/mrewy/botge-chemistry),
-[`mrewy/botge-analysis`](https://hub.docker.com/r/mrewy/botge-analysis), and
-[`mrewy/botge-robotics`](https://hub.docker.com/r/mrewy/botge-robotics).
+[`mrewy/botge-analysis`](https://hub.docker.com/r/mrewy/botge-analysis),
+[`mrewy/botge-robotics`](https://hub.docker.com/r/mrewy/botge-robotics), and
+[`mrewy/botge-orbital`](https://hub.docker.com/r/mrewy/botge-orbital).
 
 Each folder is named after its repository and holds two files:
 

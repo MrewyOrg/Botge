@@ -22,6 +22,7 @@ fn embedded_templates_are_non_empty() {
   assert!(stack_template(Stack::Chemistry).contains("chemistry:"));
   assert!(stack_template(Stack::Analysis).contains("analysis:"));
   assert!(stack_template(Stack::Robotics).contains("robotics:"));
+  assert!(stack_template(Stack::Orbital).contains("orbital:"));
   assert!(NGINX_CONF.contains("server"));
   assert_ne!(ENV_EXAMPLE.len(), 0);
   assert_ne!(CONFIG_EXAMPLE.len(), 0);

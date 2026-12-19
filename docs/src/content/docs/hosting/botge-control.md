@@ -48,8 +48,9 @@ rootless Docker, embeds canonical Compose and nginx files, and activates the sys
 sudo /usr/local/bin/botge-control setup botge --stacks activity
 ```
 
-Pass `--uid <UID>` to pin a specific UID, or `--stacks activity,quantum,chemistry,analysis,robotics`
-to enable optional overlays. Instance paths for `<name>`:
+Pass `--uid <UID>` to pin a specific UID, or
+`--stacks activity,quantum,chemistry,analysis,robotics,orbital` to enable optional overlays.
+Instance paths for `<name>`:
 
 - Config: `/etc/botge-control/<name>.toml`
 - Control user home & app dir: `/var/lib/botge-control/<name>/botge`
@@ -108,7 +109,7 @@ sudo botge-control refresh-units
 sudo botge-control teardown botge
 ```
 
-`stack enable quantum` (or `chemistry` / `analysis` / `robotics`) also writes a random
+`stack enable quantum` (or `chemistry` / `analysis` / `robotics` / `orbital`) also writes a random
 `BOTGE_QUANTUM_SECRET` (or `BOTGE_CHEMISTRY_SECRET` / `BOTGE_ANALYSIS_SECRET` /
 `BOTGE_ROBOTICS_SECRET`) to the instance `.env` when it has no value, and keeps an existing one.
 `stack enable` and `stack disable` take the control lock, so they wait for no deploy: one that is

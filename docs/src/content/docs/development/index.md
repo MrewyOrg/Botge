@@ -36,6 +36,7 @@ flowchart TB
   chemistry["botge-chemistry (RDKit client)"]
   analysis["botge-analysis (Path integral client)"]
   robotics["botge-robotics (MuJoCo compose client)"]
+  orbital["botge-orbital (Three-body LogH client)"]
   domain["botge-domain (records, IDs, rules)"]
   control["botge-control (standalone VM control plane)"]
 
@@ -46,6 +47,7 @@ flowchart TB
   commandAdapter -->|/react-emote| chemistry
   commandAdapter -->|/path-emote, /gauge-emote mosaic| analysis
   commandAdapter -->|/robot-emote| robotics
+  commandAdapter -->|/orbit-emote| orbital
   activity --> app
   voice -->|VoiceSettingsSource| app
   app --> storage
@@ -56,6 +58,7 @@ flowchart TB
   chemistry --> domain
   analysis --> domain
   robotics --> domain
+  orbital --> domain
 ```
 
 Adapters never open `redb`, `botge-emotes` never reads storage, and Discord and Activity stay

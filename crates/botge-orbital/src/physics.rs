@@ -109,7 +109,17 @@ fn parse_pair(pair: &[String; 2]) -> Result<[f64; 2], OrbitalError> {
 /// Returns [`OrbitalError::Invalid`] if the embedded specification cannot be parsed or lacks
 /// `scenario`.
 pub fn certified_spec(scenario: Scenario) -> Result<ScenarioSpec, OrbitalError> {
-  let raw: RawSpec = serde_json::from_str(SPEC_JSON).map_err(|_err| OrbitalError::Invalid)?;
+  load_spec(SPEC_JSON, scenario)
+}
+
+/// Parses a `spec.json` payload for `scenario`.
+///
+/// # Errors
+///
+/// Returns [`OrbitalError::Invalid`] if JSON parsing fails, `scenario` is absent, or any rational
+/// field is malformed.
+fn load_spec(json: &str, scenario: Scenario) -> Result<ScenarioSpec, OrbitalError> {
+  let raw: RawSpec = serde_json::from_str(json).map_err(|_err| OrbitalError::Invalid)?;
   let entry = raw
     .scenarios
     .into_iter()
@@ -117,45 +127,91 @@ pub fn certified_spec(scenario: Scenario) -> Result<ScenarioSpec, OrbitalError> 
     .ok_or(OrbitalError::Invalid)?;
   let floor = u128_to_f64(entry.sundman_floor_num) / u128_to_f64(entry.sundman_floor_den);
   let exact_energy = entry.exact_energy.as_deref().map(parse_rat).transpose()?;
+  let masses = parse_triplet(&entry.masses)?;
+  let positions = parse_pairs(&entry.positions)?;
+  let momenta = parse_pairs(&entry.momenta)?;
+  let [ang_mom, kinetic, inertia, inertia_dot] = parse_scalars(&[
+    &entry.ang_mom,
+    &entry.kinetic,
+    &entry.inertia,
+    &entry.inertia_dot,
+  ])?;
   Ok(ScenarioSpec {
     scenario,
-    masses: [
-      parse_rat(&entry.masses[0])?,
-      parse_rat(&entry.masses[1])?,
-      parse_rat(&entry.masses[2])?,
-    ],
-    positions: [
-      parse_pair(&entry.positions[0])?,
-      parse_pair(&entry.positions[1])?,
-      parse_pair(&entry.positions[2])?,
-    ],
-    momenta: [
-      parse_pair(&entry.momenta[0])?,
-      parse_pair(&entry.momenta[1])?,
-      parse_pair(&entry.momenta[2])?,
-    ],
-    ang_mom: parse_rat(&entry.ang_mom)?,
-    kinetic: parse_rat(&entry.kinetic)?,
-    inertia: parse_rat(&entry.inertia)?,
-    inertia_dot: parse_rat(&entry.inertia_dot)?,
+    masses,
+    positions,
+    momenta,
+    ang_mom,
+    kinetic,
+    inertia,
+    inertia_dot,
     exact_energy,
     sundman_floor: floor,
   })
 }
 
+/// # Errors
+///
+/// Returns [`OrbitalError::Invalid`] if any entry cannot be parsed as a finite rational.
+fn parse_triplet(values: &[String; 3]) -> Result<[f64; 3], OrbitalError> {
+  Ok([
+    parse_rat(&values[0])?,
+    parse_rat(&values[1])?,
+    parse_rat(&values[2])?,
+  ])
+}
+
+/// # Errors
+///
+/// Returns [`OrbitalError::Invalid`] if any coordinate pair cannot be parsed.
+fn parse_pairs(values: &[[String; 2]; 3]) -> Result<[[f64; 2]; 3], OrbitalError> {
+  Ok([
+    parse_pair(&values[0])?,
+    parse_pair(&values[1])?,
+    parse_pair(&values[2])?,
+  ])
+}
+
+/// # Errors
+///
+/// Returns [`OrbitalError::Invalid`] if any scalar string cannot be parsed.
+fn parse_scalars(values: &[&str; 4]) -> Result<[f64; 4], OrbitalError> {
+  Ok([
+    parse_rat(values[0])?,
+    parse_rat(values[1])?,
+    parse_rat(values[2])?,
+    parse_rat(values[3])?,
+  ])
+}
+
 /// Converts a `u128` certificate numerator or denominator to `f64` without casts.
 fn u128_to_f64(value: u128) -> f64 {
-  let hi_bits = u64::try_from(value >> 64).unwrap_or(u64::MAX);
-  let lo_bits = u64::try_from(value & u128::from(u64::MAX)).unwrap_or(u64::MAX);
-  let hi = f64::from(u32::try_from(hi_bits & u64::from(u32::MAX)).unwrap_or(u32::MAX)).mul_add(
-    2f64.powi(64),
-    f64::from(u32::try_from(hi_bits >> 32).unwrap_or(u32::MAX)) * 2f64.powi(96),
-  );
-  let lo = f64::from(u32::try_from(lo_bits >> 32).unwrap_or(u32::MAX)).mul_add(
-    2f64.powi(32),
-    f64::from(u32::try_from(lo_bits & u64::from(u32::MAX)).unwrap_or(u32::MAX)),
-  );
-  hi + lo
+  let [
+    b0,
+    b1,
+    b2,
+    b3,
+    b4,
+    b5,
+    b6,
+    b7,
+    b8,
+    b9,
+    b10,
+    b11,
+    b12,
+    b13,
+    b14,
+    b15,
+  ] = value.to_le_bytes();
+  let l0 = f64::from(u32::from_le_bytes([b0, b1, b2, b3]));
+  let l1 = f64::from(u32::from_le_bytes([b4, b5, b6, b7]));
+  let l2 = f64::from(u32::from_le_bytes([b8, b9, b10, b11]));
+  let l3 = f64::from(u32::from_le_bytes([b12, b13, b14, b15]));
+  l3.mul_add(
+    2f64.powi(96),
+    l2.mul_add(2f64.powi(64), l1.mul_add(2f64.powi(32), l0)),
+  )
 }
 
 /// Checks closed-form initial invariants of a [`ScenarioSpec`].

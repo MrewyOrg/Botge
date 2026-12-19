@@ -25,6 +25,7 @@ def build_matrix(  # noqa: PLR0913 - One flag per release image.
     chemistry: bool = False,
     analysis: bool = False,
     robotics: bool = False,
+    orbital: bool = False,
 ) -> dict[str, list[dict[str, str]]]:
     """Return the `{include: [...]}` matrix for the requested candidate images."""
     include: list[dict[str, str]] = []
@@ -143,6 +144,27 @@ def build_matrix(  # noqa: PLR0913 - One flag per release image.
                 },
             )
         )
+    if orbital:
+        include.extend(
+            (
+                {
+                    'id': 'orbital-amd64',
+                    'name': 'Orbital sidecar AMD64',
+                    'runner': 'ubuntu-24.04',
+                    'arch': 'amd64',
+                    'file': 'orbital/Dockerfile',
+                    'repository': 'docker.io/mrewy/botge-orbital',
+                },
+                {
+                    'id': 'orbital-arm64',
+                    'name': 'Orbital sidecar ARM64',
+                    'runner': 'ubuntu-24.04-arm',
+                    'arch': 'arm64',
+                    'file': 'orbital/Dockerfile',
+                    'repository': 'docker.io/mrewy/botge-orbital',
+                },
+            )
+        )
     return {'include': include}
 
 
@@ -154,6 +176,7 @@ def matrix_command(  # noqa: PLR0913 - CLI flags mirror release targets.
     chemistry: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     analysis: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     robotics: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
+    orbital: Annotated[str, cyclopts.Parameter(help='"true" or "false"')] = 'false',
     github_output: Annotated[
         Path | None,
         cyclopts.Parameter(help='Append `matrix=...` to this GitHub Actions output file.'),
@@ -168,6 +191,7 @@ def matrix_command(  # noqa: PLR0913 - CLI flags mirror release targets.
             chemistry=_parse_flag(chemistry, 'chemistry'),
             analysis=_parse_flag(analysis, 'analysis'),
             robotics=_parse_flag(robotics, 'robotics'),
+            orbital=_parse_flag(orbital, 'orbital'),
         )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
