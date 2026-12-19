@@ -5,6 +5,7 @@ Authors: Mrewy
 -/
 module
 
+public import BotgeAnalysisLean.SU3LoopObservables
 public import BotgeAnalysisLean.SU3ParabolicChambers
 
 /-!
@@ -19,6 +20,9 @@ Commit 1 exports:
 - `thm_su3_genus_holonomy` (`thm:su3-genus-holonomy`)
 - `thm_su3_witten_volumes` (`thm:su3-witten-volumes`)
 - `thm_su3_parabolic_chambers` (`thm:su3-parabolic-chambers`)
+Commit 2 exports:
+- `thm_su3_weingarten` (`thm:su3-weingarten`)
+- `thm_su3_makeenko_migdal` (`thm:su3-makeenko-migdal`)
 -/
 
 namespace BotgeAnalysisLean.Paper
@@ -27,7 +31,7 @@ namespace BotgeAnalysisLean.Paper
 
 open Complex Filter MeasureTheory Topology
 
-open scoped Nat
+open scoped Nat Matrix
 
 /-- Label `thm:su3-heat-kernel`: continuum Peter–Weyl heat kernel `K_t(U)` on `SU(3)` — reality,
 conjugation/inversion invariance, normalization, `K_t(1) ≥ 1`, `K_t(U) → 1` as `t → ∞`, exact RG
@@ -223,6 +227,188 @@ theorem thm_su3_parabolic_chambers :
     BotgeAnalysisLean.su3ParabolicChamber_wall_jump,
     BotgeAnalysisLean.su3ParabolicChamber_physical_wall_jump,
     fun h => BotgeAnalysisLean.su3WeylAlcove_shift_chambers h⟩
+
+/-- Label `thm:su3-weingarten`: exact `SU(3)` Weingarten Haar calculus — Levi-Civita determinant
+and cofactor identities, vanishing first moment, quadratic (`1/3`), quartic (`1/8, -1/24`), and
+cubic (`1/6 εε`) Weingarten formulas, norm-squared trace moments (`1, 2`), and gauge-invariant
+3-quark baryon tensor with `∫ (Tr U)³ = 1`. -/
+theorem thm_su3_weingarten :
+    (∀ (U : SU3) (i₁ i₂ i₃ : Fin 3),
+      ∑ j₁ : Fin 3, ∑ j₂ : Fin 3, ∑ j₃ : Fin 3,
+        leviCivita3 j₁ j₂ j₃ * U.mat i₁ j₁ * U.mat i₂ j₂ * U.mat i₃ j₃ =
+        leviCivita3 i₁ i₂ i₃) ∧
+      (∀ (U : SU3) (i₁ i₂ b : Fin 3),
+        ∑ k₁ : Fin 3, ∑ k₂ : Fin 3, U.mat i₁ k₁ * U.mat i₂ k₂ * leviCivita3 k₁ k₂ b =
+          ∑ a : Fin 3, leviCivita3 i₁ i₂ a * star (U.mat a b)) ∧
+      (∀ i j : Fin 3, ∫ U : SU3, U.mat i j ∂su3Haar = 0) ∧
+      (∀ i j k l : Fin 3,
+        ∫ U : SU3, U.mat i j * star (U.mat k l) ∂su3Haar =
+          if i = k ∧ j = l then (1 : ℂ) / 3 else 0) ∧
+      (∀ A B : Matrix (Fin 3) (Fin 3) ℂ,
+        ∫ U : SU3, (U.mat * A * U⁻¹.mat * B).trace ∂su3Haar =
+          (1 / 3 : ℂ) * A.trace * B.trace) ∧
+      (∀ i₁ j₁ i₂ j₂ k₁ l₁ k₂ l₂ : Fin 3,
+        ∫ U : SU3,
+          U.mat i₁ j₁ * U.mat i₂ j₂ * star (U.mat k₁ l₁) * star (U.mat k₂ l₂) ∂su3Haar =
+          (1 / 8 : ℂ) *
+              ((if i₁ = k₁ ∧ i₂ = k₂ then 1 else 0) * (if j₁ = l₁ ∧ j₂ = l₂ then 1 else 0) +
+                (if i₁ = k₂ ∧ i₂ = k₁ then 1 else 0) * (if j₁ = l₂ ∧ j₂ = l₁ then 1 else 0)) -
+            (1 / 24 : ℂ) *
+              ((if i₁ = k₁ ∧ i₂ = k₂ then 1 else 0) * (if j₁ = l₂ ∧ j₂ = l₁ then 1 else 0) +
+                (if i₁ = k₂ ∧ i₂ = k₁ then 1 else 0) * (if j₁ = l₁ ∧ j₂ = l₂ then 1 else 0))) ∧
+      (∫ U : SU3, ((‖U.mat.trace‖ ^ 2 : ℝ) : ℂ) ∂su3Haar = 1) ∧
+      (∫ U : SU3, ((‖U.mat.trace‖ ^ 4 : ℝ) : ℂ) ∂su3Haar = 2) ∧
+      (∀ i₁ j₁ i₂ j₂ i₃ j₃ : Fin 3,
+        ∫ U : SU3, U.mat i₁ j₁ * U.mat i₂ j₂ * U.mat i₃ j₃ ∂su3Haar =
+          (1 / 6 : ℂ) * leviCivita3 i₁ i₂ i₃ * leviCivita3 j₁ j₂ j₃) ∧
+      (∀ U₁ U₂ U₃ : SU3,
+        su3Baryon U₁ U₂ U₃ =
+          ∫ W : SU3, (U₁.mat * W.mat).trace * (U₂.mat * W.mat).trace *
+            (U₃.mat * W.mat).trace ∂su3Haar) ∧
+      (∀ g₁ g₂ U₁ U₂ U₃ : SU3,
+        su3Baryon (g₁ * U₁ * g₂⁻¹) (g₁ * U₂ * g₂⁻¹) (g₁ * U₃ * g₂⁻¹) = su3Baryon U₁ U₂ U₃) ∧
+      su3Baryon 1 1 1 = 1 ∧
+      (∫ U : SU3, U.mat.trace ^ 3 ∂su3Haar = 1) :=
+  ⟨BotgeAnalysisLean.su3_det_leviCivita,
+    BotgeAnalysisLean.su3_cofactor_leviCivita,
+    BotgeAnalysisLean.integral_su3_mat_entry,
+    BotgeAnalysisLean.su3_weingarten_2,
+    BotgeAnalysisLean.su3_weingarten_2_trace,
+    BotgeAnalysisLean.su3_weingarten_4,
+    BotgeAnalysisLean.integral_normSq_trace_sq,
+    BotgeAnalysisLean.integral_normSq_trace_pow_four,
+    BotgeAnalysisLean.su3_weingarten_cubic,
+    BotgeAnalysisLean.su3Baryon_eq_integral,
+    BotgeAnalysisLean.su3Baryon_gauge_inv,
+    BotgeAnalysisLean.su3Baryon_one,
+    BotgeAnalysisLean.integral_trace_cube⟩
+
+/-- Label `thm:su3-makeenko-migdal`: `su(3)` Lie-algebra Fierz identity and Casimir Laplacian,
+heat-kernel matrix-entry moments, four-face Makeenko–Migdal loop PDE, figure-eight loop and
+fourth-moment limit, Newton identity and interior-lobe Limaçon loop (with sign reversal for
+`A₂ > log 2`), planar baryonic `θ`-graph area law, and intersecting torus cycle correlators. -/
+theorem thm_su3_makeenko_migdal :
+    (∀ a : Fin 8, (gellMannT a)ᴴ = -gellMannT a) ∧
+      (∀ a : Fin 8, (gellMannT a).trace = 0) ∧
+      (∀ a b : Fin 8, (gellMannT a * gellMannT b).trace = if a = b then -(1 / 2 : ℂ) else 0) ∧
+      (∀ M₁ M₂ : Matrix (Fin 3) (Fin 3) ℂ,
+        ∑ a : Fin 8, (M₁ * gellMannT a * M₂ * gellMannT a).trace =
+          -(1 / 2 : ℂ) * M₁.trace * M₂.trace + (1 / 6 : ℂ) * (M₁ * M₂).trace) ∧
+      (∀ (M₁ M₂ : Matrix (Fin 3) (Fin 3) ℂ) (X₁ X₂ X₃ X₄ : SU3),
+        (1 / 2 : ℂ) *
+            (su3Laplacian (fun Y => su3FourFaceObs M₁ M₂ Y X₂ X₃ X₄) X₁ -
+              su3Laplacian (fun Y => su3FourFaceObs M₁ M₂ X₁ Y X₃ X₄) X₂ +
+              su3Laplacian (fun Y => su3FourFaceObs M₁ M₂ X₁ X₂ Y X₄) X₃ -
+              su3Laplacian (fun Y => su3FourFaceObs M₁ M₂ X₁ X₂ X₃ Y) X₄) =
+          (1 / 2 : ℂ) * (X₄⁻¹.mat * M₁ * X₂.mat).trace * M₂.trace -
+            (1 / 6 : ℂ) * su3FourFaceObs M₁ M₂ X₁ X₂ X₃ X₄) ∧
+      (∀ {t : ℝ}, 0 < t → ∀ p q : ℕ,
+        ∫ U : SU3, su3HeatKernelC (t : ℂ) U * su3MatChar p q U ∂su3Haar =
+          (irrepDim p q : ℂ) * Complex.exp (-((t : ℂ) / 2) * (irrepCasimir p q : ℂ))) ∧
+      (∀ {t : ℝ}, 0 < t → ∀ i j : Fin 3,
+        ∫ U : SU3, su3HeatKernelC (t : ℂ) U * U.mat i j ∂su3Haar =
+          if i = j then Complex.exp (-(2 / 3 : ℂ) * (t : ℂ)) else 0) ∧
+      (∀ {t : ℝ}, 0 < t → ∀ a b c d : Fin 3,
+        ∫ U : SU3, su3HeatKernelC (t : ℂ) U * U.mat a b * star (U.mat c d) ∂su3Haar =
+          (if a = c ∧ b = d then (1 / 3 : ℂ) else 0) +
+            Complex.exp (-(3 / 2 : ℂ) * (t : ℂ)) *
+              ((if a = b ∧ c = d then (1 : ℂ) else 0) -
+                (if a = c ∧ b = d then (1 / 3 : ℂ) else 0))) ∧
+      (∀ {t₁ t₂ t₃ t₄ : ℝ}, 0 < t₁ → 0 < t₂ → 0 < t₃ → 0 < t₄ →
+        ∀ M₁ M₂ : Matrix (Fin 3) (Fin 3) ℂ,
+          su3FourFaceExp t₁ t₂ t₃ t₄ M₁ M₂ =
+            Complex.exp (-(2 / 3 : ℂ) * ((t₂ : ℂ) + (t₄ : ℂ))) *
+              ((1 / 3 : ℂ) * M₁.trace * M₂.trace +
+                Complex.exp (-(3 / 2 : ℂ) * (t₃ : ℂ)) *
+                  ((M₁ * M₂).trace - (1 / 3 : ℂ) * M₁.trace * M₂.trace))) ∧
+      (∀ {t₁ t₂ t₃ t₄ : ℝ}, 0 < t₁ → 0 < t₂ → 0 < t₃ → 0 < t₄ →
+        ∀ M₁ M₂ : Matrix (Fin 3) (Fin 3) ℂ,
+          su3FourFaceSplitExp t₁ t₂ t₃ t₄ M₁ M₂ =
+            Complex.exp (-(2 / 3 : ℂ) * ((t₂ : ℂ) + (t₄ : ℂ))) * M₁.trace * M₂.trace) ∧
+      (∀ {t₁ t₂ t₃ t₄ : ℝ}, 0 < t₁ → 0 < t₂ → 0 < t₃ → 0 < t₄ →
+        ∀ M₁ M₂ : Matrix (Fin 3) (Fin 3) ℂ,
+          deriv (fun s => su3FourFaceExp s t₂ t₃ t₄ M₁ M₂) t₁ -
+              deriv (fun s => su3FourFaceExp t₁ s t₃ t₄ M₁ M₂) t₂ +
+              deriv (fun s => su3FourFaceExp t₁ t₂ s t₄ M₁ M₂) t₃ -
+              deriv (fun s => su3FourFaceExp t₁ t₂ t₃ s M₁ M₂) t₄ =
+            (1 / 2 : ℂ) * su3FourFaceSplitExp t₁ t₂ t₃ t₄ M₁ M₂ -
+              (1 / 6 : ℂ) * su3FourFaceExp t₁ t₂ t₃ t₄ M₁ M₂) ∧
+      (∀ {A₁ A₂ : ℝ}, 0 < A₁ → 0 < A₂ →
+        su3FigureEightTr A₁ A₂ = 3 * Complex.exp (-(2 / 3 : ℂ) * ((A₁ : ℂ) + (A₂ : ℂ)))) ∧
+      (∀ {A₁ A₂ : ℝ}, 0 < A₁ → 0 < A₂ →
+        su3FigureEightNormTrSq A₁ A₂ =
+          1 + 8 * Complex.exp (-(3 / 2 : ℂ) * ((A₁ + A₂ : ℝ) : ℂ))) ∧
+      (∀ {A₁ A₂ : ℝ}, 0 < A₁ → 0 < A₂ →
+        -deriv (fun a => su3FigureEightTr a A₂) A₁ - deriv (fun b => su3FigureEightTr A₁ b) A₂ =
+          (1 / 2 : ℂ) * (∫ V₁ : SU3, su3HeatKernelC (A₁ : ℂ) V₁ * V₁.mat.trace ∂su3Haar) *
+              (∫ V₂ : SU3, su3HeatKernelC (A₂ : ℂ) V₂ * V₂⁻¹.mat.trace ∂su3Haar) -
+            (1 / 6 : ℂ) * su3FigureEightTr A₁ A₂ ∧
+          -deriv (fun a => su3FigureEightTr a A₂) A₁ - deriv (fun b => su3FigureEightTr A₁ b) A₂ =
+            4 * Complex.exp (-(2 / 3 : ℂ) * ((A₁ : ℂ) + (A₂ : ℂ)))) ∧
+      Tendsto (fun t : ℝ => su3FigureEightFourthMoment (t / 2) (t / 2)) atTop (nhds 2) ∧
+      (∀ U : SU3,
+        (U * U).mat.trace = su3MatChar 2 0 U - su3MatChar 0 1 U ∧
+          U.mat.trace ^ 2 = su3MatChar 2 0 U + su3MatChar 0 1 U) ∧
+      (∀ {A₁ A₂ : ℝ}, 0 < A₁ → 0 < A₂ →
+        su3LimaconTr A₁ A₂ =
+          Complex.exp (-(2 / 3 : ℂ) * (A₁ : ℂ)) *
+            (6 * Complex.exp (-(5 / 3 : ℂ) * (A₂ : ℂ)) -
+              3 * Complex.exp (-(2 / 3 : ℂ) * (A₂ : ℂ)))) ∧
+      (∀ {A₁ A₂ : ℝ}, 0 < A₁ → Real.log 2 < A₂ →
+        (((1 / 3 : ℂ) * su3LimaconTr A₁ A₂).im = 0) ∧
+          ((1 / 3 : ℂ) * su3LimaconTr A₁ A₂).re < 0) ∧
+      (∀ {A₁ A₂ : ℝ}, 0 < A₁ → 0 < A₂ →
+        2 * deriv (fun a => su3LimaconTr a A₂) A₁ - deriv (fun b => su3LimaconTr A₁ b) A₂ =
+          (1 / 2 : ℂ) * su3LimaconSplit A₁ A₂ - (1 / 6 : ℂ) * su3LimaconTr A₁ A₂ ∧
+          (1 / 3 : ℂ) *
+              (2 * deriv (fun a => su3LimaconTr a A₂) A₁ -
+                deriv (fun b => su3LimaconTr A₁ b) A₂) =
+            (2 / 3 : ℂ) * Complex.exp (-(2 / 3 : ℂ) * (A₁ : ℂ)) *
+              (Complex.exp (-(5 / 3 : ℂ) * (A₂ : ℂ)) +
+                Complex.exp (-(2 / 3 : ℂ) * (A₂ : ℂ)))) ∧
+      (∀ {A₁ A₂ : ℝ}, 0 < A₁ → 0 < A₂ →
+        su3BaryonThetaExp A₁ A₂ = Complex.exp (-(2 / 3 : ℂ) * ((A₁ : ℂ) + (A₂ : ℂ)))) ∧
+      (∀ {t : ℝ}, 0 < t → su3TorusExp t (fun U _ => U.mat.trace) = 0) ∧
+      (∀ {t : ℝ}, 0 < t → su3TorusExp t (fun U V => U.mat.trace * V.mat.trace) = 0) ∧
+      (∀ {t : ℝ}, 0 < t →
+        su3TorusExp t (fun U _ => ((‖U.mat.trace‖ ^ 2 : ℝ) : ℂ)) =
+          (su3GenusZ 1 0 t)⁻¹ *
+            ∑' r : ℕ × ℕ,
+              ((1 : ℂ) + (if 0 < r.1 then 1 else 0) + (if 0 < r.2 then 1 else 0)) *
+                Complex.exp (-((t : ℂ) / 2) * (irrepCasimir r.1 r.2 : ℂ))) ∧
+      (∀ {t : ℝ}, 0 < t →
+        su3TorusExp t (fun U V => (U * V * U⁻¹ * V⁻¹).mat.trace) =
+          (su3GenusZ 1 0 t)⁻¹ *
+            ∑' r : ℕ × ℕ,
+              (irrepDim r.1 r.2 : ℂ) *
+                Complex.exp (-((t : ℂ) / 2) * (irrepCasimir r.1 r.2 : ℂ)) *
+                (((irrepDim (r.1 + 1) r.2 : ℂ))⁻¹ +
+                  (if 0 < r.1 then ((irrepDim (r.1 - 1) (r.2 + 1) : ℂ))⁻¹ else 0) +
+                  (if 0 < r.2 then ((irrepDim r.1 (r.2 - 1) : ℂ))⁻¹ else 0))) :=
+  ⟨BotgeAnalysisLean.gellMannT_skewHerm,
+    BotgeAnalysisLean.gellMannT_trace,
+    BotgeAnalysisLean.gellMannT_ortho,
+    BotgeAnalysisLean.sum_gellMannT_trace_fierz,
+    BotgeAnalysisLean.su3_four_face_fierz_laplacian,
+    fun ht => BotgeAnalysisLean.integral_su3HeatKernel_mul_char ht,
+    fun ht => BotgeAnalysisLean.integral_su3HeatKernel_mat_entry ht,
+    fun ht => BotgeAnalysisLean.integral_su3HeatKernel_mat_mul_star ht,
+    fun h1 h2 h3 h4 => BotgeAnalysisLean.su3FourFaceExp_eq h1 h2 h3 h4,
+    fun h1 h2 h3 h4 => BotgeAnalysisLean.su3FourFaceSplitExp_eq h1 h2 h3 h4,
+    fun h1 h2 h3 h4 => BotgeAnalysisLean.su3_makeenko_migdal_four_face h1 h2 h3 h4,
+    fun h1 h2 => BotgeAnalysisLean.su3FigureEightTr_eq h1 h2,
+    fun h1 h2 => BotgeAnalysisLean.su3FigureEightNormTrSq_eq h1 h2,
+    fun h1 h2 => BotgeAnalysisLean.su3FigureEight_mm_pde h1 h2,
+    BotgeAnalysisLean.tendsto_su3FigureEightFourthMoment,
+    BotgeAnalysisLean.su3_trace_sq_eq_chars,
+    fun h1 h2 => BotgeAnalysisLean.su3LimaconTr_eq h1 h2,
+    fun h1 h2 => BotgeAnalysisLean.su3LimaconNormTr_neg_of_gt_log_two h1 h2,
+    fun h1 h2 => BotgeAnalysisLean.su3Limacon_mm_pde h1 h2,
+    fun h1 h2 => BotgeAnalysisLean.su3BaryonThetaExp_eq h1 h2,
+    fun ht => BotgeAnalysisLean.su3TorusExp_trace_eq_zero ht,
+    fun ht => BotgeAnalysisLean.su3TorusExp_trace_mul_trace_eq_zero ht,
+    fun ht => BotgeAnalysisLean.su3TorusExp_normSq_trace ht,
+    fun ht => BotgeAnalysisLean.su3TorusExp_comm_trace ht⟩
 
 end
 

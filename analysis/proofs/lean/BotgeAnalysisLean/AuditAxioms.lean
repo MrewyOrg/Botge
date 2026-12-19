@@ -91,7 +91,9 @@ def texLabels : List (String × List Name) := [
   ("thm:su3-heat-kernel", [`BotgeAnalysisLean.Paper.thm_su3_heat_kernel]),
   ("thm:su3-genus-holonomy", [`BotgeAnalysisLean.Paper.thm_su3_genus_holonomy]),
   ("thm:su3-witten-volumes", [`BotgeAnalysisLean.Paper.thm_su3_witten_volumes]),
-  ("thm:su3-parabolic-chambers", [`BotgeAnalysisLean.Paper.thm_su3_parabolic_chambers])]
+  ("thm:su3-parabolic-chambers", [`BotgeAnalysisLean.Paper.thm_su3_parabolic_chambers]),
+  ("thm:su3-weingarten", [`BotgeAnalysisLean.Paper.thm_su3_weingarten]),
+  ("thm:su3-makeenko-migdal", [`BotgeAnalysisLean.Paper.thm_su3_makeenko_migdal])]
 
 /-- Whether a declaration belongs to a `BotgeAnalysisLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

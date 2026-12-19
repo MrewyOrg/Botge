@@ -147,7 +147,13 @@ private def theoremLabelsJson : Lean.Json :=
         , ("lean", "BotgeAnalysisLean.Paper.thm_su3_witten_volumes") ]
      , Lean.Json.mkObj
         [ ("tex", "thm:su3-parabolic-chambers")
-        , ("lean", "BotgeAnalysisLean.Paper.thm_su3_parabolic_chambers") ] ]
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3_parabolic_chambers") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3-weingarten")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3_weingarten") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3-makeenko-migdal")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3_makeenko_migdal") ] ]
 
 private def su3DomainJson : Lean.Json :=
   Lean.Json.mkObj

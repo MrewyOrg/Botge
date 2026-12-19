@@ -24,7 +24,7 @@ MAX_SLICES = 14
 DEFAULT_SLICES = 7
 MAX_TRAJECTORY_LAYERS = 16
 MAX_TOTAL_LAYERS = 32
-THEOREM_COUNT = 30
+THEOREM_COUNT = 32
 FIELD_MIN = -2
 FIELD_MAX = 2
 CERT_SCALE = 1_000_000
@@ -2000,10 +2000,273 @@ def _verify_part4_pillar2_sympy_mpmath() -> None:
     _verify_part4_parabolic_chambers_sympy_mpmath()
 
 
+def _gell_mann_t_sympy() -> list[Dynamic]:
+    """Return the eight skew-Hermitian Gell-Mann generators `T_a = (i / 2) lambda_a` of `su(3)`."""
+    half_i = sp.I / 2
+    inv_sqrt3 = 1 / sp.sqrt(3)
+    return [
+        half_i * sp.Matrix([[0, 1, 0], [1, 0, 0], [0, 0, 0]]),
+        half_i * sp.Matrix([[0, -sp.I, 0], [sp.I, 0, 0], [0, 0, 0]]),
+        half_i * sp.Matrix([[1, 0, 0], [0, -1, 0], [0, 0, 0]]),
+        half_i * sp.Matrix([[0, 0, 1], [0, 0, 0], [1, 0, 0]]),
+        half_i * sp.Matrix([[0, 0, -sp.I], [0, 0, 0], [sp.I, 0, 0]]),
+        half_i * sp.Matrix([[0, 0, 0], [0, 0, 1], [0, 1, 0]]),
+        half_i * sp.Matrix([[0, 0, 0], [0, 0, -sp.I], [0, sp.I, 0]]),
+        half_i * sp.Matrix([[inv_sqrt3, 0, 0], [0, inv_sqrt3, 0], [0, 0, -2 * inv_sqrt3]]),
+    ]
+
+
+def _levi_civita_3(i_idx: int, j_idx: int, k_idx: int) -> int:
+    """Return the 3D Levi-Civita symbol `epsilon_{ijk}`."""
+    signs = {
+        (0, 1, 2): 1,
+        (1, 2, 0): 1,
+        (2, 0, 1): 1,
+        (0, 2, 1): -1,
+        (2, 1, 0): -1,
+        (1, 0, 2): -1,
+    }
+    return signs.get((i_idx, j_idx, k_idx), 0)
+
+
+def _weyl_const_term_su3(expr: Dynamic, z1: Dynamic, z2: Dynamic) -> Dynamic:
+    """Extract the Haar integral of a class-function Laurent polynomial via Weyl measure."""
+    z3 = 1 / (z1 * z2)
+    delta = (z1 - z2) * (z1 - z3) * (z2 - z3)
+    delta_conj = (1 / z1 - 1 / z2) * (1 / z1 - 1 / z3) * (1 / z2 - 1 / z3)
+    expanded = sp.expand(expr * delta * delta_conj)
+    const_term = sp.Integer(0)
+    for term in sp.Add.make_args(expanded):
+        _, e1 = term.as_coeff_exponent(z1)
+        _, e2 = term.as_coeff_exponent(z2)
+        if e1 == 0 and e2 == 0:
+            const_term += term
+    return sp.simplify(const_term / 6)
+
+
+def _verify_part4_weingarten_sympy_mpmath() -> None:
+    """Verify exact `SU(3)` Weingarten Haar moments via Weyl integration and index sums."""
+    z1, z2 = sp.symbols('z1 z2')
+    z3 = 1 / (z1 * z2)
+    tr_u = z1 + z2 + z3
+    tr_u_bar = 1 / z1 + 1 / z2 + 1 / z3
+    for label, expr, expected in (
+        ('1', sp.Integer(1), 1),
+        ('|Tr U|^2', tr_u * tr_u_bar, 1),
+        ('|Tr U|^4', (tr_u * tr_u_bar) ** 2, 2),
+        ('(Tr U)^3', tr_u**3, 1),
+    ):
+        require(
+            condition=_weyl_const_term_su3(expr, z1, z2) == sp.Integer(expected),
+            message=f'Weyl Haar moment mismatch for {label}',
+        )
+
+    # Direct index contractions of W_2 (1/3), W_4 (1/8, -1/24), and cubic (1/6 eps*eps).
+    def w2(i_a: int, j_a: int, k_a: int, l_a: int) -> Dynamic:
+        return sp.Rational(1, 3) if (i_a == k_a and j_a == l_a) else sp.Integer(0)
+
+    def w4(row: tuple[int, int, int, int], col: tuple[int, int, int, int]) -> Dynamic:
+        i1, j1, i2, j2 = row
+        k1, l1, k2, l2 = col
+        id_row = int(i1 == k1 and i2 == k2)
+        sw_row = int(i1 == k2 and i2 == k1)
+        id_col = int(j1 == l1 and j2 == l2)
+        sw_col = int(j1 == l2 and j2 == l1)
+        return sp.Rational(1, 8) * (id_row * id_col + sw_row * sw_col) - sp.Rational(1, 24) * (
+            id_row * sw_col + sw_row * id_col
+        )
+
+    mat_a = sp.Matrix([[2, 1, -1], [0, 3, 2], [1, -1, 4]])
+    mat_b = sp.Matrix([[1, -2, 3], [2, 0, 1], [-1, 4, 2]])
+    w2_trace = sum(
+        mat_a[j_i, k_i] * mat_b[l_i, i_i] * w2(i_i, j_i, l_i, k_i)
+        for i_i in range(3)
+        for j_i in range(3)
+        for k_i in range(3)
+        for l_i in range(3)
+    )
+    require(
+        condition=w2_trace == sp.Rational(1, 3) * mat_a.trace() * mat_b.trace(),
+        message='W_2 trace contraction mismatch',
+    )
+    w4_norm4 = sum(
+        w4((i1, i1, i2, i2), (k1, k1, k2, k2))
+        for i1 in range(3)
+        for i2 in range(3)
+        for k1 in range(3)
+        for k2 in range(3)
+    )
+    w4_swap = sum(
+        w4((i1, j1, i2, j2), (i1, j2, i2, j1))
+        for i1 in range(3)
+        for j1 in range(3)
+        for i2 in range(3)
+        for j2 in range(3)
+    )
+    cubic_tr3 = sum(
+        sp.Rational(1, 6) * _levi_civita_3(i1, i2, i3) ** 2
+        for i1 in range(3)
+        for i2 in range(3)
+        for i3 in range(3)
+    )
+    require(condition=w4_norm4 == sp.Integer(2), message='W_4 |Tr U|^4 contraction mismatch')
+    require(condition=w4_swap == sp.Integer(3), message='W_4 swap contraction mismatch')
+    require(condition=cubic_tr3 == sp.Integer(1), message='Cubic (Tr U)^3 contraction mismatch')
+
+
+def _verify_part4_mm_algebra_sympy() -> None:
+    """Verify `su(3)` Gell-Mann algebra, quadratic Casimir, and Fierz trace identity."""
+    gens = _gell_mann_t_sympy()
+    for idx_a, gen_a in enumerate(gens):
+        require(
+            condition=sp.simplify(gen_a.H + gen_a) == sp.zeros(3), message=f'T_{idx_a} not skew'
+        )
+        require(condition=sp.simplify(gen_a.trace()) == 0, message=f'T_{idx_a} not traceless')
+        for idx_b, gen_b in enumerate(gens):
+            expected = -sp.Rational(1, 2) if idx_a == idx_b else sp.Integer(0)
+            require(
+                condition=sp.simplify((gen_a * gen_b).trace() - expected) == 0,
+                message=f'Orthogonality failed for ({idx_a}, {idx_b})',
+            )
+
+    cas_sum = sp.zeros(3)
+    for gen_a in gens:
+        cas_sum += gen_a * gen_a
+    require(
+        condition=sp.simplify(cas_sum + sp.Rational(4, 3) * sp.eye(3)) == sp.zeros(3),
+        message='Gell-Mann quadratic Casimir sum mismatch',
+    )
+
+    mat_y = sp.Matrix([[1, 2 - sp.I, -3], [sp.I, 2, 1 + 2 * sp.I], [4, -1, -3]])
+    dbl_comm = sp.zeros(3)
+    for gen_a in gens:
+        comm = gen_a * mat_y - mat_y * gen_a
+        dbl_comm += gen_a * comm - comm * gen_a
+    require(
+        condition=sp.simplify(dbl_comm + 3 * mat_y) == sp.zeros(3),
+        message='Gell-Mann double commutator Casimir mismatch',
+    )
+
+    mat_1 = sp.Matrix([[1, 2, -1], [0, 3, sp.I], [2, -sp.I, 4]])
+    mat_2 = sp.Matrix([[2, -1, 3], [1 + sp.I, 0, 2], [-2, 1, -1]])
+    fierz_lhs = sum((mat_1 * gen_a * mat_2 * gen_a).trace() for gen_a in gens)
+    fierz_rhs = (
+        -sp.Rational(1, 2) * mat_1.trace() * mat_2.trace()
+        + sp.Rational(1, 6) * (mat_1 * mat_2).trace()
+    )
+    require(
+        condition=sp.simplify(fierz_lhs - fierz_rhs) == 0,
+        message='Gell-Mann Fierz trace identity mismatch',
+    )
+
+
+def _verify_part4_mm_pde_sympy() -> None:
+    """Verify exact Makeenko-Migdal PDEs for 4-face, figure-eight, and Limacon loops."""
+    t1, t2, t3, t4, tr1, tr2, tr12 = sp.symbols('t1 t2 t3 t4 tr1 tr2 tr12')
+    e24 = sp.exp(-sp.Rational(2, 3) * (t2 + t4))
+    f_four = e24 * (
+        sp.Rational(1, 3) * tr1 * tr2
+        + sp.exp(-sp.Rational(3, 2) * t3) * (tr12 - sp.Rational(1, 3) * tr1 * tr2)
+    )
+    f_split = e24 * tr1 * tr2
+    lhs_four = sp.diff(f_four, t1) - sp.diff(f_four, t2) + sp.diff(f_four, t3) - sp.diff(f_four, t4)
+    rhs_four = sp.Rational(1, 2) * f_split - sp.Rational(1, 6) * f_four
+    require(
+        condition=sp.simplify(lhs_four - rhs_four) == 0,
+        message='Four-face Makeenko-Migdal PDE mismatch',
+    )
+
+    a1, a2 = sp.symbols('A1 A2')
+    w_eight = 3 * sp.exp(-sp.Rational(2, 3) * (a1 + a2))
+    lhs_eight = -sp.diff(w_eight, a1) - sp.diff(w_eight, a2)
+    rhs_eight = (
+        sp.Rational(1, 2)
+        * (3 * sp.exp(-sp.Rational(2, 3) * a1))
+        * (3 * sp.exp(-sp.Rational(2, 3) * a2))
+        - sp.Rational(1, 6) * w_eight
+    )
+    require(
+        condition=sp.simplify(lhs_eight - rhs_eight) == 0
+        and sp.simplify(lhs_eight - 4 * sp.exp(-sp.Rational(2, 3) * (a1 + a2))) == 0,
+        message='Figure-eight Makeenko-Migdal PDE mismatch',
+    )
+
+    w_lim = sp.exp(-sp.Rational(2, 3) * a1) * (
+        6 * sp.exp(-sp.Rational(5, 3) * a2) - 3 * sp.exp(-sp.Rational(2, 3) * a2)
+    )
+    w_lim_split = sp.exp(-sp.Rational(2, 3) * a1) * (
+        6 * sp.exp(-sp.Rational(5, 3) * a2) + 3 * sp.exp(-sp.Rational(2, 3) * a2)
+    )
+    lhs_lim = 2 * sp.diff(w_lim, a1) - sp.diff(w_lim, a2)
+    rhs_lim = sp.Rational(1, 2) * w_lim_split - sp.Rational(1, 6) * w_lim
+    rhs_lim_closed = (
+        sp.Rational(2, 3)
+        * sp.exp(-sp.Rational(2, 3) * a1)
+        * (sp.exp(-sp.Rational(5, 3) * a2) + sp.exp(-sp.Rational(2, 3) * a2))
+    )
+    require(
+        condition=sp.simplify(lhs_lim - rhs_lim) == 0
+        and sp.simplify(sp.Rational(1, 3) * lhs_lim - rhs_lim_closed) == 0,
+        message='Limacon Makeenko-Migdal PDE mismatch',
+    )
+
+
+def _verify_part4_mm_mpmath() -> None:
+    """Verify Limacon sign reversal and torus cycle correlators at 50-digit precision."""
+    with mp.workdps(50):
+        lim_norm_11 = mp.exp(-mp.mpf(2) / 3) * (2 * mp.exp(-mp.mpf(5) / 3) - mp.exp(-mp.mpf(2) / 3))
+        require(
+            condition=mp.mpf('-0.069654') < lim_norm_11 < mp.mpf('-0.069653'),
+            message=f'Limacon normalized value at (1, 1) out of range: {lim_norm_11}',
+        )
+
+        def torus_correlators(t_val: Dynamic) -> tuple[Dynamic, Dynamic, Dynamic]:
+            z_torus = _su3_genus_z_mp(1, 0, t_val, p_max=24)
+            num_sq = mp.mpc(0)
+            num_comm = mp.mpc(0)
+            for p_idx in range(25):
+                for q_idx in range(25):
+                    dim = _su3_dim(p_idx, q_idx)
+                    cas = _su3_casimir(p_idx, q_idx)
+                    wt = mp.exp(-t_val * cas / 2)
+                    mult = 1 + int(p_idx > 0) + int(q_idx > 0)
+                    num_sq += mult * wt
+                    inv_sum = mp.mpf(1) / _su3_dim(p_idx + 1, q_idx)
+                    if p_idx > 0:
+                        inv_sum += mp.mpf(1) / _su3_dim(p_idx - 1, q_idx + 1)
+                    if q_idx > 0:
+                        inv_sum += mp.mpf(1) / _su3_dim(p_idx, q_idx - 1)
+                    num_comm += dim * wt * inv_sum
+            return z_torus, num_sq / z_torus, num_comm / z_torus
+
+        su3_rank = 3
+        z2, sq2, comm2 = torus_correlators(mp.mpf('2.0'))
+        require(
+            condition=abs(z2.imag) < mp.mpf('1e-45')
+            and z2.real > 0
+            and abs(sq2.imag) < mp.mpf('1e-45')
+            and sq2.real > 1
+            and abs(comm2.imag) < mp.mpf('1e-45')
+            and 0 < comm2.real < su3_rank,
+            message=f'Torus correlators at t=2.0 out of range: z={z2}, sq={sq2}, comm={comm2}',
+        )
+
+        _, sq20, comm20 = torus_correlators(mp.mpf('20.0'))
+        require(
+            condition=abs(sq20 - 1) < mp.mpf('1e-5')
+            and abs(comm20 - mp.mpf(1) / 3) < mp.mpf('1e-5'),
+            message=f'Torus correlators large-area limit mismatch: sq={sq20}, comm={comm20}',
+        )
+
+
 def verify_part4_moduli_sympy_mpmath() -> None:
-    """Verify Part IV Pillars 1-2 symbolically and numerically at 50-digit precision."""
+    """Verify Part IV Pillars 1-3 symbolically and numerically at 50-digit precision."""
     _verify_part4_pillar1_mpmath()
     _verify_part4_pillar2_sympy_mpmath()
+    _verify_part4_weingarten_sympy_mpmath()
+    _verify_part4_mm_algebra_sympy()
+    _verify_part4_mm_pde_sympy()
+    _verify_part4_mm_mpmath()
 
 
 def run_all() -> None:

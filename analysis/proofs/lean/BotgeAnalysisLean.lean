@@ -59,6 +59,8 @@ public import BotgeAnalysisLean.SU3Haar
 public import BotgeAnalysisLean.SU3HeatKernel
 public import BotgeAnalysisLean.SU3Lattice
 public import BotgeAnalysisLean.SU3LieCharts
+public import BotgeAnalysisLean.SU3LoopObservables
+public import BotgeAnalysisLean.SU3MakeenkoMigdal
 public import BotgeAnalysisLean.SU3MassGap
 public import BotgeAnalysisLean.SU3MigdalChain
 public import BotgeAnalysisLean.SU3MigdalDerivation
@@ -70,6 +72,7 @@ public import BotgeAnalysisLean.SU3ReflectionPositivity
 public import BotgeAnalysisLean.SU3Spectral
 public import BotgeAnalysisLean.SU3TensorIrrep
 public import BotgeAnalysisLean.SU3TorusCorrelator
+public import BotgeAnalysisLean.SU3Weingarten
 public import BotgeAnalysisLean.SU3WeylBessel
 public import BotgeAnalysisLean.SU3WeylFormula
 public import BotgeAnalysisLean.SU3WeylIntegral

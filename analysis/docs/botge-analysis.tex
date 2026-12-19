@@ -1854,6 +1854,230 @@ Write \( J(\theta_1, \theta_2) \coloneqq 8\sin\frac{\theta_1 - \theta_2}{2}\sin\
     \( P_{\mathrm{ch},2} \).}\label{fig:alcove-chambers}
 \end{figure}
 
+\section{\texorpdfstring{\( \SU \)}{SU-3} Weingarten Calculus and
+  Makeenko\textendash{}Migdal Loop Equations}\label{sec:su3-weingarten-mm}
+
+We next equip the continuum heat-kernel measure with exact Haar moment formulas and loop-splitting
+differential equations, following Weingarten~\cite{Weingarten1978},
+Collins and \'Sniady~\cite{CollinsSniady2006},
+Makeenko and Migdal~\cite{MakeenkoMigdal1979}, and
+Driver, Gabriel, Hall, and Kemp~\cite{DriverGabrielHallKemp2017}.
+In Lean~4 these results live across \path{SU3Weingarten.lean}, \path{SU3MakeenkoMigdal.lean},
+and \path{SU3LoopObservables.lean}.
+
+\begin{theorem}[Exact \( \SU \) Weingarten Haar Calculus]\label{thm:su3-weingarten}
+Let \( \mu_{\mathrm{Haar}} \) denote normalized Haar measure on \( \SU \), let
+\( \varepsilon_{i_1 i_2 i_3} \) be the three-dimensional Levi\textendash{}Civita symbol, and
+define the three-quark baryon contraction
+\[
+  B(U_1, U_2, U_3) \coloneqq \frac{1}{6}
+  \sum_{i_1, i_2, i_3, j_1, j_2, j_3 = 1}^{3}
+    \varepsilon_{i_1 i_2 i_3}\,\varepsilon_{j_1 j_2 j_3}\,
+    {(U_1)}_{i_1 j_1}\,{(U_2)}_{i_2 j_2}\,{(U_3)}_{i_3 j_3}.
+\]
+The following identities hold identically (formalized in \path{SU3Weingarten.lean}):
+\begin{enumerate}
+  \item \emph{Determinant and cofactor identities.} For all \( U \in \SU \) and
+  \( i_1, i_2, i_3, b \in \{1, 2, 3\} \),
+  \[
+    \sum_{j_1, j_2, j_3} \varepsilon_{j_1 j_2 j_3}\,U_{i_1 j_1} U_{i_2 j_2} U_{i_3 j_3}
+      = \varepsilon_{i_1 i_2 i_3}, \qquad
+    \sum_{k_1, k_2} U_{i_1 k_1} U_{i_2 k_2} \varepsilon_{k_1 k_2 b}
+      = \sum_{a} \varepsilon_{i_1 i_2 a}\,\overline{U_{a b}}.
+  \]
+  \item \emph{First and second Weingarten moments.} For all indices and all
+  \( A, B \in M_3(\C) \),
+  \[
+    \int_{\SU} U_{i j}\,dU = 0, \qquad
+    \int_{\SU} U_{i j}\,\overline{U_{k l}}\,dU = \frac{1}{3}\,\delta_{i k}\,\delta_{j l},
+  \]
+  \[
+    \int_{\SU} \Tr(U A U^{-1} B)\,dU = \frac{1}{3}\,\Tr(A)\,\Tr(B).
+  \]
+  \item \emph{Fourth Weingarten moment and trace norms.} Using the decomposition
+  \( \C^3 \otimes \C^3 \cong \operatorname{Sym}^2 \C^3 \oplus \Lambda^2 \C^3 \),
+  \[
+    \begin{aligned}
+      \int_{\SU} U_{i_1 j_1} U_{i_2 j_2} \overline{U_{k_1 l_1}}\,\overline{U_{k_2 l_2}}\,dU
+      ={} & \frac{1}{8}\,(\delta_{i_1 k_1}\delta_{i_2 k_2}\delta_{j_1 l_1}\delta_{j_2 l_2}
+            + \delta_{i_1 k_2}\delta_{i_2 k_1}\delta_{j_1 l_2}\delta_{j_2 l_1}) \\
+          & - \frac{1}{24}\,(\delta_{i_1 k_1}\delta_{i_2 k_2}\delta_{j_1 l_2}\delta_{j_2 l_1}
+            + \delta_{i_1 k_2}\delta_{i_2 k_1}\delta_{j_1 l_1}\delta_{j_2 l_2}),
+    \end{aligned}
+  \]
+  yielding \( \int_{\SU} {|\Tr U|}^2\,dU = 1 \) and \( \int_{\SU} {|\Tr U|}^4\,dU = 2 \).
+  \item \emph{Cubic Weingarten moment and baryon tensor.} For all indices and all
+  \( U_1, U_2, U_3, g_1, g_2 \in \SU \),
+  \[
+    \begin{aligned}
+      \int_{\SU} U_{i_1 j_1} U_{i_2 j_2} U_{i_3 j_3}\,dU
+        &= \frac{1}{6}\,\varepsilon_{i_1 i_2 i_3}\,\varepsilon_{j_1 j_2 j_3}, \\
+      B(U_1, U_2, U_3) &= \int_{\SU} \Tr(U_1 W)\,\Tr(U_2 W)\,\Tr(U_3 W)\,dW,
+    \end{aligned}
+  \]
+  \( B(g_1 U_1 g_2^{-1}, g_1 U_2 g_2^{-1}, g_1 U_3 g_2^{-1}) = B(U_1, U_2, U_3) \),
+  \( B(I_3, I_3, I_3) = 1 \), and \( \int_{\SU} {(\Tr U)}^3\,dU = 1 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Lie-Algebra Fierz Identity, Makeenko\textendash{}Migdal Loop PDE, and Planar/Torus
+  Observables]\label{thm:su3-makeenko-migdal}
+Let \( T_a = \frac{i}{2}\lambda_a \) (\( a = 1, \dots, 8 \)) be the skew-Hermitian
+Gell\textendash{}Mann basis of \( \mathfrak{su}(3) \), and let \( \Delta \) be the Casimir
+Laplacian \( \Delta f(U) = \sum_{a=1}^8 \left.\frac{d^2}{ds^2}\right|_{s=0} f(U e^{s T_a}) \).
+The following hold (formalized in \path{SU3MakeenkoMigdal.lean} and
+\path{SU3LoopObservables.lean}):
+\begin{enumerate}
+  \item \emph{Basis normalization and Fierz identity.} For all \( a, b \in \{1, \dots, 8\} \) and
+  \( M_1, M_2 \in M_3(\C) \), \( T_a^\dagger = -T_a \), \( \Tr(T_a) = 0 \),
+  \( \Tr(T_a T_b) = -\frac{1}{2}\delta_{a b} \), and
+  \[
+    \sum_{a=1}^{8} \Tr(M_1 T_a M_2 T_a)
+      = -\frac{1}{2}\,\Tr(M_1)\,\Tr(M_2) + \frac{1}{6}\,\Tr(M_1 M_2).
+  \]
+  At a canonical four-edge crossing with edge holonomies \( X_1, X_2, X_3, X_4 \in \SU \) and
+  observable \( \mathcal{O}(X_1, X_2, X_3, X_4) = \Tr(X_4^{-1} M_1 X_2 X_3^{-1} M_2 X_1) \),
+  \[
+    \frac{1}{2}(\Delta_1 - \Delta_2 + \Delta_3 - \Delta_4)\,\mathcal{O}
+      = \frac{1}{2}\,\Tr(X_4^{-1} M_1 X_2)\,\Tr(M_2) - \frac{1}{6}\,\mathcal{O}.
+  \]
+  \item \emph{Heat-kernel matrix moments and four-face loop PDE.} For all \( t > 0 \),
+  \( (p, q) \in \N^2 \), and matrix indices,
+  \[
+    \int_{\SU} K_t(U)\,\chi_{p,q}(U)\,dU = d_{p,q}\,e^{-t C_2(p, q)/2}, \qquad
+    \int_{\SU} K_t(U)\,U_{i j}\,dU = \delta_{i j}\,e^{-2 t / 3},
+  \]
+  \[
+    \int_{\SU} K_t(U)\,U_{a b}\,\overline{U_{c d}}\,dU
+      = \frac{1}{3}\,\delta_{a c}\delta_{b d}
+        + e^{-3 t / 2}\,\Bigl(\delta_{a b}\delta_{c d} - \frac{1}{3}\,\delta_{a c}\delta_{b d}\Bigr).
+  \]
+  Integrating \( \mathcal{O} \) and its split partner against
+  \( \prod_{j=1}^4 K_{t_j}(X_j) \) for \( t_1, t_2, t_3, t_4 > 0 \) gives exact closed forms
+  \( F \) and \( F_{\mathrm{split}} \) satisfying the Makeenko\textendash{}Migdal PDE
+  \[
+    (\partial_{t_1} - \partial_{t_2} + \partial_{t_3} - \partial_{t_4})\,F
+      = \frac{1}{2}\,F_{\mathrm{split}} - \frac{1}{6}\,F,
+  \]
+  where \( F = e^{-\frac{2}{3}(t_2 + t_4)}\bigl(\frac{1}{3}\Tr M_1\,\Tr M_2 +
+  e^{-\frac{3}{2} t_3}(\Tr(M_1 M_2) - \frac{1}{3}\Tr M_1\,\Tr M_2)\bigr) \) and
+  \( F_{\mathrm{split}} = e^{-\frac{2}{3}(t_2 + t_4)}\,\Tr M_1\,\Tr M_2 \).
+  \item \emph{Exterior figure-eight loop.} For \( W_\infty = V_1 V_2^{-1} \) with face areas
+  \( A_1, A_2 > 0 \),
+  \[
+    \langle \Tr W_\infty \rangle = 3\,e^{-\frac{2}{3}(A_1 + A_2)}, \qquad
+    \langle {|\Tr W_\infty|}^2 \rangle = 1 + 8\,e^{-\frac{3}{2}(A_1 + A_2)},
+  \]
+  satisfying \( (-\partial_{A_1} - \partial_{A_2})\langle \Tr W_\infty \rangle
+  = \frac{1}{2}\langle \Tr V_1 \rangle\langle \Tr V_2^{-1} \rangle
+  - \frac{1}{6}\langle \Tr W_\infty \rangle = 4\,e^{-\frac{2}{3}(A_1 + A_2)} \), and
+  \( \lim_{t \to \infty} \langle {|\Tr W_\infty|}^4 \rangle_{t/2, t/2} = 2 \).
+  \item \emph{Interior-lobe Lima\c{c}on and quantum sign reversal.} By the Newton identity
+  \( \Tr(U^2) = \chi_{2,0}(U) - \chi_{0,1}(U) \) and
+  \( {(\Tr U)}^2 = \chi_{2,0}(U) + \chi_{0,1}(U) \), the loop
+  \( W_{\mathrm{lobe}} = V_1 U_2^2 \) satisfies for \( A_1, A_2 > 0 \)
+  \[
+    \langle \Tr W_{\mathrm{lobe}} \rangle
+      = e^{-\frac{2}{3} A_1}\,\bigl(6\,e^{-\frac{5}{3} A_2} - 3\,e^{-\frac{2}{3} A_2}\bigr),
+  \]
+  is strictly real and negative whenever \( A_2 > \ln 2 \), and obeys the PDE
+  \( (2\partial_{A_1} - \partial_{A_2})\langle \Tr W_{\mathrm{lobe}} \rangle
+  = \frac{1}{2}\langle \Tr(V_1 U_2)\,\Tr U_2 \rangle
+  - \frac{1}{6}\langle \Tr W_{\mathrm{lobe}} \rangle \) with normalized value
+  \( \frac{2}{3}\,e^{-\frac{2}{3} A_1}(e^{-\frac{5}{3} A_2} + e^{-\frac{2}{3} A_2}) \).
+  \item \emph{Planar baryonic \( \theta \)-graph.} For two bounded faces of areas
+  \( A_1, A_2 > 0 \), the Y-junction baryon expectation obeys the exact area law
+  \( \langle B(U_1, U_2, U_3) \rangle = e^{-\frac{2}{3}(A_1 + A_2)} \).
+  \item \emph{Intersecting torus cycle correlators.} Define the genus-1 torus expectation
+  \[
+    \langle f \rangle_{T^2}(t) \coloneqq {Z_{T^2}(t)}^{-1}
+      \iint_{\SU \times \SU} K_t([U, V])\,f(U, V)\,dV\,dU
+  \]
+  for \( t > 0 \). Center symmetry forces
+  \( \langle \Tr U \rangle_{T^2}(t) = \langle \Tr U\,\Tr V \rangle_{T^2}(t) = 0 \), while
+  Peter\textendash{}Weyl and Pieri decompositions yield
+  \[
+    \begin{aligned}
+      \langle {|\Tr U|}^2 \rangle_{T^2}(t)
+      &= {Z_{T^2}(t)}^{-1} \sum_{p, q \ge 0}
+        \bigl(1 + \mathbf{1}_{p > 0} + \mathbf{1}_{q > 0}\bigr)\,e^{-t C_2(p, q)/2}, \\
+      \langle \Tr[U, V] \rangle_{T^2}(t)
+      &= {Z_{T^2}(t)}^{-1} \sum_{p, q \ge 0} d_{p,q}\,e^{-t C_2(p, q)/2}
+        \Bigl(d_{p+1,q}^{-1} + \mathbf{1}_{p > 0}\,d_{p-1,q+1}^{-1}
+          + \mathbf{1}_{q > 0}\,d_{p,q-1}^{-1}\Bigr).
+    \end{aligned}
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.95]
+    % Left panel: canonical 4-face crossing
+    \node[font=\scriptsize\bfseries, text=BotgeInk] at (3.1,2.30)
+      {Canonical 4-face crossing};
+    \fill[BotgeTint] (3.1,0.55) -- (1.1,1.85) -- (5.1,1.85) -- cycle;
+    \fill[BotgeTint] (3.1,0.55) -- (1.1,-0.75) -- (5.1,-0.75) -- cycle;
+    \fill[BotgeSurface] (3.1,0.55) -- (1.1,-0.75) -- (1.1,1.85) -- cycle;
+    \fill[BotgeSurface] (3.1,0.55) -- (5.1,-0.75) -- (5.1,1.85) -- cycle;
+    \draw[BotgeInk!45, semithick] (1.1,-0.75) rectangle (5.1,1.85);
+    \draw[BotgeInk!85, thick] (1.1,-0.75) -- (5.1,1.85);
+    \draw[BotgeInk!85, thick] (1.1,1.85) -- (5.1,-0.75);
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!85, thick] (1.1,-0.75) -- (2.25,0.00);
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!85, thick] (3.1,0.55) -- (4.25,1.30);
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!85, thick] (5.1,-0.75) -- (3.95,0.00);
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!85, thick] (3.1,0.55) -- (1.95,1.30);
+    \fill[BotgeMark] (3.1,0.55) circle (2.4pt);
+    \node[above=4pt, font=\scriptsize, text=BotgeInk] at (3.1,0.62) {\( v \)};
+    \node[font=\scriptsize, text=BotgeInk] at (3.1,1.45) {\( t_1 \; (+) \)};
+    \node[font=\scriptsize, text=BotgeInk] at (4.35,0.55) {\( t_2 \; (-) \)};
+    \node[font=\scriptsize, text=BotgeInk] at (3.1,-0.35) {\( t_3 \; (+) \)};
+    \node[font=\scriptsize, text=BotgeInk] at (1.85,0.55) {\( t_4 \; (-) \)};
+    \node[draw=BotgeInk!45, rounded corners=2pt, fill=BotgeSurface, inner sep=4pt,
+      font=\scriptsize, text=BotgeInk] at (3.1,-1.35)
+      {\( (\partial_1 - \partial_2 + \partial_3 - \partial_4) F
+          = \tfrac{1}{2} F_{\mathrm{split}} - \tfrac{1}{6} F \)};
+
+    % Divider
+    \draw[BotgeInk!25, dashed] (6.15,-1.65) -- (6.15,2.45);
+
+    % Right panel: planar double-loop examples
+    \node[font=\scriptsize\bfseries, text=BotgeInk] at (10.35,2.30)
+      {Planar double-loop specializations};
+
+    % Exterior figure-eight
+    \fill[BotgeTint] (7.65,1.25) circle (0.62);
+    \fill[BotgeSurface] (8.89,1.25) circle (0.62);
+    \draw[BotgeInk!85, thick] (7.65,1.25) circle (0.62);
+    \draw[BotgeInk!85, thick] (8.89,1.25) circle (0.62);
+    \fill[BotgeMark] (8.27,1.25) circle (2.2pt);
+    \node[font=\scriptsize, text=BotgeInk] at (7.65,1.25) {\( A_1 \)};
+    \node[font=\scriptsize, text=BotgeInk] at (8.89,1.25) {\( A_2 \)};
+    \node[anchor=west, align=left, font=\scriptsize, text=BotgeInk] at (9.80,1.25)
+      {\textbf{Figure-eight} \( W_\infty = V_1 V_2^{-1} \)\\[2pt]
+       \( \langle \Tr W_\infty \rangle = 3 e^{-2(A_1+A_2)/3} \)\\[2pt]
+       \( \langle {|\Tr W_\infty|}^4 \rangle \to 2 \)};
+
+    % Interior-lobe Limacon
+    \fill[BotgeSurface] (8.20,-0.45) circle (0.72);
+    \fill[BotgeMark!18!BotgeSurface] (8.56,-0.45) circle (0.36);
+    \draw[BotgeInk!85, thick] (8.20,-0.45) circle (0.72);
+    \draw[BotgeInk!85, thick] (8.56,-0.45) circle (0.36);
+    \fill[BotgeMark] (8.92,-0.45) circle (2.2pt);
+    \node[font=\scriptsize, text=BotgeInk] at (7.84,-0.45) {\( A_2 \)};
+    \node[font=\scriptsize, text=BotgeInk] at (8.56,-0.45) {\( A_1 \)};
+    \node[anchor=west, align=left, font=\scriptsize, text=BotgeInk] at (9.80,-0.45)
+      {\textbf{Lima\c{c}on} \( W_{\mathrm{lobe}} = V_1 U_2^2 \)\\[2pt]
+       \( \tfrac{1}{3} \langle \Tr W_{\mathrm{lobe}} \rangle < 0 \)
+       for \( A_2 > \ln 2 \)\\[2pt]
+       (quantum sign reversal)};
+  \end{tikzpicture}
+  \caption{Left: canonical 4-face crossing with alternating Makeenko\textendash{}Migdal signs
+    \( +, -, +, - \) and Fierz loop splitting (\cref{thm:su3-makeenko-migdal}). Right: the
+    exterior figure-eight \( W_\infty \) and interior-lobe Lima\c{c}on \( W_{\mathrm{lobe}} \),
+    whose normalized expectation turns negative above \( A_2 = \ln 2 \).}\label{fig:figure-eight-mm}
+\end{figure}
+
 \appendix
 \section{Formal Proof Inventory and Verification Trust Boundary}\label{app:inventory}
 
@@ -1868,6 +2092,7 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
   \centering
   \scriptsize
   \setlength{\tabcolsep}{2.0pt}
+  \renewcommand{\arraystretch}{0.88}
   \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
   \begin{tabular}{@{}lll@{}}
     \toprule
@@ -1941,17 +2166,26 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
     {\Cref{thm:su3-genus-holonomy}}           & \texttt{SU3GenusHolonomy.lean}        & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_genus\_holonomy}\\
     {\Cref{thm:su3-witten-volumes}}           & \texttt{SU3BernoulliVolumes.lean}     & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_witten\_volumes}\\
     {\Cref{thm:su3-parabolic-chambers}}       & \texttt{SU3ParabolicChambers.lean}    & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_parabolic\_chambers}\\
+    {\Cref{thm:su3-weingarten}}               & \texttt{SU3Weingarten.lean}           & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_weingarten}\\
+    {\Cref{thm:su3-makeenko-migdal}}          & \texttt{SU3MakeenkoMigdal},           & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_makeenko\_migdal}\\
+                                            & \texttt{SU3LoopObservables}           & \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\begin{thebibliography}{21}
+\begin{thebibliography}{25}
 
   \bibitem{Bars1980}
   I.~Bars,
   \( \mathrm{U} (N) \) integral for the generating functional in lattice gauge theory,
   \emph{J.\ Math.\ Phys.} \textbf{21} (1980), 2678--2681,
   \href{https://doi.org/10.1063/1.524368}{doi:10.1063/1.524368}.
+
+  \bibitem{CollinsSniady2006}
+  B.~Collins and P.~\'Sniady,
+  Integration with respect to the Haar measure on unitary, orthogonal and symplectic group,
+  \emph{Commun.\ Math.\ Phys.} \textbf{264} (2006), 773--795,
+  \href{https://doi.org/10.1007/s00220-006-1554-3}{doi:10.1007/s00220-006-1554-3}.
 
   \bibitem{Creutz1978}
   M.~Creutz,
@@ -1970,6 +2204,12 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
   The Lean~4 theorem prover and programming language, \emph{CADE~28}, LNCS \textbf{12699}
   (2021), 625--635,
   \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
+
+  \bibitem{DriverGabrielHallKemp2017}
+  B.~K.~Driver, F.~Gabriel, B.~C.~Hall, and T.~Kemp,
+  The Makeenko\textendash{}Migdal equation for Yang\textendash{}Mills theory on compact surfaces,
+  \emph{Commun.\ Math.\ Phys.} \textbf{352} (2017), 967--978,
+  \href{https://doi.org/10.1007/s00220-017-2857-2}{doi:10.1007/s00220-017-2857-2}.
 
   \bibitem{Elitzur1975}
   S.~Elitzur,
@@ -1999,6 +2239,12 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
   The volume of a compact Lie group,
   \emph{Invent.\ Math.} \textbf{56} (1980), 93--95,
   \href{https://doi.org/10.1007/BF01392542}{doi:10.1007/BF01392542}.
+
+  \bibitem{MakeenkoMigdal1979}
+  Yu.~M.~Makeenko and A.~A.~Migdal,
+  Exact equation for the loop average in multicolor QCD,
+  \emph{Phys.\ Lett.\ B} \textbf{88} (1979), 135--137,
+  \href{https://doi.org/10.1016/0370-2693(79)90131-X}{doi:10.1016/0370-2693(79)90131-X}.
 
   \bibitem{Mathlib2020}
   The mathlib Community,
@@ -2051,6 +2297,12 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
   Gauge theory on compact surfaces,
   \emph{Mem.\ Amer.\ Math.\ Soc.} \textbf{126} (1997), no.~600,
   \href{https://doi.org/10.1090/memo/0600}{doi:10.1090/memo/0600}.
+
+  \bibitem{Weingarten1978}
+  D.~Weingarten,
+  Asymptotic behavior of group integrals in the limit of infinite rank,
+  \emph{J.\ Math.\ Phys.} \textbf{19} (1978), 999--1001,
+  \href{https://doi.org/10.1063/1.523807}{doi:10.1063/1.523807}.
 
   \bibitem{Wilson1974}
   K.~G.~Wilson,
