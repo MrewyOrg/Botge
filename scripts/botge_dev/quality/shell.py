@@ -10,7 +10,7 @@ from pathlib import Path
 from botge_dev.core.paths import repo_root
 
 SHELL_SHEBANG = re.compile(r'^#!(?:.*[^A-Za-z0-9_])?(?:ba)?sh(?:[^A-Za-z0-9_]|$)')
-SEARCH_DIRS = ('scripts', '.husky')
+SEARCH_DIRS = ('scripts', '.husky', 'docker/sandbox-kits')
 
 
 def find_shell_scripts(root: Path) -> list[Path]:

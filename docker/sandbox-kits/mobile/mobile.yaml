@@ -1,0 +1,64 @@
+# syntax=docker/sandbox-kit:3.0.0-m.14@sha256:fcd2684c83ae7b17dd4b757d8ff1ab207908453cd457e013c21cc574fd6e20cd
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/v3.0.0-m.14/schema/kit.schema.json
+schemaVersion: '3'
+kind: mixin
+displayName: 'Botge: Mobile'
+author: Mrewy
+description: >-
+  JDK 21 and Android command-line tools for Linux Android checks matching the Botge: Mobile VS Code
+  profile. iOS/macOS builds require native macOS with Xcode 27.
+sourceUrl: https://github.com/MrewyOrg/Botge
+licenses: [MIT]
+version: '7.5.0'
+provides: ['io.github.mrewyorg.botge/mobile@7.5.0']
+integrates: ['io.github.mrewyorg.botge/core']
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - deb.debian.org
+          - security.debian.org
+          - archive.ubuntu.com
+          - security.ubuntu.com
+          - ports.ubuntu.com
+          - dl.google.com
+      runtime:
+        allow:
+          - dl.google.com
+          - maven.google.com
+          - repo.maven.apache.org
+          - plugins.gradle.org
+          - services.gradle.org
+          - github.com
+          - api.github.com
+        deny:
+          - discord.com
+          - '**.discord.com'
+          - discordapp.com
+          - '**.discordapp.com'
+          - discord.gg
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command: ['/usr/local/libexec/botge-sandbox/install-mobile.sh']
+          user: '0'
+          env: ['HOME', 'PATH']
+          description: Install JDK 21 and Android command-line tools with accepted licenses.
+
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: progressive
+      content: |
+        Botge Mobile vertical (`mobile.code-profile`): Android Linux checks and Swift doc tags.
+
+        Read `android/AGENTS.md` before editing Android code.
+        Common checks:
+        - Prerequisites: `.venv/bin/botge-dev doctor --android`
+        - Android CI: `.venv/bin/botge-dev android ci`
+        - Linux Swift doc tags: `.venv/bin/botge-dev ios swift-docs`
+
+        Platform limitation: `ios/` Xcode 27 builds, simulator runs, and Lockdown tests require a
+        native macOS host and cannot run inside a Linux sandbox microVM.
