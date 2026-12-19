@@ -32,7 +32,7 @@ const PAPERS: readonly PaperSpec[] = [
   } as const,
   {
     id: 'analysis',
-    title: 'Analysis & Lattice Gauge Theory Specification',
+    title: 'Analysis, Lattice Gauge Theory & 2D Yang–Mills Specification',
     stem: 'botge-analysis',
     darkRel: 'analysis/docs/botge-analysis.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex'

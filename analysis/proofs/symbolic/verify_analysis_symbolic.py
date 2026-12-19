@@ -24,7 +24,7 @@ MAX_SLICES = 14
 DEFAULT_SLICES = 7
 MAX_TRAJECTORY_LAYERS = 16
 MAX_TOTAL_LAYERS = 32
-THEOREM_COUNT = 32
+THEOREM_COUNT = 35
 FIELD_MIN = -2
 FIELD_MAX = 2
 CERT_SCALE = 1_000_000
@@ -42,6 +42,29 @@ SU3_DEFAULT_BETA_NUM = 6
 SU3_DEFAULT_BETA_DEN = 1
 SU3_EVALUATED_ROW_COUNT = 9
 SU3D_EVALUATED_ROW_COUNT = 6
+SU3IV_EVALUATED_ROW_COUNT = 9
+SU3IV_ROW_LIMACON = 7
+SU3IV_ROW_HCIZ = 8
+SU3IV_ROW_TWISTED_SPHERE = 9
+SU3IV_ZETA_SPECS: dict[int, tuple[int, int, int]] = {
+    1: (4, 2835, 6),
+    2: (212, 229635, 6),
+    3: (304, 273648375, 12),
+    4: (17260336, 16158662895375, 12),
+    5: (131968, 116937886440375, 18),
+    6: (5657109497216, 5033792571928505760375, 18),
+}
+SU3IV_EXPECTED_KINDS: dict[int, str] = {
+    1: 'witten_zeta',
+    2: 'witten_zeta',
+    3: 'witten_zeta',
+    4: 'witten_zeta',
+    5: 'witten_zeta',
+    6: 'witten_zeta',
+    7: 'limacon_loop',
+    8: 'hciz_integral',
+    9: 'twisted_sphere',
+}
 SU3D_MIN_DIM = 3
 SU3D_MIN_PLAQ_DEG = 12
 SU3_TORUS_AREA_4X4 = 16
@@ -101,6 +124,15 @@ class SU3DEvaluatedRow(TypedDict):
     mass_gap_lb_hi_1e6: int
 
 
+class SU3IVEvaluatedRow(TypedDict):
+    """Typed view of a signed Part IV row inside `analysis/proofs/spec.json`."""
+
+    row_id: int
+    kind: str
+    val_lo_1e6: int
+    val_hi_1e6: int
+
+
 class SpecPayload(TypedDict):
     """Top-level structure emitted by `BotgeAnalysisLean.ExportSpec`."""
 
@@ -111,6 +143,7 @@ class SpecPayload(TypedDict):
     su3_domain: dict[str, Any]
     su3_evaluated_rows: list[SU3EvaluatedRow]
     su3d_evaluated_rows: list[SU3DEvaluatedRow]
+    su3iv_evaluated_rows: list[SU3IVEvaluatedRow]
 
 
 def require(*, condition: bool, message: str) -> None:
@@ -2259,14 +2292,155 @@ def _verify_part4_mm_mpmath() -> None:
         )
 
 
+def _verify_part4_hciz_sympy_mpmath() -> None:
+    """Verify HCIZ Schur/Vandermonde formula, Weingarten Taylor expansion, and Row 8."""
+    a0, a1, a2, t_sym = sp.symbols('a0 a1 a2 t')
+    vand_a = (a0 - a1) * (a0 - a2) * (a1 - a2)
+    vand_det = sp.Matrix([[a0**2, a0, 1], [a1**2, a1, 1], [a2**2, a2, 1]]).det()
+    require(
+        condition=sp.expand(vand_a - vand_det) == 0,
+        message='SU(3) Vandermonde determinant identity failed',
+    )
+
+    # Verify t -> 0 Taylor coefficients (orders 0, 1, 2) against Weingarten-2 and -4 formulas.
+    a_vals = (sp.Integer(2), sp.Integer(1), sp.Integer(-3))
+    b_vals = (sp.Integer(1), sp.Integer(2), sp.Integer(-1))
+    det_expr = sp.Matrix([[sp.exp(t_sym * aj * bk) for bk in b_vals] for aj in a_vals]).det()
+    delta_a = (a_vals[0] - a_vals[1]) * (a_vals[0] - a_vals[2]) * (a_vals[1] - a_vals[2])
+    delta_b = (b_vals[0] - b_vals[1]) * (b_vals[0] - b_vals[2]) * (b_vals[1] - b_vals[2])
+    hciz_series = sp.series(2 * det_expr / (t_sym**3 * delta_a * delta_b), t_sym, 0, 3).removeO()
+    sum_a = sum(a_vals)
+    sum_b = sum(b_vals)
+    sum_a2 = sum(x * x for x in a_vals)
+    sum_b2 = sum(x * x for x in b_vals)
+    weingarten_c2 = (
+        sp.Rational(1, 8) * (sum_a**2 * sum_b**2 + sum_a2 * sum_b2)
+        - sp.Rational(1, 24) * (sum_a**2 * sum_b2 + sum_a2 * sum_b**2)
+    ) / 2
+    expected_series = 1 + sp.Rational(1, 3) * sum_a * sum_b * t_sym + weingarten_c2 * t_sym**2
+    require(
+        condition=sp.simplify(hciz_series - expected_series) == 0,
+        message=f'HCIZ small-t expansion mismatch: {hciz_series} vs {expected_series}',
+    )
+
+    # Verify Row 8 closed form at a = (2, 0, -2), b = (1, 0, -1), t = 1.
+    a_r8 = (2, 0, -2)
+    b_r8 = (1, 0, -1)
+    det_r8 = sp.Matrix([[sp.exp(aj * bk) for bk in b_r8] for aj in a_r8]).det()
+    closed_r8 = (sp.exp(4) - 2 * sp.exp(2) + 2 * sp.exp(-2) - sp.exp(-4)) / 16
+    require(
+        condition=sp.simplify(2 * det_r8 / 32 - closed_r8) == 0,
+        message='Row 8 HCIZ determinant identity failed',
+    )
+
+
+def _a2_poly_mp(t_val: Dynamic, y1: Dynamic, y2: Dynamic) -> Dynamic:
+    """Evaluate the dual sphere polynomial `a2Poly(t, y1, y2)` in mpmath."""
+    norm_sq = 2 * (y1 * y1 + y1 * y2 + y2 * y2)
+    root_prod = (y1 - y2) * (2 * y1 + y2) * (y1 + 2 * y2)
+    return 6 * t_val**3 - 18 * t_val**2 * norm_sq + 9 * t_val * norm_sq**2 - 4 * root_prod**2
+
+
+def _verify_part4_poisson_mpmath() -> None:
+    """Verify A2 Poisson duality for S^2 and T^2 and small-t instanton limits at 50 digits."""
+    with mp.workdps(50):
+        # Twisted sphere S^2 at t = 1.5: Peter-Weyl vs single leading s = 1 shell.
+        t_s2 = mp.mpf('1.5')
+        pw_s2 = _su3_genus_z_mp(0, 1, t_s2, p_max=20)
+        pi2 = mp.pi * mp.pi
+        pref_s2 = 8 * mp.sqrt(3) * mp.pi * mp.exp(t_s2 / 2) / (3 * t_s2**7)
+        y_s2 = 2 * mp.pi / 3
+        lead_s2 = 3 * pref_s2 * _a2_poly_mp(t_s2, y_s2, y_s2) * mp.exp(-8 * pi2 / (3 * t_s2))
+        require(
+            condition=abs(pw_s2.imag) < mp.mpf('1e-45')
+            and abs(1000 * pw_s2.real - 1000 * lead_s2) < mp.mpf('1e-18'),
+            message=f'Twisted sphere s=1 shell mismatch: {pw_s2} vs {lead_s2}',
+        )
+
+        # Untwisted torus T^2 at t = 0.8: Peter-Weyl vs dual A2 Poisson formula.
+        t_tor = mp.mpf('0.8')
+        pw_tor = _su3_genus_z_mp(1, 0, t_tor, p_max=30)
+        sum_2d = mp.mpf(0)
+        for k1 in range(-6, 7):
+            for k2 in range(-6, 7):
+                y1 = 2 * mp.pi * k1
+                y2 = 2 * mp.pi * k2
+                norm_sq = 2 * (y1 * y1 + y1 * y2 + y2 * y2)
+                sum_2d += mp.exp(-norm_sq / t_tor)
+        sum_1d = sum(mp.exp(-6 * pi2 * (k * k) / t_tor) for k in range(-6, 7))
+        dual_tor = (mp.exp(t_tor / 2) / 6) * (
+            (4 * mp.sqrt(3) * mp.pi / t_tor) * sum_2d - 3 * mp.sqrt(6 * mp.pi / t_tor) * sum_1d + 2
+        )
+        require(
+            condition=abs(pw_tor.imag) < mp.mpf('1e-45')
+            and abs(pw_tor.real - dual_tor) < mp.mpf('1e-30'),
+            message=f'Torus Poisson dual mismatch: {pw_tor} vs {dual_tor}',
+        )
+
+        # Small-t asymptotics check at t = 0.1.
+        t_sm = mp.mpf('0.1')
+        pw_u = _su3_genus_z_mp(0, 0, t_sm, p_max=60).real
+        asym_u = 16 * mp.sqrt(3) * mp.pi
+        require(
+            condition=abs(t_sm**4 * pw_u - asym_u) / asym_u < mp.mpf('0.06'),
+            message=f'Untwisted sphere small-t limit mismatch: {t_sm**4 * pw_u} vs {asym_u}',
+        )
+
+
+def _su3iv_value_mp(row_id: int) -> Dynamic:
+    """Compute Part IV certified observable `row_id` at current mpmath precision."""
+    if row_id in SU3IV_ZETA_SPECS:
+        num, den, power = SU3IV_ZETA_SPECS[row_id]
+        return mp.mpf(num) / mp.mpf(den) * (mp.pi**power)
+    if row_id == SU3IV_ROW_LIMACON:
+        return 2 * mp.exp(-mp.mpf(7) / 3) - mp.exp(-mp.mpf(4) / 3)
+    if row_id == SU3IV_ROW_HCIZ:
+        return (mp.exp(4) - 2 * mp.exp(2) + 2 * mp.exp(-2) - mp.exp(-4)) / 16
+    if row_id == SU3IV_ROW_TWISTED_SPHERE:
+        pi2 = mp.pi * mp.pi
+        pref = mp.mpf(1024000) / 2187 * mp.sqrt(3) * mp.pi * mp.exp(mp.mpf(3) / 4)
+        poly = mp.mpf(81) / 4 - 108 * pi2 + 96 * pi2 * pi2
+        return pref * poly * mp.exp(-16 * pi2 / 9)
+    msg = f'Unexpected Part IV row_id {row_id}'
+    raise ValueError(msg)
+
+
+def verify_su3iv_spec_mpmath(spec: SpecPayload) -> None:
+    """Verify all 9 signed Part IV certificate rows in `spec.json` at 50-digit precision."""
+    rows = spec['su3iv_evaluated_rows']
+    require(
+        condition=len(rows) == SU3IV_EVALUATED_ROW_COUNT,
+        message=f'Expected {SU3IV_EVALUATED_ROW_COUNT} Part IV rows, got {len(rows)}',
+    )
+    with mp.workdps(50):
+        scale = mp.mpf(CERT_SCALE)
+        for idx, row in enumerate(rows, start=1):
+            row_id = row['row_id']
+            require(
+                condition=row_id == idx and row['kind'] == SU3IV_EXPECTED_KINDS[row_id],
+                message=f'Part IV row metadata mismatch at index {idx}: {row}',
+            )
+            val = _su3iv_value_mp(row_id)
+            lo_val = mp.mpf(row['val_lo_1e6'])
+            hi_val = mp.mpf(row['val_hi_1e6'])
+            require(
+                condition=lo_val < val * scale < hi_val,
+                message=f'Part IV row {row_id}: {val * scale} out of window ({lo_val}, {hi_val})',
+            )
+            if row_id == SU3IV_ROW_LIMACON:
+                require(condition=val < 0, message='Row 7 Limacon value must be strictly negative')
+
+
 def verify_part4_moduli_sympy_mpmath() -> None:
-    """Verify Part IV Pillars 1-3 symbolically and numerically at 50-digit precision."""
+    """Verify Part IV Pillars 1-5 symbolically and numerically at 50-digit precision."""
     _verify_part4_pillar1_mpmath()
     _verify_part4_pillar2_sympy_mpmath()
     _verify_part4_weingarten_sympy_mpmath()
     _verify_part4_mm_algebra_sympy()
     _verify_part4_mm_pde_sympy()
     _verify_part4_mm_mpmath()
+    _verify_part4_hciz_sympy_mpmath()
+    _verify_part4_poisson_mpmath()
 
 
 def run_all() -> None:
@@ -2294,6 +2468,7 @@ def run_all() -> None:
     verify_harmonic_os_hermite_mpmath()
     verify_harmonic_elevations_sympy_mpmath()
     verify_part4_moduli_sympy_mpmath()
+    verify_su3iv_spec_mpmath(spec)
 
 
 if __name__ == '__main__':

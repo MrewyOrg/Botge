@@ -42,6 +42,10 @@ the sidecar is offline.
   `include_diagram`. Returns the projected `trajectory`, coordinates, dispersion, Mehler prefactor
   ratio, classical and sample actions, discrete and continuum observables, and an optional PNG
   diagram.
+- `POST /v1/wilson`: accepts `pool_size` (`2..=1024`), `width` and `height` (`2..=6`, product at
+  most `30`), a certified `beta_num`/`beta_den`, and optional `seed`. Returns row-major plaquette
+  `tiles` (eigenphases, normalized traces, and `SU(3)` matrices), the ordered `loop_trace`, and
+  `mean_trace`.
 
 ## Image details
 

@@ -27,6 +27,7 @@ public import BotgeAnalysisLean.PolymerCluster
 public import BotgeAnalysisLean.PolymerExpansion
 public import BotgeAnalysisLean.PolymerODE
 public import BotgeAnalysisLean.ReflectionPositivity
+public import BotgeAnalysisLean.SU3A2Poisson
 public import BotgeAnalysisLean.SU3AlcoveFlag
 public import BotgeAnalysisLean.SU3AlcoveTiling
 public import BotgeAnalysisLean.SU3BernoulliVolumes
@@ -55,8 +56,11 @@ public import BotgeAnalysisLean.SU3FlagCoords
 public import BotgeAnalysisLean.SU3Gauge
 public import BotgeAnalysisLean.SU3Gaussian
 public import BotgeAnalysisLean.SU3GenusHolonomy
+public import BotgeAnalysisLean.SU3HCIZ
 public import BotgeAnalysisLean.SU3Haar
 public import BotgeAnalysisLean.SU3HeatKernel
+public import BotgeAnalysisLean.SU3IVCertBounds
+public import BotgeAnalysisLean.SU3IVCertData
 public import BotgeAnalysisLean.SU3Lattice
 public import BotgeAnalysisLean.SU3LieCharts
 public import BotgeAnalysisLean.SU3LoopObservables
@@ -68,10 +72,13 @@ public import BotgeAnalysisLean.SU3MigdalTorus
 public import BotgeAnalysisLean.SU3OSReflection
 public import BotgeAnalysisLean.SU3ParabolicChambers
 public import BotgeAnalysisLean.SU3Parseval
+public import BotgeAnalysisLean.SU3PoissonInstanton
+public import BotgeAnalysisLean.SU3PolyIrrep
 public import BotgeAnalysisLean.SU3ReflectionPositivity
 public import BotgeAnalysisLean.SU3Spectral
 public import BotgeAnalysisLean.SU3TensorIrrep
 public import BotgeAnalysisLean.SU3TorusCorrelator
+public import BotgeAnalysisLean.SU3TorusPoisson
 public import BotgeAnalysisLean.SU3Weingarten
 public import BotgeAnalysisLean.SU3WeylBessel
 public import BotgeAnalysisLean.SU3WeylFormula

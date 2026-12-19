@@ -5,8 +5,10 @@ Authors: Mrewy
 -/
 module
 
+public import BotgeAnalysisLean.SU3IVCertBounds
 public import BotgeAnalysisLean.SU3LoopObservables
 public import BotgeAnalysisLean.SU3ParabolicChambers
+public import BotgeAnalysisLean.SU3TorusPoisson
 
 /-!
 # Part IV Paper-Facing Theorem Interface
@@ -23,6 +25,10 @@ Commit 1 exports:
 Commit 2 exports:
 - `thm_su3_weingarten` (`thm:su3-weingarten`)
 - `thm_su3_makeenko_migdal` (`thm:su3-makeenko-migdal`)
+Commit 3 exports:
+- `thm_su3_hciz` (`thm:su3-hciz`)
+- `thm_su3_poisson_instanton` (`thm:su3-poisson-instanton`)
+- `prop_su3iv_certificate` (`prop:su3iv-certificate`)
 -/
 
 namespace BotgeAnalysisLean.Paper
@@ -409,6 +415,122 @@ theorem thm_su3_makeenko_migdal :
     fun ht => BotgeAnalysisLean.su3TorusExp_trace_mul_trace_eq_zero ht,
     fun ht => BotgeAnalysisLean.su3TorusExp_normSq_trace ht,
     fun ht => BotgeAnalysisLean.su3TorusExp_comm_trace ht⟩
+
+/-- Label `thm:su3-hciz`: algebraic `SU(3)` Harish-Chandra–Itzykson–Zuber formula — Vandermonde
+determinant identity, exact complex determinant formula for all `t, a, b`, unitary conjugation
+invariance, `t = 0` value and Weingarten first/second derivatives, and Row 8 closed form. -/
+theorem thm_su3_hciz :
+    (∀ a : Fin 3 → ℂ, su3Vandermonde a = altPolyRing 2 1 0 (a 0) (a 1) (a 2)) ∧
+      (∀ (t : ℂ) (a b : Fin 3 → ℂ),
+        t ^ 3 * su3Vandermonde a * su3Vandermonde b * su3HCIZ t a b = 2 * su3HCIZDet t a b) ∧
+      (∀ (t : ℂ) (a b : Fin 3 → ℂ) (V₁ V₂ : SU3),
+        ∫ U : SU3,
+          Complex.exp (t * (U.mat * (V₁.mat * Matrix.diagonal a * V₁⁻¹.mat) * U⁻¹.mat *
+            (V₂.mat * Matrix.diagonal b * V₂⁻¹.mat)).trace) ∂su3Haar = su3HCIZ t a b) ∧
+      (∀ a b : Fin 3 → ℂ, su3HCIZ 0 a b = 1) ∧
+      (∀ a b : Fin 3 → ℂ,
+        HasDerivAt (fun t : ℂ => su3HCIZ t a b)
+          ((1 / 3 : ℂ) * (a 0 + a 1 + a 2) * (b 0 + b 1 + b 2)) 0) ∧
+      (∀ a b : Fin 3 → ℂ,
+        deriv (deriv (fun t : ℂ => su3HCIZ t a b)) 0 =
+          (1 / 8 : ℂ) * ((a 0 + a 1 + a 2) ^ 2 * (b 0 + b 1 + b 2) ^ 2 +
+              (a 0 ^ 2 + a 1 ^ 2 + a 2 ^ 2) * (b 0 ^ 2 + b 1 ^ 2 + b 2 ^ 2)) -
+            (1 / 24 : ℂ) * ((a 0 + a 1 + a 2) ^ 2 * (b 0 ^ 2 + b 1 ^ 2 + b 2 ^ 2) +
+              (a 0 ^ 2 + a 1 ^ 2 + a 2 ^ 2) * (b 0 + b 1 + b 2) ^ 2)) ∧
+      su3HCIZ 1 ![2, 0, -2] ![1, 0, -1] =
+        (((Real.exp 4 - 2 * Real.exp 2 + 2 * Real.exp (-2) - Real.exp (-4)) / 16 : ℝ) : ℂ) :=
+  ⟨BotgeAnalysisLean.su3Vandermonde_eq_altPolyRing,
+    BotgeAnalysisLean.su3HCIZ_formula,
+    BotgeAnalysisLean.su3HCIZ_conj_inv,
+    BotgeAnalysisLean.su3HCIZ_zero,
+    BotgeAnalysisLean.hasDerivAt_su3HCIZ_zero,
+    BotgeAnalysisLean.su3HCIZ_second_deriv_zero,
+    BotgeAnalysisLean.su3HCIZ_eval_row8⟩
+
+/-- Label `thm:su3-poisson-instanton`: `A₂` Poisson instanton duality — Weyl-regularized heat
+kernel, center-twisted sphere instanton expansion and `S²` match, Row 9 `s = 1` shell tail bound
+`< 10⁻¹⁸`, small-`t` sphere limits, 1D wall Poisson dual, torus theta decomposition, torus
+Poisson dual, and small-`t` untwisted torus limit. -/
+theorem thm_su3_poisson_instanton :
+    (∀ {t : ℝ}, 0 < t → ∀ φ₁ φ₂ : ℝ,
+      su3WeylJ φ₁ φ₂ * su3HeatKernel t (su3Diag φ₁ φ₂) =
+        (16 * Real.sqrt 3 * Real.pi * Real.exp (t / 2) / t ^ 4) *
+          ∑' k : ℤ × ℤ,
+            a2RootProd (φ₁ + 2 * Real.pi * k.1) (φ₂ + 2 * Real.pi * k.2) *
+              Real.exp (-a2NormSq (φ₁ + 2 * Real.pi * k.1) (φ₂ + 2 * Real.pi * k.2) / t)) ∧
+      (∀ (m : ℕ) {t : ℝ}, 0 < t →
+        su3HeatKernel t (su3CenterPow m) =
+          (8 * Real.sqrt 3 * Real.pi * Real.exp (t / 2) / (3 * t ^ 7)) *
+            ∑' k : ℤ × ℤ,
+              a2Poly t ((m : ℝ) * (2 * Real.pi / 3) + 2 * Real.pi * k.1)
+                  ((m : ℝ) * (2 * Real.pi / 3) + 2 * Real.pi * k.2) *
+                Real.exp (-a2NormSq ((m : ℝ) * (2 * Real.pi / 3) + 2 * Real.pi * k.1)
+                  ((m : ℝ) * (2 * Real.pi / 3) + 2 * Real.pi * k.2) / t)) ∧
+      (∀ (m : ℕ) {t : ℝ}, 0 < t →
+        su3GenusZ 0 m t = (su3HeatKernel t (su3CenterPow m) : ℂ)) ∧
+      |1000 * su3HeatKernel (3 / 2) (su3CenterPow 1) - su3TwistedSphereLead32| <
+        (1 : ℝ) / 10 ^ 18 ∧
+      Tendsto (fun t : ℝ => t ^ 4 * su3HeatKernel t 1) (𝓝[>] 0)
+        (nhds (16 * Real.sqrt 3 * Real.pi)) ∧
+      Tendsto (fun t : ℝ => t ^ 6 * Real.exp (8 * Real.pi ^ 2 / (3 * t)) *
+          su3HeatKernel t (su3CenterPow 1))
+        (𝓝[>] 0) (nhds (512 * Real.sqrt 3 * Real.pi ^ 5)) ∧
+      (∀ (m : ℕ) {t : ℝ}, 0 < t →
+        a2ThetaWall m t =
+          ((Real.sqrt (6 * Real.pi / t) : ℝ) : ℂ) *
+            ∑' k : ℤ, Complex.exp (-(6 * Real.pi ^ 2 * ((k : ℝ) + (m : ℝ) / 3) ^ 2 / t : ℝ))) ∧
+      (∀ (m : ℕ) {t : ℝ}, 0 < t →
+        su3GenusZ 1 m t =
+          (1 / 6 : ℂ) * Complex.exp ((t : ℂ) / 2) *
+            (a2Theta t ((m : ℝ) * (2 * Real.pi / 3)) ((m : ℝ) * (2 * Real.pi / 3)) -
+              3 * a2ThetaWall m t + 2)) ∧
+      (∀ (m : ℕ) {t : ℝ}, 0 < t →
+        su3GenusZ 1 m t =
+          (1 / 6 : ℂ) * Complex.exp ((t : ℂ) / 2) *
+            (((4 * Real.sqrt 3 * Real.pi / t : ℝ) : ℂ) *
+                ∑' k : ℤ × ℤ, a2DualTerm t ((m : ℝ) * (2 * Real.pi / 3))
+                  ((m : ℝ) * (2 * Real.pi / 3)) k -
+              3 * ((Real.sqrt (6 * Real.pi / t) : ℝ) : ℂ) *
+                ∑' k : ℤ,
+                  Complex.exp (-(6 * Real.pi ^ 2 * ((k : ℝ) + (m : ℝ) / 3) ^ 2 / t : ℝ)) +
+              2)) ∧
+      Tendsto (fun t : ℝ => t * (su3GenusZ 1 0 t).re) (𝓝[>] 0)
+        (nhds (2 * Real.sqrt 3 * Real.pi / 3)) :=
+  ⟨fun ht => BotgeAnalysisLean.su3HeatKernel_weyl_poisson ht,
+    fun m _ ht => BotgeAnalysisLean.su3Sphere_instanton_expansion m ht,
+    fun m _ ht => BotgeAnalysisLean.su3GenusZ_zero_eq_heatKernel m ht,
+    BotgeAnalysisLean.su3TwistedSphere_32_tail_bound,
+    BotgeAnalysisLean.tendsto_su3Sphere_untwisted_small_t,
+    BotgeAnalysisLean.tendsto_su3Sphere_twisted_small_t,
+    fun m _ ht => BotgeAnalysisLean.a2ThetaWall_poisson m ht,
+    fun m _ ht => BotgeAnalysisLean.su3Torus_theta_decomp m ht,
+    fun m _ ht => BotgeAnalysisLean.su3Torus_poisson_dual m ht,
+    BotgeAnalysisLean.tendsto_su3Torus_untwisted_small_t⟩
+
+/-- Label `prop:su3iv-certificate`: kernel-checked signed `10⁻⁶` rational enclosures across all
+nine Part IV certified rows (`SU3IVCertData` / `SU3IVCertBounds`). -/
+theorem prop_su3iv_certificate :
+    su3ivEvaluatedRows.length = 9 ∧
+      ((su3ivRow1.valLo : ℝ) / 1000000 < su3WittenZeta 0 2 ∧
+        su3WittenZeta 0 2 < (su3ivRow1.valHi : ℝ) / 1000000) ∧
+      ((su3ivRow2.valLo : ℝ) / 1000000 < su3WittenZeta 1 2 ∧
+        su3WittenZeta 1 2 < (su3ivRow2.valHi : ℝ) / 1000000) ∧
+      ((su3ivRow3.valLo : ℝ) / 1000000 < su3WittenZeta 0 4 ∧
+        su3WittenZeta 0 4 < (su3ivRow3.valHi : ℝ) / 1000000) ∧
+      ((su3ivRow4.valLo : ℝ) / 1000000 < su3WittenZeta 1 4 ∧
+        su3WittenZeta 1 4 < (su3ivRow4.valHi : ℝ) / 1000000) ∧
+      ((su3ivRow5.valLo : ℝ) / 1000000 < su3WittenZeta 0 6 ∧
+        su3WittenZeta 0 6 < (su3ivRow5.valHi : ℝ) / 1000000) ∧
+      ((su3ivRow6.valLo : ℝ) / 1000000 < su3WittenZeta 1 6 ∧
+        su3WittenZeta 1 6 < (su3ivRow6.valHi : ℝ) / 1000000) ∧
+      ((su3ivRow7.valLo : ℝ) / 1000000 < ((1 / 3 : ℂ) * su3LimaconTr 1 1).re ∧
+        ((1 / 3 : ℂ) * su3LimaconTr 1 1).re < (su3ivRow7.valHi : ℝ) / 1000000 ∧
+        ((1 / 3 : ℂ) * su3LimaconTr 1 1).re < 0) ∧
+      ((su3ivRow8.valLo : ℝ) / 1000000 < (su3HCIZ 1 ![2, 0, -2] ![1, 0, -1]).re ∧
+        (su3HCIZ 1 ![2, 0, -2] ![1, 0, -1]).re < (su3ivRow8.valHi : ℝ) / 1000000) ∧
+      ((su3ivRow9.valLo : ℝ) / 1000000 < 1000 * su3HeatKernel (3 / 2) (su3CenterPow 1) ∧
+        1000 * su3HeatKernel (3 / 2) (su3CenterPow 1) < (su3ivRow9.valHi : ℝ) / 1000000) :=
+  BotgeAnalysisLean.prop_su3iv_certificate
 
 end
 

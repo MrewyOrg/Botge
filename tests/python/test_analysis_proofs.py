@@ -55,6 +55,30 @@ def test_tex_checker_rejects_forbidden_tokens_and_label_drift(tmp_path: Path) ->
     with pytest.raises(SystemExit, match=r'Missing tab:su3d-evaluated'):
         analysis_tex.check_su3d_evaluated_table(missing_su3d, root=REPO)
 
+    corrupted_iv_neg = tex_path.read_text(encoding='utf-8').replace(
+        r'(-0.069654,\,-0.069653)', r'(-0.069655,\,-0.069653)', 1
+    )
+    with pytest.raises(SystemExit, match=r'Part IV interval mismatch for row 7'):
+        analysis_tex.check_su3iv_evaluated_table(corrupted_iv_neg, root=REPO)
+
+    corrupted_iv_pos = tex_path.read_text(encoding='utf-8').replace(
+        r'(1.356457,\,1.356458)', r'(1.356456,\,1.356458)', 1
+    )
+    with pytest.raises(SystemExit, match=r'Part IV interval mismatch for row 1'):
+        analysis_tex.check_su3iv_evaluated_table(corrupted_iv_pos, root=REPO)
+
+    missing_iv = tex_path.read_text(encoding='utf-8').replace(
+        r'\label{tab:su3iv-evaluated}', r'\label{tab:other4}'
+    )
+    with pytest.raises(SystemExit, match=r'Missing tab:su3iv-evaluated'):
+        analysis_tex.check_su3iv_evaluated_table(missing_iv, root=REPO)
+
+    corrupted_iv_id = tex_path.read_text(encoding='utf-8').replace(
+        r'\( 1 \) & \( \zeta', r'\( 99 \) & \( \zeta', 1
+    )
+    with pytest.raises(SystemExit, match=r'Part IV row_id mismatch'):
+        analysis_tex.check_su3iv_evaluated_table(corrupted_iv_id, root=REPO)
+
     drifted_map = tex_path.read_text(encoding='utf-8').replace(
         r'thm\_harmonic\_os\_reflection\_transfer', r'thm\_renamed'
     )
@@ -71,6 +95,9 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
     assert 'BotgeAnalysisLean.SU3CertBounds' in modules
     assert 'BotgeAnalysisLean.SU3DAreaLaw' in modules
     assert 'BotgeAnalysisLean.SU3DCertBounds' in modules
+    assert 'BotgeAnalysisLean.SU3HCIZ' in modules
+    assert 'BotgeAnalysisLean.SU3PoissonInstanton' in modules
+    assert 'BotgeAnalysisLean.SU3IVCertBounds' in modules
     assert 'BotgeAnalysisLean.ExportSpec' not in modules
     assert 'BotgeAnalysisLean.AuditAxioms' not in modules
 

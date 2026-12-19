@@ -120,10 +120,12 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   [spec](chemistry/docs/botge-chemistry.tex)).
 - `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral and 2D SU(3)
   plaquette sidecar and zero-backdoor Lean 4/SymPy+Z3/mpmath proofs covering Part I (harmonic path
-  integral), Part II (2D SU(3) Wilson lattice gauge theory), and Part III (D-dim SU(3)
-  strong-coupling area law, correlator clustering, and weak-coupling bridges), run via
-  `botge-dev proofs analysis` (`--paranoid` optional) ([guide](analysis/README.md),
-  [rules](analysis/AGENTS.md), [spec](analysis/docs/botge-analysis.tex)).
+  integral), Part II (2D SU(3) Wilson lattice gauge theory), Part III (D-dim SU(3) strong-coupling
+  area law, correlator clustering, and weak-coupling bridges), and Part IV (2D continuum SU(3) heat
+  kernel, twisted moduli volumes, Weingarten/Makeenko-Migdal loop equations, algebraic HCIZ, A2
+  Poisson instanton duality, and 9 signed certificates), run via `botge-dev proofs analysis`
+  (`--paranoid` optional) ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
+  [spec](analysis/docs/botge-analysis.tex)).
 - `robotics/` & `robotics/proofs/`: CPU-only MuJoCo emote-compose sidecar and zero-backdoor Lean
   4/SymPy+Z3/mpmath proofs for the 5-DOF compose arm, run via `botge-dev proofs robotics`
   (`--paranoid` optional) ([guide](robotics/README.md), [rules](robotics/AGENTS.md),

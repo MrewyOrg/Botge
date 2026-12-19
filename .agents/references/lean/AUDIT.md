@@ -16,7 +16,7 @@ Reviewed 2026-11-26 (and expanded 2026-12-14 across all four Lean suites) agains
 | Core      | `BotgeCoreLean`     | Conformance + catalog        | 26 milestones      | Always  |
 | Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 11 .tex + CertData | Full CI |
 | Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 7 .tex (10 thms)   | Full CI |
-| Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 26 .tex + SU3*Data | Full CI |
+| Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 35 .tex + SU3*Data | Full CI |
 
 Full CI (`--paranoid` on Mathlib suites) runs on `main` release PRs, the weekly Sunday schedule, and
 manual `workflow_dispatch`.
@@ -140,9 +140,9 @@ manual `workflow_dispatch`.
      `leanexport` 7.0s, `leanchecker-paranoid` 121.6s, `lean4lean` 123.2s, `con-leche` 62.8s,
      `con-ron` 43.4s, `nanoda_bin` 66.8s (11m15s total including symbolic/Rust/TeX, down from 35m21s
      Lean-only before `CertData.lean`).
-   - **Analysis** (`BotgeAnalysisLean`, 2340 decls, 629.3 MiB): `leanexport` 19.7s,
-     `leanchecker-paranoid` 87.3s, `lean4lean` 92.3s, `con-leche` 47.6s, `con-ron` 36.7s,
-     `nanoda_bin` 45.4s (12m15s total).
+   - **Analysis** (`BotgeAnalysisLean`, 2872 decls, 803.5 MiB): `leanexport` 27.8s,
+     `leanchecker-paranoid` 105.3s, `lean4lean` 112.0s, `con-leche` 55.2s, `con-ron` 43.4s,
+     `nanoda_bin` 52.8s (16m56s total).
 
 ## Statement fidelity
 

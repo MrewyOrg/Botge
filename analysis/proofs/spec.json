@@ -46,7 +46,24 @@
       "lean": "BotgeAnalysisLean.Paper.thm_su3_parabolic_chambers"
     },
     { "tex": "thm:su3-weingarten", "lean": "BotgeAnalysisLean.Paper.thm_su3_weingarten" },
-    { "tex": "thm:su3-makeenko-migdal", "lean": "BotgeAnalysisLean.Paper.thm_su3_makeenko_migdal" }
+    { "tex": "thm:su3-makeenko-migdal", "lean": "BotgeAnalysisLean.Paper.thm_su3_makeenko_migdal" },
+    { "tex": "thm:su3-hciz", "lean": "BotgeAnalysisLean.Paper.thm_su3_hciz" },
+    {
+      "tex": "thm:su3-poisson-instanton",
+      "lean": "BotgeAnalysisLean.Paper.thm_su3_poisson_instanton"
+    },
+    { "tex": "prop:su3iv-certificate", "lean": "BotgeAnalysisLean.Paper.prop_su3iv_certificate" }
+  ],
+  "su3iv_evaluated_rows": [
+    { "val_lo_1e6": 1356457, "val_hi_1e6": 1356458, "row_id": 1, "kind": "witten_zeta" },
+    { "val_lo_1e6": 887558, "val_hi_1e6": 887559, "row_id": 2, "kind": "witten_zeta" },
+    { "val_lo_1e6": 1026784, "val_hi_1e6": 1026785, "row_id": 3, "kind": "witten_zeta" },
+    { "val_lo_1e6": 987284, "val_hi_1e6": 987285, "row_id": 4, "kind": "witten_zeta" },
+    { "val_lo_1e6": 1002792, "val_hi_1e6": 1002793, "row_id": 5, "kind": "witten_zeta" },
+    { "val_lo_1e6": 998612, "val_hi_1e6": 998613, "row_id": 6, "kind": "witten_zeta" },
+    { "val_lo_1e6": -69654, "val_hi_1e6": -69653, "row_id": 7, "kind": "limacon_loop" },
+    { "val_lo_1e6": 2504524, "val_hi_1e6": 2504525, "row_id": 8, "kind": "hciz_integral" },
+    { "val_lo_1e6": 1074332, "val_hi_1e6": 1074333, "row_id": 9, "kind": "twisted_sphere" }
   ],
   "su3d_evaluated_rows": [
     {
