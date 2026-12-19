@@ -13,7 +13,7 @@ use serenity::{
 
 use botge_analysis::{Coupling, Dimension, StrongCoupling};
 
-use super::{Commands, gauge, option, quotes, robotics, stacks, string, subcommand};
+use super::{Commands, gauge, option, orbital, quotes, robotics, stacks, string, subcommand};
 
 /// Canonical Discord choices for `/react-emote`'s `condition` option in priority order.
 const FREQUENCY_CHOICES: [(&str, &str); 3] = [
@@ -71,7 +71,7 @@ impl Commands {
           }
         }
       }
-      ("emote-compose" | "emote-shortcuts" | robotics::NAME, "emotes") => {
+      ("emote-compose" | "emote-shortcuts" | robotics::NAME | orbital::NAME, "emotes") => {
         let guild = command
           .guild_id
           .and_then(|guild| NonZeroU64::new(guild.get()));

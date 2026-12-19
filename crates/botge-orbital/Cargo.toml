@@ -1,0 +1,28 @@
+[package]
+name = 'botge-orbital'
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = 'Chaotic planar three-body LogH planner, verifier, and client for /orbit-emote'
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+botge-domain.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+# Exact float parsing lets rollout verification compare sidecar diagnostics reliably.
+serde_json = { workspace = true, features = ['float_roundtrip'] }
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+axum.workspace = true
+botge-test-support.workspace = true
+mimalloc.workspace = true
+
+[lints]
+workspace = true
