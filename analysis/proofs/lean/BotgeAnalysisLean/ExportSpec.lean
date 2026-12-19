@@ -4,6 +4,7 @@ Released under the MIT license as described in the file LICENSE.txt.
 Authors: Mrewy
 -/
 import BotgeAnalysisLean.Paper
+import BotgeAnalysisLean.PaperPartIV
 import Lean.Data.Json
 
 /-!
@@ -134,7 +135,19 @@ private def theoremLabelsJson : Lean.Json :=
         , ("lean", "BotgeAnalysisLean.Paper.thm_su3d_glueball_gap") ]
      , Lean.Json.mkObj
         [ ("tex", "prop:su3d-certificate")
-        , ("lean", "BotgeAnalysisLean.Paper.prop_su3d_certificate") ] ]
+        , ("lean", "BotgeAnalysisLean.Paper.prop_su3d_certificate") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3-heat-kernel")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3_heat_kernel") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3-genus-holonomy")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3_genus_holonomy") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3-witten-volumes")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3_witten_volumes") ]
+     , Lean.Json.mkObj
+        [ ("tex", "thm:su3-parabolic-chambers")
+        , ("lean", "BotgeAnalysisLean.Paper.thm_su3_parabolic_chambers") ] ]
 
 private def su3DomainJson : Lean.Json :=
   Lean.Json.mkObj

@@ -37,7 +37,14 @@
     },
     { "tex": "thm:su3d-area-law", "lean": "BotgeAnalysisLean.Paper.thm_su3d_area_law" },
     { "tex": "thm:su3d-glueball-gap", "lean": "BotgeAnalysisLean.Paper.thm_su3d_glueball_gap" },
-    { "tex": "prop:su3d-certificate", "lean": "BotgeAnalysisLean.Paper.prop_su3d_certificate" }
+    { "tex": "prop:su3d-certificate", "lean": "BotgeAnalysisLean.Paper.prop_su3d_certificate" },
+    { "tex": "thm:su3-heat-kernel", "lean": "BotgeAnalysisLean.Paper.thm_su3_heat_kernel" },
+    { "tex": "thm:su3-genus-holonomy", "lean": "BotgeAnalysisLean.Paper.thm_su3_genus_holonomy" },
+    { "tex": "thm:su3-witten-volumes", "lean": "BotgeAnalysisLean.Paper.thm_su3_witten_volumes" },
+    {
+      "tex": "thm:su3-parabolic-chambers",
+      "lean": "BotgeAnalysisLean.Paper.thm_su3_parabolic_chambers"
+    }
   ],
   "su3d_evaluated_rows": [
     {

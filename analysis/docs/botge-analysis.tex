@@ -1491,6 +1491,369 @@ All six rows of~\cref{tab:su3d-evaluated} satisfy \( D \ge 3 \),
   \endgroup
 \end{table}
 
+\part*{Part IV, Exact Two-Dimensional Integral Geometry and Continuum Yang--Mills}
+\addcontentsline{toc}{part}{Part IV, Exact Two-Dimensional Integral Geometry and Continuum Yang--Mills}
+
+\section{Continuum Heat Kernel, Bordered Holonomies, and \texorpdfstring{\(\Z_3\)}{Z3}-Graded Sewing}\label{sec:su3-heat-holonomy}
+
+Parts~II and~III construct exact lattice gauge theory at finite coupling \( \beta \) and verify
+strong-coupling clustering in \( D \ge 3 \) dimensions. We now turn to exact two-dimensional
+continuum Yang--Mills theory on compact oriented surfaces \( \Sigma_{g,b} \) of genus \( g \ge 0 \)
+with \( b \ge 0 \) boundary circles, parameterized by total dimensionless area \( t > 0 \).
+Under Wilson's coupling dictionary \( \beta = 6 / g_0^2 \) and lattice spacing \( a \), the
+Part~II continuum torus parameter \( \tau \) from~\cref{thm:su3-continuum-limit} maps directly onto
+the heat-kernel area via \( t = 6\tau \), matching
+\( e^{-3 C_2(p,q) \tau} = e^{-(t/2) C_2(p,q)} \).
+
+\begin{theorem}[Continuum \( \SU \) heat kernel, semigroup law, and strict positivity]\label{thm:su3-heat-kernel}
+For \( z \in \C \) with \( \operatorname{Re} z > 0 \) and \( U \in \SU \), define the
+Peter\textendash{}Weyl heat kernel~\cite{Witten1991,Sengupta1997}
+\[
+  K_z(U) \coloneqq \sum_{p,q \ge 0} d_{p,q}\,\chi_{p,q}^{\mathrm{mat}}(U)\,e^{-\frac{z}{2} C_2(p,q)}.
+\]
+The series converges absolutely and uniformly on \( \{\operatorname{Re} z \ge t_0\} \times \SU \)
+for every \( t_0 > 0 \), defining a holomorphic function of \( z \) on \( \{\operatorname{Re} z > 0\} \)
+and a continuous class function of \( U \). For all real \( t, t_1, t_2 > 0 \), \( \tau > 0 \),
+and \( Q, U \in \SU \):
+\begin{enumerate}
+  \item \emph{Reality and symmetries.} We have \( K_t(U) \in \R \),
+  \( K_t(Q U Q^{-1}) = K_t(U) \), \( K_t(U^{-1}) = K_t(U) \),
+  \( \int_{\SU} K_t(U)\,dU = 1 \), \( K_t(I_3) \ge 1 \), and
+  \( \lim_{t \to \infty} K_t(U) = 1 \).
+  \item \emph{Renormalization-group semigroup and \( t = 6\tau \) dictionary.}
+  \[
+    \int_{\SU} K_{t_1}(U V^{-1})\,K_{t_2}(V)\,dV = K_{t_1 + t_2}(U),
+    \qquad
+    \lim_{A \to \infty} \mathcal{R}_{T^2}\!\left(A, \frac{A}{\tau}\right)
+    = \sum_{p,q \ge 0} e^{-\frac{6\tau}{2} C_2(p,q)}.
+  \]
+  \item \emph{Strict pointwise positivity.} \( K_t(U) > 0 \) for every \( t > 0 \) and
+  \( U \in \SU \), proved by taking the pointwise limit of the \( A \)-fold normalized Wilson
+  convolution \( W_{6A/t}^{*A}(U) \to K_t(U) \ge 0 \) (for \( A \ge 4 \)) and upgrading weak
+  non-negativity via the semigroup law, \( K_s(I_3) \ge 1 \), holomorphicity on
+  \( \{\operatorname{Re} z > 0\} \), and the isolated-zeros identity principle.
+\end{enumerate}
+\end{theorem}
+
+Let \( \zeta = e^{2\pi i / 3} \), denote the central elements \( z_\zeta^m = \zeta^m I_3 \in \SU \)
+for \( m \in \N \), and recall the \( \Z_3 \) triality \( \operatorname{tri}(p, q) = (p + 2q) \bmod 3 \),
+so that \( \chi_{p,q}^{\mathrm{mat}}(z_\zeta^m U) = \zeta^{m\operatorname{tri}(p,q)}\chi_{p,q}^{\mathrm{mat}}(U) \).
+For a compact oriented surface \( \Sigma_{g,b} \) with discrete \( \Z_3 \) magnetic flux
+\( m \bmod 3 \), area \( t > 0 \), and boundary holonomies \( C = (C_1, \dots, C_b) \in \SU^b \),
+define the twisted bordered partition function by Haar integration over \( b \) whiskers
+\( W_j \in \SU \) and \( g \) handle pairs \( (U_i, V_i) \in \SU^2 \):
+\[
+  Z_{\Sigma_{g,b}}^{(m)}(t; C_1, \dots, C_b)
+  \coloneqq \int_{\SU^b \times \SU^{2g}}
+    K_t\!\left(z_\zeta^m \Bigl(\prod_{j=1}^b W_j C_j W_j^{-1}\Bigr)
+      \prod_{i=1}^g [U_i, V_i]\right)
+    \prod_{j=1}^b dW_j \prod_{i=1}^g dU_i\,dV_i,
+\]
+and write \( Z_{\Sigma_g}^{(m)}(t) \coloneqq Z_{\Sigma_{g,0}}^{(m)}(t; \emptyset) \) for closed
+surfaces.
+
+\begin{theorem}[Twisted genus-\( g \), \( b \)-boundary holonomy factorization and \( \Z_3 \)-graded sewing]\label{thm:su3-genus-holonomy}
+For all integers \( g, g_1, g_2, b, b_1, b_2, m, m_1, m_2 \ge 0 \), areas \( t, t_1, t_2 > 0 \),
+and boundary holonomies \( C \in \SU^b \), \( C_1 \in \SU^{b_1} \), \( C_2 \in \SU^{b_2} \):
+\begin{enumerate}
+  \item \emph{Single-handle integral.} For all \( p, q \in \N \) and \( X \in \SU \),
+  \( \iint_{\SU^2} \chi_{p,q}^{\mathrm{mat}}(X [U, V])\,dU\,dV
+  = d_{p,q}^{-2}\,\chi_{p,q}^{\mathrm{mat}}(X) \).
+  \item \emph{Peter\textendash{}Weyl factorization and reality.} Defining \( Z_{\Sigma_{g,b}}^{(m)} \)
+  recursively agrees with the product Haar integral over \( \SU^b \times \SU^{2g} \) and satisfies
+  \[
+    Z_{\Sigma_{g,b}}^{(m)}(t; C_1, \dots, C_b)
+    = \sum_{p,q \ge 0} \zeta^{m\operatorname{tri}(p,q)}\,d_{p,q}^{2-2g-b}
+      \Bigl(\prod_{j=1}^b \chi_{p,q}^{\mathrm{mat}}(C_j)\Bigr) e^{-\frac{t}{2} C_2(p,q)}.
+  \]
+  Closed partition functions are real (\( \operatorname{Im} Z_{\Sigma_g}^{(m)}(t) = 0 \)), and at
+  genus \( 1 \) with \( m = 0 \),
+  \( Z_{\Sigma_1}^{(0)}(t) = \sum_{p,q \ge 0} e^{-\frac{t}{2} C_2(p,q)} \).
+  \item \emph{\( \Z_3 \)-graded separating sewing and non-separating handle gluing.}
+  \[
+    \begin{aligned}
+      \int_{\SU} Z_{\Sigma_{g_1, b_1+1}}^{(m_1)}(t_1; C_1, U)\,
+        Z_{\Sigma_{g_2, b_2+1}}^{(m_2)}(t_2; C_2, U^{-1})\,dU
+      &= Z_{\Sigma_{g_1+g_2, b_1+b_2}}^{(m_1+m_2 \bmod 3)}(t_1 + t_2; C_1, C_2), \\
+      \int_{\SU} Z_{\Sigma_{g, b+2}}^{(m)}(t; C, U, U^{-1})\,dU
+      &= Z_{\Sigma_{g+1, b}}^{(m)}(t; C).
+    \end{aligned}
+  \]
+  \item \emph{Discrete \( \theta \)-projection onto \( \operatorname{PSU}(3) \).} Averaging over the
+  three central flux sectors kills non-zero triality:
+  \[
+    \frac{1}{3}\sum_{m=0}^{2} Z_{\Sigma_{g,b}}^{(m)}(t; C)
+    = \sum_{\substack{p,q \ge 0 \\ \operatorname{tri}(p,q) = 0}}
+      d_{p,q}^{2-2g-b} \Bigl(\prod_{j=1}^b \chi_{p,q}^{\mathrm{mat}}(C_j)\Bigr)
+      e^{-\frac{t}{2} C_2(p,q)}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=0.90]
+    % Left panel: separating pair-of-pants sewing
+    \draw[BotgeInk!40, rounded corners=3pt] (-0.6,-1.95) rectangle (7.0,1.85);
+    \node[font=\scriptsize\color{BotgeInk}] at (3.2,1.52) {\textbf{Separating sewing} (\( \Z_3 \)-graded)};
+
+    \fill[BotgeTint] (1.25,0.25) ellipse (0.95 and 0.62);
+    \draw[BotgeInk!85, semithick] (1.25,0.25) ellipse (0.95 and 0.62);
+    \draw[BotgeInk!85, semithick] (0.80,0.28) to[bend right=28] (1.55,0.28);
+    \draw[BotgeInk!85, semithick] (0.90,0.19) to[bend left=28] (1.45,0.19);
+    \node[font=\scriptsize\color{BotgeInk}] at (1.25,-0.72) {\( (g_1,b_1{+}1;\,t_1,m_1) \)};
+
+    \fill[BotgeTint] (5.15,0.25) ellipse (0.95 and 0.62);
+    \draw[BotgeInk!85, semithick] (5.15,0.25) ellipse (0.95 and 0.62);
+    \draw[BotgeInk!85, semithick] (4.85,0.28) to[bend right=28] (5.60,0.28);
+    \draw[BotgeInk!85, semithick] (4.95,0.19) to[bend left=28] (5.50,0.19);
+    \node[font=\scriptsize\color{BotgeInk}] at (5.15,-0.72) {\( (g_2,b_2{+}1;\,t_2,m_2) \)};
+
+    \draw[BotgeMark, very thick, fill=BotgeSurface] (2.20,0.25) ellipse (0.13 and 0.30);
+    \draw[BotgeMark, very thick, fill=BotgeSurface] (4.20,0.25) ellipse (0.13 and 0.30);
+    \draw[-{Latex[length=1.6mm]}, BotgeMark, thick] (2.38,0.25) -- (4.02,0.25)
+      node[midway, above=2pt, font=\scriptsize, color=BotgeInk] {\( U,\,U^{-1} \)};
+    \node[font=\scriptsize\color{BotgeInk}] at (3.2,-0.10) {\( \int_{\SU} dU \)};
+
+    \node[draw=BotgeInk!55, rounded corners=2pt, fill=BotgeSurface,
+      font=\scriptsize\color{BotgeInk}, inner sep=3.5pt] at (3.2,-1.45)
+      {\( \Sigma_{g_1+g_2,\,b_1+b_2}:\; t = t_1 + t_2,\; m = (m_1 + m_2) \bmod 3 \)};
+
+    % Right panel: non-separating handle gluing
+    \draw[BotgeInk!40, rounded corners=3pt] (7.35,-1.95) rectangle (13.45,1.85);
+    \node[font=\scriptsize\color{BotgeInk}] at (10.4,1.52) {\textbf{Non-separating handle gluing}};
+
+    \fill[BotgeTint] (10.4,-0.13) ellipse (1.55 and 0.65);
+    \draw[BotgeInk!85, semithick] (10.4,-0.13) ellipse (1.55 and 0.65);
+    \draw[BotgeInk!85, semithick] (10.0,-0.10) to[bend right=28] (10.8,-0.10);
+    \draw[BotgeInk!85, semithick] (10.1,-0.19) to[bend left=28] (10.7,-0.19);
+
+    \draw[BotgeMark, very thick, fill=BotgeSurface] (9.25,0.38) ellipse (0.22 and 0.11);
+    \draw[BotgeMark, very thick, fill=BotgeSurface] (11.55,0.38) ellipse (0.22 and 0.11);
+    \draw[-{Latex[length=1.5mm]}, BotgeMark, thick, dashed] (9.25,0.50) to[bend left=22]
+      node[midway, above=1pt, font=\scriptsize, text=BotgeInk] {\( U \leftrightarrow U^{-1} \)}
+      (11.55,0.50);
+
+    \node[font=\scriptsize\color{BotgeInk}] at (10.4,-1.02) {\( (g,b{+}2;\,t,m) \)};
+    \node[draw=BotgeInk!55, rounded corners=2pt, fill=BotgeSurface,
+      font=\scriptsize\color{BotgeInk}, inner sep=3.5pt] at (10.4,-1.48)
+      {\( \Sigma_{g+1,\,b}:\; t \text{ unchanged},\; m \text{ unchanged} \)};
+  \end{tikzpicture}
+  \caption{Topological gluing laws for twisted two-dimensional \( \SU \) partition functions
+    (\cref{thm:su3-genus-holonomy}): separating sewing adds both area and \(\Z_3\) flux, whereas
+    non-separating handle gluing increments the genus at fixed \( t \) and \( m \).}\label{fig:pants-sewing}
+\end{figure}
+
+\section{Triple-Bernoulli Master Lemma, Witten Volumes, and Wall Crossing}\label{sec:su3-witten-parabolic}
+
+As the surface area vanishes (\( t \to 0^+ \)), the Boltzmann factor drops out and the continuum
+partition function collapses onto twisted \( \SU \) Witten zeta functions
+\[
+  \zeta_{\SU}^{(m)}(s) \coloneqq \sum_{p,q \ge 0} \frac{\zeta^{m\operatorname{tri}(p,q)}}{d_{p,q}^s}
+  \qquad (s \ge 2),
+\]
+and, for one-puncture surfaces, onto the parabolic volume function
+\[
+  V_{g,1}(\theta_1, \theta_2) \coloneqq \sum_{p,q \ge 0} d_{p,q}^{1-2g}\,\chi_{p,q}(\theta_1, \theta_2)
+  \qquad (g \ge 2).
+\]
+Both objects are governed simultaneously by a single Fourier\textendash{}Parseval integral of three shifted
+periodized Bernoulli polynomials \( \widetilde{B}_k(x) = B_k(x - \lfloor x \rfloor) \) on
+\( \R / \Z \).
+
+\begin{theorem}[Triple-Bernoulli master lemma, Witten zetas, and rational symplectic volumes]\label{thm:su3-witten-volumes}
+The closed-surface Witten zeta evaluations and Atiyah\textendash{}Bott\textendash{}Goldman symplectic volumes follow
+Macdonald~\cite{Macdonald1980}, Witten~\cite{Witten1991}, and Zagier~\cite{Zagier1994}.
+\begin{enumerate}
+  \item \emph{Unified triple-Bernoulli Parseval master lemma.} For every integer \( k \ge 2 \) and
+  all real shifts \( u_1, u_2 \in \R \),
+  \[
+    \int_0^1 \widetilde{B}_k(x)\,\widetilde{B}_k(x + u_1)\,\widetilde{B}_k(x + u_2)\,dx
+    = \frac{-{(k!)}^3}{{(2\pi i)}^{3k}}
+      \sum_{\substack{n_1, n_2 \in \Z \\ n_1,\,n_2,\,n_1+n_2 \neq 0}}
+      \frac{e^{2\pi i (n_1 u_1 + n_2 u_2)}}{{(-(n_1 + n_2) n_1 n_2)}^k}.
+  \]
+  \item \emph{Even-\( k = 2g - 2 \) twisted Witten zetas.} For all \( g \ge 2 \) and
+  \( m \in \N \), \( \zeta_{\SU}^{(m \bmod 3)}(s) = \zeta_{\SU}^{(m)}(s) \),
+  \( \zeta_{\SU}^{(2)}(s) = \zeta_{\SU}^{(1)}(s) \), and specializing at
+  \( (u_1, u_2) = (m/3, 2m/3) \) gives
+  \[
+    \zeta_{\SU}^{(m)}(2g - 2)
+    = \frac{{(-1)}^g\,2^{2g-2}\,{(2\pi)}^{6g-6}}{6\,{((2g - 2)!)}^3}
+      \int_0^1 \widetilde{B}_{2g-2}(x)\,\widetilde{B}_{2g-2}\!\left(x + \frac{m}{3}\right)
+      \widetilde{B}_{2g-2}\!\left(x + \frac{2m}{3}\right) dx,
+  \]
+  yielding the exact low-genus closed forms
+  \[
+    \begin{aligned}
+      \zeta_{\SU}^{(0)}(2) &= \frac{4}{2835}\,\pi^6, &
+      \zeta_{\SU}^{(1)}(2) &= \frac{212}{229635}\,\pi^6, \\
+      \zeta_{\SU}^{(0)}(4) &= \frac{304}{273648375}\,\pi^{12}, &
+      \zeta_{\SU}^{(1)}(4) &= \frac{17260336}{16158662895375}\,\pi^{12}, \\
+      \zeta_{\SU}^{(0)}(6) &= \frac{131968}{116937886440375}\,\pi^{18}, &
+      \zeta_{\SU}^{(1)}(6) &= \frac{5657109497216}{5033792571928505760375}\,\pi^{18}.
+    \end{aligned}
+  \]
+  \item \emph{Rational Atiyah\textendash{}Bott\textendash{}Goldman symplectic volumes.} With
+  Macdonald's normalized Haar volume \( \operatorname{Vol}_{\mathrm{norm}}(\SU) = \sqrt{3} / (16\pi^3) \),
+  define
+  \[
+    \begin{aligned}
+      \operatorname{Vol}\bigl(\mathcal{M}_g^{(m)}(\SU)\bigr)
+      &\coloneqq 3\,{\operatorname{Vol}_{\mathrm{norm}}(\SU)}^{2g-2}\,\zeta_{\SU}^{(m)}(2g - 2), \\
+      \operatorname{Vol}\bigl(\mathcal{M}_g^{(m)}(\operatorname{PSU}(3))\bigr)
+      &\coloneqq \frac{\operatorname{Vol}\bigl(\mathcal{M}_g^{(m)}(\SU)\bigr)}{3^{2g}}.
+    \end{aligned}
+  \]
+  At genus \( 2 \), the singular untwisted moduli space, the smooth compact twisted space, and
+  the compact \( \Z_3^4 \)-orbifold quotient satisfy
+  \[
+    \begin{gathered}
+      \operatorname{Vol}\bigl(\mathcal{M}_2^{(0)}(\SU)\bigr) = \frac{1}{20160},
+      \qquad
+      \operatorname{Vol}\bigl(\mathcal{M}_2^{(1)}(\SU)\bigr) = \frac{53}{1632960}, \\
+      \operatorname{Vol}\bigl(\mathcal{M}_2^{(1)}(\operatorname{PSU}(3))\bigr) = \frac{53}{132269760}.
+    \end{gathered}
+  \]
+  \item \emph{Topological limit, twisting inequality, and large-genus asymptotics.} For all
+  \( g \ge 2 \) and \( m \in \N \),
+  \( \lim_{t \to 0^+} Z_{\Sigma_g}^{(m)}(t) = \zeta_{\SU}^{(m)}(2g - 2) \),
+  \( \zeta_{\SU}^{(1)}(2g - 2) < 1 < \zeta_{\SU}^{(0)}(2g - 2) \), and
+  \[
+    \left|\zeta_{\SU}^{(m)}(2g - 2) -
+      \left(1 + \frac{2\cos(2\pi m / 3)}{3^{2g-2}}\right)\right|
+    \le \frac{6}{6^{2g-2}}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+Specializing the same master lemma at odd \( k = 2g - 1 \) yields piecewise-polynomial
+Duistermaat\textendash{}Heckman volumes on parabolic moduli spaces with Jeffrey\textendash{}Kirwan wall
+crossing~\cite{JeffreyKirwan1995}.
+
+\begin{theorem}[Parabolic one-puncture volumes, degree-9 chamber polynomials, and wall crossing]\label{thm:su3-parabolic-chambers}
+Write \( J(\theta_1, \theta_2) \coloneqq 8\sin\frac{\theta_1 - \theta_2}{2}\sin\frac{\theta_1 + 2\theta_2}{2}\sin\frac{2\theta_1 + \theta_2}{2} \).
+\begin{enumerate}
+  \item \emph{Weyl numerator and topological limit.}
+  \( J(\theta_1, \theta_2) = i A_{(2,1,0)}(\theta_1, \theta_2) \), and for all \( g \ge 2 \),
+  \( \lim_{t \to 0^+} Z_{\Sigma_{g,1}}^{(0)}(t;\,\operatorname{diag}(e^{i\theta_1}, e^{i\theta_2}, e^{-i(\theta_1+\theta_2)})) = V_{g,1}(\theta_1, \theta_2) \in \R \).
+  \item \emph{Odd-\( k = 2g - 1 \) triple-Bernoulli representation.} For all \( g \ge 2 \) and
+  \( \theta_1, \theta_2 \in \R \), setting \( u_1 = \theta_1 / (2\pi) \) and
+  \( u_2 = (\theta_1 + \theta_2) / (2\pi) \),
+  \[
+    \begin{aligned}
+      J(\theta_1, \theta_2)\,V_{g,1}(\theta_1, \theta_2)
+      ={} & \frac{{(-1)}^{g+1}\,2^{2g-1}\,{(2\pi)}^{3(2g-1)}}{{((2g - 1)!)}^3} \\
+      & \times \int_0^1 \widetilde{B}_{2g-1}(x)\,\widetilde{B}_{2g-1}(x + u_1)\,
+        \widetilde{B}_{2g-1}(x + u_2)\,dx.
+    \end{aligned}
+  \]
+  \item \emph{Degree-9 \( g = 2 \) chamber polynomials and 5th-order wall jump.} Define
+  \[
+    P_{\mathrm{ch},1}(u_1, u_2) \coloneqq
+      -\frac{1}{1680}(2u_1 - u_2)(u_1 - 2u_2 + 1)(u_1 + u_2 - 1)\,Q_6(u_1, u_2),
+  \]
+  where \( Q_6(u_1, u_2) \) is the explicit degree-6 polynomial given in
+  \path{SU3ParabolicChambers.lean}. Setting
+  \( P_{\mathrm{ch},2}(u_1, u_2) \coloneqq P_{\mathrm{ch},1}(u_2, u_1) \), the
+  triple-\( \widetilde{B}_3 \) convolution equals \( P_{\mathrm{ch},1}(u_1, u_2) \) on
+  \( 0 < u_1 < u_2 < 1 \) and \( P_{\mathrm{ch},2}(u_1, u_2) \) on \( 0 < u_2 < u_1 < 1 \), with
+  exact 5th-order Jeffrey\textendash{}Kirwan wall jump
+  \[
+    \begin{aligned}
+      P_{\mathrm{ch},1} - P_{\mathrm{ch},2}
+      &= -\frac{3}{280}{(u_1 - u_2)}^5 (u_1 + u_2 - 1)
+        (5u_1^2 + 4u_1 u_2 - 7u_1 + 5u_2^2 - 7u_2), \\
+      -\frac{512}{27}\pi^9 (P_{\mathrm{ch},1} - P_{\mathrm{ch},2})
+      &= \frac{64}{315}\pi^9 {(u_1 - u_2)}^5 (u_1 + u_2 - 1)
+        (5u_1^2 + 4u_1 u_2 - 7u_1 + 5u_2^2 - 7u_2).
+    \end{aligned}
+  \]
+  \item \emph{Shifted fundamental Weyl alcove.} Under \( (u_1', u_2') = (u_1 + 1, u_2 + 1) \), the
+  open Weyl alcove \( \{(\theta_1, \theta_2) : \theta_1 < \theta_2,\; \theta_1 + 2\theta_2 < 0,\; -2\pi < 2\theta_1 + \theta_2\} \)
+  maps inside \( {(1/3, 1)}^2 \subset {(0, 1)}^2 \) to the triangle with vertices
+  \( (1, 1) \), \( (2/3, 1/3) \), and \( (1/3, 2/3) \), bisected by the single interior wall
+  \( u_1' = u_2' \iff \theta_2 = 0 \). On this alcove,
+  \( J(\theta_1, \theta_2)\,V_{2,1}(\theta_1, \theta_2) = -\frac{512}{27}\pi^9 P_{\mathrm{ch},1}(u_1', u_2') \)
+  for \( \theta_2 > 0 \) and \( -\frac{512}{27}\pi^9 P_{\mathrm{ch},2}(u_1', u_2') \) for
+  \( \theta_2 < 0 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[scale=4.3]
+    % Unit square [0, 1]^2
+    \fill[BotgeSurface] (0,0) rectangle (1,1);
+    \draw[BotgeInk!45, semithick] (0,0) rectangle (1,1);
+
+    % Grid guides at 1/3 and 2/3
+    \draw[BotgeInk!20, dotted] (0.3333,0) -- (0.3333,1);
+    \draw[BotgeInk!20, dotted] (0.6667,0) -- (0.6667,1);
+    \draw[BotgeInk!20, dotted] (0,0.3333) -- (1,0.3333);
+    \draw[BotgeInk!20, dotted] (0,0.6667) -- (1,0.6667);
+
+    % Chamber 1 (u1' < u2', theta2 > 0)
+    \fill[BotgeTint] (1,1) -- (0.3333,0.6667) -- (0.5,0.5) -- cycle;
+    % Chamber 2 (u2' < u1', theta2 < 0)
+    \fill[BotgeMark!18!BotgeSurface] (1,1) -- (0.6667,0.3333) -- (0.5,0.5) -- cycle;
+
+    % Triangle boundary
+    \draw[BotgeInk!85, thick] (1,1) -- (0.3333,0.6667) -- (0.6667,0.3333) -- cycle;
+
+    % Interior Jeffrey-Kirwan wall u1' = u2' (theta2 = 0)
+    \draw[BotgeMark, very thick, dashed] (0,0) -- (0.5,0.5);
+    \draw[BotgeMark, very thick] (0.5,0.5) -- (1,1);
+
+    % Vertices
+    \fill[BotgeInk] (1,1) circle (0.015) node[above right, font=\scriptsize, text=BotgeInk] {\( (1,1) \)};
+    \fill[BotgeInk] (0.3333,0.6667) circle (0.015);
+    \node[left=2pt, fill=BotgeSurface, inner sep=1pt, font=\scriptsize, text=BotgeInk]
+      at (0.3333,0.6667) {\( (\tfrac{1}{3},\tfrac{2}{3}) \)};
+    \fill[BotgeInk] (0.6667,0.3333) circle (0.015);
+    \node[below=2pt, fill=BotgeSurface, inner sep=1pt, font=\scriptsize, text=BotgeInk]
+      at (0.6667,0.3333) {\( (\tfrac{2}{3},\tfrac{1}{3}) \)};
+    \fill[BotgeMark] (0.5,0.5) circle (0.015);
+    \draw[BotgeInk!45, thin] (0.43,0.50) -- (0.482,0.50);
+    \node[left, fill=BotgeSurface, inner sep=1pt, font=\scriptsize, text=BotgeInk]
+      at (0.43,0.50) {\( (\tfrac{1}{2},\tfrac{1}{2}) \)};
+
+    % Chamber labels
+    \node[font=\scriptsize\color{BotgeInk}] at (0.55,0.68) {\( P_{\mathrm{ch},1} \)};
+    \node[font=\scriptsize\color{BotgeInk}] at (0.68,0.55) {\( P_{\mathrm{ch},2} \)};
+
+    % Axes
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!80, semithick] (0,0) -- (1.09,0)
+      node[right, font=\scriptsize, color=BotgeInk] {\( u_1' \)};
+    \draw[-{Latex[length=1.6mm]}, BotgeInk!80, semithick] (0,0) -- (0,1.09)
+      node[above, font=\scriptsize, color=BotgeInk] {\( u_2' \)};
+    \node[below, font=\scriptsize, color=BotgeInk] at (0,0) {\( 0 \)};
+    \node[below, font=\scriptsize, color=BotgeInk] at (0.3333,0) {\( \tfrac{1}{3} \)};
+    \node[below, font=\scriptsize, color=BotgeInk] at (0.6667,0) {\( \tfrac{2}{3} \)};
+    \node[below, font=\scriptsize, color=BotgeInk] at (1,0) {\( 1 \)};
+    \node[left, font=\scriptsize, color=BotgeInk] at (0,0.3333) {\( \tfrac{1}{3} \)};
+    \node[left, font=\scriptsize, color=BotgeInk] at (0,0.6667) {\( \tfrac{2}{3} \)};
+    \node[left, font=\scriptsize, color=BotgeInk] at (0,1) {\( 1 \)};
+
+    % Legend card to the right
+    \node[draw=BotgeInk!55, rounded corners=2pt, fill=BotgeSurface,
+      font=\scriptsize\color{BotgeInk}, align=left, inner sep=6pt, anchor=west] at (1.20,0.52) {%
+      \textbf{Shifted Weyl alcove} \( (u_1', u_2') \in {(\tfrac{1}{3}, 1)}^2 \)\\[4pt]
+      \( u_1' = \theta_1 / (2\pi) + 1,\quad u_2' = (\theta_1 + \theta_2) / (2\pi) + 1 \)\\[4pt]
+      \(\bullet\) Upper chamber \( P_{\mathrm{ch},1} \): \( u_1' < u_2' \iff \theta_2 > 0 \)\\[2pt]
+      \(\bullet\) Lower chamber \( P_{\mathrm{ch},2} \): \( u_2' < u_1' \iff \theta_2 < 0 \)\\[2pt]
+      \(\bullet\) Interior wall \( u_1' = u_2' \iff \theta_2 = 0 \)\\
+      \quad(5th-order Jeffrey\textendash{}Kirwan jump)\\[4pt]
+      Boundary edges:\\
+      \( 2u_1' - u_2' = 1,\;\; 2u_2' - u_1' = 1,\;\; u_1' + u_2' = 1 \)%
+    };
+  \end{tikzpicture}
+  \caption{The fundamental Weyl alcove shifted by \( (+1, +1) \) into the unit square
+    \( {[0, 1]}^2 \) (\cref{thm:su3-parabolic-chambers}), bisected cleanly by the single interior
+    wall \( u_1' = u_2' \) into the two degree-9 chamber polynomials \( P_{\mathrm{ch},1} \) and
+    \( P_{\mathrm{ch},2} \).}\label{fig:alcove-chambers}
+\end{figure}
+
 \appendix
 \section{Formal Proof Inventory and Verification Trust Boundary}\label{app:inventory}
 
@@ -1574,11 +1937,15 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
     {\Cref{thm:su3d-glueball-gap}}            & \texttt{SU3DMassGap},                 & \texttt{BotgeAnalysisLean.Paper.thm\_su3d\_glueball\_gap}\\
                                             & \texttt{SU3DWeakCoupling}             & \\
     {\Cref{prop:su3d-certificate}}            & \texttt{SU3DCertBounds}, \texttt{SU3DCertData} & \texttt{BotgeAnalysisLean.Paper.prop\_su3d\_certificate}\\
+    {\Cref{thm:su3-heat-kernel}}              & \texttt{SU3HeatKernel.lean}           & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_heat\_kernel}\\
+    {\Cref{thm:su3-genus-holonomy}}           & \texttt{SU3GenusHolonomy.lean}        & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_genus\_holonomy}\\
+    {\Cref{thm:su3-witten-volumes}}           & \texttt{SU3BernoulliVolumes.lean}     & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_witten\_volumes}\\
+    {\Cref{thm:su3-parabolic-chambers}}       & \texttt{SU3ParabolicChambers.lean}    & \texttt{BotgeAnalysisLean.Paper.thm\_su3\_parabolic\_chambers}\\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\begin{thebibliography}{17}
+\begin{thebibliography}{21}
 
   \bibitem{Bars1980}
   I.~Bars,
@@ -1615,11 +1982,23 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
   Quantum Yang--Mills theory, in \emph{The Millennium Prize Problems}, ed.\ J.~Carlson,
   A.~Jaffe, and A.~Wiles, Clay Mathematics Institute and AMS, Providence (2006), 129--152.
 
+  \bibitem{JeffreyKirwan1995}
+  L.~C.~Jeffrey and F.~C.~Kirwan,
+  Localization for nonabelian group actions,
+  \emph{Topology} \textbf{34} (1995), 291--327,
+  \href{https://doi.org/10.1016/0040-9383(94)00028-J}{doi:10.1016/0040-9383(94)00028-J}.
+
   \bibitem{KoteckyPreiss1986}
   R.~Koteck\'y and D.~Preiss,
   Cluster expansion for abstract polymer models,
   \emph{Commun.\ Math.\ Phys.} \textbf{103} (1986), 491--498,
   \href{https://doi.org/10.1007/BF01211762}{doi:10.1007/BF01211762}.
+
+  \bibitem{Macdonald1980}
+  I.~G.~Macdonald,
+  The volume of a compact Lie group,
+  \emph{Invent.\ Math.} \textbf{56} (1980), 93--95,
+  \href{https://doi.org/10.1007/BF01392542}{doi:10.1007/BF01392542}.
 
   \bibitem{Mathlib2020}
   The mathlib Community,
@@ -1667,6 +2046,12 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
   Convergence of fugacity expansions for classical systems, in \emph{Statistical Mechanics:
   Foundations and Applications}, ed.\ T.~A.~Bak, W.~A.~Benjamin, New York (1967), 101--109.
 
+  \bibitem{Sengupta1997}
+  A.~Sengupta,
+  Gauge theory on compact surfaces,
+  \emph{Mem.\ Amer.\ Math.\ Soc.} \textbf{126} (1997), no.~600,
+  \href{https://doi.org/10.1090/memo/0600}{doi:10.1090/memo/0600}.
+
   \bibitem{Wilson1974}
   K.~G.~Wilson,
   Confinement of quarks,
@@ -1678,6 +2063,12 @@ Lean~4 kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-l
   On quantum gauge theories in two dimensions,
   \emph{Commun.\ Math.\ Phys.} \textbf{141} (1991), 153--209,
   \href{https://doi.org/10.1007/BF02100009}{doi:10.1007/BF02100009}.
+
+  \bibitem{Zagier1994}
+  D.~Zagier,
+  Values of zeta functions and their applications, in \emph{First European Congress of Mathematics,
+  Vol.~II}, Progr.\ Math.\ \textbf{120}, Birkh\"auser, Basel (1994), 497--512,
+  \href{https://doi.org/10.1007/978-3-0348-9112-7_23}{doi:10.1007/978-3-0348-9112-7\_23}.
 
 \end{thebibliography}
 
