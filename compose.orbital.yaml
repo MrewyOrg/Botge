@@ -1,0 +1,34 @@
+services:
+  orbital:
+    image: ${BOTGE_ORBITAL_IMAGE:-mrewy/botge-orbital}
+    mem_limit: 256m
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+    environment:
+      - BOTGE_ORBITAL_SECRET=${BOTGE_ORBITAL_SECRET:-}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/app/.venv/bin/python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3094/healthz', timeout=2)"
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+  botge:
+    environment:
+      # Optional; /orbit-emote reports an error if orbital is offline.
+      - BOTGE_ORBITAL_URL=http://orbital:3094
+      - BOTGE_ORBITAL_SECRET=${BOTGE_ORBITAL_SECRET:-}

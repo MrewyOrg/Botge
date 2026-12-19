@@ -1,4 +1,4 @@
-//! Declarative Compose overlay stack management (`activity`, `quantum`, `chemistry`, `analysis`, `robotics`).
+//! Declarative Compose overlay stack management (`activity`, `quantum`, `chemistry`, `analysis`, `robotics`, `orbital`).
 
 use std::{
   fs,
@@ -59,6 +59,7 @@ const fn stack_secret(stack: Stack) -> Option<&'static str> {
     Stack::Chemistry => Some("BOTGE_CHEMISTRY_SECRET"),
     Stack::Analysis => Some("BOTGE_ANALYSIS_SECRET"),
     Stack::Robotics => Some("BOTGE_ROBOTICS_SECRET"),
+    Stack::Orbital => Some("BOTGE_ORBITAL_SECRET"),
   }
 }
 
@@ -103,6 +104,7 @@ const fn stack_service(stack: Stack) -> Option<DeployService> {
     Stack::Chemistry => Some(DeployService::Chemistry),
     Stack::Analysis => Some(DeployService::Analysis),
     Stack::Robotics => Some(DeployService::Robotics),
+    Stack::Orbital => Some(DeployService::Orbital),
   }
 }
 

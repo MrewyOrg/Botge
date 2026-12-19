@@ -34,7 +34,8 @@ The private listener defaults to `127.0.0.1:3081` and starts without Activity cr
 `error`), quantum emote sidecar sample outcomes (`botge_quantum_samples_total{outcome}`), chemistry
 sidecar reaction outcomes (`botge_chemistry_reactions_total{outcome}`), analysis sidecar path
 evaluations (`botge_analysis_requests_total{outcome}`), robotics rollouts
-(`botge_robotics_rollouts_total{outcome}`), gauge mosaic samples
+(`botge_robotics_rollouts_total{outcome}`), orbital rollouts
+(`botge_orbital_rollouts_total{outcome}`), gauge mosaic samples
 (`botge_gauge_mosaics_total{outcome}`), a render-time histogram for successful compositions,
 Activity API responses by route and status, 7TV event stream reconnects, gateway readiness, and the
 running version. Labels come from fixed sets, so the series count stays bounded. Counters reset on
@@ -99,10 +100,10 @@ writes or migrations.
 
 Dependency review, npm/Cargo/pip/Gradle/NuGet audits, and Docker Scout block critical
 vulnerabilities. Scout checks both AMD64 and ARM64 platforms across all five Docker Hub images
-(`botge`, `botge-quantum`, `botge-chemistry`, `botge-analysis`, `botge-robotics`), including unfixed
-findings. Cargo maintenance warnings and advisories without severity scores are informational. Full
-audits run weekly and on demand. Exceptions need an advisory ID, affected path, reachability
-evidence, owner, expiry, and follow-up fix.
+(`botge`, `botge-quantum`, `botge-chemistry`, `botge-analysis`, `botge-robotics`, `botge-orbital`),
+including unfixed findings. Cargo maintenance warnings and advisories without severity scores are
+informational. Full audits run weekly and on demand. Exceptions need an advisory ID, affected path,
+reachability evidence, owner, expiry, and follow-up fix.
 
 ## Monitoring and repository controls
 

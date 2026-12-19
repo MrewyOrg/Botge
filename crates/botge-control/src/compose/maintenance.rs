@@ -105,6 +105,7 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
       DeployService::Chemistry,
       DeployService::Analysis,
       DeployService::Robotics,
+      DeployService::Orbital,
     ] {
       let list_spec = self.docker_command(
         &state,

@@ -56,6 +56,8 @@ issued to that application with the `identify` scope.
 | `BOTGE_ANALYSIS_SECRET`  | unset                   | Bearer secret; the sidecar needs it    |
 | `BOTGE_ROBOTICS_URL`     | unset                   | URL (`compose.robotics.yaml` sets it)  |
 | `BOTGE_ROBOTICS_IMAGE`   | `mrewy/botge-robotics`  | Pinned digest for robotics sidecar     |
+| `BOTGE_ORBITAL_URL`      | unset                   | URL (`compose.orbital.yaml` sets it)   |
+| `BOTGE_ORBITAL_IMAGE`    | `mrewy/botge-orbital`   | Pinned digest for orbital sidecar      |
 | `BOTGE_ROBOTICS_SECRET`  | unset                   | Bearer secret; the sidecar needs it    |
 
 The bot still starts when any sidecar is offline; only the corresponding slash command reports it
@@ -92,6 +94,7 @@ Review the [Terms of Service](/Botge/legal/terms/) before enabling provider feed
 | `compose.chemistry.yaml` | Add CPU-only RDKit FastAPI sidecar (`chemistry:3091`)        |
 | `compose.analysis.yaml`  | Add CPU-only path-integral FastAPI sidecar (`analysis:3092`) |
 | `compose.robotics.yaml`  | Add CPU-only MuJoCo compose sidecar (`robotics:3093`)        |
+| `compose.orbital.yaml`   | Add CPU-only three-body LogH sidecar (`orbital:3094`)        |
 
 ## Discord Developer Portal setup
 

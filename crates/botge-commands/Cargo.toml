@@ -18,6 +18,7 @@ botge-analysis.workspace = true
 botge-app.workspace = true
 botge-chemistry.workspace = true
 botge-domain.workspace = true
+botge-orbital.workspace = true
 botge-quantum.workspace = true
 botge-robotics.workspace = true
 serenity.workspace = true

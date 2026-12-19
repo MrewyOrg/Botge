@@ -35,6 +35,7 @@ for managing each server's catalog. Botge is open source, and you run your own i
 | 🧪 Chemistry   | Optional `/react-emote`       | ![Python][py]                        | [📖][c]  |
 | 📐 Analysis    | Optional path & gauge emotes  | ![Python][py]                        | [📖][an] |
 | 🦾 Robotics    | Optional `/robot-emote`       | ![Python][py]                        | [📖][rb] |
+| 🪐 Orbital     | Optional `/orbit-emote`       | ![Python][py]                        | [📖][ob] |
 | ⚙️ Host tool   | `botge-control` operations    | ![Rust][rs]                          | [📖][h]  |
 
 [b]: https://mrewyorg.github.io/Botge/user-guide/chat-emotes/
@@ -44,6 +45,7 @@ for managing each server's catalog. Botge is open source, and you run your own i
 [c]: https://mrewyorg.github.io/Botge/science/chemistry/
 [an]: https://mrewyorg.github.io/Botge/science/analysis/
 [rb]: https://mrewyorg.github.io/Botge/science/robotics/
+[ob]: https://mrewyorg.github.io/Botge/science/orbital/
 [h]: https://mrewyorg.github.io/Botge/hosting/botge-control/
 [rs]: https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white
 [ts]: https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white
@@ -70,8 +72,8 @@ docker compose exec botge /app/botge --healthcheck
 ```
 
 Add the Activity, the science sidecars or local image builds with the `compose.activity.yaml`,
-`compose.quantum.yaml`, `compose.chemistry.yaml`, `compose.analysis.yaml`, `compose.robotics.yaml`
-and `compose.build.yaml` overlays, for example
+`compose.quantum.yaml`, `compose.chemistry.yaml`, `compose.analysis.yaml`, `compose.robotics.yaml`,
+`compose.orbital.yaml` and `compose.build.yaml` overlays, for example
 `docker compose -f compose.yaml -f compose.activity.yaml up -d`. See the
 [Quick Start](https://mrewyorg.github.io/Botge/getting-started/quick-start/) and
 [Self-Hosting & Ops](https://mrewyorg.github.io/Botge/hosting/) for production hosts and backups.

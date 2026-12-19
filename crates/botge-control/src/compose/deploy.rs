@@ -55,6 +55,7 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
         | DeployService::Chemistry
         | DeployService::Analysis
         | DeployService::Robotics
+        | DeployService::Orbital
     ) {
       match self.service_configured(&state, service).await {
         Ok(true) => {}

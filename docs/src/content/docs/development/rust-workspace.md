@@ -25,6 +25,7 @@ The root `Cargo.toml` is a virtual workspace whose default member is `botge`. Ru
 | `botge-chemistry`    | 32-substrate atlas, pool planner, RDKit sidecar client          |
 | `botge-analysis`     | Harmonic path-integral pool planner, worldline verifier, client |
 | `botge-robotics`     | 5-DOF compose-arm planner, rollout verifier, MuJoCo client      |
+| `botge-orbital`      | Chaotic planar three-body planner, invariant verifier, client   |
 | `botge-control`      | Standalone rootless Docker host control plane (`botge-control`) |
 | `botge-test-support` | Dev-only loopback, media, and log fixtures                      |
 

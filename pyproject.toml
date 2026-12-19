@@ -30,6 +30,13 @@ robotics = [
   'uvicorn==0.55.0',
   'httpx==0.29.0',
 ]
+orbital = [
+  'numpy==2.5.5',
+  'pillow==13.0.0',
+  'fastapi==0.165.1',
+  'uvicorn==0.55.0',
+  'httpx==0.29.0',
+]
 
 [dependency-groups]
 # SymPy and Z3 back quantum/proofs/symbolic, and mpmath's interval arithmetic the .tex constant
@@ -81,6 +88,7 @@ include = [
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
+  'orbital/proofs/symbolic',
 ]
 exclude = ['.venv', '.agents/references/cache']
 pythonVersion = '3.15'
@@ -94,6 +102,7 @@ extraPaths = [
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
+  'orbital/proofs/symbolic',
   'tests/python',
 ]
 venvPath = '.'
@@ -108,6 +117,7 @@ pythonpath = [
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
+  'orbital/proofs/symbolic',
   'tests/python',
 ]
 testpaths = [
@@ -116,6 +126,7 @@ testpaths = [
   'quantum/proofs/symbolic/tests',
   'chemistry/proofs/symbolic/tests',
   'robotics/proofs/symbolic/tests',
+  'orbital/proofs/symbolic/tests',
 ]
 
 [tool.uv]

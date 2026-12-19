@@ -21,6 +21,9 @@ on:
       build-robotics:
         type: boolean
         default: false
+      build-orbital:
+        type: boolean
+        default: false
       build-control:
         type: boolean
         default: false
@@ -39,6 +42,8 @@ on:
         value: ${{ jobs.publish.outputs.analysis-digest }}
       robotics-digest:
         value: ${{ jobs.publish.outputs.robotics-digest }}
+      orbital-digest:
+        value: ${{ jobs.publish.outputs.orbital-digest }}
       activity-amd64:
         value: ${{ jobs.build.outputs.activity-amd64 }}
       activity-archive-sha256:
@@ -66,7 +71,7 @@ jobs:
     name: Build and qualify ${{ matrix.name }}
     if:
       inputs.build-bot || inputs.build-activity || inputs.build-quantum || inputs.build-chemistry ||
-      inputs.build-analysis || inputs.build-robotics
+      inputs.build-analysis || inputs.build-robotics || inputs.build-orbital
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     environment: release-candidates
@@ -90,6 +95,8 @@ jobs:
       analysis-arm64: ${{ steps.store.outputs.analysis-arm64 }}
       robotics-amd64: ${{ steps.store.outputs.robotics-amd64 }}
       robotics-arm64: ${{ steps.store.outputs.robotics-arm64 }}
+      orbital-amd64: ${{ steps.store.outputs.orbital-amd64 }}
+      orbital-arm64: ${{ steps.store.outputs.orbital-arm64 }}
       activity-amd64: ${{ steps.activity-handoff.outputs.digest }}
       activity-archive-sha256: ${{ steps.activity-handoff.outputs.archive-sha256 }}
       activity-artifact-id: ${{ steps.activity-artifact.outputs.artifact-id }}
@@ -359,6 +366,63 @@ jobs:
           assert body["media_b64"]
           '
 
+      - name: Smoke-test the Orbital sidecar
+        if: startsWith(matrix.id, 'orbital-')
+        run: |
+          container=$(docker run -d --pull=never --network=none --memory=256m --read-only \
+            --env BOTGE_ORBITAL_SECRET=release-smoke \
+            --tmpfs /tmp:size=32m,mode=1777,noexec,nosuid "$SMOKE_IMAGE")
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          docker exec "$container" /app/.venv/bin/python -c '
+          import json, time, urllib.error, urllib.request
+          for _ in range(40):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:3094/healthz", timeout=2) as r:
+                      assert json.load(r) == {"status": "ok", "backend": "logh-yoshida4-cpu"}
+                      break
+              except Exception:
+                  time.sleep(0.5)
+          else:
+              raise SystemExit("orbital /healthz did not become ready")
+          unauth = urllib.request.Request(
+              "http://127.0.0.1:3094/v1/rollout",
+              data=b"{}",
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              urllib.request.urlopen(unauth, timeout=10)
+          except urllib.error.HTTPError as error:
+              assert error.code == 401
+          else:
+              raise SystemExit("unauthenticated rollout was accepted")
+          req = urllib.request.Request(
+              "http://127.0.0.1:3094/v1/rollout",
+              data=json.dumps({
+                  "items": [
+                      {"name": "a", "overlay": False, "sprite_png_b64": None},
+                      {"name": "b", "overlay": False, "sprite_png_b64": None},
+                      {"name": "c", "overlay": False, "sprite_png_b64": None},
+                  ],
+                  "scenario": "unstable-lagrange",
+                  "animate": False,
+                  "include_diagram": True,
+                  "size": 1,
+              }).encode(),
+              headers={
+                  "Authorization": "Bearer release-smoke",
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=60) as r:
+              body = json.load(r)
+          assert body["scenario"] == "unstable-lagrange"
+          assert body["media_mime"] == "image/png"
+          assert body["diagram_png_b64"]
+          assert body["max_energy_drift"] < 1e-3
+          '
+
       - name: Install the pinned Go toolchain
         if: matrix.id == 'activity-amd64'
         uses: actions/setup-go@v7.1.0
@@ -432,7 +496,7 @@ jobs:
     needs: build
     if:
       inputs.build-bot || inputs.build-quantum || inputs.build-chemistry || inputs.build-analysis ||
-      inputs.build-robotics
+      inputs.build-robotics || inputs.build-orbital
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release-candidates
@@ -446,6 +510,7 @@ jobs:
       chemistry-digest: ${{ steps.chemistry-candidates.outputs.chemistry-digest }}
       analysis-digest: ${{ steps.analysis-candidates.outputs.analysis-digest }}
       robotics-digest: ${{ steps.robotics-candidates.outputs.robotics-digest }}
+      orbital-digest: ${{ steps.orbital-candidates.outputs.orbital-digest }}
     steps:
       - name: Log in to Docker Hub to publish candidate tags
         uses: docker/login-action@v4.8.0
@@ -640,6 +705,44 @@ jobs:
         with:
           subject-name: docker.io/mrewy/botge-robotics
           subject-digest: ${{ steps.robotics-candidates.outputs.robotics-digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Assemble the Orbital candidate index and verify its published SBOMs
+        if: inputs.build-orbital
+        id: orbital-candidates
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          ORBITAL_AMD64: ${{ needs.build.outputs.orbital-amd64 }}
+          ORBITAL_ARM64: ${{ needs.build.outputs.orbital-arm64 }}
+        run: |
+          require_digest() {
+            [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              echo 'A qualified build did not return a valid digest.' >&2
+              return 1
+            }
+          }
+          require_digest "$ORBITAL_AMD64"
+          require_digest "$ORBITAL_ARM64"
+          docker buildx imagetools create --tag "mrewy/botge-orbital:pr-$PR_NUMBER-$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/orbital-index.json" \
+            "mrewy/botge-orbital@$ORBITAL_AMD64" "mrewy/botge-orbital@$ORBITAL_ARM64"
+          orbital_digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/orbital-index.json")
+          require_digest "$orbital_digest"
+          for arch in amd64 arm64; do
+            docker buildx imagetools inspect "mrewy/botge-orbital@$orbital_digest" \
+              --format "{{json (index .SBOM \"linux/$arch\").SPDX}}" |
+              jq -e '.SPDXID == "SPDXRef-DOCUMENT"' > /dev/null
+          done
+          printf 'orbital-digest=%s\n' "$orbital_digest" >> "$GITHUB_OUTPUT"
+          printf 'Qualified Orbital sidecar mrewy/botge-orbital@%s\n\n' "$orbital_digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign the qualified Orbital candidate provenance
+        if: inputs.build-orbital
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: docker.io/mrewy/botge-orbital
+          subject-digest: ${{ steps.orbital-candidates.outputs.orbital-digest }}
           push-to-registry: true
           create-storage-record: false
 

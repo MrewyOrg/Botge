@@ -15,8 +15,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
 [activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
-[chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md), and
-[robotics/AGENTS.md](robotics/AGENTS.md).
+[chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md),
+[robotics/AGENTS.md](robotics/AGENTS.md), and [orbital/AGENTS.md](orbital/AGENTS.md).
 
 ## Boundaries
 
@@ -95,6 +95,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   plaquette verifiers, certified flux-tube card, and analysis sidecar client.
 - `crates/botge-robotics`: 5-DOF compose-arm planner, closed-form rollout verifier, and MuJoCo
   sidecar client for `/robot-emote`.
+- `crates/botge-orbital`: chaotic planar three-body planner, closed-form invariant verifier, and
+  LogH sidecar client for `/orbit-emote`.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
@@ -126,7 +128,11 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   4/SymPy+Z3/mpmath proofs for the 5-DOF compose arm, run via `botge-dev proofs robotics`
   (`--paranoid` optional) ([guide](robotics/README.md), [rules](robotics/AGENTS.md),
   [spec](robotics/docs/botge-robotics.tex)).
-- `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all four science
+- `orbital/` & `orbital/proofs/`: CPU-only chaotic planar three-body LogH Yoshida-4 sidecar and
+  zero-backdoor Lean 4/SymPy+Z3/mpmath proofs, run via `botge-dev proofs orbital` (`--paranoid`
+  optional) ([guide](orbital/README.md), [rules](orbital/AGENTS.md),
+  [spec](orbital/docs/botge-orbital.tex)).
+- `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all five science
   sidecars.
 - `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, and catalog restore, run via
   `botge-dev proofs core` (`--paranoid` in CI).
@@ -138,5 +144,6 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `docker/sandbox-kits/`: composable Docker Sandbox Kit v3 mixins matching `.vscode/profiles/`
   (`core`, `mobile`, `proofs`, `windows`, `security`) ([guide](docker/sandbox-kits/README.md)).
 - `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`,
-  `analysis`): see [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing
-  deployment tooling.
+  `analysis`, `robotics`, `orbital`): see
+  [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing deployment
+  tooling.

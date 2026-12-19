@@ -9,7 +9,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{NAMES, analysis, chemistry, clear, gauge, quantum, quotes, robotics, stacks};
+use super::{NAMES, analysis, chemistry, clear, gauge, orbital, quantum, quotes, robotics, stacks};
 
 /// Creates a Discord text option with the common input length limit.
 fn input(name: &str, description: &str) -> CreateCommandOption {
@@ -190,6 +190,42 @@ fn react_command(command: CreateCommand) -> CreateCommand {
     ))
 }
 
+/// Builds the `/orbit-emote` slash command definition.
+fn orbit_command(command: CreateCommand) -> CreateCommand {
+  command
+    .add_option(
+      input(
+        "emotes",
+        "3 base catalog emotes plus optional trailing overlays (max 6 tokens)",
+      )
+      .required(true)
+      .set_autocomplete(true),
+    )
+    .add_option(
+      CreateCommandOption::new(
+        CommandOptionType::String,
+        "scenario",
+        "Deterministic three-body scenario (default classic)",
+      )
+      .add_string_choice("Classic 1:1:1", "classic")
+      .add_string_choice("Burrau 3:4:5 (Pythagorean)", "pythagorean")
+      .add_string_choice("Unstable Lagrange", "unstable-lagrange"),
+    )
+    .add_option(toggle(
+      "animate",
+      "Return an animated WebP (default true) or a still PNG strip",
+    ))
+    .add_option(toggle(
+      "diagram",
+      "Attach a dark-mode 3-panel telemetry PNG (default false)",
+    ))
+    .add_option(integer(
+      "size",
+      "Output resolution tier (1–4, default 2)",
+      4,
+    ))
+}
+
 /// Returns the definitions of the commands in `names`, in registration order.
 #[expect(
   clippy::too_many_lines,
@@ -297,6 +333,13 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
       robot_command(command(
         robotics::NAME,
         "Compose one to four catalog emotes with a certified 3D arm",
+      )),
+    ),
+    (
+      orbital::NAME,
+      orbit_command(command(
+        orbital::NAME,
+        "Simulate three catalog emotes in chaotic planar gravity",
       )),
     ),
   ]

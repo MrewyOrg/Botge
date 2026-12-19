@@ -1,11 +1,12 @@
 ---
 title: Science
-description: Formally verified Quantum, Chemistry, Analysis, and Robotics sidecars for Botge.
+description:
+  Formally verified Quantum, Chemistry, Analysis, Robotics, and Orbital sidecars for Botge.
 sidebar:
   order: 1
 ---
 
-Botge includes four optional, CPU-only scientific sidecars backed by formal Lean 4, SymPy/Z3, and
+Botge includes five optional, CPU-only scientific sidecars backed by formal Lean 4, SymPy/Z3, and
 interval/exhaustive certificate proofs:
 
 - **[Quantum Emotes](/Botge/science/quantum/)**: Samples a spectral Bell Q# circuit
@@ -18,8 +19,10 @@ interval/exhaustive certificate proofs:
   `/path-emote`, and pictures the SU(3) gauge tiers with `/gauge-emote`.
 - **[Robotics Compose Arm](/Botge/science/robotics/)**: Places one to four catalog emotes with a
   CPU-only MuJoCo arm for `/robot-emote`, then checks layout, reach, and pitch stability.
+- **[Orbital Three-Body Dynamics](/Botge/science/orbital/)**: Evolves three catalog emotes under
+  unsoftened Newtonian gravity via Mikkola-Tanikawa `LogH` Yoshida-4 integration for `/orbit-emote`.
 
-All four sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
+All five sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
 an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
 outcome.
 
@@ -31,6 +34,7 @@ outcome.
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`     | 7 (10 thm) | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 26 (I-III) | SymPy/Z3, 50d mpmath |
 | Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean` | 12         | SymPy/Z3, mpmath     |
+| Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`  | 18         | SymPy/Z3, 50d mpmath |
 
 ## Verification pipeline
 
@@ -73,3 +77,6 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Robotics Compose Arm**: [Dark PDF](/Botge/papers/botge-robotics.pdf) ·
   [Light PDF](/Botge/papers/botge-robotics-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex)
+- **Orbital Three-Body Dynamics**: [Dark PDF](/Botge/papers/botge-orbital.pdf) ·
+  [Light PDF](/Botge/papers/botge-orbital-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/orbital/docs/botge-orbital.tex)

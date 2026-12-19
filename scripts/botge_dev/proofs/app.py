@@ -32,6 +32,11 @@ app.command(
     help='Run robotics proof checks (`lean`, `symbolic`, `rust`, `tex`).',
 )
 app.command(
+    'botge_dev.proofs.orbital:orbital_command',
+    name='orbital',
+    help='Run orbital proof checks (`lean`, `symbolic`, `rust`, `tex`).',
+)
+app.command(
     'botge_dev.proofs.common:scan_lean_command',
     name='scan-lean',
     help='Run the static Lean hygiene scan on the given files without invoking Lake.',

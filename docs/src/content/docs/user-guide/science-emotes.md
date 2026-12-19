@@ -2,14 +2,15 @@
 title: Science Emotes
 description:
   Sample quantum circuits, react organic emotes, evaluate harmonic path integrals, picture SU(3)
-  gauge theory, and compose emotes with a MuJoCo arm.
+  gauge theory, compose emotes with a MuJoCo arm, and simulate chaotic three-body orbits.
 sidebar:
   order: 7
 ---
 
-When the host enables the optional science sidecars, Botge registers up to five additional slash
+When the host enables the optional science sidecars, Botge registers up to six additional slash
 commands independently based on which sidecars are configured. The analysis sidecar enables both
-`/path-emote` and `/gauge-emote`. The robotics sidecar enables `/robot-emote`.
+`/path-emote` and `/gauge-emote`. The robotics sidecar enables `/robot-emote`, and the orbital
+sidecar enables `/orbit-emote`.
 
 ## `/quantum-emote`
 
@@ -103,6 +104,19 @@ animated WebP by default, or a still PNG strip when `animate` is off.
 | `diagram` | Boolean | `false` | Attach the telemetry PNG                      |
 | `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                |
 
+## `/orbit-emote`
+
+Simulates three catalog emotes (plus optional trailing overlays, max six tokens total) under
+unsoftened planar Newtonian gravity (`G = 1`) via Mikkola-Tanikawa `LogH` Yoshida-4 integration.
+
+| Option     | Type    | Default   | Description                                        |
+| ---------- | ------- | --------- | -------------------------------------------------- |
+| `emotes`   | String  | —         | 3 base emotes plus optional overlays (3–6 tokens)  |
+| `scenario` | Choice  | `classic` | `classic`, `pythagorean`, or `unstable-lagrange`   |
+| `animate`  | Boolean | `true`    | Animated WebP instead of a still 5-panel PNG strip |
+| `diagram`  | Boolean | `false`   | Attach the 3-panel telemetry PNG (`<= 128 KiB`)    |
+| `size`     | Integer | `2`       | Output resolution tier (`1`–`4`)                   |
+
 For the underlying circuit equations, register budgets, 32-substrate atlas, harmonic path integral
-derivation, compose-arm certificates, and Lean 4 / SymPy formal proofs, see the
-[Science](/Botge/science/) section.
+derivation, compose-arm certificates, three-body invariants, and Lean 4 / SymPy formal proofs, see
+the [Science](/Botge/science/) section.

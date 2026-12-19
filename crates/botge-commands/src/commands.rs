@@ -6,6 +6,7 @@ mod chemistry;
 mod clear;
 mod compose;
 mod gauge;
+mod orbital;
 mod prefix;
 mod quantum;
 mod quotes;
@@ -30,6 +31,7 @@ use url::Url;
 use botge_analysis::AnalysisClient;
 use botge_app::Application;
 use botge_chemistry::ChemistryClient;
+use botge_orbital::OrbitalClient;
 use botge_quantum::QuantumClient;
 use botge_robotics::RoboticsClient;
 
@@ -57,6 +59,7 @@ pub struct Commands {
   chemistry: Option<ChemistryClient>,
   analysis: Option<AnalysisClient>,
   robotics: Option<RoboticsClient>,
+  orbital: Option<OrbitalClient>,
 }
 
 use botge_app::Composition as Answer;
@@ -72,6 +75,7 @@ impl Commands {
       chemistry: None,
       analysis: None,
       robotics: None,
+      orbital: None,
     }
   }
 
@@ -104,6 +108,13 @@ impl Commands {
     self
   }
 
+  /// Enables `/orbit-emote`, which simulates chaotic three-body motion through `client`'s sidecar.
+  #[must_use]
+  pub fn with_orbital(mut self, client: OrbitalClient) -> Self {
+    self.orbital = Some(client);
+    self
+  }
+
   /// Names of the commands this process registers and answers, in registration order.
   fn names(&self) -> impl Iterator<Item = &'static str> {
     NAMES
@@ -113,6 +124,7 @@ impl Commands {
       .chain(self.analysis.as_ref().map(|_| analysis::NAME))
       .chain(self.analysis.as_ref().map(|_| gauge::NAME))
       .chain(self.robotics.as_ref().map(|_| robotics::NAME))
+      .chain(self.orbital.as_ref().map(|_| orbital::NAME))
   }
 
   /// Updates Botge's global commands, including `/quantum-emote` only when it is configured.
@@ -173,6 +185,11 @@ impl Commands {
       && command.data.name == robotics::NAME
     {
       return self.respond_robotics(http, &command, client).await;
+    }
+    if let Some(client) = &self.orbital
+      && command.data.name == orbital::NAME
+    {
+      return self.respond_orbital(http, &command, client).await;
     }
     let guild = command
       .guild_id
