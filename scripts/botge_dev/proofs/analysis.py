@@ -1,4 +1,4 @@
-"""Run proof checks for harmonic path-integral and SU(3) lattice specifications."""
+"""Run proof checks for harmonic path-integral, SU(3) lattice, and 2D Yang-Mills specifications."""
 
 import subprocess
 import sys
@@ -141,7 +141,7 @@ def analysis_command(
         cyclopts.Parameter(help='Omit `nanoda_bin` when running `--paranoid`.'),
     ] = False,
 ) -> None:
-    """Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I-III."""
+    """Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I-IV."""
     root = repo_root()
     checks = {
         'lean': lambda: check_lean(root, paranoid=paranoid, include_nanoda=not skip_nanoda),

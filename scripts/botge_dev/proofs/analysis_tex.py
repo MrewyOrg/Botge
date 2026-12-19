@@ -38,9 +38,28 @@ PRECISION = 200
 EVALUATED_ROW_COUNT = 7
 SU3_EVALUATED_ROW_COUNT = 9
 SU3D_EVALUATED_ROW_COUNT = 6
+SU3IV_EVALUATED_ROW_COUNT = 9
+CERT_SCALE = 1_000_000
 OMEGA_TOLERANCE = 1e-12
 SU3_BESSEL_TRUNC = 42
 SU3_TORUS_P_MAX = 12
+SU3IV_ZETA_SPECS: dict[int, tuple[int, int, int]] = {
+    1: (4, 2835, 6),
+    2: (212, 229635, 6),
+    3: (304, 273648375, 12),
+    4: (17260336, 16158662895375, 12),
+    5: (131968, 116937886440375, 18),
+    6: (5657109497216, 5033792571928505760375, 18),
+}
+SU3IV_ROW_LIMACON = 7
+SU3IV_ROW_HCIZ = 8
+SU3IV_ROW_TWISTED_SPHERE = 9
+SU3IV_TABLE_ROW = re.compile(
+    r'^\\\(\s*(?P<row_id>\d+)\s*\\\)\s*&\s*'
+    r'(?P<label>.+?)\s*&\s*'
+    r'(?P<formula>.+?)\s*&\s*'
+    r'\\\(\s*\((?P<lo>-?[0-9.]+),(?:\\,|\s)*(?P<hi>-?[0-9.]+)\)\s*\\\)\s*\\\\$'
+)
 SU3D_TABLE_ROW = re.compile(
     r'^\\\(\s*(?P<dim>\d+)\s*\\\)\s*&\s*'
     r'\\\(\s*(?P<beta>[0-9.]+)\s*\\\)\s*&\s*'
@@ -516,6 +535,82 @@ def check_su3d_evaluated_table(tex: str, *, root: Path) -> None:
         _check_su3d_iv_bounds(iv, s_row=s_row, t_row=t_row)
 
 
+def _parse_fixed_1e6(raw: str) -> int:
+    """Parse a signed 6-decimal fixed-point literal into scaled integer units."""
+    return int(raw.replace('.', ''))
+
+
+def _parse_su3iv_evaluated_rows(tex: str) -> list[dict[str, int]]:
+    """Parse the 9 signed Part IV certificate rows from `tab:su3iv-evaluated`."""
+    start = tex.find(r'\label{tab:su3iv-evaluated}')
+    end = tex.find(r'\end{tabular}', start)
+    require(start >= 0 and end > start, 'Missing tab:su3iv-evaluated tabular body')
+    parsed: list[dict[str, int]] = []
+    for raw_line in tex[start:end].splitlines():
+        match = SU3IV_TABLE_ROW.match(raw_line.strip())
+        if match:
+            parsed.append(
+                {
+                    'row_id': int(match.group('row_id')),
+                    'val_lo_1e6': _parse_fixed_1e6(match.group('lo')),
+                    'val_hi_1e6': _parse_fixed_1e6(match.group('hi')),
+                }
+            )
+    return parsed
+
+
+def _iv_su3iv_value(iv: Dynamic, row_id: int) -> Dynamic:
+    """Enclose Part IV certified row `row_id` at 200-bit `mpmath.iv` precision."""
+    if row_id in SU3IV_ZETA_SPECS:
+        num, den, power = SU3IV_ZETA_SPECS[row_id]
+        return iv.mpf(num) / iv.mpf(den) * (iv.pi**power)
+    if row_id == SU3IV_ROW_LIMACON:
+        return 2 * iv.exp(iv.mpf(-7) / 3) - iv.exp(iv.mpf(-4) / 3)
+    if row_id == SU3IV_ROW_HCIZ:
+        return (iv.exp(4) - 2 * iv.exp(2) + 2 * iv.exp(-2) - iv.exp(-4)) / 16
+    if row_id == SU3IV_ROW_TWISTED_SPHERE:
+        pi = iv.pi
+        pi2 = pi * pi
+        pref = iv.mpf(1024000) / 2187 * iv.sqrt(3) * pi * iv.exp(iv.mpf(3) / 4)
+        poly = iv.mpf(81) / 4 - 108 * pi2 + 96 * (pi2 * pi2)
+        lead = pref * poly * iv.exp(-16 * pi2 / 9)
+        tail = iv.mpf([-1, 1]) / (10**18)
+        return lead + tail
+    msg = f'Unexpected Part IV row_id {row_id}'
+    raise SystemExit(msg)
+
+
+def check_su3iv_evaluated_table(tex: str, *, root: Path) -> None:
+    """Verify every row of `tab:su3iv-evaluated` against `spec.json` and 200-bit iv bounds."""
+    spec_path = root / 'analysis' / 'proofs' / 'spec.json'
+    spec = cast('dict[str, Any]', json.loads(spec_path.read_text(encoding='utf-8')))
+    spec_rows = cast('list[dict[str, Any]]', spec.get('su3iv_evaluated_rows', []))
+    tex_rows = _parse_su3iv_evaluated_rows(tex)
+    require(
+        len(tex_rows) == len(spec_rows) == SU3IV_EVALUATED_ROW_COUNT,
+        f'Expected {SU3IV_EVALUATED_ROW_COUNT} Part IV evaluated rows, got {len(tex_rows)}',
+    )
+    iv = _iv()
+    scale = iv.mpf(CERT_SCALE)
+    for t_row, s_row in zip(tex_rows, spec_rows, strict=True):
+        row_id = int(s_row['row_id'])
+        require(
+            t_row['row_id'] == row_id,
+            f'Part IV row_id mismatch between TeX row {t_row} and spec row {s_row}',
+        )
+        lo_val = int(s_row['val_lo_1e6'])
+        hi_val = int(s_row['val_hi_1e6'])
+        require(
+            (t_row['val_lo_1e6'], t_row['val_hi_1e6']) == (lo_val, hi_val),
+            f'Part IV interval mismatch for row {row_id} between {t_row} and {s_row}',
+        )
+        scaled = _iv_su3iv_value(iv, row_id) * scale
+        require(
+            iv.mpf(lo_val).b < scaled.a and scaled.b < iv.mpf(hi_val).a,
+            f'Part IV row {row_id}: {scaled} outside ({lo_val}, {hi_val})',
+        )
+
+
 def check_lean_map(tex: str, *, root: Path) -> None:
     """Require `tab:lean-map` theorem cross-references to match `AuditAxioms.texLabels`."""
     audit_path = root / 'analysis' / 'proofs' / 'lean' / 'BotgeAnalysisLean' / 'AuditAxioms.lean'
@@ -534,3 +629,4 @@ def verify_analysis_tex(root: Path | None = None) -> None:
     check_evaluated_table(tex, root=resolved)
     check_su3_evaluated_table(tex, root=resolved)
     check_su3d_evaluated_table(tex, root=resolved)
+    check_su3iv_evaluated_table(tex, root=resolved)

@@ -1,6 +1,8 @@
 ---
 title: Analysis & Path Integrals
-description: 1D Euclidean harmonic path-integral sampler, Mehler kernel, and zero-backdoor proofs.
+description:
+  1D harmonic path-integral sampler, SU(3) lattice gauge theory, 2D continuum Yang–Mills, and
+  zero-backdoor proofs.
 sidebar:
   order: 4
 ---
@@ -13,8 +15,8 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 
 1. **Alphabetical embedding**: `crates/botge-analysis` filters deduplicated non-overlay emotes,
    orders them by `(lowercase name, id)`, and maps index $i \in [0, M)$ onto $[-2, 2]$, so grid
-   neighbours are alphabetical neighbours. Above `1024` emotes the pool keeps a `1024`-emote slice
-   that always holds both endpoints: a window centred on them when they are at most `1024` apart,
+   neighbors are alphabetical neighbors. Above `1024` emotes the pool keeps a `1024`-emote slice
+   that always holds both endpoints: a window centered on them when they are at most `1024` apart,
    otherwise both endpoints plus evenly strided emotes between them.
 2. **Symmetric transfer action**: On $N \in [2, 14]$ interior time slices (default $7$) over horizon
    $T \in \{1, 2, 3, 4\}$ (default $2$) with frequency $\omega \in \{0.5, 1.0, 2.0\}$ (default
@@ -81,46 +83,53 @@ Euclidean harmonic lattice path integral between two non-overlay catalog endpoin
 The formal specification ([Dark PDF](/Botge/papers/botge-analysis.pdf) ·
 [Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
 [botge-analysis.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex))
-unifies three tiers built atop shared Lean foundations (`Embedding.lean` for affine grid
-projections, `TransferOperator.lean` for exponential-Gram and `SeparableKernel` reflection
-positivity, and `FixedInterval.lean` for $2^{-80}$ `decide +kernel` enclosures): Part I (the 1D
-harmonic Euclidean path integral above, extended with folded Gibbs pushforward and 1D Neumann cosine
-Poisson duality, exact Gaussian MGF and lattice Schwinger--Dyson IBP identities, global
-$\mathcal{O}(a^2)$ convergence rates and directional biases, even-$N$ midpoint mirror symmetry,
-multi-slice Osterwalder--Schrader reflection positivity with Feynman--Kac iterated kernels and
-periodic thermal circle trace, Cauchy--Schwarz effective-mass monotonicity, $T_{a,\omega}$ lattice
-Hermite diagonalization, and multi-step spectral gap invariance), Part II (2D $\mathrm{SU}(3)$
-Wilson lattice gauge theory on $L_r, L_t \in [2, 6]$ with $\mathbb{Z}_3$ center $\zeta^3 = 1$,
-Steiner deltoid, Weyl integration and characters, Bars--Creutz series, Migdal torus/sphere
-expansions, continuum $\mathrm{YM}_2$ Casimir scaling and Cartan-torus Gaussian bridge, and
-Osterwalder--Schrader reflection positivity), and Part III ($D$-dimensional $\mathrm{SU}(3)$
-strong-coupling theory for $D \ge 2$, proving non-Abelian 3-cube Bianchi identities, volume-uniform
-Elitzur and center vanishing, $D$-dim OS reflection positivity and spatial transfer trace, abstract
-Kotecký–Preiss polymer expansion via Penrose trees, Klarner lattice-animal and girth bounds,
-Wilson/Polyakov area laws with string-tension lower bound $\sigma_{\mathrm{sc}}(D, \beta) > 0$,
-exponential clustering of the inverse-Boltzmann plaquette correlator at rate at least $m_G(D,
-\beta) > 0$, weak-coupling $D=2$/Abelian/Cartan bridges, and six $D \in \{3, 4\}$ strong-coupling
-certificates; the HTTP sidecar implements Part I and the Part II mosaic sampler, while Part III is
-formal specification only). The strong-coupling results are classical (Osterwalder–Seiler, 1978);
-the contribution is their kernel-checked formalization. All of it holds at fixed lattice spacing and
-says nothing about continuum Yang–Mills theory or its mass gap.
+unifies four tiers built atop shared Lean foundations (`Embedding.lean` for affine grid projections,
+`TransferOperator.lean` for exponential-Gram and `SeparableKernel` reflection positivity, and
+`FixedInterval.lean` for $2^{-80}$ `decide +kernel` enclosures): Part I (the 1D harmonic Euclidean
+path integral above, extended with folded Gibbs pushforward and 1D Neumann cosine Poisson duality,
+exact Gaussian MGF and lattice Schwinger–Dyson IBP identities, global $\mathcal{O}(a^2)$ convergence
+rates and directional biases, even-$N$ midpoint mirror symmetry, multi-slice Osterwalder–Schrader
+reflection positivity with Feynman–Kac iterated kernels and periodic thermal circle trace,
+Cauchy–Schwarz effective-mass monotonicity, $T_{a,\omega}$ lattice Hermite diagonalization, and
+multi-step spectral gap invariance), Part II (2D $\mathrm{SU}(3)$ Wilson lattice gauge theory on
+$L_r, L_t \in [2, 6]$ with $\mathbb{Z}_3$ center $\zeta^3 = 1$, Steiner deltoid, Weyl integration
+and characters, Bars–Creutz series, Migdal torus/sphere expansions, continuum $\mathrm{YM}_2$
+Casimir scaling and Cartan-torus Gaussian bridge, and Osterwalder–Schrader reflection positivity),
+Part III ($D$-dimensional $\mathrm{SU}(3)$ strong-coupling theory for $D \ge 2$, proving non-Abelian
+3-cube Bianchi identities, volume-uniform Elitzur and center vanishing, $D$-dim OS reflection
+positivity and spatial transfer trace, abstract Kotecký–Preiss polymer expansion via Penrose trees,
+Klarner lattice-animal and girth bounds, Wilson/Polyakov area laws with string-tension lower bound
+$\sigma_{\mathrm{sc}}(D, \beta) > 0$, exponential clustering of the inverse-Boltzmann plaquette
+correlator at rate at least $m_G(D, \beta) > 0$, weak-coupling $D=2$/Abelian/Cartan bridges, and six
+$D \in \{3, 4\}$ strong-coupling certificates), and Part IV (2D continuum $\mathrm{SU}(3)$ integral
+geometry linked to Part II by the $t = 6\tau$ torus bridge: strict heat-kernel positivity and
+semigroup flow, $\mathbb{Z}_3$-graded pair-of-pants sewing and handle gluing, triple-Bernoulli
+Witten moduli volumes and parabolic Jeffrey–Kirwan wall crossing, exact $\mathrm{SU}(3)$ Weingarten
+calculus and Makeenko–Migdal loop equations including the negative interior-lobe Limaçon loop,
+algebraic cofactor HCIZ integration, 2D $A_2$ Poisson instanton duality on $S^2$ and $T^2$, and nine
+signed $2^{-80}$ certificates). The HTTP sidecar implements Part I and the Part II mosaic sampler,
+while Parts III and IV are formal specification only (with `/gauge-emote confine` drawing Part III's
+certified rows). The strong-coupling results are classical (Osterwalder–Seiler, 1978); the
+contribution is their kernel-checked formalization. All of it holds at fixed lattice spacing in $D
+\ge 3$ and says nothing about four-dimensional continuum Yang–Mills theory or its mass gap.
 
-- **Lean 4 + Mathlib (`analysis/proofs/lean/`)**: zero-backdoor formalization mapping all 26 `.tex`
-  labels (8 Part I, 10 Part II, 8 Part III) in `BotgeAnalysisLean.Paper`, with precomputed $2^{-80}$
-  witness-enclosure modules (`SU3CertData.lean`, `SU3DCertData.lean`). Rechecked per module by
-  `leanchecker`, audited in a single pass by memoized `audit_axioms --write-owned` at
-  `trustLevel = 0` (`propext`, `Classical.choice`, `Quot.sound`), checked for `owned.txt` and
-  `export.ndjson` theorem completeness, and verified by 5-kernel `--paranoid` replay
-  (`leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, `nanoda_bin`; pass `--skip-nanoda`
-  to omit `nanoda_bin`).
+- **Lean 4 + Mathlib (`analysis/proofs/lean/`)**: zero-backdoor formalization mapping all 35 `.tex`
+  labels (8 Part I, 10 Part II, 8 Part III, 9 Part IV) in `BotgeAnalysisLean.Paper`, with
+  precomputed $2^{-80}$ witness/data modules (`SU3CertData.lean`, `SU3DCertData.lean`,
+  `SU3IVCertData.lean`). Rechecked per module by `leanchecker`, audited in a single pass by memoized
+  `audit_axioms --write-owned` at `trustLevel = 0` (`propext`, `Classical.choice`, `Quot.sound`),
+  checked for `owned.txt` and `export.ndjson` theorem completeness, and verified by 5-kernel
+  `--paranoid` replay (`leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, `nanoda_bin`;
+  pass `--skip-nanoda` to omit `nanoda_bin`).
 - **Specification export (`analysis/proofs/spec.json`)**: generated by
   `BotgeAnalysisLean/ExportSpec.lean`, embedded in `crates/botge-analysis` via `include_str!` for
   Miri parity, and cross-checked by `analysis_tex.py` across Part I's 7 evaluated rows, Part II's 9
-  couplings, and Part III's 6 $D \in \{3, 4\}$ strong-coupling rows.
+  couplings, Part III's 6 $D \in \{3, 4\}$ strong-coupling rows, and Part IV's 9 signed rows.
 - **SymPy, Z3 & 50-digit mpmath (`analysis/proofs/symbolic/`)**: symbolic saddle split, Mehler
-  prefactor/Green's inverse, $\mathrm{SU}(3)$ irreps/deltoid/Pieri/Abelian Bianchi/Cartan Laplacian
-  checks, Z3 domain bounds, and 50-digit continuum convergence, Hermite transfer spectrum,
-  Cartan-torus factorization, and $D \in \{3, 4\}$ strong-coupling certificates.
+  prefactor/Green's inverse, $\mathrm{SU}(3)$ irreps/deltoid/Pieri/Abelian Bianchi/Cartan Laplacian,
+  Weingarten/Makeenko–Migdal/HCIZ Schur/Vandermonde checks, Z3 domain bounds, and 50-digit continuum
+  convergence, Hermite transfer spectrum, Cartan-torus factorization, $A_2$ Poisson instanton
+  duality, and Parts III–IV certified tables.
 
 ```sh
 uv sync --locked --group dev --group proofs --extra analysis

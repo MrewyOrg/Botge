@@ -21,6 +21,7 @@ from verify_analysis_symbolic import (  # noqa: E402
     verify_spec_mpmath,
     verify_su3_embedding_z3,
     verify_su3d_sympy_z3_mpmath,
+    verify_su3iv_spec_mpmath,
 )
 
 
@@ -80,3 +81,22 @@ def test_mpmath_rejects_corrupted_spec_window() -> None:
     spec_su3d_len['su3d_evaluated_rows'] = spec_su3d_len['su3d_evaluated_rows'][:-1]
     with pytest.raises(ValueError, match='Expected 6 Part III rows'):
         verify_su3d_sympy_z3_mpmath(spec_su3d_len)
+
+    spec_iv_neg = deepcopy(load_spec())
+    spec_iv_neg['su3iv_evaluated_rows'][6]['val_hi_1e6'] = spec_iv_neg['su3iv_evaluated_rows'][6][
+        'val_lo_1e6'
+    ]
+    with pytest.raises(ValueError, match='Part IV row 7'):
+        verify_su3iv_spec_mpmath(spec_iv_neg)
+
+    spec_iv_pos = deepcopy(load_spec())
+    spec_iv_pos['su3iv_evaluated_rows'][0]['val_lo_1e6'] = spec_iv_pos['su3iv_evaluated_rows'][0][
+        'val_hi_1e6'
+    ]
+    with pytest.raises(ValueError, match='Part IV row 1'):
+        verify_su3iv_spec_mpmath(spec_iv_pos)
+
+    spec_iv_len = deepcopy(load_spec())
+    spec_iv_len['su3iv_evaluated_rows'] = spec_iv_len['su3iv_evaluated_rows'][:-1]
+    with pytest.raises(ValueError, match='Expected 9 Part IV rows'):
+        verify_su3iv_spec_mpmath(spec_iv_len)

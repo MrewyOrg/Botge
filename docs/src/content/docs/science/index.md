@@ -32,7 +32,7 @@ outcome.
 | --------- | ------------------------- | ------------------- | ---------- | -------------------- |
 | Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 11         | SymPy/Z3             |
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`     | 7 (10 thm) | SymPy/Z3, 5,120 cert |
-| Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 26 (I-III) | SymPy/Z3, 50d mpmath |
+| Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean` | 12         | SymPy/Z3, mpmath     |
 | Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`  | 18         | SymPy/Z3, 50d mpmath |
 
@@ -71,7 +71,7 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Organic Chemistry Emotes**: [Dark PDF](/Botge/papers/botge-chemistry.pdf) ·
   [Light PDF](/Botge/papers/botge-chemistry-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex)
-- **Analysis & Lattice Gauge Theory**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
+- **Analysis, Lattice Gauge Theory & 2D Yang–Mills**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
   [Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)
 - **Robotics Compose Arm**: [Dark PDF](/Botge/papers/botge-robotics.pdf) ·

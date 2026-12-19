@@ -10,9 +10,9 @@ linter settings, `--paranoid` multi-kernel verification, and benchmarks.
   `Lean.ofReduceBool`, `Lean.trustCompiler`, `unsafe`, `@[implemented_by]`, `@[extern]`,
   `set_option`, or `#print axioms`. `lake exe audit_axioms --write-owned` reports only `propext`,
   `Classical.choice`, and `Quot.sound`; per-module `leanchecker` and 5-kernel `--paranoid` replay
-  validate all 26 `.tex` theorems; `BotgeAnalysisLean/ExportSpec.lean` exports
+  validate all 35 `.tex` theorems; `BotgeAnalysisLean/ExportSpec.lean` exports
   `analysis/proofs/spec.json` byte-for-byte. Reuse Mathlib lemmas instead of re-proving them.
-- Scope covers three formally verified Euclidean path-integral tiers sharing `Embedding.lean`,
+- Scope covers four formally verified Euclidean path-integral tiers sharing `Embedding.lean`,
   `TransferOperator.lean`, and `FixedInterval.lean`:
   - Part I (runtime + proofs): 1D harmonic Euclidean path integral with symmetric transfer-kernel
     action $S_N(\phi_1, \dots, \phi_N; x_a, x_b)$, closed-form hyperbolic saddle, exact
@@ -43,6 +43,17 @@ linter settings, `--paranoid` multi-kernel verification, and benchmarks.
     correlator decay (rate lower bound $m_G(D,\beta)$; not a transfer spectral gap), weak-coupling
     $D=2$ / Abelian Bianchi / Cartan-Laplacian bridges, and 6 kernel-checked $2^{-80}$ ($10^{-6}$)
     strong-coupling certificates in $D \in \{3, 4\}$.
+  - Part IV (formal specification only): 2D continuum $\mathrm{SU}(3)$ Yang--Mills integral geometry
+    linked to Part II by the $t = 6\tau$ torus bridge, covering strict heat-kernel positivity and
+    semigroup flow (`SU3HeatKernel.lean`), $\mathbb{Z}_3$-graded pair-of-pants sewing and handle
+    gluing (`SU3GenusHolonomy.lean`), triple-Bernoulli Witten moduli volumes
+    (`SU3BernoulliVolumes.lean`), parabolic Jeffrey--Kirwan wall crossing
+    (`SU3ParabolicChambers.lean`), exact $\mathrm{SU}(3)$ Weingarten calculus
+    (`SU3Weingarten.lean`), Makeenko--Migdal loop equations (`SU3MakeenkoMigdal.lean`,
+    `SU3LoopObservables.lean`), algebraic cofactor HCIZ integration (`SU3PolyIrrep.lean`,
+    `SU3HCIZ.lean`), 2D $A_2$ Poisson instanton duality on $S^2$ and $T^2$ (`SU3A2Poisson.lean`,
+    `SU3PoissonInstanton.lean`, `SU3TorusPoisson.lean`), and 9 signed kernel-checked $2^{-80}$
+    ($10^{-6}$) certificates (`SU3IVCertData.lean`, `SU3IVCertBounds.lean`).
 - Lean: set the license header through `[leanOptions]` in `lakefile.toml`, keep `defaultTargets`
   library-only (`['BotgeAnalysisLean']`), write lint options with an unquoted `weak.` prefix, and
   regenerate imports with `#min_imports` after edits.
