@@ -46,7 +46,7 @@ def leanchecker_modules(root: Path) -> tuple[str, ...]:
 
 
 def verify_export_spec(root: Path, *, lake: str) -> None:
-    """Ensure `quantum/proofs/spec.json` matches Lean's `ExportSpec` output byte-for-byte."""
+    """Ensure `quantum/proofs/spec.json` matches Lean's `ExportSpec` parsed JSON output."""
     lean_root = root / 'quantum' / 'proofs' / 'lean'
     common.verify_export_spec(
         ExportSpecTarget(
@@ -54,6 +54,7 @@ def verify_export_spec(root: Path, *, lake: str) -> None:
             lean_root=lean_root,
             spec_path=root / 'quantum' / 'proofs' / 'spec.json',
             export_module='BotgeLean.ExportSpec',
+            parse_json=True,
         ),
         lake=lake,
         run_cmd=run_proof_cmd,

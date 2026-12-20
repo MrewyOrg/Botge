@@ -302,7 +302,7 @@ def test_verify_export_spec_detects_drift(tmp_path: Path) -> None:
         quantum.verify_export_spec(tmp_path, lake='lake')
 
     spec_path = spec_dir / 'spec.json'
-    spec_path.write_text('{"ok": true}\n', encoding='utf-8')
+    spec_path.write_text('{\n  "ok": true\n}\n', encoding='utf-8')
     fake_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": true}\n', 'stderr': ''})()
     with (
         patch.object(quantum, 'run_proof_cmd') as run_mock,
