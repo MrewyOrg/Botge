@@ -37,6 +37,11 @@ app.command(
     help='Run orbital proof checks (`lean`, `symbolic`, `rust`, `tex`).',
 )
 app.command(
+    'botge_dev.proofs.pqc:pqc_command',
+    name='pqc',
+    help='Run post-quantum cryptography proof checks (`lean`, `symbolic`, `tex`).',
+)
+app.command(
     'botge_dev.proofs.common:scan_lean_command',
     name='scan-lean',
     help='Run the static Lean hygiene scan on the given files without invoking Lake.',

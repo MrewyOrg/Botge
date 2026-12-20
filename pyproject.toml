@@ -89,6 +89,7 @@ include = [
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
   'orbital/proofs/symbolic',
+  'pqc/proofs/symbolic',
 ]
 exclude = ['.venv', '.agents/references/cache']
 pythonVersion = '3.15'
@@ -103,6 +104,7 @@ extraPaths = [
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
   'orbital/proofs/symbolic',
+  'pqc/proofs/symbolic',
   'tests/python',
 ]
 venvPath = '.'
@@ -118,6 +120,7 @@ pythonpath = [
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
   'orbital/proofs/symbolic',
+  'pqc/proofs/symbolic',
   'tests/python',
 ]
 testpaths = [
@@ -127,6 +130,7 @@ testpaths = [
   'chemistry/proofs/symbolic/tests',
   'robotics/proofs/symbolic/tests',
   'orbital/proofs/symbolic/tests',
+  'pqc/proofs/symbolic/tests',
 ]
 
 [tool.uv]
