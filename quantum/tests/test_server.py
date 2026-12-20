@@ -1,10 +1,12 @@
 """Offline and Q#-backed unit tests for the Botge quantum sidecar."""
 
+import base64
 import json
 import os
 import re
 import sys
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -120,6 +122,7 @@ class StubRunner:
         self.release = release
         self.error = error
         self.calls: list[tuple[int, int, int, int]] = []
+        self.talbot_calls: list[tuple[int, int, float]] = []
         self.initialized = 0
         self.closed = 0
         self.active = 0
@@ -151,6 +154,25 @@ class StubRunner:
             if len(self.batches) > 1:
                 return self.batches.pop(0)
             return self.batches[0]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_talbot(self, shots: int, bits: int, tau: float) -> object:
+        """Track Talbot calls and return deterministic scripted shots."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.talbot_calls.append((shots, bits, tau))
+        try:
+            if self.entered is not None:
+                self.entered.set()
+            if self.release is not None and not self.release.wait(timeout=5.0):
+                msg = 'Timed out waiting for test barrier release'
+                raise RuntimeError(msg)
+            if self.error is not None:
+                raise self.error
+            return [shot(0, bits, 0, bits) for _ in range(shots)]
         finally:
             with self._state_lock:
                 self.active -= 1
@@ -500,6 +522,86 @@ class SidecarApiTests(unittest.TestCase):
         self.assertEqual(server.MAX_STEPS, budget['max_level'])
         self.assertEqual(server.DEFAULT_STEPS, budget['default_level'])
 
+    def test_talbot_auth_and_validation(self) -> None:
+        """POST /v1/talbot enforces bearer auth and strict request validation."""
+        stub = StubRunner([[]])
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
+        with client_for(app, authorized=False) as client:
+            unauth = client.post('/v1/talbot', json={'mode': 'sweep', 'emote_name': 'Pog'})
+            self.assertEqual(unauth.status_code, 401)
+        invalid_payloads: tuple[dict[str, object], ...] = (
+            {'mode': 'frame', 'emote_name': 'Pog'},
+            {'mode': 'frame', 'tau': -0.1, 'emote_name': 'Pog'},
+            {'mode': 'frame', 'tau': 1.1, 'emote_name': 'Pog'},
+            {'mode': 'frame', 'tau': True, 'emote_name': 'Pog'},
+            {'mode': 'sweep', 'tau': 0.5, 'emote_name': 'Pog'},
+            {'mode': 'sweep', 'bits': 5, 'emote_name': 'Pog'},
+            {'mode': 'sweep', 'size': 5, 'emote_name': 'Pog'},
+            {'mode': 'sweep', 'emote_name': 'Pog', 'extra': 1},
+            {'mode': 'sweep', 'emote_name': 'Pog', 'sprite_b64': 'not-base64!!!'},
+        )
+        with client_for(app) as client:
+            for payload in invalid_payloads:
+                with self.subTest(payload=payload):
+                    resp = client.post('/v1/talbot', json=payload)
+                    self.assertEqual(resp.status_code, 422, resp.text)
+        self.assertEqual(stub.talbot_calls, [])
+
+    def test_talbot_frame_and_sweep_modes_and_diagram(self) -> None:
+        """Offline /v1/talbot returns exact counts, media MIME, and optional carpet PNG."""
+        stub = StubRunner([[]])
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
+        with client_for(app) as client:
+            frame_resp = client.post(
+                '/v1/talbot',
+                json={'mode': 'frame', 'tau': 0.25, 'tau_label': '1/4', 'emote_name': 'Pog'},
+            )
+            self.assertEqual(frame_resp.status_code, 200, frame_resp.text)
+            body = frame_resp.json()
+            self.assertEqual(body['mode'], 'frame')
+            self.assertEqual(body['qubits'], 8)
+            self.assertEqual(body['grid_size'], 16)
+            self.assertEqual(body['total_shots'], server.TALBOT_FRAME_SHOTS)
+            self.assertEqual(body['media_mime'], 'image/png')
+            self.assertIsNone(body['diagram_png_b64'])
+            self.assertTrue(base64.b64decode(str(body['media_b64'])).startswith(b'\x89PNG'))
+            self.assertEqual(len(stub.talbot_calls), 1)
+
+            sweep_resp = client.post(
+                '/v1/talbot',
+                json={'mode': 'sweep', 'emote_name': 'Pog', 'diagram': True, 'size': 1},
+            )
+            self.assertEqual(sweep_resp.status_code, 200, sweep_resp.text)
+            sbody = sweep_resp.json()
+            self.assertEqual(sbody['mode'], 'sweep')
+            self.assertEqual(sbody['media_mime'], 'image/webp')
+            self.assertEqual(sbody['total_shots'], 16 * server.TALBOT_SWEEP_SHOTS_PER_FRAME)
+            self.assertIsNotNone(sbody['diagram_png_b64'])
+            self.assertTrue(base64.b64decode(str(sbody['diagram_png_b64'])).startswith(b'\x89PNG'))
+            self.assertEqual(len(stub.talbot_calls), 17)
+
+    def test_talbot_deadline_and_busy_fail_closed_with_503(self) -> None:
+        """Exhausted Talbot deadline or busy lock returns HTTP 503 with zero fallback."""
+        stub = StubRunner([[]])
+        lock = threading.Lock()
+        request = server.TalbotRequest(mode='frame', tau=0.25, emote_name='Pog')
+        with self.assertRaises(HTTPException) as raised:
+            server.sample_talbot(request, stub, lock, deadline=5.0, clock=lambda: 5.0)
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertEqual(raised.exception.detail, server.TALBOT_EXHAUSTED_DETAIL)
+        self.assertFalse(lock.locked())
+        self.assertEqual(stub.talbot_calls, [])
+
+        with (
+            patch.object(server, 'QUEUE_WAIT_SECONDS', 0.01),
+            lock,
+            self.assertRaises(HTTPException) as busy,
+        ):
+            server.sample_talbot(request, stub, lock)
+        self.assertEqual(busy.exception.status_code, 503)
+        self.assertEqual(busy.exception.detail, server.BUSY_DETAIL)
+        self.assertFalse(lock.locked())
+
 
 class LiveQSharpSidecarTests(unittest.TestCase):
     """Exercise the real `QSharpEntangleRunner` lifecycle and sampling bounds."""
@@ -566,6 +668,37 @@ class LiveQSharpSidecarTests(unittest.TestCase):
                     if isinstance(base_idx, int) and isinstance(overlay_idx, int):
                         self.assertIn(base_idx, range(base_size))
                         self.assertIn(overlay_idx, range(overlay_size))
+
+    def test_live_qsharp_talbot_frame_and_sweep(self) -> None:
+        """Verify live 8-qubit SampleTalbot2D frame and 16x256 sweep under deadline."""
+        app = server.create_app(secret=TEST_SECRET, runner=self.live_runner)
+        with client_for(app) as client:
+            start = time.monotonic()
+            frame_resp = client.post(
+                '/v1/talbot',
+                json={'mode': 'frame', 'tau': 0.25, 'tau_label': '1/4', 'emote_name': 'Pog'},
+            )
+            frame_elapsed = time.monotonic() - start
+            self.assertEqual(frame_resp.status_code, 200, frame_resp.text)
+            frame_body = frame_resp.json()
+            self.assertEqual(frame_body['total_shots'], 1024)
+            self.assertEqual(frame_body['media_mime'], 'image/png')
+            self.assertLess(frame_elapsed, 10.0)
+            frames = cast('list[dict[str, object]]', frame_body['frames'])
+            self.assertAlmostEqual(float(str(frames[0]['pr_2d'])), 4.0, delta=0.6)
+
+            start = time.monotonic()
+            sweep_resp = client.post(
+                '/v1/talbot',
+                json={'mode': 'sweep', 'emote_name': 'Pog', 'diagram': True, 'size': 2},
+            )
+            sweep_elapsed = time.monotonic() - start
+            self.assertEqual(sweep_resp.status_code, 200, sweep_resp.text)
+            sweep_body = sweep_resp.json()
+            self.assertEqual(sweep_body['total_shots'], 4096)
+            self.assertEqual(sweep_body['media_mime'], 'image/webp')
+            self.assertIsNotNone(sweep_body['diagram_png_b64'])
+            self.assertLess(sweep_elapsed, server.SAMPLE_DEADLINE_SECONDS)
 
 
 if __name__ == '__main__':

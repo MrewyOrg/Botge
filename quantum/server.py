@@ -1,6 +1,8 @@
 """CPU-only FastAPI sidecar sampling Botge's spectral Bell circuit under `TargetProfile.Base`."""
 
+import base64
 import gc
+import math
 import os
 import sys
 import threading
@@ -11,8 +13,17 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Protocol, Self, SupportsInt, cast
 
+import depict
 from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictFloat,
+    StrictInt,
+    model_validator,
+)
 from sidecar_auth import (
     DOCS_URL,
     OPENAPI_URL,
@@ -42,6 +53,33 @@ MAX_OVERLAY_POOL_SIZE: Final[int] = 128
 MAX_STEPS: Final[int] = 6
 DEFAULT_STEPS: Final[int] = 3
 REGISTER_COUNT: Final[int] = 2
+TALBOT_DEFAULT_BITS: Final[int] = 4
+TALBOT_MIN_BITS: Final[int] = 1
+TALBOT_MAX_BITS: Final[int] = 4
+TALBOT_FRAME_SHOTS: Final[int] = 1024
+TALBOT_SWEEP_SHOTS_PER_FRAME: Final[int] = 256
+TALBOT_EXHAUSTED_DETAIL: Final[str] = 'talbot sampling budget exhausted'
+TALBOT_DYADIC_TOL: Final[float] = 1e-9
+TALBOT_SWEEP_TAUS: Final[tuple[tuple[str, float], ...]] = (
+    ('0', 0.0),
+    ('1/32', 1.0 / 32.0),
+    ('1/16', 1.0 / 16.0),
+    ('1/10', 0.1),
+    ('1/8', 0.125),
+    ('1/5', 0.2),
+    ('1/4', 0.25),
+    ('1/3', 1.0 / 3.0),
+    ('1/2', 0.5),
+    ('2/3', 2.0 / 3.0),
+    ('3/4', 0.75),
+    ('4/5', 0.8),
+    ('7/8', 0.875),
+    ('9/10', 0.9),
+    ('15/16', 15.0 / 16.0),
+    ('31/32', 31.0 / 32.0),
+)
+TALBOT_NAME_MAX: Final[int] = 100
+TALBOT_LABEL_MAX: Final[int] = 24
 QUANTUM_ROOT: Final[Path] = Path(__file__).resolve().parent
 AUTH_ENV_VAR: Final[str] = 'BOTGE_QUANTUM_SECRET'
 
@@ -83,6 +121,65 @@ class EntangleResponse(BaseModel):
     overlay_index: int
 
 
+class TalbotRequest(BaseModel):
+    """Validated JSON payload for `POST /v1/talbot`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    mode: Literal['frame', 'sweep'] = 'sweep'
+    tau: StrictFloat | StrictInt | None = None
+    tau_label: str | None = Field(default=None, min_length=1, max_length=TALBOT_LABEL_MAX)
+    bits: Annotated[StrictInt, Field(ge=TALBOT_MIN_BITS, le=TALBOT_MAX_BITS)] = TALBOT_DEFAULT_BITS
+    emote_name: str = Field(min_length=1, max_length=TALBOT_NAME_MAX)
+    sprite_b64: str | None = None
+    diagram: StrictBool = False
+    size: Annotated[StrictInt, Field(ge=1, le=4)] = depict.DEFAULT_SIZE
+
+    @model_validator(mode='after')
+    def enforce_mode_tau(self) -> Self:
+        """Require `tau` in `[0, 1]` for `frame` mode and forbid it in `sweep` mode."""
+        if self.mode == 'frame':
+            if self.tau is None or not math.isfinite(self.tau) or not 0.0 <= self.tau <= 1.0:
+                msg = 'frame mode requires finite tau in [0.0, 1.0]'
+                raise ValueError(msg)
+        elif self.tau is not None:
+            msg = 'sweep mode must omit tau'
+            raise ValueError(msg)
+        return self
+
+
+class TalbotFrameCounts(BaseModel):
+    """Raw Q#-measured counts and empirical metrics for one Talbot frame."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    tau_label: str
+    tau: float
+    shots: int
+    x_counts: list[int]
+    y_counts: list[int]
+    grid: list[list[int]]
+    pr_2d: float
+    entropy_2d: float
+    bell_mi_bits: float
+    regime: str
+
+
+class TalbotResponse(BaseModel):
+    """JSON payload returned by `POST /v1/talbot`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    mode: Literal['frame', 'sweep']
+    qubits: int
+    grid_size: int
+    total_shots: int
+    frames: list[TalbotFrameCounts]
+    media_mime: Literal['image/png', 'image/webp']
+    media_b64: str
+    diagram_png_b64: str | None = None
+
+
 class HealthResponse(BaseModel):
     """JSON payload returned by `GET /healthz`."""
 
@@ -117,6 +214,9 @@ class ShotRunner(Protocol):
     def run_entangle(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
         """Execute `shots` of `EntangleStack` and return raw shot results."""
 
+    def run_talbot(self, shots: int, bits: int, tau: float) -> object:
+        """Execute `shots` of `SampleTalbot2D` and return raw shot results."""
+
     def close(self) -> None:
         """Release any thread or simulator resources held by the runner."""
 
@@ -134,6 +234,7 @@ class QSharpEntangleRunner:
         self._executor: ThreadPoolExecutor | None = None
         self._run_fn: Callable[..., object] | None = None
         self._callable: object | None = None
+        self._talbot_callable: object | None = None
         self._result_type: type | None = None
 
     @property
@@ -149,9 +250,13 @@ class QSharpEntangleRunner:
             self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='qdk-worker')
         return self._executor
 
-    def _init_on_worker(self) -> tuple[Callable[..., object], object]:
-        if self._run_fn is not None and self._callable is not None:
-            return self._run_fn, self._callable
+    def _init_on_worker(self) -> tuple[Callable[..., object], object, object]:
+        if (
+            self._run_fn is not None
+            and self._callable is not None
+            and self._talbot_callable is not None
+        ):
+            return self._run_fn, self._callable, self._talbot_callable
         os.environ['QDK_PYTHON_TELEMETRY'] = 'none'
         from qdk import qsharp  # noqa: PLC0415  # pyright: ignore[reportMissingTypeStubs]
 
@@ -161,6 +266,7 @@ class QSharpEntangleRunner:
         )
         from qdk.code.BotgeQuantum import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
             EntangleStack,  # pyright: ignore[reportUnknownVariableType]
+            SampleTalbot2D,  # pyright: ignore[reportUnknownVariableType]
         )
 
         self._run_fn = cast(
@@ -168,16 +274,22 @@ class QSharpEntangleRunner:
             qsharp.run,  # pyright: ignore[reportUnknownMemberType]
         )
         self._callable = cast('object', EntangleStack)
+        self._talbot_callable = cast('object', SampleTalbot2D)
         self._result_type = cast('type', qsharp.Result)
-        return self._run_fn, self._callable
+        return self._run_fn, self._callable, self._talbot_callable
 
     def _run_on_worker(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
-        run_fn, callable_obj = self._init_on_worker()
+        run_fn, callable_obj, _ = self._init_on_worker()
         return run_fn(callable_obj, shots, base_bits, overlay_bits, steps)
+
+    def _run_talbot_on_worker(self, shots: int, bits: int, tau: float) -> object:
+        run_fn, _, talbot_callable = self._init_on_worker()
+        return run_fn(talbot_callable, shots, bits, tau)
 
     def _reset_on_worker(self) -> None:
         self._run_fn = None
         self._callable = None
+        self._talbot_callable = None
         interp_mod = sys.modules.get('qdk._interpreter')
         if interp_mod is not None:
             clear_code = interp_mod.__dict__.get('_clear_code_module')
@@ -197,6 +309,10 @@ class QSharpEntangleRunner:
             .submit(self._run_on_worker, shots, base_bits, overlay_bits, steps)
             .result()
         )
+
+    def run_talbot(self, shots: int, bits: int, tau: float) -> object:
+        """Invoke `qsharp.run(SampleTalbot2D, ...)` on the Q# worker thread."""
+        return self._get_executor().submit(self._run_talbot_on_worker, shots, bits, tau).result()
 
     def close(self) -> None:
         """Release Q# handles on the worker thread and shut down the executor."""
@@ -321,6 +437,205 @@ def sample_entangle(
     )
 
 
+def _format_tau_label(tau: float, supplied: str | None) -> str:
+    if supplied is not None:
+        return supplied
+    for label, known in TALBOT_SWEEP_TAUS:
+        if abs(tau - known) <= TALBOT_DYADIC_TOL:
+            return label
+    return f'{tau:.4g}'
+
+
+def _classify_talbot_regime(tau: float, grid_size: int) -> str:
+    """Classify `tau` into its discrete Talbot revival regime on `Z/NZ`."""
+    if abs(tau) <= TALBOT_DYADIC_TOL or abs(tau - 1.0) <= TALBOT_DYADIC_TOL:
+        return 'integer revival (1x1)'
+    if abs(tau - 0.5) <= TALBOT_DYADIC_TOL:
+        return 'half-period revival (1x1 shifted)'
+    if abs(tau - 0.25) <= TALBOT_DYADIC_TOL or abs(tau - 0.75) <= TALBOT_DYADIC_TOL:
+        return 'dyadic revival (2x2)'
+    for numer in (1, 3, 5, 7):
+        if abs(tau - numer / 8.0) <= TALBOT_DYADIC_TOL:
+            return 'dyadic revival (4x4)'
+    mub_step = 1.0 / (2.0 * grid_size)
+    if abs((tau / mub_step) - round(tau / mub_step)) <= TALBOT_DYADIC_TOL:
+        return 'dyadic dispersion'
+    return 'non-dyadic fractal carpet'
+
+
+def _compute_talbot_metrics(
+    x_counts: list[int],
+    y_counts: list[int],
+    grid: list[list[int]],
+    total: int,
+) -> tuple[float, float, float]:
+    """Compute empirical `(PR_2D, H_2D bits, mutual_info bits)` from measured counts."""
+    inv_total = 1.0 / float(total)
+    inv_total_sq = inv_total * inv_total
+    sum_p_sq = 0.0
+    entropy = 0.0
+    mutual_info = 0.0
+    for row_idx, row in enumerate(grid):
+        py = y_counts[row_idx] * inv_total
+        for col_idx, count in enumerate(row):
+            if count <= 0:
+                continue
+            p_xy = count * inv_total
+            sum_p_sq += count * count * inv_total_sq
+            entropy -= p_xy * math.log2(p_xy)
+            px = x_counts[col_idx] * inv_total
+            denom = px * py
+            if denom > 0.0:
+                mutual_info += p_xy * math.log2(p_xy / denom)
+    pr_2d = 1.0 / sum_p_sq if sum_p_sq > 0.0 else 0.0
+    return pr_2d, entropy, max(0.0, mutual_info)
+
+
+def _measure_talbot_frame(
+    runner: ShotRunner,
+    *,
+    bits: int,
+    shots: int,
+    tau_label: str,
+    tau: float,
+) -> tuple[TalbotFrameCounts, depict.TalbotRenderFrame]:
+    """Run one `SampleTalbot2D` batch and summarize Q#-measured counts."""
+    result_type = runner.result_type
+    grid_size = 1 << bits
+    batch = runner.run_talbot(shots, bits, tau)
+    if not isinstance(batch, list):
+        msg = 'Expected list of shots from Q# runner'
+        raise TypeError(msg)
+    raw_shots = cast('list[object]', batch)
+    if len(raw_shots) != shots:
+        msg = f'Expected {shots} Talbot shots from Q# runner, got {len(raw_shots)}'
+        raise ValueError(msg)
+    x_counts = [0] * grid_size
+    y_counts = [0] * grid_size
+    grid = [[0] * grid_size for _ in range(grid_size)]
+    for raw_shot in raw_shots:
+        x_idx, y_idx = decode_shot(raw_shot, bits, bits, result_type)
+        x_counts[x_idx] += 1
+        y_counts[y_idx] += 1
+        grid[y_idx][x_idx] += 1
+    pr_2d, entropy_2d, mi_bits = _compute_talbot_metrics(x_counts, y_counts, grid, shots)
+    regime = _classify_talbot_regime(tau, grid_size)
+    counts_model = TalbotFrameCounts(
+        tau_label=tau_label,
+        tau=tau,
+        shots=shots,
+        x_counts=x_counts,
+        y_counts=y_counts,
+        grid=grid,
+        pr_2d=pr_2d,
+        entropy_2d=entropy_2d,
+        bell_mi_bits=mi_bits,
+        regime=regime,
+    )
+    render_frame = depict.TalbotRenderFrame(
+        tau_label=tau_label,
+        tau=tau,
+        grid_size=grid_size,
+        x_counts=tuple(x_counts),
+        y_counts=tuple(y_counts),
+        grid=tuple(tuple(row) for row in grid),
+        pr_2d=pr_2d,
+        entropy_2d=entropy_2d,
+        regime=regime,
+    )
+    return counts_model, render_frame
+
+
+def sample_talbot(
+    request: TalbotRequest,
+    runner: ShotRunner,
+    lock: SamplingLock,
+    *,
+    deadline: float | None = None,
+    clock: Callable[[], float] | None = None,
+) -> TalbotResponse:
+    """Sample 2D Talbot revivals via Q# under the bounded lock with zero classical fallback."""
+    now = time.monotonic if clock is None else clock
+    field_px = depict.SIZE_CANVAS[request.size]
+    try:
+        sprite = depict.decode_sprite(request.sprite_b64, field_px // 2)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+    if request.mode == 'frame':
+        assert_tau = 0.0 if request.tau is None else request.tau
+        targets: tuple[tuple[str, float], ...] = (
+            (_format_tau_label(assert_tau, request.tau_label), assert_tau),
+        )
+        shots_per_frame = TALBOT_FRAME_SHOTS
+    else:
+        targets = TALBOT_SWEEP_TAUS
+        shots_per_frame = TALBOT_SWEEP_SHOTS_PER_FRAME
+
+    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
+    measured: list[TalbotFrameCounts] = []
+    render_frames: list[depict.TalbotRenderFrame] = []
+    try:
+        limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
+        for label, tau_val in targets:
+            if now() >= limit:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail=TALBOT_EXHAUSTED_DETAIL,
+                )
+            counts_model, render_frame = _measure_talbot_frame(
+                runner,
+                bits=request.bits,
+                shots=shots_per_frame,
+                tau_label=label,
+                tau=tau_val,
+            )
+            measured.append(counts_model)
+            render_frames.append(render_frame)
+            if now() >= limit:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail=TALBOT_EXHAUSTED_DETAIL,
+                )
+    finally:
+        lock.release()
+
+    if request.mode == 'frame':
+        media = depict.render_talbot_frame_png(
+            render_frames[0],
+            sprite,
+            request.emote_name,
+            size=request.size,
+        )
+        media_mime: Literal['image/png', 'image/webp'] = 'image/png'
+    else:
+        media = depict.render_talbot_sweep_webp(
+            render_frames,
+            sprite,
+            request.emote_name,
+            size=request.size,
+        )
+        media_mime = 'image/webp'
+
+    diagram_bytes = depict.render_talbot_carpet_png(render_frames) if request.diagram else None
+    return TalbotResponse(
+        mode=request.mode,
+        qubits=2 * request.bits,
+        grid_size=1 << request.bits,
+        total_shots=shots_per_frame * len(targets),
+        frames=measured,
+        media_mime=media_mime,
+        media_b64=base64.b64encode(media).decode('ascii'),
+        diagram_png_b64=(
+            None if diagram_bytes is None else base64.b64encode(diagram_bytes).decode('ascii')
+        ),
+    )
+
+
 def create_app(
     *,
     secret: str | None = None,
@@ -368,6 +683,11 @@ def create_app(
     def entangle(payload: EntangleRequest) -> EntangleResponse:
         """Sample an entangled base and overlay emote index pair."""
         return sample_entangle(payload, active_runner, run_lock)
+
+    @application.post('/v1/talbot')
+    def talbot(payload: TalbotRequest) -> TalbotResponse:
+        """Sample 2D Talbot revivals and render the measured emote revival media."""
+        return sample_talbot(payload, active_runner, run_lock)
 
     return application
 

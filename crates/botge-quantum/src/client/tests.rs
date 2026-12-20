@@ -267,3 +267,89 @@ async fn accepts_only_http_urls_with_a_host() -> Result<()> {
   assert!(error.source().is_some());
   Ok(())
 }
+
+#[tokio::test]
+async fn posts_talbot_requests_and_maps_budget_exhaustion() -> Result<()> {
+  use crate::{
+    Diagram, Size, TALBOT_DEFAULT_BITS, TALBOT_FRAME_SHOTS, TalbotConfig, TalbotMode, TalbotPlan,
+    TalbotTau,
+  };
+
+  let plan = TalbotPlan::new(
+    "Pog".into(),
+    TalbotConfig {
+      mode: TalbotMode::Frame(TalbotTau::parse("1/4").map_err(anyhow::Error::msg)?),
+      bits: TALBOT_DEFAULT_BITS,
+      diagram: Diagram::Omit,
+      size: Size::default(),
+    },
+  );
+  let mut grid = vec![vec![0u32; 16]; 16];
+  let mut x_counts = vec![0u32; 16];
+  let mut y_counts = vec![0u32; 16];
+  *grid
+    .first_mut()
+    .and_then(|row| row.first_mut())
+    .ok_or_else(|| anyhow::anyhow!("grid empty"))? = TALBOT_FRAME_SHOTS;
+  *x_counts
+    .first_mut()
+    .ok_or_else(|| anyhow::anyhow!("x_counts empty"))? = TALBOT_FRAME_SHOTS;
+  *y_counts
+    .first_mut()
+    .ok_or_else(|| anyhow::anyhow!("y_counts empty"))? = TALBOT_FRAME_SHOTS;
+  let body = json!({
+    "mode": "frame",
+    "qubits": 8,
+    "grid_size": 16,
+    "total_shots": TALBOT_FRAME_SHOTS,
+    "frames": [{
+      "tau_label": "1/4",
+      "tau": 0.25,
+      "shots": TALBOT_FRAME_SHOTS,
+      "x_counts": x_counts,
+      "y_counts": y_counts,
+      "grid": grid,
+      "pr_2d": 1.0,
+      "entropy_2d": 0.0,
+      "bell_mi_bits": 0.0,
+      "regime": "dyadic revival (2x2)"
+    }],
+    "media_mime": "image/png",
+    "media_b64": "iVBORw0KGgoAAAANSUhEUg==",
+    "diagram_png_b64": null
+  })
+  .to_string();
+  let router = Router::new().route(
+    "/v1/talbot",
+    post(move || {
+      let body = body.clone();
+      async move { (AxumStatus::OK, body) }
+    }),
+  );
+  let server = TestServer::start(router).await?;
+  let client = QuantumClient::new(&server.origin, Secret::new("hunter2"))?;
+  assert_eq!(
+    client.talbot_endpoint.as_str(),
+    format!("{}/v1/talbot", server.origin.as_str().trim_end_matches('/'))
+  );
+  let response = client.talbot(&plan.request(None)).await?;
+  let verified = plan.resolve(response)?;
+  assert_eq!(verified.filename(), "talbot-emote.png");
+
+  let exhausted = Router::new().route(
+    "/v1/talbot",
+    post(|| async {
+      (
+        AxumStatus::SERVICE_UNAVAILABLE,
+        json!({"detail": TALBOT_EXHAUSTED_DETAIL}).to_string(),
+      )
+    }),
+  );
+  let exhausted_server = TestServer::start(exhausted).await?;
+  let exhausted_client = QuantumClient::new(&exhausted_server.origin, None)?;
+  assert_eq!(
+    exhausted_client.talbot(&plan.request(None)).await,
+    Err(QuantumError::Exhausted)
+  );
+  Ok(())
+}

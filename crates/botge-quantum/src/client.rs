@@ -1,13 +1,13 @@
-//! The bounded HTTP client for the Q# sidecar's `POST /v1/entangle`.
+//! The bounded HTTP client for the Q# sidecar's `POST /v1/entangle` and `POST /v1/talbot`.
 
 use core::{error::Error, fmt};
 use std::time::Duration;
 
 use reqwest::{Response, StatusCode, Url, redirect::Policy};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tokio::sync::Semaphore;
 
-use crate::{EntangleRequest, QuantumError, Sample, Secret};
+use crate::{EntangleRequest, QuantumError, Sample, Secret, TalbotRequest, TalbotResponse};
 
 /// Whole-request deadline, including time queued behind the sidecar's sampling lock.
 ///
@@ -19,20 +19,27 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 /// Requests that may wait on the sidecar at once; it serializes sampling behind one lock.
 const MAX_IN_FLIGHT: usize = 4;
 
-/// Largest response body read; a valid sample is under 100 bytes.
+/// Largest response body read for `/v1/entangle`; a valid sample is under 100 bytes.
 const MAX_BODY_BYTES: usize = 1024;
+
+/// Largest response body read for `/v1/talbot` (base64 animated WebP + optional carpet + counts).
+const MAX_TALBOT_BODY_BYTES: usize = 4 * 1024 * 1024;
 
 /// The `detail` of the sidecar's HTTP 503 when rejection sampling runs out of shots.
 const EXHAUSTED_DETAIL: &str = "rejection sampling budget exhausted";
 
+/// The `detail` of the sidecar's HTTP 503 when Talbot sampling exceeds its budget.
+const TALBOT_EXHAUSTED_DETAIL: &str = "talbot sampling budget exhausted";
+
 /// The `detail` of the sidecar's HTTP 503 when a request waited too long for its sampling lock.
 const BUSY_DETAIL: &str = "sidecar busy";
 
-/// Sends entanglement requests to the Q# sidecar without retries or a classical fallback.
+/// Sends entanglement and Talbot requests to the Q# sidecar without retries or classical fallback.
 #[derive(Debug)]
 pub struct QuantumClient {
   http: reqwest::Client,
   endpoint: Url,
+  talbot_endpoint: Url,
   secret: Option<Secret>,
   in_flight: Semaphore,
 }
@@ -67,14 +74,18 @@ impl QuantumClient {
     if !directory.path().ends_with('/') {
       directory.set_path(&format!("{}/", directory.path()));
     }
+    let valid_base = matches!(base.scheme(), "http" | "https")
+      && base.query().is_none()
+      && base.fragment().is_none();
     let endpoint = directory
       .join("v1/entangle")
       .ok()
-      .filter(|_| {
-        matches!(base.scheme(), "http" | "https")
-          && base.query().is_none()
-          && base.fragment().is_none()
-      })
+      .filter(|_| valid_base)
+      .ok_or(ClientError::Url)?;
+    let talbot_endpoint = directory
+      .join("v1/talbot")
+      .ok()
+      .filter(|_| valid_base)
       .ok_or(ClientError::Url)?;
     let http = reqwest::Client::builder()
       .timeout(timeout)
@@ -85,6 +96,7 @@ impl QuantumClient {
     Ok(Self {
       http,
       endpoint,
+      talbot_endpoint,
       secret,
       in_flight: Semaphore::new(MAX_IN_FLIGHT),
     })
@@ -105,23 +117,57 @@ impl QuantumClient {
     let Ok(_permit) = self.in_flight.try_acquire() else {
       return Err(QuantumError::Busy);
     };
-    self.send(request).await.map_err(|Failure(error, detail)| {
-      tracing::warn!(
-        outcome = error.label(),
-        %detail,
-        message = "quantum sidecar request failed"
-      );
-      error
-    })
+    self
+      .send_json(&self.endpoint, request, MAX_BODY_BYTES)
+      .await
+      .map_err(|Failure(error, detail)| {
+        tracing::warn!(
+          outcome = error.label(),
+          %detail,
+          message = "quantum sidecar request failed"
+        );
+        error
+      })
   }
 
-  /// Sends one request and decodes the body, keeping failure details for the log.
+  /// Requests Q#-sampled 2D Talbot revival counts and rendered media for `request`.
   ///
   /// # Errors
   ///
-  /// Returns the [`QuantumError`] that [`Self::entangle`] reports, with its diagnostic detail.
-  async fn send(&self, request: &EntangleRequest) -> Result<Sample, Failure> {
-    let mut builder = self.http.post(self.endpoint.clone()).json(request);
+  /// Returns [`QuantumError::Busy`] when too many requests are waiting or the sidecar is busy,
+  /// [`QuantumError::Exhausted`] when the Talbot sampling budget expires,
+  /// [`QuantumError::Refused`] for 4xx statuses, [`QuantumError::Unavailable`] for connection
+  /// failures, timeouts and other statuses, and [`QuantumError::Invalid`] for malformed or
+  /// oversized bodies.
+  pub async fn talbot(&self, request: &TalbotRequest) -> Result<TalbotResponse, QuantumError> {
+    let Ok(_permit) = self.in_flight.try_acquire() else {
+      return Err(QuantumError::Busy);
+    };
+    self
+      .send_json(&self.talbot_endpoint, request, MAX_TALBOT_BODY_BYTES)
+      .await
+      .map_err(|Failure(error, detail)| {
+        tracing::warn!(
+          outcome = error.label(),
+          %detail,
+          message = "quantum talbot sidecar request failed"
+        );
+        error
+      })
+  }
+
+  /// Sends one JSON POST request and decodes the body, keeping failure details for the log.
+  ///
+  /// # Errors
+  ///
+  /// Returns the [`QuantumError`] paired with diagnostic detail for operator logs.
+  async fn send_json<Req: Serialize + Sync, Resp: DeserializeOwned>(
+    &self,
+    endpoint: &Url,
+    request: &Req,
+    max_body_bytes: usize,
+  ) -> Result<Resp, Failure> {
+    let mut builder = self.http.post(endpoint.clone()).json(request);
     if let Some(secret) = &self.secret {
       builder = builder.bearer_auth(secret.expose());
     }
@@ -130,17 +176,17 @@ impl QuantumClient {
     let mut response = builder.send().await.map_err(unavailable)?;
     let status = response.status();
     if !status.is_success() {
-      // Only the sampler's own 503 means exhaustion; any other 503, such as one from a proxy in
-      // front of the sidecar, means the sidecar is unavailable.
+      // Only the sampler's own 503 means exhaustion or busy; any other 503, such as one from a
+      // proxy in front of the sidecar, means the sidecar is unavailable.
       let error = if status == StatusCode::SERVICE_UNAVAILABLE {
-        match read_body(&mut response)
+        match read_body(&mut response, MAX_BODY_BYTES)
           .await
           .ok()
           .as_deref()
           .and_then(detail)
           .as_deref()
         {
-          Some(EXHAUSTED_DETAIL) => QuantumError::Exhausted,
+          Some(EXHAUSTED_DETAIL | TALBOT_EXHAUSTED_DETAIL) => QuantumError::Exhausted,
           Some(BUSY_DETAIL) => QuantumError::Busy,
           _ => QuantumError::Unavailable,
         }
@@ -151,28 +197,28 @@ impl QuantumClient {
       };
       return Err(Failure(error, format!("HTTP {}", status.as_u16())));
     }
-    let body = read_body(&mut response).await?;
+    let body = read_body(&mut response, max_body_bytes).await?;
     serde_json::from_slice(&body).map_err(|error| Failure(QuantumError::Invalid, error.to_string()))
   }
 }
 
-/// Reads a response body of at most [`MAX_BODY_BYTES`].
+/// Reads a response body of at most `max_body_bytes`.
 ///
 /// # Errors
 ///
 /// Returns [`QuantumError::Invalid`] for an oversized body and [`QuantumError::Unavailable`] when
 /// the connection fails while reading.
-async fn read_body(response: &mut Response) -> Result<Vec<u8>, Failure> {
+async fn read_body(response: &mut Response, max_body_bytes: usize) -> Result<Vec<u8>, Failure> {
   let mut body = Vec::new();
   while let Some(chunk) = response
     .chunk()
     .await
     .map_err(|error| Failure(QuantumError::Unavailable, error.without_url().to_string()))?
   {
-    if body.len() + chunk.len() > MAX_BODY_BYTES {
+    if body.len() + chunk.len() > max_body_bytes {
       return Err(Failure(
         QuantumError::Invalid,
-        format!("response body exceeds {MAX_BODY_BYTES} bytes"),
+        format!("response body exceeds {max_body_bytes} bytes"),
       ));
     }
     body.extend_from_slice(&chunk);

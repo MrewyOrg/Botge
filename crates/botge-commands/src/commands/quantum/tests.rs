@@ -30,15 +30,76 @@ struct Fixture {
   store: Arc<crate::storage::Store>,
   commands: Commands,
   server: TestServer,
-  /// The sidecar's next status and body.
+  /// The sidecar's next status and body for `/v1/entangle`.
   answer: Arc<Mutex<(u16, Value)>>,
-  /// Request bodies the sidecar received.
+  /// The sidecar's next status and body for `/v1/talbot`.
+  talbot_answer: Arc<Mutex<(u16, Value)>>,
+  /// Request bodies the sidecar received on `/v1/entangle`.
   sampled: Arc<Mutex<Vec<Value>>>,
+  /// Request bodies the sidecar received on `/v1/talbot`.
+  talbot_sampled: Arc<Mutex<Vec<Value>>>,
   /// Discord webhook calls as `(method, body)`.
   discord: mpsc::UnboundedReceiver<(&'static str, Bytes)>,
 }
 
 const GUILD: NonZeroU64 = NonZeroU64::MIN;
+
+fn talbot_frame_body(shots: u32, diagram: bool) -> Value {
+  let mut grid = vec![vec![0u32; 16]; 16];
+  let mut x_counts = vec![0u32; 16];
+  let mut y_counts = vec![0u32; 16];
+  if let Some(cell) = grid.first_mut().and_then(|row| row.first_mut()) {
+    *cell = shots;
+  }
+  if let Some(cell) = x_counts.first_mut() {
+    *cell = shots;
+  }
+  if let Some(cell) = y_counts.first_mut() {
+    *cell = shots;
+  }
+  json!({
+    "mode": "frame",
+    "qubits": 8,
+    "grid_size": 16,
+    "total_shots": shots,
+    "frames": [{
+      "tau_label": "1/4",
+      "tau": 0.25,
+      "shots": shots,
+      "x_counts": x_counts,
+      "y_counts": y_counts,
+      "grid": grid,
+      "pr_2d": 1.0,
+      "entropy_2d": 0.0,
+      "bell_mi_bits": 0.0,
+      "regime": "dyadic revival (2x2)"
+    }],
+    "media_mime": "image/png",
+    "media_b64": "iVBORw0KGgoAAAANSUhEUg==",
+    "diagram_png_b64": diagram.then_some("iVBORw0KGgoAAAANSUhEUg==")
+  })
+}
+
+fn sidecar_route(
+  reply: Arc<Mutex<(u16, Value)>>,
+  log: Arc<Mutex<Vec<Value>>>,
+) -> axum::routing::MethodRouter {
+  post(move |Json(body): Json<Value>| {
+    let (reply, log) = (Arc::clone(&reply), Arc::clone(&log));
+    async move {
+      if let Ok(mut log) = log.lock() {
+        log.push(body);
+      }
+      let (status, body) = reply
+        .lock()
+        .map_or((500, Value::Null), |reply| reply.clone());
+      (
+        StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+      )
+    }
+  })
+}
 
 impl Fixture {
   async fn new() -> Result<Self> {
@@ -47,29 +108,20 @@ impl Fixture {
       200,
       json!({"mode": "entangle", "qubits": 2, "base_index": 1, "overlay_index": 0}),
     )));
+    let talbot_answer = Arc::new(Mutex::new((200, talbot_frame_body(1024, false))));
     let sampled = Arc::new(Mutex::new(Vec::new()));
+    let talbot_sampled = Arc::new(Mutex::new(Vec::new()));
     let (calls, discord) = mpsc::unbounded_channel();
     let (edits, deletes) = (calls.clone(), calls.clone());
-    let (reply, log) = (Arc::clone(&answer), Arc::clone(&sampled));
     let server = TestServer::start(
       Router::new()
         .route(
           "/v1/entangle",
-          post(move |Json(body): Json<Value>| {
-            let (reply, log) = (Arc::clone(&reply), Arc::clone(&log));
-            async move {
-              if let Ok(mut log) = log.lock() {
-                log.push(body);
-              }
-              let (status, body) = reply
-                .lock()
-                .map_or((500, Value::Null), |reply| reply.clone());
-              (
-                StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-                Json(body),
-              )
-            }
-          }),
+          sidecar_route(Arc::clone(&answer), Arc::clone(&sampled)),
+        )
+        .route(
+          "/v1/talbot",
+          sidecar_route(Arc::clone(&talbot_answer), Arc::clone(&talbot_sampled)),
         )
         .route("/7tv/emote/{id}/2x.png", get(move || async move { pixel }))
         .route(
@@ -126,7 +178,9 @@ impl Fixture {
       commands,
       server,
       answer,
+      talbot_answer,
       sampled,
+      talbot_sampled,
       discord,
     })
   }
@@ -134,6 +188,14 @@ impl Fixture {
   fn answer(&self, status: u16, body: Value) -> Result<()> {
     *self
       .answer
+      .lock()
+      .map_err(|_error| anyhow::anyhow!("poisoned"))? = (status, body);
+    Ok(())
+  }
+
+  fn talbot_answer(&self, status: u16, body: Value) -> Result<()> {
+    *self
+      .talbot_answer
       .lock()
       .map_err(|_error| anyhow::anyhow!("poisoned"))? = (status, body);
     Ok(())
@@ -149,7 +211,22 @@ impl Fixture {
     )
   }
 
+  fn talbot_sampled(&self) -> Result<Vec<Value>> {
+    Ok(
+      self
+        .talbot_sampled
+        .lock()
+        .map_err(|_error| anyhow::anyhow!("poisoned"))?
+        .clone(),
+    )
+  }
+
   async fn draw(&self, options: Value) -> Result<Draw> {
+    let wrapped = json!([{"name": PAIR, "type": 1, "options": options}]);
+    self.draw_raw(wrapped).await
+  }
+
+  async fn draw_raw(&self, options: Value) -> Result<Draw> {
     let client = self
       .commands
       .quantum
@@ -182,7 +259,7 @@ fn interaction(options: &Value, limit: u32) -> Result<CommandInteraction> {
     "id":"9", "application_id":"42", "guild_id":"1", "channel_id":"2",
     "token":"fixture", "version":1, "locale":"en-US", "entitlements":[],
     "attachment_size_limit":limit, "user":crate::tests::user("3"),
-    "data":{"id":"7", "type":1, "name":NAME, "options":options}
+    "data":{"id":"7", "type":1, "name":NAME, "options":[{"name":PAIR,"type":1,"options":options}]}
   }))?)
 }
 
@@ -202,11 +279,13 @@ async fn draws_the_sampled_pair_from_the_sorted_pools_with_an_honest_caption() -
   let Draw::Drawn {
     bytes,
     filename,
+    diagram_png,
     caption,
   } = draw
   else {
     anyhow::bail!("quantum draw failed: {draw:?}");
   };
+  assert_eq!(diagram_png, None);
   // Identifier-hash order is [Wave, Smile] and [Glasses, Hat]; the sample selects (1, 0).
   assert_eq!(
     caption,
@@ -416,6 +495,7 @@ async fn reports_timeouts_and_failures_without_their_details() -> Result<()> {
   let drawn = Draw::Drawn {
     bytes: vec![0; 2],
     filename: "emotes.png",
+    diagram_png: None,
     caption: String::new(),
   };
   assert_eq!(failed(&settle(Ok(Ok(drawn)), 2)), None);
@@ -432,9 +512,11 @@ async fn propagates_render_failures_after_sampling() -> Result<()> {
     .quantum
     .as_ref()
     .context("quantum client missing")?;
+  let pair_opts: Vec<CommandDataOption> =
+    serde_json::from_value(json!([{"name": PAIR, "type": 1, "options": []}]))?;
   let drawn = fixture
     .commands
-    .draw(client, &[], Some(GUILD), Some(GUILD))
+    .draw(client, &pair_opts, Some(GUILD), Some(GUILD))
     .await;
   std::assert_matches!(drawn, Err(_));
   assert_eq!(fixture.metric("sampled").as_deref(), Some("1"));
@@ -500,5 +582,65 @@ async fn keeps_answering_other_commands_when_configured() -> Result<()> {
     .await?;
   assert_eq!(fixture.discord.try_recv()?.0, "edit");
   assert_eq!(fixture.sampled()?, Vec::<Value>::new());
+  Ok(())
+}
+
+#[tokio::test]
+async fn runs_talbot_subcommand_and_validates_inputs() -> Result<()> {
+  let fixture = Fixture::new().await?;
+  fixture.talbot_answer(200, talbot_frame_body(1024, true))?;
+  let draw = fixture
+    .draw_raw(json!([{
+      "name": TALBOT,
+      "type": 1,
+      "options": [
+        {"name": "emote", "type": 3, "value": "Wave"},
+        {"name": "tau", "type": 3, "value": "1/4"},
+        {"name": "diagram", "type": 5, "value": true}
+      ]
+    }]))
+    .await?;
+  let Draw::Drawn {
+    filename,
+    diagram_png,
+    caption,
+    ..
+  } = draw
+  else {
+    anyhow::bail!("talbot draw failed: {draw:?}");
+  };
+  assert_eq!(filename, "talbot-emote.png");
+  assert!(diagram_png.is_some());
+  assert!(caption.contains("Wave") && caption.contains("1/4"));
+  let sent = fixture.talbot_sampled()?;
+  let first = sent.first().context("missing talbot request")?;
+  assert_eq!(sent.len(), 1);
+  assert_eq!(first.get("mode"), Some(&json!("frame")));
+  assert_eq!(first.get("diagram"), Some(&json!(true)));
+  assert!(first.get("sprite_b64").and_then(Value::as_str).is_some());
+
+  for (opts, expected) in [
+    (
+      json!([{"name": "emote", "type": 3, "value": "NoSuchEmote"}]),
+      "unambiguous emote",
+    ),
+    (
+      json!([
+        {"name": "emote", "type": 3, "value": "Wave"},
+        {"name": "tau", "type": 3, "value": "5/2"}
+      ]),
+      "p/q",
+    ),
+  ] {
+    let err = fixture
+      .draw_raw(json!([{"name": TALBOT, "type": 1, "options": opts}]))
+      .await?;
+    assert!(
+      failed(&err).is_some_and(|msg| msg.contains(expected)),
+      "{err:?}"
+    );
+  }
+  assert_eq!(fixture.talbot_sampled()?.len(), 1);
+  assert!(failed(&fixture.draw_raw(json!([])).await?).is_some_and(|msg| msg.contains("pair")));
   Ok(())
 }
