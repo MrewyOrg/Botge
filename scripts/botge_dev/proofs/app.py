@@ -39,7 +39,7 @@ app.command(
 app.command(
     'botge_dev.proofs.pqc:pqc_command',
     name='pqc',
-    help='Run post-quantum cryptography proof checks (`lean`, `symbolic`, `tex`).',
+    help='Run post-quantum cryptography proof checks (`lean`, `symbolic`, `rust`, `tex`).',
 )
 app.command(
     'botge_dev.proofs.common:scan_lean_command',

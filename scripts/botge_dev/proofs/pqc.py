@@ -21,7 +21,7 @@ from botge_dev.proofs.common import (
 )
 from botge_dev.proofs.pqc_tex import verify_pqc_tex
 
-STAGES = ('lean', 'symbolic', 'tex')
+STAGES = ('lean', 'symbolic', 'rust', 'tex')
 LAKE_HINT = 'install elan and run `lake exe cache get` in pqc/proofs/lean.'
 
 
@@ -112,11 +112,33 @@ def check_symbolic(root: Path) -> None:
     )
 
 
+def check_rust(root: Path) -> None:
+    """Check `botge-pqc` and `botge-control` formatting, Clippy, and release tests."""
+    cargo = common.require_tool('cargo')
+    for args in (
+        ('fmt', '--check', '-p', 'botge-pqc', '-p', 'botge-control'),
+        (
+            'clippy',
+            '--locked',
+            '-p',
+            'botge-pqc',
+            '-p',
+            'botge-control',
+            '--all-targets',
+            '--',
+            '-D',
+            'warnings',
+        ),
+        ('test', '--locked', '-p', 'botge-pqc', '--release'),
+    ):
+        run_proof_cmd((cargo, *args), root)
+
+
 def pqc_command(
     *,
     only: Annotated[
         tuple[str, ...],
-        cyclopts.Parameter(help='Run only selected stage(s): lean, symbolic, tex.'),
+        cyclopts.Parameter(help='Run only selected stage(s): lean, symbolic, rust, tex.'),
     ] = (),
     paranoid: Annotated[
         bool,
@@ -127,11 +149,12 @@ def pqc_command(
         cyclopts.Parameter(help='Omit `nanoda_bin` when running `--paranoid`.'),
     ] = False,
 ) -> None:
-    """Run post-quantum cryptography proof checks (`lean`, `symbolic`, `tex`)."""
+    """Run post-quantum cryptography proof checks (`lean`, `symbolic`, `rust`, `tex`)."""
     root = repo_root()
     checks = {
         'lean': lambda: check_lean(root, paranoid=paranoid, include_nanoda=not skip_nanoda),
         'symbolic': lambda: check_symbolic(root),
+        'rust': lambda: check_rust(root),
         'tex': lambda: verify_pqc_tex(root),
     }
     executed = run_selected_stages(STAGES, checks, only)

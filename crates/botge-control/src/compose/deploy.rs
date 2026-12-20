@@ -174,6 +174,17 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
     if let Err(err) = state.save_atomic(&self.state_path()) {
       return ServerMessage::result(ResultStatus::Error, err.to_string(), None);
     }
+    let audit_action = match kind {
+      DeployKind::Deploy(_) => format!("deploy:{service}"),
+      DeployKind::Rollback => format!("rollback:{service}"),
+    };
+    if let Err(err) = crate::admin::pqc::append_state_audit_if_enabled(
+      &self.config.app_dir,
+      &audit_action,
+      self.env.now_unix(),
+    ) {
+      return ServerMessage::result(ResultStatus::Error, err.to_string(), None);
+    }
 
     let verb = match kind {
       DeployKind::Deploy(_) => "Deployed",

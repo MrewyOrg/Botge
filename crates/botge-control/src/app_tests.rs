@@ -989,3 +989,455 @@ async fn stack_enable_reports_lock_ownership_and_sync_failures() -> Result<()> {
   runner.assert_drained();
   Ok(())
 }
+
+struct NonRootPqcEnv;
+
+impl SysEnv for NonRootPqcEnv {
+  fn effective_uid(&self) -> impl Future<Output = Result<u32>> + Send {
+    std::future::ready(Ok(1000))
+  }
+  fn os_release(&self) -> impl Future<Output = Result<OsRelease>> + Send {
+    std::future::ready(Ok(OsRelease {
+      id: "ubuntu".to_owned(),
+      version_id: "24.04".to_owned(),
+      version_codename: "noble".to_owned(),
+    }))
+  }
+  fn now_unix(&self) -> u64 {
+    100
+  }
+}
+
+/// Mock runner that writes a synthetic `botge.redb` on `docker cp`.
+struct AppCpRunner(MockRunner);
+
+impl crate::runner::CommandRunner for AppCpRunner {
+  fn run(
+    &self,
+    spec: &crate::runner::CommandSpec,
+  ) -> impl Future<Output = Result<crate::runner::CommandOutput>> + Send {
+    if spec.program == "runuser"
+      && let Some(pos) = spec.args.iter().position(|arg| arg == "cp")
+      && let Some(dest) = spec.args.get(pos + 2)
+    {
+      let _w = fs::write(dest, b"app-pqc-db");
+    }
+    self.0.run(spec)
+  }
+}
+
+#[tokio::test]
+async fn dispatch_runs_pqc_operator_and_admin_commands() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.lock_path = dir.path().join("botge.lock");
+  cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
+  fs::create_dir_all(&cfg.app_dir)?;
+
+  let runner = MockRunner::default();
+  let fetcher = AppMockFetcher::default();
+  let pub_out = dir.path().join("rel.pub.json");
+  let seed_out = dir.path().join("rel.seed");
+  let pub_str = pub_out.display().to_string();
+  let seed_str = seed_out.display().to_string();
+
+  dispatch(
+    &Cli::try_parse_from([
+      "botge-control",
+      "pqc",
+      "keygen-release",
+      "--public-out",
+      &pub_str,
+      "--seed-out",
+      &seed_str,
+    ])?,
+    &paths,
+    &runner,
+    &NonRootPqcEnv,
+    &fetcher,
+  )
+  .await?;
+  assert!(pub_out.is_file());
+
+  let sums_path = dir.path().join("SHA256SUMS");
+  let sig_path = dir.path().join("SHA256SUMS.pqc.sig");
+  fs::write(&sums_path, b"abc  bin\n")?;
+  assert_err_contains(
+    dispatch(
+      &Cli::try_parse_from([
+        "botge-control",
+        "pqc",
+        "sign-release",
+        "--sums",
+        &sums_path.display().to_string(),
+        "--out",
+        &sig_path.display().to_string(),
+      ])?,
+      &paths,
+      &runner,
+      &NonRootPqcEnv,
+      &fetcher,
+    )
+    .await,
+    crate::admin::pqc::RELEASE_SIGNING_KEY_ENV,
+  );
+  let seed_hex = fs::read_to_string(&seed_out)?;
+  super::run_sign_release_cmd(&sums_path, &sig_path, Some(&seed_hex))?;
+  assert!(sig_path.is_file());
+
+  runner.push_ok(""); // chown -R app/.pqc
+  dispatch(
+    &Cli::try_parse_from(["botge-control", "pqc", "keygen"])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+  dispatch(
+    &Cli::try_parse_from(["botge-control", "pqc", "key-inspect"])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+  runner.push_ok(""); // chown -R state.chain.json
+  dispatch(
+    &Cli::try_parse_from(["botge-control", "pqc", "audit-init"])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+  dispatch(
+    &Cli::try_parse_from(["botge-control", "pqc", "audit-verify"])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn dispatch_runs_pqc_backup_restore_and_self_update() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.lock_path = dir.path().join("botge.lock");
+  cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
+  fs::create_dir_all(&cfg.app_dir)?;
+
+  let runner = AppCpRunner(MockRunner::default());
+  let mut fetcher = AppMockFetcher::default();
+  let pub_out = dir.path().join("rel.pub.json");
+  drop(crate::admin::pqc::run_keygen_release(&pub_out, None)?);
+  runner.0.push_ok(""); // chown -R app/.pqc
+  drop(crate::admin::pqc::run_keygen(&runner, &paths.config_dir, &cfg).await?);
+
+  let bdir = dir.path().join("pqc-backup");
+  let bdir_str = bdir.display().to_string();
+  runner.0.push_ok(""); // chown -h lock
+  runner.0.push_ok("cid1\n"); // ps
+  runner
+    .0
+    .push_ok(r#"{"WorkingDir":"/app","Env":["BOTGE_DATA_DIR=data"]}"#);
+  runner.0.push_ok("sha256:img\n");
+  runner.0.push_ok(""); // chown -R stage
+  runner.0.push_ok(""); // stop
+  runner.0.push_ok(""); // cp
+  runner.0.push_ok(""); // verify
+  runner.0.push_ok(""); // restart
+  dispatch(
+    &Cli::try_parse_from(["botge-control", "backup", &bdir_str, "--pqc"])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+  runner.0.push_ok(""); // chown -h lock
+  runner
+    .0
+    .push_ok(r#"{"services":{"botge":{"working_dir":"/app","environment":{}}}}"#);
+  runner.0.push_ok(""); // chown -R stage (create)
+  runner.0.push_ok(""); // chown -R stage (copy)
+  runner.0.push_ok(""); // verify staged
+  runner.0.push_ok(""); // stop
+  runner.0.push_ok(""); // install
+  runner.0.push_ok(""); // verify installed
+  dispatch(
+    &Cli::try_parse_from(["botge-control", "restore", &bdir_str])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+
+  let arch = crate::admin::update::current_release_arch()?;
+  seed_app_ghcr_release(&mut fetcher, "v9.9.9", arch);
+  runner.0.push_ok(""); // gh attestation verify
+  runner.0.push_ok(""); // refresh-units
+  dispatch(
+    &Cli::try_parse_from([
+      "botge-control",
+      "self-update",
+      "--version",
+      "v9.9.9",
+      "--allow-legacy-unsigned",
+      "--pqc-trust-store",
+      &pub_out.display().to_string(),
+    ])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+  // Without --allow-legacy-unsigned, an unsigned release is rejected when a key is pinned.
+  assert_err_contains(
+    dispatch(
+      &Cli::try_parse_from([
+        "botge-control",
+        "self-update",
+        "--version",
+        "v9.9.9",
+        "--pqc-trust-store",
+        &pub_out.display().to_string(),
+      ])?,
+      &paths,
+      &runner,
+      &AppRootEnv,
+      &fetcher,
+    )
+    .await,
+    crate::admin::update::PQC_SIG_ASSET,
+  );
+  runner.0.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn dispatch_runs_plain_backup_command() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.lock_path = dir.path().join("botge.lock");
+  cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
+  fs::create_dir_all(&cfg.app_dir)?;
+  let runner = AppCpRunner(MockRunner::default());
+  let fetcher = AppMockFetcher::default();
+  let plain_dir = dir.path().join("plain-backup");
+  runner.0.push_ok(""); // chown -h lock
+  runner.0.push_ok("cid1\n"); // ps
+  runner
+    .0
+    .push_ok(r#"{"WorkingDir":"/app","Env":["BOTGE_DATA_DIR=data"]}"#);
+  runner.0.push_ok("sha256:img\n");
+  runner.0.push_ok(""); // chown -R stage
+  runner.0.push_ok(""); // stop
+  runner.0.push_ok(""); // cp
+  runner.0.push_ok(""); // verify
+  runner.0.push_ok(""); // restart
+  dispatch(
+    &Cli::try_parse_from(["botge-control", "backup", &plain_dir.display().to_string()])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+  runner.0.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn dispatch_propagates_pqc_command_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let mut cfg = InstanceConfig::for_new(InstanceName::parse("botge")?, 2000, vec![]);
+  cfg.home_dir = paths.home_base.join("botge");
+  cfg.app_dir = cfg.home_dir.join("botge");
+  cfg.lock_path = dir.path().join("botge.lock");
+  cfg.save_atomic(&config_path_for(&paths.config_dir, &cfg.name))?;
+  fs::create_dir_all(&cfg.app_dir)?;
+  let runner = MockRunner::default();
+  let fetcher = AppMockFetcher::default();
+
+  // Missing instance config and invalid instance name on serve_on_stream.
+  assert_err_contains(
+    dispatch(
+      &Cli::try_parse_from([
+        "botge-control",
+        "--instance",
+        "missing",
+        "pqc",
+        "key-inspect",
+      ])?,
+      &paths,
+      &runner,
+      &AppRootEnv,
+      &fetcher,
+    )
+    .await,
+    "instance config",
+  );
+  let (client_io, _server_io) = duplex(64);
+  assert_err_contains(
+    serve_on_stream("BAD!", &paths, &runner, &AppRootEnv, client_io).await,
+    "lowercase",
+  );
+  // Operator PQC variants routed to run_admin_command return Ok(()) harmlessly.
+  let op_cli = Cli::try_parse_from([
+    "botge-control",
+    "pqc",
+    "keygen-release",
+    "--public-out",
+    &dir.path().join("op.pub").display().to_string(),
+  ])?;
+  super::run_admin_command(&op_cli, &paths, &runner, &AppRootEnv, &fetcher).await?;
+  // Commands before keygen.
+  for argv in [
+    vec!["botge-control", "pqc", "key-inspect"],
+    vec!["botge-control", "pqc", "audit-init"],
+    vec!["botge-control", "pqc", "audit-verify"],
+    vec![
+      "botge-control",
+      "backup",
+      "/tmp/nonexistent-pqc-dir",
+      "--pqc",
+    ],
+  ] {
+    assert_err_contains(
+      dispatch(
+        &Cli::try_parse_from(argv)?,
+        &paths,
+        &runner,
+        &AppRootEnv,
+        &fetcher,
+      )
+      .await,
+      "",
+    );
+  }
+  // Duplicate keygen fails.
+  runner.push_ok(""); // chown -R app/.pqc
+  dispatch(
+    &Cli::try_parse_from(["botge-control", "pqc", "keygen"])?,
+    &paths,
+    &runner,
+    &AppRootEnv,
+    &fetcher,
+  )
+  .await?;
+  assert_err_contains(
+    dispatch(
+      &Cli::try_parse_from(["botge-control", "pqc", "keygen"])?,
+      &paths,
+      &runner,
+      &AppRootEnv,
+      &fetcher,
+    )
+    .await,
+    "already exists",
+  );
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn dispatch_propagates_pqc_operator_and_update_errors() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let runner = MockRunner::default();
+  let fetcher = AppMockFetcher::default();
+  // keygen-release onto existing file, invalid sign seed, missing trust store.
+  let existing = dir.path().join("exists");
+  fs::write(&existing, b"x")?;
+  assert_err_contains(
+    dispatch(
+      &Cli::try_parse_from([
+        "botge-control",
+        "pqc",
+        "keygen-release",
+        "--public-out",
+        &existing.display().to_string(),
+      ])?,
+      &paths,
+      &runner,
+      &NonRootPqcEnv,
+      &fetcher,
+    )
+    .await,
+    "Refusing to overwrite",
+  );
+  assert_err_contains(
+    super::run_sign_release_cmd(&existing, &dir.path().join("sig"), Some("zz")),
+    "Invalid hex",
+  );
+  assert_err_contains(
+    dispatch(
+      &Cli::try_parse_from([
+        "botge-control",
+        "self-update",
+        "--pqc-trust-store",
+        &dir.path().join("no-trust.json").display().to_string(),
+      ])?,
+      &paths,
+      &runner,
+      &AppRootEnv,
+      &fetcher,
+    )
+    .await,
+    "PQC trust store",
+  );
+  runner.assert_drained();
+  Ok(())
+}

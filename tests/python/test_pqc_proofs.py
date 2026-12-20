@@ -65,17 +65,21 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
     def _record_symbolic(_root: Path) -> None:
         ran.append('symbolic')
 
+    def _record_rust(_root: Path) -> None:
+        ran.append('rust')
+
     def _record_tex(_root: Path) -> None:
         ran.append('tex')
 
     with (
         patch.object(pqc_check, 'repo_root', return_value=REPO),
         patch.object(pqc_check, 'check_symbolic', _record_symbolic),
+        patch.object(pqc_check, 'check_rust', _record_rust),
         patch.object(pqc_check, 'verify_pqc_tex', _record_tex),
     ):
-        pqc_check.pqc_command(only=('tex', 'symbolic'))
-    assert ran == ['symbolic', 'tex']
-    assert 'symbolic, tex' in capsys.readouterr().out
+        pqc_check.pqc_command(only=('tex', 'rust', 'symbolic'))
+    assert ran == ['symbolic', 'rust', 'tex']
+    assert 'symbolic, rust, tex' in capsys.readouterr().out
 
 
 def test_verify_export_spec_and_stage_runners(tmp_path: Path) -> None:
@@ -152,3 +156,27 @@ def test_verify_export_spec_and_stage_runners(tmp_path: Path) -> None:
     cmds = [list(call.args[0]) for call in run_mock.call_args_list]
     assert len(cmds) == 1
     assert str(cmds[0][-1]).endswith('verify_pqc_symbolic.py')
+
+    with (
+        patch.object(pqc_check.common, 'require_tool', return_value='cargo'),
+        patch.object(pqc_check, 'run_proof_cmd') as run_mock,
+    ):
+        pqc_check.check_rust(REPO)
+    rust_cmds = [list(call.args[0]) for call in run_mock.call_args_list]
+    assert rust_cmds == [
+        ['cargo', 'fmt', '--check', '-p', 'botge-pqc', '-p', 'botge-control'],
+        [
+            'cargo',
+            'clippy',
+            '--locked',
+            '-p',
+            'botge-pqc',
+            '-p',
+            'botge-control',
+            '--all-targets',
+            '--',
+            '-D',
+            'warnings',
+        ],
+        ['cargo', 'test', '--locked', '-p', 'botge-pqc', '--release'],
+    ]

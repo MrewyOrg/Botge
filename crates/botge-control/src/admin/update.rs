@@ -3,6 +3,7 @@
 use std::{collections::BTreeMap, fs, time::Duration};
 
 use anyhow::{Context as _, Result, ensure};
+use botge_pqc::{PinnedTrustStore, ReleaseSignature, verify_release_sums};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use tempfile::tempdir;
@@ -24,6 +25,38 @@ pub const SIGNER_WORKFLOW: &str = "MrewyOrg/Botge/.github/workflows/_release-dep
 
 /// Offline Sigstore/in-toto attestation bundle asset published in the OCI artifact.
 pub const BUNDLE_ASSET: &str = "botge-control.intoto.jsonl";
+
+/// Hybrid post-quantum signature asset covering `SHA256SUMS`.
+pub const PQC_SIG_ASSET: &str = "SHA256SUMS.pqc.sig";
+
+/// Whether `self-update` permits releases without `SHA256SUMS.pqc.sig` when keys are pinned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LegacyUnsignedPolicy {
+  /// Reject releases lacking a hybrid PQC signature when a trust store is configured.
+  Reject,
+  /// Allow unsigned legacy releases during rollout migration (still verifies if present).
+  Allow,
+}
+
+/// Post-quantum signature verification policy applied during `self-update`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PqcUpdatePolicy {
+  /// Pinned hybrid release verifying keys.
+  pub trust_store: PinnedTrustStore,
+  /// Policy when `SHA256SUMS.pqc.sig` is absent from the release manifest.
+  pub legacy_unsigned: LegacyUnsignedPolicy,
+}
+
+/// Target release tag, architecture, and verification policy for `self-update`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpdateRequest<'a> {
+  /// Optional release tag (defaults to `latest`).
+  pub version: Option<&'a str>,
+  /// Target release architecture suffix (`amd64` or `arm64`).
+  pub arch: &'a str,
+  /// Hybrid post-quantum signature policy.
+  pub policy: &'a PqcUpdatePolicy,
+}
 
 /// OCI image manifest media type requested from GHCR.
 const OCI_MANIFEST_MEDIA_TYPE: &str = "application/vnd.oci.image.manifest.v1+json";
@@ -211,7 +244,21 @@ fn verify_blob_digest(bytes: &[u8], expected_digest: &str, label: &str) -> Resul
   Ok(actual_hex)
 }
 
-/// Fetches and digest-verifies the binary, `SHA256SUMS`, and attestation bundle from GHCR.
+/// Fetched and digest-verified release blobs downloaded from GHCR.
+struct FetchedReleaseAssets {
+  /// Raw executable bytes.
+  bin_bytes: Vec<u8>,
+  /// Offline Sigstore/in-toto attestation bundle bytes.
+  bundle_bytes: Vec<u8>,
+  /// Raw `SHA256SUMS` bytes for signature verification.
+  sums_bytes: Vec<u8>,
+  /// Optional `SHA256SUMS.pqc.sig` bytes when published in the OCI manifest.
+  pqc_sig_bytes: Option<Vec<u8>>,
+  /// Lowercase hex SHA-256 digest of `bin_bytes`.
+  actual_hex: String,
+}
+
+/// Fetches and digest-verifies the binary, `SHA256SUMS`, attestation bundle, and optional PQC sig.
 ///
 /// # Errors
 ///
@@ -220,7 +267,7 @@ async fn fetch_verified_ghcr_assets(
   fetcher: &impl ReleaseFetcher,
   tag: &str,
   asset_name: &str,
-) -> Result<(Vec<u8>, Vec<u8>, String, String)> {
+) -> Result<FetchedReleaseAssets> {
   let token_bytes = fetcher.fetch_bytes(&ghcr_token_url(), None, None).await?;
   let token_resp: GhcrTokenResponse =
     serde_json::from_slice(&token_bytes).context("Invalid GHCR token JSON.")?;
@@ -248,22 +295,37 @@ async fn fetch_verified_ghcr_assets(
     .fetch_bytes(&ghcr_blob_url(sums_digest), token, None)
     .await?;
   let _sums_hex = verify_blob_digest(&sums_bytes, sums_digest, "SHA256SUMS")?;
-  let sums_text = String::from_utf8(sums_bytes).context("SHA256SUMS is not valid UTF-8.")?;
 
   let bundle_bytes = fetcher
     .fetch_bytes(&ghcr_blob_url(bundle_digest), token, None)
     .await?;
   let _bundle_hex = verify_blob_digest(&bundle_bytes, bundle_digest, BUNDLE_ASSET)?;
 
+  let pqc_sig_bytes = if let Ok(pqc_digest) = find_layer_digest(&manifest, PQC_SIG_ASSET) {
+    let sig_bytes = fetcher
+      .fetch_bytes(&ghcr_blob_url(pqc_digest), token, None)
+      .await?;
+    let _sig_hex = verify_blob_digest(&sig_bytes, pqc_digest, PQC_SIG_ASSET)?;
+    Some(sig_bytes)
+  } else {
+    None
+  };
+
   let bin_bytes = fetcher
     .fetch_bytes(&ghcr_blob_url(bin_digest), token, None)
     .await?;
   let actual_hex = verify_blob_digest(&bin_bytes, bin_digest, asset_name)?;
 
-  Ok((bin_bytes, bundle_bytes, sums_text, actual_hex))
+  Ok(FetchedReleaseAssets {
+    bin_bytes,
+    bundle_bytes,
+    sums_bytes,
+    pqc_sig_bytes,
+    actual_hex,
+  })
 }
 
-/// Downloads, SHA-256 + attestation verifies, and atomically installs a new `botge-control` binary.
+/// Downloads, verifies (SHA-256 + attestation), and atomically installs `botge-control`.
 ///
 /// # Errors
 ///
@@ -277,20 +339,52 @@ pub async fn run_self_update(
   version: Option<&str>,
   arch: &str,
 ) -> Result<String> {
+  let policy = PqcUpdatePolicy {
+    trust_store: PinnedTrustStore::default(),
+    legacy_unsigned: LegacyUnsignedPolicy::Allow,
+  };
+  let request = UpdateRequest {
+    version,
+    arch,
+    policy: &policy,
+  };
+  run_self_update_with_policy(runner, env, fetcher, paths, &request).await
+}
+
+/// Downloads, SHA-256 + attestation + optional PQC verifies, and installs `botge-control`.
+///
+/// # Errors
+///
+/// Returns an error if not root, download fails, SHA-256, PQC signature policy, or
+/// `gh attestation verify` fails, or replacing the binary or refreshing units fails.
+pub async fn run_self_update_with_policy(
+  runner: &impl CommandRunner,
+  env: &impl SysEnv,
+  fetcher: &impl ReleaseFetcher,
+  paths: &HostPaths,
+  request: &UpdateRequest<'_>,
+) -> Result<String> {
   ensure_root(env).await?;
-  let tag = version.unwrap_or("latest");
+  let tag = request.version.unwrap_or("latest");
   validate_release_tag(tag)?;
 
-  let asset_name = binary_asset_name(arch);
-  let (bin_bytes, bundle_bytes, sums_text, actual_hex) =
-    fetch_verified_ghcr_assets(fetcher, tag, &asset_name).await?;
-  verify_sha256sums(&sums_text, &asset_name, &actual_hex)?;
+  let asset_name = binary_asset_name(request.arch);
+  let assets = fetch_verified_ghcr_assets(fetcher, tag, &asset_name).await?;
+  let sums_text =
+    std::str::from_utf8(&assets.sums_bytes).context("SHA256SUMS is not valid UTF-8.")?;
+  verify_sha256sums(sums_text, &asset_name, &assets.actual_hex)?;
+
+  verify_pqc_release_signature(
+    &assets.sums_bytes,
+    assets.pqc_sig_bytes.as_deref(),
+    request.policy,
+  )?;
 
   let stage_dir = tempdir()?;
   let staged_bin = stage_dir.path().join(&asset_name);
   let staged_bundle = stage_dir.path().join(BUNDLE_ASSET);
-  crate::write_atomic(&staged_bin, &bin_bytes, 0o755)?;
-  crate::write_atomic(&staged_bundle, &bundle_bytes, 0o644)?;
+  crate::write_atomic(&staged_bin, &assets.bin_bytes, 0o755)?;
+  crate::write_atomic(&staged_bundle, &assets.bundle_bytes, 0o644)?;
 
   let staged_str = staged_bin.display().to_string();
   let bundle_str = staged_bundle.display().to_string();
@@ -310,11 +404,37 @@ pub async fn run_self_update(
   )
   .await?;
 
-  crate::write_atomic(&paths.binary_path, &bin_bytes, 0o755)?;
+  crate::write_atomic(&paths.binary_path, &assets.bin_bytes, 0o755)?;
 
   let bin_str = paths.binary_path.display().to_string();
   let _out = run_checked(runner, &CommandSpec::new(bin_str).args(["refresh-units"])).await?;
-  Ok(actual_hex)
+  Ok(assets.actual_hex)
+}
+
+/// Applies `policy` to the optional `SHA256SUMS.pqc.sig` blob.
+///
+/// # Errors
+///
+/// Returns an error if the signature is present and fails verification, or absent when required.
+fn verify_pqc_release_signature(
+  sums_bytes: &[u8],
+  sig_bytes: Option<&[u8]>,
+  policy: &PqcUpdatePolicy,
+) -> Result<()> {
+  if policy.trust_store.is_empty() {
+    return Ok(());
+  }
+  let Some(raw_sig) = sig_bytes else {
+    ensure!(
+      policy.legacy_unsigned == LegacyUnsignedPolicy::Allow,
+      "Release is missing {PQC_SIG_ASSET}; pass --allow-legacy-unsigned only during rollout."
+    );
+    return Ok(());
+  };
+  let release_sig: ReleaseSignature =
+    serde_json::from_slice(raw_sig).context("Invalid SHA256SUMS.pqc.sig JSON.")?;
+  let _key_id = verify_release_sums(sums_bytes, &release_sig, &policy.trust_store)?;
+  Ok(())
 }
 
 /// Re-renders and reloads systemd units for every `<name>.toml` in `paths.config_dir`.

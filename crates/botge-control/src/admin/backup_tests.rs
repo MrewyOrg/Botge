@@ -797,3 +797,394 @@ fn a_failed_restore_puts_the_previous_database_back_and_can_be_retried() -> Resu
   assert_eq!(read(&pre).as_deref(), Some("older"));
   Ok(())
 }
+
+#[tokio::test]
+async fn pqc_backup_and_restore_round_trip() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg_dir = dir.path().join("etc");
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+  let dest = dir.path().join("pqc-b1");
+
+  // Missing PQC keys fail fast before stopping botge or creating dest_dir.
+  assert_err_contains(
+    super::run_backup_pqc(&runner, &cfg, &dest, &cfg_dir, None).await,
+    "KEM public key",
+  );
+  assert!(!dest.exists());
+  runner.assert_drained();
+
+  // Generate PQC keys for the instance.
+  runner.push_ok(""); // chown -R app/.pqc
+  drop(crate::admin::pqc::run_keygen(&runner, &cfg_dir, &cfg).await?);
+  runner.assert_drained();
+
+  // Run PQC-encrypted backup.
+  let cp_runner = BackupCpRunner { inner: runner };
+  cp_runner.inner.push_ok(""); // chown -h lock
+  cp_runner.inner.push_ok("cid1\n"); // ps
+  cp_runner
+    .inner
+    .push_ok(r#"{"WorkingDir":"/app","Env":["BOTGE_DATA_DIR=data"]}"#); // inspect config
+  cp_runner.inner.push_ok("sha256:img\n"); // inspect image
+  cp_runner.inner.push_ok(""); // chown -R stage
+  cp_runner.inner.push_ok(""); // stop
+  cp_runner.inner.push_ok(""); // cp
+  cp_runner.inner.push_ok(""); // verify
+  cp_runner.inner.push_ok(""); // restart
+  let key_dir = crate::admin::pqc::root_key_dir(&cfg_dir, &cfg.name);
+  let explicit_recipient = key_dir.join(crate::admin::pqc::KEM_PUBLIC_FILE);
+  let explicit_kem = key_dir.join(crate::admin::pqc::KEM_SECRET_FILE);
+  let explicit_sig = key_dir.join(crate::admin::pqc::SIG_PUBLIC_FILE);
+  super::run_backup_pqc(&cp_runner, &cfg, &dest, &cfg_dir, Some(&explicit_recipient)).await?;
+  cp_runner.inner.assert_drained();
+
+  assert!(!dest.join("botge.redb").exists());
+  for name in [
+    crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE,
+    crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE,
+    "SHA256SUMS",
+  ] {
+    let path = dest.join(name);
+    assert!(path.is_file());
+    assert_eq!(fs::metadata(&path)?.permissions().mode() & 0o777, 0o600);
+  }
+
+  let keys = super::PqcRestoreKeys {
+    config_dir: &cfg_dir,
+    kem_key: Some(&explicit_kem),
+    signer_key: Some(&explicit_sig),
+  };
+  queue_compose_config_ok(&cp_runner.inner);
+  cp_runner.inner.push_ok(""); // chown -R stage (create)
+  cp_runner.inner.push_ok(""); // chown -R stage (copy)
+  cp_runner.inner.push_ok(""); // verify staged
+  cp_runner.inner.push_ok(""); // stop
+  cp_runner.inner.push_ok(""); // install
+  cp_runner.inner.push_ok(""); // verify installed
+  super::run_restore_pqc(&cp_runner, &cfg, &dest, false, keys).await?;
+  cp_runner.inner.assert_drained();
+
+  // Legacy run_restore rejects a .pqc backup dir because pqc_cfg is missing.
+  queue_compose_config_ok(&cp_runner.inner);
+  cp_runner.inner.push_ok(""); // chown -R stage (create)
+  assert_err_contains(
+    run_restore(&cp_runner.inner, &cfg, &dest, false).await,
+    "instance key configuration",
+  );
+  cp_runner.inner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn pqc_restore_rejects_tampered_payload_missing_and_bad_manifest() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg_dir = dir.path().join("etc");
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+  let keys = super::PqcRestoreKeys {
+    config_dir: &cfg_dir,
+    kem_key: None,
+    signer_key: None,
+  };
+
+  let tampered = dir.path().join("pqc-tampered");
+  fs::create_dir_all(&tampered)?;
+  let payload = b"orig";
+  let manifest = b"{}";
+  fs::write(
+    tampered.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE),
+    b"corrupt",
+  )?;
+  fs::write(
+    tampered.join(crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE),
+    manifest,
+  )?;
+  let bad_sums = format!(
+    "{}  {}\n{}  {}\n",
+    hex::encode(Sha256::digest(payload)),
+    crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE,
+    hex::encode(Sha256::digest(manifest)),
+    crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE,
+  );
+  fs::write(tampered.join("SHA256SUMS"), &bad_sums)?;
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &tampered, false, keys).await,
+    "mismatch",
+  );
+
+  let no_manifest = dir.path().join("pqc-no-manifest");
+  fs::create_dir_all(&no_manifest)?;
+  fs::write(
+    no_manifest.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE),
+    b"data",
+  )?;
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &no_manifest, false, keys).await,
+    "Missing PQC backup manifest",
+  );
+
+  let no_sums = dir.path().join("pqc-no-sums");
+  fs::create_dir_all(&no_sums)?;
+  fs::write(
+    no_sums.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE),
+    b"d",
+  )?;
+  fs::write(
+    no_sums.join(crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE),
+    b"{}",
+  )?;
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &no_sums, false, keys).await,
+    "Missing SHA256SUMS",
+  );
+  // Unreadable SHA256SUMS fails read_to_string on PQC restore.
+  let unreadable_sums = no_sums.join("SHA256SUMS");
+  fs::write(&unreadable_sums, b"x")?;
+  fs::set_permissions(&unreadable_sums, fs::Permissions::from_mode(0o000))?;
+  let res_sums = super::run_restore_pqc(&runner, &cfg, &no_sums, false, keys).await;
+  fs::set_permissions(&unreadable_sums, fs::Permissions::from_mode(0o600))?;
+  assert_err_contains(res_sums, "Permission denied");
+  // Unreadable payload fails sha256_file on PQC restore.
+  let payload_path = no_sums.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE);
+  fs::set_permissions(&payload_path, fs::Permissions::from_mode(0o000))?;
+  let res_payload = super::run_restore_pqc(&runner, &cfg, &no_sums, false, keys).await;
+  fs::set_permissions(&payload_path, fs::Permissions::from_mode(0o600))?;
+  assert_err_contains(res_payload, "Permission denied");
+
+  let bad_manifest_sum = dir.path().join("pqc-bad-manifest-sum");
+  fs::create_dir_all(&bad_manifest_sum)?;
+  fs::write(
+    bad_manifest_sum.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE),
+    payload,
+  )?;
+  fs::write(
+    bad_manifest_sum.join(crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE),
+    b"tampered",
+  )?;
+  fs::write(bad_manifest_sum.join("SHA256SUMS"), &bad_sums)?;
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &bad_manifest_sum, false, keys).await,
+    "mismatch",
+  );
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn pqc_restore_rejects_bad_manifest_and_missing_keys() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg_dir = dir.path().join("etc");
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+  let keys = super::PqcRestoreKeys {
+    config_dir: &cfg_dir,
+    kem_key: None,
+    signer_key: None,
+  };
+
+  let bad_manifest = dir.path().join("pqc-bad-manifest");
+  fs::create_dir_all(&bad_manifest)?;
+  let payload_bytes = b"not-real-ct";
+  let manifest_bytes = b"{";
+  fs::write(
+    bad_manifest.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE),
+    payload_bytes,
+  )?;
+  fs::write(
+    bad_manifest.join(crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE),
+    manifest_bytes,
+  )?;
+  let sums = format!(
+    "{}  {}\n{}  {}\n",
+    hex::encode(Sha256::digest(payload_bytes)),
+    crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE,
+    hex::encode(Sha256::digest(manifest_bytes)),
+    crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE,
+  );
+  fs::write(bad_manifest.join("SHA256SUMS"), sums)?;
+  runner.push_ok(""); // chown -R app/.pqc (keygen)
+  drop(crate::admin::pqc::run_keygen(&runner, &cfg_dir, &cfg).await?);
+  queue_compose_config_ok(&runner);
+  runner.push_ok(""); // chown -R stage (create)
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &bad_manifest, false, keys).await,
+    "Invalid PQC backup manifest JSON",
+  );
+  // Missing KEM secret key on valid manifest JSON fails cleanly.
+  let missing_key_cfg = super::PqcRestoreKeys {
+    config_dir: &dir.path().join("no-etc"),
+    kem_key: None,
+    signer_key: None,
+  };
+  queue_compose_config_ok(&runner);
+  runner.push_ok(""); // chown -R stage (create)
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &bad_manifest, false, missing_key_cfg).await,
+    "KEM secret key",
+  );
+  // Missing signer verifying key fails cleanly.
+  let missing_signer = super::PqcRestoreKeys {
+    config_dir: &cfg_dir,
+    kem_key: None,
+    signer_key: Some(&dir.path().join("missing-signer.pub")),
+  };
+  queue_compose_config_ok(&runner);
+  runner.push_ok(""); // chown -R stage (create)
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &bad_manifest, false, missing_signer).await,
+    "verifying key",
+  );
+  // Missing sig.secret.json on backup fails before stopping botge.
+  let half_cfg_dir = dir.path().join("half-etc");
+  let half_root = crate::admin::pqc::root_key_dir(&half_cfg_dir, &cfg.name);
+  fs::create_dir_all(&half_root)?;
+  fs::copy(
+    crate::admin::pqc::root_key_dir(&cfg_dir, &cfg.name).join(crate::admin::pqc::KEM_PUBLIC_FILE),
+    half_root.join(crate::admin::pqc::KEM_PUBLIC_FILE),
+  )?;
+  assert_err_contains(
+    super::run_backup_pqc(
+      &runner,
+      &cfg,
+      &dir.path().join("half-b"),
+      &half_cfg_dir,
+      None,
+    )
+    .await,
+    "signing secret key",
+  );
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn pqc_backup_and_restore_reject_bad_keys_and_untrusted_signer() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg_dir = dir.path().join("etc");
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+  runner.push_ok(""); // chown -R app/.pqc
+  drop(crate::admin::pqc::run_keygen(&runner, &cfg_dir, &cfg).await?);
+  let keys = super::PqcRestoreKeys {
+    config_dir: &cfg_dir,
+    kem_key: None,
+    signer_key: None,
+  };
+  let root = crate::admin::pqc::root_key_dir(&cfg_dir, &cfg.name);
+
+  let bad_manifest = dir.path().join("pqc-bad-manifest");
+  fs::create_dir_all(&bad_manifest)?;
+  fs::write(
+    bad_manifest.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE),
+    b"x",
+  )?;
+  fs::write(
+    bad_manifest.join(crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE),
+    b"{",
+  )?;
+  let sums = format!(
+    "{}  {}\n{}  {}\n",
+    hex::encode(Sha256::digest(b"x")),
+    crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE,
+    hex::encode(Sha256::digest(b"{")),
+    crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE,
+  );
+  fs::write(bad_manifest.join("SHA256SUMS"), sums)?;
+
+  // Bad-algorithm sig.public.json fails trust-store derivation on restore.
+  let bad_signer_file = dir.path().join("bad-signer.pub");
+  fs::write(
+    &bad_signer_file,
+    r#"{"algorithm":"bad","ed25519_b64":"","mldsa65_b64":""}"#,
+  )?;
+  let bad_signer_keys = super::PqcRestoreKeys {
+    config_dir: &cfg_dir,
+    kem_key: None,
+    signer_key: Some(&bad_signer_file),
+  };
+  queue_compose_config_ok(&runner);
+  runner.push_ok(""); // chown -R stage (create)
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &bad_manifest, false, bad_signer_keys).await,
+    "Unsupported hybrid signature algorithm",
+  );
+  // Valid manifest signed by an untrusted key fails open_file on restore.
+  let other_sk = botge_pqc::HybridSigningKey::from_seed([0xaa_u8; 64]);
+  let valid_kem_pk =
+    crate::admin::pqc::load_kem_public_key(&root.join(crate::admin::pqc::KEM_PUBLIC_FILE))?;
+  let (ct_bytes, wrong_manifest) = botge_pqc::seal_bytes(b"secret", &valid_kem_pk, &other_sk)?;
+  let untrusted_dir = dir.path().join("pqc-untrusted");
+  fs::create_dir_all(&untrusted_dir)?;
+  let wrong_manifest_bytes = serde_json::to_vec(&wrong_manifest)?;
+  fs::write(
+    untrusted_dir.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE),
+    &ct_bytes,
+  )?;
+  fs::write(
+    untrusted_dir.join(crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE),
+    &wrong_manifest_bytes,
+  )?;
+  let u_sums = format!(
+    "{}  {}\n{}  {}\n",
+    hex::encode(Sha256::digest(&ct_bytes)),
+    crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE,
+    hex::encode(Sha256::digest(&wrong_manifest_bytes)),
+    crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE,
+  );
+  fs::write(untrusted_dir.join("SHA256SUMS"), u_sums)?;
+  queue_compose_config_ok(&runner);
+  runner.push_ok(""); // chown -R stage (create)
+  assert_err_contains(
+    super::run_restore_pqc(&runner, &cfg, &untrusted_dir, false, keys).await,
+    "not pinned",
+  );
+  // Bad-algorithm kem.public.json fails seal_file during backup.
+  let bad_kem_pub = dir.path().join("bad-kem.pub");
+  fs::write(
+    &bad_kem_pub,
+    r#"{"algorithm":"bad","x25519_b64":"","mlkem768_b64":""}"#,
+  )?;
+  runner.assert_drained();
+  Ok(())
+}
+
+#[tokio::test]
+async fn pqc_backup_rejects_bad_recipient_algorithm() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg_dir = dir.path().join("etc");
+  let cfg = test_cfg(dir.path())?;
+  let runner = MockRunner::default();
+  runner.push_ok(""); // chown -R app/.pqc
+  drop(crate::admin::pqc::run_keygen(&runner, &cfg_dir, &cfg).await?);
+  let bad_kem_pub = dir.path().join("bad-kem.pub");
+  fs::write(
+    &bad_kem_pub,
+    r#"{"algorithm":"bad","x25519_b64":"","mlkem768_b64":""}"#,
+  )?;
+  let cp_runner = BackupCpRunner { inner: runner };
+  cp_runner.inner.push_ok(""); // chown -h lock
+  cp_runner.inner.push_ok("cid1\n"); // ps
+  cp_runner
+    .inner
+    .push_ok(r#"{"WorkingDir":"/app","Env":["BOTGE_DATA_DIR=data"]}"#);
+  cp_runner.inner.push_ok("sha256:img\n");
+  cp_runner.inner.push_ok(""); // chown -R stage
+  cp_runner.inner.push_ok(""); // stop
+  cp_runner.inner.push_ok(""); // cp
+  cp_runner.inner.push_ok(""); // verify
+  cp_runner.inner.push_ok(""); // restart
+  assert_err_contains(
+    super::run_backup_pqc(
+      &cp_runner,
+      &cfg,
+      &dir.path().join("bad-kem-b"),
+      &cfg_dir,
+      Some(&bad_kem_pub),
+    )
+    .await,
+    "Unsupported hybrid KEM algorithm",
+  );
+  cp_runner.inner.assert_drained();
+  Ok(())
+}

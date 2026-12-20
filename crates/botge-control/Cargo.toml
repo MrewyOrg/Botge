@@ -14,6 +14,7 @@ path = 'src/main.rs'
 
 [dependencies]
 anyhow.workspace = true
+botge-pqc.workspace = true
 clap.workspace = true
 hex.workspace = true
 libc.workspace = true

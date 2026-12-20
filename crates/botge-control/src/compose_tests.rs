@@ -1461,3 +1461,95 @@ async fn a_deploy_whose_container_runs_another_image_fails() -> Result<()> {
   );
   Ok(())
 }
+
+#[tokio::test]
+async fn deploy_and_rollback_append_signed_pqc_audit_entries() -> Result<()> {
+  let dir = tempdir()?;
+  let cfg_dir = dir.path().join("etc");
+  let cfg = test_config(dir.path(), vec![])?;
+  let runner = MockRunner::default();
+  runner.push_ok(""); // chown -R app/.pqc
+  drop(crate::admin::pqc::run_keygen(&runner, &cfg_dir, &cfg).await?);
+  runner.push_ok(""); // chown -R state.chain.json
+  let _ = crate::admin::pqc::run_audit_init(&runner, &cfg, 10).await?;
+
+  let engine = ControlEngine::new(cfg.clone(), runner.clone(), MockEnv { now: 20 });
+  let mut sink = Vec::new();
+  let d1 = digest('1')?;
+  let d2 = digest('2')?;
+  let img1 = ImageRef::from_service_digest(DeployService::Botge, &d1);
+  let img2 = ImageRef::from_service_digest(DeployService::Botge, &d2);
+
+  for img in [&img1, &img2, &img1] {
+    runner.push_ok(format!(r#"{{"services":{{"botge":{{"image":"{img}"}}}}}}"#));
+    runner.push_ok("");
+    runner.push_ok("cid\n");
+    runner.push_ok(format!("{img}\nhealthy\n"));
+  }
+
+  let (s1, _) = result_of(
+    &engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(d1),
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+  );
+  assert_eq!(s1, ResultStatus::Ok);
+  let (s2, _) = result_of(
+    &engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(d2),
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+  );
+  assert_eq!(s2, ResultStatus::Ok);
+  let (s3, _) = result_of(
+    &engine
+      .execute(
+        &Operation::Rollback {
+          service: DeployService::Botge,
+          digest: None,
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+  );
+  assert_eq!(s3, ResultStatus::Ok);
+  assert_eq!(crate::admin::pqc::run_audit_verify(&cfg_dir, &cfg)?, 4);
+
+  // Corrupt audit chain surfaces ResultStatus::Error after deploy save.
+  fs::write(crate::admin::pqc::audit_chain_path(&cfg.app_dir), "{")?;
+  runner.push_ok(format!(
+    r#"{{"services":{{"botge":{{"image":"{img2}"}}}}}}"#
+  ));
+  runner.push_ok("");
+  runner.push_ok("cid\n");
+  runner.push_ok(format!("{img2}\nhealthy\n"));
+  let (s_err, msg_err) = result_of(
+    &engine
+      .execute(
+        &Operation::Deploy {
+          service: DeployService::Botge,
+          digest: Some(digest('2')?),
+        },
+        PeerInfo::default(),
+        &mut sink,
+      )
+      .await,
+  );
+  assert_eq!(s_err, ResultStatus::Error);
+  assert!(msg_err.contains("audit chain"), "{msg_err}");
+  runner.assert_drained();
+  Ok(())
+}

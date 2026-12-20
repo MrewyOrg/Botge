@@ -591,3 +591,135 @@ async fn self_update_covers_refresh_and_readonly_binary_errors() -> Result<()> {
   runner2.assert_drained();
   Ok(())
 }
+
+fn seed_pqc_ghcr_release(
+  fetcher: &mut MockFetcher,
+  asset: &str,
+  payload: &[u8],
+  sums: &[u8],
+  sig_bytes: Option<&[u8]>,
+) {
+  let bin_hex = hex::encode(Sha256::digest(payload));
+  let bin_dig = format!("sha256:{bin_hex}");
+  let sums_dig = format!("sha256:{}", hex::encode(Sha256::digest(sums)));
+  let bundle_dig = format!("sha256:{}", hex::encode(Sha256::digest(b"{}\n")));
+  let mut layers = vec![
+    serde_json::json!({
+      "digest": bin_dig,
+      "annotations": { "org.opencontainers.image.title": asset }
+    }),
+    serde_json::json!({
+      "digest": sums_dig,
+      "annotations": { "org.opencontainers.image.title": "SHA256SUMS" }
+    }),
+    serde_json::json!({
+      "digest": bundle_dig,
+      "annotations": { "org.opencontainers.image.title": BUNDLE_ASSET }
+    }),
+  ];
+  if let Some(sig) = sig_bytes {
+    let sig_dig = format!("sha256:{}", hex::encode(Sha256::digest(sig)));
+    layers.push(serde_json::json!({
+      "digest": sig_dig,
+      "annotations": { "org.opencontainers.image.title": super::PQC_SIG_ASSET }
+    }));
+    fetcher.files.insert(ghcr_blob_url(&sig_dig), sig.to_vec());
+  }
+  fetcher
+    .files
+    .insert(ghcr_token_url(), br#"{"token":"tok"}"#.to_vec());
+  fetcher.files.insert(
+    ghcr_manifest_url("v3.0.0"),
+    serde_json::to_vec(&serde_json::json!({ "layers": layers })).unwrap_or_default(),
+  );
+  fetcher
+    .files
+    .insert(ghcr_blob_url(&bin_dig), payload.to_vec());
+  fetcher
+    .files
+    .insert(ghcr_blob_url(&sums_dig), sums.to_vec());
+  fetcher
+    .files
+    .insert(ghcr_blob_url(&bundle_dig), b"{}\n".to_vec());
+}
+
+#[tokio::test]
+async fn self_update_enforces_pqc_signature_policy() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let asset = binary_asset_name("amd64");
+  let payload = b"pqc-bin".to_vec();
+  let bin_hex = hex::encode(Sha256::digest(&payload));
+  let sums = format!("{bin_hex}  {asset}\n").into_bytes();
+  let signer =
+    botge_pqc::HybridSigningKey::from_seed([0x88_u8; botge_pqc::sig::HYBRID_SIG_SEED_LEN]);
+  let trust_store = botge_pqc::PinnedTrustStore::single(signer.verifying_key())?;
+  let valid_sig = serde_json::to_vec(&botge_pqc::sign_release_sums(&sums, &signer))?;
+
+  let strict_policy = super::PqcUpdatePolicy {
+    trust_store: trust_store.clone(),
+    legacy_unsigned: super::LegacyUnsignedPolicy::Reject,
+  };
+  let legacy_policy = super::PqcUpdatePolicy {
+    trust_store,
+    legacy_unsigned: super::LegacyUnsignedPolicy::Allow,
+  };
+  let strict_req = super::UpdateRequest {
+    version: Some("v3.0.0"),
+    arch: "amd64",
+    policy: &strict_policy,
+  };
+  let legacy_req = super::UpdateRequest {
+    version: Some("v3.0.0"),
+    arch: "amd64",
+    policy: &legacy_policy,
+  };
+
+  let mut signed_fetcher = MockFetcher::default();
+  seed_pqc_ghcr_release(
+    &mut signed_fetcher,
+    &asset,
+    &payload,
+    &sums,
+    Some(&valid_sig),
+  );
+  let runner = MockRunner::default();
+  runner.push_ok(""); // gh attestation verify
+  runner.push_ok(""); // refresh-units
+  assert_eq!(
+    super::run_self_update_with_policy(&runner, &RootEnv, &signed_fetcher, &paths, &strict_req)
+      .await?,
+    bin_hex
+  );
+
+  let mut unsigned_fetcher = MockFetcher::default();
+  seed_pqc_ghcr_release(&mut unsigned_fetcher, &asset, &payload, &sums, None);
+  assert_err_contains(
+    super::run_self_update_with_policy(&runner, &RootEnv, &unsigned_fetcher, &paths, &strict_req)
+      .await,
+    super::PQC_SIG_ASSET,
+  );
+  runner.push_ok(""); // gh attestation verify
+  runner.push_ok(""); // refresh-units
+  drop(
+    super::run_self_update_with_policy(&runner, &RootEnv, &unsigned_fetcher, &paths, &legacy_req)
+      .await?,
+  );
+
+  let mut bad_sig_fetcher = MockFetcher::default();
+  seed_pqc_ghcr_release(&mut bad_sig_fetcher, &asset, &payload, &sums, Some(b"{"));
+  assert_err_contains(
+    super::run_self_update_with_policy(&runner, &RootEnv, &bad_sig_fetcher, &paths, &legacy_req)
+      .await,
+    "SHA256SUMS.pqc.sig",
+  );
+  runner.assert_drained();
+  Ok(())
+}
