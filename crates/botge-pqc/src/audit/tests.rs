@@ -73,10 +73,18 @@ fn genesis_append_and_verify_detect_all_tampering() -> Result<()> {
   drop(deleted.entries.remove(1));
   std::assert_matches!(deleted.verify(s2, &store), Err(_));
 
-  // Unsupported version.
+  // Unsupported version on both append and verify.
   let mut bad_ver = chain.clone();
   bad_ver.version = 2;
+  std::assert_matches!(bad_ver.append("x", s0, 1, &signer), Err(_));
   std::assert_matches!(bad_ver.verify(s2, &store), Err(_));
+
+  // Sequence number overflow rejected on append.
+  let mut maxed = chain.clone();
+  if let Some(last) = maxed.entries.last_mut() {
+    last.seq = u64::MAX;
+  }
+  std::assert_matches!(maxed.append("x", s0, 1, &signer), Err(_));
 
   // Empty chain append and verify.
   let mut empty = AuditChain {

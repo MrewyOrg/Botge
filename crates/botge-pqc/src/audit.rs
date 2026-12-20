@@ -106,7 +106,8 @@ impl AuditChain {
   ///
   /// # Errors
   ///
-  /// Returns an error if the chain is empty.
+  /// Returns an error if the chain version is unsupported, the chain is empty, or the sequence
+  /// number overflows `u64::MAX`.
   pub fn append(
     &mut self,
     action: &str,
@@ -114,11 +115,19 @@ impl AuditChain {
     timestamp_unix: u64,
     signer: &HybridSigningKey,
   ) -> Result<AuditEntry> {
+    ensure!(
+      self.version == AUDIT_CHAIN_VERSION,
+      "Unsupported audit chain version: {}",
+      self.version
+    );
     let tip = self
       .entries
       .last()
       .ok_or_else(|| anyhow::anyhow!("Cannot append to an empty audit chain."))?;
-    let seq = tip.seq + 1;
+    let seq = tip
+      .seq
+      .checked_add(1)
+      .ok_or_else(|| anyhow::anyhow!("Audit chain sequence number overflow."))?;
     let prev_hash_hex = tip.entry_hash_hex.clone();
     let state_hash_hex = hex_encode_32(&sha3_256(state_bytes));
     let entry_hash_hex = entry_link_hash(seq, &prev_hash_hex, &state_hash_hex, action);

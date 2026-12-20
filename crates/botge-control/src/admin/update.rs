@@ -204,29 +204,55 @@ pub fn current_release_arch() -> Result<&'static str> {
   release_arch_for(std::env::consts::ARCH)
 }
 
+/// Finds the optional `sha256:...` digest of the OCI layer annotated with `title`.
+///
+/// Returns `Ok(None)` only when no layer carries `title`.
+///
+/// # Errors
+///
+/// Returns an error if a matching layer exists with a non-`sha256:` digest.
+fn find_optional_layer_digest<'a>(
+  manifest: &'a OciManifest,
+  title: &str,
+) -> Result<Option<&'a str>> {
+  let Some(layer) = manifest.layers.iter().find(|desc| {
+    desc
+      .annotations
+      .get(OCI_TITLE_ANNOTATION)
+      .map(String::as_str)
+      == Some(title)
+  }) else {
+    return Ok(None);
+  };
+  ensure!(
+    layer.digest.starts_with("sha256:"),
+    "Invalid OCI layer digest for {title}: {}",
+    layer.digest
+  );
+  Ok(Some(&layer.digest))
+}
+
 /// Finds the `sha256:...` digest of the OCI layer annotated with `title`.
 ///
 /// # Errors
 ///
 /// Returns an error if the layer is missing or has a non-`sha256:` digest.
 fn find_layer_digest<'a>(manifest: &'a OciManifest, title: &str) -> Result<&'a str> {
-  let layer = manifest
-    .layers
-    .iter()
-    .find(|desc| {
-      desc
-        .annotations
-        .get(OCI_TITLE_ANNOTATION)
-        .map(String::as_str)
-        == Some(title)
-    })
-    .with_context(|| format!("Missing OCI layer for {title}."))?;
-  ensure!(
-    layer.digest.starts_with("sha256:"),
-    "Invalid OCI layer digest for {title}: {}",
-    layer.digest
-  );
-  Ok(&layer.digest)
+  find_optional_layer_digest(manifest, title)?
+    .with_context(|| format!("Missing OCI layer for {title}."))
+}
+
+/// Parses `manifest_bytes` and validates the optional [`PQC_SIG_ASSET`] layer digest.
+///
+/// # Errors
+///
+/// Returns an error if `manifest_bytes` is invalid JSON or the signature layer has a non-`sha256:`
+/// digest.
+#[cfg(test)]
+pub(crate) fn check_pqc_sig_layer_digest(manifest_bytes: &[u8]) -> Result<Option<String>> {
+  let manifest: OciManifest =
+    serde_json::from_slice(manifest_bytes).context("Invalid OCI manifest JSON.")?;
+  Ok(find_optional_layer_digest(&manifest, PQC_SIG_ASSET)?.map(str::to_owned))
 }
 
 /// Verifies `bytes` against an expected `sha256:<hex>` descriptor digest, returning lowercase hex.
@@ -301,15 +327,16 @@ async fn fetch_verified_ghcr_assets(
     .await?;
   let _bundle_hex = verify_blob_digest(&bundle_bytes, bundle_digest, BUNDLE_ASSET)?;
 
-  let pqc_sig_bytes = if let Ok(pqc_digest) = find_layer_digest(&manifest, PQC_SIG_ASSET) {
-    let sig_bytes = fetcher
-      .fetch_bytes(&ghcr_blob_url(pqc_digest), token, None)
-      .await?;
-    let _sig_hex = verify_blob_digest(&sig_bytes, pqc_digest, PQC_SIG_ASSET)?;
-    Some(sig_bytes)
-  } else {
-    None
-  };
+  let pqc_sig_bytes =
+    if let Some(pqc_digest) = find_optional_layer_digest(&manifest, PQC_SIG_ASSET)? {
+      let sig_bytes = fetcher
+        .fetch_bytes(&ghcr_blob_url(pqc_digest), token, None)
+        .await?;
+      let _sig_hex = verify_blob_digest(&sig_bytes, pqc_digest, PQC_SIG_ASSET)?;
+      Some(sig_bytes)
+    } else {
+      None
+    };
 
   let bin_bytes = fetcher
     .fetch_bytes(&ghcr_blob_url(bin_digest), token, None)
@@ -416,7 +443,7 @@ pub async fn run_self_update_with_policy(
 /// # Errors
 ///
 /// Returns an error if the signature is present and fails verification, or absent when required.
-fn verify_pqc_release_signature(
+pub(crate) fn verify_pqc_release_signature(
   sums_bytes: &[u8],
   sig_bytes: Option<&[u8]>,
   policy: &PqcUpdatePolicy,

@@ -1528,7 +1528,8 @@ async fn deploy_and_rollback_append_signed_pqc_audit_entries() -> Result<()> {
   assert_eq!(s3, ResultStatus::Ok);
   assert_eq!(crate::admin::pqc::run_audit_verify(&cfg_dir, &cfg)?, 4);
 
-  // Corrupt audit chain surfaces ResultStatus::Error after deploy save.
+  // Corrupt audit chain surfaces ResultStatus::Error without mutating state.json.
+  let state_before = fs::read(cfg.app_dir.join("state.json"))?;
   fs::write(crate::admin::pqc::audit_chain_path(&cfg.app_dir), "{")?;
   runner.push_ok(format!(
     r#"{{"services":{{"botge":{{"image":"{img2}"}}}}}}"#
@@ -1550,6 +1551,7 @@ async fn deploy_and_rollback_append_signed_pqc_audit_entries() -> Result<()> {
   );
   assert_eq!(s_err, ResultStatus::Error);
   assert!(msg_err.contains("audit chain"), "{msg_err}");
+  assert_eq!(fs::read(cfg.app_dir.join("state.json"))?, state_before);
   runner.assert_drained();
   Ok(())
 }

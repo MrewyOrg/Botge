@@ -304,6 +304,59 @@ pub fn run_audit_verify(config_dir: &Path, config: &InstanceConfig) -> Result<us
   Ok(chain.entries.len())
 }
 
+/// Reads `state.chain.json`, signs `action` over `new_state_bytes`, and returns the updated chain.
+///
+/// # Errors
+///
+/// Returns an error if reading or parsing the audit chain, loading the signing key, or appending
+/// the entry fails.
+fn read_and_append_audit(
+  app_dir: &Path,
+  chain_path: &Path,
+  action: &str,
+  new_state_bytes: &[u8],
+  timestamp_unix: u64,
+) -> Result<AuditChain> {
+  let mut chain = read_audit_chain(chain_path)?;
+  let signer = load_signing_key(&audit_key_dir(app_dir).join(AUDIT_SECRET_FILE))?;
+  let _tip = chain.append(action, new_state_bytes, timestamp_unix, &signer)?;
+  Ok(chain)
+}
+
+/// Loads `state.chain.json`, signs `action` over `new_state_bytes`, and returns the updated chain
+/// without writing to disk so callers can validate auditing before mutating `state.json`.
+///
+/// # Errors
+///
+/// Returns an error if the audit chain file exists but cannot be parsed or signed.
+pub(crate) fn prepare_state_audit_if_enabled(
+  app_dir: &Path,
+  action: &str,
+  new_state_bytes: &[u8],
+  timestamp_unix: u64,
+) -> Result<Option<AuditChain>> {
+  let chain_path = audit_chain_path(app_dir);
+  if !chain_path.exists() {
+    return Ok(None);
+  }
+  Ok(Some(read_and_append_audit(
+    app_dir,
+    &chain_path,
+    action,
+    new_state_bytes,
+    timestamp_unix,
+  )?))
+}
+
+/// Atomically persists a prepared [`AuditChain`] to `<app_dir>/state.chain.json`.
+///
+/// # Errors
+///
+/// Returns an error if serialization or atomic writing fails.
+pub(crate) fn write_state_audit(app_dir: &Path, chain: &AuditChain) -> Result<()> {
+  write_pretty_json(&audit_chain_path(app_dir), chain, 0o600)
+}
+
 /// Appends a signed audit entry after `state.json` is saved when auditing is enabled on disk.
 ///
 /// # Errors
@@ -318,11 +371,9 @@ pub fn append_state_audit_if_enabled(
   if !chain_path.exists() {
     return Ok(());
   }
-  let mut chain = read_audit_chain(&chain_path)?;
-  let signer = load_signing_key(&audit_key_dir(app_dir).join(AUDIT_SECRET_FILE))?;
   let state_bytes = read_state_bytes_or_empty(&app_dir.join("state.json"))?;
-  let _tip = chain.append(action, &state_bytes, timestamp_unix, &signer)?;
-  write_pretty_json(&chain_path, &chain, 0o600)
+  let chain = read_and_append_audit(app_dir, &chain_path, action, &state_bytes, timestamp_unix)?;
+  write_state_audit(app_dir, &chain)
 }
 
 /// Serializes `value` as pretty JSON with a trailing newline and writes it atomically.

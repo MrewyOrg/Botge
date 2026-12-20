@@ -723,3 +723,66 @@ async fn self_update_enforces_pqc_signature_policy() -> Result<()> {
   runner.assert_drained();
   Ok(())
 }
+
+#[tokio::test]
+async fn self_update_rejects_malformed_pqc_sig_layer_digest() -> Result<()> {
+  let dir = tempdir()?;
+  let paths = HostPaths {
+    config_dir: dir.path().join("etc"),
+    systemd_dir: dir.path().join("systemd"),
+    apt_keyrings_dir: dir.path().join("keyrings"),
+    apt_sources_dir: dir.path().join("sources"),
+    binary_path: dir.path().join("botge-control"),
+    home_base: dir.path().join("var"),
+  };
+  let asset = binary_asset_name("amd64");
+  let payload = b"pqc-bin".to_vec();
+  let bin_hex = hex::encode(Sha256::digest(&payload));
+  let sums = format!("{bin_hex}  {asset}\n").into_bytes();
+  let signer =
+    botge_pqc::HybridSigningKey::from_seed([0x88_u8; botge_pqc::sig::HYBRID_SIG_SEED_LEN]);
+  let legacy_policy = super::PqcUpdatePolicy {
+    trust_store: botge_pqc::PinnedTrustStore::single(signer.verifying_key())?,
+    legacy_unsigned: super::LegacyUnsignedPolicy::Allow,
+  };
+  let legacy_req = super::UpdateRequest {
+    version: Some("v3.0.0"),
+    arch: "amd64",
+    policy: &legacy_policy,
+  };
+  let runner = MockRunner::default();
+
+  // Present PQC sig layer with a non-sha256 digest fails even with LegacyUnsignedPolicy::Allow.
+  let mut bad_digest_fetcher = MockFetcher::default();
+  let bin_digest = format!("sha256:{bin_hex}");
+  let sums_digest = format!("sha256:{}", hex::encode(Sha256::digest(&sums)));
+  let bundle_digest = format!("sha256:{}", hex::encode(Sha256::digest(b"bundle")));
+  let manifest_bad_pqc = serde_json::json!({
+    "layers": [
+      { "digest": bin_digest, "annotations": { "org.opencontainers.image.title": asset } },
+      { "digest": sums_digest, "annotations": { "org.opencontainers.image.title": "SHA256SUMS" } },
+      { "digest": bundle_digest, "annotations": { "org.opencontainers.image.title": BUNDLE_ASSET } },
+      { "digest": "md5:deadbeef", "annotations": { "org.opencontainers.image.title": super::PQC_SIG_ASSET } }
+    ]
+  });
+  bad_digest_fetcher
+    .files
+    .insert(ghcr_token_url(), br#"{"token":"tok"}"#.to_vec());
+  bad_digest_fetcher.files.insert(
+    ghcr_manifest_url("v3.0.0"),
+    serde_json::to_vec(&manifest_bad_pqc)?,
+  );
+  bad_digest_fetcher
+    .files
+    .insert(ghcr_blob_url(&sums_digest), sums);
+  bad_digest_fetcher
+    .files
+    .insert(ghcr_blob_url(&bundle_digest), b"bundle".to_vec());
+  assert_err_contains(
+    super::run_self_update_with_policy(&runner, &RootEnv, &bad_digest_fetcher, &paths, &legacy_req)
+      .await,
+    "Invalid OCI layer digest",
+  );
+  runner.assert_drained();
+  Ok(())
+}
