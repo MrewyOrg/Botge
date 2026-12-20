@@ -13,7 +13,14 @@ dependencies = ['cyclopts', 'rich']
 botge-dev = 'botge_dev.cli:main'
 
 [project.optional-dependencies]
-quantum = ['qdk==1.34.0', 'fastapi==0.165.1', 'uvicorn==0.55.0', 'httpx==0.29.0']
+quantum = [
+  'qdk==1.34.0',
+  'numpy==2.5.5',
+  'pillow==13.0.0',
+  'fastapi==0.165.1',
+  'uvicorn==0.55.0',
+  'httpx==0.29.0',
+]
 chemistry = ['rdkit==2026.9.3', 'fastapi==0.165.1', 'uvicorn==0.55.0', 'httpx==0.29.0']
 analysis = [
   'numpy==2.5.5',

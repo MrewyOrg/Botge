@@ -1,9 +1,12 @@
 import BotgeQuantum.ApplyClock;
+import BotgeQuantum.ApplyQuadraticPhase;
 import BotgeQuantum.ApplyShift;
+import BotgeQuantum.ApplyTalbotPropagator;
 import BotgeQuantum.EntangleStack;
 import BotgeQuantum.MeasureLevelOverlap;
 import BotgeQuantum.PrepareGeneralizedBell;
 import BotgeQuantum.SampleSpectralBellCHSH;
+import BotgeQuantum.SampleTalbot2D;
 import BotgeQuantum.ShiftAtLevel;
 import Std.Convert.IntAsDouble;
 import Std.Diagnostics.Fact;
@@ -111,4 +114,49 @@ operation TestSampleSpectralBellCHSH() : Unit {
             Fact(bob == Zero or bob == One, "Expected binary Bob outcome.");
         }
     }
+}
+
+/// # Summary
+/// Verifies `ApplyQuadraticPhase` and `ApplyTalbotPropagator` compose with their adjoints.
+@Test()
+operation TestApplyTalbotPropagatorAdjoint() : Unit {
+    for bits in [1, 2, 4] {
+        for tau in [0.25, 0.3] {
+            use reg = Qubit[bits];
+            ApplyQuadraticPhase(tau, reg);
+            Adjoint ApplyQuadraticPhase(tau, reg);
+            ApplyTalbotPropagator(tau, reg);
+            Adjoint ApplyTalbotPropagator(tau, reg);
+            for res in MResetEachZ(reg) {
+                Fact(res == Zero, "Expected Talbot register reset to Zero.");
+            }
+        }
+    }
+}
+
+/// # Summary
+/// Verifies `SampleTalbot2D` widths, `tau = 0` identity, and `tau = 0.5` half-period shift.
+@Test()
+operation TestSampleTalbot2DWidthsAndRevivals() : Unit {
+    for (bits, tau) in [(1, 0.0), (2, 0.25), (4, 0.125), (4, 0.5)] {
+        let (xRes, yRes) = SampleTalbot2D(bits, tau);
+        Fact(Length(xRes) == bits, "Expected one x result per axis qubit.");
+        Fact(Length(yRes) == bits, "Expected one y result per axis qubit.");
+    }
+    let (xZero, yZero) = SampleTalbot2D(4, 0.0);
+    for res in xZero {
+        Fact(res == Zero, "Expected x = 0 at tau = 0.0.");
+    }
+    for res in yZero {
+        Fact(res == Zero, "Expected y = 0 at tau = 0.0.");
+    }
+    let (xHalf, yHalf) = SampleTalbot2D(4, 0.5);
+    Fact(
+        xHalf[0] == Zero and xHalf[1] == Zero and xHalf[2] == Zero and xHalf[3] == One,
+        "Expected x = 8 at tau = 0.5.",
+    );
+    Fact(
+        yHalf[0] == Zero and yHalf[1] == Zero and yHalf[2] == Zero and yHalf[3] == One,
+        "Expected y = 8 at tau = 0.5.",
+    );
 }

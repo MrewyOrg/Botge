@@ -31,6 +31,18 @@ operation {name}(b : Int, o : Int, steps : Int) : Unit {{
     let _ = EntangleStack(b, o, steps);
 }}
 """
+TALBOT_GUARD_CASES: tuple[tuple[int, float, str], ...] = (
+    (0, 0.25, 'bits must be in 1..8.'),
+    (9, 0.25, 'bits must be in 1..8.'),
+    (4, -0.1, 'tau must be in 0.0..1.0.'),
+    (4, 1.1, 'tau must be in 0.0..1.0.'),
+)
+TALBOT_GUARD_SOURCE = """
+import {alias}.SampleTalbot2D;
+operation {name}(bits : Int, tau : Double) : Unit {{
+    let _ = SampleTalbot2D(bits, tau);
+}}
+"""
 
 FACT_RE = re.compile(r'^(\s*)Fact\((.+),\s*(".*")\);\s*$')
 TERNARY_RE = re.compile(
@@ -65,6 +77,7 @@ class CoverageCodeRoot(Protocol):
     """Dynamic guard namespaces on a Q# coverage context."""
 
     CovRunStackGuard: object
+    CovRunTalbotGuard: object
 
 
 class CoverageContext(Protocol):
@@ -415,12 +428,22 @@ def exercise_instrumented_fact_guards(
     ctx = cast('CoverageContext', cov_ctx)
     mods = cast('CoverageQdk', qdk_mods)
     ctx.eval(STACK_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunStackGuard'))
-    guards = (ctx.code.CovRunStackGuard,)
+    ctx.eval(TALBOT_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunTalbotGuard'))
     frame_re = re.compile(r'at\s+\S+\s+in\s+[^:\n]+?(src[/\\][^:\n]+\.qs):(\d+):\d+')
-    for fn in guards:
-        for base_bits, overlay_bits, steps, _ in STACK_GUARD_CASES:
+    guard_runs: tuple[tuple[object, tuple[tuple[object, ...], ...]], ...] = (
+        (
+            ctx.code.CovRunStackGuard,
+            tuple((b, o, s) for b, o, s, _ in STACK_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunTalbotGuard,
+            tuple((bits, tau) for bits, tau, _ in TALBOT_GUARD_CASES),
+        ),
+    )
+    for fn, arg_cases in guard_runs:
+        for args in arg_cases:
             try:
-                ctx.run(fn, 1, base_bits, overlay_bits, steps, save_events=True)
+                ctx.run(fn, 1, *args, save_events=True)
             except mods.qsharp_error as error:
                 for rel_match, line_str in frame_re.findall(str(error)):
                     rel_norm = rel_match.replace('\\', '/')

@@ -190,6 +190,50 @@ fn react_command(command: CreateCommand) -> CreateCommand {
     ))
 }
 
+/// Builds the `/quantum-emote` slash command with its `pair` and `talbot` subcommands.
+fn quantum_command(command: CreateCommand) -> CreateCommand {
+  let subcommand =
+    |name, description| CreateCommandOption::new(CommandOptionType::SubCommand, name, description);
+  let size = || integer("size", "Provider image scale (1–4, default 2)", 4);
+  command
+    .add_option(
+      subcommand(
+        quantum::PAIR,
+        "Draw a base emote and an overlay from one shot of a spectral Bell circuit",
+      )
+      .add_sub_option(integer(
+        "steps",
+        "Coupling steps of the circuit (1–6, default 3)",
+        6,
+      ))
+      .add_sub_option(size()),
+    )
+    .add_option(
+      subcommand(
+        quantum::TALBOT,
+        "Propagate one catalog emote on a discrete 16x16 quantum Talbot torus",
+      )
+      .add_sub_option(
+        input("emote", "Catalog emote name to propagate")
+          .required(true)
+          .set_autocomplete(true),
+      )
+      .add_sub_option(
+        CreateCommandOption::new(
+          CommandOptionType::String,
+          "tau",
+          "Dimensionless time tau in [0, 1] (fraction like 1/4, or omit for sweep)",
+        )
+        .set_autocomplete(true),
+      )
+      .add_sub_option(toggle(
+        "diagram",
+        "Attach the Q#-measured 1D Talbot marginal carpet PNG (default false)",
+      ))
+      .add_sub_option(size()),
+    )
+}
+
 /// Builds the `/orbit-emote` slash command definition.
 fn orbit_command(command: CreateCommand) -> CreateCommand {
   command
@@ -296,16 +340,10 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
     (stacks::NAME, stacks::definition()),
     (
       quantum::NAME,
-      command(
+      quantum_command(command(
         quantum::NAME,
-        "Draw a base emote and an overlay from one shot of a simulated quantum circuit",
-      )
-      .add_option(integer(
-        "steps",
-        "Coupling steps of the circuit (1–6, default 3)",
-        6,
-      ))
-      .add_option(integer("size", "Provider image scale (1–4, default 2)", 4)),
+        "Sample spectral Bell emote pairs or discrete 2D quantum Talbot revivals",
+      )),
     ),
     (
       chemistry::NAME,

@@ -43,12 +43,41 @@ class StateDump(Protocol):
         raise NotImplementedError
 
 
+TALBOT_DOMAIN_CASES: Final[tuple[tuple[int, float, str], ...]] = (
+    (0, 0.25, 'bits must be in 1..8.'),
+    (9, 0.25, 'bits must be in 1..8.'),
+    (4, -0.1, 'tau must be in 0.0..1.0.'),
+    (4, 1.1, 'tau must be in 0.0..1.0.'),
+)
+
+
+def talbot_propagator(bits: int, tau: float) -> NDArray[np.complex128]:
+    """`U_quad(tau) = F† diag(exp(-2 pi i tau m^2)) F` on `bits` qubits."""
+    size = 1 << bits
+    perm = np.zeros((size, size), dtype=np.complex128)
+    for idx in range(size):
+        perm[bitrev(idx, bits), idx] = 1.0
+    dft = perm @ fourier(bits)
+    diag = np.array(
+        [cmath.exp(-2j * math.pi * tau * (m * m)) for m in range(size)],
+        dtype=np.complex128,
+    )
+    return dft.conj().T @ np.diag(diag) @ dft
+
+
+def talbot_prob_1d(bits: int, tau: float) -> NDArray[np.float64]:
+    """Exact 1D Talbot Born probability vector `P_1(tau; y)` from `U_quad(tau) |0>`."""
+    unitary = talbot_propagator(bits, tau)
+    return np.abs(unitary[:, 0]) ** 2
+
+
 class BotgeQuantumNamespace(Protocol):
     """Compiled `BotgeQuantum` callables these tests pass to `QdkContext.run`."""
 
     EntangleStack: object
     MeasureLevelOverlap: object
     SampleSpectralBellCHSH: object
+    SampleTalbot2D: object
     ShiftAtLevel: object
 
 
@@ -744,6 +773,182 @@ class SpectralBellStateTests(unittest.TestCase):
             - correlators[(True, True)]
         )
         self.assertLess(abs(chsh - 2.0 * math.sqrt(2.0)), TOLERANCE)
+
+
+class TalbotCircuitTests(unittest.TestCase):
+    """State-vector, metaplectic, revival, guard, and QIR replay tests for Part II Talbot."""
+
+    context_factory: ContextFactory
+    base_profile: object
+    run_context: QdkContext
+    _prior_telemetry: str | None
+
+    @override
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Load QDK once and compile a shared `.run` context."""
+        cls._prior_telemetry = os.environ.get('QDK_PYTHON_TELEMETRY')
+        cls.context_factory, cls.base_profile = load_base_context_factory()
+        cls.run_context = cls.context_factory(
+            target_profile=cls.base_profile, project_root=str(QUANTUM_DIR)
+        )
+
+    @override
+    @classmethod
+    def tearDownClass(cls) -> None:
+        """Restore the telemetry environment variable."""
+        if cls._prior_telemetry is None:
+            os.environ.pop('QDK_PYTHON_TELEMETRY', None)
+        else:
+            os.environ['QDK_PYTHON_TELEMETRY'] = cls._prior_telemetry
+
+    def _from_dump(self, state: State, qubits: int) -> State:
+        """Convert a big-endian simulator dump into little-endian basis order."""
+        little = np.zeros_like(state)
+        for index, amplitude in enumerate(state):
+            little[bitrev(index, qubits)] = amplitude
+        return little
+
+    def _unitary_from_qsharp(self, bits: int, body_src: str) -> NDArray[np.complex128]:
+        """Extract the `2^bits x 2^bits` unitary of a Q# operation via basis columns."""
+        size = 1 << bits
+        unitary = np.zeros((size, size), dtype=np.complex128)
+        for col in range(size):
+            prep = ' '.join(f'X(q[{b}]);' for b in range(bits) if (col >> b) & 1)
+            source = f'use q = Qubit[{bits}]; {prep} {body_src}'
+            dump = simulate(self.context_factory, self.base_profile, source)
+            unitary[:, col] = self._from_dump(dump, bits)
+        return unitary
+
+    def test_talbot_propagator_matches_exact_unitary_and_half_shift(self) -> None:
+        """`ApplyQuadraticPhase` and `ApplyTalbotPropagator` match `U_quad(tau)` to `1e-12`."""
+        for bits in (2, 3):
+            size = 1 << bits
+            perm = np.zeros((size, size), dtype=np.complex128)
+            for idx in range(size):
+                perm[bitrev(idx, bits), idx] = 1.0
+            for tau in (0.125, 0.25, 1.0 / 3.0):
+                with self.subTest(bits=bits, tau=tau):
+                    actual = self._unitary_from_qsharp(
+                        bits, f'BotgeQuantum.ApplyTalbotPropagator({tau!r}, q);'
+                    )
+                    expected = talbot_propagator(bits, tau)
+                    self.assertLess(np.max(np.abs(actual - expected)), TOLERANCE)
+                    self.assertLess(
+                        np.max(np.abs(actual.conj().T @ actual - np.eye(size))), TOLERANCE
+                    )
+                    qphase = self._unitary_from_qsharp(
+                        bits, f'BotgeQuantum.ApplyQuadraticPhase({tau!r}, q);'
+                    )
+                    diag_expected = np.diag(
+                        [cmath.exp(-2j * math.pi * tau * (m * m)) for m in range(size)]
+                    )
+                    self.assertLess(np.max(np.abs(perm @ qphase @ perm - diag_expected)), TOLERANCE)
+            half = self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyTalbotPropagator(0.5, q);')
+            shift_half = np.linalg.matrix_power(
+                self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyShift(q);'),
+                size // 2,
+            )
+            self.assertLess(np.max(np.abs(half - shift_half)), TOLERANCE)
+
+    def test_metaplectic_braid_and_weyl_covariance(self) -> None:
+        """Q# quadratic phase satisfies `S X S† = omega_{2N} X Z` and `(F S)^3 = e^{i pi/4} I`."""
+        bits = 2
+        size = 1 << bits
+        perm = np.zeros((size, size), dtype=np.complex128)
+        for idx in range(size):
+            perm[bitrev(idx, bits), idx] = 1.0
+        q_mat = self._unitary_from_qsharp(bits, 'Std.Canon.ApplyQFT(q);')
+        f_mat = perm @ q_mat
+        x_mat = self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyShift(q);')
+        z_mat = self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyClock(q);')
+        tau_s = -1.0 / (2.0 * size)
+        s_mat = (
+            perm
+            @ self._unitary_from_qsharp(bits, f'BotgeQuantum.ApplyQuadraticPhase({tau_s!r}, q);')
+            @ perm
+        )
+        omega_2n = cmath.exp(2j * math.pi / (2 * size))
+        self.assertLess(
+            np.max(np.abs(s_mat @ x_mat @ s_mat.conj().T - omega_2n * (x_mat @ z_mat))),
+            TOLERANCE,
+        )
+        self.assertLess(np.max(np.abs(s_mat @ z_mat @ s_mat.conj().T - z_mat)), TOLERANCE)
+        maslov = cmath.exp(1j * math.pi / 4.0) * np.eye(size, dtype=np.complex128)
+        self.assertLess(
+            np.max(np.abs(np.linalg.matrix_power(f_mat @ s_mat, 3) - maslov)), TOLERANCE
+        )
+
+    def test_dyadic_revivals_mub_zero_mi_and_time_reversal(self) -> None:
+        """Verify dyadic `2^r` uniformity, MUB `I(B;O) = 0`, and `P_1(1-tau; -y) = P_1(tau; y)`."""
+        bits = 4
+        size = 1 << bits
+        for r in range(1, bits + 1):
+            tau = 1.0 / (1 << (r + 1))
+            probs = talbot_prob_1d(bits, tau)
+            stride = 1 << (bits - r)
+            for y in range(size):
+                expected = 1.0 / (1 << r) if y % stride == 0 else 0.0
+                self.assertLess(abs(float(probs[y]) - expected), TOLERANCE)
+        # MUB chirp on (I ⊗ U_quad(1/(2N))) |Φ⁺⟩ has zero computational-basis mutual information.
+        mub_tau = 1.0 / (2 * size)
+        mub_u = talbot_propagator(bits, mub_tau)
+        joint = np.abs(mub_u) ** 2 / size
+        marg_x = joint.sum(axis=1)
+        marg_y = joint.sum(axis=0)
+        mi = float(
+            np.sum(
+                [
+                    joint[y, x] * math.log2(joint[y, x] / (marg_x[y] * marg_y[x]))
+                    for y in range(size)
+                    for x in range(size)
+                    if joint[y, x] > 0.0
+                ]
+            )
+        )
+        self.assertLess(abs(mi), TOLERANCE)
+        for tau in (1.0 / 3.0, 1.0 / 5.0):
+            p_fwd = talbot_prob_1d(bits, tau)
+            p_rev = talbot_prob_1d(bits, 1.0 - tau)
+            for y in range(size):
+                self.assertLess(abs(float(p_rev[(size - y) % size] - p_fwd[y])), TOLERANCE)
+
+    def test_talbot_domain_rejects_invalid_args(self) -> None:
+        """`SampleTalbot2D` rejects every Fact guard in `CheckTalbotDomain`."""
+        operation = self.run_context.code.BotgeQuantum.SampleTalbot2D
+        error_type = cast('type[Exception]', importlib.import_module('qdk.qsharp').QSharpError)
+        self.assertEqual(len(TALBOT_DOMAIN_CASES), 4)
+        for bits, tau, message in TALBOT_DOMAIN_CASES:
+            with self.subTest(bits=bits, tau=tau):
+                with self.assertRaises(error_type) as raised:
+                    self.run_context.run(operation, 1, bits, tau)
+                self.assertIn(message, str(raised.exception))
+
+    def test_sample_talbot_2d_qir_numpy_replay(self) -> None:
+        """Pure-NumPy replay of emitted `SampleTalbot2D` Base QIR matches `P_2(tau; x, y)`."""
+        ctx = self.run_context
+        for bits, tau in ((2, 0.25), (3, 0.125), (4, 1.0 / 3.0)):
+            with self.subTest(bits=bits, tau=tau):
+                qir = str(ctx.compile(ctx.code.BotgeQuantum.SampleTalbot2D, bits, tau))
+                state, result_to_qubit, recorded = replay_base_qir(qir)
+                probs = np.abs(state) ** 2
+                num_qubits = 2 * bits
+                out_qubits = [result_to_qubit[r] for r in recorded]
+                self.assertEqual(len(out_qubits), num_qubits)
+                p1 = talbot_prob_1d(bits, tau)
+                for basis_idx in range(1 << num_qubits):
+                    x_val = 0
+                    y_val = 0
+                    for pos in range(bits):
+                        if (basis_idx >> out_qubits[pos]) & 1:
+                            x_val |= 1 << pos
+                        if (basis_idx >> out_qubits[bits + pos]) & 1:
+                            y_val |= 1 << pos
+                    expected = float(p1[x_val] * p1[y_val])
+                    prob = float(probs[basis_idx])
+                    self.assertLess(abs(prob - expected), TOLERANCE)
+                    if bits == 4 and (x_val == 8 or y_val == 8):
+                        self.assertLess(prob, TOLERANCE)
 
 
 def tearDownModule() -> None:

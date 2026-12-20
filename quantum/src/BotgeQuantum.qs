@@ -10,6 +10,7 @@ import Std.Measurement.MResetEachZ;
 
 export EntangleStack, PrepareSpectralBell, ApplyFractionalShift, ShiftAtLevel;
 export ApplyClock, ApplyShift, PrepareGeneralizedBell, MeasureLevelOverlap, SampleSpectralBellCHSH;
+export ApplyQuadraticPhase, ApplyTalbotPropagator, SampleTalbot2D;
 
 // Rev-3 sampler for "Botge Quantum: Spectral Bell Sampling of Emote Pairs".
 // Labels in doc comments refer to quantum/docs/botge-quantum.tex.
@@ -209,4 +210,84 @@ operation SampleSpectralBellCHSH(
     let aliceResults = MResetEachZ(wide);
     let bobResults = MResetEachZ(narrow);
     return (aliceResults[slack], bobResults[0]);
+}
+
+/// # Summary
+/// Fails unless the per-axis width and Talbot time lie in the admissible domain:
+/// `bits` in `1..8` and `tau` in `0.0..1.0`.
+///
+/// # Input
+/// ## bits
+/// Per-axis qubit count `n` (total qubits `2n`).
+/// ## tau
+/// Dimensionless Talbot evolution time in `[0, 1]`.
+function CheckTalbotDomain(bits : Int, tau : Double) : Unit {
+    Fact(bits >= 1 and bits <= 8, "bits must be in 1..8.");
+    Fact(tau >= 0.0 and tau <= 1.0, "tau must be in 0.0..1.0.");
+}
+
+/// # Summary
+/// Branchless bit-reversed compilation of `D_quad(tau) = diag(exp(-2 pi i tau m^2))`.
+///
+/// # Input
+/// ## tau
+/// Dimensionless Talbot evolution time.
+/// ## reg
+/// Little-endian register of `n` qubits in bit-reversed QFT output order.
+///
+/// # Remarks
+/// Uses `m^2 = sum_j m_j 2^(2j) + 2 sum_{j < k} m_j m_k 2^(j+k)` (`thm:talbot-circuit`) with zero
+/// ancillas and no classical branching so Base QIR gate counts stay invariant across `tau`.
+operation ApplyQuadraticPhase(tau : Double, reg : Qubit[]) : Unit is Adj + Ctl {
+    let rev = Reversed(reg);
+    let unit = -2.0 * PI() * tau;
+    for (j, wireJ) in Enumerated(rev) {
+        let diagShift = 2 * j;
+        R1(unit * IntAsDouble(1 <<< diagShift), wireJ);
+        for (offset, wireK) in Enumerated(rev[j + 1...]) {
+            let pairShift = 2 * j + 1 + offset;
+            Controlled R1([wireJ], (2.0 * unit * IntAsDouble(1 <<< pairShift), wireK));
+        }
+    }
+}
+
+/// # Summary
+/// Discrete free Schrödinger (Talbot) propagator `U_quad(tau) = Q† D_quad(tau) Q`.
+///
+/// # Input
+/// ## tau
+/// Dimensionless Talbot evolution time.
+/// ## reg
+/// Little-endian register of `n` qubits.
+operation ApplyTalbotPropagator(tau : Double, reg : Qubit[]) : Unit is Adj + Ctl {
+    within {
+        ApplyQFT(reg);
+    } apply {
+        ApplyQuadraticPhase(tau, reg);
+    }
+}
+
+/// # Summary
+/// Samples one 2D `(x, y)` coordinate pair from `U_quad(tau)|0> (x) U_quad(tau)|0>` under Base.
+///
+/// # Input
+/// ## bits
+/// Per-axis qubit count `n` (`2n` total qubits; default `n = 4` for the 16x16 torus).
+/// ## tau
+/// Dimensionless Talbot evolution time in `[0, 1]`.
+///
+/// # Remarks
+/// Uses the localized-start simplification `Q|0> = H^(x n)|0>` (`thm:talbot-circuit`), zero
+/// ancillas, and terminal `MResetEachZ` measurements with no mid-circuit branching.
+operation SampleTalbot2D(bits : Int, tau : Double) : (Result[], Result[]) {
+    CheckTalbotDomain(bits, tau);
+    use xReg = Qubit[bits];
+    use yReg = Qubit[bits];
+    ApplyToEachCA(H, xReg);
+    ApplyQuadraticPhase(tau, xReg);
+    Adjoint ApplyQFT(xReg);
+    ApplyToEachCA(H, yReg);
+    ApplyQuadraticPhase(tau, yReg);
+    Adjoint ApplyQFT(yReg);
+    return (MResetEachZ(xReg), MResetEachZ(yReg));
 }

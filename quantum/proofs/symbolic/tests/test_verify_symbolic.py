@@ -39,6 +39,11 @@ class EntryPointTests(unittest.TestCase):
             'verify_fejer_analysis',
             'verify_rejection',
             'verify_rejection_moments',
+            'verify_metaplectic_clifford',
+            'verify_quadratic_gauss',
+            'verify_talbot_revival',
+            'verify_talbot_circuit',
+            'verify_cert_talbot',
         )
         with contextlib.ExitStack() as stack:
             for name in step_names:
@@ -65,6 +70,11 @@ class EntryPointTests(unittest.TestCase):
             'verify_fejer_analysis',
             'verify_rejection',
             'verify_rejection_moments',
+            'verify_metaplectic_clifford',
+            'verify_quadratic_gauss',
+            'verify_talbot_revival',
+            'verify_talbot_circuit',
+            'verify_cert_talbot',
         )
         patches = [
             patch(f'{mod}.{fn}', side_effect=lambda name=fn: called.append(name))
@@ -81,6 +91,11 @@ class EntryPointTests(unittest.TestCase):
                 ('symbolic_fejer_analysis', 'verify_fejer_analysis'),
                 ('symbolic_rejection', 'verify_rejection'),
                 ('symbolic_rejection_moments', 'verify_rejection_moments'),
+                ('symbolic_metaplectic_clifford', 'verify_metaplectic_clifford'),
+                ('symbolic_quadratic_gauss', 'verify_quadratic_gauss'),
+                ('symbolic_talbot_revival', 'verify_talbot_revival'),
+                ('symbolic_talbot_circuit', 'verify_talbot_circuit'),
+                ('symbolic_cert_talbot', 'verify_cert_talbot'),
             )
         ]
         with contextlib.ExitStack() as stack:

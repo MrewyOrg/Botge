@@ -14,12 +14,29 @@ sidecar enables `/orbit-emote`.
 
 ## `/quantum-emote`
 
-Draws a base emote and an overlay emote from a single shot of a simulated Q# quantum circuit.
+Samples pure `TargetProfile.Base` Q# circuits on the CPU-only quantum sidecar.
+
+### `pair`
+
+Draws a base emote and an overlay emote from a single shot of a simulated spectral Bell circuit.
 
 | Option  | Type    | Default | Description                             |
 | ------- | ------- | ------- | --------------------------------------- |
 | `steps` | Integer | `3`     | Coupling steps of the circuit (`1`–`6`) |
 | `size`  | Integer | `2`     | Provider image scale (`1`–`4`)          |
+
+### `talbot`
+
+Propagates one catalog emote on an 8-qubit discrete `16×16` quantum Talbot torus (`SampleTalbot2D`).
+Omitting `tau` renders a 16-frame animated WebP sweep (`256` shots/frame, `4,096` shots total);
+providing `tau` renders a single-frame PNG (`1,024` shots).
+
+| Option    | Type    | Default | Description                                                      |
+| --------- | ------- | ------- | ---------------------------------------------------------------- |
+| `emote`   | String  | —       | Catalog emote name to propagate (required, autocomplete)         |
+| `tau`     | String  | sweep   | Time in `[0, 1]` (fraction autocomplete or decimal; omit: sweep) |
+| `diagram` | Boolean | `false` | Attach the Q#-measured 1D marginal carpet PNG (`<= 128 KiB`)     |
+| `size`    | Integer | `2`     | Output canvas scale (`1`–`4`)                                    |
 
 ## `/react-emote`
 

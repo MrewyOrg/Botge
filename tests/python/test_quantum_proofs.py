@@ -338,6 +338,11 @@ def test_verify_spec_reports_mismatch() -> None:
     tex.verify_spec(text, spec_path, audit=audit)
     with pytest.raises(SystemExit, match='spec bound acceptance_floor'):
         tex.verify_spec(text.replace('0.307495', '0.307496'), spec_path, audit=audit)
+    with pytest.raises(SystemExit, match=r'talbot cert 1/3'):
+        tex.verify_spec(text.replace('18.747252', '18.747299'), spec_path, audit=audit)
+    dropped = text.replace(r'\( 1/10 \) & \( 0 \) & \( 43.969665 \) & \( 6.14357 \) \\', '')
+    with pytest.raises(SystemExit, match=r'talbot cert count'):
+        tex.verify_spec(dropped, spec_path, audit=audit)
 
 
 def test_script_and_cargo_stages_run_fixed_commands() -> None:

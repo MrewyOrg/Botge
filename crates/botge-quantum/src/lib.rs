@@ -14,6 +14,7 @@ mod caption;
 mod catalog;
 mod client;
 mod planner;
+mod talbot;
 mod types;
 
 #[doc(inline)]
@@ -24,6 +25,14 @@ pub use catalog::Pools;
 pub use client::{ClientError, QuantumClient};
 #[doc(inline)]
 pub use planner::{Plan, Selection};
+#[doc(inline)]
+pub use talbot::{
+  CURATED_TAU_CHOICES, Diagram, MAX_TALBOT_DIAGRAM_BYTES, MAX_TALBOT_PNG_BYTES,
+  MAX_TALBOT_WEBP_BYTES, TALBOT_DEFAULT_BITS, TALBOT_FRAME_SHOTS, TALBOT_GRID_SIZE,
+  TALBOT_SWEEP_FRAMES, TALBOT_SWEEP_SHOTS_PER_FRAME, TalbotConfig, TalbotFrameCounts, TalbotMode,
+  TalbotPlan, TalbotRequest, TalbotResponse, TalbotTau, VerifiedTalbot, talbot_entropy_2d_exact,
+  talbot_pr_2d_exact, talbot_prob_1d_exact,
+};
 #[doc(inline)]
 pub use types::{EntangleRequest, OutOfRange, QuantumError, Sample, Secret, Size, Steps};
 

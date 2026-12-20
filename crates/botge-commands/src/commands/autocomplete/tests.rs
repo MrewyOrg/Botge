@@ -664,3 +664,61 @@ async fn completes_gauge_couplings_per_subcommand_and_dimension() -> Result<()> 
   }
   Ok(())
 }
+
+#[tokio::test]
+async fn completes_quantum_talbot_emote_and_tau() -> Result<()> {
+  use axum::{Json, Router, http::StatusCode, routing::post};
+  use tokio::sync::mpsc;
+
+  let dir = tempfile::tempdir()?;
+  let store = Arc::new(crate::storage::Store::open(&dir.path().join("botge.redb"))?);
+  store.add_emote(
+    botge_storage::CatalogEditor::system(NonZeroU64::MIN),
+    botge_test_support::example("Wave", "1"),
+  )?;
+  let app = Application::new(
+    botge_domain::providers::Providers {
+      seven_added: true,
+      ..Default::default()
+    },
+    store,
+  )?;
+  let (sender, mut choices) = mpsc::unbounded_channel();
+  let server = crate::tests::TestServer::start(Router::new().route(
+    "/api/v10/interactions/9/fixture/callback",
+    post(move |Json(body): Json<Value>| async move {
+      drop(sender.send(body));
+      StatusCode::NO_CONTENT
+    }),
+  ))
+  .await?;
+  let commands = Commands::new(Arc::new(app), None);
+  let http = crate::tests::http_for(&server);
+  for (field, value, expected) in [
+    ("emote", "Wa", vec!["Wave"]),
+    ("tau", "1/4", vec!["1/4"]),
+    ("tau", "non-dyadic", vec!["1/3", "1/5", "1/7", "1/10"]),
+  ] {
+    let interaction = serde_json::from_value(json!({
+      "id":"9", "application_id":"42", "guild_id":"1", "channel_id":"2",
+      "token":"fixture", "version":1, "locale":"en-US", "entitlements":[],
+      "attachment_size_limit":10_485_760,
+      "data":{"id":"7","type":1,"name":"quantum-emote","options":[
+        {"name": "talbot", "type": 1, "options": [
+          {"name": field, "type": 3, "value": value, "focused": true}
+        ]}
+      ]}
+    }))?;
+    commands.autocomplete(&http, interaction).await?;
+    let response = choices.try_recv()?;
+    let actual: Vec<&str> = response
+      .pointer("/data/choices")
+      .and_then(Value::as_array)
+      .into_iter()
+      .flatten()
+      .filter_map(|choice| choice.get("value").and_then(Value::as_str))
+      .collect();
+    assert_eq!(actual, expected, "{field} {value}");
+  }
+  Ok(())
+}

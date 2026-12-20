@@ -1,13 +1,18 @@
 {
   "theorems": {
     "thm:weyl-heisenberg": "BotgeLean.Paper.thm_weyl_heisenberg",
+    "thm:talbot-revival": "BotgeLean.Paper.thm_talbot_revival",
+    "thm:talbot-gauss": "BotgeLean.Paper.thm_talbot_gauss",
+    "thm:talbot-circuit": "BotgeLean.Paper.thm_talbot_circuit",
     "thm:spectral": "BotgeLean.Paper.thm_spectral",
     "thm:rejection-moments": "BotgeLean.Paper.thm_rejection_moments",
     "thm:rejection": "BotgeLean.Paper.thm_rejection",
     "thm:qft-dft": "BotgeLean.Paper.thm_qft_dft",
+    "thm:metaplectic": "BotgeLean.Paper.thm_metaplectic",
     "thm:fejer-analysis": "BotgeLean.Paper.thm_fejer_analysis",
     "thm:bell-tsirelson": "BotgeLean.Paper.thm_bell_tsirelson",
     "rem:operations": "BotgeLean.Paper.rem_operations",
+    "prop:talbot-certificate": "BotgeLean.Paper.prop_talbot_certificate",
     "prop:compile": "BotgeLean.Paper.prop_compile",
     "prop:certificate": "BotgeLean.Paper.prop_certificate",
     "prop:budget": "BotgeLean.Paper.prop_budget",
@@ -15,6 +20,44 @@
     "def:order": "BotgeLean.Paper.def_order",
     "cor:sampling": "BotgeLean.Paper.cor_sampling",
     "cor:entanglement": "BotgeLean.Paper.cor_entanglement"
+  },
+  "talbot": {
+    "qubits": 8,
+    "qir_gates_4": { "rz": 80, "m": 8, "h": 16, "cx": 48 },
+    "optimal_depth_4": 3,
+    "logical_gates_4": { "r1": 8, "h": 16, "cr1": 24 },
+    "grid_size": 16,
+    "default_bits": 4,
+    "certificates": [
+      {
+        "zero_site": 8,
+        "theorem": "BotgeLean.Paper.prop_talbot_certificate",
+        "tau": "1/3",
+        "pr_2d": "18.747252",
+        "entropy_2d": "5.04165"
+      },
+      {
+        "zero_site": 8,
+        "theorem": "BotgeLean.Paper.prop_talbot_certificate",
+        "tau": "1/5",
+        "pr_2d": "45.943756",
+        "entropy_2d": "6.09286"
+      },
+      {
+        "zero_site": null,
+        "theorem": "BotgeLean.Paper.prop_talbot_certificate",
+        "tau": "1/7",
+        "pr_2d": "82.897372",
+        "entropy_2d": "6.83576"
+      },
+      {
+        "zero_site": 0,
+        "theorem": "BotgeLean.Paper.prop_talbot_certificate",
+        "tau": "1/10",
+        "pr_2d": "43.969665",
+        "entropy_2d": "6.14357"
+      }
+    ]
   },
   "profiles": [
     {

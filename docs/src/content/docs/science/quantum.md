@@ -5,9 +5,10 @@ sidebar:
   order: 2
 ---
 
-The quantum sidecar (`quantum/`, `compose.quantum.yaml`) powers `/quantum-emote` with a pure Q#
-spectral Bell circuit under `TargetProfile.Base` and a 16-qubit ceiling, with no classical
-randomness, no mid-circuit branching, and no changes to the `(base, overlay)` sampling contract.
+The quantum sidecar (`quantum/`, `compose.quantum.yaml`) powers `/quantum-emote pair` and
+`/quantum-emote talbot` with pure Q# circuits under `TargetProfile.Base` and a 16-qubit ceiling,
+with zero classical randomness or FFT fallback and no changes to the Part I `(base, overlay)`
+sampling contract.
 
 ## Mathematical specification
 
@@ -97,13 +98,48 @@ The universal closed-form floor remains $p_A > \tfrac12\operatorname{sinc}^2(3\p
 (10, 2, 6)$ and exponential tail $(1 - p_A)^K \le e^{-p_A K}$. After 256 rejected shots the sidecar
 returns HTTP `503`.
 
+## Part II: Quadratic Gauss Sums, Talbot Revivals & Metaplectic $\mathrm{SL}_2$
+
+The `talbot` subcommand evolves a localized state on the discrete $N \times N$ torus ($N = 2^n$,
+default $n = 4$ on 8 qubits) under the separable quadratic propagator $U_{\mathrm{quad}}(\tau) =
+F^\dagger \operatorname{diag}(e^{-2\pi i \tau m^2}) F$:
+
+$$
+P_1(\tau; y) = \frac{1}{N^2}\left\lvert\sum_{m=0}^{N-1} e^{2\pi i(my/N - \tau m^2)}\right\rvert^2,
+\qquad
+P_2(\tau; x, y) = P_1(\tau; x) P_1(\tau; y).
+$$
+
+- **Metaplectic Clifford algebra (`thm:metaplectic`):** With shear gate $S =
+  \operatorname{diag}(\omega_{2N}^{m^2})$, $S Z S^\dagger = Z$, $S X S^\dagger = \omega_{2N} X Z$,
+  $(FS)^3 = e^{i\pi/4} I_N$, and every word in $\langle F, S \rangle$ induces projective
+  $\mathrm{SL}_2(\mathbb{Z}/N\mathbb{Z})$ Weyl–Heisenberg covariance.
+- **Gauss-sum decimation & reciprocity (`thm:talbot-gauss`):** $U_{\mathrm{quad}}(1/2) = X^{N/2}$,
+  $G(p, 2^{r+2}) = 2 G(p, 2^r)$ for odd $p$ and $r \ge 2$, $\lvert G(p, 2^r)\rvert^2 = 2 \cdot 2^r$,
+  and power-of-two Landsberg–Schaar reciprocity.
+- **Dyadic revivals & quantum speed limit (`thm:talbot-revival`):** At $\tau = p / 2^{r+1}$ ($1 \le
+  r \le n$), $P_2$ concentrates uniformly on a $2^r \times 2^r$ sub-lattice with zero leakage
+  ($\mathrm{PR}_2 = 4^r$, $H_2 = 2r$, flat Rényi-$\alpha$ entropy $2r$), and the Talbot–Bell state
+  has $I(B; O) = n - r$ (vanishing at the MUB chirp $\tau = 1/(2N)$). Universal time-reversal
+  reflection $P_1(1 - \tau; -y \bmod N) = P_1(\tau; y)$ and the Faulhaber variance bound $1 -
+  P_1(\tau; 0) \le (2\pi\tau)^2 \operatorname{Var}(m^2)$ hold for all real $\tau$.
+- **Optimal compilation & Hoeffding bound (`thm:talbot-circuit`):** Zero-ancilla bit-reversed
+  compilation lowers `SampleTalbot2D` at $n = 4$ (8 qubits) to `16 H, 8 R_1, 24 CR_1` logical gates
+  (`16 H, 48 CX, 80 R_Z, 8 M` in Base QIR). $K_n$ round-robin edge coloring achieves exact optimal
+  parallel depth $n - 1$ for even $n$ ($3$ layers at $n = 4$) and $n$ for odd $n$.
+- **Non-dyadic certificates (`prop:talbot-certificate`):** Kernel-checked $2^{-80}$ enclosures in
+  `CertTalbot.lean` certify $\mathrm{PR}_2$ and $H_2$ at $\tau \in \{1/3, 1/5, 1/7, 1/10\}$ for $N =
+  16$, with exact antipodal-cancellation zeros at $y = 8$ (`1/3`, `1/5`) and $y = 0$ (`1/10`),
+  exported to `spec.json` and tabulated in `tab:talbot-evaluated`.
+
 ## Q# witness circuits & Base QIR validation
 
-Alongside the unchanged production sampler (`EntangleStack`, `PrepareSpectralBell`,
-`ApplyFractionalShift`), `quantum/src/BotgeQuantum.qs` provides `TargetProfile.Base` primitives and
-witnesses: `ApplyClock`, `ApplyShift`, `PrepareGeneralizedBell`, `MeasureLevelOverlap` (Loschmidt
-echo), and `SampleSpectralBellCHSH` (rotated local bases, zero post-selection).
-`scripts/botge_dev/quantum/qsharp_runner.py` checks Base QIR gate tallies and
+Alongside the Part I production sampler (`EntangleStack`, `PrepareSpectralBell`,
+`ApplyFractionalShift`) and witness circuits (`ApplyClock`, `ApplyShift`, `PrepareGeneralizedBell`,
+`MeasureLevelOverlap`, `SampleSpectralBellCHSH`), `quantum/src/BotgeQuantum.qs` provides the
+branchless Part II Talbot primitives (`ApplyQuadraticPhase`, `ApplyTalbotPropagator`, and
+`SampleTalbot2D`). `scripts/botge_dev/quantum/qsharp_runner.py` checks exact Base QIR gate tallies
+(`SampleTalbot2D` at $n = 4$: `{'h': 16, 'cx': 48, 'rz': 80, 'm': 8}`), and
 `quantum/tests/test_circuit.py` runs an independent pure-NumPy Base QIR unitary replay agreeing to
 $10^{-12}$ with Lean's closed forms and the QDK simulator, plus finite-shot Hoeffding
 $S_{\mathrm{LCL}} > 2$. `BotgeQuantum.qs` maintains 100% statement and branch coverage.
@@ -116,10 +152,17 @@ $S_{\mathrm{LCL}} > 2$. `BotgeQuantum.qs` maintains 100% statement and branch co
   a loophole-free physical Bell test.
 - **No formal Q# compiler/simulator soundness claim:** Compiled Base QIR gate tallies and
   independent QIR-to-NumPy replay provide empirical translation validation on our circuits.
-- **Computational-basis `/quantum-emote` samples alone do not certify entanglement or nonlocality:**
-  Standard $Z$-basis counts are indistinguishable from the separable twin $\rho_{\mathrm{diag}}$
-  ($\lvert\operatorname{Tr}(\rho_{\mathrm{diag}}\mathcal{B})\rvert \le 2$); certifying $2\sqrt{2}$
-  requires the rotated bases of `SampleSpectralBellCHSH`.
+- **Computational-basis `/quantum-emote pair` samples alone do not certify entanglement or
+  nonlocality:** Standard $Z$-basis counts are indistinguishable from the separable twin
+  $\rho_{\mathrm{diag}}$ ($\lvert\operatorname{Tr}(\rho_{\mathrm{diag}}\mathcal{B})\rvert \le 2$);
+  certifying $2\sqrt{2}$ requires the rotated bases of `SampleSpectralBellCHSH`.
+- **Discrete finite-torus Talbot evolution only:** Part II proves results on
+  $\mathbb{Z}/2^n\mathbb{Z}$ for power-of-two dimensions, not continuum $L^2(\mathbb{R})$
+  Schrödinger PDEs or Hausdorff fractal dimension proofs. `prop:talbot-certificate` certifies four
+  distinct points $\tau \in \{1/3, 1/5, 1/7, 1/10\}$ at $N = 16$, not arbitrary irrational $\tau$.
+- **Zero-classical-fallback runtime boundary:** `pillow` and `numpy` live exclusively in
+  `quantum/depict.py` and render only Q#-measured counts passed from `server.py`; if Q# fails or
+  exceeds the 15 s sampling budget, `/v1/talbot` fails closed with HTTP `503`.
 
 ## HTTP contract & bot integration
 
@@ -130,27 +173,39 @@ $S_{\mathrm{LCL}} > 2$. `BotgeQuantum.qs` maintains 100% statement and branch co
   `/openapi.json` unauthenticated; they are off by default.
 - `POST /v1/entangle`: accepts `base_pool_size`, `overlay_pool_size`, and `steps`. Pools exceeding
   16 qubits return HTTP `422`.
+- `POST /v1/talbot`: accepts `mode` (`"frame"` or `"sweep"`), optional finite `tau` in `[0, 1]`
+  (required for `"frame"`, omitted for `"sweep"`), `bits` (default `4`, 8-qubit `16×16` grid),
+  `emote_name`, optional validated base64 PNG/WebP `sprite_b64`, `diagram` (default `false`), and
+  `size` (`1`–`4`, default `2`). Option B sampling runs `1,024` shots in `"frame"` mode (PNG output
+  `≤ 1 MiB`) and `16 × 256 = 4,096` shots across curated `tau` points in `"sweep"` mode (animated
+  WebP `≤ 2 MiB`). Setting `diagram: true` attaches a Q#-measured 1D marginal carpet PNG
+  (`≤ 128 KiB`).
 - A request waits at most 10 s for the sampling lock, then gets HTTP `503` (`sidecar busy`) without
-  sampling; sampling itself stops after 15 s.
-- `crates/botge-quantum` enforces a 30-second deadline, which covers that wait and the sampling, and
-  at most 4 in-flight requests, with no retries and no classical fallback.
+  sampling; sampling itself stops after 15 s (HTTP `503`).
+- `crates/botge-quantum` stays image-dependency-free, enforces a 30-second deadline (covering wait
+  and sampling), at most 4 in-flight requests, strict response/metric verification, zero retries,
+  and no classical fallback.
 
 ## Formal proofs & checks
 
-- **Lean 4 + Mathlib (`quantum/proofs/lean/`)**: zero-backdoor proofs of all 15 specification labels
-  exported in `BotgeLean.Paper` (including `WeylHeisenberg.lean`, `BellTsirelson.lean`,
-  `FejerAnalysis.lean`, and `RejectionMoments.lean`), plus $2^{-80}$ fixed-point witness enclosures
-  in `CertData.lean` (`certIv`) certifying all 42 kernels, 414 triples, and 7 `tab:evaluated` rows.
+- **Lean 4 + Mathlib (`quantum/proofs/lean/`)**: zero-backdoor proofs of all 20 specification labels
+  exported in `BotgeLean.Paper` (Part I: `WeylHeisenberg.lean`, `BellTsirelson.lean`,
+  `FejerAnalysis.lean`, `RejectionMoments.lean`; Part II: `MetaplecticClifford.lean`,
+  `QuadraticGauss.lean`, `TalbotRevival.lean`, `TalbotCircuit.lean`, `CertTalbot.lean`), plus
+  $2^{-80}$ fixed-point witness enclosures in `CertData.lean` (`certIv`) and `CertTalbot.lean`
+  certifying all 42 Fejér kernels, 414 triples, 7 `tab:evaluated` rows, and 4 `tab:talbot-evaluated`
+  non-dyadic Talbot points.
 - **Specification export (`quantum/proofs/spec.json`)**: generated by `BotgeLean/ExportSpec.lean`
   via `Lean.Data.Json`, embedded in `crates/botge-quantum` via `include_str!` for Miri parity, and
   cross-checked against LaTeX by `quantum_tex.py`.
 - **Single-pass audit & 5-kernel `--paranoid` replay**: per-module `leanchecker`, single-pass
   `audit_axioms --write-owned` (`[propext, Classical.choice, Quot.sound]`), pure-Python completeness
-  checks across `owned.txt` and `export.ndjson` for all 15 labels, and `--paranoid` replay across
+  checks across `owned.txt` and `export.ndjson` for all 20 labels, and `--paranoid` replay across
   `leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, and `nanoda_bin`.
-- **SymPy, Z3 & 50-digit checks (`quantum/proofs/symbolic/`)**: covers Weyl–Heisenberg algebra and
-  fidelity, non-commutative Tsirelson SOS/Landau/saturation, wrapped-triangle DFT/Parseval,
-  $O(N^{-2})$ rates, and rejection moments/three-lobe floor.
+- **SymPy, Z3 & 50-digit checks (`quantum/proofs/symbolic/`)**: covers Part I Weyl–Heisenberg
+  algebra, Tsirelson SOS/Landau/saturation, Fejér DFT/Parseval, $O(N^{-2})$ rates, and rejection
+  moments, plus Part II metaplectic covariance, Gauss-sum decimation/reciprocity, dyadic revivals,
+  optimal $K_n$ depth, and 50-digit cross-checks of all four `CertTalbot.lean` enclosures.
 - **Full spec**: [Dark PDF](/Botge/papers/botge-quantum.pdf) ·
   [Light PDF](/Botge/papers/botge-quantum-light.pdf) ·
   [botge-quantum.tex](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex).

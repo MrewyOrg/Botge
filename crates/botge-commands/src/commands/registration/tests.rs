@@ -79,9 +79,14 @@ fn adds_bounded_quantum_options_only_when_configured() -> Result<()> {
   let quantum = commands.pointer("/3").cloned().unwrap_or_default();
   assert_eq!(quantum.get("name"), Some(&json!(quantum::NAME)));
   assert_eq!(quantum.get("contexts"), commands.pointer("/0/contexts"));
+  assert_eq!(
+    quantum.pointer("/options/0/name"),
+    Some(&json!(quantum::PAIR))
+  );
+  assert_eq!(quantum.pointer("/options/0/type"), Some(&json!(1)));
   for (index, name, max) in [(0, "steps", 6), (1, "size", 4)] {
     let option = quantum
-      .pointer(&format!("/options/{index}"))
+      .pointer(&format!("/options/0/options/{index}"))
       .cloned()
       .unwrap_or_default();
     assert_eq!(option.get("name"), Some(&json!(name)));
@@ -90,6 +95,39 @@ fn adds_bounded_quantum_options_only_when_configured() -> Result<()> {
     assert_eq!(option.get("max_value"), Some(&json!(max)));
     assert_eq!(option.get("required"), Some(&json!(false)));
   }
+  assert_eq!(
+    quantum.pointer("/options/1/name"),
+    Some(&json!(quantum::TALBOT))
+  );
+  assert_eq!(quantum.pointer("/options/1/type"), Some(&json!(1)));
+  assert_eq!(
+    quantum.pointer("/options/1/options/0/name"),
+    Some(&json!("emote"))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/0/required"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/0/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/1/name"),
+    Some(&json!("tau"))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/1/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/2/name"),
+    Some(&json!("diagram"))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/3/name"),
+    Some(&json!("size"))
+  );
   Ok(())
 }
 
