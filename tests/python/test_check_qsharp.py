@@ -116,11 +116,29 @@ class FakeContext:
         return self.behaviour(entry_expr, args)
 
     def compile(self, entry_expr: object, *args: object) -> object:
-        """Return Base QIR with the `prop:compile` gate tally for `(n_b, n_o, L)`."""
-        del entry_expr
+        """Return Base QIR with the expected gate tally for the compiled callable."""
         self.compiled.append(args)
         base_bits, overlay_bits = cast('tuple[int, int]', args[:2])
-        return fake_qir(base_bits, overlay_bits)
+        if entry_expr is self.code.BotgeQuantum.MeasureLevelOverlap:
+            gates = qsharp_runner.expected_overlap_base_gates(base_bits, overlay_bits)
+        elif entry_expr is self.code.BotgeQuantum.SampleSpectralBellCHSH:
+            gates = qsharp_runner.expected_chsh_base_gates(base_bits, overlay_bits)
+        else:
+            gates = qsharp_runner.expected_base_gates(base_bits, overlay_bits)
+        return fake_qir_from_counts(gates)
+
+
+def fake_qir_from_counts(gates: dict[str, int], *, profile: str = 'base_profile') -> str:
+    """Build QIR text with one call per gate count."""
+    calls = [
+        f'  call void @__quantum__qis__{gate}__body(%Qubit* null)'
+        for gate, count in gates.items()
+        for _ in range(count)
+    ]
+    attributes = f'attributes #0 = {{ "entry_point" "qir_profiles"="{profile}" }}'
+    return '\n'.join(
+        ['define void @ENTRYPOINT__main() #0 {', *calls, '  ret void', '}', attributes]
+    )
 
 
 def fake_qir(
@@ -133,15 +151,7 @@ def fake_qir(
     """Build QIR text with one call per gate the circuit applies."""
     gates = qsharp_runner.expected_base_gates(base_bits, overlay_bits)
     gates['rz'] += extra_rz
-    calls = [
-        f'  call void @__quantum__qis__{gate}__body(%Qubit* null)'
-        for gate, count in gates.items()
-        for _ in range(count)
-    ]
-    attributes = f'attributes #0 = {{ "entry_point" "qir_profiles"="{profile}" }}'
-    return '\n'.join(
-        ['define void @ENTRYPOINT__main() #0 {', *calls, '  ret void', '}', attributes]
-    )
+    return fake_qir_from_counts(gates, profile=profile)
 
 
 def fail_every_guard(_: object, args: tuple[object, ...]) -> list[dict[str, object]]:
@@ -153,8 +163,20 @@ def fail_every_guard(_: object, args: tuple[object, ...]) -> list[dict[str, obje
 def namespace(tests: int = qsharp_runner.MIN_QSHARP_TESTS) -> SimpleNamespace:
     """Build a `context.code` tree with `tests` test callables and the guard entry points."""
     callables = {f'Test{index}': TestCallable() for index in range(tests)}
+
+    def overlap_stub() -> None:
+        pass
+
+    def chsh_stub() -> None:
+        pass
+
     return SimpleNamespace(
-        BotgeQuantum=SimpleNamespace(EntangleStack=guard, **callables),
+        BotgeQuantum=SimpleNamespace(
+            EntangleStack=guard,
+            MeasureLevelOverlap=overlap_stub,
+            SampleSpectralBellCHSH=chsh_stub,
+            **callables,
+        ),
         RunCircuitGuard=guard,
         CovRunStackGuard=guard,
         CovRunCircuitGuard=guard,
@@ -331,7 +353,7 @@ class InstrumentationTests(unittest.TestCase):
         text, statements, branches, facts = qsharp_coverage.instrument_qsharp_file(
             source, 'src/x.qs'
         )
-        self.assertEqual((len(statements), len(branches)), (21, 10))
+        self.assertEqual((len(statements), len(branches)), (56, 17))
         self.assertEqual(len(facts), 4)
         self.assertIn(qsharp_coverage.COV_HELPERS.splitlines()[0], text)
 
@@ -428,7 +450,14 @@ class QirTests(unittest.TestCase):
         """Every width is compiled; the tally matches the native spectral Bell lowering."""
         context = FakeContext(namespace(), no_shots)
         qsharp_runner.verify_base_qir(context)
-        self.assertEqual(context.compiled, list(qsharp_runner.QIR_WIDTHS))
+        self.assertEqual(
+            context.compiled,
+            [
+                *qsharp_runner.QIR_WIDTHS,
+                *qsharp_runner.OVERLAP_QIR_WIDTHS,
+                *qsharp_runner.CHSH_QIR_CASES,
+            ],
+        )
 
     def test_rejects_other_profiles_and_gate_counts(self) -> None:
         """A non-Base profile or an extra gate fails the check."""
@@ -709,7 +738,14 @@ class MainTests(unittest.TestCase):
         self.assertEqual(runs, [context])
         self.assertEqual({profile for _, profile in profiles}, {'base'})
         self.assertEqual(profiles[0], ('quantum', 'base'))
-        self.assertEqual(context.compiled, list(qsharp_runner.QIR_WIDTHS))
+        self.assertEqual(
+            context.compiled,
+            [
+                *qsharp_runner.QIR_WIDTHS,
+                *qsharp_runner.OVERLAP_QIR_WIDTHS,
+                *qsharp_runner.CHSH_QIR_CASES,
+            ],
+        )
         gate.assert_called_once()
         enforce.assert_called_once_with(
             {'src/a.qs': summary},

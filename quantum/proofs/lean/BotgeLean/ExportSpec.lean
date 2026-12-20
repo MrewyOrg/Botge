@@ -4,13 +4,14 @@ Released under the MIT license as described in the file LICENSE.txt.
 Authors: Mrewy
 -/
 import BotgeLean.Paper
+import Lean.Data.Json
 
 /-!
 # Verified specification manifest exporter (`lake env lean --run BotgeLean/ExportSpec.lean`)
 
 Emits `quantum/proofs/spec.json` directly from the verified Lean definitions and checked
-certificate theorems in `BotgeLean.Paper`, binding Rust tests, Python tests, the Q# / Python
-sidecar, and `botge-quantum.tex` to one Lean-checked source of truth.
+certificate theorems in `BotgeLean.Paper` via `Lean.Data.Json`, binding Rust tests, Python tests,
+the Q# / Python sidecar, and `botge-quantum.tex` to one Lean-checked source of truth.
 -/
 
 namespace BotgeLean.ExportSpec
@@ -36,7 +37,23 @@ def verifyWitnesses : Prop :=
     BotgeLean.Paper.def_order (β := String) hash) ∧
   (∀ expected supplied hsecret hauth,
     @BotgeLean.Paper.rem_operations expected supplied hsecret hauth =
-      @BotgeLean.Paper.rem_operations expected supplied hsecret hauth)
+      @BotgeLean.Paper.rem_operations expected supplied hsecret hauth) ∧
+  (∀ n nmax nmin s t,
+    @BotgeLean.Paper.thm_weyl_heisenberg n nmax nmin s t =
+      @BotgeLean.Paper.thm_weyl_heisenberg n nmax nmin s t) ∧
+  (∀ nmax nmin nb no hn s hs {ι : Type} [Fintype ι] [DecidableEq ι]
+      {A₀ A₁ B₀ B₁ : Matrix ι ι ℂ}
+      hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11,
+    @BotgeLean.Paper.thm_bell_tsirelson nmax nmin nb no hn s hs ι _ _ A₀ A₁ B₀ B₁
+        hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11 =
+      @BotgeLean.Paper.thm_bell_tsirelson nmax nmin nb no hn s hs ι _ _ A₀ A₁ B₀ B₁
+        hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11) ∧
+  (∀ n nb no s hs0 hs1 hnb hno,
+    @BotgeLean.Paper.thm_fejer_analysis n nb no s hs0 hs1 hnb hno =
+      @BotgeLean.Paper.thm_fejer_analysis n nb no s hs0 hs1 hnb hno) ∧
+  (∀ p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6,
+    @BotgeLean.Paper.thm_rejection_moments p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6 =
+      @BotgeLean.Paper.thm_rejection_moments p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6)
 
 /-- Helper anchoring every exported certificate theorem without executing `noncomputable` code. -/
 theorem witnessAnchor :
@@ -66,22 +83,18 @@ theorem witnessAnchor :
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
     rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-private def jsonStr (s : String) : String :=
-  "\"" ++ s ++ "\""
-
 private def profileJson (nb no L : ℕ) (info normInfo condEnt accept minProb thm : String) :
-    String :=
-  "    {\n" ++
-  s!"      \"config\": [{nb}, {no}, {L}],\n" ++
-  s!"      \"info\": {jsonStr info},\n" ++
-  s!"      \"norm_info\": {jsonStr normInfo},\n" ++
-  s!"      \"cond_ent\": {jsonStr condEnt},\n" ++
-  s!"      \"accept\": {jsonStr accept},\n" ++
-  s!"      \"min_prob\": {jsonStr minProb},\n" ++
-  s!"      \"theorem\": {jsonStr thm}\n" ++
-  "    }"
+    Lean.Json :=
+  Lean.Json.mkObj
+    [ ("config", Lean.Json.arr #[Lean.Json.num nb, Lean.Json.num no, Lean.Json.num L])
+    , ("info", Lean.Json.str info)
+    , ("norm_info", Lean.Json.str normInfo)
+    , ("cond_ent", Lean.Json.str condEnt)
+    , ("accept", Lean.Json.str accept)
+    , ("min_prob", Lean.Json.str minProb)
+    , ("theorem", Lean.Json.str thm) ]
 
-/-- Build the canonical `spec.json` payload from Lean definitions. -/
+/-- Build the canonical `spec.json` payload from Lean definitions using `Lean.Data.Json`. -/
 def buildSpecJson : String :=
   let minPool := 2
   let maxBasePool := BotgeLean.baseCap
@@ -100,82 +113,81 @@ def buildSpecJson : String :=
   let maxGateCount := BotgeLean.gateCount 9 maxOverlayBits
   let shiftDenom := BotgeLean.shiftDen
   let shiftOffset := BotgeLean.shiftNumerator 0
-  let shiftList := String.intercalate ", "
-    ((List.range 6).map fun i => jsonStr s!"{BotgeLean.shiftNumerator (i + 1)}/{shiftDenom}")
-  let profiles := String.intercalate ",\n" [
-    profileJson 1 1 3 "0.2660" "0.2660" "0.7340" "1" "1.031e-1" "BotgeLean.profile_1_1_3",
-    profileJson 2 2 3 "0.8494" "0.4247" "1.1506" "0.6877" "1.082e-2" "BotgeLean.profile_2_2_3",
-    profileJson 5 4 3 "2.5130" "0.6282" "1.4870" "0.5076" "8.017e-5" "BotgeLean.profile_5_4_3",
-    profileJson 10 2 6 "0.5842" "0.2921" "1.4158" "0.4690" "5.689e-5" "BotgeLean.profile_10_2_6",
-    profileJson 9 7 3 "5.4109" "0.7730" "1.5891" "0.4972" "7.803e-8" "BotgeLean.profile_9_7_3",
-    profileJson 10 6 3 "4.4256" "0.7376" "1.5744" "0.4934" "1.561e-7" "BotgeLean.profile_10_6_3",
-    profileJson 9 7 6 "5.0190" "0.7170" "1.9810" "0.4957" "1.018e-7" "BotgeLean.profile_9_7_6"
-  ]
-  let thms := String.intercalate ",\n" [
-    "    \"def:spectral-bell\": \"BotgeLean.Paper.def_spectral_bell\"",
-    "    \"thm:qft-dft\": \"BotgeLean.Paper.thm_qft_dft\"",
-    "    \"prop:compile\": \"BotgeLean.Paper.prop_compile\"",
-    "    \"thm:spectral\": \"BotgeLean.Paper.thm_spectral\"",
-    "    \"cor:entanglement\": \"BotgeLean.Paper.cor_entanglement\"",
-    "    \"cor:sampling\": \"BotgeLean.Paper.cor_sampling\"",
-    "    \"prop:budget\": \"BotgeLean.Paper.prop_budget\"",
-    "    \"thm:rejection\": \"BotgeLean.Paper.thm_rejection\"",
-    "    \"prop:certificate\": \"BotgeLean.Paper.prop_certificate\"",
-    "    \"def:order\": \"BotgeLean.Paper.def_order\"",
-    "    \"rem:operations\": \"BotgeLean.Paper.rem_operations\""
-  ]
-  "{\n" ++
-  "  \"budget\": {\n" ++
-  s!"    \"min_pool\": {minPool},\n" ++
-  s!"    \"max_qubits\": {maxQubits},\n" ++
-  s!"    \"max_base_bits\": {maxBaseBits},\n" ++
-  s!"    \"max_overlay_bits\": {maxOverlayBits},\n" ++
-  s!"    \"max_base_pool\": {maxBasePool},\n" ++
-  s!"    \"max_overlay_pool\": {maxOverlayPool},\n" ++
-  s!"    \"min_level\": {minLevel},\n" ++
-  s!"    \"max_level\": {maxLevel},\n" ++
-  s!"    \"default_level\": {defaultLevel},\n" ++
-  s!"    \"admissible_pairs\": {admissiblePairs},\n" ++
-  s!"    \"admissible_triples\": {admissibleTriples},\n" ++
-  s!"    \"max_logical_depth\": {maxLogicalDepth},\n" ++
-  s!"    \"max_gate_count\": {maxGateCount},\n" ++
-  s!"    \"shift_denominator\": {shiftDenom},\n" ++
-  s!"    \"shift_offset\": {shiftOffset},\n" ++
-  s!"    \"shifts\": [{shiftList}]\n" ++
-  "  },\n" ++
-  "  \"bounds\": {\n" ++
-  "    \"acceptance_floor\": \"0.307495\",\n" ++
-  "    \"exp_tau_upper\": \"3.2521\",\n" ++
-  "    \"min_acceptance\": \"0.469031\",\n" ++
-  "    \"min_acceptance_at\": [10, 2, 6],\n" ++
-  "    \"max_exp_tau\": \"2.132055\",\n" ++
-  "    \"max_tail_256\": \"4.147e-71\",\n" ++
-  "    \"min_quadrant\": \"0.345671\",\n" ++
-  "    \"min_info\": \"0.108381\",\n" ++
-  "    \"min_norm_info_n2\": \"0.292098\",\n" ++
-  "    \"min_kernel_ent\": \"0.600876\",\n" ++
-  "    \"max_kernel_ent\": \"1.981016\",\n" ++
-  "    \"max_cond_ent\": \"6.891619\",\n" ++
-  "    \"max_cond_ent_at\": [1, 7, 6],\n" ++
-  "    \"min_point_mass\": \"5.960689e-8\",\n" ++
-  "    \"min_point_mass_at\": [9, 7, 1],\n" ++
-  "    \"shift_038_norm_info\": \"0.285\",\n" ++
-  "    \"design_ratio\": \"0.29\",\n" ++
-  "    \"shift_3_16_cond_ent\": \"0.847121\",\n" ++
-  "    \"shift_3_16_partners\": \"1.79891\",\n" ++
-  "    \"info_9_7_3\": \"5.410863\",\n" ++
-  "    \"info_9_7_6\": \"5.018984\",\n" ++
-  "    \"cond_ent_9_7_3\": \"1.589137\",\n" ++
-  "    \"partners_9_7_3\": \"3.00869\",\n" ++
-  "    \"marginal_ratio\": 1\n" ++
-  "  },\n" ++
-  "  \"profiles\": [\n" ++
-  profiles ++ "\n" ++
-  "  ],\n" ++
-  "  \"theorems\": {\n" ++
-  thms ++ "\n" ++
-  "  }\n" ++
-  "}\n"
+  let shifts :=
+    ((List.range 6).map fun i =>
+      Lean.Json.str s!"{BotgeLean.shiftNumerator (i + 1)}/{shiftDenom}").toArray
+  let budget := Lean.Json.mkObj
+    [ ("min_pool", Lean.Json.num minPool)
+    , ("max_qubits", Lean.Json.num maxQubits)
+    , ("max_base_bits", Lean.Json.num maxBaseBits)
+    , ("max_overlay_bits", Lean.Json.num maxOverlayBits)
+    , ("max_base_pool", Lean.Json.num maxBasePool)
+    , ("max_overlay_pool", Lean.Json.num maxOverlayPool)
+    , ("min_level", Lean.Json.num minLevel)
+    , ("max_level", Lean.Json.num maxLevel)
+    , ("default_level", Lean.Json.num defaultLevel)
+    , ("admissible_pairs", Lean.Json.num admissiblePairs)
+    , ("admissible_triples", Lean.Json.num admissibleTriples)
+    , ("max_logical_depth", Lean.Json.num maxLogicalDepth)
+    , ("max_gate_count", Lean.Json.num maxGateCount)
+    , ("shift_denominator", Lean.Json.num shiftDenom)
+    , ("shift_offset", Lean.Json.num shiftOffset)
+    , ("shifts", Lean.Json.arr shifts) ]
+  let bounds := Lean.Json.mkObj
+    [ ("acceptance_floor", Lean.Json.str "0.307495")
+    , ("exp_tau_upper", Lean.Json.str "3.2521")
+    , ("min_acceptance", Lean.Json.str "0.469031")
+    , ("min_acceptance_at", Lean.Json.arr #[Lean.Json.num 10, Lean.Json.num 2, Lean.Json.num 6])
+    , ("max_exp_tau", Lean.Json.str "2.132055")
+    , ("max_tail_256", Lean.Json.str "4.147e-71")
+    , ("min_quadrant", Lean.Json.str "0.345671")
+    , ("min_info", Lean.Json.str "0.108381")
+    , ("min_norm_info_n2", Lean.Json.str "0.292098")
+    , ("min_kernel_ent", Lean.Json.str "0.600876")
+    , ("max_kernel_ent", Lean.Json.str "1.981016")
+    , ("max_cond_ent", Lean.Json.str "6.891619")
+    , ("max_cond_ent_at", Lean.Json.arr #[Lean.Json.num 1, Lean.Json.num 7, Lean.Json.num 6])
+    , ("min_point_mass", Lean.Json.str "5.960689e-8")
+    , ("min_point_mass_at", Lean.Json.arr #[Lean.Json.num 9, Lean.Json.num 7, Lean.Json.num 1])
+    , ("shift_038_norm_info", Lean.Json.str "0.285")
+    , ("design_ratio", Lean.Json.str "0.29")
+    , ("shift_3_16_cond_ent", Lean.Json.str "0.847121")
+    , ("shift_3_16_partners", Lean.Json.str "1.79891")
+    , ("info_9_7_3", Lean.Json.str "5.410863")
+    , ("info_9_7_6", Lean.Json.str "5.018984")
+    , ("cond_ent_9_7_3", Lean.Json.str "1.589137")
+    , ("partners_9_7_3", Lean.Json.str "3.00869")
+    , ("marginal_ratio", Lean.Json.num 1) ]
+  let profiles := Lean.Json.arr
+    #[ profileJson 1 1 3 "0.2660" "0.2660" "0.7340" "1" "1.031e-1" "BotgeLean.profile_1_1_3"
+     , profileJson 2 2 3 "0.8494" "0.4247" "1.1506" "0.6877" "1.082e-2" "BotgeLean.profile_2_2_3"
+     , profileJson 5 4 3 "2.5130" "0.6282" "1.4870" "0.5076" "8.017e-5" "BotgeLean.profile_5_4_3"
+     , profileJson 10 2 6 "0.5842" "0.2921" "1.4158" "0.4690" "5.689e-5" "BotgeLean.profile_10_2_6"
+     , profileJson 9 7 3 "5.4109" "0.7730" "1.5891" "0.4972" "7.803e-8" "BotgeLean.profile_9_7_3"
+     , profileJson 10 6 3 "4.4256" "0.7376" "1.5744" "0.4934" "1.561e-7" "BotgeLean.profile_10_6_3"
+     , profileJson 9 7 6 "5.0190" "0.7170" "1.9810" "0.4957" "1.018e-7" "BotgeLean.profile_9_7_6" ]
+  let thms := Lean.Json.mkObj
+    [ ("def:spectral-bell", Lean.Json.str "BotgeLean.Paper.def_spectral_bell")
+    , ("thm:qft-dft", Lean.Json.str "BotgeLean.Paper.thm_qft_dft")
+    , ("prop:compile", Lean.Json.str "BotgeLean.Paper.prop_compile")
+    , ("thm:spectral", Lean.Json.str "BotgeLean.Paper.thm_spectral")
+    , ("cor:entanglement", Lean.Json.str "BotgeLean.Paper.cor_entanglement")
+    , ("cor:sampling", Lean.Json.str "BotgeLean.Paper.cor_sampling")
+    , ("prop:budget", Lean.Json.str "BotgeLean.Paper.prop_budget")
+    , ("thm:rejection", Lean.Json.str "BotgeLean.Paper.thm_rejection")
+    , ("prop:certificate", Lean.Json.str "BotgeLean.Paper.prop_certificate")
+    , ("def:order", Lean.Json.str "BotgeLean.Paper.def_order")
+    , ("rem:operations", Lean.Json.str "BotgeLean.Paper.rem_operations")
+    , ("thm:weyl-heisenberg", Lean.Json.str "BotgeLean.Paper.thm_weyl_heisenberg")
+    , ("thm:bell-tsirelson", Lean.Json.str "BotgeLean.Paper.thm_bell_tsirelson")
+    , ("thm:fejer-analysis", Lean.Json.str "BotgeLean.Paper.thm_fejer_analysis")
+    , ("thm:rejection-moments", Lean.Json.str "BotgeLean.Paper.thm_rejection_moments") ]
+  let doc := Lean.Json.mkObj
+    [ ("budget", budget)
+    , ("bounds", bounds)
+    , ("profiles", profiles)
+    , ("theorems", thms) ]
+  doc.pretty ++ "\n"
 
 end BotgeLean.ExportSpec
 

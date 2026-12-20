@@ -126,7 +126,8 @@ theorem bornProb_shift_invariant {nb no : ℕ} {s : ℝ} (hs : ∀ k : ℤ, s �
     fejer_mod_diff (2 ^ min nb no) _ _ s (Nat.two_pow_pos _) (narrowIdx_lt _ _) (wideHigh_lt _ _),
     hdiff]
 
-private noncomputable def splitWideEquiv (nmin delta : ℕ) :
+/-- Equivalence splitting a wide index in `Fin (2 ^ nmin * 2 ^ delta)` into `(high, low)`. -/
+noncomputable def splitWideEquiv (nmin delta : ℕ) :
     Fin (2 ^ nmin * 2 ^ delta) ≃ Fin (2 ^ nmin) × Fin (2 ^ delta) where
   toFun w :=
     (⟨w.1 / 2 ^ delta, (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos delta)).mpr w.isLt⟩,

@@ -14,7 +14,7 @@ Reviewed 2026-11-26 (and expanded 2026-12-14 across all four Lean suites) agains
 | Suite     | Root library        | Spec / trace parity          | Audited scope      | CI      |
 | --------- | ------------------- | ---------------------------- | ------------------ | ------- |
 | Core      | `BotgeCoreLean`     | Conformance + catalog        | 26 milestones      | Always  |
-| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 11 .tex + CertData | Full CI |
+| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 15 .tex + CertData | Full CI |
 | Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 7 .tex (10 thms)   | Full CI |
 | Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 35 .tex + SU3*Data | Full CI |
 
@@ -175,3 +175,16 @@ Each `texLabels` entry in `AuditAxioms.lean` maps one `.tex` label to its consol
   (`orderKey_injective`, `Prod.Lex`).
 - `rem:operations`: `BotgeLean.Paper.rem_operations` proves label-independence of `orderKey` and
   ASCII-only bearer comparison of Appendix A.
+- `thm:weyl-heisenberg`: `BotgeLean.Paper.thm_weyl_heisenberg` proves clock/shift unitarity and
+  order `N`, Weyl commutation, Fourier intertwining, generalized Bell orthonormality/completeness,
+  shift-group generator derivative, and exact inter-level state fidelity (`WeylHeisenberg.lean`).
+- `thm:bell-tsirelson`: `BotgeLean.Paper.thm_bell_tsirelson` proves the classical LHV bound,
+  denominator-free Tsirelson SOS, Landau identity, commuting bound, exact `2√2` saturation with
+  no-signaling on `|Ψ_s⟩`, and `Z`-dephased separable separation (`BellTsirelson.lean`).
+- `thm:fejer-analysis`: `BotgeLean.Paper.thm_fejer_analysis` proves the wrapped-triangle
+  characteristic function, Parseval collision sum and closed-form `H₂(O|B)`, uniform `O(N⁻²)`
+  continuum bound, symmetries, lobe ordering, Jordan tail, Rényi-`α` spectrum, and strict gap
+  (`FejerAnalysis.lean`).
+- `thm:rejection-moments`: `BotgeLean.Paper.thm_rejection_moments` proves the rejection PGF, second
+  moment, variance, exponential tail, and sharper three-lobe quadrant floor `> 0.374` for `N ≥ 4`
+  (`RejectionMoments.lean`).

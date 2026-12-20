@@ -10,6 +10,8 @@ import importlib
 import json
 import math
 import os
+import re
+import struct
 import unittest
 from pathlib import Path
 from typing import Final, Protocol, cast, override
@@ -45,6 +47,8 @@ class BotgeQuantumNamespace(Protocol):
     """Compiled `BotgeQuantum` callables these tests pass to `QdkContext.run`."""
 
     EntangleStack: object
+    MeasureLevelOverlap: object
+    SampleSpectralBellCHSH: object
     ShiftAtLevel: object
 
 
@@ -68,6 +72,10 @@ class QdkContext(Protocol):
 
     def run(self, entry_expr: object, shots: int, *args: object, seed: int | None = None) -> object:
         """Execute a compiled Q# callable."""
+        raise NotImplementedError
+
+    def compile(self, entry_expr: object, *args: object) -> object:
+        """Compile a Q# callable to Base QIR."""
         raise NotImplementedError
 
 
@@ -174,6 +182,122 @@ def basis(index: int, size: int) -> State:
     state = np.zeros(size, dtype=np.complex128)
     state[index] = 1.0
     return state
+
+
+QIR_REQ_QUBITS_RE: Final[re.Pattern[str]] = re.compile(r'"required_num_qubits"="(\d+)"')
+QIR_QIS_RE: Final[re.Pattern[str]] = re.compile(
+    r'call void @__quantum__qis__(\w+?)__body\((.*)\)\s*$',
+    re.MULTILINE,
+)
+QIR_RECORD_RE: Final[re.Pattern[str]] = re.compile(
+    r'call void @__quantum__rt__result_record_output\(%Result\* inttoptr \(i64 (\d+) to %Result\*\)'
+)
+QIR_DOUBLE_RE: Final[re.Pattern[str]] = re.compile(r'double\s+([^\s,]+)')
+QIR_QUBIT_RE: Final[re.Pattern[str]] = re.compile(r'%Qubit\* inttoptr \(i64 (\d+) to %Qubit\*\)')
+QIR_RESULT_RE: Final[re.Pattern[str]] = re.compile(r'%Result\* inttoptr \(i64 (\d+) to %Result\*\)')
+
+
+def _parse_qir_float(token: str) -> float:
+    """Parse an LLVM decimal or `0x...` IEEE-754 double literal."""
+    if token.startswith(('0x', '0X')):
+        return float(struct.unpack('>d', bytes.fromhex(token[2:].zfill(16)))[0])
+    return float(token)
+
+
+def _apply_one_qubit_gate(
+    state: State,
+    matrix: NDArray[np.complex128],
+    qubit: int,
+    num_qubits: int,
+) -> State:
+    """Apply a 2x2 gate to qubit `qubit` (qubit 0 is the least-significant bit)."""
+    shape = (1 << (num_qubits - 1 - qubit), 2, 1 << qubit)
+    tensor = state.reshape(shape)
+    updated = np.einsum('ij,ajb->aib', matrix, tensor)
+    return updated.reshape(state.shape)
+
+
+def _apply_cnot(state: State, control: int, target: int, num_qubits: int) -> State:
+    """Apply a CNOT gate from `control` to `target` (qubit 0 is the LSB)."""
+    result = state.copy()
+    indices = np.arange(1 << num_qubits)
+    ctrl_mask = 1 << control
+    tgt_mask = 1 << target
+    selected = (indices & ctrl_mask) != 0
+    flipped = indices[selected] ^ tgt_mask
+    result[indices[selected]] = state[flipped]
+    return result
+
+
+def _one_qubit_gate(gate: str, angle: float | None = None) -> NDArray[np.complex128]:
+    """Return the exact 2x2 unitary matrix for a supported Base QIR 1-qubit gate."""
+    fixed: dict[str, NDArray[np.complex128]] = {
+        'h': np.array([[1.0, 1.0], [1.0, -1.0]], dtype=np.complex128) / math.sqrt(2.0),
+        'x': np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.complex128),
+        'y': np.array([[0.0, -1j], [1j, 0.0]], dtype=np.complex128),
+        'z': np.array([[1.0, 0.0], [0.0, -1.0]], dtype=np.complex128),
+    }
+    if gate in fixed:
+        return fixed[gate]
+    if angle is None:
+        msg = f'Missing angle for rotation gate {gate}'
+        raise ValueError(msg)
+    half = angle / 2.0
+    c, s = math.cos(half), math.sin(half)
+    rotations: dict[str, NDArray[np.complex128]] = {
+        'rz': np.array(
+            [[cmath.exp(-1j * half), 0.0], [0.0, cmath.exp(1j * half)]],
+            dtype=np.complex128,
+        ),
+        'ry': np.array([[c, -s], [s, c]], dtype=np.complex128),
+        'rx': np.array([[c, -1j * s], [-1j * s, c]], dtype=np.complex128),
+        'r1': np.array([[1.0, 0.0], [0.0, cmath.exp(1j * angle)]], dtype=np.complex128),
+    }
+    if gate in rotations:
+        return rotations[gate]
+    msg = f'Unsupported Base QIR gate: {gate}'
+    raise ValueError(msg)
+
+
+def replay_base_qir(qir: str) -> tuple[State, dict[int, int], list[int]]:
+    """Independently replay emitted Base QIR instructions in pure NumPy."""
+    if '"qir_profiles"="base_profile"' not in qir:
+        msg = 'Expected Base profile QIR for replay'
+        raise ValueError(msg)
+    match = QIR_REQ_QUBITS_RE.search(qir)
+    if match is None:
+        msg = 'Missing required_num_qubits attribute in QIR'
+        raise ValueError(msg)
+    num_qubits = int(match.group(1))
+    state = np.zeros(1 << num_qubits, dtype=np.complex128)
+    state[0] = 1.0
+    result_to_qubit: dict[int, int] = {}
+    for gate, args in QIR_QIS_RE.findall(qir):
+        qubits = [int(q) for q in QIR_QUBIT_RE.findall(args)]
+        if gate in {'m', 'mz'}:
+            results = [int(r) for r in QIR_RESULT_RE.findall(args)]
+            result_to_qubit[results[0]] = qubits[0]
+        elif gate == 'cx':
+            state = _apply_cnot(state, qubits[0], qubits[1], num_qubits)
+        elif gate in {'rz', 'ry', 'rx', 'r1'}:
+            dbl = QIR_DOUBLE_RE.search(args)
+            if dbl is None:
+                msg = f'Missing double operand for {gate}: {args}'
+                raise ValueError(msg)
+            angle = _parse_qir_float(dbl.group(1))
+            state = _apply_one_qubit_gate(
+                state,
+                _one_qubit_gate(gate, angle),
+                qubits[0],
+                num_qubits,
+            )
+        elif gate in {'h', 'x', 'y', 'z'}:
+            state = _apply_one_qubit_gate(state, _one_qubit_gate(gate), qubits[0], num_qubits)
+        else:
+            msg = f'Unsupported Base QIR instruction: {gate}'
+            raise ValueError(msg)
+    recorded = [int(r) for r in QIR_RECORD_RE.findall(qir)]
+    return state, result_to_qubit, recorded
 
 
 class SpectralBellStateTests(unittest.TestCase):
@@ -358,6 +482,268 @@ class SpectralBellStateTests(unittest.TestCase):
             expected = (level + budget['shift_offset']) / budget['shift_denominator']
             actual = cast('list[float]', self.run_context.run(shift_at_level, 1, level))[0]
             self.assertAlmostEqual(actual, expected, places=12)
+
+    def _from_dump(self, state: State, qubits: int) -> State:
+        """Convert a big-endian simulator dump into little-endian basis order."""
+        little = np.zeros_like(state)
+        for index, amplitude in enumerate(state):
+            little[bitrev(index, qubits)] = amplitude
+        return little
+
+    def _unitary_from_qsharp(self, bits: int, body_fn: object) -> NDArray[np.complex128]:
+        """Extract the full `2^bits x 2^bits` unitary of a Q# operation via basis columns."""
+        size = 1 << bits
+        unitary = np.zeros((size, size), dtype=np.complex128)
+        for col in range(size):
+            prep = ' '.join(f'X(q[{b}]);' for b in range(bits) if (col >> b) & 1)
+            source = f'use q = Qubit[{bits}]; {prep} {cast("str", body_fn)}'
+            dump = simulate(self.context_factory, self.base_profile, source)
+            unitary[:, col] = self._from_dump(dump, bits)
+        return unitary
+
+    def test_weyl_heisenberg_algebra_and_bell_basis(self) -> None:
+        """Q# `ApplyClock`, `ApplyShift`, `ApplyQFT`, and `PrepareGeneralizedBell` obey WH laws."""
+        bits = 2
+        size = 1 << bits
+        omega = cmath.exp(2j * math.pi / size)
+        z_mat = self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyClock(q);')
+        x_mat = self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyShift(q);')
+        q_mat = self._unitary_from_qsharp(bits, 'Std.Canon.ApplyQFT(q);')
+        # Mathlib/Lean's positive-exponent DFT F = B Q (bit-reversed output wires).
+        perm = np.zeros((size, size), dtype=np.complex128)
+        for idx in range(size):
+            perm[bitrev(idx, bits), idx] = 1.0
+        f_mat = perm @ q_mat
+        identity = np.eye(size, dtype=np.complex128)
+        self.assertLess(np.max(np.abs(z_mat.conj().T @ z_mat - identity)), TOLERANCE)
+        self.assertLess(np.max(np.abs(x_mat.conj().T @ x_mat - identity)), TOLERANCE)
+        self.assertLess(np.max(np.abs(np.linalg.matrix_power(x_mat, size) - identity)), TOLERANCE)
+        self.assertLess(np.max(np.abs(np.linalg.matrix_power(z_mat, size) - identity)), TOLERANCE)
+        # X Z = omega^{-1} Z X, F X F^dagger = Z, F Z F^dagger = X^dagger.
+        self.assertLess(
+            np.max(np.abs(x_mat @ z_mat - (omega**-1) * (z_mat @ x_mat))),
+            TOLERANCE,
+        )
+        self.assertLess(np.max(np.abs(f_mat @ x_mat @ f_mat.conj().T - z_mat)), TOLERANCE)
+        self.assertLess(
+            np.max(np.abs(f_mat @ z_mat @ f_mat.conj().T - x_mat.conj().T)),
+            TOLERANCE,
+        )
+        # One-parameter shift group U_{0.15 + 0.25} = U_{0.15} U_{0.25}.
+        u1 = self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyFractionalShift(0.15, q);')
+        u2 = self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyFractionalShift(0.25, q);')
+        u12 = self._unitary_from_qsharp(bits, 'BotgeQuantum.ApplyFractionalShift(0.4, q);')
+        self.assertLess(np.max(np.abs(u1 @ u2 - u12)), TOLERANCE)
+        # Generalized Bell basis orthonormality on (2, 2).
+        states: list[State] = []
+        for a in range(size):
+            for b in range(size):
+                src = (
+                    'use w = Qubit[2]; use n = Qubit[2]; '
+                    f'BotgeQuantum.PrepareGeneralizedBell(w, n, {a}, {b});'
+                )
+                states.append(simulate(self.context_factory, self.base_profile, src))
+        gram = np.array([[np.vdot(s1, s2) for s2 in states] for s1 in states])
+        self.assertLess(np.max(np.abs(gram - np.eye(size * size))), TOLERANCE)
+
+    def test_measure_level_overlap_matches_fejer_fidelity(self) -> None:
+        """Loschmidt echo `|<Psi_{s_1} | Psi_{s_2}>|^2` equals `fejer N (s_2 - s_1)`."""
+        for wide_bits, narrow_bits, l1, l2 in ((2, 2, 1, 6), (3, 2, 2, 5), (2, 2, 3, 3)):
+            with self.subTest(wide=wide_bits, narrow=narrow_bits, l1=l1, l2=l2):
+                s1 = (l1 + 9) / 40.0
+                s2 = (l2 + 9) / 40.0
+                src = (
+                    f'use w = Qubit[{wide_bits}]; use n = Qubit[{narrow_bits}]; '
+                    f'BotgeQuantum.PrepareSpectralBell(w, n, {s1}); '
+                    f'Adjoint BotgeQuantum.PrepareSpectralBell(w, n, {s2});'
+                )
+                dump = simulate(self.context_factory, self.base_profile, src)
+                prob_zero = abs(dump[0]) ** 2
+                if l1 == l2:
+                    expected = 1.0
+                else:
+                    diff = s2 - s1
+                    n_size = 1 << narrow_bits
+                    expected = (
+                        math.sin(math.pi * diff) / (n_size * math.sin(math.pi * diff / n_size))
+                    ) ** 2
+                self.assertLess(abs(prob_zero - expected), TOLERANCE)
+        shots = cast(
+            'list[tuple[object, object]]',
+            self.run_context.run(
+                self.run_context.code.BotgeQuantum.MeasureLevelOverlap,
+                200,
+                2,
+                2,
+                3,
+                3,
+                seed=5,
+            ),
+        )
+        for base_res, overlay_res in shots:
+            self.assertEqual(_decode_bits(base_res), 0)
+            self.assertEqual(_decode_bits(overlay_res), 0)
+
+    def test_chsh_exact_tsirelson_and_no_signaling(self) -> None:
+        """Rotated-basis statevector yields `S = 2 sqrt(2)` and exact 1/2 local marginals."""
+        for base_bits, overlay_bits, steps in (
+            (2, 2, 1),
+            (2, 2, 2),
+            (2, 2, 3),
+            (2, 2, 4),
+            (2, 2, 5),
+            (2, 2, 6),
+            (3, 2, 3),
+            (1, 2, 4),
+        ):
+            with self.subTest(base=base_bits, overlay=overlay_bits, steps=steps):
+                shift = (steps + 9) / 40.0
+                total_bits = base_bits + overlay_bits
+                wide_bits = max(base_bits, overlay_bits)
+                narrow_bits = min(base_bits, overlay_bits)
+                slack = wide_bits - narrow_bits
+                alice_qubit = slack
+                bob_qubit = wide_bits
+                correlators: dict[tuple[bool, bool], float] = {}
+                for setting_a in (False, True):
+                    for setting_b in (False, True):
+                        angle_a = -math.pi / 2.0 if setting_a else 0.0
+                        angle_b = math.pi / 4.0 if setting_b else -math.pi / 4.0
+                        src = (
+                            f'use w = Qubit[{wide_bits}]; use n = Qubit[{narrow_bits}]; '
+                            f'BotgeQuantum.PrepareSpectralBell(w, n, {shift}); '
+                            f'Ry({angle_a!r}, w[{slack}]); '
+                            f'Adjoint BotgeQuantum.ApplyFractionalShift({shift}, n); '
+                            f'Ry({angle_b!r}, n[0]);'
+                        )
+                        little = self._from_dump(
+                            simulate(self.context_factory, self.base_profile, src),
+                            total_bits,
+                        )
+                        probs = np.abs(little) ** 2
+                        indices = np.arange(1 << total_bits)
+                        a_sign = np.where((indices >> alice_qubit) & 1, -1.0, 1.0)
+                        b_sign = np.where((indices >> bob_qubit) & 1, -1.0, 1.0)
+                        # Exact no-signaling: local expectations vanish identically.
+                        self.assertLess(abs(float(np.sum(probs * a_sign))), TOLERANCE)
+                        self.assertLess(abs(float(np.sum(probs * b_sign))), TOLERANCE)
+                        correlators[(setting_a, setting_b)] = float(np.sum(probs * a_sign * b_sign))
+                chsh = (
+                    correlators[(False, False)]
+                    + correlators[(False, True)]
+                    + correlators[(True, False)]
+                    - correlators[(True, True)]
+                )
+                self.assertLess(abs(chsh - 2.0 * math.sqrt(2.0)), TOLERANCE)
+
+    def test_chsh_finite_shot_hoeffding_lcl_exceeds_two(self) -> None:
+        """4,000 zero-post-selection Q# CHSH shots per setting give Hoeffding `S_LCL > 2`."""
+        draws = 4_000
+        alpha = 1e-6
+        chsh_fn = self.run_context.code.BotgeQuantum.SampleSpectralBellCHSH
+        correlators: dict[tuple[bool, bool], float] = {}
+        for idx, (setting_a, setting_b) in enumerate(
+            ((False, False), (False, True), (True, False), (True, True))
+        ):
+            shots = cast(
+                'list[tuple[object, object]]',
+                self.run_context.run(chsh_fn, draws, 2, 2, 3, setting_a, setting_b, seed=idx),
+            )
+            self.assertEqual(len(shots), draws)
+            total = 0.0
+            for res_a, res_b in shots:
+                val_a = -1.0 if str(res_a) == 'One' else 1.0
+                val_b = -1.0 if str(res_b) == 'One' else 1.0
+                total += val_a * val_b
+            correlators[(setting_a, setting_b)] = total / draws
+        s_hat = (
+            correlators[(False, False)]
+            + correlators[(False, True)]
+            + correlators[(True, False)]
+            - correlators[(True, True)]
+        )
+        # Union bound over 4 settings with Hoeffding bound on each [-1, 1] correlator.
+        margin = 4.0 * math.sqrt(2.0 * math.log(8.0 / alpha) / draws)
+        s_lcl = s_hat - margin
+        self.assertGreater(s_lcl, 2.0)
+        self.assertLess(abs(s_hat - 2.0 * math.sqrt(2.0)), 0.15)
+
+    def test_independent_qir_numpy_replay(self) -> None:
+        """Pure-NumPy replay of emitted Base QIR matches Lean closed forms and QDK to 1e-12."""
+        ctx = self.run_context
+        # 1. EntangleStack Born probabilities match Fejer closed form in both width orderings.
+        for base_bits, overlay_bits, steps in ((2, 2, 3), (1, 2, 4)):
+            qir = str(
+                ctx.compile(
+                    ctx.code.BotgeQuantum.EntangleStack,
+                    base_bits,
+                    overlay_bits,
+                    steps,
+                )
+            )
+            state, result_to_qubit, recorded = replay_base_qir(qir)
+            probs = np.abs(state) ** 2
+            num_qubits = base_bits + overlay_bits
+            indices = np.arange(1 << num_qubits)
+            shift = (steps + 9) / 40.0
+            wide_bits = max(base_bits, overlay_bits)
+            narrow_bits = min(base_bits, overlay_bits)
+            slack = wide_bits - narrow_bits
+            out_qubits = [result_to_qubit[r] for r in recorded]
+            self.assertEqual(len(out_qubits), num_qubits)
+            for basis_idx in range(1 << num_qubits):
+                val = 0
+                for pos, q_idx in enumerate(out_qubits):
+                    if (basis_idx >> q_idx) & 1:
+                        val |= 1 << pos
+                base_val = val & ((1 << base_bits) - 1)
+                overlay_val = val >> base_bits
+                if base_bits >= overlay_bits:
+                    diff = (overlay_val - (base_val >> slack)) % (1 << narrow_bits)
+                else:
+                    diff = (base_val - (overlay_val >> slack)) % (1 << narrow_bits)
+                expected = fejer(diff, 1 << narrow_bits, shift) / (1 << wide_bits)
+                mask = np.ones(1 << num_qubits, dtype=bool)
+                for pos, q_idx in enumerate(out_qubits):
+                    bit = (val >> pos) & 1
+                    mask &= ((indices >> q_idx) & 1) == bit
+                self.assertLess(abs(float(np.sum(probs[mask])) - expected), TOLERANCE)
+        # 2. MeasureLevelOverlap(2, 2, 1, 6) QIR replay matches exact inter-level fidelity.
+        ov_qir = str(ctx.compile(ctx.code.BotgeQuantum.MeasureLevelOverlap, 2, 2, 1, 6))
+        ov_state, _ov_map, _ov_rec = replay_base_qir(ov_qir)
+        diff = (6 - 1) / 40.0
+        expected_fid = (math.sin(math.pi * diff) / (4.0 * math.sin(math.pi * diff / 4.0))) ** 2
+        self.assertLess(abs(abs(ov_state[0]) ** 2 - expected_fid), TOLERANCE)
+        # 3. SampleSpectralBellCHSH(2, 2, 3, a, b) QIR replay yields S = 2 sqrt(2) and no-signaling.
+        correlators: dict[tuple[bool, bool], float] = {}
+        for setting_a in (False, True):
+            for setting_b in (False, True):
+                chsh_qir = str(
+                    ctx.compile(
+                        ctx.code.BotgeQuantum.SampleSpectralBellCHSH,
+                        2,
+                        2,
+                        3,
+                        setting_a,
+                        setting_b,
+                    )
+                )
+                state, result_to_qubit, recorded = replay_base_qir(chsh_qir)
+                probs = np.abs(state) ** 2
+                qa, qb = result_to_qubit[recorded[0]], result_to_qubit[recorded[1]]
+                indices = np.arange(state.size)
+                sa = np.where((indices >> qa) & 1, -1.0, 1.0)
+                sb = np.where((indices >> qb) & 1, -1.0, 1.0)
+                self.assertLess(abs(float(np.sum(probs * sa))), TOLERANCE)
+                self.assertLess(abs(float(np.sum(probs * sb))), TOLERANCE)
+                correlators[(setting_a, setting_b)] = float(np.sum(probs * sa * sb))
+        chsh = (
+            correlators[(False, False)]
+            + correlators[(False, True)]
+            + correlators[(True, False)]
+            - correlators[(True, True)]
+        )
+        self.assertLess(abs(chsh - 2.0 * math.sqrt(2.0)), TOLERANCE)
 
 
 def tearDownModule() -> None:
