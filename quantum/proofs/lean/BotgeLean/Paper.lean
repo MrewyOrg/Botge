@@ -9,10 +9,15 @@ public import BotgeLean.Analytic
 public import BotgeLean.BellTsirelson
 public import BotgeLean.CertExtrema
 public import BotgeLean.CertProfiles
+public import BotgeLean.CertTalbot
 public import BotgeLean.FejerAnalysis
+public import BotgeLean.MetaplecticClifford
+public import BotgeLean.QuadraticGauss
 public import BotgeLean.RejectionMoments
 public import BotgeLean.Schedule
 public import BotgeLean.Service
+public import BotgeLean.TalbotCircuit
+public import BotgeLean.TalbotRevival
 public import BotgeLean.WeylHeisenberg
 
 /-!
@@ -531,6 +536,191 @@ theorem thm_rejection_moments (p z : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1)
    quadrant_ge_three_lobes narrow (scheduleShift L) (by omega),
    rectangle_ge_three_lobes wide narrow (scheduleShift L) hge (by omega),
    quadrant_three_lobes_gt_374 narrow L hn hL1 hL6⟩
+
+/-- `thm:metaplectic`: metaplectic Clifford unitarity, conjugation of clock/shift operators,
+half-Gauss sum, braid relation `(F S)³ = e^{iπ/4} I_N`, and projective `SL₂(ℤ/Nℤ)` covariance. -/
+theorem thm_metaplectic (n : ℕ) (hn : 1 ≤ n) (w : MetaplecticWord) (a b : Fin (2 ^ n)) :
+    let v : Fin 2 → ZMod (2 ^ n) :=
+      symplecticMat n w *ᵥ ![((a.1 : ℕ) : ZMod (2 ^ n)), ((b.1 : ℕ) : ZMod (2 ^ n))]
+    metaplecticS n ∈ Matrix.unitaryGroup (Fin (2 ^ n)) ℂ ∧
+    metaplecticS n * clockMatrix n * (metaplecticS n)ᴴ = clockMatrix n ∧
+    metaplecticS n * shiftMatrix n * (metaplecticS n)ᴴ =
+      omega2N n • (shiftMatrix n * clockMatrix n) ∧
+    halfGaussSum n = Complex.exp (Real.pi * Complex.I / 4) * ((2 ^ n : ℕ) : ℝ).sqrt ∧
+    fourierMatrix n * metaplecticS n * fourierMatrix n =
+      Complex.exp (Real.pi * Complex.I / 4) •
+        ((metaplecticS n)ᴴ * (fourierMatrix n)ᴴ * (metaplecticS n)ᴴ) ∧
+    (fourierMatrix n * metaplecticS n) ^ 3 =
+      Complex.exp (Real.pi * Complex.I / 4) • (1 : Matrix (Fin (2 ^ n)) (Fin (2 ^ n)) ℂ) ∧
+    metaplecticMatrix n w ∈ Matrix.unitaryGroup (Fin (2 ^ n)) ℂ ∧
+    Matrix.det (symplecticMat n w) = 1 ∧
+    (∃ χ : ℂ, ‖χ‖ = 1 ∧
+      metaplecticMatrix n w * weylOp n a b * (metaplecticMatrix n w)ᴴ =
+        χ • weylOp n ⟨(v 0).val, ZMod.val_lt _⟩ ⟨(v 1).val, ZMod.val_lt _⟩) :=
+  ⟨metaplecticS_unitary n,
+   metaplecticS_conj_clock n,
+   metaplecticS_conj_shift n hn,
+   halfGaussSum_eq n hn,
+   fourier_mul_metaplecticS_mul_fourier n hn,
+   metaplectic_braid n hn,
+   metaplecticMatrix_unitary n w,
+   symplecticMat_det_one n w,
+   metaplectic_weyl_covariance n hn w a b⟩
+
+/-- `thm:talbot-gauss`: discrete quadratic propagator group/periodicity/half-period shift and
+power-of-two quadratic Gauss sums, decimation, closed form, and Landsberg–Schaar reciprocity. -/
+theorem thm_talbot_gauss (n r : ℕ) (hn : 1 ≤ n) (hr : 2 ≤ r) (τ₁ τ₂ : ℝ) (p : ℤ) (hp : Odd p) :
+    quadProp n 0 = 1 ∧
+    quadProp n (τ₁ + τ₂) = quadProp n τ₁ * quadProp n τ₂ ∧
+    quadProp n (τ₁ + 1) = quadProp n τ₁ ∧
+    quadProp n τ₁ ∈ Matrix.unitaryGroup (Fin (2 ^ n)) ℂ ∧
+    quadProp n (1 / 2) = shiftMatrix n ^ (2 ^ (n - 1)) ∧
+    quadGaussSum p 2 = 0 ∧
+    quadGaussSum p (2 ^ (r + 2)) = 2 * quadGaussSum p (2 ^ r) ∧
+    quadGaussSum p 4 = 2 * (1 + if p % 4 = 1 then Complex.I else -Complex.I) ∧
+    (quadGaussSum p 8 = 4 * Complex.exp (Real.pi * Complex.I * (p : ℂ) / 4) ∧
+      quadGaussSum p 8 =
+        (legendreTwo p : ℂ) * ((8 : ℝ).sqrt : ℂ) *
+          (1 + if p % 4 = 1 then Complex.I else -Complex.I)) ∧
+    quadGaussSum p (2 ^ r) =
+      (legendreTwo p : ℂ) ^ r * (((2 ^ r : ℕ) : ℝ).sqrt : ℂ) *
+        (1 + if p % 4 = 1 then Complex.I else -Complex.I) ∧
+    ‖quadGaussSum p (2 ^ r)‖ ^ 2 = 2 * ((2 ^ r : ℕ) : ℝ) ∧
+    (quadGaussSum 1 (2 ^ r) / (((2 ^ r : ℕ) : ℝ).sqrt : ℂ) =
+        ((2 : ℝ).sqrt : ℂ) * Complex.exp (Real.pi * Complex.I / 4) ∧
+      quadGaussSum p (2 ^ r) / quadGaussSum 1 (2 ^ r) =
+        (legendreTwo p : ℂ) ^ r * (if p % 4 = 1 then 1 else -Complex.I)) :=
+  ⟨quadProp_zero n,
+   quadProp_add n τ₁ τ₂,
+   quadProp_periodic n τ₁,
+   quadProp_unitary n τ₁,
+   quadProp_half n hn,
+   quadGaussSum_two_odd p hp,
+   quadGaussSum_decimation p r hp hr,
+   quadGaussSum_four p hp,
+   quadGaussSum_eight p hp,
+   quadGaussSum_pow_two_closed p r hp hr,
+   quadGaussSum_pow_two_normSq p r hp hr,
+   landsberg_schaar_pow_two p r hp hr⟩
+
+/-- `thm:talbot-revival`: normalization, time-reversal symmetry, dyadic revival zero leakage and
+uniformity, `PR₂ = 4^r`, flat Rényi-`α` entropy, MUB chirp, Talbot–Bell Tsirelson/no-signaling
+and `I(B;O) = n - r`, entropic uncertainty range, Faulhaber variance, and Mandelstam–Tamm bound. -/
+theorem thm_talbot_revival (n r : ℕ) (hn : 1 ≤ n) (hr1 : 1 ≤ r) (hrn : r ≤ n)
+    (p : ℤ) (hp : Odd p) (τ : ℝ) (x y : Fin (2 ^ n)) (α : ℝ) (hα1 : α ≠ 1) :
+    (∑ z : Fin (2 ^ n), talbotProb1D n τ z = 1) ∧
+    (∑ u : Fin (2 ^ n), ∑ v : Fin (2 ^ n), talbotProb2D n τ u v = 1) ∧
+    talbotPR2D n τ = ((∑ z : Fin (2 ^ n), talbotProb1D n τ z ^ 2)⁻¹) ^ 2 ∧
+    talbotProb1D n (1 - τ) ⟨(2 ^ n - y.1) % 2 ^ n, Nat.mod_lt _ (Nat.two_pow_pos n)⟩ =
+      talbotProb1D n τ y ∧
+    talbotProb1D n (1 - τ) ⟨0, Nat.two_pow_pos n⟩ = talbotProb1D n τ ⟨0, Nat.two_pow_pos n⟩ ∧
+    talbotPR2D n (1 - τ) = talbotPR2D n τ ∧
+    talbotEntropy2D n (1 - τ) = talbotEntropy2D n τ ∧
+    (¬ (2 ^ (n - r) ∣ y.1) →
+      talbotProb1D n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) y = 0) ∧
+    (2 ^ (n - r) ∣ y.1 →
+      talbotProb1D n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) y = ((2 ^ r : ℕ) : ℝ)⁻¹) ∧
+    talbotProb2D n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) x y =
+      (if 2 ^ (n - r) ∣ x.1 ∧ 2 ^ (n - r) ∣ y.1 then ((4 ^ r : ℕ) : ℝ)⁻¹ else 0) ∧
+    talbotPR2D n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) = ((4 ^ r : ℕ) : ℝ) ∧
+    talbotEntropy2D n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) = 2 * (r : ℝ) ∧
+    Real.log (∑ u : Fin (2 ^ n), ∑ v : Fin (2 ^ n),
+        if talbotProb2D n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) u v = 0 then 0
+        else talbotProb2D n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) u v ^ α) /
+      ((1 - α) * Real.log 2) = 2 * (r : ℝ) ∧
+    talbotProb1D n ((1 : ℝ) / (2 * ((2 ^ n : ℕ) : ℝ))) y = ((2 ^ n : ℕ) : ℝ)⁻¹ ∧
+    (narrowReduction (quadProp n τ) =
+      (((2 ^ n : ℕ) : ℂ)⁻¹) • (1 : Matrix (Fin (2 ^ n)) (Fin (2 ^ n)) ℂ)) ∧
+    talbotBellMI n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) = ((n - r : ℕ) : ℝ) ∧
+    talbotBellMI n ((1 : ℝ) / (2 * ((2 ^ n : ℕ) : ℝ))) = 0 ∧
+    ((n : ℝ) ≤ talbotEntropy1D n τ + (n : ℝ) ∧ talbotEntropy1D n τ + (n : ℝ) ≤ 2 * (n : ℝ)) ∧
+    (((2 ^ n : ℕ) : ℝ)⁻¹ * ∑ m ∈ Finset.range (2 ^ n), (m : ℝ) ^ 2 = quadEnergyMean (2 ^ n) ∧
+      ((2 ^ n : ℕ) : ℝ)⁻¹ *
+          ∑ m ∈ Finset.range (2 ^ n), ((m : ℝ) ^ 2 - quadEnergyMean (2 ^ n)) ^ 2 =
+        quadEnergyVar (2 ^ n)) ∧
+    1 - talbotProb1D n τ ⟨0, Nat.two_pow_pos n⟩ ≤
+      (2 * Real.pi * τ) ^ 2 * quadEnergyVar (2 ^ n) :=
+  ⟨talbotProb1D_sum_eq_one n τ,
+   talbotProb2D_sum_eq_one n τ,
+   talbotPR2D_eq_sq n τ,
+   talbotProb1D_one_sub_reflect n τ y,
+   talbotProb1D_echo_sym n τ,
+   talbotPR2D_one_sub n τ,
+   talbotEntropy2D_one_sub n τ,
+   fun hnd => (talbot_dyadic_zero_leakage n r hr1 hrn p y hnd).2,
+   fun hd => talbot_dyadic_uniform n r hr1 hrn p hp y hd,
+   talbotProb2D_dyadic n r hr1 hrn p hp x y,
+   talbotPR2D_dyadic n r hr1 hrn p hp,
+   talbotEntropy2D_dyadic n r hr1 hrn p hp,
+   talbotRenyi2D_dyadic n r hr1 hrn p hp α hα1,
+   talbot_mub_chirp n hn y,
+   (talbotBell_maximal_entanglement n hn τ).1,
+   talbotBellMI_dyadic n r hr1 hrn p hp,
+   talbotBellMI_mub_zero n hn,
+   talbot_entropic_uncertainty_range n τ,
+   quad_energy_mean_var (2 ^ n) (Nat.two_pow_pos n),
+   talbot_mandelstam_tamm n τ⟩
+
+/-- `thm:talbot-circuit`: binary-expansion compilation without ancillas, localized-start `Q|0⟩`,
+optimal `K_n` round-robin edge-coloring depth, dyadic gate cancellation, exact `n = 4` 2D logical
+and Base QIR gate counts, and Hoeffding upper-tail concentration. -/
+theorem thm_talbot_circuit (n m j k M : ℕ) (hm : m < 2 ^ n) (τ : ℝ) (p : ℤ) (r : ℕ)
+    (y : Fin (2 ^ n)) (hjk : j < k) (hkn : k < n) (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1)
+    (ε : ℝ) (hε : 0 < ε) :
+    m ^ 2 =
+      (∑ i ∈ Finset.range n, bit i m * 2 ^ (2 * i)) +
+        2 * ∑ i ∈ Finset.range n, ∑ l ∈ Finset.Ioo i n, bit i m * bit l m * 2 ^ (i + l) ∧
+    (bitrevPerm n * bitrevQuadDiag n τ * bitrevPerm n = diagQuad n τ ∧
+      (bitrevPerm n * fourierMatrix n)ᴴ * bitrevQuadDiag n τ *
+          (bitrevPerm n * fourierMatrix n) = quadProp n τ) ∧
+    ((bitrevPerm n * fourierMatrix n) *ᵥ Pi.single ⟨0, Nat.two_pow_pos n⟩ (1 : ℂ)) y =
+      amplitudeScale (2 ^ n) ∧
+    optimalQuadDepth 4 = 3 ∧
+    edgeLayer n j k < optimalQuadDepth n ∧
+    ((r ≤ j + k →
+        Complex.exp (-4 * Real.pi * Complex.I * ((p : ℂ) / ((2 ^ (r + 1) : ℕ) : ℂ)) *
+          ((2 ^ (j + k) : ℕ) : ℂ)) = 1) ∧
+      (r + 1 ≤ 2 * j →
+        Complex.exp (-2 * Real.pi * Complex.I * ((p : ℂ) / ((2 ^ (r + 1) : ℕ) : ℂ)) *
+          ((2 ^ (2 * j) : ℕ) : ℂ)) = 1)) ∧
+    (talbot2DHadamards 4 = 16 ∧ talbot2DR1 4 = 8 ∧ talbot2DCR1 4 = 24 ∧
+      talbot2DBaseCX 4 = 48 ∧ talbot2DBaseRZ 4 = 80 ∧ talbot2DBaseM 4 = 8) ∧
+    (∑ s ∈ Finset.range (M + 1),
+      if (s : ℝ) ≥ (M : ℝ) * (q + ε) then
+        (Nat.choose M s : ℝ) * q ^ s * (1 - q) ^ (M - s)
+      else 0) ≤ Real.exp (-2 * (M : ℝ) * ε ^ 2) :=
+  ⟨sq_binary_expansion n m hm,
+   bitrevQuadDiag_compiles n τ,
+   qft_apply_zero n y,
+   optimalQuadDepth_four,
+   edgeLayer_lt_optimalQuadDepth n j k hjk hkn,
+   talbot_dyadic_gate_cancellation p r j k,
+   talbot2D_gate_counts_four,
+   hoeffding_binomial_upper M hq0 hq1 hε⟩
+
+/-- `prop:talbot-certificate`: three exact zero sites and kernel-checked `2⁻⁸⁰` `PR₂` / `H₂`
+enclosures at `τ ∈ {1/3, 1/5, 1/7, 1/10}` for `N = 16` (`n = 4`). -/
+theorem prop_talbot_certificate :
+    talbotProb1D 4 (1 / 3 : ℝ) ⟨8, by decide⟩ = 0 ∧
+    talbotProb1D 4 (1 / 5 : ℝ) ⟨8, by decide⟩ = 0 ∧
+    talbotProb1D 4 (1 / 10 : ℝ) ⟨0, by decide⟩ = 0 ∧
+    (((187472515 / 10000000 : ℝ) < talbotPR2D 4 (1 / 3 : ℝ) ∧
+        talbotPR2D 4 (1 / 3 : ℝ) < 187472525 / 10000000) ∧
+      ((5041651 / 1000000 : ℝ) < talbotEntropy2D 4 (1 / 3 : ℝ) ∧
+        talbotEntropy2D 4 (1 / 3 : ℝ) < 5041652 / 1000000)) ∧
+    (((459437555 / 10000000 : ℝ) < talbotPR2D 4 (1 / 5 : ℝ) ∧
+        talbotPR2D 4 (1 / 5 : ℝ) < 459437565 / 10000000) ∧
+      ((6092864 / 1000000 : ℝ) < talbotEntropy2D 4 (1 / 5 : ℝ) ∧
+        talbotEntropy2D 4 (1 / 5 : ℝ) < 6092865 / 1000000)) ∧
+    (((828973715 / 10000000 : ℝ) < talbotPR2D 4 (1 / 7 : ℝ) ∧
+        talbotPR2D 4 (1 / 7 : ℝ) < 828973725 / 10000000) ∧
+      ((6835764 / 1000000 : ℝ) < talbotEntropy2D 4 (1 / 7 : ℝ) ∧
+        talbotEntropy2D 4 (1 / 7 : ℝ) < 6835765 / 1000000)) ∧
+    (((439696645 / 10000000 : ℝ) < talbotPR2D 4 (1 / 10 : ℝ) ∧
+        talbotPR2D 4 (1 / 10 : ℝ) < 439696655 / 10000000) ∧
+      ((6143570 / 1000000 : ℝ) < talbotEntropy2D 4 (1 / 10 : ℝ) ∧
+        talbotEntropy2D 4 (1 / 10 : ℝ) < 6143571 / 1000000)) :=
+  BotgeLean.prop_talbot_certificate
 
 end
 

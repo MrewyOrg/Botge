@@ -14,7 +14,7 @@ Reviewed 2026-11-26 (and expanded 2026-12-14 across all four Lean suites) agains
 | Suite     | Root library        | Spec / trace parity          | Audited scope      | CI      |
 | --------- | ------------------- | ---------------------------- | ------------------ | ------- |
 | Core      | `BotgeCoreLean`     | Conformance + catalog        | 26 milestones      | Always  |
-| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 15 .tex + CertData | Full CI |
+| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 20 .tex + Cert*    | Full CI |
 | Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 7 .tex (10 thms)   | Full CI |
 | Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 35 .tex + SU3*Data | Full CI |
 
@@ -188,3 +188,22 @@ Each `texLabels` entry in `AuditAxioms.lean` maps one `.tex` label to its consol
 - `thm:rejection-moments`: `BotgeLean.Paper.thm_rejection_moments` proves the rejection PGF, second
   moment, variance, exponential tail, and sharper three-lobe quadrant floor `> 0.374` for `N ≥ 4`
   (`RejectionMoments.lean`).
+- `thm:metaplectic`: `BotgeLean.Paper.thm_metaplectic` proves unitarity and clock/shift conjugation
+  for `S`, half-Gauss sum, braid relation `(F S)³ = e^{iπ/4} I_N`, and projective `SL₂(ℤ/Nℤ)`
+  Weyl–Heisenberg covariance (`MetaplecticClifford.lean`).
+- `thm:talbot-gauss`: `BotgeLean.Paper.thm_talbot_gauss` proves `quadProp` group/periodicity/shift
+  laws (`U_quad(1/2) = X^{N/2}`), two-step Gauss-sum decimation, base cases `G(p, 4)`/`G(p, 8)`,
+  closed form, modulus squared, and power-of-two Landsberg–Schaar reciprocity
+  (`QuadraticGauss.lean`).
+- `thm:talbot-revival`: `BotgeLean.Paper.thm_talbot_revival` proves normalization, universal
+  time-reversal reflection/echo symmetry, dyadic zero leakage and uniformity (`PR₂ = 4^r`,
+  `H₂ = 2r`, flat Rényi-`α`), MUB flatness, Talbot–Bell maximal entanglement and `I(B;O) = n - r`,
+  entropic uncertainty range, Faulhaber variance, and Mandelstam–Tamm speed limit
+  (`TalbotRevival.lean`).
+- `thm:talbot-circuit`: `BotgeLean.Paper.thm_talbot_circuit` proves zero-ancilla binary-expansion
+  compilation, localized-start `Q|0⟩`, optimal `K_n` round-robin parallel depth (`3` at `n = 4`),
+  dyadic gate cancellation, exact `n = 4` logical/Base QIR counts, and Hoeffding upper-tail bound
+  (`TalbotCircuit.lean`).
+- `prop:talbot-certificate`: `BotgeLean.Paper.prop_talbot_certificate` proves three exact
+  antipodal-cancellation zero sites (`(1/3, 8)`, `(1/5, 8)`, `(1/10, 0)`) and kernel-checked `2⁻⁸⁰`
+  `PR₂`/`H₂` enclosures at `τ ∈ {1/3, 1/5, 1/7, 1/10}`, `N = 16` (`CertTalbot.lean`).

@@ -1,7 +1,9 @@
 # Botge quantum sidecar
 
-CPU-only Q# spectral Bell circuit (`src/`), FastAPI sidecar (`server.py`), and formal proofs
-(`proofs/`, exporting `proofs/spec.json` with precomputed enclosures in `BotgeLean/CertData.lean`).
+CPU-only Q# spectral Bell & discrete 2D Talbot circuits (`src/`), isolated Pillow/NumPy renderer
+(`depict.py`), FastAPI sidecar (`server.py`), and formal proofs (`proofs/`, exporting
+`proofs/spec.json` with precomputed enclosures in `BotgeLean/CertData.lean` and
+`BotgeLean/CertTalbot.lean`).
 
 ## Quick commands
 

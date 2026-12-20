@@ -53,7 +53,19 @@ def verifyWitnesses : Prop :=
       @BotgeLean.Paper.thm_fejer_analysis n nb no s hs0 hs1 hnb hno) ∧
   (∀ p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6,
     @BotgeLean.Paper.thm_rejection_moments p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6 =
-      @BotgeLean.Paper.thm_rejection_moments p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6)
+      @BotgeLean.Paper.thm_rejection_moments p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6) ∧
+  (∀ n hn w a b,
+    @BotgeLean.Paper.thm_metaplectic n hn w a b =
+      @BotgeLean.Paper.thm_metaplectic n hn w a b) ∧
+  (∀ n r hn hr τ₁ τ₂ p hp,
+    @BotgeLean.Paper.thm_talbot_gauss n r hn hr τ₁ τ₂ p hp =
+      @BotgeLean.Paper.thm_talbot_gauss n r hn hr τ₁ τ₂ p hp) ∧
+  (∀ n r hn hr1 hrn p hp τ x y α hα1,
+    @BotgeLean.Paper.thm_talbot_revival n r hn hr1 hrn p hp τ x y α hα1 =
+      @BotgeLean.Paper.thm_talbot_revival n r hn hr1 hrn p hp τ x y α hα1) ∧
+  (∀ n m j k M hm τ p r y hjk hkn q hq0 hq1 ε hε,
+    @BotgeLean.Paper.thm_talbot_circuit n m j k M hm τ p r y hjk hkn q hq0 hq1 ε hε =
+      @BotgeLean.Paper.thm_talbot_circuit n m j k M hm τ p r y hjk hkn q hq0 hq1 ε hε)
 
 /-- Helper anchoring every exported certificate theorem without executing `noncomputable` code. -/
 theorem witnessAnchor :
@@ -79,9 +91,10 @@ theorem witnessAnchor :
       BotgeLean.eval_shift_038 = BotgeLean.eval_shift_038 ∧
       BotgeLean.eval_floor_sinc_num = BotgeLean.eval_floor_sinc_num ∧
       BotgeLean.eval_expected_tau_10_2_6 = BotgeLean.eval_expected_tau_10_2_6 ∧
-      BotgeLean.eval_tail_10_2_6_256 = BotgeLean.eval_tail_10_2_6_256 := by
+      BotgeLean.eval_tail_10_2_6_256 = BotgeLean.eval_tail_10_2_6_256 ∧
+      BotgeLean.Paper.prop_talbot_certificate = BotgeLean.Paper.prop_talbot_certificate := by
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-    rfl, rfl, rfl, rfl, rfl, rfl⟩
+    rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 private def profileJson (nb no L : ℕ) (info normInfo condEnt accept minProb thm : String) :
     Lean.Json :=
@@ -93,6 +106,17 @@ private def profileJson (nb no L : ℕ) (info normInfo condEnt accept minProb th
     , ("accept", Lean.Json.str accept)
     , ("min_prob", Lean.Json.str minProb)
     , ("theorem", Lean.Json.str thm) ]
+
+private def talbotCertJson (tau : String) (zeroSite : Option ℕ) (pr2d h2d : String) : Lean.Json :=
+  let zeroJson := match zeroSite with
+    | some z => Lean.Json.num z
+    | none => Lean.Json.null
+  Lean.Json.mkObj
+    [ ("tau", Lean.Json.str tau)
+    , ("zero_site", zeroJson)
+    , ("pr_2d", Lean.Json.str pr2d)
+    , ("entropy_2d", Lean.Json.str h2d)
+    , ("theorem", Lean.Json.str "BotgeLean.Paper.prop_talbot_certificate") ]
 
 /-- Build the canonical `spec.json` payload from Lean definitions using `Lean.Data.Json`. -/
 def buildSpecJson : String :=
@@ -181,11 +205,36 @@ def buildSpecJson : String :=
     , ("thm:weyl-heisenberg", Lean.Json.str "BotgeLean.Paper.thm_weyl_heisenberg")
     , ("thm:bell-tsirelson", Lean.Json.str "BotgeLean.Paper.thm_bell_tsirelson")
     , ("thm:fejer-analysis", Lean.Json.str "BotgeLean.Paper.thm_fejer_analysis")
-    , ("thm:rejection-moments", Lean.Json.str "BotgeLean.Paper.thm_rejection_moments") ]
+    , ("thm:rejection-moments", Lean.Json.str "BotgeLean.Paper.thm_rejection_moments")
+    , ("thm:metaplectic", Lean.Json.str "BotgeLean.Paper.thm_metaplectic")
+    , ("thm:talbot-gauss", Lean.Json.str "BotgeLean.Paper.thm_talbot_gauss")
+    , ("thm:talbot-revival", Lean.Json.str "BotgeLean.Paper.thm_talbot_revival")
+    , ("thm:talbot-circuit", Lean.Json.str "BotgeLean.Paper.thm_talbot_circuit")
+    , ("prop:talbot-certificate", Lean.Json.str "BotgeLean.Paper.prop_talbot_certificate") ]
+  let talbot := Lean.Json.mkObj
+    [ ("default_bits", Lean.Json.num 4)
+    , ("grid_size", Lean.Json.num 16)
+    , ("qubits", Lean.Json.num 8)
+    , ("optimal_depth_4", Lean.Json.num (BotgeLean.optimalQuadDepth 4))
+    , ("logical_gates_4", Lean.Json.mkObj
+        [ ("h", Lean.Json.num (BotgeLean.talbot2DHadamards 4))
+        , ("r1", Lean.Json.num (BotgeLean.talbot2DR1 4))
+        , ("cr1", Lean.Json.num (BotgeLean.talbot2DCR1 4)) ])
+    , ("qir_gates_4", Lean.Json.mkObj
+        [ ("h", Lean.Json.num (BotgeLean.talbot2DHadamards 4))
+        , ("cx", Lean.Json.num (BotgeLean.talbot2DBaseCX 4))
+        , ("rz", Lean.Json.num (BotgeLean.talbot2DBaseRZ 4))
+        , ("m", Lean.Json.num (BotgeLean.talbot2DBaseM 4)) ])
+    , ("certificates", Lean.Json.arr
+        #[ talbotCertJson "1/3" (some 8) "18.747252" "5.04165"
+         , talbotCertJson "1/5" (some 8) "45.943756" "6.09286"
+         , talbotCertJson "1/7" none "82.897372" "6.83576"
+         , talbotCertJson "1/10" (some 0) "43.969665" "6.14357" ]) ]
   let doc := Lean.Json.mkObj
     [ ("budget", budget)
     , ("bounds", bounds)
     , ("profiles", profiles)
+    , ("talbot", talbot)
     , ("theorems", thms) ]
   doc.pretty ++ "\n"
 

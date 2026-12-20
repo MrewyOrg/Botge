@@ -71,6 +71,16 @@
   (iv) the rejection-sampling PGF, variance, exponential tail, and three-lobe quadrant floor
   \( > 0.374 \) for \( N \ge 4 \), strengthening the universal floor
   \( \tfrac12\sinc^{2}(3\pi/8) > 0.307495 \) (\( \Exp[\tau] < 3.2521 \)).
+  In Part~II we develop the discrete quadratic propagator
+  \( U_{\mathrm{quad}}(\tau) = F^{\dagger}\operatorname{diag}(e^{-2\pi i\tau m^{2}})F \) on
+  \( \Z/2^n\Z \), proving (v) the metaplectic Clifford braid relation
+  \( {(FS)}^{3} = e^{i\pi/4}I_N \) and projective \( \mathrm{SL}_2(\Z/N\Z) \) Weyl covariance;
+  (vi) two-step quadratic Gauss-sum decimation, closed form, and Landsberg\textendash{}Schaar
+  reciprocity; (vii) dyadic revival uniformity, \( \mathrm{PR}_2 = 4^{r} \), flat R\'enyi
+  entropy, Talbot\textendash{}Bell mutual information \( I(B;O)=n-r \), and a discrete
+  Mandelstam\textendash{}Tamm speed limit; (viii) zero-ancilla compilation with optimal
+  \( K_n \) round-robin depth and Hoeffding concentration; and (ix) kernel-checked
+  \( 2^{-80} \) non-dyadic certificates at \( \tau\in \{1/3,1/5,1/7,1/10\} \) for \( N=16 \).
 \end{abstract}
 
 \section*{A Four-Element Spectral Bell Draw}\label{sec:example}
@@ -147,13 +157,14 @@ while holding \( s_6=3/8 \); comparative decimals appear in~\cref{tab:evaluated}
 \paragraph{Verification.}
 Every labeled environment and evaluated decimal is checked in Lean~4~\cite{deMouraUllrich2021}
 (Mathlib~\cite{Mathlib2020}) without \texttt{sorry}, \texttt{native\_decide}, or custom axioms.
-Interval certificates in \( 2^{-80} \) fixed-point arithmetic establish~\cref{prop:certificate}
-and~\cref{tab:evaluated}. Per-module \texttt{leanchecker} and \texttt{audit\_axioms}
-(\texttt{trustLevel = 0}) audit all \( 15 \) labels; \texttt{--paranoid} replays the exported
-proof cone across five independent Lean~4 kernels (\texttt{leanchecker-paranoid},
-\texttt{lean4lean}, \texttt{con-leche}, \texttt{con-ron}, and \texttt{nanoda\_bin}), complemented
-by SymPy, Z3, and \( 50 \)-digit checks. Appendix~\ref{app:service} records identifier ordering
-and operational checks; Appendix~\ref{app:inventory} maps all \( 15 \) labels to Lean~4.
+Interval certificates in \( 2^{-80} \) fixed-point arithmetic establish~\cref{prop:certificate},
+and~\cref{prop:talbot-certificate},~\cref{tab:evaluated}, and~\cref{tab:talbot-evaluated}. Per-module
+\texttt{leanchecker} and \texttt{audit\_axioms} (\texttt{trustLevel = 0}) audit all \( 20 \)
+labels; \texttt{--paranoid} replays the exported proof cone across five independent Lean~4
+kernels (\texttt{leanchecker-paranoid}, \texttt{lean4lean}, \texttt{con-leche}, \texttt{con-ron},
+and \texttt{nanoda\_bin}), complemented by SymPy, Z3, and \( 50 \)-digit checks.
+Appendix~\ref{app:service} records identifier ordering and operational checks;
+Appendix~\ref{app:inventory} maps all \( 20 \) labels to Lean~4.
 
 \subsection{Notation}\label{sec:notation}
 
@@ -684,14 +695,300 @@ accepted draw~\cite{vonNeumann1951}.
   \end{tabular*}
 \end{table}
 
+\section{Metaplectic \texorpdfstring{\(\mathrm{SL}_2(\Z/N\Z)\)}{SL2(Z/NZ)} and Quadratic Gauss Sums}\label{sec:metaplectic}
+
+Let \( N = 2^{n} \) with \( n \ge 1 \) and write \( \omega_{2N} = \exp(\pi i / N) \).
+Define the discrete quadratic phase (shear) operator
+\( S = \operatorname{diag}{\bigl(\omega_{2N}^{m^{2}}\bigr)}_{m=0}^{N-1} \), the half-Gauss sum
+\( G_{1/2}(N) = \sum_{m=0}^{N-1}\omega_{2N}^{m^{2}} \), and for integers \( p \in \Z \) and
+\( M \ge 1 \) the quadratic Gauss sum
+\( G(p, M) = \sum_{m=0}^{M-1}\exp\bigl(2\pi i p m^{2}/M\bigr) \). For odd \( p \), let
+\( \bigl(\tfrac{2}{p}\bigr) \in \{\pm 1\} \) denote the Jacobi/Legendre symbol at \( 2 \),
+equal to \( 1 \) for \( p \equiv \pm 1 \pmod{8} \) and \( -1 \) for
+\( p \equiv \pm 3 \pmod{8} \).
+
+\begin{theorem}[Metaplectic Clifford algebra and symplectic covariance]\label{thm:metaplectic}
+  For every \( n \ge 1 \) (\( N = 2^{n} \)), the pair \( (F, S) \) satisfies:
+  \begin{enumerate}
+    \item \( S \) is unitary, \( S Z S^{\dagger} = Z \), and
+      \( S X S^{\dagger} = \omega_{2N} X Z \).
+    \item \( G_{1/2}(N) = \sqrt{N}\,e^{i\pi/4} \), giving the modular identity
+      \( F S F = e^{i\pi/4} S^{\dagger} F^{\dagger} S^{\dagger} \) and braid relation
+      \begin{equation}\label{eq:metaplectic-braid}
+        {(F S)}^{3} = e^{i\pi/4} I_N.
+      \end{equation}
+    \item Map \( F \mapsto \bigl(\begin{smallmatrix} 0 & -1 \\ 1 & 0 \end{smallmatrix}\bigr) \)
+      and \( S \mapsto \bigl(\begin{smallmatrix} 1 & 0 \\ 1 & 1 \end{smallmatrix}\bigr) \) into
+      \( \mathrm{SL}_2(\Z/N\Z) \). Every word \( w \) in \( \{F, S\} \) produces a unitary
+      \( M(w) \) and a matrix \( g(w) \in \mathrm{SL}_2(\Z/N\Z) \) with \( \det g(w) = 1 \) such
+      that, for all \( a, b \in \Z/N\Z \), there exists a unit-modulus phase \( \chi \in \C \) with
+      \begin{equation}\label{eq:symplectic-cov}
+        M(w) W_{a,b} {M(w)}^{\dagger} = \chi W_{g(w)(a,b)}.
+      \end{equation}
+  \end{enumerate}
+\end{theorem}
+\begin{proof}
+  Diagonal unitarity and \( S Z S^{\dagger} = Z \) are immediate from \( \lvert\omega_{2N}\rvert = 1 \).
+  For \( S X S^{\dagger} \), shifting \( m \mapsto m - 1 \) replaces \( m^{2} - {(m-1)}^{2} \) by
+  \( 2m - 1 \), producing \( \omega_{2N}^{2m-1} = \omega_{2N}^{-1}\omega_N^{m} \) (and the
+  adjoint sign convention yields \( \omega_{2N} X Z \)). Splitting the sum over
+  \( \Z/2N\Z \) by parity proves the one-step recursion for \( G_{1/2}(N) \), yielding
+  \( G_{1/2}(N) = \sqrt{N}\,e^{i\pi/4} \). Evaluating entries of \( F S F \) via this half-Gauss
+  sum yields \( e^{i\pi/4} S^{\dagger} F^{\dagger} S^{\dagger} \), and multiplying on the right by
+  \( S F S \) gives~\eqref{eq:metaplectic-braid}. Induction on words using the generator actions
+  on \( X \) and \( Z \) establishes~\eqref{eq:symplectic-cov} and unitarity~\cite{Weil1964}.
+\end{proof}
+
+Define the discrete quadratic Talbot propagator
+\begin{equation}\label{eq:quad-prop}
+  U_{\mathrm{quad}}(\tau) = F^{\dagger} D_{\mathrm{quad}}(\tau) F,
+  \qquad
+  D_{\mathrm{quad}}(\tau) = \operatorname{diag}{\bigl(e^{-2\pi i \tau m^{2}}\bigr)}_{m=0}^{N-1},
+\end{equation}
+for dimensionless evolution time \( \tau \in \R \).
+
+\begin{theorem}[Quadratic propagator, Gauss-sum decimation, and Landsberg\textendash{}Schaar reciprocity]\label{thm:talbot-gauss}
+  For all \( n \ge 1 \), \( r \ge 2 \), \( \tau_1, \tau_2 \in \R \), and odd \( p \in \Z \):
+  \begin{enumerate}
+    \item \( U_{\mathrm{quad}}(0) = I_N \),
+      \( U_{\mathrm{quad}}(\tau_1 + \tau_2) = U_{\mathrm{quad}}(\tau_1) U_{\mathrm{quad}}(\tau_2) \),
+      \( U_{\mathrm{quad}}(\tau_1 + 1) = U_{\mathrm{quad}}(\tau_1) \), \( U_{\mathrm{quad}}(\tau_1) \)
+      is unitary and circulant, and \( U_{\mathrm{quad}}(1/2) = X^{N/2} \).
+    \item \( G(p, 2) = 0 \), and the power-of-two quadratic Gauss sum obeys the two-step
+      decimation \( G(p, 2^{r+2}) = 2 G(p, 2^{r}) \) with base cases
+      \( G(p, 4) = 2\bigl(1 + \chi_4(p)\,i\bigr) \) and
+      \( G(p, 8) = 4 e^{i\pi p/4} = \bigl(\tfrac{2}{p}\bigr)\sqrt{8}\bigl(1 + \chi_4(p)\,i\bigr) \),
+      where \( \chi_4(p) = 1 \) if \( p \equiv 1 \pmod{4} \) and \( -1 \) otherwise.
+    \item Consequently, for all \( r \ge 2 \),
+      \begin{equation}\label{eq:gauss-closed}
+        G(p, 2^{r}) = {\Bigl(\frac{2}{p}\Bigr)}^{r} 2^{r/2}\bigl(1 + \chi_4(p)\,i\bigr),
+        \qquad
+        {\lvert G(p, 2^{r})\rvert}^{2} = 2 \cdot 2^{r},
+      \end{equation}
+      and the power-of-two Landsberg\textendash{}Schaar reciprocity holds:
+      \begin{equation}\label{eq:landsberg-schaar}
+        \frac{G(1, 2^{r})}{2^{r/2}} = \sqrt{2}\,e^{i\pi/4},
+        \qquad
+        \frac{G(p, 2^{r})}{G(1, 2^{r})}
+          = {\Bigl(\frac{2}{p}\Bigr)}^{r} \begin{cases} 1 & p \equiv 1 \pmod{4},\\ -i & p \equiv 3 \pmod{4}.\end{cases}
+      \end{equation}
+  \end{enumerate}
+\end{theorem}
+\begin{proof}
+  The group law, periodicity, unitarity, and circulant structure follow directly from
+  \( D_{\mathrm{quad}}(\tau) \) and unitarity of \( F \). At \( \tau = 1/2 \),
+  \( e^{-\pi i m^{2}} = {(-1)}^{m} = \omega_N^{(N/2)m} \), yielding \( U_{\mathrm{quad}}(1/2) = X^{N/2} \).
+  For odd \( p \), \( G(p, 2) = 1 + e^{\pi i p} = 0 \). Splitting
+  \( m \in \Z/2^{r+2}\Z \) into even and odd residues cancels the odd branch in pairs shifted by
+  \( 2^{r+1} \) while collapsing the even branch to \( 2 G(p, 2^{r}) \). Direct evaluation at
+  \( r = 2, 3 \) and strong induction yield~\eqref{eq:gauss-closed}, taking squared moduli gives
+  \( 2 \cdot 2^{r} \), and dividing by \( G(1, 2^{r}) \) yields~\eqref{eq:landsberg-schaar}.
+\end{proof}
+
+\section{Discrete 2D Talbot Revivals, Circuit Depth, and Certificates}\label{sec:talbot}
+
+For a localized origin state \( \ket{0} \) on \( \Z/N\Z \) (\( N = 2^{n} \)), define the 1D and
+separable 2D discrete Talbot~\cite{Talbot1836,BerryKlein1996} Born distributions
+\begin{equation}\label{eq:talbot-prob}
+  P_1(\tau; y) = {\bigl\lvert\bra{y}U_{\mathrm{quad}}(\tau)\ket{0}\bigr\rvert}^{2}
+    = \frac{1}{N^{2}}{\biggl\lvert\sum_{m=0}^{N-1} e^{2\pi i(my/N - \tau m^{2})}\biggr\rvert}^{2},
+  \qquad
+  P_2(\tau; x, y) = P_1(\tau; x) P_1(\tau; y),
+\end{equation}
+together with participation ratio \( \mathrm{PR}_2(\tau) = {\bigl(\sum_{x,y} {P_2(\tau;x,y)}^{2}\bigr)}^{-1} \)
+and Shannon entropy \( H_2(\tau) = 2 H_1(\tau) \in [0, 2n] \) in bits.
+
+\subsection*{Worked \( N = 16 \) (\( n = 4 \)) Talbot Profile}
+
+On the \( 8 \)-qubit discrete torus \( {(\Z/16\Z)}^{2} \), dyadic times
+\( \tau = p / 2^{r+1} \) produce exact uniform sub-lattice revivals of size \( 2^{r} \times 2^{r} \)
+with zero leakage: \( \tau = 0 \) refocuses at \( (0, 0) \), \( \tau = 1/2 \) shifts cleanly to
+\( (8, 8) \) with \( \mathrm{PR}_2 = 1 \), \( \tau = 1/4 \) yields a \( 2\times 2 \) grid
+(\( \mathrm{PR}_2 = 4 \), \( H_2 = 2 \) bits), \( \tau = 1/8 \) yields a \( 4\times 4 \) grid
+(\( \mathrm{PR}_2 = 16 \), \( H_2 = 4 \) bits), and the MUB chirp \( \tau = 1/32 \) flattens
+uniformly across all \( 256 \) sites (\( \mathrm{PR}_2 = 256 \), \( H_2 = 8 \) bits,
+\( I(B;O) = 0 \)). Compiling \( D_{\mathrm{quad}}(\tau) \) on \( n = 4 \) wires requires
+\( 6 \) pairwise \( \mathrm{C}R_1 \) gates per axis, which \( K_4 \) round-robin edge-coloring
+packs into exactly \( 3 \) parallel layers; the full 2D sampling circuit uses
+\( 16\,H \), \( 8\,R_1 \), and \( 24\,\mathrm{C}R_1 \) logical gates (lowered to
+\( 16\,H \), \( 48\,\mathrm{CX} \), \( 80\,R_Z \), and \( 8\,M \)). See~\cref{fig:talbot-k4}
+for the \( K_4 \) layer schedule and the \( N = 16 \) participation-ratio landscape.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[color=BotgeInk]
+    % Left panel: K_4 3-layer round-robin edge coloring
+    \begin{scope}[x=14mm, y=14mm]
+      \coordinate (v0) at (0, 1);
+      \coordinate (v1) at (1, 1);
+      \coordinate (v2) at (1, 0);
+      \coordinate (v3) at (0, 0);
+      \draw[very thick, BotgeMark] (v0) -- (v1);
+      \draw[very thick, BotgeMark] (v2) -- (v3);
+      \draw[very thick, dashed, BotgeInk] (v0) -- (v2);
+      \draw[very thick, dashed, BotgeInk] (v1) -- (v3);
+      \draw[thick, dotted, BotgeMark!65!BotgeInk] (v0) -- (v3);
+      \draw[thick, dotted, BotgeMark!65!BotgeInk] (v1) -- (v2);
+      \foreach \v/\lbl/\pos in {v0/0/above left, v1/1/above right, v2/2/below right, v3/3/below left}{%
+        \fill[BotgeInk] (\v) circle (2pt);
+        \node[font=\scriptsize, \pos] at (\v) {\( q_{\lbl} \)};
+      }
+      \node[font=\scriptsize, anchor=north] at (0.5, -0.35) {\( K_4 \): \( 3 \) parallel \( \mathrm{C}R_1 \) layers};
+      \draw[very thick, BotgeMark] (1.6, 0.90) -- (2.05, 0.90)
+        node[right, font=\scriptsize, text=BotgeInk] {layer 0};
+      \draw[very thick, dashed, BotgeInk] (1.6, 0.55) -- (2.05, 0.55)
+        node[right, font=\scriptsize, text=BotgeInk] {layer 1};
+      \draw[thick, dotted, BotgeMark!65!BotgeInk] (1.6, 0.20) -- (2.05, 0.20)
+        node[right, font=\scriptsize, text=BotgeInk] {layer 2};
+    \end{scope}
+    % Right panel: N=16 PR_2 profile on selected dyadic & certified non-dyadic points
+    \begin{scope}[xshift=58mm, yshift=-2mm, x=9.5mm, y=0.078mm]
+      \draw (0,0) -- (6.6,0);
+      \draw (0,0) -- (0,275);
+      \node[font=\scriptsize, anchor=south] at (0,278) {\( \mathrm{PR}_2(\tau) \)};
+      \foreach \i/\val/\lbl in {0.6/1/0, 1.5/18.75/{1/3}, 2.4/45.94/{1/5}, 3.3/43.97/{1/10}, 4.2/82.90/{1/7}, 5.1/16/{1/8}, 6.0/256/{1/32}}{%
+        \fill[BotgeMark!80] (\i-0.25,0) rectangle (\i+0.25,\val);
+        \node[font=\tiny, anchor=north] at (\i,0) {\( \lbl \)};
+      }
+      \foreach \y in {64, 128, 256}
+        \draw (0,\y) -- (-0.12,\y) node[left, font=\tiny] {\( \y \)};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Left: optimal \( 3 \)-layer round-robin edge coloring of \( K_4 \) scheduling all six
+    \( \mathrm{C}R_1 \) gates per register axis at \( n = 4 \). Right: \( N = 16 \) participation
+    ratio \( \mathrm{PR}_2(\tau) \) across dyadic revivals (\( 0, 1/8, 1/32 \)) and certified
+    non-dyadic points (\( 1/3, 1/5, 1/10, 1/7 \)).\label{fig:talbot-k4}}
+\end{figure}
+
+\begin{theorem}[Dyadic Talbot revivals, Talbot\textendash{}Bell mutual information, and speed limit]\label{thm:talbot-revival}
+  For all \( n \ge 1 \), \( 1 \le r \le n \), odd \( p \in \Z \), \( \tau \in \R \), and
+  \( x, y \in \Z/2^{n}\Z \):
+  \begin{enumerate}
+    \item \emph{Normalization and time-reversal symmetry:}
+      \( \sum_y P_1(\tau; y) = 1 \), \( \sum_{x,y} P_2(\tau; x, y) = 1 \), and
+      \( \mathrm{PR}_2(\tau) = {\mathrm{PR}_1(\tau)}^{2} \). Under time reversal,
+      \( P_1(1-\tau; -y \bmod N) = P_1(\tau; y) \),
+      \( P_1(1-\tau; 0) = P_1(\tau; 0) \),
+      \( \mathrm{PR}_2(1-\tau) = \mathrm{PR}_2(\tau) \), and
+      \( H_2(1-\tau) = H_2(\tau) \).
+    \item \emph{Dyadic revivals and MUB flatness:} at \( \tau = p / 2^{r+1} \),
+      \( P_1(\tau; y) = 2^{-r} \) if \( 2^{n-r} \mid y \) and \( 0 \) otherwise; hence
+      \begin{equation}\label{eq:dyadic-revival}
+        \mathrm{PR}_2(\tau) = 4^{r}, \qquad
+        H_2(\tau) = 2r, \qquad
+        H_\alpha\bigl(P_2(\tau)\bigr) = 2r \quad (\alpha \ne 1).
+      \end{equation}
+      In particular, at the MUB chirp \( \tau = 1/(2N) \) (\( r = n \)),
+      \( P_1(\tau; y) = N^{-1} \) uniformly.
+    \item \emph{Talbot\textendash{}Bell bridge:} the bipartite state
+      \( (I \otimes U_{\mathrm{quad}}(\tau))\ket{\Phi^{+}} \) has reduced state \( I_N / N \)
+      for every \( \tau \) and computational-basis mutual information
+      \( I(B;O) = n - r \) at \( \tau = p / 2^{r+1} \), vanishing identically at \( \tau = 1/(2N) \).
+    \item \emph{Uncertainty range and Mandelstam\textendash{}Tamm speed limit:} the momentum law
+      is flat (\( H_p(\tau) = n \)), so \( n \le H_x(\tau) + H_p(\tau) \le 2n \). With exact
+      Faulhaber mean \( \mu_N = (N-1)(2N-1)/6 \) and variance
+      \( \operatorname{Var}(m^{2}) = (N-1)(N+1)(2N-1)(8N-11)/180 \),
+      \begin{equation}\label{eq:talbot-qsl}
+        1 - P_1(\tau; 0) \le {(2\pi\tau)}^{2} \operatorname{Var}(m^{2}).
+      \end{equation}
+  \end{enumerate}
+\end{theorem}
+\begin{proof}
+  Unitarity gives normalization, and separability gives \( \mathrm{PR}_2 = {\mathrm{PR}_1}^{2} \).
+  Conjugating the amplitude sum in~\eqref{eq:talbot-prob} maps \( (\tau, y) \mapsto (1-\tau, -y) \),
+  proving time-reversal reflection and echo symmetry. At \( \tau = p/2^{r+1} \), partitioning
+  \( m = q \cdot 2^{r} + t \) factors out a geometric sum over \( q \) that vanishes unless
+  \( 2^{n-r} \mid y \); when it divides,~\eqref{eq:gauss-closed} evaluates the squared modulus to
+  \( 2^{-r} \), yielding~\eqref{eq:dyadic-revival} and \( I(B;O) = n - H_1(\tau) = n - r \).
+  Finally, \( 1 - \cos\theta \le \theta^{2}/2 \) applied to the double cosine expansion of
+  \( P_1(\tau; 0) \) yields~\eqref{eq:talbot-qsl}.
+\end{proof}
+
+\begin{theorem}[Zero-ancilla Talbot compilation, optimal depth, and Hoeffding bound]\label{thm:talbot-circuit}
+  For \( N = 2^{n} \), write each \( m \in \{0,\dots,N-1\} \) in binary as
+  \( m = \sum_{j=0}^{n-1} m_j 2^{j} \).
+  \begin{enumerate}
+    \item \emph{Compilation and localized start:} writing
+      \( m^{2} = \sum_{j=0}^{n-1} m_j 2^{2j} + 2 \sum_{j < k} m_j m_k 2^{j+k} \),
+      the propagator \( U_{\mathrm{quad}}(\tau) = Q^{\dagger} D_{\mathrm{bitrev}}(\tau) Q \)
+      uses zero ancillas, \( n \) gates \( R_1(-2\pi\tau 2^{2j}) \), and \( \binom{n}{2} \)
+      gates \( \mathrm{C}R_1(-4\pi\tau 2^{j+k}) \) in bit-reversed wire order. Moreover,
+      \( Q\ket{0} = H^{\otimes n}\ket{0} \).
+    \item \emph{Optimal parallel depth:} round-robin edge coloring of \( K_n \) schedules all
+      \( \mathrm{C}R_1 \) gates into \( d_{\mathrm{opt}}(n) \) disjoint layers, equal to
+      \( n - 1 \) for even \( n \) and \( n \) for odd \( n \) (hence \( d_{\mathrm{opt}}(4) = 3 \)),
+      and no proper schedule uses fewer layers.
+    \item \emph{Dyadic cancellation and \( n = 4 \) counts:} at \( \tau = p / 2^{r+1} \),
+      every \( \mathrm{C}R_1 \) with \( j + k \ge r \) and every \( R_1 \) with \( 2j \ge r + 1 \)
+      reduces to \( 1 \) modulo \( 2\pi \). On two \( 4 \)-qubit axes, logical counts are
+      \( 16\,H \), \( 8\,R_1 \), \( 24\,\mathrm{C}R_1 \), lowering to \( 16\,H \),
+      \( 48\,\mathrm{CX} \), \( 80\,R_Z \), and \( 8\,M \).
+    \item \emph{Finite-shot concentration:} for \( M \) independent
+      \( \operatorname{Bernoulli}(q) \) draws (\( q \in [0,1] \)) and \( \varepsilon > 0 \),
+      \begin{equation}\label{eq:hoeffding}
+        \Prob\bigl[K/M \ge q + \varepsilon\bigr] \le e^{-2M\varepsilon^{2}}.
+      \end{equation}
+  \end{enumerate}
+\end{theorem}
+\begin{proof}
+  Squaring the binary expansion and using \( m_j^{2} = m_j \) establishes the phase decomposition;
+  conjugating by the bit-reversal involution \( B \) aligns the wires with \( Q = BF \). The
+  round-robin coloring is proper by injectivity of doubling modulo odd \( n - 1 \) (for even
+  \( n \)), and degree/matching counting gives the lower bound. Integral multiples of \( 2\pi i \)
+  exponentiate to \( 1 \), establishing dyadic cancellation. Hoeffding's
+  lemma~\cite{Hoeffding1963} and Markov's inequality prove~\eqref{eq:hoeffding}.
+\end{proof}
+
+\begin{proposition}[Non-dyadic Talbot certificates at \( N = 16 \)]\label{prop:talbot-certificate}
+  At \( N = 16 \) (\( n = 4 \)), antipodal pairing proves exact zero sites
+  \( P_1(1/3; 8) = P_1(1/5; 8) = P_1(1/10; 0) = 0 \), while \( 1/7 \) is strictly zero-free.
+  Kernel-checked \( 2^{-80} \) fixed-point interval enclosures verify every entry
+  of~\cref{tab:talbot-evaluated}.
+\end{proposition}
+\begin{proof}
+  Evaluating \( \cos(\pi p/q) \) and \( \sin(\pi p/q) \) in fixed-point \( 2^{-80} \) interval
+  arithmetic encloses every nonzero \( P_1(\tau; y) \); the three zero sites contribute \( 0 \)
+  analytically so the logarithm interval helper only runs on strictly positive lower bounds.
+  Kernel reflection verifies all four windows for \( \mathrm{PR}_2(\tau) \) and \( H_2(\tau) \).
+\end{proof}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kernel-checked \( 2^{-80} \) non-dyadic Talbot evaluations at \( N = 16 \) (\( n = 4 \)),
+    paired with exact antipodal-cancellation zero sites (\cref{prop:talbot-certificate}).\label{tab:talbot-evaluated}}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \( \tau \) & Zero site \( y \) & \( \mathrm{PR}_2(\tau) \) & \( H_2(\tau) \) (bits) \\
+    \midrule
+    \( 1/3 \) & \( 8 \) & \( 18.747252 \) & \( 5.04165 \) \\
+    \( 1/5 \) & \( 8 \) & \( 45.943756 \) & \( 6.09286 \) \\
+    \( 1/7 \) & none & \( 82.897372 \) & \( 6.83576 \) \\
+    \( 1/10 \) & \( 0 \) & \( 43.969665 \) & \( 6.14357 \) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{remark*}[Part II scope and non-claims]
+  Part~II results apply strictly to the finite discrete torus \( \Z/2^{n}\Z \), not continuum
+  \( L^{2}(\R) \) Schr\"odinger PDEs or Hausdorff fractal dimension proofs. The metaplectic
+  representation covers power-of-two dimensions \( N = 2^{n} \ge 2 \).
+  The certificate of~\cref{prop:talbot-certificate} covers the four distinct points
+  \( \tau \in \{1/3, 1/5, 1/7, 1/10\} \) at \( N = 16 \), not arbitrary irrational \( \tau \).
+  Finally, these proofs do not assert a general formal soundness theorem for external compilers
+  or simulators; empirical translation validation is performed separately.
+\end{remark*}
+
 \section{Conclusion}\label{sec:conclusion}
 
-The spectral Bell circuit implements \( U_{s_L} \) at depth \( 4n_{\min}+1\le 29 \) and gate count
-at most \( 79 \), with schedule \( s_L=(L+9)/40 \). Its Dirichlet amplitudes govern the Fej\'er
-Born law, Weyl\textendash{}Heisenberg fidelity, exact \( 2\sqrt{2} \) CHSH saturation against a
-\( \le 2 \) dephased twin, wrapped-triangle characteristic spectrum, \( \cO(N^{-2}) \) continuum
-convergence, and stopping-time moments with a three-lobe quadrant floor exceeding \( 0.374 \) for
-\( N\ge 4 \) (alongside the universal floor \( 0.307495 \)).
+Part~I implements \( U_{s_L} \) at depth \( 4n_{\min}+1\le 29 \) and gate count at most \( 79 \),
+with schedule \( s_L=(L+9)/40 \), Fej\'er Born law, Weyl\textendash{}Heisenberg fidelity, exact
+\( 2\sqrt{2} \) CHSH saturation against a \( \le 2 \) dephased twin, wrapped-triangle spectrum,
+\( \cO(N^{-2}) \) continuum convergence, and stopping-time moments with a three-lobe floor
+\( > 0.374 \) for \( N\ge 4 \). Part~II establishes the metaplectic \( \mathrm{SL}_2(\Z/N\Z) \)
+braid and covariance laws, power-of-two quadratic Gauss-sum decimation and reciprocity, dyadic
+Talbot revivals with zero leakage and Talbot\textendash{}Bell mutual information \( n - r \),
+optimal \( K_n \) round-robin compilation depth, Hoeffding concentration, and kernel-checked
+\( 2^{-80} \) non-dyadic certificates at \( \tau \in \{1/3, 1/5, 1/7, 1/10\} \).
 
 \appendix
 \section{Service conventions}\label{app:service}
@@ -710,7 +1007,7 @@ convergence, and stopping-time moments with a three-lobe quadrant floor exceedin
 
 \section{Formal Proof Inventory}\label{app:inventory}
 
-All \( 15 \) statements are formalized in \texttt{BotgeLean.Paper}, audited by
+All \( 20 \) statements are formalized in \texttt{BotgeLean.Paper}, audited by
 \texttt{BotgeLean.AuditAxioms} at \texttt{trustLevel = 0} (\cref{tab:lean-map}), and matched
 against \texttt{spec.json}.
 
@@ -736,13 +1033,18 @@ against \texttt{spec.json}.
     {\Cref{thm:rejection}} & \texttt{Rejection.lean}, \texttt{Acceptance.lean} & \texttt{BotgeLean.Paper.thm\_rejection} \\
     {\Cref{thm:rejection-moments}} & \texttt{RejectionMoments.lean} & \texttt{BotgeLean.Paper.thm\_rejection\_moments} \\
     {\Cref{prop:certificate}} & \texttt{CertData.lean}, \texttt{CertProfiles.lean} & \texttt{BotgeLean.Paper.prop\_certificate} \\
+    {\Cref{thm:metaplectic}} & \texttt{MetaplecticClifford.lean} & \texttt{BotgeLean.Paper.thm\_metaplectic} \\
+    {\Cref{thm:talbot-gauss}} & \texttt{QuadraticGauss.lean} & \texttt{BotgeLean.Paper.thm\_talbot\_gauss} \\
+    {\Cref{thm:talbot-revival}} & \texttt{TalbotRevival.lean} & \texttt{BotgeLean.Paper.thm\_talbot\_revival} \\
+    {\Cref{thm:talbot-circuit}} & \texttt{TalbotCircuit.lean} & \texttt{BotgeLean.Paper.thm\_talbot\_circuit} \\
+    {\Cref{prop:talbot-certificate}} & \texttt{CertTalbot.lean} & \texttt{BotgeLean.Paper.prop\_talbot\_certificate} \\
     {\Cref{def:order}} & \texttt{Service.lean} & \texttt{BotgeLean.Paper.def\_order} \\
     {\Cref{rem:operations}} & \texttt{Service.lean} & \texttt{BotgeLean.Paper.rem\_operations} \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\begin{thebibliography}{11}
+\begin{thebibliography}{15}
 
   \bibitem{deMouraUllrich2021}
   L.~de~Moura and S.~Ullrich,
@@ -805,6 +1107,28 @@ against \texttt{spec.json}.
   J.~von Neumann,
   Various techniques used in connection with random digits, \emph{NBS Appl.\ Math.\ Ser.}
   \textbf{12} (1951), 36--38.
+
+  \bibitem{Talbot1836}
+  H.~F.~Talbot,
+  Facts relating to optical science.~IV, \emph{Philos.\ Mag.} \textbf{9} (1836), 401--407.
+
+  \bibitem{BerryKlein1996}
+  M.~V.~Berry and S.~Klein,
+  Integer, fractional and fractal Talbot effects, \emph{J.\ Mod.\ Opt.} \textbf{43} (1996),
+  2139--2164,
+  \href{https://doi.org/10.1080/09500349608232876}{doi:10.1080/09500349608232876}.
+
+  \bibitem{Weil1964}
+  A.~Weil,
+  Sur certains groupes d'op\'erateurs unitaires, \emph{Acta Math.} \textbf{111} (1964),
+  143--211,
+  \href{https://doi.org/10.1007/BF02391012}{doi:10.1007/BF02391012}.
+
+  \bibitem{Hoeffding1963}
+  W.~Hoeffding,
+  Probability inequalities for sums of bounded random variables, \emph{J.\ Amer.\ Statist.\ Assoc.}
+  \textbf{58} (1963), 13--30,
+  \href{https://doi.org/10.1080/01621459.1963.10500830}{doi:10.1080/01621459.1963.10500830}.
 
 \end{thebibliography}
 

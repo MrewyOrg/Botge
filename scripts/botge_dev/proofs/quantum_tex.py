@@ -114,6 +114,12 @@ def evaluation_rows(text: str) -> list[list[str]]:
     return [cells for cells in table_rows(block) if len(cells) == 3]  # noqa: PLR2004
 
 
+def talbot_evaluation_rows(text: str) -> list[list[str]]:
+    """Return the four-column rows of the Part II certificate table (`tab:talbot-evaluated`)."""
+    block = section(text, r'\label{tab:talbot-evaluated}', r'\end{table}')
+    return [cells for cells in table_rows(block) if len(cells) == 4]  # noqa: PLR2004
+
+
 def min_acceptance(text: str) -> str:
     """Return the minimum acceptance the evaluation table prints, such as `0.469031`."""
     values = [
@@ -187,6 +193,51 @@ def verify_traceability(text: str, audit: str) -> None:
     require(not stale, f'audit labels missing from the .tex: {stale}')
 
 
+def verify_talbot_spec(text: str, talbot: Dynamic) -> None:
+    """Cross-check Part II Talbot gate counts, depth, and `tab:talbot-evaluated` rows."""
+    appears(text, str(talbot['optimal_depth_4']), 'talbot optimal_depth_4')
+    logical = talbot['logical_gates_4']
+    for key in ('h', 'r1', 'cr1'):
+        appears(text, str(logical[key]), f'talbot logical_gates_4.{key}')
+    qir = talbot['qir_gates_4']
+    for key in ('h', 'cx', 'rz', 'm'):
+        appears(text, str(qir[key]), f'talbot qir_gates_4.{key}')
+
+    unwrap_math = re.compile(r'\\\(\s*(.*?)\s*\\\)')
+
+    def clean(cell: str) -> str:
+        match = unwrap_math.fullmatch(cell)
+        return match.group(1) if match else cell
+
+    tex_rows: dict[str, tuple[str, Decimal, Decimal]] = {}
+    for cells in talbot_evaluation_rows(text):
+        if r'\tau' in cells[0] and r'\mathrm{PR}_2' in cells[2]:
+            continue
+        tau_key = clean(cells[0])
+        zero_raw = clean(cells[1])
+        tex_rows[tau_key] = (
+            zero_raw,
+            Decimal(clean(cells[2])),
+            Decimal(clean(cells[3])),
+        )
+    certs = talbot['certificates']
+    require(
+        len(tex_rows) == len(certs),
+        f'talbot cert count {len(certs)} differs from tab:talbot-evaluated {len(tex_rows)}',
+    )
+    for row in certs:
+        tau = str(row['tau'])
+        require(tau in tex_rows, f'talbot cert tau={tau} missing from tab:talbot-evaluated')
+        expected_zero = 'none' if row['zero_site'] is None else str(row['zero_site'])
+        expected_pr = Decimal(str(row['pr_2d']))
+        expected_h = Decimal(str(row['entropy_2d']))
+        require(
+            tex_rows[tau] == (expected_zero, expected_pr, expected_h),
+            f'talbot cert {tau} {(expected_zero, expected_pr, expected_h)} '
+            f'differs from .tex {tex_rows[tau]}',
+        )
+
+
 def verify_spec(text: str, spec_path: Path, audit: str | None = None) -> None:
     """Cross-check `.tex` table rows, bounds, and theorem labels against Lean `spec.json`."""
     require(spec_path.is_file(), f'Lean specification manifest not found: {spec_path}')
@@ -254,6 +305,9 @@ def verify_spec(text: str, spec_path: Path, audit: str | None = None) -> None:
             tex_profiles[cfg] == expected_vals,
             f'spec profile {cfg} {expected_vals} differs from .tex {tex_profiles[cfg]}',
         )
+
+    if 'talbot' in spec:
+        verify_talbot_spec(text, spec['talbot'])
 
     theorems: dict[str, str] = spec['theorems']
     tex_labels = set(ENVIRONMENT_LABEL.findall(text))

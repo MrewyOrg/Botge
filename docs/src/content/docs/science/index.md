@@ -10,8 +10,8 @@ Botge includes five optional, CPU-only scientific sidecars backed by formal Lean
 interval/exhaustive certificate proofs:
 
 - **[Quantum Emotes](/Botge/science/quantum/)**: Samples a spectral Bell Q# circuit
-  (`EntangleStack`, 16-qubit ceiling) to draw correlated `(base, overlay)` pairs for
-  `/quantum-emote`.
+  (`EntangleStack`, 16-qubit ceiling) for `/quantum-emote pair`, and propagates an emote on an
+  8-qubit discrete `16×16` Talbot torus (`SampleTalbot2D`) for `/quantum-emote talbot`.
 - **[Organic Chemistry Emotes](/Botge/science/chemistry/)**: Evaluates eight heavy-atom-balanced
   SMARTS reaction templates across a 32-substrate organic atlas in RDKit for `/react-emote`.
 - **[Analysis & Path Integrals](/Botge/science/analysis/)**: Samples an exact Cholesky Gaussian
@@ -33,7 +33,7 @@ outcome.
 
 | Vertical  | Command & runtime         | Lean library        | `.tex`     | Checks               |
 | --------- | ------------------------- | ------------------- | ---------- | -------------------- |
-| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 15         | SymPy/Z3, QIR, 50d   |
+| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 20 (I–II)  | SymPy/Z3, QIR, 50d   |
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`     | 7 (10 thm) | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean` | 12         | SymPy/Z3, mpmath     |
