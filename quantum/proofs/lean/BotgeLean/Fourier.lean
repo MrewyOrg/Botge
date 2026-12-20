@@ -169,7 +169,8 @@ theorem bitrevPerm_unitary (n : ℕ) :
   rw [bitrevPerm_hermitian]
   exact ⟨bitrevPerm_sq n, bitrevPerm_sq n⟩
 
-private theorem sum_stdAddChar_fin {N : ℕ} [NeZero N] (a : ZMod N) :
+/-- Orthogonality sum of `ZMod.stdAddChar` over `Fin N`. -/
+theorem sum_stdAddChar_fin {N : ℕ} [NeZero N] (a : ZMod N) :
     ∑ m : Fin N, ZMod.stdAddChar (a * (m.1 : ZMod N)) = if a = 0 then (N : ℂ) else 0 := by
   rcases N with _ | n
   · exact absurd rfl (NeZero.ne 0)

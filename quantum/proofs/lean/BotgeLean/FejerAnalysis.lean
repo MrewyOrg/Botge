@@ -39,35 +39,6 @@ noncomputable def fejerCharFun (n : ℕ) (s : ℝ) (k : Fin (2 ^ n)) : ℂ :=
   ∑ d : Fin (2 ^ n),
     (fejer (2 ^ n) ((d.1 : ℝ) - s) : ℂ) * ZMod.stdAddChar (((k.1 * d.1 : ℕ) : ZMod (2 ^ n)))
 
-/-- Character sum over `Fin N`. -/
-private lemma sum_char_fin_aux {N : ℕ} [NeZero N] (a : ZMod N) :
-    ∑ m : Fin N, ZMod.stdAddChar (a * (m.1 : ZMod N)) =
-      if a = 0 then (N : ℂ) else 0 := by
-  rcases N with _ | k
-  · exact absurd rfl (NeZero.ne 0)
-  have heq : (∑ m : Fin (k + 1), ZMod.stdAddChar (a * (m.1 : ZMod (k + 1)))) =
-      ∑ m : ZMod (k + 1), ZMod.stdAddChar (a * m) := by
-    refine Finset.sum_congr rfl fun m _ => ?_
-    congr 2; exact Fin.cast_val_eq_self m
-  rw [heq]
-  have hd1 : ZMod.dft (Pi.single (0 : ZMod (k + 1)) (1 : ℂ)) = fun _ => (1 : ℂ) := by
-    ext m; rw [dft_delta]; simp
-  have hd2 := congrFun (ZMod.dft_dft (Pi.single (0 : ZMod (k + 1)) (1 : ℂ))) (-a)
-  rw [hd1, ZMod.dft_apply] at hd2
-  simp only [neg_neg, smul_eq_mul, mul_one, Pi.single_apply, mul_ite, mul_zero] at hd2
-  have hrew : ∑ t : ZMod (k + 1), ZMod.stdAddChar (-(t * -a)) =
-      ∑ m : ZMod (k + 1), ZMod.stdAddChar (a * m) := by
-    refine Finset.sum_congr rfl fun m _ => ?_
-    congr 1; ring
-  rw [hrew] at hd2
-  simpa using hd2
-
-/-- Character sum over `Fin (2 ^ n)`. -/
-private lemma sum_char_fin (n : ℕ) (a : ZMod (2 ^ n)) :
-    ∑ m : Fin (2 ^ n), ZMod.stdAddChar (a * (m.1 : ZMod (2 ^ n))) =
-      if a = 0 then ((2 ^ n : ℕ) : ℂ) else 0 :=
-  sum_char_fin_aux a
-
 /-- Complex exponential representation of `fejerCharFun` via `U_s`. -/
 private lemma fejer_eq_normSq_col0 {n : ℕ} {s : ℝ} (hs : ∀ m : ℤ, s ≠ m) (d : Fin (2 ^ n)) :
     (fejer (2 ^ n) ((d.1 : ℝ) - s) : ℂ) =
@@ -217,7 +188,7 @@ theorem fejer_charFun_eq {n : ℕ} {s : ℝ} (hs : ∀ m : ℤ, s ≠ m) (k : Fi
                 (((k.1 : ZMod (2 ^ n)) - (m : ZMod (2 ^ n)) + (m' : ZMod (2 ^ n))) *
                   (d.1 : ZMod (2 ^ n))))
   · exact hswap'
-  simp_rw [sum_char_fin n]
+  simp_rw [sum_stdAddChar_fin]
   have hinner : ∀ m' ∈ Finset.range N,
       (∑ m ∈ Finset.range N,
         Complex.exp (2 * ↑Real.pi * Complex.I * (s : ℂ) * ((m : ℂ) - (m' : ℂ)) / (N : ℂ)) *
@@ -498,7 +469,7 @@ theorem fejer_sum_sq {n : ℕ} {s : ℝ} (hs : ∀ m : ℤ, s ≠ m) :
     rw [hrhs]
     have hsc : ∀ a : ZMod N,
         ∑ k : Fin N, ZMod.stdAddChar (a * (k.1 : ZMod N)) =
-          if a = 0 then (N : ℂ) else 0 := sum_char_fin_aux
+          if a = 0 then (N : ℂ) else 0 := sum_stdAddChar_fin
     simp_rw [hsc]
     have hdiag : ∀ d₁ : Fin N,
         (∑ d₂ : Fin N,
@@ -664,25 +635,8 @@ theorem condRenyi2_eq {nb no : ℕ} {s : ℝ} (hs : ∀ m : ℤ, s ≠ m) (b : F
     have hmin : min nb no = nb := min_eq_left hlt.le
     have heqN : 2 ^ no = 2 ^ nb * 2 ^ (no - nb) := by
       rw [← Nat.pow_add, show nb + (no - nb) = no by omega]
-    let splitWide : Fin (2 ^ nb * 2 ^ (no - nb)) ≃ Fin (2 ^ nb) × Fin (2 ^ (no - nb)) :=
-      { toFun := fun w =>
-          (⟨w.1 / 2 ^ (no - nb),
-              (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos (no - nb))).mpr w.isLt⟩,
-           ⟨w.1 % 2 ^ (no - nb), Nat.mod_lt _ (Nat.two_pow_pos (no - nb))⟩)
-        invFun := fun p =>
-          ⟨p.1.1 * 2 ^ (no - nb) + p.2.1, by
-            have h1 : (p.1.1 + 1) * 2 ^ (no - nb) ≤ 2 ^ nb * 2 ^ (no - nb) :=
-              Nat.mul_le_mul_right _ p.1.isLt
-            rw [Nat.add_mul, Nat.one_mul] at h1
-            omega⟩
-        left_inv := fun w => Fin.ext (by dsimp only; rw [Nat.div_add_mod'])
-        right_inv := fun p => by
-          ext <;> dsimp only
-          · rw [Nat.mul_comm p.1.1, Nat.mul_add_div (Nat.two_pow_pos (no - nb)),
-              Nat.div_eq_of_lt p.2.isLt, add_zero]
-          · rw [Nat.mul_comm p.1.1, Nat.mul_add_mod, Nat.mod_eq_of_lt p.2.isLt] }
     let e : Fin (2 ^ no) ≃ Fin (2 ^ nb) × Fin (2 ^ (no - nb)) :=
-      (Fin.castOrderIso heqN).toEquiv.trans splitWide
+      (Fin.castOrderIso heqN).toEquiv.trans (splitWideEquiv nb (no - nb))
     have hsum :
         (∑ o : Fin (2 ^ no),
           (fejer (2 ^ min nb no)

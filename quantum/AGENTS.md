@@ -20,6 +20,10 @@ These rules add to the [root guidance](../AGENTS.md); the
   Its corollaries are maximal entanglement (Schmidt rank `N_min`) and the Fejér law
   `P = q_s(d) / N_max`. The schedule is `s_L = (L + 9) / 40`. `Q` is Mathlib's DFT up to
   normalization and output-wire bit reversal, with no SWAP gates.
+- Part I elevation (`15` audited `BotgeLean.Paper` labels) adds `WeylHeisenberg.lean`,
+  `BellTsirelson.lean`, `FejerAnalysis.lean`, and `RejectionMoments.lean`, plus Base-profile Q#
+  witnesses (`ApplyClock`, `ApplyShift`, `PrepareGeneralizedBell`, `MeasureLevelOverlap`,
+  `SampleSpectralBellCHSH`) validated by Base QIR gate tallies and independent NumPy unitary replay.
 - Lean: set the license header through `[leanOptions]` in `lakefile.toml` (not `moreLeanArgs`, which
   the editor ignores), keep `defaultTargets` library-only (`['BotgeLean']`), write lint options with
   an unquoted `weak.` prefix, and regenerate imports with `#min_imports` after edits.

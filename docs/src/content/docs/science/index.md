@@ -33,7 +33,7 @@ outcome.
 
 | Vertical  | Command & runtime         | Lean library        | `.tex`     | Checks               |
 | --------- | ------------------------- | ------------------- | ---------- | -------------------- |
-| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 11         | SymPy/Z3             |
+| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 15         | SymPy/Z3, QIR, 50d   |
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`     | 7 (10 thm) | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean` | 12         | SymPy/Z3, mpmath     |

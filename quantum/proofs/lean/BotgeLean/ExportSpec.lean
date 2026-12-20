@@ -37,7 +37,23 @@ def verifyWitnesses : Prop :=
     BotgeLean.Paper.def_order (β := String) hash) ∧
   (∀ expected supplied hsecret hauth,
     @BotgeLean.Paper.rem_operations expected supplied hsecret hauth =
-      @BotgeLean.Paper.rem_operations expected supplied hsecret hauth)
+      @BotgeLean.Paper.rem_operations expected supplied hsecret hauth) ∧
+  (∀ n nmax nmin s t,
+    @BotgeLean.Paper.thm_weyl_heisenberg n nmax nmin s t =
+      @BotgeLean.Paper.thm_weyl_heisenberg n nmax nmin s t) ∧
+  (∀ nmax nmin nb no hn s hs {ι : Type} [Fintype ι] [DecidableEq ι]
+      {A₀ A₁ B₀ B₁ : Matrix ι ι ℂ}
+      hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11,
+    @BotgeLean.Paper.thm_bell_tsirelson nmax nmin nb no hn s hs ι _ _ A₀ A₁ B₀ B₁
+        hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11 =
+      @BotgeLean.Paper.thm_bell_tsirelson nmax nmin nb no hn s hs ι _ _ A₀ A₁ B₀ B₁
+        hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11) ∧
+  (∀ n nb no s hs0 hs1 hnb hno,
+    @BotgeLean.Paper.thm_fejer_analysis n nb no s hs0 hs1 hnb hno =
+      @BotgeLean.Paper.thm_fejer_analysis n nb no s hs0 hs1 hnb hno) ∧
+  (∀ p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6,
+    @BotgeLean.Paper.thm_rejection_moments p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6 =
+      @BotgeLean.Paper.thm_rejection_moments p z hp0 hp1 hz k wide narrow L hge hn hL1 hL6)
 
 /-- Helper anchoring every exported certificate theorem without executing `noncomputable` code. -/
 theorem witnessAnchor :
@@ -161,7 +177,11 @@ def buildSpecJson : String :=
     , ("thm:rejection", Lean.Json.str "BotgeLean.Paper.thm_rejection")
     , ("prop:certificate", Lean.Json.str "BotgeLean.Paper.prop_certificate")
     , ("def:order", Lean.Json.str "BotgeLean.Paper.def_order")
-    , ("rem:operations", Lean.Json.str "BotgeLean.Paper.rem_operations") ]
+    , ("rem:operations", Lean.Json.str "BotgeLean.Paper.rem_operations")
+    , ("thm:weyl-heisenberg", Lean.Json.str "BotgeLean.Paper.thm_weyl_heisenberg")
+    , ("thm:bell-tsirelson", Lean.Json.str "BotgeLean.Paper.thm_bell_tsirelson")
+    , ("thm:fejer-analysis", Lean.Json.str "BotgeLean.Paper.thm_fejer_analysis")
+    , ("thm:rejection-moments", Lean.Json.str "BotgeLean.Paper.thm_rejection_moments") ]
   let doc := Lean.Json.mkObj
     [ ("budget", budget)
     , ("bounds", bounds)

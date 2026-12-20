@@ -1,8 +1,12 @@
 {
   "theorems": {
+    "thm:weyl-heisenberg": "BotgeLean.Paper.thm_weyl_heisenberg",
     "thm:spectral": "BotgeLean.Paper.thm_spectral",
+    "thm:rejection-moments": "BotgeLean.Paper.thm_rejection_moments",
     "thm:rejection": "BotgeLean.Paper.thm_rejection",
     "thm:qft-dft": "BotgeLean.Paper.thm_qft_dft",
+    "thm:fejer-analysis": "BotgeLean.Paper.thm_fejer_analysis",
+    "thm:bell-tsirelson": "BotgeLean.Paper.thm_bell_tsirelson",
     "rem:operations": "BotgeLean.Paper.rem_operations",
     "prop:compile": "BotgeLean.Paper.prop_compile",
     "prop:certificate": "BotgeLean.Paper.prop_certificate",

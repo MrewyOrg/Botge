@@ -6,10 +6,14 @@ Authors: Mrewy
 module
 
 public import BotgeLean.Analytic
+public import BotgeLean.BellTsirelson
 public import BotgeLean.CertExtrema
 public import BotgeLean.CertProfiles
+public import BotgeLean.FejerAnalysis
+public import BotgeLean.RejectionMoments
 public import BotgeLean.Schedule
 public import BotgeLean.Service
+public import BotgeLean.WeylHeisenberg
 
 /-!
 # Paper theorem registry (`botge-quantum.tex`)
@@ -19,6 +23,8 @@ definition, and remark in `quantum/docs/botge-quantum.tex` inside `BotgeLean.Pap
 -/
 
 namespace BotgeLean.Paper
+
+open scoped ComplexOrder Matrix
 
 @[expose] public section
 
@@ -307,6 +313,224 @@ theorem rem_operations {expected supplied : List (Fin 256)}
     (hsecret : ∀ byte ∈ expected, asciiByte byte)
     (hauth : ∃ byte ∈ supplied, ¬ asciiByte byte) : supplied ≠ expected :=
   BotgeLean.rem_operations hsecret hauth
+
+/-- `thm:weyl-heisenberg`: Weyl–Heisenberg algebra, Fourier intertwining, generalized Bell basis,
+one-parameter shift group with Hermitian generator, and exact inter-level state fidelity. -/
+theorem thm_weyl_heisenberg (n nmax nmin : ℕ) (s t : ℝ) :
+    ((clockMatrix n)ᴴ * clockMatrix n = 1 ∧ clockMatrix n * (clockMatrix n)ᴴ = 1) ∧
+    ((shiftMatrix n)ᴴ * shiftMatrix n = 1 ∧ shiftMatrix n * (shiftMatrix n)ᴴ = 1) ∧
+    clockMatrix n ^ (2 ^ n) = 1 ∧
+    shiftMatrix n ^ (2 ^ n) = 1 ∧
+    shiftMatrix n * clockMatrix n =
+      ZMod.stdAddChar (-1 : ZMod (2 ^ n)) • (clockMatrix n * shiftMatrix n) ∧
+    fourierMatrix n * shiftMatrix n * (fourierMatrix n)ᴴ = clockMatrix n ∧
+    fourierMatrix n * clockMatrix n * (fourierMatrix n)ᴴ = (shiftMatrix n)ᴴ ∧
+    (∀ a b a' b' : Fin (2 ^ n),
+      Matrix.trace ((weylOp n a b)ᴴ * weylOp n a' b') =
+        if a = a' ∧ b = b' then ((2 ^ n : ℕ) : ℂ) else 0) ∧
+    (∀ a b a' b' : Fin (2 ^ n),
+      ∑ p : Fin (2 ^ n) × Fin (2 ^ n),
+        star (generalizedBell n a b p) * generalizedBell n a' b' p =
+          if a = a' ∧ b = b' then 1 else 0) ∧
+    (∀ p q : Fin (2 ^ n) × Fin (2 ^ n),
+      ∑ a : Fin (2 ^ n), ∑ b : Fin (2 ^ n),
+        generalizedBell n a b p * star (generalizedBell n a b q) =
+          if p = q then 1 else 0) ∧
+    translationMatrix n (s + t) = translationMatrix n s * translationMatrix n t ∧
+    (∀ y x : Fin (2 ^ n),
+      HasDerivAt (fun u : ℝ => translationMatrix n u y x)
+        (Complex.I * (shiftGenerator n * translationMatrix n s) y x) s) ∧
+    (preparedStateInner nmax nmin s t =
+        ((2 ^ nmin : ℕ) : ℂ)⁻¹ * Matrix.trace (translationMatrix nmin (t - s)) ∧
+      preparedStateInner nmax nmin s t =
+        translationMatrix nmin (t - s) ⟨0, Nat.two_pow_pos nmin⟩ ⟨0, Nat.two_pow_pos nmin⟩) ∧
+    ((∀ k : ℤ, t - s ≠ k) →
+      ‖preparedStateInner nmax nmin s t‖ ^ 2 = fejer (2 ^ nmin) (t - s) ∧
+      Real.sqrt (1 - ‖preparedStateInner nmax nmin s t‖ ^ 2) =
+        Real.sqrt (1 - fejer (2 ^ nmin) (t - s))) ∧
+    (∀ k : ℤ, ‖preparedStateInner nmax nmin s (s + (k : ℝ))‖ ^ 2 =
+      if (k : ZMod (2 ^ nmin)) = 0 then 1 else 0) :=
+  ⟨clockMatrix_unitary n, shiftMatrix_unitary n, clockMatrix_pow_card n, shiftMatrix_pow_card n,
+   shift_mul_clock n, fourier_conj_shift n, fourier_conj_clock n,
+   weylOp_trace_orthog n, generalizedBell_orthonormal n, generalizedBell_complete n,
+   translationMatrix_add n s t, hasDerivAt_translationMatrix n s,
+   preparedStateInner_eq_trace nmax nmin s t,
+   fun h => preparedState_fidelity_nonint nmax nmin h,
+   preparedState_fidelity_int nmax nmin s⟩
+
+/-- `thm:bell-tsirelson`: classical LHV bound, denominator-free Tsirelson SOS, Landau commutator
+identity, exact saturation and no-signaling on `|Ψ_s⟩`, and `Z`-dephased separable separation. -/
+theorem thm_bell_tsirelson (nmax nmin nb no : ℕ) (hn : 1 ≤ nmin) (s : ℝ)
+    (hs : ∀ k : ℤ, s ≠ k)
+    {ι : Type*} [Fintype ι] [DecidableEq ι]
+    {A₀ A₁ B₀ B₁ : Matrix ι ι ℂ}
+    (hA₀ : A₀.IsHermitian) (hA₁ : A₁.IsHermitian)
+    (hB₀ : B₀.IsHermitian) (hB₁ : B₁.IsHermitian)
+    (hA₀sq : A₀ * A₀ = 1) (hA₁sq : A₁ * A₁ = 1)
+    (hB₀sq : B₀ * B₀ = 1) (hB₁sq : B₁ * B₁ = 1)
+    (h00 : A₀ * B₀ = B₀ * A₀) (h01 : A₀ * B₁ = B₁ * A₀)
+    (h10 : A₁ * B₀ = B₀ * A₁) (h11 : A₁ * B₁ = B₁ * A₁) :
+    let r : ℂ := (Real.sqrt 2 : ℂ)
+    let B := chshOp A₀ A₁ B₀ B₁
+    let Q₀m := A₀ + A₁ - r • B₀
+    let Q₁m := A₀ - A₁ - r • B₁
+    let Q₀p := A₀ + A₁ + r • B₀
+    let Q₁p := A₀ - A₁ + r • B₁
+    let U₁ := A₀ * A₁ + B₁ * B₀
+    let U₂ := A₀ * A₁ - B₀ * B₁
+    let A₀s := aliceOp nmax nmin (lsbZ nmin)
+    let A₁s := aliceOp nmax nmin (lsbX nmin hn)
+    let B₀s := bobOp nmax nmin (bobB₀ nmin hn s)
+    let B₁s := bobOp nmax nmin (bobB₁ nmin hn s)
+    (∀ (Λ : Type) [Fintype Λ] (μ : Λ → ℝ),
+      (∀ l, 0 ≤ μ l) → (∑ l, μ l = 1) →
+      ∀ (a₀ a₁ b₀ b₁ : Λ → ℝ),
+        (∀ l, |a₀ l| ≤ 1) → (∀ l, |a₁ l| ≤ 1) → (∀ l, |b₀ l| ≤ 1) → (∀ l, |b₁ l| ≤ 1) →
+        |∑ l, μ l * (a₀ l * b₀ l + a₀ l * b₁ l + a₁ l * b₀ l - a₁ l * b₁ l)| ≤ 2) ∧
+    ((8 : ℂ) • 1 - (2 * r) • B = Q₀mᴴ * Q₀m + Q₁mᴴ * Q₁m ∧
+      (8 : ℂ) • 1 + (2 * r) • B = Q₀pᴴ * Q₀p + Q₁pᴴ * Q₁p) ∧
+    ((((2 * Real.sqrt 2 : ℝ) : ℂ) • 1 - B).PosSemidef ∧
+      (((2 * Real.sqrt 2 : ℝ) : ℂ) • 1 + B).PosSemidef ∧
+      ∀ ψ : ι → ℂ, star ψ ⬝ᵥ ψ = 1 →
+        |(star ψ ⬝ᵥ (B *ᵥ ψ)).re| ≤ 2 * Real.sqrt 2 ∧ (star ψ ⬝ᵥ (B *ᵥ ψ)).im = 0) ∧
+    (B * B = (4 : ℂ) • 1 - (A₀ * A₁ - A₁ * A₀) * (B₀ * B₁ - B₁ * B₀) ∧
+      (8 : ℂ) • 1 - B * B = U₁ᴴ * U₁ + U₂ᴴ * U₂ ∧
+      ((8 : ℂ) • 1 - B * B).PosSemidef) ∧
+    ((A₀ * A₁ = A₁ * A₀ ∨ B₀ * B₁ = B₁ * B₀) →
+      ∀ ψ : ι → ℂ, star ψ ⬝ᵥ ψ = 1 →
+        |(star ψ ⬝ᵥ (B *ᵥ ψ)).re| ≤ 2 ∧ (star ψ ⬝ᵥ (B *ᵥ ψ)).im = 0) ∧
+    star (preparedVec nmax nmin s) ⬝ᵥ
+        (chshOp A₀s A₁s B₀s B₁s *ᵥ preparedVec nmax nmin s) =
+      ((2 * Real.sqrt 2 : ℝ) : ℂ) ∧
+    (∀ A Bp : Matrix (Fin (2 ^ nmin)) (Fin (2 ^ nmin)) ℂ,
+      star (preparedVec nmax nmin s) ⬝ᵥ
+          ((aliceOp nmax nmin A * bobOp nmax nmin 1) *ᵥ preparedVec nmax nmin s) =
+        ((2 ^ nmin : ℕ) : ℂ)⁻¹ * Matrix.trace A ∧
+      star (preparedVec nmax nmin s) ⬝ᵥ
+          ((aliceOp nmax nmin 1 * bobOp nmax nmin Bp) *ᵥ preparedVec nmax nmin s) =
+        ((2 ^ nmin : ℕ) : ℂ)⁻¹ * Matrix.trace Bp ∧
+      Matrix.trace (lsbZ nmin) = 0 ∧
+      Matrix.trace (lsbX nmin hn) = 0 ∧
+      Matrix.trace (bobB₀ nmin hn s) = 0 ∧
+      Matrix.trace (bobB₁ nmin hn s) = 0) ∧
+    (∀ (Ad₀ Ad₁ : Matrix (Fin (2 ^ nb)) (Fin (2 ^ nb)) ℂ)
+       (Bd₀ Bd₁ : Matrix (Fin (2 ^ no)) (Fin (2 ^ no)) ℂ),
+      Ad₀.IsHermitian → Ad₁.IsHermitian → Bd₀.IsHermitian → Bd₁.IsHermitian →
+      Ad₀ * Ad₀ = 1 → Ad₁ * Ad₁ = 1 → Bd₀ * Bd₀ = 1 → Bd₁ * Bd₁ = 1 →
+      |∑ b : Fin (2 ^ nb), ∑ o : Fin (2 ^ no),
+        bornProb nb no s b o *
+          (expectHermInv Ad₀ (Pi.single b 1) * expectHermInv Bd₀ (Pi.single o 1) +
+           expectHermInv Ad₀ (Pi.single b 1) * expectHermInv Bd₁ (Pi.single o 1) +
+           expectHermInv Ad₁ (Pi.single b 1) * expectHermInv Bd₀ (Pi.single o 1) -
+           expectHermInv Ad₁ (Pi.single b 1) * expectHermInv Bd₁ (Pi.single o 1))| ≤ 2) :=
+  ⟨fun _ _ μ hμ0 hμ1 a₀ a₁ b₀ b₁ ha₀ ha₁ hb₀ hb₁ =>
+      chsh_classical_lhv_le_two μ hμ0 hμ1 a₀ a₁ b₀ b₁ ha₀ ha₁ hb₀ hb₁,
+   chsh_sos_identity_denom_free hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11,
+   tsirelson_bound_finite_dim hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11,
+   landau_identity_and_int_sos hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11,
+   fun hc ψ hψ =>
+     ⟨chsh_commuting_le_two hA₀ hA₁ hB₀ hB₁ hA₀sq hA₁sq hB₀sq hB₁sq h00 h01 h10 h11 hc hψ,
+      hermitian_expect_im_zero (chshOp_isHermitian hA₀ hA₁ hB₀ hB₁ h00 h01 h10 h11) ψ⟩,
+   spectralBell_saturates_tsirelson nmax nmin hn s,
+   fun A Bp => spectralBell_chsh_no_signaling nmax nmin hn s A Bp,
+   fun _ _ _ _ h1 h2 h3 h4 h5 h6 h7 h8 =>
+      dephased_chsh_le_two hs h1 h2 h3 h4 h5 h6 h7 h8⟩
+
+/-- `thm:fejer-analysis`: wrapped-triangle characteristic function, Parseval collision sum and
+closed-form `H₂(O|B)`, `O(N⁻²)` continuum rates, symmetries, lobe ordering, Jordan tail,
+Rényi-`α` entanglement spectrum, and strict `I(B;O) < n_min`. -/
+theorem thm_fejer_analysis {n nb no : ℕ} {s : ℝ}
+    (hs0 : 0 < s) (hs1 : s < 1) (hnb : 1 ≤ nb) (hno : 1 ≤ no) :
+    (∀ k : Fin (2 ^ n),
+      fejerCharFun n s k =
+        (((2 ^ n - k.1 : ℕ) : ℂ) / ((2 ^ n : ℕ) : ℂ)) *
+            Complex.exp (2 * ↑Real.pi * Complex.I * (s : ℂ) * (k.1 : ℂ) / ((2 ^ n : ℕ) : ℂ)) +
+          ((k.1 : ℂ) / ((2 ^ n : ℕ) : ℂ)) *
+            Complex.exp (2 * ↑Real.pi * Complex.I * (s : ℂ) *
+              ((k.1 : ℂ) - ((2 ^ n : ℕ) : ℂ)) / ((2 ^ n : ℕ) : ℂ))) ∧
+    (∀ k : Fin (2 ^ n),
+      ‖fejerCharFun n s k‖ ^ 2 =
+        1 - 4 * (k.1 : ℝ) * ((2 ^ n - k.1 : ℕ) : ℝ) / ((2 ^ n : ℕ) : ℝ) ^ 2 *
+          Real.sin (Real.pi * s) ^ 2) ∧
+    (∀ k : Fin (2 ^ n), 0 < k.1 → ‖fejerCharFun n s k‖ < 1) ∧
+    ((∑ d : Fin (2 ^ n), fejer (2 ^ n) ((d.1 : ℝ) - s) ^ 2 =
+        ((2 ^ n : ℕ) : ℝ)⁻¹ * ∑ k : Fin (2 ^ n), ‖fejerCharFun n s k‖ ^ 2) ∧
+      (∑ d : Fin (2 ^ n), fejer (2 ^ n) ((d.1 : ℝ) - s) ^ 2 =
+        1 - 2 * (((2 ^ n : ℕ) : ℝ) ^ 2 - 1) / (3 * ((2 ^ n : ℕ) : ℝ) ^ 2) *
+          Real.sin (Real.pi * s) ^ 2)) ∧
+    (∀ b : Fin (2 ^ nb), condRenyi2 nb no s b =
+      ((no - min nb no : ℕ) : ℝ) -
+        Real.log (1 - 2 * (((2 ^ min nb no : ℕ) : ℝ) ^ 2 - 1) /
+          (3 * ((2 ^ min nb no : ℕ) : ℝ) ^ 2) * Real.sin (Real.pi * s) ^ 2) / Real.log 2) ∧
+    (∀ (N : ℕ) (δ : ℝ), 1 ≤ N → 0 < |δ| → |δ| ≤ (N : ℝ) / 2 → Real.sin (Real.pi * δ) ≠ 0 →
+      Real.sinc (Real.pi * δ) ^ 2 < fejer N δ) ∧
+    (∀ (N : ℕ), 1 ≤ N → fejer (2 * N) (-s) < fejer N (-s)) ∧
+    (∀ (N : ℕ) (d : ℤ), 1 ≤ N → |(d : ℝ) - s| ≤ (N : ℝ) / 2 →
+      0 < fejer N ((d : ℝ) - s) - Real.sinc (Real.pi * ((d : ℝ) - s)) ^ 2 ∧
+      fejer N ((d : ℝ) - s) - Real.sinc (Real.pi * ((d : ℝ) - s)) ^ 2 ≤
+        (Real.pi ^ 2 / 12) * Real.sin (Real.pi * s) ^ 2 / (N : ℝ) ^ 2) ∧
+    (∀ (N : ℕ) (d : ℤ), fejer N ((d : ℝ) - (1 - s)) = fejer N (((1 - d : ℤ) : ℝ) - s)) ∧
+    (∀ (N : ℕ) (d : ℤ), fejer N ((d : ℝ) - 1 / 2) = fejer N (((1 - d : ℤ) : ℝ) - 1 / 2)) ∧
+    (∀ N : ℕ, 4 ≤ N → s < 1 / 2 →
+      fejer N (-1 - s) < fejer N (1 - s) ∧ fejer N (1 - s) < fejer N (0 - s)) ∧
+    (∀ (N : ℕ) (δ : ℝ), 1 ≤ N → 0 < |δ| → |δ| ≤ (N : ℝ) / 2 →
+      fejer N δ ≤ Real.sin (Real.pi * δ) ^ 2 / (4 * δ ^ 2)) ∧
+    (∀ α : ℝ, 0 < α → α ≠ 1 →
+      (1 - α)⁻¹ * Real.log (∑ _k : Fin (2 ^ n), (((2 ^ n : ℕ) : ℝ)⁻¹) ^ α) / Real.log 2 =
+        (n : ℝ) ∧
+      Real.log (Fintype.card (Fin (2 ^ n)) : ℝ) / Real.log 2 = (n : ℝ) ∧
+      -Real.log (((2 ^ n : ℕ) : ℝ)⁻¹) / Real.log 2 = (n : ℝ)) ∧
+    mutualInfo nb no s < (min nb no : ℝ) := by
+  have hs : ∀ m : ℤ, s ≠ m := fun m hm => by
+    have h0 : (0 : ℤ) < m := Int.cast_pos.mp (by rw [← hm]; exact hs0)
+    have h1 : m < (1 : ℤ) := by exact_mod_cast (by rw [← hm]; exact hs1 : (m : ℝ) < 1)
+    omega
+  exact ⟨fun k => fejer_charFun_eq hs k,
+    fun k => fejer_charFun_normSq hs k,
+    fun k hk => fejer_charFun_norm_lt_one hs hk,
+    fejer_sum_sq hs,
+    fun b => condRenyi2_eq hs b,
+    fun _ _ hN hδ0 hδN hsin => fejer_gt_sinc_sq hN hδ0 hδN hsin,
+    fun N hN => fejer_zero_antitone_double hN hs0 hs1,
+    fun N d hN habs => fejer_sub_sinc_sq_le hN hs0 hs1 d habs,
+    fun N d => fejer_reflect_shift N s d,
+    fun N d => fejer_half_symm N d,
+    fun N hN hs2 => fejer_lobe_order hN hs0 hs2,
+    fun N δ hN hδ0 hδN => fejer_tail_bound hN hδ0 hδN,
+    fun α hα hne => renyiEntropy_narrow_eq n hα hne,
+    mutualInfo_lt_narrowEntropy hnb hno hs0 hs1⟩
+
+/-- `thm:rejection-moments`: rejection PGF, second moment, variance, exponential tail, and
+sharper three-lobe quadrant lower bound exceeding `0.374` for all `N ≥ 4` and `1 ≤ L ≤ 6`. -/
+theorem thm_rejection_moments (p z : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1)
+    (hz : |z| * (1 - p) < 1) (k wide narrow L : ℕ) (hge : narrow ≤ wide)
+    (hn : 2 ≤ narrow) (hL1 : 1 ≤ L) (hL6 : L ≤ 6) :
+    HasSum (fun m : ℕ => (1 - p) ^ m * p * z ^ (m + 1)) (p * z / (1 - (1 - p) * z)) ∧
+    HasSum (fun m : ℕ => ((m + 1 : ℕ) : ℝ) ^ 2 * (1 - p) ^ m * p) ((2 - p) / p ^ 2) ∧
+    (2 - p) / p ^ 2 - (1 / p) ^ 2 = (1 - p) / p ^ 2 ∧
+    tailProb p k ≤ Real.exp (-p * (k : ℝ)) ∧
+    ((1 / 2 : ℝ) * fejer (2 ^ narrow) ((0 : ℝ) - scheduleShift L) +
+        ((1 / 2 : ℝ) - ((2 ^ narrow : ℕ) : ℝ)⁻¹) *
+          (fejer (2 ^ narrow) ((1 : ℝ) - scheduleShift L) +
+            fejer (2 ^ narrow) ((((2 ^ narrow - 1 : ℕ) : ℝ)) - scheduleShift L)) ≤
+      quadrantSum narrow (scheduleShift L) / ((2 ^ narrow : ℕ) : ℝ)) ∧
+    ((1 / 2 : ℝ) * fejer (2 ^ narrow) ((0 : ℝ) - scheduleShift L) +
+        ((1 / 2 : ℝ) - ((2 ^ narrow : ℕ) : ℝ)⁻¹) *
+          (fejer (2 ^ narrow) ((1 : ℝ) - scheduleShift L) +
+            fejer (2 ^ narrow) ((((2 ^ narrow - 1 : ℕ) : ℝ)) - scheduleShift L)) ≤
+      rectangleMass wide narrow (scheduleShift L) / ((2 ^ wide : ℕ) : ℝ)) ∧
+    (374 / 1000 : ℝ) <
+      (1 / 2 : ℝ) * fejer (2 ^ narrow) ((0 : ℝ) - scheduleShift L) +
+        ((1 / 2 : ℝ) - ((2 ^ narrow : ℕ) : ℝ)⁻¹) *
+          (fejer (2 ^ narrow) ((1 : ℝ) - scheduleShift L) +
+            fejer (2 ^ narrow) ((((2 ^ narrow - 1 : ℕ) : ℝ)) - scheduleShift L)) :=
+  ⟨rejectionPgf_hasSum hp0 hp1 hz,
+   rejectionSecondMoment_hasSum hp0 hp1,
+   rejectionVariance_eq hp0.ne',
+   tailProb_le_exp hp0.le hp1 k,
+   quadrant_ge_three_lobes narrow (scheduleShift L) (by omega),
+   rectangle_ge_three_lobes wide narrow (scheduleShift L) hge (by omega),
+   quadrant_three_lobes_gt_374 narrow L hn hL1 hL6⟩
 
 end
 

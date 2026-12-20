@@ -278,36 +278,6 @@ private lemma star_stdAddChar {N : ℕ} [NeZero N] (a : ZMod N) :
   push_cast
   ring
 
-/-- Character sum over `Fin N`. -/
-private lemma sum_stdAddChar_fin' {N : ℕ} [NeZero N] (a : ZMod N) :
-    ∑ m : Fin N, ZMod.stdAddChar (a * (m.1 : ZMod N)) =
-      if a = 0 then (N : ℂ) else 0 := by
-  rcases N with _ | k
-  · exact absurd rfl (NeZero.ne 0)
-  have heq : (∑ m : Fin (k + 1), ZMod.stdAddChar (a * (m.1 : ZMod (k + 1)))) =
-      ∑ m : ZMod (k + 1), ZMod.stdAddChar (a * m) := by
-    refine Finset.sum_congr rfl fun m _ => ?_
-    congr 2
-    exact Fin.cast_val_eq_self m
-  rw [heq]
-  have hd1 : ZMod.dft (Pi.single (0 : ZMod (k + 1)) (1 : ℂ)) = fun _ => (1 : ℂ) := by
-    ext m; rw [dft_delta]; simp
-  have hd2 := congrFun (ZMod.dft_dft (Pi.single (0 : ZMod (k + 1)) (1 : ℂ))) (-a)
-  rw [hd1, ZMod.dft_apply] at hd2
-  simp only [neg_neg, smul_eq_mul, mul_one, Pi.single_apply, mul_ite, mul_zero] at hd2
-  have hrew : ∑ t : ZMod (k + 1), ZMod.stdAddChar (-(t * -a)) =
-      ∑ m : ZMod (k + 1), ZMod.stdAddChar (a * m) := by
-    refine Finset.sum_congr rfl fun m _ => ?_
-    congr 1; ring
-  rw [hrew] at hd2
-  simpa using hd2
-
-/-- Character sum over `Fin (2 ^ n)`. -/
-private lemma sum_stdAddChar_zmod (n : ℕ) (a : ZMod (2 ^ n)) :
-    ∑ m : Fin (2 ^ n), ZMod.stdAddChar (a * (m.1 : ZMod (2 ^ n))) =
-      if a = 0 then ((2 ^ n : ℕ) : ℂ) else 0 :=
-  sum_stdAddChar_fin' a
-
 /-- Fourier intertwining for clock (positive-exponent `F`): `F Z Fᴴ = Xᴴ`. -/
 theorem fourier_conj_clock (n : ℕ) :
     fourierMatrix n * clockMatrix n * (fourierMatrix n)ᴴ = (shiftMatrix n)ᴴ := by
@@ -347,7 +317,7 @@ theorem fourier_conj_clock (n : ℕ) :
               (m.1 : ZMod (2 ^ n))) := by
         rw [amplitudeScale_sq hN0, ← AddChar.map_add_eq_mul, ← AddChar.map_add_eq_mul]
         congr 2; ring
-  simp_rw [hterm, ← Finset.mul_sum, sum_stdAddChar_zmod]
+  simp_rw [hterm, ← Finset.mul_sum, sum_stdAddChar_fin]
   have hiff : (y.1 : ZMod (2 ^ n)) + 1 - (x.1 : ZMod (2 ^ n)) = 0 ↔
       (y.1 : ZMod (2 ^ n)) = (x.1 : ZMod (2 ^ n)) + ((-1 : ℤ) : ZMod (2 ^ n)) := by
     push_cast
@@ -428,7 +398,7 @@ theorem weylOp_trace_orthog (n : ℕ) (a b a' b' : Fin (2 ^ n)) :
     · intro hm; exact absurd (Finset.mem_univ y0) hm
   simp_rw [hterm]
   by_cases ha : a = a'
-  · simp only [ha, true_and, ↓reduceIte, sum_stdAddChar_zmod]
+  · simp only [ha, true_and, ↓reduceIte, sum_stdAddChar_fin]
     have hiff : ((b'.1 : ZMod (2 ^ n)) - (b.1 : ZMod (2 ^ n)) = 0) ↔ b = b' := by
       rw [sub_eq_zero, fin_zmod_eq_iff, eq_comm]
     by_cases hb : b = b'
@@ -523,7 +493,7 @@ theorem generalizedBell_complete (n : ℕ) (p q : Fin (2 ^ n) × Fin (2 ^ n)) :
     simp_rw [hcoeff, ← Finset.mul_sum]
     by_cases h12 : (y₁.1 : ZMod (2 ^ n)) = (k₁.1 : ZMod (2 ^ n)) + (a.1 : ZMod (2 ^ n)) ∧
         (y₂.1 : ZMod (2 ^ n)) = (k₂.1 : ZMod (2 ^ n)) + (a.1 : ZMod (2 ^ n))
-    · simp only [h12, true_and, ↓reduceIte, sum_stdAddChar_zmod]
+    · simp only [h12, true_and, ↓reduceIte, sum_stdAddChar_fin]
       have hiff : ((k₁.1 : ZMod (2 ^ n)) - (k₂.1 : ZMod (2 ^ n)) = 0) ↔ k₁ = k₂ := by
         rw [sub_eq_zero, fin_zmod_eq_iff]
       by_cases hk : k₁ = k₂
