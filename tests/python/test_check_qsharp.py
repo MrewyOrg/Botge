@@ -118,13 +118,17 @@ class FakeContext:
     def compile(self, entry_expr: object, *args: object) -> object:
         """Return Base QIR with the expected gate tally for the compiled callable."""
         self.compiled.append(args)
-        base_bits, overlay_bits = cast('tuple[int, int]', args[:2])
-        if entry_expr is self.code.BotgeQuantum.MeasureLevelOverlap:
-            gates = qsharp_runner.expected_overlap_base_gates(base_bits, overlay_bits)
-        elif entry_expr is self.code.BotgeQuantum.SampleSpectralBellCHSH:
-            gates = qsharp_runner.expected_chsh_base_gates(base_bits, overlay_bits)
+        if entry_expr is self.code.BotgeQuantum.SampleTalbot2D:
+            bits = cast('int', args[0])
+            gates = qsharp_runner.expected_talbot_base_gates(bits)
         else:
-            gates = qsharp_runner.expected_base_gates(base_bits, overlay_bits)
+            base_bits, overlay_bits = cast('tuple[int, int]', args[:2])
+            if entry_expr is self.code.BotgeQuantum.MeasureLevelOverlap:
+                gates = qsharp_runner.expected_overlap_base_gates(base_bits, overlay_bits)
+            elif entry_expr is self.code.BotgeQuantum.SampleSpectralBellCHSH:
+                gates = qsharp_runner.expected_chsh_base_gates(base_bits, overlay_bits)
+            else:
+                gates = qsharp_runner.expected_base_gates(base_bits, overlay_bits)
         return fake_qir_from_counts(gates)
 
 
@@ -156,7 +160,10 @@ def fake_qir(
 
 def fail_every_guard(_: object, args: tuple[object, ...]) -> list[dict[str, object]]:
     """Reject every call with all guard messages, as invalid arguments would."""
-    messages = sorted({case[3] for case in qsharp_coverage.STACK_GUARD_CASES})
+    messages = sorted(
+        {case[3] for case in qsharp_coverage.STACK_GUARD_CASES}
+        | {case[2] for case in qsharp_coverage.TALBOT_GUARD_CASES}
+    )
     raise QSharpError(f'{args}: ' + ' '.join(messages))
 
 
@@ -170,16 +177,22 @@ def namespace(tests: int = qsharp_runner.MIN_QSHARP_TESTS) -> SimpleNamespace:
     def chsh_stub() -> None:
         pass
 
+    def talbot_stub() -> None:
+        pass
+
     return SimpleNamespace(
         BotgeQuantum=SimpleNamespace(
             EntangleStack=guard,
             MeasureLevelOverlap=overlap_stub,
             SampleSpectralBellCHSH=chsh_stub,
+            SampleTalbot2D=talbot_stub,
             **callables,
         ),
         RunCircuitGuard=guard,
+        RunTalbotGuard=guard,
         CovRunStackGuard=guard,
         CovRunCircuitGuard=guard,
+        CovRunTalbotGuard=guard,
     )
 
 
@@ -353,8 +366,8 @@ class InstrumentationTests(unittest.TestCase):
         text, statements, branches, facts = qsharp_coverage.instrument_qsharp_file(
             source, 'src/x.qs'
         )
-        self.assertEqual((len(statements), len(branches)), (56, 17))
-        self.assertEqual(len(facts), 4)
+        self.assertEqual((len(statements), len(branches)), (80, 23))
+        self.assertEqual(len(facts), 6)
         self.assertIn(qsharp_coverage.COV_HELPERS.splitlines()[0], text)
 
     def test_within_apply_is_a_statement_not_a_branch(self) -> None:
@@ -456,6 +469,7 @@ class QirTests(unittest.TestCase):
                 *qsharp_runner.QIR_WIDTHS,
                 *qsharp_runner.OVERLAP_QIR_WIDTHS,
                 *qsharp_runner.CHSH_QIR_CASES,
+                *qsharp_runner.TALBOT_QIR_CASES,
             ],
         )
 
@@ -497,10 +511,12 @@ class GuardTests(unittest.TestCase):
 
         main = FakeContext(namespace(), fail_every_guard)
         qsharp_runner.run_fact_guard_assertions(modules(factory), main, quantum_root=QUANTUM_ROOT)
-        cases = len(qsharp_coverage.STACK_GUARD_CASES)
+        cases = len(qsharp_coverage.STACK_GUARD_CASES) + len(qsharp_coverage.TALBOT_GUARD_CASES)
         self.assertEqual((len(main.runs), len(contexts[0].runs)), (cases, cases))
         self.assertIn('import BotgeQuantum.EntangleStack;', contexts[0].evaluated[0])
         self.assertIn('operation RunCircuitGuard', contexts[0].evaluated[0])
+        self.assertIn('import BotgeQuantum.SampleTalbot2D;', contexts[0].evaluated[1])
+        self.assertIn('operation RunTalbotGuard', contexts[0].evaluated[1])
 
     def test_instrumented_guards_record_false_branches(self) -> None:
         """Stack frames on a mapped `Fact` line record its false branch; others are ignored."""
@@ -522,9 +538,13 @@ class GuardTests(unittest.TestCase):
             modules(constant(context)), context, {'src/a.qs': {12: 6}}, hits
         )
         self.assertEqual(hits, {'src/a.qs': {'6:F'}})
-        self.assertEqual(len(context.runs), len(qsharp_coverage.STACK_GUARD_CASES))
-        self.assertEqual(len(context.evaluated), 1)
+        self.assertEqual(
+            len(context.runs),
+            len(qsharp_coverage.STACK_GUARD_CASES) + len(qsharp_coverage.TALBOT_GUARD_CASES),
+        )
+        self.assertEqual(len(context.evaluated), 2)
         self.assertIn('import BotgeQuantum.EntangleStack;', context.evaluated[0])
+        self.assertIn('import BotgeQuantum.SampleTalbot2D;', context.evaluated[1])
 
 
 class CoverageTests(unittest.TestCase):
@@ -744,6 +764,7 @@ class MainTests(unittest.TestCase):
                 *qsharp_runner.QIR_WIDTHS,
                 *qsharp_runner.OVERLAP_QIR_WIDTHS,
                 *qsharp_runner.CHSH_QIR_CASES,
+                *qsharp_runner.TALBOT_QIR_CASES,
             ],
         )
         gate.assert_called_once()

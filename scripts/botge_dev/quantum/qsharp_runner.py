@@ -14,6 +14,8 @@ from botge_dev.core.paths import repo_root
 from botge_dev.quantum.qsharp_coverage import (
     STACK_GUARD_CASES,
     STACK_GUARD_SOURCE,
+    TALBOT_GUARD_CASES,
+    TALBOT_GUARD_SOURCE,
     collect_test_callables,
     run_coverage_gate,
     write_and_enforce_coverage,
@@ -39,6 +41,12 @@ CHSH_QIR_CASES: tuple[tuple[int, int, int, bool, bool], ...] = (
     (2, 2, 3, True, True),
     (1, 2, 4, True, False),
 )
+TALBOT_QIR_CASES: tuple[tuple[int, float], ...] = (
+    (1, 0.3),
+    (2, 0.3),
+    (4, 0.3),
+    (4, 0.125),
+)
 QIR_CALL_RE = re.compile(r'call \w+ @__quantum__qis__(\w+?)__body\(')
 
 
@@ -54,6 +62,7 @@ class BotgeQuantumNamespace(Protocol):
     EntangleStack: object
     MeasureLevelOverlap: object
     SampleSpectralBellCHSH: object
+    SampleTalbot2D: object
 
 
 class QdkCodeRoot(Protocol):
@@ -62,8 +71,10 @@ class QdkCodeRoot(Protocol):
     BotgeQuantum: BotgeQuantumNamespace
     RunStackGuard: object
     RunCircuitGuard: object
+    RunTalbotGuard: object
     CovRunStackGuard: object
     CovRunCircuitGuard: object
+    CovRunTalbotGuard: object
 
 
 class QdkContext(Protocol):
@@ -199,6 +210,17 @@ def expected_chsh_base_gates(base_bits: int, overlay_bits: int) -> dict[str, int
     }
 
 
+def expected_talbot_base_gates(bits: int) -> dict[str, int]:
+    """Native Base counts of `SampleTalbot2D` on `2 * bits` qubits (`thm:talbot-circuit`)."""
+    raw = {
+        'h': 4 * bits,
+        'cx': 4 * bits * (bits - 1),
+        'rz': 6 * bits * (bits - 1) + 2 * bits,
+        'm': 2 * bits,
+    }
+    return {gate: count for gate, count in raw.items() if count > 0}
+
+
 def _check_base_qir_callable(
     context: QdkContext,
     name: str,
@@ -218,7 +240,7 @@ def _check_base_qir_callable(
 
 
 def verify_base_qir(context: QdkContext) -> None:
-    """Compile `EntangleStack`, `MeasureLevelOverlap`, and `SampleSpectralBellCHSH` to Base QIR."""
+    """Compile all Base entry points and verify their profile and exact native gate tallies."""
     ns = context.code.BotgeQuantum
     for base_bits, overlay_bits, steps in QIR_WIDTHS:
         _check_base_qir_callable(
@@ -244,6 +266,14 @@ def verify_base_qir(context: QdkContext) -> None:
             (base_bits, overlay_bits, steps, setting_a, setting_b),
             expected_chsh_base_gates(base_bits, overlay_bits),
         )
+    for bits, tau in TALBOT_QIR_CASES:
+        _check_base_qir_callable(
+            context,
+            'SampleTalbot2D',
+            ns.SampleTalbot2D,
+            (bits, tau),
+            expected_talbot_base_gates(bits),
+        )
 
 
 def assert_fact_failure(
@@ -268,15 +298,22 @@ def assert_fact_failure(
 def run_fact_guard_assertions(
     qdk_mods: QdkModules, context: QdkContext, *, quantum_root: Path
 ) -> None:
-    """Assert every Fact guard on `EntangleStack` and the circuit wrapper rejects invalid args."""
+    """Assert every Fact guard on `EntangleStack`, `SampleTalbot2D`, and their wrappers."""
     entangle_stack = context.code.BotgeQuantum.EntangleStack
+    sample_talbot = context.code.BotgeQuantum.SampleTalbot2D
     guard_ctx = qdk_mods.create_context(str(quantum_root))
     guard_ctx.eval(STACK_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunCircuitGuard'))
+    guard_ctx.eval(TALBOT_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunTalbotGuard'))
     circuit_guard = guard_ctx.code.RunCircuitGuard
+    talbot_guard = guard_ctx.code.RunTalbotGuard
     for base_bits, overlay_bits, steps, expected in STACK_GUARD_CASES:
         args = (base_bits, overlay_bits, steps)
         assert_fact_failure(context, entangle_stack, qdk_mods.qsharp_error, args, expected)
         assert_fact_failure(guard_ctx, circuit_guard, qdk_mods.qsharp_error, args, expected)
+    for bits, tau, expected in TALBOT_GUARD_CASES:
+        args = (bits, tau)
+        assert_fact_failure(context, sample_talbot, qdk_mods.qsharp_error, args, expected)
+        assert_fact_failure(guard_ctx, talbot_guard, qdk_mods.qsharp_error, args, expected)
 
 
 def compile_without_warnings(
