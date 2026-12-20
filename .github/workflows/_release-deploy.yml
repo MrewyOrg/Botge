@@ -187,6 +187,20 @@ jobs:
           fi
           sha256sum botge-control-linux-amd64 botge-control-linux-arm64 > SHA256SUMS
 
+      - name: Co-sign botge-control SHA256SUMS with PQC key
+        if: inputs.build-control
+        env:
+          BOTGE_CONTROL_PQC_SIGNING_KEY: ${{ secrets.BOTGE_CONTROL_PQC_SIGNING_KEY }}
+        working-directory: ${{ runner.temp }}/botge-control
+        run: |
+          if [[ -n "$BOTGE_CONTROL_PQC_SIGNING_KEY" ]]; then
+            ./botge-control-linux-amd64 pqc sign-release \
+              --sums SHA256SUMS --out SHA256SUMS.pqc.sig
+          else
+            echo 'Skipped SHA256SUMS.pqc.sig (BOTGE_CONTROL_PQC_SIGNING_KEY not configured).' \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Attest botge-control release binaries
         id: attest-control
         if: inputs.build-control
@@ -274,6 +288,8 @@ jobs:
               ("SHA256SUMS", "text/plain"),
               ("botge-control.intoto.jsonl", "application/vnd.in-toto+json"),
           ]
+          if pathlib.Path("SHA256SUMS.pqc.sig").is_file():
+              files.append(("SHA256SUMS.pqc.sig", "application/json"))
           layers = [upload_blob(pathlib.Path(name).read_bytes(), mt, name) for name, mt in files]
           manifest = json.dumps({
               "schemaVersion": 2,

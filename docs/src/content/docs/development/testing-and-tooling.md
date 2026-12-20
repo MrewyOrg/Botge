@@ -25,9 +25,9 @@ through `.venv/bin/botge-dev` (`.venv\Scripts\botge-dev.exe` on Windows).
 ## Setup
 
 Exact versions still come from the repository's pins (`rust-toolchain.toml`, `.nvmrc`,
-`.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and the four
-`lean-toolchain` files under `proofs/`, `quantum/proofs/`, `chemistry/proofs/`, and
-`analysis/proofs/`).
+`.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and the
+`lean-toolchain` files under `proofs/`, `quantum/proofs/`, `chemistry/proofs/`, `analysis/proofs/`,
+`robotics/proofs/`, `orbital/proofs/`, and `pqc/proofs/`).
 
 ### macOS
 
@@ -183,17 +183,18 @@ macOS and Windows hosts; inside Linux sandboxes, `mobile` covers Android checks 
 | Markdown    | `npm run markdownlint`                  | Markdownlint across `.md` files         |
 | Docs site   | `.venv/bin/botge-dev docs check`        | Markdownlint, Starlight, link check     |
 | Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage        |
-| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces    |
+| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + stack/catalog/control traces   |
 | Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean, spec, SymPy/Z3, Rust, TeX         |
 | Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean, spec, SymPy/Z3, RDKit, Rust, TeX  |
 | Proofs      | `.venv/bin/botge-dev proofs analysis`   | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
+| Proofs      | `.venv/bin/botge-dev proofs pqc`        | Lean, spec, SymPy/Z3, Rust, TeX         |
 | LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds      |
 | Rego        | `regal lint . --format github`          | Rego policy lint                        |
 
-All four `botge-dev proofs` commands accept `--paranoid` to export the transitive owned Lean cone
-with `leanexport` and replay it across five independent Lean `v4.36.0` checkers
-(`leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, and single-threaded `nanoda_bin`; add
-`--skip-nanoda` to omit `nanoda_bin` during quick local loops).
+All `botge-dev proofs` commands accept `--paranoid` to export the transitive owned Lean cone with
+`leanexport` and replay it across five independent Lean `v4.36.0` checkers (`leanchecker-paranoid`,
+`lean4lean`, `con-leche`, `con-ron`, and single-threaded `nanoda_bin`; add `--skip-nanoda` to omit
+`nanoda_bin` during quick local loops).
 
 Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
 benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`

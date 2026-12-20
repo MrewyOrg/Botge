@@ -21,6 +21,9 @@ interval/exhaustive certificate proofs:
   CPU-only MuJoCo arm for `/robot-emote`, then checks layout, reach, and pitch stability.
 - **[Orbital Three-Body Dynamics](/Botge/science/orbital/)**: Evolves three catalog emotes under
   unsoftened Newtonian gravity via Mikkola-Tanikawa `LogH` Yoshida-4 integration for `/orbit-emote`.
+- **[Post-Quantum Control-Plane Cryptography](/Botge/science/pqc/)**: Backs `botge-control` with
+  hybrid `X25519` + `ML-KEM-768` and `Ed25519` + `ML-DSA-65` Rust cryptography (`crates/botge-pqc`),
+  with **no slash command and no Python sidecar**.
 
 All five sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
 an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
@@ -35,6 +38,7 @@ outcome.
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean` | 12         | SymPy/Z3, mpmath     |
 | Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`  | 18         | SymPy/Z3, 50d mpmath |
+| PQC       | None (Rust `botge-pqc`)   | `BotgePqcLean`      | 15         | SymPy/Z3, Rust rel   |
 
 ## Verification pipeline
 
@@ -55,10 +59,10 @@ appear in both `owned.txt` and `export.ndjson` before `--paranoid` replays the e
 five independent Lean `v4.36.0` kernels (`leanchecker-paranoid`, `lean4lean`, `con-leche`,
 `con-ron`, and `nanoda_bin`).
 
-Core protocol proofs in `proofs/lean/` (`BotgeCoreLean`, 26 milestone theorems covering tickets,
-stack controls, and catalog restore) run `--paranoid` on every CI run; Mathlib science suites run
-`--paranoid` on `main` release PRs, weekly Sunday runs, and manual dispatches. See
-[Testing & Tooling](/Botge/development/testing-and-tooling/) and
+Core protocol proofs in `proofs/lean/` (`BotgeCoreLean`, 38 milestone theorems covering tickets,
+stack controls, catalog restore, and `botge-control`) run `--paranoid` on every CI run; Mathlib
+science suites run `--paranoid` on `main` release PRs, weekly Sunday runs, and manual dispatches.
+See [Testing & Tooling](/Botge/development/testing-and-tooling/) and
 [CI & Releases](/Botge/development/ci-and-releases/).
 
 ## Formal LaTeX specifications
@@ -80,3 +84,6 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Orbital Three-Body Dynamics**: [Dark PDF](/Botge/papers/botge-orbital.pdf) ·
   [Light PDF](/Botge/papers/botge-orbital-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/orbital/docs/botge-orbital.tex)
+- **Post-Quantum Control-Plane Cryptography**: [Dark PDF](/Botge/papers/botge-pqc.pdf) ·
+  [Light PDF](/Botge/papers/botge-pqc-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/pqc/docs/botge-pqc.tex)

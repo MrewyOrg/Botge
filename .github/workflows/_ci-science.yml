@@ -33,6 +33,9 @@ on:
       orbital:
         type: boolean
         default: false
+      pqc-proofs:
+        type: boolean
+        default: false
       core-proofs:
         type: boolean
         default: false
@@ -488,6 +491,50 @@ jobs:
           .venv/bin/python -m coverage json \
             --data-file=coverage/python/.coverage -o coverage/python/orbital.json
           .venv/bin/botge-dev ci python-coverage coverage/python/orbital.json
+
+  pqc-proofs:
+    name: PQC proofs
+    if: inputs.pqc-proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: pqc-proofs
+          cache-paths: |
+            target/debug
+            target/release
+          components: clippy,rustfmt
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+          groups: proofs
+
+      - name: Set up Lean
+        uses: $/.github/actions/lean-setup
+
+      # Mathlib's free cache replaces a multi-hour Mathlib build; nothing is stored in Actions.
+      - name: Fetch prebuilt Mathlib
+        working-directory: pqc/proofs/lean
+        run: lake exe cache get
+
+      - name: Check Lean, symbolic, Rust, and traceability proofs
+        if: ${{ !inputs.full }}
+        run: .venv/bin/botge-dev proofs pqc
+
+      - name: Check Lean (paranoid), symbolic, Rust, and traceability proofs
+        if: ${{ inputs.full }}
+        run: .venv/bin/botge-dev proofs pqc --paranoid
 
   core-proofs:
     name: Core proofs

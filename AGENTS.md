@@ -16,7 +16,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
 [activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
 [chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md),
-[robotics/AGENTS.md](robotics/AGENTS.md), and [orbital/AGENTS.md](orbital/AGENTS.md).
+[robotics/AGENTS.md](robotics/AGENTS.md), [orbital/AGENTS.md](orbital/AGENTS.md), and
+[pqc/AGENTS.md](pqc/AGENTS.md).
 
 ## Boundaries
 
@@ -99,9 +100,13 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   LogH sidecar client for `/orbit-emote`.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
+- `crates/botge-pqc`: hybrid `X25519`+`ML-KEM-768` and `Ed25519`+`ML-DSA-65` cryptography, chunked
+  `ChaCha20Poly1305` backup envelopes, hash-chained audit logs, and release co-signing (no internal
+  workspace dependencies).
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
-  systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, and native
-  backup/restore/self-update ([guide](docs/src/content/docs/hosting/botge-control.md)).
+  systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, PQC backups,
+  hash-chained audit logs, and co-signed self-update
+  ([guide](docs/src/content/docs/hosting/botge-control.md)).
 - Rust rules for all crates above: [crates/AGENTS.md](crates/AGENTS.md).
 - `ios/`: SwiftUI iPhone and Mac app ([guide](ios/README.md), [rules](ios/AGENTS.md)); `BotgeKit`
   calls bearer-only `/app/v1` routes enabled by `BOTGE_APP_API=true`.
@@ -136,7 +141,12 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   [spec](orbital/docs/botge-orbital.tex)).
 - `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all five science
   sidecars.
-- `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, and catalog restore, run via
+- `pqc/` & `pqc/proofs/`: zero-backdoor Lean 4/SymPy+Z3 proofs and LaTeX spec for hybrid
+  post-quantum cryptography backing `botge-control` (no slash command, no Python sidecar), run via
+  `botge-dev proofs pqc` (`--paranoid` optional) ([guide](pqc/README.md), [rules](pqc/AGENTS.md),
+  [spec](pqc/docs/botge-pqc.tex)).
+- `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, catalog restore, and
+  `botge-control` deploy/rollback/audit/update-policy state machines, run via
   `botge-dev proofs core` (`--paranoid` in CI).
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) with `doctor`, `ci`, `quality`, `proofs`,
   `rust`, `ios`, `android`, `windows`, `activity`, `web`, `docs`, `quantum`, `ops`, and `agent`

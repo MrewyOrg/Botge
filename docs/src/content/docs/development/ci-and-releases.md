@@ -47,7 +47,8 @@ own run, so a later push does not cancel the previous commit. Rust stays on that
 manual `workflow_dispatch` runs execute all 21 CI stages unfiltered, including iOS Lockdown Mode,
 Web/Go, Science/Proofs, and Tooling. `core-proofs` always runs `--paranoid` multi-kernel Lean
 verification, while `main` PRs, weekly schedule runs, and manual dispatches also enable `--paranoid`
-across `quantum-proofs`, `chemistry-proofs`, and `analysis-proofs`.
+across `quantum-proofs`, `chemistry-proofs`, `analysis-proofs`, `robotics-proofs`, `orbital-proofs`,
+and `pqc-proofs`.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
 restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL
@@ -107,5 +108,7 @@ descriptions. Keep it out of repository-level secrets so pull request workflows 
   `botge-control` binaries when `crates/botge-control` or host templates change.
 - After `production` approval, `_release-deploy.yml` deploys changed VM services over Google Cloud
   IAP via `botge-control`, deploys changed Activity images to Artifact Registry and Cloud Run, and
-  publishes the attested `botge-control` OCI artifact to `ghcr.io/mrewyorg/botge-control`.
+  publishes the attested `botge-control` OCI artifact to `ghcr.io/mrewyorg/botge-control` (also
+  co-signing `SHA256SUMS` as `SHA256SUMS.pqc.sig` when `BOTGE_CONTROL_PQC_SIGNING_KEY` is set in the
+  `production` environment).
 - Commitlint validates PR titles and commit history against the target branch SHA.
