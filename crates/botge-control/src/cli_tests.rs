@@ -89,6 +89,62 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
 }
 
 #[test]
+fn cli_parses_pqc_subcommands_and_flags() -> Result<()> {
+  for argv in [
+    vec![
+      "botge-control",
+      "backup",
+      "/tmp/out",
+      "--pqc",
+      "--pqc-recipient",
+      "/tmp/kem.pub",
+    ],
+    vec![
+      "botge-control",
+      "restore",
+      "/tmp/b1",
+      "--pqc-key",
+      "/tmp/kem.sec",
+      "--pqc-signer",
+      "/tmp/sig.pub",
+    ],
+    vec![
+      "botge-control",
+      "self-update",
+      "--allow-legacy-unsigned",
+      "--pqc-trust-store",
+      "/tmp/trust.json",
+    ],
+    vec!["botge-control", "pqc", "keygen"],
+    vec!["botge-control", "pqc", "key-inspect"],
+    vec![
+      "botge-control",
+      "pqc",
+      "keygen-release",
+      "--public-out",
+      "/tmp/pub",
+      "--seed-out",
+      "/tmp/seed",
+    ],
+    vec![
+      "botge-control",
+      "pqc",
+      "sign-release",
+      "--sums",
+      "/tmp/SHA256SUMS",
+      "--out",
+      "/tmp/SHA256SUMS.pqc.sig",
+    ],
+    vec!["botge-control", "pqc", "audit-init"],
+    vec!["botge-control", "pqc", "audit-verify"],
+  ] {
+    let parsed = Cli::try_parse_from(argv)?;
+    assert_eq!(parsed.instance, "botge");
+  }
+  Ok(())
+}
+
+#[test]
 fn cli_service_enums_convert_to_control_types() {
   assert_eq!(
     DeployService::from(CliDeployService::Botge),

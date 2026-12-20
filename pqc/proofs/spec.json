@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "ml_kem": {
+    "q": 3329,
+    "n": 256,
+    "m": 128,
+    "zeta": 17,
+    "k": 3,
+    "eta1": 2,
+    "eta2": 2,
+    "du": 10,
+    "dv": 4,
+    "mont_r": 65536,
+    "q_inv": 62209,
+    "q_inv_signed": -3327,
+    "barrett_s": 67108864,
+    "barrett_v": 20159,
+    "max_noise_bound": 831,
+    "compress_bounds": [
+      { "d": 1, "max_err": 832 },
+      { "d": 4, "max_err": 104 },
+      { "d": 5, "max_err": 52 },
+      { "d": 10, "max_err": 2 },
+      { "d": 11, "max_err": 1 }
+    ]
+  },
+  "ml_dsa": {
+    "q": 8380417,
+    "n": 256,
+    "zeta": 1753,
+    "k": 6,
+    "l": 5,
+    "eta": 4,
+    "d": 13,
+    "tau": 49,
+    "beta": 196,
+    "gamma1": 524288,
+    "gamma2": 261888,
+    "mont_r": 4294967296,
+    "q_inv": 58728449
+  },
+  "protocol": {
+    "chunk_size_bytes": 65536,
+    "envelope_version": 1,
+    "audit_chain_version": 1,
+    "kem_domain": "botge-pqc-kem-v1",
+    "sig_domain": "botge-pqc-sig-v1",
+    "merkle_leaf_prefix": 0,
+    "merkle_node_prefix": 1,
+    "audit_domain": "botge-pqc-audit-v1"
+  },
+  "required_theorems": [
+    "BotgePqcLean.Paper.def_fips_parameters",
+    "BotgePqcLean.Paper.thm_fips_primality_and_roots",
+    "BotgePqcLean.Paper.thm_montgomery_reduction",
+    "BotgePqcLean.Paper.thm_barrett_reduction",
+    "BotgePqcLean.Paper.thm_butterfly_invertibility",
+    "BotgePqcLean.Paper.thm_mldsa_ntt_isomorphism",
+    "BotgePqcLean.Paper.thm_mlkem_incomplete_ntt",
+    "BotgePqcLean.Paper.thm_mlkem_compress_bound",
+    "BotgePqcLean.Paper.thm_mlkem_decryption_correctness",
+    "BotgePqcLean.Paper.thm_mldsa_round_and_decompose",
+    "BotgePqcLean.Paper.thm_transcript_injectivity",
+    "BotgePqcLean.Paper.thm_hybrid_kem_robustness",
+    "BotgePqcLean.Paper.thm_hybrid_sig_and_pinning",
+    "BotgePqcLean.Paper.thm_chunked_merkle_envelope",
+    "BotgePqcLean.Paper.thm_audit_chain_integrity"
+  ],
+  "theorems": [
+    { "tex": "def:fips-parameters", "lean": "BotgePqcLean.Paper.def_fips_parameters" },
+    {
+      "tex": "thm:fips-primality-and-roots",
+      "lean": "BotgePqcLean.Paper.thm_fips_primality_and_roots"
+    },
+    { "tex": "thm:montgomery-reduction", "lean": "BotgePqcLean.Paper.thm_montgomery_reduction" },
+    { "tex": "thm:barrett-reduction", "lean": "BotgePqcLean.Paper.thm_barrett_reduction" },
+    {
+      "tex": "thm:butterfly-invertibility",
+      "lean": "BotgePqcLean.Paper.thm_butterfly_invertibility"
+    },
+    { "tex": "thm:mldsa-ntt-isomorphism", "lean": "BotgePqcLean.Paper.thm_mldsa_ntt_isomorphism" },
+    { "tex": "thm:mlkem-incomplete-ntt", "lean": "BotgePqcLean.Paper.thm_mlkem_incomplete_ntt" },
+    { "tex": "thm:mlkem-compress-bound", "lean": "BotgePqcLean.Paper.thm_mlkem_compress_bound" },
+    {
+      "tex": "thm:mlkem-decryption-correctness",
+      "lean": "BotgePqcLean.Paper.thm_mlkem_decryption_correctness"
+    },
+    {
+      "tex": "thm:mldsa-round-and-decompose",
+      "lean": "BotgePqcLean.Paper.thm_mldsa_round_and_decompose"
+    },
+    {
+      "tex": "thm:transcript-injectivity",
+      "lean": "BotgePqcLean.Paper.thm_transcript_injectivity"
+    },
+    { "tex": "thm:hybrid-kem-robustness", "lean": "BotgePqcLean.Paper.thm_hybrid_kem_robustness" },
+    {
+      "tex": "thm:hybrid-sig-and-pinning",
+      "lean": "BotgePqcLean.Paper.thm_hybrid_sig_and_pinning"
+    },
+    {
+      "tex": "thm:chunked-merkle-envelope",
+      "lean": "BotgePqcLean.Paper.thm_chunked_merkle_envelope"
+    },
+    { "tex": "thm:audit-chain-integrity", "lean": "BotgePqcLean.Paper.thm_audit_chain_integrity" }
+  ]
+}

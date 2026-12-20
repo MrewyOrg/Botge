@@ -49,7 +49,19 @@ def milestoneTheorems : List Name := [
   `BotgeCoreLean.CatalogRestore.nodupIds_edits,
   `BotgeCoreLean.CatalogRestore.nodupIds_restore,
   `BotgeCoreLean.CatalogRestore.preview_additions_unchanged_iff,
-  `BotgeCoreLean.CatalogRestore.preview_matches_restore
+  `BotgeCoreLean.CatalogRestore.preview_matches_restore,
+  `BotgeCoreLean.ControlState.recordDeploy_nodup,
+  `BotgeCoreLean.ControlState.recordDeploy_length_le,
+  `BotgeCoreLean.ControlState.recordDeploy_current_mem_history,
+  `BotgeCoreLean.ControlState.recordDeploy_previous_is_prior_current,
+  `BotgeCoreLean.ControlState.recordDeploy_service_non_interference,
+  `BotgeCoreLean.ControlState.rollback_service_non_interference,
+  `BotgeCoreLean.ControlState.rollback_preserves_history,
+  `BotgeCoreLean.ControlState.rollback_explicit_requires_history,
+  `BotgeCoreLean.ControlState.rollback_implicit_advances_index,
+  `BotgeCoreLean.ControlState.protected_contains_current_and_history,
+  `BotgeCoreLean.ControlState.step_preserves_invariants,
+  `BotgeCoreLean.ControlState.update_policy_soundness
 ]
 
 def isOwned (env : Environment) (name : Name) : Bool :=
@@ -63,7 +75,8 @@ def discoverLibraryModules (dir : System.FilePath) : IO (Array Name) := do
     if path.extension == some "lean" then
       let mod := (path.withExtension "").components.foldl Name.str .anonymous
       if mod != `BotgeCoreLean.AuditAxioms && mod != `BotgeCoreLean.Conformance &&
-          mod != `BotgeCoreLean.CatalogConformance then
+          mod != `BotgeCoreLean.CatalogConformance &&
+          mod != `BotgeCoreLean.ControlConformance then
         mods := mods.push mod
   return mods
 

@@ -414,5 +414,7 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
 }
 
 #[cfg(test)]
+mod conformance_tests;
+#[cfg(test)]
 #[path = "lib_tests.rs"]
 mod tests;

@@ -51,12 +51,18 @@ def leanchecker_modules(root: Path) -> tuple[str, ...]:
     return discover_leanchecker_modules(
         root / 'proofs' / 'lean',
         'BotgeCoreLean',
-        exclude=('AuditAxioms.lean', 'Conformance.lean', 'CatalogConformance.lean'),
+        exclude=(
+            'AuditAxioms.lean',
+            'Conformance.lean',
+            'CatalogConformance.lean',
+            'ControlConformance.lean',
+        ),
     )
 
 
 RANDOM_PREFIX = 'RANDOM-TRACE: '
 CATALOG_PREFIX = 'RANDOM-CATALOG: '
+CONTROL_PREFIX = 'RANDOM-CONTROL: '
 
 
 def random_traces(rust_out: str, prefix: str = RANDOM_PREFIX) -> list[tuple[str, str]]:
@@ -202,11 +208,33 @@ def check_core_proofs(
         ],
         cwd=root,
     )
-    return check_random_traces(
+    if check_random_traces(
         lean_root,
         catalog_out,
         prefix=CATALOG_PREFIX,
         lean_exe=('catalog_traces',),
+        lake=lake,
+    ):
+        return 1
+
+    control_out = run_checked(
+        [
+            'cargo',
+            'test',
+            '-p',
+            'botge-control',
+            '--lib',
+            'conformance_tests::',
+            '--',
+            '--nocapture',
+        ],
+        cwd=root,
+    )
+    return check_random_traces(
+        lean_root,
+        control_out,
+        prefix=CONTROL_PREFIX,
+        lean_exe=('control_traces',),
         lake=lake,
     )
 

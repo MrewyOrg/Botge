@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type PaperSpec = {
-  readonly id: 'quantum' | 'chemistry' | 'analysis' | 'robotics' | 'orbital';
+  readonly id: 'quantum' | 'chemistry' | 'analysis' | 'robotics' | 'orbital' | 'pqc';
   readonly title: string;
   readonly stem: string;
   readonly darkRel: string;
@@ -50,6 +50,13 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-orbital',
     darkRel: 'orbital/docs/botge-orbital.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/orbital/docs/botge-orbital.tex'
+  } as const,
+  {
+    id: 'pqc',
+    title: 'Post-Quantum Control-Plane Cryptography Specification',
+    stem: 'botge-pqc',
+    darkRel: 'pqc/docs/botge-pqc.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/pqc/docs/botge-pqc.tex'
   } as const
 ] as const;
 

@@ -167,6 +167,43 @@ pub enum Command {
   SelfUpdate(SelfUpdateArgs),
   /// Re-render and reload systemd units for all configured instances (root only).
   RefreshUnits,
+  /// Manage post-quantum keys, audit chains, and release co-signatures.
+  Pqc {
+    /// Post-quantum action.
+    #[command(subcommand)]
+    action: PqcCommand,
+  },
+}
+
+/// Subcommands under `pqc`.
+#[derive(Debug, Subcommand)]
+pub enum PqcCommand {
+  /// Generate hybrid KEM, backup signing, and audit signing keypairs (root only).
+  Keygen,
+  /// Print fingerprints for an instance's post-quantum public keys (root only).
+  KeyInspect,
+  /// Generate a hybrid release signing keypair (non-root allowed).
+  KeygenRelease {
+    /// Destination path for the JSON verifying key.
+    #[arg(long)]
+    public_out: PathBuf,
+    /// Optional destination path for the 128-hex-character secret seed (`0600`).
+    #[arg(long)]
+    seed_out: Option<PathBuf>,
+  },
+  /// Sign `SHA256SUMS` using `BOTGE_CONTROL_PQC_SIGNING_KEY` (non-root allowed).
+  SignRelease {
+    /// Input `SHA256SUMS` file path.
+    #[arg(long)]
+    sums: PathBuf,
+    /// Output `SHA256SUMS.pqc.sig` path.
+    #[arg(long)]
+    out: PathBuf,
+  },
+  /// Initialize `<app_dir>/state.chain.json` anchored at the current `state.json` (root only).
+  AuditInit,
+  /// Verify `<app_dir>/state.chain.json` against the root-pinned audit key (root only).
+  AuditVerify,
 }
 
 /// Arguments for `deploy`.
@@ -270,16 +307,28 @@ pub enum AccessCommand {
 pub struct BackupArgs {
   /// New destination directory to create.
   pub dest_dir: PathBuf,
+  /// Encrypt and sign the backup into `botge.redb.pqc` using hybrid PQC.
+  #[arg(long)]
+  pub pqc: bool,
+  /// Optional recipient KEM public key JSON path (defaults to the instance key).
+  #[arg(long)]
+  pub pqc_recipient: Option<PathBuf>,
 }
 
 /// Arguments for `restore`.
 #[derive(Debug, Args)]
 pub struct RestoreArgs {
-  /// Verified backup directory containing `botge.redb` and `SHA256SUMS`.
+  /// Verified backup directory containing `botge.redb` (or `botge.redb.pqc`) and `SHA256SUMS`.
   pub backup_dir: PathBuf,
   /// Start `botge` automatically after restoring.
   #[arg(long)]
   pub start: bool,
+  /// Optional hybrid KEM secret key JSON path (defaults to the instance key).
+  #[arg(long)]
+  pub pqc_key: Option<PathBuf>,
+  /// Optional hybrid verifying key JSON path for backup manifest checks.
+  #[arg(long)]
+  pub pqc_signer: Option<PathBuf>,
 }
 
 /// Arguments for `import-data`.
@@ -295,6 +344,12 @@ pub struct SelfUpdateArgs {
   /// Optional release tag (defaults to latest).
   #[arg(long)]
   pub version: Option<String>,
+  /// Allow updating from a release lacking `SHA256SUMS.pqc.sig` during migration.
+  #[arg(long)]
+  pub allow_legacy_unsigned: bool,
+  /// Optional pinned trust-store or verifying-key JSON path overriding embedded release keys.
+  #[arg(long)]
+  pub pqc_trust_store: Option<PathBuf>,
 }
 
 /// Parses an instance name string.

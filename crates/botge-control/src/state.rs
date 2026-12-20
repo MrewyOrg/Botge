@@ -84,16 +84,35 @@ impl ControlState {
     Ok(state)
   }
 
+  /// Serializes `state.json` to pretty JSON bytes with a trailing newline.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if serialization fails.
+  pub(crate) fn to_json_bytes(&self) -> Result<Vec<u8>> {
+    let mut encoded =
+      serde_json::to_string_pretty(self).context("Failed to serialize state.json.")?;
+    encoded.push('\n');
+    Ok(encoded.into_bytes())
+  }
+
+  /// Atomically writes pre-encoded `state.json` bytes to `path` with `0600` permissions.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if temp-file creation, permission setting, or persisting fails.
+  pub(crate) fn save_encoded_atomic(path: &Path, encoded: &[u8]) -> Result<()> {
+    crate::write_atomic(path, encoded, STATE_FILE_MODE)
+  }
+
   /// Atomically writes `state.json` to `path` with `0600` permissions.
   ///
   /// # Errors
   ///
   /// Returns an error if serialization, temp-file creation, permission setting, or persisting fails.
   pub fn save_atomic(&self, path: &Path) -> Result<()> {
-    let mut encoded =
-      serde_json::to_string_pretty(self).context("Failed to serialize state.json.")?;
-    encoded.push('\n');
-    crate::write_atomic(path, encoded.as_bytes(), STATE_FILE_MODE)
+    let encoded = self.to_json_bytes()?;
+    Self::save_encoded_atomic(path, &encoded)
   }
 
   /// Records a verified deployment for `service`, deduplicating and capping history at `retention`.

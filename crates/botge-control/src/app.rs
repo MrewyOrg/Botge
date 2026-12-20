@@ -14,11 +14,14 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use crate::{
   InstanceName,
   admin::{
-    HostPaths, access, backup, config_path_for, ensure_lock_owned, import, inspect, setup, stack,
-    teardown,
-    update::{self, ReleaseFetcher},
+    HostPaths, access,
+    backup::{self, PqcRestoreKeys},
+    config_path_for, ensure_lock_owned, import, inspect, pqc, setup, stack, teardown,
+    update::{self, LegacyUnsignedPolicy, PqcUpdatePolicy, ReleaseFetcher, UpdateRequest},
   },
-  cli::{AccessCommand, Cli, Command, StackCommand, parse_instance, parse_optional_digest},
+  cli::{
+    AccessCommand, Cli, Command, PqcCommand, StackCommand, parse_instance, parse_optional_digest,
+  },
   client,
   compose::{ControlEngine, PeerInfo},
   config::InstanceConfig,
@@ -96,6 +99,18 @@ pub async fn dispatch<R: CommandRunner, E: SysEnv, F: ReleaseFetcher>(
     | Command::Status
     | Command::Logs(_)
     | Command::Prune => run_socket_command(cli).await,
+    Command::Pqc {
+      action: PqcCommand::KeygenRelease {
+        public_out,
+        seed_out,
+      },
+    } => run_keygen_release_cmd(public_out, seed_out.as_deref()),
+    Command::Pqc {
+      action: PqcCommand::SignRelease { sums, out },
+    } => {
+      let seed_env = std::env::var(pqc::RELEASE_SIGNING_KEY_ENV).ok();
+      run_sign_release_cmd(sums, out, seed_env.as_deref())
+    }
     _ => run_admin_command(cli, paths, runner, env, fetcher).await,
   }
 }
@@ -194,14 +209,21 @@ async fn run_admin_command<R: CommandRunner, E: SysEnv, F: ReleaseFetcher>(
     Command::Stack { action } => run_stack_command(cli, paths, runner, action).await?,
     Command::Access { action } => run_access_command(cli, paths, runner, action).await?,
     Command::Inspect => run_inspect_command(cli, paths, runner).await?,
-    Command::Backup(args) => {
-      let config = load_instance_config(&cli.instance, paths)?;
-      backup::run_backup(runner, &config, &args.dest_dir).await?;
-      println!("Verified offline backup: {}", args.dest_dir.display());
-    }
+    Command::Backup(args) => run_backup_cmd(cli, paths, runner, args).await?,
     Command::Restore(args) => {
       let config = load_instance_config(&cli.instance, paths)?;
-      backup::run_restore(runner, &config, &args.backup_dir, args.start).await?;
+      backup::run_restore_pqc(
+        runner,
+        &config,
+        &args.backup_dir,
+        args.start,
+        PqcRestoreKeys {
+          config_dir: &paths.config_dir,
+          kem_key: args.pqc_key.as_deref(),
+          signer_key: args.pqc_signer.as_deref(),
+        },
+      )
+      .await?;
       println!("Restored backup from {}.", args.backup_dir.display());
     }
     Command::ImportData(args) => {
@@ -211,14 +233,142 @@ async fn run_admin_command<R: CommandRunner, E: SysEnv, F: ReleaseFetcher>(
     }
     Command::SelfUpdate(args) => {
       let arch = update::current_release_arch()?;
+      let trust_store = pqc::load_release_trust_store(args.pqc_trust_store.as_deref())?;
+      let legacy_unsigned = if args.allow_legacy_unsigned {
+        LegacyUnsignedPolicy::Allow
+      } else {
+        LegacyUnsignedPolicy::Reject
+      };
+      let policy = PqcUpdatePolicy {
+        trust_store,
+        legacy_unsigned,
+      };
+      let request = UpdateRequest {
+        version: args.version.as_deref(),
+        arch,
+        policy: &policy,
+      };
       let sha256 =
-        update::run_self_update(runner, env, fetcher, paths, args.version.as_deref(), arch).await?;
+        update::run_self_update_with_policy(runner, env, fetcher, paths, &request).await?;
       println!("Updated botge-control (sha256: {sha256}).");
     }
     Command::RefreshUnits => {
       update::refresh_all_instance_units(runner, paths).await?;
     }
+    Command::Pqc { action } => {
+      let admin_action = match action {
+        PqcCommand::Keygen => PqcAdminAction::Keygen,
+        PqcCommand::KeyInspect => PqcAdminAction::KeyInspect,
+        PqcCommand::AuditInit => PqcAdminAction::AuditInit,
+        PqcCommand::AuditVerify => PqcAdminAction::AuditVerify,
+        PqcCommand::KeygenRelease { .. } | PqcCommand::SignRelease { .. } => return Ok(()),
+      };
+      run_pqc_admin_command(cli, paths, runner, env, admin_action).await?;
+    }
     _ => anyhow::bail!("Internal error: non-admin command routed to admin handler."),
+  }
+  Ok(())
+}
+
+/// Executes `backup` (legacy plaintext or `--pqc` hybrid encrypted).
+///
+/// # Errors
+///
+/// Returns an error if config loading or the backup operation fails.
+async fn run_backup_cmd<R: CommandRunner>(
+  cli: &Cli,
+  paths: &HostPaths,
+  runner: &R,
+  args: &crate::cli::BackupArgs,
+) -> Result<()> {
+  let config = load_instance_config(&cli.instance, paths)?;
+  if args.pqc {
+    backup::run_backup_pqc(
+      runner,
+      &config,
+      &args.dest_dir,
+      &paths.config_dir,
+      args.pqc_recipient.as_deref(),
+    )
+    .await?;
+    println!("Verified PQC-encrypted backup: {}", args.dest_dir.display());
+  } else {
+    backup::run_backup(runner, &config, &args.dest_dir).await?;
+    println!("Verified offline backup: {}", args.dest_dir.display());
+  }
+  Ok(())
+}
+
+/// Executes `pqc keygen-release`.
+///
+/// # Errors
+///
+/// Returns an error if key generation or writing output files fails.
+fn run_keygen_release_cmd(public_out: &Path, seed_out: Option<&Path>) -> Result<()> {
+  let (key_id, fp) = pqc::run_keygen_release(public_out, seed_out)?;
+  println!("Generated release signing key {key_id} ({fp}).");
+  Ok(())
+}
+
+/// Executes `pqc sign-release` using `seed_hex`.
+///
+/// # Errors
+///
+/// Returns an error if `seed_hex` is missing/invalid, reading `sums` fails, or writing fails.
+fn run_sign_release_cmd(sums: &Path, out: &Path, seed_hex: Option<&str>) -> Result<()> {
+  let seed = seed_hex.with_context(|| {
+    format!(
+      "Missing environment variable {}.",
+      pqc::RELEASE_SIGNING_KEY_ENV
+    )
+  })?;
+  let key_id = pqc::run_sign_release(sums, out, seed)?;
+  println!("Signed {} with key {key_id}.", sums.display());
+  Ok(())
+}
+
+/// Root-only post-quantum administration actions routed through [`run_pqc_admin_command`].
+#[derive(Debug, Clone, Copy)]
+enum PqcAdminAction {
+  /// Generate instance hybrid KEM, backup signing, and audit signing keys.
+  Keygen,
+  /// Print public-key fingerprints.
+  KeyInspect,
+  /// Initialize `<app_dir>/state.chain.json`.
+  AuditInit,
+  /// Verify `<app_dir>/state.chain.json`.
+  AuditVerify,
+}
+
+/// Executes root-only post-quantum administration commands with shared config loading.
+///
+/// # Errors
+///
+/// Returns an error if loading instance config or running the requested action fails.
+async fn run_pqc_admin_command<R: CommandRunner, E: SysEnv>(
+  cli: &Cli,
+  paths: &HostPaths,
+  runner: &R,
+  env: &E,
+  action: PqcAdminAction,
+) -> Result<()> {
+  let config = load_instance_config(&cli.instance, paths)?;
+  match action {
+    PqcAdminAction::Keygen => {
+      let (kem_fp, sig_fp, audit_fp) = pqc::run_keygen(runner, &paths.config_dir, &config).await?;
+      println!("Generated PQC keys (kem: {kem_fp}, sig: {sig_fp}, audit: {audit_fp}).");
+    }
+    PqcAdminAction::KeyInspect => {
+      println!("{}", pqc::run_key_inspect(&paths.config_dir, &config)?);
+    }
+    PqcAdminAction::AuditInit => {
+      let count = pqc::run_audit_init(runner, &config, env.now_unix()).await?;
+      println!("Initialized state.chain.json ({count} entry).");
+    }
+    PqcAdminAction::AuditVerify => {
+      let count = pqc::run_audit_verify(&paths.config_dir, &config)?;
+      println!("Verified state.chain.json ({count} entries).");
+    }
   }
   Ok(())
 }
@@ -306,7 +456,7 @@ async fn run_inspect_command<R: CommandRunner>(
   runner: &R,
 ) -> Result<()> {
   let config = load_instance_config(&cli.instance, paths)?;
-  let checks = inspect::run_inspect(runner, &config).await;
+  let checks = inspect::run_inspect_with_pqc(runner, &config, Some(&paths.config_dir)).await;
   let mut any_failed = false;
   for check in checks {
     let mark = if check.ok { "OK" } else { "FAIL" };

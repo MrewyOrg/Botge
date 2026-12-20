@@ -68,6 +68,7 @@ def test_scan_lean_hygiene_detects_forbidden_and_ignores_comments(tmp_path: Path
     real_modules = core.leanchecker_modules(Path())
     assert real_modules == (
         'BotgeCoreLean.CatalogRestore',
+        'BotgeCoreLean.ControlState',
         'BotgeCoreLean.StackControls',
         'BotgeCoreLean.Tickets',
     )
@@ -106,6 +107,8 @@ def test_core_happy_path_and_failure_modes(
         'Ok(t1);Ok(Page)\n',
         'RANDOM-CATALOG: S 1 => Saved|r=1.0|s=1|a=\n',
         'Saved|r=1.0|s=1|a=\n',
+        'RANDOM-CONTROL: I => Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n',
+        'Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n',
     ]
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
@@ -117,11 +120,15 @@ def test_core_happy_path_and_failure_modes(
     assert 'conformance: 1 trace steps match between Lean and Rust.' in out
     assert 'conformance: 1 RANDOM-TRACE traces (2 steps) match between Lean and Rust.' in out
     assert 'conformance: 1 RANDOM-CATALOG traces (1 steps) match between Lean and Rust.' in out
+    assert 'conformance: 1 RANDOM-CONTROL traces (1 steps) match between Lean and Rust.' in out
     commands = [call.args[0] for call in runs.call_args_list]
     assert commands[4][:4] == ['lake', 'exe', 'conformance_traces', '--traces']
     assert commands[5][:3] == ['cargo', 'test', '-p']
     assert 'botge-storage' in commands[5]
     assert commands[6][:3] == ['lake', 'exe', 'catalog_traces']
+    assert commands[7][:3] == ['cargo', 'test', '-p']
+    assert 'botge-control' in commands[7]
+    assert commands[8][:3] == ['lake', 'exe', 'control_traces']
 
     stop_effects = [*side_effects[:4], 'Err(Busy);Ok(Page)\n']
     with (
@@ -234,3 +241,44 @@ def test_catalog_traces_use_their_own_prefix_and_runner(tmp_path: Path) -> None:
     command = run.call_args.args[0]
     assert command[:3] == ['lake', 'exe', 'catalog_traces']
     assert len(command) == 4
+
+
+def test_control_traces_use_their_own_prefix_and_runner(tmp_path: Path) -> None:
+    """Control traces are read after their prefix and replayed by `control_traces FILE`."""
+    rust_out = (
+        'RANDOM-CATALOG: S 1 => Saved|r=1.0|s=1|a=\n'
+        'RANDOM-CONTROL: I => Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n'
+    )
+    with patch.object(
+        core, 'run_checked', return_value='Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n'
+    ) as run:
+        assert (
+            core.check_random_traces(
+                tmp_path, rust_out, prefix=core.CONTROL_PREFIX, lean_exe=('control_traces',)
+            )
+            == 0
+        )
+    command = run.call_args.args[0]
+    assert command[:3] == ['lake', 'exe', 'control_traces']
+    assert len(command) == 4
+
+
+def test_core_stops_on_catalog_mismatch(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """`check_core_proofs` exits before control replay when catalog traces mismatch."""
+    catalog_stop = [
+        '',
+        'audit_axioms: ok',
+        'step 0: Ok(t1)\n\n',
+        'CONFORMANCE: step 0: Ok(t1)\nRANDOM-TRACE: I 1 10 P 0 => Ok(t1)\n',
+        'Ok(t1)\n',
+        'RANDOM-CATALOG: S 1 => Saved|r=1.0|s=1|a=\n',
+        'Drift|r=|s=0|a=\n',
+    ]
+    with (
+        patch.object(core, 'scan_core_lean', return_value=[]),
+        patch.object(core, 'require_tool', return_value='lake'),
+        patch.object(core, 'run_checked', side_effect=catalog_stop) as runs,
+    ):
+        assert core.check_core_proofs(tmp_path) == 1
+    assert runs.call_count == len(catalog_stop)
+    assert 'RANDOM-CATALOG mismatch at step 0' in capsys.readouterr().err

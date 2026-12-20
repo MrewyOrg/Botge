@@ -1,7 +1,9 @@
 //! Host and container diagnostics (`inspect`).
 
+use std::path::Path;
+
 use crate::{
-  admin::rootless_env,
+  admin::{pqc, rootless_env},
   compose::compose_files,
   config::InstanceConfig,
   runner::{CommandRunner, CommandSpec},
@@ -23,6 +25,15 @@ pub struct InspectCheck {
 pub async fn run_inspect(
   runner: &impl CommandRunner,
   config: &InstanceConfig,
+) -> Vec<InspectCheck> {
+  run_inspect_with_pqc(runner, config, None).await
+}
+
+/// Runs all diagnostic checks for `config`, plus `state.chain.json` verification when present.
+pub async fn run_inspect_with_pqc(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  config_dir: Option<&Path>,
 ) -> Vec<InspectCheck> {
   let socket_unit = format!("botge-control-{}.socket", config.name);
   let service_pattern = format!("botge-control-{}@*.service", config.name);
@@ -112,7 +123,31 @@ pub async fn run_inspect(
     },
   };
   checks.push(state_check);
+  if let Some(cfg_dir) = config_dir
+    && let Some(audit_check) = audit_chain_check(cfg_dir, config)
+  {
+    checks.push(audit_check);
+  }
   checks
+}
+
+/// Verifies `<app_dir>/state.chain.json` when present and returns a diagnostic check result.
+fn audit_chain_check(config_dir: &Path, config: &InstanceConfig) -> Option<InspectCheck> {
+  if !pqc::audit_chain_path(&config.app_dir).exists() {
+    return None;
+  }
+  Some(match pqc::run_audit_verify(config_dir, config) {
+    Ok(count) => InspectCheck {
+      label: "PQC state audit chain".to_owned(),
+      ok: true,
+      output: format!("Verified state.chain.json ({count} entries)."),
+    },
+    Err(err) => InspectCheck {
+      label: "PQC state audit chain".to_owned(),
+      ok: false,
+      output: err.to_string(),
+    },
+  })
 }
 
 #[cfg(test)]

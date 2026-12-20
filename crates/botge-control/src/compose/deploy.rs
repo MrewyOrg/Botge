@@ -171,7 +171,7 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
       ),
       DeployKind::Rollback => state.set_current(service, target.clone()),
     }
-    if let Err(err) = state.save_atomic(&self.state_path()) {
+    if let Err(err) = self.persist_deploy_state(state, service, kind) {
       return ServerMessage::result(ResultStatus::Error, err.to_string(), None);
     }
 
@@ -184,6 +184,36 @@ impl<R: CommandRunner, E: SysEnv> ControlEngine<R, E> {
       format!("{verb} {service} ({target})."),
       Some(json!({ "service": service, "image": target })),
     )
+  }
+
+  /// Prepares the signed audit entry (when enabled) before atomically persisting `state.json`
+  /// and then writing the updated `state.chain.json`.
+  ///
+  /// # Errors
+  ///
+  /// Returns an error if serialization, audit signing, or atomic file persistence fails.
+  fn persist_deploy_state(
+    &self,
+    state: &ControlState,
+    service: DeployService,
+    kind: DeployKind,
+  ) -> Result<()> {
+    let encoded_state = state.to_json_bytes()?;
+    let audit_action = match kind {
+      DeployKind::Deploy(_) => format!("deploy:{service}"),
+      DeployKind::Rollback => format!("rollback:{service}"),
+    };
+    let prepared_audit = crate::admin::pqc::prepare_state_audit_if_enabled(
+      &self.config.app_dir,
+      &audit_action,
+      &encoded_state,
+      self.env.now_unix(),
+    )?;
+    ControlState::save_encoded_atomic(&self.state_path(), &encoded_state)?;
+    if let Some(chain) = prepared_audit {
+      crate::admin::pqc::write_state_audit(&self.config.app_dir, &chain)?;
+    }
+    Ok(())
   }
 
   /// Starts `service` on `image` with `up --wait`, then checks the running image and health.

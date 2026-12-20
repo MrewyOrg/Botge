@@ -4,6 +4,7 @@ pub mod access;
 pub mod backup;
 pub mod import;
 pub mod inspect;
+pub mod pqc;
 pub mod setup;
 pub mod stack;
 pub mod teardown;

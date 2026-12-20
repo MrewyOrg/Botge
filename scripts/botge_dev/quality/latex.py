@@ -23,6 +23,7 @@ TEX_FILES = (
     'analysis/docs/botge-analysis.tex',
     'robotics/docs/botge-robotics.tex',
     'orbital/docs/botge-orbital.tex',
+    'pqc/docs/botge-pqc.tex',
 )
 
 REQUIRED_PREAMBLE = (
