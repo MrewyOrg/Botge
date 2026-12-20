@@ -47,8 +47,12 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 ## Validation
 
 - [Testing & Tooling](docs/src/content/docs/development/testing-and-tooling.md) owns check commands,
-  coverage gates, and prerequisites. Run targeted tests for changed code; run whole suites/coverage
-  gates only when asked (CI runs them). Report failures and skipped checks.
+  coverage gates, and prerequisites. Run targeted tests for changed code; run other whole
+  suites/coverage gates only when asked (CI runs them), except Rust coverage below. Report failures
+  and skipped checks.
+- After writing or editing Rust code, always run `.venv/bin/botge-dev rust coverage` outside the
+  sandbox (loopback test servers fail inside the sandbox) to verify the 95% per-file line, branch,
+  function, and region gates.
 - Python helpers follow the [Python reference](.agents/references/python/README.md) and
   [Testing & Tooling](docs/src/content/docs/development/testing-and-tooling.md); run
   `.venv/bin/botge-dev doctor` after environment changes.
