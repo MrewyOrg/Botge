@@ -30,11 +30,15 @@ class EntryPointTests(unittest.TestCase):
             'verify_budget',
             'verify_compile',
             'verify_entanglement',
+            'verify_weyl_heisenberg',
+            'verify_bell_tsirelson',
             'verify_one_qubit_spectrum',
             'verify_two_by_two_closed_form',
             'verify_two_by_two_numbers',
             'verify_correlations',
+            'verify_fejer_analysis',
             'verify_rejection',
+            'verify_rejection_moments',
         )
         with contextlib.ExitStack() as stack:
             for name in step_names:
@@ -52,11 +56,15 @@ class EntryPointTests(unittest.TestCase):
             'verify_budget',
             'verify_compile',
             'verify_entanglement',
+            'verify_weyl_heisenberg',
+            'verify_bell_tsirelson',
             'verify_one_qubit_spectrum',
             'verify_two_by_two_closed_form',
             'verify_two_by_two_numbers',
             'verify_correlations',
+            'verify_fejer_analysis',
             'verify_rejection',
+            'verify_rejection_moments',
         )
         patches = [
             patch(f'{mod}.{fn}', side_effect=lambda name=fn: called.append(name))
@@ -64,11 +72,15 @@ class EntryPointTests(unittest.TestCase):
                 ('symbolic_budget', 'verify_budget'),
                 ('symbolic_circuit', 'verify_compile'),
                 ('symbolic_entanglement', 'verify_entanglement'),
+                ('symbolic_weyl_heisenberg', 'verify_weyl_heisenberg'),
+                ('symbolic_bell_tsirelson', 'verify_bell_tsirelson'),
                 ('symbolic_two_by_two', 'verify_one_qubit_spectrum'),
                 ('symbolic_two_by_two', 'verify_two_by_two_closed_form'),
                 ('symbolic_two_by_two', 'verify_two_by_two_numbers'),
                 ('symbolic_correlations', 'verify_correlations'),
+                ('symbolic_fejer_analysis', 'verify_fejer_analysis'),
                 ('symbolic_rejection', 'verify_rejection'),
+                ('symbolic_rejection_moments', 'verify_rejection_moments'),
             )
         ]
         with contextlib.ExitStack() as stack:

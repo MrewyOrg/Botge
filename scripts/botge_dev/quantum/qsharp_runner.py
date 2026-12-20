@@ -27,6 +27,18 @@ from botge_dev.quantum.qsharp_lint import (
 
 MIN_QSHARP_TESTS = 3
 QIR_WIDTHS: tuple[tuple[int, int, int], ...] = ((10, 6, 3), (9, 7, 3), (1, 1, 1))
+OVERLAP_QIR_WIDTHS: tuple[tuple[int, int, int, int], ...] = (
+    (2, 2, 1, 6),
+    (1, 2, 2, 5),
+    (3, 2, 1, 6),
+)
+CHSH_QIR_CASES: tuple[tuple[int, int, int, bool, bool], ...] = (
+    (2, 2, 3, False, False),
+    (2, 2, 3, False, True),
+    (2, 2, 3, True, False),
+    (2, 2, 3, True, True),
+    (1, 2, 4, True, False),
+)
 QIR_CALL_RE = re.compile(r'call \w+ @__quantum__qis__(\w+?)__body\(')
 
 
@@ -40,6 +52,8 @@ class BotgeQuantumNamespace(Protocol):
     """Q# callables exported under BotgeQuantum."""
 
     EntangleStack: object
+    MeasureLevelOverlap: object
+    SampleSpectralBellCHSH: object
 
 
 class QdkCodeRoot(Protocol):
@@ -158,22 +172,78 @@ def qir_gate_counts(qir: str) -> dict[str, int]:
     return counts
 
 
+def expected_overlap_base_gates(base_bits: int, overlay_bits: int) -> dict[str, int]:
+    """Native Base counts of `MeasureLevelOverlap` (forward + adjoint spectral Bell prep)."""
+    wide = max(base_bits, overlay_bits)
+    narrow = min(base_bits, overlay_bits)
+    controlled = narrow * (narrow - 1)
+    return {
+        'h': 2 * (wide + 2 * narrow),
+        'cx': 2 * (2 * controlled + narrow),
+        'rz': 2 * (3 * controlled + narrow),
+        'm': wide + narrow,
+    }
+
+
+def expected_chsh_base_gates(base_bits: int, overlay_bits: int) -> dict[str, int]:
+    """Native Base counts of `SampleSpectralBellCHSH` (prep + adjoint shift + two `Ry`)."""
+    wide = max(base_bits, overlay_bits)
+    narrow = min(base_bits, overlay_bits)
+    controlled = narrow * (narrow - 1)
+    return {
+        'h': wide + 4 * narrow,
+        'cx': 4 * controlled + narrow,
+        'rz': 6 * controlled + 2 * narrow,
+        'ry': 2,
+        'm': wide + narrow,
+    }
+
+
+def _check_base_qir_callable(
+    context: QdkContext,
+    name: str,
+    entry_expr: object,
+    args: tuple[object, ...],
+    expected: dict[str, int],
+) -> None:
+    """Compile one callable to Base QIR and verify its profile and exact native gate tally."""
+    qir = str(context.compile(entry_expr, *args))
+    if '"qir_profiles"="base_profile"' not in qir:
+        msg = f'{name}{args} did not compile to Base QIR'
+        raise SystemExit(msg)
+    counts = qir_gate_counts(qir)
+    if counts != expected:
+        msg = f'{name}{args} QIR gates {counts} differ from {expected}'
+        raise SystemExit(msg)
+
+
 def verify_base_qir(context: QdkContext) -> None:
-    """Compile `EntangleStack` to Base QIR and check the `prop:compile` gate tally."""
-    entangle_stack = context.code.BotgeQuantum.EntangleStack
+    """Compile `EntangleStack`, `MeasureLevelOverlap`, and `SampleSpectralBellCHSH` to Base QIR."""
+    ns = context.code.BotgeQuantum
     for base_bits, overlay_bits, steps in QIR_WIDTHS:
-        qir = str(context.compile(entangle_stack, base_bits, overlay_bits, steps))
-        if '"qir_profiles"="base_profile"' not in qir:
-            msg = f'EntangleStack{(base_bits, overlay_bits, steps)} did not compile to Base QIR'
-            raise SystemExit(msg)
-        expected = expected_base_gates(base_bits, overlay_bits)
-        counts = qir_gate_counts(qir)
-        if counts != expected:
-            msg = (
-                f'EntangleStack{(base_bits, overlay_bits, steps)} QIR gates {counts} '
-                f'differ from {expected}'
-            )
-            raise SystemExit(msg)
+        _check_base_qir_callable(
+            context,
+            'EntangleStack',
+            ns.EntangleStack,
+            (base_bits, overlay_bits, steps),
+            expected_base_gates(base_bits, overlay_bits),
+        )
+    for base_bits, overlay_bits, first_steps, second_steps in OVERLAP_QIR_WIDTHS:
+        _check_base_qir_callable(
+            context,
+            'MeasureLevelOverlap',
+            ns.MeasureLevelOverlap,
+            (base_bits, overlay_bits, first_steps, second_steps),
+            expected_overlap_base_gates(base_bits, overlay_bits),
+        )
+    for base_bits, overlay_bits, steps, setting_a, setting_b in CHSH_QIR_CASES:
+        _check_base_qir_callable(
+            context,
+            'SampleSpectralBellCHSH',
+            ns.SampleSpectralBellCHSH,
+            (base_bits, overlay_bits, steps, setting_a, setting_b),
+            expected_chsh_base_gates(base_bits, overlay_bits),
+        )
 
 
 def assert_fact_failure(

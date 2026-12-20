@@ -9,6 +9,7 @@ import Std.Math.PI;
 import Std.Measurement.MResetEachZ;
 
 export EntangleStack, PrepareSpectralBell, ApplyFractionalShift, ShiftAtLevel;
+export ApplyClock, ApplyShift, PrepareGeneralizedBell, MeasureLevelOverlap, SampleSpectralBellCHSH;
 
 // Rev-3 sampler for "Botge Quantum: Spectral Bell Sampling of Emote Pairs".
 // Labels in doc comments refer to quantum/docs/botge-quantum.tex.
@@ -103,4 +104,109 @@ operation EntangleStack(baseBits : Int, overlayBits : Int, steps : Int) : (Resul
     let (wide, narrow) = baseBits >= overlayBits ? (baseReg, overlayReg) | (overlayReg, baseReg);
     PrepareSpectralBell(wide, narrow, ShiftAtLevel(steps));
     return (MResetEachZ(baseReg), MResetEachZ(overlayReg));
+}
+
+/// # Summary
+/// Applies the discrete clock operator `Z_N = diag(omega_N^m)` on a little-endian register.
+///
+/// # Input
+/// ## reg
+/// Target register of length `n`, with `N = 2^n`.
+operation ApplyClock(reg : Qubit[]) : Unit is Adj + Ctl {
+    let unit = 2.0 * PI() / IntAsDouble(1 <<< Length(reg));
+    for (bit, wire) in Enumerated(reg) {
+        R1(unit * IntAsDouble(1 <<< bit), wire);
+    }
+}
+
+/// # Summary
+/// Applies the cyclic shift operator `X_N = U_1` on a little-endian register.
+///
+/// # Input
+/// ## reg
+/// Target register of length `n`, with `N = 2^n`.
+operation ApplyShift(reg : Qubit[]) : Unit is Adj + Ctl {
+    ApplyFractionalShift(1.0, reg);
+}
+
+/// # Summary
+/// Prepares the generalized Bell state `|+>^D (x) (I (x) X^a Z^b)|Phi_0>`.
+///
+/// # Input
+/// ## wide, narrow
+/// Wider and narrower registers, little-endian, with `Length(wide) >= Length(narrow)`.
+/// ## shiftIndex
+/// Shift exponent `a` in `X^a Z^b`.
+/// ## phaseIndex
+/// Clock exponent `b` in `X^a Z^b`.
+operation PrepareGeneralizedBell(
+    wide : Qubit[],
+    narrow : Qubit[],
+    shiftIndex : Int,
+    phaseIndex : Int
+) : Unit is Adj + Ctl {
+    let slack = Length(wide) - Length(narrow);
+    let unit = 2.0 * PI() * IntAsDouble(phaseIndex) / IntAsDouble(1 <<< Length(narrow));
+    ApplyToEachCA(H, wide);
+    for (control, target) in Zipped(wide[slack...], narrow) {
+        CNOT(control, target);
+    }
+    for (bit, wire) in Enumerated(narrow) {
+        R1(unit * IntAsDouble(1 <<< bit), wire);
+    }
+    ApplyFractionalShift(IntAsDouble(shiftIndex), narrow);
+}
+
+/// # Summary
+/// Loschmidt-echo witness for `|<Psi_{s_1} | Psi_{s_2}>|^2 = q_{s_2 - s_1}(0)` with no ancillas.
+///
+/// # Remarks
+/// Applies `PrepareSpectralBell(s_1)` followed by `Adjoint PrepareSpectralBell(s_2)` and measures
+/// every qubit in the `Z` basis under `TargetProfile.Base`. The all-`Zero` outcome probability
+/// equals the inter-level fidelity.
+operation MeasureLevelOverlap(
+    baseBits : Int,
+    overlayBits : Int,
+    firstSteps : Int,
+    secondSteps : Int
+) : (Result[], Result[]) {
+    CheckDomain(baseBits, overlayBits, firstSteps);
+    CheckDomain(baseBits, overlayBits, secondSteps);
+    use baseReg = Qubit[baseBits];
+    use overlayReg = Qubit[overlayBits];
+    let (wide, narrow) = baseBits >= overlayBits ? (baseReg, overlayReg) | (overlayReg, baseReg);
+    PrepareSpectralBell(wide, narrow, ShiftAtLevel(firstSteps));
+    Adjoint PrepareSpectralBell(wide, narrow, ShiftAtLevel(secondSteps));
+    return (MResetEachZ(baseReg), MResetEachZ(overlayReg));
+}
+
+/// # Summary
+/// Samples one zero-post-selection CHSH witness outcome pair from `|Psi_{s_L}>`.
+///
+/// # Remarks
+/// Rotates Alice's LSB of the entangled wide slice by `0` (`Z`) or `-pi/2` (`X`), and conjugates
+/// Bob's narrow LSB by `U_{s_L}` followed by `-pi/4` (`(Z + X)/sqrt(2)`) or `+pi/4`
+/// (`(Z - X)/sqrt(2)`), so `E(0,0) = E(0,1) = E(1,0) = +1/sqrt(2)` and `E(1,1) = -1/sqrt(2)`.
+operation SampleSpectralBellCHSH(
+    baseBits : Int,
+    overlayBits : Int,
+    steps : Int,
+    settingA : Bool,
+    settingB : Bool
+) : (Result, Result) {
+    CheckDomain(baseBits, overlayBits, steps);
+    use baseReg = Qubit[baseBits];
+    use overlayReg = Qubit[overlayBits];
+    let (wide, narrow) = baseBits >= overlayBits ? (baseReg, overlayReg) | (overlayReg, baseReg);
+    let slack = Length(wide) - Length(narrow);
+    let shift = ShiftAtLevel(steps);
+    PrepareSpectralBell(wide, narrow, shift);
+    let angleA = settingA ? -PI() / 2.0 | 0.0;
+    Ry(angleA, wide[slack]);
+    Adjoint ApplyFractionalShift(shift, narrow);
+    let angleB = settingB ? PI() / 4.0 | -PI() / 4.0;
+    Ry(angleB, narrow[0]);
+    let aliceResults = MResetEachZ(wide);
+    let bobResults = MResetEachZ(narrow);
+    return (aliceResults[slack], bobResults[0]);
 }
