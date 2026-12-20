@@ -75,13 +75,13 @@ fn closed_form_matches_dyadic_revivals_and_certified_nondyadic_windows() {
   assert!((talbot_pr_2d_exact(n, 1.0 / 32.0) - 256.0).abs() < 1e-12);
 
   // CertTalbot.lean exact non-dyadic windows (N = 16).
-  let certified = [
+  let windows = [
     (1.0 / 3.0, 18.747_251_5, 18.747_252_5, 5.041_651, 5.041_652),
     (1.0 / 5.0, 45.943_755_5, 45.943_756_5, 6.092_864, 6.092_865),
     (1.0 / 7.0, 82.897_371_5, 82.897_372_5, 6.835_764, 6.835_765),
     (1.0 / 10.0, 43.969_664_5, 43.969_665_5, 6.143_570, 6.143_571),
   ];
-  for (tau, pr_lo, pr_hi, h_lo, h_hi) in certified {
+  for (tau, pr_lo, pr_hi, h_lo, h_hi) in windows {
     let pr = talbot_pr_2d_exact(n, tau);
     let h = talbot_entropy_2d_exact(n, tau);
     assert!(

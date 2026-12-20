@@ -515,6 +515,31 @@ def entPosOk (skipIdx : ℕ) : ℕ → List Fiv → Bool
   | i, w :: ws =>
     (if i = skipIdx then true else decide (0 < w.lo)) && entPosOk skipIdx (i + 1) ws
 
+private lemma entPosOk_sound {q skipIdx : ℕ} (ws : List Fiv) :
+    ∀ (k : ℕ), entPosOk skipIdx k ws = true →
+      (∀ (i : ℕ), i < ws.length → ∀ (hb : k + i < 16),
+        (ws.getD i Fiv.zero).contains (talbotProb1D 4 (1 / (q : ℝ)) ⟨k + i, hb⟩)) →
+      ∀ (i : ℕ), i < ws.length → ∀ (hb : k + i < 16), k + i ≠ skipIdx →
+        0 < talbotProb1D 4 (1 / (q : ℝ)) ⟨k + i, hb⟩ := by
+  induction ws with
+  | nil => intro _ _ _ _ hi; simp at hi
+  | cons w ws ih =>
+    intro k hpos h i hi hb hne
+    simp only [entPosOk, Bool.and_eq_true] at hpos
+    cases i with
+    | zero =>
+      have hk_ne : k ≠ skipIdx := by simpa using hne
+      simp only [hk_ne, ↓reduceIte, decide_eq_true_eq] at hpos
+      have h0 := h 0 (by simp) (by omega)
+      simp only [List.getD_cons_zero] at h0
+      exact lt_of_lt_of_le (div_pos (Int.cast_pos.mpr hpos.1) scaleR_pos) h0.1
+    | succ i' =>
+      have htail := ih (k + 1) hpos.2 (fun j hj hbj => by
+        have := h (j + 1) (by simp [List.length_cons]; omega) (by omega)
+        simpa [List.getD_cons_succ, show k + 1 + j = k + (j + 1) by omega] using this)
+        i' (by simp [List.length_cons] at hi; omega) (by omega) (by omega)
+      simpa [show k + 1 + i' = k + (i' + 1) by omega] using htail
+
 private lemma sumEntList_sound {q skipIdx : ℕ}
     (hskip : ∀ h : skipIdx < 16, talbotProb1D 4 (1 / (q : ℝ)) ⟨skipIdx, h⟩ = 0)
     (ws : List Fiv) :
@@ -899,12 +924,28 @@ private theorem talbot_cert_tenth :
   exact checkTalbotMetrics_sound 0 (by decide) (by decide) hprob
     (fun _ => talbotProb1D_16_tenth_zero0) (by decide +kernel)
 
-/-- Bundled non-dyadic Talbot certificate at `N = 16` (`n = 4`): three exact zero sites and
-kernel-checked `PR₂` / `H₂` enclosures at `τ ∈ {1/3, 1/5, 1/7, 1/10}`. -/
+/-- Every site at `τ = 1/7`, `N = 16` has strictly positive probability (zero-free). -/
+theorem talbotProb1D_16_seventh_pos :
+    ∀ y : Fin 16, 0 < talbotProb1D 4 (1 / 7 : ℝ) y := by
+  have hsin : SinTblValid 7 sinTbl7 := checkSinTbl_sound (by decide) (by decide +kernel)
+  have hprob : ProbTblValid 7 probTbl7 := checkProbTbl_sound (by decide) hsin (by decide +kernel)
+  have hpos : entPosOk 16 0 probTbl7 = true := by decide +kernel
+  intro y
+  have h := entPosOk_sound (q := 7) probTbl7 0 hpos
+    (fun i _ hb => by
+      have := hprob.2 ⟨i, by omega⟩
+      simpa [Nat.cast_ofNat] using this)
+    y.1 (by rw [hprob.1]; exact y.isLt) (by omega) (by omega)
+  simpa [Nat.cast_ofNat] using h
+
+/-- Bundled non-dyadic Talbot certificate at `N = 16` (`n = 4`): three exact zero sites,
+strict positivity at `τ = 1/7`, and kernel-checked `PR₂` / `H₂` enclosures at
+`τ ∈ {1/3, 1/5, 1/7, 1/10}`. -/
 theorem prop_talbot_certificate :
     talbotProb1D 4 (1 / 3 : ℝ) ⟨8, by decide⟩ = 0 ∧
     talbotProb1D 4 (1 / 5 : ℝ) ⟨8, by decide⟩ = 0 ∧
     talbotProb1D 4 (1 / 10 : ℝ) ⟨0, by decide⟩ = 0 ∧
+    (∀ y : Fin 16, 0 < talbotProb1D 4 (1 / 7 : ℝ) y) ∧
     (((187472515 / 10000000 : ℝ) < talbotPR2D 4 (1 / 3 : ℝ) ∧
         talbotPR2D 4 (1 / 3 : ℝ) < 187472525 / 10000000) ∧
       ((5041651 / 1000000 : ℝ) < talbotEntropy2D 4 (1 / 3 : ℝ) ∧
@@ -924,6 +965,7 @@ theorem prop_talbot_certificate :
   ⟨talbotProb1D_16_third_zero8,
    talbotProb1D_16_fifth_zero8,
    talbotProb1D_16_tenth_zero0,
+   talbotProb1D_16_seventh_pos,
    talbot_cert_third,
    talbot_cert_fifth,
    talbot_cert_seventh,

@@ -574,6 +574,10 @@ theorem thm_talbot_gauss (n r : ℕ) (hn : 1 ≤ n) (hr : 2 ≤ r) (τ₁ τ₂ 
     quadProp n (τ₁ + τ₂) = quadProp n τ₁ * quadProp n τ₂ ∧
     quadProp n (τ₁ + 1) = quadProp n τ₁ ∧
     quadProp n τ₁ ∈ Matrix.unitaryGroup (Fin (2 ^ n)) ℂ ∧
+    (∀ y x : Fin (2 ^ n),
+      quadProp n τ₁ y x =
+        quadProp n τ₁ ⟨(y.1 + (2 ^ n - x.1)) % 2 ^ n, Nat.mod_lt _ (Nat.two_pow_pos n)⟩
+          ⟨0, Nat.two_pow_pos n⟩) ∧
     quadProp n (1 / 2) = shiftMatrix n ^ (2 ^ (n - 1)) ∧
     quadGaussSum p 2 = 0 ∧
     quadGaussSum p (2 ^ (r + 2)) = 2 * quadGaussSum p (2 ^ r) ∧
@@ -594,6 +598,7 @@ theorem thm_talbot_gauss (n r : ℕ) (hn : 1 ≤ n) (hr : 2 ≤ r) (τ₁ τ₂ 
    quadProp_add n τ₁ τ₂,
    quadProp_periodic n τ₁,
    quadProp_unitary n τ₁,
+   quadProp_circulant n τ₁,
    quadProp_half n hn,
    quadGaussSum_two_odd p hp,
    quadGaussSum_decimation p r hp hr,
@@ -604,8 +609,9 @@ theorem thm_talbot_gauss (n r : ℕ) (hn : 1 ≤ n) (hr : 2 ≤ r) (τ₁ τ₂ 
    landsberg_schaar_pow_two p r hp hr⟩
 
 /-- `thm:talbot-revival`: normalization, time-reversal symmetry, dyadic revival zero leakage and
-uniformity, `PR₂ = 4^r`, flat Rényi-`α` entropy, MUB chirp, Talbot–Bell Tsirelson/no-signaling
-and `I(B;O) = n - r`, entropic uncertainty range, Faulhaber variance, and Mandelstam–Tamm bound. -/
+uniformity, `PR₂ = 4^r`, flat Rényi-`α` entropy, MUB chirp, Talbot–Bell maximal entanglement and
+`I(B;O) = n - r`, momentum flatness, entropic uncertainty range, Faulhaber variance, and
+Mandelstam–Tamm speed limit. -/
 theorem thm_talbot_revival (n r : ℕ) (hn : 1 ≤ n) (hr1 : 1 ≤ r) (hrn : r ≤ n)
     (p : ℤ) (hp : Odd p) (τ : ℝ) (x y : Fin (2 ^ n)) (α : ℝ) (hα1 : α ≠ 1) :
     (∑ z : Fin (2 ^ n), talbotProb1D n τ z = 1) ∧
@@ -633,6 +639,8 @@ theorem thm_talbot_revival (n r : ℕ) (hn : 1 ≤ n) (hr1 : 1 ≤ r) (hrn : r �
       (((2 ^ n : ℕ) : ℂ)⁻¹) • (1 : Matrix (Fin (2 ^ n)) (Fin (2 ^ n)) ℂ)) ∧
     talbotBellMI n ((p : ℝ) / ((2 ^ (r + 1) : ℕ) : ℝ)) = ((n - r : ℕ) : ℝ) ∧
     talbotBellMI n ((1 : ℝ) / (2 * ((2 ^ n : ℕ) : ℝ))) = 0 ∧
+    (∀ m : Fin (2 ^ n),
+      ‖(fourierMatrix n * quadProp n τ) m ⟨0, Nat.two_pow_pos n⟩‖ ^ 2 = ((2 ^ n : ℕ) : ℝ)⁻¹) ∧
     ((n : ℝ) ≤ talbotEntropy1D n τ + (n : ℝ) ∧ talbotEntropy1D n τ + (n : ℝ) ≤ 2 * (n : ℝ)) ∧
     (((2 ^ n : ℕ) : ℝ)⁻¹ * ∑ m ∈ Finset.range (2 ^ n), (m : ℝ) ^ 2 = quadEnergyMean (2 ^ n) ∧
       ((2 ^ n : ℕ) : ℝ)⁻¹ *
@@ -657,6 +665,7 @@ theorem thm_talbot_revival (n r : ℕ) (hn : 1 ≤ n) (hr1 : 1 ≤ r) (hrn : r �
    (talbotBell_maximal_entanglement n hn τ).1,
    talbotBellMI_dyadic n r hr1 hrn p hp,
    talbotBellMI_mub_zero n hn,
+   talbot_momentum_flat n τ,
    talbot_entropic_uncertainty_range n τ,
    quad_energy_mean_var (2 ^ n) (Nat.two_pow_pos n),
    talbot_mandelstam_tamm n τ⟩
@@ -677,6 +686,15 @@ theorem thm_talbot_circuit (n m j k M : ℕ) (hm : m < 2 ^ n) (τ : ℝ) (p : �
       amplitudeScale (2 ^ n) ∧
     optimalQuadDepth 4 = 3 ∧
     edgeLayer n j k < optimalQuadDepth n ∧
+    (∀ j₁ k₁ j₂ k₂, j₁ < k₁ → k₁ < n → j₂ < k₂ → k₂ < n →
+      (j₁, k₁) ≠ (j₂, k₂) → (j₁ = j₂ ∨ j₁ = k₂ ∨ k₁ = j₂ ∨ k₁ = k₂) →
+      edgeLayer n j₁ k₁ ≠ edgeLayer n j₂ k₂) ∧
+    (∀ (d : ℕ) (c : ℕ → ℕ → ℕ),
+      (∀ j' k', j' < k' → k' < n → c j' k' < d) →
+      (∀ j₁ k₁ j₂ k₂, j₁ < k₁ → k₁ < n → j₂ < k₂ → k₂ < n →
+        (j₁, k₁) ≠ (j₂, k₂) → (j₁ = j₂ ∨ j₁ = k₂ ∨ k₁ = j₂ ∨ k₁ = k₂) →
+        c j₁ k₁ ≠ c j₂ k₂) →
+      optimalQuadDepth n ≤ d) ∧
     ((r ≤ j + k →
         Complex.exp (-4 * Real.pi * Complex.I * ((p : ℂ) / ((2 ^ (r + 1) : ℕ) : ℂ)) *
           ((2 ^ (j + k) : ℕ) : ℂ)) = 1) ∧
@@ -694,16 +712,20 @@ theorem thm_talbot_circuit (n m j k M : ℕ) (hm : m < 2 ^ n) (τ : ℝ) (p : �
    qft_apply_zero n y,
    optimalQuadDepth_four,
    edgeLayer_lt_optimalQuadDepth n j k hjk hkn,
+   edgeLayer_proper n,
+   optimalQuadDepth_lower_bound n,
    talbot_dyadic_gate_cancellation p r j k,
    talbot2D_gate_counts_four,
    hoeffding_binomial_upper M hq0 hq1 hε⟩
 
-/-- `prop:talbot-certificate`: three exact zero sites and kernel-checked `2⁻⁸⁰` `PR₂` / `H₂`
-enclosures at `τ ∈ {1/3, 1/5, 1/7, 1/10}` for `N = 16` (`n = 4`). -/
+/-- `prop:talbot-certificate`: three exact zero sites, strict positivity at `τ = 1/7`, and
+kernel-checked `2⁻⁸⁰` `PR₂` / `H₂` enclosures at `τ ∈ {1/3, 1/5, 1/7, 1/10}` for `N = 16`
+(`n = 4`). -/
 theorem prop_talbot_certificate :
     talbotProb1D 4 (1 / 3 : ℝ) ⟨8, by decide⟩ = 0 ∧
     talbotProb1D 4 (1 / 5 : ℝ) ⟨8, by decide⟩ = 0 ∧
     talbotProb1D 4 (1 / 10 : ℝ) ⟨0, by decide⟩ = 0 ∧
+    (∀ y : Fin 16, 0 < talbotProb1D 4 (1 / 7 : ℝ) y) ∧
     (((187472515 / 10000000 : ℝ) < talbotPR2D 4 (1 / 3 : ℝ) ∧
         talbotPR2D 4 (1 / 3 : ℝ) < 187472525 / 10000000) ∧
       ((5041651 / 1000000 : ℝ) < talbotEntropy2D 4 (1 / 3 : ℝ) ∧
