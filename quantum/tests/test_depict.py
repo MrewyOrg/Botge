@@ -7,6 +7,7 @@ import io
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -150,6 +151,86 @@ class DepictTests(unittest.TestCase):
             depict.render_talbot_sweep_webp([], None, 'Pog')
         with self.assertRaises(ValueError):
             depict.render_talbot_carpet_png([])
+
+    def test_decode_rejects_over_64_frames(self) -> None:
+        """Animated sprites with more than 64 frames are rejected."""
+        buf = io.BytesIO()
+        first = Image.new('RGBA', (4, 4), (0, 0, 0, 255))
+        extras = [
+            Image.new('RGBA', (4, 4), ((idx * 37) % 256, (idx * 73) % 256, (idx * 17) % 256, 255))
+            for idx in range(1, 66)
+        ]
+        first.save(
+            buf,
+            format='WEBP',
+            save_all=True,
+            append_images=extras,
+            duration=20,
+            loop=0,
+            lossless=True,
+        )
+        payload = base64.b64encode(buf.getvalue()).decode('ascii')
+        with self.assertRaisesRegex(ValueError, '64 frames'):
+            depict.decode_sprite(payload, 16)
+
+    def test_render_branches_zero_grid_matching_tile_and_budgets(self) -> None:
+        """Exercise zero-count grid, exact-size tile, PNG quantize, WebP fallback, and mismatch."""
+        zero_frame = depict.TalbotRenderFrame(
+            tau_label='0',
+            tau=0.0,
+            grid_size=4,
+            x_counts=(0, 0, 0, 0),
+            y_counts=(0, 0, 0, 0),
+            grid=tuple((0,) * 4 for _ in range(4)),
+            pr_2d=0.0,
+            entropy_2d=0.0,
+            regime='empty',
+        )
+        empty_png = depict.render_talbot_frame_png(zero_frame, None, 'Zero', size=1)
+        self.assertTrue(empty_png.startswith(depict.PNG_MAGIC))
+
+        # Exact matching tile size fast-path (`_sprite_for_tile`): size 1 single-site => 112px.
+        single = _single_site_frame('0', 0.0, size=16)
+        tile_px = int(depict.SIZE_CANVAS[1] * depict.HERO_SCALE_ONE)
+        exact_clip = depict.decode_sprite(
+            base64.b64encode(_make_png_bytes(tile_px, tile_px)).decode('ascii'),
+            tile_px,
+        )
+        exact_png = depict.render_talbot_frame_png(single, exact_clip, 'Exact', size=1)
+        self.assertTrue(exact_png.startswith(depict.PNG_MAGIC))
+
+        # PNG quantize fallback and budget failure via public `render_talbot_frame_png`.
+        with (
+            patch.object(depict, 'MAX_PNG_BYTES', 5),
+            self.assertRaisesRegex(RuntimeError, 'png exceeds'),
+        ):
+            depict.render_talbot_frame_png(single, None, 'Over', size=1)
+
+        # WebP fallback quality and budget failure.
+        big = b'R' * (depict.MAX_WEBP_BYTES + 1)
+        small = b'RIFF\x00\x00\x00\x00WEBPok'
+        with patch.object(depict, '_encode_webp', side_effect=[big, small]):
+            self.assertEqual(depict.render_talbot_sweep_webp([single], None, 'Pog'), small)
+        with (
+            patch.object(depict, '_encode_webp', return_value=big),
+            self.assertRaisesRegex(RuntimeError, 'exceeds 2 MiB'),
+        ):
+            depict.render_talbot_sweep_webp([single], None, 'Pog')
+
+        # Mismatched marginal length inside carpet raises ValueError.
+        bad_frame = depict.TalbotRenderFrame(
+            tau_label='0',
+            tau=0.0,
+            grid_size=4,
+            x_counts=(1, 0),
+            y_counts=(1, 0),
+            grid=tuple((0,) * 4 for _ in range(4)),
+            pr_2d=1.0,
+            entropy_2d=0.0,
+            regime='bad',
+        )
+        with self.assertRaisesRegex(ValueError, 'inconsistent marginal'):
+            depict.render_talbot_carpet_png([bad_frame])
 
 
 if __name__ == '__main__':

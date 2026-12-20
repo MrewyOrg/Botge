@@ -347,9 +347,22 @@ async fn posts_talbot_requests_and_maps_budget_exhaustion() -> Result<()> {
   );
   let exhausted_server = TestServer::start(exhausted).await?;
   let exhausted_client = QuantumClient::new(&exhausted_server.origin, None)?;
+  let logs = TestLogs::default();
+  let _logging = tracing::subscriber::set_default(logs.subscriber());
+  let held = exhausted_client.in_flight.acquire_many(4).await?;
+  assert_eq!(
+    exhausted_client.talbot(&plan.request(None)).await,
+    Err(QuantumError::Busy)
+  );
+  drop(held);
   assert_eq!(
     exhausted_client.talbot(&plan.request(None)).await,
     Err(QuantumError::Exhausted)
+  );
+  assert!(
+    logs
+      .text()?
+      .contains("quantum talbot sidecar request failed")
   );
   Ok(())
 }
