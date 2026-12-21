@@ -36,5 +36,5 @@ app.command(
 app.command(
     'botge_dev.ci.smoke_sidecar:smoke_sidecar_command',
     name='smoke-sidecar',
-    help='Smoke-test a built science sidecar container image.',
+    help='Smoke-test a built sidecar container image.',
 )
