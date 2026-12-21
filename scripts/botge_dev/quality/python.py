@@ -25,6 +25,8 @@ SOURCES = (
     'analysis/proofs/symbolic',
     'quantum/proofs/symbolic',
     'chemistry/proofs/symbolic',
+    'robotics/proofs/symbolic',
+    'orbital/proofs/symbolic',
     'pqc/proofs/symbolic',
 )
 
@@ -32,6 +34,8 @@ LEGACY_EXTRA_PATHS = (
     'analysis/proofs/symbolic',
     'quantum/proofs/symbolic',
     'chemistry/proofs/symbolic',
+    'robotics/proofs/symbolic',
+    'orbital/proofs/symbolic',
     'pqc/proofs/symbolic',
     'tests/python',
 )
@@ -45,6 +49,8 @@ def measured_sources(root: Path) -> list[Path]:
             *root.glob('analysis/proofs/symbolic/*.py'),
             *root.glob('quantum/proofs/symbolic/*.py'),
             *root.glob('chemistry/proofs/symbolic/*.py'),
+            *root.glob('robotics/proofs/symbolic/*.py'),
+            *root.glob('orbital/proofs/symbolic/*.py'),
             *root.glob('pqc/proofs/symbolic/*.py'),
         )
     )

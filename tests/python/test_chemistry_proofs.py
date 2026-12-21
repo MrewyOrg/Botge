@@ -4,14 +4,15 @@ import re
 import subprocess
 import sys
 import types
+from dataclasses import replace
 from pathlib import Path
-from unittest.mock import ANY, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from botge_dev.core.paths import repo_root
 from botge_dev.proofs import chemistry as chem_check
 from botge_dev.proofs import chemistry_tex as chem_tex
-from botge_dev.proofs import common
+from botge_dev.proofs import common, vertical
 
 REPO = repo_root()
 REAL_RUST_ATLAS = REPO / 'crates' / 'botge-chemistry' / 'src' / 'atlas.rs'
@@ -336,8 +337,8 @@ def test_chemistry_leanchecker_modules_and_export_spec(tmp_path: Path) -> None:
     spec_path.write_text('{"ok": true}\n', encoding='utf-8')
     ok_spec_proc = subprocess.CompletedProcess[str](['lake'], 0, stdout='{"ok": true}\n', stderr='')
     with (
-        patch.object(chem_check, 'run_proof_cmd') as spec_run,
-        patch.object(chem_check.subprocess, 'run', return_value=ok_spec_proc),
+        patch.object(vertical, 'run_proof_cmd') as spec_run,
+        patch.object(vertical.subprocess, 'run', return_value=ok_spec_proc),
     ):
         chem_check.verify_export_spec(tmp_path, lake='lake')
     spec_run.assert_called_once_with(
@@ -347,8 +348,8 @@ def test_chemistry_leanchecker_modules_and_export_spec(tmp_path: Path) -> None:
 
     drift_proc = subprocess.CompletedProcess[str](['lake'], 0, stdout='{"ok": false}\n', stderr='')
     with (
-        patch.object(chem_check, 'run_proof_cmd'),
-        patch.object(chem_check.subprocess, 'run', return_value=drift_proc),
+        patch.object(vertical, 'run_proof_cmd'),
+        patch.object(vertical.subprocess, 'run', return_value=drift_proc),
         pytest.raises(SystemExit, match='out of sync'),
     ):
         chem_check.verify_export_spec(tmp_path, lake='lake')
@@ -358,12 +359,13 @@ def test_check_chemistry_stages_and_scan_lean_cli() -> None:
     """Stage runners, tool lookup, and `scan-lean` / `--only` work cleanly."""
     ok = subprocess.CompletedProcess[str](['cmd'], 0)
     fail_proc = subprocess.CompletedProcess[str](['cmd'], 2)
+    tex_mock = MagicMock()
     with (
-        patch.object(chem_check, 'require_tool', return_value='/usr/bin/fake'),
+        patch.object(vertical, 'require_tool', return_value='/usr/bin/fake'),
         patch.object(common.subprocess, 'run', return_value=ok) as run_mock,
-        patch.object(chem_check, 'verify_chemistry_tex') as tex_mock,
-        patch.object(chem_check, 'verify_export_spec') as export_mock,
-        patch.object(chem_check, 'run_paranoid_checkers') as paranoid_mock,
+        patch.object(chem_check, 'SPEC', replace(chem_check.SPEC, tex_verifier=tex_mock)),
+        patch.object(vertical, 'verify_export_spec') as export_mock,
+        patch.object(vertical, 'run_paranoid_checkers') as paranoid_mock,
         patch.object(common, 'require_tool', return_value='lake'),
     ):
         chem_check.check_lean(REPO)
@@ -378,7 +380,7 @@ def test_check_chemistry_stages_and_scan_lean_cli() -> None:
     assert paranoid_mock.call_count == 2
 
     with (
-        patch.object(chem_check.common, 'scan_lean', return_value=['bad.lean:1: `sorry`']),
+        patch.object(vertical.common, 'scan_lean', return_value=['bad.lean:1: `sorry`']),
         pytest.raises(SystemExit, match='`sorry`'),
     ):
         chem_check.check_lean(REPO)

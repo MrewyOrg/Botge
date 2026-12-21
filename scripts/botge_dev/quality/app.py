@@ -28,3 +28,8 @@ app.command(
     name='latex',
     help='Run static, ChkTeX, LaCheck, dark/light LaTeX builds, log, dir, and PDF audits.',
 )
+app.command(
+    'botge_dev.quality.sidecar:sidecar_command',
+    name='sidecar',
+    help='Run Ruff, Pyright, pytest, and 90% branch coverage for one science sidecar.',
+)
