@@ -51,6 +51,9 @@ fn default_answer() -> Value {
     "product_smiles": "O=C1OC(=O)C2CC=CCC12",
     "product_formula": "C8H8O3",
     "product_mw": 152.15,
+    "product_ihd": 5,
+    "delta_rings": 1,
+    "delta_pi": -2,
     "inchi_key": "KEY123",
     "base_index": 2,
     "overlay_index": 0,
@@ -744,7 +747,7 @@ async fn quantum_subcommand_supports_optional_reactants() -> Result<()> {
     )
     .await?;
   assert!(
-    matches!(&both_omitted, Reaction::Reacted { caption, .. } if caption.contains("Grover-5") && caption.contains("Hückel-4 (s=3)")),
+    matches!(&both_omitted, Reaction::Reacted { caption, .. } if caption.contains("Grover-5") && caption.contains("Hückel-4 (s=3, Δε=")),
     "unexpected outcome: {both_omitted:?}"
   );
 
@@ -782,7 +785,7 @@ async fn quantum_subcommand_supports_optional_reactants() -> Result<()> {
     )
     .await?;
   assert!(
-    matches!(&both_given, Reaction::Reacted { caption, .. } if !caption.contains("Grover-5") && caption.contains("Hückel-4 (s=2)")),
+    matches!(&both_given, Reaction::Reacted { caption, .. } if !caption.contains("Grover-5") && caption.contains("Hückel-4 (s=2, Δε=")),
     "unexpected outcome: {both_given:?}"
   );
 

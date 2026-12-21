@@ -15,8 +15,8 @@ mod types;
 
 #[doc(inline)]
 pub use atlas::{
-  ATLAS_SIZE, AtlasIndex, SubstrateInfo, active_mask, can_react, can_react_any, compat_mask,
-  huckel_params, substrate, substrate_index,
+  ATLAS_SIZE, AtlasIndex, HuckelSpectrum, SubstrateInfo, active_mask, can_react, can_react_any,
+  compat_mask, huckel_params, huckel_spectrum, substrate, substrate_index,
 };
 #[doc(inline)]
 pub use budget::{Budget, BudgetError};

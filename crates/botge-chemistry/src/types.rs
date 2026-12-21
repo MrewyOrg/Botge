@@ -170,6 +170,9 @@ pub struct QuantumHuckelRequest {
   pub trotter_steps: u8,
   /// Measured single-site π-electron occupations in `[0.0, 1.0]` summing to `2.0`.
   pub site_densities: [f64; 4],
+  /// Exact closed-form 4-site Hückel HOMO–LUMO gap in units of `|β|`.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub homo_lumo_gap: Option<f64>,
 }
 
 /// JSON request payload sent to `POST /v1/react`.
@@ -208,6 +211,12 @@ pub enum ReactResponse {
     product_formula: String,
     /// Rounded average molecular weight in g/mol.
     product_mw: f64,
+    /// Exact product index of hydrogen deficiency (`β₁ + Π`).
+    product_ihd: u16,
+    /// Change in cyclomatic ring count (`β₁(P) - β₁(A) - β₁(B)`).
+    delta_rings: i16,
+    /// Change in π-bond count (`Π(P) - Π(A) - Π(B)`).
+    delta_pi: i16,
     /// Standard `InChIKey` of the product.
     inchi_key: String,
     /// Projected base emote index in `[0, M_b)`.

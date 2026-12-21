@@ -317,8 +317,13 @@ def test_chemistry_leanchecker_modules_and_export_spec(tmp_path: Path) -> None:
     assert modules == (
         'BotgeChemLean.Budget',
         'BotgeChemLean.Commutativity',
+        'BotgeChemLean.HuckelTheory',
+        'BotgeChemLean.MolecularGraph',
+        'BotgeChemLean.Paper',
         'BotgeChemLean.Projection',
+        'BotgeChemLean.ProjectionTheory',
         'BotgeChemLean.QuantumChemistry',
+        'BotgeChemLean.ReactionNetwork',
         'BotgeChemLean.Stoichiometry',
     )
 

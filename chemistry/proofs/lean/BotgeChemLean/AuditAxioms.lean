@@ -31,7 +31,22 @@ def texLabels : List (String × List Name) := [
   ("thm:projection", [`BotgeChemLean.thm_4_2_projection_bounds,
     `BotgeChemLean.thm_4_2_projection_avoids]),
   ("prop:chem-certificate", [`BotgeChemLean.prop_5_1_table_totals]),
-  ("thm:chem-grover-coverage", [`BotgeChemLean.thm_chem_grover_coverage])]
+  ("thm:chem-grover-coverage", [`BotgeChemLean.thm_chem_grover_coverage]),
+  ("thm:nitrogen-rule", [`BotgeChemLean.thm_nitrogen_rule]),
+  ("thm:ihd-cyclomatic", [`BotgeChemLean.thm_ihd_cyclomatic]),
+  ("thm:reaction-ihd", [`BotgeChemLean.thm_reaction_ihd_conservation]),
+  ("prop:atlas-topology", [`BotgeChemLean.thm_atlas_32_topology]),
+  ("thm:compat-components", [`BotgeChemLean.thm_compat_components]),
+  ("thm:bipartite-regimes", [`BotgeChemLean.thm_explicit_bipartite_and_loops]),
+  ("thm:stoich-nullspace", [`BotgeChemLean.thm_stoich_nullspace]),
+  ("thm:atlas-grover-hit", [`BotgeChemLean.thm_atlas_grover_exact_hit]),
+  ("thm:coulson-rushbrooke", [`BotgeChemLean.thm_coulson_rushbrooke]),
+  ("thm:polyene-spectrum", [`BotgeChemLean.thm_polyene_spectrum]),
+  ("thm:huckel-4n2", [`BotgeChemLean.thm_huckel_4n_plus_2]),
+  ("thm:fock16-conservation", [`BotgeChemLean.thm_fock16_conservation]),
+  ("thm:gershgorin-trotter", [`BotgeChemLean.thm_gershgorin_and_trotter]),
+  ("thm:proj-single", [`BotgeChemLean.thm_projection_pushforward_single]),
+  ("thm:proj-two", [`BotgeChemLean.thm_projection_pushforward_two])]
 
 /-- Whether a declaration belongs to a `BotgeChemLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

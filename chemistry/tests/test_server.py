@@ -108,6 +108,9 @@ class ServerTests(unittest.TestCase):
             body = res.json()
             self.assertEqual(body['outcome'], 'reacted')
             self.assertEqual(body['reaction_id'], 'diels_alder')
+            self.assertEqual(body['product_ihd'], 5)
+            self.assertEqual(body['delta_rings'], 1)
+            self.assertEqual(body['delta_pi'], -2)
             self.assertNotIn(body['base_index'], (0, 1))
             b64 = cast('str', body['diagram_png_b64'])
             self.assertTrue(base64.b64decode(b64, validate=True).startswith(b'\x89PNG\r\n\x1a\n'))
@@ -125,6 +128,7 @@ class ServerTests(unittest.TestCase):
                         'circuit_label': 'Q# Huckel-4',
                         'trotter_steps': 2,
                         'site_densities': [0.5, 0.5, 0.5, 0.5],
+                        'homo_lumo_gap': 1.24,
                     },
                 },
             )
@@ -146,6 +150,18 @@ class ServerTests(unittest.TestCase):
                     'circuit_label': 'ok',
                     'trotter_steps': 2,
                     'site_densities': [0.4, 0.4, 0.4, 0.4],
+                },
+                {
+                    'circuit_label': 'ok',
+                    'trotter_steps': 2,
+                    'site_densities': [0.5] * 4,
+                    'homo_lumo_gap': 0.0,
+                },
+                {
+                    'circuit_label': 'ok',
+                    'trotter_steps': 2,
+                    'site_densities': [0.5] * 4,
+                    'homo_lumo_gap': 25.0,
                 },
                 {
                     'circuit_label': 'ok',

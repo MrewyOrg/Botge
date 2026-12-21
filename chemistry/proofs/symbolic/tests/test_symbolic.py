@@ -59,6 +59,13 @@ class ChemistrySymbolicTests(unittest.TestCase):
         heat[1] ^= 1 << 8
         self.assertFalse(sym.verify_grover_coverage_z3((heat, acid, base, pd)))
 
+    def test_part_two_symbolic_checks_pass(self) -> None:
+        """All Part II topology, network, Hückel, and projection symbolic proofs pass."""
+        self.assertTrue(sym.verify_molecular_topology_z3())
+        sym.verify_reaction_network_sympy()
+        sym.verify_huckel_theory_sympy()
+        sym.verify_projection_theory_sympy()
+
 
 if __name__ == '__main__':
     unittest.main()

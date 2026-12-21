@@ -46,6 +46,7 @@ class QuantumHuckelSpec:
     circuit_label: str
     trotter_steps: int
     site_densities: tuple[float, float, float, float]
+    homo_lumo_gap: float | None = None
 
 
 def _prepared_copy(mol: Chem.Mol) -> Chem.Mol:
@@ -150,9 +151,14 @@ def _draw_huckel_strip(drawer: rdMolDraw2D.MolDraw2DCairo, spec: QuantumHuckelSp
         1,
     )
     _set_colour(drawer, ACCENT_BLUE)
+    right_label = (
+        f'gap={spec.homo_lumo_gap:.2f} | sum n={sum(spec.site_densities):.2f}'
+        if spec.homo_lumo_gap is not None
+        else f'sum n={sum(spec.site_densities):.2f}'
+    )
     _draw_string(
         drawer,
-        f'sum n={sum(spec.site_densities):.2f}',
+        right_label,
         Point2D(DIAGRAM_WIDTH - 10, DIAGRAM_HEIGHT + 12),
         2,
     )

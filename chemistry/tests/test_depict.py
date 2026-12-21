@@ -64,10 +64,24 @@ class DepictTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(direct_b64, validate=True), direct)
         self.assertEqual(render_chemistry_reaction_png(mol_a, mol_b, product), direct)
 
+        spec_no_gap = QuantumHuckelSpec(
+            circuit_label='Q# Huckel-4',
+            trotter_steps=2,
+            site_densities=(0.0, 0.5, 0.75, 0.75),
+        )
+        no_gap_png = render_chemistry_reaction_png(
+            mol_a,
+            mol_b,
+            product,
+            quantum_huckel=spec_no_gap,
+        )
+        self.assertTrue(no_gap_png.startswith(PNG_MAGIC))
+
         spec = QuantumHuckelSpec(
             circuit_label='Q# Huckel-4',
             trotter_steps=2,
             site_densities=(0.0, 0.5, 0.75, 0.75),
+            homo_lumo_gap=1.24,
         )
         quantum_png = render_chemistry_reaction_png(mol_a, mol_b, product, quantum_huckel=spec)
         self.assertTrue(quantum_png.startswith(PNG_MAGIC))

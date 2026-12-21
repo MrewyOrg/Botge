@@ -1,9 +1,10 @@
 # Botge organic chemistry sidecar
 
 CPU-only RDKit bimolecular reaction engine over a 32-substrate organic atlas and eight
-heavy-atom-balanced SMARTS templates, pure RDKit Cairo reaction + Hückel-4 π-density renderer
-(`depict.py`), FastAPI sidecar (`server.py`), and formal proofs (`proofs/`, exporting
-`proofs/spec.json` and checking all 5,120 triples plus 32-substrate Grover-5 coverage).
+heavy-atom-balanced SMARTS templates (with exact 7-element conservation, product `IHD`, and
+`(ΔR, Δπ)` deltas), pure RDKit Cairo reaction + Hückel-4 π-density/gap renderer (`depict.py`),
+FastAPI sidecar (`server.py`), and Part I/II formal proofs (`proofs/`, 10 `BotgeChemLean` modules,
+23 `.tex` labels, exporting `proofs/spec.json` and certifying all 5,120 triples).
 
 ## Quick commands
 

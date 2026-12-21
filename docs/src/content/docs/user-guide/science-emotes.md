@@ -43,7 +43,8 @@ providing `tau` renders a single-frame PNG (`1,024` shots).
 Reacts two catalog emotes under organic chemistry rules using the CPU-only RDKit sidecar.
 `/react-emote` has two subcommands: `classical` (registered whenever the chemistry sidecar is
 configured) and `quantum` (registered only when both the chemistry and quantum sidecars are
-configured).
+configured). Reaction captions report the product formula, molecular weight, exact index of hydrogen
+deficiency (`IHD`), and any non-zero ring or π-bond delta (`ΔR`, `Δπ`).
 
 ### `/react-emote classical`
 
@@ -62,10 +63,11 @@ Reacts two specified catalog emotes directly, with mutual partner and condition 
 Couples Botge's quantum and chemistry sidecars without sidecar-to-sidecar calls or classical RNG
 fallback (any quantum sidecar error fails closed ephemerally). Omitted reactants are selected via
 5-qubit Grover search (`SampleGroverMask5`) over the 32-substrate compatibility bitmask
-(guaranteeing at least `63/100` first-shot hit probability across every chemistry partner row,
-`1–12` partners, and exact `1.0` at `8` partners). Every reaction also runs a 4-qubit half-filled
-Trotterized Hückel circuit (`SampleHuckel4`) using symmetric Streitwieser heteroatom parameters and
-overlays the measured π-electron site densities directly onto a `320×160` RDKit Cairo PNG strip.
+(guaranteeing at least `27/32` worst-case and `4010665/4194304` ≈ `95.6%` mean first-shot hit
+probability across the 32-substrate atlas, and exact `1.0` at `8` partners). Every reaction also
+runs a 4-qubit half-filled Trotterized Hückel circuit (`SampleHuckel4`) using symmetric Streitwieser
+heteroatom parameters, computes the exact 4-site frontier HOMO–LUMO gap (`Δε`), and overlays both
+the gap and the measured π-electron site densities directly onto a `320×160` RDKit Cairo PNG strip.
 
 | Option          | Type    | Default | Description                                                |
 | --------------- | ------- | ------- | ---------------------------------------------------------- |
