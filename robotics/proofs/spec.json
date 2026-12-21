@@ -33,7 +33,9 @@
     "alpha": "83/400",
     "beta": "4/125",
     "gamma": "27/500",
-    "gravity": "981/100"
+    "gravity": "981/100",
+    "max_column_nudge": "1/100",
+    "max_park_kick": "1/2"
   },
   "bounds": {
     "col_gap_min": "3/100",
@@ -67,7 +69,9 @@
     "BotgeRoboticsLean.Paper.thm_coriolis_passivity",
     "BotgeRoboticsLean.Paper.thm_lyapunov_stability",
     "BotgeRoboticsLean.Paper.thm_quintic_clearance",
-    "BotgeRoboticsLean.Paper.prop_robotics_certificate"
+    "BotgeRoboticsLean.Paper.prop_robotics_certificate",
+    "BotgeRoboticsLean.Paper.thm_nudged_envelope",
+    "BotgeRoboticsLean.Paper.thm_legal_pick_orders"
   ],
   "theorems": [
     { "tex": "def:compose-layout", "lean": "BotgeRoboticsLean.Paper.def_compose_layout" },
@@ -90,6 +94,8 @@
     {
       "tex": "prop:robotics-certificate",
       "lean": "BotgeRoboticsLean.Paper.prop_robotics_certificate"
-    }
+    },
+    { "tex": "thm:nudged-envelope", "lean": "BotgeRoboticsLean.Paper.thm_nudged_envelope" },
+    { "tex": "thm:legal-pick-orders", "lean": "BotgeRoboticsLean.Paper.thm_legal_pick_orders" }
   ]
 }

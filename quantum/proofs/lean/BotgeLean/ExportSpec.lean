@@ -210,7 +210,9 @@ def buildSpecJson : String :=
     , ("thm:talbot-gauss", Lean.Json.str "BotgeLean.Paper.thm_talbot_gauss")
     , ("thm:talbot-revival", Lean.Json.str "BotgeLean.Paper.thm_talbot_revival")
     , ("thm:talbot-circuit", Lean.Json.str "BotgeLean.Paper.thm_talbot_circuit")
-    , ("prop:talbot-certificate", Lean.Json.str "BotgeLean.Paper.prop_talbot_certificate") ]
+    , ("prop:talbot-certificate", Lean.Json.str "BotgeLean.Paper.prop_talbot_certificate")
+    , ("thm:quad-ghz", Lean.Json.str "BotgeLean.Paper.thm_quad_ghz")
+    , ("thm:qaoa-schedule", Lean.Json.str "BotgeLean.Paper.thm_qaoa_schedule") ]
   let talbot := Lean.Json.mkObj
     [ ("default_bits", Lean.Json.num 4)
     , ("grid_size", Lean.Json.num 16)

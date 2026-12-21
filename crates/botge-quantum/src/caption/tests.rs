@@ -31,6 +31,10 @@ fn names_the_circuit_and_both_emotes() {
     overlay: &overlay,
     qubits: 16,
     steps: Steps::default(),
+    base_index: 0,
+    overlay_index: 0,
+    base_bits: 10,
+    overlay_bits: 6,
   };
   assert_eq!(
     selection.to_string(),
@@ -58,6 +62,10 @@ fn strips_backticks_and_truncates_long_names() {
     overlay: &overlay,
     qubits: 3,
     steps: Steps::default(),
+    base_index: 0,
+    overlay_index: 0,
+    base_bits: 2,
+    overlay_bits: 1,
   }
   .to_string();
   assert!(caption.starts_with("Drew `ab` with overlay `"), "{caption}");

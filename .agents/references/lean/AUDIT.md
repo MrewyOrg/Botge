@@ -14,9 +14,10 @@ Reviewed 2026-11-26 (and expanded 2026-12-14 across all four Lean suites) agains
 | Suite     | Root library        | Spec / trace parity          | Audited scope      | CI      |
 | --------- | ------------------- | ---------------------------- | ------------------ | ------- |
 | Core      | `BotgeCoreLean`     | Conformance + catalog        | 26 milestones      | Always  |
-| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 20 .tex + Cert*    | Full CI |
+| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 22 .tex + Cert*    | Full CI |
 | Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 7 .tex (10 thms)   | Full CI |
 | Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 35 .tex + SU3*Data | Full CI |
+| Robotics  | `BotgeRoboticsLean` | `robotics/proofs/spec.json`  | 14 .tex            | Full CI |
 
 Full CI (`--paranoid` on Mathlib suites) runs on `main` release PRs, the weekly Sunday schedule, and
 manual `workflow_dispatch`.
@@ -207,3 +208,9 @@ Each `texLabels` entry in `AuditAxioms.lean` maps one `.tex` label to its consol
 - `prop:talbot-certificate`: `BotgeLean.Paper.prop_talbot_certificate` proves three exact
   antipodal-cancellation zero sites (`(1/3, 8)`, `(1/5, 8)`, `(1/10, 0)`) and kernel-checked `2⁻⁸⁰`
   `PR₂`/`H₂` enclosures at `τ ∈ {1/3, 1/5, 1/7, 1/10}`, `N = 16` (`CertTalbot.lean`).
+- `thm:quad-ghz`: `BotgeLean.Paper.thm_quad_ghz` proves the 3-Fejér factorization and uniform
+  `2^{-n_max}` wide marginal of the 4-party Spectral GHZ state plus the `2(n_b + n_o) ≤ 16` qubit
+  budget (`QuadGHZ.lean`).
+- `thm:qaoa-schedule`: `BotgeLean.Paper.thm_qaoa_schedule` proves depth-1 GM-QAOA-1 probability
+  normalization, the universal improvement bound `E[C] ≤ c̄ - (15/64) Var(C)` at `γ = 3/4`,
+  `β = -π/2`, and zero-ancilla Gray-code Walsh–Hadamard gate counts (`QaoaSchedule.lean`).

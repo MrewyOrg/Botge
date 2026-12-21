@@ -46,7 +46,9 @@ def texLabels : List (String × List Name) := [
   ("thm:coriolis-passivity", [`BotgeRoboticsLean.Paper.thm_coriolis_passivity]),
   ("thm:lyapunov-stability", [`BotgeRoboticsLean.Paper.thm_lyapunov_stability]),
   ("thm:quintic-clearance", [`BotgeRoboticsLean.Paper.thm_quintic_clearance]),
-  ("prop:robotics-certificate", [`BotgeRoboticsLean.Paper.prop_robotics_certificate])]
+  ("prop:robotics-certificate", [`BotgeRoboticsLean.Paper.prop_robotics_certificate]),
+  ("thm:nudged-envelope", [`BotgeRoboticsLean.Paper.thm_nudged_envelope]),
+  ("thm:legal-pick-orders", [`BotgeRoboticsLean.Paper.thm_legal_pick_orders])]
 
 /-- Whether a declaration belongs to a `BotgeRoboticsLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

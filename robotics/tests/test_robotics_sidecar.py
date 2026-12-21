@@ -633,7 +633,13 @@ def test_concurrent_compose_rollouts_serialize(monkeypatch: pytest.MonkeyPatch) 
     active = {'current': 0, 'peak': 0}
     guard = threading.Lock()
 
-    def _tracked(_slots: tuple[layout.PlannedSlot, ...]) -> simulator.RolloutTrace:
+    def _tracked(
+        _slots: tuple[layout.PlannedSlot, ...],
+        *,
+        pick_order: object = None,
+        park_kick_rad_s: object = None,
+    ) -> simulator.RolloutTrace:
+        del pick_order, park_kick_rad_s
         with guard:
             active['current'] += 1
             active['peak'] = max(active['peak'], active['current'])
@@ -678,3 +684,113 @@ def test_module_app_follows_secret_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert blank.app is None
     monkeypatch.delenv('BOTGE_ROBOTICS_SECRET', raising=False)
     importlib.reload(server)
+
+
+def test_quantum_pick_order_nudges_and_park_kick() -> None:
+    """Quantum pick order, bounded nudges, and park kick stay inside certified bounds."""
+    overlays = (False, True, False, True)
+    orders = layout.legal_pick_orders(overlays)
+    assert len(orders) == 6
+    assert (0, 1, 2, 3) in orders
+    assert (2, 0, 3, 1) in orders
+    assert (1, 0, 2, 3) not in orders
+
+    num_cols, nudged_slots = layout.plan_layout_with_nudges(overlays, (-0.01, 0.01))
+    assert num_cols == 2
+    assert nudged_slots[0].stage_xyz[0] < nudged_slots[2].stage_xyz[0]
+    with pytest.raises(ValueError, match='column_nudges_m'):
+        layout.plan_layout_with_nudges(overlays, (0.02, 0.0))
+    with pytest.raises(ValueError, match='column_nudges_m'):
+        layout.plan_layout_with_nudges(overlays, (0.0,))
+
+    cost_default = controller.schedule_joint_cost(nudged_slots, (0, 1, 2, 3))
+    cost_alt = controller.schedule_joint_cost(nudged_slots, (2, 0, 3, 1))
+    assert cost_default > 0.0
+    assert cost_alt > 0.0
+
+    with pytest.raises(ValueError, match='illegal pick_order'):
+        controller.build_pick_and_place_schedule(nudged_slots, pick_order=(1, 0, 2, 3))
+    with pytest.raises(ValueError, match='park_kick_rad_s'):
+        simulator.run_rollout(nudged_slots, park_kick_rad_s=(0.9, 0.0))
+
+    trace = simulator.run_rollout(
+        nudged_slots,
+        pick_order=(2, 0, 3, 1),
+        park_kick_rad_s=(0.4, -0.3),
+    )
+    assert trace.pick_order == (2, 0, 3, 1)
+    assert trace.min_rim_clearance_m > 0.0
+    assert trace.min_jacobian_det > 0.01
+    assert trace.lyapunov_initial > trace.lyapunov_final >= 0.0
+    quantum_meta = depict.QuantumTelemetry(
+        circuit='GHZ-4',
+        steps=3,
+        pick_order=(2, 0, 3, 1),
+        qaoa_cost=cost_alt,
+        uniform_mean_cost=(cost_default + cost_alt) / 2.0,
+        column_nudges_mm=(-10.0, 10.0),
+        park_kick_rad_s=(0.4, -0.3),
+    )
+    diagram = depict.render_robotics_telemetry_png(trace, quantum=quantum_meta)
+    assert diagram.startswith(b'\x89PNG')
+    assert len(diagram) <= depict.MAX_DIAGRAM_BYTES
+
+
+def test_http_quantum_rollout_validation() -> None:
+    """POST /v1/compose-rollout accepts certified quantum fields and rejects invalid ones."""
+    app = server.create_app(secret_override=TEST_SECRET)
+    with client_for(app) as client:
+        ok = client.post(
+            '/v1/compose-rollout',
+            json={
+                'items': [
+                    _item('b1', overlay=False),
+                    _item('o1', overlay=True),
+                    _item('b2', overlay=False),
+                    _item('o2', overlay=True),
+                ],
+                'animate': False,
+                'include_diagram': True,
+                'size': 1,
+                'pick_order': [2, 0, 3, 1],
+                'column_nudges_m': [-0.008, 0.008],
+                'park_kick_rad_s': [0.25, -0.2],
+                'quantum_telemetry': {
+                    'circuit': 'GHZ-4',
+                    'steps': 3,
+                    'pick_order': [2, 0, 3, 1],
+                    'qaoa_cost': 40.5,
+                    'uniform_mean_cost': 40.7,
+                    'column_nudges_mm': [-8.0, 8.0],
+                    'park_kick_rad_s': [0.25, -0.2],
+                },
+            },
+        )
+        assert ok.status_code == 200
+        body = ok.json()
+        assert body['pick_order'] == [2, 0, 3, 1]
+        assert body['diagram_png_b64'] is not None
+
+        bad_order = client.post(
+            '/v1/compose-rollout',
+            json={
+                'items': [_item('b1', overlay=False), _item('o1', overlay=True)],
+                'animate': False,
+                'include_diagram': False,
+                'size': 1,
+                'pick_order': [1, 0],
+            },
+        )
+        assert bad_order.status_code == 422
+
+        bad_nudge = client.post(
+            '/v1/compose-rollout',
+            json={
+                'items': [_item('b1', overlay=False)],
+                'animate': False,
+                'include_diagram': False,
+                'size': 1,
+                'column_nudges_m': [0.05],
+            },
+        )
+        assert bad_nudge.status_code == 422

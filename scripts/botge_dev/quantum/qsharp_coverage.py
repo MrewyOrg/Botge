@@ -43,6 +43,34 @@ operation {name}(bits : Int, tau : Double) : Unit {{
     let _ = SampleTalbot2D(bits, tau);
 }}
 """
+QUAD_GUARD_CASES: tuple[tuple[int, int, int, str], ...] = (
+    (0, 1, 1, 'baseBits must be in 1..7.'),
+    (8, 1, 1, 'baseBits must be in 1..7.'),
+    (1, 0, 1, 'overlayBits must be in 1..7.'),
+    (1, 8, 1, 'overlayBits must be in 1..7.'),
+    (5, 4, 1, 'Half-register width must not exceed 8.'),
+    (1, 1, 0, 'steps must be in 1..6.'),
+    (1, 1, 7, 'steps must be in 1..6.'),
+)
+QUAD_GUARD_SOURCE = """
+import {alias}.EntangleQuad;
+operation {name}(b : Int, o : Int, steps : Int) : Unit {{
+    let _ = EntangleQuad(b, o, steps);
+}}
+"""
+QAOA_GUARD_CASES: tuple[tuple[int, list[float], float, str], ...] = (
+    (0, [], -1.5, 'bits must be in 1..5.'),
+    (6, [0.0] * 63, -1.5, 'bits must be in 1..5.'),
+    (2, [0.0, 0.0], -1.5, 'walsh length must equal 2^bits - 1.'),
+    (2, [0.0, 0.0, 0.0], -4.5, 'beta must be in -4.0..4.0.'),
+    (2, [0.0, 0.0, 0.0], 4.5, 'beta must be in -4.0..4.0.'),
+)
+QAOA_GUARD_SOURCE = """
+import {alias}.SampleQaoaSchedule;
+operation {name}(bits : Int, walsh : Double[], beta : Double) : Unit {{
+    let _ = SampleQaoaSchedule(bits, walsh, beta);
+}}
+"""
 
 FACT_RE = re.compile(r'^(\s*)Fact\((.+),\s*(".*")\);\s*$')
 TERNARY_RE = re.compile(
@@ -78,6 +106,8 @@ class CoverageCodeRoot(Protocol):
 
     CovRunStackGuard: object
     CovRunTalbotGuard: object
+    CovRunQuadGuard: object
+    CovRunQaoaGuard: object
 
 
 class CoverageContext(Protocol):
@@ -429,6 +459,8 @@ def exercise_instrumented_fact_guards(
     mods = cast('CoverageQdk', qdk_mods)
     ctx.eval(STACK_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunStackGuard'))
     ctx.eval(TALBOT_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunTalbotGuard'))
+    ctx.eval(QUAD_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunQuadGuard'))
+    ctx.eval(QAOA_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunQaoaGuard'))
     frame_re = re.compile(r'at\s+\S+\s+in\s+[^:\n]+?(src[/\\][^:\n]+\.qs):(\d+):\d+')
     guard_runs: tuple[tuple[object, tuple[tuple[object, ...], ...]], ...] = (
         (
@@ -438,6 +470,14 @@ def exercise_instrumented_fact_guards(
         (
             ctx.code.CovRunTalbotGuard,
             tuple((bits, tau) for bits, tau, _ in TALBOT_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunQuadGuard,
+            tuple((b, o, s) for b, o, s, _ in QUAD_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunQaoaGuard,
+            tuple((bits, walsh, beta) for bits, walsh, beta, _ in QAOA_GUARD_CASES),
         ),
     )
     for fn, arg_cases in guard_runs:

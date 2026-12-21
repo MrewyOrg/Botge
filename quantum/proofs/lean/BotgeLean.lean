@@ -32,6 +32,8 @@ public import BotgeLean.Fourier
 public import BotgeLean.KernelEval
 public import BotgeLean.MetaplecticClifford
 public import BotgeLean.Paper
+public import BotgeLean.QaoaSchedule
+public import BotgeLean.QuadGHZ
 public import BotgeLean.Quadrant
 public import BotgeLean.QuadraticGauss
 public import BotgeLean.Rejection

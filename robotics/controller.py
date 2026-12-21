@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
 from kinematics import JointVector, ik_tcp
-from layout import CLEAR_Z, L1, PARK_Q, PLACE_Z, PlannedSlot
+from layout import CLEAR_Z, L1, PARK_Q, PLACE_Z, PlannedSlot, legal_pick_orders
 
 GRAVITY: Final[float] = 981.0 / 100.0
 M1: Final[float] = 4.0 / 5.0
@@ -122,11 +123,52 @@ def _append_motion(segments: list[Segment], q_current: JointVector, motion: Moti
     return q_end
 
 
-def build_pick_and_place_schedule(slots: tuple[PlannedSlot, ...]) -> tuple[Segment, ...]:
+def schedule_joint_cost(
+    slots: tuple[PlannedSlot, ...],
+    pick_order: Sequence[int] | None = None,
+) -> float:
+    """Compute exact L2 joint-space travel cost across all waypoints from park back to park."""
+    order = tuple(slot.index for slot in slots) if pick_order is None else tuple(pick_order)
+    by_index = {slot.index: slot for slot in slots}
+    q_current: JointVector = PARK_Q
+    total = 0.0
+    for idx in order:
+        slot = by_index[idx]
+        bag_x, bag_y, _bag_z = slot.bag_xyz
+        stage_x, stage_y, _stage_z = slot.stage_xyz
+        waypoints = (
+            ik_tcp((bag_x, bag_y, CLEAR_Z)),
+            ik_tcp(slot.bag_xyz),
+            ik_tcp((bag_x, bag_y, CLEAR_Z)),
+            ik_tcp((stage_x, stage_y, CLEAR_Z)),
+            ik_tcp((stage_x, stage_y, PLACE_Z + PLACE_LIFT_M)),
+            ik_tcp((stage_x, stage_y, CLEAR_Z)),
+        )
+        for target in waypoints:
+            total += math.sqrt(
+                sum((a - b) * (a - b) for a, b in zip(q_current, target, strict=True))
+            )
+            q_current = target
+    total += math.sqrt(sum((a - b) * (a - b) for a, b in zip(q_current, PARK_Q, strict=True)))
+    return total
+
+
+def build_pick_and_place_schedule(
+    slots: tuple[PlannedSlot, ...],
+    pick_order: Sequence[int] | None = None,
+) -> tuple[Segment, ...]:
     """Build the six pick phases per tile plus a final constant-setpoint park."""
+    ordered = tuple(sorted(slots, key=lambda s: s.index))
+    allowed = legal_pick_orders(tuple(slot.overlay for slot in ordered))
+    order = tuple(range(len(ordered))) if pick_order is None else tuple(pick_order)
+    if order not in allowed:
+        message = f'illegal pick_order {order} for overlay pattern'
+        raise ValueError(message)
+    by_index = {slot.index: slot for slot in ordered}
     segments: list[Segment] = []
     q_current: JointVector = PARK_Q
-    for slot in slots:
+    for idx in order:
+        slot = by_index[idx]
         bag_x, bag_y, _bag_z = slot.bag_xyz
         stage_x, stage_y, _stage_z = slot.stage_xyz
         bag_hover = ik_tcp((bag_x, bag_y, CLEAR_Z))

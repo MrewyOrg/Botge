@@ -220,6 +220,42 @@ fn adds_gauge_subcommands_only_when_configured() -> Result<()> {
   Ok(())
 }
 
+#[test]
+fn registers_robot_quantum_subcommand_only_with_quantum() -> Result<()> {
+  let solo = serde_json::to_value(definitions(&[NAMES[0], robotics::NAME]))?;
+  let solo_robot = solo.pointer("/1").cloned().unwrap_or_default();
+  assert_eq!(solo_robot.get("name"), Some(&json!(robotics::NAME)));
+  assert_eq!(
+    solo_robot.pointer("/options/0/name"),
+    Some(&json!(robotics::CLASSICAL))
+  );
+  assert!(solo_robot.pointer("/options/1").is_none());
+
+  let both = serde_json::to_value(definitions(&[NAMES[0], quantum::NAME, robotics::NAME]))?;
+  let both_robot = both.pointer("/2").cloned().unwrap_or_default();
+  assert_eq!(
+    both_robot.pointer("/options/0/name"),
+    Some(&json!(robotics::CLASSICAL))
+  );
+  assert_eq!(
+    both_robot.pointer("/options/1/name"),
+    Some(&json!(robotics::QUANTUM))
+  );
+  assert_eq!(
+    both_robot.pointer("/options/1/options/0/required"),
+    Some(&json!(false))
+  );
+  assert_eq!(
+    both_robot.pointer("/options/1/options/1/name"),
+    Some(&json!("pairs"))
+  );
+  assert_eq!(
+    both_robot.pointer("/options/1/options/2/name"),
+    Some(&json!("steps"))
+  );
+  Ok(())
+}
+
 #[tokio::test]
 async fn registers_emote_commands_and_removes_retired_commands_while_preserving_launch()
 -> Result<()> {

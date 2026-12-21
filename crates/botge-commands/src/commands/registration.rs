@@ -76,27 +76,65 @@ fn path_command(command: CreateCommand) -> CreateCommand {
     .add_option(integer("size", "Provider image scale (1–4, default 2)", 4))
 }
 
-/// Builds the `/robot-emote` slash command definition.
-fn robot_command(command: CreateCommand) -> CreateCommand {
-  command
-    .add_option(
+/// Builds the `/robot-emote` slash command definition with `classical` and optional `quantum`.
+fn robot_command(command: CreateCommand, has_quantum: bool) -> CreateCommand {
+  let subcommand =
+    |name, description| CreateCommandOption::new(CommandOptionType::SubCommand, name, description);
+  let size = || integer("size", "Output and emote size scale (1–4, default 2)", 4);
+  let animate = || {
+    toggle(
+      "animate",
+      "Render an animated WebP instead of a still PNG strip (default true)",
+    )
+  };
+  let diagram = || toggle("diagram", "Attach the telemetry PNG (default false)");
+  let command = command.add_option(
+    subcommand(
+      robotics::CLASSICAL,
+      "Place 1–4 catalog emotes with deterministic pick order and staging",
+    )
+    .add_sub_option(
       input("emotes", "Space-separated catalog emote names (1–4)")
         .required(true)
         .set_autocomplete(true),
     )
-    .add_option(toggle(
-      "animate",
-      "Render an animated WebP instead of a still PNG strip (default true)",
+    .add_sub_option(animate())
+    .add_sub_option(diagram())
+    .add_sub_option(size()),
+  );
+  if !has_quantum {
+    return command;
+  }
+  command.add_option(
+    subcommand(
+      robotics::QUANTUM,
+      "Couple Q# entanglement, Fejér nudges, and GM-QAOA-1 pick planning with MuJoCo",
+    )
+    .add_sub_option(
+      input(
+        "emotes",
+        "Optional catalog emote names (1–4); omit to draw entangled emotes from Q#",
+      )
+      .set_autocomplete(true),
+    )
+    .add_sub_option(
+      CreateCommandOption::new(
+        CommandOptionType::Integer,
+        "pairs",
+        "Pairs to draw when emotes is omitted (default 2: 4-party GHZ)",
+      )
+      .add_int_choice("1 (Spectral Bell pair)", 1)
+      .add_int_choice("2 (4-party Spectral GHZ)", 2),
+    )
+    .add_sub_option(integer(
+      "steps",
+      "Coupling shift level L (1–6, default 3)",
+      6,
     ))
-    .add_option(toggle(
-      "diagram",
-      "Attach the telemetry PNG (default false)",
-    ))
-    .add_option(integer(
-      "size",
-      "Output and emote size scale (1–4, default 2)",
-      4,
-    ))
+    .add_sub_option(animate())
+    .add_sub_option(diagram())
+    .add_sub_option(size()),
+  )
 }
 
 /// Builds the `/gauge-emote` slash command with its `mosaic` and `confine` subcommands.
@@ -368,10 +406,13 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
     ),
     (
       robotics::NAME,
-      robot_command(command(
-        robotics::NAME,
-        "Compose one to four catalog emotes with a certified 3D arm",
-      )),
+      robot_command(
+        command(
+          robotics::NAME,
+          "Compose one to four catalog emotes with a certified 3D arm",
+        ),
+        names.contains(&quantum::NAME),
+      ),
     ),
     (
       orbital::NAME,

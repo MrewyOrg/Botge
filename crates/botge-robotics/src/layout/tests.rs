@@ -88,3 +88,33 @@ fn leading_overlay_opens_column_zero() {
     vec![(0, 0, true), (0, 1, true), (1, 0, false)]
   );
 }
+
+#[test]
+fn validates_nudges_and_legal_pick_orders() {
+  let (cols, plain) = super::plan_layout_with_nudges(&[false, true], None).unwrap();
+  assert_eq!(cols, 1);
+  assert_eq!(plain, plan_layout(&[false, true]).unwrap().1);
+  assert_eq!(
+    super::plan_layout_with_nudges(&[false], Some(&[f64::NAN])).unwrap_err(),
+    LayoutError
+  );
+  assert_eq!(
+    super::plan_layout_with_nudges(&[false], Some(&[0.02])).unwrap_err(),
+    LayoutError
+  );
+  assert_eq!(
+    super::plan_layout_with_nudges(&[false], Some(&[])).unwrap_err(),
+    LayoutError
+  );
+  assert_eq!(super::legal_pick_orders(&[]).unwrap_err(), LayoutError);
+  assert_eq!(
+    super::legal_pick_orders(&[false, true]).unwrap(),
+    vec![vec![0, 1]]
+  );
+  assert_eq!(
+    super::legal_pick_orders(&[false, true, false, true])
+      .unwrap()
+      .len(),
+    6
+  );
+}
