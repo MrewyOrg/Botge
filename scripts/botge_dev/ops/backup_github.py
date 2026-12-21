@@ -9,7 +9,7 @@ import subprocess
 import tarfile
 import tempfile
 from datetime import UTC, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Annotated, BinaryIO, cast
 from urllib.parse import quote
 from uuid import uuid4
@@ -377,7 +377,7 @@ def validate_destination(value: str) -> str:
     """Validate an rclone crypt remote and subfolder."""
     remote = value.rstrip('/')
     _, _, path = remote.partition(':')
-    parts = PurePosixPath(path).parts if path else ()
+    parts = tuple(path.split('/')) if path else ()
     if (
         not REMOTE.fullmatch(remote)
         or not path
