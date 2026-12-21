@@ -12,6 +12,7 @@ public import BotgeRoboticsLean.Kinematics
 public import BotgeRoboticsLean.Layout
 public import BotgeRoboticsLean.Lyapunov
 public import BotgeRoboticsLean.Params
+public import BotgeRoboticsLean.QuantumEnvelope
 
 /-!
 # Paper interface
@@ -99,6 +100,32 @@ theorem prop_robotics_certificate :
       sqrt455Lo ^ 2 ≤ 455 * (2 ^ 80) ^ 2 ∧
       455 * (2 ^ 80) ^ 2 < (sqrt455Lo + 1) ^ 2 :=
   ⟨lambda_fraction, sin_fraction, jac_fraction, sqrt455_enclosure.1, sqrt455_enclosure.2⟩
+
+theorem thm_nudged_envelope :
+    colSpacing - 2 * maxColumnNudge > tileW ∧
+      (∀ pat ∈ patterns, ∀ p ∈ computeLayout pat,
+        ∀ dx : ℝ, |dx| ≤ (maxColumnNudge : ℝ) →
+          (reachMin : ℝ) ^ 2 ≤ ((p.1 : ℝ) + dx) ^ 2 + (p.2.1 : ℝ) ^ 2 ∧
+            ((rhoMin : ℝ) ^ 2 ≤
+                ((p.1 : ℝ) + dx) ^ 2 + (p.2.1 : ℝ) ^ 2 + ((placeZ : ℝ) - zTildeShift) ^ 2 ∧
+              ((p.1 : ℝ) + dx) ^ 2 + (p.2.1 : ℝ) ^ 2 + ((placeZ : ℝ) - zTildeShift) ^ 2 ≤
+                (rhoMax : ℝ) ^ 2) ∧
+            ((rhoMin : ℝ) ^ 2 ≤
+                ((p.1 : ℝ) + dx) ^ 2 + (p.2.1 : ℝ) ^ 2 + ((clearZ : ℝ) - zTildeShift) ^ 2 ∧
+              ((p.1 : ℝ) + dx) ^ 2 + (p.2.1 : ℝ) ^ 2 + ((clearZ : ℝ) - zTildeShift) ^ 2 ≤
+                (rhoMax : ℝ) ^ 2)) ∧
+      (∀ q2 v1 v2 : ℝ, |v1| ≤ (maxParkKick : ℝ) → |v2| ≤ (maxParkKick : ℝ) →
+        lyapunovV q2 v1 v2 0 0 ≤ (139 / 1600 : ℝ) ∧
+          -(kd1 * v1 ^ 2 + kd2 * v2 ^ 2) ≤ 0) :=
+  _root_.BotgeRoboticsLean.thm_nudged_envelope
+
+theorem thm_legal_pick_orders :
+    (∀ pat ∈ patterns, ∀ perm : List (ℚ × ℚ × ℚ), perm.Perm (computeLayout pat) →
+      (∀ p ∈ perm, inAnnulus p) ∧
+        ∀ i ∈ ([0, 1, 2, 3] : List ℕ),
+          inAnnulus (bagPoint i placeZ) ∧ inAnnulus (bagPoint i clearZ)) ∧
+      clearZ - tileH / 2 - bagRimZ = rimClearanceMin :=
+  _root_.BotgeRoboticsLean.thm_legal_pick_orders
 
 end
 

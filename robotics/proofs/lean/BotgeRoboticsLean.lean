@@ -13,3 +13,4 @@ public import BotgeRoboticsLean.Layout
 public import BotgeRoboticsLean.Lyapunov
 public import BotgeRoboticsLean.Paper
 public import BotgeRoboticsLean.Params
+public import BotgeRoboticsLean.QuantumEnvelope

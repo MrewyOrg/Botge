@@ -14,6 +14,8 @@ from symbolic_correlations import verify_correlations
 from symbolic_entanglement import verify_entanglement
 from symbolic_fejer_analysis import verify_fejer_analysis
 from symbolic_metaplectic_clifford import verify_metaplectic_clifford
+from symbolic_qaoa_schedule import verify_qaoa_schedule
+from symbolic_quad_ghz import verify_quad_ghz
 from symbolic_quadratic_gauss import verify_quadratic_gauss
 from symbolic_rejection import verify_rejection
 from symbolic_rejection_moments import verify_rejection_moments
@@ -46,6 +48,8 @@ def main() -> None:
     verify_talbot_revival()
     verify_talbot_circuit()
     verify_cert_talbot()
+    verify_quad_ghz()
+    verify_qaoa_schedule()
     print('All SymPy and Z3 checks passed.')
 
 

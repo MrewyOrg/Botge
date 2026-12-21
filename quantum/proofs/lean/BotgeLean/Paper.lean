@@ -12,6 +12,8 @@ public import BotgeLean.CertProfiles
 public import BotgeLean.CertTalbot
 public import BotgeLean.FejerAnalysis
 public import BotgeLean.MetaplecticClifford
+public import BotgeLean.QaoaSchedule
+public import BotgeLean.QuadGHZ
 public import BotgeLean.QuadraticGauss
 public import BotgeLean.RejectionMoments
 public import BotgeLean.Schedule
@@ -743,6 +745,32 @@ theorem prop_talbot_certificate :
       ((6143570 / 1000000 : ℝ) < talbotEntropy2D 4 (1 / 10 : ℝ) ∧
         talbotEntropy2D 4 (1 / 10 : ℝ) < 6143571 / 1000000)) :=
   BotgeLean.prop_talbot_certificate
+
+/-- `thm:quad-ghz`: four-party spectral GHZ 3-Fejér product law, uniform `w₁` marginal,
+quad register budget, and exact native gate counts. -/
+theorem thm_quad_ghz (nmax nmin : ℕ) (hle : nmin ≤ nmax) :
+    (∀ {s : ℝ} (_hs : ∀ k : ℤ, s ≠ k) (w1 w2 : Fin (2 ^ nmax)) (n1 n2 : Fin (2 ^ nmin)),
+      ‖quadAmplitude nmax nmin hle s w1 w2 n1 n2‖ ^ 2 =
+        ((2 ^ nmax : ℕ) : ℝ)⁻¹ *
+          fejer (2 ^ nmin) ((((n1.1 : ℝ) - (wideHighSlice hle w1).1) - s)) *
+          fejer (2 ^ nmax) (((w2.1 : ℝ) - w1.1) - (1 + s)) *
+          fejer (2 ^ nmin) ((((n2.1 : ℝ) - (wideHighSlice hle w1).1) - (1 + s)))) ∧
+    (∀ (s : ℝ) (w1 : Fin (2 ^ nmax)),
+      ∑ n1 : Fin (2 ^ nmin), ∑ w2 : Fin (2 ^ nmax), ∑ n2 : Fin (2 ^ nmin),
+        ‖quadAmplitude nmax nmin hle s w1 w2 n1 n2‖ ^ 2 = ((2 ^ nmax : ℕ) : ℝ)⁻¹) ∧
+    (∀ nb no : ℕ, 1 ≤ nb → nb ≤ 5 → 1 ≤ no → no ≤ min 7 (8 - nb) → 2 * (nb + no) ≤ 16) ∧
+    (quadHadamards 4 4 = 28 ∧ quadCX 4 4 = 84 ∧ quadRZ 4 4 = 120 ∧ quadM 4 4 = 16) :=
+  thm_quad_ghz_proof nmax nmin hle
+
+/-- `thm:qaoa-schedule`: depth-1 Grover-mixer QAOA normalization, universal expected-cost
+advantage at `γ = 3/4, β = -π/2`, and zero-ancilla Gray-code gate counts. -/
+theorem thm_qaoa_schedule {N : ℕ} (hN : 0 < N) (c : Fin N → ℝ)
+    (hc : ∀ x : Fin N, 0 ≤ c x ∧ c x ≤ 1) :
+    (∀ γ β : ℝ, (∀ x : Fin N, 0 ≤ qaoaProb c γ β x) ∧ ∑ x : Fin N, qaoaProb c γ β x = 1) ∧
+      ∑ x : Fin N, c x * qaoaProb c (3 / 4) (-(Real.pi / 2)) x ≤
+        uniformMean c - (15 / 64 : ℝ) * costVariance c ∧
+      (qaoaHadamards 3 = 9 ∧ qaoaRZ 3 = 14 ∧ qaoaCX 3 = 12 ∧ qaoaM 3 = 3) :=
+  thm_qaoa_schedule_proof hN c hc
 
 end
 

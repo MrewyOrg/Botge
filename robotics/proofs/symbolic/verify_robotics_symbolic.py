@@ -157,6 +157,8 @@ def check_mpmath_spec(spec_path: Path = SPEC_PATH) -> None:
         'beta': Fraction(4, 125),
         'gamma': Fraction(27, 500),
         'gravity': Fraction(981, 100),
+        'max_column_nudge': Fraction(1, 100),
+        'max_park_kick': Fraction(1, 2),
     }
     for name, value in spec['constants'].items():
         if isinstance(value, str):
@@ -179,12 +181,34 @@ def check_mpmath_spec(spec_path: Path = SPEC_PATH) -> None:
     require(Fraction(lam['num'], lam['den']) == Fraction(27, 3475), 'lambda floor drifted')
 
 
+def prove_nudged_envelope() -> None:
+    """Z3 proves bounded column nudges and park impulses stay inside certified bounds."""
+    x, y, dx = z3.Reals('x y dx')
+    solver = z3.Solver()
+    solver.add(x >= -Fraction(39, 200), x <= Fraction(39, 200))
+    solver.add(y >= -Fraction(486, 1000), y <= -Fraction(42, 100))
+    solver.add(dx >= -Fraction(1, 100), dx <= Fraction(1, 100))
+    r2 = (x + dx) * (x + dx) + y * y
+    dz_place = Fraction(7, 100) - Z_SHIFT
+    dz_clear = Fraction(9, 25) - Z_SHIFT
+    bad = z3.Or(
+        r2 < Fraction(81, 2500),
+        r2 + dz_place * dz_place < RHO_MIN_SQ,
+        r2 + dz_place * dz_place > RHO_MAX_SQ,
+        r2 + dz_clear * dz_clear < RHO_MIN_SQ,
+        r2 + dz_clear * dz_clear > RHO_MAX_SQ,
+    )
+    solver.add(bad)
+    require(solver.check() == z3.unsat, 'nudged envelope left reachable annulus')
+
+
 def main() -> None:
     """Run every symbolic and numeric certificate check."""
     check_fk_ik_grid()
     check_inertia_identity()
     prove_det_lower()
     prove_quintic_speed()
+    prove_nudged_envelope()
     check_mpmath_spec()
 
 

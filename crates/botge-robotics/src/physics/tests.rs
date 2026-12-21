@@ -59,6 +59,10 @@ fn spec_constants_match_forward_kinematics_and_inertia() {
   let spec: Value = serde_json::from_str(SPEC_JSON).unwrap();
   assert_eq!(spec["constants"]["min_emotes"], 1);
   assert_eq!(spec["constants"]["max_emotes"], 4);
+  assert_eq!(spec["constants"]["max_column_nudge"], "1/100");
+  assert_eq!(spec["constants"]["max_park_kick"], "1/2");
+  assert!((ratio(&spec, "max_column_nudge") - 0.01).abs() < 1e-12);
+  assert!((ratio(&spec, "max_park_kick") - 0.5).abs() < 1e-12);
   let tcp = fk_tcp([0.0, 0.0, 0.0, 0.0, 0.0]);
   let reach = ratio(&spec, "l1") + ratio(&spec, "l2");
   let height = ratio(&spec, "z_base") - ratio(&spec, "d_grip");

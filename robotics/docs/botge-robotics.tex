@@ -114,10 +114,24 @@
   \(\lambda_{\min}(M)\), and are exported with the rational parameters.
 \end{proposition}
 
+\begin{theorem}[Nudged Envelope and Impulse Recovery]\label{thm:nudged-envelope}
+  Under bounded horizontal column displacements \(|\Delta x_c| \le 1/100\,\mathrm{m}\), adjacent
+  columns retain gap \(13/100 - 2/100 = 11/100 > 1/10\,\mathrm{m}\) and every stage waypoint across
+  all thirty overlay patterns remains inside the certified reachable annulus at both \(z_{\mathrm{place}}\)
+  and \(z_{\mathrm{clear}}\). Any pitch velocity impulse \(|v_1|, |v_2| \le 1/2\,\mathrm{rad/s}\)
+  at regulation entry adds at most \(139/1600\,\mathrm{J}\) of kinetic energy while preserving
+  \(\dot{V} = -(k_{d1} v_1^2 + k_{d2} v_2^2) \le 0\).
+\end{theorem}
+
+\begin{theorem}[Topological Pick-Order Invariance]\label{thm:legal-pick-orders}
+  Every permutation of a pattern's assigned slots preserves annular reachability at every bag and
+  stage waypoint and retains minimum rim clearance \(17/100\,\mathrm{m}\).
+\end{theorem}
+
 \appendix
 \section{Formal Proof Inventory}\label{app:inventory}
 
-All twelve labeled statements in this specification are formalized in
+All fourteen labeled statements in this specification are formalized in
 \texttt{BotgeRoboticsLean}, audited at \texttt{trustLevel = 0} by
 \texttt{BotgeRoboticsLean.AuditAxioms} (\cref{tab:lean-map}), and exported to
 \texttt{spec.json}.
@@ -143,6 +157,8 @@ All twelve labeled statements in this specification are formalized in
     {\Cref{thm:lyapunov-stability}} & \texttt{Lyapunov.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_lyapunov\_stability} \\
     {\Cref{thm:quintic-clearance}} & \texttt{Clearance.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_quintic\_clearance} \\
     {\Cref{prop:robotics-certificate}} & \texttt{CertData.lean} & \texttt{BotgeRoboticsLean.Paper.prop\_robotics\_certificate} \\
+    {\Cref{thm:nudged-envelope}} & \texttt{QuantumEnvelope.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_nudged\_envelope} \\
+    {\Cref{thm:legal-pick-orders}} & \texttt{QuantumEnvelope.lean} & \texttt{BotgeRoboticsLean.Paper.thm\_legal\_pick\_orders} \\
     \bottomrule
   \end{tabular}
 \end{table}
