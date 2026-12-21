@@ -15,7 +15,7 @@ Reviewed 2026-11-26 (and expanded 2026-12-14 across all four Lean suites) agains
 | --------- | ------------------- | ---------------------------- | ------------------ | ------- |
 | Core      | `BotgeCoreLean`     | Conformance + catalog        | 26 milestones      | Always  |
 | Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 24 .tex + Cert*    | Full CI |
-| Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 8 .tex (11 thms)   | Full CI |
+| Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 23 .tex (307 thms) | Full CI |
 | Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 35 .tex + SU3*Data | Full CI |
 | Robotics  | `BotgeRoboticsLean` | `robotics/proofs/spec.json`  | 14 .tex            | Full CI |
 
@@ -226,3 +226,15 @@ Each `texLabels` entry in `AuditAxioms.lean` maps one `.tex` label to its consol
   the 32-row atlas has `1 ≤ popcount ≤ 12` under `auto`, all four explicit condition bitmasks are
   pairwise disjoint per row, `auto` is symmetric, and the ordered-pair total equals `166`
   (`QuantumChemistry.lean`).
+- **Part II (`BotgeChemLean`, 2026-12-21):** adds 15 `.tex` labels across five modules (307
+  theorems, 167 definitions, 23 `.tex` labels total, `Paper.lean` registry):
+  - `MolecularGraph.lean`: `thm:nitrogen-rule`, `thm:ihd-cyclomatic`, `thm:reaction-ihd`, and
+    `prop:atlas-topology` (7-element handshaking, `IHD = β₁ + Π`, `ΔIHD`, and all 32 substrates).
+  - `ReactionNetwork.lean`: `thm:compat-components` (`(20, 8, 4)`, diameter 5),
+    `thm:bipartite-regimes` (`heat`/`acid`/`palladium` 2-colorable vs `base` self-loops on
+    `18, 19`), `thm:stoich-nullspace` (rank 4 / nullity 3 over `ℚ`), and `thm:atlas-grover-hit` (min
+    `27/32`, degree-8 exact `1`, uniform mean `4010665/4194304`).
+  - `HuckelTheory.lean`: `thm:coulson-rushbrooke`, `thm:polyene-spectrum`, `thm:huckel-4n2`,
+    `thm:fock16-conservation` (`16 × 16` `[N, H(α, β)] = 0`), and `thm:gershgorin-trotter`.
+  - `ProjectionTheory.lean`: `thm:proj-single` and `thm:proj-two` (exact pushforward fiber
+    cardinalities, `d_TV ≤ k / M_b`, and collision probabilities).
