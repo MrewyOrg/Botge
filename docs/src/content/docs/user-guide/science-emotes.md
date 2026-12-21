@@ -110,9 +110,15 @@ The certified couplings are `1/1000`, `1/500`, and `1/250` for `D = 3`, and `1/1
 
 ## `/robot-emote`
 
-Places one to four catalog emotes with a CPU-only MuJoCo arm. Names are space-separated and use the
-same autocomplete as `/emote-compose`. Overlays stack on the preceding base. The reply is an
-animated WebP by default, or a still PNG strip when `animate` is off.
+Places one to four catalog emotes with a CPU-only MuJoCo arm. `/robot-emote` has two subcommands:
+`classical` (registered whenever the robotics sidecar is configured) and `quantum` (registered only
+when both the robotics and quantum sidecars are configured). The reply is an animated WebP by
+default, or a still PNG strip when `animate` is off.
+
+### `classical`
+
+Places the emotes you name directly, using the same space-separated syntax and autocomplete as
+`/emote-compose`. Overlays stack on the preceding base.
 
 | Option    | Type    | Default | Description                                   |
 | --------- | ------- | ------- | --------------------------------------------- |
@@ -120,6 +126,31 @@ animated WebP by default, or a still PNG strip when `animate` is off.
 | `animate` | Boolean | `true`  | Animated WebP instead of a still PNG strip    |
 | `diagram` | Boolean | `false` | Attach the telemetry PNG                      |
 | `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                |
+
+### `quantum`
+
+Couples Botge's quantum and robotics sidecars without sidecar-to-sidecar calls or classical RNG
+fallback (any quantum sidecar error fails closed ephemerally). Signed circular Fejér displacements
+drive bounded horizontal column nudges (`|dx| ≤ 1/100` m) and park-entry pitch velocity impulses
+(`|dq1|, |dq2| ≤ 1/2` rad/s) that MuJoCo physically recovers and Rust verifies. Depth-1 Grover-mixer
+QAOA (`γ = 3/4`, `β = -π/2`) selects the arm's legal base-before-overlay pick order using exact L2
+joint-space travel cost.
+
+- Omit `emotes` to draw `(base, overlay)` pairs from Q#: `pairs = 2` (default) samples a 4-party
+  Spectral GHZ circuit (`EntangleQuad`, 2 pairs / 4 emotes); `pairs = 1` samples the Spectral Bell
+  circuit (`EntangleStack`, 1 pair / 2 emotes).
+- Provide `emotes` (1–4 names, autocomplete) to compose those emotes while sampling a Spectral
+  Bell–Fejér draw for the nudge, park kick, and QAOA pick order. Passing both `emotes` and `pairs`
+  is rejected.
+
+| Option    | Type    | Default | Description                                                   |
+| --------- | ------- | ------- | ------------------------------------------------------------- |
+| `emotes`  | String  | —       | Optional space-separated catalog names (1–4, autocomplete)    |
+| `pairs`   | Integer | `2`     | Quantum-drawn `(base, overlay)` pairs (`1` Bell or `2` GHZ-4) |
+| `steps`   | Integer | `3`     | Coupling steps of the quantum circuit (`1`–`6`)               |
+| `animate` | Boolean | `true`  | Animated WebP instead of a still PNG strip                    |
+| `diagram` | Boolean | `false` | Attach the telemetry PNG with quantum metadata                |
+| `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                                |
 
 ## `/orbit-emote`
 

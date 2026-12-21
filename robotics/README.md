@@ -2,7 +2,8 @@
 
 CPU-only MuJoCo emote-compose sidecar (`layout.py`, `kinematics.py`, `controller.py`,
 `spec_builder.py`, `simulator.py`, `depict.py`, `server.py`) and formal proofs (`proofs/`) for the
-5-DOF compose arm used by `/robot-emote`.
+5-DOF compose arm used by `/robot-emote classical` and `/robot-emote quantum` (supporting bounded
+Fejér column nudges, park velocity impulses, and legal base-before-overlay pick orders).
 
 ## Quick commands
 
