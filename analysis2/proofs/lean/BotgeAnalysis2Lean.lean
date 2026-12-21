@@ -14,6 +14,14 @@ public import BotgeAnalysis2Lean.Discrete.WeightedComplex
 public import BotgeAnalysis2Lean.Core.HodgeDirac
 public import BotgeAnalysis2Lean.Core.HodgeDiracSpectral
 public import BotgeAnalysis2Lean.Core.FEEC
+public import BotgeAnalysis2Lean.Flat.ExteriorAlgebra
+public import BotgeAnalysis2Lean.Flat.Sobolev
+public import BotgeAnalysis2Lean.Flat.SobolevAnalysis
+public import BotgeAnalysis2Lean.Flat.SobolevMultipliers
+public import BotgeAnalysis2Lean.Flat.FlatCalculus
+public import BotgeAnalysis2Lean.Flat.FlatDirac
+public import BotgeAnalysis2Lean.Flat.FlatHodge
+public import BotgeAnalysis2Lean.Flat.TorusBridge
 
 /-!
 # BotgeAnalysis2Lean

@@ -56,6 +56,20 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:discrete-torus", [
     `BotgeAnalysis2Lean.Discrete.thm_discrete_torus_hodge_spectrum
+  ]),
+  ("thm:flat-exterior-bochner", [
+    `BotgeAnalysis2Lean.Flat.thm_flat_exterior_bochner
+  ]),
+  ("thm:sobolev-embedding-rellich-multiplier", [
+    `BotgeAnalysis2Lean.Flat.thm_sobolev_embedding_rellich_multiplier
+  ]),
+  ("thm:flat-hodge-dirac-cohomology", [
+    `BotgeAnalysis2Lean.Flat.thm_flat_hodge_dirac_cohomology,
+    `BotgeAnalysis2Lean.Flat.smoothHodge_decomp,
+    `BotgeAnalysis2Lean.Flat.flatDirac_spectral_functional_calculus
+  ]),
+  ("thm:rescaled-dft-bridge", [
+    `BotgeAnalysis2Lean.Flat.thm_rescaled_dft_bridge
   ])
 ]
 
