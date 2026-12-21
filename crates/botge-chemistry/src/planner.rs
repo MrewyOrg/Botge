@@ -3,8 +3,8 @@
 use botge_domain::emotes::Emote;
 
 use crate::{
-  ChemError, Condition, Diagram, Pools, ReactRequest, ReactResponse, substrate_index,
-  types::decode_diagram_png,
+  ChemError, Condition, Diagram, Pools, QuantumHuckelRequest, ReactRequest, ReactResponse,
+  substrate_index, types::decode_diagram_png,
 };
 
 /// Reactant base-index avoidance requires at least three base emotes (`prop:chem-budget`).
@@ -19,6 +19,8 @@ pub struct Plan<'a> {
   condition: Condition,
   diagram: Diagram,
   excluded: Vec<u32>,
+  quantum_huckel: Option<QuantumHuckelRequest>,
+  quantum_note: Option<String>,
 }
 
 impl<'a> Plan<'a> {
@@ -49,7 +51,23 @@ impl<'a> Plan<'a> {
       condition,
       diagram,
       excluded,
+      quantum_huckel: None,
+      quantum_note: None,
     }
+  }
+
+  /// Attaches a validated Q# Hückel-4 π-density strip to the sidecar request.
+  #[must_use]
+  pub fn with_quantum_huckel(mut self, huckel: QuantumHuckelRequest) -> Self {
+    self.quantum_huckel = Some(huckel);
+    self
+  }
+
+  /// Attaches an honest quantum-provenance suffix to the reaction caption.
+  #[must_use]
+  pub fn with_quantum_note(mut self, note: impl Into<String>) -> Self {
+    self.quantum_note = Some(note.into());
+    self
   }
 
   /// Builds the strict JSON request payload for `POST /v1/react`.
@@ -64,6 +82,7 @@ impl<'a> Plan<'a> {
       overlay_pool_size: budget.overlay_pool(),
       exclude_base_indices: self.excluded.clone(),
       include_diagram: self.diagram.is_included(),
+      quantum_huckel: self.quantum_huckel.clone(),
     }
   }
 
@@ -130,6 +149,7 @@ impl<'a> Plan<'a> {
           product_formula,
           product_mw,
           diagram_png,
+          quantum_note: self.quantum_note.clone(),
         }))
       }
       ReactResponse::NoReaction {
@@ -187,6 +207,7 @@ pub struct ReactionSelection<'a> {
   pub(crate) product_formula: String,
   pub(crate) product_mw: f64,
   pub(crate) diagram_png: Option<Vec<u8>>,
+  pub(crate) quantum_note: Option<String>,
 }
 
 impl<'a> ReactionSelection<'a> {

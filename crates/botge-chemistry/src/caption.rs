@@ -22,7 +22,11 @@ impl fmt::Display for ReactionSelection<'_> {
       Name(&self.overlay.name),
       self.product_formula,
       self.product_mw,
-    )
+    )?;
+    if let Some(note) = &self.quantum_note {
+      write!(f, " · {note}")?;
+    }
+    Ok(())
   }
 }
 

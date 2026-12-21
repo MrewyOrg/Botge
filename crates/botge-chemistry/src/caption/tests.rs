@@ -42,11 +42,17 @@ fn captions_strip_backticks_and_format_hints() {
     product_formula: "C8H8O3".into(),
     product_mw: 152.15,
     diagram_png: None,
+    quantum_note: None,
   };
   assert_eq!(
     sel.to_string(),
     "`KEKW` (1,3-butadiene) + `Pepega` (maleic anhydride) —[heat · Diels-Alder]→ `PogU` + `Fire` (C8H8O3, MW 152.15)"
   );
+  let quantum_sel = ReactionSelection {
+    quantum_note: Some("Grover-5 + Hückel-4".into()),
+    ..sel
+  };
+  assert!(quantum_sel.to_string().ends_with(" · Grover-5 + Hückel-4"));
 
   let report = NoReactionReport {
     emote_a: &ea,

@@ -15,7 +15,8 @@ mod types;
 
 #[doc(inline)]
 pub use atlas::{
-  ATLAS_SIZE, AtlasIndex, SubstrateInfo, can_react, can_react_any, substrate, substrate_index,
+  ATLAS_SIZE, AtlasIndex, SubstrateInfo, active_mask, can_react, can_react_any, compat_mask,
+  huckel_params, substrate, substrate_index,
 };
 #[doc(inline)]
 pub use budget::{Budget, BudgetError};
@@ -27,7 +28,8 @@ pub use client::{ChemistryClient, ClientError};
 pub use planner::{NoReactionReport, Outcome, Plan, ReactionSelection};
 #[doc(inline)]
 pub use types::{
-  ChemError, Condition, Diagram, OutOfRange, ReactRequest, ReactResponse, Secret, Size,
+  ChemError, Condition, Diagram, OutOfRange, QuantumHuckelRequest, ReactRequest, ReactResponse,
+  Secret, Size,
 };
 
 // Keep native test and benchmark allocation behavior aligned with the executable.

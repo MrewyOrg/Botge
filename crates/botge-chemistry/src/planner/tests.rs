@@ -54,14 +54,23 @@ fn plan_excludes_reactants_and_validates_response() -> Result<()> {
   ];
   let pools = Pools::new(&emotes)?;
   let [e0, e1, ..] = &emotes;
-  let plan = Plan::new(pools.clone(), e0, e1, Condition::Heat, Diagram::Include);
+  let huckel = QuantumHuckelRequest {
+    circuit_label: "Q# Huckel-4".into(),
+    trotter_steps: 2,
+    site_densities: [0.5, 0.5, 0.5, 0.5],
+  };
+  let plan = Plan::new(pools.clone(), e0, e1, Condition::Heat, Diagram::Include)
+    .with_quantum_huckel(huckel.clone())
+    .with_quantum_note("Grover-5 + Hückel-4 (s=2)");
   let req = plan.request();
   assert_eq!(req.exclude_base_indices, vec![0, 1]);
   assert!(req.include_diagram);
+  assert_eq!(req.quantum_huckel, Some(huckel));
 
   let self_plan = Plan::new(pools.clone(), e0, e0, Condition::Heat, Diagram::Omit);
   assert_eq!(self_plan.request().exclude_base_indices, vec![0]);
   assert!(!self_plan.request().include_diagram);
+  assert_eq!(self_plan.request().quantum_huckel, None);
 
   let outside_base = emote("missing", "Missing", false);
   let external_plan = Plan::new(
@@ -82,6 +91,7 @@ fn plan_excludes_reactants_and_validates_response() -> Result<()> {
   assert_eq!(selection.base().name, "Gamma");
   assert_eq!(selection.overlay().name, "Spark");
   assert_ne!(selection.diagram_png(), None);
+  assert!(selection.to_string().contains("Grover-5 + Hückel-4 (s=2)"));
 
   let mut no_diagram = valid_reacted();
   if let ReactResponse::Reacted {
