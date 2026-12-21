@@ -323,6 +323,10 @@ impl Fixture {
     Ok(())
   }
 
+  fn application_metrics(&self) -> &botge_app::Metrics {
+    self.commands.application.metrics()
+  }
+
   async fn react(&self, options: Value) -> Result<Reaction> {
     self.react_sub(CLASSICAL, options).await
   }
@@ -903,5 +907,141 @@ async fn quantum_subcommand_fails_closed_on_errors_and_missing_config() -> Resul
     quantum_outcome_metric(QuantumError::Exhausted),
     QuantumOutcome::Exhausted
   );
+  assert_eq!(
+    quantum_outcome_metric(QuantumError::Busy),
+    QuantumOutcome::Busy
+  );
+  assert_eq!(
+    quantum_outcome_metric(QuantumError::Refused),
+    QuantumOutcome::Refused
+  );
+  assert_eq!(
+    quantum_outcome_metric(QuantumError::Invalid),
+    QuantumOutcome::Invalid
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn quantum_subcommand_covers_masks_and_missing_pools() -> Result<()> {
+  let fixture = Fixture::new().await?;
+  add_reactive_fixtures(&fixture.store)?;
+
+  // Exercise full 32-slot bucket mask capping and empty/small catalog errors.
+  assert_eq!(bucket_mask(32, None), u32::MAX);
+  assert_eq!(bucket_mask(32, Some(0)), u32::MAX - 1);
+  assert_eq!(bucket_mask(3, Some(1)), 0b101);
+  assert_eq!(bucket_mask(2, Some(5)), 0b11);
+  assert_eq!(bucket_mask(1, Some(0)), 0);
+  assert_eq!(bucket_mask(1, None), 0b1);
+
+  // No compatible pair under palladium when only diene/dienophile exist.
+  let no_pair = fixture
+    .react_sub(
+      QUANTUM,
+      json!([{"name": "condition", "type": 3, "value": "palladium"}]),
+    )
+    .await?;
+  assert!(matches!(no_pair, Reaction::Failed(msg) if msg.contains("No compatible pair")));
+
+  // Missing reactant_b when reactant_a is omitted.
+  let missing_b = fixture
+    .react_sub(
+      QUANTUM,
+      json!([{"name": "reactant_b", "type": 3, "value": "NopeB"}]),
+    )
+    .await?;
+  assert!(matches!(missing_b, Reaction::Failed(msg) if msg.contains("NopeB")));
+
+  // Missing reactant_b when both are supplied.
+  let missing_both_b = fixture
+    .react_sub(
+      QUANTUM,
+      json!([
+        {"name": "reactant_a", "type": 3, "value": "Diene"},
+        {"name": "reactant_b", "type": 3, "value": "NopeB"}
+      ]),
+    )
+    .await?;
+  assert!(matches!(missing_both_b, Reaction::Failed(msg) if msg.contains("NopeB")));
+
+  // Missing reactant_a when both are supplied.
+  let missing_both_a = fixture
+    .react_sub(
+      QUANTUM,
+      json!([
+        {"name": "reactant_a", "type": 3, "value": "NopeA"},
+        {"name": "reactant_b", "type": 3, "value": "Dienophile"}
+      ]),
+    )
+    .await?;
+  assert!(matches!(missing_both_a, Reaction::Failed(msg) if msg.contains("NopeA")));
+
+  // Exercise direct grover_pick empty-mask rejection.
+  let metrics = fixture.application_metrics();
+  let quantum = fixture
+    .commands
+    .quantum
+    .as_ref()
+    .context("quantum client missing")?;
+  let catalog = fixture.commands.application.catalog(Some(GUILD)).await?;
+  let mut search = BucketSearch::new(&catalog, quantum, Condition::Auto, metrics);
+  assert_eq!(
+    search.grover_pick(0).await,
+    Err(QuantumError::Invalid.to_string())
+  );
+  if let Some(empty_idx) = (0..ATLAS_SIZE).find(|&i| {
+    search
+      .buckets
+      .get(usize::from(i))
+      .is_some_and(Vec::is_empty)
+  }) && let Some(sub) = AtlasIndex::from_index(empty_idx)
+  {
+    assert!(search.pick_from_bucket(sub, None).await.is_err());
+  }
+  // Exercise bucket_catalog ID tie-breaking when two emotes share the same lowercase name.
+  let same_name = (0..1000)
+    .map(|i| format!("tie-{i}"))
+    .find(|id| substrate_index(id) == substrate_index("e26"))
+    .context("tie bucket id")?;
+  let tied_catalog = botge_app::Catalog::new(
+    vec![example("Diene", "e26"), example("diene", &same_name)],
+    vec![],
+  );
+  let (tied_buckets, _) = bucket_catalog(&tied_catalog);
+  assert!(
+    tied_buckets
+      .get(usize::from(substrate_index("e26").get()))
+      .is_some_and(|b| b.len() == 2)
+  );
+
+  // Blank reactant names fall back to None (Grover-5 picks them) and negative trotter_steps fails.
+  assert_eq!(
+    parse_quantum_options(&serde_json::from_value::<Vec<CommandDataOption>>(json!([
+      {"name": "reactant_a", "type": 3, "value": "   "},
+      {"name": "reactant_b", "type": 3, "value": "   "}
+    ]))?)
+    .map(|p| (p.query_a, p.query_b, p.trotter_steps)),
+    Ok((None, None, DEFAULT_TROTTER_STEPS))
+  );
+  assert!(
+    parse_quantum_options(&serde_json::from_value::<Vec<CommandDataOption>>(json!([
+      {"name": "trotter_steps", "type": 4, "value": -1}
+    ]))?)
+    .is_err()
+  );
+
+  // TooFew overlays fails closed in quantum mode before Grover/Hückel.
+  for name in ["Hat", "Glasses"] {
+    let mut list = fixture.store.added_emotes(GUILD)?;
+    list.retain(|emote| emote.name == name);
+    for emote in list {
+      fixture
+        .store
+        .remove_emote(botge_storage::CatalogEditor::system(GUILD), &emote.id)?;
+    }
+  }
+  let too_few = fixture.react_sub(QUANTUM, json!([])).await?;
+  assert!(matches!(too_few, Reaction::Failed(msg) if msg.contains("overlay pool")));
   Ok(())
 }

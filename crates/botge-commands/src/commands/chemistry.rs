@@ -371,10 +371,12 @@ fn bucket_catalog(catalog: &botge_app::Catalog) -> ([Vec<&Emote>; ATLAS_SIZE as 
   let mut present_mask = 0_u32;
   for emote in catalog {
     let idx = substrate_index(&emote.id).get();
-    if let Some(bucket) = buckets.get_mut(usize::from(idx)) {
-      bucket.push(emote);
-      present_mask |= 1_u32 << idx;
-    }
+    #[expect(
+      clippy::indexing_slicing,
+      reason = "AtlasIndex is strictly below ATLAS_SIZE (32)"
+    )]
+    buckets[usize::from(idx)].push(emote);
+    present_mask |= 1_u32 << idx;
   }
   for bucket in &mut buckets {
     bucket.sort_by(|left, right| {
@@ -433,9 +435,9 @@ impl<'a, 's> BucketSearch<'a, 's> {
 
   fn active_a_mask(&self) -> u32 {
     let mut mask_a = 0_u32;
-    for idx in 0..ATLAS_SIZE {
+    for sub in (0..ATLAS_SIZE).filter_map(AtlasIndex::from_index) {
+      let idx = sub.get();
       if (self.present_mask & (1_u32 << idx)) != 0
-        && let Some(sub) = AtlasIndex::from_index(idx)
         && (compat_mask(sub, self.condition) & self.present_mask) != 0
       {
         mask_a |= 1_u32 << idx;
@@ -477,10 +479,11 @@ impl<'a, 's> BucketSearch<'a, 's> {
     sub: AtlasIndex,
     exclude_id: Option<&str>,
   ) -> std::result::Result<&'a Emote, String> {
-    let bucket = self
-      .buckets
-      .get(usize::from(sub.get()))
-      .ok_or_else(|| QuantumError::Invalid.to_string())?;
+    #[expect(
+      clippy::indexing_slicing,
+      reason = "AtlasIndex is strictly below ATLAS_SIZE (32)"
+    )]
+    let bucket = &self.buckets[usize::from(sub.get())];
     let exclude_slot = exclude_id
       .filter(|_| bucket.len() >= 2)
       .and_then(|id| bucket.iter().position(|emote| emote.id == id));
@@ -495,6 +498,16 @@ impl<'a, 's> BucketSearch<'a, 's> {
       .get(chosen_slot)
       .copied()
       .ok_or_else(|| "Selected reactant bucket was empty.".to_owned())
+  }
+
+  /// Samples one compatible substrate index from `mask` via Grover-5.
+  ///
+  /// # Errors
+  ///
+  /// Returns a safe user-facing error if `mask` is empty or the quantum sidecar fails.
+  async fn grover_substrate(&self, mask: u32) -> std::result::Result<AtlasIndex, String> {
+    let raw = self.grover_pick(mask).await?;
+    AtlasIndex::from_index(u16::from(raw)).ok_or_else(|| QuantumError::Invalid.to_string())
   }
 
   /// Samples a compatible partner substrate and emote for `known_sub`.
@@ -516,9 +529,7 @@ impl<'a, 's> BucketSearch<'a, 's> {
       ));
     }
     self.grover_calls = self.grover_calls.saturating_add(1);
-    let sub_raw = self.grover_pick(partner_mask).await?;
-    let sub = AtlasIndex::from_index(u16::from(sub_raw))
-      .ok_or_else(|| QuantumError::Invalid.to_string())?;
+    let sub = self.grover_substrate(partner_mask).await?;
     let emote = self.pick_from_bucket(sub, Some(known_id)).await?;
     Ok((emote, sub))
   }
@@ -582,9 +593,7 @@ async fn select_quantum_reactants<'a>(
         ));
       }
       search.grover_calls = search.grover_calls.saturating_add(1);
-      let sub_a_raw = search.grover_pick(mask_a).await?;
-      let sub_a = AtlasIndex::from_index(u16::from(sub_a_raw))
-        .ok_or_else(|| QuantumError::Invalid.to_string())?;
+      let sub_a = search.grover_substrate(mask_a).await?;
       let emote_a = search.pick_from_bucket(sub_a, None).await?;
       let (emote_b, sub_b) = search.pick_partner(sub_a, &emote_a.id).await?;
       Ok(QuantumReactants {
