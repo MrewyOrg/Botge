@@ -106,6 +106,7 @@ reportUnnecessaryTypeIgnoreComment = 'error'
 extraPaths = [
   'scripts',
   'sidecars',
+  'sidecars/sprites',
   'analysis/proofs/symbolic',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
@@ -122,6 +123,7 @@ addopts = ['--import-mode=importlib']
 pythonpath = [
   'scripts',
   'sidecars',
+  'sidecars/sprites',
   'analysis/proofs/symbolic',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',

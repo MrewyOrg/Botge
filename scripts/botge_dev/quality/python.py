@@ -15,26 +15,14 @@ import pytest
 from botge_dev.ci.coverage import check_report
 from botge_dev.core.coverage import DEFAULT_MINIMUM
 from botge_dev.core.paths import repo_root
+from botge_dev.proofs.common import SYMBOLIC_PROOF_DIRS
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-SOURCES = (
-    'scripts',
-    'tests/python',
-    'analysis/proofs/symbolic',
-    'quantum/proofs/symbolic',
-    'chemistry/proofs/symbolic',
-    'pqc/proofs/symbolic',
-)
+SOURCES = ('scripts', 'tests/python', *SYMBOLIC_PROOF_DIRS)
 
-LEGACY_EXTRA_PATHS = (
-    'analysis/proofs/symbolic',
-    'quantum/proofs/symbolic',
-    'chemistry/proofs/symbolic',
-    'pqc/proofs/symbolic',
-    'tests/python',
-)
+LEGACY_EXTRA_PATHS = (*SYMBOLIC_PROOF_DIRS, 'tests/python')
 
 
 def measured_sources(root: Path) -> list[Path]:
@@ -42,10 +30,7 @@ def measured_sources(root: Path) -> list[Path]:
     return sorted(
         (
             *root.glob('scripts/**/*.py'),
-            *root.glob('analysis/proofs/symbolic/*.py'),
-            *root.glob('quantum/proofs/symbolic/*.py'),
-            *root.glob('chemistry/proofs/symbolic/*.py'),
-            *root.glob('pqc/proofs/symbolic/*.py'),
+            *(path for rel in SYMBOLIC_PROOF_DIRS for path in root.glob(f'{rel}/*.py')),
         )
     )
 

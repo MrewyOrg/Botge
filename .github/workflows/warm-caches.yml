@@ -98,18 +98,8 @@ jobs:
                components: "", tools: "ffmpeg"},
               {branch: "dev", "cache-name": "coverage", "cache-paths": "target/llvm-cov-branch",
                components: "llvm-tools-preview", tools: "cargo-llvm-cov ffmpeg"},
-              {branch: "dev", "cache-name": "quantum-proofs",
-               "cache-paths": "target/debug\ntarget/release", components: "clippy,rustfmt",
-               tools: ""},
-              {branch: "dev", "cache-name": "chemistry-proofs",
-               "cache-paths": "target/debug\ntarget/release", components: "clippy,rustfmt",
-               tools: ""},
-              {branch: "dev", "cache-name": "analysis-proofs",
-               "cache-paths": "target/debug\ntarget/release", components: "clippy,rustfmt",
-               tools: ""},
-              {branch: "dev", "cache-name": "pqc-proofs",
-               "cache-paths": "target/debug\ntarget/release", components: "clippy,rustfmt",
-               tools: ""},
+              {branch: "dev", "cache-name": "proofs-rust", "cache-paths": "target/release",
+               components: "", tools: ""},
               {branch: "dev", "cache-name": "core-proofs", "cache-paths": "target/debug",
                components: "clippy,rustfmt", tools: ""},
               {branch: "main", "cache-name": "miri", "cache-paths": "target/miri\n~/.cache/miri",
@@ -167,10 +157,11 @@ jobs:
               cargo miri setup
               .venv/bin/botge-dev rust miri
               ;;
-            quantum-proofs) .venv/bin/botge-dev proofs quantum --only rust ;;
-            chemistry-proofs) .venv/bin/botge-dev proofs chemistry --only rust ;;
-            analysis-proofs) .venv/bin/botge-dev proofs analysis --only rust ;;
-            pqc-proofs) .venv/bin/botge-dev proofs pqc --only rust ;;
+            proofs-rust)
+              for vertical in quantum chemistry analysis robotics orbital pqc; do
+                .venv/bin/botge-dev proofs "$vertical" --only rust --skip-rust-lint
+              done
+              ;;
             core-proofs) .venv/bin/botge-dev proofs core ;;
             *)
               printf 'Unknown cache name: %s\n' "$CACHE_NAME" >&2
@@ -189,12 +180,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # One key serves every CI job, so the superset with the QDK and chemistry extras is cached.
+      # One key serves every CI job, so the superset with all science sidecar extras is cached.
       - name: Set up Python and install locked packages
         uses: $/.github/actions/python-setup
         with:
           groups: proofs
-          extras: quantum chemistry analysis
+          extras: quantum chemistry analysis robotics orbital
 
   actionlint:
     name: actionlint

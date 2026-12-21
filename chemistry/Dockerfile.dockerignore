@@ -7,6 +7,7 @@
 !chemistry/depict.py
 !chemistry/engine.py
 !chemistry/server.py
+!sidecars/sidecar_app.py
 !sidecars/sidecar_auth.py
 **/__pycache__/
 **/.env*

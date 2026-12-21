@@ -33,3 +33,8 @@ app.command(
     name='filters',
     help='Validate CI path filters from the command line.',
 )
+app.command(
+    'botge_dev.ci.smoke_sidecar:smoke_sidecar_command',
+    name='smoke-sidecar',
+    help='Smoke-test a built sidecar container image.',
+)

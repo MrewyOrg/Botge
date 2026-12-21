@@ -168,6 +168,6 @@ def verify_all(path: Path = SPEC_PATH) -> None:
     verify_certificates(spec)
 
 
-if __name__ == '__main__':
+if __name__ == '__main__':  # pragma: no cover
     verify_all()
     print('Orbital symbolic, Z3, and 50-digit mpmath checks passed.')

@@ -35,6 +35,7 @@ COPY analysis/measure.py /app/analysis/measure.py
 COPY analysis/operators.py /app/analysis/operators.py
 COPY analysis/path_integral.py /app/analysis/path_integral.py
 COPY analysis/server.py /app/analysis/server.py
+COPY sidecars/sidecar_app.py /app/analysis/sidecar_app.py
 COPY sidecars/sidecar_auth.py /app/analysis/sidecar_auth.py
 
 USER 65532:65532
