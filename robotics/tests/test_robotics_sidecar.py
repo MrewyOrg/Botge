@@ -731,7 +731,7 @@ def test_quantum_pick_order_nudges_and_park_kick() -> None:
         column_nudges_mm=(-10.0, 10.0),
         park_kick_rad_s=(0.4, -0.3),
     )
-    diagram = depict.render_telemetry_png(trace, quantum=quantum_meta)
+    diagram = depict.render_robotics_telemetry_png(trace, quantum=quantum_meta)
     assert diagram.startswith(b'\x89PNG')
     assert len(diagram) <= depict.MAX_DIAGRAM_BYTES
 

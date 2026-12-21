@@ -730,6 +730,58 @@ class SidecarApiTests(unittest.TestCase):
         self.assertEqual(busy.exception.detail, server.BUSY_DETAIL)
         self.assertFalse(lock.locked())
 
+    def test_decode_quad_and_sampling_guards(self) -> None:
+        """`decode_quad_shot`, quad, and QAOA samplers reject bad payloads and fail closed."""
+        with self.assertRaises(TypeError):
+            server.decode_quad_shot(['not', 'a', 'tuple', 'here'], 1, 1, FakeResult)
+        with self.assertRaises(ValueError):
+            server.decode_quad_shot(((), (), ()), 1, 1, FakeResult)
+
+        quad_req = server.QuadEntangleRequest(base_pool_size=3, overlay_pool_size=2, steps=3)
+        qaoa_req = server.QaoaScheduleRequest(costs=[0.0, 1.0, 2.0])
+        lock = threading.Lock()
+        stub = StubRunner([[]])
+
+        with self.assertRaises(HTTPException) as quad_exp:
+            server.sample_quad_entangle(quad_req, stub, lock, deadline=5.0, clock=lambda: 5.0)
+        self.assertEqual(quad_exp.exception.status_code, 503)
+        self.assertEqual(quad_exp.exception.detail, server.QUAD_EXHAUSTED_DETAIL)
+        self.assertFalse(lock.locked())
+
+        with self.assertRaises(HTTPException) as qaoa_exp:
+            server.sample_qaoa_schedule(qaoa_req, stub, lock, deadline=5.0, clock=lambda: 5.0)
+        self.assertEqual(qaoa_exp.exception.status_code, 503)
+        self.assertEqual(qaoa_exp.exception.detail, server.QAOA_EXHAUSTED_DETAIL)
+        self.assertFalse(lock.locked())
+
+        with (
+            patch.object(server, 'QUEUE_WAIT_SECONDS', 0.01),
+            lock,
+        ):
+            with self.assertRaises(HTTPException) as quad_busy:
+                server.sample_quad_entangle(quad_req, stub, lock)
+            self.assertEqual(quad_busy.exception.detail, server.BUSY_DETAIL)
+            with self.assertRaises(HTTPException) as qaoa_busy:
+                server.sample_qaoa_schedule(qaoa_req, stub, lock)
+            self.assertEqual(qaoa_busy.exception.detail, server.BUSY_DETAIL)
+
+        class BadBatchRunner(StubRunner):
+            @override
+            def run_quad(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
+                del shots, base_bits, overlay_bits, steps
+                return 'not-a-list'
+
+            @override
+            def run_qaoa(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
+                del shots, bits, walsh, beta
+                return 'not-a-list'
+
+        bad_runner = BadBatchRunner([[]])
+        with self.assertRaises(TypeError):
+            server.sample_quad_entangle(quad_req, bad_runner, lock)
+        with self.assertRaises(TypeError):
+            server.sample_qaoa_schedule(qaoa_req, bad_runner, lock)
+
 
 class LiveQSharpSidecarTests(unittest.TestCase):
     """Exercise the real `QSharpEntangleRunner` lifecycle and sampling bounds."""

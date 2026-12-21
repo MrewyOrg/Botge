@@ -1005,7 +1005,7 @@ class QuantumTelemetry:
     park_kick_rad_s: tuple[float, float]
 
 
-def render_telemetry_png(
+def render_robotics_telemetry_png(
     trace: RolloutTrace,
     *,
     quantum: QuantumTelemetry | None = None,
@@ -1052,3 +1052,8 @@ def render_telemetry_png(
         )
         draw.text((18, 246), summary, fill=_rgb(ACCENT), font=font)
     return png_under(image, MAX_DIAGRAM_BYTES)
+
+
+def render_telemetry_png(trace: RolloutTrace) -> bytes:
+    """Draw the classical telemetry PNG without quantum summary metadata."""
+    return render_robotics_telemetry_png(trace)

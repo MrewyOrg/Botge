@@ -259,7 +259,7 @@ def create_app(*, secret_override: str | None = None, docs_override: bool | None
                     )
                 )
                 diagram = (
-                    depict.render_telemetry_png(trace, quantum=quantum)
+                    depict.render_robotics_telemetry_png(trace, quantum=quantum)
                     if body.include_diagram
                     else None
                 )

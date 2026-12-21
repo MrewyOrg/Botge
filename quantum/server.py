@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Protocol, Self, SupportsInt, cast
 
@@ -557,6 +558,48 @@ def _qaoa_walsh(costs: list[float]) -> tuple[int, list[float]]:
     return bits, _fwht([QAOA_GAMMA * value for value in normalized])[1:]
 
 
+@dataclass(frozen=True, slots=True)
+class _SampleBudget:
+    runner: ShotRunner
+    lock: SamplingLock
+    exhausted_detail: str
+    deadline: float | None = None
+    clock: Callable[[], float] | None = None
+
+
+def _sample_with_lock[T](
+    run_batch: Callable[[], object],
+    accept_shot: Callable[[object, type], T | None],
+    budget: _SampleBudget,
+) -> T:
+    """Rejection-sample one accepted shot under the bounded process-wide sampling lock."""
+    now = time.monotonic if budget.clock is None else budget.clock
+    if not budget.lock.acquire(timeout=QUEUE_WAIT_SECONDS):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
+    try:
+        limit = now() + SAMPLE_DEADLINE_SECONDS if budget.deadline is None else budget.deadline
+        result_type = budget.runner.result_type
+        for _ in range(MAX_BATCHES):
+            if now() >= limit:
+                break
+            batch = run_batch()
+            if not isinstance(batch, list):
+                msg = 'Expected list of shots from Q# runner'
+                raise TypeError(msg)
+            for raw_shot in cast('list[object]', batch):
+                accepted = accept_shot(raw_shot, result_type)
+                if accepted is not None:
+                    return accepted
+            if now() >= limit:
+                break
+    finally:
+        budget.lock.release()
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=budget.exhausted_detail,
+    )
+
+
 def sample_quad_entangle(
     request: QuadEntangleRequest,
     runner: ShotRunner,
@@ -566,46 +609,33 @@ def sample_quad_entangle(
     clock: Callable[[], float] | None = None,
 ) -> QuadEntangleResponse:
     """Rejection-sample one in-pool 4-party Spectral GHZ shot under the bounded lock."""
-    now = time.monotonic if clock is None else clock
     base_bits, overlay_bits, half_qubits = qubit_widths(
         request.base_pool_size,
         request.overlay_pool_size,
     )
     total_qubits = 2 * half_qubits
-    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
-    try:
-        limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
-        result_type = runner.result_type
-        for _ in range(MAX_BATCHES):
-            if now() >= limit:
-                break
-            batch = runner.run_quad(BATCH_SHOTS, base_bits, overlay_bits, request.steps)
-            if not isinstance(batch, list):
-                msg = 'Expected list of shots from Q# runner'
-                raise TypeError(msg)
-            for raw_shot in cast('list[object]', batch):
-                b1, o1, b2, o2 = decode_quad_shot(raw_shot, base_bits, overlay_bits, result_type)
-                if (
-                    b1 < request.base_pool_size
-                    and b2 < request.base_pool_size
-                    and o1 < request.overlay_pool_size
-                    and o2 < request.overlay_pool_size
-                ):
-                    return QuadEntangleResponse(
-                        qubits=total_qubits,
-                        base1_index=b1,
-                        overlay1_index=o1,
-                        base2_index=b2,
-                        overlay2_index=o2,
-                    )
-            if now() >= limit:
-                break
-    finally:
-        lock.release()
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail=QUAD_EXHAUSTED_DETAIL,
+
+    def _accept(raw_shot: object, result_type: type) -> QuadEntangleResponse | None:
+        b1, o1, b2, o2 = decode_quad_shot(raw_shot, base_bits, overlay_bits, result_type)
+        if (
+            b1 < request.base_pool_size
+            and b2 < request.base_pool_size
+            and o1 < request.overlay_pool_size
+            and o2 < request.overlay_pool_size
+        ):
+            return QuadEntangleResponse(
+                qubits=total_qubits,
+                base1_index=b1,
+                overlay1_index=o1,
+                base2_index=b2,
+                overlay2_index=o2,
+            )
+        return None
+
+    return _sample_with_lock(
+        lambda: runner.run_quad(BATCH_SHOTS, base_bits, overlay_bits, request.steps),
+        _accept,
+        _SampleBudget(runner, lock, QUAD_EXHAUSTED_DETAIL, deadline, clock),
     )
 
 
@@ -618,33 +648,20 @@ def sample_qaoa_schedule(
     clock: Callable[[], float] | None = None,
 ) -> QaoaScheduleResponse:
     """Rejection-sample one legal schedule index from depth-1 Grover-mixer QAOA."""
-    now = time.monotonic if clock is None else clock
     costs = [float(value) for value in request.costs]
     bits, walsh = _qaoa_walsh(costs)
     count = len(costs)
-    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
-    try:
-        limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
-        result_type = runner.result_type
-        for _ in range(MAX_BATCHES):
-            if now() >= limit:
-                break
-            batch = runner.run_qaoa(BATCH_SHOTS, bits, walsh, QAOA_BETA)
-            if not isinstance(batch, list):
-                msg = 'Expected list of shots from Q# runner'
-                raise TypeError(msg)
-            for raw_shot in cast('list[object]', batch):
-                idx = decode_register(raw_shot, bits, result_type)
-                if idx < count:
-                    return QaoaScheduleResponse(qubits=bits, schedule_index=idx)
-            if now() >= limit:
-                break
-    finally:
-        lock.release()
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail=QAOA_EXHAUSTED_DETAIL,
+
+    def _accept(raw_shot: object, result_type: type) -> QaoaScheduleResponse | None:
+        idx = decode_register(raw_shot, bits, result_type)
+        if idx < count:
+            return QaoaScheduleResponse(qubits=bits, schedule_index=idx)
+        return None
+
+    return _sample_with_lock(
+        lambda: runner.run_qaoa(BATCH_SHOTS, bits, walsh, QAOA_BETA),
+        _accept,
+        _SampleBudget(runner, lock, QAOA_EXHAUSTED_DETAIL, deadline, clock),
     )
 
 
@@ -665,42 +682,25 @@ def sample_entangle(
     including when that happens after a batch of rejected draws (`rem:operations`), and when
     `MAX_BATCHES` trials are exhausted. Either stop is HTTP 503.
     """
-    now = time.monotonic if clock is None else clock
     base_bits, overlay_bits, total_qubits = qubit_widths(
         request.base_pool_size,
         request.overlay_pool_size,
     )
-    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
-    try:
-        limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
-        result_type = runner.result_type
-        for _ in range(MAX_BATCHES):
-            if now() >= limit:
-                break
-            batch = runner.run_entangle(BATCH_SHOTS, base_bits, overlay_bits, request.steps)
-            if not isinstance(batch, list):
-                msg = 'Expected list of shots from Q# runner'
-                raise TypeError(msg)
-            found: EntangleResponse | None = None
-            for raw_shot in cast('list[object]', batch):
-                base_idx, overlay_idx = decode_shot(raw_shot, base_bits, overlay_bits, result_type)
-                if base_idx < request.base_pool_size and overlay_idx < request.overlay_pool_size:
-                    found = EntangleResponse(
-                        qubits=total_qubits,
-                        base_index=base_idx,
-                        overlay_index=overlay_idx,
-                    )
-                    break
-            if found is not None:
-                return found
-            if now() >= limit:
-                break
-    finally:
-        lock.release()
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail='rejection sampling budget exhausted',
+
+    def _accept(raw_shot: object, result_type: type) -> EntangleResponse | None:
+        base_idx, overlay_idx = decode_shot(raw_shot, base_bits, overlay_bits, result_type)
+        if base_idx < request.base_pool_size and overlay_idx < request.overlay_pool_size:
+            return EntangleResponse(
+                qubits=total_qubits,
+                base_index=base_idx,
+                overlay_index=overlay_idx,
+            )
+        return None
+
+    return _sample_with_lock(
+        lambda: runner.run_entangle(BATCH_SHOTS, base_bits, overlay_bits, request.steps),
+        _accept,
+        _SampleBudget(runner, lock, 'rejection sampling budget exhausted', deadline, clock),
     )
 
 
