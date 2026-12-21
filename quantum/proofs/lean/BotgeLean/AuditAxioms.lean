@@ -56,7 +56,9 @@ def texLabels : List (String × List Name) := [
   ("thm:talbot-circuit", [`BotgeLean.Paper.thm_talbot_circuit]),
   ("prop:talbot-certificate", [`BotgeLean.Paper.prop_talbot_certificate]),
   ("thm:quad-ghz", [`BotgeLean.Paper.thm_quad_ghz]),
-  ("thm:qaoa-schedule", [`BotgeLean.Paper.thm_qaoa_schedule])]
+  ("thm:qaoa-schedule", [`BotgeLean.Paper.thm_qaoa_schedule]),
+  ("thm:grover-mask", [`BotgeLean.Paper.thm_grover_mask]),
+  ("thm:huckel-trotter", [`BotgeLean.Paper.thm_huckel_trotter])]
 
 /-- Whether a declaration belongs to a `BotgeLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

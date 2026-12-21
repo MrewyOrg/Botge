@@ -35,10 +35,11 @@ theorem witnessAnchor :
     (∀ hb mb cnt e1 e2 hmb,
       BotgeChemLean.thm_4_2_projection_avoids hb mb cnt e1 e2 hmb =
       BotgeChemLean.thm_4_2_projection_avoids hb mb cnt e1 e2 hmb) ∧
-    BotgeChemLean.prop_5_1_table_totals = BotgeChemLean.prop_5_1_table_totals := by
+    BotgeChemLean.prop_5_1_table_totals = BotgeChemLean.prop_5_1_table_totals ∧
+    BotgeChemLean.thm_chem_grover_coverage = BotgeChemLean.thm_chem_grover_coverage := by
   exact ⟨fun _ _ _ _ => rfl, fun _ _ _ _ => rfl, fun _ => rfl, rfl, fun _ _ _ _ => rfl,
     fun _ _ => rfl, fun _ _ _ _ => rfl, fun _ _ _ _ _ _ _ _ _ => rfl,
-    fun _ _ _ _ _ _ => rfl, rfl⟩
+    fun _ _ _ _ _ _ => rfl, rfl, rfl⟩
 
 private def jsonStr (s : String) : String :=
   "\"" ++ s ++ "\""
@@ -85,7 +86,8 @@ def buildSpecJson : String :=
       "      \"BotgeChemLean.thm_4_2_projection_bounds\",\n" ++
       "      \"BotgeChemLean.thm_4_2_projection_avoids\"\n" ++
       "    ]",
-    "    \"prop:chem-certificate\": [\"BotgeChemLean.prop_5_1_table_totals\"]"
+    "    \"prop:chem-certificate\": [\"BotgeChemLean.prop_5_1_table_totals\"]",
+    "    \"thm:chem-grover-coverage\": [\"BotgeChemLean.thm_chem_grover_coverage\"]"
   ]
   "{\n" ++
   "  \"budget\": {\n" ++

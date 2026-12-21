@@ -443,6 +443,25 @@ does not implement, the following boundaries apply explicitly:
     the level of neutral molecular reactant graphs plus declared small-molecule byproducts.
 \end{enumerate}
 
+\begin{theorem}[Atlas Coverage for Five-Qubit Grover Search]\label{thm:chem-grover-coverage}
+  For each substrate index \( i \in \Z_{32} \), let \( m_{\mathrm{heat}}(i) \),
+  \( m_{\mathrm{acid}}(i) \), \( m_{\mathrm{base}}(i) \), and \( m_{\mathrm{Pd}}(i) \) denote the
+  \( 32 \)-bit compatibility row masks for the four explicit reagent regimes, and let
+  \( m_{\mathrm{auto}}(i) \) denote their bitwise union. Then:
+  (1)~every substrate satisfies \( 1 \le \operatorname{popcount}(m_{\mathrm{auto}}(i)) \le 12 \),
+  guaranteeing strict amplitude amplification under five-qubit Grover search with first-shot hit
+  probability at least \( 63/100 \);
+  (2)~the four explicit masks are pairwise bitwise disjoint on every row, so every reactive pair
+  admits a unique explicit reagent regime;
+  (3)~\( m_{\mathrm{auto}} \) is symmetric across all \( 32 \times 32 \) ordered pairs; and
+  (4)~\( \sum_{i=0}^{31} \operatorname{popcount}(m_{\mathrm{auto}}(i)) = 166 \).
+\end{theorem}
+\begin{proof}
+  Each of the four conditions is a finite decidable predicate over \( \Z_{32} \) and
+  \( \Z_{32} \times \Z_{32} \) evaluated directly on the fixed \( 32 \)-row compatibility bitmasks
+  and verified identically by exhaustive kernel decision in \texttt{BotgeChemLean}.
+\end{proof}
+
 \section{Conclusion}\label{sec:conclusion}
 
 Restricting synthesis evaluation to a curated \( 32 \)-substrate organic atlas and eight balanced
@@ -454,7 +473,7 @@ groups fail to match.
 \appendix
 \section{Formal Proof Inventory}\label{app:inventory}
 
-All seven numbered statements in this specification are formalized across ten theorems in
+All eight numbered statements in this specification are formalized across eleven theorems in
 \texttt{BotgeChemLean}, audited at \texttt{trustLevel = 0} by
 \texttt{BotgeChemLean.AuditAxioms} (\cref{tab:lean-map}), and exported to \texttt{spec.json}.
 
@@ -477,6 +496,7 @@ All seven numbered statements in this specification are formalized across ten th
     {\Cref{thm:projection}} & \texttt{Projection.lean} & \texttt{BotgeChemLean.thm\_4\_2\_projection\_bounds} \\
     & \texttt{Projection.lean} & \texttt{BotgeChemLean.thm\_4\_2\_projection\_avoids} \\
     {\Cref{prop:chem-certificate}} & \texttt{Stoichiometry.lean} & \texttt{BotgeChemLean.prop\_5\_1\_table\_totals} \\
+    {\Cref{thm:chem-grover-coverage}} & \texttt{QuantumChemistry.lean} & \texttt{BotgeChemLean.thm\_chem\_grover\_coverage} \\
     \bottomrule
   \end{tabular}
 \end{table}

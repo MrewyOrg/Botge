@@ -11,6 +11,8 @@
     "thm:qft-dft": "BotgeLean.Paper.thm_qft_dft",
     "thm:qaoa-schedule": "BotgeLean.Paper.thm_qaoa_schedule",
     "thm:metaplectic": "BotgeLean.Paper.thm_metaplectic",
+    "thm:huckel-trotter": "BotgeLean.Paper.thm_huckel_trotter",
+    "thm:grover-mask": "BotgeLean.Paper.thm_grover_mask",
     "thm:fejer-analysis": "BotgeLean.Paper.thm_fejer_analysis",
     "thm:bell-tsirelson": "BotgeLean.Paper.thm_bell_tsirelson",
     "rem:operations": "BotgeLean.Paper.rem_operations",

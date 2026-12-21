@@ -8,4 +8,5 @@ module
 public import BotgeChemLean.Budget
 public import BotgeChemLean.Commutativity
 public import BotgeChemLean.Projection
+public import BotgeChemLean.QuantumChemistry
 public import BotgeChemLean.Stoichiometry

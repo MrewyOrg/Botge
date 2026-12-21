@@ -35,6 +35,10 @@ class ChemistrySymbolicTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             sym.require(condition=False, message='broken')
 
+    def test_grover_coverage_holds(self) -> None:
+        """All 32 substrates satisfy Grover-5 coverage and explicit disjointness."""
+        self.assertTrue(sym.verify_grover_coverage_z3())
+
 
 if __name__ == '__main__':
     unittest.main()
