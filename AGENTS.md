@@ -50,12 +50,18 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   coverage gates, and prerequisites. Run targeted tests for changed code; run other whole
   suites/coverage gates only when asked (CI runs them), except Rust coverage below. Report failures
   and skipped checks.
-- After writing or editing Rust code, always run `.venv/bin/botge-dev rust coverage` outside the
-  sandbox (loopback test servers fail inside the sandbox) to verify the 95% per-file line, branch,
-  function, and region gates.
+- After writing or editing Rust code, always run `cargo fmt --check`,
+  `cargo clippy --locked --workspace --all-targets -- -D warnings`, and
+  `.venv/bin/botge-dev rust coverage` outside the sandbox (loopback test servers fail inside the
+  sandbox) to verify formatting, Clippy, and the 95% per-file line, branch, function, and region
+  gates. Re-run `fmt` and `clippy` after the final Rust edit, including coverage-test edits.
 - Python helpers follow the [Python reference](.agents/references/python/README.md) and
   [Testing & Tooling](docs/src/content/docs/development/testing-and-tooling.md); run
   `.venv/bin/botge-dev doctor` after environment changes.
+- In `**/proofs/symbolic/*.py`, use shared `require(...)` helpers rather than bare
+  `if ...: raise SystemExit(...)` branches so the 90% per-file branch-coverage gate stays clean.
+- When running Lean directly, `cd` into `<vertical>/proofs/lean` instead of passing `lake -d` from
+  the repo root so `elan` picks up the directory's pinned `lean-toolchain`.
 - Local CodeQL runs fall back to VS Code's extension CLI (`~/Library/Application`
   `Support/Code/User/globalStorage/github.vscode-codeql/distribution*/codeql/codeql` on macOS) when
   `codeql` is not on `PATH`; see
@@ -68,9 +74,20 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot targets `dev`. Nobody
   pushes to `dev` or `main` directly; rulesets have no bypass actors.
 - Pre-PR readiness: before opening a PR (or answering whether a branch is ready to open a PR), run
-  `.venv/bin/botge-dev rust coverage`, `.venv/bin/botge-dev quality python`, affected sidecar
-  lint/Pyright/coverage checks, `.venv/bin/botge-dev docs check`, and `commitlint` against the
-  current target-branch SHA.
+  every check below after the final edit:
+  - Rust: `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, and
+    `.venv/bin/botge-dev rust coverage` (re-run after coverage-test edits).
+  - Python tooling & symbolic proofs: `.venv/bin/botge-dev quality python` (covers `uv lock`, Ruff
+    lint/format, strict Pyright, `tests/python/` including `leanchecker_modules`, and 90% per-file
+    line and branch coverage across `scripts/` and `**/proofs/symbolic/*.py`).
+  - Affected sidecars (every file, not single-file checks): `ruff check`, `ruff format --check`, and
+    `pyright` across `<sidecar>/*.py <sidecar>/tests/*.py sidecars/*.py sidecars/tests/*.py`, plus
+    sidecar pytest with 90% per-file line and branch coverage. Keep cross-sidecar helper names
+    distinct to avoid CodeQL cross-file call-graph collisions.
+  - Science proofs & LaTeX: `.venv/bin/botge-dev proofs <vertical>` for touched verticals and
+    `.venv/bin/botge-dev quality latex --check-fresh` whenever `.tex` files change.
+  - Docs & commits: `.venv/bin/botge-dev docs check` and `commitlint` against the current
+    target-branch SHA.
 - Commitlint: before opening/updating a PR, validate title
   (`printf '%s\n' "$PR_TITLE" | npx --no-install commitlint`) and commits
   (`npx --no-install commitlint --from="$BASE_SHA" --to=HEAD --verbose`) against the current
