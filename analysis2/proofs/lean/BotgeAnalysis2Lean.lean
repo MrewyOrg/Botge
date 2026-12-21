@@ -8,6 +8,9 @@ module
 public import BotgeAnalysis2Lean.Core.LinearPMapHelpers
 public import BotgeAnalysis2Lean.Core.HilbertComplex
 public import BotgeAnalysis2Lean.Core.MixedHodge
+public import BotgeAnalysis2Lean.Discrete.DiscreteTorus
+public import BotgeAnalysis2Lean.Discrete.InvarianceEuler
+public import BotgeAnalysis2Lean.Discrete.WeightedComplex
 public import BotgeAnalysis2Lean.Core.HodgeDirac
 public import BotgeAnalysis2Lean.Core.HodgeDiracSpectral
 public import BotgeAnalysis2Lean.Core.FEEC

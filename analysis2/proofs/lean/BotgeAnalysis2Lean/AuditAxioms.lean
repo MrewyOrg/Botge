@@ -47,6 +47,15 @@ def texLabels : List (String × List Name) := [
   ("thm:feec-convergence", [
     `BotgeAnalysis2Lean.Core.quasi_optimal_mixed_error,
     `BotgeAnalysis2Lean.Core.thm_feec_convergence_and_spectral
+  ]),
+  ("thm:discrete-hodge", [
+    `BotgeAnalysis2Lean.Discrete.FiniteCochainComplex.thm_discrete_hodge_helmholtz
+  ]),
+  ("thm:discrete-invariance-euler", [
+    `BotgeAnalysis2Lean.Discrete.thm_discrete_invariance_and_euler_poincare
+  ]),
+  ("thm:discrete-torus", [
+    `BotgeAnalysis2Lean.Discrete.thm_discrete_torus_hodge_spectrum
   ])
 ]
 
