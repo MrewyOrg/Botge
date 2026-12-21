@@ -114,13 +114,12 @@ def commutativity_z3_holds() -> bool:
     return bool(solver.check() == z3.unsat)
 
 
-def verify_grover_coverage_z3() -> bool:
-    """Verify all 32 substrates have `1 <= popcount <= 12` and disjoint explicit masks."""
+def atlas_masks() -> tuple[list[int], list[int], list[int], list[int]]:
+    """Return `(heat, acid, base, pd)` 32-substrate compatibility bitmasks."""
     heat_map: dict[int, int] = {
         **dict.fromkeys((0, 1, 2, 3), 0x000000F0),
         **dict.fromkeys((4, 5, 6, 7), 0x0000000F),
     }
-    heat = [heat_map.get(i, 0) for i in range(ATLAS_SIZE)]
     acid_map: dict[int, int] = {
         **dict.fromkeys((7, 18, 19, 20, 21, 30), 0x0001C000),
         **dict.fromkeys((8, 9, 10), 0x00003800),
@@ -143,9 +142,18 @@ def verify_grover_coverage_z3() -> bool:
         **dict.fromkeys((26, 27), 0x30000000),
         **dict.fromkeys((28, 29), 0x0C000000),
     }
+    heat = [heat_map.get(i, 0) for i in range(ATLAS_SIZE)]
     acid = [acid_map.get(i, 0) for i in range(ATLAS_SIZE)]
     base = [base_map.get(i, 0) for i in range(ATLAS_SIZE)]
     pd = [pd_map.get(i, 0) for i in range(ATLAS_SIZE)]
+    return heat, acid, base, pd
+
+
+def verify_grover_coverage_z3(
+    masks: tuple[list[int], list[int], list[int], list[int]] | None = None,
+) -> bool:
+    """Verify all 32 substrates have `1 <= popcount <= 12` and disjoint explicit masks."""
+    heat, acid, base, pd = atlas_masks() if masks is None else masks
     auto = [heat[i] | acid[i] | base[i] | pd[i] for i in range(ATLAS_SIZE)]
     total = sum(m.bit_count() for m in auto)
     if total != 166:  # noqa: PLR2004
@@ -153,10 +161,10 @@ def verify_grover_coverage_z3() -> bool:
     for i in range(ATLAS_SIZE):
         if not (1 <= auto[i].bit_count() <= 12):  # noqa: PLR2004
             return False
-        masks = (heat[i], acid[i], base[i], pd[i])
+        row_masks = (heat[i], acid[i], base[i], pd[i])
         for x in range(4):
             for y in range(x + 1, 4):
-                if masks[x] & masks[y]:
+                if row_masks[x] & row_masks[y]:
                     return False
         for j in range(ATLAS_SIZE):
             if bool((auto[i] >> j) & 1) != bool((auto[j] >> i) & 1):

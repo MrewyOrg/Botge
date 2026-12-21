@@ -77,6 +77,8 @@ class BotgeQuantumNamespace(Protocol):
     EntangleQuad: object
     EntangleStack: object
     MeasureLevelOverlap: object
+    SampleGroverMask5: object
+    SampleHuckel4: object
     SampleQaoaSchedule: object
     SampleSpectralBellCHSH: object
     SampleTalbot2D: object
@@ -1099,7 +1101,7 @@ def _huckel4_exact_trotter_state(
         out = mats[3]
         for idx in (2, 1, 0):
             out = np.kron(out, mats[idx])
-        return out
+        return np.asarray(out, dtype=np.complex128)
 
     def _exp_rz(site: int, angle: float) -> NDArray[np.complex128]:
         gate = np.diag([cmath.exp(-0.5j * angle), cmath.exp(0.5j * angle)])
@@ -1108,7 +1110,7 @@ def _huckel4_exact_trotter_state(
         out = mats[3]
         for idx in (2, 1, 0):
             out = np.kron(out, mats[idx])
-        return out
+        return np.asarray(out, dtype=np.complex128)
 
     def _exp_xy(a: int, b: int, theta: float) -> NDArray[np.complex128]:
         xx = _op_pair(a, b, px, px)

@@ -24,6 +24,18 @@ fn emote(id: &str, name: &str) -> Emote {
   }
 }
 
+struct FailAfter(usize);
+
+impl fmt::Write for FailAfter {
+  fn write_str(&mut self, _s: &str) -> fmt::Result {
+    if self.0 == 0 {
+      return Err(fmt::Error);
+    }
+    self.0 -= 1;
+    Ok(())
+  }
+}
+
 #[test]
 fn captions_strip_backticks_and_format_hints() {
   let ea = emote("1", "KEK`W");
@@ -56,21 +68,20 @@ fn captions_strip_backticks_and_format_hints() {
   let short_buf = format!("{quantum_sel}");
   assert!(short_buf.contains("Diels-Alder"));
   let mut exact = String::new();
-  assert!(fmt::Write::write_fmt(&mut exact, format_args!("{quantum_sel}")).is_ok());
+  assert_eq!(
+    fmt::Write::write_fmt(&mut exact, format_args!("{quantum_sel}")),
+    Ok(())
+  );
   assert_eq!(exact, short_buf);
 
-  struct FailAfter(usize);
-  impl fmt::Write for FailAfter {
-    fn write_str(&mut self, _s: &str) -> fmt::Result {
-      if self.0 == 0 {
-        return Err(fmt::Error);
-      }
-      self.0 -= 1;
-      Ok(())
-    }
-  }
-  assert!(fmt::Write::write_fmt(&mut FailAfter(0), format_args!("{quantum_sel}")).is_err());
-  assert!(fmt::Write::write_fmt(&mut FailAfter(16), format_args!("{quantum_sel}")).is_err());
+  assert_eq!(
+    fmt::Write::write_fmt(&mut FailAfter(0), format_args!("{quantum_sel}")),
+    Err(fmt::Error)
+  );
+  assert_eq!(
+    fmt::Write::write_fmt(&mut FailAfter(16), format_args!("{quantum_sel}")),
+    Err(fmt::Error)
+  );
 
   let report = NoReactionReport {
     emote_a: &ea,
@@ -95,8 +106,17 @@ fn captions_strip_backticks_and_format_hints() {
   let no_hint_rendered = no_hint.to_string();
   assert!(no_hint_rendered.contains("`KEKW`"));
   assert!(!no_hint_rendered.contains("Hint:"));
-  assert!(fmt::Write::write_fmt(&mut FailAfter(0), format_args!("{no_hint}")).is_err());
+  assert_eq!(
+    fmt::Write::write_fmt(&mut FailAfter(0), format_args!("{no_hint}")),
+    Err(fmt::Error)
+  );
   let mut report_buf = String::new();
-  assert!(fmt::Write::write_fmt(&mut report_buf, format_args!("{no_hint}")).is_ok());
-  assert!(fmt::Write::write_fmt(&mut FailAfter(1), format_args!("{no_hint}")).is_err());
+  assert_eq!(
+    fmt::Write::write_fmt(&mut report_buf, format_args!("{no_hint}")),
+    Ok(())
+  );
+  assert_eq!(
+    fmt::Write::write_fmt(&mut FailAfter(1), format_args!("{no_hint}")),
+    Err(fmt::Error)
+  );
 }

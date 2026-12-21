@@ -923,7 +923,7 @@ async fn quantum_subcommand_fails_closed_on_errors_and_missing_config() -> Resul
 }
 
 #[tokio::test]
-async fn quantum_subcommand_covers_masks_and_missing_pools() -> Result<()> {
+async fn quantum_subcommand_covers_masks_and_missing_reactants() -> Result<()> {
   let fixture = Fixture::new().await?;
   add_reactive_fixtures(&fixture.store)?;
 
@@ -976,6 +976,13 @@ async fn quantum_subcommand_covers_masks_and_missing_pools() -> Result<()> {
     )
     .await?;
   assert!(matches!(missing_both_a, Reaction::Failed(msg) if msg.contains("NopeA")));
+  Ok(())
+}
+
+#[tokio::test]
+async fn quantum_subcommand_covers_empty_buckets_options_and_small_pools() -> Result<()> {
+  let fixture = Fixture::new().await?;
+  add_reactive_fixtures(&fixture.store)?;
 
   // Exercise direct grover_pick empty-mask rejection.
   let metrics = fixture.application_metrics();
@@ -997,7 +1004,10 @@ async fn quantum_subcommand_covers_masks_and_missing_pools() -> Result<()> {
       .is_some_and(Vec::is_empty)
   }) && let Some(sub) = AtlasIndex::from_index(empty_idx)
   {
-    assert!(search.pick_from_bucket(sub, None).await.is_err());
+    assert!(matches!(
+      search.pick_from_bucket(sub, None).await,
+      Err(msg) if !msg.is_empty()
+    ));
   }
   // Exercise bucket_catalog ID tie-breaking when two emotes share the same lowercase name.
   let same_name = (0..1000)
@@ -1024,12 +1034,12 @@ async fn quantum_subcommand_covers_masks_and_missing_pools() -> Result<()> {
     .map(|p| (p.query_a, p.query_b, p.trotter_steps)),
     Ok((None, None, DEFAULT_TROTTER_STEPS))
   );
-  assert!(
+  assert!(matches!(
     parse_quantum_options(&serde_json::from_value::<Vec<CommandDataOption>>(json!([
       {"name": "trotter_steps", "type": 4, "value": -1}
-    ]))?)
-    .is_err()
-  );
+    ]))?),
+    Err(msg) if !msg.is_empty()
+  ));
 
   // TooFew overlays fails closed in quantum mode before Grover/Hückel.
   for name in ["Hat", "Glasses"] {

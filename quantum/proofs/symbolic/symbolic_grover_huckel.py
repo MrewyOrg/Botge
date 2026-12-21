@@ -1,12 +1,6 @@
 """SymPy and Z3 verification of 5-qubit Grover mask search and 4-site Hückel Trotter proofs."""
 
-import importlib
-from typing import Any
-
-Dynamic = Any
-
-sp: Dynamic = importlib.import_module('sympy')
-z3: Dynamic = importlib.import_module('z3')
+from symbolic_support import Dynamic, require, sp, z3
 
 
 def grover_iterations(count: int) -> int:
@@ -38,24 +32,25 @@ def _verify_grover_bounds() -> None:
     for k in range(5):
         poly_expr = sp.expand(grover_poly(k, sp.sin(theta) ** 2))
         trig_expr = sp.expand_trig(sp.sin((2 * k + 1) * theta) ** 2)
-        if sp.simplify(poly_expr - trig_expr) != 0:
-            msg = f'Grover polynomial mismatch at k={k}'
-            raise SystemExit(msg)
+        require(
+            sp.simplify(poly_expr - trig_expr) == 0,
+            f'Grover polynomial mismatch at k={k}',
+        )
 
-    if sp.simplify(grover_poly(1, sp.Rational(8, 32)) - sp.Rational(1)) != 0:
-        msg = 'Grover P_1(8/32) must equal 1 exactly'
-        raise SystemExit(msg)
+    require(
+        sp.simplify(grover_poly(1, sp.Rational(8, 32)) - sp.Rational(1)) == 0,
+        'Grover P_1(8/32) must equal 1 exactly',
+    )
 
     chem_floor = sp.Rational(63, 100)
     univ_floor = sp.Rational(7, 16)
     for m in range(1, 33):
         hit = sp.simplify(grover_poly(grover_iterations(m), sp.Rational(m, 32)))
-        if hit < univ_floor:
-            msg = f'Grover universal floor violated at M={m}: {hit}'
-            raise SystemExit(msg)
-        if m <= 12 and hit < chem_floor:  # noqa: PLR2004
-            msg = f'Grover chemistry floor violated at M={m}: {hit}'
-            raise SystemExit(msg)
+        require(hit >= univ_floor, f'Grover universal floor violated at M={m}: {hit}')
+        require(
+            m > 12 or hit >= chem_floor,  # noqa: PLR2004
+            f'Grover chemistry floor violated at M={m}: {hit}',
+        )
 
 
 def _weight4(vec: Dynamic) -> Dynamic:
@@ -76,16 +71,18 @@ def _verify_huckel_spectrum_and_conservation() -> None:
     )
     charpoly = sp.factor(h4.charpoly(lam).as_expr())
     expected_factor = (lam**2 - lam - 1) * (lam**2 + lam - 1)
-    if sp.expand(charpoly - expected_factor) != 0:
-        msg = f'Unexpected 1,3-butadiene charpoly: {charpoly}'
-        raise SystemExit(msg)
+    require(
+        sp.expand(charpoly - expected_factor) == 0,
+        f'Unexpected 1,3-butadiene charpoly: {charpoly}',
+    )
 
     r1 = (1 + sp.sqrt(5)) / 2
     r2 = (-1 + sp.sqrt(5)) / 2
     deloc = sp.simplify(2 * (r1 + r2) - 4)
-    if deloc != 2 * sp.sqrt(5) - 4 or not bool(deloc > 0):
-        msg = f'Unexpected delocalization energy: {deloc}'
-        raise SystemExit(msg)
+    require(
+        deloc == 2 * sp.sqrt(5) - 4 and bool(deloc > 0),
+        f'Unexpected delocalization energy: {deloc}',
+    )
 
     solver = z3.Solver()
     b = z3.BitVec('b', 4)
@@ -97,9 +94,10 @@ def _verify_huckel_spectrum_and_conservation() -> None:
         after = z3.If(bit0 != bit1, flipped, b)
         violations.append(_weight4(after) != _weight4(b))
     solver.add(z3.Or(*violations))
-    if solver.check() != z3.unsat:
-        msg = 'Z3 found particle-number conservation violation in XY hopping'
-        raise SystemExit(msg)
+    require(
+        solver.check() == z3.unsat,
+        'Z3 found particle-number conservation violation in XY hopping',
+    )
 
 
 def verify_grover_huckel() -> None:

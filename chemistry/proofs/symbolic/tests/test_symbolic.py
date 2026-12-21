@@ -39,6 +39,26 @@ class ChemistrySymbolicTests(unittest.TestCase):
         """All 32 substrates satisfy Grover-5 coverage and explicit disjointness."""
         self.assertTrue(sym.verify_grover_coverage_z3())
 
+        heat, acid, base, pd = sym.atlas_masks()
+        heat[0] ^= 1 << 8
+        self.assertFalse(sym.verify_grover_coverage_z3((heat, acid, base, pd)))
+
+        heat, acid, base, pd = sym.atlas_masks()
+        heat[0] = 0
+        heat[1] |= 0x00000F00
+        self.assertFalse(sym.verify_grover_coverage_z3((heat, acid, base, pd)))
+
+        heat, acid, base, pd = sym.atlas_masks()
+        acid[0] |= heat[0] & -heat[0]
+        self.assertFalse(sym.verify_grover_coverage_z3((heat, acid, base, pd)))
+
+        heat, acid, base, pd = sym.atlas_masks()
+        heat[0] ^= 1 << 4
+        heat[4] ^= 1 << 0
+        heat[0] ^= 1 << 8
+        heat[1] ^= 1 << 8
+        self.assertFalse(sym.verify_grover_coverage_z3((heat, acid, base, pd)))
+
 
 if __name__ == '__main__':
     unittest.main()
