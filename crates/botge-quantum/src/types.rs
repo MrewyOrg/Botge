@@ -161,6 +161,57 @@ pub struct Sample {
   pub(crate) overlay_index: u32,
 }
 
+/// JSON body of `POST /v1/entangle-quad`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct QuadEntangleRequest {
+  pub(crate) base_pool_size: u32,
+  pub(crate) overlay_pool_size: u32,
+  pub(crate) steps: Steps,
+}
+
+/// The only `mode` reported by `POST /v1/entangle-quad`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum QuadMode {
+  #[serde(rename = "entangle_quad")]
+  EntangleQuad,
+}
+
+/// One accepted 4-party Spectral GHZ measurement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuadSample {
+  #[serde(rename = "mode")]
+  _mode: QuadMode,
+  pub(crate) qubits: u32,
+  pub(crate) base1_index: u32,
+  pub(crate) overlay1_index: u32,
+  pub(crate) base2_index: u32,
+  pub(crate) overlay2_index: u32,
+}
+
+/// JSON body of `POST /v1/qaoa-schedule`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct QaoaScheduleRequest {
+  pub(crate) costs: Vec<f64>,
+}
+
+/// The only `mode` reported by `POST /v1/qaoa-schedule`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum QaoaMode {
+  #[serde(rename = "qaoa_schedule")]
+  QaoaSchedule,
+}
+
+/// One accepted GM-QAOA-1 schedule measurement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QaoaSample {
+  #[serde(rename = "mode")]
+  _mode: QaoaMode,
+  pub(crate) qubits: u32,
+  pub(crate) schedule_index: u32,
+}
+
 /// Why no emote was drawn. Every message is safe to show users and states that nothing was drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuantumError {

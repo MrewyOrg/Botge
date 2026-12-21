@@ -41,11 +41,16 @@ impl<'a> Plan<'a> {
     let overlay = index(sample.overlay_index).and_then(|index| self.pools.overlay().get(index));
     match (base, overlay) {
       (Some(&base), Some(&overlay)) if sample.qubits == self.pools.budget().qubits() => {
+        let budget = self.pools.budget();
         Ok(Selection {
           base,
           overlay,
           qubits: sample.qubits,
           steps: self.steps,
+          base_index: sample.base_index,
+          overlay_index: sample.overlay_index,
+          base_bits: budget.base_bits(),
+          overlay_bits: budget.overlay_bits(),
         })
       }
       _ => Err(QuantumError::Invalid),
@@ -62,6 +67,10 @@ pub struct Selection<'a> {
   pub(crate) overlay: &'a Emote,
   pub(crate) qubits: u32,
   pub(crate) steps: Steps,
+  pub(crate) base_index: u32,
+  pub(crate) overlay_index: u32,
+  pub(crate) base_bits: u32,
+  pub(crate) overlay_bits: u32,
 }
 
 impl<'a> Selection<'a> {
@@ -76,6 +85,45 @@ impl<'a> Selection<'a> {
   pub const fn overlay(&self) -> &'a Emote {
     self.overlay
   }
+
+  /// Total qubits simulated for this draw.
+  #[must_use]
+  pub const fn qubits(&self) -> u32 {
+    self.qubits
+  }
+
+  /// Coupling level `L` used to draw this pair.
+  #[must_use]
+  pub const fn steps(&self) -> Steps {
+    self.steps
+  }
+
+  /// Normalized signed circular Fejér displacement in `[-1.0, 1.0]` relative to the wide slice.
+  #[must_use]
+  pub fn displacement(&self) -> f64 {
+    pair_displacement(
+      self.base_index,
+      self.overlay_index,
+      self.base_bits,
+      self.overlay_bits,
+    )
+  }
+}
+
+/// Computes the Fejér signed cyclic displacement between the narrow register and wide high bits.
+pub(crate) fn pair_displacement(
+  base_index: u32,
+  overlay_index: u32,
+  base_bits: u32,
+  overlay_bits: u32,
+) -> f64 {
+  let (wide, narrow, wide_bits, narrow_bits) = if base_bits >= overlay_bits {
+    (base_index, overlay_index, base_bits, overlay_bits)
+  } else {
+    (overlay_index, base_index, overlay_bits, base_bits)
+  };
+  let slack = wide_bits - narrow_bits;
+  crate::signed_cyclic_displacement(narrow, wide >> slack, 1 << narrow_bits)
 }
 
 #[cfg(test)]

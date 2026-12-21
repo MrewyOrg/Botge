@@ -366,3 +366,102 @@ async fn posts_talbot_requests_and_maps_budget_exhaustion() -> Result<()> {
   );
   Ok(())
 }
+
+#[tokio::test]
+async fn posts_quad_and_qaoa_requests_and_maps_exhaustion() -> Result<()> {
+  let router = Router::new()
+    .route(
+      "/v1/entangle-quad",
+      post(|| async {
+        (
+          AxumStatus::OK,
+          json!({
+            "mode": "entangle_quad",
+            "qubits": 8,
+            "base1_index": 1,
+            "overlay1_index": 0,
+            "base2_index": 2,
+            "overlay2_index": 1
+          })
+          .to_string(),
+        )
+      }),
+    )
+    .route(
+      "/v1/qaoa-schedule",
+      post(|| async {
+        (
+          AxumStatus::OK,
+          json!({
+            "mode": "qaoa_schedule",
+            "qubits": 3,
+            "schedule_index": 1
+          })
+          .to_string(),
+        )
+      }),
+    );
+  let server = TestServer::start(router).await?;
+  let client = QuantumClient::new(&server.origin, None)?;
+  let quad_req = QuadEntangleRequest {
+    base_pool_size: 4,
+    overlay_pool_size: 4,
+    steps: Steps::default(),
+  };
+  let quad = client.entangle_quad(&quad_req).await?;
+  assert_eq!(quad.qubits, 8);
+  assert_eq!(quad.base2_index, 2);
+  let qaoa_req = QaoaScheduleRequest {
+    costs: vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+  };
+  let qaoa = client.qaoa_schedule(&qaoa_req).await?;
+  assert_eq!(qaoa.qubits, 3);
+  assert_eq!(qaoa.schedule_index, 1);
+
+  let logs = TestLogs::default();
+  let _logging = tracing::subscriber::set_default(logs.subscriber());
+  let held = client.in_flight.acquire_many(4).await?;
+  assert_eq!(
+    client.entangle_quad(&quad_req).await,
+    Err(QuantumError::Busy)
+  );
+  assert_eq!(
+    client.qaoa_schedule(&qaoa_req).await,
+    Err(QuantumError::Busy)
+  );
+  drop(held);
+
+  let exhausted = Router::new()
+    .route(
+      "/v1/entangle-quad",
+      post(|| async {
+        (
+          AxumStatus::SERVICE_UNAVAILABLE,
+          json!({"detail": QUAD_EXHAUSTED_DETAIL}).to_string(),
+        )
+      }),
+    )
+    .route(
+      "/v1/qaoa-schedule",
+      post(|| async {
+        (
+          AxumStatus::SERVICE_UNAVAILABLE,
+          json!({"detail": QAOA_EXHAUSTED_DETAIL}).to_string(),
+        )
+      }),
+    );
+  let ex_server = TestServer::start(exhausted).await?;
+  let ex_client = QuantumClient::new(&ex_server.origin, None)?;
+  assert_eq!(
+    ex_client.entangle_quad(&quad_req).await,
+    Err(QuantumError::Exhausted)
+  );
+  assert_eq!(
+    ex_client.qaoa_schedule(&qaoa_req).await,
+    Err(QuantumError::Exhausted)
+  );
+  let text = logs.text()?;
+  assert!(text.contains("quantum quad sidecar request failed"));
+  assert!(text.contains("quantum qaoa sidecar request failed"));
+  Ok(())
+}

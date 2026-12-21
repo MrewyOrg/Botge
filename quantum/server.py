@@ -47,6 +47,15 @@ SAMPLE_DEADLINE_SECONDS: Final[float] = 15.0
 QUEUE_WAIT_SECONDS: Final[float] = 10.0
 BUSY_DETAIL: Final[str] = 'sidecar busy'
 MAX_QUBITS: Final[int] = 16
+MAX_QUAD_HALF_QUBITS: Final[int] = 8
+MAX_QUAD_POOL_SIZE: Final[int] = 128
+QUAD_REGISTER_COUNT: Final[int] = 4
+QUAD_EXHAUSTED_DETAIL: Final[str] = 'quad rejection sampling budget exhausted'
+QAOA_MIN_SCHEDULES: Final[int] = 2
+QAOA_MAX_SCHEDULES: Final[int] = 24
+QAOA_GAMMA: Final[float] = 0.75
+QAOA_BETA: Final[float] = -math.pi / 2.0
+QAOA_EXHAUSTED_DETAIL: Final[str] = 'qaoa rejection sampling budget exhausted'
 MIN_POOL_SIZE: Final[int] = 2
 MAX_BASE_POOL_SIZE: Final[int] = 1024
 MAX_OVERLAY_POOL_SIZE: Final[int] = 128
@@ -119,6 +128,69 @@ class EntangleResponse(BaseModel):
     qubits: int
     base_index: int
     overlay_index: int
+
+
+class QuadEntangleRequest(BaseModel):
+    """Validated JSON payload for `POST /v1/entangle-quad`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    base_pool_size: Annotated[StrictInt, Field(ge=MIN_POOL_SIZE, le=MAX_QUAD_POOL_SIZE)]
+    overlay_pool_size: Annotated[StrictInt, Field(ge=MIN_POOL_SIZE, le=MAX_QUAD_POOL_SIZE)]
+    steps: Annotated[StrictInt, Field(ge=1, le=MAX_STEPS)] = DEFAULT_STEPS
+
+    @model_validator(mode='after')
+    def enforce_quad_budget(self) -> Self:
+        """Reject pool pairs whose 4-party GHZ circuit exceeds 16 qubits."""
+        _, _, half_qubits = qubit_widths(self.base_pool_size, self.overlay_pool_size)
+        if half_qubits > MAX_QUAD_HALF_QUBITS:
+            msg = f'Quad half-width {half_qubits} exceeds {MAX_QUAD_HALF_QUBITS}-qubit limit'
+            raise ValueError(msg)
+        return self
+
+
+class QuadEntangleResponse(BaseModel):
+    """JSON payload returned by `POST /v1/entangle-quad`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    mode: Literal['entangle_quad'] = 'entangle_quad'
+    qubits: int
+    base1_index: int
+    overlay1_index: int
+    base2_index: int
+    overlay2_index: int
+
+
+class QaoaScheduleRequest(BaseModel):
+    """Validated JSON payload for `POST /v1/qaoa-schedule`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    costs: list[StrictFloat | StrictInt] = Field(
+        min_length=QAOA_MIN_SCHEDULES,
+        max_length=QAOA_MAX_SCHEDULES,
+    )
+
+    @model_validator(mode='after')
+    def enforce_finite_non_negative(self) -> Self:
+        """Reject NaN, infinite, or negative schedule costs."""
+        for value in self.costs:
+            cost = float(value)
+            if not math.isfinite(cost) or cost < 0.0:
+                msg = 'Schedule costs must be finite and non-negative'
+                raise ValueError(msg)
+        return self
+
+
+class QaoaScheduleResponse(BaseModel):
+    """JSON payload returned by `POST /v1/qaoa-schedule`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    mode: Literal['qaoa_schedule'] = 'qaoa_schedule'
+    qubits: int
+    schedule_index: int
 
 
 class TalbotRequest(BaseModel):
@@ -217,6 +289,12 @@ class ShotRunner(Protocol):
     def run_talbot(self, shots: int, bits: int, tau: float) -> object:
         """Execute `shots` of `SampleTalbot2D` and return raw shot results."""
 
+    def run_quad(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
+        """Execute `shots` of `EntangleQuad` and return raw shot results."""
+
+    def run_qaoa(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
+        """Execute `shots` of `SampleQaoaSchedule` and return raw shot results."""
+
     def close(self) -> None:
         """Release any thread or simulator resources held by the runner."""
 
@@ -235,6 +313,8 @@ class QSharpEntangleRunner:
         self._run_fn: Callable[..., object] | None = None
         self._callable: object | None = None
         self._talbot_callable: object | None = None
+        self._quad_callable: object | None = None
+        self._qaoa_callable: object | None = None
         self._result_type: type | None = None
 
     @property
@@ -250,13 +330,21 @@ class QSharpEntangleRunner:
             self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='qdk-worker')
         return self._executor
 
-    def _init_on_worker(self) -> tuple[Callable[..., object], object, object]:
+    def _init_on_worker(self) -> tuple[Callable[..., object], object, object, object, object]:
         if (
             self._run_fn is not None
             and self._callable is not None
             and self._talbot_callable is not None
+            and self._quad_callable is not None
+            and self._qaoa_callable is not None
         ):
-            return self._run_fn, self._callable, self._talbot_callable
+            return (
+                self._run_fn,
+                self._callable,
+                self._talbot_callable,
+                self._quad_callable,
+                self._qaoa_callable,
+            )
         os.environ['QDK_PYTHON_TELEMETRY'] = 'none'
         from qdk import qsharp  # noqa: PLC0415  # pyright: ignore[reportMissingTypeStubs]
 
@@ -265,7 +353,9 @@ class QSharpEntangleRunner:
             target_profile=qsharp.TargetProfile.Base,
         )
         from qdk.code.BotgeQuantum import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
+            EntangleQuad,  # pyright: ignore[reportUnknownVariableType]
             EntangleStack,  # pyright: ignore[reportUnknownVariableType]
+            SampleQaoaSchedule,  # pyright: ignore[reportUnknownVariableType]
             SampleTalbot2D,  # pyright: ignore[reportUnknownVariableType]
         )
 
@@ -275,21 +365,41 @@ class QSharpEntangleRunner:
         )
         self._callable = cast('object', EntangleStack)
         self._talbot_callable = cast('object', SampleTalbot2D)
+        self._quad_callable = cast('object', EntangleQuad)
+        self._qaoa_callable = cast('object', SampleQaoaSchedule)
         self._result_type = cast('type', qsharp.Result)
-        return self._run_fn, self._callable, self._talbot_callable
+        return (
+            self._run_fn,
+            self._callable,
+            self._talbot_callable,
+            self._quad_callable,
+            self._qaoa_callable,
+        )
 
     def _run_on_worker(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
-        run_fn, callable_obj, _ = self._init_on_worker()
+        run_fn, callable_obj, _, _, _ = self._init_on_worker()
         return run_fn(callable_obj, shots, base_bits, overlay_bits, steps)
 
     def _run_talbot_on_worker(self, shots: int, bits: int, tau: float) -> object:
-        run_fn, _, talbot_callable = self._init_on_worker()
+        run_fn, _, talbot_callable, _, _ = self._init_on_worker()
         return run_fn(talbot_callable, shots, bits, tau)
+
+    def _run_quad_on_worker(
+        self, shots: int, base_bits: int, overlay_bits: int, steps: int
+    ) -> object:
+        run_fn, _, _, quad_callable, _ = self._init_on_worker()
+        return run_fn(quad_callable, shots, base_bits, overlay_bits, steps)
+
+    def _run_qaoa_on_worker(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
+        run_fn, _, _, _, qaoa_callable = self._init_on_worker()
+        return run_fn(qaoa_callable, shots, bits, walsh, beta)
 
     def _reset_on_worker(self) -> None:
         self._run_fn = None
         self._callable = None
         self._talbot_callable = None
+        self._quad_callable = None
+        self._qaoa_callable = None
         interp_mod = sys.modules.get('qdk._interpreter')
         if interp_mod is not None:
             clear_code = interp_mod.__dict__.get('_clear_code_module')
@@ -313,6 +423,20 @@ class QSharpEntangleRunner:
     def run_talbot(self, shots: int, bits: int, tau: float) -> object:
         """Invoke `qsharp.run(SampleTalbot2D, ...)` on the Q# worker thread."""
         return self._get_executor().submit(self._run_talbot_on_worker, shots, bits, tau).result()
+
+    def run_quad(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
+        """Invoke `qsharp.run(EntangleQuad, ...)` on the Q# worker thread."""
+        return (
+            self._get_executor()
+            .submit(self._run_quad_on_worker, shots, base_bits, overlay_bits, steps)
+            .result()
+        )
+
+    def run_qaoa(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
+        """Invoke `qsharp.run(SampleQaoaSchedule, ...)` on the Q# worker thread."""
+        return (
+            self._get_executor().submit(self._run_qaoa_on_worker, shots, bits, walsh, beta).result()
+        )
 
     def close(self) -> None:
         """Release Q# handles on the worker thread and shut down the executor."""
@@ -378,6 +502,149 @@ def decode_shot(
     return (
         decode_register(base_raw, base_bits, result_type),
         decode_register(overlay_raw, overlay_bits, result_type),
+    )
+
+
+def decode_quad_shot(
+    raw: object,
+    base_bits: int,
+    overlay_bits: int,
+    result_type: type,
+) -> tuple[int, int, int, int]:
+    """Decode a raw `EntangleQuad` shot into `(base1, overlay1, base2, overlay2)` indices."""
+    if not isinstance(raw, tuple):
+        msg = 'Unexpected Q# quad shot payload type'
+        raise TypeError(msg)
+    registers = cast('tuple[object, ...]', raw)
+    if len(registers) != QUAD_REGISTER_COUNT:
+        msg = 'Unexpected Q# quad shot payload length'
+        raise ValueError(msg)
+    b1_raw, o1_raw, b2_raw, o2_raw = registers
+    return (
+        decode_register(b1_raw, base_bits, result_type),
+        decode_register(o1_raw, overlay_bits, result_type),
+        decode_register(b2_raw, base_bits, result_type),
+        decode_register(o2_raw, overlay_bits, result_type),
+    )
+
+
+def _fwht(values: list[float]) -> list[float]:
+    """Compute the normalized Walsh-Hadamard transform of length `2^n` in pure Python."""
+    data = list(values)
+    size = len(data)
+    half = 1
+    while half < size:
+        for start in range(0, size, half * 2):
+            for offset in range(half):
+                left = data[start + offset]
+                right = data[start + offset + half]
+                data[start + offset] = left + right
+                data[start + offset + half] = left - right
+        half *= 2
+    return [entry / size for entry in data]
+
+
+def _qaoa_walsh(costs: list[float]) -> tuple[int, list[float]]:
+    """Normalize `costs` to `[0, 1]`, pad to `2^bits` with `1.0`, and return Walsh table."""
+    count = len(costs)
+    bits = (count - 1).bit_length()
+    size = 1 << bits
+    c_min = min(costs)
+    c_max = max(costs)
+    span = c_max - c_min
+    normalized = [0.0 if span == 0.0 else (c - c_min) / span for c in costs]
+    normalized.extend([1.0] * (size - count))
+    return bits, _fwht([QAOA_GAMMA * value for value in normalized])[1:]
+
+
+def sample_quad_entangle(
+    request: QuadEntangleRequest,
+    runner: ShotRunner,
+    lock: SamplingLock,
+    *,
+    deadline: float | None = None,
+    clock: Callable[[], float] | None = None,
+) -> QuadEntangleResponse:
+    """Rejection-sample one in-pool 4-party Spectral GHZ shot under the bounded lock."""
+    now = time.monotonic if clock is None else clock
+    base_bits, overlay_bits, half_qubits = qubit_widths(
+        request.base_pool_size,
+        request.overlay_pool_size,
+    )
+    total_qubits = 2 * half_qubits
+    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
+    try:
+        limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
+        result_type = runner.result_type
+        for _ in range(MAX_BATCHES):
+            if now() >= limit:
+                break
+            batch = runner.run_quad(BATCH_SHOTS, base_bits, overlay_bits, request.steps)
+            if not isinstance(batch, list):
+                msg = 'Expected list of shots from Q# runner'
+                raise TypeError(msg)
+            for raw_shot in cast('list[object]', batch):
+                b1, o1, b2, o2 = decode_quad_shot(raw_shot, base_bits, overlay_bits, result_type)
+                if (
+                    b1 < request.base_pool_size
+                    and b2 < request.base_pool_size
+                    and o1 < request.overlay_pool_size
+                    and o2 < request.overlay_pool_size
+                ):
+                    return QuadEntangleResponse(
+                        qubits=total_qubits,
+                        base1_index=b1,
+                        overlay1_index=o1,
+                        base2_index=b2,
+                        overlay2_index=o2,
+                    )
+            if now() >= limit:
+                break
+    finally:
+        lock.release()
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=QUAD_EXHAUSTED_DETAIL,
+    )
+
+
+def sample_qaoa_schedule(
+    request: QaoaScheduleRequest,
+    runner: ShotRunner,
+    lock: SamplingLock,
+    *,
+    deadline: float | None = None,
+    clock: Callable[[], float] | None = None,
+) -> QaoaScheduleResponse:
+    """Rejection-sample one legal schedule index from depth-1 Grover-mixer QAOA."""
+    now = time.monotonic if clock is None else clock
+    costs = [float(value) for value in request.costs]
+    bits, walsh = _qaoa_walsh(costs)
+    count = len(costs)
+    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
+    try:
+        limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
+        result_type = runner.result_type
+        for _ in range(MAX_BATCHES):
+            if now() >= limit:
+                break
+            batch = runner.run_qaoa(BATCH_SHOTS, bits, walsh, QAOA_BETA)
+            if not isinstance(batch, list):
+                msg = 'Expected list of shots from Q# runner'
+                raise TypeError(msg)
+            for raw_shot in cast('list[object]', batch):
+                idx = decode_register(raw_shot, bits, result_type)
+                if idx < count:
+                    return QaoaScheduleResponse(qubits=bits, schedule_index=idx)
+            if now() >= limit:
+                break
+    finally:
+        lock.release()
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=QAOA_EXHAUSTED_DETAIL,
     )
 
 
@@ -688,6 +955,16 @@ def create_app(
     def talbot(payload: TalbotRequest) -> TalbotResponse:
         """Sample 2D Talbot revivals and render the measured emote revival media."""
         return sample_talbot(payload, active_runner, run_lock)
+
+    @application.post('/v1/entangle-quad')
+    def entangle_quad(payload: QuadEntangleRequest) -> QuadEntangleResponse:
+        """Sample two mutually entangled base/overlay pairs from the 4-party GHZ circuit."""
+        return sample_quad_entangle(payload, active_runner, run_lock)
+
+    @application.post('/v1/qaoa-schedule')
+    def qaoa_schedule(payload: QaoaScheduleRequest) -> QaoaScheduleResponse:
+        """Sample one legal pick-and-place schedule index via GM-QAOA-1."""
+        return sample_qaoa_schedule(payload, active_runner, run_lock)
 
     return application
 

@@ -7,7 +7,10 @@ use reqwest::{Response, StatusCode, Url, redirect::Policy};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tokio::sync::Semaphore;
 
-use crate::{EntangleRequest, QuantumError, Sample, Secret, TalbotRequest, TalbotResponse};
+use crate::{
+  EntangleRequest, QaoaSample, QaoaScheduleRequest, QuadEntangleRequest, QuadSample, QuantumError,
+  Sample, Secret, TalbotRequest, TalbotResponse,
+};
 
 /// Whole-request deadline, including time queued behind the sidecar's sampling lock.
 ///
@@ -31,6 +34,12 @@ const EXHAUSTED_DETAIL: &str = "rejection sampling budget exhausted";
 /// The `detail` of the sidecar's HTTP 503 when Talbot sampling exceeds its budget.
 const TALBOT_EXHAUSTED_DETAIL: &str = "talbot sampling budget exhausted";
 
+/// The `detail` of the sidecar's HTTP 503 when quad rejection sampling exceeds its budget.
+const QUAD_EXHAUSTED_DETAIL: &str = "quad rejection sampling budget exhausted";
+
+/// The `detail` of the sidecar's HTTP 503 when QAOA rejection sampling exceeds its budget.
+const QAOA_EXHAUSTED_DETAIL: &str = "qaoa rejection sampling budget exhausted";
+
 /// The `detail` of the sidecar's HTTP 503 when a request waited too long for its sampling lock.
 const BUSY_DETAIL: &str = "sidecar busy";
 
@@ -40,6 +49,8 @@ pub struct QuantumClient {
   http: reqwest::Client,
   endpoint: Url,
   talbot_endpoint: Url,
+  quad_endpoint: Url,
+  qaoa_endpoint: Url,
   secret: Option<Secret>,
   in_flight: Semaphore,
 }
@@ -87,6 +98,16 @@ impl QuantumClient {
       .ok()
       .filter(|_| valid_base)
       .ok_or(ClientError::Url)?;
+    let quad_endpoint = directory
+      .join("v1/entangle-quad")
+      .ok()
+      .filter(|_| valid_base)
+      .ok_or(ClientError::Url)?;
+    let qaoa_endpoint = directory
+      .join("v1/qaoa-schedule")
+      .ok()
+      .filter(|_| valid_base)
+      .ok_or(ClientError::Url)?;
     let http = reqwest::Client::builder()
       .timeout(timeout)
       .redirect(Policy::none())
@@ -97,6 +118,8 @@ impl QuantumClient {
       http,
       endpoint,
       talbot_endpoint,
+      quad_endpoint,
+      qaoa_endpoint,
       secret,
       in_flight: Semaphore::new(MAX_IN_FLIGHT),
     })
@@ -156,6 +179,56 @@ impl QuantumClient {
       })
   }
 
+  /// Requests one accepted 4-party Spectral GHZ shot for `request`.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`QuantumError`] when busy, exhausted, refused, unavailable, or invalid.
+  pub async fn entangle_quad(
+    &self,
+    request: &QuadEntangleRequest,
+  ) -> Result<QuadSample, QuantumError> {
+    let Ok(_permit) = self.in_flight.try_acquire() else {
+      return Err(QuantumError::Busy);
+    };
+    self
+      .send_json(&self.quad_endpoint, request, MAX_BODY_BYTES)
+      .await
+      .map_err(|Failure(error, detail)| {
+        tracing::warn!(
+          outcome = error.label(),
+          %detail,
+          message = "quantum quad sidecar request failed"
+        );
+        error
+      })
+  }
+
+  /// Requests one accepted GM-QAOA-1 schedule index for `request`.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`QuantumError`] when busy, exhausted, refused, unavailable, or invalid.
+  pub async fn qaoa_schedule(
+    &self,
+    request: &QaoaScheduleRequest,
+  ) -> Result<QaoaSample, QuantumError> {
+    let Ok(_permit) = self.in_flight.try_acquire() else {
+      return Err(QuantumError::Busy);
+    };
+    self
+      .send_json(&self.qaoa_endpoint, request, MAX_BODY_BYTES)
+      .await
+      .map_err(|Failure(error, detail)| {
+        tracing::warn!(
+          outcome = error.label(),
+          %detail,
+          message = "quantum qaoa sidecar request failed"
+        );
+        error
+      })
+  }
+
   /// Sends one JSON POST request and decodes the body, keeping failure details for the log.
   ///
   /// # Errors
@@ -186,7 +259,12 @@ impl QuantumClient {
           .and_then(detail)
           .as_deref()
         {
-          Some(EXHAUSTED_DETAIL | TALBOT_EXHAUSTED_DETAIL) => QuantumError::Exhausted,
+          Some(
+            EXHAUSTED_DETAIL
+            | TALBOT_EXHAUSTED_DETAIL
+            | QUAD_EXHAUSTED_DETAIL
+            | QAOA_EXHAUSTED_DETAIL,
+          ) => QuantumError::Exhausted,
           Some(BUSY_DETAIL) => QuantumError::Busy,
           _ => QuantumError::Unavailable,
         }

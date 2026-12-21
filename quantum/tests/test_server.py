@@ -123,6 +123,8 @@ class StubRunner:
         self.error = error
         self.calls: list[tuple[int, int, int, int]] = []
         self.talbot_calls: list[tuple[int, int, float]] = []
+        self.quad_calls: list[tuple[int, int, int, int]] = []
+        self.qaoa_calls: list[tuple[int, int, list[float], float]] = []
         self.initialized = 0
         self.closed = 0
         self.active = 0
@@ -177,6 +179,46 @@ class StubRunner:
             with self._state_lock:
                 self.active -= 1
 
+    def run_quad(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
+        """Track quad entanglement calls and return deterministic scripted shots."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.quad_calls.append((shots, base_bits, overlay_bits, steps))
+        try:
+            if self.error is not None:
+                raise self.error
+            if self.batches:
+                return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
+            return [
+                (
+                    register(0, base_bits),
+                    register(0, overlay_bits),
+                    register(0, base_bits),
+                    register(0, overlay_bits),
+                )
+                for _ in range(shots)
+            ]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_qaoa(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
+        """Track QAOA calls and return deterministic scripted schedule draws."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.qaoa_calls.append((shots, bits, list(walsh), beta))
+        try:
+            if self.error is not None:
+                raise self.error
+            if self.batches:
+                return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
+            return [register(0, bits) for _ in range(shots)]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
 
 class SidecarApiTests(unittest.TestCase):
     """Exercise offline health, auth, validation, sampling, and locking."""
@@ -214,6 +256,92 @@ class SidecarApiTests(unittest.TestCase):
             self.assertEqual(client.get('/openapi.json').status_code, 200)
             self.assertEqual(client.get('/docs').status_code, 200)
             self.assertEqual(client.post('/v1/entangle', json={}).status_code, 401)
+
+    def test_quad_and_qaoa_validation_and_rejection(self) -> None:
+        """Validate quad width bounds, QAOA cost checks, and rejection sampling."""
+        stub_quad = StubRunner(
+            [
+                [
+                    (register(2, 2), register(0, 2), register(0, 2), register(0, 2)),
+                ],
+                [
+                    (register(1, 2), register(1, 2), register(0, 2), register(1, 2)),
+                ],
+            ]
+        )
+        app_quad = server.create_app(secret=TEST_SECRET, runner=stub_quad)
+        with client_for(app_quad) as client:
+            bad = client.post(
+                '/v1/entangle-quad',
+                json={'base_pool_size': 32, 'overlay_pool_size': 16, 'steps': 3},
+            )
+            self.assertEqual(bad.status_code, 422)
+            ok = client.post(
+                '/v1/entangle-quad',
+                json={'base_pool_size': 3, 'overlay_pool_size': 3, 'steps': 3},
+            )
+            self.assertEqual(ok.status_code, 200, ok.text)
+            self.assertEqual(
+                ok.json(),
+                {
+                    'mode': 'entangle_quad',
+                    'qubits': 8,
+                    'base1_index': 2,
+                    'overlay1_index': 0,
+                    'base2_index': 0,
+                    'overlay2_index': 0,
+                },
+            )
+            rejected_then_ok = StubRunner(
+                [
+                    [(register(3, 2), register(0, 2), register(0, 2), register(0, 2))],
+                    [(register(1, 2), register(2, 2), register(2, 2), register(1, 2))],
+                ]
+            )
+            app_retry = server.create_app(secret=TEST_SECRET, runner=rejected_then_ok)
+            with client_for(app_retry) as retry_client:
+                resp = retry_client.post(
+                    '/v1/entangle-quad',
+                    json={'base_pool_size': 3, 'overlay_pool_size': 3, 'steps': 2},
+                )
+                self.assertEqual(resp.status_code, 200, resp.text)
+                self.assertEqual(len(rejected_then_ok.quad_calls), 2)
+            exhausted = StubRunner(
+                [[(register(3, 2), register(0, 2), register(0, 2), register(0, 2))]]
+            )
+            app_ex = server.create_app(secret=TEST_SECRET, runner=exhausted)
+            with client_for(app_ex) as ex_client:
+                resp = ex_client.post(
+                    '/v1/entangle-quad',
+                    json={'base_pool_size': 3, 'overlay_pool_size': 3, 'steps': 2},
+                )
+                self.assertEqual(resp.status_code, 503)
+                self.assertEqual(resp.json()['detail'], server.QUAD_EXHAUSTED_DETAIL)
+
+        stub_qaoa = StubRunner([[register(7, 3)], [register(2, 3)]])
+        app_qaoa = server.create_app(secret=TEST_SECRET, runner=stub_qaoa)
+        with client_for(app_qaoa) as client:
+            self.assertEqual(
+                client.post('/v1/qaoa-schedule', json={'costs': [1.0]}).status_code, 422
+            )
+            self.assertEqual(
+                client.post('/v1/qaoa-schedule', json={'costs': [1.0, -0.5]}).status_code, 422
+            )
+            ok = client.post(
+                '/v1/qaoa-schedule',
+                json={'costs': [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]},
+            )
+            self.assertEqual(ok.status_code, 200, ok.text)
+            self.assertEqual(ok.json(), {'mode': 'qaoa_schedule', 'qubits': 3, 'schedule_index': 2})
+            self.assertEqual(len(stub_qaoa.qaoa_calls), 2)
+        stub_equal = StubRunner([[register(0, 1)]])
+        app_equal = server.create_app(secret=TEST_SECRET, runner=stub_equal)
+        with client_for(app_equal) as eq_client:
+            equal = eq_client.post('/v1/qaoa-schedule', json={'costs': [5.0, 5.0]})
+            self.assertEqual(equal.status_code, 200, equal.text)
+            self.assertEqual(
+                equal.json(), {'mode': 'qaoa_schedule', 'qubits': 1, 'schedule_index': 0}
+            )
 
     def test_uninitialized_runner_has_no_result_type(self) -> None:
         """Reading the result type before initialization fails instead of guessing."""
@@ -699,6 +827,40 @@ class LiveQSharpSidecarTests(unittest.TestCase):
             self.assertEqual(sweep_body['media_mime'], 'image/webp')
             self.assertIsNotNone(sweep_body['diagram_png_b64'])
             self.assertLess(sweep_elapsed, server.SAMPLE_DEADLINE_SECONDS)
+
+    def test_live_qsharp_quad_and_qaoa_endpoints(self) -> None:
+        """Verify live Q# /v1/entangle-quad and /v1/qaoa-schedule endpoints."""
+        app = server.create_app(secret=TEST_SECRET, runner=self.live_runner)
+        with client_for(app) as client:
+            quad_resp = client.post(
+                '/v1/entangle-quad',
+                json={'base_pool_size': 16, 'overlay_pool_size': 8, 'steps': 3},
+            )
+            self.assertEqual(quad_resp.status_code, 200, quad_resp.text)
+            quad_body = quad_resp.json()
+            self.assertEqual(
+                set(quad_body),
+                {
+                    'mode',
+                    'qubits',
+                    'base1_index',
+                    'overlay1_index',
+                    'base2_index',
+                    'overlay2_index',
+                },
+            )
+            self.assertEqual(quad_body['mode'], 'entangle_quad')
+            self.assertEqual(quad_body['qubits'], 14)
+            qaoa_resp = client.post(
+                '/v1/qaoa-schedule',
+                json={'costs': [40.18, 40.20, 41.02, 40.22, 41.03, 41.01]},
+            )
+            self.assertEqual(qaoa_resp.status_code, 200, qaoa_resp.text)
+            qaoa_body = qaoa_resp.json()
+            self.assertEqual(set(qaoa_body), {'mode', 'qubits', 'schedule_index'})
+            self.assertEqual(qaoa_body['mode'], 'qaoa_schedule')
+            self.assertEqual(qaoa_body['qubits'], 3)
+            self.assertIn(qaoa_body['schedule_index'], range(6))
 
 
 if __name__ == '__main__':
