@@ -321,29 +321,25 @@ jobs:
               fh.write(f"Published `ghcr.io/{package}` tags {', '.join(tags)} (`{manifest_digest}`)\n\n")
           PY
 
-      - name: Record an unchanged bot image
-        if: ${{ !inputs.build-bot }}
-        run: echo 'Retained the current bot image.' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Record an unchanged quantum image
-        if: ${{ !inputs.build-quantum }}
-        run: echo 'Retained the current quantum image.' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Record an unchanged chemistry image
-        if: ${{ !inputs.build-chemistry }}
-        run: echo 'Retained the current chemistry image.' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Record an unchanged analysis image
-        if: ${{ !inputs.build-analysis }}
-        run: echo 'Retained the current analysis image.' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Record an unchanged robotics image
-        if: ${{ !inputs.build-robotics }}
-        run: echo 'Retained the current robotics image.' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Record an unchanged orbital image
-        if: ${{ !inputs.build-orbital }}
-        run: echo 'Retained the current orbital image.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Record unchanged VM images
+        env:
+          BUILD_BOT: ${{ inputs.build-bot }}
+          BUILD_QUANTUM: ${{ inputs.build-quantum }}
+          BUILD_CHEMISTRY: ${{ inputs.build-chemistry }}
+          BUILD_ANALYSIS: ${{ inputs.build-analysis }}
+          BUILD_ROBOTICS: ${{ inputs.build-robotics }}
+          BUILD_ORBITAL: ${{ inputs.build-orbital }}
+        run: |
+          record_unchanged() {
+            local name=$1 built=$2
+            [[ "$built" == true ]] || printf 'Retained the current %s image.\n' "$name" >> "$GITHUB_STEP_SUMMARY"
+          }
+          record_unchanged bot "$BUILD_BOT"
+          record_unchanged quantum "$BUILD_QUANTUM"
+          record_unchanged chemistry "$BUILD_CHEMISTRY"
+          record_unchanged analysis "$BUILD_ANALYSIS"
+          record_unchanged robotics "$BUILD_ROBOTICS"
+          record_unchanged orbital "$BUILD_ORBITAL"
 
       - name: Authenticate to Google Cloud
         if:
@@ -361,253 +357,74 @@ jobs:
           inputs.build-analysis || inputs.build-robotics || inputs.build-orbital
         uses: google-github-actions/setup-gcloud@v3.0.1
 
-      - name: Deploy Botge
-        if: inputs.build-bot
+      - name: Deploy VM services and tag healthy digests as latest
+        if:
+          inputs.build-bot || inputs.build-quantum || inputs.build-chemistry ||
+          inputs.build-analysis || inputs.build-robotics || inputs.build-orbital
         env:
           GCLOUD_INSTANCE: ${{ secrets.GCLOUD_INSTANCE }}
           GCLOUD_PROJECT_ID: ${{ secrets.GCLOUD_PROJECT_ID }}
           GCLOUD_ZONE: ${{ secrets.GCLOUD_ZONE }}
           BOTGE_CONTROL_SOCKET: ${{ secrets.BOTGE_CONTROL_SOCKET }}
-          IMAGE_DIGEST: ${{ inputs.bot-digest }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+          BUILD_BOT: ${{ inputs.build-bot }}
+          BUILD_QUANTUM: ${{ inputs.build-quantum }}
+          BUILD_CHEMISTRY: ${{ inputs.build-chemistry }}
+          BUILD_ANALYSIS: ${{ inputs.build-analysis }}
+          BUILD_ROBOTICS: ${{ inputs.build-robotics }}
+          BUILD_ORBITAL: ${{ inputs.build-orbital }}
+          BOT_DIGEST: ${{ inputs.bot-digest }}
+          QUANTUM_DIGEST: ${{ inputs.quantum-digest }}
+          CHEMISTRY_DIGEST: ${{ inputs.chemistry-digest }}
+          ANALYSIS_DIGEST: ${{ inputs.analysis-digest }}
+          ROBOTICS_DIGEST: ${{ inputs.robotics-digest }}
+          ORBITAL_DIGEST: ${{ inputs.orbital-digest }}
         run: |
-          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-            echo 'The build did not return a valid image digest.' >&2
-            exit 1
-          }
           test -n "$BOTGE_CONTROL_SOCKET" || {
             echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
             exit 1
           }
-          gcloud compute ssh "$GCLOUD_INSTANCE" \
-            --project="$GCLOUD_PROJECT_ID" \
-            --zone="$GCLOUD_ZONE" \
-            --tunnel-through-iap \
-            --quiet \
-            --command="/usr/local/bin/botge-control deploy botge $(printf '%q' "$IMAGE_DIGEST") --socket $(printf '%q' "$BOTGE_CONTROL_SOCKET")"
-          printf 'Deployed bot mrewy/botge@%s\n\nDeployed merge commit %s\n' \
-            "$IMAGE_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Tag the healthy bot digest as latest
-        if: inputs.build-bot
-        env:
-          IMAGE_DIGEST: ${{ inputs.bot-digest }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        run: |
           DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/docker-auth.XXXXXX")"
           export DOCKER_CONFIG
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          docker buildx imagetools create --tag mrewy/botge:latest "mrewy/botge@$IMAGE_DIGEST"
 
-      - name: Deploy Quantum sidecar
-        if: inputs.build-quantum
-        env:
-          GCLOUD_INSTANCE: ${{ secrets.GCLOUD_INSTANCE }}
-          GCLOUD_PROJECT_ID: ${{ secrets.GCLOUD_PROJECT_ID }}
-          GCLOUD_ZONE: ${{ secrets.GCLOUD_ZONE }}
-          BOTGE_CONTROL_SOCKET: ${{ secrets.BOTGE_CONTROL_SOCKET }}
-          QUANTUM_DIGEST: ${{ inputs.quantum-digest }}
-        run: |
-          [[ "$QUANTUM_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-            echo 'The build did not return a valid quantum image digest.' >&2
-            exit 1
+          deploy_and_tag() {
+            local service=$1 repo=$2 built=$3 digest=$4 check_help=$5 remote_digest remote_socket remote_cmd
+            [[ "$built" == true ]] || return 0
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+              printf 'The build did not return a valid %s image digest.\n' "$service" >&2
+              return 1
+            }
+            remote_digest=$(printf '%q' "$digest")
+            remote_socket=$(printf '%q' "$BOTGE_CONTROL_SOCKET")
+            if [[ "$check_help" == true ]]; then
+              remote_cmd="help=\$(/usr/local/bin/botge-control deploy --help) || exit \$?; case \"\$help\" in *$service*) /usr/local/bin/botge-control deploy $service $remote_digest --socket $remote_socket ;; *) echo 'Host botge-control predates $service support; run sudo botge-control self-update before enabling the $service stack.' >&2 ;; esac"
+            else
+              remote_cmd="/usr/local/bin/botge-control deploy $service $remote_digest --socket $remote_socket"
+            fi
+            gcloud compute ssh "$GCLOUD_INSTANCE" \
+              --project="$GCLOUD_PROJECT_ID" \
+              --zone="$GCLOUD_ZONE" \
+              --tunnel-through-iap \
+              --quiet \
+              --command="$remote_cmd"
+            if [[ "$service" == botge ]]; then
+              printf 'Deployed bot mrewy/%s@%s\n\nDeployed merge commit %s\n' \
+                "$repo" "$digest" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+            else
+              printf 'Reconciled %s sidecar mrewy/%s@%s (skipped on host if %s service is not configured)\n\nDeployed merge commit %s\n' \
+                "$service" "$repo" "$digest" "$service" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            docker buildx imagetools create --tag "mrewy/$repo:latest" "mrewy/$repo@$digest"
           }
-          test -n "$BOTGE_CONTROL_SOCKET" || {
-            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
-            exit 1
-          }
-          gcloud compute ssh "$GCLOUD_INSTANCE" \
-            --project="$GCLOUD_PROJECT_ID" \
-            --zone="$GCLOUD_ZONE" \
-            --tunnel-through-iap \
-            --quiet \
-            --command="/usr/local/bin/botge-control deploy quantum $(printf '%q' "$QUANTUM_DIGEST") --socket $(printf '%q' "$BOTGE_CONTROL_SOCKET")"
-          printf 'Reconciled quantum sidecar mrewy/botge-quantum@%s (skipped on host if quantum service is not configured)\n\nDeployed merge commit %s\n' \
-            "$QUANTUM_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Tag the healthy quantum digest as latest
-        if: inputs.build-quantum
-        env:
-          QUANTUM_DIGEST: ${{ inputs.quantum-digest }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        run: |
-          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/docker-auth-quantum.XXXXXX")"
-          export DOCKER_CONFIG
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-          printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          docker buildx imagetools create --tag mrewy/botge-quantum:latest \
-            "mrewy/botge-quantum@$QUANTUM_DIGEST"
-
-      - name: Deploy Chemistry sidecar
-        if: inputs.build-chemistry
-        env:
-          GCLOUD_INSTANCE: ${{ secrets.GCLOUD_INSTANCE }}
-          GCLOUD_PROJECT_ID: ${{ secrets.GCLOUD_PROJECT_ID }}
-          GCLOUD_ZONE: ${{ secrets.GCLOUD_ZONE }}
-          BOTGE_CONTROL_SOCKET: ${{ secrets.BOTGE_CONTROL_SOCKET }}
-          CHEMISTRY_DIGEST: ${{ inputs.chemistry-digest }}
-        run: |
-          [[ "$CHEMISTRY_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-            echo 'The build did not return a valid chemistry image digest.' >&2
-            exit 1
-          }
-          test -n "$BOTGE_CONTROL_SOCKET" || {
-            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
-            exit 1
-          }
-          gcloud compute ssh "$GCLOUD_INSTANCE" \
-            --project="$GCLOUD_PROJECT_ID" \
-            --zone="$GCLOUD_ZONE" \
-            --tunnel-through-iap \
-            --quiet \
-            --command="/usr/local/bin/botge-control deploy chemistry $(printf '%q' "$CHEMISTRY_DIGEST") --socket $(printf '%q' "$BOTGE_CONTROL_SOCKET")"
-          printf 'Reconciled chemistry sidecar mrewy/botge-chemistry@%s (skipped on host if chemistry service is not configured)\n\nDeployed merge commit %s\n' \
-            "$CHEMISTRY_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Tag the healthy chemistry digest as latest
-        if: inputs.build-chemistry
-        env:
-          CHEMISTRY_DIGEST: ${{ inputs.chemistry-digest }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        run: |
-          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/docker-auth-chemistry.XXXXXX")"
-          export DOCKER_CONFIG
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-          printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          docker buildx imagetools create --tag mrewy/botge-chemistry:latest \
-            "mrewy/botge-chemistry@$CHEMISTRY_DIGEST"
-
-      - name: Deploy Analysis sidecar
-        if: inputs.build-analysis
-        env:
-          GCLOUD_INSTANCE: ${{ secrets.GCLOUD_INSTANCE }}
-          GCLOUD_PROJECT_ID: ${{ secrets.GCLOUD_PROJECT_ID }}
-          GCLOUD_ZONE: ${{ secrets.GCLOUD_ZONE }}
-          BOTGE_CONTROL_SOCKET: ${{ secrets.BOTGE_CONTROL_SOCKET }}
-          ANALYSIS_DIGEST: ${{ inputs.analysis-digest }}
-        run: |
-          [[ "$ANALYSIS_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-            echo 'The build did not return a valid analysis image digest.' >&2
-            exit 1
-          }
-          test -n "$BOTGE_CONTROL_SOCKET" || {
-            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
-            exit 1
-          }
-          remote_digest=$(printf '%q' "$ANALYSIS_DIGEST")
-          remote_socket=$(printf '%q' "$BOTGE_CONTROL_SOCKET")
-          remote_cmd="help=\$(/usr/local/bin/botge-control deploy --help) || exit \$?; case \"\$help\" in *analysis*) /usr/local/bin/botge-control deploy analysis $remote_digest --socket $remote_socket ;; *) echo 'Host botge-control predates analysis support; run sudo botge-control self-update before enabling the analysis stack.' >&2 ;; esac"
-          gcloud compute ssh "$GCLOUD_INSTANCE" \
-            --project="$GCLOUD_PROJECT_ID" \
-            --zone="$GCLOUD_ZONE" \
-            --tunnel-through-iap \
-            --quiet \
-            --command="$remote_cmd"
-          printf 'Reconciled analysis sidecar mrewy/botge-analysis@%s (skipped on host if analysis service is not configured)\n\nDeployed merge commit %s\n' \
-            "$ANALYSIS_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Tag the healthy analysis digest as latest
-        if: inputs.build-analysis
-        env:
-          ANALYSIS_DIGEST: ${{ inputs.analysis-digest }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        run: |
-          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/docker-auth-analysis.XXXXXX")"
-          export DOCKER_CONFIG
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-          printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          docker buildx imagetools create --tag mrewy/botge-analysis:latest \
-            "mrewy/botge-analysis@$ANALYSIS_DIGEST"
-
-      - name: Deploy Robotics sidecar
-        if: inputs.build-robotics
-        env:
-          GCLOUD_INSTANCE: ${{ secrets.GCLOUD_INSTANCE }}
-          GCLOUD_PROJECT_ID: ${{ secrets.GCLOUD_PROJECT_ID }}
-          GCLOUD_ZONE: ${{ secrets.GCLOUD_ZONE }}
-          BOTGE_CONTROL_SOCKET: ${{ secrets.BOTGE_CONTROL_SOCKET }}
-          ROBOTICS_DIGEST: ${{ inputs.robotics-digest }}
-        run: |
-          [[ "$ROBOTICS_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-            echo 'The build did not return a valid robotics image digest.' >&2
-            exit 1
-          }
-          test -n "$BOTGE_CONTROL_SOCKET" || {
-            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
-            exit 1
-          }
-          remote_digest=$(printf '%q' "$ROBOTICS_DIGEST")
-          remote_socket=$(printf '%q' "$BOTGE_CONTROL_SOCKET")
-          remote_cmd="help=\$(/usr/local/bin/botge-control deploy --help) || exit \$?; case \"\$help\" in *robotics*) /usr/local/bin/botge-control deploy robotics $remote_digest --socket $remote_socket ;; *) echo 'Host botge-control predates robotics support; run sudo botge-control self-update before enabling the robotics stack.' >&2 ;; esac"
-          gcloud compute ssh "$GCLOUD_INSTANCE" \
-            --project="$GCLOUD_PROJECT_ID" \
-            --zone="$GCLOUD_ZONE" \
-            --tunnel-through-iap \
-            --quiet \
-            --command="$remote_cmd"
-          printf 'Reconciled robotics sidecar mrewy/botge-robotics@%s (skipped on host if robotics service is not configured)\n\nDeployed merge commit %s\n' \
-            "$ROBOTICS_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Tag the healthy robotics digest as latest
-        if: inputs.build-robotics
-        env:
-          ROBOTICS_DIGEST: ${{ inputs.robotics-digest }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        run: |
-          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/docker-auth-robotics.XXXXXX")"
-          export DOCKER_CONFIG
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-          printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          docker buildx imagetools create --tag mrewy/botge-robotics:latest \
-            "mrewy/botge-robotics@$ROBOTICS_DIGEST"
-
-      - name: Deploy Orbital sidecar
-        if: inputs.build-orbital
-        env:
-          GCLOUD_INSTANCE: ${{ secrets.GCLOUD_INSTANCE }}
-          GCLOUD_PROJECT_ID: ${{ secrets.GCLOUD_PROJECT_ID }}
-          GCLOUD_ZONE: ${{ secrets.GCLOUD_ZONE }}
-          BOTGE_CONTROL_SOCKET: ${{ secrets.BOTGE_CONTROL_SOCKET }}
-          ORBITAL_DIGEST: ${{ inputs.orbital-digest }}
-        run: |
-          [[ "$ORBITAL_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-            echo 'The build did not return a valid orbital image digest.' >&2
-            exit 1
-          }
-          test -n "$BOTGE_CONTROL_SOCKET" || {
-            echo 'BOTGE_CONTROL_SOCKET secret is empty.' >&2
-            exit 1
-          }
-          remote_digest=$(printf '%q' "$ORBITAL_DIGEST")
-          remote_socket=$(printf '%q' "$BOTGE_CONTROL_SOCKET")
-          remote_cmd="help=\$(/usr/local/bin/botge-control deploy --help) || exit \$?; case \"\$help\" in *orbital*) /usr/local/bin/botge-control deploy orbital $remote_digest --socket $remote_socket ;; *) echo 'Host botge-control predates orbital support; run sudo botge-control self-update before enabling the orbital stack.' >&2 ;; esac"
-          gcloud compute ssh "$GCLOUD_INSTANCE" \
-            --project="$GCLOUD_PROJECT_ID" \
-            --zone="$GCLOUD_ZONE" \
-            --tunnel-through-iap \
-            --quiet \
-            --command="$remote_cmd"
-          printf 'Reconciled orbital sidecar mrewy/botge-orbital@%s (skipped on host if orbital service is not configured)\n\nDeployed merge commit %s\n' \
-            "$ORBITAL_DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Tag the healthy orbital digest as latest
-        if: inputs.build-orbital
-        env:
-          ORBITAL_DIGEST: ${{ inputs.orbital-digest }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
-        run: |
-          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/docker-auth-orbital.XXXXXX")"
-          export DOCKER_CONFIG
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-          printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
-          docker buildx imagetools create --tag mrewy/botge-orbital:latest \
-            "mrewy/botge-orbital@$ORBITAL_DIGEST"
+          deploy_and_tag botge botge "$BUILD_BOT" "$BOT_DIGEST" false
+          deploy_and_tag quantum botge-quantum "$BUILD_QUANTUM" "$QUANTUM_DIGEST" false
+          deploy_and_tag chemistry botge-chemistry "$BUILD_CHEMISTRY" "$CHEMISTRY_DIGEST" false
+          deploy_and_tag analysis botge-analysis "$BUILD_ANALYSIS" "$ANALYSIS_DIGEST" true
+          deploy_and_tag robotics botge-robotics "$BUILD_ROBOTICS" "$ROBOTICS_DIGEST" true
+          deploy_and_tag orbital botge-orbital "$BUILD_ORBITAL" "$ORBITAL_DIGEST" true
 
       - name: Authenticate the approved Activity deployment to Google Cloud
         if: inputs.build-activity
