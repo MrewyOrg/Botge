@@ -1008,6 +1008,39 @@ for the \( K_4 \) layer schedule and the \( N = 16 \) participation-ratio landsc
   or simulators; empirical translation validation is performed separately.
 \end{remark*}
 
+\section{Four-Party Spectral GHZ and Depth-1 Grover-Mixer QAOA}\label{sec:quad-qaoa}
+
+\begin{theorem}[Four-Party Spectral GHZ Factorization]\label{thm:quad-ghz}
+  For \(n_{\min} \le n_{\max}\) and non-integer shift \(s\), applying \(H^{\otimes n_{\max}}\) to
+  the first wide register, copying via CNOT onto the paired wide and narrow registers, and applying
+  \(U_s\) to the first narrow register and \(U_{1+s}\) to both second registers produces squared
+  modulus
+  \[
+    |\psi(w_1, n_1, w_2, n_2)|^2 =
+      2^{-n_{\max}}
+      q_s^{(N_{\min})}(n_1 - \lfloor w_1 / 2^{\Delta}\rfloor)
+      q_{1+s}^{(N_{\max})}(w_2 - w_1)
+      q_{1+s}^{(N_{\min})}(n_2 - \lfloor w_1 / 2^{\Delta}\rfloor),
+  \]
+  whose marginal over \((n_1, w_2, n_2)\) is uniform on \(2^{n_{\max}}\). For
+  \(1 \le n_b \le 5\) and \(1 \le n_o \le \min(7, 8 - n_b)\), the total width satisfies
+  \(2(n_b + n_o) \le 16\).
+\end{theorem}
+
+\begin{theorem}[Depth-1 Grover-Mixer QAOA Advantage]\label{thm:qaoa-schedule}
+  For any \(N \ge 1\) and normalized cost vector \(c : \{0, \dots, N-1\} \to [0, 1]\), the depth-1
+  Grover-mixer probabilities
+  \(P(x) = N^{-1}|e^{-i\gamma c_x} + (e^{-i\beta} - 1)\mu|^2\) with
+  \(\mu = N^{-1}\sum_{y=0}^{N-1} e^{-i\gamma c_y}\) are non-negative and sum to \(1\). At
+  \(\gamma = 3/4\) and \(\beta = -\pi/2\),
+  \[
+    \sum_{x=0}^{N-1} c_x P(x) \le \bar{c} - \frac{15}{64}\operatorname{Var}(c),
+  \]
+  where \(\bar{c}\) and \(\operatorname{Var}(c)\) are the uniform mean and population variance of
+  \(c\). Zero-ancilla Gray-code Walsh\textendash{}Hadamard synthesis on \(n\) qubits uses \(3n\) Hadamard
+  gates, \(2(2^n - 1)\) \(R_Z\) gates, \(2(2^n - 2)\) CNOT gates, and \(n\) measurements.
+\end{theorem}
+
 \section{Conclusion}\label{sec:conclusion}
 
 Part~I implements \( U_{s_L} \) at depth \( 4n_{\min}+1\le 29 \) and gate count at most \( 79 \),
@@ -1037,7 +1070,7 @@ optimal \( K_n \) round-robin compilation depth, Hoeffding concentration, and ke
 
 \section{Formal Proof Inventory}\label{app:inventory}
 
-All \( 20 \) statements are formalized in \texttt{BotgeLean.Paper}, audited by
+All \( 22 \) statements are formalized in \texttt{BotgeLean.Paper}, audited by
 \texttt{BotgeLean.AuditAxioms} at \texttt{trustLevel = 0} (\cref{tab:lean-map}), and matched
 against \texttt{spec.json}.
 
@@ -1076,40 +1109,6 @@ against \texttt{spec.json}.
     \bottomrule
   \end{tabular}
 \end{table}
-
-\FloatBarrier{}
-\section{Part III\@: Four-Party Spectral GHZ and Depth-1 Grover-Mixer QAOA}
-
-\begin{theorem}[Four-Party Spectral GHZ Factorization]\label{thm:quad-ghz}
-  For \(n_{\min} \le n_{\max}\) and non-integer shift \(s\), applying \(H^{\otimes n_{\max}}\) to
-  the first wide register, copying via CNOT onto the paired wide and narrow registers, and applying
-  \(U_s\) to the first narrow register and \(U_{1+s}\) to both second registers produces squared
-  modulus
-  \[
-    |\psi(w_1, n_1, w_2, n_2)|^2 =
-      2^{-n_{\max}}
-      q_s^{(N_{\min})}(n_1 - \lfloor w_1 / 2^{\Delta}\rfloor)
-      q_{1+s}^{(N_{\max})}(w_2 - w_1)
-      q_{1+s}^{(N_{\min})}(n_2 - \lfloor w_1 / 2^{\Delta}\rfloor),
-  \]
-  whose marginal over \((n_1, w_2, n_2)\) is uniform on \(2^{n_{\max}}\). For
-  \(1 \le n_b \le 5\) and \(1 \le n_o \le \min(7, 8 - n_b)\), the total width satisfies
-  \(2(n_b + n_o) \le 16\).
-\end{theorem}
-
-\begin{theorem}[Depth-1 Grover-Mixer QAOA Advantage]\label{thm:qaoa-schedule}
-  For any \(N \ge 1\) and normalized cost vector \(c : \{0, \dots, N-1\} \to [0, 1]\), the depth-1
-  Grover-mixer probabilities
-  \(P(x) = N^{-1}|e^{-i\gamma c_x} + (e^{-i\beta} - 1)\mu|^2\) with
-  \(\mu = N^{-1}\sum_{y=0}^{N-1} e^{-i\gamma c_y}\) are non-negative and sum to \(1\). At
-  \(\gamma = 3/4\) and \(\beta = -\pi/2\),
-  \[
-    \sum_{x=0}^{N-1} c_x P(x) \le \bar{c} - \frac{15}{64}\operatorname{Var}(c),
-  \]
-  where \(\bar{c}\) and \(\operatorname{Var}(c)\) are the uniform mean and population variance of
-  \(c\). Zero-ancilla Gray-code Walsh\textendash{}Hadamard synthesis on \(n\) qubits uses \(3n\) Hadamard
-  gates, \(2(2^n - 1)\) \(R_Z\) gates, \(2(2^n - 2)\) CNOT gates, and \(n\) measurements.
-\end{theorem}
 
 \begin{thebibliography}{15}
   \small
