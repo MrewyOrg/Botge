@@ -142,14 +142,71 @@ fn adds_chemistry_options_only_when_configured() -> Result<()> {
   assert_eq!(commands.as_array().map(Vec::len), Some(4));
   let chem = commands.pointer("/3").cloned().unwrap_or_default();
   assert_eq!(chem.get("name"), Some(&json!(chemistry::NAME)));
-  assert_eq!(chem.pointer("/options/0/name"), Some(&json!("reactant_a")));
-  assert_eq!(chem.pointer("/options/0/autocomplete"), Some(&json!(true)));
-  assert_eq!(chem.pointer("/options/1/name"), Some(&json!("reactant_b")));
-  assert_eq!(chem.pointer("/options/2/name"), Some(&json!("condition")));
-  assert_eq!(chem.pointer("/options/2/autocomplete"), Some(&json!(true)));
-  assert_eq!(chem.pointer("/options/2/choices"), Some(&json!([])));
-  assert_eq!(chem.pointer("/options/3/name"), Some(&json!("size")));
-  assert_eq!(chem.pointer("/options/4/name"), Some(&json!("diagram")));
+  assert_eq!(
+    chem.pointer("/options/0/name"),
+    Some(&json!(chemistry::CLASSICAL))
+  );
+  assert_eq!(chem.pointer("/options/0/type"), Some(&json!(1)));
+  assert_eq!(
+    chem.pointer("/options/0/options/0/name"),
+    Some(&json!("reactant_a"))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/0/required"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/0/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/1/name"),
+    Some(&json!("reactant_b"))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/2/name"),
+    Some(&json!("condition"))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/2/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/2/choices"),
+    Some(&json!([]))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/3/name"),
+    Some(&json!("size"))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/4/name"),
+    Some(&json!("diagram"))
+  );
+  assert!(chem.pointer("/options/1").is_none());
+
+  let both = serde_json::to_value(definitions(&[NAMES[0], quantum::NAME, chemistry::NAME]))?;
+  let both_chem = both.pointer("/2").cloned().unwrap_or_default();
+  assert_eq!(
+    both_chem.pointer("/options/1/name"),
+    Some(&json!(chemistry::QUANTUM))
+  );
+  assert_eq!(
+    both_chem.pointer("/options/1/options/0/required"),
+    Some(&json!(false))
+  );
+  assert_eq!(
+    both_chem.pointer("/options/1/options/1/required"),
+    Some(&json!(false))
+  );
+  assert_eq!(
+    both_chem.pointer("/options/1/options/3/name"),
+    Some(&json!("trotter_steps"))
+  );
+  assert_eq!(
+    both_chem.pointer("/options/1/options/3/max_value"),
+    Some(&json!(4))
+  );
   Ok(())
 }
 

@@ -722,3 +722,57 @@ async fn completes_quantum_talbot_emote_and_tau() -> Result<()> {
   }
   Ok(())
 }
+
+#[tokio::test]
+async fn completes_react_emote_under_classical_and_quantum_subcommands() -> Result<()> {
+  use axum::{Json, Router, http::StatusCode, routing::post};
+  use tokio::sync::mpsc;
+
+  let dir = tempfile::tempdir()?;
+  let store = Arc::new(crate::storage::Store::open(&dir.path().join("botge.redb"))?);
+  for (name, id) in [("Diene", "e26"), ("Dienophile", "e40")] {
+    store.add_emote(
+      botge_storage::CatalogEditor::system(NonZeroU64::MIN),
+      botge_test_support::example(name, id),
+    )?;
+  }
+  let app = Application::new(
+    botge_domain::providers::Providers {
+      seven_added: true,
+      ..Default::default()
+    },
+    store,
+  )?;
+  let (sender, mut choices) = mpsc::unbounded_channel();
+  let server = crate::tests::TestServer::start(Router::new().route(
+    "/api/v10/interactions/9/fixture/callback",
+    post(move |Json(body): Json<Value>| async move {
+      drop(sender.send(body));
+      StatusCode::NO_CONTENT
+    }),
+  ))
+  .await?;
+  let commands = Commands::new(Arc::new(app), None);
+  let http = crate::tests::http_for(&server);
+  for sub in ["classical", "quantum"] {
+    let interaction = serde_json::from_value(json!({
+      "id":"9", "application_id":"42", "guild_id":"1", "channel_id":"2",
+      "token":"fixture", "version":1, "locale":"en-US", "entitlements":[],
+      "attachment_size_limit":10_485_760,
+      "data":{"id":"7","type":1,"name":"react-emote","options":[
+        {"name": sub, "type": 1, "options": [
+          {"name": "reactant_a", "type": 3, "value": "Diene", "focused": false},
+          {"name": "reactant_b", "type": 3, "value": "", "focused": true}
+        ]}
+      ]}
+    }))?;
+    commands.autocomplete(&http, interaction).await?;
+    let response = choices.try_recv()?;
+    assert_eq!(
+      response.pointer("/data/choices/0/value"),
+      Some(&json!("Dienophile")),
+      "{sub}"
+    );
+  }
+  Ok(())
+}
