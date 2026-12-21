@@ -16,7 +16,7 @@ use anyhow::Result;
 use botge_app::{ChemistryOutcome, QuantumOutcome, SelectedRequest};
 use botge_chemistry::{
   ATLAS_SIZE, AtlasIndex, ChemError, ChemistryClient, Condition, Diagram, Outcome, Plan, Pools,
-  QuantumHuckelRequest, Size, compat_mask, huckel_params, substrate_index,
+  QuantumHuckelRequest, Size, compat_mask, huckel_params, huckel_spectrum, substrate_index,
 };
 use botge_domain::emotes::{Emote, find_emote};
 use botge_quantum::{
@@ -279,13 +279,17 @@ impl Commands {
     };
     metrics.quantum(QuantumOutcome::Sampled);
 
+    let spectrum = huckel_spectrum(picked.sub_a, picked.sub_b);
     let note = if picked.grover_calls > 0 {
       format!(
-        "Grover-5 ({} draws) + Hückel-4 (s={})",
-        picked.grover_calls, parsed.trotter_steps
+        "Grover-5 ({} draws) + Hückel-4 (s={}, Δε={:.2}|β|)",
+        picked.grover_calls, parsed.trotter_steps, spectrum.homo_lumo_gap
       )
     } else {
-      format!("Hückel-4 (s={})", parsed.trotter_steps)
+      format!(
+        "Hückel-4 (s={}, Δε={:.2}|β|)",
+        parsed.trotter_steps, spectrum.homo_lumo_gap
+      )
     };
     let plan = Plan::new(
       pools,
@@ -298,6 +302,7 @@ impl Commands {
       circuit_label: HUCKEL_LABEL.into(),
       trotter_steps: parsed.trotter_steps,
       site_densities,
+      homo_lumo_gap: Some(spectrum.homo_lumo_gap),
     })
     .with_quantum_note(note);
     self.execute_plan(client, plan, parsed.size, user).await

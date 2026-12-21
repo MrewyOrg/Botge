@@ -474,5 +474,78 @@ pub const fn huckel_params(a: AtlasIndex, b: AtlasIndex) -> ([f64; 4], [f64; 3])
   ([a_lo, a_mid, a_mid, a_hi], [b_lo, b_mid, b_hi])
 }
 
+/// Closed-form 4-site Streitwieser Hückel orbital spectrum in units of `|β|`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HuckelSpectrum {
+  /// Sorted orbital eigenvalues `λ₁ ≥ λ₂ ≥ λ₃ ≥ λ₄`.
+  pub eigenvalues: [f64; 4],
+  /// Frontier HOMO–LUMO gap `λ₂ - λ₃` (always strictly positive across the atlas).
+  pub homo_lumo_gap: f64,
+  /// Delocalization energy `2(λ₁ + λ₂) - E_loc` relative to two isolated ethylenic π-bonds.
+  pub deloc_energy: f64,
+}
+
+/// Computes the exact 4-site Hückel spectrum for substrate pair `(a, b)` via fixed-sweep cyclic
+/// Jacobi diagonalization of the symmetric tridiagonal matrix `H_4(α, β)`.
+#[must_use]
+#[expect(
+  clippy::indexing_slicing,
+  reason = "Jacobi indices iterate exclusively over fixed 4x4 bounds (0..4)"
+)]
+pub fn huckel_spectrum(a: AtlasIndex, b: AtlasIndex) -> HuckelSpectrum {
+  const PAIRS: [(usize, usize); 6] = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+  let (alphas, betas) = huckel_params(a, b);
+  let mut mat = [
+    [alphas[0], betas[0], 0.0, 0.0],
+    [betas[0], alphas[1], betas[1], 0.0],
+    [0.0, betas[1], alphas[2], betas[2]],
+    [0.0, 0.0, betas[2], alphas[3]],
+  ];
+  for _ in 0..12 {
+    for (row, col) in PAIRS {
+      let off = mat[row][col];
+      if off.abs() <= 1e-15 {
+        continue;
+      }
+      let diag_p = mat[row][row];
+      let diag_q = mat[col][col];
+      let tau = (diag_q - diag_p) / (2.0 * off);
+      let tan_t = tau.signum() / (tau.abs() + tau.hypot(1.0));
+      let cos_t = 1.0 / tan_t.hypot(1.0);
+      let sin_t = tan_t * cos_t;
+
+      mat[row][row] = tan_t.mul_add(-off, diag_p);
+      mat[col][col] = tan_t.mul_add(off, diag_q);
+      mat[row][col] = 0.0;
+      mat[col][row] = 0.0;
+      for idx in 0..4 {
+        if idx != row && idx != col {
+          let entry_p = mat[idx][row];
+          let entry_q = mat[idx][col];
+          let next_p = sin_t.mul_add(-entry_q, cos_t * entry_p);
+          let next_q = cos_t.mul_add(entry_q, sin_t * entry_p);
+          mat[idx][row] = next_p;
+          mat[row][idx] = next_p;
+          mat[idx][col] = next_q;
+          mat[col][idx] = next_q;
+        }
+      }
+    }
+  }
+  let mut eigenvalues = [mat[0][0], mat[1][1], mat[2][2], mat[3][3]];
+  eigenvalues.sort_by(|lhs, rhs| rhs.total_cmp(lhs));
+  let homo_lumo_gap = eigenvalues[1] - eigenvalues[2];
+  let e_loc = (alphas[0] + alphas[1])
+    + (alphas[0] - alphas[1]).hypot(2.0 * betas[0])
+    + (alphas[2] + alphas[3])
+    + (alphas[2] - alphas[3]).hypot(2.0 * betas[2]);
+  let deloc_energy = 2.0_f64.mul_add(eigenvalues[0] + eigenvalues[1], -e_loc);
+  HuckelSpectrum {
+    eigenvalues,
+    homo_lumo_gap,
+    deloc_energy,
+  }
+}
+
 #[cfg(test)]
 mod tests;

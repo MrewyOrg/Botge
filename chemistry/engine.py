@@ -74,6 +74,15 @@ def heavy_atom_counts(mol: Chem.Mol) -> Counter[str]:
     return Counter(atom.GetSymbol() for atom in mol.GetAtoms() if atom.GetAtomicNum() > 1)
 
 
+def molecular_topology(mol: Chem.Mol) -> tuple[int, int, int]:
+    """Return `(ihd, beta1, pi_bonds)` for a connected neutral molecule (`thm:ihd-cyclomatic`)."""
+    beta1 = int(mol.GetNumBonds()) - int(mol.GetNumAtoms()) + 1
+    kek = Chem.Mol(mol)
+    Chem.Kekulize(kek, clearAromaticFlags=True)  # pyright: ignore[reportUnknownMemberType]
+    pi_bonds = sum(int(bond.GetBondTypeAsDouble()) - 1 for bond in kek.GetBonds())
+    return beta1 + pi_bonds, beta1, pi_bonds
+
+
 @dataclass(frozen=True, slots=True)
 class ReactedOutcome:
     """Deterministic chemical result of a successful bimolecular reaction."""
@@ -86,6 +95,9 @@ class ReactedOutcome:
     product_smiles: str
     product_formula: str
     product_mw: float
+    product_ihd: int
+    delta_rings: int
+    delta_pi: int
     inchi_key: str
     base_index: int
     overlay_index: int
@@ -216,6 +228,9 @@ class ChemistryEngine:
             inchi_key = cast('str', Chem.MolToInchiKey(product_mol))  # pyright: ignore[reportUnknownMemberType]
             formula = rdMolDescriptors.CalcMolFormula(product_mol)  # pyright: ignore[reportUnknownMemberType]
             mw = round(_MOL_WT(product_mol), 2)
+            a_ihd_beta_pi = molecular_topology(self._mols[reactant_a])
+            b_ihd_beta_pi = molecular_topology(self._mols[reactant_b])
+            prod_ihd, prod_beta1, prod_pi = molecular_topology(product_mol)
             base_index, overlay_index = project_product(
                 inchi_key,
                 target.base_pool_size,
@@ -241,6 +256,9 @@ class ChemistryEngine:
                 product_smiles=candidate.product_smiles,
                 product_formula=formula,
                 product_mw=mw,
+                product_ihd=prod_ihd,
+                delta_rings=prod_beta1 - a_ihd_beta_pi[1] - b_ihd_beta_pi[1],
+                delta_pi=prod_pi - a_ihd_beta_pi[2] - b_ihd_beta_pi[2],
                 inchi_key=inchi_key,
                 base_index=base_index,
                 overlay_index=overlay_index,

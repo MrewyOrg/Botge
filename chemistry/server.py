@@ -52,6 +52,7 @@ class QuantumHuckelBody(BaseModel):
     circuit_label: Annotated[str, Field(min_length=1, max_length=64)]
     trotter_steps: Annotated[StrictInt, Field(ge=1, le=4)]
     site_densities: tuple[float, float, float, float]
+    homo_lumo_gap: Annotated[float | None, Field(gt=0.0, le=20.0, allow_inf_nan=False)] = None
 
     @model_validator(mode='after')
     def check_densities(self) -> Self:
@@ -110,6 +111,9 @@ class ReactedResponse(BaseModel):
     product_smiles: str
     product_formula: str
     product_mw: float
+    product_ihd: int
+    delta_rings: int
+    delta_pi: int
     inchi_key: str
     base_index: int
     overlay_index: int
@@ -151,6 +155,7 @@ def _evaluate(
             circuit_label=payload.quantum_huckel.circuit_label.strip(),
             trotter_steps=payload.quantum_huckel.trotter_steps,
             site_densities=payload.quantum_huckel.site_densities,
+            homo_lumo_gap=payload.quantum_huckel.homo_lumo_gap,
         )
         if payload.quantum_huckel is not None
         else None
@@ -178,6 +183,9 @@ def _evaluate(
             product_smiles=result.product_smiles,
             product_formula=result.product_formula,
             product_mw=result.product_mw,
+            product_ihd=result.product_ihd,
+            delta_rings=result.delta_rings,
+            delta_pi=result.delta_pi,
             inchi_key=result.inchi_key,
             base_index=result.base_index,
             overlay_index=result.overlay_index,

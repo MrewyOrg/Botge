@@ -11,7 +11,7 @@ impl fmt::Display for ReactionSelection<'_> {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     write!(
       f,
-      "`{}` ({}) + `{}` ({}) —[{} · {}]→ `{}` + `{}` ({}, MW {:.2})",
+      "`{}` ({}) + `{}` ({}) —[{} · {}]→ `{}` + `{}` ({}, MW {:.2}, IHD {}",
       Name(&self.emote_a.name),
       self.substrate_a_name,
       Name(&self.emote_b.name),
@@ -22,7 +22,15 @@ impl fmt::Display for ReactionSelection<'_> {
       Name(&self.overlay.name),
       self.product_formula,
       self.product_mw,
+      self.product_ihd,
     )?;
+    match (self.delta_rings, self.delta_pi) {
+      (0, 0) => {}
+      (dr, 0) => write!(f, ", ΔR{dr:+}")?,
+      (0, dp) => write!(f, ", Δπ{dp:+}")?,
+      (dr, dp) => write!(f, ", ΔR{dr:+}/Δπ{dp:+}")?,
+    }
+    f.write_str(")")?;
     if let Some(note) = &self.quantum_note {
       write!(f, " · {note}")?;
     }

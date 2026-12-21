@@ -103,6 +103,9 @@ impl<'a> Plan<'a> {
         product_smiles,
         product_formula,
         product_mw,
+        product_ihd,
+        delta_rings,
+        delta_pi,
         inchi_key,
         base_index,
         overlay_index,
@@ -118,6 +121,9 @@ impl<'a> Plan<'a> {
           || inchi_key.trim().is_empty()
           || !product_mw.is_finite()
           || product_mw <= 0.0
+          || product_ihd > 64
+          || delta_rings.abs() > 4
+          || delta_pi.abs() > 4
           || self.excluded.contains(&base_index)
         {
           return Err(ChemError::Invalid);
@@ -148,6 +154,9 @@ impl<'a> Plan<'a> {
           substrate_b_name,
           product_formula,
           product_mw,
+          product_ihd,
+          delta_rings,
+          delta_pi,
           diagram_png,
           quantum_note: self.quantum_note.clone(),
         }))
@@ -206,6 +215,9 @@ pub struct ReactionSelection<'a> {
   pub(crate) substrate_b_name: String,
   pub(crate) product_formula: String,
   pub(crate) product_mw: f64,
+  pub(crate) product_ihd: u16,
+  pub(crate) delta_rings: i16,
+  pub(crate) delta_pi: i16,
   pub(crate) diagram_png: Option<Vec<u8>>,
   pub(crate) quantum_note: Option<String>,
 }

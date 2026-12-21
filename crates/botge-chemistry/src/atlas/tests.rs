@@ -97,3 +97,38 @@ fn atlas_index_active_mask_and_huckel_params_are_bounded_and_symmetric() {
     }
   }
 }
+
+#[test]
+fn huckel_spectrum_matches_butadiene_and_obeys_symmetry_and_gershgorin() {
+  let bd = huckel_spectrum(AtlasIndex(0), AtlasIndex(0));
+  let phi = f64::midpoint(1.0, 5.0_f64.sqrt());
+  let expected = [phi, phi - 1.0, 1.0 - phi, -phi];
+  for (got, want) in bd.eigenvalues.iter().zip(expected) {
+    assert!((got - want).abs() < 1e-12, "{got} vs {want}");
+  }
+  assert!((bd.homo_lumo_gap - (5.0_f64.sqrt() - 1.0)).abs() < 1e-12);
+  assert!((bd.deloc_energy - 2.0_f64.mul_add(5.0_f64.sqrt(), -4.0)).abs() < 1e-12);
+
+  for a in 0..ATLAS_SIZE {
+    for b in 0..ATLAS_SIZE {
+      let ia = AtlasIndex(a);
+      let ib = AtlasIndex(b);
+      let spec = huckel_spectrum(ia, ib);
+      let rev = huckel_spectrum(ib, ia);
+      assert_eq!(spec, rev);
+      assert!(spec.homo_lumo_gap > 0.0);
+      assert!(spec.deloc_energy > 0.0);
+      let (alphas, betas) = huckel_params(ia, ib);
+      let max_a = alphas.iter().copied().map(f64::abs).fold(0.0, f64::max);
+      let max_b = betas.iter().copied().map(f64::abs).fold(0.0, f64::max);
+      let bound = 2.0_f64.mul_add(max_b, max_a) + 1e-12;
+      assert!(spec.eigenvalues.iter().all(|ev| ev.abs() <= bound));
+      assert!(
+        spec
+          .eigenvalues
+          .windows(2)
+          .all(|w| matches!(w, [lhs, rhs] if lhs >= rhs))
+      );
+    }
+  }
+}
