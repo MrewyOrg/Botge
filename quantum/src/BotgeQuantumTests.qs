@@ -1,10 +1,15 @@
 import BotgeQuantum.ApplyClock;
+import BotgeQuantum.ApplyDiagonalPhases;
+import BotgeQuantum.ApplyGroverMixer;
 import BotgeQuantum.ApplyQuadraticPhase;
 import BotgeQuantum.ApplyShift;
 import BotgeQuantum.ApplyTalbotPropagator;
+import BotgeQuantum.EntangleQuad;
 import BotgeQuantum.EntangleStack;
 import BotgeQuantum.MeasureLevelOverlap;
 import BotgeQuantum.PrepareGeneralizedBell;
+import BotgeQuantum.PrepareSpectralGHZ4;
+import BotgeQuantum.SampleQaoaSchedule;
 import BotgeQuantum.SampleSpectralBellCHSH;
 import BotgeQuantum.SampleTalbot2D;
 import BotgeQuantum.ShiftAtLevel;
@@ -159,4 +164,45 @@ operation TestSampleTalbot2DWidthsAndRevivals() : Unit {
         yHalf[0] == Zero and yHalf[1] == Zero and yHalf[2] == Zero and yHalf[3] == One,
         "Expected y = 8 at tau = 0.5.",
     );
+}
+
+/// # Summary
+/// Verifies `EntangleQuad` and `PrepareSpectralGHZ4` across both register width orderings.
+@Test()
+operation TestEntangleQuadWidthsAndAdjoint() : Unit {
+    for (baseBits, overlayBits, steps) in [(1, 1, 1), (5, 3, 3), (3, 5, 4), (4, 4, 6)] {
+        let (b1, o1, b2, o2) = EntangleQuad(baseBits, overlayBits, steps);
+        Fact(Length(b1) == baseBits, "Expected one result per base1 qubit.");
+        Fact(Length(o1) == overlayBits, "Expected one result per overlay1 qubit.");
+        Fact(Length(b2) == baseBits, "Expected one result per base2 qubit.");
+        Fact(Length(o2) == overlayBits, "Expected one result per overlay2 qubit.");
+    }
+    use wide1 = Qubit[2];
+    use wide2 = Qubit[2];
+    use narrow1 = Qubit[2];
+    use narrow2 = Qubit[2];
+    PrepareSpectralGHZ4(wide1, wide2, narrow1, narrow2, ShiftAtLevel(3));
+    Adjoint PrepareSpectralGHZ4(wide1, wide2, narrow1, narrow2, ShiftAtLevel(3));
+    for res in MResetEachZ(wide1) + MResetEachZ(wide2) + MResetEachZ(narrow1) + MResetEachZ(narrow2) {
+        Fact(res == Zero, "Expected quad register reset to Zero.");
+    }
+}
+
+/// # Summary
+/// Verifies `SampleQaoaSchedule`, `ApplyDiagonalPhases`, and `ApplyGroverMixer` for `bits = 1..5`.
+@Test()
+operation TestSampleQaoaScheduleAndAdjoint() : Unit {
+    for bits in [1, 2, 3, 4, 5] {
+        let walsh = [0.1, size = (1 <<< bits) - 1];
+        let results = SampleQaoaSchedule(bits, walsh, -1.5);
+        Fact(Length(results) == bits, "Expected one result per schedule qubit.");
+        use reg = Qubit[bits];
+        ApplyDiagonalPhases(walsh, reg);
+        Adjoint ApplyDiagonalPhases(walsh, reg);
+        ApplyGroverMixer(-1.5, reg);
+        Adjoint ApplyGroverMixer(-1.5, reg);
+        for res in MResetEachZ(reg) {
+            Fact(res == Zero, "Expected QAOA register reset to Zero.");
+        }
+    }
 }

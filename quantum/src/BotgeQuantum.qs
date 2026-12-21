@@ -11,6 +11,7 @@ import Std.Measurement.MResetEachZ;
 export EntangleStack, PrepareSpectralBell, ApplyFractionalShift, ShiftAtLevel;
 export ApplyClock, ApplyShift, PrepareGeneralizedBell, MeasureLevelOverlap, SampleSpectralBellCHSH;
 export ApplyQuadraticPhase, ApplyTalbotPropagator, SampleTalbot2D;
+export EntangleQuad, PrepareSpectralGHZ4, ApplyDiagonalPhases, ApplyGroverMixer, SampleQaoaSchedule;
 
 // Rev-3 sampler for "Botge Quantum: Spectral Bell Sampling of Emote Pairs".
 // Labels in doc comments refer to quantum/docs/botge-quantum.tex.
@@ -290,4 +291,181 @@ operation SampleTalbot2D(bits : Int, tau : Double) : (Result[], Result[]) {
     ApplyQuadraticPhase(tau, yReg);
     Adjoint ApplyQFT(yReg);
     return (MResetEachZ(xReg), MResetEachZ(yReg));
+}
+
+/// # Summary
+/// Fails unless the quad register widths and shift level lie in the admissible domain:
+/// `baseBits` in `1..7`, `overlayBits` in `1..7`, `baseBits + overlayBits <= 8`, `steps` in `1..6`.
+///
+/// # Input
+/// ## baseBits
+/// Qubits in each base register.
+/// ## overlayBits
+/// Qubits in each overlay register.
+/// ## steps
+/// Coupling level `L`.
+function CheckQuadDomain(baseBits : Int, overlayBits : Int, steps : Int) : Unit {
+    Fact(baseBits >= 1 and baseBits <= 7, "baseBits must be in 1..7.");
+    Fact(overlayBits >= 1 and overlayBits <= 7, "overlayBits must be in 1..7.");
+    Fact(baseBits + overlayBits <= 8, "Half-register width must not exceed 8.");
+    Fact(steps >= 1 and steps <= 6, "steps must be in 1..6.");
+}
+
+/// # Summary
+/// Prepares the 4-party spectral GHZ state across two wide and two narrow registers.
+///
+/// # Input
+/// ## wide1, wide2
+/// Paired wider registers of equal length `n_max`, little-endian.
+/// ## narrow1, narrow2
+/// Paired narrower registers of equal length `n_min <= n_max`, little-endian.
+/// ## shift
+/// Fractional cyclic shift `s`.
+operation PrepareSpectralGHZ4(
+    wide1 : Qubit[],
+    wide2 : Qubit[],
+    narrow1 : Qubit[],
+    narrow2 : Qubit[],
+    shift : Double
+) : Unit is Adj + Ctl {
+    let slack = Length(wide1) - Length(narrow1);
+    ApplyToEachCA(H, wide1);
+    for (control, target) in Zipped(wide1, wide2) {
+        CNOT(control, target);
+    }
+    for (control, target) in Zipped(wide1[slack...], narrow1) {
+        CNOT(control, target);
+    }
+    for (control, target) in Zipped(wide1[slack...], narrow2) {
+        CNOT(control, target);
+    }
+    ApplyFractionalShift(shift, narrow1);
+    ApplyFractionalShift(1.0 + shift, wide2);
+    ApplyFractionalShift(1.0 + shift, narrow2);
+}
+
+/// # Summary
+/// Samples two mutually entangled `(base, overlay)` pairs from the 4-party spectral GHZ state.
+///
+/// # Input
+/// ## baseBits
+/// Qubits per base register (`1..7`).
+/// ## overlayBits
+/// Qubits per overlay register (`1..7`), with `baseBits + overlayBits <= 8`.
+/// ## steps
+/// Coupling level `L` in `1..6`.
+operation EntangleQuad(
+    baseBits : Int,
+    overlayBits : Int,
+    steps : Int
+) : (Result[], Result[], Result[], Result[]) {
+    CheckQuadDomain(baseBits, overlayBits, steps);
+    use base1 = Qubit[baseBits];
+    use overlay1 = Qubit[overlayBits];
+    use base2 = Qubit[baseBits];
+    use overlay2 = Qubit[overlayBits];
+    let (wide1, wide2, narrow1, narrow2) = baseBits >= overlayBits ? (base1, base2, overlay1, overlay2) | (overlay1, overlay2, base1, base2);
+    PrepareSpectralGHZ4(wide1, wide2, narrow1, narrow2, ShiftAtLevel(steps));
+    return (MResetEachZ(base1), MResetEachZ(overlay1), MResetEachZ(base2), MResetEachZ(overlay2));
+}
+
+/// # Summary
+/// Fails unless the GM-QAOA-1 register width, Walsh table length, and mixer angle are admissible.
+///
+/// # Input
+/// ## bits
+/// Schedule register width `n` in `1..5`.
+/// ## walsh
+/// Non-constant Walsh-Hadamard coefficients of length `2^n - 1`.
+/// ## beta
+/// Grover-mixer angle in `[-4.0, 4.0]`.
+function CheckQaoaDomain(bits : Int, walsh : Double[], beta : Double) : Unit {
+    Fact(bits >= 1 and bits <= 5, "bits must be in 1..5.");
+    Fact(Length(walsh) == (1 <<< bits) - 1, "walsh length must equal 2^bits - 1.");
+    Fact(beta >= -4.0 and beta <= 4.0, "beta must be in -4.0..4.0.");
+}
+
+/// # Summary
+/// Returns the lowest set bit index of a positive mask in `1..15` (used for Gray-code steps).
+///
+/// # Input
+/// ## mask
+/// Positive integer bitmask whose trailing-zero position is below `4`.
+function TrailingZeroBit(mask : Int) : Int {
+    mutable index = 0;
+    mutable found = false;
+    for bit in [0, 1, 2, 3] {
+        if not found and mask &&& 1 <<< bit != 0 {
+            index = bit;
+            found = true;
+        }
+    }
+    return index;
+}
+
+/// # Summary
+/// Synthesizes a zero-ancilla diagonal phase unitary from its Walsh-Hadamard spectrum via Gray
+/// code ordering (Welch et al., 2014).
+///
+/// # Input
+/// ## walsh
+/// Coefficients `w[1..2^n - 1]` stored at zero-based index `mask - 1`.
+/// ## reg
+/// Little-endian target register of length `n`.
+///
+/// # Remarks
+/// Emits exactly `2^n - 1` `Rz` gates and `2^n - 2` `CNOT` gates with zero ancillas.
+operation ApplyDiagonalPhases(walsh : Double[], reg : Qubit[]) : Unit is Adj + Ctl {
+    for (q, target) in Enumerated(reg) {
+        let subSize = 1 <<< q;
+        let subStart = subSize - 1;
+        for (s, _) in Enumerated(walsh[subStart..subStart + subSize - 1]) {
+            let g = s ^^^ s >>> 1;
+            let mask = 1 <<< q ||| g;
+            Rz(2.0 * walsh[mask - 1], target);
+            if q > 0 {
+                let nextS = (s + 1) % subSize;
+                let nextG = nextS ^^^ nextS >>> 1;
+                let ctrl = TrailingZeroBit(g ^^^ nextG);
+                CNOT(reg[ctrl], target);
+            }
+        }
+    }
+}
+
+/// # Summary
+/// Applies the depth-1 Grover-mixer unitary `exp(-i beta |+^n><+^n|)` up to global phase.
+///
+/// # Input
+/// ## beta
+/// Mixer rotation angle.
+/// ## reg
+/// Little-endian register of length `n`.
+operation ApplyGroverMixer(beta : Double, reg : Qubit[]) : Unit is Adj + Ctl {
+    let size = 1 <<< Length(reg);
+    let uniformWalsh = [beta / IntAsDouble(size), size = size - 1];
+    within {
+        ApplyToEachCA(H, reg);
+    } apply {
+        ApplyDiagonalPhases(uniformWalsh, reg);
+    }
+}
+
+/// # Summary
+/// Samples one schedule index from depth-1 Grover-mixer QAOA under `TargetProfile.Base`.
+///
+/// # Input
+/// ## bits
+/// Schedule register width `n` in `1..5`.
+/// ## walsh
+/// Non-constant Walsh-Hadamard coefficients of `gamma * normalized_cost` (length `2^n - 1`).
+/// ## beta
+/// Grover-mixer angle in `[-4.0, 4.0]`.
+operation SampleQaoaSchedule(bits : Int, walsh : Double[], beta : Double) : Result[] {
+    CheckQaoaDomain(bits, walsh, beta);
+    use reg = Qubit[bits];
+    ApplyToEachCA(H, reg);
+    ApplyDiagonalPhases(walsh, reg);
+    ApplyGroverMixer(beta, reg);
+    return MResetEachZ(reg);
 }

@@ -74,8 +74,10 @@ def talbot_prob_1d(bits: int, tau: float) -> NDArray[np.float64]:
 class BotgeQuantumNamespace(Protocol):
     """Compiled `BotgeQuantum` callables these tests pass to `QdkContext.run`."""
 
+    EntangleQuad: object
     EntangleStack: object
     MeasureLevelOverlap: object
+    SampleQaoaSchedule: object
     SampleSpectralBellCHSH: object
     SampleTalbot2D: object
     ShiftAtLevel: object
@@ -949,6 +951,115 @@ class TalbotCircuitTests(unittest.TestCase):
                     self.assertLess(abs(prob - expected), TOLERANCE)
                     if bits == 4 and (x_val == 8 or y_val == 8):
                         self.assertLess(prob, TOLERANCE)
+
+    def test_entangle_quad_qir_numpy_replay(self) -> None:
+        """Pure-NumPy replay of `EntangleQuad` Base QIR matches 3-Fejer factorization."""
+        ctx = self.run_context
+        for base_bits, overlay_bits, steps in ((2, 2, 3), (3, 1, 2), (1, 3, 5)):
+            with self.subTest(base_bits=base_bits, overlay_bits=overlay_bits, steps=steps):
+                qir = str(
+                    ctx.compile(ctx.code.BotgeQuantum.EntangleQuad, base_bits, overlay_bits, steps)
+                )
+                state, result_to_qubit, recorded = replay_base_qir(qir)
+                probs = np.abs(state) ** 2
+                total = 2 * (base_bits + overlay_bits)
+                out_qubits = [result_to_qubit[r] for r in recorded]
+                self.assertEqual(len(out_qubits), total)
+                slices = (
+                    (0, base_bits),
+                    (base_bits, overlay_bits),
+                    (base_bits + overlay_bits, base_bits),
+                    (2 * base_bits + overlay_bits, overlay_bits),
+                )
+                for basis_idx in range(1 << total):
+                    vals: list[int] = []
+                    for offset, width in slices:
+                        val = 0
+                        for pos in range(width):
+                            if (basis_idx >> out_qubits[offset + pos]) & 1:
+                                val |= 1 << pos
+                        vals.append(val)
+                    expected = _quad_prob_exact(
+                        base_bits, overlay_bits, steps, (vals[0], vals[1], vals[2], vals[3])
+                    )
+                    self.assertLess(abs(float(probs[basis_idx]) - expected), TOLERANCE)
+
+    def test_sample_qaoa_schedule_qir_numpy_replay(self) -> None:
+        """Pure-NumPy replay of `SampleQaoaSchedule` matches closed-form GM-QAOA-1 law."""
+        ctx = self.run_context
+        gamma = 0.75
+        beta = -math.pi / 2.0
+        cases = (
+            (1, [0.0, 1.0]),
+            (2, [0.0, 0.25, 0.7, 1.0]),
+            (3, [0.0, 0.02, 0.99, 0.04, 1.0, 0.98, 1.0, 1.0]),
+        )
+        for bits, costs in cases:
+            with self.subTest(bits=bits):
+                walsh = _fwht([gamma * c for c in costs])[1:]
+                qir = str(ctx.compile(ctx.code.BotgeQuantum.SampleQaoaSchedule, bits, walsh, beta))
+                state, result_to_qubit, recorded = replay_base_qir(qir)
+                probs = np.abs(state) ** 2
+                out_qubits = [result_to_qubit[r] for r in recorded]
+                expected = _qaoa_probs_exact(costs, gamma, beta)
+                for basis_idx in range(1 << bits):
+                    val = 0
+                    for pos in range(bits):
+                        if (basis_idx >> out_qubits[pos]) & 1:
+                            val |= 1 << pos
+                    self.assertLess(abs(float(probs[basis_idx]) - float(expected[val])), TOLERANCE)
+                mean_cost = sum(costs) / len(costs)
+                exp_cost = float(np.sum(expected * np.array(costs)))
+                self.assertLess(exp_cost, mean_cost)
+
+
+def _fwht(values: list[float]) -> list[float]:
+    """Compute the normalized Walsh-Hadamard transform of length `2^n`."""
+    data = list(values)
+    size = len(data)
+    half = 1
+    while half < size:
+        for start in range(0, size, half * 2):
+            for offset in range(half):
+                left = data[start + offset]
+                right = data[start + offset + half]
+                data[start + offset] = left + right
+                data[start + offset + half] = left - right
+        half *= 2
+    return [entry / size for entry in data]
+
+
+def _quad_prob_exact(
+    base_bits: int, overlay_bits: int, steps: int, outcome: tuple[int, int, int, int]
+) -> float:
+    """Compute the exact 4-party Spectral GHZ Born probability from 3-Fejer factorization."""
+    b1, o1, b2, o2 = outcome
+    shift = (steps + 9) / 40.0
+    n_max = max(base_bits, overlay_bits)
+    n_min = min(base_bits, overlay_bits)
+    big_n = 1 << n_max
+    small_n = 1 << n_min
+    slack = n_max - n_min
+    if base_bits >= overlay_bits:
+        w1, w2, n1, n2 = b1, b2, o1, o2
+    else:
+        w1, w2, n1, n2 = o1, o2, b1, b2
+    w1_hi = w1 >> slack
+    return (
+        (1.0 / big_n)
+        * fejer((n1 - w1_hi) % small_n, small_n, shift)
+        * fejer((w2 - w1) % big_n, big_n, 1.0 + shift)
+        * fejer((n2 - w1_hi) % small_n, small_n, 1.0 + shift)
+    )
+
+
+def _qaoa_probs_exact(costs: list[float], gamma: float, beta: float) -> NDArray[np.float64]:
+    """Exact GM-QAOA-1 Born probabilities `|e^{-i gamma c_x} + (e^{-i beta} - 1) mu|^2 / N`."""
+    arr = np.array(costs, dtype=np.float64)
+    phases = np.exp(-1j * gamma * arr)
+    mu = complex(np.mean(phases))
+    weight = cmath.exp(-1j * beta) - 1.0
+    return np.abs(phases + weight * mu) ** 2 / len(costs)
 
 
 def tearDownModule() -> None:

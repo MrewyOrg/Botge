@@ -12,6 +12,10 @@ from typing import Protocol, cast
 
 from botge_dev.core.paths import repo_root
 from botge_dev.quantum.qsharp_coverage import (
+    QAOA_GUARD_CASES,
+    QAOA_GUARD_SOURCE,
+    QUAD_GUARD_CASES,
+    QUAD_GUARD_SOURCE,
     STACK_GUARD_CASES,
     STACK_GUARD_SOURCE,
     TALBOT_GUARD_CASES,
@@ -47,6 +51,13 @@ TALBOT_QIR_CASES: tuple[tuple[int, float], ...] = (
     (4, 0.3),
     (4, 0.125),
 )
+QUAD_QIR_WIDTHS: tuple[tuple[int, int, int], ...] = (
+    (5, 3, 3),
+    (3, 5, 4),
+    (1, 1, 1),
+    (4, 4, 6),
+)
+QAOA_QIR_BITS: tuple[int, ...] = (1, 2, 3, 4, 5)
 QIR_CALL_RE = re.compile(r'call \w+ @__quantum__qis__(\w+?)__body\(')
 
 
@@ -59,8 +70,10 @@ class TargetProfileEnum(Protocol):
 class BotgeQuantumNamespace(Protocol):
     """Q# callables exported under BotgeQuantum."""
 
+    EntangleQuad: object
     EntangleStack: object
     MeasureLevelOverlap: object
+    SampleQaoaSchedule: object
     SampleSpectralBellCHSH: object
     SampleTalbot2D: object
 
@@ -72,9 +85,13 @@ class QdkCodeRoot(Protocol):
     RunStackGuard: object
     RunCircuitGuard: object
     RunTalbotGuard: object
+    RunQuadGuard: object
+    RunQaoaGuard: object
     CovRunStackGuard: object
     CovRunCircuitGuard: object
     CovRunTalbotGuard: object
+    CovRunQuadGuard: object
+    CovRunQaoaGuard: object
 
 
 class QdkContext(Protocol):
@@ -221,6 +238,31 @@ def expected_talbot_base_gates(bits: int) -> dict[str, int]:
     return {gate: count for gate, count in raw.items() if count > 0}
 
 
+def expected_quad_base_gates(base_bits: int, overlay_bits: int) -> dict[str, int]:
+    """Native Base counts of `EntangleQuad` on `2 * (base_bits + overlay_bits)` qubits."""
+    wide = max(base_bits, overlay_bits)
+    narrow = min(base_bits, overlay_bits)
+    cw = wide * (wide - 1)
+    cn = narrow * (narrow - 1)
+    return {
+        'h': 3 * wide + 4 * narrow,
+        'cx': wide + 2 * narrow + 2 * cw + 4 * cn,
+        'rz': 3 * cw + wide + 6 * cn + 2 * narrow,
+        'm': 2 * (wide + narrow),
+    }
+
+
+def expected_qaoa_base_gates(bits: int) -> dict[str, int]:
+    """Native Base counts of `SampleQaoaSchedule` on `bits` qubits."""
+    raw = {
+        'h': 3 * bits,
+        'rz': 2 * ((1 << bits) - 1),
+        'cx': 2 * ((1 << bits) - 2),
+        'm': bits,
+    }
+    return {gate: count for gate, count in raw.items() if count > 0}
+
+
 def _check_base_qir_callable(
     context: QdkContext,
     name: str,
@@ -274,6 +316,23 @@ def verify_base_qir(context: QdkContext) -> None:
             (bits, tau),
             expected_talbot_base_gates(bits),
         )
+    for base_bits, overlay_bits, steps in QUAD_QIR_WIDTHS:
+        _check_base_qir_callable(
+            context,
+            'EntangleQuad',
+            ns.EntangleQuad,
+            (base_bits, overlay_bits, steps),
+            expected_quad_base_gates(base_bits, overlay_bits),
+        )
+    for bits in QAOA_QIR_BITS:
+        walsh = [0.1] * ((1 << bits) - 1)
+        _check_base_qir_callable(
+            context,
+            'SampleQaoaSchedule',
+            ns.SampleQaoaSchedule,
+            (bits, walsh, -1.5),
+            expected_qaoa_base_gates(bits),
+        )
 
 
 def assert_fact_failure(
@@ -301,11 +360,17 @@ def run_fact_guard_assertions(
     """Assert every Fact guard on `EntangleStack`, `SampleTalbot2D`, and their wrappers."""
     entangle_stack = context.code.BotgeQuantum.EntangleStack
     sample_talbot = context.code.BotgeQuantum.SampleTalbot2D
+    entangle_quad = context.code.BotgeQuantum.EntangleQuad
+    sample_qaoa = context.code.BotgeQuantum.SampleQaoaSchedule
     guard_ctx = qdk_mods.create_context(str(quantum_root))
     guard_ctx.eval(STACK_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunCircuitGuard'))
     guard_ctx.eval(TALBOT_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunTalbotGuard'))
+    guard_ctx.eval(QUAD_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunQuadGuard'))
+    guard_ctx.eval(QAOA_GUARD_SOURCE.format(alias='BotgeQuantum', name='RunQaoaGuard'))
     circuit_guard = guard_ctx.code.RunCircuitGuard
     talbot_guard = guard_ctx.code.RunTalbotGuard
+    quad_guard = guard_ctx.code.RunQuadGuard
+    qaoa_guard = guard_ctx.code.RunQaoaGuard
     for base_bits, overlay_bits, steps, expected in STACK_GUARD_CASES:
         args = (base_bits, overlay_bits, steps)
         assert_fact_failure(context, entangle_stack, qdk_mods.qsharp_error, args, expected)
@@ -314,6 +379,14 @@ def run_fact_guard_assertions(
         args = (bits, tau)
         assert_fact_failure(context, sample_talbot, qdk_mods.qsharp_error, args, expected)
         assert_fact_failure(guard_ctx, talbot_guard, qdk_mods.qsharp_error, args, expected)
+    for base_bits, overlay_bits, steps, expected in QUAD_GUARD_CASES:
+        args = (base_bits, overlay_bits, steps)
+        assert_fact_failure(context, entangle_quad, qdk_mods.qsharp_error, args, expected)
+        assert_fact_failure(guard_ctx, quad_guard, qdk_mods.qsharp_error, args, expected)
+    for bits, walsh, beta, expected in QAOA_GUARD_CASES:
+        args = (bits, walsh, beta)
+        assert_fact_failure(context, sample_qaoa, qdk_mods.qsharp_error, args, expected)
+        assert_fact_failure(guard_ctx, qaoa_guard, qdk_mods.qsharp_error, args, expected)
 
 
 def compile_without_warnings(
