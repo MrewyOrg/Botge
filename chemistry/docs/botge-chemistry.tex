@@ -41,18 +41,27 @@
   We specify a deterministic, rule-based bimolecular organic reaction system defined over a
   curated atlas \( \Atlas \) of \( K = 32 \) neutral substrates, eight priority-ordered SMARTS
   reaction transforms \( \Reacts \), and four explicit reagent regimes \( \Conds \) paired with an
-  automatic selector \( \Conds_* \). Every reactive transform conserves all non-hydrogen heavy
-  atoms modulo its declared stoichiometric byproduct, passes valence sanitization to a unique
-  canonical isomeric SMILES product invariant under reactant permutation, and maps the resulting
-  standard \(\text{InChIKey}\) into bounded base and overlay index sets \( \Z_{M_b} \) and
-  \( \Z_{M_o} \) (\( 2 \le M_b \le 1024 \), \( 2 \le M_o \le 128 \)) while strictly avoiding
-  both reactant base indices whenever \( M_b \ge 3 \). Structural invariants are mechanized in
-  Lean~4 with Mathlib, cross-checked symbolically in SymPy and Z3, and certified exhaustively
-  across all \( 32 \times 32 \times 5 = 5{,}120 \) ordered reactant-regime triples.
+  automatic selector \( \Conds_* \). Part~I establishes heavy-atom stoichiometric conservation,
+  reactant-order invariance, reactant-avoiding projection into \( \Z_{M_b} \times \Z_{M_o} \)
+  (\( 2 \le M_b \le 1024 \), \( 2 \le M_o \le 128 \)), and exhaustive certification across all
+  \( 32 \times 32 \times 5 = 5{,}120 \) ordered triples. Part~II develops four algebraic and
+  topological pillars: (i)~the Generalized Nitrogen Rule, cyclomatic identity
+  \( \mathrm{IHD} = \beta_1 + \Pi \), and seven-element \( \Delta\mathrm{IHD} \) laws;
+  (ii)~the \( (20, 8, 4) \) connected-component decomposition, regime bipartiteness,
+  rank-\(4\) / nullity-\(3\) stoichiometric conservation basis, and exact rational five-qubit
+  Grover hit law (mean \( 4{,}010{,}665 / 4{,}194{,}304 \approx 95.6\% \));
+  (iii)~Coulson--Rushbrooke pairing, exact open-polyene \( P_N \) and Frost--Musulin \( C_N \)
+  spectra with H\"uckel's \( 4n+2 \) closed-shell rule, \( 16 \times 16 \) Fock-space
+  particle-number conservation, Gershgorin bounds, and the exact Lie--Trotter commutator norm;
+  and (iv)~the exact pushforward distribution, total-variation distance, and collision probability
+  of reactant-avoiding modular projection. All \( 23 \) labeled statements are mechanized in
+  Lean~4 with Mathlib and cross-checked symbolically in SymPy and Z3.
 \end{abstract}
 
 \noindent\textbf{Keywords:} bimolecular organic transforms, SMARTS atom mapping, stoichiometry,
 InChIKey, FNV-1a projection, order invariance, formal verification.
+
+\part{Core Reaction Atlas and Bounded Projection}
 
 \section{Introduction}\label{sec:introduction}
 
@@ -462,6 +471,284 @@ does not implement, the following boundaries apply explicitly:
   and verified identically by exhaustive kernel decision in \texttt{BotgeChemLean}.
 \end{proof}
 
+\part{Structural Topology, Network Theory, and H\"uckel Algebra}
+
+\section{Molecular Graph Topology and Exact IHD}\label{sec:topology}
+
+We enrich the heavy-atom multiset model of Part~I with explicit hydrogen counts over the seven-
+element alphabet \( \Sigma_+ \coloneqq \{\mathrm{C}, \mathrm{H}, \mathrm{O}, \mathrm{N},
+\mathrm{Cl}, \mathrm{Br}, \mathrm{B}\} \) carrying standard neutral covalent valences
+\( (4, 1, 2, 3, 1, 1, 3) \). Let \( g \) be a connected neutral molecular graph with heavy-atom
+vertex count \( |V_h| = C + O + N + \mathrm{Cl} + \mathrm{Br} + B \ge 1 \), heavy-atom
+\( \sigma \)-edge count \( |E_h| \ge |V_h| - 1 \), and total Kekul\'e \( \pi \)-bond count
+\( \Pi \ge 0 \). Define the first Betti (cyclomatic) number \( \beta_1(g) = |E_h| + 1 - |V_h| \)
+and twice the index of hydrogen deficiency
+\[
+  2\,\mathrm{IHD}(g) \coloneqq 2C + 2 + N + B - H - \mathrm{Cl} - \mathrm{Br}.
+\]
+
+\begin{theorem}[Generalized Nitrogen Rule]\label{thm:nitrogen-rule}
+  Every neutral organic molecular graph \( g \) over \( \Sigma_+ \) obeying the valence
+  handshaking identity
+  \( 4C + 2O + 3N + \mathrm{Cl} + \mathrm{Br} + 3B = H + 2(|E_h| + \Pi) \)
+  satisfies
+  \begin{equation}\label{eq:nitrogen-rule}
+    (H + N + B + \mathrm{Cl} + \mathrm{Br}) \equiv 0 \pmod{2}.
+  \end{equation}
+\end{theorem}
+\begin{proof}
+  Reducing the valence handshaking equation modulo \( 2 \) eliminates every even coefficient
+  (\( 4C, 2O, 2(|E_h| + \Pi) \)) and leaves
+  \( N + \mathrm{Cl} + \mathrm{Br} + B \equiv H \pmod{2} \), which rearranges directly
+  to~\eqref{eq:nitrogen-rule}.
+\end{proof}
+
+\begin{theorem}[Exact IHD and Cyclomatic Identity]\label{thm:ihd-cyclomatic}
+  For every connected nonempty neutral molecular graph \( g \) over \( \Sigma_+ \),
+  \begin{equation}\label{eq:ihd-cyclomatic}
+    2\,\mathrm{IHD}(g) = 2\bigl(\beta_1(g) + \Pi\bigr) \ge 0.
+  \end{equation}
+\end{theorem}
+\begin{proof}
+  Substituting \( H = 4C + 2O + 3N + \mathrm{Cl} + \mathrm{Br} + 3B - 2(|E_h| + \Pi) \) into
+  \( 2C + 2 + N + B - H - \mathrm{Cl} - \mathrm{Br} \) yields
+  \( 2(|E_h| + 1 - |V_h| + \Pi) = 2(\beta_1(g) + \Pi) \). Connectedness ensures
+  \( |V_h| \le |E_h| + 1 \), so \( \beta_1(g) \ge 0 \) and \( \mathrm{IHD}(g) \ge 0 \).
+\end{proof}
+
+\begin{theorem}[Seven-Element IHD Conservation]\label{thm:reaction-ihd}
+  Let \( A, B, P \in \N^{\Sigma_+} \) satisfy full seven-element mass balance
+  \( A + B = P + \widetilde{\beta}_k \) for template \( r_k \in \Reacts \) with neutral formal
+  byproduct \( \widetilde{\beta}_k \) (including explicit hydrogens). Then:
+  \begin{enumerate}
+    \item for the two \( 100\% \)-atom-economy additions (\( r_1 \) Diels--Alder and \( r_7 \)
+      Michael), \( \mathrm{IHD}(P) = \mathrm{IHD}(A) + \mathrm{IHD}(B) - 1 \)
+      (\( \Delta\mathrm{IHD} = -1 \));
+    \item for all six condensations, substitutions, and couplings
+      (\( r_2, r_3, r_4, r_5, r_6, r_8 \)),
+      \( \mathrm{IHD}(P) = \mathrm{IHD}(A) + \mathrm{IHD}(B) \)
+      (\( \Delta\mathrm{IHD} = 0 \)).
+  \end{enumerate}
+\end{theorem}
+\begin{proof}
+  The functional \( L(f) = 2C + N + B - H - \mathrm{Cl} - \mathrm{Br} \) is additive, so
+  \( 2\,\mathrm{IHD}(P) = 2\,\mathrm{IHD}(A) + 2\,\mathrm{IHD}(B) - (2 + L(\widetilde{\beta}_k)) \).
+  When \( \widetilde{\beta}_k = 0 \), \( 2 + L(0) = 2 \). Each non-empty neutral byproduct
+  (\chem{H_2O}, \chem{HCl}, \chem{HBr}, \chem{B(OH)_2Br}) has \( \mathrm{IHD} = 0 \), i.e.,
+  \( 2 + L(\widetilde{\beta}_k) = 0 \).
+\end{proof}
+
+\begin{proposition}[Atlas Substrate Topology]\label{prop:atlas-topology}
+  All \( 32 \) curated substrates in~\cref{tab:substrates} satisfy the Generalized Nitrogen
+  Rule~\eqref{eq:nitrogen-rule} and have nonnegative integer \( \mathrm{IHD} \).
+\end{proposition}
+\begin{proof}
+  Verified directly by kernel evaluation over the finite \( 32 \)-entry formula table and
+  independently cross-checked on all \( 166 \) reactive pairs including explicit hydrogens.
+\end{proof}
+
+\section{Reaction Network Topology and Stoichiometric Nullspace}\label{sec:network}
+
+\begin{theorem}[Connected-Component Decomposition]\label{thm:compat-components}
+  The undirected compatibility graph \( G_{\mathrm{auto}} \) on \( \Z_{32} \) decomposes into
+  exactly three connected components of cardinalities \( 20 \), \( 8 \), and \( 4 \):
+  \( C_0 = \{0,\dots,7,14,\dots,23,30,31\} \), \( C_1 = \{8,\dots,13,24,25\} \), and
+  \( C_2 = \{26,27,28,29\} \), with zero cross-component edges and graph diameter \( 5 \).
+\end{theorem}
+\begin{proof}
+  A finite kernel check confirms \( |C_0| = 20 \), \( |C_1| = 8 \), \( |C_2| = 4 \), no edge
+  crosses between distinct labels, and five-step bitmask breadth-first expansion connects every
+  intra-component pair.
+\end{proof}
+
+\begin{theorem}[Regime Bipartiteness and Self-Loops]\label{thm:bipartite-regimes}
+  The explicit compatibility subgraphs for thermal, acid, and palladium regimes admit proper
+  \( 2 \)-colorings and are therefore bipartite and loop-free (with thermal isomorphic to
+  \( K_{4,4} \) and palladium to \( K_{2,2} \)). In contrast, the basic regime contains self-loops
+  exactly at substrates \( 18 \) (acetaldehyde) and \( 19 \) (propanal), and hence admits no
+  proper \( 2 \)-coloring.
+\end{theorem}
+\begin{proof}
+  Explicit bipartitions \( \{0,\dots,3\} \sqcup \{4,\dots,7\} \) (thermal),
+  \( \{11,\dots,16\} \sqcup (\Z_{32} \setminus \{11,\dots,16\}) \) (acid), and
+  \( \{26,27\} \sqcup \{28,29\} \) (palladium) are checked over all \( 32^2 \) pairs. Direct
+  inspection of the basic bitmask diagonal identifies loops solely at \( i \in \{18, 19\} \); any
+  \( 2 \)-coloring would assign vertex \( 18 \) a color distinct from itself, a contradiction.
+\end{proof}
+
+\begin{theorem}[Stoichiometric Rank and Conservation Nullspace]\label{thm:stoich-nullspace}
+  Over \( \mathbb{Q} \), the \( 7 \times 8 \) full-element byproduct matrix formed by
+  \( \widetilde{\beta}_1, \dots, \widetilde{\beta}_8 \) has exact rank \( 4 \) and left
+  conservation nullity \( 3 \). The three linearly independent functionals
+  \[
+    \Phi_{\mathrm{C}}(v) = v_{\mathrm{C}}, \qquad
+    \Phi_{\mathrm{N}}(v) = v_{\mathrm{N}}, \qquad
+    \Phi_{\mathrm{redox}}(v) = v_{\mathrm{H}} - 2v_{\mathrm{O}} - v_{\mathrm{Cl}} - v_{\mathrm{Br}} + 3v_{\mathrm{B}}
+  \]
+  span the complete conservation nullspace of the reaction network~\cite{Clarke1980,Feinberg1987}.
+\end{theorem}
+\begin{proof}
+  Direct substitution verifies that all three functionals vanish on every
+  \( \widetilde{\beta}_k \), and evaluation on the unit basis vectors for \( \mathrm{C} \),
+  \( \mathrm{N} \), and \( \mathrm{H} \) proves linear independence. Conversely, any linear
+  functional \( w \) annihilating \chem{H_2O}, \chem{HCl}, \chem{HBr}, and \chem{B(OH)_2Br}
+  satisfies \( w_{\mathrm{O}} = -2w_{\mathrm{H}} \), \( w_{\mathrm{Cl}} = -w_{\mathrm{H}} \),
+  \( w_{\mathrm{Br}} = -w_{\mathrm{H}} \), and \( w_{\mathrm{B}} = 3w_{\mathrm{H}} \), hence
+  \( w = w_{\mathrm{C}}\Phi_{\mathrm{C}} + w_{\mathrm{N}}\Phi_{\mathrm{N}} + w_{\mathrm{H}}\Phi_{\mathrm{redox}} \).
+\end{proof}
+
+\begin{theorem}[Exact Atlas Grover Hit Law]\label{thm:atlas-grover-hit}
+  Under the optimal five-qubit Grover iteration schedule \( k(d) \) applied to every substrate's
+  \( G_{\mathrm{auto}} \) degree \( d_i = \operatorname{popcount}(m_{\mathrm{auto}}(i)) \):
+  (1)~the worst-case first-shot hit probability across all \( 32 \) substrates is exactly
+  \( 27/32 = 0.84375 \) (attained at substrate \( 7 \), \( d_7 = 12 \));
+  (2)~primary amines \( \{14, 15, 16\} \) (\( d = 8 \)) hit with exact probability \( 1 \); and
+  (3)~the uniform atlas mean first-shot hit probability equals
+  \( 4{,}010{,}665 / 4{,}194{,}304 \approx 0.956217 \).
+\end{theorem}
+\begin{proof}
+  Each degree \( d_i \) feeds the exact rational Chebyshev polynomial
+  \( P_{k}(p) = \sin^2((2k+1)\arcsin\sqrt{p}) \) with \( p = d_i/32 \), evaluated exactly in
+  \( \mathbb{Q} \) over all \( 32 \) substrates.
+\end{proof}
+
+\section{Algebraic H\"uckel Molecular Orbital Theory}\label{sec:huckel}
+
+\begin{theorem}[Coulson--Rushbrooke Pairing Theorem]\label{thm:coulson-rushbrooke}
+  Let \( A \in \mathbb{R}^{n \times n} \) be a bipartite matrix with \( 2 \)-coloring
+  \( c : \{1,\dots,n\} \to \{\mathrm{true}, \mathrm{false}\} \) such that
+  \( c(i) = c(j) \implies A_{ij} = 0 \), and let \( S = \operatorname{diag}({(-1)}^{\mathbb{I}[\neg c(i)]}) \).
+  Then \( S^2 = I \), \( SAS = -A \), every eigenpair \( (\lambda, v) \) of \( A \) pairs with
+  \( (-\lambda, Sv) \), and the site densities are identical: \( {(Sv)}_i^2 = v_i^2 \) for all
+  \( i \)~\cite{CoulsonRushbrooke1940}.
+\end{theorem}
+\begin{proof}
+  Each diagonal entry of \( S \) satisfies \( s_i^2 = 1 \), giving \( S^2 = I \). On every entry
+  \( (i, j) \), if \( c(i) = c(j) \) then \( A_{ij} = 0 \), while if \( c(i) \neq c(j) \) then
+  \( s_i s_j = -1 \), yielding \( SAS = -A \) and hence \( AS = -SA \). Applying \( A \) to
+  \( Sv \) yields \( A(Sv) = -S(Av) = -\lambda(Sv) \), and \( {(s_i v_i)}^2 = v_i^2 \).
+\end{proof}
+
+\begin{theorem}[Open Polyene Spectrum and 1,3-Butadiene]\label{thm:polyene-spectrum}
+  For every \( N \ge 1 \) and integer \( k \), the open-polyene path adjacency matrix \( P_N \)
+  and standing-wave vector \( \psi_k(j) = \sin\bigl(\pi k (j + 1) / (N + 1)\bigr) \) satisfy
+  \( P_N \psi_k = 2\cos\bigl(\pi k / (N + 1)\bigr)\psi_k \)~\cite{Huckel1931}. For
+  1,3-butadiene (\( N = 4 \)), the bonding roots \( r_1 = (1 + \sqrt{5})/2 \) and
+  \( r_2 = (\sqrt{5} - 1)/2 \) solve \( \lambda^4 - 3\lambda^2 + 1 = 0 \), giving frontier gap
+  \( \Delta\varepsilon = \sqrt{5} - 1 > 6/5 \) and delocalization energy
+  \( 2\sqrt{5} - 4 > 47/100 \).
+\end{theorem}
+\begin{proof}
+  The trigonometric identity \( \sin(x - \theta) + \sin(x + \theta) = 2\cos(\theta)\sin(x) \)
+  holds at every interior vertex and at both endpoints because the ghost nodes satisfy
+  \( \sin(0) = \sin(\pi k) = 0 \). Direct algebraic expansion verifies the \( N = 4 \) roots and
+  bounds using \( \sqrt{5} > 2.235 \).
+\end{proof}
+
+\begin{theorem}[Frost--Musulin Cycle Spectrum and H\"uckel \( 4n + 2 \) Rule]\label{thm:huckel-4n2}
+  For every annulene ring size \( N \ge 3 \) and integer \( k \), the cycle adjacency matrix
+  \( C_N \) on \( \Z_N \) and Fourier mode \( \phi_k(j) = \exp(2\pi i k j / N) \) satisfy
+  \( C_N \phi_k = 2\cos(2\pi k / N)\phi_k \), with degenerate pairs
+  \( \cos(2\pi(N - k)/N) = \cos(2\pi k / N) \)~\cite{FrostMusulin1953}. Consequently:
+  \begin{enumerate}
+    \item for every aromatic ring \( N = 4n + 2 \) (\( n \ge 1 \)), modes \( 1 \le m \le n \) are
+      strictly bonding (\( 2\cos(2\pi m / (4n+2)) > 0 \)) while mode \( n + 1 \) is strictly
+      antibonding (\( < 0 \)), yielding a closed-shell gap with \( 4n + 2 \) \( \pi \)-electrons;
+    \item for every antiaromatic ring \( N = 4n \) (\( n \ge 1 \)), mode \( k = n \) sits at exact
+      non-bonding energy \( 2\cos(\pi / 2) = 0 \).
+  \end{enumerate}
+\end{theorem}
+\begin{proof}
+  Since \( N \ge 3 \), \( j + 1 \neq j - 1 \) in \( \Z_N \), and periodicity of
+  \( \exp(2\pi i k \cdot / N) \) yields
+  \( \phi_k(j+1) + \phi_k(j-1) = (e^{i\theta} + e^{-i\theta})\phi_k(j) = 2\cos(\theta)\phi_k(j) \).
+  For \( N = 4n+2 \), \( 0 < 2\pi m / (4n+2) < \pi/2 \) for \( 1 \le m \le n \) and
+  \( \pi/2 < 2\pi(n+1)/(4n+2) < 3\pi/2 \); for \( N = 4n \), the angle at \( k = n \) is
+  \( \pi/2 \).
+\end{proof}
+
+\begin{theorem}[Sixteen-Dimensional Fock-Space Conservation]\label{thm:fock16-conservation}
+  For all real Streitwieser site energies \( \alpha \in \mathbb{R}^4 \) and bond hopping integrals
+  \( \beta \in \mathbb{R}^3 \)~\cite{Streitwieser1961}, the second-quantized \( 16 \times 16 \)
+  four-site H\"uckel Hamiltonian \( H(\alpha, \beta) \) is real symmetric and strictly commutes
+  with the total \( \pi \)-electron number operator \( \hat{N} \):
+  \( [\hat{N}, H(\alpha, \beta)] = 0 \).
+\end{theorem}
+\begin{proof}
+  Every nearest-neighbor flip swaps an occupied site with an empty adjacent site, preserving the
+  Hamming weight symmetrically. For any diagonal matrix \( \hat{N} \),
+  \( {(\hat{N}H)}_{ij} = \hat{N}_{ii} H_{ij} = \hat{N}_{jj} H_{ij} = {(H\hat{N})}_{ij} \)
+  whenever every nonzero entry connects equal-weight basis states.
+\end{proof}
+
+\begin{theorem}[Gershgorin Spectral Bound and Lie--Trotter Commutator]\label{thm:gershgorin-trotter}
+  Let \( H_4(\alpha, \beta) \) be the single-particle four-site H\"uckel matrix with
+  \( |\alpha_i| \le A \) and \( |\beta_e| \le B \). Every eigenvalue \( \lambda \) satisfies
+  \( |\lambda| \le A + 2B \). Decomposing the hopping part into even bonds \( H_{\mathrm{even}} \)
+  (\( (0,1), (2,3) \)) and odd bond \( H_{\mathrm{odd}} \) (\( (1,2) \)), the commutator
+  \( C = [H_{\mathrm{even}}, H_{\mathrm{odd}}] \) is skew-symmetric with exact Frobenius norm
+  squared
+  \begin{equation}\label{eq:trotter-commutator}
+    \|C\|_{\mathrm{F}}^2 = 2\beta_1^2(\beta_0^2 + \beta_2^2).
+  \end{equation}
+\end{theorem}
+\begin{proof}
+  Selecting the index \( i^* \) maximizing \( |v_j| \) for an eigenvector \( v \neq 0 \) and
+  applying the triangle inequality to row \( i^* \) yields
+  \( |\lambda| \le |\alpha_{i^*}| + \sum_{j \neq i^*} |H_{i^* j}| \le A + 2B \). Direct
+  \( 4 \times 4 \) expansion shows that \( C \) has nonzero entries only at
+  \( (0,2) = -C_{20} = \beta_0\beta_1 \) and \( (1,3) = -C_{31} = -\beta_1\beta_2 \), giving
+  \( C^{\mathsf{T}} = -C \) and~\eqref{eq:trotter-commutator}.
+\end{proof}
+
+\section{Exact Pushforward Distribution of Bounded Projection}\label{sec:pushforward}
+
+Under a uniform input residue \( h \in \Z_{M_b} \) with \( M_b \ge 3 \), let
+\( p(y) = |\{h \in \Z_{M_b} : \pi_b(h, M_b, E) = y\}| / M_b \) denote the exact pushforward
+distribution of~\cref{thm:projection}, let \( u_E \) denote the uniform distribution on
+\( \Z_{M_b} \setminus E \), let \( d_{\mathrm{TV}}(p, u_E) = \frac{1}{2}\sum_y |p(y) - u_E(y)| \),
+and let \( \mathrm{Col}(p) = \sum_y {p(y)}^2 \).
+
+\begin{theorem}[Single-Exclusion Pushforward]\label{thm:proj-single}
+  For every \( M_b \ge 3 \) and \( e_1 \in \Z_{M_b} \), the single-exclusion pushforward satisfies
+  \( M_b p(e_1) = 0 \), \( M_b p((e_1 + 1) \bmod M_b) = 2 \), and \( M_b p(y) = 1 \) elsewhere,
+  yielding
+  \begin{equation}\label{eq:proj-single}
+    d_{\mathrm{TV}}(p, u_{\{e_1\}}) = \frac{M_b - 2}{M_b(M_b - 1)} \le \frac{1}{M_b},
+    \qquad
+    \mathrm{Col}(p) = \frac{M_b + 2}{M_b^2}.
+  \end{equation}
+\end{theorem}
+\begin{proof}
+  Only \( h = e_1 \) shifts, piling onto \( (e_1 + 1) \bmod M_b \). Summing the resulting
+  \( \ell_1 \) deviations over the single double-weight slot and \( M_b - 2 \) unit-weight slots
+  gives~\eqref{eq:proj-single}.
+\end{proof}
+
+\begin{theorem}[Two-Exclusion Pushforward]\label{thm:proj-two}
+  For every \( M_b \ge 3 \) and distinct \( e_1, e_2 \in \Z_{M_b} \), the pushforward is symmetric
+  in \( (e_1, e_2) \) and satisfies the uniform bounds
+  \( d_{\mathrm{TV}}(p, u_{\{e_1, e_2\}}) \le 2 / M_b \) and
+  \( \mathrm{Col}(p) \le (M_b + 6) / M_b^2 \). Specifically:
+  \begin{enumerate}
+    \item if \( e_2 \equiv e_1 + 1 \pmod{M_b} \) (adjacent exclusions), the displaced mass piles
+      onto \( (e_2 + 1) \bmod M_b \) with multiplicity \( 3 \), giving
+      \( d_{\mathrm{TV}} = 2(M_b - 3) / (M_b(M_b - 2)) \) and
+      \( \mathrm{Col}(p) = (M_b + 6) / M_b^2 \);
+    \item if neither exclusion immediately follows the other (hence \( M_b \ge 4 \)), two
+      separate slots carry multiplicity \( 2 \), giving
+      \( d_{\mathrm{TV}} = 2(M_b - 4) / (M_b(M_b - 2)) \) and
+      \( \mathrm{Col}(p) = (M_b + 4) / M_b^2 \).
+  \end{enumerate}
+\end{theorem}
+\begin{proof}
+  Swapping \( e_1, e_2 \) leaves each avoidance step invariant. In the adjacent case,
+  \( \{e_1, e_2, (e_2+1)\bmod M_b\} \) are pairwise distinct since \( M_b \ge 3 \); in the
+  non-adjacent case, \( \{e_1, e_2, (e_1+1)\bmod M_b, (e_2+1)\bmod M_b\} \) are pairwise distinct
+  since \( M_b \ge 4 \). Partitioning \( \Z_{M_b} \) over these special points evaluates both sums
+  exactly.
+\end{proof}
+
 \section{Conclusion}\label{sec:conclusion}
 
 Restricting synthesis evaluation to a curated \( 32 \)-substrate organic atlas and eight balanced
@@ -473,8 +760,8 @@ groups fail to match.
 \appendix
 \section{Formal Proof Inventory}\label{app:inventory}
 
-All eight numbered statements in this specification are formalized across eleven theorems in
-\texttt{BotgeChemLean}, audited at \texttt{trustLevel = 0} by
+All twenty-three numbered statements in this specification are formalized across twenty-six
+audited theorems in \texttt{BotgeChemLean}, audited at \texttt{trustLevel = 0} by
 \texttt{BotgeChemLean.AuditAxioms} (\cref{tab:lean-map}), and exported to \texttt{spec.json}.
 
 \begin{table}[ht]
@@ -497,17 +784,41 @@ All eight numbered statements in this specification are formalized across eleven
     & \texttt{Projection.lean} & \texttt{BotgeChemLean.thm\_4\_2\_projection\_avoids} \\
     {\Cref{prop:chem-certificate}} & \texttt{Stoichiometry.lean} & \texttt{BotgeChemLean.prop\_5\_1\_table\_totals} \\
     {\Cref{thm:chem-grover-coverage}} & \texttt{QuantumChemistry.lean} & \texttt{BotgeChemLean.thm\_chem\_grover\_coverage} \\
+    {\Cref{thm:nitrogen-rule}} & \texttt{MolecularGraph.lean} & \texttt{BotgeChemLean.thm\_nitrogen\_rule} \\
+    {\Cref{thm:ihd-cyclomatic}} & \texttt{MolecularGraph.lean} & \texttt{BotgeChemLean.thm\_ihd\_cyclomatic} \\
+    {\Cref{thm:reaction-ihd}} & \texttt{MolecularGraph.lean} & \texttt{BotgeChemLean.thm\_reaction\_ihd\_conservation} \\
+    {\Cref{prop:atlas-topology}} & \texttt{MolecularGraph.lean} & \texttt{BotgeChemLean.thm\_atlas\_32\_topology} \\
+    {\Cref{thm:compat-components}} & \texttt{ReactionNetwork.lean} & \texttt{BotgeChemLean.thm\_compat\_components} \\
+    {\Cref{thm:bipartite-regimes}} & \texttt{ReactionNetwork.lean} & \texttt{BotgeChemLean.thm\_explicit\_bipartite\_and\_loops} \\
+    {\Cref{thm:stoich-nullspace}} & \texttt{ReactionNetwork.lean} & \texttt{BotgeChemLean.thm\_stoich\_nullspace} \\
+    {\Cref{thm:atlas-grover-hit}} & \texttt{ReactionNetwork.lean} & \texttt{BotgeChemLean.thm\_atlas\_grover\_exact\_hit} \\
+    {\Cref{thm:coulson-rushbrooke}} & \texttt{HuckelTheory.lean} & \texttt{BotgeChemLean.thm\_coulson\_rushbrooke} \\
+    {\Cref{thm:polyene-spectrum}} & \texttt{HuckelTheory.lean} & \texttt{BotgeChemLean.thm\_polyene\_spectrum} \\
+    {\Cref{thm:huckel-4n2}} & \texttt{HuckelTheory.lean} & \texttt{BotgeChemLean.thm\_huckel\_4n\_plus\_2} \\
+    {\Cref{thm:fock16-conservation}} & \texttt{HuckelTheory.lean} & \texttt{BotgeChemLean.thm\_fock16\_conservation} \\
+    {\Cref{thm:gershgorin-trotter}} & \texttt{HuckelTheory.lean} & \texttt{BotgeChemLean.thm\_gershgorin\_and\_trotter} \\
+    {\Cref{thm:proj-single}} & \texttt{ProjectionTheory.lean} & \texttt{BotgeChemLean.thm\_projection\_pushforward\_single} \\
+    {\Cref{thm:proj-two}} & \texttt{ProjectionTheory.lean} & \texttt{BotgeChemLean.thm\_projection\_pushforward\_two} \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\begin{thebibliography}{14}
+\begin{thebibliography}{20}
 
   \bibitem{Baumann1886}
   E.~Baumann,
   Ueber eine einfache Methode der Darstellung von Benzo\"es\"aure\"athern,
   \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{19} (1886), 3218--3222,
   \href{https://doi.org/10.1002/cber.188601902348}{doi:10.1002/cber.188601902348}.
+
+  \bibitem{Clarke1980}
+  B.~L.~Clarke,
+  Stability of complex reaction networks, \emph{Adv.\ Chem.\ Phys.} \textbf{43} (1980), 1--215.
+
+  \bibitem{CoulsonRushbrooke1940}
+  C.~A.~Coulson and G.~S.~Rushbrooke,
+  Note on the method of molecular orbitals, \emph{Math.\ Proc.\ Cambridge Philos.\ Soc.}
+  \textbf{36} (1940), 193--200.
 
   \bibitem{deMouraUllrich2021}
   L.~de~Moura and S.~Ullrich,
@@ -521,15 +832,30 @@ All eight numbered statements in this specification are formalized across eleven
   (1928), 98--122,
   \href{https://doi.org/10.1002/jlac.19284600106}{doi:10.1002/jlac.19284600106}.
 
+  \bibitem{Feinberg1987}
+  M.~Feinberg,
+  Chemical reaction network structure and the stability of complex isothermal reactors,
+  \emph{Chem.\ Eng.\ Sci.} \textbf{42} (1987), 2229--2268.
+
   \bibitem{FischerSpeier1895}
   E.~Fischer and A.~Speier,
   Darstellung der Ester, \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{28} (1895), 3252--3258,
   \href{https://doi.org/10.1002/cber.189502803176}{doi:10.1002/cber.189502803176}.
 
+  \bibitem{FrostMusulin1953}
+  A.~A.~Frost and B.~Musulin,
+  A mnemonic device for molecular orbital energies, \emph{J.\ Chem.\ Phys.} \textbf{21} (1953),
+  572--573.
+
   \bibitem{Heller2015}
   S.~R.~Heller, A.~McNaught, I.~Pletnev, S.~Stein, and D.~Tchekhovskoi,
   InChI, the IUPAC International Chemical Identifier, \emph{J.\ Cheminform.} \textbf{7} (2015),
   23, \href{https://doi.org/10.1186/s13321-015-0068-4}{doi:10.1186/s13321-015-0068-4}.
+
+  \bibitem{Huckel1931}
+  E.~H\"uckel,
+  Quantentheoretische Beitr\"age zum Benzolproblem, \emph{Z.\ Phys.} \textbf{70} (1931),
+  204--286.
 
   \bibitem{Mathlib2020}
   The mathlib Community,
@@ -559,6 +885,10 @@ All eight numbered statements in this specification are formalized across eleven
   Ueber die Oxydation des Piperidins,
   \emph{Ber.\ Dtsch.\ Chem.\ Ges.} \textbf{17} (1884), 2544--2547,
   \href{https://doi.org/10.1002/cber.188401702178}{doi:10.1002/cber.188401702178}.
+
+  \bibitem{Streitwieser1961}
+  A.~Streitwieser,
+  \emph{Molecular Orbital Theory for Organic Chemists}, Wiley, New York, 1961.
 
   \bibitem{Weininger1988}
   D.~Weininger,
