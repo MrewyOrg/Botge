@@ -34,7 +34,9 @@ COPY orbital/depict.py /app/orbital/depict.py
 COPY orbital/integrator.py /app/orbital/integrator.py
 COPY orbital/scenarios.py /app/orbital/scenarios.py
 COPY orbital/server.py /app/orbital/server.py
+COPY sidecars/sidecar_app.py /app/orbital/sidecar_app.py
 COPY sidecars/sidecar_auth.py /app/orbital/sidecar_auth.py
+COPY sidecars/sprites/sidecar_sprites.py /app/orbital/sidecar_sprites.py
 
 USER 65532:65532
 EXPOSE 3094

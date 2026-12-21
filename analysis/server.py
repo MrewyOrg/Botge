@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 import gauge
 import measure
 import path_integral
+import sidecar_app
 import sidecar_auth
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt
-
-if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator
 
 AUTH_ENV_VAR: Final[str] = 'BOTGE_ANALYSIS_SECRET'
 
@@ -91,40 +88,21 @@ class WilsonResponse(BaseModel):
     mean_trace: float
 
 
-class HealthResponse(BaseModel):
-    """Health-check payload returned by `GET /healthz`."""
-
-    status: str
-    backend: str
-
-
 def create_app(
     *,
     secret_override: str | None = None,
     docs_override: bool | None = None,
 ) -> FastAPI:
     """Create the authenticated analysis FastAPI application."""
-    secret = sidecar_auth.configured_secret(AUTH_ENV_VAR, secret_override)
-    sidecar_auth.require_secret(AUTH_ENV_VAR, secret)
-    docs_on = sidecar_auth.docs_enabled(override=docs_override)
-
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-        yield
-
-    application = FastAPI(
+    application = sidecar_app.create_sidecar_app(
         title='Botge Analysis Sidecar',
         version='1.0.0',
-        docs_url=sidecar_auth.DOCS_URL if docs_on else None,
-        openapi_url=sidecar_auth.OPENAPI_URL if docs_on else None,
-        redoc_url=None,
-        lifespan=lifespan,
+        auth_env_var=AUTH_ENV_VAR,
+        backend='numpy-cpu',
+        secret=secret_override,
+        docs=docs_override,
+        require_secret_at_create=True,
     )
-    sidecar_auth.install_bearer_auth(application, secret, docs=docs_on)
-
-    @application.get('/healthz', response_model=HealthResponse)
-    def healthz() -> HealthResponse:
-        return HealthResponse(status='ok', backend='numpy-cpu')
 
     @application.post('/v1/path-integral', response_model=PathIntegralResponse)
     def post_path_integral(body: PathIntegralBody) -> PathIntegralResponse:

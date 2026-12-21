@@ -25,12 +25,9 @@ from pydantic import (
     StrictInt,
     model_validator,
 )
+from sidecar_app import create_sidecar_app
 from sidecar_auth import (
-    DOCS_URL,
-    OPENAPI_URL,
     configured_secret,
-    docs_enabled,
-    install_bearer_auth,
     require_secret,
 )
 
@@ -326,15 +323,6 @@ class TalbotResponse(BaseModel):
     media_mime: Literal['image/png', 'image/webp']
     media_b64: str
     diagram_png_b64: str | None = None
-
-
-class HealthResponse(BaseModel):
-    """JSON payload returned by `GET /healthz`."""
-
-    model_config = ConfigDict(frozen=True)
-
-    status: Literal['ok'] = 'ok'
-    backend: Literal['cpu'] = 'cpu'
 
 
 class SamplingLock(Protocol):
@@ -1127,7 +1115,6 @@ def create_app(
     active_secret = configured_secret(AUTH_ENV_VAR, secret)
     active_runner: ShotRunner = QSharpEntangleRunner() if runner is None else runner
     run_lock = threading.Lock()
-    serve_docs = docs_enabled(override=docs)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -1141,20 +1128,15 @@ def create_app(
             with run_lock:
                 active_runner.close()
 
-    application = FastAPI(
+    application = create_sidecar_app(
         title='Botge Quantum Sidecar',
         version='2.0.0',
+        auth_env_var=AUTH_ENV_VAR,
+        backend='cpu',
+        secret=secret,
+        docs=docs,
         lifespan=lifespan,
-        docs_url=DOCS_URL if serve_docs else None,
-        redoc_url=None,
-        openapi_url=OPENAPI_URL if serve_docs else None,
     )
-    install_bearer_auth(application, active_secret, docs=serve_docs)
-
-    @application.get('/healthz')
-    def healthz() -> HealthResponse:
-        """Report sidecar liveness and CPU backend status."""
-        return HealthResponse()
 
     @application.post('/v1/entangle')
     def entangle(payload: EntangleRequest) -> EntangleResponse:

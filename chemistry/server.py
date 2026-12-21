@@ -19,12 +19,9 @@ from engine import (
 )
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
+from sidecar_app import create_sidecar_app
 from sidecar_auth import (
-    DOCS_URL,
-    OPENAPI_URL,
     configured_secret,
-    docs_enabled,
-    install_bearer_auth,
     require_secret,
 )
 
@@ -135,15 +132,6 @@ class NoReactionResponse(BaseModel):
     hint_reaction: str | None = None
 
 
-class HealthResponse(BaseModel):
-    """JSON payload returned by `GET /healthz`."""
-
-    model_config = ConfigDict(frozen=True)
-
-    status: Literal['ok'] = 'ok'
-    backend: Literal['rdkit-cpu'] = 'rdkit-cpu'
-
-
 def _evaluate(
     engine: ChemistryEngine,
     payload: ReactRequest,
@@ -212,7 +200,6 @@ def create_app(*, secret: str | None = None, docs: bool | None = None) -> FastAP
     when `BOTGE_SIDECAR_DOCS` enables them) needs `Authorization: Bearer <secret>`.
     """
     active_secret = configured_secret(AUTH_ENV_VAR, secret)
-    serve_docs = docs_enabled(override=docs)
     engine_holder: list[ChemistryEngine] = []
     executor_holder: list[ThreadPoolExecutor] = []
     lock = threading.Lock()
@@ -231,20 +218,15 @@ def create_app(*, secret: str | None = None, docs: bool | None = None) -> FastAP
             executor_holder.clear()
             engine_holder.clear()
 
-    application = FastAPI(
+    application = create_sidecar_app(
         title='Botge Chemistry Sidecar',
         version='1.0.0',
+        auth_env_var=AUTH_ENV_VAR,
+        backend='rdkit-cpu',
+        secret=secret,
+        docs=docs,
         lifespan=lifespan,
-        docs_url=DOCS_URL if serve_docs else None,
-        redoc_url=None,
-        openapi_url=OPENAPI_URL if serve_docs else None,
     )
-    install_bearer_auth(application, active_secret, docs=serve_docs)
-
-    @application.get('/healthz')
-    def healthz() -> HealthResponse:
-        """Report sidecar liveness and RDKit CPU backend status."""
-        return HealthResponse()
 
     @application.post('/v1/react', response_model=ReactedResponse | NoReactionResponse)
     def react(payload: ReactRequest) -> ReactedResponse | NoReactionResponse:

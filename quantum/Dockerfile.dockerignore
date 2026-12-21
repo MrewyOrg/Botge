@@ -3,8 +3,10 @@
 !LICENSE.txt
 !pyproject.toml
 !uv.lock
+!quantum/depict.py
 !quantum/qsharp.json
 !quantum/server.py
+!sidecars/sidecar_app.py
 !sidecars/sidecar_auth.py
 !quantum/src/BotgeQuantum.qs
 **/__pycache__/
