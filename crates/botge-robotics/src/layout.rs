@@ -133,9 +133,7 @@ pub fn plan_layout_with_nudges(
     return Err(LayoutError);
   }
   for slot in &mut slots {
-    if let Some(&dx) = nudges.get(usize::from(slot.column)) {
-      slot.stage_xyz[0] += dx;
-    }
+    slot.stage_xyz[0] += nudges.get(usize::from(slot.column)).copied().unwrap_or(0.0);
   }
   Ok((num_columns, slots))
 }
@@ -159,47 +157,36 @@ pub fn legal_pick_orders(overlays: &[bool]) -> Result<Vec<Vec<u8>>, LayoutError>
   }
   let n = slots.len();
   let mut current = Vec::with_capacity(n);
-  let mut used = vec![false; n];
   let mut out = Vec::new();
-  permute_legal(n, &predecessors, &mut used, &mut current, &mut out);
+  permute_legal(n, &predecessors, 0, &mut current, &mut out);
   Ok(out)
 }
 
 fn permute_legal(
   n: usize,
   predecessors: &[(usize, usize)],
-  used: &mut [bool],
+  used_mask: u8,
   current: &mut Vec<u8>,
   out: &mut Vec<Vec<u8>>,
 ) {
   if current.len() == n {
-    let mut pos = vec![0usize; n];
-    for (step, &idx) in current.iter().enumerate() {
-      if let Some(slot) = pos.get_mut(usize::from(idx)) {
-        *slot = step;
-      }
-    }
-    let valid = predecessors
-      .iter()
-      .all(|&(pred, child)| pos.get(pred) < pos.get(child));
-    if valid {
-      out.push(current.clone());
-    }
+    out.push(current.clone());
     return;
   }
   for i in 0..n {
-    if used.get(i).copied().unwrap_or(true) {
+    let bit = 1_u8 << i;
+    if used_mask & bit != 0 {
       continue;
     }
-    if let Some(flag) = used.get_mut(i) {
-      *flag = true;
+    let blocked = predecessors
+      .iter()
+      .any(|&(pred, child)| child == i && (used_mask & (1_u8 << pred)) == 0);
+    if blocked {
+      continue;
     }
     current.push(u8::try_from(i).unwrap_or(0));
-    permute_legal(n, predecessors, used, current, out);
+    permute_legal(n, predecessors, used_mask | bit, current, out);
     current.pop();
-    if let Some(flag) = used.get_mut(i) {
-      *flag = false;
-    }
   }
 }
 

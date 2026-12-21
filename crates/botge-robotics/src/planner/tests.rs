@@ -196,6 +196,10 @@ fn rejects_bad_counts_and_diagram_mismatches() {
 }
 
 #[test]
+#[expect(
+  clippy::too_many_lines,
+  reason = "Covers invalid names, kicks, nudges, orders, and cost/no-cost captions together"
+)]
 fn quantum_rollout_plan_validates_order_nudges_and_kick() {
   use crate::{
     QuantumRolloutParams, QuantumTelemetryRequest, legal_pick_orders, plan_layout_with_nudges,
@@ -236,6 +240,34 @@ fn quantum_rollout_plan_validates_order_nudges_and_kick() {
     },
   };
   assert!(RolloutPlan::new_quantum(emotes.clone(), RolloutConfig::default(), bad_kick).is_err());
+
+  let mut empty_name = emotes.clone();
+  empty_name[0].name.clear();
+  let valid_params = QuantumRolloutParams {
+    pick_order: vec![2, 0, 3, 1],
+    column_nudges_m: vec![-0.008, 0.008],
+    park_kick_rad_s: [0.2, -0.1],
+    telemetry: QuantumTelemetryRequest {
+      circuit: "GHZ-4".to_owned(),
+      steps: 3,
+      pick_order: vec![2, 0, 3, 1],
+      qaoa_cost: None,
+      uniform_mean_cost: None,
+      column_nudges_mm: vec![-8.0, 8.0],
+      park_kick_rad_s: [0.2, -0.1],
+    },
+  };
+  assert!(
+    RolloutPlan::new_quantum(empty_name, RolloutConfig::default(), valid_params.clone()).is_err()
+  );
+  let mut nan_kick = valid_params.clone();
+  nan_kick.park_kick_rad_s = [f64::NAN, 0.0];
+  assert!(RolloutPlan::new_quantum(emotes.clone(), RolloutConfig::default(), nan_kick).is_err());
+  let mut bad_nudge = valid_params.clone();
+  bad_nudge.column_nudges_m = vec![0.05, 0.0];
+  assert!(RolloutPlan::new_quantum(emotes.clone(), RolloutConfig::default(), bad_nudge).is_err());
+  let no_cost_plan =
+    RolloutPlan::new_quantum(emotes.clone(), RolloutConfig::default(), valid_params).unwrap();
 
   let mut bad_order = QuantumRolloutParams {
     pick_order: vec![1, 0, 2, 3],
@@ -295,6 +327,9 @@ fn quantum_rollout_plan_validates_order_nudges_and_kick() {
   let verified = plan.clone().resolve(resp.clone()).unwrap();
   assert!(verified.to_string().contains("GHZ-4"));
   assert!(verified.to_string().contains("order 2→0→3→1"));
+  assert!(verified.to_string().contains("QAOA 40.20 vs 40.60 rad"));
+  let no_cost_verified = no_cost_plan.resolve(resp.clone()).unwrap();
+  assert!(!no_cost_verified.to_string().contains("QAOA "));
   let mut wrong_order = resp;
   wrong_order.pick_order = vec![0, 1, 2, 3];
   assert_eq!(

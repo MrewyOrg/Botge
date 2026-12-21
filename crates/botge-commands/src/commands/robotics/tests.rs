@@ -819,5 +819,174 @@ async fn quantum_subcommand_orchestrates_ghz4_bell_custom_and_fails_closed() -> 
     .respond(&http, interaction_sub(QUANTUM, &json!([]))?)
     .await?;
   assert!(last_robotics.lock().unwrap().is_null());
+
+  // Unknown subcommand fails closed with usage hint.
+  commands
+    .respond(&http, interaction_sub("unknown", &json!([]))?)
+    .await?;
+  assert!(last_robotics.lock().unwrap().is_null());
+
+  // Invalid custom emote name and bad quantum emote count fail closed.
+  commands
+    .respond(
+      &http,
+      interaction_sub(
+        QUANTUM,
+        &json!([{"name": "emotes", "type": 3, "value": "Missing"}]),
+      )?,
+    )
+    .await?;
+  assert!(last_robotics.lock().unwrap().is_null());
+  let five = command_options(json!([{"name": "emotes", "type": 3, "value": "a b c d e"}]));
+  assert!(matches!(parse_quantum_options(&five), Err(_msg)));
+
+  // Invalid quantum options (conflict) fail closed through evaluate_quantum.
+  commands
+    .respond(
+      &http,
+      interaction_sub(
+        QUANTUM,
+        &json!([
+          {"name": "emotes", "type": 3, "value": "Alpha"},
+          {"name": "pairs", "type": 4, "value": 1}
+        ]),
+      )?,
+    )
+    .await?;
+  assert!(last_robotics.lock().unwrap().is_null());
+
+  // Closed quantum client triggers Bell-Fejér, quad, empty-layout, and QAOA fail-closed paths.
+  let dead_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+  let dead_url = crate::commands::Url::parse(&format!("http://{}", dead_listener.local_addr()?))?;
+  drop(dead_listener);
+  let dead_quantum = QuantumClient::new(&dead_url, None)?;
+  let empty_dir = tempfile::tempdir()?;
+  let empty_store = Arc::new(crate::storage::Store::open(
+    &empty_dir.path().join("botge.redb"),
+  )?);
+  let empty_app = Application::new(botge_domain::providers::Providers::default(), empty_store)?;
+  let empty_catalog = empty_app.catalog(Some(guild)).await?;
+  let metrics = empty_app.metrics();
+  let bell_opts = parse_quantum_options(&command_options(json!([
+    {"name": "pairs", "type": 4, "value": 1}
+  ])))
+  .unwrap();
+  assert!(matches!(
+    draw_quantum_emotes(&empty_catalog, &dead_quantum, &bell_opts, metrics).await,
+    Err(RoboticsReply::Failed(_))
+  ));
+  let quad_opts = parse_quantum_options(&[]).unwrap();
+  assert!(matches!(
+    draw_quantum_emotes(&empty_catalog, &dead_quantum, &quad_opts, metrics).await,
+    Err(RoboticsReply::Failed(_))
+  ));
+  let full_catalog = commands.application.catalog(Some(guild)).await?;
+  assert!(matches!(
+    draw_quantum_emotes(&full_catalog, &dead_quantum, &bell_opts, metrics).await,
+    Err(RoboticsReply::Failed(_))
+  ));
+  let custom_opts = parse_quantum_options(&command_options(json!([
+    {"name": "emotes", "type": 3, "value": "Alpha"}
+  ])))
+  .unwrap();
+  assert!(matches!(
+    draw_quantum_emotes(&full_catalog, &dead_quantum, &custom_opts, metrics).await,
+    Err(RoboticsReply::Failed(_))
+  ));
+  let empty_draw = QuantumDraw {
+    emotes: Vec::new(),
+    circuit: "Bell",
+    steps: Steps::default(),
+    disp_pair1: 0.0,
+    disp_pair2: 0.0,
+    disp_bases: 0.0,
+  };
+  assert!(matches!(
+    build_quantum_params(&dead_quantum, &empty_draw, metrics).await,
+    Err(RoboticsReply::Failed(_))
+  ));
+  let qaoa_draw = QuantumDraw {
+    emotes: vec![example("Alpha", "1"), example("Beta", "2")],
+    circuit: "Bell-Fejér",
+    steps: Steps::default(),
+    disp_pair1: 0.1,
+    disp_pair2: -0.1,
+    disp_bases: 0.1,
+  };
+  assert!(matches!(
+    build_quantum_params(&dead_quantum, &qaoa_draw, metrics).await,
+    Err(RoboticsReply::Failed(_))
+  ));
+
+  // evaluate_quantum propagates build_quantum_params errors cleanly.
+  let qaoa_only_server = TestServer::start(
+    Router::new()
+      .route(
+        "/v1/entangle-quad",
+        post(|| async {
+          (
+            StatusCode::OK,
+            Json(json!({
+              "mode": "entangle_quad",
+              "qubits": 4,
+              "base1_index": 0,
+              "overlay1_index": 0,
+              "base2_index": 1,
+              "overlay2_index": 1
+            })),
+          )
+        }),
+      )
+      .route(
+        "/v1/qaoa-schedule",
+        post(|| async {
+          (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"detail": "qaoa rejection sampling budget exhausted"})),
+          )
+        }),
+      ),
+  )
+  .await?;
+  let qaoa_fail_commands = Commands::new(
+    Arc::clone(&commands.application),
+    Some(server.origin.clone()),
+  )
+  .with_robotics(RoboticsClient::new(&server.origin, None)?)
+  .with_quantum(QuantumClient::new(&qaoa_only_server.origin, None)?);
+  assert!(matches!(
+    qaoa_fail_commands
+      .evaluate_quantum(
+        &RoboticsClient::new(&server.origin, None)?,
+        &QuantumClient::new(&qaoa_only_server.origin, None)?,
+        &[],
+        Some(guild),
+      )
+      .await?,
+    RoboticsReply::Failed(_)
+  ));
   Ok(())
+}
+
+#[test]
+fn quantum_outcome_labels_every_sidecar_failure() {
+  assert_eq!(quantum_outcome(QuantumError::Busy), QuantumOutcome::Busy);
+  assert_eq!(
+    quantum_outcome(QuantumError::Unavailable),
+    QuantumOutcome::Unavailable
+  );
+  assert_eq!(
+    quantum_outcome(QuantumError::Refused),
+    QuantumOutcome::Refused
+  );
+  assert_eq!(
+    quantum_outcome(QuantumError::Exhausted),
+    QuantumOutcome::Exhausted
+  );
+  assert_eq!(
+    quantum_outcome(QuantumError::Invalid),
+    QuantumOutcome::Invalid
+  );
+  assert!(matches!(failed_reply("x"), RoboticsReply::Failed(msg) if msg == FAILED));
+  assert!(matches!(invalid_reply(), RoboticsReply::Failed(msg) if msg.contains("invalid")));
 }

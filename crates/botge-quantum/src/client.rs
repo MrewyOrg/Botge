@@ -88,26 +88,21 @@ impl QuantumClient {
     let valid_base = matches!(base.scheme(), "http" | "https")
       && base.query().is_none()
       && base.fragment().is_none();
+    if !valid_base {
+      return Err(ClientError::Url);
+    }
     let endpoint = directory
       .join("v1/entangle")
-      .ok()
-      .filter(|_| valid_base)
-      .ok_or(ClientError::Url)?;
+      .map_err(|_err| ClientError::Url)?;
     let talbot_endpoint = directory
       .join("v1/talbot")
-      .ok()
-      .filter(|_| valid_base)
-      .ok_or(ClientError::Url)?;
+      .map_err(|_err| ClientError::Url)?;
     let quad_endpoint = directory
       .join("v1/entangle-quad")
-      .ok()
-      .filter(|_| valid_base)
-      .ok_or(ClientError::Url)?;
+      .map_err(|_err| ClientError::Url)?;
     let qaoa_endpoint = directory
       .join("v1/qaoa-schedule")
-      .ok()
-      .filter(|_| valid_base)
-      .ok_or(ClientError::Url)?;
+      .map_err(|_err| ClientError::Url)?;
     let http = reqwest::Client::builder()
       .timeout(timeout)
       .redirect(Policy::none())
@@ -137,20 +132,14 @@ impl QuantumClient {
   /// [`QuantumError::Unavailable`] for connection failures, timeouts and other statuses, and
   /// [`QuantumError::Invalid`] for an oversized or malformed body.
   pub async fn entangle(&self, request: &EntangleRequest) -> Result<Sample, QuantumError> {
-    let Ok(_permit) = self.in_flight.try_acquire() else {
-      return Err(QuantumError::Busy);
-    };
     self
-      .send_json(&self.endpoint, request, MAX_BODY_BYTES)
+      .post_json(
+        &self.endpoint,
+        request,
+        MAX_BODY_BYTES,
+        "quantum sidecar request failed",
+      )
       .await
-      .map_err(|Failure(error, detail)| {
-        tracing::warn!(
-          outcome = error.label(),
-          %detail,
-          message = "quantum sidecar request failed"
-        );
-        error
-      })
   }
 
   /// Requests Q#-sampled 2D Talbot revival counts and rendered media for `request`.
@@ -163,20 +152,14 @@ impl QuantumClient {
   /// failures, timeouts and other statuses, and [`QuantumError::Invalid`] for malformed or
   /// oversized bodies.
   pub async fn talbot(&self, request: &TalbotRequest) -> Result<TalbotResponse, QuantumError> {
-    let Ok(_permit) = self.in_flight.try_acquire() else {
-      return Err(QuantumError::Busy);
-    };
     self
-      .send_json(&self.talbot_endpoint, request, MAX_TALBOT_BODY_BYTES)
+      .post_json(
+        &self.talbot_endpoint,
+        request,
+        MAX_TALBOT_BODY_BYTES,
+        "quantum talbot sidecar request failed",
+      )
       .await
-      .map_err(|Failure(error, detail)| {
-        tracing::warn!(
-          outcome = error.label(),
-          %detail,
-          message = "quantum talbot sidecar request failed"
-        );
-        error
-      })
   }
 
   /// Requests one accepted 4-party Spectral GHZ shot for `request`.
@@ -188,20 +171,14 @@ impl QuantumClient {
     &self,
     request: &QuadEntangleRequest,
   ) -> Result<QuadSample, QuantumError> {
-    let Ok(_permit) = self.in_flight.try_acquire() else {
-      return Err(QuantumError::Busy);
-    };
     self
-      .send_json(&self.quad_endpoint, request, MAX_BODY_BYTES)
+      .post_json(
+        &self.quad_endpoint,
+        request,
+        MAX_BODY_BYTES,
+        "quantum quad sidecar request failed",
+      )
       .await
-      .map_err(|Failure(error, detail)| {
-        tracing::warn!(
-          outcome = error.label(),
-          %detail,
-          message = "quantum quad sidecar request failed"
-        );
-        error
-      })
   }
 
   /// Requests one accepted GM-QAOA-1 schedule index for `request`.
@@ -213,18 +190,36 @@ impl QuantumClient {
     &self,
     request: &QaoaScheduleRequest,
   ) -> Result<QaoaSample, QuantumError> {
+    self
+      .post_json(
+        &self.qaoa_endpoint,
+        request,
+        MAX_BODY_BYTES,
+        "quantum qaoa sidecar request failed",
+      )
+      .await
+  }
+
+  /// Acquires an in-flight permit, posts JSON to `endpoint`, and logs failures with `message`.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`QuantumError`] when busy, exhausted, refused, unavailable, or invalid.
+  async fn post_json<Req: Serialize + Sync, Resp: DeserializeOwned>(
+    &self,
+    endpoint: &Url,
+    request: &Req,
+    max_body_bytes: usize,
+    message: &'static str,
+  ) -> Result<Resp, QuantumError> {
     let Ok(_permit) = self.in_flight.try_acquire() else {
       return Err(QuantumError::Busy);
     };
     self
-      .send_json(&self.qaoa_endpoint, request, MAX_BODY_BYTES)
+      .send_json(endpoint, request, max_body_bytes)
       .await
       .map_err(|Failure(error, detail)| {
-        tracing::warn!(
-          outcome = error.label(),
-          %detail,
-          message = "quantum qaoa sidecar request failed"
-        );
+        tracing::warn!(outcome = error.label(), %detail, message);
         error
       })
   }

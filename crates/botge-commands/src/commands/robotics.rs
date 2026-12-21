@@ -289,6 +289,42 @@ impl Commands {
   }
 }
 
+/// Samples one Bell pair from Q# for either custom Bell-Fejér nudges or `pairs = 1`.
+///
+/// # Errors
+///
+/// Returns [`RoboticsReply::Failed`] when pools are too small or Q# fails.
+async fn sample_bell_draw(
+  catalog: &botge_app::Catalog,
+  quantum: &QuantumClient,
+  steps: Steps,
+  metrics: &botge_app::Metrics,
+  too_few_prefix: &str,
+) -> Result<(Emote, Emote, f64), RoboticsReply> {
+  let pools = Pools::new(catalog).map_err(|error| {
+    metrics.quantum(QuantumOutcome::TooFew);
+    RoboticsReply::Failed(format!("{too_few_prefix}: {error}."))
+  })?;
+  let plan = Plan::new(pools, steps);
+  let selection = match quantum
+    .entangle(&plan.request())
+    .await
+    .and_then(|sample| plan.resolve(&sample))
+  {
+    Ok(selection) => selection,
+    Err(error) => {
+      metrics.quantum(quantum_outcome(error));
+      return Err(RoboticsReply::Failed(error.to_string()));
+    }
+  };
+  metrics.quantum(QuantumOutcome::Sampled);
+  Ok((
+    selection.base().clone(),
+    selection.overlay().clone(),
+    selection.displacement(),
+  ))
+}
+
 /// Resolves user-supplied emotes with a Bell-Fejér draw or samples entangled emotes from Q#.
 ///
 /// # Errors
@@ -306,25 +342,14 @@ async fn draw_quantum_emotes(
         "Could not find an unambiguous emote matching that name in this catalog.".into(),
       ));
     };
-    // Custom emotes still pull Fejér displacements from Q# (no classical RNG fallback).
-    let pools = Pools::new(catalog).map_err(|error| {
-      metrics.quantum(QuantumOutcome::TooFew);
-      RoboticsReply::Failed(format!("Cannot run quantum rollout: {error}."))
-    })?;
-    let plan = Plan::new(pools, parsed.steps);
-    let selection = match quantum
-      .entangle(&plan.request())
-      .await
-      .and_then(|sample| plan.resolve(&sample))
-    {
-      Ok(selection) => selection,
-      Err(error) => {
-        metrics.quantum(quantum_outcome(error));
-        return Err(RoboticsReply::Failed(error.to_string()));
-      }
-    };
-    metrics.quantum(QuantumOutcome::Sampled);
-    let disp = selection.displacement();
+    let (_base, _overlay, disp) = sample_bell_draw(
+      catalog,
+      quantum,
+      parsed.steps,
+      metrics,
+      "Cannot run quantum rollout",
+    )
+    .await?;
     return Ok(QuantumDraw {
       emotes,
       circuit: "Bell-Fejér",
@@ -335,26 +360,16 @@ async fn draw_quantum_emotes(
     });
   }
   if parsed.pairs == 1 {
-    let pools = Pools::new(catalog).map_err(|error| {
-      metrics.quantum(QuantumOutcome::TooFew);
-      RoboticsReply::Failed(format!("Cannot draw a quantum pair: {error}."))
-    })?;
-    let plan = Plan::new(pools, parsed.steps);
-    let selection = match quantum
-      .entangle(&plan.request())
-      .await
-      .and_then(|sample| plan.resolve(&sample))
-    {
-      Ok(selection) => selection,
-      Err(error) => {
-        metrics.quantum(quantum_outcome(error));
-        return Err(RoboticsReply::Failed(error.to_string()));
-      }
-    };
-    metrics.quantum(QuantumOutcome::Sampled);
-    let disp = selection.displacement();
+    let (base, overlay, disp) = sample_bell_draw(
+      catalog,
+      quantum,
+      parsed.steps,
+      metrics,
+      "Cannot draw a quantum pair",
+    )
+    .await?;
     return Ok(QuantumDraw {
-      emotes: vec![selection.base().clone(), selection.overlay().clone()],
+      emotes: vec![base, overlay],
       circuit: "Bell",
       steps: parsed.steps,
       disp_pair1: disp,
@@ -400,8 +415,8 @@ async fn build_quantum_params(
   metrics: &botge_app::Metrics,
 ) -> Result<QuantumRolloutParams, RoboticsReply> {
   let overlays: Vec<bool> = draw.emotes.iter().map(|e| e.overlaying).collect();
-  let (num_columns, _base_slots) = plan_layout_with_nudges(&overlays, None)
-    .map_err(|_error| RoboticsReply::Failed(FAILED.into()))?;
+  let (num_columns, _base_slots) =
+    plan_layout_with_nudges(&overlays, None).map_err(failed_reply)?;
   let raw_disps = [
     draw.disp_pair1,
     draw.disp_pair2,
@@ -415,15 +430,13 @@ async fn build_quantum_params(
     draw.disp_pair1 * MAX_PARK_KICK_RAD_S,
     draw.disp_pair2 * MAX_PARK_KICK_RAD_S,
   ];
-  let (_cols, nudged_slots) = plan_layout_with_nudges(&overlays, Some(&column_nudges_m))
-    .map_err(|_error| RoboticsReply::Failed(FAILED.into()))?;
-  let orders =
-    legal_pick_orders(&overlays).map_err(|_error| RoboticsReply::Failed(FAILED.into()))?;
+  let (_cols, nudged_slots) =
+    plan_layout_with_nudges(&overlays, Some(&column_nudges_m)).map_err(failed_reply)?;
+  let orders = legal_pick_orders(&overlays).map_err(failed_reply)?;
   let (pick_order, qaoa_cost, uniform_mean_cost) = if orders.len() >= 2 {
     let mut costs = Vec::with_capacity(orders.len());
     for order in &orders {
-      let cost = schedule_joint_cost(&nudged_slots, order)
-        .map_err(|error| RoboticsReply::Failed(error.to_string()))?;
+      let cost = schedule_joint_cost(&nudged_slots, order).map_err(failed_reply)?;
       costs.push(cost);
     }
     let plan = match QaoaPlan::new(costs) {
@@ -448,17 +461,14 @@ async fn build_quantum_params(
     let chosen = orders
       .get(selection.schedule_index())
       .cloned()
-      .ok_or_else(|| RoboticsReply::Failed(RoboticsError::Invalid.to_string()))?;
+      .ok_or_else(invalid_reply)?;
     (
       chosen,
       Some(selection.cost()),
       Some(selection.uniform_mean_cost()),
     )
   } else {
-    let chosen = orders
-      .into_iter()
-      .next()
-      .ok_or_else(|| RoboticsReply::Failed(RoboticsError::Invalid.to_string()))?;
+    let chosen = orders.into_iter().next().ok_or_else(invalid_reply)?;
     (chosen, None, None)
   };
   let column_nudges_mm = column_nudges_m.iter().map(|dx| dx * 1000.0).collect();
@@ -636,6 +646,14 @@ fn settle(
     }
     Err(_) => RoboticsReply::Failed(TIMED_OUT.into()),
   }
+}
+
+fn failed_reply<E>(_error: E) -> RoboticsReply {
+  RoboticsReply::Failed(FAILED.into())
+}
+
+fn invalid_reply() -> RoboticsReply {
+  RoboticsReply::Failed(RoboticsError::Invalid.to_string())
 }
 
 const fn outcome_metric(error: RoboticsError) -> RoboticsOutcome {
