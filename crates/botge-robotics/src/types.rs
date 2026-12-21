@@ -148,8 +148,28 @@ const fn default_request_size() -> u16 {
   2
 }
 
+/// Optional quantum metadata rendered onto the telemetry PNG.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuantumTelemetryRequest {
+  /// Circuit label (e.g. `GHZ-4` or `Bell`).
+  pub circuit: String,
+  /// Coupling shift level `L` (`1..=6`).
+  pub steps: u8,
+  /// Pick order executed by the arm.
+  pub pick_order: Vec<u8>,
+  /// Optional joint-space cost of the QAOA-selected order.
+  pub qaoa_cost: Option<f64>,
+  /// Optional uniform mean cost across all legal schedules.
+  pub uniform_mean_cost: Option<f64>,
+  /// Horizontal column nudges in millimeters.
+  pub column_nudges_mm: Vec<f64>,
+  /// Pitch velocity kick `(dq1, dq2)` in rad/s at `park_regulate` entry.
+  pub park_kick_rad_s: [f64; 2],
+}
+
 /// JSON request payload sent to `POST /v1/compose-rollout`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ComposeRolloutRequest {
   /// One to four emotes in compose order.
@@ -161,6 +181,18 @@ pub struct ComposeRolloutRequest {
   /// Output and sprite size scale (`1..=4`, default `2`).
   #[serde(default = "default_request_size")]
   pub size: u16,
+  /// Optional legal pick permutation over `0..items.len()`.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub pick_order: Option<Vec<u8>>,
+  /// Optional certified per-column horizontal nudges in meters.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub column_nudges_m: Option<Vec<f64>>,
+  /// Optional certified pitch velocity kick `(dq1, dq2)` in rad/s at `park_regulate` entry.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub park_kick_rad_s: Option<[f64; 2]>,
+  /// Optional quantum telemetry footer metadata for the diagram PNG.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub quantum_telemetry: Option<QuantumTelemetryRequest>,
 }
 
 /// One settled tile in a compose response.
@@ -207,6 +239,8 @@ pub struct ComposeRolloutResponse {
   pub sim_steps: u32,
   /// Frames encoded into the returned media.
   pub frame_count: u32,
+  /// Pick order executed by the arm.
+  pub pick_order: Vec<u8>,
   /// `image/webp` or `image/png`.
   pub media_mime: String,
   /// Base64-encoded WebP or PNG media.

@@ -97,6 +97,7 @@ fn response_from_emotes(
     lyapunov_final: 0.2,
     sim_steps: 4,
     frame_count: 2,
+    pick_order: slots.iter().map(|slot| slot.index).collect(),
     media_mime: "image/webp".to_owned(),
     media_b64: STANDARD.encode(b"RIFF\0\0\0\0WEBP"),
     diagram_png_b64: diagram,
@@ -190,6 +191,114 @@ fn rejects_bad_counts_and_diagram_mismatches() {
     RolloutPlan::new(vec![emote("wave", false)], RolloutConfig::default()).unwrap();
   assert_eq!(
     animate_plan.resolve(png_response).unwrap_err(),
+    RoboticsError::Invalid
+  );
+}
+
+#[test]
+fn quantum_rollout_plan_validates_order_nudges_and_kick() {
+  use crate::{
+    QuantumRolloutParams, QuantumTelemetryRequest, legal_pick_orders, plan_layout_with_nudges,
+    schedule_joint_cost,
+  };
+
+  let overlays = [false, true, false, true];
+  let orders = legal_pick_orders(&overlays).unwrap();
+  assert_eq!(orders.len(), 6);
+  assert_eq!(orders[0], vec![0, 1, 2, 3]);
+  assert!(orders.contains(&vec![2, 0, 3, 1]));
+
+  let (_cols, nudged) = plan_layout_with_nudges(&overlays, Some(&[-0.008, 0.008])).unwrap();
+  let cost_alt = schedule_joint_cost(&nudged, &[2, 0, 3, 1]).unwrap();
+  assert!(cost_alt > 0.0);
+  assert!(plan_layout_with_nudges(&overlays, Some(&[0.02, 0.0])).is_err());
+  assert!(plan_layout_with_nudges(&overlays, Some(&[0.0])).is_err());
+  assert!(schedule_joint_cost(&nudged, &[9]).is_err());
+
+  let emotes = vec![
+    emote("b1", false),
+    emote("o1", true),
+    emote("b2", false),
+    emote("o2", true),
+  ];
+  let bad_kick = QuantumRolloutParams {
+    pick_order: vec![2, 0, 3, 1],
+    column_nudges_m: vec![-0.008, 0.008],
+    park_kick_rad_s: [0.9, 0.0],
+    telemetry: QuantumTelemetryRequest {
+      circuit: "GHZ-4".to_owned(),
+      steps: 3,
+      pick_order: vec![2, 0, 3, 1],
+      qaoa_cost: Some(cost_alt),
+      uniform_mean_cost: Some(cost_alt + 0.2),
+      column_nudges_mm: vec![-8.0, 8.0],
+      park_kick_rad_s: [0.9, 0.0],
+    },
+  };
+  assert!(RolloutPlan::new_quantum(emotes.clone(), RolloutConfig::default(), bad_kick).is_err());
+
+  let mut bad_order = QuantumRolloutParams {
+    pick_order: vec![1, 0, 2, 3],
+    column_nudges_m: vec![-0.008, 0.008],
+    park_kick_rad_s: [0.2, -0.1],
+    telemetry: QuantumTelemetryRequest {
+      circuit: "GHZ-4".to_owned(),
+      steps: 3,
+      pick_order: vec![1, 0, 2, 3],
+      qaoa_cost: None,
+      uniform_mean_cost: None,
+      column_nudges_mm: vec![-8.0, 8.0],
+      park_kick_rad_s: [0.2, -0.1],
+    },
+  };
+  assert!(
+    RolloutPlan::new_quantum(emotes.clone(), RolloutConfig::default(), bad_order.clone()).is_err()
+  );
+  bad_order.pick_order = vec![2, 0, 3, 1];
+  bad_order.telemetry.pick_order = vec![2, 0, 3, 1];
+  bad_order.telemetry.qaoa_cost = Some(40.2);
+  bad_order.telemetry.uniform_mean_cost = Some(40.6);
+
+  let plan = RolloutPlan::new_quantum(emotes, RolloutConfig::default(), bad_order).unwrap();
+  let req = plan.request(&[None, None, None, None]).unwrap();
+  assert_eq!(req.pick_order.as_deref(), Some(&[2, 0, 3, 1][..]));
+  assert!(req.quantum_telemetry.is_some());
+
+  let (num_columns, slots) = plan_layout_with_nudges(&overlays, Some(&[-0.008, 0.008])).unwrap();
+  let resp = ComposeRolloutResponse {
+    num_columns,
+    slots: slots
+      .iter()
+      .map(|slot| SlotOutcome {
+        index: slot.index,
+        column: slot.column,
+        layer: slot.layer,
+        overlay: slot.overlay,
+        bag_xyz: slot.bag_xyz,
+        stage_xyz: slot.stage_xyz,
+        final_xyz: slot.stage_xyz,
+        settle_error_m: 0.0,
+        settled: true,
+      })
+      .collect(),
+    min_rim_clearance_m: 0.17,
+    min_jacobian_det: 0.02,
+    lyapunov_initial: 1.0,
+    lyapunov_final: 0.2,
+    sim_steps: 4,
+    frame_count: 2,
+    pick_order: vec![2, 0, 3, 1],
+    media_mime: "image/webp".to_owned(),
+    media_b64: STANDARD.encode(b"RIFF\0\0\0\0WEBP"),
+    diagram_png_b64: None,
+  };
+  let verified = plan.clone().resolve(resp.clone()).unwrap();
+  assert!(verified.to_string().contains("GHZ-4"));
+  assert!(verified.to_string().contains("order 2→0→3→1"));
+  let mut wrong_order = resp;
+  wrong_order.pick_order = vec![0, 1, 2, 3];
+  assert_eq!(
+    plan.resolve(wrong_order).unwrap_err(),
     RoboticsError::Invalid
   );
 }

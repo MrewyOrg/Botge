@@ -14,7 +14,7 @@ import sidecar_auth
 import simulator
 from fastapi import FastAPI, HTTPException, status
 from PIL import Image, ImageSequence
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -43,6 +43,23 @@ class ComposeItem(BaseModel):
     sprite_png_b64: str | None = None
 
 
+class QuantumTelemetryBody(BaseModel):
+    """Optional quantum metadata rendered into the telemetry PNG."""
+
+    model_config = ConfigDict(extra='forbid')
+
+    circuit: str = Field(min_length=1, max_length=32)
+    steps: StrictInt = Field(ge=1, le=6)
+    pick_order: list[StrictInt] = Field(min_length=layout.MIN_EMOTES, max_length=layout.MAX_EMOTES)
+    qaoa_cost: StrictFloat | StrictInt | None = None
+    uniform_mean_cost: StrictFloat | StrictInt | None = None
+    column_nudges_mm: list[StrictFloat | StrictInt] = Field(
+        min_length=layout.MIN_EMOTES,
+        max_length=layout.MAX_EMOTES,
+    )
+    park_kick_rad_s: tuple[StrictFloat | StrictInt, StrictFloat | StrictInt]
+
+
 class ComposeRolloutBody(BaseModel):
     """Strict JSON payload for `POST /v1/compose-rollout`."""
 
@@ -52,6 +69,10 @@ class ComposeRolloutBody(BaseModel):
     animate: StrictBool = True
     include_diagram: StrictBool = False
     size: StrictInt = Field(default=depict.DEFAULT_SIZE, ge=MIN_SIZE, le=MAX_SIZE)
+    pick_order: list[StrictInt] | None = None
+    column_nudges_m: list[StrictFloat | StrictInt] | None = None
+    park_kick_rad_s: tuple[StrictFloat | StrictInt, StrictFloat | StrictInt] | None = None
+    quantum_telemetry: QuantumTelemetryBody | None = None
 
 
 class SlotModel(BaseModel):
@@ -83,6 +104,7 @@ class ComposeRolloutResponse(BaseModel):
     lyapunov_final: float
     sim_steps: int
     frame_count: int
+    pick_order: list[int]
     media_mime: str
     media_b64: str
     diagram_png_b64: str | None
@@ -183,8 +205,25 @@ def create_app(*, secret_override: str | None = None, docs_override: bool | None
                     decode_sprite(item.sprite_png_b64, sprite_px) for item in body.items
                 )
                 names = tuple(item.name for item in body.items)
-                _columns, slots = layout.plan_layout(tuple(item.overlay for item in body.items))
-                trace = simulator.run_rollout(slots)
+                nudges = (
+                    None
+                    if body.column_nudges_m is None
+                    else tuple(float(value) for value in body.column_nudges_m)
+                )
+                kick = (
+                    None
+                    if body.park_kick_rad_s is None
+                    else (float(body.park_kick_rad_s[0]), float(body.park_kick_rad_s[1]))
+                )
+                _columns, slots = layout.plan_layout_with_nudges(
+                    tuple(item.overlay for item in body.items),
+                    nudges,
+                )
+                trace = simulator.run_rollout(
+                    slots,
+                    pick_order=body.pick_order,
+                    park_kick_rad_s=kick,
+                )
                 if body.animate:
                     media = depict.render_rollout_webp(trace, sprites, names, size=body.size)
                     mime = 'image/webp'
@@ -193,7 +232,37 @@ def create_app(*, secret_override: str | None = None, docs_override: bool | None
                     media = depict.render_keyframe_strip_png(trace, sprites, names, size=body.size)
                     mime = 'image/png'
                     frame_count = len(trace.frames)
-                diagram = depict.render_telemetry_png(trace) if body.include_diagram else None
+                quantum = (
+                    None
+                    if body.quantum_telemetry is None
+                    else depict.QuantumTelemetry(
+                        circuit=body.quantum_telemetry.circuit,
+                        steps=body.quantum_telemetry.steps,
+                        pick_order=tuple(body.quantum_telemetry.pick_order),
+                        qaoa_cost=(
+                            None
+                            if body.quantum_telemetry.qaoa_cost is None
+                            else float(body.quantum_telemetry.qaoa_cost)
+                        ),
+                        uniform_mean_cost=(
+                            None
+                            if body.quantum_telemetry.uniform_mean_cost is None
+                            else float(body.quantum_telemetry.uniform_mean_cost)
+                        ),
+                        column_nudges_mm=tuple(
+                            float(value) for value in body.quantum_telemetry.column_nudges_mm
+                        ),
+                        park_kick_rad_s=(
+                            float(body.quantum_telemetry.park_kick_rad_s[0]),
+                            float(body.quantum_telemetry.park_kick_rad_s[1]),
+                        ),
+                    )
+                )
+                diagram = (
+                    depict.render_telemetry_png(trace, quantum=quantum)
+                    if body.include_diagram
+                    else None
+                )
                 del sprites
         except ValueError as exc:
             raise HTTPException(
@@ -222,6 +291,7 @@ def create_app(*, secret_override: str | None = None, docs_override: bool | None
             lyapunov_final=trace.lyapunov_final,
             sim_steps=trace.sim_steps,
             frame_count=frame_count,
+            pick_order=list(trace.pick_order),
             media_mime=mime,
             media_b64=base64.b64encode(media).decode('ascii'),
             diagram_png_b64=None if diagram is None else base64.b64encode(diagram).decode('ascii'),

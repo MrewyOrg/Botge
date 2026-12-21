@@ -47,6 +47,7 @@ fn response_for(overlays: &[bool], mime: &str, media: &[u8]) -> ComposeRolloutRe
     lyapunov_final: 0.1,
     sim_steps: 8,
     frame_count: 4,
+    pick_order: slots.iter().map(|slot| slot.index).collect(),
     media_mime: mime.to_owned(),
     media_b64: STANDARD.encode(media),
     diagram_png_b64: None,

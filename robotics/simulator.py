@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -18,7 +19,7 @@ from controller import (
     lyapunov_energy,
 )
 from kinematics import JointVector, fk_joints, interpolate_joint_waypoint, jacobian_det_3d
-from layout import BAG_RIM_Z, CLEAR_Z, PARK_Q, TILE_H, PlannedSlot
+from layout import BAG_RIM_Z, CLEAR_Z, MAX_PARK_KICK_RAD_S, PARK_Q, TILE_H, PlannedSlot
 from spec_builder import GRIP_OPEN_M, TIMESTEP_S, build_spec
 
 ARM_JOINTS: Final[tuple[str, ...]] = ('q0', 'q1', 'q2', 'q3', 'q4')
@@ -70,6 +71,7 @@ class RolloutTrace:
     lyapunov_initial: float
     lyapunov_final: float
     sim_steps: int
+    pick_order: tuple[int, ...] = ()
 
 
 def classify_settle(
@@ -152,8 +154,38 @@ def _column_count(slots: tuple[PlannedSlot, ...]) -> int:
     return max(slot.column for slot in slots) + 1
 
 
-def run_rollout(slots: tuple[PlannedSlot, ...]) -> RolloutTrace:
+def _validate_rollout_options(
+    slots: tuple[PlannedSlot, ...],
+    pick_order: Sequence[int] | None,
+    park_kick_rad_s: tuple[float, float] | None,
+) -> tuple[int, ...]:
+    if park_kick_rad_s is not None:
+        for rate in park_kick_rad_s:
+            if not math.isfinite(rate) or abs(rate) > MAX_PARK_KICK_RAD_S:
+                message = (
+                    f'park_kick_rad_s entries must lie in '
+                    f'[-{MAX_PARK_KICK_RAD_S}, {MAX_PARK_KICK_RAD_S}]'
+                )
+                raise ValueError(message)
+    if pick_order is None:
+        return tuple(slot.index for slot in sorted(slots, key=lambda s: s.index))
+    return tuple(pick_order)
+
+
+def _apply_park_kick(data: mujoco.MjData, park_kick_rad_s: tuple[float, float] | None) -> None:
+    if park_kick_rad_s is not None:
+        data.joint('q1').qvel[0] += float(park_kick_rad_s[0])
+        data.joint('q2').qvel[0] += float(park_kick_rad_s[1])
+
+
+def run_rollout(
+    slots: tuple[PlannedSlot, ...],
+    *,
+    pick_order: Sequence[int] | None = None,
+    park_kick_rad_s: tuple[float, float] | None = None,
+) -> RolloutTrace:
     """Integrate the schedule at 500 Hz and sample a ~15 fps trace."""
+    chosen_order = _validate_rollout_options(slots, pick_order, park_kick_rad_s)
     spec = build_spec(slots)
     model = spec.compile()
     data = mujoco.MjData(model)
@@ -162,7 +194,7 @@ def run_rollout(slots: tuple[PlannedSlot, ...]) -> RolloutTrace:
     data.qvel[:] = 0.0
     mujoco.mj_forward(model, data)
 
-    segments = build_pick_and_place_schedule(slots)
+    segments = build_pick_and_place_schedule(slots, pick_order=chosen_order)
     total_steps = sum(round(segment.duration_s / TIMESTEP_S) for segment in segments)
     stride = max(FRAME_STRIDE, math.ceil(total_steps / (MAX_FRAMES - 1)))
     frames: list[FrameSnapshot] = []
@@ -180,6 +212,8 @@ def run_rollout(slots: tuple[PlannedSlot, ...]) -> RolloutTrace:
             q_now, dq_now = _read_arm(data)
             q_ref, dq_ref = _reference(segment, step, steps)
             if segment.constant_setpoint and not park_marked:
+                _apply_park_kick(data, park_kick_rad_s)
+                q_now, dq_now = _read_arm(data)
                 lyapunov_initial = lyapunov_energy(
                     (q_now[1], q_now[2]),
                     (dq_now[1], dq_now[2]),
@@ -245,4 +279,5 @@ def run_rollout(slots: tuple[PlannedSlot, ...]) -> RolloutTrace:
         lyapunov_initial=lyapunov_initial,
         lyapunov_final=lyapunov_final,
         sim_steps=step_index,
+        pick_order=chosen_order,
     )
