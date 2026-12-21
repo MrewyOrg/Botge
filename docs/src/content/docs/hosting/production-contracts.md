@@ -14,13 +14,13 @@ deployments do not update host binaries or instance configs.
 
 The `botge-control` socket handler receives the approved digest, verifies Compose uses `BOTGE_IMAGE`
 (or `BOTGE_QUANTUM_IMAGE` / `BOTGE_CHEMISTRY_IMAGE` / `BOTGE_ANALYSIS_IMAGE` /
-`BOTGE_ROBOTICS_IMAGE`), waits for readiness, and checks the running image reference and health. It
-atomically saves the reference and up to five prior verified digests in `state.json`; `up` and
-digest-free `deploy` reuse the pinned digest. If the candidate fails to start or become healthy, the
-handler automatically restores the previously saved digest with the same image and health checks,
-streams the result, and returns `error`. If that restore fails too, the handler stops the service.
-Previous images remain available for `botge-control rollback`, which steps one image back through
-the history each time. There is no unpinned deploy.
+`BOTGE_ROBOTICS_IMAGE` / `BOTGE_ORBITAL_IMAGE`), waits for readiness, and checks the running image
+reference and health. It atomically saves the reference and up to five prior verified digests in
+`state.json`; `up` and digest-free `deploy` reuse the pinned digest. If the candidate fails to start
+or become healthy, the handler automatically restores the previously saved digest with the same
+image and health checks, streams the result, and returns `error`. If that restore fails too, the
+handler stops the service. Previous images remain available for `botge-control rollback`, which
+steps one image back through the history each time. There is no unpinned deploy.
 
 The private listener defaults to `127.0.0.1:3081` and starts without Activity credentials:
 
@@ -99,7 +99,7 @@ writes or migrations.
 ## Dependency security
 
 Dependency review, npm/Cargo/pip/Gradle/NuGet audits, and Docker Scout block critical
-vulnerabilities. Scout checks both AMD64 and ARM64 platforms across all five Docker Hub images
+vulnerabilities. Scout checks both AMD64 and ARM64 platforms across all six Docker Hub images
 (`botge`, `botge-quantum`, `botge-chemistry`, `botge-analysis`, `botge-robotics`, `botge-orbital`),
 including unfixed findings. Cargo maintenance warnings and advisories without severity scores are
 informational. Full audits run weekly and on demand. Exceptions need an advisory ID, affected path,
