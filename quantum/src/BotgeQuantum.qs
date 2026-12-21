@@ -12,6 +12,8 @@ export EntangleStack, PrepareSpectralBell, ApplyFractionalShift, ShiftAtLevel;
 export ApplyClock, ApplyShift, PrepareGeneralizedBell, MeasureLevelOverlap, SampleSpectralBellCHSH;
 export ApplyQuadraticPhase, ApplyTalbotPropagator, SampleTalbot2D;
 export EntangleQuad, PrepareSpectralGHZ4, ApplyDiagonalPhases, ApplyGroverMixer, SampleQaoaSchedule;
+export CheckGroverDomain, SampleGroverMask5;
+export CheckHuckelDomain, ApplyXYHopping, PrepareHuckel4, SampleHuckel4;
 
 // Rev-3 sampler for "Botge Quantum: Spectral Bell Sampling of Emote Pairs".
 // Labels in doc comments refer to quantum/docs/botge-quantum.tex.
@@ -467,5 +469,158 @@ operation SampleQaoaSchedule(bits : Int, walsh : Double[], beta : Double) : Resu
     ApplyToEachCA(H, reg);
     ApplyDiagonalPhases(walsh, reg);
     ApplyGroverMixer(beta, reg);
+    return MResetEachZ(reg);
+}
+
+/// # Summary
+/// Fails unless the 5-qubit Grover mask Walsh table length and iteration count are admissible.
+///
+/// # Input
+/// ## walsh
+/// Non-constant Walsh-Hadamard coefficients of `PI() * mask[x]` (length `31`).
+/// ## iterations
+/// Grover iteration count in `0..4`.
+function CheckGroverDomain(walsh : Double[], iterations : Int) : Unit {
+    Fact(Length(walsh) == 31, "walsh length must equal 31.");
+    Fact(iterations >= 0 and iterations <= 4, "iterations must be in 0..4.");
+}
+
+/// # Summary
+/// Samples one 5-qubit index using Grover search over a 32-bit compatibility mask.
+///
+/// # Input
+/// ## walsh
+/// Non-constant Walsh-Hadamard coefficients of `PI() * mask[x]` (length `31`).
+/// ## iterations
+/// Grover iteration count in `0..4`.
+operation SampleGroverMask5(walsh : Double[], iterations : Int) : Result[] {
+    CheckGroverDomain(walsh, iterations);
+    use reg = Qubit[5];
+    ApplyToEachCA(H, reg);
+    for step in [1, 2, 3, 4] {
+        if step <= iterations {
+            ApplyDiagonalPhases(walsh, reg);
+            ApplyGroverMixer(-PI(), reg);
+        }
+    }
+    return MResetEachZ(reg);
+}
+
+/// # Summary
+/// Fails unless the 4-site Trotterized Huckel parameters are admissible.
+///
+/// # Input
+/// ## alphas
+/// Four on-site Coulomb offsets.
+/// ## betas
+/// Three nearest-neighbor hopping integrals.
+/// ## dt
+/// Trotter step size in `(0.0, 1.0]`.
+/// ## trotterSteps
+/// Number of first-order Trotter steps in `1..4`.
+function CheckHuckelDomain(
+    alphas : Double[],
+    betas : Double[],
+    dt : Double,
+    trotterSteps : Int
+) : Unit {
+    Fact(Length(alphas) == 4, "alphas length must equal 4.");
+    Fact(Length(betas) == 3, "betas length must equal 3.");
+    Fact(dt > 0.0 and dt <= 1.0, "dt must be in (0.0, 1.0].");
+    Fact(trotterSteps >= 1 and trotterSteps <= 4, "trotterSteps must be in 1..4.");
+}
+
+/// # Summary
+/// Applies the particle-number-conserving Jordan-Wigner hopping unitary
+/// `exp(i * theta * (X1 X2 + Y1 Y2) / 2)`.
+///
+/// # Input
+/// ## q1
+/// First orbital qubit.
+/// ## q2
+/// Second orbital qubit.
+/// ## theta
+/// Hopping rotation angle `beta * dt`.
+operation ApplyXYHopping(q1 : Qubit, q2 : Qubit, theta : Double) : Unit is Adj {
+    within {
+        H(q1);
+        H(q2);
+    } apply {
+        within {
+            CNOT(q1, q2);
+        } apply {
+            Rz(-theta, q2);
+        }
+    }
+    within {
+        Rz(-PI() / 2.0, q1);
+        H(q1);
+        Rz(-PI() / 2.0, q2);
+        H(q2);
+    } apply {
+        within {
+            CNOT(q1, q2);
+        } apply {
+            Rz(-theta, q2);
+        }
+    }
+}
+
+/// # Summary
+/// Prepares the half-filled (2-electron) 4-site Trotterized Huckel state on `reg`.
+///
+/// # Input
+/// ## reg
+/// Four-qubit orbital register.
+/// ## alphas
+/// Four on-site Coulomb offsets.
+/// ## betas
+/// Three nearest-neighbor hopping integrals.
+/// ## dt
+/// Trotter step size.
+/// ## trotterSteps
+/// Number of first-order Trotter steps in `1..4`.
+operation PrepareHuckel4(
+    reg : Qubit[],
+    alphas : Double[],
+    betas : Double[],
+    dt : Double,
+    trotterSteps : Int
+) : Unit is Adj {
+    X(reg[0]);
+    X(reg[1]);
+    for step in [1, 2, 3, 4] {
+        if step <= trotterSteps {
+            for (i, q) in Enumerated(reg) {
+                Rz(-alphas[i] * dt, q);
+            }
+            ApplyXYHopping(reg[0], reg[1], betas[0] * dt);
+            ApplyXYHopping(reg[2], reg[3], betas[2] * dt);
+            ApplyXYHopping(reg[1], reg[2], betas[1] * dt);
+        }
+    }
+}
+
+/// # Summary
+/// Samples one 4-qubit measurement of the half-filled Trotterized Huckel pi-electron state.
+///
+/// # Input
+/// ## alphas
+/// Four on-site Coulomb offsets.
+/// ## betas
+/// Three nearest-neighbor hopping integrals.
+/// ## dt
+/// Trotter step size in `(0.0, 1.0]`.
+/// ## trotterSteps
+/// Number of first-order Trotter steps in `1..4`.
+operation SampleHuckel4(
+    alphas : Double[],
+    betas : Double[],
+    dt : Double,
+    trotterSteps : Int
+) : Result[] {
+    CheckHuckelDomain(alphas, betas, dt, trotterSteps);
+    use reg = Qubit[4];
+    PrepareHuckel4(reg, alphas, betas, dt, trotterSteps);
     return MResetEachZ(reg);
 }

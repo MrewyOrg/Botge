@@ -71,6 +71,36 @@ operation {name}(bits : Int, walsh : Double[], beta : Double) : Unit {{
     let _ = SampleQaoaSchedule(bits, walsh, beta);
 }}
 """
+GROVER_GUARD_CASES: tuple[tuple[list[float], int, str], ...] = (
+    ([0.0] * 30, 1, 'walsh length must equal 31.'),
+    ([0.0] * 31, -1, 'iterations must be in 0..4.'),
+    ([0.0] * 31, 5, 'iterations must be in 0..4.'),
+)
+GROVER_GUARD_SOURCE = """
+import {alias}.SampleGroverMask5;
+operation {name}(walsh : Double[], iterations : Int) : Unit {{
+    let _ = SampleGroverMask5(walsh, iterations);
+}}
+"""
+HUCKEL_GUARD_CASES: tuple[tuple[list[float], list[float], float, int, str], ...] = (
+    ([0.0] * 3, [1.0, 0.8, 1.0], 0.35, 1, 'alphas length must equal 4.'),
+    ([0.0] * 4, [1.0, 0.8], 0.35, 1, 'betas length must equal 3.'),
+    ([0.0] * 4, [1.0, 0.8, 1.0], 0.0, 1, 'dt must be in (0.0, 1.0].'),
+    ([0.0] * 4, [1.0, 0.8, 1.0], 1.5, 1, 'dt must be in (0.0, 1.0].'),
+    ([0.0] * 4, [1.0, 0.8, 1.0], 0.35, 0, 'trotterSteps must be in 1..4.'),
+    ([0.0] * 4, [1.0, 0.8, 1.0], 0.35, 5, 'trotterSteps must be in 1..4.'),
+)
+HUCKEL_GUARD_SOURCE = """
+import {alias}.SampleHuckel4;
+operation {name}(
+    alphas : Double[],
+    betas : Double[],
+    dt : Double,
+    trotterSteps : Int
+) : Unit {{
+    let _ = SampleHuckel4(alphas, betas, dt, trotterSteps);
+}}
+"""
 
 FACT_RE = re.compile(r'^(\s*)Fact\((.+),\s*(".*")\);\s*$')
 TERNARY_RE = re.compile(
@@ -108,6 +138,8 @@ class CoverageCodeRoot(Protocol):
     CovRunTalbotGuard: object
     CovRunQuadGuard: object
     CovRunQaoaGuard: object
+    CovRunGroverGuard: object
+    CovRunHuckelGuard: object
 
 
 class CoverageContext(Protocol):
@@ -461,6 +493,8 @@ def exercise_instrumented_fact_guards(
     ctx.eval(TALBOT_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunTalbotGuard'))
     ctx.eval(QUAD_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunQuadGuard'))
     ctx.eval(QAOA_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunQaoaGuard'))
+    ctx.eval(GROVER_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunGroverGuard'))
+    ctx.eval(HUCKEL_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunHuckelGuard'))
     frame_re = re.compile(r'at\s+\S+\s+in\s+[^:\n]+?(src[/\\][^:\n]+\.qs):(\d+):\d+')
     guard_runs: tuple[tuple[object, tuple[tuple[object, ...], ...]], ...] = (
         (
@@ -478,6 +512,14 @@ def exercise_instrumented_fact_guards(
         (
             ctx.code.CovRunQaoaGuard,
             tuple((bits, walsh, beta) for bits, walsh, beta, _ in QAOA_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunGroverGuard,
+            tuple((walsh, iters) for walsh, iters, _ in GROVER_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunHuckelGuard,
+            tuple((a, b, dt, steps) for a, b, dt, steps, _ in HUCKEL_GUARD_CASES),
         ),
     )
     for fn, arg_cases in guard_runs:
