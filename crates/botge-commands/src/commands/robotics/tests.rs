@@ -73,6 +73,7 @@ fn rollout_body(include_diagram: bool) -> Value {
     "lyapunov_final": 0.1,
     "sim_steps": 4,
     "frame_count": 2,
+    "pick_order": [0],
     "media_mime": "image/webp",
     "media_b64": STANDARD.encode(WEBP),
     "diagram_png_b64": if include_diagram {
@@ -88,6 +89,10 @@ fn interaction(emotes: &str) -> Result<CommandInteraction> {
 }
 
 fn interaction_with(options: &Value) -> Result<CommandInteraction> {
+  interaction_sub(CLASSICAL, options)
+}
+
+fn interaction_sub(sub: &str, options: &Value) -> Result<CommandInteraction> {
   Ok(serde_json::from_value(json!({
     "id": "9",
     "application_id": "42",
@@ -103,7 +108,7 @@ fn interaction_with(options: &Value) -> Result<CommandInteraction> {
       "id": "1",
       "name": NAME,
       "type": 1,
-      "options": options
+      "options": [{"name": sub, "type": 1, "options": options}]
     }
   }))?)
 }
@@ -528,5 +533,291 @@ async fn explains_a_busy_renderer_and_sidecar_failures() -> Result<()> {
     invalid |= event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("invalid");
   }
   assert!(invalid);
+  Ok(())
+}
+
+#[test]
+fn parse_quantum_options_validates_conflicts_and_bounds() {
+  let conflict = command_options(json!([
+    {"name": "emotes", "type": 3, "value": "Alpha"},
+    {"name": "pairs", "type": 4, "value": 1}
+  ]));
+  assert!(parse_quantum_options(&conflict).is_err());
+
+  let bad_pairs = command_options(json!([{"name": "pairs", "type": 4, "value": 3}]));
+  assert!(parse_quantum_options(&bad_pairs).is_err());
+
+  let bad_steps = command_options(json!([{"name": "steps", "type": 4, "value": 9}]));
+  assert!(parse_quantum_options(&bad_steps).is_err());
+
+  let default_quad = parse_quantum_options(&[]).unwrap();
+  assert!(default_quad.queries.is_none());
+  assert_eq!(default_quad.pairs, 2);
+  assert_eq!(default_quad.steps.get(), 3);
+
+  let bell = parse_quantum_options(&command_options(json!([
+    {"name": "pairs", "type": 4, "value": 1},
+    {"name": "steps", "type": 4, "value": 5}
+  ])))
+  .unwrap();
+  assert_eq!(bell.pairs, 1);
+  assert_eq!(bell.steps.get(), 5);
+}
+
+#[tokio::test]
+async fn quantum_subcommand_fails_closed_without_quantum_client() -> Result<()> {
+  let mut fixture = Fixture::new(false).await?;
+  let http = crate::tests::http_for(&fixture.server);
+  fixture
+    .commands
+    .respond(&http, interaction_sub(QUANTUM, &json!([]))?)
+    .await?;
+  let mut matched = false;
+  while let Ok(event) = fixture.discord.try_recv() {
+    matched |=
+      event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("not configured");
+  }
+  assert!(matched);
+  Ok(())
+}
+
+#[tokio::test]
+#[expect(
+  clippy::indexing_slicing,
+  clippy::too_many_lines,
+  reason = "End-to-end loopback covers GHZ-4, Bell, custom emotes, QAOA, and 503 fail-closed"
+)]
+async fn quantum_subcommand_orchestrates_ghz4_bell_custom_and_fails_closed() -> Result<()> {
+  use botge_quantum::QuantumClient;
+  use botge_robotics::plan_layout_with_nudges;
+
+  let pixel = crate::tests::png_pixel()?;
+  let quad_status = Arc::new(Mutex::new(200_u16));
+  let q_status = Arc::clone(&quad_status);
+  let last_robotics = Arc::new(Mutex::new(Value::Null));
+  let r_capture = Arc::clone(&last_robotics);
+  let server = TestServer::start(
+    Router::new()
+      .route(
+        "/v1/entangle-quad",
+        post(move || {
+          let q_status = Arc::clone(&q_status);
+          async move {
+            let status = *q_status.lock().unwrap();
+            if status != 200 {
+              return (
+                StatusCode::from_u16(status).unwrap(),
+                Json(json!({"detail": "quad rejection sampling budget exhausted"})),
+              );
+            }
+            (
+              StatusCode::OK,
+              Json(json!({
+                "mode": "entangle_quad",
+                "qubits": 4,
+                "base1_index": 0,
+                "overlay1_index": 0,
+                "base2_index": 1,
+                "overlay2_index": 1
+              })),
+            )
+          }
+        }),
+      )
+      .route(
+        "/v1/entangle",
+        post(|| async {
+          (
+            StatusCode::OK,
+            Json(json!({
+              "mode": "entangle",
+              "qubits": 2,
+              "base_index": 0,
+              "overlay_index": 1
+            })),
+          )
+        }),
+      )
+      .route(
+        "/v1/qaoa-schedule",
+        post(|Json(req): Json<Value>| async move {
+          let len = req["costs"].as_array().unwrap().len();
+          let bits = len.next_power_of_two().trailing_zeros();
+          (
+            StatusCode::OK,
+            Json(json!({
+              "mode": "qaoa_schedule",
+              "qubits": bits,
+              "schedule_index": len - 1
+            })),
+          )
+        }),
+      )
+      .route(
+        "/v1/compose-rollout",
+        post(move |Json(req): Json<Value>| {
+          let r_capture = Arc::clone(&r_capture);
+          async move {
+            *r_capture.lock().unwrap() = req.clone();
+            let items = req["items"].as_array().unwrap();
+            let overlays: Vec<bool> = items
+              .iter()
+              .map(|i| i["overlay"].as_bool().unwrap())
+              .collect();
+            let nudges: Option<Vec<f64>> = req
+              .get("column_nudges_m")
+              .and_then(Value::as_array)
+              .map(|arr| arr.iter().map(|v| v.as_f64().unwrap()).collect());
+            let (num_columns, slots) =
+              plan_layout_with_nudges(&overlays, nudges.as_deref()).unwrap();
+            let pick_order: Vec<u8> = req.get("pick_order").and_then(Value::as_array).map_or_else(
+              || slots.iter().map(|s| s.index).collect(),
+              |arr| {
+                arr
+                  .iter()
+                  .map(|v| u8::try_from(v.as_u64().unwrap()).unwrap())
+                  .collect()
+              },
+            );
+            let slot_json: Vec<Value> = slots
+              .iter()
+              .map(|slot| {
+                json!({
+                  "index": slot.index,
+                  "column": slot.column,
+                  "layer": slot.layer,
+                  "overlay": slot.overlay,
+                  "bag_xyz": slot.bag_xyz,
+                  "stage_xyz": slot.stage_xyz,
+                  "final_xyz": slot.stage_xyz,
+                  "settle_error_m": 0.0,
+                  "settled": true
+                })
+              })
+              .collect();
+            Json(json!({
+              "num_columns": num_columns,
+              "slots": slot_json,
+              "min_rim_clearance_m": 0.17,
+              "min_jacobian_det": 0.02,
+              "lyapunov_initial": 1.0,
+              "lyapunov_final": 0.1,
+              "sim_steps": 4,
+              "frame_count": 2,
+              "pick_order": pick_order,
+              "media_mime": "image/webp",
+              "media_b64": STANDARD.encode(WEBP),
+              "diagram_png_b64": null
+            }))
+          }
+        }),
+      )
+      .route(
+        "/7tv/emote/1/2x.png",
+        get({
+          let p = pixel.clone();
+          move || async move { p }
+        }),
+      )
+      .route(
+        "/7tv/emote/2/2x.png",
+        get({
+          let p = pixel.clone();
+          move || async move { p }
+        }),
+      )
+      .route(
+        "/7tv/emote/3/2x.png",
+        get({
+          let p = pixel.clone();
+          move || async move { p }
+        }),
+      )
+      .route("/7tv/emote/4/2x.png", get(move || async move { pixel }))
+      .route(
+        "/api/v10/interactions/9/fixture/callback",
+        post(|| async { StatusCode::NO_CONTENT }),
+      )
+      .route(
+        "/api/v10/webhooks/42/fixture/messages/@original",
+        patch(|| async {
+          let mut message = serenity::all::Message::default();
+          message.id = serenity::all::MessageId::new(77);
+          message.channel_id = serenity::all::ChannelId::new(10);
+          Json(message)
+        })
+        .merge(delete(|| async { StatusCode::NO_CONTENT })),
+      )
+      .route(
+        "/api/v10/webhooks/42/fixture",
+        post(|| async { Json(serenity::all::Message::default()) }),
+      ),
+  )
+  .await?;
+  let directory = tempfile::tempdir()?;
+  let store = Arc::new(crate::storage::Store::open(
+    &directory.path().join("botge.redb"),
+  )?);
+  let guild = NonZeroU64::MIN;
+  let mut over1 = example("Hat", "3");
+  over1.overlaying = true;
+  let mut over2 = example("Star", "4");
+  over2.overlaying = true;
+  for emote in [example("Alpha", "1"), example("Beta", "2"), over1, over2] {
+    store.add_emote(botge_storage::CatalogEditor::system(guild), emote)?;
+  }
+  let mut application = Application::new(
+    botge_domain::providers::Providers {
+      seven_added: true,
+      ..Default::default()
+    },
+    store,
+  )?;
+  application.use_provider_fixture(server.origin.clone());
+  let commands = Commands::new(Arc::new(application), Some(server.origin.clone()))
+    .with_robotics(RoboticsClient::new(&server.origin, None)?)
+    .with_quantum(QuantumClient::new(&server.origin, None)?);
+  let http = crate::tests::http_for(&server);
+
+  // Default quantum call draws GHZ-4 (2 pairs) + QAOA pick order.
+  commands
+    .respond(&http, interaction_sub(QUANTUM, &json!([]))?)
+    .await?;
+  let sent_ghz = last_robotics.lock().unwrap().clone();
+  assert_eq!(sent_ghz["items"].as_array().unwrap().len(), 4);
+  assert_eq!(sent_ghz["quantum_telemetry"]["circuit"], "GHZ-4");
+  assert!(sent_ghz["pick_order"].is_array());
+
+  // pairs=1 draws Bell pair (1 legal order, no QAOA needed).
+  commands
+    .respond(
+      &http,
+      interaction_sub(QUANTUM, &json!([{"name": "pairs", "type": 4, "value": 1}]))?,
+    )
+    .await?;
+  let sent_bell = last_robotics.lock().unwrap().clone();
+  assert_eq!(sent_bell["items"].as_array().unwrap().len(), 2);
+  assert_eq!(sent_bell["quantum_telemetry"]["circuit"], "Bell");
+
+  // Custom emotes use Bell-Fejér displacement without classical RNG.
+  commands
+    .respond(
+      &http,
+      interaction_sub(
+        QUANTUM,
+        &json!([{"name": "emotes", "type": 3, "value": "Alpha Beta"}]),
+      )?,
+    )
+    .await?;
+  let sent_custom = last_robotics.lock().unwrap().clone();
+  assert_eq!(sent_custom["quantum_telemetry"]["circuit"], "Bell-Fejér");
+
+  // Quantum 503 fails closed without touching robotics sidecar.
+  *quad_status.lock().unwrap() = 503;
+  *last_robotics.lock().unwrap() = Value::Null;
+  commands
+    .respond(&http, interaction_sub(QUANTUM, &json!([]))?)
+    .await?;
+  assert!(last_robotics.lock().unwrap().is_null());
   Ok(())
 }
