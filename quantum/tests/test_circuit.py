@@ -77,6 +77,8 @@ class BotgeQuantumNamespace(Protocol):
     EntangleQuad: object
     EntangleStack: object
     MeasureLevelOverlap: object
+    SampleGroverMask5: object
+    SampleHuckel4: object
     SampleQaoaSchedule: object
     SampleSpectralBellCHSH: object
     SampleTalbot2D: object
@@ -1011,6 +1013,124 @@ class TalbotCircuitTests(unittest.TestCase):
                 mean_cost = sum(costs) / len(costs)
                 exp_cost = float(np.sum(expected * np.array(costs)))
                 self.assertLess(exp_cost, mean_cost)
+
+    def test_sample_grover_mask5_qir_numpy_replay(self) -> None:
+        """Pure-NumPy replay of `SampleGroverMask5` matches exact Grover trigonometry."""
+        ctx = self.run_context
+        cases = (
+            (0x0000_0001, 4),  # M = 1
+            (0x0000_000F, 2),  # M = 4
+            (0x0000_00FF, 1),  # M = 8 (exact P = 1.0)
+            (0x0000_0FFF, 1),  # M = 12
+            (0x0000_FFFF, 0),  # M = 16
+        )
+        for mask, iterations in cases:
+            with self.subTest(mask=hex(mask), iterations=iterations):
+                count = mask.bit_count()
+                walsh = _fwht([math.pi if (mask >> x) & 1 else 0.0 for x in range(32)])[1:]
+                qir = str(ctx.compile(ctx.code.BotgeQuantum.SampleGroverMask5, walsh, iterations))
+                state, result_to_qubit, recorded = replay_base_qir(qir)
+                probs = np.abs(state) ** 2
+                out_qubits = [result_to_qubit[r] for r in recorded]
+                hit_prob = 0.0
+                for basis_idx in range(32):
+                    val = 0
+                    for pos in range(5):
+                        if (basis_idx >> out_qubits[pos]) & 1:
+                            val |= 1 << pos
+                    if (mask >> val) & 1:
+                        hit_prob += float(probs[basis_idx])
+                theta = math.asin(math.sqrt(count / 32.0))
+                expected = math.sin((2 * iterations + 1) * theta) ** 2
+                self.assertLess(abs(hit_prob - expected), TOLERANCE)
+
+    def test_sample_huckel4_qir_numpy_replay(self) -> None:
+        """Pure-NumPy replay of `SampleHuckel4` matches exact matrix product and conserves N=2."""
+        ctx = self.run_context
+        dt = 0.35
+        cases = (
+            ([0.0, 0.0, 0.0, 0.0], [1.0, 0.8, 1.0], 2),
+            ([1.0, 0.0, 0.0, 0.0], [1.0, 0.8, 1.0], 3),
+        )
+        for alphas, betas, trotter_steps in cases:
+            with self.subTest(alphas=alphas, trotter_steps=trotter_steps):
+                qir = str(
+                    ctx.compile(
+                        ctx.code.BotgeQuantum.SampleHuckel4,
+                        alphas,
+                        betas,
+                        dt,
+                        trotter_steps,
+                    )
+                )
+                state, result_to_qubit, recorded = replay_base_qir(qir)
+                probs = np.abs(state) ** 2
+                out_qubits = [result_to_qubit[r] for r in recorded]
+                expected_state = _huckel4_exact_trotter_state(alphas, betas, dt, trotter_steps)
+                expected_probs = np.abs(expected_state) ** 2
+                leakage = 0.0
+                for basis_idx in range(16):
+                    val = 0
+                    for pos in range(4):
+                        if (basis_idx >> out_qubits[pos]) & 1:
+                            val |= 1 << pos
+                    p_actual = float(probs[basis_idx])
+                    if val.bit_count() != 2:
+                        leakage += p_actual
+                    self.assertLess(abs(p_actual - float(expected_probs[val])), TOLERANCE)
+                self.assertLess(leakage, 1e-24)
+
+
+def _huckel4_exact_trotter_state(
+    alphas: list[float],
+    betas: list[float],
+    dt: float,
+    trotter_steps: int,
+) -> NDArray[np.complex128]:
+    """Compute exact 4-qubit statevector matching `PrepareHuckel4`'s gate order."""
+    eye = np.eye(2, dtype=np.complex128)
+    px = np.array([[0, 1], [1, 0]], dtype=np.complex128)
+    py = np.array([[0, -1j], [1j, 0]], dtype=np.complex128)
+
+    def _op_pair(
+        a: int, b: int, m1: NDArray[np.complex128], m2: NDArray[np.complex128]
+    ) -> NDArray[np.complex128]:
+        mats = [eye] * 4
+        mats[a] = m1
+        mats[b] = m2
+        out = mats[3]
+        for idx in (2, 1, 0):
+            out = np.kron(out, mats[idx])
+        return np.asarray(out, dtype=np.complex128)
+
+    def _exp_rz(site: int, angle: float) -> NDArray[np.complex128]:
+        gate = np.diag([cmath.exp(-0.5j * angle), cmath.exp(0.5j * angle)])
+        mats = [eye] * 4
+        mats[site] = gate
+        out = mats[3]
+        for idx in (2, 1, 0):
+            out = np.kron(out, mats[idx])
+        return np.asarray(out, dtype=np.complex128)
+
+    def _exp_xy(a: int, b: int, theta: float) -> NDArray[np.complex128]:
+        xx = _op_pair(a, b, px, px)
+        yy = _op_pair(a, b, py, py)
+        # ApplyXYHopping applies exp(i*theta*XX/2) then exp(i*theta*YY/2); they commute.
+        c_val = math.cos(theta / 2.0)
+        s_val = 1j * math.sin(theta / 2.0)
+        u_xx = c_val * np.eye(16, dtype=np.complex128) + s_val * xx
+        u_yy = c_val * np.eye(16, dtype=np.complex128) + s_val * yy
+        return u_yy @ u_xx
+
+    vec = np.zeros(16, dtype=np.complex128)
+    vec[0b0011] = 1.0  # X(q0); X(q1)
+    for _ in range(trotter_steps):
+        for site in range(4):
+            vec = _exp_rz(site, -alphas[site] * dt) @ vec
+        vec = _exp_xy(0, 1, betas[0] * dt) @ vec
+        vec = _exp_xy(2, 3, betas[2] * dt) @ vec
+        vec = _exp_xy(1, 2, betas[1] * dt) @ vec
+    return vec
 
 
 def _fwht(values: list[float]) -> list[float]:

@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tokio::sync::Semaphore;
 
 use crate::{
-  EntangleRequest, QaoaSample, QaoaScheduleRequest, QuadEntangleRequest, QuadSample, QuantumError,
-  Sample, Secret, TalbotRequest, TalbotResponse,
+  EntangleRequest, GroverMaskRequest, GroverMaskSample, Huckel4Request, Huckel4Sample, QaoaSample,
+  QaoaScheduleRequest, QuadEntangleRequest, QuadSample, QuantumError, Sample, Secret,
+  TalbotRequest, TalbotResponse,
 };
 
 /// Whole-request deadline, including time queued behind the sidecar's sampling lock.
@@ -40,6 +41,12 @@ const QUAD_EXHAUSTED_DETAIL: &str = "quad rejection sampling budget exhausted";
 /// The `detail` of the sidecar's HTTP 503 when QAOA rejection sampling exceeds its budget.
 const QAOA_EXHAUSTED_DETAIL: &str = "qaoa rejection sampling budget exhausted";
 
+/// The `detail` of the sidecar's HTTP 503 when Grover sampling exceeds its budget.
+const GROVER_EXHAUSTED_DETAIL: &str = "grover rejection sampling budget exhausted";
+
+/// The `detail` of the sidecar's HTTP 503 when Hückel sampling exceeds its budget.
+const HUCKEL_EXHAUSTED_DETAIL: &str = "huckel sampling budget exhausted";
+
 /// The `detail` of the sidecar's HTTP 503 when a request waited too long for its sampling lock.
 const BUSY_DETAIL: &str = "sidecar busy";
 
@@ -51,6 +58,8 @@ pub struct QuantumClient {
   talbot_endpoint: Url,
   quad_endpoint: Url,
   qaoa_endpoint: Url,
+  grover_endpoint: Url,
+  huckel_endpoint: Url,
   secret: Option<Secret>,
   in_flight: Semaphore,
 }
@@ -103,6 +112,12 @@ impl QuantumClient {
     let qaoa_endpoint = directory
       .join("v1/qaoa-schedule")
       .map_err(|_err| ClientError::Url)?;
+    let grover_endpoint = directory
+      .join("v1/grover-mask")
+      .map_err(|_err| ClientError::Url)?;
+    let huckel_endpoint = directory
+      .join("v1/huckel4")
+      .map_err(|_err| ClientError::Url)?;
     let http = reqwest::Client::builder()
       .timeout(timeout)
       .redirect(Policy::none())
@@ -115,6 +130,8 @@ impl QuantumClient {
       talbot_endpoint,
       quad_endpoint,
       qaoa_endpoint,
+      grover_endpoint,
+      huckel_endpoint,
       secret,
       in_flight: Semaphore::new(MAX_IN_FLIGHT),
     })
@@ -200,6 +217,41 @@ impl QuantumClient {
       .await
   }
 
+  /// Requests one accepted 5-qubit Grover mask index for `request`.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`QuantumError`] when busy, exhausted, refused, unavailable, or invalid.
+  pub async fn grover_mask(
+    &self,
+    request: &GroverMaskRequest,
+  ) -> Result<GroverMaskSample, QuantumError> {
+    self
+      .post_json(
+        &self.grover_endpoint,
+        request,
+        MAX_BODY_BYTES,
+        "quantum grover sidecar request failed",
+      )
+      .await
+  }
+
+  /// Requests one 4-site Trotterized Hückel π-electron measurement summary.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`QuantumError`] when busy, exhausted, refused, unavailable, or invalid.
+  pub async fn huckel4(&self, request: &Huckel4Request) -> Result<Huckel4Sample, QuantumError> {
+    self
+      .post_json(
+        &self.huckel_endpoint,
+        request,
+        MAX_BODY_BYTES,
+        "quantum huckel sidecar request failed",
+      )
+      .await
+  }
+
   /// Acquires an in-flight permit, posts JSON to `endpoint`, and logs failures with `message`.
   ///
   /// # Errors
@@ -258,7 +310,9 @@ impl QuantumClient {
             EXHAUSTED_DETAIL
             | TALBOT_EXHAUSTED_DETAIL
             | QUAD_EXHAUSTED_DETAIL
-            | QAOA_EXHAUSTED_DETAIL,
+            | QAOA_EXHAUSTED_DETAIL
+            | GROVER_EXHAUSTED_DETAIL
+            | HUCKEL_EXHAUSTED_DETAIL,
           ) => QuantumError::Exhausted,
           Some(BUSY_DETAIL) => QuantumError::Busy,
           _ => QuantumError::Unavailable,

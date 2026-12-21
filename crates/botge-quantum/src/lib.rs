@@ -12,6 +12,7 @@
 mod budget;
 mod caption;
 mod catalog;
+mod chemistry;
 mod client;
 mod planner;
 mod quad;
@@ -22,6 +23,11 @@ mod types;
 pub use budget::{Budget, BudgetError, QuadBudget};
 #[doc(inline)]
 pub use catalog::{Pools, QuadPools};
+#[doc(inline)]
+pub use chemistry::{
+  GROVER_QUBITS, GroverMaskPlan, HUCKEL_DEFAULT_SHOTS, HUCKEL_MAX_SHOTS, HUCKEL_MAX_TROTTER_STEPS,
+  HUCKEL_MIN_SHOTS, HUCKEL_QUBITS, Huckel4Plan, grover_iterations,
+};
 #[doc(inline)]
 pub use client::{ClientError, QuantumClient};
 #[doc(inline)]
@@ -41,8 +47,9 @@ pub use talbot::{
 };
 #[doc(inline)]
 pub use types::{
-  EntangleRequest, OutOfRange, QaoaSample, QaoaScheduleRequest, QuadEntangleRequest, QuadSample,
-  QuantumError, Sample, Secret, Size, Steps,
+  EntangleRequest, GroverMaskRequest, GroverMaskSample, Huckel4Request, Huckel4Sample, OutOfRange,
+  QaoaSample, QaoaScheduleRequest, QuadEntangleRequest, QuadSample, QuantumError, Sample, Secret,
+  Size, Steps,
 };
 
 // Keep native test and benchmark allocation behavior aligned with the executable.

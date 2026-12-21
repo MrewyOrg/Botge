@@ -318,6 +318,7 @@ def test_chemistry_leanchecker_modules_and_export_spec(tmp_path: Path) -> None:
         'BotgeChemLean.Budget',
         'BotgeChemLean.Commutativity',
         'BotgeChemLean.Projection',
+        'BotgeChemLean.QuantumChemistry',
         'BotgeChemLean.Stoichiometry',
     )
 

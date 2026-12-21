@@ -124,6 +124,12 @@ class FakeContext:
         elif entry_expr is self.code.BotgeQuantum.SampleQaoaSchedule:
             bits = cast('int', args[0])
             gates = qsharp_runner.expected_qaoa_base_gates(bits)
+        elif entry_expr is self.code.BotgeQuantum.SampleGroverMask5:
+            iters = cast('int', args[1])
+            gates = qsharp_runner.expected_grover_base_gates(iters)
+        elif entry_expr is self.code.BotgeQuantum.SampleHuckel4:
+            steps = cast('int', args[3])
+            gates = qsharp_runner.expected_huckel_base_gates(steps)
         else:
             base_bits, overlay_bits = cast('tuple[int, int]', args[:2])
             if entry_expr is self.code.BotgeQuantum.MeasureLevelOverlap:
@@ -170,6 +176,8 @@ def fail_every_guard(_: object, args: tuple[object, ...]) -> list[dict[str, obje
         | {case[2] for case in qsharp_coverage.TALBOT_GUARD_CASES}
         | {case[3] for case in qsharp_coverage.QUAD_GUARD_CASES}
         | {case[3] for case in qsharp_coverage.QAOA_GUARD_CASES}
+        | {case[2] for case in qsharp_coverage.GROVER_GUARD_CASES}
+        | {case[4] for case in qsharp_coverage.HUCKEL_GUARD_CASES}
     )
     raise QSharpError(f'{args}: ' + ' '.join(messages))
 
@@ -193,6 +201,12 @@ def namespace(tests: int = qsharp_runner.MIN_QSHARP_TESTS) -> SimpleNamespace:
     def qaoa_stub() -> None:
         pass
 
+    def grover_stub() -> None:
+        pass
+
+    def huckel_stub() -> None:
+        pass
+
     return SimpleNamespace(
         BotgeQuantum=SimpleNamespace(
             EntangleStack=guard,
@@ -201,17 +215,23 @@ def namespace(tests: int = qsharp_runner.MIN_QSHARP_TESTS) -> SimpleNamespace:
             SampleTalbot2D=talbot_stub,
             EntangleQuad=quad_stub,
             SampleQaoaSchedule=qaoa_stub,
+            SampleGroverMask5=grover_stub,
+            SampleHuckel4=huckel_stub,
             **callables,
         ),
         RunCircuitGuard=guard,
         RunTalbotGuard=guard,
         RunQuadGuard=guard,
         RunQaoaGuard=guard,
+        RunGroverGuard=guard,
+        RunHuckelGuard=guard,
         CovRunStackGuard=guard,
         CovRunCircuitGuard=guard,
         CovRunTalbotGuard=guard,
         CovRunQuadGuard=guard,
         CovRunQaoaGuard=guard,
+        CovRunGroverGuard=guard,
+        CovRunHuckelGuard=guard,
     )
 
 
@@ -385,8 +405,8 @@ class InstrumentationTests(unittest.TestCase):
         text, statements, branches, facts = qsharp_coverage.instrument_qsharp_file(
             source, 'src/x.qs'
         )
-        self.assertEqual((len(statements), len(branches)), (137, 47))
-        self.assertEqual(len(facts), 13)
+        self.assertEqual((len(statements), len(branches)), (182, 66))
+        self.assertEqual(len(facts), 19)
         self.assertIn(qsharp_coverage.COV_HELPERS.splitlines()[0], text)
 
     def test_within_apply_is_a_statement_not_a_branch(self) -> None:
@@ -491,6 +511,11 @@ class QirTests(unittest.TestCase):
                 *qsharp_runner.TALBOT_QIR_CASES,
                 *qsharp_runner.QUAD_QIR_WIDTHS,
                 *((bits, [0.1] * ((1 << bits) - 1), -1.5) for bits in qsharp_runner.QAOA_QIR_BITS),
+                *(([0.1] * 31, iters) for iters in qsharp_runner.GROVER_QIR_ITERS),
+                *(
+                    ([0.5, 0.0, 0.0, 1.0], [1.0, 0.8, 1.0], 0.35, steps)
+                    for steps in qsharp_runner.HUCKEL_QIR_STEPS
+                ),
             ],
         )
 
@@ -537,6 +562,8 @@ class GuardTests(unittest.TestCase):
             + len(qsharp_coverage.TALBOT_GUARD_CASES)
             + len(qsharp_coverage.QUAD_GUARD_CASES)
             + len(qsharp_coverage.QAOA_GUARD_CASES)
+            + len(qsharp_coverage.GROVER_GUARD_CASES)
+            + len(qsharp_coverage.HUCKEL_GUARD_CASES)
         )
         self.assertEqual((len(main.runs), len(contexts[0].runs)), (cases, cases))
         self.assertIn('import BotgeQuantum.EntangleStack;', contexts[0].evaluated[0])
@@ -547,6 +574,10 @@ class GuardTests(unittest.TestCase):
         self.assertIn('operation RunQuadGuard', contexts[0].evaluated[2])
         self.assertIn('import BotgeQuantum.SampleQaoaSchedule;', contexts[0].evaluated[3])
         self.assertIn('operation RunQaoaGuard', contexts[0].evaluated[3])
+        self.assertIn('import BotgeQuantum.SampleGroverMask5;', contexts[0].evaluated[4])
+        self.assertIn('operation RunGroverGuard', contexts[0].evaluated[4])
+        self.assertIn('import BotgeQuantum.SampleHuckel4;', contexts[0].evaluated[5])
+        self.assertIn('operation RunHuckelGuard', contexts[0].evaluated[5])
 
     def test_instrumented_guards_record_false_branches(self) -> None:
         """Stack frames on a mapped `Fact` line record its false branch; others are ignored."""
@@ -573,13 +604,17 @@ class GuardTests(unittest.TestCase):
             len(qsharp_coverage.STACK_GUARD_CASES)
             + len(qsharp_coverage.TALBOT_GUARD_CASES)
             + len(qsharp_coverage.QUAD_GUARD_CASES)
-            + len(qsharp_coverage.QAOA_GUARD_CASES),
+            + len(qsharp_coverage.QAOA_GUARD_CASES)
+            + len(qsharp_coverage.GROVER_GUARD_CASES)
+            + len(qsharp_coverage.HUCKEL_GUARD_CASES),
         )
-        self.assertEqual(len(context.evaluated), 4)
+        self.assertEqual(len(context.evaluated), 6)
         self.assertIn('import BotgeQuantum.EntangleStack;', context.evaluated[0])
         self.assertIn('import BotgeQuantum.SampleTalbot2D;', context.evaluated[1])
         self.assertIn('import BotgeQuantum.EntangleQuad;', context.evaluated[2])
         self.assertIn('import BotgeQuantum.SampleQaoaSchedule;', context.evaluated[3])
+        self.assertIn('import BotgeQuantum.SampleGroverMask5;', context.evaluated[4])
+        self.assertIn('import BotgeQuantum.SampleHuckel4;', context.evaluated[5])
 
 
 class CoverageTests(unittest.TestCase):
@@ -599,7 +634,7 @@ class CoverageTests(unittest.TestCase):
         code = namespace(tests=1)
 
         def behaviour(entry: object, args: tuple[object, ...]) -> list[dict[str, object]]:
-            if entry is guard and args and args[0] in {0, 11}:
+            if entry is guard and args and isinstance(args[0], int) and args[0] in {0, 11}:
                 lines = '\n'.join(f'at Run in {source}:{line}:5' for line in fact_lines)
                 raise QSharpError(lines.replace(str(root) + '/', '/x/'))
             return [{'messages': messages}, {}]
@@ -802,6 +837,11 @@ class MainTests(unittest.TestCase):
                 *qsharp_runner.TALBOT_QIR_CASES,
                 *qsharp_runner.QUAD_QIR_WIDTHS,
                 *((bits, [0.1] * ((1 << bits) - 1), -1.5) for bits in qsharp_runner.QAOA_QIR_BITS),
+                *(([0.1] * 31, iters) for iters in qsharp_runner.GROVER_QIR_ITERS),
+                *(
+                    ([0.5, 0.0, 0.0, 1.0], [1.0, 0.8, 1.0], 0.35, steps)
+                    for steps in qsharp_runner.HUCKEL_QIR_STEPS
+                ),
             ],
         )
         gate.assert_called_once()

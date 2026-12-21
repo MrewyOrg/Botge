@@ -14,8 +14,8 @@ Reviewed 2026-11-26 (and expanded 2026-12-14 across all four Lean suites) agains
 | Suite     | Root library        | Spec / trace parity          | Audited scope      | CI      |
 | --------- | ------------------- | ---------------------------- | ------------------ | ------- |
 | Core      | `BotgeCoreLean`     | Conformance + catalog        | 26 milestones      | Always  |
-| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 22 .tex + Cert*    | Full CI |
-| Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 7 .tex (10 thms)   | Full CI |
+| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 24 .tex + Cert*    | Full CI |
+| Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 8 .tex (11 thms)   | Full CI |
 | Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 35 .tex + SU3*Data | Full CI |
 | Robotics  | `BotgeRoboticsLean` | `robotics/proofs/spec.json`  | 14 .tex            | Full CI |
 
@@ -214,3 +214,15 @@ Each `texLabels` entry in `AuditAxioms.lean` maps one `.tex` label to its consol
 - `thm:qaoa-schedule`: `BotgeLean.Paper.thm_qaoa_schedule` proves depth-1 GM-QAOA-1 probability
   normalization, the universal improvement bound `E[C] ≤ c̄ - (15/64) Var(C)` at `γ = 3/4`,
   `β = -π/2`, and zero-ancilla Gray-code Walsh–Hadamard gate counts (`QaoaSchedule.lean`).
+- `thm:grover-mask`: `BotgeLean.Paper.thm_grover_mask` proves the 5-qubit Grover rotation
+  recurrence, Chebyshev hit-probability polynomials for `k ≤ 4`, exact `P₁(8/32) = 1`, chemistry
+  floor `≥ 63/100` on `1..=12`, universal floor `≥ 7/16` on `1..=32`, and Base QIR gate counts
+  (`GroverMask.lean`).
+- `thm:huckel-trotter`: `BotgeLean.Paper.thm_huckel_trotter` proves the 4-qubit half-filled subspace
+  size `6`, exact particle-number invariance under nearest-neighbor XY hopping on `Fin 16`, exact
+  1,3-butadiene characteristic factorization with delocalization energy `2√5 - 4 > 0`, and Base QIR
+  gate counts (`HuckelTrotter.lean`).
+- `thm:chem-grover-coverage` (`BotgeChemLean`): proves by kernel `decide` that every substrate in
+  the 32-row atlas has `1 ≤ popcount ≤ 12` under `auto`, all four explicit condition bitmasks are
+  pairwise disjoint per row, `auto` is symmetric, and the ordered-pair total equals `166`
+  (`QuantumChemistry.lean`).

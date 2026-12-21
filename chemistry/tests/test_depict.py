@@ -17,6 +17,10 @@ from depict import (  # noqa: E402
     DIAGRAM_WIDTH,
     MAX_DIAGRAM_BYTES,
     PNG_MAGIC,
+    QUANTUM_DIAGRAM_HEIGHT,
+    QuantumHuckelSpec,
+    render_chemistry_reaction_png,
+    render_chemistry_reaction_png_b64,
     render_reaction_png,
     render_reaction_png_b64,
 )
@@ -58,6 +62,27 @@ class DepictTests(unittest.TestCase):
         self.assertTrue(direct.startswith(PNG_MAGIC))
         direct_b64 = render_reaction_png_b64(mol_a, mol_b, product)
         self.assertEqual(base64.b64decode(direct_b64, validate=True), direct)
+        self.assertEqual(render_chemistry_reaction_png(mol_a, mol_b, product), direct)
+
+        spec = QuantumHuckelSpec(
+            circuit_label='Q# Huckel-4',
+            trotter_steps=2,
+            site_densities=(0.0, 0.5, 0.75, 0.75),
+        )
+        quantum_png = render_chemistry_reaction_png(mol_a, mol_b, product, quantum_huckel=spec)
+        self.assertTrue(quantum_png.startswith(PNG_MAGIC))
+        self.assertEqual(
+            struct.unpack('>II', quantum_png[16:24]),
+            (DIAGRAM_WIDTH, QUANTUM_DIAGRAM_HEIGHT),
+        )
+        self.assertLessEqual(len(quantum_png), MAX_DIAGRAM_BYTES)
+        quantum_b64 = render_chemistry_reaction_png_b64(
+            mol_a,
+            mol_b,
+            product,
+            quantum_huckel=spec,
+        )
+        self.assertEqual(base64.b64decode(quantum_b64, validate=True), quantum_png)
 
     def test_invalid_or_oversized_png_rejected(self) -> None:
         """Corrupt or oversized PNG payloads raise ValueError."""

@@ -11,6 +11,8 @@ public import BotgeLean.CertExtrema
 public import BotgeLean.CertProfiles
 public import BotgeLean.CertTalbot
 public import BotgeLean.FejerAnalysis
+public import BotgeLean.GroverMask
+public import BotgeLean.HuckelTrotter
 public import BotgeLean.MetaplecticClifford
 public import BotgeLean.QaoaSchedule
 public import BotgeLean.QuadGHZ
@@ -771,6 +773,35 @@ theorem thm_qaoa_schedule {N : ℕ} (hN : 0 < N) (c : Fin N → ℝ)
         uniformMean c - (15 / 64 : ℝ) * costVariance c ∧
       (qaoaHadamards 3 = 9 ∧ qaoaRZ 3 = 14 ∧ qaoaCX 3 = 12 ∧ qaoaM 3 = 3) :=
   thm_qaoa_schedule_proof hN c hc
+
+/-- `thm:grover-mask`: 5-qubit Grover rotation recurrence, Chebyshev hit probabilities for
+`k ≤ 4`, exact unit hit at `M = 8`, chemistry floor `≥ 63/100` on `1..=12`, universal floor
+`≥ 7/16` on `1..=32`, and Base QIR gate counts. -/
+theorem thm_grover_mask (θ : ℝ) (k : ℕ) (hk : k ≤ 4) :
+    (groverAmp θ k = (Real.sin ((2 * k + 1 : ℕ) * θ), Real.cos ((2 * k + 1 : ℕ) * θ)) ∧
+      groverPoly k (Real.sin θ ^ 2) = Real.sin ((2 * k + 1 : ℕ) * θ) ^ 2) ∧
+    groverHitProb 8 = 1 ∧
+    (∀ M : ℕ, 1 ≤ M → M ≤ 12 → (63 / 100 : ℝ) ≤ groverHitProb M) ∧
+    (∀ M : ℕ, 1 ≤ M → M ≤ 32 → (7 / 16 : ℝ) ≤ groverHitProb M) ∧
+    (groverQirH k = 5 + 10 * k ∧ groverQirRZ k = 62 * k ∧
+      groverQirCX k = 60 * k ∧ groverQirM = 5) :=
+  thm_grover_mask_proof θ k hk
+
+/-- `thm:huckel-trotter`: 4-qubit half-filled subspace size `6`, exact particle-number invariance
+under nearest-neighbor XY hopping, 1,3-butadiene characteristic factorization and positive
+delocalization energy `2√5 - 4 > 0`, and Base QIR gate counts. -/
+theorem thm_huckel_trotter (s : ℕ) :
+    (Finset.univ.filter (fun b : Fin 16 => weight4 b = 2)).card = 6 ∧
+    (∀ (j : Fin 3) (b : Fin 16), weight4 (xyHopFlip j b) = weight4 b) ∧
+    (∀ lam : ℝ, lam ^ 4 - 3 * lam ^ 2 + 1 = (lam ^ 2 - lam - 1) * (lam ^ 2 + lam - 1)) ∧
+    (let r1 : ℝ := (1 + Real.sqrt 5) / 2
+     let r2 : ℝ := (-1 + Real.sqrt 5) / 2
+     (r1 ^ 4 - 3 * r1 ^ 2 + 1 = 0 ∧ r2 ^ 4 - 3 * r2 ^ 2 + 1 = 0) ∧
+     2 * (r1 + r2) - 4 = 2 * Real.sqrt 5 - 4 ∧
+     0 < 2 * Real.sqrt 5 - 4) ∧
+    (huckelQirX = 2 ∧ huckelQirRZ s = 22 * s ∧ huckelQirH s = 24 * s ∧
+      huckelQirCX s = 12 * s ∧ huckelQirM = 4) :=
+  thm_huckel_trotter_proof s
 
 end
 

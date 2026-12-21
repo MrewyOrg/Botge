@@ -1,11 +1,13 @@
 """CPU-only FastAPI sidecar running RDKit organic reactions for Botge."""
 
+import math
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
 
 from atlas import ATLAS_SIZE
+from depict import QuantumHuckelSpec
 from engine import (
     MAX_BASE_POOL,
     MAX_OVERLAY_POOL,
@@ -30,6 +32,8 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
 MAX_EXCLUDED_INDICES: Final[int] = 2
+HUCKEL_SUM_TOL: Final[float] = 1e-5
+HUCKEL_EXPECTED_SUM: Final[float] = 2.0
 AUTH_ENV_VAR: Final[str] = 'BOTGE_CHEMISTRY_SECRET'
 
 _EXPLICIT_CONDITIONS: Final[dict[str, Literal['heat', 'acid', 'base', 'palladium']]] = {
@@ -38,6 +42,31 @@ _EXPLICIT_CONDITIONS: Final[dict[str, Literal['heat', 'acid', 'base', 'palladium
     'base': 'base',
     'palladium': 'palladium',
 }
+
+
+class QuantumHuckelBody(BaseModel):
+    """Optional Q# Trotterized Hückel-4 π-electron density overlay for Cairo depiction."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    circuit_label: Annotated[str, Field(min_length=1, max_length=64)]
+    trotter_steps: Annotated[StrictInt, Field(ge=1, le=4)]
+    site_densities: tuple[float, float, float, float]
+
+    @model_validator(mode='after')
+    def check_densities(self) -> Self:
+        """Enforce non-blank label, unit-bounded finite densities, and 2-electron conservation."""
+        if not self.circuit_label.strip():
+            msg = 'circuit_label must not be blank'
+            raise ValueError(msg)
+        for density in self.site_densities:
+            if not math.isfinite(density) or not (0.0 <= density <= 1.0):
+                msg = 'site_densities entries must be finite values in [0.0, 1.0]'
+                raise ValueError(msg)
+        if abs(sum(self.site_densities) - HUCKEL_EXPECTED_SUM) > HUCKEL_SUM_TOL:
+            msg = 'site_densities must sum to 2.0 within 1e-5'
+            raise ValueError(msg)
+        return self
 
 
 class ReactRequest(BaseModel):
@@ -52,6 +81,7 @@ class ReactRequest(BaseModel):
     overlay_pool_size: Annotated[StrictInt, Field(ge=MIN_OVERLAY_POOL, le=MAX_OVERLAY_POOL)]
     exclude_base_indices: tuple[Annotated[StrictInt, Field(ge=0)], ...] = ()
     include_diagram: StrictBool = True
+    quantum_huckel: QuantumHuckelBody | None = None
 
     @model_validator(mode='after')
     def check_exclusions(self) -> Self:
@@ -116,6 +146,15 @@ def _evaluate(
     lock: threading.Lock,
 ) -> ReactedResponse | NoReactionResponse:
     """Execute one reaction under `lock` and convert the domain result to HTTP JSON."""
+    huckel_spec = (
+        QuantumHuckelSpec(
+            circuit_label=payload.quantum_huckel.circuit_label.strip(),
+            trotter_steps=payload.quantum_huckel.trotter_steps,
+            site_densities=payload.quantum_huckel.site_densities,
+        )
+        if payload.quantum_huckel is not None
+        else None
+    )
     with lock:
         result = engine.react(
             payload.reactant_a,
@@ -126,6 +165,7 @@ def _evaluate(
                 overlay_pool_size=payload.overlay_pool_size,
                 exclude_base_indices=payload.exclude_base_indices,
                 include_diagram=payload.include_diagram,
+                quantum_huckel=huckel_spec,
             ),
         )
     if isinstance(result, ReactedOutcome):

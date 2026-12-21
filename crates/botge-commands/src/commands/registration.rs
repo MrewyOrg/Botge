@@ -200,32 +200,75 @@ fn gauge_command(command: CreateCommand) -> CreateCommand {
     )
 }
 
-/// Builds the `/react-emote` slash command definition.
-fn react_command(command: CreateCommand) -> CreateCommand {
-  command
-    .add_option(
+/// Builds the `/react-emote` slash command definition with `classical` and optional `quantum`.
+fn react_command(command: CreateCommand, has_quantum: bool) -> CreateCommand {
+  let subcommand =
+    |name, description| CreateCommandOption::new(CommandOptionType::SubCommand, name, description);
+  let condition = || {
+    CreateCommandOption::new(
+      CommandOptionType::String,
+      "condition",
+      "Reaction condition (default auto)",
+    )
+    .set_autocomplete(true)
+  };
+  let size = || integer("size", "Provider image scale (1–4, default 2)", 4);
+  let diagram = || {
+    toggle(
+      "diagram",
+      "Attach a dark-mode 2D skeletal reaction diagram (default true)",
+    )
+  };
+  let command = command.add_option(
+    subcommand(
+      chemistry::CLASSICAL,
+      "React two specified catalog emotes under organic chemistry rules",
+    )
+    .add_sub_option(
       input("reactant_a", "First emote reactant")
         .required(true)
         .set_autocomplete(true),
     )
-    .add_option(
+    .add_sub_option(
       input("reactant_b", "Second emote reactant")
         .required(true)
         .set_autocomplete(true),
     )
-    .add_option(
-      CreateCommandOption::new(
-        CommandOptionType::String,
-        "condition",
-        "Reaction condition (default auto)",
+    .add_sub_option(condition())
+    .add_sub_option(size())
+    .add_sub_option(diagram()),
+  );
+  if !has_quantum {
+    return command;
+  }
+  command.add_option(
+    subcommand(
+      chemistry::QUANTUM,
+      "Search missing reactants with Grover-5 and overlay Hückel-4 π-electron densities",
+    )
+    .add_sub_option(
+      input(
+        "reactant_a",
+        "Optional first emote reactant; omit to sample with Grover-5",
       )
       .set_autocomplete(true),
     )
-    .add_option(integer("size", "Provider image scale (1–4, default 2)", 4))
-    .add_option(toggle(
-      "diagram",
-      "Attach a dark-mode 2D skeletal reaction diagram (default true)",
+    .add_sub_option(
+      input(
+        "reactant_b",
+        "Optional second emote reactant; omit to search a partner with Grover-5",
+      )
+      .set_autocomplete(true),
+    )
+    .add_sub_option(condition())
+    .add_sub_option(integer(
+      "trotter_steps",
+      "First-order Trotter steps for Hückel-4 (1–4, default 2)",
+      4,
     ))
+    .add_sub_option(size())
+    .add_sub_option(diagram()),
+  )
 }
 
 /// Builds the `/quantum-emote` slash command with its `pair` and `talbot` subcommands.
@@ -385,10 +428,13 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
     ),
     (
       chemistry::NAME,
-      react_command(command(
-        chemistry::NAME,
-        "React two catalog emotes under organic chemistry rules",
-      )),
+      react_command(
+        command(
+          chemistry::NAME,
+          "React two catalog emotes under organic chemistry rules",
+        ),
+        names.contains(&quantum::NAME),
+      ),
     ),
     (
       analysis::NAME,

@@ -41,6 +41,13 @@ providing `tau` renders a single-frame PNG (`1,024` shots).
 ## `/react-emote`
 
 Reacts two catalog emotes under organic chemistry rules using the CPU-only RDKit sidecar.
+`/react-emote` has two subcommands: `classical` (registered whenever the chemistry sidecar is
+configured) and `quantum` (registered only when both the chemistry and quantum sidecars are
+configured).
+
+### `/react-emote classical`
+
+Reacts two specified catalog emotes directly, with mutual partner and condition autocomplete.
 
 | Option       | Type    | Default | Description                                     |
 | ------------ | ------- | ------- | ----------------------------------------------- |
@@ -49,6 +56,25 @@ Reacts two catalog emotes under organic chemistry rules using the CPU-only RDKit
 | `condition`  | String  | `auto`  | Reaction condition (autocomplete)               |
 | `size`       | Integer | `2`     | Provider image scale (`1`–`4`)                  |
 | `diagram`    | Boolean | `true`  | Attach a dark-mode 2D skeletal reaction diagram |
+
+### `/react-emote quantum`
+
+Couples Botge's quantum and chemistry sidecars without sidecar-to-sidecar calls or classical RNG
+fallback (any quantum sidecar error fails closed ephemerally). Omitted reactants are selected via
+5-qubit Grover search (`SampleGroverMask5`) over the 32-substrate compatibility bitmask
+(guaranteeing at least `63/100` first-shot hit probability across every chemistry partner row,
+`1–12` partners, and exact `1.0` at `8` partners). Every reaction also runs a 4-qubit half-filled
+Trotterized Hückel circuit (`SampleHuckel4`) using symmetric Streitwieser heteroatom parameters and
+overlays the measured π-electron site densities directly onto a `320×160` RDKit Cairo PNG strip.
+
+| Option          | Type    | Default | Description                                                |
+| --------------- | ------- | ------- | ---------------------------------------------------------- |
+| `reactant_a`    | String  | —       | Optional first reactant; omit to sample with Grover-5      |
+| `reactant_b`    | String  | —       | Optional second reactant; omit to search via Grover-5      |
+| `condition`     | String  | `auto`  | Reaction condition (autocomplete)                          |
+| `trotter_steps` | Integer | `2`     | First-order Trotter steps for Hückel-4 (`1`–`4`)           |
+| `size`          | Integer | `2`     | Provider image scale (`1`–`4`)                             |
+| `diagram`       | Boolean | `true`  | Attach the `320×160` reaction + Hückel-4 density strip PNG |
 
 ## `/path-emote`
 
@@ -115,7 +141,7 @@ Places one to four catalog emotes with a CPU-only MuJoCo arm. `/robot-emote` has
 when both the robotics and quantum sidecars are configured). The reply is an animated WebP by
 default, or a still PNG strip when `animate` is off.
 
-### `classical`
+### `/robot-emote classical`
 
 Places the emotes you name directly, using the same space-separated syntax and autocomplete as
 `/emote-compose`. Overlays stack on the preceding base.
@@ -127,7 +153,7 @@ Places the emotes you name directly, using the same space-separated syntax and a
 | `diagram` | Boolean | `false` | Attach the telemetry PNG                      |
 | `size`    | Integer | `2`     | Provider image scale (`1`–`4`)                |
 
-### `quantum`
+### `/robot-emote quantum`
 
 Couples Botge's quantum and robotics sidecars without sidecar-to-sidecar calls or classical RNG
 fallback (any quantum sidecar error fails closed ephemerally). Signed circular Fejér displacements

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
 
 from atlas import ATLAS_SIZE, CONDITIONS, REACTIONS, SUBSTRATES, VALID_CONDITIONS, ReactionTemplate
-from depict import render_reaction_png_b64
+from depict import QuantumHuckelSpec, render_chemistry_reaction_png_b64
 from rdkit import Chem
 from rdkit.Chem import Descriptors, rdChemReactions, rdMolDescriptors
 
@@ -113,6 +113,7 @@ class PoolTarget:
     overlay_pool_size: int
     exclude_base_indices: tuple[int, ...] = ()
     include_diagram: bool = True
+    quantum_huckel: QuantumHuckelSpec | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,10 +223,11 @@ class ChemistryEngine:
                 target.exclude_base_indices,
             )
             diagram_b64 = (
-                render_reaction_png_b64(
+                render_chemistry_reaction_png_b64(
                     self._mols[reactant_a],
                     self._mols[reactant_b],
                     product_mol,
+                    quantum_huckel=target.quantum_huckel,
                 )
                 if target.include_diagram
                 else None

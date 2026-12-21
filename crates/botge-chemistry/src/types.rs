@@ -161,8 +161,19 @@ impl fmt::Debug for Secret {
   }
 }
 
+/// Optional Q# Trotterized Hückel-4 π-electron density overlay sent with `POST /v1/react`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct QuantumHuckelRequest {
+  /// Short diagram label (1–64 non-blank characters).
+  pub circuit_label: String,
+  /// Number of first-order Trotter steps (`1..=4`).
+  pub trotter_steps: u8,
+  /// Measured single-site π-electron occupations in `[0.0, 1.0]` summing to `2.0`.
+  pub site_densities: [f64; 4],
+}
+
 /// JSON request payload sent to `POST /v1/react`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReactRequest {
   pub(crate) reactant_a: AtlasIndex,
   pub(crate) reactant_b: AtlasIndex,
@@ -171,6 +182,8 @@ pub struct ReactRequest {
   pub(crate) overlay_pool_size: u32,
   pub(crate) exclude_base_indices: Vec<u32>,
   pub(crate) include_diagram: bool,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub(crate) quantum_huckel: Option<QuantumHuckelRequest>,
 }
 
 /// Strictly decoded JSON response from `POST /v1/react`.

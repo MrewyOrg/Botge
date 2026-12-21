@@ -173,7 +173,8 @@ impl Commands {
     field: &str,
     focused_value: &str,
   ) -> CreateAutocompleteResponse {
-    let options = &command.data.options;
+    let options =
+      subcommand(&command.data.options).map_or(command.data.options.as_slice(), |(_, args)| args);
     let raw_a = string(options, "reactant_a");
     let raw_b = string(options, "reactant_b");
     if field == "condition" && raw_a.is_none() && raw_b.is_none() {

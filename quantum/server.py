@@ -57,6 +57,17 @@ QAOA_MAX_SCHEDULES: Final[int] = 24
 QAOA_GAMMA: Final[float] = 0.75
 QAOA_BETA: Final[float] = -math.pi / 2.0
 QAOA_EXHAUSTED_DETAIL: Final[str] = 'qaoa rejection sampling budget exhausted'
+GROVER_QUBITS: Final[int] = 5
+GROVER_MAX_MASK: Final[int] = 0xFFFF_FFFF
+GROVER_EXHAUSTED_DETAIL: Final[str] = 'grover rejection sampling budget exhausted'
+HUCKEL_QUBITS: Final[int] = 4
+HUCKEL_ELECTRONS: Final[int] = 2
+HUCKEL_DEFAULT_SHOTS: Final[int] = 256
+HUCKEL_MIN_SHOTS: Final[int] = 16
+HUCKEL_MAX_SHOTS: Final[int] = 512
+HUCKEL_MAX_TROTTER_STEPS: Final[int] = 4
+HUCKEL_MAX_PARAM: Final[float] = 4.0
+HUCKEL_EXHAUSTED_DETAIL: Final[str] = 'huckel sampling budget exhausted'
 MIN_POOL_SIZE: Final[int] = 2
 MAX_BASE_POOL_SIZE: Final[int] = 1024
 MAX_OVERLAY_POOL_SIZE: Final[int] = 128
@@ -194,6 +205,70 @@ class QaoaScheduleResponse(BaseModel):
     schedule_index: int
 
 
+class GroverMaskRequest(BaseModel):
+    """Validated JSON payload for `POST /v1/grover-mask`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    mask: Annotated[StrictInt, Field(ge=1, le=GROVER_MAX_MASK)]
+
+
+class GroverMaskResponse(BaseModel):
+    """JSON payload returned by `POST /v1/grover-mask`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    mode: Literal['grover_mask'] = 'grover_mask'
+    qubits: int
+    iterations: int
+    index: int
+
+
+class Huckel4Request(BaseModel):
+    """Validated JSON payload for `POST /v1/huckel4`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    alphas: list[StrictFloat | StrictInt] = Field(
+        min_length=HUCKEL_QUBITS, max_length=HUCKEL_QUBITS
+    )
+    betas: list[StrictFloat | StrictInt] = Field(
+        min_length=HUCKEL_QUBITS - 1, max_length=HUCKEL_QUBITS - 1
+    )
+    dt: StrictFloat | StrictInt
+    trotter_steps: Annotated[StrictInt, Field(ge=1, le=HUCKEL_MAX_TROTTER_STEPS)] = 3
+    shots: Annotated[StrictInt, Field(ge=HUCKEL_MIN_SHOTS, le=HUCKEL_MAX_SHOTS)] = (
+        HUCKEL_DEFAULT_SHOTS
+    )
+
+    @model_validator(mode='after')
+    def enforce_finite_bounds(self) -> Self:
+        """Validate finite Huckel Coulomb/hopping parameters and step size."""
+        for value in (*self.alphas, *self.betas):
+            num = float(value)
+            if not math.isfinite(num) or not -HUCKEL_MAX_PARAM <= num <= HUCKEL_MAX_PARAM:
+                msg = 'Huckel parameters must be finite in [-4.0, 4.0]'
+                raise ValueError(msg)
+        dt_val = float(self.dt)
+        if not math.isfinite(dt_val) or not 0.0 < dt_val <= 1.0:
+            msg = 'dt must be finite in (0.0, 1.0]'
+            raise ValueError(msg)
+        return self
+
+
+class Huckel4Response(BaseModel):
+    """JSON payload returned by `POST /v1/huckel4`."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    mode: Literal['huckel4'] = 'huckel4'
+    qubits: int
+    trotter_steps: int
+    shots: int
+    site_densities: list[float]
+    total_electrons: float
+
+
 class TalbotRequest(BaseModel):
     """Validated JSON payload for `POST /v1/talbot`."""
 
@@ -296,8 +371,32 @@ class ShotRunner(Protocol):
     def run_qaoa(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
         """Execute `shots` of `SampleQaoaSchedule` and return raw shot results."""
 
+    def run_grover(self, shots: int, walsh: list[float], iterations: int) -> object:
+        """Execute `shots` of `SampleGroverMask5` and return raw shot results."""
+
+    def run_huckel(
+        self,
+        shots: int,
+        alphas: list[float],
+        betas: list[float],
+        dt: float,
+        trotter_steps: int,
+    ) -> object:
+        """Execute `shots` of `SampleHuckel4` and return raw shot results."""
+
     def close(self) -> None:
         """Release any thread or simulator resources held by the runner."""
+
+
+@dataclass(frozen=True, slots=True)
+class _QSharpHandles:
+    run_fn: Callable[..., object]
+    entangle: object
+    talbot: object
+    quad: object
+    qaoa: object
+    grover: object
+    huckel: object
 
 
 class QSharpEntangleRunner:
@@ -311,11 +410,7 @@ class QSharpEntangleRunner:
         """Prepare an uninitialized runner bound to `project_root`."""
         self._project_root = project_root
         self._executor: ThreadPoolExecutor | None = None
-        self._run_fn: Callable[..., object] | None = None
-        self._callable: object | None = None
-        self._talbot_callable: object | None = None
-        self._quad_callable: object | None = None
-        self._qaoa_callable: object | None = None
+        self._handles: _QSharpHandles | None = None
         self._result_type: type | None = None
 
     @property
@@ -331,21 +426,9 @@ class QSharpEntangleRunner:
             self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='qdk-worker')
         return self._executor
 
-    def _init_on_worker(self) -> tuple[Callable[..., object], object, object, object, object]:
-        if (
-            self._run_fn is not None
-            and self._callable is not None
-            and self._talbot_callable is not None
-            and self._quad_callable is not None
-            and self._qaoa_callable is not None
-        ):
-            return (
-                self._run_fn,
-                self._callable,
-                self._talbot_callable,
-                self._quad_callable,
-                self._qaoa_callable,
-            )
+    def _init_on_worker(self) -> _QSharpHandles:
+        if self._handles is not None:
+            return self._handles
         os.environ['QDK_PYTHON_TELEMETRY'] = 'none'
         from qdk import qsharp  # noqa: PLC0415  # pyright: ignore[reportMissingTypeStubs]
 
@@ -356,51 +439,59 @@ class QSharpEntangleRunner:
         from qdk.code.BotgeQuantum import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
             EntangleQuad,  # pyright: ignore[reportUnknownVariableType]
             EntangleStack,  # pyright: ignore[reportUnknownVariableType]
+            SampleGroverMask5,  # pyright: ignore[reportUnknownVariableType]
+            SampleHuckel4,  # pyright: ignore[reportUnknownVariableType]
             SampleQaoaSchedule,  # pyright: ignore[reportUnknownVariableType]
             SampleTalbot2D,  # pyright: ignore[reportUnknownVariableType]
         )
 
-        self._run_fn = cast(
-            'Callable[..., object]',
-            qsharp.run,  # pyright: ignore[reportUnknownMemberType]
+        self._handles = _QSharpHandles(
+            run_fn=cast('Callable[..., object]', qsharp.run),  # pyright: ignore[reportUnknownMemberType]
+            entangle=cast('object', EntangleStack),
+            talbot=cast('object', SampleTalbot2D),
+            quad=cast('object', EntangleQuad),
+            qaoa=cast('object', SampleQaoaSchedule),
+            grover=cast('object', SampleGroverMask5),
+            huckel=cast('object', SampleHuckel4),
         )
-        self._callable = cast('object', EntangleStack)
-        self._talbot_callable = cast('object', SampleTalbot2D)
-        self._quad_callable = cast('object', EntangleQuad)
-        self._qaoa_callable = cast('object', SampleQaoaSchedule)
         self._result_type = cast('type', qsharp.Result)
-        return (
-            self._run_fn,
-            self._callable,
-            self._talbot_callable,
-            self._quad_callable,
-            self._qaoa_callable,
-        )
+        return self._handles
 
     def _run_on_worker(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
-        run_fn, callable_obj, _, _, _ = self._init_on_worker()
-        return run_fn(callable_obj, shots, base_bits, overlay_bits, steps)
+        handles = self._init_on_worker()
+        return handles.run_fn(handles.entangle, shots, base_bits, overlay_bits, steps)
 
     def _run_talbot_on_worker(self, shots: int, bits: int, tau: float) -> object:
-        run_fn, _, talbot_callable, _, _ = self._init_on_worker()
-        return run_fn(talbot_callable, shots, bits, tau)
+        handles = self._init_on_worker()
+        return handles.run_fn(handles.talbot, shots, bits, tau)
 
     def _run_quad_on_worker(
         self, shots: int, base_bits: int, overlay_bits: int, steps: int
     ) -> object:
-        run_fn, _, _, quad_callable, _ = self._init_on_worker()
-        return run_fn(quad_callable, shots, base_bits, overlay_bits, steps)
+        handles = self._init_on_worker()
+        return handles.run_fn(handles.quad, shots, base_bits, overlay_bits, steps)
 
     def _run_qaoa_on_worker(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
-        run_fn, _, _, _, qaoa_callable = self._init_on_worker()
-        return run_fn(qaoa_callable, shots, bits, walsh, beta)
+        handles = self._init_on_worker()
+        return handles.run_fn(handles.qaoa, shots, bits, walsh, beta)
+
+    def _run_grover_on_worker(self, shots: int, walsh: list[float], iterations: int) -> object:
+        handles = self._init_on_worker()
+        return handles.run_fn(handles.grover, shots, walsh, iterations)
+
+    def _run_huckel_on_worker(
+        self,
+        shots: int,
+        alphas: list[float],
+        betas: list[float],
+        dt: float,
+        trotter_steps: int,
+    ) -> object:
+        handles = self._init_on_worker()
+        return handles.run_fn(handles.huckel, shots, alphas, betas, dt, trotter_steps)
 
     def _reset_on_worker(self) -> None:
-        self._run_fn = None
-        self._callable = None
-        self._talbot_callable = None
-        self._quad_callable = None
-        self._qaoa_callable = None
+        self._handles = None
         interp_mod = sys.modules.get('qdk._interpreter')
         if interp_mod is not None:
             clear_code = interp_mod.__dict__.get('_clear_code_module')
@@ -437,6 +528,29 @@ class QSharpEntangleRunner:
         """Invoke `qsharp.run(SampleQaoaSchedule, ...)` on the Q# worker thread."""
         return (
             self._get_executor().submit(self._run_qaoa_on_worker, shots, bits, walsh, beta).result()
+        )
+
+    def run_grover(self, shots: int, walsh: list[float], iterations: int) -> object:
+        """Invoke `qsharp.run(SampleGroverMask5, ...)` on the Q# worker thread."""
+        return (
+            self._get_executor()
+            .submit(self._run_grover_on_worker, shots, walsh, iterations)
+            .result()
+        )
+
+    def run_huckel(
+        self,
+        shots: int,
+        alphas: list[float],
+        betas: list[float],
+        dt: float,
+        trotter_steps: int,
+    ) -> object:
+        """Invoke `qsharp.run(SampleHuckel4, ...)` on the Q# worker thread."""
+        return (
+            self._get_executor()
+            .submit(self._run_huckel_on_worker, shots, alphas, betas, dt, trotter_steps)
+            .result()
         )
 
     def close(self) -> None:
@@ -556,6 +670,102 @@ def _qaoa_walsh(costs: list[float]) -> tuple[int, list[float]]:
     normalized = [0.0 if span == 0.0 else (c - c_min) / span for c in costs]
     normalized.extend([1.0] * (size - count))
     return bits, _fwht([QAOA_GAMMA * value for value in normalized])[1:]
+
+
+def grover_iterations(count: int) -> int:
+    """Return the optimal 5-qubit Grover iteration count for `count` marked items."""
+    if count == 1:
+        return 4
+    if count == 2:  # noqa: PLR2004
+        return 3
+    if count in (3, 4):
+        return 2
+    if 5 <= count <= 13:  # noqa: PLR2004
+        return 1
+    return 0
+
+
+def _grover_walsh(mask: int) -> list[float]:
+    """Compute the 31 non-constant Walsh coefficients of `pi * mask[x]`."""
+    return _fwht([math.pi if (mask >> x) & 1 else 0.0 for x in range(1 << GROVER_QUBITS)])[1:]
+
+
+def sample_grover_mask(
+    request: GroverMaskRequest,
+    runner: ShotRunner,
+    lock: SamplingLock,
+    *,
+    deadline: float | None = None,
+    clock: Callable[[], float] | None = None,
+) -> GroverMaskResponse:
+    """Rejection-sample one marked index from 5-qubit Grover search over `request.mask`."""
+    mask = int(request.mask)
+    iterations = grover_iterations(mask.bit_count())
+    walsh = _grover_walsh(mask)
+
+    def _accept(raw_shot: object, result_type: type) -> GroverMaskResponse | None:
+        idx = decode_register(raw_shot, GROVER_QUBITS, result_type)
+        if (mask >> idx) & 1:
+            return GroverMaskResponse(qubits=GROVER_QUBITS, iterations=iterations, index=idx)
+        return None
+
+    return _sample_with_lock(
+        lambda: runner.run_grover(BATCH_SHOTS, walsh, iterations),
+        _accept,
+        _SampleBudget(runner, lock, GROVER_EXHAUSTED_DETAIL, deadline, clock),
+    )
+
+
+def sample_huckel4(
+    request: Huckel4Request,
+    runner: ShotRunner,
+    lock: SamplingLock,
+    *,
+    deadline: float | None = None,
+    clock: Callable[[], float] | None = None,
+) -> Huckel4Response:
+    """Measure the half-filled 4-site Trotterized Huckel state under the bounded lock."""
+    now = time.monotonic if clock is None else clock
+    alphas = [float(value) for value in request.alphas]
+    betas = [float(value) for value in request.betas]
+    dt_val = float(request.dt)
+    if not lock.acquire(timeout=QUEUE_WAIT_SECONDS):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=BUSY_DETAIL)
+    try:
+        limit = now() + SAMPLE_DEADLINE_SECONDS if deadline is None else deadline
+        if now() >= limit:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=HUCKEL_EXHAUSTED_DETAIL,
+            )
+        batch = runner.run_huckel(request.shots, alphas, betas, dt_val, request.trotter_steps)
+        if not isinstance(batch, list):
+            msg = 'Expected list of shots from Q# runner'
+            raise TypeError(msg)
+        raw_shots = cast('list[object]', batch)
+        if len(raw_shots) != request.shots:
+            msg = f'Expected {request.shots} Huckel shots, got {len(raw_shots)}'
+            raise ValueError(msg)
+        result_type = runner.result_type
+        counts = [0] * HUCKEL_QUBITS
+        for raw_shot in raw_shots:
+            state = decode_register(raw_shot, HUCKEL_QUBITS, result_type)
+            if state.bit_count() != HUCKEL_ELECTRONS:
+                msg = f'Huckel shot violated 2-electron conservation: {state:#06b}'
+                raise ValueError(msg)
+            for site in range(HUCKEL_QUBITS):
+                if (state >> site) & 1:
+                    counts[site] += 1
+    finally:
+        lock.release()
+    densities = [count / float(request.shots) for count in counts]
+    return Huckel4Response(
+        qubits=HUCKEL_QUBITS,
+        trotter_steps=request.trotter_steps,
+        shots=request.shots,
+        site_densities=densities,
+        total_electrons=sum(densities),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -965,6 +1175,16 @@ def create_app(
     def qaoa_schedule(payload: QaoaScheduleRequest) -> QaoaScheduleResponse:
         """Sample one legal pick-and-place schedule index via GM-QAOA-1."""
         return sample_qaoa_schedule(payload, active_runner, run_lock)
+
+    @application.post('/v1/grover-mask')
+    def grover_mask(payload: GroverMaskRequest) -> GroverMaskResponse:
+        """Sample one marked index from 5-qubit Grover search over a 32-bit mask."""
+        return sample_grover_mask(payload, active_runner, run_lock)
+
+    @application.post('/v1/huckel4')
+    def huckel4(payload: Huckel4Request) -> Huckel4Response:
+        """Sample pi-electron site densities from the 4-site Trotterized Huckel circuit."""
+        return sample_huckel4(payload, active_runner, run_lock)
 
     return application
 

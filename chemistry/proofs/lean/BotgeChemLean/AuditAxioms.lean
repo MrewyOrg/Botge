@@ -30,7 +30,8 @@ def texLabels : List (String × List Name) := [
   ("thm:commutativity", [`BotgeChemLean.thm_4_1_canonPair_comm, `BotgeChemLean.thm_4_1_eval_comm]),
   ("thm:projection", [`BotgeChemLean.thm_4_2_projection_bounds,
     `BotgeChemLean.thm_4_2_projection_avoids]),
-  ("prop:chem-certificate", [`BotgeChemLean.prop_5_1_table_totals])]
+  ("prop:chem-certificate", [`BotgeChemLean.prop_5_1_table_totals]),
+  ("thm:chem-grover-coverage", [`BotgeChemLean.thm_chem_grover_coverage])]
 
 /-- Whether a declaration belongs to a `BotgeChemLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

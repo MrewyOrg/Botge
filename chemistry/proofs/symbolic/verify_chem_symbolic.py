@@ -114,11 +114,70 @@ def commutativity_z3_holds() -> bool:
     return bool(solver.check() == z3.unsat)
 
 
+def atlas_masks() -> tuple[list[int], list[int], list[int], list[int]]:
+    """Return `(heat, acid, base, pd)` 32-substrate compatibility bitmasks."""
+    heat_map: dict[int, int] = {
+        **dict.fromkeys((0, 1, 2, 3), 0x000000F0),
+        **dict.fromkeys((4, 5, 6, 7), 0x0000000F),
+    }
+    acid_map: dict[int, int] = {
+        **dict.fromkeys((7, 18, 19, 20, 21, 30), 0x0001C000),
+        **dict.fromkeys((8, 9, 10), 0x00003800),
+        **dict.fromkeys((11, 12, 13), 0x00000700),
+        **dict.fromkeys((14, 15, 16), 0x403C0080),
+    }
+    base_map: dict[int, int] = {
+        **dict.fromkeys((5, 6), 0xC0000000),
+        7: 0xC01C0000,
+        **dict.fromkeys((11, 12, 13), 0x03000000),
+        **dict.fromkeys((14, 15, 16, 17), 0x00C00000),
+        **dict.fromkeys((18, 19), 0xC03C0080),
+        20: 0xC02C0080,
+        21: 0x001C0000,
+        **dict.fromkeys((22, 23), 0x0003C000),
+        **dict.fromkeys((24, 25), 0x00003800),
+        **dict.fromkeys((30, 31), 0x001C00E0),
+    }
+    pd_map: dict[int, int] = {
+        **dict.fromkeys((26, 27), 0x30000000),
+        **dict.fromkeys((28, 29), 0x0C000000),
+    }
+    heat = [heat_map.get(i, 0) for i in range(ATLAS_SIZE)]
+    acid = [acid_map.get(i, 0) for i in range(ATLAS_SIZE)]
+    base = [base_map.get(i, 0) for i in range(ATLAS_SIZE)]
+    pd = [pd_map.get(i, 0) for i in range(ATLAS_SIZE)]
+    return heat, acid, base, pd
+
+
+def verify_grover_coverage_z3(
+    masks: tuple[list[int], list[int], list[int], list[int]] | None = None,
+) -> bool:
+    """Verify all 32 substrates have `1 <= popcount <= 12` and disjoint explicit masks."""
+    heat, acid, base, pd = atlas_masks() if masks is None else masks
+    auto = [heat[i] | acid[i] | base[i] | pd[i] for i in range(ATLAS_SIZE)]
+    total = sum(m.bit_count() for m in auto)
+    if total != 166:  # noqa: PLR2004
+        return False
+    for i in range(ATLAS_SIZE):
+        if not (1 <= auto[i].bit_count() <= 12):  # noqa: PLR2004
+            return False
+        row_masks = (heat[i], acid[i], base[i], pd[i])
+        for x in range(4):
+            for y in range(x + 1, 4):
+                if row_masks[x] & row_masks[y]:
+                    return False
+        for j in range(ATLAS_SIZE):
+            if bool((auto[i] >> j) & 1) != bool((auto[j] >> i) & 1):
+                return False
+    return True
+
+
 def main() -> None:
     """Run all chemistry symbolic and SMT verification checks."""
     verify_stoichiometry_sympy()
     require(condition=projection_bounds_hold(), message='Theorem 4.2 Z3 check failed')
     require(condition=commutativity_z3_holds(), message='Theorem 4.1 Z3 check failed')
+    require(condition=verify_grover_coverage_z3(), message='Grover-5 coverage check failed')
     print('All chemistry SymPy and Z3 checks passed.')
 
 

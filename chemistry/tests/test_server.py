@@ -1,6 +1,7 @@
 """Offline and RDKit-backed HTTP tests for the Botge chemistry sidecar."""
 
 import base64
+import struct
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -110,6 +111,61 @@ class ServerTests(unittest.TestCase):
             self.assertNotIn(body['base_index'], (0, 1))
             b64 = cast('str', body['diagram_png_b64'])
             self.assertTrue(base64.b64decode(b64, validate=True).startswith(b'\x89PNG\r\n\x1a\n'))
+
+            qres = client.post(
+                '/v1/react',
+                json={
+                    'reactant_a': 0,
+                    'reactant_b': 4,
+                    'condition': 'heat',
+                    'base_pool_size': 16,
+                    'overlay_pool_size': 8,
+                    'include_diagram': True,
+                    'quantum_huckel': {
+                        'circuit_label': 'Q# Huckel-4',
+                        'trotter_steps': 2,
+                        'site_densities': [0.5, 0.5, 0.5, 0.5],
+                    },
+                },
+            )
+            self.assertEqual(qres.status_code, 200)
+            qraw = base64.b64decode(cast('str', qres.json()['diagram_png_b64']), validate=True)
+            self.assertTrue(qraw.startswith(b'\x89PNG\r\n\x1a\n'))
+            self.assertEqual(struct.unpack('>II', qraw[16:24]), (320, 160))
+
+            for bad_huckel in (
+                {'circuit_label': '   ', 'trotter_steps': 2, 'site_densities': [0.5] * 4},
+                {'circuit_label': 'ok', 'trotter_steps': 0, 'site_densities': [0.5] * 4},
+                {'circuit_label': 'ok', 'trotter_steps': 5, 'site_densities': [0.5] * 4},
+                {
+                    'circuit_label': 'ok',
+                    'trotter_steps': 2,
+                    'site_densities': [1.2, 0.4, 0.2, 0.2],
+                },
+                {
+                    'circuit_label': 'ok',
+                    'trotter_steps': 2,
+                    'site_densities': [0.4, 0.4, 0.4, 0.4],
+                },
+                {
+                    'circuit_label': 'ok',
+                    'trotter_steps': 2,
+                    'site_densities': [0.5] * 4,
+                    'extra': 1,
+                },
+            ):
+                with self.subTest(bad_huckel=bad_huckel):
+                    bad = client.post(
+                        '/v1/react',
+                        json={
+                            'reactant_a': 0,
+                            'reactant_b': 4,
+                            'base_pool_size': 16,
+                            'overlay_pool_size': 8,
+                            'quantum_huckel': bad_huckel,
+                        },
+                    )
+                    self.assertEqual(bad.status_code, 422)
 
     def test_all_conditions_and_no_reaction_hints(self) -> None:
         """Every condition branch serializes cleanly and wrong conditions return hints."""

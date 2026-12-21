@@ -10,6 +10,9 @@ import BotgeQuantum.MeasureLevelOverlap;
 import BotgeQuantum.PrepareGeneralizedBell;
 import BotgeQuantum.PrepareSpectralGHZ4;
 import BotgeQuantum.SampleQaoaSchedule;
+import BotgeQuantum.SampleGroverMask5;
+import BotgeQuantum.PrepareHuckel4;
+import BotgeQuantum.SampleHuckel4;
 import BotgeQuantum.SampleSpectralBellCHSH;
 import BotgeQuantum.SampleTalbot2D;
 import BotgeQuantum.ShiftAtLevel;
@@ -204,5 +207,39 @@ operation TestSampleQaoaScheduleAndAdjoint() : Unit {
         for res in MResetEachZ(reg) {
             Fact(res == Zero, "Expected QAOA register reset to Zero.");
         }
+    }
+}
+
+/// # Summary
+/// Exercises 5-qubit Grover mask sampling for both zero and positive iteration counts.
+@Test()
+operation TestSampleGroverMask5AndZeroIter() : Unit {
+    let walsh = [0.1, size = 31];
+    Fact(Length(SampleGroverMask5(walsh, 0)) == 5, "Expected 5 bits at 0 iterations.");
+    Fact(Length(SampleGroverMask5(walsh, 2)) == 5, "Expected 5 bits at 2 iterations.");
+}
+
+/// # Summary
+/// Verifies 4-site Trotterized Huckel adjoint identity and exact 2-electron conservation.
+@Test()
+operation TestSampleHuckel4ConservationAndAdjoint() : Unit {
+    let alphas = [0.5, 0.0, 0.0, 1.0];
+    let betas = [1.0, 0.8, 1.0];
+    use reg = Qubit[4];
+    PrepareHuckel4(reg, alphas, betas, 0.35, 1);
+    Adjoint PrepareHuckel4(reg, alphas, betas, 0.35, 1);
+    for res in MResetEachZ(reg) {
+        Fact(res == Zero, "Expected Huckel register reset to Zero.");
+    }
+    for steps in [1, 4] {
+        let bits = SampleHuckel4(alphas, betas, 0.35, steps);
+        Fact(Length(bits) == 4, "Expected 4 orbital bits.");
+        mutable count = 0;
+        for b in bits {
+            if b == One {
+                count += 1;
+            }
+        }
+        Fact(count == 2, "Huckel evolution must conserve 2 pi electrons.");
     }
 }

@@ -29,6 +29,8 @@ public import BotgeLean.Entropy
 public import BotgeLean.FejerAnalysis
 public import BotgeLean.FixedInterval
 public import BotgeLean.Fourier
+public import BotgeLean.GroverMask
+public import BotgeLean.HuckelTrotter
 public import BotgeLean.KernelEval
 public import BotgeLean.MetaplecticClifford
 public import BotgeLean.Paper
