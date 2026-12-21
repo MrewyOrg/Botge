@@ -465,3 +465,86 @@ async fn posts_quad_and_qaoa_requests_and_maps_exhaustion() -> Result<()> {
   assert!(text.contains("quantum qaoa sidecar request failed"));
   Ok(())
 }
+
+#[tokio::test]
+async fn posts_grover_and_huckel_requests_and_maps_exhaustion() -> Result<()> {
+  let router = Router::new()
+    .route(
+      "/v1/grover-mask",
+      post(|| async {
+        (
+          AxumStatus::OK,
+          json!({
+            "mode": "grover_mask",
+            "qubits": 5,
+            "iterations": 3,
+            "index": 5
+          })
+          .to_string(),
+        )
+      }),
+    )
+    .route(
+      "/v1/huckel4",
+      post(|| async {
+        (
+          AxumStatus::OK,
+          json!({
+            "mode": "huckel4",
+            "qubits": 4,
+            "trotter_steps": 3,
+            "shots": 256,
+            "site_densities": [0.5, 0.5, 0.5, 0.5],
+            "total_electrons": 2.0
+          })
+          .to_string(),
+        )
+      }),
+    );
+  let server = TestServer::start(router).await?;
+  let client = QuantumClient::new(&server.origin, None)?;
+  let grover_req = GroverMaskRequest { mask: 0b1010_0000 };
+  let grover = client.grover_mask(&grover_req).await?;
+  assert_eq!((grover.qubits, grover.iterations, grover.index), (5, 3, 5));
+  let huckel_req = Huckel4Request {
+    alphas: [0.0; 4],
+    betas: [1.0, 0.8, 1.0],
+    dt: 0.35,
+    trotter_steps: 3,
+    shots: 256,
+  };
+  let huckel = client.huckel4(&huckel_req).await?;
+  assert_eq!(huckel.qubits, 4);
+  assert!((huckel.total_electrons - 2.0).abs() < 1e-12);
+
+  let exhausted = Router::new()
+    .route(
+      "/v1/grover-mask",
+      post(|| async {
+        (
+          AxumStatus::SERVICE_UNAVAILABLE,
+          json!({"detail": GROVER_EXHAUSTED_DETAIL}).to_string(),
+        )
+      }),
+    )
+    .route(
+      "/v1/huckel4",
+      post(|| async {
+        (
+          AxumStatus::SERVICE_UNAVAILABLE,
+          json!({"detail": HUCKEL_EXHAUSTED_DETAIL}).to_string(),
+        )
+      }),
+    );
+  let ex_server = TestServer::start(exhausted).await?;
+  let ex_client = QuantumClient::new(&ex_server.origin, None)?;
+  assert_eq!(
+    ex_client.grover_mask(&grover_req).await,
+    Err(QuantumError::Exhausted)
+  );
+  assert_eq!(
+    ex_client.huckel4(&huckel_req).await,
+    Err(QuantumError::Exhausted)
+  );
+  Ok(())
+}

@@ -125,6 +125,8 @@ class StubRunner:
         self.talbot_calls: list[tuple[int, int, float]] = []
         self.quad_calls: list[tuple[int, int, int, int]] = []
         self.qaoa_calls: list[tuple[int, int, list[float], float]] = []
+        self.grover_calls: list[tuple[int, list[float], int]] = []
+        self.huckel_calls: list[tuple[int, list[float], list[float], float, int]] = []
         self.initialized = 0
         self.closed = 0
         self.active = 0
@@ -215,6 +217,45 @@ class StubRunner:
             if self.batches:
                 return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
             return [register(0, bits) for _ in range(shots)]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_grover(self, shots: int, walsh: list[float], iterations: int) -> object:
+        """Track Grover calls and return deterministic scripted 5-qubit draws."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.grover_calls.append((shots, list(walsh), iterations))
+        try:
+            if self.error is not None:
+                raise self.error
+            if self.batches:
+                return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
+            return [register(0, 5) for _ in range(shots)]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_huckel(
+        self,
+        shots: int,
+        alphas: list[float],
+        betas: list[float],
+        dt: float,
+        trotter_steps: int,
+    ) -> object:
+        """Track Huckel calls and return deterministic scripted 4-qubit draws."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.huckel_calls.append((shots, list(alphas), list(betas), dt, trotter_steps))
+        try:
+            if self.error is not None:
+                raise self.error
+            if self.batches:
+                return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
+            return [register(0b0011, 4) for _ in range(shots)]
         finally:
             with self._state_lock:
                 self.active -= 1
@@ -782,6 +823,91 @@ class SidecarApiTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             server.sample_qaoa_schedule(qaoa_req, bad_runner, lock)
 
+    def test_grover_and_huckel_validation_and_guards(self) -> None:
+        """Validate /v1/grover-mask and /v1/huckel4 bounds, rejection, and conservation."""
+        self.assertEqual(
+            [server.grover_iterations(c) for c in (1, 2, 3, 4, 5, 13, 14)],
+            [4, 3, 2, 2, 1, 1, 0],
+        )
+        grover_stub = StubRunner([[register(0, 5)], [register(5, 5)]])
+        app = server.create_app(secret=TEST_SECRET, runner=grover_stub)
+        with client_for(app) as client:
+            self.assertEqual(client.post('/v1/grover-mask', json={'mask': 0}).status_code, 422)
+            resp = client.post('/v1/grover-mask', json={'mask': 0b1010_0000})
+            self.assertEqual(resp.status_code, 200, resp.text)
+            self.assertEqual(
+                resp.json(),
+                {'mode': 'grover_mask', 'qubits': 5, 'iterations': 3, 'index': 5},
+            )
+            self.assertEqual(len(grover_stub.grover_calls), 2)
+
+        huckel_shots = [register(0b0011, 4) for _ in range(8)] + [
+            register(0b1100, 4) for _ in range(8)
+        ]
+        huckel_stub = StubRunner([huckel_shots])
+        happ = server.create_app(secret=TEST_SECRET, runner=huckel_stub)
+        with client_for(happ) as client:
+            bad = {
+                'alphas': [5.0, 0.0, 0.0, 0.0],
+                'betas': [1.0, 0.8, 1.0],
+                'dt': 0.35,
+            }
+            self.assertEqual(client.post('/v1/huckel4', json=bad).status_code, 422)
+            bad_dt = {
+                'alphas': [0.0, 0.0, 0.0, 0.0],
+                'betas': [1.0, 0.8, 1.0],
+                'dt': 0.0,
+            }
+            self.assertEqual(client.post('/v1/huckel4', json=bad_dt).status_code, 422)
+            ok = client.post(
+                '/v1/huckel4',
+                json={
+                    'alphas': [0.0, 0.0, 0.0, 0.0],
+                    'betas': [1.0, 0.8, 1.0],
+                    'dt': 0.35,
+                    'trotter_steps': 3,
+                    'shots': 16,
+                },
+            )
+            self.assertEqual(ok.status_code, 200, ok.text)
+            self.assertEqual(
+                ok.json(),
+                {
+                    'mode': 'huckel4',
+                    'qubits': 4,
+                    'trotter_steps': 3,
+                    'shots': 16,
+                    'site_densities': [0.5, 0.5, 0.5, 0.5],
+                    'total_electrons': 2.0,
+                },
+            )
+
+        req = server.Huckel4Request(
+            alphas=[0.0, 0.0, 0.0, 0.0],
+            betas=[1.0, 0.8, 1.0],
+            dt=0.35,
+            trotter_steps=3,
+            shots=16,
+        )
+        lock = threading.Lock()
+        with self.assertRaises(HTTPException) as exp:
+            server.sample_huckel4(req, huckel_stub, lock, deadline=1.0, clock=lambda: 1.0)
+        self.assertEqual(exp.exception.detail, server.HUCKEL_EXHAUSTED_DETAIL)
+        with patch.object(server, 'QUEUE_WAIT_SECONDS', 0.01), lock:
+            with self.assertRaises(HTTPException) as busy:
+                server.sample_huckel4(req, huckel_stub, lock)
+            self.assertEqual(busy.exception.detail, server.BUSY_DETAIL)
+        with self.assertRaises(TypeError):
+            server.sample_huckel4(req, StubRunner(['bad']), lock)
+        with self.assertRaises(ValueError):
+            server.sample_huckel4(req, StubRunner([[register(0b0011, 4)]]), lock)
+        with self.assertRaises(ValueError):
+            server.sample_huckel4(
+                req,
+                StubRunner([[register(0b0001, 4) for _ in range(16)]]),
+                lock,
+            )
+
 
 class LiveQSharpSidecarTests(unittest.TestCase):
     """Exercise the real `QSharpEntangleRunner` lifecycle and sampling bounds."""
@@ -913,6 +1039,30 @@ class LiveQSharpSidecarTests(unittest.TestCase):
             self.assertEqual(qaoa_body['mode'], 'qaoa_schedule')
             self.assertEqual(qaoa_body['qubits'], 3)
             self.assertIn(qaoa_body['schedule_index'], range(6))
+
+            grover_resp = client.post('/v1/grover-mask', json={'mask': 0x0000_00FF})
+            self.assertEqual(grover_resp.status_code, 200, grover_resp.text)
+            grover_body = grover_resp.json()
+            self.assertEqual(grover_body['mode'], 'grover_mask')
+            self.assertEqual(grover_body['qubits'], 5)
+            self.assertEqual(grover_body['iterations'], 1)
+            self.assertIn(grover_body['index'], range(8))
+
+            huckel_resp = client.post(
+                '/v1/huckel4',
+                json={
+                    'alphas': [0.5, 0.0, 0.0, 1.0],
+                    'betas': [1.0, 0.8, 1.0],
+                    'dt': 0.35,
+                    'trotter_steps': 3,
+                    'shots': 64,
+                },
+            )
+            self.assertEqual(huckel_resp.status_code, 200, huckel_resp.text)
+            huckel_body = huckel_resp.json()
+            self.assertEqual(huckel_body['mode'], 'huckel4')
+            self.assertEqual(huckel_body['qubits'], 4)
+            self.assertAlmostEqual(float(str(huckel_body['total_electrons'])), 2.0, places=9)
 
 
 if __name__ == '__main__':
