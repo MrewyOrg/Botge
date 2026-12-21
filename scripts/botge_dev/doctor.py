@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Annotated, Protocol
 import cyclopts
 
 from botge_dev.core.paths import repo_root
+from botge_dev.proofs.common import STRICT_LEAN_ROOTS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -28,11 +29,8 @@ if TYPE_CHECKING:
 MIN_FFMPEG_MAJOR = 9
 # The iOS app targets iOS 27, which needs this Xcode release or later.
 MIN_XCODE_MAJOR = 27
-LEAN_TOOLCHAIN_FILES: tuple[str, ...] = (
-    'proofs/lean/lean-toolchain',
-    'quantum/proofs/lean/lean-toolchain',
-    'chemistry/proofs/lean/lean-toolchain',
-    'analysis/proofs/lean/lean-toolchain',
+LEAN_TOOLCHAIN_FILES: tuple[str, ...] = tuple(
+    f'{lean_root.as_posix()}/lean-toolchain' for lean_root in STRICT_LEAN_ROOTS
 )
 type Command = tuple[str, ...]
 type Runner = Callable[[Command], Result]

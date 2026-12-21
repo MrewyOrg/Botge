@@ -145,6 +145,7 @@ jobs:
         with:
           cache-name: proofs-rust
           cache-paths: target/release
+          save: 'false'
 
       - name: Set up Python
         uses: $/.github/actions/python-setup

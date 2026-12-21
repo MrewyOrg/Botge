@@ -620,6 +620,15 @@ STRICT_LEAN_ROOTS: tuple[Path, ...] = (
     Path('pqc/proofs/lean'),
 )
 
+SYMBOLIC_PROOF_DIRS: tuple[str, ...] = (
+    'analysis/proofs/symbolic',
+    'quantum/proofs/symbolic',
+    'chemistry/proofs/symbolic',
+    'robotics/proofs/symbolic',
+    'orbital/proofs/symbolic',
+    'pqc/proofs/symbolic',
+)
+
 
 LEAN_MAP_BLOCK = re.compile(
     r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[(.*?)\]', re.DOTALL

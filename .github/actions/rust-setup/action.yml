@@ -22,7 +22,8 @@ inputs:
   save:
     description: >-
       When to save the caches: auto saves only on dev, which pull requests into dev restore from;
-      true also saves on other refs, for workflows whose caches only they use.
+      true also saves on other refs, for workflows whose caches only they use; false never saves
+      (for shared caches warmed centrally by warm-caches.yml).
     required: false
     default: auto
 
@@ -46,6 +47,7 @@ runs:
       run: |
         case "$SAVE" in
           true) save=true ;;
+          false) save=false ;;
           auto) if [ "$REF" = 'refs/heads/dev' ]; then save=true; else save=false; fi ;;
           *)
             printf 'Unknown save mode: %s\n' "$SAVE" >&2
