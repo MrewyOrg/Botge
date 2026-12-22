@@ -47,10 +47,11 @@ own run, so a later push does not cancel the previous commit. Rust stays on that
 manual `workflow_dispatch` runs execute all 21 CI stages unfiltered, including iOS Lockdown Mode,
 Web/Go, Science/Proofs, and Tooling. `core-proofs` always runs `--paranoid` multi-kernel Lean
 verification, while `main` PRs, weekly schedule runs, and manual dispatches also enable `--paranoid`
-across `quantum-proofs`, `chemistry-proofs`, `analysis-proofs`, `robotics-proofs`, `orbital-proofs`,
-and `pqc-proofs`. `_ci-science.yml` runs those six Mathlib suites as one matrix job (sharing the
-`proofs-rust` `target/release` cache with `--skip-rust-lint`, since `_ci-rust.yml` already checks
-`fmt` and `clippy` workspace-wide) and all five sidecars as one matrix job calling
+across `quantum-proofs`, `chemistry-proofs`, `analysis-proofs`, `analysis2-proofs`,
+`robotics-proofs`, `orbital-proofs`, and `pqc-proofs`. `_ci-science.yml` runs those seven Mathlib
+suites as one matrix job (sharing the `proofs-rust` `target/release` cache with `--skip-rust-lint`,
+since `_ci-rust.yml` already checks `fmt` and `clippy` workspace-wide; pure-Lean `analysis2` skips
+Rust setup) and all five sidecars as one matrix job calling
 `.venv/bin/botge-dev quality sidecar <name>`.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so

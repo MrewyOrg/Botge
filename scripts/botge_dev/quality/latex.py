@@ -21,6 +21,7 @@ TEX_FILES = (
     'quantum/docs/botge-quantum.tex',
     'chemistry/docs/botge-chemistry.tex',
     'analysis/docs/botge-analysis.tex',
+    'analysis2/docs/botge-analysis2.tex',
     'robotics/docs/botge-robotics.tex',
     'orbital/docs/botge-orbital.tex',
     'pqc/docs/botge-pqc.tex',

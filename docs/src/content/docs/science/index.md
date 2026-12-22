@@ -24,6 +24,10 @@ interval/exhaustive certificate proofs:
 - **[Post-Quantum Control-Plane Cryptography](/Botge/science/pqc/)**: Backs `botge-control` with
   hybrid `X25519` + `ML-KEM-768` and `Ed25519` + `ML-DSA-65` Rust cryptography (`crates/botge-pqc`),
   with **no slash command and no Python sidecar**.
+- **[Analysis Book Two: Hodge–Dirac & de Rham](/Botge/science/analysis2/)**: Pure-abstraction Lean
+  4 + Mathlib formalization of modern Hodge–Dirac theory, Hilbert complexes, and de Rham cohomology
+  on `𝕋ⁿ`, with **no slash command, no Python sidecar, no Rust crate, and no numerical
+  certificates**.
 
 All five sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
 an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
@@ -31,14 +35,15 @@ outcome.
 
 ## Vertical comparison
 
-| Vertical  | Command & runtime         | Lean library        | `.tex`     | Checks               |
-| --------- | ------------------------- | ------------------- | ---------- | -------------------- |
-| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 20 (I–II)  | SymPy/Z3, QIR, 50d   |
-| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`     | 7 (10 thm) | SymPy/Z3, 5,120 cert |
-| Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
-| Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean` | 12         | SymPy/Z3, mpmath     |
-| Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`  | 18         | SymPy/Z3, 50d mpmath |
-| PQC       | None (Rust `botge-pqc`)   | `BotgePqcLean`      | 15         | SymPy/Z3, Rust rel   |
+| Vertical  | Command & runtime         | Lean library         | `.tex`     | Checks               |
+| --------- | ------------------------- | -------------------- | ---------- | -------------------- |
+| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`          | 20 (I–II)  | SymPy/Z3, QIR, 50d   |
+| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 7 (10 thm) | SymPy/Z3, 5,120 cert |
+| Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
+| Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 17 (0–III) | Lean 4, TeX          |
+| Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean`  | 12         | SymPy/Z3, mpmath     |
+| Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`   | 18         | SymPy/Z3, 50d mpmath |
+| PQC       | None (Rust `botge-pqc`)   | `BotgePqcLean`       | 15         | SymPy/Z3, Rust rel   |
 
 ## Verification pipeline
 
@@ -78,6 +83,10 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Analysis, Lattice Gauge Theory & 2D Yang–Mills**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
   [Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)
+- **Analysis Book Two (Modern Hodge–Dirac & de Rham)**:
+  [Dark PDF](/Botge/papers/botge-analysis2.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis2-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2.tex)
 - **Robotics Compose Arm**: [Dark PDF](/Botge/papers/botge-robotics.pdf) ·
   [Light PDF](/Botge/papers/botge-robotics-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex)

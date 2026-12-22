@@ -27,6 +27,11 @@ app.command(
     help='Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I-IV.',
 )
 app.command(
+    'botge_dev.proofs.analysis2:analysis2_command',
+    name='analysis2',
+    help='Run Analysis Book Two proof checks (`lean`, `tex`).',
+)
+app.command(
     'botge_dev.proofs.robotics:robotics_command',
     name='robotics',
     help='Run robotics proof checks (`lean`, `symbolic`, `rust`, `tex`).',

@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type PaperSpec = {
-  readonly id: 'quantum' | 'chemistry' | 'analysis' | 'robotics' | 'orbital' | 'pqc';
+  readonly id: 'quantum' | 'chemistry' | 'analysis' | 'analysis2' | 'robotics' | 'orbital' | 'pqc';
   readonly title: string;
   readonly stem: string;
   readonly darkRel: string;
@@ -36,6 +36,13 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-analysis',
     darkRel: 'analysis/docs/botge-analysis.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex'
+  } as const,
+  {
+    id: 'analysis2',
+    title: 'Analysis Book Two: Modern Hodge–Dirac & de Rham Theory Specification',
+    stem: 'botge-analysis2',
+    darkRel: 'analysis2/docs/botge-analysis2.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2.tex'
   } as const,
   {
     id: 'robotics',
