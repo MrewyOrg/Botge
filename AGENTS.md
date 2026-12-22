@@ -16,8 +16,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
 [activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
 [chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md),
-[robotics/AGENTS.md](robotics/AGENTS.md), [orbital/AGENTS.md](orbital/AGENTS.md), and
-[pqc/AGENTS.md](pqc/AGENTS.md).
+[analysis2/AGENTS.md](analysis2/AGENTS.md), [robotics/AGENTS.md](robotics/AGENTS.md),
+[orbital/AGENTS.md](orbital/AGENTS.md), and [pqc/AGENTS.md](pqc/AGENTS.md).
 
 ## Boundaries
 
@@ -152,6 +152,11 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   Poisson instanton duality, and 9 signed certificates), run via `botge-dev proofs analysis`
   (`--paranoid` optional) ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
   [spec](analysis/docs/botge-analysis.tex)).
+- `analysis2/` & `analysis2/proofs/`: pure-abstraction Lean 4/Mathlib formalization of modern
+  Hodge–Dirac theory, Hilbert complexes, and de Rham cohomology on `𝕋ⁿ` (no command, no sidecar, no
+  Rust crate, no numerical certificates), run via `botge-dev proofs analysis2` (`--paranoid`
+  optional) ([guide](analysis2/README.md), [rules](analysis2/AGENTS.md),
+  [spec](analysis2/docs/botge-analysis2.tex)).
 - `robotics/` & `robotics/proofs/`: CPU-only MuJoCo emote-compose sidecar and zero-backdoor Lean
   4/SymPy+Z3/mpmath proofs for the 5-DOF compose arm, run via `botge-dev proofs robotics`
   (`--paranoid` optional) ([guide](robotics/README.md), [rules](robotics/AGENTS.md),

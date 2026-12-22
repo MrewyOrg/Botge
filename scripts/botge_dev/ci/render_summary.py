@@ -15,6 +15,7 @@ STATE_LABELS: dict[str, str] = {
     'failure': 'Failed',
     'skipped': 'Skipped (unchanged)',
     'cancelled': 'Cancelled',
+    'abandoned': 'Abandoned',
 }
 
 
@@ -81,7 +82,7 @@ def summary_command(
     status: Annotated[
         tuple[str, ...],
         cyclopts.Parameter(
-            help='Domain outcome NAME=STATE (success, failure, skipped, cancelled).'
+            help='Domain outcome NAME=STATE (success, failure, skipped, cancelled, abandoned).'
         ),
     ] = (),
     json_payload: Annotated[

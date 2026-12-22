@@ -120,13 +120,20 @@ def test_format_summary_and_errors() -> None:
     """Format valid statuses and reject unknown states."""
     rendered = render_summary.format_summary(
         'Build Gate',
-        {'Rust': 'success', 'iOS': 'skipped', 'Go': 'failure', 'Docs': 'cancelled'},
+        {
+            'Rust': 'success',
+            'iOS': 'skipped',
+            'Go': 'failure',
+            'Docs': 'cancelled',
+            'Mobile': 'abandoned',
+        },
     )
     assert '## Build Gate' in rendered
     assert '| Rust | Passed |' in rendered
     assert '| iOS | Skipped (unchanged) |' in rendered
     assert '| Go | Failed |' in rendered
     assert '| Docs | Cancelled |' in rendered
+    assert '| Mobile | Abandoned |' in rendered
 
     rendered_escaped = render_summary.format_summary('Line1\nLine2', {'A|B\nC': 'success'})
     assert '## Line1 Line2' in rendered_escaped

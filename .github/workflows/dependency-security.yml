@@ -95,20 +95,10 @@ jobs:
           if [ "$status" -gt 1 ]; then exit "$status"; fi
           # The native critical threshold retains unscored advisories. Report them without blocking.
           .venv/bin/botge-dev ci cargo-audit "$report"
-      - name: Set up Python and uv
-        if: matrix.ecosystem == 'python'
-        uses: $/.github/actions/python-setup
-        with:
-          sync: 'false'
-      - name: Audit Python lockfile
-        if: matrix.ecosystem == 'python'
-        shell: bash
-        run: |
-          uv export --locked --no-emit-project --all-extras --all-groups --no-hashes \
-            -o "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
       - name: Restore pinned OSV-Scanner
-        if: matrix.ecosystem == 'gradle' || matrix.ecosystem == 'nuget'
+        if:
+          matrix.ecosystem == 'python' || matrix.ecosystem == 'gradle' || matrix.ecosystem ==
+          'nuget'
         id: osv-scanner-cache
         uses: actions/cache@v6.1.0
         with:
@@ -116,17 +106,31 @@ jobs:
           key: osv-scanner-${{ runner.os }}-${{ runner.arch }}-2.7.1
       - name: Install pinned OSV-Scanner
         if: >-
-          (matrix.ecosystem == 'gradle' || matrix.ecosystem == 'nuget') &&
-          steps.osv-scanner-cache.outputs.cache-hit != 'true'
+          (matrix.ecosystem == 'python' || matrix.ecosystem == 'gradle' || matrix.ecosystem ==
+          'nuget') && steps.osv-scanner-cache.outputs.cache-hit != 'true'
         shell: bash
         run: >-
           GOBIN="$RUNNER_TEMP/botge-audit-tools/bin" go install
           github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
       - name: Set up Python for OSV-Scanner audits
-        if: matrix.ecosystem == 'gradle' || matrix.ecosystem == 'nuget'
+        if:
+          matrix.ecosystem == 'python' || matrix.ecosystem == 'gradle' || matrix.ecosystem ==
+          'nuget'
         uses: $/.github/actions/python-setup
         with:
           no-dev: 'true'
+      - name: Audit Python lockfile
+        if: matrix.ecosystem == 'python'
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/osv-python.json"
+          status=0
+          "$RUNNER_TEMP/botge-audit-tools/bin/osv-scanner" scan source --format json \
+            -L uv.lock > "$report" || status=$?
+          # Exit 1 means findings; other non-zero statuses indicate a failed scan.
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          # Block on critical advisories, like the other audits; report the rest.
+          .venv/bin/botge-dev ci osv-audit "$report"
       - name: Audit Gradle lockfiles
         if: matrix.ecosystem == 'gradle'
         shell: bash

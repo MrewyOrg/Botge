@@ -12,6 +12,7 @@ python:
   - 'tests/python/**/*.py'
   - 'docker/sandbox-kits/**'
   - 'analysis/proofs/spec.json'
+  - 'analysis2/proofs/spec.json'
   - 'chemistry/proofs/spec.json'
   - 'quantum/proofs/spec.json'
   - 'robotics/proofs/spec.json'
@@ -458,6 +459,21 @@ pqc-proofs:
   - '.github/workflows/ci.yml'
   - '.github/workflows/_ci-science.yml'
 
+analysis2-proofs:
+  - 'analysis2/proofs/**'
+  - 'analysis2/docs/**'
+  - 'scripts/botge_dev/proofs/**'
+  - 'scripts/botge_dev/core/**'
+  - 'scripts/botge_dev/cli.py'
+  - '.github/actions/python-setup/**'
+  - '.github/actions/lean-setup/**'
+  - 'pyproject.toml'
+  - 'uv.lock'
+  - '.python-version'
+  - '.github/ci-filters.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/_ci-science.yml'
+
 core-proofs:
   - 'proofs/lean/**'
   - 'crates/botge-app/src/tickets.rs'
@@ -491,6 +507,7 @@ latex:
   - 'quantum/docs/**'
   - 'chemistry/docs/**'
   - 'analysis/docs/**'
+  - 'analysis2/docs/**'
   - 'robotics/docs/**'
   - 'orbital/docs/**'
   - 'pqc/docs/**'
