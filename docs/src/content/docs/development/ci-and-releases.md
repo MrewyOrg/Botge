@@ -33,7 +33,7 @@ flowchart LR
 | `release.yml`               | PRs to `main`              | Calls `ci.yml`, qualifies & deploys  |
 | `docs.yml`                  | `main`, PRs, dispatch      | Builds Starlight, TypeDoc, rustdoc   |
 | `codeql.yml`                | PRs, `main`, weekly        | Selective on `dev`; all 6 on `main`  |
-| `dependency-security.yml`   | PRs, weekly, dispatch      | Review + npm/Cargo/pip/Gradle/NuGet  |
+| `dependency-security.yml`   | PRs, weekly, dispatch      | Review + npm/Cargo/uv/Gradle/NuGet   |
 | `ffmpeg-pin.yml`            | Weekly, dispatch           | Opens an issue on stale FFmpeg pin   |
 | `dockerhub-description.yml` | `main` pushes, PRs         | Syncs Docker Hub descriptions        |
 | `warm-caches.yml`           | `dev`/`main` deps, weekly  | Saves the CI caches PRs restore      |
