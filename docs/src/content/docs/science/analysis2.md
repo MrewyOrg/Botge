@@ -16,7 +16,7 @@ slash command, no Python sidecar, no Rust crate, and no numerical certificates**
 
 ```mermaid
 flowchart LR
-  tex["analysis2/docs/botge-analysis2.tex"] --> lean["BotgeAnalysis2Lean (2,938 thm, 738 def)"]
+  tex["analysis2/docs/botge-analysis2.tex"] --> lean["BotgeAnalysis2Lean (5,247 thm, 1,169 def)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> analysis2/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -46,13 +46,23 @@ flowchart LR
     `C^∞` regularity of weak harmonic forms, smooth Green's operator, unique `L²_g`-orthogonal
     smooth curved Hodge decomposition, canonical de Rham isomorphism, Betti numbers `n.choose k`,
     vanishing Euler characteristic (`n ≥ 1`), and smooth curved Poincaré duality.
+- **Part IV — Complex & Kähler Hodge Theory on `(𝕋^{2m}, J₀, g)` (Theorems 4.1–4.4)**:
+  - **Flat Kähler (Theorems 4.1–4.2)**: Dolbeault Hodge decomposition, Hodge symmetry, Serre
+    duality, Hodge decomposition of complexified de Rham cohomology, `𝔰𝔩₂(ℂ)` Hard Lefschetz,
+    primitive decomposition, and the flat `∂∂̄`-lemma.
+  - **Curved Kähler (Theorems 4.3–4.4)**: Pointwise Hermitian diagonalization and curved Kähler
+    identities (`[Λ_g, d^c] = d*_g`, `[Λ_g, ∂̄] = -i ∂*_g`, `[Λ_g, ∂] = i ∂̄*_g`,
+    `Δ_g = 2 Δ_{∂,g} = 2 Δ_{∂̄,g}`, `[Δ_g, L_g] = [Δ_g, Λ_g] = 0`), curved Dolbeault Hodge
+    decomposition, metric-independent Hodge numbers `h^{p,q}_g = m.choose p * m.choose q`, Hodge
+    symmetry, metric-independent wedge Serre duality, curved Hard Lefschetz and primitive
+    decomposition, and the explicit curved `∂∂̄`-lemma (`β = 4 ∂̄*_g ∂*_g G_g² α`).
 
 ## Formal specification & checks
 
 The specification ([Dark PDF](/Botge/papers/botge-analysis2.pdf) ·
 [Light PDF](/Botge/papers/botge-analysis2-light.pdf) ·
 [botge-analysis2.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2.tex))
-maps all 17 `.tex` theorem labels to 20 audited Lean theorem declarations in
+maps all 21 `.tex` theorem labels to 24 audited Lean theorem declarations in
 `BotgeAnalysis2Lean.AuditAxioms.texLabels` and `analysis2/proofs/spec.json`, cross-checked by
 `scripts/botge_dev/proofs/analysis2_tex.py`.
 

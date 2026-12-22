@@ -17,6 +17,9 @@ using `FlatDirac`:
 * `extFormToSobolev`, `flatHarmonicEquivExtForm`, `finrank_flatHarmonic`, `euler_flatComplex`,
   and `flatHarmonicStar`: harmonic forms, Betti numbers `dim H^k(𝕋ⁿ) = n.choose k`, vanishing Euler
   characteristic for `n ≥ 1`, and Poincaré duality.
+* `allSobolevFormOfNatLift`, `allSobolevFormToL2`, `allSobolevForm_coeff_eq`,
+  `allSobolevFormToL2_embed_nat`, and `allSobolevFormToL2_injective`: metric-independent
+  projective-limit helpers on `AllSobolevForm`.
 * `smoothD`, `smoothCodiff`, `smoothDIn`, `SmoothDeRham`, `smoothGreen`, `smoothHarmProj`,
   `smoothHodge_decomp`, and `smoothDeRhamEquivFlatHarmonic`: smooth Hodge decomposition and
   canonical de Rham cohomology chain.
@@ -198,6 +201,80 @@ def flatHarmonicStar (n : ℕ) (k : Fin (n + 1)) :
   let e2 := hodgeStar (by omega : k.1 ≤ n)
   let e3 := (flatHarmonicEquivExtForm n ⟨n - k.1, by omega⟩).symm
   e1.trans (e2.trans e3)
+
+/-! ### Projective-limit lifts on `AllSobolevForm` -/
+
+/-- Lift a compatible sequence `f : ∀ m : ℕ, SobolevForm n k (m : ℝ)` into `AllSobolevForm n k`. -/
+def allSobolevFormOfNatLift {n k : ℕ} (f : ∀ m : ℕ, SobolevForm n k (m : ℝ))
+    (hcompat : ∀ m : ℕ, flatFormEmbed n k (Nat.cast_nonneg m) (f m) =
+      flatFormEmbed n k (Nat.cast_nonneg 0) (f 0)) :
+    AllSobolevForm n k :=
+  fun I =>
+    { atLevel := fun s =>
+        let m : ℕ := Nat.ceil (max s 0)
+        sobolevEmbed ((le_max_left s 0).trans (Nat.le_ceil _)) ((f m).ofLp I)
+      compat := fun {s t} hst => by
+        ext ξ
+        let ms : ℕ := Nat.ceil (max s 0)
+        let mt : ℕ := Nat.ceil (max t 0)
+        have h1 := congrArg (fun u => (u.ofLp I).coeff ξ) (hcompat ms)
+        have h2 := congrArg (fun u => (u.ofLp I).coeff ξ) (hcompat mt)
+        rw [flatFormEmbed_apply, sobolevEmbed_coeff, flatFormEmbed_apply, sobolevEmbed_coeff] at h1
+        rw [flatFormEmbed_apply, sobolevEmbed_coeff, flatFormEmbed_apply, sobolevEmbed_coeff] at h2
+        simp only [sobolevEmbed_coeff]
+        exact h2.trans h1.symm }
+
+theorem allSobolevFormOfNatLift_coeff {n k : ℕ} (f : ∀ m : ℕ, SobolevForm n k (m : ℝ))
+    (hcompat : ∀ m : ℕ, flatFormEmbed n k (Nat.cast_nonneg m) (f m) =
+      flatFormEmbed n k (Nat.cast_nonneg 0) (f 0))
+    (I : FormIdx n k) (s : ℝ) (ξ : Freq n) :
+    ((allSobolevFormOfNatLift f hcompat I).atLevel s).coeff ξ = ((f 0).ofLp I).coeff ξ := by
+  let m : ℕ := Nat.ceil (max s 0)
+  have h1 := congrArg (fun u => (u.ofLp I).coeff ξ) (hcompat m)
+  rw [flatFormEmbed_apply, sobolevEmbed_coeff, flatFormEmbed_apply, sobolevEmbed_coeff] at h1
+  change (sobolevEmbed _ ((f m).ofLp I)).coeff ξ = _
+  rw [sobolevEmbed_coeff]; exact h1
+
+theorem allSobolevFormOfNatLift_L2 {n k : ℕ} (f : ∀ m : ℕ, SobolevForm n k (m : ℝ))
+    (hcompat : ∀ m : ℕ, flatFormEmbed n k (Nat.cast_nonneg m) (f m) =
+      flatFormEmbed n k (Nat.cast_nonneg 0) (f 0)) :
+    (WithLp.toLp 2 fun I => (allSobolevFormOfNatLift f hcompat I).atLevel 0 : L2Form n k) =
+      flatFormEmbed n k (Nat.cast_nonneg 0) (f 0) := by
+  apply WithLp.ofLp_injective 2; funext I; ext ξ
+  rw [flatFormEmbed_apply, sobolevEmbed_coeff]
+  exact allSobolevFormOfNatLift_coeff f hcompat I 0 ξ
+
+/-- Extract the `L²` form `(ω_I).atLevel 0` from a smooth form `ω : AllSobolevForm n k`. -/
+def allSobolevFormToL2 {n k : ℕ} : AllSobolevForm n k →ₗ[ℝ] L2Form n k where
+  toFun ω := WithLp.toLp 2 fun I => (ω I).atLevel 0
+  map_add' _ _ := by apply WithLp.ofLp_injective 2; funext I; rfl
+  map_smul' _ _ := by apply WithLp.ofLp_injective 2; funext I; rfl
+
+theorem allSobolevFormToL2_coeff {n k : ℕ} (ω : AllSobolevForm n k) (I : FormIdx n k) (ξ : Freq n) :
+    ((allSobolevFormToL2 ω).ofLp I).coeff ξ = ((ω I).atLevel 0).coeff ξ := rfl
+
+theorem allSobolevForm_coeff_eq {n k : ℕ} (ω : AllSobolevForm n k) (I : FormIdx n k)
+    (s t : ℝ) (ξ : Freq n) :
+    ((ω I).atLevel s).coeff ξ = ((ω I).atLevel t).coeff ξ := by
+  by_cases h : s ≤ t
+  · have hc := congrArg (fun u => u.coeff ξ) ((ω I).compat h)
+    rw [sobolevEmbed_coeff] at hc; exact hc.symm
+  · have hc := congrArg (fun u => u.coeff ξ) ((ω I).compat (le_of_not_ge h))
+    rwa [sobolevEmbed_coeff] at hc
+
+theorem allSobolevFormToL2_embed_nat {n k : ℕ} (ω : AllSobolevForm n k) (m : ℕ) :
+    flatFormEmbed n k (Nat.cast_nonneg m) (WithLp.toLp 2 fun I => (ω I).atLevel (m : ℝ)) =
+      allSobolevFormToL2 ω := by
+  apply WithLp.ofLp_injective 2; funext I; ext ξ
+  rw [flatFormEmbed_apply, sobolevEmbed_coeff, allSobolevFormToL2_coeff]
+  exact allSobolevForm_coeff_eq ω I (m : ℝ) 0 ξ
+
+theorem allSobolevFormToL2_injective {n k : ℕ} :
+    Function.Injective (allSobolevFormToL2 (n := n) (k := k)) := fun ω η h => by
+  funext I; ext s ξ
+  have h0 := congrArg (fun u : L2Form n k => (u.ofLp I).coeff ξ) h
+  rw [allSobolevFormToL2_coeff, allSobolevFormToL2_coeff] at h0
+  rw [allSobolevForm_coeff_eq ω I s 0 ξ, allSobolevForm_coeff_eq η I s 0 ξ, h0]
 
 /-! ### Smooth Hodge decomposition and canonical de Rham cohomology chain -/
 

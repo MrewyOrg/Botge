@@ -36,7 +36,11 @@ def specJson : String :=
   "    \"BotgeAnalysis2Lean.Curved.thm_rough_curved_hodge_dirac\",\n" ++
   "    \"BotgeAnalysis2Lean.Curved.thm_lipschitz_garding_gaffney_spectrum\",\n" ++
   "    \"BotgeAnalysis2Lean.Curved.thm_curved_feec_fourier_galerkin\",\n" ++
-  "    \"BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge\"\n" ++
+  "    \"BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge\",\n" ++
+  "    \"BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge\",\n" ++
+  "    \"BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz\",\n" ++
+  "    \"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities\",\n" ++
+  "    \"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:hilbert-complex-closed\", \"lean\": " ++
@@ -78,7 +82,15 @@ def specJson : String :=
   "    {\"tex\": \"thm:curved-feec-fourier-galerkin\", \"lean\": " ++
     "\"BotgeAnalysis2Lean.Curved.thm_curved_feec_fourier_galerkin\"},\n" ++
   "    {\"tex\": \"thm:smooth-curved-hodge\", \"lean\": " ++
-    "\"BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge\"}\n" ++
+    "\"BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge\"},\n" ++
+  "    {\"tex\": \"thm:flat-dolbeault-hodge\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge\"},\n" ++
+  "    {\"tex\": \"thm:flat-hard-lefschetz\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz\"},\n" ++
+  "    {\"tex\": \"thm:curved-kahler-identities\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities\"},\n" ++
+  "    {\"tex\": \"thm:curved-kahler-hodge\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge\"}\n" ++
   "  ]\n" ++
   "}\n"
 

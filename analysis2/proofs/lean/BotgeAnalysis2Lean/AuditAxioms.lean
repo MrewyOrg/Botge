@@ -82,6 +82,18 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:smooth-curved-hodge", [
     `BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge
+  ]),
+  ("thm:flat-dolbeault-hodge", [
+    `BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge
+  ]),
+  ("thm:flat-hard-lefschetz", [
+    `BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz
+  ]),
+  ("thm:curved-kahler-identities", [
+    `BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities
+  ]),
+  ("thm:curved-kahler-hodge", [
+    `BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge
   ])
 ]
 
