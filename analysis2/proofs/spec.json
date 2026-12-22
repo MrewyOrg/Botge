@@ -20,7 +20,11 @@
     "BotgeAnalysis2Lean.Curved.thm_rough_curved_hodge_dirac",
     "BotgeAnalysis2Lean.Curved.thm_lipschitz_garding_gaffney_spectrum",
     "BotgeAnalysis2Lean.Curved.thm_curved_feec_fourier_galerkin",
-    "BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge"
+    "BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge",
+    "BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge",
+    "BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz",
+    "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities",
+    "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge"
   ],
   "theorems": [
     {
@@ -96,6 +100,22 @@
     {
       "tex": "thm:smooth-curved-hodge",
       "lean": "BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge"
+    },
+    {
+      "tex": "thm:flat-dolbeault-hodge",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge"
+    },
+    {
+      "tex": "thm:flat-hard-lefschetz",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz"
+    },
+    {
+      "tex": "thm:curved-kahler-identities",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities"
+    },
+    {
+      "tex": "thm:curved-kahler-hodge",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge"
     }
   ]
 }

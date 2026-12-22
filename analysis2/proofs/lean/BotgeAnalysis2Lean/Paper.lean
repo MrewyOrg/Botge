@@ -21,11 +21,14 @@ public import BotgeAnalysis2Lean.Curved.RoughMetric
 public import BotgeAnalysis2Lean.Curved.LipschitzMetric
 public import BotgeAnalysis2Lean.Curved.CurvedFEEC
 public import BotgeAnalysis2Lean.Curved.SmoothMetric
+public import BotgeAnalysis2Lean.Kahler.Dolbeault
+public import BotgeAnalysis2Lean.Kahler.CurvedKahlerIdentities
+public import BotgeAnalysis2Lean.Kahler.CurvedKahler
 
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-analysis2.tex`)
 
-Thin theorem aliases mapping each of the 17 capstone theorems in `BotgeAnalysis2Lean` to its
+Thin theorem aliases mapping each of the 21 capstone theorems in `BotgeAnalysis2Lean` to its
 canonical `\label{...}` in `analysis2/docs/botge-analysis2.tex` (matching
 `BotgeAnalysis2Lean.AuditAxioms.texLabels`).
 -/
@@ -113,6 +116,22 @@ alias thm_curved_feec_fourier_galerkin :=
 /-- Label `thm:smooth-curved-hodge` (Theorem 3.4). -/
 alias thm_smooth_curved_hodge :=
   BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge
+
+/-- Label `thm:flat-dolbeault-hodge` (Theorem 4.1). -/
+alias thm_flat_dolbeault_hodge :=
+  BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge
+
+/-- Label `thm:flat-hard-lefschetz` (Theorem 4.2). -/
+alias thm_flat_hard_lefschetz :=
+  BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz
+
+/-- Label `thm:curved-kahler-identities` (Theorem 4.3). -/
+alias thm_curved_kahler_identities :=
+  BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities
+
+/-- Label `thm:curved-kahler-hodge` (Theorem 4.4). -/
+alias thm_curved_kahler_hodge :=
+  BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge
 
 end
 

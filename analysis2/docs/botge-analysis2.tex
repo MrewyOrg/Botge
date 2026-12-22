@@ -14,10 +14,11 @@
   pdfauthor={The Botge Project},%
   pdfsubject={Hilbert Complexes, Mixed Hodge-Laplace Equations, Hodge-Dirac Spectral Calculus, %
     Finite Element Exterior Calculus, Discrete Torus Bridge, Rough/Lipschitz/Smooth Curved Hodge %
-    Theory on the n-Torus},%
+    Theory, Complex and Kahler Hodge Theory on the n-Torus},%
   pdfkeywords={Hodge theory, Hodge-Dirac operator, Hilbert complex, FEEC, de Rham cohomology, %
     Sobolev spaces, Rellich-Kondrachov, Garding inequality, Gaffney inequality, elliptic regularity, %
-    formal verification, Lean 4}%
+    Kahler Hodge theory, Dolbeault cohomology, Hard Lefschetz, Serre duality, formal verification, %
+    Lean 4}%
 }
 
 \newcommand{\N}{\mathbb{N}}
@@ -64,6 +65,11 @@ arbitrary measurable \( L^\infty \) metrics with zero derivatives; Tier~B covers
 Hodge\textendash{}Dirac spectra, and curved Fourier\textendash{}Galerkin FEEC\@; and Tier~C
 covers smooth \( C^\infty \) metrics with all-order elliptic bootstrap, smooth harmonic
 forms, an exact smooth curved Hodge decomposition, and the canonical de~Rham isomorphism.
+Part~IV equips the even-dimensional torus \( (\T^{2m}, J_0) \) with its standard complex
+structure and develops both flat and curved K\"ahler Hodge theory: Dolbeault Hodge
+decomposition, Hodge symmetry, Serre duality, \( \mathfrak{sl}_2(\C) \) Hard Lefschetz and
+primitive decomposition, the \( \partial\bar{\partial} \)-lemma, and the full curved K\"ahler
+identities and Hodge theory for any smooth periodic Hermitian K\"ahler metric~\( g \).
 \end{abstract}
 
 \section*{Introduction and Architecture}
@@ -94,48 +100,54 @@ Modern work reframed these results around three pillars:
 \end{enumerate}
 
 Book~Two (\texttt{analysis2/}) formalizes all three pillars completely from first principles.
-Figure~\ref{fig:dep-dag} depicts the dependency structure across the four layers of
-\texttt{BotgeAnalysis2Lean}, comprising 17 capstone theorems registered in
+Figure~\ref{fig:dep-dag} depicts the dependency structure across the five layers of
+\texttt{BotgeAnalysis2Lean}, comprising 21 capstone theorems registered in
 \texttt{BotgeAnalysis2Lean.Paper} and audited with \texttt{trustLevel:=0} by
 \texttt{audit\_axioms}.
 
 \begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[%
-  node distance=0.8cm and 0.65cm,
   box/.style={%
     draw=BotgeMark,
     fill=BotgeSurface,
     text=BotgeInk,
     rounded corners=3pt,
     line width=0.8pt,
-    minimum width=2.6cm,
-    minimum height=1.15cm,
+    text width=4.15cm,
+    minimum height=1.35cm,
+    inner xsep=4pt,
+    inner ysep=4pt,
     align=center,
     font=\footnotesize
   },
   arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.8pt}
 ]
-  \node[box] (core) {\textbf{Part~0: Core}\\Hilbert complexes, Dirac,\\mixed Hodge, FEEC\\(Thms~\ref{thm:hilbert-complex-closed}\textendash{}\ref{thm:feec-convergence})};
-  \node[box, below left=0.95cm and 0.35cm of core] (disc) {\textbf{Part~I: Discrete}\\Weighted cochains,\\Euler, \( \Z_N^n \) spectrum\\(Thms~\ref{thm:discrete-hodge}\textendash{}\ref{thm:discrete-torus})};
-  \node[box, below right=0.95cm and 0.35cm of core] (flat) {\textbf{Part~II: Flat \( \T^n \)}\\Exterior, Sobolev, Dirac,\\de~Rham (Thms~\ref{thm:flat-exterior-bochner}\textendash{}\ref{thm:flat-hodge-dirac-cohomology})};
-  \node[box, below=0.95cm of $(disc)!0.5!(flat)$] (bridge) {\textbf{DFT Bridge}\\Rescaled \( \Z_N^n \to \T^n \)\\\( O(N^{-2}) \) Green's (Thm~\ref{thm:rescaled-dft-bridge})};
-  \node[box, right=0.35cm of flat] (tierA) {\textbf{Tier~A: Rough \( L^\infty \)}\\Closed range, duality,\\\( D_g \) s.a. (Thm~\ref{thm:rough-curved-hodge-dirac})};
-  \node[box, below=0.75cm of tierA] (tierB) {\textbf{Tier~B: Lip \( W^{1,\infty} \)}\\G\r{a}rding, Gaffney,\\curved FEEC (Thms~\ref{thm:lipschitz-garding-gaffney-spectrum}\textendash{}\ref{thm:curved-feec-fourier-galerkin})};
-  \node[box, below=0.75cm of tierB] (tierC) {\textbf{Tier~C: Smooth \( C^\infty \)}\\All-order bootstrap,\\smooth Hodge (Thm~\ref{thm:smooth-curved-hodge})};
+  \node[box] (core) at (5.1, 0) {\textbf{Part~0: Core}\\Hilbert complexes, Dirac,\\mixed Hodge, FEEC\\(Thms~\ref{thm:hilbert-complex-closed}\textendash{}\ref{thm:feec-convergence})};
+  \node[box] (disc) at (0, -2.1) {\textbf{Part~I: Discrete}\\Weighted cochains, Euler,\\\( \Z_N^n \) spectrum (Thms~\ref{thm:discrete-hodge}\textendash{}\ref{thm:discrete-torus})};
+  \node[box] (flat) at (5.1, -2.1) {\textbf{Part~II: Flat \( \T^n \)}\\Exterior, Sobolev, Dirac,\\de~Rham (Thms~\ref{thm:flat-exterior-bochner}\textendash{}\ref{thm:flat-hodge-dirac-cohomology})};
+  \node[box] (tierA) at (10.2, -2.1) {\textbf{Tier~A: Rough \( L^\infty \)}\\Closed range, duality,\\\( D_g \) s.a. (Thm~\ref{thm:rough-curved-hodge-dirac})};
+  \node[box] (bridge) at (0, -4.2) {\textbf{DFT Bridge}\\Rescaled \( \Z_N^n \to \T^n \),\\\( O(N^{-2}) \) Green's (Thm~\ref{thm:rescaled-dft-bridge})};
+  \node[box] (flatK) at (5.1, -4.2) {\textbf{Part~IVa: Flat K\"ahler}\\Dolbeault, Serre, \( \mathfrak{sl}_2(\C) \)\\(Thms~\ref{thm:flat-dolbeault-hodge}\textendash{}\ref{thm:flat-hard-lefschetz})};
+  \node[box] (tierB) at (10.2, -4.2) {\textbf{Tier~B: Lip \( W^{1,\infty} \)}\\G\r{a}rding, Gaffney,\\curved FEEC (Thms~\ref{thm:lipschitz-garding-gaffney-spectrum}\textendash{}\ref{thm:curved-feec-fourier-galerkin})};
+  \node[box] (curvK) at (5.1, -6.3) {\textbf{Part~IVb: Curved K\"ahler}\\Identities, Serre, \( \partial\bar{\partial} \)\\(Thms~\ref{thm:curved-kahler-identities}\textendash{}\ref{thm:curved-kahler-hodge})};
+  \node[box] (tierC) at (10.2, -6.3) {\textbf{Tier~C: Smooth \( C^\infty \)}\\All-order bootstrap,\\smooth Hodge (Thm~\ref{thm:smooth-curved-hodge})};
 
   \draw[arr] (core) -- (disc);
   \draw[arr] (core) -- (flat);
+  \draw[arr] (core) -- (tierA);
   \draw[arr] (disc) -- (bridge);
   \draw[arr] (flat) -- (bridge);
+  \draw[arr] (flat) -- (flatK);
   \draw[arr] (flat) -- (tierA);
   \draw[arr] (tierA) -- (tierB);
   \draw[arr] (tierB) -- (tierC);
-  \draw[arr] (core.east) -| ([xshift=-0.2cm]tierA.north);
+  \draw[arr] (flatK) -- (curvK);
+  \draw[arr] (tierC) -- (curvK);
 \end{tikzpicture}
-\caption{Dependency graph of the four formalization layers in \texttt{BotgeAnalysis2Lean}.
+\caption{Dependency graph of the five formalization layers in \texttt{BotgeAnalysis2Lean}.
 Every arrow represents a verified module dependency from abstract functional analysis to
-smooth curved Riemannian Hodge theory on \( \T^n \).}\label{fig:dep-dag}
+smooth curved Riemannian and K\"ahler Hodge theory on \( \T^n \).}\label{fig:dep-dag}
 \end{figure}
 
 \section{Abstract Hilbert Complexes, Hodge\textendash{}Dirac, and FEEC}
@@ -802,12 +814,221 @@ decomposition. For closed \( \omega \), orthogonality kills \( d_g^{*} d G_{g,k}
 giving \( \mathfrak{H}^k_{g,\infty} \cong H_{\mathrm{dR}}^k(\T^n) \).
 \end{proof}
 
+\section{Complex and K\"ahler Hodge Theory on the Complex Torus}
+\sectionmark{Complex and K\"ahler Hodge Theory}
+
+Part~IV equips the even-dimensional torus \( \T^{2m} = {(\R/\Z)}^{2m} \) with its standard
+integrable complex structure \( J_0 \) pairing coordinates \( (2j, 2j+1) \) into
+\( z_j = x_{2j} + i x_{2j+1} \) for \( j = 0, \dots, m - 1 \)~\cite{GriffithsHarris1978,Huybrechts2005,Voisin2002}.
+The complexified exterior algebra splits orthogonally into bidegree components
+\( \Lambda^k_\C = \bigoplus_{p+q=k} \Lambda^{p,q} \) with holomorphic coframes
+\( dz_j = dx_{2j} + i\,dx_{2j+1} \) and \( d\bar{z}_j = dx_{2j} - i\,dx_{2j+1} \).
+The complexified exterior derivative decomposes as \( d = \partial + \bar{\partial} \)
+with \( \partial \colon \Lambda^{p,q} \to \Lambda^{p+1,q} \),
+\( \bar{\partial} \colon \Lambda^{p,q} \to \Lambda^{p,q+1} \),
+\( \partial^2 = \bar{\partial}^2 = 0 \), and \( \partial\bar{\partial} + \bar{\partial}\partial = 0 \).
+We also set \( d^c = -i(\partial - \bar{\partial}) \) and formalize abstract
+\( \mathfrak{sl}_2(\C) \) Lefschetz representations \( (L, \Lambda) \) on graded complex
+vector spaces satisfying \( [\Lambda, L] = (m - k)\,\mathrm{id} \) in degree~\( k \),
+yielding Hard Lefschetz and primitive decomposition once the spaces are finite-dimensional.
+
+\subsection{Flat Complex Torus, Dolbeault Hodge Theory, and Hard Lefschetz}
+
+\begin{definition}[Flat K\"ahler Structure and Dolbeault Segments]
+On \( (\T^{2m}, J_0) \) with the Euclidean metric, the flat K\"ahler form is
+\( \omega_0 = \sum_{j=0}^{m-1} dx_{2j} \wedge dx_{2j+1} = \frac{i}{2}\sum_{j=0}^{m-1} dz_j \wedge d\bar{z}_j \).
+The flat Lefschetz operator \( L\alpha = \omega_0 \wedge \alpha \) and its adjoint
+\( \Lambda = L^{*} \) act pointwise on \( \Lambda^k_\C \) and satisfy
+\( [\Lambda, L] = (m - k)\,\mathrm{id} \). The conjugate-linear Hodge star
+\( \bar{\star}\alpha = \overline{\star\alpha} \) maps \( \Lambda^{p,q} \) isometrically
+onto \( \Lambda^{m-p,m-q} \). For each \( p \in \N \), the complexified Hilbert complex
+segment \( \bar{\partial}_{p,q} \colon L^2(\T^{2m}; \Lambda^{p,q}) \to L^2(\T^{2m}; \Lambda^{p,q+1}) \)
+has adjoint \( \bar{\partial}^{*} \) and harmonic space \( \mathfrak{H}^{p,q} \).
+\end{definition}
+
+\begin{theorem}[Flat Dolbeault Hodge Theory, Hodge Decomposition, and Serre Duality]\label{thm:flat-dolbeault-hodge}
+On the flat complex torus \( (\T^{2m}, J_0) \):
+\begin{enumerate}
+  \item \emph{Dolbeault Hodge theory and symmetry}: for every \( p, q \in \N \), the
+        Dolbeault segment has compact intersection-domain inclusion into \( L^2 \),
+        finite-dimensional harmonic space \( \mathfrak{H}^{p,q} \), closed ranges for
+        \( \bar{\partial} \) and \( \bar{\partial}^{*} \), a unique pairwise-orthogonal
+        \( L^2 \)-decomposition \( u = h + a + b \) with Pythagorean norm identity,
+        canonical isomorphisms
+        \( H^{p,q}_{\bar{\partial},\infty}(\T^{2m}) \cong \mathfrak{H}^{p,q} \cong H^{p,q}_{\bar{\partial},L^2}(\T^{2m}) \)
+        and \( \mathfrak{H}^{p,q} \cong \Lambda^{p,q}_\C \), Hodge numbers
+        \( h^{p,q} = \binom{m}{p}\binom{m}{q} \), and conjugate-linear isometric
+        Hodge symmetry \( \mathfrak{H}^{p,q} \cong_{\mathrm{anti}} \mathfrak{H}^{q,p} \)
+        giving \( h^{p,q} = h^{q,p} \).
+  \item \emph{Serre duality}: for all \( p, q \le m \), the conjugate-linear Hodge star
+        induces \( \mathfrak{H}^{p,q} \cong_{\mathrm{anti}} \mathfrak{H}^{m-p,m-q} \), and
+        the wedge pairing yields a canonical \( \C \)-linear isomorphism
+        \( \mathfrak{H}^{p,q} \cong {(\mathfrak{H}^{m-p,m-q})}^{*} \) with
+        \( h^{p,q} = h^{m-p,m-q} \).
+  \item \emph{Hodge decomposition of de~Rham cohomology}: for every
+        \( k \in \{0, \dots, 2m\} \),
+        \( H^k_{\mathrm{dR}}(\T^{2m}) \otimes_\R \C \cong \bigoplus_{p+q=k} \mathfrak{H}^{p,q} \)
+        and \( \dim_\C \mathfrak{H}^k = \sum_{p+q=k} h^{p,q} \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Fourier symbols decouple \( \partial, \bar{\partial}, \partial^{*}, \bar{\partial}^{*} \)
+mode by mode, yielding the exact flat K\"ahler identities
+\( \Delta = 2\Delta_\partial = 2\Delta_{\bar{\partial}} \) and preserving bidegree.
+Complexifying the abstract Hilbert complex backbone of~\Cref{thm:hilbert-complex-closed}
+and~\Cref{thm:hilbert-complex-compact} gives closed ranges, compact inclusions, and the
+orthogonal Dolbeault Hodge decomposition; nonzero modes are acyclic by the symbol
+homotopy, identifying \( \mathfrak{H}^{p,q} \) with constant \( (p,q) \)-forms and
+giving \( h^{p,q} = \binom{m}{p}\binom{m}{q} \). Complex conjugation supplies Hodge
+symmetry, \( \bar{\star} \) and top-form wedge extraction yield Serre duality, and
+summing over \( p + q = k \) decomposes complexified de~Rham cohomology.
+\end{proof}
+
+\begin{theorem}[Flat Hard Lefschetz, Primitive Decomposition, and \texorpdfstring{\( \partial\bar{\partial} \)}{dd-bar}-Lemma]\label{thm:flat-hard-lefschetz}
+On the flat complex torus \( (\T^{2m}, J_0) \):
+\begin{enumerate}
+  \item \emph{Hard Lefschetz}: for every \( k \le m \), the iterated Lefschetz map
+        induces a \( \C \)-linear isomorphism
+        \( L^{m-k} \colon \mathfrak{H}^k \xrightarrow{\sim} \mathfrak{H}^{2m-k} \).
+  \item \emph{Primitive decomposition}: for every \( k \le 2m \), letting
+        \( P^j = \ker(\Lambda|_{\mathfrak{H}^j}) \) denote primitive harmonic \( j \)-forms,
+        \( \mathfrak{H}^k \cong \bigoplus_{r=\max(0,k-m)}^{\lfloor k/2 \rfloor} P^{k-2r} \).
+  \item \emph{Flat \( \partial\bar{\partial} \)-lemma}: for every \( k \in \N \) and
+        every smooth form \( \alpha \) of degree \( k + 2 \) with
+        \( \partial\alpha = 0 \) and \( \bar{\partial}\alpha = 0 \), if \( \alpha \) is
+        \( \partial \)-exact, \( \bar{\partial} \)-exact, or \( d \)-exact, then there
+        exists a smooth \( k \)-form \( \beta \) such that
+        \( \alpha = \partial\bar{\partial}\beta \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Because \( L \) and \( \Lambda \) act pointwise and commute with \( \Delta \), they
+restrict to an \( \mathfrak{sl}_2(\C) \) representation on the finite-dimensional
+harmonic spaces \( \mathfrak{H}^k \). Abstract \( \mathfrak{sl}_2(\C) \) representation
+theory immediately gives both Hard Lefschetz and the Lefschetz primitive decomposition.
+For the \( \partial\bar{\partial} \)-lemma, applying the smooth Green's operator
+\( G \) from~\Cref{thm:flat-hodge-dirac-cohomology} together with the anticommutation
+relations \( \{\partial, \bar{\partial}^{*}\} = \{\bar{\partial}, \partial^{*}\} = 0 \)
+and \( \Delta = 2\Delta_\partial = 2\Delta_{\bar{\partial}} \) yields the explicit
+primitive \( \beta = 4\bar{\partial}^{*}\partial^{*} G^2 \alpha \).
+\end{proof}
+
+\subsection{Curved K\"ahler Metrics, K\"ahler Identities, and Curved K\"ahler Hodge Theory}
+
+\begin{definition}[Smooth Periodic K\"ahler Metric and Curved Operators]
+A \emph{smooth periodic Hermitian K\"ahler metric} \( g \) on \( (\T^{2m}, J_0) \) is a
+smooth \( \Z^{2m} \)-periodic uniformly elliptic Riemannian metric that is
+\( J_0 \)-invariant (\( g(J_0 u, J_0 v) = g(u, v) \)) and whose fundamental \( 2 \)-form
+\( \omega_g(u, v) = g(J_0 u, v) \) is closed (\( d\omega_g = 0 \)). With respect to the
+curved \( L^2_g \) inner product, we define the curved Lefschetz operator
+\( L_g \alpha = \omega_g \wedge \alpha \), its formal adjoint \( \Lambda_g = L_g^{*} \),
+the formal adjoints \( d_g^{*}, \partial_g^{*}, \bar{\partial}_g^{*} \), and the Hodge
+Laplacians \( \Delta_g = d d_g^{*} + d_g^{*} d \),
+\( \Delta_{\partial,g} = \partial\partial_g^{*} + \partial_g^{*}\partial \), and
+\( \Delta_{\bar{\partial},g} = \bar{\partial}\bar{\partial}_g^{*} + \bar{\partial}_g^{*}\bar{\partial} \).
+\end{definition}
+
+\begin{theorem}[Curved K\"ahler Identities on \texorpdfstring{\( (\T^{2m}, J_0, g) \)}{(T^{2m}, J_0, g)}]\label{thm:curved-kahler-identities}
+Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \). On
+all smooth complexified differential forms:
+\begin{enumerate}
+  \item \emph{First-order commutators with \( \Lambda_g \)}:
+        \( [\Lambda_g, d^c] = d_g^{*} \),
+        \( [\Lambda_g, \bar{\partial}] = -i\partial_g^{*} \), and
+        \( [\Lambda_g, \partial] = i\bar{\partial}_g^{*} \)
+        (with the subtracted terms vanishing at degree~\( 1 \)).
+  \item \emph{Adjoint commutators with \( L_g \)}:
+        \( [L_g, \bar{\partial}_g^{*}] = -i\partial \) and
+        \( [L_g, \partial_g^{*}] = i\bar{\partial} \)
+        (with the first terms vanishing at degree~\( 0 \)).
+  \item \emph{Anticommutation}:
+        \( \partial\bar{\partial}_g^{*} + \bar{\partial}_g^{*}\partial = 0 \) and
+        \( \bar{\partial}\partial_g^{*} + \partial_g^{*}\bar{\partial} = 0 \).
+  \item \emph{Laplacian proportionality and Lefschetz commutation}:
+        \( \Delta_g = 2\Delta_{\partial,g} = 2\Delta_{\bar{\partial},g} \),
+        \( [\Delta_g, L_g] = 0 \), \( [\Delta_g, \Lambda_g] = 0 \), and \( \Delta_g \)
+        preserves every smooth bidegree subspace \( \Omega^{p,q}(\T^{2m}) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+At each point \( x \in \T^{2m} \), the Hermitian metric \( g(x) \) admits a unitary
+diagonalization identifying the pointwise operators \( (L_g, \Lambda_g, \bar{\star}_g) \)
+with the flat operators; this yields the exact curved pointwise \( \mathfrak{sl}_2(\C) \)
+and star-conjugation identities, plus the exact order-zero commutator formulas relating
+\( [\Lambda_g, d^c] \) to \( d_g^{*} \) via \( d\omega_g = 0 \). Passing to twisted
+operators on smooth forms and taking complexified \( L^2_g \)-adjoints produces the
+commutators with \( L_g \), the anticommutation relations, the factor-two Laplacian
+equalities \( \Delta_g = 2\Delta_{\partial,g} = 2\Delta_{\bar{\partial},g} \), bidegree
+preservation, and commutation of \( \Delta_g \) with \( L_g \) and \( \Lambda_g \).
+\end{proof}
+
+\begin{theorem}[Curved K\"ahler Hodge Theory on \texorpdfstring{\( (\T^{2m}, J_0, g) \)}{(T^{2m}, J_0, g)}]\label{thm:curved-kahler-hodge}
+Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \), and
+let \( \mathfrak{H}^k_g \) and \( \mathfrak{H}^{p,q}_g \) denote the spaces of smooth
+complexified \( \Delta_g \)-harmonic \( k \)-forms and \( (p,q) \)-forms. Then:
+\begin{enumerate}
+  \item \emph{Smooth curved Dolbeault Hodge decomposition and symmetry}: for every
+        \( p, q \in \N \), every \( \omega \in \Omega^{p,q}(\T^{2m}) \) decomposes
+        \( L^2_g \)-orthogonally as
+        \( \omega = P_{\mathfrak{H},g}\omega + 2\bar{\partial}\bar{\partial}_g^{*} G_g\omega + 2\bar{\partial}_g^{*}\bar{\partial} G_g\omega \)
+        with all summands in \( \Omega^{p,q}(\T^{2m}) \), giving
+        \( H^{p,q}_{\bar{\partial},\infty}(\T^{2m}) \cong \mathfrak{H}^{p,q}_g \),
+        metric-independent Hodge numbers \( h^{p,q}_g = \binom{m}{p}\binom{m}{q} \),
+        conjugate-linear symmetry \( \mathfrak{H}^{p,q}_g \cong_{\mathrm{anti}} \mathfrak{H}^{q,p}_g \),
+        and \( h^{p,q}_g = h^{q,p}_g \).
+  \item \emph{Curved Serre duality}: for all \( p, q \le m \),
+        \( \mathfrak{H}^{p,q}_g \cong_{\mathrm{anti}} \mathfrak{H}^{m-p,m-q}_g \), and
+        the metric-independent wedge pairing induces a canonical \( \C \)-linear
+        isomorphism \( \mathfrak{H}^{p,q}_g \cong {(\mathfrak{H}^{m-p,m-q}_g)}^{*} \)
+        with \( h^{p,q}_g = h^{m-p,m-q}_g \).
+  \item \emph{Hodge decomposition of de~Rham cohomology}: for every
+        \( k \in \{0, \dots, 2m\} \),
+        \( H^k_{\mathrm{dR}}(\T^{2m}) \otimes_\R \C \cong \bigoplus_{p+q=k} \mathfrak{H}^{p,q}_g \)
+        and \( \dim_\C \mathfrak{H}^k_g = \sum_{p+q=k} h^{p,q}_g \).
+  \item \emph{Curved Hard Lefschetz and primitive decomposition}: for every \( k \le m \)
+        and every \( j \le 2m \), letting \( P_g^l = \ker(\Lambda_g|_{\mathfrak{H}^l_g}) \),
+        \[
+          L_g^{m-k} \colon \mathfrak{H}^k_g \xrightarrow{\sim} \mathfrak{H}^{2m-k}_g,
+          \qquad
+          \mathfrak{H}^j_g \cong \bigoplus_{r=\max(0,j-m)}^{\lfloor j/2 \rfloor} P_g^{j-2r}.
+        \]
+  \item \emph{Curved \( \partial\bar{\partial} \)-lemma}: for every \( k \in \N \) and
+        every smooth form \( \alpha \) of degree \( k + 2 \) with
+        \( \partial\alpha = 0 \) and \( \bar{\partial}\alpha = 0 \), if \( \alpha \) is
+        \( \partial \)-exact, \( \bar{\partial} \)-exact, or \( d \)-exact, then there
+        exists a smooth \( k \)-form \( \beta \) such that
+        \( \alpha = \partial\bar{\partial}\beta \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+By~\Cref{thm:smooth-curved-hodge} and~\Cref{thm:curved-kahler-identities}, the smooth
+curved Green's operator \( G_g \) and harmonic projection \( P_{\mathfrak{H},g} \)
+preserve bidegree and satisfy \( \Delta_g = 2\Delta_{\bar{\partial},g} \), giving the
+orthogonal Dolbeault Hodge decomposition and identifying
+\( \mathfrak{H}^{p,q}_g \cong H^{p,q}_{\bar{\partial},\infty}(\T^{2m}) \). Because
+Dolbeault cohomology is independent of the metric,
+\( h^{p,q}_g = h^{p,q} = \binom{m}{p}\binom{m}{q} \) follows
+from~\Cref{thm:flat-dolbeault-hodge}. Complex conjugation yields Hodge symmetry; the
+curved star operator and the Parseval wedge pairing
+\( (\alpha, \beta) \mapsto \sum_\nu {[\hat{\alpha}(\nu) \wedge \hat{\beta}(-\nu)]}_{\mathrm{top}} \)
+establish non-degenerate Serre duality. Because \( L_g \) and \( \Lambda_g \) commute
+with \( \Delta_g \), they induce an \( \mathfrak{sl}_2(\C) \) representation on the
+finite-dimensional spaces \( \mathfrak{H}^k_g \), yielding curved Hard Lefschetz and
+primitive decomposition. Finally, setting \( \beta = 4\bar{\partial}_g^{*}\partial_g^{*} G_g^2 \alpha \)
+proves the curved \( \partial\bar{\partial} \)-lemma via the curved K\"ahler
+anticommutation relations.
+\end{proof}
+
 \clearpage
 \section{Formal Proof Inventory and Lean Cross-Reference}
 \sectionmark{Formal Proof Inventory}
 
-The \texttt{BotgeAnalysis2Lean} library comprises 32 compiled modules containing 2{,}938 theorems
-and 738 definitions, organized under \texttt{analysis2/proofs/lean/BotgeAnalysis2Lean/} using the
+The \texttt{BotgeAnalysis2Lean} library comprises 52 compiled submodules containing 5{,}247 theorems
+and 1{,}169 definitions, organized under \texttt{analysis2/proofs/lean/BotgeAnalysis2Lean/} using the
 Lean~4 module system with strict compiler warnings (\texttt{warningAsError = true}), Mathlib
 standard lint rules, a 1{,}500-line file limit, a 100-column line limit, and zero \texttt{sorry},
 \texttt{admit}, custom \texttt{axiom}, \texttt{opaque}, \texttt{native\_decide},
@@ -817,7 +1038,7 @@ at \texttt{trustLevel:=0} with \texttt{OLeanLevel.private}, verifies that every 
 theorem and definition depends solely on the three standard axioms
 (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}),
 confirms that \texttt{BotgeAnalysis2Lean.lean} publicly exports every module, and checks all
-17 theorem labels mapped to the 20 audited declarations listed in~\Cref{tab:lean-xref} and
+21 theorem labels mapped to the 24 audited declarations listed in~\Cref{tab:lean-xref} and
 exported deterministically to \texttt{analysis2/proofs/spec.json} by \texttt{ExportSpec}. Each
 library module is additionally replayed independently by \texttt{leanchecker} (and across five
 external kernels under \texttt{-{}-paranoid}).
@@ -850,13 +1071,18 @@ external kernels under \texttt{-{}-paranoid}).
 {\Cref{thm:lipschitz-garding-gaffney-spectrum}} & \texttt{Curved.LipschitzMetric} & \texttt{thm\_lipschitz\_garding\_gaffney\_spectrum} \\
 {\Cref{thm:curved-feec-fourier-galerkin}} & \texttt{Curved.CurvedFEEC} & \texttt{thm\_curved\_feec\_fourier\_galerkin} \\
 {\Cref{thm:smooth-curved-hodge}} & \texttt{Curved.SmoothMetric} & \texttt{thm\_smooth\_curved\_hodge} \\
+{\Cref{thm:flat-dolbeault-hodge}} & \texttt{Kahler.Dolbeault} & \texttt{thm\_flat\_dolbeault\_hodge} \\
+{\Cref{thm:flat-hard-lefschetz}} & \texttt{Kahler.Dolbeault} & \texttt{thm\_flat\_hard\_lefschetz} \\
+{\Cref{thm:curved-kahler-identities}} & \texttt{Kahler.CurvedKahlerIdentities} & \texttt{thm\_curved\_kahler\_identities} \\
+{\Cref{thm:curved-kahler-hodge}} & \texttt{Kahler.CurvedKahler} & \texttt{thm\_curved\_kahler\_hodge} \\
 \bottomrule
 \end{tabular}
-\caption{Complete cross-reference between the 17 theorem labels in this specification and all
-20 audited Lean~4 declarations in \texttt{BotgeAnalysis2Lean.Paper} and
+\caption{Complete cross-reference between the 21 theorem labels in this specification and all
+24 audited Lean~4 declarations in \texttt{BotgeAnalysis2Lean.Paper} and
 \texttt{analysis2/proofs/spec.json}.}\label{tab:lean-xref}
 \end{table}
 
+\clearpage
 \begin{thebibliography}{9}
 
 \bibitem{ArnoldFalkWinther2010}
@@ -879,10 +1105,25 @@ L.~de~Moura and S.~Ullrich,
 \emph{The Lean~4 theorem prover and programming language},
 in \emph{Proc.\ CADE-28}, LNCS~\textbf{12699}, Springer (2021), 625\textendash{}635.
 
+\bibitem{GriffithsHarris1978}
+P.~Griffiths and J.~Harris,
+\emph{Principles of Algebraic Geometry},
+Wiley, New York (1978).
+
+\bibitem{Huybrechts2005}
+D.~Huybrechts,
+\emph{Complex Geometry: An Introduction},
+Universitext, Springer, Berlin (2005).
+
 \bibitem{Mathlib2020}
 The mathlib Community,
 \emph{The Lean mathematical library},
 in \emph{Proc.\ CPP~2020}, ACM (2020), 367\textendash{}381.
+
+\bibitem{Voisin2002}
+C.~Voisin,
+\emph{Hodge Theory and Complex Algebraic Geometry~I},
+Cambridge Studies in Advanced Mathematics~\textbf{76}, Cambridge University Press (2002).
 
 \end{thebibliography}
 
