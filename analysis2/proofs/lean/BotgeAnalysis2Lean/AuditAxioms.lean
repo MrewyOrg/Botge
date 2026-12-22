@@ -70,6 +70,15 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:rescaled-dft-bridge", [
     `BotgeAnalysis2Lean.Flat.thm_rescaled_dft_bridge
+  ]),
+  ("thm:rough-curved-hodge-dirac", [
+    `BotgeAnalysis2Lean.Curved.thm_rough_curved_hodge_dirac
+  ]),
+  ("thm:lipschitz-garding-gaffney-spectrum", [
+    `BotgeAnalysis2Lean.Curved.thm_lipschitz_garding_gaffney_spectrum
+  ]),
+  ("thm:curved-feec-fourier-galerkin", [
+    `BotgeAnalysis2Lean.Curved.thm_curved_feec_fourier_galerkin
   ])
 ]
 

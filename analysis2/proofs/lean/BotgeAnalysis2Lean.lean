@@ -22,6 +22,15 @@ public import BotgeAnalysis2Lean.Flat.FlatCalculus
 public import BotgeAnalysis2Lean.Flat.FlatDirac
 public import BotgeAnalysis2Lean.Flat.FlatHodge
 public import BotgeAnalysis2Lean.Flat.TorusBridge
+public import BotgeAnalysis2Lean.Curved.MetricAlgebra
+public import BotgeAnalysis2Lean.Curved.MetricWeight
+public import BotgeAnalysis2Lean.Curved.RoughMetric
+public import BotgeAnalysis2Lean.Curved.PeriodicBump
+public import BotgeAnalysis2Lean.Curved.PeriodicMollifier
+public import BotgeAnalysis2Lean.Curved.LipschitzWeights
+public import BotgeAnalysis2Lean.Curved.LipschitzGarding
+public import BotgeAnalysis2Lean.Curved.LipschitzMetric
+public import BotgeAnalysis2Lean.Curved.CurvedFEEC
 
 /-!
 # BotgeAnalysis2Lean
