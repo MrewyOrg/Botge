@@ -79,6 +79,9 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:curved-feec-fourier-galerkin", [
     `BotgeAnalysis2Lean.Curved.thm_curved_feec_fourier_galerkin
+  ]),
+  ("thm:smooth-curved-hodge", [
+    `BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge
   ])
 ]
 

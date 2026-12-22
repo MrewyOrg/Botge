@@ -31,6 +31,12 @@ public import BotgeAnalysis2Lean.Curved.LipschitzWeights
 public import BotgeAnalysis2Lean.Curved.LipschitzGarding
 public import BotgeAnalysis2Lean.Curved.LipschitzMetric
 public import BotgeAnalysis2Lean.Curved.CurvedFEEC
+public import BotgeAnalysis2Lean.Curved.SmoothWeights
+public import BotgeAnalysis2Lean.Curved.SmoothCommutators
+public import BotgeAnalysis2Lean.Curved.SmoothBootstrap
+public import BotgeAnalysis2Lean.Curved.SmoothLaplacianReg
+public import BotgeAnalysis2Lean.Curved.SmoothMetric
+public import BotgeAnalysis2Lean.Paper
 
 /-!
 # BotgeAnalysis2Lean
