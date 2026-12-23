@@ -83,6 +83,10 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Analysis, Lattice Gauge Theory & 2D Yang–Mills**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
   [Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)
+- **Analysis Book One (Explanatory Companion Monograph)**:
+  [Dark PDF](/Botge/papers/botge-analysis-book.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis-book-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis-book.tex)
 - **Analysis Book Two (Modern Hodge–Dirac & de Rham)**:
   [Dark PDF](/Botge/papers/botge-analysis2.pdf) ·
   [Light PDF](/Botge/papers/botge-analysis2-light.pdf) ·

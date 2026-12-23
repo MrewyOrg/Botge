@@ -113,6 +113,12 @@ certified rows). The strong-coupling results are classical (Osterwalder–Seiler
 contribution is their kernel-checked formalization. All of it holds at fixed lattice spacing in $D
 \ge 3$ and says nothing about four-dimensional continuum Yang–Mills theory or its mass gap.
 
+The companion explanatory monograph ([Dark PDF](/Botge/papers/botge-analysis-book.pdf) ·
+[Light PDF](/Botge/papers/botge-analysis-book-light.pdf) ·
+[botge-analysis-book.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis-book.tex))
+provides geometric and physical intuition, custom diagrams, worked low-dimensional examples, and
+self-contained proofs faithful to `BotgeAnalysisLean`.
+
 - **Lean 4 + Mathlib (`analysis/proofs/lean/`)**: zero-backdoor formalization mapping all 35 `.tex`
   labels (8 Part I, 10 Part II, 8 Part III, 9 Part IV) in `BotgeAnalysisLean.Paper`, with
   precomputed $2^{-80}$ witness/data modules (`SU3CertData.lean`, `SU3DCertData.lean`,

@@ -29,3 +29,5 @@ uv sync --locked --group dev --group proofs --extra analysis
 - [Science Emotes User Guide](https://mrewyorg.github.io/Botge/user-guide/science-emotes/)
 - [Analysis Science & Proofs](https://mrewyorg.github.io/Botge/science/analysis/)
 - [Formal Specification (LaTeX)](docs/botge-analysis.tex) · [Compiled PDF](docs/botge-analysis.pdf)
+- [Explanatory Companion Monograph (LaTeX)](docs/botge-analysis-book.tex) ·
+  [Compiled PDF](docs/botge-analysis-book.pdf)

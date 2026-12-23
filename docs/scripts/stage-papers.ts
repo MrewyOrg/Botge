@@ -7,6 +7,7 @@ type PaperSpec = {
     | 'quantum'
     | 'chemistry'
     | 'analysis'
+    | 'analysis-book'
     | 'analysis2'
     | 'analysis2-book'
     | 'robotics'
@@ -44,6 +45,13 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-analysis',
     darkRel: 'analysis/docs/botge-analysis.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex'
+  } as const,
+  {
+    id: 'analysis-book',
+    title: 'Analysis Book One: Explanatory Companion Monograph',
+    stem: 'botge-analysis-book',
+    darkRel: 'analysis/docs/botge-analysis-book.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis-book.tex'
   } as const,
   {
     id: 'analysis2',
