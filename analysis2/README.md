@@ -8,6 +8,8 @@ numerical certificates, no Python sidecar, no Rust crate, and no Discord command
 
 - `analysis2/docs/botge-analysis2.tex` / `botge-analysis2.pdf`: Mathematical monograph and
   specification (dark-mode default PDF compiled from `docs/latex/botge-spec.sty`).
+- `analysis2/docs/botge-analysis2-book.tex` / `botge-analysis2-book.pdf`: Companion explanatory
+  monograph (hybrid graduate textbook and self-contained proof exposition).
 - `analysis2/proofs/lean/` (`BotgeAnalysis2Lean`): Zero-backdoor Lean 4 + Mathlib proofs organized
   across four layers plus the theorem-to-label registry:
 

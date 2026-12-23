@@ -87,6 +87,10 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
   [Dark PDF](/Botge/papers/botge-analysis2.pdf) ·
   [Light PDF](/Botge/papers/botge-analysis2-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2.tex)
+- **Analysis Book Two (Explanatory Companion Monograph)**:
+  [Dark PDF](/Botge/papers/botge-analysis2-book.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis2-book-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2-book.tex)
 - **Robotics Compose Arm**: [Dark PDF](/Botge/papers/botge-robotics.pdf) ·
   [Light PDF](/Botge/papers/botge-robotics-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex)
