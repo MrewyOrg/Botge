@@ -22,6 +22,7 @@ TEX_FILES = (
     'chemistry/docs/botge-chemistry.tex',
     'analysis/docs/botge-analysis.tex',
     'analysis2/docs/botge-analysis2.tex',
+    'analysis2/docs/botge-analysis2-book.tex',
     'robotics/docs/botge-robotics.tex',
     'orbital/docs/botge-orbital.tex',
     'pqc/docs/botge-pqc.tex',
@@ -408,15 +409,6 @@ def _check_one_tex(tex_file: Path, ctx: CheckContext) -> None:
     audit_log(Path(dark_tmp) / f'{stem}.log')
     audit_log(Path(light_tmp) / f'{stem}.log')
 
-    entries = sorted(entry.name for entry in doc_dir.iterdir())
-    expected = sorted([f'{stem}.pdf', f'{stem}.tex'])
-    if entries != expected:
-        print(
-            f'Unexpected artifacts in {doc_dir}:\n' + '\n'.join(entries),
-            file=sys.stderr,
-        )
-        raise SystemExit(1)
-
     audit_pdf(dark_pdf, ctx.poppler)
     audit_pdf(light_pdf, ctx.poppler)
     if ctx.light_out is not None:
@@ -457,6 +449,21 @@ def check_latex(
         )
         for rel in TEX_FILES:
             _check_one_tex(root / rel, ctx)
+
+        expected_by_dir: dict[Path, list[str]] = {}
+        for rel in TEX_FILES:
+            tex_path = root / rel
+            expected_by_dir.setdefault(tex_path.parent, []).extend(
+                (f'{tex_path.stem}.pdf', f'{tex_path.stem}.tex')
+            )
+        for doc_dir, expected in expected_by_dir.items():
+            entries = sorted(entry.name for entry in doc_dir.iterdir())
+            if entries != sorted(expected):
+                print(
+                    f'Unexpected artifacts in {doc_dir}:\n' + '\n'.join(entries),
+                    file=sys.stderr,
+                )
+                raise SystemExit(1)
 
     print('LaTeX static, ChkTeX, LaCheck, dark/light PDF builds, log, dir, and PDF checks passed.')
 

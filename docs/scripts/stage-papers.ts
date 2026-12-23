@@ -3,7 +3,15 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type PaperSpec = {
-  readonly id: 'quantum' | 'chemistry' | 'analysis' | 'analysis2' | 'robotics' | 'orbital' | 'pqc';
+  readonly id:
+    | 'quantum'
+    | 'chemistry'
+    | 'analysis'
+    | 'analysis2'
+    | 'analysis2-book'
+    | 'robotics'
+    | 'orbital'
+    | 'pqc';
   readonly title: string;
   readonly stem: string;
   readonly darkRel: string;
@@ -43,6 +51,13 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-analysis2',
     darkRel: 'analysis2/docs/botge-analysis2.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2.tex'
+  } as const,
+  {
+    id: 'analysis2-book',
+    title: 'Analysis Book Two: Explanatory Companion Monograph',
+    stem: 'botge-analysis2-book',
+    darkRel: 'analysis2/docs/botge-analysis2-book.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2-book.tex'
   } as const,
   {
     id: 'robotics',

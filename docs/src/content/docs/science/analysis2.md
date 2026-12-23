@@ -66,6 +66,12 @@ maps all 21 `.tex` theorem labels to 24 audited Lean theorem declarations in
 `BotgeAnalysis2Lean.AuditAxioms.texLabels` and `analysis2/proofs/spec.json`, cross-checked by
 `scripts/botge_dev/proofs/analysis2_tex.py`.
 
+The companion explanatory monograph ([Dark PDF](/Botge/papers/botge-analysis2-book.pdf) ·
+[Light PDF](/Botge/papers/botge-analysis2-book-light.pdf) ·
+[botge-analysis2-book.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2-book.tex))
+provides geometric intuition, worked low-dimensional examples, failure modes, and self-contained
+proofs faithful to `BotgeAnalysis2Lean`.
+
 ```sh
 uv sync --locked --group dev --group proofs
 (cd analysis2/proofs/lean && lake exe cache get)
