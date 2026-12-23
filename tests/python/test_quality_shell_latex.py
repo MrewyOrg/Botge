@@ -71,6 +71,8 @@ def _seed_latex_tree(tmp_path: Path) -> None:
     sty_path = tmp_path / latex.STYLE_FILE
     sty_path.parent.mkdir(parents=True, exist_ok=True)
     sty_path.write_text('\\NeedsTeXFormat{LaTeX2e}\n', encoding='utf-8')
+    xmas_sty = tmp_path / latex.CHRISTMAS_STYLE_FILE
+    xmas_sty.write_text('\\NeedsTeXFormat{LaTeX2e}\n', encoding='utf-8')
     preamble = '\n'.join(latex.REQUIRED_PREAMBLE)
     for rel in latex.TEX_FILES:
         tex_path = tmp_path / rel
@@ -80,6 +82,8 @@ def _seed_latex_tree(tmp_path: Path) -> None:
             encoding='utf-8',
         )
         (tex_path.parent / f'{tex_path.stem}.pdf').write_bytes(b'%PDF-1.7\n')
+        if rel in latex.CHRISTMAS_TEX_FILES:
+            (tex_path.parent / f'{tex_path.stem}-christmas.pdf').write_bytes(b'%PDF-1.7\n')
 
 
 def _which_tool(name: str) -> str:
@@ -131,7 +135,8 @@ def test_check_latex_success_and_tool_failures(
             out_arg = next(arg for arg in cmd if arg.startswith('-outdir='))
             aux_dir = Path(aux_arg.split('=', 1)[1])
             out_dir = Path(out_arg.split('=', 1)[1])
-            stem = Path(cmd[-1]).stem
+            job_arg = next((arg for arg in cmd if arg.startswith('-jobname=')), None)
+            stem = job_arg.split('=', 1)[1] if job_arg is not None else Path(cmd[-1]).stem
             (aux_dir / f'{stem}.log').write_text('No complaints by nag.\n', encoding='utf-8')
             (out_dir / f'{stem}.pdf').write_bytes(b'%PDF-1.7\n')
         return subprocess.CompletedProcess(cmd, 0, _fake_latex_stdout(cmd), '')
@@ -143,22 +148,38 @@ def test_check_latex_success_and_tool_failures(
     ):
         latex.check_latex(tmp_path, light_out=light_out, check_fresh=True)
     count = len(latex.TEX_FILES)
-    assert len(seen_cmds) == 12 * count
+    xmas_count = len(latex.CHRISTMAS_TEX_FILES)
+    total_builds = count + xmas_count
+    assert len(seen_cmds) == 12 * count + 10 * xmas_count
     assert sum(1 for c in seen_cmds if c[0].endswith('chktex')) == count
     assert sum(1 for c in seen_cmds if c[0].endswith('lacheck')) == count
-    assert sum(1 for c in seen_cmds if c[0].endswith('pdftotext')) == 3 * count
-    assert sum(1 for c in seen_cmds if c[0].endswith('pdfinfo')) == 3 * count
-    assert sum(1 for c in seen_cmds if c[0].endswith('pdffonts')) == 2 * count
+    assert sum(1 for c in seen_cmds if c[0].endswith('pdftotext')) == 3 * total_builds
+    assert sum(1 for c in seen_cmds if c[0].endswith('pdfinfo')) == 3 * total_builds
+    assert sum(1 for c in seen_cmds if c[0].endswith('pdffonts')) == 2 * total_builds
     latexmk_cmds = [c for c in seen_cmds if c[0].endswith('latexmk')]
-    assert len(latexmk_cmds) == 2 * count
+    assert len(latexmk_cmds) == 2 * total_builds
     assert all('-norc' in c and '-no-shell-escape' in c for c in latexmk_cmds)
     expected_texinputs = f'{tmp_path / "docs" / "latex"}:/existing/tex:'
-    assert seen_envs == [(expected_texinputs, 'f', 'p')] * (2 * count)
+    assert seen_envs == [(expected_texinputs, 'f', 'p')] * (2 * total_builds)
     assert sum(1 for c in latexmk_cmds if '-usepretex' not in ' '.join(c)) == count
     assert sum(1 for c in latexmk_cmds if r'-usepretex=\def\BotgeDarkMode{0}' in c) == count
+    assert (
+        sum(1 for c in latexmk_cmds if r'-usepretex=\def\BotgeChristmasMode{1}' in c) == xmas_count
+    )
+    assert (
+        sum(
+            1
+            for c in latexmk_cmds
+            if r'-usepretex=\def\BotgeDarkMode{0}\def\BotgeChristmasMode{1}' in c
+        )
+        == xmas_count
+    )
     for rel in latex.TEX_FILES:
         stem = Path(rel).stem
         assert (light_out / f'{stem}-light.pdf').is_file()
+        if rel in latex.CHRISTMAS_TEX_FILES:
+            assert not (light_out / f'{stem}-christmas-light.pdf').exists()
+            assert any(f'-jobname={stem}-christmas' in c for c in latexmk_cmds)
 
 
 def test_check_latex_tool_and_log_failures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -228,7 +249,8 @@ def test_check_latex_without_poppler(tmp_path: Path, monkeypatch: pytest.MonkeyP
             out_arg = next(arg for arg in cmd if arg.startswith('-outdir='))
             aux_dir = Path(aux_arg.split('=', 1)[1])
             out_dir = Path(out_arg.split('=', 1)[1])
-            stem = Path(cmd[-1]).stem
+            job_arg = next((arg for arg in cmd if arg.startswith('-jobname=')), None)
+            stem = job_arg.split('=', 1)[1] if job_arg is not None else Path(cmd[-1]).stem
             (aux_dir / f'{stem}.log').write_text('No complaints by nag.\n', encoding='utf-8')
             (out_dir / f'{stem}.pdf').write_bytes(b'%PDF-1.7\n')
         return subprocess.CompletedProcess(cmd, 0, '', '')
@@ -241,7 +263,7 @@ def test_check_latex_without_poppler(tmp_path: Path, monkeypatch: pytest.MonkeyP
         patch.object(latex.subprocess, 'run', side_effect=fake_run),
     ):
         latex.check_latex(tmp_path)
-    assert len(seen_cmds) == 4 * len(latex.TEX_FILES)
+    assert len(seen_cmds) == 4 * len(latex.TEX_FILES) + 2 * len(latex.CHRISTMAS_TEX_FILES)
 
     with (
         patch.object(latex.shutil, 'which', side_effect=which_without_poppler),

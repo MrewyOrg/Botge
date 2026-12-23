@@ -1,0 +1,247 @@
+%%
+%% Optional Christmas Edition visual theme for Botge explanatory monographs.
+%% Activated via \def\BotgeChristmasMode{1} before loading botge-spec.sty.
+%% Keeps all mathematics, prose, labels, and citations unchanged.
+%%
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{botge-christmas}[2026/12/23 Botge Christmas Edition visual theme]
+
+\ifnum\BotgeDarkMode=1\relax
+  \definecolor{BotgeBg}{HTML}{091510}
+  \definecolor{BotgeFg}{HTML}{f4f1ea}
+  \definecolor{BotgeXmasGold}{HTML}{e6b85c}
+  \definecolor{BotgeXmasCrimson}{HTML}{d94854}
+  \definecolor{BotgeXmasPine}{HTML}{2d8a5b}
+  \pagecolor{BotgeBg}
+  \color{BotgeFg}
+  \colorlet{fgcolor}{BotgeFg}
+  \colorlet{BotgeInk}{BotgeFg}
+  \colorlet{BotgeMark}{BotgeXmasGold}
+  \colorlet{BotgeSurface}{BotgeXmasPine!18!BotgeBg}
+  \colorlet{BotgeTint}{BotgeXmasGold!20!BotgeBg}
+  \hypersetup{%
+    linkcolor=BotgeXmasGold,%
+    citecolor=BotgeXmasCrimson,%
+    urlcolor=BotgeXmasGold%
+  }
+\else
+  \definecolor{BotgeBg}{HTML}{fdfaf4}
+  \definecolor{BotgeFg}{HTML}{1b2a22}
+  \definecolor{BotgeXmasGold}{HTML}{9a6b14}
+  \definecolor{BotgeXmasCrimson}{HTML}{b4232c}
+  \definecolor{BotgeXmasPine}{HTML}{1e6b43}
+  \pagecolor{BotgeBg}
+  \color{BotgeFg}
+  \colorlet{fgcolor}{BotgeFg}
+  \colorlet{BotgeInk}{BotgeFg}
+  \colorlet{BotgeMark}{BotgeXmasPine}
+  \colorlet{BotgeSurface}{BotgeXmasPine!8!BotgeBg}
+  \colorlet{BotgeTint}{BotgeXmasGold!14!BotgeBg}
+  \hypersetup{%
+    linkcolor=BotgeXmasCrimson,%
+    citecolor=BotgeXmasPine,%
+    urlcolor=BotgeXmasCrimson%
+  }
+\fi
+
+% Pure-TikZ six-fold vector snowflake (no Unicode glyphs or extra fonts).
+\newcommand{\BotgeSnowflake}[2]{%
+  \begin{tikzpicture}[scale=#1, baseline=-0.5ex, line cap=round, line join=round]
+    \foreach \a in {0,60,120,180,240,300} {%
+      \draw[#2, line width=0.52pt] (\a:0) -- (\a:1.0);
+      \draw[#2, line width=0.40pt] (\a:0.56) -- ({\a+36}:0.82);
+      \draw[#2, line width=0.40pt] (\a:0.56) -- ({\a-36}:0.82);
+      \draw[#2, line width=0.36pt] (\a:0.28) -- ({\a+42}:0.45);
+      \draw[#2, line width=0.36pt] (\a:0.28) -- ({\a-42}:0.45);
+    }%
+    \fill[#2] (0:0.11) -- (60:0.11) -- (120:0.11) -- (180:0.11) -- (240:0.11) -- (300:0.11) -- cycle;
+  \end{tikzpicture}%
+}
+
+% Delicate inline snowflake tuned for headers, footers, and the cover banner.
+\newcommand{\BotgeInlineSnowflake}{%
+  \begin{tikzpicture}[scale=0.145, baseline=-0.5ex, line cap=round, line join=round]
+    \foreach \a in {0,60,120,180,240,300} {%
+      \draw[BotgeXmasGold, line width=0.30pt] (\a:0) -- (\a:1.0);
+      \draw[BotgeXmasGold, line width=0.22pt] (\a:0.60) -- ({\a+40}:0.88);
+      \draw[BotgeXmasGold, line width=0.22pt] (\a:0.60) -- ({\a-40}:0.88);
+    }%
+    \fill[BotgeXmasGold] (0,0) circle (0.10);
+  \end{tikzpicture}%
+}
+
+% Pure-TikZ holly leaf and berry cluster.
+\newcommand{\BotgeHollyCluster}[1]{%
+  \begin{tikzpicture}[scale=#1, baseline=-0.5ex, line cap=round, line join=round]
+    \filldraw[fill=BotgeXmasPine, draw=BotgeXmasPine!65!BotgeBg, line width=0.45pt]
+      (0,0) .. controls (-0.28,0.22) and (-0.52,0.14) .. (-0.72,0.34)
+      .. controls (-0.60,0.06) and (-0.70,-0.10) .. (-0.56,-0.24)
+      .. controls (-0.34,-0.12) and (-0.18,-0.16) .. (0,0) -- cycle;
+    \filldraw[fill=BotgeXmasPine, draw=BotgeXmasPine!65!BotgeBg, line width=0.45pt]
+      (0,0) .. controls (0.28,0.22) and (0.52,0.14) .. (0.72,0.34)
+      .. controls (0.60,0.06) and (0.70,-0.10) .. (0.56,-0.24)
+      .. controls (0.34,-0.12) and (0.18,-0.16) .. (0,0) -- cycle;
+    \draw[BotgeXmasGold!75, line width=0.35pt] (-0.06,0.01) -- (-0.56,0.22);
+    \draw[BotgeXmasGold!75, line width=0.35pt] (0.06,0.01) -- (0.56,0.22);
+    \fill[BotgeXmasCrimson] (-0.10,0.05) circle (0.125);
+    \fill[BotgeXmasCrimson] (0.10,0.05) circle (0.125);
+    \fill[BotgeXmasCrimson] (0,-0.09) circle (0.125);
+    \fill[BotgeXmasGold!80] (-0.13,0.09) circle (0.032);
+    \fill[BotgeXmasGold!80] (0.07,0.09) circle (0.032);
+    \fill[BotgeXmasGold!80] (-0.03,-0.05) circle (0.032);
+  \end{tikzpicture}%
+}
+
+% Ornamental horizontal divider with centered snowflakes and holly cluster.
+\newcommand{\BotgeFestiveRule}{%
+  \par\noindent\makebox[\textwidth][c]{%
+    \begin{tikzpicture}[baseline=-0.5ex]
+      \draw[BotgeXmasGold!70, line width=0.6pt] (-4.4,0) -- (-1.25,0);
+      \draw[BotgeXmasCrimson!55, line width=0.4pt] (-4.0,-0.07) -- (-1.65,-0.07);
+      \draw[BotgeXmasGold!70, line width=0.6pt] (1.25,0) -- (4.4,0);
+      \draw[BotgeXmasCrimson!55, line width=0.4pt] (1.65,-0.07) -- (4.0,-0.07);
+      \fill[BotgeXmasGold!80] (-4.45,0) circle (0.045);
+      \fill[BotgeXmasGold!80] (4.45,0) circle (0.045);
+      \node[inner sep=0pt] at (-0.82,0) {\BotgeInlineSnowflake};
+      \node[inner sep=0pt] at (0,0) {\BotgeHollyCluster{0.58}};
+      \node[inner sep=0pt] at (0.82,0) {\BotgeInlineSnowflake};
+    \end{tikzpicture}%
+  }\par
+}
+
+% Subtle framed double border rendered only on the title page, clearing the footer.
+\newcommand{\BotgeCoverBorder}{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \draw[BotgeXmasGold!45, line width=1.1pt, rounded corners=6pt]
+      ($(current page.north west)+(0.38in,-0.38in)$)
+      rectangle
+      ($(current page.south east)+(-0.38in,0.38in)$);
+    \draw[BotgeXmasCrimson!35, line width=0.6pt, rounded corners=4pt]
+      ($(current page.north west)+(0.46in,-0.46in)$)
+      rectangle
+      ($(current page.south east)+(-0.46in,0.46in)$);
+    \node[anchor=center] at ($(current page.north west)+(0.72in,-0.72in)$)
+      {\BotgeSnowflake{0.34}{BotgeXmasGold!38}};
+    \node[anchor=center] at ($(current page.north east)+(-0.72in,-0.72in)$)
+      {\BotgeSnowflake{0.34}{BotgeXmasGold!38}};
+    \node[anchor=center] at ($(current page.south west)+(0.72in,0.72in)$)
+      {\BotgeSnowflake{0.34}{BotgeXmasGold!38}};
+    \node[anchor=center] at ($(current page.south east)+(-0.72in,0.72in)$)
+      {\BotgeSnowflake{0.34}{BotgeXmasGold!38}};
+    \fill[BotgeXmasGold!70]
+      ($(current page.north)+(0,-0.30in)$) --
+      ($(current page.north)+(0.09in,-0.38in)$) --
+      ($(current page.north)+(0,-0.46in)$) --
+      ($(current page.north)+(-0.09in,-0.38in)$) -- cycle;
+    \fill[BotgeXmasGold!70]
+      ($(current page.south)+(0,0.30in)$) --
+      ($(current page.south)+(0.09in,0.38in)$) --
+      ($(current page.south)+(0,0.46in)$) --
+      ($(current page.south)+(-0.09in,0.38in)$) -- cycle;
+  \end{tikzpicture}%
+}
+
+% Resolve Botge Christmas icon from repo root or vertical/docs subdirectory.
+\newcommand{\BotgeCoverArtwork}{%
+  \IfFileExists{assets/botge-icon-christmas.jpeg}{%
+    \BotgeFramedCoverIcon{assets/botge-icon-christmas.jpeg}%
+  }{%
+    \IfFileExists{../../assets/botge-icon-christmas.jpeg}{%
+      \BotgeFramedCoverIcon{../../assets/botge-icon-christmas.jpeg}%
+    }{%
+      \begin{tikzpicture}[baseline=0]
+        \filldraw[fill=BotgeSurface, draw=BotgeXmasGold, line width=1.2pt, rounded corners=9pt]
+          (-1.35,-1.35) rectangle (1.35,1.35);
+        \draw[BotgeXmasCrimson!70, line width=0.6pt, rounded corners=7pt]
+          (-1.22,-1.22) rectangle (1.22,1.22);
+        \node at (0,0) {\BotgeSnowflake{0.92}{BotgeXmasGold}};
+      \end{tikzpicture}%
+    }%
+  }%
+}
+
+\newcommand{\BotgeFramedCoverIcon}[1]{%
+  \begin{tikzpicture}[baseline=0]
+    \fill[BotgeBg] (-1.42,-1.42) rectangle (1.42,1.42);
+    \begin{scope}
+      \clip[rounded corners=9pt] (-1.35,-1.35) rectangle (1.35,1.35);
+      \node[inner sep=0pt] at (0,0) {\includegraphics[width=2.76cm,height=2.76cm]{#1}};
+    \end{scope}
+    \draw[BotgeXmasGold, line width=1.2pt, rounded corners=9pt]
+      (-1.36,-1.36) rectangle (1.36,1.36);
+    \draw[BotgeXmasCrimson!75, line width=0.6pt, rounded corners=10.5pt]
+      (-1.45,-1.45) rectangle (1.45,1.45);
+    \node at (-2.05,0) {\BotgeHollyCluster{0.62}};
+    \node at (2.05,0) {\BotgeHollyCluster{0.62}};
+  \end{tikzpicture}%
+}
+
+% Festive title block sized so the full monograph abstract stays on page 1.
+\makeatletter
+\renewcommand{\maketitle}{%
+  \thispagestyle{plain}%
+  \BotgeCoverBorder
+  \begin{center}%
+    \vspace*{0.4em}%
+    {\BotgeInlineSnowflake\hspace{6pt}%
+     {\scriptsize\scshape\color{BotgeXmasGold}Christmas Edition \textperiodcentered{} Winter 2026}%
+     \hspace{6pt}\BotgeInlineSnowflake\par}%
+    \vspace{0.85em}%
+    \BotgeCoverArtwork\par
+    \vspace{0.85em}%
+    {\LARGE\bfseries\color{BotgeInk}\@title\par}%
+    \vspace{0.45em}%
+    {\small\itshape\color{BotgeXmasCrimson}Festive Visual Edition \textemdash{} Unchanged Formal Mathematics\par}%
+    \vspace{0.6em}%
+    \BotgeFestiveRule
+    \vspace{0.35em}%
+    {\normalsize\color{BotgeInk!85}\@author\par}%
+  \end{center}%
+  \vspace{0.55em}%
+}
+
+% Color section/subsection numbers in holly crimson without touching TOC or bookmarks.
+\renewcommand{\@seccntformat}[1]{%
+  {\color{BotgeXmasCrimson}\csname the#1\endcsname}\quad
+}
+
+% Color theorem-like labels/numbers in the active festive accent color.
+\renewcommand{\thmhead@plain}[3]{%
+  \thmname{\color{BotgeMark}#1}\thmnumber{\@ifnotempty{#1}{ }{\color{BotgeMark}#2}}%
+  \thmnote{ {\the\thm@notefont\color{BotgeInk!80}(#3)}}%
+}
+\let\thmhead\thmhead@plain
+\makeatother
+
+\renewcommand{\abstractname}{{\color{BotgeXmasCrimson}Abstract}}
+
+% Festive headers and footers sized to avoid headheight/footskip warnings.
+\fancyhf{}
+\fancyhead[L]{\small\color{BotgeInk!75}\BotgeInlineSnowflake\hspace{4pt}\BotgeShortTitle}
+\fancyhead[R]{\small\color{BotgeInk!75}\nouppercase{\leftmark}}
+\fancyfoot[L]{\scriptsize\color{BotgeInk!55}Christmas Edition}
+\fancyfoot[C]{\small\color{BotgeInk!75}\BotgeInlineSnowflake\hspace{5pt}Page~\thepage{} of~\pageref*{LastPage}\hspace{5pt}\BotgeInlineSnowflake}
+\fancyfoot[R]{\scriptsize\color{BotgeInk!55}Winter 2026}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{BotgeXmasCrimson!45}\leaders\hrule height \headrulewidth\hfill}}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\color{BotgeInk!75}\BotgeInlineSnowflake\hspace{5pt}Page~\thepage{} of~\pageref*{LastPage}\hspace{5pt}\BotgeInlineSnowflake}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+% Compact Holiday Edition colophon appended after the bibliography.
+\AddToHook{env/thebibliography/after}{%
+  \par\vspace{2.0em}\noindent
+  \begin{minipage}{\textwidth}
+    \centering
+    \BotgeFestiveRule
+    \vspace{0.55em}%
+    {\small\scshape\color{BotgeXmasCrimson}Christmas Edition Colophon\par}%
+    \vspace{0.3em}%
+    {\footnotesize\color{BotgeInk!80}%
+      Typeset from the unchanged formal monograph source with festive winter-night and parchment palettes,\\%
+      pure-TikZ vector ornaments, and the Botge Christmas emblem. Season's greetings from The Botge Project.\par}%
+  \end{minipage}%
+  \par
+}

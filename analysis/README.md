@@ -30,4 +30,5 @@ uv sync --locked --group dev --group proofs --extra analysis
 - [Analysis Science & Proofs](https://mrewyorg.github.io/Botge/science/analysis/)
 - [Formal Specification (LaTeX)](docs/botge-analysis.tex) · [Compiled PDF](docs/botge-analysis.pdf)
 - [Explanatory Companion Monograph (LaTeX)](docs/botge-analysis-book.tex) ·
-  [Compiled PDF](docs/botge-analysis-book.pdf)
+  [Compiled PDF](docs/botge-analysis-book.pdf) ·
+  [Christmas Edition PDF](docs/botge-analysis-book-christmas.pdf)

@@ -16,6 +16,7 @@ import cyclopts
 from botge_dev.core.paths import repo_root
 
 STYLE_FILE = 'docs/latex/botge-spec.sty'
+CHRISTMAS_STYLE_FILE = 'docs/latex/botge-christmas.sty'
 
 TEX_FILES = (
     'quantum/docs/botge-quantum.tex',
@@ -27,6 +28,11 @@ TEX_FILES = (
     'robotics/docs/botge-robotics.tex',
     'orbital/docs/botge-orbital.tex',
     'pqc/docs/botge-pqc.tex',
+)
+
+CHRISTMAS_TEX_FILES = (
+    'analysis/docs/botge-analysis-book.tex',
+    'analysis2/docs/botge-analysis2-book.tex',
 )
 
 REQUIRED_PREAMBLE = (
@@ -330,17 +336,20 @@ def print_log_tail(log_file: Path, *, max_lines: int = 60) -> None:
 
 
 def _run_latexmk(
-    latexmk: str,
+    ctx: CheckContext,
     tex_file: Path,
     dirs: tuple[str, str],
-    root: Path,
+    *,
     extra_args: tuple[str, ...] = (),
+    jobname: str | None = None,
 ) -> None:
     """Run an isolated, shell-escape-disabled `latexmk` PDF build and fail with log tail."""
     aux_dir, out_dir = dirs
+    job_args = (f'-jobname={jobname}',) if jobname is not None else ()
+    log_stem = jobname if jobname is not None else tex_file.stem
     res = subprocess.run(  # noqa: S603 - Fixed latexmk build on repo .tex files.
         (
-            latexmk,
+            ctx.tools['latexmk'],
             '-norc',
             '-no-shell-escape',
             '-pdf',
@@ -351,18 +360,52 @@ def _run_latexmk(
             '-halt-on-error',
             '-file-line-error',
             '-synctex=0',
+            *job_args,
             *extra_args,
             '-g',
             str(tex_file),
         ),
-        cwd=root,
-        env=_latexmk_env(root),
+        cwd=ctx.root,
+        env=_latexmk_env(ctx.root),
         stdout=subprocess.DEVNULL,
         check=False,
     )
     if res.returncode:
-        print_log_tail(Path(aux_dir) / f'{tex_file.stem}.log')
+        print_log_tail(Path(aux_dir) / f'{log_stem}.log')
         raise SystemExit(res.returncode)
+
+
+def _check_christmas_variant(tex_file: Path, ctx: CheckContext) -> None:
+    """Build and audit dark/light Christmas Edition PDFs without staging to docs."""
+    dark_tmp, light_tmp = ctx.dirs
+    doc_dir = tex_file.parent
+    jobname = f'{tex_file.stem}-christmas'
+    dark_pdf = doc_dir / f'{jobname}.pdf'
+    light_pdf = Path(light_tmp) / f'{jobname}.pdf'
+
+    if ctx.check_fresh:
+        audit_committed_pdf_freshness(tex_file, dark_pdf, ctx.poppler)
+
+    _run_latexmk(
+        ctx,
+        tex_file,
+        (dark_tmp, str(doc_dir)),
+        extra_args=(r'-usepretex=\def\BotgeChristmasMode{1}',),
+        jobname=jobname,
+    )
+    _run_latexmk(
+        ctx,
+        tex_file,
+        (light_tmp, light_tmp),
+        extra_args=(r'-usepretex=\def\BotgeDarkMode{0}\def\BotgeChristmasMode{1}',),
+        jobname=jobname,
+    )
+
+    audit_log(Path(dark_tmp) / f'{jobname}.log')
+    audit_log(Path(light_tmp) / f'{jobname}.log')
+
+    audit_pdf(dark_pdf, ctx.poppler)
+    audit_pdf(light_pdf, ctx.poppler)
 
 
 def _check_one_tex(tex_file: Path, ctx: CheckContext) -> None:
@@ -398,12 +441,11 @@ def _check_one_tex(tex_file: Path, ctx: CheckContext) -> None:
             print(lacheck_out, file=sys.stderr)
         raise SystemExit(lacheck_res.returncode or 1)
 
-    _run_latexmk(ctx.tools['latexmk'], tex_file, (dark_tmp, str(doc_dir)), ctx.root)
+    _run_latexmk(ctx, tex_file, (dark_tmp, str(doc_dir)))
     _run_latexmk(
-        ctx.tools['latexmk'],
+        ctx,
         tex_file,
         (light_tmp, light_tmp),
-        ctx.root,
         extra_args=(r'-usepretex=\def\BotgeDarkMode{0}',),
     )
 
@@ -435,6 +477,7 @@ def check_latex(
     ci = os.environ.get('CI') == 'true'
     poppler = resolve_poppler(ci=ci)
     audit_tex_source(root / STYLE_FILE, require_preamble=False)
+    audit_tex_source(root / CHRISTMAS_STYLE_FILE, require_preamble=False)
 
     with (
         tempfile.TemporaryDirectory(prefix='botge-latex-') as dark_tmp,
@@ -449,14 +492,18 @@ def check_latex(
             check_fresh=check_fresh or ci,
         )
         for rel in TEX_FILES:
-            _check_one_tex(root / rel, ctx)
+            tex_file = root / rel
+            _check_one_tex(tex_file, ctx)
+            if rel in CHRISTMAS_TEX_FILES:
+                _check_christmas_variant(tex_file, ctx)
 
         expected_by_dir: dict[Path, list[str]] = {}
         for rel in TEX_FILES:
             tex_path = root / rel
-            expected_by_dir.setdefault(tex_path.parent, []).extend(
-                (f'{tex_path.stem}.pdf', f'{tex_path.stem}.tex')
-            )
+            expected = [f'{tex_path.stem}.pdf', f'{tex_path.stem}.tex']
+            if rel in CHRISTMAS_TEX_FILES:
+                expected.append(f'{tex_path.stem}-christmas.pdf')
+            expected_by_dir.setdefault(tex_path.parent, []).extend(expected)
         for doc_dir, expected in expected_by_dir.items():
             entries = sorted(entry.name for entry in doc_dir.iterdir())
             if entries != sorted(expected):
