@@ -512,6 +512,7 @@ latex:
   - 'orbital/docs/**'
   - 'pqc/docs/**'
   - 'docs/latex/**'
+  - 'assets/botge-icon-christmas.jpeg'
   - '.chktexrc'
   - 'scripts/botge_dev/quality/latex.py'
   - 'scripts/botge_dev/core/**'

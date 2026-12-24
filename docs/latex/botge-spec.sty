@@ -4,6 +4,7 @@
 %%
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{botge-spec}[2026/12/14 Botge science specification styling]
+\providecommand{\BotgeChristmasMode}{0}
 
 \RequirePackage[T1]{fontenc}
 \RequirePackage{lmodern}
@@ -95,3 +96,7 @@
 
 % Prevent underfull lines in bibliography entries containing unbreakable DOIs.
 \AddToHook{env/thebibliography/begin}{\raggedright}
+
+\ifnum\BotgeChristmasMode=1\relax
+  \RequirePackage{botge-christmas}
+\fi
