@@ -353,7 +353,7 @@ def _encode_webp(frames: Iterator[Image.Image], quality: int) -> bytes:
     return bytes(encoder.assemble(b'', b'', b''))
 
 
-def render_rollout_webp(
+def render_orbital_rollout_webp(
     trace: RolloutTrace,
     groups: tuple[tuple[int, ...], ...],
     sprites: tuple[SpriteInput, ...],
@@ -395,7 +395,7 @@ def png_under(image: Image.Image, limit: int) -> bytes:
     return payload
 
 
-def render_keyframe_strip_png(
+def render_orbital_keyframe_strip_png(
     trace: RolloutTrace,
     groups: tuple[tuple[int, ...], ...],
     sprites: tuple[SpriteInput, ...],
@@ -486,7 +486,7 @@ def _draw_chaos_panel(draw: ImageDraw.ImageDraw, trace: RolloutTrace, font: AnyF
     )
 
 
-def render_telemetry_png(trace: RolloutTrace) -> bytes:
+def render_orbital_telemetry_png(trace: RolloutTrace) -> bytes:
     """Render the 3-panel dark-mode telemetry PNG (<= 128 KiB)."""
     image = Image.new('RGBA', (DIAGRAM_W, DIAGRAM_H), _rgb(BG))
     draw = ImageDraw.Draw(image)

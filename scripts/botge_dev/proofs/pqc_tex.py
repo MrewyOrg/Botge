@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 from botge_dev.core.paths import repo_root
 from botge_dev.proofs.common import verify_lean_map
@@ -59,7 +59,7 @@ def check_traceability(tex: str, *, root: Path) -> None:
     )
 
     spec_path = root / 'pqc' / 'proofs' / 'spec.json'
-    spec = cast('dict[str, Any]', json.loads(spec_path.read_text(encoding='utf-8')))
+    spec = cast('dict[str, object]', json.loads(spec_path.read_text(encoding='utf-8')))
     spec_theorems = cast('list[dict[str, str]]', spec.get('theorems', []))
     spec_labels = sorted(entry['tex'] for entry in spec_theorems)
     require(
@@ -88,9 +88,9 @@ def _extract_tabular(tex: str, label: str) -> str:
 def check_parameter_tables(tex: str, *, root: Path) -> None:
     """Verify `tab:fips-params` and `tab:compress-bounds` match `spec.json`."""
     spec_path = root / 'pqc' / 'proofs' / 'spec.json'
-    spec = cast('dict[str, Any]', json.loads(spec_path.read_text(encoding='utf-8')))
-    kem = cast('dict[str, Any]', spec['ml_kem'])
-    dsa = cast('dict[str, Any]', spec['ml_dsa'])
+    spec = cast('dict[str, object]', json.loads(spec_path.read_text(encoding='utf-8')))
+    kem = cast('dict[str, object]', spec['ml_kem'])
+    dsa = cast('dict[str, object]', spec['ml_dsa'])
 
     params_body = _extract_tabular(tex, 'tab:fips-params')
     parsed_params: dict[str, tuple[str, str]] = {}
@@ -128,7 +128,7 @@ def check_parameter_tables(tex: str, *, root: Path) -> None:
         (int(entry['d']), int(entry['max_err']))
         for entry in cast('list[dict[str, int]]', kem['compress_bounds'])
     ]
-    q_kem = int(kem['q'])
+    q_kem = int(str(kem['q']))
     formula_bounds = [(d, (q_kem + 2**d) // 2 ** (d + 1)) for d, _ in spec_bounds]
     require(
         tex_bounds == spec_bounds == formula_bounds,
