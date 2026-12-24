@@ -1,10 +1,10 @@
 //! Planner, closed-form verifier, and sidecar client behind `/orbit-emote`.
 //!
-//! Pure domain modules (`physics`, `planner`, `types`) verify the chaotic planar three-body
-//! scenarios against the Lean-exported `orbital/proofs/spec.json` embedded via `include_str!`
-//! (so Miri runs with zero host file I/O). `OrbitalClient` posts one bounded request to
-//! `v1/rollout` with a 25-second timeout, at most four in-flight calls, zero retries, and no
-//! fabricated reply when the sidecar fails.
+//! Pure domain modules (`physics`, `planner`, `types`) carry the certified chaotic planar
+//! three-body scenario constants verified against the Lean-exported `orbital/proofs/spec.json`
+//! in unit tests (so runtime and Docker builds need zero host file I/O or external embeds).
+//! `OrbitalClient` posts one bounded request to `v1/rollout` with a 25-second timeout, at most
+//! four in-flight calls, zero retries, and no fabricated reply when the sidecar fails.
 
 mod client;
 mod physics;

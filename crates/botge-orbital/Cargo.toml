@@ -21,7 +21,6 @@ tracing.workspace = true
 [dev-dependencies]
 anyhow.workspace = true
 axum.workspace = true
-botge-test-support.workspace = true
 mimalloc.workspace = true
 
 [lints]

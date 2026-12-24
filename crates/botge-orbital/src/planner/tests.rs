@@ -28,7 +28,7 @@ fn emote(name: &str, overlaying: bool) -> Emote {
 }
 
 fn response_for(scenario: Scenario, diagram: bool) -> OrbitalRolloutResponse {
-  let spec = certified_spec(scenario).expect("spec");
+  let spec = certified_spec(scenario);
   OrbitalRolloutResponse {
     scenario,
     initial_energy: spec.exact_energy.unwrap_or(-2.0),

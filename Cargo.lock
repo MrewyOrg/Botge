@@ -534,7 +534,6 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "botge-domain",
- "botge-test-support",
  "mimalloc",
  "reqwest 0.13.5",
  "serde",

@@ -48,7 +48,7 @@ fn bool_opt(name: &str, value: bool) -> CommandDataOption {
 }
 
 fn rollout_body(scenario: Scenario, animate: bool, include_diagram: bool) -> Value {
-  let spec = certified_spec(scenario).unwrap();
+  let spec = certified_spec(scenario);
   let (mime, bytes) = if animate {
     ("image/webp", WEBP)
   } else {
