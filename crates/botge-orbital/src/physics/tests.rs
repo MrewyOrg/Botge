@@ -82,7 +82,7 @@ fn u128_to_f64(value: u128) -> f64 {
 }
 
 fn assert_close(got: f64, want: f64, label: &str) {
-  assert!((got - want).abs() <= 1e-15, "{label}: {got} vs {want}");
+  assert!((got - want).abs() <= 1e-15, "{label} mismatch");
 }
 
 fn valid_response(scenario: Scenario, animate: bool) -> OrbitalRolloutResponse {
