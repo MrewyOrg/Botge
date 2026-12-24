@@ -10,12 +10,6 @@ workflows:
         - 'actions/setup-python@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
-    '.github/workflows/_ci-ios.yml':
-        - 'actions/cache@v6.1.0'
-        - 'actions/checkout@v7.0.1'
-        - 'actions/setup-python@v7.1.0'
-        - 'actions/upload-artifact@v7.0.2'
-        - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
     '.github/workflows/_ci-rust.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -104,6 +98,13 @@ workflows:
         - 'dorny/paths-filter@v4.0.3'
     '.github/workflows/ffmpeg-pin.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/ios.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-python@v7.1.0'
+        - 'actions/upload-artifact@v7.0.2'
+        - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
+        - 'dorny/paths-filter@v4.0.3'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'

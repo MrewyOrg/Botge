@@ -30,6 +30,7 @@ flowchart LR
 | Workflow                    | Trigger                    | Purpose                              |
 | --------------------------- | -------------------------- | ------------------------------------ |
 | `ci.yml`                    | PRs, `dev`, cron, dispatch | Filtered PR/push; full cron/dispatch |
+| `ios.yml`                   | PRs, `dev`, cron, dispatch | Advisory iOS & macOS Xcode 27 checks |
 | `release.yml`               | PRs to `main`              | Calls `ci.yml`, qualifies & deploys  |
 | `docs.yml`                  | `main`, PRs, dispatch      | Builds Starlight, TypeDoc, rustdoc   |
 | `codeql.yml`                | PRs, `main`, weekly        | Selective on `dev`; all 6 on `main`  |
@@ -52,9 +53,10 @@ across `quantum-proofs`, `chemistry-proofs`, `analysis-proofs`, `analysis2-proof
 suites as one matrix job (sharing the `proofs-rust` `target/release` cache with `--skip-rust-lint`,
 since `_ci-rust.yml` already checks `fmt` and `clippy` workspace-wide; pure-Lean `analysis2` skips
 Rust setup) and all five sidecars as one matrix job calling
-`.venv/bin/botge-dev quality sidecar <name>`. The `_ci-ios.yml` jobs (`iOS lint, tests and coverage`
-and `macOS build` on `xcode-27`) are advisory (`continue-on-error: true`) and optional for `CI` and
-`Release` to succeed.
+`.venv/bin/botge-dev quality sidecar <name>`. `ios.yml` runs the `xcode-27` preview jobs
+(`iOS lint, tests and coverage` including Lockdown Mode, and `macOS build`) as a standalone advisory
+workflow (`continue-on-error: true`) outside `ci.yml` so `xcode-27` runner shortages or failures
+never block `CI` or `Release`.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
 restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL
@@ -63,9 +65,9 @@ languages (advisory inline alerts), while `main` PRs, pushes, the weekly schedul
 dispatches run all six languages (`actions`, `go`, `python`, `rust`, `typescript`, `csharp`).
 
 Reusable internal workflows (`_check-pr-target.yml`, `_ci-rust.yml`, `_ci-web-go.yml`,
-`_ci-ios.yml`, `_ci-android.yml`, `_ci-windows.yml`, `_ci-science.yml`, `_ci-tooling.yml`,
-`_release-build.yml`, `_release-deploy.yml`) and composite actions under `.github/actions/` are
-pinned in `.github/workflows/actions.lock` via `gh actions-lock`.
+`_ci-android.yml`, `_ci-windows.yml`, `_ci-science.yml`, `_ci-tooling.yml`, `_release-build.yml`,
+`_release-deploy.yml`) and composite actions under `.github/actions/` are pinned in
+`.github/workflows/actions.lock` via `gh actions-lock`.
 
 ### Actions caches
 
