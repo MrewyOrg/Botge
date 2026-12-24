@@ -221,14 +221,14 @@ def test_depict_rendering_and_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None
     sprites: tuple[depict.SpriteInput, ...] = (None, raw_img, clip)
     names = ('Alpha', 'Beta', 'Gamma')
 
-    webp = depict.render_rollout_webp(trace, groups, sprites, names, size=1)
+    webp = depict.render_orbital_rollout_webp(trace, groups, sprites, names, size=1)
     assert webp.startswith(b'RIFF')
     assert webp[8:12] == b'WEBP'
 
-    strip = depict.render_keyframe_strip_png(trace, groups, sprites, names, size=1)
+    strip = depict.render_orbital_keyframe_strip_png(trace, groups, sprites, names, size=1)
     assert strip.startswith(server.PNG_MAGIC)
 
-    diagram = depict.render_telemetry_png(trace)
+    diagram = depict.render_orbital_telemetry_png(trace)
     assert diagram.startswith(server.PNG_MAGIC)
     assert len(diagram) <= depict.MAX_DIAGRAM_BYTES
 
@@ -255,7 +255,7 @@ def test_depict_rendering_and_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None
         final_ftle=0.0,
         sim_steps=1,
     )
-    assert depict.render_telemetry_png(short_trace).startswith(server.PNG_MAGIC)
+    assert depict.render_orbital_telemetry_png(short_trace).startswith(server.PNG_MAGIC)
 
     q_bytes = depict.encode_png(raw_img, quantized=True)
     assert q_bytes.startswith(server.PNG_MAGIC)
@@ -268,7 +268,7 @@ def test_depict_rendering_and_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(depict, '_encode_webp', fake_encode_oversize)
     with pytest.raises(RuntimeError, match='exceeds 2 MiB'):
-        depict.render_rollout_webp(trace, groups, sprites, names, size=1)
+        depict.render_orbital_rollout_webp(trace, groups, sprites, names, size=1)
     assert calls['n'] == 2
 
     def fake_encode_retry_ok(_frames: Iterator[Image.Image], quality: int) -> bytes:
@@ -277,7 +277,9 @@ def test_depict_rendering_and_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None
         return b'RIFF0000WEBP'
 
     monkeypatch.setattr(depict, '_encode_webp', fake_encode_retry_ok)
-    assert depict.render_rollout_webp(trace, groups, sprites, names, size=1) == b'RIFF0000WEBP'
+    assert (
+        depict.render_orbital_rollout_webp(trace, groups, sprites, names, size=1) == b'RIFF0000WEBP'
+    )
 
     def fake_png_retry_ok(_img: Image.Image, *, quantized: bool) -> bytes:
         return b'small' if quantized else b'x' * 20

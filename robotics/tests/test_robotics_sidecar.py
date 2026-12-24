@@ -339,7 +339,7 @@ def test_renderer_projection_edges_and_size_caps(monkeypatch: pytest.MonkeyPatch
         *,
         size: int = depict.DEFAULT_SIZE,
     ) -> None:
-        del size
+        assert size >= 1
 
     monkeypatch.setattr(depict, 'ball_poly', _no_ball)
     hidden = depict.render_frame(trace, (sprite, None), ('KEKW', 'overlay'), 0)

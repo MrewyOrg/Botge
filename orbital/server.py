@@ -110,18 +110,20 @@ def create_app(*, secret_override: str | None = None, docs_override: bool | None
                 names = tuple(item.name for item in body.items)
                 trace = integrator.run_rollout(spec)
                 if body.animate:
-                    media = depict.render_rollout_webp(
+                    media = depict.render_orbital_rollout_webp(
                         trace, groups, sprites, names, size=body.size
                     )
                     mime = 'image/webp'
                     frame_count = len(trace.frames) + depict.HOLD_FRAMES
                 else:
-                    media = depict.render_keyframe_strip_png(
+                    media = depict.render_orbital_keyframe_strip_png(
                         trace, groups, sprites, names, size=body.size
                     )
                     mime = 'image/png'
                     frame_count = depict.STRIP_PANELS
-                diagram = depict.render_telemetry_png(trace) if body.include_diagram else None
+                diagram = (
+                    depict.render_orbital_telemetry_png(trace) if body.include_diagram else None
+                )
                 del sprites
         except ValueError as exc:
             raise HTTPException(
