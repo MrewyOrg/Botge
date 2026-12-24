@@ -89,6 +89,62 @@ fn cli_parses_all_socket_and_admin_subcommands() -> Result<()> {
 }
 
 #[test]
+fn cli_parses_pqc_subcommands_and_flags() -> Result<()> {
+  for argv in [
+    vec![
+      "botge-control",
+      "backup",
+      "/tmp/out",
+      "--pqc",
+      "--pqc-recipient",
+      "/tmp/kem.pub",
+    ],
+    vec![
+      "botge-control",
+      "restore",
+      "/tmp/b1",
+      "--pqc-key",
+      "/tmp/kem.sec",
+      "--pqc-signer",
+      "/tmp/sig.pub",
+    ],
+    vec![
+      "botge-control",
+      "self-update",
+      "--allow-legacy-unsigned",
+      "--pqc-trust-store",
+      "/tmp/trust.json",
+    ],
+    vec!["botge-control", "pqc", "keygen"],
+    vec!["botge-control", "pqc", "key-inspect"],
+    vec![
+      "botge-control",
+      "pqc",
+      "keygen-release",
+      "--public-out",
+      "/tmp/pub",
+      "--seed-out",
+      "/tmp/seed",
+    ],
+    vec![
+      "botge-control",
+      "pqc",
+      "sign-release",
+      "--sums",
+      "/tmp/SHA256SUMS",
+      "--out",
+      "/tmp/SHA256SUMS.pqc.sig",
+    ],
+    vec!["botge-control", "pqc", "audit-init"],
+    vec!["botge-control", "pqc", "audit-verify"],
+  ] {
+    let parsed = Cli::try_parse_from(argv)?;
+    assert_eq!(parsed.instance, "botge");
+  }
+  Ok(())
+}
+
+#[test]
 fn cli_service_enums_convert_to_control_types() {
   assert_eq!(
     DeployService::from(CliDeployService::Botge),
@@ -110,6 +166,10 @@ fn cli_service_enums_convert_to_control_types() {
     DeployService::from(CliDeployService::Robotics),
     DeployService::Robotics
   );
+  assert_eq!(
+    DeployService::from(CliDeployService::Orbital),
+    DeployService::Orbital
+  );
   assert_eq!(LogService::from(CliLogService::Nginx), LogService::Nginx);
   assert_eq!(LogService::from(CliLogService::Botge), LogService::Botge);
   assert_eq!(
@@ -128,9 +188,14 @@ fn cli_service_enums_convert_to_control_types() {
     LogService::from(CliLogService::Robotics),
     LogService::Robotics
   );
+  assert_eq!(
+    LogService::from(CliLogService::Orbital),
+    LogService::Orbital
+  );
   assert_eq!(Stack::from(CliStack::Activity), Stack::Activity);
   assert_eq!(Stack::from(CliStack::Quantum), Stack::Quantum);
   assert_eq!(Stack::from(CliStack::Chemistry), Stack::Chemistry);
   assert_eq!(Stack::from(CliStack::Analysis), Stack::Analysis);
   assert_eq!(Stack::from(CliStack::Robotics), Stack::Robotics);
+  assert_eq!(Stack::from(CliStack::Orbital), Stack::Orbital);
 }

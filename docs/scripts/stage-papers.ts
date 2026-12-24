@@ -3,7 +3,16 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type PaperSpec = {
-  readonly id: 'quantum' | 'chemistry' | 'analysis' | 'robotics';
+  readonly id:
+    | 'quantum'
+    | 'chemistry'
+    | 'analysis'
+    | 'analysis-book'
+    | 'analysis2'
+    | 'analysis2-book'
+    | 'robotics'
+    | 'orbital'
+    | 'pqc';
   readonly title: string;
   readonly stem: string;
   readonly darkRel: string;
@@ -32,10 +41,31 @@ const PAPERS: readonly PaperSpec[] = [
   } as const,
   {
     id: 'analysis',
-    title: 'Analysis & Lattice Gauge Theory Specification',
+    title: 'Analysis, Lattice Gauge Theory & 2D Yang–Mills Specification',
     stem: 'botge-analysis',
     darkRel: 'analysis/docs/botge-analysis.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex'
+  } as const,
+  {
+    id: 'analysis-book',
+    title: 'Analysis Book One: Explanatory Companion Monograph',
+    stem: 'botge-analysis-book',
+    darkRel: 'analysis/docs/botge-analysis-book.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis-book.tex'
+  } as const,
+  {
+    id: 'analysis2',
+    title: 'Analysis Book Two: Modern Hodge–Dirac & de Rham Theory Specification',
+    stem: 'botge-analysis2',
+    darkRel: 'analysis2/docs/botge-analysis2.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2.tex'
+  } as const,
+  {
+    id: 'analysis2-book',
+    title: 'Analysis Book Two: Explanatory Companion Monograph',
+    stem: 'botge-analysis2-book',
+    darkRel: 'analysis2/docs/botge-analysis2-book.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2-book.tex'
   } as const,
   {
     id: 'robotics',
@@ -43,6 +73,20 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-robotics',
     darkRel: 'robotics/docs/botge-robotics.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex'
+  } as const,
+  {
+    id: 'orbital',
+    title: 'Orbital Three-Body Dynamics Specification',
+    stem: 'botge-orbital',
+    darkRel: 'orbital/docs/botge-orbital.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/orbital/docs/botge-orbital.tex'
+  } as const,
+  {
+    id: 'pqc',
+    title: 'Post-Quantum Control-Plane Cryptography Specification',
+    stem: 'botge-pqc',
+    darkRel: 'pqc/docs/botge-pqc.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/pqc/docs/botge-pqc.tex'
   } as const
 ] as const;
 

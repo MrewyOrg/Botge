@@ -15,6 +15,17 @@ const ALPHA: f64 = 83.0 / 400.0;
 const BETA: f64 = 4.0 / 125.0;
 const GAMMA: f64 = 27.0 / 500.0;
 
+const CLEAR_Z: f64 = 9.0 / 25.0;
+const PLACE_Z: f64 = 7.0 / 100.0;
+const PLACE_LIFT_M: f64 = 0.004;
+const PARK_Q: Joints = [
+  2.0 * core::f64::consts::PI / 3.0,
+  1.15,
+  -1.35,
+  0.20,
+  -2.0 * core::f64::consts::PI / 3.0,
+];
+
 /// Absolute tolerance for sidecar coordinates that repeat the closed-form slot map.
 const COORD_TOLERANCE: f64 = 1.0 / 1_000_000_000.0;
 
@@ -68,6 +79,49 @@ pub fn pitch_inertia_det(q2: f64) -> f64 {
   (GAMMA * GAMMA * q2.cos()).mul_add(-q2.cos(), BETA * (ALPHA - BETA))
 }
 
+/// Exact L2 joint-space travel cost across all pick-and-place waypoints from park back to park.
+///
+/// # Errors
+///
+/// Returns [`RoboticsError::Invalid`] when `pick_order` references a missing slot or a waypoint
+/// lies outside the certified reachable annulus.
+pub fn schedule_joint_cost(slots: &[PlannedSlot], pick_order: &[u8]) -> Result<f64, RoboticsError> {
+  let mut q_current = PARK_Q;
+  let mut total = 0.0;
+  for &idx in pick_order {
+    let slot = slots
+      .iter()
+      .find(|s| s.index == idx)
+      .ok_or(RoboticsError::Invalid)?;
+    let [bx, by, _bz] = slot.bag_xyz;
+    let [sx, sy, _sz] = slot.stage_xyz;
+    for target in [
+      ik_tcp([bx, by, CLEAR_Z])?,
+      ik_tcp(slot.bag_xyz)?,
+      ik_tcp([bx, by, CLEAR_Z])?,
+      ik_tcp([sx, sy, CLEAR_Z])?,
+      ik_tcp([sx, sy, PLACE_Z + PLACE_LIFT_M])?,
+      ik_tcp([sx, sy, CLEAR_Z])?,
+    ] {
+      total += joint_dist(q_current, target);
+      q_current = target;
+    }
+  }
+  total += joint_dist(q_current, PARK_Q);
+  Ok(total)
+}
+
+fn joint_dist(a: Joints, b: Joints) -> f64 {
+  a.iter()
+    .zip(b)
+    .map(|(x, y)| {
+      let d = x - y;
+      d * d
+    })
+    .sum::<f64>()
+    .sqrt()
+}
+
 /// Checks a sidecar response against the planned slots and the closed-form arm.
 ///
 /// # Errors
@@ -79,22 +133,29 @@ pub fn verify_rollout(
   slots: &[PlannedSlot],
   response: &ComposeRolloutResponse,
 ) -> Result<(), RoboticsError> {
-  verify_and_decode_media(num_columns, slots, None, response).map(|_| ())
+  verify_and_decode_media(num_columns, slots, None, None, response).map(|_| ())
 }
 
-/// Checks a sidecar response, enforces `expected_mode` when given, and returns decoded media.
+/// Checks a sidecar response, enforces `expected_mode` and `expected_pick_order` when given, and
+/// returns decoded media.
 ///
 /// # Errors
 ///
-/// Returns [`RoboticsError::Invalid`] when columns, slots, coordinates, reachability, clearance,
-/// Jacobian, Lyapunov values, MIME type, or media bytes disagree with the certificate.
+/// Returns [`RoboticsError::Invalid`] when columns, slots, pick order, coordinates, reachability,
+/// clearance, Jacobian, Lyapunov values, MIME type, or media bytes disagree with the certificate.
 pub(crate) fn verify_and_decode_media(
   num_columns: u8,
   slots: &[PlannedSlot],
   expected_mode: Option<RenderMode>,
+  expected_pick_order: Option<&[u8]>,
   response: &ComposeRolloutResponse,
 ) -> Result<Vec<u8>, RoboticsError> {
   if response.num_columns != num_columns || response.slots.len() != slots.len() {
+    return Err(RoboticsError::Invalid);
+  }
+  let default_order: Vec<u8> = slots.iter().map(|slot| slot.index).collect();
+  let wanted_order = expected_pick_order.unwrap_or(&default_order);
+  if response.pick_order != wanted_order {
     return Err(RoboticsError::Invalid);
   }
   for (planned, actual) in slots.iter().zip(&response.slots) {

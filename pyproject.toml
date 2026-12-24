@@ -13,7 +13,14 @@ dependencies = ['cyclopts', 'rich']
 botge-dev = 'botge_dev.cli:main'
 
 [project.optional-dependencies]
-quantum = ['qdk==1.34.0', 'fastapi==0.165.1', 'uvicorn==0.55.0', 'httpx==0.29.0']
+quantum = [
+  'qdk==1.34.0',
+  'numpy==2.5.5',
+  'pillow==13.0.0',
+  'fastapi==0.165.1',
+  'uvicorn==0.55.0',
+  'httpx==0.29.0',
+]
 chemistry = ['rdkit==2026.9.3', 'fastapi==0.165.1', 'uvicorn==0.55.0', 'httpx==0.29.0']
 analysis = [
   'numpy==2.5.5',
@@ -24,6 +31,13 @@ analysis = [
 ]
 robotics = [
   'mujoco-core==4.2.0',
+  'numpy==2.5.5',
+  'pillow==13.0.0',
+  'fastapi==0.165.1',
+  'uvicorn==0.55.0',
+  'httpx==0.29.0',
+]
+orbital = [
   'numpy==2.5.5',
   'pillow==13.0.0',
   'fastapi==0.165.1',
@@ -81,6 +95,8 @@ include = [
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
+  'orbital/proofs/symbolic',
+  'pqc/proofs/symbolic',
 ]
 exclude = ['.venv', '.agents/references/cache']
 pythonVersion = '3.15'
@@ -90,10 +106,13 @@ reportUnnecessaryTypeIgnoreComment = 'error'
 extraPaths = [
   'scripts',
   'sidecars',
+  'sidecars/sprites',
   'analysis/proofs/symbolic',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
+  'orbital/proofs/symbolic',
+  'pqc/proofs/symbolic',
   'tests/python',
 ]
 venvPath = '.'
@@ -104,10 +123,13 @@ addopts = ['--import-mode=importlib']
 pythonpath = [
   'scripts',
   'sidecars',
+  'sidecars/sprites',
   'analysis/proofs/symbolic',
   'quantum/proofs/symbolic',
   'chemistry/proofs/symbolic',
   'robotics/proofs/symbolic',
+  'orbital/proofs/symbolic',
+  'pqc/proofs/symbolic',
   'tests/python',
 ]
 testpaths = [
@@ -116,6 +138,8 @@ testpaths = [
   'quantum/proofs/symbolic/tests',
   'chemistry/proofs/symbolic/tests',
   'robotics/proofs/symbolic/tests',
+  'orbital/proofs/symbolic/tests',
+  'pqc/proofs/symbolic/tests',
 ]
 
 [tool.uv]

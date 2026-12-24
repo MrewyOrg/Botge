@@ -48,8 +48,9 @@ rootless Docker, embeds canonical Compose and nginx files, and activates the sys
 sudo /usr/local/bin/botge-control setup botge --stacks activity
 ```
 
-Pass `--uid <UID>` to pin a specific UID, or `--stacks activity,quantum,chemistry,analysis,robotics`
-to enable optional overlays. Instance paths for `<name>`:
+Pass `--uid <UID>` to pin a specific UID, or
+`--stacks activity,quantum,chemistry,analysis,robotics,orbital` to enable optional overlays.
+Instance paths for `<name>`:
 
 - Config: `/etc/botge-control/<name>.toml`
 - Control user home & app dir: `/var/lib/botge-control/<name>/botge`
@@ -108,7 +109,7 @@ sudo botge-control refresh-units
 sudo botge-control teardown botge
 ```
 
-`stack enable quantum` (or `chemistry` / `analysis` / `robotics`) also writes a random
+`stack enable quantum` (or `chemistry` / `analysis` / `robotics` / `orbital`) also writes a random
 `BOTGE_QUANTUM_SECRET` (or `BOTGE_CHEMISTRY_SECRET` / `BOTGE_ANALYSIS_SECRET` /
 `BOTGE_ROBOTICS_SECRET`) to the instance `.env` when it has no value, and keeps an existing one.
 `stack enable` and `stack disable` take the control lock, so they wait for no deploy: one that is
@@ -124,6 +125,54 @@ leaves the bot running on its live database. It then keeps the replaced database
 the backup or verifying the installed copy fails, `restore` puts the previous database back (and
 starts Botge again with `--start`), so running `restore` again never replaces that copy with the
 rejected one.
+
+## Post-quantum security
+
+`botge-control` includes optional hybrid post-quantum encryption and signing (`crates/botge-pqc`,
+pairing `X25519` + `ML-KEM-768` and `Ed25519` + `ML-DSA-65`). See
+[Post-Quantum Control-Plane Cryptography](/Botge/science/pqc/) for the formal proofs.
+
+### Key layout
+
+- Root-only `/etc/botge-control/<name>.pqc/` (`0700`): `kem.secret.json` (`0600`), `kem.public.json`
+  (`0644`), `sig.secret.json` (`0600`), `sig.public.json` (`0644`), and `audit-sig.public.json`
+  (`0644`).
+- Control-user `<app_dir>/.pqc/` (`0700`): `audit-sig.secret.json` (`0600`), used to sign
+  `<app_dir>/state.chain.json` after deploys and rollbacks.
+
+### Commands
+
+```bash
+# Instance key management and audit log (root only)
+sudo botge-control --instance botge pqc keygen
+sudo botge-control --instance botge pqc key-inspect
+sudo botge-control --instance botge pqc audit-init
+sudo botge-control --instance botge pqc audit-verify
+
+# Encrypted + signed offline backup and restore
+sudo botge-control --instance botge backup /var/backups/botge-pqc --pqc
+sudo botge-control --instance botge backup /var/backups/botge-pqc --pqc \
+  --pqc-recipient /path/to/kem.public.json
+sudo botge-control --instance botge restore /var/backups/botge-pqc --start \
+  --pqc-key /etc/botge-control/botge.pqc/kem.secret.json \
+  --pqc-signer /etc/botge-control/botge.pqc/sig.public.json
+
+# Release co-signing (operator / CI; does not require root)
+botge-control pqc keygen-release --public-out release.pub.json --seed-out release.seed
+BOTGE_CONTROL_PQC_SIGNING_KEY="$(cat release.seed)" \
+  botge-control pqc sign-release --sums SHA256SUMS --out SHA256SUMS.pqc.sig
+
+# Self-update with pinned PQC release trust store
+sudo botge-control self-update --pqc-trust-store /etc/botge-control/release-trust.json
+# During rollout before a release carries SHA256SUMS.pqc.sig:
+sudo botge-control self-update --pqc-trust-store /etc/botge-control/release-trust.json \
+  --allow-legacy-unsigned
+```
+
+`inspect` automatically verifies `state.chain.json` against the root-pinned `audit-sig.public.json`
+whenever the chain file exists. When rolling out on an existing VM: update `botge-control` first
+with `sudo botge-control self-update`, run `pqc keygen` and `pqc audit-init`, and then optionally
+configure `BOTGE_CONTROL_PQC_SIGNING_KEY` and pin the release verifying key.
 
 ## Cutover from legacy Bash installs
 

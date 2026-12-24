@@ -303,6 +303,19 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         'types::tests::',
     ) in checks.MIRI_COMMANDS
     assert (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
+        'botge-orbital',
+        '--lib',
+        '--',
+        'physics::tests::',
+        'planner::tests::',
+        'types::tests::',
+    ) in checks.MIRI_COMMANDS
+    assert (
         '/usr/bin/cargo',
         'bench',
         '--workspace',
@@ -320,6 +333,54 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         pytest.raises(SystemExit, match='Miri filter matched zero tests'),
     ):
         checks.miri_command()
+
+
+def test_miri_command_sets_soft_keccak_for_pqc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pass `--cfg keccak_backend="soft"` only for `botge-pqc` Miri runs."""
+    assert (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
+        'botge-pqc',
+        '--lib',
+        '--',
+        'frame::tests::',
+        'audit::tests::entry_link_hash_is_deterministic_and_input_sensitive',
+    ) in checks.MIRI_COMMANDS
+    seen: list[tuple[tuple[str, ...], Mapping[str, str] | None]] = []
+
+    def fake_run(
+        cmd: tuple[str, ...],
+        *,
+        env: Mapping[str, str] | None = None,
+        **_kwargs: object,
+    ) -> CommandResult:
+        seen.append((cmd, env))
+        return CommandResult(0, 'running 6 tests\n', '')
+
+    def _which(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', side_effect=fake_run),
+    ):
+        monkeypatch.delenv('RUSTFLAGS', raising=False)
+        checks.miri_command()
+        monkeypatch.setenv('RUSTFLAGS', '-C debuginfo=0')
+        checks.miri_command()
+
+    pqc_envs = [env for cmd, env in seen if 'botge-pqc' in cmd]
+    assert [env['RUSTFLAGS'] if env is not None else None for env in pqc_envs] == [
+        '--cfg keccak_backend="soft"',
+        '-C debuginfo=0 --cfg keccak_backend="soft"',
+    ]
+    assert all(env is None for cmd, env in seen if 'botge-pqc' not in cmd)
 
 
 def test_install_test_ffmpeg(tmp_path: Path) -> None:

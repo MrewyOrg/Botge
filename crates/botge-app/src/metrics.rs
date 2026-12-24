@@ -24,7 +24,7 @@ const RENDER_BUCKETS: [(u64, &str); 9] = [
 ];
 
 /// Discord command labels; any other name is recorded as `other`.
-const COMMANDS: [&str; 13] = [
+const COMMANDS: [&str; 14] = [
   "emote-compose",
   "emote-shortcuts",
   "clear-messages",
@@ -38,6 +38,7 @@ const COMMANDS: [&str; 13] = [
   "Delete Saved Quote",
   "emote-stack",
   "robot-emote",
+  "orbit-emote",
 ];
 
 /// How a composition request ended.
@@ -161,6 +162,34 @@ impl RoboticsOutcome {
   }
 }
 
+/// How an `/orbit-emote` rollout ended, before the reply is edited.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum OrbitalOutcome {
+  /// The sidecar returned a rollout that passed closed-form invariant verification.
+  Built,
+  /// Too many orbital requests were already waiting on the sidecar.
+  Busy,
+  /// The sidecar could not be reached, timed out, or returned 5xx.
+  Unavailable,
+  /// The sidecar rejected the request.
+  Refused,
+  /// The sidecar's answer failed validation.
+  Invalid,
+}
+
+impl OrbitalOutcome {
+  /// The exposition label value.
+  const fn label(self) -> &'static str {
+    match self {
+      Self::Built => "built",
+      Self::Busy => "busy",
+      Self::Unavailable => "unavailable",
+      Self::Refused => "refused",
+      Self::Invalid => "invalid",
+    }
+  }
+}
+
 /// How a `/path-emote` evaluation or `/gauge-emote mosaic` sample ended, before rendering.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum AnalysisOutcome {
@@ -202,6 +231,7 @@ struct State {
   analysis: BTreeMap<AnalysisOutcome, u64>,
   gauge: BTreeMap<AnalysisOutcome, u64>,
   robotics: BTreeMap<RoboticsOutcome, u64>,
+  orbital: BTreeMap<OrbitalOutcome, u64>,
   requests: BTreeMap<(String, u16), u64>,
   render_buckets: [u64; RENDER_BUCKETS.len()],
   render_count: u64,
@@ -260,6 +290,11 @@ impl Metrics {
   /// Counts how one `/robot-emote` rollout ended.
   pub fn robotics(&self, outcome: RoboticsOutcome) {
     self.update(|state| *state.robotics.entry(outcome).or_default() += 1);
+  }
+
+  /// Counts how one `/orbit-emote` rollout ended.
+  pub fn orbital(&self, outcome: OrbitalOutcome) {
+    self.update(|state| *state.orbital.entry(outcome).or_default() += 1);
   }
 
   /// Counts a composition outcome. Image outcomes also record their duration.
@@ -337,6 +372,12 @@ impl Metrics {
       "robotics_rollouts_total",
       "3D emote-compose rollouts by outcome.",
       state.robotics.iter().map(|(o, c)| (o.label(), c)),
+    );
+    outcome_family(
+      &mut lines,
+      "orbital_rollouts_total",
+      "Chaotic planar three-body rollouts by outcome.",
+      state.orbital.iter().map(|(o, c)| (o.label(), c)),
     );
     family(
       &mut lines,

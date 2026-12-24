@@ -207,6 +207,12 @@ fn enabling_a_sidecar_stack_gives_it_a_secret_once() -> Result<()> {
   assert_eq!(secret("BOTGE_CHEMISTRY_SECRET")?, Vec::<String>::new());
   let _config = enable_stack(&config_path, Stack::Analysis)?;
   assert_eq!(secret("BOTGE_ANALYSIS_SECRET")?.len(), 1);
+  let _config = enable_stack(&config_path, Stack::Orbital)?;
+  assert_eq!(secret("BOTGE_ORBITAL_SECRET")?.len(), 1);
+  assert_eq!(
+    super::stack_service(Stack::Orbital),
+    Some(crate::DeployService::Orbital)
+  );
 
   // A blank assignment is replaced; an operator's own value is kept.
   fs::write(&env_path, "# notes\nBOTGE_CHEMISTRY_SECRET=\nOTHER=1\n")?;

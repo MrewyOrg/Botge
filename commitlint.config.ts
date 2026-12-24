@@ -28,6 +28,13 @@ const MERGED_358 =
 const MERGED_409 =
   /^chore\(proofs\): harden Lean and LaTeX checks, add 5-kernel verification, and refresh science docs \(#409\)(?:\r?\n|$)/u;
 
+/**
+ * The merge commit already on `dev` whose message cannot be rewritten. #437 had a 94-character PR
+ * title and GitHub appended ` (#437)` on merge, reaching 101 characters over `header-max-length`.
+ */
+const MERGED_437 =
+  /^feat\(quantum\): add Part II Talbot revivals, metaplectic proofs, and \/quantum-emote subcommands \(#437\)(?:\r?\n|$)/u;
+
 const userConfig: Readonly<UserConfig> = {
   extends: ['@commitlint/config-conventional'],
   formatter: '@commitlint/format',
@@ -41,6 +48,7 @@ const userConfig: Readonly<UserConfig> = {
       || MERGED_314.test(message)
       || MERGED_358.test(message)
       || MERGED_409.test(message)
+      || MERGED_437.test(message)
   ],
   // A missing scope, the subject's case and long body or footer lines only warn: merge commits on
   // `dev` take their text from PR titles and bodies, and a release PR lints every one of them.

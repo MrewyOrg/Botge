@@ -14,9 +14,10 @@ Reviewed 2026-11-26 (and expanded 2026-12-14 across all four Lean suites) agains
 | Suite     | Root library        | Spec / trace parity          | Audited scope      | CI      |
 | --------- | ------------------- | ---------------------------- | ------------------ | ------- |
 | Core      | `BotgeCoreLean`     | Conformance + catalog        | 26 milestones      | Always  |
-| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 11 .tex + CertData | Full CI |
-| Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 7 .tex (10 thms)   | Full CI |
-| Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 26 .tex + SU3*Data | Full CI |
+| Quantum   | `BotgeLean`         | `quantum/proofs/spec.json`   | 24 .tex + Cert*    | Full CI |
+| Chemistry | `BotgeChemLean`     | `chemistry/proofs/spec.json` | 23 .tex (307 thms) | Full CI |
+| Analysis  | `BotgeAnalysisLean` | `analysis/proofs/spec.json`  | 35 .tex + SU3*Data | Full CI |
+| Robotics  | `BotgeRoboticsLean` | `robotics/proofs/spec.json`  | 14 .tex            | Full CI |
 
 Full CI (`--paranoid` on Mathlib suites) runs on `main` release PRs, the weekly Sunday schedule, and
 manual `workflow_dispatch`.
@@ -140,9 +141,9 @@ manual `workflow_dispatch`.
      `leanexport` 7.0s, `leanchecker-paranoid` 121.6s, `lean4lean` 123.2s, `con-leche` 62.8s,
      `con-ron` 43.4s, `nanoda_bin` 66.8s (11m15s total including symbolic/Rust/TeX, down from 35m21s
      Lean-only before `CertData.lean`).
-   - **Analysis** (`BotgeAnalysisLean`, 2340 decls, 629.3 MiB): `leanexport` 19.7s,
-     `leanchecker-paranoid` 87.3s, `lean4lean` 92.3s, `con-leche` 47.6s, `con-ron` 36.7s,
-     `nanoda_bin` 45.4s (12m15s total).
+   - **Analysis** (`BotgeAnalysisLean`, 2872 decls, 803.5 MiB): `leanexport` 27.8s,
+     `leanchecker-paranoid` 105.3s, `lean4lean` 112.0s, `con-leche` 55.2s, `con-ron` 43.4s,
+     `nanoda_bin` 52.8s (16m56s total).
 
 ## Statement fidelity
 
@@ -175,3 +176,65 @@ Each `texLabels` entry in `AuditAxioms.lean` maps one `.tex` label to its consol
   (`orderKey_injective`, `Prod.Lex`).
 - `rem:operations`: `BotgeLean.Paper.rem_operations` proves label-independence of `orderKey` and
   ASCII-only bearer comparison of Appendix A.
+- `thm:weyl-heisenberg`: `BotgeLean.Paper.thm_weyl_heisenberg` proves clock/shift unitarity and
+  order `N`, Weyl commutation, Fourier intertwining, generalized Bell orthonormality/completeness,
+  shift-group generator derivative, and exact inter-level state fidelity (`WeylHeisenberg.lean`).
+- `thm:bell-tsirelson`: `BotgeLean.Paper.thm_bell_tsirelson` proves the classical LHV bound,
+  denominator-free Tsirelson SOS, Landau identity, commuting bound, exact `2√2` saturation with
+  no-signaling on `|Ψ_s⟩`, and `Z`-dephased separable separation (`BellTsirelson.lean`).
+- `thm:fejer-analysis`: `BotgeLean.Paper.thm_fejer_analysis` proves the wrapped-triangle
+  characteristic function, Parseval collision sum and closed-form `H₂(O|B)`, uniform `O(N⁻²)`
+  continuum bound, symmetries, lobe ordering, Jordan tail, Rényi-`α` spectrum, and strict gap
+  (`FejerAnalysis.lean`).
+- `thm:rejection-moments`: `BotgeLean.Paper.thm_rejection_moments` proves the rejection PGF, second
+  moment, variance, exponential tail, and sharper three-lobe quadrant floor `> 0.374` for `N ≥ 4`
+  (`RejectionMoments.lean`).
+- `thm:metaplectic`: `BotgeLean.Paper.thm_metaplectic` proves unitarity and clock/shift conjugation
+  for `S`, half-Gauss sum, braid relation `(F S)³ = e^{iπ/4} I_N`, and projective `SL₂(ℤ/Nℤ)`
+  Weyl–Heisenberg covariance (`MetaplecticClifford.lean`).
+- `thm:talbot-gauss`: `BotgeLean.Paper.thm_talbot_gauss` proves `quadProp` group/periodicity/shift
+  laws (`U_quad(1/2) = X^{N/2}`), two-step Gauss-sum decimation, base cases `G(p, 4)`/`G(p, 8)`,
+  closed form, modulus squared, and power-of-two Landsberg–Schaar reciprocity
+  (`QuadraticGauss.lean`).
+- `thm:talbot-revival`: `BotgeLean.Paper.thm_talbot_revival` proves normalization, universal
+  time-reversal reflection/echo symmetry, dyadic zero leakage and uniformity (`PR₂ = 4^r`,
+  `H₂ = 2r`, flat Rényi-`α`), MUB flatness, Talbot–Bell maximal entanglement and `I(B;O) = n - r`,
+  entropic uncertainty range, Faulhaber variance, and Mandelstam–Tamm speed limit
+  (`TalbotRevival.lean`).
+- `thm:talbot-circuit`: `BotgeLean.Paper.thm_talbot_circuit` proves zero-ancilla binary-expansion
+  compilation, localized-start `Q|0⟩`, optimal `K_n` round-robin parallel depth (`3` at `n = 4`),
+  dyadic gate cancellation, exact `n = 4` logical/Base QIR counts, and Hoeffding upper-tail bound
+  (`TalbotCircuit.lean`).
+- `prop:talbot-certificate`: `BotgeLean.Paper.prop_talbot_certificate` proves three exact
+  antipodal-cancellation zero sites (`(1/3, 8)`, `(1/5, 8)`, `(1/10, 0)`) and kernel-checked `2⁻⁸⁰`
+  `PR₂`/`H₂` enclosures at `τ ∈ {1/3, 1/5, 1/7, 1/10}`, `N = 16` (`CertTalbot.lean`).
+- `thm:quad-ghz`: `BotgeLean.Paper.thm_quad_ghz` proves the 3-Fejér factorization and uniform
+  `2^{-n_max}` wide marginal of the 4-party Spectral GHZ state plus the `2(n_b + n_o) ≤ 16` qubit
+  budget (`QuadGHZ.lean`).
+- `thm:qaoa-schedule`: `BotgeLean.Paper.thm_qaoa_schedule` proves depth-1 GM-QAOA-1 probability
+  normalization, the universal improvement bound `E[C] ≤ c̄ - (15/64) Var(C)` at `γ = 3/4`,
+  `β = -π/2`, and zero-ancilla Gray-code Walsh–Hadamard gate counts (`QaoaSchedule.lean`).
+- `thm:grover-mask`: `BotgeLean.Paper.thm_grover_mask` proves the 5-qubit Grover rotation
+  recurrence, Chebyshev hit-probability polynomials for `k ≤ 4`, exact `P₁(8/32) = 1`, chemistry
+  floor `≥ 63/100` on `1..=12`, universal floor `≥ 7/16` on `1..=32`, and Base QIR gate counts
+  (`GroverMask.lean`).
+- `thm:huckel-trotter`: `BotgeLean.Paper.thm_huckel_trotter` proves the 4-qubit half-filled subspace
+  size `6`, exact particle-number invariance under nearest-neighbor XY hopping on `Fin 16`, exact
+  1,3-butadiene characteristic factorization with delocalization energy `2√5 - 4 > 0`, and Base QIR
+  gate counts (`HuckelTrotter.lean`).
+- `thm:chem-grover-coverage` (`BotgeChemLean`): proves by kernel `decide` that every substrate in
+  the 32-row atlas has `1 ≤ popcount ≤ 12` under `auto`, all four explicit condition bitmasks are
+  pairwise disjoint per row, `auto` is symmetric, and the ordered-pair total equals `166`
+  (`QuantumChemistry.lean`).
+- **Part II (`BotgeChemLean`, 2026-12-21):** adds 15 `.tex` labels across five modules (307
+  theorems, 167 definitions, 23 `.tex` labels total, `Paper.lean` registry):
+  - `MolecularGraph.lean`: `thm:nitrogen-rule`, `thm:ihd-cyclomatic`, `thm:reaction-ihd`, and
+    `prop:atlas-topology` (7-element handshaking, `IHD = β₁ + Π`, `ΔIHD`, and all 32 substrates).
+  - `ReactionNetwork.lean`: `thm:compat-components` (`(20, 8, 4)`, diameter 5),
+    `thm:bipartite-regimes` (`heat`/`acid`/`palladium` 2-colorable vs `base` self-loops on
+    `18, 19`), `thm:stoich-nullspace` (rank 4 / nullity 3 over `ℚ`), and `thm:atlas-grover-hit` (min
+    `27/32`, degree-8 exact `1`, uniform mean `4010665/4194304`).
+  - `HuckelTheory.lean`: `thm:coulson-rushbrooke`, `thm:polyene-spectrum`, `thm:huckel-4n2`,
+    `thm:fock16-conservation` (`16 × 16` `[N, H(α, β)] = 0`), and `thm:gershgorin-trotter`.
+  - `ProjectionTheory.lean`: `thm:proj-single` and `thm:proj-two` (exact pushforward fiber
+    cardinalities, `d_TV ≤ k / M_b`, and collision probabilities).

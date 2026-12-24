@@ -1,10 +1,12 @@
 """Offline and Q#-backed unit tests for the Botge quantum sidecar."""
 
+import base64
 import json
 import os
 import re
 import sys
 import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -120,6 +122,11 @@ class StubRunner:
         self.release = release
         self.error = error
         self.calls: list[tuple[int, int, int, int]] = []
+        self.talbot_calls: list[tuple[int, int, float]] = []
+        self.quad_calls: list[tuple[int, int, int, int]] = []
+        self.qaoa_calls: list[tuple[int, int, list[float], float]] = []
+        self.grover_calls: list[tuple[int, list[float], int]] = []
+        self.huckel_calls: list[tuple[int, list[float], list[float], float, int]] = []
         self.initialized = 0
         self.closed = 0
         self.active = 0
@@ -151,6 +158,104 @@ class StubRunner:
             if len(self.batches) > 1:
                 return self.batches.pop(0)
             return self.batches[0]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_talbot(self, shots: int, bits: int, tau: float) -> object:
+        """Track Talbot calls and return deterministic scripted shots."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.talbot_calls.append((shots, bits, tau))
+        try:
+            if self.entered is not None:
+                self.entered.set()
+            if self.release is not None and not self.release.wait(timeout=5.0):
+                msg = 'Timed out waiting for test barrier release'
+                raise RuntimeError(msg)
+            if self.error is not None:
+                raise self.error
+            return [shot(0, bits, 0, bits) for _ in range(shots)]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_quad(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
+        """Track quad entanglement calls and return deterministic scripted shots."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.quad_calls.append((shots, base_bits, overlay_bits, steps))
+        try:
+            if self.error is not None:
+                raise self.error
+            if self.batches:
+                return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
+            return [
+                (
+                    register(0, base_bits),
+                    register(0, overlay_bits),
+                    register(0, base_bits),
+                    register(0, overlay_bits),
+                )
+                for _ in range(shots)
+            ]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_qaoa(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
+        """Track QAOA calls and return deterministic scripted schedule draws."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.qaoa_calls.append((shots, bits, list(walsh), beta))
+        try:
+            if self.error is not None:
+                raise self.error
+            if self.batches:
+                return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
+            return [register(0, bits) for _ in range(shots)]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_grover(self, shots: int, walsh: list[float], iterations: int) -> object:
+        """Track Grover calls and return deterministic scripted 5-qubit draws."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.grover_calls.append((shots, list(walsh), iterations))
+        try:
+            if self.error is not None:
+                raise self.error
+            if self.batches:
+                return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
+            return [register(0, 5) for _ in range(shots)]
+        finally:
+            with self._state_lock:
+                self.active -= 1
+
+    def run_huckel(
+        self,
+        shots: int,
+        alphas: list[float],
+        betas: list[float],
+        dt: float,
+        trotter_steps: int,
+    ) -> object:
+        """Track Huckel calls and return deterministic scripted 4-qubit draws."""
+        with self._state_lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            self.huckel_calls.append((shots, list(alphas), list(betas), dt, trotter_steps))
+        try:
+            if self.error is not None:
+                raise self.error
+            if self.batches:
+                return self.batches.pop(0) if len(self.batches) > 1 else self.batches[0]
+            return [register(0b0011, 4) for _ in range(shots)]
         finally:
             with self._state_lock:
                 self.active -= 1
@@ -192,6 +297,92 @@ class SidecarApiTests(unittest.TestCase):
             self.assertEqual(client.get('/openapi.json').status_code, 200)
             self.assertEqual(client.get('/docs').status_code, 200)
             self.assertEqual(client.post('/v1/entangle', json={}).status_code, 401)
+
+    def test_quad_and_qaoa_validation_and_rejection(self) -> None:
+        """Validate quad width bounds, QAOA cost checks, and rejection sampling."""
+        stub_quad = StubRunner(
+            [
+                [
+                    (register(2, 2), register(0, 2), register(0, 2), register(0, 2)),
+                ],
+                [
+                    (register(1, 2), register(1, 2), register(0, 2), register(1, 2)),
+                ],
+            ]
+        )
+        app_quad = server.create_app(secret=TEST_SECRET, runner=stub_quad)
+        with client_for(app_quad) as client:
+            bad = client.post(
+                '/v1/entangle-quad',
+                json={'base_pool_size': 32, 'overlay_pool_size': 16, 'steps': 3},
+            )
+            self.assertEqual(bad.status_code, 422)
+            ok = client.post(
+                '/v1/entangle-quad',
+                json={'base_pool_size': 3, 'overlay_pool_size': 3, 'steps': 3},
+            )
+            self.assertEqual(ok.status_code, 200, ok.text)
+            self.assertEqual(
+                ok.json(),
+                {
+                    'mode': 'entangle_quad',
+                    'qubits': 8,
+                    'base1_index': 2,
+                    'overlay1_index': 0,
+                    'base2_index': 0,
+                    'overlay2_index': 0,
+                },
+            )
+            rejected_then_ok = StubRunner(
+                [
+                    [(register(3, 2), register(0, 2), register(0, 2), register(0, 2))],
+                    [(register(1, 2), register(2, 2), register(2, 2), register(1, 2))],
+                ]
+            )
+            app_retry = server.create_app(secret=TEST_SECRET, runner=rejected_then_ok)
+            with client_for(app_retry) as retry_client:
+                resp = retry_client.post(
+                    '/v1/entangle-quad',
+                    json={'base_pool_size': 3, 'overlay_pool_size': 3, 'steps': 2},
+                )
+                self.assertEqual(resp.status_code, 200, resp.text)
+                self.assertEqual(len(rejected_then_ok.quad_calls), 2)
+            exhausted = StubRunner(
+                [[(register(3, 2), register(0, 2), register(0, 2), register(0, 2))]]
+            )
+            app_ex = server.create_app(secret=TEST_SECRET, runner=exhausted)
+            with client_for(app_ex) as ex_client:
+                resp = ex_client.post(
+                    '/v1/entangle-quad',
+                    json={'base_pool_size': 3, 'overlay_pool_size': 3, 'steps': 2},
+                )
+                self.assertEqual(resp.status_code, 503)
+                self.assertEqual(resp.json()['detail'], server.QUAD_EXHAUSTED_DETAIL)
+
+        stub_qaoa = StubRunner([[register(7, 3)], [register(2, 3)]])
+        app_qaoa = server.create_app(secret=TEST_SECRET, runner=stub_qaoa)
+        with client_for(app_qaoa) as client:
+            self.assertEqual(
+                client.post('/v1/qaoa-schedule', json={'costs': [1.0]}).status_code, 422
+            )
+            self.assertEqual(
+                client.post('/v1/qaoa-schedule', json={'costs': [1.0, -0.5]}).status_code, 422
+            )
+            ok = client.post(
+                '/v1/qaoa-schedule',
+                json={'costs': [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]},
+            )
+            self.assertEqual(ok.status_code, 200, ok.text)
+            self.assertEqual(ok.json(), {'mode': 'qaoa_schedule', 'qubits': 3, 'schedule_index': 2})
+            self.assertEqual(len(stub_qaoa.qaoa_calls), 2)
+        stub_equal = StubRunner([[register(0, 1)]])
+        app_equal = server.create_app(secret=TEST_SECRET, runner=stub_equal)
+        with client_for(app_equal) as eq_client:
+            equal = eq_client.post('/v1/qaoa-schedule', json={'costs': [5.0, 5.0]})
+            self.assertEqual(equal.status_code, 200, equal.text)
+            self.assertEqual(
+                equal.json(), {'mode': 'qaoa_schedule', 'qubits': 1, 'schedule_index': 0}
+            )
 
     def test_uninitialized_runner_has_no_result_type(self) -> None:
         """Reading the result type before initialization fails instead of guessing."""
@@ -500,6 +691,223 @@ class SidecarApiTests(unittest.TestCase):
         self.assertEqual(server.MAX_STEPS, budget['max_level'])
         self.assertEqual(server.DEFAULT_STEPS, budget['default_level'])
 
+    def test_talbot_auth_and_validation(self) -> None:
+        """POST /v1/talbot enforces bearer auth and strict request validation."""
+        stub = StubRunner([[]])
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
+        with client_for(app, authorized=False) as client:
+            unauth = client.post('/v1/talbot', json={'mode': 'sweep', 'emote_name': 'Pog'})
+            self.assertEqual(unauth.status_code, 401)
+        invalid_payloads: tuple[dict[str, object], ...] = (
+            {'mode': 'frame', 'emote_name': 'Pog'},
+            {'mode': 'frame', 'tau': -0.1, 'emote_name': 'Pog'},
+            {'mode': 'frame', 'tau': 1.1, 'emote_name': 'Pog'},
+            {'mode': 'frame', 'tau': True, 'emote_name': 'Pog'},
+            {'mode': 'sweep', 'tau': 0.5, 'emote_name': 'Pog'},
+            {'mode': 'sweep', 'bits': 5, 'emote_name': 'Pog'},
+            {'mode': 'sweep', 'size': 5, 'emote_name': 'Pog'},
+            {'mode': 'sweep', 'emote_name': 'Pog', 'extra': 1},
+            {'mode': 'sweep', 'emote_name': 'Pog', 'sprite_b64': 'not-base64!!!'},
+        )
+        with client_for(app) as client:
+            for payload in invalid_payloads:
+                with self.subTest(payload=payload):
+                    resp = client.post('/v1/talbot', json=payload)
+                    self.assertEqual(resp.status_code, 422, resp.text)
+        self.assertEqual(stub.talbot_calls, [])
+
+    def test_talbot_frame_and_sweep_modes_and_diagram(self) -> None:
+        """Offline /v1/talbot returns exact counts, media MIME, and optional carpet PNG."""
+        stub = StubRunner([[]])
+        app = server.create_app(secret=TEST_SECRET, runner=stub)
+        with client_for(app) as client:
+            frame_resp = client.post(
+                '/v1/talbot',
+                json={'mode': 'frame', 'tau': 0.25, 'tau_label': '1/4', 'emote_name': 'Pog'},
+            )
+            self.assertEqual(frame_resp.status_code, 200, frame_resp.text)
+            body = frame_resp.json()
+            self.assertEqual(body['mode'], 'frame')
+            self.assertEqual(body['qubits'], 8)
+            self.assertEqual(body['grid_size'], 16)
+            self.assertEqual(body['total_shots'], server.TALBOT_FRAME_SHOTS)
+            self.assertEqual(body['media_mime'], 'image/png')
+            self.assertIsNone(body['diagram_png_b64'])
+            self.assertTrue(base64.b64decode(str(body['media_b64'])).startswith(b'\x89PNG'))
+            self.assertEqual(len(stub.talbot_calls), 1)
+
+            sweep_resp = client.post(
+                '/v1/talbot',
+                json={'mode': 'sweep', 'emote_name': 'Pog', 'diagram': True, 'size': 1},
+            )
+            self.assertEqual(sweep_resp.status_code, 200, sweep_resp.text)
+            sbody = sweep_resp.json()
+            self.assertEqual(sbody['mode'], 'sweep')
+            self.assertEqual(sbody['media_mime'], 'image/webp')
+            self.assertEqual(sbody['total_shots'], 16 * server.TALBOT_SWEEP_SHOTS_PER_FRAME)
+            self.assertIsNotNone(sbody['diagram_png_b64'])
+            self.assertTrue(base64.b64decode(str(sbody['diagram_png_b64'])).startswith(b'\x89PNG'))
+            self.assertEqual(len(stub.talbot_calls), 17)
+
+    def test_talbot_deadline_and_busy_fail_closed_with_503(self) -> None:
+        """Exhausted Talbot deadline or busy lock returns HTTP 503 with zero fallback."""
+        stub = StubRunner([[]])
+        lock = threading.Lock()
+        request = server.TalbotRequest(mode='frame', tau=0.25, emote_name='Pog')
+        with self.assertRaises(HTTPException) as raised:
+            server.sample_talbot(request, stub, lock, deadline=5.0, clock=lambda: 5.0)
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertEqual(raised.exception.detail, server.TALBOT_EXHAUSTED_DETAIL)
+        self.assertFalse(lock.locked())
+        self.assertEqual(stub.talbot_calls, [])
+
+        with (
+            patch.object(server, 'QUEUE_WAIT_SECONDS', 0.01),
+            lock,
+            self.assertRaises(HTTPException) as busy,
+        ):
+            server.sample_talbot(request, stub, lock)
+        self.assertEqual(busy.exception.status_code, 503)
+        self.assertEqual(busy.exception.detail, server.BUSY_DETAIL)
+        self.assertFalse(lock.locked())
+
+    def test_decode_quad_and_sampling_guards(self) -> None:
+        """`decode_quad_shot`, quad, and QAOA samplers reject bad payloads and fail closed."""
+        with self.assertRaises(TypeError):
+            server.decode_quad_shot(['not', 'a', 'tuple', 'here'], 1, 1, FakeResult)
+        with self.assertRaises(ValueError):
+            server.decode_quad_shot(((), (), ()), 1, 1, FakeResult)
+
+        quad_req = server.QuadEntangleRequest(base_pool_size=3, overlay_pool_size=2, steps=3)
+        qaoa_req = server.QaoaScheduleRequest(costs=[0.0, 1.0, 2.0])
+        lock = threading.Lock()
+        stub = StubRunner([[]])
+
+        with self.assertRaises(HTTPException) as quad_exp:
+            server.sample_quad_entangle(quad_req, stub, lock, deadline=5.0, clock=lambda: 5.0)
+        self.assertEqual(quad_exp.exception.status_code, 503)
+        self.assertEqual(quad_exp.exception.detail, server.QUAD_EXHAUSTED_DETAIL)
+        self.assertFalse(lock.locked())
+
+        with self.assertRaises(HTTPException) as qaoa_exp:
+            server.sample_qaoa_schedule(qaoa_req, stub, lock, deadline=5.0, clock=lambda: 5.0)
+        self.assertEqual(qaoa_exp.exception.status_code, 503)
+        self.assertEqual(qaoa_exp.exception.detail, server.QAOA_EXHAUSTED_DETAIL)
+        self.assertFalse(lock.locked())
+
+        with (
+            patch.object(server, 'QUEUE_WAIT_SECONDS', 0.01),
+            lock,
+        ):
+            with self.assertRaises(HTTPException) as quad_busy:
+                server.sample_quad_entangle(quad_req, stub, lock)
+            self.assertEqual(quad_busy.exception.detail, server.BUSY_DETAIL)
+            with self.assertRaises(HTTPException) as qaoa_busy:
+                server.sample_qaoa_schedule(qaoa_req, stub, lock)
+            self.assertEqual(qaoa_busy.exception.detail, server.BUSY_DETAIL)
+
+        class BadBatchRunner(StubRunner):
+            @override
+            def run_quad(self, shots: int, base_bits: int, overlay_bits: int, steps: int) -> object:
+                del shots, base_bits, overlay_bits, steps
+                return 'not-a-list'
+
+            @override
+            def run_qaoa(self, shots: int, bits: int, walsh: list[float], beta: float) -> object:
+                del shots, bits, walsh, beta
+                return 'not-a-list'
+
+        bad_runner = BadBatchRunner([[]])
+        with self.assertRaises(TypeError):
+            server.sample_quad_entangle(quad_req, bad_runner, lock)
+        with self.assertRaises(TypeError):
+            server.sample_qaoa_schedule(qaoa_req, bad_runner, lock)
+
+    def test_grover_and_huckel_validation_and_guards(self) -> None:
+        """Validate /v1/grover-mask and /v1/huckel4 bounds, rejection, and conservation."""
+        self.assertEqual(
+            [server.grover_iterations(c) for c in (1, 2, 3, 4, 5, 13, 14)],
+            [4, 3, 2, 2, 1, 1, 0],
+        )
+        grover_stub = StubRunner([[register(0, 5)], [register(5, 5)]])
+        app = server.create_app(secret=TEST_SECRET, runner=grover_stub)
+        with client_for(app) as client:
+            self.assertEqual(client.post('/v1/grover-mask', json={'mask': 0}).status_code, 422)
+            resp = client.post('/v1/grover-mask', json={'mask': 0b1010_0000})
+            self.assertEqual(resp.status_code, 200, resp.text)
+            self.assertEqual(
+                resp.json(),
+                {'mode': 'grover_mask', 'qubits': 5, 'iterations': 3, 'index': 5},
+            )
+            self.assertEqual(len(grover_stub.grover_calls), 2)
+
+        huckel_shots = [register(0b0011, 4) for _ in range(8)] + [
+            register(0b1100, 4) for _ in range(8)
+        ]
+        huckel_stub = StubRunner([huckel_shots])
+        happ = server.create_app(secret=TEST_SECRET, runner=huckel_stub)
+        with client_for(happ) as client:
+            bad = {
+                'alphas': [5.0, 0.0, 0.0, 0.0],
+                'betas': [1.0, 0.8, 1.0],
+                'dt': 0.35,
+            }
+            self.assertEqual(client.post('/v1/huckel4', json=bad).status_code, 422)
+            bad_dt = {
+                'alphas': [0.0, 0.0, 0.0, 0.0],
+                'betas': [1.0, 0.8, 1.0],
+                'dt': 0.0,
+            }
+            self.assertEqual(client.post('/v1/huckel4', json=bad_dt).status_code, 422)
+            ok = client.post(
+                '/v1/huckel4',
+                json={
+                    'alphas': [0.0, 0.0, 0.0, 0.0],
+                    'betas': [1.0, 0.8, 1.0],
+                    'dt': 0.35,
+                    'trotter_steps': 3,
+                    'shots': 16,
+                },
+            )
+            self.assertEqual(ok.status_code, 200, ok.text)
+            self.assertEqual(
+                ok.json(),
+                {
+                    'mode': 'huckel4',
+                    'qubits': 4,
+                    'trotter_steps': 3,
+                    'shots': 16,
+                    'site_densities': [0.5, 0.5, 0.5, 0.5],
+                    'total_electrons': 2.0,
+                },
+            )
+
+        req = server.Huckel4Request(
+            alphas=[0.0, 0.0, 0.0, 0.0],
+            betas=[1.0, 0.8, 1.0],
+            dt=0.35,
+            trotter_steps=3,
+            shots=16,
+        )
+        lock = threading.Lock()
+        with self.assertRaises(HTTPException) as exp:
+            server.sample_huckel4(req, huckel_stub, lock, deadline=1.0, clock=lambda: 1.0)
+        self.assertEqual(exp.exception.detail, server.HUCKEL_EXHAUSTED_DETAIL)
+        with patch.object(server, 'QUEUE_WAIT_SECONDS', 0.01), lock:
+            with self.assertRaises(HTTPException) as busy:
+                server.sample_huckel4(req, huckel_stub, lock)
+            self.assertEqual(busy.exception.detail, server.BUSY_DETAIL)
+        with self.assertRaises(TypeError):
+            server.sample_huckel4(req, StubRunner(['bad']), lock)
+        with self.assertRaises(ValueError):
+            server.sample_huckel4(req, StubRunner([[register(0b0011, 4)]]), lock)
+        with self.assertRaises(ValueError):
+            server.sample_huckel4(
+                req,
+                StubRunner([[register(0b0001, 4) for _ in range(16)]]),
+                lock,
+            )
+
 
 class LiveQSharpSidecarTests(unittest.TestCase):
     """Exercise the real `QSharpEntangleRunner` lifecycle and sampling bounds."""
@@ -566,6 +974,95 @@ class LiveQSharpSidecarTests(unittest.TestCase):
                     if isinstance(base_idx, int) and isinstance(overlay_idx, int):
                         self.assertIn(base_idx, range(base_size))
                         self.assertIn(overlay_idx, range(overlay_size))
+
+    def test_live_qsharp_talbot_frame_and_sweep(self) -> None:
+        """Verify live 8-qubit SampleTalbot2D frame and 16x256 sweep under deadline."""
+        app = server.create_app(secret=TEST_SECRET, runner=self.live_runner)
+        with client_for(app) as client:
+            start = time.monotonic()
+            frame_resp = client.post(
+                '/v1/talbot',
+                json={'mode': 'frame', 'tau': 0.25, 'tau_label': '1/4', 'emote_name': 'Pog'},
+            )
+            frame_elapsed = time.monotonic() - start
+            self.assertEqual(frame_resp.status_code, 200, frame_resp.text)
+            frame_body = frame_resp.json()
+            self.assertEqual(frame_body['total_shots'], 1024)
+            self.assertEqual(frame_body['media_mime'], 'image/png')
+            self.assertLess(frame_elapsed, 10.0)
+            frames = cast('list[dict[str, object]]', frame_body['frames'])
+            self.assertAlmostEqual(float(str(frames[0]['pr_2d'])), 4.0, delta=0.6)
+
+            start = time.monotonic()
+            sweep_resp = client.post(
+                '/v1/talbot',
+                json={'mode': 'sweep', 'emote_name': 'Pog', 'diagram': True, 'size': 2},
+            )
+            sweep_elapsed = time.monotonic() - start
+            self.assertEqual(sweep_resp.status_code, 200, sweep_resp.text)
+            sweep_body = sweep_resp.json()
+            self.assertEqual(sweep_body['total_shots'], 4096)
+            self.assertEqual(sweep_body['media_mime'], 'image/webp')
+            self.assertIsNotNone(sweep_body['diagram_png_b64'])
+            self.assertLess(sweep_elapsed, server.SAMPLE_DEADLINE_SECONDS)
+
+    def test_live_qsharp_quad_and_qaoa_endpoints(self) -> None:
+        """Verify live Q# /v1/entangle-quad and /v1/qaoa-schedule endpoints."""
+        app = server.create_app(secret=TEST_SECRET, runner=self.live_runner)
+        with client_for(app) as client:
+            quad_resp = client.post(
+                '/v1/entangle-quad',
+                json={'base_pool_size': 16, 'overlay_pool_size': 8, 'steps': 3},
+            )
+            self.assertEqual(quad_resp.status_code, 200, quad_resp.text)
+            quad_body = quad_resp.json()
+            self.assertEqual(
+                set(quad_body),
+                {
+                    'mode',
+                    'qubits',
+                    'base1_index',
+                    'overlay1_index',
+                    'base2_index',
+                    'overlay2_index',
+                },
+            )
+            self.assertEqual(quad_body['mode'], 'entangle_quad')
+            self.assertEqual(quad_body['qubits'], 14)
+            qaoa_resp = client.post(
+                '/v1/qaoa-schedule',
+                json={'costs': [40.18, 40.20, 41.02, 40.22, 41.03, 41.01]},
+            )
+            self.assertEqual(qaoa_resp.status_code, 200, qaoa_resp.text)
+            qaoa_body = qaoa_resp.json()
+            self.assertEqual(set(qaoa_body), {'mode', 'qubits', 'schedule_index'})
+            self.assertEqual(qaoa_body['mode'], 'qaoa_schedule')
+            self.assertEqual(qaoa_body['qubits'], 3)
+            self.assertIn(qaoa_body['schedule_index'], range(6))
+
+            grover_resp = client.post('/v1/grover-mask', json={'mask': 0x0000_00FF})
+            self.assertEqual(grover_resp.status_code, 200, grover_resp.text)
+            grover_body = grover_resp.json()
+            self.assertEqual(grover_body['mode'], 'grover_mask')
+            self.assertEqual(grover_body['qubits'], 5)
+            self.assertEqual(grover_body['iterations'], 1)
+            self.assertIn(grover_body['index'], range(8))
+
+            huckel_resp = client.post(
+                '/v1/huckel4',
+                json={
+                    'alphas': [0.5, 0.0, 0.0, 1.0],
+                    'betas': [1.0, 0.8, 1.0],
+                    'dt': 0.35,
+                    'trotter_steps': 3,
+                    'shots': 64,
+                },
+            )
+            self.assertEqual(huckel_resp.status_code, 200, huckel_resp.text)
+            huckel_body = huckel_resp.json()
+            self.assertEqual(huckel_body['mode'], 'huckel4')
+            self.assertEqual(huckel_body['qubits'], 4)
+            self.assertAlmostEqual(float(str(huckel_body['total_electrons'])), 2.0, places=9)
 
 
 if __name__ == '__main__':

@@ -52,6 +52,10 @@ fn sample_req() -> ComposeRolloutRequest {
     animate: true,
     include_diagram: false,
     size: 2,
+    pick_order: None,
+    column_nudges_m: None,
+    park_kick_rad_s: None,
+    quantum_telemetry: None,
   }
 }
 
@@ -65,6 +69,7 @@ fn ok_body() -> serde_json::Value {
     "lyapunov_final": 0.1,
     "sim_steps": 1,
     "frame_count": 1,
+    "pick_order": [],
     "media_mime": "image/webp",
     "media_b64": "UklGRg==",
     "diagram_png_b64": null

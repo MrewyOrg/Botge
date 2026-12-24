@@ -1,11 +1,13 @@
 """CPU-only FastAPI sidecar running RDKit organic reactions for Botge."""
 
+import math
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
 
 from atlas import ATLAS_SIZE
+from depict import QuantumHuckelSpec
 from engine import (
     MAX_BASE_POOL,
     MAX_OVERLAY_POOL,
@@ -17,12 +19,9 @@ from engine import (
 )
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
+from sidecar_app import create_sidecar_app
 from sidecar_auth import (
-    DOCS_URL,
-    OPENAPI_URL,
     configured_secret,
-    docs_enabled,
-    install_bearer_auth,
     require_secret,
 )
 
@@ -30,6 +29,8 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
 MAX_EXCLUDED_INDICES: Final[int] = 2
+HUCKEL_SUM_TOL: Final[float] = 1e-5
+HUCKEL_EXPECTED_SUM: Final[float] = 2.0
 AUTH_ENV_VAR: Final[str] = 'BOTGE_CHEMISTRY_SECRET'
 
 _EXPLICIT_CONDITIONS: Final[dict[str, Literal['heat', 'acid', 'base', 'palladium']]] = {
@@ -38,6 +39,32 @@ _EXPLICIT_CONDITIONS: Final[dict[str, Literal['heat', 'acid', 'base', 'palladium
     'base': 'base',
     'palladium': 'palladium',
 }
+
+
+class QuantumHuckelBody(BaseModel):
+    """Optional Q# Trotterized Hückel-4 π-electron density overlay for Cairo depiction."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+
+    circuit_label: Annotated[str, Field(min_length=1, max_length=64)]
+    trotter_steps: Annotated[StrictInt, Field(ge=1, le=4)]
+    site_densities: tuple[float, float, float, float]
+    homo_lumo_gap: Annotated[float | None, Field(gt=0.0, le=20.0, allow_inf_nan=False)] = None
+
+    @model_validator(mode='after')
+    def check_densities(self) -> Self:
+        """Enforce non-blank label, unit-bounded finite densities, and 2-electron conservation."""
+        if not self.circuit_label.strip():
+            msg = 'circuit_label must not be blank'
+            raise ValueError(msg)
+        for density in self.site_densities:
+            if not math.isfinite(density) or not (0.0 <= density <= 1.0):
+                msg = 'site_densities entries must be finite values in [0.0, 1.0]'
+                raise ValueError(msg)
+        if abs(sum(self.site_densities) - HUCKEL_EXPECTED_SUM) > HUCKEL_SUM_TOL:
+            msg = 'site_densities must sum to 2.0 within 1e-5'
+            raise ValueError(msg)
+        return self
 
 
 class ReactRequest(BaseModel):
@@ -52,6 +79,7 @@ class ReactRequest(BaseModel):
     overlay_pool_size: Annotated[StrictInt, Field(ge=MIN_OVERLAY_POOL, le=MAX_OVERLAY_POOL)]
     exclude_base_indices: tuple[Annotated[StrictInt, Field(ge=0)], ...] = ()
     include_diagram: StrictBool = True
+    quantum_huckel: QuantumHuckelBody | None = None
 
     @model_validator(mode='after')
     def check_exclusions(self) -> Self:
@@ -80,6 +108,9 @@ class ReactedResponse(BaseModel):
     product_smiles: str
     product_formula: str
     product_mw: float
+    product_ihd: int
+    delta_rings: int
+    delta_pi: int
     inchi_key: str
     base_index: int
     overlay_index: int
@@ -101,21 +132,22 @@ class NoReactionResponse(BaseModel):
     hint_reaction: str | None = None
 
 
-class HealthResponse(BaseModel):
-    """JSON payload returned by `GET /healthz`."""
-
-    model_config = ConfigDict(frozen=True)
-
-    status: Literal['ok'] = 'ok'
-    backend: Literal['rdkit-cpu'] = 'rdkit-cpu'
-
-
 def _evaluate(
     engine: ChemistryEngine,
     payload: ReactRequest,
     lock: threading.Lock,
 ) -> ReactedResponse | NoReactionResponse:
     """Execute one reaction under `lock` and convert the domain result to HTTP JSON."""
+    huckel_spec = (
+        QuantumHuckelSpec(
+            circuit_label=payload.quantum_huckel.circuit_label.strip(),
+            trotter_steps=payload.quantum_huckel.trotter_steps,
+            site_densities=payload.quantum_huckel.site_densities,
+            homo_lumo_gap=payload.quantum_huckel.homo_lumo_gap,
+        )
+        if payload.quantum_huckel is not None
+        else None
+    )
     with lock:
         result = engine.react(
             payload.reactant_a,
@@ -126,6 +158,7 @@ def _evaluate(
                 overlay_pool_size=payload.overlay_pool_size,
                 exclude_base_indices=payload.exclude_base_indices,
                 include_diagram=payload.include_diagram,
+                quantum_huckel=huckel_spec,
             ),
         )
     if isinstance(result, ReactedOutcome):
@@ -138,6 +171,9 @@ def _evaluate(
             product_smiles=result.product_smiles,
             product_formula=result.product_formula,
             product_mw=result.product_mw,
+            product_ihd=result.product_ihd,
+            delta_rings=result.delta_rings,
+            delta_pi=result.delta_pi,
             inchi_key=result.inchi_key,
             base_index=result.base_index,
             overlay_index=result.overlay_index,
@@ -164,7 +200,6 @@ def create_app(*, secret: str | None = None, docs: bool | None = None) -> FastAP
     when `BOTGE_SIDECAR_DOCS` enables them) needs `Authorization: Bearer <secret>`.
     """
     active_secret = configured_secret(AUTH_ENV_VAR, secret)
-    serve_docs = docs_enabled(override=docs)
     engine_holder: list[ChemistryEngine] = []
     executor_holder: list[ThreadPoolExecutor] = []
     lock = threading.Lock()
@@ -183,20 +218,15 @@ def create_app(*, secret: str | None = None, docs: bool | None = None) -> FastAP
             executor_holder.clear()
             engine_holder.clear()
 
-    application = FastAPI(
+    application = create_sidecar_app(
         title='Botge Chemistry Sidecar',
         version='1.0.0',
+        auth_env_var=AUTH_ENV_VAR,
+        backend='rdkit-cpu',
+        secret=secret,
+        docs=docs,
         lifespan=lifespan,
-        docs_url=DOCS_URL if serve_docs else None,
-        redoc_url=None,
-        openapi_url=OPENAPI_URL if serve_docs else None,
     )
-    install_bearer_auth(application, active_secret, docs=serve_docs)
-
-    @application.get('/healthz')
-    def healthz() -> HealthResponse:
-        """Report sidecar liveness and RDKit CPU backend status."""
-        return HealthResponse()
 
     @application.post('/v1/react', response_model=ReactedResponse | NoReactionResponse)
     def react(payload: ReactRequest) -> ReactedResponse | NoReactionResponse:

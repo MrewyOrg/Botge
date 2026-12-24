@@ -19,6 +19,7 @@ from engine import (  # noqa: E402
     PoolTarget,
     ReactedOutcome,
     heavy_atom_counts,
+    molecular_topology,
 )
 from rdkit import Chem  # noqa: E402
 
@@ -34,6 +35,62 @@ EXPECTED_EXPLICIT_COUNTS: dict[str, int] = {
 }
 EXPECTED_TOTAL_REACTED = 332
 EXPECTED_TOTAL_NON_REACTIVE = 4788
+EXPECTED_TOPOLOGY_DELTAS: dict[str, tuple[int, int, int]] = {
+    'diels_alder': (1, -2, -1),
+    'fischer_esterification': (0, 0, 0),
+    'imine_condensation': (0, 0, 0),
+    'amide_coupling': (0, 0, 0),
+    'williamson_sn2': (0, 0, 0),
+    'aldol_condensation': (0, 0, 0),
+    'michael_addition': (0, -1, -1),
+    'suzuki_miyaura': (0, 0, 0),
+}
+FULL_BYPRODUCTS: dict[str, Counter[str]] = {
+    'diels_alder': Counter(),
+    'fischer_esterification': Counter({'H': 2, 'O': 1}),
+    'imine_condensation': Counter({'H': 2, 'O': 1}),
+    'amide_coupling': Counter({'H': 1, 'Cl': 1}),
+    'williamson_sn2': Counter({'H': 1, 'Br': 1}),
+    'aldol_condensation': Counter({'H': 2, 'O': 1}),
+    'michael_addition': Counter(),
+    'suzuki_miyaura': Counter({'H': 2, 'O': 2, 'B': 1, 'Br': 1}),
+}
+
+
+def _full_atom_counts(mol: Chem.Mol) -> Counter[str]:
+    """Count all atoms including explicit hydrogens."""
+    with_h = Chem.AddHs(mol)  # pyright: ignore[reportUnknownMemberType]
+    return Counter(atom.GetSymbol() for atom in with_h.GetAtoms())
+
+
+def _verify_topology_and_balance(
+    engine: ChemistryEngine,
+    pair: tuple[int, int, str],
+    fwd: ReactedOutcome,
+    prod_mol: Chem.Mol,
+) -> None:
+    """Validate 7-element conservation (with H), Nitrogen Rule, and `(dR, dPi, dIHD)` deltas."""
+    i, j, _condition = pair
+    full_a = _full_atom_counts(engine.substrate_mol(i))
+    full_b = _full_atom_counts(engine.substrate_mol(j))
+    full_p = _full_atom_counts(prod_mol)
+    if full_a + full_b != full_p + FULL_BYPRODUCTS[fwd.reaction_id]:
+        msg = f'7-element conservation mismatch on {pair}'
+        raise SystemExit(msg)
+    odd_valence = full_p['H'] + full_p['N'] + full_p['B'] + full_p['Cl'] + full_p['Br']
+    if odd_valence % 2 != 0:
+        msg = f'Nitrogen rule violated on {pair}'
+        raise SystemExit(msg)
+    ihd_a, _b_a, _p_a = molecular_topology(engine.substrate_mol(i))
+    ihd_b, _b_b, _p_b = molecular_topology(engine.substrate_mol(j))
+    ihd_p, beta1_p, pi_p = molecular_topology(prod_mol)
+    if ihd_p != beta1_p + pi_p or ihd_p != fwd.product_ihd:
+        msg = f'IHD mismatch on {pair}'
+        raise SystemExit(msg)
+    delta_tuple = (fwd.delta_rings, fwd.delta_pi, ihd_p - ihd_a - ihd_b)
+    if delta_tuple != EXPECTED_TOPOLOGY_DELTAS[fwd.reaction_id]:
+        msg = f'Topology delta mismatch on {pair}: {delta_tuple}'
+        raise SystemExit(msg)
 
 
 def _verify_reacted_triple(
@@ -80,6 +137,7 @@ def _verify_reacted_triple(
     if heavy_atom_counts(prod_mol) != expected_atoms:
         msg = f'Stoichiometry mismatch on {pair}'
         raise SystemExit(msg)
+    _verify_topology_and_balance(engine, pair, fwd, prod_mol)
     return len(png)
 
 

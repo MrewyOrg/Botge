@@ -36,7 +36,9 @@ COPY robotics/layout.py /app/robotics/layout.py
 COPY robotics/server.py /app/robotics/server.py
 COPY robotics/simulator.py /app/robotics/simulator.py
 COPY robotics/spec_builder.py /app/robotics/spec_builder.py
+COPY sidecars/sidecar_app.py /app/robotics/sidecar_app.py
 COPY sidecars/sidecar_auth.py /app/robotics/sidecar_auth.py
+COPY sidecars/sprites/sidecar_sprites.py /app/robotics/sidecar_sprites.py
 
 USER 65532:65532
 EXPOSE 3093

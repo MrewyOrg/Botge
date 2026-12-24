@@ -64,9 +64,18 @@ chemistry = [
     { name = "rdkit" },
     { name = "uvicorn" },
 ]
+orbital = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "uvicorn" },
+]
 quantum = [
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "numpy" },
+    { name = "pillow" },
     { name = "qdk" },
     { name = "uvicorn" },
 ]
@@ -98,26 +107,33 @@ requires-dist = [
     { name = "cyclopts" },
     { name = "fastapi", marker = "extra == 'analysis'", specifier = "==0.165.1" },
     { name = "fastapi", marker = "extra == 'chemistry'", specifier = "==0.165.1" },
+    { name = "fastapi", marker = "extra == 'orbital'", specifier = "==0.165.1" },
     { name = "fastapi", marker = "extra == 'quantum'", specifier = "==0.165.1" },
     { name = "fastapi", marker = "extra == 'robotics'", specifier = "==0.165.1" },
     { name = "httpx", marker = "extra == 'analysis'", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'chemistry'", specifier = "==0.29.0" },
+    { name = "httpx", marker = "extra == 'orbital'", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'quantum'", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'robotics'", specifier = "==0.29.0" },
     { name = "mujoco-core", marker = "extra == 'robotics'", specifier = "==4.2.0" },
     { name = "numpy", marker = "extra == 'analysis'", specifier = "==2.5.5" },
+    { name = "numpy", marker = "extra == 'orbital'", specifier = "==2.5.5" },
+    { name = "numpy", marker = "extra == 'quantum'", specifier = "==2.5.5" },
     { name = "numpy", marker = "extra == 'robotics'", specifier = "==2.5.5" },
     { name = "pillow", marker = "extra == 'analysis'", specifier = "==13.0.0" },
+    { name = "pillow", marker = "extra == 'orbital'", specifier = "==13.0.0" },
+    { name = "pillow", marker = "extra == 'quantum'", specifier = "==13.0.0" },
     { name = "pillow", marker = "extra == 'robotics'", specifier = "==13.0.0" },
     { name = "qdk", marker = "extra == 'quantum'", specifier = "==1.34.0" },
     { name = "rdkit", marker = "extra == 'chemistry'", specifier = "==2026.9.3" },
     { name = "rich" },
     { name = "uvicorn", marker = "extra == 'analysis'", specifier = "==0.55.0" },
     { name = "uvicorn", marker = "extra == 'chemistry'", specifier = "==0.55.0" },
+    { name = "uvicorn", marker = "extra == 'orbital'", specifier = "==0.55.0" },
     { name = "uvicorn", marker = "extra == 'quantum'", specifier = "==0.55.0" },
     { name = "uvicorn", marker = "extra == 'robotics'", specifier = "==0.55.0" },
 ]
-provides-extras = ["quantum", "chemistry", "analysis", "robotics"]
+provides-extras = ["quantum", "chemistry", "analysis", "robotics", "orbital"]
 
 [package.metadata.requires-dev]
 dev = [

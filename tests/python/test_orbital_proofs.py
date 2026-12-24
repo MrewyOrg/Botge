@@ -1,0 +1,168 @@
+"""Offline unit tests for the orbital proof orchestrator and TeX spec checker."""
+
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import ANY, patch
+
+import pytest
+from botge_dev.core.paths import repo_root
+from botge_dev.proofs import common, orbital_tex, vertical
+from botge_dev.proofs import orbital as orbital_check
+
+REPO = repo_root()
+
+
+def test_real_orbital_tex_passes_all_checks() -> None:
+    """The committed specification matches `AuditAxioms` and `spec.json`."""
+    orbital_tex.verify_orbital_tex(REPO)
+
+
+def test_tex_checker_rejects_forbidden_tokens_and_label_drift(tmp_path: Path) -> None:
+    """Forbidden tokens, missing labels, and a drifted map fail clearly."""
+    with pytest.raises(SystemExit, match='FastAPI'):
+        orbital_tex.check_forbidden_tokens('Uses FastAPI.')
+    with pytest.raises(SystemExit, match='No theorem'):
+        orbital_tex.check_traceability('no labels here', root=tmp_path)
+
+    lean_dir = tmp_path / 'orbital' / 'proofs' / 'lean' / 'BotgeOrbitalLean'
+    lean_dir.mkdir(parents=True)
+    spec_path = tmp_path / 'orbital' / 'proofs' / 'spec.json'
+    audit = lean_dir / 'AuditAxioms.lean'
+    audit.write_text('("def:three-body-system", [``x])\n', encoding='utf-8')
+    spec_path.write_text('{"theorems": []}\n', encoding='utf-8')
+    with pytest.raises(SystemExit, match='AuditAxioms'):
+        orbital_tex.check_traceability(r'\label{thm:extra}', root=tmp_path)
+
+    with pytest.raises(SystemExit, match=r'spec\.json'):
+        orbital_tex.check_traceability(r'\label{def:three-body-system}', root=tmp_path)
+
+    spec_path.write_text(
+        '{"theorems": [{"tex": "def:three-body-system", "lean": "A"}], "required_theorems": ["B"]}',
+        encoding='utf-8',
+    )
+    with pytest.raises(SystemExit, match='required_theorems'):
+        orbital_tex.check_traceability(r'\label{def:three-body-system}', root=tmp_path)
+
+
+def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -> None:
+    """Lean sources omit the two CLIs, and `--only` keeps stage order."""
+    sources = orbital_check.lean_sources(REPO)
+    assert REPO / 'orbital' / 'proofs' / 'lean' / 'BotgeOrbitalLean.lean' in sources
+    modules = orbital_check.leanchecker_modules(REPO)
+    assert 'BotgeOrbitalLean.Params' in modules
+    assert 'BotgeOrbitalLean.Paper' in modules
+    assert 'BotgeOrbitalLean.ExportSpec' not in modules
+    assert 'BotgeOrbitalLean.AuditAxioms' not in modules
+
+    ran: list[str] = []
+
+    def _record_symbolic(_spec: vertical.VerticalProofSpec, _root: Path) -> None:
+        ran.append('symbolic')
+
+    def _record_tex(_root: Path) -> None:
+        ran.append('tex')
+
+    patched_spec = replace(orbital_check.SPEC, tex_verifier=_record_tex)
+    with (
+        patch.object(orbital_check, 'repo_root', return_value=REPO),
+        patch.object(orbital_check, 'SPEC', patched_spec),
+        patch.object(vertical, 'check_symbolic', _record_symbolic),
+    ):
+        orbital_check.orbital_command(only=('tex', 'symbolic'))
+    assert ran == ['symbolic', 'tex']
+    assert 'symbolic, tex' in capsys.readouterr().out
+
+
+def test_verify_export_spec_and_stage_runners(tmp_path: Path) -> None:
+    """Export JSON is compared parsed, and each stage builds the expected command."""
+    spec_dir = tmp_path / 'orbital' / 'proofs'
+    lean_root = spec_dir / 'lean'
+    lean_root.mkdir(parents=True)
+    with pytest.raises(SystemExit, match='Missing Lean specification manifest'):
+        orbital_check.verify_export_spec(tmp_path, lake='lake')
+
+    spec_path = spec_dir / 'spec.json'
+    spec_path.write_text('{"ok": true}\n', encoding='utf-8')
+    ok_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": true}\n', 'stderr': ''})()
+    with (
+        patch.object(vertical, 'run_proof_cmd') as run_mock,
+        patch.object(vertical.subprocess, 'run', return_value=ok_proc),
+    ):
+        orbital_check.verify_export_spec(tmp_path, lake='lake')
+    run_mock.assert_called_once_with(('lake', 'build', 'BotgeOrbitalLean.ExportSpec'), lean_root)
+
+    bad_proc = type('Proc', (), {'returncode': 1, 'stdout': '', 'stderr': 'err'})()
+    with (
+        patch.object(vertical, 'run_proof_cmd'),
+        patch.object(vertical.subprocess, 'run', return_value=bad_proc),
+        pytest.raises(SystemExit, match='failed with status 1'),
+    ):
+        orbital_check.verify_export_spec(tmp_path, lake='lake')
+
+    drift_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": false}\n', 'stderr': ''})()
+    with (
+        patch.object(vertical, 'run_proof_cmd'),
+        patch.object(vertical.subprocess, 'run', return_value=drift_proc),
+        pytest.raises(SystemExit, match='out of sync'),
+    ):
+        orbital_check.verify_export_spec(tmp_path, lake='lake')
+
+    with (
+        patch.object(vertical.common, 'scan_lean', return_value=['sorry found']),
+        pytest.raises(SystemExit, match='sorry found'),
+    ):
+        orbital_check.check_lean(REPO)
+
+    with (
+        patch.object(vertical.common, 'scan_lean', return_value=[]),
+        patch.object(vertical, 'run_lean_suite') as suite_mock,
+        patch.object(vertical.common, 'require_tool', return_value='lake'),
+        patch.object(vertical, 'verify_export_spec') as export_mock,
+        patch.object(vertical, 'run_paranoid_checkers') as paranoid_mock,
+    ):
+        orbital_check.check_lean(REPO)
+        orbital_check.check_lean(REPO, paranoid=True, include_nanoda=False)
+    assert suite_mock.call_count == 2
+    assert export_mock.call_count == 2
+    paranoid_mock.assert_called_once_with(
+        'lake',
+        'BotgeOrbitalLean',
+        REPO / 'orbital' / 'proofs' / 'lean',
+        config=common.ParanoidConfig(
+            include_nanoda=False,
+            owned_path=ANY,
+            required_theorems=common.spec_required_theorems(
+                REPO / 'orbital' / 'proofs' / 'spec.json'
+            ),
+        ),
+    )
+
+    with (
+        patch.object(orbital_check, 'repo_root', return_value=REPO),
+        patch.object(vertical, 'check_lean') as lean_mock,
+    ):
+        orbital_check.orbital_command(only=('lean',), paranoid=True, skip_nanoda=True)
+    lean_mock.assert_called_once_with(orbital_check.SPEC, REPO, paranoid=True, include_nanoda=False)
+
+    with (
+        patch.object(vertical, 'require_tool', return_value='cargo'),
+        patch.object(vertical, 'run_proof_cmd') as run_mock,
+    ):
+        orbital_check.check_symbolic(REPO)
+        orbital_check.check_rust(REPO)
+    cmds = [list(call.args[0]) for call in run_mock.call_args_list]
+    assert len(cmds) == 4
+    assert any(str(cmd[-1]).endswith('verify_orbital_symbolic.py') for cmd in cmds)
+    assert ['cargo', 'fmt', '--check', '-p', 'botge-orbital'] in cmds
+    assert [
+        'cargo',
+        'clippy',
+        '--locked',
+        '-p',
+        'botge-orbital',
+        '--all-targets',
+        '--',
+        '-D',
+        'warnings',
+    ] in cmds
+    assert ['cargo', 'test', '--locked', '-p', 'botge-orbital', '--release'] in cmds

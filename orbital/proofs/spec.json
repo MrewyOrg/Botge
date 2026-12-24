@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "constants": {
+    "gravity": "1",
+    "num_bodies": 3,
+    "max_tokens": 6,
+    "tolerance_pow2": -80,
+    "energy_drift_max": "1/1000",
+    "ang_mom_drift_max": "1/1000000000"
+  },
+  "scenarios": [
+    {
+      "name": "classic",
+      "masses": ["1", "1", "1"],
+      "positions": [
+        ["-1", "0"],
+        ["3/5", "-4/5"],
+        ["2/5", "4/5"]
+      ],
+      "momenta": [
+        ["1/4", "-1/4"],
+        ["-1/2", "1/5"],
+        ["1/4", "1/20"]
+      ],
+      "ds": "3/1000",
+      "horizon": "14",
+      "rho": "1/200",
+      "ang_mom": "-21/100",
+      "kinetic": "6/25",
+      "inertia": "14/5",
+      "inertia_dot": "-57/50",
+      "sundman_floor_num": 21609,
+      "sundman_floor_den": 16000000000000
+    },
+    {
+      "name": "pythagorean",
+      "masses": ["3", "4", "5"],
+      "positions": [
+        ["1", "3"],
+        ["-2", "-1"],
+        ["1", "-1"]
+      ],
+      "momenta": [
+        ["0", "0"],
+        ["0", "0"],
+        ["0", "0"]
+      ],
+      "ds": "1/100",
+      "horizon": "14",
+      "rho": "1/200",
+      "ang_mom": "0",
+      "kinetic": "0",
+      "inertia": "60",
+      "inertia_dot": "0",
+      "exact_energy": "-769/60",
+      "sundman_floor_num": 0,
+      "sundman_floor_den": 1
+    },
+    {
+      "name": "unstable-lagrange",
+      "masses": ["1", "1", "1"],
+      "positions": [
+        ["1", "0"],
+        ["-1/2", "97/112"],
+        ["-1/2", "-97/112"]
+      ],
+      "momenta": [
+        ["1/25", "19/25"],
+        ["-1899/2800", "-19/50"],
+        ["1787/2800", "-19/50"]
+      ],
+      "ds": "2/250",
+      "horizon": "14",
+      "rho": "1/200",
+      "ang_mom": "357523/156800",
+      "kinetic": "1360469/1568000",
+      "inertia": "18817/6272",
+      "inertia_dot": "3/25",
+      "sundman_floor_num": 16338641492299436589841,
+      "sundman_floor_den": 870455804166144000000000000
+    }
+  ],
+  "certificates": {
+    "tolerance_pow2": -80,
+    "cbrt2_lo": "1523151087893883639709146",
+    "sqrt2_lo": "1709679290002018430137083",
+    "sqrt23_27_lo": "1115788006856518971169299",
+    "sqrt16_5_lo": "2162592249930367557325460",
+    "sqrt13_5_lo": "1949334311261243764220936",
+    "sqrt_lag_lo": "2093948762985484287701418"
+  },
+  "required_theorems": [
+    "BotgeOrbitalLean.Paper.def_three_body_system",
+    "BotgeOrbitalLean.Paper.thm_conserved_invariants",
+    "BotgeOrbitalLean.Paper.thm_jacobi_reduction",
+    "BotgeOrbitalLean.Paper.thm_lagrange_jacobi",
+    "BotgeOrbitalLean.Paper.thm_sundman_inequality",
+    "BotgeOrbitalLean.Paper.thm_sundman_no_triple_collision",
+    "BotgeOrbitalLean.Paper.thm_positive_energy_dispersion",
+    "BotgeOrbitalLean.Paper.def_equilateral_lagrange",
+    "BotgeOrbitalLean.Paper.thm_gascheau_routh_quartic",
+    "BotgeOrbitalLean.Paper.thm_gascheau_routh_stability",
+    "BotgeOrbitalLean.Paper.thm_equal_mass_instability",
+    "BotgeOrbitalLean.Paper.thm_levi_civita_regularization",
+    "BotgeOrbitalLean.Paper.thm_logh_equivalence",
+    "BotgeOrbitalLean.Paper.thm_symplectic_flow",
+    "BotgeOrbitalLean.Paper.thm_yoshida4_integrator",
+    "BotgeOrbitalLean.Paper.thm_shape_sphere_saari",
+    "BotgeOrbitalLean.Paper.thm_tangent_liouville",
+    "BotgeOrbitalLean.Paper.prop_orbital_certificate"
+  ],
+  "theorems": [
+    { "tex": "def:three-body-system", "lean": "BotgeOrbitalLean.Paper.def_three_body_system" },
+    {
+      "tex": "thm:conserved-invariants",
+      "lean": "BotgeOrbitalLean.Paper.thm_conserved_invariants"
+    },
+    { "tex": "thm:jacobi-reduction", "lean": "BotgeOrbitalLean.Paper.thm_jacobi_reduction" },
+    { "tex": "thm:lagrange-jacobi", "lean": "BotgeOrbitalLean.Paper.thm_lagrange_jacobi" },
+    { "tex": "thm:sundman-inequality", "lean": "BotgeOrbitalLean.Paper.thm_sundman_inequality" },
+    {
+      "tex": "thm:sundman-no-triple-collision",
+      "lean": "BotgeOrbitalLean.Paper.thm_sundman_no_triple_collision"
+    },
+    {
+      "tex": "thm:positive-energy-dispersion",
+      "lean": "BotgeOrbitalLean.Paper.thm_positive_energy_dispersion"
+    },
+    {
+      "tex": "def:equilateral-lagrange",
+      "lean": "BotgeOrbitalLean.Paper.def_equilateral_lagrange"
+    },
+    {
+      "tex": "thm:gascheau-routh-quartic",
+      "lean": "BotgeOrbitalLean.Paper.thm_gascheau_routh_quartic"
+    },
+    {
+      "tex": "thm:gascheau-routh-stability",
+      "lean": "BotgeOrbitalLean.Paper.thm_gascheau_routh_stability"
+    },
+    {
+      "tex": "thm:equal-mass-instability",
+      "lean": "BotgeOrbitalLean.Paper.thm_equal_mass_instability"
+    },
+    {
+      "tex": "thm:levi-civita-regularization",
+      "lean": "BotgeOrbitalLean.Paper.thm_levi_civita_regularization"
+    },
+    { "tex": "thm:logh-equivalence", "lean": "BotgeOrbitalLean.Paper.thm_logh_equivalence" },
+    { "tex": "thm:symplectic-flow", "lean": "BotgeOrbitalLean.Paper.thm_symplectic_flow" },
+    { "tex": "thm:yoshida4-integrator", "lean": "BotgeOrbitalLean.Paper.thm_yoshida4_integrator" },
+    { "tex": "thm:shape-sphere-saari", "lean": "BotgeOrbitalLean.Paper.thm_shape_sphere_saari" },
+    { "tex": "thm:tangent-liouville", "lean": "BotgeOrbitalLean.Paper.thm_tangent_liouville" },
+    { "tex": "prop:orbital-certificate", "lean": "BotgeOrbitalLean.Paper.prop_orbital_certificate" }
+  ]
+}

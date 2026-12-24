@@ -25,9 +25,9 @@ through `.venv/bin/botge-dev` (`.venv\Scripts\botge-dev.exe` on Windows).
 ## Setup
 
 Exact versions still come from the repository's pins (`rust-toolchain.toml`, `.nvmrc`,
-`.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and the four
-`lean-toolchain` files under `proofs/`, `quantum/proofs/`, `chemistry/proofs/`, and
-`analysis/proofs/`).
+`.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and the
+`lean-toolchain` files under `proofs/`, `quantum/proofs/`, `chemistry/proofs/`, `analysis/proofs/`,
+`analysis2/proofs/`, `robotics/proofs/`, `orbital/proofs/`, and `pqc/proofs/`).
 
 ### macOS
 
@@ -97,10 +97,11 @@ the .NET SDK (`windows/global.json` — optional, for `Botge.Core` and `dotnet f
 uv sync --locked --group dev --group proofs
 ```
 
-Add `--extra quantum`, `--extra chemistry`, or `--extra analysis` for the Q#, RDKit, or
-path-integral sidecars. Run `.venv/bin/botge-dev doctor` (`.venv\Scripts\botge-dev.exe doctor` on
-Windows) to check missing prerequisites; add `--go`, `--proofs`, `--android`, or `--windows` for
-those areas (add `--latex` for TeX Live and Poppler PDF checks).
+Add `--extra quantum`, `--extra chemistry`, `--extra analysis`, `--extra robotics`, or
+`--extra orbital` for the science sidecars. Run `.venv/bin/botge-dev doctor`
+(`.venv\Scripts\botge-dev.exe doctor` on Windows) to check missing prerequisites; add `--go`,
+`--proofs`, `--android`, or `--windows` for those areas (add `--latex` for TeX Live and Poppler PDF
+checks).
 
 ### VS Code profiles
 
@@ -117,6 +118,45 @@ settings/keybindings):
 | `Botge: Proofs`   | `.vscode/profiles/proofs.code-profile`   | Lean 4, LaTeX, Q#, Python proofs |
 | `Botge: Windows`  | `.vscode/profiles/windows.code-profile`  | C#/.NET and WinUI 3 (`windows/`) |
 | `Botge: Security` | `.vscode/profiles/security.code-profile` | CodeQL, SARIF, OPA/Rego          |
+
+### Docker Sandbox Kits
+
+Five composable Docker Sandbox Kit v3 (`kind: mixin`) overlays under `docker/sandbox-kits/` mirror
+the VS Code profiles above. Each kit installs its pinned Linux toolchains via a `lifecycle@1` hook,
+writes a POSIX `/etc/profile.d/` script, and denies live Discord endpoints at runtime:
+
+| Kit        | VS Code profile         | Toolchains installed                                |
+| ---------- | ----------------------- | --------------------------------------------------- |
+| `core`     | `core.code-profile`     | Rust (nightly + stable), Node, uv/Python, Go, Opus  |
+| `mobile`   | `mobile.code-profile`   | JDK 21, Android command-line tools (`ios/` docs)    |
+| `proofs`   | `proofs.code-profile`   | Lean 4 (`elan`), TeX Live, Poppler PDF tools        |
+| `windows`  | `windows.code-profile`  | Pinned .NET SDK (`Botge.Core` Linux tests/format)   |
+| `security` | `security.code-profile` | ShellCheck, Regal, `actionlint`, OPA, opt-in CodeQL |
+
+Run a single vertical or stack multiple kits with the free local `sbx` CLI (avoid paid cloud
+sandboxes such as `sbx flex` / `sbx+` per the cost policy):
+
+```sh
+sbx run sbx/antigravity:latest --kit ./docker/sandbox-kits/core
+sbx run claude --kit ./docker/sandbox-kits/core
+sbx run codex --kit ./docker/sandbox-kits/core --kit ./docker/sandbox-kits/proofs
+```
+
+Validate changes locally without pushing to a registry using Buildx and `kit-tck`:
+
+```sh
+docker buildx create --name kit-builder --driver docker-container --bootstrap
+docker buildx build --builder kit-builder docker/sandbox-kits/core \
+  -f docker/sandbox-kits/core/core.yaml \
+  --platform linux/amd64 \
+  -t ghcr.io/mrewyorg/botge-sandbox-core:7.5.0 \
+  --output type=oci,dest=/tmp/botge-sandbox-core,tar=false
+kit-tck validate --layout /tmp/botge-sandbox-core 7.5.0
+```
+
+iOS Xcode 27 builds (`ios/`) and WinUI 3 / MSIX builds (`windows/Botge.App`) still require native
+macOS and Windows hosts; inside Linux sandboxes, `mobile` covers Android checks and
+`ios swift-docs`, and `windows` covers pure .NET `Botge.Core` checks.
 
 ## Check reference
 
@@ -138,23 +178,29 @@ settings/keybindings):
 | Android     | `.venv/bin/botge-dev android ci`        | ktlint, detekt, Lint, 90% coverage      |
 | Windows     | `.venv/bin/botge-dev windows ci`        | Format, analyzers, 90% cov, MSIX        |
 | Python      | `.venv/bin/botge-dev quality python`    | Ruff `ALL`, strict Pyright, 90% cov     |
+| Sidecars    | `botge-dev quality sidecar <name>`      | Ruff, Pyright, pytest, 90% branch cov   |
 | Shell / CI  | `.venv/bin/botge-dev quality shell`     | ShellCheck                              |
 | Workflows   | `.venv/bin/botge-dev quality workflows` | `actionlint` + inline shell             |
 | CI filters  | `.venv/bin/botge-dev ci filters`        | `.github/ci-filters.yml` parity         |
 | Markdown    | `npm run markdownlint`                  | Markdownlint across `.md` files         |
 | Docs site   | `.venv/bin/botge-dev docs check`        | Markdownlint, Starlight, link check     |
 | Q# & Proofs | `.venv/bin/botge-dev quantum qsharp`    | Q# lint, Base QIR, 100% coverage        |
-| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + random stack/catalog traces    |
+| Proofs      | `.venv/bin/botge-dev proofs core`       | Lean 4 + stack/catalog/control traces   |
 | Proofs      | `.venv/bin/botge-dev proofs quantum`    | Lean, spec, SymPy/Z3, Rust, TeX         |
 | Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean, spec, SymPy/Z3, RDKit, Rust, TeX  |
 | Proofs      | `.venv/bin/botge-dev proofs analysis`   | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
+| Proofs      | `.venv/bin/botge-dev proofs analysis2`  | Pure Lean 4, spec, TeX (Book Two)       |
+| Proofs      | `.venv/bin/botge-dev proofs robotics`   | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
+| Proofs      | `.venv/bin/botge-dev proofs orbital`    | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
+| Proofs      | `.venv/bin/botge-dev proofs pqc`        | Lean, spec, SymPy/Z3, Rust, TeX         |
 | LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds      |
 | Rego        | `regal lint . --format github`          | Rego policy lint                        |
 
-All four `botge-dev proofs` commands accept `--paranoid` to export the transitive owned Lean cone
-with `leanexport` and replay it across five independent Lean `v4.36.0` checkers
-(`leanchecker-paranoid`, `lean4lean`, `con-leche`, `con-ron`, and single-threaded `nanoda_bin`; add
-`--skip-nanoda` to omit `nanoda_bin` during quick local loops).
+All `botge-dev proofs` commands accept `--paranoid` to export the transitive owned Lean cone with
+`leanexport` and replay it across five independent Lean `v4.36.0` checkers (`leanchecker-paranoid`,
+`lean4lean`, `con-leche`, `con-ron`, and single-threaded `nanoda_bin`; add `--skip-nanoda` to omit
+`nanoda_bin` during quick local loops). The seven Mathlib vertical runners also accept
+`--skip-rust-lint` (used in CI, where `_ci-rust.yml` already runs workspace `fmt` and `clippy`).
 
 Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
 benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`

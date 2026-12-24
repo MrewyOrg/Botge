@@ -4,13 +4,14 @@ import importlib
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import ANY, patch
 
 import pytest
 from botge_dev.core.paths import repo_root
-from botge_dev.proofs import common, quantum
+from botge_dev.proofs import common, quantum, vertical
 from botge_dev.proofs import quantum_tex as tex
 
 IV: Any = importlib.import_module('mpmath').iv
@@ -221,7 +222,7 @@ def test_check_lean_scans_before_building() -> None:
         patch.object(common, 'require_tool', return_value='lake'),
         patch.object(common, 'run_proof_cmd') as run_mock,
         patch.object(common, 'run_leancheckers') as checker_mock,
-        patch.object(quantum, 'verify_export_spec') as spec_mock,
+        patch.object(vertical, 'verify_export_spec') as spec_mock,
     ):
         quantum.check_lean(REPO)
     assert [call.args for call in run_mock.call_args_list] == [
@@ -230,7 +231,7 @@ def test_check_lean_scans_before_building() -> None:
         (('lake', 'exe', 'audit_axioms'), lean_root),
     ]
     checker_mock.assert_called_once_with('lake', quantum.leanchecker_modules(REPO), lean_root)
-    spec_mock.assert_called_once_with(REPO, lake='lake')
+    spec_mock.assert_called_once_with(quantum.SPEC, REPO, lake='lake')
 
     with (
         patch.object(common, 'require_tool', return_value='lake'),
@@ -302,27 +303,27 @@ def test_verify_export_spec_detects_drift(tmp_path: Path) -> None:
         quantum.verify_export_spec(tmp_path, lake='lake')
 
     spec_path = spec_dir / 'spec.json'
-    spec_path.write_text('{"ok": true}\n', encoding='utf-8')
+    spec_path.write_text('{\n  "ok": true\n}\n', encoding='utf-8')
     fake_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": true}\n', 'stderr': ''})()
     with (
-        patch.object(quantum, 'run_proof_cmd') as run_mock,
-        patch.object(quantum.subprocess, 'run', return_value=fake_proc),
+        patch.object(vertical, 'run_proof_cmd') as run_mock,
+        patch.object(vertical.subprocess, 'run', return_value=fake_proc),
     ):
         quantum.verify_export_spec(tmp_path, lake='lake')
     run_mock.assert_called_once_with(('lake', 'build', 'BotgeLean.ExportSpec'), lean_root)
 
     failing_proc = type('Proc', (), {'returncode': 1, 'stdout': '', 'stderr': 'boom'})()
     with (
-        patch.object(quantum, 'run_proof_cmd'),
-        patch.object(quantum.subprocess, 'run', return_value=failing_proc),
+        patch.object(vertical, 'run_proof_cmd'),
+        patch.object(vertical.subprocess, 'run', return_value=failing_proc),
         pytest.raises(SystemExit, match='failed with status 1'),
     ):
         quantum.verify_export_spec(tmp_path, lake='lake')
 
     drifted_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": false}\n', 'stderr': ''})()
     with (
-        patch.object(quantum, 'run_proof_cmd'),
-        patch.object(quantum.subprocess, 'run', return_value=drifted_proc),
+        patch.object(vertical, 'run_proof_cmd'),
+        patch.object(vertical.subprocess, 'run', return_value=drifted_proc),
         pytest.raises(SystemExit, match='out of sync'),
     ):
         quantum.verify_export_spec(tmp_path, lake='lake')
@@ -338,13 +339,18 @@ def test_verify_spec_reports_mismatch() -> None:
     tex.verify_spec(text, spec_path, audit=audit)
     with pytest.raises(SystemExit, match='spec bound acceptance_floor'):
         tex.verify_spec(text.replace('0.307495', '0.307496'), spec_path, audit=audit)
+    with pytest.raises(SystemExit, match=r'talbot cert 1/3'):
+        tex.verify_spec(text.replace('18.747252', '18.747299'), spec_path, audit=audit)
+    dropped = text.replace(r'\( 1/10 \) & \( 0 \) & \( 43.969665 \) & \( 6.14357 \) \\', '')
+    with pytest.raises(SystemExit, match=r'talbot cert count'):
+        tex.verify_spec(dropped, spec_path, audit=audit)
 
 
 def test_script_and_cargo_stages_run_fixed_commands() -> None:
     """The symbolic and rust stages run their scripts and Cargo from the repository."""
     with (
-        patch.object(quantum, 'require_tool', return_value='cargo'),
-        patch.object(quantum, 'run_proof_cmd') as run_mock,
+        patch.object(vertical, 'require_tool', return_value='cargo'),
+        patch.object(vertical, 'run_proof_cmd') as run_mock,
     ):
         quantum.check_symbolic(REPO)
         quantum.check_rust(REPO)
@@ -363,10 +369,15 @@ def test_quantum_command_runs_selected_stages_in_order(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """`--only` keeps the canonical order and rejects unknown stages."""
+
+    def _noop_tex(_root: Path) -> None:
+        return None
+
+    patched_spec = replace(quantum.SPEC, tex_verifier=_noop_tex)
     with (
         patch.object(quantum, 'repo_root', return_value=REPO),
-        patch.object(quantum, 'check_lean'),
-        patch.object(quantum, 'verify_quantum_tex'),
+        patch.object(quantum, 'SPEC', patched_spec),
+        patch.object(vertical, 'check_lean'),
     ):
         quantum.quantum_command(only=('tex', 'lean'))
     assert 'Proof checks passed: lean, tex.' in capsys.readouterr().out
@@ -383,23 +394,23 @@ def test_quantum_command_runs_selected_stages_in_order(
 
     with (
         patch.object(quantum, 'repo_root', return_value=REPO),
-        patch.object(quantum, 'check_lean') as lean_mock,
+        patch.object(vertical, 'check_lean') as lean_mock,
     ):
         quantum.quantum_command(only=('lean',), paranoid=True, skip_nanoda=True)
-    lean_mock.assert_called_once_with(REPO, paranoid=True, include_nanoda=False)
+    lean_mock.assert_called_once_with(quantum.SPEC, REPO, paranoid=True, include_nanoda=False)
 
     with (
-        patch.object(quantum.common, 'scan_lean', return_value=['bad.lean:1: `sorry`']),
+        patch.object(vertical.common, 'scan_lean', return_value=['bad.lean:1: `sorry`']),
         pytest.raises(SystemExit, match='`sorry`'),
     ):
         quantum.check_lean(REPO)
 
     with (
-        patch.object(quantum.common, 'scan_lean', return_value=[]),
-        patch.object(quantum, 'run_lean_suite') as suite_mock,
-        patch.object(quantum.common, 'require_tool', return_value='lake'),
-        patch.object(quantum, 'verify_export_spec') as export_mock,
-        patch.object(quantum, 'run_paranoid_checkers') as paranoid_mock,
+        patch.object(vertical.common, 'scan_lean', return_value=[]),
+        patch.object(vertical, 'run_lean_suite') as suite_mock,
+        patch.object(vertical.common, 'require_tool', return_value='lake'),
+        patch.object(vertical, 'verify_export_spec') as export_mock,
+        patch.object(vertical, 'run_paranoid_checkers') as paranoid_mock,
     ):
         quantum.check_lean(REPO)
         quantum.check_lean(REPO, paranoid=True, include_nanoda=False)

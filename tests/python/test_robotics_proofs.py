@@ -1,11 +1,12 @@
 """Offline unit tests for the robotics proof orchestrator and TeX spec checker."""
 
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import ANY, patch
 
 import pytest
 from botge_dev.core.paths import repo_root
-from botge_dev.proofs import common, robotics_tex
+from botge_dev.proofs import common, robotics_tex, vertical
 from botge_dev.proofs import robotics as robotics_check
 
 REPO = repo_root()
@@ -56,16 +57,17 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
 
     ran: list[str] = []
 
-    def _record_symbolic(_root: Path) -> None:
+    def _record_symbolic(_spec: vertical.VerticalProofSpec, _root: Path) -> None:
         ran.append('symbolic')
 
     def _record_tex(_root: Path) -> None:
         ran.append('tex')
 
+    patched_spec = replace(robotics_check.SPEC, tex_verifier=_record_tex)
     with (
         patch.object(robotics_check, 'repo_root', return_value=REPO),
-        patch.object(robotics_check, 'check_symbolic', _record_symbolic),
-        patch.object(robotics_check, 'verify_robotics_tex', _record_tex),
+        patch.object(robotics_check, 'SPEC', patched_spec),
+        patch.object(vertical, 'check_symbolic', _record_symbolic),
     ):
         robotics_check.robotics_command(only=('tex', 'symbolic'))
     assert ran == ['symbolic', 'tex']
@@ -84,40 +86,40 @@ def test_verify_export_spec_and_stage_runners(tmp_path: Path) -> None:
     spec_path.write_text('{"ok": true}\n', encoding='utf-8')
     ok_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": true}\n', 'stderr': ''})()
     with (
-        patch.object(robotics_check, 'run_proof_cmd') as run_mock,
-        patch.object(robotics_check.subprocess, 'run', return_value=ok_proc),
+        patch.object(vertical, 'run_proof_cmd') as run_mock,
+        patch.object(vertical.subprocess, 'run', return_value=ok_proc),
     ):
         robotics_check.verify_export_spec(tmp_path, lake='lake')
     run_mock.assert_called_once_with(('lake', 'build', 'BotgeRoboticsLean.ExportSpec'), lean_root)
 
     bad_proc = type('Proc', (), {'returncode': 1, 'stdout': '', 'stderr': 'err'})()
     with (
-        patch.object(robotics_check, 'run_proof_cmd'),
-        patch.object(robotics_check.subprocess, 'run', return_value=bad_proc),
+        patch.object(vertical, 'run_proof_cmd'),
+        patch.object(vertical.subprocess, 'run', return_value=bad_proc),
         pytest.raises(SystemExit, match='failed with status 1'),
     ):
         robotics_check.verify_export_spec(tmp_path, lake='lake')
 
     drift_proc = type('Proc', (), {'returncode': 0, 'stdout': '{"ok": false}\n', 'stderr': ''})()
     with (
-        patch.object(robotics_check, 'run_proof_cmd'),
-        patch.object(robotics_check.subprocess, 'run', return_value=drift_proc),
+        patch.object(vertical, 'run_proof_cmd'),
+        patch.object(vertical.subprocess, 'run', return_value=drift_proc),
         pytest.raises(SystemExit, match='out of sync'),
     ):
         robotics_check.verify_export_spec(tmp_path, lake='lake')
 
     with (
-        patch.object(robotics_check.common, 'scan_lean', return_value=['sorry found']),
+        patch.object(vertical.common, 'scan_lean', return_value=['sorry found']),
         pytest.raises(SystemExit, match='sorry found'),
     ):
         robotics_check.check_lean(REPO)
 
     with (
-        patch.object(robotics_check.common, 'scan_lean', return_value=[]),
-        patch.object(robotics_check, 'run_lean_suite') as suite_mock,
-        patch.object(robotics_check.common, 'require_tool', return_value='lake'),
-        patch.object(robotics_check, 'verify_export_spec') as export_mock,
-        patch.object(robotics_check, 'run_paranoid_checkers') as paranoid_mock,
+        patch.object(vertical.common, 'scan_lean', return_value=[]),
+        patch.object(vertical, 'run_lean_suite') as suite_mock,
+        patch.object(vertical.common, 'require_tool', return_value='lake'),
+        patch.object(vertical, 'verify_export_spec') as export_mock,
+        patch.object(vertical, 'run_paranoid_checkers') as paranoid_mock,
     ):
         robotics_check.check_lean(REPO)
         robotics_check.check_lean(REPO, paranoid=True, include_nanoda=False)
@@ -138,14 +140,16 @@ def test_verify_export_spec_and_stage_runners(tmp_path: Path) -> None:
 
     with (
         patch.object(robotics_check, 'repo_root', return_value=REPO),
-        patch.object(robotics_check, 'check_lean') as lean_mock,
+        patch.object(vertical, 'check_lean') as lean_mock,
     ):
         robotics_check.robotics_command(only=('lean',), paranoid=True, skip_nanoda=True)
-    lean_mock.assert_called_once_with(REPO, paranoid=True, include_nanoda=False)
+    lean_mock.assert_called_once_with(
+        robotics_check.SPEC, REPO, paranoid=True, include_nanoda=False
+    )
 
     with (
-        patch.object(robotics_check, 'require_tool', return_value='cargo'),
-        patch.object(robotics_check, 'run_proof_cmd') as run_mock,
+        patch.object(vertical, 'require_tool', return_value='cargo'),
+        patch.object(vertical, 'run_proof_cmd') as run_mock,
     ):
         robotics_check.check_symbolic(REPO)
         robotics_check.check_rust(REPO)

@@ -161,6 +161,111 @@ pub struct Sample {
   pub(crate) overlay_index: u32,
 }
 
+/// JSON body of `POST /v1/entangle-quad`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct QuadEntangleRequest {
+  pub(crate) base_pool_size: u32,
+  pub(crate) overlay_pool_size: u32,
+  pub(crate) steps: Steps,
+}
+
+/// The only `mode` reported by `POST /v1/entangle-quad`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum QuadMode {
+  #[serde(rename = "entangle_quad")]
+  EntangleQuad,
+}
+
+/// One accepted 4-party Spectral GHZ measurement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuadSample {
+  #[serde(rename = "mode")]
+  _mode: QuadMode,
+  pub(crate) qubits: u32,
+  pub(crate) base1_index: u32,
+  pub(crate) overlay1_index: u32,
+  pub(crate) base2_index: u32,
+  pub(crate) overlay2_index: u32,
+}
+
+/// JSON body of `POST /v1/qaoa-schedule`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct QaoaScheduleRequest {
+  pub(crate) costs: Vec<f64>,
+}
+
+/// The only `mode` reported by `POST /v1/qaoa-schedule`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum QaoaMode {
+  #[serde(rename = "qaoa_schedule")]
+  QaoaSchedule,
+}
+
+/// One accepted GM-QAOA-1 schedule measurement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QaoaSample {
+  #[serde(rename = "mode")]
+  _mode: QaoaMode,
+  pub(crate) qubits: u32,
+  pub(crate) schedule_index: u32,
+}
+
+/// JSON body of `POST /v1/grover-mask`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct GroverMaskRequest {
+  pub(crate) mask: u32,
+}
+
+/// The only `mode` reported by `POST /v1/grover-mask`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum GroverMaskMode {
+  #[serde(rename = "grover_mask")]
+  GroverMask,
+}
+
+/// One accepted 5-qubit Grover mask measurement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroverMaskSample {
+  #[serde(rename = "mode")]
+  _mode: GroverMaskMode,
+  pub(crate) qubits: u32,
+  pub(crate) iterations: u8,
+  pub(crate) index: u8,
+}
+
+/// JSON body of `POST /v1/huckel4`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Huckel4Request {
+  pub(crate) alphas: [f64; 4],
+  pub(crate) betas: [f64; 3],
+  pub(crate) dt: f64,
+  pub(crate) trotter_steps: u8,
+  pub(crate) shots: u16,
+}
+
+/// The only `mode` reported by `POST /v1/huckel4`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Huckel4Mode {
+  #[serde(rename = "huckel4")]
+  Huckel4,
+}
+
+/// One accepted 4-site Trotterized Hückel measurement summary.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Huckel4Sample {
+  #[serde(rename = "mode")]
+  _mode: Huckel4Mode,
+  pub(crate) qubits: u32,
+  pub(crate) trotter_steps: u8,
+  pub(crate) shots: u16,
+  pub(crate) site_densities: [f64; 4],
+  pub(crate) total_electrons: f64,
+}
+
 /// Why no emote was drawn. Every message is safe to show users and states that nothing was drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuantumError {

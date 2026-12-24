@@ -1,0 +1,293 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge Orbital Specification}
+\hypersetup{%
+  pdftitle={Chaotic planar three-body dynamics, regularization, and symplectic invariants},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Lagrange-Jacobi identity, Sundman inequality, Gascheau-Routh instability, %
+    Levi-Civita and logarithmic Hamiltonian regularization, Yoshida-4 symplecticity, %
+    Montgomery shape sphere, and variational Liouville pairing},%
+  pdfkeywords={three-body problem, Sundman inequality, Gascheau-Routh stability, %
+    Levi-Civita regularization, logarithmic Hamiltonian, Yoshida integrator, %
+    shape sphere, formal verification}%
+}
+\date{}
+\title{Chaotic planar three-body dynamics, regularization, and symplectic invariants}
+\author{The Botge Project}
+\begin{document}
+\maketitle
+\begin{abstract}
+  We formalize the classical planar Newtonian three-body problem with gravitational constant
+  \(G=1\) and three fixed rational chaotic initial-value scenarios: an equal-mass asymmetric
+  configuration with nonzero angular momentum (\emph{classic}), Burrau's \(3{:}4{:}5\)
+  Pythagorean configuration (\emph{pythagorean}), and a perturbed equal-mass equilateral
+  triangle (\emph{unstable-lagrange}). The verified surface covers Jacobi reduction, exact
+  conserved integrals, the Lagrange-Jacobi virial identity, Sundman's inequality and
+  no-triple-collision floor, positive-energy dispersion, the general-mass Gascheau-Routh
+  instability theorem, Levi-Civita binary regularization, the Mikkola-Tanikawa logarithmic
+  Hamiltonian, canonical symplecticity and fourth-order Yoshida composition, Montgomery's
+  shape sphere with Saari's kinetic decomposition, Liouville pairing of the variational
+  tangent flow, and kernel-checked \(2^{-80}\) rational certificates.
+\end{abstract}
+
+\section{Planar Three-Body System and Global Invariants}
+
+\begin{definition}[Planar three-body system]\label{def:three-body-system}
+  For positive masses \(m_1,m_2,m_3>0\) with total mass \(M=m_1+m_2+m_3\), planar positions
+  \(q_i=(x_i,y_i)\in\mathbb{R}^2\), and momenta \(p_i=(p_{ix},p_{iy})\in\mathbb{R}^2\)
+  outside the collision locus \(r_{ij}=\|q_j-q_i\|>0\) (\(i<j\)), define:
+  \[
+    T=\sum_{i=1}^3 \frac{\|p_i\|^2}{2m_i},\quad
+    U=\sum_{1\le i<j\le 3} \frac{m_i m_j}{r_{ij}},\quad
+    H=T-U,
+  \]
+  \[
+    \mathbf{P}=\sum_{i=1}^3 p_i,\quad
+    L=\sum_{i=1}^3 (x_i p_{iy}-y_i p_{ix}),\quad
+    I=\sum_{i=1}^3 m_i \|q_i\|^2.
+  \]
+  The three certified initial states (center-of-mass centered: \(\sum m_i q_i=0\),
+  \(\mathbf{P}=0\)) are listed in~\cref{tab:scenarios}.
+\end{definition}
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \caption{Exact rational initial data for the three certified chaotic scenarios.}\label{tab:scenarios}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Scenario & Masses \((m_1,m_2,m_3)\) & Positions \((q_1,q_2,q_3)\) & Momenta \((p_1,p_2,p_3)\) \\
+    \midrule
+    \emph{classic} & \((1,1,1)\) &
+      \((-1,0),\,(\tfrac35,-\tfrac45),\,(\tfrac25,\tfrac45)\) &
+      \((\tfrac14,-\tfrac14),\,(-\tfrac12,\tfrac15),\,(\tfrac14,\tfrac1{20})\) \\
+    \emph{pythagorean} & \((3,4,5)\) &
+      \((1,3),\,(-2,-1),\,(1,-1)\) &
+      \((0,0),\,(0,0),\,(0,0)\) \\
+    \emph{unstable-lagrange} & \((1,1,1)\) &
+      \((1,0),\,(-\tfrac12,\tfrac{97}{112}),\,(-\tfrac12,-\tfrac{97}{112})\) &
+      \((\tfrac1{25},\tfrac{19}{25}),\,(-\tfrac{1899}{2800},-\tfrac{19}{50}),\,(\tfrac{1787}{2800},-\tfrac{19}{50})\) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{theorem}[Conserved integrals]\label{thm:conserved-invariants}
+  Along any differentiable collision-free solution of Hamilton's equations
+  \(\dot q_i = p_i/m_i\), \(\dot p_i = \nabla_{q_i} U(q)\), the linear momentum \(\mathbf{P}\),
+  angular momentum \(L\), and total energy \(H=T-U\) have identically zero time derivative.
+\end{theorem}
+
+\begin{theorem}[Jacobi coordinate reduction]\label{thm:jacobi-reduction}
+  With reduced masses \(\mu_1=m_1 m_2/(m_1+m_2)\) and \(\mu_2=m_3(m_1+m_2)/M\),
+  Jacobi vectors \(u=\sqrt{\mu_1}(q_2-q_1)\) and
+  \(v=\sqrt{\mu_2}\bigl(q_3-(m_1 q_1+m_2 q_2)/(m_1+m_2)\bigr)\), and conjugate momenta
+  \((p_u,p_v)\) in the center-of-mass frame, we have
+  \(I=\|u\|^2+\|v\|^2\), \(2T=\|p_u\|^2+\|p_v\|^2\), and \(L=(u\times p_u)+(v\times p_v)\).
+  Moreover, \(I=\frac{1}{M}\sum_{i<j} m_i m_j r_{ij}^2\).
+\end{theorem}
+
+\begin{theorem}[Lagrange-Jacobi virial identity]\label{thm:lagrange-jacobi}
+  Along every collision-free planar three-body trajectory,
+  \(\dot I = 2\sum_{i=1}^3 q_i\cdot p_i\) and
+  \(\ddot I = 4H + 2U = 2T + 2H = 4T - 2U\).
+  In particular, \(U\) satisfies Euler's homogeneous identity
+  \(\sum_{i=1}^3 q_i\cdot\nabla_{q_i} U = -U\).
+\end{theorem}
+
+\section{Sundman Inequality, No-Triple-Collision, and Dispersion}
+
+\begin{theorem}[Sundman's inequality]\label{thm:sundman-inequality}
+  For any planar three-body configuration and momenta with \(m_i>0\),
+  \[
+    L^2 + \frac{1}{4}\dot I^2 \le 2 I T,
+  \]
+  with equality if and only if all position-momentum pairs lie on a common similarity
+  (radial-plus-rigid-rotation) velocity field.
+\end{theorem}
+
+\begin{theorem}[Sundman's no-triple-collision floor]\label{thm:sundman-no-triple-collision}
+  Whenever \(L\neq 0\) and pairwise separations satisfy \(r_{ij}\ge \rho\sqrt{I}\) for some
+  binary-clearance ratio \(\rho>0\), writing \(K=\bigl(\sum_{i<j} m_i m_j\bigr)/{\rho}\), the polar
+  moment of inertia obeys \(2HI + 2K\sqrt{I} \ge L^2\).
+  In particular, for \(H<0\), \(I\ge {(L^2/(2K))}^2 > 0\), and for \(H\ge 0\),
+  \(\sqrt{I}\ge \bigl(-K+\sqrt{K^2+2HL^2}\bigr)/(2H) > 0\) (for \(H>0\)) or
+  \(I\ge {(L^2/(2K))}^2\) (for \(H=0\)).
+  Furthermore, the kinetic-potential floor \(U\ge c_0/\sqrt{I}\) holds unconditionally with
+  \(c_0=\bigl(\sum_{i<j}{(m_i m_j)}^{3/2}\bigr)/\sqrt{M}>0\), and Sundman's auxiliary function
+  \(F(t)=(\dot I^2/4+L^2)/\sqrt{I}-2H\sqrt{I}\) satisfies
+  \(\dot F=\frac{\dot I}{2I\sqrt{I}}(2IT-\dot I^2/4-L^2)\le 0\) on every contracting interval
+  (\(\dot I\le 0\)).
+\end{theorem}
+
+\begin{theorem}[Positive-energy dispersion]\label{thm:positive-energy-dispersion}
+  Along any collision-free trajectory with \(H\ge 0\), the polar moment of inertia is strictly
+  convex (\(\ddot I = 4H + 2U \ge 2c_0/\sqrt{I} > 0\)) and grows quadratically for \(H>0\):
+  if \(I\) is twice differentiable with \(\ddot I \ge 4H > 0\) for all \(t\ge 0\), then
+  \(I(t)\ge I(0)+\dot I(0)t + 2Ht^2\to{\infty}\).
+\end{theorem}
+
+\section{Gascheau-Routh Instability of the Equilateral Solution}
+
+\begin{definition}[Lagrange equilateral homographic solution]\label{def:equilateral-lagrange}
+  Let \(m_1,m_2,m_3>0\) and let \(q_1,q_2,q_3\) form an equilateral triangle of side length
+  \(s>0\) centered at the origin, rotating rigidly at angular rate \(\omega=\sqrt{M/s^3}\).
+  Then \(q_i(t)=R(\omega t)q_i(0)\) solves the planar three-body equations with constant
+  moment of inertia \(I=\frac{s^2}{M}(m_1 m_2+m_2 m_3+m_3 m_1)\) and exact virial balance
+  \(2T=U\).
+\end{definition}
+
+\begin{theorem}[Gascheau-Routh characteristic quartic]\label{thm:gascheau-routh-quartic}
+  Linearizing the planar three-body equations around the unit-rate (\(\omega=1\)) equilateral
+  configuration in the corotating frame and quotienting by center-of-mass translation and rigid
+  rotation yields the four-dimensional shape perturbation system with characteristic polynomial
+  \[
+    P(\lambda)=\lambda^4 + \lambda^2 + \frac{27}{4}\beta,\qquad
+    \beta = \frac{m_1 m_2 + m_2 m_3 + m_3 m_1}{{(m_1+m_2+m_3)}^2}.
+  \]
+  The mass parameter always satisfies \(0 < \beta \le 1/3\), with equality if and only if
+  \(m_1=m_2=m_3\).
+\end{theorem}
+
+\begin{theorem}[Gascheau-Routh spectral stability criterion]\label{thm:gascheau-routh-stability}
+  All four roots of \(P(\lambda)=\lambda^4+\lambda^2+\tfrac{27}{4}{\beta}\) are purely
+  imaginary and distinct if and only if \(\beta < 1/27\).
+  For the restricted mass parameter \(0<\mu\le 1/2\) where \(\beta=\mu(1-\mu)\), this is
+  equivalent to \(\mu < \mu_R = \bigl(1-\sqrt{23/27}\bigr)/2\).
+  Whenever \(\beta > 1/27\), \(P(\lambda)\) admits a root with strictly positive real part.
+\end{theorem}
+
+\begin{theorem}[Equal-mass Gascheau-Routh instability]\label{thm:equal-mass-instability}
+  For equal masses \(m_1=m_2=m_3=1\), we have \(\beta=1/3>1/27\), so the characteristic
+  polynomial factors exactly over \(\mathbb{R}\) as
+  \[
+    \lambda^4+\lambda^2+\frac{9}{4}
+    = \Bigl(\lambda^2-\sqrt{2}\,\lambda+\frac{3}{2}\Bigr)
+      \Bigl(\lambda^2+\sqrt{2}\,\lambda+\frac{3}{2}\Bigr),
+  \]
+  yielding the complex quartet \(\lambda=\pm \tfrac{1}{\sqrt{2}} \pm i\) with strictly
+  positive exponential growth rate \(\mathrm{Re}(\lambda_+)=1/\sqrt{2}>0\).
+\end{theorem}
+
+\section{Regularization, Symplectic Integration, and Chaos Geometry}
+
+\begin{theorem}[Levi-Civita binary regularization]\label{thm:levi-civita-regularization}
+  Under the complex squaring map \(z=w^2\) (\(w\in\mathbb{C}\), \(w\neq 0\)) and Sundman
+  time reparametrization \(dt=4|w|^2 d{\tau}\), the planar Kepler energy identity
+  \(\tfrac12|\dot z|^2 - \mu/|z|=E\) transforms into the smooth identity
+  \(\tfrac12|w'|^2 - 4E|w|^2 = 4{\mu}\), and the singular Kepler equation \(\ddot z = -\mu z/|z|^3\)
+  transforms into the globally regular linear oscillator \(w'' = 8Ew\), extending smoothly
+  through the collision \(w=0\).
+\end{theorem}
+
+\begin{theorem}[Mikkola-Tanikawa logarithmic Hamiltonian equivalence]\label{thm:logh-equivalence}
+  Fix a constant reference energy \(E_0\) and define the separable logarithmic Hamiltonian
+  \[
+    \Lambda(q,p) = A(p) - B(q) = \ln\bigl(T(p)-E_0\bigr) - \ln U(q)
+  \]
+  on the domain where \(T(p)>E_0\) and \(U(q)>0\).
+  With physical time governed by \(dt/ds = 1/U(q)\), Hamilton's equations for \({\Lambda}\) in
+  fictitious time \(s\) coincide identically with the unsoftened Newtonian three-body equations
+  along the invariant zero level set \(\Lambda(q,p)=0\) (where \(T(p)-E_0 = U(q)\), i.e.\
+  \(H(q,p)=E_0\)).
+\end{theorem}
+
+\begin{theorem}[Canonical symplecticity, reversibility, and central-force invariants]\label{thm:symplectic-flow}
+  Every pure drift map \((q,p)\mapsto (q+h\nabla A(p),p)\) and pure kick map
+  \((q,p)\mapsto (q,p+h\nabla B(q))\) preserves the canonical symplectic form
+  \(D\Phi^{\mathrm{T}} J D\Phi = J\), has unit Jacobian determinant \(\det D\Phi = 1\),
+  and satisfies exact time-reversibility \(\Phi_{-h}\circ\Phi_h=\mathrm{id}\).
+  Any symmetric composition of drift and kick stages therefore remains symplectic,
+  volume-preserving, and time-reversible, and preserves both total linear momentum \(\mathbf{P}\)
+  and scalar angular momentum \(L\) identically for every central pairwise potential.
+\end{theorem}
+
+\begin{theorem}[Fourth-order Yoshida composition]\label{thm:yoshida4-integrator}
+  Let \(w_1 = 1/(2-2^{1/3})\) and \(w_0 = 1-2w_1\). Then the exact Yoshida order conditions
+  \[
+    2w_1 + w_0 = 1,\qquad 2w_1^3 + w_0^3 = 0
+  \]
+  hold, and the four-stage drift-kick coefficients
+  \(c_1 = w_1/2\), \(c_2 = (w_0+w_1)/2\), \(d_1 = w_1\), \(d_2 = w_0\)
+  satisfy \(2c_1+2c_2=1\), \(2d_1+d_2=1\), and palindromic symmetry of the stage sequence
+  \((c_1,d_1,c_2,d_2,c_2,d_1,c_1)\).
+\end{theorem}
+
+\begin{theorem}[Montgomery shape sphere and Saari decomposition]\label{thm:shape-sphere-saari}
+  From center-of-mass Jacobi coordinates \(u,v\in\mathbb{R}^2\) with \(I=\|u\|^2+\|v\|^2>0\),
+  the Hopf projection
+  \[
+    s_1 = \frac{\|u\|^2-\|v\|^2}{I},\qquad
+    s_2 = \frac{2(u\cdot v)}{I},\qquad
+    s_3 = \frac{2(u\times v)}{I}
+  \]
+  satisfies \(s_1^2+s_2^2+s_3^2=1\), vanishes on \(s_3=0\) precisely for collinear syzygies,
+  attains \(s_3=\pm 1\) precisely for equilateral triangles, and yields Saari's orthogonal
+  kinetic split \(2T = \frac{\dot I^2}{4I} + \frac{L^2}{I} + \frac{I}{4}\|\dot s\|^2\).
+  For equal masses, the three binary collisions sit on the equator at \(120^{\circ}\) intervals:
+  \((-1,0,0)\) and \((\tfrac12,\pm\tfrac{\sqrt{3}}{2},0)\).
+\end{theorem}
+
+\begin{theorem}[Variational tangent flow and Liouville pairing]\label{thm:tangent-liouville}
+  For any smooth Hamiltonian \(H(q,p)\), the linearized variational matrix
+  \(M(z)=J\nabla^2 H(z)\) is infinitesimally symplectic
+  (\(M^{\mathrm{T}} J + J M = 0\)) and traceless (\(\operatorname{tr} M = 0\)).
+  Consequently, the tangent fundamental matrix \(X(t)\) satisfies
+  \(X^{\mathrm{T}} J X = J\) and \(\det X = 1\), so nonzero characteristic exponents occur in
+  opposite pairs \((\lambda,-\lambda)\).
+\end{theorem}
+
+\begin{proposition}[Certified rational enclosures]\label{prop:orbital-certificate}
+  Kernel-checked \(2^{-80}\) fixed-point enclosures certify \(2^{1/3}\), the Yoshida-4 weights
+  \((w_1,w_0,c_1,c_2,d_1,d_2)\), the Gascheau-Routh critical ratio \(\mu_R\), \(\sqrt{2}\)
+  (for \(\mathrm{Re}(\lambda_+)=1/\sqrt{2}\)), and the exact initial potential/energy values
+  \(U_0,H_0\) of \emph{classic} and \emph{unstable-lagrange}, alongside exact rational
+  \(H_0=-769/60\) for \emph{pythagorean}.
+\end{proposition}
+
+\appendix
+\section{Formal Proof Inventory}\label{app:inventory}
+
+All eighteen labeled statements in this specification are formalized in
+\texttt{BotgeOrbitalLean}, audited at \texttt{trustLevel = 0} by
+\texttt{BotgeOrbitalLean.AuditAxioms} (\cref{tab:lean-map}), and exported to
+\texttt{spec.json}.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \caption{Cross-reference of paper labels and Lean~4 theorem identifiers.}\label{tab:lean-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Paper label & Lean~4 module & Formal theorem \\
+    \midrule
+    {\Cref{def:three-body-system}} & \texttt{Params.lean} & \texttt{BotgeOrbitalLean.Paper.def\_three\_body\_system} \\
+    {\Cref{thm:conserved-invariants}} & \texttt{JacobiInvariants.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_conserved\_invariants} \\
+    {\Cref{thm:jacobi-reduction}} & \texttt{JacobiInvariants.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_jacobi\_reduction} \\
+    {\Cref{thm:lagrange-jacobi}} & \texttt{JacobiInvariants.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_lagrange\_jacobi} \\
+    {\Cref{thm:sundman-inequality}} & \texttt{SundmanInequality.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_sundman\_inequality} \\
+    {\Cref{thm:sundman-no-triple-collision}} & \texttt{SundmanCollision.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_sundman\_no\_triple\_collision} \\
+    {\Cref{thm:positive-energy-dispersion}} & \texttt{SundmanCollision.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_positive\_energy\_dispersion} \\
+    {\Cref{def:equilateral-lagrange}} & \texttt{GascheauRouthLinearization.lean} & \texttt{BotgeOrbitalLean.Paper.def\_equilateral\_lagrange} \\
+    {\Cref{thm:gascheau-routh-quartic}} & \texttt{GascheauRouthLinearization.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_gascheau\_routh\_quartic} \\
+    {\Cref{thm:gascheau-routh-stability}} & \texttt{GascheauRouthStability.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_gascheau\_routh\_stability} \\
+    {\Cref{thm:equal-mass-instability}} & \texttt{GascheauRouthStability.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_equal\_mass\_instability} \\
+    {\Cref{thm:levi-civita-regularization}} & \texttt{LeviCivita.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_levi\_civita\_regularization} \\
+    {\Cref{thm:logh-equivalence}} & \texttt{LogHRegularization.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_logh\_equivalence} \\
+    {\Cref{thm:symplectic-flow}} & \texttt{SymplecticForm.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_symplectic\_flow} \\
+    {\Cref{thm:yoshida4-integrator}} & \texttt{YoshidaIntegrator.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_yoshida4\_integrator} \\
+    {\Cref{thm:shape-sphere-saari}} & \texttt{ShapeSphere.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_shape\_sphere\_saari} \\
+    {\Cref{thm:tangent-liouville}} & \texttt{TangentFlow.lean} & \texttt{BotgeOrbitalLean.Paper.thm\_tangent\_liouville} \\
+    {\Cref{prop:orbital-certificate}} & \texttt{CertData.lean} & \texttt{BotgeOrbitalLean.Paper.prop\_orbital\_certificate} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\end{document}

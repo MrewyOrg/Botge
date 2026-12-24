@@ -24,6 +24,8 @@ sidebar:
 | Quantum sidecar     | 4 concurrent, 30 s deadline, 1 KiB body; 256 MiB + 32 MiB tmpfs  |
 | Chemistry sidecar   | 4 concurrent, 3 s deadline, 256 KiB body; 256 MiB + 32 MiB tmpfs |
 | Analysis sidecar    | 4 concurrent, 3 s deadline, 256 KiB body; 256 MiB + 32 MiB tmpfs |
+| Robotics sidecar    | 4 concurrent, 60 s deadline, 256 MiB + 64 MiB tmpfs              |
+| Orbital sidecar     | 4 concurrent, 60 s deadline, 256 MiB + 32 MiB tmpfs              |
 
 Discord command rendering uses temporary files in `/tmp` (128 MiB tmpfs in Compose), a 5-second
 FFprobe timeout per input, and a 25-second FFmpeg budget within a 40-second overall command

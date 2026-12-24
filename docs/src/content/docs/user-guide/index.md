@@ -21,14 +21,16 @@ apps.
 | `/react-emote`       | Everywhere\* | React two emotes under organic chemistry rules             |
 | `/path-emote`        | Everywhere\* | Sample a harmonic path integral between two emotes         |
 | `/gauge-emote`       | Everywhere\* | Picture SU(3) gauge theory as an emote mosaic or flux tube |
+| `/robot-emote`       | Everywhere\* | Compose catalog emotes with the 5-DOF MuJoCo arm           |
+| `/orbit-emote`       | Everywhere\* | Evolve three emotes under planar three-body LogH gravity   |
 | `/quote`             | Everywhere   | Post one of your saved personal quotes                     |
 | `/quote-list`        | Everywhere   | Browse and delete your saved quotes privately              |
 | `Save Quote`         | Message menu | Save a message's text to your personal quote collection    |
 | `Delete Saved Quote` | Message menu | Delete a matching quote from your personal collection      |
 | `/clear-messages`    | Server admin | Delete earlier unpinned messages in the channel            |
 
-\*`/quantum-emote`, `/react-emote`, `/path-emote`, and `/gauge-emote` are registered only when their
-respective sidecars are configured.
+\*`/quantum-emote`, `/react-emote`, `/path-emote`, `/gauge-emote`, `/robot-emote`, and
+`/orbit-emote` are registered only when their respective sidecars are configured.
 
 ## Guides
 

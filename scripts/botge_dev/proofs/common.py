@@ -615,7 +615,19 @@ STRICT_LEAN_ROOTS: tuple[Path, ...] = (
     Path('quantum/proofs/lean'),
     Path('chemistry/proofs/lean'),
     Path('analysis/proofs/lean'),
+    Path('analysis2/proofs/lean'),
     Path('robotics/proofs/lean'),
+    Path('orbital/proofs/lean'),
+    Path('pqc/proofs/lean'),
+)
+
+SYMBOLIC_PROOF_DIRS: tuple[str, ...] = (
+    'analysis/proofs/symbolic',
+    'quantum/proofs/symbolic',
+    'chemistry/proofs/symbolic',
+    'robotics/proofs/symbolic',
+    'orbital/proofs/symbolic',
+    'pqc/proofs/symbolic',
 )
 
 

@@ -18,23 +18,28 @@ existing science verticals (`quantum`, `chemistry`, `analysis`).
    (`#[cfg(test)] mod tests;`) so production files stay cleanly at `>= 95%` coverage across
    branches, lines, functions, and regions. Wire commands in `crates/botge-commands` and
    state/metrics in `crates/botge-app` and `crates/botge` without cross-vertical imports.
-2. **Sidecar & Compose**: Add `<name>/` (`Dockerfile`, `Dockerfile.rego`, `server.py`, `tests/`) and
-   `compose.<name>.yaml` wired into `crates/botge-control` stack/deploy flows.
+2. **Sidecar & Compose**: Add `<name>/` (`Dockerfile`, `Dockerfile.dockerignore`, `Dockerfile.rego`,
+   `server.py`, `tests/`) using `sidecars/sidecar_app.py` (and `sidecars/sprites/sidecar_sprites.py`
+   only if the sidecar installs Pillow) and `compose.<name>.yaml` wired into `crates/botge-control`
+   stack/deploy flows.
 3. **Pyright & pytest isolation (`pyproject.toml`)**: Never add sidecar directories (like
    `analysis`) to root `[tool.pyright] include` or `extraPaths`, or sidecar tests (`analysis/tests`)
    to `[tool.pytest.ini_options] testpaths`. Only `<name>/proofs/symbolic` belongs in root config;
    adding a sidecar dir shadows `quantum/server.py` and `chemistry/server.py` and breaks
-   `Tooling and lint` when sidecar extras are absent. Sidecar CI runs `PYTHONPATH=<name>` in
-   `.github/workflows/_ci-science.yml`.
+   `Tooling and lint` when sidecar extras are absent. Register the sidecar in
+   `scripts/botge_dev/quality/sidecar.py` and run `.venv/bin/botge-dev quality sidecar <name>`.
 4. **CI, release & Docker Hub**:
+   - Declare a `VerticalProofSpec` in `scripts/botge_dev/proofs/<name>.py` (using
+     `scripts/botge_dev/proofs/vertical.py`).
    - Update `.github/ci-filters.yml` (including adding `<name>/proofs/spec.json` to `python:` and
-     `rust:`), `.github/workflows/ci.yml`, `.github/workflows/_ci-science.yml` (gating `--paranoid`
-     with `inputs.full`), `.github/workflows/release.yml`, and `docker/hub/` descriptions synced by
-     `dockerhub-description.yml`.
+     `rust:`, and `sidecars/sidecar_app.py` + `scripts/botge_dev/ci/smoke_sidecar.py` to
+     `release-<name>:`), `.github/workflows/ci.yml`, `.github/workflows/_ci-science.yml` (adding
+     entries to the `plan` matrices; proofs share the `proofs-rust` cache with `--skip-rust-lint`),
+     `.github/workflows/warm-caches.yml`, `.github/workflows/release.yml`, and `docker/hub/`
+     descriptions synced by `dockerhub-description.yml`.
    - Add `<name>/AGENTS.md` and link it from root `AGENTS.md`.
-   - In `.github/workflows/_release-build.yml`, pass `--env BOTGE_<NAME>_SECRET=release-smoke` and
-     `-H "Authorization: Bearer release-smoke"` to the container smoke test so
-     `sidecars/sidecar_auth.py` fail-closed auth succeeds.
+   - Register the sidecar smoke contract in `scripts/botge_dev/ci/smoke_sidecar.py` (called by
+     `.github/workflows/_release-build.yml` with `BOTGE_<NAME>_SECRET=release-smoke` and 401 check).
 5. **Decoupled documentation**: Add `docs/src/content/docs/science/<name>.md` and update
    `docs/src/content/docs/user-guide/science-emotes.md` without mixing verticals. Run
    `.venv/bin/botge-dev docs check` (`markdownlint` MD013 enforces a 100-column max line width).

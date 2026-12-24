@@ -267,3 +267,284 @@ async fn accepts_only_http_urls_with_a_host() -> Result<()> {
   assert!(error.source().is_some());
   Ok(())
 }
+
+#[tokio::test]
+async fn posts_talbot_requests_and_maps_budget_exhaustion() -> Result<()> {
+  use crate::{
+    Diagram, Size, TALBOT_DEFAULT_BITS, TALBOT_FRAME_SHOTS, TalbotConfig, TalbotMode, TalbotPlan,
+    TalbotTau,
+  };
+
+  let plan = TalbotPlan::new(
+    "Pog".into(),
+    TalbotConfig {
+      mode: TalbotMode::Frame(TalbotTau::parse("1/4").map_err(anyhow::Error::msg)?),
+      bits: TALBOT_DEFAULT_BITS,
+      diagram: Diagram::Omit,
+      size: Size::default(),
+    },
+  );
+  let mut grid = vec![vec![0u32; 16]; 16];
+  let mut x_counts = vec![0u32; 16];
+  let mut y_counts = vec![0u32; 16];
+  *grid
+    .first_mut()
+    .and_then(|row| row.first_mut())
+    .ok_or_else(|| anyhow::anyhow!("grid empty"))? = TALBOT_FRAME_SHOTS;
+  *x_counts
+    .first_mut()
+    .ok_or_else(|| anyhow::anyhow!("x_counts empty"))? = TALBOT_FRAME_SHOTS;
+  *y_counts
+    .first_mut()
+    .ok_or_else(|| anyhow::anyhow!("y_counts empty"))? = TALBOT_FRAME_SHOTS;
+  let body = json!({
+    "mode": "frame",
+    "qubits": 8,
+    "grid_size": 16,
+    "total_shots": TALBOT_FRAME_SHOTS,
+    "frames": [{
+      "tau_label": "1/4",
+      "tau": 0.25,
+      "shots": TALBOT_FRAME_SHOTS,
+      "x_counts": x_counts,
+      "y_counts": y_counts,
+      "grid": grid,
+      "pr_2d": 1.0,
+      "entropy_2d": 0.0,
+      "bell_mi_bits": 0.0,
+      "regime": "dyadic revival (2x2)"
+    }],
+    "media_mime": "image/png",
+    "media_b64": "iVBORw0KGgoAAAANSUhEUg==",
+    "diagram_png_b64": null
+  })
+  .to_string();
+  let router = Router::new().route(
+    "/v1/talbot",
+    post(move || {
+      let body = body.clone();
+      async move { (AxumStatus::OK, body) }
+    }),
+  );
+  let server = TestServer::start(router).await?;
+  let client = QuantumClient::new(&server.origin, Secret::new("hunter2"))?;
+  assert_eq!(
+    client.talbot_endpoint.as_str(),
+    format!("{}/v1/talbot", server.origin.as_str().trim_end_matches('/'))
+  );
+  let response = client.talbot(&plan.request(None)).await?;
+  let verified = plan.resolve(response)?;
+  assert_eq!(verified.filename(), "talbot-emote.png");
+
+  let exhausted = Router::new().route(
+    "/v1/talbot",
+    post(|| async {
+      (
+        AxumStatus::SERVICE_UNAVAILABLE,
+        json!({"detail": TALBOT_EXHAUSTED_DETAIL}).to_string(),
+      )
+    }),
+  );
+  let exhausted_server = TestServer::start(exhausted).await?;
+  let exhausted_client = QuantumClient::new(&exhausted_server.origin, None)?;
+  let logs = TestLogs::default();
+  let _logging = tracing::subscriber::set_default(logs.subscriber());
+  let held = exhausted_client.in_flight.acquire_many(4).await?;
+  assert_eq!(
+    exhausted_client.talbot(&plan.request(None)).await,
+    Err(QuantumError::Busy)
+  );
+  drop(held);
+  assert_eq!(
+    exhausted_client.talbot(&plan.request(None)).await,
+    Err(QuantumError::Exhausted)
+  );
+  assert!(
+    logs
+      .text()?
+      .contains("quantum talbot sidecar request failed")
+  );
+  Ok(())
+}
+
+#[tokio::test]
+async fn posts_quad_and_qaoa_requests_and_maps_exhaustion() -> Result<()> {
+  let router = Router::new()
+    .route(
+      "/v1/entangle-quad",
+      post(|| async {
+        (
+          AxumStatus::OK,
+          json!({
+            "mode": "entangle_quad",
+            "qubits": 8,
+            "base1_index": 1,
+            "overlay1_index": 0,
+            "base2_index": 2,
+            "overlay2_index": 1
+          })
+          .to_string(),
+        )
+      }),
+    )
+    .route(
+      "/v1/qaoa-schedule",
+      post(|| async {
+        (
+          AxumStatus::OK,
+          json!({
+            "mode": "qaoa_schedule",
+            "qubits": 3,
+            "schedule_index": 1
+          })
+          .to_string(),
+        )
+      }),
+    );
+  let server = TestServer::start(router).await?;
+  let client = QuantumClient::new(&server.origin, None)?;
+  let quad_req = QuadEntangleRequest {
+    base_pool_size: 4,
+    overlay_pool_size: 4,
+    steps: Steps::default(),
+  };
+  let quad = client.entangle_quad(&quad_req).await?;
+  assert_eq!(quad.qubits, 8);
+  assert_eq!(quad.base2_index, 2);
+  let qaoa_req = QaoaScheduleRequest {
+    costs: vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+  };
+  let qaoa = client.qaoa_schedule(&qaoa_req).await?;
+  assert_eq!(qaoa.qubits, 3);
+  assert_eq!(qaoa.schedule_index, 1);
+
+  let logs = TestLogs::default();
+  let _logging = tracing::subscriber::set_default(logs.subscriber());
+  let held = client.in_flight.acquire_many(4).await?;
+  assert_eq!(
+    client.entangle_quad(&quad_req).await,
+    Err(QuantumError::Busy)
+  );
+  assert_eq!(
+    client.qaoa_schedule(&qaoa_req).await,
+    Err(QuantumError::Busy)
+  );
+  drop(held);
+
+  let exhausted = Router::new()
+    .route(
+      "/v1/entangle-quad",
+      post(|| async {
+        (
+          AxumStatus::SERVICE_UNAVAILABLE,
+          json!({"detail": QUAD_EXHAUSTED_DETAIL}).to_string(),
+        )
+      }),
+    )
+    .route(
+      "/v1/qaoa-schedule",
+      post(|| async {
+        (
+          AxumStatus::SERVICE_UNAVAILABLE,
+          json!({"detail": QAOA_EXHAUSTED_DETAIL}).to_string(),
+        )
+      }),
+    );
+  let ex_server = TestServer::start(exhausted).await?;
+  let ex_client = QuantumClient::new(&ex_server.origin, None)?;
+  assert_eq!(
+    ex_client.entangle_quad(&quad_req).await,
+    Err(QuantumError::Exhausted)
+  );
+  assert_eq!(
+    ex_client.qaoa_schedule(&qaoa_req).await,
+    Err(QuantumError::Exhausted)
+  );
+  let text = logs.text()?;
+  assert!(text.contains("quantum quad sidecar request failed"));
+  assert!(text.contains("quantum qaoa sidecar request failed"));
+  Ok(())
+}
+
+#[tokio::test]
+async fn posts_grover_and_huckel_requests_and_maps_exhaustion() -> Result<()> {
+  let router = Router::new()
+    .route(
+      "/v1/grover-mask",
+      post(|| async {
+        (
+          AxumStatus::OK,
+          json!({
+            "mode": "grover_mask",
+            "qubits": 5,
+            "iterations": 3,
+            "index": 5
+          })
+          .to_string(),
+        )
+      }),
+    )
+    .route(
+      "/v1/huckel4",
+      post(|| async {
+        (
+          AxumStatus::OK,
+          json!({
+            "mode": "huckel4",
+            "qubits": 4,
+            "trotter_steps": 3,
+            "shots": 256,
+            "site_densities": [0.5, 0.5, 0.5, 0.5],
+            "total_electrons": 2.0
+          })
+          .to_string(),
+        )
+      }),
+    );
+  let server = TestServer::start(router).await?;
+  let client = QuantumClient::new(&server.origin, None)?;
+  let grover_req = GroverMaskRequest { mask: 0b1010_0000 };
+  let grover = client.grover_mask(&grover_req).await?;
+  assert_eq!((grover.qubits, grover.iterations, grover.index), (5, 3, 5));
+  let huckel_req = Huckel4Request {
+    alphas: [0.0; 4],
+    betas: [1.0, 0.8, 1.0],
+    dt: 0.35,
+    trotter_steps: 3,
+    shots: 256,
+  };
+  let huckel = client.huckel4(&huckel_req).await?;
+  assert_eq!(huckel.qubits, 4);
+  assert!((huckel.total_electrons - 2.0).abs() < 1e-12);
+
+  let exhausted = Router::new()
+    .route(
+      "/v1/grover-mask",
+      post(|| async {
+        (
+          AxumStatus::SERVICE_UNAVAILABLE,
+          json!({"detail": GROVER_EXHAUSTED_DETAIL}).to_string(),
+        )
+      }),
+    )
+    .route(
+      "/v1/huckel4",
+      post(|| async {
+        (
+          AxumStatus::SERVICE_UNAVAILABLE,
+          json!({"detail": HUCKEL_EXHAUSTED_DETAIL}).to_string(),
+        )
+      }),
+    );
+  let ex_server = TestServer::start(exhausted).await?;
+  let ex_client = QuantumClient::new(&ex_server.origin, None)?;
+  assert_eq!(
+    ex_client.grover_mask(&grover_req).await,
+    Err(QuantumError::Exhausted)
+  );
+  assert_eq!(
+    ex_client.huckel4(&huckel_req).await,
+    Err(QuantumError::Exhausted)
+  );
+  Ok(())
+}

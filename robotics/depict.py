@@ -992,9 +992,27 @@ def series_points(
     return points
 
 
-def render_telemetry_png(trace: RolloutTrace) -> bytes:
+@dataclass(frozen=True, slots=True)
+class QuantumTelemetry:
+    """Optional quantum summary rendered onto the robotics telemetry card."""
+
+    circuit: str
+    steps: int
+    pick_order: tuple[int, ...]
+    qaoa_cost: float | None
+    uniform_mean_cost: float | None
+    column_nudges_mm: tuple[float, ...]
+    park_kick_rad_s: tuple[float, float]
+
+
+def render_robotics_telemetry_png(
+    trace: RolloutTrace,
+    *,
+    quantum: QuantumTelemetry | None = None,
+) -> bytes:
     """Draw joint trajectories plus park Lyapunov energy and rim clearance."""
-    image = Image.new('RGBA', (DIAGRAM_W, DIAGRAM_H), _rgb(BG))
+    height = DIAGRAM_H + 34 if quantum is not None else DIAGRAM_H
+    image = Image.new('RGBA', (DIAGRAM_W, height), _rgb(BG))
     draw = ImageDraw.Draw(image)
     font = ImageFont.load_default(size=11)
     draw.rounded_rectangle([8, 8, 312, 232], radius=8, fill=_rgb(CARD), outline=_rgb(BORDER))
@@ -1020,4 +1038,22 @@ def render_telemetry_png(trace: RolloutTrace) -> bytes:
         draw.line(rim_line, fill=_rgb(ORANGE), width=2)
     draw.text((24, 214), f't {times[0]:.2f}s', fill=_rgb(MUTED), font=font)
     draw.text((250, 214), f'{times[-1]:.2f}s', fill=_rgb(MUTED), font=font)
+    if quantum is not None:
+        draw.rounded_rectangle([8, 238, 632, 266], radius=6, fill=_rgb(CARD), outline=_rgb(BORDER))
+        order_str = '->'.join(str(idx) for idx in quantum.pick_order)
+        nudges_str = ','.join(f'{n:+.1f}' for n in quantum.column_nudges_mm)
+        kick_str = f'({quantum.park_kick_rad_s[0]:+.2f},{quantum.park_kick_rad_s[1]:+.2f})'
+        cost_part = ''
+        if quantum.qaoa_cost is not None and quantum.uniform_mean_cost is not None:
+            cost_part = f' | QAOA {quantum.qaoa_cost:.2f} vs {quantum.uniform_mean_cost:.2f} rad'
+        summary = (
+            f'{quantum.circuit} L={quantum.steps} | order {order_str}'
+            f'{cost_part} | dx [{nudges_str}]mm | kick {kick_str} rad/s'
+        )
+        draw.text((18, 246), summary, fill=_rgb(ACCENT), font=font)
     return png_under(image, MAX_DIAGRAM_BYTES)
+
+
+def render_telemetry_png(trace: RolloutTrace) -> bytes:
+    """Draw the classical telemetry PNG without quantum summary metadata."""
+    return render_robotics_telemetry_png(trace)

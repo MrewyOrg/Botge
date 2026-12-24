@@ -161,8 +161,22 @@ impl fmt::Debug for Secret {
   }
 }
 
+/// Optional Q# Trotterized Hückel-4 π-electron density overlay sent with `POST /v1/react`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct QuantumHuckelRequest {
+  /// Short diagram label (1–64 non-blank characters).
+  pub circuit_label: String,
+  /// Number of first-order Trotter steps (`1..=4`).
+  pub trotter_steps: u8,
+  /// Measured single-site π-electron occupations in `[0.0, 1.0]` summing to `2.0`.
+  pub site_densities: [f64; 4],
+  /// Exact closed-form 4-site Hückel HOMO–LUMO gap in units of `|β|`.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub homo_lumo_gap: Option<f64>,
+}
+
 /// JSON request payload sent to `POST /v1/react`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReactRequest {
   pub(crate) reactant_a: AtlasIndex,
   pub(crate) reactant_b: AtlasIndex,
@@ -171,6 +185,8 @@ pub struct ReactRequest {
   pub(crate) overlay_pool_size: u32,
   pub(crate) exclude_base_indices: Vec<u32>,
   pub(crate) include_diagram: bool,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub(crate) quantum_huckel: Option<QuantumHuckelRequest>,
 }
 
 /// Strictly decoded JSON response from `POST /v1/react`.
@@ -195,6 +211,12 @@ pub enum ReactResponse {
     product_formula: String,
     /// Rounded average molecular weight in g/mol.
     product_mw: f64,
+    /// Exact product index of hydrogen deficiency (`β₁ + Π`).
+    product_ihd: u16,
+    /// Change in cyclomatic ring count (`β₁(P) - β₁(A) - β₁(B)`).
+    delta_rings: i16,
+    /// Change in π-bond count (`Π(P) - Π(A) - Π(B)`).
+    delta_pi: i16,
     /// Standard `InChIKey` of the product.
     inchi_key: String,
     /// Projected base emote index in `[0, M_b)`.

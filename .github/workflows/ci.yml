@@ -104,6 +104,9 @@ jobs:
       analysis-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.analysis-proofs || 'true' }}
+      analysis2-proofs:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.analysis2-proofs || 'true' }}
       analysis:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.analysis || 'true' }}
@@ -113,6 +116,15 @@ jobs:
       robotics:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.robotics || 'true' }}
+      orbital-proofs:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.orbital-proofs || 'true' }}
+      orbital:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.orbital || 'true' }}
+      pqc-proofs:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.pqc-proofs || 'true' }}
       core-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.core-proofs || 'true' }}
@@ -122,6 +134,9 @@ jobs:
       regal:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.regal || 'true' }}
+      sandbox-kits:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.sandbox-kits || 'true' }}
     steps:
       - name: Sparse-checkout CI path filters
         if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -169,12 +184,6 @@ jobs:
         ${{ (github.event_name != 'pull_request' && github.event_name != 'push') ||
         github.event.pull_request.base.ref == 'main' }}
 
-  ios:
-    name: iOS
-    needs: changes
-    if: needs.changes.result == 'success' && needs.changes.outputs.ios == 'true'
-    uses: $/.github/workflows/_ci-ios.yml
-
   android:
     name: Android
     needs: changes
@@ -195,8 +204,10 @@ jobs:
       needs.changes.outputs.qsharp == 'true' || needs.changes.outputs.chemistry-proofs == 'true' ||
       needs.changes.outputs.chemistry == 'true' || needs.changes.outputs.analysis-proofs == 'true'
       || needs.changes.outputs.analysis == 'true' || needs.changes.outputs.robotics-proofs == 'true'
-      || needs.changes.outputs.robotics == 'true' || needs.changes.outputs.core-proofs == 'true' ||
-      needs.changes.outputs.latex == 'true')
+      || needs.changes.outputs.robotics == 'true' || needs.changes.outputs.orbital-proofs == 'true'
+      || needs.changes.outputs.orbital == 'true' || needs.changes.outputs.pqc-proofs == 'true' ||
+      needs.changes.outputs.analysis2-proofs == 'true' || needs.changes.outputs.core-proofs ==
+      'true' || needs.changes.outputs.latex == 'true')
     uses: $/.github/workflows/_ci-science.yml
     with:
       full:
@@ -207,9 +218,13 @@ jobs:
       chemistry-proofs: ${{ needs.changes.outputs.chemistry-proofs == 'true' }}
       chemistry: ${{ needs.changes.outputs.chemistry == 'true' }}
       analysis-proofs: ${{ needs.changes.outputs.analysis-proofs == 'true' }}
+      analysis2-proofs: ${{ needs.changes.outputs.analysis2-proofs == 'true' }}
       analysis: ${{ needs.changes.outputs.analysis == 'true' }}
       robotics-proofs: ${{ needs.changes.outputs.robotics-proofs == 'true' }}
       robotics: ${{ needs.changes.outputs.robotics == 'true' }}
+      orbital-proofs: ${{ needs.changes.outputs.orbital-proofs == 'true' }}
+      orbital: ${{ needs.changes.outputs.orbital == 'true' }}
+      pqc-proofs: ${{ needs.changes.outputs.pqc-proofs == 'true' }}
       core-proofs: ${{ needs.changes.outputs.core-proofs == 'true' }}
       latex: ${{ needs.changes.outputs.latex == 'true' }}
 
@@ -219,7 +234,8 @@ jobs:
     if: >-
       needs.changes.result == 'success' && (needs.changes.outputs.shell == 'true' ||
       needs.changes.outputs.workflows == 'true' || needs.changes.outputs.python == 'true' ||
-      needs.changes.outputs.ios == 'true' || needs.changes.outputs.regal == 'true')
+      needs.changes.outputs.ios == 'true' || needs.changes.outputs.regal == 'true' ||
+      needs.changes.outputs.sandbox-kits == 'true')
     uses: $/.github/workflows/_ci-tooling.yml
     with:
       shell: ${{ needs.changes.outputs.shell == 'true' }}
@@ -227,6 +243,7 @@ jobs:
       python: ${{ needs.changes.outputs.python == 'true' }}
       ios: ${{ needs.changes.outputs.ios == 'true' }}
       regal: ${{ needs.changes.outputs.regal == 'true' }}
+      sandbox-kits: ${{ needs.changes.outputs.sandbox-kits == 'true' }}
 
   security:
     name: Dependency Security
@@ -239,8 +256,7 @@ jobs:
 
   ci:
     name: CI
-    needs:
-      [check-pr-target, changes, web-go, rust, ios, android, windows, science, tooling, security]
+    needs: [check-pr-target, changes, web-go, rust, android, windows, science, tooling, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -259,8 +275,8 @@ jobs:
         env:
           RESULTS: >-
             check-pr-target=${{ needs.check-pr-target.result }} changes=${{ needs.changes.result }}
-            web-go=${{ needs.web-go.result }} rust=${{ needs.rust.result }} ios=${{ needs.ios.result
-            }} android=${{ needs.android.result }} windows=${{ needs.windows.result }} science=${{
+            web-go=${{ needs.web-go.result }} rust=${{ needs.rust.result }} android=${{
+            needs.android.result }} windows=${{ needs.windows.result }} science=${{
             needs.science.result }} tooling=${{ needs.tooling.result }} security=${{
             needs.security.result }}
         run: |

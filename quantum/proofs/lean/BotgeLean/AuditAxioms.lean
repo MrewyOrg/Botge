@@ -45,7 +45,20 @@ def texLabels : List (String × List Name) := [
   ("thm:rejection", [`BotgeLean.Paper.thm_rejection]),
   ("prop:certificate", [`BotgeLean.Paper.prop_certificate]),
   ("def:order", [`BotgeLean.Paper.def_order]),
-  ("rem:operations", [`BotgeLean.Paper.rem_operations])]
+  ("rem:operations", [`BotgeLean.Paper.rem_operations]),
+  ("thm:weyl-heisenberg", [`BotgeLean.Paper.thm_weyl_heisenberg]),
+  ("thm:bell-tsirelson", [`BotgeLean.Paper.thm_bell_tsirelson]),
+  ("thm:fejer-analysis", [`BotgeLean.Paper.thm_fejer_analysis]),
+  ("thm:rejection-moments", [`BotgeLean.Paper.thm_rejection_moments]),
+  ("thm:metaplectic", [`BotgeLean.Paper.thm_metaplectic]),
+  ("thm:talbot-gauss", [`BotgeLean.Paper.thm_talbot_gauss]),
+  ("thm:talbot-revival", [`BotgeLean.Paper.thm_talbot_revival]),
+  ("thm:talbot-circuit", [`BotgeLean.Paper.thm_talbot_circuit]),
+  ("prop:talbot-certificate", [`BotgeLean.Paper.prop_talbot_certificate]),
+  ("thm:quad-ghz", [`BotgeLean.Paper.thm_quad_ghz]),
+  ("thm:qaoa-schedule", [`BotgeLean.Paper.thm_qaoa_schedule]),
+  ("thm:grover-mask", [`BotgeLean.Paper.thm_grover_mask]),
+  ("thm:huckel-trotter", [`BotgeLean.Paper.thm_huckel_trotter])]
 
 /-- Whether a declaration belongs to a `BotgeLean.*` module. -/
 def isOwned (env : Environment) (name : Name) : Bool :=

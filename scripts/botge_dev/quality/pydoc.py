@@ -13,6 +13,7 @@ from typing import Annotated
 import cyclopts
 
 from botge_dev.core.paths import repo_root
+from botge_dev.proofs.common import SYMBOLIC_PROOF_DIRS
 
 
 def _discover_modules(root: Path) -> tuple[list[str], list[Path]]:
@@ -29,11 +30,8 @@ def _discover_modules(root: Path) -> tuple[list[str], list[Path]]:
             else:
                 rel = path.with_suffix('').relative_to(root / 'scripts')
                 modules.append('.'.join(rel.parts))
-    for symbolic_dir in (
-        root / 'analysis' / 'proofs' / 'symbolic',
-        root / 'quantum' / 'proofs' / 'symbolic',
-        root / 'chemistry' / 'proofs' / 'symbolic',
-    ):
+    for rel in SYMBOLIC_PROOF_DIRS:
+        symbolic_dir = root / rel
         if symbolic_dir.is_dir():
             extra_dirs.append(symbolic_dir)
             modules.extend(

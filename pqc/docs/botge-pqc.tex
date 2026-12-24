@@ -1,0 +1,319 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge PQC Specification}
+\hypersetup{%
+  pdftitle={Post-Quantum Cyclotomic Arithmetic, Hybrid Combiners, and Tamper-Evident Envelopes},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={FIPS 203 ML-KEM-768, FIPS 204 ML-DSA-65, Montgomery and Barrett Reduction, %
+    Negacyclic NTT Isomorphisms, Compression Bounds, Hybrid Combiners, %
+    Merkle AEAD Envelopes, and Hash-Chained Audit Logs},%
+  pdfkeywords={post-quantum cryptography, ML-KEM, ML-DSA, NTT, Montgomery reduction, %
+    Barrett reduction, hybrid combiner, Merkle tree, audit chain, formal verification}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{Post-Quantum Cyclotomic Arithmetic,\\Hybrid Combiners, and Tamper-Evident Envelopes}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We formalize the algebraic foundations and protocol-level safety invariants of a hybrid
+post-quantum security layer combining classical elliptic-curve primitives with
+NIST~FIPS~203 (ML-KEM-768)~\cite{FIPS203} and NIST~FIPS~204 (ML-DSA-65)~\cite{FIPS204}.
+Part~I proves primality of both moduli (\( q = 3329 \) and \( q = 8380417 \)), exact primitive
+negacyclic root orders, centered Montgomery and Barrett modular reductions, two-sided
+Cooley\textendash{}Tukey and Gentleman\textendash{}Sande butterfly invertibility, the complete
+\( 256 \)-point negacyclic NTT isomorphism for ML-DSA-65, and the \( 128 \)-slot incomplete
+quadratic NTT isomorphism for ML-KEM-768. Part~II establishes exact worst-case rounding
+bounds for FIPS~203 compression across \( d \in \{1, 4, 5, 10, 11\} \), the tight decryption noise
+threshold \( |e| \le 831 \) (showing \( e = +832 \) flips \( m = 1 \)), exact reconstruction and
+centered remainder bounds for FIPS~204 \texttt{Power2Round} and \texttt{Decompose}
+(including the wrap-around boundary \( r_0 = -\gamma_2 \)), injectivity of canonical
+length-prefixed transcript framing, robust hybrid key-encapsulation and non-separable
+signature combiners with pinned key rotation, anti-truncation/reordering chunked Merkle
+AEAD envelopes, and fork-free hash-chained audit logs. All theorems are machine-checked in
+Lean~4 with Mathlib~\cite{deMouraUllrich2021,Mathlib2020} using only the three standard
+axioms.
+\end{abstract}
+
+\section{Part~I\texorpdfstring{\@:}{:} Cyclotomic Parameters, Reductions, and NTTs}
+
+\begin{definition}[FIPS~203 and FIPS~204 Parameter Bundle]\label{def:fips-parameters}
+The parameter bundle fixes ML-KEM-768 with modulus \( q = 3329 \), degree \( n = 256 \),
+quadratic slot count \( m = 128 \), root \( \zeta = 17 \), rank \( k = 3 \), noise parameters
+\( \eta_1 = \eta_2 = 2 \), compression widths \( d_u = 10 \) and \( d_v = 4 \), Montgomery radix
+\( R = 2^{16} \), inverse \( q' = 62209 \) (equivalently \( -3327 \bmod 2^{16} \)), Barrett scale
+\( S = 2^{26} \), multiplier \( v = 20159 \), and strict decryption tolerance \( |e| \le 831 \).
+It fixes ML-DSA-65 with modulus \( q = 8380417 \), degree \( n = 256 \), root \( \zeta = 1753 \),
+dimensions \( (k, l) = (6, 5) \), secret bound \( \eta = 4 \), dropped low bits \( d = 13 \),
+challenge weight \( \tau = 49 \), rejection bound \( \beta = \tau \eta = 196 \), masking bound
+\( \gamma_1 = 2^{19} \), rounding parameter \( \gamma_2 = (q - 1) / 32 = 261888 \), Montgomery radix
+\( R = 2^{32} \), and inverse \( q' = 58728449 \). Exact values appear in~\cref{tab:fips-params}.
+\end{definition}
+
+\begin{table}[ht]
+  \centering
+  \caption{Canonical NIST~FIPS~203 (ML-KEM-768) and FIPS~204 (ML-DSA-65) constants.}\label{tab:fips-params}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Parameter & ML-KEM-768 & ML-DSA-65 \\
+    \midrule
+    Prime modulus \( q \) & \( 3329 \) & \( 8380417 \) \\
+    Polynomial degree \( n \) & \( 256 \) & \( 256 \) \\
+    Primitive root \( \zeta \) & \( 17 \) & \( 1753 \) \\
+    Module dimensions & \( k = 3 \) & \( k = 6,\, l = 5 \) \\
+    Montgomery radix \( R \) & \( 65536 \) & \( 4294967296 \) \\
+    Montgomery inverse \( q' \equiv q^{-1} \pmod R \) & \( 62209 \) & \( 58728449 \) \\
+    Noise / rounding bound & \( 831 \) & \( 261888 \) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{theorem}[Primality and Primitive Negacyclic Roots]\label{thm:fips-primality-and-roots}
+Both \( 3329 \) and \( 8380417 \) are prime numbers satisfying \( 3329 \equiv 1 \pmod{256} \) and
+\( 8380417 \equiv 1 \pmod{512} \). In \( \Z / 3329\Z \), \( 17^{128} = -1 \), \( 17^{256} = 1 \),
+and \( 17^{64} \neq -1 \), so \( 17 \) has multiplicative order \( 256 \). In \( \Z / 8380417\Z \),
+\( 1753^{256} = -1 \), \( 1753^{512} = 1 \), and \( 1753^{128} \neq -1 \), so \( 1753 \) has
+multiplicative order \( 512 \).
+\end{theorem}
+
+\begin{theorem}[Centered Montgomery Reduction]\label{thm:montgomery-reduction}
+For positive integers \( q, R \) and \( q' \in \Z \) with \( q q' \equiv 1 \pmod R \), define the
+balanced residue \( \operatorname{cmod}_R(x) \) satisfying \( -R/2 < \operatorname{cmod}_R(x) \le R/2 \) and
+\( t = \operatorname{cmod}_R(a q') \). Following Montgomery~\cite{Montgomery1985},
+\( R \mid (a - t q) \), the quotient \( r = (a - t q) / R \) satisfies \( r R \equiv a \pmod q \),
+and \( 2|a| < q R \) implies \( |r| < q \). In particular, ML-KEM-768 satisfies \( |r| < 3329 \)
+for \( |a| < 3329 \cdot 32768 \), and ML-DSA-65 satisfies \( |r| < 8380417 \) for
+\( |a| < 8380417 \cdot 2^{31} \).
+\end{theorem}
+
+\begin{theorem}[ML-KEM-768 Barrett Reduction]\label{thm:barrett-reduction}
+Following Barrett~\cite{Barrett1986}, for every integer \( a \in \Z \) define
+\( t = \lfloor (20159 a + 2^{25}) / 2^{26} \rfloor \) and \( r = a - 3329 t \). Then
+\( r \equiv a \pmod{3329} \) unconditionally, and every signed \( 16 \)-bit input
+\( |a| \le 32767 \) satisfies \( |r| \le 1665 \).
+\end{theorem}
+
+\begin{theorem}[Butterfly Two-Sided Invertibility]\label{thm:butterfly-invertibility}
+Over any commutative ring \( R \) containing elements \( \omega, \omega^{-1}, 2^{-1} \) with
+\( 2^{-1} \cdot 2 = 1 \) and \( \omega^{-1}\omega = 1 \), the Cooley\textendash{}Tukey
+butterfly~\cite{CooleyTukey1965} \( (u, v) \mapsto (u + \omega v,\, u - \omega v) \) and the
+Gentleman\textendash{}Sande inverse butterfly
+\( (u', v') \mapsto (2^{-1}(u' + v'),\, 2^{-1}\omega^{-1}(u' - v')) \) are exact two-sided
+inverses.
+\end{theorem}
+
+\begin{theorem}[Complete Negacyclic NTT Isomorphism]\label{thm:mldsa-ntt-isomorphism}
+Let \( R_{\mathrm{DSA}} = (\Z / 8380417\Z)[X] / (X^{256} + 1) \). Evaluation at the odd roots
+\( \zeta^{2j+1} \) (\( \zeta = 1753 \), \( 0 \le j < 256 \)) transforms negacyclic polynomial
+multiplication into pointwise multiplication across all \( 256 \) slots, and the inverse
+evaluation scaled by \( 256^{-1} \) recovers every input polynomial identically.
+\end{theorem}
+
+\begin{theorem}[Incomplete Quadratic NTT Isomorphism]\label{thm:mlkem-incomplete-ntt}
+Let \( R_{\mathrm{KEM}} = (\Z / 3329\Z)[X] / (X^{256} + 1) \), split into even and odd
+degree-\( 127 \) halves \( (f_0, f_1) \) over \( (\Z / 3329\Z)[Y] / (Y^{128} + 1) \). Evaluation at
+\( \gamma_j = 17^{2j+1} \) (\( 0 \le j < 128 \)) maps negacyclic multiplication to slot-wise
+quadratic multiplication in \( (\Z / 3329\Z)[X] / (X^2 - \gamma_j) \), which is commutative and
+associative, and the inverse transform recovers \( (f_0, f_1) \) identically.
+\end{theorem}
+
+\section{Part~II\texorpdfstring{\@:}{:} Rounding, Combiners, Envelopes, and Audit Chains}
+
+\begin{theorem}[FIPS~203 Compression Rounding Bounds]\label{thm:mlkem-compress-bound}
+For \( q = 3329 \), define \( \operatorname{Compress}_d(x) = \lfloor (2^d x + 1664) / q \rfloor
+\bmod 2^d \) and \( \operatorname{Decompress}_d(y) = \lfloor (q y + 2^{d-1}) / 2^d \rfloor \).
+For every \( d \in \{1, 4, 5, 10, 11\} \) and every \( x \in \{0, \dots, 3328\} \), the centered
+round-trip error satisfies
+\[
+  \bigl|\operatorname{cmod}_q\bigl(x -
+    \operatorname{Decompress}_d(\operatorname{Compress}_d(x))\bigr)\bigr|
+  \le \lfloor (q + 2^d) / 2^{d+1} \rfloor,
+\]
+matching~\cref{tab:compress-bounds}.
+\end{theorem}
+
+\begin{table}[ht]
+  \centering
+  \caption{Exact FIPS~203 compression error bounds for \( q = 3329 \).}\label{tab:compress-bounds}
+  \begin{tabular}{@{}rr@{}}
+    \toprule
+    Width \( d \) & Maximum centered error \\
+    \midrule
+    \( 1 \) & \( 832 \) \\
+    \( 4 \) & \( 104 \) \\
+    \( 5 \) & \( 52 \) \\
+    \( 10 \) & \( 2 \) \\
+    \( 11 \) & \( 1 \) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{theorem}[ML-KEM-768 Decryption Correctness]\label{thm:mlkem-decryption-correctness}
+For every message bit \( m \in \{0, 1\} \) and every integer noise term \( e \in \Z \) with
+\( |e| \le 831 \), decoding satisfies
+\( \operatorname{Compress}_1\bigl((1665 m + e) \bmod 3329\bigr) = m \). The bound is sharp:
+\( m = 1 \) and \( e = +832 \) yield \( 2497 \), which compresses to \( 0 \).
+\end{theorem}
+
+\begin{theorem}[FIPS~204 Rounding and Decompose]\label{thm:mldsa-round-and-decompose}
+For every \( r \in \{0, \dots, 8380416\} \):
+\begin{enumerate}
+  \item \( \operatorname{Power2Round}(r) = (r_1, r_0) \) satisfies
+    \( r_1 \cdot 2^{13} + r_0 = r \) with \( -4096 < r_0 \le 4096 \).
+  \item \( \operatorname{Decompose}(r) = (r_1, r_0) \) satisfies
+    \( r_1 \cdot 2\gamma_2 + r_0 \equiv r \pmod{8380417} \) with
+    \( -261888 \le r_0 \le 261888 \), attaining the lower endpoint \( r_0 = -261888 \) in the
+    wrap-around case \( r = 8118529 \).
+  \item The verification margin satisfies \( \gamma_1 - \beta < q / 2 \), and any
+    \( \lVert y + c s_1 \rVert_\infty < \gamma_1 - \beta \) with
+    \( \lVert c s_1 \rVert_\infty \le \beta \) guarantees
+    \( \lVert y \rVert_\infty < \gamma_1 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Canonical Transcript Framing Injectivity]\label{thm:transcript-injectivity}
+Let \( \operatorname{encodeFrame}(\tau, [f_1, \dots, f_k]) \) prefix the domain tag \( \tau \),
+the field count \( k \), and each field \( f_i \) with fixed \( 8 \)-byte big-endian lengths. For
+all tags, counts, and field lengths strictly below \( 2^{64} \), equal encodings imply equal
+domain tags and identical field lists, excluding boundary and cross-domain collisions.
+\end{theorem}
+
+\begin{theorem}[Robust Hybrid KEM Combiner]\label{thm:hybrid-kem-robustness}
+Following domain-separated hybrid encapsulation designs such as X-Wing~\cite{XWing2024}, let
+\( K = \operatorname{KDF}(\tau \mathbin{\|} \operatorname{enc}(s_c, s_p, c)) \) where
+\( \operatorname{KDF} \) and \( \operatorname{enc} \) are injective. Changing either the
+classical secret \( s_c \), the post-quantum secret \( s_p \), or the ciphertext context \( c \)
+produces a distinct session key, preserving secrecy if either component remains uncompromised.
+\end{theorem}
+
+\begin{theorem}[Non-Separable Hybrid Signatures and Pinning]\label{thm:hybrid-sig-and-pinning}
+Hybrid verification over \( \operatorname{encodeFrame}(\tau, [\mathrm{ctx}, m]) \) accepts if
+and only if both the classical and post-quantum verifiers accept on the identical framed
+transcript. Under a pinned root store keyed by identifier \( \mathrm{kid} \), verification
+succeeds only for an active pinned entry and deterministically rejects unknown or revoked keys.
+\end{theorem}
+
+\begin{theorem}[Chunked Merkle AEAD Envelope Safety]\label{thm:chunked-merkle-envelope}
+For any valid non-empty chunk sequence, the final flag holds exclusively on the last chunk
+(preventing truncation), chunk indices are pairwise distinct (preventing reordering), the
+canonical chunk associated data injects \( (\mathrm{headerHash}, \mathrm{index},
+\mathrm{isFinal}, \mathrm{ctLen}) \) for lengths below \( 2^{64} \), and under a collision-resistant
+\( 32 \)-byte hash the domain-separated Merkle fold (\( 0\text{x}00 \) leaf, \( 0\text{x}01 \)
+internal prefix~\cite{Merkle1988}) uniquely binds the ordered chunk digest sequence.
+\end{theorem}
+
+\begin{theorem}[Hash-Chained Audit Log Integrity]\label{thm:audit-chain-integrity}
+Every valid audit chain starting from genesis satisfies: (i) its head sequence number equals
+the number of preceding entries; (ii) every proper tail is itself a valid chain; and
+(iii) under collision resistance of the framed link hash and \( 64 \)-bit field bounds, two
+valid chains with the same head entry coincide identically back to genesis, excluding forks
+and silent history rewrites.
+\end{theorem}
+
+\appendix
+\section{Formal Proof Inventory}
+
+{\Cref{tab:lean-map}} maps every numbered definition and theorem in this specification to its
+checked theorem declaration in \texttt{BotgePqcLean.Paper}.
+
+\begin{table}[ht]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \caption{One-to-one mapping between specification labels and Lean~4 theorems.}\label{tab:lean-map}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Label & Statement & Lean~4 Theorem \\
+    \midrule
+    {\Cref{def:fips-parameters}} & Parameter bundle & \texttt{BotgePqcLean.Paper.def\_fips\_parameters} \\
+    {\Cref{thm:fips-primality-and-roots}} & Moduli and roots & \texttt{BotgePqcLean.Paper.thm\_fips\_primality\_and\_roots} \\
+    {\Cref{thm:montgomery-reduction}} & Montgomery reduction & \texttt{BotgePqcLean.Paper.thm\_montgomery\_reduction} \\
+    {\Cref{thm:barrett-reduction}} & Barrett reduction & \texttt{BotgePqcLean.Paper.thm\_barrett\_reduction} \\
+    {\Cref{thm:butterfly-invertibility}} & Butterfly inverse & \texttt{BotgePqcLean.Paper.thm\_butterfly\_invertibility} \\
+    {\Cref{thm:mldsa-ntt-isomorphism}} & ML-DSA NTT & \texttt{BotgePqcLean.Paper.thm\_mldsa\_ntt\_isomorphism} \\
+    {\Cref{thm:mlkem-incomplete-ntt}} & ML-KEM NTT & \texttt{BotgePqcLean.Paper.thm\_mlkem\_incomplete\_ntt} \\
+    {\Cref{thm:mlkem-compress-bound}} & Compress bounds & \texttt{BotgePqcLean.Paper.thm\_mlkem\_compress\_bound} \\
+    {\Cref{thm:mlkem-decryption-correctness}} & Decrypt noise & \texttt{BotgePqcLean.Paper.thm\_mlkem\_decryption\_correctness} \\
+    {\Cref{thm:mldsa-round-and-decompose}} & Round/Decompose & \texttt{BotgePqcLean.Paper.thm\_mldsa\_round\_and\_decompose} \\
+    {\Cref{thm:transcript-injectivity}} & Frame injectivity & \texttt{BotgePqcLean.Paper.thm\_transcript\_injectivity} \\
+    {\Cref{thm:hybrid-kem-robustness}} & Hybrid KEM & \texttt{BotgePqcLean.Paper.thm\_hybrid\_kem\_robustness} \\
+    {\Cref{thm:hybrid-sig-and-pinning}} & Hybrid sigs & \texttt{BotgePqcLean.Paper.thm\_hybrid\_sig\_and\_pinning} \\
+    {\Cref{thm:chunked-merkle-envelope}} & Merkle envelope & \texttt{BotgePqcLean.Paper.thm\_chunked\_merkle\_envelope} \\
+    {\Cref{thm:audit-chain-integrity}} & Audit chain & \texttt{BotgePqcLean.Paper.thm\_audit\_chain\_integrity} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+
+  \bibitem{FIPS203}
+  National Institute of Standards and Technology,
+  \emph{Module-Lattice-Based Key-Encapsulation Mechanism Standard (FIPS~203)},
+  U.S.\ Department of Commerce (2024),
+  \href{https://doi.org/10.6028/NIST.FIPS.203}{doi:10.6028/NIST.FIPS.203}.
+
+  \bibitem{FIPS204}
+  National Institute of Standards and Technology,
+  \emph{Module-Lattice-Based Digital Signature Standard (FIPS~204)},
+  U.S.\ Department of Commerce (2024),
+  \href{https://doi.org/10.6028/NIST.FIPS.204}{doi:10.6028/NIST.FIPS.204}.
+
+  \bibitem{XWing2024}
+  M.~Barbosa, D.~Connolly, J.~D.~Duarte, A.~Kaiser, P.~Schwabe, K.~Varner, and B.~Westerbaan,
+  X-Wing: The hybrid KEM you've been looking for,
+  \emph{IACR Cryptology ePrint Archive}, Paper 2024/039 (2024).
+
+  \bibitem{Montgomery1985}
+  P.~L.~Montgomery,
+  Modular multiplication without trial division,
+  \emph{Math.\ Comp.} \textbf{44} (1985), no.~170, 519--521,
+  \href{https://doi.org/10.1090/S0025-5718-1985-0777282-X}{doi:10.1090/S0025-5718-1985-0777282-X}.
+
+  \bibitem{Barrett1986}
+  P.~Barrett,
+  Implementing the Rivest Shamir and Adleman public key encryption algorithm on a standard
+  digital signal processor, in \emph{Advances in Cryptology --- CRYPTO~'86},
+  Springer LNCS~\textbf{263} (1987), 311--323.
+
+  \bibitem{CooleyTukey1965}
+  J.~W.~Cooley and J.~W.~Tukey,
+  An algorithm for the machine calculation of complex Fourier series,
+  \emph{Math.\ Comp.} \textbf{19} (1965), no.~90, 297--301,
+  \href{https://doi.org/10.1090/S0025-5718-1965-0178586-1}{doi:10.1090/S0025-5718-1965-0178586-1}.
+
+  \bibitem{Merkle1988}
+  R.~C.~Merkle,
+  A digital signature based on a conventional encryption function,
+  in \emph{Advances in Cryptology --- CRYPTO~'87},
+  Springer LNCS~\textbf{293} (1988), 369--378.
+
+  \bibitem{deMouraUllrich2021}
+  L.~de~Moura and S.~Ullrich,
+  The Lean~4 theorem prover and programming language,
+  in \emph{CADE-28}, Springer LNCS~\textbf{12699} (2021), 625--635,
+  \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
+
+  \bibitem{Mathlib2020}
+  The mathlib Community,
+  The Lean mathematical library, \emph{CPP~2020}, ACM (2020), 367--381,
+  \href{https://doi.org/10.1145/3372885.3373824}{doi:10.1145/3372885.3373824}.
+
+\end{thebibliography}
+
+\end{document}

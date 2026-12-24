@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 ENVIRONMENT_LABEL = re.compile(r'\\label\{((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)\}')
 AUDIT_LABEL = re.compile(r'\("((?:thm|prop|lem|cor|rem|def):[A-Za-z0-9-]+)",\s*\[')
@@ -49,7 +49,7 @@ def check_traceability(tex: str, *, root: Path) -> None:
         f'.tex labels {tex_labels} differ from AuditAxioms texLabels {audit_labels}',
     )
     spec_path = root / 'robotics' / 'proofs' / 'spec.json'
-    spec = cast('dict[str, Any]', json.loads(spec_path.read_text(encoding='utf-8')))
+    spec = cast('dict[str, object]', json.loads(spec_path.read_text(encoding='utf-8')))
     spec_theorems = cast('list[dict[str, str]]', spec.get('theorems', []))
     spec_labels = sorted(entry['tex'] for entry in spec_theorems)
     require(

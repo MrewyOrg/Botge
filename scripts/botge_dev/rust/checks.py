@@ -93,6 +93,31 @@ MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
         'test',
         '--locked',
         '-p',
+        'botge-orbital',
+        '--lib',
+        '--',
+        'physics::tests::',
+        'planner::tests::',
+        'types::tests::',
+    ),
+    (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
+        'botge-pqc',
+        '--lib',
+        '--',
+        'frame::tests::',
+        'audit::tests::entry_link_hash_is_deterministic_and_input_sensitive',
+    ),
+    (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
         'botge-commands',
         '--lib',
         '--',
@@ -275,7 +300,13 @@ def miri_command() -> None:
     root = repo_root()
     cargo = require_tool('cargo')
     for cmd in MIRI_COMMANDS:
-        result = run((cargo, *cmd[1:]), cwd=root, capture_output=True)
+        env: dict[str, str] | None = None
+        if 'botge-pqc' in cmd:
+            env = dict(os.environ)
+            existing = env.get('RUSTFLAGS', '').strip()
+            soft_flag = '--cfg keccak_backend="soft"'
+            env['RUSTFLAGS'] = f'{existing} {soft_flag}' if existing else soft_flag
+        result = run((cargo, *cmd[1:]), cwd=root, env=env, capture_output=True)
         if result.stdout:
             print(result.stdout, end='', flush=True)
         if not re.search(r'\brunning [1-9]\d* tests?\b', result.stdout):

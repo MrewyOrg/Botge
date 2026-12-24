@@ -197,7 +197,9 @@ pub use composition::{
   SelectedRequest,
 };
 #[doc(inline)]
-pub use metrics::{AnalysisOutcome, ChemistryOutcome, Metrics, QuantumOutcome, RoboticsOutcome};
+pub use metrics::{
+  AnalysisOutcome, ChemistryOutcome, Metrics, OrbitalOutcome, QuantumOutcome, RoboticsOutcome,
+};
 impl Application {
   /// Holds every render slot while a fixture verifies busy responses.
   ///

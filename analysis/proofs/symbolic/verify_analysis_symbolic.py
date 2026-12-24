@@ -24,7 +24,7 @@ MAX_SLICES = 14
 DEFAULT_SLICES = 7
 MAX_TRAJECTORY_LAYERS = 16
 MAX_TOTAL_LAYERS = 32
-THEOREM_COUNT = 26
+THEOREM_COUNT = 35
 FIELD_MIN = -2
 FIELD_MAX = 2
 CERT_SCALE = 1_000_000
@@ -42,6 +42,29 @@ SU3_DEFAULT_BETA_NUM = 6
 SU3_DEFAULT_BETA_DEN = 1
 SU3_EVALUATED_ROW_COUNT = 9
 SU3D_EVALUATED_ROW_COUNT = 6
+SU3IV_EVALUATED_ROW_COUNT = 9
+SU3IV_ROW_LIMACON = 7
+SU3IV_ROW_HCIZ = 8
+SU3IV_ROW_TWISTED_SPHERE = 9
+SU3IV_ZETA_SPECS: dict[int, tuple[int, int, int]] = {
+    1: (4, 2835, 6),
+    2: (212, 229635, 6),
+    3: (304, 273648375, 12),
+    4: (17260336, 16158662895375, 12),
+    5: (131968, 116937886440375, 18),
+    6: (5657109497216, 5033792571928505760375, 18),
+}
+SU3IV_EXPECTED_KINDS: dict[int, str] = {
+    1: 'witten_zeta',
+    2: 'witten_zeta',
+    3: 'witten_zeta',
+    4: 'witten_zeta',
+    5: 'witten_zeta',
+    6: 'witten_zeta',
+    7: 'limacon_loop',
+    8: 'hciz_integral',
+    9: 'twisted_sphere',
+}
 SU3D_MIN_DIM = 3
 SU3D_MIN_PLAQ_DEG = 12
 SU3_TORUS_AREA_4X4 = 16
@@ -101,6 +124,15 @@ class SU3DEvaluatedRow(TypedDict):
     mass_gap_lb_hi_1e6: int
 
 
+class SU3IVEvaluatedRow(TypedDict):
+    """Typed view of a signed Part IV row inside `analysis/proofs/spec.json`."""
+
+    row_id: int
+    kind: str
+    val_lo_1e6: int
+    val_hi_1e6: int
+
+
 class SpecPayload(TypedDict):
     """Top-level structure emitted by `BotgeAnalysisLean.ExportSpec`."""
 
@@ -111,6 +143,7 @@ class SpecPayload(TypedDict):
     su3_domain: dict[str, Any]
     su3_evaluated_rows: list[SU3EvaluatedRow]
     su3d_evaluated_rows: list[SU3DEvaluatedRow]
+    su3iv_evaluated_rows: list[SU3IVEvaluatedRow]
 
 
 def require(*, condition: bool, message: str) -> None:
@@ -1553,6 +1586,863 @@ def verify_harmonic_elevations_sympy_mpmath() -> None:
     _verify_wall_poisson_mpmath()
 
 
+def _su3_dim(p: int, q: int) -> int:
+    """Return Weyl dimension `(p + 1)(q + 1)(p + q + 2) / 2` of irrep `(p, q)`."""
+    return (p + 1) * (q + 1) * (p + q + 2) // 2
+
+
+def _su3_casimir(p: int, q: int) -> Dynamic:
+    """Return quadratic Casimir `(p^2 + p q + q^2 + 3 p + 3 q) / 3` in mpmath."""
+    return mp.mpf(p * p + p * q + q * q + 3 * p + 3 * q) / 3
+
+
+def _su3_triality(p: int, q: int) -> int:
+    """Return the `Z_3` center triality `(p + 2 q) mod 3` of irrep `(p, q)`."""
+    return (p + 2 * q) % 3
+
+
+def _su3_alt_poly_z(
+    weights: tuple[int, int, int],
+    zs: tuple[Dynamic, Dynamic, Dynamic],
+) -> Dynamic:
+    """Evaluate 3-variable Weyl alternating sum `A_{(l1,l2,l3)}(z1, z2, z3)`."""
+    l1, l2, l3 = weights
+    z1, z2, z3 = zs
+    return (
+        (z1**l1) * (z2**l2) * (z3**l3)
+        - (z1**l1) * (z3**l2) * (z2**l3)
+        - (z2**l1) * (z1**l2) * (z3**l3)
+        + (z2**l1) * (z3**l2) * (z1**l3)
+        + (z3**l1) * (z1**l2) * (z2**l3)
+        - (z3**l1) * (z2**l2) * (z1**l3)
+    )
+
+
+def _su3_weyl_char_mp(p: int, q: int, theta1: Dynamic, theta2: Dynamic) -> Dynamic:
+    """Evaluate `chi_{p,q}(theta1, theta2)` in O(1) via Weyl's character formula."""
+    zs = (mp.exp(1j * theta1), mp.exp(1j * theta2), mp.exp(-1j * (theta1 + theta2)))
+    return _su3_alt_poly_z((p + q + 2, q + 1, 0), zs) / _su3_alt_poly_z((2, 1, 0), zs)
+
+
+def _su3_weyl_j_mp(theta1: Dynamic, theta2: Dynamic) -> Dynamic:
+    """Evaluate real Weyl sine denominator `J(theta1, theta2)`."""
+    return (
+        8
+        * mp.sin((theta1 - theta2) / 2)
+        * mp.sin((theta1 + 2 * theta2) / 2)
+        * mp.sin((2 * theta1 + theta2) / 2)
+    )
+
+
+def _su3_vandermonde_sq_mp(theta1: Dynamic, theta2: Dynamic) -> Dynamic:
+    """Evaluate `|J(theta1, theta2)|^2 = 64 sin^2(...) sin^2(...) sin^2(...)`."""
+    return _su3_weyl_j_mp(theta1, theta2) ** 2
+
+
+def _su3_weyl_torus_integral_mp(
+    fn: Callable[[Dynamic, Dynamic], Dynamic],
+    grid: int = 12,
+) -> Dynamic:
+    """Evaluate normalized `SU(3)` class-function Haar integral via shifted periodic trapezoid."""
+    # Non-wall offsets keep `altPoly(2, 1, 0)` nonzero everywhere on the quadrature grid.
+    step = 2 * mp.pi / grid
+    off1 = mp.mpf('0.37')
+    off2 = mp.mpf('0.19')
+    acc = mp.mpc(0)
+    for i_idx in range(grid):
+        th1 = -mp.pi + (i_idx + off1) * step
+        for j_idx in range(grid):
+            th2 = -mp.pi + (j_idx + off2) * step
+            acc += fn(th1, th2) * _su3_vandermonde_sq_mp(th1, th2)
+    return acc / (6 * grid * grid)
+
+
+def _su3_heat_kernel_central_mp(t_val: Dynamic, m_flux: int, p_max: int = 14) -> Dynamic:
+    """Evaluate `K_t(z_zeta^m)` directly using `chi_{p,q}(z_zeta^m) = zeta^{m tri} d_{p,q}`."""
+    zeta = mp.exp(2j * mp.pi / 3)
+    total = mp.mpc(0)
+    for p_idx in range(p_max + 1):
+        for q_idx in range(p_max + 1):
+            dim = _su3_dim(p_idx, q_idx)
+            cas = _su3_casimir(p_idx, q_idx)
+            tri = _su3_triality(p_idx, q_idx)
+            total += (dim * dim) * (zeta ** (m_flux * tri)) * mp.exp(-t_val * cas / 2)
+    return total
+
+
+def _su3_heat_kernel_mp(
+    t_val: Dynamic,
+    theta1: Dynamic,
+    theta2: Dynamic,
+    p_max: int = 7,
+) -> Dynamic:
+    """Evaluate Peter-Weyl heat kernel `K_t(diag(e^{i theta1}, e^{i theta2}, ...))`."""
+    zs = (mp.exp(1j * theta1), mp.exp(1j * theta2), mp.exp(-1j * (theta1 + theta2)))
+    denom = _su3_alt_poly_z((2, 1, 0), zs)
+    num = mp.mpc(0)
+    for p_idx in range(p_max + 1):
+        for q_idx in range(p_max + 1):
+            dim = _su3_dim(p_idx, q_idx)
+            cas = _su3_casimir(p_idx, q_idx)
+            num += (
+                dim
+                * _su3_alt_poly_z((p_idx + q_idx + 2, q_idx + 1, 0), zs)
+                * mp.exp(-t_val * cas / 2)
+            )
+    return num / denom
+
+
+def _su3_genus_z_mp(g_val: int, m_flux: int, t_val: Dynamic, p_max: int = 12) -> Dynamic:
+    """Evaluate closed twisted partition function `Z_{Sigma_g}^{(m)}(t)`."""
+    zeta = mp.exp(2j * mp.pi / 3)
+    total = mp.mpc(0)
+    for p_idx in range(p_max + 1):
+        for q_idx in range(p_max + 1):
+            dim = _su3_dim(p_idx, q_idx)
+            cas = _su3_casimir(p_idx, q_idx)
+            tri = _su3_triality(p_idx, q_idx)
+            total += (
+                (zeta ** (m_flux * tri))
+                * (mp.mpf(dim) ** (2 - 2 * g_val))
+                * mp.exp(-t_val * cas / 2)
+            )
+    return total
+
+
+def _su3_genus_border_1_mp(
+    g_val: int,
+    m_flux: int,
+    t_val: Dynamic,
+    angles: tuple[Dynamic, Dynamic],
+    p_max: int = 7,
+) -> Dynamic:
+    """Evaluate 1-boundary partition function `Z_{Sigma_{g,1}}^{(m)}(t; U)`."""
+    theta1, theta2 = angles
+    zeta = mp.exp(2j * mp.pi / 3)
+    zs = (mp.exp(1j * theta1), mp.exp(1j * theta2), mp.exp(-1j * (theta1 + theta2)))
+    denom = _su3_alt_poly_z((2, 1, 0), zs)
+    num = mp.mpc(0)
+    for p_idx in range(p_max + 1):
+        for q_idx in range(p_max + 1):
+            dim = _su3_dim(p_idx, q_idx)
+            cas = _su3_casimir(p_idx, q_idx)
+            tri = _su3_triality(p_idx, q_idx)
+            num += (
+                (zeta ** (m_flux * tri))
+                * (mp.mpf(dim) ** (1 - 2 * g_val))
+                * _su3_alt_poly_z((p_idx + q_idx + 2, q_idx + 1, 0), zs)
+                * mp.exp(-t_val * cas / 2)
+            )
+    return num / denom
+
+
+def _su3_parabolic_ch1_expr(u1: Dynamic, u2: Dynamic) -> Dynamic:
+    """Return SymPy expression for the unscaled degree-9 `g = 2` chamber-1 polynomial."""
+    q6 = (
+        10 * u1**6
+        - 30 * u1**5 * u2
+        + 42 * u1**4 * u2**2
+        + 6 * u1**4 * u2
+        - 20 * u1**4
+        - 34 * u1**3 * u2**3
+        - 12 * u1**3 * u2**2
+        + 40 * u1**3 * u2
+        + 42 * u1**2 * u2**4
+        - 54 * u1**2 * u2**3
+        + 6 * u1**2 * u2**2
+        + 3 * u1**2 * u2
+        + u1**2
+        - 30 * u1 * u2**5
+        + 60 * u1 * u2**4
+        - 26 * u1 * u2**3
+        - 3 * u1 * u2**2
+        - u1 * u2
+        + 10 * u2**6
+        - 30 * u2**5
+        + 28 * u2**4
+        - 6 * u2**3
+        - 2 * u2**2
+    )
+    return -((2 * u1 - u2) * (u1 - 2 * u2 + 1) * (u1 + u2 - 1) * q6) / sp.Integer(1680)
+
+
+def _verify_part4_pillar1_mpmath() -> None:
+    """Verify heat kernel positivity, semigroup, `t = 6 tau` bridge, sewing, and projection."""
+    with mp.workdps(50):
+        # Heat kernel reality, positivity, normalization, and t = 6 tau dictionary.
+        k_id = _su3_heat_kernel_central_mp(mp.mpf('1.5'), 0)
+        k_cen = _su3_heat_kernel_central_mp(mp.mpf('1.5'), 1)
+        k_gen = _su3_heat_kernel_mp(mp.mpf('1.2'), mp.mpf('0.4'), mp.mpf('-0.7'), p_max=10)
+        require(condition=abs(k_id.imag) < mp.mpf('1e-45'), message='K_t(I) not real')
+        require(condition=k_id.real > 1, message='K_t(I) not > 1')
+        require(
+            condition=abs(k_cen.imag) < mp.mpf('1e-45') and k_cen.real > 0,
+            message='K_t(z_zeta) not strictly positive real',
+        )
+        require(
+            condition=abs(k_gen.imag) < mp.mpf('1e-45') and k_gen.real > 0,
+            message='K_t(U) not strictly positive real',
+        )
+
+        norm_k = _su3_weyl_torus_integral_mp(
+            lambda a, b: _su3_heat_kernel_mp(mp.mpf('2.0'), a, b, p_max=7),
+            grid=12,
+        )
+        require(
+            condition=abs(norm_k - 1) < mp.mpf('1e-10'),
+            message=f'Heat kernel Haar integral deviated from 1: {norm_k}',
+        )
+
+        # Semigroup at central point z_zeta: K_{t1}(z_zeta V^{-1}) = K_{t1}(V^{-1} z_zeta).
+        t1 = mp.mpf('2.0')
+        t2 = mp.mpf('2.2')
+        z_shift = 2 * mp.pi / 3
+        conv_cen = _su3_weyl_torus_integral_mp(
+            lambda a, b: (
+                _su3_heat_kernel_mp(t1, z_shift - a, z_shift - b, p_max=7)
+                * _su3_heat_kernel_mp(t2, a, b, p_max=7)
+            ),
+            grid=12,
+        )
+        rhs_cen = _su3_heat_kernel_central_mp(t1 + t2, 1, p_max=10)
+        require(
+            condition=abs(conv_cen - rhs_cen) < mp.mpf('1e-9'),
+            message=f'Heat kernel semigroup mismatch at z_zeta: {conv_cen} vs {rhs_cen}',
+        )
+
+        # Continuum dictionary t = 6 tau linking to Part II torus limit.
+        tau = mp.mpf('0.35')
+        torus_p2 = sum(
+            mp.exp(-3 * _su3_casimir(p_idx, q_idx) * tau)
+            for p_idx in range(13)
+            for q_idx in range(13)
+        )
+        torus_p4 = _su3_genus_z_mp(1, 0, 6 * tau, p_max=12)
+        require(
+            condition=abs(torus_p2 - torus_p4) < mp.mpf('1e-45'),
+            message='t = 6 tau torus dictionary mismatch',
+        )
+
+        # Z_3-graded separating pair-of-pants sewing: (1, 1; m=1) # (1, 1; m=2) -> (2, 0; m=0).
+        sew_lhs = _su3_weyl_torus_integral_mp(
+            lambda a, b: (
+                _su3_genus_border_1_mp(1, 1, t1, (a, b), p_max=7)
+                * _su3_genus_border_1_mp(1, 2, t2, (-a, -b), p_max=7)
+            ),
+            grid=12,
+        )
+        sew_rhs = _su3_genus_z_mp(2, 0, t1 + t2, p_max=10)
+        require(
+            condition=abs(sew_lhs - sew_rhs) < mp.mpf('1e-9'),
+            message=f'Z_3 pants sewing mismatch: {sew_lhs} vs {sew_rhs}',
+        )
+
+        # Non-separating handle gluing: Z_{0,2}^{(1)}(t; U, U^{-1}) -> Z_{1,0}^{(1)}(t).
+        zeta = mp.exp(2j * mp.pi / 3)
+        t_glue = mp.mpf('3.5')
+        glue_lhs = _su3_weyl_torus_integral_mp(
+            lambda a, b: sum(
+                (zeta ** _su3_triality(p_idx, q_idx))
+                * _su3_weyl_char_mp(p_idx, q_idx, a, b)
+                * _su3_weyl_char_mp(p_idx, q_idx, -a, -b)
+                * mp.exp(-t_glue * _su3_casimir(p_idx, q_idx) / 2)
+                for p_idx in range(7)
+                for q_idx in range(7)
+            ),
+            grid=14,
+        )
+        glue_rhs = _su3_genus_z_mp(1, 1, t_glue, p_max=8)
+        require(
+            condition=abs(glue_lhs - glue_rhs) < mp.mpf('1e-9'),
+            message=f'Handle gluing mismatch: {glue_lhs} vs {glue_rhs}',
+        )
+
+        # Z_3 discrete theta-projection onto zero-triality PSU(3) representations.
+        proj_lhs = (
+            _su3_genus_z_mp(2, 0, t1, p_max=12)
+            + _su3_genus_z_mp(2, 1, t1, p_max=12)
+            + _su3_genus_z_mp(2, 2, t1, p_max=12)
+        ) / 3
+        proj_rhs = sum(
+            (mp.mpf(_su3_dim(p_idx, q_idx)) ** -2) * mp.exp(-t1 * _su3_casimir(p_idx, q_idx) / 2)
+            for p_idx in range(13)
+            for q_idx in range(13)
+            if _su3_triality(p_idx, q_idx) == 0
+        )
+        require(
+            condition=abs(proj_lhs - proj_rhs) < mp.mpf('1e-45'),
+            message='Z_3 projection mismatch',
+        )
+
+
+def _verify_part4_parabolic_chambers_sympy_mpmath() -> None:
+    """Verify odd-`k = 3` triple-Bernoulli chamber polynomials, wall jump, and alcove probes."""
+    x_sym, u1_sym, u2_sym = sp.symbols('x u1 u2')
+    b3 = sp.bernoulli(3, x_sym)
+    piece_a = sp.integrate(
+        b3 * b3.subs(x_sym, x_sym + u1_sym) * b3.subs(x_sym, x_sym + u2_sym),
+        (x_sym, 0, 1 - u2_sym),
+    )
+    piece_b = sp.integrate(
+        b3 * b3.subs(x_sym, x_sym + u1_sym) * b3.subs(x_sym, x_sym + u2_sym - 1),
+        (x_sym, 1 - u2_sym, 1 - u1_sym),
+    )
+    piece_c = sp.integrate(
+        b3 * b3.subs(x_sym, x_sym + u1_sym - 1) * b3.subs(x_sym, x_sym + u2_sym - 1),
+        (x_sym, 1 - u1_sym, 1),
+    )
+    ch1_exact = sp.expand(piece_a + piece_b + piece_c)
+    ch1_poly = _su3_parabolic_ch1_expr(u1_sym, u2_sym)
+    ch2_poly = _su3_parabolic_ch1_expr(u2_sym, u1_sym)
+    require(
+        condition=sp.expand(ch1_exact - ch1_poly) == 0,
+        message='Parabolic chamber-1 degree-9 polynomial mismatch',
+    )
+    jump_expected = (
+        -sp.Rational(3, 280)
+        * (u1_sym - u2_sym) ** 5
+        * (u1_sym + u2_sym - 1)
+        * (5 * u1_sym**2 + 4 * u1_sym * u2_sym - 7 * u1_sym + 5 * u2_sym**2 - 7 * u2_sym)
+    )
+    require(
+        condition=sp.expand(ch1_poly - ch2_poly - jump_expected) == 0,
+        message='Parabolic 5th-order Jeffrey-Kirwan wall jump mismatch',
+    )
+    phys_jump = sp.expand(-sp.Rational(512, 27) * sp.pi**9 * (ch1_poly - ch2_poly))
+    phys_expected = sp.expand(
+        sp.Rational(64, 315)
+        * sp.pi**9
+        * (u1_sym - u2_sym) ** 5
+        * (u1_sym + u2_sym - 1)
+        * (5 * u1_sym**2 + 4 * u1_sym * u2_sym - 7 * u1_sym + 5 * u2_sym**2 - 7 * u2_sym)
+    )
+    require(
+        condition=sp.expand(phys_jump - phys_expected) == 0,
+        message='Physical parabolic wall jump mismatch',
+    )
+
+    with mp.workdps(50):
+        # Cross-check both shifted Weyl-alcove chambers for J(theta1, theta2) * V_{2,1}.
+        ch1_fn = sp.lambdify((u1_sym, u2_sym), ch1_poly, 'mpmath')
+        ch2_fn = sp.lambdify((u1_sym, u2_sym), ch2_poly, 'mpmath')
+        for label, th1, th2, fn in (
+            ('chamber1', mp.mpf('-1.1'), mp.mpf('0.2'), ch1_fn),
+            ('chamber2', mp.mpf('-1.2'), mp.mpf('-0.3'), ch2_fn),
+        ):
+            require(
+                condition=th1 < th2 and th1 + 2 * th2 < 0 and -2 * mp.pi < 2 * th1 + th2,
+                message=f'{label} probe outside su3WeylAlcove',
+            )
+            u1p = th1 / (2 * mp.pi) + 1
+            u2p = (th1 + th2) / (2 * mp.pi) + 1
+            rhs_val = -mp.mpf(512) / mp.mpf(27) * (mp.pi**9) * fn(u1p, u2p)
+            zs = (mp.exp(1j * th1), mp.exp(1j * th2), mp.exp(-1j * (th1 + th2)))
+            lhs_val = 1j * sum(
+                (mp.mpf(_su3_dim(p_idx, q_idx)) ** -3)
+                * _su3_alt_poly_z((p_idx + q_idx + 2, q_idx + 1, 0), zs)
+                for p_idx in range(30)
+                for q_idx in range(30)
+            )
+            require(
+                condition=abs(lhs_val.imag) < mp.mpf('1e-45')
+                and abs(lhs_val.real - rhs_val) < mp.mpf('1e-2'),
+                message=f'{label} J*V_{{2,1}} mismatch: {lhs_val.real} vs {rhs_val}',
+            )
+
+
+def _verify_part4_pillar2_sympy_mpmath() -> None:
+    """Verify triple-Bernoulli Witten zetas, symplectic volumes, and parabolic wall crossing."""
+    x_sym = sp.Symbol('x')
+    # Exact even-k triple-Bernoulli closed forms for g in {2, 3, 4}, m in {0, 1}.
+    expected_zetas: dict[tuple[int, int], tuple[Dynamic, int]] = {
+        (2, 0): (sp.Rational(4, 2835), 6),
+        (2, 1): (sp.Rational(212, 229635), 6),
+        (3, 0): (sp.Rational(304, 273648375), 12),
+        (3, 1): (sp.Rational(17260336, 16158662895375), 12),
+        (4, 0): (sp.Rational(131968, 116937886440375), 18),
+        (4, 1): (sp.Rational(5657109497216, 5033792571928505760375), 18),
+    }
+    for (g_val, m_flux), (rat_coeff, pi_pow) in expected_zetas.items():
+        k_val = 2 * g_val - 2
+        bk = sp.bernoulli(k_val, x_sym)
+        if m_flux == 0:
+            integral_val = sp.integrate(bk**3, (x_sym, 0, 1))
+        else:
+            integral_val = 3 * sp.integrate(
+                bk
+                * bk.subs(x_sym, x_sym + sp.Rational(1, 3))
+                * bk.subs(x_sym, x_sym + sp.Rational(2, 3)),
+                (x_sym, 0, sp.Rational(1, 3)),
+            )
+        pref = (
+            ((-1) ** g_val)
+            * (2**k_val)
+            * ((2 * sp.pi) ** (3 * k_val))
+            / (6 * sp.factorial(k_val) ** 3)
+        )
+        require(
+            condition=sp.simplify(pref * integral_val - rat_coeff * sp.pi**pi_pow) == 0,
+            message=f'Bernoulli closed form mismatch for g={g_val}, m={m_flux}',
+        )
+
+    # Exact rational Atiyah-Bott-Goldman symplectic volumes at g = 2.
+    vol_norm = sp.sqrt(3) / (16 * sp.pi**3)
+    mod_2_0 = sp.simplify(3 * vol_norm**2 * sp.Rational(4, 2835) * sp.pi**6)
+    mod_2_1 = sp.simplify(3 * vol_norm**2 * sp.Rational(212, 229635) * sp.pi**6)
+    psu_2_1 = sp.simplify(mod_2_1 / 81)
+    require(condition=mod_2_0 == sp.Rational(1, 20160), message='M_2^(0)(SU(3)) volume mismatch')
+    require(condition=mod_2_1 == sp.Rational(53, 1632960), message='M_2^(1)(SU(3)) mismatch')
+    require(condition=psu_2_1 == sp.Rational(53, 132269760), message='M_2^(1)(PSU(3)) mismatch')
+
+    with mp.workdps(50):
+        # Universal twisting inequality and large-genus asymptotic bound for g in {2, 3, 4}.
+        for (g_val, m_flux), (rat_coeff, pi_pow) in expected_zetas.items():
+            z_exact = mp.mpf(rat_coeff.p) / mp.mpf(rat_coeff.q) * (mp.pi**pi_pow)
+            s_exp = 2 * g_val - 2
+            require(
+                condition=(z_exact < 1) if m_flux == 1 else (z_exact > 1),
+                message=f'Twisting inequality failed at g={g_val}, m={m_flux}',
+            )
+            asym = 1 + 2 * mp.cos(2 * mp.pi * m_flux / 3) / (mp.mpf(3) ** s_exp)
+            require(
+                condition=abs(z_exact - asym) <= 6 / (mp.mpf(6) ** s_exp),
+                message=f'Large-genus bound failed at g={g_val}, m={m_flux}',
+            )
+
+        # Cross-check g = 3 and g = 4 zetas against direct truncated Peter-Weyl sums.
+        z04_num = sum(
+            mp.mpf(_su3_dim(p_idx, q_idx)) ** -4 for p_idx in range(30) for q_idx in range(30)
+        )
+        z04_exact = mp.mpf(304) / mp.mpf(273648375) * (mp.pi**12)
+        require(
+            condition=abs(z04_num - z04_exact) < mp.mpf('1e-6'),
+            message='zeta^(0)(4) numerical cross-check failed',
+        )
+        z16_num = sum(
+            mp.cos(2 * mp.pi * _su3_triality(p_idx, q_idx) / 3)
+            * (mp.mpf(_su3_dim(p_idx, q_idx)) ** -6)
+            for p_idx in range(25)
+            for q_idx in range(25)
+        )
+        z16_exact = mp.mpf(5657109497216) / mp.mpf(5033792571928505760375) * (mp.pi**18)
+        require(
+            condition=abs(z16_num - z16_exact) < mp.mpf('1e-9'),
+            message='zeta^(1)(6) numerical cross-check failed',
+        )
+
+    _verify_part4_parabolic_chambers_sympy_mpmath()
+
+
+def _gell_mann_t_sympy() -> list[Dynamic]:
+    """Return the eight skew-Hermitian Gell-Mann generators `T_a = (i / 2) lambda_a` of `su(3)`."""
+    half_i = sp.I / 2
+    inv_sqrt3 = 1 / sp.sqrt(3)
+    return [
+        half_i * sp.Matrix([[0, 1, 0], [1, 0, 0], [0, 0, 0]]),
+        half_i * sp.Matrix([[0, -sp.I, 0], [sp.I, 0, 0], [0, 0, 0]]),
+        half_i * sp.Matrix([[1, 0, 0], [0, -1, 0], [0, 0, 0]]),
+        half_i * sp.Matrix([[0, 0, 1], [0, 0, 0], [1, 0, 0]]),
+        half_i * sp.Matrix([[0, 0, -sp.I], [0, 0, 0], [sp.I, 0, 0]]),
+        half_i * sp.Matrix([[0, 0, 0], [0, 0, 1], [0, 1, 0]]),
+        half_i * sp.Matrix([[0, 0, 0], [0, 0, -sp.I], [0, sp.I, 0]]),
+        half_i * sp.Matrix([[inv_sqrt3, 0, 0], [0, inv_sqrt3, 0], [0, 0, -2 * inv_sqrt3]]),
+    ]
+
+
+def _levi_civita_3(i_idx: int, j_idx: int, k_idx: int) -> int:
+    """Return the 3D Levi-Civita symbol `epsilon_{ijk}`."""
+    signs = {
+        (0, 1, 2): 1,
+        (1, 2, 0): 1,
+        (2, 0, 1): 1,
+        (0, 2, 1): -1,
+        (2, 1, 0): -1,
+        (1, 0, 2): -1,
+    }
+    return signs.get((i_idx, j_idx, k_idx), 0)
+
+
+def _weyl_const_term_su3(expr: Dynamic, z1: Dynamic, z2: Dynamic) -> Dynamic:
+    """Extract the Haar integral of a class-function Laurent polynomial via Weyl measure."""
+    z3 = 1 / (z1 * z2)
+    delta = (z1 - z2) * (z1 - z3) * (z2 - z3)
+    delta_conj = (1 / z1 - 1 / z2) * (1 / z1 - 1 / z3) * (1 / z2 - 1 / z3)
+    expanded = sp.expand(expr * delta * delta_conj)
+    const_term = sp.Integer(0)
+    for term in sp.Add.make_args(expanded):
+        _, e1 = term.as_coeff_exponent(z1)
+        _, e2 = term.as_coeff_exponent(z2)
+        if e1 == 0 and e2 == 0:
+            const_term += term
+    return sp.simplify(const_term / 6)
+
+
+def _verify_part4_weingarten_sympy_mpmath() -> None:
+    """Verify exact `SU(3)` Weingarten Haar moments via Weyl integration and index sums."""
+    z1, z2 = sp.symbols('z1 z2')
+    z3 = 1 / (z1 * z2)
+    tr_u = z1 + z2 + z3
+    tr_u_bar = 1 / z1 + 1 / z2 + 1 / z3
+    for label, expr, expected in (
+        ('1', sp.Integer(1), 1),
+        ('|Tr U|^2', tr_u * tr_u_bar, 1),
+        ('|Tr U|^4', (tr_u * tr_u_bar) ** 2, 2),
+        ('(Tr U)^3', tr_u**3, 1),
+    ):
+        require(
+            condition=_weyl_const_term_su3(expr, z1, z2) == sp.Integer(expected),
+            message=f'Weyl Haar moment mismatch for {label}',
+        )
+
+    # Direct index contractions of W_2 (1/3), W_4 (1/8, -1/24), and cubic (1/6 eps*eps).
+    def w2(i_a: int, j_a: int, k_a: int, l_a: int) -> Dynamic:
+        return sp.Rational(1, 3) if (i_a == k_a and j_a == l_a) else sp.Integer(0)
+
+    def w4(row: tuple[int, int, int, int], col: tuple[int, int, int, int]) -> Dynamic:
+        i1, j1, i2, j2 = row
+        k1, l1, k2, l2 = col
+        id_row = int(i1 == k1 and i2 == k2)
+        sw_row = int(i1 == k2 and i2 == k1)
+        id_col = int(j1 == l1 and j2 == l2)
+        sw_col = int(j1 == l2 and j2 == l1)
+        return sp.Rational(1, 8) * (id_row * id_col + sw_row * sw_col) - sp.Rational(1, 24) * (
+            id_row * sw_col + sw_row * id_col
+        )
+
+    mat_a = sp.Matrix([[2, 1, -1], [0, 3, 2], [1, -1, 4]])
+    mat_b = sp.Matrix([[1, -2, 3], [2, 0, 1], [-1, 4, 2]])
+    w2_trace = sum(
+        mat_a[j_i, k_i] * mat_b[l_i, i_i] * w2(i_i, j_i, l_i, k_i)
+        for i_i in range(3)
+        for j_i in range(3)
+        for k_i in range(3)
+        for l_i in range(3)
+    )
+    require(
+        condition=w2_trace == sp.Rational(1, 3) * mat_a.trace() * mat_b.trace(),
+        message='W_2 trace contraction mismatch',
+    )
+    w4_norm4 = sum(
+        w4((i1, i1, i2, i2), (k1, k1, k2, k2))
+        for i1 in range(3)
+        for i2 in range(3)
+        for k1 in range(3)
+        for k2 in range(3)
+    )
+    w4_swap = sum(
+        w4((i1, j1, i2, j2), (i1, j2, i2, j1))
+        for i1 in range(3)
+        for j1 in range(3)
+        for i2 in range(3)
+        for j2 in range(3)
+    )
+    cubic_tr3 = sum(
+        sp.Rational(1, 6) * _levi_civita_3(i1, i2, i3) ** 2
+        for i1 in range(3)
+        for i2 in range(3)
+        for i3 in range(3)
+    )
+    require(condition=w4_norm4 == sp.Integer(2), message='W_4 |Tr U|^4 contraction mismatch')
+    require(condition=w4_swap == sp.Integer(3), message='W_4 swap contraction mismatch')
+    require(condition=cubic_tr3 == sp.Integer(1), message='Cubic (Tr U)^3 contraction mismatch')
+
+
+def _verify_part4_mm_algebra_sympy() -> None:
+    """Verify `su(3)` Gell-Mann algebra, quadratic Casimir, and Fierz trace identity."""
+    gens = _gell_mann_t_sympy()
+    for idx_a, gen_a in enumerate(gens):
+        require(
+            condition=sp.simplify(gen_a.H + gen_a) == sp.zeros(3), message=f'T_{idx_a} not skew'
+        )
+        require(condition=sp.simplify(gen_a.trace()) == 0, message=f'T_{idx_a} not traceless')
+        for idx_b, gen_b in enumerate(gens):
+            expected = -sp.Rational(1, 2) if idx_a == idx_b else sp.Integer(0)
+            require(
+                condition=sp.simplify((gen_a * gen_b).trace() - expected) == 0,
+                message=f'Orthogonality failed for ({idx_a}, {idx_b})',
+            )
+
+    cas_sum = sp.zeros(3)
+    for gen_a in gens:
+        cas_sum += gen_a * gen_a
+    require(
+        condition=sp.simplify(cas_sum + sp.Rational(4, 3) * sp.eye(3)) == sp.zeros(3),
+        message='Gell-Mann quadratic Casimir sum mismatch',
+    )
+
+    mat_y = sp.Matrix([[1, 2 - sp.I, -3], [sp.I, 2, 1 + 2 * sp.I], [4, -1, -3]])
+    dbl_comm = sp.zeros(3)
+    for gen_a in gens:
+        comm = gen_a * mat_y - mat_y * gen_a
+        dbl_comm += gen_a * comm - comm * gen_a
+    require(
+        condition=sp.simplify(dbl_comm + 3 * mat_y) == sp.zeros(3),
+        message='Gell-Mann double commutator Casimir mismatch',
+    )
+
+    mat_1 = sp.Matrix([[1, 2, -1], [0, 3, sp.I], [2, -sp.I, 4]])
+    mat_2 = sp.Matrix([[2, -1, 3], [1 + sp.I, 0, 2], [-2, 1, -1]])
+    fierz_lhs = sum((mat_1 * gen_a * mat_2 * gen_a).trace() for gen_a in gens)
+    fierz_rhs = (
+        -sp.Rational(1, 2) * mat_1.trace() * mat_2.trace()
+        + sp.Rational(1, 6) * (mat_1 * mat_2).trace()
+    )
+    require(
+        condition=sp.simplify(fierz_lhs - fierz_rhs) == 0,
+        message='Gell-Mann Fierz trace identity mismatch',
+    )
+
+
+def _verify_part4_mm_pde_sympy() -> None:
+    """Verify exact Makeenko-Migdal PDEs for 4-face, figure-eight, and Limacon loops."""
+    t1, t2, t3, t4, tr1, tr2, tr12 = sp.symbols('t1 t2 t3 t4 tr1 tr2 tr12')
+    e24 = sp.exp(-sp.Rational(2, 3) * (t2 + t4))
+    f_four = e24 * (
+        sp.Rational(1, 3) * tr1 * tr2
+        + sp.exp(-sp.Rational(3, 2) * t3) * (tr12 - sp.Rational(1, 3) * tr1 * tr2)
+    )
+    f_split = e24 * tr1 * tr2
+    lhs_four = sp.diff(f_four, t1) - sp.diff(f_four, t2) + sp.diff(f_four, t3) - sp.diff(f_four, t4)
+    rhs_four = sp.Rational(1, 2) * f_split - sp.Rational(1, 6) * f_four
+    require(
+        condition=sp.simplify(lhs_four - rhs_four) == 0,
+        message='Four-face Makeenko-Migdal PDE mismatch',
+    )
+
+    a1, a2 = sp.symbols('A1 A2')
+    w_eight = 3 * sp.exp(-sp.Rational(2, 3) * (a1 + a2))
+    lhs_eight = -sp.diff(w_eight, a1) - sp.diff(w_eight, a2)
+    rhs_eight = (
+        sp.Rational(1, 2)
+        * (3 * sp.exp(-sp.Rational(2, 3) * a1))
+        * (3 * sp.exp(-sp.Rational(2, 3) * a2))
+        - sp.Rational(1, 6) * w_eight
+    )
+    require(
+        condition=sp.simplify(lhs_eight - rhs_eight) == 0
+        and sp.simplify(lhs_eight - 4 * sp.exp(-sp.Rational(2, 3) * (a1 + a2))) == 0,
+        message='Figure-eight Makeenko-Migdal PDE mismatch',
+    )
+
+    w_lim = sp.exp(-sp.Rational(2, 3) * a1) * (
+        6 * sp.exp(-sp.Rational(5, 3) * a2) - 3 * sp.exp(-sp.Rational(2, 3) * a2)
+    )
+    w_lim_split = sp.exp(-sp.Rational(2, 3) * a1) * (
+        6 * sp.exp(-sp.Rational(5, 3) * a2) + 3 * sp.exp(-sp.Rational(2, 3) * a2)
+    )
+    lhs_lim = 2 * sp.diff(w_lim, a1) - sp.diff(w_lim, a2)
+    rhs_lim = sp.Rational(1, 2) * w_lim_split - sp.Rational(1, 6) * w_lim
+    rhs_lim_closed = (
+        sp.Rational(2, 3)
+        * sp.exp(-sp.Rational(2, 3) * a1)
+        * (sp.exp(-sp.Rational(5, 3) * a2) + sp.exp(-sp.Rational(2, 3) * a2))
+    )
+    require(
+        condition=sp.simplify(lhs_lim - rhs_lim) == 0
+        and sp.simplify(sp.Rational(1, 3) * lhs_lim - rhs_lim_closed) == 0,
+        message='Limacon Makeenko-Migdal PDE mismatch',
+    )
+
+
+def _verify_part4_mm_mpmath() -> None:
+    """Verify Limacon sign reversal and torus cycle correlators at 50-digit precision."""
+    with mp.workdps(50):
+        lim_norm_11 = mp.exp(-mp.mpf(2) / 3) * (2 * mp.exp(-mp.mpf(5) / 3) - mp.exp(-mp.mpf(2) / 3))
+        require(
+            condition=mp.mpf('-0.069654') < lim_norm_11 < mp.mpf('-0.069653'),
+            message=f'Limacon normalized value at (1, 1) out of range: {lim_norm_11}',
+        )
+
+        def torus_correlators(t_val: Dynamic) -> tuple[Dynamic, Dynamic, Dynamic]:
+            z_torus = _su3_genus_z_mp(1, 0, t_val, p_max=24)
+            num_sq = mp.mpc(0)
+            num_comm = mp.mpc(0)
+            for p_idx in range(25):
+                for q_idx in range(25):
+                    dim = _su3_dim(p_idx, q_idx)
+                    cas = _su3_casimir(p_idx, q_idx)
+                    wt = mp.exp(-t_val * cas / 2)
+                    mult = 1 + int(p_idx > 0) + int(q_idx > 0)
+                    num_sq += mult * wt
+                    inv_sum = mp.mpf(1) / _su3_dim(p_idx + 1, q_idx)
+                    if p_idx > 0:
+                        inv_sum += mp.mpf(1) / _su3_dim(p_idx - 1, q_idx + 1)
+                    if q_idx > 0:
+                        inv_sum += mp.mpf(1) / _su3_dim(p_idx, q_idx - 1)
+                    num_comm += dim * wt * inv_sum
+            return z_torus, num_sq / z_torus, num_comm / z_torus
+
+        su3_rank = 3
+        z2, sq2, comm2 = torus_correlators(mp.mpf('2.0'))
+        require(
+            condition=abs(z2.imag) < mp.mpf('1e-45')
+            and z2.real > 0
+            and abs(sq2.imag) < mp.mpf('1e-45')
+            and sq2.real > 1
+            and abs(comm2.imag) < mp.mpf('1e-45')
+            and 0 < comm2.real < su3_rank,
+            message=f'Torus correlators at t=2.0 out of range: z={z2}, sq={sq2}, comm={comm2}',
+        )
+
+        _, sq20, comm20 = torus_correlators(mp.mpf('20.0'))
+        require(
+            condition=abs(sq20 - 1) < mp.mpf('1e-5')
+            and abs(comm20 - mp.mpf(1) / 3) < mp.mpf('1e-5'),
+            message=f'Torus correlators large-area limit mismatch: sq={sq20}, comm={comm20}',
+        )
+
+
+def _verify_part4_hciz_sympy_mpmath() -> None:
+    """Verify HCIZ Schur/Vandermonde formula, Weingarten Taylor expansion, and Row 8."""
+    a0, a1, a2, t_sym = sp.symbols('a0 a1 a2 t')
+    vand_a = (a0 - a1) * (a0 - a2) * (a1 - a2)
+    vand_det = sp.Matrix([[a0**2, a0, 1], [a1**2, a1, 1], [a2**2, a2, 1]]).det()
+    require(
+        condition=sp.expand(vand_a - vand_det) == 0,
+        message='SU(3) Vandermonde determinant identity failed',
+    )
+
+    # Verify t -> 0 Taylor coefficients (orders 0, 1, 2) against Weingarten-2 and -4 formulas.
+    a_vals = (sp.Integer(2), sp.Integer(1), sp.Integer(-3))
+    b_vals = (sp.Integer(1), sp.Integer(2), sp.Integer(-1))
+    det_expr = sp.Matrix([[sp.exp(t_sym * aj * bk) for bk in b_vals] for aj in a_vals]).det()
+    delta_a = (a_vals[0] - a_vals[1]) * (a_vals[0] - a_vals[2]) * (a_vals[1] - a_vals[2])
+    delta_b = (b_vals[0] - b_vals[1]) * (b_vals[0] - b_vals[2]) * (b_vals[1] - b_vals[2])
+    hciz_series = sp.series(2 * det_expr / (t_sym**3 * delta_a * delta_b), t_sym, 0, 3).removeO()
+    sum_a = sum(a_vals)
+    sum_b = sum(b_vals)
+    sum_a2 = sum(x * x for x in a_vals)
+    sum_b2 = sum(x * x for x in b_vals)
+    weingarten_c2 = (
+        sp.Rational(1, 8) * (sum_a**2 * sum_b**2 + sum_a2 * sum_b2)
+        - sp.Rational(1, 24) * (sum_a**2 * sum_b2 + sum_a2 * sum_b**2)
+    ) / 2
+    expected_series = 1 + sp.Rational(1, 3) * sum_a * sum_b * t_sym + weingarten_c2 * t_sym**2
+    require(
+        condition=sp.simplify(hciz_series - expected_series) == 0,
+        message=f'HCIZ small-t expansion mismatch: {hciz_series} vs {expected_series}',
+    )
+
+    # Verify Row 8 closed form at a = (2, 0, -2), b = (1, 0, -1), t = 1.
+    a_r8 = (2, 0, -2)
+    b_r8 = (1, 0, -1)
+    det_r8 = sp.Matrix([[sp.exp(aj * bk) for bk in b_r8] for aj in a_r8]).det()
+    closed_r8 = (sp.exp(4) - 2 * sp.exp(2) + 2 * sp.exp(-2) - sp.exp(-4)) / 16
+    require(
+        condition=sp.simplify(2 * det_r8 / 32 - closed_r8) == 0,
+        message='Row 8 HCIZ determinant identity failed',
+    )
+
+
+def _a2_poly_mp(t_val: Dynamic, y1: Dynamic, y2: Dynamic) -> Dynamic:
+    """Evaluate the dual sphere polynomial `a2Poly(t, y1, y2)` in mpmath."""
+    norm_sq = 2 * (y1 * y1 + y1 * y2 + y2 * y2)
+    root_prod = (y1 - y2) * (2 * y1 + y2) * (y1 + 2 * y2)
+    return 6 * t_val**3 - 18 * t_val**2 * norm_sq + 9 * t_val * norm_sq**2 - 4 * root_prod**2
+
+
+def _verify_part4_poisson_mpmath() -> None:
+    """Verify A2 Poisson duality for S^2 and T^2 and small-t instanton limits at 50 digits."""
+    with mp.workdps(50):
+        # Twisted sphere S^2 at t = 1.5: Peter-Weyl vs single leading s = 1 shell.
+        t_s2 = mp.mpf('1.5')
+        pw_s2 = _su3_genus_z_mp(0, 1, t_s2, p_max=20)
+        pi2 = mp.pi * mp.pi
+        pref_s2 = 8 * mp.sqrt(3) * mp.pi * mp.exp(t_s2 / 2) / (3 * t_s2**7)
+        y_s2 = 2 * mp.pi / 3
+        lead_s2 = 3 * pref_s2 * _a2_poly_mp(t_s2, y_s2, y_s2) * mp.exp(-8 * pi2 / (3 * t_s2))
+        require(
+            condition=abs(pw_s2.imag) < mp.mpf('1e-45')
+            and abs(1000 * pw_s2.real - 1000 * lead_s2) < mp.mpf('1e-18'),
+            message=f'Twisted sphere s=1 shell mismatch: {pw_s2} vs {lead_s2}',
+        )
+
+        # Untwisted torus T^2 at t = 0.8: Peter-Weyl vs dual A2 Poisson formula.
+        t_tor = mp.mpf('0.8')
+        pw_tor = _su3_genus_z_mp(1, 0, t_tor, p_max=30)
+        sum_2d = mp.mpf(0)
+        for k1 in range(-6, 7):
+            for k2 in range(-6, 7):
+                y1 = 2 * mp.pi * k1
+                y2 = 2 * mp.pi * k2
+                norm_sq = 2 * (y1 * y1 + y1 * y2 + y2 * y2)
+                sum_2d += mp.exp(-norm_sq / t_tor)
+        sum_1d = sum(mp.exp(-6 * pi2 * (k * k) / t_tor) for k in range(-6, 7))
+        dual_tor = (mp.exp(t_tor / 2) / 6) * (
+            (4 * mp.sqrt(3) * mp.pi / t_tor) * sum_2d - 3 * mp.sqrt(6 * mp.pi / t_tor) * sum_1d + 2
+        )
+        require(
+            condition=abs(pw_tor.imag) < mp.mpf('1e-45')
+            and abs(pw_tor.real - dual_tor) < mp.mpf('1e-30'),
+            message=f'Torus Poisson dual mismatch: {pw_tor} vs {dual_tor}',
+        )
+
+        # Small-t asymptotics check at t = 0.1.
+        t_sm = mp.mpf('0.1')
+        pw_u = _su3_genus_z_mp(0, 0, t_sm, p_max=60).real
+        asym_u = 16 * mp.sqrt(3) * mp.pi
+        require(
+            condition=abs(t_sm**4 * pw_u - asym_u) / asym_u < mp.mpf('0.06'),
+            message=f'Untwisted sphere small-t limit mismatch: {t_sm**4 * pw_u} vs {asym_u}',
+        )
+
+
+def _su3iv_value_mp(row_id: int) -> Dynamic:
+    """Compute Part IV certified observable `row_id` at current mpmath precision."""
+    if row_id in SU3IV_ZETA_SPECS:
+        num, den, power = SU3IV_ZETA_SPECS[row_id]
+        return mp.mpf(num) / mp.mpf(den) * (mp.pi**power)
+    if row_id == SU3IV_ROW_LIMACON:
+        return 2 * mp.exp(-mp.mpf(7) / 3) - mp.exp(-mp.mpf(4) / 3)
+    if row_id == SU3IV_ROW_HCIZ:
+        return (mp.exp(4) - 2 * mp.exp(2) + 2 * mp.exp(-2) - mp.exp(-4)) / 16
+    if row_id == SU3IV_ROW_TWISTED_SPHERE:
+        pi2 = mp.pi * mp.pi
+        pref = mp.mpf(1024000) / 2187 * mp.sqrt(3) * mp.pi * mp.exp(mp.mpf(3) / 4)
+        poly = mp.mpf(81) / 4 - 108 * pi2 + 96 * pi2 * pi2
+        return pref * poly * mp.exp(-16 * pi2 / 9)
+    msg = f'Unexpected Part IV row_id {row_id}'
+    raise ValueError(msg)
+
+
+def verify_su3iv_spec_mpmath(spec: SpecPayload) -> None:
+    """Verify all 9 signed Part IV certificate rows in `spec.json` at 50-digit precision."""
+    rows = spec['su3iv_evaluated_rows']
+    require(
+        condition=len(rows) == SU3IV_EVALUATED_ROW_COUNT,
+        message=f'Expected {SU3IV_EVALUATED_ROW_COUNT} Part IV rows, got {len(rows)}',
+    )
+    with mp.workdps(50):
+        scale = mp.mpf(CERT_SCALE)
+        for idx, row in enumerate(rows, start=1):
+            row_id = row['row_id']
+            require(
+                condition=row_id == idx and row['kind'] == SU3IV_EXPECTED_KINDS[row_id],
+                message=f'Part IV row metadata mismatch at index {idx}: {row}',
+            )
+            val = _su3iv_value_mp(row_id)
+            lo_val = mp.mpf(row['val_lo_1e6'])
+            hi_val = mp.mpf(row['val_hi_1e6'])
+            require(
+                condition=lo_val < val * scale < hi_val,
+                message=f'Part IV row {row_id}: {val * scale} out of window ({lo_val}, {hi_val})',
+            )
+            if row_id == SU3IV_ROW_LIMACON:
+                require(condition=val < 0, message='Row 7 Limacon value must be strictly negative')
+
+
+def verify_part4_moduli_sympy_mpmath() -> None:
+    """Verify Part IV Pillars 1-5 symbolically and numerically at 50-digit precision."""
+    _verify_part4_pillar1_mpmath()
+    _verify_part4_pillar2_sympy_mpmath()
+    _verify_part4_weingarten_sympy_mpmath()
+    _verify_part4_mm_algebra_sympy()
+    _verify_part4_mm_pde_sympy()
+    _verify_part4_mm_mpmath()
+    _verify_part4_hciz_sympy_mpmath()
+    _verify_part4_poisson_mpmath()
+
+
 def run_all() -> None:
     """Run SymPy, Z3, and 50-digit mpmath verification against `spec.json`."""
     spec = load_spec()
@@ -1577,6 +2467,8 @@ def run_all() -> None:
     verify_su3_option2_sympy_mpmath()
     verify_harmonic_os_hermite_mpmath()
     verify_harmonic_elevations_sympy_mpmath()
+    verify_part4_moduli_sympy_mpmath()
+    verify_su3iv_spec_mpmath(spec)
 
 
 if __name__ == '__main__':

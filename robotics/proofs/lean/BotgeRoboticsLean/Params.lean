@@ -108,8 +108,16 @@ def lambdaMinLower : ℚ := 27 / 3475
 def quinticDsMax : ℚ := 15 / 8
 /-- Certified clearance between the transit and the bag rim. -/
 def rimClearanceMin : ℚ := 17 / 100
+/-- Maximum certified horizontal column displacement. -/
+def maxColumnNudge : ℚ := 1 / 100
+/-- Maximum certified pitch velocity impulse magnitude at regulation entry. -/
+def maxParkKick : ℚ := 1 / 2
 /-- Vertical shift `z_b - d` used by the pitch plane. -/
 def zTildeShift : ℚ := 7 / 50
+
+theorem nudge_col_gap : colSpacing - 2 * maxColumnNudge > tileW := by
+  unfold colSpacing maxColumnNudge tileW
+  norm_num
 
 theorem col_gap : colSpacing > tileW := by
   unfold colSpacing tileW

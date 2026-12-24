@@ -106,6 +106,8 @@ pub enum DeployService {
   Analysis,
   /// Optional `MuJoCo` emote-compose sidecar.
   Robotics,
+  /// Chaotic planar three-body `LogH` sidecar (`compose.orbital.yaml`).
+  Orbital,
 }
 
 impl DeployService {
@@ -118,6 +120,7 @@ impl DeployService {
       Self::Chemistry => "chemistry",
       Self::Analysis => "analysis",
       Self::Robotics => "robotics",
+      Self::Orbital => "orbital",
     }
   }
 
@@ -136,6 +139,7 @@ impl DeployService {
       Self::Chemistry => "mrewy/botge-chemistry",
       Self::Analysis => "mrewy/botge-analysis",
       Self::Robotics => "mrewy/botge-robotics",
+      Self::Orbital => "mrewy/botge-orbital",
     }
   }
 
@@ -148,6 +152,7 @@ impl DeployService {
       Self::Chemistry => "BOTGE_CHEMISTRY_IMAGE",
       Self::Analysis => "BOTGE_ANALYSIS_IMAGE",
       Self::Robotics => "BOTGE_ROBOTICS_IMAGE",
+      Self::Orbital => "BOTGE_ORBITAL_IMAGE",
     }
   }
 
@@ -160,6 +165,7 @@ impl DeployService {
       "mrewy/botge-chemistry" => Some(Self::Chemistry),
       "mrewy/botge-analysis" => Some(Self::Analysis),
       "mrewy/botge-robotics" => Some(Self::Robotics),
+      "mrewy/botge-orbital" => Some(Self::Orbital),
       _ => None,
     }
   }
@@ -185,6 +191,8 @@ pub enum LogService {
   Analysis,
   /// Optional `MuJoCo` emote-compose sidecar.
   Robotics,
+  /// Chaotic planar three-body `LogH` sidecar (`compose.orbital.yaml`).
+  Orbital,
   /// Internal nginx media cache container.
   Nginx,
 }
@@ -199,6 +207,7 @@ impl LogService {
       Self::Chemistry => "chemistry",
       Self::Analysis => "analysis",
       Self::Robotics => "robotics",
+      Self::Orbital => "orbital",
       Self::Nginx => "nginx",
     }
   }
@@ -224,6 +233,8 @@ pub enum Stack {
   Analysis,
   /// `MuJoCo` emote-compose sidecar (`compose.robotics.yaml`).
   Robotics,
+  /// Chaotic planar three-body `LogH` sidecar (`compose.orbital.yaml`).
+  Orbital,
 }
 
 impl Stack {
@@ -236,6 +247,7 @@ impl Stack {
       Self::Chemistry => "chemistry",
       Self::Analysis => "analysis",
       Self::Robotics => "robotics",
+      Self::Orbital => "orbital",
     }
   }
 
@@ -248,6 +260,7 @@ impl Stack {
       Self::Chemistry => "compose.chemistry.yaml",
       Self::Analysis => "compose.analysis.yaml",
       Self::Robotics => "compose.robotics.yaml",
+      Self::Orbital => "compose.orbital.yaml",
     }
   }
 }
@@ -400,6 +413,8 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
   Ok(())
 }
 
+#[cfg(test)]
+mod conformance_tests;
 #[cfg(test)]
 #[path = "lib_tests.rs"]
 mod tests;

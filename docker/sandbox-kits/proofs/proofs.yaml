@@ -1,0 +1,75 @@
+# syntax=docker/sandbox-kit:3.0.0-m.14@sha256:fcd2684c83ae7b17dd4b757d8ff1ab207908453cd457e013c21cc574fd6e20cd
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/v3.0.0-m.14/schema/kit.schema.json
+schemaVersion: '3'
+kind: mixin
+displayName: 'Botge: Proofs'
+author: Mrewy
+description: >-
+  Lean 4 (elan), TeX Live, and Poppler PDF utilities matching the Botge: Proofs VS Code profile for
+  formal proofs, Q#, LaTeX specs, and science sidecars.
+sourceUrl: https://github.com/MrewyOrg/Botge
+licenses: [MIT]
+version: '7.5.0'
+provides: ['io.github.mrewyorg.botge/proofs@7.5.0']
+integrates: ['io.github.mrewyorg.botge/core']
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - deb.debian.org
+          - security.debian.org
+          - archive.ubuntu.com
+          - security.ubuntu.com
+          - ports.ubuntu.com
+          - github.com
+          - objects.githubusercontent.com
+          - release-assets.githubusercontent.com
+          - releases.lean-lang.org
+      runtime:
+        allow:
+          - github.com
+          - api.github.com
+          - objects.githubusercontent.com
+          - release-assets.githubusercontent.com
+          - releases.lean-lang.org
+          - reservoir.lean-lang.org
+          - storage.googleapis.com
+          - mathlib4.lean-lang.org
+          - pypi.org
+          - files.pythonhosted.org
+          - registry.npmjs.org
+        deny:
+          - discord.com
+          - '**.discord.com'
+          - discordapp.com
+          - '**.discordapp.com'
+          - discord.gg
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command: ['/usr/local/libexec/botge-sandbox/install-proofs.sh']
+          user: '0'
+          env: ['HOME', 'PATH']
+          description: Install pinned elan, Lean 4 toolchain, TeX Live, and Poppler utilities.
+
+  - type: com.docker.sandbox/agent-context@2
+    config:
+      delivery: progressive
+      content: |
+        Botge Proofs vertical (`proofs.code-profile`): Lean 4, LaTeX specs, Q#, and science sidecars.
+
+        Read `quantum/AGENTS.md`, `chemistry/AGENTS.md`, `analysis/AGENTS.md`, and
+        `robotics/AGENTS.md` before editing those domains.
+
+        Bootstrap proof dependencies inside the workspace with:
+        - `uv sync --locked --group dev --group proofs` (add `--extra quantum|chemistry|analysis|robotics`)
+        - `lake exe cache get` inside Mathlib proof directories
+
+        Common checks:
+        - Prerequisites: `.venv/bin/botge-dev doctor --proofs --latex`
+        - Proofs: `.venv/bin/botge-dev proofs core`, `quantum`, `chemistry`, `analysis`, `robotics` (`--paranoid` optional)
+        - Q#: `.venv/bin/botge-dev quantum qsharp`
+        - LaTeX: `.venv/bin/botge-dev quality latex`

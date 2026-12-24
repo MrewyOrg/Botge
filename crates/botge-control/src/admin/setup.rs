@@ -412,22 +412,53 @@ async fn verify_rootless_docker(
   Ok(())
 }
 
-/// Sets ownership of `config.app_dir` to `<user>:<user>`.
+/// Collects paths under `app_dir` for `chown -h`, skipping `nginx/cache` and symlink targets.
 ///
 /// # Errors
 ///
-/// Returns an error if `chown` fails.
+/// Returns an error if reading `app_dir` or any non-cache subdirectory fails.
+fn collect_ownership_targets(app_dir: &Path) -> Result<Vec<PathBuf>> {
+  let nginx_cache = app_dir.join("nginx").join("cache");
+  let mut targets = vec![app_dir.to_path_buf()];
+  let mut pending = vec![app_dir.to_path_buf()];
+  while let Some(dir) = pending.pop() {
+    for entry in fs::read_dir(&dir)? {
+      let entry = entry?;
+      let path = entry.path();
+      if path == nginx_cache {
+        continue;
+      }
+      let is_dir = entry.file_type()?.is_dir();
+      if is_dir {
+        pending.push(path.clone());
+      }
+      targets.push(path);
+    }
+  }
+  targets.sort();
+  Ok(targets)
+}
+
+/// Sets ownership of `config.app_dir` to `<user>:<user>`, leaving `nginx/cache` untouched.
+///
+/// Uses `chown -h` so symlinks are never dereferenced and preserves container-owned cache files
+/// under rootless Docker.
+///
+/// # Errors
+///
+/// Returns an error if inspecting `config.app_dir` or running `chown` fails.
 pub(crate) async fn set_app_ownership(
   runner: &impl CommandRunner,
   config: &InstanceConfig,
 ) -> Result<()> {
   let owner = format!("{}:{}", config.user, config.user);
-  let app_dir = config.app_dir.display().to_string();
-  run_checked(
-    runner,
-    &CommandSpec::new("chown").args(["-R", &owner, &app_dir]),
-  )
-  .await?;
+  let targets = collect_ownership_targets(&config.app_dir)?;
+  let mut args = Vec::with_capacity(targets.len() + 3);
+  args.push("-h".to_owned());
+  args.push(owner);
+  args.push("--".to_owned());
+  args.extend(targets.into_iter().map(|path| path.display().to_string()));
+  run_checked(runner, &CommandSpec::new("chown").args(args)).await?;
   Ok(())
 }
 

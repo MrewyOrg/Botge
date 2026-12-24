@@ -9,7 +9,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{NAMES, analysis, chemistry, clear, gauge, quantum, quotes, robotics, stacks};
+use super::{NAMES, analysis, chemistry, clear, gauge, orbital, quantum, quotes, robotics, stacks};
 
 /// Creates a Discord text option with the common input length limit.
 fn input(name: &str, description: &str) -> CreateCommandOption {
@@ -76,27 +76,65 @@ fn path_command(command: CreateCommand) -> CreateCommand {
     .add_option(integer("size", "Provider image scale (1–4, default 2)", 4))
 }
 
-/// Builds the `/robot-emote` slash command definition.
-fn robot_command(command: CreateCommand) -> CreateCommand {
-  command
-    .add_option(
+/// Builds the `/robot-emote` slash command definition with `classical` and optional `quantum`.
+fn robot_command(command: CreateCommand, has_quantum: bool) -> CreateCommand {
+  let subcommand =
+    |name, description| CreateCommandOption::new(CommandOptionType::SubCommand, name, description);
+  let size = || integer("size", "Output and emote size scale (1–4, default 2)", 4);
+  let animate = || {
+    toggle(
+      "animate",
+      "Render an animated WebP instead of a still PNG strip (default true)",
+    )
+  };
+  let diagram = || toggle("diagram", "Attach the telemetry PNG (default false)");
+  let command = command.add_option(
+    subcommand(
+      robotics::CLASSICAL,
+      "Place 1–4 catalog emotes with deterministic pick order and staging",
+    )
+    .add_sub_option(
       input("emotes", "Space-separated catalog emote names (1–4)")
         .required(true)
         .set_autocomplete(true),
     )
-    .add_option(toggle(
-      "animate",
-      "Render an animated WebP instead of a still PNG strip (default true)",
+    .add_sub_option(animate())
+    .add_sub_option(diagram())
+    .add_sub_option(size()),
+  );
+  if !has_quantum {
+    return command;
+  }
+  command.add_option(
+    subcommand(
+      robotics::QUANTUM,
+      "Couple Q# entanglement, Fejér nudges, and GM-QAOA-1 pick planning with MuJoCo",
+    )
+    .add_sub_option(
+      input(
+        "emotes",
+        "Optional catalog emote names (1–4); omit to draw entangled emotes from Q#",
+      )
+      .set_autocomplete(true),
+    )
+    .add_sub_option(
+      CreateCommandOption::new(
+        CommandOptionType::Integer,
+        "pairs",
+        "Pairs to draw when emotes is omitted (default 2: 4-party GHZ)",
+      )
+      .add_int_choice("1 (Spectral Bell pair)", 1)
+      .add_int_choice("2 (4-party Spectral GHZ)", 2),
+    )
+    .add_sub_option(integer(
+      "steps",
+      "Coupling shift level L (1–6, default 3)",
+      6,
     ))
-    .add_option(toggle(
-      "diagram",
-      "Attach the telemetry PNG (default false)",
-    ))
-    .add_option(integer(
-      "size",
-      "Output and emote size scale (1–4, default 2)",
-      4,
-    ))
+    .add_sub_option(animate())
+    .add_sub_option(diagram())
+    .add_sub_option(size()),
+  )
 }
 
 /// Builds the `/gauge-emote` slash command with its `mosaic` and `confine` subcommands.
@@ -162,31 +200,154 @@ fn gauge_command(command: CreateCommand) -> CreateCommand {
     )
 }
 
-/// Builds the `/react-emote` slash command definition.
-fn react_command(command: CreateCommand) -> CreateCommand {
-  command
-    .add_option(
+/// Builds the `/react-emote` slash command definition with `classical` and optional `quantum`.
+fn react_command(command: CreateCommand, has_quantum: bool) -> CreateCommand {
+  let subcommand =
+    |name, description| CreateCommandOption::new(CommandOptionType::SubCommand, name, description);
+  let condition = || {
+    CreateCommandOption::new(
+      CommandOptionType::String,
+      "condition",
+      "Reaction condition (default auto)",
+    )
+    .set_autocomplete(true)
+  };
+  let size = || integer("size", "Provider image scale (1–4, default 2)", 4);
+  let diagram = || {
+    toggle(
+      "diagram",
+      "Attach a dark-mode 2D skeletal reaction diagram (default true)",
+    )
+  };
+  let command = command.add_option(
+    subcommand(
+      chemistry::CLASSICAL,
+      "React two specified catalog emotes under organic chemistry rules",
+    )
+    .add_sub_option(
       input("reactant_a", "First emote reactant")
         .required(true)
         .set_autocomplete(true),
     )
-    .add_option(
+    .add_sub_option(
       input("reactant_b", "Second emote reactant")
         .required(true)
         .set_autocomplete(true),
     )
-    .add_option(
-      CreateCommandOption::new(
-        CommandOptionType::String,
-        "condition",
-        "Reaction condition (default auto)",
+    .add_sub_option(condition())
+    .add_sub_option(size())
+    .add_sub_option(diagram()),
+  );
+  if !has_quantum {
+    return command;
+  }
+  command.add_option(
+    subcommand(
+      chemistry::QUANTUM,
+      "Search missing reactants with Grover-5 and overlay Hückel-4 π-electron densities",
+    )
+    .add_sub_option(
+      input(
+        "reactant_a",
+        "Optional first emote reactant; omit to sample with Grover-5",
       )
       .set_autocomplete(true),
     )
-    .add_option(integer("size", "Provider image scale (1–4, default 2)", 4))
+    .add_sub_option(
+      input(
+        "reactant_b",
+        "Optional second emote reactant; omit to search a partner with Grover-5",
+      )
+      .set_autocomplete(true),
+    )
+    .add_sub_option(condition())
+    .add_sub_option(integer(
+      "trotter_steps",
+      "First-order Trotter steps for Hückel-4 (1–4, default 2)",
+      4,
+    ))
+    .add_sub_option(size())
+    .add_sub_option(diagram()),
+  )
+}
+
+/// Builds the `/quantum-emote` slash command with its `pair` and `talbot` subcommands.
+fn quantum_command(command: CreateCommand) -> CreateCommand {
+  let subcommand =
+    |name, description| CreateCommandOption::new(CommandOptionType::SubCommand, name, description);
+  let size = || integer("size", "Provider image scale (1–4, default 2)", 4);
+  command
+    .add_option(
+      subcommand(
+        quantum::PAIR,
+        "Draw a base emote and an overlay from one shot of a spectral Bell circuit",
+      )
+      .add_sub_option(integer(
+        "steps",
+        "Coupling steps of the circuit (1–6, default 3)",
+        6,
+      ))
+      .add_sub_option(size()),
+    )
+    .add_option(
+      subcommand(
+        quantum::TALBOT,
+        "Propagate one catalog emote on a discrete 16x16 quantum Talbot torus",
+      )
+      .add_sub_option(
+        input("emote", "Catalog emote name to propagate")
+          .required(true)
+          .set_autocomplete(true),
+      )
+      .add_sub_option(
+        CreateCommandOption::new(
+          CommandOptionType::String,
+          "tau",
+          "Dimensionless time tau in [0, 1] (fraction like 1/4, or omit for sweep)",
+        )
+        .set_autocomplete(true),
+      )
+      .add_sub_option(toggle(
+        "diagram",
+        "Attach the Q#-measured 1D Talbot marginal carpet PNG (default false)",
+      ))
+      .add_sub_option(size()),
+    )
+}
+
+/// Builds the `/orbit-emote` slash command definition.
+fn orbit_command(command: CreateCommand) -> CreateCommand {
+  command
+    .add_option(
+      input(
+        "emotes",
+        "3 base catalog emotes plus optional trailing overlays (max 6 tokens)",
+      )
+      .required(true)
+      .set_autocomplete(true),
+    )
+    .add_option(
+      CreateCommandOption::new(
+        CommandOptionType::String,
+        "scenario",
+        "Deterministic three-body scenario (default classic)",
+      )
+      .add_string_choice("Classic 1:1:1", "classic")
+      .add_string_choice("Burrau 3:4:5 (Pythagorean)", "pythagorean")
+      .add_string_choice("Unstable Lagrange", "unstable-lagrange"),
+    )
+    .add_option(toggle(
+      "animate",
+      "Return an animated WebP (default true) or a still PNG strip",
+    ))
     .add_option(toggle(
       "diagram",
-      "Attach a dark-mode 2D skeletal reaction diagram (default true)",
+      "Attach a dark-mode 3-panel telemetry PNG (default false)",
+    ))
+    .add_option(integer(
+      "size",
+      "Output resolution tier (1–4, default 2)",
+      4,
     ))
 }
 
@@ -260,23 +421,20 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
     (stacks::NAME, stacks::definition()),
     (
       quantum::NAME,
-      command(
+      quantum_command(command(
         quantum::NAME,
-        "Draw a base emote and an overlay from one shot of a simulated quantum circuit",
-      )
-      .add_option(integer(
-        "steps",
-        "Coupling steps of the circuit (1–6, default 3)",
-        6,
-      ))
-      .add_option(integer("size", "Provider image scale (1–4, default 2)", 4)),
+        "Sample spectral Bell emote pairs or discrete 2D quantum Talbot revivals",
+      )),
     ),
     (
       chemistry::NAME,
-      react_command(command(
-        chemistry::NAME,
-        "React two catalog emotes under organic chemistry rules",
-      )),
+      react_command(
+        command(
+          chemistry::NAME,
+          "React two catalog emotes under organic chemistry rules",
+        ),
+        names.contains(&quantum::NAME),
+      ),
     ),
     (
       analysis::NAME,
@@ -294,9 +452,19 @@ fn definitions(names: &[&str]) -> Vec<CreateCommand> {
     ),
     (
       robotics::NAME,
-      robot_command(command(
-        robotics::NAME,
-        "Compose one to four catalog emotes with a certified 3D arm",
+      robot_command(
+        command(
+          robotics::NAME,
+          "Compose one to four catalog emotes with a certified 3D arm",
+        ),
+        names.contains(&quantum::NAME),
+      ),
+    ),
+    (
+      orbital::NAME,
+      orbit_command(command(
+        orbital::NAME,
+        "Simulate three catalog emotes in chaotic planar gravity",
       )),
     ),
   ]

@@ -47,7 +47,9 @@ def specJson : String :=
   "    \"alpha\": \"83/400\",\n" ++
   "    \"beta\": \"4/125\",\n" ++
   "    \"gamma\": \"27/500\",\n" ++
-  "    \"gravity\": \"981/100\"\n" ++
+  "    \"gravity\": \"981/100\",\n" ++
+  "    \"max_column_nudge\": \"1/100\",\n" ++
+  "    \"max_park_kick\": \"1/2\"\n" ++
   "  },\n" ++
   "  \"bounds\": {\n" ++
   "    \"col_gap_min\": \"3/100\",\n" ++
@@ -80,7 +82,9 @@ def specJson : String :=
   "    \"BotgeRoboticsLean.Paper.thm_coriolis_passivity\",\n" ++
   "    \"BotgeRoboticsLean.Paper.thm_lyapunov_stability\",\n" ++
   "    \"BotgeRoboticsLean.Paper.thm_quintic_clearance\",\n" ++
-  "    \"BotgeRoboticsLean.Paper.prop_robotics_certificate\"\n" ++
+  "    \"BotgeRoboticsLean.Paper.prop_robotics_certificate\",\n" ++
+  "    \"BotgeRoboticsLean.Paper.thm_nudged_envelope\",\n" ++
+  "    \"BotgeRoboticsLean.Paper.thm_legal_pick_orders\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"def:compose-layout\", \"lean\": " ++
@@ -104,7 +108,11 @@ def specJson : String :=
   "    {\"tex\": \"thm:quintic-clearance\", \"lean\": " ++
     "\"BotgeRoboticsLean.Paper.thm_quintic_clearance\"},\n" ++
   "    {\"tex\": \"prop:robotics-certificate\", \"lean\": " ++
-    "\"BotgeRoboticsLean.Paper.prop_robotics_certificate\"}\n" ++
+    "\"BotgeRoboticsLean.Paper.prop_robotics_certificate\"},\n" ++
+  "    {\"tex\": \"thm:nudged-envelope\", \"lean\": " ++
+    "\"BotgeRoboticsLean.Paper.thm_nudged_envelope\"},\n" ++
+  "    {\"tex\": \"thm:legal-pick-orders\", \"lean\": " ++
+    "\"BotgeRoboticsLean.Paper.thm_legal_pick_orders\"}\n" ++
   "  ]\n" ++
   "}\n"
 

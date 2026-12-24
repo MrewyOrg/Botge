@@ -1,6 +1,8 @@
 //! Verified offline `redb` backup and restore operations.
 
-use std::{collections::BTreeMap, fs, os::unix::fs::PermissionsExt as _, path::Path};
+use std::{
+  collections::BTreeMap, fmt::Write as _, fs, os::unix::fs::PermissionsExt as _, path::Path,
+};
 
 use anyhow::{Context as _, Result, ensure};
 use serde_json::Value;
@@ -28,10 +30,42 @@ pub async fn run_backup(
   config: &InstanceConfig,
   dest_dir: &Path,
 ) -> Result<()> {
+  run_backup_inner(runner, config, dest_dir, None).await
+}
+
+/// Creates a verified, PQC-encrypted and signed offline backup (`botge.redb.pqc`).
+///
+/// # Errors
+///
+/// Returns an error if `dest_dir` already exists, PQC keys are missing, database verification
+/// fails, sealing fails, or restarting `botge` fails.
+pub async fn run_backup_pqc(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  dest_dir: &Path,
+  config_dir: &Path,
+  recipient_path: Option<&Path>,
+) -> Result<()> {
+  run_backup_inner(runner, config, dest_dir, Some((config_dir, recipient_path))).await
+}
+
+/// Shared offline backup implementation with optional hybrid PQC sealing.
+///
+/// # Errors
+///
+/// Returns an error if preflight, backup verification, sealing, or restart fails.
+async fn run_backup_inner(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  dest_dir: &Path,
+  pqc_target: Option<(&Path, Option<&Path>)>,
+) -> Result<()> {
   ensure!(
     !dest_dir.exists(),
     "Choose a new backup directory; existing backups are never overwritten."
   );
+
+  let pqc_keys = load_backup_pqc_keys(config, pqc_target)?;
 
   let _guard = match ControlLock::try_acquire(&config.lock_path, LockMode::Exclusive)? {
     LockOutcome::Acquired(guard) => guard,
@@ -91,21 +125,16 @@ pub async fn run_backup(
   let body_result =
     backup_stop_copy_verify(runner, config, &env, container, &image, &staged_db).await;
   let timeout = config.wait_timeout_secs.to_string();
-  let restart_result = runner
-    .run(&compose_spec(
-      config,
-      &env,
-      [
-        "up",
-        "-d",
-        "--no-deps",
-        "--wait",
-        "--wait-timeout",
-        &timeout,
-        "botge",
-      ],
-    ))
-    .await;
+  let up_args = [
+    "up",
+    "-d",
+    "--no-deps",
+    "--wait",
+    "--wait-timeout",
+    &timeout,
+    "botge",
+  ];
+  let restart_result = runner.run(&compose_spec(config, &env, up_args)).await;
 
   body_result?;
   let restart_out = restart_result?;
@@ -115,11 +144,61 @@ pub async fn run_backup(
     restart_out.stderr.trim()
   );
 
-  let db_dest = dest_dir.join("botge.redb");
-  let _bytes = fs::copy(&staged_db, &db_dest)?;
-  fs::set_permissions(&db_dest, fs::Permissions::from_mode(0o600))?;
-  write_backup_metadata(dest_dir, &db_dest, &image)?;
+  if let Some((recipient, signer)) = pqc_keys {
+    let enc_dest = dest_dir.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE);
+    let manifest = botge_pqc::seal_file(&staged_db, &enc_dest, &recipient, &signer)?;
+    fs::set_permissions(&enc_dest, fs::Permissions::from_mode(0o600))?;
+    let manifest_path = dest_dir.join(crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE);
+    crate::admin::pqc::write_pretty_json(&manifest_path, &manifest, 0o600)?;
+    write_backup_metadata_entries(
+      dest_dir,
+      &image,
+      &[
+        (crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE, &enc_dest),
+        (crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE, &manifest_path),
+      ],
+    )?;
+  } else {
+    let db_dest = dest_dir.join("botge.redb");
+    let _bytes = fs::copy(&staged_db, &db_dest)?;
+    fs::set_permissions(&db_dest, fs::Permissions::from_mode(0o600))?;
+    write_backup_metadata_entries(dest_dir, &image, &[("botge.redb", &db_dest)])?;
+  }
   Ok(())
+}
+
+/// Loads backup recipient and signing keys before stopping `botge` when PQC mode is enabled.
+///
+/// # Errors
+///
+/// Returns an error if either key file is missing or malformed.
+fn load_backup_pqc_keys(
+  config: &InstanceConfig,
+  pqc_target: Option<(&Path, Option<&Path>)>,
+) -> Result<Option<(botge_pqc::HybridKemPublicKey, botge_pqc::HybridSigningKey)>> {
+  let Some((config_dir, recipient_override)) = pqc_target else {
+    return Ok(None);
+  };
+  let key_dir = crate::admin::pqc::root_key_dir(config_dir, &config.name);
+  let recipient_file = recipient_override.map_or_else(
+    || key_dir.join(crate::admin::pqc::KEM_PUBLIC_FILE),
+    Path::to_path_buf,
+  );
+  let recipient = crate::admin::pqc::load_kem_public_key(&recipient_file)?;
+  let signer =
+    crate::admin::pqc::load_signing_key(&key_dir.join(crate::admin::pqc::SIG_SECRET_FILE))?;
+  Ok(Some((recipient, signer)))
+}
+
+/// Optional key overrides for restoring a PQC-encrypted backup.
+#[derive(Debug, Clone, Copy)]
+pub struct PqcRestoreKeys<'a> {
+  /// Host configuration directory holding `<instance>.pqc/`.
+  pub config_dir: &'a Path,
+  /// Optional override for the hybrid KEM secret key JSON path.
+  pub kem_key: Option<&'a Path>,
+  /// Optional override for the backup verifying key JSON path.
+  pub signer_key: Option<&'a Path>,
 }
 
 /// Writes `image-id` and `SHA256SUMS` into `dest_dir` for the backed-up `db_dest`.
@@ -127,17 +206,29 @@ pub async fn run_backup(
 /// # Errors
 ///
 /// Returns an error if hashing `db_dest` or writing metadata files fails.
+#[cfg(test)]
 fn write_backup_metadata(dest_dir: &Path, db_dest: &Path, image: &str) -> Result<()> {
+  write_backup_metadata_entries(dest_dir, image, &[("botge.redb", db_dest)])
+}
+
+/// Writes `image-id` and `SHA256SUMS` covering every `(filename, path)` pair in `entries`.
+///
+/// # Errors
+///
+/// Returns an error if hashing or writing metadata files fails.
+fn write_backup_metadata_entries(
+  dest_dir: &Path,
+  image: &str,
+  entries: &[(&str, &Path)],
+) -> Result<()> {
   let image_id_path = dest_dir.join("image-id");
   crate::write_atomic(&image_id_path, format!("{image}\n").as_bytes(), 0o600)?;
-
-  let digest = sha256_file(db_dest)?;
-  let sums_path = dest_dir.join("SHA256SUMS");
-  crate::write_atomic(
-    &sums_path,
-    format!("{digest}  botge.redb\n").as_bytes(),
-    0o600,
-  )?;
+  let mut sums = String::new();
+  for (name, path) in entries {
+    let digest = sha256_file(path)?;
+    let _ok = writeln!(sums, "{digest}  {name}");
+  }
+  crate::write_atomic(&dest_dir.join("SHA256SUMS"), sums.as_bytes(), 0o600)?;
   Ok(())
 }
 
@@ -205,22 +296,80 @@ pub async fn run_restore(
   backup_dir: &Path,
   start_after: bool,
 ) -> Result<()> {
-  let db_src = backup_dir.join("botge.redb");
-  let sums_path = backup_dir.join("SHA256SUMS");
-  ensure!(
-    db_src.is_file(),
-    "Missing backup database: {}",
-    db_src.display()
-  );
-  ensure!(
-    sums_path.is_file(),
-    "Missing SHA256SUMS: {}",
-    sums_path.display()
-  );
+  run_restore_inner(runner, config, backup_dir, start_after, None).await
+}
 
-  let sums_text = fs::read_to_string(&sums_path)?;
-  let actual_hex = sha256_file(&db_src)?;
-  verify_sha256sums(&sums_text, "botge.redb", &actual_hex)?;
+/// Restores either a PQC-encrypted (`botge.redb.pqc`) or legacy plaintext backup directory.
+///
+/// # Errors
+///
+/// Returns an error if `SHA256SUMS`, PQC manifest verification, decryption, preflight, or
+/// container verification/restart fails.
+pub async fn run_restore_pqc(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  backup_dir: &Path,
+  start_after: bool,
+  keys: PqcRestoreKeys<'_>,
+) -> Result<()> {
+  run_restore_inner(runner, config, backup_dir, start_after, Some(keys)).await
+}
+
+/// Shared restore implementation supporting legacy plaintext and PQC-encrypted backups.
+///
+/// # Errors
+///
+/// Returns an error if checksum/signature verification, decryption, preflight, or restore fails.
+async fn run_restore_inner(
+  runner: &impl CommandRunner,
+  config: &InstanceConfig,
+  backup_dir: &Path,
+  start_after: bool,
+  pqc_cfg: Option<PqcRestoreKeys<'_>>,
+) -> Result<()> {
+  let sums_path = backup_dir.join("SHA256SUMS");
+  let pqc_payload = backup_dir.join(crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE);
+  let pqc_manifest_path = backup_dir.join(crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE);
+  let is_pqc = pqc_payload.is_file();
+
+  let db_src = backup_dir.join("botge.redb");
+  if is_pqc {
+    ensure!(
+      pqc_manifest_path.is_file(),
+      "Missing PQC backup manifest: {}",
+      pqc_manifest_path.display()
+    );
+    ensure!(
+      sums_path.is_file(),
+      "Missing SHA256SUMS: {}",
+      sums_path.display()
+    );
+    let sums_text = fs::read_to_string(&sums_path)?;
+    verify_sha256sums(
+      &sums_text,
+      crate::admin::pqc::PQC_BACKUP_PAYLOAD_FILE,
+      &sha256_file(&pqc_payload)?,
+    )?;
+    verify_sha256sums(
+      &sums_text,
+      crate::admin::pqc::PQC_BACKUP_MANIFEST_FILE,
+      &sha256_file(&pqc_manifest_path)?,
+    )?;
+  } else {
+    ensure!(
+      db_src.is_file(),
+      "Missing backup database: {}",
+      db_src.display()
+    );
+    ensure!(
+      sums_path.is_file(),
+      "Missing SHA256SUMS: {}",
+      sums_path.display()
+    );
+    let sums_text = fs::read_to_string(&sums_path)?;
+    let actual_hex = sha256_file(&db_src)?;
+    verify_sha256sums(&sums_text, "botge.redb", &actual_hex)?;
+  }
 
   let _guard = match ControlLock::try_acquire(&config.lock_path, LockMode::Exclusive)? {
     LockOutcome::Acquired(guard) => guard,
@@ -248,7 +397,27 @@ pub async fn run_restore(
 
   let stage_dir = create_user_stage_dir(runner, config, ".restore-stage-").await?;
   let staged_db = stage_dir.path().join("botge.redb");
-  let _bytes = fs::copy(&db_src, &staged_db)?;
+  if is_pqc {
+    let keys = pqc_cfg.context("PQC backup restore requires instance key configuration.")?;
+    let key_dir = crate::admin::pqc::root_key_dir(keys.config_dir, &config.name);
+    let kem_file = keys.kem_key.map_or_else(
+      || key_dir.join(crate::admin::pqc::KEM_SECRET_FILE),
+      Path::to_path_buf,
+    );
+    let signer_file = keys.signer_key.map_or_else(
+      || key_dir.join(crate::admin::pqc::SIG_PUBLIC_FILE),
+      Path::to_path_buf,
+    );
+    let kem_sk = crate::admin::pqc::load_kem_secret_key(&kem_file)?;
+    let signer_vk = crate::admin::pqc::load_verifying_key(&signer_file)?;
+    let trust_store = botge_pqc::PinnedTrustStore::single(signer_vk)?;
+    let manifest_raw = fs::read_to_string(&pqc_manifest_path)?;
+    let manifest: botge_pqc::EnvelopeManifest =
+      serde_json::from_str(&manifest_raw).context("Invalid PQC backup manifest JSON.")?;
+    botge_pqc::open_file(&pqc_payload, &staged_db, &manifest, &kem_sk, &trust_store)?;
+  } else {
+    let _bytes = fs::copy(&db_src, &staged_db)?;
+  }
   fs::set_permissions(&staged_db, fs::Permissions::from_mode(0o600))?;
   crate::admin::chown_user_recursive(runner, config, stage_dir.path()).await?;
 

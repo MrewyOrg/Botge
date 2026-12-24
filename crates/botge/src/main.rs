@@ -78,6 +78,7 @@ use tracing_subscriber::EnvFilter;
 use botge_analysis::{AnalysisClient, Secret as AnalysisSecret};
 use botge_app::Application;
 use botge_chemistry::{ChemistryClient, Secret as ChemistrySecret};
+use botge_orbital::{OrbitalClient, Secret as OrbitalSecret};
 use botge_quantum::{QuantumClient, Secret};
 use botge_robotics::{RoboticsClient, Secret as RoboticsSecret};
 
@@ -101,6 +102,8 @@ struct Options {
   analysis: Option<AnalysisClient>,
   /// Client for the optional robotics sidecar that enables `/robot-emote`.
   robotics: Option<RoboticsClient>,
+  /// Client for the optional orbital sidecar that enables `/orbit-emote`.
+  orbital: Option<OrbitalClient>,
   register_commands: bool,
   prefix_compose: bool,
   health_address: SocketAddr,
@@ -177,6 +180,7 @@ impl Options {
       chemistry: chemistry_client(get)?,
       analysis: analysis_client(get)?,
       robotics: robotics_client(get)?,
+      orbital: orbital_client(get)?,
       register_commands: get("BOTGE_REGISTER_COMMANDS").as_deref() == Some("true"),
       prefix_compose: get("BOTGE_ENABLE_PREFIX_COMPOSE").as_deref() == Some("true"),
       health_address: SocketAddr::new(
@@ -305,6 +309,32 @@ fn robotics_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<Roboti
   ))
 }
 
+/// Builds the orbital sidecar client when `BOTGE_ORBITAL_URL` is set and not blank.
+///
+/// The sidecar is optional at runtime: an offline sidecar only fails `/orbit-emote` requests.
+///
+/// # Errors
+///
+/// Returns an error for an unparsable or non-HTTP sidecar URL, a non-blank
+/// `BOTGE_ORBITAL_SECRET` without a URL, or a client that cannot be built.
+fn orbital_client(get: &dyn Fn(&str) -> Option<String>) -> Result<Option<OrbitalClient>> {
+  let secret = get("BOTGE_ORBITAL_SECRET")
+    .as_deref()
+    .and_then(OrbitalSecret::new);
+  let Some(url) = get("BOTGE_ORBITAL_URL").filter(|url| !url.trim().is_empty()) else {
+    anyhow::ensure!(
+      secret.is_none(),
+      "BOTGE_ORBITAL_SECRET requires BOTGE_ORBITAL_URL"
+    );
+    return Ok(None);
+  };
+  let url = Url::parse(url.trim()).context("invalid BOTGE_ORBITAL_URL")?;
+  warn_without_secret("BOTGE_ORBITAL_SECRET", secret.is_none());
+  Ok(Some(
+    OrbitalClient::new(&url, secret).context("invalid BOTGE_ORBITAL_URL")?,
+  ))
+}
+
 fn initialize_tls() {
   // Reqwest and voice dependencies enable different providers; feature inference is ambiguous.
   // An existing selection is preserved if initialization is called more than once.
@@ -419,6 +449,10 @@ async fn run(
     .robotics
     .into_iter()
     .fold(commands, Commands::with_robotics);
+  let commands = options
+    .orbital
+    .into_iter()
+    .fold(commands, Commands::with_orbital);
   let watch_sets = config.general.watches_seven_tv_sets();
   let voice_changed = Arc::new(Notify::new());
   let (ready, voice_ready) = watch::channel(false);

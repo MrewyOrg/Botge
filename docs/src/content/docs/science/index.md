@@ -1,16 +1,17 @@
 ---
 title: Science
-description: Formally verified Quantum, Chemistry, Analysis, and Robotics sidecars for Botge.
+description:
+  Formally verified Quantum, Chemistry, Analysis, Robotics, and Orbital sidecars for Botge.
 sidebar:
   order: 1
 ---
 
-Botge includes four optional, CPU-only scientific sidecars backed by formal Lean 4, SymPy/Z3, and
+Botge includes five optional, CPU-only scientific sidecars backed by formal Lean 4, SymPy/Z3, and
 interval/exhaustive certificate proofs:
 
 - **[Quantum Emotes](/Botge/science/quantum/)**: Samples a spectral Bell Q# circuit
-  (`EntangleStack`, 16-qubit ceiling) to draw correlated `(base, overlay)` pairs for
-  `/quantum-emote`.
+  (`EntangleStack`, 16-qubit ceiling) for `/quantum-emote pair`, and propagates an emote on an
+  8-qubit discrete `16×16` Talbot torus (`SampleTalbot2D`) for `/quantum-emote talbot`.
 - **[Organic Chemistry Emotes](/Botge/science/chemistry/)**: Evaluates eight heavy-atom-balanced
   SMARTS reaction templates across a 32-substrate organic atlas in RDKit for `/react-emote`.
 - **[Analysis & Path Integrals](/Botge/science/analysis/)**: Samples an exact Cholesky Gaussian
@@ -18,19 +19,31 @@ interval/exhaustive certificate proofs:
   `/path-emote`, and pictures the SU(3) gauge tiers with `/gauge-emote`.
 - **[Robotics Compose Arm](/Botge/science/robotics/)**: Places one to four catalog emotes with a
   CPU-only MuJoCo arm for `/robot-emote`, then checks layout, reach, and pitch stability.
+- **[Orbital Three-Body Dynamics](/Botge/science/orbital/)**: Evolves three catalog emotes under
+  unsoftened Newtonian gravity via Mikkola-Tanikawa `LogH` Yoshida-4 integration for `/orbit-emote`.
+- **[Post-Quantum Control-Plane Cryptography](/Botge/science/pqc/)**: Backs `botge-control` with
+  hybrid `X25519` + `ML-KEM-768` and `Ed25519` + `ML-DSA-65` Rust cryptography (`crates/botge-pqc`),
+  with **no slash command and no Python sidecar**.
+- **[Analysis Book Two: Hodge–Dirac & de Rham](/Botge/science/analysis2/)**: Pure-abstraction Lean
+  4 + Mathlib formalization of modern Hodge–Dirac theory, Hilbert complexes, de Rham cohomology, and
+  complex/Kähler Hodge theory on `𝕋ⁿ`, with **no slash command, no Python sidecar, no Rust crate,
+  and no numerical certificates**.
 
-All four sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
+All five sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
 an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
 outcome.
 
 ## Vertical comparison
 
-| Vertical  | Command & runtime         | Lean library        | `.tex`     | Checks               |
-| --------- | ------------------------- | ------------------- | ---------- | -------------------- |
-| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`         | 11         | SymPy/Z3             |
-| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`     | 7 (10 thm) | SymPy/Z3, 5,120 cert |
-| Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean` | 26 (I-III) | SymPy/Z3, 50d mpmath |
-| Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean` | 12         | SymPy/Z3, mpmath     |
+| Vertical  | Command & runtime         | Lean library         | `.tex`     | Checks               |
+| --------- | ------------------------- | -------------------- | ---------- | -------------------- |
+| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`          | 20 (I–II)  | SymPy/Z3, QIR, 50d   |
+| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 7 (10 thm) | SymPy/Z3, 5,120 cert |
+| Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
+| Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 21 (0–IV)  | Lean 4, TeX          |
+| Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean`  | 12         | SymPy/Z3, mpmath     |
+| Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`   | 18         | SymPy/Z3, 50d mpmath |
+| PQC       | None (Rust `botge-pqc`)   | `BotgePqcLean`       | 15         | SymPy/Z3, Rust rel   |
 
 ## Verification pipeline
 
@@ -51,10 +64,10 @@ appear in both `owned.txt` and `export.ndjson` before `--paranoid` replays the e
 five independent Lean `v4.36.0` kernels (`leanchecker-paranoid`, `lean4lean`, `con-leche`,
 `con-ron`, and `nanoda_bin`).
 
-Core protocol proofs in `proofs/lean/` (`BotgeCoreLean`, 26 milestone theorems covering tickets,
-stack controls, and catalog restore) run `--paranoid` on every CI run; Mathlib science suites run
-`--paranoid` on `main` release PRs, weekly Sunday runs, and manual dispatches. See
-[Testing & Tooling](/Botge/development/testing-and-tooling/) and
+Core protocol proofs in `proofs/lean/` (`BotgeCoreLean`, 38 milestone theorems covering tickets,
+stack controls, catalog restore, and `botge-control`) run `--paranoid` on every CI run; Mathlib
+science suites run `--paranoid` on `main` release PRs, weekly Sunday runs, and manual dispatches.
+See [Testing & Tooling](/Botge/development/testing-and-tooling/) and
 [CI & Releases](/Botge/development/ci-and-releases/).
 
 ## Formal LaTeX specifications
@@ -67,9 +80,27 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Organic Chemistry Emotes**: [Dark PDF](/Botge/papers/botge-chemistry.pdf) ·
   [Light PDF](/Botge/papers/botge-chemistry-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex)
-- **Analysis & Lattice Gauge Theory**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
+- **Analysis, Lattice Gauge Theory & 2D Yang–Mills**: [Dark PDF](/Botge/papers/botge-analysis.pdf) ·
   [Light PDF](/Botge/papers/botge-analysis-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis.tex)
+- **Analysis Book One (Explanatory Companion Monograph)**:
+  [Dark PDF](/Botge/papers/botge-analysis-book.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis-book-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis/docs/botge-analysis-book.tex)
+- **Analysis Book Two (Modern Hodge–Dirac & de Rham)**:
+  [Dark PDF](/Botge/papers/botge-analysis2.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis2-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2.tex)
+- **Analysis Book Two (Explanatory Companion Monograph)**:
+  [Dark PDF](/Botge/papers/botge-analysis2-book.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis2-book-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2-book.tex)
 - **Robotics Compose Arm**: [Dark PDF](/Botge/papers/botge-robotics.pdf) ·
   [Light PDF](/Botge/papers/botge-robotics-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex)
+- **Orbital Three-Body Dynamics**: [Dark PDF](/Botge/papers/botge-orbital.pdf) ·
+  [Light PDF](/Botge/papers/botge-orbital-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/orbital/docs/botge-orbital.tex)
+- **Post-Quantum Control-Plane Cryptography**: [Dark PDF](/Botge/papers/botge-pqc.pdf) ·
+  [Light PDF](/Botge/papers/botge-pqc-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/pqc/docs/botge-pqc.tex)

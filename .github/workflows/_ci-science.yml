@@ -18,6 +18,9 @@ on:
       analysis-proofs:
         type: boolean
         default: false
+      analysis2-proofs:
+        type: boolean
+        default: false
       analysis:
         type: boolean
         default: false
@@ -25,6 +28,15 @@ on:
         type: boolean
         default: false
       robotics:
+        type: boolean
+        default: false
+      orbital-proofs:
+        type: boolean
+        default: false
+      orbital:
+        type: boolean
+        default: false
+      pqc-proofs:
         type: boolean
         default: false
       core-proofs:
@@ -46,11 +58,88 @@ defaults:
     shell: bash
 
 jobs:
-  quantum-proofs:
-    name: Quantum proofs
-    if: inputs.quantum-proofs
+  plan:
+    name: Plan science checks
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      proofs: ${{ steps.plan.outputs.proofs }}
+      sidecars: ${{ steps.plan.outputs.sidecars }}
+    steps:
+      - name: Build science check matrices
+        id: plan
+        env:
+          QUANTUM_PROOFS: ${{ inputs.quantum-proofs }}
+          CHEMISTRY_PROOFS: ${{ inputs.chemistry-proofs }}
+          ANALYSIS_PROOFS: ${{ inputs.analysis-proofs }}
+          ANALYSIS2_PROOFS: ${{ inputs.analysis2-proofs }}
+          ROBOTICS_PROOFS: ${{ inputs.robotics-proofs }}
+          ORBITAL_PROOFS: ${{ inputs.orbital-proofs }}
+          PQC_PROOFS: ${{ inputs.pqc-proofs }}
+          QSHARP: ${{ inputs.qsharp }}
+          CHEMISTRY: ${{ inputs.chemistry }}
+          ANALYSIS: ${{ inputs.analysis }}
+          ROBOTICS: ${{ inputs.robotics }}
+          ORBITAL: ${{ inputs.orbital }}
+        run: |
+          proofs=$(
+            jq --compact-output --null-input \
+              --arg quantum "$QUANTUM_PROOFS" \
+              --arg chemistry "$CHEMISTRY_PROOFS" \
+              --arg analysis "$ANALYSIS_PROOFS" \
+              --arg analysis2 "$ANALYSIS2_PROOFS" \
+              --arg robotics "$ROBOTICS_PROOFS" \
+              --arg orbital "$ORBITAL_PROOFS" \
+              --arg pqc "$PQC_PROOFS" '[
+                {enabled: $quantum, name: "quantum", label: "Quantum proofs",
+                 lean_dir: "quantum/proofs/lean", extras: "", timeout: 60},
+                {enabled: $chemistry, name: "chemistry", label: "Chemistry proofs",
+                 lean_dir: "chemistry/proofs/lean", extras: "chemistry", timeout: 60},
+                {enabled: $analysis, name: "analysis", label: "Analysis proofs",
+                 lean_dir: "analysis/proofs/lean", extras: "analysis", timeout: 120},
+                {enabled: $analysis2, name: "analysis2", label: "Analysis Book Two proofs",
+                 lean_dir: "analysis2/proofs/lean", extras: "", timeout: 120},
+                {enabled: $robotics, name: "robotics", label: "Robotics proofs",
+                 lean_dir: "robotics/proofs/lean", extras: "robotics", timeout: 120},
+                {enabled: $orbital, name: "orbital", label: "Orbital proofs",
+                 lean_dir: "orbital/proofs/lean", extras: "orbital", timeout: 120},
+                {enabled: $pqc, name: "pqc", label: "PQC proofs",
+                 lean_dir: "pqc/proofs/lean", extras: "", timeout: 60}
+              ] | map(select(.enabled == "true") | del(.enabled)) | {include: .}'
+          )
+          sidecars=$(
+            jq --compact-output --null-input \
+              --arg quantum "$QSHARP" \
+              --arg chemistry "$CHEMISTRY" \
+              --arg analysis "$ANALYSIS" \
+              --arg robotics "$ROBOTICS" \
+              --arg orbital "$ORBITAL" '[
+                {enabled: $quantum, name: "quantum", label: "Q# circuit and sidecar",
+                 extras: "quantum", groups: "proofs", needs_node: true, timeout: 30},
+                {enabled: $chemistry, name: "chemistry", label: "Chemistry sidecar",
+                 extras: "chemistry", groups: "", needs_node: false, timeout: 20},
+                {enabled: $analysis, name: "analysis", label: "Analysis sidecar",
+                 extras: "analysis", groups: "", needs_node: false, timeout: 20},
+                {enabled: $robotics, name: "robotics", label: "Robotics sidecar",
+                 extras: "robotics", groups: "", needs_node: false, timeout: 20},
+                {enabled: $orbital, name: "orbital", label: "Orbital sidecar",
+                 extras: "orbital", groups: "", needs_node: false, timeout: 20}
+              ] | map(select(.enabled == "true") | del(.enabled)) | {include: .}'
+          )
+          printf 'proofs=%s\nsidecars=%s\n' "$proofs" "$sidecars" >> "$GITHUB_OUTPUT"
+
+  proofs:
+    name: ${{ matrix.label }}
+    needs: plan
+    if: >-
+      inputs.quantum-proofs || inputs.chemistry-proofs || inputs.analysis-proofs ||
+      inputs.analysis2-proofs || inputs.robotics-proofs || inputs.orbital-proofs ||
+      inputs.pqc-proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.proofs) }}
     env:
       CARGO_INCREMENTAL: '0'
     steps:
@@ -60,41 +149,49 @@ jobs:
           persist-credentials: false
 
       - name: Set up Rust
+        if: matrix.name != 'analysis2'
         uses: $/.github/actions/rust-setup
         with:
-          cache-name: quantum-proofs
-          cache-paths: |
-            target/debug
-            target/release
-          components: clippy,rustfmt
+          cache-name: proofs-rust
+          cache-paths: target/release
+          save: 'false'
 
       - name: Set up Python
         uses: $/.github/actions/python-setup
         with:
           no-dev: 'true'
           groups: proofs
+          extras: ${{ matrix.extras }}
 
       - name: Set up Lean
         uses: $/.github/actions/lean-setup
 
       # Mathlib's free cache replaces a multi-hour Mathlib build; nothing is stored in Actions.
       - name: Fetch prebuilt Mathlib
-        working-directory: quantum/proofs/lean
+        working-directory: ${{ matrix.lean_dir }}
         run: lake exe cache get
 
       - name: Check Lean, symbolic, Rust, and traceability proofs
         if: ${{ !inputs.full }}
-        run: .venv/bin/botge-dev proofs quantum
+        env:
+          VERTICAL: ${{ matrix.name }}
+        run: .venv/bin/botge-dev proofs "$VERTICAL" --skip-rust-lint
 
       - name: Check Lean (paranoid), symbolic, Rust, and traceability proofs
         if: ${{ inputs.full }}
-        run: .venv/bin/botge-dev proofs quantum --paranoid
+        env:
+          VERTICAL: ${{ matrix.name }}
+        run: .venv/bin/botge-dev proofs "$VERTICAL" --skip-rust-lint --paranoid
 
-  qsharp:
-    name: Q# circuit and sidecar
-    if: inputs.qsharp
+  sidecars:
+    name: ${{ matrix.label }}
+    needs: plan
+    if: inputs.qsharp || inputs.chemistry || inputs.analysis || inputs.robotics || inputs.orbital
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.sidecars) }}
     env:
       QDK_PYTHON_TELEMETRY: none
     steps:
@@ -104,6 +201,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
+        if: matrix.needs_node
         uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
@@ -111,293 +209,19 @@ jobs:
 
       # The Q# linter in qsharp-lang must match the Python QDK version.
       - name: Install Node dependencies
+        if: matrix.needs_node
         run: npm ci --prefer-offline --no-audit
 
-      - name: Set up Python and QDK
+      - name: Set up Python and sidecar dependencies
         uses: $/.github/actions/python-setup
         with:
-          groups: proofs
-          extras: quantum
+          groups: ${{ matrix.groups }}
+          extras: ${{ matrix.extras }}
 
-      - name: Lint, compile and cover the Q# circuit
-        run: .venv/bin/botge-dev quantum qsharp
-
-      - name: Lint and type-check the sidecar
-        run: |
-          .venv/bin/python -m ruff check \
-            quantum/*.py quantum/tests/*.py sidecars/*.py sidecars/tests/*.py
-          .venv/bin/python -m ruff format --check \
-            quantum/*.py quantum/tests/*.py sidecars/*.py sidecars/tests/*.py
-          .venv/bin/python -m pyright \
-            quantum/*.py quantum/tests/*.py sidecars/*.py sidecars/tests/*.py
-
-      - name: Test the sidecar and circuit and enforce coverage
-        run: |
-          mkdir -p coverage/python tmp/pytest_cache
-          .venv/bin/python -m coverage run --branch --data-file=coverage/python/.coverage \
-            --source=quantum,sidecars \
-            --omit='quantum/tests/*,quantum/proofs/*,sidecars/tests/*' \
-            -m pytest -v -o cache_dir=tmp/pytest_cache quantum sidecars --ignore=quantum/proofs
-          .venv/bin/python -m coverage report \
-            --data-file=coverage/python/.coverage --show-missing
-          .venv/bin/python -m coverage json \
-            --data-file=coverage/python/.coverage -o coverage/python/quantum.json
-          .venv/bin/botge-dev ci python-coverage coverage/python/quantum.json
-
-  chemistry-proofs:
-    name: Chemistry proofs
-    if: inputs.chemistry-proofs
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Rust
-        uses: $/.github/actions/rust-setup
-        with:
-          cache-name: chemistry-proofs
-          cache-paths: |
-            target/debug
-            target/release
-          components: clippy,rustfmt
-
-      - name: Set up Python and RDKit
-        uses: $/.github/actions/python-setup
-        with:
-          no-dev: 'true'
-          groups: proofs
-          extras: chemistry
-
-      - name: Set up Lean
-        uses: $/.github/actions/lean-setup
-
-      # Mathlib's free cache replaces a multi-hour Mathlib build; nothing is stored in Actions.
-      - name: Fetch prebuilt Mathlib
-        working-directory: chemistry/proofs/lean
-        run: lake exe cache get
-
-      - name: Check Lean, symbolic, certificate, Rust and traceability proofs
-        if: ${{ !inputs.full }}
-        run: .venv/bin/botge-dev proofs chemistry
-
-      - name: Check Lean (paranoid), symbolic, certificate, Rust and traceability proofs
-        if: ${{ inputs.full }}
-        run: .venv/bin/botge-dev proofs chemistry --paranoid
-
-  chemistry:
-    name: Chemistry sidecar
-    if: inputs.chemistry
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python and chemistry dependencies
-        uses: $/.github/actions/python-setup
-        with:
-          extras: chemistry
-
-      - name: Lint and type-check the sidecar
-        run: |
-          .venv/bin/python -m ruff check \
-            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py \
-            sidecars/*.py sidecars/tests/*.py
-          .venv/bin/python -m ruff format --check \
-            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py \
-            sidecars/*.py sidecars/tests/*.py
-          PYTHONPATH=chemistry .venv/bin/python -m pyright \
-            chemistry/*.py chemistry/tests/*.py chemistry/proofs/certificate/*.py \
-            sidecars/*.py sidecars/tests/*.py
-
-      - name: Test the chemistry sidecar and enforce coverage
-        run: |
-          mkdir -p coverage/python tmp/pytest_cache
-          .venv/bin/python -m coverage run --branch --data-file=coverage/python/.coverage \
-            --source=chemistry,sidecars \
-            --omit='chemistry/tests/*,chemistry/proofs/*,sidecars/tests/*' \
-            -m pytest -v -o cache_dir=tmp/pytest_cache chemistry sidecars \
-            --ignore=chemistry/proofs
-          .venv/bin/python -m coverage report \
-            --data-file=coverage/python/.coverage --show-missing
-          .venv/bin/python -m coverage json \
-            --data-file=coverage/python/.coverage -o coverage/python/chemistry.json
-          .venv/bin/botge-dev ci python-coverage coverage/python/chemistry.json
-
-  analysis-proofs:
-    name: Analysis proofs
-    if: inputs.analysis-proofs
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    env:
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Rust
-        uses: $/.github/actions/rust-setup
-        with:
-          cache-name: analysis-proofs
-          cache-paths: |
-            target/debug
-            target/release
-          components: clippy,rustfmt
-
-      - name: Set up Python and analysis dependencies
-        uses: $/.github/actions/python-setup
-        with:
-          no-dev: 'true'
-          groups: proofs
-          extras: analysis
-
-      - name: Set up Lean
-        uses: $/.github/actions/lean-setup
-
-      # Mathlib's free cache replaces a multi-hour Mathlib build; nothing is stored in Actions.
-      - name: Fetch prebuilt Mathlib
-        working-directory: analysis/proofs/lean
-        run: lake exe cache get
-
-      - name: Check Lean, symbolic, Rust, and traceability proofs
-        if: ${{ !inputs.full }}
-        run: .venv/bin/botge-dev proofs analysis
-
-      - name: Check Lean (paranoid), symbolic, Rust, and traceability proofs
-        if: ${{ inputs.full }}
-        run: .venv/bin/botge-dev proofs analysis --paranoid
-
-  analysis:
-    name: Analysis sidecar
-    if: inputs.analysis
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python and analysis dependencies
-        uses: $/.github/actions/python-setup
-        with:
-          extras: analysis
-
-      - name: Lint and type-check the sidecar
-        run: |
-          .venv/bin/python -m ruff check \
-            analysis/*.py analysis/tests/*.py sidecars/*.py sidecars/tests/*.py
-          .venv/bin/python -m ruff format --check \
-            analysis/*.py analysis/tests/*.py sidecars/*.py sidecars/tests/*.py
-          PYTHONPATH=analysis .venv/bin/python -m pyright \
-            analysis/*.py analysis/tests/*.py sidecars/*.py sidecars/tests/*.py
-
-      - name: Test the analysis sidecar and enforce coverage
-        run: |
-          mkdir -p coverage/python tmp/pytest_cache
-          .venv/bin/python -m coverage run --branch --data-file=coverage/python/.coverage \
-            --source=analysis,sidecars \
-            --omit='analysis/tests/*,analysis/proofs/*,sidecars/tests/*' \
-            -m pytest -v -o cache_dir=tmp/pytest_cache analysis sidecars \
-            --ignore=analysis/proofs
-          .venv/bin/python -m coverage report \
-            --data-file=coverage/python/.coverage --show-missing
-          .venv/bin/python -m coverage json \
-            --data-file=coverage/python/.coverage -o coverage/python/analysis.json
-          .venv/bin/botge-dev ci python-coverage coverage/python/analysis.json
-
-  robotics-proofs:
-    name: Robotics proofs
-    if: inputs.robotics-proofs
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    env:
-      CARGO_INCREMENTAL: '0'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Rust
-        uses: $/.github/actions/rust-setup
-        with:
-          cache-name: robotics-proofs
-          cache-paths: |
-            target/debug
-            target/release
-          components: clippy,rustfmt
-
-      - name: Set up Python and robotics dependencies
-        uses: $/.github/actions/python-setup
-        with:
-          no-dev: 'true'
-          groups: proofs
-          extras: robotics
-
-      - name: Set up Lean
-        uses: $/.github/actions/lean-setup
-
-      # Mathlib's free cache replaces a multi-hour Mathlib build; nothing is stored in Actions.
-      - name: Fetch prebuilt Mathlib
-        working-directory: robotics/proofs/lean
-        run: lake exe cache get
-
-      - name: Check Lean, symbolic, Rust, and traceability proofs
-        if: ${{ !inputs.full }}
-        run: .venv/bin/botge-dev proofs robotics
-
-      - name: Check Lean (paranoid), symbolic, Rust, and traceability proofs
-        if: ${{ inputs.full }}
-        run: .venv/bin/botge-dev proofs robotics --paranoid
-
-  robotics:
-    name: Robotics sidecar
-    if: inputs.robotics
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python and robotics dependencies
-        uses: $/.github/actions/python-setup
-        with:
-          extras: robotics
-
-      - name: Lint and type-check the sidecar
-        run: |
-          .venv/bin/python -m ruff check \
-            robotics/*.py robotics/tests/*.py sidecars/*.py sidecars/tests/*.py
-          .venv/bin/python -m ruff format --check \
-            robotics/*.py robotics/tests/*.py sidecars/*.py sidecars/tests/*.py
-          PYTHONPATH=robotics .venv/bin/python -m pyright \
-            robotics/*.py robotics/tests/*.py sidecars/*.py sidecars/tests/*.py
-
-      - name: Test the robotics sidecar and enforce coverage
-        run: |
-          mkdir -p coverage/python tmp/pytest_cache
-          .venv/bin/python -m coverage run --branch --data-file=coverage/python/.coverage \
-            --source=robotics,sidecars \
-            --omit='robotics/tests/*,robotics/proofs/*,sidecars/tests/*' \
-            -m pytest -v -o cache_dir=tmp/pytest_cache robotics sidecars \
-            --ignore=robotics/proofs
-          .venv/bin/python -m coverage report \
-            --data-file=coverage/python/.coverage --show-missing
-          .venv/bin/python -m coverage json \
-            --data-file=coverage/python/.coverage -o coverage/python/robotics.json
-          .venv/bin/botge-dev ci python-coverage coverage/python/robotics.json
+      - name: Lint, type-check, test, and enforce coverage
+        env:
+          SIDECAR: ${{ matrix.name }}
+        run: .venv/bin/botge-dev quality sidecar "$SIDECAR"
 
   core-proofs:
     name: Core proofs

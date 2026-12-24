@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "required_theorems": [
+    "BotgeAnalysis2Lean.Core.HilbertComplexAt.thm_closed_range_hodge",
+    "BotgeAnalysis2Lean.Core.HilbertComplexAt.thm_compactness_fredholm_resolvent",
+    "BotgeAnalysis2Lean.Core.HilbertComplexAt.thm_mixed_hodge_well_posed",
+    "BotgeAnalysis2Lean.Core.thm_hodge_dirac_self_adjoint",
+    "BotgeAnalysis2Lean.Core.thm_hodge_dirac_spectral_functional_calculus",
+    "BotgeAnalysis2Lean.Core.quasi_optimal_mixed_error",
+    "BotgeAnalysis2Lean.Core.thm_feec_convergence_and_spectral",
+    "BotgeAnalysis2Lean.Discrete.FiniteCochainComplex.thm_discrete_hodge_helmholtz",
+    "BotgeAnalysis2Lean.Discrete.thm_discrete_invariance_and_euler_poincare",
+    "BotgeAnalysis2Lean.Discrete.thm_discrete_torus_hodge_spectrum",
+    "BotgeAnalysis2Lean.Flat.thm_flat_exterior_bochner",
+    "BotgeAnalysis2Lean.Flat.thm_sobolev_embedding_rellich_multiplier",
+    "BotgeAnalysis2Lean.Flat.thm_flat_hodge_dirac_cohomology",
+    "BotgeAnalysis2Lean.Flat.smoothHodge_decomp",
+    "BotgeAnalysis2Lean.Flat.flatDirac_spectral_functional_calculus",
+    "BotgeAnalysis2Lean.Flat.thm_rescaled_dft_bridge",
+    "BotgeAnalysis2Lean.Curved.thm_rough_curved_hodge_dirac",
+    "BotgeAnalysis2Lean.Curved.thm_lipschitz_garding_gaffney_spectrum",
+    "BotgeAnalysis2Lean.Curved.thm_curved_feec_fourier_galerkin",
+    "BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge",
+    "BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge",
+    "BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz",
+    "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities",
+    "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge"
+  ],
+  "theorems": [
+    {
+      "tex": "thm:hilbert-complex-closed",
+      "lean": "BotgeAnalysis2Lean.Core.HilbertComplexAt.thm_closed_range_hodge"
+    },
+    {
+      "tex": "thm:hilbert-complex-compact",
+      "lean": "BotgeAnalysis2Lean.Core.HilbertComplexAt.thm_compactness_fredholm_resolvent"
+    },
+    {
+      "tex": "thm:mixed-hodge",
+      "lean": "BotgeAnalysis2Lean.Core.HilbertComplexAt.thm_mixed_hodge_well_posed"
+    },
+    {
+      "tex": "thm:hodge-dirac-selfadjoint",
+      "lean": "BotgeAnalysis2Lean.Core.thm_hodge_dirac_self_adjoint"
+    },
+    {
+      "tex": "thm:hodge-dirac-spectral",
+      "lean": "BotgeAnalysis2Lean.Core.thm_hodge_dirac_spectral_functional_calculus"
+    },
+    { "tex": "thm:feec-convergence", "lean": "BotgeAnalysis2Lean.Core.quasi_optimal_mixed_error" },
+    {
+      "tex": "thm:feec-convergence",
+      "lean": "BotgeAnalysis2Lean.Core.thm_feec_convergence_and_spectral"
+    },
+    {
+      "tex": "thm:discrete-hodge",
+      "lean": "BotgeAnalysis2Lean.Discrete.FiniteCochainComplex.thm_discrete_hodge_helmholtz"
+    },
+    {
+      "tex": "thm:discrete-invariance-euler",
+      "lean": "BotgeAnalysis2Lean.Discrete.thm_discrete_invariance_and_euler_poincare"
+    },
+    {
+      "tex": "thm:discrete-torus",
+      "lean": "BotgeAnalysis2Lean.Discrete.thm_discrete_torus_hodge_spectrum"
+    },
+    {
+      "tex": "thm:flat-exterior-bochner",
+      "lean": "BotgeAnalysis2Lean.Flat.thm_flat_exterior_bochner"
+    },
+    {
+      "tex": "thm:sobolev-embedding-rellich-multiplier",
+      "lean": "BotgeAnalysis2Lean.Flat.thm_sobolev_embedding_rellich_multiplier"
+    },
+    {
+      "tex": "thm:flat-hodge-dirac-cohomology",
+      "lean": "BotgeAnalysis2Lean.Flat.thm_flat_hodge_dirac_cohomology"
+    },
+    {
+      "tex": "thm:flat-hodge-dirac-cohomology",
+      "lean": "BotgeAnalysis2Lean.Flat.smoothHodge_decomp"
+    },
+    {
+      "tex": "thm:flat-hodge-dirac-cohomology",
+      "lean": "BotgeAnalysis2Lean.Flat.flatDirac_spectral_functional_calculus"
+    },
+    { "tex": "thm:rescaled-dft-bridge", "lean": "BotgeAnalysis2Lean.Flat.thm_rescaled_dft_bridge" },
+    {
+      "tex": "thm:rough-curved-hodge-dirac",
+      "lean": "BotgeAnalysis2Lean.Curved.thm_rough_curved_hodge_dirac"
+    },
+    {
+      "tex": "thm:lipschitz-garding-gaffney-spectrum",
+      "lean": "BotgeAnalysis2Lean.Curved.thm_lipschitz_garding_gaffney_spectrum"
+    },
+    {
+      "tex": "thm:curved-feec-fourier-galerkin",
+      "lean": "BotgeAnalysis2Lean.Curved.thm_curved_feec_fourier_galerkin"
+    },
+    {
+      "tex": "thm:smooth-curved-hodge",
+      "lean": "BotgeAnalysis2Lean.Curved.thm_smooth_curved_hodge"
+    },
+    {
+      "tex": "thm:flat-dolbeault-hodge",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge"
+    },
+    {
+      "tex": "thm:flat-hard-lefschetz",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz"
+    },
+    {
+      "tex": "thm:curved-kahler-identities",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities"
+    },
+    {
+      "tex": "thm:curved-kahler-hodge",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge"
+    }
+  ]
+}

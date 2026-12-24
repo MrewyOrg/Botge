@@ -31,6 +31,76 @@ operation {name}(b : Int, o : Int, steps : Int) : Unit {{
     let _ = EntangleStack(b, o, steps);
 }}
 """
+TALBOT_GUARD_CASES: tuple[tuple[int, float, str], ...] = (
+    (0, 0.25, 'bits must be in 1..8.'),
+    (9, 0.25, 'bits must be in 1..8.'),
+    (4, -0.1, 'tau must be in 0.0..1.0.'),
+    (4, 1.1, 'tau must be in 0.0..1.0.'),
+)
+TALBOT_GUARD_SOURCE = """
+import {alias}.SampleTalbot2D;
+operation {name}(bits : Int, tau : Double) : Unit {{
+    let _ = SampleTalbot2D(bits, tau);
+}}
+"""
+QUAD_GUARD_CASES: tuple[tuple[int, int, int, str], ...] = (
+    (0, 1, 1, 'baseBits must be in 1..7.'),
+    (8, 1, 1, 'baseBits must be in 1..7.'),
+    (1, 0, 1, 'overlayBits must be in 1..7.'),
+    (1, 8, 1, 'overlayBits must be in 1..7.'),
+    (5, 4, 1, 'Half-register width must not exceed 8.'),
+    (1, 1, 0, 'steps must be in 1..6.'),
+    (1, 1, 7, 'steps must be in 1..6.'),
+)
+QUAD_GUARD_SOURCE = """
+import {alias}.EntangleQuad;
+operation {name}(b : Int, o : Int, steps : Int) : Unit {{
+    let _ = EntangleQuad(b, o, steps);
+}}
+"""
+QAOA_GUARD_CASES: tuple[tuple[int, list[float], float, str], ...] = (
+    (0, [], -1.5, 'bits must be in 1..5.'),
+    (6, [0.0] * 63, -1.5, 'bits must be in 1..5.'),
+    (2, [0.0, 0.0], -1.5, 'walsh length must equal 2^bits - 1.'),
+    (2, [0.0, 0.0, 0.0], -4.5, 'beta must be in -4.0..4.0.'),
+    (2, [0.0, 0.0, 0.0], 4.5, 'beta must be in -4.0..4.0.'),
+)
+QAOA_GUARD_SOURCE = """
+import {alias}.SampleQaoaSchedule;
+operation {name}(bits : Int, walsh : Double[], beta : Double) : Unit {{
+    let _ = SampleQaoaSchedule(bits, walsh, beta);
+}}
+"""
+GROVER_GUARD_CASES: tuple[tuple[list[float], int, str], ...] = (
+    ([0.0] * 30, 1, 'walsh length must equal 31.'),
+    ([0.0] * 31, -1, 'iterations must be in 0..4.'),
+    ([0.0] * 31, 5, 'iterations must be in 0..4.'),
+)
+GROVER_GUARD_SOURCE = """
+import {alias}.SampleGroverMask5;
+operation {name}(walsh : Double[], iterations : Int) : Unit {{
+    let _ = SampleGroverMask5(walsh, iterations);
+}}
+"""
+HUCKEL_GUARD_CASES: tuple[tuple[list[float], list[float], float, int, str], ...] = (
+    ([0.0] * 3, [1.0, 0.8, 1.0], 0.35, 1, 'alphas length must equal 4.'),
+    ([0.0] * 4, [1.0, 0.8], 0.35, 1, 'betas length must equal 3.'),
+    ([0.0] * 4, [1.0, 0.8, 1.0], 0.0, 1, 'dt must be in (0.0, 1.0].'),
+    ([0.0] * 4, [1.0, 0.8, 1.0], 1.5, 1, 'dt must be in (0.0, 1.0].'),
+    ([0.0] * 4, [1.0, 0.8, 1.0], 0.35, 0, 'trotterSteps must be in 1..4.'),
+    ([0.0] * 4, [1.0, 0.8, 1.0], 0.35, 5, 'trotterSteps must be in 1..4.'),
+)
+HUCKEL_GUARD_SOURCE = """
+import {alias}.SampleHuckel4;
+operation {name}(
+    alphas : Double[],
+    betas : Double[],
+    dt : Double,
+    trotterSteps : Int
+) : Unit {{
+    let _ = SampleHuckel4(alphas, betas, dt, trotterSteps);
+}}
+"""
 
 FACT_RE = re.compile(r'^(\s*)Fact\((.+),\s*(".*")\);\s*$')
 TERNARY_RE = re.compile(
@@ -65,6 +135,11 @@ class CoverageCodeRoot(Protocol):
     """Dynamic guard namespaces on a Q# coverage context."""
 
     CovRunStackGuard: object
+    CovRunTalbotGuard: object
+    CovRunQuadGuard: object
+    CovRunQaoaGuard: object
+    CovRunGroverGuard: object
+    CovRunHuckelGuard: object
 
 
 class CoverageContext(Protocol):
@@ -415,12 +490,42 @@ def exercise_instrumented_fact_guards(
     ctx = cast('CoverageContext', cov_ctx)
     mods = cast('CoverageQdk', qdk_mods)
     ctx.eval(STACK_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunStackGuard'))
-    guards = (ctx.code.CovRunStackGuard,)
+    ctx.eval(TALBOT_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunTalbotGuard'))
+    ctx.eval(QUAD_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunQuadGuard'))
+    ctx.eval(QAOA_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunQaoaGuard'))
+    ctx.eval(GROVER_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunGroverGuard'))
+    ctx.eval(HUCKEL_GUARD_SOURCE.format(alias='BotgeQuantum', name='CovRunHuckelGuard'))
     frame_re = re.compile(r'at\s+\S+\s+in\s+[^:\n]+?(src[/\\][^:\n]+\.qs):(\d+):\d+')
-    for fn in guards:
-        for base_bits, overlay_bits, steps, _ in STACK_GUARD_CASES:
+    guard_runs: tuple[tuple[object, tuple[tuple[object, ...], ...]], ...] = (
+        (
+            ctx.code.CovRunStackGuard,
+            tuple((b, o, s) for b, o, s, _ in STACK_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunTalbotGuard,
+            tuple((bits, tau) for bits, tau, _ in TALBOT_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunQuadGuard,
+            tuple((b, o, s) for b, o, s, _ in QUAD_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunQaoaGuard,
+            tuple((bits, walsh, beta) for bits, walsh, beta, _ in QAOA_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunGroverGuard,
+            tuple((walsh, iters) for walsh, iters, _ in GROVER_GUARD_CASES),
+        ),
+        (
+            ctx.code.CovRunHuckelGuard,
+            tuple((a, b, dt, steps) for a, b, dt, steps, _ in HUCKEL_GUARD_CASES),
+        ),
+    )
+    for fn, arg_cases in guard_runs:
+        for args in arg_cases:
             try:
-                ctx.run(fn, 1, base_bits, overlay_bits, steps, save_events=True)
+                ctx.run(fn, 1, *args, save_events=True)
             except mods.qsharp_error as error:
                 for rel_match, line_str in frame_re.findall(str(error)):
                     rel_norm = rel_match.replace('\\', '/')

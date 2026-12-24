@@ -18,6 +18,9 @@ on:
       regal:
         type: boolean
         default: false
+      sandbox-kits:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -93,3 +96,53 @@ jobs:
       - name: Regal lint
         if: inputs.regal
         run: regal lint . --format github
+
+  sandbox-kits:
+    name: Docker Sandbox Kits
+    if: inputs.sandbox-kits
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned kit-tck
+        run: |
+          version='3.0.0-m.14'
+          archive="kit-tck_${version}_linux_amd64.tar.gz"
+          checksum='cc246acdf0343f83a4f80d54fadf889f13e193c4b907d0c6c5a84aec7a46ebd8'
+          install_dir="${RUNNER_TEMP}/kit-tck"
+          mkdir -p "${install_dir}"
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --retry-all-errors \
+            --output "${install_dir}/${archive}" \
+            "https://github.com/docker/sandbox-kit-spec/releases/download/v${version}/${archive}"
+          printf '%s  %s\n' "${checksum}" "${install_dir}/${archive}" | sha256sum -c -
+          tar -xzf "${install_dir}/${archive}" -C "${install_dir}" kit-tck
+          chmod 0755 "${install_dir}/kit-tck"
+
+      - name: Build and validate vertical mixin kits
+        run: |
+          kit_tck="${RUNNER_TEMP}/kit-tck/kit-tck"
+          version="$(sed -n "s/^version = '\(.*\)'$/\1/p" Cargo.toml | head -n 1)"
+          if [ -z "${version}" ]; then
+            printf 'Could not determine workspace version from Cargo.toml.\n' >&2
+            exit 1
+          fi
+          docker buildx create --name sandbox-kits --driver docker-container --driver-opt \
+            image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+          for kit in core mobile proofs windows security; do
+            layout="${RUNNER_TEMP}/botge-sandbox-${kit}"
+            rm -rf "${layout}"
+            docker buildx build --builder sandbox-kits \
+              "docker/sandbox-kits/${kit}" \
+              -f "docker/sandbox-kits/${kit}/${kit}.yaml" \
+              --platform linux/amd64 \
+              -t "ghcr.io/mrewyorg/botge-sandbox-${kit}:${version}" \
+              --output "type=oci,dest=${layout},tar=false"
+            "${kit_tck}" validate --layout "${layout}" "${version}"
+            rm -rf "${layout}"
+          done

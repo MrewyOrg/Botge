@@ -10,6 +10,8 @@
 !robotics/server.py
 !robotics/simulator.py
 !robotics/spec_builder.py
+!sidecars/sidecar_app.py
 !sidecars/sidecar_auth.py
+!sidecars/sprites/sidecar_sprites.py
 **/__pycache__/
 **/.env*

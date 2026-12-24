@@ -63,6 +63,9 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(forward.inchi_key, reverse.inchi_key)
         self.assertEqual(forward.base_index, reverse.base_index)
         self.assertEqual(forward.overlay_index, reverse.overlay_index)
+        self.assertEqual(forward.product_ihd, 5)
+        self.assertEqual(forward.delta_rings, 1)
+        self.assertEqual(forward.delta_pi, -2)
         self.assertIsNone(forward.diagram_png_b64)
 
     def test_all_eight_reactions_succeed_under_auto_and_explicit_conditions(self) -> None:

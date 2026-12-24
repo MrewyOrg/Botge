@@ -36,6 +36,9 @@ fn valid_reacted() -> ReactResponse {
     product_smiles: "O=C1OC(=O)C2CC=CCC12".into(),
     product_formula: "C8H8O3".into(),
     product_mw: 152.15,
+    product_ihd: 5,
+    delta_rings: 1,
+    delta_pi: -2,
     inchi_key: "TESTKEY".into(),
     base_index: 2,
     overlay_index: 1,
@@ -54,14 +57,24 @@ fn plan_excludes_reactants_and_validates_response() -> Result<()> {
   ];
   let pools = Pools::new(&emotes)?;
   let [e0, e1, ..] = &emotes;
-  let plan = Plan::new(pools.clone(), e0, e1, Condition::Heat, Diagram::Include);
+  let huckel = QuantumHuckelRequest {
+    circuit_label: "Q# Huckel-4".into(),
+    trotter_steps: 2,
+    site_densities: [0.5, 0.5, 0.5, 0.5],
+    homo_lumo_gap: Some(1.24),
+  };
+  let plan = Plan::new(pools.clone(), e0, e1, Condition::Heat, Diagram::Include)
+    .with_quantum_huckel(huckel.clone())
+    .with_quantum_note("Grover-5 + Hückel-4 (s=2)");
   let req = plan.request();
   assert_eq!(req.exclude_base_indices, vec![0, 1]);
   assert!(req.include_diagram);
+  assert_eq!(req.quantum_huckel, Some(huckel));
 
   let self_plan = Plan::new(pools.clone(), e0, e0, Condition::Heat, Diagram::Omit);
   assert_eq!(self_plan.request().exclude_base_indices, vec![0]);
   assert!(!self_plan.request().include_diagram);
+  assert_eq!(self_plan.request().quantum_huckel, None);
 
   let outside_base = emote("missing", "Missing", false);
   let external_plan = Plan::new(
@@ -82,6 +95,7 @@ fn plan_excludes_reactants_and_validates_response() -> Result<()> {
   assert_eq!(selection.base().name, "Gamma");
   assert_eq!(selection.overlay().name, "Spark");
   assert_ne!(selection.diagram_png(), None);
+  assert!(selection.to_string().contains("Grover-5 + Hückel-4 (s=2)"));
 
   let mut no_diagram = valid_reacted();
   if let ReactResponse::Reacted {
@@ -102,7 +116,7 @@ fn plan_excludes_reactants_and_validates_response() -> Result<()> {
 }
 
 #[test]
-fn plan_rejects_every_malformed_reacted_field() -> Result<()> {
+fn plan_rejects_every_malformed_reacted_metadata_field() -> Result<()> {
   let emotes = [
     emote("b0", "Alpha", false),
     emote("b1", "Beta", false),
@@ -114,7 +128,7 @@ fn plan_rejects_every_malformed_reacted_field() -> Result<()> {
   let [e0, e1, ..] = &emotes;
   let plan = Plan::new(pools, e0, e1, Condition::Heat, Diagram::Include);
 
-  let cases: [fn(&mut ReactResponse); 14] = [
+  let cases: [fn(&mut ReactResponse); 8] = [
     |r| {
       if let ReactResponse::Reacted { condition_used, .. } = r {
         *condition_used = Condition::Auto;
@@ -164,6 +178,29 @@ fn plan_rejects_every_malformed_reacted_field() -> Result<()> {
         inchi_key.clear();
       }
     },
+  ];
+  for mutate in cases {
+    let mut response = valid_reacted();
+    mutate(&mut response);
+    assert_eq!(plan.resolve(response), Err(ChemError::Invalid));
+  }
+  Ok(())
+}
+
+#[test]
+fn plan_rejects_every_malformed_reacted_numeric_and_diagram_field() -> Result<()> {
+  let emotes = [
+    emote("b0", "Alpha", false),
+    emote("b1", "Beta", false),
+    emote("b2", "Gamma", false),
+    emote("o0", "Fire", true),
+    emote("o1", "Spark", true),
+  ];
+  let pools = Pools::new(&emotes)?;
+  let [e0, e1, ..] = &emotes;
+  let plan = Plan::new(pools, e0, e1, Condition::Heat, Diagram::Include);
+
+  let cases: [fn(&mut ReactResponse); 9] = [
     |r| {
       if let ReactResponse::Reacted { product_mw, .. } = r {
         *product_mw = f64::NAN;
@@ -172,6 +209,21 @@ fn plan_rejects_every_malformed_reacted_field() -> Result<()> {
     |r| {
       if let ReactResponse::Reacted { product_mw, .. } = r {
         *product_mw = 0.0;
+      }
+    },
+    |r| {
+      if let ReactResponse::Reacted { product_ihd, .. } = r {
+        *product_ihd = 65;
+      }
+    },
+    |r| {
+      if let ReactResponse::Reacted { delta_rings, .. } = r {
+        *delta_rings = 5;
+      }
+    },
+    |r| {
+      if let ReactResponse::Reacted { delta_pi, .. } = r {
+        *delta_pi = -5;
       }
     },
     |r| {

@@ -24,12 +24,27 @@ app.command(
 app.command(
     'botge_dev.proofs.analysis:analysis_command',
     name='analysis',
-    help='Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I-III.',
+    help='Run analysis proof checks (`lean`, `symbolic`, `rust`, `tex`) for Parts I-IV.',
+)
+app.command(
+    'botge_dev.proofs.analysis2:analysis2_command',
+    name='analysis2',
+    help='Run Analysis Book Two proof checks (`lean`, `tex`).',
 )
 app.command(
     'botge_dev.proofs.robotics:robotics_command',
     name='robotics',
     help='Run robotics proof checks (`lean`, `symbolic`, `rust`, `tex`).',
+)
+app.command(
+    'botge_dev.proofs.orbital:orbital_command',
+    name='orbital',
+    help='Run orbital proof checks (`lean`, `symbolic`, `rust`, `tex`).',
+)
+app.command(
+    'botge_dev.proofs.pqc:pqc_command',
+    name='pqc',
+    help='Run post-quantum cryptography proof checks (`lean`, `symbolic`, `rust`, `tex`).',
 )
 app.command(
     'botge_dev.proofs.common:scan_lean_command',

@@ -24,19 +24,25 @@ botge-commands = { path = 'crates/botge-commands', version = '7.5.0' }
 botge-discord = { path = 'crates/botge-discord', version = '7.5.0' }
 botge-domain = { path = 'crates/botge-domain', version = '7.5.0' }
 botge-emotes = { path = 'crates/botge-emotes', version = '7.5.0' }
+botge-orbital = { path = 'crates/botge-orbital', version = '7.5.0' }
+botge-pqc = { path = 'crates/botge-pqc', version = '7.5.0' }
 botge-quantum = { path = 'crates/botge-quantum', version = '7.5.0' }
 botge-robotics = { path = 'crates/botge-robotics', version = '7.5.0' }
 botge-storage = { path = 'crates/botge-storage', version = '7.5.0' }
 botge-test-support = { path = 'crates/botge-test-support', version = '7.5.0' }
 botge-voice = { path = 'crates/botge-voice', version = '7.5.0' }
 clap = { version = '4', features = ['derive'] }
+chacha20poly1305 = '0.11'
 ed25519-dalek = '3'
 futures-util = '0.3'
+getrandom = '0.4'
 hex = '0.4'
 jsonc-parser = { version = '0.34', features = ['serde'] }
 log = '0.4'
 libc = '0.2'
 mimalloc = '0.1.52'
+ml-dsa = { version = '0.1', features = ['zeroize'] }
+ml-kem = { version = '0.3', features = ['zeroize'] }
 proptest = { version = '1.12', default-features = false, features = ['std'] }
 redb = '5.0'
 reqwest = { version = '0.13', default-features = false, features = [
@@ -56,6 +62,7 @@ serenity = { version = '0.12', default-features = false, features = [
   'voice',
 ] }
 sha2 = '0.11'
+sha3 = '0.12'
 songbird = '0.6.1'
 tempfile = '3'
 tokio = { version = '1', features = [
@@ -77,6 +84,8 @@ tracing = '0.1'
 tracing-subscriber = { version = '0.3', features = ['env-filter'] }
 
 url = { version = '2', features = ['serde'] }
+x25519-dalek = { version = '3', features = ['static_secrets'] }
+zeroize = { version = '1', features = ['derive'] }
 
 [workspace.lints.rust]
 # Treat warnings as errors in local builds, tests, and Clippy.

@@ -15,8 +15,9 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
 [activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
-[chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md), and
-[robotics/AGENTS.md](robotics/AGENTS.md).
+[chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md),
+[analysis2/AGENTS.md](analysis2/AGENTS.md), [robotics/AGENTS.md](robotics/AGENTS.md),
+[orbital/AGENTS.md](orbital/AGENTS.md), and [pqc/AGENTS.md](pqc/AGENTS.md).
 
 ## Boundaries
 
@@ -46,11 +47,21 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 ## Validation
 
 - [Testing & Tooling](docs/src/content/docs/development/testing-and-tooling.md) owns check commands,
-  coverage gates, and prerequisites. Run targeted tests for changed code; run whole suites/coverage
-  gates only when asked (CI runs them). Report failures and skipped checks.
+  coverage gates, and prerequisites. Run targeted tests for changed code; run other whole
+  suites/coverage gates only when asked (CI runs them), except Rust coverage below. Report failures
+  and skipped checks.
+- After writing or editing Rust code, always run `cargo fmt --check`,
+  `cargo clippy --locked --workspace --all-targets -- -D warnings`, and
+  `.venv/bin/botge-dev rust coverage` outside the sandbox (loopback test servers fail inside the
+  sandbox) to verify formatting, Clippy, and the 95% per-file line, branch, function, and region
+  gates. Re-run `fmt` and `clippy` after the final Rust edit, including coverage-test edits.
 - Python helpers follow the [Python reference](.agents/references/python/README.md) and
   [Testing & Tooling](docs/src/content/docs/development/testing-and-tooling.md); run
   `.venv/bin/botge-dev doctor` after environment changes.
+- In `**/proofs/symbolic/*.py`, use shared `require(...)` helpers rather than bare
+  `if ...: raise SystemExit(...)` branches so the 90% per-file branch-coverage gate stays clean.
+- When running Lean directly, `cd` into `<vertical>/proofs/lean` instead of passing `lake -d` from
+  the repo root so `elan` picks up the directory's pinned `lean-toolchain`.
 - Local CodeQL runs fall back to VS Code's extension CLI (`~/Library/Application`
   `Support/Code/User/globalStorage/github.vscode-codeql/distribution*/codeql/codeql` on macOS) when
   `codeql` is not on `PATH`; see
@@ -59,13 +70,24 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 
 ## Pull requests and issues
 
-- Branch flow: work on `<type>/<topic>` (agents: `claude/<topic>`) from `dev`, open a PR into `dev`,
-  merge after the required `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot
-  targets `dev`. Nobody pushes to `dev` or `main` directly; rulesets have no bypass actors.
+- Branch flow: work on `<type>/<topic>` from `dev`, open a PR into `dev`, merge after the required
+  `CI` check passes. `main` only takes same-repo PRs from `dev`; Dependabot targets `dev`. Nobody
+  pushes to `dev` or `main` directly; rulesets have no bypass actors.
 - Pre-PR readiness: before opening a PR (or answering whether a branch is ready to open a PR), run
-  `.venv/bin/botge-dev rust coverage`, `.venv/bin/botge-dev quality python`, affected sidecar
-  lint/Pyright/coverage checks, `.venv/bin/botge-dev docs check`, and `commitlint` against the
-  current target-branch SHA.
+  every check below after the final edit:
+  - Rust: `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, and
+    `.venv/bin/botge-dev rust coverage` (re-run after coverage-test edits).
+  - Python tooling & symbolic proofs: `.venv/bin/botge-dev quality python` (covers `uv lock`, Ruff
+    lint/format, strict Pyright, `tests/python/` including `leanchecker_modules`, and 90% per-file
+    line and branch coverage across `scripts/` and `**/proofs/symbolic/*.py`).
+  - Affected sidecars (every file, not single-file checks): `ruff check`, `ruff format --check`, and
+    `pyright` across `<sidecar>/*.py <sidecar>/tests/*.py sidecars/*.py sidecars/tests/*.py`, plus
+    sidecar pytest with 90% per-file line and branch coverage. Keep cross-sidecar helper names
+    distinct to avoid CodeQL cross-file call-graph collisions.
+  - Science proofs & LaTeX: `.venv/bin/botge-dev proofs <vertical>` for touched verticals and
+    `.venv/bin/botge-dev quality latex --check-fresh` whenever `.tex` files change.
+  - Docs & commits: `.venv/bin/botge-dev docs check` and `commitlint` against the current
+    target-branch SHA.
 - Commitlint: before opening/updating a PR, validate title
   (`printf '%s\n' "$PR_TITLE" | npx --no-install commitlint`) and commits
   (`npx --no-install commitlint --from="$BASE_SHA" --to=HEAD --verbose`) against the current
@@ -95,11 +117,17 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   plaquette verifiers, certified flux-tube card, and analysis sidecar client.
 - `crates/botge-robotics`: 5-DOF compose-arm planner, closed-form rollout verifier, and MuJoCo
   sidecar client for `/robot-emote`.
+- `crates/botge-orbital`: chaotic planar three-body planner, closed-form invariant verifier, and
+  LogH sidecar client for `/orbit-emote`.
 - `crates/botge-test-support`: dev-only loopback, media, and log fixtures; keep features off
   production dependencies.
+- `crates/botge-pqc`: hybrid `X25519`+`ML-KEM-768` and `Ed25519`+`ML-DSA-65` cryptography, chunked
+  `ChaCha20Poly1305` backup envelopes, hash-chained audit logs, and release co-signing (no internal
+  workspace dependencies).
 - `crates/botge-control`: standalone `botge-control` binary for rootless Docker host provisioning,
-  systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, and native
-  backup/restore/self-update ([guide](docs/src/content/docs/hosting/botge-control.md)).
+  systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, PQC backups,
+  hash-chained audit logs, and co-signed self-update
+  ([guide](docs/src/content/docs/hosting/botge-control.md)).
 - Rust rules for all crates above: [crates/AGENTS.md](crates/AGENTS.md).
 - `ios/`: SwiftUI iPhone and Mac app ([guide](ios/README.md), [rules](ios/AGENTS.md)); `BotgeKit`
   calls bearer-only `/app/v1` routes enabled by `BOTGE_APP_API=true`.
@@ -118,23 +146,42 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   [spec](chemistry/docs/botge-chemistry.tex)).
 - `analysis/` & `analysis/proofs/`: CPU-only 1D Euclidean harmonic path-integral and 2D SU(3)
   plaquette sidecar and zero-backdoor Lean 4/SymPy+Z3/mpmath proofs covering Part I (harmonic path
-  integral), Part II (2D SU(3) Wilson lattice gauge theory), and Part III (D-dim SU(3)
-  strong-coupling area law, correlator clustering, and weak-coupling bridges), run via
-  `botge-dev proofs analysis` (`--paranoid` optional) ([guide](analysis/README.md),
-  [rules](analysis/AGENTS.md), [spec](analysis/docs/botge-analysis.tex)).
+  integral), Part II (2D SU(3) Wilson lattice gauge theory), Part III (D-dim SU(3) strong-coupling
+  area law, correlator clustering, and weak-coupling bridges), and Part IV (2D continuum SU(3) heat
+  kernel, twisted moduli volumes, Weingarten/Makeenko-Migdal loop equations, algebraic HCIZ, A2
+  Poisson instanton duality, and 9 signed certificates), run via `botge-dev proofs analysis`
+  (`--paranoid` optional) ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
+  [spec](analysis/docs/botge-analysis.tex)).
+- `analysis2/` & `analysis2/proofs/`: pure-abstraction Lean 4/Mathlib formalization of modern
+  Hodge–Dirac theory, Hilbert complexes, and de Rham cohomology on `𝕋ⁿ` (no command, no sidecar, no
+  Rust crate, no numerical certificates), run via `botge-dev proofs analysis2` (`--paranoid`
+  optional) ([guide](analysis2/README.md), [rules](analysis2/AGENTS.md),
+  [spec](analysis2/docs/botge-analysis2.tex)).
 - `robotics/` & `robotics/proofs/`: CPU-only MuJoCo emote-compose sidecar and zero-backdoor Lean
   4/SymPy+Z3/mpmath proofs for the 5-DOF compose arm, run via `botge-dev proofs robotics`
   (`--paranoid` optional) ([guide](robotics/README.md), [rules](robotics/AGENTS.md),
   [spec](robotics/docs/botge-robotics.tex)).
-- `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all four science
+- `orbital/` & `orbital/proofs/`: CPU-only chaotic planar three-body LogH Yoshida-4 sidecar and
+  zero-backdoor Lean 4/SymPy+Z3/mpmath proofs, run via `botge-dev proofs orbital` (`--paranoid`
+  optional) ([guide](orbital/README.md), [rules](orbital/AGENTS.md),
+  [spec](orbital/docs/botge-orbital.tex)).
+- `sidecars/`: shared constant-time bearer auth (`sidecars/sidecar_auth.py`) across all five science
   sidecars.
-- `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, and catalog restore, run via
+- `pqc/` & `pqc/proofs/`: zero-backdoor Lean 4/SymPy+Z3 proofs and LaTeX spec for hybrid
+  post-quantum cryptography backing `botge-control` (no slash command, no Python sidecar), run via
+  `botge-dev proofs pqc` (`--paranoid` optional) ([guide](pqc/README.md), [rules](pqc/AGENTS.md),
+  [spec](pqc/docs/botge-pqc.tex)).
+- `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, catalog restore, and
+  `botge-control` deploy/rollback/audit/update-policy state machines, run via
   `botge-dev proofs core` (`--paranoid` in CI).
 - `scripts/botge_dev/`: Python CLI package (`botge-dev`) with `doctor`, `ci`, `quality`, `proofs`,
   `rust`, `ios`, `android`, `windows`, `activity`, `web`, `docs`, `quantum`, `ops`, and `agent`
   helpers ([guide](scripts/README.md)).
 - `docker/hub/`: Docker Hub short descriptions and overviews, synced by `dockerhub-description.yml`
   ([guide](docker/hub/README.md)).
+- `docker/sandbox-kits/`: composable Docker Sandbox Kit v3 mixins matching `.vscode/profiles/`
+  (`core`, `mobile`, `proofs`, `windows`, `security`) ([guide](docker/sandbox-kits/README.md)).
 - `Dockerfile` & `compose*.yaml` (`compose.yaml`, `build`, `activity`, `quantum`, `chemistry`,
-  `analysis`): see [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing
-  deployment tooling.
+  `analysis`, `robotics`, `orbital`): see
+  [botge-control](docs/src/content/docs/hosting/botge-control.md) before changing deployment
+  tooling.

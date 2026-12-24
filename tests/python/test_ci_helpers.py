@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -120,13 +121,20 @@ def test_format_summary_and_errors() -> None:
     """Format valid statuses and reject unknown states."""
     rendered = render_summary.format_summary(
         'Build Gate',
-        {'Rust': 'success', 'iOS': 'skipped', 'Go': 'failure', 'Docs': 'cancelled'},
+        {
+            'Rust': 'success',
+            'iOS': 'skipped',
+            'Go': 'failure',
+            'Docs': 'cancelled',
+            'Mobile': 'abandoned',
+        },
     )
     assert '## Build Gate' in rendered
     assert '| Rust | Passed |' in rendered
     assert '| iOS | Skipped (unchanged) |' in rendered
     assert '| Go | Failed |' in rendered
     assert '| Docs | Cancelled |' in rendered
+    assert '| Mobile | Abandoned |' in rendered
 
     rendered_escaped = render_summary.format_summary('Line1\nLine2', {'A|B\nC': 'success'})
     assert '## Line1 Line2' in rendered_escaped
@@ -180,6 +188,7 @@ def test_build_matrix_all_targets() -> None:
         chemistry=True,
         analysis=True,
         robotics=True,
+        orbital=True,
     )
     assert [entry['id'] for entry in matrix['include']] == [
         'bot-amd64',
@@ -193,8 +202,40 @@ def test_build_matrix_all_targets() -> None:
         'analysis-arm64',
         'robotics-amd64',
         'robotics-arm64',
+        'orbital-amd64',
+        'orbital-arm64',
     ]
     assert candidate_matrix.build_matrix() == {'include': []}
+
+
+def test_candidate_dockerfiles_pin_valid_sha256_digests() -> None:
+    """Every candidate Dockerfile pins external FROM images with a 64-hex SHA-256 digest."""
+    matrix = candidate_matrix.build_matrix(
+        bot=True,
+        activity=True,
+        quantum=True,
+        chemistry=True,
+        analysis=True,
+        robotics=True,
+        orbital=True,
+    )
+    dockerfiles = sorted({entry['file'] for entry in matrix['include']})
+    assert dockerfiles
+    digest_pattern = re.compile(r'^.+@sha256:[0-9a-f]{64}$')
+    for rel_path in dockerfiles:
+        text = (ROOT / rel_path).read_text(encoding='utf-8')
+        pinned_count = 0
+        for line_no, raw_line in enumerate(text.splitlines(), start=1):
+            if not raw_line.startswith('FROM '):
+                continue
+            tokens = raw_line.split()[1:]
+            image_ref = next((token for token in tokens if not token.startswith('--')), '')
+            if '/' in image_ref or ':' in image_ref:
+                assert digest_pattern.match(image_ref), (
+                    f'{rel_path}:{line_no} has invalid or unpinned digest: {image_ref}'
+                )
+                pinned_count += 1
+        assert pinned_count >= 1, f'{rel_path} has no pinned external FROM images'
 
 
 def test_matrix_command_outputs_and_errors(

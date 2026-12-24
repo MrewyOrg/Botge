@@ -10,8 +10,9 @@ linter settings, `--paranoid` multi-kernel verification, and benchmarks.
   `Lean.ofReduceBool`, `Lean.trustCompiler`, `unsafe`, `@[implemented_by]`, `@[extern]`,
   `set_option`, or `#print axioms`. `lake exe audit_axioms --write-owned` reports only `propext`,
   `Classical.choice`, and `Quot.sound`; per-module `leanchecker` and 5-kernel `--paranoid` replay
-  validate the 12 `.tex` labels; `BotgeRoboticsLean/ExportSpec.lean` exports
-  `robotics/proofs/spec.json`. Reuse Mathlib lemmas instead of re-proving them.
+  validate the 14 `.tex` labels (including `QuantumEnvelope.lean` for `thm:nudged-envelope` and
+  `thm:legal-pick-orders`); `BotgeRoboticsLean/ExportSpec.lean` exports `robotics/proofs/spec.json`.
+  Reuse Mathlib lemmas instead of re-proving them.
 - The certified surface is the 5-DOF compose arm: column and overlay layout, elbow-up inverse
   kinematics, pitch inertia and Coriolis passivity, a PD Lyapunov derivative, and the quintic
   transit clearance. Embed `spec.json` via `include_str!` in Rust so Miri does no host file I/O.

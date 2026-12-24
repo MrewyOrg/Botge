@@ -13,7 +13,9 @@ use serenity::{
 
 use botge_analysis::{Coupling, Dimension, StrongCoupling};
 
-use super::{Commands, gauge, option, quotes, robotics, stacks, string, subcommand};
+use super::{
+  Commands, gauge, option, orbital, quantum, quotes, robotics, stacks, string, subcommand,
+};
 
 /// Canonical Discord choices for `/react-emote`'s `condition` option in priority order.
 const FREQUENCY_CHOICES: [(&str, &str); 3] = [
@@ -71,7 +73,7 @@ impl Commands {
           }
         }
       }
-      ("emote-compose" | "emote-shortcuts" | robotics::NAME, "emotes") => {
+      ("emote-compose" | "emote-shortcuts" | robotics::NAME | orbital::NAME, "emotes") => {
         let guild = command
           .guild_id
           .and_then(|guild| NonZeroU64::new(guild.get()));
@@ -102,6 +104,11 @@ impl Commands {
       (gauge::NAME, "beta") => {
         response = gauge_beta_choices(response, &command, focused.value);
       }
+      (quantum::NAME, field @ ("tau" | "emote")) => {
+        response = self
+          .complete_quantum(response, &command, field, focused.value)
+          .await;
+      }
       ("path-emote" | gauge::NAME, "start" | "end") => {
         let guild = command
           .guild_id
@@ -125,6 +132,39 @@ impl Commands {
     Ok(())
   }
 
+  /// Appends `/quantum-emote talbot` choices for `tau` or `emote`.
+  async fn complete_quantum(
+    &self,
+    mut response: CreateAutocompleteResponse,
+    command: &CommandInteraction,
+    field: &str,
+    focused_value: &str,
+  ) -> CreateAutocompleteResponse {
+    if field == "tau" {
+      let query = focused_value.trim().to_ascii_lowercase();
+      for &(label, value) in botge_quantum::CURATED_TAU_CHOICES {
+        if label.to_ascii_lowercase().contains(&query) {
+          response = response.add_string_choice(label, value);
+        }
+      }
+      return response;
+    }
+    let guild = command
+      .guild_id
+      .and_then(|guild| NonZeroU64::new(guild.get()));
+    if let Ok(Ok(emotes)) = tokio::time::timeout(
+      Duration::from_secs(2),
+      self.application.catalog_for_autocomplete(guild),
+    )
+    .await
+    {
+      for value in suggestions(&emotes, focused_value) {
+        response = response.add_string_choice(value.clone(), value);
+      }
+    }
+    response
+  }
+
   /// Appends `/react-emote` reactant or condition choices using already selected options.
   async fn complete_chemistry(
     &self,
@@ -133,7 +173,8 @@ impl Commands {
     field: &str,
     focused_value: &str,
   ) -> CreateAutocompleteResponse {
-    let options = &command.data.options;
+    let options =
+      subcommand(&command.data.options).map_or(command.data.options.as_slice(), |(_, args)| args);
     let raw_a = string(options, "reactant_a");
     let raw_b = string(options, "reactant_b");
     if field == "condition" && raw_a.is_none() && raw_b.is_none() {

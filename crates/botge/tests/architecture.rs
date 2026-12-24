@@ -25,12 +25,14 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
         "botge-discord",
         "botge-activity",
         "botge-voice",
+        "botge-orbital",
         "botge-quantum",
         "botge-robotics",
       ][..],
     ),
     ("botge-domain", &[][..]),
     ("botge-analysis", &["botge-domain"][..]),
+    ("botge-orbital", &["botge-domain"][..]),
     ("botge-robotics", &["botge-domain"][..]),
     ("botge-chemistry", &["botge-domain"][..]),
     ("botge-quantum", &["botge-domain"][..]),
@@ -47,6 +49,7 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
         "botge-app",
         "botge-chemistry",
         "botge-domain",
+        "botge-orbital",
         "botge-quantum",
         "botge-robotics",
       ][..],
@@ -55,7 +58,8 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
     ("botge-activity", &["botge-app", "botge-domain"][..]),
     ("botge-voice", &["botge-app", "botge-domain"][..]),
     ("botge-test-support", &["botge-domain"][..]),
-    ("botge-control", &[][..]),
+    ("botge-pqc", &[][..]),
+    ("botge-control", &["botge-pqc"][..]),
   ])
 }
 
@@ -120,6 +124,40 @@ fn sibling_manifest(metadata: &Value, package: &Value, name: &str) -> Result<()>
     "Workspace crates must be siblings under crates/"
   );
   Ok(())
+}
+
+fn forbidden_dependencies(name: &str) -> &'static [&'static str] {
+  match name {
+    "botge-app" => &[
+      "axum",
+      "serenity",
+      "songbird",
+      "reqwest",
+      "redb",
+      "tokio-tungstenite",
+    ],
+    "botge-storage" => &["axum", "serenity", "songbird", "reqwest", "tokio"],
+    "botge-emotes" => &["redb", "axum", "serenity", "songbird"],
+    "botge-activity" => &["redb", "serenity", "songbird", "reqwest"],
+    "botge-commands" => &["axum", "redb", "reqwest", "songbird"],
+    "botge-discord" => &["axum", "redb", "songbird"],
+    "botge-voice" => &["axum", "redb", "reqwest"],
+    "botge-quantum" | "botge-chemistry" | "botge-analysis" | "botge-robotics" | "botge-orbital" => {
+      &["axum", "redb", "serenity", "songbird", "tokio-tungstenite"]
+    }
+    "botge-pqc" => &[
+      "axum",
+      "redb",
+      "reqwest",
+      "serenity",
+      "songbird",
+      "tokio",
+      "tokio-tungstenite",
+    ],
+    "botge-control" => &["axum", "serenity", "songbird", "redb", "tokio-tungstenite"],
+    "botge" => &["redb"],
+    _ => &[],
+  }
 }
 
 #[test]
@@ -189,28 +227,7 @@ fn production_dependencies_follow_application_boundaries() -> Result<()> {
           .any(|feature| feature.as_str() == Some("test-util")),
         "Production dependency enables fixtures: {name} -> {target}"
       );
-      let forbidden: &[&str] = match name {
-        "botge-app" => &[
-          "axum",
-          "serenity",
-          "songbird",
-          "reqwest",
-          "redb",
-          "tokio-tungstenite",
-        ],
-        "botge-storage" => &["axum", "serenity", "songbird", "reqwest", "tokio"],
-        "botge-emotes" => &["redb", "axum", "serenity", "songbird"],
-        "botge-activity" => &["redb", "serenity", "songbird", "reqwest"],
-        "botge-commands" => &["axum", "redb", "reqwest", "songbird"],
-        "botge-discord" => &["axum", "redb", "songbird"],
-        "botge-voice" => &["axum", "redb", "reqwest"],
-        "botge-quantum" | "botge-chemistry" | "botge-analysis" | "botge-robotics" => {
-          &["axum", "redb", "serenity", "songbird", "tokio-tungstenite"]
-        }
-        "botge-control" => &["axum", "serenity", "songbird", "redb", "tokio-tungstenite"],
-        "botge" => &["redb"],
-        _ => &[],
-      };
+      let forbidden = forbidden_dependencies(name);
       assert!(
         !forbidden.contains(&target),
         "Infrastructure crossed a responsibility boundary: {name} -> {target}"

@@ -14,15 +14,20 @@ mod types;
 #[doc(inline)]
 pub use client::{ClientError, RoboticsClient};
 #[doc(inline)]
-pub use layout::{LayoutError, MAX_EMOTES, MIN_EMOTES, PlannedSlot, plan_layout};
+pub use layout::{
+  LayoutError, MAX_COLUMN_NUDGE_M, MAX_EMOTES, MAX_PARK_KICK_RAD_S, MIN_EMOTES, PlannedSlot,
+  legal_pick_orders, plan_layout, plan_layout_with_nudges,
+};
 #[doc(inline)]
-pub use physics::{fk_tcp, ik_tcp, jacobian_det_3d, pitch_inertia_det, verify_rollout};
+pub use physics::{
+  fk_tcp, ik_tcp, jacobian_det_3d, pitch_inertia_det, schedule_joint_cost, verify_rollout,
+};
 #[doc(inline)]
-pub use planner::{RolloutConfig, RolloutPlan, VerifiedRollout};
+pub use planner::{QuantumRolloutParams, RolloutConfig, RolloutPlan, VerifiedRollout};
 #[doc(inline)]
 pub use types::{
   ComposeItemRequest, ComposeRolloutRequest, ComposeRolloutResponse, Diagram, OutOfRange,
-  RenderMode, RoboticsError, Secret, Size, SlotOutcome,
+  QuantumTelemetryRequest, RenderMode, RoboticsError, Secret, Size, SlotOutcome,
 };
 
 // Keep native test allocation behavior aligned with the executable.

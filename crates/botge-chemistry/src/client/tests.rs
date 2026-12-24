@@ -28,6 +28,7 @@ fn sample_request() -> ReactRequest {
     overlay_pool_size: 2,
     exclude_base_indices: vec![],
     include_diagram: false,
+    quantum_huckel: None,
   }
 }
 

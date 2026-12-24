@@ -79,9 +79,14 @@ fn adds_bounded_quantum_options_only_when_configured() -> Result<()> {
   let quantum = commands.pointer("/3").cloned().unwrap_or_default();
   assert_eq!(quantum.get("name"), Some(&json!(quantum::NAME)));
   assert_eq!(quantum.get("contexts"), commands.pointer("/0/contexts"));
+  assert_eq!(
+    quantum.pointer("/options/0/name"),
+    Some(&json!(quantum::PAIR))
+  );
+  assert_eq!(quantum.pointer("/options/0/type"), Some(&json!(1)));
   for (index, name, max) in [(0, "steps", 6), (1, "size", 4)] {
     let option = quantum
-      .pointer(&format!("/options/{index}"))
+      .pointer(&format!("/options/0/options/{index}"))
       .cloned()
       .unwrap_or_default();
     assert_eq!(option.get("name"), Some(&json!(name)));
@@ -90,6 +95,39 @@ fn adds_bounded_quantum_options_only_when_configured() -> Result<()> {
     assert_eq!(option.get("max_value"), Some(&json!(max)));
     assert_eq!(option.get("required"), Some(&json!(false)));
   }
+  assert_eq!(
+    quantum.pointer("/options/1/name"),
+    Some(&json!(quantum::TALBOT))
+  );
+  assert_eq!(quantum.pointer("/options/1/type"), Some(&json!(1)));
+  assert_eq!(
+    quantum.pointer("/options/1/options/0/name"),
+    Some(&json!("emote"))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/0/required"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/0/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/1/name"),
+    Some(&json!("tau"))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/1/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/2/name"),
+    Some(&json!("diagram"))
+  );
+  assert_eq!(
+    quantum.pointer("/options/1/options/3/name"),
+    Some(&json!("size"))
+  );
   Ok(())
 }
 
@@ -104,14 +142,71 @@ fn adds_chemistry_options_only_when_configured() -> Result<()> {
   assert_eq!(commands.as_array().map(Vec::len), Some(4));
   let chem = commands.pointer("/3").cloned().unwrap_or_default();
   assert_eq!(chem.get("name"), Some(&json!(chemistry::NAME)));
-  assert_eq!(chem.pointer("/options/0/name"), Some(&json!("reactant_a")));
-  assert_eq!(chem.pointer("/options/0/autocomplete"), Some(&json!(true)));
-  assert_eq!(chem.pointer("/options/1/name"), Some(&json!("reactant_b")));
-  assert_eq!(chem.pointer("/options/2/name"), Some(&json!("condition")));
-  assert_eq!(chem.pointer("/options/2/autocomplete"), Some(&json!(true)));
-  assert_eq!(chem.pointer("/options/2/choices"), Some(&json!([])));
-  assert_eq!(chem.pointer("/options/3/name"), Some(&json!("size")));
-  assert_eq!(chem.pointer("/options/4/name"), Some(&json!("diagram")));
+  assert_eq!(
+    chem.pointer("/options/0/name"),
+    Some(&json!(chemistry::CLASSICAL))
+  );
+  assert_eq!(chem.pointer("/options/0/type"), Some(&json!(1)));
+  assert_eq!(
+    chem.pointer("/options/0/options/0/name"),
+    Some(&json!("reactant_a"))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/0/required"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/0/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/1/name"),
+    Some(&json!("reactant_b"))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/2/name"),
+    Some(&json!("condition"))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/2/autocomplete"),
+    Some(&json!(true))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/2/choices"),
+    Some(&json!([]))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/3/name"),
+    Some(&json!("size"))
+  );
+  assert_eq!(
+    chem.pointer("/options/0/options/4/name"),
+    Some(&json!("diagram"))
+  );
+  assert!(chem.pointer("/options/1").is_none());
+
+  let both = serde_json::to_value(definitions(&[NAMES[0], quantum::NAME, chemistry::NAME]))?;
+  let both_chem = both.pointer("/2").cloned().unwrap_or_default();
+  assert_eq!(
+    both_chem.pointer("/options/1/name"),
+    Some(&json!(chemistry::QUANTUM))
+  );
+  assert_eq!(
+    both_chem.pointer("/options/1/options/0/required"),
+    Some(&json!(false))
+  );
+  assert_eq!(
+    both_chem.pointer("/options/1/options/1/required"),
+    Some(&json!(false))
+  );
+  assert_eq!(
+    both_chem.pointer("/options/1/options/3/name"),
+    Some(&json!("trotter_steps"))
+  );
+  assert_eq!(
+    both_chem.pointer("/options/1/options/3/max_value"),
+    Some(&json!(4))
+  );
   Ok(())
 }
 
@@ -178,6 +273,42 @@ fn adds_gauge_subcommands_only_when_configured() -> Result<()> {
   assert_eq!(
     gauge.pointer("/options/1/options/4/max_value"),
     Some(&json!(8))
+  );
+  Ok(())
+}
+
+#[test]
+fn registers_robot_quantum_subcommand_only_with_quantum() -> Result<()> {
+  let solo = serde_json::to_value(definitions(&[NAMES[0], robotics::NAME]))?;
+  let solo_robot = solo.pointer("/1").cloned().unwrap_or_default();
+  assert_eq!(solo_robot.get("name"), Some(&json!(robotics::NAME)));
+  assert_eq!(
+    solo_robot.pointer("/options/0/name"),
+    Some(&json!(robotics::CLASSICAL))
+  );
+  assert!(solo_robot.pointer("/options/1").is_none());
+
+  let both = serde_json::to_value(definitions(&[NAMES[0], quantum::NAME, robotics::NAME]))?;
+  let both_robot = both.pointer("/2").cloned().unwrap_or_default();
+  assert_eq!(
+    both_robot.pointer("/options/0/name"),
+    Some(&json!(robotics::CLASSICAL))
+  );
+  assert_eq!(
+    both_robot.pointer("/options/1/name"),
+    Some(&json!(robotics::QUANTUM))
+  );
+  assert_eq!(
+    both_robot.pointer("/options/1/options/0/required"),
+    Some(&json!(false))
+  );
+  assert_eq!(
+    both_robot.pointer("/options/1/options/1/name"),
+    Some(&json!("pairs"))
+  );
+  assert_eq!(
+    both_robot.pointer("/options/1/options/2/name"),
+    Some(&json!("steps"))
   );
   Ok(())
 }

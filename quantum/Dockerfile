@@ -32,7 +32,9 @@ COPY --from=builder /app/.venv /app/.venv
 COPY LICENSE.txt /app/LICENSE.txt
 COPY quantum/qsharp.json /app/quantum/qsharp.json
 COPY quantum/src/BotgeQuantum.qs /app/quantum/src/BotgeQuantum.qs
+COPY quantum/depict.py /app/quantum/depict.py
 COPY quantum/server.py /app/quantum/server.py
+COPY sidecars/sidecar_app.py /app/quantum/sidecar_app.py
 COPY sidecars/sidecar_auth.py /app/quantum/sidecar_auth.py
 
 USER 65532:65532
