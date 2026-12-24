@@ -186,7 +186,7 @@ ios:
   - '.python-version'
   - '.github/ci-filters.yml'
   - '.github/workflows/ci.yml'
-  - '.github/workflows/_ci-ios.yml'
+  - '.github/workflows/ios.yml'
   - '.github/actions/ios-setup/**'
   - '.github/actions/python-setup/**'
 

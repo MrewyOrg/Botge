@@ -184,12 +184,6 @@ jobs:
         ${{ (github.event_name != 'pull_request' && github.event_name != 'push') ||
         github.event.pull_request.base.ref == 'main' }}
 
-  ios:
-    name: iOS
-    needs: changes
-    if: needs.changes.result == 'success' && needs.changes.outputs.ios == 'true'
-    uses: $/.github/workflows/_ci-ios.yml
-
   android:
     name: Android
     needs: changes
@@ -262,8 +256,7 @@ jobs:
 
   ci:
     name: CI
-    needs:
-      [check-pr-target, changes, web-go, rust, ios, android, windows, science, tooling, security]
+    needs: [check-pr-target, changes, web-go, rust, android, windows, science, tooling, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -278,12 +271,12 @@ jobs:
         with:
           no-dev: 'true'
 
-      - name: Render summary and require blocking stages to pass
+      - name: Render summary and require every stage to pass
         env:
           RESULTS: >-
             check-pr-target=${{ needs.check-pr-target.result }} changes=${{ needs.changes.result }}
-            web-go=${{ needs.web-go.result }} rust=${{ needs.rust.result }} ios=${{ needs.ios.result
-            }} android=${{ needs.android.result }} windows=${{ needs.windows.result }} science=${{
+            web-go=${{ needs.web-go.result }} rust=${{ needs.rust.result }} android=${{
+            needs.android.result }} windows=${{ needs.windows.result }} science=${{
             needs.science.result }} tooling=${{ needs.tooling.result }} security=${{
             needs.security.result }}
         run: |
@@ -296,12 +289,8 @@ jobs:
             case "$state" in
               success | skipped) ;;
               *)
-                if [ "$name" = 'ios' ]; then
-                  printf 'Optional CI stage %s ended as %s (non-blocking).\n' "$name" "$state" >&2
-                else
-                  printf 'CI stage %s ended as %s.\n' "$name" "$state" >&2
-                  status=1
-                fi
+                printf 'CI stage %s ended as %s.\n' "$name" "$state" >&2
+                status=1
                 ;;
             esac
           done

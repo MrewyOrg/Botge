@@ -1,22 +1,75 @@
-name: CI / iOS
+name: iOS
 
 on:
-  workflow_call:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [dev]
+  schedule:
+    - cron: '37 4 * * 0'
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group:
+    ios-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) ||
+    github.ref }}
+  cancel-in-progress: true
 
 defaults:
   run:
     shell: bash
 
 jobs:
+  check-pr-target:
+    if: github.event_name == 'pull_request'
+    uses: $/.github/workflows/_check-pr-target.yml
+    permissions: {}
+
+  changes:
+    name: Detect iOS changes
+    needs: check-pr-target
+    if: >-
+      always() && !cancelled() && (needs.check-pr-target.result == 'success' ||
+      needs.check-pr-target.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ios:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.ios || 'true' }}
+    steps:
+      - name: Sparse-checkout CI path filters
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci-filters.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Classify changed inputs
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        uses: dorny/paths-filter@v4.0.3
+        id: paths
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: .github/ci-filters.yml
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}
+
   # Standard macOS runners are free for public repositories; see docs/src/content/docs/hosting/production-contracts.md#cost-policy.
   # `xcode-27` is the standard-size preview image with Xcode 27 (`macos-latest` has only Xcode 26);
-  # never use its paid larger variant. Preview macOS jobs are advisory so failures do not block CI
-  # or Release / Validate.
+  # never use its paid larger variant. Preview macOS jobs are advisory and live outside ci.yml so
+  # failures or runner shortages never block CI or Release / Validate.
   ios:
     name: iOS lint, tests and coverage
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
     continue-on-error: true
@@ -61,6 +114,8 @@ jobs:
   # the app and its tests unsigned. Signed macOS tests run locally with `botge-dev ios mac-test`.
   macos:
     name: macOS build
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
     continue-on-error: true
