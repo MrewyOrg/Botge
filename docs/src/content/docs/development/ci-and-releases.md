@@ -52,7 +52,9 @@ across `quantum-proofs`, `chemistry-proofs`, `analysis-proofs`, `analysis2-proof
 suites as one matrix job (sharing the `proofs-rust` `target/release` cache with `--skip-rust-lint`,
 since `_ci-rust.yml` already checks `fmt` and `clippy` workspace-wide; pure-Lean `analysis2` skips
 Rust setup) and all five sidecars as one matrix job calling
-`.venv/bin/botge-dev quality sidecar <name>`.
+`.venv/bin/botge-dev quality sidecar <name>`. The `_ci-ios.yml` jobs (`iOS lint, tests and coverage`
+and `macOS build` on `xcode-27`) are advisory (`continue-on-error: true`) and optional for `CI` and
+`Release` to succeed.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
 restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL

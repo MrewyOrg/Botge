@@ -13,11 +13,13 @@ defaults:
 jobs:
   # Standard macOS runners are free for public repositories; see docs/src/content/docs/hosting/production-contracts.md#cost-policy.
   # `xcode-27` is the standard-size preview image with Xcode 27 (`macos-latest` has only Xcode 26);
-  # never use its paid larger variant.
+  # never use its paid larger variant. Preview macOS jobs are advisory so failures do not block CI
+  # or Release / Validate.
   ios:
     name: iOS lint, tests and coverage
     runs-on: xcode-27
     timeout-minutes: 60
+    continue-on-error: true
     env:
       BOTGE_IOS_DESTINATION: platform=iOS Simulator,name=iPhone 17e,OS=latest
     steps:
@@ -61,6 +63,7 @@ jobs:
     name: macOS build
     runs-on: xcode-27
     timeout-minutes: 30
+    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1

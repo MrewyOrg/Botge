@@ -278,7 +278,7 @@ jobs:
         with:
           no-dev: 'true'
 
-      - name: Render summary and require every stage to pass
+      - name: Render summary and require blocking stages to pass
         env:
           RESULTS: >-
             check-pr-target=${{ needs.check-pr-target.result }} changes=${{ needs.changes.result }}
@@ -296,8 +296,12 @@ jobs:
             case "$state" in
               success | skipped) ;;
               *)
-                printf 'CI stage %s ended as %s.\n' "$name" "$state" >&2
-                status=1
+                if [ "$name" = 'ios' ]; then
+                  printf 'Optional CI stage %s ended as %s (non-blocking).\n' "$name" "$state" >&2
+                else
+                  printf 'CI stage %s ended as %s.\n' "$name" "$state" >&2
+                  status=1
+                fi
                 ;;
             esac
           done
