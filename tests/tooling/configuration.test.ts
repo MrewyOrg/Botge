@@ -68,6 +68,16 @@ test('commit checks skip only Dependabot commits and listed merged commits', () 
       'chore(proofs): harden Lean and LaTeX checks, add 5-kernel verification, and refresh science docs'
     )
   ).toBe(false);
+  expect(
+    ignore?.(
+      'feat(quantum): add Part II Talbot revivals, metaplectic proofs, and /quantum-emote subcommands (#437)\n\n## Summary\n- item'
+    )
+  ).toBe(true);
+  expect(
+    ignore?.(
+      'feat(quantum): add Part II Talbot revivals, metaplectic proofs, and /quantum-emote subcommands'
+    )
+  ).toBe(false);
 });
 
 test('staged Rust and Go format only the selected files', () => {

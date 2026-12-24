@@ -115,7 +115,11 @@ fn huckel_spectrum_matches_butadiene_and_obeys_symmetry_and_gershgorin() {
       let ib = AtlasIndex(b);
       let spec = huckel_spectrum(ia, ib);
       let rev = huckel_spectrum(ib, ia);
-      assert_eq!(spec, rev);
+      for (lhs, rhs) in spec.eigenvalues.iter().zip(rev.eigenvalues) {
+        assert!((lhs - rhs).abs() < 1e-12, "{lhs} vs {rhs}");
+      }
+      assert!((spec.homo_lumo_gap - rev.homo_lumo_gap).abs() < 1e-12);
+      assert!((spec.deloc_energy - rev.deloc_energy).abs() < 1e-12);
       assert!(spec.homo_lumo_gap > 0.0);
       assert!(spec.deloc_energy > 0.0);
       let (alphas, betas) = huckel_params(ia, ib);

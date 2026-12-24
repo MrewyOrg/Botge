@@ -1,14 +1,12 @@
-//! Closed-form verification against the Lean-exported `orbital/proofs/spec.json`.
-
-use serde::Deserialize;
+//! Closed-form verification against the certified chaotic planar three-body scenario constants.
+//!
+//! Unit tests verify every constant here matches the Lean-exported `orbital/proofs/spec.json`
+//! so production and Docker builds do not embed files outside `crates/`.
 
 use crate::{
   OrbitalError, RenderMode, Scenario,
   types::{OrbitalRolloutResponse, decode_diagram, decode_media},
 };
-
-/// Embedded Lean-exported specification (Miri-safe: zero host file I/O).
-const SPEC_JSON: &str = include_str!("../../../orbital/proofs/spec.json");
 
 /// Number of gravitating bodies in the planar three-body problem.
 pub const NUM_BODIES: usize = 3;
@@ -28,28 +26,7 @@ const ANG_MOM_DRIFT_MAX: f64 = 1.0 / 1_000_000_000.0;
 /// Tolerance for matching initial invariants (`L0`, `H0`, `sundman_floor`).
 const INVARIANT_TOL: f64 = 1e-10;
 
-/// Raw JSON shape of `orbital/proofs/spec.json`.
-#[derive(Debug, Deserialize)]
-struct RawSpec {
-  scenarios: Vec<RawScenario>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RawScenario {
-  name: String,
-  masses: [String; 3],
-  positions: [[String; 2]; 3],
-  momenta: [[String; 2]; 3],
-  ang_mom: String,
-  kinetic: String,
-  inertia: String,
-  inertia_dot: String,
-  exact_energy: Option<String>,
-  sundman_floor_num: u128,
-  sundman_floor_den: u128,
-}
-
-/// Verified floating-point scenario specification parsed from `spec.json`.
+/// Verified floating-point scenario specification matching `orbital/proofs/spec.json`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScenarioSpec {
   /// Scenario identifier.
@@ -74,144 +51,65 @@ pub struct ScenarioSpec {
   pub sundman_floor: f64,
 }
 
-/// # Errors
-///
-/// Returns [`OrbitalError::Invalid`] if parsing fails, the denominator is zero, or any value is
-/// non-finite.
-fn parse_rat(text: &str) -> Result<f64, OrbitalError> {
-  if let Some((num_s, den_s)) = text.split_once('/') {
-    let num: f64 = num_s.parse().map_err(|_err| OrbitalError::Invalid)?;
-    let den: f64 = den_s.parse().map_err(|_err| OrbitalError::Invalid)?;
-    if den == 0.0 || !num.is_finite() || !den.is_finite() {
-      return Err(OrbitalError::Invalid);
-    }
-    Ok(num / den)
-  } else {
-    let value: f64 = text.parse().map_err(|_err| OrbitalError::Invalid)?;
-    if !value.is_finite() {
-      return Err(OrbitalError::Invalid);
-    }
-    Ok(value)
+const CLASSIC_SPEC: ScenarioSpec = ScenarioSpec {
+  scenario: Scenario::Classic,
+  masses: [1.0, 1.0, 1.0],
+  positions: [[-1.0, 0.0], [3.0 / 5.0, -4.0 / 5.0], [2.0 / 5.0, 4.0 / 5.0]],
+  momenta: [
+    [1.0 / 4.0, -1.0 / 4.0],
+    [-1.0 / 2.0, 1.0 / 5.0],
+    [1.0 / 4.0, 1.0 / 20.0],
+  ],
+  ang_mom: -21.0 / 100.0,
+  kinetic: 6.0 / 25.0,
+  inertia: 14.0 / 5.0,
+  inertia_dot: -57.0 / 50.0,
+  exact_energy: None,
+  sundman_floor: 21_609.0 / 16_000_000_000_000.0,
+};
+
+const PYTHAGOREAN_SPEC: ScenarioSpec = ScenarioSpec {
+  scenario: Scenario::Pythagorean,
+  masses: [3.0, 4.0, 5.0],
+  positions: [[1.0, 3.0], [-2.0, -1.0], [1.0, -1.0]],
+  momenta: [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]],
+  ang_mom: 0.0,
+  kinetic: 0.0,
+  inertia: 60.0,
+  inertia_dot: 0.0,
+  exact_energy: Some(-769.0 / 60.0),
+  sundman_floor: 0.0,
+};
+
+const UNSTABLE_LAGRANGE_SPEC: ScenarioSpec = ScenarioSpec {
+  scenario: Scenario::UnstableLagrange,
+  masses: [1.0, 1.0, 1.0],
+  positions: [
+    [1.0, 0.0],
+    [-1.0 / 2.0, 97.0 / 112.0],
+    [-1.0 / 2.0, -97.0 / 112.0],
+  ],
+  momenta: [
+    [1.0 / 25.0, 19.0 / 25.0],
+    [-1899.0 / 2800.0, -19.0 / 50.0],
+    [1787.0 / 2800.0, -19.0 / 50.0],
+  ],
+  ang_mom: 357_523.0 / 156_800.0,
+  kinetic: 1_360_469.0 / 1_568_000.0,
+  inertia: 18_817.0 / 6_272.0,
+  inertia_dot: 3.0 / 25.0,
+  exact_energy: None,
+  sundman_floor: 16_338_641_492_299_436.0 / 870_455_804_166_144e6,
+};
+
+/// Returns the certified scenario specification matching `orbital/proofs/spec.json`.
+#[must_use]
+pub const fn certified_spec(scenario: Scenario) -> ScenarioSpec {
+  match scenario {
+    Scenario::Classic => CLASSIC_SPEC,
+    Scenario::Pythagorean => PYTHAGOREAN_SPEC,
+    Scenario::UnstableLagrange => UNSTABLE_LAGRANGE_SPEC,
   }
-}
-
-/// # Errors
-///
-/// Returns [`OrbitalError::Invalid`] if either coordinate cannot be parsed as a finite rational.
-fn parse_pair(pair: &[String; 2]) -> Result<[f64; 2], OrbitalError> {
-  Ok([parse_rat(&pair[0])?, parse_rat(&pair[1])?])
-}
-
-/// Loads the certified specification for `scenario` from the embedded `spec.json`.
-///
-/// # Errors
-///
-/// Returns [`OrbitalError::Invalid`] if the embedded specification cannot be parsed or lacks
-/// `scenario`.
-pub fn certified_spec(scenario: Scenario) -> Result<ScenarioSpec, OrbitalError> {
-  load_spec(SPEC_JSON, scenario)
-}
-
-/// Parses a `spec.json` payload for `scenario`.
-///
-/// # Errors
-///
-/// Returns [`OrbitalError::Invalid`] if JSON parsing fails, `scenario` is absent, or any rational
-/// field is malformed.
-fn load_spec(json: &str, scenario: Scenario) -> Result<ScenarioSpec, OrbitalError> {
-  let raw: RawSpec = serde_json::from_str(json).map_err(|_err| OrbitalError::Invalid)?;
-  let entry = raw
-    .scenarios
-    .into_iter()
-    .find(|item| item.name == scenario.as_str())
-    .ok_or(OrbitalError::Invalid)?;
-  let floor = u128_to_f64(entry.sundman_floor_num) / u128_to_f64(entry.sundman_floor_den);
-  let exact_energy = entry.exact_energy.as_deref().map(parse_rat).transpose()?;
-  let masses = parse_triplet(&entry.masses)?;
-  let positions = parse_pairs(&entry.positions)?;
-  let momenta = parse_pairs(&entry.momenta)?;
-  let [ang_mom, kinetic, inertia, inertia_dot] = parse_scalars(&[
-    &entry.ang_mom,
-    &entry.kinetic,
-    &entry.inertia,
-    &entry.inertia_dot,
-  ])?;
-  Ok(ScenarioSpec {
-    scenario,
-    masses,
-    positions,
-    momenta,
-    ang_mom,
-    kinetic,
-    inertia,
-    inertia_dot,
-    exact_energy,
-    sundman_floor: floor,
-  })
-}
-
-/// # Errors
-///
-/// Returns [`OrbitalError::Invalid`] if any entry cannot be parsed as a finite rational.
-fn parse_triplet(values: &[String; 3]) -> Result<[f64; 3], OrbitalError> {
-  Ok([
-    parse_rat(&values[0])?,
-    parse_rat(&values[1])?,
-    parse_rat(&values[2])?,
-  ])
-}
-
-/// # Errors
-///
-/// Returns [`OrbitalError::Invalid`] if any coordinate pair cannot be parsed.
-fn parse_pairs(values: &[[String; 2]; 3]) -> Result<[[f64; 2]; 3], OrbitalError> {
-  Ok([
-    parse_pair(&values[0])?,
-    parse_pair(&values[1])?,
-    parse_pair(&values[2])?,
-  ])
-}
-
-/// # Errors
-///
-/// Returns [`OrbitalError::Invalid`] if any scalar string cannot be parsed.
-fn parse_scalars(values: &[&str; 4]) -> Result<[f64; 4], OrbitalError> {
-  Ok([
-    parse_rat(values[0])?,
-    parse_rat(values[1])?,
-    parse_rat(values[2])?,
-    parse_rat(values[3])?,
-  ])
-}
-
-/// Converts a `u128` certificate numerator or denominator to `f64` without casts.
-fn u128_to_f64(value: u128) -> f64 {
-  let [
-    b0,
-    b1,
-    b2,
-    b3,
-    b4,
-    b5,
-    b6,
-    b7,
-    b8,
-    b9,
-    b10,
-    b11,
-    b12,
-    b13,
-    b14,
-    b15,
-  ] = value.to_le_bytes();
-  let l0 = f64::from(u32::from_le_bytes([b0, b1, b2, b3]));
-  let l1 = f64::from(u32::from_le_bytes([b4, b5, b6, b7]));
-  let l2 = f64::from(u32::from_le_bytes([b8, b9, b10, b11]));
-  let l3 = f64::from(u32::from_le_bytes([b12, b13, b14, b15]));
-  l3.mul_add(
-    2f64.powi(96),
-    l2.mul_add(2f64.powi(64), l1.mul_add(2f64.powi(32), l0)),
-  )
 }
 
 /// Checks closed-form initial invariants of a [`ScenarioSpec`].
@@ -281,7 +179,7 @@ pub(crate) fn verify_and_decode_media(
   if response.scenario != expected {
     return Err(OrbitalError::Invalid);
   }
-  let spec = certified_spec(expected)?;
+  let spec = certified_spec(expected);
   verify_spec_invariants(&spec)?;
   let exact_energy_ok = spec
     .exact_energy
