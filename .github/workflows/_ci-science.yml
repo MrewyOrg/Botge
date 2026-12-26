@@ -21,6 +21,9 @@ on:
       analysis2-proofs:
         type: boolean
         default: false
+      analysis3-proofs:
+        type: boolean
+        default: false
       analysis:
         type: boolean
         default: false
@@ -73,6 +76,7 @@ jobs:
           CHEMISTRY_PROOFS: ${{ inputs.chemistry-proofs }}
           ANALYSIS_PROOFS: ${{ inputs.analysis-proofs }}
           ANALYSIS2_PROOFS: ${{ inputs.analysis2-proofs }}
+          ANALYSIS3_PROOFS: ${{ inputs.analysis3-proofs }}
           ROBOTICS_PROOFS: ${{ inputs.robotics-proofs }}
           ORBITAL_PROOFS: ${{ inputs.orbital-proofs }}
           PQC_PROOFS: ${{ inputs.pqc-proofs }}
@@ -88,6 +92,7 @@ jobs:
               --arg chemistry "$CHEMISTRY_PROOFS" \
               --arg analysis "$ANALYSIS_PROOFS" \
               --arg analysis2 "$ANALYSIS2_PROOFS" \
+              --arg analysis3 "$ANALYSIS3_PROOFS" \
               --arg robotics "$ROBOTICS_PROOFS" \
               --arg orbital "$ORBITAL_PROOFS" \
               --arg pqc "$PQC_PROOFS" '[
@@ -99,6 +104,8 @@ jobs:
                  lean_dir: "analysis/proofs/lean", extras: "analysis", timeout: 120},
                 {enabled: $analysis2, name: "analysis2", label: "Analysis Book Two proofs",
                  lean_dir: "analysis2/proofs/lean", extras: "", timeout: 120},
+                {enabled: $analysis3, name: "analysis3", label: "Analysis Book Three proofs",
+                 lean_dir: "analysis3/proofs/lean", extras: "", timeout: 180},
                 {enabled: $robotics, name: "robotics", label: "Robotics proofs",
                  lean_dir: "robotics/proofs/lean", extras: "robotics", timeout: 120},
                 {enabled: $orbital, name: "orbital", label: "Orbital proofs",
@@ -133,8 +140,8 @@ jobs:
     needs: plan
     if: >-
       inputs.quantum-proofs || inputs.chemistry-proofs || inputs.analysis-proofs ||
-      inputs.analysis2-proofs || inputs.robotics-proofs || inputs.orbital-proofs ||
-      inputs.pqc-proofs
+      inputs.analysis2-proofs || inputs.analysis3-proofs || inputs.robotics-proofs ||
+      inputs.orbital-proofs || inputs.pqc-proofs
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
@@ -149,7 +156,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Rust
-        if: matrix.name != 'analysis2'
+        if: matrix.name != 'analysis2' && matrix.name != 'analysis3'
         uses: $/.github/actions/rust-setup
         with:
           cache-name: proofs-rust

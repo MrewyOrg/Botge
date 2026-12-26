@@ -1,0 +1,73 @@
+/-
+Copyright (c) 2026 MrewyOrg. All rights reserved.
+Released under the MIT license as described in the file LICENSE.txt.
+Authors: Mrewy
+-/
+module
+
+public import BotgeAnalysis3Lean.Core.LayerCake
+public import BotgeAnalysis3Lean.Core.Marcinkiewicz
+public import BotgeAnalysis3Lean.Core.YoungMinkowski
+public import BotgeAnalysis3Lean.Core.Khintchine
+public import BotgeAnalysis3Lean.Core.TorusGeometry
+public import BotgeAnalysis3Lean.Core.HardyLittlewood
+public import BotgeAnalysis3Lean.Core.DyadicCubes
+public import BotgeAnalysis3Lean.Core.CalderonZygmund
+public import BotgeAnalysis3Lean.LittlewoodPaley.PeriodicDistributions
+public import BotgeAnalysis3Lean.LittlewoodPaley.PoissonSummation
+public import BotgeAnalysis3Lean.LittlewoodPaley.DyadicPartition
+public import BotgeAnalysis3Lean.LittlewoodPaley.Bernstein
+public import BotgeAnalysis3Lean.LittlewoodPaley.HormanderKernel
+public import BotgeAnalysis3Lean.LittlewoodPaley.MihlinHormander
+public import BotgeAnalysis3Lean.LittlewoodPaley.RieszTransforms
+public import BotgeAnalysis3Lean.LittlewoodPaley.SquareFunctionCore
+public import BotgeAnalysis3Lean.LittlewoodPaley.SquareFunction
+public import BotgeAnalysis3Lean.Besov.DiscreteBesov
+public import BotgeAnalysis3Lean.Besov.BesovSpace
+public import BotgeAnalysis3Lean.Besov.BesovLifting
+public import BotgeAnalysis3Lean.Besov.BesovEmbeddings
+public import BotgeAnalysis3Lean.Besov.HolderZygmundKernel
+public import BotgeAnalysis3Lean.Besov.HolderZygmund
+public import BotgeAnalysis3Lean.Besov.BesovDualityCore
+public import BotgeAnalysis3Lean.Besov.BesovDuality
+public import BotgeAnalysis3Lean.TriebelLizorkin.Rearrangement
+public import BotgeAnalysis3Lean.TriebelLizorkin.WeightedMaximal
+public import BotgeAnalysis3Lean.TriebelLizorkin.FeffermanStein
+public import BotgeAnalysis3Lean.TriebelLizorkin.PeetreMaximal
+public import BotgeAnalysis3Lean.TriebelLizorkin.TriebelLizorkinNorm
+public import BotgeAnalysis3Lean.TriebelLizorkin.TriebelLizorkinSpace
+public import BotgeAnalysis3Lean.TriebelLizorkin.JawerthFrankeCore
+public import BotgeAnalysis3Lean.TriebelLizorkin.JawerthFranke
+public import BotgeAnalysis3Lean.TriebelLizorkin.ScaleIdentifications
+public import BotgeAnalysis3Lean.Paradifferential.BonyParaproductCore
+public import BotgeAnalysis3Lean.Paradifferential.BonyParaproduct
+public import BotgeAnalysis3Lean.Paradifferential.MultivariateCalculus
+public import BotgeAnalysis3Lean.Paradifferential.MoserCalculus
+public import BotgeAnalysis3Lean.Paradifferential.MoserComposition
+public import BotgeAnalysis3Lean.Paradifferential.Paralinearization
+public import BotgeAnalysis3Lean.Paradifferential.MetivierSpace
+public import BotgeAnalysis3Lean.Paradifferential.MetivierAlgebra
+public import BotgeAnalysis3Lean.Paradifferential.ElementarySymbol
+public import BotgeAnalysis3Lean.Paradifferential.Symbols
+public import BotgeAnalysis3Lean.Paradifferential.ParaQuantization
+public import BotgeAnalysis3Lean.Paradifferential.ParaCompositionCore
+public import BotgeAnalysis3Lean.Paradifferential.ParaComposition
+public import BotgeAnalysis3Lean.Paradifferential.ParaAdjointTaylor
+public import BotgeAnalysis3Lean.Paradifferential.ParaAdjointCore
+public import BotgeAnalysis3Lean.Paradifferential.ParaAdjoint
+public import BotgeAnalysis3Lean.Paradifferential.SymbolicCalculusCore
+public import BotgeAnalysis3Lean.Paradifferential.SymbolicCalculus
+public import BotgeAnalysis3Lean.Paradifferential.MetivierInversion
+public import BotgeAnalysis3Lean.Paradifferential.EllipticInversion
+public import BotgeAnalysis3Lean.Paradifferential.EllipticParametrix
+public import BotgeAnalysis3Lean.Paradifferential.PeriodicLift
+public import BotgeAnalysis3Lean.Paradifferential.EllipticRegularity
+public import BotgeAnalysis3Lean.Paper
+
+/-!
+# BotgeAnalysis3Lean
+
+Root library module publicly re-exporting all formalizations of Analysis Book Three
+(modern harmonic analysis, Littlewood–Paley theory, Besov and Triebel–Lizorkin spaces,
+and Bony's paradifferential calculus on the unit `n`-torus `𝕋ⁿ`).
+-/

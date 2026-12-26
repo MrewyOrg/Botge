@@ -107,6 +107,9 @@ jobs:
       analysis2-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.analysis2-proofs || 'true' }}
+      analysis3-proofs:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.analysis3-proofs || 'true' }}
       analysis:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.analysis || 'true' }}
@@ -206,8 +209,9 @@ jobs:
       || needs.changes.outputs.analysis == 'true' || needs.changes.outputs.robotics-proofs == 'true'
       || needs.changes.outputs.robotics == 'true' || needs.changes.outputs.orbital-proofs == 'true'
       || needs.changes.outputs.orbital == 'true' || needs.changes.outputs.pqc-proofs == 'true' ||
-      needs.changes.outputs.analysis2-proofs == 'true' || needs.changes.outputs.core-proofs ==
-      'true' || needs.changes.outputs.latex == 'true')
+      needs.changes.outputs.analysis2-proofs == 'true' || needs.changes.outputs.analysis3-proofs ==
+      'true' || needs.changes.outputs.core-proofs == 'true' || needs.changes.outputs.latex ==
+      'true')
     uses: $/.github/workflows/_ci-science.yml
     with:
       full:
@@ -219,6 +223,7 @@ jobs:
       chemistry: ${{ needs.changes.outputs.chemistry == 'true' }}
       analysis-proofs: ${{ needs.changes.outputs.analysis-proofs == 'true' }}
       analysis2-proofs: ${{ needs.changes.outputs.analysis2-proofs == 'true' }}
+      analysis3-proofs: ${{ needs.changes.outputs.analysis3-proofs == 'true' }}
       analysis: ${{ needs.changes.outputs.analysis == 'true' }}
       robotics-proofs: ${{ needs.changes.outputs.robotics-proofs == 'true' }}
       robotics: ${{ needs.changes.outputs.robotics == 'true' }}

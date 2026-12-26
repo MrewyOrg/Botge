@@ -16,8 +16,9 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
 [activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
 [chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md),
-[analysis2/AGENTS.md](analysis2/AGENTS.md), [robotics/AGENTS.md](robotics/AGENTS.md),
-[orbital/AGENTS.md](orbital/AGENTS.md), and [pqc/AGENTS.md](pqc/AGENTS.md).
+[analysis2/AGENTS.md](analysis2/AGENTS.md), [analysis3/AGENTS.md](analysis3/AGENTS.md),
+[robotics/AGENTS.md](robotics/AGENTS.md), [orbital/AGENTS.md](orbital/AGENTS.md), and
+[pqc/AGENTS.md](pqc/AGENTS.md).
 
 ## Boundaries
 
@@ -157,6 +158,12 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   Rust crate, no numerical certificates), run via `botge-dev proofs analysis2` (`--paranoid`
   optional) ([guide](analysis2/README.md), [rules](analysis2/AGENTS.md),
   [spec](analysis2/docs/botge-analysis2.tex)).
+- `analysis3/` & `analysis3/proofs/`: pure-abstraction Lean 4/Mathlib formalization of modern
+  harmonic analysis, Littlewood–Paley theory, Besov and Triebel–Lizorkin spaces, and Bony
+  paradifferential calculus on `𝕋ⁿ` (no command, no sidecar, no Rust crate, no numerical
+  certificates), run via `botge-dev proofs analysis3` (`--paranoid` optional)
+  ([guide](analysis3/README.md), [rules](analysis3/AGENTS.md),
+  [spec](analysis3/docs/botge-analysis3.tex)).
 - `robotics/` & `robotics/proofs/`: CPU-only MuJoCo emote-compose sidecar and zero-backdoor Lean
   4/SymPy+Z3/mpmath proofs for the 5-DOF compose arm, run via `botge-dev proofs robotics`
   (`--paranoid` optional) ([guide](robotics/README.md), [rules](robotics/AGENTS.md),

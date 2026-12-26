@@ -1,0 +1,3079 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\hypersetup{%
+  pdftitle={Modern Harmonic Analysis and Paradifferential Calculus on the n-Torus: An Explanatory Monograph},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Explanatory companion monograph covering Marcinkiewicz interpolation, Young, Minkowski, %
+    and Khintchine inequalities, Hardy-Littlewood maximal theory, Calderon-Zygmund singular %
+    integrals, periodic distributions and Poisson summation, Littlewood-Paley theory, %
+    Mihlin-Hormander multipliers, Besov and Holder-Zygmund spaces, Fefferman-Stein and %
+    Triebel-Lizorkin spaces, Bony paraproducts, paralinearization, and toroidal %
+    paradifferential elliptic regularity},%
+  pdfkeywords={harmonic analysis, Littlewood-Paley theory, Mihlin-Hormander multipliers, %
+    Calderon-Zygmund operators, Marcinkiewicz interpolation, Besov spaces, Holder-Zygmund spaces, %
+    Triebel-Lizorkin spaces, Fefferman-Stein inequality, Bony paraproduct, paralinearization, %
+    paradifferential calculus, nonlinear elliptic regularity, explanatory monograph}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Schw}{\mathcal{S}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\Op}{\operatorname{Op}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+\theoremstyle{plain}
+\SharedTheorem{lemma}{Lemma}{Lemmas}
+
+\title{Modern Harmonic Analysis and Paradifferential Calculus\\on the \( n \)-Torus: An Explanatory Monograph}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This explanatory monograph is a self-contained, graduate-level companion to Analysis
+Book~Three on the unit \( n \)-torus \( \T^n = {(\R/\Z)}^n \). Moving beyond the
+Hilbert-space \( L^2 \) and Hodge\textendash{}Dirac theory of Book~Two, we develop
+non-Hilbertian and nonlinear harmonic analysis from first principles: layer-cake formulas
+and Marcinkiewicz interpolation, Young, Minkowski, and Khintchine inequalities, the
+Hardy\textendash{}Littlewood maximal theorem, and Hilbert-valued
+Calder\'on\textendash{}Zygmund singular integrals. Building on these foundations, we
+construct periodic distributions via multidimensional Poisson summation, prove Bernstein
+inequalities, the sharp \( \lfloor n/2 \rfloor + 1 \) Mihlin\textendash{}H\"ormander
+multiplier theorem, and the Littlewood\textendash{}Paley square-function equivalence. We
+then develop Besov spaces \( B^s_{p,q}(\T^n) \) (completeness, embeddings,
+H\"older\textendash{}Zygmund characterization, duality), Triebel\textendash{}Lizorkin
+spaces \( F^s_{p,q}(\T^n) \) via the Fefferman\textendash{}Stein maximal inequality, and
+Bony's paraproduct, paralinearization, and \( \Gamma^m_r(\T^n) \) paradifferential
+calculus, culminating in Bony's nonlinear elliptic regularity theorem. Each chapter pairs
+geometric intuition, low-dimensional examples, and failure modes with complete proofs.
+Appendix~A records the audited \texttt{BotgeAnalysis3Lean} formal proof inventory
+(58 compiled library submodules, 5{,}152 theorems, and 903 definitions using only
+\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}), paired with the
+companion formal specification \texttt{botge-analysis3.tex}.
+\end{abstract}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\section*{Preface and How to Read This Book}
+\addcontentsline{toc}{section}{Preface and How to Read This Book}
+\markboth{Preface and How to Read This Book}{}
+
+Book~One treated Euclidean harmonic path integrals and lattice gauge theory; Book~Two
+developed linear Hilbert-space Hodge\textendash{}Dirac, Sobolev, and K\"ahler theory on
+\( \T^n \). Both lived comfortably inside \( L^2 \), where Plancherel's theorem turns
+convolution into multiplication and every orthogonal projection has norm one.
+Nonlinear partial differential equations refuse to stay in \( L^2 \): products leave
+\( L^2 \), smooth compositions interact across frequency scales, and classical
+H\"older, Sobolev, and \( L^p \) spaces require genuinely real-variable tools.
+
+This monograph follows the same hybrid graduate-textbook rhythm as Book~Two. Every
+chapter provides:
+\begin{enumerate}
+  \item \textbf{Motivation, examples, and failure modes.} Concrete one- and
+        two-dimensional calculations showing why sharp exponents, dyadic smoothing, and
+        cancellations are indispensable.
+  \item \textbf{Supporting definitions and intermediate lemmas.} Every constant,
+        covering factor, frequency cutoff, and norm equivalence is written out explicitly.
+  \item \textbf{Self-contained proofs.} All 19 main theorems (Theorems~0.1\textendash{}4.4)
+        are proved with transparent mechanisms and machine-checked end-to-end in Lean~4
+        with Mathlib~\cite{deMouraUllrich2021,Mathlib2020}.
+  \item \textbf{Structural bridges.} Closing remarks explain how each chapter supplies
+        exactly the estimates consumed by the next layer.
+\end{enumerate}
+
+The main chapters contain pure mathematics only. Appendix~A collects the audited formal
+proof inventory mapping all 19 main theorems and the Riesz-transform corollary to
+\texttt{BotgeAnalysis3Lean.Paper} and \texttt{analysis3/proofs/spec.json}.
+
+\subsection*{Notation and Conventions}
+
+{\Cref{tab:notation}} records the notation fixed throughout this book. The unit
+\( n \)-torus \( \T^n = {(\R/\Z)}^n \) carries normalized Haar measure \( \mu \)
+(\( \mu(\T^n) = 1 \)) and quotient Euclidean distance
+\( d(x, y) = \inf_{k \in \Z^n} \abs{x - y + k} \).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lp{10.4cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+\( \T^n = {(\R/\Z)}^n \), \( \mu \) & Unit-period \( n \)-torus with normalized Haar measure \( \mu(\T^n) = 1 \) \\
+\( d(x, y) \), \( B(x, r) \) & Quotient distance \( \inf_{k \in \Z^n} \abs{x - y + k} \) and open ball of radius \( r \) \\
+\( \widehat{f}(m) \), \( \langle\xi\rangle \) & Fourier coefficient \( \int_{\T^n} f(x) e^{-2\pi i m \cdot x}\, d\mu(x) \) and \( {(1 + \abs{\xi}^2)}^{1/2} \) \\
+\( M f(x) \) & Periodic Hardy\textendash{}Littlewood maximal function on balls \( 0 < r \le 1/2 \) \\
+\( \Schw(\R^n) \), \( \D'(\T^n) \) & Schwartz space on \( \R^n \) and periodic distributions on \( \T^n \) \\
+\( \Delta_j \), \( S_j \) & Smooth Littlewood\textendash{}Paley dyadic block (\( j \ge -1 \)) and partial sum \( \sum_{k < j} \Delta_k \) \\
+\( J^\sigma = {(1 - \Delta)}^{\sigma/2} \) & Bessel potential operator with multiplier \( {(1 + {(2\pi)}^2 \abs{m}^2)}^{\sigma/2} \) \\
+\( B^s_{p,q}(\T^n) \), \( C_*^s(\T^n) \) & Periodic Besov space and H\"older\textendash{}Zygmund space \( B^s_{\infty,\infty}(\T^n) \) \\
+\( F^s_{p,q}(\T^n) \) & Periodic Triebel\textendash{}Lizorkin space (\( 1 < p < \infty \), \( 1 < q \le \infty \)) \\
+\( T_a u \), \( R(a, u) \) & Bony paraproduct and resonant remainder \\
+\( \Gamma^m_r(\T^n) \) & Paradifferential symbol class of order \( m \) and regularity \( C_*^r(\T^n) \) \\
+\( a \#_r b \), \( a^{*_r} \) & Truncated symbolic composition and formal adjoint of order \( r \) \\
+\( p' \), \( q' \) & H\"older conjugates satisfying \( 1/p + 1/p' = 1 \) and \( 1/q + 1/q' = 1 \) \\
+\bottomrule
+\end{tabular}
+\caption{Core notation and conventions used throughout Analysis Book~Three.}%
+\label{tab:notation}
+\end{table}
+
+\section*{Introduction: From \texorpdfstring{\( L^2 \)}{L2} Geometry to Nonlinear Microlocal Analysis}
+\addcontentsline{toc}{section}{Introduction: From L2 Geometry to Nonlinear Microlocal Analysis}
+\markboth{Introduction}{}
+
+The transition from linear \( L^2 \) analysis to modern harmonic analysis and
+paradifferential calculus rests on five interlocking ideas~\cite{Stein1970,Triebel1983,Grafakos2014,BahouriCheminDanchin2011}:
+\begin{enumerate}
+  \item \emph{Real-variable control of singular operators.} Neither the maximal operator
+        nor the periodic Hilbert transform is bounded on \( L^1(\T^n) \). Replacing strong
+        \( L^1 \) estimates by weak-type \( (1,1) \) inequalities via covering lemmas and
+        the Calder\'on\textendash{}Zygmund decomposition unlocks every \( L^p \) space
+        (\( 1 < p < \infty \)) through Marcinkiewicz interpolation.
+  \item \emph{Smooth dyadic localization.} Sharp Fourier cutoffs fail on \( L^p(\T) \) as
+        \( p \to 1, \infty \) in higher dimensions (the ball multiplier theorem fails for
+        \( n \ge 2 \)). Smooth radial partitions \( \chi + \sum_{j \ge 0} \varphi(2^{-j}\xi) = 1 \)
+        yield uniformly \( L^p \)-bounded blocks \( \Delta_j \), Poisson-periodized
+        Schwartz kernels, Bernstein scaling laws, and the square-function equivalence.
+  \item \emph{Unified function-space scales.} Measuring \( {(\Delta_j u)}_{j \ge -1} \) in
+        \( \ell^q(L^p) \) produces Besov spaces \( B^s_{p,q}(\T^n) \), while measuring it in
+        \( L^p(\ell^q) \) produces Triebel\textendash{}Lizorkin spaces \( F^s_{p,q}(\T^n) \).
+        Together they unify \( L^p \), \( H^{s,p} \), \( W^{k,p} \), H\"older spaces
+        \( C^{k,\alpha} \), and Zygmund's class \( \Lambda_* \).
+  \item \emph{Vector-valued maximal dominance.} Reversing the order of integration in
+        \( F^s_{p,q} \) replaces scalar boundedness with the Fefferman\textendash{}Stein
+        inequality~\cite{FeffermanStein1971} and Peetre maximal bounds, enabling multiplier
+        invariance and Jawerth\textendash{}Franke embeddings~\cite{Jawerth1977,Franke1986}.
+  \item \emph{Bony paralinearization and paradifferential symbols.} Splitting products into
+        low-high, high-low, and high-high interactions~\cite{Bony1981,Metivier2008}
+        isolates the exact linear principal part of a nonlinear PDE even at finite H\"older
+        regularity \( C^{2,r}(\T^n) \), yielding a symbolic calculus and elliptic bootstrap.
+\end{enumerate}
+
+{\Cref{fig:book-roadmap}} summarizes the dependency flow across the five mathematical
+chapters and Appendix~A\@.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[%
+  box/.style={%
+    draw=BotgeMark,
+    fill=BotgeSurface,
+    text=BotgeInk,
+    rounded corners=3pt,
+    line width=0.8pt,
+    text width=4.6cm,
+    minimum height=1.25cm,
+    inner xsep=4pt,
+    inner ysep=4pt,
+    align=center,
+    font=\footnotesize
+  },
+  arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.8pt}
+]
+  \node[box] (ch1) at (0, 0) {\textbf{Chapter~1: Core (Part~0)}\\Marcinkiewicz, Young/Khintchine,\\maximal \& CZ singular integrals};
+  \node[box] (ch2) at (6.0, 0) {\textbf{Chapter~2: Part~I}\\Distributions, Poisson summation,\\Mihlin\textendash{}H\"ormander \& LP square fn.};
+  \node[box] (ch3) at (0, -2.25) {\textbf{Chapter~3: Part~II}\\Besov spaces \( B^s_{p,q}(\T^n) \),\\embeddings, \( C_*^s \), duality};
+  \node[box] (ch4) at (6.0, -2.25) {\textbf{Chapter~4: Part~III}\\Fefferman\textendash{}Stein, Peetre,\\Triebel\textendash{}Lizorkin \( F^s_{p,q}(\T^n) \)};
+  \node[box, text width=6.4cm] (ch5) at (3.0, -4.5) {\textbf{Chapter~5: Part~IV (Capstone)}\\Bony paraproduct, paralinearization,\\\( \Gamma^m_r(\T^n) \) calculus \& nonlinear elliptic regularity};
+  \node[box, text width=6.4cm] (app) at (3.0, -6.55) {\textbf{Appendix~A: Formal Proof Inventory}\\58 library modules (5{,}152 thm, 903 def)};
+
+  \draw[arr] (ch1) -- (ch2);
+  \draw[arr] (ch2) -- (ch3);
+  \draw[arr] (ch2) -- (ch4);
+  \draw[arr] (ch1.south east) -- (ch4.north west);
+  \draw[arr] (ch3) -- (ch4);
+  \draw[arr] (ch3) -- (ch5);
+  \draw[arr] (ch4) -- (ch5);
+  \draw[arr] (ch5) -- (app);
+\end{tikzpicture}
+\caption{Chapter dependency architecture of Analysis Book~Three, moving from real-variable
+singular integral theory to Bony's nonlinear elliptic regularity on \( \T^n \).}%
+\label{fig:book-roadmap}
+\end{figure}
+
+\clearpage
+\section{Real-Variable Foundations, Interpolation, and Singular Integrals}
+\sectionmark{Real-Variable Foundations and Singular Integrals}
+
+Hilbert-space arguments collapse the moment we leave \( p = 2 \). This chapter assembles
+the four real-variable pillars that power every \( L^p \), Besov, and Triebel\textendash{}Lizorkin
+estimate in the rest of the book: real interpolation, convolution and Rademacher
+inequalities, maximal covering theory, and Calder\'on\textendash{}Zygmund singular
+integrals.
+
+\subsection{Motivation, Warm-Up, and Failure Modes}
+
+\textbf{Failure of strong \( (1,1) \) bounds.} On \( \T = \R/\Z \), take the approximate
+identity \( f_\varepsilon(x) = {(2\varepsilon)}^{-1} \mathbf{1}_{(-\varepsilon,\varepsilon)}(x) \)
+with \( \norm{f_\varepsilon}_{L^1(\T)} = 1 \). For any \( \varepsilon < \abs{x} \le 1/4 \),
+the ball \( B(x, 2\abs{x}) \) contains \( (-\varepsilon,\varepsilon) \), so
+\[
+  M f_\varepsilon(x) \ge \frac{1}{4\abs{x}} \int_{B(x,2\abs{x})} f_\varepsilon(y)\, dy
+  = \frac{1}{4\abs{x}}.
+\]
+Hence \( \norm{M f_\varepsilon}_{L^1(\T)} \ge 2 \int_\varepsilon^{1/4} {(4x)}^{-1}\, dx
+= \tfrac{1}{2} \ln(1/(4\varepsilon)) \to \infty \) as \( \varepsilon \to 0 \).
+By contrast, the level set \( \{M f_\varepsilon > \lambda \} \) has measure
+\( \le C \lambda^{-1} = C \lambda^{-1} \norm{f_\varepsilon}_{L^1} \) uniformly in
+\( \varepsilon \). The exact same logarithmic blow-up affects the periodic Hilbert
+transform \( H f_\varepsilon(x) \approx {(\pi x)}^{-1} \). Weak-type \( (1,1) \) is the
+natural endpoint; interpolation then restores strong-type \( (p,p) \) for all
+\( 1 < p < \infty \).
+
+\textbf{Why Hilbert-valued kernels?} To prove both the Littlewood\textendash{}Paley square
+function (Chapter~2) and the Fefferman\textendash{}Stein inequality (Chapter~4), it
+suffices to allow the target of a singular integral operator to be a general Hilbert space
+\( H \), such as \( \ell^2(\Z_{\ge -1}) \) or \( L^2(\Omega) \). The
+Calder\'on\textendash{}Zygmund proof changes hardly at all: scalar absolute values are
+simply replaced by Hilbert norms \( \norm{\cdot}_H \).
+
+\subsection{Layer-Cake Formula and Marcinkiewicz Real Interpolation}
+
+Let \( (X, \mu) \) and \( (Y, \nu) \) be \( \sigma \)-finite measure spaces and \( H \) a
+Hilbert space. The \emph{distribution function} of a measurable \( f : X \to H \) is
+\( \mu_f(\lambda) := \mu(\{x \in X : \norm{f(x)}_H > \lambda \}) \) for \( \lambda > 0 \).
+An operator \( T \) from a vector space of measurable \( \C \)-valued functions on \( X \)
+to measurable \( H \)-valued functions on \( Y \) is \emph{sublinear} if
+\( \norm{T(f + g)(y)}_H \le \norm{Tf(y)}_H + \norm{Tg(y)}_H \) and
+\( \norm{T(cf)(y)}_H = \abs{c}\,\norm{Tf(y)}_H \) hold \( \nu \)-almost everywhere. It is
+of \emph{weak type \( (p, p) \)} with constant \( M \) if \( \nu_{Tf}(\lambda) \le {(M \norm{f}_{L^p} / \lambda)}^p \)
+for \( 1 \le p < \infty \) and all \( \lambda > 0 \), and \( \norm{Tf}_{L^\infty} \le M \norm{f}_{L^\infty} \)
+for \( p = \infty \).
+
+\begin{theorem}[Layer-Cake Formula and Marcinkiewicz Real Interpolation]%
+\label{thm:book-marcinkiewicz}
+Let \( (X, \mu) \) and \( (Y, \nu) \) be \( \sigma \)-finite measure spaces and \( H \) a
+Hilbert space.
+\begin{enumerate}
+  \item \emph{Layer-cake identity.} For every measurable \( f : X \to H \) and
+        \( 0 < p < \infty \),
+        \[
+          \norm{f}_{L^p(X;H)}^p = p \int_0^\infty \lambda^{p-1}\, \mu_f(\lambda)\, d\lambda.
+        \]
+  \item \emph{Marcinkiewicz interpolation.} Let \( 1 \le p_0 < p_1 \le \infty \) and let
+        \( T \) be a sublinear operator defined on \( L^{p_0}(X;\C) + L^{p_1}(X;\C) \)
+        with weak-type \( (p_0,p_0) \) and \( (p_1,p_1) \) constants \( M_0, M_1 > 0 \).
+        Then for every \( p \in (p_0, p_1) \) with
+        \( \frac{1}{p} = \frac{1-\theta}{p_0} + \frac{\theta}{p_1} \), there exists
+        \( C(p_0, p_1, p) < \infty \) such that
+        \[
+          \norm{T f}_{L^p(Y;H)} \le C(p_0, p_1, p)\, M_0^{1-\theta} M_1^\theta \,
+          \norm{f}_{L^p(X;\C)}.
+        \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), write \( \norm{f(x)}_H^p = \int_0^\infty p \lambda^{p-1}\,
+\mathbf{1}_{\{\norm{f(x)}_H > \lambda \}}\, d\lambda \) by the fundamental theorem of
+calculus. Because the integrand is nonnegative and \( (X, \mu) \),
+\( ((0,\infty), d\lambda) \) are \( \sigma \)-finite, Tonelli's theorem exchanges the
+integrals:
+\[
+  \int_X \norm{f(x)}_H^p\, d\mu(x)
+  = \int_0^\infty p \lambda^{p-1} \Bigl(\int_X \mathbf{1}_{\{\norm{f(x)}_H > \lambda \}}\,
+    d\mu(x)\Bigr)\, d\lambda
+  = p \int_0^\infty \lambda^{p-1}\, \mu_f(\lambda)\, d\lambda.
+\]
+
+For (2), assume first \( f \in L^p(X;\C) \) is nonzero and fix a scaling parameter
+\( \gamma > 0 \) to be optimized after the estimate. At each threshold \( \lambda > 0 \),
+split \( f = f_0^\lambda + f_1^\lambda \) by cutting at height \( \gamma\lambda \):
+\[
+  f_0^\lambda(x) := f(x)\,\mathbf{1}_{\{\abs{f(x)} > \gamma\lambda \}},
+  \qquad
+  f_1^\lambda(x) := f(x)\,\mathbf{1}_{\{\abs{f(x)} \le \gamma\lambda \}}.
+\]
+Then \( f_0^\lambda \in L^{p_0} \) (since \( \abs{f}^{p_0} \le {(\gamma\lambda)}^{p_0-p}\abs{f}^p \)
+on \( \{\abs{f} > \gamma\lambda \} \)) and \( f_1^\lambda \in L^{p_1} \) (since
+\( \abs{f}^{p_1} \le {(\gamma\lambda)}^{p_1-p}\abs{f}^p \) for \( p_1 < \infty \), and
+\( \norm{f_1^\lambda}_{L^\infty} \le \gamma\lambda \) for \( p_1 = \infty \)).
+By sublinearity, \( \{y : \norm{Tf(y)}_H > \lambda \} \subseteq
+\{y : \norm{Tf_0^\lambda(y)}_H > \lambda/2\} \cup \{y : \norm{Tf_1^\lambda(y)}_H > \lambda/2\} \).
+
+  \emph{Case 1: \( p_1 < \infty \).} Applying weak-type \( (p_0,p_0) \) and \( (p_1,p_1) \)
+and (1) gives
+\begin{align*}
+  \norm{Tf}_{L^p}^p
+  &\le p \int_0^\infty \lambda^{p-1}
+       \Bigl[{\Bigl(\frac{2M_0}{\lambda}\Bigr)}^{p_0} \int_{\{\abs{f}>\gamma\lambda \}}
+       \abs{f}^{p_0}\, d\mu
+       + {\Bigl(\frac{2M_1}{\lambda}\Bigr)}^{p_1} \int_{\{\abs{f}\le\gamma\lambda \}}
+       \abs{f}^{p_1}\, d\mu\Bigr]\, d\lambda.
+\end{align*}
+Apply Tonelli's theorem to both terms. Since \( p - p_0 > 0 \) and \( p_1 - p > 0 \),
+\begin{align*}
+  \int_0^{\abs{f(x)}/\gamma} \lambda^{p-p_0-1}\, d\lambda
+  &= \frac{{\abs{f(x)}}^{p-p_0}}{(p-p_0)\,\gamma^{p-p_0}}, \\
+  \int_{\abs{f(x)}/\gamma}^\infty \lambda^{p-p_1-1}\, d\lambda
+  &= \frac{{\abs{f(x)}}^{p-p_1}}{(p_1-p)\,\gamma^{p-p_1}}.
+\end{align*}
+Substituting back yields
+\[
+  \norm{Tf}_{L^p}^p \le p\Bigl[\frac{{(2M_0)}^{p_0}\gamma^{p_0-p}}{p-p_0}
+  + \frac{{(2M_1)}^{p_1}\gamma^{p_1-p}}{p_1-p}\Bigr] \norm{f}_{L^p}^p.
+\]
+Choosing \( \gamma \) so that \( {(M_0 \gamma)}^{p_0} = {(M_1 \gamma)}^{p_1} \), i.e.,
+\( \gamma = {(M_0^{p_0} / M_1^{p_1})}^{1/(p_1-p_0)} \), makes both factors equal to
+\( M_0^{p(1-\theta)} M_1^{p\theta} \) because
+\[
+  p_0 + \frac{p_0(p_0-p)}{p_1-p_0} = \frac{p_0(p_1-p)}{p_1-p_0} = p(1-\theta),
+  \qquad
+  \frac{p_1(p-p_0)}{p_1-p_0} = p\theta.
+\]
+Taking \( p \)-th roots gives the stated bound with
+\( C(p_0, p_1, p) = 2\,{\bigl(p/(p-p_0) + p/(p_1-p)\bigr)}^{1/p} \).
+
+\emph{Case 2: \( p_1 = \infty \).} Set \( \gamma = {(2M_1)}^{-1} \). Then
+\( \norm{Tf_1^\lambda}_{L^\infty} \le M_1 \norm{f_1^\lambda}_{L^\infty} \le \lambda/2 \),
+so \( \nu_{Tf_1^\lambda}(\lambda/2) = 0 \). Only the \( p_0 \) integral survives, giving
+\[
+  \norm{Tf}_{L^p}^p
+  \le \frac{p\,{(2M_0)}^{p_0}\,{(2M_1)}^{p-p_0}}{p-p_0}\, \norm{f}_{L^p}^p.
+\]
+Since \( \theta = 1 - p_0/p \) when \( p_1 = \infty \), taking \( p \)-th roots yields
+\[
+  \norm{Tf}_{L^p} \le 2\,{\bigl(p/(p-p_0)\bigr)}^{1/p} M_0^{1-\theta} M_1^\theta \norm{f}_{L^p}.
+\]
+\end{proof}
+
+\subsection{Young, Minkowski, and Khintchine Inequalities}
+
+We need three classical workhorses: Young's inequality for periodic convolution
+\( (K * f)(x) = \int_{\T^n} K(x - y) f(y)\, d\mu(y) \), Minkowski's integral inequality,
+and Khintchine's two-sided Rademacher inequality~\cite{Grafakos2014}.
+
+\begin{lemma}[Generalized H\"older and Gaussian Sub-Gaussian Moment Bound]%
+\label{lem:holder-subgaussian}
+The following two elementary inequalities hold.
+\begin{enumerate}
+  \item If \( \alpha_1, \alpha_2, \alpha_3 \in (0, 1) \) sum to \( 1 \),
+        then for all nonnegative measurable
+        \( g_1, g_2, g_3 \),
+        \[
+          \int g_1 g_2 g_3 \le {\Bigl(\int g_1^{1/\alpha_1}\Bigr)}^{\alpha_1}
+          {\Bigl(\int g_2^{1/\alpha_2}\Bigr)}^{\alpha_2}
+          {\Bigl(\int g_3^{1/\alpha_3}\Bigr)}^{\alpha_3}.
+        \]
+  \item For every \( t \in \R \), \( \cosh t \le e^{t^2/2} \). Consequently, for all
+        \( a_1, \dots, a_N \in \R \) with \( \sigma^2 = \sum_{k=1}^N a_k^2 \) and every
+        \( t \in \R \),
+        \[
+          2^{-N} \sum_{\varepsilon \in {\{\pm 1\}}^N}
+          \exp\Bigl(t \sum_{k=1}^N \varepsilon_k a_k\Bigr) \le e^{t^2 \sigma^2 / 2}.
+        \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part (1) follows by applying standard H\"older's inequality with exponents
+\( 1/\alpha_1 \) and \( 1/(1-\alpha_1) \), then again with
+\( (1-\alpha_1)/\alpha_2 \) and \( (1-\alpha_1)/\alpha_3 \). For (2), compare Taylor
+series: \( (2k)! \ge 2^k k! \) for every \( k \ge 0 \), so
+\( \cosh t = \sum_{k=0}^\infty t^{2k}/(2k)! \le \sum_{k=0}^\infty {(t^2/2)}^k/k! = e^{t^2/2} \).
+Independence of the signs \( \varepsilon_k \) factors the Rademacher average into
+\( \prod_{k=1}^N \cosh(t a_k) \le \prod_{k=1}^N e^{t^2 a_k^2 / 2} = e^{t^2 \sigma^2 / 2} \).
+\end{proof}
+
+\begin{theorem}[Young, Minkowski, and Khintchine Inequalities]%
+\label{thm:book-young-minkowski-khintchine}
+\begin{enumerate}
+  \item \emph{Young's inequality on \( \T^n \).} For \( 1 \le p, q, r \le \infty \) with
+        \( \frac{1}{p} + \frac{1}{q} = 1 + \frac{1}{r} \), and \( K \in L^p(\T^n) \),
+        \( f \in L^q(\T^n) \),
+        \[
+          \norm{K * f}_{L^r(\T^n)} \le \norm{K}_{L^p(\T^n)}\, \norm{f}_{L^q(\T^n)}.
+        \]
+  \item \emph{Minkowski's integral inequality.} For \( \sigma \)-finite
+        \( (X, \mu) \), \( (Y, \nu) \), \( 1 \le p \le \infty \), and measurable
+        \( F : X \times Y \to \C \),
+        \[
+          {\Bigl\lVert \int_Y F(\cdot, y)\, d\nu(y) \Bigr\rVert}_{L^p(X)}
+          \le \int_Y \norm{F(\cdot, y)}_{L^p(X)}\, d\nu(y).
+        \]
+  \item \emph{Khintchine's inequality.} For every \( 0 < p < \infty \), there exist
+        constants \( 0 < A_p \le B_p < \infty \) independent of \( N \in \N \) such that
+        for all \( a_1, \dots, a_N \in \C \),
+        \[
+          A_p {\Bigl(\sum_{k=1}^N \abs{a_k}^2\Bigr)}^{1/2}
+          \le {\Bigl(2^{-N} \sum_{\varepsilon \in {\{\pm 1\}}^N}
+               \Bigl\lvert \sum_{k=1}^N \varepsilon_k a_k \Bigr\rvert^p\Bigr)}^{1/p}
+          \le B_p {\Bigl(\sum_{k=1}^N \abs{a_k}^2\Bigr)}^{1/2}.
+        \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), the endpoint \( r = \infty \) (\( 1/p + 1/q = 1 \)) is H\"older's inequality plus
+translation invariance of \( \mu \); the endpoints \( p = 1, r = q \) and \( q = 1, r = p \)
+follow from (2) (or H\"older directly when \( p = 1 \)). When \( 1 < p, q, r < \infty \),
+define \( \alpha_1 = 1/r \), \( \alpha_2 = 1/q' = 1 - 1/q \), \( \alpha_3 = 1/p' = 1 - 1/p \).
+Then \( \alpha_1, \alpha_2, \alpha_3 \in (0,1) \) and \( \alpha_1 + \alpha_2 + \alpha_3 = 1 \).
+Split the integrand as
+\[
+  \abs{K(x-y)}\,\abs{f(y)}
+  = {\bigl(\abs{K(x-y)}^p \abs{f(y)}^q\bigr)}^{1/r}\,
+    {\abs{K(x-y)}}^{p/q'}\, {\abs{f(y)}}^{q/p'},
+\]
+noting \( p/r + p/q' = p(1/r + 1 - 1/q) = p/p = 1 \) and \( q/r + q/p' = 1 \). Applying
+{\Cref{lem:holder-subgaussian}}~(1) yields
+\[
+  \abs{(K * f)(x)}
+  \le {\Bigl(\int_{\T^n} \abs{K(x-y)}^p \abs{f(y)}^q\, d\mu(y)\Bigr)}^{1/r}
+      \norm{K}_{L^p}^{p/q'}\, \norm{f}_{L^q}^{q/p'}.
+\]
+Raising to the \( r \)-th power, integrating in \( x \) via Tonelli's theorem, and using
+translation invariance \( \int_{\T^n} \abs{K(x-y)}^p\, d\mu(x) = \norm{K}_{L^p}^p \) gives
+\( \norm{K * f}_{L^r}^r \le \norm{K}_{L^p}^{p(1 + r/q')} \norm{f}_{L^q}^{q(1 + r/p')}
+= \norm{K}_{L^p}^r \norm{f}_{L^q}^r \).
+
+For (2), \( p = 1 \) is Tonelli's theorem and \( p = \infty \) follows immediately from
+\( \abs{\int F(x, y)\, d\nu(y)} \le \int \norm{F(\cdot, y)}_{L^\infty}\, d\nu(y) \). For
+\( 1 < p < \infty \), let \( G(x) = \int_Y \abs{F(x, y)}\, d\nu(y) \) and assume the
+right-hand side is finite. Truncate \( Y \) and \( X \) to sets of finite measure (passing
+to the limit by monotone convergence) so \( G \in L^p(X) \). By Tonelli's theorem and
+H\"older's inequality with \( p' = p/(p-1) \),
+\[
+  \int_X {G(x)}^p\, d\mu(x)
+  = \int_Y \Bigl(\int_X \abs{F(x, y)}\, {G(x)}^{p-1}\, d\mu(x)\Bigr)\, d\nu(y)
+  \le \norm{G}_{L^p(X)}^{p-1} \int_Y \norm{F(\cdot, y)}_{L^p(X)}\, d\nu(y).
+\]
+If \( \norm{G}_{L^p} = 0 \) there is nothing to prove; otherwise divide by
+\( \norm{G}_{L^p}^{p-1} \).
+
+For (3), split \( a_k = u_k + i v_k \) with \( u_k, v_k \in \R \). Let
+\( S = \sum_{k=1}^N \varepsilon_k a_k = U + i V \), with \( \mathbb{E} \) denoting the
+uniform average over \( \varepsilon \in {\{\pm 1\}}^N \) and
+\( \sigma^2 = \sum_{k=1}^N \abs{a_k}^2 = \sigma_U^2 + \sigma_V^2 \). For any real vector
+with norm \( \sigma_U > 0 \), {\Cref{lem:holder-subgaussian}}~(2) and Markov's inequality
+give, for every \( \lambda > 0 \) (setting \( t = \lambda / \sigma_U^2 \)),
+\[
+  \mathbb{P}(\abs{U} > \lambda) \le 2 e^{-t\lambda} \mathbb{E}[e^{tU}]
+  \le 2 e^{-\lambda^2 / (2\sigma_U^2)}.
+\]
+By the layer-cake identity ({\Cref{thm:book-marcinkiewicz}}~(1)),
+\[
+  \mathbb{E}[\abs{U}^p] \le 2p \int_0^\infty \lambda^{p-1} e^{-\lambda^2/(2\sigma_U^2)}\, d\lambda
+  = p\, 2^{p/2} \Gamma(p/2)\, \sigma_U^p.
+\]
+Using \( \abs{S} \le \abs{U} + \abs{V} \) and \( {(x + y)}^p \le 2^p (x^p + y^p) \), we
+obtain the upper bound \( {\bigl(\mathbb{E}[\abs{S}^p]\bigr)}^{1/p} \le B_p \sigma \)
+for every \( 0 < p < \infty \). For the lower bound, note first that orthogonality
+\( \mathbb{E}[\varepsilon_j \varepsilon_k] = \delta_{jk} \) gives
+\( \mathbb{E}[\abs{S}^2] = \sigma^2 \). For \( p \ge 2 \), H\"older's inequality yields
+\( \sigma = {\bigl(\mathbb{E}[\abs{S}^2]\bigr)}^{1/2} \le
+{\bigl(\mathbb{E}[\abs{S}^p]\bigr)}^{1/p} \), so \( A_p = 1 \). For \( 0 < p < 2 \),
+apply H\"older's inequality to \( \abs{S}^2 = \abs{S}^{2\theta} \abs{S}^{2(1-\theta)} \)
+with \( \theta \in (0, 1) \) chosen so that \( 2 = \theta p + (1-\theta) \cdot 4 \), i.e.,
+\( \theta = 2/(4-p) \):
+\[
+  \sigma^2 = \mathbb{E}[\abs{S}^2]
+  \le {\bigl(\mathbb{E}[\abs{S}^p]\bigr)}^{\theta}
+      {\bigl(\mathbb{E}[\abs{S}^4]\bigr)}^{1-\theta}
+  \le {\bigl(\mathbb{E}[\abs{S}^p]\bigr)}^{\theta}
+      {(B_4 \sigma)}^{4(1-\theta)}.
+\]
+Since \( 2 - 4(1-\theta) = \theta p \), dividing by \( \sigma^{4(1-\theta)} \) and
+raising to the power \( 1/(\theta p) \) gives
+\( {\bigl(\mathbb{E}[\abs{S}^p]\bigr)}^{1/p} \ge B_4^{-(2-p)/p} \sigma \).
+\end{proof}
+
+\subsection{Vitali Covering and the Hardy\textendash{}Littlewood Maximal Theorem}
+
+On \( \T^n = {(\R/\Z)}^n \) equipped with the quotient Euclidean metric
+\( d(x, y) = \inf_{k \in \Z^n} \abs{x - y + k} \), any open ball \( B(x, r) \) with
+\( 0 < r \le 1/2 \) is isometric to a Euclidean ball of radius \( r \) inside a cube of
+side \( 2r \) (since \( 2r \le 1 \), no periodic self-overlap occurs for \( r < 1/2 \),
+and at \( r = 1/2 \) the open ball still embeds injectively in \( {(-1/2, 1/2)}^n \)).
+Therefore its Haar measure is exact:
+\begin{equation}\label{eq:torus-ball-vol}
+  \mu\bigl(B(x, r)\bigr) = \omega_n r^n \qquad (0 < r \le 1/2),
+\end{equation}
+where \( \omega_n \) is the volume of the Euclidean unit ball in \( \R^n \). Moreover,
+because the quotient map \( \R^n \to \T^n \) is measure-nonincreasing on every Euclidean
+ball, \( \mu(B(x, R)) \le \omega_n R^n \) holds for \emph{every} \( R > 0 \); in
+particular, \( \mu(B(x, 3r)) \le 3^n \mu(B(x, r)) \) for all \( 0 < r \le 1/2 \).
+
+\begin{lemma}[Vitali Covering Lemma on \( \T^n \)]%
+\label{lem:vitali-torus}
+Let \( {\{B(x_i, r_i)\}}_{i=1}^M \) be a finite family of open balls in \( \T^n \) with
+\( 0 < r_i \le 1/2 \). Then there exists a pairwise disjoint subfamily
+\( {\{B(x_{i_k}, r_{i_k})\}}_{k=1}^K \) such that
+\[
+  \bigcup_{i=1}^M B(x_i, r_i) \subseteq \bigcup_{k=1}^K B(x_{i_k}, 3 r_{i_k}),
+  \qquad
+  \mu\Bigl(\bigcup_{i=1}^M B(x_i, r_i)\Bigr)
+  \le 3^n \sum_{k=1}^K \mu\bigl(B(x_{i_k}, r_{i_k})\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Order the balls by nonincreasing radius \( r_1 \ge r_2 \ge \dots \ge r_M \). Construct the
+subfamily greedily: pick \( i_1 = 1 \); given \( i_1, \dots, i_k \), pick the smallest
+index \( i_{k+1} \) such that \( B(x_{i_{k+1}}, r_{i_{k+1}}) \) is disjoint from
+\( B(x_{i_1}, r_{i_1}), \dots, B(x_{i_k}, r_{i_k}) \), terminating when none remain. For
+any \( i \in \{1,\dots,M\} \), either \( i = i_k \) for some \( k \), or
+\( B(x_i, r_i) \) intersects some \( B(x_{i_k}, r_{i_k}) \) with \( i_k < i \), hence
+\( r_i \le r_{i_k} \). By the triangle inequality, any \( y \in B(x_i, r_i) \) satisfies
+\( d(y, x_{i_k}) < r_i + r_i + r_{i_k} \le 3 r_{i_k} \), so
+\( B(x_i, r_i) \subseteq B(x_{i_k}, 3 r_{i_k}) \). Finally,
+\( \mu(B(x_{i_k}, 3 r_{i_k})) \le \omega_n {(3 r_{i_k})}^n = 3^n \mu(B(x_{i_k}, r_{i_k})) \)
+by~\eqref{eq:torus-ball-vol}.
+\end{proof}
+
+\begin{theorem}[Hardy\textendash{}Littlewood Maximal Theorem and Lebesgue Differentiation on \( \T^n \)]%
+\label{thm:book-hardy-littlewood}
+Define the periodic Hardy\textendash{}Littlewood maximal operator
+\[
+  M f(x) := \sup_{0 < r \le 1/2} \frac{1}{\mu(B(x, r))} \int_{B(x, r)} \abs{f(y)}\, d\mu(y).
+\]
+\begin{enumerate}
+  \item \emph{Weak-type \( (1,1) \).} For every \( f \in L^1(\T^n) \) and \( \lambda > 0 \),
+        \[
+          \mu\bigl(\{x \in \T^n : M f(x) > \lambda \}\bigr)
+          \le \frac{3^n}{\lambda}\, \norm{f}_{L^1(\T^n)}.
+        \]
+  \item \emph{Strong-type \( (p,p) \).} For every \( 1 < p \le \infty \), there exists
+        \( C_{n,p} < \infty \) such that \( \norm{M f}_{L^p(\T^n)} \le C_{n,p} \norm{f}_{L^p(\T^n)} \).
+  \item \emph{Lebesgue differentiation.} For every \( f \in L^1(\T^n) \),
+        \[
+          \lim_{r \to 0^+} \frac{1}{\mu(B(x, r))} \int_{B(x, r)} \abs{f(y) - f(x)}\, d\mu(y) = 0
+          \qquad \text{for } \mu\text{-a.e.\ } x \in \T^n.
+        \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), set \( E_\lambda := \{x \in \T^n : M f(x) > \lambda \} \). Notice \( E_\lambda \)
+is open: if \( {\mu(B(x, r))}^{-1} \int_{B(x, r)} \abs{f} > \lambda \) for some
+\( r \in (0, 1/2) \), then shrinking \( \delta > 0 \) slightly yields the same strict
+inequality on \( B(x', r + \delta) \) for all \( x' \in B(x, \delta) \) (and if
+\( r = 1/2 \), \( {\mu(B(x, r))}^{-1} \int_{B(x, r)} \abs{f} = \norm{f}_{L^1} \), where
+replacing \( B(x, 1/2) \) by \( B(x, 1/2 - \delta) \) preserves the strict inequality by
+dominated convergence). Take any compact subset \( K \subseteq E_\lambda \). Each
+\( x \in K \) admits \( r_x \in \lpar 0, 1/2\rbrack \) with
+\( \mu(B(x, r_x)) < \lambda^{-1} \int_{B(x, r_x)} \abs{f}\, d\mu \). Extracting a finite
+subcover \( {\{B(x_i, r_i)\}}_{i=1}^M \) of \( K \), apply {\Cref{lem:vitali-torus}} to
+obtain disjoint balls \( {\{B(x_{i_k}, r_{i_k})\}}_{k=1}^K \):
+\[
+  \mu(K) \le 3^n \sum_{k=1}^K \mu\bigl(B(x_{i_k}, r_{i_k})\bigr)
+  \le \frac{3^n}{\lambda} \sum_{k=1}^K \int_{B(x_{i_k}, r_{i_k})} \abs{f}\, d\mu
+  \le \frac{3^n}{\lambda} \norm{f}_{L^1(\T^n)}.
+\]
+Inner regularity of Haar measure on the open set \( E_\lambda \) yields (1).
+
+For (2), clearly \( \norm{M f}_{L^\infty} \le \norm{f}_{L^\infty} \). Since \( M \) is
+sublinear, Marcinkiewicz interpolation ({\Cref{thm:book-marcinkiewicz}}~(2)) between
+weak-type \( (1,1) \) and strong-type \( (\infty,\infty) \) immediately gives
+\( \norm{M f}_{L^p} \le C_{n,p} \norm{f}_{L^p} \) for every \( 1 < p < \infty \).
+
+For (3), define the oscillation
+\( \Omega f(x) := \limsup_{r \to 0^+} {\mu(B(x, r))}^{-1} \int_{B(x, r)} \abs{f(y) - f(x)}\, d\mu(y) \).
+For any continuous \( g \in C(\T^n) \), uniform continuity implies \( \Omega g(x) = 0 \)
+everywhere. Given \( \varepsilon > 0 \) and \( \delta > 0 \), choose \( g \in C(\T^n) \)
+with \( \norm{f - g}_{L^1} < \delta \) (by density of \( C(\T^n) \) in \( L^1(\T^n) \)).
+Then \( \Omega f(x) = \Omega(f - g)(x) \le M(f - g)(x) + \abs{f(x) - g(x)} \). Using (1)
+and Markov's inequality,
+\begin{align*}
+  \mu\bigl(\{\Omega f > \varepsilon \}\bigr)
+  &\le \mu\bigl(\{M(f - g) > \varepsilon/2\}\bigr)
+       + \mu\bigl(\{\abs{f - g} > \varepsilon/2\}\bigr) \\
+  &\le \frac{2(3^n + 1)}{\varepsilon}\, \norm{f - g}_{L^1}
+   < \frac{2(3^n + 1)\delta}{\varepsilon}.
+\end{align*}
+Letting \( \delta \to 0 \) gives \( \mu(\{\Omega f > \varepsilon \}) = 0 \) for all
+\( \varepsilon > 0 \); taking the countable union over \( \varepsilon = 1/m \) concludes
+the proof.
+\end{proof}
+
+\subsection{Calder\'on\textendash{}Zygmund Decomposition and Singular Integrals}
+
+To handle cancellation-dependent singular integrals, we partition \( \T^n = {\lbrack 0, 1\rpar}^n \)
+into dyadic generations \( \mathcal{Q}_k \) (\( k = 0, 1, 2, \dots \)) consisting of
+\( 2^{kn} \) half-open dyadic cubes of side length \( 2^{-k} \) and Haar measure
+\( 2^{-kn} \). Each cube \( Q \in \mathcal{Q}_k \) has a unique parent
+\( \widetilde{Q} \in \mathcal{Q}_{k-1} \) (for \( k \ge 1 \)) with
+\( \mu(\widetilde{Q}) = 2^n \mu(Q) \).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  % Outer unit torus square [0,1)^2
+  \draw[BotgeMark, line width=1.1pt] (0,0) rectangle (4,4);
+  % Generation 1 split
+  \draw[BotgeMark!55, line width=0.6pt] (2,0) -- (2,4);
+  \draw[BotgeMark!55, line width=0.6pt] (0,2) -- (4,2);
+  % Selected bad cubes shaded
+  \fill[BotgeTint] (0,2) rectangle (1,3);
+  \fill[BotgeTint] (1,3) rectangle (2,4);
+  \fill[BotgeTint] (2.5,1) rectangle (3,1.5);
+  \fill[BotgeTint] (3,0.5) rectangle (3.5,1);
+  \fill[BotgeTint] (3.5,1.5) rectangle (4,2);
+  % Generation 2 subdivisions
+  \draw[BotgeMark!65, line width=0.5pt] (1,2) -- (1,4);
+  \draw[BotgeMark!65, line width=0.5pt] (0,3) -- (2,3);
+  \draw[BotgeMark!65, line width=0.5pt] (3,0) -- (3,2);
+  \draw[BotgeMark!65, line width=0.5pt] (2,1) -- (4,1);
+  % Generation 3 subdivision in lower right
+  \draw[BotgeMark!70, line width=0.4pt] (2.5,0) -- (2.5,2);
+  \draw[BotgeMark!70, line width=0.4pt] (3.5,0) -- (3.5,2);
+  \draw[BotgeMark!70, line width=0.4pt] (2,0.5) -- (4,0.5);
+  \draw[BotgeMark!70, line width=0.4pt] (2,1.5) -- (4,1.5);
+  % Highlighted cube borders
+  \draw[BotgeMark, line width=0.9pt] (0,2) rectangle (1,3);
+  \draw[BotgeMark, line width=0.9pt] (1,3) rectangle (2,4);
+  \draw[BotgeMark, line width=0.9pt] (2.5,1) rectangle (3,1.5);
+  \draw[BotgeMark, line width=0.9pt] (3,0.5) rectangle (3.5,1);
+  \draw[BotgeMark, line width=0.9pt] (3.5,1.5) rectangle (4,2);
+  % Labels
+  \node[font=\footnotesize, text=BotgeInk] at (0.5,2.5) {\( Q_1 \)};
+  \node[font=\footnotesize, text=BotgeInk] at (1.5,3.5) {\( Q_2 \)};
+  \node[font=\scriptsize, text=BotgeInk] at (2.75,1.25) {\( Q_3 \)};
+  \node[font=\scriptsize, text=BotgeInk] at (3.25,0.75) {\( Q_4 \)};
+  \node[font=\scriptsize, text=BotgeInk] at (3.75,1.75) {\( Q_5 \)};
+  % Legend box to the right
+  \node[draw=BotgeMark!70, fill=BotgeSurface, rounded corners=3pt, text width=5.6cm,
+        inner sep=7pt, font=\footnotesize, text=BotgeInk, anchor=west] at (4.6,2.0) {%
+    \textbf{Stopping rule at height \( \lambda > \norm{f}_{L^1} \):}\\[4pt]
+    Subdivide \( Q \) while \( {\mu(Q)}^{-1}\!\int_Q \abs{f} \le \lambda \).\\
+    Stop and select \( Q_j \) (shaded) as soon as
+    \[
+      \lambda < {\mu(Q_j)}^{-1}\!\int_{Q_j} \abs{f} \le 2^n \lambda.
+    \]
+    On \( \T^n \setminus \bigcup_j Q_j \), \( \abs{g} = \abs{f} \le \lambda \) a.e.;\\
+    on each \( Q_j \), \( g = {\mu(Q_j)}^{-1}\!\int_{Q_j} f \) and \( \int_{Q_j} b_j = 0 \).
+  };
+\end{tikzpicture}
+\caption{Periodic dyadic Calder\'on\textendash{}Zygmund decomposition of \( \T^2 \).
+Disjoint maximal stopping cubes \( \{Q_j\} \) capture the peaks of \( \abs{f} \) while
+preserving zero mean on every bad piece \( b_j \).}%
+\label{fig:cz-cubes}
+\end{figure}
+
+\begin{theorem}[Calder\'on\textendash{}Zygmund Decomposition and Singular Integrals on \( \T^n \)]%
+\label{thm:book-calderon-zygmund}
+The following two statements hold on \( \T^n \).
+\begin{enumerate}
+  \item \emph{Calder\'on\textendash{}Zygmund decomposition.} For every
+        \( f \in L^1(\T^n) \) and \( \lambda > \norm{f}_{L^1(\T^n)} \), there exists a
+        countable family of pairwise disjoint dyadic cubes \( \{Q_j\} \) in \( \T^n \)
+        and a decomposition \( f = g + \sum_j b_j \) such that:
+        \begin{enumerate}
+          \item[(a)] \( \norm{g}_{L^\infty} \le 2^n \lambda \) and \( \norm{g}_{L^1} \le \norm{f}_{L^1} \);
+          \item[(b)] \( \supp b_j \subseteq Q_j \), \( \int_{Q_j} b_j\, d\mu = 0 \), and
+                     \( \norm{b_j}_{L^1} \le 2^{n+1} \lambda \mu(Q_j) \);
+          \item[(c)] \( \sum_j \mu(Q_j) \le \lambda^{-1} \norm{f}_{L^1} \).
+        \end{enumerate}
+  \item \emph{Hilbert-valued H\"ormander singular integrals.} Let \( H \) be a Hilbert
+        space and \( T : L^2(\T^n;\C) \to L^2(\T^n;H) \) a bounded linear operator with
+        \( \norm{T}_{L^2 \to L^2} \le A \). Suppose \( K : \T^n \setminus \{0\} \to H \)
+        is locally integrable away from \( 0 \), represents
+        \( Tf(x) = \int_{\T^n} K(x - y) f(y)\, d\mu(y) \) for a.e.\
+        \( x \notin \supp f \) whenever \( f \in L^\infty(\T^n) \) has compact support
+        away from \( x \), and satisfies the H\"ormander condition
+        \begin{equation}\label{eq:hormander-cond}
+          \sup_{y \in \T^n \setminus \{0\}}
+          \int_{d(x, 0) \ge 2\, d(y, 0)} \norm{K(x - y) - K(x)}_H\, d\mu(x) \le B.
+        \end{equation}
+        Then \( T \) extends uniquely to a weak-type \( (1,1) \) operator with constant
+        \( C_n (A + B) \), and to a bounded operator
+        \( L^p(\T^n;\C) \to L^p(\T^n;H) \) for every \( 1 < p \le 2 \) with norm
+        \( \le C_{n,p}(A + B) \). When \( H = \C \), duality yields boundedness on
+        \( L^p(\T^n) \) for all \( 1 < p < \infty \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), start at generation \( \mathcal{Q}_0 = \{\T^n\} \). Because
+\( {\mu(\T^n)}^{-1} \int_{\T^n} \abs{f} = \norm{f}_{L^1} < \lambda \), the root cube is not
+selected. Inductively, subdivide every unselected cube \( Q \in \mathcal{Q}_k \) into
+its \( 2^n \) children in \( \mathcal{Q}_{k+1} \); select a child \( Q' \) if
+\( {\mu(Q')}^{-1} \int_{Q'} \abs{f} > \lambda \), and stop subdividing it
+({\Cref{fig:cz-cubes}}). Let \( \{Q_j\} \) be the resulting countable collection of
+pairwise disjoint selected cubes, and set \( \Omega = \bigcup_j Q_j \).
+
+Since each selected \( Q_j \) has an unselected parent \( \widetilde{Q}_j \),
+\[
+  \lambda < \frac{1}{\mu(Q_j)} \int_{Q_j} \abs{f}\, d\mu
+  \le \frac{2^n}{\mu(\widetilde{Q}_j)} \int_{\widetilde{Q}_j} \abs{f}\, d\mu
+  \le 2^n \lambda.
+\]
+Summing \( \mu(Q_j) < \lambda^{-1} \int_{Q_j} \abs{f} \) over disjoint \( Q_j \) gives
+(c). Define
+\[
+  g(x) := \begin{cases}
+    f(x), & x \in \T^n \setminus \Omega,\\
+    {\mu(Q_j)}^{-1} \int_{Q_j} f\, d\mu, & x \in Q_j,
+  \end{cases}
+  \qquad
+  b_j(x) := \bigl(f(x) - g(x)\bigr)\mathbf{1}_{Q_j}(x).
+\]
+On each \( Q_j \), \( \abs{g(x)} \le {\mu(Q_j)}^{-1} \int_{Q_j} \abs{f} \le 2^n \lambda \).
+For a.e.~\( x \in \T^n \setminus \Omega \), \( x \) lies in a nested sequence of
+unselected dyadic cubes shrinking to \( x \), on each of which the average of \( \abs{f} \)
+is \( \le \lambda \); by Lebesgue differentiation (for dyadic cubes, proved identically
+to {\Cref{thm:book-hardy-littlewood}}~(3) using the dyadic maximal function),
+\( \abs{f(x)} \le \lambda \le 2^n \lambda \) a.e.\ on \( \T^n \setminus \Omega \). Thus
+\( \norm{g}_{L^\infty} \le 2^n \lambda \). Moreover,
+\( \int_{\T^n} \abs{g} \le \int_{\T^n \setminus \Omega} \abs{f} + \sum_j \int_{Q_j} \abs{f}
+= \norm{f}_{L^1} \), giving (a). Clearly \( \supp b_j \subseteq Q_j \),
+\( \int_{Q_j} b_j = 0 \), and
+\( \norm{b_j}_{L^1} \le \int_{Q_j} \abs{f} + \int_{Q_j} \abs{g} \le 2 \cdot 2^n \lambda \mu(Q_j)
+= 2^{n+1} \lambda \mu(Q_j) \), giving (b).
+
+  \emph{Proof of (2).} Assume first \( f \in L^2(\T^n;\C) \) and fix \( \lambda > 0 \).
+  If \( A = B = 0 \), then \( T = 0 \) and the bound is trivial. Otherwise set
+  \( \alpha := {(A + B)}^{-1} \). If \( \alpha\lambda \le \norm{f}_{L^1} \), then
+  \( \mu(\{\norm{Tf}_H > \lambda \}) \le \mu(\T^n) = 1 \le (A + B)\lambda^{-1}\norm{f}_{L^1} \).
+  Otherwise \( \alpha\lambda > \norm{f}_{L^1} \), so (1) applied at threshold
+  \( \alpha\lambda \) yields \( f = g + b \) with
+  \( b = \sum_j b_j \) converging in \( L^2 \) (and \( L^1 \)). Split
+\[
+  \mu\bigl(\{\norm{Tf}_H > \lambda \}\bigr)
+  \le \mu\bigl(\{\norm{Tg}_H > \lambda/2\}\bigr)
+      + \mu\bigl(\{\norm{Tb}_H > \lambda/2\}\bigr).
+\]
+For the good part, Chebyshev's inequality and (1)\,(a) yield
+\[
+  \mu\bigl(\{\norm{Tg}_H > \lambda/2\}\bigr)
+  \le \frac{4}{\lambda^2} \norm{Tg}_{L^2}^2
+  \le \frac{4 A^2}{\lambda^2} \norm{g}_{L^\infty} \norm{g}_{L^1}
+  \le \frac{2^{n+2} A^2 \alpha}{\lambda} \norm{f}_{L^1}
+  \le \frac{2^{n+2} (A + B)}{\lambda} \norm{f}_{L^1}.
+\]
+
+For the bad part, let \( c_j \) be the center of \( Q_j \), let \( r_j = \sqrt{n}\, 2^{-k_j - 1} \)
+be half the diameter of \( Q_j \), and define the dilated ball
+\( Q_j^* := B(c_j, 2 r_j) \) with \( \mu(Q_j^*) \le \omega_n {(2\sqrt{n}/2)}^n \mu(Q_j)
+= c_n \mu(Q_j) \). Set \( \Omega^* := \bigcup_j Q_j^* \). Then
+\( \mu(\Omega^*) \le c_n \sum_j \mu(Q_j) \le c_n (A + B) \lambda^{-1} \norm{f}_{L^1} \).
+On \( \T^n \setminus \Omega^* \), the cancellation \( \int_{Q_j} b_j = 0 \) lets us write,
+for each \( j \) and \( x \notin Q_j^* \),
+\[
+  T b_j(x) = \int_{Q_j} \bigl(K(x - y) - K(x - c_j)\bigr) b_j(y)\, d\mu(y).
+\]
+Since \( y \in Q_j \) implies \( d(y, c_j) \le r_j \) and \( x \notin Q_j^* \) implies
+\( d(x, c_j) \ge 2 r_j \ge 2 d(y, c_j) \), Tonelli's theorem and the H\"ormander
+condition~\eqref{eq:hormander-cond} give
+\begin{align*}
+  \int_{\T^n \setminus \Omega^*} \norm{T b_j(x)}_H\, d\mu(x)
+  &\le \int_{Q_j} \abs{b_j(y)} \Bigl(\int_{d(x, c_j) \ge 2 d(y, c_j)}
+       \norm{K(x - y) - K(x - c_j)}_H\, d\mu(x)\Bigr)\, d\mu(y) \\
+  &\le B \norm{b_j}_{L^1}.
+\end{align*}
+Summing over \( j \) and using Markov's inequality yields
+\[
+  \mu\bigl(\{x \notin \Omega^* : \norm{T b(x)}_H > \lambda/2\}\bigr)
+  \le \frac{2B}{\lambda} \sum_j \norm{b_j}_{L^1}
+  \le \frac{4B}{\lambda} \norm{f}_{L^1}.
+\]
+Note that \( \sum_j \norm{b_j}_{L^1} \le 2 \norm{f}_{L^1} \) directly from
+\( \norm{b_j}_{L^1} \le \int_{Q_j}\abs{f} + \int_{Q_j}\abs{g} \le 2\int_{Q_j}\abs{f} \)
+and disjointness of \( \{Q_j\} \). Combining the good, enlarged-set, and bad estimates
+proves the weak-type \( (1,1) \) bound
+\( \mu(\{\norm{Tf}_H > \lambda \}) \le C_n (A + B) \lambda^{-1} \norm{f}_{L^1} \) for all
+\( f \in L^2(\T^n;\C) \). By density of \( L^2 \) in \( L^1 \), \( T \) extends uniquely
+to a weak-type \( (1,1) \) map on \( L^1(\T^n;\C) \): if \( f_m \to f \) in \( L^1 \),
+then \( \mu(\{\norm{T(f_m - f_k)}_H > \varepsilon \}) \le C_n(A+B)\varepsilon^{-1}\norm{f_m-f_k}_{L^1} \to 0 \),
+so \( (Tf_m) \) is Cauchy in measure.
+
+Marcinkiewicz interpolation ({\Cref{thm:book-marcinkiewicz}}~(2)) between weak-type
+\( (1,1) \) (constant \( C_n(A+B) \)) and strong-type \( (2,2) \) (constant \( A \le A+B \))
+yields boundedness \( L^p(\T^n;\C) \to L^p(\T^n;H) \) with norm \( \le C_{n,p}(A+B) \)
+for every \( 1 < p \le 2 \). When \( H = \C \), the adjoint \( T^* \) has the kernel
+\( K^*(x) = \overline{K(-x)} \), which satisfies the exact same \( L^2 \) bound \( A \)
+and H\"ormander bound \( B \). Thus \( T^* \) is bounded on \( L^{p'}(\T^n) \) for
+\( 1 < p' \le 2 \), and by duality \( T \) is bounded on \( L^p(\T^n) \) for all
+\( 2 \le p < \infty \) as well.
+\end{proof}
+
+\emph{Bridge forward.} Every Fourier multiplier estimate in Chapter~2 and the
+vector-valued Fefferman\textendash{}Stein maximal theorem in Chapter~4 will be obtained
+by verifying \( L^2 \) boundedness plus the single integral
+condition~\eqref{eq:hormander-cond} and invoking {\Cref{thm:book-calderon-zygmund}}~(2).
+
+\clearpage
+\section{Periodic Distributions, Littlewood\textendash{}Paley Theory, and Multipliers}
+\sectionmark{Littlewood\textendash{}Paley Theory and Multipliers}
+
+To analyze functions of arbitrary regularity on \( \T^n \), we replace rough Fourier
+partial sums by smooth dyadic convolutions obtained from Schwartz cutoffs on \( \R^n \)
+via Poisson summation. This chapter establishes periodic distributions, Bernstein
+inequalities, the sharp Mihlin\textendash{}H\"ormander multiplier theorem, and the
+Littlewood\textendash{}Paley square-function equivalence.
+
+\subsection{Motivation: Why Sharp Cutoffs Fail}
+
+On \( \T \), the Dirichlet partial sum \( S_N^{\mathrm{Dir}} f = \sum_{\abs{m} \le N}
+\widehat{f}(m) e^{2\pi i m x} \) is bounded on \( L^p(\T) \) for \( 1 < p < \infty \)
+(because it is a modulation of the Hilbert transform), yet its \( L^\infty \) norm grows
+like \( \log N \), destroying \( L^\infty \) and H\"older estimates. In dimension
+\( n \ge 2 \), Fefferman's ball multiplier theorem proves that sharp radial cutoffs
+\( \mathbf{1}_{\{\abs{\xi} \le R\}} \) fail on \( L^p(\R^n) \) (and hence \( \T^n \))
+for \emph{every} \( p \ne 2 \). Smooth dyadic cutoffs avoid both pathologies: their
+periodized convolution kernels belong to \( C^\infty(\T^n) \) with \( L^1 \) norms
+uniformly bounded in both the scale \( j \) and the dimension-dependent exponent \( p \).
+
+\subsection{Periodic Distributions and Multidimensional Poisson Summation}
+
+Denote by \( \Schw(\Z^n) \) the space of rapidly decaying sequences
+\( c : \Z^n \to \C \) (for every \( N \in \N \), \( \sup_m {\langle m \rangle}^N \abs{c(m)} < \infty \))
+and by \( \Schw'(\Z^n) \) the space of polynomially growing sequences
+(\( \exists N \in \N, C > 0 : \abs{a(m)} \le C {\langle m \rangle}^N \) for all
+\( m \in \Z^n \)). A periodic distribution \( u \in \D'(\T^n) \) is a continuous linear
+functional on the Fr\'echet space \( C^\infty(\T^n) \), with Fourier coefficients
+\( \widehat{u}(m) := \langle u, e_{-m} \rangle \), where \( e_m(x) := e^{2\pi i m \cdot x} \).
+
+\begin{theorem}[Periodic Distributions and Multidimensional Poisson Summation]%
+\label{thm:book-distributions-poisson}
+The following duality and periodization properties hold.
+\begin{enumerate}
+  \item \emph{Fourier isomorphism.} The map \( \phi \mapsto \widehat{\phi} \)
+        gives a topological isomorphism \( C^\infty(\T^n) \xrightarrow{\sim} \Schw(\Z^n) \),
+        and \( u \mapsto {(\widehat{u}(m))}_{m \in \Z^n} \) is a linear isomorphism
+        \( \D'(\T^n) \xrightarrow{\sim} \Schw'(\Z^n) \) with pairing
+        \[
+          \langle u, \phi \rangle = \sum_{m \in \Z^n} \widehat{u}(m)\,\widehat{\phi}(-m),
+          \qquad
+          \widehat{\partial^\alpha u}(m) = {(2\pi i m)}^\alpha \widehat{u}(m).
+        \]
+        Moreover, \( C^\infty(\T^n) \hookrightarrow L^p(\T^n) \hookrightarrow \D'(\T^n) \)
+        continuously for every \( 1 \le p \le \infty \).
+  \item \emph{Multidimensional Poisson summation.} For every Schwartz function
+        \( \psi \in \Schw(\R^n) \), the periodized kernel
+        \[
+          K_\psi(x) := \sum_{k \in \Z^n} \psi(x + k)
+        \]
+        converges absolutely with all derivatives uniformly on \( \T^n \), belongs to
+        \( C^\infty(\T^n) \), satisfies \( \widehat{K_\psi}(m) = \widehat{\psi}(m)
+        := \int_{\R^n} \psi(y) e^{-2\pi i m \cdot y}\, dy \) for all \( m \in \Z^n \),
+        and obeys \( \norm{K_\psi}_{L^1(\T^n)} \le \norm{\psi}_{L^1(\R^n)} \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), integration by parts on \( \T^n \) gives
+\( \widehat{\partial^\alpha \phi}(m) = {(2\pi i m)}^\alpha \widehat{\phi}(m) \). Thus
+\( \abs{{(2\pi m)}^\alpha \widehat{\phi}(m)} \le \norm{\partial^\alpha \phi}_{L^1}
+\le \norm{\partial^\alpha \phi}_{L^\infty} \), so \( \widehat{\phi} \in \Schw(\Z^n) \).
+Conversely, if \( c \in \Schw(\Z^n) \), then \( \sum_m {\abs{2\pi m}}^{\abs{\alpha}}
+\abs{c(m)} < \infty \) for every multi-index \( \alpha \) (since
+\( \sum_{m \in \Z^n} {\langle m \rangle}^{-(n+1)} < \infty \)), so
+\( \phi(x) := \sum_{m \in \Z^n} c(m) e_m(x) \) defines a \( C^\infty(\T^n) \) function
+with \( \widehat{\phi} = c \). The continuity seminorms match up to shifts of \( n + 1 \)
+in the decay exponent.
+
+By definition of the Fr\'echet topology on \( C^\infty(\T^n) \), a linear functional
+\( u \) lies in \( \D'(\T^n) \) iff there exist \( N \in \N \) and \( C > 0 \) with
+\( \abs{\langle u, \phi \rangle} \le C \max_{\abs{\alpha} \le N}
+\norm{\partial^\alpha \phi}_{L^\infty} \). Testing on \( e_{-m} \) gives
+\( \abs{\widehat{u}(m)} \le C' {\langle m \rangle}^N \), so \( \widehat{u} \in \Schw'(\Z^n) \).
+Conversely, any \( a \in \Schw'(\Z^n) \) with \( \abs{a(m)} \le C {\langle m \rangle}^N \)
+defines \( \langle u_a, \phi \rangle := \sum_m a(m) \widehat{\phi}(-m) \), which
+converges absolutely and satisfies
+\[
+  \abs{\langle u_a, \phi \rangle} \le C \Bigl(\sum_m {\langle m \rangle}^{-(n+1)}\Bigr)
+  \sup_m {\langle m \rangle}^{N+n+1} \abs{\widehat{\phi}(-m)},
+\]
+proving continuity on
+\( C^\infty(\T^n) \) and \( \widehat{u_a} = a \). Since \( \phi = \sum_m \widehat{\phi}(m) e_m \)
+converges in \( C^\infty(\T^n) \), any \( u \in \D'(\T^n) \) agrees with
+\( u_{\widehat{u}} \). The identity
+\( \langle \partial^\alpha u, e_{-m} \rangle = {(-1)}^{\abs{\alpha}}
+\langle u, \partial^\alpha e_{-m} \rangle = {(2\pi i m)}^\alpha \widehat{u}(m) \)
+gives differentiation, and H\"older's inequality yields
+\( \abs{\int_{\T^n} f \phi \, d\mu} \le \norm{f}_{L^p} \norm{\phi}_{L^\infty} \),
+embedding \( L^p(\T^n) \hookrightarrow \D'(\T^n) \) continuously.
+
+For (2), rapid decay of \( \partial^\alpha \psi \) yields a constant \( C_\alpha \) with
+\( \abs{\partial^\alpha \psi(x + k)} \le C_\alpha {\langle k \rangle}^{-(n+1)} \)
+uniformly for \( x \in {[0,1]}^n \). Hence \( K_\psi \) converges uniformly with all
+derivatives, is \( \Z^n \)-periodic, and belongs to \( C^\infty(\T^n) \). By Fubini's
+theorem (justified by \( \int_{{[0,1]}^n} \sum_{k \in \Z^n} \abs{\psi(x+k)}\, dx
+= \int_{\R^n} \abs{\psi(y)}\, dy < \infty \)),
+\[
+  \widehat{K_\psi}(m)
+  = \int_{{[0,1]}^n} \sum_{k \in \Z^n} \psi(x+k) e^{-2\pi i m \cdot (x+k)}\, dx
+  = \int_{\R^n} \psi(y) e^{-2\pi i m \cdot y}\, dy = \widehat{\psi}(m),
+\]
+and the triangle inequality gives
+\( \norm{K_\psi}_{L^1(\T^n)} \le \int_{{[0,1]}^n} \sum_k \abs{\psi(x+k)}\, dx
+= \norm{\psi}_{L^1(\R^n)} \).
+\end{proof}
+
+\subsection{Smooth Dyadic Partition of Unity and Bernstein Inequalities}
+
+Let \( \eta \in C^\infty(\R) \) be a smooth transition function with \( \eta(t) = 1 \) for
+\( t \le 3/4 \) and \( \eta(t) = 0 \) for \( t \ge 4/3 \), and \( 0 \le \eta \le 1 \).
+Define radial Schwartz cutoffs on \( \R^n \) by
+\[
+  \chi(\xi) := \eta(\abs{\xi}), \qquad
+  \varphi(\xi) := \chi(\xi/2) - \chi(\xi).
+\]
+Then \( \supp \chi \subseteq \{\abs{\xi} \le 4/3\} \),
+\( \supp \varphi \subseteq \{3/4 \le \abs{\xi} \le 8/3\} \), and telescoping gives
+\[
+  \chi(\xi) + \sum_{j=0}^{J-1} \varphi(2^{-j}\xi) = \chi(2^{-J}\xi) \xrightarrow{J \to \infty} 1
+  \qquad (\forall \xi \in \R^n).
+\]
+Set \( \varphi_j(\xi) := \varphi(2^{-j}\xi) \) for \( j \ge 0 \) and
+\( \varphi_{-1} := \chi \), and define the periodic \emph{Littlewood\textendash{}Paley
+blocks} and \emph{low-frequency cutoffs} on \( \D'(\T^n) \) by
+\[
+  \widehat{\Delta_j u}(m) := \varphi_j(m)\,\widehat{u}(m) \quad (j \ge -1),
+  \qquad
+  S_j u := \sum_{k=-1}^{j-1} \Delta_k u = \chi(2^{-j} D) u.
+\]
+Note that every \( \Delta_j u \) is a finite trigonometric polynomial! Let
+\( \widetilde{\chi} := \mathcal{F}_{\R^n}^{-1}\chi \) and
+\( \widetilde{\varphi} := \mathcal{F}_{\R^n}^{-1}\varphi \) be their inverse Fourier
+transforms in \( \Schw(\R^n) \). By scaling,
+\( \mathcal{F}_{\R^n}^{-1}[\varphi(2^{-j}\cdot)](x) = 2^{jn} \widetilde{\varphi}(2^j x) \)
+has exact \( L^1(\R^n) \) norm \( \norm{\widetilde{\varphi}}_{L^1(\R^n)} \), independent of
+\( j \). By {\Cref{thm:book-distributions-poisson}}~(2), \( \Delta_j u = \Phi_j * u \) and
+\( S_j u = \Psi_j * u \) where \( \Phi_j := K_{2^{jn}\widetilde{\varphi}(2^j\cdot)} \)
+and \( \Psi_j := K_{2^{jn}\widetilde{\chi}(2^j\cdot)} \) satisfy
+\( \sup_j \norm{\Phi_j}_{L^1(\T^n)} \le \norm{\widetilde{\varphi}}_{L^1(\R^n)} \) and
+\( \sup_j \norm{\Psi_j}_{L^1(\T^n)} \le \norm{\widetilde{\chi}}_{L^1(\R^n)} \).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  % Axis
+  \draw[-{Stealth[length=5pt]}, BotgeInk!70, line width=0.7pt] (-0.3,0) -- (10.6,0)
+    node[right, font=\footnotesize] {\( \abs{\xi} \)};
+  % Baseline guide
+  \draw[BotgeInk!25, dashed] (0,2.0) -- (10.2,2.0) node[right, font=\scriptsize] {\( 1 \)};
+  % chi curve
+  \draw[BotgeMark, line width=1.2pt]
+    (0,2.0) -- (0.85,2.0) to[out=0,in=180] (1.65,0.0);
+  \node[above, font=\footnotesize, text=BotgeMark] at (0.45,2.05) {\( \chi \)};
+  % phi_0 curve (support [0.75, 2.67])
+  \fill[BotgeSurface, opacity=0.8]
+    (0.85,0) to[out=0,in=180] (1.65,2.0)
+    -- (2.05,2.0) to[out=0,in=180] (3.25,0) -- cycle;
+  \draw[BotgeMark, line width=1.2pt]
+    (0.85,0) to[out=0,in=180] (1.65,2.0)
+    -- (2.05,2.0) to[out=0,in=180] (3.25,0);
+  \node[above, font=\footnotesize, text=BotgeInk] at (1.85,2.05) {\( \varphi_0 \)};
+  % phi_1 curve
+  \draw[BotgeMark!80, line width=1.1pt]
+    (2.05,0) to[out=0,in=180] (3.25,2.0)
+    -- (4.15,2.0) to[out=0,in=180] (5.75,0);
+  \node[above, font=\footnotesize, text=BotgeInk] at (3.70,2.05) {\( \varphi_1 \)};
+  % phi_2 curve
+  \fill[BotgeTint, opacity=0.65]
+    (4.15,0) to[out=0,in=180] (5.75,2.0)
+    -- (7.1,2.0) to[out=0,in=180] (9.3,0) -- cycle;
+  \draw[BotgeMark, line width=1.2pt]
+    (4.15,0) to[out=0,in=180] (5.75,2.0)
+    -- (7.1,2.0) to[out=0,in=180] (9.3,0);
+  \node[above, font=\footnotesize, text=BotgeInk] at (6.42,2.05) {\( \varphi_2 \)};
+  % Ticks
+  \draw[BotgeInk!60] (0.85,0.08) -- (0.85,-0.08) node[below, font=\scriptsize] {\( \tfrac{3}{4} \)};
+  \draw[BotgeInk!60] (1.65,0.08) -- (1.65,-0.08) node[below, font=\scriptsize] {\( \tfrac{4}{3} \)};
+  \draw[BotgeInk!60] (3.25,0.08) -- (3.25,-0.08) node[below, font=\scriptsize] {\( \tfrac{8}{3} \)};
+  \draw[BotgeInk!60] (5.75,0.08) -- (5.75,-0.08) node[below, font=\scriptsize] {\( \tfrac{16}{3} \)};
+  \draw[BotgeInk!60] (9.3,0.08) -- (9.3,-0.08) node[below, font=\scriptsize] {\( \tfrac{32}{3} \)};
+  \node[font=\footnotesize, text=BotgeInk!85] at (5.0,-0.85)
+    {\( \Delta_j \Delta_k = 0 \) whenever \( \abs{j - k} \ge 2 \);
+     \( \varphi_j \) overlaps only \( \varphi_{j-1} \) and \( \varphi_{j+1} \).};
+\end{tikzpicture}
+\caption{Smooth radial Littlewood\textendash{}Paley partition of unity on \( \R^n \)
+(schematic in log-like radial coordinates). Each dyadic bump \( \varphi_j \) meets only
+its immediate neighbors, giving exact almost-orthogonality.}%
+\label{fig:dyadic-partition}
+\end{figure}
+
+\begin{theorem}[Smooth Dyadic Partition of Unity and Bernstein Inequalities]%
+\label{thm:book-dyadic-bernstein}
+With \( \chi, \varphi, \Delta_j, S_j \) as above:
+\begin{enumerate}
+  \item \emph{Resolution, almost-orthogonality, and uniform \( L^p \) bounds.}
+        Every \( u \in \D'(\T^n) \) satisfies \( u = \sum_{j=-1}^\infty \Delta_j u \) in
+        \( \D'(\T^n) \). Moreover,
+        \[
+          \Delta_j \Delta_k = 0 \quad (\abs{j - k} \ge 2), \qquad
+          \Delta_j(S_{k-1} u \cdot \Delta_k v) = 0 \quad (\abs{j - k} \ge 5),
+        \]
+        and \( \sup_{j \ge -1} (\norm{\Delta_j}_{L^p \to L^p} + \norm{S_j}_{L^p \to L^p})
+        \le C_n \) uniformly for all \( 1 \le p \le \infty \).
+  \item \emph{Bernstein inequalities.} Let \( 1 \le p \le q \le \infty \) and
+        \( \lambda \ge 1 \).
+        \begin{enumerate}
+          \item[(a)] If \( \supp \widehat{u} \subseteq B(0, \lambda) \), then for every
+                     multi-index \( \alpha \),
+                     \[
+                       \norm{\partial^\alpha u}_{L^p} \le C_{n,\alpha} \lambda^{\abs{\alpha}}
+                       \norm{u}_{L^p},
+                       \qquad
+                       \norm{u}_{L^q} \le C_n \lambda^{n(1/p - 1/q)} \norm{u}_{L^p}.
+                     \]
+          \item[(b)] If \( \supp \widehat{u} \subseteq \{c_1 \lambda \le \abs{\xi} \le c_2 \lambda \} \)
+                     (\( 0 < c_1 < c_2 \)), then for every \( s \in \R \) and \( k \in \N \),
+                     \[
+                       c_{n,s} \lambda^s \norm{u}_{L^p}
+                       \le \norm{{(-\Delta)}^{s/2} u}_{L^p}
+                       \le C_{n,s} \lambda^s \norm{u}_{L^p},
+                       \qquad
+                       c_{n,k} \lambda^k \norm{u}_{L^p}
+                       \le \sup_{\abs{\alpha}=k} \norm{\partial^\alpha u}_{L^p}.
+                     \]
+        \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), for any \( \phi \in C^\infty(\T^n) \),
+\( \langle S_J u, \phi \rangle = \sum_{m} \chi(2^{-J} m) \widehat{u}(m)\widehat{\phi}(-m)
+\to \sum_m \widehat{u}(m)\widehat{\phi}(-m) = \langle u, \phi \rangle \) by dominated
+convergence since \( \widehat{u} \in \Schw'(\Z^n) \) and \( \widehat{\phi} \in \Schw(\Z^n) \).
+The support condition \( \supp \varphi_j \subseteq \{3 \cdot 2^{j-2} \le \abs{\xi} \le 8 \cdot 2^{j-2}\} \)
+gives \( \supp \varphi_j \cap \supp \varphi_k = \emptyset \) for \( \abs{j - k} \ge 2 \)
+(as \( 8 \cdot 2^{j-2} = 2^{j+1} < 3 \cdot 2^{j} = 3 \cdot 2^{(j+2)-2} \)). For
+\( S_{k-1} u \cdot \Delta_k v \), frequencies lie in the Minkowski sum of
+\( \{\abs{\eta} \le \tfrac{4}{3} 2^{k-1} = \tfrac{2}{3} 2^k\} \) and
+\( \{\tfrac{3}{4} 2^k \le \abs{\zeta} \le \tfrac{8}{3} 2^k\} \), hence inside the annulus
+\( \{\tfrac{1}{12} 2^k \le \abs{\xi} \le \tfrac{10}{3} 2^k\} \). Since
+\( \tfrac{8}{3} 2^{k-5} = \tfrac{1}{12} 2^k \) and
+\( \tfrac{3}{4} 2^{k+5} = 24 \cdot 2^k > \tfrac{10}{3} 2^k \), the block
+\( \Delta_j(S_{k-1} u \cdot \Delta_k v) \) vanishes for all \( \abs{j - k} \ge 5 \).
+Uniform \( L^p \) boundedness follows immediately from Young's inequality
+({\Cref{thm:book-young-minkowski-khintchine}}~(1)) with \( (p, 1, p) \) and the uniform
+\( L^1 \) kernel bounds above.
+
+For (2)\,(a), pick \( \theta \in C^\infty_c(\R^n) \) with \( \theta \equiv 1 \) on
+\( B(0, 1) \). Then \( u = K_{\lambda^n \widetilde{\theta}(\lambda\cdot)} * u \).
+Differentiating the convolution gives
+\( \partial^\alpha u = K_{\lambda^{n+\abs{\alpha}} (\partial^\alpha \widetilde{\theta})(\lambda\cdot)} * u \).
+By Poisson summation, the kernel has \( L^1(\T^n) \) norm at most
+\( \lambda^{\abs{\alpha}} \norm{\partial^\alpha \widetilde{\theta}}_{L^1(\R^n)} \), so
+Young's inequality yields \( \norm{\partial^\alpha u}_{L^p} \le C_{n,\alpha} \lambda^{\abs{\alpha}} \norm{u}_{L^p} \).
+For the \( L^p \to L^q \) bound, choose \( r \in [1, \infty] \) with
+\( 1/p + 1/r = 1 + 1/q \) (so \( 1 - 1/r = 1/p - 1/q \)). Let
+\( h_\lambda := K_{\lambda^n \widetilde{\theta}(\lambda\cdot)} \). We have
+\( \norm{h_\lambda}_{L^1(\T^n)} \le \norm{\widetilde{\theta}}_{L^1(\R^n)} \) and, for
+\( \lambda \ge 1 \),
+\[
+  \norm{h_\lambda}_{L^\infty(\T^n)}
+  \le \lambda^n \sup_{x \in {[0,1]}^n} \sum_{k \in \Z^n}
+      \abs{\widetilde{\theta}(\lambda(x + k))}
+  \le C_n \lambda^n
+\]
+(since \( \abs{\widetilde{\theta}(\xi)} \le C {\langle \xi \rangle}^{-(n+1)} \) and
+\( \sum_{k \in \Z^n} {\langle \lambda(x+k) \rangle}^{-(n+1)} \le C' \) uniformly for
+\( \lambda \ge 1 \)). Log-convex interpolation between \( L^1 \) and \( L^\infty \) gives
+\( \norm{h_\lambda}_{L^r(\T^n)} \le \norm{h_\lambda}_{L^1}^{1/r}
+\norm{h_\lambda}_{L^\infty}^{1-1/r} \le C_n \lambda^{n(1/p - 1/q)} \), and Young's
+inequality finishes (2)\,(a).
+
+For (2)\,(b), pick \( \widetilde{\varphi} \in C^\infty_c(\R^n \setminus \{0\}) \) equal to
+\( 1 \) on \( \{c_1 \le \abs{\xi} \le c_2\} \). For any \( s \in \R \), the smooth
+compactly supported function \( \psi_s(\xi) := \abs{2\pi\xi}^s \widetilde{\varphi}(\xi) \)
+satisfies \( \lambda^{-s} {(2\pi\abs{m})}^s \widehat{u}(m)
+= \psi_s(m/\lambda) \widehat{u}(m) \). Periodizing \( \mathcal{F}^{-1}[\psi_s(\cdot/\lambda)] \)
+and applying Young's inequality gives
+\( \norm{{(-\Delta)}^{s/2} u}_{L^p} \le C_{n,s} \lambda^s \norm{u}_{L^p} \). Applying this
+with \( -s \) to \( {(-\Delta)}^{s/2} u \) yields the reverse bound. Finally, write
+\[
+  \abs{2\pi m}^{2k} = \sum_{\abs{\alpha} = k} \frac{k!}{\alpha!}\, \abs{{(2\pi i m)}^\alpha}^2
+  = \sum_{\abs{\alpha} = k} \frac{k!}{\alpha!}\, {(-1)}^k {(2\pi i m)}^\alpha {(2\pi i m)}^\alpha.
+\]
+Hence \( {(-\Delta)}^{-k} \sum_{\abs{\alpha}=k} \frac{k!}{\alpha!} {(-1)}^k \partial^\alpha (\partial^\alpha u) = u \).
+Applying the \( s = -2k \) bound and (2)\,(a) (order \( k \)) to each term yields
+\[
+  \norm{u}_{L^p}
+  \le C_{n,k} \lambda^{-2k} \sum_{\abs{\alpha}=k} \norm{\partial^\alpha (\partial^\alpha u)}_{L^p}
+  \le C'_{n,k} \lambda^{-k} \sup_{\abs{\alpha}=k} \norm{\partial^\alpha u}_{L^p}. \qedhere
+\]
+\end{proof}
+
+\subsection{The Sharp Mihlin\textendash{}H\"ormander Multiplier Theorem on \texorpdfstring{\( \T^n \)}{Tn}}
+
+The classical Mihlin condition demands \( n + 1 \) derivatives of the multiplier \( m \).
+Using Plancherel's theorem on \( \R^n \) and Cauchy\textendash{}Schwarz on dyadic annuli,
+H\"ormander~\cite{Hormander1960} lowered the regularity threshold to the sharp integer
+\( L = \lfloor n/2 \rfloor + 1 \).
+
+\begin{lemma}[Weighted \( L^1 \) Kernel Estimate from \( H^L \) Regularity]%
+\label{lem:hormander-kernel-decay}
+Let \( L = \lfloor n/2 \rfloor + 1 \) and let \( m_0 \in C^L(\R^n) \) be supported in
+\( \{1/2 \le \abs{\xi} \le 4\} \) with \( \max_{\abs{\alpha} \le L}
+\norm{\partial^\alpha m_0}_{L^\infty} \le M \). Then \( K_0 := \mathcal{F}_{\R^n}^{-1} m_0 \)
+satisfies, for every \( r > 0 \),
+\[
+  \norm{K_0}_{L^1(\R^n)} \le C_n M, \qquad
+  \norm{\nabla K_0}_{L^1(\R^n)} \le C_n M, \qquad
+  \int_{\abs{x} \ge r} \abs{K_0(x)}\, dx \le C_n M\, r^{-(L - n/2)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Since \( 2L > n \), the weight \( {(1 + \abs{x}^2)}^{-L} \) is integrable on \( \R^n \)
+with integral \( I_n < \infty \). By Cauchy\textendash{}Schwarz and Plancherel's theorem
+on \( \R^n \),
+\begin{align*}
+  \int_{\abs{x} \ge r} \abs{K_0(x)}\, dx
+  &\le {\Bigl(\int_{\abs{x} \ge r} {(1 + \abs{x}^2)}^{-L}\, dx\Bigr)}^{1/2}
+       {\Bigl(\int_{\R^n} {(1 + \abs{x}^2)}^L \abs{K_0(x)}^2\, dx\Bigr)}^{1/2} \\
+  &\le C_n \min(1, r^{-(L - n/2)})\,
+       \sum_{\abs{\alpha} \le L} \norm{\partial^\alpha m_0}_{L^2(\R^n)}
+   \le C'_n M\, \min(1, r^{-(L - n/2)}),
+\end{align*}
+since \( m_0 \) is supported in the bounded annulus \( \{1/2 \le \abs{\xi} \le 4\} \) and
+\( \int_{\abs{x} \ge r} \abs{x}^{-2L}\, dx = c_n r^{n - 2L} \). Setting \( r = 0 \) bounds
+\( \norm{K_0}_{L^1} \), and replacing \( m_0(\xi) \) by \( 2\pi i \xi_k m_0(\xi) \)
+(whose derivatives up to order \( L \) remain \( \le C_n M \) on \( \{1/2 \le \abs{\xi} \le 4\} \))
+bounds \( \norm{\nabla K_0}_{L^1} \).
+\end{proof}
+
+\begin{theorem}[Sharp Mihlin\textendash{}H\"ormander Multiplier Theorem on \( \T^n \)]%
+\label{thm:book-mihlin-hormander}
+Let \( L = \lfloor n/2 \rfloor + 1 \), and let \( m : \R^n \setminus \{0\} \to \C \) be
+\( C^L \) with \( \abs{m(0)} \le M \) and
+\begin{equation}\label{eq:mh-condition}
+  \sup_{R > 0} R^{\abs{\alpha}} \sup_{R/2 \le \abs{\xi} \le 2R}
+  \abs{\partial^\alpha m(\xi)} \le M
+  \qquad \text{for all } \abs{\alpha} \le L.
+\end{equation}
+Then the periodic Fourier multiplier \( T_m f \sim \sum_{k \in \Z^n} m(k)\widehat{f}(k) e_k \)
+is weak-type \( (1,1) \) with constant \( C_n M \) and bounded on \( L^p(\T^n) \) for
+every \( 1 < p < \infty \) with \( \norm{T_m}_{L^p \to L^p} \le C_{n,p} M \).
+\end{theorem}
+
+\begin{proof}
+Subtracting the constant \( m(0)\widehat{f}(0) \) changes the operator norm by at most
+\( \abs{m(0)} \le M \), so assume \( m(0) = 0 \). Let \( \varphi \) be the dyadic bump
+supported in \( \{3/4 \le \abs{\xi} \le 8/3\} \) with \( \sum_{j \in \Z} \varphi(2^{-j}\xi) = 1 \)
+for all \( \xi \ne 0 \). Since every nonzero lattice point satisfies \( \abs{k} \ge 1 \),
+\( \varphi(2^{-j} k) = 0 \) for all \( j \le -2 \). Set
+\( m_j(\xi) := m(\xi)\,\varphi(2^{-j}\xi) \) for \( j \ge -1 \), so
+\( m(k) = \sum_{j=-1}^\infty m_j(k) \) for all \( k \in \Z^n \) (at most two terms are
+nonzero at any \( k \)).
+
+By Parseval's identity, \( \norm{T_m}_{L^2 \to L^2} = \sup_{k \in \Z^n} \abs{m(k)} \le M \).
+To apply {\Cref{thm:book-calderon-zygmund}}~(2), we prove the H\"ormander integral
+bound~\eqref{eq:hormander-cond} for the periodized kernel
+\( K(x) := \sum_{j=-1}^\infty K_j(x) \), where \( K_j := K_{2^{jn}\widetilde{m}_j(2^j\cdot)} \)
+and \( \widetilde{m}_j(\xi) := \mathcal{F}_{\R^n}^{-1}[m(2^j\cdot)\varphi(\cdot)](\xi) \).
+By~\eqref{eq:mh-condition}, the rescaled multiplier \( m(2^j\cdot)\varphi(\cdot) \)
+satisfies the hypothesis of {\Cref{lem:hormander-kernel-decay}} with constant \( C_n M \)
+uniformly in \( j \)!
+
+Fix \( y \in \T^n \setminus \{0\} \) and write \( \rho = d(y, 0) \in \lpar 0, \sqrt{n}/2\rbrack \).
+Lift \( y \) to its minimal Euclidean representative (still denoted \( y \), so
+\( \abs{y} = \rho \)). For each \( j \ge -1 \), by periodization and change of variables,
+\begin{align*}
+  I_j &:= \int_{d(x, 0) \ge 2\rho} \abs{K_j(x - y) - K_j(x)}\, d\mu(x) \\
+      &\le \int_{\abs{z} \ge 2\rho} 2^{jn} \abs{\widetilde{m}_j(2^j(z - y)) - \widetilde{m}_j(2^j z)}\, dz.
+\end{align*}
+We split the sum over \( j \) at the scale \( 2^j \rho = 1 \):
+\begin{itemize}
+  \item \emph{Low frequencies (\( 2^j \rho \le 1 \)).} By the fundamental theorem of
+        calculus, translation invariance of \( L^1(\R^n) \), and
+        {\Cref{lem:hormander-kernel-decay}},
+        \[
+          I_j \le 2^j \abs{y}\, \norm{\nabla \widetilde{m}_j}_{L^1(\R^n)}
+          \le C_n M\, (2^j \rho).
+        \]
+        Summing the geometric series over \( 2^j \rho \le 1 \) gives
+        \( \sum_{2^j \rho \le 1} I_j \le C'_n M \).
+  \item \emph{High frequencies (\( 2^j \rho > 1 \)).} Since \( \abs{z} \ge 2\rho \) implies
+        \( \abs{z - y} \ge \rho \), the triangle inequality and
+        {\Cref{lem:hormander-kernel-decay}} give
+        \[
+          I_j \le 2 \int_{\abs{w} \ge 2^j \rho} \abs{\widetilde{m}_j(w)}\, dw
+          \le C_n M\, {(2^j \rho)}^{-(L - n/2)}.
+        \]
+        Because \( \delta := L - n/2 > 0 \), summing the geometric series over
+        \( 2^j \rho > 1 \) gives \( \sum_{2^j \rho > 1} I_j \le C'_n M \).
+\end{itemize}
+Adding both halves yields \( \sup_{y \ne 0} \int_{d(x,0) \ge 2 d(y,0)} \abs{K(x-y) - K(x)}\, d\mu(x) \le B_n M \)
+uniformly in \( y \). (Strictly speaking, to ensure absolute convergence and justify
+representing \( T_m f \) via \( K \), apply the estimate uniformly to the finite
+truncations \( m^{(J)} = \sum_{j=-1}^J m_j \), whose kernels belong to \( C^\infty(\T^n) \),
+and pass to the limit \( J \to \infty \) in \( L^p \) and weak-\( L^1 \) via Fatou's lemma!)
+Invoking {\Cref{thm:book-calderon-zygmund}}~(2) completes the proof.
+\end{proof}
+
+\begin{corollary}[Periodic Riesz Transforms, \( L^p \) Elliptic Regularity, and M.~Riesz Projection]%
+\label{cor:riesz-transforms}
+For every \( 1 < p < \infty \):
+\begin{enumerate}
+  \item The periodic Riesz transforms \( R_j \) (\( m(k) = -i k_j / \abs{k} \) for
+        \( k \ne 0 \), \( m(0) = 0 \)) are bounded on \( L^p(\T^n) \).
+  \item For every \( u \in C^\infty(\T^n) \) and \( 1 \le j, \ell \le n \),
+        \( \norm{\partial_j \partial_\ell u}_{L^p(\T^n)} \le C_{n,p} \norm{\Delta u}_{L^p(\T^n)} \).
+  \item On \( \T \), the M.~Riesz projection \( P_+ f \sim \sum_{m \ge 0} \widehat{f}(m) e^{2\pi i m x} \)
+        is bounded on \( L^p(\T) \).
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Each symbol \( -i \xi_j / \abs{\xi} \) is smooth and homogeneous of degree \( 0 \) on
+\( \R^n \setminus \{0\} \), so it obeys~\eqref{eq:mh-condition} for every \( L \); thus
+(1) follows from {\Cref{thm:book-mihlin-hormander}}. For (2), note
+\( \widehat{\partial_j \partial_\ell u}(k) = (-k_j k_\ell / \abs{k}^2)\widehat{\Delta u}(k)
+= \widehat{R_j R_\ell (\Delta u)}(k) \) for all \( k \ne 0 \) (and \( 0 \) at \( k = 0 \)),
+so \( \partial_j \partial_\ell u = R_j R_\ell (\Delta u) \). For (3), in dimension
+\( n = 1 \), \( P_+ f = \tfrac{1}{2}(f + \widehat{f}(0) + i R_1 f) \).
+\end{proof}
+
+\subsection{The Littlewood\textendash{}Paley Square-Function Equivalence}
+
+The Littlewood\textendash{}Paley square function is
+\( S f(x) := {\bigl(\sum_{j=-1}^\infty \abs{\Delta_j f(x)}^2\bigr)}^{1/2} \). It plays the
+role of Plancherel's identity inside \( L^p(\T^n) \) for every \( 1 < p < \infty \).
+
+\begin{theorem}[Littlewood\textendash{}Paley Square-Function Equivalence]%
+\label{thm:book-square-function}
+For every \( 1 < p < \infty \), there exist constants \( 0 < c_{n,p} \le C_{n,p} < \infty \)
+such that for all \( f \in L^p(\T^n) \),
+\[
+  c_{n,p} \norm{f}_{L^p(\T^n)}
+  \le \norm{S f}_{L^p(\T^n)}
+  \le C_{n,p} \norm{f}_{L^p(\T^n)}.
+\]
+Moreover, \( \sum_{j=-1}^N \Delta_j f \to f \) unconditionally in \( L^p(\T^n) \), and
+for every \( k \in \N \), the Bessel potential space
+\( H^{k,p}(\T^n) := \{u \in \D'(\T^n) : J^k u \in L^p(\T^n)\} \) coincides with the
+classical Sobolev space \( W^{k,p}(\T^n) \) with equivalent norms.
+\end{theorem}
+
+\begin{proof}
+\emph{Step 1: Upper bound.} For any finite \( J \ge -1 \) and any sign sequence
+\( \varepsilon = {(\varepsilon_j)}_{j=-1}^J \in {\{\pm 1\}}^{J+2} \), consider the randomized
+multiplier \( m_\varepsilon(\xi) := \sum_{j=-1}^J \varepsilon_j \varphi_j(\xi) \).
+Because at most two consecutive terms overlap at any \( \xi \in \R^n \) and
+\( \abs{\partial^\alpha \varphi_j(\xi)} \le C_{n,\alpha} 2^{-j\abs{\alpha}}
+\le C'_{n,\alpha} \abs{\xi}^{-\abs{\alpha}} \) on \( \supp \varphi_j \), the multiplier
+\( m_\varepsilon \) satisfies the Mihlin\textendash{}H\"ormander
+condition~\eqref{eq:mh-condition} with a constant \( M_n \) \emph{independent of both
+\( \varepsilon \) and \( J \)}! Therefore, by {\Cref{thm:book-mihlin-hormander}},
+\[
+  \Bigl\lVert \sum_{j=-1}^J \varepsilon_j \Delta_j f \Bigr\rVert_{L^p}^p
+  \le C_{n,p}^p \norm{f}_{L^p}^p.
+\]
+Average over all \( \varepsilon \in {\{\pm 1\}}^{J+2} \), exchange the finite average with
+\( \int_{\T^n} \), and apply the lower bound of Khintchine's inequality
+({\Cref{thm:book-young-minkowski-khintchine}}~(3)) pointwise in \( x \):
+\[
+  A_p^p \int_{\T^n} {\Bigl(\sum_{j=-1}^J \abs{\Delta_j f(x)}^2\Bigr)}^{p/2}\, d\mu(x)
+  \le \mathbb{E}_\varepsilon \int_{\T^n}
+      \Bigl\lvert \sum_{j=-1}^J \varepsilon_j \Delta_j f(x) \Bigr\rvert^p\, d\mu(x)
+  \le C_{n,p}^p \norm{f}_{L^p}^p.
+\]
+Letting \( J \to \infty \) by monotone convergence yields
+\( \norm{S f}_{L^p} \le (C_{n,p}/A_p) \norm{f}_{L^p} \).
+
+\emph{Step 2: Lower bound by duality.} Set
+\( \widetilde{\Delta}_j := \Delta_{j-1} + \Delta_j + \Delta_{j+1} \) (with
+\( \Delta_{-2} := 0 \)). By almost-orthogonality
+({\Cref{thm:book-dyadic-bernstein}}~(1)), \( \widetilde{\Delta}_j \Delta_j = \Delta_j \)
+and \( \Delta_j \) is self-adjoint (since \( \varphi_j \) is real and even). For any
+\( f \in L^p(\T^n) \) and \( g \in L^{p'}(\T^n) \), Cauchy\textendash{}Schwarz and
+H\"older's inequality yield
+\begin{align*}
+  \Bigl\lvert \int_{\T^n} f \overline{g}\, d\mu \Bigr\rvert
+  &= \Bigl\lvert \sum_{j=-1}^\infty \int_{\T^n} (\Delta_j f)\,
+     \overline{(\widetilde{\Delta}_j g)}\, d\mu \Bigr\rvert
+   \le \int_{\T^n} {\Bigl(\sum_{j=-1}^\infty \abs{\Delta_j f}^2\Bigr)}^{1/2}
+       {\Bigl(\sum_{j=-1}^\infty \abs{\widetilde{\Delta}_j g}^2\Bigr)}^{1/2}\, d\mu \\
+  &\le \norm{S f}_{L^p}\, \norm{S_3 g}_{L^{p'}}
+   \le 3\, \norm{S f}_{L^p}\, \norm{S g}_{L^{p'}}
+   \le 3\, C_{n,p'}\, \norm{S f}_{L^p}\, \norm{g}_{L^{p'}}.
+\end{align*}
+Taking the supremum over \( \norm{g}_{L^{p'}} \le 1 \) yields
+\( \norm{f}_{L^p} \le 3\, C_{n,p'} \norm{S f}_{L^p} \), where we used the pointwise
+estimate \( \sum_j \abs{\Delta_{j-1} g + \Delta_j g + \Delta_{j+1} g}^2
+\le 3 \sum_j (\abs{\Delta_{j-1} g}^2 + \abs{\Delta_j g}^2 + \abs{\Delta_{j+1} g}^2)
+\le 9 \sum_j \abs{\Delta_j g}^2 \).
+
+\emph{Step 3: Unconditional convergence and \( H^{k,p} \simeq W^{k,p} \).} For any finite
+subset \( F \subset \Z_{\ge -1} \), applying the lower bound to
+\( \sum_{j \in F} \varepsilon_j \Delta_j f \) gives
+\[
+  \Bigl\lVert \sum_{j \in F} \varepsilon_j \Delta_j f \Bigr\rVert_{L^p}
+  \le c_{n,p}^{-1} {\Bigl\lVert {\Bigl(\sum_{j \in F} \abs{\Delta_j f}^2\Bigr)}^{1/2}
+      \Bigr\rVert}_{L^p}.
+\]
+Because \( S f \in L^p(\T^n) \), dominated convergence sends the right-hand side to \( 0 \)
+as \( F \) avoids \( \{-1, \dots, N\} \) with \( N \to \infty \), proving unconditional
+convergence of \( \sum_{j=-1}^\infty \Delta_j f \) in \( L^p(\T^n) \).
+
+Finally, for \( k \in \N \) and any multi-index \( \abs{\alpha} \le k \), the symbol
+\( {(2\pi i \xi)}^\alpha {(1 + {(2\pi)}^2 \abs{\xi}^2)}^{-k/2} \) is smooth on \( \R^n \)
+and obeys~\eqref{eq:mh-condition}, so \( \norm{\partial^\alpha u}_{L^p} \le C_{n,k,p}
+\norm{J^k u}_{L^p} \) by {\Cref{thm:book-mihlin-hormander}}. Conversely, expanding
+\( {(1 + {(2\pi)}^2\abs{\xi}^2)}^k = 1 + \sum_{1 \le \abs{\alpha} \le k}
+c_{k,\alpha} {(2\pi\xi)}^{2\alpha} \) gives
+\[
+  {(1 + {(2\pi)}^2\abs{\xi}^2)}^{k/2}
+  = \frac{1}{{(1 + {(2\pi)}^2\abs{\xi}^2)}^{k/2}}
+    + \sum_{1 \le \abs{\alpha} \le k} c_{k,\alpha}
+      \frac{{(-2\pi i \xi)}^\alpha}{{(1 + {(2\pi)}^2\abs{\xi}^2)}^{k/2}}\,
+      {(2\pi i \xi)}^\alpha,
+\]
+where every multiplier fraction obeys~\eqref{eq:mh-condition}. Thus
+\( \norm{J^k u}_{L^p} \le C'_{n,k,p} \sum_{\abs{\alpha} \le k} \norm{\partial^\alpha u}_{L^p} \).
+\end{proof}
+
+\emph{Bridge forward.} Notice the square function measures \( (\Delta_j u) \) in
+\( L^p(\T^n; \ell^2) \). Swapping the order to \( \ell^q(L^p(\T^n)) \) defines Besov
+spaces (Chapter~3), while generalizing \( \ell^2 \) to \( \ell^q \) defines
+Triebel\textendash{}Lizorkin spaces (Chapter~4).
+
+\clearpage
+\section{Periodic Besov Spaces and H\"older\textendash{}Zygmund Theory}
+\sectionmark{Besov Spaces and H\"older\textendash{}Zygmund Theory}
+
+Besov spaces \( B^s_{p,q}(\T^n) \) are the simplest Banach spaces built from
+Littlewood\textendash{}Paley blocks: we first take the \( L^p(\T^n) \) norm of each
+dyadic shell \( \Delta_j u \), weight it by \( 2^{js} \), and then summarize the sequence
+in \( \ell^q \). Because \( \ell^q \) sits \emph{outside} \( L^p \), every estimate
+reduces to Young's inequality, Bernstein scaling, and discrete convolution on \( \Z \)---no
+vector-valued singular integrals are needed.
+
+\subsection{Motivation: Weierstrass Series and the Zygmund Endpoint}
+
+For \( 0 < \alpha \le 1 \), consider the lacunary Weierstrass function on \( \T \):
+\[
+  W_\alpha(x) := \sum_{j=0}^\infty 2^{-j\alpha} \cos(2\pi \cdot 2^j x).
+\]
+Its dyadic blocks satisfy \( \norm{\Delta_j W_\alpha}_{L^\infty(\T)} \asymp 2^{-j\alpha} \),
+so \( 2^{j\alpha} \norm{\Delta_j W_\alpha}_{L^\infty} \asymp 1 \) is bounded (in
+\( \ell^\infty \)) but not summable (not in \( \ell^1 \)). Thus
+\( W_\alpha \in B^\alpha_{\infty,\infty}(\T) \setminus B^\alpha_{\infty,q}(\T) \) for
+every \( q < \infty \). For \( 0 < \alpha < 1 \), \( W_\alpha \) is the classical
+prototype of a \( C^{0,\alpha} \) H\"older function. At the integer endpoint
+\( \alpha = 1 \), \( W_1 \) is \emph{not} Lipschitz (its difference quotients diverge
+logarithmically near \( x = 0 \): \( \abs{W_1(h) - W_1(0)}/\abs{h} \asymp \log(1/\abs{h}) \)),
+yet its \emph{second} difference satisfies \( \abs{W_1(x+h) - 2W_1(x) + W_1(x-h)} \le C \abs{h} \)!
+The Besov scale detects this automatically: \( B^1_{\infty,\infty}(\T) \) equals the
+Zygmund class \( \Lambda_*(\T) \), strictly larger than \( W^{1,\infty}(\T) \).
+
+\subsection{Definition, Completeness, Partition Invariance, and Lifting}
+
+For \( s \in \R \) and \( 1 \le p, q \le \infty \), define the periodic Besov space
+\[
+  B^s_{p,q}(\T^n) := \Bigl \{u \in \D'(\T^n) : \norm{u}_{B^s_{p,q}}
+  := \norm{{(2^{js} \norm{\Delta_j u}_{L^p(\T^n)})}_{j \ge -1}}_{\ell^q} < \infty\Bigr \}.
+\]
+
+\begin{theorem}[Besov Spaces: Completeness, Invariance, and Bessel Lifting]%
+\label{thm:book-besov-core}
+Let \( s \in \R \) and \( 1 \le p, q \le \infty \).
+\begin{enumerate}
+  \item \( B^s_{p,q}(\T^n) \) is a Banach space continuously embedded in \( \D'(\T^n) \).
+  \item Any two admissible smooth dyadic partitions of unity induce equivalent norms on
+        \( B^s_{p,q}(\T^n) \).
+  \item For every \( \sigma \in \R \), the Bessel potential
+        \( J^\sigma = {(1 - \Delta)}^{\sigma/2} : B^s_{p,q}(\T^n) \xrightarrow{\sim}
+        B^{s-\sigma}_{p,q}(\T^n) \) is a topological isomorphism.
+  \item When \( p = q = 2 \), \( B^s_{2,2}(\T^n) = H^s(\T^n) \) with equivalent norms.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), continuity of \( B^s_{p,q} \hookrightarrow \D'(\T^n) \) follows by
+Bernstein's inequality ({\Cref{thm:book-dyadic-bernstein}}~(2)\,(a)) with \( (p, \infty) \):
+\[
+  \norm{\Delta_j u}_{L^\infty} \le C_n 2^{jn/p} \norm{\Delta_j u}_{L^p}
+  \le C_n 2^{j(n/p - s)} \norm{u}_{B^s_{p,q}}.
+\]
+For any \( \phi \in C^\infty(\T^n) \),
+\( \abs{\langle \Delta_j u, \phi \rangle} = \abs{\langle \Delta_j u, \widetilde{\Delta}_j \phi \rangle}
+\le \norm{\Delta_j u}_{L^\infty} \norm{\widetilde{\Delta}_j \phi}_{L^1} \), where
+\( \widetilde{\Delta}_j \phi \) decays faster than any power of \( 2^{-j} \) (apply
+Bernstein's reverse bound for \( \Delta_j \phi \), \( j \ge 0 \), with \( k > n/p - s \)).
+Summing over \( j \ge -1 \) gives
+\( \abs{\langle u, \phi \rangle} \le C_{n,s,p} \norm{u}_{B^s_{p,q}} \max_{\abs{\alpha} \le N}
+\norm{\partial^\alpha \phi}_{L^\infty} \), proving both injectivity of the norm and
+continuity of \( B^s_{p,q} \hookrightarrow \D'(\T^n) \).
+
+To prove completeness, let \( (u_\ell) \) be Cauchy in \( B^s_{p,q}(\T^n) \). By the
+continuous embedding above, \( u_\ell \to u \) in \( \D'(\T^n) \) for some
+\( u \in \D'(\T^n) \). For each fixed \( j \ge -1 \), \( {(\Delta_j u_\ell)}_\ell \) is
+Cauchy in \( L^p(\T^n) \) and converges to \( \Delta_j u \) in \( \D'(\T^n) \), hence in
+\( L^p(\T^n) \). Given \( \varepsilon > 0 \), pick \( L \) such that
+\( \norm{u_\ell - u_m}_{B^s_{p,q}} \le \varepsilon \) for all \( \ell, m \ge L \). By
+Fatou's lemma in \( \ell^q \) (or taking \( \sup_j \) for \( q = \infty \)) as
+\( m \to \infty \), we obtain \( \norm{u_\ell - u}_{B^s_{p,q}} \le \varepsilon \) for all
+\( \ell \ge L \). Thus \( u \in B^s_{p,q}(\T^n) \) and \( u_\ell \to u \).
+
+For (2), let \( (\Delta_j^{(1)}) \) and \( (\Delta_j^{(2)}) \) be two admissible dyadic
+partitions. There exists a fixed integer \( N_0 \ge 1 \) such that
+\( \Delta_j^{(2)} \Delta_k^{(1)} = 0 \) whenever \( \abs{j - k} > N_0 \). Therefore
+\( \Delta_j^{(2)} u = \sum_{\abs{k - j} \le N_0} \Delta_j^{(2)} \Delta_k^{(1)} u \).
+By uniform \( L^p \) boundedness of \( \Delta_j^{(2)} \),
+\[
+  2^{js} \norm{\Delta_j^{(2)} u}_{L^p}
+  \le C_n \sum_{\abs{k - j} \le N_0} 2^{(j-k)s}\, \bigl(2^{ks} \norm{\Delta_k^{(1)} u}_{L^p}\bigr).
+\]
+Taking the \( \ell^q \) norm (a finite sum of shifted sequences, bounded by
+\( C_n \sum_{\abs{r} \le N_0} 2^{rs} \norm{u}_{B^s_{p,q}} \)) proves one inequality;
+symmetry proves the reverse.
+
+For (3), on \( \supp \varphi_j \) (\( j \ge 0 \)), the symbol
+\( 2^{-j\sigma} {(1 + {(2\pi)}^2 \abs{\xi}^2)}^{\sigma/2} \) is uniformly bounded in
+\( C^\infty \) with all derivatives, so periodizing against a fattened bump
+\( \widetilde{\varphi}(\xi/2^j) \) and applying Young's inequality (exactly as in
+{\Cref{thm:book-dyadic-bernstein}}~(2)\,(b)) gives
+\( \norm{\Delta_j (J^\sigma u)}_{L^p} \le C_{n,\sigma} 2^{j\sigma} \norm{\Delta_j u}_{L^p} \)
+(and for \( j = -1 \), the factor \( {(1 + {(2\pi)}^2 \abs{\xi}^2)}^{\sigma/2} \widetilde{\chi}(\xi) \)
+is smooth and compactly supported). Multiplying by \( 2^{j(s-\sigma)} \) and taking
+\( \ell^q \) shows \( J^\sigma : B^s_{p,q} \to B^{s-\sigma}_{p,q} \) is bounded. Its
+inverse is \( J^{-\sigma} : B^{s-\sigma}_{p,q} \to B^s_{p,q} \).
+
+For (4), Plancherel's theorem and Tonelli's theorem give
+\[
+  \norm{u}_{B^s_{2,2}}^2
+  = \sum_{m \in \Z^n} \Bigl(\sum_{j=-1}^\infty 2^{2js} {\varphi_j(m)}^2\Bigr) \abs{\widehat{u}(m)}^2.
+\]
+Since at most two terms in \( \sum_j {\varphi_j(m)}^2 \) are nonzero,
+\( \tfrac{1}{2} \le \sum_j {\varphi_j(m)}^2 \le 1 \), and \( 2^j \asymp \langle 2\pi m \rangle \)
+on \( \supp \varphi_j \), the sum is uniformly comparable to
+\( {(1 + {(2\pi)}^2 \abs{m}^2)}^s \).
+\end{proof}
+
+\subsection{Sharp Besov Embeddings, Interpolation, and Compactness}
+
+{\Cref{fig:sobolev-besov}} displays the Sobolev\textendash{}Besov plane
+\( (1/p, s) \): moving right-to-left along any line of slope \( n \) keeps the critical
+scaling index \( s - n/p \) constant and embeds \( B^s_{p_1, q} \hookrightarrow
+B^{s - n(1/p_1 - 1/p_2)}_{p_2, q} \).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  % Axes
+  \draw[-{Stealth[length=5pt]}, BotgeInk!70, line width=0.7pt] (0,0) -- (6.2,0)
+    node[right, font=\footnotesize] {\( 1/p \)};
+  \draw[-{Stealth[length=5pt]}, BotgeInk!70, line width=0.7pt] (0,0) -- (0,4.6)
+    node[above, font=\footnotesize] {\( s \)};
+  % Vertical guide at 1/p = 1
+  \draw[BotgeInk!25, dashed] (5.0,0) -- (5.0,4.2);
+  \node[below, font=\scriptsize] at (0,0) {\( 0 \)};
+  \node[below, font=\scriptsize] at (2.5,0) {\( 1/2 \)};
+  \node[below, font=\scriptsize] at (5.0,0) {\( 1 \)};
+  \draw[BotgeInk!25, dashed] (2.5,0) -- (2.5,4.2);
+  % Region above s = n/p (embeds into C(T^n))
+  \fill[BotgeSurface, opacity=0.75] (0,0) -- (5.0,3.5) -- (5.0,4.2) -- (0,4.2) -- cycle;
+  % Critical line s = n/p
+  \draw[BotgeMark, line width=1.2pt] (0,0) -- (5.0,3.5);
+  \node[above, rotate=35, font=\scriptsize, text=BotgeMark] at (2.4,1.95)
+    {\( s = n/p \) (critical: \( B^{n/p}_{p,1} \hookrightarrow C(\T^n) \))};
+  % Parallel embedding line (slope n)
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=1.0pt, dashed]
+    (4.0,1.5) -- (1.1,0.17);
+  \fill[BotgeMark] (4.0,1.5) circle (2pt)
+    node[below right, font=\scriptsize, text=BotgeInk, xshift=1pt, yshift=1pt] {\( B^{s_1}_{p_1,q} \)};
+  \fill[BotgeMark] (1.1,0.17) circle (2pt)
+    node[below right, font=\scriptsize, text=BotgeInk, xshift=2pt, yshift=-1pt] {\( B^{s_2}_{p_2,q} \)};
+  % Region label
+  \node[font=\footnotesize, text=BotgeInk, align=center] at (1.5,3.35)
+    {Banach algebra\\\( B^s_{p,q} \hookrightarrow C(\T^n) \)};
+  % Vertical embedding arrow
+  \draw[-{Stealth[length=4pt]}, BotgeInk!70, line width=0.8pt] (4.6,3.0) -- (4.6,1.6);
+  \node[right, font=\scriptsize, text=BotgeInk!85, align=left] at (4.65,2.3)
+    {compact\\when \( \Delta s > 0 \)};
+  % Dotted reference for s=0
+  \node[left, font=\scriptsize] at (0,0) {\( 0 \)};
+  \node[left, font=\scriptsize] at (0,3.5) {\( n \)};
+\end{tikzpicture}
+\caption{The Sobolev\textendash{}Besov plane \( (1/p, s) \). Lines of slope \( n \) preserve
+scaling regularity \( s - n/p \); any strict vertical gap below such a line yields a
+compact Rellich\textendash{}Kondrachov embedding on \( \T^n \).}%
+\label{fig:sobolev-besov}
+\end{figure}
+
+\begin{theorem}[Sharp Besov Embeddings, Log-Convex Interpolation, and Compactness]%
+\label{thm:book-besov-embeddings}
+Let \( s, s_0, s_1, s_2 \in \R \) and \( 1 \le p, p_1, p_2, q, q_1, q_2 \le \infty \).
+\begin{enumerate}
+  \item \emph{Scale and Sobolev\textendash{}Besov embeddings.}
+        \( B^s_{p,q_1} \hookrightarrow B^s_{p,q_2} \) for \( q_1 \le q_2 \);
+        \( B^{s_1}_{p,q_1} \hookrightarrow B^{s_2}_{p,q_2} \) for \( s_1 > s_2 \); and for
+        \( 1 \le p_1 \le p_2 \le \infty \),
+        \[
+          B^s_{p_1, q}(\T^n) \hookrightarrow B^{s - n(1/p_1 - 1/p_2)}_{p_2, q}(\T^n).
+        \]
+  \item \emph{Sharp endpoints.}
+        \( B^{n/p}_{p,1}(\T^n) \hookrightarrow C(\T^n) \hookrightarrow L^\infty(\T^n) \)
+        and \( B^0_{p,1}(\T^n) \hookrightarrow L^p(\T^n) \hookrightarrow B^0_{p,\infty}(\T^n) \).
+  \item \emph{Log-convex interpolation.} For \( s_0 < s_1 \), \( \theta \in (0,1) \), and
+        \( s = (1-\theta)s_0 + \theta s_1 \),
+        \[
+          \norm{u}_{B^s_{p,1}(\T^n)}
+          \le C(s_0, s_1, \theta)\, \norm{u}_{B^{s_0}_{p,\infty}(\T^n)}^{1-\theta}\,
+              \norm{u}_{B^{s_1}_{p,\infty}(\T^n)}^\theta.
+        \]
+  \item \emph{Rellich\textendash{}Kondrachov compactness.} The embedding
+        \( B^{s_1}_{p_1, q_1}(\T^n) \hookrightarrow B^{s_2}_{p_2, q_2}(\T^n) \) is
+        compact whenever \( s_1 - n{(1/p_1 - 1/p_2)}_+ > s_2 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), monotonicity of \( \ell^q \) gives \( B^s_{p,q_1} \hookrightarrow B^s_{p,q_2} \).
+If \( s_1 > s_2 \), H\"older's inequality yields
+\( \norm{u}_{B^{s_2}_{p,1}} = \sum_{j \ge -1} 2^{-j(s_1-s_2)} (2^{js_1} \norm{\Delta_j u}_{L^p})
+\le C_{s_1-s_2} \norm{u}_{B^{s_1}_{p,\infty}} \), whence
+\( B^{s_1}_{p,q_1} \hookrightarrow B^{s_1}_{p,\infty} \hookrightarrow B^{s_2}_{p,1}
+\hookrightarrow B^{s_2}_{p,q_2} \). For \( p_1 \le p_2 \), Bernstein's inequality
+({\Cref{thm:book-dyadic-bernstein}}~(2)\,(a)) with \( \lambda = \tfrac{8}{3} 2^j \) gives
+\[
+  \norm{\Delta_j u}_{L^{p_2}} \le C_n 2^{jn(1/p_1 - 1/p_2)} \norm{\Delta_j u}_{L^{p_1}}.
+\]
+Multiplying by \( 2^{j(s - n(1/p_1 - 1/p_2))} \) and taking \( \ell^q \) proves the
+Sobolev\textendash{}Besov embedding.
+
+For (2), take \( p_2 = \infty \) in (1) to get \( B^{n/p}_{p,1} \hookrightarrow B^0_{\infty,1} \).
+For \( u \in B^0_{\infty,1} \), the trigonometric polynomials \( \Delta_j u \) satisfy
+\( \sum_{j \ge -1} \norm{\Delta_j u}_{L^\infty} = \norm{u}_{B^0_{\infty,1}} < \infty \), so
+\( \sum_j \Delta_j u \) converges uniformly to a continuous function (agreeing with \( u \)
+in \( \D' \)), giving \( B^0_{\infty,1} \hookrightarrow C(\T^n) \). The same absolute
+summability in \( L^p \) gives \( B^0_{p,1} \hookrightarrow L^p \), while uniform
+\( L^p \) boundedness of \( \Delta_j \) gives \( \sup_j \norm{\Delta_j u}_{L^p} \le C_n \norm{u}_{L^p} \),
+i.e., \( L^p \hookrightarrow B^0_{p,\infty} \).
+
+For (3), let \( M_0 = \norm{u}_{B^{s_0}_{p,\infty}} \) and
+\( M_1 = \norm{u}_{B^{s_1}_{p,\infty}} \) (assuming both nonzero). For any integer
+\( N \ge -1 \), split the sum:
+\begin{align*}
+  \norm{u}_{B^s_{p,1}}
+  &\le \sum_{j=-1}^N 2^{j(s-s_0)} M_0 + \sum_{j=N+1}^\infty 2^{-j(s_1-s)} M_1 \\
+  &\le \frac{2^{N(s-s_0)}}{1 - 2^{-(s-s_0)}}\, M_0
+       + \frac{2^{-N(s_1-s)}}{1 - 2^{-(s_1-s)}}\, M_1.
+\end{align*}
+Choose \( N \) so that \( 2^{N(s_1 - s_0)} \asymp M_1 / M_0 \) (or if \( M_1 < M_0 \),
+simply take \( N = -1 \) and note \( \norm{u}_{B^s_{p,1}} \le C M_1 \le C M_0^{1-\theta} M_1^\theta \)).
+Since \( s - s_0 = \theta(s_1 - s_0) \) and \( s_1 - s = (1-\theta)(s_1 - s_0) \), both
+terms are bounded by \( C(s_0, s_1, \theta)\, M_0^{1-\theta} M_1^\theta \).
+
+For (4), first replace \( B^{s_1}_{p_1,q_1} \) by \( B^{\widetilde{s}}_{p_2, \infty} \)
+with \( \widetilde{s} := s_1 - n{(1/p_1 - 1/p_2)}_+ > s_2 \) using (1) (plus H\"older on
+the probability space \( \T^n \) when \( p_2 < p_1 \)). For each \( N \in \N \), the
+truncation \( S_N u \) has finite-dimensional range (supported in \( \abs{m} \le \tfrac{4}{3} 2^N \)),
+so \( S_N : B^{\widetilde{s}}_{p_2,\infty} \to B^{s_2}_{p_2,q_2} \) is compact. Moreover,
+since \( \Delta_j (I - S_N) u = 0 \) for \( j \le N - 2 \),
+\[
+  \norm{(I - S_N) u}_{B^{s_2}_{p_2,q_2}}
+  \le \norm{(I - S_N) u}_{B^{s_2}_{p_2,1}}
+  \le \sum_{j \ge N-1} 2^{-j(\widetilde{s} - s_2)} \norm{u}_{B^{\widetilde{s}}_{p_2,\infty}}
+  \le C 2^{-N(\widetilde{s} - s_2)} \norm{u}_{B^{\widetilde{s}}_{p_2,\infty}}.
+\]
+Thus the finite-rank operators \( S_N \) converge to the embedding in operator norm as
+\( N \to \infty \); the limit of compact operators is compact.
+\end{proof}
+
+\subsection{H\"older\textendash{}Zygmund Characterization \texorpdfstring{\( C_*^s(\T^n) = B^s_{\infty,\infty}(\T^n) \)}{C*s = Bs,inf,inf}}
+
+Define the finite difference operators \( (\delta_h f)(x) := f(x + h) - f(x) \) and
+\( (\delta_h^2 f)(x) := f(x + h) - 2 f(x) + f(x - h) \). For \( 0 < \alpha < 1 \), the
+H\"older norm is \( \norm{f}_{C^{0,\alpha}} := \norm{f}_{L^\infty} + \sup_{h \ne 0}
+\abs{h}^{-\alpha} \norm{\delta_h f}_{L^\infty} \), and for \( k \in \N \),
+\( \norm{f}_{C^{k,\alpha}} := \sum_{\abs{\beta} \le k} \norm{\partial^\beta f}_{C^{0,\alpha}} \).
+The Zygmund space \( \Lambda_*(\T^n) \) carries the norm
+\( \norm{f}_{\Lambda_*} := \norm{f}_{L^\infty} + \sup_{h \ne 0} \abs{h}^{-1} \norm{\delta_h^2 f}_{L^\infty} \).
+
+\begin{theorem}[H\"older\textendash{}Zygmund Characterization]%
+\label{thm:book-holder-zygmund}
+\begin{enumerate}
+  \item For every \( k \in \N \) and \( 0 < \alpha < 1 \),
+        \( B^{k+\alpha}_{\infty,\infty}(\T^n) = C^{k,\alpha}(\T^n) \) with equivalent norms.
+  \item At \( s = 1 \), \( B^1_{\infty,\infty}(\T^n) = \Lambda_*(\T^n) \) with equivalent
+        norms, sitting in the continuous chain
+        \( B^1_{\infty,1}(\T^n) \hookrightarrow C^1(\T^n) \hookrightarrow W^{1,\infty}(\T^n)
+        \hookrightarrow B^1_{\infty,\infty}(\T^n) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Step 1: \( C^{0,\alpha} = B^\alpha_{\infty,\infty} \) (\( 0 < \alpha < 1 \)).}
+Let \( f \in C^{0,\alpha} \). For \( j = -1 \),
+\( \norm{\Delta_{-1} f}_{L^\infty} \le C_n \norm{f}_{L^\infty} \). For \( j \ge 0 \), the
+periodized kernel \( \Phi_j = K_{2^{jn}\widetilde{\varphi}(2^j\cdot)} \) has zero mean
+(since \( \widehat{\Phi_j}(0) = \varphi(0) = 0 \)), so
+\[
+  \Delta_j f(x) = \int_{\R^n} 2^{jn} \widetilde{\varphi}(2^j y)\, \bigl(f(x - y) - f(x)\bigr)\, dy.
+\]
+Therefore
+\[
+  \abs{\Delta_j f(x)}
+  \le \norm{f}_{C^{0,\alpha}} \int_{\R^n} 2^{jn} \abs{\widetilde{\varphi}(2^j y)}\, \abs{y}^\alpha \, dy
+  = 2^{-j\alpha} \norm{f}_{C^{0,\alpha}} \int_{\R^n} \abs{\widetilde{\varphi}(w)}\, \abs{w}^\alpha \, dw,
+\]
+proving \( \norm{f}_{B^\alpha_{\infty,\infty}} \le C_{n,\alpha} \norm{f}_{C^{0,\alpha}} \).
+
+Conversely, let \( f \in B^\alpha_{\infty,\infty} \). By
+{\Cref{thm:book-besov-embeddings}}~(1)\textendash{}\,(2),
+\( \norm{f}_{L^\infty} \le C \norm{f}_{B^0_{\infty,1}} \le C_\alpha \norm{f}_{B^\alpha_{\infty,\infty}} \).
+For any \( h \in \T^n \setminus \{0\} \), write \( \delta_h f = \sum_{j \ge -1} \delta_h \Delta_j f \).
+For each \( j \), we have two estimates:
+\[
+  \norm{\delta_h \Delta_j f}_{L^\infty} \le 2 \norm{\Delta_j f}_{L^\infty}
+  \le 2 \cdot 2^{-j\alpha} \norm{f}_{B^\alpha_{\infty,\infty}},
+\]
+and by the mean value theorem plus Bernstein's inequality
+({\Cref{thm:book-dyadic-bernstein}}~(2)\,(a)),
+\[
+  \norm{\delta_h \Delta_j f}_{L^\infty}
+  \le \abs{h}\, \norm{\nabla \Delta_j f}_{L^\infty}
+  \le C_n \abs{h}\, 2^{j(1-\alpha)} \norm{f}_{B^\alpha_{\infty,\infty}}.
+\]
+Choose the cutoff integer \( J \) with \( 2^{-J} \asymp \abs{h} \). Summing the second
+bound for \( j \le J \) (geometric ratio \( 2^{1-\alpha} > 1 \)) and the first for
+\( j > J \) (ratio \( 2^{-\alpha} < 1 \)) gives
+\[
+  \norm{\delta_h f}_{L^\infty}
+  \le C_n \norm{f}_{B^\alpha_{\infty,\infty}}
+      \bigl(\abs{h} 2^{J(1-\alpha)} + 2^{-J\alpha}\bigr)
+  \le C'_{n,\alpha} \abs{h}^\alpha \norm{f}_{B^\alpha_{\infty,\infty}}.
+\]
+
+\emph{Step 2: Higher orders \( k + \alpha \).} By Bernstein's forward and reverse
+inequalities ({\Cref{thm:book-dyadic-bernstein}}~(2)), for any \( s \in \R \) and
+\( 1 \le p, q \le \infty \),
+\[
+  \norm{u}_{B^s_{p,q}} \asymp \norm{u}_{B^{s-1}_{p,q}} + \sum_{m=1}^n \norm{\partial_m u}_{B^{s-1}_{p,q}}.
+\]
+Indeed, \( \norm{\partial_m \Delta_j u}_{L^p} \le C_n 2^j \norm{\Delta_j u}_{L^p} \) gives
+``\( \gtrsim \)'', whereas for \( j \ge 0 \) the reverse Bernstein estimate
+\( \norm{\Delta_j u}_{L^p} \le C_n 2^{-j} \max_m \norm{\partial_m \Delta_j u}_{L^p} \)
+(with \( j = -1 \) controlled by \( \norm{u}_{B^{s-1}_{p,q}} \)) gives ``\( \lesssim \)''.
+Iterating \( k \) times reduces \( B^{k+\alpha}_{\infty,\infty} = C^{k,\alpha} \) directly
+to Step~1.
+
+\emph{Step 3: Zygmund endpoint \( s = 1 \).} Because \( \widetilde{\varphi} \) is radial
+(hence even) and has zero mean,
+\[
+  \Delta_j f(x) = \frac{1}{2} \int_{\R^n} 2^{jn} \widetilde{\varphi}(2^j y)\,
+  \bigl(f(x + y) - 2 f(x) + f(x - y)\bigr)\, dy,
+\]
+which immediately yields \( \norm{\Delta_j f}_{L^\infty} \le C_n 2^{-j} \norm{f}_{\Lambda_*} \)
+for all \( j \ge 0 \), hence \( \Lambda_* \hookrightarrow B^1_{\infty,\infty} \).
+Conversely, for \( f \in B^1_{\infty,\infty} \) and \( h \ne 0 \), use
+\( \norm{\delta_h^2 \Delta_j f}_{L^\infty} \le 4 \norm{\Delta_j f}_{L^\infty} \le 4 \cdot 2^{-j} \norm{f}_{B^1_{\infty,\infty}} \)
+for \( j > J \), and Taylor's formula to second order plus Bernstein's inequality for
+\( j \le J \):
+\[
+  \norm{\delta_h^2 \Delta_j f}_{L^\infty}
+  \le \abs{h}^2 \norm{D^2 \Delta_j f}_{L^\infty}
+  \le C_n \abs{h}^2 2^{j} \norm{f}_{B^1_{\infty,\infty}}.
+\]
+Splitting at \( 2^{-J} \asymp \abs{h} \) yields
+\( \norm{\delta_h^2 f}_{L^\infty} \le C_n \norm{f}_{B^1_{\infty,\infty}}(\abs{h}^2 2^J + 2^{-J})
+\le C'_n \abs{h} \norm{f}_{B^1_{\infty,\infty}} \).
+Finally, \( B^1_{\infty,1} \hookrightarrow C^1 \) follows from
+\( \sum_j \norm{\nabla \Delta_j f}_{L^\infty} \le C_n \sum_j 2^j \norm{\Delta_j f}_{L^\infty}
+= C_n \norm{f}_{B^1_{\infty,1}} \), \( C^1 \hookrightarrow W^{1,\infty} \) is trivial,
+and \( W^{1,\infty} \hookrightarrow \Lambda_* \) follows from
+\( \abs{\delta_h^2 f} \le \abs{\delta_h f} + \abs{\delta_{-h} f} \le 2\abs{h} \norm{\nabla f}_{L^\infty} \).
+\end{proof}
+
+\subsection{Density and Besov Duality}
+
+\begin{theorem}[Density of Trigonometric Polynomials and Besov Duality]%
+\label{thm:book-besov-duality}
+Let \( s \in \R \) and \( 1 \le p, q < \infty \), with H\"older conjugates
+\( 1/p + 1/p' = 1/q + 1/q' = 1 \).
+\begin{enumerate}
+  \item Trigonometric polynomials are dense in \( B^s_{p,q}(\T^n) \).
+  \item The distributional pairing \( \langle u, v \rangle \) extends to a topological
+        isomorphism \( {\bigl(B^s_{p,q}(\T^n)\bigr)}^* \simeq B^{-s}_{p',q'}(\T^n) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), since \( q < \infty \) and \( u \in B^s_{p,q}(\T^n) \), the tail
+\( \sum_{j > N} 2^{jsq} \norm{\Delta_j u}_{L^p}^q \to 0 \) as \( N \to \infty \). For
+each \( N \), \( S_N u \) is a trigonometric polynomial and
+\( \Delta_j (u - S_N u) = 0 \) for \( j \le N - 2 \), while
+\( \norm{\Delta_j (u - S_N u)}_{L^p} \le (1 + C_n) \norm{\Delta_j u}_{L^p} \) for all
+\( j \). Hence \( \norm{u - S_N u}_{B^s_{p,q}} \to 0 \).
+
+For (2), let \( \widetilde{\Delta}_j = \Delta_{j-1} + \Delta_j + \Delta_{j+1} \)
+(\( \Delta_{-2} = 0 \)). For \( v \in B^{-s}_{p',q'} \) and any trigonometric polynomial
+\( u \), H\"older's inequality in \( x \) and then in \( j \) gives
+\begin{align*}
+  \abs{\langle v, u \rangle}
+  &= \Bigl\lvert \sum_{j=-1}^\infty \int_{\T^n} (\Delta_j v)\,
+     (\widetilde{\Delta}_j u)\, d\mu \Bigr\rvert
+   \le \sum_{j=-1}^\infty \bigl(2^{-js} \norm{\Delta_j v}_{L^{p'}}\bigr)
+       \bigl(2^{js} \norm{\widetilde{\Delta}_j u}_{L^p}\bigr) \\
+  &\le \norm{v}_{B^{-s}_{p',q'}}\, \sum_{r=-1}^1 2^{-rs} \norm{u}_{B^s_{p,q}}
+   \le C_s \norm{v}_{B^{-s}_{p',q'}}\, \norm{u}_{B^s_{p,q}}.
+\end{align*}
+By (1), \( v \) defines a continuous linear functional \( \Lambda_v \in {(B^s_{p,q})}^* \)
+with \( \norm{\Lambda_v} \le C_s \norm{v}_{B^{-s}_{p',q'}} \).
+
+Conversely, let \( \Lambda \in {(B^s_{p,q})}^* \). Because \( C^\infty(\T^n) \hookrightarrow B^s_{p,q} \)
+continuously (as \( \norm{\Delta_j \phi}_{L^p} \le C_{N} 2^{-jN} \norm{\phi}_{C^N} \) for
+\( N > s \)), restricting \( \Lambda \) to \( C^\infty(\T^n) \) defines a unique
+distribution \( v \in \D'(\T^n) \) with \( \Lambda(u) = \langle v, u \rangle \) on all
+trigonometric polynomials. Consider the isometric embedding
+\[
+  \iota : B^s_{p,q}(\T^n) \hookrightarrow \ell^q\bigl(\Z_{\ge -1}; L^p(\T^n)\bigr),
+  \qquad
+  {(\iota u)}_j := 2^{js} \Delta_j u.
+\]
+By the Hahn\textendash{}Banach theorem, \( \Lambda \circ \iota^{-1} \) extends to a
+bounded functional \( \widetilde{\Lambda} \) on \( \ell^q(\Z_{\ge -1}; L^p(\T^n)) \)
+of norm \( \norm{\Lambda} \). Since \( 1 \le p, q < \infty \), this space has dual
+\( \ell^{q'}(\Z_{\ge -1}; L^{p'}(\T^n)) \), yielding
+\( {(g_j)}_{j \ge -1} \in \ell^{q'}(L^{p'}) \) with
+\( \norm{(g_j)}_{\ell^{q'}(L^{p'})} = \norm{\Lambda} \) and
+\( \Lambda(u) = \sum_{j=-1}^\infty 2^{js} \int_{\T^n} g_j (\Delta_j u)\, d\mu \).
+Testing on \( \Delta_k \phi \) for \( \phi \in C^\infty(\T^n) \) gives
+\( \Delta_k v = \sum_{\abs{j-k} \le 1} 2^{js} \Delta_k g_j \). By uniform \( L^{p'} \)
+boundedness of \( \Delta_k \),
+\[
+  2^{-ks} \norm{\Delta_k v}_{L^{p'}}
+  \le C_n \sum_{\abs{j-k} \le 1} 2^{(j-k)s} \norm{g_j}_{L^{p'}}.
+\]
+Taking the \( \ell^{q'} \) norm yields
+\( \norm{v}_{B^{-s}_{p',q'}} \le C'_s \norm{(g_j)}_{\ell^{q'}(L^{p'})} = C'_s \norm{\Lambda} \).
+Thus \( v \mapsto \Lambda_v \) is a topological isomorphism.
+\end{proof}
+
+\clearpage
+\section{Vector-Valued Maximal Theory and Triebel\textendash{}Lizorkin Spaces}
+\sectionmark{Fefferman\textendash{}Stein and Triebel\textendash{}Lizorkin}
+
+In Triebel\textendash{}Lizorkin spaces \( F^s_{p,q}(\T^n) \), the sequence norm
+\( \ell^q \) moves \emph{inside} \( L^p(\T^n) \):
+\[
+  \norm{u}_{F^s_{p,q}(\T^n)}
+  := {\Bigl\lVert {\Bigl(\sum_{j=-1}^\infty {\abs{2^{js} \Delta_j u}}^q\Bigr)}^{1/q}
+     \Bigr\rVert}_{L^p(\T^n)}
+  \qquad (1 < p < \infty,\ 1 < q \le \infty).
+\]
+This subtle swap unifies \( L^p = F^0_{p,2} \), Bessel potential spaces
+\( H^{s,p} = F^s_{p,2} \), and Sobolev spaces \( W^{k,p} = F^k_{p,2} \) into one scale,
+at the price of needing the Fefferman\textendash{}Stein vector-valued maximal inequality
+to bound sequences of convolutions simultaneously.
+
+\subsection{The Fefferman\textendash{}Stein and Peetre Maximal Inequalities}
+
+\begin{lemma}[Weighted Maximal Inequality]%
+\label{lem:weighted-maximal}
+For every \( f \in L^1(\T^n) \), every nonnegative weight \( w \in L^1(\T^n) \), and
+every \( 1 < q < \infty \),
+\[
+  \int_{\T^n} {(M f(x))}^q\, w(x)\, d\mu(x)
+  \le C_{n,q} \int_{\T^n} \abs{f(x)}^q\, M w(x)\, d\mu(x).
+\]
+\end{lemma}
+
+\begin{proof}
+Define the weighted measure \( \nu(E) := \int_E w(x)\, d\mu(x) \). We first establish a
+weighted weak-type \( (1,1) \) estimate:
+\begin{equation}\label{eq:weighted-weak-11}
+  \nu\bigl(\{x \in \T^n : M f(x) > \lambda \}\bigr)
+  \le \frac{C_n}{\lambda} \int_{\T^n} \abs{f(x)}\, M w(x)\, d\mu(x).
+\end{equation}
+Proceed exactly as in {\Cref{thm:book-hardy-littlewood}}~(1): for any compact
+\( K \subseteq \{M f > \lambda \} \), extract a finite subcover and apply the Vitali
+covering lemma ({\Cref{lem:vitali-torus}}) to obtain pairwise disjoint balls
+\( \{B_k\} = \{B(x_k, r_k)\} \) such that \( K \subseteq \bigcup_k 3 B_k \) and
+\( \mu(B_k) < \lambda^{-1} \int_{B_k} \abs{f}\, d\mu \). Then
+\[
+  \nu(K) \le \sum_k \nu(3 B_k)
+  = \sum_k \frac{\nu(3 B_k)}{\mu(B_k)}\, \mu(B_k)
+  \le \frac{1}{\lambda} \sum_k \frac{\nu(3 B_k)}{\mu(B_k)} \int_{B_k} \abs{f(y)}\, d\mu(y).
+\]
+For every \( y \in B_k \), \( 3 B_k \subseteq B(y, 4 r_k) \), so
+\[
+  \frac{\nu(3 B_k)}{\mu(B_k)}
+  \le 4^n \frac{1}{\mu(B(y, 4 r_k))} \int_{B(y, 4 r_k)} w\, d\mu
+  \le 4^n M w(y)
+\]
+(if \( 4 r_k > 1/2 \), replace \( B(y, 4 r_k) \) by \( B(y, 1/2) = \T^n \) up to measure
+zero, noting \( \mu(B_k) \ge \omega_n {(1/8)}^n \) so \( \nu(3B_k)/\mu(B_k) \le
+\norm{w}_{L^1} / (\omega_n 8^{-n}) = C'_n M w(y) \)). Since the \( B_k \) are disjoint,
+substituting back yields~\eqref{eq:weighted-weak-11} by inner regularity.
+
+Now apply Marcinkiewicz real interpolation ({\Cref{thm:book-marcinkiewicz}}~(2)) to the
+sublinear operator \( M \) between the measure spaces \( (\T^n, (M w)\, d\mu) \) and
+\( (\T^n, w\, d\mu) \): it is weak-type \( (1,1) \) by~\eqref{eq:weighted-weak-11}, and
+strong-type \( (\infty,\infty) \) with constant \( 1 \) (since \( M w(x) > 0 \) a.e.\
+whenever \( w \not\equiv 0 \)). Interpolating at \( q \in (1, \infty) \) yields the claim.
+\end{proof}
+
+\begin{theorem}[Fefferman\textendash{}Stein and Peetre Maximal Inequalities]%
+\label{thm:book-fefferman-stein}
+The following two maximal bounds hold on \( \T^n \).
+\begin{enumerate}
+  \item \emph{Fefferman\textendash{}Stein maximal inequality.} For all
+        \( 1 < p < \infty \) and \( 1 < q \le \infty \), there is
+        \( C_{n,p,q} < \infty \) such that for all \( (f_j) \subset L^p(\T^n) \),
+        \[
+          {\Bigl\lVert {\Bigl(\sum_j {\abs{M f_j}}^q\Bigr)}^{1/q} \Bigr\rVert}_{L^p(\T^n)}
+          \le C_{n,p,q}\,
+          {\Bigl\lVert {\Bigl(\sum_j {\abs{f_j}}^q\Bigr)}^{1/q} \Bigr\rVert}_{L^p(\T^n)}
+        \]
+        (with \( \sup_j \) replacing the \( \ell^q \) norm when \( q = \infty \)).
+  \item \emph{Peetre maximal inequality.} Let \( \lambda \ge 1 \), \( r > 0 \), and
+        \( a > n/r \). If \( u \in \D'(\T^n) \) satisfies
+        \( \supp \widehat{u} \subseteq B(0, \lambda) \), then for every \( x \in \T^n \),
+        \[
+          u^*_{a,\lambda}(x) := \sup_{y \in \T^n} \frac{\abs{u(x - y)}}{{(1 + \lambda \, d(y, 0))}^a}
+          \le C_{n,a,r}\, {\bigl(M(\abs{u}^r)(x)\bigr)}^{1/r}.
+        \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), we prove the four regimes of \( (p, q) \) (by monotone convergence it suffices to
+treat finite sequences \( f_1, \dots, f_N \) and bound the constant independently of \( N \)):
+
+\emph{Regime A\@: \( q = \infty \).} Pointwise, \( \sup_j M f_j(x) \le M(\sup_j \abs{f_j})(x) \).
+Applying the scalar Hardy\textendash{}Littlewood bound
+({\Cref{thm:book-hardy-littlewood}}~(2)) directly yields the claim.
+
+\emph{Regime B\@: \( p = q \).} Tonelli's theorem exchanges sum and integral, reducing the
+inequality to \( N \) independent copies of the scalar \( L^p \) maximal bound.
+
+\emph{Regime C\@: \( 1 < p < q < \infty \).} Consider the sublinear operator
+\( \mathcal{M}(f)(x) := \norm{{(M f_j(x))}_j}_{\ell^q} \) acting on \( \ell^q \)-valued
+functions \( f = (f_j) \). By Regime~B, \( \mathcal{M} \) is strong-type \( (q, q) \)
+with constant \( C_{n,q} \). We prove \( \mathcal{M} \) is weak-type \( (1, 1) \) from
+\( L^1(\T^n; \ell^q) \) to \( L^{1,\infty}(\T^n) \) by adapting the
+Calder\'on\textendash{}Zygmund decomposition ({\Cref{thm:book-calderon-zygmund}}~(1)) to
+the scalar function \( F(x) := \norm{f(x)}_{\ell^q} \)!
+
+Fix \( \lambda > 0 \). If \( \lambda \le \norm{F}_{L^1} \), the bound is trivial.
+Otherwise decompose \( F \) at height \( \lambda \) into disjoint dyadic cubes
+\( \{Q_k\} \) with \( \sum_k \mu(Q_k) \le \lambda^{-1} \norm{F}_{L^1} \) and
+\( {\mu(Q_k)}^{-1} \int_{Q_k} F \le 2^n \lambda \). Split each component \( f_j = g_j + b_j \)
+using the \emph{same} cubes: \( g_j := f_j \) outside \( \Omega = \bigcup_k Q_k \),
+\( g_j := {\mu(Q_k)}^{-1} \int_{Q_k} f_j \) on \( Q_k \), and \( b_{j,k} := (f_j - g_j)\mathbf{1}_{Q_k} \).
+By Minkowski's integral inequality, \( \norm{g(x)}_{\ell^q} \le 2^n \lambda \) a.e.\ and
+\( \norm{\norm{g}_{\ell^q}}_{L^1} \le \norm{F}_{L^1} \). Thus by Regime~B and Chebyshev,
+\[
+  \mu\bigl(\{\mathcal{M}(g) > \lambda/2\}\bigr)
+  \le \frac{2^q}{\lambda^q} \norm{\mathcal{M}(g)}_{L^q}^q
+  \le \frac{2^q C_{n,q}^q}{\lambda^q} {(2^n \lambda)}^{q-1} \norm{F}_{L^1}
+  = \frac{C'_{n,q}}{\lambda} \norm{F}_{L^1}.
+\]
+For the bad part, enlarge each cube to \( Q_k^* = B(c_k, 2 r_k) \) (so
+\( \mu(\Omega^*) \le c_n \lambda^{-1} \norm{F}_{L^1} \)). For \( x \notin Q_k^* \), any
+ball \( B(x, r) \) meeting \( Q_k \) has radius \( r \ge r_k \), so it is comparable to
+a ball covering all of \( Q_k \):
+\[
+  M b_{j,k}(x)
+  \le C_n \frac{\norm{b_{j,k}}_{L^1}}{\mu(Q_k) + {d(x, c_k)}^n}
+  \le C'_n \Bigl(\frac{1}{\mu(Q_k)} \int_{Q_k} \abs{b_{j,k}}\, d\mu\Bigr)
+      \frac{\mu(Q_k)}{{d(x, c_k)}^n}
+  \le C''_n \widetilde{b}_{j,k} M(\mathbf{1}_{Q_k})(x),
+\]
+where \( \widetilde{b}_{j,k} := {\mu(Q_k)}^{-1} \int_{Q_k} \abs{b_{j,k}} \) satisfies
+\( \norm{{(\widetilde{b}_{j,k})}_j}_{\ell^q} \le 2 \cdot 2^n \lambda \) by Minkowski's
+inequality. Applying \( \ell^q \) Minkowski's inequality directly bounds
+\[
+  {\Bigl(\sum_j {\abs{M b_j(x)}}^q\Bigr)}^{1/q}
+  \le C''_n \sum_k \norm{{(\widetilde{b}_{j,k})}_j}_{\ell^q} M(\mathbf{1}_{Q_k})(x)
+  \le C_n^{(3)} \lambda \sum_k M(\mathbf{1}_{Q_k})(x)
+\]
+for a.e.~\( x \notin \Omega^* \). To bound the \( L^q \) norm of
+\( \sum_k M(\mathbf{1}_{Q_k}) \) following Fefferman and
+Stein~\cite{FeffermanStein1971}, test against any nonnegative \( \psi \in L^{q'}(\T^n) \):
+\[
+  {\Bigl\lVert \sum_k M(\mathbf{1}_{Q_k}) \Bigr\rVert}_{L^q(\T^n \setminus \Omega^*)}
+  = \sup_{\norm{\psi}_{L^{q'}} \le 1,\, \psi \ge 0}
+    \sum_k \int_{\T^n \setminus \Omega^*} M(\mathbf{1}_{Q_k})(x)\,\psi(x)\, d\mu(x).
+\]
+For each \( k \) and \( x \notin Q_k^* \), splitting \( \T^n \setminus Q_k^* \) into
+dyadic annuli \( \{2^m r_k \le d(x, c_k) < 2^{m+1} r_k\} \) shows that
+\( \int_{\T^n \setminus Q_k^*} \frac{\mu(Q_k)}{{d(x, c_k)}^n}\psi(x)\, d\mu(x)
+\le C_n \int_{Q_k} M\psi(y)\, d\mu(y) \). Using pairwise disjointness of \( \{Q_k\} \),
+H\"older's inequality, and the scalar \( L^{q'} \) maximal bound
+({\Cref{thm:book-hardy-littlewood}}~(2)),
+\[
+  \sum_k \int_{Q_k} M\psi(y)\, d\mu(y)
+  = \int_\Omega M\psi \, d\mu
+  \le {\mu(\Omega)}^{1/q} \norm{M\psi}_{L^{q'}}
+  \le C_{n,q'} {\mu(\Omega)}^{1/q} \norm{\psi}_{L^{q'}}.
+\]
+(Note that \( M(\mathbf{1}_{Q_k})(x) \le C_n \mu(Q_k) / {d(x, c_k)}^n \) on
+\( \T^n \setminus Q_k^* \), so the same duality estimate applies directly to
+\( M(\mathbf{1}_{Q_k}) \).) Hence
+\( \int_{\T^n \setminus \Omega^*} {\mathcal{M}(b)}^q\, d\mu \le C_{n,q} \lambda^q \mu(\Omega)
+\le C_{n,q} \lambda^{q-1} \norm{F}_{L^1} \), and Chebyshev gives
+\( \mu(\{x \notin \Omega^* : \mathcal{M}(b)(x) > \lambda/2\})
+\le C_{n,q} \lambda^{-1} \norm{F}_{L^1} \).
+The Marcinkiewicz interpolation proof of {\Cref{thm:book-marcinkiewicz}}~(2) extends
+verbatim to \( L^p(\T^n; \ell^q) \) by cutting at \( \norm{f(x)}_{\ell^q} \);
+interpolating between weak \( (1,1) \) and strong \( (q,q) \) yields Regime~C\@.
+
+\emph{Regime D\@: \( 1 < q < p < \infty \).} Set \( r := p / q \in (1, \infty) \) with dual
+exponent \( r' = p / (p - q) \). By duality of \( L^r(\T^n) \) and
+{\Cref{lem:weighted-maximal}},
+\begin{align*}
+  {\Bigl\lVert {\Bigl(\sum_j {(M f_j)}^q\Bigr)}^{1/q} \Bigr\rVert}_{L^p}^q
+  &= \sup_{\norm{w}_{L^{r'}} \le 1,\ w \ge 0}
+     \sum_j \int_{\T^n} {(M f_j)}^q\, w\, d\mu \\
+  &\le C_{n,q} \sup_{\norm{w}_{L^{r'}} \le 1,\ w \ge 0}
+     \int_{\T^n} \Bigl(\sum_j \abs{f_j}^q\Bigr)\, M w\, d\mu \\
+  &\le C_{n,q} {\Bigl\lVert \sum_j \abs{f_j}^q \Bigr\rVert}_{L^r}\,
+     \sup_{\norm{w}_{L^{r'}} \le 1} \norm{M w}_{L^{r'}}
+   \le C_{n,p,q}\, {\Bigl\lVert {\Bigl(\sum_j \abs{f_j}^q\Bigr)}^{1/q} \Bigr\rVert}_{L^p}^q,
+\end{align*}
+where the last line applies the scalar \( L^{r'} \) bound
+({\Cref{thm:book-hardy-littlewood}}~(2)). Taking \( q \)-th roots completes (1).
+
+For (2), first prove the case \( r = 1 \) (actually, prove \( r > 0 \) directly via the
+convexity trick~\cite{Triebel1983}). Choose \( \theta \in C^\infty_c(\R^n) \) with
+\( \theta \equiv 1 \) on \( B(0, 1) \), so \( u(z) = \int_{\R^n} \lambda^n
+\widetilde{\theta}(\lambda(z - w)) u(w)\, dw \) (identifying \( u \) with its
+\( \Z^n \)-periodic extension on \( \R^n \)). Differentiating gives
+\[
+  \abs{\nabla u(z)}
+  \le \int_{\R^n} \lambda^{n+1} \abs{\nabla \widetilde{\theta}(\lambda(z - w))}\, \abs{u(w)}\, dw
+  \le C_{n,a} \lambda \, {(1 + \lambda \abs{x - z})}^a u^*_{a,\lambda}(x),
+\]
+using Peetre's inequality \( {(1 + \lambda\abs{x-w})}^a \le {(1 + \lambda\abs{x-z})}^a
+{(1 + \lambda\abs{z-w})}^a \) and choosing \( N > a + n \) in the Schwartz decay of
+\( \nabla\widetilde{\theta} \). Now fix \( x, y \in \T^n \) and let \( 0 < \delta \le 1/(2\lambda) \).
+For any \( w \in B(x - y, \delta) \), the mean value theorem gives
+\[
+  \abs{u(x - y)} \le \abs{u(w)} + \delta \sup_{z \in B(x-y,\delta)} \abs{\nabla u(z)}
+  \le \abs{u(w)} + C'_{n,a} (\lambda\delta)\, {(1 + \lambda d(y, 0))}^a u^*_{a,\lambda}(x),
+\]
+since \( \lambda d(x - z, 0) \le \lambda d(y, 0) + \lambda\delta \le \lambda d(y, 0) + 1/2 \).
+Raise to the power \( r \) (using \( {(A+B)}^r \le C_r (A^r + B^r) \)), average over
+\( w \in B(x - y, \delta) \), and enlarge \( B(x - y, \delta) \) to the ball
+\( B(x, d(y, 0) + \delta) \):
+\[
+  \frac{\abs{u(x - y)}^r}{{(1 + \lambda d(y, 0))}^{ar}}
+  \le C_r \frac{{(d(y,0) + \delta)}^n}{\delta^n\, {(1 + \lambda d(y, 0))}^{ar}}\,
+      M(\abs{u}^r)(x)
+      + C''_{n,a,r} {(\lambda\delta)}^r {\bigl(u^*_{a,\lambda}(x)\bigr)}^r.
+\]
+(Note that if \( d(y, 0) + \delta > 1/2 \), replace \( B(x, d(y,0)+\delta) \) by
+\( \T^n \) and use \( \lambda \ge 1 \) to bound \( {\mu(B(x-y,\delta))}^{-1} \le C_n \delta^{-n} \)
+and \( {(1 + \lambda d(y,0))}^{-ar} \le C_{a,r} \lambda^{-n} \) since \( ar > n \).)
+Because \( ar > n \), we have
+\[
+  \frac{{(d(y, 0) + \delta)}^n}{\delta^n {(1 + \lambda d(y, 0))}^{ar}}
+  = \frac{{(\lambda d(y, 0) + \lambda\delta)}^n}{{(\lambda\delta)}^n {(1 + \lambda d(y, 0))}^{ar}}
+  \le \frac{C_n}{{(\lambda\delta)}^n}.
+\]
+Take the supremum over \( y \in \T^n \) and choose \( \delta = \varepsilon / \lambda \)
+with \( \varepsilon \in \lpar 0, 1/2\rbrack \) small enough that \( C''_{n,a,r} \varepsilon^r \le 1/2 \).
+Because \( u \) is a bounded trigonometric polynomial, \( u^*_{a,\lambda}(x) < \infty \),
+so subtracting \( \tfrac{1}{2} {(u^*_{a,\lambda}(x))}^r \) from both sides and taking
+\( r \)-th roots yields (2)!
+\end{proof}
+
+\subsection{Triebel\textendash{}Lizorkin Spaces: Core Properties and Identifications}
+
+\begin{theorem}[Triebel\textendash{}Lizorkin Spaces: Completeness, Invariance, and Lifting]%
+\label{thm:book-triebel-lizorkin-core}
+Let \( s \in \R \), \( 1 < p < \infty \), and \( 1 < q \le \infty \).
+\begin{enumerate}
+  \item \( F^s_{p,q}(\T^n) \) is a Banach space continuously embedded in \( \D'(\T^n) \).
+  \item Any two admissible smooth dyadic partitions of unity induce equivalent norms on
+        \( F^s_{p,q}(\T^n) \), and smooth dyadic multipliers of order \( 0 \) are
+        bounded on \( F^s_{p,q}(\T^n) \).
+  \item For every \( \sigma \in \R \), the Bessel potential
+        \( J^\sigma = {(1 - \Delta)}^{\sigma/2} : F^s_{p,q}(\T^n) \xrightarrow{\sim}
+        F^{s-\sigma}_{p,q}(\T^n) \) is a topological isomorphism.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+First note the elementary Minkowski comparison (proved explicitly below):
+\( B^s_{p,\min(p,q)} \hookrightarrow F^s_{p,q} \hookrightarrow B^s_{p,\max(p,q)} \).
+Since \( B^s_{p,\max(p,q)} \hookrightarrow \D'(\T^n) \) by
+{\Cref{thm:book-besov-core}}~(1), \( F^s_{p,q}(\T^n) \hookrightarrow \D'(\T^n) \)
+continuously. Completeness follows by the exact same argument as
+{\Cref{thm:book-besov-core}}~(1): a Cauchy sequence \( (u_\ell) \) converges in
+\( \D'(\T^n) \) to \( u \) and each \( \Delta_j u_\ell \to \Delta_j u \) in \( L^p(\T^n) \)
+(hence a.e.\ along a subsequence); applying Fatou's lemma first in \( \ell^q \) and then
+in \( L^p \) gives \( \norm{u_\ell - u}_{F^s_{p,q}} \le \varepsilon \) for large \( \ell \).
+
+For (2) and (3), we establish a \emph{vector-valued Fourier multiplier lemma}: if
+\( m_j \in C^\infty(\R^n) \) are supported in \( \{c_1 2^j \le \abs{\xi} \le c_2 2^j\} \)
+(\( j \ge 0 \), or \( B(0, c_2) \) for \( j = -1 \)) with
+\( \sup_{j \ge -1} 2^{j\abs{\alpha}} \norm{\partial^\alpha m_j}_{L^\infty} \le M_\alpha \)
+for all \( \alpha \), then for any sequence \( (u_j) \) with
+\( \supp \widehat{u_j} \subseteq B(0, C 2^j) \),
+\[
+  \norm{(T_{m_j} u_j)}_{L^p(\ell^q)} \le C_{n,p,q,M}\, \norm{(u_j)}_{L^p(\ell^q)}.
+\]
+Indeed, let \( K_j := K_{2^{jn}\widetilde{m}_j(2^j\cdot)} \) where
+\( \widetilde{m}_j(\xi) := \mathcal{F}_{\R^n}^{-1}[m_j(2^j\cdot)](\xi) \). For any
+\( a > n \), Schwartz decay gives \( \abs{\widetilde{m}_j(w)} \le C_a {(1 + \abs{w})}^{-a-n-1} \)
+uniformly in \( j \). Thus, writing \( u_j^* := {(u_j)}^*_{a, 2^j} \) for the Peetre
+maximal function,
+\[
+  \abs{T_{m_j} u_j(x)}
+  \le \int_{\R^n} 2^{jn} \abs{\widetilde{m}_j(2^j y)}\, \abs{u_j(x - y)}\, dy
+  \le u_j^*(x) \int_{\R^n} 2^{jn} \abs{\widetilde{m}_j(2^j y)} {(1 + 2^j \abs{y})}^a\, dy
+  \le C'_a\, u_j^*(x).
+\]
+Now fix \( r \in (1, \min(p, q)) \) (possible since \( p, q > 1 \)!) and choose
+\( a > n/r \). By Peetre's inequality ({\Cref{thm:book-fefferman-stein}}~(2)),
+\[
+  \abs{T_{m_j} u_j(x)} \le C'_{n,a,r}\, {\bigl(M(\abs{u_j}^r)(x)\bigr)}^{1/r}.
+\]
+Applying the Fefferman\textendash{}Stein inequality
+({\Cref{thm:book-fefferman-stein}}~(1)) with exponents \( (p/r, q/r) \) (both strictly
+greater than \( 1 \) since \( r < \min(p, q) \)) yields
+\begin{align*}
+  \norm{(T_{m_j} u_j)}_{L^p(\ell^q)}
+  &\le C'_{n,a,r}\, {\Bigl\lVert {\Bigl(\sum_j {\bigl(M(\abs{u_j}^r)\bigr)}^{q/r}\Bigr)}^{r/q}
+       \Bigr\rVert}_{L^{p/r}}^{1/r} \\
+  &\le C''_{n,p,q}\, {\Bigl\lVert {\Bigl(\sum_j \abs{u_j}^q\Bigr)}^{r/q}
+       \Bigr\rVert}_{L^{p/r}}^{1/r}
+   = C''_{n,p,q}\, \norm{(u_j)}_{L^p(\ell^q)}.
+\end{align*}
+(When \( q = \infty \), \( q/r = \infty \) still satisfies Regime~A of
+{\Cref{thm:book-fefferman-stein}}~(1)!) Applying this bound to:
+(i) \( m_j = \varphi_j^{(2)} \) with \( u_j = 2^{js} \sum_{\abs{k-j} \le N_0} \Delta_k^{(1)} u \)
+proves partition invariance; (ii) \( m_j = m \widetilde{\varphi}_j \) proves order-\( 0 \)
+multiplier boundedness; and (iii) \( m_j = 2^{-j\sigma} {(1 + {(2\pi)}^2\abs{\xi}^2)}^{\sigma/2} \widetilde{\varphi}_j \)
+proves \( J^\sigma : F^s_{p,q} \xrightarrow{\sim} F^{s-\sigma}_{p,q} \).
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  % Boxes showing embedding chains at fixed (s, p)
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.7cm,
+        minimum height=0.85cm, font=\footnotesize, text=BotgeInk] (bmin) at (0, 2.0)
+    {\( B^s_{p,\min(p,q)}(\T^n) \)};
+  \node[draw=BotgeMark, fill=BotgeTint, rounded corners=3pt, minimum width=2.2cm,
+        minimum height=0.85cm, font=\footnotesize, text=BotgeInk] (fpq) at (3.6, 2.0)
+    {\( F^s_{p,q}(\T^n) \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.7cm,
+        minimum height=0.85cm, font=\footnotesize, text=BotgeInk] (bmax) at (7.2, 2.0)
+    {\( B^s_{p,\max(p,q)}(\T^n) \)};
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=0.9pt] (bmin) -- (fpq);
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=0.9pt] (fpq) -- (bmax);
+  \node[above, font=\scriptsize, text=BotgeInk!85] at (3.6, 2.55)
+    {Minkowski sandwich (diagonal equality: \( F^s_{p,p} = B^s_{p,p} \))};
+
+  % Jawerth-Franke diagonal chain (s_1 - n/p_1 = s_2 - n/p_2, p_1 < p_2)
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.0cm,
+        minimum height=0.85cm, font=\footnotesize, text=BotgeInk] (f1) at (0, 0)
+    {\( F^{s_1}_{p_1,\infty}(\T^n) \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.0cm,
+        minimum height=0.85cm, font=\footnotesize, text=BotgeInk] (b1) at (3.1, 0)
+    {\( B^{s_2}_{p_2,p_1}(\T^n) \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.0cm,
+        minimum height=0.85cm, font=\footnotesize, text=BotgeInk] (b2) at (6.5, 0)
+    {\( B^{s_1}_{p_1,p_2}(\T^n) \)};
+  \node[draw=BotgeMark, fill=BotgeTint, rounded corners=3pt, minimum width=2.0cm,
+        minimum height=0.85cm, font=\footnotesize, text=BotgeInk] (f2) at (9.6, 0)
+    {\( F^{s_2}_{p_2,q_2}(\T^n) \)};
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=0.9pt] (f1) -- (b1);
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=0.9pt, dashed] (b1) -- (b2)
+    node[midway, above, font=\scriptsize, text=BotgeInk!75] {\( p_1 < p_2 \)};
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=0.9pt] (b2) -- (f2);
+  \node[below, font=\scriptsize, text=BotgeInk!85] at (4.8, -0.6)
+    {Jawerth\textendash{}Franke chain (\( s_1 - n/p_1 = s_2 - n/p_2 \), \( 1 < p_1 < p_2 < \infty \)):
+     \( F^{s_1}_{p_1,q_1} \hookrightarrow F^{s_2}_{p_2,q_2} \) for all \( q_1, q_2 \)};
+\end{tikzpicture}
+\caption{Minkowski comparison between Besov and Triebel\textendash{}Lizorkin scales
+(top) and the \( q \)-independent Jawerth\textendash{}Franke Sobolev embedding chain
+(bottom).}%
+\label{fig:jawerth-franke}
+\end{figure}
+
+\begin{theorem}[Unified Scale Identifications and Jawerth\textendash{}Franke Embeddings]%
+\label{thm:book-scale-identifications}
+Let \( s, s_1, s_2 \in \R \), \( 1 < p < \infty \), and \( 1 < q \le \infty \).
+\begin{enumerate}
+  \item \emph{Classical identifications.} \( F^0_{p,2}(\T^n) \simeq L^p(\T^n) \),
+        \( F^s_{p,2}(\T^n) \simeq H^{s,p}(\T^n) \), and
+        \( F^k_{p,2}(\T^n) \simeq W^{k,p}(\T^n) \) for every \( k \in \N \).
+  \item \emph{Minkowski comparison.}
+        \( B^s_{p,\min(p,q)}(\T^n) \hookrightarrow F^s_{p,q}(\T^n) \hookrightarrow
+        B^s_{p,\max(p,q)}(\T^n) \), with equality \( F^s_{p,p}(\T^n) = B^s_{p,p}(\T^n) \).
+  \item \emph{Jawerth\textendash{}Franke and \( q \)-independent Sobolev embeddings.}
+        For \( 1 < p_1 < p_2 < \infty \), \( 1 < q_1, q_2 \le \infty \), and
+        \( s_1 - n/p_1 = s_2 - n/p_2 \),
+        \[
+          F^{s_1}_{p_1,\infty}(\T^n) \hookrightarrow B^{s_2}_{p_2,p_1}(\T^n), \qquad
+          B^{s_1}_{p_1,p_2}(\T^n) \hookrightarrow F^{s_2}_{p_2,q_2}(\T^n), \qquad
+          F^{s_1}_{p_1,q_1}(\T^n) \hookrightarrow F^{s_2}_{p_2,q_2}(\T^n).
+        \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), \( F^0_{p,2} \simeq L^p \) is literally the Littlewood\textendash{}Paley
+square-function equivalence ({\Cref{thm:book-square-function}}). Bessel lifting
+({\Cref{thm:book-triebel-lizorkin-core}}~(3)) transforms this into
+\( F^s_{p,2} \simeq H^{s,p} \) for every \( s \in \R \), and
+\( H^{k,p} \simeq W^{k,p} \) ({\Cref{thm:book-square-function}}) yields
+\( F^k_{p,2} \simeq W^{k,p} \).
+
+For (2), assume \( q < \infty \) (for \( q = \infty \),
+\( \norm{\sup_j a_j}_{L^p} \ge \sup_j \norm{a_j}_{L^p} \) gives
+\( F^s_{p,\infty} \hookrightarrow B^s_{p,\infty} \) and
+\( \sup_j a_j \le {(\sum_j a_j^p)}^{1/p} \) gives \( B^s_{p,p} \hookrightarrow F^s_{p,p} \hookrightarrow F^s_{p,\infty} \)).
+If \( p \le q \), then \( \ell^p \hookrightarrow \ell^q \) gives
+\( \norm{u}_{F^s_{p,q}} \le \norm{u}_{F^s_{p,p}} = \norm{u}_{B^s_{p,p}} \), while
+Minkowski's integral inequality ({\Cref{thm:book-young-minkowski-khintchine}}~(2)) with
+exponent \( q/p \ge 1 \) applied to \( {\abs{2^{js}\Delta_j u}}^p \) gives
+\[
+  {\Bigl(\sum_j {\bigl(2^{js} \norm{\Delta_j u}_{L^p}\bigr)}^q\Bigr)}^{p/q}
+  \le \int_{\T^n} {\Bigl(\sum_j {\abs{2^{js}\Delta_j u}}^q\Bigr)}^{p/q}\, d\mu
+  = \norm{u}_{F^s_{p,q}}^p.
+\]
+If \( q \le p \), reversing the roles of \( L^p \) and \( \ell^q \) via Minkowski's
+inequality with exponent \( p/q \ge 1 \) gives
+\( \norm{u}_{F^s_{p,q}} \le \norm{u}_{B^s_{p,q}} \), while \( \ell^q \hookrightarrow \ell^p \)
+gives \( \norm{u}_{B^s_{p,p}} = \norm{u}_{F^s_{p,p}} \le \norm{u}_{F^s_{p,q}} \).
+
+For (3), let \( g(x) := \sup_{j \ge -1} 2^{js_1} \abs{\Delta_j u(x)} \in L^{p_1}(\T^n) \),
+so \( \norm{g}_{L^{p_1}} = \norm{u}_{F^{s_1}_{p_1,\infty}} \). Let
+\( g^*(t) := \inf \{\lambda > 0 : \mu(\{g > \lambda \}) \le t\} \) be the nonincreasing
+rearrangement of \( g \) on \( \lpar 0, 1\rbrack \), satisfying
+\( \int_0^1 {g^*(t)}^{p_1}\, dt = \norm{g}_{L^{p_1}}^{p_1} \). Pick auxiliary exponents
+\( 1 \le p_0 < p_1 < p_3 < p_2 \) such that \( 1/p_1 = \tfrac{1}{2}(1/p_0 + 1/p_3) \),
+and set
+\[
+  \delta := n\Bigl(\frac{1}{p_0} - \frac{1}{p_1}\Bigr)
+         = n\Bigl(\frac{1}{p_1} - \frac{1}{p_3}\Bigr) > 0,
+  \qquad
+  s_2^0 := s_2 - \delta,
+  \qquad
+  s_2^1 := s_2 + \delta.
+\]
+Note that \( s_2^0 + n(1/p_0 - 1/p_2) = s_1 \) and \( s_2^1 + n(1/p_3 - 1/p_2) = s_1 \).
+For each \( j \ge 0 \), set \( E_j := \{x \in \T^n : g(x) > g^*(2^{-jn})\} \), which
+satisfies \( \mu(E_j) \le 2^{-jn} \), and split
+\( \Delta_j u = \widetilde{\Delta}_j(\Delta_j u\,\mathbf{1}_{E_j})
++ \widetilde{\Delta}_j(\Delta_j u\,\mathbf{1}_{E_j^c}) \), where
+\( \widetilde{\Delta}_j = \Delta_{j-1} + \Delta_j + \Delta_{j+1} \). Applying Bernstein's
+inequality ({\Cref{thm:book-dyadic-bernstein}}~(2)\,(a)) to both terms yields
+\begin{align*}
+  2^{js_2} \norm{\Delta_j u}_{L^{p_2}}
+  &\le 2^{j\delta}\, \bigl(2^{js_2^0}\norm{\widetilde{\Delta}_j(\Delta_j u\,\mathbf{1}_{E_j})}_{L^{p_2}}\bigr)
+       + 2^{-j\delta}\, \bigl(2^{js_2^1}\norm{\widetilde{\Delta}_j(\Delta_j u\,\mathbf{1}_{E_j^c})}_{L^{p_2}}\bigr) \\
+  &\le C_n \Bigl[2^{j\delta} {\Bigl(\int_0^{2^{-jn}} {g^*(t)}^{p_0}\, dt\Bigr)}^{1/p_0}
+       + 2^{-j\delta} {\Bigl(\int_{2^{-jn}}^1 {g^*(t)}^{p_3}\, dt\Bigr)}^{1/p_3}\Bigr].
+\end{align*}
+(For \( j = -1 \), Bernstein gives \( 2^{-s_2} \norm{\Delta_{-1} u}_{L^{p_2}} \le C_n \norm{g}_{L^{p_1}} \).)
+We bound the \( \ell^{p_1}(\Z_{\ge 0}) \) norm of each term via discrete Young's
+inequality using the exact exponent identities \( j\delta p_0 - kn = -(k-j)\delta p_0 - kn(p_0/p_1) \)
+and \( -j\delta - kn/p_3 = -(j-k)\delta - kn/p_1 \):
+\begin{itemize}
+  \item \emph{First term (\( p_0 < p_1 \)).} Split \( \lpar 0, 2^{-jn}\rbrack \) into dyadic shells
+        \( \lpar 2^{-(k+1)n}, 2^{-kn}\rbrack \) (\( k \ge j \)). Since \( g^* \) is nonincreasing,
+        \( \int_0^{2^{-jn}} {g^*(t)}^{p_0}\, dt \le \sum_{k \ge j} 2^{-kn} {g^*(2^{-(k+1)n})}^{p_0} \).
+        Applying Young's inequality on \( \Z \) in \( \ell^{p_1/p_0}(\Z) \) (valid since
+        \( p_1 / p_0 > 1 \)) with the summable kernel
+        \( h^{(1)}_m := 2^{m\delta p_0} \mathbf{1}_{\{m \le 0\}} \in \ell^1(\Z) \) gives
+        \begin{align*}
+          {\Bigl(\sum_{j=0}^\infty {\Bigl(\sum_{k=j}^\infty 2^{(j-k)\delta p_0}\,
+          2^{-kn(p_0/p_1)} {g^*(2^{-(k+1)n})}^{p_0}\Bigr)}^{p_1/p_0}\Bigr)}^{1/p_1}
+          &\le C {\Bigl(\sum_{k=0}^\infty 2^{-kn} {g^*(2^{-(k+1)n})}^{p_1}\Bigr)}^{1/p_1} \\
+          &\le C' \norm{g}_{L^{p_1}}.
+        \end{align*}
+        (The last step uses \( g^*(2^{-(k+1)n}) \le g^*(t) \) for
+        \( t \in \lpar 2^{-(k+2)n}, 2^{-(k+1)n}\rbrack \), whose length is
+        \( (1 - 2^{-n}) 2^{-(k+1)n} \asymp 2^{-kn} \).)
+  \item \emph{Second term (\( p_3 > p_1 \)).} Split \( \lpar 2^{-jn}, 1\rbrack \) into shells
+        \( \lpar 2^{-(k+1)n}, 2^{-kn}\rbrack \) (\( 0 \le k \le j - 1 \)). Because \( p_3 > 1 \),
+        the embedding \( \ell^1 \hookrightarrow \ell^{p_3} \) yields
+        \begin{align*}
+          2^{-j\delta} {\Bigl(\int_{2^{-jn}}^1 {g^*(t)}^{p_3}\, dt\Bigr)}^{1/p_3}
+          &\le 2^{-j\delta} \sum_{k=0}^{j-1} 2^{-kn/p_3}\, g^*(2^{-(k+1)n}) \\
+          &= \sum_{k=0}^{j-1} 2^{-(j-k)\delta} \bigl(2^{-kn/p_1} g^*(2^{-(k+1)n})\bigr).
+        \end{align*}
+        Applying Young's inequality on \( \Z \) in \( \ell^{p_1}(\Z) \) with kernel
+        \( h^{(2)}_m := 2^{-m\delta} \mathbf{1}_{\{m \ge 1\}} \in \ell^1(\Z) \) gives
+        \[
+          {\Bigl(\sum_{j=0}^\infty {\Bigl(2^{-j\delta}
+          {\Bigl(\int_{2^{-jn}}^1 {g^*(t)}^{p_3}\, dt\Bigr)}^{1/p_3}\Bigr)}^{p_1}\Bigr)}^{1/p_1}
+          \le C {\Bigl(\sum_{k=0}^\infty 2^{-kn} {g^*(2^{-(k+1)n})}^{p_1}\Bigr)}^{1/p_1}
+          \le C' \norm{g}_{L^{p_1}}.
+        \]
+\end{itemize}
+Combining both bounds establishes the Jawerth embedding~\cite{Jawerth1977}
+\( F^{s_1}_{p_1,\infty}(\T^n) \hookrightarrow B^{s_2}_{p_2, p_1}(\T^n) \).
+
+For the Franke embedding~\cite{Franke1986}
+\( B^{s_1}_{p_1, p_2}(\T^n) \hookrightarrow F^{s_2}_{p_2, q_2}(\T^n) \), take any
+\( 1 < q_2 < \infty \) and observe that \( 1 < p_2' < p_1' < \infty \) with
+\( (-s_2) - n/p_2' = (-s_1) - n/p_1' \). Applying the Jawerth embedding just proved to
+the dual pair gives
+\[
+  F^{-s_2}_{p_2', q_2'}(\T^n) \hookrightarrow F^{-s_2}_{p_2', \infty}(\T^n)
+  \hookrightarrow B^{-s_1}_{p_1', p_2'}(\T^n).
+\]
+By Besov duality ({\Cref{thm:book-besov-duality}}) and density of trigonometric
+polynomials, dualizing gives \( B^{s_1}_{p_1, p_2}(\T^n) \hookrightarrow F^{s_2}_{p_2, q_2}(\T^n) \)
+for every \( 1 < q_2 < \infty \) (and \( q_2 = \infty \) follows immediately from
+\( F^{s_2}_{p_2, 2} \hookrightarrow F^{s_2}_{p_2, \infty} \)).
+Finally, choose an intermediate exponent \( p_m \in (p_1, p_2) \) and set
+\( s_m := s_1 - n(1/p_1 - 1/p_m) = s_2 - n(1/p_2 - 1/p_m) \). Chaining the two embeddings
+with \( \ell^{p_1} \hookrightarrow \ell^{p_2} \) yields
+\[
+  F^{s_1}_{p_1, q_1}(\T^n)
+  \hookrightarrow F^{s_1}_{p_1, \infty}(\T^n)
+  \hookrightarrow B^{s_m}_{p_m, p_1}(\T^n)
+  \hookrightarrow B^{s_m}_{p_m, p_2}(\T^n)
+  \hookrightarrow F^{s_2}_{p_2, q_2}(\T^n)
+\]
+for all \( 1 < q_1, q_2 \le \infty \).
+\end{proof}
+
+\clearpage
+\section{Bony Paraproduct, Paralinearization, and Paradifferential Calculus}
+\sectionmark{Bony Paraproduct and Paradifferential Calculus}
+
+We now reach the nonlinear capstone of Analysis Book~Three. In linear elliptic theory,
+coefficients are frozen and perturbed away; in nonlinear PDEs such as
+\( F(x, u, \nabla u, D^2 u) = f \), the coefficients depend on \( u \) itself and may be
+only H\"older continuous. Bony's paradifferential calculus~\cite{Bony1981,Metivier2008}
+turns this rough nonlinearity into a linear operator modulo a strictly smoother remainder.
+
+\subsection{Motivation: Frequency Decomposition of \texorpdfstring{\( u^2 \) and \( u^3 \)}{u2 and u3}}
+
+Split a product \( a u = \sum_{j, k \ge -1} \Delta_j a \cdot \Delta_k u \) into three
+regions of the frequency plane ({\Cref{fig:bony-cones}}):
+\[
+  a u = T_a u + T_u a + R(a, u),
+\]
+where
+\[
+  T_a u := \sum_{j \ge 2} S_{j-2} a \cdot \Delta_j u, \qquad
+  R(a, u) := \sum_{\abs{j - k} \le 2} \Delta_j a \cdot \Delta_k u,
+\]
+where \( S_{j-2} a := \sum_{k=-1}^{j-3} \Delta_k a \) (empty for \( j \le 1 \)).
+The index decomposition \( \Z_{\ge -1}^2 = \{k \le j - 3\} \sqcup \{j \le k - 3\} \sqcup
+\{\abs{j - k} \le 2\} \) is exact, and for \( j \ge 2 \) the Minkowski sum of
+\( \supp \widehat{S_{j-2} a} \subseteq \{\abs{\eta} \le \tfrac{4}{3} 2^{j-3} = \tfrac{1}{6} 2^j\} \)
+and \( \supp \widehat{\Delta_j u} \subseteq \{\tfrac{3}{4} 2^j \le \abs{\zeta} \le \tfrac{8}{3} 2^j\} \)
+stays in the strict annulus \( \{\tfrac{7}{12} 2^j \le \abs{\xi} \le \tfrac{17}{6} 2^j\} \).
+
+For \( u \in B^s_{p,q} \cap C_*^r \) (\( s, r > 0 \)), the quadratic product obeys
+\[
+  u^2 = 2 T_u u + R(u, u).
+\]
+Because the two frequencies in \( R(u, u) \) have comparable size \( 2^j \asymp 2^k \),
+their sum can cancel down to low frequencies, yet the product inherits the \emph{sum} of
+their regularities: \( R(u, u) \in B^{s+r}_{p,q}(\T^n) \)! Thus
+\( u^2 - T_{2u} u \in B^{s+r}_{p,q} \). For the cubic term,
+\[
+  u^3 = 3 T_{u^2} u + \operatorname{err}, \qquad \operatorname{err} \in B^{s+r}_{p,q}(\T^n),
+\]
+hinting at Bony's general paralinearization law
+\( F(u) - T_{F'(u)} u \in B^{s+r}_{p,q}(\T^n) \).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.92]
+  % Axes: k (freq of a) vs j (freq of u)
+  \fill[BotgeSurface, opacity=0.85] (0,1.6) -- (0,5.2) -- (3.6,5.2) -- cycle;
+  \fill[BotgeSurface, opacity=0.85] (1.6,0) -- (5.2,0) -- (5.2,3.6) -- cycle;
+  \fill[BotgeTint, opacity=0.85] (0,0) -- (1.6,0) -- (5.2,3.6) -- (5.2,5.2) -- (3.6,5.2) -- (0,1.6) -- cycle;
+
+  % Boundary lines |j-k| = 2
+  \draw[BotgeMark, line width=0.9pt] (0,1.6) -- (3.6,5.2);
+  \draw[BotgeMark, line width=0.9pt] (1.6,0) -- (5.2,3.6);
+  \draw[-{Stealth[length=5pt]}, BotgeInk!70, line width=0.7pt] (0,0) -- (5.6,0)
+    node[right, font=\footnotesize] {\( k \) (freq.\ of \( a \))};
+  \draw[-{Stealth[length=5pt]}, BotgeInk!70, line width=0.7pt] (0,0) -- (0,5.6)
+    node[above, font=\footnotesize] {\( j \) (freq.\ of \( u \))};
+
+  % Labels
+  \node[font=\footnotesize, text=BotgeInk, align=center] at (1.35,4.15)
+    {\( T_a u \)\\[-1pt]{\scriptsize \( k \le j - 3 \)}};
+  \node[font=\footnotesize, text=BotgeInk, align=center] at (4.15,1.35)
+    {\( T_u a \)\\[-1pt]{\scriptsize \( j \le k - 3 \)}};
+  \node[font=\footnotesize, text=BotgeInk, align=center, rotate=45] at (2.7,2.7)
+    {\( R(a, u) \) \ {\scriptsize (\(\abs{j - k} \le 2\))}};
+
+  % Side annotation
+  \node[draw=BotgeMark!70, fill=BotgeSurface, rounded corners=3pt, text width=5.4cm,
+        inner sep=7pt, font=\footnotesize, text=BotgeInk, anchor=west] at (6.1,2.6) {%
+    \textbf{Bony frequency cones:}\\[4pt]
+    \textbullet\ \( T_a u \): low \( a \), high \( u \).\\
+    Frequency stays in an annulus \( \asymp 2^j \).\\
+    Works for \emph{all} \( s \in \R \)!\\[4pt]
+    \textbullet\ \( R(a, u) \): high \( a \), high \( u \).\\
+    Frequencies can cancel down to \( 0 \).\\
+    Requires \( s + t > 0 \) to sum tails!
+  };
+\end{tikzpicture}
+\caption{Bony's decomposition \( a u = T_a u + T_u a + R(a, u) \) in the dyadic
+frequency plane \( (k, j) \). The two paraproduct wedges stay bounded away from the
+origin, whereas the diagonal resonant strip \( R(a, u) \) feeds into all lower shells.}%
+\label{fig:bony-cones}
+\end{figure}
+
+\subsection{Bony Decomposition, Paraproduct, and Resonant Remainder}
+
+Using the exact partition \( \Z_{\ge -1}^2 = \{k \le j - 3\} \sqcup \{j \le k - 3\}
+\sqcup \{\abs{j - k} \le 2\} \), define
+\[
+  T_a u := \sum_{j \ge 2} S_{j-2} a \cdot \Delta_j u, \qquad
+  R(a, u) := \sum_{\substack{j, k \ge -1 \\ \abs{j - k} \le 2}} \Delta_j a \cdot \Delta_k u,
+\]
+where \( S_{j-2} a := \sum_{k=-1}^{j-3} \Delta_k a \). Every term satisfies the exact
+identity \( a u = T_a u + T_u a + R(a, u) \) (whenever the series converge in
+\( \D'(\T^n) \)). Moreover, for \( j \ge 2 \), \( \supp \widehat{S_{j-2} a} \subseteq
+\{\abs{\eta} \le \tfrac{4}{3} 2^{j-3} = \tfrac{1}{6} 2^j\} \) and
+\( \supp \widehat{\Delta_j u} \subseteq \{\tfrac{3}{4} 2^j \le \abs{\zeta} \le \tfrac{8}{3} 2^j\} \),
+so
+\[
+  \supp \widehat{S_{j-2} a \cdot \Delta_j u}
+  \subseteq \Bigl \{\frac{7}{12} 2^j \le \abs{\xi} \le \frac{17}{6} 2^j\Bigr \},
+\]
+while for \( \abs{j - k} \le 2 \), \( \supp \widehat{\Delta_j a \cdot \Delta_k u}
+\subseteq \{\abs{\xi} \le \tfrac{8}{3}(1 + 4) 2^{\min(j,k)} \le 14 \cdot 2^{\min(j,k)}\} \).
+
+\begin{theorem}[Bony Decomposition, Paraproduct, and Resonant Remainder]%
+\label{thm:book-bony-paraproduct}
+Let \( s, t \in \R \) and \( 1 \le p, p_1, p_2, q, q_1, q_2 \le \infty \) satisfy
+\( 1/p = 1/p_1 + 1/p_2 \) and \( 1/q = \min(1, 1/q_1 + 1/q_2) \).
+\begin{enumerate}
+  \item \emph{Paraproduct.} For all \( s \in \R \),
+        \( \norm{T_a u}_{B^s_{p,q}} \le C \norm{a}_{L^{p_1}} \norm{u}_{B^s_{p_2, q}} \).
+        Whenever \( t < 0 \),
+        \( \norm{T_a u}_{B^{s+t}_{p,q}} \le C \norm{a}_{B^t_{p_1, q_1}} \norm{u}_{B^s_{p_2, q_2}} \).
+  \item \emph{Resonant remainder.} Whenever \( s + t > 0 \),
+        \( \norm{R(a, u)}_{B^{s+t}_{p,q}} \le C \norm{a}_{B^t_{p_1, q_1}} \norm{u}_{B^s_{p_2, q_2}} \).
+        At the endpoint \( s + t = 0 \) with \( 1/q_1 + 1/q_2 \ge 1 \),
+        \( \norm{R(a, u)}_{B^0_{p,\infty}} \le C \norm{a}_{B^t_{p_1, q_1}} \norm{u}_{B^{-t}_{p_2, q_2}} \).
+  \item \emph{Tame product and Banach algebra.} For \( s > 0 \) and \( 1 \le p, q \le \infty \),
+        \[
+          \norm{u v}_{B^s_{p,q}}
+          \le C \bigl(\norm{u}_{L^\infty} \norm{v}_{B^s_{p,q}}
+              + \norm{v}_{L^\infty} \norm{u}_{B^s_{p,q}}\bigr).
+        \]
+        Consequently, \( B^s_{p,q}(\T^n) \) is a Banach algebra whenever \( s > n/p \),
+        or \( s = n/p \) and \( q = 1 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), by the annular support of \( S_{j-2} a \cdot \Delta_j u \), there is a fixed
+constant \( N_0 = 2 \) such that \( \Delta_\ell(S_{j-2} a \cdot \Delta_j u) = 0 \) for
+\( \abs{\ell - j} > N_0 \). Uniform \( L^p \) boundedness of \( \Delta_\ell \) and
+H\"older's inequality yield
+\[
+  \norm{\Delta_\ell(T_a u)}_{L^p}
+  \le C_n \sum_{\abs{j - \ell} \le N_0} \norm{S_{j-2} a}_{L^{p_1}}\, \norm{\Delta_j u}_{L^{p_2}}.
+\]
+Since \( \norm{S_{j-2} a}_{L^{p_1}} \le C_n \norm{a}_{L^{p_1}} \) uniformly in \( j \),
+multiplying by \( 2^{\ell s} \) and taking \( \ell^q \) gives the first bound. When
+\( t < 0 \),
+\[
+  2^{jt} \norm{S_{j-2} a}_{L^{p_1}}
+  \le \sum_{k=-1}^{j-3} 2^{(j-k)t} \bigl(2^{kt} \norm{\Delta_k a}_{L^{p_1}}\bigr)
+\]
+is a discrete convolution with the summable sequence \( 2^{mt}\mathbf{1}_{\{m \ge 3\}} \in \ell^1(\Z) \),
+so Young's inequality on \( \Z \) gives
+\( \norm{{(2^{jt}\norm{S_{j-2} a}_{L^{p_1}})}_j}_{\ell^{q_1}} \le C_t \norm{a}_{B^t_{p_1, q_1}} \).
+Multiplying by \( 2^{js}\norm{\Delta_j u}_{L^{p_2}} \) and applying H\"older's inequality
+in \( j \) (using \( 1/q = \min(1, 1/q_1 + 1/q_2) \) and \( \ell^1 \hookrightarrow \ell^q \)
+if \( 1/q_1 + 1/q_2 > 1 \)) proves the second bound.
+
+For (2), because \( \supp \widehat{\Delta_j a \cdot \Delta_k u} \subseteq B(0, 14 \cdot 2^k) \)
+for \( \abs{j - k} \le 2 \), there exists a fixed integer \( N_1 \) (namely \( N_1 = 4 \))
+such that \( \Delta_\ell(\Delta_j a \cdot \Delta_k u) = 0 \) whenever \( \ell > k + N_1 \).
+Therefore, by uniform \( L^p \) boundedness of \( \Delta_\ell \) and H\"older's inequality,
+\[
+  2^{\ell(s+t)} \norm{\Delta_\ell R(a, u)}_{L^p}
+  \le C_n \sum_{k \ge \ell - N_1} 2^{(\ell - k)(s+t)}
+      \sum_{\abs{j - k} \le 2} 2^{(k-j)t}
+      \bigl(2^{jt} \norm{\Delta_j a}_{L^{p_1}}\bigr)
+      \bigl(2^{ks} \norm{\Delta_k u}_{L^{p_2}}\bigr).
+\]
+Set \( c_k := \sum_{\abs{j-k} \le 2} 2^{(k-j)t} (2^{jt}\norm{\Delta_j a}_{L^{p_1}})(2^{ks}\norm{\Delta_k u}_{L^{p_2}}) \).
+By H\"older's inequality in \( k \) (and monotonicity \( \ell^{r} \hookrightarrow \ell^q \)
+if \( 1/r = 1/q_1 + 1/q_2 \ge 1 \)), \( \norm{(c_k)}_{\ell^q} \le C_t \norm{a}_{B^t_{p_1, q_1}}
+\norm{u}_{B^s_{p_2, q_2}} \). When \( s + t > 0 \), the kernel
+\( h_m := 2^{m(s+t)} \mathbf{1}_{\{m \le N_1\}} \) belongs to \( \ell^1(\Z) \), so Young's
+inequality on \( \Z \) yields \( \norm{R(a, u)}_{B^{s+t}_{p,q}} \le C \norm{(c_k)}_{\ell^q} \).
+At the endpoint \( s + t = 0 \) with \( 1/q_1 + 1/q_2 \ge 1 \), \( c_k \in \ell^1 \), so
+\( 2^{0}\norm{\Delta_\ell R(a, u)}_{L^p} \le C_n \sum_{k} c_k \le C'_t \norm{a}_{B^t_{p_1,q_1}}
+\norm{u}_{B^{-t}_{p_2,q_2}} \) uniformly in \( \ell \).
+
+For (3), write \( u v = T_u v + T_v u + R(u, v) \). Bound \( T_u v \) and \( T_v u \)
+by (1) with \( (p_1, p_2) = (\infty, p) \), and bound \( R(u, v) \) by (2) with
+\( (t, s) = (0, s) \) (since \( s > 0 \)) and \( (p_1, q_1) = (\infty, \infty) \), using
+\( \norm{u}_{B^0_{\infty,\infty}} \le C_n \norm{u}_{L^\infty} \)
+({\Cref{thm:book-besov-embeddings}}~(2)). For the Banach algebra statement, apply
+\( B^s_{p,q} \hookrightarrow B^{n/p}_{p,1} \hookrightarrow L^\infty \) when \( s > n/p \)
+or \( s = n/p, q = 1 \) ({\Cref{thm:book-besov-embeddings}}~(1)\textendash{}\,(2)).
+\end{proof}
+
+\subsection{Bony's Paralinearization and Moser Composition}
+
+\begin{theorem}[Bony's Paralinearization and Moser Composition]%
+\label{thm:book-paralinearization}
+Let \( F \in C^\infty(\R^d, \R) \) satisfy \( F(0) = 0 \), and let
+\( 1 \le p, q \le \infty \), \( s > 0 \), and \( r > 0 \).
+\begin{enumerate}
+  \item \emph{Paralinearization.} For every
+        \( u = (u_1, \dots, u_d) \in {\bigl(B^s_{p,q}(\T^n) \cap C_*^r(\T^n)\bigr)}^d \),
+        \[
+          F(u) - \sum_{\ell=1}^d T_{\partial_\ell F(u)} u_\ell \in B^{s+r}_{p,q}(\T^n),
+        \]
+        with norm bounded by \( C(\norm{u}_{C_*^r})\, \norm{u}_{B^s_{p,q}} \) (where
+        \( C : \lbrack 0, \infty\rpar \to \lbrack 0, \infty\rpar \) is nondecreasing and depends only on
+        \( F, n, d, s, r \)).
+  \item \emph{Moser composition.} For every
+        \( u \in {\bigl(B^s_{p,q}(\T^n) \cap L^\infty(\T^n)\bigr)}^d \) (\( s > 0 \)),
+        \[
+          \norm{F(u)}_{B^s_{p,q}} \le C(\norm{u}_{L^\infty})\, \norm{u}_{B^s_{p,q}}.
+        \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+We follow Meyer's telescopic proof~\cite{BahouriCheminDanchin2011,Metivier2008}.
+Write \( S_j u = (S_j u_1, \dots, S_j u_d) \). Since \( S_j u \to u \) uniformly
+(for (1), \( u \in C_*^r \hookrightarrow C(\T^n) \)) and \( F(0) = 0 \), we telescope
+\[
+  F(u) = F(S_0 u) + \sum_{j=0}^\infty \bigl(F(S_{j+1} u) - F(S_j u)\bigr).
+\]
+By the fundamental theorem of calculus applied to \( \theta \mapsto F(S_j u + \theta \Delta_j u) \),
+\[
+  F(S_{j+1} u) - F(S_j u) = \sum_{\ell=1}^d m_{j,\ell}\, \Delta_j u_\ell,
+  \qquad
+  m_{j,\ell} := \int_0^1 \partial_\ell F(S_j u + \theta \Delta_j u)\, d\theta.
+\]
+Note first that for (2), the bound on \( \norm{m_{j,\ell}}_{L^\infty} \le C(\norm{u}_{L^\infty}) \)
+and repeated application of the chain rule and Bernstein's inequality
+({\Cref{thm:book-dyadic-bernstein}}~(2)\,(a)) yield, for every multi-index \( \alpha \),
+\[
+  \norm{\partial^\alpha m_{j,\ell}}_{L^\infty}
+  \le C_\alpha(\norm{u}_{L^\infty})\, 2^{j\abs{\alpha}}.
+\]
+Let \( a_j := F(S_{j+1} u) - F(S_j u) \). Then for every \( \ell' \ge -1 \), split
+\( \Delta_{\ell'} F(u) = \Delta_{\ell'} F(S_0 u) + \sum_{j \ge 0} \Delta_{\ell'} a_j \).
+For \( j \ge \ell' \), uniform \( L^p \) boundedness of \( \Delta_{\ell'} \) gives
+\[
+  \norm{\Delta_{\ell'} a_j}_{L^p}
+  \le C_n \sum_{\ell=1}^d \norm{m_{j,\ell}}_{L^\infty} \norm{\Delta_j u_\ell}_{L^p}
+  \le C(\norm{u}_{L^\infty}) \norm{\Delta_j u}_{L^p}.
+\]
+For \( 0 \le j < \ell' \), apply Bernstein's reverse inequality of order \( k > s \)
+({\Cref{thm:book-dyadic-bernstein}}~(2)\,(b)) and Leibniz's rule:
+\[
+  \norm{\Delta_{\ell'} a_j}_{L^p}
+  \le C_{n,k} 2^{-\ell' k} \sup_{\abs{\alpha} = k} \norm{\partial^\alpha a_j}_{L^p}
+  \le C_k(\norm{u}_{L^\infty})\, 2^{(j - \ell')k} \norm{\Delta_j u}_{L^p}.
+\]
+Multiplying by \( 2^{\ell' s} \) yields
+\[
+  2^{\ell' s} \norm{\Delta_{\ell'} F(u)}_{L^p}
+  \le C(\norm{u}_{L^\infty}) \Bigl(2^{\ell' s} \norm{\Delta_{\ell'} F(S_0 u)}_{L^p}
+      + \sum_{j \ge 0} h_{\ell' - j} \bigl(2^{js} \norm{\Delta_j u}_{L^p}\bigr)\Bigr),
+\]
+where \( h_m = 2^{ms} \) for \( m \le 0 \) (summable since \( s > 0 \)) and
+\( h_m = 2^{-m(k-s)} \) for \( m > 0 \) (summable since \( k > s \)). Applying Young's
+inequality on \( \Z \) (and handling \( F(S_0 u) \) identically since
+\( \norm{S_0 u}_{L^\infty} \le C_n \norm{u}_{L^\infty} \) and
+\( \norm{F(S_0 u)}_{L^p} \le C(\norm{u}_{L^\infty}) \norm{S_0 u}_{L^p} \)) proves (2)!
+
+For (1), rewrite the difference \( E := F(u) - \sum_{\ell=1}^d T_{\partial_\ell F(u)} u_\ell \) as
+\[
+  E = F(S_0 u) + \sum_{j=0}^1 \bigl(F(S_{j+1} u) - F(S_j u)\bigr)
+      + \sum_{\ell=1}^d \sum_{j=2}^\infty \bigl(m_{j,\ell} - S_{j-2} \partial_\ell F(u)\bigr)\, \Delta_j u_\ell.
+\]
+The finite low-frequency sum \( F(S_0 u) + \sum_{j=0}^1 a_j \) has all derivatives
+controlled by \( C(\norm{u}_{L^\infty}) \norm{u}_{B^s_{p,q}} \) and frequency decaying
+faster than any power of \( 2^{-j} \), so it belongs to \( B^{s+r}_{p,q} \).
+Split \( g_{j,\ell} := m_{j,\ell} - S_{j-2} \partial_\ell F(u) \) as
+\begin{align*}
+  g_{j,\ell}
+  &= \underbrace{\int_0^1 \bigl(\partial_\ell F(S_j u + \theta\Delta_j u)
+      - \partial_\ell F(S_j u)\bigr)\, d\theta}_{=: g^{(1)}_{j,\ell}} \\
+  &\quad + \underbrace{(I - S_{j-2})\,\partial_\ell F(S_j u)}_{=: g^{(2)}_{j,\ell}}
+    + \underbrace{S_{j-2}\bigl(\partial_\ell F(S_j u) - \partial_\ell F(u)\bigr)}_{=: g^{(3)}_{j,\ell}}.
+\end{align*}
+Fix an integer \( k > s + r \). We estimate \( \norm{\partial^\alpha g^{(i)}_{j,\ell}}_{L^\infty} \)
+for all \( \abs{\alpha} \le k \):
+\begin{itemize}
+  \item For \( g^{(1)}_{j,\ell} \), write
+        \( g^{(1)}_{j,\ell} = \int_0^1 \int_0^1 D^2 F(S_j u + \tau\theta\Delta_j u)[\Delta_j u]\, d\tau \, d\theta \).
+        Since \( \norm{\Delta_j u}_{L^\infty} \le 2^{-jr} \norm{u}_{C_*^r} \) and
+        \( \norm{\partial^\beta S_j u}_{L^\infty} \le C_\beta 2^{j{(\abs{\beta} - r)}_+} \norm{u}_{C_*^r} \),
+        the chain rule and Bernstein's inequality yield
+        \( \norm{\partial^\alpha g^{(1)}_{j,\ell}}_{L^\infty}
+        \le C_\alpha(\norm{u}_{C_*^r})\, 2^{j(\abs{\alpha} - r)} \).
+  \item For \( g^{(2)}_{j,\ell} \), part~(2) applied to \( \partial_\ell F \) in
+        \( B^r_{\infty,\infty} = C_*^r \) yields
+        \[
+          \norm{\partial_\ell F(S_j u)}_{C_*^r} \le C(\norm{u}_{L^\infty})\norm{S_j u}_{C_*^r}
+          \le C'(\norm{u}_{C_*^r}),
+        \]
+        whence
+        \( \norm{(I - S_{j-2})\partial_\ell F(S_j u)}_{L^\infty}
+        \le C''(\norm{u}_{C_*^r}) 2^{-jr} \) and
+        \( \norm{\partial^\alpha g^{(2)}_{j,\ell}}_{L^\infty}
+        \le C_\alpha(\norm{u}_{C_*^r})\, 2^{j(\abs{\alpha} - r)} \).
+  \item For \( g^{(3)}_{j,\ell} \), because \( S_{j-2} \) localizes frequency to
+        \( B(0, C 2^j) \), Bernstein's inequality and
+        \( \norm{(I - S_j) u}_{L^\infty} \le C_r 2^{-jr} \norm{u}_{C_*^r} \) give
+        \[
+          \norm{\partial^\alpha g^{(3)}_{j,\ell}}_{L^\infty}
+          \le C_\alpha 2^{j\abs{\alpha}} \norm{\partial_\ell F(S_j u) - \partial_\ell F(u)}_{L^\infty}
+          \le C'_\alpha(\norm{u}_{C_*^r})\, 2^{j(\abs{\alpha} - r)}.
+        \]
+\end{itemize}
+Therefore every summand \( b_{j,\ell} := g_{j,\ell}\,\Delta_j u_\ell \) obeys the
+uniform bound
+\[
+  \norm{\partial^\alpha b_{j,\ell}}_{L^p}
+  \le C_k(\norm{u}_{C_*^r})\, 2^{j(\abs{\alpha} - r)}\, \norm{\Delta_j u_\ell}_{L^p}
+  \qquad (\abs{\alpha} \le k).
+\]
+Applying uniform \( L^p \) boundedness for \( j \ge \ell' \) and Bernstein's reverse
+inequality of order \( k > s + r \) for \( j < \ell' \) yields
+\[
+  2^{\ell'(s+r)} \norm{\Delta_{\ell'} E}_{L^p}
+  \le C(\norm{u}_{C_*^r}) \Bigl(2^{\ell'(s+r)}\norm{\Delta_{\ell'} E_{\mathrm{low}}}_{L^p}
+      + \sum_{j \ge 2} \widetilde{h}_{\ell' - j}\bigl(2^{js}\norm{\Delta_j u}_{L^p}\bigr)\Bigr),
+\]
+where \( \widetilde{h}_m = 2^{m(s+r)} \) for \( m \le 0 \) (summable since \( s + r > 0 \))
+and \( \widetilde{h}_m = 2^{-m(k - s - r)} \) for \( m > 0 \) (summable since
+\( k > s + r \)). Young's inequality on \( \Z \) finishes the proof.
+\end{proof}
+
+\subsection{Symbolic Calculus of Toroidal Paradifferential Operators \texorpdfstring{\( \Gamma^m_r(\T^n) \)}{Gamma m r (Tn)}}
+
+For \( r > 0 \), define the M\'etivier spatial regularity space
+(following~\cite[Definition~5.1.1]{Metivier2008}) by
+\[
+  M^r(\T^n) :=
+  \begin{cases}
+    W^{k,\infty}(\T^n) & \text{if } r = k \in \N, \\
+    C_*^r(\T^n) = B^r_{\infty,\infty}(\T^n) & \text{if } r \notin \N.
+  \end{cases}
+\]
+For \( m \in \R \) and \( r > 0 \), a symbol \( a : \T^n \times \R^n \to \C \) belongs
+to \( \Gamma^m_r(\T^n) \) if it is smooth in \( \xi \) on \( \{\abs{\xi} > 1/4\} \)
+and every seminorm
+\[
+  M^m_{r, \beta}(a) := \sup_{\abs{\xi} \ge 1/2} {\langle \xi \rangle}^{\abs{\beta} - m}\,
+  \norm{\partial_\xi^\beta a(\cdot, \xi)}_{M^r(\T^n)}
+\]
+is finite. Define the residual spatial regularity
+\( r_{\mathrm{res}} := r - (\lceil r \rceil - 1) \in \lpar 0, 1\rbrack \)
+(so \( r_{\mathrm{res}} = r \) when \( 0 < r \le 1 \)).
+\emph{Remark on integer \( r \).} At integer orders \( r = k \in \N \), the Zygmund
+space \( C_*^k(\T^n) \) is strictly larger than \( W^{k,\infty}(\T^n) \) (e.g., the
+Weierstrass function lies in \( C_*^1 \setminus W^{1,\infty} \)), and symbolic
+composition and adjoint fail for \( C_*^1 \setminus W^{1,\infty} \) symbols; using
+\( M^r(\T^n) \) ensures closure under products, differentiation, and inversion for all
+\( r > 0 \), while the mapping theorem (Part~(1) below) holds even under the weaker
+\( L^\infty(\T^n) \) spatial seminorm.
+
+Define the \emph{toroidal paradifferential quantization} at physical frequency
+\( \xi = 2\pi k \) by
+\[
+  T_a u := \sum_{j \ge 2} \Op\bigl(S_{j-2}^x a\bigr)(\Delta_j u),
+  \qquad
+  \Op(b) v(x) := \sum_{k \in \Z^n} b(x, 2\pi k)\, \widehat{v}(k)\, e^{2\pi i k \cdot x},
+\]
+where \( S_{j-2}^x \) acts in the spatial variable \( x \) alone. Notice that when
+\( a(x, \xi) = a(x) \) is independent of \( \xi \), \( T_a u \) reduces identically to
+the Bony paraproduct, and for physical frequency \( \xi = 2\pi k \), differentiation
+\( \partial_{x_j} \) corresponds directly to multiplication by \( i \xi_j \).
+
+\begin{lemma}[Elementary-Symbol Decomposition on \( \T^n \)]%
+\label{lem:elementary-symbol}
+Fix a smooth cutoff \( \widetilde{\varphi} \in C^\infty_c(\R^n \setminus \{0\}) \)
+equal to \( 1 \) on \( \{7/12 \le \abs{\xi} \le 17/6\} \) and supported in
+\( \{1/2 \le \abs{\xi} \le 4\} \). Any \( a \in \Gamma^m_r(\T^n) \) admits on each
+dyadic shell \( j \ge 2 \) the absolutely convergent Fourier expansion
+\[
+  a(x, 2^j \zeta)\,\widetilde{\varphi}(\zeta)
+  = 2^{jm} \sum_{\ell \in \Z^n} c_{j,\ell}(x)\, e^{2\pi i \ell \cdot \zeta / 8}
+  \qquad (\abs{\zeta} \le 4),
+\]
+where the coefficients \( c_{j,\ell} \in M^r(\T^n) \) satisfy rapid decay for every
+\( N \in \N \):
+\[
+  \sup_{j \ge 2} {\langle \ell \rangle}^N \norm{c_{j,\ell}}_{M^r(\T^n)}
+  \le C_{n,N}\, \max_{\abs{\beta} \le N} M^m_{r,\beta}(a).
+\]
+\end{lemma}
+
+\begin{proof}
+Since \( \supp \widetilde{\varphi} \subseteq {[-4, 4]}^n \), the function
+\( \zeta \mapsto 2^{-jm} a(x, 2^j \zeta)\widetilde{\varphi}(\zeta) \) extends smoothly
+as an \( 8 \)-periodic function on \( \R^n \) with all \( \zeta \)-derivatives bounded
+in \( M^r(\T^n) \) by \( C_{n,\beta} \max_{\gamma \le \beta} M^m_{r,\gamma}(a) \)
+uniformly in \( j \ge 2 \). Expanding in an \( 8 \)-periodic Fourier series and
+integrating by parts \( N \) times in \( \zeta \) gives the rapid decay of
+\( c_{j,\ell} \).
+\end{proof}
+
+\begin{theorem}[Symbolic Calculus of \( \Gamma^m_r(\T^n) \)]%
+\label{thm:book-paradifferential-calculus}
+Let \( s, m, m_1, m_2 \in \R \), \( r > 0 \), \( r_{\mathrm{res}} := r - (\lceil r \rceil - 1)
+\in \lpar 0, 1\rbrack \), and \( 1 \le p, q \le \infty \).
+\begin{enumerate}
+  \item \emph{Mapping.} If \( a \in \Gamma^m_r(\T^n) \), then
+        \( T_a : B^s_{p,q}(\T^n) \to B^{s-m}_{p,q}(\T^n) \) is bounded with norm
+        controlled by finitely many seminorms \( M^m_{r,\beta}(a) \)
+        (\( \abs{\beta} \le n + 2 \)). (In fact, the bound holds under the weaker
+        \( L^\infty(\T^n) \) spatial seminorm, and \( T_a \) reduces identically to
+        the Bony paraproduct when \( a \) is independent of \( \xi \).)
+  \item \emph{Composition.} If \( a \in \Gamma^{m_1}_r(\T^n) \) and
+        \( b \in \Gamma^{m_2}_r(\T^n) \), then
+        \( a \#_r b \in \Gamma^{m_1 + m_2}_{r_{\mathrm{res}}}(\T^n) \) and
+        \( T_a \circ T_b - T_{a \#_r b} : B^s_{p,q}(\T^n) \to B^{s - m_1 - m_2 + r}_{p,q}(\T^n) \)
+        is bounded, where
+        \[
+          (a \#_r b)(x, \xi) := \sum_{\abs{\alpha} < r} \frac{1}{i^{\abs{\alpha}} \alpha!}\,
+          \partial_\xi^\alpha a(x, \xi)\, \partial_x^\alpha b(x, \xi).
+        \]
+  \item \emph{Adjoint.} If \( a \in \Gamma^m_r(\T^n) \), then
+        \( a^{*_r} \in \Gamma^m_{r_{\mathrm{res}}}(\T^n) \) and
+        \( {(T_a)}^* - T_{a^{*_r}} : H^s(\T^n) \to H^{s - m + r}(\T^n) \) is bounded
+        (with \( {(T_a)}^* \) satisfying exact \( L^2(\T^n) \) Parseval duality),
+        where
+        \[
+          a^{*_r}(x, \xi) := \sum_{\abs{\alpha} < r} \frac{1}{i^{\abs{\alpha}} \alpha!}\,
+          \partial_\xi^\alpha \partial_x^\alpha \overline{a(x, \xi)}.
+        \]
+  \item \emph{Commutator.} For \( a \in \Gamma^{m_1}_r(\T^n) \) and
+        \( b \in \Gamma^{m_2}_r(\T^n) \), the commutator
+        \[
+          [T_a, T_b] : B^s_{p,q}(\T^n) \to B^{s - m_1 - m_2 + \min(1, r)}_{p,q}(\T^n)
+        \]
+        is bounded.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), substitute {\Cref{lem:elementary-symbol}} at \( \zeta = 2^{-j} (2\pi k) \) into
+\( \Op(S_{j-2}^x a)(\Delta_j u) \):
+\[
+  \Op(S_{j-2}^x a)(\Delta_j u)(x)
+  = 2^{jm} \sum_{\ell \in \Z^n} S_{j-2} c_{j,\ell}(x)\,
+    (\Delta_j u)\bigl(x + 2^{-j} \pi \ell / 4\bigr),
+\]
+using \( e^{2\pi i k \cdot x} e^{2\pi i \ell \cdot (2^{-j} 2\pi k) / 8}
+= e^{2\pi i k \cdot (x + 2^{-j}\pi\ell/4)} \)! Every single term is a \emph{scalar
+paraproduct} composed with a pure translation (an exact \( L^p(\T^n) \) isometry
+preserving the Fourier support annulus)!
+Therefore, for each \( \ell' \ge -1 \),
+\[
+  \norm{\Delta_{\ell'}(T_a u)}_{L^p}
+  \le C_n \sum_{\abs{j - \ell'} \le 2} 2^{jm}
+      \Bigl(\sum_{\ell \in \Z^n} \norm{c_{j,\ell}}_{L^\infty}\Bigr)
+      \norm{\Delta_j u}_{L^p}.
+\]
+Choosing \( N = n + 2 \) in {\Cref{lem:elementary-symbol}} makes
+\( \sum_{\ell \in \Z^n} {\langle \ell \rangle}^{-(n+2)} < \infty \), yielding (1)
+immediately!
+
+For (2), note first that the exact same translation formula handles any operator
+\( \Op(S_{j-2}^x a) \circ \Op(S_{k-2}^x b) \). Because \( \Op(S_{k-2}^x b)(\Delta_k u) \)
+is localized to the annulus \( \{\tfrac{7}{12} 2^k \le \abs{\xi} \le \tfrac{17}{6} 2^k\} \),
+only pairs with \( \abs{j - k} \le 2 \) interact. Expanding \( a(x, \xi) \) around the
+frequency variable via Taylor's theorem to order \( N_r := \lceil r \rceil \) in the
+variable \( \eta \) (the physical frequency increment contributed by \( S_{k-2}^x b \)):
+for any \( \xi, \eta \in \R^n \) with \( \abs{\eta} \le \tfrac{1}{6} \abs{\xi} \)
+(precisely the paraproduct cone!),
+\[
+  a(x, \xi + \eta)
+  = \sum_{\abs{\alpha} < r} \frac{1}{\alpha!} \partial_\xi^\alpha a(x, \xi)\, \eta^\alpha
+    + \sum_{\abs{\alpha} = N_r} \frac{N_r}{\alpha!} \eta^\alpha
+      \int_0^1 {(1 - \tau)}^{N_r - 1} \partial_\xi^\alpha a(x, \xi + \tau\eta)\, d\tau.
+\]
+Setting \( \eta = 2\pi k_{\mathrm{low}} \) (the physical frequency of
+\( S_{k-2}^x b \)) converts \( \eta^\alpha \) directly into
+\( i^{-\abs{\alpha}} \partial_x^\alpha \) acting on \( S_{k-2}^x b \) with no extra
+\( 2\pi \) factors! Let's check the orders of all residual terms:
+\begin{itemize}
+  \item In the Taylor remainder (\( \abs{\alpha} = N_r \ge r \)), the factor
+        \( \partial_\xi^\alpha a(x, \xi + \tau\eta) \) has order \( m_1 - N_r \le m_1 - r \),
+        while \( \partial_x^\alpha (S_{k-2}^x b) \) carries \( N_r \) derivatives hitting a
+        \( M^r \) function localized to frequency \( \le \tfrac{1}{6} 2^k \), so
+        \( \norm{\partial_x^\alpha S_{k-2}^x b}_{L^\infty} \le C 2^{k(N_r - r)} \norm{b}_{M^r} \)!
+        Multiplying by \( 2^{k(m_1 - N_r)} \) cancels \( N_r \) and leaves exact order
+        \( m_1 + m_2 - r \)! (Expanding \( \partial_\xi^\alpha a(x, \xi + \tau\eta) \) via
+        {\Cref{lem:elementary-symbol}} gives the exact same absolutely summable translation
+        series.)
+  \item For each main term \( \abs{\alpha} < r \), we compare
+        \( (S_{j-2}^x \partial_\xi^\alpha a)\,(S_{k-2}^x \partial_x^\alpha b) \) with
+        \( S_{j-2}^x (\partial_\xi^\alpha a \cdot \partial_x^\alpha b) \).
+        The difference splits into two standard low-high/high-high commutator terms:
+        replacing \( S_{k-2}^x \partial_x^\alpha b \) by \( \partial_x^\alpha b \) has
+        \( L^\infty \) norm \( \le C 2^{-k(r - \abs{\alpha})} \norm{\partial_x^\alpha b}_{M^{r-\abs{\alpha}}} \),
+        multiplying order \( m_1 - \abs{\alpha} \) to yield exact total order
+        \( m_1 + m_2 - r \); replacing \( S_{j-2}^x \partial_\xi^\alpha a \) by
+        \( \partial_\xi^\alpha a \) similarly has error \( 2^{-kr} \) in \( L^\infty \)
+        (yielding order \( m_1 + m_2 - r \)); and finally replacing \( \Delta_j \circ \Delta_k \)
+        by the full resolution of identity yields a finite sum of terms all of order
+        \( m_1 + m_2 - r \)!
+\end{itemize}
+(See~\cite[Theorem~5.2.9]{Metivier2008} for the bookkeeping of the smoothing cutoff
+error \( (S_{j-2}^x - S_{k-2}^x) \), which is localized to frequencies \( \asymp 2^j \) and
+therefore carries the full \( M^r \) decay \( 2^{-jr} \) directly.)
+
+For (3), compute the \( L^2 \) adjoint of \( \Op(S_{j-2}^x a) \circ \Delta_j \) using
+Parseval's identity and the Fourier expansion of \( S_{j-2}^x a \):
+\[
+  \widehat{{\bigl(\Op(S_{j-2}^x a) \Delta_j u\bigr)}^* v}(k)
+  = \varphi_j(2\pi k) \sum_{\abs{2\pi\ell} \le C 2^{j-2}}
+    \overline{\widehat{S_{j-2}^x a}(\ell, 2\pi k)}\, \widehat{v}(k + \ell).
+\]
+Expand \( \overline{a(x, 2\pi(k - \ell))} \) around \( 2\pi k \) by Taylor's theorem to order
+\( N_r = \lceil r \rceil \) in the physical increment \( -2\pi\ell \); each factor
+\( {(-2\pi\ell)}^\alpha \) translates back into \( i^{-\abs{\alpha}} \partial_x^\alpha \)
+acting on \( \overline{a} \), producing exactly \( a^{*_r}(x, \xi) \) plus remainder terms
+bounded from \( H^s \) to \( H^{s - m + r} \) (using \( H^s = B^s_{2,2} \)) by the identical
+\( 2^{-jr} \) and \( 2^{j(N_r - r)} \) cancellation as in (2)!
+
+For (4), apply (2) to both \( T_a T_b \) and \( T_b T_a \). When \( 0 < r \le 1 \),
+\( a \#_r b = a b = b a = b \#_r a \), so the principal terms cancel identically and
+the remainder has order \( m_1 + m_2 - r \). When \( r > 1 \), the difference
+\( a \#_r b - b \#_r a \) begins at \( \abs{\alpha} = 1 \) (the Poisson bracket
+\( -i \{a, b\} \in \Gamma^{m_1 + m_2 - 1}_{r_{\mathrm{res}}} \)), so by (1) and (2) the
+commutator has order \( m_1 + m_2 - 1 \).
+\end{proof}
+
+\subsection{Capstone: Paradifferential Parametrix and Bony's Elliptic Regularity}
+
+\begin{theorem}[Paradifferential Parametrix and Bony's Nonlinear Elliptic Regularity]%
+\label{thm:book-elliptic-regularity}
+Let \( 1 \le p, q \le \infty \), \( r > 0 \), and
+\( r_{\mathrm{res}} := r - (\lceil r \rceil - 1) \in \lpar 0, 1\rbrack \).
+\begin{enumerate}
+  \item \emph{Elliptic parametrix.} Suppose \( a \in \Gamma^m_r(\T^n) \) is uniformly
+        elliptic: there exist \( c > 0 \) and \( R_0 \ge 1 \) such that
+        \( \abs{a(x, \xi)} \ge c \abs{\xi}^m \) for all \( x \in \T^n \) and
+        \( \abs{\xi} \ge R_0 \). Then there exists an explicit symbol
+        \( b_r \in \Gamma^{-m}_{r_{\mathrm{res}}}(\T^n) \) (in \( \Gamma^{-m}_r(\T^n) \)
+        when \( 0 < r \le 1 \)) such that both
+        \( T_{b_r} T_a - I \) and \( T_a T_{b_r} - I \) are bounded from
+        \( B^s_{p,q}(\T^n) \) to \( B^{s+r}_{p,q}(\T^n) \) for all \( s \in \R \).
+        In particular,
+        \[
+          \norm{u}_{B^{s+m}_{p,q}(\T^n)}
+          \le C\bigl(\norm{T_a u}_{B^s_{p,q}(\T^n)} + \norm{u}_{B^{s+m-r}_{p,q}(\T^n)}\bigr).
+        \]
+  \item \emph{Bony's nonlinear elliptic regularity on \( \T^n \).} Let
+        \( F \in C^\infty(\T^n \times \R \times \R^n \times \R^{n \times n}, \R) \),
+        and suppose a real-valued distribution
+        \( u \in B^s_{p,q}(\T^n) \cap B^{2+r}_{\infty,\infty}(\T^n) \) (\( s \ge 2 \))
+        solves
+        \[
+          F\bigl(x, u(x), \nabla u(x), D^2 u(x)\bigr) = f(x) \in B^t_{p,q}(\T^n)
+        \]
+        and is uniformly elliptic along \( u \): there exists \( c > 0 \) such that
+        \[
+          \sum_{j,k=1}^n \frac{\partial F}{\partial p_{jk}}
+          \bigl(x, u(x), \nabla u(x), D^2 u(x)\bigr)\, \xi_j \xi_k
+          \ge c \abs{\xi}^2
+          \qquad (\forall x \in \T^n,\ \xi \in \R^n).
+        \]
+        Then \( u \in B^{\min(t+2, s+r)}_{p,q}(\T^n) \). Iterating the bootstrap yields
+        \( u \in B^{t+2}_{p,q}(\T^n) \), and in particular
+        \( f \in C^\infty(\T^n) \implies u \in C^\infty(\T^n) \).
+        (In particular, above the critical Sobolev\textendash{}Besov threshold
+        \( s > 2 + n/p \), the embedding \( B^s_{p,q} \hookrightarrow B^{2+r}_{\infty,\infty} \)
+        supplies \( r = s - 2 - n/p > 0 \) automatically.)
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), fix a smooth cutoff \( \psi \in C^\infty(\R^n) \) vanishing on
+\( B(0, R_0) \) and equal to \( 1 \) outside \( B(0, 2 R_0) \). Set the leading
+inverse \( b^{(0)}(x, \xi) := \psi(\xi) / a(x, \xi) \). Because \( M^r(\T^n) \) is a
+Banach algebra closed under inversion of uniformly bounded-below elements (via
+{\Cref{thm:book-bony-paraproduct}}~(3) and Moser composition for \( r \notin \N \),
+and the quotient rule for \( W^{k,\infty} \) when \( r = k \in \N \)),
+\( b^{(0)} \in \Gamma^{-m}_r(\T^n) \). By symbolic composition
+({\Cref{thm:book-paradifferential-calculus}}~(2)),
+\[
+  T_{b^{(0)}} T_a = T_{b^{(0)} \#_r a} + R_{-r}
+  = I + T_{e^{(1)}} + R_{-r},
+\]
+where \( e^{(1)} := (b^{(0)} \#_r a) - 1 = \sum_{1 \le \abs{\alpha} < r}
+\frac{1}{i^{\abs{\alpha}}\alpha!} \partial_\xi^\alpha b^{(0)} \partial_x^\alpha a
+\in \Gamma^{-1}_{r_{\mathrm{res}}}(\T^n) \) (vanishing when \( r \le 1 \)) and
+\( R_{-r} : B^{s+m}_{p,q} \to B^{s+m+r}_{p,q} \) is bounded.
+Now define the Neumann-series parametrix truncated at \( K := \lceil r \rceil - 1 \):
+\[
+  b_r := b^{(0)} + \sum_{\nu=1}^{K} b^{(\nu)},
+  \qquad
+  b^{(\nu)} := - b^{(0)} \cdot e^{(\nu)} \in \Gamma^{-m - \nu}_{r - \nu}(\T^n),
+\]
+where recursively \( e^{(\nu+1)} \) collects all terms of negative order
+\( \le -(\nu + 1) \) in \( (b^{(0)} + \cdots + b^{(\nu)}) \#_r a - 1 \). By induction,
+both \( T_{b_r} T_a - I \) and \( T_a T_{b_r} - I \) map
+\( B^s_{p,q} \to B^{s+r}_{p,q} \)! Notice that for the a priori estimate, applying
+\( T_{b_r} \) to \( T_a u \) gives \( u = T_{b_r} (T_a u) - (T_{b_r} T_a - I) u \), so
+by {\Cref{thm:book-paradifferential-calculus}}~(1) (since
+\( b_r \in \Gamma^{-m}_{r_{\mathrm{res}}} \)),
+\[
+  \norm{u}_{B^{s+m}_{p,q}}
+  \le C \norm{T_a u}_{B^s_{p,q}} + C \norm{u}_{B^{s+m-r}_{p,q}}.
+\]
+(Note: for the lower-order terms \( b^{(\nu)} \) with \( r - \nu > 0 \), one needs
+\( b^{(\nu)} \in \Gamma^{-m-\nu}_{r-\nu} \), which maps \( B^s_{p,q} \to B^{s+m+\nu}_{p,q} \)
+and has composition remainder with \( a \in \Gamma^m_r \) in \( B^{s + (r-\nu) + \nu}_{p,q}
+= B^{s+r}_{p,q} \)! The regularity loss \( -\nu \) and order gain \( +\nu \) cancel
+identically!)
+
+For (2), let \( U := (u, \nabla u, D^2 u) \). First set the non-integer sub-regularity
+\( r' := r - 1/4 \) if \( r \in \N \) and \( r' := r \) otherwise, so that
+\( 0 < r' \le r \) and \( M^{r'}(\T^n) = C_*^{r'}(\T^n) \) (ensuring
+\( U \in B^{r'}_{\infty,\infty}(\T^n) = M^{r'}(\T^n) \) directly from
+\( u \in B^{2+r}_{\infty,\infty}(\T^n) \)). Since
+\( u \in B^s_{p,q}(\T^n) \cap B^{2+r}_{\infty,\infty}(\T^n) \) with \( s \ge 2 \), we
+have \( U \in B^{s-2}_{p,q}(\T^n) \cap C_*^{r'}(\T^n) \)! (If \( s = 2 \),
+\( u \in B^{2+r}_{\infty,\infty} \hookrightarrow B^{2+r/2}_{p,q} \) on the finite-volume
+torus \( \T^n \), so we may assume \( s > 2 \) and hence \( s - 2 > 0 \).)
+To handle the smooth \( \Z^n \)-periodic spatial dependence in \( x \in \T^n \) globally,
+lift \( F(x, y) \) through a smooth four-chart \( S^1 \) periodic embedding
+\( \T^n \hookrightarrow \R^{2n} \) (via \( x_j \mapsto (\cos 2\pi x_j, \sin 2\pi x_j) \))
+and apply Bony's vector paralinearization ({\Cref{thm:book-paralinearization}}~(1)) to
+the lifted smooth nonlinearity:
+\[
+  f(x) = F(x, u, \nabla u, D^2 u)
+  = T_a u + g,
+\]
+where \( g \in B^{s - 2 + r}_{p,q}(\T^n) \) and \( a(x, \xi) \) is the exact second-order
+symbol (in physical frequency \( \xi = 2\pi k \))
+\[
+  a(x, \xi) := - \sum_{j,k=1}^n \frac{\partial F}{\partial p_{jk}}(x, U(x))\, \xi_j \xi_k
+  + \sum_{j=1}^n \frac{\partial F}{\partial q_j}(x, U(x))\, (i \xi_j)
+  + \frac{\partial F}{\partial z}(x, U(x)).
+\]
+Because \( U \in C_*^{r'}(\T^n) = M^{r'}(\T^n) \) and \( F \) is smooth, Moser's
+composition theorem ({\Cref{thm:book-paralinearization}}~(2)) ensures
+\( a \in \Gamma^2_{r'}(\T^n) \). The principal part
+\( -\sum_{j,k} (\partial_{p_{jk}} F)(x, U(x))\, \xi_j \xi_k \) has modulus
+\( \ge c \abs{\xi}^2 \) while the lower-order terms grow at most like \( C \abs{\xi} \),
+so \( \abs{a(x, \xi)} \ge \tfrac{c}{2} \abs{\xi}^2 \) for all \( \abs{\xi} \ge R_0 \)
+sufficiently large! Thus \( a \in \Gamma^2_{r'}(\T^n) \) is uniformly elliptic of order
+\( m = 2 \).
+
+Set \( \sigma := \min(t, s - 2 + r) \). Then \( T_a u = f - g \in B^\sigma_{p,q}(\T^n) \).
+Applying the elliptic parametrix estimate from (1) with \( m = 2 \) (and the refined
+remainder gain of full order \( r \) when \( u \in B^{2+r}_{\infty,\infty} \)) gives
+\[
+  u \in B^{\sigma + 2}_{p,q}(\T^n) = B^{\min(t + 2,\, s + r)}_{p,q}(\T^n)!
+\]
+If \( s + r < t + 2 \), we have strictly raised the Besov regularity of \( u \) from
+\( s \) to \( s + r \) while keeping \( u \in B^{2+r}_{\infty,\infty}(\T^n) \) fixed
+(so \( r > 0 \) never shrinks!). Iterating finitely many times (at most
+\( \lceil (t + 2 - s) / r \rceil \) steps) yields \( u \in B^{t + 2}_{p,q}(\T^n) \).
+Finally, if \( f \in C^\infty(\T^n) \), then \( f \in B^t_{p,q}(\T^n) \) for every
+\( t \in \R \), so \( u \in \bigcap_{t \in \R} B^{t+2}_{p,q}(\T^n) = C^\infty(\T^n) \)
+by the Sobolev\textendash{}Besov embedding ({\Cref{thm:book-besov-embeddings}}~(2)) and
+H\"older\textendash{}Zygmund characterization ({\Cref{thm:book-holder-zygmund}}~(1)).
+\end{proof}
+
+\clearpage
+\section*{\texorpdfstring{Appendix A\@: Formal Proof Inventory}{Appendix A, Formal Proof Inventory}}
+\addcontentsline{toc}{section}{\texorpdfstring{Appendix A\@: Formal Proof Inventory}{Appendix A, Formal Proof Inventory}}
+\markboth{Appendix A\@: Formal Proof Inventory}{}
+
+This appendix records the audited \texttt{BotgeAnalysis3Lean} formal proof inventory
+for Analysis Book~Three. The library comprises 58 compiled submodules (57 mathematical
+proof modules plus \texttt{Paper}, totaling 61 \texttt{.lean} files and 67{,}365 lines
+including the two standalone executables \texttt{AuditAxioms} and \texttt{ExportSpec}),
+containing 5{,}152 theorems and 903 definitions checked under
+\texttt{warningAsError = true}, Mathlib standard linters, a 1{,}500-line file cap, and
+a 100-column line limit. No numerical certificates, Python sidecar, Rust crate, or
+Discord command belong to this vertical. The executable \texttt{audit\_axioms} re-imports
+the compiled library at \texttt{trustLevel:=0} with \texttt{OLeanLevel.private}, verifies
+that every owned declaration uses only \texttt{propext}, \texttt{Classical.choice}, and
+\texttt{Quot.sound}, confirms all 58 submodules are publicly exported by
+\texttt{BotgeAnalysis3Lean.lean}, and checks all 20 labels mapped to
+\texttt{BotgeAnalysis3Lean.Paper} and \texttt{analysis3/proofs/spec.json}. All 58
+submodules are additionally replayed independently by \texttt{leanchecker} (and across
+five external kernels under \texttt{-{}-paranoid}).
+
+{\Cref{tab:book-xref}} maps all 19 capstone theorems plus {\Cref{cor:riesz-transforms}}
+in this monograph to their specification numbers, Lean modules, and audited
+\texttt{Paper} aliases; {\Cref{tab:book-modules}} summarizes the actual submodule layout
+by chapter.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Monograph Result} & \textbf{Spec} & \textbf{Lean Module} & \textbf{\texttt{Paper} Alias} \\
+\midrule
+{\Cref{thm:book-marcinkiewicz}} & 0.1 & \texttt{Core.Marcinkiewicz} & \texttt{thm\_marcinkiewicz\_interpolation} \\
+{\Cref{thm:book-young-minkowski-khintchine}} & 0.2 & \texttt{Core.Khintchine} & \texttt{thm\_young\_minkowski\_khintchine} \\
+{\Cref{thm:book-hardy-littlewood}} & 0.3 & \texttt{Core.HardyLittlewood} & \texttt{thm\_hardy\_littlewood\_maximal} \\
+{\Cref{thm:book-calderon-zygmund}} & 0.4 & \texttt{Core.CalderonZygmund} & \texttt{thm\_calderon\_zygmund} \\
+{\Cref{thm:book-distributions-poisson}} & 1.1 & \texttt{LittlewoodPaley.PoissonSummation} & \texttt{thm\_periodic\_distributions\_poisson} \\
+{\Cref{thm:book-dyadic-bernstein}} & 1.2 & \texttt{LittlewoodPaley.Bernstein} & \texttt{thm\_dyadic\_partition\_bernstein} \\
+{\Cref{thm:book-mihlin-hormander}} & 1.3 & \texttt{LittlewoodPaley.MihlinHormander} & \texttt{thm\_mihlin\_hormander\_torus} \\
+{\Cref{cor:riesz-transforms}} & 1.3c & \texttt{LittlewoodPaley.RieszTransforms} & \texttt{cor\_riesz\_transforms} \\
+{\Cref{thm:book-square-function}} & 1.4 & \texttt{LittlewoodPaley.SquareFunction} & \texttt{thm\_littlewood\_paley\_square\_function} \\
+{\Cref{thm:book-besov-core}} & 2.1 & \texttt{Besov.BesovLifting} & \texttt{thm\_besov\_banach\_invariance} \\
+{\Cref{thm:book-besov-embeddings}} & 2.2 & \texttt{Besov.BesovEmbeddings} & \texttt{thm\_besov\_embeddings\_compactness} \\
+{\Cref{thm:book-holder-zygmund}} & 2.3 & \texttt{Besov.HolderZygmund} & \texttt{thm\_holder\_zygmund\_besov} \\
+{\Cref{thm:book-besov-duality}} & 2.4 & \texttt{Besov.BesovDuality} & \texttt{thm\_besov\_duality} \\
+{\Cref{thm:book-fefferman-stein}} & 3.1 & \texttt{TriebelLizorkin.PeetreMaximal} & \texttt{thm\_fefferman\_stein\_maximal} \\
+{\Cref{thm:book-triebel-lizorkin-core}} & 3.2 & \texttt{TriebelLizorkin.TriebelLizorkinSpace} & \texttt{thm\_triebel\_lizorkin\_core} \\
+{\Cref{thm:book-scale-identifications}} & 3.3 & \texttt{TriebelLizorkin.ScaleIdentifications} & \texttt{thm\_triebel\_lizorkin\_identifications} \\
+{\Cref{thm:book-bony-paraproduct}} & 4.1 & \texttt{Paradifferential.BonyParaproduct} & \texttt{thm\_bony\_decomposition\_paraproduct} \\
+{\Cref{thm:book-paralinearization}} & 4.2 & \texttt{Paradifferential.Paralinearization} & \texttt{thm\_bony\_paralinearization} \\
+{\Cref{thm:book-paradifferential-calculus}} & 4.3 & \texttt{Paradifferential.SymbolicCalculus} & \texttt{thm\_paradifferential\_calculus} \\
+{\Cref{thm:book-elliptic-regularity}} & 4.4 & \texttt{Paradifferential.EllipticRegularity} & \texttt{thm\_paralinear\_elliptic\_regularity} \\
+\bottomrule
+\end{tabular}
+\caption{Complete cross-reference between all 20 audited results in this monograph (19
+main theorems plus {\Cref{cor:riesz-transforms}}), their specification numbers, Lean~4
+modules, and \texttt{BotgeAnalysis3Lean.Paper} declarations.}%
+\label{tab:book-xref}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}llrl@{}}
+\toprule
+\textbf{Chapter} & \textbf{Layer} & \textbf{\#} & \textbf{Submodules under \texttt{BotgeAnalysis3Lean/}} \\
+\midrule
+1 & \texttt{Core} & 8 &
+  \parbox[t]{8.6cm}{\raggedright\texttt{LayerCake}, \texttt{Marcinkiewicz},
+  \texttt{YoungMinkowski}, \texttt{Khintchine}, \texttt{TorusGeometry},
+  \texttt{HardyLittlewood}, \texttt{DyadicCubes}, \texttt{CalderonZygmund}} \\[3pt]
+2 & \texttt{LittlewoodPaley} & 9 &
+  \parbox[t]{8.6cm}{\raggedright\texttt{PeriodicDistributions}, \texttt{PoissonSummation},
+  \texttt{DyadicPartition}, \texttt{Bernstein}, \texttt{HormanderKernel},
+  \texttt{MihlinHormander}, \texttt{RieszTransforms}, \texttt{SquareFunctionCore},
+  \texttt{SquareFunction}} \\[3pt]
+3 & \texttt{Besov} & 8 &
+  \parbox[t]{8.6cm}{\raggedright\texttt{DiscreteBesov}, \texttt{BesovSpace},
+  \texttt{BesovLifting}, \texttt{BesovEmbeddings}, \texttt{HolderZygmundKernel},
+  \texttt{HolderZygmund}, \texttt{BesovDualityCore}, \texttt{BesovDuality}} \\[3pt]
+4 & \texttt{TriebelLizorkin} & 9 &
+  \parbox[t]{8.6cm}{\raggedright\texttt{Rearrangement}, \texttt{WeightedMaximal},
+  \texttt{FeffermanStein}, \texttt{PeetreMaximal}, \texttt{TriebelLizorkinNorm},
+  \texttt{TriebelLizorkinSpace}, \texttt{JawerthFrankeCore}, \texttt{JawerthFranke},
+  \texttt{ScaleIdentifications}} \\[3pt]
+5 & \texttt{Paradifferential} & 23 &
+  \parbox[t]{8.6cm}{\raggedright\texttt{BonyParaproductCore}, \texttt{BonyParaproduct},
+  \texttt{MultivariateCalculus}, \texttt{MoserCalculus}, \texttt{MoserComposition},
+  \texttt{Paralinearization}, \texttt{MetivierSpace}, \texttt{MetivierAlgebra},
+  \texttt{ElementarySymbol}, \texttt{Symbols}, \texttt{ParaQuantization},
+  \texttt{ParaCompositionCore}, \texttt{ParaComposition}, \texttt{ParaAdjointTaylor},
+  \texttt{ParaAdjointCore}, \texttt{ParaAdjoint}, \texttt{SymbolicCalculusCore},
+  \texttt{SymbolicCalculus}, \texttt{MetivierInversion}, \texttt{EllipticInversion},
+  \texttt{EllipticParametrix}, \texttt{PeriodicLift}, \texttt{EllipticRegularity}} \\[3pt]
+App.~A & Registry & 1 &
+  \parbox[t]{8.6cm}{\raggedright\texttt{Paper} (plus executables \texttt{AuditAxioms}
+  and \texttt{ExportSpec})} \\
+\bottomrule
+\end{tabular}
+\caption{Audited module architecture for \texttt{BotgeAnalysis3Lean} (57 mathematical
+proof modules, the \texttt{Paper} registry, and two audit/export executables = 61
+\texttt{.lean} files / 67{,}365 lines), targeting Lean~4 and
+Mathlib~\cite{deMouraUllrich2021,Mathlib2020}.}%
+\label{tab:book-modules}
+\end{table}
+
+\clearpage
+\begin{thebibliography}{99}
+
+\bibitem{BahouriCheminDanchin2011}
+H.~Bahouri, J.-Y.~Chemin, and R.~Danchin,
+\emph{Fourier Analysis and Nonlinear Partial Differential Equations},
+Grundlehren der mathematischen Wissenschaften~\textbf{343}, Springer, Berlin (2011).
+
+\bibitem{Bony1981}
+J.-M.~Bony,
+\emph{Calcul symbolique et propagation des singularit\'es pour les \'equations aux
+d\'eriv\'ees partielles non lin\'eaires},
+Ann.\ Sci.\ {\'E}cole Norm.\ Sup.\ (4) \textbf{14} (1981), 209\textendash{}246.
+
+\bibitem{deMouraUllrich2021}
+L.~de~Moura and S.~Ullrich,
+\emph{The Lean~4 theorem prover and programming language},
+in \emph{Proc.\ CADE-28}, LNCS~\textbf{12699}, Springer (2021), 625\textendash{}635.
+
+\bibitem{FeffermanStein1971}
+C.~Fefferman and E.~M.~Stein,
+\emph{Some maximal inequalities},
+Amer.\ J.\ Math.\ \textbf{93} (1971), 107\textendash{}115.
+
+\bibitem{Franke1986}
+J.~Franke,
+\emph{On the spaces \( F^s_{pq} \) of Triebel\textendash{}Lizorkin type: pointwise
+multipliers and spaces on domains},
+Math.\ Nachr.\ \textbf{125} (1986), 29\textendash{}68.
+
+\bibitem{Grafakos2014}
+L.~Grafakos,
+\emph{Classical Fourier Analysis},
+3rd ed., Graduate Texts in Mathematics~\textbf{249}, Springer, New York (2014).
+
+\bibitem{Hormander1960}
+L.~H\"ormander,
+\emph{Estimates for translation invariant operators in \( L^p \) spaces},
+Acta Math.\ \textbf{104} (1960), 93\textendash{}140.
+
+\bibitem{Jawerth1977}
+B.~Jawerth,
+\emph{Some observations on Besov and Lizorkin\textendash{}Triebel spaces},
+Math.\ Scand.\ \textbf{40} (1977), 94\textendash{}104.
+
+\bibitem{Mathlib2020}
+The mathlib Community,
+\emph{The Lean mathematical library},
+in \emph{Proc.\ CPP~2020}, ACM (2020), 367\textendash{}381.
+
+\bibitem{Metivier2008}
+G.~M\'etivier,
+\emph{Para-Differential Calculus and Applications to the Cauchy Problem for Nonlinear
+Systems},
+Centro di Ricerca Matematica Ennio De Giorgi (CRM) Series~\textbf{5}, Edizioni della
+Normale, Pisa (2008).
+
+\bibitem{Stein1970}
+E.~M.~Stein,
+\emph{Singular Integrals and Differentiability Properties of Functions},
+Princeton Mathematical Series~\textbf{30}, Princeton University Press, Princeton (1970).
+
+\bibitem{Triebel1983}
+H.~Triebel,
+\emph{Theory of Function Spaces},
+Monographs in Mathematics~\textbf{78}, Birkh\"auser, Basel (1983).
+
+\end{thebibliography}
+
+\end{document}

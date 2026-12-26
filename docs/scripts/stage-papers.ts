@@ -10,6 +10,8 @@ type PaperSpec = {
     | 'analysis-book'
     | 'analysis2'
     | 'analysis2-book'
+    | 'analysis3'
+    | 'analysis3-book'
     | 'robotics'
     | 'orbital'
     | 'pqc';
@@ -66,6 +68,21 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-analysis2-book',
     darkRel: 'analysis2/docs/botge-analysis2-book.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2-book.tex'
+  } as const,
+  {
+    id: 'analysis3',
+    title:
+      'Analysis Book Three: Modern Harmonic Analysis & Paradifferential Calculus Specification',
+    stem: 'botge-analysis3',
+    darkRel: 'analysis3/docs/botge-analysis3.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis3/docs/botge-analysis3.tex'
+  } as const,
+  {
+    id: 'analysis3-book',
+    title: 'Analysis Book Three: Explanatory Companion Monograph',
+    stem: 'botge-analysis3-book',
+    darkRel: 'analysis3/docs/botge-analysis3-book.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis3/docs/botge-analysis3-book.tex'
   } as const,
   {
     id: 'robotics',

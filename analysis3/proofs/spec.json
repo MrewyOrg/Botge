@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "required_theorems": [
+    "BotgeAnalysis3Lean.Core.thm_marcinkiewicz_interpolation",
+    "BotgeAnalysis3Lean.Core.thm_young_minkowski_khintchine",
+    "BotgeAnalysis3Lean.Core.thm_hardy_littlewood_maximal",
+    "BotgeAnalysis3Lean.Core.thm_calderon_zygmund",
+    "BotgeAnalysis3Lean.LittlewoodPaley.thm_periodic_distributions_poisson",
+    "BotgeAnalysis3Lean.LittlewoodPaley.thm_dyadic_partition_bernstein",
+    "BotgeAnalysis3Lean.LittlewoodPaley.thm_mihlin_hormander_torus",
+    "BotgeAnalysis3Lean.LittlewoodPaley.cor_riesz_transforms",
+    "BotgeAnalysis3Lean.LittlewoodPaley.thm_littlewood_paley_square_function",
+    "BotgeAnalysis3Lean.Besov.thm_besov_banach_invariance",
+    "BotgeAnalysis3Lean.Besov.thm_besov_embeddings_compactness",
+    "BotgeAnalysis3Lean.Besov.thm_holder_zygmund_besov",
+    "BotgeAnalysis3Lean.Besov.thm_besov_duality",
+    "BotgeAnalysis3Lean.TriebelLizorkin.thm_fefferman_stein_maximal",
+    "BotgeAnalysis3Lean.TriebelLizorkin.thm_triebel_lizorkin_core",
+    "BotgeAnalysis3Lean.TriebelLizorkin.thm_triebel_lizorkin_identifications",
+    "BotgeAnalysis3Lean.Paradifferential.thm_bony_decomposition_paraproduct",
+    "BotgeAnalysis3Lean.Paradifferential.thm_bony_paralinearization",
+    "BotgeAnalysis3Lean.Paradifferential.thm_paradifferential_calculus",
+    "BotgeAnalysis3Lean.Paradifferential.thm_paralinear_elliptic_regularity"
+  ],
+  "theorems": [
+    {
+      "tex": "thm:book-marcinkiewicz",
+      "lean": "BotgeAnalysis3Lean.Core.thm_marcinkiewicz_interpolation"
+    },
+    {
+      "tex": "thm:book-young-minkowski-khintchine",
+      "lean": "BotgeAnalysis3Lean.Core.thm_young_minkowski_khintchine"
+    },
+    {
+      "tex": "thm:book-hardy-littlewood",
+      "lean": "BotgeAnalysis3Lean.Core.thm_hardy_littlewood_maximal"
+    },
+    { "tex": "thm:book-calderon-zygmund", "lean": "BotgeAnalysis3Lean.Core.thm_calderon_zygmund" },
+    {
+      "tex": "thm:book-distributions-poisson",
+      "lean": "BotgeAnalysis3Lean.LittlewoodPaley.thm_periodic_distributions_poisson"
+    },
+    {
+      "tex": "thm:book-dyadic-bernstein",
+      "lean": "BotgeAnalysis3Lean.LittlewoodPaley.thm_dyadic_partition_bernstein"
+    },
+    {
+      "tex": "thm:book-mihlin-hormander",
+      "lean": "BotgeAnalysis3Lean.LittlewoodPaley.thm_mihlin_hormander_torus"
+    },
+    {
+      "tex": "cor:riesz-transforms",
+      "lean": "BotgeAnalysis3Lean.LittlewoodPaley.cor_riesz_transforms"
+    },
+    {
+      "tex": "thm:book-square-function",
+      "lean": "BotgeAnalysis3Lean.LittlewoodPaley.thm_littlewood_paley_square_function"
+    },
+    {
+      "tex": "thm:book-besov-core",
+      "lean": "BotgeAnalysis3Lean.Besov.thm_besov_banach_invariance"
+    },
+    {
+      "tex": "thm:book-besov-embeddings",
+      "lean": "BotgeAnalysis3Lean.Besov.thm_besov_embeddings_compactness"
+    },
+    {
+      "tex": "thm:book-holder-zygmund",
+      "lean": "BotgeAnalysis3Lean.Besov.thm_holder_zygmund_besov"
+    },
+    { "tex": "thm:book-besov-duality", "lean": "BotgeAnalysis3Lean.Besov.thm_besov_duality" },
+    {
+      "tex": "thm:book-fefferman-stein",
+      "lean": "BotgeAnalysis3Lean.TriebelLizorkin.thm_fefferman_stein_maximal"
+    },
+    {
+      "tex": "thm:book-triebel-lizorkin-core",
+      "lean": "BotgeAnalysis3Lean.TriebelLizorkin.thm_triebel_lizorkin_core"
+    },
+    {
+      "tex": "thm:book-scale-identifications",
+      "lean": "BotgeAnalysis3Lean.TriebelLizorkin.thm_triebel_lizorkin_identifications"
+    },
+    {
+      "tex": "thm:book-bony-paraproduct",
+      "lean": "BotgeAnalysis3Lean.Paradifferential.thm_bony_decomposition_paraproduct"
+    },
+    {
+      "tex": "thm:book-paralinearization",
+      "lean": "BotgeAnalysis3Lean.Paradifferential.thm_bony_paralinearization"
+    },
+    {
+      "tex": "thm:book-paradifferential-calculus",
+      "lean": "BotgeAnalysis3Lean.Paradifferential.thm_paradifferential_calculus"
+    },
+    {
+      "tex": "thm:book-elliptic-regularity",
+      "lean": "BotgeAnalysis3Lean.Paradifferential.thm_paralinear_elliptic_regularity"
+    }
+  ]
+}
