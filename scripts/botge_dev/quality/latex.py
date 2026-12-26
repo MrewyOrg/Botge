@@ -9,11 +9,14 @@ import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import cyclopts
 
 from botge_dev.core.paths import repo_root
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 STYLE_FILE = 'docs/latex/botge-spec.sty'
 CHRISTMAS_STYLE_FILE = 'docs/latex/botge-christmas.sty'
@@ -464,13 +467,48 @@ def _check_one_tex(tex_file: Path, ctx: CheckContext) -> None:
         shutil.copy2(light_pdf, ctx.light_out / f'{stem}-light.pdf')
 
 
+def select_tex_files(only: Sequence[str]) -> tuple[str, ...]:
+    """Select canonical `.tex` entries matching vertical names, stems, or relative paths."""
+    if not only:
+        return TEX_FILES
+    selected: set[str] = set()
+    for raw in only:
+        token = raw.strip().replace('\\', '/').removeprefix('./')
+        matches = [
+            rel
+            for rel in TEX_FILES
+            if token
+            in {
+                rel,
+                Path(rel).parts[0],
+                Path(rel).stem,
+                Path(rel).stem.removeprefix('botge-'),
+            }
+        ]
+        if not matches:
+            valid = sorted(
+                {
+                    item
+                    for rel in TEX_FILES
+                    for item in (Path(rel).parts[0], Path(rel).stem.removeprefix('botge-'))
+                }
+            )
+            msg = f'Unknown LaTeX target {raw!r}; expected one of: {", ".join(valid)}.'
+            raise SystemExit(msg)
+        selected.update(matches)
+    return tuple(rel for rel in TEX_FILES if rel in selected)
+
+
 def check_latex(
     root: Path,
     *,
     light_out: Path | None = None,
     check_fresh: bool = False,
+    only: Sequence[str] = (),
+    skip_christmas: bool = False,
 ) -> None:
     """Run static `.tex`/`.sty` audits, ChkTeX, LaCheck, dark/light builds, and PDF audits."""
+    selected = select_tex_files(only)
     tools: dict[str, str] = {}
     for tool in ('chktex', 'lacheck', 'latexmk'):
         resolved = shutil.which(tool)
@@ -496,10 +534,10 @@ def check_latex(
             light_out=light_out,
             check_fresh=check_fresh or ci,
         )
-        for rel in TEX_FILES:
+        for rel in selected:
             tex_file = root / rel
             _check_one_tex(tex_file, ctx)
-            if rel in CHRISTMAS_TEX_FILES:
+            if not skip_christmas and rel in CHRISTMAS_TEX_FILES:
                 _check_christmas_variant(tex_file, ctx)
 
         expected_by_dir: dict[Path, list[str]] = {}
@@ -509,7 +547,10 @@ def check_latex(
             if rel in CHRISTMAS_TEX_FILES:
                 expected.append(f'{tex_path.stem}-christmas.pdf')
             expected_by_dir.setdefault(tex_path.parent, []).extend(expected)
+        selected_dirs = {(root / rel).parent for rel in selected}
         for doc_dir, expected in expected_by_dir.items():
+            if doc_dir not in selected_dirs:
+                continue
             entries = sorted(entry.name for entry in doc_dir.iterdir())
             if entries != sorted(expected):
                 print(
@@ -531,6 +572,20 @@ def latex_command(
         bool,
         cyclopts.Parameter(help='Verify committed PDFs match current titles before rebuilding.'),
     ] = False,
+    only: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(help='Check only selected vertical(s), stem(s), or `.tex` path(s).'),
+    ] = (),
+    skip_christmas: Annotated[
+        bool,
+        cyclopts.Parameter(help='Skip rebuilding Christmas Edition PDF variants.'),
+    ] = False,
 ) -> None:
     """Run static, ChkTeX, LaCheck, dark/light LaTeX builds, log, dir, and PDF audits."""
-    check_latex(repo_root(), light_out=light_out, check_fresh=check_fresh)
+    check_latex(
+        repo_root(),
+        light_out=light_out,
+        check_fresh=check_fresh,
+        only=only,
+        skip_christmas=skip_christmas,
+    )

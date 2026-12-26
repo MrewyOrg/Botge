@@ -30,7 +30,7 @@ numerical certificates, no Python sidecar, no Rust crate, and no Discord command
 # Optional 5-kernel --paranoid replay:
 .venv/bin/botge-dev proofs theorem --paranoid
 # LaTeX static, ChkTeX, LaCheck, dark/light builds, and freshness:
-.venv/bin/botge-dev quality latex --check-fresh
+.venv/bin/botge-dev quality latex --only theorem --check-fresh
 ```
 
 For manual Lean checks:
