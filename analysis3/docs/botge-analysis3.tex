@@ -55,8 +55,9 @@ Mathlib~\cite{deMouraUllrich2021,Mathlib2020} using only the standard axioms
 certificate companions, Book~Three contains no floating-point bounds, no runtime services,
 and no external oracles. Part~0 establishes the real-variable core: layer-cake formulas and
 Marcinkiewicz interpolation, Young, Minkowski, and Khintchine inequalities, the periodic
-Hardy\textendash{}Littlewood maximal theorem, and Hilbert-valued Calder\'on\textendash{}Zygmund
-singular integrals. Part~I constructs periodic distributions and multidimensional Poisson
+Hardy\textendash{}Littlewood maximal theorem, Hilbert-valued Calder\'on\textendash{}Zygmund
+singular integrals, and Calder\'on\textendash{}Mellin unitary-flow duality and ergodic
+pinching. Part~I constructs periodic distributions and multidimensional Poisson
 summation, smooth dyadic partitions of unity, Bernstein inequalities, the sharp
 \( \lfloor n/2 \rfloor + 1 \) Mihlin\textendash{}H\"ormander multiplier theorem with its
 Riesz-transform corollary, and the Littlewood\textendash{}Paley square-function equivalence.
@@ -87,9 +88,9 @@ compositions couple frequency scales, and classical \( L^p \), H\"older\textenda
 Besov, and Triebel\textendash{}Lizorkin spaces demand real-variable harmonic analysis.
 
 This specification records the exact mathematical statements and proof architecture realized
-in \texttt{BotgeAnalysis3Lean} (58 compiled library submodules, 5{,}152 theorems, and 903
+in \texttt{BotgeAnalysis3Lean} (60 compiled library submodules, 5{,}338 theorems, and 930
 definitions, {\Cref{fig:dep-dag}}), keeping the main sections purely mathematical and
-cross-referencing all 20 audited theorem and corollary labels in Appendix~A\@. A separate
+cross-referencing all 21 audited theorem and corollary labels in Appendix~A\@. A separate
 explanatory monograph (\texttt{botge-analysis3-book.tex}) provides geometric intuition,
 worked low-dimensional examples, failure modes, and expanded proofs.
 
@@ -118,12 +119,12 @@ e^{-2\pi i x \cdot \xi}\, dx \) for \( f \in \Schw(\R^n) \).
   },
   arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.8pt}
 ]
-  \node[box] (core) at (0, 0) {\textbf{Core} (8 modules)\\Marcinkiewicz, Young/Khintchine,\\maximal \& CZ (Thms~\ref{thm:book-marcinkiewicz}\textendash{}\ref{thm:book-calderon-zygmund})};
+  \node[box] (core) at (0, 0) {\textbf{Core} (10 modules)\\Marcinkiewicz, Young/Khintchine,\\maximal, CZ \& CM (Thms~\ref{thm:book-marcinkiewicz}\textendash{}\ref{thm:book-calderon-mellin})};
   \node[box] (lp) at (6.4, 0) {\textbf{LittlewoodPaley} (9 modules)\\Poisson, Bernstein, MH, Riesz,\\square fn.\ (Thms~\ref{thm:book-distributions-poisson}\textendash{}\ref{thm:book-square-function})};
   \node[box] (besov) at (0, -2.05) {\textbf{Besov} (8 modules)\\\( B^s_{p,q}(\T^n) \), embeddings, \( C_*^s \),\\duality (Thms~\ref{thm:book-besov-core}\textendash{}\ref{thm:book-besov-duality})};
   \node[box] (tl) at (6.4, -2.05) {\textbf{TriebelLizorkin} (9 modules)\\Fefferman\textendash{}Stein, Peetre,\\\( F^s_{p,q}(\T^n) \) (Thms~\ref{thm:book-fefferman-stein}\textendash{}\ref{thm:book-scale-identifications})};
   \node[box, text width=6.4cm] (para) at (3.2, -4.1) {\textbf{Paradifferential} (23 modules)\\Bony paraproduct, paralinearization, \( \Gamma^m_r(\T^n) \)\\calculus \& elliptic reg.\ (Thms~\ref{thm:book-bony-paraproduct}\textendash{}\ref{thm:book-elliptic-regularity})};
-  \node[box, text width=6.4cm, fill=BotgeTint] (reg) at (3.2, -5.95) {\textbf{Paper Registry \& Audit}\\58 submodules (5{,}152 thm, 903 def)\\\texttt{spec.json} (20 labels) \& 5-kernel replay};
+  \node[box, text width=6.4cm, fill=BotgeTint] (reg) at (3.2, -5.95) {\textbf{Paper Registry \& Audit}\\60 submodules (5{,}338 thm, 930 def)\\\texttt{spec.json} (21 labels) \& 5-kernel replay};
 
   \draw[arr] (core) -- (lp);
   \draw[arr] (lp) -- (besov);
@@ -273,6 +274,77 @@ Part~(2) estimates the good part by Chebyshev and the bad part via mean-zero can
 and H\"ormander's condition~\cite{Stein1970,Grafakos2014}, then applies
 {\Cref{thm:book-marcinkiewicz}} for \( 1 < p < 2 \) and Hilbert-space duality for
 \( 2 < p < \infty \).
+
+\begin{theorem}[Calder\'on\textendash{}Mellin Unitary-Flow Duality and Ergodic Pinching]%
+\label{thm:book-calderon-mellin}
+Let \( \mathcal{H} \) be a complex Hilbert space with orthonormal basis
+\( {\{b_j\}}_{j \in \iota} \) and eigenvalues \( \lambda_j \ge 0 \). Write
+\( P_0^\perp \) for the orthogonal projection onto
+\( \overline{\operatorname{span}}\{b_j : \lambda_j > 0\} \), \( P_\mu \) for the
+eigenspace projection onto \( \overline{\operatorname{span}}\{b_j : \lambda_j = {\mu}\} \),
+and \( H^{i\omega} \) for the unitary flow acting as \( \lambda_j^{i\omega} \) on
+\( \lambda_j > 0 \) and \( 0 \) on \( \ker H \). Let \( \psi : \R \to \C \) be an
+admissible wavelet (bounded, continuous on \( (0, \infty) \), with
+\( u \mapsto \psi(e^u) \) in \( L^1(\R) \cap L^2(\R) \) and strictly positive
+Calder\'on constant
+\( C_\psi := \int_0^\infty \abs{\psi(t)}^2\, \frac{dt}{t} \in (0, \infty) \)).
+Define \( \psi(tH) b_j := \psi(t\lambda_j) b_j \) for \( t, \lambda_j > 0 \) (and \( 0 \)
+otherwise), the Mellin transform
+\( \mathcal{M}\psi(\omega) := \int_0^\infty \psi(t) t^{i\omega}\, \frac{dt}{t} \),
+the Mellin density \( \rho_\psi(\omega) := \frac{\abs{\mathcal{M}\psi(\omega)}^2}{2\pi C_\psi} \),
+the Calder\'on kernel
+\( K_\psi(r) := C_\psi^{-1} \int_0^\infty \overline{\psi(t)}\, \psi(tr)\, \frac{dt}{t} \),
+the Calder\'on channel \( \Phi_\psi : \mathcal{L}(\mathcal{H}) \to \mathcal{L}(\mathcal{H}) \)
+with matrix entries
+\( \ip{b_k}{\Phi_\psi(A) b_\ell} = K_\psi(\lambda_\ell / \lambda_k)\ip{b_k}{A b_\ell} \)
+for \( \lambda_k, \lambda_\ell > 0 \) (and \( 0 \) otherwise), the truncated Bochner
+operator
+\( \Phi_{\psi,\varepsilon,R}(A)v := C_\psi^{-1} \int_\varepsilon^R {\psi(tH)}^* A \psi(tH)v\, \frac{dt}{t} \),
+and the spectral pinching \( \mathcal{E}_H(A)v := \sum_{\lambda_k > 0} \ip{b_k}{A P_{\lambda_k} v}\, b_k \).
+Then:
+\begin{enumerate}
+  \item \emph{Mellin density and strict contraction.} One has \( \rho_\psi \ge 0 \),
+        \( \rho_\psi \in L^1(\R) \), \( \int_\R \rho_\psi(\omega)\, d\omega = 1 \),
+        \( K_\psi(r) = \int_\R \rho_\psi(\omega) r^{i\omega}\, d\omega \) for all
+        \( r > 0 \), \( K_\psi(1) = 1 \), and \( \abs{K_\psi(r)} < 1 \) for all
+        \( r > 0 \) with \( r \neq 1 \).
+  \item \emph{Channel properties.} \( \Phi_\psi \) is contractive
+        (\( \norm{\Phi_\psi(A)} \le \norm{A} \)), adjoint-preserving
+        (\( \Phi_\psi(A^*) = {\Phi_\psi(A)}^* \)), positivity-preserving, and satisfies
+        \( \Phi_\psi(I) = P_0^\perp \).
+  \item \emph{Energy, weak duality, and strong convergence.} For every
+        \( x, u, v \in \mathcal{H} \) and \( A \in \mathcal{L}(\mathcal{H}) \),
+        \[
+          \int_0^\infty \norm{\psi(tH)x}^2\, \frac{dt}{t} = C_\psi \norm{P_0^\perp x}^2,
+          \qquad
+          C_\psi^{-1} \int_0^\infty \ip{\psi(tH)u}{A\psi(tH)v}\, \frac{dt}{t}
+          = \ip{u}{\Phi_\psi(A)v},
+        \]
+        and \( \Phi_{\psi,1/(N+1),N+1}(A)v \to \Phi_\psi(A)v \) strongly as
+        \( N \to \infty \).
+  \item \emph{Fixed-point equivalence.} For every \( A \in \mathcal{L}(\mathcal{H}) \),
+        the following are equivalent: (a) \( \Phi_\psi(A) = P_0^\perp A P_0^\perp \);
+        (b) \( H^{i\omega} A P_0^\perp = P_0^\perp A H^{i\omega} \) for all
+        \( \omega \in \R \); (c) \( P_0^\perp A P_0^\perp = \mathcal{E}_H(A) \); and
+        (d) \( \ip{b_k}{A b_\ell} = 0 \) whenever \( \lambda_k, \lambda_\ell > 0 \) and
+        \( \lambda_k \neq \lambda_\ell \).
+  \item \emph{Ergodic pinching.} For every \( A \in \mathcal{L}(\mathcal{H}) \) and
+        \( v \in \mathcal{H} \), \( \Phi_\psi^m(A)v \to \mathcal{E}_H(A)v \) strongly
+        as \( m \to \infty \).
+  \item \emph{Explicit witness.} The heat-type wavelet
+        \( \psi(t) := t e^{-t} \mathbf{1}_{(0,\infty)}(t) \) is admissible with
+        \( C_\psi = 1/4 \).
+\end{enumerate}
+\end{theorem}
+
+The change of variables \( t = e^u \) reduces the Mellin transform to the one-dimensional
+Fourier transform on \( L^1(\R) \cap L^2(\R) \); Plancherel yields the unit-mass Mellin
+density and the integral representation of \( K_\psi \), while strict contraction follows
+from non-vanishing \( L^2 \) energy of periodic shifts. Strong convergence of the
+truncated integrals follows from the Calder\'on energy identity, Cauchy\textendash{}Schwarz,
+and dominated convergence; the fixed-point equivalence uses unitary Fourier uniqueness
+and the strict contraction \( \abs{K_\psi(r)} < 1 \); and ergodic pinching follows from
+dominated convergence on the Hilbert-basis expansion of \( \Phi_\psi^m(A)v \).
 
 \section{Periodic Distributions and Littlewood\textendash{}Paley Theory}
 \sectionmark{Distributions and Littlewood\textendash{}Paley}
@@ -965,10 +1037,10 @@ applies~(1) to gain \( r \) derivatives per step, and iterates finitely many tim
 \section{Formal Proof Inventory}
 \sectionmark{Formal Proof Inventory}
 
-The \texttt{BotgeAnalysis3Lean} library comprises 58 compiled submodules (57 mathematical
-proof modules plus \texttt{Paper}, totaling 61 \texttt{.lean} files and 67{,}365 lines
+The \texttt{BotgeAnalysis3Lean} library comprises 60 compiled submodules (59 mathematical
+proof modules plus \texttt{Paper}, totaling 63 \texttt{.lean} files and 70{,}295 lines
 including the standalone executables \texttt{AuditAxioms} and \texttt{ExportSpec})
-containing 5{,}152 theorems and 903 definitions, organized under
+containing 5{,}338 theorems and 930 definitions, organized under
 \texttt{analysis3/proofs/lean/BotgeAnalysis3Lean/} using the Lean~4 module system with
 strict compiler warnings (\texttt{warningAsError = true}), Mathlib standard lint rules,
 a 1{,}500-line file limit, a 100-column line limit, and zero \texttt{sorry},
@@ -979,8 +1051,8 @@ at \texttt{trustLevel:=0} with \texttt{OLeanLevel.private}, verifies that every 
 theorem and definition depends solely on the three standard axioms (\texttt{propext},
 \texttt{Classical.choice}, \texttt{Quot.sound}), confirms that
 \texttt{BotgeAnalysis3Lean.lean} publicly exports every library module, and checks all
-20 labels listed in~\Cref{tab:lean-xref} and exported deterministically to
-\texttt{analysis3/proofs/spec.json} by \texttt{ExportSpec}. All 58 library submodules are
+21 labels listed in~\Cref{tab:lean-xref} and exported deterministically to
+\texttt{analysis3/proofs/spec.json} by \texttt{ExportSpec}. All 60 library submodules are
 additionally replayed independently by \texttt{leanchecker} (and across five external
 kernels under \texttt{-{}-paranoid}).
 
@@ -996,6 +1068,7 @@ kernels under \texttt{-{}-paranoid}).
 {\Cref{thm:book-young-minkowski-khintchine}} & \texttt{Core.Khintchine} & \texttt{thm\_young\_minkowski\_khintchine} \\
 {\Cref{thm:book-hardy-littlewood}} & \texttt{Core.HardyLittlewood} & \texttt{thm\_hardy\_littlewood\_maximal} \\
 {\Cref{thm:book-calderon-zygmund}} & \texttt{Core.CalderonZygmund} & \texttt{thm\_calderon\_zygmund} \\
+{\Cref{thm:book-calderon-mellin}} & \texttt{Core.CalderonMellin} & \texttt{thm\_calderon\_mellin\_duality\_pinching} \\
 {\Cref{thm:book-distributions-poisson}} & \texttt{LittlewoodPaley.PoissonSummation} & \texttt{thm\_periodic\_distributions\_poisson} \\
 {\Cref{thm:book-dyadic-bernstein}} & \texttt{LittlewoodPaley.Bernstein} & \texttt{thm\_dyadic\_partition\_bernstein} \\
 {\Cref{thm:book-mihlin-hormander}} & \texttt{LittlewoodPaley.MihlinHormander} & \texttt{thm\_mihlin\_hormander\_torus} \\
@@ -1014,8 +1087,8 @@ kernels under \texttt{-{}-paranoid}).
 {\Cref{thm:book-elliptic-regularity}} & \texttt{Paradifferential.EllipticRegularity} & \texttt{thm\_paralinear\_elliptic\_regularity} \\
 \bottomrule
 \end{tabular}
-\caption{Complete cross-reference between the 20 theorem and corollary labels in this
-specification and all 20 audited Lean~4 declarations in \texttt{BotgeAnalysis3Lean.Paper}
+\caption{Complete cross-reference between the 21 theorem and corollary labels in this
+specification and all 21 audited Lean~4 declarations in \texttt{BotgeAnalysis3Lean.Paper}
 and \texttt{analysis3/proofs/spec.json}.}\label{tab:lean-xref}
 \end{table}
 

@@ -66,7 +66,7 @@ Bony's paraproduct, paralinearization, and \( \Gamma^m_r(\T^n) \) paradifferenti
 calculus, culminating in Bony's nonlinear elliptic regularity theorem. Each chapter pairs
 geometric intuition, low-dimensional examples, and failure modes with complete proofs.
 Appendix~A records the audited \texttt{BotgeAnalysis3Lean} formal proof inventory
-(58 compiled library submodules, 5{,}152 theorems, and 903 definitions using only
+(60 compiled library submodules, 5{,}338 theorems, and 930 definitions using only
 \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}), paired with the
 companion formal specification \texttt{botge-analysis3.tex}.
 \end{abstract}
@@ -95,7 +95,7 @@ chapter provides:
         cancellations are indispensable.
   \item \textbf{Supporting definitions and intermediate lemmas.} Every constant,
         covering factor, frequency cutoff, and norm equivalence is written out explicitly.
-  \item \textbf{Self-contained proofs.} All 19 main theorems (Theorems~0.1\textendash{}4.4)
+  \item \textbf{Self-contained proofs.} All 20 main theorems (Theorems~0.1\textendash{}4.4)
         are proved with transparent mechanisms and machine-checked end-to-end in Lean~4
         with Mathlib~\cite{deMouraUllrich2021,Mathlib2020}.
   \item \textbf{Structural bridges.} Closing remarks explain how each chapter supplies
@@ -103,7 +103,7 @@ chapter provides:
 \end{enumerate}
 
 The main chapters contain pure mathematics only. Appendix~A collects the audited formal
-proof inventory mapping all 19 main theorems and the Riesz-transform corollary to
+proof inventory mapping all 20 main theorems and the Riesz-transform corollary to
 \texttt{BotgeAnalysis3Lean.Paper} and \texttt{analysis3/proofs/spec.json}.
 
 \subsection*{Notation and Conventions}
@@ -193,12 +193,12 @@ chapters and Appendix~A\@.
   },
   arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.8pt}
 ]
-  \node[box] (ch1) at (0, 0) {\textbf{Chapter~1: Core (Part~0)}\\Marcinkiewicz, Young/Khintchine,\\maximal \& CZ singular integrals};
+  \node[box] (ch1) at (0, 0) {\textbf{Chapter~1: Core (Part~0)}\\Marcinkiewicz, Young/Khintchine,\\maximal, CZ \& Calder\'on\textendash{}Mellin};
   \node[box] (ch2) at (6.0, 0) {\textbf{Chapter~2: Part~I}\\Distributions, Poisson summation,\\Mihlin\textendash{}H\"ormander \& LP square fn.};
   \node[box] (ch3) at (0, -2.25) {\textbf{Chapter~3: Part~II}\\Besov spaces \( B^s_{p,q}(\T^n) \),\\embeddings, \( C_*^s \), duality};
   \node[box] (ch4) at (6.0, -2.25) {\textbf{Chapter~4: Part~III}\\Fefferman\textendash{}Stein, Peetre,\\Triebel\textendash{}Lizorkin \( F^s_{p,q}(\T^n) \)};
   \node[box, text width=6.4cm] (ch5) at (3.0, -4.5) {\textbf{Chapter~5: Part~IV (Capstone)}\\Bony paraproduct, paralinearization,\\\( \Gamma^m_r(\T^n) \) calculus \& nonlinear elliptic regularity};
-  \node[box, text width=6.4cm] (app) at (3.0, -6.55) {\textbf{Appendix~A: Formal Proof Inventory}\\58 library modules (5{,}152 thm, 903 def)};
+  \node[box, text width=6.4cm] (app) at (3.0, -6.55) {\textbf{Appendix~A: Formal Proof Inventory}\\60 library modules (5{,}338 thm, 930 def)};
 
   \draw[arr] (ch1) -- (ch2);
   \draw[arr] (ch2) -- (ch3);
@@ -808,6 +808,118 @@ for every \( 1 < p \le 2 \). When \( H = \C \), the adjoint \( T^* \) has the ke
 and H\"ormander bound \( B \). Thus \( T^* \) is bounded on \( L^{p'}(\T^n) \) for
 \( 1 < p' \le 2 \), and by duality \( T \) is bounded on \( L^p(\T^n) \) for all
 \( 2 \le p < \infty \) as well.
+\end{proof}
+
+\subsection{Calder\'on\textendash{}Mellin Unitary-Flow Duality and Ergodic Pinching}
+
+The classical Calder\'on reproducing formula reconstructs a function \( f \) by
+integrating \( (\psi_t * \psi_t * f)\, \frac{dt}{t} \) over all positive scales
+\( t \in (0, \infty) \). Replacing convolution by spectral functional calculus of a
+nonnegative diagonal operator \( H \) on a complex Hilbert space \( \mathcal{H} \) turns
+the reproducing formula into a \emph{noncommutative channel}
+\( \Phi_\psi(A) = C_\psi^{-1} \int_0^\infty {\psi(tH)}^* A \psi(tH)\, \frac{dt}{t} \)
+whose off-diagonal damping is governed by a probability density on the Mellin line.
+
+\begin{theorem}[Calder\'on\textendash{}Mellin Unitary-Flow Duality and Ergodic Pinching]%
+\label{thm:book-calderon-mellin}
+Let \( \mathcal{H} \) be a complex Hilbert space with orthonormal basis
+\( {\{b_j\}}_{j \in \iota} \) and eigenvalues \( \lambda_j \ge 0 \). Write
+\( P_0^\perp \) for the orthogonal projection onto
+\( \overline{\operatorname{span}}\{b_j : \lambda_j > 0\} \), \( P_\mu \) for the
+eigenspace projection onto \( \overline{\operatorname{span}}\{b_j : \lambda_j = {\mu}\} \),
+and \( H^{i\omega} \) for the unitary flow acting as \( \lambda_j^{i\omega} \) on
+\( \lambda_j > 0 \) and \( 0 \) on \( \ker H \). Let \( \psi : \R \to \C \) be an
+admissible wavelet (bounded, continuous on \( (0, \infty) \), with
+\( u \mapsto \psi(e^u) \) in \( L^1(\R) \cap L^2(\R) \) and strictly positive
+Calder\'on constant
+\( C_\psi := \int_0^\infty \abs{\psi(t)}^2\, \frac{dt}{t} \in (0, \infty) \)).
+Define \( \psi(tH) b_j := \psi(t\lambda_j) b_j \) for \( t, \lambda_j > 0 \) (and \( 0 \)
+otherwise), the Mellin transform
+\( \mathcal{M}\psi(\omega) := \int_0^\infty \psi(t) t^{i\omega}\, \frac{dt}{t} \),
+the Mellin density
+\( \rho_\psi(\omega) := \frac{\abs{\mathcal{M}\psi(\omega)}^2}{2\pi C_\psi} \),
+the Calder\'on kernel
+\( K_\psi(r) := C_\psi^{-1} \int_0^\infty \overline{\psi(t)}\, \psi(tr)\, \frac{dt}{t} \),
+the Calder\'on channel \( \Phi_\psi : \mathcal{L}(\mathcal{H}) \to \mathcal{L}(\mathcal{H}) \)
+with matrix entries
+\( \ip{b_k}{\Phi_\psi(A) b_\ell} = K_\psi(\lambda_\ell / \lambda_k)\ip{b_k}{A b_\ell} \)
+for \( \lambda_k, \lambda_\ell > 0 \) (and \( 0 \) otherwise), the truncated Bochner
+integral
+\( \Phi_{\psi,\varepsilon,R}(A)v := C_\psi^{-1} \int_\varepsilon^R {\psi(tH)}^* A \psi(tH)v\, \frac{dt}{t} \),
+and the spectral pinching
+\( \mathcal{E}_H(A)v := \sum_{\lambda_k > 0} \ip{b_k}{A P_{\lambda_k} v}\, b_k \).
+Then:
+\begin{enumerate}
+  \item \emph{Mellin density and strict contraction.} One has \( \rho_\psi \ge 0 \),
+        \( \rho_\psi \in L^1(\R) \), \( \int_\R \rho_\psi(\omega)\, d\omega = 1 \),
+        \( K_\psi(r) = \int_\R \rho_\psi(\omega) r^{i\omega}\, d\omega \) for all
+        \( r > 0 \), \( K_\psi(1) = 1 \), and \( \abs{K_\psi(r)} < 1 \) for all
+        \( r > 0 \) with \( r \neq 1 \).
+  \item \emph{Channel properties.} \( \Phi_\psi \) is contractive
+        (\( \norm{\Phi_\psi(A)} \le \norm{A} \)), adjoint-preserving
+        (\( \Phi_\psi(A^*) = {\Phi_\psi(A)}^* \)), positivity-preserving, and satisfies
+        \( \Phi_\psi(I) = P_0^\perp \).
+  \item \emph{Energy, weak duality, and strong convergence.} For all
+        \( x, u, v \in \mathcal{H} \) and \( A \in \mathcal{L}(\mathcal{H}) \),
+        \[
+          \int_0^\infty \norm{\psi(tH)x}^2\, \frac{dt}{t} = C_\psi \norm{P_0^\perp x}^2,
+          \qquad
+          C_\psi^{-1} \int_0^\infty \ip{\psi(tH)u}{A\psi(tH)v}\, \frac{dt}{t}
+          = \ip{u}{\Phi_\psi(A)v},
+        \]
+        and \( \Phi_{\psi,1/(N+1),N+1}(A)v \to \Phi_\psi(A)v \) strongly as
+        \( N \to \infty \).
+  \item \emph{Fixed-point equivalence.} For every \( A \in \mathcal{L}(\mathcal{H}) \),
+        the following are equivalent: (a) \( \Phi_\psi(A) = P_0^\perp A P_0^\perp \);
+        (b) \( H^{i\omega} A P_0^\perp = P_0^\perp A H^{i\omega} \) for all
+        \( \omega \in \R \); (c) \( P_0^\perp A P_0^\perp = \mathcal{E}_H(A) \); and
+        (d) \( \ip{b_k}{A b_\ell} = 0 \) whenever \( \lambda_k, \lambda_\ell > 0 \) and
+        \( \lambda_k \neq \lambda_\ell \).
+  \item \emph{Ergodic pinching.} For every \( A \in \mathcal{L}(\mathcal{H}) \) and
+        \( v \in \mathcal{H} \), \( \Phi_\psi^m(A)v \to \mathcal{E}_H(A)v \) strongly
+        as \( m \to \infty \).
+  \item \emph{Explicit witness.} The heat-type wavelet
+        \( \psi(t) := t e^{-t} \mathbf{1}_{(0,\infty)}(t) \) is admissible with
+        \( C_\psi = 1/4 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Substituting \( t = e^u \) converts the multiplicative Haar measure \( dt/t \) on
+\( (0, \infty) \) into Lebesgue measure \( du \) on \( \R \), turning
+\( \mathcal{M}\psi(\omega) \) into the Fourier transform of \( h(u) := \psi(e^u) \in
+L^1(\R) \cap L^2(\R) \). Plancherel's identity proves that \( \rho_\psi \) is a
+probability density and expresses \( K_\psi(r) \) as its inverse Fourier transform
+evaluated at \( \log r \). If \( \abs{K_\psi(e^a)} = 1 \) for some \( a \neq 0 \),
+equality in Cauchy\textendash{}Schwarz forces \( h(\cdot + a) = c\, h \) a.e.\ with
+\( \abs{c} = 1 \), contradicting integrability of \( \abs{h}^2 \neq 0 \) over disjoint
+period intervals of length \( \abs{a} \). This establishes~(1).
+
+For~(2), writing \( K_\psi(\lambda_\ell/\lambda_k) \) as a Mellin average expresses
+\( \Phi_\psi(A) = \int_\R \rho_\psi(\omega)\, H^{-i\omega} A H^{i\omega}\, d\omega \)
+in the weak operator topology, which immediately gives contractivity,
+adjoint-preservation, positivity-preservation, and \( \Phi_\psi(I) = P_0^\perp \).
+For~(3), Tonelli's theorem and the basis expansion of \( \norm{\psi(tH)x}^2 \) give the
+energy identity; polarization and Cauchy\textendash{}Schwarz give weak duality; and the tail bound
+\[
+  \norm{\Phi_\psi(A)v - \Phi_{\psi,\varepsilon,R}(A)v}
+  \le \frac{\norm{A}}{\sqrt{C_\psi}}
+      {\Bigl(\int_{(0,\infty)\setminus[\varepsilon,R]}
+      \norm{\psi(tH)v}^2\, \frac{dt}{t}\Bigr)}^{1/2}
+\]
+together with dominated convergence yields strong convergence.
+
+For~(4), equality of matrix entries on \( \lambda_k, \lambda_\ell > 0 \) gives
+\( (K_\psi(\lambda_\ell/\lambda_k) - 1)\ip{b_k}{A b_\ell} = 0 \); since
+\( \abs{K_\psi(r)} < 1 \) for \( r \neq 1 \), this holds if and only if all off-spectral
+matrix entries vanish, which in turn is equivalent to commutation with the unitary flow
+\( H^{i\omega} \) and to \( P_0^\perp A P_0^\perp = \mathcal{E}_H(A) \).
+For~(5), iterating the channel multiplies each matrix entry by
+\( {K_\psi(\lambda_\ell/\lambda_k)}^m \), which equals \( 1 \) when
+\( \lambda_k = \lambda_\ell \) and tends to \( 0 \) otherwise; dominated convergence on
+\( \ell^2(\iota) \) yields strong convergence \( \Phi_\psi^m(A)v \to \mathcal{E}_H(A)v \).
+Finally, for~(6), \( \int_0^\infty t^{-1} {(t e^{-t})}^2\, dt
+= \int_0^\infty t e^{-2t}\, dt = 1/4 \) verifies admissibility and the exact constant.
 \end{proof}
 
 \emph{Bridge forward.} Every Fourier multiplier estimate in Chapter~2 and the
@@ -2904,22 +3016,22 @@ H\"older\textendash{}Zygmund characterization ({\Cref{thm:book-holder-zygmund}}~
 \markboth{Appendix A\@: Formal Proof Inventory}{}
 
 This appendix records the audited \texttt{BotgeAnalysis3Lean} formal proof inventory
-for Analysis Book~Three. The library comprises 58 compiled submodules (57 mathematical
-proof modules plus \texttt{Paper}, totaling 61 \texttt{.lean} files and 67{,}365 lines
+for Analysis Book~Three. The library comprises 60 compiled submodules (59 mathematical
+proof modules plus \texttt{Paper}, totaling 63 \texttt{.lean} files and 70{,}295 lines
 including the two standalone executables \texttt{AuditAxioms} and \texttt{ExportSpec}),
-containing 5{,}152 theorems and 903 definitions checked under
+containing 5{,}338 theorems and 930 definitions checked under
 \texttt{warningAsError = true}, Mathlib standard linters, a 1{,}500-line file cap, and
 a 100-column line limit. No numerical certificates, Python sidecar, Rust crate, or
 Discord command belong to this vertical. The executable \texttt{audit\_axioms} re-imports
 the compiled library at \texttt{trustLevel:=0} with \texttt{OLeanLevel.private}, verifies
 that every owned declaration uses only \texttt{propext}, \texttt{Classical.choice}, and
-\texttt{Quot.sound}, confirms all 58 submodules are publicly exported by
-\texttt{BotgeAnalysis3Lean.lean}, and checks all 20 labels mapped to
-\texttt{BotgeAnalysis3Lean.Paper} and \texttt{analysis3/proofs/spec.json}. All 58
+\texttt{Quot.sound}, confirms all 60 submodules are publicly exported by
+\texttt{BotgeAnalysis3Lean.lean}, and checks all 21 labels mapped to
+\texttt{BotgeAnalysis3Lean.Paper} and \texttt{analysis3/proofs/spec.json}. All 60
 submodules are additionally replayed independently by \texttt{leanchecker} (and across
 five external kernels under \texttt{-{}-paranoid}).
 
-{\Cref{tab:book-xref}} maps all 19 capstone theorems plus {\Cref{cor:riesz-transforms}}
+{\Cref{tab:book-xref}} maps all 20 capstone theorems plus {\Cref{cor:riesz-transforms}}
 in this monograph to their specification numbers, Lean modules, and audited
 \texttt{Paper} aliases; {\Cref{tab:book-modules}} summarizes the actual submodule layout
 by chapter.
@@ -2936,6 +3048,7 @@ by chapter.
 {\Cref{thm:book-young-minkowski-khintchine}} & 0.2 & \texttt{Core.Khintchine} & \texttt{thm\_young\_minkowski\_khintchine} \\
 {\Cref{thm:book-hardy-littlewood}} & 0.3 & \texttt{Core.HardyLittlewood} & \texttt{thm\_hardy\_littlewood\_maximal} \\
 {\Cref{thm:book-calderon-zygmund}} & 0.4 & \texttt{Core.CalderonZygmund} & \texttt{thm\_calderon\_zygmund} \\
+{\Cref{thm:book-calderon-mellin}} & 0.5 & \texttt{Core.CalderonMellin} & \texttt{thm\_calderon\_mellin\_duality\_pinching} \\
 {\Cref{thm:book-distributions-poisson}} & 1.1 & \texttt{LittlewoodPaley.PoissonSummation} & \texttt{thm\_periodic\_distributions\_poisson} \\
 {\Cref{thm:book-dyadic-bernstein}} & 1.2 & \texttt{LittlewoodPaley.Bernstein} & \texttt{thm\_dyadic\_partition\_bernstein} \\
 {\Cref{thm:book-mihlin-hormander}} & 1.3 & \texttt{LittlewoodPaley.MihlinHormander} & \texttt{thm\_mihlin\_hormander\_torus} \\
@@ -2954,7 +3067,7 @@ by chapter.
 {\Cref{thm:book-elliptic-regularity}} & 4.4 & \texttt{Paradifferential.EllipticRegularity} & \texttt{thm\_paralinear\_elliptic\_regularity} \\
 \bottomrule
 \end{tabular}
-\caption{Complete cross-reference between all 20 audited results in this monograph (19
+\caption{Complete cross-reference between all 21 audited results in this monograph (20
 main theorems plus {\Cref{cor:riesz-transforms}}), their specification numbers, Lean~4
 modules, and \texttt{BotgeAnalysis3Lean.Paper} declarations.}%
 \label{tab:book-xref}
@@ -2968,10 +3081,11 @@ modules, and \texttt{BotgeAnalysis3Lean.Paper} declarations.}%
 \toprule
 \textbf{Chapter} & \textbf{Layer} & \textbf{\#} & \textbf{Submodules under \texttt{BotgeAnalysis3Lean/}} \\
 \midrule
-1 & \texttt{Core} & 8 &
+1 & \texttt{Core} & 10 &
   \parbox[t]{8.6cm}{\raggedright\texttt{LayerCake}, \texttt{Marcinkiewicz},
   \texttt{YoungMinkowski}, \texttt{Khintchine}, \texttt{TorusGeometry},
-  \texttt{HardyLittlewood}, \texttt{DyadicCubes}, \texttt{CalderonZygmund}} \\[3pt]
+  \texttt{HardyLittlewood}, \texttt{DyadicCubes}, \texttt{CalderonZygmund},
+  \texttt{CalderonMellinCore}, \texttt{CalderonMellin}} \\[3pt]
 2 & \texttt{LittlewoodPaley} & 9 &
   \parbox[t]{8.6cm}{\raggedright\texttt{PeriodicDistributions}, \texttt{PoissonSummation},
   \texttt{DyadicPartition}, \texttt{Bernstein}, \texttt{HormanderKernel},
@@ -3000,9 +3114,9 @@ App.~A & Registry & 1 &
   and \texttt{ExportSpec})} \\
 \bottomrule
 \end{tabular}
-\caption{Audited module architecture for \texttt{BotgeAnalysis3Lean} (57 mathematical
-proof modules, the \texttt{Paper} registry, and two audit/export executables = 61
-\texttt{.lean} files / 67{,}365 lines), targeting Lean~4 and
+\caption{Audited module architecture for \texttt{BotgeAnalysis3Lean} (59 mathematical
+proof modules, the \texttt{Paper} registry, and two audit/export executables = 63
+\texttt{.lean} files / 70{,}295 lines), targeting Lean~4 and
 Mathlib~\cite{deMouraUllrich2021,Mathlib2020}.}%
 \label{tab:book-modules}
 \end{table}

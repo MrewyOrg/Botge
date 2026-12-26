@@ -5,6 +5,7 @@
     "BotgeAnalysis3Lean.Core.thm_young_minkowski_khintchine",
     "BotgeAnalysis3Lean.Core.thm_hardy_littlewood_maximal",
     "BotgeAnalysis3Lean.Core.thm_calderon_zygmund",
+    "BotgeAnalysis3Lean.Core.thm_calderon_mellin_duality_pinching",
     "BotgeAnalysis3Lean.LittlewoodPaley.thm_periodic_distributions_poisson",
     "BotgeAnalysis3Lean.LittlewoodPaley.thm_dyadic_partition_bernstein",
     "BotgeAnalysis3Lean.LittlewoodPaley.thm_mihlin_hormander_torus",
@@ -36,6 +37,10 @@
       "lean": "BotgeAnalysis3Lean.Core.thm_hardy_littlewood_maximal"
     },
     { "tex": "thm:book-calderon-zygmund", "lean": "BotgeAnalysis3Lean.Core.thm_calderon_zygmund" },
+    {
+      "tex": "thm:book-calderon-mellin",
+      "lean": "BotgeAnalysis3Lean.Core.thm_calderon_mellin_duality_pinching"
+    },
     {
       "tex": "thm:book-distributions-poisson",
       "lean": "BotgeAnalysis3Lean.LittlewoodPaley.thm_periodic_distributions_poisson"

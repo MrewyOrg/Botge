@@ -41,6 +41,9 @@ def texLabels : List (String × List Name) := [
   ("thm:book-calderon-zygmund", [
     `BotgeAnalysis3Lean.Core.thm_calderon_zygmund
   ]),
+  ("thm:book-calderon-mellin", [
+    `BotgeAnalysis3Lean.Core.thm_calderon_mellin_duality_pinching
+  ]),
   ("thm:book-distributions-poisson", [
     `BotgeAnalysis3Lean.LittlewoodPaley.thm_periodic_distributions_poisson
   ]),

@@ -14,6 +14,7 @@ python:
   - 'analysis/proofs/spec.json'
   - 'analysis2/proofs/spec.json'
   - 'analysis3/proofs/spec.json'
+  - 'theorem/proofs/spec.json'
   - 'chemistry/proofs/spec.json'
   - 'quantum/proofs/spec.json'
   - 'robotics/proofs/spec.json'
@@ -490,6 +491,22 @@ analysis3-proofs:
   - '.github/workflows/ci.yml'
   - '.github/workflows/_ci-science.yml'
 
+theorem-proofs:
+  - 'theorem/proofs/**'
+  - 'theorem/docs/**'
+  - 'analysis3/proofs/lean/**'
+  - 'scripts/botge_dev/proofs/**'
+  - 'scripts/botge_dev/core/**'
+  - 'scripts/botge_dev/cli.py'
+  - '.github/actions/python-setup/**'
+  - '.github/actions/lean-setup/**'
+  - 'pyproject.toml'
+  - 'uv.lock'
+  - '.python-version'
+  - '.github/ci-filters.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/_ci-science.yml'
+
 core-proofs:
   - 'proofs/lean/**'
   - 'crates/botge-app/src/tickets.rs'
@@ -525,6 +542,7 @@ latex:
   - 'analysis/docs/**'
   - 'analysis2/docs/**'
   - 'analysis3/docs/**'
+  - 'theorem/docs/**'
   - 'robotics/docs/**'
   - 'orbital/docs/**'
   - 'pqc/docs/**'

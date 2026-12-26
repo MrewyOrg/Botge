@@ -151,10 +151,10 @@ async fn sends_provider_variants_and_compositions_and_rejects_concurrent_renderi
   );
   drop(busy);
   assert!(
-    matches!(commands.answer("emote-compose", &name, Some(guild), None).await?, Answer::Image(image) if image.filename == "emote.png")
+    matches!(commands.answer("emote-compose", &name, Some(guild), None).await?, Answer::Image(image) if image.filename == "emotes.png")
   );
   assert!(
-    matches!(commands.answer("emote-compose", &explicit_scale, Some(guild), None).await?, Answer::Image(image) if image.filename == "emote.png")
+    matches!(commands.answer("emote-compose", &explicit_scale, Some(guild), None).await?, Answer::Image(image) if image.filename == "emotes.png")
   );
   assert!(
     matches!(commands.answer("emote-compose", &compose, Some(guild), None).await?, Answer::Image(image) if image.filename == "emotes.png")

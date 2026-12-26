@@ -9,7 +9,7 @@ app = cyclopts.App(
 app.command(
     'botge_dev.proofs.core:core_command',
     name='core',
-    help='Run core Lean proofs and their Rust conformance traces.',
+    help='Run core Lean proofs and conformance traces (`lean`, `tickets`, `catalog`, `control`).',
 )
 app.command(
     'botge_dev.proofs.quantum:quantum_command',
@@ -35,6 +35,11 @@ app.command(
     'botge_dev.proofs.analysis3:analysis3_command',
     name='analysis3',
     help='Run Analysis Book Three proof checks (`lean`, `tex`).',
+)
+app.command(
+    'botge_dev.proofs.theorem:theorem_command',
+    name='theorem',
+    help='Run Botge Theorem proof checks (`lean`, `tex`).',
 )
 app.command(
     'botge_dev.proofs.robotics:robotics_command',

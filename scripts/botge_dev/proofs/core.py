@@ -4,10 +4,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import cyclopts
 
+from botge_dev.core.console import fail
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool
 from botge_dev.proofs.common import (
@@ -18,6 +19,9 @@ from botge_dev.proofs.common import (
     run_paranoid_checkers,
     scan_lean,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 LAKE_HINT = 'install elan and run `lake build` in proofs/lean.'
 
@@ -121,21 +125,28 @@ def check_random_traces(
     return 0
 
 
-def check_core_proofs(
-    root: Path,
-    *,
-    paranoid: bool = False,
-    include_nanoda: bool = True,
-) -> int:
-    """Run Lean hygiene, build, axiom audit, optional paranoid kernels, and Rust conformance."""
-    lean_root = root / 'proofs' / 'lean'
-    violations = scan_core_lean(root)
-    if violations:
-        for item in violations:
-            print(item, file=sys.stderr)
-        return 1
+CORE_STAGES: tuple[str, ...] = ('lean', 'tickets', 'catalog', 'control')
 
-    lake = require_tool('lake', hint=LAKE_HINT)
+
+def select_core_stages(only: Sequence[str] = ()) -> tuple[str, ...]:
+    """Validate optional `--only` stage names and return them in canonical order."""
+    if not only:
+        return CORE_STAGES
+    unknown = [stage for stage in only if stage not in CORE_STAGES]
+    if unknown:
+        fail(f'Unknown stage(s): {", ".join(unknown)}; expected one of {", ".join(CORE_STAGES)}')
+    selected = set(only)
+    return tuple(stage for stage in CORE_STAGES if stage in selected)
+
+
+def _run_core_lean(
+    root: Path,
+    lean_root: Path,
+    *,
+    lake: str,
+    paranoid: bool,
+    include_nanoda: bool,
+) -> int:
     run_checked([lake, 'build'], cwd=lean_root)
     modules = leanchecker_modules(root)
     if modules:
@@ -157,13 +168,15 @@ def check_core_proofs(
     else:
         audit_out = run_checked([lake, 'exe', 'audit_axioms'], cwd=lean_root).strip()
         print(audit_out)
+    return 0
 
+
+def _check_tickets_conformance(root: Path, lean_root: Path, *, lake: str) -> int:
     lean_trace = [
         line.strip()
         for line in run_checked([lake, 'exe', 'conformance_traces'], cwd=lean_root).splitlines()
         if line.strip()
     ]
-
     rust_out = run_checked(
         [
             'cargo',
@@ -183,18 +196,17 @@ def check_core_proofs(
         for line in rust_out.splitlines()
         if line.startswith(prefix)
     ]
-
     if not lean_trace or lean_trace != rust_trace:
         print(
             f'conformance mismatch:\n  lean: {lean_trace}\n  rust: {rust_trace}',
             file=sys.stderr,
         )
         return 1
-
     print(f'conformance: {len(lean_trace)} trace steps match between Lean and Rust.')
-    if check_random_traces(lean_root, rust_out, lake=lake):
-        return 1
+    return check_random_traces(lean_root, rust_out, lake=lake)
 
+
+def _check_catalog_conformance(root: Path, lean_root: Path, *, lake: str) -> int:
     catalog_out = run_checked(
         [
             'cargo',
@@ -208,15 +220,16 @@ def check_core_proofs(
         ],
         cwd=root,
     )
-    if check_random_traces(
+    return check_random_traces(
         lean_root,
         catalog_out,
         prefix=CATALOG_PREFIX,
         lean_exe=('catalog_traces',),
         lake=lake,
-    ):
-        return 1
+    )
 
+
+def _check_control_conformance(root: Path, lean_root: Path, *, lake: str) -> int:
     control_out = run_checked(
         [
             'cargo',
@@ -239,8 +252,45 @@ def check_core_proofs(
     )
 
 
+def check_core_proofs(
+    root: Path,
+    *,
+    only: Sequence[str] = (),
+    paranoid: bool = False,
+    include_nanoda: bool = True,
+) -> int:
+    """Run Lean hygiene, build, axiom audit, optional paranoid kernels, and Rust conformance."""
+    stages = select_core_stages(only)
+    lean_root = root / 'proofs' / 'lean'
+    if 'lean' in stages:
+        violations = scan_core_lean(root)
+        if violations:
+            for item in violations:
+                print(item, file=sys.stderr)
+            return 1
+
+    lake = require_tool('lake', hint=LAKE_HINT)
+    runners = {
+        'lean': lambda: _run_core_lean(
+            root, lean_root, lake=lake, paranoid=paranoid, include_nanoda=include_nanoda
+        ),
+        'tickets': lambda: _check_tickets_conformance(root, lean_root, lake=lake),
+        'catalog': lambda: _check_catalog_conformance(root, lean_root, lake=lake),
+        'control': lambda: _check_control_conformance(root, lean_root, lake=lake),
+    }
+    for stage in stages:
+        status = runners[stage]()
+        if status != 0:
+            return status
+    return 0
+
+
 def core_command(
     *,
+    only: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(help='Run only the named stage(s): lean, tickets, catalog, control.'),
+    ] = (),
     paranoid: Annotated[
         bool,
         cyclopts.Parameter(help='Run bundled external Lean 4 kernels over the exported proofs.'),
@@ -250,7 +300,7 @@ def core_command(
         cyclopts.Parameter(help='Omit `nanoda_bin` when running `--paranoid`.'),
     ] = False,
 ) -> None:
-    """Run core Lean proofs and their Rust conformance traces."""
+    """Run core Lean proofs and conformance traces (`lean`, `tickets`, `catalog`, `control`)."""
     raise SystemExit(
-        check_core_proofs(repo_root(), paranoid=paranoid, include_nanoda=not skip_nanoda)
+        check_core_proofs(repo_root(), only=only, paranoid=paranoid, include_nanoda=not skip_nanoda)
     )
