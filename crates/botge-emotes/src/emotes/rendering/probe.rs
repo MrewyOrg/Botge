@@ -99,6 +99,20 @@ fn parse_probe(bytes: &[u8]) -> Result<(Dimensions, Option<u64>)> {
   );
   dimensions.frames = probe.packets.len().max(1);
   let duration_ms = if probe.packets.len() > 1 {
+    dimensions.frame_delays = probe
+      .packets
+      .iter()
+      .map(|packet| {
+        packet
+          .duration_time
+          .as_deref()
+          .and_then(|raw| raw.parse::<f64>().ok())
+          .and_then(|secs| Duration::try_from_secs_f64(secs).ok())
+          .map(|dur| u32::try_from(dur.as_micros().div_ceil(1000)).unwrap_or(100))
+          .filter(|&ms| ms > 0)
+          .unwrap_or(100)
+      })
+      .collect();
     let duration = probe
       .packets
       .iter()
@@ -108,6 +122,7 @@ fn parse_probe(bytes: &[u8]) -> Result<(Dimensions, Option<u64>)> {
       .context("missing emote frame timing")?;
     Some(u64::try_from(duration.as_micros().div_ceil(1000))?)
   } else {
+    dimensions.frame_delays.clear();
     None
   };
   Ok((dimensions, duration_ms))

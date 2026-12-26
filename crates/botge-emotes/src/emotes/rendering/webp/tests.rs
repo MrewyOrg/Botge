@@ -10,7 +10,7 @@ use anyhow::{Context as _, Result};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use tokio::fs;
 
-use super::super::{Asset, Image, RenderOptions, inspect, render};
+use super::super::{Asset, AssetEncoding, Image, RenderOptions, inspect, render};
 use super::*;
 
 // 4×8 yellow, cyan, and magenta frames with delays of 101, 89, and 59 ms.
@@ -121,6 +121,8 @@ async fn keeps_browser_playback_duration_when_frames_are_too_short() -> Result<(
         path,
         overlay: false,
         webp_animation: Some(animation),
+        encoding: AssetEncoding::Encoded,
+        frame_delays: input.into_iter().map(u32::from).collect(),
       }],
       RenderOptions {
         size_pixels: Some(24),
@@ -177,5 +179,40 @@ fn truncated_and_mutated_containers_preserve_timing_or_fail_without_panicking() 
   }
   let mut empty = b"RIFF\x04\0\0\0WEBP".to_vec();
   assert!(!normalize_webp_timing(&mut empty, 100));
+  Ok(())
+}
+
+#[test]
+fn reads_and_patches_per_frame_webp_delays() -> Result<()> {
+  let mut bytes = STANDARD.decode(ANIMATED_OVERLAY)?;
+  assert_eq!(webp_frame_delays(&bytes), Some(vec![101, 89, 59]));
+  assert_eq!(webp_frame_delays(b"RIFF\x04\0\0\0WEBP"), None);
+
+  assert!(set_webp_frame_delays(&mut bytes, &[41, 42, 43]));
+  assert_eq!(webp_frame_delays(&bytes), Some(vec![41, 42, 43]));
+
+  assert!(set_webp_frame_delays(&mut bytes, &[0, 42, 43]));
+  assert_eq!(webp_frame_delays(&bytes), Some(vec![100, 42, 43]));
+
+  let mut invalid = b"invalid".to_vec();
+  assert!(!set_webp_frame_delays(&mut invalid, &[41]));
+  let mut non_webp = b"RIFF\x04\0\0\0XXXX".to_vec();
+  assert!(!set_webp_frame_delays(&mut non_webp, &[41]));
+  assert!(!set_webp_frame_delays(&mut bytes, &[41, 42]));
+  assert!(!set_webp_frame_delays(&mut bytes, &[0x0100_0000, 42, 43]));
+  let mut empty = b"RIFF\x04\0\0\0WEBP".to_vec();
+  assert!(!set_webp_frame_delays(&mut empty, &[]));
+  let size = 26_u32.to_le_bytes();
+  let length = 14_u32.to_le_bytes();
+  let mut truncated = [
+    b"RIFF".as_slice(),
+    &size,
+    b"WEBP",
+    b"ANMF",
+    &length,
+    &[0; 14],
+  ]
+  .concat();
+  assert!(!set_webp_frame_delays(&mut truncated, &[41]));
   Ok(())
 }

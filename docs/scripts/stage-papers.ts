@@ -12,6 +12,7 @@ type PaperSpec = {
     | 'analysis2-book'
     | 'analysis3'
     | 'analysis3-book'
+    | 'theorem'
     | 'robotics'
     | 'orbital'
     | 'pqc';
@@ -83,6 +84,13 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-analysis3-book',
     darkRel: 'analysis3/docs/botge-analysis3-book.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/analysis3/docs/botge-analysis3-book.tex'
+  } as const,
+  {
+    id: 'theorem',
+    title: 'The Botge Theorem: Multi-Scale Compositing on the n-Torus',
+    stem: 'botge-theorem',
+    darkRel: 'theorem/docs/botge-theorem.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/theorem/docs/botge-theorem.tex'
   } as const,
   {
     id: 'robotics',

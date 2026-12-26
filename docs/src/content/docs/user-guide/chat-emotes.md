@@ -18,6 +18,10 @@ Renders one or more emotes, Discord custom emoji, or Discord image URLs into a s
 
 Autocomplete suggests matching emotes from the server's catalog as you type.
 
+Every composed emote (including single `+emote` replies without a border) runs through always-on
+normalization: shadow-safe perceptual `L2` contrast, multi-scale wavelet detail boost, browser-safe
+WebP animation timing, upstream metadata stripping, and `Software=Botge` provenance stamping.
+
 ## `+emote` message shortcut
 
 When the host enables `BOTGE_ENABLE_PREFIX_COMPOSE=true` with Discord's Message Content intent, you

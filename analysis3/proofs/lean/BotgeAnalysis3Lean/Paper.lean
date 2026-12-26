@@ -9,6 +9,7 @@ public import BotgeAnalysis3Lean.Core.Marcinkiewicz
 public import BotgeAnalysis3Lean.Core.Khintchine
 public import BotgeAnalysis3Lean.Core.HardyLittlewood
 public import BotgeAnalysis3Lean.Core.CalderonZygmund
+public import BotgeAnalysis3Lean.Core.CalderonMellin
 public import BotgeAnalysis3Lean.LittlewoodPaley.PoissonSummation
 public import BotgeAnalysis3Lean.LittlewoodPaley.Bernstein
 public import BotgeAnalysis3Lean.LittlewoodPaley.MihlinHormander
@@ -29,7 +30,7 @@ public import BotgeAnalysis3Lean.Paradifferential.EllipticRegularity
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-analysis3-book.tex`)
 
-Thin theorem aliases mapping each of the 19 capstone theorems (plus `cor:riesz-transforms`) in
+Thin theorem aliases mapping each of the 20 capstone theorems (plus `cor:riesz-transforms`) in
 `BotgeAnalysis3Lean` to its canonical `\label{...}` in `analysis3/docs/botge-analysis3-book.tex`
 (matching `BotgeAnalysis3Lean.AuditAxioms.texLabels`).
 -/
@@ -53,6 +54,10 @@ alias thm_hardy_littlewood_maximal :=
 /-- Label `thm:book-calderon-zygmund` (Spec 0.4). -/
 alias thm_calderon_zygmund :=
   BotgeAnalysis3Lean.Core.thm_calderon_zygmund
+
+/-- Label `thm:book-calderon-mellin` (Spec 0.5). -/
+alias thm_calderon_mellin_duality_pinching :=
+  BotgeAnalysis3Lean.Core.thm_calderon_mellin_duality_pinching
 
 /-- Label `thm:book-distributions-poisson` (Spec 1.1). -/
 alias thm_periodic_distributions_poisson :=

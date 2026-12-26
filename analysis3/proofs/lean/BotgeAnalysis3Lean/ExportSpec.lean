@@ -21,6 +21,7 @@ def specJson : String :=
   "    \"BotgeAnalysis3Lean.Core.thm_young_minkowski_khintchine\",\n" ++
   "    \"BotgeAnalysis3Lean.Core.thm_hardy_littlewood_maximal\",\n" ++
   "    \"BotgeAnalysis3Lean.Core.thm_calderon_zygmund\",\n" ++
+  "    \"BotgeAnalysis3Lean.Core.thm_calderon_mellin_duality_pinching\",\n" ++
   "    \"BotgeAnalysis3Lean.LittlewoodPaley.thm_periodic_distributions_poisson\",\n" ++
   "    \"BotgeAnalysis3Lean.LittlewoodPaley.thm_dyadic_partition_bernstein\",\n" ++
   "    \"BotgeAnalysis3Lean.LittlewoodPaley.thm_mihlin_hormander_torus\",\n" ++
@@ -47,6 +48,8 @@ def specJson : String :=
     "\"BotgeAnalysis3Lean.Core.thm_hardy_littlewood_maximal\"},\n" ++
   "    {\"tex\": \"thm:book-calderon-zygmund\", \"lean\": " ++
     "\"BotgeAnalysis3Lean.Core.thm_calderon_zygmund\"},\n" ++
+  "    {\"tex\": \"thm:book-calderon-mellin\", \"lean\": " ++
+    "\"BotgeAnalysis3Lean.Core.thm_calderon_mellin_duality_pinching\"},\n" ++
   "    {\"tex\": \"thm:book-distributions-poisson\", \"lean\": " ++
     "\"BotgeAnalysis3Lean.LittlewoodPaley.thm_periodic_distributions_poisson\"},\n" ++
   "    {\"tex\": \"thm:book-dyadic-bernstein\", \"lean\": " ++

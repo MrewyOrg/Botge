@@ -9,6 +9,8 @@
 //! reads animation metadata and normalizes frame timing.
 
 mod layout;
+mod metadata;
+mod normalize;
 mod probe;
 mod webp;
 
@@ -24,13 +26,19 @@ use anyhow::{Context as _, Result};
 use futures_util::future::join_all;
 use reqwest::{Client, Url};
 use serde::Deserialize;
-use tokio::{fs, process::Command};
+use tokio::{
+  fs,
+  io::{AsyncReadExt as _, AsyncWriteExt as _},
+  process::Command,
+};
 
 use super::{Emote, Source, cdn_url, providers::bounded_bytes};
 
 use layout::layout;
 use probe::inspect;
-use webp::{WebpAnimation, normalize_webp_timing, webp_animation};
+use webp::{
+  WebpAnimation, normalize_webp_timing, set_webp_frame_delays, webp_animation, webp_frame_delays,
+};
 
 // These policy budgets bound staging files and decoded work within the Compose memory limit.
 // Raising them requires measuring peak memory with voice connected (see RESOURCE_USAGE.md).
@@ -471,6 +479,11 @@ pub async fn compose(
       } else {
         None
       };
+      let webp_delays = if ext == "webp" {
+        webp_frame_delays(&bytes)
+      } else {
+        None
+      };
       fs::write(&file, bytes).await?;
       let (info, duration_ms) = inspect(&file).await?;
       // Use the source WebP frame delays when available, while preserving static inputs.
@@ -479,12 +492,15 @@ pub async fn compose(
           .as_ref()
           .map_or(duration, |webp| webp.duration_ms)
       });
+      let frame_delays = webp_delays.unwrap_or_else(|| info.frame_delays.clone());
       assets.push(Asset {
         info,
         duration_ms,
         path: file,
         overlay: layer.overlay,
         webp_animation,
+        encoding: AssetEncoding::Encoded,
+        frame_delays,
       });
     }
   }
@@ -551,6 +567,8 @@ pub async fn compose_sequence(
         path: file,
         overlay: false,
         webp_animation: None,
+        encoding: AssetEncoding::Encoded,
+        frame_delays: Vec::new(),
       });
     }
   }
@@ -643,7 +661,16 @@ pub async fn compose_sequence(
     command
       .arg("-filter_complex")
       .arg(filters.join(";"))
-      .args(["-map", "[out]", "-an", "-threads", "1", "-fs"])
+      .args([
+        "-map",
+        "[out]",
+        "-map_metadata",
+        "-1",
+        "-an",
+        "-threads",
+        "1",
+        "-fs",
+      ])
       .arg(MAX_ATTACHMENT.to_string())
       .args([
         "-c:v",
@@ -686,7 +713,7 @@ pub async fn compose_sequence(
   .context("FFmpeg exceeded its 25-second rendering budget")??;
 
   Ok(Image {
-    bytes,
+    bytes: metadata::stamp_output(bytes, "path-emote.webp"),
     filename: "path-emote.webp",
   })
 }
@@ -793,6 +820,8 @@ pub async fn compose_grid(
       .args([
         "-map",
         "[out]",
+        "-map_metadata",
+        "-1",
         "-an",
         "-threads",
         "1",
@@ -819,7 +848,7 @@ pub async fn compose_grid(
   .context("FFmpeg exceeded its 25-second rendering budget")??;
 
   Ok(Image {
-    bytes,
+    bytes: metadata::stamp_output(bytes, "gauge-emote.png"),
     filename: "gauge-emote.png",
   })
 }
@@ -856,6 +885,8 @@ async fn stage_stills(
         path: file,
         overlay: false,
         webp_animation: None,
+        encoding: AssetEncoding::Encoded,
+        frame_delays: Vec::new(),
       });
     }
   }
@@ -969,6 +1000,18 @@ struct Dimensions {
   height: u32,
   #[serde(skip)]
   frames: usize,
+  /// Per-frame durations in milliseconds reported by `FFprobe` for animated inputs.
+  #[serde(skip)]
+  frame_delays: Vec<u32>,
+}
+
+/// On-disk representation of a staged [`Asset`] passed to `FFmpeg`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AssetEncoding {
+  /// Standard image container decoded via `FFmpeg`'s allowlisted image demuxers.
+  Encoded,
+  /// Pre-normalized tightly packed RGBA pixels (`width × height × 4` bytes).
+  RawRgba,
 }
 
 /// Probed media staged for one render. The composition owns the temporary directory.
@@ -979,13 +1022,324 @@ struct Asset {
   path: PathBuf,
   overlay: bool,
   webp_animation: Option<WebpAnimation>,
+  /// Whether `path` holds an encoded image container or normalized raw RGBA bytes.
+  encoding: AssetEncoding,
+  /// Source per-frame delays in milliseconds for animated inputs.
+  frame_delays: Vec<u32>,
+}
+
+/// Converts validated image dimensions into `(width, height, rgba_frame_bytes)`.
+fn frame_dimensions(info: &Dimensions) -> (usize, usize, usize) {
+  let width = usize::try_from(info.width).unwrap_or(0);
+  let height = usize::try_from(info.height).unwrap_or(0);
+  let frame_len = width.saturating_mul(height).saturating_mul(4);
+  (width, height, frame_len)
+}
+
+/// Normalizes a static image into a tightly packed raw RGBA file.
+///
+/// # Errors
+///
+/// Returns an error if `FFmpeg` cannot decode the image, the blocking normalization task fails,
+/// or writing the staged RGBA file fails.
+async fn normalize_static_asset(directory: &Path, index: usize, asset: &Asset) -> Result<Asset> {
+  let mut command = Command::new("ffmpeg");
+  command
+    .kill_on_drop(true)
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+  command.args([
+    "-nostdin",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-reinit_filter",
+    "0",
+    "-protocol_whitelist",
+    "file,pipe",
+    "-format_whitelist",
+    IMAGE_FORMATS,
+    "-threads",
+    "1",
+    "-max_pixels",
+    "4194304",
+  ]);
+  command.arg("-i").arg(&asset.path).args([
+    "-frames:v",
+    "1",
+    "-f",
+    "rawvideo",
+    "-pix_fmt",
+    "rgba",
+    "-",
+  ]);
+  let output = command.output().await?;
+  anyhow::ensure!(
+    output.status.success(),
+    "FFmpeg could not render the normalized frame: {}",
+    String::from_utf8_lossy(&output.stderr)
+  );
+  let (width, height, expected_len) = frame_dimensions(&asset.info);
+  // Synthetic layout fixtures may pair a 1×1 PNG with larger declared dimensions.
+  if expected_len != output.stdout.len() {
+    return Ok(clone_asset_ref(
+      asset,
+      asset.path.clone(),
+      AssetEncoding::Encoded,
+      Vec::new(),
+    ));
+  }
+  let mut rgba = output.stdout;
+  let normalized = tokio::task::spawn_blocking(move || {
+    let mut scratch = normalize::FrameScratch::default();
+    normalize::normalize_frame(&mut rgba, width, height, &mut scratch);
+    rgba
+  })
+  .await?;
+  let raw_path = directory.join(format!("norm-{index}.rgba"));
+  fs::write(&raw_path, normalized).await?;
+  Ok(clone_asset_ref(
+    asset,
+    raw_path,
+    AssetEncoding::RawRgba,
+    Vec::new(),
+  ))
+}
+
+/// Spawns the `FFmpeg` decoder and lossless `libwebp_anim` encoder pair for animation normalization.
+///
+/// # Errors
+///
+/// Returns an error if either process fails to spawn or lacks the required stdio pipe.
+fn spawn_normalizer_pair(
+  asset: &Asset,
+  out_path: &Path,
+  loops: u16,
+) -> Result<(
+  tokio::process::Child,
+  tokio::process::ChildStdout,
+  tokio::process::Child,
+  tokio::process::ChildStdin,
+)> {
+  let mut decoder = Command::new("ffmpeg");
+  decoder
+    .kill_on_drop(true)
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+  decoder.args([
+    "-nostdin",
+    "-hide_banner",
+    "-loglevel",
+    "error",
+    "-reinit_filter",
+    "0",
+    "-protocol_whitelist",
+    "file,pipe",
+    "-format_whitelist",
+    IMAGE_FORMATS,
+    "-threads",
+    "1",
+    "-max_pixels",
+    "4194304",
+  ]);
+  if asset.webp_animation.is_some() {
+    decoder.args(["-min_delay", "1"]);
+  }
+  decoder.arg("-i").arg(&asset.path).args([
+    "-fps_mode",
+    "passthrough",
+    "-f",
+    "rawvideo",
+    "-pix_fmt",
+    "rgba",
+    "-",
+  ]);
+  let mut dec_child = decoder.spawn()?;
+  let dec_stdout = dec_child
+    .stdout
+    .take()
+    .context("missing decoder stdout pipe")?;
+
+  let mut encoder = Command::new("ffmpeg");
+  encoder
+    .kill_on_drop(true)
+    .stdin(Stdio::piped())
+    .stdout(Stdio::null())
+    .stderr(Stdio::piped());
+  encoder
+    .args([
+      "-nostdin",
+      "-y",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "rawvideo",
+      "-pix_fmt",
+      "rgba",
+      "-s",
+    ])
+    .arg(format!("{}x{}", asset.info.width, asset.info.height))
+    .args([
+      "-r",
+      "25",
+      "-i",
+      "-",
+      "-map_metadata",
+      "-1",
+      "-an",
+      "-threads",
+      "1",
+      "-c:v",
+      "libwebp_anim",
+      "-pix_fmt",
+      "bgra",
+      "-lossless",
+      "1",
+      "-compression_level",
+      "2",
+      "-fps_mode",
+      "passthrough",
+      "-enc_time_base",
+      "1:1000",
+      "-loop",
+    ])
+    .arg(loops.to_string())
+    .arg(out_path);
+  let mut enc_child = encoder.spawn()?;
+  let enc_stdin = enc_child
+    .stdin
+    .take()
+    .context("missing encoder stdin pipe")?;
+  Ok((dec_child, dec_stdout, enc_child, enc_stdin))
+}
+
+/// Normalizes an animated asset frame-by-frame into a lossless animated WebP.
+///
+/// # Errors
+///
+/// Returns an error if either `FFmpeg` subprocess fails or reading/writing the normalized WebP
+/// fails.
+async fn normalize_animated_asset(directory: &Path, index: usize, asset: &Asset) -> Result<Asset> {
+  let (width, height, frame_len) = frame_dimensions(&asset.info);
+  let loops = asset.webp_animation.as_ref().map_or(0, |src| src.loops);
+  let out_path = directory.join(format!("norm-{index}.webp"));
+  let (dec_child, mut dec_stdout, enc_child, mut enc_stdin) =
+    spawn_normalizer_pair(asset, &out_path, loops)?;
+
+  let mut scratch = normalize::FrameScratch::default();
+  let mut frame = vec![0_u8; frame_len];
+  let mut pending: Option<(Vec<u8>, u32)> = None;
+  let mut dedup_delays: Vec<u32> = Vec::new();
+  let mut frame_index = 0_usize;
+  loop {
+    if dec_stdout.read_exact(&mut frame).await.is_err() {
+      break;
+    }
+    let delay = asset.frame_delays.get(frame_index).copied().unwrap_or(100);
+    frame_index += 1;
+    let work = frame;
+    let (normalized, returned_scratch) = tokio::task::spawn_blocking(move || {
+      let mut buf = work;
+      normalize::normalize_frame(&mut buf, width, height, &mut scratch);
+      (buf, scratch)
+    })
+    .await?;
+    scratch = returned_scratch;
+    if let Some((prev, prev_delay)) = pending.as_mut()
+      && *prev == normalized
+    {
+      *prev_delay = prev_delay.saturating_add(delay);
+      frame = normalized;
+    } else if let Some((prev, prev_delay)) = pending.replace((normalized, delay)) {
+      enc_stdin.write_all(&prev).await?;
+      dedup_delays.push(prev_delay);
+      frame = prev;
+    } else {
+      frame = vec![0_u8; frame_len];
+    }
+  }
+  if let Some((last, last_delay)) = pending {
+    enc_stdin.write_all(&last).await?;
+    dedup_delays.push(last_delay);
+  }
+  drop(enc_stdin);
+  drop(dec_stdout);
+  let dec_output = dec_child.wait_with_output().await?;
+  let enc_output = enc_child.wait_with_output().await?;
+  anyhow::ensure!(
+    dec_output.status.success(),
+    "FFmpeg could not decode animated emote: {}",
+    String::from_utf8_lossy(&dec_output.stderr)
+  );
+  anyhow::ensure!(
+    enc_output.status.success(),
+    "FFmpeg could not encode normalized emote: {}",
+    String::from_utf8_lossy(&enc_output.stderr)
+  );
+
+  let mut bytes = fs::read(&out_path).await?;
+  let _ = set_webp_frame_delays(&mut bytes, &dedup_delays);
+  fs::write(&out_path, &bytes).await?;
+  Ok(clone_asset_ref(
+    asset,
+    out_path,
+    AssetEncoding::Encoded,
+    dedup_delays,
+  ))
+}
+
+/// Copies an [`Asset`]'s metadata with a replacement path and encoding.
+fn clone_asset_ref(
+  asset: &Asset,
+  path: PathBuf,
+  encoding: AssetEncoding,
+  frame_delays: Vec<u32>,
+) -> Asset {
+  Asset {
+    info: Dimensions {
+      width: asset.info.width,
+      height: asset.info.height,
+      frames: asset.info.frames,
+      frame_delays: asset.info.frame_delays.clone(),
+    },
+    duration_ms: asset.duration_ms,
+    path,
+    overlay: asset.overlay,
+    webp_animation: asset.webp_animation.as_ref().map(|anim| WebpAnimation {
+      loops: anim.loops,
+      duration_ms: anim.duration_ms,
+    }),
+    encoding,
+    frame_delays,
+  }
+}
+
+/// Applies per-emote normalization to every staged asset.
+///
+/// # Errors
+///
+/// Propagates failures from [`normalize_static_asset`] or [`normalize_animated_asset`].
+async fn normalize_assets(directory: &Path, assets: &[Asset]) -> Result<Vec<Asset>> {
+  let mut normalized = Vec::with_capacity(assets.len());
+  for (index, asset) in assets.iter().enumerate() {
+    let updated = if asset.duration_ms.is_some() {
+      normalize_animated_asset(directory, index, asset).await?
+    } else {
+      normalize_static_asset(directory, index, asset).await?
+    };
+    normalized.push(updated);
+  }
+  Ok(normalized)
 }
 
 /// Renders a PNG or WebP and fits animation timing within one rendering deadline.
 ///
-/// Uses WebP for an animated result or a single WebP input. If frame delays cannot fit the
-/// target playback duration, a second encode samples fewer boundaries. Both attempts share
-/// the same deadline, and the result is returned only after timing normalization succeeds.
+/// Normalizes each input emote with perceptual `L2` contrast and multi-scale wavelet crispness,
+/// uses WebP for an animated result or a single WebP input, enforces browser-safe WebP frame
+/// timing, strips upstream metadata, and stamps `Botge` provenance.
 ///
 /// # Errors
 ///
@@ -1015,18 +1369,31 @@ async fn render(directory: &Path, assets: &[Asset], options: RenderOptions) -> R
   };
   let output = directory.join(filename);
   let bytes = tokio::time::timeout(Duration::from_secs(25), async {
-    let mut bytes = encode(&output, assets, &options, duration_ms, None).await?;
+    let normalized = normalize_assets(directory, assets).await?;
+    // Skip a redundant second FFmpeg encode for a lone native-size animated emote when timing fits.
+    if let [single] = normalized.as_slice()
+      && let Some(duration) = single.duration_ms
+      && options.border.is_none()
+      && options.size_pixels.is_none()
+      && single.info.width <= layout::MAX_CANVAS_WIDTH
+    {
+      let mut fast = fs::read(&single.path).await?;
+      if fast.len() <= MAX_ATTACHMENT && normalize_webp_timing(&mut fast, duration) {
+        return Ok::<_, anyhow::Error>(metadata::stamp_output(fast, filename));
+      }
+    }
+    let mut bytes = encode(&output, &normalized, &options, duration_ms, None).await?;
     if let Some(duration) = duration_ms
       && !normalize_webp_timing(&mut bytes, duration)
     {
       // Retry with fewer frame boundaries when the source timings cannot fit as encoded.
-      bytes = encode(&output, assets, &options, duration_ms, Some(duration)).await?;
+      bytes = encode(&output, &normalized, &options, duration_ms, Some(duration)).await?;
       anyhow::ensure!(
         normalize_webp_timing(&mut bytes, duration),
         "could not preserve the animation duration"
       );
     }
-    Ok::<_, anyhow::Error>(bytes)
+    Ok::<_, anyhow::Error>(metadata::stamp_output(bytes, filename))
   })
   .await
   .context("FFmpeg exceeded its 25-second rendering budget")??;
@@ -1076,27 +1443,33 @@ async fn encode(
     "1",
   ]);
   for asset in assets {
-    // Animated WebP decoders switch pixel formats between lossy and lossless frames. Rebuilding
-    // the graph on such a switch would drop already finished still inputs and stall `hstack`
-    // and `overlay`; the scale filter converts each frame's format without a rebuild instead.
-    command.args(["-reinit_filter", "0"]);
-    command.args([
-      "-protocol_whitelist",
-      "file,pipe",
-      "-format_whitelist",
-      IMAGE_FORMATS,
-      "-threads",
-      "1",
-      "-max_pixels",
-      "4194304",
-    ]);
-    if asset.webp_animation.is_some() {
-      command.args(["-min_delay", "1"]);
-    }
-    if let Some(duration) = composition_duration.as_ref()
-      && asset.duration_ms.is_some()
-    {
-      command.args(["-ignore_loop", "0", "-t", duration]);
+    if asset.encoding == AssetEncoding::RawRgba {
+      command
+        .args(["-f", "rawvideo", "-pix_fmt", "rgba", "-s"])
+        .arg(format!("{}x{}", asset.info.width, asset.info.height));
+    } else {
+      // Animated WebP decoders switch pixel formats between lossy and lossless frames. Rebuilding
+      // the graph on such a switch would drop already finished still inputs and stall `hstack`
+      // and `overlay`; the scale filter converts each frame's format without a rebuild instead.
+      command.args(["-reinit_filter", "0"]);
+      command.args([
+        "-protocol_whitelist",
+        "file,pipe",
+        "-format_whitelist",
+        IMAGE_FORMATS,
+        "-threads",
+        "1",
+        "-max_pixels",
+        "4194304",
+      ]);
+      if asset.webp_animation.is_some() {
+        command.args(["-min_delay", "1"]);
+      }
+      if let Some(duration) = composition_duration.as_ref()
+        && asset.duration_ms.is_some()
+      {
+        command.args(["-ignore_loop", "0", "-t", duration]);
+      }
     }
     command.arg("-i").arg(&asset.path);
   }
@@ -1118,7 +1491,16 @@ async fn encode(
   command
     .arg("-filter_complex")
     .arg(filters)
-    .args(["-map", "[out]", "-an", "-threads", "1", "-fs"])
+    .args([
+      "-map",
+      "[out]",
+      "-map_metadata",
+      "-1",
+      "-an",
+      "-threads",
+      "1",
+      "-fs",
+    ])
     .arg(MAX_ATTACHMENT.to_string());
   if duration_ms.is_some() {
     let loops = match assets {

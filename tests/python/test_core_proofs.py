@@ -168,7 +168,7 @@ def test_core_happy_path_and_failure_modes(
     ):
         core.core_command()
     assert exc.value.code == 0
-    check_mock.assert_called_once_with(tmp_path, paranoid=False, include_nanoda=True)
+    check_mock.assert_called_once_with(tmp_path, only=(), paranoid=False, include_nanoda=True)
 
     with (
         patch.object(core, 'repo_root', return_value=tmp_path),
@@ -177,7 +177,7 @@ def test_core_happy_path_and_failure_modes(
     ):
         core.core_command(paranoid=True, skip_nanoda=True)
     assert exc.value.code == 0
-    check_mock.assert_called_once_with(tmp_path, paranoid=True, include_nanoda=False)
+    check_mock.assert_called_once_with(tmp_path, only=(), paranoid=True, include_nanoda=False)
 
     lean_root = tmp_path / 'proofs' / 'lean' / 'BotgeCoreLean'
     lean_root.mkdir(parents=True, exist_ok=True)
@@ -282,3 +282,66 @@ def test_core_stops_on_catalog_mismatch(tmp_path: Path, capsys: pytest.CaptureFi
         assert core.check_core_proofs(tmp_path) == 1
     assert runs.call_count == len(catalog_stop)
     assert 'RANDOM-CATALOG mismatch at step 0' in capsys.readouterr().err
+
+
+def test_core_only_stage_filtering(tmp_path: Path) -> None:
+    """`--only` validates stage names and runs only selected stages in canonical order."""
+    with (
+        patch.object(core, 'repo_root', return_value=tmp_path),
+        patch.object(core, 'check_core_proofs', return_value=0) as check_mock,
+        pytest.raises(SystemExit) as exc,
+    ):
+        core.core_command(only=('tickets',))
+    assert exc.value.code == 0
+    check_mock.assert_called_once_with(
+        tmp_path, only=('tickets',), paranoid=False, include_nanoda=True
+    )
+
+    with pytest.raises(SystemExit, match=r'Unknown stage\(s\): bogus'):
+        core.check_core_proofs(tmp_path, only=('bogus',))
+
+    with (
+        patch.object(core, 'scan_core_lean', return_value=[]) as scan_mock,
+        patch.object(core, 'require_tool', return_value='lake'),
+        patch.object(core, 'run_checked', side_effect=['', 'audit_axioms: ok']) as runs,
+    ):
+        assert core.check_core_proofs(tmp_path, only=('lean',)) == 0
+    scan_mock.assert_called_once_with(tmp_path)
+    commands = [call.args[0] for call in runs.call_args_list]
+    assert commands == [['lake', 'build'], ['lake', 'exe', 'audit_axioms']]
+
+    control_effects = [
+        'RANDOM-CONTROL: I => Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n',
+        'Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n',
+    ]
+    with (
+        patch.object(core, 'scan_core_lean') as scan_mock,
+        patch.object(core, 'require_tool', return_value='lake'),
+        patch.object(core, 'run_checked', side_effect=control_effects) as runs,
+    ):
+        assert core.check_core_proofs(tmp_path, only=('control',)) == 0
+    scan_mock.assert_not_called()
+    commands = [call.args[0] for call in runs.call_args_list]
+    assert commands[0][:3] == ['cargo', 'test', '-p']
+    assert 'botge-control' in commands[0]
+    assert commands[1][:3] == ['lake', 'exe', 'control_traces']
+
+    pair_effects = [
+        'step 0: Ok(t1)\n',
+        'CONFORMANCE: step 0: Ok(t1)\nRANDOM-TRACE: I 1 10 P 0 => Ok(t1)\n',
+        'Ok(t1)\n',
+        'RANDOM-CATALOG: S 1 => Saved|r=1.0|s=1|a=\n',
+        'Saved|r=1.0|s=1|a=\n',
+    ]
+    with (
+        patch.object(core, 'scan_core_lean') as scan_mock,
+        patch.object(core, 'require_tool', return_value='lake'),
+        patch.object(core, 'run_checked', side_effect=pair_effects) as runs,
+    ):
+        assert core.check_core_proofs(tmp_path, only=('catalog', 'tickets')) == 0
+    scan_mock.assert_not_called()
+    commands = [call.args[0] for call in runs.call_args_list]
+    assert commands[0] == ['lake', 'exe', 'conformance_traces']
+    assert 'botge-app' in commands[1]
+    assert 'botge-storage' in commands[3]
+    assert commands[4][:3] == ['lake', 'exe', 'catalog_traces']

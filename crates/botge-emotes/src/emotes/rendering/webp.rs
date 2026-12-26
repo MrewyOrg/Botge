@@ -12,7 +12,7 @@ pub(super) struct WebpAnimation {
 }
 
 /// Walks RIFF chunk headers and returns the bounds of each payload without copying it.
-fn webp_chunks(bytes: &[u8]) -> impl Iterator<Item = ([u8; 4], Range<usize>)> {
+pub(super) fn webp_chunks(bytes: &[u8]) -> impl Iterator<Item = ([u8; 4], Range<usize>)> {
   let mut remaining = bytes.get(12..).unwrap_or_default();
   std::iter::from_fn(move || {
     let (header, rest) = remaining.split_first_chunk::<8>()?;
@@ -118,6 +118,43 @@ pub(super) fn normalize_webp_timing(bytes: &mut [u8], duration_ms: u64) -> bool 
     let [a, b, c, ..] = adjusted.to_le_bytes();
     target.copy_from_slice(&[a, b, c]);
     output_start = output_end;
+  }
+  true
+}
+
+/// Reads every `ANMF` frame delay in milliseconds, converting `0` to `100` ms without clamping.
+pub(super) fn webp_frame_delays(bytes: &[u8]) -> Option<Vec<u32>> {
+  let mut delays = Vec::new();
+  for (tag, data) in webp_chunks(bytes) {
+    if &tag == b"ANMF" {
+      let delay = frame_delay(bytes.get(data.start + 12..data.end)?)?;
+      delays.push(if delay == 0 { 100 } else { delay });
+    }
+  }
+  (!delays.is_empty()).then_some(delays)
+}
+
+/// Patches every `ANMF` frame delay in place when counts match and each value fits in 24 bits.
+pub(super) fn set_webp_frame_delays(bytes: &mut [u8], delays: &[u32]) -> bool {
+  if !bytes.starts_with(b"RIFF") || bytes.get(8..12) != Some(b"WEBP") {
+    return false;
+  }
+  let offsets: Vec<usize> = webp_chunks(bytes)
+    .filter(|(tag, _)| tag == b"ANMF")
+    .map(|(_, data)| data.start + 12)
+    .collect();
+  if offsets.len() != delays.len() || offsets.is_empty() {
+    return false;
+  }
+  if delays.iter().any(|&delay| delay > 0x00ff_ffff) {
+    return false;
+  }
+  for (offset, &delay) in offsets.into_iter().zip(delays) {
+    let Some(target) = bytes.get_mut(offset..offset + 3) else {
+      return false;
+    };
+    let [a, b, c, ..] = delay.to_le_bytes();
+    target.copy_from_slice(&[a, b, c]);
   }
   true
 }

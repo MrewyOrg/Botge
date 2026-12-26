@@ -4,7 +4,7 @@ import os
 import re
 import tomllib
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import cyclopts
 
@@ -12,6 +12,9 @@ from botge_dev.core.console import fail
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
 from botge_dev.rust.coverage import verify_rust_coverage_json
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 # Nightly libtest benchmarks stay behind this feature so `cargo test` also builds on stable.
 NIGHTLY_BENCH_FEATURES = ('--features', 'botge/nightly-bench')
@@ -139,25 +142,80 @@ MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
 )
 
 
-def static_command() -> None:
+def _package_flags(package: Sequence[str]) -> tuple[str, ...]:
+    """Return deduplicated `('-p', pkg, ...)` flags preserving first-seen order."""
+    return tuple(arg for pkg in dict.fromkeys(package) for arg in ('-p', pkg))
+
+
+def _miri_package(cmd: tuple[str, ...]) -> str:
+    """Return the crate name passed after `-p` in a Miri command tuple."""
+    return cmd[cmd.index('-p') + 1]
+
+
+MIRI_PACKAGES: tuple[str, ...] = tuple(_miri_package(cmd) for cmd in MIRI_COMMANDS)
+
+
+def select_miri_commands(package: Sequence[str] = ()) -> tuple[tuple[str, ...], ...]:
+    """Validate optional `-p/--package` filters and return Miri commands in canonical order."""
+    if not package:
+        return MIRI_COMMANDS
+    unknown = [pkg for pkg in package if pkg not in MIRI_PACKAGES]
+    if unknown:
+        fail(
+            f'Unknown Miri package(s): {", ".join(unknown)}; '
+            f'expected one of {", ".join(MIRI_PACKAGES)}'
+        )
+    selected = set(package)
+    return tuple(cmd for cmd in MIRI_COMMANDS if _miri_package(cmd) in selected)
+
+
+def static_command(
+    *,
+    package: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(
+            name=['-p', '--package'], help='Limit static checks to specific crate(s).'
+        ),
+    ] = (),
+) -> None:
     """Run rustfmt, Clippy, private Rustdoc, and doctests."""
     root = repo_root()
     cargo = require_tool('cargo')
-    for args in (
-        ('fmt', '--all', '--check'),
-        (
-            'clippy',
-            '--workspace',
-            '--locked',
-            '--all-targets',
-            *NIGHTLY_BENCH_FEATURES,
-            '--',
-            '-D',
-            'warnings',
-        ),
-        ('doc', '--workspace', '--locked', '--no-deps', '--document-private-items'),
-        ('test', '--workspace', '--locked', '--doc'),
-    ):
+    if package:
+        pkg_flags = _package_flags(package)
+        bench_features = NIGHTLY_BENCH_FEATURES if 'botge' in package else ()
+        commands: tuple[tuple[str, ...], ...] = (
+            ('fmt', '--check', *pkg_flags),
+            (
+                'clippy',
+                *pkg_flags,
+                '--locked',
+                '--all-targets',
+                *bench_features,
+                '--',
+                '-D',
+                'warnings',
+            ),
+            ('doc', *pkg_flags, '--locked', '--no-deps', '--document-private-items'),
+            ('test', *pkg_flags, '--locked', '--doc'),
+        )
+    else:
+        commands = (
+            ('fmt', '--all', '--check'),
+            (
+                'clippy',
+                '--workspace',
+                '--locked',
+                '--all-targets',
+                *NIGHTLY_BENCH_FEATURES,
+                '--',
+                '-D',
+                'warnings',
+            ),
+            ('doc', '--workspace', '--locked', '--no-deps', '--document-private-items'),
+            ('test', '--workspace', '--locked', '--doc'),
+        )
+    for args in commands:
         run((cargo, *args), cwd=root)
 
 
@@ -234,11 +292,8 @@ def coverage_command(
         env['CARGO_LLVM_COV_TARGET_DIR'] = f'target/llvm-cov-branch/{toolchain}'
 
     selected = (*package, *(pkg for pkg in _packages_for_files(root, files) if pkg not in package))
-    scope_args = (
-        tuple(arg for pkg in selected for arg in ('-p', pkg))
-        if selected
-        else ('--workspace', '--locked', *NIGHTLY_BENCH_FEATURES)
-    )
+    pkg_flags = _package_flags(selected)
+    scope_args = pkg_flags if selected else ('--workspace', '--locked', *NIGHTLY_BENCH_FEATURES)
     run_args = (
         ('llvm-cov', *scope_args, '--locked', '--branch', '--show-missing-lines', *extra_args)
         if selected
@@ -258,9 +313,7 @@ def coverage_command(
         )
     )
     run((cargo, *run_args), cwd=root, env=env)
-    report_scope = (
-        tuple(arg for pkg in selected for arg in ('-p', pkg)) if selected else ('--workspace',)
-    )
+    report_scope = pkg_flags if selected else ('--workspace',)
     report = run(
         (cargo, 'llvm-cov', 'report', *report_scope, '--offline', '--json', '--summary-only'),
         cwd=root,
@@ -270,7 +323,15 @@ def coverage_command(
     verify_rust_coverage_json(report.stdout, only_files=files)
 
 
-def stable_command() -> None:
+def stable_command(
+    *,
+    package: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(
+            name=['-p', '--package'], help='Limit stable tests to specific crate(s).'
+        ),
+    ] = (),
+) -> None:
     """Build and run the workspace tests on the stable `rust-version` production uses."""
     root = repo_root()
     cargo = require_tool('cargo')
@@ -281,12 +342,13 @@ def stable_command() -> None:
         (rustup, 'toolchain', 'install', toolchain, '--no-self-update', '--profile', 'minimal'),
         cwd=root,
     )
+    scope = _package_flags(package) if package else ('--workspace',)
     run(
         (
             cargo,
             f'+{toolchain}',
             'test',
-            '--workspace',
+            *scope,
             '--locked',
             '--target-dir',
             'target/stable',
@@ -295,11 +357,17 @@ def stable_command() -> None:
     )
 
 
-def miri_command() -> None:
+def miri_command(
+    *,
+    package: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(name=['-p', '--package'], help='Limit Miri tests to specific crate(s).'),
+    ] = (),
+) -> None:
     """Run pure Rust unit tests under Miri."""
     root = repo_root()
     cargo = require_tool('cargo')
-    for cmd in MIRI_COMMANDS:
+    for cmd in select_miri_commands(package):
         env: dict[str, str] | None = None
         if 'botge-pqc' in cmd:
             env = dict(os.environ)

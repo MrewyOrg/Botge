@@ -17,8 +17,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
 [chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md),
 [analysis2/AGENTS.md](analysis2/AGENTS.md), [analysis3/AGENTS.md](analysis3/AGENTS.md),
-[robotics/AGENTS.md](robotics/AGENTS.md), [orbital/AGENTS.md](orbital/AGENTS.md), and
-[pqc/AGENTS.md](pqc/AGENTS.md).
+[theorem/AGENTS.md](theorem/AGENTS.md), [robotics/AGENTS.md](robotics/AGENTS.md),
+[orbital/AGENTS.md](orbital/AGENTS.md), and [pqc/AGENTS.md](pqc/AGENTS.md).
 
 ## Boundaries
 
@@ -164,6 +164,12 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   certificates), run via `botge-dev proofs analysis3` (`--paranoid` optional)
   ([guide](analysis3/README.md), [rules](analysis3/AGENTS.md),
   [spec](analysis3/docs/botge-analysis3.tex)).
+- `theorem/` & `theorem/proofs/`: pure-abstraction Lean 4 formalization of the Botge Theorem
+  (multi-scale Porter–Duff `(base, overlay)` compositing on `𝕋ⁿ`) importing
+  `BotgeAnalysis3Lean.Core.CalderonMellin` via Lake local path dependency (no command, no sidecar,
+  no Rust crate, no numerical certificates), run via `botge-dev proofs theorem` (`--paranoid`
+  optional) ([guide](theorem/README.md), [rules](theorem/AGENTS.md),
+  [spec](theorem/docs/botge-theorem.tex)).
 - `robotics/` & `robotics/proofs/`: CPU-only MuJoCo emote-compose sidecar and zero-backdoor Lean
   4/SymPy+Z3/mpmath proofs for the 5-DOF compose arm, run via `botge-dev proofs robotics`
   (`--paranoid` optional) ([guide](robotics/README.md), [rules](robotics/AGENTS.md),

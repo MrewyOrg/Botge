@@ -1,0 +1,110 @@
+//! Verifies perceptual `L2` contrast normalization and multi-scale wavelet detail boosting.
+
+#![expect(
+  clippy::indexing_slicing,
+  clippy::missing_panics_doc,
+  reason = "Test assertions inspect fixed-size RGBA pixel slices"
+)]
+
+use super::*;
+
+#[test]
+fn skips_empty_or_mismatched_buffers_and_transparent_or_flat_frames() {
+  let mut scratch = FrameScratch::default();
+  let mut empty = Vec::new();
+  normalize_frame(&mut empty, 0, 1, &mut scratch);
+  normalize_frame(&mut empty, 1, 0, &mut scratch);
+  normalize_frame(&mut empty, usize::MAX, 2, &mut scratch);
+  normalize_frame(&mut empty, usize::MAX / 2, 1, &mut scratch);
+  let mut short = vec![10, 20, 30, 255];
+  normalize_frame(&mut short, 2, 1, &mut scratch);
+  assert_eq!(short, [10, 20, 30, 255]);
+
+  let mut transparent = vec![0; 4 * 4 * 4];
+  normalize_frame(&mut transparent, 4, 4, &mut scratch);
+  assert!(transparent.iter().all(|&byte| byte == 0));
+
+  let flat_orig = [80, 120, 160, 255].repeat(16);
+  let mut flat = flat_orig.clone();
+  normalize_frame(&mut flat, 4, 4, &mut scratch);
+  assert_eq!(flat, flat_orig);
+}
+
+#[test]
+fn lifts_dark_low_contrast_frames_and_boosts_edge_detail_without_touching_alpha() {
+  let mut scratch = FrameScratch::default();
+  // Dark gray gradient with contrast above the flat floor and mean below DARK_LIFT_THRESHOLD.
+  let mut dark = Vec::with_capacity(8 * 8 * 4);
+  for y in 0_u8..8 {
+    for x in 0_u8..8 {
+      let lum = if x < 4 { 20 + y * 4 } else { 55 + y * 4 };
+      dark.extend_from_slice(&[lum, lum, lum, 255]);
+    }
+  }
+  let before = dark.clone();
+  normalize_frame(&mut dark, 8, 8, &mut scratch);
+  assert_ne!(dark, before);
+  assert!(dark.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
+  // Brighter side should have increased relative to before.
+  assert!(dark[4 * 4] > before[4 * 4]);
+
+  // High-contrast bright frame skips gamma lift and contrast scaling (gamma=1, gain=1),
+  // exercising only the wavelet boost branch.
+  let mut bright = Vec::with_capacity(8 * 8 * 4);
+  for _y in 0_u8..8 {
+    for x in 0_u8..8 {
+      if x < 4 {
+        bright.extend_from_slice(&[250, 220, 180, 255]);
+      } else {
+        bright.extend_from_slice(&[10, 10, 10, 255]);
+      }
+    }
+  }
+  let before_bright = bright.clone();
+  normalize_frame(&mut bright, 8, 8, &mut scratch);
+  assert_ne!(bright, before_bright);
+  assert!(bright.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
+
+  // Mid-tone low-contrast frame (mu >= 0.28, sigma < TARGET_SIGMA) skips dark lift but scales contrast.
+  let mut mid = Vec::with_capacity(8 * 8 * 4);
+  for _y in 0_u8..8 {
+    for x in 0_u8..8 {
+      if x < 4 {
+        mid.extend_from_slice(&[95, 95, 95, 255]);
+      } else {
+        mid.extend_from_slice(&[140, 140, 140, 255]);
+      }
+    }
+  }
+  let before_mid = mid.clone();
+  normalize_frame(&mut mid, 8, 8, &mut scratch);
+  assert_ne!(mid, before_mid);
+  assert!(mid[4 * 4] > before_mid[4 * 4]);
+}
+
+#[test]
+fn handles_saturated_highlights_and_transparent_surround() {
+  let mut scratch = FrameScratch::default();
+  // Mix of very dark pixels and highly saturated bright red so linear rescaling triggers max_ch > 1.0.
+  let mut frame = vec![0_u8; 8 * 8 * 4];
+  for y in 2..6 {
+    for x in 2..6 {
+      let idx = (y * 8 + x) * 4;
+      if x < 4 {
+        frame[idx..idx + 4].copy_from_slice(&[15, 2, 2, 255]);
+      } else {
+        frame[idx..idx + 4].copy_from_slice(&[255, 10, 10, 255]);
+      }
+    }
+  }
+  // Keep a small alpha pixel in the corner to check exact alpha preservation.
+  frame[3] = 128;
+  frame[0..3].copy_from_slice(&[100, 100, 100]);
+  let orig_alphas: Vec<u8> = frame.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
+  normalize_frame(&mut frame, 8, 8, &mut scratch);
+  let new_alphas: Vec<u8> = frame.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
+  assert_eq!(new_alphas, orig_alphas);
+  // Very linear dark channel check (covers linear_to_srgb linear segment too).
+  assert!(linear_to_srgb(0.001) < 0.02);
+  assert!(srgb_to_linear(0.02) < 0.005);
+}

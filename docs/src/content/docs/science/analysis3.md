@@ -16,7 +16,7 @@ Discord slash command, no Python sidecar, no Rust crate, and no numerical certif
 
 ```mermaid
 flowchart LR
-  tex["analysis3/docs/botge-analysis3.tex"] --> lean["BotgeAnalysis3Lean (5,152 thm, 903 def)"]
+  tex["analysis3/docs/botge-analysis3.tex"] --> lean["BotgeAnalysis3Lean (5,338 thm, 930 def)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> analysis3/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -24,9 +24,10 @@ flowchart LR
 
 ## Formalized parts & capstone
 
-- **Part 0 — Real-Variable Core (Theorems 0.1–0.4)**: Layer-cake formula and Marcinkiewicz
+- **Part 0 — Real-Variable Core (Theorems 0.1–0.5)**: Layer-cake formula and Marcinkiewicz
   interpolation, Young, Minkowski, and Khintchine inequalities, periodic Hardy–Littlewood maximal
-  theorem, and Hilbert-valued Calderón–Zygmund decomposition and singular integrals.
+  theorem, Hilbert-valued Calderón–Zygmund decomposition and singular integrals, and Calderón–Mellin
+  unitary-flow duality and ergodic pinching.
 - **Part I — Periodic Distributions & Littlewood–Paley Theory (Theorems 1.1–1.4 + Cor. 1.3c)**:
   Periodic distributions and multidimensional Poisson summation, smooth dyadic partitions and
   Bernstein inequalities, sharp `⌊n/2⌋ + 1` toroidal Mihlin–Hörmander multipliers with bounded Riesz
@@ -51,7 +52,7 @@ flowchart LR
 The specification ([Dark PDF](/Botge/papers/botge-analysis3.pdf) ·
 [Light PDF](/Botge/papers/botge-analysis3-light.pdf) ·
 [botge-analysis3.tex](https://github.com/MrewyOrg/Botge/blob/main/analysis3/docs/botge-analysis3.tex))
-maps all 20 `.tex` labels (19 theorems plus `cor:riesz-transforms`) to 20 audited Lean theorem
+maps all 21 `.tex` labels (20 theorems plus `cor:riesz-transforms`) to 21 audited Lean theorem
 declarations in `BotgeAnalysis3Lean.AuditAxioms.texLabels` and `analysis3/proofs/spec.json`,
 cross-checked by `scripts/botge_dev/proofs/analysis3_tex.py`.
 
