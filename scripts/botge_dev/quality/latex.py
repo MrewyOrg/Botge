@@ -36,12 +36,7 @@ TEX_FILES = (
     'pqc/docs/botge-pqc.tex',
 )
 
-CHRISTMAS_TEX_FILES = (
-    'analysis/docs/botge-analysis-book.tex',
-    'analysis2/docs/botge-analysis2-book.tex',
-    'analysis3/docs/botge-analysis3.tex',
-    'analysis3/docs/botge-analysis3-book.tex',
-)
+CHRISTMAS_TEX_FILES = TEX_FILES
 
 REQUIRED_PREAMBLE = (
     r'\RequirePackage[l2tabu, orthodox]{nag}',
@@ -537,15 +532,17 @@ def check_latex(
         for rel in selected:
             tex_file = root / rel
             _check_one_tex(tex_file, ctx)
-            if not skip_christmas and rel in CHRISTMAS_TEX_FILES:
+            if not skip_christmas:
                 _check_christmas_variant(tex_file, ctx)
 
         expected_by_dir: dict[Path, list[str]] = {}
         for rel in TEX_FILES:
             tex_path = root / rel
-            expected = [f'{tex_path.stem}.pdf', f'{tex_path.stem}.tex']
-            if rel in CHRISTMAS_TEX_FILES:
-                expected.append(f'{tex_path.stem}-christmas.pdf')
+            expected = [
+                f'{tex_path.stem}.pdf',
+                f'{tex_path.stem}.tex',
+                f'{tex_path.stem}-christmas.pdf',
+            ]
             expected_by_dir.setdefault(tex_path.parent, []).extend(expected)
         selected_dirs = {(root / rel).parent for rel in selected}
         for doc_dir, expected in expected_by_dir.items():

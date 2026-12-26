@@ -7,6 +7,7 @@ module
 
 public import BotgeTheoremLean.OverlayCore
 public import BotgeTheoremLean.BotgeTheorem
+public import BotgeTheoremLean.Normalization
 public import BotgeTheoremLean.Paper
 
 /-!
@@ -14,5 +15,6 @@ public import BotgeTheoremLean.Paper
 
 Root library module publicly re-exporting the Lean 4 formalization of the Botge Theorem
 (multi-scale `(base, overlay)` compositing, Mellin unitary-flow duality, sharp `√2` energy
-stability, flat-vs-multi-scale dichotomy, and iterated ergodic pinching on `𝕋ⁿ`).
+stability, flat-vs-multi-scale dichotomy, iterated ergodic pinching, weighted multi-scale wavelet
+detail boost, and shadow-safe perceptual `L²` contrast normalization on `𝕋ⁿ`).
 -/

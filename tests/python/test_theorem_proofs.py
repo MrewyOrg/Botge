@@ -53,6 +53,7 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
     modules = theorem_check.leanchecker_modules(REPO)
     assert 'BotgeTheoremLean.OverlayCore' in modules
     assert 'BotgeTheoremLean.BotgeTheorem' in modules
+    assert 'BotgeTheoremLean.Normalization' in modules
     assert 'BotgeTheoremLean.Paper' in modules
     assert 'BotgeTheoremLean.ExportSpec' not in modules
     assert 'BotgeTheoremLean.AuditAxioms' not in modules

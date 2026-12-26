@@ -13,10 +13,12 @@
   pdftitle={The Botge Theorem: Multi-Scale Compositing on the n-Torus},%
   pdfauthor={The Botge Project},%
   pdfsubject={Multi-scale Porter-Duff compositing, Calderon-Mellin unitary-flow duality, %
-    sharp energy stability, flat-vs-multi-scale dichotomy, and iterated ergodic pinching %
+    sharp energy stability, flat-vs-multi-scale dichotomy, iterated ergodic pinching, %
+    weighted wavelet detail boost, and shadow-safe perceptual L2 contrast normalization %
     on the unit n-torus},%
   pdfkeywords={Calderon reproducing formula, Mellin transform, Porter-Duff compositing, %
-    unitary flow, spectral pinching, harmonic analysis, torus, formal verification, Lean 4}%
+    unitary flow, spectral pinching, wavelet detail boost, contrast normalization, %
+    harmonic analysis, torus, formal verification, Lean 4}%
 }
 
 \newcommand{\N}{\mathbb{N}}
@@ -25,6 +27,8 @@
 \newcommand{\C}{\mathbb{C}}
 \newcommand{\T}{\mathbb{T}}
 \newcommand{\Bop}{\mathcal{B}}
+\newcommand{\Dop}{\mathcal{D}}
+\newcommand{\Wop}{\mathcal{W}}
 \newcommand{\Mellin}{\mathcal{M}}
 \newcommand{\Pinch}{\mathcal{P}}
 \newcommand{\ip}[2]{\langle#1,#2\rangle}
@@ -46,13 +50,24 @@ across all continuous scales \( t \in (0, \infty) \) through a unit-energy admis
 wavelet \( \psi \) yields an exact Mellin\textendash{}unitary-flow duality, endpoint and swap
 symmetries, a sharp \( \sqrt{2} \) energy stability bound, an exact dichotomy characterizing
 when multi-scale compositing collapses to flat compositing, and strong convergence of iterated
-channel averaging to equal-frequency spectral pinching. The entire proof is formalized without
-backdoors in Lean~4~\cite{deMouraUllrich2021,Mathlib2020} atop the
-Calder\'on\textendash{}Mellin engine of Botge Analysis Book~Three, using only the standard
-axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+channel averaging to equal-frequency spectral pinching. We accompany this identity with two
+single-input normalization theorems: a weighted multi-scale wavelet detail boost operator
+\( \Wop_{\psi,w} \) with exact weak scale-integral duality and sharp operator bounds, and a
+shadow-safe perceptual \( L^2 \) contrast normalization combining concave shadow lifting with
+an endpoint-anchored variance expansion. All three theorems are formalized without backdoors in
+Lean~4~\cite{deMouraUllrich2021,Mathlib2020} atop the Calder\'on\textendash{}Mellin engine of
+Botge Analysis Book~Three, using only \texttt{propext}, \texttt{Classical.choice}, and
+\texttt{Quot.sound}.
 \end{abstract}
 
-\section{Setup and Notation}
+\clearpage
+\tableofcontents
+\clearpage
+
+\phantomsection{}
+\section*{Notation}
+\addcontentsline{toc}{section}{Notation}
+\markboth{Notation}{}
 
 Let \( \T^n = {(\R/\Z)}^n \) carry its normalized Haar probability measure, and let
 \( H = L^2(\T^n, \C) \) with orthonormal Fourier basis
@@ -94,6 +109,30 @@ L^{i\omega} A L^{-i\omega} v \,\mathrm{d}\omega \) for the twisted Calder\'on\te
 channel and \( \Pinch_L(A) = \sum_{\lambda > 0} P_\lambda A P_\lambda \) for the
 equal-frequency spectral pinching on \( {(\ker L)}^\perp \).
 
+For single-input normalization, a \emph{detail weight} is a strongly measurable function
+\( w : (0, \infty) \to [0, W] \) with uniform upper bound \( W \ge 0 \). Its spectral
+multiplier is
+\[
+  m_{\psi,w}(r) \coloneqq \int_0^\infty w(t)\,\abs{\psi(tr)}^2\,\frac{\mathrm{d}t}{t}
+  \quad (r > 0), \qquad m_{\psi,w}(0) \coloneqq 0,
+\]
+defining the diagonal operator \( \Dop_{\psi,w} e_k = m_{\psi,w}(\lambda_k) e_k \), the
+boosted wavelet operator \( \Wop_{\psi,w} \coloneqq P_0^\perp + \Dop_{\psi,w} \), and the
+boosted composite \( \Bop_{\psi,w}^{\alpha_o}(b, o) \coloneqq
+\Wop_{\psi,w}\bigl(\Bop_\psi^{\alpha_o}(b, o)\bigr) \).
+
+For luminance normalization on \( [0, 1] \), define the concave \emph{shadow lift}
+\( \Gamma_\gamma(y) \coloneqq y^\gamma \) for \( 0 < \gamma \le 1 \). A \emph{contrast
+taper window} is a continuous function \( \omega : [0, 1] \to [0, 1] \) with
+\( \omega(0) = \omega(1) = 0 \). Given a gain \( g \ge 1 \) and anchor \( \mu \in \R \), the
+endpoint-anchored contrast curve and composite normalization map are
+\[
+  C_{\omega,g,\mu}(y) \coloneqq y + (g - 1)(y - \mu)\omega(y),
+  \qquad
+  T_{\omega,\gamma,g,\mu}(y) \coloneqq C_{\omega,g,\mu}\bigl(\Gamma_\gamma(y)\bigr).
+\]
+
+\clearpage
 \section{Main Theorem}
 
 \begin{theorem}[The Botge Theorem]\label{thm:botge-theorem}
@@ -101,16 +140,17 @@ Let \( n \in \N \), let \( \psi \) be a unit-energy admissible spectral wavelet
 (\( C_\psi = 1 \)), and let \( \alpha_o : \T^n \to [0, 1] \) be a measurable opacity field
 almost everywhere. Then:
 \begin{enumerate}
+\setlength{\itemsep}{1.5pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}
   \item \textbf{Mellin\textendash{}unitary-flow duality and strong convergence.}
-    For all \( b, o, u \in L^2(\T^n, \C) \),
-    \[
+    For all \( b, o \in L^2(\T^n, \C) \),
+    \begin{align*}
       \Bop_\psi^{\alpha_o}(b, o)
-      = \int_0^\infty \psi_t^* * \bigl(\psi_t * b \oplus_{\alpha_o} \psi_t * o\bigr)
-        \,\frac{\mathrm{d}t}{t}
-      = \frac{1}{2\pi} \int_{-\infty}^{\infty} \abs{\Mellin\psi(i\omega)}^2 \,
+      &= \int_0^\infty \psi_t^* * \bigl(\psi_t * b \oplus_{\alpha_o} \psi_t * o\bigr)
+        \,\frac{\mathrm{d}t}{t} \\
+      &= \frac{1}{2\pi} \int_{-\infty}^{\infty} \abs{\Mellin\psi(i\omega)}^2 \,
         L^{i\omega} \bigl(L^{-i\omega} b \oplus_{\alpha_o} L^{-i\omega} o\bigr)
         \,\mathrm{d}\omega,
-    \]
+    \end{align*}
     understood both weakly against every \( u \in L^2(\T^n, \C) \) and as the strong
     \( L^2 \)-limit of the truncated Bochner integrals over \( [{(N+1)}^{-1}, N+1] \) as
     \( N \to \infty \).
@@ -177,29 +217,175 @@ Part~(6) rescales \( t e^{-t} \) (energy \( 1/4 \)) by a factor of \( 2 \), givi
 \( C_{\psi_0} = 4 \cdot \frac{1}{4} = 1 \).
 \end{proof}
 
+\clearpage
+\section{Single-Input Normalization Theorems}
+
+The two results below formalize the scale-weighted detail enhancement and perceptual luminance
+normalization that act even when only a single layer is present.
+
+\begin{theorem}[Weighted Multi-Scale Wavelet Detail Boost]\label{thm:botge-wavelet-boost}
+Let \( n \in \N \), let \( \psi \) be a unit-energy admissible spectral wavelet
+(\( C_\psi = 1 \)), let \( w : (0, \infty) \to [0, W] \) be a detail weight with bound
+\( W \ge 0 \), and let \( \alpha_o : \T^n \to [0, 1] \) be a measurable opacity field almost
+everywhere. Then:
+\begin{enumerate}
+\setlength{\itemsep}{1.5pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}
+  \item \textbf{Self-adjointness and zero-weight recovery.}
+    The operator \( \Wop_{\psi,w} \) is self-adjoint on \( L^2(\T^n, \C) \). When
+    \( w \equiv 0 \), \( \Wop_{\psi,0} = P_0^\perp \) and
+    \( \Bop_{\psi,0}^{\alpha_o}(b, o) = \Bop_\psi^{\alpha_o}(b, o) \) for all
+    \( b, o \in L^2(\T^n, \C) \).
+  \item \textbf{Sharp Hilbert-space norm bounds.}
+    For every \( x \in L^2(\T^n, \C) \),
+    \[
+      \norm{P_0^\perp x}_{L^2}
+      \le \norm{\Wop_{\psi,w} x}_{L^2}
+      \le (1 + W)\norm{x}_{L^2}.
+    \]
+  \item \textbf{Weak scale-integral representation.}
+    For all \( u, v \in L^2(\T^n, \C) \),
+    \[
+      \int_0^\infty \bigl(1 + w(t)\bigr)\,
+        \ip{\psi(tL) u}{\psi(tL) v}\,\frac{\mathrm{d}t}{t}
+      = \ip{u}{\Wop_{\psi,w} v}.
+    \]
+  \item \textbf{Boosted compositing energy stability.}
+    Whenever \( c_0, c_1 \ge 0 \) satisfy \( 1 - \alpha_o \le c_0 \) and \( \alpha_o \le c_1 \)
+    almost everywhere, every \( (b, o) \in {L^2(\T^n, \C)}^2 \) obeys
+    \[
+      \norm{\Bop_{\psi,w}^{\alpha_o}(b, o)}_{L^2}^2
+      \le {(1 + W)}^2 \bigl(c_0 \norm{b}_{L^2}^2 + c_1 \norm{o}_{L^2}^2\bigr)
+      \le {(1 + W)}^2 \bigl(\norm{b}_{L^2}^2 + \norm{o}_{L^2}^2\bigr).
+    \]
+  \item \textbf{Two-band witness.}
+    For any \( \varepsilon_1, \varepsilon_2 \ge 0 \) and intervals \( [a_1, b_1], [a_2, b_2] \),
+    the weight
+    \( w(t) = \varepsilon_1 \mathbf{1}_{[a_1, b_1]}(t)
+      + \varepsilon_2 \mathbf{1}_{[a_2, b_2]}(t) \)
+    is a detail weight with bound \( W = \varepsilon_1 + \varepsilon_2 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since \( 0 \le w(t) \le W \) and \( C_\psi = 1 \), log-scale translation invariance gives
+\( 0 \le m_{\psi,w}(r) \le W \cdot C_\psi = W \) for all \( r > 0 \), while
+\( m_{\psi,w}(0) = 0 \). Because \( m_{\psi,w} \) is real-valued, the diagonal operator
+\( \Dop_{\psi,w} \) and hence \( \Wop_{\psi,w} = P_0^\perp + \Dop_{\psi,w} \) are bounded
+and self-adjoint. Setting \( w \equiv 0 \) forces \( m_{\psi,0} \equiv 0 \), so
+\( \Wop_{\psi,0} = P_0^\perp \); since \( \Bop_\psi^{\alpha_o}(b, o) \) lies in the range
+of \( P_0^\perp \), we obtain \( \Bop_{\psi,0}^{\alpha_o}(b, o) = \Bop_\psi^{\alpha_o}(b, o) \).
+
+For Part~(2), on every nonzero mode \( k \ne 0 \) the multiplier of \( \Wop_{\psi,w} \) is
+\( 1 + m_{\psi,w}(\lambda_k) \in [1, 1 + W] \), and on \( k = 0 \) it is \( 0 \).
+Parseval's identity therefore yields
+\( \norm{P_0^\perp x}_{L^2}^2 \le \norm{\Wop_{\psi,w} x}_{L^2}^2 \le {(1 + W)}^2 \norm{x}_{L^2}^2 \).
+
+For Part~(3), Tonelli's theorem on the countable support of \( {\{\ip{e_k}{x}\}}_{k \in \Z^n} \)
+gives the diagonal energy identity
+\( \int_0^\infty w(t)\,\norm{\psi(tL) x}_{L^2}^2\,\frac{\mathrm{d}t}{t}
+= \ip{x}{\Dop_{\psi,w} x} \), dominated by \( W \int_0^\infty \norm{\psi(tL) x}_{L^2}^2\,
+\frac{\mathrm{d}t}{t} = W \norm{P_0^\perp x}_{L^2}^2 \). Complex polarization extends this to
+all pairs \( (u, v) \), and adding the unit-energy Calder\'on identity
+\( \int_0^\infty \ip{\psi(tL) u}{\psi(tL) v}\,\frac{\mathrm{d}t}{t} = \ip{u}{P_0^\perp v} \)
+produces the claimed formula. Part~(4) combines the operator bound of Part~(2) with Part~(3)
+of~\Cref{thm:botge-theorem}, and Part~(5) follows directly from the triangle inequality on
+indicator functions.
+\end{proof}
+
+\clearpage
+\begin{theorem}[Shadow-Safe Perceptual \( L^2 \) Contrast Normalization]\label{thm:botge-contrast-norm}
+Let \( n \in \N \), let \( \alpha_o : \T^n \to [0, 1] \) be a measurable opacity field almost
+everywhere, let \( \omega : [0, 1] \to [0, 1] \) be a contrast taper window, and let
+\( L : \T^n \to [0, 1] \) be strongly measurable almost everywhere. For any
+\( 0 < \gamma \le 1 \), \( g \ge 1 \), and \( \mu \in \R \), set
+\( L_1(x) \coloneqq \Gamma_\gamma(L(x)) \) and define the alpha-weighted \( L^2 \) variances
+\begin{align*}
+  V_1 &\coloneqq \int_{\T^n} \alpha_o(x)\,{\bigl(L_1(x) - \mu\bigr)}^2\,\mathrm{d}x, \\
+  V_2 &\coloneqq \int_{\T^n} \alpha_o(x)\,
+    {\bigl(T_{\omega,\gamma,g,\mu}(L(x)) - \mu\bigr)}^2\,\mathrm{d}x.
+\end{align*}
+Then:
+\begin{enumerate}
+\setlength{\itemsep}{1.5pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}
+  \item \textbf{Endpoint preservation.}
+    \( T_{\omega,\gamma,g,\mu}(0) = 0 \) and \( T_{\omega,\gamma,g,\mu}(1) = 1 \).
+  \item \textbf{Monotone shadow lift.}
+    \( \Gamma_\gamma \) is strictly increasing on \( [0, 1] \), and
+    \( L(x) \le L_1(x) \le 1 \) with \( L_1(x) \ge 0 \) almost everywhere on \( \T^n \).
+  \item \textbf{Alpha-weighted \( L^2 \) variance expansion.}
+    \( V_1 \le V_2 \le g^2 V_1 \).
+  \item \textbf{Order and range preservation for the sine window.}
+    For \( \omega_{\sin}(y) \coloneqq \sin(\pi y) \), whenever \( (g - 1)\pi < 1 \) and
+    \( \mu \in [0, 1] \), the composite map \( T_{\omega_{\sin},\gamma,g,\mu} \) is strictly
+    increasing on \( [0, 1] \) and maps \( [0, 1] \) into \( [0, 1] \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since \( \gamma > 0 \), \( \Gamma_\gamma(0) = 0 \) and \( \Gamma_\gamma(1) = 1 \); since
+\( \omega(0) = \omega(1) = 0 \), \( C_{\omega,g,\mu}(0) = 0 \) and \( C_{\omega,g,\mu}(1) = 1 \),
+giving Part~(1). Part~(2) follows from strict monotonicity of \( y \mapsto y^\gamma \) on
+\( [0, 1] \) and \( y = y^1 \le y^\gamma \) for \( 0 < y \le 1 \) and \( \gamma \le 1 \).
+
+For Part~(3), write
+\( C_{\omega,g,\mu}(y) - \mu = \bigl(1 + (g - 1)\omega(y)\bigr)(y - \mu) \).
+Because \( g - 1 \ge 0 \) and \( 0 \le \omega(y) \le 1 \), we have
+\( 1 \le 1 + (g - 1)\omega(y) \le g \), and squaring gives
+\( {(y - \mu)}^2 \le {(C_{\omega,g,\mu}(y) - \mu)}^2 \le g^2 {(y - \mu)}^2 \).
+Composing with \( L_1 \) (using the continuous clamp \( y \mapsto \max(0, \min(1, y)) \) to
+establish measurability), multiplying by \( \alpha_o(x) \ge 0 \), and integrating over
+\( \T^n \) yields \( V_1 \le V_2 \le g^2 V_1 \).
+
+For Part~(4), the derivative of \( C_{\omega_{\sin},g,\mu} \) is
+\[
+  C_{\omega_{\sin},g,\mu}'(y)
+  = 1 + (g - 1)\bigl(\sin(\pi y) + (y - \mu)\pi\cos(\pi y)\bigr).
+\]
+On \( (0, 1) \), \( \sin(\pi y) \ge 0 \), \( \abs{y - \mu} \le 1 \), and
+\( \abs{\cos(\pi y)} \le 1 \), so
+\( C_{\omega_{\sin},g,\mu}'(y) \ge 1 - (g - 1)\pi > 0 \).
+Hence \( C_{\omega_{\sin},g,\mu} \) is strictly increasing on \( [0, 1] \) and preserves
+endpoints, so it maps \( [0, 1] \) into \( [0, 1] \). Composing with the strictly increasing
+self-map \( \Gamma_\gamma : [0, 1] \to [0, 1] \) completes the proof.
+\end{proof}
+
+\begin{remark*}
+Both \( \omega(y) = \sqrt{\sin(\pi y)} \) and \( \omega_{\sin}(y) = \sin(\pi y) \) satisfy
+the contrast taper window axioms (Parts~1\textendash{}3). The strict-monotonicity
+threshold in Part~(4) is \( g < 1 + 1/\pi \approx 1.318 \).
+\end{remark*}
+
+\clearpage
 \section{Formal Proof Inventory}
 
 Table~\ref{tab:lean-xref} records the 1-to-1 correspondence between this specification and the
 audited Lean~4 package \texttt{BotgeTheoremLean} (compiled against
 \texttt{BotgeAnalysis3Lean} on Lean~\texttt{v4.36.0} with \texttt{trustLevel:=0}).
 
-\begin{table}[ht]
+\begin{table}[!ht]
 \centering
-\small
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}lll@{}}
 \toprule
 Specification & Lean module & Audited declaration \\
 \midrule
 {\Cref{thm:botge-theorem}} & \texttt{BotgeTheoremLean.BotgeTheorem} &
   \texttt{thm\_botge\_theorem} \\
+{\Cref{thm:botge-wavelet-boost}} & \texttt{BotgeTheoremLean.Normalization} &
+  \texttt{thm\_botge\_wavelet\_boost} \\
+{\Cref{thm:botge-contrast-norm}} & \texttt{BotgeTheoremLean.Normalization} &
+  \texttt{thm\_botge\_contrast\_norm} \\
 \bottomrule
 \end{tabular}
-\caption{Cross-reference between the theorem label in this specification and the audited
-Lean~4 declaration in \texttt{BotgeTheoremLean.Paper} and
+\caption{Cross-reference between theorem labels in this specification and the audited
+Lean~4 declarations in \texttt{BotgeTheoremLean.Paper} and
 \texttt{theorem/proofs/spec.json}.}\label{tab:lean-xref}
 \end{table}
 
 \clearpage
+\phantomsection{}
+\addcontentsline{toc}{section}{References}
 \begin{thebibliography}{99}
 \setlength{\itemsep}{1.5pt}
 \setlength{\parsep}{0pt}

@@ -31,6 +31,12 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 def texLabels : List (String × List Name) := [
   ("thm:botge-theorem", [
     `BotgeTheoremLean.thm_botge_theorem
+  ]),
+  ("thm:botge-wavelet-boost", [
+    `BotgeTheoremLean.thm_botge_wavelet_boost
+  ]),
+  ("thm:botge-contrast-norm", [
+    `BotgeTheoremLean.thm_botge_contrast_norm
   ])
 ]
 

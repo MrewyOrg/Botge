@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
-  "required_theorems": ["BotgeTheoremLean.thm_botge_theorem"],
-  "theorems": [{ "tex": "thm:botge-theorem", "lean": "BotgeTheoremLean.thm_botge_theorem" }]
+  "required_theorems": [
+    "BotgeTheoremLean.thm_botge_theorem",
+    "BotgeTheoremLean.thm_botge_wavelet_boost",
+    "BotgeTheoremLean.thm_botge_contrast_norm"
+  ],
+  "theorems": [
+    { "tex": "thm:botge-theorem", "lean": "BotgeTheoremLean.thm_botge_theorem" },
+    { "tex": "thm:botge-wavelet-boost", "lean": "BotgeTheoremLean.thm_botge_wavelet_boost" },
+    { "tex": "thm:botge-contrast-norm", "lean": "BotgeTheoremLean.thm_botge_contrast_norm" }
+  ]
 }

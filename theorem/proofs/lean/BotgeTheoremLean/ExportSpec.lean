@@ -17,10 +17,16 @@ def specJson : String :=
   "{\n" ++
   "  \"schema_version\": 1,\n" ++
   "  \"required_theorems\": [\n" ++
-  "    \"BotgeTheoremLean.thm_botge_theorem\"\n" ++
+  "    \"BotgeTheoremLean.thm_botge_theorem\",\n" ++
+  "    \"BotgeTheoremLean.thm_botge_wavelet_boost\",\n" ++
+  "    \"BotgeTheoremLean.thm_botge_contrast_norm\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
-  "    {\"tex\": \"thm:botge-theorem\", \"lean\": \"BotgeTheoremLean.thm_botge_theorem\"}\n" ++
+  "    {\"tex\": \"thm:botge-theorem\", \"lean\": \"BotgeTheoremLean.thm_botge_theorem\"},\n" ++
+  "    {\"tex\": \"thm:botge-wavelet-boost\", " ++
+  "\"lean\": \"BotgeTheoremLean.thm_botge_wavelet_boost\"},\n" ++
+  "    {\"tex\": \"thm:botge-contrast-norm\", " ++
+  "\"lean\": \"BotgeTheoremLean.thm_botge_contrast_norm\"}\n" ++
   "  ]\n" ++
   "}\n"
 
