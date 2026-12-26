@@ -196,9 +196,10 @@ impl Application {
   ///
   /// A `7tv:` token resolves by ID when individual 7TV additions are enabled. Other tokens
   /// resolve against the catalog or Discord media syntax. If any token is unavailable,
-  /// the reply identifies that token and skips the render. A single input without a border
-  /// is sent as the selected provider variant's original attachment. Scale defaults to 2;
-  /// the renderer receives native-size layers rather than the command's provider scale.
+  /// the reply identifies that token and skips the render. Every composition (including single
+  /// unbordered emotes) runs through per-emote normalization, browser-safe WebP timing, and
+  /// clean `Botge` metadata stamping. Scale defaults to 2; the renderer receives native-size
+  /// layers rather than the command's provider scale.
   ///
   /// # Errors
   ///
@@ -225,8 +226,8 @@ impl Application {
   ///
   /// Records are not looked up by name again, so case-insensitive duplicates and names with
   /// spaces render exactly the chosen entries. Sizeless additions are refreshed as in
-  /// [`Self::compose`]; a single record without a border keeps its original attachment, and
-  /// overlays keep their aspect ratio ([`Fit::Natural`]).
+  /// [`Self::compose`]; every composition runs through per-emote normalization, and overlays
+  /// keep their aspect ratio ([`Fit::Natural`]).
   ///
   /// # Errors
   ///
@@ -473,7 +474,7 @@ impl Application {
     self.render_layers(&layers, user, fit, cache).await
   }
 
-  /// Applies the user's border and renders the layers, keeping a lone unbordered original.
+  /// Applies the user's border and renders every layer through per-emote normalization.
   ///
   /// # Errors
   ///
@@ -486,14 +487,6 @@ impl Application {
     cache: Option<&Url>,
   ) -> Result<Composition> {
     let border = self.border(user).await?;
-    // A single unmodified image can retain its original bytes and timing.
-    if let [layer] = layers
-      && border.is_none()
-    {
-      return Ok(Composition::Image(
-        rendering::original(self.client.http(), layer, cache).await?,
-      ));
-    }
     let image = rendering::compose(
       self.client.http(),
       layers,

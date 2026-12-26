@@ -9,7 +9,7 @@
 use anyhow::Result;
 use tokio::fs;
 
-use super::super::render;
+use super::super::{AssetEncoding, render};
 use super::*;
 
 #[test]
@@ -18,12 +18,14 @@ fn fits_extreme_aspect_ratios_without_integer_overflow() {
     width: 1,
     height: 2_097_152,
     frames: 1,
+    frame_delays: Vec::new(),
   };
   assert_eq!(tall.fit(2_097_152, 2048), (1, 2_097_152));
   let wide = Dimensions {
     width: 2_097_152,
     height: 1,
     frames: 1,
+    frame_delays: Vec::new(),
   };
   assert_eq!(wide.fit(2048, 2048), (2048, 1));
 }
@@ -42,11 +44,14 @@ async fn bounds_mixed_native_sizes_and_border_padding() -> Result<()> {
           width,
           height,
           frames: 1,
+          frame_delays: Vec::new(),
         },
         duration_ms: None,
         path: path.clone(),
         overlay: false,
         webp_animation: None,
+        encoding: AssetEncoding::Encoded,
+        frame_delays: Vec::new(),
       })
       .collect();
     for border in [None, Some(0x00ff_7700)] {

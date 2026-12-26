@@ -54,11 +54,14 @@ async fn rejects_decoder_memory_and_animation_work_before_starting_ffmpeg() -> R
           width: 2048,
           height: 2048,
           frames,
+          frame_delays: Vec::new(),
         },
         duration_ms: Some(5000),
         path: directory.path().join(format!("missing-{index}.png")),
         overlay: false,
         webp_animation: None,
+        encoding: AssetEncoding::Encoded,
+        frame_delays: Vec::new(),
       })
       .collect();
     let result = render(
@@ -343,11 +346,14 @@ async fn renders_static_webp_and_reports_inaccessible_output_and_invalid_inputs(
       width: 1,
       height: 1,
       frames: 1,
+      frame_delays: Vec::new(),
     },
     duration_ms: None,
     path: png,
     overlay: false,
     webp_animation: None,
+    encoding: AssetEncoding::Encoded,
+    frame_delays: Vec::new(),
   };
   let options = RenderOptions {
     size_pixels: None,
@@ -465,11 +471,14 @@ async fn rejects_aggregate_input_bytes_and_propagates_encoder_failures() -> Resu
       width: 1,
       height: 1,
       frames: 1,
+      frame_delays: Vec::new(),
     },
     path: directory.path().join("absent.png"),
     duration_ms: None,
     overlay: false,
     webp_animation: None,
+    encoding: AssetEncoding::Encoded,
+    frame_delays: Vec::new(),
   };
   let error = render(
     directory.path(),
@@ -839,11 +848,14 @@ fn grid_budget_counts_every_animation_frame() {
       width: 2048,
       height: 2048,
       frames,
+      frame_delays: Vec::new(),
     },
     duration_ms: None,
     path: PathBuf::new(),
     overlay: false,
     webp_animation: None,
+    encoding: AssetEncoding::Encoded,
+    frame_delays: Vec::new(),
   };
   assert!(within_still_budget(&[asset(1), asset(1)]));
   // One frame fits the canvas budget, but 100 frames exceed the animation work budget.
@@ -906,16 +918,19 @@ async fn renders_static_and_animated_sprites_and_rejects_invalid_downloads() -> 
     width: 64,
     height: 64,
     frames: 1,
+    frame_delays: Vec::new(),
   }));
   assert!(!sprite_within_budget(&Dimensions {
     width: 4097,
     height: 4097,
     frames: 1,
+    frame_delays: Vec::new(),
   }));
   assert!(!sprite_within_budget(&Dimensions {
     width: 2048,
     height: 2048,
     frames: 100,
+    frame_delays: Vec::new(),
   }));
 
   let png = std::sync::Arc::new(crate::tests::png_pixel()?);
@@ -1026,5 +1041,246 @@ async fn renders_static_and_animated_sprites_and_rejects_invalid_downloads() -> 
     .err()
     .context("expected a corrupt image to fail")?;
   assert!(error.to_string().contains("pixel limit"), "{error}");
+  Ok(())
+}
+
+#[tokio::test]
+#[expect(
+  clippy::too_many_lines,
+  reason = "Covers single static PNG, fast-path WebP, deduped WebP, animated GIF, and decoder error"
+)]
+async fn normalizes_single_static_and_animated_emotes_with_metadata_and_dedup() -> Result<()> {
+  let overlay = STANDARD.decode(ANIMATED_OVERLAY)?;
+  // Build a 3-frame WebP with two identical leading frames ([40, 60, 80] -> [100, 80]).
+  let chunks: Vec<([u8; 4], Vec<u8>)> = webp::webp_chunks(&overlay)
+    .filter_map(|(tag, range)| overlay.get(range).map(|p| (tag, p.to_vec())))
+    .collect();
+  let mut anmf_frames: Vec<Vec<u8>> = chunks
+    .iter()
+    .filter(|(tag, _)| tag == b"ANMF")
+    .map(|(_, data)| data.clone())
+    .collect();
+  let f0 = anmf_frames.first().context("missing frame 0")?.clone();
+  let f2 = anmf_frames.pop().context("missing frame 2")?;
+  let mut dup_webp = Vec::from(b"RIFF\0\0\0\0WEBP".as_slice());
+  for (tag, data) in &chunks {
+    if tag == b"ANMF" {
+      continue;
+    }
+    dup_webp.extend_from_slice(tag);
+    dup_webp.extend_from_slice(&u32::try_from(data.len())?.to_le_bytes());
+    dup_webp.extend_from_slice(data);
+    if data.len() % 2 == 1 {
+      dup_webp.push(0);
+    }
+  }
+  for frame in [&f0, &f0, &f2] {
+    dup_webp.extend_from_slice(b"ANMF");
+    dup_webp.extend_from_slice(&u32::try_from(frame.len())?.to_le_bytes());
+    dup_webp.extend_from_slice(frame);
+    if frame.len() % 2 == 1 {
+      dup_webp.push(0);
+    }
+  }
+  let riff_len = u32::try_from(dup_webp.len() - 8)?;
+  dup_webp
+    .get_mut(4..8)
+    .context("missing riff length")?
+    .copy_from_slice(&riff_len.to_le_bytes());
+  assert!(set_webp_frame_delays(&mut dup_webp, &[40, 60, 80]));
+
+  // Minimal 2-frame looping 1x1 GIF.
+  let mut gif = Vec::new();
+  gif.extend_from_slice(b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\x00\x00\x00\xff\x00");
+  gif.extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00");
+  for color_idx in [0_u8, 1] {
+    gif.extend_from_slice(b"\x21\xf9\x04\x04\x05\x00\x00\x00");
+    gif.extend_from_slice(&[
+      0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0x02, 0x02, color_idx, 0x01, 0x00,
+    ]);
+  }
+  gif.push(0x3b);
+
+  // Static PNG with an upstream tEXt chunk to verify stripping and Software=Botge stamping.
+  let pixel = crate::tests::png_pixel()?;
+  let iend_at = pixel
+    .windows(4)
+    .rposition(|bytes| bytes == b"IEND")
+    .and_then(|pos| pos.checked_sub(4))
+    .context("missing IEND")?;
+  let mut dirty_png = pixel.get(..iend_at).context("truncated png")?.to_vec();
+  let tag_data = b"tEXtComment\0upstream-tag";
+  dirty_png.extend_from_slice(&u32::try_from(tag_data.len() - 4)?.to_be_bytes());
+  dirty_png.extend_from_slice(tag_data);
+  dirty_png.extend_from_slice(&0_u32.to_be_bytes());
+  dirty_png.extend_from_slice(pixel.get(iend_at..).context("truncated iend")?);
+
+  let mut burst = overlay.clone();
+  assert!(set_webp_frame_delays(&mut burst, &[4, 7, 20]));
+  let server = crate::tests::TestServer::start(
+    Router::new()
+      .route(
+        "/7tv/emote/fast/2x.webp",
+        get(move || async move { overlay }),
+      )
+      .route(
+        "/7tv/emote/burst/2x.webp",
+        get(move || async move { burst }),
+      )
+      .route(
+        "/7tv/emote/dup/2x.webp",
+        get(move || async move { dup_webp }),
+      )
+      .route("/7tv/emote/anim/2x.gif", get(move || async move { gif }))
+      .route(
+        "/7tv/emote/png/2x.png",
+        get(move || async move { dirty_png }),
+      ),
+  )
+  .await?;
+  let layer = |id: &str, ext: &str| -> Result<Layer> {
+    let mut emote = botge_test_support::example("Norm", id);
+    emote.image = format!("https://cdn.7tv.app/emote/{id}/2x.{ext}");
+    Layer::emote(&emote).context("invalid fixture layer")
+  };
+  let client = Client::new();
+  let default_opts = || RenderOptions {
+    size_pixels: None,
+    stretch: false,
+    border: None,
+  };
+
+  let fast = compose(
+    &client,
+    &[layer("fast", "webp")?],
+    Some(&server.origin),
+    default_opts(),
+  )
+  .await?;
+  assert_eq!(fast.filename, "emotes.webp");
+  assert_eq!(delays(&fast), [101, 89, 59]);
+  assert_eq!(
+    webp_animation(&fast.bytes).context("missing anim")?.loops,
+    3
+  );
+  assert!(String::from_utf8_lossy(&fast.bytes).contains("xmp:CreatorTool=\"Botge\""));
+
+  // Bordered native-size animated WebP bypasses the fast path and still stamps Botge XMP.
+  let bordered_anim = compose(
+    &client,
+    &[layer("fast", "webp")?],
+    Some(&server.origin),
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: Some(0x0011_2233),
+    },
+  )
+  .await?;
+  assert_eq!(bordered_anim.filename, "emotes.webp");
+  assert!(String::from_utf8_lossy(&bordered_anim.bytes).contains("xmp:CreatorTool=\"Botge\""));
+
+  // Dense burst on the native-size path falls through to encode() retry ([4, 7, 20] -> [11, 20]).
+  let burst_out = compose(
+    &client,
+    &[layer("burst", "webp")?],
+    Some(&server.origin),
+    default_opts(),
+  )
+  .await?;
+  assert_eq!(burst_out.filename, "emotes.webp");
+  assert_eq!(delays(&burst_out), [11, 20]);
+  assert!(String::from_utf8_lossy(&burst_out.bytes).contains("xmp:CreatorTool=\"Botge\""));
+
+  let dedup = compose(
+    &client,
+    &[layer("dup", "webp")?],
+    Some(&server.origin),
+    default_opts(),
+  )
+  .await?;
+  assert_eq!(delays(&dedup), [100, 80]);
+  assert!(String::from_utf8_lossy(&dedup.bytes).contains("xmp:CreatorTool=\"Botge\""));
+
+  let anim_gif = compose(
+    &client,
+    &[layer("anim", "gif")?],
+    Some(&server.origin),
+    default_opts(),
+  )
+  .await?;
+  assert_eq!(anim_gif.filename, "emotes.webp");
+  assert!(String::from_utf8_lossy(&anim_gif.bytes).contains("xmp:CreatorTool=\"Botge\""));
+
+  let cleaned_png = compose(
+    &client,
+    &[layer("png", "png")?],
+    Some(&server.origin),
+    default_opts(),
+  )
+  .await?;
+  assert_eq!(cleaned_png.filename, "emotes.png");
+  let png_text = String::from_utf8_lossy(&cleaned_png.bytes);
+  assert!(!png_text.contains("upstream-tag"));
+  assert!(
+    cleaned_png
+      .bytes
+      .windows(14)
+      .any(|w| w == b"Software\0Botge")
+  );
+
+  // Missing animated source fails cleanly in the decoder stage.
+  let dir = tempfile::tempdir()?;
+  let missing_anim = Asset {
+    info: Dimensions {
+      width: 4,
+      height: 4,
+      frames: 2,
+      frame_delays: vec![50, 50],
+    },
+    duration_ms: Some(100),
+    path: dir.path().join("absent.webp"),
+    overlay: false,
+    webp_animation: None,
+    encoding: AssetEncoding::Encoded,
+    frame_delays: vec![50, 50],
+  };
+  let err = render(dir.path(), &[missing_anim], default_opts())
+    .await
+    .err()
+    .context("missing animated asset accepted")?;
+  assert!(
+    err.to_string().contains("FFmpeg could not decode"),
+    "{err:#}"
+  );
+
+  // Valid 1x1 PNG decoded as a 4x4 animation yields 0 full frames -> empty decoded frames error.
+  let short_png = dir.path().join("short.png");
+  fs::write(&short_png, pixel).await?;
+  let empty_anim = Asset {
+    info: Dimensions {
+      width: 4,
+      height: 4,
+      frames: 1,
+      frame_delays: vec![100],
+    },
+    duration_ms: Some(100),
+    path: short_png,
+    overlay: false,
+    webp_animation: None,
+    encoding: AssetEncoding::Encoded,
+    frame_delays: vec![100],
+  };
+  let err = render(dir.path(), &[empty_anim], default_opts())
+    .await
+    .err()
+    .context("empty animated frame stream accepted")?;
+  assert!(
+    err
+      .to_string()
+      .contains("FFmpeg could not encode normalized emote")
+      || err.to_string().contains("no decoded frames"),
+    "{err:#}"
+  );
   Ok(())
 }
