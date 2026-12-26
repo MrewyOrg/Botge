@@ -25,6 +25,8 @@ TEX_FILES = (
     'analysis/docs/botge-analysis-book.tex',
     'analysis2/docs/botge-analysis2.tex',
     'analysis2/docs/botge-analysis2-book.tex',
+    'analysis3/docs/botge-analysis3.tex',
+    'analysis3/docs/botge-analysis3-book.tex',
     'robotics/docs/botge-robotics.tex',
     'orbital/docs/botge-orbital.tex',
     'pqc/docs/botge-pqc.tex',
@@ -33,6 +35,8 @@ TEX_FILES = (
 CHRISTMAS_TEX_FILES = (
     'analysis/docs/botge-analysis-book.tex',
     'analysis2/docs/botge-analysis2-book.tex',
+    'analysis3/docs/botge-analysis3.tex',
+    'analysis3/docs/botge-analysis3-book.tex',
 )
 
 REQUIRED_PREAMBLE = (

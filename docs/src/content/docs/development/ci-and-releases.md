@@ -49,10 +49,10 @@ manual `workflow_dispatch` runs execute all 21 CI stages unfiltered, including i
 Web/Go, Science/Proofs, and Tooling. `core-proofs` always runs `--paranoid` multi-kernel Lean
 verification, while `main` PRs, weekly schedule runs, and manual dispatches also enable `--paranoid`
 across `quantum-proofs`, `chemistry-proofs`, `analysis-proofs`, `analysis2-proofs`,
-`robotics-proofs`, `orbital-proofs`, and `pqc-proofs`. `_ci-science.yml` runs those seven Mathlib
-suites as one matrix job (sharing the `proofs-rust` `target/release` cache with `--skip-rust-lint`,
-since `_ci-rust.yml` already checks `fmt` and `clippy` workspace-wide; pure-Lean `analysis2` skips
-Rust setup) and all five sidecars as one matrix job calling
+`analysis3-proofs`, `robotics-proofs`, `orbital-proofs`, and `pqc-proofs`. `_ci-science.yml` runs
+those eight Mathlib suites as one matrix job (sharing the `proofs-rust` `target/release` cache with
+`--skip-rust-lint`, since `_ci-rust.yml` already checks `fmt` and `clippy` workspace-wide; pure-Lean
+`analysis2` and `analysis3` skip Rust setup) and all five sidecars as one matrix job calling
 `.venv/bin/botge-dev quality sidecar <name>`. `ios.yml` runs the `xcode-27` preview jobs
 (`iOS lint, tests and coverage` including Lockdown Mode, and `macOS build`) as a standalone advisory
 workflow (`continue-on-error: true`) outside `ci.yml` so `xcode-27` runner shortages or failures
