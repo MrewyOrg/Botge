@@ -1,0 +1,224 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{The Botge Theorem}
+\hypersetup{%
+  pdftitle={The Botge Theorem: Multi-Scale Compositing on the n-Torus},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Multi-scale Porter-Duff compositing, Calderon-Mellin unitary-flow duality, %
+    sharp energy stability, flat-vs-multi-scale dichotomy, and iterated ergodic pinching %
+    on the unit n-torus},%
+  pdfkeywords={Calderon reproducing formula, Mellin transform, Porter-Duff compositing, %
+    unitary flow, spectral pinching, harmonic analysis, torus, formal verification, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\Bop}{\mathcal{B}}
+\newcommand{\Mellin}{\mathcal{M}}
+\newcommand{\Pinch}{\mathcal{P}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{The Botge Theorem:\\Multi-Scale Compositing on the \( n \)-Torus}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We formulate and prove the Botge Theorem, a multi-scale master integral identity for
+Porter\textendash{}Duff two-layer compositing \( b \oplus_{\alpha_o} o = (1 - \alpha_o) b +
+\alpha_o o \) on the unit \( n \)-torus \( \T^n = {(\R/\Z)}^n \). Lifting pointwise blending
+across all continuous scales \( t \in (0, \infty) \) through a unit-energy admissible spectral
+wavelet \( \psi \) yields an exact Mellin\textendash{}unitary-flow duality, endpoint and swap
+symmetries, a sharp \( \sqrt{2} \) energy stability bound, an exact dichotomy characterizing
+when multi-scale compositing collapses to flat compositing, and strong convergence of iterated
+channel averaging to equal-frequency spectral pinching. The entire proof is formalized without
+backdoors in Lean~4~\cite{deMouraUllrich2021,Mathlib2020} atop the
+Calder\'on\textendash{}Mellin engine of Botge Analysis Book~Three, using only the standard
+axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+\end{abstract}
+
+\section{Setup and Notation}
+
+Let \( \T^n = {(\R/\Z)}^n \) carry its normalized Haar probability measure, and let
+\( H = L^2(\T^n, \C) \) with orthonormal Fourier basis
+\( {\{e_k\}}_{k \in \Z^n} \), \( e_k(x) = \prod_{j=1}^n e^{2\pi i k_j x_j} \).
+Set \( L = \sqrt{-\Delta}/(2\pi) \), diagonalized in the Fourier basis with eigenvalues
+\( \lambda_k = \abs{k} = {(\sum_{j=1}^n k_j^2)}^{1/2} \ge 0 \).
+Let \( P_0^\perp \) denote the orthogonal projection onto \( {(\ker L)}^\perp \), i.e., the
+mean-zero subspace spanned by \( \{e_k : k \ne 0\} \).
+
+An \emph{admissible spectral wavelet} is a function \( \psi : \R \to \C \) satisfying
+\( \psi(0) = 0 \), continuity and uniform boundedness on \( (0, \infty) \), integrability of
+the log-scale profile \( u \mapsto \psi(e^u) \) on \( \R \), and positive Calder\'on energy
+\[
+  C_\psi \coloneqq \int_0^\infty \abs{\psi(t)}^2 \,\frac{\mathrm{d}t}{t} > 0.
+\]
+It is \emph{unit-energy} if \( C_\psi = 1 \). Its imaginary-axis Mellin transform is
+\( \Mellin\psi(i\omega) \coloneqq \int_0^\infty t^{i\omega} \psi(t)\,\frac{\mathrm{d}t}{t} \),
+and the associated Mellin density
+\( \rho_\psi(\omega) \coloneqq \abs{\Mellin\psi(i\omega)}^2 / (2\pi C_\psi) \) is a continuous
+probability density on \( \R \).
+
+For a measurable opacity field \( \alpha_o : \T^n \to [0, 1] \) almost everywhere, let
+\( M_{\alpha_o} : H \to H \) be pointwise multiplication by \( \alpha_o \). For any pair
+\( (b, o) \in H \times H \), the flat Porter\textendash{}Duff composition is
+\[
+  b \oplus_{\alpha_o} o \coloneqq (I - M_{\alpha_o}) b + M_{\alpha_o} o,
+\]
+and its multi-scale Botge lift is defined by the strongly convergent Bochner integral
+\[
+  \Bop_\psi^{\alpha_o}(b, o)
+  \coloneqq \frac{1}{C_\psi} \int_0^\infty
+    {\psi(tL)}^* \bigl(\psi(tL) b \oplus_{\alpha_o} \psi(tL) o\bigr)\,\frac{\mathrm{d}t}{t}.
+\]
+In the Fourier picture, \( \psi(tL) \) acts as convolution \( \psi_t * \), and
+\( {\psi(tL)}^* \) acts as adjoint convolution \( \psi_t^* * \).
+For any bounded operator \( A : H \to H \), write
+\( \Phi_{\psi,L}(A) v \coloneqq \int_{-\infty}^{\infty} \rho_\psi(\omega)\,
+L^{i\omega} A L^{-i\omega} v \,\mathrm{d}\omega \) for the twisted Calder\'on\textendash{}Mellin
+channel and \( \Pinch_L(A) = \sum_{\lambda > 0} P_\lambda A P_\lambda \) for the
+equal-frequency spectral pinching on \( {(\ker L)}^\perp \).
+
+\section{Main Theorem}
+
+\begin{theorem}[The Botge Theorem]\label{thm:botge-theorem}
+Let \( n \in \N \), let \( \psi \) be a unit-energy admissible spectral wavelet
+(\( C_\psi = 1 \)), and let \( \alpha_o : \T^n \to [0, 1] \) be a measurable opacity field
+almost everywhere. Then:
+\begin{enumerate}
+  \item \textbf{Mellin\textendash{}unitary-flow duality and strong convergence.}
+    For all \( b, o, u \in L^2(\T^n, \C) \),
+    \[
+      \Bop_\psi^{\alpha_o}(b, o)
+      = \int_0^\infty \psi_t^* * \bigl(\psi_t * b \oplus_{\alpha_o} \psi_t * o\bigr)
+        \,\frac{\mathrm{d}t}{t}
+      = \frac{1}{2\pi} \int_{-\infty}^{\infty} \abs{\Mellin\psi(i\omega)}^2 \,
+        L^{i\omega} \bigl(L^{-i\omega} b \oplus_{\alpha_o} L^{-i\omega} o\bigr)
+        \,\mathrm{d}\omega,
+    \]
+    understood both weakly against every \( u \in L^2(\T^n, \C) \) and as the strong
+    \( L^2 \)-limit of the truncated Bochner integrals over \( [{(N+1)}^{-1}, N+1] \) as
+    \( N \to \infty \).
+  \item \textbf{Endpoint recovery and swap symmetry.}
+    For all \( b, o \in L^2(\T^n, \C) \), setting \( M_{\alpha_o} = 0 \) recovers
+    \( P_0^\perp b \), setting \( M_{\alpha_o} = I \) recovers \( P_0^\perp o \),
+    setting \( o = b \) returns \( P_0^\perp b \) for every opacity field \( \alpha_o \), and
+    swapping \( (b, o) \mapsto (o, b) \) equals inverting the mask
+    \( M_{\alpha_o} \mapsto I - M_{\alpha_o} \).
+  \item \textbf{Sharp \( \sqrt{2} \) energy stability.}
+    Whenever \( c_0, c_1 \ge 0 \) satisfy \( 1 - \alpha_o \le c_0 \) and \( \alpha_o \le c_1 \)
+    almost everywhere, every \( (b, o) \in {L^2(\T^n, \C)}^2 \) obeys
+    \[
+      \norm{\Bop_\psi^{\alpha_o}(b, o)}_{L^2}^2
+      \le c_0 \norm{b}_{L^2}^2 + c_1 \norm{o}_{L^2}^2
+      \le \norm{b}_{L^2}^2 + \norm{o}_{L^2}^2.
+    \]
+  \item \textbf{Exact flat-vs-multi-scale dichotomy.}
+    Multi-scale compositing agrees with flat pixel compositing on mean-zero signals,
+    \[
+      \Bop_\psi^{\alpha_o}(b, o) = P_0^\perp \bigl(P_0^\perp b \oplus_{\alpha_o} P_0^\perp o\bigr)
+      \quad \text{for all } b, o \in L^2(\T^n, \C),
+    \]
+    if and only if \( \alpha_o \) is constant almost everywhere on \( \T^n \).
+  \item \textbf{Iterated ergodic pinching.}
+    For every \( v \in L^2(\T^n, \C) \),
+    \( (\Phi_{\psi,L}^m M_{\alpha_o}) v \to \Pinch_L(M_{\alpha_o}) v \) strongly in
+    \( L^2(\T^n, \C) \) as \( m \to \infty \).
+  \item \textbf{Unit-energy witness.}
+    The normalized heat wavelet \( \psi_0(t) = 2 t e^{-t} \mathbf{1}_{(0, \infty)}(t) \) is
+    admissible with \( C_{\psi_0} = 1 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) applies the Calder\'on\textendash{}Mellin channel identity from Book~Three separately
+to \( A = I - M_{\alpha_o} \) on \( b \) and \( A = M_{\alpha_o} \) on \( o \), then adds the
+two Bochner integrals by linearity~\cite{Calderon1964}. Part~(2) follows from the
+unitality \( \Phi_{\psi,L}(I) = P_0^\perp \) and the algebraic identity
+\( \Bop_\psi^M(b, o) = P_0^\perp b + \Phi_{\psi,L}(M)(o - b) \).
+
+For Part~(3), pointwise convexity of \( z \mapsto \norm{z}^2 \) gives
+\( \norm{(1 - t) z + t w}^2 = (1 - t)\norm{z}^2 + t\norm{w}^2 - t(1 - t)\norm{z - w}^2
+\le (1 - t)\norm{z}^2 + t\norm{w}^2 \) for all \( t \in [0, 1] \) and \( z, w \in \C \).
+Integrating over \( \T^n \) yields
+\( \norm{b \oplus_{\alpha_o} o}_{L^2}^2 \le c_0 \norm{b}_{L^2}^2 + c_1 \norm{o}_{L^2}^2 \).
+Applying this pointwise in \( \omega \) to the unitary conjugates
+\( L^{-i\omega} b, L^{-i\omega} o \), taking square roots, and invoking Minkowski's integral
+inequality with \( \int_\R \rho_\psi(\omega)\,\mathrm{d}\omega = 1 \) yields the bound.
+
+For Part~(4), if \( \alpha_o = c \) a.e., then \( M_{\alpha_o} = cI \) commutes with \( L \)
+and \( P_0^\perp \), so the identity holds immediately. Conversely, setting \( b = 0 \) forces
+\( \Phi_{\psi,L}(M_{\alpha_o}) = P_0^\perp M_{\alpha_o} P_0^\perp \). By the Book~Three
+fixed-point characterization, every off-shell matrix entry
+\( \ip{e_k}{M_{\alpha_o} e_\ell} \) with \( \abs{k} > 0 \), \( \abs{\ell} > 0 \), and
+\( \abs{k} \ne \abs{\ell} \) vanishes. For any \( m \in \Z^n \setminus \{0\} \), choosing
+\( \ell = m \) and \( k = 2m \) satisfies \( \abs{k} = 2\abs{m} \ne \abs{m} = \abs{\ell} \)
+and \( \ell - k = -m \), so the \( m \)-th Fourier coefficient of \( \alpha_o \) vanishes.
+Completeness of the orthonormal Fourier basis in \( L^2(\T^n, \C) \) implies that
+\( \alpha_o \) agrees a.e.\ with its zero-mode constant.
+
+Part~(5) specializes the Book~Three ergodic pinching theorem to \( A = M_{\alpha_o} \).
+Part~(6) rescales \( t e^{-t} \) (energy \( 1/4 \)) by a factor of \( 2 \), giving
+\( C_{\psi_0} = 4 \cdot \frac{1}{4} = 1 \).
+\end{proof}
+
+\section{Formal Proof Inventory}
+
+Table~\ref{tab:lean-xref} records the 1-to-1 correspondence between this specification and the
+audited Lean~4 package \texttt{BotgeTheoremLean} (compiled against
+\texttt{BotgeAnalysis3Lean} on Lean~\texttt{v4.36.0} with \texttt{trustLevel:=0}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Specification & Lean module & Audited declaration \\
+\midrule
+{\Cref{thm:botge-theorem}} & \texttt{BotgeTheoremLean.BotgeTheorem} &
+  \texttt{thm\_botge\_theorem} \\
+\bottomrule
+\end{tabular}
+\caption{Cross-reference between the theorem label in this specification and the audited
+Lean~4 declaration in \texttt{BotgeTheoremLean.Paper} and
+\texttt{theorem/proofs/spec.json}.}\label{tab:lean-xref}
+\end{table}
+
+\clearpage
+\begin{thebibliography}{99}
+\setlength{\itemsep}{1.5pt}
+\setlength{\parsep}{0pt}
+
+\bibitem{Calderon1964}
+A.~P.~Calder\'on,
+\emph{Intermediate spaces and interpolation, the complex method},
+Studia Math.\ \textbf{24} (1964), 113\textendash{}190.
+
+\bibitem{deMouraUllrich2021}
+L.~de~Moura and S.~Ullrich,
+\emph{The Lean~4 theorem prover and programming language},
+in \emph{Proc.\ CADE-28}, LNCS~\textbf{12699}, Springer (2021), 625\textendash{}635.
+
+\bibitem{Mathlib2020}
+The mathlib Community,
+\emph{The Lean mathematical library},
+in \emph{Proc.\ CPP~2020}, ACM (2020), 367\textendash{}381.
+
+\end{thebibliography}
+
+\end{document}

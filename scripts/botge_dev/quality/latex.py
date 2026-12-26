@@ -27,6 +27,7 @@ TEX_FILES = (
     'analysis2/docs/botge-analysis2-book.tex',
     'analysis3/docs/botge-analysis3.tex',
     'analysis3/docs/botge-analysis3-book.tex',
+    'theorem/docs/botge-theorem.tex',
     'robotics/docs/botge-robotics.tex',
     'orbital/docs/botge-orbital.tex',
     'pqc/docs/botge-pqc.tex',

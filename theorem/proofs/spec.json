@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "required_theorems": ["BotgeTheoremLean.thm_botge_theorem"],
+  "theorems": [{ "tex": "thm:botge-theorem", "lean": "BotgeTheoremLean.thm_botge_theorem" }]
+}

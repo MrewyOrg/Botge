@@ -37,6 +37,11 @@ app.command(
     help='Run Analysis Book Three proof checks (`lean`, `tex`).',
 )
 app.command(
+    'botge_dev.proofs.theorem:theorem_command',
+    name='theorem',
+    help='Run Botge Theorem proof checks (`lean`, `tex`).',
+)
+app.command(
     'botge_dev.proofs.robotics:robotics_command',
     name='robotics',
     help='Run robotics proof checks (`lean`, `symbolic`, `rust`, `tex`).',
