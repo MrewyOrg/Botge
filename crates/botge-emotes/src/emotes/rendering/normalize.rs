@@ -16,7 +16,7 @@ const FLAT_SIGMA_FLOOR: f32 = 0.04;
 /// Target alpha-weighted perceptual luma standard deviation for upward-only contrast scaling.
 const TARGET_SIGMA: f32 = 0.28;
 /// Upper bound on upward-only `L2` contrast gain.
-const MAX_CONTRAST_GAIN: f32 = 1.32;
+const MAX_CONTRAST_GAIN: f32 = 1.31;
 /// Minimum alpha sum or blurred alpha denominator before treating a pixel/frame as visible.
 const ALPHA_EPSILON: f64 = 1e-5;
 /// Small divisor floor protecting against division by zero in linear-light rescaling.
