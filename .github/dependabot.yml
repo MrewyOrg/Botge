@@ -94,6 +94,12 @@ updates:
       gradle-dependencies:
         patterns:
           - '*'
+    ignore:
+      # compose-rules:ktlint 0.7.0 requires ktlint 2.0.0 (io.github.ktlint.core), which Spotless
+      # 8.12.0 does not yet support (it hardcodes com.pinterest.ktlint:ktlint-cli). Remove this
+      # once Spotless supports ktlint 2.x.
+      - dependency-name: io.nlopez.compose.rules:ktlint
+        versions: ['>=0.7']
     commit-message:
       prefix: chore
       include: scope
