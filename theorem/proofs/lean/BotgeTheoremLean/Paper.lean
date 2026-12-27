@@ -7,6 +7,7 @@ module
 
 public import BotgeTheoremLean.BotgeTheorem
 public import BotgeTheoremLean.Normalization
+public import BotgeTheoremLean.Paradifferential
 
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-theorem.tex`)
@@ -27,5 +28,11 @@ alias thm_botge_wavelet_boost := BotgeTheoremLean.thm_botge_wavelet_boost
 
 /-- Label `thm:botge-contrast-norm`. -/
 alias thm_botge_contrast_norm := BotgeTheoremLean.thm_botge_contrast_norm
+
+/-- Label `thm:botge-bony-compositing`. -/
+alias thm_botge_bony_compositing := BotgeTheoremLean.thm_botge_bony_compositing
+
+/-- Label `thm:botge-contrast-paralinearization`. -/
+alias thm_botge_contrast_paralinearization := BotgeTheoremLean.thm_botge_contrast_paralinearization
 
 end BotgeTheoremLean.Paper

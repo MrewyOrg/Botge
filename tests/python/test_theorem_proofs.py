@@ -29,7 +29,10 @@ def test_tex_checker_rejects_forbidden_tokens_and_drift(tmp_path: Path) -> None:
     spec_path = tmp_path / 'theorem' / 'proofs' / 'spec.json'
     audit = lean_dir / 'AuditAxioms.lean'
     audit.write_text(
-        '("thm:botge-theorem", [`BotgeTheoremLean.thm_botge_theorem])\n',
+        'def texLabels : List (String × List Name) := [\n'  # noqa: RUF001 - Lean syntax.
+        '  ("thm:botge-theorem", [`BotgeTheoremLean.thm_botge_theorem])\n'
+        ']\n'
+        '/-- end -/\n',
         encoding='utf-8',
     )
     spec_path.write_text('{"theorems": []}\n', encoding='utf-8')
@@ -45,6 +48,35 @@ def test_tex_checker_rejects_forbidden_tokens_and_drift(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match='required_theorems'):
         theorem_tex.check_traceability(r'\label{thm:botge-theorem}', root=tmp_path)
 
+    spec_path.write_text(
+        '{"theorems": [{"tex": "thm:botge-theorem", "lean": "BotgeTheoremLean.thm_wrong"}],'
+        ' "required_theorems": ["BotgeTheoremLean.thm_wrong"]}',
+        encoding='utf-8',
+    )
+    with pytest.raises(SystemExit, match='mapping drifted'):
+        theorem_tex.check_traceability(r'\label{thm:botge-theorem}', root=tmp_path)
+
+    spec_path.write_text(
+        '{"theorems": [{"tex": "thm:botge-theorem", "lean": "BotgeTheoremLean.thm_botge_theorem"}],'
+        ' "required_theorems": ["BotgeTheoremLean.thm_botge_theorem"]}',
+        encoding='utf-8',
+    )
+    drifted_tex = (
+        r'\label{thm:botge-theorem}'
+        '\n'
+        r'\label{tab:lean-map}'
+        '\n'
+        r'\begin{tabular}{@{}lll@{}}'
+        '\n'
+        r'{\Cref{thm:botge-theorem}} & \texttt{BotgeTheoremLean.BotgeTheorem}'
+        r' & \texttt{thm\_wrong} \\'
+        '\n'
+        r'\end{tabular}'
+        '\n'
+    )
+    with pytest.raises(SystemExit, match='tab:lean-map mismatch'):
+        theorem_tex.check_traceability(drifted_tex, root=tmp_path)
+
 
 def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -> None:
     """Lean sources omit the two CLIs, and `--only` preserves canonical stage order."""
@@ -54,6 +86,7 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
     assert 'BotgeTheoremLean.OverlayCore' in modules
     assert 'BotgeTheoremLean.BotgeTheorem' in modules
     assert 'BotgeTheoremLean.Normalization' in modules
+    assert 'BotgeTheoremLean.Paradifferential' in modules
     assert 'BotgeTheoremLean.Paper' in modules
     assert 'BotgeTheoremLean.ExportSpec' not in modules
     assert 'BotgeTheoremLean.AuditAxioms' not in modules

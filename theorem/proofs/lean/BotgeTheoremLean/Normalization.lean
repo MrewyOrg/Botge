@@ -15,15 +15,15 @@ Formalizes two complementary single-input normalization operators accompanying t
 * **Part A (`thm:botge-wavelet-boost`)**: Weighted multi-scale wavelet detail boost
   `waveletBoostOp = kerPerpProj + detailBoostOp` with bounded nonnegative scale weights
   `DetailWeight` (including explicit band-limited two-band witnesses `twoBandWeight`),
-  self-adjointness, zero-weight recovery, sharp norm bounds
+  self-adjointness, zero-weight recovery, Hilbert-space norm bounds
   `‖P₀^⊥ x‖ ≤ ‖𝒲_{ψ,w} x‖ ≤ (1 + W) ‖x‖`, weak scale-integral representation, and toroidal
   integration with `botgeComposeTorus` (`botgeBoostedComposeTorus`).
 * **Part B (`thm:botge-contrast-norm`)**: Shadow-safe perceptual `L²` contrast normalization
   `perceptualNorm ω γ g μ y = contrastCurve ω g μ (darkLift γ y)` combining concave shadow lift
   `y ↦ y ^ γ` (`0 < γ ≤ 1`) with endpoint-anchored contrast expansion
-  `y ↦ y + (g - 1) (y - μ) ω(y)` (`g ≥ 1`), including `sqrtSinWindow` and `sinWindow`,
-  alpha-weighted `L²` variance expansion bounds `[V, g² V]`, and exact strict-monotonicity /
-  unit-interval invariance for `sinWindow` under `(g - 1) π < 1`.
+  `y ↦ y + (g - 1) (y - μ) ω(y)` (`g ≥ 1`), including `sinWindow`,
+  alpha-weighted `L²` variance expansion bounds `[V, g² V]`, and strict-monotonicity /
+  unit-interval invariance for `sinWindow` under `(g - 1) π ≤ 1`.
 -/
 
 @[expose] public section
@@ -214,10 +214,10 @@ theorem waveletBoostOp_zero (b : HilbertBasis ι ℂ H) (lam : ι → ℝ) (ψ :
   rw [waveletBoostOp, detailBoostOp_zero, add_zero]
 
 omit [CompleteSpace H] in
-/-- Sharp Hilbert-space norm bounds for a unit-energy wavelet:
+/-- Hilbert-space norm bounds for a unit-energy wavelet:
 `‖P₀^⊥ x‖ ≤ ‖𝒲_{ψ,w} x‖ ≤ (1 + W) ‖x‖`. -/
 theorem waveletBoostOp_norm_bounds (b : HilbertBasis ι ℂ H) (lam : ι → ℝ)
-    (hlam : ∀ j, 0 ≤ lam j) (ψ : UnitWavelet) (w : DetailWeight) (x : H) :
+    (ψ : UnitWavelet) (w : DetailWeight) (x : H) :
     ‖kerPerpProj b lam x‖ ≤ ‖waveletBoostOp b lam ψ.toAdmissibleWavelet w x‖ ∧
       ‖waveletBoostOp b lam ψ.toAdmissibleWavelet w x‖ ≤ (1 + w.bound) * ‖x‖ := by
   have hrepr : ∀ j, b.repr (waveletBoostOp b lam ψ.toAdmissibleWavelet w x) j =
@@ -268,7 +268,6 @@ theorem waveletBoostOp_norm_bounds (b : HilbertBasis ι ℂ H) (lam : ι → ℝ
         Real.norm_of_nonneg (by
           linarith : 0 ≤ 1 + detailMultiplier ψ.toAdmissibleWavelet w (lam j))]
       exact pow_le_pow_left₀ (by linarith) (by linarith) 2
-  have _ := hlam
   exact ⟨le_of_sq_le_sq hlow_sq (norm_nonneg _),
     le_of_sq_le_sq hhigh_sq (mul_nonneg (by linarith [w.bound_nonneg]) (norm_nonneg x))⟩
 
@@ -711,7 +710,7 @@ theorem botgeBoostedComposeTorus_energy_sq_le {n : ℕ} (ψ : UnitWavelet) (w : 
     ‖botgeBoostedComposeTorus ψ w α b o‖ ^ 2 ≤
       (1 + w.bound) ^ 2 * (c₀ * ‖b‖ ^ 2 + c₁ * ‖o‖ ^ 2) := by
   have hbnd := (waveletBoostOp_norm_bounds (torusFourierBasis n) torusFreqNorm
-    torusFreqNorm_nonneg ψ w (botgeComposeTorus ψ.toAdmissibleWavelet α b o)).2
+    ψ w (botgeComposeTorus ψ.toAdmissibleWavelet α b o)).2
   have hsq : ‖botgeBoostedComposeTorus ψ w α b o‖ ^ 2 ≤
       (1 + w.bound) ^ 2 * ‖botgeComposeTorus ψ.toAdmissibleWavelet α b o‖ ^ 2 := by
     rw [← mul_pow]
@@ -732,7 +731,7 @@ theorem thm_botge_wavelet_boost (n : ℕ) (ψ : UnitWavelet) (w : DetailWeight)
       (∀ b o : TorusL2 n,
         botgeBoostedComposeTorus ψ DetailWeight.zero α b o =
           botgeComposeTorus ψ.toAdmissibleWavelet α b o)) ∧
-    -- (2) Sharp Hilbert-space norm bounds
+    -- (2) Hilbert-space norm bounds
     (∀ x : TorusL2 n, ‖P x‖ ≤ ‖W x‖ ∧ ‖W x‖ ≤ (1 + w.bound) * ‖x‖) ∧
     -- (3) Weak scale-integral representation
     (∀ u v : TorusL2 n,
@@ -741,7 +740,7 @@ theorem thm_botge_wavelet_boost (n : ℕ) (ψ : UnitWavelet) (w : DetailWeight)
             ⟪psiOp hB torusFreqNorm ψ.toAdmissibleWavelet t u,
               psiOp hB torusFreqNorm ψ.toAdmissibleWavelet t v⟫_ℂ =
         ⟪u, W v⟫_ℂ) ∧
-    -- (4) Weighted multi-scale compositing stability & endpoint/swap laws
+    -- (4) Weighted multi-scale compositing energy stability
     ((∀ (c₀ c₁ : ℝ), 0 ≤ c₀ → 0 ≤ c₁ →
         (∀ᵐ x ∂(volume : Measure (Torus n)), 1 - α.toFun x ≤ c₀) →
         (∀ᵐ x ∂(volume : Measure (Torus n)), α.toFun x ≤ c₁) →
@@ -757,7 +756,7 @@ theorem thm_botge_wavelet_boost (n : ℕ) (ψ : UnitWavelet) (w : DetailWeight)
   ⟨⟨waveletBoostOp_adjoint _ _ _ _,
       waveletBoostOp_zero _ _ _,
       fun b o => botgeBoostedComposeTorus_zero_weight ψ α b o⟩,
-    fun x => waveletBoostOp_norm_bounds _ _ torusFreqNorm_nonneg ψ w x,
+    fun x => waveletBoostOp_norm_bounds _ _ ψ w x,
     fun u v => waveletBoostOp_weak_integral _ _ torusFreqNorm_nonneg ψ w u v,
     ⟨fun _ _ hc₀ hc₁ h₀ h₁ b o =>
         botgeBoostedComposeTorus_energy_sq_le ψ w α hc₀ hc₁ h₀ h₁ b o,
@@ -806,21 +805,6 @@ structure ContrastWindow where
   one_eq : toFun 1 = 0
   /-- Range `0 ≤ ω(y) ≤ 1` for `y ∈ [0, 1]`. -/
   mem_Icc : ∀ y ∈ Icc (0 : ℝ) 1, 0 ≤ toFun y ∧ toFun y ≤ 1
-
-/-- Canonical square-root-sine taper window `ω(y) = √(sin(π y))` on `[0, 1]`. -/
-def sqrtSinWindow : ContrastWindow where
-  toFun y := Real.sqrt (Real.sin (Real.pi * y))
-  continuousOn :=
-    (Real.continuous_sqrt.comp (Real.continuous_sin.comp
-      (continuous_const.mul continuous_id))).continuousOn
-  zero_eq := by simp
-  one_eq := by simp
-  mem_Icc y hy := by
-    have harg : Real.pi * y ∈ Icc (0 : ℝ) Real.pi :=
-      ⟨mul_nonneg Real.pi_pos.le hy.1, by nlinarith [Real.pi_pos, hy.2]⟩
-    have hsin0 : 0 ≤ Real.sin (Real.pi * y) := Real.sin_nonneg_of_mem_Icc harg
-    have hsin1 : Real.sin (Real.pi * y) ≤ 1 := Real.sin_le_one _
-    exact ⟨Real.sqrt_nonneg _, (Real.sqrt_le_sqrt hsin1).trans_eq Real.sqrt_one⟩
 
 /-- Smooth sine taper window `ω(y) = sin(π y)` on `[0, 1]`. -/
 def sinWindow : ContrastWindow where
@@ -943,58 +927,65 @@ theorem torus_l2_contrast_expansion {n : ℕ} (α : OpacityMask n) (ω : Contras
             _ = g ^ 2 * (α.toFun x * (L x - μ) ^ 2) := by ring
       _ = g ^ 2 * V := integral_const_mul _ _
 
-/-- Exact strict monotonicity of `contrastCurve sinWindow g μ` on `[0, 1]` whenever
-`1 ≤ g`, `(g - 1) π < 1`, and `μ ∈ [0, 1]`. -/
-theorem contrastCurve_sinWindow_strictMonoOn {g μ : ℝ}
-    (hg : 1 ≤ g) (hg_pi : (g - 1) * Real.pi < 1) (hμ : μ ∈ Icc (0 : ℝ) 1) :
-    StrictMonoOn (contrastCurve sinWindow g μ) (Icc (0 : ℝ) 1) := by
-  have hderiv : ∀ y : ℝ, HasDerivAt (contrastCurve sinWindow g μ)
+/-- Derivative of `contrastCurve sinWindow g μ` at every `y : ℝ`. -/
+theorem hasDerivAt_contrastCurve_sinWindow (g μ y : ℝ) :
+    HasDerivAt (contrastCurve sinWindow g μ)
       (1 + (g - 1) * (Real.sin (Real.pi * y) + (y - μ) * (Real.pi * Real.cos (Real.pi * y))))
       y := by
-    intro y
-    have hs : HasDerivAt (fun t : ℝ => Real.sin (Real.pi * t))
-        (Real.cos (Real.pi * y) * Real.pi) y := by
-      have hlin : HasDerivAt (fun t : ℝ => Real.pi * t) Real.pi y := by
-        simpa using (hasDerivAt_id y).const_mul Real.pi
-      exact (Real.hasDerivAt_sin (Real.pi * y)).comp y hlin
-    have hp : HasDerivAt (fun t : ℝ => (g - 1) * (t - μ) * Real.sin (Real.pi * t))
-        ((g - 1) * Real.sin (Real.pi * y) +
-          (g - 1) * (y - μ) * (Real.cos (Real.pi * y) * Real.pi)) y := by
-      have hl : HasDerivAt (fun t : ℝ => (g - 1) * (t - μ)) (g - 1) y := by
-        simpa using ((hasDerivAt_id y).sub_const μ).const_mul (g - 1)
-      exact hl.mul hs
-    have hraw := (hasDerivAt_id y).add hp
-    exact (hraw.congr_of_eventuallyEq
-      (Eventually.of_forall fun t => by simp [contrastCurve, sinWindow])).congr_deriv (by ring)
+  have hs : HasDerivAt (fun t : ℝ => Real.sin (Real.pi * t))
+      (Real.cos (Real.pi * y) * Real.pi) y := by
+    have hlin : HasDerivAt (fun t : ℝ => Real.pi * t) Real.pi y := by
+      simpa using (hasDerivAt_id y).const_mul Real.pi
+    exact (Real.hasDerivAt_sin (Real.pi * y)).comp y hlin
+  have hp : HasDerivAt (fun t : ℝ => (g - 1) * (t - μ) * Real.sin (Real.pi * t))
+      ((g - 1) * Real.sin (Real.pi * y) +
+        (g - 1) * (y - μ) * (Real.cos (Real.pi * y) * Real.pi)) y := by
+    have hl : HasDerivAt (fun t : ℝ => (g - 1) * (t - μ)) (g - 1) y := by
+      simpa using ((hasDerivAt_id y).sub_const μ).const_mul (g - 1)
+    exact hl.mul hs
+  have hraw := (hasDerivAt_id y).add hp
+  exact (hraw.congr_of_eventuallyEq
+    (Eventually.of_forall fun t => by simp [contrastCurve, sinWindow])).congr_deriv (by ring)
+
+/-- Strict monotonicity of `contrastCurve sinWindow g μ` on `[0, 1]` whenever
+`1 ≤ g`, `(g - 1) π ≤ 1`, and `μ ∈ [0, 1]`. -/
+theorem contrastCurve_sinWindow_strictMonoOn {g μ : ℝ}
+    (hg : 1 ≤ g) (hg_pi : (g - 1) * Real.pi ≤ 1) (hμ : μ ∈ Icc (0 : ℝ) 1) :
+    StrictMonoOn (contrastCurve sinWindow g μ) (Icc (0 : ℝ) 1) := by
+  have hderiv := hasDerivAt_contrastCurve_sinWindow g μ
   refine strictMonoOn_of_deriv_pos (convex_Icc 0 1)
     (fun y _ => (hderiv y).continuousAt.continuousWithinAt) fun y hy => ?_
   rw [interior_Icc] at hy
   rw [(hderiv y).deriv]
-  have harg : Real.pi * y ∈ Icc (0 : ℝ) Real.pi :=
-    ⟨mul_nonneg Real.pi_pos.le hy.1.le, by nlinarith [Real.pi_pos, hy.2]⟩
-  have hsin0 : 0 ≤ Real.sin (Real.pi * y) := Real.sin_nonneg_of_mem_Icc harg
-  have hsub_abs : |y - μ| ≤ 1 := by
-    rw [abs_le]; constructor <;> linarith [hy.1, hy.2, hμ.1, hμ.2]
-  have hcos_abs : |Real.cos (Real.pi * y)| ≤ 1 := Real.abs_cos_le_one _
-  have hprod : -Real.pi ≤ (y - μ) * (Real.pi * Real.cos (Real.pi * y)) := by
-    have habs : |(y - μ) * (Real.pi * Real.cos (Real.pi * y))| ≤ Real.pi := by
-      rw [abs_mul, abs_mul, abs_of_pos Real.pi_pos]
-      calc |y - μ| * (Real.pi * |Real.cos (Real.pi * y)|)
-          ≤ 1 * (Real.pi * 1) := mul_le_mul hsub_abs
-            (mul_le_mul_of_nonneg_left hcos_abs Real.pi_pos.le)
-            (by positivity) zero_le_one
-        _ = Real.pi := by ring
-    exact (abs_le.mp habs).1
-  have hterm : -((g - 1) * Real.pi) ≤
-      (g - 1) * (Real.sin (Real.pi * y) + (y - μ) * (Real.pi * Real.cos (Real.pi * y))) := by
-    have hsum : -Real.pi ≤ Real.sin (Real.pi * y) + (y - μ) * (Real.pi * Real.cos (Real.pi * y)) :=
-      by linarith
-    have := mul_le_mul_of_nonneg_left hsum (by linarith : 0 ≤ g - 1)
+  by_cases hg1 : g = 1
+  · subst hg1; simp
+  · have hg_pos : 0 < g - 1 := sub_pos.mpr (lt_of_le_of_ne hg (Ne.symm hg1))
+    have hsin_pos : 0 < Real.sin (Real.pi * y) :=
+      Real.sin_pos_of_pos_of_lt_pi
+        (mul_pos Real.pi_pos hy.1) (by nlinarith [Real.pi_pos, hy.2])
+    have hsub_abs : |y - μ| ≤ 1 := by
+      rw [abs_le]; constructor <;> linarith [hy.1, hy.2, hμ.1, hμ.2]
+    have hcos_abs : |Real.cos (Real.pi * y)| ≤ 1 := Real.abs_cos_le_one _
+    have hprod : -Real.pi ≤ (y - μ) * (Real.pi * Real.cos (Real.pi * y)) := by
+      have habs : |(y - μ) * (Real.pi * Real.cos (Real.pi * y))| ≤ Real.pi := by
+        rw [abs_mul, abs_mul, abs_of_pos Real.pi_pos]
+        calc |y - μ| * (Real.pi * |Real.cos (Real.pi * y)|)
+            ≤ 1 * (Real.pi * 1) := mul_le_mul hsub_abs
+              (mul_le_mul_of_nonneg_left hcos_abs Real.pi_pos.le)
+              (by positivity) zero_le_one
+          _ = Real.pi := by ring
+      exact (abs_le.mp habs).1
+    have hsum : -Real.pi <
+        Real.sin (Real.pi * y) + (y - μ) * (Real.pi * Real.cos (Real.pi * y)) := by
+      linarith
+    have hterm : -((g - 1) * Real.pi) <
+        (g - 1) * (Real.sin (Real.pi * y) + (y - μ) * (Real.pi * Real.cos (Real.pi * y))) := by
+      have := mul_lt_mul_of_pos_left hsum hg_pos
+      linarith
     linarith
-  linarith
 
 theorem contrastCurve_sinWindow_mem_Icc {g μ y : ℝ}
-    (hg : 1 ≤ g) (hg_pi : (g - 1) * Real.pi < 1) (hμ : μ ∈ Icc (0 : ℝ) 1)
+    (hg : 1 ≤ g) (hg_pi : (g - 1) * Real.pi ≤ 1) (hμ : μ ∈ Icc (0 : ℝ) 1)
     (hy : y ∈ Icc (0 : ℝ) 1) :
     contrastCurve sinWindow g μ y ∈ Icc (0 : ℝ) 1 := by
   have hm := (contrastCurve_sinWindow_strictMonoOn hg hg_pi hμ).monotoneOn
@@ -1030,8 +1021,8 @@ theorem thm_botge_contrast_norm {n : ℕ} (α : OpacityMask n) (ω : ContrastWin
       ∀ᵐ x ∂(volume : Measure (Torus n)), L x ≤ L₁ x ∧ L₁ x ∈ Icc (0 : ℝ) 1) ∧
     -- (3) Alpha-weighted `L²` variance expansion bounds `[V₁, g² V₁]`
     (V₁ ≤ V₂ ∧ V₂ ≤ g ^ 2 * V₁) ∧
-    -- (4) Exact order & range preservation for `sinWindow` when `(g - 1) π < 1` and `μ ∈ [0, 1]`
-    ((g - 1) * Real.pi < 1 → μ ∈ Icc (0 : ℝ) 1 →
+    -- (4) Order & range preservation for `sinWindow` when `(g - 1) π ≤ 1` and `μ ∈ [0, 1]`
+    ((g - 1) * Real.pi ≤ 1 → μ ∈ Icc (0 : ℝ) 1 →
       StrictMonoOn (perceptualNorm sinWindow γ g μ) (Icc (0 : ℝ) 1) ∧
       ∀ y ∈ Icc (0 : ℝ) 1, perceptualNorm sinWindow γ g μ y ∈ Icc (0 : ℝ) 1) := by
   intro L₁ V₁ V₂

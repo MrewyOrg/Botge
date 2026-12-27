@@ -13,12 +13,13 @@
   pdftitle={The Botge Theorem: Multi-Scale Compositing on the n-Torus},%
   pdfauthor={The Botge Project},%
   pdfsubject={Multi-scale Porter-Duff compositing, Calderon-Mellin unitary-flow duality, %
-    sharp energy stability, flat-vs-multi-scale dichotomy, iterated ergodic pinching, %
-    weighted wavelet detail boost, and shadow-safe perceptual L2 contrast normalization %
-    on the unit n-torus},%
+    energy stability, flat-vs-multi-scale dichotomy, iterated ergodic pinching, %
+    weighted wavelet detail boost, shadow-safe perceptual L2 contrast normalization, %
+    Bony paraproduct compositing, and paralinearization on the unit n-torus},%
   pdfkeywords={Calderon reproducing formula, Mellin transform, Porter-Duff compositing, %
     unitary flow, spectral pinching, wavelet detail boost, contrast normalization, %
-    harmonic analysis, torus, formal verification, Lean 4}%
+    Bony paraproduct, paralinearization, Besov spaces, harmonic analysis, torus, %
+    formal verification, Lean 4}%
 }
 
 \newcommand{\N}{\mathbb{N}}
@@ -48,16 +49,20 @@ Porter\textendash{}Duff two-layer compositing \( b \oplus_{\alpha_o} o = (1 - \a
 \alpha_o o \) on the unit \( n \)-torus \( \T^n = {(\R/\Z)}^n \). Lifting pointwise blending
 across all continuous scales \( t \in (0, \infty) \) through a unit-energy admissible spectral
 wavelet \( \psi \) yields an exact Mellin\textendash{}unitary-flow duality, endpoint and swap
-symmetries, a sharp \( \sqrt{2} \) energy stability bound, an exact dichotomy characterizing
+symmetries, a \( \sqrt{2} \) energy stability bound, an exact dichotomy characterizing
 when multi-scale compositing collapses to flat compositing, and strong convergence of iterated
 channel averaging to equal-frequency spectral pinching. We accompany this identity with two
 single-input normalization theorems: a weighted multi-scale wavelet detail boost operator
-\( \Wop_{\psi,w} \) with exact weak scale-integral duality and sharp operator bounds, and a
+\( \Wop_{\psi,w} \) with exact weak scale-integral duality and explicit operator bounds, and a
 shadow-safe perceptual \( L^2 \) contrast normalization combining concave shadow lifting with
-an endpoint-anchored variance expansion. All three theorems are formalized without backdoors in
-Lean~4~\cite{deMouraUllrich2021,Mathlib2020} atop the Calder\'on\textendash{}Mellin engine of
-Botge Analysis Book~Three, using only \texttt{propext}, \texttt{Classical.choice}, and
-\texttt{Quot.sound}.
+an endpoint-anchored second-moment expansion. Finally, using Bony's paradifferential
+calculus~\cite{Bony1981}, we decompose bounded Porter\textendash{}Duff compositing into its
+exact frequency-interaction channels with Besov and Banach-algebra stability, and
+paralinearize the smooth sine-tapered contrast curve with uniform ellipticity and an
+\( s + r \) regularity gain. All five theorems are formalized without backdoors in
+Lean~4~\cite{deMouraUllrich2021,Mathlib2020} atop the Calder\'on\textendash{}Mellin and
+paradifferential engines of Botge Analysis Book~Three, using only \texttt{propext},
+\texttt{Classical.choice}, and \texttt{Quot.sound}.
 \end{abstract}
 
 \clearpage
@@ -101,8 +106,9 @@ and its multi-scale Botge lift is defined by the strongly convergent Bochner int
   \coloneqq \frac{1}{C_\psi} \int_0^\infty
     {\psi(tL)}^* \bigl(\psi(tL) b \oplus_{\alpha_o} \psi(tL) o\bigr)\,\frac{\mathrm{d}t}{t}.
 \]
-In the Fourier picture, \( \psi(tL) \) acts as convolution \( \psi_t * \), and
-\( {\psi(tL)}^* \) acts as adjoint convolution \( \psi_t^* * \).
+In the Fourier picture, \( \psi(tL) \) is a bounded Fourier multiplier on
+\( L^2(\T^n, \C) \), formally written as convolution \( \psi_t * \), and
+\( {\psi(tL)}^* \) is its adjoint multiplier, formally written \( \psi_t^* * \).
 For any bounded operator \( A : H \to H \), write
 \( \Phi_{\psi,L}(A) v \coloneqq \int_{-\infty}^{\infty} \rho_\psi(\omega)\,
 L^{i\omega} A L^{-i\omega} v \,\mathrm{d}\omega \) for the twisted Calder\'on\textendash{}Mellin
@@ -132,6 +138,22 @@ endpoint-anchored contrast curve and composite normalization map are
   T_{\omega,\gamma,g,\mu}(y) \coloneqq C_{\omega,g,\mu}\bigl(\Gamma_\gamma(y)\bigr).
 \]
 
+For paradifferential analysis on \( \T^n \), let \( {\{\Delta_j\}}_{j \ge -1} \) be the
+inhomogeneous Littlewood\textendash{}Paley frequency-localization blocks and
+\( S_j \coloneqq \sum_{-1 \le k < j} \Delta_k \) the associated low-frequency truncations
+from Botge Analysis Book~Three. For \( s \in \R \) and \( 1 \le p, q \le \infty \), let
+\( B^s_{p,q}(\T^n) \) be the periodic Besov space in \( \mathcal{D}'(\T^n) \) with
+H\"older\textendash{}Zygmund specialization \( C_*^s(\T^n) \coloneqq B^s_{\infty,\infty}(\T^n) \).
+The Bony paraproduct and symmetric resonant remainder~\cite{Bony1981} are defined by
+\[
+  T_a u \coloneqq \sum_{j \ge 2} (S_{j-2} a)\,(\Delta_j u),
+  \qquad
+  R(a, u) \coloneqq \sum_{k \ge -1} \sum_{\abs{j - k} \le 2} (\Delta_j a)\,(\Delta_k u).
+\]
+For \( g, \mu \in \R \), we lift the sine-tapered contrast curve to
+\( F_{g,\mu} : \R^1 \to \R \), \( F_{g,\mu}(y) \coloneqq C_{\omega_{\sin},g,\mu}(y_0) \),
+and write \( \partial_0 F_{g,\mu} \) for its scalar derivative.
+
 \clearpage
 \section{Main Theorem}
 
@@ -160,7 +182,7 @@ almost everywhere. Then:
     setting \( o = b \) returns \( P_0^\perp b \) for every opacity field \( \alpha_o \), and
     swapping \( (b, o) \mapsto (o, b) \) equals inverting the mask
     \( M_{\alpha_o} \mapsto I - M_{\alpha_o} \).
-  \item \textbf{Sharp \( \sqrt{2} \) energy stability.}
+  \item \textbf{\( \sqrt{2} \) energy stability.}
     Whenever \( c_0, c_1 \ge 0 \) satisfy \( 1 - \alpha_o \le c_0 \) and \( \alpha_o \le c_1 \)
     almost everywhere, every \( (b, o) \in {L^2(\T^n, \C)}^2 \) obeys
     \[
@@ -199,7 +221,9 @@ Integrating over \( \T^n \) yields
 \( \norm{b \oplus_{\alpha_o} o}_{L^2}^2 \le c_0 \norm{b}_{L^2}^2 + c_1 \norm{o}_{L^2}^2 \).
 Applying this pointwise in \( \omega \) to the unitary conjugates
 \( L^{-i\omega} b, L^{-i\omega} o \), taking square roots, and invoking Minkowski's integral
-inequality with \( \int_\R \rho_\psi(\omega)\,\mathrm{d}\omega = 1 \) yields the bound.
+inequality with \( \int_\R \rho_\psi(\omega)\,\mathrm{d}\omega = 1 \) yields the bound; in
+particular, taking \( c_0 = c_1 = 1 \) gives
+\( \norm{\Bop_\psi^{\alpha_o}(b, o)}_{L^2} \le \sqrt{2}\max(\norm{b}_{L^2}, \norm{o}_{L^2}) \).
 
 For Part~(4), if \( \alpha_o = c \) a.e., then \( M_{\alpha_o} = cI \) commutes with \( L \)
 and \( P_0^\perp \), so the identity holds immediately. Conversely, setting \( b = 0 \) forces
@@ -235,7 +259,7 @@ everywhere. Then:
     \( w \equiv 0 \), \( \Wop_{\psi,0} = P_0^\perp \) and
     \( \Bop_{\psi,0}^{\alpha_o}(b, o) = \Bop_\psi^{\alpha_o}(b, o) \) for all
     \( b, o \in L^2(\T^n, \C) \).
-  \item \textbf{Sharp Hilbert-space norm bounds.}
+  \item \textbf{Hilbert-space norm bounds.}
     For every \( x \in L^2(\T^n, \C) \),
     \[
       \norm{P_0^\perp x}_{L^2}
@@ -298,7 +322,8 @@ Let \( n \in \N \), let \( \alpha_o : \T^n \to [0, 1] \) be a measurable opacity
 everywhere, let \( \omega : [0, 1] \to [0, 1] \) be a contrast taper window, and let
 \( L : \T^n \to [0, 1] \) be strongly measurable almost everywhere. For any
 \( 0 < \gamma \le 1 \), \( g \ge 1 \), and \( \mu \in \R \), set
-\( L_1(x) \coloneqq \Gamma_\gamma(L(x)) \) and define the alpha-weighted \( L^2 \) variances
+\( L_1(x) \coloneqq \Gamma_\gamma(L(x)) \) and define the alpha-weighted \( L^2 \) second moments
+around the anchor \( \mu \):
 \begin{align*}
   V_1 &\coloneqq \int_{\T^n} \alpha_o(x)\,{\bigl(L_1(x) - \mu\bigr)}^2\,\mathrm{d}x, \\
   V_2 &\coloneqq \int_{\T^n} \alpha_o(x)\,
@@ -312,10 +337,10 @@ Then:
   \item \textbf{Monotone shadow lift.}
     \( \Gamma_\gamma \) is strictly increasing on \( [0, 1] \), and
     \( L(x) \le L_1(x) \le 1 \) with \( L_1(x) \ge 0 \) almost everywhere on \( \T^n \).
-  \item \textbf{Alpha-weighted \( L^2 \) variance expansion.}
+  \item \textbf{Alpha-weighted \( L^2 \) moment expansion.}
     \( V_1 \le V_2 \le g^2 V_1 \).
   \item \textbf{Order and range preservation for the sine window.}
-    For \( \omega_{\sin}(y) \coloneqq \sin(\pi y) \), whenever \( (g - 1)\pi < 1 \) and
+    For \( \omega_{\sin}(y) \coloneqq \sin(\pi y) \), whenever \( (g - 1)\pi \le 1 \) and
     \( \mu \in [0, 1] \), the composite map \( T_{\omega_{\sin},\gamma,g,\mu} \) is strictly
     increasing on \( [0, 1] \) and maps \( [0, 1] \) into \( [0, 1] \).
 \end{enumerate}
@@ -341,46 +366,184 @@ For Part~(4), the derivative of \( C_{\omega_{\sin},g,\mu} \) is
   C_{\omega_{\sin},g,\mu}'(y)
   = 1 + (g - 1)\bigl(\sin(\pi y) + (y - \mu)\pi\cos(\pi y)\bigr).
 \]
-On \( (0, 1) \), \( \sin(\pi y) \ge 0 \), \( \abs{y - \mu} \le 1 \), and
-\( \abs{\cos(\pi y)} \le 1 \), so
-\( C_{\omega_{\sin},g,\mu}'(y) \ge 1 - (g - 1)\pi > 0 \).
+On \( (0, 1) \), \( \sin(\pi y) > 0 \), \( \abs{y - \mu} \le 1 \), and
+\( \abs{\cos(\pi y)} \le 1 \). For \( g = 1 \) the derivative is \( 1 > 0 \), while for
+\( g > 1 \) we have \( C_{\omega_{\sin},g,\mu}'(y) > 1 - (g - 1)\pi \ge 0 \).
 Hence \( C_{\omega_{\sin},g,\mu} \) is strictly increasing on \( [0, 1] \) and preserves
 endpoints, so it maps \( [0, 1] \) into \( [0, 1] \). Composing with the strictly increasing
 self-map \( \Gamma_\gamma : [0, 1] \to [0, 1] \) completes the proof.
 \end{proof}
 
 \begin{remark*}
-Both \( \omega(y) = \sqrt{\sin(\pi y)} \) and \( \omega_{\sin}(y) = \sin(\pi y) \) satisfy
-the contrast taper window axioms (Parts~1\textendash{}3). The strict-monotonicity
-threshold in Part~(4) is \( g < 1 + 1/\pi \approx 1.318 \).
+The smooth window \( \omega_{\sin}(y) = \sin(\pi y) \) satisfies Parts~1\textendash{}4 with
+strict-monotonicity threshold \( g \le 1 + 1/\pi \approx 1.318 \). By contrast,
+\( \omega(y) = \sqrt{\sin(\pi y)} \) satisfies Parts~1\textendash{}3 only: its derivative
+diverges to \( \pm\infty \) at the endpoints, so \( C_{\omega,g,\mu}'(y) \to -\infty \) as
+\( y \to 0^+ \) or \( y \to 1^- \) and Part~4 fails for every \( g > 1 \) and
+\( \mu \in (0, 1) \).
+\end{remark*}
+
+\clearpage
+\section{Paradifferential Analysis of Compositing and Normalization}
+
+Applying Bony's paradifferential calculus~\cite{Bony1981} from Botge Analysis Book~Three
+separates smooth modulation, boundary-edge interactions, and cross-scale aliasing in both
+two-layer compositing and perceptual contrast normalization.
+
+\begin{theorem}[Bony Paraproduct Compositing and Besov Stability]%
+\label{thm:botge-bony-compositing}
+Let \( n \in \N \). For an opacity field \( \alpha_o : \T^n \to [0, 1] \) almost everywhere
+(embedded in \( L^\infty(\T^n, \C) \) with \( \norm{\alpha_o}_{L^\infty} \le 1 \)) and
+\( b, o \in L^\infty(\T^n, \C) \), write
+\( b \oplus_{\alpha_o} o \coloneqq b + \alpha_o(o - b) \in L^\infty(\T^n, \C) \). Then:
+\begin{enumerate}
+\setlength{\itemsep}{1.5pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}
+  \item \textbf{Exact Bony decomposition.}
+    Pointwise almost everywhere on \( \T^n \),
+    \( (b \oplus_{\alpha_o} o)(x) = (1 - \alpha_o(x)) b(x) + \alpha_o(x) o(x) \).
+    Whenever \( \alpha_o, o - b \in B^0_{1,1}(\T^n) \), the exact identity
+    \[
+      b \oplus_{\alpha_o} o
+      = b + T_{\alpha_o}(o - b) + T_{o - b}(\alpha_o) + R(\alpha_o, o - b)
+    \]
+    holds in \( \mathcal{D}'(\T^n) \).
+  \item \textbf{Rough-mask matte modulation.}
+    For every \( s \in \R \), \( 1 \le p, q \le \infty \), every opacity field \( \alpha_o \),
+    and every \( u \in \mathcal{D}'(\T^n) \), there is a constant \( C_{n,s} > 0 \) (independent
+    of \( \alpha_o \)) such that
+    \[
+      \norm{T_{\alpha_o} u}_{B^s_{p,q}} \le C_{n,s} \norm{u}_{B^s_{p,q}}.
+    \]
+  \item \textbf{Cross-scale resonant smoothing.}
+    For all \( s, t \in \R \) with \( s + t > 0 \) and exponents
+    \( p, p_1, p_2, q, q_1, q_2 \in [1, \infty] \) satisfying
+    \( p^{-1} = p_1^{-1} + p_2^{-1} \) and
+    \( q^{-1} = \min(1, q_1^{-1} + q_2^{-1}) \),
+    \[
+      \norm{R(\alpha_o, u)}_{B^{s+t}_{p,q}}
+      \le C_{n,s,t} \norm{\alpha_o}_{B^t_{p_1,q_1}} \norm{u}_{B^s_{p_2,q_2}}.
+    \]
+  \item \textbf{Moser tame Besov stability and closure.}
+    For all \( s > 0 \) and \( 1 \le p, q \le \infty \), there is \( M_{n,s} > 0 \) such that
+    \[
+      \norm{b \oplus_{\alpha_o} o}_{B^s_{p,q}}
+      \le \norm{b}_{B^s_{p,q}}
+        + M_{n,s}\bigl(\norm{o - b}_{B^s_{p,q}}
+          + \norm{o - b}_{L^\infty}\norm{\alpha_o}_{B^s_{p,q}}\bigr).
+    \]
+    In particular, \( \alpha_o, b, o \in B^s_{p,q}(\T^n) \) implies
+    \( b \oplus_{\alpha_o} o \in B^s_{p,q}(\T^n) \).
+  \item \textbf{Banach-algebra closure.}
+    Whenever \( s > 0 \) and \( s > n/p \) (or \( s = n/p \) with \( q = 1 \)), including all
+    H\"older\textendash{}Zygmund spaces \( C_*^s(\T^n) = B^s_{\infty,\infty}(\T^n) \), there is
+    \( C > 0 \) such that for all \( a, b, o \in B^s_{p,q}(\T^n) \), the composition
+    \( b + a(o - b) \) lies in \( B^s_{p,q}(\T^n) \), agrees with its continuous embedding, and
+    satisfies \( \norm{b + a(o - b)}_{B^s_{p,q}} \le \norm{b}_{B^s_{p,q}}
+    + C \norm{a}_{B^s_{p,q}} \norm{o - b}_{B^s_{p,q}} \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since \( 0 \le \alpha_o \le 1 \) a.e.\ on the probability torus \( \T^n \), its complex
+embedding lies in \( L^\infty(\T^n, \C) \) with \( \norm{\alpha_o}_{L^\infty} \le 1 \).
+Part~(1) applies Book~Three's exact Bony decomposition to the product \( \alpha_o(o - b) \)
+and adds \( b \). Part~(2) specializes the \( L^\infty \times B^s_{p,q} \to B^s_{p,q} \)
+paraproduct bound using \( \norm{\alpha_o}_{L^\infty} \le 1 \), holding without any
+regularity assumption on \( \alpha_o \). Part~(3) specializes the Book~Three resonant
+remainder estimate for \( s + t > 0 \). Part~(4) applies the triangle inequality and
+Moser's tame product inequality to \( b + \alpha_o(o - b) \), again absorbing
+\( \norm{\alpha_o}_{L^\infty} \le 1 \), and uses finiteness of \( \norm{o - b}_{L^\infty} \)
+to deduce closure. Part~(5) follows from the Banach-algebra submultiplicativity bound in
+\( B^s_{p,q}(\T^n) \).
+\end{proof}
+
+\clearpage
+\begin{theorem}[Bony Paralinearization of Perceptual Contrast Normalization]%
+\label{thm:botge-contrast-paralinearization}
+Let \( n \in \N \), \( g, \mu \in \R \), and \( s, r > 0 \). Let
+\( F_{g,\mu}(y) \coloneqq C_{\omega_{\sin},g,\mu}(y_0) \) be the scalar sine-tapered
+contrast curve lifted to \( \R^1 \). Then:
+\begin{enumerate}
+\setlength{\itemsep}{1.5pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}
+  \item \textbf{Smoothness and endpoint vanishing.}
+    \( F_{g,\mu} \in C^\infty(\R^1, \R) \) and \( F_{g,\mu}(0) = 0 \).
+  \item \textbf{Explicit derivative symbol and uniform ellipticity.}
+    For every \( y \in \R^1 \),
+    \[
+      \partial_0 F_{g,\mu}(y)
+      = 1 + (g - 1)\bigl(\sin(\pi y_0) + (y_0 - \mu)\pi\cos(\pi y_0)\bigr).
+    \]
+    Whenever \( g \ge 1 \) and \( \mu \in [0, 1] \), every \( y \in [0, 1] \) satisfies
+    \( \partial_0 F_{g,\mu}(y) \ge 1 - (g - 1)\pi \). If moreover \( (g - 1)\pi < 1 \), then
+    \( 1 - (g - 1)\pi > 0 \) and every \( L \in L^\infty(\T^n, \R) \) taking values in
+    \( [0, 1] \) a.e.\ obeys \( \partial_0 F_{g,\mu}(L(x)) \ge 1 - (g - 1)\pi > 0 \) almost
+    everywhere on \( \T^n \).
+  \item \textbf{Moser Besov composition regularity.}
+    There exists a nondecreasing function \( C_{\mathrm{moser}} : \R \to \R_{\ge 0} \) such
+    that for all \( 1 \le p, q \le \infty \) and every \( L \in L^\infty(\T^n, \R) \),
+    \[
+      \norm{F_{g,\mu}(L)}_{B^s_{p,q}}
+      \le C_{\mathrm{moser}}\bigl(\norm{L}_{L^\infty}\bigr)\norm{L}_{B^s_{p,q}},
+    \]
+    and consequently \( L \in B^s_{p,q}(\T^n) \implies F_{g,\mu}(L) \in B^s_{p,q}(\T^n) \).
+  \item \textbf{Bony paralinearization with \( s + r \) regularity gain.}
+    There exists a nondecreasing function \( C_{\mathrm{para}} : \R \to \R_{\ge 0} \) such
+    that for all \( 1 \le p, q \le \infty \) and every
+    \( L \in L^\infty(\T^n, \R) \cap C_*^r(\T^n) \),
+    \[
+      \norm{F_{g,\mu}(L) - T_{\partial_0 F_{g,\mu}(L)} L}_{B^{s+r}_{p,q}}
+      \le C_{\mathrm{para}}\bigl(\norm{L}_{C_*^r}\bigr)\norm{L}_{B^s_{p,q}},
+    \]
+    and consequently \( L \in B^s_{p,q}(\T^n) \implies
+    F_{g,\mu}(L) - T_{\partial_0 F_{g,\mu}(L)} L \in B^{s+r}_{p,q}(\T^n) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) follows immediately from smoothness of \( \sin(\pi y_0) \) and \( \sin(0) = 0 \).
+Part~(2) computes the coordinate partial derivative via the chain rule and applies the
+pointwise bounds \( \sin(\pi y) \ge 0 \), \( \abs{y - \mu} \le 1 \), and
+\( \abs{\cos(\pi y)} \le 1 \) on \( [0, 1] \), yielding
+\( \partial_0 F_{g,\mu}(y) \ge 1 - (g - 1)\pi \). Parts~(3) and~(4) instantiate Book~Three's
+Moser composition and Bony paralinearization theorem~\cite{Bony1981} at \( d = 1 \),
+simplifying the one-term coordinate sums and the vector norm
+\( \norm{y \mapsto L} = \norm{L} \).
+\end{proof}
+
+\begin{remark*}
+In the strict interior of the monotonicity regime, \( (g - 1)\pi < 1 \), the principal symbol
+\( \partial_0 F_{g,\mu}(L) \) is uniformly bounded below away from zero (for example,
+\( g \le 1.31 \) yields \( 1 - 0.31\pi > 0.026 \)). Combined with Part~(4), sine-tapered
+contrast normalization acts microlocally on high-frequency edges as multiplication by a
+uniformly positive local gain, modulo a remainder that is strictly smoother by \( r \)
+derivatives.
 \end{remark*}
 
 \clearpage
 \section{Formal Proof Inventory}
 
-Table~\ref{tab:lean-xref} records the 1-to-1 correspondence between this specification and the
+{\Cref{tab:lean-map}} records the 1-to-1 correspondence between this specification and the
 audited Lean~4 package \texttt{BotgeTheoremLean} (compiled against
 \texttt{BotgeAnalysis3Lean} on Lean~\texttt{v4.36.0} with \texttt{trustLevel:=0}).
 
 \begin{table}[!ht]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{4.5pt}
+\caption{Cross-reference between theorem labels in this specification and the audited
+Lean~4 declarations in \texttt{BotgeTheoremLean.Paper} and
+\texttt{theorem/proofs/spec.json}.}\label{tab:lean-map}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lll@{}}
 \toprule
 Specification & Lean module & Audited declaration \\
 \midrule
-{\Cref{thm:botge-theorem}} & \texttt{BotgeTheoremLean.BotgeTheorem} &
-  \texttt{thm\_botge\_theorem} \\
-{\Cref{thm:botge-wavelet-boost}} & \texttt{BotgeTheoremLean.Normalization} &
-  \texttt{thm\_botge\_wavelet\_boost} \\
-{\Cref{thm:botge-contrast-norm}} & \texttt{BotgeTheoremLean.Normalization} &
-  \texttt{thm\_botge\_contrast\_norm} \\
+{\Cref{thm:botge-theorem}} & \texttt{BotgeTheoremLean.BotgeTheorem} & \texttt{thm\_botge\_theorem} \\
+{\Cref{thm:botge-wavelet-boost}} & \texttt{BotgeTheoremLean.Normalization} & \texttt{thm\_botge\_wavelet\_boost} \\
+{\Cref{thm:botge-contrast-norm}} & \texttt{BotgeTheoremLean.Normalization} & \texttt{thm\_botge\_contrast\_norm} \\
+{\Cref{thm:botge-bony-compositing}} & \texttt{BotgeTheoremLean.Paradifferential} & \texttt{thm\_botge\_bony\_compositing} \\
+{\Cref{thm:botge-contrast-paralinearization}} & \texttt{BotgeTheoremLean.Paradifferential} & \texttt{thm\_botge\_contrast\_paralinearization} \\
 \bottomrule
 \end{tabular}
-\caption{Cross-reference between theorem labels in this specification and the audited
-Lean~4 declarations in \texttt{BotgeTheoremLean.Paper} and
-\texttt{theorem/proofs/spec.json}.}\label{tab:lean-xref}
 \end{table}
 
 \clearpage
@@ -389,6 +552,12 @@ Lean~4 declarations in \texttt{BotgeTheoremLean.Paper} and
 \begin{thebibliography}{99}
 \setlength{\itemsep}{1.5pt}
 \setlength{\parsep}{0pt}
+
+\bibitem{Bony1981}
+J.-M.~Bony,
+\emph{Calcul symbolique et propagation des singularit\'es pour les \'equations aux
+d\'eriv\'ees partielles non lin\'eaires},
+Ann.\ Sci.\ {\'E}c.\ Norm.\ Sup\'er.\ (4) \textbf{14} (1981), 209\textendash{}246.
 
 \bibitem{Calderon1964}
 A.~P.~Calder\'on,

@@ -19,14 +19,22 @@ def specJson : String :=
   "  \"required_theorems\": [\n" ++
   "    \"BotgeTheoremLean.thm_botge_theorem\",\n" ++
   "    \"BotgeTheoremLean.thm_botge_wavelet_boost\",\n" ++
-  "    \"BotgeTheoremLean.thm_botge_contrast_norm\"\n" ++
+  "    \"BotgeTheoremLean.thm_botge_contrast_norm\",\n" ++
+  "    \"BotgeTheoremLean.thm_botge_bony_compositing\",\n" ++
+  "    \"BotgeTheoremLean.thm_botge_contrast_paralinearization\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
-  "    {\"tex\": \"thm:botge-theorem\", \"lean\": \"BotgeTheoremLean.thm_botge_theorem\"},\n" ++
-  "    {\"tex\": \"thm:botge-wavelet-boost\", " ++
-  "\"lean\": \"BotgeTheoremLean.thm_botge_wavelet_boost\"},\n" ++
-  "    {\"tex\": \"thm:botge-contrast-norm\", " ++
-  "\"lean\": \"BotgeTheoremLean.thm_botge_contrast_norm\"}\n" ++
+  "    { \"tex\": \"thm:botge-theorem\", \"lean\": \"BotgeTheoremLean.thm_botge_theorem\" },\n" ++
+  "    { \"tex\": \"thm:botge-wavelet-boost\", " ++
+  "\"lean\": \"BotgeTheoremLean.thm_botge_wavelet_boost\" },\n" ++
+  "    { \"tex\": \"thm:botge-contrast-norm\", " ++
+  "\"lean\": \"BotgeTheoremLean.thm_botge_contrast_norm\" },\n" ++
+  "    { \"tex\": \"thm:botge-bony-compositing\", " ++
+  "\"lean\": \"BotgeTheoremLean.thm_botge_bony_compositing\" },\n" ++
+  "    {\n" ++
+  "      \"tex\": \"thm:botge-contrast-paralinearization\",\n" ++
+  "      \"lean\": \"BotgeTheoremLean.thm_botge_contrast_paralinearization\"\n" ++
+  "    }\n" ++
   "  ]\n" ++
   "}\n"
 

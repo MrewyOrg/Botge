@@ -214,7 +214,7 @@ fn apply_l2_contrast(rgba: &mut [u8]) {
     } else {
       lum
     };
-    let window = (PI * lum1).sin().max(0.0).sqrt();
+    let window = (PI * lum1).sin().max(0.0);
     let y_new = ((gain - 1.0) * (lum1 - mu1))
       .mul_add(window, lum1)
       .clamp(0.0, 1.0);

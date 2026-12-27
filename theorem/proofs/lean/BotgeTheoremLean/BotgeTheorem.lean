@@ -16,7 +16,7 @@ atop `BotgeAnalysis3Lean.Core.CalderonMellin`:
 * **Mellin–unitary-flow duality & strong convergence** for `botgeComposeTorus`.
 * **Endpoint and swap laws**: transparent overlay (`α_o = 0`), opaque overlay (`α_o = 1`),
   self-overlay (`o = b`), and swap duality `(b, o) ↦ (o, b) ↔ α_o ↦ 1 - α_o`.
-* **Sharp `√2` energy stability law**:
+* **`√2` energy stability law**:
   `‖ℬ_ψ^{α_o}(b, o)‖_{L²}² ≤ c₀ ‖b‖_{L²}² + c₁ ‖o‖_{L²}² ≤ ‖b‖_{L²}² + ‖o‖_{L²}²`.
 * **Exact flat-vs-multi-scale dichotomy**: for every admissible `ψ`, multi-scale compositing
   equals flat pixel compositing (projected onto `(ker L)ᗮ`) for all `(b, o)` if and only if
@@ -35,7 +35,7 @@ open BotgeAnalysis3Lean.Core
 
 namespace BotgeTheoremLean
 
-/-! ### Sharp `√2` energy stability law -/
+/-! ### `√2` energy stability law -/
 
 /-- Pointwise convexity identity for Porter–Duff alpha blending in `ℂ`:
 for `0 ≤ t ≤ 1`, `‖(1 - t) z + t w‖² ≤ (1 - t) ‖z‖² + t ‖w‖²`. -/
@@ -97,7 +97,7 @@ theorem norm_sq_porterDuffTorus_le {n : ℕ} (α : OpacityMask n) {c₀ c₁ : �
     (mul_le_mul_of_nonneg_right hle0 (sq_nonneg _))
     (mul_le_mul_of_nonneg_right hle1 (sq_nonneg _)))
 
-/-- **Sharp `√2` energy stability law** for the multi-scale Botge operator:
+/-- **`√2` energy stability law** for the multi-scale Botge operator:
 `‖ℬ_ψ^{α_o}(b, o)‖² ≤ c₀ ‖b‖² + c₁ ‖o‖²` whenever `1 - α_o ≤ c₀` and `α_o ≤ c₁` a.e. -/
 theorem botgeComposeTorus_energy_sq_le {n : ℕ} (ψ : AdmissibleWavelet) (α : OpacityMask n)
     {c₀ c₁ : ℝ} (hc₀ : 0 ≤ c₀) (hc₁ : 0 ≤ c₁)
@@ -293,7 +293,7 @@ theorem botgeMask_iter_tendsto_spectralPinch {n : ℕ} (ψ : AdmissibleWavelet)
 
 /-- **The Botge Theorem** (label `thm:botge-theorem`):
 unifies multi-scale `(base, overlay)` compositing on `L²(𝕋ⁿ, ℂ)` with Mellin unitary-flow
-duality, endpoint and swap symmetries, sharp `√2` energy stability, the exact
+duality, endpoint and swap symmetries, `√2` energy stability, the exact
 flat-vs-multi-scale dichotomy, iterated ergodic pinching, and the unit-energy witness
 `unitHeatWavelet`. -/
 theorem thm_botge_theorem (n : ℕ) (ψ : UnitWavelet) (α : OpacityMask n) :
@@ -327,7 +327,7 @@ theorem thm_botge_theorem (n : ℕ) (ψ : UnitWavelet) (α : OpacityMask n) :
       (∀ b o : TorusL2 n,
         botgeComposeTorus ψ₀ α o b =
           botgeCompose hB torusFreqNorm ψ₀ (ContinuousLinearMap.id ℂ (TorusL2 n) - M) b o)) ∧
-    -- (3) Sharp √2 energy stability law
+    -- (3) √2 energy stability law
     ((∀ (c₀ c₁ : ℝ), 0 ≤ c₀ → 0 ≤ c₁ →
         (∀ᵐ x ∂(volume : Measure (Torus n)), 1 - α.toFun x ≤ c₀) →
         (∀ᵐ x ∂(volume : Measure (Torus n)), α.toFun x ≤ c₁) →

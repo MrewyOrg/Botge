@@ -33,9 +33,10 @@ interval/exhaustive certificate proofs:
   Triebel–Lizorkin spaces, and Bony paradifferential calculus on `𝕋ⁿ`, with **no slash command, no
   Python sidecar, no Rust crate, and no numerical certificates**.
 - **[The Botge Theorem: Multi-Scale Compositing](/Botge/science/theorem/)**: Pure-abstraction Lean 4
-  formalization of multi-scale Porter–Duff `(base, overlay)` compositing on `𝕋ⁿ` built atop
-  `analysis3`, with **no slash command, no Python sidecar, no Rust crate, and no numerical
-  certificates**.
+  formalization of multi-scale Porter–Duff `(base, overlay)` compositing, single-input normalization
+  (wavelet detail boost and perceptual $L^2$ contrast), and Bony paradifferential analysis on `𝕋ⁿ`
+  built atop `analysis3`, with **no slash command, no Python sidecar, no Rust crate, and no
+  numerical certificates**.
 
 All five sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
 an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
@@ -50,7 +51,7 @@ outcome.
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 21 (0–IV)  | Lean 4, TeX          |
 | Analysis3 | None (pure Lean + TeX)    | `BotgeAnalysis3Lean` | 20 (0–IV)  | Lean 4, TeX          |
-| Theorem   | None (pure Lean + TeX)    | `BotgeTheoremLean`   | 1 (thm)    | Lean 4, TeX          |
+| Theorem   | None (pure Lean + TeX)    | `BotgeTheoremLean`   | 5 (thm)    | Lean 4, TeX          |
 | Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean`  | 12         | SymPy/Z3, mpmath     |
 | Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`   | 18         | SymPy/Z3, 50d mpmath |
 | PQC       | None (Rust `botge-pqc`)   | `BotgePqcLean`       | 15         | SymPy/Z3, Rust rel   |
