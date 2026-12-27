@@ -150,9 +150,9 @@ docker buildx create --name kit-builder --driver docker-container --bootstrap
 docker buildx build --builder kit-builder docker/sandbox-kits/core \
   -f docker/sandbox-kits/core/core.yaml \
   --platform linux/amd64 \
-  -t ghcr.io/mrewyorg/botge-sandbox-core:7.6.0 \
+  -t ghcr.io/mrewyorg/botge-sandbox-core:7.6.1 \
   --output type=oci,dest=/tmp/botge-sandbox-core,tar=false
-kit-tck validate --layout /tmp/botge-sandbox-core 7.6.0
+kit-tck validate --layout /tmp/botge-sandbox-core 7.6.1
 ```
 
 iOS Xcode 27 builds (`ios/`) and WinUI 3 / MSIX builds (`windows/Botge.App`) still require native
