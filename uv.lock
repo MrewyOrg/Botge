@@ -124,7 +124,7 @@ requires-dist = [
     { name = "pillow", marker = "extra == 'orbital'", specifier = "==13.0.0" },
     { name = "pillow", marker = "extra == 'quantum'", specifier = "==13.0.0" },
     { name = "pillow", marker = "extra == 'robotics'", specifier = "==13.0.0" },
-    { name = "qdk", marker = "extra == 'quantum'", specifier = "==1.34.0" },
+    { name = "qdk", marker = "extra == 'quantum'", specifier = "==1.35.0" },
     { name = "rdkit", marker = "extra == 'chemistry'", specifier = "==2026.9.3" },
     { name = "rich" },
     { name = "uvicorn", marker = "extra == 'analysis'", specifier = "==0.55.0" },
@@ -578,18 +578,18 @@ wheels = [
 
 [[package]]
 name = "qdk"
-version = "1.34.0"
+version = "1.35.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyqir" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/fa/36f7b5c040941e83fdbc32f00ac083a9bb5be6172123c3500d1cf0f7911a/qdk-1.34.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:c5116af913b2e1ebd8dcce8fcaadcd6d392902aca0def8c070f24b47037ce6de", size = 7636001, upload-time = "2026-11-10T01:09:35.419Z" },
-    { url = "https://files.pythonhosted.org/packages/ee/28/82b38dc92ddd895343ad761289fc1fa9d4b3c093e8325887ddfd79c10d35/qdk-1.34.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:bf563cf81f9e3a62f73c9b0404f89eb17c00622c332176521e29713b5cddce29", size = 7203783, upload-time = "2026-11-10T01:09:38.108Z" },
-    { url = "https://files.pythonhosted.org/packages/f3/c1/fed9123a5234395e981af1a344124f0066f5fdc4244992cd8659148c400b/qdk-1.34.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:836490d89858ec92ade121681395d6d5b08f75808636417d7495d84c21f52d42", size = 7903799, upload-time = "2026-11-10T01:09:40.316Z" },
-    { url = "https://files.pythonhosted.org/packages/e4/10/96909b7e69d5553b606eb96764893818ae3f9f748321a92568b9fa5566ea/qdk-1.34.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:e31bfaa45350ab3b0d6d81b1176d5a06519555318424b7cefcc05ae50a9639ac", size = 8588267, upload-time = "2026-11-10T01:09:43.058Z" },
-    { url = "https://files.pythonhosted.org/packages/c1/8d/9f58aa0fb77faf538e5b51aab734852d03d83bbd7e60f16d148a32dd5f82/qdk-1.34.0-cp310-abi3-win_amd64.whl", hash = "sha256:7d6ce2ff1f2c43b6d95e70a9c5b34e2a36661ec3c9fddd2a8aee310f0e741b48", size = 9107492, upload-time = "2026-11-10T01:09:46.131Z" },
-    { url = "https://files.pythonhosted.org/packages/72/78/2bea13696df34e29d41dee56422d43952363338e90d64cdce233d0c07313/qdk-1.34.0-cp310-abi3-win_arm64.whl", hash = "sha256:65fd5d0c12f9581e3c65d5bd1a93772731f17a1469ea14a58ad1c6091405ca06", size = 8562118, upload-time = "2026-11-10T01:09:48.565Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/38/3e1fd2090bd2e80058af715b4365fe4f0afa241e87b7bd2e4a3477bc1155/qdk-1.35.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:2679a2f18f36995619883e648c12b7c8883d1b3d5156544185c42f1a824e4e44", size = 7639981, upload-time = "2026-12-10T03:01:29.105Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/1b/a48ee3a18fa7845fb2db153715120f7a3922083326f38b65f3758cac4c0e/qdk-1.35.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:dffe21168acc3eaf1e1844f77f76627184f742d3a83450e5b18a32625d7e1438", size = 7239508, upload-time = "2026-12-10T03:01:31.755Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/8f/f3234588b161599910615dca8fcf4352afe825094812fb020ae1c3cab50e/qdk-1.35.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:33d389b6233b343ac9e7e08901b5be379064d3d73061163a7a926fde3fa3ea68", size = 7933120, upload-time = "2026-12-10T03:01:34.113Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/db/9c90964a4f386568a789186474c58f565f53d5578f6e6e4c8323bf66bd57/qdk-1.35.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:9dc406bb6db1401c6ebe7840dc302db40dedbb67788bda570c9797be6d5aaaed", size = 8598718, upload-time = "2026-12-10T03:01:36.272Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/10/bc799d70fce3f11bfa70171d6ecfa1e5ad15323c5b60d753ce945fd5dde6/qdk-1.35.0-cp310-abi3-win_amd64.whl", hash = "sha256:69155cff0523b973a7488fac97447796ced57ac3b3826e1dd1d74076866bbe2e", size = 11688507, upload-time = "2026-12-10T03:01:38.741Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/ab/d84a578fc3b7959ce87f1e71f170ab68cd34019f87751272cfc8be1b6266/qdk-1.35.0-cp310-abi3-win_arm64.whl", hash = "sha256:fd10cbc21619696b1a39711a120bf4c8651bc41ee80e730995b0fce1627c0786", size = 10848227, upload-time = "2026-12-10T03:01:41.402Z" },
 ]
 
 [[package]]
