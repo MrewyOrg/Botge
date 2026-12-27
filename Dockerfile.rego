@@ -21,5 +21,6 @@ allow if input.image.fullRepo == "docker.io/docker/buildkit-syft-scanner"
 
 # METADATA
 # description: Reports whether the build input satisfies the source policy.
-# scope: rule
+# scope: document
+# entrypoint: true
 decision := {"allow": allow}

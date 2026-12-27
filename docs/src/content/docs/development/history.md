@@ -106,24 +106,36 @@ locked every client decoder to Rust wire fixtures.
 | 2026-12-07 | [`2b495a33`][c-2b495a33] | `v7.3.0`: WinUI 3, .NET 11 ([`e529d261`][c-e529d261]) |
 | 2026-12-10 | [`bbb7c189`][c-bbb7c189] | `#372`: Cross-client wire tests against Rust JSON     |
 
-## Era 5: Science verticals & formal theory (Nov 27 – Dec 13, 2026)
+## Era 5: Science verticals & formal theory (Nov 27 – Dec 27, 2026)
 
 Starting at `v7.0.0`, Botge became a vehicle for formalizing theoretical physics, chemistry, and
 mathematics as runnable Discord commands. Optional CPU-only FastAPI sidecars pair with LaTeX
 specifications, SymPy/Z3/mpmath verifiers, and zero-backdoor Lean 4 proofs spanning Q# entanglement
-circuits, a 32-substrate RDKit organic chemistry atlas, 1D harmonic path integrals, and
-$D$-dimensional $\mathrm{SU}(3)$ Wilson lattice gauge theory.
+and Talbot circuits, a 32-substrate RDKit organic chemistry atlas, 1D harmonic path integrals,
+$D$-dimensional $\mathrm{SU}(3)$ Wilson lattice gauge theory, 2D Yang–Mills, MuJoCo robotics,
+chaotic planar three-body orbits, post-quantum cryptography, Hodge–Dirac and harmonic analysis
+monographs, and The Botge Theorem on multi-scale compositing.
 
-| Date       | Ref                      | Milestone                                              |
-| ---------- | ------------------------ | ------------------------------------------------------ |
-| 2026-11-27 | [`4535ed81`][c-4535ed81] | `v7.0.0` (`#297`): Quantum Q# sidecar `/quantum-emote` |
-| 2026-11-28 | [`f6e56ca5`][c-f6e56ca5] | `#299`: RDKit chemistry atlas & `/react-emote`         |
-| 2026-11-29 | [`59ecf3b0`][c-59ecf3b0] | `#300` & `#371` Bell ([`eafad0dd`][c-eafad0dd])        |
-| 2026-12-01 | [`ddc20900`][c-ddc20900] | `#305` Lean 4; restore ([`4b741ab0`][c-4b741ab0])      |
-| 2026-12-11 | [`a86e2920`][c-a86e2920] | `v7.4.0` (`#388`): Full Quantum spec proved in Lean 4  |
-| 2026-12-12 | [`07656227`][c-07656227] | `#393`: Harmonic path integral & `/path-emote`         |
-| 2026-12-13 | [`5d2c55a1`][c-5d2c55a1] | `#399`: 2D $\mathrm{SU}(3)$ gauge theory (`+36k` LOC)  |
-| 2026-12-13 | [`4eb5eef5`][c-4eb5eef5] | `#400`: $D$-dim $\mathrm{SU}(3)$ OS, cluster, gap      |
+| Date       | Ref                      | Milestone                                               |
+| ---------- | ------------------------ | ------------------------------------------------------- |
+| 2026-11-27 | [`4535ed81`][c-4535ed81] | `v7.0.0` (`#297`): Quantum Q# sidecar `/quantum-emote`  |
+| 2026-11-28 | [`f6e56ca5`][c-f6e56ca5] | `#299`: RDKit chemistry atlas & `/react-emote`          |
+| 2026-11-29 | [`59ecf3b0`][c-59ecf3b0] | `#300` & `#371` Bell ([`eafad0dd`][c-eafad0dd])         |
+| 2026-12-01 | [`ddc20900`][c-ddc20900] | `#305` Lean 4; restore ([`4b741ab0`][c-4b741ab0])       |
+| 2026-12-11 | [`a86e2920`][c-a86e2920] | `v7.4.0` (`#388`): Full Quantum spec proved in Lean 4   |
+| 2026-12-12 | [`07656227`][c-07656227] | `#393`: Harmonic path integral & `/path-emote`          |
+| 2026-12-13 | [`5d2c55a1`][c-5d2c55a1] | `#399`: 2D $\mathrm{SU}(3)$ gauge theory (`+36k` LOC)   |
+| 2026-12-13 | [`4eb5eef5`][c-4eb5eef5] | `#400`: $D$-dim $\mathrm{SU}(3)$ OS, cluster, gap       |
+| 2026-12-14 | [`add33cbf`][c-add33cbf] | `v7.5.0` (`#412`): 5-kernel replay & dual-theme PDFs    |
+| 2026-12-15 | [`500ef25e`][c-500ef25e] | `#416`: `/gauge-emote` mosaic and confine               |
+| 2026-12-18 | [`c5157edb`][c-c5157edb] | `#423`: MuJoCo robotics arm & `/robot-emote`            |
+| 2026-12-19 | [`2d7b16d1`][c-2d7b16d1] | `#432`: Three-body LogH orbits & `/orbit-emote`         |
+| 2026-12-19 | [`4a991ef2`][c-4a991ef2] | `#433`: Analysis Part IV 2D Yang–Mills proofs           |
+| 2026-12-20 | [`06faae34`][c-06faae34] | `#434`: Hybrid PQC crypto & proofs for `botge-control`  |
+| 2026-12-20 | [`3d7e121b`][c-3d7e121b] | `#437` Talbot; Grover/Hückel ([`1fc4874f`][c-1fc4874f]) |
+| 2026-12-22 | [`da042bff`][c-da042bff] | `#448` Book Two Hodge–Dirac ([`6b6e09c4`][c-6b6e09c4])  |
+| 2026-12-26 | [`dea2554e`][c-dea2554e] | `#461`: Analysis Book Three harmonic & paradiff         |
+| 2026-12-27 | [`11061dd2`][c-11061dd2] | `#462` Theorem & norm ([`8877804c`][c-8877804c])        |
 
 ## Architecture & stack evolution
 
@@ -154,6 +166,7 @@ $D$-dimensional $\mathrm{SU}(3)$ Wilson lattice gauge theory.
 | [`v7.2.0`][t-v720]              | 2026-12-05 | Native macOS & Android apps                      |
 | [`v7.3.0`][t-v730]              | 2026-12-09 | Native Windows 11 WinUI 3 app (.NET 11 / C# 15)  |
 | [`v7.4.0`][t-v740]              | 2026-12-12 | Full Quantum Lean proofs, bearer auth & checks   |
+| [`v7.5.0`][t-v750]              | 2026-12-14 | Analysis sidecar, 5-kernel replay & dual PDFs    |
 
 ## Updating this page
 
@@ -220,6 +233,19 @@ every line stays within the 100-character `markdownlint` limit.
 [c-07656227]: https://github.com/MrewyOrg/Botge/commit/07656227
 [c-5d2c55a1]: https://github.com/MrewyOrg/Botge/commit/5d2c55a1
 [c-4eb5eef5]: https://github.com/MrewyOrg/Botge/commit/4eb5eef5
+[c-add33cbf]: https://github.com/MrewyOrg/Botge/commit/add33cbf
+[c-500ef25e]: https://github.com/MrewyOrg/Botge/commit/500ef25e
+[c-c5157edb]: https://github.com/MrewyOrg/Botge/commit/c5157edb
+[c-2d7b16d1]: https://github.com/MrewyOrg/Botge/commit/2d7b16d1
+[c-4a991ef2]: https://github.com/MrewyOrg/Botge/commit/4a991ef2
+[c-06faae34]: https://github.com/MrewyOrg/Botge/commit/06faae34
+[c-3d7e121b]: https://github.com/MrewyOrg/Botge/commit/3d7e121b
+[c-1fc4874f]: https://github.com/MrewyOrg/Botge/commit/1fc4874f
+[c-da042bff]: https://github.com/MrewyOrg/Botge/commit/da042bff
+[c-6b6e09c4]: https://github.com/MrewyOrg/Botge/commit/6b6e09c4
+[c-dea2554e]: https://github.com/MrewyOrg/Botge/commit/dea2554e
+[c-11061dd2]: https://github.com/MrewyOrg/Botge/commit/11061dd2
+[c-8877804c]: https://github.com/MrewyOrg/Botge/commit/8877804c
 [t-v290]: https://github.com/MrewyOrg/Botge/releases/tag/v2.9.0
 [t-v301]: https://github.com/MrewyOrg/Botge/releases/tag/v3.0.1
 [t-v400]: https://github.com/MrewyOrg/Botge/releases/tag/v4.0.0
@@ -233,3 +259,4 @@ every line stays within the 100-character `markdownlint` limit.
 [t-v720]: https://github.com/MrewyOrg/Botge/releases/tag/v7.2.0
 [t-v730]: https://github.com/MrewyOrg/Botge/releases/tag/v7.3.0
 [t-v740]: https://github.com/MrewyOrg/Botge/releases/tag/v7.4.0
+[t-v750]: https://github.com/MrewyOrg/Botge/releases/tag/v7.5.0

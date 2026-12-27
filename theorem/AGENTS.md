@@ -4,7 +4,8 @@ These rules add to the [root guidance](../AGENTS.md) and mirror
 [Analysis Book Three](../analysis3/AGENTS.md). There is **no Python sidecar, no Rust crate, no
 Discord command, and no numerical certificate pipeline** here: `theorem/` is a standalone,
 pure-abstraction Lean 4 formalization of the Botge Theorem importing
-`BotgeAnalysis3Lean.Core.CalderonMellin` via Lake local path dependency.
+`BotgeAnalysis3Lean.Core.CalderonMellin` and `BotgeAnalysis3Lean.Paradifferential` via Lake local
+path dependency.
 
 - `theorem/docs/botge-theorem.tex` is the formal specification synced 1-to-1 with `AuditAxioms.lean`
   and `spec.json` (checked by `scripts/botge_dev/proofs/theorem_tex.py`). Keep software-layer tokens

@@ -1284,3 +1284,194 @@ async fn normalizes_single_static_and_animated_emotes_with_metadata_and_dedup() 
   );
   Ok(())
 }
+
+#[test]
+fn parses_pam_rgba_headers_and_rejects_malformed_inputs() {
+  let valid = [
+    b"P7\nWIDTH 2\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".as_slice(),
+    &[1, 2, 3, 4, 5, 6, 7, 8],
+  ]
+  .concat();
+  assert_eq!(
+    parse_pam_rgba(&valid),
+    Some((2, 1, &[1_u8, 2, 3, 4, 5, 6, 7, 8][..]))
+  );
+  for bad in [
+    b"P6\nWIDTH 1\nHEIGHT 1\nENDHDR\n1234".as_slice(),
+    b"P7\nWIDTH 1\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\n",
+    b"P7\n\xff\nENDHDR\n1234",
+    b"P7\nWIDTH 0\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nENDHDR\n",
+    b"P7\nWIDTH 1\nHEIGHT 0\nDEPTH 4\nMAXVAL 255\nENDHDR\n",
+    b"P7\nWIDTH 4294967295\nHEIGHT 4294967295\nDEPTH 4\nMAXVAL 255\nENDHDR\n",
+    b"P7\nWIDTH 1\nHEIGHT 1\nDEPTH 3\nMAXVAL 255\nENDHDR\n123",
+    b"P7\nWIDTH 1\nHEIGHT 1\nDEPTH 4\nMAXVAL 65535\nENDHDR\n1234",
+    b"P7\nWIDTH 1\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nENDHDR\n123",
+  ] {
+    assert_eq!(parse_pam_rgba(bad), None);
+  }
+}
+
+#[test]
+fn rejects_stamped_outputs_over_attachment_limit() -> Result<()> {
+  let ok = stamp_bounded(vec![1, 2, 3], "out.bin", "too large")?;
+  assert_eq!(ok, [1, 2, 3]);
+  let err = stamp_bounded(vec![0; MAX_ATTACHMENT + 1], "out.bin", "too large");
+  assert!(matches!(err, Err(error) if error.to_string().contains("too large")));
+  Ok(())
+}
+
+#[tokio::test]
+async fn downgrades_identical_frame_animation_and_rotates_exif_jpeg() -> Result<()> {
+  let dir = tempfile::tempdir()?;
+  // Build an animated GIF with two identical solid frames (collapses to 1 frame after dedup).
+  let dup_gif = dir.path().join("same.gif");
+  let status = Command::new("ffmpeg")
+    .args([
+      "-nostdin",
+      "-y",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=red:s=4x4:d=0.2:r=10",
+    ])
+    .arg(&dup_gif)
+    .status()
+    .await?;
+  assert!(status.success());
+  let (info, duration) = inspect(&dup_gif).await?;
+  assert!(duration.is_some());
+  let image = render(
+    dir.path(),
+    &[Asset {
+      info,
+      duration_ms: duration,
+      path: dup_gif,
+      overlay: false,
+      webp_animation: None,
+      encoding: AssetEncoding::Encoded,
+      frame_delays: vec![100, 100],
+    }],
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await?;
+  assert_eq!(image.filename, "emotes.png");
+  assert_eq!(image_type(&image.bytes), Some("png"));
+
+  // Build an 8x4 JPEG and inject EXIF Orientation=6 (90° CW) -> rendered output must be 4x8.
+  let rot_jpg = dir.path().join("rot.jpg");
+  let jpg_status = Command::new("ffmpeg")
+    .args([
+      "-nostdin",
+      "-y",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=blue:s=8x4",
+      "-frames:v",
+      "1",
+    ])
+    .arg(&rot_jpg)
+    .status()
+    .await?;
+  assert!(jpg_status.success());
+  let raw = fs::read(&rot_jpg).await?;
+  let tiff: &[u8] = &[
+    b'I', b'I', 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x12, 0x01, 0x03, 0x00, 0x01, 0x00,
+    0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  ];
+  let exif = [b"Exif\0\0".as_slice(), tiff].concat();
+  let app1_len = u16::try_from(exif.len() + 2)?;
+  let app1 = [b"\xff\xe1".as_slice(), &app1_len.to_be_bytes(), &exif].concat();
+  let (soi, rest) = raw.split_at_checked(2).context("truncated JPEG header")?;
+  let with_exif = [soi, &app1, rest].concat();
+  fs::write(&rot_jpg, with_exif).await?;
+  let (jpg_info, jpg_dur) = inspect(&rot_jpg).await?;
+  assert_eq!((jpg_info.width, jpg_info.height), (8, 4));
+  let rot_out = render(
+    dir.path(),
+    &[Asset {
+      info: jpg_info,
+      duration_ms: jpg_dur,
+      path: rot_jpg,
+      overlay: false,
+      webp_animation: None,
+      encoding: AssetEncoding::Encoded,
+      frame_delays: Vec::new(),
+    }],
+    RenderOptions {
+      size_pixels: None,
+      stretch: false,
+      border: None,
+    },
+  )
+  .await?;
+  let rot_path = dir.path().join(rot_out.filename);
+  fs::write(&rot_path, rot_out.bytes).await?;
+  let (out_info, _) = inspect(&rot_path).await?;
+  assert_eq!((out_info.width, out_info.height), (4, 8));
+  Ok(())
+}
+
+#[tokio::test]
+async fn skips_mismatched_static_fixtures_and_reports_decode_errors() -> Result<()> {
+  let dir = tempfile::tempdir()?;
+  // Synthetic 1x1 PNG claiming 4x4 dimensions bypasses static normalization cleanly.
+  let small_png = dir.path().join("small.png");
+  fs::write(&small_png, crate::tests::png_pixel()?).await?;
+  let mismatch = normalize_static_asset(
+    dir.path(),
+    0,
+    &Asset {
+      info: Dimensions {
+        width: 4,
+        height: 4,
+        frames: 1,
+        frame_delays: Vec::new(),
+      },
+      duration_ms: None,
+      path: small_png.clone(),
+      overlay: false,
+      webp_animation: None,
+      encoding: AssetEncoding::Encoded,
+      frame_delays: Vec::new(),
+    },
+  )
+  .await?;
+  assert_eq!(mismatch.encoding, AssetEncoding::Encoded);
+  assert_eq!(mismatch.path, small_png);
+
+  // Missing static image reports FFmpeg failure clearly.
+  let missing_err = normalize_static_asset(
+    dir.path(),
+    0,
+    &Asset {
+      info: Dimensions {
+        width: 1,
+        height: 1,
+        frames: 1,
+        frame_delays: Vec::new(),
+      },
+      duration_ms: None,
+      path: dir.path().join("absent.png"),
+      overlay: false,
+      webp_animation: None,
+      encoding: AssetEncoding::Encoded,
+      frame_delays: Vec::new(),
+    },
+  )
+  .await
+  .err()
+  .context("missing static asset accepted")?;
+  assert!(missing_err.to_string().contains("FFmpeg could not render"));
+  Ok(())
+}

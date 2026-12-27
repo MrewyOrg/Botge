@@ -46,14 +46,14 @@ outcome.
 
 | Vertical  | Command & runtime         | Lean library         | `.tex`     | Checks               |
 | --------- | ------------------------- | -------------------- | ---------- | -------------------- |
-| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`          | 20 (I–II)  | SymPy/Z3, QIR, 50d   |
-| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 7 (10 thm) | SymPy/Z3, 5,120 cert |
+| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`          | 24 (I–III) | SymPy/Z3, QIR, 50d   |
+| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 23 (I–II)  | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 21 (0–IV)  | Lean 4, TeX          |
-| Analysis3 | None (pure Lean + TeX)    | `BotgeAnalysis3Lean` | 20 (0–IV)  | Lean 4, TeX          |
+| Analysis3 | None (pure Lean + TeX)    | `BotgeAnalysis3Lean` | 21 (0–IV)  | Lean 4, TeX          |
 | Theorem   | None (pure Lean + TeX)    | `BotgeTheoremLean`   | 5 (thm)    | Lean 4, TeX          |
-| Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean`  | 12         | SymPy/Z3, mpmath     |
-| Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`   | 18         | SymPy/Z3, 50d mpmath |
+| Robotics  | `/robot-emote` MuJoCo     | `BotgeRoboticsLean`  | 14         | SymPy/Z3, mpmath     |
+| Orbital   | `/orbit-emote` LogH       | `BotgeOrbitalLean`   | 18         | SymPy/Z3, 50d mpmath |
 | PQC       | None (Rust `botge-pqc`)   | `BotgePqcLean`       | 15         | SymPy/Z3, Rust rel   |
 
 ## Verification pipeline

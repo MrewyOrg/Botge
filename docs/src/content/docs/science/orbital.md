@@ -42,5 +42,6 @@ uv sync --locked --group dev --group proofs --extra orbital
 .venv/bin/botge-dev proofs orbital
 ```
 
-`--paranoid` replays the exported proofs on five Lean kernels. The specification is
-`orbital/docs/botge-orbital.tex`.
+`--paranoid` replays the exported proofs on five Lean kernels. Browse the specification:
+[Dark PDF](/Botge/papers/botge-orbital.pdf) · [Light PDF](/Botge/papers/botge-orbital-light.pdf) ·
+[LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/orbital/docs/botge-orbital.tex).

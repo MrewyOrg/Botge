@@ -214,5 +214,21 @@ fn reads_and_patches_per_frame_webp_delays() -> Result<()> {
   ]
   .concat();
   assert!(!set_webp_frame_delays(&mut truncated, &[41]));
+  let trailing_size = (26_u32 + 12).to_le_bytes();
+  let mut short_with_next = [
+    b"RIFF".as_slice(),
+    &trailing_size,
+    b"WEBP",
+    b"ANMF",
+    &length,
+    &[0; 14],
+    b"JUNK",
+    &4_u32.to_le_bytes(),
+    b"ABCD",
+  ]
+  .concat();
+  let expected_tail = short_with_next.clone();
+  assert!(!set_webp_frame_delays(&mut short_with_next, &[41]));
+  assert_eq!(short_with_next, expected_tail);
   Ok(())
 }

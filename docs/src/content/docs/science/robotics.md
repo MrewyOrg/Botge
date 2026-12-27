@@ -48,4 +48,6 @@ uv sync --locked --group dev --group proofs --extra robotics
 
 `BotgeRoboticsLean.Paper` exports 14 audited `.tex` labels (including `QuantumEnvelope.lean` for
 `thm:nudged-envelope` and `thm:legal-pick-orders`). `--paranoid` replays the exported proofs on five
-Lean kernels. The specification is `robotics/docs/botge-robotics.tex`.
+Lean kernels. Browse the specification: [Dark PDF](/Botge/papers/botge-robotics.pdf) ·
+[Light PDF](/Botge/papers/botge-robotics-light.pdf) ·
+[LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex).

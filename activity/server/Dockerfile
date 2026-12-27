@@ -10,7 +10,7 @@ COPY tsconfig.base.json ./
 COPY activity/index.html activity/tsconfig*.json activity/vite.config.ts activity/
 COPY activity/public/ activity/public/
 COPY activity/src/ activity/src/
-COPY assets/botge-emoji-christmas.png assets/botge-icon-christmas.jpeg assets/
+COPY assets/botge-emoji-christmas.png assets/
 COPY activity/scripts/stage-server-site.ts activity/scripts/
 RUN --network=none VITE_ENABLE_ACTIVITY_CATALOG=true \
   VITE_ENABLE_ACTIVITY_ADDS=true \
@@ -35,9 +35,14 @@ RUN --network=none test "$(go env GOVERSION)" = "go$(sed -n 's/^go //p' go.mod)"
     go build -trimpath -mod=readonly -o /out/activity-server ./cmd/activity-server
 
 FROM dhi.io/static:20250419-debian13@sha256:a8b4393a4c9022a9cd165ccb713bb5bb9cd6c847e5e93015c9b37c82cd6ef83c
-LABEL org.opencontainers.image.source="https://github.com/MrewyOrg/Botge" \
+LABEL org.opencontainers.image.authors="MrewyOrg" \
+  org.opencontainers.image.description="Signed Go origin serving the Botge Discord Activity." \
+  org.opencontainers.image.documentation="https://mrewyorg.github.io/Botge/" \
+  org.opencontainers.image.licenses="MIT" \
+  org.opencontainers.image.source="https://github.com/MrewyOrg/Botge" \
   org.opencontainers.image.title="Botge Activity Origin" \
-  org.opencontainers.image.licenses="MIT"
+  org.opencontainers.image.url="https://github.com/MrewyOrg/Botge" \
+  org.opencontainers.image.vendor="MrewyOrg"
 COPY LICENSE.txt /LICENSE.txt
 COPY --from=build --chmod=0555 /out/activity-server /activity-server
 USER 65532:65532
