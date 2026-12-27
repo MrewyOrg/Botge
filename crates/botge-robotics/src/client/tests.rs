@@ -206,7 +206,7 @@ async fn enforces_url_timeout_body_limit_and_concurrency_cap() -> anyhow::Result
   );
   let log_text = logs.text()?;
   assert!(
-    log_text.contains("robotics sidecar request failed"),
+    log_text.contains("robotics sidecar request failed") && log_text.contains("request timed out"),
     "{log_text}"
   );
   Ok(())

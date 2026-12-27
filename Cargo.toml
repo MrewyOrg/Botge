@@ -4,7 +4,7 @@ default-members = ['crates/botge']
 resolver = '3'
 
 [workspace.package]
-version = '7.6.0'
+version = '7.6.1'
 edition = '2024'
 # Stable release that builds the production image; checks keep the pinned nightly.
 rust-version = '1.100.1'
@@ -16,21 +16,21 @@ publish = false
 anyhow = '1'
 axum = '0.8'
 base64 = '0.23'
-botge-activity = { path = 'crates/botge-activity', version = '7.6.0' }
-botge-analysis = { path = 'crates/botge-analysis', version = '7.6.0' }
-botge-app = { path = 'crates/botge-app', version = '7.6.0' }
-botge-chemistry = { path = 'crates/botge-chemistry', version = '7.6.0' }
-botge-commands = { path = 'crates/botge-commands', version = '7.6.0' }
-botge-discord = { path = 'crates/botge-discord', version = '7.6.0' }
-botge-domain = { path = 'crates/botge-domain', version = '7.6.0' }
-botge-emotes = { path = 'crates/botge-emotes', version = '7.6.0' }
-botge-orbital = { path = 'crates/botge-orbital', version = '7.6.0' }
-botge-pqc = { path = 'crates/botge-pqc', version = '7.6.0' }
-botge-quantum = { path = 'crates/botge-quantum', version = '7.6.0' }
-botge-robotics = { path = 'crates/botge-robotics', version = '7.6.0' }
-botge-storage = { path = 'crates/botge-storage', version = '7.6.0' }
-botge-test-support = { path = 'crates/botge-test-support', version = '7.6.0' }
-botge-voice = { path = 'crates/botge-voice', version = '7.6.0' }
+botge-activity = { path = 'crates/botge-activity', version = '7.6.1' }
+botge-analysis = { path = 'crates/botge-analysis', version = '7.6.1' }
+botge-app = { path = 'crates/botge-app', version = '7.6.1' }
+botge-chemistry = { path = 'crates/botge-chemistry', version = '7.6.1' }
+botge-commands = { path = 'crates/botge-commands', version = '7.6.1' }
+botge-discord = { path = 'crates/botge-discord', version = '7.6.1' }
+botge-domain = { path = 'crates/botge-domain', version = '7.6.1' }
+botge-emotes = { path = 'crates/botge-emotes', version = '7.6.1' }
+botge-orbital = { path = 'crates/botge-orbital', version = '7.6.1' }
+botge-pqc = { path = 'crates/botge-pqc', version = '7.6.1' }
+botge-quantum = { path = 'crates/botge-quantum', version = '7.6.1' }
+botge-robotics = { path = 'crates/botge-robotics', version = '7.6.1' }
+botge-storage = { path = 'crates/botge-storage', version = '7.6.1' }
+botge-test-support = { path = 'crates/botge-test-support', version = '7.6.1' }
+botge-voice = { path = 'crates/botge-voice', version = '7.6.1' }
 clap = { version = '4', features = ['derive'] }
 chacha20poly1305 = '0.11'
 ed25519-dalek = '3'
@@ -40,7 +40,7 @@ hex = '0.4'
 jsonc-parser = { version = '0.34', features = ['serde'] }
 log = '0.4'
 libc = '0.2'
-mimalloc = '0.1.52'
+mimalloc = '3.7.3'
 ml-dsa = { version = '0.1', features = ['zeroize'] }
 ml-kem = { version = '0.3', features = ['zeroize'] }
 proptest = { version = '1.12', default-features = false, features = ['std'] }
