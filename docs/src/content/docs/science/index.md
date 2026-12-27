@@ -28,6 +28,15 @@ interval/exhaustive certificate proofs:
   4 + Mathlib formalization of modern Hodge–Dirac theory, Hilbert complexes, de Rham cohomology, and
   complex/Kähler Hodge theory on `𝕋ⁿ`, with **no slash command, no Python sidecar, no Rust crate,
   and no numerical certificates**.
+- **[Analysis Book Three: Harmonic Analysis & Paradifferential](/Botge/science/analysis3/)**:
+  Pure-abstraction Lean 4 + Mathlib formalization of Littlewood–Paley theory, Besov and
+  Triebel–Lizorkin spaces, and Bony paradifferential calculus on `𝕋ⁿ`, with **no slash command, no
+  Python sidecar, no Rust crate, and no numerical certificates**.
+- **[The Botge Theorem: Multi-Scale Compositing](/Botge/science/theorem/)**: Pure-abstraction Lean 4
+  formalization of multi-scale Porter–Duff `(base, overlay)` compositing, single-input normalization
+  (wavelet detail boost and perceptual $L^2$ contrast), and Bony paradifferential analysis on `𝕋ⁿ`
+  built atop `analysis3`, with **no slash command, no Python sidecar, no Rust crate, and no
+  numerical certificates**.
 
 All five sidecars enforce a **zero-classical-fallback** contract: if a sidecar is offline, rejects
 an input, or exhausts its budget, Botge reports the failure ephemerally instead of faking an
@@ -37,12 +46,14 @@ outcome.
 
 | Vertical  | Command & runtime         | Lean library         | `.tex`     | Checks               |
 | --------- | ------------------------- | -------------------- | ---------- | -------------------- |
-| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`          | 20 (I–II)  | SymPy/Z3, QIR, 50d   |
-| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 7 (10 thm) | SymPy/Z3, 5,120 cert |
+| Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`          | 24 (I–III) | SymPy/Z3, QIR, 50d   |
+| Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 23 (I–II)  | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 21 (0–IV)  | Lean 4, TeX          |
-| Robotics  | /robot-emote MuJoCo 3093  | `BotgeRoboticsLean`  | 12         | SymPy/Z3, mpmath     |
-| Orbital   | /orbit-emote LogH 3094    | `BotgeOrbitalLean`   | 18         | SymPy/Z3, 50d mpmath |
+| Analysis3 | None (pure Lean + TeX)    | `BotgeAnalysis3Lean` | 21 (0–IV)  | Lean 4, TeX          |
+| Theorem   | None (pure Lean + TeX)    | `BotgeTheoremLean`   | 5 (thm)    | Lean 4, TeX          |
+| Robotics  | `/robot-emote` MuJoCo     | `BotgeRoboticsLean`  | 14         | SymPy/Z3, mpmath     |
+| Orbital   | `/orbit-emote` LogH       | `BotgeOrbitalLean`   | 18         | SymPy/Z3, 50d mpmath |
 | PQC       | None (Rust `botge-pqc`)   | `BotgePqcLean`       | 15         | SymPy/Z3, Rust rel   |
 
 ## Verification pipeline
@@ -95,6 +106,17 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
   [Dark PDF](/Botge/papers/botge-analysis2-book.pdf) ·
   [Light PDF](/Botge/papers/botge-analysis2-book-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis2/docs/botge-analysis2-book.tex)
+- **Analysis Book Three (Harmonic Analysis & Paradifferential Calculus)**:
+  [Dark PDF](/Botge/papers/botge-analysis3.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis3-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis3/docs/botge-analysis3.tex)
+- **Analysis Book Three (Explanatory Companion Monograph)**:
+  [Dark PDF](/Botge/papers/botge-analysis3-book.pdf) ·
+  [Light PDF](/Botge/papers/botge-analysis3-book-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/analysis3/docs/botge-analysis3-book.tex)
+- **The Botge Theorem (Multi-Scale Compositing on the n-Torus)**:
+  [Dark PDF](/Botge/papers/botge-theorem.pdf) · [Light PDF](/Botge/papers/botge-theorem-light.pdf) ·
+  [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/theorem/docs/botge-theorem.tex)
 - **Robotics Compose Arm**: [Dark PDF](/Botge/papers/botge-robotics.pdf) ·
   [Light PDF](/Botge/papers/botge-robotics-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/robotics/docs/botge-robotics.tex)

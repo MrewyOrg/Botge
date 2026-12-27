@@ -36,7 +36,21 @@ fn validates_dimensions_and_requires_usable_animation_timing() -> Result<()> {
     (dimensions.width, dimensions.height, dimensions.frames),
     (2, 3, 1)
   );
+  assert_eq!(dimensions.frame_delays, [0_u32; 0]);
   assert_eq!(duration, None);
+
+  let timed = serde_json::to_vec(&json!({
+    "streams": [{"width": 4, "height": 4}],
+    "packets": [
+      {"pts_time": "0.000", "duration_time": "0.045"},
+      {"pts_time": "0.045", "duration_time": "0"},
+      {"pts_time": "0.145"},
+      {"pts_time": "0.245", "duration_time": "9999999.0"}
+    ]
+  }))?;
+  let (timed_dims, timed_duration) = parse_probe(&timed)?;
+  assert_eq!(timed_dims.frame_delays, vec![45, 100, 100, 100]);
+  assert!(timed_duration.is_some());
   Ok(())
 }
 

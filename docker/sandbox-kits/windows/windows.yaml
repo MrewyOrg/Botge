@@ -9,8 +9,8 @@ description: >-
   profile. WinUI 3 and MSIX packaging require Windows 11.
 sourceUrl: https://github.com/MrewyOrg/Botge
 licenses: [MIT]
-version: '7.5.0'
-provides: ['io.github.mrewyorg.botge/windows@7.5.0']
+version: '7.6.0'
+provides: ['io.github.mrewyorg.botge/windows@7.6.0']
 integrates: ['io.github.mrewyorg.botge/core']
 
 capabilities:

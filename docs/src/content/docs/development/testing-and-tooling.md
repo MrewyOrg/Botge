@@ -27,7 +27,8 @@ through `.venv/bin/botge-dev` (`.venv\Scripts\botge-dev.exe` on Windows).
 Exact versions still come from the repository's pins (`rust-toolchain.toml`, `.nvmrc`,
 `.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and the
 `lean-toolchain` files under `proofs/`, `quantum/proofs/`, `chemistry/proofs/`, `analysis/proofs/`,
-`analysis2/proofs/`, `robotics/proofs/`, `orbital/proofs/`, and `pqc/proofs/`).
+`analysis2/proofs/`, `analysis3/proofs/`, `theorem/proofs/`, `robotics/proofs/`, `orbital/proofs/`,
+and `pqc/proofs/`).
 
 ### macOS
 
@@ -149,9 +150,9 @@ docker buildx create --name kit-builder --driver docker-container --bootstrap
 docker buildx build --builder kit-builder docker/sandbox-kits/core \
   -f docker/sandbox-kits/core/core.yaml \
   --platform linux/amd64 \
-  -t ghcr.io/mrewyorg/botge-sandbox-core:7.5.0 \
+  -t ghcr.io/mrewyorg/botge-sandbox-core:7.6.0 \
   --output type=oci,dest=/tmp/botge-sandbox-core,tar=false
-kit-tck validate --layout /tmp/botge-sandbox-core 7.5.0
+kit-tck validate --layout /tmp/botge-sandbox-core 7.6.0
 ```
 
 iOS Xcode 27 builds (`ios/`) and WinUI 3 / MSIX builds (`windows/Botge.App`) still require native
@@ -190,6 +191,8 @@ macOS and Windows hosts; inside Linux sandboxes, `mobile` covers Android checks 
 | Proofs      | `.venv/bin/botge-dev proofs chemistry`  | Lean, spec, SymPy/Z3, RDKit, Rust, TeX  |
 | Proofs      | `.venv/bin/botge-dev proofs analysis`   | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
 | Proofs      | `.venv/bin/botge-dev proofs analysis2`  | Pure Lean 4, spec, TeX (Book Two)       |
+| Proofs      | `.venv/bin/botge-dev proofs analysis3`  | Pure Lean 4, spec, TeX (Book Three)     |
+| Proofs      | `.venv/bin/botge-dev proofs theorem`    | Pure Lean 4, spec, TeX (Botge Theorem)  |
 | Proofs      | `.venv/bin/botge-dev proofs robotics`   | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
 | Proofs      | `.venv/bin/botge-dev proofs orbital`    | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
 | Proofs      | `.venv/bin/botge-dev proofs pqc`        | Lean, spec, SymPy/Z3, Rust, TeX         |
@@ -199,8 +202,14 @@ macOS and Windows hosts; inside Linux sandboxes, `mobile` covers Android checks 
 All `botge-dev proofs` commands accept `--paranoid` to export the transitive owned Lean cone with
 `leanexport` and replay it across five independent Lean `v4.36.0` checkers (`leanchecker-paranoid`,
 `lean4lean`, `con-leche`, `con-ron`, and single-threaded `nanoda_bin`; add `--skip-nanoda` to omit
-`nanoda_bin` during quick local loops). The seven Mathlib vertical runners also accept
+`nanoda_bin` during quick local loops). The nine Mathlib vertical runners also accept
 `--skip-rust-lint` (used in CI, where `_ci-rust.yml` already runs workspace `fmt` and `clippy`).
+
+For fast local loops, `proofs core` accepts `--only <stage>` (`lean`, `tickets`, `catalog`,
+`control`), `rust static`, `rust coverage`, `rust stable`, and `rust miri` accept
+`-p/--package <crate>` (repeatable), `quality latex` accepts `--only <vertical|stem|.tex>`
+(repeatable) and `--skip-christmas`, and `quality python` accepts `--only <group>` (`tooling`,
+`analysis`, `quantum`, `chemistry`, `robotics`, `orbital`, `pqc`).
 
 Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
 benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`

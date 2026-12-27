@@ -56,9 +56,10 @@ issued to that application with the `identify` scope.
 | `BOTGE_ANALYSIS_SECRET`  | unset                   | Bearer secret; the sidecar needs it    |
 | `BOTGE_ROBOTICS_URL`     | unset                   | URL (`compose.robotics.yaml` sets it)  |
 | `BOTGE_ROBOTICS_IMAGE`   | `mrewy/botge-robotics`  | Pinned digest for robotics sidecar     |
+| `BOTGE_ROBOTICS_SECRET`  | unset                   | Bearer secret; the sidecar needs it    |
 | `BOTGE_ORBITAL_URL`      | unset                   | URL (`compose.orbital.yaml` sets it)   |
 | `BOTGE_ORBITAL_IMAGE`    | `mrewy/botge-orbital`   | Pinned digest for orbital sidecar      |
-| `BOTGE_ROBOTICS_SECRET`  | unset                   | Bearer secret; the sidecar needs it    |
+| `BOTGE_ORBITAL_SECRET`   | unset                   | Bearer secret; the sidecar needs it    |
 
 The bot still starts when any sidecar is offline; only the corresponding slash command reports it
 unavailable. Each sidecar refuses to start without its secret. `botge-control stack enable` writes a

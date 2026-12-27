@@ -9,6 +9,8 @@ on:
       - 'chemistry/docs/**'
       - 'analysis/docs/**'
       - 'analysis2/docs/**'
+      - 'analysis3/docs/**'
+      - 'theorem/docs/**'
       - 'robotics/docs/**'
       - 'orbital/docs/**'
       - 'pqc/docs/**'
@@ -36,6 +38,8 @@ on:
       - 'chemistry/docs/**'
       - 'analysis/docs/**'
       - 'analysis2/docs/**'
+      - 'analysis3/docs/**'
+      - 'theorem/docs/**'
       - 'robotics/docs/**'
       - 'orbital/docs/**'
       - 'pqc/docs/**'
@@ -128,7 +132,7 @@ jobs:
           no-dev: 'true'
 
       - name: Build light specification PDFs
-        run: .venv/bin/botge-dev quality latex --light-out tmp/papers-light
+        run: .venv/bin/botge-dev quality latex --skip-christmas --light-out tmp/papers-light
 
       - name: Upload light specification PDFs
         uses: actions/upload-artifact@v7.0.2
@@ -206,7 +210,7 @@ jobs:
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name ==
           'workflow_dispatch'
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: docs/dist
 

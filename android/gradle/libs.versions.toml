@@ -3,16 +3,17 @@
 [versions]
 agp = '9.5.3'
 kotlin = '2.5.0'
-detekt = '2.0.0-alpha.7'
+detekt = '2.0.0-alpha.8'
 kover = '0.9.11'
 spotless = '8.12.0'
 ktlint = '1.8.0'
-roborazzi = '1.81.0'
+roborazzi = '1.82.0'
 composeBom = '2026.12.00'
-composeRules = '0.6.10'
+composeRulesKtlint = '0.6.10'
+composeRulesDetekt = '0.7.0'
 activityCompose = '1.13.0'
 browser = '1.10.0'
-coil = '3.6.3'
+coil = '3.7.0'
 coreKtx = '1.20.0'
 coroutines = '1.11.0'
 lifecycle = '2.11.1'
@@ -54,8 +55,8 @@ roborazzi = { module = 'io.github.takahirom.roborazzi:roborazzi', version.ref = 
 roborazzi-compose = { module = 'io.github.takahirom.roborazzi:roborazzi-compose', version.ref = 'roborazzi' }
 androidx-test-junit = { module = 'androidx.test.ext:junit', version.ref = 'androidxTestJunit' }
 androidx-test-runner = { module = 'androidx.test:runner', version.ref = 'androidxTestRunner' }
-compose-rules-ktlint = { module = 'io.nlopez.compose.rules:ktlint', version.ref = 'composeRules' }
-compose-rules-detekt = { module = 'io.nlopez.compose.rules:detekt', version.ref = 'composeRules' }
+compose-rules-ktlint = { module = 'io.nlopez.compose.rules:ktlint', version.ref = 'composeRulesKtlint' }
+compose-rules-detekt = { module = 'io.nlopez.compose.rules:detekt', version.ref = 'composeRulesDetekt' }
 
 # Newer releases forced onto Android Lint's own tool classpath, which pins versions with advisories.
 lint-tool-bcpkix = { module = 'org.bouncycastle:bcpkix-jdk18on', version = '1.87' }

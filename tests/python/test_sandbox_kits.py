@@ -236,7 +236,12 @@ def test_vertical_kit_pins_match_repository() -> None:
             'quantum/proofs/lean',
             'chemistry/proofs/lean',
             'analysis/proofs/lean',
+            'analysis2/proofs/lean',
+            'analysis3/proofs/lean',
+            'theorem/proofs/lean',
             'robotics/proofs/lean',
+            'orbital/proofs/lean',
+            'pqc/proofs/lean',
         )
     }
     assert len(lean_pins) == 1

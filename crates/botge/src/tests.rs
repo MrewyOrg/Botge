@@ -893,16 +893,19 @@ async fn refuses_to_start_with_an_unusable_data_path_or_invalid_config() -> Resu
 }
 
 #[test]
-fn initializes_tls_for_clients_with_multiple_provider_features() {
+fn initializes_tls_for_clients_with_multiple_provider_features() -> Result<()> {
   initialize_tls();
   initialize_tls();
-  assert!(rustls::crypto::CryptoProvider::get_default().is_some());
-  // Voice/websocket clients use this builder rather than Reqwest's explicit provider.
+  let provider = rustls::crypto::CryptoProvider::get_default()
+    .context("initialize_tls installs a default crypto provider")?;
+  // Voice/websocket clients rely on the installed default provider.
   drop(
-    rustls::ClientConfig::builder()
+    rustls::ClientConfig::builder_with_provider(Arc::clone(provider))
+      .with_safe_default_protocol_versions()?
       .with_root_certificates(rustls::RootCertStore::empty())
       .with_no_client_auth(),
   );
+  Ok(())
 }
 
 #[tokio::test]

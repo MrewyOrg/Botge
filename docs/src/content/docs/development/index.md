@@ -104,6 +104,7 @@ flowchart TB
   botge -.->|"/react-emote"| chemistry["chemistry sidecar :3091"]
   botge -.->|"/path-emote, /gauge-emote"| analysis["analysis sidecar :3092"]
   botge -.->|"/robot-emote"| robotics["robotics sidecar :3093"]
+  botge -.->|"/orbit-emote"| orbital["orbital sidecar :3094"]
   nginx --> seventv
   botge -->|catalog & events| seventv
 ```

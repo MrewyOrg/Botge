@@ -7,9 +7,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
 
 import coverage
+import cyclopts
 import pytest
 
 from botge_dev.ci.coverage import check_report
@@ -24,15 +25,36 @@ SOURCES = ('scripts', 'tests/python', *SYMBOLIC_PROOF_DIRS)
 
 LEGACY_EXTRA_PATHS = (*SYMBOLIC_PROOF_DIRS, 'tests/python')
 
+TOOLING_GROUP = 'tooling'
+SYMBOLIC_GROUPS: dict[str, str] = {Path(rel).parts[0]: rel for rel in SYMBOLIC_PROOF_DIRS}
+PYTHON_GROUPS: tuple[str, ...] = (TOOLING_GROUP, *SYMBOLIC_GROUPS)
 
-def measured_sources(root: Path) -> list[Path]:
-    """Return sorted Python helper and symbolic proof source paths to measure."""
-    return sorted(
-        (
-            *root.glob('scripts/**/*.py'),
-            *(path for rel in SYMBOLIC_PROOF_DIRS for path in root.glob(f'{rel}/*.py')),
+
+def select_python_groups(only: Sequence[str]) -> tuple[str, ...]:
+    """Validate and normalize `--only` group names in canonical `PYTHON_GROUPS` order."""
+    if not only:
+        return PYTHON_GROUPS
+    unknown = [name for name in only if name not in PYTHON_GROUPS]
+    if unknown:
+        msg = (
+            f'Unknown Python group(s): {", ".join(unknown)}; '
+            f'expected one of: {", ".join(PYTHON_GROUPS)}.'
         )
-    )
+        raise SystemExit(msg)
+    selected = set(only)
+    return tuple(name for name in PYTHON_GROUPS if name in selected)
+
+
+def measured_sources(root: Path, *, only: Sequence[str] = ()) -> list[Path]:
+    """Return sorted Python helper and symbolic proof source paths to measure."""
+    groups = select_python_groups(only)
+    paths: list[Path] = []
+    for group in groups:
+        if group == TOOLING_GROUP:
+            paths.extend(root.glob('scripts/**/*.py'))
+        else:
+            paths.extend(root.glob(f'{SYMBOLIC_GROUPS[group]}/*.py'))
+    return sorted(paths)
 
 
 def _run_tool(command: Sequence[str], *, root: Path) -> None:
@@ -50,11 +72,25 @@ def _run_tool(command: Sequence[str], *, root: Path) -> None:
         raise SystemExit(result.returncode)
 
 
-def run_pytest_coverage(root: Path, *, pytest_args: Sequence[str] = ()) -> int:
+def run_pytest_coverage(
+    root: Path,
+    *,
+    pytest_args: Sequence[str] = (),
+    only: Sequence[str] = (),
+) -> int:
     """Run pytest under branch+subprocess coverage and enforce 90% per-file budget."""
+    groups = select_python_groups(only)
     output = root / 'coverage' / 'python'
     output.mkdir(parents=True, exist_ok=True)
-    sources = measured_sources(root)
+    sources = measured_sources(root, only=groups)
+    effective_args = (
+        [
+            'tests/python' if group == TOOLING_GROUP else f'{SYMBOLIC_GROUPS[group]}/tests'
+            for group in groups
+        ]
+        if only and not pytest_args
+        else list(pytest_args)
+    )
     extra_paths = [str(root / rel) for rel in LEGACY_EXTRA_PATHS if (root / rel).exists()]
     for path in extra_paths:
         if path not in sys.path:
@@ -76,7 +112,7 @@ def run_pytest_coverage(root: Path, *, pytest_args: Sequence[str] = ()) -> int:
         previous_cwd = Path.cwd()
         os.chdir(root)
         try:
-            exit_code = int(pytest.main(list(pytest_args)))
+            exit_code = int(pytest.main(effective_args))
         finally:
             os.chdir(previous_cwd)
             measured.stop()
@@ -101,7 +137,18 @@ def run_pytest_coverage(root: Path, *, pytest_args: Sequence[str] = ()) -> int:
         return 1 if (exit_code != 0 or failures) else 0
 
 
-def python_command() -> None:
+def python_command(
+    *,
+    only: Annotated[
+        tuple[str, ...],
+        cyclopts.Parameter(
+            help=(
+                'Measure and test only selected group(s): '
+                'tooling, analysis, quantum, chemistry, robotics, orbital, pqc.'
+            )
+        ),
+    ] = (),
+) -> None:
     """Run lock check, Ruff lint/format, strict Pyright, and pytest coverage."""
     root = repo_root()
     python = sys.executable
@@ -112,6 +159,6 @@ def python_command() -> None:
         (python, '-m', 'pyright'),
     ):
         _run_tool(command, root=root)
-    status = run_pytest_coverage(root)
+    status = run_pytest_coverage(root, only=only)
     if status != 0:
         raise SystemExit(status)

@@ -345,7 +345,7 @@ jobs:
         if:
           inputs.build-bot || inputs.build-quantum || inputs.build-chemistry ||
           inputs.build-analysis || inputs.build-robotics || inputs.build-orbital
-        uses: google-github-actions/auth@v3.0.0
+        uses: google-github-actions/auth@v3.1.0
         with:
           workload_identity_provider: ${{ secrets.GCLOUD_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCLOUD_SERVICE_ACCOUNT }}
@@ -429,7 +429,7 @@ jobs:
       - name: Authenticate the approved Activity deployment to Google Cloud
         if: inputs.build-activity
         id: activity-auth
-        uses: google-github-actions/auth@v3.0.0
+        uses: google-github-actions/auth@v3.1.0
         with:
           workload_identity_provider: ${{ secrets.GCLOUD_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.ACTIVITY_GCLOUD_DEPLOY_SERVICE_ACCOUNT }}

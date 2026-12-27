@@ -155,6 +155,7 @@ def test_run_pytest_coverage_with_mocked_coverage(
     # Coverage failure prints diagnostics and returns 1
     legacy = tmp_path / 'quantum' / 'proofs' / 'symbolic'
     legacy.mkdir(parents=True)
+    (legacy / 'mod.py').write_text('y = 2\n', encoding='utf-8')
     monkeypatch.setattr(python_checks.sys, 'path', list(python_checks.sys.path))
     with (
         patch.object(python_checks.coverage, 'Coverage', _FakeCov),
@@ -165,3 +166,39 @@ def test_run_pytest_coverage_with_mocked_coverage(
         assert python_checks.run_pytest_coverage(tmp_path) == 1
         assert str(legacy) in python_checks.sys.path
         assert 'low coverage' in capsys.readouterr().err
+
+    # Group selection, filtered measured_sources, and pytest target forwarding
+    assert python_checks.select_python_groups(()) == python_checks.PYTHON_GROUPS
+    assert python_checks.select_python_groups(('quantum', 'tooling', 'quantum')) == (
+        'tooling',
+        'quantum',
+    )
+    with pytest.raises(SystemExit, match='Unknown Python group'):
+        python_checks.select_python_groups(('unknown',))
+
+    assert python_checks.measured_sources(tmp_path, only=('tooling',)) == [
+        tmp_path / 'scripts' / 'botge_dev' / 'sample.py'
+    ]
+    assert python_checks.measured_sources(tmp_path, only=('quantum',)) == [legacy / 'mod.py']
+
+    with (
+        patch.object(python_checks.coverage, 'Coverage', _FakeCov),
+        patch.object(python_checks.pytest, 'main', return_value=0) as pytest_mock,
+    ):
+        assert python_checks.run_pytest_coverage(tmp_path, only=('tooling',)) == 0
+        pytest_mock.assert_called_with(['tests/python'])
+        assert python_checks.run_pytest_coverage(tmp_path, only=('quantum',)) == 0
+        pytest_mock.assert_called_with(['quantum/proofs/symbolic/tests'])
+
+    with (
+        patch.object(python_checks, 'repo_root', return_value=tmp_path),
+        patch.object(python_checks.shutil, 'which', return_value='/usr/bin/tool'),
+        patch.object(
+            python_checks.subprocess,
+            'run',
+            return_value=subprocess.CompletedProcess(['tool'], 0),
+        ),
+        patch.object(python_checks, 'run_pytest_coverage', return_value=0) as cov_mock,
+    ):
+        python_checks.python_command(only=('tooling',))
+    cov_mock.assert_called_once_with(tmp_path, only=('tooling',))

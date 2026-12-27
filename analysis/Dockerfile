@@ -14,8 +14,8 @@ RUN test "$(python3 --version)" = "Python $(cat .python-version)" \
 FROM dhi.io/python:3.15.2-debian13@sha256:e8b42dfa624fca10140536ae2244c711c772f8fd03ee2f860bfb482299a05f1d AS analysis
 WORKDIR /app
 LABEL org.opencontainers.image.authors="Mrewy" \
-  org.opencontainers.image.description="CPU-only harmonic path-integral analysis sidecar for Botge." \
-  org.opencontainers.image.documentation="https://github.com/MrewyOrg/Botge/tree/main/docs" \
+  org.opencontainers.image.description="CPU-only harmonic path-integral and 2D SU(3) lattice gauge sidecar for Botge." \
+  org.opencontainers.image.documentation="https://mrewyorg.github.io/Botge/" \
   org.opencontainers.image.licenses="MIT" \
   org.opencontainers.image.source="https://github.com/MrewyOrg/Botge" \
   org.opencontainers.image.title="Botge Analysis Sidecar" \

@@ -552,4 +552,64 @@ def test_check_latex_build_failures_and_artifacts(
         patch.object(latex, 'check_latex') as check_mock,
     ):
         latex.latex_command()
-        check_mock.assert_called_once_with(tmp_path, light_out=None, check_fresh=False)
+        check_mock.assert_called_once_with(
+            tmp_path,
+            light_out=None,
+            check_fresh=False,
+            only=(),
+            skip_christmas=False,
+        )
+        latex.latex_command(only=('theorem',), skip_christmas=True, check_fresh=True)
+        check_mock.assert_called_with(
+            tmp_path,
+            light_out=None,
+            check_fresh=True,
+            only=('theorem',),
+            skip_christmas=True,
+        )
+
+
+def test_select_tex_files_and_filtered_check_latex(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Filter LaTeX checks by vertical, stem, short stem, or relative path."""
+    assert latex.select_tex_files(()) == latex.TEX_FILES
+    assert latex.select_tex_files(('theorem',)) == ('theorem/docs/botge-theorem.tex',)
+    assert latex.select_tex_files(('analysis3-book',)) == (
+        'analysis3/docs/botge-analysis3-book.tex',
+    )
+    assert latex.select_tex_files(
+        ('botge-theorem', './theorem/docs/botge-theorem.tex', 'analysis3-book')
+    ) == (
+        'analysis3/docs/botge-analysis3-book.tex',
+        'theorem/docs/botge-theorem.tex',
+    )
+    with pytest.raises(SystemExit, match='Unknown LaTeX target'):
+        latex.select_tex_files(('nonexistent',))
+
+    _seed_latex_tree(tmp_path)
+    monkeypatch.delenv('CI', raising=False)
+    seen_cmds: list[tuple[str, ...]] = []
+
+    def fake_run(cmd: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen_cmds.append(tuple(cmd))
+        if cmd[0].endswith('latexmk'):
+            aux_arg = next(arg for arg in cmd if arg.startswith('-auxdir='))
+            out_arg = next(arg for arg in cmd if arg.startswith('-outdir='))
+            aux_dir = Path(aux_arg.split('=', 1)[1])
+            out_dir = Path(out_arg.split('=', 1)[1])
+            job_arg = next((arg for arg in cmd if arg.startswith('-jobname=')), None)
+            stem = job_arg.split('=', 1)[1] if job_arg is not None else Path(cmd[-1]).stem
+            (aux_dir / f'{stem}.log').write_text('No complaints by nag.\n', encoding='utf-8')
+            (out_dir / f'{stem}.pdf').write_bytes(b'%PDF-1.7\n')
+        return subprocess.CompletedProcess(cmd, 0, _fake_latex_stdout(cmd), '')
+
+    with (
+        patch.object(latex.shutil, 'which', side_effect=_which_tool),
+        patch.object(latex.subprocess, 'run', side_effect=fake_run),
+    ):
+        latex.check_latex(tmp_path, only=('analysis3-book',), skip_christmas=True)
+    latexmk_cmds = [c for c in seen_cmds if c[0].endswith('latexmk')]
+    assert len(latexmk_cmds) == 2
+    assert all('botge-analysis3-book.tex' in c[-1] for c in latexmk_cmds)
+    assert not any('christmas' in ' '.join(c) for c in latexmk_cmds)

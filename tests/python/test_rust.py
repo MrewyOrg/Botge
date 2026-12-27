@@ -219,6 +219,7 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
             ),
         )
         checks.coverage_command(files=('./crates/botge-analysis/src/client.rs',))
+        checks.coverage_command(package=('botge',))
         with pytest.raises(SystemExit, match='Cannot infer crate'):
             checks.coverage_command(files=('src/other.rs',))
         with pytest.raises(SystemExit, match='outside repository root'):
@@ -265,6 +266,10 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         'llvm-cov' in cmd and '--fail-under-file-lines' in cmd and '95' in cmd for cmd in calls
     )
     assert any('llvm-cov' in cmd and '-p' in cmd and 'botge-analysis' in cmd for cmd in calls)
+    assert any(
+        'llvm-cov' in cmd and '-p' in cmd and 'botge' in cmd and 'botge/nightly-bench' in cmd
+        for cmd in calls
+    )
     expected_cov_dir = 'target/llvm-cov-branch/nightly-2026-11-23-aarch64'
     assert any(
         env is not None and env.get('CARGO_LLVM_COV_TARGET_DIR') == expected_cov_dir
@@ -381,6 +386,95 @@ def test_miri_command_sets_soft_keccak_for_pqc(
         '-C debuginfo=0 --cfg keccak_backend="soft"',
     ]
     assert all(env is None for cmd, env in seen if 'botge-pqc' not in cmd)
+
+
+def test_rust_package_filters(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify `-p/--package` filtering on `static`, `stable`, and `miri` commands."""
+    (tmp_path / 'Cargo.toml').write_text("[workspace.package]\nrust-version = '1.100.0'\n")
+    seen: list[tuple[tuple[str, ...], Mapping[str, str] | None]] = []
+
+    def fake_run(
+        cmd: tuple[str, ...],
+        *,
+        env: Mapping[str, str] | None = None,
+        **_kwargs: object,
+    ) -> CommandResult:
+        seen.append((cmd, env))
+        if 'miri' in cmd:
+            return CommandResult(0, 'running 2 tests\n', '')
+        return CommandResult(0, '', '')
+
+    def _which(name: str) -> str:
+        return f'/usr/bin/{name}'
+
+    with (
+        patch.object(checks, 'repo_root', return_value=tmp_path),
+        patch.object(checks, 'require_tool', side_effect=_which),
+        patch.object(checks, 'run', side_effect=fake_run),
+    ):
+        checks.static_command(package=('botge-domain',))
+        checks.static_command(package=('botge', 'botge-domain', 'botge'))
+        checks.stable_command(package=('botge-domain',))
+        monkeypatch.delenv('RUSTFLAGS', raising=False)
+        checks.miri_command(package=('botge-pqc', 'botge-domain', 'botge-pqc'))
+        with pytest.raises(SystemExit, match='Unknown Miri package'):
+            checks.miri_command(package=('unknown-crate',))
+
+    calls = [cmd for cmd, _env in seen]
+    assert ('/usr/bin/cargo', 'fmt', '--check', '-p', 'botge-domain') in calls
+    assert (
+        '/usr/bin/cargo',
+        'clippy',
+        '-p',
+        'botge-domain',
+        '--locked',
+        '--all-targets',
+        '--',
+        '-D',
+        'warnings',
+    ) in calls
+    assert (
+        '/usr/bin/cargo',
+        'doc',
+        '-p',
+        'botge-domain',
+        '--locked',
+        '--no-deps',
+        '--document-private-items',
+    ) in calls
+    assert ('/usr/bin/cargo', 'test', '-p', 'botge-domain', '--locked', '--doc') in calls
+    assert (
+        '/usr/bin/cargo',
+        'clippy',
+        '-p',
+        'botge',
+        '-p',
+        'botge-domain',
+        '--locked',
+        '--all-targets',
+        '--features',
+        'botge/nightly-bench',
+        '--',
+        '-D',
+        'warnings',
+    ) in calls
+    assert (
+        '/usr/bin/cargo',
+        '+1.100.0',
+        'test',
+        '-p',
+        'botge-domain',
+        '--locked',
+        '--target-dir',
+        'target/stable',
+    ) in calls
+    miri_calls = [(cmd, env) for cmd, env in seen if cmd[:3] == ('/usr/bin/cargo', 'miri', 'test')]
+    assert len(miri_calls) == 2
+    assert 'botge-domain' in miri_calls[0][0]
+    assert miri_calls[0][1] is None
+    assert 'botge-pqc' in miri_calls[1][0]
+    assert miri_calls[1][1] is not None
+    assert miri_calls[1][1]['RUSTFLAGS'] == '--cfg keccak_backend="soft"'
 
 
 def test_install_test_ffmpeg(tmp_path: Path) -> None:

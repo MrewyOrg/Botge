@@ -20,8 +20,10 @@ used by the native iPhone, Mac, Android and Windows apps.
 - **App API (`/app/v1`):** the bearer-only API for the Botge iPhone, Mac, Android and Windows apps.
 - **Science emotes (optional):** `/quantum-emote` through
   [`mrewy/botge-quantum`](https://hub.docker.com/r/mrewy/botge-quantum), `/react-emote` through
-  [`mrewy/botge-chemistry`](https://hub.docker.com/r/mrewy/botge-chemistry), and `/path-emote` and
-  `/gauge-emote` through [`mrewy/botge-analysis`](https://hub.docker.com/r/mrewy/botge-analysis).
+  [`mrewy/botge-chemistry`](https://hub.docker.com/r/mrewy/botge-chemistry), `/path-emote` and
+  `/gauge-emote` through [`mrewy/botge-analysis`](https://hub.docker.com/r/mrewy/botge-analysis),
+  `/robot-emote` through [`mrewy/botge-robotics`](https://hub.docker.com/r/mrewy/botge-robotics),
+  and `/orbit-emote` through [`mrewy/botge-orbital`](https://hub.docker.com/r/mrewy/botge-orbital).
 
 ## Quick start
 
@@ -43,6 +45,8 @@ Add features by combining Compose overlays, for example
 - `compose.quantum.yaml`: the `mrewy/botge-quantum` sidecar for `/quantum-emote`
 - `compose.chemistry.yaml`: the `mrewy/botge-chemistry` sidecar for `/react-emote`
 - `compose.analysis.yaml`: the `mrewy/botge-analysis` sidecar for `/path-emote` and `/gauge-emote`
+- `compose.robotics.yaml`: the `mrewy/botge-robotics` sidecar for `/robot-emote`
+- `compose.orbital.yaml`: the `mrewy/botge-orbital` sidecar for `/orbit-emote`
 - `compose.build.yaml`: builds the images locally instead of pulling them
 
 ## Key environment variables
@@ -60,6 +64,10 @@ Add features by combining Compose overlays, for example
   `/react-emote`.
 - `BOTGE_ANALYSIS_URL` and `BOTGE_ANALYSIS_SECRET`: point the bot at the analysis sidecar for
   `/path-emote` and `/gauge-emote`.
+- `BOTGE_ROBOTICS_URL` and `BOTGE_ROBOTICS_SECRET`: point the bot at the robotics sidecar for
+  `/robot-emote`.
+- `BOTGE_ORBITAL_URL` and `BOTGE_ORBITAL_SECRET`: point the bot at the orbital sidecar for
+  `/orbit-emote`.
 
 The [configuration guide](https://mrewyorg.github.io/Botge/hosting/configuration/) lists every
 option in `.env` and `botge.config.json`.

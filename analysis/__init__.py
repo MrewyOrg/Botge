@@ -1,1 +1,1 @@
-"""Discrete-time harmonic Euclidean path-integral sidecar for Botge."""
+"""CPU-only harmonic path-integral and 2D SU(3) lattice gauge sidecar for Botge."""
