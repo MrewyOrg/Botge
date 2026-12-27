@@ -27,7 +27,8 @@ through `.venv/bin/botge-dev` (`.venv\Scripts\botge-dev.exe` on Windows).
 Exact versions still come from the repository's pins (`rust-toolchain.toml`, `.nvmrc`,
 `.python-version`, `pyproject.toml`, `activity/server/go.mod`, `windows/global.json`, and the
 `lean-toolchain` files under `proofs/`, `quantum/proofs/`, `chemistry/proofs/`, `analysis/proofs/`,
-`analysis2/proofs/`, `analysis3/proofs/`, `robotics/proofs/`, `orbital/proofs/`, and `pqc/proofs/`).
+`analysis2/proofs/`, `analysis3/proofs/`, `theorem/proofs/`, `robotics/proofs/`, `orbital/proofs/`,
+and `pqc/proofs/`).
 
 ### macOS
 
@@ -149,9 +150,9 @@ docker buildx create --name kit-builder --driver docker-container --bootstrap
 docker buildx build --builder kit-builder docker/sandbox-kits/core \
   -f docker/sandbox-kits/core/core.yaml \
   --platform linux/amd64 \
-  -t ghcr.io/mrewyorg/botge-sandbox-core:7.5.0 \
+  -t ghcr.io/mrewyorg/botge-sandbox-core:7.6.0 \
   --output type=oci,dest=/tmp/botge-sandbox-core,tar=false
-kit-tck validate --layout /tmp/botge-sandbox-core 7.5.0
+kit-tck validate --layout /tmp/botge-sandbox-core 7.6.0
 ```
 
 iOS Xcode 27 builds (`ios/`) and WinUI 3 / MSIX builds (`windows/Botge.App`) still require native

@@ -598,7 +598,6 @@ release-bot:
   - 'Dockerfile'
   - 'Dockerfile.rego'
   - 'LICENSE.txt'
-  - 'rust-toolchain.toml'
 
 release-control:
   - '.github/ci-filters.yml'
@@ -644,7 +643,6 @@ release-activity:
   - 'activity/tsconfig*.json'
   - 'activity/vite.config.ts'
   - 'assets/botge-emoji-christmas.png'
-  - 'assets/botge-icon-christmas.jpeg'
   - 'package-lock.json'
   - 'package.json'
   - 'scripts/botge_dev/activity/server.py'
@@ -763,7 +761,6 @@ codeql-go:
   - 'activity/vite.config.ts'
   - 'activity/scripts/stage-server-site.ts'
   - 'assets/botge-emoji-christmas.png'
-  - 'assets/botge-icon-christmas.jpeg'
   - 'package{,-lock}.json'
   - 'tsconfig.base.json'
   - '.nvmrc'

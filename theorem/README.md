@@ -2,10 +2,10 @@
 
 A standalone, pure-abstraction, zero-backdoor Lean 4 + Mathlib (`v4.36.0`) formalization of the
 **Botge Theorem**: multi-scale Porter–Duff `(base, overlay)` compositing on `𝕋ⁿ`, built directly on
-top of `BotgeAnalysis3Lean.Core.CalderonMellin` via a Lake local path dependency, accompanied by
-weighted multi-scale wavelet detail boost and shadow-safe perceptual `L²` contrast normalization.
-There are no numerical certificates, no Python sidecar, no Rust crate, and no Discord command in
-this vertical.
+top of `BotgeAnalysis3Lean.Core.CalderonMellin` and `BotgeAnalysis3Lean.Paradifferential` via a Lake
+local path dependency, accompanied by weighted multi-scale wavelet detail boost and shadow-safe
+perceptual `L²` contrast normalization. There are no numerical certificates, no Python sidecar, no
+Rust crate, and no Discord command in this vertical.
 
 ## Layout
 

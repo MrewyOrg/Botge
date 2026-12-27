@@ -9,8 +9,8 @@ description: >-
   profile. iOS/macOS builds require native macOS with Xcode 27.
 sourceUrl: https://github.com/MrewyOrg/Botge
 licenses: [MIT]
-version: '7.5.0'
-provides: ['io.github.mrewyorg.botge/mobile@7.5.0']
+version: '7.6.0'
+provides: ['io.github.mrewyorg.botge/mobile@7.6.0']
 integrates: ['io.github.mrewyorg.botge/core']
 
 capabilities:

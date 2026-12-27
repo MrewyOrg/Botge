@@ -96,9 +96,10 @@ def test_validate_workflow_references(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match='undefined CI filter: ghost') as exc_info:
         validate_filters.validate_file(filters_file, tmp_path)
-    assert 'Unused CI filter not referenced by ci.yml, release.yml, or codeql.yml: orphan' in str(
-        exc_info.value
-    )
+    assert (
+        'Unused CI filter not referenced by ci.yml, release.yml, codeql.yml, ios.yml, or '
+        'docs.yml: orphan'
+    ) in str(exc_info.value)
 
 
 def test_validate_filters_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

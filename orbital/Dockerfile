@@ -15,7 +15,7 @@ FROM dhi.io/python:3.15.2-debian13@sha256:e8b42dfa624fca10140536ae2244c711c772f8
 WORKDIR /app
 LABEL org.opencontainers.image.authors="Mrewy" \
   org.opencontainers.image.description="CPU-only chaotic planar three-body LogH sidecar for Botge." \
-  org.opencontainers.image.documentation="https://github.com/MrewyOrg/Botge/tree/main/docs" \
+  org.opencontainers.image.documentation="https://mrewyorg.github.io/Botge/" \
   org.opencontainers.image.licenses="MIT" \
   org.opencontainers.image.source="https://github.com/MrewyOrg/Botge" \
   org.opencontainers.image.title="Botge Orbital Sidecar" \

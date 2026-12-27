@@ -136,8 +136,12 @@ MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
         '--lib',
         '--',
         'emotes::rendering::layout::tests::fits_extreme_aspect_ratios_without_integer_overflow',
+        'emotes::rendering::metadata::tests::',
+        'emotes::rendering::normalize::tests::',
+        'emotes::rendering::tests::parses_pam_rgba_headers_and_rejects_malformed_inputs',
         'emotes::rendering::webp::tests::rejects_incomplete_chunks_and_invalid_animation_header_lengths',
         'emotes::rendering::webp::tests::handles_zero_delays_and_rejects_truncated_or_unrepresentable_frame_timing',
+        'emotes::rendering::webp::tests::reads_and_patches_per_frame_webp_delays',
     ),
 )
 
@@ -293,7 +297,12 @@ def coverage_command(
 
     selected = (*package, *(pkg for pkg in _packages_for_files(root, files) if pkg not in package))
     pkg_flags = _package_flags(selected)
-    scope_args = pkg_flags if selected else ('--workspace', '--locked', *NIGHTLY_BENCH_FEATURES)
+    bench_features = NIGHTLY_BENCH_FEATURES if 'botge' in selected else ()
+    scope_args = (
+        (*pkg_flags, *bench_features)
+        if selected
+        else ('--workspace', '--locked', *NIGHTLY_BENCH_FEATURES)
+    )
     run_args = (
         ('llvm-cov', *scope_args, '--locked', '--branch', '--show-missing-lines', *extra_args)
         if selected

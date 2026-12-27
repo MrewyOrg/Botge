@@ -112,7 +112,7 @@ jobs:
                 {enabled: $analysis3, name: "analysis3", label: "Analysis Book Three proofs",
                  lean_dir: "analysis3/proofs/lean", extras: "", timeout: 180},
                 {enabled: $theorem, name: "theorem", label: "Botge Theorem proofs",
-                 lean_dir: "theorem/proofs/lean", extras: "", timeout: 60},
+                 lean_dir: "theorem/proofs/lean", extras: "", timeout: 180},
                 {enabled: $robotics, name: "robotics", label: "Robotics proofs",
                  lean_dir: "robotics/proofs/lean", extras: "robotics", timeout: 120},
                 {enabled: $orbital, name: "orbital", label: "Orbital proofs",
@@ -272,7 +272,7 @@ jobs:
     name: LaTeX specification
     if: inputs.latex
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1

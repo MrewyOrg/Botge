@@ -9,8 +9,8 @@ description: >-
   Botge: Core VS Code profile.
 sourceUrl: https://github.com/MrewyOrg/Botge
 licenses: [MIT]
-version: '7.5.0'
-provides: ['io.github.mrewyorg.botge/core@7.5.0']
+version: '7.6.0'
+provides: ['io.github.mrewyorg.botge/core@7.6.0']
 
 capabilities:
   - type: com.docker.sandbox/network-policy@1

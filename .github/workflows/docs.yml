@@ -132,7 +132,7 @@ jobs:
           no-dev: 'true'
 
       - name: Build light specification PDFs
-        run: .venv/bin/botge-dev quality latex --light-out tmp/papers-light
+        run: .venv/bin/botge-dev quality latex --skip-christmas --light-out tmp/papers-light
 
       - name: Upload light specification PDFs
         uses: actions/upload-artifact@v7.0.2

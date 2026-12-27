@@ -6,6 +6,7 @@ import base64
 import json
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
@@ -222,11 +223,11 @@ def validate_response(name: str, body: dict[str, Any]) -> None:
     if name == 'robotics':
         _require(condition=body.get('num_columns') == 1, message='bad robotics column count')
         _require(condition=body.get('media_mime') == 'image/png', message='bad robotics media mime')
-        _require(condition=bool(body.get('media_b64')), message='missing robotics media')
+        _check_png_b64(body.get('media_b64'), 'robotics media')
         return
     _require(condition=body.get('scenario') == 'unstable-lagrange', message='bad orbital scenario')
     _require(condition=body.get('media_mime') == 'image/png', message='bad orbital media mime')
-    _require(condition=bool(body.get('diagram_png_b64')), message='missing orbital diagram')
+    _check_png_b64(body.get('diagram_png_b64'), 'orbital diagram')
     _require(
         condition=float(body['max_energy_drift']) < 1e-3,  # noqa: PLR2004
         message='orbital energy drift too large',
@@ -275,8 +276,25 @@ def run_smoke_test(spec: SidecarSmokeSpec, *, image: str) -> None:
             (docker, 'exec', container, '/app/.venv/bin/python', '-c', PROBE_SCRIPT, config_json),
             capture_output=True,
             text=True,
-            check=True,
+            check=False,
         )
+        if probe.returncode != 0:
+            logs = subprocess.run(  # noqa: S603 - Fixed docker logs invocation without shell.
+                (docker, 'logs', container),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if probe.stdout:
+                print(probe.stdout, end='', file=sys.stderr)
+            if probe.stderr:
+                print(probe.stderr, end='', file=sys.stderr)
+            if logs.stdout:
+                print(logs.stdout, end='', file=sys.stderr)
+            if logs.stderr:
+                print(logs.stderr, end='', file=sys.stderr)
+            msg = f'Smoke test probe failed for {spec.name} (exit {probe.returncode})'
+            raise SystemExit(msg)
         body: dict[str, Any] = json.loads(probe.stdout)
         validate_response(spec.name, body)
     finally:

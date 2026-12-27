@@ -45,18 +45,18 @@ A push to `dev` classifies the same path filters as a pull request, against the 
 push, and runs the domain jobs those paths would run on a `dev` pull request. Each push keeps its
 own run, so a later push does not cancel the previous commit. Rust stays on that suite.
 `check-pr-target` and dependency review stay pull-request only. Both the Sunday `schedule` and
-manual `workflow_dispatch` runs execute all 21 CI stages unfiltered, including iOS Lockdown Mode,
-Web/Go, Science/Proofs, and Tooling. `core-proofs` always runs `--paranoid` multi-kernel Lean
-verification, while `main` PRs, weekly schedule runs, and manual dispatches also enable `--paranoid`
-across `quantum-proofs`, `chemistry-proofs`, `analysis-proofs`, `analysis2-proofs`,
-`analysis3-proofs`, `robotics-proofs`, `orbital-proofs`, and `pqc-proofs`. `_ci-science.yml` runs
-those eight Mathlib suites as one matrix job (sharing the `proofs-rust` `target/release` cache with
-`--skip-rust-lint`, since `_ci-rust.yml` already checks `fmt` and `clippy` workspace-wide; pure-Lean
-`analysis2` and `analysis3` skip Rust setup) and all five sidecars as one matrix job calling
-`.venv/bin/botge-dev quality sidecar <name>`. `ios.yml` runs the `xcode-27` preview jobs
-(`iOS lint, tests and coverage` including Lockdown Mode, and `macOS build`) as a standalone advisory
-workflow (`continue-on-error: true`) outside `ci.yml` so `xcode-27` runner shortages or failures
-never block `CI` or `Release`.
+manual `workflow_dispatch` runs execute all `ci.yml` stages unfiltered (Rust including Miri and
+dependency checks, Web/Go, Android, Windows, Science/Proofs, and Tooling). `core-proofs` always runs
+`--paranoid` multi-kernel Lean verification, while `main` PRs, weekly schedule runs, and manual
+dispatches also enable `--paranoid` across `quantum-proofs`, `chemistry-proofs`, `analysis-proofs`,
+`analysis2-proofs`, `analysis3-proofs`, `theorem-proofs`, `robotics-proofs`, `orbital-proofs`, and
+`pqc-proofs`. `_ci-science.yml` runs those nine Mathlib suites as one matrix job (sharing the
+`proofs-rust` `target/release` cache with `--skip-rust-lint`, since `_ci-rust.yml` already checks
+`fmt` and `clippy` workspace-wide; pure-Lean `analysis2`, `analysis3`, and `theorem` skip Rust
+setup) and all five sidecars as one matrix job calling `.venv/bin/botge-dev quality sidecar <name>`.
+`ios.yml` runs the `xcode-27` preview jobs (`iOS lint, tests and coverage` including Lockdown Mode,
+and `macOS build`) as a standalone advisory workflow (`continue-on-error: true`) outside `ci.yml` so
+`xcode-27` runner shortages or failures never block `CI` or `Release`.
 
 The C# job keeps `build-mode: manual`. `paths-ignore` does not apply to that traced build, so
 restore and build set `UseArtifactsOutput` and an `ArtifactsPath` outside the source root. CodeQL

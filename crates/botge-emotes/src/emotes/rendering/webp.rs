@@ -139,10 +139,15 @@ pub(super) fn set_webp_frame_delays(bytes: &mut [u8], delays: &[u32]) -> bool {
   if !bytes.starts_with(b"RIFF") || bytes.get(8..12) != Some(b"WEBP") {
     return false;
   }
-  let offsets: Vec<usize> = webp_chunks(bytes)
-    .filter(|(tag, _)| tag == b"ANMF")
-    .map(|(_, data)| data.start + 12)
-    .collect();
+  let mut offsets = Vec::new();
+  for (tag, data) in webp_chunks(bytes) {
+    if &tag == b"ANMF" {
+      if data.len() < 15 {
+        return false;
+      }
+      offsets.push(data.start + 12);
+    }
+  }
   if offsets.len() != delays.len() || offsets.is_empty() {
     return false;
   }

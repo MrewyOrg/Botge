@@ -129,3 +129,40 @@ fn contrast_normalization_preserves_luma_order_in_shadows() {
   assert!(shadows.iter().all(|&lum| lum > 0));
   assert!(shadows.windows(2).all(|pair| pair[0] <= pair[1]));
 }
+
+#[test]
+fn preserves_theorem_constant_bounds_and_handles_degenerate_and_tall_frames() {
+  const { assert!((MAX_CONTRAST_GAIN - 1.0) * PI < 1.0) };
+  const { assert!(DARK_LIFT_MIN_GAMMA > 0.0 && DARK_LIFT_MIN_GAMMA <= 1.0) };
+  for kernel in [
+    KERNEL_06.as_slice(),
+    KERNEL_13.as_slice(),
+    KERNEL_26.as_slice(),
+  ] {
+    let sum: f32 = kernel.iter().copied().sum();
+    assert!((sum - 1.0).abs() < 1e-6, "kernel sum drifted: {sum}");
+  }
+
+  let mut scratch = FrameScratch::default();
+  for pixel in [[0_u8, 0, 0, 255], [255, 255, 255, 255], [12, 34, 56, 200]] {
+    let mut single = pixel.to_vec();
+    normalize_frame(&mut single, 1, 1, &mut scratch);
+    assert_eq!(single, pixel);
+  }
+
+  // Height 20 wraps past KERNEL_26's 17-row ring buffer.
+  let mut tall = Vec::with_capacity(4 * 20 * 4);
+  for y in 0_u8..20 {
+    for x in 0_u8..4 {
+      let lum: u8 = if (x + y) % 2 == 0 { 40 } else { 200 };
+      tall.extend_from_slice(&[lum, lum.saturating_add(10), lum, 220]);
+    }
+  }
+  let orig_alphas: Vec<u8> = tall.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
+  let before = tall.clone();
+  normalize_frame(&mut tall, 4, 20, &mut scratch);
+  assert_ne!(tall, before);
+  let new_alphas: Vec<u8> = tall.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
+  assert_eq!(new_alphas, orig_alphas);
+  assert!(scratch.ring.len() <= KERNEL_26.len() * 4);
+}

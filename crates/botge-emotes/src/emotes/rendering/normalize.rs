@@ -71,26 +71,12 @@ const KERNEL_26: [f32; 17] = [
 /// Reusable float buffers shared across every frame of one emote normalization pass.
 #[derive(Debug, Default)]
 pub(super) struct FrameScratch {
-  /// Premultiplied `[r*a, g*a, b*a, a]` input buffer for separable Gaussian blur.
-  premult: Vec<f32>,
-  /// Intermediate horizontal-blur buffer of premultiplied RGBA pixels.
-  tmp: Vec<f32>,
-  /// Output vertical-blur buffer of premultiplied RGBA pixels.
-  blurred: Vec<f32>,
+  /// Premultiplied `[r*a, g*a, b*a, a]` buffer for a single source row.
+  row_src: Vec<[f32; 4]>,
+  /// Rolling ring buffer holding at most one kernel height of horizontally blurred rows.
+  ring: Vec<[f32; 4]>,
   /// Accumulated RGB detail-boosted output before clamping to `u8`.
   accum: Vec<f32>,
-}
-
-impl FrameScratch {
-  /// Ensures all internal buffers match a `pixels`-pixel frame.
-  fn resize(&mut self, pixels: usize) {
-    let rgba = pixels.saturating_mul(4);
-    let rgb = pixels.saturating_mul(3);
-    self.premult.resize(rgba, 0.0);
-    self.tmp.resize(rgba, 0.0);
-    self.blurred.resize(rgba, 0.0);
-    self.accum.resize(rgb, 0.0);
-  }
 }
 
 /// Converts one sRGB channel in `[0, 1]` to linear Rec.709 light.
@@ -281,7 +267,8 @@ fn lifted_moments(rgba: &[u8], gamma: f32, alpha_sum: f64) -> (f32, f32) {
 /// Applies alpha-normalized multi-scale wavelet detail boost in perceptual sRGB.
 ///
 /// Accumulates `rgb + eps1 * B06 + (eps2 - eps1) * B13 - eps2 * B26`, which equals
-/// `rgb + eps1 * (B06 - B13) + eps2 * (B13 - B26)` while keeping a single RGB accumulator.
+/// `rgb + eps1 * (B06 - B13) + eps2 * (B13 - B26)` using a single RGB accumulator and a rolling
+/// kernel-height ring buffer.
 fn apply_wavelet_boost(
   rgba: &mut [u8],
   width: usize,
@@ -289,17 +276,15 @@ fn apply_wavelet_boost(
   pixels: usize,
   scratch: &mut FrameScratch,
 ) {
-  scratch.resize(pixels);
+  scratch.accum.resize(pixels.saturating_mul(3), 0.0);
   let (src_px, _) = rgba.as_chunks::<4>();
-  let (premult_px, _) = scratch.premult.as_chunks_mut::<4>();
   let (accum_px, _) = scratch.accum.as_chunks_mut::<3>();
-  for ((&[r, g, b, a], premult), accum) in src_px.iter().zip(premult_px).zip(accum_px.iter_mut()) {
-    let rf = f32::from(r) / 255.0;
-    let gf = f32::from(g) / 255.0;
-    let bf = f32::from(b) / 255.0;
-    let af = f32::from(a) / 255.0;
-    *premult = [rf * af, gf * af, bf * af, af];
-    *accum = [rf, gf, bf];
+  for (&[r, g, b, _], accum) in src_px.iter().zip(accum_px.iter_mut()) {
+    *accum = [
+      f32::from(r) / 255.0,
+      f32::from(g) / 255.0,
+      f32::from(b) / 255.0,
+    ];
   }
 
   let bands: [(&[f32], f32); 3] = [
@@ -308,24 +293,16 @@ fn apply_wavelet_boost(
     (&KERNEL_26, -WAVELET_MEDIUM_EPS),
   ];
   for (kernel, weight) in bands {
-    blur_premult(
-      &scratch.premult,
-      &mut scratch.tmp,
-      &mut scratch.blurred,
+    accumulate_blur(
+      src_px,
       width,
       height,
       kernel,
+      weight,
+      &mut scratch.row_src,
+      &mut scratch.ring,
+      accum_px,
     );
-    let (blurred_px, _) = scratch.blurred.as_chunks::<4>();
-    for (&[br, bg, bb, ba], [ar, ag, ab]) in blurred_px.iter().zip(accum_px.iter_mut()) {
-      if f64::from(ba) <= ALPHA_EPSILON {
-        continue;
-      }
-      let inv_a = weight / ba;
-      *ar = br.mul_add(inv_a, *ar);
-      *ag = bg.mul_add(inv_a, *ag);
-      *ab = bb.mul_add(inv_a, *ab);
-    }
   }
 
   let (dst_px, _) = rgba.as_chunks_mut::<4>();
@@ -336,48 +313,95 @@ fn apply_wavelet_boost(
   }
 }
 
-/// Runs a separable edge-clamped 1D Gaussian blur over premultiplied RGBA pixels.
-fn blur_premult(
-  src: &[f32],
-  tmp: &mut [f32],
-  dst: &mut [f32],
+/// Converts one RGBA row to premultiplied floats and applies edge-clamped 1D horizontal blur.
+fn blur_horizontal_row(
+  src_row: &[[u8; 4]],
+  row_src: &mut [[f32; 4]],
+  dst_row: &mut [[f32; 4]],
+  kernel: &[f32],
+) {
+  let width = src_row.len();
+  let radius = kernel.len() / 2;
+  for (&[r, g, b, a], out) in src_row.iter().zip(row_src.iter_mut()) {
+    let af = f32::from(a) / 255.0;
+    *out = [
+      (f32::from(r) / 255.0) * af,
+      (f32::from(g) / 255.0) * af,
+      (f32::from(b) / 255.0) * af,
+      af,
+    ];
+  }
+  for (x, out) in dst_row.iter_mut().enumerate() {
+    let mut acc = [0.0_f32; 4];
+    for (tap, &weight) in kernel.iter().enumerate() {
+      let sx = (x + tap).saturating_sub(radius).min(width - 1);
+      let px = row_src.get(sx).copied().unwrap_or([0.0; 4]);
+      for (sum, val) in acc.iter_mut().zip(px) {
+        *sum = weight.mul_add(val, *sum);
+      }
+    }
+    *out = acc;
+  }
+}
+
+/// Runs a streaming separable Gaussian blur and adds `weight * (blurred_rgb / blurred_alpha)`.
+#[expect(
+  clippy::too_many_arguments,
+  reason = "Separates caller-owned reusable row buffers from the read-only frame and accumulator"
+)]
+fn accumulate_blur(
+  src_px: &[[u8; 4]],
   width: usize,
   height: usize,
   kernel: &[f32],
+  weight: f32,
+  row_src: &mut Vec<[f32; 4]>,
+  ring: &mut Vec<[f32; 4]>,
+  accum_px: &mut [[f32; 3]],
 ) {
-  let radius = kernel.len() / 2;
-  let (src_px, _) = src.as_chunks::<4>();
-  let (tmp_px, _) = tmp.as_chunks_mut::<4>();
+  let klen = kernel.len();
+  let radius = klen / 2;
+  row_src.resize(width, [0.0; 4]);
+  ring.resize(klen.saturating_mul(width), [0.0; 4]);
+
   for (src_row, dst_row) in src_px
     .chunks_exact(width)
-    .zip(tmp_px.chunks_exact_mut(width))
+    .take(radius.min(height - 1) + 1)
+    .zip(ring.chunks_exact_mut(width))
   {
-    for (x, out) in dst_row.iter_mut().enumerate() {
-      let mut acc = [0.0_f32; 4];
-      for (tap, &weight) in kernel.iter().enumerate() {
-        let sx = (x + tap).saturating_sub(radius).min(width - 1);
-        let px = src_row.get(sx).copied().unwrap_or([0.0; 4]);
-        for (sum, val) in acc.iter_mut().zip(px) {
-          *sum = weight.mul_add(val, *sum);
-        }
-      }
-      *out = acc;
-    }
+    blur_horizontal_row(src_row, row_src, dst_row, kernel);
   }
 
-  let (tmp_read, _) = tmp.as_chunks::<4>();
-  let (dst_px, _) = dst.as_chunks_mut::<4>();
-  for (y, dst_row) in dst_px.chunks_exact_mut(width).enumerate() {
-    for (x, out) in dst_row.iter_mut().enumerate() {
+  for (y, accum_row) in accum_px.chunks_exact_mut(width).enumerate() {
+    let next = y + radius;
+    if y > 0 && next < height {
+      for (src_row, dst_row) in src_px
+        .chunks_exact(width)
+        .skip(next)
+        .take(1)
+        .zip(ring.chunks_exact_mut(width).skip(next % klen).take(1))
+      {
+        blur_horizontal_row(src_row, row_src, dst_row, kernel);
+      }
+    }
+    for (x, [ar, ag, ab]) in accum_row.iter_mut().enumerate() {
       let mut acc = [0.0_f32; 4];
-      for (tap, &weight) in kernel.iter().enumerate() {
+      for (tap, &kweight) in kernel.iter().enumerate() {
         let sy = (y + tap).saturating_sub(radius).min(height - 1);
-        let px = tmp_read.get(sy * width + x).copied().unwrap_or([0.0; 4]);
+        let slot = sy % klen;
+        let px = ring.get(slot * width + x).copied().unwrap_or([0.0; 4]);
         for (sum, val) in acc.iter_mut().zip(px) {
-          *sum = weight.mul_add(val, *sum);
+          *sum = kweight.mul_add(val, *sum);
         }
       }
-      *out = acc;
+      let [br, bg, bb, ba] = acc;
+      if f64::from(ba) <= ALPHA_EPSILON {
+        continue;
+      }
+      let inv_a = weight / ba;
+      *ar = br.mul_add(inv_a, *ar);
+      *ag = bg.mul_add(inv_a, *ag);
+      *ab = bb.mul_add(inv_a, *ab);
     }
   }
 }

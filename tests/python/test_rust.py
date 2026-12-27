@@ -219,6 +219,7 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
             ),
         )
         checks.coverage_command(files=('./crates/botge-analysis/src/client.rs',))
+        checks.coverage_command(package=('botge',))
         with pytest.raises(SystemExit, match='Cannot infer crate'):
             checks.coverage_command(files=('src/other.rs',))
         with pytest.raises(SystemExit, match='outside repository root'):
@@ -265,6 +266,10 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         'llvm-cov' in cmd and '--fail-under-file-lines' in cmd and '95' in cmd for cmd in calls
     )
     assert any('llvm-cov' in cmd and '-p' in cmd and 'botge-analysis' in cmd for cmd in calls)
+    assert any(
+        'llvm-cov' in cmd and '-p' in cmd and 'botge' in cmd and 'botge/nightly-bench' in cmd
+        for cmd in calls
+    )
     expected_cov_dir = 'target/llvm-cov-branch/nightly-2026-11-23-aarch64'
     assert any(
         env is not None and env.get('CARGO_LLVM_COV_TARGET_DIR') == expected_cov_dir
