@@ -28,6 +28,8 @@ async fn reports_inner_render_timeouts_without_hiding_other_failures() -> Result
   .await;
   assert!(matches!(answer, Answer::Text(text) if text.contains("timed out")));
   let answer = render_reply(async { Err(anyhow::anyhow!("invalid fixture image")) }).await;
-  assert!(matches!(answer, Answer::Text(text) if text.contains("Could not load or render")));
+  assert!(
+    matches!(answer, Answer::Text(text) if text.contains("couldn't load or render") && persona::SOFT.iter().any(|k| text.ends_with(&format!(" {k}"))))
+  );
   Ok(())
 }

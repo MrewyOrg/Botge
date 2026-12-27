@@ -21,7 +21,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{Commands, string};
+use super::{Commands, persona, string};
 
 pub(super) const POST: &str = "quote";
 pub(super) const LIST: &str = "quote-list";
@@ -182,12 +182,14 @@ impl Commands {
       .await;
     let mut reply = EditInteractionResponse::new().allowed_mentions(CreateAllowedMentions::new());
     let text = match result {
-      Ok(QuoteChange::Saved(name)) => format!("Saved quote “{}”.", name.as_str()),
-      Ok(QuoteChange::Renamed(name)) => format!(
-        "Renamed quote to “{}”. Refresh to update the list.",
+      Ok(QuoteChange::Saved(name)) => {
+        persona::calm(format!("Saved your quote “{}”...", name.as_str()))
+      }
+      Ok(QuoteChange::Renamed(name)) => persona::calm(format!(
+        "Renamed it to “{}”... refresh to update the list.",
         name.as_str()
-      ),
-      Ok(QuoteChange::Deleted) => "Deleted your saved quote.".to_owned(),
+      )),
+      Ok(QuoteChange::Deleted) => persona::calm("Deleted your saved quote..."),
       Err(error) => {
         if retryable(&error) {
           // The form is still unspent, so the same token reopens it.
@@ -197,7 +199,7 @@ impl Commands {
               .style(ButtonStyle::Primary),
           ])]);
         }
-        failure(&error)
+        persona::soft(failure(&error))
       }
     };
     modal.edit_response(http, reply.content(text)).await?;
@@ -236,7 +238,7 @@ fn form_input(modal: &ModalInteraction) -> &str {
 /// Wraps a user-facing response or translates a private quote failure.
 fn response(result: Result<CreateInteractionResponse>) -> CreateInteractionResponse {
   result.unwrap_or_else(|error| {
-    CreateInteractionResponse::Message(message(failure(&error)).ephemeral(true))
+    CreateInteractionResponse::Message(message(persona::soft(failure(&error))).ephemeral(true))
   })
 }
 
@@ -254,7 +256,7 @@ fn failure(error: &anyhow::Error) -> String {
     return problem.to_string();
   }
   tracing::warn!(%error, message = "personal quote operation failed");
-  "Quote operation failed. Try again in a moment.".to_owned()
+  "That quote operation didn't go through... try again in a moment.".to_owned()
 }
 
 /// Builds a message with an empty allowed-mentions policy.
@@ -267,9 +269,11 @@ fn message(text: impl Into<String>) -> CreateInteractionResponseMessage {
 /// Presents a single quote with navigation and mutation actions.
 fn page_message(result: Option<QuotePage>) -> CreateInteractionResponseMessage {
   let Some(QuotePage { page, token }) = result else {
-    return message("You have no saved quotes. Use Apps → Save Quote on a message.")
-      .embeds(Vec::new())
-      .components(Vec::new());
+    return message(persona::soft(
+      "You don't have any saved quotes yet... use Apps → Save Quote on a message.",
+    ))
+    .embeds(Vec::new())
+    .components(Vec::new());
   };
   let button = |action, label, style| {
     CreateButton::new(format!("{BUTTON_PREFIX}{token}:{action}"))

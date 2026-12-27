@@ -603,7 +603,7 @@ async fn validates_options_catalogs_sidecar_errors_and_render_limits() -> Result
       {"name": "reactant_b", "type": 3, "value": "Beta"}
     ]))
     .await?;
-  assert!(matches!(busy_res, Reaction::Failed(msg) if msg.contains("rendering too many")));
+  assert!(matches!(busy_res, Reaction::Failed(msg) if msg.contains("rendering a few too many")));
   drop(busy_render);
 
   // TooFew overlays triggers ChemistryOutcome::TooFew.
@@ -841,7 +841,7 @@ async fn quantum_subcommand_fails_closed_on_errors_and_missing_config() -> Resul
 
   let no_q = Fixture::with_quantum(false).await?;
   let unavail = no_q.react_sub(QUANTUM, json!([])).await?;
-  assert!(matches!(unavail, Reaction::Failed(msg) if msg.contains("not configured")));
+  assert!(matches!(unavail, Reaction::Failed(msg) if msg.contains("isn't configured")));
 
   let bad_steps = fixture
     .react_sub(

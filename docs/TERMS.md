@@ -1,6 +1,6 @@
 # Terms of Service and hosting guidance
 
-Last reviewed: 2026-12-06.
+Last reviewed: 2026-12-27.
 
 Botge is self-hosted software. The **operator** runs an instance and must review these use and
 integration requirements. These terms do not certify legal clearance for features, images, or
@@ -18,15 +18,23 @@ redistribution subject to its notice requirements. Deployment rules do not remov
 software-license rights. The license does not grant rights in third-party emotes, clips, GIFs,
 brands, or submitted content.
 
-The supplied `assets/botge-icon.png` and `activity/src/assets/banner.png` were generated with OpenAI
-tools. They may be reused with Botge under the repository's license to the extent the project has
-rights to grant. AI generation is not proof of non-infringement, exclusivity, trademark
-availability, or copyright protection. OpenAI assigns its output rights to the customer to the
-extent permitted by law, but outputs can resemble other outputs and third-party rights remain
-applicable. See the applicable [OpenAI terms](https://openai.com/policies/eu-terms-of-use/) and
-[services agreement](https://openai.com/policies/services-agreement/). No trademark-clearance search
-has been performed for these assets. In the United States, purely AI-generated expression is not
-copyrightable without sufficient human authorship; other jurisdictions may differ. See the
+The supplied `assets/botge-portrait.png`, `assets/botge-portrait-christmas.png`,
+`assets/botge-wallpaper.png`, `assets/botge-icon.png`, `assets/botge-icon-christmas.jpeg`,
+`assets/botge-emoji.png`, `assets/botge-emoji-christmas.png`, `activity/src/assets/botge-icon.png`,
+`docs/src/assets/botge-portrait.png`, `docs/src/assets/botge-icon.png`,
+`docs/src/assets/botge-icon-christmas.jpeg`, browser favicons (`docs/public/favicon.png`,
+`activity/src/assets/favicon.png`), VS Code icons
+(`assets/vsicons-custom-icons/file_type_botge.png`,
+`assets/vsicons-custom-icons/file_type_botge_christmas.png`), and derived native app icons (`ios/`,
+`android/`, `windows/`) were generated with Google Gemini image generation tools. They may be reused
+with Botge under the repository's license to the extent the project has rights to grant. AI
+generation is not proof of non-infringement, exclusivity, trademark availability, or copyright
+protection. Outputs can resemble other outputs and third-party rights remain applicable. See
+Google's
+[Generative AI Prohibited Use Policy](https://policies.google.com/terms/generative-ai/use-policy).
+No trademark-clearance search has been performed for these assets. In the United States, purely
+AI-generated expression is not copyrightable without sufficient human authorship; other
+jurisdictions may differ. See the
 [Copyright Office's AI report](https://www.copyright.gov/newsnet/2025/1060.html).
 
 Users must have the rights or other lawful authorization needed to render or publish material with

@@ -1,9 +1,11 @@
 %%
 %% Shared LaTeX styling and deterministic PDF setup for Botge scientific specifications.
 %% Load via TEXINPUTS=docs/latex: after the standardized 8-line pre-\documentclass header.
+%% Supports Botge Prism dark/light palettes (\BotgeDarkMode=1/0) and the optional
+%% Christmas Edition overlay (\BotgeChristmasMode=1).
 %%
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{botge-spec}[2026/12/14 Botge science specification styling]
+\ProvidesPackage{botge-spec}[2026/12/27 Botge Prism dark/light specification styling]
 \providecommand{\BotgeChristmasMode}{0}
 
 \RequirePackage[T1]{fontenc}
@@ -14,27 +16,39 @@
 \RequirePackage{booktabs}
 \RequirePackage{xcolor}
 
-\definecolor{BotgeBg}{HTML}{0e1117}
-\definecolor{BotgeFg}{HTML}{e9edf4}
-\definecolor{BotgeAccent}{HTML}{58a6ff}
-\definecolor{BotgeLightAccent}{HTML}{0969da}
-
 \RequirePackage{darkmode}
 \ifnum\BotgeDarkMode=1\relax
   \enabledarkmode
+  \definecolor{BotgeBg}{HTML}{09090d}
+  \definecolor{BotgeFg}{HTML}{f0f2f7}
+  \definecolor{BotgePrismViolet}{HTML}{b388ff}
+  \definecolor{BotgePrismCyan}{HTML}{5ce1e6}
+  \definecolor{BotgePrismRose}{HTML}{ff7eb6}
+  \definecolor{BotgeAccent}{HTML}{5ce1e6}
+  \definecolor{BotgeLightAccent}{HTML}{0e7490}
   \pagecolor{BotgeBg}
   \color{BotgeFg}
   \colorlet{fgcolor}{BotgeFg}
-  \colorlet{BotgeInk}{fgcolor}
-  \colorlet{BotgeMark}{BotgeAccent}
-  \colorlet{BotgeSurface}{BotgeMark!14!BotgeBg}
-  \colorlet{BotgeTint}{BotgeMark!24!BotgeBg}
+  \colorlet{BotgeInk}{BotgeFg}
+  \colorlet{BotgeMark}{BotgePrismViolet}
+  \colorlet{BotgeSurface}{BotgePrismViolet!12!BotgeBg}
+  \colorlet{BotgeTint}{BotgePrismCyan!16!BotgeBg}
 \else
   \disabledarkmode
-  \colorlet{BotgeInk}{fgcolor}
-  \colorlet{BotgeMark}{BotgeLightAccent}
-  \colorlet{BotgeSurface}{BotgeMark!8!white}
-  \colorlet{BotgeTint}{BotgeMark!14!white}
+  \definecolor{BotgeBg}{HTML}{fcfcfd}
+  \definecolor{BotgeFg}{HTML}{11131a}
+  \definecolor{BotgePrismViolet}{HTML}{6d28d9}
+  \definecolor{BotgePrismCyan}{HTML}{0e7490}
+  \definecolor{BotgePrismRose}{HTML}{be185d}
+  \definecolor{BotgeAccent}{HTML}{5ce1e6}
+  \definecolor{BotgeLightAccent}{HTML}{0e7490}
+  \pagecolor{BotgeBg}
+  \color{BotgeFg}
+  \colorlet{fgcolor}{BotgeFg}
+  \colorlet{BotgeInk}{BotgeFg}
+  \colorlet{BotgeMark}{BotgePrismViolet}
+  \colorlet{BotgeSurface}{BotgePrismViolet!7!BotgeBg}
+  \colorlet{BotgeTint}{BotgePrismCyan!11!BotgeBg}
 \fi
 
 \RequirePackage{graphicx}
@@ -45,18 +59,6 @@
 \RequirePackage{lastpage}
 \newcommand{\BotgeShortTitle}{}
 \renewcommand{\sectionmark}[1]{\markboth{\thesection\ #1}{}}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{\small\color{BotgeInk!70}\BotgeShortTitle}
-\fancyhead[R]{\small\color{BotgeInk!70}\nouppercase{\leftmark}}
-\fancyfoot[C]{\small\color{BotgeInk!70}Page~\thepage{} of~\pageref*{LastPage}}
-\renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\headrule}{\hbox to\headwidth{\color{BotgeInk!30}\leaders\hrule height \headrulewidth\hfill}}
-\fancypagestyle{plain}{%
-  \fancyhf{}%
-  \fancyfoot[C]{\small\color{BotgeInk!70}Page~\thepage{} of~\pageref*{LastPage}}%
-  \renewcommand{\headrulewidth}{0pt}%
-}
 
 \RequirePackage{hyperref}
 \hypersetup{%
@@ -68,9 +70,17 @@
   pdfstartview=FitH%
 }
 \IfDarkModeTF{%
-  \hypersetup{linkcolor=BotgeAccent, citecolor=BotgeAccent, urlcolor=BotgeAccent}%
+  \hypersetup{%
+    linkcolor=BotgePrismCyan,%
+    citecolor=BotgePrismViolet,%
+    urlcolor=BotgePrismCyan%
+  }%
 }{%
-  \hypersetup{linkcolor=BotgeLightAccent, citecolor=BotgeLightAccent, urlcolor=BotgeLightAccent}%
+  \hypersetup{%
+    linkcolor=BotgePrismCyan,%
+    citecolor=BotgePrismViolet,%
+    urlcolor=BotgePrismCyan%
+  }%
 }
 
 % Loaded before theorem declarations so environments sharing a counter keep their own cref names.
@@ -99,4 +109,175 @@
 
 \ifnum\BotgeChristmasMode=1\relax
   \RequirePackage{botge-christmas}
+\else
+  % Pure-TikZ four-point kaleidoscope star echoing Botge's star-pupil eyes.
+  \newcommand{\BotgePrismStar}[2]{%
+    \begin{tikzpicture}[scale=#1, baseline=-0.5ex, line cap=round, line join=round]
+      \fill[#2]
+        (0,1.0) .. controls (0.14,0.22) and (0.22,0.14) .. (1.0,0)
+        .. controls (0.22,-0.14) and (0.14,-0.22) .. (0,-1.0)
+        .. controls (-0.14,-0.22) and (-0.22,-0.14) .. (-1.0,0)
+        .. controls (-0.22,0.14) and (-0.14,0.22) .. (0,1.0) -- cycle;
+    \end{tikzpicture}%
+  }
+
+  % Delicate inline four-point star tuned for headers, footers, and cover accents.
+  \newcommand{\BotgeInlinePrismStar}{%
+    \BotgePrismStar{0.115}{BotgePrismCyan}%
+  }
+
+  % Pure-TikZ faceted crystal prism shard tinted in violet, cyan, and rose.
+  \newcommand{\BotgePrismShard}[1]{%
+    \begin{tikzpicture}[scale=#1, baseline=-0.5ex, line cap=round, line join=round]
+      \fill[BotgePrismViolet!75] (0,0.85) -- (0.48,0) -- (0,0) -- cycle;
+      \fill[BotgePrismCyan!80] (0,0.85) -- (-0.48,0) -- (0,0) -- cycle;
+      \fill[BotgePrismRose!72] (0,-0.85) -- (0.48,0) -- (0,0) -- cycle;
+      \fill[BotgePrismCyan!45] (0,-0.85) -- (-0.48,0) -- (0,0) -- cycle;
+      \draw[BotgeInk!45, line width=0.35pt]
+        (0,0.85) -- (0.48,0) -- (0,-0.85) -- (-0.48,0) -- cycle;
+      \draw[BotgeInk!28, line width=0.28pt] (0,0.85) -- (0,-0.85) (-0.48,0) -- (0.48,0);
+    \end{tikzpicture}%
+  }
+
+  % Sleek double-hairline prism divider with centered shard and twin four-point stars.
+  \newcommand{\BotgePrismRule}{%
+    \par\noindent\makebox[\textwidth][c]{%
+      \begin{tikzpicture}[baseline=-0.5ex]
+        \draw[BotgePrismViolet!70, line width=0.6pt] (-4.4,0) -- (-1.15,0);
+        \draw[BotgePrismCyan!60, line width=0.4pt] (-3.95,-0.07) -- (-1.55,-0.07);
+        \draw[BotgePrismViolet!70, line width=0.6pt] (1.15,0) -- (4.4,0);
+        \draw[BotgePrismCyan!60, line width=0.4pt] (1.55,-0.07) -- (3.95,-0.07);
+        \fill[BotgePrismRose!78] (-4.45,0) circle (0.045);
+        \fill[BotgePrismRose!78] (4.45,0) circle (0.045);
+        \node[inner sep=0pt] at (-0.76,0) {\BotgePrismStar{0.12}{BotgePrismCyan}};
+        \node[inner sep=0pt] at (0,0) {\BotgePrismShard{0.26}};
+        \node[inner sep=0pt] at (0.76,0) {\BotgePrismStar{0.12}{BotgePrismRose}};
+      \end{tikzpicture}%
+    }\par
+  }
+
+  % Subtle rounded double border on page 1 with four-point star corners.
+  \newcommand{\BotgePrismCoverBorder}{%
+    \begin{tikzpicture}[remember picture, overlay]
+      \draw[BotgePrismViolet!42, line width=1.05pt, rounded corners=6pt]
+        ($(current page.north west)+(0.38in,-0.38in)$)
+        rectangle
+        ($(current page.south east)+(-0.38in,0.38in)$);
+      \draw[BotgePrismCyan!36, line width=0.55pt, rounded corners=4pt]
+        ($(current page.north west)+(0.46in,-0.46in)$)
+        rectangle
+        ($(current page.south east)+(-0.46in,0.46in)$);
+      \node[anchor=center] at ($(current page.north west)+(0.72in,-0.72in)$)
+        {\BotgePrismStar{0.24}{BotgePrismCyan!48}};
+      \node[anchor=center] at ($(current page.north east)+(-0.72in,-0.72in)$)
+        {\BotgePrismStar{0.24}{BotgePrismRose!48}};
+      \node[anchor=center] at ($(current page.south west)+(0.72in,0.72in)$)
+        {\BotgePrismStar{0.24}{BotgePrismRose!48}};
+      \node[anchor=center] at ($(current page.south east)+(-0.72in,0.72in)$)
+        {\BotgePrismStar{0.24}{BotgePrismCyan!48}};
+      \node[anchor=center] at ($(current page.north)+(0,-0.38in)$)
+        {\BotgePrismShard{0.15}};
+      \node[anchor=center] at ($(current page.south)+(0,0.38in)$)
+        {\BotgePrismShard{0.15}};
+    \end{tikzpicture}%
+  }
+
+  \newcommand{\BotgePrismFramedIcon}[1]{%
+    \begin{tikzpicture}[baseline=0]
+      \fill[BotgeBg] (-1.42,-1.42) rectangle (1.42,1.42);
+      \begin{scope}
+        \clip[rounded corners=9pt] (-1.35,-1.35) rectangle (1.35,1.35);
+        \node[inner sep=0pt] at (0,0) {\includegraphics[width=2.76cm,height=2.76cm]{#1}};
+      \end{scope}
+      \draw[BotgePrismViolet!85, line width=1.15pt, rounded corners=9pt]
+        (-1.36,-1.36) rectangle (1.36,1.36);
+      \draw[BotgePrismCyan!75, line width=0.55pt, rounded corners=10.5pt]
+        (-1.45,-1.45) rectangle (1.45,1.45);
+      \node at (-2.02,0) {\BotgePrismShard{0.34}};
+      \node at (2.02,0) {\BotgePrismShard{0.34}};
+      \node at (-2.42,0.52) {\BotgePrismStar{0.12}{BotgePrismCyan!75}};
+      \node at (2.42,-0.52) {\BotgePrismStar{0.12}{BotgePrismRose!75}};
+    \end{tikzpicture}%
+  }
+
+  \newcommand{\BotgePrismCoverArtwork}{%
+    \IfFileExists{assets/botge-icon.png}{%
+      \BotgePrismFramedIcon{assets/botge-icon.png}%
+    }{%
+      \IfFileExists{../../assets/botge-icon.png}{%
+        \BotgePrismFramedIcon{../../assets/botge-icon.png}%
+      }{%
+        \begin{tikzpicture}[baseline=0]
+          \filldraw[fill=BotgeSurface, draw=BotgePrismViolet, line width=1.15pt, rounded corners=9pt]
+            (-1.35,-1.35) rectangle (1.35,1.35);
+          \draw[BotgePrismCyan!70, line width=0.55pt, rounded corners=7pt]
+            (-1.22,-1.22) rectangle (1.22,1.22);
+          \node at (0,0) {\BotgePrismShard{0.78}};
+        \end{tikzpicture}%
+      }%
+    }%
+  }
+
+  \makeatletter
+  \renewcommand{\maketitle}{%
+    \thispagestyle{plain}%
+    \BotgePrismCoverBorder
+    \begin{center}%
+      \vspace*{0.4em}%
+      {\BotgeInlinePrismStar\hspace{6pt}%
+       {\scriptsize\scshape\color{BotgePrismViolet}The Botge Project \textperiodcentered{} Formal Specification}%
+       \hspace{6pt}\BotgeInlinePrismStar\par}%
+      \vspace{0.85em}%
+      \BotgePrismCoverArtwork\par
+      \vspace{0.85em}%
+      {\LARGE\bfseries\color{BotgeInk}\@title\par}%
+      \vspace{0.55em}%
+      \BotgePrismRule
+      \vspace{0.35em}%
+      {\normalsize\color{BotgeInk!85}\@author\par}%
+    \end{center}%
+    \vspace{0.55em}%
+  }
+
+  % Color section/subsection numbers in prism cyan without touching TOC or bookmarks.
+  \renewcommand{\@seccntformat}[1]{%
+    {\color{BotgePrismCyan}\csname the#1\endcsname}\quad
+  }
+
+  % Color theorem-like labels/numbers in prism violet.
+  \renewcommand{\thmhead@plain}[3]{%
+    \thmname{\color{BotgeMark}#1}\thmnumber{\@ifnotempty{#1}{ }{\color{BotgeMark}#2}}%
+    \thmnote{ {\the\thm@notefont\color{BotgeInk!80}(#3)}}%
+  }
+  \let\thmhead\thmhead@plain
+  \makeatother
+
+  \renewcommand{\abstractname}{{\color{BotgePrismCyan}Abstract}}
+
+  \fancyhf{}
+  \fancyhead[L]{\small\color{BotgeInk!75}\BotgeInlinePrismStar\hspace{4pt}\BotgeShortTitle}
+  \fancyhead[R]{\small\color{BotgeInk!75}\nouppercase{\leftmark}}
+  \fancyfoot[C]{\small\color{BotgeInk!75}\BotgeInlinePrismStar\hspace{5pt}Page~\thepage{} of~\pageref*{LastPage}\hspace{5pt}\BotgeInlinePrismStar}
+  \renewcommand{\headrulewidth}{0.5pt}
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{BotgePrismViolet!45}\leaders\hrule height \headrulewidth\hfill}}
+  \fancypagestyle{plain}{%
+    \fancyhf{}%
+    \fancyfoot[C]{\small\color{BotgeInk!75}\BotgeInlinePrismStar\hspace{5pt}Page~\thepage{} of~\pageref*{LastPage}\hspace{5pt}\BotgeInlinePrismStar}%
+    \renewcommand{\headrulewidth}{0pt}%
+  }
+
+  % Compact Botge Prism colophon appended after the bibliography.
+  \AddToHook{env/thebibliography/after}{%
+    \par\vspace{2.0em}\noindent
+    \begin{minipage}{\textwidth}
+      \centering
+      \BotgePrismRule
+      \vspace{0.55em}%
+      {\small\scshape\color{BotgePrismCyan}The Botge Project\par}%
+      \vspace{0.3em}%
+      {\footnotesize\color{BotgeInk!80}%
+        Typeset with the Botge Prism dark/light specification theme and pure-TikZ vector accents.\par}%
+    \end{minipage}%
+    \par
+  }
 \fi

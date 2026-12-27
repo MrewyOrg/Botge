@@ -15,6 +15,7 @@ use serenity::{
 };
 
 use super::{Action, BUTTON_PREFIX, FORM_PREFIX, edit_text};
+use crate::commands::persona;
 
 const FIELD_NAME: &str = "stack-name";
 const FIELD_LAYERS: &str = "stack-emotes";
@@ -35,7 +36,7 @@ pub(super) fn editor(editor: StackEditor) -> CreateInteractionResponse {
     )
     .max_length(MAX_EDITOR_TEXT)
     .required(true)
-    .placeholder("Enter emote names or 7tv:<id>. Botge places overlays automatically."),
+    .placeholder("Enter emote names or 7tv:<id>. I'll place overlays automatically."),
     CreateInputText::new(InputTextStyle::Short, "Provider scale (1–4)", FIELD_SCALE)
       .max_length(1)
       .required(false)
@@ -91,10 +92,14 @@ pub(super) fn submitted_fields(rows: &[ActionRow]) -> StackFields {
 pub(super) fn preview(preview: StackPreview) -> EditInteractionResponse {
   let StackPreview { output, token } = preview;
   match output {
-    Composition::Image(image) => edit_text("Preview ready. Save this layout or edit the draft.")
-      .new_attachment(CreateAttachment::bytes(image.bytes, image.filename))
-      .components(draft_controls(&token, true)),
-    Composition::Text(reason) => edit_text(reason).components(draft_controls(&token, false)),
+    Composition::Image(image) => edit_text(persona::calm(
+      "Preview ready... save this layout or edit the draft.",
+    ))
+    .new_attachment(CreateAttachment::bytes(image.bytes, image.filename))
+    .components(draft_controls(&token, true)),
+    Composition::Text(reason) => {
+      edit_text(persona::soft(reason)).components(draft_controls(&token, false))
+    }
   }
 }
 
@@ -116,8 +121,10 @@ pub(super) fn draft_controls(token: &str, ready: bool) -> Vec<CreateActionRow> {
 /// Shows the current stack's details and page controls.
 pub(super) fn page(current: Option<StackPage>) -> CreateInteractionResponseMessage {
   let Some(StackPage { page, token }) = current else {
-    return message("You have no saved emote stacks here. Use `/emote-stack new` to create one.")
-      .components(Vec::new());
+    return message(persona::soft(
+      "You don't have any saved emote stacks here yet... use `/emote-stack new` to create one.",
+    ))
+    .components(Vec::new());
   };
   let recipe = &page.item.recipe;
   let position = page.index + 1;

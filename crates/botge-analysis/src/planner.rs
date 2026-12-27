@@ -240,7 +240,7 @@ impl fmt::Display for Worldline<'_> {
     let end_name = self.end.name.replace('`', "");
     write!(
       f,
-      "`{start_name}` → `{end_name}` (`N={}`, `T={}`, `ω={}`)\n`S={:.3}` (`S_cl={:.3}`) · `D_N/D_∞={:.4}` · `⟨φ(T/2)²⟩={:.3}` (∞ `{:.3}`)",
+      "Sampled a Euclidean path from `{start_name}` to `{end_name}` (`N={}`, `T={}`, `ω={}`)...\n`S={:.3}` (`S_cl={:.3}`) · `D_N/D_∞={:.4}` · `⟨φ(T/2)²⟩={:.3}` (∞ `{:.3}`)",
       self.slices.get(),
       self.horizon.get(),
       self.omega,

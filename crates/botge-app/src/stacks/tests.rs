@@ -589,7 +589,7 @@ async fn rejects_preview_and_post_before_lookup_when_all_render_slots_are_busy()
     .render_saved_stack(SCOPE, "No such stack", None)
     .await?;
   for output in [preview.output, post] {
-    assert!(matches!(output, Composition::Text(text) if text.contains("rendering too many")));
+    assert!(matches!(output, Composition::Text(text) if text.contains("rendering a few too many")));
   }
   Ok(())
 }

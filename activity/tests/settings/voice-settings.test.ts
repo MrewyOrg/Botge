@@ -77,7 +77,7 @@ test('ignores a save before the settings load and while another save is in fligh
   finishSave(loaded);
   await vi.waitFor(() => {
     expect(panel.querySelector('#voice-feedback')?.textContent).toBe(
-      'Saved. Botge will apply the voice settings.'
+      'Saved. She will apply the voice settings.'
     );
   });
   expect(panel.hasAttribute('aria-busy')).toBe(false);

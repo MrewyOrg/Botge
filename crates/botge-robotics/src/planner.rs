@@ -267,14 +267,14 @@ impl fmt::Display for VerifiedRollout {
       };
       return write!(
         f,
-        "Built 3D `/robot-emote quantum` ({}, L={}, order {order}{cost_note}, {columns}, \
-         {overlays}) · clear {:.2} m · {state}",
+        "The arm followed `/robot-emote quantum` ({}, L={}, order {order}{cost_note}, {columns}, \
+         {overlays}) · clear {:.2} m · {state}...",
         quantum.circuit, quantum.steps, self.clearance_m
       );
     }
     write!(
       f,
-      "Built 3D `/emote-compose` ({columns}, {overlays}) · clear {:.2} m · {state}",
+      "The arm placed `/emote-compose` ({columns}, {overlays}) · clear {:.2} m · {state}...",
       self.clearance_m
     )
   }

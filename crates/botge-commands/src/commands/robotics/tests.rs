@@ -499,7 +499,7 @@ async fn explains_a_busy_renderer_and_sidecar_failures() -> Result<()> {
   let mut thumbnail_failed = false;
   while let Ok(event) = missing.discord.try_recv() {
     thumbnail_failed |=
-      event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("Could not load");
+      event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("couldn't load");
   }
   assert!(thumbnail_failed);
 
@@ -575,7 +575,7 @@ async fn quantum_subcommand_fails_closed_without_quantum_client() -> Result<()> 
   let mut matched = false;
   while let Ok(event) = fixture.discord.try_recv() {
     matched |=
-      event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("not configured");
+      event.0 == "followup" && String::from_utf8_lossy(&event.1).contains("isn't configured");
   }
   assert!(matched);
   Ok(())

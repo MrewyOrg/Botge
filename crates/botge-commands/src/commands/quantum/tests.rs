@@ -331,8 +331,8 @@ async fn draws_the_sampled_pair_from_the_sorted_pools_with_an_honest_caption() -
   // Identifier-hash order is [Wave, Smile] and [Glasses, Hat]; the sample selects (1, 0).
   assert_eq!(
     caption,
-    "Drew `Smile` with overlay `Glasses` from one shot of a simulated 2-qubit spectral Bell circuit \
-     (5 steps)."
+    "One shot of a simulated 2-qubit spectral Bell circuit (5 steps) collapsed to `Smile`, \
+     with `Glasses` overlaid..."
   );
   assert_eq!(filename, "emotes.png");
   assert_eq!(crate::tests::png_dimensions(&bytes)?, (1, 1));
@@ -378,7 +378,9 @@ async fn rejects_out_of_range_options_and_small_pools_before_sampling() -> Resul
   }
   assert_eq!(
     failed(&fixture.draw(json!([])).await?),
-    Some("Cannot draw a quantum emote: the overlay pool needs at least 2 emotes, found 1.")
+    Some(
+      "I can't draw a quantum emote right now: the overlay pool needs at least 2 emotes, found 1..."
+    )
   );
   assert_eq!(fixture.sampled()?, Vec::<Value>::new());
   assert_eq!(fixture.metric("too_few").as_deref(), Some("1"));
@@ -429,7 +431,7 @@ async fn reports_rejected_renders_and_unreadable_catalogs() -> Result<()> {
     .await?;
   let reason = fixture.draw(json!([])).await?;
   assert!(
-    failed(&reason).is_some_and(|reason| reason.contains("rendering too many")),
+    failed(&reason).is_some_and(|reason| reason.contains("rendering a few too many")),
     "{reason:?}"
   );
   drop(busy);
@@ -450,13 +452,13 @@ async fn edits_successes_and_sends_failures_ephemerally() -> Result<()> {
   assert_eq!(method, "edit");
   let text = String::from_utf8_lossy(&body);
   assert!(
-    text.contains("Drew `Smile` with overlay `Glasses`"),
+    text.contains("collapsed to `Smile`, with `Glasses` overlaid..."),
     "{text}"
   );
   assert!(body.windows(8).any(|bytes| bytes == b"\x89PNG\r\n\x1a\n"));
 
   for (options, limit, reason) in [
-    (json!([]), 1, "exceeds Discord's upload limit"),
+    (json!([]), 1, "over Discord's upload limit"),
     (
       json!([{"name":"size","type":4,"value":9}]),
       10_485_760,
@@ -488,9 +490,16 @@ async fn edits_successes_and_sends_failures_ephemerally() -> Result<()> {
     .await?;
   let followup: Value = serde_json::from_slice(&fixture.discord.try_recv()?.1)?;
   assert_eq!(fixture.discord.try_recv()?.0, "delete");
-  assert_eq!(
-    followup.get("content").and_then(Value::as_str),
-    Some(FAILED)
+  let content = followup
+    .get("content")
+    .and_then(Value::as_str)
+    .ok_or_else(|| anyhow::anyhow!("missing followup content"))?;
+  assert!(content.starts_with(&format!("{FAILED} ")), "{content}");
+  assert!(
+    persona::SOFT
+      .iter()
+      .any(|k| content.ends_with(&format!(" {k}"))),
+    "{content}"
   );
   Ok(())
 }
@@ -778,7 +787,7 @@ async fn covers_talbot_reply_fallback_busy_and_error_paths() -> Result<()> {
     ]}]))
     .await?;
   assert!(
-    failed(&busy).is_some_and(|msg| msg.contains("rendering too many")),
+    failed(&busy).is_some_and(|msg| msg.contains("rendering a few too many")),
     "{busy:?}"
   );
   drop(held);

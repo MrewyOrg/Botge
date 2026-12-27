@@ -32,7 +32,9 @@ impl fmt::Display for ReactionSelection<'_> {
     }
     f.write_str(")")?;
     if let Some(note) = &self.quantum_note {
-      write!(f, " · {note}")?;
+      write!(f, " · {note}...")?;
+    } else {
+      f.write_str("...")?;
     }
     Ok(())
   }
@@ -42,7 +44,7 @@ impl fmt::Display for NoReactionReport<'_> {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     write!(
       f,
-      "No reaction between `{}` ({} — {}) and `{}` ({} — {}): {}",
+      "`{}` ({} — {}) and `{}` ({} — {}) didn't seem to react: {}...",
       Name(&self.emote_a.name),
       self.substrate_a_name,
       self.substrate_a_group,
@@ -52,7 +54,7 @@ impl fmt::Display for NoReactionReport<'_> {
       self.reason,
     )?;
     if let (Some(cond), Some(rxn)) = (self.hint_condition, &self.hint_reaction) {
-      write!(f, " Hint: compatible under `{cond}` ({rxn}).")?;
+      write!(f, " Maybe `{cond}` ({rxn}) would work instead...")?;
     }
     Ok(())
   }

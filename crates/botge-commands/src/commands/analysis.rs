@@ -27,7 +27,7 @@ use serenity::{
 use super::{
   Answer, Commands,
   compose::{DEADLINE, FAILED, TIMED_OUT},
-  option, string,
+  option, persona, string,
 };
 
 /// The slash command name.
@@ -88,7 +88,7 @@ impl Commands {
       } => {
         let response = EditInteractionResponse::new()
           .allowed_mentions(CreateAllowedMentions::new())
-          .content(caption)
+          .content(persona::calm_first_line(&caption))
           .new_attachment(CreateAttachment::bytes(bytes, filename));
         let message = command.edit_response(http, response).await?;
         if let Some(png) = diagram_png {
@@ -112,7 +112,7 @@ impl Commands {
         let followup = CreateInteractionResponseFollowup::new()
           .allowed_mentions(CreateAllowedMentions::new())
           .ephemeral(true)
-          .content(reason);
+          .content(persona::soft(reason));
         command.create_followup(http, followup).await?;
       }
     }
@@ -141,13 +141,13 @@ impl Commands {
     let catalog = self.application.catalog(guild).await?;
     let Some(emote_start) = find_emote(&catalog, parsed.start_query) else {
       return Ok(WorldlineReply::Failed(format!(
-        "Could not find an unambiguous emote matching `{}` in this catalog.",
+        "I couldn't find an unambiguous emote matching `{}` in this catalog...",
         parsed.start_query.replace('`', ""),
       )));
     };
     let Some(emote_end) = find_emote(&catalog, parsed.end_query) else {
       return Ok(WorldlineReply::Failed(format!(
-        "Could not find an unambiguous emote matching `{}` in this catalog.",
+        "I couldn't find an unambiguous emote matching `{}` in this catalog...",
         parsed.end_query.replace('`', ""),
       )));
     };
@@ -159,7 +159,7 @@ impl Commands {
           metrics.analysis(AnalysisOutcome::TooFew);
         }
         return Ok(WorldlineReply::Failed(format!(
-          "Cannot compute an emote path integral: {error}."
+          "I can't compute an emote path integral right now: {error}..."
         )));
       }
     };

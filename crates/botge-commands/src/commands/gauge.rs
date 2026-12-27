@@ -28,7 +28,7 @@ use super::{
   Answer, Commands,
   analysis::outcome_metric,
   compose::{DEADLINE, FAILED, TIMED_OUT},
-  option, string, subcommand,
+  option, persona, string, subcommand,
 };
 
 /// The slash command name.
@@ -83,7 +83,7 @@ impl Commands {
       } => {
         let response = EditInteractionResponse::new()
           .allowed_mentions(CreateAllowedMentions::new())
-          .content(caption)
+          .content(persona::calm_first_line(&caption))
           .new_attachment(CreateAttachment::bytes(bytes, filename));
         command.edit_response(http, response).await?;
       }
@@ -92,7 +92,7 @@ impl Commands {
         let followup = CreateInteractionResponseFollowup::new()
           .allowed_mentions(CreateAllowedMentions::new())
           .ephemeral(true)
-          .content(reason);
+          .content(persona::soft(reason));
         command.create_followup(http, followup).await?;
       }
     }
@@ -116,7 +116,7 @@ impl Commands {
       Some((MOSAIC, arguments)) => self.mosaic(client, arguments, guild, user).await,
       Some((CONFINE, arguments)) => self.confine(arguments, guild, user).await,
       _ => Ok(GaugeReply::Failed(
-        "Choose the `mosaic` or `confine` subcommand.".into(),
+        "Choose the `mosaic` or `confine` subcommand...".into(),
       )),
     }
   }
@@ -146,7 +146,7 @@ impl Commands {
           metrics.gauge(AnalysisOutcome::TooFew);
         }
         return Ok(GaugeReply::Failed(format!(
-          "Cannot sample a plaquette mosaic: {error}."
+          "I can't sample a plaquette mosaic right now: {error}..."
         )));
       }
     };

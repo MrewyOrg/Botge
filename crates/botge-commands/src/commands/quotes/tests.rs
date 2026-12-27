@@ -134,7 +134,17 @@ impl Fixture {
     assert_eq!(prompt.get("type"), Some(&json!(9)));
     let id = field(&prompt, "/data/custom_id")?;
     let saved = self.submit(author, id, FIELD, name).await?;
-    assert_eq!(field(&saved, "/content")?, format!("Saved quote “{name}”."));
+    let content = field(&saved, "/content")?;
+    assert!(
+      content.starts_with(&format!("Saved your quote “{name}”... ")),
+      "{content}"
+    );
+    assert!(
+      persona::CALM
+        .iter()
+        .any(|k| content.ends_with(&format!(" {k}"))),
+      "{content}"
+    );
     Ok(())
   }
 }
@@ -323,7 +333,17 @@ async fn denies_foreign_context_and_modal_requests_without_mutating_saved_quotes
   assert_eq!(reopened.get("type"), Some(&json!(9)));
   assert_eq!(field(&reopened, "/data/custom_id")?, id);
   let deleted = fixture.submit(OWNER, id, FIELD, "delete").await?;
-  assert_eq!(field(&deleted, "/content")?, "Deleted your saved quote.");
+  let content = field(&deleted, "/content")?;
+  assert!(
+    content.starts_with("Deleted your saved quote... "),
+    "{content}"
+  );
+  assert!(
+    persona::CALM
+      .iter()
+      .any(|k| content.ends_with(&format!(" {k}"))),
+    "{content}"
+  );
   assert!(deleted.pointer("/components/0").is_none());
   let stale = fixture.submit(OWNER, id, FIELD, "DELETE").await?;
   assert!(field(&stale, "/content")?.contains("out of date"));
@@ -350,7 +370,10 @@ async fn denies_foreign_context_and_modal_requests_without_mutating_saved_quotes
 async fn private_list_rotates_controls_and_keeps_forms_bound_to_the_selected_quote() -> Result<()> {
   let mut fixture = Fixture::start().await?;
   let list = || slash(LIST, &json!([]));
-  private_error(&fixture.command(OWNER, &list()).await?, "no saved quotes")?;
+  private_error(
+    &fixture.command(OWNER, &list()).await?,
+    "any saved quotes yet",
+  )?;
   fixture.save(OWNER, "Beta", "second").await?;
   fixture.save(OWNER, "Alpha", "first").await?;
   let first = fixture.command(OWNER, &list()).await?;
@@ -379,7 +402,7 @@ async fn private_list_rotates_controls_and_keeps_forms_bound_to_the_selected_quo
   let renamed = fixture
     .submit(OWNER, field(&rename, "/data/custom_id")?, FIELD, "Zeta")
     .await?;
-  assert!(field(&renamed, "/content")?.contains("Renamed quote to “Zeta”"));
+  assert!(field(&renamed, "/content")?.contains("Renamed it to “Zeta”"));
   let rejected = fixture
     .submit(OWNER, field(&stale, "/data/custom_id")?, FIELD, "DELETE")
     .await?;
@@ -421,6 +444,6 @@ async fn handles_bad_controls_and_lookup_deadlines_without_exposing_errors() -> 
   }
   let result = within_lookup(std::future::pending::<Result<CreateInteractionResponse>>()).await;
   let formatted = serde_json::to_value(response(result))?;
-  private_error(&formatted, "Try again")?;
+  private_error(&formatted, "try again")?;
   Ok(())
 }

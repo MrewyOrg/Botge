@@ -9,7 +9,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{Answer, Commands, compose::render_reply};
+use super::{Answer, Commands, compose::render_reply, persona};
 use botge_app::Layer;
 use botge_domain::emotes::valid_seven_id;
 
@@ -52,7 +52,7 @@ impl Commands {
         ))
         .await
       }
-      Err(message) => Answer::Text(message.into()),
+      Err(message) => Answer::Text(persona::soft(message)),
     };
     let reply = CreateMessage::new()
       .reference_message(message)
@@ -108,7 +108,7 @@ fn prefix_size(input: &str) -> Result<(&str, Option<u16>), &'static str> {
     .parse::<u16>()
     .ok()
     .filter(|size| (1..=4).contains(size))
-    .ok_or("Choose a provider size from 1 to 4.")?;
+    .ok_or("Choose a provider size from 1 to 4...")?;
   Ok((names.trim_end(), Some(size)))
 }
 

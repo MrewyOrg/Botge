@@ -4,6 +4,8 @@ use std::collections::HashSet;
 
 use botge_domain::emotes::{Emote, find_emote};
 
+use super::persona;
+
 /// Finds the shortest substring that resolves back to each requested emote.
 pub(super) fn shortcuts<'a>(
   emotes: impl IntoIterator<Item = &'a Emote, IntoIter: Clone + ExactSizeIterator>,
@@ -69,7 +71,7 @@ pub(super) fn shortcuts<'a>(
     })
     .collect::<Vec<_>>();
   if lines.is_empty() {
-    "No unique emote names matched.".into()
+    persona::soft("None of those emote names matched uniquely...")
   } else {
     lines.join("\n")
   }

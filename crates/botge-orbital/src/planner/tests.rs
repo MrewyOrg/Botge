@@ -82,7 +82,7 @@ fn plan_request_resolve_and_display_cover_all_overlay_counts() {
   for (emotes, expected_note) in [
     (
       vec![emote("A", false), emote("B", false), emote("C", false)],
-      "LogH Yoshida-4)",
+      "LogH Yoshida-4 ·",
     ),
     (
       vec![
@@ -91,7 +91,7 @@ fn plan_request_resolve_and_display_cover_all_overlay_counts() {
         emote("B", false),
         emote("C", false),
       ],
-      "1 overlay)",
+      "1 overlay ·",
     ),
     (
       vec![
@@ -101,7 +101,7 @@ fn plan_request_resolve_and_display_cover_all_overlay_counts() {
         emote("H2", true),
         emote("C", false),
       ],
-      "2 overlays)",
+      "2 overlays ·",
     ),
   ] {
     let config = RolloutConfig {

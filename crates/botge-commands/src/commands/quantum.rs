@@ -9,7 +9,7 @@
 use std::num::NonZeroU64;
 
 use anyhow::Result;
-use botge_app::{QuantumOutcome, SelectedRequest};
+use botge_app::{QuantumOutcome, RENDER_BUSY, SelectedRequest};
 use botge_domain::emotes::find_emote;
 use botge_quantum::{
   Diagram, OutOfRange, Plan, Pools, QuantumClient, QuantumError, Size, Steps, TALBOT_DEFAULT_BITS,
@@ -27,7 +27,7 @@ use serenity::{
 use super::{
   Answer, Commands,
   compose::{DEADLINE, FAILED, TIMED_OUT},
-  option, string, subcommand,
+  option, persona, string, subcommand,
 };
 
 /// The slash command name.
@@ -36,8 +36,6 @@ pub(super) const NAME: &str = "quantum-emote";
 pub(super) const PAIR: &str = "pair";
 /// Subcommand for Part II 2D Talbot revival propagation.
 pub(super) const TALBOT: &str = "talbot";
-
-const RENDER_BUSY: &str = "Botge is rendering too many emotes right now. Try again shortly.";
 
 /// How one quantum request ended.
 #[derive(Debug)]
@@ -91,7 +89,7 @@ impl Commands {
       } => {
         let response = EditInteractionResponse::new()
           .allowed_mentions(CreateAllowedMentions::new())
-          .content(caption)
+          .content(persona::calm(caption))
           .new_attachment(CreateAttachment::bytes(bytes, filename));
         let message = command.edit_response(http, response).await?;
         if let Some(png) = diagram_png {
@@ -113,7 +111,7 @@ impl Commands {
         let followup = CreateInteractionResponseFollowup::new()
           .allowed_mentions(CreateAllowedMentions::new())
           .ephemeral(true)
-          .content(reason);
+          .content(persona::soft(reason));
         command.create_followup(http, followup).await?;
         command.delete_response(http).await?;
       }
@@ -138,7 +136,7 @@ impl Commands {
       Some((TALBOT, args)) => self.draw_talbot(client, args, guild).await,
       Some((PAIR, args)) => self.draw_pair(client, args, guild, user).await,
       _ => Ok(Draw::Failed(
-        "Choose a `/quantum-emote` subcommand: `pair` or `talbot`.".into(),
+        "Choose a `/quantum-emote` subcommand: `pair` or `talbot`...".into(),
       )),
     }
   }
@@ -169,7 +167,7 @@ impl Commands {
       Err(error) => {
         metrics.quantum(QuantumOutcome::TooFew);
         return Ok(Draw::Failed(format!(
-          "Cannot draw a quantum emote: {error}."
+          "I can't draw a quantum emote right now: {error}..."
         )));
       }
     };
@@ -218,7 +216,7 @@ impl Commands {
     guild: Option<NonZeroU64>,
   ) -> Result<Draw> {
     let Some(query) = string(options, "emote") else {
-      return Ok(Draw::Failed("Choose a catalog emote name.".into()));
+      return Ok(Draw::Failed("Choose a catalog emote name...".into()));
     };
     let size = match bounded::<Size>(options, "size") {
       Ok(size) => size,
@@ -239,7 +237,7 @@ impl Commands {
     let catalog = self.application.catalog(guild).await?;
     let Some(emote) = find_emote(&catalog, query).cloned() else {
       return Ok(Draw::Failed(
-        "Could not find an unambiguous emote matching that name in this catalog.".into(),
+        "I couldn't find an unambiguous emote matching that name in this catalog...".into(),
       ));
     };
     let thumbnails = match self
@@ -292,13 +290,12 @@ impl Commands {
 fn settle(result: Result<Result<Draw>, tokio::time::error::Elapsed>, limit: usize) -> Draw {
   match result {
     Ok(Ok(Draw::Drawn {
-      bytes,
-      diagram_png,
-      ..
-    })) if bytes.len() > limit || diagram_png.as_ref().is_some_and(|png| png.len() > limit) => {
+      bytes, diagram_png, ..
+    }))
+      if bytes.len() > limit || diagram_png.as_ref().is_some_and(|png| png.len() > limit) =>
+    {
       Draw::Failed(
-        "The rendered image exceeds Discord's upload limit for this interaction. Try a smaller size."
-          .into(),
+        "That rendered image is over Discord's upload limit here... try a smaller size.".into(),
       )
     }
     Ok(Ok(draw)) => draw,

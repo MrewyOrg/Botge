@@ -407,7 +407,7 @@
       "extensions": ["botge.config.json", "botge.example.config.jsonc"],
       "filename": true,
       "format": "png",
-      "icon": "botge_christmas"
+      "icon": "botge"
     }
   ],
   "vsicons.associations.folders": [
