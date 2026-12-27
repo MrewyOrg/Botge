@@ -2,7 +2,7 @@
 //!
 //! Pure domain modules (`layout`, `physics`, `planner`, `types`) check the compose arm against
 //! the certified slot map and kinematics. `RoboticsClient` posts one bounded request to
-//! `v1/compose-rollout` with a 5-second timeout, at most four in-flight calls, zero retries, and
+//! `v1/compose-rollout` with a 60-second timeout, at most four in-flight calls, zero retries, and
 //! no fabricated reply when the sidecar fails.
 
 mod client;

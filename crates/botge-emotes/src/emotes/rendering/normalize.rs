@@ -3,7 +3,14 @@
 //! Runs directly on decoded RGBA frames in safe Rust with reusable [`FrameScratch`] buffers so
 //! animated emotes process one frame at a time without extra allocations.
 
-use std::f32::consts::PI;
+use std::{f32::consts::PI, sync::LazyLock};
+
+/// Reciprocal of `255.0` used to normalize `u8` channels without per-pixel division.
+const INV_255: f32 = 1.0 / 255.0;
+/// Maximum index in the linear-to-sRGB lookup table (`4096` entries total).
+const LINEAR_LUT_MAX: usize = 4095;
+/// Length of the linear-to-sRGB lookup table.
+const LINEAR_LUT_LEN: usize = LINEAR_LUT_MAX + 1;
 
 /// Alpha-weighted perceptual sRGB luma threshold below which dark emotes get a gentle lift.
 const DARK_LIFT_THRESHOLD: f32 = 0.28;
@@ -73,10 +80,55 @@ const KERNEL_26: [f32; 17] = [
 pub(super) struct FrameScratch {
   /// Premultiplied `[r*a, g*a, b*a, a]` buffer for a single source row.
   row_src: Vec<[f32; 4]>,
+  /// Vertical blur accumulator for the current output row.
+  row_acc: Vec<[f32; 4]>,
   /// Rolling ring buffer holding at most one kernel height of horizontally blurred rows.
   ring: Vec<[f32; 4]>,
   /// Accumulated RGB detail-boosted output before clamping to `u8`.
   accum: Vec<f32>,
+}
+
+/// Converts a small lookup-table index (`0..=4095`) exactly to `f32`.
+#[expect(
+  clippy::cast_precision_loss,
+  reason = "LUT index 0..=4095 is exact in f32"
+)]
+const fn lut_index_to_f32(index: usize) -> f32 {
+  index as f32
+}
+
+/// Precomputed sRGB-to-linear table for every `u8` channel value.
+static SRGB_U8_TO_LINEAR: LazyLock<[f32; 256]> =
+  LazyLock::new(|| std::array::from_fn(|idx| srgb_to_linear(lut_index_to_f32(idx) * INV_255)));
+
+/// Precomputed linear-to-sRGB table quantized to `LINEAR_LUT_LEN` entries.
+static LINEAR_TO_SRGB_U8: LazyLock<[u8; LINEAR_LUT_LEN]> = LazyLock::new(|| {
+  std::array::from_fn(|idx| {
+    f32_to_u8(linear_to_srgb(
+      lut_index_to_f32(idx) / lut_index_to_f32(LINEAR_LUT_MAX),
+    ))
+  })
+});
+
+/// Looks up linear Rec.709 light for one `u8` sRGB channel.
+#[expect(
+  clippy::indexing_slicing,
+  reason = "u8 index 0..=255 is always in bounds of the 256-entry LUT"
+)]
+fn srgb_u8_to_linear(channel: u8) -> f32 {
+  SRGB_U8_TO_LINEAR[usize::from(channel)]
+}
+
+/// Looks up the quantized `u8` sRGB byte for one linear Rec.709 channel.
+#[expect(
+  clippy::cast_possible_truncation,
+  clippy::cast_sign_loss,
+  clippy::indexing_slicing,
+  reason = "Value is clamped to 0.0..=1.0 and scaled to 0..=LINEAR_LUT_MAX before indexing"
+)]
+fn linear_to_srgb_u8(value: f32) -> u8 {
+  let idx = (value.clamp(0.0, 1.0) * lut_index_to_f32(LINEAR_LUT_MAX)).round() as usize;
+  LINEAR_TO_SRGB_U8[idx]
 }
 
 /// Converts one sRGB channel in `[0, 1]` to linear Rec.709 light.
@@ -141,11 +193,11 @@ fn apply_l2_contrast(rgba: &mut [u8]) {
   let (pixels, _) = rgba.as_chunks::<4>();
   let (mut alpha_sum, mut lum_sum) = (0.0_f64, 0.0_f64);
   for &[r, g, b, a] in pixels {
-    let alpha = f64::from(f32::from(a) / 255.0);
+    let alpha = f64::from(f32::from(a) * INV_255);
     let lum = f64::from(srgb_luma(
-      f32::from(r) / 255.0,
-      f32::from(g) / 255.0,
-      f32::from(b) / 255.0,
+      f32::from(r) * INV_255,
+      f32::from(g) * INV_255,
+      f32::from(b) * INV_255,
     ));
     alpha_sum += alpha;
     lum_sum = alpha.mul_add(lum, lum_sum);
@@ -156,11 +208,11 @@ fn apply_l2_contrast(rgba: &mut [u8]) {
   let mu = lum_sum / alpha_sum;
   let mut var_sum = 0.0_f64;
   for &[r, g, b, a] in pixels {
-    let alpha = f64::from(f32::from(a) / 255.0);
+    let alpha = f64::from(f32::from(a) * INV_255);
     let diff = f64::from(srgb_luma(
-      f32::from(r) / 255.0,
-      f32::from(g) / 255.0,
-      f32::from(b) / 255.0,
+      f32::from(r) * INV_255,
+      f32::from(g) * INV_255,
+      f32::from(b) * INV_255,
     )) - mu;
     var_sum = (alpha * diff).mul_add(diff, var_sum);
   }
@@ -190,9 +242,9 @@ fn apply_l2_contrast(rgba: &mut [u8]) {
   let (pixels_mut, _) = rgba.as_chunks_mut::<4>();
   for [r, g, b, _] in pixels_mut {
     let (rf, gf, bf) = (
-      f32::from(*r) / 255.0,
-      f32::from(*g) / 255.0,
-      f32::from(*b) / 255.0,
+      f32::from(*r) * INV_255,
+      f32::from(*g) * INV_255,
+      f32::from(*b) * INV_255,
     );
     let lum = srgb_luma(rf, gf, bf);
     let lum1 = if gamma < 1.0 {
@@ -205,18 +257,18 @@ fn apply_l2_contrast(rgba: &mut [u8]) {
       .mul_add(window, lum1)
       .clamp(0.0, 1.0);
     let scale = srgb_to_linear(y_new) / srgb_to_linear(lum).max(LUM_EPSILON);
-    let mut rl = srgb_to_linear(rf) * scale;
-    let mut gl = srgb_to_linear(gf) * scale;
-    let mut bl = srgb_to_linear(bf) * scale;
+    let mut rl = srgb_u8_to_linear(*r) * scale;
+    let mut gl = srgb_u8_to_linear(*g) * scale;
+    let mut bl = srgb_u8_to_linear(*b) * scale;
     let max_ch = rl.max(gl).max(bl);
     if max_ch > 1.0 {
       rl /= max_ch;
       gl /= max_ch;
       bl /= max_ch;
     }
-    *r = f32_to_u8(linear_to_srgb(rl));
-    *g = f32_to_u8(linear_to_srgb(gl));
-    *b = f32_to_u8(linear_to_srgb(bl));
+    *r = linear_to_srgb_u8(rl);
+    *g = linear_to_srgb_u8(gl);
+    *b = linear_to_srgb_u8(bl);
   }
 }
 
@@ -234,12 +286,12 @@ fn lifted_moments(rgba: &[u8], gamma: f32, alpha_sum: f64) -> (f32, f32) {
   let (pixels, _) = rgba.as_chunks::<4>();
   let mut lum_sum = 0.0_f64;
   for &[r, g, b, a] in pixels {
-    let alpha = f64::from(f32::from(a) / 255.0);
+    let alpha = f64::from(f32::from(a) * INV_255);
     let lum1 = f64::from(
       srgb_luma(
-        f32::from(r) / 255.0,
-        f32::from(g) / 255.0,
-        f32::from(b) / 255.0,
+        f32::from(r) * INV_255,
+        f32::from(g) * INV_255,
+        f32::from(b) * INV_255,
       )
       .clamp(0.0, 1.0)
       .powf(gamma),
@@ -249,12 +301,12 @@ fn lifted_moments(rgba: &[u8], gamma: f32, alpha_sum: f64) -> (f32, f32) {
   let mu1 = lum_sum / alpha_sum;
   let mut var_sum = 0.0_f64;
   for &[r, g, b, a] in pixels {
-    let alpha = f64::from(f32::from(a) / 255.0);
+    let alpha = f64::from(f32::from(a) * INV_255);
     let diff = f64::from(
       srgb_luma(
-        f32::from(r) / 255.0,
-        f32::from(g) / 255.0,
-        f32::from(b) / 255.0,
+        f32::from(r) * INV_255,
+        f32::from(g) * INV_255,
+        f32::from(b) * INV_255,
       )
       .clamp(0.0, 1.0)
       .powf(gamma),
@@ -281,9 +333,9 @@ fn apply_wavelet_boost(
   let (accum_px, _) = scratch.accum.as_chunks_mut::<3>();
   for (&[r, g, b, _], accum) in src_px.iter().zip(accum_px.iter_mut()) {
     *accum = [
-      f32::from(r) / 255.0,
-      f32::from(g) / 255.0,
-      f32::from(b) / 255.0,
+      f32::from(r) * INV_255,
+      f32::from(g) * INV_255,
+      f32::from(b) * INV_255,
     ];
   }
 
@@ -292,17 +344,13 @@ fn apply_wavelet_boost(
     (&KERNEL_13, WAVELET_MEDIUM_EPS - WAVELET_FINE_EPS),
     (&KERNEL_26, -WAVELET_MEDIUM_EPS),
   ];
-  for (kernel, weight) in bands {
-    accumulate_blur(
-      src_px,
-      width,
-      height,
-      kernel,
-      weight,
-      &mut scratch.row_src,
-      &mut scratch.ring,
-      accum_px,
-    );
+  let mut buffers = BlurBuffers {
+    row_src: &mut scratch.row_src,
+    row_acc: &mut scratch.row_acc,
+    ring: &mut scratch.ring,
+  };
+  for band in bands {
+    accumulate_blur(src_px, width, height, band, &mut buffers, accum_px);
   }
 
   let (dst_px, _) = rgba.as_chunks_mut::<4>();
@@ -311,6 +359,13 @@ fn apply_wavelet_boost(
     *g = f32_to_u8(ag);
     *b = f32_to_u8(ab);
   }
+}
+
+/// Mutable row buffers borrowed from [`FrameScratch`] alongside the pixel accumulator.
+struct BlurBuffers<'a> {
+  row_src: &'a mut Vec<[f32; 4]>,
+  row_acc: &'a mut Vec<[f32; 4]>,
+  ring: &'a mut Vec<[f32; 4]>,
 }
 
 /// Converts one RGBA row to premultiplied floats and applies edge-clamped 1D horizontal blur.
@@ -323,78 +378,95 @@ fn blur_horizontal_row(
   let width = src_row.len();
   let radius = kernel.len() / 2;
   for (&[r, g, b, a], out) in src_row.iter().zip(row_src.iter_mut()) {
-    let af = f32::from(a) / 255.0;
+    let af = f32::from(a) * INV_255;
     *out = [
-      (f32::from(r) / 255.0) * af,
-      (f32::from(g) / 255.0) * af,
-      (f32::from(b) / 255.0) * af,
+      f32::from(r) * INV_255 * af,
+      f32::from(g) * INV_255 * af,
+      f32::from(b) * INV_255 * af,
       af,
     ];
   }
-  for (x, out) in dst_row.iter_mut().enumerate() {
-    let mut acc = [0.0_f32; 4];
-    for (tap, &weight) in kernel.iter().enumerate() {
-      let sx = (x + tap).saturating_sub(radius).min(width - 1);
-      let px = row_src.get(sx).copied().unwrap_or([0.0; 4]);
-      for (sum, val) in acc.iter_mut().zip(px) {
-        *sum = weight.mul_add(val, *sum);
+  let first = row_src.first().copied().unwrap_or([0.0; 4]);
+  let last = row_src.last().copied().unwrap_or([0.0; 4]);
+  dst_row.fill([0.0; 4]);
+  for (tap, &weight) in kernel.iter().enumerate() {
+    if tap < radius {
+      let shift = radius - tap;
+      for out in dst_row.iter_mut().take(shift) {
+        for (sum, val) in out.iter_mut().zip(first) {
+          *sum = weight.mul_add(val, *sum);
+        }
+      }
+      for (out, &px) in dst_row.iter_mut().skip(shift).zip(row_src.iter()) {
+        for (sum, val) in out.iter_mut().zip(px) {
+          *sum = weight.mul_add(val, *sum);
+        }
+      }
+    } else {
+      let shift = tap - radius;
+      for (out, &px) in dst_row.iter_mut().zip(row_src.iter().skip(shift)) {
+        for (sum, val) in out.iter_mut().zip(px) {
+          *sum = weight.mul_add(val, *sum);
+        }
+      }
+      for out in dst_row.iter_mut().skip(width.saturating_sub(shift)) {
+        for (sum, val) in out.iter_mut().zip(last) {
+          *sum = weight.mul_add(val, *sum);
+        }
       }
     }
-    *out = acc;
   }
 }
 
 /// Runs a streaming separable Gaussian blur and adds `weight * (blurred_rgb / blurred_alpha)`.
-#[expect(
-  clippy::too_many_arguments,
-  reason = "Separates caller-owned reusable row buffers from the read-only frame and accumulator"
-)]
 fn accumulate_blur(
   src_px: &[[u8; 4]],
   width: usize,
   height: usize,
-  kernel: &[f32],
-  weight: f32,
-  row_src: &mut Vec<[f32; 4]>,
-  ring: &mut Vec<[f32; 4]>,
+  (kernel, weight): (&[f32], f32),
+  buffers: &mut BlurBuffers<'_>,
   accum_px: &mut [[f32; 3]],
 ) {
   let klen = kernel.len();
   let radius = klen / 2;
-  row_src.resize(width, [0.0; 4]);
-  ring.resize(klen.saturating_mul(width), [0.0; 4]);
+  buffers.row_src.resize(width, [0.0; 4]);
+  buffers.row_acc.resize(width, [0.0; 4]);
+  buffers.ring.resize(klen.saturating_mul(width), [0.0; 4]);
 
   for (src_row, dst_row) in src_px
     .chunks_exact(width)
     .take(radius.min(height - 1) + 1)
-    .zip(ring.chunks_exact_mut(width))
+    .zip(buffers.ring.chunks_exact_mut(width))
   {
-    blur_horizontal_row(src_row, row_src, dst_row, kernel);
+    blur_horizontal_row(src_row, buffers.row_src, dst_row, kernel);
   }
 
   for (y, accum_row) in accum_px.chunks_exact_mut(width).enumerate() {
     let next = y + radius;
     if y > 0 && next < height {
-      for (src_row, dst_row) in src_px
-        .chunks_exact(width)
-        .skip(next)
-        .take(1)
-        .zip(ring.chunks_exact_mut(width).skip(next % klen).take(1))
-      {
-        blur_horizontal_row(src_row, row_src, dst_row, kernel);
+      for (src_row, dst_row) in src_px.chunks_exact(width).skip(next).take(1).zip(
+        buffers
+          .ring
+          .chunks_exact_mut(width)
+          .skip(next % klen)
+          .take(1),
+      ) {
+        blur_horizontal_row(src_row, buffers.row_src, dst_row, kernel);
       }
     }
-    for (x, [ar, ag, ab]) in accum_row.iter_mut().enumerate() {
-      let mut acc = [0.0_f32; 4];
-      for (tap, &kweight) in kernel.iter().enumerate() {
-        let sy = (y + tap).saturating_sub(radius).min(height - 1);
-        let slot = sy % klen;
-        let px = ring.get(slot * width + x).copied().unwrap_or([0.0; 4]);
-        for (sum, val) in acc.iter_mut().zip(px) {
-          *sum = kweight.mul_add(val, *sum);
+    buffers.row_acc.fill([0.0; 4]);
+    for (tap, &kweight) in kernel.iter().enumerate() {
+      let sy = (y + tap).saturating_sub(radius).min(height - 1);
+      let slot = sy % klen;
+      for ring_row in buffers.ring.chunks_exact(width).skip(slot).take(1) {
+        for (acc, &px) in buffers.row_acc.iter_mut().zip(ring_row) {
+          for (sum, val) in acc.iter_mut().zip(px) {
+            *sum = kweight.mul_add(val, *sum);
+          }
         }
       }
-      let [br, bg, bb, ba] = acc;
+    }
+    for ([ar, ag, ab], &[br, bg, bb, ba]) in accum_row.iter_mut().zip(buffers.row_acc.iter()) {
       if f64::from(ba) <= ALPHA_EPSILON {
         continue;
       }

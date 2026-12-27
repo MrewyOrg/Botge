@@ -10,7 +10,7 @@ use tokio::sync::Semaphore;
 use crate::{ComposeRolloutRequest, ComposeRolloutResponse, RoboticsError, Secret};
 
 /// Whole-request deadline for one rollout.
-const TIMEOUT: Duration = Duration::from_secs(15);
+const TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Maximum concurrent requests allowed against the robotics sidecar.
 const MAX_IN_FLIGHT: usize = 4;
@@ -28,7 +28,7 @@ pub struct RoboticsClient {
 }
 
 impl RoboticsClient {
-  /// Targets `v1/compose-rollout` under `base`'s path with a 5-second deadline and no redirects.
+  /// Targets `v1/compose-rollout` under `base`'s path with a 60-second deadline and no redirects.
   ///
   /// # Errors
   ///
@@ -111,9 +111,7 @@ impl RoboticsClient {
     if let Some(secret) = &self.secret {
       builder = builder.bearer_auth(secret.expose());
     }
-    let unavailable =
-      |error: reqwest::Error| Failure(RoboticsError::Unavailable, error.without_url().to_string());
-    let mut response = builder.send().await.map_err(unavailable)?;
+    let mut response = builder.send().await.map_err(transport_failure)?;
     let status = response.status();
     if !status.is_success() {
       let error = if status.is_client_error() {
@@ -137,11 +135,7 @@ impl RoboticsClient {
 /// [`RoboticsError::Unavailable`] if reading fails.
 async fn read_body(response: &mut Response) -> Result<Vec<u8>, Failure> {
   let mut body = Vec::new();
-  while let Some(chunk) = response
-    .chunk()
-    .await
-    .map_err(|error| Failure(RoboticsError::Unavailable, error.without_url().to_string()))?
-  {
+  while let Some(chunk) = response.chunk().await.map_err(transport_failure)? {
     if body.len() + chunk.len() > MAX_BODY_BYTES {
       return Err(Failure(
         RoboticsError::Invalid,
@@ -151,6 +145,16 @@ async fn read_body(response: &mut Response) -> Result<Vec<u8>, Failure> {
     body.extend_from_slice(&chunk);
   }
   Ok(body)
+}
+
+/// Formats transport failures distinctly so operator logs separate timeouts from disconnects.
+fn transport_failure(error: reqwest::Error) -> Failure {
+  let detail = if error.is_timeout() {
+    "request timed out".to_owned()
+  } else {
+    error.without_url().to_string()
+  };
+  Failure(RoboticsError::Unavailable, detail)
 }
 
 struct Failure(RoboticsError, String);
