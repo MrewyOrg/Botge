@@ -4,7 +4,7 @@
 use std::num::NonZeroU64;
 
 use anyhow::Result;
-use botge_app::{QuantumOutcome, RoboticsOutcome};
+use botge_app::{QuantumOutcome, RENDER_BUSY, RoboticsOutcome};
 use botge_domain::emotes::{Emote, find_emote};
 use botge_quantum::{
   Plan, Pools, QaoaPlan, QuadPlan, QuadPools, QuantumClient, QuantumError, Steps,
@@ -26,7 +26,7 @@ use serenity::{
 use super::{
   Commands,
   compose::{DEADLINE, FAILED, TIMED_OUT},
-  option, string, subcommand,
+  option, persona, string, subcommand,
 };
 
 /// The slash command name.
@@ -35,8 +35,6 @@ pub(super) const NAME: &str = "robot-emote";
 pub(super) const CLASSICAL: &str = "classical";
 /// Subcommand for quantum-coupled compose rollouts.
 pub(super) const QUANTUM: &str = "quantum";
-
-const RENDER_BUSY: &str = "Botge is rendering too many emotes right now. Try again shortly.";
 
 /// How one robotics rollout ended.
 #[derive(Debug)]
@@ -106,7 +104,7 @@ impl Commands {
       } => {
         let response = EditInteractionResponse::new()
           .allowed_mentions(CreateAllowedMentions::new())
-          .content(caption)
+          .content(persona::calm(caption))
           .new_attachment(CreateAttachment::bytes(bytes, filename));
         let message = command.edit_response(http, response).await?;
         if let Some(png) = diagram_png {
@@ -130,7 +128,7 @@ impl Commands {
         let followup = CreateInteractionResponseFollowup::new()
           .allowed_mentions(CreateAllowedMentions::new())
           .ephemeral(true)
-          .content(reason);
+          .content(persona::soft(reason));
         command.create_followup(http, followup).await?;
       }
     }
@@ -155,7 +153,8 @@ impl Commands {
       Some((QUANTUM, args)) => {
         let Some(quantum) = &self.quantum else {
           return Ok(RoboticsReply::Failed(
-            "Quantum mode is unavailable because the quantum sidecar is not configured.".into(),
+            "Quantum mode isn't available right now because the quantum sidecar isn't configured..."
+              .into(),
           ));
         };
         self.evaluate_quantum(client, quantum, args, guild).await

@@ -10,7 +10,7 @@ use serenity::{
 };
 
 use super::{allows, edit_text, failure, private_text};
-use crate::commands::Commands;
+use crate::commands::{Commands, persona};
 
 impl Commands {
   /// Defers privately, renders the selected stack, then sends one attachment to the channel.
@@ -26,7 +26,9 @@ impl Commands {
     name: &str,
   ) -> Result<()> {
     if let Some(reason) = posting_denial(command) {
-      command.create_response(http, private_text(reason)).await?;
+      command
+        .create_response(http, private_text(persona::soft(reason)))
+        .await?;
       return Ok(());
     }
     command.defer_ephemeral(http).await?;
@@ -52,13 +54,14 @@ impl Commands {
     .await;
     let image = match output {
       Ok(Ok(Composition::Image(image))) => image,
-      Ok(Ok(Composition::Text(reason))) => return reason,
-      Ok(Err(error)) => return failure(&error),
-      Err(elapsed) => return failure(&elapsed.into()),
+      Ok(Ok(Composition::Text(reason))) => return persona::soft(reason),
+      Ok(Err(error)) => return persona::soft(failure(&error)),
+      Err(elapsed) => return persona::soft(failure(&elapsed.into())),
     };
     if image.bytes.len() > command.attachment_size_limit as usize {
-      return "This stack exceeds Discord's upload limit here. Edit it to use a smaller scale."
-        .into();
+      return persona::soft(
+        "This stack is over Discord's upload limit here... try a smaller scale.",
+      );
     }
     let author = UserId::from(scope.owner);
     let message = CreateMessage::new()
@@ -69,10 +72,10 @@ impl Commands {
       .enforce_nonce(true)
       .add_file(CreateAttachment::bytes(image.bytes, image.filename));
     match command.channel_id.send_message(http, message).await {
-      Ok(_message) => "Posted your emote stack.".into(),
+      Ok(_message) => persona::calm("Posted your emote stack..."),
       Err(error) => {
         tracing::warn!(%error, message = "could not post an emote stack");
-        "Could not post the stack here. Check the channel permissions and try again.".into()
+        persona::soft("I couldn't post that stack here... check channel permissions and try again.")
       }
     }
   }
@@ -105,7 +108,7 @@ fn posting_denial(command: &CommandInteraction) -> Option<&'static str> {
     return Some("You need permission to send messages and attach files here.");
   }
   if !allows(command.app_permissions, required) {
-    return Some("Botge needs permission to send messages and attach files here.");
+    return Some("I need permission to send messages and attach files here...");
   }
   None
 }

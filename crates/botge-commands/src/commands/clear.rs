@@ -21,6 +21,8 @@ use serenity::{
   http::Http,
 };
 
+use super::persona;
+
 pub(super) const NAME: &str = "clear-messages";
 const PREFIX: &str = "clear-messages:";
 const CONFIRMATION: &str = "confirm";
@@ -38,12 +40,12 @@ fn denied(member: Option<&Member>, app_permissions: Option<Permissions>) -> Opti
     .and_then(|member| member.permissions)
     .is_some_and(Permissions::administrator)
   {
-    return Some("Only server administrators can clear messages.");
+    return Some("Only server administrators can clear messages...");
   }
   if !app_permissions
     .is_some_and(|permissions| permissions.administrator() || permissions.contains(REQUIRED))
   {
-    return Some("Botge needs View Channel, Read Message History, and Manage Messages.");
+    return Some("I need View Channel, Read Message History, and Manage Messages for that...");
   }
   None
 }
@@ -66,9 +68,11 @@ pub(super) async fn open(http: &Http, command: &CommandInteraction) -> Result<()
       )
     })
   {
-    message("Use this command in a server text channel or thread.")
+    message(persona::soft(
+      "Use this in a server text channel or thread...",
+    ))
   } else if let Some(reason) = denied(command.member.as_deref(), command.app_permissions) {
-    message(reason)
+    message(persona::soft(reason))
   } else {
     let id = format!(
       "{PREFIX}{}:{}:{}",
@@ -91,7 +95,7 @@ pub(super) async fn open(http: &Http, command: &CommandInteraction) -> Result<()
 }
 
 /// Builds a response visible only to the invoking user.
-fn message(content: &str) -> CreateInteractionResponse {
+fn message(content: impl Into<String>) -> CreateInteractionResponse {
   CreateInteractionResponse::Message(
     CreateInteractionResponseMessage::new()
       .content(content)
@@ -144,12 +148,17 @@ pub(super) async fn confirm(http: &Http, modal: ModalInteraction) -> Result<()> 
     return Ok(());
   }
   if let Some(reason) = denied(modal.member.as_ref(), modal.app_permissions) {
-    modal.create_response(http, message(reason)).await?;
+    modal
+      .create_response(http, message(persona::soft(reason)))
+      .await?;
     return Ok(());
   }
   let Some(before) = confirmed_before(&modal) else {
     modal
-      .create_response(http, message("Clear messages canceled or expired."))
+      .create_response(
+        http,
+        message(persona::soft("Clear messages was canceled or expired...")),
+      )
       .await?;
     return Ok(());
   };
@@ -167,14 +176,16 @@ pub(super) async fn confirm(http: &Http, modal: ModalInteraction) -> Result<()> 
     Ok(Purge {
       deleted,
       complete: true,
-    }) => format!("Deleted {deleted} earlier messages."),
+    }) => persona::calm(format!("Cleared {deleted} earlier messages...")),
     Ok(Purge {
       deleted,
       complete: false,
-    }) => format!("Deleted {deleted} earlier messages so far. Run /{NAME} again to continue."),
+    }) => persona::calm(format!(
+      "Cleared {deleted} earlier messages so far... run /{NAME} again to continue."
+    )),
     Err(error) => {
       tracing::warn!(%error, message = "could not clear channel");
-      "Could not clear all messages. Some may already have been deleted.".into()
+      persona::soft("I couldn't clear all messages... some may already have been deleted.")
     }
   };
   modal

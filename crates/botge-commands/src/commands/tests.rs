@@ -40,7 +40,7 @@ async fn returns_friendly_errors_for_missing_and_ambiguous_input() -> Result<()>
     matches!(commands.answer("emote-compose", &options, None, None).await?, Answer::Text(message) if message.contains("1 and 32"))
   );
   assert!(
-    matches!(commands.answer("emote-shortcuts", &[], None, None).await?, Answer::Text(message) if message.contains("No unique"))
+    matches!(commands.answer("emote-shortcuts", &[], None, None).await?, Answer::Text(message) if message.contains("None of those"))
   );
   assert!(
     matches!(commands.answer("unknown", &[], None, None).await?, Answer::Text(message) if message.contains("unavailable"))

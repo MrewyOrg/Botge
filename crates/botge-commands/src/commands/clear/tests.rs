@@ -190,9 +190,20 @@ async fn confirms_clear_and_skips_pins_new_messages_and_already_deleted_messages
   assert_eq!(requests.try_recv()?.get("type"), Some(&json!(5)));
   assert_eq!(requests.try_recv()?, json!({"delete":"9"}));
   assert_eq!(requests.try_recv()?, json!({"delete":"6"}));
-  assert_eq!(
-    requests.try_recv()?.get("content"),
-    Some(&json!("Deleted 1 earlier messages."))
+  let cleared = requests.try_recv()?;
+  let content = cleared
+    .get("content")
+    .and_then(Value::as_str)
+    .ok_or_else(|| anyhow::anyhow!("missing clear confirmation content"))?;
+  assert!(
+    content.starts_with("Cleared 1 earlier messages... "),
+    "{content}"
+  );
+  assert!(
+    persona::CALM
+      .iter()
+      .any(|k| content.ends_with(&format!(" {k}"))),
+    "{content}"
   );
   assert_matches!(requests.try_recv(), Err(TryRecvError::Empty));
   assert!(denied(command.member.as_deref(), Some(Permissions::VIEW_CHANNEL)).is_some());
@@ -257,7 +268,7 @@ async fn reports_partial_cleanup_when_discord_refuses_a_deletion() -> Result<()>
       .try_recv()?
       .get("content")
       .and_then(Value::as_str)
-      .is_some_and(|value| value.contains("Some may already have been deleted"))
+      .is_some_and(|value| value.contains("some may already have been deleted"))
   );
   Ok(())
 }

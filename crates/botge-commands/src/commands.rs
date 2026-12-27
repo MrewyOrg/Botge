@@ -7,6 +7,7 @@ mod clear;
 mod compose;
 mod gauge;
 mod orbital;
+mod persona;
 mod prefix;
 mod quantum;
 mod quotes;
@@ -205,7 +206,9 @@ impl Commands {
     let response = match answer {
       Answer::Text(text) => response.content(text),
       Answer::Image(image) if image.bytes.len() > command.attachment_size_limit as usize => response
-        .content("The rendered image exceeds Discord's upload limit for this interaction. Try a smaller size."),
+        .content(persona::soft(
+          "The rendered image exceeds Discord's upload limit for this interaction. Try a smaller size.",
+        )),
       Answer::Image(image) => {
         response.new_attachment(CreateAttachment::bytes(image.bytes, image.filename))
       }

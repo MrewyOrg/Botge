@@ -464,7 +464,7 @@ impl fmt::Display for VerifiedTalbot {
     match (&self.mode, self.frames.first()) {
       (TalbotMode::Frame(tau), Some(frame)) => write!(
         f,
-        "**{}** — Talbot revival at `τ = {}` ({} qubits, {}×{}, {} shots) · PR₂ = `{:.2}`, H₂ = `{:.2}` bits · {}",
+        "`{}` settled into a Talbot revival at `τ = {}` ({} qubits, {}×{}, {} shots) · PR₂ = `{:.2}`, H₂ = `{:.2}` bits · {}...",
         self.emote_name,
         tau.label(),
         self.qubits,
@@ -477,7 +477,7 @@ impl fmt::Display for VerifiedTalbot {
       ),
       _ => write!(
         f,
-        "**{}** — Talbot revival sweep `τ ∈ [0, 1]` ({} frames, {} qubits, {}×{}, {} shots)",
+        "Let `{}` sweep across `τ ∈ [0, 1]` ({} frames, {} qubits, {}×{}, {} shots)...",
         self.emote_name,
         self.frames.len(),
         self.qubits,

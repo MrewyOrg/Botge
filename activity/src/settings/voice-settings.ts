@@ -108,8 +108,7 @@ export function mountVoiceSettings(request: SettingsRequest): void {
       toggle.checked = settings.voice.statusEnabled;
       emoji.value = settings.voice.statusEmoji ?? '';
       loaded = true;
-      feedback.textContent =
-        voice === undefined ? '' : 'Saved. Botge will apply the voice settings.';
+      feedback.textContent = voice === undefined ? '' : 'Saved. She will apply the voice settings.';
     } catch (error) {
       feedback.textContent =
         error instanceof Error ? error.message : 'Could not load voice settings.';

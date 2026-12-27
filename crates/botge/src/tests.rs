@@ -739,7 +739,7 @@ async fn starts_gateway_and_http_reconciles_voice_and_handles_shutdown() -> Resu
         .await
         .and_then(|reply| reply.get("content").cloned())
         .and_then(|content| content.as_str().map(ToString::to_string))
-        .is_some_and(|content| content.contains("No unique emote names matched"))
+        .is_some_and(|content| content.contains("None of those emote names matched uniquely"))
     );
     let reply = message_rx.recv().await.context("missing prefix reply")?;
     let png = reply

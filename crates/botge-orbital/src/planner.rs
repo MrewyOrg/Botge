@@ -211,7 +211,7 @@ impl fmt::Display for VerifiedRollout {
     };
     write!(
       f,
-      "Simulated **{}** (LogH Yoshida-4{overlay_note}) · `min r = {:.4}` · `max |ΔH| = {:.1e}` · `λ = {:.2}` · {} steps",
+      "Let **{}** evolve under LogH Yoshida-4{overlay_note} · `min r = {:.4}` · `max |ΔH| = {:.1e}` · `λ = {:.2}` · {} steps...",
       self.scenario.label(),
       self.min_separation,
       self.max_energy_drift,

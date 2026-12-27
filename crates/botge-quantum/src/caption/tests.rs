@@ -38,8 +38,8 @@ fn names_the_circuit_and_both_emotes() {
   };
   assert_eq!(
     selection.to_string(),
-    "Drew `Wave` with overlay `Hat` from one shot of a simulated 16-qubit spectral Bell circuit \
-     (3 steps)."
+    "One shot of a simulated 16-qubit spectral Bell circuit (3 steps) collapsed to `Wave`, \
+     with `Hat` overlaid..."
   );
   let one = Selection {
     steps: Steps::try_from(1).unwrap_or_default(),
@@ -49,7 +49,7 @@ fn names_the_circuit_and_both_emotes() {
   assert!(
     one
       .to_string()
-      .ends_with("2-qubit spectral Bell circuit (1 step)."),
+      .contains("2-qubit spectral Bell circuit (1 step)"),
     "{one}"
   );
 }
@@ -68,7 +68,7 @@ fn strips_backticks_and_truncates_long_names() {
     overlay_bits: 1,
   }
   .to_string();
-  assert!(caption.starts_with("Drew `ab` with overlay `"), "{caption}");
+  assert!(caption.contains("collapsed to `ab`, with `"), "{caption}");
   assert!(
     caption.contains(&format!("`{}`", "x".repeat(100))),
     "{caption}"

@@ -29,13 +29,21 @@
   display: contents;
 }
 
-.masthead-art {
+.masthead-avatar {
   display: block;
   flex: none;
-  width: auto;
+  width: 2.25rem;
   height: 2.25rem;
-  margin-inline-start: -0.35rem;
-  mix-blend-mode: screen;
+  border-radius: 0.45rem;
+  object-fit: cover;
+}
+
+.masthead-name {
+  flex: none;
+  color: var(--heading);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .activity-label {

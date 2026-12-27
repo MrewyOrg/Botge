@@ -501,7 +501,7 @@ async fn handles_saturated_render_too_few_and_settle() -> Result<()> {
     ]))
     .await?;
   assert!(
-    matches!(&saturated, WorldlineReply::Failed(msg) if msg.contains("rendering too many")),
+    matches!(&saturated, WorldlineReply::Failed(msg) if msg.contains("rendering a few too many")),
     "unexpected saturated reply: {saturated:?}"
   );
   drop(busy_render);

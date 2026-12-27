@@ -13,6 +13,9 @@ use url::Url;
 /// Provider variant scale used when a request does not choose one.
 pub const DEFAULT_SCALE: u16 = 2;
 
+/// Reply when every render slot is busy.
+pub const RENDER_BUSY: &str = "I'm rendering a few too many emotes right now... give me a moment.";
+
 /// Maximum time an adapter waits for a Discord composition before reporting a timeout.
 pub const COMPOSITION_DEADLINE: Duration = Duration::from_secs(40);
 
@@ -173,7 +176,7 @@ impl Application {
     cache: Option<&Url>,
   ) -> Result<Vec<Option<Vec<u8>>>> {
     let Ok(permit) = self.render_slot.try_acquire() else {
-      anyhow::bail!("Botge is rendering too many emotes right now. Try again shortly.");
+      anyhow::bail!("{RENDER_BUSY}");
     };
     let sprite_px = [48u16, 64, 96, 128]
       .get(usize::from(scale.saturating_sub(1)))
@@ -336,9 +339,7 @@ impl Application {
   ) -> Result<Composition<I>> {
     let Ok(_permit) = self.render_slot.try_acquire() else {
       self.metrics.composition(Outcome::Busy, started.elapsed());
-      return Ok(Composition::Text(
-        "Botge is rendering too many emotes right now. Try again shortly.".into(),
-      ));
+      return Ok(Composition::Text(RENDER_BUSY.into()));
     };
     let result = work.await;
     let outcome = match &result {

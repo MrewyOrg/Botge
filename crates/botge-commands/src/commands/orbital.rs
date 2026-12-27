@@ -7,7 +7,7 @@
 use std::num::NonZeroU64;
 
 use anyhow::Result;
-use botge_app::OrbitalOutcome;
+use botge_app::{OrbitalOutcome, RENDER_BUSY};
 use botge_domain::emotes::{Emote, find_emote};
 use botge_orbital::{
   Diagram, MAX_TOKENS, MIN_TOKENS, OrbitalClient, OrbitalError, RenderMode, RolloutConfig,
@@ -25,13 +25,11 @@ use serenity::{
 use super::{
   Commands,
   compose::{DEADLINE, FAILED, TIMED_OUT},
-  option, string,
+  option, persona, string,
 };
 
 /// The slash command name.
 pub(super) const NAME: &str = "orbit-emote";
-
-const RENDER_BUSY: &str = "Botge is rendering too many emotes right now. Try again shortly.";
 
 /// How one orbital rollout ended.
 #[derive(Debug)]
@@ -80,7 +78,7 @@ impl Commands {
       } => {
         let response = EditInteractionResponse::new()
           .allowed_mentions(CreateAllowedMentions::new())
-          .content(caption)
+          .content(persona::calm(caption))
           .new_attachment(CreateAttachment::bytes(bytes, filename));
         let message = command.edit_response(http, response).await?;
         if let Some(png) = diagram_png {
@@ -104,7 +102,7 @@ impl Commands {
         let followup = CreateInteractionResponseFollowup::new()
           .allowed_mentions(CreateAllowedMentions::new())
           .ephemeral(true)
-          .content(reason);
+          .content(persona::soft(reason));
         command.create_followup(http, followup).await?;
       }
     }
@@ -132,7 +130,7 @@ impl Commands {
     let catalog = self.application.catalog(guild).await?;
     let Some(emotes) = resolve_emotes(&catalog, &parsed.queries) else {
       return Ok(OrbitalReply::Failed(
-        "Could not find an unambiguous emote matching that name in this catalog.".into(),
+        "I couldn't find an unambiguous emote matching that name in this catalog...".into(),
       ));
     };
     let plan = match counted_plan(emotes.clone(), parsed.config, metrics) {

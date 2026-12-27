@@ -480,7 +480,7 @@ async fn browses_and_confirms_deletion_inside_the_callers_library() -> Result<()
   fixture.response(Route::Edit)?;
   fixture.click(Invocation::default(), refresh).await?;
   let empty = fixture.response(Route::Callback)?;
-  assert!(field(&empty, "/data/content")?.contains("no saved emote stacks"));
+  assert!(field(&empty, "/data/content")?.contains("any saved emote stacks"));
   fixture.quiet();
   Ok(())
 }
@@ -643,7 +643,7 @@ async fn reports_render_and_upload_failures_privately() -> Result<()> {
     Some(&json!(64))
   );
   fixture.response(Route::Channel)?;
-  assert!(field(&fixture.response(Route::Edit)?, "/content")?.contains("Could not post"));
+  assert!(field(&fixture.response(Route::Edit)?, "/content")?.contains("couldn't post"));
   fixture.quiet();
   Ok(())
 }
@@ -664,7 +664,7 @@ async fn maps_errors_and_membership_to_private_text() -> Result<()> {
     .err()
     .context("expected an elapsed lookup")?;
   assert!(failure(&elapsed.into()).contains("timed out"));
-  assert!(failure(&anyhow::anyhow!("internal path")).starts_with("Could not complete"));
+  assert!(failure(&anyhow::anyhow!("internal path")).starts_with("I couldn't complete"));
   assert!(Action::parse("token").is_none());
   let command: CommandInteraction = Invocation::default().parse(&slash(LIST, &json!([])))?;
   let member = command.member.as_deref().context("expected a member")?;

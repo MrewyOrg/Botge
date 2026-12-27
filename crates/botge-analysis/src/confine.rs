@@ -267,7 +267,7 @@ impl fmt::Display for FluxTube<'_> {
     let (rate_low, rate_high) = self.coupling.clustering_rate();
     write!(
       f,
-      "**Confining flux tube** · D = {dimension} · β = {} · R = {}\n\
+      "Computed a **confining flux tube** · D = {dimension} · β = {} · R = {}...\n\
        String-tension lower bound σ_sc ∈ ({sigma_low:.6}, {sigma_high:.6}): \
        |⟨W_R,T⟩| ≤ e^(3D(R+T)) · e^(−σ_sc R T)\n\
        Clustering-rate lower bound m_G ∈ ({rate_low:.6}, {rate_high:.6}): \

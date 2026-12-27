@@ -61,7 +61,7 @@ fn captions_strip_backticks_and_format_hints() {
   };
   assert_eq!(
     sel.to_string(),
-    "`KEKW` (1,3-butadiene) + `Pepega` (maleic anhydride) —[heat · Diels-Alder]→ `PogU` + `Fire` (C8H8O3, MW 152.15, IHD 5, ΔR+1/Δπ-2)"
+    "`KEKW` (1,3-butadiene) + `Pepega` (maleic anhydride) —[heat · Diels-Alder]→ `PogU` + `Fire` (C8H8O3, MW 152.15, IHD 5, ΔR+1/Δπ-2)..."
   );
   let ring_only = ReactionSelection {
     delta_rings: 1,
@@ -85,7 +85,11 @@ fn captions_strip_backticks_and_format_hints() {
     quantum_note: Some("Grover-5 + Hückel-4".into()),
     ..sel
   };
-  assert!(quantum_sel.to_string().ends_with(" · Grover-5 + Hückel-4"));
+  assert!(
+    quantum_sel
+      .to_string()
+      .ends_with(" · Grover-5 + Hückel-4...")
+  );
   let short_buf = format!("{quantum_sel}");
   assert!(short_buf.contains("Diels-Alder"));
   let mut exact = String::new();
@@ -124,7 +128,7 @@ fn no_reaction_report_formats_with_and_without_hint() {
   };
   let rendered = report.to_string();
   assert!(rendered.contains("`KEKW`"));
-  assert!(rendered.contains("Hint: compatible under `heat` (Diels-Alder)."));
+  assert!(rendered.contains("Maybe `heat` (Diels-Alder) would work instead..."));
 
   let no_hint = NoReactionReport {
     hint_condition: None,

@@ -35,7 +35,7 @@ use serenity::{
 use super::{
   Answer, Commands,
   compose::{DEADLINE, FAILED, TIMED_OUT},
-  option, string, subcommand,
+  option, persona, string, subcommand,
 };
 
 /// The slash command name.
@@ -113,7 +113,7 @@ impl Commands {
       } => {
         let response = EditInteractionResponse::new()
           .allowed_mentions(CreateAllowedMentions::new())
-          .content(caption)
+          .content(persona::calm(caption))
           .new_attachment(CreateAttachment::bytes(bytes, filename));
         let message = command.edit_response(http, response).await?;
         if let Some(png) = diagram_png {
@@ -134,7 +134,7 @@ impl Commands {
         let followup = CreateInteractionResponseFollowup::new()
           .allowed_mentions(CreateAllowedMentions::new())
           .ephemeral(true)
-          .content(reason);
+          .content(persona::soft(reason));
         command.create_followup(http, followup).await?;
       }
     }
@@ -159,13 +159,14 @@ impl Commands {
       Some((QUANTUM, args)) => {
         let Some(quantum) = &self.quantum else {
           return Ok(Reaction::Failed(
-            "Quantum mode is unavailable because the quantum sidecar is not configured.".into(),
+            "Quantum mode isn't available right now because the quantum sidecar isn't configured..."
+              .into(),
           ));
         };
         self.react_quantum(client, quantum, args, guild, user).await
       }
       _ => Ok(Reaction::Failed(
-        "Choose a `/react-emote` subcommand: `classical` or `quantum`.".into(),
+        "Choose a `/react-emote` subcommand: `classical` or `quantum`...".into(),
       )),
     }
   }

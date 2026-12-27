@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="assets/botge-banner-christmas-1024x576.jpeg" alt="Botge" width="640">
+  <img src="assets/botge-portrait.png" alt="Botge" width="340">
 </h1>
 
 <p align="center">
@@ -20,11 +20,11 @@
   /></a>
 </p>
 
-Botge brings 7TV emotes to Discord. It composes emotes in chat, saves quotes, runs a Discord
+Botge brings 7TV emotes to Discord. She composes emotes in chat, saves quotes, runs a Discord
 Activity for browsing and composing them, hosts a multiplayer guessing game, and serves native apps
 for managing each server's catalog. Botge is open source, and you run your own instance.
 
-## What's in Botge
+## What she does
 
 | Area           | What it does                  | Stack                                | Docs     |
 | -------------- | ----------------------------- | ------------------------------------ | -------- |
@@ -121,6 +121,6 @@ reach `main` through a release pull request from `dev`. Read
 
 ## License
 
-Botge is licensed under the [MIT License](LICENSE.txt). Its
+Botge is licensed under the [MIT License](LICENSE.txt). Her
 [cost policy](https://mrewyorg.github.io/Botge/hosting/production-contracts/#cost-policy) requires
 new tooling and infrastructure to stay free to use.

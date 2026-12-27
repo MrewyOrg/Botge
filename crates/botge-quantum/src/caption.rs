@@ -12,13 +12,13 @@ impl fmt::Display for Selection<'_> {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     write!(
       f,
-      "Drew `{}` with overlay `{}` from one shot of a simulated {}-qubit spectral Bell circuit \
-       ({} step{}).",
-      Name(&self.base.name),
-      Name(&self.overlay.name),
+      "One shot of a simulated {}-qubit spectral Bell circuit ({} step{}) collapsed to `{}`, \
+       with `{}` overlaid...",
       self.qubits,
       self.steps.get(),
       if self.steps.get() == 1 { "" } else { "s" },
+      Name(&self.base.name),
+      Name(&self.overlay.name),
     )
   }
 }

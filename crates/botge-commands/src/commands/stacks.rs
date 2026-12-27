@@ -17,7 +17,7 @@ use serenity::{
   http::Http,
 };
 
-use super::{Commands, string, subcommand};
+use super::{Commands, persona, string, subcommand};
 
 mod post;
 mod views;
@@ -32,7 +32,7 @@ const FORM_PREFIX: &str = "stacks:form:";
 const BUTTON_PREFIX: &str = "stacks:button:";
 /// Leaves time for Discord's interaction callback after a local read.
 const LOOKUP_WAIT: Duration = Duration::from_secs(2);
-const MEMBERS_ONLY: &str = "Saved emote stacks are available to server members.";
+const MEMBERS_ONLY: &str = "Saved emote stacks are only available to server members...";
 
 /// Defines the guild-install command and its three subcommands.
 pub(super) fn definition() -> CreateCommand {
@@ -137,15 +137,20 @@ impl Commands {
         Some((POST, options)) => {
           let Some(name) = string(options, NAME_OPTION) else {
             command
-              .create_response(http, private_text(StackProblem::Name.to_string()))
+              .create_response(
+                http,
+                private_text(persona::soft(StackProblem::Name.to_string())),
+              )
               .await?;
             return Ok(());
           };
           return self.post_stack(http, command, scope, name).await;
         }
-        _ => Ok(private_text("Choose an emote stack subcommand.")),
+        _ => Ok(private_text(persona::soft(
+          "Choose an emote stack subcommand...",
+        ))),
       },
-      None => Ok(private_text(MEMBERS_ONLY)),
+      None => Ok(private_text(persona::soft(MEMBERS_ONLY))),
     };
     command
       .create_response(http, or_private_error(response))
@@ -187,7 +192,7 @@ impl Commands {
   ) -> Result<()> {
     let Some(scope) = scope(modal.guild_id, modal.member.as_ref()) else {
       modal
-        .create_response(http, private_text(MEMBERS_ONLY))
+        .create_response(http, private_text(persona::soft(MEMBERS_ONLY)))
         .await?;
       return Ok(());
     };
@@ -203,7 +208,10 @@ impl Commands {
         modal.attachment_size_limit as usize,
       )
       .await;
-    let response = result.map_or_else(|error| edit_text(failure(&error)), views::preview);
+    let response = result.map_or_else(
+      |error| edit_text(persona::soft(failure(&error))),
+      views::preview,
+    );
     modal.edit_response(http, response).await?;
     Ok(())
   }
@@ -221,13 +229,16 @@ impl Commands {
   ) -> Result<()> {
     let Some(scope) = scope(button.guild_id, button.member.as_ref()) else {
       button
-        .create_response(http, private_text(MEMBERS_ONLY))
+        .create_response(http, private_text(persona::soft(MEMBERS_ONLY)))
         .await?;
       return Ok(());
     };
     let Some((action, token)) = Action::parse(control) else {
       button
-        .create_response(http, private_text(StackProblem::Stale.to_string()))
+        .create_response(
+          http,
+          private_text(persona::soft(StackProblem::Stale.to_string())),
+        )
         .await?;
       return Ok(());
     };
@@ -273,7 +284,7 @@ impl Commands {
       Action::Cancel => {
         self.application.cancel_stack_deletion(scope, token)?;
         Ok(CreateInteractionResponse::UpdateMessage(
-          views::message("Deletion canceled.").components(Vec::new()),
+          views::message(persona::calm("Deletion canceled...")).components(Vec::new()),
         ))
       }
       Action::Save | Action::Confirm => Err(StackProblem::Stale.into()),
@@ -315,18 +326,18 @@ impl Commands {
         .save_stack_draft(scope, token)
         .await
         .map(|result| match result {
-          StackSave::Saved(version) => {
-            edit_text(format!("Saved emote stack “{}”.", version.name.as_str()))
-          }
-          StackSave::Retry { error, token } => {
-            edit_text(failure(&error)).components(views::draft_controls(&token, false))
-          }
+          StackSave::Saved(version) => edit_text(persona::calm(format!(
+            "Saved emote stack “{}”...",
+            version.name.as_str()
+          ))),
+          StackSave::Retry { error, token } => edit_text(persona::soft(failure(&error)))
+            .components(views::draft_controls(&token, false)),
         }),
       Action::Confirm => self
         .application
         .confirm_stack_deletion(scope, token)
         .await
-        .map(|()| edit_text("Deleted your saved emote stack.")),
+        .map(|()| edit_text(persona::calm("Deleted your saved emote stack..."))),
       _ => Err(StackProblem::Stale.into()),
     };
     match result {
@@ -340,7 +351,7 @@ impl Commands {
             CreateInteractionResponseFollowup::new()
               .allowed_mentions(CreateAllowedMentions::new())
               .ephemeral(true)
-              .content(failure(&error)),
+              .content(persona::soft(failure(&error))),
           )
           .await?;
       }
@@ -385,15 +396,15 @@ fn failure(error: &anyhow::Error) -> String {
     return problem.to_string();
   }
   if error.is::<tokio::time::error::Elapsed>() {
-    return "The emote stack request timed out. Try again.".into();
+    return "That emote stack request timed out... could you try again?".into();
   }
   tracing::warn!(%error, message = "emote stack command failed");
-  "Could not complete that emote stack request.".into()
+  "I couldn't complete that emote stack request... sorry about that.".into()
 }
 
 /// Fills the immediate interaction response with a private error if the action failed.
 fn or_private_error(response: Result<CreateInteractionResponse>) -> CreateInteractionResponse {
-  response.unwrap_or_else(|error| private_text(failure(&error)))
+  response.unwrap_or_else(|error| private_text(persona::soft(failure(&error))))
 }
 
 /// Sends a fresh private message for an interaction.

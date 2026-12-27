@@ -1,6 +1,6 @@
 # Botge (`mrewy/botge`)
 
-![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-banner-christmas-1024x576.jpeg)
+![Botge](https://raw.githubusercontent.com/MrewyOrg/Botge/main/assets/botge-portrait.png)
 
 [![CI](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MrewyOrg/Botge/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/MrewyOrg/Botge)](https://github.com/MrewyOrg/Botge/releases/latest)
@@ -10,7 +10,7 @@
 self-hostable Rust bot: send and stack emotes in chat, power the Discord Activity, and serve the API
 used by the native iPhone, Mac, Android and Windows apps.
 
-## What it does
+## What she does
 
 - **Chat:** stack emotes and images with `/emote-compose` or `+emote`, save and repost 7TV
   compositions with `/emote-stack`, save message text with `/quote`, and use server tools such as

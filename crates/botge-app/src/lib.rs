@@ -193,7 +193,7 @@ pub use botge_emotes::{
 };
 #[doc(inline)]
 pub use composition::{
-  COMPOSITION_DEADLINE, ComposeRequest, Composition, DEFAULT_SCALE, Fit, GridRequest,
+  COMPOSITION_DEADLINE, ComposeRequest, Composition, DEFAULT_SCALE, Fit, GridRequest, RENDER_BUSY,
   SelectedRequest,
 };
 #[doc(inline)]

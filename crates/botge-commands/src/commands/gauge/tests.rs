@@ -381,7 +381,7 @@ async fn explains_invalid_options_and_unusable_catalogs_privately() -> Result<()
 
   let calls = fx.run_in(SOLO, MOSAIC, &json!([])).await?;
   assert!(
-    followup(&calls).contains("Cannot sample a plaquette mosaic"),
+    followup(&calls).contains("can't sample a plaquette mosaic"),
     "{calls:?}"
   );
   let calls = fx

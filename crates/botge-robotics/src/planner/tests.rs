@@ -59,7 +59,7 @@ fn captions_a_settled_two_column_rollout() -> anyhow::Result<()> {
   let verified = plan.resolve(response_from_emotes(&[false, true, false], true, None))?;
   assert_eq!(
     verified.to_string(),
-    "Built 3D `/emote-compose` (2 cols, 1 overlay) · clear 0.17 m · settled"
+    "The arm placed `/emote-compose` (2 cols, 1 overlay) · clear 0.17 m · settled..."
   );
   assert_eq!(verified.size().get(), 3);
   assert_eq!(verified.emotes().len(), 3);
@@ -129,7 +129,7 @@ fn rejects_bad_counts_and_diagram_mismatches() {
     .unwrap();
   assert_eq!(
     moving.to_string(),
-    "Built 3D `/emote-compose` (1 col, 0 overlays) · clear 0.17 m · unsettled"
+    "The arm placed `/emote-compose` (1 col, 0 overlays) · clear 0.17 m · unsettled..."
   );
 
   let with_diagram = RolloutPlan::new(

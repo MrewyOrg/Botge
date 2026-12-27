@@ -53,7 +53,7 @@ fn suggests_unique_names_ranked_by_match_and_keeps_existing_tokens() {
   assert_eq!(suggestions(&invalid, ""), Vec::<String>::new());
   assert!(shortcuts(&entries, "Waves").contains("`Waves` → `es`"));
   assert!(shortcuts(&entries, "A Wave").starts_with("`A Wave`"));
-  assert!(shortcuts(&entries, "other").starts_with("No unique"));
+  assert!(shortcuts(&entries, "other").starts_with("None of those"));
 }
 
 #[tokio::test]

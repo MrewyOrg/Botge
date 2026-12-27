@@ -385,7 +385,7 @@ impl fmt::Display for Mosaic<'_> {
     let exact_loop = f64::midpoint(low.powi(area), high.powi(area));
     write!(
       f,
-      "**SU(3) plaquette mosaic** · β = {coupling} · {} × {} plaquettes\n\
+      "Sampled an **SU(3) plaquette mosaic** · β = {coupling} · {} × {} plaquettes...\n\
        Mean plaquette w̄ = {:.4} (exact ⟨w⟩ = u₁,₀(β) ∈ ({low:.6}, {high:.6}))\n\
        Wilson loop Re Tr W / 3 = {:.4} (exact ⟨Re Tr W⟩ / 3 = u₁,₀(β)^{area} ≈ {exact_loop:.3e})",
       shape.width,
