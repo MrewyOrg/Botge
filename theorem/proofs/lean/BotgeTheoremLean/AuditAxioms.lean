@@ -37,6 +37,12 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:botge-contrast-norm", [
     `BotgeTheoremLean.thm_botge_contrast_norm
+  ]),
+  ("thm:botge-bony-compositing", [
+    `BotgeTheoremLean.thm_botge_bony_compositing
+  ]),
+  ("thm:botge-contrast-paralinearization", [
+    `BotgeTheoremLean.thm_botge_contrast_paralinearization
   ])
 ]
 

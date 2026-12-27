@@ -3,11 +3,18 @@
   "required_theorems": [
     "BotgeTheoremLean.thm_botge_theorem",
     "BotgeTheoremLean.thm_botge_wavelet_boost",
-    "BotgeTheoremLean.thm_botge_contrast_norm"
+    "BotgeTheoremLean.thm_botge_contrast_norm",
+    "BotgeTheoremLean.thm_botge_bony_compositing",
+    "BotgeTheoremLean.thm_botge_contrast_paralinearization"
   ],
   "theorems": [
     { "tex": "thm:botge-theorem", "lean": "BotgeTheoremLean.thm_botge_theorem" },
     { "tex": "thm:botge-wavelet-boost", "lean": "BotgeTheoremLean.thm_botge_wavelet_boost" },
-    { "tex": "thm:botge-contrast-norm", "lean": "BotgeTheoremLean.thm_botge_contrast_norm" }
+    { "tex": "thm:botge-contrast-norm", "lean": "BotgeTheoremLean.thm_botge_contrast_norm" },
+    { "tex": "thm:botge-bony-compositing", "lean": "BotgeTheoremLean.thm_botge_bony_compositing" },
+    {
+      "tex": "thm:botge-contrast-paralinearization",
+      "lean": "BotgeTheoremLean.thm_botge_contrast_paralinearization"
+    }
   ]
 }

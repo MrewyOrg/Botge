@@ -165,11 +165,11 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   ([guide](analysis3/README.md), [rules](analysis3/AGENTS.md),
   [spec](analysis3/docs/botge-analysis3.tex)).
 - `theorem/` & `theorem/proofs/`: pure-abstraction Lean 4 formalization of the Botge Theorem
-  (multi-scale Porter–Duff `(base, overlay)` compositing on `𝕋ⁿ`) importing
-  `BotgeAnalysis3Lean.Core.CalderonMellin` via Lake local path dependency (no command, no sidecar,
-  no Rust crate, no numerical certificates), run via `botge-dev proofs theorem` (`--paranoid`
-  optional) ([guide](theorem/README.md), [rules](theorem/AGENTS.md),
-  [spec](theorem/docs/botge-theorem.tex)).
+  (multi-scale Porter–Duff `(base, overlay)` compositing, single-input normalization, and Bony
+  paradifferential analysis on `𝕋ⁿ`) importing `BotgeAnalysis3Lean` via Lake local path dependency
+  (no command, no sidecar, no Rust crate, no numerical certificates), run via
+  `botge-dev proofs theorem` (`--paranoid` optional) ([guide](theorem/README.md),
+  [rules](theorem/AGENTS.md), [spec](theorem/docs/botge-theorem.tex)).
 - `robotics/` & `robotics/proofs/`: CPU-only MuJoCo emote-compose sidecar and zero-backdoor Lean
   4/SymPy+Z3/mpmath proofs for the 5-DOF compose arm, run via `botge-dev proofs robotics`
   (`--paranoid` optional) ([guide](robotics/README.md), [rules](robotics/AGENTS.md),

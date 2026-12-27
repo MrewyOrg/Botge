@@ -23,7 +23,10 @@ pure-abstraction Lean 4 formalization of the Botge Theorem importing
   `lean-toolchain`. Run `lake env leanchecker` sequentially per submodule (skip the empty root
   module `BotgeTheoremLean`).
 - LaTeX: follow `docs/latex/botge-spec.sty` and the exact 9-line deterministic preamble required by
-  `scripts/botge_dev/quality/latex.py`. Compile with `TEXINPUTS=docs/latex:` and verify dark
-  (`\BotgeDarkMode=1`, checked-in `botge-theorem.pdf`), light (`\BotgeDarkMode=0`), and Christmas
-  Edition (`\BotgeChristmasMode=1`, checked-in `botge-theorem-christmas.pdf`) builds with zero
-  warnings, overfull/underfull boxes, unused labels, or unused citations.
+  `scripts/botge_dev/quality/latex.py`. **Every theorem (`\begin{theorem}`) in
+  `theorem/docs/botge-theorem.tex` must begin on its own page** (insert `\clearpage` before each
+  theorem, or before its opening `\section` when that theorem starts the section). Compile with
+  `TEXINPUTS=docs/latex:` and verify dark (`\BotgeDarkMode=1`, checked-in `botge-theorem.pdf`),
+  light (`\BotgeDarkMode=0`), and Christmas Edition (`\BotgeChristmasMode=1`, checked-in
+  `botge-theorem-christmas.pdf`) builds with zero warnings, overfull/underfull boxes, unused labels,
+  or unused citations.

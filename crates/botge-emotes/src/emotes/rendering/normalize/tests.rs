@@ -108,3 +108,24 @@ fn handles_saturated_highlights_and_transparent_surround() {
   assert!(linear_to_srgb(0.001) < 0.02);
   assert!(srgb_to_linear(0.02) < 0.005);
 }
+
+#[test]
+fn contrast_normalization_preserves_luma_order_in_shadows() {
+  // Low-spread ramp around mid-tone mean so gamma = 1.0 and gain saturates at MAX_CONTRAST_GAIN.
+  let mut frame = Vec::with_capacity(64 * 4);
+  for lum in 5_u8..15 {
+    frame.extend_from_slice(&[lum, lum, lum, 255]);
+  }
+  while frame.len() < 64 * 4 {
+    let idx = frame.len() / 4;
+    let lum = if idx % 2 == 0 { 112 } else { 156 };
+    frame.extend_from_slice(&[lum, lum, lum, 255]);
+  }
+  apply_l2_contrast(&mut frame);
+  let shadows: Vec<u8> = frame.as_chunks::<4>().0[..10]
+    .iter()
+    .map(|px| px[0])
+    .collect();
+  assert!(shadows.iter().all(|&lum| lum > 0));
+  assert!(shadows.windows(2).all(|pair| pair[0] <= pair[1]));
+}
