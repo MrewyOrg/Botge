@@ -40,7 +40,7 @@ hex = '0.4'
 jsonc-parser = { version = '0.34', features = ['serde'] }
 log = '0.4'
 libc = '0.2'
-mimalloc = '0.1.52'
+mimalloc = '3.7.3'
 ml-dsa = { version = '0.1', features = ['zeroize'] }
 ml-kem = { version = '0.3', features = ['zeroize'] }
 proptest = { version = '1.12', default-features = false, features = ['std'] }
