@@ -165,4 +165,41 @@ fn preserves_theorem_constant_bounds_and_handles_degenerate_and_tall_frames() {
   let new_alphas: Vec<u8> = tall.as_chunks::<4>().0.iter().map(|px| px[3]).collect();
   assert_eq!(new_alphas, orig_alphas);
   assert!(scratch.ring.len() <= KERNEL_26.len() * 4);
+
+  // Width 24 exercises both interior and edge-clamped slices of KERNEL_26 (radius 8).
+  let mut wide = Vec::with_capacity(24 * 20 * 4);
+  for y in 0_u8..20 {
+    for x in 0_u8..24 {
+      let lum: u8 = if (x + y) % 2 == 0 { 30 } else { 210 };
+      wide.extend_from_slice(&[lum, lum.saturating_add(8), lum, 255]);
+    }
+  }
+  let wide_before = wide.clone();
+  normalize_frame(&mut wide, 24, 20, &mut scratch);
+  assert_ne!(wide, wide_before);
+  assert!(wide.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
+}
+
+#[test]
+fn srgb_lookup_tables_match_reference_within_one_lsb() {
+  for channel in 0..=u8::MAX {
+    let expected = srgb_to_linear(f32::from(channel) * INV_255);
+    let actual = srgb_u8_to_linear(channel);
+    assert!(
+      (actual - expected).abs() < 1e-6,
+      "LUT drift at channel {channel}: {actual} vs {expected}"
+    );
+  }
+  let mut prev = 0_u8;
+  for idx in 0..=LINEAR_LUT_MAX {
+    let linear = lut_index_to_f32(idx) / lut_index_to_f32(LINEAR_LUT_MAX);
+    let actual = linear_to_srgb_u8(linear);
+    let expected = f32_to_u8(linear_to_srgb(linear));
+    assert!(
+      actual.abs_diff(expected) <= 1,
+      "LUT drift at idx {idx}: {actual} vs {expected}"
+    );
+    assert!(actual >= prev, "LUT non-monotonic at idx {idx}");
+    prev = actual;
+  }
 }

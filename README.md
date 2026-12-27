@@ -28,15 +28,16 @@ for managing each server's catalog. Botge is open source, and you run your own i
 
 | Area           | What it does                  | Stack                                | Docs     |
 | -------------- | ----------------------------- | ------------------------------------ | -------- |
-| 🤖 Discord bot | Compose emotes, save composes | ![Rust][rs]                          | [📖][b]  |
+| 🤖 Discord bot | Compose emotes, save composes | ![Rust][rs] ![Lean][ln]              | [📖][b]  |
 | 🎨 Activity    | Browse, compose, play Guess   | ![TypeScript][ts] ![Go][go]          | [📖][a]  |
 | 📱 Native apps | iOS, macOS, Android, Windows  | ![Swift][sw] ![Kotlin][kt] ![C#][cs] | [📖][n]  |
-| ⚛️ Quantum     | Optional `/quantum-emote`     | ![Q#][qs]                            | [📖][q]  |
-| 🧪 Chemistry   | Optional `/react-emote`       | ![Python][py]                        | [📖][c]  |
-| 📐 Analysis    | Optional path & gauge emotes  | ![Python][py]                        | [📖][an] |
-| 🦾 Robotics    | Optional `/robot-emote`       | ![Python][py]                        | [📖][rb] |
-| 🪐 Orbital     | Optional `/orbit-emote`       | ![Python][py]                        | [📖][ob] |
-| ⚙️ Host tool   | `botge-control` operations    | ![Rust][rs]                          | [📖][h]  |
+| ⚛️ Quantum     | Optional `/quantum-emote`     | ![Q#][qs] ![Python][py] ![Lean][ln]  | [📖][q]  |
+| 🧪 Chemistry   | Optional `/react-emote`       | ![Python][py] ![Lean][ln]            | [📖][c]  |
+| 📐 Analysis    | Optional path & gauge emotes  | ![Python][py] ![Lean][ln]            | [📖][an] |
+| 🦾 Robotics    | Optional `/robot-emote`       | ![Python][py] ![Lean][ln]            | [📖][rb] |
+| 🪐 Orbital     | Optional `/orbit-emote`       | ![Python][py] ![Lean][ln]            | [📖][ob] |
+| 📜 Formal math | Hodge–Dirac, Besov & Theorem  | ![Lean][ln]                          | [📖][fm] |
+| ⚙️ Host tool   | `botge-control` & hybrid PQC  | ![Rust][rs] ![Lean][ln]              | [📖][h]  |
 
 [b]: https://mrewyorg.github.io/Botge/user-guide/chat-emotes/
 [a]: https://mrewyorg.github.io/Botge/user-guide/activity-and-guess/
@@ -46,6 +47,7 @@ for managing each server's catalog. Botge is open source, and you run your own i
 [an]: https://mrewyorg.github.io/Botge/science/analysis/
 [rb]: https://mrewyorg.github.io/Botge/science/robotics/
 [ob]: https://mrewyorg.github.io/Botge/science/orbital/
+[fm]: https://mrewyorg.github.io/Botge/science/
 [h]: https://mrewyorg.github.io/Botge/hosting/botge-control/
 [rs]: https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white
 [ts]: https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white
@@ -55,6 +57,7 @@ for managing each server's catalog. Botge is open source, and you run your own i
 [cs]: https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white
 [qs]: https://img.shields.io/badge/Q%23-5C2D91
 [py]: https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white
+[ln]: https://img.shields.io/badge/Lean-3B5BDB
 
 The apps are not in any store. Build them from source and point them at your own instance, which
 enables their `/app/v1` API with `BOTGE_APP_API=true`.
@@ -102,7 +105,8 @@ The [Botge documentation site](https://mrewyorg.github.io/Botge/) is the source 
 - [Self-Hosting & Ops](https://mrewyorg.github.io/Botge/hosting/)
 - [Architecture & Development](https://mrewyorg.github.io/Botge/development/)
   ([Project History](https://mrewyorg.github.io/Botge/development/history/))
-- [Science](https://mrewyorg.github.io/Botge/science/)
+- [Science & Proofs](https://mrewyorg.github.io/Botge/science/)
+  ([PDF papers](https://mrewyorg.github.io/Botge/papers/))
 - [API Reference](https://mrewyorg.github.io/Botge/api/)
 - [Legal](https://mrewyorg.github.io/Botge/legal/): terms and privacy policies for the bot and apps
 

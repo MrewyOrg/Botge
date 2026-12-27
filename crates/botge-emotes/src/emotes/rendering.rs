@@ -682,7 +682,7 @@ pub async fn compose_sequence(
         "-lossless",
         "1",
         "-compression_level",
-        "2",
+        "0",
         "-fps_mode",
         "passthrough",
         "-enc_time_base",
@@ -1236,7 +1236,7 @@ fn spawn_normalizer_encoder(
       "-lossless",
       "1",
       "-compression_level",
-      "2",
+      "0",
       "-fps_mode",
       "passthrough",
       "-enc_time_base",
@@ -1334,7 +1334,7 @@ async fn normalize_animated_asset(directory: &Path, index: usize, asset: &Asset)
 
   let mut scratch = normalize::FrameScratch::default();
   let mut frame = vec![0_u8; frame_len];
-  let mut pending: Option<(Vec<u8>, u32)> = None;
+  let mut last_raw: Vec<u8> = Vec::new();
   let mut dedup_delays: Vec<u32> = Vec::new();
   let mut frame_index = 0_usize;
   loop {
@@ -1343,6 +1343,14 @@ async fn normalize_animated_asset(directory: &Path, index: usize, asset: &Asset)
     }
     let delay = asset.frame_delays.get(frame_index).copied().unwrap_or(100);
     frame_index += 1;
+    if let Some(prev_delay) = dedup_delays.last_mut()
+      && frame == last_raw
+    {
+      *prev_delay = prev_delay.saturating_add(delay);
+      continue;
+    }
+    last_raw.clear();
+    last_raw.extend_from_slice(&frame);
     let work = frame;
     let (normalized, returned_scratch) = tokio::task::spawn_blocking(move || {
       let mut buf = work;
@@ -1351,26 +1359,11 @@ async fn normalize_animated_asset(directory: &Path, index: usize, asset: &Asset)
     })
     .await?;
     scratch = returned_scratch;
-    if let Some((prev, prev_delay)) = pending.as_mut()
-      && *prev == normalized
-    {
-      *prev_delay = prev_delay.saturating_add(delay);
-      frame = normalized;
-    } else if let Some((prev, prev_delay)) = pending.replace((normalized, delay)) {
-      if enc_stdin.write_all(&prev).await.is_err() {
-        pending = None;
-        break;
-      }
-      dedup_delays.push(prev_delay);
-      frame = prev;
-    } else {
-      frame = vec![0_u8; frame_len];
+    if enc_stdin.write_all(&normalized).await.is_err() {
+      break;
     }
-  }
-  if let Some((last, last_delay)) = pending
-    && enc_stdin.write_all(&last).await.is_ok()
-  {
-    dedup_delays.push(last_delay);
+    dedup_delays.push(delay);
+    frame = normalized;
   }
   drop(enc_stdin);
   drop(dec_stdout);
@@ -1648,7 +1641,7 @@ async fn encode(
         "-lossless",
         "1",
         "-compression_level",
-        "2",
+        "0",
         "-fps_mode",
         "passthrough",
         "-enc_time_base",
