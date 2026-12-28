@@ -120,6 +120,7 @@ verification).
 - [iOS & macOS Apps (SwiftUI & BotgeKit)](/Botge/development/ios/)
 - [Android App (Kotlin & Compose)](/Botge/development/android/)
 - [Windows App (WinUI 3)](/Botge/development/windows/)
+- [Terminal App (`botge-tui`)](/Botge/development/tui/)
 - [Testing & Tooling (`botge-dev`)](/Botge/development/testing-and-tooling/)
 - [CI & Releases](/Botge/development/ci-and-releases/)
 - [Project History](/Botge/development/history/)

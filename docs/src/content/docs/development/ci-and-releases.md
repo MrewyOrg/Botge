@@ -114,10 +114,12 @@ descriptions. Keep it out of repository-level secrets so pull request workflows 
   the `release-candidates` environment (`refs/pull/*/merge`) with SPDX SBOMs, Docker Scout
   critical-vulnerability gates, and provenance attestations, plus the AMD64 `botge-activity-server`
   archive and the Linux AMD64/ARM64 `botge-control` binaries when `crates/botge-control` or host
-  templates change.
+  templates change, plus cross-platform `botge-tui` binaries (Linux AMD64/ARM64 musl, macOS ARM64,
+  Windows AMD64) when `crates/botge-tui` changes.
 - After `production` approval, `_release-deploy.yml` deploys changed VM services over Google Cloud
-  IAP via `botge-control`, deploys changed Activity images to Artifact Registry and Cloud Run, and
+  IAP via `botge-control`, deploys changed Activity images to Artifact Registry and Cloud Run,
   publishes the attested `botge-control` OCI artifact to `ghcr.io/mrewyorg/botge-control` (also
   co-signing `SHA256SUMS` as `SHA256SUMS.pqc.sig` when `BOTGE_CONTROL_PQC_SIGNING_KEY` is set in the
-  `production` environment).
+  `production` environment), and attaches attested `botge-tui` binaries, `botge-tui-SHA256SUMS`, and
+  `botge-tui.intoto.jsonl` to GitHub Release `vX.Y.Z`.
 - Commitlint validates PR titles and commit history against the target branch SHA.

@@ -28,6 +28,7 @@ The root `Cargo.toml` is a virtual workspace whose default member is `botge`. Ru
 | `botge-orbital`      | Chaotic planar three-body planner, invariant verifier, client   |
 | `botge-pqc`          | Hybrid `X25519`+`ML-KEM-768`, `Ed25519`+`ML-DSA-65`, audit log  |
 | `botge-control`      | Standalone rootless Docker host control plane (`botge-control`) |
+| `botge-tui`          | Standalone `ratatui` terminal client for `/app/v1` and 7TV      |
 | `botge-test-support` | Dev-only loopback, media, and log fixtures                      |
 
 `crates/botge/tests/architecture.rs` enforces allowed production edges and keeps `test-util`

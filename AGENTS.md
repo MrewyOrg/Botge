@@ -129,6 +129,10 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, PQC backups,
   hash-chained audit logs, and co-signed self-update
   ([guide](docs/src/content/docs/hosting/botge-control.md)).
+- `crates/botge-tui`: standalone `botge-tui` terminal client (`ratatui` + `crossterm`) for `/app/v1`
+  and 7TV discovery, omitting Guess and `/emote-compose`
+  ([user guide](docs/src/content/docs/user-guide/tui.md),
+  [dev guide](docs/src/content/docs/development/tui.md)).
 - Rust rules for all crates above: [crates/AGENTS.md](crates/AGENTS.md).
 - `ios/`: SwiftUI iPhone and Mac app ([guide](ios/README.md), [rules](ios/AGENTS.md)); `BotgeKit`
   calls bearer-only `/app/v1` routes enabled by `BOTGE_APP_API=true`.
