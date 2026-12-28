@@ -1,9 +1,8 @@
 //! `botge-tui` binary entrypoint.
 
-use botge_tui::config::Cli;
-use clap::Parser as _;
+use std::process::ExitCode;
 
 /// Initializes and runs the `botge-tui` client.
-fn main() {
-  let _cli = Cli::parse();
+fn main() -> ExitCode {
+  botge_tui::runtime::run_main()
 }

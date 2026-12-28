@@ -143,6 +143,23 @@ MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
         'emotes::rendering::webp::tests::handles_zero_delays_and_rejects_truncated_or_unrepresentable_frame_timing',
         'emotes::rendering::webp::tests::reads_and_patches_per_frame_webp_delays',
     ),
+    (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
+        'botge-tui',
+        '--lib',
+        '--',
+        'config::tests::normalizes_and_rejects_api_base_urls',
+        'config::tests::validates_discord_snowflakes',
+        'wire::tests::validates_ids_borders_filters_urls_and_requests',
+        'wire::tests::evaluates_filters_and_discovery_requests',
+        'wire::tests::matches_emote_filters',
+        'graphics::tests::',
+        'state::tests::',
+    ),
 )
 
 
