@@ -16,7 +16,7 @@ use crossterm::{
   execute,
   terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
-use ratatui::{Terminal, backend::CrosstermBackend};
+use ratatui::{Terminal, backend::CrosstermBackend, layout::Rect};
 use tokio::sync::{mpsc, watch};
 use tracing_subscriber::EnvFilter;
 use url::Url;
@@ -393,19 +393,28 @@ impl CrosstermDriver<io::Stdout> {
   ///
   /// Returns an error if initializing the `ratatui` terminal fails.
   fn new() -> Result<Self> {
-    Self::with_writer(io::stdout())
+    let terminal = Terminal::new(CrosstermBackend::new(io::stdout()))
+      .context("Failed to initialize terminal backend")?;
+    Ok(Self {
+      terminal,
+      entered: false,
+    })
   }
 }
 
+#[cfg(test)]
 impl<W: Write> CrosstermDriver<W> {
-  /// Constructs a `CrosstermDriver` backed by an arbitrary writer.
+  /// Constructs a headless `CrosstermDriver` with a fixed viewport for non-TTY tests.
   ///
   /// # Errors
   ///
   /// Returns an error if initializing the `ratatui` terminal fails.
   fn with_writer(writer: W) -> Result<Self> {
-    let backend = CrosstermBackend::new(writer);
-    let terminal = Terminal::new(backend).context("Failed to initialize terminal backend")?;
+    let options = ratatui::TerminalOptions {
+      viewport: ratatui::Viewport::Fixed(Rect::new(0, 0, 90, 26)),
+    };
+    let terminal = Terminal::with_options(CrosstermBackend::new(writer), options)
+      .context("Failed to initialize terminal backend")?;
     Ok(Self {
       terminal,
       entered: false,
@@ -711,7 +720,7 @@ fn build_halfblocks(
 fn emit_native_preview(
   driver: &mut impl TerminalDriver,
   live: &LiveSession,
-  rect: ratatui::layout::Rect,
+  rect: Rect,
 ) -> Result<()> {
   let Some(decoded) = live.preview_emote.as_ref() else {
     return Ok(());

@@ -1262,11 +1262,82 @@ async fn exercises_preview_download_and_config_write_errors() -> Result<()> {
       .await
       .is_err()
   );
+  assert_io_error_paths(dir.path(), &paths, &live.ctx.oauth, &mem_store).await?;
   for _ in 0..4 {
     drop(tokio::time::timeout(Duration::from_secs(2), msg_rx.recv()).await);
   }
   png_srv.abort();
   server.abort();
+  Ok(())
+}
+
+async fn assert_io_error_paths(
+  dir: &std::path::Path,
+  paths: &AppPaths,
+  oauth: &DiscordOAuth,
+  mem_store: &MemoryTokenStore,
+) -> Result<()> {
+  let mut fail_out = FailWriter;
+  let unconfigured = Cli {
+    config: Some(dir.join("missing.toml")),
+    api_base_url: None,
+    discord_app_id: None,
+    redirect_port: None,
+    graphics: None,
+    no_animation: false,
+    token: None,
+    guild: None,
+    command: Some(Command::Logout),
+  };
+  let empty_paths = AppPaths {
+    config_file: dir.join("missing.toml"),
+    config_dir: dir.to_path_buf(),
+    cache_dir: dir.join("cache"),
+  };
+  assert!(
+    handle_logout_command(&unconfigured, &empty_paths, &mut fail_out)
+      .await
+      .is_err()
+  );
+  let bad_cfg_paths = AppPaths {
+    config_file: dir.to_path_buf(),
+    config_dir: dir.to_path_buf(),
+    cache_dir: dir.join("cache"),
+  };
+  assert!(
+    handle_logout_command(&unconfigured, &bad_cfg_paths, &mut Vec::new())
+      .await
+      .is_err()
+  );
+  assert!(
+    handle_logout_command(&unconfigured, paths, &mut fail_out)
+      .await
+      .is_err()
+  );
+
+  let tok_dir = dir.join("tok_dir");
+  std::fs::create_dir_all(tok_dir.join(crate::auth::FALLBACK_TOKEN_FILE))?;
+  let dir_paths = AppPaths {
+    config_file: tok_dir.join("missing.toml"),
+    config_dir: tok_dir,
+    cache_dir: dir.join("cache"),
+  };
+  assert!(
+    handle_logout_command(&unconfigured, &dir_paths, &mut Vec::new())
+      .await
+      .is_err()
+  );
+
+  let mut fail_driver = super::CrosstermDriver::with_writer(FailWriter)?;
+  assert!(fail_driver.emit_overlay(0, 0, "SEQ").is_err());
+  assert!(fail_driver.clear_overlay().is_err());
+
+  let mut reader = std::io::Cursor::new(b"\n");
+  assert!(
+    super::perform_cli_login(oauth, mem_store, None, true, &mut reader, &mut fail_out)
+      .await
+      .is_err()
+  );
   Ok(())
 }
 
