@@ -1,0 +1,96 @@
+name: Build botge-tui
+description: >-
+  Builds one cross-platform botge-tui release binary and uploads it as an Actions artifact.
+
+inputs:
+  target:
+    description: Rust target triple.
+    required: true
+  platform:
+    description: Artifact platform label (linux-amd64, linux-arm64, macos-arm64, windows-amd64).
+    required: true
+  ext:
+    description: Binary filename extension (empty on Unix, .exe on Windows).
+    required: false
+    default: ''
+
+outputs:
+  sha256:
+    description: SHA-256 digest of the built binary.
+    value: ${{ steps.build.outputs.sha256 }}
+  artifact-id:
+    description: Identifier of the uploaded Actions artifact.
+    value: ${{ steps.upload.outputs.artifact-id }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install musl build tools
+      if: runner.os == 'Linux'
+      shell: bash
+      run: >-
+        sudo apt-get -o Acquire::Retries=2 update --error-on=any && sudo apt-get -o
+        Acquire::Retries=2 install -y --no-install-recommends musl-tools cmake
+
+    - name: Set up Rust
+      uses: $/.github/actions/rust-setup
+      with:
+        cache-name: release-tui-${{ inputs.platform }}
+        cache-paths: target/${{ inputs.target }}/release
+        # Only release pull requests build this; theirs is removed when the PR closes.
+        save: 'true'
+
+    - name: Build botge-tui release binary (${{ inputs.platform }})
+      id: build
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        PLATFORM: ${{ inputs.platform }}
+        EXT: ${{ inputs.ext }}
+      run: |
+        case "$PLATFORM" in
+          linux-amd64)
+            test "$TARGET" = x86_64-unknown-linux-musl
+            export CC_x86_64_unknown_linux_musl=musl-gcc
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
+            ;;
+          linux-arm64)
+            test "$TARGET" = aarch64-unknown-linux-musl
+            export CC_aarch64_unknown_linux_musl=musl-gcc
+            export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
+            ;;
+          macos-arm64)
+            test "$TARGET" = aarch64-apple-darwin
+            ;;
+          windows-amd64)
+            test "$TARGET" = x86_64-pc-windows-msvc
+            ;;
+          *)
+            printf 'Unsupported platform: %s\n' "$PLATFORM" >&2
+            exit 1
+            ;;
+        esac
+        toolchain=$(sed -n "s/^rust-version = '\(.*\)'$/\1/p" Cargo.toml)
+        test -n "$toolchain"
+        rustup toolchain install "$toolchain" --no-self-update --profile minimal --target "$TARGET"
+        cargo "+$toolchain" build --release --locked --target "$TARGET" \
+          -p botge-tui --bin botge-tui
+        install -d "$RUNNER_TEMP/tui"
+        binary="$RUNNER_TEMP/tui/botge-tui-${PLATFORM}${EXT}"
+        cp "target/$TARGET/release/botge-tui${EXT}" "$binary"
+        "$binary" --version | grep -E '^botge-tui [0-9]+\.[0-9]+\.[0-9]+'
+        if command -v sha256sum >/dev/null 2>&1; then
+          digest=$(sha256sum "$binary" | cut -d ' ' -f 1)
+        else
+          digest=$(shasum -a 256 "$binary" | cut -d ' ' -f 1)
+        fi
+        printf 'sha256=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+
+    - name: Upload botge-tui ${{ inputs.platform }} artifact
+      id: upload
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: botge-tui-${{ inputs.platform }}
+        path: ${{ runner.temp }}/tui/botge-tui-${{ inputs.platform }}${{ inputs.ext }}
+        retention-days: 7
+        if-no-files-found: error

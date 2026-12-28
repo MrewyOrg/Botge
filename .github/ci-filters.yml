@@ -594,6 +594,7 @@ release-bot:
   - 'crates/**'
   - '!crates/botge-control/**'
   - '!crates/botge-pqc/**'
+  - '!crates/botge-tui/**'
   - 'Cargo.lock'
   - 'Cargo.toml'
   - 'Dockerfile'
@@ -623,6 +624,18 @@ release-control:
   - 'nginx/botge-nginx.conf'
   - '.env.example'
   - 'botge.example.config.jsonc'
+
+release-tui:
+  - '.github/ci-filters.yml'
+  - '.github/workflows/release.yml'
+  - '.github/workflows/_release-*.yml'
+  - '.github/actions/build-tui/**'
+  - '.github/actions/rust-setup/**'
+  - 'crates/botge-tui/**'
+  - 'Cargo.lock'
+  - 'Cargo.toml'
+  - 'LICENSE.txt'
+  - 'rust-toolchain.toml'
 
 release-activity:
   - '.github/ci-filters.yml'

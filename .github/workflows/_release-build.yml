@@ -27,6 +27,9 @@ on:
       build-control:
         type: boolean
         default: false
+      build-tui:
+        type: boolean
+        default: false
       candidates:
         description: JSON matrix of native candidate builds.
         required: true
@@ -58,6 +61,22 @@ on:
         value: ${{ jobs.build-control-arm64.outputs.artifact-id }}
       control-arm64-sha256:
         value: ${{ jobs.build-control-arm64.outputs.sha256 }}
+      tui-linux-amd64-artifact-id:
+        value: ${{ jobs.build-tui-linux-amd64.outputs.artifact-id }}
+      tui-linux-amd64-sha256:
+        value: ${{ jobs.build-tui-linux-amd64.outputs.sha256 }}
+      tui-linux-arm64-artifact-id:
+        value: ${{ jobs.build-tui-linux-arm64.outputs.artifact-id }}
+      tui-linux-arm64-sha256:
+        value: ${{ jobs.build-tui-linux-arm64.outputs.sha256 }}
+      tui-macos-arm64-artifact-id:
+        value: ${{ jobs.build-tui-macos-arm64.outputs.artifact-id }}
+      tui-macos-arm64-sha256:
+        value: ${{ jobs.build-tui-macos-arm64.outputs.sha256 }}
+      tui-windows-amd64-artifact-id:
+        value: ${{ jobs.build-tui-windows-amd64.outputs.artifact-id }}
+      tui-windows-amd64-sha256:
+        value: ${{ jobs.build-tui-windows-amd64.outputs.sha256 }}
 
 permissions:
   contents: read
@@ -447,3 +466,88 @@ jobs:
         with:
           target: aarch64-unknown-linux-musl
           arch: arm64
+
+  build-tui-linux-amd64:
+    name: Build botge-tui linux-amd64
+    if: inputs.build-tui
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      artifact-id: ${{ steps.tui.outputs.artifact-id }}
+      sha256: ${{ steps.tui.outputs.sha256 }}
+    steps:
+      - name: Checkout the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and upload botge-tui
+        id: tui
+        uses: $/.github/actions/build-tui
+        with:
+          target: x86_64-unknown-linux-musl
+          platform: linux-amd64
+
+  build-tui-linux-arm64:
+    name: Build botge-tui linux-arm64
+    if: inputs.build-tui
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    outputs:
+      artifact-id: ${{ steps.tui.outputs.artifact-id }}
+      sha256: ${{ steps.tui.outputs.sha256 }}
+    steps:
+      - name: Checkout the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and upload botge-tui
+        id: tui
+        uses: $/.github/actions/build-tui
+        with:
+          target: aarch64-unknown-linux-musl
+          platform: linux-arm64
+
+  build-tui-macos-arm64:
+    name: Build botge-tui macos-arm64
+    if: inputs.build-tui
+    runs-on: macos-15
+    timeout-minutes: 25
+    outputs:
+      artifact-id: ${{ steps.tui.outputs.artifact-id }}
+      sha256: ${{ steps.tui.outputs.sha256 }}
+    steps:
+      - name: Checkout the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and upload botge-tui
+        id: tui
+        uses: $/.github/actions/build-tui
+        with:
+          target: aarch64-apple-darwin
+          platform: macos-arm64
+
+  build-tui-windows-amd64:
+    name: Build botge-tui windows-amd64
+    if: inputs.build-tui
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      artifact-id: ${{ steps.tui.outputs.artifact-id }}
+      sha256: ${{ steps.tui.outputs.sha256 }}
+    steps:
+      - name: Checkout the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and upload botge-tui
+        id: tui
+        uses: $/.github/actions/build-tui
+        with:
+          target: x86_64-pc-windows-msvc
+          platform: windows-amd64
+          ext: .exe

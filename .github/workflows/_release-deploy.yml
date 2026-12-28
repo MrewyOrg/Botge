@@ -27,6 +27,9 @@ on:
       build-control:
         type: boolean
         default: false
+      build-tui:
+        type: boolean
+        default: false
       bot-digest:
         type: string
         default: ''
@@ -66,6 +69,30 @@ on:
       control-arm64-sha256:
         type: string
         default: ''
+      tui-linux-amd64-artifact-id:
+        type: string
+        default: ''
+      tui-linux-amd64-sha256:
+        type: string
+        default: ''
+      tui-linux-arm64-artifact-id:
+        type: string
+        default: ''
+      tui-linux-arm64-sha256:
+        type: string
+        default: ''
+      tui-macos-arm64-artifact-id:
+        type: string
+        default: ''
+      tui-macos-arm64-sha256:
+        type: string
+        default: ''
+      tui-windows-amd64-artifact-id:
+        type: string
+        default: ''
+      tui-windows-amd64-sha256:
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -85,7 +112,7 @@ jobs:
       group: botge-production
       cancel-in-progress: false
     permissions:
-      contents: read
+      contents: write
       packages: write
       pull-requests: read
       id-token: write
@@ -320,6 +347,106 @@ jobs:
           with summary.open("a", encoding="utf-8") as fh:
               fh.write(f"Published `ghcr.io/{package}` tags {', '.join(tags)} (`{manifest_digest}`)\n\n")
           PY
+
+      - name: Download botge-tui linux-amd64 artifact
+        if: inputs.build-tui
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.tui-linux-amd64-artifact-id }}
+          path: ${{ runner.temp }}/botge-tui/bin
+
+      - name: Download botge-tui linux-arm64 artifact
+        if: inputs.build-tui
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.tui-linux-arm64-artifact-id }}
+          path: ${{ runner.temp }}/botge-tui/bin
+
+      - name: Download botge-tui macos-arm64 artifact
+        if: inputs.build-tui
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.tui-macos-arm64-artifact-id }}
+          path: ${{ runner.temp }}/botge-tui/bin
+
+      - name: Download botge-tui windows-amd64 artifact
+        if: inputs.build-tui
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.tui-windows-amd64-artifact-id }}
+          path: ${{ runner.temp }}/botge-tui/bin
+
+      - name: Verify and hash botge-tui binaries
+        if: inputs.build-tui
+        env:
+          SHA_LINUX_AMD64: ${{ inputs.tui-linux-amd64-sha256 }}
+          SHA_LINUX_ARM64: ${{ inputs.tui-linux-arm64-sha256 }}
+          SHA_MACOS_ARM64: ${{ inputs.tui-macos-arm64-sha256 }}
+          SHA_WINDOWS_AMD64: ${{ inputs.tui-windows-amd64-sha256 }}
+        working-directory: ${{ runner.temp }}/botge-tui/bin
+        run: |
+          chmod 755 botge-tui-linux-amd64 botge-tui-linux-arm64 botge-tui-macos-arm64
+          verify_bin() {
+            local file=$1 expected=$2 actual
+            actual=$(sha256sum "$file" | cut -d ' ' -f 1)
+            if [[ "$actual" != "$expected" ]]; then
+              printf 'Downloaded %s does not match build SHA-256.\n' "$file" >&2
+              exit 1
+            fi
+          }
+          verify_bin botge-tui-linux-amd64 "$SHA_LINUX_AMD64"
+          verify_bin botge-tui-linux-arm64 "$SHA_LINUX_ARM64"
+          verify_bin botge-tui-macos-arm64 "$SHA_MACOS_ARM64"
+          verify_bin botge-tui-windows-amd64.exe "$SHA_WINDOWS_AMD64"
+          sha256sum \
+            botge-tui-linux-amd64 \
+            botge-tui-linux-arm64 \
+            botge-tui-macos-arm64 \
+            botge-tui-windows-amd64.exe \
+            > ../botge-tui-SHA256SUMS
+
+      - name: Attest botge-tui release binaries
+        id: attest-tui
+        if: inputs.build-tui
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/botge-tui/bin/botge-tui-*
+
+      - name: Publish botge-tui assets to GitHub Release
+        if: inputs.build-tui
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BUNDLE_PATH: ${{ steps.attest-tui.outputs.bundle-path }}
+        working-directory: ${{ runner.temp }}/botge-tui
+        run: |
+          cp "$BUNDLE_PATH" botge-tui.intoto.jsonl
+          version=$(
+            gh api "repos/$GITHUB_REPOSITORY/contents/Cargo.toml?ref=$HEAD_SHA" \
+              --header 'Accept: application/vnd.github.raw+json' |
+              sed -n '/^\[workspace\.package\]$/,/^\[/{s/^version = '\''\([^'\'']*\)'\''$/\1/p}'
+          )
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Cargo.toml has no X.Y.Z workspace version: '$version'" >&2
+            exit 1
+          }
+          tag="v$version"
+          assets=(
+            bin/botge-tui-linux-amd64
+            bin/botge-tui-linux-arm64
+            bin/botge-tui-macos-arm64
+            bin/botge-tui-windows-amd64.exe
+            botge-tui-SHA256SUMS
+            botge-tui.intoto.jsonl
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" --clobber "${assets[@]}"
+          else
+            gh release create "$tag" --target "$HEAD_SHA" \
+              --title "Botge $tag" --generate-notes "${assets[@]}"
+          fi
+          printf 'Published botge-tui binaries to GitHub Release %s.\n\n' "$tag" \
+            >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record unchanged VM images
         env:
