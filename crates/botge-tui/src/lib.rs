@@ -4,5 +4,7 @@ pub mod api;
 pub mod auth;
 pub mod cache;
 pub mod config;
+pub mod graphics;
+pub mod media;
 pub mod watch;
 pub mod wire;
