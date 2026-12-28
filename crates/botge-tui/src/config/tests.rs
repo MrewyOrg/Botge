@@ -43,6 +43,8 @@ fn normalizes_and_rejects_api_base_urls() -> Result<()> {
     "http://botge.example.com",
     "ftp://botge.example.com",
     "https://user:pass@botge.example.com",
+    "https://user@botge.example.com",
+    "https://:pass@botge.example.com",
     "https://botge.example.com?x=1",
     "https://botge.example.com#frag",
   ] {
@@ -97,16 +99,57 @@ fn loads_saves_and_updates_file_config() -> Result<()> {
   };
 
   set_config_key(&mut cfg, "redirect_port", "none")?;
+  set_config_key(&mut cfg, "redirect_port", "")?;
   set_config_key(&mut cfg, "last_guild_id", "none")?;
+  set_config_key(&mut cfg, "last_guild_id", "")?;
   set_config_key(&mut cfg, "graphics", "auto")?;
   set_config_key(&mut cfg, "graphics", "kitty")?;
   set_config_key(&mut cfg, "graphics", "halfblocks")?;
   set_config_key(&mut cfg, "graphics", "none")?;
+  set_config_key(&mut cfg, "animations", "false")?;
   set_config_key(&mut cfg, "animations", "yes")?;
   assert_eq!(cfg.redirect_port, None);
   assert_eq!(cfg.last_guild_id, None);
   assert_eq!(cfg.graphics, GraphicsPreference::None);
   assert!(cfg.animations);
+
+  let resolved_with_guild = ResolvedConfig::from_parts(
+    &FileConfig {
+      api_base_url: "https://botge.example.com".to_owned(),
+      discord_application_id: "123456789012345678".to_owned(),
+      last_guild_id: Some("111111111111111111".to_owned()),
+      ..FileConfig::default()
+    },
+    &Cli::try_parse_from(["botge-tui"])?,
+    AppPaths::resolve(Some(&path))?,
+  )?;
+  assert_eq!(
+    resolved_with_guild.guild_id.as_deref(),
+    Some("111111111111111111")
+  );
+  let no_guild = ResolvedConfig::from_parts(
+    &FileConfig {
+      api_base_url: "https://botge.example.com".to_owned(),
+      discord_application_id: "123456789012345678".to_owned(),
+      redirect_port: Some(4317),
+      last_guild_id: Some("   ".to_owned()),
+      animations: false,
+      ..FileConfig::default()
+    },
+    &Cli::try_parse_from(["botge-tui"])?,
+    AppPaths::resolve(Some(&path))?,
+  )?;
+  assert_eq!(no_guild.guild_id, None);
+  assert_eq!(no_guild.redirect_port, Some(4317));
+  assert!(!no_guild.animations);
+  assert_eq!(
+    AppPaths::resolve(Some(std::path::Path::new("botge.toml")))?.config_dir,
+    std::path::PathBuf::from(".")
+  );
+  // Writing to an existing directory fails cleanly without leaving a temp file behind.
+  let existing_dir = dir.path().join("cannot_replace");
+  fs::create_dir(&existing_dir)?;
+  assert!(write_private_atomic(&existing_dir, b"x").is_err());
 
   assert!(set_config_key(&mut cfg, "redirect_port", "0").is_err());
   assert!(set_config_key(&mut cfg, "redirect_port", "abc").is_err());

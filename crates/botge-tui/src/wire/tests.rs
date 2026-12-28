@@ -149,12 +149,44 @@ fn validates_ids_borders_filters_urls_and_requests() -> Result<(), &'static str>
     Some("https://cdn.7tv.app/emote/abc/2x.png?size=1")
   );
   assert!(emote_image_url("/7tv-cdn/../secret.png", false).is_none());
+  assert!(emote_image_url("/7tv-cdn/a\\b.png", false).is_none());
   assert!(emote_image_url("/7tv-cdn/emote/abc/2x.avif", false).is_none());
   assert!(emote_image_url("https://evil.example/a.png", false).is_none());
   assert!(emote_image_url("/7tv-cdn/bad host/a.png", false).is_none());
   assert!(emote_image_url("/7tv-cdn/", false).is_none());
+  assert_eq!(
+    emote_image_url("/7tv-cdn/emote/abc/noext", false)
+      .as_ref()
+      .map(url::Url::as_str),
+    Some("https://cdn.7tv.app/emote/abc/noext.png")
+  );
+  assert_eq!(
+    emote_image_url("/7tv-cdn/noext", false)
+      .as_ref()
+      .map(url::Url::as_str),
+    Some("https://cdn.7tv.app/noext.png")
+  );
+  assert_eq!(
+    emote_image_url("/7tv-cdn/file.webp", false)
+      .as_ref()
+      .map(url::Url::as_str),
+    Some("https://cdn.7tv.app/file.png")
+  );
+  assert_eq!(
+    emote_image_url("/7tv-cdn/dir.v1/noext", false)
+      .as_ref()
+      .map(url::Url::as_str),
+    Some("https://cdn.7tv.app/dir.v1/noext.png")
+  );
+  let many_tags: Vec<String> = (0..35).map(|i| format!("t{i}")).collect();
+  let capped = super::read_discovery_tags(Some(&serde_json::json!(many_tags)));
+  assert_eq!(capped.len(), 32);
+  Ok(())
+}
 
-  let mut filter = EmoteFilter {
+#[test]
+fn evaluates_filters_and_discovery_requests() {
+  let filter = EmoteFilter {
     query: "cat".to_owned(),
     tags_input: "dance, cute".to_owned(),
     motion: MotionFilter::Any.next(),
@@ -164,6 +196,10 @@ fn validates_ids_borders_filters_urls_and_requests() -> Result<(), &'static str>
   assert_eq!(filter.overlay.label(), "Overlay");
   assert_eq!(filter.motion.next().label(), "Static");
   assert_eq!(filter.overlay.next().label(), "Base");
+  assert_eq!(MotionFilter::Static.next(), MotionFilter::Any);
+  assert_eq!(OverlayFilter::Regular.next(), OverlayFilter::Any);
+  assert_eq!(MotionFilter::Any.label(), "Any");
+  assert_eq!(OverlayFilter::Any.label(), "Any");
   let req = build_discovery_request(DiscoveryMode::Trending, 2, &filter);
   assert_eq!(
     req
@@ -196,7 +232,37 @@ fn validates_ids_borders_filters_urls_and_requests() -> Result<(), &'static str>
       .pointer("/variables/tags")
       .is_some_and(serde_json::Value::is_null)
   );
+  let static_req = build_discovery_request(
+    DiscoveryMode::Top,
+    1,
+    &EmoteFilter {
+      motion: MotionFilter::Static,
+      overlay: OverlayFilter::Regular,
+      ..EmoteFilter::default()
+    },
+  );
+  assert_eq!(
+    static_req
+      .pointer("/variables/filters/animated")
+      .and_then(serde_json::Value::as_bool),
+    Some(false)
+  );
+  assert_eq!(
+    static_req
+      .pointer("/variables/filters/defaultZeroWidth")
+      .and_then(serde_json::Value::as_bool),
+    Some(false)
+  );
+}
 
+#[test]
+fn matches_emote_filters() {
+  let mut filter = EmoteFilter {
+    query: "cat".to_owned(),
+    tags_input: "dance, cute".to_owned(),
+    motion: MotionFilter::Animated,
+    overlay: OverlayFilter::Overlaying,
+  };
   let emote = super::CatalogEmote::from(super::DiscoveryEmote {
     id: "01JABCDEFGHJKMNPQRSTVWXYZ0".to_owned(),
     name: "catJAM".to_owned(),
@@ -215,5 +281,28 @@ fn validates_ids_borders_filters_urls_and_requests() -> Result<(), &'static str>
   filter.overlay = OverlayFilter::Any;
   filter.query = "dog".to_owned();
   assert!(!filter.matches(&emote));
-  Ok(())
+  let any_filter = EmoteFilter::default();
+  assert!(any_filter.matches(&emote));
+  let static_match = EmoteFilter {
+    motion: MotionFilter::Static,
+    overlay: OverlayFilter::Regular,
+    ..EmoteFilter::default()
+  };
+  let static_base = super::CatalogEmote {
+    animated: false,
+    overlaying: false,
+    ..emote
+  };
+  assert!(static_match.matches(&static_base));
+  assert!(!static_match.matches(&super::CatalogEmote {
+    overlaying: true,
+    ..static_base.clone()
+  }));
+  assert!(
+    !(EmoteFilter {
+      overlay: OverlayFilter::Overlaying,
+      ..EmoteFilter::default()
+    })
+    .matches(&static_base)
+  );
 }

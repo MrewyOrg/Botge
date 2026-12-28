@@ -187,12 +187,10 @@ impl AppPaths {
   /// Returns an error if the platform has no home/config directory and no override was passed.
   pub fn resolve(config_override: Option<&Path>) -> Result<Self> {
     let project = ProjectDirs::from(APP_QUALIFIER, APP_ORG, APP_NAME);
-    let cache_dir = project
-      .as_ref()
-      .map(|dirs| dirs.cache_dir().to_path_buf())
-      .or_else(|| env::var_os("XDG_CACHE_HOME").map(|dir| PathBuf::from(dir).join(APP_NAME)))
-      .or_else(|| env::var_os("HOME").map(|dir| PathBuf::from(dir).join(".cache").join(APP_NAME)))
-      .unwrap_or_else(|| env::temp_dir().join(APP_NAME));
+    let cache_dir = project.as_ref().map_or_else(
+      || env::temp_dir().join(APP_NAME),
+      |dirs| dirs.cache_dir().to_path_buf(),
+    );
 
     let (config_dir, config_file) = if let Some(path) = config_override {
       let parent = path
@@ -442,8 +440,7 @@ pub fn write_private_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     .parent()
     .filter(|dir| !dir.as_os_str().is_empty())
     .unwrap_or_else(|| Path::new("."));
-  fs::create_dir_all(parent)
-    .with_context(|| format!("Failed to create directory {}", parent.display()))?;
+  fs::create_dir_all(parent).context("Failed to create parent directory")?;
   let file_name = path
     .file_name()
     .and_then(|name| name.to_str())
@@ -459,20 +456,20 @@ pub fn write_private_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
   };
   let mut file = options
     .open(&tmp_path)
-    .with_context(|| format!("Failed to create temp file {}", tmp_path.display()))?;
+    .context("Failed to create temp file")?;
   let write_result = file.write_all(bytes).and_then(|()| file.sync_all());
   drop(file);
   if let Err(error) = write_result {
     drop(fs::remove_file(&tmp_path));
-    return Err(error).with_context(|| format!("Failed to write {}", tmp_path.display()));
+    return Err(error).context("Failed to write temp file");
   }
   #[cfg(unix)]
   {
     use std::os::unix::fs::PermissionsExt as _;
     fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o600))
-      .with_context(|| format!("Failed to chmod {}", tmp_path.display()))?
+      .context("Failed to set temp file permissions")?
   };
-  fs::rename(&tmp_path, path).with_context(|| format!("Failed to replace {}", path.display()))?;
+  fs::rename(&tmp_path, path).context("Failed to replace target file")?;
   Ok(())
 }
 
