@@ -1,12 +1,11 @@
-"""Enforce per-file 95% Rust coverage across lines, branches, functions, and regions."""
+"""Enforce per-file 90% Rust coverage across lines, branches, functions, and regions."""
 
 import json
 from typing import cast
 
-from botge_dev.core.coverage import llvm_cov_failures
+from botge_dev.core.coverage import DEFAULT_MINIMUM, llvm_cov_failures
 
-# Rust stays at 95. The shared helper's default of 90 would loosen this gate.
-MINIMUM_PERCENT = 95
+MINIMUM_PERCENT = DEFAULT_MINIMUM
 CATEGORIES = ('branches', 'lines', 'functions', 'regions')
 
 

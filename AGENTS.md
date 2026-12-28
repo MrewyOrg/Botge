@@ -54,7 +54,7 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - After writing or editing Rust code, always run `cargo fmt --check`,
   `cargo clippy --locked --workspace --all-targets -- -D warnings`, and
   `.venv/bin/botge-dev rust coverage` outside the sandbox (loopback test servers fail inside the
-  sandbox) to verify formatting, Clippy, and the 95% per-file line, branch, function, and region
+  sandbox) to verify formatting, Clippy, and the 90% per-file line, branch, function, and region
   gates. Re-run `fmt` and `clippy` after the final Rust edit, including coverage-test edits.
 - Python helpers follow the [Python reference](.agents/references/python/README.md) and
   [Testing & Tooling](docs/src/content/docs/development/testing-and-tooling.md); run

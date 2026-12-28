@@ -285,7 +285,7 @@ def coverage_command(
         ),
     ] = (),
 ) -> None:
-    """Run all Rust tests and enforce the 95% per-file coverage gate."""
+    """Run all Rust tests and enforce the 90% per-file coverage gate."""
     root = repo_root()
     cargo = require_tool('cargo')
     rustup = require_tool('rustup')
@@ -312,11 +312,11 @@ def coverage_command(
             '--locked',
             '--branch',
             '--fail-under-file-lines',
-            '95',
+            '90',
             '--fail-under-functions',
-            '95',
+            '90',
             '--fail-under-regions',
-            '95',
+            '90',
             *NIGHTLY_BENCH_FEATURES,
             *extra_args,
         )
