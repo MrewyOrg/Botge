@@ -1,6 +1,6 @@
 # Terms of Service and hosting guidance
 
-Last reviewed: 2026-12-27.
+Last reviewed: 2026-12-28.
 
 Botge is self-hosted software. The **operator** runs an instance and must review these use and
 integration requirements. These terms do not certify legal clearance for features, images, or
@@ -19,11 +19,11 @@ software-license rights. The license does not grant rights in third-party emotes
 brands, or submitted content.
 
 The supplied `assets/botge-portrait.png`, `assets/botge-portrait-christmas.png`,
-`assets/botge-wallpaper.png`, `assets/botge-icon.png`, `assets/botge-icon-christmas.jpeg`,
-`assets/botge-emoji.png`, `assets/botge-emoji-christmas.png`, `activity/src/assets/botge-icon.png`,
-`docs/src/assets/botge-portrait.png`, `docs/src/assets/botge-icon.png`,
-`docs/src/assets/botge-icon-christmas.jpeg`, browser favicons (`docs/public/favicon.png`,
-`activity/src/assets/favicon.png`), VS Code icons
+`assets/botge-wallpaper.png`, `assets/wallpapers/`, `assets/botge-icon.png`,
+`assets/botge-icon-christmas.jpeg`, `assets/botge-emoji.png`, `assets/botge-emoji-christmas.png`,
+`activity/src/assets/botge-icon.png`, `docs/src/assets/botge-portrait.png`,
+`docs/src/assets/botge-icon.png`, `docs/src/assets/botge-icon-christmas.jpeg`, browser favicons
+(`docs/public/favicon.png`, `activity/src/assets/favicon.png`), VS Code icons
 (`assets/vsicons-custom-icons/file_type_botge.png`,
 `assets/vsicons-custom-icons/file_type_botge_christmas.png`), and derived native app icons (`ios/`,
 `android/`, `windows/`) were generated with Google Gemini image generation tools. They may be reused
