@@ -141,7 +141,7 @@ fn catalog_routes() -> Router {
   Router::new()
     .route(
       "/app/v1/guilds",
-      get(|| async {
+      post(|| async {
         Json(json!({
           "guilds": [{
             "id": "111111111111111111",
@@ -296,7 +296,7 @@ fn settings_and_external_routes() -> Router {
       }),
     )
     .route(
-      "/oauth/token",
+      "/discord/token",
       post(|| async {
         Json(json!({
           "access_token": "fresh-tok",
@@ -306,7 +306,7 @@ fn settings_and_external_routes() -> Router {
         }))
       }),
     )
-    .route("/oauth/revoke", post(|| async { Json(json!({})) }))
+    .route("/discord/revoke", post(|| async { Json(json!({})) }))
 }
 
 async fn spawn_mock_backend() -> Result<(String, String, String, tokio::task::JoinHandle<()>)> {
@@ -315,36 +315,36 @@ async fn spawn_mock_backend() -> Result<(String, String, String, tokio::task::Jo
   let addr = listener.local_addr()?;
   let base = format!("http://{addr}");
   let gql = format!("{base}/v4/gql");
-  let oauth = format!("{base}/oauth");
+  let discord_base = format!("{base}/discord");
   let handle = tokio::spawn(async move {
     drop(axum::serve(listener, app).await);
   });
-  Ok((base, gql, oauth, handle))
+  Ok((base, gql, discord_base, handle))
 }
 
 fn make_session(
   dir: &std::path::Path,
   base: &str,
   gql: &str,
-  oauth_base: &str,
+  discord_base: &str,
   protocol: GraphicsProtocol,
 ) -> Result<LiveSession> {
   let (msg_tx, _msg_rx) = mpsc::unbounded_channel();
   let (watch_tx, _watch_rx) = mpsc::unbounded_channel();
   let api = BotgeClient::new(base)?;
   let seventv = SevenTvClient::with_endpoint(Url::parse(gql)?)?;
-  let oauth = DiscordOAuth::with_endpoints(
+  let discord = DiscordOAuth::with_endpoints(
     "123456789012345678",
-    Url::parse(&format!("{oauth_base}/authorize"))?,
-    Url::parse(&format!("{oauth_base}/token"))?,
-    Url::parse(&format!("{oauth_base}/revoke"))?,
+    Url::parse(&format!("{discord_base}/authorize"))?,
+    Url::parse(&format!("{discord_base}/token"))?,
+    Url::parse(&format!("{discord_base}/revoke"))?,
   )?;
   let cache = DiskCache::new(dir.join("cache"), 1024 * 1024);
   let store = Arc::new(MemoryTokenStore::new(Some(OAuthTokens::ephemeral("tok"))));
   let ctx = SessionContext {
     api,
     seventv,
-    oauth,
+    discord,
     cache,
     store,
     config_file: dir.join("config.toml"),
@@ -582,13 +582,13 @@ async fn cli_config_logout_and_tracing_helpers_work() -> Result<()> {
 
 #[tokio::test]
 async fn exercises_event_loop_messages_effects_and_overlays() -> Result<()> {
-  let (base, gql, oauth_base, server) = spawn_mock_backend().await?;
+  let (base, gql, discord_base, server) = spawn_mock_backend().await?;
   let dir = tempdir()?;
   let mut live = make_session(
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::HalfBlocks,
   )?;
 
@@ -646,7 +646,7 @@ async fn exercises_event_loop_messages_effects_and_overlays() -> Result<()> {
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::HalfBlocks,
   )?
   .ctx;
@@ -660,7 +660,7 @@ async fn exercises_event_loop_messages_effects_and_overlays() -> Result<()> {
 
 #[tokio::test]
 async fn exercises_cli_context_login_driver_and_spawn_completion() -> Result<()> {
-  let (base, gql, oauth_base, server) = spawn_mock_backend().await?;
+  let (base, gql, discord_base, server) = spawn_mock_backend().await?;
   let dir = tempdir()?;
   let paths = AppPaths {
     config_file: dir.path().join("config.toml"),
@@ -686,17 +686,17 @@ async fn exercises_cli_context_login_driver_and_spawn_completion() -> Result<()>
   assert!(!ctx_stored.ephemeral);
 
   // Test headless CLI login by reading the generated state out of the printed URL.
-  let oauth = DiscordOAuth::with_endpoints(
+  let discord = DiscordOAuth::with_endpoints(
     "123456789012345678",
-    Url::parse(&format!("{oauth_base}/authorize"))?,
-    Url::parse(&format!("{oauth_base}/token"))?,
-    Url::parse(&format!("{oauth_base}/revoke"))?,
+    Url::parse(&format!("{discord_base}/authorize"))?,
+    Url::parse(&format!("{discord_base}/token"))?,
+    Url::parse(&format!("{discord_base}/revoke"))?,
   )?;
   let store = MemoryTokenStore::new(None);
   let mut out = Vec::new();
   let mut bad_in = std::io::Cursor::new(b"not-a-url\n");
   assert!(
-    super::perform_cli_login(&oauth, &store, None, true, &mut bad_in, &mut out)
+    super::perform_cli_login(&discord, &store, None, true, &mut bad_in, &mut out)
       .await
       .is_err()
   );
@@ -720,7 +720,7 @@ async fn exercises_cli_context_login_driver_and_spawn_completion() -> Result<()>
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::HalfBlocks,
   )?;
   live.msg_tx = msg_tx;
@@ -766,7 +766,7 @@ async fn exercises_cli_context_login_driver_and_spawn_completion() -> Result<()>
 
 #[tokio::test]
 async fn exercises_loop_watch_preview_and_callback_flows() -> Result<()> {
-  let (base, gql, oauth_base, server) = spawn_mock_backend().await?;
+  let (base, gql, discord_base, server) = spawn_mock_backend().await?;
   let dir = tempdir()?;
 
   // Signed-out run_tui_session hits !has_tokens and quits cleanly.
@@ -774,7 +774,7 @@ async fn exercises_loop_watch_preview_and_callback_flows() -> Result<()> {
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::HalfBlocks,
   )?
   .ctx;
@@ -787,7 +787,7 @@ async fn exercises_loop_watch_preview_and_callback_flows() -> Result<()> {
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::HalfBlocks,
   )?
   .ctx;
@@ -830,7 +830,7 @@ async fn exercises_loop_watch_preview_and_callback_flows() -> Result<()> {
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::HalfBlocks,
   )?;
   live.msg_tx = msg_tx;
@@ -864,9 +864,9 @@ async fn exercises_loop_watch_preview_and_callback_flows() -> Result<()> {
       let mut out = Vec::new();
       let mut reader = std::io::Cursor::new(format!("{redir_s}?code=ok&state={st}\n"));
       let store = MemoryTokenStore::new(None);
-      drop(
-        super::perform_cli_login(&live.ctx.oauth, &store, None, true, &mut reader, &mut out).await,
-      );
+      let res =
+        super::perform_cli_login(&live.ctx.discord, &store, None, true, &mut reader, &mut out);
+      drop(res.await);
     }
   }
   tokio::time::sleep(Duration::from_millis(80)).await;
@@ -908,7 +908,7 @@ async fn init_and_logout_saved_token(dir: &std::path::Path, base: &str) -> Resul
 
 #[tokio::test]
 async fn exercises_guard_none_ephemeral_and_error_branches() -> Result<()> {
-  let (base, gql, oauth_base, server) = spawn_mock_backend().await?;
+  let (base, gql, discord_base, server) = spawn_mock_backend().await?;
   let dir = tempdir()?;
   init_and_logout_saved_token(dir.path(), &base).await?;
 
@@ -917,7 +917,7 @@ async fn exercises_guard_none_ephemeral_and_error_branches() -> Result<()> {
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::Kitty,
   )?;
   let mut driver = MockDriver::new(vec![])?;
@@ -994,7 +994,7 @@ async fn exercises_guard_none_ephemeral_and_error_branches() -> Result<()> {
 
 #[tokio::test]
 async fn exercises_deterministic_event_loop_cancel_and_http_errors() -> Result<()> {
-  let (base, gql, oauth_base, server) = spawn_mock_backend().await?;
+  let (base, gql, discord_base, server) = spawn_mock_backend().await?;
   let dir = tempdir()?;
   let (msg_tx, mut msg_rx) = mpsc::unbounded_channel();
   let (watch_tx, mut watch_rx) = mpsc::unbounded_channel();
@@ -1002,7 +1002,7 @@ async fn exercises_deterministic_event_loop_cancel_and_http_errors() -> Result<(
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::HalfBlocks,
   )?;
   live.msg_tx = msg_tx.clone();
@@ -1087,7 +1087,7 @@ async fn exercises_deterministic_event_loop_cancel_and_http_errors() -> Result<(
     dir.path(),
     &err_base,
     &format!("{err_base}/gql"),
-    &format!("{err_base}/oauth"),
+    &format!("{err_base}/discord"),
     GraphicsProtocol::HalfBlocks,
   )?;
   err_live.spawn_load_settings();
@@ -1100,7 +1100,7 @@ async fn exercises_deterministic_event_loop_cancel_and_http_errors() -> Result<(
 
 #[tokio::test]
 async fn exercises_login_dispatch_refresh_error_and_config_writer() -> Result<()> {
-  let (base, gql, oauth_base, server) = spawn_mock_backend().await?;
+  let (base, gql, discord_base, server) = spawn_mock_backend().await?;
   let dir = tempdir()?;
   let paths = AppPaths {
     config_file: dir.path().join("config.toml"),
@@ -1142,14 +1142,14 @@ async fn exercises_login_dispatch_refresh_error_and_config_writer() -> Result<()
   let shared = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
   let mut writer = SharedWriter(Arc::clone(&shared));
   let mut reader = SharedReader(Arc::clone(&shared));
-  let oauth = DiscordOAuth::with_endpoints(
+  let discord = DiscordOAuth::with_endpoints(
     "123456789012345678",
-    Url::parse(&format!("{oauth_base}/authorize"))?,
-    Url::parse(&format!("{oauth_base}/token"))?,
-    Url::parse(&format!("{oauth_base}/revoke"))?,
+    Url::parse(&format!("{discord_base}/authorize"))?,
+    Url::parse(&format!("{discord_base}/token"))?,
+    Url::parse(&format!("{discord_base}/revoke"))?,
   )?;
   let store = MemoryTokenStore::new(None);
-  super::perform_cli_login(&oauth, &store, None, true, &mut reader, &mut writer).await?;
+  super::perform_cli_login(&discord, &store, None, true, &mut reader, &mut writer).await?;
   assert!(store.load()?.is_some());
 
   // run_event_loop with animations = false and ensure_token failing refresh endpoint.
@@ -1165,7 +1165,7 @@ async fn exercises_login_dispatch_refresh_error_and_config_writer() -> Result<()
     dir.path(),
     &err_base,
     &gql,
-    &format!("{err_base}/oauth"),
+    &format!("{err_base}/discord"),
     GraphicsProtocol::HalfBlocks,
   )?;
   live.state.animations = false;
@@ -1186,7 +1186,7 @@ async fn exercises_login_dispatch_refresh_error_and_config_writer() -> Result<()
 
 #[tokio::test]
 async fn exercises_preview_download_and_config_write_errors() -> Result<()> {
-  let (base, gql, oauth_base, server) = spawn_mock_backend().await?;
+  let (base, gql, discord_base, server) = spawn_mock_backend().await?;
   let dir = tempdir()?;
   let paths = AppPaths {
     config_file: dir.path().join("config.toml"),
@@ -1197,7 +1197,7 @@ async fn exercises_preview_download_and_config_write_errors() -> Result<()> {
     dir.path(),
     &base,
     &gql,
-    &oauth_base,
+    &discord_base,
     GraphicsProtocol::HalfBlocks,
   )?;
 
@@ -1256,13 +1256,13 @@ async fn exercises_preview_download_and_config_write_errors() -> Result<()> {
   live.spawn_load_guilds();
   let mem_store = MemoryTokenStore::new(Some(OAuthTokens::ephemeral("tok")));
   let mut ok_out = Vec::new();
-  super::logout_with_store(&mem_store, Some(&live.ctx.oauth), &mut ok_out).await?;
+  super::logout_with_store(&mem_store, Some(&live.ctx.discord), &mut ok_out).await?;
   assert!(
     super::logout_with_store(&mem_store, None, &mut fail_out)
       .await
       .is_err()
   );
-  assert_io_error_paths(dir.path(), &paths, &live.ctx.oauth, &mem_store).await?;
+  assert_io_error_paths(dir.path(), &paths, &live.ctx.discord, &mem_store).await?;
   for _ in 0..4 {
     drop(tokio::time::timeout(Duration::from_secs(2), msg_rx.recv()).await);
   }
@@ -1274,7 +1274,7 @@ async fn exercises_preview_download_and_config_write_errors() -> Result<()> {
 async fn assert_io_error_paths(
   dir: &std::path::Path,
   paths: &AppPaths,
-  oauth: &DiscordOAuth,
+  discord: &DiscordOAuth,
   mem_store: &MemoryTokenStore,
 ) -> Result<()> {
   let mut fail_out = FailWriter;
@@ -1334,7 +1334,7 @@ async fn assert_io_error_paths(
 
   let mut reader = std::io::Cursor::new(b"\n");
   assert!(
-    super::perform_cli_login(oauth, mem_store, None, true, &mut reader, &mut fail_out)
+    super::perform_cli_login(discord, mem_store, None, true, &mut reader, &mut fail_out)
       .await
       .is_err()
   );
@@ -1500,4 +1500,354 @@ fn all_sample_effects() -> Vec<Effect> {
     Effect::SubmitCallback("http://127.0.0.1/callback".to_owned()),
     Effect::StartLogin { headless: true },
   ]
+}
+
+struct FailingDriver {
+  fail_on: &'static str,
+}
+
+impl TerminalDriver for FailingDriver {
+  fn enter(&mut self) -> Result<()> {
+    if self.fail_on == "enter" {
+      anyhow::bail!("enter failed");
+    }
+    Ok(())
+  }
+  fn exit(&mut self) -> Result<()> {
+    Ok(())
+  }
+  fn poll_event(&mut self, _timeout: Duration) -> Result<Option<Event>> {
+    if self.fail_on == "poll" {
+      anyhow::bail!("poll failed");
+    }
+    Ok(Some(press_event(KeyCode::Char('q'))))
+  }
+  fn draw(&mut self, _state: &AppState, _preview: Option<&HalfBlockGrid>) -> Result<UiLayout> {
+    if self.fail_on == "draw" {
+      anyhow::bail!("draw failed");
+    }
+    Ok(UiLayout {
+      preview_rect: Some(Rect::new(0, 0, 8, 4)),
+    })
+  }
+  fn emit_overlay(&mut self, _col: u16, _row: u16, _sequence: &str) -> Result<()> {
+    if self.fail_on == "overlay" {
+      anyhow::bail!("overlay failed");
+    }
+    Ok(())
+  }
+  fn clear_overlay(&mut self) -> Result<()> {
+    Ok(())
+  }
+}
+
+struct FailAfterWriter {
+  fail_on: Option<&'static str>,
+  fail_flush: bool,
+}
+
+impl std::io::Write for FailAfterWriter {
+  fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+    if let Some(needle) = self.fail_on
+      && String::from_utf8_lossy(buf).contains(needle)
+    {
+      return Err(std::io::Error::other("write failed"));
+    }
+    Ok(buf.len())
+  }
+  fn flush(&mut self) -> std::io::Result<()> {
+    if self.fail_flush {
+      return Err(std::io::Error::other("flush failed"));
+    }
+    Ok(())
+  }
+}
+
+struct FailReader;
+impl std::io::Read for FailReader {
+  fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+    Err(std::io::Error::other("read failed"))
+  }
+}
+impl std::io::BufRead for FailReader {
+  fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+    Err(std::io::Error::other("read failed"))
+  }
+  fn consume(&mut self, _amt: usize) {}
+  fn read_line(&mut self, _buf: &mut String) -> std::io::Result<usize> {
+    Err(std::io::Error::other("read_line failed"))
+  }
+}
+
+#[derive(Debug)]
+struct FailTokenStore;
+impl crate::auth::TokenStore for FailTokenStore {
+  fn backend_name(&self) -> &'static str {
+    "failing-store"
+  }
+  fn load(&self) -> Result<Option<OAuthTokens>, crate::auth::StoreError> {
+    Ok(None)
+  }
+  fn save(&self, _tokens: &OAuthTokens) -> Result<(), crate::auth::StoreError> {
+    Err(crate::auth::StoreError::Failed("save failed".to_owned()))
+  }
+  fn clear(&self) -> Result<(), crate::auth::StoreError> {
+    Err(crate::auth::StoreError::Failed("clear failed".to_owned()))
+  }
+}
+
+#[tokio::test]
+async fn exercises_remaining_runtime_error_and_driver_branches() -> Result<()> {
+  let (base, gql, discord_base, server) = spawn_mock_backend().await?;
+  let dir = tempdir()?;
+  let mut live = make_session(
+    dir.path(),
+    &base,
+    &gql,
+    &discord_base,
+    GraphicsProtocol::Kitty,
+  )?;
+
+  // Missing token and empty frame guards.
+  live.ctx.tokens = None;
+  assert!(live.ensure_token().await.is_none());
+  let empty_emote = DecodedEmote {
+    width: 2,
+    height: 2,
+    frames: vec![],
+  };
+  assert!(
+    build_halfblocks(
+      Some(&empty_emote),
+      &live.anim_clock,
+      GraphicsProtocol::HalfBlocks
+    )
+    .is_none()
+  );
+
+  // FailingDriver covers enter/draw/overlay/poll error propagation in run_tui_session/run_event_loop.
+  live.preview_emote = Some(sample_decoded());
+  for fail_on in ["enter", "draw", "overlay", "poll"] {
+    let (msg_tx, mut msg_rx) = mpsc::unbounded_channel();
+    let (_watch_tx, mut watch_rx) = mpsc::unbounded_channel();
+    live.msg_tx = msg_tx;
+    let mut drv = FailingDriver { fail_on };
+    if fail_on == "enter" {
+      let ctx = make_session(
+        dir.path(),
+        &base,
+        &gql,
+        &discord_base,
+        GraphicsProtocol::Kitty,
+      )?
+      .ctx;
+      assert!(run_tui_session(ctx, &mut drv).await.is_err());
+    } else {
+      assert!(
+        super::run_event_loop(&mut live, &mut drv, &mut msg_rx, &mut watch_rx)
+          .await
+          .is_err()
+      );
+    }
+  }
+
+  // Emit overlay with zero-size rect produces empty sequence? Also hit flush/write failure arms.
+  let mut second_write_fail = super::CrosstermDriver::with_writer(FailAfterWriter {
+    fail_on: Some("SEQ"),
+    fail_flush: false,
+  })?;
+  assert!(second_write_fail.emit_overlay(1, 1, "SEQ").is_err());
+  let mut flush_fail = super::CrosstermDriver::with_writer(FailAfterWriter {
+    fail_on: None,
+    fail_flush: true,
+  })?;
+  assert!(flush_fail.emit_overlay(1, 1, "SEQ").is_err());
+  assert!(flush_fail.clear_overlay().is_err());
+  // Zero-size decoded frame produces empty native preview sequence (false branch of `!seq.is_empty()`).
+  live.preview_emote = Some(DecodedEmote {
+    width: 0,
+    height: 0,
+    frames: vec![EmoteFrame {
+      rgba: vec![],
+      delay_ms: 40,
+    }],
+  });
+  let mut noop_drv = FailingDriver { fail_on: "none" };
+  emit_native_preview(&mut noop_drv, &live, Rect::new(0, 0, 0, 0))?;
+
+  exercise_cli_and_callback_error_branches(dir.path(), &base, &gql, &discord_base).await?;
+  server.abort();
+  Ok(())
+}
+
+async fn exercise_cli_and_callback_error_branches(
+  dir: &std::path::Path,
+  base: &str,
+  gql: &str,
+  discord_base: &str,
+) -> Result<()> {
+  let dir_paths = AppPaths {
+    config_file: dir.to_path_buf(),
+    config_dir: dir.to_path_buf(),
+    cache_dir: dir.join("cache"),
+  };
+  let mut out = Vec::new();
+  assert!(
+    handle_config_command(
+      ConfigAction::Init {
+        api_base_url: base.to_owned(),
+        discord_app_id: "123456789012345678".to_owned(),
+        redirect_port: None,
+      },
+      &dir_paths,
+      &mut out,
+    )
+    .is_err()
+  );
+  assert!(
+    super::logout_with_store(&FailTokenStore, None, &mut out)
+      .await
+      .is_err()
+  );
+  let bad_login = Cli {
+    config: Some(dir.to_path_buf()),
+    api_base_url: None,
+    discord_app_id: None,
+    redirect_port: None,
+    graphics: None,
+    no_animation: false,
+    token: None,
+    guild: None,
+    command: Some(Command::Login { headless: true }),
+  };
+  assert!(
+    super::dispatch_cli_with_io(bad_login, &mut std::io::Cursor::new(b""), &mut out)
+      .await
+      .is_err()
+  );
+  let bad_ctx_cli = Cli {
+    config: Some(dir.to_path_buf()),
+    api_base_url: None,
+    discord_app_id: None,
+    redirect_port: None,
+    graphics: None,
+    no_animation: false,
+    token: None,
+    guild: None,
+    command: None,
+  };
+  let Err(_) = super::build_session_context(&bad_ctx_cli, dir_paths) else {
+    anyhow::bail!("expected directory config to fail");
+  };
+  exercise_login_io_errors(discord_base, &mut out).await?;
+  let (msg_tx, mut msg_rx) = mpsc::unbounded_channel();
+  let mut live = make_session(dir, base, gql, discord_base, GraphicsProtocol::HalfBlocks)?;
+  live.msg_tx = msg_tx;
+  live.pending_oauth = Some((
+    PkcePair::generate()?,
+    Url::parse("http://127.0.0.1:8123/callback")?,
+  ));
+  live.spawn_submit_callback("http://127.0.0.1:8123/callback?code=ok&state=wrong".to_owned());
+  assert!(matches!(
+    tokio::time::timeout(Duration::from_secs(2), msg_rx.recv()).await?,
+    Some(AsyncMsg::Error { .. })
+  ));
+  live.spawn_load_guilds();
+  assert!(matches!(
+    tokio::time::timeout(Duration::from_secs(2), msg_rx.recv()).await?,
+    Some(AsyncMsg::Guilds(_))
+  ));
+  Ok(())
+}
+
+async fn exercise_login_io_errors(discord_base: &str, out: &mut Vec<u8>) -> Result<()> {
+  let busy = TcpListener::bind(("127.0.0.1", 0)).await?;
+  let busy_port = busy.local_addr()?.port();
+  let discord = DiscordOAuth::with_endpoints(
+    "123456789012345678",
+    Url::parse(&format!("{discord_base}/authorize"))?,
+    Url::parse(&format!("{discord_base}/token"))?,
+    Url::parse(&format!("{discord_base}/revoke"))?,
+  )?;
+  assert!(
+    super::perform_cli_login(
+      &discord,
+      &FailTokenStore,
+      Some(busy_port),
+      true,
+      &mut std::io::Cursor::new(b""),
+      out,
+    )
+    .await
+    .is_err()
+  );
+  let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
+  drop(cancel_tx);
+  let (msg_tx_unused, _msg_rx_unused) = mpsc::unbounded_channel();
+  let Err(_) =
+    super::run_login_flow(&discord, Some(busy_port), true, &msg_tx_unused, cancel_rx).await
+  else {
+    anyhow::bail!("expected busy port login flow to fail");
+  };
+  drop(busy);
+  for mut w in [
+    FailAfterWriter {
+      fail_on: Some("Paste"),
+      fail_flush: false,
+    },
+    FailAfterWriter {
+      fail_on: None,
+      fail_flush: true,
+    },
+  ] {
+    assert!(
+      super::perform_cli_login(
+        &discord,
+        &FailTokenStore,
+        None,
+        true,
+        &mut FailReader,
+        &mut w,
+      )
+      .await
+      .is_err()
+    );
+  }
+  assert!(
+    super::perform_cli_login(&discord, &FailTokenStore, None, true, &mut FailReader, out)
+      .await
+      .is_err()
+  );
+  let shared = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+  let (mut sw, mut sr) = (
+    SharedWriter(Arc::clone(&shared)),
+    SharedReader(Arc::clone(&shared)),
+  );
+  assert!(
+    super::perform_cli_login(&discord, &FailTokenStore, None, true, &mut sr, &mut sw)
+      .await
+      .is_err()
+  );
+  let bad_discord = DiscordOAuth::with_endpoints(
+    "123456789012345678",
+    Url::parse(&format!("{discord_base}/authorize"))?,
+    Url::parse(&format!("{discord_base}/missing-token"))?,
+    Url::parse(&format!("{discord_base}/revoke"))?,
+  )?;
+  if let Ok(mut guard) = shared.lock() {
+    guard.clear();
+  }
+  assert!(
+    super::perform_cli_login(
+      &bad_discord,
+      &MemoryTokenStore::new(None),
+      None,
+      true,
+      &mut sr,
+      &mut sw,
+    )
+    .await
+    .is_err()
+  );
+  Ok(())
 }

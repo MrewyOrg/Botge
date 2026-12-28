@@ -28,11 +28,11 @@ pub const OAUTH_SCOPE: &str = "identify";
 /// Default keyring service name shared across deployments.
 pub const KEYRING_SERVICE: &str = "org.mrewyorg.botge-tui";
 /// Discord `OAuth2` authorization page URL.
-pub const DISCORD_AUTHORIZE_URL: &str = "https://discord.com/oauth2/authorize";
+pub const DISCORD_LOGIN_ENDPOINT: &str = "https://discord.com/oauth2/authorize";
 /// Discord `OAuth2` token endpoint URL.
-pub const DISCORD_TOKEN_URL: &str = "https://discord.com/api/v10/oauth2/token";
+pub const DISCORD_EXCHANGE_ENDPOINT: &str = "https://discord.com/api/v10/oauth2/token";
 /// Discord `OAuth2` token revocation URL.
-pub const DISCORD_REVOKE_URL: &str = "https://discord.com/api/v10/oauth2/token/revoke";
+pub const DISCORD_REVOKE_ENDPOINT: &str = "https://discord.com/api/v10/oauth2/token/revoke";
 /// Default early-renewal margin before access token expiration (seconds).
 pub const TOKEN_REFRESH_MARGIN_SECS: u64 = 30;
 /// Maximum response body accepted from Discord token endpoints (64 KiB).
@@ -689,11 +689,11 @@ pub struct DiscordOAuth {
   /// Discord application ID.
   application_id: String,
   /// Authorization page endpoint.
-  authorize_url: Url,
+  login_endpoint: Url,
   /// Token exchange/refresh endpoint.
-  token_url: Url,
+  exchange_endpoint: Url,
   /// Token revocation endpoint.
-  revoke_url: Url,
+  revoke_endpoint: Url,
   /// Bounded HTTP client (no redirects, 20 s timeout).
   http: Client,
 }
@@ -705,10 +705,15 @@ impl DiscordOAuth {
   ///
   /// Returns an error if the HTTP client cannot be constructed.
   pub fn new(application_id: impl Into<String>) -> Result<Self> {
-    let authorize_url = Url::parse(DISCORD_AUTHORIZE_URL).context("Invalid authorize URL")?;
-    let token_url = Url::parse(DISCORD_TOKEN_URL).context("Invalid token URL")?;
-    let revoke_url = Url::parse(DISCORD_REVOKE_URL).context("Invalid revoke URL")?;
-    Self::with_endpoints(application_id, authorize_url, token_url, revoke_url)
+    let login_endpoint = Url::parse(DISCORD_LOGIN_ENDPOINT).context("Invalid authorize URL")?;
+    let exchange_endpoint = Url::parse(DISCORD_EXCHANGE_ENDPOINT).context("Invalid token URL")?;
+    let revoke_endpoint = Url::parse(DISCORD_REVOKE_ENDPOINT).context("Invalid revoke URL")?;
+    Self::with_endpoints(
+      application_id,
+      login_endpoint,
+      exchange_endpoint,
+      revoke_endpoint,
+    )
   }
 
   /// Creates a client with explicit endpoints (used by loopback integration tests).
@@ -718,9 +723,9 @@ impl DiscordOAuth {
   /// Returns an error if the HTTP client cannot be constructed.
   pub fn with_endpoints(
     application_id: impl Into<String>,
-    authorize_url: Url,
-    token_url: Url,
-    revoke_url: Url,
+    login_endpoint: Url,
+    exchange_endpoint: Url,
+    revoke_endpoint: Url,
   ) -> Result<Self> {
     let http = Client::builder()
       .redirect(Policy::none())
@@ -730,9 +735,9 @@ impl DiscordOAuth {
       .context("Failed to build OAuth HTTP client")?;
     Ok(Self {
       application_id: application_id.into(),
-      authorize_url,
-      token_url,
-      revoke_url,
+      login_endpoint,
+      exchange_endpoint,
+      revoke_endpoint,
       http,
     })
   }
@@ -740,7 +745,7 @@ impl DiscordOAuth {
   /// Builds the authorization URL to open in the user's browser.
   #[must_use]
   pub fn authorization_url(&self, redirect_uri: &Url, pkce: &PkcePair) -> Url {
-    let mut url = self.authorize_url.clone();
+    let mut url = self.login_endpoint.clone();
     url
       .query_pairs_mut()
       .append_pair("response_type", "code")
@@ -802,7 +807,7 @@ impl DiscordOAuth {
     ];
     let response = self
       .http
-      .post(self.revoke_url.clone())
+      .post(self.revoke_endpoint.clone())
       .form(&params)
       .send()
       .await
@@ -823,7 +828,7 @@ impl DiscordOAuth {
   async fn request_tokens(&self, params: &[(&str, &str)], now_secs: u64) -> Result<OAuthTokens> {
     let mut response = self
       .http
-      .post(self.token_url.clone())
+      .post(self.exchange_endpoint.clone())
       .form(params)
       .send()
       .await

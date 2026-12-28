@@ -128,9 +128,9 @@ async fn dispatch_cli_with_io(
     Some(Command::Login { headless }) => {
       let file = load_file_config(&paths.config_file)?;
       let cfg = ResolvedConfig::from_parts(&file, &cli, paths.clone())?;
-      let oauth = DiscordOAuth::new(cfg.discord_application_id.clone())?;
+      let discord = DiscordOAuth::new(cfg.discord_application_id.clone())?;
       let store = default_token_store(&paths.config_dir, &cfg.keyring_account());
-      perform_cli_login(&oauth, &store, cfg.redirect_port, headless, reader, out).await
+      perform_cli_login(&discord, &store, cfg.redirect_port, headless, reader, out).await
     }
     None => {
       let ctx = build_session_context(&cli, paths)?;
@@ -152,7 +152,7 @@ fn build_session_context(cli: &Cli, paths: AppPaths) -> Result<SessionContext> {
     &resolved.paths.config_dir,
     &resolved.keyring_account(),
   ));
-  let oauth = DiscordOAuth::new(resolved.discord_application_id.clone())?;
+  let discord = DiscordOAuth::new(resolved.discord_application_id.clone())?;
   let api = BotgeClient::new(resolved.api_base_url.clone())?;
   let seventv = SevenTvClient::new()?;
   let cache = DiskCache::new(resolved.paths.cache_dir.clone(), DEFAULT_CACHE_LIMIT_BYTES);
@@ -165,7 +165,7 @@ fn build_session_context(cli: &Cli, paths: AppPaths) -> Result<SessionContext> {
   Ok(SessionContext {
     api,
     seventv,
-    oauth,
+    discord,
     cache,
     store,
     config_file: resolved.paths.config_file.clone(),
@@ -262,8 +262,8 @@ pub async fn handle_logout_command(
   let fallback_path = paths.config_dir.join(FALLBACK_TOKEN_FILE);
   if let Ok(cfg) = resolved {
     let store = default_token_store(&paths.config_dir, &cfg.keyring_account());
-    let oauth = DiscordOAuth::new(cfg.discord_application_id).ok();
-    return logout_with_store(&store, oauth.as_ref(), out).await;
+    let discord = DiscordOAuth::new(cfg.discord_application_id).ok();
+    return logout_with_store(&store, discord.as_ref(), out).await;
   }
   let file_store = FileTokenStore::new(fallback_path);
   file_store.clear()?;
@@ -281,11 +281,11 @@ pub async fn handle_logout_command(
 /// Returns an error if clearing the token store or writing confirmation fails.
 async fn logout_with_store(
   store: &dyn TokenStore,
-  oauth: Option<&DiscordOAuth>,
+  discord: Option<&DiscordOAuth>,
   out: &mut impl Write,
 ) -> Result<()> {
   if let Ok(Some(tokens)) = store.load()
-    && let Some(client) = oauth
+    && let Some(client) = discord
   {
     drop(client.revoke_token(&tokens.access_token).await);
   }
@@ -300,7 +300,7 @@ async fn logout_with_store(
 ///
 /// Returns an error if PKCE generation, loopback binding, callback validation, or exchange fails.
 async fn perform_cli_login(
-  oauth: &DiscordOAuth,
+  discord: &DiscordOAuth,
   store: &dyn TokenStore,
   redirect_port: Option<u16>,
   headless: bool,
@@ -309,7 +309,7 @@ async fn perform_cli_login(
 ) -> Result<()> {
   let pkce = PkcePair::generate()?;
   let (listener, redirect_uri) = bind_loopback_listener(redirect_port).await?;
-  let auth_url = oauth.authorization_url(&redirect_uri, &pkce);
+  let auth_url = discord.authorization_url(&redirect_uri, &pkce);
   writeln!(out, "Open this URL to sign in with Discord:\n  {auth_url}")?;
   if !headless {
     drop(open_browser(&auth_url));
@@ -325,7 +325,7 @@ async fn perform_cli_login(
   } else {
     await_loopback_callback(listener, &redirect_uri, pkce.state(), OAUTH_WAIT_LIMIT, rx).await?
   };
-  let tokens = oauth
+  let tokens = discord
     .exchange_code(&code, &redirect_uri, &pkce, OAuthTokens::unix_now()?)
     .await?;
   store.save(&tokens)?;
@@ -492,7 +492,7 @@ pub struct SessionContext {
   /// Public 7TV GraphQL and media client.
   pub seventv: SevenTvClient,
   /// Discord `OAuth2` PKCE client.
-  pub oauth: DiscordOAuth,
+  pub discord: DiscordOAuth,
   /// Bounded on-disk snapshot and media cache.
   pub cache: DiskCache,
   /// Persistent token store (keyring + file fallback or memory mock).
@@ -941,7 +941,7 @@ fn api_err_msg(err: &ApiError) -> AsyncMsg {
 ///
 /// Returns an error if PKCE generation, loopback binding, callback wait, or exchange fails.
 async fn run_login_flow(
-  oauth: &DiscordOAuth,
+  discord: &DiscordOAuth,
   port: Option<u16>,
   headless: bool,
   tx: &mpsc::UnboundedSender<AsyncMsg>,
@@ -949,7 +949,7 @@ async fn run_login_flow(
 ) -> Result<OAuthTokens> {
   let pkce = PkcePair::generate()?;
   let (listener, redirect_uri) = bind_loopback_listener(port).await?;
-  let url = oauth.authorization_url(&redirect_uri, &pkce);
+  let url = discord.authorization_url(&redirect_uri, &pkce);
   drop(tx.send(AsyncMsg::LoginUrl(url.to_string())));
   if !headless {
     drop(open_browser(&url));
@@ -963,7 +963,9 @@ async fn run_login_flow(
   )
   .await?;
   let now = OAuthTokens::unix_now()?;
-  oauth.exchange_code(&code, &redirect_uri, &pkce, now).await
+  discord
+    .exchange_code(&code, &redirect_uri, &pkce, now)
+    .await
 }
 
 /// Fetches raw emote bytes (cache-first) and decodes a bounded preview frame set.
@@ -993,7 +995,7 @@ impl LiveSession {
     if !self.ctx.ephemeral
       && tokens.is_expiring(now, TOKEN_REFRESH_MARGIN_SECS)
       && let Some(refresh) = tokens.refresh_token.as_deref()
-      && let Ok(fresh) = self.ctx.oauth.refresh_tokens(refresh, now).await
+      && let Ok(fresh) = self.ctx.discord.refresh_tokens(refresh, now).await
     {
       drop(self.ctx.store.save(&fresh));
       let access = fresh.access_token.to_string();
@@ -1038,7 +1040,7 @@ impl LiveSession {
   async fn do_logout(&mut self) {
     self.stop_watch();
     if let Some(tokens) = self.ctx.tokens.take() {
-      drop(self.ctx.oauth.revoke_token(&tokens.access_token).await);
+      drop(self.ctx.discord.revoke_token(&tokens.access_token).await);
     }
     if !self.ctx.ephemeral {
       drop(self.ctx.store.clear());
@@ -1056,11 +1058,11 @@ impl LiveSession {
     self.cancel_oauth();
     let (cancel_tx, cancel_rx) = watch::channel(false);
     self.oauth_cancel = Some(cancel_tx);
-    let oauth = self.ctx.oauth.clone();
+    let discord = self.ctx.discord.clone();
     let port = self.ctx.redirect_port;
     let tx = self.msg_tx.clone();
     drop(tokio::spawn(async move {
-      let msg = match run_login_flow(&oauth, port, headless, &tx, cancel_rx).await {
+      let msg = match run_login_flow(&discord, port, headless, &tx, cancel_rx).await {
         Ok(tokens) => AsyncMsg::LoginOk(tokens),
         Err(err) => AsyncMsg::Error {
           oauth_expired: false,
@@ -1079,13 +1081,13 @@ impl LiveSession {
         .set_error("Start login first before pasting a callback URL.");
       return;
     };
-    let oauth = self.ctx.oauth.clone();
+    let discord = self.ctx.discord.clone();
     let tx = self.msg_tx.clone();
     drop(tokio::spawn(async move {
       let res = async {
         let url = Url::parse(raw.trim()).context("Invalid callback URL")?;
         let code = parse_callback_url(&url, &redirect_uri, pkce.state())?;
-        oauth
+        discord
           .exchange_code(&code, &redirect_uri, &pkce, OAuthTokens::unix_now()?)
           .await
       }

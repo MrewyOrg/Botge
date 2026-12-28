@@ -285,7 +285,7 @@ async fn exchanges_refreshes_revokes_and_handles_loopback_callbacks() -> Result<
   });
 
   let base = format!("http://{addr}");
-  let oauth = DiscordOAuth::with_endpoints(
+  let discord = DiscordOAuth::with_endpoints(
     "123456789012345678",
     Url::parse("https://discord.com/oauth2/authorize")?,
     Url::parse(&format!("{base}/token"))?,
@@ -293,15 +293,17 @@ async fn exchanges_refreshes_revokes_and_handles_loopback_callbacks() -> Result<
   )?;
   let redirect = loopback_redirect_uri(4317)?;
   let pkce = PkcePair::generate()?;
-  let auth_url = oauth.authorization_url(&redirect, &pkce);
+  let auth_url = discord.authorization_url(&redirect, &pkce);
   assert!(auth_url.as_str().contains("code_challenge_method=S256"));
 
-  let tokens = oauth.exchange_code("code-1", &redirect, &pkce, 500).await?;
+  let tokens = discord
+    .exchange_code("code-1", &redirect, &pkce, 500)
+    .await?;
   assert_eq!(tokens.access_token.as_str(), "acc-live");
   assert_eq!(tokens.expires_at, 4_100);
-  let renewed = oauth.refresh_tokens("ref-live", 600).await?;
+  let renewed = discord.refresh_tokens("ref-live", 600).await?;
   assert_eq!(renewed.access_token.as_str(), "acc-live");
-  oauth.revoke_token("acc-live").await?;
+  discord.revoke_token("acc-live").await?;
   let revoke_400 = DiscordOAuth::with_endpoints(
     "123456789012345678",
     Url::parse("https://discord.com/oauth2/authorize")?,
@@ -318,13 +320,13 @@ async fn exchanges_refreshes_revokes_and_handles_loopback_callbacks() -> Result<
   assert!(revoke_500.revoke_token("acc-live").await.is_err());
 
   for path in ["/token-429", "/token-400", "/token-500"] {
-    let err_oauth = DiscordOAuth::with_endpoints(
+    let err_discord = DiscordOAuth::with_endpoints(
       "123456789012345678",
       Url::parse("https://discord.com/oauth2/authorize")?,
       Url::parse(&format!("{base}{path}"))?,
       Url::parse(&format!("{base}/revoke"))?,
     )?;
-    assert!(err_oauth.refresh_tokens("r", 0).await.is_err());
+    assert!(err_discord.refresh_tokens("r", 0).await.is_err());
   }
   server.abort();
   Ok(())
