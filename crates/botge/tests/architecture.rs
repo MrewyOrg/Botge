@@ -60,6 +60,7 @@ fn dependency_policy() -> BTreeMap<&'static str, &'static [&'static str]> {
     ("botge-test-support", &["botge-domain"][..]),
     ("botge-pqc", &[][..]),
     ("botge-control", &["botge-pqc"][..]),
+    ("botge-tui", &[][..]),
   ])
 }
 
@@ -155,6 +156,7 @@ fn forbidden_dependencies(name: &str) -> &'static [&'static str] {
       "tokio-tungstenite",
     ],
     "botge-control" => &["axum", "serenity", "songbird", "redb", "tokio-tungstenite"],
+    "botge-tui" => &["axum", "serenity", "songbird", "redb"],
     "botge" => &["redb"],
     _ => &[],
   }
