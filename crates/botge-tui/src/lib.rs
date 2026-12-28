@@ -1,5 +1,8 @@
 //! Terminal client for Botge's bearer-only `/app/v1` API and 7TV discovery.
 
+pub mod api;
 pub mod auth;
+pub mod cache;
 pub mod config;
+pub mod watch;
 pub mod wire;

@@ -37,7 +37,7 @@ url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-axum.workspace = true
+axum = { workspace = true, features = ['ws'] }
 tempfile.workspace = true
 
 [lints]
