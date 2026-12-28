@@ -126,3 +126,16 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Post-Quantum Control-Plane Cryptography**: [Dark PDF](/Botge/papers/botge-pqc.pdf) ·
   [Light PDF](/Botge/papers/botge-pqc-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/pqc/docs/botge-pqc.tex)
+
+### Offline bundle (GitHub Packages)
+
+Every release PR that updates LaTeX specifications, styles, or proof `spec.json` files publishes an
+attested offline bundle containing all 36 PDFs (dark, light, and Christmas variants), all 9 proof
+`spec.json` files, `botge-papers-SHA256SUMS`, and `botge-papers.intoto.jsonl` to
+`ghcr.io/mrewyorg/botge-papers` (tagged `sha-<12>`, `X.Y.Z`, and `latest`):
+
+```sh
+oras pull ghcr.io/mrewyorg/botge-papers:latest
+sha256sum -c botge-papers-SHA256SUMS
+gh attestation verify botge-quantum.pdf --repo MrewyOrg/Botge
+```

@@ -30,6 +30,9 @@ on:
       build-tui:
         type: boolean
         default: false
+      build-papers:
+        type: boolean
+        default: false
       bot-digest:
         type: string
         default: ''
@@ -91,6 +94,12 @@ on:
         type: string
         default: ''
       tui-windows-amd64-sha256:
+        type: string
+        default: ''
+      papers-artifact-id:
+        type: string
+        default: ''
+      papers-archive-sha256:
         type: string
         default: ''
 
@@ -515,6 +524,224 @@ jobs:
               "schemaVersion": 2,
               "mediaType": "application/vnd.oci.image.manifest.v1+json",
               "artifactType": "application/vnd.mrewy.botge-tui.v1",
+              "config": cfg_desc,
+              "layers": layers,
+              "annotations": {
+                  "org.opencontainers.image.source": f"https://github.com/{os.environ['GH_REPO']}",
+                  "org.opencontainers.image.revision": head_sha,
+                  "org.opencontainers.image.version": version,
+              },
+          }).encode()
+          manifest_digest = f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+          tags = [f"sha-{head_sha[:12]}", version, "latest"]
+          for tag in tags:
+              m_req = urllib.request.Request(
+                  f"https://ghcr.io/v2/{package}/manifests/{tag}",
+                  method="PUT",
+                  data=manifest,
+                  headers={
+                      "Authorization": f"Bearer {tok}",
+                      "Content-Type": "application/vnd.oci.image.manifest.v1+json",
+                  },
+              )
+              with urllib.request.urlopen(m_req, timeout=30):
+                  pass
+          summary = pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary.open("a", encoding="utf-8") as fh:
+              fh.write(
+                  f"Published `ghcr.io/{package}` tags {', '.join(tags)} (`{manifest_digest}`)\n\n"
+              )
+          PY
+
+      - name: Download botge-papers archive
+        if: inputs.build-papers
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.papers-artifact-id }}
+          path: ${{ runner.temp }}/botge-papers
+
+      - name: Verify and unpack botge-papers archive
+        if: inputs.build-papers
+        env:
+          PAPERS_ARCHIVE_SHA256: ${{ inputs.papers-archive-sha256 }}
+        working-directory: ${{ runner.temp }}/botge-papers
+        run: |
+          if [[ ! "$PAPERS_ARCHIVE_SHA256" =~ ^[a-f0-9]{64}$ ]]; then
+            echo 'The qualified build did not return a valid botge-papers archive digest.' >&2
+            exit 1
+          fi
+          archive_hash=$(sha256sum botge-papers.tar | cut -d ' ' -f 1)
+          if [[ "$archive_hash" != "$PAPERS_ARCHIVE_SHA256" ]]; then
+            echo 'The downloaded botge-papers archive does not match the qualified build.' >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import tarfile
+
+          member_re = re.compile(r"^(?:botge-[a-z0-9-]+\.(?:pdf|json)|botge-papers-SHA256SUMS)$")
+          files_dir = pathlib.Path("files")
+          files_dir.mkdir(parents=True, exist_ok=True)
+          seen: set[str] = set()
+          sums_bytes: bytes | None = None
+
+          with tarfile.open("botge-papers.tar", "r:") as tf:
+              for member in tf.getmembers():
+                  name = member.name
+                  if not member.isfile() or not member_re.fullmatch(name):
+                      raise SystemExit(f"Unexpected archive member: {name!r}")
+                  if name in seen:
+                      raise SystemExit(f"Duplicate archive member: {name!r}")
+                  seen.add(name)
+                  src = tf.extractfile(member)
+                  if src is None:
+                      raise SystemExit(f"Unreadable archive member: {name!r}")
+                  data = src.read()
+                  if name == "botge-papers-SHA256SUMS":
+                      sums_bytes = data
+                      pathlib.Path(name).write_bytes(data)
+                  else:
+                      (files_dir / name).write_bytes(data)
+
+          if sums_bytes is None:
+              raise SystemExit("Archive is missing botge-papers-SHA256SUMS.")
+
+          listed: set[str] = set()
+          for line in sums_bytes.decode("utf-8").splitlines():
+              parts = line.split("  ", 1)
+              if len(parts) != 2 or not re.fullmatch(r"[a-f0-9]{64}", parts[0]):
+                  raise SystemExit(f"Malformed checksum line: {line!r}")
+              listed.add(parts[1])
+
+          unpacked = {p.name for p in files_dir.iterdir() if p.is_file()}
+          if listed != unpacked:
+              raise SystemExit("Checksum manifest does not match unpacked botge-papers files.")
+
+          pdfs = sorted(name for name in unpacked if name.endswith(".pdf"))
+          specs = sorted(name for name in unpacked if name.endswith(".json"))
+          if len(pdfs) < 36 or len(pdfs) % 3 != 0 or len(specs) < 9:
+              raise SystemExit(
+                  f"Unexpected botge-papers counts: {len(pdfs)} PDFs, {len(specs)} specs."
+              )
+          PY
+          (cd files && sha256sum -c ../botge-papers-SHA256SUMS)
+
+      - name: Attest botge-papers bundle
+        id: attest-papers
+        if: inputs.build-papers
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/botge-papers/files/botge-*
+
+      - name: Publish botge-papers OCI artifact to GHCR
+        if: inputs.build-papers
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE_PATH: ${{ steps.attest-papers.outputs.bundle-path }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        working-directory: ${{ runner.temp }}/botge-papers
+        run: |
+          cp "$BUNDLE_PATH" botge-papers.intoto.jsonl
+          version=$(
+            gh api "repos/$GITHUB_REPOSITORY/contents/Cargo.toml?ref=$HEAD_SHA" \
+              --header 'Accept: application/vnd.github.raw+json' |
+              sed -n '/^\[workspace\.package\]$/,/^\[/{s/^version = '\''\([^'\'']*\)'\''$/\1/p}'
+          )
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Cargo.toml has no X.Y.Z workspace version: '$version'" >&2
+            exit 1
+          }
+          RELEASE_VERSION="$version" python3 - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["GH_REPO"].lower()
+          package = f"{repo.split('/')[0]}/botge-papers"
+          gh_token = os.environ["GH_TOKEN"]
+          head_sha = os.environ["HEAD_SHA"]
+          version = os.environ["RELEASE_VERSION"]
+          basic = base64.b64encode(f"x-access-token:{gh_token}".encode()).decode()
+
+          tok_req = urllib.request.Request(
+              f"https://ghcr.io/token?service=ghcr.io&scope=repository:{package}:pull,push",
+              headers={"Authorization": f"Basic {basic}"},
+          )
+          with urllib.request.urlopen(tok_req, timeout=30) as resp:
+              tok = json.loads(resp.read())["token"]
+
+          def upload_blob(data: bytes, media_type: str, title: str | None = None) -> dict:
+              digest = f"sha256:{hashlib.sha256(data).hexdigest()}"
+              blob_url = f"https://ghcr.io/v2/{package}/blobs/{digest}"
+              head_req = urllib.request.Request(
+                  blob_url, method="HEAD", headers={"Authorization": f"Bearer {tok}"}
+              )
+              exists = False
+              try:
+                  with urllib.request.urlopen(head_req, timeout=30):
+                      exists = True
+              except urllib.error.HTTPError as err:
+                  if err.code != 404:
+                      raise
+              if not exists:
+                  init_req = urllib.request.Request(
+                      f"https://ghcr.io/v2/{package}/blobs/uploads/",
+                      method="POST",
+                      data=b"",
+                      headers={"Authorization": f"Bearer {tok}"},
+                  )
+                  with urllib.request.urlopen(init_req, timeout=30) as resp:
+                      loc = resp.headers["Location"]
+                  put_url = loc if loc.startswith("http") else f"https://ghcr.io{loc}"
+                  sep = "&" if "?" in put_url else "?"
+                  put_req = urllib.request.Request(
+                      f"{put_url}{sep}digest={digest}",
+                      method="PUT",
+                      data=data,
+                      headers={
+                          "Authorization": f"Bearer {tok}",
+                          "Content-Type": "application/octet-stream",
+                          "Content-Length": str(len(data)),
+                      },
+                  )
+                  with urllib.request.urlopen(put_req, timeout=60):
+                      pass
+              desc = {"mediaType": media_type, "digest": digest, "size": len(data)}
+              if title is not None:
+                  desc["annotations"] = {"org.opencontainers.image.title": title}
+              return desc
+
+          cfg_desc = upload_blob(b"{}", "application/vnd.oci.empty.v1+json")
+          files: list[tuple[pathlib.Path, str, str]] = []
+          for path in sorted(pathlib.Path("files").iterdir()):
+              if path.suffix == ".pdf":
+                  mt = "application/pdf"
+              elif path.suffix == ".json":
+                  mt = "application/json"
+              else:
+                  raise SystemExit(f"Unsupported payload extension: {path.name}")
+              files.append((path, path.name, mt))
+          files.append(
+              (pathlib.Path("botge-papers-SHA256SUMS"), "botge-papers-SHA256SUMS", "text/plain")
+          )
+          files.append(
+              (
+                  pathlib.Path("botge-papers.intoto.jsonl"),
+                  "botge-papers.intoto.jsonl",
+                  "application/vnd.in-toto+json",
+              )
+          )
+          layers = [upload_blob(src.read_bytes(), mt, title) for src, title, mt in files]
+          manifest = json.dumps({
+              "schemaVersion": 2,
+              "mediaType": "application/vnd.oci.image.manifest.v1+json",
+              "artifactType": "application/vnd.mrewy.botge-papers.v1",
               "config": cfg_desc,
               "layers": layers,
               "annotations": {
