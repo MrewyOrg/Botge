@@ -27,6 +27,9 @@ on:
       build-control:
         type: boolean
         default: false
+      build-tui:
+        type: boolean
+        default: false
       bot-digest:
         type: string
         default: ''
@@ -64,6 +67,30 @@ on:
         type: string
         default: ''
       control-arm64-sha256:
+        type: string
+        default: ''
+      tui-linux-amd64-artifact-id:
+        type: string
+        default: ''
+      tui-linux-amd64-sha256:
+        type: string
+        default: ''
+      tui-linux-arm64-artifact-id:
+        type: string
+        default: ''
+      tui-linux-arm64-sha256:
+        type: string
+        default: ''
+      tui-macos-arm64-artifact-id:
+        type: string
+        default: ''
+      tui-macos-arm64-sha256:
+        type: string
+        default: ''
+      tui-windows-amd64-artifact-id:
+        type: string
+        default: ''
+      tui-windows-amd64-sha256:
         type: string
         default: ''
 
@@ -319,6 +346,202 @@ jobs:
           summary = pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"])
           with summary.open("a", encoding="utf-8") as fh:
               fh.write(f"Published `ghcr.io/{package}` tags {', '.join(tags)} (`{manifest_digest}`)\n\n")
+          PY
+
+      - name: Download botge-tui linux-amd64 artifact
+        if: inputs.build-tui
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.tui-linux-amd64-artifact-id }}
+          path: ${{ runner.temp }}/botge-tui/bin
+
+      - name: Download botge-tui linux-arm64 artifact
+        if: inputs.build-tui
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.tui-linux-arm64-artifact-id }}
+          path: ${{ runner.temp }}/botge-tui/bin
+
+      - name: Download botge-tui macos-arm64 artifact
+        if: inputs.build-tui
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.tui-macos-arm64-artifact-id }}
+          path: ${{ runner.temp }}/botge-tui/bin
+
+      - name: Download botge-tui windows-amd64 artifact
+        if: inputs.build-tui
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ inputs.tui-windows-amd64-artifact-id }}
+          path: ${{ runner.temp }}/botge-tui/bin
+
+      - name: Verify and hash botge-tui binaries
+        if: inputs.build-tui
+        env:
+          SHA_LINUX_AMD64: ${{ inputs.tui-linux-amd64-sha256 }}
+          SHA_LINUX_ARM64: ${{ inputs.tui-linux-arm64-sha256 }}
+          SHA_MACOS_ARM64: ${{ inputs.tui-macos-arm64-sha256 }}
+          SHA_WINDOWS_AMD64: ${{ inputs.tui-windows-amd64-sha256 }}
+        working-directory: ${{ runner.temp }}/botge-tui/bin
+        run: |
+          chmod 755 botge-tui-linux-amd64 botge-tui-linux-arm64 botge-tui-macos-arm64
+          verify_bin() {
+            local file=$1 expected=$2 actual
+            actual=$(sha256sum "$file" | cut -d ' ' -f 1)
+            if [[ "$actual" != "$expected" ]]; then
+              printf 'Downloaded %s does not match build SHA-256.\n' "$file" >&2
+              exit 1
+            fi
+          }
+          verify_bin botge-tui-linux-amd64 "$SHA_LINUX_AMD64"
+          verify_bin botge-tui-linux-arm64 "$SHA_LINUX_ARM64"
+          verify_bin botge-tui-macos-arm64 "$SHA_MACOS_ARM64"
+          verify_bin botge-tui-windows-amd64.exe "$SHA_WINDOWS_AMD64"
+          sha256sum \
+            botge-tui-linux-amd64 \
+            botge-tui-linux-arm64 \
+            botge-tui-macos-arm64 \
+            botge-tui-windows-amd64.exe \
+            > ../botge-tui-SHA256SUMS
+
+      - name: Attest botge-tui release binaries
+        id: attest-tui
+        if: inputs.build-tui
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/botge-tui/bin/botge-tui-*
+
+      - name: Publish botge-tui OCI artifact to GHCR
+        if: inputs.build-tui
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE_PATH: ${{ steps.attest-tui.outputs.bundle-path }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        working-directory: ${{ runner.temp }}/botge-tui
+        run: |
+          cp "$BUNDLE_PATH" botge-tui.intoto.jsonl
+          version=$(
+            gh api "repos/$GITHUB_REPOSITORY/contents/Cargo.toml?ref=$HEAD_SHA" \
+              --header 'Accept: application/vnd.github.raw+json' |
+              sed -n '/^\[workspace\.package\]$/,/^\[/{s/^version = '\''\([^'\'']*\)'\''$/\1/p}'
+          )
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Cargo.toml has no X.Y.Z workspace version: '$version'" >&2
+            exit 1
+          }
+          RELEASE_VERSION="$version" python3 - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["GH_REPO"].lower()
+          package = f"{repo.split('/')[0]}/botge-tui"
+          gh_token = os.environ["GH_TOKEN"]
+          head_sha = os.environ["HEAD_SHA"]
+          version = os.environ["RELEASE_VERSION"]
+          basic = base64.b64encode(f"x-access-token:{gh_token}".encode()).decode()
+
+          tok_req = urllib.request.Request(
+              f"https://ghcr.io/token?service=ghcr.io&scope=repository:{package}:pull,push",
+              headers={"Authorization": f"Basic {basic}"},
+          )
+          with urllib.request.urlopen(tok_req, timeout=30) as resp:
+              tok = json.loads(resp.read())["token"]
+
+          def upload_blob(data: bytes, media_type: str, title: str | None = None) -> dict:
+              digest = f"sha256:{hashlib.sha256(data).hexdigest()}"
+              blob_url = f"https://ghcr.io/v2/{package}/blobs/{digest}"
+              head_req = urllib.request.Request(
+                  blob_url, method="HEAD", headers={"Authorization": f"Bearer {tok}"}
+              )
+              exists = False
+              try:
+                  with urllib.request.urlopen(head_req, timeout=30):
+                      exists = True
+              except urllib.error.HTTPError as err:
+                  if err.code != 404:
+                      raise
+              if not exists:
+                  init_req = urllib.request.Request(
+                      f"https://ghcr.io/v2/{package}/blobs/uploads/",
+                      method="POST",
+                      data=b"",
+                      headers={"Authorization": f"Bearer {tok}"},
+                  )
+                  with urllib.request.urlopen(init_req, timeout=30) as resp:
+                      loc = resp.headers["Location"]
+                  put_url = loc if loc.startswith("http") else f"https://ghcr.io{loc}"
+                  sep = "&" if "?" in put_url else "?"
+                  put_req = urllib.request.Request(
+                      f"{put_url}{sep}digest={digest}",
+                      method="PUT",
+                      data=data,
+                      headers={
+                          "Authorization": f"Bearer {tok}",
+                          "Content-Type": "application/octet-stream",
+                          "Content-Length": str(len(data)),
+                      },
+                  )
+                  with urllib.request.urlopen(put_req, timeout=60):
+                      pass
+              desc = {"mediaType": media_type, "digest": digest, "size": len(data)}
+              if title is not None:
+                  desc["annotations"] = {"org.opencontainers.image.title": title}
+              return desc
+
+          cfg_desc = upload_blob(b"{}", "application/vnd.oci.empty.v1+json")
+          files = [
+              ("bin/botge-tui-linux-amd64", "botge-tui-linux-amd64", "application/octet-stream"),
+              ("bin/botge-tui-linux-arm64", "botge-tui-linux-arm64", "application/octet-stream"),
+              ("bin/botge-tui-macos-arm64", "botge-tui-macos-arm64", "application/octet-stream"),
+              (
+                  "bin/botge-tui-windows-amd64.exe",
+                  "botge-tui-windows-amd64.exe",
+                  "application/octet-stream",
+              ),
+              ("botge-tui-SHA256SUMS", "botge-tui-SHA256SUMS", "text/plain"),
+              ("botge-tui.intoto.jsonl", "botge-tui.intoto.jsonl", "application/vnd.in-toto+json"),
+          ]
+          layers = [
+              upload_blob(pathlib.Path(src).read_bytes(), mt, title) for src, title, mt in files
+          ]
+          manifest = json.dumps({
+              "schemaVersion": 2,
+              "mediaType": "application/vnd.oci.image.manifest.v1+json",
+              "artifactType": "application/vnd.mrewy.botge-tui.v1",
+              "config": cfg_desc,
+              "layers": layers,
+              "annotations": {
+                  "org.opencontainers.image.source": f"https://github.com/{os.environ['GH_REPO']}",
+                  "org.opencontainers.image.revision": head_sha,
+                  "org.opencontainers.image.version": version,
+              },
+          }).encode()
+          manifest_digest = f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+          tags = [f"sha-{head_sha[:12]}", version, "latest"]
+          for tag in tags:
+              m_req = urllib.request.Request(
+                  f"https://ghcr.io/v2/{package}/manifests/{tag}",
+                  method="PUT",
+                  data=manifest,
+                  headers={
+                      "Authorization": f"Bearer {tok}",
+                      "Content-Type": "application/vnd.oci.image.manifest.v1+json",
+                  },
+              )
+              with urllib.request.urlopen(m_req, timeout=30):
+                  pass
+          summary = pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary.open("a", encoding="utf-8") as fh:
+              fh.write(
+                  f"Published `ghcr.io/{package}` tags {', '.join(tags)} (`{manifest_digest}`)\n\n"
+              )
           PY
 
       - name: Record unchanged VM images

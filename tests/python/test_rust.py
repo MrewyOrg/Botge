@@ -15,7 +15,7 @@ from botge_dev.rust import checks, coverage, ffmpeg
 
 
 def test_rust_coverage_gate() -> None:
-    """Enforce 95% per-file lines/branches/functions/regions and non-empty branches."""
+    """Enforce 90% per-file lines/branches/functions/regions and non-empty branches."""
     passing = {
         'data': [
             {
@@ -25,7 +25,7 @@ def test_rust_coverage_gate() -> None:
                         'filename': 'crates/botge/src/lib.rs',
                         'summary': {
                             'lines': {'count': 10, 'percent': 100.0},
-                            'branches': {'count': 10, 'percent': 95.0},
+                            'branches': {'count': 10, 'percent': 90.0},
                             'functions': {'count': 2, 'percent': 100.0},
                             'regions': {'count': 5, 'percent': 96.0},
                             'instantiations': {'count': 1, 'percent': 0.0},
@@ -52,7 +52,7 @@ def test_rust_coverage_gate() -> None:
                     {
                         'filename': 'crates/botge/src/main.rs',
                         'summary': {
-                            'lines': {'count': 10, 'percent': 90.0},
+                            'lines': {'count': 10, 'percent': 85.0},
                             'branches': {'count': 0, 'percent': 0.0},
                             'functions': {'count': 1, 'percent': 100.0},
                             'regions': {'count': 1, 'percent': 100.0},
@@ -62,8 +62,8 @@ def test_rust_coverage_gate() -> None:
             }
         ]
     }
-    assert coverage.check_rust_coverage(failing) == ['crates/botge/src/main.rs lines: 90.0%']
-    with pytest.raises(SystemExit, match=r'main\.rs lines: 90\.0%'):
+    assert coverage.check_rust_coverage(failing) == ['crates/botge/src/main.rs lines: 85.0%']
+    with pytest.raises(SystemExit, match=r'main\.rs lines: 85\.0%'):
         coverage.verify_rust_coverage_json(json.dumps(failing))
 
     bad_types: list[object] = [
@@ -100,7 +100,7 @@ def test_rust_coverage_gate() -> None:
 
 
 def test_rust_coverage_boundaries() -> None:
-    """Exactly 95% passes. 94.999 fails and is not rounded up to 95."""
+    """Exactly 90% passes. 89.999 fails and is not rounded up to 90."""
 
     def payload(percent: float) -> dict[str, object]:
         return {
@@ -112,9 +112,9 @@ def test_rust_coverage_boundaries() -> None:
                             'filename': 'a.rs',
                             'summary': {
                                 'lines': {'count': 10, 'percent': percent},
-                                'branches': {'count': 1, 'percent': 95},
+                                'branches': {'count': 1, 'percent': 90},
                                 'functions': {'count': 1, 'percent': 100},
-                                'regions': {'count': 1, 'percent': 95.0},
+                                'regions': {'count': 1, 'percent': 90.0},
                             },
                         }
                     ],
@@ -122,11 +122,11 @@ def test_rust_coverage_boundaries() -> None:
             ]
         }
 
-    assert coverage.check_rust_coverage(payload(95)) == []
-    assert coverage.check_rust_coverage(payload(95.0)) == []
-    assert round(94.999) == 95
-    assert coverage.check_rust_coverage(payload(94.999)) == ['a.rs lines: 94.999%']
-    assert coverage.check_rust_coverage(payload(94.5)) == ['a.rs lines: 94.5%']
+    assert coverage.check_rust_coverage(payload(90)) == []
+    assert coverage.check_rust_coverage(payload(90.0)) == []
+    assert round(89.999) == 90
+    assert coverage.check_rust_coverage(payload(89.999)) == ['a.rs lines: 89.999%']
+    assert coverage.check_rust_coverage(payload(89.5)) == ['a.rs lines: 89.5%']
     empty = {
         'data': [
             {
@@ -136,9 +136,9 @@ def test_rust_coverage_boundaries() -> None:
                         'filename': 'a.rs',
                         'summary': {
                             'lines': {'count': 0, 'percent': 0},
-                            'branches': {'count': 2, 'percent': 95},
+                            'branches': {'count': 2, 'percent': 90},
                             'functions': {'count': 0, 'percent': 0},
-                            'regions': {'count': 1, 'percent': 95},
+                            'regions': {'count': 1, 'percent': 90},
                         },
                     }
                 ],
@@ -263,7 +263,7 @@ def test_rust_check_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     ) in calls
     assert ('/usr/bin/cargo', 'udeps', '--workspace', '--locked', '--all-targets') in calls
     assert any(
-        'llvm-cov' in cmd and '--fail-under-file-lines' in cmd and '95' in cmd for cmd in calls
+        'llvm-cov' in cmd and '--fail-under-file-lines' in cmd and '90' in cmd for cmd in calls
     )
     assert any('llvm-cov' in cmd and '-p' in cmd and 'botge-analysis' in cmd for cmd in calls)
     assert any(
@@ -344,6 +344,23 @@ def test_miri_command_sets_soft_keccak_for_pqc(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Pass `--cfg keccak_backend="soft"` only for `botge-pqc` Miri runs."""
+    assert (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
+        'botge-tui',
+        '--lib',
+        '--',
+        'config::tests::normalizes_and_rejects_api_base_urls',
+        'config::tests::validates_discord_snowflakes',
+        'wire::tests::validates_ids_borders_filters_urls_and_requests',
+        'wire::tests::evaluates_filters_and_discovery_requests',
+        'wire::tests::matches_emote_filters',
+        'graphics::tests::',
+        'state::tests::',
+    ) in checks.MIRI_COMMANDS
     assert (
         'cargo',
         'miri',

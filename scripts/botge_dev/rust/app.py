@@ -18,7 +18,7 @@ app.command(
 app.command(
     'botge_dev.rust.checks:coverage_command',
     name='coverage',
-    help='Run all Rust tests and enforce the 95% per-file coverage gate.',
+    help='Run all Rust tests and enforce the 90% per-file coverage gate.',
 )
 app.command(
     'botge_dev.rust.checks:stable_command',

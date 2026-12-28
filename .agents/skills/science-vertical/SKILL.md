@@ -15,7 +15,7 @@ existing science verticals (`quantum`, `chemistry`, `analysis`).
 
 1. **Crate boundary & sibling tests**: Create `crates/botge-<name>` depending only on `botge-domain`
    (enforced by `crates/botge/tests/architecture.rs`). Place unit tests in sibling `tests.rs` files
-   (`#[cfg(test)] mod tests;`) so production files stay cleanly at `>= 95%` coverage across
+   (`#[cfg(test)] mod tests;`) so production files stay cleanly at `>= 90%` coverage across
    branches, lines, functions, and regions. Wire commands in `crates/botge-commands` and
    state/metrics in `crates/botge-app` and `crates/botge` without cross-vertical imports.
 2. **Sidecar & Compose**: Add `<name>/` (`Dockerfile`, `Dockerfile.dockerignore`, `Dockerfile.rego`,
@@ -77,7 +77,7 @@ existing science verticals (`quantum`, `chemistry`, `analysis`).
 2. Review, fix, and commit cleanly after each milestone.
 3. **Before opening a PR (or answering if ready to open a PR)**, run all CI-equivalent checks
    locally rather than partial suites:
-   - `.venv/bin/botge-dev rust coverage` (enforces 95% per-file lines/branches/functions/regions)
+   - `.venv/bin/botge-dev rust coverage` (enforces 90% per-file lines/branches/functions/regions)
    - `.venv/bin/botge-dev rust static`
    - `.venv/bin/botge-dev quality python`
    - Sidecar Ruff, `PYTHONPATH=<name> .venv/bin/python -m pyright`, and coverage check

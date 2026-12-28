@@ -33,17 +33,29 @@ botge-test-support = { path = 'crates/botge-test-support', version = '7.6.1' }
 botge-voice = { path = 'crates/botge-voice', version = '7.6.1' }
 clap = { version = '4', features = ['derive'] }
 chacha20poly1305 = '0.11'
+crossterm = { version = '0.29', features = ['event-stream'] }
+directories = '6'
 ed25519-dalek = '3'
 futures-util = '0.3'
 getrandom = '0.4'
 hex = '0.4'
+image = { version = '0.25', default-features = false, features = ['gif', 'png', 'webp'] }
 jsonc-parser = { version = '0.34', features = ['serde'] }
+keyring = { version = '3', default-features = false, features = [
+  'apple-native',
+  'windows-native',
+  'async-secret-service',
+  'tokio',
+  'crypto-rust'
+] }
 log = '0.4'
 libc = '0.2'
 mimalloc = '3.7.3'
 ml-dsa = { version = '0.1', features = ['zeroize'] }
 ml-kem = { version = '0.3', features = ['zeroize'] }
+open = '5'
 proptest = { version = '1.12', default-features = false, features = ['std'] }
+ratatui = { version = '0.30', default-features = false, features = ['crossterm'] }
 redb = '5.0'
 reqwest = { version = '0.13', default-features = false, features = [
   'json',

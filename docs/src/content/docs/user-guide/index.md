@@ -39,5 +39,6 @@ apps.
 - [iOS & Mac App](/Botge/user-guide/ios-app/)
 - [Android App](/Botge/user-guide/android-app/)
 - [Windows App](/Botge/user-guide/windows-app/)
+- [Terminal App (`botge-tui`)](/Botge/user-guide/tui/)
 - [Science Emotes](/Botge/user-guide/science-emotes/)
 - [Quotes & Server Tools](/Botge/user-guide/quotes-and-tools/)

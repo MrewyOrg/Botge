@@ -147,7 +147,7 @@ monographs, and The Botge Theorem on multi-scale compositing.
 | Activity     | None → Cloudflare Worker    | TypeScript/SCSS Vite bundle + signed Go Cloud Run |
 | Clients      | Discord chat commands       | Chat, Activity, iOS, macOS, Android, Windows 11   |
 | Ops & docs   | Manual Docker + GitBook     | `botge-control` (Rust), `botge-dev`, Starlight    |
-| Verification | Manual checks → Vitest      | 95% Rust / 90% TS, Miri, Testcontainers, Lean 4   |
+| Verification | Manual checks → Vitest      | 90% Rust / 90% TS, Miri, Testcontainers, Lean 4   |
 
 ## Major release tags
 

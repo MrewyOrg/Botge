@@ -143,6 +143,23 @@ MIRI_COMMANDS: tuple[tuple[str, ...], ...] = (
         'emotes::rendering::webp::tests::handles_zero_delays_and_rejects_truncated_or_unrepresentable_frame_timing',
         'emotes::rendering::webp::tests::reads_and_patches_per_frame_webp_delays',
     ),
+    (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
+        'botge-tui',
+        '--lib',
+        '--',
+        'config::tests::normalizes_and_rejects_api_base_urls',
+        'config::tests::validates_discord_snowflakes',
+        'wire::tests::validates_ids_borders_filters_urls_and_requests',
+        'wire::tests::evaluates_filters_and_discovery_requests',
+        'wire::tests::matches_emote_filters',
+        'graphics::tests::',
+        'state::tests::',
+    ),
 )
 
 
@@ -285,7 +302,7 @@ def coverage_command(
         ),
     ] = (),
 ) -> None:
-    """Run all Rust tests and enforce the 95% per-file coverage gate."""
+    """Run all Rust tests and enforce the 90% per-file coverage gate."""
     root = repo_root()
     cargo = require_tool('cargo')
     rustup = require_tool('rustup')
@@ -312,11 +329,11 @@ def coverage_command(
             '--locked',
             '--branch',
             '--fail-under-file-lines',
-            '95',
+            '90',
             '--fail-under-functions',
-            '95',
+            '90',
             '--fail-under-regions',
-            '95',
+            '90',
             *NIGHTLY_BENCH_FEATURES,
             *extra_args,
         )

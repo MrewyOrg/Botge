@@ -29,6 +29,7 @@ jobs:
       robotics: ${{ steps.changes.outputs.release-robotics }}
       orbital: ${{ steps.changes.outputs.release-orbital }}
       control: ${{ steps.changes.outputs.release-control }}
+      tui: ${{ steps.changes.outputs.release-tui }}
       candidates: ${{ steps.candidates.outputs.matrix }}
     steps:
       - name: Checkout repository
@@ -92,8 +93,9 @@ jobs:
       needs.filter-paths.outputs.quantum == 'true' || needs.filter-paths.outputs.chemistry == 'true'
       || needs.filter-paths.outputs.analysis == 'true' || needs.filter-paths.outputs.robotics ==
       'true' || needs.filter-paths.outputs.orbital == 'true' || needs.filter-paths.outputs.control
-      == 'true') && !github.event.pull_request.draft && github.event.pull_request.head.ref == 'dev'
-      && github.event.pull_request.head.repo.full_name == github.repository
+      == 'true' || needs.filter-paths.outputs.tui == 'true') && !github.event.pull_request.draft &&
+      github.event.pull_request.head.ref == 'dev' && github.event.pull_request.head.repo.full_name
+      == github.repository
     uses: $/.github/workflows/_release-build.yml
     permissions:
       contents: read
@@ -109,6 +111,7 @@ jobs:
       build-robotics: ${{ needs.filter-paths.outputs.robotics == 'true' }}
       build-orbital: ${{ needs.filter-paths.outputs.orbital == 'true' }}
       build-control: ${{ needs.filter-paths.outputs.control == 'true' }}
+      build-tui: ${{ needs.filter-paths.outputs.tui == 'true' }}
       candidates: ${{ needs.filter-paths.outputs.candidates }}
 
   deploy:
@@ -121,12 +124,13 @@ jobs:
       == 'true' || needs.filter-paths.outputs.chemistry == 'true' ||
       needs.filter-paths.outputs.analysis == 'true' || needs.filter-paths.outputs.robotics == 'true'
       || needs.filter-paths.outputs.orbital == 'true' || needs.filter-paths.outputs.control ==
-      'true') && needs.build.result == 'success') || (needs.filter-paths.outputs.bot == 'false' &&
-      needs.filter-paths.outputs.activity == 'false' && needs.filter-paths.outputs.quantum ==
-      'false' && needs.filter-paths.outputs.chemistry == 'false' &&
-      needs.filter-paths.outputs.analysis == 'false' && needs.filter-paths.outputs.robotics ==
-      'false' && needs.filter-paths.outputs.orbital == 'false' && needs.filter-paths.outputs.control
-      == 'false' && needs.build.result == 'skipped'))
+      'true' || needs.filter-paths.outputs.tui == 'true') && needs.build.result == 'success') ||
+      (needs.filter-paths.outputs.bot == 'false' && needs.filter-paths.outputs.activity == 'false'
+      && needs.filter-paths.outputs.quantum == 'false' && needs.filter-paths.outputs.chemistry ==
+      'false' && needs.filter-paths.outputs.analysis == 'false' &&
+      needs.filter-paths.outputs.robotics == 'false' && needs.filter-paths.outputs.orbital ==
+      'false' && needs.filter-paths.outputs.control == 'false' && needs.filter-paths.outputs.tui ==
+      'false' && needs.build.result == 'skipped'))
     uses: $/.github/workflows/_release-deploy.yml
     permissions:
       contents: read
@@ -144,6 +148,7 @@ jobs:
       build-robotics: ${{ needs.filter-paths.outputs.robotics == 'true' }}
       build-orbital: ${{ needs.filter-paths.outputs.orbital == 'true' }}
       build-control: ${{ needs.filter-paths.outputs.control == 'true' }}
+      build-tui: ${{ needs.filter-paths.outputs.tui == 'true' }}
       bot-digest: ${{ needs.build.outputs.bot-digest }}
       quantum-digest: ${{ needs.build.outputs.quantum-digest }}
       chemistry-digest: ${{ needs.build.outputs.chemistry-digest }}
@@ -157,3 +162,11 @@ jobs:
       control-amd64-sha256: ${{ needs.build.outputs.control-amd64-sha256 }}
       control-arm64-artifact-id: ${{ needs.build.outputs.control-arm64-artifact-id }}
       control-arm64-sha256: ${{ needs.build.outputs.control-arm64-sha256 }}
+      tui-linux-amd64-artifact-id: ${{ needs.build.outputs.tui-linux-amd64-artifact-id }}
+      tui-linux-amd64-sha256: ${{ needs.build.outputs.tui-linux-amd64-sha256 }}
+      tui-linux-arm64-artifact-id: ${{ needs.build.outputs.tui-linux-arm64-artifact-id }}
+      tui-linux-arm64-sha256: ${{ needs.build.outputs.tui-linux-arm64-sha256 }}
+      tui-macos-arm64-artifact-id: ${{ needs.build.outputs.tui-macos-arm64-artifact-id }}
+      tui-macos-arm64-sha256: ${{ needs.build.outputs.tui-macos-arm64-sha256 }}
+      tui-windows-amd64-artifact-id: ${{ needs.build.outputs.tui-windows-amd64-artifact-id }}
+      tui-windows-amd64-sha256: ${{ needs.build.outputs.tui-windows-amd64-sha256 }}
