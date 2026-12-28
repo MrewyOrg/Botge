@@ -89,4 +89,5 @@ stable `rust-version`:
 `_release-build.yml` smoke-tests `--version` and uploads each binary as an artifact. After
 production approval, `_release-deploy.yml` verifies all four SHA-256 digests, writes
 `botge-tui-SHA256SUMS`, generates a provenance bundle (`botge-tui.intoto.jsonl`) with
-`actions/attest@v4.2.2`, and uploads all six assets to GitHub Release `vX.Y.Z`.
+`actions/attest@v4.2.2`, and publishes all six files as layers in one GHCR OCI package
+(`ghcr.io/mrewyorg/botge-tui`, tagged `sha-<12>`, `X.Y.Z`, and `latest`).

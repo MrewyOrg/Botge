@@ -13,7 +13,8 @@ multiplayer **Guess** game and the **`/emote-compose`** multi-layer builder.
 
 ## Installing
 
-Download the prebuilt binary for your platform from GitHub Releases (`vX.Y.Z`):
+Pull the prebuilt binaries from the single GHCR OCI package (`ghcr.io/mrewyorg/botge-tui`, tagged
+`latest`, `X.Y.Z`, and `sha-<12>`):
 
 | Platform      | Artifact                       |
 | ------------- | ------------------------------ |
@@ -22,9 +23,10 @@ Download the prebuilt binary for your platform from GitHub Releases (`vX.Y.Z`):
 | macOS ARM64   | `botge-tui-macos-arm64`        |
 | Windows AMD64 | `botge-tui-windows-amd64.exe`  |
 
-Verify checksums and GitHub build provenance before running:
+Pull with `oras`, then verify checksums and GitHub build provenance before running:
 
 ```sh
+oras pull ghcr.io/mrewyorg/botge-tui:latest
 sha256sum -c botge-tui-SHA256SUMS --ignore-missing
 gh attestation verify ./botge-tui-linux-amd64 --repo MrewyOrg/Botge
 chmod +x ./botge-tui-linux-amd64

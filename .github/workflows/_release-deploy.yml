@@ -112,7 +112,7 @@ jobs:
       group: botge-production
       cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
       packages: write
       pull-requests: read
       id-token: write
@@ -412,12 +412,13 @@ jobs:
         with:
           subject-path: ${{ runner.temp }}/botge-tui/bin/botge-tui-*
 
-      - name: Publish botge-tui assets to GitHub Release
+      - name: Publish botge-tui OCI artifact to GHCR
         if: inputs.build-tui
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BUNDLE_PATH: ${{ steps.attest-tui.outputs.bundle-path }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         working-directory: ${{ runner.temp }}/botge-tui
         run: |
           cp "$BUNDLE_PATH" botge-tui.intoto.jsonl
@@ -430,23 +431,118 @@ jobs:
             echo "Cargo.toml has no X.Y.Z workspace version: '$version'" >&2
             exit 1
           }
-          tag="v$version"
-          assets=(
-            bin/botge-tui-linux-amd64
-            bin/botge-tui-linux-arm64
-            bin/botge-tui-macos-arm64
-            bin/botge-tui-windows-amd64.exe
-            botge-tui-SHA256SUMS
-            botge-tui.intoto.jsonl
+          RELEASE_VERSION="$version" python3 - <<'PY'
+          import base64
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["GH_REPO"].lower()
+          package = f"{repo.split('/')[0]}/botge-tui"
+          gh_token = os.environ["GH_TOKEN"]
+          head_sha = os.environ["HEAD_SHA"]
+          version = os.environ["RELEASE_VERSION"]
+          basic = base64.b64encode(f"x-access-token:{gh_token}".encode()).decode()
+
+          tok_req = urllib.request.Request(
+              f"https://ghcr.io/token?service=ghcr.io&scope=repository:{package}:pull,push",
+              headers={"Authorization": f"Basic {basic}"},
           )
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" --clobber "${assets[@]}"
-          else
-            gh release create "$tag" --target "$HEAD_SHA" \
-              --title "Botge $tag" --generate-notes "${assets[@]}"
-          fi
-          printf 'Published botge-tui binaries to GitHub Release %s.\n\n' "$tag" \
-            >> "$GITHUB_STEP_SUMMARY"
+          with urllib.request.urlopen(tok_req, timeout=30) as resp:
+              tok = json.loads(resp.read())["token"]
+
+          def upload_blob(data: bytes, media_type: str, title: str | None = None) -> dict:
+              digest = f"sha256:{hashlib.sha256(data).hexdigest()}"
+              blob_url = f"https://ghcr.io/v2/{package}/blobs/{digest}"
+              head_req = urllib.request.Request(
+                  blob_url, method="HEAD", headers={"Authorization": f"Bearer {tok}"}
+              )
+              exists = False
+              try:
+                  with urllib.request.urlopen(head_req, timeout=30):
+                      exists = True
+              except urllib.error.HTTPError as err:
+                  if err.code != 404:
+                      raise
+              if not exists:
+                  init_req = urllib.request.Request(
+                      f"https://ghcr.io/v2/{package}/blobs/uploads/",
+                      method="POST",
+                      data=b"",
+                      headers={"Authorization": f"Bearer {tok}"},
+                  )
+                  with urllib.request.urlopen(init_req, timeout=30) as resp:
+                      loc = resp.headers["Location"]
+                  put_url = loc if loc.startswith("http") else f"https://ghcr.io{loc}"
+                  sep = "&" if "?" in put_url else "?"
+                  put_req = urllib.request.Request(
+                      f"{put_url}{sep}digest={digest}",
+                      method="PUT",
+                      data=data,
+                      headers={
+                          "Authorization": f"Bearer {tok}",
+                          "Content-Type": "application/octet-stream",
+                          "Content-Length": str(len(data)),
+                      },
+                  )
+                  with urllib.request.urlopen(put_req, timeout=60):
+                      pass
+              desc = {"mediaType": media_type, "digest": digest, "size": len(data)}
+              if title is not None:
+                  desc["annotations"] = {"org.opencontainers.image.title": title}
+              return desc
+
+          cfg_desc = upload_blob(b"{}", "application/vnd.oci.empty.v1+json")
+          files = [
+              ("bin/botge-tui-linux-amd64", "botge-tui-linux-amd64", "application/octet-stream"),
+              ("bin/botge-tui-linux-arm64", "botge-tui-linux-arm64", "application/octet-stream"),
+              ("bin/botge-tui-macos-arm64", "botge-tui-macos-arm64", "application/octet-stream"),
+              (
+                  "bin/botge-tui-windows-amd64.exe",
+                  "botge-tui-windows-amd64.exe",
+                  "application/octet-stream",
+              ),
+              ("botge-tui-SHA256SUMS", "botge-tui-SHA256SUMS", "text/plain"),
+              ("botge-tui.intoto.jsonl", "botge-tui.intoto.jsonl", "application/vnd.in-toto+json"),
+          ]
+          layers = [
+              upload_blob(pathlib.Path(src).read_bytes(), mt, title) for src, title, mt in files
+          ]
+          manifest = json.dumps({
+              "schemaVersion": 2,
+              "mediaType": "application/vnd.oci.image.manifest.v1+json",
+              "artifactType": "application/vnd.mrewy.botge-tui.v1",
+              "config": cfg_desc,
+              "layers": layers,
+              "annotations": {
+                  "org.opencontainers.image.source": f"https://github.com/{os.environ['GH_REPO']}",
+                  "org.opencontainers.image.revision": head_sha,
+                  "org.opencontainers.image.version": version,
+              },
+          }).encode()
+          manifest_digest = f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+          tags = [f"sha-{head_sha[:12]}", version, "latest"]
+          for tag in tags:
+              m_req = urllib.request.Request(
+                  f"https://ghcr.io/v2/{package}/manifests/{tag}",
+                  method="PUT",
+                  data=manifest,
+                  headers={
+                      "Authorization": f"Bearer {tok}",
+                      "Content-Type": "application/vnd.oci.image.manifest.v1+json",
+                  },
+              )
+              with urllib.request.urlopen(m_req, timeout=30):
+                  pass
+          summary = pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary.open("a", encoding="utf-8") as fh:
+              fh.write(
+                  f"Published `ghcr.io/{package}` tags {', '.join(tags)} (`{manifest_digest}`)\n\n"
+              )
+          PY
 
       - name: Record unchanged VM images
         env:
