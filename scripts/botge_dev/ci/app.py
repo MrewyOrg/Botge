@@ -38,3 +38,8 @@ app.command(
     name='smoke-sidecar',
     help='Smoke-test a built sidecar container image.',
 )
+app.command(
+    'botge_dev.ci.stage_papers:stage_papers_command',
+    name='stage-papers',
+    help='Stage compiled specification PDFs and proof specs into a verified release tar archive.',
+)

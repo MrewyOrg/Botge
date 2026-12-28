@@ -30,6 +30,9 @@ on:
       build-tui:
         type: boolean
         default: false
+      build-papers:
+        type: boolean
+        default: false
       candidates:
         description: JSON matrix of native candidate builds.
         required: true
@@ -77,6 +80,10 @@ on:
         value: ${{ jobs.build-tui-windows-amd64.outputs.artifact-id }}
       tui-windows-amd64-sha256:
         value: ${{ jobs.build-tui-windows-amd64.outputs.sha256 }}
+      papers-artifact-id:
+        value: ${{ jobs.build-papers.outputs.artifact-id }}
+      papers-archive-sha256:
+        value: ${{ jobs.build-papers.outputs.archive-sha256 }}
 
 permissions:
   contents: read
@@ -551,3 +558,54 @@ jobs:
           target: x86_64-pc-windows-msvc
           platform: windows-amd64
           ext: .exe
+
+  build-papers:
+    name: Build botge-papers bundle
+    if: inputs.build-papers
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      archive-sha256: ${{ steps.stage.outputs.archive-sha256 }}
+    steps:
+      - name: Checkout the tested merge commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install TeX Live and Poppler packages
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update --error-on=any
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends \
+            chktex lacheck latexmk lmodern poppler-utils texlive-latex-extra \
+            texlive-latex-recommended texlive-science
+          for package in aliascnt cleveref darkmode fancyhdr lastpage nag quantikz; do
+            kpsewhich "$package.sty" > /dev/null || {
+              printf 'TeX Live lacks %s.sty\n' "$package" >&2
+              exit 1
+            }
+          done
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Build and audit all specification PDFs
+        run: .venv/bin/botge-dev quality latex --light-out "$RUNNER_TEMP/papers-light"
+
+      - name: Stage deterministic botge-papers archive
+        id: stage
+        run: >-
+          .venv/bin/botge-dev ci stage-papers --light-dir "$RUNNER_TEMP/papers-light" --output
+          "$RUNNER_TEMP/botge-papers.tar" --github-output "$GITHUB_OUTPUT"
+
+      - name: Upload botge-papers archive
+        id: upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: botge-papers-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/botge-papers.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
