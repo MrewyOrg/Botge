@@ -17,7 +17,7 @@ certificates**.
 
 ```mermaid
 flowchart LR
-  tex["quantum2/docs/botge-quantum2.tex"] --> lean["BotgeQuantum2Lean (Part 0 active)"]
+  tex["quantum2/docs/botge-quantum2.tex"] --> lean["BotgeQuantum2Lean (Parts 0–I active)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> quantum2/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -34,9 +34,14 @@ flowchart LR
   formula, and eigenvalue atoms (`thm:q2-spectral-stone-formula`); and atomless continuous spectral
   subspaces, Wiener's Cesàro decay, Hilbert-space finite-rank approximation, and the RAGE theorem
   (`thm:q2-rage-theorem`).
-- **Part I — Continuous Phase Space & Metaplectic Symmetry (Planned)**: Stone–von Neumann
-  uniqueness, Wigner/Husimi/Bargmann–Fock integral transforms, continuous `Mp(2n)`, and Mehler
-  propagator.
+- **Part I — Continuous Phase Space & Metaplectic Symmetry (Active — 4 labels, 7 modules)**:
+  Continuous Weyl–Heisenberg operators, Gaussian vacuum projection, irreducibility, Schur's lemma,
+  multiplicity decomposition, and Stone–von Neumann uniqueness (`thm:q2-stone-von-neumann`);
+  cross-Wigner transform, uncertainty bound, translation/Fourier covariance, and Moyal orthogonality
+  (`thm:q2-wigner-moyal`); Bargmann–Fock holomorphic isometry, reproducing kernel, growth bound, and
+  Husimi Gaussian smoothing (`thm:q2-bargmann-husimi`); and extended metaplectic exact sequence
+  `1 → 𝕋 → Mpᶜ(2n) → Sp(2n, ℝ) → 1`, global Wigner covariance, Mehler group, Maslov sign `(-1)ⁿ`,
+  and harmonic oscillator generator (`thm:q2-metaplectic-mehler`).
 - **Part II — Free Schrödinger Dispersion, Perturbations & Heat Integrals (Planned)**: Fresnel
   kernel, Strichartz estimates, Hardy–Kato–Rellich, Coulomb hydrogen stability, Trotter–Kato, and
   Golden–Thompson.
@@ -54,7 +59,7 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum2Lean.AuditAxioms.texLabels` and
 `quantum2/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum2_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum2/lectures/` (Lectures 1–3 active in Milestone 1).
+`quantum2/lectures/` (Lectures 1–6 active in Milestones 1–2).
 
 ```sh
 uv sync --locked --group dev --group proofs

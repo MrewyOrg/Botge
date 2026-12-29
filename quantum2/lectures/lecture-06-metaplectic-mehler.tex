@@ -1,0 +1,383 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 6 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 6: Continuous Metaplectic Group and Quadratic Propagators},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 6 covering the extended metaplectic exact sequence, Bruhat symplectic generators, global Wigner covariance, the oscillatory Mehler propagator for all real times, Maslov double-cover sign, and the self-adjoint harmonic oscillator generator in Lean 4},%
+  pdfkeywords={metaplectic group, symplectic group, Mehler propagator, Maslov sign, harmonic oscillator, Wigner covariance, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Continuous Metaplectic Group\\and Quadratic Propagators}
+\subtitle{Lecture 6 of 14 \textemdash{} Lifting \texorpdfstring{\( \mathrm{Sp}(2n,\R) \)}{Sp\_2n} and the Oscillatory Mehler Flow}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 6, the capstone of Part I. We connect symplectic geometry to unitary dynamics: every symplectic matrix lifts to a unitary operator on L2 via the extended metaplectic group, Wigner functions evolve exactly along classical symplectic trajectories, and the oscillatory Mehler propagator solves the quantum harmonic oscillator globally for all real times—catching the famous Maslov sign at t = 2 pi.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- Sign Ambiguity & Caustics
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Global Lifts Have Phase Ambiguity and Caustics}{Motivation}
+{\footnotesize
+Classical linear Hamiltonian flows live in the symplectic group \( \mathrm{Sp}(2n, \R) \).
+Trying to quantize \( S \mapsto U_S \) runs into two famous obstructions:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Obstruction 1: Projective Phase}
+      The covariance equation \( U W_{\mathrm{S}}(z) = W_{\mathrm{S}}(Sz) U \) only determines \( U \) up to a unit-modulus scalar \( c \in \mathbb{T} \).
+      After a full classical loop \( R(2\pi) = I \), the quantum state acquires a nontrivial sign \( {(-1)}^n \)!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Obstruction 2: Focal Caustics}
+      The naive Mehler integral kernel contains \( {(\sin t)}^{-n/2} \) and \( \cot t \), which blow up at every integer multiple \( t = k\pi \)—precisely where classical trajectories refocus to a point!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Both obstructions vanish cleanly when we work in the extended metaplectic group \( \mathrm{Mp}^{\mathrm{c}}(2n) \)!}}
+\end{center}
+\botgenote{Connect this back to the finite-dimensional Weil representation from Quantum Book One. On R^{2n} the same projective ambiguity exists, now enriched by real-time focal caustics of the harmonic oscillator at multiples of pi.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: The Extended Metaplectic Group Mp^c(2n)
+%% -------------------------------------------------------------------------
+\begin{frame}{The Extended Metaplectic Group \texorpdfstring{\( \mathrm{Mp}^{\mathrm{c}}(2n) \)}{Mp\_c}}{Definition}
+{\footnotesize
+Define \( \mathrm{Mp}^{\mathrm{c}}(2n) \) as the group of pairs \( M = (U, S) \) with \( U \in \mathcal{U}(L^2(\R^n)) \) and \( S \in \mathrm{Sp}(2n, \R) \) satisfying
+\[
+  U\, W_{\mathrm{S}}(z) = W_{\mathrm{S}}(S z)\, U \qquad \forall z \in \R^{2n}.
+\]
+}\par\vspace{0.16cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.88, >=Stealth]
+  \node[font=\small, text=BotgeFg] (oneL) at (-4.2,0) {\( 1 \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, minimum width=1.1cm, minimum height=0.75cm, font=\small, text=BotgeFg] (T) at (-2.4,0) {\( \mathbb{T} \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, minimum width=2.0cm, minimum height=0.75cm, font=\small, text=BotgeFg] (Mp) at (0,0) {\( \mathrm{Mp}^{\mathrm{c}}(2n) \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.0cm, minimum height=0.75cm, font=\small, text=BotgeFg] (Sp) at (2.8,0) {\( \mathrm{Sp}(2n, \R) \)};
+  \node[font=\small, text=BotgeFg] (oneR) at (4.7,0) {\( 1 \)};
+  \draw[BotgeMuted, line width=0.9pt, ->] (oneL) -- (T);
+  \draw[BotgeWarn, line width=0.9pt, ->] (T) -- node[above, font=\tiny, text=BotgeMuted] {\( c \mapsto (cI, I) \)} (Mp);
+  \draw[BotgeAccent, line width=0.9pt, ->] (Mp) -- node[above, font=\tiny, text=BotgeMuted] {\( \pi \)} (Sp);
+  \draw[BotgeMuted, line width=0.9pt, ->] (Sp) -- (oneR);
+\end{tikzpicture}
+\end{center}
+\vspace{0.10cm}
+\begin{botgedef}{Kernel = Circle (Instant From Schur's Lemma)}
+  If \( \pi(M) = I \), then \( M.U \) commutes with every \( W_{\mathrm{S}}(z) \).
+  By Theorem~1.1~(1), \( M.U = c I \) for some \( c \in \C \); unitarity forces \( \abs{c} = 1 \), so \( c \in \mathbb{T} \)!
+\end{botgedef}
+\botgenote{Instead of working with a double cover first and wrestling with branch cuts, defining the circle-extended metaplectic group makes the group law immediate—just pair multiplication—and turns the kernel check into a two-line application of Schur's lemma from Lecture 4.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Elementary Symplectic Generators (Surjectivity)
+%% -------------------------------------------------------------------------
+\begin{frame}{Surjectivity via Three Elementary Generators}{Bruhat Decomposition}
+{\footnotesize
+Every matrix in \( \mathrm{Sp}(2n, \R) \) is a product of three elementary families, each lifted explicitly by a unitary operator on \( L^2(\R^n) \):
+}\par\vspace{0.14cm}
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Family} & \textbf{Symplectic Matrix \( S \in \mathrm{Sp}(2n, \R) \)} & \textbf{Unitary Lift \( (U\psi)(x) \)} \\
+\midrule
+Quadratic chirp (\( C = C^{\mathsf{T}} \)) & \( \begin{pmatrix} I & 0 \\ C & I \end{pmatrix} \) & \( e^{i\ip{x}{Cx}/2}\, \psi(x) \) \\[8pt]
+Dilation (\( A \in \mathrm{GL}(n, \R) \)) & \( \begin{pmatrix} A & 0 \\ 0 & A^{-\mathsf{T}} \end{pmatrix} \) & \( \abs{\det A}^{-1/2}\, \psi(A^{-1} x) \) \\[8pt]
+Fourier transform & \( J = \begin{pmatrix} 0 & I \\ -I & 0 \end{pmatrix} \) & \( (\mathcal{F}\psi)(x) \) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Exact Sequence Complete (\texttt{MetaplecticExtended.proj\_surjective})}
+  In Lean (\texttt{PhaseSpace/Metaplectic.lean}), block Gaussian elimination factors every \( S \in \mathrm{Sp}(2n, \R) \) into chirps, dilations, and \( J \).
+  Since \( \pi \) is a group homomorphism, \( \pi \) is \textbf{surjective}!
+\end{botgedef}
+\botgenote{Note that this is the exact continuous analogue of the modular generators S, T, and dilation—here lifted to arbitrary dimension n using symmetric matrices C, invertible matrices A, and the unitary Fourier transform.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Exact Global Wigner Covariance
+%% -------------------------------------------------------------------------
+\begin{frame}{Exact Wigner Covariance for All of \texorpdfstring{\( \mathrm{Mp}^{\mathrm{c}}(2n) \)}{Mp\_c}}{Phase-Space Miracle}
+{\footnotesize
+Because any phase \( c \in \mathbb{T} \) cancels in \( W(c\psi, c\varphi) \), the Wigner transform drops down to \( \mathrm{Sp}(2n, \R) \) with \textbf{zero phase loss}:
+}\par\vspace{0.16cm}
+\begin{botgedef}{Metaplectic Wigner Covariance (\texttt{wignerTransform\_metaplectic})}
+  For every \( M \in \mathrm{Mp}^{\mathrm{c}}(2n) \), all \( \psi, \varphi \in L^2(\R^n) \), and all \( z \in \R^{2n} \):
+  \[
+    W(M.U\psi, M.U\varphi)(z) = W(\psi, \varphi)\bigl({\pi(M)}^{-1} z\bigr).
+  \]
+\end{botgedef}
+\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Step 1: Parity Intertwining}
+      Since \( \Pi W_{\mathrm{S}}(z) \Pi = W_{\mathrm{S}}(-z) \), the operator \( \Pi M.U \Pi \) covers the same symplectic matrix \( \pi(M) \).
+      By Schur's lemma, \( M.U \) commutes with \( \Pi \) up to a unit phase \( \alpha \in \mathbb{T} \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Step 2: Kill \( \alpha \) via Moyal}
+      Evaluating \( W(M.U g_0, M.U g_0)(z) = \alpha W(g_0, g_0)(S^{-1} z) \) and integrating against \( W(g_0, g_0) \) gives a strictly positive real number, forcing \( \alpha = 1 \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Appreciate how slick Step 2 is! Instead of checking alpha = 1 separately on chirps, dilations, and Fourier, one single Moyal integral against the strictly positive Gaussian Wigner function forces alpha = 1 universally for every element of the extended metaplectic group.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Harmonic Rotation and the Global Mehler Propagator
+%% -------------------------------------------------------------------------
+\begin{frame}{Harmonic Rotations and the Global Mehler Propagator}{Overcoming Caustics}
+{\footnotesize
+The classical harmonic oscillator \( H_{\mathrm{osc}} = \frac{1}{2}(\norm{p}^2 + \norm{x}^2) \) rotates phase space by
+\[
+  R(t) := \begin{pmatrix} \cos t\, I & \sin t\, I \\ -\sin t\, I & \cos t\, I \end{pmatrix} \in \mathrm{Sp}(2n, \R).
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Generic Branch (\( \sin t \neq 0 \))}
+      With \( k := \lfloor t/\pi \rfloor \) and \( c_t := \cot t \):
+      \[
+        U_{\mathrm{M}}(t) := e^{-i\left(\frac{\pi n}{4} + \frac{\pi n k}{2}\right)}\,
+        \mathcal{C}_{c_t}\, \mathcal{D}_{\sin t}\, \mathcal{F}\, \mathcal{C}_{c_t}.
+      \]
+      Direct block multiplication verifies \( \pi(U_{\mathrm{M}}(t)) = R(t) \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Caustic Branch (\( \sin t = 0 \))}
+      With \( k := \lfloor t/\pi + \tfrac{1}{2} \rfloor \) (so \( t = k\pi \)):
+      \[
+        U_{\mathrm{M}}(k\pi) := e^{-i \pi n k / 2}\, \mathcal{D}_{{(-1)}^k}.
+      \]
+      At \( t = k\pi \), \( R(k\pi) = {(-1)}^k I \), covered cleanly with zero division by zero!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Here is the exact cure for the focal caustic at multiples of pi: replace the singular integral kernel by its global metaplectic factorization into chirp, Fourier, dilation, chirp, and Maslov phase, with the exact signed dilation at sin t = 0.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Exact Ground-State Phase
+%% -------------------------------------------------------------------------
+\begin{frame}{Exact Ground-State Evolution: \texorpdfstring{\( U_{\mathrm{M}}(t) g_0 = e^{-int/2} g_0 \)}{Mehler ground-state phase}}{Key Calculation}
+{\footnotesize
+For \textbf{every} real time \( t \in \R \) (both generic and caustic branches!), the Gaussian ground state evolves purely by phase:
+\[
+  U_{\mathrm{M}}(t)\, g_0 = e^{-i n t / 2}\, g_0.
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Quadratic Cancellation}
+      Applying chirp \( c_t \), Fourier, dilation by \( \sin t \), and chirp \( c_t \) produces exponent
+      \[
+      \begin{aligned}
+        \left(\frac{i}{2}\cot t - \frac{1}{2\sin^2 t\,(1 - i\cot t)}\right)&\norm{x}^2 \\
+        &= -\frac{1}{2}\norm{x}^2.
+      \end{aligned}
+      \]
+      The Gaussian shape is preserved identically!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Maslov Phase Cancellation}
+      Write \( b := \frac{1}{2}(1 - i\cot t) = \frac{e^{i(\pi/2 + k\pi - t)}}{2\abs{\sin t}} \).
+      Taking the principal square root cancels \( e^{-i(\pi/4 + \pi k/2)} \) and \( \abs{\sin t}^{-1/2} \) to leave the exact factor
+      \[
+        e^{-it/2} \quad \text{per coordinate } j = 1,\dots,n!
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out why the Maslov integer floor of t over pi is essential. Without it, the principal branch square root flips sign every time t crosses a multiple of pi. With it, the phase matches e^{-int/2} smoothly for every real number t.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Exact Group Law & Strong Continuity
+%% -------------------------------------------------------------------------
+\begin{frame}{From Projective Law to Exact Strongly Continuous Group}{No Branch-Cut Gluing}
+{\footnotesize
+Once \( U_{\mathrm{M}}(t) g_0 = e^{-int/2} g_0 \) is known for all \( t \in \R \), the entire group law and strong continuity collapse into four lines:
+}\par\vspace{0.14cm}
+\begin{botgedef}{Exact One-Parameter Group Law (\texttt{mehlerOp\_add})}
+  Since \( R(t_1 + t_2) = R(t_1) R(t_2) \), the operator \( {U_{\mathrm{M}}(t_1 + t_2)}^{-1} U_{\mathrm{M}}(t_1) U_{\mathrm{M}}(t_2) \) lies in \( \ker(\pi) = \mathbb{T} \), so it equals \( c I \) for some \( c \in \mathbb{T} \).
+  Evaluate both sides on \( g_0 \):
+  \[
+    c\, g_0 = e^{in(t_1+t_2)/2} e^{-int_1/2} e^{-int_2/2}\, g_0 = g_0 \implies c = 1!
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize
+\textbf{\textcolor{BotgeAccent}{Strong continuity by density:}}
+On every coherent state \( W_{\mathrm{S}}(z) g_0 \), covariance gives
+\[
+  U_{\mathrm{M}}(t)\, W_{\mathrm{S}}(z) g_0 = e^{-int/2}\, W_{\mathrm{S}}\bigl(R(t) z\bigr)\, g_0,
+\]
+which is manifestly continuous in \( t \). Because \( g_0 \) is cyclic (Lecture~4) and \( \norm{U_{\mathrm{M}}(t)} = 1 \), continuity extends to all of \( L^2(\R^n) \)!
+}
+\botgenote{Look how cleanly Lecture 4 pays off here! Cyclicity of the Gaussian vacuum turns strong continuity of the entire unitary group on L2 into continuity of a single smooth phase-space rotation in t.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Maslov Sign & Exact Wigner Rotation
+%% -------------------------------------------------------------------------
+\begin{frame}{Harmonic Wigner Rotation and the Maslov Sign}{Geometric Picture}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgedef}{Exact Rigid Rotation}
+      Applying Theorem~1.4~(2) to \( U_{\mathrm{M}}(t) \) gives
+      \[
+        W\bigl(U_{\mathrm{M}}(t)\psi, U_{\mathrm{M}}(t)\varphi\bigr)(z)
+        = W(\psi, \varphi)\bigl(R(-t) z\bigr)
+      \]
+      for \textbf{every} \( t \in \R \) and every \( \psi, \varphi \in L^2(\R^n) \)!
+    \end{botgedef}
+    \vspace{0.10cm}
+    \begin{botgedef}{Maslov Double-Cover Sign}
+      Evaluating the caustic branch at \( t = 2\pi \) (\( k = 2 \)):
+      \[
+        U_{\mathrm{M}}(2\pi)\psi = e^{-i\pi n}\, \psi = {(-1)}^n \psi.
+      \]
+      For odd \( n \), a \( 2\pi \) phase-space loop returns \( -\psi \), requiring \( 4\pi \) to return to \( +\psi \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.88, >=Stealth]
+      \draw[BotgeMuted, line width=0.6pt, ->] (-2.1,0) -- (2.1,0) node[right, font=\scriptsize, text=BotgeFg] {\( x \)};
+      \draw[BotgeMuted, line width=0.6pt, ->] (0,-1.85) -- (0,1.95) node[above, font=\scriptsize, text=BotgeFg] {\( \xi \)};
+      \draw[BotgeMark, dashed, line width=0.8pt] (0,0) circle (1.35cm);
+      \fill[BotgeAccent] (1.35,0) circle (2.2pt) node[below right, font=\scriptsize, text=BotgeFg] {\( t=0 \)};
+      \fill[BotgeWarn] (0,1.35) circle (2.2pt) node[above right, font=\scriptsize, text=BotgeFg] {\( \pi/2 \)};
+      \fill[BotgeAccent] (-1.35,0) circle (2.2pt) node[below left, font=\scriptsize, text=BotgeFg] {\( \pi \)};
+      \draw[BotgeWarn, line width=1.1pt, ->] (1.3,0.35) arc[start angle=15, end angle=75, radius=1.35cm];
+      \node[font=\tiny, text=BotgeMuted] at (0,-2.1) {at \( t = 2\pi \): \( W \) returns, \( \psi \mapsto {(-1)}^n\psi \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+\end{columns}
+\botgenote{Contrast the Wigner function with the wavefunction at t = 2 pi! The Wigner function returns identically to itself because the phase cancels, while the wavefunction picks up minus one to the n—the exact double-cover signature of the metaplectic group over the symplectic group.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Self-Adjoint Harmonic Oscillator Generator
+%% -------------------------------------------------------------------------
+\begin{frame}{Stone's Theorem Gives \texorpdfstring{\( H_{\mathrm{osc}} \)}{H\_osc} for Free}{Part 0 Meets Part I}
+{\footnotesize
+Feed the strongly continuous unitary group \( {\{U_{\mathrm{M}}(t)\}}_{t \in \R} \) directly into \textbf{Stone's theorem} (Lecture~2):
+}\par\vspace{0.16cm}
+\begin{botgedef}{Self-Adjoint Quantum Harmonic Oscillator (\texttt{harmOscHamiltonian})}
+  Let \( H_{\mathrm{osc}} \) be the infinitesimal generator of \( {\{U_{\mathrm{M}}(t)\}}_{t \in \R} \). Then:
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \( H_{\mathrm{osc}} \) is \textbf{self-adjoint} (no essential self-adjointness proof needed!).
+    \item \( g_0 \in \dom(H_{\mathrm{osc}}) \) because \( \lim_{t \to 0} \frac{U_{\mathrm{M}}(t) g_0 - g_0}{t} = \lim_{t \to 0} \frac{e^{-int/2} - 1}{t}\, g_0 = -i\frac{n}{2}\, g_0 \).
+    \item Exact zero-point energy:
+    \[
+      H_{\mathrm{osc}}\, g_0 = \frac{n}{2}\, g_0.
+    \]
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Notice how cleanly Part 0 and Part I lock together. Instead of proving essential self-adjointness of -Delta + |x|^2 by Hermite-polynomial deficiency indices, Stone's theorem extracts the exact self-adjoint Hamiltonian straight from the global Mehler group and reads off the zero-point energy n/2 from a one-line derivative!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Part I Complete & Lean 4 Audit
+%% -------------------------------------------------------------------------
+\begin{frame}{Part I Complete: Four More Audited Theorems}{Formal Summary}
+{\footnotesize
+Lectures~4\textendash{}6 complete Part~I of Quantum Book~Two (now \textbf{14 proof modules} and \textbf{8 audited theorem labels}):
+}\par\vspace{0.12cm}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Label} & \textbf{Lean Capstone (\texttt{BotgeQuantum2Lean.PhaseSpace.*})} & \textbf{Core Content} \\
+\midrule
+\texttt{thm:q2-stone-von-neumann} & \texttt{thm\_stone\_von\_neumann} & \( P_0 \), Schur, multiplicity, uniqueness \\
+\texttt{thm:q2-wigner-moyal} & \texttt{thm\_wigner\_moyal} & Wigner, covariance, Moyal orthogonality \\
+\texttt{thm:q2-bargmann-husimi} & \texttt{thm\_bargmann\_husimi} & Holomorphic \( \mathcal{B} \), kernel, Husimi \\
+\texttt{thm:q2-metaplectic-mehler} & \texttt{thm\_metaplectic\_mehler} & \( \mathrm{Mp}^{\mathrm{c}}(2n) \), Mehler, Maslov, \( H_{\mathrm{osc}} \) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgelean}{Verification Contract}
+  \raggedright%
+  7 \texttt{PhaseSpace/} modules: \texttt{FourierL2}, \texttt{WeylHeisenberg}, \texttt{StoneVonNeumann}, \texttt{WignerTransform}, \texttt{BargmannHusimi}, \texttt{Metaplectic}, \texttt{Mehler} \textperiodcentered{} \texttt{trustLevel = 0} \textperiodcentered{} standard axioms only.
+\end{botgelean}
+\botgenote{Summarize the complete Part One achievement before transitioning to Part Two. Every single result holds globally on L2 of R^n without handwaving branch cuts or focal caustics.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Part II
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Part II \textemdash{} Dispersion, Hydrogen \& Heat Kernels\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Free Schr\"odinger Fresnel kernel, Strichartz, Hardy\textendash{}Kato\textendash{}Rellich, and Golden\textendash{}Thompson.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-metaplectic-mehler}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{End Part One by looking ahead to Part Two: we leave quadratic flows behind and tackle free Schrodinger dispersion, singular Coulomb potentials with Hardy's inequality, Trotter-Kato product formulas, and the Golden-Thompson trace inequality.}
+\end{frame}
+
+\end{document}

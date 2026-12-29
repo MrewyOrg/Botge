@@ -5,11 +5,10 @@ into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native e
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestone 1 (Part 0):** Lectures 1–3 (`lecture-01` through `lecture-03`) covering all
-  4 registered Part 0 `quantum2/proofs/spec.json` labels.
-- **Planned (Milestones 2–6):** Lectures 4–14 covering continuous phase space, Schrödinger
-  dispersion and Coulomb stability, Weyl–Moyal semiclassical calculus, spectral asymptotics, and the
-  Lookout synthesis.
+- **Active in Milestones 1–2 (Parts 0–I):** Lectures 1–6 (`lecture-01` through `lecture-06`)
+  covering all 8 registered Part 0 and Part I `quantum2/proofs/spec.json` labels.
+- **Planned (Milestones 3–6):** Lectures 7–14 covering Schrödinger dispersion and Coulomb stability,
+  Weyl–Moyal semiclassical calculus, spectral asymptotics, and the Lookout synthesis.
 
 ## Building & Auditing
 
@@ -35,11 +34,20 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
 3. **[Spectral Integrals, Stone's Formula & the RAGE Theorem](lecture-03-spectral-stone-rage.tex)**
    — `thm:q2-spectral-stone-formula`, `thm:q2-rage-theorem`
 
-### Parts I–IV & Lookout (Planned)
+### Part I — Continuous Phase Space, Integral Transforms & Metaplectic Dynamics (Active)
 
-- **Lecture 4:** Continuous Weyl–Heisenberg, CCR & Stone–von Neumann Uniqueness
-- **Lecture 5:** Wigner, Husimi & Bargmann–Fock Integral Transforms
-- **Lecture 6:** Continuous Metaplectic Group `Mp(2n)` & Quadratic Propagators
+- **Lecture 4:**
+  **[Continuous Weyl–Heisenberg, CCR & Stone–von Neumann Uniqueness](lecture-04-weyl-stone-von-neumann.tex)**
+  — `thm:q2-stone-von-neumann`
+- **Lecture 5:**
+  **[Wigner, Husimi & Bargmann–Fock Integral Transforms](lecture-05-wigner-husimi-bargmann.tex)** —
+  `thm:q2-wigner-moyal`, `thm:q2-bargmann-husimi`
+- **Lecture 6:**
+  **[Continuous Metaplectic Group `Mpᶜ(2n)` & Quadratic Propagators](lecture-06-metaplectic-mehler.tex)**
+  — `thm:q2-metaplectic-mehler`
+
+### Parts II–IV & Lookout (Planned)
+
 - **Lecture 7:** Free Schrödinger Propagator, Oscillatory Integrals & Strichartz Estimates
 - **Lecture 8:** Hardy's Inequality, Kato–Rellich & Stability of Hydrogen
 - **Lecture 9:** Trotter–Kato Product Formula, Heat Kernels & Golden–Thompson

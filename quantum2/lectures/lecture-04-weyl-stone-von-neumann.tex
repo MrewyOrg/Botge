@@ -1,0 +1,403 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 4 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 4: Continuous Weyl-Heisenberg, CCR and Stone-von Neumann Uniqueness},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 4 covering the unitary physics Fourier transform, continuous Schrodinger Weyl systems, Gaussian vacuum projection, irreducibility, Schur's lemma, multiplicity decomposition, and Stone-von Neumann uniqueness in Lean 4},%
+  pdfkeywords={Weyl-Heisenberg, Stone-von Neumann, Gaussian vacuum projection, Schur's lemma, Fourier transform, symplectic form, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\ran}{\operatorname{Ran}}
+
+\title{Continuous Weyl\textendash{}Heisenberg, CCR,\\and Stone\textendash{}von Neumann Uniqueness}
+\subtitle{Lecture 4 of 14 \textemdash{} Uniqueness of Canonical Quantization on \texorpdfstring{\( \R^{2n} \)}{R\^{}2n}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 4, opening Part I on continuous phase space. In Part 0 we built unbounded self-adjoint operators, Stone's theorem, and spectral measures on an abstract Hilbert space. Now we specialize to Euclidean phase space and prove the foundational uniqueness theorem of quantum mechanics: every irreducible strongly continuous Weyl system is unitarily equivalent to the standard Schrodinger representation on L2 of R^n.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Motivation -- From Unbounded CCR to Bounded Weyl Systems
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Unbounded Commutators Are Fragile}{Motivation}
+{\footnotesize
+By the Wintner\textendash{}Wielandt theorem (Lecture~1), no bounded operators satisfy \( [X, P] = i I \).
+Even unbounded symmetric solutions can fail to integrate to standard quantum mechanics (Nelson's counterexample on a punctured domain).
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Infinitesimal CCR Is Insufficient}
+      Solving \( (X_j P_k - P_k X_j)\psi = i\delta_{jk}\psi \) on a dense core does not guarantee essential self-adjointness or that the unitary groups \( e^{-itX} \) and \( e^{-isP} \) satisfy the canonical commutation phase.
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Weyl's Integrated Remedy}
+      Replace \( X, P \) by a \textbf{strongly continuous unitary map} \( W : V \times V \to \mathcal{U}(\cH) \) obeying the exact symplectic cocycle:
+      \[
+        W(z_1)\, W(z_2) = e^{-i\sigma(z_1, z_2)/2}\, W(z_1 + z_2),
+      \]
+      where \( \sigma\bigl((x_1,\xi_1), (x_2,\xi_2)\bigr) := \ip{\xi_1}{x_2} - \ip{x_1}{\xi_2} \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Remind students why Weyl's exponentiated form solves the domain headache completely. Every Weyl operator is an everywhere-defined unitary operator of norm 1, so composition, adjoints, and Bochner integrals over phase space work without domain traps.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Physics Fourier Transform on L^2(V)
+%% -------------------------------------------------------------------------
+\begin{frame}{The Unitary Physics Fourier Transform on \texorpdfstring{\( L^2(V) \)}{L2(V)}}{Analytic Foundation}
+{\footnotesize
+Let \( V \) be a finite-dimensional real inner product space of dimension \( n := \dim_{\R} V \).
+On Schwartz functions \( \psi \in \mathcal{S}(V) \), define the unitary physics Fourier transform:
+\[
+  (\mathcal{F}\psi)(\xi) := {(2\pi)}^{-n/2} \int_{V} e^{-i\ip{x}{\xi}}\, \psi(x)\mathop{}\!dx.
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Gaussian Scaling}
+      The normalized ground state is
+      \[
+        g_0(x) := \pi^{-n/4} e^{-\norm{x}^2/2}, \qquad \norm{g_0}_{L^2} = 1.
+      \]
+      It is an exact fixed point of \( \mathcal{F} \):
+      \[
+        \mathcal{F} g_0 = g_0.
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Bridge to Mathlib's \( 2\pi \) Convention}
+      Writing \( \widehat{\psi}(\eta) = \int e^{-2\pi i \ip{x}{\eta}} \psi(x)\mathop{}\!dx \), the rescaling \( \xi = 2\pi\eta \) preserves Plancherel's isometry:
+      \[
+        \mathcal{F} : L^2(V) \xrightarrow{\sim} L^2(V), \qquad \mathcal{F}^4 = I.
+      \]
+      Lean module: \texttt{PhaseSpace/FourierL2.lean}.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Briefly note the convention bridge in FourierL2.lean. Mathlib uses the 2 pi convention in the exponent; rescaling by 2 pi gives the unitary physics transform whose generator relates cleanly to momentum P = -i grad and whose fixed point is the unit-norm Gaussian g_0.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: The Schrodinger Weyl System
+%% -------------------------------------------------------------------------
+\begin{frame}{The Schr\"odinger Weyl System on \texorpdfstring{\( L^2(V) \)}{L2(V)}}{Canonical Model}
+{\footnotesize
+For each phase-space point \( z = (x, \xi) \in V \times V \), define the symmetric Weyl displacement operator:
+\[
+  \bigl(W_{\mathrm{S}}(x, \xi)\psi\bigr)(y)
+  := e^{-i\ip{x}{\xi}/2}\, e^{i\ip{\xi}{y}}\, \psi(y - x).
+\]
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.72, >=Stealth]
+  \draw[BotgeMuted, line width=0.6pt, ->] (-3.6,0) -- (3.6,0) node[right, font=\scriptsize, text=BotgeFg] {\( x \) (position)};
+  \draw[BotgeMuted, line width=0.6pt, ->] (0,-0.45) -- (0,1.5) node[above, font=\scriptsize, text=BotgeFg] {\( \xi \) (momentum)};
+  \draw[BotgeAccent, line width=1.1pt, ->] (0,0) -- (1.6,0) node[midway, below, font=\scriptsize, text=BotgeFg] {\( z_1 \)};
+  \draw[BotgeAccent, line width=1.1pt, ->] (1.6,0) -- (2.3,1.1) node[midway, right, font=\scriptsize, text=BotgeFg] {\( z_2 \)};
+  \draw[BotgeWarn, line width=1.1pt, ->] (0,0) -- (0.7,1.1) node[midway, left, font=\scriptsize, text=BotgeFg] {\( z_2 \)};
+  \draw[BotgeWarn, line width=1.1pt, ->] (0.7,1.1) -- (2.3,1.1) node[midway, above, font=\scriptsize, text=BotgeFg] {\( z_1 \)};
+  \fill[BotgeMark!22] (0,0) -- (1.6,0) -- (2.3,1.1) -- (0.7,1.1) -- cycle;
+  \node[font=\scriptsize, text=BotgeFg] at (1.15,0.55) {area \( = \sigma(z_1, z_2) \)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.02cm}
+\begin{botgedef}{Basic Algebraic \& Analytic Facts}
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Unitary: \( {W_{\mathrm{S}}(z)}^{*} = W_{\mathrm{S}}(-z) \), \( W_{\mathrm{S}}(0) = I \).
+    \item Exact phase: \( W_{\mathrm{S}}(z_1) W_{\mathrm{S}}(z_2) = e^{-i\sigma(z_1, z_2)/2} W_{\mathrm{S}}(z_1 + z_2) \).
+    \item Strongly continuous: \( z \mapsto W_{\mathrm{S}}(z)\psi \) is continuous in \( L^2(V) \) for every \( \psi \in L^2(V) \).
+    \item Exact Gaussian matrix coefficient: \( \ip{g_0}{W_{\mathrm{S}}(x, \xi) g_0} = e^{-(\norm{x}^2 + \norm{\xi}^2)/4} \).
+  \end{itemize}
+\end{botgedef}
+\botgenote{Draw attention to the phase-space parallelogram. Going along z_1 then z_2 versus z_2 then z_1 lands at the same point z_1 + z_2, but picks up an Aharonov-Bohm-like phase equal to the symplectic area of the parallelogram.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Integrated Weyl Representations (Weyl-Fourier Transform)
+%% -------------------------------------------------------------------------
+\begin{frame}{Integrated Weyl Operators: Smearing Over Phase Space}{Proof Engine}
+{\footnotesize
+For any integrable function \( f \in L^1(V \times V) \) and any strongly continuous Weyl system \( W \) on \( \cH \), form the Bochner integral
+\[
+  W(f)\psi := \int_{V \times V} f(a)\, W(a)\psi\mathop{}\!da.
+\]
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Twisted Convolution Algebra}
+      Because \( \norm{W(a)\psi} = \norm{\psi} \), \( W(f) \in \cB(\cH) \) with \( \norm{W(f)} \le \norm{f}_{L^1} \).
+      Fubini's theorem turns operator multiplication into \textbf{twisted convolution}:
+      \[
+        W(f)\, W(g) = W(f \mathbin{\natural} g),
+      \]
+      \[
+        (f \mathbin{\natural} g)(c) = \int f(a)\, g(c - a)\, e^{-i\sigma(a, c)/2}\mathop{}\!da.
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Separation of Vectors}
+      If \( \ip{u}{W(f) v} = 0 \) for all \( f \in L^1(V \times V) \), then by continuity of \( a \mapsto \ip{u}{W(a) v} \) we must have \( \ip{u}{W(a) v} = 0 \) for all \( a \in V \times V \).
+      Setting \( a = 0 \) forces \( \ip{u}{v} = 0 \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{This is von Neumann's brilliant idea. Instead of searching for a vacuum vector inside a Hilbert space we know nothing about, we smear the Weyl operators against a Gaussian on phase space. That produces a bounded operator directly from Bochner integration.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: The Gaussian Vacuum Projection P_0
+%% -------------------------------------------------------------------------
+\begin{frame}{The Gaussian Vacuum Projection \texorpdfstring{\( P_0 \)}{P\_0}}{Core Construction}
+{\footnotesize
+Choose the exact phase-space Gaussian kernel \( \gamma(a) := {(2\pi)}^{-n} e^{-\norm{a}^2/4} \in L^1(V \times V) \) and set
+\[
+  P_0\psi := {(2\pi)}^{-n} \int_{V \times V} e^{-\norm{a}^2/4}\, W(a)\psi\mathop{}\!da.
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{The Magic Compression Identity (\texttt{vacuumProj\_comp\_op\_comp\_vacuumProj})}
+  For every \( a = (a_1, a_2) \in V \times V \),
+  \[
+    P_0\, W(a)\, P_0 = e^{-(\norm{a_1}^2 + \norm{a_2}^2)/4}\, P_0.
+  \]
+\end{botgedef}
+\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Immediate Consequences}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item Setting \( a = 0 \): \( P_0^2 = P_0 \) (idempotent!).
+        \item Since \( \gamma(-a) = \gamma(a) \) and \( {W(a)}^{*} = W(-a) \): \( P_0^{*} = P_0 \).
+        \item Thus \( P_0 \) is an \textbf{orthogonal projection}!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Why Does \( P_0 \neq 0 \)?}
+      Conjugating \( P_0 \) by \( W(w) \) multiplies \( \gamma(a) \) by the character \( e^{i\sigma(w, a)} \).
+      If \( P_0 = 0 \), then \( \int e^{-\norm{a}^2/4} e^{i\sigma(w, a)} \ip{\varphi}{W(a)\psi}\mathop{}\!da = 0 \) for all \( w \).
+      Fourier uniqueness kills \( \ip{\varphi}{W(a)\psi} \) at \( a = 0 \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Pause and appreciate the beauty of this formula. It takes a single double Gaussian integral to show the vacuum sandwich collapses to the scalar Gaussian times P_0. And notice we did not even assume W is irreducible yet, so P_0 is a nonzero orthogonal projection in every nontrivial Weyl system!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Evaluating the Double Gaussian Integral
+%% -------------------------------------------------------------------------
+\begin{frame}{Inside the Proof: Exact Double Gaussian Integration}{Proof Detail}
+{\footnotesize
+Expand \( P_0 W(a) P_0 \) using the Weyl relations and substitute \( c' = b + a + c \) (so \( c = c' - b - a \)):
+\[
+  P_0 W(a) P_0
+  = {(2\pi)}^{-2n} \int_{V \times V} \left[\int_{V \times V}
+      e^{-(\norm{b}^2 + \norm{c' - b - a}^2)/4}\, e^{-i(\sigma(b, a) + \sigma(b+a, c'))/2}\mathop{}\!db
+    \right] W(c')\mathop{}\!dc'.
+\]
+}\par\vspace{0.14cm}
+\begin{botgedef}{Completing the Square in \( b \in V \times V \)}
+  Write \( \frac{1}{4}\bigl(\norm{b}^2 + \norm{b - (c'-a)}^2\bigr) = \frac{1}{2}\norm{b - \tfrac{c'-a}{2}}^2 + \frac{1}{8}\norm{c'-a}^2 \).
+  The linear phase in \( b \) is \( -\frac{i}{2}\sigma(b, a + c') = -\frac{i}{2}\ip{b}{J(a+c')} \).
+  Integrating the shifted Gaussian over \( b \) uses \( \int e^{-\norm{u}^2/2 - i\ip{u}{v}}\mathop{}\!du = {(2\pi)}^n e^{-\norm{v}^2/2} \):
+  \[
+    \text{Exponent}
+    = -\frac{1}{8}\norm{c' - a}^2 - \frac{1}{8}\norm{a + c'}^2 - \frac{i}{4}\sigma(c'-a, a+c') - \frac{i}{2}\sigma(a, c')
+    = -\frac{1}{4}\norm{a}^2 - \frac{1}{4}\norm{c'}^2!
+  \]
+\end{botgedef}
+\botgenote{Watch the miracle in the exponent: by the parallelogram law, minus one eighth of the norm squared of c'-a minus one eighth of the norm squared of a+c' equals minus one quarter of norm a squared minus one quarter of norm c' squared, and the two imaginary cross-terms cancel identically!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Cyclic Subspaces and Isometry from L^2(V)
+%% -------------------------------------------------------------------------
+\begin{frame}{Building the Unitary Intertwiner From a Vacuum Vector}{Key Mechanism}
+{\footnotesize
+Pick any unit vector \( v \in \ran(P_0) \) (so \( P_0 v = v \) and \( \norm{v} = 1 \)).
+Compare the vacuum expectation values of \( W \) and \( W_{\mathrm{S}} \):
+\[
+  \ip{v}{W(a) v} = \ip{v}{P_0 W(a) P_0 v} = e^{-\norm{a}^2/4} = \ip{g_0}{W_{\mathrm{S}}(a) g_0}
+  \qquad \forall a \in V \times V.
+\]
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Finite-Sum Isometry}
+      For any finite linear combination \( \sum_j c_j W_{\mathrm{S}}(z_j) g_0 \):
+      \[
+      \begin{aligned}
+        &\norm{\textstyle\sum_j c_j W(z_j) v}^2 \\
+        &\quad = \textstyle\sum_{j,k} \bar{c}_j c_k e^{i\sigma(z_j, z_k)/2} \ip{v}{W(z_k - z_j) v} \\
+        &\quad = \norm{\textstyle\sum_j c_j W_{\mathrm{S}}(z_j) g_0}^2.
+      \end{aligned}
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Extension to Closed Cyclic Space}
+      By density and completeness, the map extends uniquely to a unitary intertwiner
+      \[
+        U_0 : \cC_{g_0}^{\mathrm{S}} \xrightarrow{\sim} \cC_v
+      \]
+      satisfying \( U_0 W_{\mathrm{S}}(z) = W(z) U_0 \).
+      Since \( g_0 \) is cyclic for \( W_{\mathrm{S}} \), \( \cC_{g_0}^{\mathrm{S}} = L^2(V) \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Notice why this proof is so sturdy: the inner product of any two displaced vacuum vectors is completely determined by the Gaussian kernel and the symplectic phase. No differential equations or domain checks are needed to construct the unitary intertwiner.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Rank-One Vacuum, Schur's Lemma, and Irreducibility
+%% -------------------------------------------------------------------------
+\begin{frame}{Rank-One Vacuum, Schur's Lemma, and Irreducibility}{Schr\"odinger Model}
+{\footnotesize
+Why is the Schr\"odinger model \( W_{\mathrm{S}} \) itself irreducible? Compute its Gaussian vacuum projection \( P_0^{\mathrm{S}} \) explicitly on \( \psi \in L^2(V) \):
+\[
+  P_0^{\mathrm{S}}\psi = \ip{g_0}{\psi}\, g_0.
+\]
+}\par\vspace{0.16cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.86, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=3.0cm, minimum height=0.95cm, font=\scriptsize, text=BotgeFg, align=center] (a) at (-3.6,0) {\( T \) commutes with\\all \( W_{\mathrm{S}}(z) \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=3.0cm, minimum height=0.95cm, font=\scriptsize, text=BotgeFg, align=center] (b) at (0,0) {\( T P_0^{\mathrm{S}} = P_0^{\mathrm{S}} T \)\\\( \implies T g_0 = c g_0 \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, minimum width=3.0cm, minimum height=0.95cm, font=\scriptsize, text=BotgeFg, align=center] (c) at (3.6,0) {Cyclicity of \( g_0 \)\\\( \implies T = c I \)};
+  \draw[BotgeAccent, line width=0.9pt, ->] (a) -- (b);
+  \draw[BotgeAccent, line width=0.9pt, ->] (b) -- (c);
+\end{tikzpicture}
+\end{center}
+\vspace{0.10cm}
+\begin{botgedef}{Irreducibility in One Line}
+  If \( \mathcal{M} \subseteq L^2(V) \) is closed and \( W_{\mathrm{S}} \)-invariant, its orthogonal projection \( P_{\mathcal{M}} \) commutes with every \( W_{\mathrm{S}}(z) \).
+  By Schur's lemma, \( P_{\mathcal{M}} = c I \); idempotence \( c^2 = c \) forces \( c \in \{0, 1\} \), so \( \mathcal{M} = \{0\} \) or \( \mathcal{M} = L^2(V) \).
+\end{botgedef}
+\botgenote{In Lean we prove cyclicity of g_0 directly using Fourier uniqueness on modulated Gaussians: if psi is orthogonal to all displaced Gaussians, then for every position shift x the Fourier transform of the conjugate wavefunction times the shifted Gaussian vanishes identically, forcing psi = 0 almost everywhere.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Multiplicity Decomposition
+%% -------------------------------------------------------------------------
+\begin{frame}{General Weyl Systems: Multiplicity Decomposition}{Structure Theorem}
+{\footnotesize
+What if \( W \) is \textbf{not} irreducible? The exact same vacuum projection \( P_0 \) still decomposes \( \cH \) completely into copies of \( L^2(V) \):
+\[
+  \overline{\operatorname{span}}\bigcup_{v \in \ran(P_0)} \cC_v = \cH.
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Proof of Density}
+      Suppose \( u \perp \cC_v \) for every \( v \in \ran(P_0) \).
+      Then for all \( z \in V \times V \) and \( x \in \cH \),
+      \[
+        \ip{u}{W(z) P_0 x} = 0.
+      \]
+      Conjugating \( P_0 \) by \( W(w) \) shows \( \ip{u}{W(f) x} = 0 \) for all modulated Gaussians, hence for all \( f \in L^1 \), forcing \( u = 0 \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Orthogonal Direct Sum}
+      Choosing an orthonormal basis \( \lbrace v_\alpha \rbrace_{\alpha} \) of \( \ran(P_0) \) produces mutually orthogonal copies \( \cC_{v_\alpha} \cong L^2(V) \):
+      \[
+        \cH \cong L^2(V) \widehat{\otimes}\, \ran(P_0).
+      \]
+      The dimension of \( \ran(P_0) \) is the \textbf{multiplicity}.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{This explains why the Gaussian vacuum subspace is literally the multiplicity space of the Weyl representation. When W is irreducible, a single nonzero cyclic subspace already fills the whole Hilbert space, so multiplicity equals one.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Main Theorem & Lean 4 Audit
+%% -------------------------------------------------------------------------
+\begin{frame}{Theorem 1.1: Stone\textendash{}von Neumann Uniqueness}{Formal Summary}
+{\footnotesize
+All four structural clauses are bundled and audited under a single theorem label:
+}\par\vspace{0.12cm}
+\begin{botgedef}{Stone\textendash{}von Neumann (\texttt{thm:q2-stone-von-neumann})}
+  Let \( W \) be a strongly continuous Weyl system on a nontrivial complex Hilbert space \( \cH \). Then:
+  \begin{enumerate}\setlength{\itemsep}{3pt}
+    \item \( W_{\mathrm{S}} \) on \( L^2(V) \) is irreducible and obeys Schur's lemma (\( T W_{\mathrm{S}}(z) = W_{\mathrm{S}}(z) T \implies T = c I \)).
+    \item \( P_0 \) is a nonzero orthogonal projection satisfying \( P_0 W(a) P_0 = e^{-(\norm{a_1}^2 + \norm{a_2}^2)/4} P_0 \).
+    \item \( \overline{\operatorname{span}}\bigcup_{v \in \ran(P_0)} \cC_v = \cH \).
+    \item If \( W \) is irreducible, there exists a unitary \( U : L^2(V) \xrightarrow{\sim} \cH \) with \( U W_{\mathrm{S}}(z) = W(z) U \) for all \( z \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.10cm}
+\begin{botgelean}{Lean 4 Modules (\texttt{BotgeQuantum2Lean.PhaseSpace.*})}
+  \raggedright%
+  \texttt{FourierL2.lean} \textperiodcentered{} \texttt{WeylHeisenberg.lean} \textperiodcentered{} \texttt{StoneVonNeumann.lean} \textperiodcentered{} \texttt{trustLevel = 0} \textperiodcentered{} standard axioms only.
+\end{botgelean}
+\botgenote{Summarize the exact formal contract. Three Lean modules under PhaseSpace build from Mathlib's L2 and Fourier libraries to prove Stone-von Neumann uniqueness with zero shortcuts.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Lecture 5
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Lecture 5 \textemdash{} Wigner, Husimi \& Bargmann\textendash{}Fock\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Phase-space quasiprobabilities, Moyal orthogonality, and entire holomorphic quantization.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-stone-von-neumann}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{End Lecture 4 by pointing ahead to Lecture 5. Now that the Schrodinger model is unique, we represent quantum states directly on phase space using the Wigner function, the holomorphic Bargmann transform, and the nonnegative Husimi distribution.}
+\end{frame}
+
+\end{document}

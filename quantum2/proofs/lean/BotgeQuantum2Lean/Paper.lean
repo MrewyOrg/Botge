@@ -9,6 +9,10 @@ public import BotgeQuantum2Lean.Core.CayleyResolvent
 public import BotgeQuantum2Lean.Core.StoneTheorem
 public import BotgeQuantum2Lean.Core.StoneFormula
 public import BotgeQuantum2Lean.Core.RAGE
+public import BotgeQuantum2Lean.PhaseSpace.StoneVonNeumann
+public import BotgeQuantum2Lean.PhaseSpace.WignerTransform
+public import BotgeQuantum2Lean.PhaseSpace.BargmannHusimi
+public import BotgeQuantum2Lean.PhaseSpace.Mehler
 
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-quantum2.tex`)
@@ -37,6 +41,22 @@ alias thm_spectral_stone_formula :=
 /-- Label `thm:q2-rage-theorem` (Part 0, Theorem 0.4). -/
 alias thm_rage_theorem :=
   BotgeQuantum2Lean.Core.thm_rage_theorem
+
+/-- Label `thm:q2-stone-von-neumann` (Part I, Theorem 1.1). -/
+alias thm_stone_von_neumann :=
+  BotgeQuantum2Lean.PhaseSpace.thm_stone_von_neumann
+
+/-- Label `thm:q2-wigner-moyal` (Part I, Theorem 1.2). -/
+alias thm_wigner_moyal :=
+  BotgeQuantum2Lean.PhaseSpace.thm_wigner_moyal
+
+/-- Label `thm:q2-bargmann-husimi` (Part I, Theorem 1.3). -/
+alias thm_bargmann_husimi :=
+  BotgeQuantum2Lean.PhaseSpace.thm_bargmann_husimi
+
+/-- Label `thm:q2-metaplectic-mehler` (Part I, Theorem 1.4). -/
+alias thm_metaplectic_mehler :=
+  BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler
 
 end
 

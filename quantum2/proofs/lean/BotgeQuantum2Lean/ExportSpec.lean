@@ -20,7 +20,11 @@ def specJson : String :=
   "    \"BotgeQuantum2Lean.Core.thm_selfadjoint_resolvent\",\n" ++
   "    \"BotgeQuantum2Lean.Core.thm_stone_unitary_group\",\n" ++
   "    \"BotgeQuantum2Lean.Core.thm_spectral_stone_formula\",\n" ++
-  "    \"BotgeQuantum2Lean.Core.thm_rage_theorem\"\n" ++
+  "    \"BotgeQuantum2Lean.Core.thm_rage_theorem\",\n" ++
+  "    \"BotgeQuantum2Lean.PhaseSpace.thm_stone_von_neumann\",\n" ++
+  "    \"BotgeQuantum2Lean.PhaseSpace.thm_wigner_moyal\",\n" ++
+  "    \"BotgeQuantum2Lean.PhaseSpace.thm_bargmann_husimi\",\n" ++
+  "    \"BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:q2-selfadjoint-resolvent\", \"lean\": " ++
@@ -30,7 +34,15 @@ def specJson : String :=
   "    {\"tex\": \"thm:q2-spectral-stone-formula\", \"lean\": " ++
     "\"BotgeQuantum2Lean.Core.thm_spectral_stone_formula\"},\n" ++
   "    {\"tex\": \"thm:q2-rage-theorem\", \"lean\": " ++
-    "\"BotgeQuantum2Lean.Core.thm_rage_theorem\"}\n" ++
+    "\"BotgeQuantum2Lean.Core.thm_rage_theorem\"},\n" ++
+  "    {\"tex\": \"thm:q2-stone-von-neumann\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.PhaseSpace.thm_stone_von_neumann\"},\n" ++
+  "    {\"tex\": \"thm:q2-wigner-moyal\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.PhaseSpace.thm_wigner_moyal\"},\n" ++
+  "    {\"tex\": \"thm:q2-bargmann-husimi\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.PhaseSpace.thm_bargmann_husimi\"},\n" ++
+  "    {\"tex\": \"thm:q2-metaplectic-mehler\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler\"}\n" ++
   "  ]\n" ++
   "}\n"
 

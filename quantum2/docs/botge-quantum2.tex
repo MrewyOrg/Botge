@@ -48,7 +48,7 @@ arbitrary complex Hilbert space \( \cH \) and Euclidean phase space \( T^*\R^n =
 machine-checked end-to-end in Lean~4 with Mathlib using only the standard axioms
 \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Unlike numerical
 certificate companions, Quantum Book~Two carries no floating-point bounds, no external oracles,
-and no runtime services. This edition establishes Part~0 (Theorems~0.1\textendash{}0.4):
+and no runtime services. This edition establishes Parts~0 and~I (Theorems~0.1\textendash{}0.4 and~1.1\textendash{}1.4):
 the Wintner\textendash{}Wielandt no-go theorem, von Neumann's self-adjointness criterion, the
 bounded resolvent algebra, and the unitary Cayley transform; Stone's bijection between
 self-adjoint operators and strongly continuous one-parameter unitary groups via Bochner Laplace
@@ -56,10 +56,16 @@ integrals and Yosida approximants, together with energy conservation and Ehrenfe
 the continuous functional calculus on \( C_0(\R, \C) \), finite
 Riesz\textendash{}Markov\textendash{}Kakutani spectral measures of exact total mass
 \( \norm{\psi}^2 \), Fourier\textendash{}Stieltjes time evolution, Stone's interval formula,
-and eigenvalue atom vanishing; and the Ruelle\textendash{}Amrein\textendash{}Georgescu\textendash{}Enss
+and eigenvalue atom vanishing; the Ruelle\textendash{}Amrein\textendash{}Georgescu\textendash{}Enss
 (RAGE) scattering-decay theorem via Wiener's Ces\`aro limit and Hilbert-space finite-rank
-approximation of compact operators. Parts~I\textendash{}IV outline the continuing arc covering
-continuous phase space, Schr\"odinger dispersion and Coulomb stability, semiclassical
+approximation of compact operators; continuous Weyl\textendash{}Heisenberg representations and
+Stone\textendash{}von Neumann uniqueness via the Gaussian vacuum projection; the cross-Wigner
+transform and Moyal orthogonality; the Bargmann\textendash{}Fock holomorphic isometry, reproducing
+kernel, and Husimi smoothing identity; and the extended metaplectic exact sequence
+\( 1 \to \mathbb{T} \to \mathrm{Mp}^{\mathrm{c}}(2n) \to \mathrm{Sp}(2n, \R) \to 1 \), exact
+Wigner covariance, the global oscillatory Mehler propagator, its Maslov sign \( {(-1)}^n \), and the
+self-adjoint quantum harmonic oscillator generator. Parts~II\textendash{}IV outline the continuing
+arc covering Schr\"odinger dispersion and Coulomb stability, semiclassical
 Weyl\textendash{}Moyal calculus, and spectral asymptotics.
 \end{abstract}
 
@@ -78,8 +84,8 @@ normalizable eigenvectors, and time evolution \( t \mapsto e^{-itH} \) is only s
 continuous.
 
 This specification records the exact mathematical statements and proof architecture realized in
-\texttt{BotgeQuantum2Lean} (Part~0: 7 compiled proof modules, 4 audited theorem labels;
-see~\Cref{fig:q2-dag}). Companion 16:9 lecture decks present the motivation, failure modes,
+\texttt{BotgeQuantum2Lean} (Parts~0\textendash{}I\@: 14 compiled proof modules, 8 audited theorem
+labels; see~\Cref{fig:q2-dag}). Companion 16:9 lecture decks present the motivation, failure modes,
 integral proof engines, and formalization choices in unhurried seminar prose.
 
 \begin{figure}[ht]
@@ -115,7 +121,7 @@ integral proof engines, and formalization choices in unhurried seminar prose.
   arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.8pt}
 ]
   \node[box] (p0) at (0, 2.2) {\textbf{Part 0 (Active, L1\textendash{}L3)}\\Unbounded Self-Adjoint,\\Stone, Spectral \& RAGE};
-  \node[plan] (p1) at (6.0, 2.2) {\textbf{Part I (Planned, L4\textendash{}L6)}\\Stone\textendash{}von Neumann, Wigner,\\Bargmann\textendash{}Fock \& \( \mathrm{Mp}(2n) \)};
+  \node[box] (p1) at (6.0, 2.2) {\textbf{Part I (Active, L4\textendash{}L6)}\\Stone\textendash{}von Neumann, Wigner,\\Bargmann\textendash{}Fock \& \( \mathrm{Mp}^{\mathrm{c}}(2n) \)};
   \node[plan] (p2) at (0, 0.35) {\textbf{Part II (Planned, L7\textendash{}L9)}\\Strichartz, Hardy\textendash{}Kato\textendash{}Rellich,\\Hydrogen \& Golden\textendash{}Thompson};
   \node[plan] (p3) at (6.0, 0.35) {\textbf{Part III (Planned, L10\textendash{}L11)}\\Weyl Quantization, Moyal\\Calculus \& Sharp G\aa{}rding};
   \node[plan, text width=7.2cm] (p4) at (3.0, -1.5) {\textbf{Part IV (Planned, L12\textendash{}L13)}\\Schatten Ideals, Birman\textendash{}Schwinger, Lieb\textendash{}Thirring,\\Egorov's Theorem \& Semiclassical Weyl's Law};
@@ -127,8 +133,8 @@ integral proof engines, and formalization choices in unhurried seminar prose.
   \draw[arr] (p3) -- (p4);
 \end{tikzpicture}
 \caption{Modular dependency architecture of Quantum Book~Two (\texttt{BotgeQuantum2Lean}).
-Solid boxes mark Part~0 modules formalized and audited in this edition; dashed boxes mark the
-planned curriculum for Parts~I\textendash{}IV\@.\label{fig:q2-dag}}
+Solid boxes mark Parts~0\textendash{}I modules formalized and audited in this edition; dashed boxes
+mark the planned curriculum for Parts~II\textendash{}IV\@.\label{fig:q2-dag}}
 \end{figure}
 
 Throughout, \( \cH \) denotes a complex Hilbert space with inner product \( \ip{\cdot}{\cdot} \)
@@ -377,15 +383,311 @@ averages converging to \( 0 \). The inequality
 then bounds the limit superior by \( \eta \).
 \end{proof}
 
-\section{Planned Curriculum Roadmap (Parts I\textendash{}IV)}
+\section{Part I\texorpdfstring{\@:}{:} Continuous Phase Space, Integral Transforms, and Metaplectic Dynamics}
 
-The remaining four parts extend Part~0 to Euclidean phase space \( \R^{2n} \) and
-semiclassical operators on \( L^2(\R^n) \) in lockstep with Lectures~4\textendash{}14:
+Let \( V \) be a finite-dimensional real inner product space of dimension \( n := \dim_{\R} V \)
+equipped with Lebesgue measure, and endow phase space \( V \times V \) with the standard
+symplectic form \( \sigma((x_1, \xi_1), (x_2, \xi_2)) := \ip{\xi_1}{x_2} - \ip{x_1}{\xi_2} \)
+and complex structure \( J(x, \xi) := (\xi, -x) \). On \( L^2(V) := L^2(V, \C) \), write
+\( g_0(x) := \pi^{-n/4} e^{-\norm{x}^2/2} \) for the normalized Gaussian ground state,
+\( \mathcal{F} \) for the unitary physics Fourier transform
+\( (\mathcal{F}\psi)(\xi) := {(2\pi)}^{-n/2} \int_V e^{-i\ip{x}{\xi}} \psi(x)\mathop{}\!dx \),
+and \( W_{\mathrm{S}}(x, \xi) \) for the Schr\"odinger Weyl operator
+\[
+  \bigl(W_{\mathrm{S}}(x, \xi)\psi\bigr)(y)
+  := e^{-i\ip{x}{\xi}/2} e^{i\ip{\xi}{y}} \psi(y - x).
+\]
+A strongly continuous Weyl system \( W \) on a complex Hilbert space \( \cH \) assigns a
+unitary operator \( W(z) \) to each \( z \in V \times V \) satisfying the Weyl relations
+\( W(z_1) W(z_2) = e^{-i\sigma(z_1, z_2)/2} W(z_1 + z_2) \).
+
+\subsection{Weyl\textendash{}Heisenberg Representations and Stone\textendash{}von Neumann Uniqueness}
+
+\begin{theorem}[Stone\textendash{}von Neumann Uniqueness]\label{thm:q2-stone-von-neumann}
+Let \( V \) be a finite-dimensional real inner product space, \( \cH \) a nontrivial complex
+Hilbert space, and \( W \) a strongly continuous Weyl system for \( V \times V \) on \( \cH \).
+Define the Gaussian vacuum operator via the Bochner integral
+\[
+  P_0 \psi := {(2\pi)}^{-n} \int_{V \times V} e^{-\norm{a}^2/4}\, W(a)\psi\mathop{}\!da.
+\]
+\begin{enumerate}
+  \item \textbf{Irreducibility and Schur's lemma.} The Schr\"odinger Weyl system
+  \( W_{\mathrm{S}} \) on \( L^2(V) \) is irreducible, and every bounded operator
+  \( T \in \cB(L^2(V)) \) commuting with all \( W_{\mathrm{S}}(z) \) is a scalar multiple
+  \( T = c I \) (\( c \in \C \)).
+  \item \textbf{Gaussian vacuum projection.} The operator \( P_0 \in \cB(\cH) \) is a nonzero
+  orthogonal projection (\( P_0^{*} = P_0 \), \( P_0^2 = P_0 \), \( P_0 \neq 0 \)) satisfying
+  the compression identity
+  \[
+    P_0 W(a) P_0 = e^{-(\norm{a_1}^2 + \norm{a_2}^2)/4} P_0
+    \qquad \bigl(a = (a_1, a_2) \in V \times V\bigr).
+  \]
+  \item \textbf{Multiplicity decomposition.} The closed linear span of the cyclic subspaces
+  \( \mathcal{C}_v := \overline{\operatorname{span}}\{W(z) v : z \in V \times V\} \) as
+  \( v \) ranges over \( \ran(P_0) \) equals all of \( \cH \).
+  \item \textbf{Uniqueness.} If \( W \) is irreducible, then there exists a unitary operator
+  \( U : L^2(V) \to \cH \) intertwining the two systems:
+  \( U W_{\mathrm{S}}(z) \psi = W(z) U \psi \) for all \( z \in V \times V \) and
+  \( \psi \in L^2(V) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (2), unitarity gives \( \norm{e^{-\norm{a}^2/4} W(a)\psi} = e^{-\norm{a}^2/4}\norm{\psi} \),
+so the Bochner integral defining \( P_0 \) converges absolutely. Self-adjointness follows from
+\( {W(a)}^{*} = W(-a) \) and evenness of the Gaussian weight. For any \( a \in V \times V \),
+substituting \( b' = b + a \) and \( c' = c + b' \) in the double integral for \( P_0 W(a) P_0 \)
+and evaluating the exact Gaussian Fourier transform over \( V \times V \) yields
+\[
+\begin{aligned}
+  P_0 W(a) P_0
+  &= {(2\pi)}^{-2n} \iint_{{(V \times V)}^2}
+      e^{-(\norm{b}^2 + \norm{c}^2)/4}
+      e^{-i(\sigma(b, a) + \sigma(b+a, c))/2}\, W(b+a+c)\mathop{}\!db\mathop{}\!dc \\
+  &= e^{-\norm{a}^2/4} P_0.
+\end{aligned}
+\]
+Setting \( a = 0 \) gives \( P_0^2 = P_0 \). If \( P_0 = 0 \), then for any
+\( f \in L^1(V \times V) \) the integrated operator \( W(f) = \int f(a) W(a)\mathop{}\!da \)
+vanishes on the dense family of modulated Gaussians
+\( a \mapsto e^{-\norm{a}^2/4} e^{i\sigma(w, a)} \) (by conjugating \( P_0 \) with \( W(w) \));
+Fourier uniqueness forces \( \ip{\varphi}{W(a)\psi} = 0 \) for all \( a \), contradicting
+\( W(0) = I \) on nontrivial \( \cH \).
+
+For (3), if \( u \perp \mathcal{C}_v \) for all \( v \in \ran(P_0) \), then for every
+\( z \in V \times V \) and \( x \in \cH \) we have \( \ip{u}{W(z) P_0 x} = 0 \). Conjugating by
+\( W(w) \) shows \( \ip{u}{W(f) x} = 0 \) for every Schwartz function \( f \) (and by density
+every \( f \in L^1 \)), hence \( u = 0 \).
+
+For (4), pick a unit vector \( v \in \ran(P_0) \). For every \( a \in V \times V \), the
+compression identity gives
+\( \ip{v}{W(a) v} = e^{-\norm{a}^2/4} = \ip{g_0}{W_{\mathrm{S}}(a) g_0} \).
+Therefore the assignment \( \sum_j c_j W_{\mathrm{S}}(z_j) g_0 \mapsto \sum_j c_j W(z_j) v \)
+is isometric on finite linear combinations and extends to a unitary intertwiner
+\( U_0 : \mathcal{C}_{g_0} \to \mathcal{C}_v \). Since \( W_{\mathrm{S}} \) is cyclic on
+\( g_0 \) (indeed, Fourier inversion recovers every Schwartz function from Gaussian
+matrix coefficients), \( \mathcal{C}_{g_0} = L^2(V) \); irreducibility of \( W \) forces
+\( \mathcal{C}_v = \cH \).
+
+For (1), applying (4) to any nonzero closed \( W_{\mathrm{S}} \)-invariant subspace
+\( \mathcal{M} \) (or proving directly that \( P_0^{\mathrm{S}} = \lvert g_0 \rangle\langle g_0 \rvert \)
+has rank one) shows every operator \( T \) commuting with \( W_{\mathrm{S}} \) commutes with
+\( P_0^{\mathrm{S}} \), so \( T g_0 = c g_0 \) for some \( c \in \C \). Intertwining yields
+\( T W_{\mathrm{S}}(z) g_0 = c W_{\mathrm{S}}(z) g_0 \), and cyclicity of \( g_0 \) implies
+\( T = c I \). In particular, the orthogonal projection onto any invariant subspace is
+\( 0 \) or \( I \), proving irreducibility.
+\end{proof}
+
+\subsection{Cross-Wigner Transform and Moyal Orthogonality}
+
+\begin{theorem}[Cross-Wigner Transform and Moyal Orthogonality]\label{thm:q2-wigner-moyal}
+Let \( V \) be a finite-dimensional real inner product space of dimension \( n \). For
+\( \psi, \varphi \in L^2(V) \) and \( z = (x, \xi) \in V \times V \), define the cross-Wigner
+transform via the unitary parity operator \( (\Pi \varphi)(y) := \varphi(-y) \) by
+\[
+  W(\psi, \varphi)(x, \xi)
+  := \pi^{-n}\, \ip{\psi}{W_{\mathrm{S}}(2x, 2\xi)\, \Pi \varphi}.
+\]
+For all \( \psi_1, \varphi_1, \psi_2, \varphi_2 \in L^2(V) \):
+\begin{enumerate}
+  \item \textbf{Uncertainty bound.} For every \( z \in V \times V \),
+  \( \abs{W(\psi_1, \varphi_1)(z)} \le \pi^{-n} \norm{\psi_1}\norm{\varphi_1} \).
+  \item \textbf{Real-valuedness.} For every \( z \in V \times V \),
+  \( \operatorname{Im} W(\psi_1, \psi_1)(z) = 0 \).
+  \item \textbf{Phase-space translation covariance.} For all \( a, z \in V \times V \),
+  \( W\bigl(W_{\mathrm{S}}(a)\psi_1, W_{\mathrm{S}}(a)\varphi_1\bigr)(z)
+     = W(\psi_1, \varphi_1)(z - a) \).
+  \item \textbf{Fourier covariance.} For every \( z \in V \times V \),
+  \( W(\mathcal{F}\psi_1, \mathcal{F}\varphi_1)(z) = W(\psi_1, \varphi_1)(J z) \).
+  \item \textbf{Gaussian ground state.} For every \( z = (x, \xi) \),
+  \( W(g_0, g_0)(x, \xi) = \pi^{-n} e^{-\norm{x}^2 - \norm{\xi}^2} \).
+  \item \textbf{Moyal orthogonality.} The product
+  \( \overline{W(\psi_1, \varphi_1)}\, W(\psi_2, \varphi_2) \) is integrable on \( V \times V \)
+  and satisfies
+  \[
+    \int_{V \times V} \overline{W(\psi_1, \varphi_1)(z)}\, W(\psi_2, \varphi_2)(z)\mathop{}\!dz
+    = {(2\pi)}^{-n} \ip{\psi_1}{\psi_2}\, \ip{\varphi_2}{\varphi_1}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Clause (1) is immediate from Cauchy\textendash{}Schwarz and unitarity of
+\( W_{\mathrm{S}}(2z) \Pi \). For (2), substituting \( y \mapsto -y \) and using
+\( {(W_{\mathrm{S}}(2z)\Pi)}^{*} = W_{\mathrm{S}}(2z)\Pi \) yields
+\( \overline{W(\psi, \varphi)(z)} = W(\varphi, \psi)(z) \), so diagonal values are real.
+For (3) and (4), direct calculation verifies the intertwining identities
+\( {W_{\mathrm{S}}(a)}^{*} W_{\mathrm{S}}(2z) \Pi W_{\mathrm{S}}(a) = W_{\mathrm{S}}(2(z-a)) \Pi \)
+and \( \mathcal{F}^{*} W_{\mathrm{S}}(2z) \Pi \mathcal{F} = W_{\mathrm{S}}(2 J z) \Pi \).
+For (5), since \( \Pi g_0 = g_0 \), we have
+\( W(g_0, g_0)(z) = \pi^{-n} \ip{g_0}{W_{\mathrm{S}}(2z) g_0}
+   = \pi^{-n} e^{-\norm{2z}^2/4} = \pi^{-n} e^{-\norm{z}^2} \).
+
+For (6), rewriting the inner product in integral form on Schwartz functions expresses
+\( W(\psi, \varphi)(x, \xi) \) as the Fourier transform in the offset variable of
+\( y \mapsto {(2\pi)}^{-n/2} \overline{\psi(x - y/2)}\, \varphi(x + y/2) \) (scaled by \( 2 \)).
+Applying Plancherel's theorem in \( \xi \), Fubini's theorem, and the unit-Jacobian shear
+\( (u, v) = (x - y/2, x + y/2) \) yields Moyal's identity on Schwartz functions. By (1), the
+bilinear estimate from \( {L^2(V)}^2 \) into \( L^2(V \times V) \) extends continuously to all
+of \( L^2(V) \) by density.
+\end{proof}
+
+\subsection{Bargmann\textendash{}Fock Space and Husimi Smoothing}
+
+\begin{theorem}[Bargmann\textendash{}Fock Isometry and Husimi Q-Function]\label{thm:q2-bargmann-husimi}
+Let \( n \in \N \) and identify \( \R^n \times \R^n \cong \C^n \) via
+\( z = \tfrac{1}{\sqrt{2}}(x + i\xi) \). For \( \psi \in L^2(\R^n) \), define the
+Bargmann transform \( \mathcal{B}\psi : \C^n \to \C \) and Husimi Q-function
+\( Q_{\psi} : \R^n \times \R^n \to \R \) by
+\[
+  (\mathcal{B}\psi)(w)
+  := \pi^{-n/4} \int_{\R^n}
+       e^{-\norm{x}^2/2 + \sqrt{2}\ip{x}{w} - \tfrac{1}{2}\sum_{j=1}^n w_j^2}\, \psi(x)\mathop{}\!dx,
+  \qquad
+  Q_{\psi}(a) := {(2\pi)}^{-n} \abs{\ip{W_{\mathrm{S}}(a) g_0}{\psi}}^2.
+\]
+Here \( \ip{z}{w} := \sum_{j=1}^n \bar{z}_j w_j \) denotes the complex inner product on
+\( \C^n \). For all \( \psi_1, \psi_2 \in L^2(\R^n) \):
+\begin{enumerate}
+  \item \textbf{Holomorphicity.} \( \mathcal{B}\psi_1 : \C^n \to \C \) is entire
+  (\( \C \)-differentiable everywhere on \( \C^n \)).
+  \item \textbf{Gaussian \( L^2 \) isometry.} The integrand
+  \( \overline{(\mathcal{B}\psi_1)(z)}\, (\mathcal{B}\psi_2)(z)\, e^{-\norm{z}^2} \) is
+  integrable on \( \C^n \) and satisfies
+  \[
+    \pi^{-n} \int_{\C^n}
+      \overline{(\mathcal{B}\psi_1)(z)}\, (\mathcal{B}\psi_2)(z)\, e^{-\norm{z}^2}\mathop{}\!dz
+    = \ip{\psi_1}{\psi_2}.
+  \]
+  \item \textbf{Reproducing kernel.} For every \( w \in \C^n \),
+  \[
+    (\mathcal{B}\psi_1)(w)
+    = \pi^{-n} \int_{\C^n} e^{\ip{z}{w}}\, (\mathcal{B}\psi_1)(z)\, e^{-\norm{z}^2}\mathop{}\!dz.
+  \]
+  \item \textbf{Pointwise growth bound.} For every \( w \in \C^n \),
+  \( \abs{(\mathcal{B}\psi_1)(w)} \le e^{\norm{w}^2/2} \norm{\psi_1} \).
+  \item \textbf{Husimi positivity and Gaussian convolution.} For every
+  \( a \in \R^n \times \R^n \), we have \( Q_{\psi_1}(a) \ge 0 \) and
+  \[
+    Q_{\psi_1}(a)
+    = \int_{\R^n \times \R^n} W(\psi_1, \psi_1)(z)\,
+        \pi^{-n} e^{-(\norm{a_1 - z_1}^2 + \norm{a_2 - z_2}^2)}\mathop{}\!dz.
+  \]
+  \item \textbf{Exact normalization.}
+  \( \int_{\R^n \times \R^n} Q_{\psi_1}(z)\mathop{}\!dz = \norm{\psi_1}^2 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Direct Gaussian integration verifies that the Bargmann kernel
+\[
+  K_w(x) := \pi^{-n/4}
+  \exp\left(-\tfrac{1}{2}\norm{x}^2 + \sqrt{2}\ip{x}{\bar{w}}
+    - \tfrac{1}{2}\textstyle\sum_{j=1}^n w_j^2\right)
+\]
+belongs to \( L^2(\R^n) \) with exact norm \( \norm{K_w}_{L^2} = e^{\norm{w}^2/2} \) and
+relates to coherent states up to phase by
+\( (\mathcal{B}\psi)(w) = e^{\norm{w}^2/2}
+   \ip{W_{\mathrm{S}}(\sqrt{2}\operatorname{Re} w, -\sqrt{2}\operatorname{Im} w) g_0}{\psi} \).
+Thus Cauchy\textendash{}Schwarz yields (4). Holomorphicity (1) follows by differentiating under
+the integral sign using dominated convergence on bounded balls in \( \C^n \), since the Gaussian
+factor \( e^{-\norm{x}^2/2} \) dominates all linear-exponential growth in \( x \).
+
+For (2), applying Moyal's identity (Theorem~\ref{thm:q2-wigner-moyal}~(6)) to the pair
+\( (g_0, \psi_1) \) and \( (g_0, \psi_2) \) gives the coherent-state Plancherel identity
+\[
+  {(2\pi)}^{-n} \int_{\R^{2n}}
+    \ip{\psi_1}{W_{\mathrm{S}}(a) g_0}\,\ip{W_{\mathrm{S}}(a) g_0}{\psi_2}\mathop{}\!da
+  = \ip{\psi_1}{\psi_2}.
+\]
+Changing variables via the real linear isometry \( (x, \xi) \mapsto (x + i\xi) \) scaled by
+\( 2^{-1/2} \) contributes Jacobian \( 2^{-n} \), turning \( {(2\pi)}^{-n}\mathop{}\!da \) into
+\( \pi^{-n}\mathop{}\!dz \) and yielding (2). Evaluating (2) at \( \psi_2 = K_{\bar{w}} \)
+(whose Bargmann transform is \( z \mapsto e^{\ip{w}{z}} \)) produces the reproducing kernel
+identity (3). Finally, for (5) and (6), nonnegativity is immediate, setting
+\( \psi_1 = \psi_2 \) in coherent-state Plancherel gives exact mass \( \norm{\psi_1}^2 \),
+and applying Moyal's identity to \( \abs{\ip{W_{\mathrm{S}}(a) g_0}{\psi_1}}^2 \) with
+Theorem~\ref{thm:q2-wigner-moyal}~(3) and~(5) equates \( Q_{\psi_1}(a) \) to the Gaussian
+convolution of \( W(\psi_1, \psi_1) \).
+\end{proof}
+
+\subsection{Extended Metaplectic Group and Oscillatory Mehler Propagator}
+
+\begin{theorem}[Metaplectic Exact Sequence and Mehler Propagator]\label{thm:q2-metaplectic-mehler}
+Let \( n \in \N \). Define the extended metaplectic group \( \mathrm{Mp}^{\mathrm{c}}(2n) \) as
+the group of pairs \( M = (U, S) \) with \( U \in \mathcal{U}(L^2(\R^n)) \) and
+\( S \in \mathrm{Sp}(2n, \R) \) satisfying the covariance relation
+\( U W_{\mathrm{S}}(z) = W_{\mathrm{S}}(S z) U \) for all \( z \in \R^{2n} \), with projection
+\( \pi(U, S) := S \). Let \( R(t) := \bigl(\begin{smallmatrix} \cos t\, I & \sin t\, I \\
+-\sin t\, I & \cos t\, I \end{smallmatrix}\bigr) \in \mathrm{Sp}(2n, \R) \) denote the
+classical harmonic-oscillator flow. Then:
+\begin{enumerate}
+  \item \textbf{Exact sequence.} The projection
+  \( \pi : \mathrm{Mp}^{\mathrm{c}}(2n) \to \mathrm{Sp}(2n, \R) \) is surjective, and
+  \( \pi(M) = I \) if and only if there exists \( c \in \mathbb{T} \) such that
+  \( M.U\psi = c\psi \) for all \( \psi \in L^2(\R^n) \).
+  \item \textbf{Global Wigner covariance.} For every \( M \in \mathrm{Mp}^{\mathrm{c}}(2n) \),
+  \( \psi, \varphi \in L^2(\R^n) \), and \( z \in \R^{2n} \),
+  \[
+    W(M.U\psi, M.U\varphi)(z) = W(\psi, \varphi)\bigl({\pi(M)}^{-1} z\bigr).
+  \]
+  \item \textbf{Global Mehler propagator and harmonic transport.} There exists a strongly
+  continuous one-parameter unitary group \( {\{U_{\mathrm{M}}(t)\}}_{t \in \R} \) on
+  \( L^2(\R^n) \) constructed globally by metaplectic factorization (including the Maslov
+  phase factor at \( \sin t = 0 \)) such that for all \( t \in \R \),
+  \( \psi, \varphi \in L^2(\R^n) \), and \( z \in \R^{2n} \),
+  \[
+    W\bigl(U_{\mathrm{M}}(t)\psi, U_{\mathrm{M}}(t)\varphi\bigr)(z)
+    = W(\psi, \varphi)\bigl(R(-t) z\bigr).
+  \]
+  \item \textbf{Maslov double-cover sign.} For every \( \psi \in L^2(\R^n) \),
+  \( U_{\mathrm{M}}(2\pi)\psi = {(-1)}^n \psi \).
+  \item \textbf{Harmonic oscillator generator.} The Stone generator \( H_{\mathrm{osc}} \) of
+  \( U_{\mathrm{M}}(t) \) is self-adjoint, contains \( g_0 \) in its domain, and satisfies
+  \( H_{\mathrm{osc}} g_0 = \frac{n}{2}\, g_0 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), the kernel characterization follows directly from Schur's lemma
+(Theorem~\ref{thm:q2-stone-von-neumann}~(1)) and unitarity of \( M.U \). For surjectivity,
+explicit unitary generators cover the elementary symplectic matrices: quadratic chirps
+\( \psi(x) \mapsto e^{i \ip{x}{C x}/2}\psi(x) \) for symmetric \( C \), normalized dilations
+\( \psi(x) \mapsto \abs{\det A}^{-1/2}\psi(A^{-1} x) \) for \( A \in \mathrm{GL}(n, \R) \),
+and the physics Fourier transform \( \mathcal{F} \) covering \( J \). Since these three
+families generate all of \( \mathrm{Sp}(2n, \R) \) (via block Bruhat/Gaussian factorization),
+\( \pi \) is surjective.
+
+For (2), applying covariance to \( W_{\mathrm{S}}(2z)\Pi \) and noting that \( M.U \)
+commutes with parity \( \Pi \) yields \( W(M.U\psi, M.U\varphi)(z) = W(\psi, \varphi)(S^{-1} z) \)
+up to a unit-modulus scalar independent of \( z \); evaluating against the Gaussian ground
+state \( g_0 \) and integrating via Moyal's identity (Theorem~\ref{thm:q2-wigner-moyal}~(6))
+forces the scalar to equal \( 1 \) exactly.
+
+For (3), define \( U_{\mathrm{M}}(t) \) for \( \sin t \neq 0 \) by composing chirp
+\( (\cot t) I \), Fourier transform, dilation by \( \sin t \), chirp \( (\cot t) I \), and
+the Maslov phase \( e^{-i(\pi n/4 + \pi n \lfloor t/\pi \rfloor / 2)} \); for \( \sin t = 0 \)
+with \( k = \lfloor t/\pi + 1/2 \rfloor \), define it by scaling by \( {(-1)}^k \) times
+\( e^{-i \pi n k / 2} \). Direct matrix multiplication confirms the covered symplectic matrix
+equals \( R(t) \) for every \( t \in \R \), immediately giving the exact Wigner transport law
+from (2). Computing the exact complex Gaussian integral yields
+\( U_{\mathrm{M}}(t) g_0 = e^{-i n t / 2} g_0 \) for all \( t \in \R \). Hence the projective
+scalar between \( U_{\mathrm{M}}(t_1 + t_2) \) and \( U_{\mathrm{M}}(t_1) U_{\mathrm{M}}(t_2) \)
+(guaranteed by (1) and \( R(t_1 + t_2) = R(t_1) R(t_2) \)) equals \( 1 \) on \( g_0 \), proving
+the exact group law. Strong continuity follows by density from the exact continuity of
+\( t \mapsto U_{\mathrm{M}}(t) W_{\mathrm{S}}(z) g_0 = e^{-int/2} W_{\mathrm{S}}(R(t)z) g_0 \).
+
+Clause (4) reads off the \( \sin t = 0 \) branch at \( t = 2\pi \) (\( k = 2 \)):
+\( e^{-i \pi n} = {(-1)}^n \). Clause (5) applies Stone's theorem
+(Theorem~\ref{thm:q2-stone-unitary-group}~(1)) to \( U_{\mathrm{M}}(t) \) and differentiates
+\( t \mapsto e^{-i n t / 2} g_0 \) at \( t = 0 \).
+\end{proof}
+
+\section{Planned Curriculum Roadmap (Parts II\textendash{}IV)}
+
+The remaining three parts extend Parts~0\textendash{}I to dispersive equations, semiclassical
+operators, and spectral asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~7\textendash{}14:
 \begin{itemize}
-  \item \textbf{Part I (Lectures 4\textendash{}6):} Continuous Weyl\textendash{}Heisenberg
-  operators, Stone\textendash{}von Neumann uniqueness via the Gaussian vacuum projection,
-  Wigner/Husimi/Bargmann\textendash{}Fock integral transforms, continuous metaplectic group
-  \( \mathrm{Mp}(2n) \), and the oscillatory Mehler propagator.
   \item \textbf{Part II (Lectures 7\textendash{}9):} Free Schr\"odinger Fresnel kernel and
   non-endpoint Strichartz estimates, Hardy's inequality, Kato\textendash{}Rellich and hydrogen
   stability, Trotter\textendash{}Kato product formula, Gaussian heat kernels, and
@@ -408,12 +710,16 @@ semiclassical operators on \( L^2(\R^n) \) in lockstep with Lectures~4\textendas
 \footnotesize
 \begin{tabular}{@{}lll@{}}
 \toprule
-\textbf{Specification label} & \textbf{Lean declaration (\texttt{BotgeQuantum2Lean.Core.*})} & \textbf{Lecture} \\
+\textbf{Specification label} & \textbf{Lean declaration (\texttt{BotgeQuantum2Lean.*})} & \textbf{Lecture} \\
 \midrule
-\texttt{thm:q2-selfadjoint-resolvent} & \texttt{thm\_selfadjoint\_resolvent} & L1 \\
-\texttt{thm:q2-stone-unitary-group} & \texttt{thm\_stone\_unitary\_group} & L2 \\
-\texttt{thm:q2-spectral-stone-formula} & \texttt{thm\_spectral\_stone\_formula} & L3 \\
-\texttt{thm:q2-rage-theorem} & \texttt{thm\_rage\_theorem} & L3 \\
+\texttt{thm:q2-selfadjoint-resolvent} & \texttt{Core.thm\_selfadjoint\_resolvent} & L1 \\
+\texttt{thm:q2-stone-unitary-group} & \texttt{Core.thm\_stone\_unitary\_group} & L2 \\
+\texttt{thm:q2-spectral-stone-formula} & \texttt{Core.thm\_spectral\_stone\_formula} & L3 \\
+\texttt{thm:q2-rage-theorem} & \texttt{Core.thm\_rage\_theorem} & L3 \\
+\texttt{thm:q2-stone-von-neumann} & \texttt{PhaseSpace.thm\_stone\_von\_neumann} & L4 \\
+\texttt{thm:q2-wigner-moyal} & \texttt{PhaseSpace.thm\_wigner\_moyal} & L5 \\
+\texttt{thm:q2-bargmann-husimi} & \texttt{PhaseSpace.thm\_bargmann\_husimi} & L5 \\
+\texttt{thm:q2-metaplectic-mehler} & \texttt{PhaseSpace.thm\_metaplectic\_mehler} & L6 \\
 \bottomrule
 \end{tabular}
 \caption{One-to-one mapping between specification labels in this document,

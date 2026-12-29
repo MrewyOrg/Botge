@@ -40,6 +40,18 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:q2-rage-theorem", [
     `BotgeQuantum2Lean.Core.thm_rage_theorem
+  ]),
+  ("thm:q2-stone-von-neumann", [
+    `BotgeQuantum2Lean.PhaseSpace.thm_stone_von_neumann
+  ]),
+  ("thm:q2-wigner-moyal", [
+    `BotgeQuantum2Lean.PhaseSpace.thm_wigner_moyal
+  ]),
+  ("thm:q2-bargmann-husimi", [
+    `BotgeQuantum2Lean.PhaseSpace.thm_bargmann_husimi
+  ]),
+  ("thm:q2-metaplectic-mehler", [
+    `BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler
   ])
 ]
 
