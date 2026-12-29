@@ -143,16 +143,18 @@ def test_stage_lectures_command_outputs_and_error(
         )
 
 
-def test_repo_contains_active_analysis3_lecture_sources_and_decks() -> None:
-    """Currently only `analysis3` is active with 14 lecture `.tex` and dark `.pptx` decks."""
+def test_repo_contains_active_lecture_sources_and_decks() -> None:
+    """Active lecture verticals (`quantum2` and `analysis3`) ship paired `.tex` and `.pptx`."""
     root = repo_root()
-    assert lectures.discover_lecture_verticals(root) == ('analysis3',)
-    lectures_dir = root / 'analysis3' / 'lectures'
-    tex_files = sorted(lectures_dir.glob('lecture-*.tex'))
-    pptx_files = sorted(
-        p
-        for p in lectures_dir.glob('lecture-*.pptx')
-        if not p.name.endswith(('-light.pptx', '-christmas.pptx'))
-    )
-    assert len(tex_files) == 14
-    assert [p.stem for p in pptx_files] == [p.stem for p in tex_files]
+    assert lectures.discover_lecture_verticals(root) == ('quantum2', 'analysis3')
+    expected_counts = {'quantum2': 3, 'analysis3': 14}
+    for vertical, count in expected_counts.items():
+        lectures_dir = root / vertical / 'lectures'
+        tex_files = sorted(lectures_dir.glob('lecture-*.tex'))
+        pptx_files = sorted(
+            p
+            for p in lectures_dir.glob('lecture-*.pptx')
+            if not p.name.endswith(('-light.pptx', '-christmas.pptx'))
+        )
+        assert len(tex_files) == count
+        assert [p.stem for p in pptx_files] == [p.stem for p in tex_files]

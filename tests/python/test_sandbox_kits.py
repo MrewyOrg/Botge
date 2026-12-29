@@ -234,6 +234,7 @@ def test_vertical_kit_pins_match_repository() -> None:
         for rel in (
             'proofs/lean',
             'quantum/proofs/lean',
+            'quantum2/proofs/lean',
             'chemistry/proofs/lean',
             'analysis/proofs/lean',
             'analysis2/proofs/lean',

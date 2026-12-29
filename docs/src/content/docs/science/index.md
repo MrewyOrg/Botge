@@ -12,6 +12,11 @@ interval/exhaustive certificate proofs:
 - **[Quantum Emotes](/Botge/science/quantum/)**: Samples a spectral Bell Q# circuit
   (`EntangleStack`, 16-qubit ceiling) for `/quantum-emote pair`, and propagates an emote on an
   8-qubit discrete `16×16` Talbot torus (`SampleTalbot2D`) for `/quantum-emote talbot`.
+- **[Quantum Book Two: Spectral, Phase-Space & Semiclassical Analysis](/Botge/science/quantum2/)**:
+  Pure-abstraction Lean 4 + Mathlib formalization of unbounded self-adjoint operators, Stone's
+  theorem, Riesz–Markov–Kakutani spectral measures, and the RAGE theorem on complex Hilbert space
+  and `ℝⁿ`, with **no slash command, no Python sidecar, no Rust crate, and no numerical
+  certificates**.
 - **[Organic Chemistry Emotes](/Botge/science/chemistry/)**: Evaluates eight heavy-atom-balanced
   SMARTS reaction templates across a 32-substrate organic atlas in RDKit for `/react-emote`.
 - **[Analysis & Path Integrals](/Botge/science/analysis/)**: Samples an exact Cholesky Gaussian
@@ -47,6 +52,7 @@ outcome.
 | Vertical  | Command & runtime         | Lean library         | `.tex`     | Checks               |
 | --------- | ------------------------- | -------------------- | ---------- | -------------------- |
 | Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`          | 24 (I–III) | SymPy/Z3, QIR, 50d   |
+| Quantum2  | None (pure Lean + TeX)    | `BotgeQuantum2Lean`  | 4 (0)      | Lean 4, TeX          |
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 23 (I–II)  | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 21 (0–IV)  | Lean 4, TeX          |
@@ -88,6 +94,9 @@ Browse all compiled papers on the [PDF index](/Botge/papers/) (dark and light th
 - **Quantum Emotes**: [Dark PDF](/Botge/papers/botge-quantum.pdf) ·
   [Light PDF](/Botge/papers/botge-quantum-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex)
+- **Quantum Book Two (Spectral, Phase-Space & Semiclassical Analysis)**:
+  [Dark PDF](/Botge/papers/botge-quantum2.pdf) · [Light PDF](/Botge/papers/botge-quantum2-light.pdf)
+  · [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/quantum2/docs/botge-quantum2.tex)
 - **Organic Chemistry Emotes**: [Dark PDF](/Botge/papers/botge-chemistry.pdf) ·
   [Light PDF](/Botge/papers/botge-chemistry-light.pdf) ·
   [LaTeX source](https://github.com/MrewyOrg/Botge/blob/main/chemistry/docs/botge-chemistry.tex)

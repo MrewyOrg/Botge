@@ -1,0 +1,423 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\hypersetup{%
+  pdftitle={Quantum Book Two: Spectral, Phase-Space, and Semiclassical Analysis},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Unbounded self-adjoint operators, Stone's theorem, Riesz-Markov-Kakutani %
+    spectral measures, Stone's formula, Wiener's theorem, and the RAGE theorem on complex %
+    Hilbert space and Euclidean continuum},%
+  pdfkeywords={quantum mechanics, spectral theory, unbounded self-adjoint operators, %
+    Stone's theorem, Cayley transform, Riesz-Markov-Kakutani, Stone's formula, RAGE theorem, %
+    phase space, semiclassical analysis, formal verification, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\Tr}{\operatorname{Tr}}
+
+\title{Quantum Book Two:\\Spectral, Phase-Space, and Semiclassical Analysis}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a standalone, pure-abstraction formalization of analytic quantum mechanics on an
+arbitrary complex Hilbert space \( \cH \) and Euclidean phase space \( T^*\R^n = \R^{2n} \),
+machine-checked end-to-end in Lean~4 with Mathlib using only the standard axioms
+\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Unlike numerical
+certificate companions, Quantum Book~Two carries no floating-point bounds, no external oracles,
+and no runtime services. This edition establishes Part~0 (Theorems~0.1\textendash{}0.4):
+the Wintner\textendash{}Wielandt no-go theorem, von Neumann's self-adjointness criterion, the
+bounded resolvent algebra, and the unitary Cayley transform; Stone's bijection between
+self-adjoint operators and strongly continuous one-parameter unitary groups via Bochner Laplace
+integrals and Yosida approximants, together with energy conservation and Ehrenfest's identity;
+the continuous functional calculus on \( C_0(\R, \C) \), finite
+Riesz\textendash{}Markov\textendash{}Kakutani spectral measures of exact total mass
+\( \norm{\psi}^2 \), Fourier\textendash{}Stieltjes time evolution, Stone's interval formula,
+and eigenvalue atom vanishing; and the Ruelle\textendash{}Amrein\textendash{}Georgescu\textendash{}Enss
+(RAGE) scattering-decay theorem via Wiener's Ces\`aro limit and Hilbert-space finite-rank
+approximation of compact operators. Parts~I\textendash{}IV outline the continuing arc covering
+continuous phase space, Schr\"odinger dispersion and Coulomb stability, semiclassical
+Weyl\textendash{}Moyal calculus, and spectral asymptotics.
+\end{abstract}
+
+\clearpage
+\tableofcontents
+
+\section*{Introduction and Architecture}
+\addcontentsline{toc}{section}{Introduction and Architecture}
+\markboth{Introduction and Architecture}{}
+
+Finite-dimensional quantum mechanics on \( \Z/N\Z \) enjoys bounded Weyl\textendash{}Heisenberg
+operators, discrete Fourier transforms, and finite quadratic Gauss sums. Passing to the
+continuum \( \R^n \) destroys boundedness immediately: the canonical commutation relation
+\( [X, P] = i\hbar I \) has no bounded solution, free Schr\"odinger Hamiltonians possess no
+normalizable eigenvectors, and time evolution \( t \mapsto e^{-itH} \) is only strongly
+continuous.
+
+This specification records the exact mathematical statements and proof architecture realized in
+\texttt{BotgeQuantum2Lean} (Part~0: 7 compiled proof modules, 4 audited theorem labels;
+see~\Cref{fig:q2-dag}). Companion 16:9 lecture decks present the motivation, failure modes,
+integral proof engines, and formalization choices in unhurried seminar prose.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[%
+  box/.style={%
+    draw=BotgeMark,
+    fill=BotgeSurface,
+    text=BotgeInk,
+    rounded corners=3pt,
+    line width=0.8pt,
+    text width=4.85cm,
+    minimum height=1.22cm,
+    inner xsep=5pt,
+    inner ysep=4pt,
+    align=center,
+    font=\footnotesize
+  },
+  plan/.style={%
+    draw=BotgeMark!55,
+    dashed,
+    fill=BotgeSurface,
+    text=BotgeInk,
+    rounded corners=3pt,
+    line width=0.7pt,
+    text width=4.85cm,
+    minimum height=1.22cm,
+    inner xsep=5pt,
+    inner ysep=4pt,
+    align=center,
+    font=\footnotesize
+  },
+  arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.8pt}
+]
+  \node[box] (p0) at (0, 2.2) {\textbf{Part 0 (Active, L1\textendash{}L3)}\\Unbounded Self-Adjoint,\\Stone, Spectral \& RAGE};
+  \node[plan] (p1) at (6.0, 2.2) {\textbf{Part I (Planned, L4\textendash{}L6)}\\Stone\textendash{}von Neumann, Wigner,\\Bargmann\textendash{}Fock \& \( \mathrm{Mp}(2n) \)};
+  \node[plan] (p2) at (0, 0.35) {\textbf{Part II (Planned, L7\textendash{}L9)}\\Strichartz, Hardy\textendash{}Kato\textendash{}Rellich,\\Hydrogen \& Golden\textendash{}Thompson};
+  \node[plan] (p3) at (6.0, 0.35) {\textbf{Part III (Planned, L10\textendash{}L11)}\\Weyl Quantization, Moyal\\Calculus \& Sharp G\aa{}rding};
+  \node[plan, text width=7.2cm] (p4) at (3.0, -1.5) {\textbf{Part IV (Planned, L12\textendash{}L13)}\\Schatten Ideals, Birman\textendash{}Schwinger, Lieb\textendash{}Thirring,\\Egorov's Theorem \& Semiclassical Weyl's Law};
+
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p0) -- (p2);
+  \draw[arr] (p1) -- (p3);
+  \draw[arr] (p2) -- (p4);
+  \draw[arr] (p3) -- (p4);
+\end{tikzpicture}
+\caption{Modular dependency architecture of Quantum Book~Two (\texttt{BotgeQuantum2Lean}).
+Solid boxes mark Part~0 modules formalized and audited in this edition; dashed boxes mark the
+planned curriculum for Parts~I\textendash{}IV\@.\label{fig:q2-dag}}
+\end{figure}
+
+Throughout, \( \cH \) denotes a complex Hilbert space with inner product \( \ip{\cdot}{\cdot} \)
+conjugate-linear in the first slot and linear in the second. For a densely defined operator
+\( A : \dom(A) \subseteq \cH \to \cH \), we write \( A^{\dagger} \) for its Hilbert-space
+adjoint, \( A_z := A - z I \) for scalar shifts \( z \in \C \), and
+\( R_A(z) := {(A - z I)}^{-1} \in \cB(\cH) \) whenever \( z \notin \R \) and \( A = A^{\dagger} \).
+
+\section{Part 0: Unbounded Operators, Stone's Theorem, and Spectral Integrals}
+
+\subsection{Self-Adjointness, Resolvents, and the Cayley Transform}
+
+\begin{theorem}[Self-Adjointness, Resolvent Algebra, and Cayley Transform]\label{thm:q2-selfadjoint-resolvent}
+Let \( \cH \) be a nontrivial complex Hilbert space.
+\begin{enumerate}
+  \item \textbf{Wintner\textendash{}Wielandt no-go.} For every real \( \hbar \neq 0 \), there
+  exist no bounded operators \( X, P \in \cB(\cH) \) satisfying
+  \( X P - P X = i\hbar I \). More generally, the same obstruction holds in every nontrivial
+  complex normed algebra.
+  \item \textbf{von Neumann criterion.} A densely defined symmetric operator \( A \) on \( \cH \)
+  (\( \ip{A x}{y} = \ip{x}{A y} \) for all \( x, y \in \dom(A) \)) is self-adjoint if and only
+  if \( \ran(A - i I) = \cH \) and \( \ran(A + i I) = \cH \).
+  \item \textbf{Resolvent family.} If \( A \) is self-adjoint and \( \operatorname{Im} z \neq 0 \),
+  then \( A - z I : \dom(A) \to \cH \) is bijective with bounded inverse
+  \( R_A(z) \in \cB(\cH) \) satisfying \( \norm{R_A(z)} \le \abs{\operatorname{Im} z}^{-1} \),
+  \( {R_A(z)}^{*} = R_A(\bar{z}) \), the first resolvent identity
+  \[
+    R_A(z) - R_A(w) = (z - w)\, R_A(z) R_A(w) \qquad (\operatorname{Im} z, \operatorname{Im} w \neq 0),
+  \]
+  and pairwise commutativity \( R_A(z) R_A(w) = R_A(w) R_A(z) \).
+  \item \textbf{Unitary Cayley transform.} For self-adjoint \( A \), the operator
+  \( U_A := I - 2i R_A(-i) = (A - i I){(A + i I)}^{-1} \in \cB(\cH) \) is unitary, the operator
+  \( I - U_A \) is injective, and \( \ran(I - U_A) = \dom(A) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), induction yields
+\( X^{n+1} P - P X^{n+1} = (n+1) i\hbar X^{n} \). If \( X^{n+1} = 0 \) while \( X^{n} \neq 0 \),
+then \( (n+1) i\hbar X^{n} = 0 \), impossible; hence \( X^{n} \neq 0 \) for all \( n \in \N \).
+Submultiplicativity gives
+\( (n+1)\abs{\hbar}\norm{X^n} \le 2\norm{X}\norm{P}\norm{X^n} \), and cancelling
+\( \norm{X^n} > 0 \) contradicts the Archimedean property for large \( n \).
+
+For (2) and (3), symmetry yields the Pythagorean identity
+\( \norm{(A - z I) x}^2 = \norm{(A - \operatorname{Re} z\, I) x}^2 + {(\operatorname{Im} z)}^2 \norm{x}^2 \),
+whence \( \abs{\operatorname{Im} z}\norm{x} \le \norm{(A - z I) x} \). Thus \( A - z I \) is
+injective, has closed range when \( A \) is closed, and satisfies
+\( {\ran(A - z I)}^{\perp} = \ker(A^{\dagger} - \bar{z} I) \). When \( A = A^{\dagger} \),
+this orthogonal complement vanishes for all \( z \notin \R \), yielding surjectivity and the
+norm bound \( \norm{R_A(z)} \le \abs{\operatorname{Im} z}^{-1} \). Conversely, if
+\( \ran(A \pm i I) = \cH \) for symmetric \( A \), then for any \( y \in \dom(A^{\dagger}) \)
+there exists \( x \in \dom(A) \) with \( (A - i I) x = (A^{\dagger} - i I) y \), so
+\( y - x \in \ker(A^{\dagger} - i I) = {\ran(A + i I)}^{\perp} = \{0\} \), proving
+\( A^{\dagger} = A \). The adjoint and first resolvent identities follow directly from
+symmetry and applying \( R_A(z) \) to
+\( (A - z I) R_A(w) y = y + (w - z) R_A(w) y \); adding the swapped identity yields
+commutativity.
+
+For (4), writing \( R_{\pm} := R_A(\pm i) \), we have \( R_{-}^{*} = R_{+} \) and
+\( R_{+} - R_{-} = 2i R_{+} R_{-} = 2i R_{-} R_{+} \). Expanding
+\( U_A^{*} U_A = (I + 2i R_{+})(I - 2i R_{-}) \) and
+\( U_A U_A^{*} = (I - 2i R_{-})(I + 2i R_{+}) \) cancels all non-unit terms. Finally,
+\( (I - U_A) y = 2i R_{-} y \) is injective because \( R_{-} \) is a left inverse to
+\( A + i I \), and maps \( \cH \) onto \( \dom(A) \).
+\end{proof}
+
+\subsection{Stone's Theorem and Bochner Laplace Integrals}
+
+\begin{theorem}[Stone's Theorem and Energy Conservation]\label{thm:q2-stone-unitary-group}
+Let \( \cH \) be a complex Hilbert space.
+\begin{enumerate}
+  \item For every strongly continuous one-parameter unitary group
+  \( {\{U(t)\}}_{t \in \R} \subseteq \cB(\cH) \), its infinitesimal generator
+  \( H : \dom(H) \to \cH \), defined by
+  \( \lim_{t \to 0} t^{-1} (U(t)\psi - \psi) = -i H\psi \), is densely defined and
+  self-adjoint. For every \( z \in \C \) with \( \operatorname{Im} z > 0 \) and every
+  \( \psi \in \cH \), the resolvent is given by the Bochner Laplace integral
+  \[
+    R_H(z)\psi = i \int_{0}^{\infty} e^{izt} U(t)\psi\mathop{}\!dt.
+  \]
+  \item Conversely, for every self-adjoint operator \( A \) on \( \cH \), the Yosida-type
+  bounded self-adjoint approximants \( A_n := \tfrac{n^2}{2}(R_A(in) + R_A(-in)) \) commute
+  pairwise and generate bounded unitary groups \( U_n(t) = \exp(-it A_n) \) converging strongly
+  to a unique strongly continuous unitary group \( U(t) = e^{-itA} \) with generator \( A \).
+  \item For every \( x \in \dom(A) \) and \( t \in \R \), we have \( U(t) x \in \dom(A) \) and
+  \( \ip{U(t) x}{A U(t) x} = \ip{x}{A x} \). Moreover, for every bounded observable
+  \( B \in \cB(\cH) \), the Ehrenfest derivative identity holds at \( t = 0 \):
+  \( \frac{d}{dt}\big|_{t=0} \ip{U(t) x}{B U(t) x} = i(\ip{A x}{B x} - \ip{x}{B A x}) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), unitarity gives \( \norm{e^{izt} U(t)\psi} = e^{-(\operatorname{Im} z) t}\norm{\psi} \),
+so the Laplace integral \( L_{+}(z)\psi \) converges in Bochner norm with bound
+\( {(\operatorname{Im} z)}^{-1}\norm{\psi} \). Translating the integration variable gives
+\[
+  U(s) L_{+}(z)\psi - L_{+}(z)\psi
+  = (e^{-izs} - 1) L_{+}(z)\psi - i e^{-izs} \int_{0}^{s} e^{izt} U(t)\psi\mathop{}\!dt,
+\]
+and dividing by \( s \to 0 \) via the fundamental theorem of calculus places \( L_{+}(z)\psi \)
+in \( \dom(H) \) with \( (H - z I) L_{+}(z)\psi = \psi \). Strong continuity implies
+\( (-in) L_{+}(in)\psi \to \psi \) as \( n \to \infty \), proving density of \( \dom(H) \).
+Differentiating \( \ip{U(t) x}{y} = \ip{x}{U(-t) y} \) at \( t = 0 \) shows symmetry;
+applying \( L_{+} \) to both \( U(t) \) and \( U(-t) \) gives \( \ran(H \pm i I) = \cH \), so
+Theorem~\ref{thm:q2-selfadjoint-resolvent} yields self-adjointness and \( R_H(z) = L_{+}(z) \).
+
+For (2), each \( A_n \) is bounded self-adjoint, commutes with every \( A_m \) by resolvent
+commutativity, and factors on \( \dom(A) \) as
+\( A_n x = (-in R_A(in))(in R_A(-in))(A x) \to A x \). By Duhamel's identity,
+\( \norm{U_n(t) x - U_m(t) x} \le \abs{t}\norm{A_n x - A_m x} \) on \( \dom(A) \);
+completeness and uniform isometry extend the limit to a strongly continuous unitary group
+\( U(t) \) satisfying \( U(t) x - x = -i \int_{0}^{t} U(s)(A x)\, ds \) for \( x \in \dom(A) \).
+Hence \( A \subseteq H \), and maximality of self-adjoint operators forces \( H = A \).
+Uniqueness follows by differentiating \( s \mapsto V(t - s) U(s) x = 0 \) on \( \dom(A) \).
+Clause (3) follows immediately from strong commutation of \( U(t) \) with its generator and
+the product rule for the inner product.
+\end{proof}
+
+\subsection{Continuous Functional Calculus, Spectral Measures, and Stone's Formula}
+
+\begin{theorem}[Spectral Measure, Time Evolution, and Stone's Formula]\label{thm:q2-spectral-stone-formula}
+Let \( A \) be a self-adjoint operator on a complex Hilbert space \( \cH \) and \( \psi \in \cH \).
+Pulling back \( f \in C_0(\R, \C) \) along the Cayley homeomorphism
+\( \lambda \mapsto (\lambda - i)/(\lambda + i) \) from \( \R \) onto
+\( \mathbb{T} \setminus \{1\} \) (setting value \( 0 \) at \( 1 \)) defines a continuous
+\( \star \)-homomorphism \( f \mapsto f(A) := \mathrm{cfc}(\widetilde{f}, U_A) \) satisfying
+\( {(\cdot - z)}^{-1}(A) = R_A(z) \) for all \( \operatorname{Im} z \neq 0 \).
+Applying the Riesz\textendash{}Markov\textendash{}Kakutani theorem to
+\( f \mapsto \operatorname{Re}\ip{\psi}{f(A)\psi} \) yields a unique finite regular Borel
+measure \( \mu_{\psi} \) on \( \R \) such that:
+\begin{enumerate}
+  \item \textbf{Exact total mass.} \( \mu_{\psi}(\R) = \norm{\psi}^2 \).
+  \item \textbf{Functional calculus.} For every \( f \in C_0(\R, \C) \),
+  \( \ip{\psi}{f(A)\psi} = \int_{\R} f(\lambda)\, d\mu_{\psi}(\lambda) \).
+  \item \textbf{Fourier\textendash{}Stieltjes dynamics.} For every \( t \in \R \),
+  \( \ip{\psi}{e^{-itA}\psi} = \int_{\R} e^{-it\lambda}\, d\mu_{\psi}(\lambda) \).
+  \item \textbf{Stone's interval formula and atoms.} For every bounded open interval
+  \( (a, b) \) (\( a < b \)),
+  \[
+    \lim_{\varepsilon \downarrow 0} \frac{1}{\pi} \int_{a}^{b}
+      \operatorname{Im}\ip{\psi}{R_A(t + i\varepsilon)\psi}\, dt
+    = \mu_{\psi}((a, b)) + \tfrac{1}{2}\mu_{\psi}(\{a\}) + \tfrac{1}{2}\mu_{\psi}(\{b\}).
+  \]
+  Furthermore, for every \( \lambda \in \R \),
+  \( \mu_{\psi}(\lbrace\lambda\rbrace) = \lim_{\varepsilon \downarrow 0}
+    \varepsilon \operatorname{Im}\ip{\psi}{R_A(\lambda + i\varepsilon)\psi} \),
+  and \( \mu_{\psi}(\lbrace\lambda\rbrace) = 0 \) whenever
+  \( \psi \in {\ker(A - \lambda I)}^{\perp} \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+The Cayley pullback of any \( f \in C_0(\R, \C) \) is continuous on the unit circle because
+\( 1 - w = 2i/(\lambda + i) \to 0 \) forces \( \abs{\lambda} \to \infty \). On the spectrum
+of \( U_A \), the algebraic identity
+\( ((i - z) + (i + z) w){(\lambda - z)}^{-1} = 1 - w \) identifies \( f(A) \) with
+\( R_A(z) \) for \( f(\lambda) = {(\lambda - z)}^{-1} \).
+
+Uniform cutoff approximation of \( f \in C_0(\R, \C) \) by \( C_c(\R, \R) \) and the norm
+bound \( \norm{f(A)} \le \norm{f}_{\infty} \) extend the Riesz representation to all of
+\( C_0(\R, \C) \) and give \( \mu_{\psi}(\R) \le \norm{\psi}^2 \). Applying (2) to
+\( g_n(\lambda) = n^2/(\lambda^2 + n^2) \le 1 \) gives
+\( \norm{in R_A(-in)\psi}^2 = \int_{\R} g_n\, d\mu_{\psi} \le \mu_{\psi}(\R) \); letting
+\( n \to \infty \) yields \( \mu_{\psi}(\R) = \norm{\psi}^2 \).
+
+For (3), expanding the operator exponential of \( -it A_n \) in power series gives
+\[
+  \ip{\psi}{\exp(-it A_n)\psi}
+  = \int_{\R} e^{-it y_n(\lambda)}\mathop{}\!d\mu_{\psi}(\lambda),
+  \qquad y_n(\lambda) = \frac{n^2\lambda}{\lambda^2 + n^2} \to \lambda;
+\]
+dominated convergence (with bound \( 1 \)) yields the Fourier\textendash{}Stieltjes integral.
+
+For (4), writing \( \operatorname{Im}{(\lambda - t - i\varepsilon)}^{-1} =
+\varepsilon/({(\lambda - t)}^2 + \varepsilon^2) \), Fubini's theorem and the exact
+antiderivative \( \arctan((t - \lambda)/\varepsilon) \) transform the integral over
+\( (a, b) \) into
+\( \int_{\R} \pi^{-1}(\arctan((b-\lambda)/\varepsilon) - \arctan((a-\lambda)/\varepsilon))\, d\mu_{\psi}(\lambda) \),
+which converges by dominated convergence to
+\( \mu_{\psi}((a, b)) + \tfrac{1}{2}\mu_{\psi}(\{a\}) + \tfrac{1}{2}\mu_{\psi}(\{b\}) \).
+Similarly, \( \varepsilon^2/({(\mu - \lambda)}^2 + \varepsilon^2) \to
+\mathbf{1}_{\lbrace\lambda\rbrace}(\mu) \)
+yields the atom limit, while the first resolvent identity equates it to
+\( \norm{(-i\varepsilon) R_A(\lambda + i\varepsilon)\psi}^2 \), which tends to \( 0 \) on
+\( {\ran(A - \lambda I)}^{\overline{\phantom{x}}} = {\ker(A - \lambda I)}^{\perp} \).
+\end{proof}
+
+\subsection{Wiener's Theorem and the RAGE Theorem}
+
+\begin{theorem}[Wiener's Decay and the RAGE Theorem]\label{thm:q2-rage-theorem}
+Let \( A \) be a self-adjoint operator on a complex Hilbert space \( \cH \), and let
+\( \cH_{\mathrm{pp}}(A) := \overline{\operatorname{span}}\bigcup_{\lambda \in \R} \ker(A - \lambda I) \)
+and \( \cH_{\mathrm{c}}(A) := {\cH_{\mathrm{pp}}(A)}^{\perp} \).
+\begin{enumerate}
+  \item For every \( \psi \in \cH_{\mathrm{c}}(A) \) and \( \lambda \in \R \),
+  \( \mu_{\psi}(\lbrace\lambda\rbrace) = 0 \).
+  \item \textbf{Wiener's Ces\`aro limit.} For every \( \psi \in \cH_{\mathrm{c}}(A) \) and
+  \( \varphi \in \cH \),
+  \[
+    \lim_{T \to \infty} \frac{1}{T} \int_{0}^{T} \abs{\ip{\varphi}{e^{-itA}\psi}}^2\, dt = 0.
+  \]
+  \item \textbf{Finite-rank approximation.} For every compact operator
+  \( K \in \cK(\cH) \) and every \( \varepsilon > 0 \), there exist a finite-dimensional
+  subspace \( W \subseteq \cH \) and orthogonal projection \( P_W \in \cB(\cH) \) onto \( W \)
+  such that \( \norm{K - P_W K} \le \varepsilon \).
+  \item \textbf{RAGE theorem.} For every \( \psi \in \cH_{\mathrm{c}}(A) \) and every compact
+  operator \( K \in \cK(\cH) \),
+  \[
+    \lim_{T \to \infty} \frac{1}{T} \int_{0}^{T} \norm{K e^{-itA}\psi}^2\, dt = 0.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Clause (1) follows immediately from Theorem~\ref{thm:q2-spectral-stone-formula}~(4) since
+\( \cH_{\mathrm{c}}(A) \subseteq {\ker(A - \lambda I)}^{\perp} \) for all \( \lambda \in \R \).
+
+For (2), first take \( \varphi = \psi \in \cH_{\mathrm{c}}(A) \). Using
+Theorem~\ref{thm:q2-spectral-stone-formula}~(3) and Fubini's theorem on \( [-T, T] \times \R^2 \),
+\[
+  \frac{1}{2T} \int_{-T}^{T} \abs{\ip{\psi}{e^{-itA}\psi}}^2\, dt
+  = \iint_{\R^2} \operatorname{sinc}((\mu - \lambda) T)\, d\mu_{\psi}(\lambda)\, d\mu_{\psi}(\mu),
+\]
+where \( \operatorname{sinc}(x) = \sin x / x \) for \( x \neq 0 \) and \( \operatorname{sinc}(0) = 1 \).
+Because \( \mu_{\psi} \) is atomless, Tonelli's theorem implies the diagonal
+\( \lbrace\mu = \lambda\rbrace \) has \( (\mu_{\psi} \otimes \mu_{\psi}) \)-measure zero. Since
+\( \abs{\operatorname{sinc}(x)} \le 1 \) and \( \operatorname{sinc}((\mu-\lambda)T) \to 0 \)
+for \( \mu \neq \lambda \), dominated convergence drives the two-sided average (and hence the
+nonnegative one-sided average over \( [0, T] \)) to \( 0 \). For general \( \varphi \in \cH \),
+invariance of \( \cH_{\mathrm{pp}}(A) \) under \( e^{itA} \) allows replacing \( \varphi \)
+by its orthogonal projection \( \varphi_{\mathrm{c}} \in \cH_{\mathrm{c}}(A) \); the four-term
+polarization identity for \( \ip{\varphi_{\mathrm{c}}}{e^{-itA}\psi} \) then reduces the bound
+to four diagonal terms in \( \cH_{\mathrm{c}}(A) \).
+
+For (3), total boundedness of \( \overline{K(B_1(0))} \) supplies a finite \( \varepsilon \)-net
+\( s \). Setting \( W := \operatorname{span}_{\C}(s) \), orthogonality yields
+\( \norm{K u - P_W K u} \le \norm{K u - y} \le \varepsilon \) for every unit vector \( u \) and
+nearest net point \( y \in s \), hence \( \norm{K - P_W K} \le \varepsilon \).
+
+For (4), given \( \eta > 0 \), choose \( \varepsilon = \sqrt{\eta/4}/(\norm{\psi} + 1) \) and
+let \( P_W \) satisfy \( \norm{K - P_W K} \le \varepsilon \). Expanding \( \norm{P_W K U(t)\psi}^2 \)
+in an orthonormal basis of \( W \) turns its Ces\`aro average into a finite sum of Wiener
+averages converging to \( 0 \). The inequality
+\( \norm{K U(t)\psi}^2 \le 2\norm{P_W K U(t)\psi}^2 + 2{(\varepsilon\norm{\psi})}^2 \)
+then bounds the limit superior by \( \eta \).
+\end{proof}
+
+\section{Planned Curriculum Roadmap (Parts I\textendash{}IV)}
+
+The remaining four parts extend Part~0 to Euclidean phase space \( \R^{2n} \) and
+semiclassical operators on \( L^2(\R^n) \) in lockstep with Lectures~4\textendash{}14:
+\begin{itemize}
+  \item \textbf{Part I (Lectures 4\textendash{}6):} Continuous Weyl\textendash{}Heisenberg
+  operators, Stone\textendash{}von Neumann uniqueness via the Gaussian vacuum projection,
+  Wigner/Husimi/Bargmann\textendash{}Fock integral transforms, continuous metaplectic group
+  \( \mathrm{Mp}(2n) \), and the oscillatory Mehler propagator.
+  \item \textbf{Part II (Lectures 7\textendash{}9):} Free Schr\"odinger Fresnel kernel and
+  non-endpoint Strichartz estimates, Hardy's inequality, Kato\textendash{}Rellich and hydrogen
+  stability, Trotter\textendash{}Kato product formula, Gaussian heat kernels, and
+  Golden\textendash{}Thompson.
+  \item \textbf{Part III (Lectures 10\textendash{}11):} Semiclassical Weyl quantization
+  \( \operatorname{Op}_{\hbar}^{w}(a) \), Cotlar\textendash{}Stein and
+  Calder\'on\textendash{}Vaillancourt \( L^2 \)-boundedness, stationary phase, Moyal star
+  product, and sharp G\aa{}rding via anti-Wick positivity.
+  \item \textbf{Part IV (Lectures 12\textendash{}13):} Schatten ideals \( \mathfrak{S}_1,
+  \mathfrak{S}_2 \), Birman\textendash{}Schwinger and Lieb\textendash{}Thirring inequalities,
+  Egorov's theorem, and semiclassical Weyl's law.
+\end{itemize}
+
+\appendix
+
+\section{Formal Proof Inventory}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Specification label} & \textbf{Lean declaration (\texttt{BotgeQuantum2Lean.Core.*})} & \textbf{Lecture} \\
+\midrule
+\texttt{thm:q2-selfadjoint-resolvent} & \texttt{thm\_selfadjoint\_resolvent} & L1 \\
+\texttt{thm:q2-stone-unitary-group} & \texttt{thm\_stone\_unitary\_group} & L2 \\
+\texttt{thm:q2-spectral-stone-formula} & \texttt{thm\_spectral\_stone\_formula} & L3 \\
+\texttt{thm:q2-rage-theorem} & \texttt{thm\_rage\_theorem} & L3 \\
+\bottomrule
+\end{tabular}
+\caption{One-to-one mapping between specification labels in this document,
+the axiom auditor, and \texttt{quantum2/proofs/spec.json}.\label{tab:q2-trace}}
+\end{table}
+
+\end{document}

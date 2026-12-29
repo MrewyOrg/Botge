@@ -17,6 +17,11 @@ app.command(
     help='Run quantum emote proof checks (`lean`, `symbolic`, `rust`, `tex`).',
 )
 app.command(
+    'botge_dev.proofs.quantum2:quantum2_command',
+    name='quantum2',
+    help='Run Quantum Book Two proof checks (`lean`, `tex`).',
+)
+app.command(
     'botge_dev.proofs.chemistry:chemistry_command',
     name='chemistry',
     help='Run organic chemistry proof checks (`lean`, `symbolic`, `certificate`, `rust`, `tex`).',

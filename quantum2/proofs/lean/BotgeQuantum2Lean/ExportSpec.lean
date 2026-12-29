@@ -1,0 +1,39 @@
+/-
+Copyright (c) 2026 MrewyOrg. All rights reserved.
+Released under the MIT license as described in the file LICENSE.txt.
+Authors: Mrewy
+-/
+import BotgeQuantum2Lean.Paper
+
+/-!
+# Deterministic JSON theorem-index exporter
+
+Prints `quantum2/proofs/spec.json` directly from the theorem-to-label manifest. Contains zero
+numerical certificates or runtime parameters.
+-/
+
+/-- Canonical JSON theorem-index manifest for `BotgeQuantum2Lean`. -/
+def specJson : String :=
+  "{\n" ++
+  "  \"schema_version\": 1,\n" ++
+  "  \"required_theorems\": [\n" ++
+  "    \"BotgeQuantum2Lean.Core.thm_selfadjoint_resolvent\",\n" ++
+  "    \"BotgeQuantum2Lean.Core.thm_stone_unitary_group\",\n" ++
+  "    \"BotgeQuantum2Lean.Core.thm_spectral_stone_formula\",\n" ++
+  "    \"BotgeQuantum2Lean.Core.thm_rage_theorem\"\n" ++
+  "  ],\n" ++
+  "  \"theorems\": [\n" ++
+  "    {\"tex\": \"thm:q2-selfadjoint-resolvent\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Core.thm_selfadjoint_resolvent\"},\n" ++
+  "    {\"tex\": \"thm:q2-stone-unitary-group\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Core.thm_stone_unitary_group\"},\n" ++
+  "    {\"tex\": \"thm:q2-spectral-stone-formula\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Core.thm_spectral_stone_formula\"},\n" ++
+  "    {\"tex\": \"thm:q2-rage-theorem\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Core.thm_rage_theorem\"}\n" ++
+  "  ]\n" ++
+  "}\n"
+
+/-- Entrypoint writing the JSON theorem-index manifest to stdout. -/
+def main : IO Unit :=
+  IO.print specJson

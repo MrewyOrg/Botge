@@ -1,0 +1,434 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 1 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 1: Leaving Bounded Operators, Unbounded Self-Adjointness and Resolvents},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 1 covering Wintner-Wielandt no-go, unbounded adjoints, von Neumann's criterion, resolvent algebra, Cayley transform, and Lean 4 formalization},%
+  pdfkeywords={quantum mechanics, Wintner-Wielandt, unbounded operators, self-adjoint, von Neumann criterion, resolvent, Cayley transform, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Leaving Bounded Operators:\\Unbounded Self-Adjointness and Resolvents}
+\subtitle{Lecture 1 of 14 \textemdash{} Analytic Foundations of Quantum Mechanics on \texorpdfstring{\( \cH \)}{H} and \texorpdfstring{\( \R^n \)}{Rn}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Quantum Book Two, a fourteen-lecture graduate mathematics course on spectral theory, phase-space quantum mechanics, and semiclassical analysis. In finite dimensions every observable is a Hermitian matrix. Today we step into infinite-dimensional Hilbert space, prove why canonical quantization forbids bounded operators, and build the resolvent and Cayley transform machinery that drives the entire course.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Course Roadmap
+%% -------------------------------------------------------------------------
+\begin{frame}{From Finite Matrices to Continuum Quantum Analysis}{Course Roadmap}
+{\footnotesize
+On \( \mathbb{Z}/N\mathbb{Z} \), observables are Hermitian matrices and \( e^{-itH} \) is a finite Taylor series.
+On \( L^2(\R^n) \), \textbf{position and momentum are unbounded}, free particles have no eigenvectors, and phase-space quantization requires serious integral analysis.
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.94, transform shape,
+  box/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.75pt,
+    minimum height=1.12cm, text width=2.55cm,
+    align=center, font=\scriptsize, inner sep=3.5pt
+  },
+  plan/.style={%
+    draw=BotgeMark!45, dashed, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.65pt,
+    minimum height=1.12cm, text width=2.55cm,
+    align=center, font=\scriptsize, inner sep=3.5pt
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[box] (p0) at (0, 1.05) {\textbf{\textcolor{BotgeAccent}{L1\textendash{}L3 \textperiodcentered{} Part 0}}\\Self-adjointness,\\Stone's theorem,\\spectral \& RAGE};
+  \node[plan] (p1) at (3.35, 1.05) {\textbf{\textcolor{BotgeAccent}{L4\textendash{}L6 \textperiodcentered{} Part I}}\\Stone\textendash{}von Neumann,\\Wigner, Bargmann,\\\( \mathrm{Mp}(2n) \) \& Mehler};
+  \node[plan] (p2) at (6.70, 1.05) {\textbf{\textcolor{BotgeAccent}{L7\textendash{}L9 \textperiodcentered{} Part II}}\\Strichartz, Hardy,\\Hydrogen stability,\\Golden\textendash{}Thompson};
+  \node[plan] (p3) at (10.05, 1.05) {\textbf{\textcolor{BotgeAccent}{L10\textendash{}L11 \textperiodcentered{} Part III}}\\Weyl quantization,\\Moyal calculus \&\\sharp G\aa{}rding};
+
+  \node[plan, text width=4.6cm] (p4) at (3.35, -0.82) {\textbf{\textcolor{BotgeMark}{L12\textendash{}L13 \textperiodcentered{} Part IV}}\\Schatten ideals, Birman\textendash{}Schwinger,\\Lieb\textendash{}Thirring, Egorov \& Weyl's law};
+  \node[plan, text width=4.2cm, draw=BotgeWarn!85, fill=BotgeRoseSurface] (l14) at (8.55, -0.82) {\textbf{\textcolor{BotgeWarn}{L14 \textperiodcentered{} Lookout}}\\From \( \mathbb{Z}/N\mathbb{Z} \) to \( \R^n \),\\scattering \& Lean 4};
+
+  \draw[arr] (p0) -- (p1);
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (p2) -- (p3);
+  \draw[arr] (p3.south) -- ++(0,-0.25) -| (p4.north);
+  \draw[arr] (p4) -- (l14);
+\end{tikzpicture}
+\end{center}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Solid boxes denote modules formalized and audited in \texttt{BotgeQuantum2Lean}; dashed boxes mark upcoming milestones. Every lecture integrates motivation, proof engine, sharp theorem, and Lean~4 view.}}
+\botgenote{Lay out the arc of all fourteen lectures cleanly. Part 0 builds the operator-theoretic bedrock on an arbitrary complex Hilbert space H. Parts I through IV move into Euclidean phase space and semiclassical analysis, culminating in Egorov's theorem, Weyl's law, and a synthesis back to discrete quantum mechanics.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Failure Mode -- Why Bounded Operators Fail
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: No Bounded Solution to \texorpdfstring{\( [X, P] = i\hbar I \)}{[X,P]=ihbar I}}{Motivation}
+{\footnotesize
+The starting postulate of quantum mechanics asks for position and momentum operators obeying the canonical commutation relation \( X P - P X = i\hbar I \) with \( \hbar > 0 \).
+On a finite-dimensional space, taking the trace kills the left-hand side while the right-hand side equals \( i\hbar \dim \cH \neq 0 \).
+\textbf{Even in infinite dimensions, bounded operators still fail completely.}
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Trace Trick Dies, Norm Survives}
+      There is no trace on all of \( \cB(\cH) \) when \( \dim\cH = \infty \).
+      Yet the operator norm \( \norm{\cdot} \) still satisfies submultiplicativity \( \norm{AB} \le \norm{A}\norm{B} \)!
+      Wintner (1947) and Wielandt (1949) turned that single inequality into a five-line obstruction.
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Wintner\textendash{}Wielandt (1947/1949)}
+      In \emph{any} nontrivial complex normed algebra \( \mathcal{A} \) and any real \( \hbar \neq 0 \), there exist no elements \( X, P \in \mathcal{A} \) with
+      \[
+        X P - P X = i\hbar \cdot 1.
+      \]
+      In particular, at least one of \( X, P \) must be \textbf{unbounded} on \( \cH \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Pause on how astonishingly general this theorem is. It does not even need a Hilbert space or adjoints—any nontrivial complex normed algebra suffices. That means the moment you write down the canonical commutation relation, you are forced out of bounded operators forever.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Proof of Wintner-Wielandt
+%% -------------------------------------------------------------------------
+\begin{frame}{Proof Engine: Differentiating the Commutator}{Wintner\textendash{}Wielandt}
+{\footnotesize
+Think of the commutator \( \operatorname{ad}_P(X) := X P - P X \) as a derivation acting like \( \frac{d}{dX} \).
+If \( \operatorname{ad}_P(X) = i\hbar \cdot 1 \), then the power rule must hold algebraically for every \( n \in \N \):
+\[
+  X^{n+1} P - P X^{n+1} = (n + 1) i\hbar X^n.
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.53\textwidth}
+    \begin{botgedef}{Two-Step Proof}
+      \begin{enumerate}\setlength{\itemsep}{5pt}
+        \item \textbf{Induction:} write
+        \[
+        \begin{aligned}
+          [X^{n+2}, P]
+          &= X[X^{n+1}, P] + [X, P] X^{n+1} \\
+          &= (n + 2) i\hbar X^{n+1}.
+        \end{aligned}
+        \]
+        \item \textbf{Non-nilpotence:} if \( X^{n+1} = 0 \), then the left side vanishes, forcing \( X^n = 0 \); by induction \( 1 = X^0 = 0 \), contradicting nontriviality.
+        \item \textbf{Norm contradiction:} since \( \norm{X^n} > 0 \),
+        \[
+        \begin{aligned}
+          (n+1)\abs{\hbar}\norm{X^n}
+          &\le 2\norm{X^{n+1}}\norm{P} \\
+          &\le 2\norm{X}\norm{P}\norm{X^n}
+        \end{aligned}
+        \]
+        yields \( (n+1)\abs{\hbar} \le 2\norm{X}\norm{P} \) for all \( n \).
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.43\textwidth}
+    \begin{botgelean}{In \texttt{UnboundedAdjoint.lean}}
+      \raggedright%
+      \texttt{wintner\_wielandt\_no\_go} holds for any \texttt{[NormedRing A]} \texttt{[NormedAlgebra C A]} \texttt{[Nontrivial A]}; \texttt{wintner\_wielandt\_clm} specializes to \texttt{H ->L[C] H}.
+      \vspace{0.12cm}
+      \textcolor{BotgeMuted}{Notice: in Lean we apply \texttt{nlinarith} after cancelling the positive scalar \texttt{‖X \^{} n‖}.}
+    \end{botgelean}
+  \end{column}
+\end{columns}
+\botgenote{Walk students through the derivation analogy. Because commutator with P obeys the Leibniz rule, it behaves identically to differentiating a polynomial in X. Once you know no power of X vanishes, dividing out the norm of X to the n gives an impossible uniform bound on the natural numbers.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Unbounded Operators, Domains, and Adjoints
+%% -------------------------------------------------------------------------
+\begin{frame}{Domains, Graphs, and the Unbounded Adjoint}{Foundations}
+{\footnotesize
+An unbounded operator is a pair \( (A, \dom(A)) \) where \( \dom(A) \subseteq \cH \) is a linear subspace.
+Two operators with the same formal formula (for example, \( -i\frac{d}{dx} \) on \( [0,1] \) with different boundary conditions) are \textbf{completely different operators}.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Closedness \& Adjoint}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Graph:} \( \Gamma(A) = \{(x, Ax) : x \in \dom(A)\} \subseteq \cH \times \cH \). \( A \) is \emph{closed} if \( \Gamma(A) \) is closed.
+        \item \textbf{Adjoint \( A^{\dagger} \):} when \( \dom(A) \) is dense, \( y \in \dom(A^{\dagger}) \) iff \( x \mapsto \ip{y}{Ax} \) is bounded on \( \dom(A) \); Riesz gives a unique \( A^{\dagger} y \) with \( \ip{A^{\dagger} y}{x} = \ip{y}{Ax} \).
+        \item \textbf{Mathlib note:} \texttt{LinearPMap} sets \( A^{\dagger} = 0 \) if \( \dom(A) \) is not dense, so we always track density explicitly.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Symmetric \( \neq \) Self-Adjoint}
+      \textbf{Symmetric} means \( A \subseteq A^{\dagger} \): \( \ip{Ax}{y} = \ip{x}{Ay} \) on \( \dom(A) \).
+      \textbf{Self-adjoint} demands \emph{equal domains}: \( \dom(A^{\dagger}) = \dom(A) \) and \( A^{\dagger} = A \).
+      \vspace{0.10cm}
+      Only self-adjoint operators generate unitary time evolution (Lecture~2) and carry spectral measures (Lecture~3)!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Emphasize that domain subtleties are not pedantic bookkeeping—they are the physics of boundary conditions! A particle on an interval with Dirichlet versus periodic versus absorbing boundaries shares the same differential formula, yet has completely different spectra and dynamics.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: The Symmetric Norm Identity
+%% -------------------------------------------------------------------------
+\begin{frame}{Geometry of Shifts: The Symmetric Norm Identity}{Proof Engine}
+{\footnotesize
+Why does every non-real scalar \( z = \mu + i\nu \) (\( \nu \neq 0 \)) behave so nicely for a symmetric operator \( A \)?
+Because \( A - \mu I \) and \( i\nu I \) are \textbf{Pythagorean-orthogonal} in every inner product!
+}\par\vspace{0.18cm}
+\begin{center}
+\begin{tikzpicture}[scale=1.05, >=Stealth]
+  \draw[BotgeMark, line width=1.1pt, ->] (0,0) -- (3.8,0) node[right, font=\scriptsize, text=BotgeFg] {\( (A - \mu I)x \)};
+  \draw[BotgeAccent, line width=1.1pt, ->] (3.8,0) -- (3.8,2.1) node[right, font=\scriptsize, text=BotgeFg] {\( -i\nu x \)};
+  \draw[BotgeWarn, line width=1.2pt, ->] (0,0) -- (3.8,2.1) node[above left, font=\scriptsize, text=BotgeFg] {\( (A - (\mu + i\nu)I)x \)};
+  \draw[BotgeMuted, line width=0.7pt] (3.55,0) -- (3.55,0.25) -- (3.8,0.25);
+  \node[font=\scriptsize, text=BotgeMuted] at (1.9,-0.45) {\( \operatorname{Re}\ip{(A - \mu I)x}{-i\nu x} = \nu \operatorname{Im}\ip{(A - \mu I)x}{x} = 0 \)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Immediate Consequences for Symmetric \( A \) and \( z \in \C \setminus \R \)}
+  \[
+    \norm{(A - zI)x}^2 = \norm{(A - \operatorname{Re} z\, I)x}^2 + {(\operatorname{Im} z)}^2 \norm{x}^2
+    \implies \abs{\operatorname{Im} z}\norm{x} \le \norm{(A - zI)x}.
+  \]
+  Hence \( \ker(A - zI) = \{0\} \), and whenever \( A \) is closed, \( \ran(A - zI) \) is a \textbf{closed} subspace of \( \cH \).
+\end{botgedef}
+\botgenote{Draw this right triangle on the board! Because the expectation value of A at x is strictly real for symmetric A, subtracting i nu x moves purely orthogonally to the shifted vector A x minus mu x. From this single Pythagorean triangle we get injectivity, closed range, and the exact resolvent norm bound.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Maximality and Orthogonal Complement
+%% -------------------------------------------------------------------------
+\begin{frame}{Maximality and the Range\textendash{}Kernel Duality}{Key Lemmas}
+{\footnotesize
+Before proving von Neumann's criterion, two clean structural lemmas lock the geometry in place.
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Maximality of Self-Adjoint Operators}
+      If \( A \) is self-adjoint, \( B \) is symmetric, and \( A \subseteq B \), then
+      \[
+        A \subseteq B \subseteq A^{\dagger} = A \implies A = B.
+      \]
+      In words: a self-adjoint operator admits \emph{no proper symmetric extension}.
+      We will use this in Lecture~2 to conclude \( H = A \) in Stone's theorem!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Range\textendash{}Kernel Duality}
+      For every densely defined \( A \) and every \( z \in \C \),
+      \[
+        {\ran(A - zI)}^{\perp} = \ker(A^{\dagger} - \bar{z} I).
+      \]
+      Check: \( y \perp \ran(A - zI) \) iff \( \ip{Ax}{y} = \ip{zx}{y} = \ip{x}{\bar{z}y} \) for all \( x \in \dom(A) \), which is literally the definition of \( y \in \dom(A^{\dagger}) \) and \( A^{\dagger} y = \bar{z} y \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Both lemmas take only a few lines yet carry enormous weight. Maximality guarantees that once you show an extension of a self-adjoint operator is symmetric, you are completely finished—no reverse domain chase needed.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: von Neumann's Criterion
+%% -------------------------------------------------------------------------
+\begin{frame}{von Neumann's Self-Adjointness Criterion}{Fundamental Test}
+{\footnotesize
+Checking \( \dom(A^{\dagger}) \subseteq \dom(A) \) directly is often painful\@.
+von Neumann's criterion reduces self-adjointness to checking \textbf{surjectivity at just two points}: \( \pm i \).
+}\par\vspace{0.16cm}
+\begin{botgedef}{Criterion (\texttt{isSelfAdjoint\_iff\_range\_pm\_I})}
+  Let \( A \) be densely defined and symmetric on \( \cH \). Then
+  \[
+    A = A^{\dagger} \iff \ran(A - iI) = \cH \quad \text{and} \quad \ran(A + iI) = \cH.
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize
+\textbf{\textcolor{BotgeAccent}{Proof idea (\( \Leftarrow \)):}}
+We already know \( A \subseteq A^{\dagger} \). Take any \( y \in \dom(A^{\dagger}) \).
+Since \( \ran(A - iI) = \cH \), choose \( x \in \dom(A) \) with \( (A - iI)x = (A^{\dagger} - iI)y \).
+Then \( A^{\dagger}(y - x) = i(y - x) \), so
+\[
+  y - x \in \ker(A^{\dagger} - iI) = {\ran(A + iI)}^{\perp} = \cH^{\perp} = \{0\}.
+\]
+Therefore \( y = x \in \dom(A) \), proving \( A^{\dagger} \subseteq A \).
+}
+\botgenote{This proof is a miniature masterpiece. We only need two points, plus i and minus i, and the entire domain equality pops out cleanly. Note how the range of A minus i produces x while the range of A plus i kills the difference y minus x.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: The Bounded Resolvent Family
+%% -------------------------------------------------------------------------
+\begin{frame}{The Bounded Resolvent Algebra}{Resolvent Family}
+{\footnotesize
+When \( A = A^{\dagger} \), every \( z \in \C \setminus \R \) lies in the resolvent set: \( {\ran(A - zI)}^{\perp} = \ker(A - \bar{z}I) = \{0\} \) and \( \ran(A - zI) \) is closed, so \( R_A(z) := {(A - zI)}^{-1} \in \cB(\cH) \) exists globally off the real axis.
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.51\textwidth}
+    \begin{botgedef}{Four Essential Resolvent Laws}
+      For all \( z, w \in \C \setminus \R \):
+      \begin{enumerate}\setlength{\itemsep}{4pt}
+        \item \textbf{Norm bound:} \( \norm{R_A(z)} \le \abs{\operatorname{Im} z}^{-1} \).
+        \item \textbf{Adjoint:} \( {R_A(z)}^{*} = R_A(\bar{z}) \).
+        \item \textbf{First resolvent identity:}
+        \[
+          R_A(z) - R_A(w) = (z - w)\, R_A(z) R_A(w).
+        \]
+        \item \textbf{Commutativity:} \( R_A(z) R_A(w) = R_A(w) R_A(z) \).
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.88]
+      \fill[BotgeSurface] (-2.2,-1.8) rectangle (2.2,1.8);
+      \draw[BotgeWarn, line width=2.2pt] (-2.2,0) -- (2.2,0);
+      \draw[BotgeMuted, line width=0.5pt, dashed] (0,-1.8) -- (0,1.8);
+      \fill[BotgeAccent] (0,0.9) circle (2.5pt) node[right, font=\scriptsize, text=BotgeFg] {\( +i \)};
+      \fill[BotgeAccent] (0,-0.9) circle (2.5pt) node[right, font=\scriptsize, text=BotgeFg] {\( -i \)};
+      \fill[BotgeMark] (1.1,1.15) circle (2.2pt) node[above, font=\scriptsize, text=BotgeFg] {\( z \)};
+      \fill[BotgeMark] (1.1,-1.15) circle (2.2pt) node[below, font=\scriptsize, text=BotgeFg] {\( \bar{z} \)};
+      \draw[BotgeMuted, dotted, line width=0.7pt] (1.1,1.15) -- (1.1,-1.15);
+      \node[font=\scriptsize, text=BotgeWarn, above right] at (-2.15,0.08) {\( \sigma(A) \subseteq \R \)};
+    \end{tikzpicture}
+    \end{center}
+    {\scriptsize\textcolor{BotgeMuted}{The real axis may hold the spectrum \( \sigma(A) \); both open half-planes belong to the resolvent set.}}
+  \end{column}
+\end{columns}
+\botgenote{Point out how much algebraic structure we gain by passing from the unbounded operator A to its bounded resolvent family. Resolvents form a commuting family of bounded operators closed under adjoints, making them ideal building blocks for both Stone's theorem and the spectral measure.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: The Unitary Cayley Transform
+%% -------------------------------------------------------------------------
+\begin{frame}{The Cayley Transform: Unbounded Line to Unit Circle}{Geometric Bridge}
+{\footnotesize
+We want to apply bounded \( C^* \)-algebra functional calculus to an \emph{unbounded} operator \( A \).
+The M\"obius map \( \lambda \mapsto (\lambda - i)/(\lambda + i) \) wraps the real line \( \R \) onto the punctured unit circle \( \mathbb{T} \setminus \{1\} \).
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.88, >=Stealth]
+  % Real line on left
+  \draw[BotgeAccent, line width=1.4pt, <->] (-4.4,0) -- (-1.0,0);
+  \fill[BotgeMark] (-2.7,0) circle (2.4pt) node[below=3pt, font=\scriptsize, text=BotgeFg] {\( \lambda = 0 \)};
+  \node[font=\scriptsize, text=BotgeFg, above=3pt] at (-2.7,0.2) {\( \lambda \in \R \)};
+  \node[font=\scriptsize, text=BotgeMuted] at (-2.7,-0.95) {\( A = A^{\dagger} \) (unbounded)};
+
+  % Arrow
+  \draw[BotgeWarn, line width=1.1pt, ->] (-0.6,0.15) -- (0.8,0.15) node[midway, above=2pt, font=\scriptsize, text=BotgeFg] {\( \frac{\lambda - i}{\lambda + i} \)};
+
+  % Unit circle on right
+  \draw[BotgeAccent, line width=1.4pt] (2.4,0) circle (1.05cm);
+  \fill[BotgeBg] (3.45,0) circle (3.2pt);
+  \draw[BotgeWarn, line width=1.0pt] (3.45,0) circle (3.2pt) node[right=4pt, font=\scriptsize, text=BotgeFg] {\( 1 \leftrightarrow \infty \)};
+  \fill[BotgeMark] (1.35,0) circle (2.4pt) node[left=3pt, font=\scriptsize, text=BotgeFg] {\( -1 \)};
+  \node[font=\scriptsize, text=BotgeMuted] at (2.4,-1.45) {\( U_A = I - 2i R_A(-i) \) (unitary)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+\begin{botgedef}{Exact Operator Identity \& Domain Recovery}
+  \( U_A := I - 2i R_A(-i) \in \cB(\cH) \) is \textbf{unitary} (\( U_A^* U_A = U_A U_A^* = I \)),
+  \( I - U_A = 2i R_A(-i) \) is \textbf{injective}, and \( \ran(I - U_A) = \dom(A) \).
+\end{botgedef}
+\botgenote{The Cayley transform is the single cleanest geometric bridge in all of spectral theory. Infinity on the real line is mapped cleanly to the point 1 on the unit circle. Because U_A is bounded unitary, Mathlib's C*-algebra continuous functional calculus applies directly without building unbounded spectral theory from scratch.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Main Theorem 0.1 & Lean 4 View
+%% -------------------------------------------------------------------------
+\begin{frame}{Theorem 0.1 and the Lean 4 Formalization}{Formal Summary}
+{\footnotesize
+Everything in today's lecture is packaged into a single audited capstone theorem in \texttt{BotgeQuantum2Lean}.
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.53\textwidth}
+    \begin{botgedef}{\texttt{thm:q2-selfadjoint-resolvent}}
+      \raggedright%
+      On any nontrivial complex Hilbert space \( \cH \):
+      \begin{enumerate}\setlength{\itemsep}{4pt}
+        \item No bounded \( X, P \in \cB(\cH) \) satisfy \( [X, P] = i\hbar I \) (\( \hbar \neq 0 \)).
+        \item Symmetric \( A \) is self-adjoint iff \( \ran(A \pm iI) = \cH \).
+        \item Self-adjoint \( A \) admits \( R_A(z) \) with \( \norm{R_A(z)} \le \abs{\operatorname{Im} z}^{-1} \), \( {R_A(z)}^* = R_A(\bar{z}) \), first resolvent identity, and commutativity.
+        \item \( U_A = I - 2i R_A(-i) \) is unitary with \( I - U_A \) injective and \( \ran(I - U_A) = \dom(A) \).
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.43\textwidth}
+    \begin{botgelean}{Lean 4 Modules}
+      \scriptsize\raggedright%
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \texttt{UnboundedAdjoint.lean}: Wintner\textendash{}Wielandt, \texttt{shiftOp} (\texttt{abbrev}), norm identity, maximality, von Neumann.
+        \item \texttt{CayleyResolvent.lean}: \texttt{resolvent}, \texttt{cayleyTransform}, and \texttt{thm\_selfadjoint\_resolvent}.
+        \item \textbf{Axioms:} \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound} only (\texttt{trustLevel = 0}).
+      \end{itemize}
+    \end{botgelean}
+  \end{column}
+\end{columns}
+\botgenote{Point out the practical Lean 4 lesson from writing UnboundedAdjoint.lean: declaring shiftOp as an abbrev keeps its domain definitionally equal to A.domain across module boundaries, eliminating domain-cast boilerplate in every downstream proof.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Bridge to Lecture 2 & Closing
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Stone's Theorem \& Laplace Integrals\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Using \( R_A(z) \) and Yosida approximants to build \( e^{-itA} \) with zero hand-waving.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-selfadjoint-resolvent}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{Wrap up Lecture 1 by previewing Lecture 2: now that we have the resolvent family and maximality of self-adjoint operators, we will prove Stone's exact bijection between self-adjoint generators and strongly continuous one-parameter unitary groups.}
+\end{frame}
+
+\end{document}

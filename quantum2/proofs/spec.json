@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "required_theorems": [
+    "BotgeQuantum2Lean.Core.thm_selfadjoint_resolvent",
+    "BotgeQuantum2Lean.Core.thm_stone_unitary_group",
+    "BotgeQuantum2Lean.Core.thm_spectral_stone_formula",
+    "BotgeQuantum2Lean.Core.thm_rage_theorem"
+  ],
+  "theorems": [
+    {
+      "tex": "thm:q2-selfadjoint-resolvent",
+      "lean": "BotgeQuantum2Lean.Core.thm_selfadjoint_resolvent"
+    },
+    {
+      "tex": "thm:q2-stone-unitary-group",
+      "lean": "BotgeQuantum2Lean.Core.thm_stone_unitary_group"
+    },
+    {
+      "tex": "thm:q2-spectral-stone-formula",
+      "lean": "BotgeQuantum2Lean.Core.thm_spectral_stone_formula"
+    },
+    { "tex": "thm:q2-rage-theorem", "lean": "BotgeQuantum2Lean.Core.thm_rage_theorem" }
+  ]
+}

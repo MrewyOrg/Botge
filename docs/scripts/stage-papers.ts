@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 type PaperSpec = {
   readonly id:
     | 'quantum'
+    | 'quantum2'
     | 'chemistry'
     | 'analysis'
     | 'analysis-book'
@@ -34,6 +35,13 @@ const PAPERS: readonly PaperSpec[] = [
     stem: 'botge-quantum',
     darkRel: 'quantum/docs/botge-quantum.pdf',
     sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/quantum/docs/botge-quantum.tex'
+  } as const,
+  {
+    id: 'quantum2',
+    title: 'Quantum Book Two: Spectral, Phase-Space & Semiclassical Analysis Specification',
+    stem: 'botge-quantum2',
+    darkRel: 'quantum2/docs/botge-quantum2.pdf',
+    sourceUrl: 'https://github.com/MrewyOrg/Botge/blob/main/quantum2/docs/botge-quantum2.tex'
   } as const,
   {
     id: 'chemistry',
