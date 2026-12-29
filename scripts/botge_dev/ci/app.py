@@ -43,3 +43,8 @@ app.command(
     name='stage-papers',
     help='Stage compiled specification PDFs and proof specs into a verified release tar archive.',
 )
+app.command(
+    'botge_dev.ci.stage_lectures:stage_lectures_command',
+    name='stage-lectures',
+    help='Stage compiled dark lecture PPTX decks into a verified release tar archive.',
+)

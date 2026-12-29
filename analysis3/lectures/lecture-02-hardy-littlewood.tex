@@ -1,0 +1,488 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 2 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 2: Geometry of Tn, Vitali Covering, and the Hardy-Littlewood Maximal Theorem},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 2 covering quotient torus geometry, metric ball doubling, dyadic cubes, Vitali 5r-covering, and the periodic Hardy-Littlewood maximal theorem in Lean 4},%
+  pdfkeywords={torus geometry, metric doubling, Vitali covering lemma, dyadic cubes, Hardy-Littlewood maximal operator, weak-type estimate, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Geometry of \texorpdfstring{\( \T^n \)}{Tn}, Vitali Covering,\\and the Hardy\textendash{}Littlewood Maximal Theorem}
+\subtitle{Lecture 2 of 14 \textemdash{} First Payoff of Marcinkiewicz Interpolation}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome back to Analysis Book Three. Last week we saw the Hardy-Littlewood maximal operator blow up logarithmically in L1, and we built Marcinkiewicz interpolation to turn weak-type endpoints into strong Lp bounds. Today we study the geometry of the unit n-torus, prove the Vitali 5r covering lemma, and deliver the full Hardy-Littlewood maximal theorem.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Where Today Fits in the Real-Variable Core
+%% -------------------------------------------------------------------------
+\begin{frame}{Today's Goal: Turning Geometry into Maximal Bounds}{Motivation}
+{\small
+Last week, \textbf{Theorem~0.1} gave us a powerful machine: feed it a weak-type \( (1, 1) \) estimate and a trivial \( L^\infty \) bound, and it returns strong \( (p, p) \) boundedness for every \( 1 < p \le \infty \).
+Today we supply that missing \( (1, 1) \) estimate for the \textbf{centered Hardy\textendash{}Littlewood maximal operator} on \( \T^n \):
+\[
+  Mf(x) \coloneqq \sup_{r > 0} \frac{1}{\mu(B(x, r))} \int_{B(x, r)} \abs{f(y)}\, d\mu(y).
+\]
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{What This Operator Controls}
+      \begin{itemize}\setlength{\itemsep}{4.5pt}
+        \item Almost-everywhere Lebesgue differentiation on \( \T^n \).
+        \item Pointwise bounds on smooth Fourier cutoffs and Poisson kernels (Lecture~5).
+        \item Vector-valued maximal control in Triebel\textendash{}Lizorkin spaces (Lectures~9\textendash{}10).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Our Three-Step Proof Plan}
+      \begin{enumerate}\setlength{\itemsep}{4.5pt}
+        \item \textbf{Torus geometry:} prove metric ball doubling with an explicit constant \( D_n \).
+        \item \textbf{Vitali \( 5r \)-covering:} extract disjoint subcollections without losing measure.
+        \item \textbf{Weak \( (1, 1) \) + Theorem~0.1:} conclude strong \( L^p(\T^n) \) bounds for all \( 1 < p \le \infty \).
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Remind students of the exact bargain we struck at the end of Lecture 1. Strong L1 failed for the maximal operator, so we cannot integrate Mf directly. Instead we only need weak L1, and that turns out to be a pure statement about overlapping balls on the torus. Once we understand volume doubling and the Vitali covering lemma, the weak L1 estimate falls out in five lines.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Failure Mode -- Why Naive Covering Overcounts
+%% -------------------------------------------------------------------------
+\begin{frame}{Why Naive Covering Arguments Fail}{Act I\@: The Overcounting Trap}
+{\small
+Suppose the set \( E_\lambda \coloneqq \{ x \in \T^n : Mf(x) > \lambda \} \) is covered by balls \( B_x = B(x, r_x) \) whose averages exceed \( \lambda \):
+\[
+  \mu(B_x) < \frac{1}{\lambda} \int_{B_x} \abs{f(y)}\, d\mu(y).
+\]
+It is tempting to sum this inequality over all balls covering a compact subset \( K \subseteq E_\lambda \).
+}\par\vspace{0.2cm}
+\begin{botgefailure}{Arbitrary Overlap Destroys the Sum}
+  Even for a \emph{finite} subcover \( \{ B_1, \dots, B_N \} \) of \( K \), every point \( y \in \T^n \) may lie inside \emph{all} \( N \) balls simultaneously!
+  Summing blindly gives only
+  \[
+    \mu(K) \le \sum_{i=1}^N \mu(B_i)
+    < \frac{1}{\lambda} \sum_{i=1}^N \int_{B_i} \abs{f}\, d\mu
+    \le \frac{N}{\lambda} \norm{f}_{L^1(\T^n)}.
+  \]
+  The factor \( N \) depends on the cover and diverges as the balls shrink.
+\end{botgefailure}
+\vspace{0.1cm}
+{\footnotesize\textcolor{BotgeMuted}{To kill the factor \( N \), we need a \textbf{pairwise disjoint} subfamily \( B_{i_1}, \dots, B_{i_m} \) whose concentric dilations \( 5 B_{i_j} \) still cover \( K \) \textemdash{} together with a uniform bound on \( \mu(5B) / \mu(B) \).}}
+\botgenote{Draw the distinction between summing over a cover and summing over a disjoint family. If balls overlap arbitrarily, adding their integrals counts the same mass of f over and over again. If the balls are pairwise disjoint, their integrals add up to at most the total L1 norm of f. Vitali's lemma buys disjointness at the tiny price of inflating each chosen ball by a factor of 5.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Quotient Geometry of the Unit Torus
+%% -------------------------------------------------------------------------
+\begin{frame}{Quotient Geometry of the Unit Torus \texorpdfstring{\( \T^n \)}{Tn}}{Act I\@: Metric \& Measure}
+{\small
+We write \( \T^n = {(\R/\Z)}^n \) with quotient map \( \pi : \R^n \to \T^n \), normalized Haar measure \( \mu \) (\( \mu(\T^n) = 1 \)), and the quotient Euclidean distance
+\[
+  d(\pi(x), \pi(y)) \coloneqq \inf_{m \in \Z^n} \abs{x - y - m}.
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.47\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.92]
+      \fill[BotgeSurface] (-2.0,-2.0) rectangle (2.0,2.0);
+      \draw[BotgeMark!80, line width=0.9pt] (-2.0,-2.0) rectangle (2.0,2.0);
+      \fill[BotgeTint] (0,0) circle (0.95);
+      \draw[BotgeAccent, line width=1.0pt] (0,0) circle (0.95);
+      \draw[BotgeWarn, line width=0.95pt, dashed] (0,0) circle (1.9);
+      \fill[BotgeMark] (0,0) circle (1.6pt) node[below right, font=\scriptsize, text=BotgeFg] {\( 0 \)};
+      \draw[-{Stealth[length=4pt]}, BotgeAccent] (0,0) -- (0.95,0) node[midway, above, font=\scriptsize] {\( r \)};
+      \draw[-{Stealth[length=4pt]}, BotgeWarn] (0,0) -- (-1.34,1.34) node[midway, left, font=\scriptsize] {\( 2r \)};
+      \node[font=\scriptsize, text=BotgeMuted] at (0,-2.35) {Fundamental domain \( {\lbrack -1/2, 1/2\rpar}^n \)};
+      \node[font=\scriptsize, text=BotgeFg] at (0.0,1.52) {\( B(0, 2r) \subseteq Q \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.49\textwidth}
+    \vspace{0.1cm}
+    {\footnotesize
+    \textbf{\textcolor{BotgeAccent}{How metric balls behave across scales:}}
+    \begin{itemize}\setlength{\itemsep}{6pt}
+      \item \textbf{Small balls (\( r \le 1/2 \)):} The quotient map \( \pi \) is a measure-preserving isometry from the Euclidean ball \( B_{\R^n}(0, r) \) onto \( B(0, r) \subseteq \T^n \), so \( \mu(B(x, r)) = \omega_n r^n \).
+      \item \textbf{Large balls (\( r > \sqrt{n}/2 \)):} Every point of \( {\lbrack -1/2, 1/2\rpar}^n \) has distance at most \( \sqrt{n}/2 \) from the origin, so \( B(x, r) = \T^n \) and \( \mu(B(x, r)) = 1 \).
+      \item \textbf{Intermediate regime (\( 1/2 < r \le \sqrt{n}/2 \)):} Balls wrap around the boundary and saturate smoothly toward volume \( 1 \).
+    \end{itemize}
+    }
+  \end{column}
+\end{columns}
+\botgenote{Unlike Euclidean space, the torus has a global length scale equal to 1. For small radii r at most one half, balls do not wrap around at all, so their volume is literally omega n times r to the n. For large radii above root n over 2, the ball swallows the entire torus and its volume freezes at 1. Understanding those three regimes makes volume doubling completely transparent.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Exact Metric Ball Doubling on Tn
+%% -------------------------------------------------------------------------
+\begin{frame}{Exact Metric Ball Doubling on \texorpdfstring{\( \T^n \)}{Tn}}{Act I\@: Controlling Inflated Balls}
+{\small
+A metric measure space \( (X, d, \mu) \) is \textbf{doubling} if there exists a constant \( D \ge 1 \) such that
+\( \mu(B(x, 2r)) \le D\, \mu(B(x, r)) \) for every \( x \in X \) and every \( r > 0 \).
+On \( \T^n \), doubling holds uniformly across \emph{both} the Euclidean and wrapped regimes.
+}\par\vspace{0.18cm}
+\begin{botgedef}{Case Split for Doubling (and \( 5r \)-Inflation)}
+  For any \( x \in \T^n \) and \( r > 0 \), by translation invariance assume \( x = 0 \):
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Small radius (\( 0 < r \le 1/2 \)):} Since \( \mu(B(0, 5r)) \le \omega_n {(5r)}^n \) (even if \( 5r \) wraps around, wrapping only \emph{decreases} volume!) and \( \mu(B(0, r)) = \omega_n r^n \), we immediately get
+      \[
+        \mu(B(0, 5r)) \le 5^n\, \mu(B(0, r)).
+      \]
+    \item \textbf{Large radius (\( r > 1/2 \)):} Here \( B(0, r) \supseteq B(0, 1/2) \), while \( \mu(B(0, 5r)) \le \mu(\T^n) = 1 \). Therefore
+      \[
+        \mu(B(0, 5r)) \le \frac{1}{\omega_n {(1/2)}^n}\, \mu(B(0, r)) = \frac{2^n}{\omega_n}\, \mu(B(0, r)).
+      \]
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice the subtle point in Case~2: in high dimension \( n \), the volume \( \omega_n {(1/2)}^n \) of the inscribed ball shrinks rapidly relative to the unit cube \( {\lbrack -1/2, 1/2\rpar}^n \). Writing \( \mu(B(0, 5r)) \le D_n\, \mu(B(0, r)) \) keeps the torus geometry completely rigorous at all radii.}}
+\botgenote{Walk carefully through the wrapping argument in Case 1. Even if 5r exceeds one half and the ball wraps around the torus, its image under the quotient map can only cover a region of volume at most the Euclidean ball of radius 5r, because quotienting identifies points and never increases measure. Meanwhile, Case 2 handles large radii cleanly by bounding the numerator by 1 and the denominator below by the inscribed ball of radius one half.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Notice the Constant Detail (Cube vs Ball)
+%% -------------------------------------------------------------------------
+\begin{frame}{Comparing Euclidean Volume and Torus Wrapping}{Act I\@: A Sharp Constant Check}
+{\small
+Can we simplify the inflation bound \( \mu(B(x, 5r)) \le C_n\, \mu(B(x, r)) \) even further without tracking \( \omega_n \)?
+Yes \textemdash{} by comparing \( B(0, r) \) to the \textbf{quotient projection} of a Euclidean cube or by using the exact scaling factor \( \alpha_n \).
+}\par\vspace{0.2cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{General \( c \)-Inflation Estimate}
+      For any \( c \ge 1 \), on \( \R^n \) we have exact scaling
+      \( \lambda_n(B_{\R^n}(0, cr)) = c^n \lambda_n(B_{\R^n}(0, r)) \).
+      \vspace{0.08cm}
+      On \( \T^n \), define the Euclidean ball-ratio constant
+      \( \kappa_n \coloneqq \max{\bigl(1, {(\omega_n 2^{-n})}^{-1}\bigr)} \).
+      Then for every \( r > 0 \),
+      \[
+        \mu(B(x, 5r)) \le 5^n \kappa_n\, \mu(B(x, r)).
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Even Tighter: \( \ell^\infty \) Cubes}
+      Using sup-norm balls (cubes) \( Q(x, r) \) of side \( 2r \) gives \( \mu(Q(0, r)) = {(2r)}^n \) for \( r \le 1/2 \) and \( \mu(Q(0, r)) = 1 \) for \( r \ge 1/2 \), so the doubling factor is literally \( 2^n \) with no \( \omega_n \) at all.
+      \vspace{0.08cm}
+      Our theorem keeps \textbf{Euclidean} metric balls \( B(x, r) \) because they are rotationally symmetric and match Fourier multipliers in Lecture~6.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{In fact, comparing \( \mu(B(0, 5r)) \le 5^n\, \mu(B(0, r)) \) directly via the fundamental-domain overlap bound actually gives \( C_n = 5^n \cdot d_n \) where \( d_n \) accounts for boundary wrapping.}}
+\botgenote{Point out why Euclidean balls are slightly trickier than cubes at radius one half in high dimensions, and why we still choose Euclidean balls for the main theorem. When we reach Mihlin-Hormander multipliers and Littlewood-Paley shells in Part I, rotational symmetry of Euclidean balls pays off immediately.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Greedy Finite Vitali 5r-Covering Lemma
+%% -------------------------------------------------------------------------
+\begin{frame}{The Greedy Finite Vitali \texorpdfstring{\( 5r \)}{5r}-Covering Lemma}{Act II\@: Geometric Heart}
+{\small
+Given any \emph{finite} collection of open metric balls \( \mathcal{F} = \{ B(x_1, r_1), \dots, B(x_N, r_N) \} \) in \emph{any} metric space \( (X, d) \), we want a pairwise disjoint subfamily whose \( 5 \)-fold concentric dilations cover the entire union.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.88]
+      \draw[BotgeWarn, line width=0.95pt, dashed] (0,0) circle (2.15);
+      \fill[BotgeRoseSurface, opacity=0.45] (0,0) circle (2.15);
+      \fill[BotgeTint] (0,0) circle (0.72);
+      \draw[BotgeAccent, line width=1.1pt] (0,0) circle (0.72);
+      \fill[BotgeSurface, opacity=0.85] (0.98,0.35) circle (0.52);
+      \draw[BotgeMark, line width=0.9pt] (0.98,0.35) circle (0.52);
+      \fill[BotgeAccent] (0,0) circle (1.5pt) node[below, font=\scriptsize, text=BotgeFg] {\( x_1 \)};
+      \fill[BotgeMark] (0.98,0.35) circle (1.5pt) node[right, font=\scriptsize, text=BotgeFg] {\( x \)};
+      \draw[BotgeFg!80, line width=0.6pt] (0,0) -- (0.98,0.35);
+      \node[font=\scriptsize, text=BotgeAccent] at (-0.36,0.32) {\( r_1 \)};
+      \node[font=\scriptsize, text=BotgeMark] at (1.1,0.98) {\( r \le r_1 \)};
+      \node[font=\scriptsize, text=BotgeWarn] at (0,1.76) {\( B(x_1, 5r_1) \)};
+      \node[font=\scriptsize, text=BotgeMuted, align=center] at (0,-2.52)
+        {\( d(z, x_1) < r + r + r_1 \le 3 r_1 < 5 r_1 \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \vspace{0.1cm}
+    \begin{botgedef}{The Greedy Selection Algorithm}
+      \begin{enumerate}\setlength{\itemsep}{3pt}
+        \item Pick a ball \( B_1 = B(x_1, r_1) \in \mathcal{F} \) of \textbf{largest radius}.
+        \item Discard every ball \( B \in \mathcal{F} \) meeting \( B_1 \) (including \( B_1 \)).
+        \item Repeat until \( \mathcal{F} \) is empty.
+      \end{enumerate}
+    \end{botgedef}
+    {\scriptsize
+    \textbf{Why \( 5r_1 \)?} If a discarded ball \( B(x, r) \) meets \( B_1 \) at \( w \), then \( r \le r_1 \), so every \( z \in B(x, r) \) obeys
+    \( d(z, x_1) \le d(z, x) + d(x, w) + d(w, x_1) < 3 r_1 < 5 r_1 \).
+    The factor \( 5 \) handles closed balls uniformly.
+    }
+  \end{column}
+\end{columns}
+\botgenote{Draw this picture on the board and let students verify the triangle inequality themselves. Pick the biggest ball first, throw away anything touching it, and repeat. Any ball thrown away at step 1 had radius at most r1 and touched B1 at some point w, so every point in that discarded ball lies strictly within 3 times r1 of x1—and certainly inside the 5r1 dilation. Notice we never used any dimension or Euclidean coordinates here: Vitali works in every metric space.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: From Finite Vitali to Weak-Type (1, 1)
+%% -------------------------------------------------------------------------
+\begin{frame}{Deriving the Weak-Type \texorpdfstring{\( (1, 1) \)}{(1, 1)} Estimate}{Act II\@: Five Lines of Analysis}
+{\small
+Let \( f \in L^1(\T^n) \), fix \( \lambda > 0 \), and write \( E_\lambda \coloneqq \{ x \in \T^n : Mf(x) > \lambda \} \).
+Every \( x \in E_\lambda \) admits a radius \( r_x > 0 \) such that
+\[
+  \frac{1}{\mu(B(x, r_x))} \int_{B(x, r_x)} \abs{f(y)}\, d\mu(y) > \lambda.
+\]
+}\par\vspace{0.18cm}
+\begin{botgedef}{Compactness + Vitali + Doubling}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item By inner regularity of Haar measure \( \mu \), pick any compact subset \( K \subseteq E_\lambda \). Since \( \{ B(x, r_x) : x \in K \} \) is an open cover of \( K \), extract a \textbf{finite subcover} \( \mathcal{F} \).
+    \item Apply the finite Vitali lemma to \( \mathcal{F} \) to obtain pairwise disjoint balls \( B_1, \dots, B_m \) such that \( K \subseteq \bigcup_{i=1}^m 5 B_i \).
+    \item Sum their measures using doubling, the averaging lower bound, and disjointness:
+      \[
+        \mu(K) \le \sum_{i=1}^m \mu(5 B_i)
+        \le C_n \sum_{i=1}^m \mu(B_i)
+        < \frac{C_n}{\lambda} \sum_{i=1}^m \int_{B_i} \abs{f}\, d\mu
+        \le \frac{C_n}{\lambda} \norm{f}_{L^1(\T^n)}.
+      \]
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice that the right-hand side is completely independent of \( K \). Taking the supremum over all compact \( K \subseteq E_\lambda \) gives \( \mu(E_\lambda) \le C_n \lambda^{-1} \norm{f}_{L^1(\T^n)} \).}}
+\botgenote{Step 1 is a subtle gift of measure theory: inner regularity reduces an arbitrary uncountable family of balls to a finite cover of a compact subset K, so we never have to worry about Zorn's lemma or measurability of uncountable selections. Also double check that E lambda is itself open because if an average over a ball of radius r around x strictly exceeds lambda, continuity of the ball indicator allows moving x slightly without dropping below lambda.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Measurability & Firing Theorem 0.1
+%% -------------------------------------------------------------------------
+\begin{frame}{Measurability, the \texorpdfstring{\( L^\infty \)}{L-infinity} Endpoint, and Interpolation}{Act II\@: Closing the Loop}
+{\small
+Two quick checks finish the entire proof of the Hardy\textendash{}Littlewood maximal theorem.
+}\par\vspace{0.2cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Why \( E_\lambda \) Is Open (and \( Mf \) Measurable)}
+      Suppose \( \frac{1}{\mu(B(x, r))} \int_{B(x, r)} \abs{f}\, d\mu > \lambda \).
+      Since \( \mu(B(x, r)) \) depends only on \( r \) and \( \abs{f} \in L^1 \), pick \( r' > r \) slightly larger so that \( \frac{1}{\mu(B(x, r'))} \int_{B(x, r)} \abs{f}\, d\mu > \lambda \).
+      \vspace{0.08cm}
+      Then for every \( z \in B(x, r' - r) \), we have \( B(x, r) \subseteq B(z, r') \), so \( Mf(z) > \lambda \).
+      Thus \( E_\lambda \) is open, hence Borel measurable!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{2. Interpolation via Theorem~0.1}
+      \begin{itemize}\setlength{\itemsep}{5pt}
+        \item \textbf{Sublinearity:} \( M(f + g) \le Mf + Mg \) pointwise, so \( K = 1 \).
+        \item \textbf{\( L^\infty \) endpoint:} For every \( x \) and \( r > 0 \), averaging never exceeds the essential supremum: \( \norm{Mf}_{L^\infty(\T^n)} \le \norm{f}_{L^\infty(\T^n)} \) (\( A_1 = 1 \)).
+        \item \textbf{Weak \( (1, 1) \) endpoint:} \( A_0 = C_n \).
+      \end{itemize}
+      Applying \textbf{Theorem~0.1} gives \( \norm{Mf}_{L^p} \le C_{n,p} \norm{f}_{L^p} \) for every \( 1 < p < \infty \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Do not gloss over measurability! Whenever you take a supremum over uncountably many radii r greater than zero, you must verify that the resulting function is measurable. Here the inclusion argument is completely elementary and shows every superlevel set is actually open. Notice also that for small p near 1, the interpolation constant blows up like 1 over (p minus 1), matching the logarithmic blow-up we computed in Lecture 1.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Dyadic Cubes on the Torus
+%% -------------------------------------------------------------------------
+\begin{frame}{Companion Geometry: Dyadic Cubes on \texorpdfstring{\( \T^n \)}{Tn}}{Act II\@: Preparing for Lecture 3}
+{\small
+Metric balls \( B(x, r) \) excel at rotationally symmetric estimates, but they never partition \( \T^n \) cleanly.
+For stopping-time decompositions next week, we pair them with the \textbf{dyadic cube grid} on \( {\lbrack 0, 1\rpar}^n \cong \T^n \):
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.86]
+      \fill[BotgeSurface] (0,0) rectangle (4,4);
+      \draw[BotgeMark, line width=1.1pt] (0,0) rectangle (4,4);
+      \draw[BotgeMark!80, line width=0.85pt] (2,0) -- (2,4) (0,2) -- (4,2);
+      \draw[BotgeAccent!80, line width=0.65pt] (1,0) -- (1,2) (0,1) -- (2,1);
+      \draw[BotgeAccent!80, line width=0.65pt] (3,2) -- (3,4) (2,3) -- (4,3);
+      \fill[BotgeTint] (1,1) rectangle (2,2);
+      \draw[BotgeAccent, line width=1.0pt] (1,1) rectangle (2,2);
+      \fill[BotgeRoseSurface] (1,1) rectangle (1.5,1.5);
+      \draw[BotgeWarn, line width=0.95pt] (1,1) rectangle (1.5,1.5);
+      \node[font=\scriptsize, text=BotgeAccent] at (1.5,1.72) {\( Q \)};
+      \node[font=\scriptsize, text=BotgeWarn] at (1.25,1.25) {\( Q' \)};
+      \node[font=\scriptsize, text=BotgeMuted] at (3,1) {\( \mu = 2^{-n} \)};
+      \node[font=\scriptsize, text=BotgeMuted, align=center] at (2,-0.45)
+        {Generation \( k \): \( 2^{nk} \) disjoint cubes of side \( 2^{-k} \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \vspace{0.08cm}
+    \begin{botgedef}{Three Properties That Make Trees Work}
+      For \( k \in \N \) and \( m \in {\{ 0, \dots, 2^k - 1 \}}^n \), set
+      \( Q_{k,m} \coloneqq \prod_{i=1}^n \lbrack m_i 2^{-k}, (m_i + 1) 2^{-k}\rpar \).
+      \begin{enumerate}\setlength{\itemsep}{4.5pt}
+        \item \textbf{Exact partition:} For fixed \( k \), cubes are disjoint and cover \( \T^n \), each with \( \mu(Q_{k,m}) = 2^{-nk} \).
+        \item \textbf{Nestedness:} Any two dyadic cubes are either \emph{disjoint} or one is contained in the other.
+        \item \textbf{Exact doubling:} Every child \( Q' \) of a parent cube \( Q \) satisfies \( \mu(Q) = 2^n \mu(Q') \).
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Introduce dyadic cubes right here while torus geometry is fresh. Balls are great for Vitali covering, whereas dyadic cubes give us an exact hierarchy where every point lies in a unique cube of side 2 to the minus k, and passing from a child cube to its parent multiplies the measure by exactly 2 to the n. Lecture 3 will exploit that exact factor of 2 to the n to build the Calderon-Zygmund decomposition.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Verified Capstone -- Theorem 0.3
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Hardy\textendash{}Littlewood Maximal Theorem}{Act III\@: Theorem 0.3}
+\begin{botgetheorem}{Theorem 0.3 \textemdash{} Periodic Hardy\textendash{}Littlewood Maximal Theorem}{Core.thm\_hardy\_littlewood\_maximal}
+For \( f \in L^1(\T^n) \), define the centered Hardy\textendash{}Littlewood maximal function
+\[
+  Mf(x) \coloneqq \sup_{r > 0} \frac{1}{\mu(B(x, r))} \int_{B(x, r)} \abs{f(y)}\, d\mu(y).
+\]
+\begin{enumerate}\setlength{\itemsep}{6pt}
+  \item \textbf{Weak-type \( (1, 1) \).} There exists \( C_n > 0 \) (explicitly \( 5^n \) times the Euclidean doubling factor) such that for all \( f \in L^1(\T^n) \) and \( \lambda > 0 \),
+    \[
+      \mu(\{ x \in \T^n : Mf(x) > \lambda \})
+      \le \frac{C_n}{\lambda} \norm{f}_{L^1(\T^n)}.
+    \]
+  \item \textbf{Strong-type \( (p, p) \).} For every \( 1 < p \le \infty \), there exists \( C_{n,p} > 0 \) such that
+    \[
+      \norm{Mf}_{L^p(\T^n)} \le C_{n,p} \norm{f}_{L^p(\T^n)}
+    \]
+    for all \( f \in L^p(\T^n) \).
+\end{enumerate}
+\end{botgetheorem}
+\vspace{0.16cm}
+{\small\textcolor{BotgeMuted}{\textbf{Consequence (Lebesgue differentiation):} Because continuous functions are dense in \( L^1(\T^n) \), weak-type \( (1, 1) \) immediately implies that \( \frac{1}{\mu(B(x, r))} \int_{B(x, r)} f(y)\, d\mu(y) \to f(x) \) as \( r \to 0^+ \) for almost every \( x \in \T^n \).}}
+\botgenote{Here is Theorem 0.3 exactly as audited in BotgeAnalysis3Lean under Core.thm\_hardy\_littlewood\_maximal. Notice the immediate bonus at the bottom: weak L1 together with density of continuous functions gives Lebesgue differentiation on the torus with no extra geometric machinery.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: A Crucial Comparison -- Uncentered & Dyadic Maximal Functions
+%% -------------------------------------------------------------------------
+\begin{frame}{Variants: Uncentered \& Dyadic Maximal Functions}{Act III\@: Perspective}
+{\small
+Once Theorem~0.3 is proved, several close cousins follow in a line or two \textemdash{} and each plays a distinct role later in the semester:
+}\par\vspace{0.2cm}
+\begin{columns}[T]
+  \begin{column}{0.31\textwidth}
+    \begin{botgedef}{Centered \( Mf \)}
+      Balls centered at \( x \).
+      \vspace{0.08cm}
+      Used in \textbf{Peetre} and \textbf{Fefferman\textendash{}Stein} bounds (Lecture~9) and radial convolution estimates (Lecture~5).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.31\textwidth}
+    \begin{botgedef}{Uncentered \( \widetilde{M}f \)}
+      Supremum over all balls \( B \ni x \).
+      \vspace{0.08cm}
+      Since \( B \subseteq B(x, 2r) \), doubling gives \( Mf \le \widetilde{M}f \le D_n Mf \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.31\textwidth}
+    \begin{botgedef}{Dyadic \( M_d f \)}
+      Supremum over dyadic cubes \( Q \ni x \).
+      \vspace{0.08cm}
+      Satisfies weak \( (1, 1) \) with \textbf{sharp constant \( 1 \)} (no \( 5^n \) needed, by nestedness!).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.18cm}
+{\footnotesize\textcolor{BotgeMuted}{Note the remarkable contrast: \( M_d f \) needs no covering lemma and has weak-type constant \( 1 \), yet it does \emph{not} dominate \( Mf \) pointwise because points near a dyadic grid boundary can be far from every small dyadic cube's center.}}
+\botgenote{Pause on the subtle difference between the dyadic maximal function and the centered maximal function. Dyadic maximal theory is wonderfully clean because disjointness is automatic, yielding constant 1 instead of 5 to the n. The price is that grid boundaries break translation invariance, which is why we need full metric-ball Vitali theory for general convolution kernels.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Using Lean 4 in Practice
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Geometry \& Vitali}{Formalization View}
+{\footnotesize
+Three modules in \texttt{Core/} carry today's geometry, dyadic tree, and maximal operator:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.51\textwidth}
+    \begin{botgelean}{Module Layout for Lecture 2}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.8cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Design Choice} \\
+        \midrule
+        \texttt{Core/TorusGeometry} & Quotient metric \& doubling on \texttt{T\^{}n} \\
+        \texttt{Core/DyadicCubes} & Nested \texttt{Fin n -> Fin 2\^{}k} grid \\
+        \texttt{Core/HardyLittlewood} & \texttt{Finset} induction for Vitali \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+    {\scriptsize
+    \textbf{Why reduce to finite covers first?}
+    On a finite set \texttt{F:\ Finset I}, greedy Vitali removes at least one ball per step, so termination is a one-line strong induction on \texttt{F.card}.
+    Inner regularity handles the jump to arbitrary open sets \( E_\lambda \) without Zorn's lemma!
+    }
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{botgedef}{Avoiding Quotient Pain}
+      Instead of proving volume formulas directly inside quotient spaces, \texttt{TorusGeometry.lean} pushes down results from \( \R^n \):
+      \vspace{0.1cm}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \( \pi \) is \texttt{1}-Lipschitz and locally isometric on \( B(0, 1/2) \).
+        \item Measure on \( \T^n \) is literally the restriction of Lebesgue measure to \( {\lbrack 0, 1\rpar}^n \).
+        \item Translation invariance reduces every ball center \( x \) to \( 0 \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Highlight a classic formalization trick: never fight a quotient type directly when you can prove the calculation on a concrete fundamental domain and push it down by translation invariance. And for Vitali, keeping the core lemma purely finitary over Finset makes both termination and the triangle inequality completely painless.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 14: Problem Set 2 & Bridge to Lecture 3
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 2 \& Bridge to Lecture 3}{Closing}
+\begin{botgedef}{Problem Set 2 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Sharp weak \( (1, 1) \) for \( M_d \).} Prove that the dyadic maximal operator \( M_d f(x) \coloneqq \sup_{Q \ni x} {\mu(Q)}^{-1} \int_Q \abs{f}\, d\mu \) satisfies \( \mu(\{ M_d f > \lambda \}) \le \lambda^{-1} \norm{f}_{L^1(\T^n)} \) with constant \( 1 \).
+    \item \textbf{A \( 3r \) tightening.} Show that for \emph{open} balls in the greedy Vitali proof, the discarded balls already lie inside \( B(x_i, 3 r_i) \). Does \( 3r_i \) work if you allow \emph{closed} balls with \( r = r_i \)?
+    \item \textbf{Lebesgue differentiation.} Use Theorem~0.3~(1) and density of \( C(\T^n) \) in \( L^1(\T^n) \) to prove that \( {\mu(B(x, r))}^{-1} \int_{B(x, r)} f\, d\mu \to f(x) \) as \( r \to 0^+ \) for almost every \( x \in \T^n \).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{Core/HardyLittlewood.lean} and check how the compactness step feeds into the \texttt{Finset} Vitali lemma; prove the small helper lemma relating uncentered \( \widetilde{M}f \) to \( Mf \) using doubling from \texttt{Core/TorusGeometry.lean}.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.16cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 3: Calder\'on\textendash{}Zygmund \& Singular Integrals}
+  Averages are positive, so absolute values commute with integration.
+  Next week we tackle \textbf{oscillatory singular kernels} like the Hilbert and Riesz transforms, using the dyadic grid from Slide~10 to split \( f = g + \sum b_k \) into a bounded good part and mean-zero bad pieces (\texttt{thm:book-calderon-zygmund}).
+\end{botgebridge}
+\botgenote{Wrap up with Problem Set 2, noting how problem 1 previews the exact dyadic stopping-time idea we need in Lecture 3. Next week we leave positive averaging behind and prove the full Hilbert-valued Calderon-Zygmund theorem.}
+\end{frame}
+
+\end{document}

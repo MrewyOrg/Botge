@@ -137,6 +137,9 @@ jobs:
       latex:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.latex || 'true' }}
+      lectures:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.lectures || 'true' }}
       regal:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.regal || 'true' }}
@@ -214,7 +217,8 @@ jobs:
       || needs.changes.outputs.orbital == 'true' || needs.changes.outputs.pqc-proofs == 'true' ||
       needs.changes.outputs.analysis2-proofs == 'true' || needs.changes.outputs.analysis3-proofs ==
       'true' || needs.changes.outputs.theorem-proofs == 'true' || needs.changes.outputs.core-proofs
-      == 'true' || needs.changes.outputs.latex == 'true')
+      == 'true' || needs.changes.outputs.latex == 'true' || needs.changes.outputs.lectures ==
+      'true')
     uses: $/.github/workflows/_ci-science.yml
     with:
       full:
@@ -236,6 +240,7 @@ jobs:
       pqc-proofs: ${{ needs.changes.outputs.pqc-proofs == 'true' }}
       core-proofs: ${{ needs.changes.outputs.core-proofs == 'true' }}
       latex: ${{ needs.changes.outputs.latex == 'true' }}
+      lectures: ${{ needs.changes.outputs.lectures == 'true' }}
 
   tooling:
     name: Tooling

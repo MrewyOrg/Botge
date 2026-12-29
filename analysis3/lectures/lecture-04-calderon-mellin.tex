@@ -1,0 +1,484 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 4 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 4: Calderon-Mellin Unitary-Flow Duality and Ergodic Pinching},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 4 covering admissible wavelets, Mellin transform, unitary-flow duality, Calderon channel properties, fixed-point equivalence, ergodic pinching, and Lean 4 formalization},%
+  pdfkeywords={Calderon reproducing formula, Mellin transform, unitary flow, ergodic pinching, spectral projection, quantum channel, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Hilb}{\mathcal{H}}
+\newcommand{\Mellin}{\mathcal{M}}
+\newcommand{\Pinch}{\mathcal{E}_H}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Calder\'on\textendash{}Mellin Unitary-Flow Duality\\and Ergodic Pinching}
+\subtitle{Lecture 4 of 14 \textemdash{} Continuous Wavelet Averages on Spectral Operators}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 4, the final lecture of Part 0. In the first three weeks we built real-variable Lp machinery on the torus. Today we pause in an abstract complex Hilbert space to prove a remarkably clean theorem connecting continuous wavelet scale averages, the Mellin transform, unitary operator flows, and iterated ergodic pinching. In Lecture 14, this exact theorem will unlock the Botge Theorem.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Motivation -- Continuous Scale Averaging
+%% -------------------------------------------------------------------------
+\begin{frame}{Motivation: Averaging an Operator Across Every Scale}{Act I\@: The Question}
+{\small
+Let \( \Hilb \) be a complex Hilbert space with an orthonormal basis \( {\{ b_j \}}_{j \in \iota} \) and eigenvalues \( \lambda_j \ge 0 \) (so \( H b_j = \lambda_j b_j \)).
+Given a bounded operator \( A \in \mathcal{L}(\Hilb) \) and an \textbf{admissible wavelet} \( \psi \), suppose we filter a vector by \( \psi(tH) \), apply \( A \), filter back by \( {\psi(tH)}^* \), and integrate over all scales \( t \in (0, \infty) \):
+\[
+  \Phi_\psi(A) \coloneqq \frac{1}{C_\psi} \int_0^\infty {\psi(tH)}^* A\, \psi(tH)\, \frac{dt}{t}.
+\]
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Three Questions We Will Answer}
+      \begin{enumerate}\setlength{\itemsep}{4.5pt}
+        \item Does this improper Bochner integral even converge, and what is \( \Phi_\psi(A) \) in spectral coordinates?
+        \item \emph{When} does scale averaging leave \( A \) untouched (\( \Phi_\psi(A) = P_0^\perp A P_0^\perp \))?
+        \item What happens when we iterate \( \Phi_\psi^m(A) \) as \( m \to \infty \)?
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Where This Appears}
+      \begin{itemize}\setlength{\itemsep}{4.5pt}
+        \item Multi-scale masking / multiplication operators \( A = M_{\alpha_o} \) with \( H = \sqrt{-\Delta}/(2\pi) \) (Lecture~14).
+        \item Classical Calder\'on reproducing formula when \( A = I \): \( \Phi_\psi(I) = P_0^\perp \).
+        \item Decoherence of off-diagonal spectral entries in quantum and operator theory.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Set up the intuition right away. If A is a multiplication operator like multiplying by a spatial mask, it does not commute with the frequency operator H, so it mixes different eigenvalues. Applying a scale filter psi at t times H before and after A measures how much A couples different spectral shells. Today we prove that this continuous scale integral has an astonishingly simple structure.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Admissible Wavelets & Spectral Setup
+%% -------------------------------------------------------------------------
+\begin{frame}{Spectral Setup and Admissible Wavelets}{Act I\@: Clean Hypotheses}
+\begin{columns}[T]
+  \begin{column}{0.51\textwidth}
+    \begin{botgedef}{Admissible Wavelet \( \psi : \R \to \C \)}
+      We call \( \psi \) \textbf{admissible} if:
+      \begin{enumerate}\setlength{\itemsep}{4pt}
+        \item \( \psi \) is bounded on \( \R \) and continuous on \( (0, \infty) \);
+        \item the log-time profile \( g(u) \coloneqq \psi(e^u) \) lies in \( L^1(\R) \cap L^2(\R) \);
+        \item the Calder\'on constant is strictly positive:
+          \[
+            C_\psi \coloneqq \int_0^\infty \abs{\psi(t)}^2\, \frac{dt}{t}
+            = \int_\R \abs{\psi(e^u)}^2\, du \in (0, \infty).
+          \]
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{botgedef}{Spectral Functional Calculus}
+      Define:
+      \begin{itemize}\setlength{\itemsep}{5pt}
+        \item \( P_0^\perp \): orthogonal projection onto \( \overline{\operatorname{span}}\{ b_j : \lambda_j > 0 \} \).
+        \item \( P_\mu \): eigenspace projection onto \( \overline{\operatorname{span}}\{ b_j : \lambda_j = \mu \} \).
+        \item \( \psi(tH) b_j \coloneqq \psi(t\lambda_j) b_j \) for \( t, \lambda_j > 0 \) (and \( 0 \) if \( \lambda_j = 0 \)).
+        \item Unitary flow \( H^{i\omega} b_j \coloneqq \lambda_j^{i\omega} b_j \) for \( \lambda_j > 0 \) (and \( 0 \) on \( \ker H \)).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.1cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice why we zero out \( \ker H \) (\( \lambda_j = 0 \)): the scale variable \( t \) enters multiplicatively as \( t\lambda_j \), so zero modes stay frozen at \( 0 \) and can never see the Haar measure \( dt/t \).}}
+\botgenote{Point out the role of the substitution t equals e to the u. That turns the multiplicative Haar measure dt over t on the positive half-line into ordinary Lebesgue measure du on the real line. Requiring g to lie in both L1 and L2 gives us both the pointwise Fourier integral and Plancherel's theorem with zero extra fuss.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Failure Mode -- Why Naive Integration Breaks
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Why Naive \texorpdfstring{\( \psi \)}{psi} Fails}{Act I\@: Watching the Integral Boundary}
+{\small
+Two natural guesses fail immediately if we forget the admissibility conditions on \( \psi(t) \):
+}\par\vspace{0.2cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{1. Non-Vanishing at \( t = 0 \)}
+      If \( \psi(t) = e^{-t} \mathbf{1}_{(0,\infty)}(t) \), then \( \psi(0^+) = 1 \), so
+      \[
+        \int_0^1 \abs{e^{-t}}^2\, \frac{dt}{t}
+        \ge e^{-2} \int_0^1 \frac{dt}{t} = +\infty.
+      \]
+      Low frequencies pile up at \( t \to 0^+ \) and destroy the Calder\'on energy identity!
+      Multiplying by just one power of \( t \) \textemdash{} \( \psi(t) = t e^{-t} \) \textemdash{} cures it instantly.
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{2. Treating \( dt/t \) as a Bochner Integral}
+      Even when \( \psi \) is admissible, the operator-valued map \( t \mapsto {\psi(tH)}^* A \psi(tH) \) is generally \emph{not} Bochner integrable in operator norm on \( (0, \infty) \) if \( H \) has unbounded spectrum: its norm stays \( \approx \norm{A} \) at every scale \( t \sim \lambda_j^{-1} \).
+      \vspace{0.08cm}
+      Instead, we truncate to \( [\varepsilon, R] \) and prove \textbf{strong} convergence on every vector \( v \in \Hilb \)!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{These two failure modes explain every single phrase in Theorem 0.5. First, psi must vanish fast enough at 0 and infinity so that dt over t integrates; t times e to the minus t is the textbook example. Second, even with an admissible wavelet, the integral converges strongly on vectors---not in operator norm---so we define the truncated Bochner operator on compact log-scale intervals and pass to the strong limit.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: The Mellin Transform = Fourier Transform in Log-Time
+%% -------------------------------------------------------------------------
+\begin{frame}{The Mellin Transform Is Just Fourier in Log-Time}{Act II\@: The Master Change of Variables}
+{\small
+Define the \textbf{Mellin transform} along the imaginary axis and the \textbf{Calder\'on kernel} for \( r > 0 \):
+\[
+  \Mellin\psi(\omega) \coloneqq \int_0^\infty \psi(t)\, t^{i\omega}\, \frac{dt}{t},
+  \qquad
+  K_\psi(r) \coloneqq \frac{1}{C_\psi} \int_0^\infty \overline{\psi(t)}\, \psi(tr)\, \frac{dt}{t}.
+\]
+Setting \( t = e^u \), \( r = e^s \), and \( g(u) = \psi(e^u) \) turns both into textbook 1D Fourier analysis:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Mellin Density \( \rho_\psi \)}
+      \[
+        \Mellin\psi(\omega) = \int_\R g(u)\, e^{i\omega u}\, du = \widehat{g}(-\omega).
+      \]
+      Define \( \rho_\psi(\omega) \coloneqq \frac{\abs{\Mellin\psi(\omega)}^2}{2\pi C_\psi} \).
+      By Plancherel's theorem on \( L^2(\R) \),
+      \[
+        \rho_\psi(\omega) \ge 0, \qquad
+        \int_\R \rho_\psi(\omega)\, d\omega = \frac{\norm{g}_{L^2(\R)}^2}{C_\psi} = 1!
+      \]
+      Thus \( \rho_\psi \) is a genuine \textbf{probability density} on \( \R \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Calder\'on Kernel as Characteristic Function}
+      In log-time, \( K_\psi(e^s) = C_\psi^{-1} \int_\R \overline{g(u)}\, g(u + s)\, du \) is the autocorrelation of \( g \).
+      Taking Fourier transforms multiplies \( \widehat{g} \) by \( \overline{\widehat{g}} \), so Fourier inversion yields
+      \[
+        K_\psi(r) = \int_\R \rho_\psi(\omega)\, r^{i\omega}\, d\omega
+        \qquad (\forall r > 0)!
+      \]
+      Immediately \( K_\psi(1) = \int_\R \rho_\psi(\omega)\, d\omega = 1 \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Every mysterious integral vanishes the second you write t equals e to the u. The Mellin transform is literally the ordinary Fourier transform of g, so its squared modulus normalized by 2 pi C psi is a probability density by Plancherel. And the Calderon kernel K psi is just the Fourier transform---the characteristic function---of that probability density evaluated at log r.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Why |K_psi(r)| < 1 for Every r != 1
+%% -------------------------------------------------------------------------
+\begin{frame}{Strict Off-Diagonal Contraction: \texorpdfstring{\( \abs{K_\psi(r)} < 1 \)}{|K of r| < 1}}{Act II\@: The Equality Case of Cauchy\textendash{}Schwarz}
+{\small
+From \( K_\psi(r) = \int_\R \rho_\psi(\omega) e^{i\omega \ln r}\, d\omega \) with \( \rho_\psi \ge 0 \) and \( \int \rho_\psi = 1 \), the triangle inequality gives \( \abs{K_\psi(r)} \le 1 \).
+\textbf{Why can equality never occur when \( r \neq 1 \)?}
+}\par\vspace{0.18cm}
+\begin{botgedef}{A Clean \( L^2(\R) \) Contradiction (Zero Measure-Theory Hassle)}
+  Suppose \( r = e^s \) with \( s \neq 0 \) and \( \abs{K_\psi(r)} = 1 \).
+  In log-time, \( K_\psi(e^s) = C_\psi^{-1} \ip{g}{\tau_{-s} g}_{L^2(\R)} \), where \( \norm{\tau_{-s} g}_{L^2} = \norm{g}_{L^2} = \sqrt{C_\psi} \).
+  By the equality case of \textbf{Cauchy\textendash{}Schwarz} in \( L^2(\R) \), there must exist a unimodular constant \( \alpha \in \C \) (\( \abs{\alpha} = 1 \)) such that
+  \[
+    g(u + s) = \alpha g(u) \qquad\text{for a.e.\ } u \in \R.
+  \]
+  Then \( \abs{g(u + s)} = \abs{g(u)} \) is \textbf{periodic} with nonzero period \( \abs{s} > 0 \)!
+  If \( \int_\R \abs{g}^2 > 0 \), then summing over infinitely many shifted period intervals forces \( \int_\R \abs{g}^2 = +\infty \), contradicting \( g \in L^2(\R) \)!
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Equivalently, on the Fourier side, \( \rho_\psi \) is continuous and cannot be supported on the discrete lattice \( \frac{2\pi}{\abs{s}} \Z \). Either proof takes five lines!}}
+\botgenote{Isn't that one of the cleanest arguments in analysis? A nonzero L2 function on the real line can never be periodic in modulus, because every period interval carries the same positive chunk of L2 mass, and there are infinitely many disjoint periods. Since Cauchy-Schwarz equality forces g shifted by s to equal alpha times g with abs alpha equal to 1, the modulus of K psi must be strictly less than 1 for every r different from 1.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: How the Channel Acts on Matrix Entries
+%% -------------------------------------------------------------------------
+\begin{frame}{The Calder\'on Channel in the Eigenbasis of \texorpdfstring{\( H \)}{H}}{Act II\@: Schur Multiplication}
+{\small
+Now compute the \( (k, \ell) \) matrix entry of \( \Phi_\psi(A) \) in the eigenbasis \( \{ b_j \} \) of \( H \).
+For \( \lambda_k, \lambda_\ell > 0 \), change variables \( s = t \lambda_k \):
+\[
+  \frac{1}{C_\psi} \int_0^\infty \overline{\psi(t\lambda_k)}\, \psi(t\lambda_\ell)\, \frac{dt}{t}
+  = \frac{1}{C_\psi} \int_0^\infty \overline{\psi(s)}\, \psi\left(s\, \frac{\lambda_\ell}{\lambda_k}\right) \frac{ds}{s}
+  = K_\psi\left(\frac{\lambda_\ell}{\lambda_k}\right).
+\]
+}\par\vspace{0.10cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.88]
+  \fill[BotgeSurface] (0,0) rectangle (3.6,2.8);
+  \fill[BotgeTint] (0,2.1) rectangle (0.9,2.8);
+  \fill[BotgeTint] (0.9,1.4) rectangle (1.8,2.1);
+  \fill[BotgeTint] (1.8,0.7) rectangle (2.7,1.4);
+  \fill[BotgeTint] (2.7,0) rectangle (3.6,0.7);
+  \draw[BotgeMark!80, line width=0.8pt] (0,0) rectangle (3.6,2.8);
+  \draw[BotgeMuted!50, line width=0.5pt] (0.9,0) -- (0.9,2.8) (1.8,0) -- (1.8,2.8) (2.7,0) -- (2.7,2.8);
+  \draw[BotgeMuted!50, line width=0.5pt] (0,0.7) -- (3.6,0.7) (0,1.4) -- (3.6,1.4) (0,2.1) -- (3.6,2.1);
+  \node[font=\scriptsize, text=BotgeAccent] at (0.45,2.45) {\( 1 \)};
+  \node[font=\scriptsize, text=BotgeAccent] at (1.35,1.75) {\( 1 \)};
+  \node[font=\scriptsize, text=BotgeAccent] at (2.25,1.05) {\( 1 \)};
+  \node[font=\scriptsize, text=BotgeAccent] at (3.15,0.35) {\( 1 \)};
+  \node[font=\tiny, text=BotgeWarn, fill=BotgeSurface, inner sep=1pt] at (2.25,2.45) {\( \abs{K} < 1 \)};
+  \node[font=\tiny, text=BotgeWarn, fill=BotgeSurface, inner sep=1pt] at (1.35,0.35) {\( \abs{K} < 1 \)};
+  \node[font=\scriptsize, text=BotgeMuted, align=center] at (1.8,-0.45) {Single application \( \Phi_\psi(A) \)};
+
+  \draw[-{Stealth[length=6pt]}, BotgeAccent, line width=1.1pt] (4.2,1.4) -- (5.8,1.4)
+    node[midway, above, font=\scriptsize, text=BotgeFg] {\( m \to \infty \)};
+
+  \fill[BotgeSurface] (6.4,0) rectangle (10.0,2.8);
+  \fill[BotgeTint] (6.4,2.1) rectangle (7.3,2.8);
+  \fill[BotgeTint] (7.3,1.4) rectangle (8.2,2.1);
+  \fill[BotgeTint] (8.2,0.7) rectangle (9.1,1.4);
+  \fill[BotgeTint] (9.1,0) rectangle (10.0,0.7);
+  \draw[BotgeMark!80, line width=0.8pt] (6.4,0) rectangle (10.0,2.8);
+  \draw[BotgeMuted!50, line width=0.5pt] (7.3,0) -- (7.3,2.8) (8.2,0) -- (8.2,2.8) (9.1,0) -- (9.1,2.8);
+  \draw[BotgeMuted!50, line width=0.5pt] (6.4,0.7) -- (10.0,0.7) (6.4,1.4) -- (10.0,1.4) (6.4,2.1) -- (10.0,2.1);
+  \node[font=\scriptsize, text=BotgeAccent] at (6.85,2.45) {\( 1 \)};
+  \node[font=\scriptsize, text=BotgeAccent] at (7.75,1.75) {\( 1 \)};
+  \node[font=\scriptsize, text=BotgeAccent] at (8.65,1.05) {\( 1 \)};
+  \node[font=\scriptsize, text=BotgeAccent] at (9.55,0.35) {\( 1 \)};
+  \node[font=\scriptsize, text=BotgeMuted] at (8.65,2.45) {\( 0 \)};
+  \node[font=\scriptsize, text=BotgeMuted] at (7.75,0.35) {\( 0 \)};
+  \node[font=\scriptsize, text=BotgeMuted, align=center] at (8.2,-0.45) {Pinched limit \( \Pinch(A) \)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.06cm}
+{\footnotesize\textcolor{BotgeMuted}{Equal-eigenvalue blocks (\( \lambda_k = \lambda_\ell > 0 \)) see factor \( K_\psi(1) = 1 \); every off-block entry gets multiplied by \( K_\psi(\lambda_\ell / \lambda_k) \) of modulus strictly less than \( 1 \). Iterating \( m \) times raises that factor to the \( m \)-th power and erases it!}}
+\botgenote{Look at that picture---it captures the entire theorem at a glance. The Calderon channel multiplies every matrix entry k, l by K psi of lambda l over lambda k. Because K psi at 1 equals 1, diagonal eigenspace blocks are completely preserved. Every off-block entry gets damped by a factor strictly inside the unit disk, so iterating the channel drives the operator straight to the block-diagonal pinching projection.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Unitary-Flow Representation & Channel Properties
+%% -------------------------------------------------------------------------
+\begin{frame}{Unitary-Flow Duality and Channel Properties}{Act II\@: Why \texorpdfstring{\( \Phi_\psi \)}{Phi} Is Contractive}
+{\small
+Substitute \( K_\psi(\lambda_\ell / \lambda_k) = \int_\R \rho_\psi(\omega)\, \lambda_k^{-i\omega} \lambda_\ell^{i\omega}\, d\omega \) into the matrix entry:
+\[
+  \ip{b_k}{\Phi_\psi(A) b_\ell}
+  = \int_\R \rho_\psi(\omega)\, \ip{H^{i\omega} b_k}{A\, H^{i\omega} b_\ell}\, d\omega
+  = \int_\R \rho_\psi(\omega)\, \ip{b_k}{H^{-i\omega} A\, H^{i\omega} b_\ell}\, d\omega.
+\]
+Thus \textbf{every} Calder\'on channel is simply a convex probability average of unitary conjugations!
+}\par\vspace{0.18cm}
+\begin{botgedef}{Four Immediate Properties (Without Any Matrix Estimates)}
+  Because \( \rho_\psi \ge 0 \), \( \int_\R \rho_\psi(\omega)\, d\omega = 1 \), and each \( H^{i\omega} \) is a partial isometry with \( H^{-i\omega} H^{i\omega} = P_0^\perp \):
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \textbf{Contractivity:} \( \norm{\Phi_\psi(A)} \le \int_\R \rho_\psi(\omega) \norm{H^{-i\omega} A H^{i\omega}}\, d\omega \le \norm{A} \).
+    \item \textbf{Adjoint preservation:} \( \Phi_\psi(A^*) = {\Phi_\psi(A)}^* \) (since \( \rho_\psi \) is real).
+    \item \textbf{Positivity:} If \( A \ge 0 \), then \( \ip{v}{\Phi_\psi(A) v} = \int_\R \rho_\psi(\omega) \ip{H^{i\omega} v}{A H^{i\omega} v}\, d\omega \ge 0 \).
+    \item \textbf{Unit / resolution of identity:} \( \Phi_\psi(I) = \int_\R \rho_\psi(\omega) P_0^\perp d\omega = P_0^\perp \).
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Without the unitary-flow formula, proving that a Schur multiplier is contractive in operator norm is a nontrivial theorem. With the unitary-flow formula, it drops out in one line from the triangle inequality because you are simply averaging unitary conjugates of A against a probability density. Positivity, adjoint preservation, and the reproducing formula follow just as effortlessly.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Strong Convergence of Truncated Bochner Integrals
+%% -------------------------------------------------------------------------
+\begin{frame}{Energy Identity and Strong Truncation Convergence}{Act II\@: Making \texorpdfstring{\( \int_0^\infty \)}{int} Rigorous}
+{\small
+For \( \varepsilon < R \), define the truncated Bochner integral
+\( \Phi_{\psi, \varepsilon, R}(A) v \coloneqq C_\psi^{-1} \int_\varepsilon^R {\psi(tH)}^* A \psi(tH) v\, \frac{dt}{t} \).
+We prove that \( \Phi_{\psi, 1/(N+1), N+1}(A) v \to \Phi_\psi(A) v \) \textbf{strongly} in \( \Hilb \) as \( N \to \infty \)!
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Step 1: Calder\'on Energy Identity}
+      For every \( x \in \Hilb \), Tonelli on the basis expansion gives
+      {\scriptsize
+      \begin{align*}
+        \int_0^\infty \norm{\psi(tH) x}^2 \frac{dt}{t}
+        &= \sum_{\lambda_j > 0} \abs{\ip{b_j}{x}}^2 \\
+        &\quad\times \int_0^\infty \abs{\psi(t\lambda_j)}^2 \frac{dt}{t} \\
+        &= C_\psi \norm{P_0^\perp x}^2.
+      \end{align*}}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Step 2: Duality + Cauchy\textendash{}Schwarz}
+      For \( E_N = (0, \infty) \setminus [{(N+1)}^{-1}, N+1] \) and any \( u \in \Hilb \):
+      {\scriptsize
+      \begin{align*}
+        &\abs{\ip{u}{(\Phi_\psi(A) - \Phi_{\psi, N}(A)) v}} \\
+        &\le \frac{\norm{A}}{C_\psi} \int_{E_N} \norm{\psi(tH) u}\, \norm{\psi(tH) v}\, \frac{dt}{t} \\
+        &\le \frac{\norm{A}\norm{u}}{\sqrt{C_\psi}} {\left(\int_{E_N} \norm{\psi(tH) v}^2 \frac{dt}{t}\right)}^{1/2}.
+      \end{align*}}
+      Take \( \sup_{\norm{u} \le 1} \) and apply dominated convergence.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Look at that final Cauchy-Schwarz move. Instead of estimating u and v symmetrically, keep the full energy bound C psi norm u squared on the u factor, and leave the shrinking tail integral E N on the v factor alone. Taking the supremum over unit vectors u converts the weak estimate directly into a strong norm bound, which vanishes by dominated convergence as N goes to infinity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Fixed-Point Equivalence & Ergodic Pinching
+%% -------------------------------------------------------------------------
+\begin{frame}{Fixed Points and Ergodic Pinching}{Act II\@: Parts 4 and 5}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Four-Way Fixed-Point Equivalence}
+      For any \( A \in \mathcal{L}(\Hilb) \), the following are equivalent:
+      \begin{enumerate}\setlength{\itemsep}{3.5pt}
+        \item[(a)] \( \Phi_\psi(A) = P_0^\perp A P_0^\perp \);
+        \item[(b)] \( H^{i\omega} A P_0^\perp = P_0^\perp A H^{i\omega} \) for all \( \omega \in \R \);
+        \item[(c)] \( P_0^\perp A P_0^\perp = \Pinch(A) \);
+        \item[(d)] \( \ip{b_k}{A b_\ell} = 0 \) whenever \( \lambda_k, \lambda_\ell > 0 \) and \( \lambda_k \neq \lambda_\ell \).
+      \end{enumerate}
+      \textbf{Proof cycle:} (a) \( \Longrightarrow \) (d) uses \( \abs{K_\psi(r)} < 1 \) for \( r \ne 1 \); (d) \( \Longrightarrow \) (c) and (c) \( \Longrightarrow \) (b) are direct; (b) \( \Longrightarrow \) (a) plugs into unitary-flow duality!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Ergodic Pinching as \( m \to \infty \)}
+      Iterating \( \Phi_\psi \) multiplies each entry \( \ip{b_k}{A b_\ell} \) by \( {K_\psi(\lambda_\ell / \lambda_k)}^m \).
+      Since \( \abs{K_\psi(r)} < 1 \) for \( r \neq 1 \) and \( K_\psi(1) = 1 \), we have \( \ip{b_k}{\Phi_\psi^m(A) v} \to \ip{b_k}{\Pinch(A) v} \) for every \( k \).
+      \vspace{0.08cm}
+      Moreover, the operator norms are uniformly bounded by \( \norm{\Phi_\psi^m(A)} \le \norm{A} \).
+      Wait \textemdash{} to upgrade \emph{weak} to \emph{strong} convergence on every \( v \in \Hilb \), check \( \norm{\Phi_\psi^m(A) v - \Pinch(A) v}^2 \) via dominated convergence on the orthogonal decomposition into \( P_\mu \) blocks!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Note the crisp subtlety: on a single basis vector \( v = b_\ell \), \( \norm{\Phi_\psi^m(A) b_\ell - \Pinch(A) b_\ell}^2 = \sum_{\lambda_k > 0, \lambda_k \neq \lambda_\ell} \abs{K_\psi(\lambda_\ell/\lambda_k)}^{2m} \abs{\ip{b_k}{A b_\ell}}^2 \to 0 \) by DCT\@; uniform boundedness \( \norm{\Phi_\psi^m(A)} \le \norm{A} \) extends strong convergence to all \( v \in \Hilb \) by density of finite spans!}}
+\botgenote{That density trick is worth savoring. First prove strong convergence on a single basis vector b l by dominated convergence on its squared norm sum—since the tail is bounded by norm A b l squared. Then because all iterates Phi psi to the m have operator norm at most norm A, strong convergence extends automatically from finite linear combinations to the entire Hilbert space.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Verified Capstone -- Theorem 0.5
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Calder\'on\textendash{}Mellin Theorem}{Act III\@: Theorem 0.5}
+\begin{botgetheorem}{Theorem 0.5 \textemdash{} Calder\'on\textendash{}Mellin Duality \& Ergodic Pinching}{Core.thm\_calderon\_mellin\_duality\_pinching}
+For an admissible wavelet \( \psi \) and eigenbasis \( {\{ b_j \}}_{j \in \iota} \) with \( \lambda_j \ge 0 \), define \( \Mellin\psi \), \( \rho_\psi \), \( K_\psi \), \( \Phi_\psi \), \( \Phi_{\psi,\varepsilon,R} \), and \( \Pinch \) as above. Then:
+\begin{enumerate}\setlength{\itemsep}{3pt}
+  \item \textbf{Mellin density \& strict contraction:} \( \rho_\psi \ge 0 \), \( \int_\R \rho_\psi = 1 \), \( K_\psi(r) = \int_\R \rho_\psi(\omega) r^{i\omega}\, d\omega \), \( K_\psi(1) = 1 \), and \( \abs{K_\psi(r)} < 1 \) for all \( r > 0 \) with \( r \neq 1 \).
+  \item \textbf{Channel properties:} \( \norm{\Phi_\psi(A)} \le \norm{A} \), \( \Phi_\psi(A^*) = {\Phi_\psi(A)}^* \), positivity-preserving, and \( \Phi_\psi(I) = P_0^\perp \).
+  \item \textbf{Energy, weak duality \& strong limit:} \( \int_0^\infty \norm{\psi(tH) x}^2 \frac{dt}{t} = C_\psi \norm{P_0^\perp x}^2 \), \( C_\psi^{-1} \int_0^\infty \ip{\psi(tH)u}{A\psi(tH)v} \frac{dt}{t} = \ip{u}{\Phi_\psi(A) v} \), and \( \Phi_{\psi, 1/(N+1), N+1}(A) v \to \Phi_\psi(A) v \) strongly.
+  \item \textbf{Fixed-point equivalence:} \( \Phi_\psi(A) = P_0^\perp A P_0^\perp \iff H^{i\omega} A P_0^\perp = P_0^\perp A H^{i\omega} \iff P_0^\perp A P_0^\perp = \Pinch(A) \iff \ip{b_k}{A b_\ell} = 0 \) for \( 0 < \lambda_k \neq \lambda_\ell \).
+  \item \textbf{Ergodic pinching:} \( \Phi_\psi^m(A) v \to \Pinch(A) v \) strongly as \( m \to \infty \).
+  \item \textbf{Explicit witness:} \( \psi(t) \coloneqq t e^{-t} \mathbf{1}_{(0,\infty)}(t) \) is admissible with \( C_\psi = 1/4 \).
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 0.5 is audited in BotgeAnalysis3Lean under Core.thm\_calderon\_mellin\_duality\_pinching. Verify the explicit witness in your head: the integral of t squared e to the minus 2t dt over t is the integral of t e to the minus 2t dt from 0 to infinity, which equals 1 over 4. In Lecture 14 we simply scale it by 2 to get a unit-energy wavelet with C psi equal to 1.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Explicit Heat-Type Witness Computation
+%% -------------------------------------------------------------------------
+\begin{frame}{Checking the Heat-Type Witness \texorpdfstring{\( \psi(t) = t e^{-t} \mathbf{1}_{(0,\infty)} \)}{heat wavelet witness}}{Act III\@: Concrete Calculation}
+{\small
+Always test an abstract theorem on one concrete example where every integral evaluates in closed form:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Constant \( C_\psi = 1/4 \)}
+      {\footnotesize
+      \begin{align*}
+        C_\psi &= \int_0^\infty {\bigl(t e^{-t}\bigr)}^2 \frac{dt}{t} \\
+        &= \int_0^\infty t e^{-2t}\, dt = \frac{\Gamma(2)}{2^2} = \frac{1}{4}.
+      \end{align*}}
+      In log-time, \( g(u) = e^u e^{-e^u} \) decays exponentially as \( u \to -\infty \) and \emph{doubly} exponentially as \( u \to +\infty \), so \( g \in L^1(\R) \cap L^2(\R) \) immediately.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Mellin Transform \& Kernel}
+      For every \( \omega \in \R \) and \( r > 0 \):
+      \[
+        \Mellin\psi(\omega) = \int_0^\infty t^{i\omega} e^{-t}\, dt = \Gamma(1 + i\omega),
+      \]
+      \[
+        K_\psi(r) = 4 \int_0^\infty t r e^{-t(1+r)}\, dt = \frac{4r}{{(1 + r)}^2}!
+      \]
+      Notice the AM\textendash{}GM inequality staring back at us: \( 4r < {(1 + r)}^2 \) for every \( r > 0 \) with \( r \neq 1 \), and \( K_\psi(1) = 1 \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{And check the probability density: \( \rho_\psi(\omega) = \frac{2}{\pi} \abs{\Gamma(1 + i\omega)}^2 = \frac{2\omega}{\sinh(\pi\omega)} \), positive and even with total integral \( 1 \)!}}
+\botgenote{Look how wonderfully concrete this calculation is. For psi at t equal to t times e to the minus t, the Calderon kernel evaluates to literally 4r over 1 plus r squared, so strict contraction abs K psi less than 1 becomes nothing more than the AM-GM inequality! And the Mellin density is the smooth positive function 2 omega over hyperbolic sine of pi omega.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Using Lean 4 in Practice
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Abstract Operator Design}{Formalization View}
+{\footnotesize
+Two modules in \texttt{Core/} formalize today's theorem with zero reference to \( \T^n \), making it reusable anywhere:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.51\textwidth}
+    \begin{botgelean}{Module Layout for Lecture 4}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Responsibility} \\
+        \midrule
+        \texttt{Core/CalderonMellinCore} & Mellin transform, \( \rho_\psi \), \( K_\psi \), strict contraction \\
+        \texttt{Core/CalderonMellin} & Channel, strong limit, fixed points, pinching \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+    {\scriptsize
+    \textbf{Why stay abstract on \( (\Hilb, {\{ b_j \}}, \lambda_j) \)?}
+    By avoiding \texttt{T\^{}n} and PDEs completely, \texttt{BotgeTheoremLean} (\texttt{theorem/}) imports \texttt{Core.thm\_calderon\_mellin\_duality\_pinching} verbatim with \( H = \sqrt{-\Delta}/(2\pi) \) and \( A = M_{\alpha_o} \).
+    }
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{botgedef}{Completing Part~0}
+      With Lecture~4, all \textbf{10} modules of \texttt{Core/} are complete:
+      \vspace{0.08cm}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item Layer cake \& Marcinkiewicz (L1)
+        \item Young, Minkowski \& Khintchine (L1)
+        \item Geometry, Vitali \& HL maximal (L2)
+        \item Dyadic CZ \& singular integrals (L3)
+        \item Calder\'on\textendash{}Mellin \& pinching (L4)
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Celebrate finishing Part 0 of the course. Every one of the ten Core modules is now accounted for, and keeping Calderon-Mellin completely abstract over a Hilbert basis lets it serve both pure operator theory and Lecture 14's multi-scale compositing capstone without rewriting a single proof.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 14: Problem Set 4 & Bridge to Lecture 5
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 4 \& Bridge to Lecture 5}{Closing}
+\begin{botgedef}{Problem Set 4 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Calder\'on kernel for higher heat wavelets.} For \( \psi_k(t) = t^k e^{-t} \mathbf{1}_{(0,\infty)}(t) \) (\( k \ge 1 \)), compute \( C_{\psi_k} \) and \( K_{\psi_k}(r) \), and verify directly that \( 0 < K_{\psi_k}(r) < 1 \) for all \( r \neq 1 \).
+    \item \textbf{Fixed-point operator on \( L^2(\T) \).} Let \( H = \sqrt{-\Delta}/(2\pi) \) and let \( A = M_\alpha \) be multiplication by \( \alpha \in L^\infty(\T) \). Using Theorem~0.5~(4), prove that \( \Phi_\psi(M_\alpha) = P_0^\perp M_\alpha P_0^\perp \) if and only if \( \alpha \) is constant a.e.
+    \item \textbf{Strong vs.\ norm convergence.} For \( H b_j = 2^j b_j \) (\( j \ge 1 \)) and \( A = I \), show that \( \norm{\Phi_{\psi, 1/(N+1), N+1}(I) - P_0^\perp}_{\mathrm{op}} = 1 \) for every \( N \), even though the operators converge strongly to \( P_0^\perp \).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{Core/CalderonMellinCore.lean} and check how the Cauchy\textendash{}Schwarz argument proves \( \abs{K_\psi(r)} < 1 \) for \( r \neq 1 \); verify the witness computation \( C_\psi = 1/4 \) in \texttt{Core/CalderonMellin.lean}.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 5: Entering Part~I (Distributions \& Dyadic Shells)}
+  Now we bring the Fourier transform onto \( \T^n \).
+  We construct periodic distributions \( \D'(\T^n) \), prove multidimensional Poisson summation, build smooth Littlewood\textendash{}Paley partitions of unity, and derive Bernstein's inequalities (\texttt{thm:book-distributions-poisson}, \texttt{thm:book-dyadic-bernstein}).
+\end{botgebridge}
+\botgenote{Point out problem 2: any student who solves it this week has already discovered the core Fourier trick behind Part 4 of the Botge Theorem in Lecture 14! Next week we begin Part I and start slicing functions into smooth frequency shells.}
+\end{frame}
+
+\end{document}

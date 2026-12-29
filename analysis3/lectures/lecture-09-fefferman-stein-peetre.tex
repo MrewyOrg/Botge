@@ -1,0 +1,372 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 9 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 9: Fefferman-Stein Vector-Valued Maximal and Peetre Inequalities},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 9 covering the Fefferman-Stein vector-valued maximal inequality, weighted maximal duality, and the Peetre maximal bound on the unit n-torus in Lean 4},%
+  pdfkeywords={Fefferman-Stein inequality, vector-valued maximal operator, weighted maximal inequality, Peetre maximal function, Triebel-Lizorkin, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\Schw}{\mathcal{S}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Fefferman\textendash{}Stein Vector-Valued Maximal\\and Peetre Inequalities}
+\subtitle{Lecture 9 of 14 \textemdash{} Entering Part~III\texorpdfstring{\@:}{:} Swapping \texorpdfstring{\( \ell^q(L^p) \)}{lq of Lp} to \texorpdfstring{\( L^p(\ell^q) \)}{Lp of lq}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 9 and to Part III of Analysis Book Three. In Part II we took Lp first and lq second to build Besov spaces. Today we reverse that order and put lq inside Lp, which immediately brings us face to face with a much deeper maximal problem: controlling an entire infinite sequence of maximal functions simultaneously. That is the celebrated Fefferman-Stein inequality, paired with Peetre's maximal bound.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Why Swapping L^p and l^q Is Hard
+%% -------------------------------------------------------------------------
+\begin{frame}{Why Swapping \texorpdfstring{\( \ell^q(L^p) \)}{lq of Lp} to \texorpdfstring{\( L^p(\ell^q) \)}{Lp of lq} Breaks Naive Bounds}{Act I\@: The Failure Mode}
+{\small
+In \textbf{Besov spaces}, we bound each block \( \norm{\Delta_j u}_{L^p} \) separately, then sum in \( \ell^q \).
+In \textbf{Triebel\textendash{}Lizorkin spaces} \( F^s_{p,q}(\T^n) \), we sum in \( \ell^q \) \emph{first} at every point \( x \in \T^n \), then integrate in \( L^p(\T^n) \):
+\[
+  \norm{u}_{F^s_{p,q}(\T^n)}
+  \coloneqq {\left\lVert {\left(\sum_{j=-1}^\infty {\bigl(2^{js} \abs{\Delta_j u}\bigr)}^q\right)}^{1/q} \right\rVert}_{L^p(\T^n)}.
+\]
+(At \( q = 2, s = 0 \), this is the Littlewood\textendash{}Paley square function from Lecture~6!)
+}\par\vspace{0.14cm}
+\begin{botgefailure}{Why Scalar Maximal Bounds Fail When \( p \neq q \)}
+  Suppose each shell satisfies a pointwise bound \( \abs{T_j u_j(x)} \le C\, M u_j(x) \).
+  If \( p = q \), Tonelli swaps \( \int_{\T^n} \) and \( \sum_j \), and Theorem~0.3 bounds each term immediately.
+  \vspace{0.08cm}
+  When \( p \neq q \), \( \int_{\T^n} {\bigl(\sum_j {(M u_j)}^q\bigr)}^{p/q} \) \textbf{cannot be pulled apart into scalar integrals} \textemdash{} Minkowski only points in the favorable direction for one of the two regimes!
+  We need a \emph{genuine vector-valued maximal inequality} for all \( 1 < p < \infty \) and \( 1 < q \le \infty \)!
+\end{botgefailure}
+\botgenote{Set up the exact tension of Part III\@. Because Young's inequality only bounds one convolution at a time in Lp, it cannot control an lq sum living inside an Lp norm. Instead, we need a pointwise bound on every shifted frequency block in terms of a maximal function---that will be Peetre's inequality---followed by a vector-valued maximal theorem---that will be Fefferman-Stein.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Map of the (1/p, 1/q) Square
+%% -------------------------------------------------------------------------
+\begin{frame}{Four Regimes in the \texorpdfstring{\( (1/p, 1/q) \)}{(1/p, 1/q)} Square}{Act I\@: The Proof Strategy}
+{\small
+We want to prove that for every \( 1 < p < \infty \) and \( 1 < q \le \infty \),
+\[
+  {\left\lVert {\left(\sum_{j=0}^\infty {(M f_j)}^q\right)}^{1/q} \right\rVert}_{L^p(\T^n)}
+  \le C_{n,p,q}\, {\left\lVert {\left(\sum_{j=0}^\infty \abs{f_j}^q\right)}^{1/q} \right\rVert}_{L^p(\T^n)}.
+\]
+The proof splits the parameter square into four distinct pieces:
+}\par\vspace{0.08cm}
+\begin{center}
+\begin{tikzpicture}[x=1.25cm, y=0.72cm]
+  \fill[BotgeTint, opacity=0.75] (0,0) -- (4.4,0) -- (4.4,4.0) -- cycle;
+  \fill[BotgeRoseSurface, opacity=0.65] (0,0) -- (0,4.0) -- (4.4,4.0) -- cycle;
+  \draw[BotgeMark, line width=1.4pt] (0,0) -- (4.4,4.0);
+  \draw[BotgeAccent, line width=1.9pt] (0,0) -- (4.4,0);
+  \draw[BotgeFg!75, line width=0.8pt] (0,0) rectangle (4.4,4.0);
+  \node[below, font=\scriptsize, text=BotgeMuted] at (0,0) {\( 0 \)};
+  \node[below, font=\scriptsize, text=BotgeMuted] at (4.4,0) {\( 1 \)};
+  \node[below, font=\scriptsize, text=BotgeFg] at (2.2,-0.25) {\( 1/p \)};
+  \node[left, font=\scriptsize, text=BotgeMuted] at (0,0) {\( 0 \)};
+  \node[left, font=\scriptsize, text=BotgeMuted] at (0,4.0) {\( 1 \)};
+  \node[left, font=\scriptsize, text=BotgeFg] at (-0.28,2.0) {\( 1/q \)};
+  \node[font=\scriptsize, text=BotgeFg, align=center] at (3.3,1.15)
+    {\textbf{\textcolor{BotgeAccent}{\( p < q \)}}\\{\tiny \( \ell^q \)-valued CZ}\\{\tiny + Marcinkiewicz}};
+  \node[font=\scriptsize, text=BotgeFg, align=center] at (1.1,2.95)
+    {\textbf{\textcolor{BotgeWarn}{\( q < p \)}}\\{\tiny \( L^{p/q} \) duality}\\{\tiny + weighted \( M \)}};
+  \path (0,0) -- (4.4,4.0) node[midway, sloped, fill=BotgeBg, inner sep=1.5pt, font=\tiny, text=BotgeMark]
+    {\( p = q \): Tonelli + Thm~0.3};
+  \node[right, font=\scriptsize, text=BotgeAccent, align=left] at (4.58,0.18)
+    {\( q = \infty \):\\{\tiny \( \sup M f_j \le M(\sup \abs{f_j}) \)}};
+\end{tikzpicture}
+\end{center}
+\botgenote{Draw this square on the board before proving a single line. The bottom edge q = infinity and the main diagonal p = q are completely free from Lecture 2. The lower-right triangle where p is less than q uses Calderon-Zygmund plus Marcinkiewicz in lq. And the upper-left triangle where q is less than p uses duality against a weighted Hardy-Littlewood maximal inequality!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Easy Edges (p = q and q = infty)
+%% -------------------------------------------------------------------------
+\begin{frame}{Warm-Up: The Two Free Cases \texorpdfstring{\( p = q \)}{p = q} and \texorpdfstring{\( q = \infty \)}{q = infty}}{Act II\@: Direct from Lecture 2}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Case 1: \( p = q \in (1, \infty) \)}
+      By Tonelli's theorem and scalar \textbf{Theorem~0.3~(2)}:
+      {\scriptsize
+      \begin{align*}
+        \int_{\T^n} \sum_{j=0}^\infty {(M f_j(x))}^p d\mu
+        &= \sum_{j=0}^\infty \int_{\T^n} {(M f_j(x))}^p d\mu \\
+        &\le C_{n,p}^p \sum_{j=0}^\infty \int_{\T^n} \abs{f_j(x)}^p d\mu \\
+        &= C_{n,p}^p \int_{\T^n} \sum_{j=0}^\infty \abs{f_j(x)}^p d\mu.
+      \end{align*}}
+      Take \( p \)-th roots \textemdash{} done in one line!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Case 2: \( q = \infty,\ 1 < p < \infty \)}
+      For every index \( j \) and every ball \( B(x, r) \),
+      {\scriptsize
+      \begin{align*}
+        \frac{1}{\mu(B)} \int_B \abs{f_j}
+        &\le \frac{1}{\mu(B)} \int_B \sup_k \abs{f_k} \\
+        &\le M\bigl(\sup_k \abs{f_k}\bigr)(x).
+      \end{align*}}
+      Taking \( \sup_r \) and then \( \sup_j \) gives the \emph{pointwise} inequality
+      \[
+        \sup_{j \ge 0} M f_j(x) \le M\Bigl(\sup_{k \ge 0} \abs{f_k}\Bigr)(x).
+      \]
+      Apply scalar \textbf{Theorem~0.3~(2)} to \( F = \sup_k \abs{f_k} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice: \( q = \infty \) works even when \( p = \infty \) (with constant \( 1 \)) and gives weak-type \( (1, 1) \) directly from Theorem~0.3~(1)!}}
+\botgenote{Both edge cases are totally elementary, and we also get weak (1, 1) for q = infinity for free. What makes the theorem deep is handling finite q strictly different from p, which means proving a weak-type (1, 1) estimate for the vector-valued operator taking a sequence f j to its lq maximal norm!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Vector Weak-Type (1, 1) for l^q-Valued Maximal Operator
+%% -------------------------------------------------------------------------
+\begin{frame}{Case \texorpdfstring{\( p < q \)}{p < q}: Vector Weak-Type \texorpdfstring{\( (1, 1) \)}{(1, 1)} via CZ}{Act II\@: The Heart of Fefferman\textendash{}Stein}
+{\small
+Fix \( 1 < q < \infty \) and define the sublinear scalar-valued operator \( \mathcal{M}_q(f)(x) \coloneqq {\bigl(\sum_j {(M f_j(x))}^q\bigr)}^{1/q} \).
+By Case~1, \( \mathcal{M}_q \) is already \textbf{strong-type \( (q, q) \)}.
+To interpolate down to every \( 1 < p < q \) via \textbf{Theorem~0.1}, we prove \( \mathcal{M}_q \) is \textbf{weak-type \( (1, 1) \)} on \( L^1(\T^n; \ell^q) \)!
+}\par\vspace{0.14cm}
+\begin{botgedef}{Applying Dyadic CZ (Theorem~0.4~(1)) to \( F(x) = \norm{f(x)}_{\ell^q} \)}
+  For \( \lambda > \norm{F}_{L^1} \), extract disjoint dyadic cubes \( \{ Q_k \} \) (\( \Omega = \bigcup_k Q_k \)) splitting each \( f_j = g_j + b_j \) where \( g_j = f_j \) outside \( \Omega \), \( g_j = {(f_j)}_{Q_k} \) on \( Q_k \), and \( \norm{g(x)}_{\ell^q} \le 2^n \lambda \) a.e.!
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{Good part:} Strong \( (q, q) \) + Chebyshev gives \( \mu(\{ \mathcal{M}_q(g) > \lambda/2 \}) \le C \lambda^{-q} \norm{g}_{L^q(\ell^q)}^q \le C' \lambda^{-1} \norm{F}_{L^1} \)!
+    \item \textbf{Bad part outside \( \Omega^* \):} Replace each \( b_{k, j} \) by its positive average \( \widetilde{b}_{k, j} \coloneqq \bigl({\mu(Q_k)}^{-1} \int_{Q_k} \abs{b_{k, j}}\bigr) \mathbf{1}_{Q_k} \)!
+      For every \( x \notin Q_k^* \), doubling implies \( M(b_{k, j})(x) \le C_n\, M(\widetilde{b}_{k, j})(x) \)!
+      And now \( \norm{\widetilde{b}_k}_{\ell^q} \le 2^{n+1} \lambda \), so strong \( (q, q) \) crushes \( \sum_k \norm{\widetilde{b}_k}_{L^q(\ell^q)}^q \le C \lambda^{q-1} \norm{F}_{L^1} \)!
+  \end{itemize}
+\end{botgedef}
+\botgenote{Look at that genius trick replacing the bad part by a constant multiple of the indicator of Qk! Even though the maximal operator does NOT have cancellation like Calderon-Zygmund, any ball around x outside Qk star that hits Qk has to be roughly as big as Qk itself, so it only sees the L1 average of b k j over Qk! That turns an arbitrary bad part into a bounded lq function of norm at most C lambda, letting the already-known strong (q, q) bound finish the weak (1, 1) estimate!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Case q < p via Weighted Maximal Duality
+%% -------------------------------------------------------------------------
+\begin{frame}{Case \texorpdfstring{\( q < p \)}{q < p}: Weighted Maximal Inequality \& Duality}{Act II\@: The Other Triangle}
+{\small
+When \( 1 < q < p < \infty \), set \( s \coloneqq p / q > 1 \), so its conjugate is \( s' \in (1, \infty) \).
+By \( L^s / L^{s'} \) duality, we bound \( \norm{\sum_j {(M f_j)}^q}_{L^s} \) by pairing against any nonnegative \( w \in L^{s'}(\T^n) \) with \( \norm{w}_{L^{s'}} \le 1 \)!
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Weighted Maximal Lemma}
+      For every \( 1 < q < \infty \) and every nonnegative measurable weight \( w \ge 0 \),
+      {\scriptsize
+      \begin{align*}
+        &\int_{\T^n} {(M f(x))}^q w(x)\, d\mu \\
+        &\quad\le C_{n,q} \int_{\T^n} \abs{f(x)}^q M w(x)\, d\mu.
+      \end{align*}}
+      \textbf{Proof in two lines:} Clearly \( \int Mf \cdot w \le C_n \int \abs{f} \cdot Mw \) at weak \( (1, 1) \) (Vitali covers \( \{ Mf > \lambda \} \) with \( \int_{5B} w \le C_n \mu(B) \inf_B Mw \)), and trivially at \( L^\infty(w) \); interpolate via Theorem~0.1!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Finishing \( q < p \) by H\"older}
+      Sum the weighted inequality over \( j \ge 0 \) and apply H\"older with exponents \( (s, s') \):
+      {\scriptsize
+      \begin{align*}
+        \int_{\T^n} \sum_j {(M f_j)}^q w
+        &\le C_{n,q} \int_{\T^n} \Bigl(\sum_j \abs{f_j}^q\Bigr) M w \\
+        &\le C_{n,q} {\bigl\lVert \sum_j \abs{f_j}^q \bigr\rVert}_{L^s} \\
+        &\qquad\times \norm{Mw}_{L^{s'}}.
+      \end{align*}}
+      Since \( s' > 1 \), \textbf{Theorem~0.3~(2)} gives \( \norm{Mw}_{L^{s'}} \le C_{n, s'} \norm{w}_{L^{s'}} \le C_{n, s'} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Isn't that duality step breathtaking? In classical scalar analysis you might never think to prove a weighted maximal inequality just to get an unweighted vector-valued one. Yet because the weight M w sits on the right-hand side and s prime is strictly greater than 1, the ordinary Hardy-Littlewood maximal theorem swallows M w right back up!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Rearrangement & Proof of the Weighted Inequality
+%% -------------------------------------------------------------------------
+\begin{frame}{Checking the Weighted Weak \texorpdfstring{\( (1, 1) \)}{(1, 1)} Step}{Act II\@: Why \texttt{Rearrangement.lean} Exists}
+{\small
+Look closely at the one delicate line on Slide~6: proving
+\[
+  \int_{\{ Mf > \lambda \}} w(x)\, d\mu
+  \le \frac{C_n}{\lambda} \int_{\T^n} \abs{f(y)}\, M w(y)\, d\mu
+\]
+(which then feeds into Marcinkiewicz interpolation with the measure \( w\, d\mu \) on the output and \( Mw\, d\mu \) on the input!).
+}\par\vspace{0.18cm}
+\begin{botgedef}{Vitali + Infimum Trick (Zero Extra Machinery)}
+  Extract a finite Vitali disjoint family \( B_1, \dots, B_m \) covering a compact \( K \subseteq \{ Mf > \lambda \} \) via \( K \subseteq \bigcup_i 5 B_i \), where each \( B_i \) has \( \mu(B_i) < \lambda^{-1} \int_{B_i} \abs{f}\, d\mu \).
+  \vspace{0.08cm}
+  Now observe: for \emph{every} point \( y \in B_i \), we have \( 5 B_i \subseteq B(y, 6 r_i) \), so
+  \[
+    \frac{w(5 B_i)}{\mu(B_i)}
+    \le C_n\, \frac{w(B(y, 6 r_i))}{\mu(B(y, 6 r_i))}
+    \le C_n\, M w(y)!
+  \]
+  Multiply by \( \mu(B_i) < \lambda^{-1} \int_{B_i} \abs{f(y)}\, dy \) and sum over the \textbf{disjoint} balls \( B_i \)!
+\end{botgedef}
+\botgenote{Pause and appreciate that inequality: for every y inside B i, the inflated ball 5 B i sits inside B of radius 6 r i centered at y, so the w-measure of 5 B i divided by the measure of B i is bounded above by C n times M w at y! Summing over the disjoint balls finishes the weighted weak (1, 1) estimate in three lines.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Enter Peetre's Maximal Function
+%% -------------------------------------------------------------------------
+\begin{frame}{Peetre's Maximal Function: Controlling Shifted Blocks}{Act II\@: Bridging to Triebel\textendash{}Lizorkin}
+{\small
+To bound a Fourier multiplier \( T_{m_j} u_j \) pointwise by a maximal function when \( u_j \) has compact Fourier support \( \supp \widehat{u}_j \subseteq B(0, C\lambda) \), write
+\[
+  \abs{T_{m_j} u_j(x)}
+  \le \int_{\R^n} \lambda^n \abs{h(\lambda y)}\, \abs{u_j(x - y)}\, dy
+  \le \underbrace{\left(\sup_{y \in \T^n} \frac{\abs{u_j(x - y)}}{{(1 + \lambda d(y, 0))}^a}\right)}_{u^*_{a,\lambda}(x)}
+      \int_{\R^n} \abs{h(z)}\, {(1 + \abs{z})}^a\, dz!
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Magic of \( u^*_{a,\lambda}(x) \)}
+      Because \( h \in \Schw(\R^n) \) decays faster than every polynomial, the integral \( \int_{\R^n} \abs{h(z)} {(1 + \abs{z})}^a\, dz \) is finite for \emph{every} \( a > 0 \)!
+      \vspace{0.08cm}
+      Wait \textemdash{} why not just take \( a = 0 \)?
+      Then \( u^*_{0,\lambda}(x) = \norm{u_j}_\infty \), throwing away all locality in \( x \)!
+      We want \( u^*_{a,\lambda}(x) \le C {\bigl(M(\abs{u_j}^r)(x)\bigr)}^{1/r} \) for \emph{small} \( r < \min(p, q) \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Why Small \( r > 0 \) Unlocks Everything}
+      In Lecture~10, given \( 1 < p < \infty \) and \( 1 < q \le \infty \), we pick \( r \in (1, \min(p, q)) \) (Wait: even \( 0 < r < \min(p, q) \) works!).
+      \vspace{0.08cm}
+      Then \( p/r > 1 \) and \( q/r > 1 \), so \textbf{Fefferman\textendash{}Stein} applies cleanly to \( g_j \coloneqq \abs{u_j}^r \) with exponents \( (p/r, q/r) \)!
+      The condition we need is simply \( a > n/r \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{This is the single slickest device in Triebel-Lizorkin theory! Peetre's maximal function decouples the convolution kernel h from the function u completely, paying only a polynomial growth factor one plus lambda times the distance from y to zero, raised to the power a. As soon as we prove Peetre is dominated by the r-th root of M of abs u to the r whenever a exceeds n/r, every multiplier estimate in Lecture 10 becomes a three-line corollary.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Proving the Peetre Maximal Bound
+%% -------------------------------------------------------------------------
+\begin{frame}{Proving Peetre's Maximal Bound}{Act II\@: Mean Value + Bernstein Absorption}
+{\small
+Let \( \supp \widehat{u} \subseteq B(0, C\lambda) \) (\( \lambda \ge 1 \)), \( r > 0 \), and \( a > n/r \).
+Fix \( \delta \in \lpar 0, 1\rbrack \) (to be chosen small, independent of \( \lambda, u, x \)), and pick any point \( z \in \T^n \):
+}\par\vspace{0.14cm}
+\begin{botgedef}{Three-Step Absorption Proof}
+  {\scriptsize
+  \begin{enumerate}\setlength{\itemsep}{3pt}
+    \item \textbf{Mean value theorem on \( B(z, \delta/\lambda) \):} For every \( w \in B(z, \delta/\lambda) \),
+      \[
+        \abs{u(z)} \le \abs{u(w)} + \frac{\delta}{\lambda} \sup_{v \in B(z, \delta/\lambda)} \abs{\nabla u(v)}.
+      \]
+      Raise to power \( r \) (up to constant \( C_r \)), average over \( w \in B(z, \delta/\lambda) \), and take \( r \)-th roots:
+      \[
+        \abs{u(z)} \le C_r {\left(\frac{1}{\mu(B(z, \delta/\lambda))} \int_{B(z, \delta/\lambda)} \abs{u}^r\right)}^{1/r} + C_r \frac{\delta}{\lambda} \sup_{v \in B(z, \delta/\lambda)} \abs{\nabla u(v)}.
+      \]
+    \item \textbf{Compare both terms to \( M(\abs{u}^r)(x) \) and \( u^*_{a,\lambda}(x) \):} Since \( B(z, \delta/\lambda) \subseteq B(x, d(x, z) + \delta/\lambda) \), the average is bounded by \( C {\bigl(1 + \lambda d(x, z)\bigr)}^{n/r} {\bigl(M(\abs{u}^r)(x)\bigr)}^{1/r} \).
+      By Bernstein's gradient bound on \( \nabla u = \nabla K_\lambda * u \), \( \lambda^{-1} \abs{\nabla u(v)} \le C' u^*_{a,\lambda}(x) {(1 + \lambda d(x, z))}^a \).
+    \item \textbf{Absorb:} Divide by \( {(1 + \lambda d(x, z))}^a \) (using \( a > n/r \)), take \( \sup_z \), and pick \( \delta \) small so \( C_r C' \delta \le \frac{1}{2} \). Subtracting \( \frac{1}{2} u^*_{a,\lambda}(x) \) finishes the proof.
+  \end{enumerate}}
+\end{botgedef}
+\botgenote{Watch that absorption step at the end! You can only subtract one half of u star from both sides because u is a trigonometric polynomial, so u star is guaranteed to be finite! Choosing delta small independently of u and lambda forces the gradient coefficient below one half, leaving the exact Peetre bound u star at most C times M of abs u to the r, all to the 1/r.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Verified Capstone -- Theorem 3.1
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Fefferman\textendash{}Stein \& Peetre}{Act III\@: Theorem 3.1}
+\begin{botgetheorem}{Theorem 3.1 \textemdash{} Fefferman\textendash{}Stein \& Peetre Maximal Inequalities}{TriebelLizorkin.thm\_fefferman\_stein\_maximal}
+The following vector-valued and frequency-localized maximal bounds hold on \( \T^n \).
+\begin{enumerate}\setlength{\itemsep}{6pt}
+  \item \textbf{Fefferman\textendash{}Stein inequality.} For all \( 1 < p < \infty \) and \( 1 < q \le \infty \), there exists \( C_{n,p,q} > 0 \) such that for every sequence \( {(f_j)}_{j \ge 0} \) in \( L^p(\T^n; \ell^q) \),
+    \[
+      {\left\lVert {\left(\sum_{j=0}^\infty {(M f_j)}^q\right)}^{1/q} \right\rVert}_{L^p(\T^n)}
+      \le C_{n,p,q}\, {\left\lVert {\left(\sum_{j=0}^\infty \abs{f_j}^q\right)}^{1/q} \right\rVert}_{L^p(\T^n)},
+    \]
+    with the pointwise supremum interpretation when \( q = \infty \).
+  \item \textbf{Peetre maximal bound.} For \( \lambda \ge 1 \), \( a > 0 \), and a trigonometric polynomial \( u \) with \( \supp \widehat{u} \subseteq B(0, C\lambda) \), define \( u^*_{a,\lambda}(x) \coloneqq \sup_{y \in \T^n} \abs{u(x - y)} / {(1 + \lambda d(y, 0))}^a \). Whenever \( r > 0 \) and \( a > n/r \), there exists \( C_{n,a,r} > 0 \) such that
+    \[
+      u^*_{a,\lambda}(x) \le C_{n,a,r}\, {\bigl(M(\abs{u}^r)(x)\bigr)}^{1/r}
+      \qquad (\forall x \in \T^n).
+    \]
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 3.1 is audited in BotgeAnalysis3Lean under TriebelLizorkin.thm\_fefferman\_stein\_maximal. Together, these two inequalities are the entire engine of Triebel-Lizorkin space theory next week.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Using Lean 4 in Practice
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Separating \texttt{WeightedMaximal}}{Formalization View}
+{\footnotesize
+Four modules in \texttt{BotgeAnalysis3Lean.TriebelLizorkin} power today's entire lecture:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgelean}{Module Layout for Lecture 9}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.7cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Role} \\
+        \midrule
+        \texttt{Rearrangement} & Distribution \& weak \( L^p \) tools \\
+        \texttt{WeightedMaximal} & Two-weight \( (w, Mw) \) bound \\
+        \texttt{FeffermanStein} & Four regimes of \( (p, q) \) \\
+        \texttt{PeetreMaximal} & MVT + Bernstein absorption \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{Why Require Trig Polynomials in Peetre?}
+      In the absorption step, you may subtract \( \frac{1}{2} u^*_{a,\lambda}(x) \) from both sides \emph{only} after knowing \( u^*_{a,\lambda}(x) < \infty \).
+      Restricting to trigonometric polynomials (which are bounded on \( \T^n \)) makes finiteness immediate \textemdash{} and every dyadic block \( \Delta_j u \) on \( \T^n \) is \emph{already} a trigonometric polynomial!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Look at that crisp torus bonus on the right! On Euclidean space, proving u star is finite requires a separate truncation or growth check; on the unit torus, every frequency-localized function is automatically a finite trigonometric polynomial, so finiteness is literally trivial.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Problem Set 9 & Bridge to Lecture 10
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 9 \& Bridge to Lecture 10}{Closing}
+\begin{botgedef}{Problem Set 9 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Failure at \( q = 1 \).} Explain why the duality step on Slide~6 breaks down at \( q = 1 \) (where \( s = p \) and \( s' = p' \)) \textemdash{} in fact, construct a sequence of bump functions showing Fefferman\textendash{}Stein is \emph{false} for \( q = 1, 1 < p < \infty \).
+    \item \textbf{Checking the bad-part replacement.} Prove the key geometric inequality used on Slide~5: if \( \operatorname{supp}(b) \subseteq Q \) (a dyadic cube) and \( x \notin Q^* \), then \( Mb(x) \le C_n\, M(\widetilde{b})(x) \), where \( \widetilde{b} = \bigl({\mu(Q)}^{-1} \int_Q \abs{b}\bigr) \mathbf{1}_Q \).
+    \item \textbf{Peetre for arbitrary \( \Delta_j u \).} Show that for any \( \psi \in \Schw(\R^n) \) and \( \supp \widehat{u} \subseteq B(0, C\lambda) \), \( \abs{\psi(\lambda^{-1} D) u(x)} \le C_{n, a, \psi}\, u^*_{a, \lambda}(x) \) for every \( a > 0 \).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{TriebelLizorkin/WeightedMaximal.lean} and \texttt{PeetreMaximal.lean}; trace how the two-weight weak \( (1, 1) \) estimate invokes \texttt{Core.thm\_marcinkiewicz\_interpolation}.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 10: Triebel\textendash{}Lizorkin Spaces \& Jawerth\textendash{}Franke}
+  With Theorem~3.1 in hand, we build \( F^s_{p,q}(\T^n) \), unify \( L^p \), \( H^{s,p} \), and \( W^{k,p} \) under a single roof, compare \( B \) and \( F \) via Minkowski, and prove the sharp \( q \)-independent \textbf{Jawerth\textendash{}Franke cross-embeddings} (\texttt{thm:book-triebel-lizorkin-core}, \texttt{thm:book-scale-identifications})!
+\end{botgebridge}
+\botgenote{Next week is the grand unification of all function spaces in the course. Everything you learned about Lebesgue, Sobolev, Bessel potential, and Besov spaces snaps into one clean picture.}
+\end{frame}
+
+\end{document}

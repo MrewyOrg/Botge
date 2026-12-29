@@ -1,0 +1,482 @@
+%%
+%% Shared 16:9 Beamer presentation theme for Botge graduate lecture decks.
+%% Load via TEXINPUTS=docs/latex: with \documentclass[aspectratio=169,10pt]{beamer}.
+%% Supports Botge Prism dark/light palettes (\BotgeDarkMode=1/0) and the optional
+%% Christmas Edition overlay (\BotgeChristmasMode=1).
+%%
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{botge-slides}[2026/12/29 Botge Prism dark/light/Christmas Beamer theme]
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\usefonttheme{professionalfonts}
+\RequirePackage{microtype}
+\RequirePackage{amsmath,amssymb,mathtools}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric}
+
+%% Palettes mirroring docs/latex/botge-spec.sty and docs/latex/botge-christmas.sty.
+\ifnum\BotgeChristmasMode=1\relax
+  \ifnum\BotgeDarkMode=1\relax
+    \definecolor{BotgeBg}{HTML}{091510}
+    \definecolor{BotgeFg}{HTML}{f4f1ea}
+    \definecolor{BotgeXmasGold}{HTML}{e6b85c}
+    \definecolor{BotgeXmasCrimson}{HTML}{d94854}
+    \definecolor{BotgeXmasPine}{HTML}{2d8a5b}
+    \colorlet{BotgeMark}{BotgeXmasGold}
+    \colorlet{BotgeAccent}{BotgeXmasPine}
+    \colorlet{BotgeWarn}{BotgeXmasCrimson}
+    \colorlet{BotgeSurface}{BotgeXmasPine!18!BotgeBg}
+    \colorlet{BotgeTint}{BotgeXmasGold!16!BotgeBg}
+    \colorlet{BotgeRoseSurface}{BotgeXmasCrimson!16!BotgeBg}
+    \colorlet{BotgeLeanSurface}{BotgeXmasPine!12!BotgeBg}
+  \else
+    \definecolor{BotgeBg}{HTML}{fdfaf4}
+    \definecolor{BotgeFg}{HTML}{1b2a22}
+    \definecolor{BotgeXmasGold}{HTML}{9a6b14}
+    \definecolor{BotgeXmasCrimson}{HTML}{b4232c}
+    \definecolor{BotgeXmasPine}{HTML}{1e6b43}
+    \colorlet{BotgeMark}{BotgeXmasPine}
+    \colorlet{BotgeAccent}{BotgeXmasGold}
+    \colorlet{BotgeWarn}{BotgeXmasCrimson}
+    \colorlet{BotgeSurface}{BotgeXmasPine!9!BotgeBg}
+    \colorlet{BotgeTint}{BotgeXmasGold!12!BotgeBg}
+    \colorlet{BotgeRoseSurface}{BotgeXmasCrimson!9!BotgeBg}
+    \colorlet{BotgeLeanSurface}{BotgeXmasPine!6!BotgeBg}
+  \fi
+\else
+  \ifnum\BotgeDarkMode=1\relax
+    \definecolor{BotgeBg}{HTML}{09090d}
+    \definecolor{BotgeFg}{HTML}{f0f2f7}
+    \definecolor{BotgePrismViolet}{HTML}{b388ff}
+    \definecolor{BotgePrismCyan}{HTML}{5ce1e6}
+    \definecolor{BotgePrismRose}{HTML}{ff7eb6}
+    \colorlet{BotgeMark}{BotgePrismViolet}
+    \colorlet{BotgeAccent}{BotgePrismCyan}
+    \colorlet{BotgeWarn}{BotgePrismRose}
+    \colorlet{BotgeSurface}{BotgePrismViolet!12!BotgeBg}
+    \colorlet{BotgeTint}{BotgePrismCyan!14!BotgeBg}
+    \colorlet{BotgeRoseSurface}{BotgePrismRose!12!BotgeBg}
+    \colorlet{BotgeLeanSurface}{BotgePrismCyan!9!BotgeBg}
+  \else
+    \definecolor{BotgeBg}{HTML}{fcfcfd}
+    \definecolor{BotgeFg}{HTML}{11131a}
+    \definecolor{BotgePrismViolet}{HTML}{6d28d9}
+    \definecolor{BotgePrismCyan}{HTML}{0e7490}
+    \definecolor{BotgePrismRose}{HTML}{be185d}
+    \colorlet{BotgeMark}{BotgePrismViolet}
+    \colorlet{BotgeAccent}{BotgePrismCyan}
+    \colorlet{BotgeWarn}{BotgePrismRose}
+    \colorlet{BotgeSurface}{BotgePrismViolet!7!BotgeBg}
+    \colorlet{BotgeTint}{BotgePrismCyan!10!BotgeBg}
+    \colorlet{BotgeRoseSurface}{BotgePrismRose!8!BotgeBg}
+    \colorlet{BotgeLeanSurface}{BotgePrismCyan!6!BotgeBg}
+  \fi
+\fi
+
+\colorlet{BotgeInk}{BotgeFg}
+\colorlet{BotgeMuted}{BotgeFg!68!BotgeBg}
+\colorlet{BotgeSubtle}{BotgeFg!28!BotgeBg}
+
+\hypersetup{%
+  pdfencoding=auto,%
+  colorlinks=true,%
+  linkcolor=BotgeAccent,%
+  citecolor=BotgeMark,%
+  urlcolor=BotgeAccent,%
+  pdfdisplaydoctitle=true%
+}
+
+%% Short label shown in the footer.
+\newcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\newcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+\newcommand{\BotgeLectureTag}{}
+
+%% Speaker notes: hidden on slide PDFs; extracted by build_slides.py into PPTX notes.
+\setbeameroption{hide notes}
+\newcommand{\botgenote}[1]{\note{#1}}
+
+%% Core Beamer colors.
+\setbeamercolor{background canvas}{bg=BotgeBg}
+\setbeamercolor{normal text}{fg=BotgeFg,bg=BotgeBg}
+\setbeamercolor{structure}{fg=BotgeMark}
+\setbeamercolor{alerted text}{fg=BotgeWarn}
+\setbeamercolor{example text}{fg=BotgeAccent}
+\setbeamercolor{title}{fg=BotgeFg}
+\setbeamercolor{subtitle}{fg=BotgeAccent}
+\setbeamercolor{author}{fg=BotgeFg!85!BotgeBg}
+\setbeamercolor{frametitle}{fg=BotgeFg,bg=BotgeBg}
+\setbeamercolor{framesubtitle}{fg=BotgeAccent}
+\setbeamercolor{item}{fg=BotgeAccent}
+\setbeamercolor{subitem}{fg=BotgeMark}
+\setbeamercolor{subsubitem}{fg=BotgeWarn}
+\setbeamercolor{itemize/enumerate body}{fg=BotgeFg}
+\setbeamercolor{itemize/enumerate subbody}{fg=BotgeFg!90!BotgeBg}
+\setbeamercolor{footline}{fg=BotgeMuted,bg=BotgeBg}
+\setbeamercolor{caption name}{fg=BotgeAccent}
+\setbeamercolor{block title}{fg=BotgeMark,bg=BotgeSurface}
+\setbeamercolor{block body}{fg=BotgeFg,bg=BotgeSurface}
+
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\small,shape=\itshape}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\scriptsize}
+\setbeamerfont{footline}{size=\scriptsize}
+
+%% Disable default navigation buttons and adjust outer margins.
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0.8cm,text margin right=0.8cm}
+\setlength{\leftmargini}{1.2em}
+\setlength{\leftmarginii}{1.1em}
+
+%% Pure-TikZ motifs.
+\newcommand{\BotgeSlideStar}[2]{%
+  \begin{tikzpicture}[scale=#1, baseline=-0.5ex, line cap=round, line join=round]
+    \fill[#2]
+      (0,1.0) .. controls (0.14,0.22) and (0.22,0.14) .. (1.0,0)
+      .. controls (0.22,-0.14) and (0.14,-0.22) .. (0,-1.0)
+      .. controls (-0.14,-0.22) and (-0.22,-0.14) .. (-1.0,0)
+      .. controls (-0.22,0.14) and (-0.14,0.22) .. (0,1.0) -- cycle;
+  \end{tikzpicture}%
+}
+
+\newcommand{\BotgeSlideShard}[1]{%
+  \begin{tikzpicture}[scale=#1, baseline=-0.5ex, line cap=round, line join=round]
+    \fill[BotgeMark!80] (0,0.85) -- (0.48,0) -- (0,0) -- cycle;
+    \fill[BotgeAccent!85] (0,0.85) -- (-0.48,0) -- (0,0) -- cycle;
+    \fill[BotgeWarn!78] (0,-0.85) -- (0.48,0) -- (0,0) -- cycle;
+    \fill[BotgeAccent!50] (0,-0.85) -- (-0.48,0) -- (0,0) -- cycle;
+    \draw[BotgeInk!45, line width=0.35pt]
+      (0,0.85) -- (0.48,0) -- (0,-0.85) -- (-0.48,0) -- cycle;
+    \draw[BotgeInk!25, line width=0.25pt] (0,0.85) -- (0,-0.85) (-0.48,0) -- (0.48,0);
+  \end{tikzpicture}%
+}
+
+\newcommand{\BotgeSlideSnowflake}[2]{%
+  \begin{tikzpicture}[scale=#1, baseline=-0.5ex, line cap=round, line join=round]
+    \foreach \a in {0,60,120,180,240,300} {%
+      \draw[#2, line width=0.45pt] (\a:0) -- (\a:1.0);
+      \draw[#2, line width=0.35pt] (\a:0.56) -- ({\a+38}:0.84);
+      \draw[#2, line width=0.35pt] (\a:0.56) -- ({\a-38}:0.84);
+    }%
+    \fill[#2] (0,0) circle (0.11);
+  \end{tikzpicture}%
+}
+
+\newcommand{\BotgeSlideHolly}[1]{%
+  \begin{tikzpicture}[scale=#1, baseline=-0.5ex, line cap=round, line join=round]
+    \filldraw[fill=BotgeXmasPine, draw=BotgeXmasPine!65!BotgeBg, line width=0.4pt]
+      (0,0) .. controls (-0.28,0.22) and (-0.52,0.14) .. (-0.72,0.34)
+      .. controls (-0.60,0.06) and (-0.70,-0.10) .. (-0.56,-0.24)
+      .. controls (-0.34,-0.12) and (-0.18,-0.16) .. (0,0) -- cycle;
+    \filldraw[fill=BotgeXmasPine, draw=BotgeXmasPine!65!BotgeBg, line width=0.4pt]
+      (0,0) .. controls (0.28,0.22) and (0.52,0.14) .. (0.72,0.34)
+      .. controls (0.60,0.06) and (0.70,-0.10) .. (0.56,-0.24)
+      .. controls (0.34,-0.12) and (0.18,-0.16) .. (0,0) -- cycle;
+    \fill[BotgeXmasCrimson] (-0.10,0.05) circle (0.12);
+    \fill[BotgeXmasCrimson] (0.10,0.05) circle (0.12);
+    \fill[BotgeXmasCrimson] (0,-0.09) circle (0.12);
+  \end{tikzpicture}%
+}
+
+\ifnum\BotgeChristmasMode=1\relax
+  \newcommand{\BotgeSlideGlyph}[2]{\BotgeSlideSnowflake{#1}{#2}}
+  \newcommand{\BotgeSlideCenterMark}[1]{\BotgeSlideHolly{#1}}
+  \newcommand{\BotgeCoverBadge}{Christmas Edition \textperiodcentered{} Winter 2026}
+  \newcommand{\BotgeCoverIconPath}{%
+    \IfFileExists{assets/botge-icon-christmas.jpeg}{assets/botge-icon-christmas.jpeg}{%
+      \IfFileExists{../../assets/botge-icon-christmas.jpeg}{../../assets/botge-icon-christmas.jpeg}{}%
+    }%
+  }
+\else
+  \newcommand{\BotgeSlideGlyph}[2]{\BotgeSlideStar{#1}{#2}}
+  \newcommand{\BotgeSlideCenterMark}[1]{\BotgeSlideShard{#1}}
+  \newcommand{\BotgeCoverBadge}{The Botge Project \textperiodcentered{} Graduate Lecture Series}
+  \newcommand{\BotgeCoverIconPath}{%
+    \IfFileExists{assets/botge-icon.png}{assets/botge-icon.png}{%
+      \IfFileExists{../../assets/botge-icon.png}{../../assets/botge-icon.png}{}%
+    }%
+  }
+\fi
+
+\newcommand{\BotgeSlideRule}{%
+  \par\noindent\makebox[\linewidth][c]{%
+    \begin{tikzpicture}[baseline=-0.5ex]
+      \draw[BotgeMark!70, line width=0.6pt] (-4.4,0) -- (-1.05,0);
+      \draw[BotgeAccent!60, line width=0.38pt] (-3.8,-0.06) -- (-1.45,-0.06);
+      \draw[BotgeMark!70, line width=0.6pt] (1.05,0) -- (4.4,0);
+      \draw[BotgeAccent!60, line width=0.38pt] (1.45,-0.06) -- (3.8,-0.06);
+      \fill[BotgeWarn!80] (-4.46,0) circle (0.042);
+      \fill[BotgeWarn!80] (4.46,0) circle (0.042);
+      \node[inner sep=0pt] at (-0.68,0) {\BotgeSlideGlyph{0.12}{BotgeAccent}};
+      \node[inner sep=0pt] at (0,0) {\BotgeSlideCenterMark{0.28}};
+      \node[inner sep=0pt] at (0.68,0) {\BotgeSlideGlyph{0.12}{BotgeWarn}};
+    \end{tikzpicture}%
+  }\par
+}
+
+%% Custom itemize bullets matching the Botge motif.
+\setbeamertemplate{itemize item}{\BotgeSlideGlyph{0.095}{BotgeAccent}}
+\setbeamertemplate{itemize subitem}{\BotgeSlideGlyph{0.075}{BotgeMark}}
+\setbeamertemplate{itemize subsubitem}{\BotgeSlideGlyph{0.065}{BotgeWarn}}
+\setbeamertemplate{enumerate item}{\textcolor{BotgeAccent}{\bfseries\insertenumlabel.}}
+
+%% Pre-rendered box header glyphs so they never nest a tikzpicture inside a tikz node.
+\newsavebox{\BotgeGlyphMarkBox}
+\newsavebox{\BotgeGlyphAccentBox}
+\newsavebox{\BotgeGlyphWarnBox}
+\AtBeginDocument{%
+  \sbox{\BotgeGlyphMarkBox}{\BotgeSlideGlyph{0.08}{BotgeMark}}%
+  \sbox{\BotgeGlyphAccentBox}{\BotgeSlideGlyph{0.08}{BotgeAccent}}%
+  \sbox{\BotgeGlyphWarnBox}{\BotgeSlideGlyph{0.08}{BotgeWarn}}%
+}
+
+%% Frame title with clean hairline prism underline (suppressed when frametitle is empty).
+\setbeamertemplate{frametitle}{%
+  \ifx\beamer@frametitle\@empty
+  \else
+    \vspace{0.18cm}%
+    \begin{minipage}{\textwidth}%
+      \if\relax\detokenize\expandafter{\insertframesubtitle}\relax
+      \else
+        {\usebeamerfont{framesubtitle}\textcolor{BotgeAccent}{\usebox{\BotgeGlyphAccentBox}\hspace{3.5pt}\MakeUppercase{\insertframesubtitle}}\par}%
+        \vspace{0.04cm}%
+      \fi
+      {\usebeamerfont{frametitle}\textcolor{BotgeFg}{\insertframetitle}\par}%
+      \vspace{0.06cm}%
+      \begin{tikzpicture}%
+        \fill[BotgeMark] (0,0) rectangle (2.6,0.036);
+        \fill[BotgeAccent] (2.6,0) rectangle (4.1,0.036);
+        \fill[BotgeWarn!80] (4.1,0) rectangle (4.7,0.036);
+        \fill[BotgeSubtle] (4.7,0.011) rectangle (\textwidth,0.025);
+      \end{tikzpicture}%
+    \end{minipage}%
+    \vspace{0.04cm}%
+  \fi
+}
+
+%% Footline with live progress bar and frame counter.
+\setbeamertemplate{footline}{%
+  \pgfmathsetmacro{\BotgeProgress}{min(1,max(0,\insertframenumber/\inserttotalframenumber))}%
+  \begin{tikzpicture}[remember picture]
+    \useasboundingbox (0,0) rectangle (\paperwidth,0.44cm);
+    \fill[BotgeSubtle!65] (0,0.41cm) rectangle (\paperwidth,0.432cm);
+    \fill[BotgeMark] (0,0.41cm) rectangle ({\BotgeProgress*\paperwidth},0.432cm);
+    \node[anchor=west,inner sep=0pt,font=\scriptsize,text=BotgeMuted] at (0.8cm,0.19cm)
+      {\BotgeSlideGlyph{0.075}{BotgeAccent}\hspace{4pt}\BotgeShortTitle%
+       \ifx\BotgeLectureTag\@empty\else\hspace{4pt}\textcolor{BotgeSubtle}{|}\hspace{4pt}\BotgeLectureTag\fi};
+    \node[anchor=east,inner sep=0pt,font=\scriptsize,text=BotgeMuted] at ({\paperwidth-0.8cm},0.19cm)
+      {\textcolor{BotgeFg!85!BotgeBg}{\insertframenumber}\hspace{2pt}/\hspace{2pt}\inserttotalframenumber};
+  \end{tikzpicture}%
+}
+
+%% Cover artwork helper (framed Botge icon with pure-TikZ fallback).
+\newcommand{\BotgeSlideCoverIcon}{%
+  \ifnum\BotgeChristmasMode=1\relax
+    \IfFileExists{assets/botge-icon-christmas.jpeg}{%
+      \BotgeSlideFramedIcon{assets/botge-icon-christmas.jpeg}%
+    }{%
+      \IfFileExists{../../assets/botge-icon-christmas.jpeg}{%
+        \BotgeSlideFramedIcon{../../assets/botge-icon-christmas.jpeg}%
+      }{%
+        \BotgeSlideFallbackIcon
+      }%
+    }%
+  \else
+    \IfFileExists{assets/botge-icon.png}{%
+      \BotgeSlideFramedIcon{assets/botge-icon.png}%
+    }{%
+      \IfFileExists{../../assets/botge-icon.png}{%
+        \BotgeSlideFramedIcon{../../assets/botge-icon.png}%
+      }{%
+        \BotgeSlideFallbackIcon
+      }%
+    }%
+  \fi
+}
+
+\newcommand{\BotgeSlideFramedIcon}[1]{%
+  \begin{tikzpicture}[baseline=0]
+    \fill[BotgeBg] (-1.05,-1.05) rectangle (1.05,1.05);
+    \begin{scope}
+      \clip[rounded corners=7pt] (-1.0,-1.0) rectangle (1.0,1.0);
+      \node[inner sep=0pt] at (0,0) {\includegraphics[width=2.04cm,height=2.04cm]{#1}};
+    \end{scope}
+    \draw[BotgeMark!90, line width=1.1pt, rounded corners=7pt] (-1.0,-1.0) rectangle (1.0,1.0);
+    \draw[BotgeAccent!75, line width=0.5pt, rounded corners=8.5pt] (-1.08,-1.08) rectangle (1.08,1.08);
+    \node at (-1.58,0) {\BotgeSlideCenterMark{0.34}};
+    \node at (1.58,0) {\BotgeSlideCenterMark{0.34}};
+    \node at (-1.92,0.40) {\BotgeSlideGlyph{0.11}{BotgeAccent}};
+    \node at (1.92,-0.40) {\BotgeSlideGlyph{0.11}{BotgeWarn}};
+  \end{tikzpicture}%
+}
+
+\newcommand{\BotgeSlideFallbackIcon}{%
+  \begin{tikzpicture}[baseline=0]
+    \filldraw[fill=BotgeSurface, draw=BotgeMark, line width=1.1pt, rounded corners=7pt]
+      (-0.98,-0.98) rectangle (0.98,0.98);
+    \draw[BotgeAccent!70, line width=0.5pt, rounded corners=5.8pt]
+      (-0.88,-0.88) rectangle (0.88,0.88);
+    \node at (0,0) {\BotgeSlideCenterMark{0.72}};
+  \end{tikzpicture}%
+}
+
+%% Custom 16:9 title page with double prism/festive border.
+\setbeamertemplate{title page}{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \draw[BotgeMark!48, line width=1.0pt, rounded corners=6pt]
+      ($(current page.north west)+(0.42cm,-0.42cm)$)
+      rectangle
+      ($(current page.south east)+(-0.42cm,0.42cm)$);
+    \draw[BotgeAccent!38, line width=0.5pt, rounded corners=4pt]
+      ($(current page.north west)+(0.54cm,-0.54cm)$)
+      rectangle
+      ($(current page.south east)+(-0.54cm,0.54cm)$);
+    \node at ($(current page.north west)+(0.92cm,-0.92cm)$) {\BotgeSlideGlyph{0.18}{BotgeAccent!70}};
+    \node at ($(current page.north east)+(-0.92cm,-0.92cm)$) {\BotgeSlideGlyph{0.18}{BotgeWarn!70}};
+    \node at ($(current page.south west)+(0.92cm,0.92cm)$) {\BotgeSlideGlyph{0.18}{BotgeWarn!70}};
+    \node at ($(current page.south east)+(-0.92cm,0.92cm)$) {\BotgeSlideGlyph{0.18}{BotgeAccent!70}};
+    \node at ($(current page.north)+(0,-0.42cm)$) {\BotgeSlideCenterMark{0.18}};
+    \node at ($(current page.south)+(0,0.42cm)$) {\BotgeSlideCenterMark{0.18}};
+  \end{tikzpicture}%
+  \vfill
+  \begin{center}
+    {\BotgeSlideGlyph{0.10}{BotgeAccent}\hspace{6pt}%
+     {\scriptsize\bfseries\color{BotgeMark}\MakeUppercase{\BotgeCoverBadge}}%
+     \hspace{6pt}\BotgeSlideGlyph{0.10}{BotgeWarn}\par}%
+    \vspace{0.34cm}%
+    \BotgeSlideCoverIcon\par
+    \vspace{0.36cm}%
+    {\usebeamerfont{title}\color{BotgeFg}\inserttitle\par}%
+    \vspace{0.16cm}%
+    {\usebeamerfont{subtitle}\color{BotgeAccent}\insertsubtitle\par}%
+    \vspace{0.24cm}%
+    \BotgeSlideRule
+    \vspace{0.16cm}%
+    {\small\color{BotgeFg!88!BotgeBg}\insertauthor\par}%
+    \vspace{0.06cm}%
+    {\scriptsize\color{BotgeMuted}\BotgeCourseLabel\par}%
+  \end{center}
+  \vfill
+}
+
+%% Semantic callout boxes built with lrbox + TikZ left accent stripe (zero box warnings).
+\newsavebox{\BotgeBoxContent}
+\newdimen\BotgeSavedWidth
+\newcommand{\BotgeRenderBox}[4]{%
+  \BotgeSavedWidth=\linewidth
+  \par\vspace{0.06cm}\noindent
+  \begin{tikzpicture}%
+    \node[
+      inner xsep=8pt,
+      inner ysep=4.5pt,
+      text width=\dimexpr\BotgeSavedWidth-18pt\relax,
+      fill=#2,
+      rounded corners=2.5pt,
+      draw=#1!28,
+      line width=0.4pt,
+      anchor=north west,
+      align=left
+    ] (botgebox) {%
+      {\scriptsize\bfseries\color{#1}#3}\par\vspace{2pt}%
+      {\color{BotgeFg}#4}%
+    };
+    \fill[#1, rounded corners=1pt]
+      ([xshift=0pt]botgebox.north west) rectangle ([xshift=3.0pt]botgebox.south west);
+  \end{tikzpicture}%
+  \par\vspace{0.05cm}%
+}
+
+\newenvironment{botgefailure}[1]{%
+  \def\BotgeCurTitle{#1}%
+  \begin{lrbox}{\BotgeBoxContent}%
+  \begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+  \raggedright\footnotesize\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \BotgeRenderBox{BotgeWarn}{BotgeRoseSurface}{\usebox{\BotgeGlyphWarnBox}\hspace{3.5pt}FAILURE MODE \textemdash{} \BotgeCurTitle}{\usebox{\BotgeBoxContent}}%
+}
+
+\newenvironment{botgedef}[1]{%
+  \def\BotgeCurTitle{#1}%
+  \begin{lrbox}{\BotgeBoxContent}%
+  \begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+  \raggedright\footnotesize\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \BotgeRenderBox{BotgeAccent}{BotgeTint}{\usebox{\BotgeGlyphAccentBox}\hspace{3.5pt}\BotgeCurTitle}{\usebox{\BotgeBoxContent}}%
+}
+
+\newenvironment{botgetheorem}[2]{%
+  \def\BotgeCurTitle{#1}%
+  \def\BotgeCurLean{#2}%
+  \begin{lrbox}{\BotgeBoxContent}%
+  \begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+  \raggedright\footnotesize\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \BotgeSavedWidth=\linewidth
+  \BotgeRenderBox{BotgeMark}{BotgeSurface}{%
+    \usebox{\BotgeGlyphMarkBox}\hspace{3.5pt}\BotgeCurTitle
+    \ifdim\BotgeSavedWidth<0.7\paperwidth
+      \par\vspace{1pt}{\tiny\ttfamily\color{BotgeAccent}\BotgeCurLean\hspace{3pt}\textcolor{BotgeMuted}{[trustLevel\,:=\,0]}}%
+    \else
+      \hfill{\tiny\ttfamily\color{BotgeAccent}\BotgeCurLean\hspace{3pt}\textcolor{BotgeMuted}{[trustLevel\,:=\,0]}}%
+    \fi
+  }{\usebox{\BotgeBoxContent}}%
+}
+
+\newenvironment{botgelean}[1]{%
+  \def\BotgeCurTitle{#1}%
+  \begin{lrbox}{\BotgeBoxContent}%
+  \begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+  \raggedright\footnotesize\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \BotgeRenderBox{BotgeAccent}{BotgeLeanSurface}{\usebox{\BotgeGlyphAccentBox}\hspace{3.5pt}LEAN 4 FORMALIZATION \textemdash{} \BotgeCurTitle}{\usebox{\BotgeBoxContent}}%
+}
+
+\newenvironment{botgebridge}[1]{%
+  \def\BotgeCurTitle{#1}%
+  \begin{lrbox}{\BotgeBoxContent}%
+  \begin{minipage}{\dimexpr\linewidth-20pt\relax}%
+  \raggedright\footnotesize\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}%
+}{%
+  \end{minipage}%
+  \end{lrbox}%
+  \BotgeRenderBox{BotgeMark}{BotgeSurface}{\usebox{\BotgeGlyphAccentBox}\hspace{3.5pt}BRIDGE \textemdash{} \BotgeCurTitle}{\usebox{\BotgeBoxContent}}%
+}
+
+%% Clean inline Lean badge macro.
+\newcommand{\leanbadge}[1]{%
+  \tikz[baseline=-0.5ex]\node[
+    fill=BotgeSurface,
+    draw=BotgeMark!55,
+    rounded corners=2pt,
+    inner xsep=3.5pt,
+    inner ysep=1.5pt,
+    font=\tiny\ttfamily,
+    text=BotgeAccent
+  ]{#1};%
+}
+
+%% Subtle compact pill tag.
+\newcommand{\botgepill}[2]{%
+  \tikz[baseline=-0.5ex]\node[
+    fill=#1!16!BotgeBg,
+    draw=#1!60,
+    rounded corners=2.5pt,
+    inner xsep=4pt,
+    inner ysep=1.8pt,
+    font=\tiny\bfseries,
+    text=#1
+  ]{#2};%
+}

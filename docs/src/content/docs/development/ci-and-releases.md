@@ -117,13 +117,18 @@ descriptions. Keep it out of repository-level secrets so pull request workflows 
   templates change, plus cross-platform `botge-tui` binaries (Linux AMD64/ARM64 musl, macOS ARM64,
   Windows AMD64) when `crates/botge-tui` changes, plus the `botge-papers` bundle (36 compiled dark,
   light, and Christmas specification PDFs and 9 proof `spec.json` files) when LaTeX specs, styles,
-  or proof specs change.
+  or proof specs change, plus the `botge-lectures` bundle (compiled dark `.pptx` decks placed beside
+  their `.tex` sources under `*/lectures/`, currently 14 decks in `analysis3/lectures/`) when
+  lecture sources or `docs/latex/botge-slides.sty` change.
 - After `production` approval, `_release-deploy.yml` deploys changed VM services over Google Cloud
   IAP via `botge-control`, deploys changed Activity images to Artifact Registry and Cloud Run,
   publishes the attested `botge-control` OCI artifact to `ghcr.io/mrewyorg/botge-control` (also
   co-signing `SHA256SUMS` as `SHA256SUMS.pqc.sig` when `BOTGE_CONTROL_PQC_SIGNING_KEY` is set in the
   `production` environment), publishes the attested `botge-tui` OCI artifact (all four platform
   binaries, `botge-tui-SHA256SUMS`, and `botge-tui.intoto.jsonl`) to `ghcr.io/mrewyorg/botge-tui`,
-  and publishes the attested `botge-papers` OCI artifact (all 36 PDFs, 9 proof `spec.json` files,
-  `botge-papers-SHA256SUMS`, and `botge-papers.intoto.jsonl`) to `ghcr.io/mrewyorg/botge-papers`.
+  publishes the attested `botge-papers` OCI artifact (all 36 PDFs, 9 proof `spec.json` files,
+  `botge-papers-SHA256SUMS`, and `botge-papers.intoto.jsonl`) to `ghcr.io/mrewyorg/botge-papers`,
+  and publishes the attested `botge-lectures` OCI artifact (14 dark `.pptx` decks,
+  `botge-lectures-SHA256SUMS`, and `botge-lectures.intoto.jsonl`) to
+  `ghcr.io/mrewyorg/botge-lectures`.
 - Commitlint validates PR titles and commit history against the target branch SHA.

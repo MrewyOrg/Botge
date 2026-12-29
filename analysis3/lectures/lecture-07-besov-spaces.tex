@@ -1,0 +1,426 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 7 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 7: Periodic Besov Spaces, Lifting, Embeddings, and Compactness},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 7 covering inhomogeneous periodic Besov spaces, completeness, partition invariance, Bessel lifting, Sobolev-Besov embeddings, Rellich compactness, and Lean 4 formalization},%
+  pdfkeywords={Besov spaces, Bessel potential, lifting, Sobolev embedding, Rellich compactness, Littlewood-Paley, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Periodic Besov Spaces \texorpdfstring{\( B^s_{p,q}(\T^n) \)}{Bspq on Tn}:\\Lifting, Embeddings, and Compactness}
+\subtitle{Lecture 7 of 14 \textemdash{} Entering Part~II\texorpdfstring{\@:}{:} Measuring Smoothness Scale by Scale}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 7 and to Part II of Analysis Book Three. In Lecture 6 we characterized Lp using the square function for 1 strictly between 1 and infinity. Today we switch the order of summation and integration, measure each Littlewood-Paley block in Lp first and sum in lq outside, and build the entire inhomogeneous Besov scale—valid for every s in R and every p, q from 1 to infinity inclusive.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Motivation -- A Scale That Includes Endpoints
+%% -------------------------------------------------------------------------
+\begin{frame}{Why Define Besov Spaces?}{Act I\@: Completing the Smoothness Zoo}
+{\small
+In classical analysis, smoothness splits into awkward incompatible families: Sobolev spaces \( W^{k,p} \) (only integer \( k \), badly behaved at \( p = 1, \infty \)), H\"older spaces \( C^{k,\alpha} \) (breaking at integers!), and negative-order spaces of distributions.
+\textbf{Besov spaces \( B^s_{p,q}(\T^n) \)} unify them all in a single one-line formula:
+\[
+  \norm{u}_{B^s_{p,q}(\T^n)}
+  \coloneqq {\left(\sum_{j=-1}^\infty {\bigl(2^{js} \norm{\Delta_j u}_{L^p(\T^n)}\bigr)}^q\right)}^{1/q}
+  \qquad (s \in \R,\ 1 \le p, q \le \infty),
+\]
+with \( \sup_{j \ge -1} 2^{js} \norm{\Delta_j u}_{L^p(\T^n)} \) when \( q = \infty \).
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.31\textwidth}
+    \begin{botgedef}{\( s \in \R \): Regularity}
+      Weights frequency shell \( \sim 2^j \) by \( 2^{js} \). Works seamlessly for positive, zero, fractional, and \emph{negative} \( s \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.31\textwidth}
+    \begin{botgedef}{\( p \in [1, \infty] \): Space}
+      Measures the amplitude of each shell \( \Delta_j u \) in \( L^p(\T^n) \). Endpoints \( p = 1 \) and \( p = \infty \) work with zero exceptions!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.31\textwidth}
+    \begin{botgedef}{\( q \in [1, \infty] \): Fine Index}
+      Controls how the weighted shell norms decay across scales \( j \) (\( \ell^1 \) summable, \( \ell^2 \) Hilbert, \( \ell^\infty \) bounded).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Help students read all three parameters intuitively. The index s counts derivatives—positive for smoothness, negative for roughness like a Dirac delta. The index p tells you how you measure spatial size on each frequency shell. And the fine index q tells you whether those shell sizes are summable, square-summable, or merely uniformly bounded across scales.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Sanity Check -- B^s_{2,2} = H^s and Endpoint Examples
+%% -------------------------------------------------------------------------
+\begin{frame}{Warm-Up: Familiar Spaces Inside \texorpdfstring{\( B^s_{p,q}(\T^n) \)}{Bspq on Tn}}{Act I\@: First Landmarks}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Classical Hilbert Sobolev Space}
+      Take \( p = q = 2 \). Swapping the sum in \( j \) and the integral over \( \T^n \) by Tonelli and applying Plancherel gives
+      {\scriptsize
+      \begin{align*}
+        \norm{u}_{B^s_{2,2}}^2
+        &= \sum_{k \in \Z^n} \left(\sum_{j=-1}^\infty 2^{2js} {\abs{\varphi_j(2\pi k)}}^2\right) \abs{\widehat{u}(k)}^2 \\
+        &\asymp \sum_{k \in \Z^n} {\langle 2\pi k \rangle}^{2s} \abs{\widehat{u}(k)}^2!
+      \end{align*}}
+      Hence \( B^s_{2,2}(\T^n) = H^s(\T^n) \) for every \( s \in \R \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{2. The Dirac Delta \( \delta_0 \)}
+      From Problem Set~5, \( \norm{\Delta_j \delta_0}_{L^p} \asymp 2^{jn(1 - 1/p)} \).
+      Thus \( 2^{js} \norm{\Delta_j \delta_0}_{L^p} \asymp 2^{j(s + n - n/p)} \), so:
+      \begin{itemize}\setlength{\itemsep}{3.5pt}
+        \item \( \delta_0 \in B^{-n(1 - 1/p)}_{p, \infty}(\T^n) \) (exact borderline!).
+        \item \( \delta_0 \in B^s_{p, q}(\T^n) \) for all \( s < -n(1 - 1/p) \) and all \( q \).
+        \item For \( p = 1 \): \( \delta_0 \in B^0_{1, \infty}(\T^n) \)!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Next lecture we prove \( B^s_{\infty,\infty}(\T^n) = C^{k,\alpha}(\T^n) \) for non-integer \( s = k + \alpha \) and \( B^1_{\infty,\infty}(\T^n) = \Lambda_*(\T^n) \).}}
+\botgenote{Always anchor a new family of spaces on examples students already know. For p = q = 2, Besov spaces are literally the familiar L2 Sobolev spaces Hs. And for the Dirac delta, the fine index q equals infinity catches the exact critical regularity where L1 and Sobolev spaces fail.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Continuous Embedding into D'(Tn) and Completeness
+%% -------------------------------------------------------------------------
+\begin{frame}{Embedding into \texorpdfstring{\( \D'(\T^n) \)}{D' on Tn} and Completeness}{Act II\@: Why \texorpdfstring{\( B^s_{p,q} \)}{Bspq} Is a Banach Space}
+{\small
+To define \( B^s_{p,q}(\T^n) \coloneqq \{ u \in \D'(\T^n) : \norm{u}_{B^s_{p,q}} < \infty \} \) and prove it is complete, we must check that Cauchy sequences cannot escape to infinity in \( \D'(\T^n) \):
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Step 1: \( B^s_{p,q}(\T^n) \hookrightarrow \D'(\T^n) \)}
+      For every \( u \in B^s_{p,q} \) and \( \varphi \in \D(\T^n) \), split \( \langle u, \varphi \rangle = \sum_{j=-1}^\infty \langle \Delta_j u, \widetilde{\Delta}_j \varphi \rangle \).
+      By H\"older in \( L^p / L^{p'} \):
+      {\scriptsize
+      \begin{align*}
+        \abs{\langle u, \varphi \rangle}
+        &\le \sum_{j=-1}^\infty \bigl(2^{js} \norm{\Delta_j u}_{L^p}\bigr) \bigl(2^{-js} \norm{\widetilde{\Delta}_j \varphi}_{L^{p'}}\bigr) \\
+        &\le \norm{u}_{B^s_{p,q}}\, \norm{\varphi}_{B^{-s}_{p', q'}}
+        \le C \norm{u}_{B^s_{p,q}}\, \norm{\varphi}_{C^N}!
+      \end{align*}}
+      (Just pick any integer \( N > \max(0, -s) + 1 \).)
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Step 2: Completeness via Fatou}
+      Let \( {(u_m)} \) be Cauchy in \( B^s_{p,q}(\T^n) \).
+      \begin{enumerate}\setlength{\itemsep}{4pt}
+        \item By Step~1, \( u_m \to u \) in \( \D'(\T^n) \), and for each fixed \( j \), \( \Delta_j u_m \) is Cauchy in \( L^p(\T^n) \) (hence converges in \( L^p \) to \( \Delta_j u \)).
+        \item For any \( \varepsilon > 0 \), pick \( M \) so \( \norm{u_m - u_\ell}_{B^s_{p,q}} \le \varepsilon \) for \( m, \ell \ge M \).
+        \item Let \( \ell \to \infty \) inside each finite sum \( \sum_{j=-1}^J \), then send \( J \to \infty \) by Fatou: \( \norm{u_m - u}_{B^s_{p,q}} \le \varepsilon \)!
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out the role of D prime here. If you try to prove completeness directly from sequences of Lp functions, you have to prove that the limit still satisfies the frequency-support constraints. Working inside D prime takes care of that automatically: the distributional limit u already exists, each block Delta j u m converges to Delta j u, and Fatou's lemma closes the norm bound in two lines.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Partition Invariance & Order-0 Multipliers
+%% -------------------------------------------------------------------------
+\begin{frame}{Partition Invariance \& Order-0 Multipliers}{Act II\@: Why the Cutoff Choice Doesn't Matter}
+{\small
+Suppose \( (\widetilde{\chi}, \widetilde{\varphi}) \) is \emph{any other} admissible smooth dyadic partition of unity, with blocks \( \widetilde{\Delta}_k \).
+Why do both partitions define the \emph{exact same} space \( B^s_{p,q}(\T^n) \) with equivalent norms?
+}\par\vspace{0.18cm}
+\begin{botgedef}{Finite Overlap + Uniform Scaling + Young on \texorpdfstring{\( \Z \)}{Z}}
+  Because \( \supp \widetilde{\Delta}_k \) meets only \( \supp \Delta_j \) with \( \abs{j - k} \le N_0 \) (some fixed integer \( N_0 \) depending only on the two support radii):
+  \[
+    \widetilde{\Delta}_k u = \sum_{\abs{j - k} \le N_0} \widetilde{\Delta}_k (\Delta_j u).
+  \]
+  By uniform multiplier scaling (\textbf{Theorem~1.2~(3)}), \( \norm{\widetilde{\Delta}_k (\Delta_j u)}_{L^p} \le C \norm{\Delta_j u}_{L^p} \) uniformly in \( k, j, p \).
+  Multiply by \( 2^{ks} = 2^{(k-j)s}\, 2^{js} \):
+  \[
+    2^{ks} \norm{\widetilde{\Delta}_k u}_{L^p}
+    \le C \sum_{\abs{m} \le N_0} 2^{ms}\, \bigl(2^{(k-m)s} \norm{\Delta_{k-m} u}_{L^p}\bigr).
+  \]
+  Taking the \( \ell^q_k \) norm applies the finite triangle inequality (Young on \( \Z \)!) to give \( \norm{u}_{\widetilde{B}^s_{p,q}} \le C' \norm{u}_{B^s_{p,q}} \)!
+\end{botgedef}
+\botgenote{Isn't that proof wonderfully effortless? Compare it to what will happen in Triebel-Lizorkin spaces in Lecture 10: here the Lp norm sits inside lq, so we simply pull the finite sum out by the triangle inequality and hit each term with Bernstein's uniform scaling bound. The exact same three lines prove that every smooth order-0 dyadic multiplier is bounded on Besov spaces.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Bessel Potential Lifting
+%% -------------------------------------------------------------------------
+\begin{frame}{Bessel Lifting: Turning \texorpdfstring{\( s \)}{s} into \texorpdfstring{\( s - \sigma \)}{s minus sigma}}{Act II\@: The Shift Isomorphism}
+{\small
+For any real number \( \sigma \in \R \), the \textbf{Bessel potential} \( J^\sigma \coloneqq {(1 - \Delta)}^{\sigma/2} \) is the Fourier multiplier with strictly positive smooth symbol \( {\langle \xi \rangle}^\sigma = {(1 + \abs{\xi}^2)}^{\sigma/2} \).
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Block-by-Block Proof}
+      On each dyadic shell \( j \ge -1 \), insert the reproducing cutoff \( \widetilde{\varphi}_j \):
+      \[
+        \Delta_j (J^\sigma u) = 2^{j\sigma}\, \psi_{j,\sigma}(2^{-j} D)\, (\Delta_j u),
+      \]
+      where \( \psi_{j,\sigma}(\zeta) \coloneqq {(2^{-2j} + \abs{\zeta}^2)}^{\sigma/2} \widetilde{\varphi}(\zeta) \) lies in a \emph{uniformly bounded} family of \( C^\infty_c \) bumps as \( j \to \infty \)!
+      \vspace{0.08cm}
+      Uniform scaling (Theorem~1.2~(3)) gives \( \norm{\Delta_j (J^\sigma u)}_{L^p} \le C 2^{j\sigma} \norm{\Delta_j u}_{L^p} \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Instant Isomorphism}
+      Multiply by \( 2^{j(s - \sigma)} \): the factors \( 2^{-j\sigma} \) and \( 2^{j\sigma} \) cancel identically, giving
+      \[
+        \norm{J^\sigma u}_{B^{s-\sigma}_{p,q}} \le C \norm{u}_{B^s_{p,q}}!
+      \]
+      Applying the exact same estimate to the exact inverse \( J^{-\sigma} \) makes
+      \[
+        J^\sigma : B^s_{p,q}(\T^n) \xrightarrow{\sim} B^{s-\sigma}_{p,q}(\T^n)
+      \]
+      a topological isomorphism for \emph{every} \( s, \sigma \in \R \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Appreciate what Bessel lifting lets us do in the rest of the course. Whenever you want to prove a theorem for arbitrary smoothness s in R—like duality or an embedding—you can often prove it at s = 0 (or s = 1) and instantly transport it to every real s using the exact isomorphism J sigma.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Verified Capstone -- Theorem 2.1
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Besov Core Properties}{Act III\@: Theorem 2.1}
+\begin{botgetheorem}{Theorem 2.1 \textemdash{} Besov Spaces: Completeness, Invariance \& Lifting}{Besov.thm\_besov\_banach\_invariance}
+Let \( s \in \R \) and \( 1 \le p, q \le \infty \).
+\begin{enumerate}\setlength{\itemsep}{6pt}
+  \item \( B^s_{p,q}(\T^n) \) is a \textbf{Banach space} continuously embedded in \( \D'(\T^n) \).
+  \item Any two admissible smooth dyadic partitions of unity induce equivalent norms on \( B^s_{p,q}(\T^n) \), and smooth dyadic multipliers of order \( 0 \) are bounded on \( B^s_{p,q}(\T^n) \).
+  \item For every \( \sigma \in \R \), the Bessel potential \( J^\sigma = {(1 - \Delta)}^{\sigma/2} : B^s_{p,q}(\T^n) \xrightarrow{\sim} B^{s-\sigma}_{p,q}(\T^n) \) is a topological isomorphism.
+\end{enumerate}
+\end{botgetheorem}
+\vspace{0.14cm}
+{\footnotesize\textcolor{BotgeMuted}{Note the subtle bonus: unlike Mihlin\textendash{}H\"ormander, order-\( 0 \) multipliers on \( B^s_{p,q} \) are bounded even at \( p = 1 \) and \( p = \infty \) because each dyadic block is localized to a smooth compact annulus!}}
+\botgenote{Theorem 2.1 is audited in BotgeAnalysis3Lean under Besov.thm\_besov\_banach\_invariance. Notice the remark at the bottom: Besov spaces tame the L1 and L-infinity endpoints that broke singular integral theory in Part I, because we test each smooth frequency shell separately.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: The Sobolev-Besov Plane (1/p, s)
+%% -------------------------------------------------------------------------
+\begin{frame}{Visualizing All Embeddings: The \texorpdfstring{\( (1/p, s) \)}{(1/p, s)} Plane}{Act II\@: Scaling Geometry}
+{\small
+Every Besov embedding becomes pure geometry in the \( (1/p, s) \) plane: lines of slope \( n \) preserve the \textbf{scaling regularity} \( s - n/p \)!
+}\par\vspace{0.08cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.88]
+  \draw[-{Stealth[length=5pt]}, BotgeFg!75, line width=0.75pt] (0,0) -- (6.5,0)
+    node[right, font=\footnotesize] {\( 1/p \)};
+  \draw[-{Stealth[length=5pt]}, BotgeFg!75, line width=0.75pt] (0,0) -- (0,4.8)
+    node[above, font=\footnotesize] {\( s \)};
+  \draw[BotgeMuted!50, dashed] (2.5,0) -- (2.5,4.6);
+  \draw[BotgeMuted!50, dashed] (5.0,0) -- (5.0,4.6);
+  \node[below, font=\scriptsize, text=BotgeMuted] at (0,0) {\( 0 \)};
+  \node[below, font=\scriptsize, text=BotgeMuted] at (2.5,0) {\( 1/2 \)};
+  \node[below, font=\scriptsize, text=BotgeMuted] at (5.0,0) {\( 1 \)};
+  \fill[BotgeTint, opacity=0.65] (0,0) -- (5.0,2.6) -- (5.0,4.6) -- (0,4.6) -- cycle;
+  \fill[BotgeRoseSurface, opacity=0.55] (0,1.6) -- (5.0,4.2) -- (5.0,4.6) -- (0,4.6) -- cycle;
+  \draw[BotgeAccent, line width=1.2pt] (0,0) -- (5.0,2.6);
+  \draw[BotgeWarn, line width=1.2pt, densely dotted] (0,1.6) -- (5.0,4.2);
+  \node[above, rotate=27.5, font=\scriptsize, text=BotgeAccent] at (2.7,1.42)
+    {\( s = n/p \) (algebra)};
+  \node[above, rotate=27.5, font=\scriptsize, text=BotgeWarn] at (2.55,3.02)
+    {\( s = 2 + n/p \) (elliptic)};
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=1.05pt, dashed]
+    (4.1,1.6) -- (1.2,0.40);
+  \fill[BotgeMark] (4.1,1.6) circle (2.2pt)
+    node[below right, font=\scriptsize, text=BotgeFg] {\( B^{s_1}_{p_1,q} \)};
+  \fill[BotgeMark] (1.2,0.40) circle (2.2pt)
+    node[above left, font=\scriptsize, text=BotgeFg] {\( B^{s_2}_{p_2,q} \)};
+  \draw[-{Stealth[length=4.5pt]}, BotgeAccent, line width=0.9pt] (5.35,3.2) -- (5.35,1.6);
+  \node[right, font=\scriptsize, text=BotgeFg, align=left] at (5.45,2.4)
+    {compact\\when \( \Delta s > 0 \)};
+  \node[left, font=\scriptsize, text=BotgeMuted] at (0,0) {\( 0 \)};
+  \node[left, font=\scriptsize, text=BotgeMuted] at (0,1.6) {\( 2 \)};
+  \node[left, font=\scriptsize, text=BotgeMuted] at (0,2.6) {\( n \)};
+  \node[left, font=\scriptsize, text=BotgeMuted] at (0,4.2) {\( n+2 \)};
+\end{tikzpicture}
+\end{center}
+\botgenote{Keep this diagram etched in your memory for the rest of the semester! Moving left along a line of slope n trades derivatives for higher integrability p—that is the Sobolev-Besov embedding. Crossing above the line s = n/p turns the Besov space into a Banach algebra (Lecture 11). Crossing above s = 2 + n/p unlocks Bony's automatic nonlinear elliptic bootstrap (Lecture 13). And moving straight down is compact on the torus!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Proving Monotonicity & Sobolev-Besov Embedding
+%% -------------------------------------------------------------------------
+\begin{frame}{Proving Monotonicity \& Sobolev\textendash{}Besov Embeddings}{Act II\@: Bernstein in Action}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Three Easy Monotonicities}
+      \begin{itemize}\setlength{\itemsep}{5pt}
+        \item \textbf{In \( q \) (\( q_1 \le q_2 \)):} Sequence embedding \( \ell^{q_1} \hookrightarrow \ell^{q_2} \) has norm \( 1 \)!
+        \item \textbf{In \( s \) (\( s_1 > s_2 \)):} Write \( 2^{js_2} = 2^{-j(s_1 - s_2)} 2^{js_1} \); the geometric sequence \( {\{ 2^{-j(s_1 - s_2)} \}} \) lies in \( \ell^1 \), so \emph{any} \( q_1 \) embeds into \emph{any} \( q_2 \)!
+        \item \textbf{In \( p \) on \( \T^n \) (\( p_1 \le p_2 \)):} Because \( \mu(\T^n) = 1 \), H\"older gives \( \norm{\Delta_j u}_{L^{p_1}} \le \norm{\Delta_j u}_{L^{p_2}} \)!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{2. Sobolev\textendash{}Besov (\( p_1 \le p_2 \))}
+      Set \( s_2 \coloneqq s_1 - n(1/p_1 - 1/p_2) \).
+      \vspace{0.08cm}
+      Each block \( \Delta_j u \) has Fourier support in \( B(0, C 2^j) \).
+      Fire \textbf{direct Bernstein} (Theorem~1.2~(1)) with \( \alpha = 0 \):
+      \[
+        \norm{\Delta_j u}_{L^{p_2}}
+        \le C\, 2^{j n(1/p_1 - 1/p_2)} \norm{\Delta_j u}_{L^{p_1}}.
+      \]
+      Multiply by \( 2^{js_2} \): the \( n(1/p_1 - 1/p_2) \) cancels identically, yielding
+      \[
+        \norm{u}_{B^{s_2}_{p_2, q}} \le C \norm{u}_{B^{s_1}_{p_1, q}}!
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Look at the Sobolev-Besov embedding proof: it takes literally one line once Bernstein is on the board! That is why Littlewood-Paley theory feels like magic compared to classical PDE books. Notice also that on R^n, monotonicity in p is false because volume is infinite, whereas on the unit torus Holder gives it for free with constant 1.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Rellich-Type Compactness on Tn
+%% -------------------------------------------------------------------------
+\begin{frame}{Rellich-Type Compactness on \texorpdfstring{\( \T^n \)}{Tn}}{Act II\@: Finite Frequencies + Uniform Tails}
+{\small
+When \( s_1 > s_2 \), the embedding \( B^{s_1}_{p, q_1}(\T^n) \hookrightarrow B^{s_2}_{p, q_2}(\T^n) \) is not only bounded \textemdash{} it is \textbf{compact} (maps the closed unit ball to a totally bounded set), even at endpoints \( p, q = 1, \infty \)!
+}\par\vspace{0.18cm}
+\begin{botgedef}{Three-Line Proof via Operator-Norm Approximation by Finite Rank}
+  Consider the smooth low-frequency truncation operators \( S_J u = \sum_{j=-1}^{J-1} \Delta_j u \).
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Finite rank:} Every \( S_J u \) is a trigonometric polynomial supported in \( B(0, C 2^J) \), which contains only \emph{finitely many} integer lattice points \( k \in \Z^n \)!
+    \item \textbf{Uniform tail decay:} For every \( u \) with \( \norm{u}_{B^{s_1}_{p, q_1}} \le 1 \), every discarded shell satisfies \( j \ge J - 1 \), so
+      \[
+        \norm{(I - S_J) u}_{B^{s_2}_{p, q_2}}
+        \le C \left(\sum_{j \ge J-1} 2^{-j(s_1 - s_2)}\right) \norm{u}_{B^{s_1}_{p, q_1}}
+        \le C'\, 2^{-J(s_1 - s_2)} \xrightarrow{J \to \infty} 0!
+      \]
+    \item A uniform limit of finite-rank (hence compact) operators is \textbf{compact}!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Compare this with the classical proof of Rellich-Kondrachov via Arzela-Ascoli! Here we do not even need equicontinuity—each frequency cutoff S J has finite-dimensional range because the integer lattice has only finitely many points in a ball, and the tail decays exponentially like 2 to the minus J times (s1 minus s2). Total boundedness follows immediately!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Verified Capstone -- Theorem 2.2
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Besov Embeddings \& Compactness}{Act III\@: Theorem 2.2}
+\begin{botgetheorem}{Theorem 2.2 \textemdash{} Besov Embeddings \& Compactness on \( \T^n \)}{Besov.thm\_besov\_embeddings\_compactness}
+Let \( s, s_1, s_2 \in \R \) and \( 1 \le p, p_1, p_2, q, q_1, q_2 \le \infty \).
+\begin{enumerate}\setlength{\itemsep}{5.5pt}
+  \item \textbf{Monotonicity.} If \( q_1 \le q_2 \), then \( B^s_{p,q_1}(\T^n) \hookrightarrow B^s_{p,q_2}(\T^n) \). If \( s_1 > s_2 \), then \( B^{s_1}_{p,q_1}(\T^n) \hookrightarrow B^{s_2}_{p,q_2}(\T^n) \) for all \( q_1, q_2 \). On \( \T^n \), \( p_1 \le p_2 \) implies \( B^s_{p_2,q}(\T^n) \hookrightarrow B^s_{p_1,q}(\T^n) \).
+  \item \textbf{Sobolev\textendash{}Besov embedding.} If \( p_1 \le p_2 \) and \( s_2 = s_1 - n(1/p_1 - 1/p_2) \), then \( B^{s_1}_{p_1,q}(\T^n) \hookrightarrow B^{s_2}_{p_2,q}(\T^n) \).
+  \item \textbf{Compactness.} If \( s_1 > s_2 \), the embedding \( B^{s_1}_{p,q_1}(\T^n) \hookrightarrow B^{s_2}_{p,q_2}(\T^n) \) is compact.
+\end{enumerate}
+\end{botgetheorem}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{\textbf{Corollaries we will use repeatedly:} (a) If \( s > n/p \), then \( B^s_{p,q} \hookrightarrow B^{s - n/p}_{\infty,q} \hookrightarrow L^\infty(\T^n) \) (when \( q = 1 \) even \( s = n/p \) works); (b) If \( s > 2 + n/p \), then \( B^s_{p,q} \hookrightarrow B^{2+r}_{\infty,\infty} \) automatically with \( r = s - 2 - n/p > 0 \).}}
+\botgenote{Theorem 2.2 is audited in BotgeAnalysis3Lean under Besov.thm\_besov\_embeddings\_compactness. Highlight Corollary b at the bottom—that exact automatic gain r = s minus 2 minus n/p is what powers Bony's elliptic bootstrap in Lecture 13!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Quick Failure Check -- Why Compactness Fails at s1 = s2
+%% -------------------------------------------------------------------------
+\begin{frame}{Sharpness Check: Why \texorpdfstring{\( s_1 > s_2 \)}{s1 > s2} Is Mandatory}{Act III\@: Non-Compactness on the Boundary}
+{\small
+Can we relax compactness to the borderline \( s_1 = s_2 \) (or along the Sobolev line \( s_2 = s_1 - n(1/p_1 - 1/p_2) \))?
+Two single-line counterexamples say \textbf{no}:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{1. Pure Plane Waves at \( s_1 = s_2 \)}
+      Take \( u_j(x) \coloneqq 2^{-j s_1} e^{2\pi i k_j \cdot x} \) with \( 2\pi \abs{k_j} \approx 2^j \).
+      Then \( \norm{u_j}_{B^{s_1}_{p, q_1}} \asymp 1 \), yet for \( j \neq m \) the modes sit in separate shells, so \( \norm{u_j - u_m}_{B^{s_1}_{p, q_2}} \ge c > 0 \): no convergent subsequence!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{2. Scaling Bumps on the Sobolev Line}
+      Take rescaled bumps \( v_j(x) = 2^{j(n/p_1 - s_1)} \sum_m h(2^j(x + m)) \) supported near \( 0 \).
+      All \( v_j \) have norm \( \asymp 1 \) in \emph{both} \( B^{s_1}_{p_1, q} \) and \( B^{s_2}_{p_2, q} \), while converging weakly to \( 0 \) in \( \D'(\T^n) \)!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Just as in classical Sobolev theory, compactness needs a strict drop in scaling regularity. Plane waves kill s1 = s2 without changing p, and concentrating bumps kill the critical Sobolev line even when p2 is strictly greater than p1.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Using Lean 4 in Practice
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Separating \texttt{DiscreteBesov}}{Formalization View}
+{\footnotesize
+The first four modules of \texttt{BotgeAnalysis3Lean.Besov} power today's two theorems:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgelean}{Module Layout for Lecture 7}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Role} \\
+        \midrule
+        \texttt{Besov/DiscreteBesov} & Weighted \( \ell^q_s \) sequence algebra \\
+        \texttt{Besov/BesovSpace} & \( B^s_{p,q} \hookrightarrow \D' \), completeness \\
+        \texttt{Besov/BesovLifting} & Invariance, multipliers, \( J^\sigma \) \\
+        \texttt{Besov/BesovEmbeddings} & Embeddings + Rellich compactness \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{Why Build \texttt{DiscreteBesov} First?}
+      Half of Besov theory is pure sequence arithmetic on nonnegative weights \( {\{ 2^{js} a_j \}} \) in \( \ell^q \) (Young on \( \Z \), monotonicity, geometric tails).
+      Isolating that in \texttt{DiscreteBesov.lean} keeps PDE and distribution proofs completely free of index-sum clutter!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Highlight this clean design habit again: separate the weighted lq sequence lemmas from the distribution and Lp analysis. That way, when we prove embeddings and compactness, the sequence estimates are already one-line calls.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 14: Problem Set 7 & Bridge to Lecture 8
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 7 \& Bridge to Lecture 8}{Closing}
+\begin{botgedef}{Problem Set 7 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Critical embedding into \( L^\infty \).} Show that \( B^{n/p}_{p, 1}(\T^n) \hookrightarrow C(\T^n) \hookrightarrow L^\infty(\T^n) \) for every \( 1 \le p \le \infty \), while \( B^{n/p}_{p, q}(\T^n) \) fails to embed into \( L^\infty \) when \( q > 1 \).
+    \item \textbf{Derivatives on Besov spaces.} Prove that for every \( \alpha \in \N^n \), \( \partial^\alpha : B^s_{p,q}(\T^n) \to B^{s - \abs{\alpha}}_{p,q}(\T^n) \) is bounded for all \( s \in \R \) and \( 1 \le p, q \le \infty \).
+    \item \textbf{Compactness of the Sobolev\textendash{}Besov drop.} Show that if \( p_1 \le p_2 \) and \( s_2 < s_1 - n(1/p_1 - 1/p_2) \), then \( B^{s_1}_{p_1, q_1}(\T^n) \hookrightarrow B^{s_2}_{p_2, q_2}(\T^n) \) is compact for all \( q_1, q_2 \).
+    \item \textbf{Lean~4 exercise.} Open \texttt{Besov/BesovEmbeddings.lean} and inspect how finite-rankness of \( S_J \) and the tail bound \( 2^{-J(s_1 - s_2)} \) establish \texttt{IsCompact} on the closed unit ball.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 8: H\"older\textendash{}Zygmund \( C_*^s \) \& Besov Duality}
+  We identify the endpoint space \( B^s_{\infty,\infty}(\T^n) \) with classical H\"older spaces \( C^{k,\alpha} \) (at non-integers) and the Zygmund second-difference class \( \Lambda_* \) (at \( s = 1 \)), and prove Besov duality \( {(B^s_{p,q})}^* \cong B^{-s}_{p', q'} \) (\texttt{thm:book-holder-zygmund}, \texttt{thm:book-besov-duality}).
+\end{botgebridge}
+\botgenote{Problem 1 explains why q = 1 is the sharpest possible fine index at the critical line s = n/p—it even beats Sobolev spaces! Next week we zoom into the vertical axis p = infinity and prove the celebrated Holder-Zygmund identification along with full Besov duality.}
+\end{frame}
+
+\end{document}

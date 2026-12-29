@@ -51,6 +51,9 @@ on:
       latex:
         type: boolean
         default: false
+      lectures:
+        type: boolean
+        default: false
       full:
         description: Run full 5-kernel --paranoid Lean verification for Mathlib proof suites.
         type: boolean
@@ -300,3 +303,37 @@ jobs:
       # The build output is discarded: TeX Live versions differ, so the committed PDF is not compared.
       - name: Lint and build the specification
         run: .venv/bin/botge-dev quality latex
+
+  lectures:
+    name: Lecture slides
+    if: inputs.lectures
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install TeX Live and Poppler packages
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update --error-on=any
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends \
+            chktex lacheck latexmk lmodern poppler-utils texlive-latex-extra \
+            texlive-latex-recommended texlive-pictures
+          for package in beamer.cls booktabs.sty mathtools.sty microtype.sty nag.sty tcolorbox.sty tikz.sty; do
+            kpsewhich "$package" > /dev/null || {
+              printf 'TeX Live lacks %s\n' "$package" >&2
+              exit 1
+            }
+          done
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Lint, build, and audit dark lecture PPTX decks
+        run: |
+          .venv/bin/botge-dev quality lectures --variant dark
+          .venv/bin/botge-dev quality lectures --audit

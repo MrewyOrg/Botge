@@ -29,6 +29,11 @@ app.command(
     help='Run static, ChkTeX, LaCheck, dark/light LaTeX builds, log, dir, and PDF audits.',
 )
 app.command(
+    'botge_dev.quality.lectures:lectures_command',
+    name='lectures',
+    help='Lint, build, and audit Beamer lecture PPTX decks across verticals (dark by default).',
+)
+app.command(
     'botge_dev.quality.sidecar:sidecar_command',
     name='sidecar',
     help='Run Ruff, Pyright, pytest, and 90% branch coverage for one science sidecar.',

@@ -1,0 +1,434 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 5 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 5: Periodic Distributions, Poisson Summation, and Smooth Dyadic Shells},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 5 covering periodic distributions, multidimensional Poisson summation, smooth Littlewood-Paley dyadic partitions, and Bernstein inequalities in Lean 4},%
+  pdfkeywords={periodic distributions, Poisson summation, Littlewood-Paley partition, Bernstein inequality, physical frequency, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Schw}{\mathcal{S}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Periodic Distributions, Poisson Summation,\\and Smooth Dyadic Shells}
+\subtitle{Lecture 5 of 14 \textemdash{} Entering Part~I\texorpdfstring{\@:}{:} Littlewood\textendash{}Paley Theory on \texorpdfstring{\( \T^n \)}{Tn}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 5 and to Part I of Analysis Book Three. With the real-variable core finished, we now bring the Fourier transform onto the unit n-torus in full generality. Today we build the distribution space D prime on the torus, prove multidimensional Poisson summation, construct smooth radial dyadic partitions of unity, and derive Bernstein's inequalities.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- Sharp Frequency Cutoffs Fail in Lp
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Why Sharp Frequency Cutoffs Fail}{Act I\@: Smoothness Is Not Optional}
+{\small
+To decompose a function by frequency scale, the most tempting idea is to chop Fourier space sharply into balls \( B(0, R) \) or dyadic shells \( \{ 2^j \le \abs{k} < 2^{j+1} \} \).
+On \( L^2(\T^n) \), Plancherel makes every sharp cutoff an orthogonal projection of norm \( 1 \).
+Outside \( L^2 \), sharp cutoffs collapse!
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{1D\@: The Dirichlet Kernel}
+      Chopping Fourier modes to \( \abs{k} \le N \) convolves with the Dirichlet kernel
+      \( D_N(x) = \frac{\sin((2N+1)\pi x)}{\sin(\pi x)} \).
+      Its \( L^1 \) norm blows up like
+      \[
+        \norm{D_N}_{L^1(\T)} = \frac{4}{\pi^2} \ln N + O(1) \to \infty.
+      \]
+      Consequently, Fourier partial sums can diverge in \( L^1(\T) \) and even at points of continuous functions!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Higher Dimensions: Fefferman (1971)}
+      In dimension \( n \ge 2 \), the indicator \( \mathbf{1}_{B(0, 1)}(\xi) \) of the Euclidean ball is \textbf{unbounded on \( L^p(\R^n) \) for every \( p \neq 2 \)}!
+      \vspace{0.1cm}
+      Replacing sharp corners with \emph{smooth} radial bumps \( \chi, \varphi \in C^\infty_c(\R^n) \) turns every kernel into a rapidly decaying Schwartz function whose \( L^1 \) norm is uniformly bounded across all scales.
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{This failure mode explains the entire geometry of Littlewood-Paley theory. In L2 we got spoiled by Plancherel, where cutting off abruptly in frequency costs nothing. The moment p is different from 2, sharp corners in frequency create slow 1 over x tails in space. Smooth radial cutoffs give Schwartz kernels with uniform L1 norms across every dyadic scale.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Periodic Distributions and Tempered Sequences
+%% -------------------------------------------------------------------------
+\begin{frame}{Periodic Distributions \texorpdfstring{\( \D'(\T^n) \)}{D' on Tn}}{Act I\@: Our Universal Ambient Space}
+{\small
+Before slicing objects into frequencies, we need an ambient space large enough to hold rough signals, Dirac deltas, and derivatives of every order \textemdash{} yet rigid enough that Fourier series always converge cleanly.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Test Functions \( \D(\T^n) = C^\infty(\T^n) \)}
+      Because \( \T^n \) is compact, every smooth function is automatically compactly supported!
+      We give \( \D(\T^n) \) the Fr\'echet topology induced by the increasing seminorms
+      \[
+        \norm{\varphi}_{C^N} \coloneqq \sum_{\abs{\alpha} \le N} \norm{\partial^\alpha \varphi}_{L^\infty(\T^n)}.
+      \]
+      Its dual \( \D'(\T^n) \) consists of linear functionals \( u \) obeying \( \abs{u(\varphi)} \le C \norm{\varphi}_{C^N} \) for some \( C \ge 0 \) and \( N \in \N \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Polynomial Growth \( s'(\Z^n) \)}
+      Define \( \widehat{u}(k) \coloneqq u(e_{-k}) \), where \( e_k(x) \coloneqq e^{2\pi i k \cdot x} \).
+      \vspace{0.08cm}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Since \( \norm{e_{-k}}_{C^N} \lesssim {\langle k \rangle}^N \), continuity gives \( \abs{\widehat{u}(k)} \le C {\langle k \rangle}^N \).
+        \item Conversely, any sequence with \( \abs{c_k} \le C {\langle k \rangle}^M \) pairs against rapidly decaying \( \widehat{\varphi}(k) \) to define \( u \in \D'(\T^n) \)!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Note the huge payoff: on \( \T^n \), the partial sums \( \sum_{\abs{k} \le R} \widehat{u}(k) e^{2\pi i k \cdot x} \) converge weak-\( * \) to \( u \) for \emph{every} distribution \( u \in \D'(\T^n) \).}}
+\botgenote{One of the joys of working on the torus is that distributions require no spatial decay condition at infinity. Smooth functions are already test functions, and a periodic distribution is literally just a sequence of Fourier coefficients growing at most polynomially in k. That bijection lets us differentiate, multiply by smooth multipliers, and sum dyadic blocks effortlessly.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Multidimensional Poisson Summation
+%% -------------------------------------------------------------------------
+\begin{frame}{Multidimensional Poisson Summation}{Act II\@: Bridging \texorpdfstring{\( \R^n \)}{Rn} and \texorpdfstring{\( \T^n \)}{Tn}}
+{\small
+Every Littlewood\textendash{}Paley cutoff \( \psi \in \Schw(\R^n) \) lives naturally on \( \R^n \), where rescaling \( \xi \mapsto \lambda^{-1} \xi \) is effortless.
+\textbf{Poisson summation} translates that Euclidean kernel directly into a periodic convolution kernel on \( \T^n \):
+}\par\vspace{0.16cm}
+\begin{botgedef}{The Periodization Recipe}
+  Given \( \psi \in \Schw(\R^n) \), define its periodization \( K_\psi(x) \coloneqq \sum_{m \in \Z^n} \psi(x + m) \).
+  \begin{enumerate}\setlength{\itemsep}{4.5pt}
+    \item Rapid decay \( \abs{\partial^\alpha \psi(y)} \le C_{\alpha, M} {\langle y \rangle}^{-M} \) (pick \( M > n \)) ensures \( K_\psi \) converges absolutely and uniformly together with all derivatives, so \( K_\psi \in C^\infty(\T^n) \).
+    \item Unfolding the integral over \( \T^n = {\lbrack 0, 1\rpar}^n \) by Fubini gives its \( k \)-th Fourier coefficient:
+      \[
+        \widehat{K_\psi}(k)
+        = \int_{{\lbrack 0, 1\rpar}^n} \sum_{m \in \Z^n} \psi(x + m) e^{-2\pi i k \cdot (x + m)}\, dx
+        = \int_{\R^n} \psi(y) e^{-2\pi i k \cdot y}\, dy
+        = \mathcal{F}_{\R^n}\psi(k).
+      \]
+    \item Because \( \mathcal{F}_{\R^n}\psi \in \Schw(\R^n) \), Fourier inversion on \( \T^n \) holds pointwise everywhere!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Look how cleanly unfolding the integral identifies every Fourier coefficient of the periodized kernel. And notice the practical miracle: the L1 norm of K psi on the torus is bounded by the L1 norm of psi on all of R^n, which is scale invariant when we dilate psi by lambda! That single observation makes all Bernstein inequalities drop out in three lines.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Verified Capstone -- Theorem 1.1
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Distributions \& Poisson Summation}{Act III\@: Theorem 1.1}
+\begin{botgetheorem}{Theorem 1.1 \textemdash{} Periodic Distributions \& Poisson Summation}{LittlewoodPaley.thm\_periodic\_distributions\_poisson}
+Let \( \D(\T^n) \coloneqq C^\infty(\T^n) \) carry its Fr\'echet topology induced by \( \norm{\varphi}_{C^N} \coloneqq \sum_{\abs{\alpha} \le N} \norm{\partial^\alpha \varphi}_\infty \), and let \( \D'(\T^n) \) be its topological dual.
+\begin{enumerate}\setlength{\itemsep}{5.5pt}
+  \item \textbf{Fourier characterization.} The Fourier transform \( u \mapsto {(\widehat{u}(k))}_{k \in \Z^n} \) is a linear bijection from \( \D'(\T^n) \) onto the space of tempered sequences \( s'(\Z^n) \) satisfying \( \abs{\widehat{u}(k)} \le C {\langle k \rangle}^M \) for some \( C \ge 0 \) and \( M \in \N \), with weak-\( * \) convergence \( \sum_{\abs{k} \le R} \widehat{u}(k) e^{2\pi i k \cdot x} \to u \).
+  \item \textbf{Multidimensional Poisson summation.} For every \( \psi \in \Schw(\R^n) \), the periodization \( K_\psi(x) \coloneqq \sum_{m \in \Z^n} \psi(x + m) \) converges absolutely in \( C^\infty(\T^n) \), satisfies \( \widehat{K_\psi}(k) = \mathcal{F}_{\R^n}\psi(k) \) for all \( k \in \Z^n \), and obeys
+    \[
+      \sum_{m \in \Z^n} \psi(x + m) = \sum_{k \in \Z^n} \mathcal{F}_{\R^n}\psi(k)\, e^{2\pi i k \cdot x}.
+    \]
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 1.1 is audited in BotgeAnalysis3Lean as LittlewoodPaley.thm\_periodic\_distributions\_poisson. Notice our Fourier convention on R^n matches the torus convention with 2 pi in the exponent, so no stray factors of 2 pi appear in the Poisson summation formula.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Smooth Radial Dyadic Partition of Unity
+%% -------------------------------------------------------------------------
+\begin{frame}{Smooth Radial Dyadic Partition of Unity}{Act II\@: Slicing Frequency Space}
+{\small
+Pick a smooth radial cutoff \( \chi \in C^\infty_c(\R^n) \) with \( \chi \equiv 1 \) on \( B(0, 3/4) \) and \( \supp \chi \subseteq B(0, 4/3) \).
+Define the annular bump by telescoping:
+\[
+  \varphi(\xi) \coloneqq \chi(\xi / 2) - \chi(\xi),
+  \qquad\text{so}\qquad
+  \supp \varphi \subseteq \{ 3/4 \le \abs{\xi} \le 8/3 \}.
+\]
+}\par\vspace{0.10cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.92]
+  \draw[-{Stealth[length=5pt]}, BotgeFg!75, line width=0.7pt] (-0.3,0) -- (10.5,0)
+    node[right, font=\footnotesize] {\( \abs{\xi} \)};
+  \draw[BotgeMuted!50, dashed] (0,1.9) -- (10.1,1.9) node[right, font=\scriptsize] {\( 1 \)};
+  \draw[BotgeMark, line width=1.3pt]
+    (0,1.9) -- (0.85,1.9) to[out=0,in=180] (1.65,0.0);
+  \node[above, font=\footnotesize, text=BotgeMark] at (0.45,1.95) {\( \chi \)};
+  \fill[BotgeTint, opacity=0.85]
+    (0.85,0) to[out=0,in=180] (1.65,1.9)
+    -- (2.05,1.9) to[out=0,in=180] (3.25,0) -- cycle;
+  \draw[BotgeAccent, line width=1.25pt]
+    (0.85,0) to[out=0,in=180] (1.65,1.9)
+    -- (2.05,1.9) to[out=0,in=180] (3.25,0);
+  \node[above, font=\footnotesize, text=BotgeAccent] at (1.85,1.95) {\( \varphi_0 \)};
+  \draw[BotgeMark!85, line width=1.15pt]
+    (2.05,0) to[out=0,in=180] (3.25,1.9)
+    -- (4.15,1.9) to[out=0,in=180] (5.75,0);
+  \node[above, font=\footnotesize, text=BotgeMark] at (3.70,1.95) {\( \varphi_1 \)};
+  \fill[BotgeRoseSurface, opacity=0.75]
+    (4.15,0) to[out=0,in=180] (5.75,1.9)
+    -- (7.1,1.9) to[out=0,in=180] (9.2,0) -- cycle;
+  \draw[BotgeWarn, line width=1.25pt]
+    (4.15,0) to[out=0,in=180] (5.75,1.9)
+    -- (7.1,1.9) to[out=0,in=180] (9.2,0);
+  \node[above, font=\footnotesize, text=BotgeWarn] at (6.42,1.95) {\( \varphi_2 \)};
+  \draw[BotgeFg!60] (0.85,0.08) -- (0.85,-0.08) node[below, font=\scriptsize] {\( \tfrac{3}{4} \)};
+  \draw[BotgeFg!60] (1.65,0.08) -- (1.65,-0.08) node[below, font=\scriptsize] {\( \tfrac{4}{3} \)};
+  \draw[BotgeFg!60] (3.25,0.08) -- (3.25,-0.08) node[below, font=\scriptsize] {\( \tfrac{8}{3} \)};
+  \draw[BotgeFg!60] (5.75,0.08) -- (5.75,-0.08) node[below, font=\scriptsize] {\( \tfrac{16}{3} \)};
+  \draw[BotgeFg!60] (9.2,0.08) -- (9.2,-0.08) node[below, font=\scriptsize] {\( \tfrac{32}{3} \)};
+  \node[font=\scriptsize, text=BotgeMuted] at (5.0,-0.75)
+    {\( \varphi_j(\xi) = \varphi(2^{-j}\xi) \) satisfies \( \chi(\xi) + \sum_{j=0}^\infty \varphi_j(\xi) = 1 \) and \( \varphi_j \varphi_k \equiv 0 \) for \( \abs{j - k} \ge 2 \).};
+\end{tikzpicture}
+\end{center}
+\botgenote{Memorize those two magical fractions: 3/4 and 8/3! Because 2 times 4/3 equals 8/3, and 4 times 3/4 equals 3 which is strictly bigger than 8/3, a bump phi j can only touch its immediate neighbors phi j minus 1 and phi j plus 1. That almost-orthogonality keeps every sum in the rest of this course finite at each frequency!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Dyadic Blocks & Physical Frequency xi = 2 pi k
+%% -------------------------------------------------------------------------
+\begin{frame}{Dyadic Blocks and Physical Frequency \texorpdfstring{\( \xi = 2\pi k \)}{xi = 2 pi k}}{Act II\@: Operators on \texorpdfstring{\( \T^n \)}{Tn}}
+{\small
+For \( u \in \D'(\T^n) \), define the Littlewood\textendash{}Paley frequency localization operators using the \textbf{physical frequency} \( \xi = 2\pi k \):
+\[
+  \Delta_{-1} u \coloneqq \chi(D) u,
+  \qquad
+  \Delta_j u \coloneqq \varphi(2^{-j} D) u \quad (j \ge 0),
+  \qquad
+  S_j u \coloneqq \sum_{k < j} \Delta_k u = \chi(2^{-j} D) u.
+\]
+Here \( m(D) u(x) \coloneqq \sum_{k \in \Z^n} m(2\pi k)\, \widehat{u}(k)\, e^{2\pi i k \cdot x} \).
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Why \( \xi = 2\pi k \) (and Not Just \( k \))?}
+      Differentiating \( e^{2\pi i k \cdot x} \) pulls down \( 2\pi i k = i\xi \)!
+      \vspace{0.08cm}
+      So \( \partial^\alpha \) has symbol \( {(i\xi)}^\alpha \) and \( -\Delta \) has symbol \( \abs{\xi}^2 \) with zero stray powers of \( 2\pi \).
+      That matches the standard symbol calculus \( \Gamma^m_r(\T^n) \) in Lectures~12\textendash{}13 identically.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Three Algebraic Gems}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Partition:} \( u = \sum_{j=-1}^\infty \Delta_j u \) in \( \D'(\T^n) \).
+        \item \textbf{Finite overlap:} \( \Delta_j \Delta_k = 0 \) whenever \( \abs{j - k} \ge 2 \).
+        \item \textbf{Reproducing cutoff:} \( \widetilde{\Delta}_j \Delta_j = \Delta_j \) using \( \widetilde{\varphi} = \varphi_{-1} + \varphi_0 + \varphi_1 \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out the reproducing trick at the bottom right: because each shell touches only its two immediate neighbors, adding phi minus 1, phi 0, and phi 1 gives a smooth bump equal to 1 on the entire support of phi 0. That lets us insert extra derivatives or inverse powers of xi freely on any localized block!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Uniform Multiplier Scaling via Poisson + Young
+%% -------------------------------------------------------------------------
+\begin{frame}{Uniform Multiplier Scaling via Poisson and Young}{Act II\@: Scaling Without Loss}
+{\small
+Let \( \psi \in C^\infty_c(\R^n) \) and let \( \lambda \ge 1 \).
+Consider the periodic Fourier multiplier \( \psi(\lambda^{-1} D) u \) acting on \( u \in L^p(\T^n) \) (\( 1 \le p \le \infty \)).
+Its inverse Fourier transform on \( \R^n \) is \( \lambda^n h(\lambda y) \), where \( h \coloneqq \mathcal{F}_{\R^n}^{-1}\psi \in \Schw(\R^n) \).
+}\par\vspace{0.18cm}
+\begin{botgedef}{Exact Three-Line Proof Using Theorems 1.1 and 0.2}
+  By \textbf{Poisson summation} (Theorem~1.1~(2)), \( \psi(\lambda^{-1} D) u = K_\lambda * u \), where
+  \[
+    K_\lambda(x) \coloneqq \sum_{m \in \Z^n} \lambda^n h\bigl(\lambda (x + m)\bigr).
+  \]
+  (With the physical-frequency normalization \( y \mapsto y/(2\pi) \), the exact scaling factor \( {(2\pi)}^{-n} \) cancels!)
+  Now compute its \( L^1(\T^n) \) norm by unfolding the sum over \( m \in \Z^n \):
+  \[
+    \norm{K_\lambda}_{L^1(\T^n)}
+    \le \int_{{\lbrack 0, 1\rpar}^n} \sum_{m \in \Z^n} \lambda^n \abs{h(\lambda(x + m))}\, dx
+    = \int_{\R^n} \lambda^n \abs{h(\lambda y)}\, dy
+    = \norm{h}_{L^1(\R^n)}!
+  \]
+  Fire \textbf{Young's inequality} (Theorem~0.2~(1)): \( \norm{\psi(\lambda^{-1} D) u}_{L^p} \le \norm{h}_{L^1(\R^n)} \norm{u}_{L^p} \) \emph{uniformly in \( \lambda \) and \( p \)}.
+\end{botgedef}
+\botgenote{Pause on how jaw-droppingly clean that calculation is. The parameter lambda vanishes completely by the Jacobian change of variables z equals lambda y, leaving the fixed L1 norm of h on R^n! Every single dyadic block Delta j is uniformly bounded on L1, Lp, and L-infinity—even at the endpoints p = 1 and p = infinity where Mihlin-Hormander fails.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Direct Bernstein Inequality
+%% -------------------------------------------------------------------------
+\begin{frame}{Direct Bernstein: Trading Derivatives for \texorpdfstring{\( L^p \to L^q \)}{Lp to Lq}}{Act II\@: The Uncertainty Principle}
+{\small
+Suppose \( u \) is band-limited to a ball: \( \supp \widehat{u} \subseteq B(0, C\lambda) \) with \( \lambda \ge 1 \).
+Because \( u \) cannot oscillate faster than scale \( \lambda^{-1} \), it behaves like a function that is roughly constant on balls of radius \( \lambda^{-1} \):
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Rule of Thumb (Heuristic)}
+      \begin{itemize}\setlength{\itemsep}{4.5pt}
+        \item Each derivative \( \partial_j \) costs a factor \( \lambda \).
+        \item Upgrading integrability from \( L^p \) to \( L^q \) (\( q \ge p \)) costs \( \lambda^{n(1/p - 1/q)} \) (a spike of height \( H \) and width \( \lambda^{-1} \) has \( L^p \) norm \( H \lambda^{-n/p} \)).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Three-Line Proof}
+      Pick \( \psi \in C^\infty_c(\R^n) \) with \( \psi \equiv 1 \) on \( B(0, C) \).
+      Then \( \partial^\alpha u = \partial^\alpha K_\lambda * u \), where
+      \[
+        \norm{\partial^\alpha K_\lambda}_{L^r(\T^n)} \le C_{n,\alpha,\psi}\, \lambda^{\abs{\alpha} + n(1 - 1/r)}.
+      \]
+      Choose \( 1/r = 1 + 1/q - 1/p \in [0, 1] \) and apply \textbf{Young's inequality} (Theorem~0.2~(1))!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice the subtle torus bonus: to bound \( \norm{\partial^\alpha K_\lambda}_{L^r(\T^n)} \), we split \( m = 0 \) (scaling directly like \( \lambda^{\abs{\alpha} + n(1-1/r)} \)) from \( m \neq 0 \) (decaying rapidly like \( \lambda^{-M} \) because \( \lambda \ge 1 \) and \( \abs{x + m} \ge 1/2 \))!}}
+\botgenote{Draw the bump function of height H and width 1 over lambda to make the exponent n times one over p minus one over q unforgettable. Its Lq norm divided by its Lp norm is literally lambda to that exponent. And remember the periodic wrinkle at the bottom: Young uses Lr on the torus, where Minkowski handles the wrapped terms m not equal to 0 effortlessly because lambda is at least 1.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Reverse Bernstein Inequality
+%% -------------------------------------------------------------------------
+\begin{frame}{Reverse Bernstein: Inverting Derivatives on an Annulus}{Act II\@: Why Annuli Beat Balls}
+{\small
+On a full ball \( B(0, C\lambda) \), derivatives can vanish completely (take the constant function \( u \equiv 1 \)).
+On a \textbf{dyadic annulus} \( \{ c_1 \lambda \le \abs{\xi} \le c_2 \lambda \} \) (\( 0 < c_1 < c_2 \)), the origin is safely excised, so \emph{every derivative is invertible}!
+}\par\vspace{0.18cm}
+\begin{botgedef}{Exact Proof for Order \( m = 1 \) (and Any \( m \in \N \))}
+  Pick a smooth bump \( \widetilde{\varphi} \in C^\infty_c(\R^n \setminus \{ 0 \}) \) equal to \( 1 \) on \( \{ c_1 \le \abs{\xi} \le c_2 \} \).
+  On that annulus,
+  \[
+    1 = \sum_{j=1}^n \frac{-i \xi_j}{\abs{\xi}^2}\, (i\xi_j)
+    \quad\Longrightarrow\quad
+    u = \lambda^{-1} \sum_{j=1}^n g_j(\lambda^{-1} D)\, (\partial_j u),
+  \]
+  where \( g_j(\xi) \coloneqq -i \xi_j \abs{\xi}^{-2} \widetilde{\varphi}(\xi) \in C^\infty_c(\R^n) \)!
+  Apply uniform multiplier scaling (Slide~8) to each \( g_j \):
+  \[
+    \lambda \norm{u}_{L^p(\T^n)} \le C_{n,c_1,c_2} \sum_{j=1}^n \norm{\partial_j u}_{L^p(\T^n)}.
+  \]
+  Iterating \( m \) times gives \( \lambda^m \norm{u}_{L^p} \le C_{n,m,c_1,c_2} \sum_{\abs{\alpha} = m} \norm{\partial^\alpha u}_{L^p} \)!
+\end{botgedef}
+\botgenote{Memorize this identity: dividing by norm xi squared is perfectly smooth on an annulus because zero is excised! That means on any high-frequency block Delta j u, taking m derivatives multiplies the Lp norm by 2 to the j m from above AND from below. Reverse Bernstein will be our secret weapon for Bony's paralinearization gain in Lecture 11.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Verified Capstone -- Theorem 1.2
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Dyadic Partition \& Bernstein}{Act III\@: Theorem 1.2}
+\begin{botgetheorem}{Theorem 1.2 \textemdash{} Smooth Dyadic Partition \& Bernstein Inequalities}{LittlewoodPaley.thm\_dyadic\_partition\_bernstein}
+There exist radial \( \chi, \varphi \in C^\infty_c(\R^n) \) with \( \supp \chi \subseteq B(0, 4/3) \), \( \supp \varphi \subseteq \{ 3/4 \le \abs{\xi} \le 8/3 \} \), \( \chi(\xi) + \sum_{j=0}^\infty \varphi(2^{-j}\xi) = 1 \), and \( \varphi(2^{-j}\xi)\varphi(2^{-k}\xi) = 0 \) for \( \abs{j - k} \ge 2 \). Using physical frequency \( \xi = 2\pi k \), for all \( 1 \le p \le q \le \infty \), \( m \in \N \), and \( \lambda \ge 1 \):
+\begin{enumerate}\setlength{\itemsep}{4.5pt}
+  \item \textbf{Direct Bernstein.} If \( \supp \widehat{u} \subseteq B(0, C\lambda) \), then
+    \( \norm{\partial^\alpha u}_{L^q(\T^n)} \le C_{n,\alpha}\, \lambda^{\abs{\alpha} + n(1/p - 1/q)} \norm{u}_{L^p(\T^n)} \).
+  \item \textbf{Reverse Bernstein.} If \( \supp \widehat{u} \subseteq \{ c_1 \lambda \le \abs{\xi} \le c_2 \lambda \} \) (\( 0 < c_1 < c_2 \)), then
+    \( \lambda^m \norm{u}_{L^p(\T^n)} \le C_{n,m,c_1,c_2} \sum_{\abs{\alpha} = m} \norm{\partial^\alpha u}_{L^p(\T^n)} \).
+  \item \textbf{Multiplier scaling.} For every \( \psi \in C^\infty_c(\R^n) \),
+    \( \norm{\psi(\lambda^{-1} D) u}_{L^p(\T^n)} \le C_{n,\psi} \norm{u}_{L^p(\T^n)} \) uniformly in \( \lambda \ge 1 \) and \( 1 \le p \le \infty \).
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 1.2 is audited in BotgeAnalysis3Lean as LittlewoodPaley.thm\_dyadic\_partition\_bernstein. Notice it holds for every p and q between 1 and infinity inclusive—no endpoint exclusions at all!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Quick Sanity Check -- Scaling on a Single Plane Wave
+%% -------------------------------------------------------------------------
+\begin{frame}{Sanity Check: Sharpness on Plane Waves \& Dirichlet Bumps}{Act III\@: Testing Both Exponents}
+{\small
+Every time you learn a new inequality, check whether its exponents can be improved:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Pure Plane Wave \( u(x) = e^{2\pi i k \cdot x} \)}
+      Here \( \abs{\xi} = 2\pi \abs{k} \sim \lambda \), and \( \norm{u}_{L^p(\T^n)} = 1 \) for \emph{every} \( 1 \le p \le \infty \).
+      \vspace{0.08cm}
+      Meanwhile \( \norm{\partial^\alpha u}_{L^q} = {(2\pi)}^{\abs{\alpha}} \abs{k^\alpha} \sim \lambda^{\abs{\alpha}} \).
+      This shows the derivative factor \( \lambda^{\abs{\alpha}} \) is sharp in both direct and reverse Bernstein!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{2. Localized Bump of Width \( \lambda^{-1} \)}
+      Take \( h \in \Schw(\R^n) \) with \( \supp \widehat{h} \subseteq B(0, 1) \) and periodize \( u_\lambda(x) = \sum_{m \in \Z^n} h(\lambda(x + m)) \).
+      \vspace{0.08cm}
+      Then \( \norm{u_\lambda}_{L^p} \sim \lambda^{-n/p} \) and \( \norm{u_\lambda}_{L^q} \sim \lambda^{-n/q} \).
+      The ratio is \( \lambda^{n(1/p - 1/q)} \): the integrability gain is sharp too!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{Note the remarkable duality: plane waves are maximally spread in space and detect \( \lambda^{\abs{\alpha}} \); localized wave packets are maximally concentrated in space and detect \( \lambda^{n(1/p - 1/q)} \).}}
+\botgenote{Running these two quick tests builds deep intuition for frequency-localized functions. Plane waves test the oscillation exponent alpha, while localized bumps test the volume-scaling exponent n times (1/p minus 1/q). No constant trick can ever shave even an epsilon off either exponent.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Using Lean 4 in Practice
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Fixing \texorpdfstring{\( \xi = 2\pi k \)}{xi = 2 pi k} Early}{Formalization View}
+{\footnotesize
+Four modules in \texttt{LittlewoodPaley/} carry today's entire foundation:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgelean}{Module Layout for Lecture 5}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.35cm}>{\raggedright\arraybackslash}p{2.35cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Role} \\
+        \midrule
+        \texttt{PeriodicDistributions} & \( \D'(\T^n) \cong s'(\Z^n) \) \\
+        \texttt{PoissonSummation} & Periodized Schwartz kernels \\
+        \texttt{DyadicPartition} & Radial \( \chi, \varphi \) on \texttt{R\^{}n} \\
+        \texttt{Bernstein} & Direct, reverse, scaling \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{One Convention Saves Hundreds of Lines}
+      Fixing physical frequency \( \xi = 2\pi k \) inside \texttt{DyadicPartition.lean} eliminates every stray factor of \( 2\pi \) later when Part~IV takes \( \partial_x^\alpha \) and \( \partial_\xi^\alpha \) in symbol composition and adjoints.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.08cm}
+{\scriptsize\textcolor{BotgeMuted}{Notice how \texttt{Bernstein.lean} also constructs the radial partition \( \chi \) cleanly by smoothing an indicator with a compactly supported bump function \textemdash{} zero hand-waving about ``pick a smooth cutoff''.}}
+\botgenote{A great lesson in mathematical software engineering: pick your normalization once at the bottom of the stack. Fixing xi equal to 2 pi k from Lecture 5 onward guarantees that derivatives, Bessel potentials, and paradifferential symbols in Lectures 7 through 13 all speak the exact same algebraic language.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 14: Problem Set 5 & Bridge to Lecture 6
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 5 \& Bridge to Lecture 6}{Closing}
+\begin{botgedef}{Problem Set 5 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Finite neighbor overlap.} Using \( \supp \chi \subseteq B(0, 4/3) \) and \( \varphi(\xi) = \chi(\xi/2) - \chi(\xi) \), verify explicitly that \( \varphi(2^{-j}\xi)\varphi(2^{-k}\xi) = 0 \) whenever \( \abs{j - k} \ge 2 \), and check \( \chi(\xi) + \sum_{j=0}^J \varphi(2^{-j}\xi) = \chi(2^{-J-1}\xi) \).
+    \item \textbf{Dirac delta in \( \D'(\T^n) \).} Show that \( \delta_0(\varphi) \coloneqq \varphi(0) \) lies in \( \D'(\T^n) \), compute \( \widehat{\delta_0}(k) = 1 \), and estimate \( \norm{\Delta_j \delta_0}_{L^p(\T^n)} \asymp 2^{jn(1 - 1/p)} \) for all \( 1 \le p \le \infty \).
+    \item \textbf{Second-order reverse Bernstein.} Write out the explicit smooth multipliers \( g_{rs}(\xi) \) proving \( \lambda^2 \norm{u}_{L^p} \le C \norm{\Delta u}_{L^p} \) for any function supported in \( \{ c_1 \lambda \le \abs{\xi} \le c_2 \lambda \} \).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{LittlewoodPaley/PoissonSummation.lean} and \texttt{Bernstein.lean}; check how the \( m \neq 0 \) wrapped tail is bounded when proving \( \norm{\partial^\alpha K_\lambda}_{L^r(\T^n)} \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 6: Mihlin\textendash{}H\"ormander \& the Square Function}
+  We combine Lecture~3 (Calder\'on\textendash{}Zygmund), Lecture~1 (Khintchine), and today's Poisson summation to prove the \textbf{sharp \( \lfloor n/2 \rfloor + 1 \) Mihlin\textendash{}H\"ormander multiplier theorem}, Riesz transform bounds, and the Littlewood\textendash{}Paley square-function equivalence \( \norm{f}_{L^p} \asymp \norm{Sf}_{L^p} \)!
+\end{botgebridge}
+\botgenote{Problem 2 is a wonderful preview of Besov spaces: the Dirac delta already tells you which Besov spaces contain a point mass—precisely those with s less than or equal to minus n times (1 minus 1/p). Next week is a huge milestone where Khintchine, Calderon-Zygmund, and Poisson summation all click together.}
+\end{frame}
+
+\end{document}

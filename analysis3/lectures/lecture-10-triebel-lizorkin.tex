@@ -1,0 +1,390 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 10 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 10: Triebel-Lizorkin Spaces and Grand Scale Unification},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 10 covering Triebel-Lizorkin spaces, completeness, partition invariance, Bessel lifting, classical identifications, Minkowski comparison, Jawerth-Franke embeddings, and Lean 4 formalization},%
+  pdfkeywords={Triebel-Lizorkin spaces, Jawerth-Franke embedding, Minkowski comparison, Bessel potential, Sobolev spaces, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Schw}{\mathcal{S}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Triebel\textendash{}Lizorkin Spaces \texorpdfstring{\( F^s_{p,q}(\T^n) \)}{Fspq on Tn}\\and Grand Scale Unification}
+\subtitle{Lecture 10 of 14 \textemdash{} Closing Part~III\texorpdfstring{\@:}{:} Unifying \texorpdfstring{\( L^p \), \( H^{s,p} \), \( W^{k,p} \), and \( B^s_{p,q} \)}{Lp, Hsp, Wkp, and Bspq}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 10, closing Part III of Analysis Book Three. Last week we proved the Fefferman-Stein vector-valued maximal inequality and Peetre's maximal bound. Today we cash both in immediately to build Triebel-Lizorkin spaces, identify them with all classical Lp and Sobolev spaces, sandwich them between Besov spaces via Minkowski, and prove the remarkable q-independent Jawerth-Franke cross-embeddings.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Definition & Why F^s_{p,q} Needs Theorem 3.1
+%% -------------------------------------------------------------------------
+\begin{frame}{Defining \texorpdfstring{\( F^s_{p,q}(\T^n) \)}{Fspq on Tn} and the Multiplier Engine}{Act I\@: Cashing In Lecture 9}
+{\small
+For \( s \in \R \), \( 1 < p < \infty \), and \( 1 < q \le \infty \), define the \textbf{Triebel\textendash{}Lizorkin norm}
+\[
+  \norm{u}_{F^s_{p,q}(\T^n)}
+  \coloneqq {\left\lVert {\left(\sum_{j=-1}^\infty {\bigl(2^{js} \abs{\Delta_j u}\bigr)}^q\right)}^{1/q} \right\rVert}_{L^p(\T^n)},
+\]
+(with pointwise \( \sup_{j \ge -1} \) when \( q = \infty \)), and set \( F^s_{p,q}(\T^n) \coloneqq \{ u \in \D'(\T^n) : \norm{u}_{F^s_{p,q}} < \infty \} \).
+}\par\vspace{0.14cm}
+\begin{botgedef}{The Master Vector-Valued Multiplier Lemma}
+  Suppose \( {(m_j)}_{j \ge -1} \) is a sequence of smooth multipliers supported in \( B(0, C 2^j) \) with uniformly bounded rescaled Schwartz seminorms, and let \( u_j \) be trigonometric polynomials with \( \supp \widehat{u}_j \subseteq B(0, C 2^j) \).
+  \begin{enumerate}\setlength{\itemsep}{3.5pt}
+    \item Pick \( r \in (1, \min(p, q)) \) (or \( 0 < r < \min(p, q) \)) and choose \( a > n/r \).
+    \item By Peetre (\textbf{Theorem~3.1~(2)}), \( \abs{T_{m_j} u_j(x)} \le C\, u^*_{j, a, 2^j}(x) \le C'\, {\bigl(M(\abs{u_j}^r)(x)\bigr)}^{1/r} \)!
+    \item Apply \textbf{Fefferman\textendash{}Stein} (\textbf{Theorem~3.1~(1)}) with exponents \( (p/r, q/r) \in (1, \infty) \times \lpar 1, \infty\rbrack \) to \( f_j = 2^{jrs} \abs{u_j}^r \)!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Look how completely that three-line recipe cracks Triebel-Lizorkin theory! Because p/r and q/r are both strictly greater than 1, Fefferman-Stein applies verbatim. Taking the r-th root at the end gives the exact vector-valued multiplier bound needed for partition invariance, order-0 multipliers, AND Bessel lifting all at once!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Completeness, Invariance & Lifting
+%% -------------------------------------------------------------------------
+\begin{frame}{Core Properties of \texorpdfstring{\( F^s_{p,q}(\T^n) \)}{Fspq on Tn}}{Act II\@: Theorem 3.2}
+{\small
+Once the vector-valued multiplier lemma is on the board, all three core properties follow in minutes:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{1. Completeness}
+      Since \( \abs{\Delta_j u} \le {\bigl(\sum_k {(2^{ks}\abs{\Delta_k u})}^q\bigr)}^{1/q} 2^{-js} \), we have \( F^s_{p,q} \hookrightarrow B^s_{p,\infty} \hookrightarrow \D'(\T^n) \)!
+      \vspace{0.06cm}
+      Cauchy limits exist in \( \D' \), and Fatou in \( \ell^q \) then \( L^p \) closes the norm bound.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{2. Invariance}
+      For any second partition \( (\widetilde{\Delta}_k) \), write \( \widetilde{\Delta}_k u = \sum_{\abs{j - k} \le N_0} \widetilde{\Delta}_k (\Delta_j u) \).
+      \vspace{0.06cm}
+      Apply the master multiplier lemma to each fixed offset \( m = k - j \) and sum over the finitely many \( \abs{m} \le N_0 \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{3. Bessel Lifting}
+      On shell \( j \), \( \Delta_j (J^\sigma u) = 2^{j\sigma} \psi_{j,\sigma}(2^{-j} D) (\Delta_j u) \) with uniformly bounded \( \psi_{j,\sigma} \in C^\infty_c \).
+      \vspace{0.06cm}
+      Apply the master multiplier lemma to \( J^\sigma \) and \( J^{-\sigma} \) to get \( J^\sigma : F^s_{p,q} \xrightarrow{\sim} F^{s-\sigma}_{p,q} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Wait \textemdash{} notice why we picked \( F^s_{p,q} \hookrightarrow B^s_{p,\infty} \) in Column~1! That reuses our \emph{already-proved} Theorem~2.1 embedding \( B^s_{p,\infty} \hookrightarrow \D'(\T^n) \) with zero repeated work!}}
+\botgenote{Point out the reuse in Column 1: because the lq norm of a sequence always dominates its l-infinity norm, every Triebel-Lizorkin space trivially sits inside the Besov space B s p infinity, which already embeds continuously into D prime from Lecture 7. No duplicated distribution arguments needed!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Verified Capstone -- Theorem 3.2
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Triebel\textendash{}Lizorkin Core}{Act III\@: Theorem 3.2}
+\begin{botgetheorem}{Theorem 3.2 \textemdash{} Triebel\textendash{}Lizorkin Core Properties}{TriebelLizorkin.thm\_triebel\_lizorkin\_core}
+Let \( s \in \R \), \( 1 < p < \infty \), and \( 1 < q \le \infty \).
+\begin{enumerate}\setlength{\itemsep}{6pt}
+  \item \( F^s_{p,q}(\T^n) \) is a \textbf{Banach space} continuously embedded in \( \D'(\T^n) \).
+  \item Any two admissible smooth dyadic partitions of unity induce equivalent norms on \( F^s_{p,q}(\T^n) \), and smooth dyadic multipliers of order \( 0 \) are bounded on \( F^s_{p,q}(\T^n) \).
+  \item For every \( \sigma \in \R \), the Bessel potential \( J^\sigma = {(1 - \Delta)}^{\sigma/2} : F^s_{p,q}(\T^n) \xrightarrow{\sim} F^{s-\sigma}_{p,q}(\T^n) \) is a topological isomorphism.
+\end{enumerate}
+\end{botgetheorem}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{Compare side by side with Theorem~2.1: Besov works for \( 1 \le p, q \le \infty \), while Triebel\textendash{}Lizorkin (via Fefferman\textendash{}Stein) covers \( 1 < p < \infty \) and \( 1 < q \le \infty \) \textemdash{} capturing \emph{all} classical \( L^p \) and Sobolev spaces!}}
+\botgenote{Theorem 3.2 is audited in BotgeAnalysis3Lean under TriebelLizorkin.thm\_triebel\_lizorkin\_core. Notice that even the subtle case q = infinity works seamlessly because Fefferman-Stein includes q = infinity!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Classical Scale Identifications (Lp, Hsp, Wkp)
+%% -------------------------------------------------------------------------
+\begin{frame}{Grand Unification: \texorpdfstring{\( F^0_{p,2} = L^p,\ F^s_{p,2} = H^{s,p},\ F^k_{p,2} = W^{k,p} \)}{Classical Identifications}}{Act II\@: Putting Every Space in One Table}
+{\small
+Now set the fine index to \( q = 2 \) and watch \emph{all} classical \( L^p \) spaces collapse into the Triebel\textendash{}Lizorkin scale!
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Derivation in Three Lines}
+      \begin{enumerate}\setlength{\itemsep}{5pt}
+        \item \textbf{\( F^0_{p,2} = L^p \):} When \( s = 0, q = 2 \), \( \norm{u}_{F^0_{p,2}} = \norm{Su}_{L^p} \asymp \norm{u}_{L^p} \) is literally \textbf{Theorem~1.5~(1)}!
+        \item \textbf{\( F^s_{p,2} = H^{s,p} \):} Apply Bessel lifting (\textbf{Theorem~3.2~(3)}):
+          {\scriptsize
+          \[
+            \norm{u}_{F^s_{p,2}} \asymp \norm{J^s u}_{F^0_{p,2}} \asymp \norm{J^s u}_{L^p} = \norm{u}_{H^{s,p}}!
+          \]}
+        \item \textbf{\( F^k_{p,2} = W^{k,p} \):} Combine (2) with \textbf{Theorem~1.5~(3)} (\( H^{k,p} = W^{k,p} \))!
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgelean}{The Complete Rosetta Stone}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{2.7cm}@{}}
+        \toprule
+        \textbf{Classical Space} & \textbf{Unified Scale} \\
+        \midrule
+        \( L^p(\T^n) \) (\( 1 < p < \infty \)) & \( F^0_{p,2}(\T^n) \) \\
+        \( H^{s,p}(\T^n) \) & \( F^s_{p,2}(\T^n) \) \\
+        \( W^{k,p}(\T^n) \) (\( k \in \N \)) & \( F^k_{p,2}(\T^n) \) \\
+        \( H^s(\T^n) \) & \( B^s_{2,2} = F^s_{2,2} \) \\
+        \( C^{k,\alpha}(\T^n) \) (\( \alpha \in (0, 1) \)) & \( B^{k+\alpha}_{\infty,\infty}(\T^n) \) \\
+        \( \Lambda_*(\T^n) \) (Zygmund) & \( B^1_{\infty,\infty}(\T^n) \) \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+\end{columns}
+\botgenote{Print out that Rosetta Stone table mentally---every single function space you meet in analysis and PDEs sits inside either B or F\@! The only classical spaces missing from the table are L1, L-infinity, and W k infinity, which sit just outside the square-function range.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Minkowski Comparison Sandwich
+%% -------------------------------------------------------------------------
+\begin{frame}{Comparing \texorpdfstring{\( B \)}{B} and \texorpdfstring{\( F \)}{F}: The Minkowski Sandwich}{Act II\@: Cashing In Lecture 1 Again}
+{\small
+How close are \( B^s_{p,q}(\T^n) \) and \( F^s_{p,q}(\T^n) \)?
+They differ \emph{only} in the order of \( L^p \) and \( \ell^q \) \textemdash{} so \textbf{Minkowski's integral inequality} (Theorem~0.2~(2)) sandwiches \( F \) tightly between two Besov spaces!
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Case \( q \le p \): \( B^s_{p,q} \hookrightarrow F^s_{p,q} \)}
+      Put \( r \coloneqq p/q \ge 1 \) and write \( a_j(x) \coloneqq {(2^{js}\abs{\Delta_j u(x)})}^q \).
+      By Minkowski's integral inequality for \( L^r \):
+      {\scriptsize
+      \begin{align*}
+        \norm{u}_{F^s_{p,q}}^q
+        &= {\left\lVert \sum_j a_j \right\rVert}_{L^r}
+        \le \sum_j \norm{a_j}_{L^r} \\
+        &= \sum_j {\bigl(2^{js} \norm{\Delta_j u}_{L^p}\bigr)}^q
+        = \norm{u}_{B^s_{p,q}}^q.
+      \end{align*}}
+      In particular, when \( q = 2 \le p \): \( B^k_{p,2} \hookrightarrow W^{k,p} \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Case \( p \le q \): \( F^s_{p,q} \hookrightarrow B^s_{p,q} \)}
+      Put \( r \coloneqq q/p \ge 1 \) and apply Minkowski's integral inequality to the reversed sum:
+      {\scriptsize
+      \begin{align*}
+        \norm{u}_{B^s_{p,q}}^p
+        &= {\Bigl(\sum_j {\Bigl(\int_{\T^n} {(2^{js}\abs{\Delta_j u})}^p\Bigr)}^r\Bigr)}^{1/r} \\
+        &\le \int_{\T^n} {\Bigl(\sum_j {(2^{js}\abs{\Delta_j u})}^q\Bigr)}^{p/q} \\
+        &= \norm{u}_{F^s_{p,q}}^p.
+      \end{align*}}
+      Combining with \( \ell^q \)-monotonicity gives the full sandwich:
+      \( B^s_{p,\min(p,q)} \hookrightarrow F^s_{p,q} \hookrightarrow B^s_{p,\max(p,q)} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Every constant in this Minkowski sandwich is literally 1! To double-check the direction, keep a test pair in mind: for q less than or equal to p, r equals p over q is at least 1, so Minkowski puts the lq norm inside the Lp norm and gives B s p q embedded in F s p q. For p less than or equal to q, Minkowski reverses the order and gives F s p q embedded in B s p q.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: WAIT -- Check Exact Direction Visually! (Also Jawerth-Franke Diagram)
+%% -------------------------------------------------------------------------
+\begin{frame}{Minkowski Sandwich \& Jawerth\textendash{}Franke Chain}{Act II\@: The Complete Diagram}
+{\small
+Check the Minkowski direction with \( p = 2, q = 1 \): \( \ell^1 \hookrightarrow \ell^2 \), and \( B^s_{p, \min(p, q)} \hookrightarrow F^s_{p, q} \hookrightarrow B^s_{p, \max(p, q)} \) \textemdash{} so on the diagonal \( p = q \), both ends match and \( F^s_{p,p} = B^s_{p,p} \)!
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.88]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.55cm,
+        minimum height=0.8cm, font=\footnotesize, text=BotgeFg] (bmin) at (0, 1.95)
+    {\( B^s_{p,\min(p,q)}(\T^n) \)};
+  \node[draw=BotgeAccent, fill=BotgeTint, rounded corners=3pt, minimum width=2.1cm,
+        minimum height=0.8cm, font=\footnotesize, text=BotgeFg] (fpq) at (3.5, 1.95)
+    {\( F^s_{p,q}(\T^n) \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.55cm,
+        minimum height=0.8cm, font=\footnotesize, text=BotgeFg] (bmax) at (7.0, 1.95)
+    {\( B^s_{p,\max(p,q)}(\T^n) \)};
+  \draw[-{Stealth[length=5pt]}, BotgeAccent, line width=0.95pt] (bmin) -- (fpq);
+  \draw[-{Stealth[length=5pt]}, BotgeAccent, line width=0.95pt] (fpq) -- (bmax);
+  \node[above, font=\scriptsize, text=BotgeMuted] at (3.5, 2.45)
+    {Minkowski sandwich (diagonal equality: \( F^s_{p,p} = B^s_{p,p} \))};
+
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=1.95cm,
+        minimum height=0.8cm, font=\footnotesize, text=BotgeFg] (f1) at (-1.2, 0)
+    {\( F^{s_1}_{p_1,\infty}(\T^n) \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=1.95cm,
+        minimum height=0.8cm, font=\footnotesize, text=BotgeFg] (b1) at (1.8, 0)
+    {\( B^{s_2}_{p_2,p_1}(\T^n) \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=1.95cm,
+        minimum height=0.8cm, font=\footnotesize, text=BotgeFg] (b2) at (5.25, 0)
+    {\( B^{s_1}_{p_1,p_2}(\T^n) \)};
+  \node[draw=BotgeWarn, fill=BotgeRoseSurface, rounded corners=3pt, minimum width=1.95cm,
+        minimum height=0.8cm, font=\footnotesize, text=BotgeFg] (f2) at (8.25, 0)
+    {\( F^{s_2}_{p_2,q_2}(\T^n) \)};
+  \draw[-{Stealth[length=5pt]}, BotgeWarn, line width=0.95pt] (f1) -- (b1);
+  \draw[-{Stealth[length=5pt]}, BotgeMuted, line width=0.9pt, dashed] (b1) -- (b2)
+    node[midway, above=2pt, font=\tiny, text=BotgeMuted] {\( p_1 < p_2 \)};
+  \draw[-{Stealth[length=5pt]}, BotgeWarn, line width=0.95pt] (b2) -- (f2);
+  \node[below, font=\scriptsize, text=BotgeMuted] at (3.5, -0.55)
+    {Jawerth\textendash{}Franke (\( s_1 - n/p_1 = s_2 - n/p_2 \), \( 1 < p_1 < p_2 < \infty \)):
+     \( F^{s_1}_{p_1,q_1} \hookrightarrow F^{s_2}_{p_2,q_2} \) for \emph{all} \( q_1, q_2 \)!};
+\end{tikzpicture}
+\end{center}
+\botgenote{Look at the Jawerth-Franke chain at the bottom! It is strictly sharper than Sobolev-Besov embedding: when you increase p strictly from p1 to p2 along a line of constant scaling regularity s minus n/p, you can jump from the worst possible fine index q1 = infinity straight to the best possible fine index q2, completely independent of q1 and q2!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Proving Jawerth's Embedding (Layer-Cake Cutoff)
+%% -------------------------------------------------------------------------
+\begin{frame}{Proving Jawerth's Embedding \texorpdfstring{\( F^{s_1}_{p_1, \infty} \hookrightarrow B^{s_2}_{p_2, p_1} \)}{F embeds in B}}{Act II\@: Frequency-Cutoff Optimization}
+{\small
+Fix \( 1 < p_1 < p_2 < \infty \) and \( \delta \coloneqq s_1 - s_2 = n(1/p_1 - 1/p_2) > 0 \).
+Normalize \( \norm{u}_{F^{s_1}_{p_1, \infty}} = 1 \), and write \( G(x) \coloneqq \sup_{j \ge -1} 2^{j s_1} \abs{\Delta_j u(x)} \), so \( \norm{G}_{L^{p_1}} = 1 \).
+}\par\vspace{0.16cm}
+\begin{botgedef}{The Layer-Cake Frequency-Cutoff Trick (Jawerth 1977)}
+  By direct Bernstein (\( p_1 \to \infty \)), every block satisfies the pointwise ceiling \( 2^{j s_2} \abs{\Delta_j u(x)} \le C\, 2^{j(s_2 - s_1 + n/p_1)} = C\, 2^{j n / p_2} \).
+  For each scale \( j \) and any threshold \( t > 0 \), compare \( 2^{j s_2} \norm{\Delta_j u}_{L^{p_2}}^{p_2} \) to \( G(x) \):
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item By layer cake (\textbf{Theorem~0.1~(1)}), \( \norm{\Delta_j u}_{L^{p_2}}^{p_2} = p_2 \int_0^\infty t^{p_2 - 1} \mu(\{ \abs{\Delta_j u} > t \})\, dt \).
+    \item Using \( \abs{\Delta_j u} \le 2^{-j s_1} G(x) \) and \( \abs{\Delta_j u} \le C 2^{j n / p_1 - j s_1} \), the integral stops at \( t_{\max} = C 2^{j n / p_1 - j s_1} \)!
+    \item Raising to \( p_1 / p_2 \) and summing over \( j \) turns \( \sum_j 2^{j \theta} \mu(\{ G > 2^{j\eta} \}) \) straight into \( \int_{\T^n} G^{p_1}\, d\mu = 1 \)!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Pause on how clean the intuition behind Jawerth's embedding is. A single block Delta j u sits in both L p1 (controlled by G) and L-infinity (controlled by Bernstein). Splitting the L p2 integral against the height of G at scale j turns the sum over j into a Riemann sum of the layer-cake integral of G to the p1!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Proving Franke's Embedding by Besov Duality!
+%% -------------------------------------------------------------------------
+\begin{frame}{Proving Franke's Embedding by Duality}{Act II\@: Cashing In Lecture 8}
+{\small
+We want \( B^{s_1}_{p_1, p_2}(\T^n) \hookrightarrow F^{s_2}_{p_2, q_2}(\T^n) \) for \( 1 < p_1 < p_2 < \infty \), \( s_1 - n/p_1 = s_2 - n/p_2 \), and \emph{every} \( 1 < q_2 \le \infty \)!
+Notice that by monotonicity in \( q_2 \), it suffices to prove the hardest case \( q_2 \in (1, 2) \) (or just apply duality directly!).
+}\par\vspace{0.18cm}
+\begin{botgedef}{Three-Line Duality Proof (Franke 1986)}
+  Flip the exponents to their H\"older conjugates: since \( 1 < p_1 < p_2 < \infty \), we have
+  \[
+    1 < p_2' < p_1' < \infty,
+    \qquad
+    (-s_2) - \frac{n}{p_2'} = (-s_1) - \frac{n}{p_1'}!
+  \]
+  Fire \textbf{Jawerth's embedding} (Slide~8) on those conjugate indices:
+  \[
+    F^{-s_2}_{p_2', \infty}(\T^n) \hookrightarrow B^{-s_1}_{p_1', p_2'}(\T^n)!
+  \]
+  Now take the \textbf{topological dual} of both sides!
+  Since \( {\bigl(B^{-s_1}_{p_1', p_2'}\bigr)}^* \cong B^{s_1}_{p_1, p_2} \) by \textbf{Theorem~2.4} (Lecture~8), every \( u \in B^{s_1}_{p_1, p_2} \) pairs boundedly against \( F^{-s_2}_{p_2', \infty} \) \textemdash{} giving \( B^{s_1}_{p_1, p_2} \hookrightarrow F^{s_2}_{p_2, 1} \hookrightarrow F^{s_2}_{p_2, q_2} \) for \emph{every} \( q_2 \)!
+\end{botgedef}
+\botgenote{Isn't that one of the finest duality payoffs in functional analysis? Check the scaling identity: minus s2 minus n over p2 prime equals minus s2 minus n plus n over p2, which equals minus s1 minus n plus n over p1, which equals minus s1 minus n over p1 prime! And because p2 prime is strictly less than p1 prime, Jawerth applies directly—and Besov duality flips it straight into Franke!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Verified Capstone -- Theorem 3.3
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Scale Identifications \& Jawerth\textendash{}Franke}{Act III\@: Theorem 3.3}
+\begin{botgetheorem}{Theorem 3.3 \textemdash{} Scale Identifications \& Jawerth\textendash{}Franke Embeddings}{TriebelLizorkin.thm\_triebel\_lizorkin\_identifications}
+Let \( s \in \R \), \( 1 < p < \infty \), and \( 1 < q \le \infty \).
+\begin{enumerate}\setlength{\itemsep}{4.5pt}
+  \item \textbf{Classical identifications.} \( F^0_{p,2}(\T^n) = L^p(\T^n) \), \( F^s_{p,2}(\T^n) = H^{s,p}(\T^n) \) for all \( s \in \R \), and \( F^k_{p,2}(\T^n) = W^{k,p}(\T^n) \) for all \( k \in \N \), each with equivalent norms.
+  \item \textbf{Minkowski comparison.} \( B^s_{p,\min(p,q)}(\T^n) \hookrightarrow F^s_{p,q}(\T^n) \hookrightarrow B^s_{p,\max(p,q)}(\T^n) \), with equality \( F^s_{p,p}(\T^n) = B^s_{p,p}(\T^n) \).
+  \item \textbf{Jawerth\textendash{}Franke embeddings.} For \( 1 < p_1 < p_2 < \infty \) and \( s_1 - n/p_1 = s_2 - n/p_2 \), \( F^{s_1}_{p_1,\infty}(\T^n) \hookrightarrow B^{s_2}_{p_2,p_1}(\T^n) \) and \( B^{s_1}_{p_1,p_2}(\T^n) \hookrightarrow F^{s_2}_{p_2,q_2}(\T^n) \) for every \( 1 < q_2 \le \infty \); in particular, \( F^{s_1}_{p_1,q_1}(\T^n) \hookrightarrow F^{s_2}_{p_2,q_2}(\T^n) \) for all \( 1 < q_1, q_2 \le \infty \).
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 3.3 is audited in BotgeAnalysis3Lean under TriebelLizorkin.thm\_triebel\_lizorkin\_identifications. This completes Part III of Analysis Book Three—every single classical, Besov, and Triebel-Lizorkin space is now unified!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Completing Part III -- Note on Sobolev Embedding
+%% -------------------------------------------------------------------------
+\begin{frame}{Bonus Corollary: Classical Sobolev Embedding Without Tears}{Act III\@: Immediate Consequence}
+{\small
+Look at the classical Sobolev embedding \( W^{1, p_1}(\T^n) \hookrightarrow L^{p_2}(\T^n) \) for \( 1 < p_1 < n \) and \( \frac{1}{p_2} = \frac{1}{p_1} - \frac{1}{n} \):
+}\par\vspace{0.2cm}
+\begin{botgedef}{One-Line Proof from Theorem 3.3}
+  Set \( s_1 = 1, s_2 = 0, q_1 = q_2 = 2 \).
+  Then \( s_1 - n/p_1 = 1 - n/p_1 = -n/p_2 = s_2 - n/p_2 \), so Theorem~3.3~(1) and~(3) give
+  \[
+    W^{1, p_1}(\T^n) = F^1_{p_1, 2}(\T^n)
+    \hookrightarrow F^0_{p_2, 2}(\T^n)
+    = L^{p_2}(\T^n)!
+  \]
+  Even better: replacing \( q_2 = 2 \) by \( q_2 = p_1 \) shows \( W^{1, p_1} \hookrightarrow B^0_{p_2, p_1} \hookrightarrow L^{p_2} \) (when \( p_1 \le 2 \)) \textemdash{} strictly sharper than classical Sobolev!
+\end{botgedef}
+\botgenote{Once you have the full F and B machinery, classical PDE embeddings become one-line specializations. Students appreciate seeing Gagliardo-Nirenberg-Sobolev drop right out of Theorem 3.3 without any separate integration-by-parts proof.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Completing Part III -- All 9 Modules
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Completing \texttt{TriebelLizorkin/}}{Formalization View}
+{\footnotesize
+Today finishes all \textbf{9} modules of \texttt{BotgeAnalysis3Lean.TriebelLizorkin}:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgelean}{Modules Added in Lecture 10}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.25cm}>{\raggedright\arraybackslash}p{2.45cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Role} \\
+        \midrule
+        \texttt{TriebelLizorkinNorm} & \( L^p(\ell^q) \) quasinorm \& monotonicity \\
+        \texttt{TriebelLizorkinSpace} & Completeness, invariance, \( J^\sigma \) \\
+        \texttt{JawerthFrankeCore} & Layer-cake cutoff helper \\
+        \texttt{JawerthFranke} & Jawerth + duality Franke \\
+        \texttt{ScaleIdentifications} & \( L^p, H^{s,p}, W^{k,p} \), Minkowski \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{Note on \( q_2 \) in Franke}
+      Because the proof of Franke passes through duality against \( F^{-s_2}_{p_2', \infty} \) (whose dual is defined via finite sums of smooth blocks), \texttt{JawerthFranke.lean} proves the estimate uniformly on finite frequency sums and extends by Fatou!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Note how cleanly Parts 0, I, II, and III all stack together: 36 of the 59 proof modules in BotgeAnalysis3Lean are now complete. Only Part IV—Bony's paradifferential calculus and elliptic regularity—remains!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Problem Set 10 & Bridge to Lecture 11
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 10 \& Bridge to Lecture 11}{Closing}
+\begin{botgedef}{Problem Set 10 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Minkowski comparison checks.} Verify both inclusions \( B^s_{p,q} \hookrightarrow F^s_{p,q} \) (\( q \le p \)) and \( F^s_{p,q} \hookrightarrow B^s_{p,q} \) (\( p \le q \)) explicitly for \( p = 2, q = 1 \) and \( p = 2, q = \infty \), checking that every constant equals \( 1 \).
+    \item \textbf{Sobolev\textendash{}Gagliardo\textendash{}Nirenberg.} Deduce \( W^{k, p_1}(\T^n) \hookrightarrow W^{m, p_2}(\T^n) \) for \( 1 < p_1 < p_2 < \infty \) and \( k - n/p_1 = m - n/p_2 \) directly from Theorem~3.3.
+    \item \textbf{Failure of \( F^{s_1}_{p_1} \hookrightarrow F^{s_2}_{p_2} \) without \( p_1 < p_2 \).} Check that when \( p_1 = p_2 \) and \( s_1 = s_2 \), \( F^s_{p, \infty} \) does \emph{not} embed into \( F^s_{p, 2} \) (test with a lacunary sum of disjointly supported bumps).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{TriebelLizorkin/ScaleIdentifications.lean} and check how \texttt{Theorem 1.5} and \texttt{Theorem 3.2} combine to prove \( F^k_{p,2} = W^{k,p} \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 11: Entering Part~IV (Bony's Paraproduct)}
+  Every linear tool we need is now built.
+  Next week we turn to \textbf{nonlinearities}: splitting any product \( a u = T_a u + T_u a + R(a, u) \) in the dyadic frequency plane, proving Banach-algebra laws for \( s > n/p \), Moser composition, and \textbf{Bony's paralinearization} (\texttt{thm:book-bony-paraproduct}, \texttt{thm:book-paralinearization})!
+\end{botgebridge}
+\botgenote{I intentionally put the Minkowski direction check as Problem 1 so every student verifies it with their own pen! And celebrate reaching Part IV\@: starting next week, we multiply rough functions, compose them with smooth nonlinearities, and solve nonlinear elliptic PDEs.}
+\end{frame}
+
+\end{document}

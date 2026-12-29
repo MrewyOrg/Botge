@@ -1,0 +1,488 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 3 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 3: Calderon-Zygmund Decomposition and Hilbert-Valued Singular Integrals},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 3 covering dyadic Calderon-Zygmund stopping-time decomposition, Hormander kernel condition, Hilbert-valued singular integrals, and Lean 4 formalization},%
+  pdfkeywords={Calderon-Zygmund decomposition, singular integrals, Hormander condition, Hilbert-valued operators, weak-type (1,1), Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\Hilb}{\mathcal{H}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Calder\'on\textendash{}Zygmund Decomposition and\\Hilbert-Valued Singular Integrals}
+\subtitle{Lecture 3 of 14 \textemdash{} Harnessing Cancellation Beyond Positive Averages}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 3 of Analysis Book Three. In Lecture 2 we mastered positive averaging operators like the Hardy-Littlewood maximal function. Today we step into much subtler territory: singular integral operators whose kernels fail to be integrable and only make sense because of cancellation. We prove both the dyadic Calderon-Zygmund decomposition and the full Hilbert-valued singular integral theorem on the torus.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- Why Absolute Values Fail
+%% -------------------------------------------------------------------------
+\begin{frame}{When Positive Averages Are No Longer Enough}{Act I\@: The Cancellation Failure Mode}
+{\small
+In Lecture~2, every estimate began by slipping absolute values inside the integral:
+\( \bigl\lvert \int K(x, y) f(y)\, d\mu(y) \bigr\rvert \le \int \abs{K(x, y)} \abs{f(y)}\, d\mu(y) \).
+For the most important operators in harmonic analysis, that first line immediately explodes.
+}\par\vspace{0.18cm}
+\begin{botgefailure}{Non-Integrable Kernels on \( \T \) and \( \T^n \)}
+  Consider the periodic Hilbert transform on \( \T = \R/\Z \), defined by the principal value
+  \[
+    Hf(x) \coloneqq \operatorname{p.v.} \int_{-1/2}^{1/2} \cot(\pi(x - y))\, f(y)\, dy.
+  \]
+  Near \( x = y \), the kernel behaves like \( \frac{1}{\pi(x - y)} \), so \( \int_{-1/2}^{1/2} \abs{\cot(\pi t)}\, dt = +\infty \).
+  \vspace{0.06cm}
+  The operator is bounded on \( L^2(\T) \) (multiplier \( -i\,\operatorname{sgn}(k) \), modulus \( 1 \)), yet neither Young's inequality nor the maximal operator can control it directly!
+\end{botgefailure}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{The same \( \abs{x - y}^{-n} \) singularity appears in Riesz transforms (Lecture~6) and every homogeneous degree-\( 0 \) Fourier multiplier on \( \T^n \).}}
+\botgenote{Contrast this sharply with Lecture 2. For the Hilbert transform, the kernel is not in L1, so taking absolute values throws away the sign change between positive and negative t. That sign change—cancellation—is the entire reason the operator is bounded on L2 and on Lp for all 1 less than p less than infinity. Calderon and Zygmund discovered how to feed that cancellation directly into the weak-type (1, 1) estimate.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Why Separate Hilbert Spaces H1 and H2?
+%% -------------------------------------------------------------------------
+\begin{frame}{Why Work with Hilbert-Valued Functions?}{Act I\@: Thinking Ahead}
+{\small
+We will state and prove today's theorem not just for scalar functions \( f : \T^n \to \C \), but for functions valued in \textbf{separable complex Hilbert spaces} \( \Hilb_1, \Hilb_2 \):
+\[
+  T : L^2(\T^n; \Hilb_1) \to L^2(\T^n; \Hilb_2).
+\]
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Same Proof, Twice the Power}
+      Every tool we use works verbatim in a separable Hilbert space:
+      \begin{itemize}\setlength{\itemsep}{4.5pt}
+        \item Bochner integrals satisfy \( \norm{\int b_k}_{\Hilb_1} \le \int \norm{b_k}_{\Hilb_1} \).
+        \item Inner products give \( {L^2(\T^n; \Hilb)}^* \cong L^2(\T^n; \Hilb) \) and \( L^p/L^{p'} \) duality.
+        \item Replacing \( \abs{\cdot} \) by \( \norm{\cdot}_{\Hilb} \) changes \emph{zero} lines of the argument!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Where We Cash This In Later}
+      \begin{itemize}\setlength{\itemsep}{5pt}
+        \item \textbf{Scalar \( \Hilb_1 = \Hilb_2 = \C \):} periodic Riesz transforms and Mihlin\textendash{}H\"ormander multipliers (Lecture~6).
+        \item \textbf{Sequence \( \Hilb_2 = \ell^2 \):} vector-valued Littlewood\textendash{}Paley square functions \( f \mapsto {(\Delta_j f)}_{j \ge -1} \).
+        \item \textbf{Banach generalization:} inspires the \( \ell^q \)-valued CZ step in Fefferman\textendash{}Stein (Lecture~9).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Explain why we pay the tiny notation cost of H1 and H2 today. Nothing in the proof uses the scalar multiplication of C—only the triangle inequality, the operator norm, and L2 duality. Doing it once for separable Hilbert spaces hands us scalar multipliers and vector-valued square-function operators from a single theorem.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: The Idea of Good and Bad Parts
+%% -------------------------------------------------------------------------
+\begin{frame}{Separating Good and Bad Parts}{Act II\@: The Calder\'on\textendash{}Zygmund Blueprint}
+{\small
+Fix \( f \in L^1(\T^n; \Hilb_1) \) and a height \( \lambda > \norm{f}_{L^1(\T^n)} \).
+We want to bound \( \mu(\{ x \in \T^n : \norm{Tf(x)}_{\Hilb_2} > \lambda \}) \le \frac{C}{\lambda} \norm{f}_{L^1} \).
+We know \( T \) is bounded on \( L^2 \), not on \( L^1 \), so we split \( f = g + b \):
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Good Part \( g \)}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item Pointwise: \( \norm{g(x)}_{\Hilb_1} \le 2^n \lambda \) a.e.
+        \item Mass: \( \norm{g}_{L^1} \le \norm{f}_{L^1} \).
+        \item Hence \( \norm{g}_{L^2}^2 \le 2^n \lambda \norm{f}_{L^1} \).
+        \item Chebyshev + \( L^2 \) crushes \( \{ \norm{Tg} > \lambda/2 \} \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{The Bad Part \( b = \sum_k b_k \)}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item Disjoint dyadic cubes \( \{ Q_k \} \) with \( \sum_k \mu(Q_k) \le \lambda^{-1} \norm{f}_{L^1} \).
+        \item \textbf{Mean-zero:} \( \int_{Q_k} b_k\, d\mu = 0 \).
+        \item \textbf{\( L^1 \) budget:} \( \int_{Q_k} \norm{b_k} \le 2^{n+1} \lambda \mu(Q_k) \).
+        \item Unlocks \( K(x, y) - K(x, y_k) \)!
+      \end{itemize}
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{\textbf{Why require \( \lambda > \norm{f}_{L^1} \)?} Because \( \mu(\T^n) = 1 \), the condition \( \lambda \le \norm{f}_{L^1} \) is already trivial: \( \mu(\{ \norm{Tf} > \lambda \}) \le 1 \le \lambda^{-1} \norm{f}_{L^1} \)!}}
+\botgenote{That last footnote is a classic torus gift. On R^n you can take any positive lambda, while on the unit torus the total measure is 1, so whenever lambda is at most the L1 norm of f the weak-type bound holds trivially with constant 1. Requiring lambda strictly greater than the L1 norm also guarantees that the root cube does not trigger the stopping condition.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Stopping-Time Selection on the Dyadic Tree
+%% -------------------------------------------------------------------------
+\begin{frame}{Stopping-Time Selection on the Dyadic Tree}{Act II\@: Constructing the Cubes}
+{\small
+Recall the nested dyadic cubes \( Q \) of generation \( k \ge 0 \) on \( {\lbrack 0, 1\rpar}^n \cong \T^n \) from Lecture~2.
+At height \( \lambda > \norm{f}_{L^1(\T^n)} \), start at the root \( Q_0 = {\lbrack 0, 1\rpar}^n \) and subdivide recursively:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[
+      level distance=1.08cm,
+      sibling distance=2.6cm,
+      tn/.style={%
+        draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+        rounded corners=2.5pt, font=\scriptsize, inner sep=3.5pt, minimum width=1.45cm, align=center
+      },
+      stop/.style={%
+        draw=BotgeWarn, fill=BotgeRoseSurface, text=BotgeFg,
+        rounded corners=2.5pt, line width=0.95pt, font=\scriptsize, inner sep=3.5pt, minimum width=1.35cm, align=center
+      },
+      good/.style={%
+        draw=BotgeAccent, fill=BotgeTint, text=BotgeFg,
+        rounded corners=2.5pt, font=\scriptsize, inner sep=3.5pt, minimum width=1.35cm, align=center
+      },
+      edge/.style={draw=BotgeMuted, line width=0.7pt}
+    ]
+      \node[tn] (r) at (0, 2.3) {\( {\lbrack 0,1\rpar}^n \)\\avg \( < \lambda \)};
+      \node[stop] (a) at (-2.05, 1.05) {\textbf{\( Q_1 \) (stop!)}\\avg \( > \lambda \)};
+      \node[tn] (b) at (0.3, 1.05) {avg \( \le \lambda \)\\subdivide};
+      \node[tn] (c) at (2.45, 1.05) {avg \( \le \lambda \)\\subdivide};
+      \node[stop] (b1) at (-0.65, -0.25) {\textbf{\( Q_2 \) (stop!)}\\avg \( > \lambda \)};
+      \node[good] (b2) at (1.1, -0.25) {avg \( \le \lambda \)\\keep going};
+      \node[good] (c1) at (2.75, -0.25) {avg \( \le \lambda \)\\keep going};
+      \draw[edge] (r) -- (a);
+      \draw[edge] (r) -- (b);
+      \draw[edge] (r) -- (c);
+      \draw[edge] (b) -- (b1);
+      \draw[edge] (b) -- (b2);
+      \draw[edge] (c) -- (c1);
+      \node[font=\scriptsize, text=BotgeMuted, align=center] at (0.35, -1.05)
+        {Selected cubes \( \{ Q_k \} \) are maximal:\\never subdivide a stopped cube.};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \vspace{0.05cm}
+    \begin{botgedef}{The Stopping Rule}
+      A dyadic cube \( Q \) is \textbf{bad} if its average exceeds \( \lambda \):
+      \[
+        \frac{1}{\mu(Q)} \int_Q \norm{f(y)}_{\Hilb_1}\, d\mu(y) > \lambda.
+      \]
+      Let \( \{ Q_k \} \) be the family of \textbf{maximal} bad cubes (meaning \( Q_k \) is bad, while every strict ancestor \( \widetilde{Q} \supsetneq Q_k \) is not).
+    \end{botgedef}
+    {\footnotesize
+    \textbf{Instant consequences:}
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item Root \( {\lbrack 0, 1\rpar}^n \) is \emph{good} since \( \norm{f}_{L^1} < \lambda \), so every \( Q_k \) has a parent \( \widetilde{Q}_k \).
+      \item Maximal cubes are automatically \textbf{pairwise disjoint} by nestedness.
+    \end{itemize}
+    }
+  \end{column}
+\end{columns}
+\botgenote{Draw the dyadic tree carefully so students see why every selected cube Qk is guaranteed to have a good parent. Because lambda strictly exceeds the L1 norm of f, the root cube at generation 0 never stops. When we walk down any branch and stop at the very first cube whose average exceeds lambda, the cube immediately above it had average at most lambda.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Verifying All Bounds on g and b_k
+%% -------------------------------------------------------------------------
+\begin{frame}{Verifying the Properties of \texorpdfstring{\( g \)}{g} and \texorpdfstring{\( b_k \)}{bk}}{Act II\@: Exact Powers of \texorpdfstring{\( 2^n \)}{2n}}
+{\small
+Write \( \Omega \coloneqq \bigcup_k Q_k \) and define the average \( f_{Q_k} \coloneqq \frac{1}{\mu(Q_k)} \int_{Q_k} f\, d\mu \in \Hilb_1 \).
+Set
+\[
+  g(x) \coloneqq \begin{cases} f(x), & x \notin \Omega, \\ f_{Q_k}, & x \in Q_k, \end{cases}
+  \qquad\text{and}\qquad
+  b_k(x) \coloneqq \bigl(f(x) - f_{Q_k}\bigr) \mathbf{1}_{Q_k}(x).
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Bounds on \( \Omega \) and \( g \)}
+      {\scriptsize
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{Measure of \( \Omega \):}
+          \( \sum_k \mu(Q_k) < \lambda^{-1} \sum_k \int_{Q_k} \norm{f}\, d\mu \le \lambda^{-1} \norm{f}_{L^1} \).
+        \item \textbf{On \( Q_k \):} Parent \( \widetilde{Q}_k \) has \( \mu(\widetilde{Q}_k) = 2^n \mu(Q_k) \), so
+          \( \norm{f_{Q_k}}_{\Hilb_1} \le 2^n {\mu(\widetilde{Q}_k)}^{-1} \int_{\widetilde{Q}_k} \norm{f} \le 2^n \lambda \).
+        \item \textbf{Outside \( \Omega \):} Lebesgue differentiation gives \( \norm{f(x)}_{\Hilb_1} \le \lambda \) a.e.
+      \end{itemize}}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Bounds on Each \( b_k \)}
+      {\scriptsize
+      \begin{itemize}\setlength{\itemsep}{3.5pt}
+        \item \textbf{Exact identity:} \( f = g + \sum_k b_k \) pointwise everywhere (disjoint cubes).
+        \item \textbf{Mean zero:} \( \int_{Q_k} b_k\, d\mu = \int_{Q_k} f\, d\mu - \mu(Q_k) f_{Q_k} = 0 \).
+        \item \textbf{\( L^1 \) budget:} By the triangle inequality,
+          \begin{align*}
+            \int_{Q_k} \norm{b_k}
+            &\le \int_{Q_k} \norm{f} + \mu(Q_k)\norm{f_{Q_k}} \\
+            &\le 2^{n+1} \lambda \mu(Q_k).
+          \end{align*}
+      \end{itemize}}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Every single constant here is transparent and exact. Because passing from a cube to its parent multiplies the measure by 2 to the n, the average of norm f on Qk is at most 2 to the n times lambda. Therefore the average f Qk is bounded by 2 to the n lambda, and subtracting it from f leaves a bad piece bk whose L1 norm is at most 2 to the n plus 1 times lambda times the measure of Qk. Outside Omega, dyadic differentiation gives norm f at most lambda almost everywhere.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Hormander's Condition & Off-Diagonal Cancellation
+%% -------------------------------------------------------------------------
+\begin{frame}{H\"ormander's Condition: The Minimal Smoothness Needed}{Act II\@: Singular Kernels}
+{\small
+To estimate \( Tb_k \) away from its supporting cube \( Q_k \), we need just enough regularity on the kernel \( K : \T^n \times \T^n \setminus \Delta \to \mathcal{L}(\Hilb_1, \Hilb_2) \) so that subtracting a reference point \( y_k \) makes the integral converge:
+}\par\vspace{0.18cm}
+\begin{botgedef}{H\"ormander's Integral Condition}
+  Assume \( K \) is locally integrable off the diagonal \( \Delta \), represents \( T \) as
+  \( Tf(x) = \int_{\T^n} K(x, y) f(y)\, d\mu(y) \) for \( x \notin \operatorname{supp}(f) \), and satisfies
+  \[
+    \sup_{y, y' \in \T^n}
+    \int_{d(x, y) > 2\, d(y, y')}
+    \norm{K(x, y) - K(x, y')}_{\mathrm{op}}\, d\mu(x) \le A < \infty.
+  \]
+\end{botgedef}
+\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    {\footnotesize\textbf{\textcolor{BotgeAccent}{Why this beats pointwise \( \nabla K \) bounds:}}\\
+    Pointwise gradient decay \( \norm{\nabla_y K(x, y)} \lesssim {d(x, y)}^{-n-1} \) implies H\"ormander's condition by the mean value theorem, \emph{but is strictly stronger}.
+    Mihlin\textendash{}H\"ormander multipliers (Lecture~6) only have \( \kappa = \lfloor n/2 \rfloor + 1 \) derivatives \textemdash{} just enough for the \emph{integral} condition!}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    {\footnotesize\textbf{\textcolor{BotgeMark}{The safety buffer \( Q_k^* \):}}\\
+    Let \( y_k \) be the center of \( Q_k \) and \( r_k = \operatorname{diam}(Q_k)/2 \).
+    Define the doubled ball \( Q_k^* \coloneqq B(y_k, 2 \sqrt{n}\, r_k) \) (so every \( x \notin Q_k^* \) satisfies \( d(x, y_k) > 2 d(y, y_k) \) for all \( y \in Q_k \)).
+    Put \( \Omega^* \coloneqq \bigcup_k Q_k^* \).}
+  \end{column}
+\end{columns}
+\botgenote{Pause to emphasize why Hormander's integral condition is so famous. You might think we need pointwise derivative bounds on K, like the Hilbert transform's 1 over (x minus y) squared. In reality, integrating the difference outside twice the separation distance is weaker and far more natural—and it is the exact property that sharp Mihlin-Hormander multipliers deliver in Lecture 6.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Weak-Type (1, 1) Estimate for T
+%% -------------------------------------------------------------------------
+\begin{frame}{Putting Both Parts Together: Weak-Type \texorpdfstring{\( (1, 1) \)}{(1, 1)}}{Act II\@: The Core Estimate}
+{\small
+Split the superlevel set using \( Tf = Tg + Tb \):
+\[
+  \mu(\{ \norm{Tf} > \lambda \})
+  \le \underbrace{\mu(\{ \norm{Tg} > \lambda/2 \})}_{\text{I\@: good part}}
+  + \underbrace{\mu(\Omega^*)}_{\text{II\@: expanded bad zone}}
+  + \underbrace{\mu(\{ x \notin \Omega^* : \norm{Tb(x)} > \lambda/2 \})}_{\text{III\@: cancellation tail}}.
+\]
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{Term I (Good Part)}
+      Chebyshev + \( L^2 \) norm \( B_2 \):
+      \begin{align*}
+        \text{I} &\le \frac{4 B_2^2}{\lambda^2} \norm{g}_{L^2}^2 \\
+        &\le \frac{4 B_2^2}{\lambda^2} \bigl(2^n \lambda \norm{f}_{L^1}\bigr) \\
+        &= \frac{2^{n+2} B_2^2}{\lambda} \norm{f}_{L^1}.
+      \end{align*}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{Term II (Expanded Set)}
+      By torus doubling, \( \mu(Q_k^*) \le c_n \mu(Q_k) \):
+      \begin{align*}
+        \text{II} &\le \sum_k \mu(Q_k^*) \\
+        &\le c_n \sum_k \mu(Q_k) \\
+        &\le \frac{c_n}{\lambda} \norm{f}_{L^1}.
+      \end{align*}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{Term III (Bad Tail)}
+      Markov + mean-zero cancellation:
+      \begin{align*}
+        \text{III} &\le \frac{2}{\lambda} \sum_k \int_{\T^n \setminus Q_k^*} \norm{Tb_k} \\
+        &\le \frac{2 A}{\lambda} \sum_k \norm{b_k}_{L^1} \\
+        &\le \frac{2^{n+2} A}{\lambda} \norm{f}_{L^1}.
+      \end{align*}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice Term~III\@: for \( x \notin Q_k^* \), \( Tb_k(x) = \int_{Q_k} \bigl(K(x, y) - K(x, y_k)\bigr) b_k(y)\, d\mu(y) \), where Tonelli + H\"ormander integrates the kernel difference to at most \( A \)!}}
+\botgenote{Look at that three-column calculation: it is one of the most celebrated arguments in twentieth-century mathematics. Wait---catch the tiny normalization trick on Term I\@! To get A plus B2 linearly instead of B2 squared, you simply scale the threshold lambda by B2, or divide T by A plus B2, before decomposing f. Let's point that out on the very next slide!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Scaling Trick & Reaching All 1 < p < infinity
+%% -------------------------------------------------------------------------
+\begin{frame}{Linear Constant \texorpdfstring{\( A + B_2 \)}{A + B2} and Reaching All \texorpdfstring{\( 1 < p < \infty \)}{1 < p < infty}}{Act II\@: Scaling, Interpolation \& Duality}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Getting \( C_n (A + B_2) \) Instead of \( A + B_2^2 \)}
+      By homogeneity, if \( A + B_2 > 0 \), normalize \( \widetilde{T} \coloneqq {(A + B_2)}^{-1} T \).
+      Then \( \widetilde{T} \) has \( L^2 \) norm \( \widetilde{B}_2 \le 1 \) and H\"ormander constant \( \widetilde{A} \le 1 \)!
+      \vspace{0.08cm}
+      Applying Slide~8 to \( \widetilde{T} \) gives
+      \[
+        \mu(\{ \norm{\widetilde{T} f} > \lambda \}) \le \frac{C_n}{\lambda} \norm{f}_{L^1}.
+      \]
+      Unscaling \( \lambda \mapsto \lambda / (A + B_2) \) yields the sharp linear constant \( C_n (A + B_2) \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{2. From \( (1, 1) \) and \( (2, 2) \) to All \( 1 < p < \infty \)}
+      \begin{itemize}\setlength{\itemsep}{5pt}
+        \item \textbf{\( 1 < p < 2 \):} Fire \textbf{Theorem~0.1} (Marcinkiewicz) between weak \( (1, 1) \) (const \( C_n(A + B_2) \)) and strong \( (2, 2) \) (const \( B_2 \)).
+        \item \textbf{\( 2 < p < \infty \):} Pass to the Hilbert-space adjoint \( T^* : L^2(\T^n; \Hilb_2) \to L^2(\T^n; \Hilb_1) \) with kernel \( K^*(x, y) = {K(y, x)}^* \). Wait \textemdash{} check H\"ormander in the \emph{first} variable!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{\textbf{Duality note:} In the statement of Theorem~0.4, the H\"ormander hypothesis must hold symmetrically (or for the adjoint kernel \( K^*(x, y) = {K(y, x)}^* \)); for convolution kernels \( K(x - y) \), changing variables \( z = x - y \) makes both sides identical!}}
+\botgenote{Catch both crucial technical points honestly. First, homogeneity turns B2 squared into linear A plus B2 in one line by rescaling T. Second, to jump from p less than 2 to p greater than 2 by duality, the adjoint operator needs its own Hormander condition in the second variable---which holds automatically for every translation-invariant convolution kernel of x minus y.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Careful Justification of the Bad-Part Sum
+%% -------------------------------------------------------------------------
+\begin{frame}{Making the Infinite Bad-Part Sum Rigorous}{Act II\@: A Subtle Convergence Check}
+{\small
+We wrote \( Tb = \sum_k Tb_k \) almost casually on Slide~8.
+Why does the finite partial sum \( T\bigl(\sum_{k=1}^N b_k\bigr) \) converge to \( Tb \) in \( L^2 \) (so we can pass to the limit in measure)?
+}\par\vspace{0.18cm}
+\begin{botgedef}{Approximating \( f \) in \( L^1 \cap L^2 \)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item Work first for \( f \in L^1(\T^n; \Hilb_1) \cap L^2(\T^n; \Hilb_1) \), which is dense in \( L^1 \).
+    \item Because the cubes \( Q_k \) are pairwise disjoint, \( \sum_{k=1}^N \norm{b_k}_{L^2}^2 = \sum_{k=1}^N \int_{Q_k} \norm{f - f_{Q_k}}^2 \le \int_\Omega \norm{f}^2 \le \norm{f}_{L^2}^2 \).
+    \item Hence \( \sum_{k=1}^N b_k \to b \) in \( L^2(\T^n; \Hilb_1) \), and boundedness of \( T \) on \( L^2 \) gives \( T\bigl(\sum_{k=1}^N b_k\bigr) \to Tb \) in \( L^2 \) \textemdash{} hence along a subsequence almost everywhere!
+    \item Finally, Fatou's lemma bounds \( \int_{\T^n \setminus \Omega^*} \norm{Tb} \le \liminf_N \sum_{k=1}^N \int_{\T^n \setminus Q_k^*} \norm{Tb_k} \le A \sum_k \norm{b_k}_{L^1} \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Note how clean this is: the exact density class \( L^1 \cap L^2 \) turns the weak-type \( (1, 1) \) bound into a unique continuous extension from \( L^1 \cap L^2 \) to all of \( L^1(\T^n; \Hilb_1) \) (in \( L^{1,\infty} \)) and to all of \( L^p(\T^n; \Hilb_1) \)!}}
+\botgenote{A good graduate course never sweeps an infinite series swap under the rug. Because the cubes are disjoint and f is initially in L2, the partial sums of the bad parts converge to b in L2, so T of the partial sums converges to Tb in L2 and hence almost everywhere along a subsequence. Fatou's lemma then justifies moving the sum outside the integral without a single unjustified step.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Verified Capstone -- Theorem 0.4
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Calder\'on\textendash{}Zygmund Theorem}{Act III\@: Theorem 0.4}
+\begin{botgetheorem}{Theorem 0.4 \textemdash{} Calder\'on\textendash{}Zygmund Decomposition \& Singular Integrals}{Core.thm\_calderon\_zygmund}
+Let \( \Hilb_1, \Hilb_2 \) be separable complex Hilbert spaces.
+\begin{enumerate}\setlength{\itemsep}{4pt}
+  \item \textbf{Dyadic CZ decomposition.} For every \( f \in L^1(\T^n; \Hilb_1) \) and \( \lambda > \norm{f}_{L^1(\T^n)} \), there exist pairwise disjoint dyadic cubes \( \{ Q_k \} \) (\( \Omega \coloneqq \bigcup_k Q_k \)) and a splitting \( f = g + \sum_k b_k \) with \( \norm{g(x)}_{\Hilb_1} \le 2^n \lambda \) a.e., \( \norm{g}_{L^1} \le \norm{f}_{L^1} \), \( \operatorname{supp}(b_k) \subseteq Q_k \), \( \int_{Q_k} b_k\, d\mu = 0 \), \( \int_{Q_k} \norm{b_k}_{\Hilb_1}\, d\mu \le 2^{n+1} \lambda \mu(Q_k) \), and \( \sum_k \mu(Q_k) \le \lambda^{-1} \norm{f}_{L^1} \).
+  \item \textbf{Vector-valued singular integrals.} Let \( T : L^2(\T^n; \Hilb_1) \to L^2(\T^n; \Hilb_2) \) be bounded with norm \( B_2 \), represented off \( \Delta \) by \( K \) satisfying H\"ormander's condition with constant \( A \). Then \( T \) extends to a weak-type \( (1, 1) \) operator with constant \( C_n (A + B_2) \) and to a bounded operator \( L^p(\T^n; \Hilb_1) \to L^p(\T^n; \Hilb_2) \) for every \( 1 < p < \infty \) with norm bounded by \( C_{n,p}(A + B_2) \).
+\end{enumerate}
+\end{botgetheorem}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{Note: Part~(2) yields the full \( 1 < p < \infty \) range by Marcinkiewicz interpolation for \( 1 < p < 2 \) and duality (with the corresponding H\"ormander condition for the adjoint kernel) for \( 2 < p < \infty \).}}
+\botgenote{Theorem 0.4 is audited in BotgeAnalysis3Lean as Core.thm\_calderon\_zygmund. Together with Theorems 0.1, 0.2, and 0.3, it completes the classical real-variable singular integral package on the unit n-torus.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Quick Preview -- Convolution Kernels in Practice
+%% -------------------------------------------------------------------------
+\begin{frame}{Seeing H\"ormander Work: A Convolution Example}{Act III\@: Concrete Payoff}
+{\small
+Before moving on, verify in three lines that the periodic Hilbert transform kernel \( K(t) = \cot(\pi t) \) (or more generally any \( C^1 \) kernel with \( \abs{K'(t)} \le B \abs{t}^{-n-1} \)) satisfies H\"ormander's condition!
+}\par\vspace{0.2cm}
+\begin{botgedef}{Three-Line Check of \( \int_{d(x,y) > 2 d(y,y')} \abs{K(x - y) - K(x - y')}\, dx \)}
+  Write \( h \coloneqq y - y' \). By translation invariance, set \( z \coloneqq x - y' \) and integrate over \( d(z, 0) > 2 \abs{h} \).
+  By the fundamental theorem of calculus along the segment \( z - \tau h \) (\( 0 \le \tau \le 1 \)),
+  \[
+    \abs{K(z - h) - K(z)}
+    \le \abs{h} \int_0^1 \abs{\nabla K(z - \tau h)}\, d\tau
+    \le C B\, \abs{h}\, {d(z, 0)}^{-n-1},
+  \]
+  because \( d(z - \tau h, 0) \ge d(z, 0) - \abs{h} \ge \frac{1}{2} d(z, 0) \).
+  Integrating \( {d(z, 0)}^{-n-1} \) in polar coordinates over \( r > 2\abs{h} \) yields \( C' B\, \abs{h} \cdot {(2\abs{h})}^{-1} = \frac{1}{2} C' B \), completely independent of \( h \)!
+\end{botgedef}
+\botgenote{Walk through the exponent cancellation: the factor of abs h from the mean value theorem cancels the factor of (2 abs h) to the minus 1 coming from integrating r to the minus n minus 1 against the Jacobian r to the n minus 1. That exact scale invariance is why every homogeneous degree minus n kernel with C1 smoothness off zero is a Calderon-Zygmund kernel.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Using Lean 4 in Practice
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Bochner Integrals \& Trees}{Formalization View}
+{\footnotesize
+Today's entire theory sits inside one focused module, \texttt{Core/CalderonZygmund.lean}, built directly atop \texttt{Core/DyadicCubes.lean} and \texttt{Core/Marcinkiewicz.lean}:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.51\textwidth}
+    \begin{botgelean}{Key Design Choices in Lean~4}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.4cm}@{}}
+        \toprule
+        \textbf{Component} & \textbf{Lean Mechanism} \\
+        \midrule
+        Stopping cubes & Maximal predicate on tree \\
+        Bad parts \texttt{b\_k} & \texttt{MeasureTheory.integral} \\
+        Kernel norm & \texttt{ContinuousLinearMap.opNorm} \\
+        \( L^2 \to L^p \) bridge & \texttt{Core.thm\_marcinkiewicz} \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+    {\scriptsize
+    \textbf{Why \texttt{SeparableSpace} matters:}
+    In Mathlib, Bochner integrability requires \texttt{AEStronglyMeasurable}.
+    Separable Hilbert spaces ensure Pettis measurability aligns weak and strong measurability cleanly.
+    }
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{botgedef}{Avoiding Duplicate Scalar Proofs}
+      Because the theorem is parameterized by Hilbert-space typeclasses (\texttt{NormedAddCommGroup}, \texttt{InnerProductSpace}, \texttt{CompleteSpace}):
+      \vspace{0.08cm}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item Scalar \texttt{Complex} is just a one-line instance.
+        \item Finite \texttt{Fin N -> Complex} is a one-line instance.
+        \item \texttt{lp (fun \_ => Complex) 2} serves square functions directly.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out how natural genericity feels in Lean 4. Writing the theorem once over arbitrary separable complex Hilbert spaces avoids duplicating hundreds of lines when we later instantiate it with scalar C or with sequence l2. Remind students to check the exact hypotheses of Core.thm\_calderon\_zygmund in the library this week.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 14: Problem Set 3 & Bridge to Lecture 4
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 3 \& Bridge to Lecture 4}{Closing}
+\begin{botgedef}{Problem Set 3 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Weak \( (1, 1) \) for the periodic Hilbert transform.} Verify the H\"ormander condition for \( K(t) = \cot(\pi t) \) on \( \T \) and deduce that \( Hf \) is weak-type \( (1, 1) \) and bounded on \( L^p(\T) \) for all \( 1 < p < \infty \).
+    \item \textbf{Necessity of mean zero.} Construct a nonzero function \( b \) supported on a tiny interval \( I \) with \( \int_I b \ne 0 \) and show that \( \int_{\T \setminus I^*} \abs{Hb(x)}\, dx = \infty \) fails to be controlled uniformly as \( \mu(I) \to 0 \).
+    \item \textbf{Why \( L^\infty \) fails.} Take \( f = \mathbf{1}_{[0, 1/2]} \) on \( \T \) and show directly that \( Hf \notin L^\infty(\T) \) (logarithmic blow-up at \( 0 \) and \( 1/2 \)), explaining why Theorem~0.4 stops strictly below \( p = \infty \).
+    \item \textbf{Lean~4 exercise.} Open \texttt{Core/CalderonZygmund.lean} and inspect how maximal bad cubes are proved pairwise disjoint using \texttt{Core/DyadicCubes.lean}; instantiate the theorem with \( \Hilb_1 = \Hilb_2 = \C \) to verify the scalar specialization.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 4: Calder\'on\textendash{}Mellin Flows \& Ergodic Pinching}
+  Before entering Fourier distributions in Part~I, we finish the Core with an extraordinary Hilbert-space theorem: turning continuous wavelet scale averages \( \int_0^\infty {\psi(tH)}^* A \psi(tH)\, \frac{dt}{t} \) into unitary-flow averages and proving \textbf{ergodic pinching} (\texttt{thm:book-calderon-mellin}).
+\end{botgebridge}
+\botgenote{End by pointing out problem 3: just as L1 failed logarithmically for the maximal operator, L-infinity fails logarithmically for the Hilbert transform—the step function maps to a log singularity. Next week closes Part 0 with Calderon-Mellin duality and ergodic pinching, which returns in a starring role during Lecture 14's Botge Theorem.}
+\end{frame}
+
+\end{document}

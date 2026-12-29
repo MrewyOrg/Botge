@@ -1,0 +1,383 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 6 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 6: Sharp Mihlin-Hormander Multipliers, Riesz Transforms, and the Square Function},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 6 covering sharp Mihlin-Hormander multipliers, periodic Riesz transforms, Littlewood-Paley square function equivalence, Sobolev equivalence, and Lean 4 formalization},%
+  pdfkeywords={Mihlin-Hormander multiplier, Riesz transform, Littlewood-Paley square function, Khintchine inequality, Sobolev space, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Sharp Mihlin\textendash{}H\"ormander Multipliers,\\Riesz Transforms, and the Square Function}
+\subtitle{Lecture 6 of 14 \textemdash{} Closing Part~I\texorpdfstring{\@:}{:} Characterizing \texorpdfstring{\( L^p(\T^n) \)}{Lp on Tn} by Frequencies}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 6, one of the great synthesis lectures of the entire course. Today three threads we built earlier—Marcinkiewicz and Khintchine from Lecture 1, Calderon-Zygmund from Lecture 3, and Poisson summation with smooth dyadic shells from Lecture 5—merge into the sharp Mihlin-Hormander multiplier theorem, periodic Riesz transforms, and the Littlewood-Paley square-function equivalence.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Motivation -- Beyond Compactly Supported Multipliers
+%% -------------------------------------------------------------------------
+\begin{frame}{Beyond Compactly Supported Multipliers}{Act I\@: What We Still Cannot Bound}
+{\small
+In Lecture~5, smooth \emph{compactly supported} multipliers \( \psi(\lambda^{-1} D) \) were bounded uniformly on \( L^p(\T^n) \) for every \( 1 \le p \le \infty \).
+The operators that actually solve elliptic PDEs are \textbf{singular at \( \xi = 0 \) and non-compactly supported}:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Three Target Multipliers}
+      \begin{itemize}\setlength{\itemsep}{4.5pt}
+        \item \textbf{Riesz transforms:} \( m_j(\xi) = -i \xi_j / \abs{\xi} \) (converts \( \Delta \) into \( \partial_j \partial_k \)).
+        \item \textbf{Random LP signs:} \( m_\varepsilon(\xi) = \sum_{j=-1}^J \varepsilon_j \varphi_j(\xi) \) (unlocks the square function!).
+        \item \textbf{Bessel vs.\ derivatives:} \( \xi^\alpha {\langle \xi \rangle}^{-k} \) (identifies \( H^{k,p} = W^{k,p} \)).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Exact Smoothness Budget}
+      A function \( m \in C^\kappa(\R^n \setminus \{ 0 \}) \) satisfies the \textbf{Mihlin\textendash{}H\"ormander condition} if
+      \[
+        M \coloneqq \sup_{\abs{\alpha} \le \kappa} \sup_{\xi \neq 0}
+        \abs{\xi}^{\abs{\alpha}}\, \abs{\partial^\alpha m(\xi)} < \infty.
+      \]
+      \textbf{Remarkable fact:} we only need \( \kappa = \lfloor n/2 \rfloor + 1 \) derivatives \textemdash{} barely half the dimension!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Look at the scale invariance of the Mihlin-Hormander condition: multiplying xi by any positive constant lambda leaves abs xi to the alpha times partial alpha m unchanged. That means every dyadic shell m j inherits the exact same bound M regardless of j. And why is half the dimension plus 1 the magic number? Because that is precisely when (1 plus abs y squared) to the minus kappa is integrable in R^n!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Why kappa = floor(n/2) + 1 Is the Sharp Integer Threshold
+%% -------------------------------------------------------------------------
+\begin{frame}{Why \texorpdfstring{\( \kappa = \lfloor n/2 \rfloor + 1 \)}{kappa = floor of n/2 + 1} Appears}{Act I\@: Cauchy\textendash{}Schwarz Meets Plancherel}
+{\small
+How do you turn \( L^\infty \) derivative bounds on a frequency bump \( m_0(\xi) \) (supported in \( \{ 3/4 \le \abs{\xi} \le 8/3 \} \)) into an \( L^1 \) spatial kernel bound on \( K_0 = \mathcal{F}_{\R^n}^{-1} m_0 \)?
+}\par\vspace{0.18cm}
+\begin{botgedef}{The One-Line Weighted \( L^2 \) Trick}
+  Multiply and divide by \( {(1 + \abs{y}^2)}^{\kappa/2} \) and apply \textbf{Cauchy\textendash{}Schwarz}:
+  \[
+    \int_{\R^n} \abs{K_0(y)}\, dy
+    \le {\left(\int_{\R^n} {(1 + \abs{y}^2)}^{-\kappa}\, dy\right)}^{1/2}
+        {\left(\int_{\R^n} {(1 + \abs{y}^2)}^\kappa \abs{K_0(y)}^2\, dy\right)}^{1/2}.
+  \]
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item The first integral converges \textbf{if and only if \( 2\kappa > n \)}, i.e., for integer \( \kappa \), \( \kappa \ge \lfloor n/2 \rfloor + 1 \)!
+    \item By \textbf{Plancherel's theorem}, the second factor is bounded directly by \( \sum_{\abs{\alpha} \le \kappa} \norm{\partial^\alpha m_0}_{L^2(\R^n)} \le C_n M \)!
+  \end{itemize}
+\end{botgedef}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{A naive pointwise bound \( \abs{K_0(y)} \le C {\langle y \rangle}^{-N} \) needs \( N = n + 1 \) derivatives; trading \( L^\infty \) for \( L^2 \) via Plancherel cuts the requirement in \emph{half}!}}
+\botgenote{If students remember only one trick from the proof of Mihlin-Hormander, make it this one. To show a kernel is in L1 when you only have kappa derivatives of its Fourier transform, insert the weight (1 plus abs y squared) to the kappa over 2 and apply Cauchy-Schwarz. Plancherel handles the weighted L2 norm using only kappa derivatives, and the weight itself is in L2 as soon as 2 kappa exceeds n.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Dyadic Shell Decomposition of the Multiplier
+%% -------------------------------------------------------------------------
+\begin{frame}{Dyadic Shell Splitting \& H\"ormander Verification}{Act II\@: Proving Theorem 1.3}
+{\small
+Split the multiplier with the smooth partition from Lecture~5:
+\( m(\xi) = \sum_{j \in \Z} m_j(\xi) \), where \( m_j(\xi) \coloneqq m(\xi)\, \varphi(2^{-j}\xi) \).
+Rescale each piece to unit annulus via \( \widetilde{m}_j(\xi) \coloneqq m_j(2^j \xi) = m(2^j \xi)\, \varphi(\xi) \).
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Scale-Invariant Shell Estimates}
+      By Leibniz's rule and \( \abs{\partial^\alpha m(\xi)} \le M \abs{\xi}^{-\abs{\alpha}} \), every \( \widetilde{m}_j \) satisfies \( \sum_{\abs{\alpha} \le \kappa} \norm{\partial^\alpha \widetilde{m}_j}_{L^2} \le C_n M \) uniformly in \( j \in \Z \).
+      \vspace{0.08cm}
+      Setting \( K_j(y) = 2^{jn} \widetilde{K}_j(2^j y) \), weighted \( L^2 \) gives, for every radius \( R > 0 \):
+      \[
+        \int_{\abs{y} > R} \abs{K_j(y)}\, dy
+        \le C_n M\, {(2^j R)}^{-(\kappa - n/2)}!
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Summing High and Low Shells}
+      For a fixed shift \( \abs{h} > 0 \), integrate \( \abs{K_j(y - h) - K_j(y)} \) over \( \abs{y} > 2\abs{h} \):
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{High scales (\( 2^j \abs{h} \ge 1 \)):} Use triangle inequality + tail decay \( {(2^j \abs{h})}^{-(\kappa - n/2)} \): geometric series converges since \( \kappa > n/2 \)!
+        \item \textbf{Low scales (\( 2^j \abs{h} < 1 \)):} Use MVT to pull down \( 2^j \abs{h} \): geometric series converges since \( 1 > 0 \)!
+      \end{itemize}
+      Total H\"ormander constant: \( A \le C_n M \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Notice the classic high-low geometric split! At high frequencies where 2 to the j times abs h is at least 1, we just throw away the cancellation and use the kernel decay from our weighted L2 trick. At low frequencies where 2 to the j times abs h is less than 1, the kernel is smooth on the scale of h, so the mean value theorem buys us a factor of 2 to the j times abs h. Both geometric series converge cleanly, summing to a constant times M.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Passing to the Torus & Invoking Calderon-Zygmund
+%% -------------------------------------------------------------------------
+\begin{frame}{Passing to \texorpdfstring{\( \T^n \)}{Tn} and Invoking Calder\'on\textendash{}Zygmund}{Act II\@: Finishing Theorem 1.3}
+{\small
+Three clean steps move the Euclidean H\"ormander estimate onto \( \T^n \):
+}\par\vspace{0.18cm}
+\begin{botgedef}{From \( \R^n \) Kernels to Toroidal Multipliers}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Periodize:} By \textbf{Poisson summation} (Theorem~1.1~(2)), the periodic kernel \( K^{\mathrm{per}}_j(x) \coloneqq \sum_{m \in \Z^n} K_j(x + m) \) represents \( T_{m_j} \) on \( \T^n \) (with the \( 2\pi \) physical-frequency scaling).
+    \item \textbf{Check H\"ormander on \( \T^n \):} For \( y, y' \in \T^n \) and \( x \) satisfying \( d(x, y) > 2 d(y, y') \), every shifted point \( x - y + m \) satisfies \( \abs{x - y + m} > 2 d(y, y') \). Unfolding \( \sum_{m \in \Z^n} \) bounds the periodic H\"ormander integral directly by the Euclidean one: \( A_{\T^n} \le A_{\R^n} \le C_n M \)!
+    \item \textbf{Fire Theorem~0.4:} Since \( \norm{T_m}_{L^2 \to L^2} \le \norm{m}_\infty \le M \) by Plancherel, \textbf{Calder\'on\textendash{}Zygmund} (Theorem~0.4~(2)) gives weak-type \( (1, 1) \) with constant \( C_n M \) and strong \( L^p(\T^n) \) bounds for all \( 1 < p < \infty \)!
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{And because the kernel is a convolution \( K(x - y) \), its adjoint kernel \( K^*(x, y) = \overline{K(y - x)} \) satisfies the \emph{exact same} H\"ormander condition, so duality handles \( 2 < p < \infty \) verbatim!}}
+\botgenote{Watch how the pieces from the entire first five weeks lock together. Note one tiny detail about j negative: on the torus, the nonzero frequencies satisfy abs k at least 1, so only shells with 2 to the j roughly at least 1 actually hit nonzero integer modes! Poisson summation handles the periodization, and Theorem 0.4 takes it home.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Verified Capstone -- Theorem 1.3 & Corollary 1.4
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Mihlin\textendash{}H\"ormander \& Riesz Transforms}{Act III\@: Theorem 1.3 \& Corollary 1.4}
+\begin{botgetheorem}{Theorem 1.3 \textemdash{} Sharp Toroidal Mihlin\textendash{}H\"ormander}{LittlewoodPaley.thm\_mihlin\_hormander\_torus}
+Let \( \kappa \coloneqq \lfloor n/2 \rfloor + 1 \), and let \( m \in C^\kappa(\R^n \setminus \{ 0 \}, \C) \) satisfy
+\[
+  M \coloneqq \sup_{\abs{\alpha} \le \kappa} \sup_{\xi \neq 0} \abs{\xi}^{\abs{\alpha}}\, \abs{\partial^\alpha m(\xi)} < \infty.
+\]
+Then \( T_m u(x) \coloneqq \sum_{k \in \Z^n \setminus \{ 0 \}} m(2\pi k)\, \widehat{u}(k)\, e^{2\pi i k \cdot x} \) extends to a weak-type \( (1, 1) \) operator with constant \( C_n M \) and to a bounded operator on \( L^p(\T^n) \) for every \( 1 < p < \infty \) with \( \norm{T_m u}_{L^p(\T^n)} \le C_{n,p} M\, \norm{u}_{L^p(\T^n)} \).
+\end{botgetheorem}
+\vspace{0.14cm}
+\begin{botgetheorem}{Corollary 1.4 \textemdash{} Boundedness of Periodic Riesz Transforms}{LittlewoodPaley.cor\_riesz\_transforms}
+For every coordinate \( j \in \{ 1, \dots, n \} \), the periodic Riesz transform \( R_j u(x) \coloneqq \sum_{k \in \Z^n \setminus \{ 0 \}} \frac{-i k_j}{\abs{k}}\, \widehat{u}(k)\, e^{2\pi i k \cdot x} \) is weak-type \( (1, 1) \) and bounded on \( L^p(\T^n) \) for all \( 1 < p < \infty \).
+\end{botgetheorem}
+\botgenote{Notice how Corollary 1.4 falls out instantaneously: the homogeneous degree-0 symbol minus i xi j over abs xi is smooth away from the origin and satisfies Mihlin-Hormander for every order alpha. In 1D, R1 is literally the periodic Hilbert transform from Lecture 3!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: How MH + Khintchine = Littlewood-Paley Square Function
+%% -------------------------------------------------------------------------
+\begin{frame}{The Grand Pipeline: MH + Khintchine \texorpdfstring{\( \Longrightarrow \)}{implies} Square Function}{Act II\@: Cashing In Lecture 1}
+{\small
+Recall our promise from Lecture~1: why did we flip fair coins \( \varepsilon_j \in \{ -1, 1 \} \)?
+Now we cash in \textbf{Khintchine's inequality} (Theorem~0.2~(3)) to bound the nonlinear square function
+\[
+  Sf(x) \coloneqq {\left(\sum_{j=-1}^\infty \abs{\Delta_j f(x)}^2\right)}^{1/2}.
+\]
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[
+  pbox/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.8pt,
+    minimum height=1.15cm, text width=2.85cm,
+    align=center, font=\scriptsize, inner sep=4pt
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.85pt}
+]
+  \node[pbox] (a) at (0, 0) {\textbf{\textcolor{BotgeAccent}{1. Random signs}}\\Fix \( \varepsilon \in {\{-1, 1\}}^{J+2} \)\\\( m_\varepsilon = \sum_{j=-1}^J \varepsilon_j \varphi_j \)};
+  \node[pbox] (b) at (3.6, 0) {\textbf{\textcolor{BotgeAccent}{2. Uniform MH}}\\At most 3 terms overlap\\\( M(m_\varepsilon) \le C_{n,\kappa} \)\\indep.\ of \( \varepsilon, J \)};
+  \node[pbox] (c) at (7.2, 0) {\textbf{\textcolor{BotgeWarn}{3. Khintchine + Tonelli}}\\Average \( \norm{T_{m_\varepsilon} f}_{L^p}^p \)\\over all \( 2^{J+2} \) signs\\and swap integrals};
+  \node[pbox, draw=BotgeWarn, fill=BotgeRoseSurface] (d) at (10.8, 0) {\textbf{\textcolor{BotgeMark}{4. Monotone limit}}\\Send \( J \to \infty \):\\\( \norm{Sf}_{L^p} \le C_{n,p} \norm{f}_{L^p} \)};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (d);
+\end{tikzpicture}
+\end{center}
+\vspace{0.14cm}
+{\footnotesize\textcolor{BotgeMuted}{\textbf{Why is \( M(m_\varepsilon) \) independent of \( \varepsilon \) and \( J \)?} Because at any point \( \xi \neq 0 \), \emph{at most two} dyadic bumps \( \varphi_j(\xi) \) are nonzero! Each has \( \abs{\varepsilon_j} = 1 \), so the sum of derivatives sees at most two terms regardless of how huge \( J \) is!}}
+\botgenote{This four-box pipeline is pure magic. Every student remembers why Mihlin-Hormander needed only finite overlap: at any frequency xi, at most two bumps are alive, so slapping arbitrary plus or minus signs in front of them never increases the Mihlin-Hormander constant. Then Khintchine turns the expectation of the p-th power of the random linear multiplier straight into the p-th power of the square function!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Upper Bound, Lower Bound & Unconditional Convergence
+%% -------------------------------------------------------------------------
+\begin{frame}{Upper Bound, Lower Bound \& Unconditional Convergence}{Act II\@: Finishing Square Function}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Upper Bound (Khintchine + MH)}
+      For every \( J \ge 0 \), apply Khintchine pointwise in \( x \) to \( a_j = \Delta_j f(x) \), integrate over \( \T^n \), swap \( \E \) and \( \int_{\T^n} \), and invoke Theorem~1.3:
+      {\scriptsize
+      \begin{align*}
+        A_p^p \int_{\T^n} {\Bigl(\sum_{j=-1}^J \abs{\Delta_j f}^2\Bigr)}^{p/2}
+        &\le \E \int_{\T^n} {\Bigl\lvert \sum_{j=-1}^J \varepsilon_j \Delta_j f \Bigr\rvert}^p \\
+        &\le {(C_{n,p} C_{n,\kappa})}^p \norm{f}_{L^p}^p.
+      \end{align*}}
+      Take \( p \)-th roots and let \( J \to \infty \) by monotone convergence!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{2. Lower Bound (Polarization Duality)}
+      For any \( f \in L^p \) and \( g \in L^{p'} \) (trigonometric polynomials), use \( \chi^2 + \sum \varphi_j^2 \) (or \( \widetilde{\Delta}_j \Delta_j = \Delta_j \)):
+      {\scriptsize
+      \begin{align*}
+        \Bigl\lvert\int_{\T^n} f \overline{g}\Bigr\rvert
+        &= \Bigl\lvert \sum_{j=-1}^\infty \int_{\T^n} \Delta_j f\, \overline{\widetilde{\Delta}_j g} \Bigr\rvert \\
+        &\le \int_{\T^n} Sf\, \widetilde{S}g\, dx \\
+        &\le \norm{Sf}_{L^p} \norm{\widetilde{S}g}_{L^{p'}} \\
+        &\le C_{n,p'} \norm{Sf}_{L^p} \norm{g}_{L^{p'}}.
+      \end{align*}}
+      Take \( \sup_{\norm{g}_{L^{p'}} \le 1} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.08cm}
+    {\scriptsize\textbf{Unconditional convergence:} On any finite \( F \subseteq \{ -1, 0, \dots \} \), \( \norm{\sum_{j \in F} \Delta_j f}_{L^p} \le C \norm{{\bigl(\sum_{j \in F} \abs{\Delta_j f}^2\bigr)}^{1/2}}_{L^p} \to 0 \) as \( \min F \to \infty \) by DCT.}
+\botgenote{Look how symmetric the lower bound is: apply Cauchy-Schwarz in j, Holder in x, and the already-proved upper bound to g in L p prime! And because the square function depends only on abs Delta j f squared, reordering or taking arbitrary subsets of shells never hurts—which proves unconditional convergence in Lp for every 1 less than p less than infinity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Bessel Potential Equals Classical Sobolev Space
+%% -------------------------------------------------------------------------
+\begin{frame}{Payoff: \texorpdfstring{\( H^{k,p}(\T^n) = W^{k,p}(\T^n) \)}{H k p = W k p}}{Act II\@: Elliptic Multipliers at Work}
+{\small
+Define the \textbf{Bessel potential space} \( H^{k,p}(\T^n) \) via \( \norm{u}_{H^{k,p}} \coloneqq \norm{{(1 - \Delta)}^{k/2} u}_{L^p(\T^n)} \), where \( {(1 - \Delta)}^{k/2} \) has symbol \( {(1 + \abs{\xi}^2)}^{k/2} = {\langle \xi \rangle}^k \).
+For \( p = 2 \), Plancherel trivially identifies \( H^{k,2} = W^{k,2} \).
+For general \( 1 < p < \infty \), \textbf{Mihlin\textendash{}H\"ormander} does the exact same job!
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{\( H^{k,p} \hookrightarrow W^{k,p} \)}
+      For every multi-index \( \abs{\alpha} \le k \), write
+      {\scriptsize
+      \[
+        \partial^\alpha u = m_\alpha(D)\, {(1 - \Delta)}^{k/2} u,
+        \qquad
+        m_\alpha(\xi) \coloneqq \frac{{(i\xi)}^\alpha}{{\langle \xi \rangle}^k}.
+      \]}
+      Each \( m_\alpha \) is smooth everywhere and satisfies \( \abs{\xi}^{\abs{\beta}} \abs{\partial^\beta m_\alpha(\xi)} \le C_{\alpha,\beta} \), so Theorem~1.3 gives \( \norm{\partial^\alpha u}_{L^p} \le C \norm{u}_{H^{k,p}} \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{\( W^{k,p} \hookrightarrow H^{k,p} \)}
+      Conversely, expand \( {\langle \xi \rangle}^{2k} = \sum_{\abs{\alpha} \le k} c_\alpha \abs{\xi^\alpha}^2 \) (\( c_\alpha > 0 \)) and write
+      {\scriptsize
+      \[
+        {(1 - \Delta)}^{k/2} u = \sum_{\abs{\alpha} \le k} c_\alpha \frac{{(-i\xi)}^\alpha}{{\langle \xi \rangle}^k}\, (\partial^\alpha u).
+      \]}
+      Every multiplier is \emph{again} Mihlin\textendash{}H\"ormander, giving \( \norm{u}_{H^{k,p}} \le C \norm{u}_{W^{k,p}} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Notice why that reverse direction is so slick! Just write one plus abs xi squared to the k as a positive sum of monomials abs xi to the 2 alpha, and divide by angle xi to the k. Every single coefficient is a smooth Mihlin-Hormander multiplier of order zero, so the equivalence holds for every integer k and every p strictly between 1 and infinity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Verified Capstone -- Theorem 1.5
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Square Function \& Sobolev Equivalence}{Act III\@: Theorem 1.5}
+\begin{botgetheorem}{Theorem 1.5 \textemdash{} Littlewood\textendash{}Paley Square Function \& Sobolev Equivalence}{LittlewoodPaley.thm\_littlewood\_paley\_square\_function}
+For every \( 1 < p < \infty \), define \( Sf(x) \coloneqq {\bigl(\sum_{j=-1}^\infty \abs{\Delta_j f(x)}^2\bigr)}^{1/2} \).
+\begin{enumerate}\setlength{\itemsep}{5pt}
+  \item \textbf{Square-function equivalence.} There exist \( 0 < c_{n,p} \le C_{n,p} < \infty \) such that for all \( f \in L^p(\T^n) \),
+    \[
+      c_{n,p} \norm{f}_{L^p(\T^n)} \le \norm{Sf}_{L^p(\T^n)} \le C_{n,p} \norm{f}_{L^p(\T^n)}.
+    \]
+  \item \textbf{Unconditional convergence.} The series \( \sum_{j=-1}^\infty \Delta_j f \) converges unconditionally to \( f \) in \( L^p(\T^n) \), and \( S_J f \to f \) in \( L^p(\T^n) \) as \( J \to \infty \).
+  \item \textbf{Bessel potential equals Sobolev.} For every \( k \in \N \) and \( 1 < p < \infty \), \( H^{k,p}(\T^n) = W^{k,p}(\T^n) \) with equivalent norms, where \( \norm{u}_{H^{k,p}} \coloneqq \norm{{(1 - \Delta)}^{k/2} u}_{L^p(\T^n)} \).
+\end{enumerate}
+\end{botgetheorem}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{Note: when \( p = 1 \) or \( p = \infty \), the square-function equivalence fails \textemdash{} which is why Part~II (Besov spaces \( B^s_{p,q} \)) will sum in \( \ell^q \) \emph{outside} \( L^p \)!}}
+\botgenote{Theorem 1.5 is the crowning jewel of Part I, audited as LittlewoodPaley.thm\_littlewood\_paley\_square\_function. It says that for 1 less than p less than infinity, we can literally replace the mysterious Lp norm of a function by the Lp norm of its dyadic frequency amplitudes combined in l2. Notice also this is the Triebel-Lizorkin space F 0 p 2, foreshadowing Lecture 10!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Bonus Insight -- Calderon-Zygmund Estimate for D^2 u
+%% -------------------------------------------------------------------------
+\begin{frame}{Instant PDE Payoff: Calder\'on\textendash{}Zygmund Elliptic Estimates}{Act III\@: Seeing Riesz Transforms Work}
+{\small
+Look at how effortlessly Corollary~1.4 delivers the famous \( L^p \) a priori estimate for Poisson's equation \( -\Delta u = f \) on \( \T^n \) (\( 1 < p < \infty \)):
+}\par\vspace{0.2cm}
+\begin{botgedef}{Two-Line Proof of \( \norm{\partial_j \partial_\ell u}_{L^p(\T^n)} \le C_{n,p} \norm{\Delta u}_{L^p(\T^n)} \)}
+  On Fourier coefficients (\( k \neq 0 \)),
+  \[
+    \widehat{\partial_j \partial_\ell u}(k)
+    = \frac{-{(2\pi k_j)}{(2\pi k_\ell)}}{{(2\pi \abs{k})}^2}\, \widehat{(-\Delta u)}(k)
+    = \left(\frac{-i k_j}{\abs{k}}\right) \left(\frac{-i k_\ell}{\abs{k}}\right) \widehat{(-\Delta u)}(k).
+  \]
+  Therefore \( \partial_j \partial_\ell u = R_j R_\ell (-\Delta u) \)!
+  Applying Corollary~1.4 twice yields
+  \[
+    \norm{\partial_j \partial_\ell u}_{L^p(\T^n)} \le C_{n,p}^2\, \norm{\Delta u}_{L^p(\T^n)}!
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Note the remarkable contrast with \( L^\infty \): knowing \( \Delta u \in L^\infty \) does \emph{not} imply \( D^2 u \in L^\infty \) (you lose a logarithm!), which is why classical Schauder theory switches to H\"older\textendash{}Zygmund spaces \( C_*^s \) (Lecture~8).}}
+\botgenote{Every graduate PDE student sees partial j partial l u equals Rj Rl of minus Delta u at least once—here it pops out in two lines as an immediate gift of Corollary 1.4. And mention the failure at p equals infinity: it smoothly motivates why Parts II and IV turn to Besov and Holder-Zygmund spaces for sharp elliptic regularity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Completing Part I -- All 9 Modules
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Completing \texttt{LittlewoodPaley/}}{Formalization View}
+{\footnotesize
+Today finishes all \textbf{9} modules of \texttt{BotgeAnalysis3Lean.LittlewoodPaley}:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgelean}{Modules Added in Lecture 6}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.15cm}>{\raggedright\arraybackslash}p{2.55cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Contents} \\
+        \midrule
+        \texttt{HormanderKernel} & Weighted \( L^2 \) decay \& shell sum \\
+        \texttt{MihlinHormander} & Periodize + invoke Theorem~0.4 \\
+        \texttt{RieszTransforms} & \( -i k_j / \abs{k} \) specialization \\
+        \texttt{SquareFunctionCore} & Random signs + Khintchine \\
+        \texttt{SquareFunction} & Equivalence + \( H^{k,p} = W^{k,p} \) \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{Separating Core \& Main}
+      Notice the recurring architectural pattern: \texttt{SquareFunctionCore.lean} isolates the finite-sum Khintchine algebra and uniform MH constant \( M(m_\varepsilon) \), leaving \texttt{SquareFunction.lean} short and readable for monotone convergence, duality, and \( H^{k,p} = W^{k,p} \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Pause to notice a clean pattern inside the Lean library: every heavy theorem splits into a Core file for the algebraic and finite-sum estimates and a main file for the limiting argument. That keeps files under 1,500 lines and makes individual lemmas easy to find and reuse.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Problem Set 6 & Bridge to Lecture 7
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 6 \& Bridge to Lecture 7}{Closing}
+\begin{botgedef}{Problem Set 6 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Uniform MH bound for random signs.} Verify explicitly that for \( \varepsilon_j \in \{ -1, 1 \} \) and \( m_\varepsilon(\xi) = \sum_{j=-1}^J \varepsilon_j \varphi_j(\xi) \), the Mihlin\textendash{}H\"ormander constant \( M(m_\varepsilon) \) is bounded independently of both \( \varepsilon \) and \( J \).
+    \item \textbf{Sharpness of \( R_j \) at \( p = 1 \).} Explain why \( \partial_j \partial_\ell u = R_j R_\ell (-\Delta u) \) works for every \( 1 < p < \infty \), and verify the Mihlin\textendash{}H\"ormander condition for \( m_j(\xi) = -i \xi_j / \abs{\xi} \) at all orders \( \alpha \).
+    \item \textbf{Imaginary powers of \( -\Delta \).} For any \( t \in \R \), show that \( m_t(\xi) \coloneqq \abs{\xi}^{it} \) satisfies Mihlin\textendash{}H\"ormander with constant growing like \( {\langle t \rangle}^\kappa \), hence \( {(-\Delta)}^{it/2} \) is bounded on \( L^p(\T^n) \) for \( 1 < p < \infty \).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{LittlewoodPaley/RieszTransforms.lean} and \texttt{SquareFunction.lean}; check how the \( H^{k,p} = W^{k,p} \) proof expands \( {(1 + \abs{\xi}^2)}^k \) into monomials.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 7: Entering Part~II (Besov Spaces \( B^s_{p,q}(\T^n) \))}
+  Instead of putting \( \ell^2 \) inside \( L^p \), Part~II measures each dyadic block \( \Delta_j u \) in \( L^p(\T^n) \), weights by \( 2^{js} \), and sums in \( \ell^q \) \emph{outside}!
+  The result is the complete Banach scale \( B^s_{p,q}(\T^n) \) for \textbf{all} \( 1 \le p, q \le \infty \), with Bessel lifting and Rellich compactness (\texttt{thm:book-besov-core}, \texttt{thm:book-besov-embeddings}).
+\end{botgebridge}
+\botgenote{Note problem 3: imaginary powers of the Laplacian return as a natural example of Mihlin-Hormander multipliers whose constant grows polynomially in t—and recall how unitary powers appeared in Lecture 4! Next week we open Part II and build the entire family of periodic Besov spaces.}
+\end{frame}
+
+\end{document}
