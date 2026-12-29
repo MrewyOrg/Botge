@@ -1,0 +1,389 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 8 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 8: Holder-Zygmund Spaces and Besov Duality},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 8 covering the Weierstrass counterexample, Holder-Zygmund characterization B s infty infty, Zygmund second-difference class, Besov duality via Hahn-Banach, and Lean 4 formalization},%
+  pdfkeywords={Holder-Zygmund space, Weierstrass function, Zygmund class, Besov duality, Hahn-Banach, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Schw}{\mathcal{S}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{H\"older\textendash{}Zygmund Spaces \texorpdfstring{\( C_*^s(\T^n) \)}{Cs* on Tn}\\and Besov Duality}
+\subtitle{Lecture 8 of 14 \textemdash{} Closing Part~II\texorpdfstring{\@:}{:} Classical Regularity Meets Frequency Decay}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 8, closing Part II on Besov spaces. Today we answer two classic questions: first, what does the endpoint Besov space B s infinity infinity look like in physical space—connecting directly to Holder and Zygmund functions? Second, what is the topological dual of a Besov space? Both theorems play starring roles in Lectures 10 through 13.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- Weierstrass Breaks Classical C^1
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Why \texorpdfstring{\( B^1_{\infty,\infty}(\T) \neq C^1(\T) \)}{B1 infty infty ne C1}}{Act I\@: The Integer Mystery}
+{\small
+In Lecture~7 we saw that \( B^s_{2,2} = H^s \) for \emph{every} \( s \in \R \), integer or not.
+It is natural to guess that \( B^s_{\infty,\infty}(\T^n) \) equals \( C^{k,\alpha}(\T^n) \) for \( s = k + \alpha \) and \( C^1(\T^n) \) (or Lipschitz \( W^{1,\infty} \)) at \( s = 1 \).
+A famous lacunary series destroys that guess immediately!
+}\par\vspace{0.18cm}
+\begin{botgefailure}{The Zygmund\textendash{}Weierstrass Series on \( \T \)}
+  Consider the continuous periodic function
+  \[
+    u(x) \coloneqq \sum_{k=1}^\infty 2^{-k} \cos(2\pi 2^k x).
+  \]
+  Each term sits in a \emph{single} dyadic shell \( j \approx k \), so \( \norm{\Delta_j u}_{L^\infty(\T)} \asymp 2^{-j} \), giving \( \norm{u}_{B^1_{\infty,\infty}} < \infty \).
+  \vspace{0.08cm}
+  Yet at \( x = 0 \), taking \( h = 2^{-m} \) gives \( \abs{u(h) - u(0)} / h \asymp \sum_{k=1}^m 1 = m \to \infty \): \textbf{\( u \) is not Lipschitz, not in \( W^{1,\infty} \), and not even differentiable anywhere!}
+\end{botgefailure}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice what \emph{does} cancel at \( x = 0 \): the \textbf{second symmetric difference} \( u(x + h) - 2u(x) + u(x - h) \) replaces \( \cos(2\pi 2^k h) - 1 \) by \( 2(\cos(2\pi 2^k h) - 1) \) and cancels the linear \( O(h) \) slope!}}
+\botgenote{Pause and appreciate this counterexample—it is why the space B 1 infinity infinity is called Zygmund rather than Lipschitz! Note that in Lecture 12 this exact distinction forces Metivier to define his integer spatial class M k as W k infinity rather than C star k. Checking the cosine series at x = 0 takes two lines and makes students remember it forever.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Defining C^{k,alpha} and Zygmund Lambda_*
+%% -------------------------------------------------------------------------
+\begin{frame}{Two Physical-Space Norms: H\"older and Zygmund}{Act I\@: First vs.\ Second Differences}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Classical H\"older Space \( C^{k,\alpha}(\T^n) \)}
+      For \( k \in \N \) and \( 0 < \alpha < 1 \):
+      {\scriptsize
+      \begin{align*}
+        \norm{u}_{C^{k,\alpha}}
+        &\coloneqq \sum_{\abs{\beta} \le k} \norm{\partial^\beta u}_{L^\infty} \\
+        &\quad + \sum_{\abs{\beta} = k} \sup_{h \neq 0} \frac{\norm{\partial^\beta u(\cdot + h) - \partial^\beta u}_{L^\infty}}{\abs{h}^\alpha}.
+      \end{align*}}
+      Uses \textbf{first differences} of the \( k \)-th derivatives.
+      Fails to match \( B^s_{\infty,\infty} \) precisely when \( \alpha = 0 \) or \( \alpha = 1 \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Zygmund Class \( \Lambda_*(\T^n) \) (\( s = 1 \))}
+      Uses the \textbf{second symmetric difference}:
+      \[
+        \delta_h^2 u(x) \coloneqq u(x + h) - 2 u(x) + u(x - h),
+      \]
+      \[
+        \norm{u}_{\Lambda_*}
+        \coloneqq \norm{u}_{L^\infty(\T^n)}
+        + \sup_{h \neq 0} \frac{\norm{\delta_h^2 u}_{L^\infty(\T^n)}}{\abs{h}}.
+      \]
+      Matches \( C_*^1(\T^n) \coloneqq B^1_{\infty,\infty}(\T^n) \) \textbf{exactly}!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice the chain of strict inclusions at \( s = 1 \): \( C^1(\T^n) \subsetneq W^{1,\infty}(\T^n) \subsetneq \Lambda_*(\T^n) = B^1_{\infty,\infty}(\T^n) \hookrightarrow B^{1-\varepsilon}_{\infty,\infty}(\T^n) = C^{0, 1-\varepsilon}(\T^n) \).}}
+\botgenote{Draw out that inclusion chain on the board. Every Lipschitz function is in the Zygmund class because you can apply the triangle inequality to the second difference. The converse fails because of the Weierstrass series, yet the Zygmund class sits inside every Holder space C 0, 1 minus epsilon!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Forward Bound -- Differences Control Dyadic Blocks
+%% -------------------------------------------------------------------------
+\begin{frame}{Forward Bound: Differences Control \texorpdfstring{\( \norm{\Delta_j u}_{L^\infty} \)}{||Delta j u||}}{Act II\@: Zero-Mean Moments}
+{\small
+Why does a radial bump \( \varphi \) (\( 0 \notin \supp \varphi \)) turn differences of \( u \) straight into \( 2^{-js} \) decay of \( \Delta_j u \)?
+Its inverse Fourier transform \( h \coloneqq \mathcal{F}_{\R^n}^{-1}\varphi \in \Schw(\R^n) \) is \textbf{even} and has \textbf{mean zero} (\( \int_{\R^n} h(y)\, dy = \varphi(0) = 0 \))!
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Case \( 0 < s < 1 \) (First Difference)}
+      Using \( \int h(y)\, dy = 0 \), subtract \( u(x) \) inside the convolution integral:
+      \[
+        \Delta_j u(x) = \int_{\R^n} 2^{jn} h(2^j y)\, \bigl(u(x - y) - u(x)\bigr)\, dy.
+      \]
+      Substitute \( \abs{u(x - y) - u(x)} \le {[u]}_{C^{0,s}} \abs{y}^s \):
+      \[
+        \abs{\Delta_j u(x)}
+        \le 2^{-js} {[u]}_{C^{0,s}} \int_{\R^n} \abs{h(z)}\, \abs{z}^s\, dz!
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Case \( s = 1 \) (Second Difference)}
+      Because \( h(y) = h(-y) \) is radial (even) and has mean zero, average \( y \) and \( -y \):
+      \[
+        \Delta_j u(x) = \frac{1}{2} \int_{\R^n} 2^{jn} h(2^j y)\, \delta_y^2 u(x)\, dy.
+      \]
+      Substitute \( \abs{\delta_y^2 u(x)} \le {[u]}_{\Lambda_*} \abs{y} \):
+      \[
+        \abs{\Delta_j u(x)}
+        \le 2^{-j} {[u]}_{\Lambda_*} \int_{\R^n} \frac{\abs{h(z)}\, \abs{z}}{2}\, dz!
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.06cm}
+{\footnotesize\textcolor{BotgeMuted}{Note how clean \( k \ge 1 \) is too: for \( s = k + \alpha \), Bessel lifting or subtracting degree-\( k \) Taylor polynomials shifts \( C^{k,\alpha} \) right back to \( C^{0,\alpha} \)!}}
+\botgenote{Look how symmetry pays off in the second-difference proof. Because phi is radial, its inverse Fourier transform h is even, so replacing y by minus y leaves the kernel unchanged and automatically forms the exact second symmetric difference of u at step y! Every moment converges because h is a Schwartz function.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Converse Bound -- Low/High Frequency Split
+%% -------------------------------------------------------------------------
+\begin{frame}{Converse Bound: Splitting at Scale \texorpdfstring{\( 2^J \approx \abs{h}^{-1} \)}{2^J approx |h| inverse}}{Act II\@: Bernstein Meets Geometric Tails}
+{\small
+Now suppose \( \norm{\Delta_j u}_{L^\infty} \le A\, 2^{-js} \) for all \( j \ge -1 \), and fix a shift \( h \neq 0 \) with \( \abs{h} \le 1/2 \).
+Pick the cutoff integer \( J \ge 0 \) such that \( 2^{-J-1} < \abs{h} \le 2^{-J} \), and split \( \delta_h^2 u = \sum_{j=-1}^J \delta_h^2 \Delta_j u + \sum_{j > J} \delta_h^2 \Delta_j u \):
+}\par\vspace{0.10cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.90]
+  \draw[-{Stealth[length=4.5pt]}, BotgeFg!75, line width=0.7pt] (0,0) -- (10.2,0) node[right, font=\scriptsize] {scale \( j \)};
+  \fill[BotgeTint] (0.4,0) rectangle (5.0,1.5);
+  \fill[BotgeRoseSurface] (5.0,0) rectangle (9.6,1.5);
+  \draw[BotgeAccent, line width=0.9pt] (0.4,0) rectangle (5.0,1.5);
+  \draw[BotgeWarn, line width=0.9pt] (5.0,0) rectangle (9.6,1.5);
+  \draw[BotgeMark, line width=1.4pt] (5.0,-0.15) -- (5.0,1.72) node[above, font=\scriptsize, text=BotgeMark] {\( 2^J \approx \abs{h}^{-1} \)};
+  \node[font=\scriptsize, text=BotgeFg, align=center] at (2.7,0.75)
+    {\textbf{\textcolor{BotgeAccent}{Low modes (\( j \le J \))}}\\Taylor + Bernstein:\\\( \abs{h}^2 \cdot 2^{2j} \cdot 2^{-j} = \abs{h}^2 2^j \)};
+  \node[font=\scriptsize, text=BotgeFg, align=center] at (7.3,0.75)
+    {\textbf{\textcolor{BotgeWarn}{High modes (\( j > J \))}}\\Triangle inequality:\\\( 4 \norm{\Delta_j u}_\infty \le 4 A\, 2^{-j} \)};
+  \node[font=\scriptsize, text=BotgeMuted] at (2.7,-0.45) {sums to \( C A\, \abs{h}^2 2^J \approx C A\, \abs{h} \)};
+  \node[font=\scriptsize, text=BotgeMuted] at (7.3,-0.45) {sums to \( C A\, 2^{-J} \approx C A\, \abs{h} \)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{\textbf{Watch why \( s = 1 \) fails for first differences:} with a first difference, the low-mode factor is \( \abs{h}\, 2^j \cdot 2^{-j} = \abs{h} \), which sums to \( J \abs{h} \approx \abs{h} \log(1/\abs{h}) \)! With \( \delta_h^2 \), the \emph{extra} \( \abs{h}\, 2^j \) makes the geometric series converge!}}
+\botgenote{Draw that exact diagram and compare first versus second differences. For any s strictly between 0 and 1, the first-difference low-mode series has growth factor 2 to the j times one minus s, which sums to its top term! At s equals 1, that factor becomes 1 and produces a logarithmic sum---precisely the log blow-up of the Weierstrass series. Switching to the second difference pushes the exponent to 2 minus s equals 1, restoring convergence!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Verified Capstone -- Theorem 2.3
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: H\"older\textendash{}Zygmund Characterization}{Act III\@: Theorem 2.3}
+\begin{botgetheorem}{Theorem 2.3 \textemdash{} H\"older\textendash{}Zygmund Characterization}{Besov.thm\_holder\_zygmund\_besov}
+Let \( C_*^s(\T^n) \coloneqq B^s_{\infty,\infty}(\T^n) \) denote the Zygmund scale.
+\begin{enumerate}\setlength{\itemsep}{6pt}
+  \item \textbf{Non-integer regularity.} For every non-integer \( s = k + \alpha \) with \( k \in \N \) and \( 0 < \alpha < 1 \),
+    \[
+      B^s_{\infty,\infty}(\T^n) = C^{k,\alpha}(\T^n)
+    \]
+    with equivalent norms.
+  \item \textbf{The \( s = 1 \) Zygmund endpoint.} For \( s = 1 \), \( B^1_{\infty,\infty}(\T^n) = \Lambda_*(\T^n) \), the Zygmund space defined by the second-difference norm
+    \[
+      \norm{u}_{\Lambda_*(\T^n)}
+      \coloneqq \norm{u}_{L^\infty(\T^n)}
+      + \sup_{h \neq 0} \frac{\norm{u(\cdot + h) - 2u(\cdot) + u(\cdot - h)}_{L^\infty}}{\abs{h}}.
+    \]
+\end{enumerate}
+\end{botgetheorem}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{Note: For any integer \( s = k \ge 2 \), \( B^k_{\infty,\infty}(\T^n) \) similarly characterizes functions with \( C^{k-1} \) derivatives whose \( (k-1) \)-st derivatives lie in \( \Lambda_*(\T^n) \).}}
+\botgenote{Theorem 2.3 is audited in BotgeAnalysis3Lean under Besov.thm\_holder\_zygmund\_besov. It is one of the cleanest bridges between Fourier analysis and classical calculus: checking a function's Holder smoothness reduces to checking geometric decay of its dyadic blocks in L-infinity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Foreshadowing Metivier's Rule in Lecture 12
+%% -------------------------------------------------------------------------
+\begin{frame}{Foreshadowing Lecture 12: Why M\'etivier Uses \texorpdfstring{\( W^{k,\infty} \)}{W k infty}}{Act III\@: Remembering Today's Warning}
+{\small
+Keep the Weierstrass counterexample from Slide~2 close by \textemdash{} it will decide a crucial definition when we build paradifferential calculus in Lecture~12:
+}\par\vspace{0.18cm}
+\begin{botgedef}{M\'etivier's Spatial Regularity Space \( M^r(\T^n) \) (\( r > 0 \))}
+  \[
+    M^r(\T^n) \coloneqq \begin{cases}
+      W^{k,\infty}(\T^n), & r = k \in \N \quad\text{(integer)}, \\
+      C_*^r(\T^n) = B^r_{\infty,\infty}(\T^n), & r \notin \N \quad\text{(non-integer)}.
+    \end{cases}
+  \]
+  \vspace{0.08cm}
+  \textbf{Why switch at integers?} Taylor's formula with integral remainder of order \( k \) requires \( \partial^\alpha a \in L^\infty \) for \( \abs{\alpha} \le k \) \textemdash{} i.e., \( W^{k,\infty} \)!
+  If we used \( C_*^1 \) instead of \( W^{1,\infty} \), the Weierstrass function would sit inside \( M^1 \) without possessing a bounded weak derivative!
+\end{botgedef}
+\botgenote{This is a wonderful payoff of studying the course as one connected story. Nothing is defined arbitrarily: the integer discontinuity of Holder-Zygmund spaces is the exact reason Metivier's textbook defines M r as a piecewise scale.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Besov Duality -- Setting Up the Pairing
+%% -------------------------------------------------------------------------
+\begin{frame}{Besov Duality: Pairing Through Dyadic Shells}{Act II\@: Theorem 2.4}
+{\small
+Now fix \( s \in \R \) and \textbf{finite} exponents \( 1 \le p, q < \infty \), with H\"older conjugates \( 1/p + 1/p' = 1 \) and \( 1/q + 1/q' = 1 \).
+We want to prove \( {\bigl(B^s_{p,q}(\T^n)\bigr)}^* \cong B^{-s}_{p', q'}(\T^n) \).
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Distributional Pairing}
+      For \( u \in B^{-s}_{p', q'} \) and \( \varphi \in \D(\T^n) \), almost-orthogonality \( \Delta_j \Delta_k = 0 \) for \( \abs{j - k} \ge 2 \) yields
+      {\scriptsize
+      \begin{align*}
+        \langle u, \varphi \rangle
+        \coloneqq \sum_{j=-1}^\infty \sum_{\abs{k - j} \le 1}
+        \int_{\T^n} \Delta_j u(x)\, \Delta_k \varphi(x)\, d\mu(x).
+      \end{align*}}
+      (Wait: be careful with complex conjugation conventions \textemdash{} here we take the \emph{bilinear} duality pairing matching \( \D'(\T^n) \)!)
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Forward Bound: \( B^{-s}_{p', q'} \hookrightarrow {(B^s_{p,q})}^* \)}
+      Apply H\"older in \( L^{p'}/L^p \) inside each integral, then H\"older in \( \ell^{q'}/\ell^q \) across \( j \):
+      {\scriptsize
+      \begin{align*}
+        \abs{\langle u, \varphi \rangle}
+        &\le \sum_{j=-1}^\infty \sum_{\abs{m} \le 1} \bigl(2^{-js}\norm{\Delta_j u}_{L^{p'}}\bigr) \\
+        &\qquad \times 2^{-ms} \bigl(2^{(j+m)s} \norm{\Delta_{j+m}\varphi}_{L^p}\bigr) \\
+        &\le C_s\, \norm{u}_{B^{-s}_{p', q'}}\, \norm{\varphi}_{B^s_{p,q}}.
+      \end{align*}}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Note the pairing matches D prime seamlessly, and the forward bound is literally Holder twice—once in space and once in scale. Because p and q are strictly below infinity, smooth trigonometric polynomials are dense in B s p q, so this functional extends uniquely to the whole space!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Surjectivity via Hahn-Banach on l^q_s(L^p)
+%% -------------------------------------------------------------------------
+\begin{frame}{Surjectivity: Embedding into \texorpdfstring{\( \ell^q_s(L^p) \)}{lq s of Lp} and Hahn\textendash{}Banach}{Act II\@: Constructing the Dual Element}
+{\small
+Given an arbitrary continuous linear functional \( \ell \in {\bigl(B^s_{p,q}(\T^n)\bigr)}^* \), how do we reconstruct a distribution \( u \in B^{-s}_{p', q'}(\T^n) \) representing \( \ell \)?
+}\par\vspace{0.18cm}
+\begin{botgedef}{The Four-Step Hahn\textendash{}Banach Reconstruction}
+  \begin{enumerate}\setlength{\itemsep}{4.5pt}
+    \item \textbf{Isometric embedding:} Map \( J : B^s_{p,q}(\T^n) \to \ell^q_s(L^p(\T^n)) \) by \( J(\varphi) \coloneqq {(\Delta_j \varphi)}_{j \ge -1} \). By definition, \( \norm{J(\varphi)}_{\ell^q_s(L^p)} = \norm{\varphi}_{B^s_{p,q}} \), so \( J \) is a linear isometry onto a closed subspace!
+    \item \textbf{Hahn\textendash{}Banach extension:} Extend \( \ell \circ J^{-1} \) from \( \operatorname{im}(J) \) to a functional \( L \in {\bigl(\ell^q_s(L^p(\T^n))\bigr)}^* \) with \( \norm{L} = \norm{\ell} \).
+    \item \textbf{Riesz representation (\( 1 \le p, q < \infty \)):} The dual of \( \ell^q_s(L^p) \) is \( \ell^{q'}_{-s}(L^{p'}) \), giving a sequence \( {(g_j)}_{j \ge -1} \) with \( \norm{{(g_j)}}_{\ell^{q'}_{-s}(L^{p'})} = \norm{\ell} \) and \( L({(f_j)}) = \sum_j \int_{\T^n} g_j f_j\, d\mu \).
+    \item \textbf{Pull back with \( \Delta_j \):} Define \( u \coloneqq \sum_{j=-1}^\infty \Delta_j g_j \in \D'(\T^n) \)! Because \( \Delta_j \) is symmetric, \( \langle u, \varphi \rangle = \sum_j \langle g_j, \Delta_j \varphi \rangle = \ell(\varphi) \), and finite overlap bounds \( \norm{u}_{B^{-s}_{p', q'}} \le C \norm{{(g_j)}}_{\ell^{q'}_{-s}(L^{p'})} = C \norm{\ell} \)!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Step 4 is the gem of this proof! The functions g j produced by Hahn-Banach do NOT have to be frequency localized—they can contain frequencies everywhere. Simply hitting each g j with Delta j projects it cleanly onto shell j, preserves the pairing because Delta j is symmetric (since phi is radial), and preserves the weighted l q prime L p prime norm by finite neighbor overlap!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Verified Capstone -- Theorem 2.4
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Besov Duality}{Act III\@: Theorem 2.4}
+\begin{botgetheorem}{Theorem 2.4 \textemdash{} Duality of Besov Spaces}{Besov.thm\_besov\_duality}
+Let \( s \in \R \) and \( 1 \le p, q < \infty \), with conjugate exponents \( 1/p + 1/p' = 1 \) and \( 1/q + 1/q' = 1 \).
+The distributional pairing
+\[
+  \langle u, \varphi \rangle
+  \coloneqq \sum_{j=-1}^\infty \sum_{\abs{k - j} \le 1}
+  \int_{\T^n} \Delta_j u(x)\, \Delta_k \varphi(x)\, d\mu(x)
+\]
+extends uniquely to a topological isomorphism
+\[
+  {\bigl(B^s_{p,q}(\T^n)\bigr)}^* \cong B^{-s}_{p', q'}(\T^n)
+\]
+with equivalent norms.
+\end{botgetheorem}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{Notice why we require \( p, q < \infty \): just like \( {(L^\infty)}^* \supsetneq L^1 \) and \( {(\ell^\infty)}^* \supsetneq \ell^1 \), taking the dual at \( p = \infty \) or \( q = \infty \) introduces non-normalizable finitely additive charges. In Lecture~10, Franke's embedding will use this theorem directly with finite \( p_1, p_2 \)!}}
+\botgenote{Theorem 2.4 is audited in BotgeAnalysis3Lean under Besov.thm\_besov\_duality. It completes Part II of our course and hands us both a clean duality theory for all finite exponents and the exact tool Franke's embedding needs in Lecture 10.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Using Symmetry to Verify u = sum Delta_j g_j in D'
+%% -------------------------------------------------------------------------
+\begin{frame}{Checking the Details: Convergence of \texorpdfstring{\( \sum \Delta_j g_j \)}{sum Delta j g j}}{Act III\@: A Clean Rigor Check}
+{\small
+Before moving on, verify that \( u \coloneqq \sum_{j=-1}^\infty \Delta_j g_j \) really converges in \( \D'(\T^n) \) and lies in \( B^{-s}_{p', q'}(\T^n) \):
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Convergence in \( \D'(\T^n) \)}
+      For any test function \( \varphi \in \D(\T^n) \),
+      \begin{align*}
+        \sum_{j=-1}^\infty \abs{\langle \Delta_j g_j, \varphi \rangle}
+        &= \sum_{j=-1}^\infty \abs{\langle g_j, \Delta_j \varphi \rangle} \\
+        &\le \norm{{(g_j)}}_{\ell^{q'}_{-s}(L^{p'})}\, \norm{\varphi}_{B^s_{p,q}} < \infty.
+      \end{align*}
+      So the series defines a genuine distribution \( u \in \D'(\T^n) \) with \( \langle u, \varphi \rangle = \ell(\varphi) \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{2. Checking \( \norm{u}_{B^{-s}_{p', q'}} \le C \norm{\ell} \)}
+      For each fixed \( k \ge -1 \), \( \Delta_k u = \sum_{\abs{j - k} \le 1} \Delta_k (\Delta_j g_j) \) has \emph{at most three} terms!
+      \vspace{0.08cm}
+      Uniform scaling (Theorem~1.2~(3)) gives \( \norm{\Delta_k u}_{L^{p'}} \le C \sum_{\abs{j - k} \le 1} \norm{g_j}_{L^{p'}} \).
+      Taking the weighted \( \ell^{q'}_k \) norm gives \( \norm{u}_{B^{-s}_{p', q'}} \le C' \norm{{(g_j)}}_{\ell^{q'}_{-s}(L^{p'})} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Verify that even for q prime equal to infinity (when q = 1), the sum defining u still converges absolutely against every smooth test function phi, because phi decays faster than any power of 2 to the j! And when we test the Besov norm of u, at most three indices j survive on shell k.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Completing Part II -- All 8 Modules
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Completing \texttt{Besov/}}{Formalization View}
+{\footnotesize
+Today finishes all \textbf{8} modules of \texttt{BotgeAnalysis3Lean.Besov}:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgelean}{Modules Added in Lecture 8}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Role} \\
+        \midrule
+        \texttt{HolderZygmundKernel} & Even zero-mean kernel bounds \\
+        \texttt{HolderZygmund} & \( C^{k,\alpha} \) and \( \Lambda_* \) = \( B^s_{\infty,\infty} \) \\
+        \texttt{BesovDualityCore} & \( \ell^q_s(L^p) \) Hahn\textendash{}Banach \\
+        \texttt{BesovDuality} & Pullback \( \sum \Delta_j g_j \) \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{Note on \( \ell^q(L^p) \) Duality}
+      Formalizing \( {\bigl(\ell^q_s(L^p)\bigr)}^* \cong \ell^{q'}_{-s}(L^{p'}) \) for \( 1 \le p, q < \infty \) uses Mathlib's Riesz representation for \( L^p \) on each coordinate \( j \), then stitches the finite truncations together via uniform norm control!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Remind students how cleanly the separation into Core and main files pays off again here. BesovDualityCore handles the abstract sequence-of-Lp duality, and BesovDuality applies the Littlewood-Paley projection Delta j to pull the sequence back to a periodic distribution.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Problem Set 8 & Bridge to Lecture 9
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 8 \& Bridge to Lecture 9}{Closing}
+\begin{botgedef}{Problem Set 8 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Zygmund vs.\ Lipschitz.} Prove that \( W^{1,\infty}(\T^n) \hookrightarrow \Lambda_*(\T^n) \) continuously, and verify directly that the lacunary series \( u(x) = \sum_{k=1}^\infty 2^{-k} \cos(2\pi 2^k x) \) lies in \( \Lambda_*(\T) \) but not in \( W^{1,\infty}(\T) \).
+    \item \textbf{Modulus of continuity of \( \Lambda_* \).} Show that every \( u \in \Lambda_*(\T^n) \) satisfies the log-Lipschitz estimate \( \abs{u(x + h) - u(x)} \le C \norm{u}_{\Lambda_*} \abs{h} (1 + \abs{\ln \abs{h}}) \) for \( 0 < \abs{h} \le 1/2 \).
+    \item \textbf{Density for duality.} Show that trigonometric polynomials are dense in \( B^s_{p,q}(\T^n) \) for all \( s \in \R \) and \( 1 \le p, q < \infty \), and fail to be dense in \( B^s_{\infty,\infty}(\T^n) \) (using \( u \) from Problem~1 or a jump!).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{Besov/HolderZygmund.lean} and check how the low/high frequency split balances at \( 2^{-J} \approx \abs{h} \); confirm how \texttt{Besov/BesovDuality.lean} uses symmetry of \( \Delta_j \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 9: Entering Part~III (Fefferman\textendash{}Stein \& Peetre)}
+  Part~II took \( L^p \) first and \( \ell^q \) second.
+  Next week we flip that order to \( L^p(\ell^q) \) \textemdash{} unlocking Triebel\textendash{}Lizorkin spaces \( F^s_{p,q}(\T^n) \) by proving the \textbf{Fefferman\textendash{}Stein vector-valued maximal inequality} and the \textbf{Peetre maximal bound} (\texttt{thm:book-fefferman-stein})!
+\end{botgebridge}
+\botgenote{Problem 2 reveals the exact log-Lipschitz modulus of continuity of the Zygmund class—a famous estimate used in 2D Euler equations (Yudovich theory)! Next week we open Part III and prove Fefferman-Stein and Peetre maximal inequalities.}
+\end{frame}
+
+\end{document}

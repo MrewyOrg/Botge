@@ -47,3 +47,9 @@ xcuserdata/
 /windows/signing/
 /windows/botge.local.json
 *.xcuserstate
+# Lecture slide build caches, optional non-default variants, and PowerPoint lock files.
+*/lectures/.build-cache/
+*/lectures/*-light.pptx
+*/lectures/*-christmas.pptx
+*/lectures/*.pdf
+*/lectures/~$*.pptx

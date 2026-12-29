@@ -1,0 +1,341 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 13 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 13: Elliptic Parametrices and Bony's Nonlinear Elliptic Regularity},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 13 covering elliptic symbol inversion, two-sided finite Neumann-series parametrices, smooth four-chart S1 periodic lifts, Bony's nonlinear elliptic regularity bootstrap, and Lean 4 formalization},%
+  pdfkeywords={elliptic parametrix, Neumann series, nonlinear elliptic PDE, Bony regularity, periodic lift, bootstrap, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Elliptic Parametrices and Bony's\\Nonlinear Elliptic Regularity}
+\subtitle{Lecture 13 of 14 \textemdash{} Capstone of Analysis Book Three}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 13, the technical capstone of Analysis Book Three. Over twelve weeks we climbed from layer-cake slicing and Vitali covering through Littlewood-Paley theory, Besov and Triebel-Lizorkin spaces, Bony's paraproduct, and the Gamma m r symbolic calculus. Today we put the entire machine to work to prove Bony's celebrated low-regularity nonlinear elliptic regularity theorem on the n-torus.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: The Goal -- Fully Nonlinear Elliptic Regularity
+%% -------------------------------------------------------------------------
+\begin{frame}{The Goal: Bootstrapping Fully Nonlinear Elliptic PDEs}{Act I\@: Statement of the Problem}
+{\small
+Consider a fully nonlinear second-order PDE on \( \T^n \):
+\[
+  F\bigl(x, u(x), \nabla u(x), D^2 u(x)\bigr) = f(x) \in B^t_{p,q}(\T^n),
+\]
+where \( F \in C^\infty(\T^n \times \R \times \R^n \times \R^{n \times n}, \R) \) is \textbf{uniformly elliptic along \( u \)}:
+\[
+  \sum_{j,k=1}^n \frac{\partial F}{\partial p_{jk}}\bigl(x, u(x), \nabla u(x), D^2 u(x)\bigr)\, \xi_j \xi_k
+  \ge c \abs{\xi}^2
+  \qquad (\forall x \in \T^n,\ \xi \in \R^n).
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{What Bony (1981) Proved}
+  If a real-valued solution satisfies merely \( u \in B^s_{p,q}(\T^n) \cap B^{2+r}_{\infty,\infty}(\T^n) \) for some \( s \ge 2 \) and \( r > 0 \), then:
+  \begin{enumerate}\setlength{\itemsep}{3.5pt}
+    \item \textbf{One bootstrap step} gains \( r \) derivatives: \( u \in B^{\min(t + 2, s + r)}_{p,q}(\T^n) \)!
+    \item \textbf{Finite iteration} reaches \( u \in B^{t + 2}_{p,q}(\T^n) \) \textemdash{} and \( f \in C^\infty(\T^n) \Longrightarrow u \in C^\infty(\T^n) \)!
+    \item \textbf{Automatic threshold:} If \( s > 2 + n/p \), Theorem~2.2 supplies \( r = s - 2 - n/p > 0 \) for free!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Contrast this with classical linearization! If you freeze coefficients of a linear equation with rough coefficients, you only recover C 2 alpha—never higher smoothness without differentiating the equation first. Bony's paradifferential calculus absorbs ALL rough coefficients into the single elliptic operator T a, inverts it once and for all, and gains r full derivatives every single trip around the loop!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Step 1 -- High-Frequency Elliptic Symbol Inversion
+%% -------------------------------------------------------------------------
+\begin{frame}{Step 1: High-Frequency Elliptic Symbol Inversion}{Act II\@: Closure of \texorpdfstring{\( M^r(\T^n) \)}{Mr} Under \texorpdfstring{\( 1/a \)}{1/a}}
+{\small
+Suppose \( a \in \Gamma^m_r(\T^n) \) is \textbf{elliptic}: there exist \( c > 0 \) and \( R_0 \ge 1 \) such that
+\[
+  \abs{a(x, \xi)} \ge c \abs{\xi}^m \qquad (\forall x \in \T^n,\ \abs{\xi} \ge R_0).
+\]
+We want a principal inverse symbol \( b_0 \in \Gamma^{-m}_r(\T^n) \) with \( b_0(x, \xi) = {a(x, \xi)}^{-1} \) for large \( \abs{\xi} \).
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Smooth High-Frequency Cutoff}
+      Pick \( \psi \in C^\infty(\R^n) \) with \( \psi(\xi) = 0 \) on \( B(0, R_0) \) and \( \psi(\xi) = 1 \) on \( \{ \abs{\xi} \ge 2 R_0 \} \), and set
+      \[
+        b_0(x, \xi) \coloneqq \frac{\psi(\xi)}{a(x, \xi)}.
+      \]
+      Then \( b_0(x, \xi)\, a(x, \xi) = 1 \) for all \( \abs{\xi} \ge 2 R_0 \) \textemdash{} so \( 1 - b_0 a \) is compactly supported in \( \xi \) (order \( -\infty \)!).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Checking \( b_0 \in \Gamma^{-m}_r(\T^n) \)}
+      For fixed \( \abs{\xi} \ge R_0 \), write \( \widetilde{a} = {\langle \xi \rangle}^{-m} a(\cdot, \xi) \in M^r \), which satisfies \( \abs{\widetilde{a}(x)} \ge c' > 0 \) uniformly!
+      \vspace{0.06cm}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \( r = k \in \N \): quotient rule in \( W^{k,\infty} \).
+        \item \( r \notin \N \): Moser composition (Thm~4.2~(2)) with smooth \( t \mapsto 1/t \) on \( \{ \abs{t} \ge c' \} \)!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Look how cleanly Moser composition from Lecture 11 pays off right here! Showing that the reciprocal of a uniformly bounded-away-from-zero function in C star r still lives in C star r takes one line using a smooth bump equal to 1/t outside the origin! And the cutoff psi neatly dodges any zeros of a at low frequencies.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Step 2 -- Two-Sided Finite Neumann Parametrix
+%% -------------------------------------------------------------------------
+\begin{frame}{Step 2: Two-Sided Finite Neumann-Series Parametrix}{Act II\@: Upgrading Error from \texorpdfstring{\( r_{\mathrm{res}} \)}{r res} to \texorpdfstring{\( r \)}{r}}
+{\small
+Compute \( T_{b_0} T_a \) using composition (\textbf{Theorem~4.3~(2)}):
+\[
+  T_{b_0} T_a = T_{b_0 \#_r a} + R_0 = I - E_1,
+\]
+where \( E_1 \in \Gamma^{-\delta}_{r_{\mathrm{res}}} \) (with \( \delta = \min(1, r) \)) has \textbf{strictly negative order} \( -\delta \)!
+(Why? Because the \( \alpha = 0 \) term of \( b_0 \#_r a \) is \( b_0 a = 1 \) for \( \abs{\xi} \ge 2 R_0 \), so only \( \abs{\alpha} \ge 1 \) terms and the \( -r \) remainder survive!)
+}\par\vspace{0.14cm}
+\begin{botgedef}{Finite Neumann Series Truncated at \( K - 1 = \lceil r \rceil - 1 \)}
+  Define recursively \( e \coloneqq 1 - b_0 \#_r a \in \Gamma^{-\delta}_{r_{\mathrm{res}}} \) and take the \emph{finite} geometric sum:
+  \[
+    b_r \coloneqq \sum_{\ell=0}^{K-1} e^{\#_r \ell} \#_r b_0 \in \Gamma^{-m}_{r_{\mathrm{res}}}(\T^n)!
+  \]
+  (Wait: on the operator level, multiply \( T_{b_0} T_a = I - E \) on the left by \( I + E + \cdots + E^{K-1} \), yielding \( I - E^K \)!)
+  Since \( E \) smooths by \( +\delta = \min(1, r) \) and \( K = \lceil r \rceil \), the error \( E^K \) smooths by \( K \delta \ge r \)!
+  Hence \textbf{both} \( T_{b_r} T_a - I \) and \( T_a T_{b_r} - I \) map \( B^s_{p,q}(\T^n) \to B^{s+r}_{p,q}(\T^n) \)!
+\end{botgedef}
+\botgenote{Memorize why the Neumann series is finite! Unlike classical pseudodifferential calculus where you need Borel summation of an infinite asymptotic series, here you only need to smooth by +r derivatives---and after ceil of r multiplications, the error order already hits minus r and you STOP\@! Note also that for the elliptic a priori estimate, we do not even need the right parametrix, though our theorem constructs both left and right!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Elliptic A Priori Estimate
+%% -------------------------------------------------------------------------
+\begin{frame}{The Elliptic A Priori Estimate}{Act II\@: Theorem 4.4~(1)}
+{\small
+From \( T_{b_r} T_a = I + R_L \) where \( b_r \in \Gamma^{-m}_{r_{\mathrm{res}}} \) and \( R_L : B^{s+m}_{p,q} \to B^{s+m+r}_{p,q} \), write
+\[
+  u = T_{b_r}(T_a u) - R_L u.
+\]
+Apply Theorem~4.3~(1) to \( T_{b_r} \) (order \( -m \)) and note \( R_L : B^{s+m-r}_{p,q} \to B^{s+m}_{p,q} \):
+\[
+  \norm{u}_{B^{s+m}_{p,q}(\T^n)}
+  \le C\bigl(\norm{T_a u}_{B^s_{p,q}(\T^n)} + \norm{u}_{B^{s+m-r}_{p,q}(\T^n)}\bigr)!
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{What This Single Inequality Does}
+  Notice the magic: if you \emph{already know} \( u \in B^{s_0}_{p,q} \) and you know \( T_a u \in B^{s_0 - m + r}_{p,q} \), plug in \( s = s_0 - m + r \)!
+  The right-hand side only asks for \( \norm{u}_{B^{s_0}_{p,q}} \) (already finite!), and the left-hand side \textbf{hands you \( u \in B^{s_0 + r}_{p,q} \)} \textemdash{} an instant gain of \( r \) full derivatives!
+\end{botgedef}
+\botgenote{That is literally the entire elliptic bootstrap mechanism in one equation! The lower-order term u on the right sits exactly r derivatives below the left-hand side, so every time T a u is smoother than u minus m, u jumps up by r derivatives!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Step 3 -- Smooth Four-Chart S^1 Periodic Lift
+%% -------------------------------------------------------------------------
+\begin{frame}{Step 3: Handling Explicit \texorpdfstring{\( x \in \T^n \)}{x in Tn} Dependence}{Act II\@: The Four-Chart \texorpdfstring{\( S^1 \)}{S1} Lift}
+{\small
+Look closely at Theorem~4.2 (paralinearization): it assumes \( F \in C^\infty(\R^d, \R) \) acts on a vector of functions \( u = (u_1, \dots, u_d) \) with \textbf{no explicit \( x \)-dependence}.
+Our PDE has explicit periodic \( x \in \T^n \) dependence: \( F(x, u, \nabla u, D^2 u) = f \)!
+}\par\vspace{0.16cm}
+\begin{botgedef}{A Clean Global Periodic Embedding (No Cut-Up Charts!)}
+  Embed each circle factor \( S^1 = \R/\Z \) smoothly into \( \R^2 \) via \( \gamma(\theta) \coloneqq (\cos(2\pi\theta), \sin(2\pi\theta)) \in C^\infty(S^1, \R^2) \)!
+  Then \( x \mapsto \Gamma(x) \coloneqq \bigl(\gamma(x_1), \dots, \gamma(x_n)\bigr) \) lies in \( C^\infty(\T^n, \R^{2n}) \) (hence in \( B^\sigma_{p,q} \cap C_*^\sigma \) for \emph{every} \( \sigma \))!
+  Using a smooth radial extension of \( F \) from \( {(S^1)}^n \subset \R^{2n} \) to all of \( \R^{2n} \) (four overlapping \( S^1 \) charts build the smooth cutoff cleanly), define \( \widetilde{F} \in C^\infty(\R^{2n + d}, \R) \) so that
+  \[
+    F(x, u, \nabla u, D^2 u) = \widetilde{F}\bigl(\Gamma(x), u(x), \nabla u(x), D^2 u(x)\bigr)!
+  \]
+  When we paralinearize \( \widetilde{F} \), all \( T_{\partial \widetilde{F} / \partial \Gamma_j} \Gamma_j(x) \) terms are \textbf{\( C^\infty(\T^n) \)} (because \( \Gamma_j \in C^\infty \)!), so they drop straight into the smooth remainder \( g \)!
+\end{botgedef}
+\botgenote{Think about how clean this trick is! Instead of trying to cover the torus with local coordinate patches and juggle partitions of unity, simply embed the n-torus smoothly into R to the 2n as a product of n unit circles. Then x becomes just another smooth input variable to F, and paralinearization from Lecture 11 applies globally without a single change!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Step 4 -- Paralinearizing the PDE into T_a u = f - g
+%% -------------------------------------------------------------------------
+\begin{frame}{Step 4: Paralinearizing into \texorpdfstring{\( T_a u = f - g \)}{Ta u = f minus g}}{Act II\@: Watch the Integer Shift \texorpdfstring{\( r' = r - 1/4 \)}{r prime = r minus 1/4}}
+{\small
+Apply \textbf{Theorem~4.2~(1)} to \( \widetilde{F}(\Gamma, u, \nabla u, D^2 u) = f \), using \( u \in B^s_{p,q} \cap B^{2+r}_{\infty,\infty} \):
+\[
+  f = \sum_{\abs{\alpha} \le 2} T_{a_\alpha} (\partial^\alpha u) + g_0,
+  \qquad
+  a_\alpha(x) \coloneqq \frac{\partial F}{\partial p_\alpha}\bigl(x, u, \nabla u, D^2 u\bigr) \in C_*^r(\T^n),
+\]
+where \( g_0 \in B^{s - 2 + r}_{p,q}(\T^n) \) (since \( D^2 u \in B^{s-2}_{p,q} \cap C_*^r \))!
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Assembling \( a(x, \xi) \in \Gamma^2_{r'}(\T^n) \)}
+      Group all terms into one symbol:
+      \[
+        a(x, \xi) \coloneqq \sum_{\abs{\alpha} \le 2} a_\alpha(x)\, {(i\xi)}^\alpha.
+      \]
+      By uniform ellipticity, \( -\operatorname{Re} a(x, \xi) = \sum_{j,k} \frac{\partial F}{\partial p_{jk}} \xi_j \xi_k + O(\abs{\xi}) \ge \frac{c}{2} \abs{\xi}^2 \) for \( \abs{\xi} \ge R_0 \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Why Set \( r' = r - 1/4 \) at Integer \( r \)?}
+      When \( r \in \N \), our hypothesis \( u \in B^{2+r}_{\infty,\infty} \) only gives \( a_\alpha \in C_*^r \), \emph{not} \( W^{r,\infty} = M^r \)!
+      \vspace{0.06cm}
+      Setting \( r' \coloneqq r - 1/4 \) (if \( r \in \N \)) lands us in \textbf{non-integer} \( M^{r'} = C_*^{r'} \hookleftarrow C_*^r \)!
+      Then \( a \in \Gamma^2_{r'}(\T^n) \) and \( T_a u = f - g \) with \( g \in B^{s-2+r'}_{p,q} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Spot that surgical detail at the bottom right! At an integer r, the hypothesis only says u is in Zygmund B 2+r infinity infinity, so the coefficients are in C star r rather than W r infinity. Dropping r by 1/4 steps cleanly into non-integer Metivier regularity—and if r was 1, you can still reach +1 by iterating finitely many +3/4 steps!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: The Elliptic Bootstrap Loop
+%% -------------------------------------------------------------------------
+\begin{frame}{Step 5: Bony's Finite-Step Elliptic Bootstrap Loop}{Act II\@: Climbing to \texorpdfstring{\( B^{t+2}_{p,q} \)}{B t+2 p q}}
+\begin{center}
+\begin{tikzpicture}[
+  bnode/.style={%
+    draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, line width=0.85pt,
+    text width=6.5cm, minimum height=0.68cm, align=center, font=\scriptsize, text=BotgeFg
+  },
+  arr/.style={-{Stealth[length=5pt]}, draw=BotgeAccent, line width=0.95pt}
+]
+  \node[bnode] (u0) at (0, 3.25)
+    {\( u \in B^s_{p,q} \cap B^{2+r}_{\infty,\infty} \), \quad \( F(x, u, \nabla u, D^2 u) = f \in B^t_{p,q} \)};
+  \node[bnode] (pl) at (0, 2.10)
+    {4-chart \( S^1 \) lift + paralinearize: \quad \( T_a u = f - g \), \quad \( g \in B^{s-2+r'}_{p,q} \)};
+  \node[bnode, fill=BotgeTint, draw=BotgeAccent] (px) at (0, 1.00)
+    {Parametrix \( b_{r'} \in \Gamma^{-2}_{r'_{\mathrm{res}}} \): \quad \( u \in B^{\min(t+2,\, s+r')}_{p,q} \)};
+  \node[bnode, fill=BotgeRoseSurface, draw=BotgeWarn] (out) at (0, -0.05)
+    {Reach \( u \in B^{t+2}_{p,q} \) \quad (\( f \in C^\infty \Longrightarrow u \in C^\infty \))};
+  \draw[arr] (u0) -- (pl);
+  \draw[arr] (pl) -- (px);
+  \draw[arr] (px) -- (out);
+  \draw[-{Stealth[length=5pt]}, BotgeWarn, line width=0.95pt, dashed]
+    (px.east) to[out=0,in=0] node[right=4pt, font=\scriptsize, text=BotgeWarn, align=left]
+    {repeat\\\( \lceil\frac{t+2-s}{r'}\rceil \)\\times!} (u0.east);
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{\textbf{Why does \( r' \) stay fixed (never shrink!) on every iteration?} Because once \( u \in B^{2+r}_{\infty,\infty} \), every subsequent step only \emph{raises} \( s \), keeping \( u \in B^{2+r}_{\infty,\infty} \) and \( a \in \Gamma^2_{r'} \) unchanged while \( s \) climbs monotonically by \( +r' \) until it catches \( t + 2 \)!}}
+\botgenote{Draw this loop slowly and make sure everyone sees why it always terminates in finitely many steps! Each trip around increases s by a fixed strictly positive step r prime, while f stays in B t p q. The moment s crosses t + 2, the minimum flips to t + 2 and the loop exits! And if f is C-infinity, t is arbitrarily large, so u lies in every Besov space—hence in C-infinity by Sobolev-Besov embedding!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Verified Capstone -- Theorem 4.4
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Bony's Nonlinear Elliptic Regularity}{Act III\@: Theorem 4.4}
+\begin{botgetheorem}{Theorem 4.4 \textemdash{} Elliptic Parametrix \& Bony Regularity}{Paradifferential.thm\_paralinear\_elliptic\_regularity}
+Let \( 1 \le p, q \le \infty \), \( r > 0 \), and \( r_{\mathrm{res}} \coloneqq r - (\lceil r \rceil - 1) \in \lpar 0, 1\rbrack \).
+\begin{enumerate}\setlength{\itemsep}{3.5pt}
+  \item \textbf{Elliptic parametrix.} If \( a \in \Gamma^m_r(\T^n) \) obeys \( \abs{a(x, \xi)} \ge c \abs{\xi}^m \) for \( \abs{\xi} \ge R_0 \ge 1 \), there exists \( b_r \in \Gamma^{-m}_{r_{\mathrm{res}}}(\T^n) \) such that \( T_{b_r} T_a - I \) and \( T_a T_{b_r} - I \) map \( B^s_{p,q} \to B^{s+r}_{p,q} \) for all \( s \in \R \). In particular,
+    \( \norm{u}_{B^{s+m}_{p,q}} \le C\bigl(\norm{T_a u}_{B^s_{p,q}} + \norm{u}_{B^{s+m-r}_{p,q}}\bigr) \).
+  \item \textbf{Bony's nonlinear elliptic regularity.} Let \( F \in C^\infty(\T^n \times \R \times \R^n \times \R^{n \times n}, \R) \), and suppose real-valued \( u \in B^s_{p,q}(\T^n) \cap B^{2+r}_{\infty,\infty}(\T^n) \) (\( s \ge 2 \)) solves \( F(x, u, \nabla u, D^2 u) = f \in B^t_{p,q}(\T^n) \) and is uniformly elliptic along \( u \). Then \( u \in B^{\min(t+2, s+r)}_{p,q}(\T^n) \), finite iteration gives \( u \in B^{t+2}_{p,q}(\T^n) \), and \( f \in C^\infty(\T^n) \Longrightarrow u \in C^\infty(\T^n) \). When \( s > 2 + n/p \), \( B^s_{p,q} \hookrightarrow B^{2+r}_{\infty,\infty} \) supplies \( r = s - 2 - n/p > 0 \) automatically.
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 4.4 is audited in BotgeAnalysis3Lean under Paradifferential.thm\_paralinear\_elliptic\_regularity. It is the 21st and final registered label in analysis3/proofs/spec.json—every single arrow from Lecture 1's layer cake formula culminates right here!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Concrete Nonlinear PDE Example
+%% -------------------------------------------------------------------------
+\begin{frame}{Seeing Theorem 4.4 Work: Quasilinear \& Minimal-Surface PDEs}{Act III\@: Concrete Payoff}
+{\small
+Check the ellipticity condition on a concrete quasilinear PDE on \( \T^n \):
+\[
+  -\operatorname{div}\!\left(\frac{\nabla u}{\sqrt{1 + \abs{\nabla u}^2}}\right) + u = f(x) \in C^\infty(\T^n)
+\]
+(the periodic prescribed mean-curvature / minimal-surface equation!).
+}\par\vspace{0.18cm}
+\begin{botgedef}{Three-Line Verification of Theorem 4.4}
+  Expanding the divergence gives \( F(x, u, \nabla u, D^2 u) = -\sum_{j,k} A_{jk}(\nabla u)\, \partial_j \partial_k u + u \), where
+  \[
+    A_{jk}(p) \coloneqq \frac{\delta_{jk}}{{(1 + \abs{p}^2)}^{1/2}} - \frac{p_j p_k}{{(1 + \abs{p}^2)}^{3/2}}.
+  \]
+  If \( u \in B^{2+r}_{\infty,\infty}(\T^n) \) for \emph{any} \( r > 0 \), then \( \abs{\nabla u(x)} \le M < \infty \), so for every \( \xi \in \R^n \),
+  \[
+    \sum_{j,k} A_{jk}(\nabla u)\, \xi_j \xi_k \ge \frac{\abs{\xi}^2}{{(1 + M^2)}^{3/2}} > 0!
+  \]
+  By \textbf{Theorem~4.4~(2)}, \( u \) is automatically \textbf{\( C^\infty(\T^n) \)}!
+\end{botgedef}
+\botgenote{Look how cleanly Theorem 4.4 settles regularity of the prescribed mean-curvature equation in three lines! The moment a solution sits in C 2 plus r for ANY positive r—even r = 0.01!—it bootstraps straight to C-infinity!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Completing All 59 Modules of BotgeAnalysis3Lean
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Finishing All 59 Proof Modules}{Formalization View}
+{\footnotesize
+Today's five modules finish \texttt{Paradifferential/} (23 modules) and the entire \textbf{59-module} \texttt{BotgeAnalysis3Lean} library!
+}\par\vspace{0.10cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgelean}{Modules Added in Lecture 13}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Role} \\
+        \midrule
+        \texttt{MetivierInversion} & Closure under \( 1/a \) \\
+        \texttt{EllipticInversion} & Principal inverse \( b_0 \) \\
+        \texttt{EllipticParametrix} & Finite Neumann \( b_r \) \\
+        \texttt{PeriodicLift} & Smooth 4-chart \( S^1 \) lift \\
+        \texttt{EllipticRegularity} & Theorem~4.4 bootstrap \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{Audited End-to-End}
+      \begin{itemize}\setlength{\itemsep}{3.5pt}
+        \item \textbf{21 / 21} \texttt{spec.json} labels proved.
+        \item \textbf{5{,}338} theorems, \textbf{930} definitions.
+        \item \textbf{0} \texttt{sorry}, \texttt{trustLevel\,:=\,0}, only \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Take a moment to celebrate with the class! Every single theorem from Lecture 1 through Lecture 13—all 21 registered labels and 59 modules—is now built, explained, and machine-checked from first principles.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Problem Set 13 & Bridge to Lecture 14 (Lookout!)
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 13 \& Bridge to Lecture 14 (Lookout)}{Closing}
+\begin{botgedef}{Problem Set 13 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Count the bootstrap steps.} Suppose \( u \in B^3_{2,2}(\T^2) \) solves a uniformly elliptic PDE with \( f \in B^{10}_{2,2}(\T^2) \). Compute the automatic \( r = s - 2 - n/p \) from Theorem~4.4~(2) and find how many bootstrap iterations reach \( B^{12}_{2,2}(\T^2) \).
+    \item \textbf{Two-sided Neumann check.} Given \( T_{b_0} T_a = I - E_L \) and \( T_a T_{b_0} = I - E_R \) with \( E_L, E_R \) of order \( -\delta \), verify that \( b_r \) gives \emph{both} a left and a right parametrix up to order \( -r \).
+    \item \textbf{Low-order terms vanish in the principal symbol.} Show explicitly why the lower-order terms \( T_{a_\alpha} \partial^\alpha u \) (\( \abs{\alpha} \le 1 \)) preserve the strict ellipticity lower bound \( \abs{a(x, \xi)} \ge \frac{c}{2} \abs{\xi}^2 \) for \( \abs{\xi} \ge R_0 \).
+    \item \textbf{Lean~4 exercise.} Run \texttt{lake exe audit\_axioms} in \texttt{analysis3/proofs/lean} and trace \texttt{EllipticRegularity.lean} to see how the integer shift \( r' = r - 1/4 \) avoids \( C_*^r \setminus W^{r,\infty} \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 14 (Lookout): The Botge Theorem \& Modern Frontiers}
+  Our technical climb is finished! Next week we step back for our \textbf{Lookout lecture}: an unexpected synthesis uniting Lecture~4 (Calder\'on\textendash{}Mellin) and Lectures~11\textendash{}13 (Bony) inside \textbf{the Botge Theorem}, followed by fluids, dispersive PDEs, singular SPDEs, and large-scale Lean~4 formalization!
+\end{botgebridge}
+\botgenote{End Lecture 13 on a high note! Every problem set is complete, all 21 spec theorems are covered, and next week is the Lookout finale showing how far this machinery reaches.}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,399 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 11 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 11: Bony's Paraproduct, Moser Composition, and Paralinearization},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 11 covering Bony's paraproduct decomposition, remainder bounds, Banach algebra laws, Moser composition, Bony paralinearization, and Lean 4 formalization},%
+  pdfkeywords={Bony paraproduct, resonant remainder, Moser composition, paralinearization, Faa di Bruno, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Bony's Paraproduct, Moser Composition,\\and Paralinearization}
+\subtitle{Lecture 11 of 14 \textemdash{} Entering Part~IV\texorpdfstring{\@:}{:} Nonlinear Harmonic Analysis on \texorpdfstring{\( \T^n \)}{Tn}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 11 and to Part IV of Analysis Book Three. For ten weeks we mastered linear Fourier analysis and function spaces. Today we finally tackle nonlinear operations: multiplying two rough distributions and applying a smooth nonlinear map F to a Besov function. Bony's paraproduct decomposition and paralinearization theorem are the foundation of modern nonlinear PDE theory.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- Multiplying Distributions
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: When Can Two Distributions Be Multiplied?}{Act I\@: Frequency Convolution}
+{\small
+Multiplying \( a \) and \( u \) in physical space \emph{convolves} their Fourier coefficients:
+\( \widehat{a u}(k) = \sum_{\ell \in \Z^n} \widehat{a}(\ell)\, \widehat{u}(k - \ell) \).
+Look what happens when \( a \) sits at scale \( 2^k \) and \( u \) sits at scale \( 2^j \):
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Well-Behaved: Low \( \times \) High}
+      If \( k \le j - 3 \), then \( 2^k \ll 2^j \).
+      By the triangle inequality, the sum and difference of frequencies stay firmly inside an \textbf{annulus around \( 2^j \)}!
+      \vspace{0.08cm}
+      No cancellation near \( 0 \) can ever occur \textemdash{} low-high products behave like \emph{linear} multipliers!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Dangerous: High \( \times \) High}
+      If \( \abs{j - k} \le 1 \), two huge opposite frequencies \( \xi \) and \( -\xi \) can add up to \( 0 \) (or any low frequency)!
+      \vspace{0.08cm}
+      Example: \( \delta_0 \in B^{-n/2}_{2, \infty} \) has \( s_1 + s_2 = -n \le 0 \), and \( \delta_0^2 \) makes \textbf{zero mathematical sense}.
+      In general, high-high resonance demands \( s_1 + s_2 > 0 \)!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Contrast those two regimes visually before drawing the plane. When a slow oscillation multiplies a fast oscillation, the product is still a fast oscillation. Only when two comparable fast oscillations beat against each other can they create low-frequency energy and diverge! Bony's decomposition simply gives each regime its own name.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Bony's Decomposition in the (k, j) Frequency Plane
+%% -------------------------------------------------------------------------
+\begin{frame}{Bony's Decomposition in the \texorpdfstring{\( (k, j) \)}{(k, j)} Frequency Plane}{Act II\@: Three Disjoint Regions}
+{\small
+Expand \( a u = \sum_{k, j \ge -1} (\Delta_k a)(\Delta_j u) \) and group the index pairs \( (k, j) \) into three disjoint pieces:
+\[
+  a u = \underbrace{\sum_{j=2}^\infty (S_{j-2} a)\, (\Delta_j u)}_{T_a u\ \text{(low\textendash{}high)}}
+      + \underbrace{\sum_{k=2}^\infty (S_{k-2} u)\, (\Delta_k a)}_{T_u a\ \text{(high\textendash{}low)}}
+      + \underbrace{\sum_{\abs{j - k} \le 1} (\Delta_j a)\, (\Delta_k u)}_{R(a, u)\ \text{(resonant)}}.
+\]
+}\par\vspace{0.08cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.68]
+  \fill[BotgeTint, opacity=0.85] (0,1.4) -- (0,4.2) -- (2.8,4.2) -- cycle;
+  \fill[BotgeSurface, opacity=0.9] (1.4,0) -- (4.2,0) -- (4.2,2.8) -- cycle;
+  \fill[BotgeRoseSurface, opacity=0.85]
+    (0,0) -- (1.4,0) -- (4.2,2.8) -- (4.2,4.2) -- (2.8,4.2) -- (0,1.4) -- cycle;
+  \draw[BotgeAccent, line width=0.9pt] (0,1.4) -- (2.8,4.2);
+  \draw[BotgeMark, line width=0.9pt] (1.4,0) -- (4.2,2.8);
+  \draw[-{Stealth[length=4.5pt]}, BotgeFg!75, line width=0.7pt] (0,0) -- (4.6,0) node[right, font=\scriptsize] {\( k \) (freq.\ of \( a \))};
+  \draw[-{Stealth[length=4.5pt]}, BotgeFg!75, line width=0.7pt] (0,0) -- (0,4.6) node[above, font=\scriptsize] {\( j \) (freq.\ of \( u \))};
+  \node[font=\scriptsize, text=BotgeAccent, align=center] at (0.92,3.55) {\textbf{\( T_a u \)}\\{\tiny \( k \le j - 3 \)}};
+  \node[font=\scriptsize, text=BotgeMark, align=center] at (3.48,0.85) {\textbf{\( T_u a \)}\\{\tiny \( j \le k - 3 \)}};
+  \node[font=\scriptsize, text=BotgeWarn, rotate=45] at (2.1,2.1) {\textbf{\( R(a, u) \)}};
+\end{tikzpicture}
+\end{center}
+\botgenote{Keep this picture right beside Theorem 4.1! Check the arithmetic of k at most j minus 3: the support of S j minus 2 a lives inside radius one third times 2 to the j, while Delta j u lives between three quarters and eight thirds times 2 to the j. Their sum and difference sit firmly in an annulus completely separated from the origin!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Proving the Paraproduct Bounds
+%% -------------------------------------------------------------------------
+\begin{frame}{Proving the Paraproduct Bounds}{Act II\@: Annular Support + Young on \texorpdfstring{\( \Z \)}{Z}}
+{\small
+Because \( \widehat{(S_{j-2} a)(\Delta_j u)} \) lies inside the fixed annulus \( \{ c_1 2^j \le \abs{\xi} \le c_2 2^j \} \), applying \( \Delta_\ell \) kills every term except \( \abs{\ell - j} \le N_0 \) (a fixed integer, say \( N_0 = 3 \))!
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Bounded Coefficient: \( a \in L^\infty \)}
+      By H\"older and uniform scaling (\textbf{Theorem~1.2~(3)}):
+      {\scriptsize
+      \begin{align*}
+        \norm{(S_{j-2} a)(\Delta_j u)}_{L^p}
+        &\le \norm{S_{j-2} a}_{L^\infty} \norm{\Delta_j u}_{L^p} \\
+        &\le C \norm{a}_{L^\infty} \norm{\Delta_j u}_{L^p}.
+      \end{align*}}
+      Multiply by \( 2^{\ell s} \) and sum over \( \abs{\ell - j} \le N_0 \) in \( \ell^q \):
+      \[
+        \norm{T_a u}_{B^s_{p,q}} \le C_{n,s} \norm{a}_{L^\infty} \norm{u}_{B^s_{p,q}}!
+      \]
+      Works for \emph{every} \( s \in \R \) (even negative \( s \)!).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{2. Rough Coefficient: \( a \in B^{-t}_{\infty,\infty}\ (t > 0) \)}
+      Bound \( S_{j-2} a = \sum_{k=-1}^{j-3} \Delta_k a \) in \( L^\infty \):
+      {\scriptsize
+      \begin{align*}
+        \norm{S_{j-2} a}_{L^\infty}
+        &\le \sum_{k=-1}^{j-3} 2^{kt} \norm{a}_{B^{-t}_{\infty,\infty}} \\
+        &\le C_t\, 2^{jt} \norm{a}_{B^{-t}_{\infty,\infty}}.
+      \end{align*}}
+      Multiply by \( 2^{j(s - t)} \norm{\Delta_j u}_{L^p} \): the \( 2^{jt} \) cancels \( 2^{-jt} \), giving
+      {\scriptsize
+      \[
+        \norm{T_a u}_{B^{s - t}_{p,q}} \le C_{n,s,t} \norm{a}_{B^{-t}_{\infty,\infty}} \norm{u}_{B^s_{p,q}}.
+      \]}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Look how wildly asymmetric those bounds are! The paraproduct T a u preserves the exact regularity s of u whenever a is merely bounded, regardless of whether s is positive or negative. And if a is even rougher—say in B minus t infinity infinity for t positive—we simply lose exactly t derivatives from u. Not a single smoothness hypothesis on a is required for the left-hand bound!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Proving the Remainder Bound (Why s1 + s2 > 0)
+%% -------------------------------------------------------------------------
+\begin{frame}{Proving the Remainder Bound: Why \texorpdfstring{\( s_1 + s_2 > 0 \)}{s1 + s2 > 0}}{Act II\@: Ball Support + Geometric Series}
+{\small
+Unlike the paraproduct, each resonant term \( (\Delta_j a)(\Delta_k u) \) with \( \abs{j - k} \le 1 \) is supported in a \textbf{ball} \( B(0, C 2^j) \) \textemdash{} not an annulus!
+So \( \Delta_\ell \) kills terms with \( j < \ell - N_0 \), while \emph{all arbitrarily high frequencies} \( j \ge \ell - N_0 \) survive!
+}\par\vspace{0.16cm}
+\begin{botgedef}{Exact Geometric-Series Estimate}
+  Let \( 1/p = 1/p_1 + 1/p_2 \le 1 \) and \( 1/q = \min(1, 1/q_1 + 1/q_2) \).
+  By H\"older in \( L^{p_1} \times L^{p_2} \to L^p \),
+  \[
+    2^{\ell(s_1 + s_2)} \norm{\Delta_\ell R(a, u)}_{L^p}
+    \le C \sum_{j \ge \ell - N_0} \sum_{\abs{k - j} \le 1}
+        \underbrace{2^{(\ell - j)(s_1 + s_2)}}_{\text{exponential decay!}}
+        \bigl(2^{j s_1} \norm{\Delta_j a}_{L^{p_1}}\bigr)
+        \bigl(2^{k s_2} \norm{\Delta_k u}_{L^{p_2}}\bigr).
+  \]
+  Because \( s_1 + s_2 > 0 \), the sequence \( m \mapsto 2^{-m(s_1 + s_2)} \mathbf{1}_{m \ge -N_0} \) lies in \( \ell^1(\Z) \)!
+  Apply \textbf{H\"older} in \( j \) to land in \( \ell^1 \) (or \( \ell^q \)), then \textbf{Young on \( \Z \)} (Theorem~0.2~(1))!
+\end{botgedef}
+\botgenote{Memorize that contrast: for paraproducts, both inequalities j at most l plus N0 and j at least l minus N0 hold, so no sign condition on s is needed. For the remainder, only j at least l minus N0 holds, so the convolution kernel in l minus j decays toward minus infinity only when s1 plus s2 is strictly positive!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Tame Product Law & Banach Algebra (s > n/p)
+%% -------------------------------------------------------------------------
+\begin{frame}{Tame Product Law and Banach Algebras}{Act II\@: Putting All Three Pieces Together}
+{\small
+When \( s > 0 \), we have \( s + 0 = s > 0 \), so the remainder \( R(a, u) \) maps \( L^\infty \times B^s_{p,q} \to B^s_{p,q} \) (wait: use \( B^0_{\infty,\infty} \hookleftarrow L^\infty \)!):
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Tame Product Estimate (\( s > 0 \))}
+      Summing \( T_a u \), \( T_u a \), and \( R(a, u) \) gives
+      {\scriptsize
+      \[
+        \norm{a u}_{B^s_{p,q}}
+        \le C\bigl(\norm{a}_{L^\infty} \norm{u}_{B^s_{p,q}}
+                 + \norm{a}_{B^s_{p,q}} \norm{u}_{L^\infty}\bigr).
+      \]}
+      Notice it is \textbf{linear} in the high norm \( \norm{\cdot}_{B^s_{p,q}} \): this ``tame'' structure prevents explosive growth in nonlinear bootstraps!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Banach Algebra (\( s > n/p \))}
+      By Sobolev\textendash{}Besov embedding (\textbf{Theorem~2.2~(2)}), \( s > n/p \) implies
+      \[
+        \norm{u}_{L^\infty(\T^n)} \le C \norm{u}_{B^s_{p,q}(\T^n)}!
+      \]
+      Plugging that into the tame estimate yields
+      \[
+        \norm{a u}_{B^s_{p,q}} \le C \norm{a}_{B^s_{p,q}} \norm{u}_{B^s_{p,q}}!
+      \]
+      Thus \( B^s_{p,q}(\T^n) \) is a \textbf{Banach algebra} whenever \( s > n/p \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Remind students of the Sobolev-Besov plane from Lecture 7! That shaded upper region above s = n/p is literally where the Banach algebra property lives—and notice how easily it fell out of the tame product law!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Verified Capstone -- Theorem 4.1
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Bony Paraproduct \& Remainder}{Act III\@: Theorem 4.1}
+\begin{botgetheorem}{Theorem 4.1 \textemdash{} Bony Decomposition, Paraproduct \& Remainder}{Paradifferential.thm\_bony\_decomposition\_paraproduct}
+For \( a, u \in \D'(\T^n) \), write \( T_a u \coloneqq \sum_{j=2}^\infty (S_{j-2} a)(\Delta_j u) \) and \( R(a, u) \coloneqq \sum_{\abs{j - k} \le 1} (\Delta_j a)(\Delta_k u) \), so \( a u = T_a u + T_u a + R(a, u) \). Let \( 1 \le p, q \le \infty \), \( s \in \R \), and \( t > 0 \).
+\begin{enumerate}\setlength{\itemsep}{4.5pt}
+  \item \textbf{Paraproduct bounds.} \( T : L^\infty \times B^s_{p,q} \to B^s_{p,q} \) and \( T : B^{-t}_{\infty,\infty} \times B^s_{p,q} \to B^{s-t}_{p,q} \) are bounded.
+  \item \textbf{Remainder bound.} Whenever \( s_1 + s_2 > 0 \), \( R : B^{s_1}_{p_1, q_1} \times B^{s_2}_{p_2, q_2} \to B^{s_1 + s_2}_{p,q} \) is bounded with \( 1/p = 1/p_1 + 1/p_2 \le 1 \) and \( 1/q = \min(1, 1/q_1 + 1/q_2) \).
+  \item \textbf{Product and algebra laws.} For \( s > 0 \), \( \norm{a u}_{B^s_{p,q}} \le C(\norm{a}_{L^\infty} \norm{u}_{B^s_{p,q}} + \norm{a}_{B^s_{p,q}} \norm{u}_{L^\infty}) \). When \( s > n/p \), \( B^s_{p,q}(\T^n) \) is a Banach algebra.
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 4.1 is audited in BotgeAnalysis3Lean under Paradifferential.thm\_bony\_decomposition\_paraproduct. In Lecture 14, this single theorem will immediately explain rough-mask modulation and Moser closure of Porter-Duff compositing.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Telescoping Smooth Nonlinearities F(u)
+%% -------------------------------------------------------------------------
+\begin{frame}{Smooth Nonlinearities: The Meyer\textendash{}Bony Telescoping Formula}{Act II\@: Entering Paralinearization}
+{\small
+Now let \( F \in C^\infty(\R^d, \R) \) with \( F(0) = 0 \), and let \( u = (u_1, \dots, u_d) \in {(L^\infty \cap B^s_{p,q})}^d \) (\( s > 0 \)).
+How do we analyze \( F(u) \) in frequency space when \( F \) is not a polynomial?
+\textbf{Telescope across dyadic smoothings \( S_j u \)}!
+}\par\vspace{0.16cm}
+\begin{botgedef}{The Exact Fundamental-Theorem-of-Calculus Telescoping}
+  Because \( S_0 u \) is smooth and \( S_j u \to u \) as \( j \to \infty \), write
+  \[
+    F(u) = F(S_0 u) + \sum_{j=0}^\infty \bigl(F(S_{j+1} u) - F(S_j u)\bigr).
+  \]
+  Since \( S_{j+1} u - S_j u = \Delta_j u \), apply the fundamental theorem of calculus to each increment:
+  \[
+    F(S_{j+1} u) - F(S_j u) = \sum_{\ell=1}^d m_{j,\ell}(x)\, \Delta_j u_\ell(x),
+    \qquad
+    m_{j,\ell}(x) \coloneqq \int_0^1 \partial_\ell F\bigl(S_j u(x) + \tau \Delta_j u(x)\bigr)\, d\tau!
+  \]
+\end{botgedef}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{\textbf{Watch what happens next:} \( F(u) \) looks just like a sum of terms \( m_{j,\ell} \cdot \Delta_j u_\ell \), nearly identical to the paraproduct \( \sum_\ell T_{\partial_\ell F(u)} u_\ell \)!}}
+\botgenote{Memorize Meyer's telescoping identity! It turns ANY smooth nonlinearity F into a series of linear multiplications by m j l acting on the dyadic shell Delta j u l. First we use Faa di Bruno to bound m j l and prove Moser composition; then we compare m j l with S j minus 2 of partial l F of u to gain r full derivatives in Bony's paralinearization!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Moser Composition via Faa di Bruno
+%% -------------------------------------------------------------------------
+\begin{frame}{Moser Composition via Fa\`a di Bruno}{Act II\@: Theorem 4.2~(2)}
+{\small
+Why does \( F(u) \) stay in \( B^s_{p,q}(\T^n) \) whenever \( u \in L^\infty \cap B^s_{p,q} \) (\( s > 0 \)) \textemdash{} with a bound \textbf{linear} in \( \norm{u}_{B^s_{p,q}} \)?
+}\par\vspace{0.18cm}
+\begin{botgedef}{Controlling \( \Delta_k \bigl(m_{j,\ell} \Delta_j u_\ell\bigr) \) for Low and High \( k \)}
+  Fix an integer \( N > s \). Differentiate \( w_{j,\tau} \coloneqq S_j u + \tau \Delta_j u \) by \textbf{Fa\`a di Bruno's rule}:
+  \[
+    \partial^\alpha \bigl(\partial_\ell F(w_{j,\tau})\bigr)
+    = \sum_{\text{partitions } \beta_1 + \cdots + \beta_m = \alpha}
+      c_\beta (D^{m+1} F)(w_{j,\tau})\, (\partial^{\beta_1} w_{j,\tau}) \cdots (\partial^{\beta_m} w_{j,\tau}).
+  \]
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{Uniform \( L^\infty \) bound:} \( \norm{w_{j,\tau}}_{L^\infty} \le C \norm{u}_{L^\infty} \) controls \( (D^{m+1} F)(w_{j,\tau}) \) inside a fixed compact ball!
+    \item \textbf{Bernstein on each factor:} \( \norm{\partial^{\beta_i} w_{j,\tau}}_{L^\infty} \le C\, 2^{j \abs{\beta_i}} \norm{u}_{L^\infty} \), so \( \norm{\partial^\alpha m_{j,\ell}}_{L^\infty} \le C_N(\norm{u}_{L^\infty})\, 2^{j \abs{\alpha}} \)!
+    \item \textbf{Reverse Bernstein (Theorem~1.2~(2)) for \( k > j \):}
+      \( \norm{\Delta_k(m_{j,\ell} \Delta_j u_\ell)}_{L^p} \le C\, 2^{-kN} \norm{D^N(m_{j,\ell} \Delta_j u_\ell)}_{L^p} \le C'\, 2^{-(k-j)N} \norm{\Delta_j u_\ell}_{L^p} \)!
+  \end{itemize}
+\end{botgedef}
+\botgenote{Look at that payoff of Reverse Bernstein from Lecture 5! For high shells k greater than j, pulling N derivatives onto the product costs 2 to the jN, while inverting them on shell k pays back 2 to the minus kN. Because N exceeds s, the factor 2 to the minus k minus j times N minus s is exponentially summable!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Bony's Paralinearization (+r Regularity Gain!)
+%% -------------------------------------------------------------------------
+\begin{frame}{Bony's Paralinearization: Gaining \texorpdfstring{\( r \)}{r} Full Derivatives}{Act II\@: Theorem 4.2~(1)}
+{\small
+Now assume in addition that \( u \in C_*^r(\T^n) \) for some \( r > 0 \).
+Compare the telescoping sum \( F(u) = F(S_0 u) + \sum_{j, \ell} m_{j,\ell} \Delta_j u_\ell \) against the paraproduct \( \sum_\ell T_{\partial_\ell F(u)} u_\ell = \sum_{j \ge 2, \ell} \bigl(S_{j-2} \partial_\ell F(u)\bigr) \Delta_j u_\ell \)!
+}\par\vspace{0.16cm}
+\begin{botgedef}{The Three-Piece Difference \( m_{j,\ell} - S_{j-2} \partial_\ell F(u) \)}
+  Split the coefficient difference into three completely explicit pieces:
+  \begin{align*}
+    m_{j,\ell} - S_{j-2} \partial_\ell F(u)
+    &= \underbrace{\bigl(m_{j,\ell} - \partial_\ell F(S_j u)\bigr)}_{\text{I\@: size } \lesssim \norm{\Delta_j u}_\infty \lesssim 2^{-jr}}
+     + \underbrace{\bigl(\partial_\ell F(S_j u) - \partial_\ell F(u)\bigr)}_{\text{II\@: size } \lesssim \norm{(I - S_j) u}_\infty \lesssim 2^{-jr}} \\
+    &\quad + \underbrace{\bigl((I - S_{j-2}) \partial_\ell F(u)\bigr)}_{\text{III\@: size } \lesssim 2^{-jr} \norm{\partial_\ell F(u)}_{C_*^r}}!
+  \end{align*}
+  Every single piece carries an \textbf{extra factor \( 2^{-jr} \)} (and its \( \alpha \)-th derivative scales like \( 2^{j(\abs{\alpha} - r)} \))!
+  Applying the exact same reverse Bernstein estimate with order \( N > s + r \) lands the remainder squarely in \( B^{s+r}_{p,q}(\T^n) \)!
+\end{botgedef}
+\botgenote{Isn't that one of the crown jewels of modern analysis? The difference between a smooth nonlinear function F of u and its paraproduct linearization T of F prime of u acting on u is strictly smoother than u itself---by an entire r derivatives, where r is the Holder-Zygmund regularity of u! That single gain is what makes Bony's elliptic bootstrap work in Lecture 13.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Verified Capstone -- Theorem 4.2
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Paralinearization \& Moser Composition}{Act III\@: Theorem 4.2}
+\begin{botgetheorem}{Theorem 4.2 \textemdash{} Bony's Paralinearization \& Moser Composition}{Paradifferential.thm\_bony\_paralinearization}
+Let \( F \in C^\infty(\R^d, \R) \) satisfy \( F(0) = 0 \), and let \( s, r > 0 \).
+There exist nondecreasing nonnegative functions \( C_{\mathrm{para}}, C_{\mathrm{moser}} : \R \to \R \) such that for all \( 1 \le p, q \le \infty \) and all \( u = (u_1, \dots, u_d) \in {(L^\infty(\T^n, \R))}^d \):
+\begin{enumerate}\setlength{\itemsep}{5.5pt}
+  \item \textbf{Paralinearization.} If \( u_\ell \in B^s_{p,q}(\T^n) \cap C_*^r(\T^n) \) for all \( \ell \), then
+    \[
+      \norm{F(u) - \sum_{\ell=1}^d T_{\partial_\ell F(u)} u_\ell}_{B^{s+r}_{p,q}(\T^n)}
+      \le C_{\mathrm{para}}(\norm{u}_{C_*^r(\T^n)}) \sum_{\ell=1}^d \norm{u_\ell}_{B^s_{p,q}(\T^n)}.
+    \]
+  \item \textbf{Moser composition.} If \( u_\ell \in B^s_{p,q}(\T^n) \) for all \( \ell \), then
+    \[
+      \norm{F(u)}_{B^s_{p,q}(\T^n)}
+      \le C_{\mathrm{moser}}(\norm{u}_{L^\infty(\T^n)}) \sum_{\ell=1}^d \norm{u_\ell}_{B^s_{p,q}(\T^n)}.
+    \]
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 4.2 is audited in BotgeAnalysis3Lean under Paradifferential.thm\_bony\_paralinearization. Notice how the hypothesis on u for paralinearization requires only C star r—not W r infinity—which matches non-integer Holder regularity effortlessly!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Concrete Example -- F(u) = u^2 and Chain Rule
+%% -------------------------------------------------------------------------
+\begin{frame}{Sanity Check: Paralinearizing \texorpdfstring{\( F(u) = u^2 \)}{F of u = u squared}}{Act III\@: Connecting Theorems 4.1 \& 4.2}
+{\small
+Test Theorem~4.2 on the simplest nonlinearity imaginable: \( F(u) = u^2 \), where \( F'(u) = 2u \)!
+}\par\vspace{0.2cm}
+\begin{botgedef}{Two Lines of Bony Algebra}
+  By \textbf{Theorem~4.1}, expand \( u^2 = u \cdot u \):
+  \[
+    u^2 = T_u u + T_u u + R(u, u) = 2 T_u u + R(u, u) = T_{F'(u)} u + R(u, u)!
+  \]
+  So for \( F(u) = u^2 \), the paralinearization error is \emph{literally} the resonant term \( R(u, u) \)!
+  By Theorem~4.1~(2), if \( u \in B^s_{p,q} \cap C_*^r \) (\( s, r > 0 \)), then \( R(u, u) \in B^{s+r}_{p,q} \) \textemdash{} matching Theorem~4.2~(1) down to the exact exponent \( s + r \)!
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Note the striking parallel to calculus: \( d(u^2) = 2u\, du \) holds up to \( O({(du)}^2) \); Bony's version \( u^2 = T_{2u} u + R(u, u) \) replaces the infinitesimal error by a frequency-space remainder gaining \( r \) derivatives!}}
+\botgenote{Whenever a general theorem looks intimidating, test it on u squared. For u squared, Bony's paralinearization error is literally the resonant remainder R of u and u, and our theorem recovers the exact same s + r gain!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Using Lean 4 in Practice
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Six Modules for Bony \& Moser}{Formalization View}
+{\footnotesize
+The first six modules of \texttt{BotgeAnalysis3Lean.Paradifferential} carry today's two theorems:
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgelean}{Module Layout for Lecture 11}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
+        \toprule
+        \textbf{Lean Module} & \textbf{Key Role} \\
+        \midrule
+        \texttt{BonyParaproductCore} & Support \& Young sums \\
+        \texttt{BonyParaproduct} & Theorem~4.1 \\
+        \texttt{MultivariateCalculus} & Chain rule on \( \R^d \) \\
+        \texttt{MoserCalculus} & Fa\`a di Bruno bounds \\
+        \texttt{MoserComposition} & Theorem~4.2~(2) \\
+        \texttt{Paralinearization} & Three-piece gain \( s + r \) \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{Isolating Fa\`a di Bruno}
+      Keeping multivariate derivative bookkeeping inside \texttt{MultivariateCalculus.lean} and \texttt{MoserCalculus.lean} stops combinatorial partition sums from spilling into \texttt{Paralinearization.lean}!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Notice how clean the modular boundary is. In any nonlinear PDE formalization, the Fa\`a di Bruno chain rule is pure multivariate calculus; isolating it keeps the Littlewood-Paley files focused strictly on frequency localization and Bernstein estimates.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 14: Problem Set 11 & Bridge to Lecture 12
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 11 \& Bridge to Lecture 12}{Closing}
+\begin{botgedef}{Problem Set 11 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Exact paraproduct support.} Using \( \supp \chi \subseteq B(0, 4/3) \) and \( \supp \varphi \subseteq \{ 3/4 \le \abs{\xi} \le 8/3 \} \), verify the explicit annulus containing \( \supp \widehat{(S_{j-2} a)(\Delta_j u)} \) for all \( j \ge 2 \).
+    \item \textbf{Paralinearizing \( u^3 \).} Use Bony's decomposition twice to write \( u^3 = T_{3 u^2} u + E \), and verify directly that \( E \in B^{s+r}_{p,q} \) whenever \( u \in B^s_{p,q} \cap C_*^r \) (\( s, r > 0 \)).
+    \item \textbf{Non-zero \( F(0) \).} Explain why removing the hypothesis \( F(0) = 0 \) from Theorem~4.2~(2) still preserves \( F(u) \in B^s_{p,q}(\T^n) \) on the compact torus \( \T^n \) (even though it fails on \( \R^n \)).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{Paradifferential/BonyParaproduct.lean} and \texttt{Paralinearization.lean}; trace how reverse Bernstein of order \( N > s + r \) produces the \( B^{s+r}_{p,q} \) remainder bound.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 12: Rough Symbols \( \Gamma^m_r(\T^n) \) \& Symbolic Calculus}
+  Bony's paraproduct \( T_a u \) handles coefficients \( a(x) \) independent of \( \xi \).
+  To solve second-order nonlinear PDEs, we need \emph{differential} operators with rough coefficients \( a(x, \xi) \in \Gamma^m_r(\T^n) \) \textemdash{} complete with composition \( a \#_r b \), adjoints \( a^{*_r} \), and commutators (\texttt{thm:book-paradifferential-calculus})!
+\end{botgebridge}
+\botgenote{Next week we generalize Bony's paraproduct from scalar functions of x to rough-coefficient symbols of x and xi, setting the stage for Bony's nonlinear elliptic regularity capstone in Lecture 13.}
+\end{frame}
+
+\end{document}

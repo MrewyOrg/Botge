@@ -197,6 +197,7 @@ macOS and Windows hosts; inside Linux sandboxes, `mobile` covers Android checks 
 | Proofs      | `.venv/bin/botge-dev proofs orbital`    | Lean, spec, SymPy/Z3, mpmath, Rust, TeX |
 | Proofs      | `.venv/bin/botge-dev proofs pqc`        | Lean, spec, SymPy/Z3, Rust, TeX         |
 | LaTeX       | `.venv/bin/botge-dev quality latex`     | ChkTeX, LaCheck, dark/light builds      |
+| Lectures    | `.venv/bin/botge-dev quality lectures`  | Beamer dark PPTX builds & OOXML audit   |
 | Rego        | `regal lint . --format github`          | Rego policy lint                        |
 
 All `botge-dev proofs` commands accept `--paranoid` to export the transitive owned Lean cone with
@@ -208,8 +209,10 @@ All `botge-dev proofs` commands accept `--paranoid` to export the transitive own
 For fast local loops, `proofs core` accepts `--only <stage>` (`lean`, `tickets`, `catalog`,
 `control`), `rust static`, `rust coverage`, `rust stable`, and `rust miri` accept
 `-p/--package <crate>` (repeatable), `quality latex` accepts `--only <vertical|stem|.tex>`
-(repeatable) and `--skip-christmas`, and `quality python` accepts `--only <group>` (`tooling`,
-`analysis`, `quantum`, `chemistry`, `robotics`, `orbital`, `pqc`).
+(repeatable) and `--skip-christmas`, `quality lectures` accepts `--only <vertical>` (repeatable,
+e.g. `analysis3`, `analysis2`, `quantum`), `-l/--lecture`, `-v/--variant` (`dark` default, optional
+`light`, `christmas`, `all`), `--out-dir`, and `--audit`, and `quality python` accepts
+`--only <group>` (`tooling`, `analysis`, `quantum`, `chemistry`, `robotics`, `orbital`, `pqc`).
 
 Rust tests build on both toolchains. Nightly-only pieces are scoped explicitly: `#[bench]`
 benchmarks sit behind the `nightly-bench` feature of `botge` (which `rust static`, `rust coverage`

@@ -139,3 +139,13 @@ oras pull ghcr.io/mrewyorg/botge-papers:latest
 sha256sum -c botge-papers-SHA256SUMS
 gh attestation verify botge-quantum.pdf --repo MrewyOrg/Botge
 ```
+
+The 14-lecture _Analysis Book Three_ dark `.pptx` deck series (with editable speaker notes,
+`botge-lectures-SHA256SUMS`, and `botge-lectures.intoto.jsonl`) is published separately to
+`ghcr.io/mrewyorg/botge-lectures` (tagged `sha-<12>`, `X.Y.Z`, and `latest`):
+
+```sh
+oras pull ghcr.io/mrewyorg/botge-lectures:latest
+sha256sum -c botge-lectures-SHA256SUMS
+gh attestation verify analysis3-lecture-01-leaving-l2.pptx --repo MrewyOrg/Botge
+```

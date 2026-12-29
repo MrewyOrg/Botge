@@ -1,0 +1,336 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 12 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 12: Rough-Coefficient Symbols and Paradifferential Calculus},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 12 covering Metivier spatial regularity, Gamma m r symbol classes, elementary-symbol quantization, truncated composition, formal adjoints, commutators, and Lean 4 formalization},%
+  pdfkeywords={paradifferential calculus, Metivier space, symbol class, elementary symbol, composition, adjoint, commutator, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Op}{\operatorname{Op}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Rough-Coefficient Symbols \texorpdfstring{\( \Gamma^m_r(\T^n) \)}{Gamma m r on Tn}\\and Paradifferential Symbolic Calculus}
+\subtitle{Lecture 12 of 14 \textemdash{} Building the Algebra That Inverts Nonlinear PDEs}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 12, the algebraic heart of Part IV\@. Last week Bony's paraproduct handled rough scalar coefficients independent of frequency. Today we generalize to full symbols depending on both position x and frequency xi, with only finite spatial regularity r. Using an ingenious 8-periodic Fourier expansion trick, we prove mapping, composition, adjoint, and commutator theorems for the toroidal Gamma m r calculus.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Motivation & The Integer Trap
+%% -------------------------------------------------------------------------
+\begin{frame}{From Smooth Pseudodifferential to Rough Paradifferential}{Act I\@: Why \texorpdfstring{\( M^r(\T^n) \)}{Mr on Tn} Splits at Integers}
+{\small
+Classical pseudodifferential calculus demands \( C^\infty \) coefficients in \( x \).
+When we paralinearize a nonlinear elliptic PDE \( F(x, u, \nabla u, D^2 u) = f \) with \( u \in B^{2+r}_{\infty,\infty} \), the resulting symbol \( a(x, \xi) = \sum_{j,k} \frac{\partial F}{\partial p_{jk}}(\cdots) {(i\xi_j)}{(i\xi_k)} \) only has \textbf{finite spatial regularity \( r > 0 \)}!
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{M\'etivier's Spatial Class \( M^r(\T^n) \)}
+      For \( r > 0 \) (following M\'etivier~2008, Def.\ 5.1.1):
+      {\scriptsize
+      \[
+        M^r(\T^n) \coloneqq \begin{cases}
+          W^{k,\infty}(\T^n), & r = k \in \N, \\
+          C_*^r(\T^n) = B^r_{\infty,\infty}(\T^n), & r \notin \N.
+        \end{cases}
+      \]}
+      And define the \textbf{residual regularity}:
+      \[
+        r_{\mathrm{res}} \coloneqq r - (\lceil r \rceil - 1) \in \lpar 0, 1\rbrack.
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Remember Lecture 8's Trap!}
+      At \( r = 1 \), the Weierstrass series lies in \( C_*^1(\T) \setminus W^{1,\infty}(\T) \): it has \emph{no bounded first derivative}!
+      \vspace{0.08cm}
+      Taylor expansion of order \( \lceil r \rceil \) needs \( \partial_x^\alpha a \in L^\infty \) for \( \abs{\alpha} < r \).
+      Switching to \( W^{k,\infty} \) at integers avoids the counterexample completely!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Look how Lecture 8 paid off four weeks later! Because M r uses W k infinity at integers and Holder-Zygmund C star r away from integers, Taylor's formula in x works cleanly for every single positive real number r. Also notice the residual regularity r res: if r is 2.3, then ceil of r is 3 and r res is 0.3; if r is 2, then ceil of r is 2 and r res is 1!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Symbol Class Gamma^m_r and Toroidal Quantization
+%% -------------------------------------------------------------------------
+\begin{frame}{Symbol Class \texorpdfstring{\( \Gamma^m_r(\T^n) \)}{Gamma m r} and Quantization \texorpdfstring{\( T_a \)}{Ta}}{Act I\@: Physical-Frequency Definition}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Symbol Class \( \Gamma^m_r(\T^n) \)}
+      A symbol \( a : \T^n \times \R^n \to \C \) lies in \( \Gamma^m_r(\T^n) \) if \( \xi \mapsto a(\cdot, \xi) \in M^r(\T^n) \) is smooth on \( \{ \abs{\xi} > 1/4 \} \) with finite seminorms
+      {\scriptsize
+      \begin{align*}
+        M^m_{r,\beta}(a)
+        &\coloneqq \sup_{\abs{\xi} \ge 1/2} {\langle \xi \rangle}^{\abs{\beta} - m} \\
+        &\qquad\times \norm{\partial_\xi^\beta a(\cdot, \xi)}_{M^r(\T^n)} < \infty
+      \end{align*}}
+      for every multi-index \( \beta \in \N^n \).
+      (Note: \( m \) is the differential order; \( r \) is the spatial smoothness!)
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Toroidal Paradifferential Quantization}
+      Using physical frequency \( \xi = 2\pi k \), define
+      {\scriptsize
+      \[
+        \Op(b) v(x) \coloneqq \sum_{k \in \Z^n} b(x, 2\pi k)\, \widehat{v}(k)\, e^{2\pi i k \cdot x},
+      \]}
+      \[
+        T_a u \coloneqq \sum_{j=2}^\infty \Op(S_{j-2}^x a)(\Delta_j u)!
+      \]
+      Here \( S_{j-2}^x \) smooths \emph{only in the \( x \)-variable}, keeping every low-high frequency interaction strictly inside an annulus around \( 2^j \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{\textbf{Sanity check:} When \( a = a(x) \) is independent of \( \xi \), \( \Op(S_{j-2}^x a)(\Delta_j u) = (S_{j-2} a)(\Delta_j u) \), so \( T_a u \) reduces \emph{identically} to Bony's paraproduct from Lecture~11!}}
+\botgenote{Notice why we only test abs xi at least 1/2 in the seminorms: the quantization T a starts at j = 2, where the physical frequency xi = 2 pi k has modulus well above 1/2, so behavior at xi = 0 never enters! And when a does not depend on xi, T a is literally Bony's paraproduct.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: The Elementary-Symbol Trick (8-Periodic Fourier Series!)
+%% -------------------------------------------------------------------------
+\begin{frame}{The Elementary-Symbol Trick: Mapping \texorpdfstring{\( B^s_{p,q} \to B^{s-m}_{p,q} \)}{B s p q to B s-m p q}}{Act II\@: Theorem 4.3~(1)}
+{\small
+How do we reduce a general symbol \( a(x, \xi) \) to the scalar paraproduct \( T_{a(x)} u \) we already bounded in Lecture~11?
+\textbf{Expand the \( \xi \)-dependence in a Fourier series on each dyadic shell!}
+}\par\vspace{0.14cm}
+\begin{botgedef}{8-Periodic Fourier Expansion on the Cube \( {[-4, 4]}^n \)}
+  For each shell \( j \ge 2 \), rescale \( \zeta \coloneqq 2^{-j} \xi \). The fattened bump \( \widetilde{\varphi}(\zeta) \) is supported inside \( \{ 3/8 \le \abs{\zeta} \le 16/3 \} \subset {(-4, 4)}^n \)!
+  Expand \( b_j(x, \zeta) \coloneqq 2^{-jm} (S_{j-2}^x a)(x, 2^j \zeta)\, \widetilde{\varphi}(\zeta) \) as an \textbf{\( 8 \)-periodic Fourier series} in \( \zeta \):
+  \[
+    b_j(x, \zeta) = \sum_{\ell \in \Z^n} c_{j,\ell}(x)\, e^{i \frac{\pi}{4} \ell \cdot \zeta},
+    \qquad
+    c_{j,\ell}(x) \coloneqq 8^{-n} \int_{{[-4, 4]}^n} b_j(x, \zeta)\, e^{-i \frac{\pi}{4} \ell \cdot \zeta}\, d\zeta.
+  \]
+  Acting on \( \Delta_j u \) turns \( e^{i \frac{\pi}{4} \ell \cdot 2^{-j} D} \) into a pure \textbf{spatial translation} \( x \mapsto x + 2^{-j} \frac{\pi}{4} \ell \)!
+  Integrating by parts \( N = n + 2 \) times in \( \zeta \) yields \( \norm{c_{j,\ell}}_{L^\infty} \le C {\langle \ell \rangle}^{-(n+2)} \sum_{\abs{\beta} \le n+2} M^m_{r,\beta}(a) \), which is \textbf{summable in \( \ell \in \Z^n \)}!
+\end{botgedef}
+\botgenote{This is one of my favorite tricks in all of paradifferential calculus! Because the shell sits inside the cube minus 4 to 4, an 8-periodic Fourier expansion in frequency turns every symbol into a rapidly converging sum of scalar functions times spatial translations! Since translations preserve Lp norms identically, Bony's paraproduct bound applies term by term—requiring only n + 2 derivatives in xi!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Overview of the Four Symbolic Rules
+%% -------------------------------------------------------------------------
+\begin{frame}{The Four Pillars of \texorpdfstring{\( \Gamma^m_r(\T^n) \)}{Gamma m r} Symbolic Calculus}{Act II\@: Visual Map}
+\begin{center}
+\begin{tikzpicture}[
+  cbox/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.8pt,
+    text width=4.8cm, minimum height=1.22cm,
+    align=center, font=\scriptsize, inner sep=4.5pt
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.85pt}
+]
+  \node[cbox] (m) at (0, 1.05) {\textbf{\textcolor{BotgeAccent}{1. Mapping (\( \abs{\beta} \le n + 2 \))}}\\\( T_a : B^s_{p,q} \to B^{s-m}_{p,q} \)\\even under \( L^\infty \) spatial seminorm!};
+  \node[cbox] (c) at (6.0, 1.05) {\textbf{\textcolor{BotgeAccent}{2. Composition \( a \#_r b \)}}\\\( T_a T_b - T_{a \#_r b} : B^s_{p,q} \to B^{s - m_1 - m_2 + r}_{p,q} \)\\symbol lands in \( \Gamma^{m_1 + m_2}_{r_{\mathrm{res}}}(\T^n) \)};
+  \node[cbox] (a) at (0, -0.95) {\textbf{\textcolor{BotgeWarn}{3. Formal Adjoint \( a^{*_r} \)}}\\\( {(T_a)}^* - T_{a^{*_r}} : H^s \to H^{s - m + r} \)\\exact \( L^2 \) Parseval duality on \( C^\infty \)};
+  \node[cbox, draw=BotgeWarn, fill=BotgeRoseSurface] (k) at (6.0, -0.95) {\textbf{\textcolor{BotgeMark}{4. Commutator \( [T_a, T_b] \)}}\\\( [T_a, T_b] : B^s_{p,q} \to B^{s - m_1 - m_2 + \min(1, r)}_{p,q} \)\\principal terms \( ab - ba \) cancel!};
+  \draw[arr] (m) -- (c);
+  \draw[arr] (m) -- (a);
+  \draw[arr] (c) -- (k);
+\end{tikzpicture}
+\end{center}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{\textbf{Remember the scaling law:} every time you differentiate \( b \) once in \( x \), you spend \( 1 \) derivative of \( M^r \) regularity (dropping \( r \mapsto r - 1 \)) and gain \( 1 \) order of \( \xi \)-decay from \( \partial_\xi a \)! Stopping at \( \abs{\alpha} < r \) leaves \( r_{\mathrm{res}} = r - (\lceil r \rceil - 1) \in \lpar 0, 1\rbrack \).}}
+\botgenote{Draw this four-box map so students remember every gain at a glance. Mapping loses m derivatives (just like a classical differential operator of order m). Composition and adjoint both match the classical Kohn-Nirenberg expansion truncated strictly below r, with an error gaining a full r derivatives! And the commutator cancels the leading pointwise product a b minus b a, gaining min of 1 and r.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Composition Formula & Taylor Expansion in Frequency
+%% -------------------------------------------------------------------------
+\begin{frame}{Composition \texorpdfstring{\( a \#_r b \)}{a sharp r b}: Balancing Order vs.\ Smoothness}{Act II\@: Theorem 4.3~(2)}
+{\small
+When \( T_a \) acts on \( T_b u \), the low frequency \( \eta = 2\pi k_{\mathrm{low}} \) of \( b(x, \xi) \) shifts the frequency argument of \( a(x, \xi) \) from \( \xi \) to \( \xi + \eta \)!
+Notice that \( \abs{\eta} \ll \abs{\xi} \) because both operators smooth coefficients by \( S_{j-2}^x \)!
+}\par\vspace{0.16cm}
+\begin{botgedef}{Taylor Expansion of Order \( K \coloneqq \lceil r \rceil \) in \( \eta \)}
+  Expand \( a(x, \xi + \eta) \) around \( \xi \) up to order \( K - 1 \):
+  \[
+    a(x, \xi + \eta)
+    = \sum_{\abs{\alpha} < K} \frac{1}{\alpha!}\, \partial_\xi^\alpha a(x, \xi)\, \eta^\alpha
+    + \text{Remainder}_K(x, \xi, \eta).
+  \]
+  Since \( \eta^\alpha e^{2\pi i k_{\mathrm{low}} \cdot x} = i^{-\abs{\alpha}} \partial_x^\alpha e^{2\pi i k_{\mathrm{low}} \cdot x} \), the finite sum is \textbf{literally}
+  \[
+    (a \#_r b)(x, \xi) \coloneqq \sum_{\abs{\alpha} < r} \frac{1}{i^{\abs{\alpha}} \alpha!}\, \partial_\xi^\alpha a(x, \xi)\, \partial_x^\alpha b(x, \xi) \in \Gamma^{m_1 + m_2}_{r_{\mathrm{res}}}(\T^n)!
+  \]
+  \textbf{The remainder balance:} \( \text{Remainder}_K \) gains order \( -K \) from \( \partial_\xi^K a \) and spends \( K - r \) derivatives on \( S_{j-2}^x b \in M^r \) (Wait: \( \abs{\eta}^K \norm{\Delta_\ell b}_{L^\infty} \lesssim 2^{\ell(K - r)} \norm{b}_{M^r} \)) \textemdash{} net gain \( K - (K - r) = \mathbf{+r} \)!
+\end{botgedef}
+\botgenote{Watch that miraculous cancellation: K minus the quantity K minus r equals r identically! Because b sits in M r, taking K derivatives of its smoothed low-frequency part costs only 2 to the j times K minus r, while K frequency derivatives of a gain 2 to the minus jK. The integer K equals ceil of r cancels out completely, leaving a pure gain of +r derivatives!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Formal Adjoint & Commutator
+%% -------------------------------------------------------------------------
+\begin{frame}{Formal Adjoint \texorpdfstring{\( a^{*_r} \)}{a star r} and Commutator \texorpdfstring{\( [T_a, T_b] \)}{[Ta, Tb]}}{Act II\@: Theorem 4.3~(3) and (4)}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Formal Adjoint on \( H^s(\T^n) \)}
+      By exact \( L^2 \) Parseval duality on \( C^\infty(\T^n) \), take the adjoint of \( \Op(S_{j-2}^x a) \):
+      \[
+        \langle T_a u, v \rangle_{L^2} = \langle u, T_{a^{*_r}} v \rangle_{L^2} + \langle u, R v \rangle_{L^2},
+      \]
+      where Taylor expansion in \( \eta = 2\pi k_{\mathrm{low}} \) gives
+      \[
+        a^{*_r}(x, \xi) \coloneqq \sum_{\abs{\alpha} < r} \frac{1}{i^{\abs{\alpha}} \alpha!}\, \partial_\xi^\alpha \partial_x^\alpha \overline{a(x, \xi)}.
+      \]
+      And \( {(T_a)}^* - T_{a^{*_r}} : H^s \to H^{s - m + r} \) is bounded!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Commutator Gain \( \min(1, r) \)}
+      Subtract the two composition expansions:
+      \[
+        T_a T_b - T_b T_a
+        = T_{a \#_r b - b \#_r a} + \underbrace{(R_{a, b} - R_{b, a})}_{\text{order } m_1 + m_2 - r}.
+      \]
+      The \( \alpha = 0 \) terms \( a b \) and \( b a \) \textbf{cancel identically} (scalar symbols commute!).
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item If \( r \le 1 \): no \( \alpha = 1 \) term exists, so \( a \#_r b = b \#_r a \) and only the \( -r \) remainder survives!
+        \item If \( r > 1 \): the \( \abs{\alpha} = 1 \) Poisson-bracket term has order \( m_1 + m_2 - 1 \)!
+      \end{itemize}
+      Net gain: \( \mathbf{\min(1, r)} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Look at the commutator case split! When r is at most 1, you only keep alpha equal to 0 in the composition formula, so a sharp r b and b sharp r a are literally equal, leaving only the remainder of order m1 plus m2 minus r. When r exceeds 1, the first-order Poisson bracket survives and has order m1 plus m2 minus 1. Together they give min of 1 and r.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Verified Capstone -- Theorem 4.3
+%% -------------------------------------------------------------------------
+\begin{frame}{Verified Capstone: Symbolic Calculus of \texorpdfstring{\( \Gamma^m_r(\T^n) \)}{Gamma m r}}{Act III\@: Theorem 4.3}
+\begin{botgetheorem}{Theorem 4.3 \textemdash{} Symbolic Calculus of \( \Gamma^m_r(\T^n) \)}{Paradifferential.thm\_paradifferential\_calculus}
+Let \( s, m, m_1, m_2 \in \R \), \( r > 0 \), \( r_{\mathrm{res}} \coloneqq r - (\lceil r \rceil - 1) \in \lpar 0, 1\rbrack \), and \( 1 \le p, q \le \infty \).
+\begin{enumerate}\setlength{\itemsep}{3.5pt}
+  \item \textbf{Mapping.} If \( a \in \Gamma^m_r(\T^n) \), then \( T_a : B^s_{p,q} \to B^{s-m}_{p,q} \) is bounded with norm controlled by \( M^m_{r,\beta}(a) \) (\( \abs{\beta} \le n + 2 \)); even \( L^\infty \) spatial seminorms suffice, and \( T_a \) reduces to Bony's paraproduct if \( a = a(x) \).
+  \item \textbf{Composition.} For \( a \in \Gamma^{m_1}_r, b \in \Gamma^{m_2}_r \), \( a \#_r b \in \Gamma^{m_1+m_2}_{r_{\mathrm{res}}} \) and \( T_a T_b - T_{a \#_r b} : B^s_{p,q} \to B^{s - m_1 - m_2 + r}_{p,q} \) is bounded.
+  \item \textbf{Adjoint.} For \( a \in \Gamma^m_r \), \( a^{*_r} \in \Gamma^m_{r_{\mathrm{res}}} \) and \( {(T_a)}^* - T_{a^{*_r}} : H^s \to H^{s - m + r} \) is bounded (exact \( L^2 \) Parseval duality on \( C^\infty \)).
+  \item \textbf{Commutator.} For \( a \in \Gamma^{m_1}_r, b \in \Gamma^{m_2}_r \), \( [T_a, T_b] : B^s_{p,q} \to B^{s - m_1 - m_2 + \min(1, r)}_{p,q} \) is bounded.
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 4.3 is audited in BotgeAnalysis3Lean under Paradifferential.thm\_paradifferential\_calculus. It is the single biggest theorem block in the repository—backed by twelve dedicated Lean modules!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Quick Example -- Commutator [T_a, d_k]
+%% -------------------------------------------------------------------------
+\begin{frame}{Sanity Check: What Does \texorpdfstring{\( [T_a, \partial_k] \)}{[Ta, dk]} Equal?}{Act III\@: Testing the Formula}
+{\small
+Check Theorem~4.3~(2) and~(4) on a differential operator \( b(\xi) = i\xi_k \in \Gamma^1_\infty \) and a scalar function \( a(x) \in \Gamma^0_r \) (\( r > 1 \)):
+}\par\vspace{0.18cm}
+\begin{botgedef}{Checking Exact Signs in \( a \#_r b - b \#_r a \)}
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item \( a(x) \) has no \( \xi \)-dependence, so \( a \#_r (i\xi_k) = a(x) (i\xi_k) \).
+    \item \( b(\xi) = i\xi_k \) has \( \partial_{\xi_j} b = i \delta_{jk} \), so
+      \[
+        (i\xi_k) \#_r a = (i\xi_k) a(x) + \frac{1}{i}\, (i)\, \partial_{x_k} a(x) = a(x)(i\xi_k) + \partial_{x_k} a(x)!
+      \]
+    \item Subtracting gives \( [T_a, \partial_k] = -T_{\partial_k a} + \text{smoothing of order } 1 - r \) \textemdash{} matching the classical product rule \( a(\partial_k u) - \partial_k(a u) = -(\partial_k a) u \)!
+  \end{itemize}
+\end{botgedef}
+\botgenote{Every single factor of i and minus sign agrees with the freshman calculus product rule! Running that one-minute sign check catches convention mistakes instantly.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Twelve Lean Modules -- Architecture at Scale
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: 12 Modules for \texorpdfstring{\( \Gamma^m_r(\T^n) \)}{Gamma m r}}{Formalization View}
+{\footnotesize
+Today's symbolic calculus spans \textbf{12} focused modules in \texttt{BotgeAnalysis3Lean.Paradifferential}:
+}\par\vspace{0.10cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgelean}{Spaces \& Quantization (5 modules)}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
+        \toprule
+        \textbf{Module} & \textbf{Role} \\
+        \midrule
+        \texttt{MetivierSpace} & \( M^r(\T^n) \) piecewise def \\
+        \texttt{MetivierAlgebra} & Product closure of \( M^r \) \\
+        \texttt{ElementarySymbol} & 8-periodic Fourier trick \\
+        \texttt{Symbols} & \( \Gamma^m_r \) seminorms \\
+        \texttt{ParaQuantization} & \( T_a : B^s_{p,q} \to B^{s-m}_{p,q} \) \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgelean}{Composition, Adjoint \& Commutator (7)}
+      {\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.15cm}>{\raggedright\arraybackslash}p{2.35cm}@{}}
+        \toprule
+        \textbf{Modules} & \textbf{Role} \\
+        \midrule
+        \texttt{ParaComposition\{Core,\}} & \( a \#_r b \) \& error \( +r \) \\
+        \texttt{ParaAdjointTaylor} & Taylor exp.\ in \( \eta \) \\
+        \texttt{ParaAdjoint\{Core,\}} & \( a^{*_r} \) \& \( L^2 \) Parseval \\
+        \texttt{SymbolicCalculus\{Core,\}} & Theorem~4.3 bundle \\
+        \bottomrule
+      \end{tabular}}
+    \end{botgelean}
+  \end{column}
+\end{columns}
+\vspace{0.08cm}
+{\scriptsize\textcolor{BotgeMuted}{Every module stays well under the 1{,}500-line ceiling so individual proofs compile quickly and remain easy to read.}}
+\botgenote{Remind students of the architectural lesson we highlight in Lecture 14: splitting heavy theorems into small single-purpose modules keeps compilation fast and isolates the exact spot where each analytic hypothesis—like M r at integers—is consumed.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Problem Set 12 & Bridge to Lecture 13
+%% -------------------------------------------------------------------------
+\begin{frame}{Problem Set 12 \& Bridge to Lecture 13}{Closing}
+\begin{botgedef}{Problem Set 12 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Algebra closure of \( M^r \).} Verify that \( M^r(\T^n) \) is a Banach algebra for every \( r > 0 \), treating integer \( r = k \in \N \) (Leibniz rule in \( W^{k,\infty} \)) and non-integer \( r \notin \N \) (Theorem~4.1~(3) in \( C_*^r \)) separately.
+    \item \textbf{Check \( r_{\mathrm{res}} \) for \( r = 1, 1.5, 2, 2.7 \).} Compute \( \lceil r \rceil \), \( r_{\mathrm{res}} \), and list which multi-indices \( \alpha \) appear in \( a \#_r b \) for each value of \( r \).
+    \item \textbf{Check \( {(a^{*_r})}^{*_r} \).} For a scalar symbol \( a(x) \) and \( r = 1.5 \), compute \( a^{*_r}(x, \xi) \); for a first-order symbol \( a(x, \xi) = i \sum_j a_j(x) \xi_j \) with real \( a_j \in M^{1.5} \), compute \( a^{*_{1.5}}(x, \xi) \).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{Paradifferential/ElementarySymbol.lean} and check how integrating by parts \( n + 2 \) times in \( \zeta \) yields summable Fourier coefficients \( {\langle \ell \rangle}^{-(n+2)} \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 13: Elliptic Parametrices \& Bony's Regularity Theorem}
+  Everything built over twelve weeks converges into the final capstone of Analysis Book Three: inverting elliptic symbols in \( \Gamma^m_r(\T^n) \) via a \textbf{two-sided finite Neumann-series parametrix}, paralinearizing \( F(x, u, \nabla u, D^2 u) = f \), and running Bony's elliptic bootstrap (\texttt{thm:book-elliptic-regularity})!
+\end{botgebridge}
+\botgenote{One more lecture of theory before our Lecture 14 lookout! Next week we finally solve fully nonlinear elliptic PDEs on the torus with low-regularity solutions using everything we built since Lecture 1.}
+\end{frame}
+
+\end{document}
