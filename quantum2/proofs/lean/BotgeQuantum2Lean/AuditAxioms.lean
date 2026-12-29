@@ -52,6 +52,18 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:q2-metaplectic-mehler", [
     `BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler
+  ]),
+  ("thm:q2-free-schrodinger-strichartz", [
+    `BotgeQuantum2Lean.Dynamics.thm_free_schrodinger_strichartz
+  ]),
+  ("thm:q2-kato-rellich-hydrogen", [
+    `BotgeQuantum2Lean.Dynamics.thm_kato_rellich_hydrogen
+  ]),
+  ("thm:q2-trotter-heat-kernel", [
+    `BotgeQuantum2Lean.Dynamics.thm_trotter_heat_kernel
+  ]),
+  ("thm:q2-golden-thompson", [
+    `BotgeQuantum2Lean.Dynamics.thm_golden_thompson
   ])
 ]
 

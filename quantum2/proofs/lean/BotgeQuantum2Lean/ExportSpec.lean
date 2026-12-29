@@ -24,7 +24,11 @@ def specJson : String :=
   "    \"BotgeQuantum2Lean.PhaseSpace.thm_stone_von_neumann\",\n" ++
   "    \"BotgeQuantum2Lean.PhaseSpace.thm_wigner_moyal\",\n" ++
   "    \"BotgeQuantum2Lean.PhaseSpace.thm_bargmann_husimi\",\n" ++
-  "    \"BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler\"\n" ++
+  "    \"BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler\",\n" ++
+  "    \"BotgeQuantum2Lean.Dynamics.thm_free_schrodinger_strichartz\",\n" ++
+  "    \"BotgeQuantum2Lean.Dynamics.thm_kato_rellich_hydrogen\",\n" ++
+  "    \"BotgeQuantum2Lean.Dynamics.thm_trotter_heat_kernel\",\n" ++
+  "    \"BotgeQuantum2Lean.Dynamics.thm_golden_thompson\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:q2-selfadjoint-resolvent\", \"lean\": " ++
@@ -42,7 +46,15 @@ def specJson : String :=
   "    {\"tex\": \"thm:q2-bargmann-husimi\", \"lean\": " ++
     "\"BotgeQuantum2Lean.PhaseSpace.thm_bargmann_husimi\"},\n" ++
   "    {\"tex\": \"thm:q2-metaplectic-mehler\", \"lean\": " ++
-    "\"BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler\"}\n" ++
+    "\"BotgeQuantum2Lean.PhaseSpace.thm_metaplectic_mehler\"},\n" ++
+  "    {\"tex\": \"thm:q2-free-schrodinger-strichartz\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Dynamics.thm_free_schrodinger_strichartz\"},\n" ++
+  "    {\"tex\": \"thm:q2-kato-rellich-hydrogen\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Dynamics.thm_kato_rellich_hydrogen\"},\n" ++
+  "    {\"tex\": \"thm:q2-trotter-heat-kernel\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Dynamics.thm_trotter_heat_kernel\"},\n" ++
+  "    {\"tex\": \"thm:q2-golden-thompson\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Dynamics.thm_golden_thompson\"}\n" ++
   "  ]\n" ++
   "}\n"
 

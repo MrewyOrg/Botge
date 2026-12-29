@@ -17,7 +17,7 @@ certificates**.
 
 ```mermaid
 flowchart LR
-  tex["quantum2/docs/botge-quantum2.tex"] --> lean["BotgeQuantum2Lean (Parts 0–I active)"]
+  tex["quantum2/docs/botge-quantum2.tex"] --> lean["BotgeQuantum2Lean (Parts 0–II active)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> quantum2/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -42,9 +42,15 @@ flowchart LR
   Husimi Gaussian smoothing (`thm:q2-bargmann-husimi`); and extended metaplectic exact sequence
   `1 → 𝕋 → Mpᶜ(2n) → Sp(2n, ℝ) → 1`, global Wigner covariance, Mehler group, Maslov sign `(-1)ⁿ`,
   and harmonic oscillator generator (`thm:q2-metaplectic-mehler`).
-- **Part II — Free Schrödinger Dispersion, Perturbations & Heat Integrals (Planned)**: Fresnel
-  kernel, Strichartz estimates, Hardy–Kato–Rellich, Coulomb hydrogen stability, Trotter–Kato, and
-  Golden–Thompson.
+- **Part II — Free Schrödinger Dispersion, Perturbations & Heat Integrals (Active — 4 labels, 7
+  modules)**: unitary free Schrödinger group, Fresnel kernel, `L¹ → L^∞` and Riesz–Thorin
+  `L^{r'} → L^r` decay, dyadic 1D Hardy–Littlewood–Sobolev, and non-endpoint Strichartz estimates
+  (`thm:q2-free-schrodinger-strichartz`); abstract Kato–Rellich theorem, sharp Hardy inequality on
+  `ℝⁿ` (`n ≥ 3`), infinitesimal Coulomb bound, hydrogen self-adjointness, stability floor `-Z²`, and
+  negative-energy witness (`thm:q2-kato-rellich-hydrogen`); Chernoff's `√k` lemma, unbounded
+  Trotter–Kato for 3D hydrogen, Gaussian heat semigroup, and ultracontractivity
+  (`thm:q2-trotter-heat-kernel`); and Araki–Lieb–Thirring, compound matrices, Weyl log-majorization,
+  and the Golden–Thompson trace inequality (`thm:q2-golden-thompson`).
 - **Part III — Semiclassical Weyl Quantization & Moyal Calculus (Planned)**: Calderón–Vaillancourt,
   stationary phase, Moyal star product, and sharp Gårding inequality via anti-Wick quantization.
 - **Part IV — Trace-Class Integrals & Spectral Asymptotics (Planned)**: Schatten ideals,
@@ -59,7 +65,7 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum2Lean.AuditAxioms.texLabels` and
 `quantum2/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum2_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum2/lectures/` (Lectures 1–6 active in Milestones 1–2).
+`quantum2/lectures/` (Lectures 1–9 active in Milestones 1–3).
 
 ```sh
 uv sync --locked --group dev --group proofs

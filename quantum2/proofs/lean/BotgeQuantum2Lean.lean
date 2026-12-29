@@ -19,6 +19,13 @@ public import BotgeQuantum2Lean.PhaseSpace.WignerTransform
 public import BotgeQuantum2Lean.PhaseSpace.BargmannHusimi
 public import BotgeQuantum2Lean.PhaseSpace.Metaplectic
 public import BotgeQuantum2Lean.PhaseSpace.Mehler
+public import BotgeQuantum2Lean.Dynamics.KatoRellich
+public import BotgeQuantum2Lean.Dynamics.FreeSchrodinger
+public import BotgeQuantum2Lean.Dynamics.HLS1D
+public import BotgeQuantum2Lean.Dynamics.DispersiveStrichartz
+public import BotgeQuantum2Lean.Dynamics.HardyHydrogen
+public import BotgeQuantum2Lean.Dynamics.TrotterHeatKernel
+public import BotgeQuantum2Lean.Dynamics.GoldenThompson
 public import BotgeQuantum2Lean.Paper
 
 /-!

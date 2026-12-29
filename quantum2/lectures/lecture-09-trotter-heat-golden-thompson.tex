@@ -1,0 +1,366 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 9 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 9: Trotter-Kato Product Formula, Heat Kernels and Golden-Thompson},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 9 covering Chernoff's square-root lemma, unbounded Trotter-Kato product formula for the 3D hydrogen atom, Gaussian heat semigroup and ultracontractivity, compound-matrix Araki-Lieb-Thirring inequality, and the Golden-Thompson trace inequality in Lean 4},%
+  pdfkeywords={Trotter-Kato formula, Chernoff lemma, heat semigroup, ultracontractivity, Araki-Lieb-Thirring, Golden-Thompson, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\Tr}{\operatorname{Tr}}
+
+\title{Trotter\textendash{}Kato, Heat Kernels\\and Golden\textendash{}Thompson}
+\subtitle{Lecture 9 of 14 \textemdash{} Operator Splitting, Diffusion \& Trace Exponentials}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 9, closing Part II of Quantum Book Two. Noncommutativity breaks the naive identity e^{A+B} = e^A e^B—we replace it by two pillars of mathematical physics: the unbounded Trotter-Kato product formula (applied directly to 3D hydrogen!) and the Golden-Thompson trace inequality, alongside the Gaussian heat semigroup.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- Noncommutativity of Exponentials
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: \texorpdfstring{\( e^{A+B} \neq e^A e^B \)}{noncommuting exponentials}}{Motivation}
+{\footnotesize
+Kinetic energy \( H_0 = -\Delta \) and potential energy \( V = -Z/\norm{x} \) do not commute, ruining direct operator exponentiation:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{No Naive Factorization}
+      Even for \( 2 \times 2 \) Hermitian matrices, \( e^{A+B} \neq e^A e^B \) and \( \Tr(e^{A+B}) \) differs from \( \Tr(e^A e^B) \)—in fact \( e^A e^B \) need not even be Hermitian!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Two Noncommutative Theorems}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{Trotter\textendash{}Kato (dynamics):} \( {(e^{itA/k} e^{itB/k})}^k \to e^{it(A+B)} \) strongly.
+        \item \textbf{Golden\textendash{}Thompson (stat.\ mech.):} \( \Tr(e^{A+B}) \le \Tr(e^A e^B) \) for Hermitian \( A, B \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Plus the imaginary-time cousin \( e^{-tH_0} \): the smoothing, ultracontractive \textbf{Gaussian heat semigroup}!}}
+\end{center}
+\botgenote{Set up the unifying theme of Lecture 9: all three results—Trotter-Kato, the heat semigroup, and Golden-Thompson—govern sums of noncommuting operators in real time, imaginary time, and quantum statistical mechanics.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Chernoff's Square-Root Lemma
+%% -------------------------------------------------------------------------
+\begin{frame}{Chernoff's \texorpdfstring{\( \sqrt{k} \)}{square-root k} Lemma}{Product Formula Engine}
+{\footnotesize
+Let \( C \) be a contraction on a Banach space (\( \norm{C} \le 1 \)) and set \( P_k(C) := e^{k(C - I)} \).
+}\par\vspace{0.16cm}
+\begin{botgedef}{Chernoff Estimate (\texttt{norm\_pow\_sub\_poissonExp\_le})}
+  For every integer \( k \ge 0 \), every contraction \( C \) with \( \norm{C} \le 1 \), and every vector \( v \):
+  \[
+    \norm{C^k v - e^{k(C - I)} v} \le \sqrt{k}\, \norm{(C - I) v}.
+  \]
+\end{botgedef}
+\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Poisson Expansion}
+      \[
+        C^k - e^{k(C-I)} = e^{-k} \sum_{m=0}^{\infty} \frac{k^m}{m!} (C^k - C^m).
+      \]
+      Each term satisfies \( \norm{(C^k - C^m) v} \le \abs{k - m}\,\norm{(C - I) v} \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Cauchy\textendash{}Schwarz on Poisson Variance}
+      {\scriptsize
+      \[
+      \begin{aligned}
+        e^{-k}\!\sum_{m=0}^{\infty}\tfrac{k^m}{m!}\abs{k - m}
+        &\le {\bigl(e^{-k}\!\sum_{m=0}^{\infty}\tfrac{k^m}{m!}{(k - m)}^2\bigr)}^{1/2} \\
+        &= \sqrt{k}!
+      \end{aligned}
+      \]}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Walk through the elegance of Chernoff's lemma: the variance of a Poisson random variable with mean k is exactly k, so Cauchy-Schwarz drops straight out with constant 1—giving the sharp square-root factor in TrotterHeatKernel.lean!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Unbounded Trotter-Kato Product Formula
+%% -------------------------------------------------------------------------
+\begin{frame}{The Unbounded Trotter\textendash{}Kato Product Formula}{Strong Convergence}
+{\footnotesize
+Let \( A, B, C \) be self-adjoint operators with \( C = A + B \) on \( \dom(A) \cap \dom(B) \) (and \( \dom(C) \) a core).
+Set \( F(s) := e^{-isA} e^{-isB} \) and \( C_k := F(t/k) \):
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.84, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, text width=2.9cm, align=center, font=\scriptsize, text=BotgeFg] (a) at (-3.6,0)
+    {Chernoff Lemma\\[2pt] \( \norm{F(t/k)^k \psi - e^{t(F(t/k)-I)/(t/k)}\psi} \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (b) at (0,0)
+    {Compactness on \( \ran(R_C) \)\\[2pt] \( \frac{F(s)-I}{s} R_C(i) \to -i C R_C(i) \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, text width=2.8cm, align=center, font=\scriptsize, text=BotgeFg] (c) at (3.6,0)
+    {Trotter\textendash{}Kato Limit\\[2pt] \( F(t/k)^k \psi \to e^{-itC}\psi \)};
+  \draw[BotgeAccent, line width=0.9pt, ->] (a) -- (b);
+  \draw[BotgeWarn, line width=0.9pt, ->] (b) -- (c);
+\end{tikzpicture}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Trotter\textendash{}Kato for 3D Hydrogen (\texttt{trotter\_kato\_hydrogen})}
+  For every \( Z \in \R \), \( t \in \R \), and \( \psi \in L^2(\R^3) \):
+  \[
+    \lim_{k \to \infty}
+    {\bigl(e^{-i(t/k)(-\Delta)}\, e^{-i(t/k)(-Z/\norm{x})}\bigr)}^k \psi
+    = e^{-it(-\Delta - Z/\norm{x})} \psi \quad \text{in } L^2(\R^3)!
+  \]
+\end{botgedef}
+\botgenote{Note the exact Lean ingredient: opCompResolventCLM is bounded by the Closed Graph Theorem, and the Duhamel telescoping identity turns uniform convergence along the compact trajectory into strong convergence for every vector in L2.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: The Gaussian Heat Semigroup
+%% -------------------------------------------------------------------------
+\begin{frame}{The Gaussian Heat Semigroup \texorpdfstring{\( e^{-t(-\Delta)} \)}{heat semigroup}}{Imaginary-Time Dynamics}
+{\footnotesize
+Replace real time \( it \) by imaginary time \( t \ge 0 \) in the free Schr\"odinger multiplier from Lecture~7:
+\[
+  \widehat{e^{-tH_0} f}(\xi) := e^{-t\norm{\xi}^2}\, \widehat{f}(\xi)
+  \qquad (t \ge 0,\ f \in L^2(\R^n)).
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{Self-Adjoint Contraction Semigroup (\texttt{heatSemigroup})}
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \( e^{0} = I \) and \( e^{-(s+t)H_0} = e^{-sH_0} e^{-tH_0} \) for all \( s, t \ge 0 \).
+    \item Self-adjoint: \( {(e^{-tH_0})}^* = e^{-tH_0} \) (real multiplier).
+    \item Contractive: \( \norm{e^{-tH_0}} \le 1 \) for all \( t \ge 0 \).
+    \item Strongly continuous at \( t = 0^+ \): \( \lim_{t \downarrow 0} e^{-tH_0} f = f \) in \( L^2(\R^n) \).
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Compare with the real-time Schrodinger group: imaginary time trades unitarity for contractivity and exponential damping of high frequencies—immediately yielding positivity and smoothing.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Heat Kernel Positivity, Normalization & Ultracontractivity
+%% -------------------------------------------------------------------------
+\begin{frame}{Heat Kernel: Positivity, Unit Mass \& Ultracontractivity}{Reusing Lecture~7}
+{\footnotesize
+Evaluating \texttt{gaussian\_propagator\_integral} at \( \varepsilon = t > 0 \) and time \( 0 \) yields the exact heat kernel:
+\[
+  p_t(z) := {(4\pi t)}^{-n/2} \exp\left(-\frac{\norm{z}^2}{4t}\right).
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Convolution \& Unit Mass}
+      For all \( t > 0 \) and \( f \in L^1(\R^n) \cap L^2(\R^n) \):
+      \[
+        (e^{-tH_0} f)(x) = \int_{\R^n} p_t(x - y)\, f(y)\, dy,
+      \]
+      with \( p_t(x) > 0 \) everywhere and \( \int_{\R^n} p_t(x)\, dx = 1 \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Ultracontractive \( L^1 \to L^\infty \) Bound}
+      For every \( t > 0 \), \( f \in L^1(\R^n) \), and \( x \in \R^n \):
+      \[
+        \left\lvert\int_{\R^n} p_t(x - y)\, f(y)\, dy\right\rvert
+        \le {(4\pi t)}^{-n/2} \norm{f}_{L^1}.
+      \]
+      Identical decay exponent to free Schr\"odinger!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out the exact parallel between Fresnel kernel (Lecture 7) and heat kernel (Lecture 9): both are special cases of gaussian_propagator_integral, both decay at (4 pi t)^{-n/2}, and positivity of p_t additionally makes the heat semigroup a Markov semigroup.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Golden-Thompson Inequality Statement
+%% -------------------------------------------------------------------------
+\begin{frame}{The Golden\textendash{}Thompson Trace Inequality}{Statistical Mechanics}
+{\footnotesize
+Let \( A, B \in \mathrm{Mat}_m(\C) \) be Hermitian matrices.
+Although \( e^{A+B} \neq e^A e^B \), taking the trace yields a universal upper bound:
+}\par\vspace{0.18cm}
+\begin{botgedef}{Golden\textendash{}Thompson (\texttt{thm\_golden\_thompson})}
+  For every \( m \in \N \) and all Hermitian \( A, B \in \mathrm{Mat}_m(\C) \):
+  \[
+    \operatorname{Re}\Tr\bigl(e^{A + B}\bigr) \le \operatorname{Re}\Tr\bigl(e^A e^B\bigr).
+  \]
+  Note that \( \Tr(e^A e^B) = \Tr(e^{A/2} e^B e^{A/2}) > 0 \) is always strictly positive and real!
+\end{botgedef}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeMuted}{Physical consequence: the partition function \( Z(\beta) = \Tr(e^{-\beta(H_0+V)}) \) is bounded above by the classical-like integral \( \Tr(e^{-\beta H_0} e^{-\beta V}) \)!}}
+\end{center}
+\botgenote{Mention the historic proof strategy we formalize in GoldenThompson.lean: finite-dimensional Lie/Trotter splitting, the Araki/Lieb/Thirring operator norm inequality, antisymmetric compound matrices, and Weyl's log-majorization via Abel summation!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Araki-Lieb-Thirring Inequality (Operator Norm Form)
+%% -------------------------------------------------------------------------
+\begin{frame}{The Key Matrix Lemma: Araki\textendash{}Lieb\textendash{}Thirring}{Doubling Trick}
+{\footnotesize
+For positive semidefinite matrices \( X, Y \ge 0 \) and every integer \( k \ge 0 \), squaring and applying submultiplicativity of the \( L^2 \) operator norm gives:
+}\par\vspace{0.16cm}
+\begin{botgedef}{Dyadic Power Inequality (\texttt{opNorm\_pow\_two\_le})}
+  For all positive semidefinite \( X, Y \in \mathrm{Mat}_m(\C) \) and every \( k \in \N \):
+  \[
+    \norm{X Y X}^{2^k} \le \norm{X^{2^k}\, Y^{2^k}\, X^{2^k}}.
+  \]
+\end{botgedef}
+\vspace{0.12cm}
+\begin{center}
+  {\footnotesize\textbf{\textcolor{BotgeAccent}{Proof of step \( k = 1 \):}}}
+  {\footnotesize \( \norm{XYX}^2 = \norm{XY^2X^2Y^2X} \) via the \( C^* \)-identity \( \norm{M^* M} = \norm{M}^2 \); by induction using \( \norm{M} = r(M) \) for Hermitian \( M \):}
+  \[
+    \norm{{(XYX)}^2} \le \norm{X^2 Y^2 X^2} \implies \norm{XYX}^{2^k} \le \norm{X^{2^k} Y^{2^k} X^{2^k}}!
+  \]
+\end{center}
+\botgenote{Using only powers of 2 via the C*-algebra identity in Mathlib's Matrix.Norms.L2Operator completely avoids fractional matrix powers and Loewner-Heinz operator monotonicity!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Antisymmetric Compound Matrices (Wedge Powers)
+%% -------------------------------------------------------------------------
+\begin{frame}{Antisymmetric Compound Matrices \texorpdfstring{\( C_r(M) \)}{compound matrix}}{Eigenvalue Products}
+{\footnotesize
+For \( r \le m \), the \( r \)-th compound matrix \( C_r(M) \) has entries given by all \( r \times r \) minors \( \det(M_{I,J}) \) indexed by \( r \)-element subsets \( I, J \subseteq \{1,\dots,m\} \):
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Functoriality (Cauchy\textendash{}Binet)}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \( C_r(MN) = C_r(M)\, C_r(N) \)
+        \item \( C_r(M^*) = {C_r(M)}^* \)
+        \item \( M \ge 0 \implies C_r(M) \ge 0 \)
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Top Eigenvalue Product}
+      For Hermitian \( P \ge 0 \) with eigenvalues \( \lambda_1 \ge \dots \ge \lambda_m \ge 0 \):
+      \[
+        \norm{C_r(P)}_{\mathrm{op}} = \prod_{j=1}^{r} \lambda_j(P)!
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeAccent}{Apply \( \norm{C_r(X_k Y_k X_k)}^{2^k} \le \norm{C_r(X_k^{2^k} Y_k^{2^k} X_k^{2^k})} \) with \( X_k = e^{A/(2\cdot 2^k)} \), \( Y_k = e^{B/2^k} \), and let \( k \to \infty \) by Lie\textendash{}Trotter!}}
+\botgenote{Look how cleanly compound matrices lift the single operator-norm inequality into multiplicative Weyl majorization for all r from 1 to m! Every single step is elementary determinant and matrix algebra in GoldenThompson.lean.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Weyl Log-Majorization & Abel Summation
+%% -------------------------------------------------------------------------
+\begin{frame}{Log-Majorization to Trace: Abel Summation}{Finishing Golden\textendash{}Thompson}
+{\footnotesize
+Letting \( k \to \infty \) along \( 2^k \) gives multiplicative majorization between \( P := e^{A+B} \) and \( Q := e^{A/2} e^B e^{A/2} \):
+\[
+  \prod_{j=1}^{r} \lambda_j(P) \le \prod_{j=1}^{r} \lambda_j(Q)
+  \qquad \forall r = 1, \dots, m.
+\]
+}\par\vspace{0.14cm}
+\begin{botgedef}{Weyl's Log-Majorization Lemma (\texttt{weyl\_log\_majorization\_sum\_le})}
+  Take \( \log \) to turn products into prefix sums \( \sum_{j<r} x_j \le \sum_{j<r} y_j \) with \( x_1 \ge \dots \ge x_m \).
+  By Abel summation and convexity of \( \exp \) (\( e^{y_j} - e^{x_j} \ge e^{x_j}(y_j - x_j) \)):
+  \[
+    \sum_{j=1}^{m} (e^{y_j} - e^{x_j})
+    \ge \sum_{j=1}^{m} e^{x_j}(y_j - x_j)
+    \ge 0
+    \implies
+    \Tr(e^{A+B}) \le \Tr(e^{A/2} e^B e^{A/2}) = \Tr(e^A e^B)!
+  \]
+\end{botgedef}
+\botgenote{End the proof with a single-line punchline: convexity of exp turns prefix inequalities on log-eigenvalues into the trace inequality, using summation by parts with nonnegative increments.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Part II Complete & Lean 4 Audit
+%% -------------------------------------------------------------------------
+\begin{frame}{Part II Complete: 21 Modules, 12 Audited Theorems}{Formal Summary}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Label} & \textbf{Lean Capstone (\texttt{Dynamics.*})} & \textbf{Core Content} \\
+\midrule
+\texttt{thm:q2-free-schrodinger-strichartz} & \texttt{thm\_free\_schrodinger\_strichartz} & Fresnel, \( L^{r'} \to L^r \), Strichartz \\
+\texttt{thm:q2-kato-rellich-hydrogen} & \texttt{thm\_kato\_rellich\_hydrogen} & Hardy, Kato\textendash{}Rellich, \( H_Z \) \\
+\texttt{thm:q2-trotter-heat-kernel} & \texttt{thm\_trotter\_heat\_kernel} & Trotter\textendash{}Kato \( H_Z \), heat kernel \\
+\texttt{thm:q2-golden-thompson} & \texttt{thm\_golden\_thompson} & \( \Tr(e^{A+B}) \le \Tr(e^A e^B) \) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgelean}{Verification Contract}
+  \raggedright%
+  7 \texttt{Dynamics/} modules: \texttt{FreeSchrodinger}, \texttt{HLS1D}, \texttt{DispersiveStrichartz}, \texttt{KatoRellich}, \texttt{HardyHydrogen}, \texttt{TrotterHeatKernel}, \texttt{GoldenThompson} \textperiodcentered{} \texttt{trustLevel = 0} \textperiodcentered{} standard axioms only.
+\end{botgelean}
+\botgenote{Celebrate completing Part II\@! Quantum Book Two now spans 21 proof modules, 12 audited theorem labels, and 9 lectures across Parts 0, I, and II—all pure abstraction with zero backdoors.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Part III
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Part III \textemdash{} Semiclassical Weyl\textendash{}Moyal Calculus\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Calder\'on\textendash{}Vaillancourt, stationary phase, Moyal star product \& sharp G\aa{}rding.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-golden-thompson}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{End Part II with a look ahead to Part III\@: we reintroduce Planck's constant hbar and build the semiclassical Weyl quantization calculus, stationary phase asymptotics, the Moyal star product, and the sharp Garding inequality.}
+\end{frame}
+
+\end{document}

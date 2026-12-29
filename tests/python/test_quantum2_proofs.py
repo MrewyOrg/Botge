@@ -54,6 +54,7 @@ def test_lean_discovery_and_stage_dispatch(capsys: pytest.CaptureFixture[str]) -
     modules = quantum2_check.leanchecker_modules(REPO)
     assert 'BotgeQuantum2Lean.Core.UnboundedAdjoint' in modules
     assert 'BotgeQuantum2Lean.PhaseSpace.StoneVonNeumann' in modules
+    assert 'BotgeQuantum2Lean.Dynamics.FreeSchrodinger' in modules
     assert 'BotgeQuantum2Lean.Paper' in modules
     assert 'BotgeQuantum2Lean.ExportSpec' not in modules
     assert 'BotgeQuantum2Lean.AuditAxioms' not in modules

@@ -5,10 +5,10 @@ into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native e
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestones 1–2 (Parts 0–I):** Lectures 1–6 (`lecture-01` through `lecture-06`)
-  covering all 8 registered Part 0 and Part I `quantum2/proofs/spec.json` labels.
-- **Planned (Milestones 3–6):** Lectures 7–14 covering Schrödinger dispersion and Coulomb stability,
-  Weyl–Moyal semiclassical calculus, spectral asymptotics, and the Lookout synthesis.
+- **Active in Milestones 1–3 (Parts 0–II):** Lectures 1–9 (`lecture-01` through `lecture-09`)
+  covering all 12 registered Part 0, Part I, and Part II `quantum2/proofs/spec.json` labels.
+- **Planned (Milestones 4–6):** Lectures 10–14 covering Weyl–Moyal semiclassical calculus, spectral
+  asymptotics, and the Lookout synthesis.
 
 ## Building & Auditing
 
@@ -46,11 +46,20 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
   **[Continuous Metaplectic Group `Mpᶜ(2n)` & Quadratic Propagators](lecture-06-metaplectic-mehler.tex)**
   — `thm:q2-metaplectic-mehler`
 
-### Parts II–IV & Lookout (Planned)
+### Part II — Free Schrödinger Dispersion, Hydrogen Stability & Heat Kernels (Active)
 
-- **Lecture 7:** Free Schrödinger Propagator, Oscillatory Integrals & Strichartz Estimates
-- **Lecture 8:** Hardy's Inequality, Kato–Rellich & Stability of Hydrogen
-- **Lecture 9:** Trotter–Kato Product Formula, Heat Kernels & Golden–Thompson
+- **Lecture 7:**
+  **[Free Schrödinger Propagator, Oscillatory Integrals & Strichartz](lecture-07-free-schrodinger-strichartz.tex)**
+  — `thm:q2-free-schrodinger-strichartz`
+- **Lecture 8:**
+  **[Hardy's Inequality, Kato–Rellich & Stability of Hydrogen](lecture-08-hardy-kato-rellich-hydrogen.tex)**
+  — `thm:q2-kato-rellich-hydrogen`
+- **Lecture 9:**
+  **[Trotter–Kato Product Formula, Heat Kernels & Golden–Thompson](lecture-09-trotter-heat-golden-thompson.tex)**
+  — `thm:q2-trotter-heat-kernel`, `thm:q2-golden-thompson`
+
+### Parts III–IV & Lookout (Planned)
+
 - **Lecture 10:** Semiclassical Weyl Quantization & Calderón–Vaillancourt
 - **Lecture 11:** Stationary Phase, Moyal Star Product & Sharp Gårding Inequality
 - **Lecture 12:** Trace-Class Integral Operators, Birman–Schwinger & Lieb–Thirring

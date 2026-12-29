@@ -48,7 +48,8 @@ arbitrary complex Hilbert space \( \cH \) and Euclidean phase space \( T^*\R^n =
 machine-checked end-to-end in Lean~4 with Mathlib using only the standard axioms
 \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Unlike numerical
 certificate companions, Quantum Book~Two carries no floating-point bounds, no external oracles,
-and no runtime services. This edition establishes Parts~0 and~I (Theorems~0.1\textendash{}0.4 and~1.1\textendash{}1.4):
+and no runtime services. This edition establishes Parts~0\textendash{}II (Theorems~0.1\textendash{}0.4,
+1.1\textendash{}1.4, and~2.1\textendash{}2.4):
 the Wintner\textendash{}Wielandt no-go theorem, von Neumann's self-adjointness criterion, the
 bounded resolvent algebra, and the unitary Cayley transform; Stone's bijection between
 self-adjoint operators and strongly continuous one-parameter unitary groups via Bochner Laplace
@@ -64,9 +65,15 @@ transform and Moyal orthogonality; the Bargmann\textendash{}Fock holomorphic iso
 kernel, and Husimi smoothing identity; and the extended metaplectic exact sequence
 \( 1 \to \mathbb{T} \to \mathrm{Mp}^{\mathrm{c}}(2n) \to \mathrm{Sp}(2n, \R) \to 1 \), exact
 Wigner covariance, the global oscillatory Mehler propagator, its Maslov sign \( {(-1)}^n \), and the
-self-adjoint quantum harmonic oscillator generator. Parts~II\textendash{}IV outline the continuing
-arc covering Schr\"odinger dispersion and Coulomb stability, semiclassical
-Weyl\textendash{}Moyal calculus, and spectral asymptotics.
+self-adjoint quantum harmonic oscillator generator; the free Schr\"odinger unitary group, Fresnel
+kernel, \( L^{r'} \to L^r \) dispersive decay, symmetric 1D Hardy\textendash{}Littlewood\textendash{}Sobolev
+inequality, and non-endpoint Strichartz estimates; the Kato\textendash{}Rellich perturbation theorem,
+sharp Hardy inequality on \( \R^n \) (\( n \ge 3 \)), and self-adjointness, stability, and binding of
+the 3D hydrogen atom; Chernoff's \( \sqrt{k} \) lemma, the unbounded Trotter\textendash{}Kato product
+formula for 3D hydrogen, and the ultracontractive Gaussian heat semigroup; and the
+Golden\textendash{}Thompson trace inequality via Araki\textendash{}Lieb\textendash{}Thirring, compound
+matrices, and Weyl log-majorization. Parts~III\textendash{}IV outline the continuing arc covering
+semiclassical Weyl\textendash{}Moyal calculus and spectral asymptotics.
 \end{abstract}
 
 \clearpage
@@ -84,7 +91,7 @@ normalizable eigenvectors, and time evolution \( t \mapsto e^{-itH} \) is only s
 continuous.
 
 This specification records the exact mathematical statements and proof architecture realized in
-\texttt{BotgeQuantum2Lean} (Parts~0\textendash{}I\@: 14 compiled proof modules, 8 audited theorem
+\texttt{BotgeQuantum2Lean} (Parts~0\textendash{}II\@: 21 compiled proof modules, 12 audited theorem
 labels; see~\Cref{fig:q2-dag}). Companion 16:9 lecture decks present the motivation, failure modes,
 integral proof engines, and formalization choices in unhurried seminar prose.
 
@@ -122,7 +129,7 @@ integral proof engines, and formalization choices in unhurried seminar prose.
 ]
   \node[box] (p0) at (0, 2.2) {\textbf{Part 0 (Active, L1\textendash{}L3)}\\Unbounded Self-Adjoint,\\Stone, Spectral \& RAGE};
   \node[box] (p1) at (6.0, 2.2) {\textbf{Part I (Active, L4\textendash{}L6)}\\Stone\textendash{}von Neumann, Wigner,\\Bargmann\textendash{}Fock \& \( \mathrm{Mp}^{\mathrm{c}}(2n) \)};
-  \node[plan] (p2) at (0, 0.35) {\textbf{Part II (Planned, L7\textendash{}L9)}\\Strichartz, Hardy\textendash{}Kato\textendash{}Rellich,\\Hydrogen \& Golden\textendash{}Thompson};
+  \node[box] (p2) at (0, 0.35) {\textbf{Part II (Active, L7\textendash{}L9)}\\Strichartz, Hardy\textendash{}Kato\textendash{}Rellich,\\Hydrogen \& Golden\textendash{}Thompson};
   \node[plan] (p3) at (6.0, 0.35) {\textbf{Part III (Planned, L10\textendash{}L11)}\\Weyl Quantization, Moyal\\Calculus \& Sharp G\aa{}rding};
   \node[plan, text width=7.2cm] (p4) at (3.0, -1.5) {\textbf{Part IV (Planned, L12\textendash{}L13)}\\Schatten Ideals, Birman\textendash{}Schwinger, Lieb\textendash{}Thirring,\\Egorov's Theorem \& Semiclassical Weyl's Law};
 
@@ -133,8 +140,8 @@ integral proof engines, and formalization choices in unhurried seminar prose.
   \draw[arr] (p3) -- (p4);
 \end{tikzpicture}
 \caption{Modular dependency architecture of Quantum Book~Two (\texttt{BotgeQuantum2Lean}).
-Solid boxes mark Parts~0\textendash{}I modules formalized and audited in this edition; dashed boxes
-mark the planned curriculum for Parts~II\textendash{}IV\@.\label{fig:q2-dag}}
+Solid boxes mark Parts~0\textendash{}II modules formalized and audited in this edition; dashed boxes
+mark the planned curriculum for Parts~III\textendash{}IV\@.\label{fig:q2-dag}}
 \end{figure}
 
 Throughout, \( \cH \) denotes a complex Hilbert space with inner product \( \ip{\cdot}{\cdot} \)
@@ -683,15 +690,257 @@ Clause (4) reads off the \( \sin t = 0 \) branch at \( t = 2\pi \) (\( k = 2 \))
 \( t \mapsto e^{-i n t / 2} g_0 \) at \( t = 0 \).
 \end{proof}
 
-\section{Planned Curriculum Roadmap (Parts II\textendash{}IV)}
+\section{Part II\texorpdfstring{\@:}{:} Free Schr\"odinger Dispersion, Hydrogen Stability, and Heat Kernels}
 
-The remaining three parts extend Parts~0\textendash{}I to dispersive equations, semiclassical
-operators, and spectral asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~7\textendash{}14:
+Part~II passes from quadratic symplectic dynamics to dispersive partial differential equations,
+singular Coulomb perturbations, noncommutative product formulas, and quantum statistical mechanics
+on \( L^2(\R^n) \) and \( \mathrm{Mat}_m(\C) \). All seven modules under
+\texttt{BotgeQuantum2Lean/Dynamics/} depend exclusively on standard Mathlib axioms and reuse the
+unitary Fourier transform, Stone's theorem, and the complex Gaussian integral across Lectures~7\textendash{}9.
+
+\subsection{Free Schr\"odinger Propagator, 1D HLS, and Strichartz Estimates}
+
+For \( n \in \N \) and \( t \in \R \), the free Schr\"odinger unitary group
+\( U(t) = e^{it\Delta/2} \) acts in Fourier space by
+\( \widehat{U(t) f}(\xi) = e^{-it\norm{\xi}^2/2}\widehat{f}(\xi) \).
+A real pair \( (q, r) \) is \emph{non-endpoint Schr\"odinger admissible} in dimension \( n \) if
+\( q > 2 \), \( r \ge 2 \), and \( \frac{2}{q} + \frac{n}{r} = \frac{n}{2} \).
+We write \( p' := p/(p-1) \) for the H\"older conjugate exponent and
+\( \norm{F}_{L^{q'}_t L^{r'}_x} := {\bigl(\int_{\R} \norm{F(s)}_{L^{r'}}^{q'}\, ds\bigr)}^{1/q'} \).
+
+\begin{theorem}[Free Schr\"odinger Dispersion and Non-Endpoint Strichartz]\label{thm:q2-free-schrodinger-strichartz}
+For every \( n \in \N \), the free Schr\"odinger group \( {\{U(t)\}}_{t \in \R} \) on \( L^2(\R^n) \) satisfies:
+\begin{enumerate}
+  \item \emph{Unitarity.} \( \norm{U(t) f}_{L^2} = \norm{f}_{L^2} \) for all \( t \in \R \) and \( f \in L^2(\R^n) \).
+  \item \emph{Fresnel convolution kernel.} For every \( t \neq 0 \) and \( f \in L^1(\R^n) \cap L^2(\R^n) \),
+  \[
+    \bigl(U(t) f\bigr)(x) = \int_{\R^n} K_t(x - y)\, f(y)\, dy \quad \text{a.e.},
+    \qquad
+    K_t(z) := {\bigl(4\pi i t\bigr)}^{-n/2} \exp\left(\frac{i\norm{z}^2}{4t}\right).
+  \]
+  \item \emph{Dispersive \( L^{r'} \to L^r \) decay.} For every \( t \neq 0 \), \( r \ge 2 \), and
+  \( f \in L^2(\R^n) \cap L^{r'}(\R^n) \),
+  \[
+    \norm{U(t) f}_{L^r}
+    \le {\bigl(4\pi\abs{t}\bigr)}^{-n(1/2 - 1/r)}\, \norm{f}_{L^{r'}}.
+  \]
+  \item \emph{Dual, homogeneous, and retarded Strichartz estimates.} For every non-endpoint
+  admissible pair \( (q, r) \) with \( \alpha := 2/q \in (0, 1) \), there is an explicit constant
+  \( C_q := {\bigl({(4\pi)}^{-\alpha}\, C_{\mathrm{HLS}}(\alpha)\bigr)}^{1/2} > 0 \) such that:
+  \begin{enumerate}
+    \item for every Bochner-integrable \( F \in L^{q'}_t L^{r'}_x \),
+    \( \norm{\int_{\R} U(-s) F(s)\, ds}_{L^2} \le C_q\, \norm{F}_{L^{q'}_t L^{r'}_x} \);
+    \item for every \( f \in L^2(\R^n) \) and Bochner-integrable \( F \in L^{q'}_t L^{r'}_x \),
+    \( \abs{\int_{\R} \ip{F(t)}{U(t) f}\, dt} \le C_q\, \norm{f}_{L^2}\, \norm{F}_{L^{q'}_t L^{r'}_x} \);
+    \item for all measurable \( F, G \in L^{q'}_t L^{r'}_x \),
+    \[
+      \int_{\R} \int_{s \in [0, t]} \abs{\ip{G(t)}{U(t - s) F(s)}}\, ds\, dt
+      \le C_q^2\, \norm{G}_{L^{q'}_t L^{r'}_x}\, \norm{F}_{L^{q'}_t L^{r'}_x},
+    \]
+    where \( [0, t] \) denotes the unordered closed interval between \( 0 \) and \( t \).
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Clause~(1) follows immediately from Plancherel's theorem and \( \abs{e^{-it\norm{\xi}^2/2}} = 1 \).
+For~(2), consider the regularized multiplier \( e^{-(\varepsilon + it)\norm{\xi}^2/2} \) with
+\( \varepsilon > 0 \). Analytic continuation of the one-dimensional Gaussian integral to the open
+right half-plane yields the exact complex Gaussian kernel
+\( G_{\varepsilon,t}(z) = {(4\pi(\varepsilon + it))}^{-n/2} \exp(-\norm{z}^2/(4(\varepsilon + it))) \),
+uniformly bounded by \( {(4\pi\abs{t})}^{-n/2} \). As \( \varepsilon_k = {(k+1)}^{-1} \downarrow 0 \),
+the regularized states converge to \( U(t) f \) in \( L^2(\R^n) \) by dominated convergence on the
+Fourier side; passing to an almost-everywhere convergent subsequence and applying dominated
+convergence to \( G_{\varepsilon_k,t} * f \) establishes the Fresnel convolution identity and the
+\( L^1 \to L^\infty \) bound \( \norm{U(t) f}_{L^\infty} \le {(4\pi\abs{t})}^{-n/2}\norm{f}_{L^1} \).
+
+For~(3), complex interpolation between the \( L^2 \to L^2 \) isometry and the
+\( L^1 \to L^\infty \) dispersive bound via Hadamard's three-lines lemma applied to simple
+functions with unit-phase factors gives the \( L^{r'} \to L^r \) decay with exponent
+\( -n(1/2 - 1/r) \).
+
+For~(4), we first prove the symmetric one-dimensional Hardy\textendash{}Littlewood\textendash{}Sobolev
+inequality
+\[
+  \int_{\R}\!\int_{\R} u(t)\, \abs{t - s}^{-\alpha}\, v(s)\, ds\, dt
+  \le C_{\mathrm{HLS}}(\alpha)\, \norm{u}_{L^{q'}}\, \norm{v}_{L^{q'}}
+\]
+for \( 0 < \alpha < 1 \) and \( q = 2/\alpha > 2 \) by dyadic level-set decomposition of simple
+functions, bucketing sets by \( \lfloor \log_2 \abs{A_j} \rfloor \), applying the local kernel
+bound \( \int_A \abs{t-s}^{-\alpha}\, ds \le (2/(1-\alpha) + 2^\alpha)\abs{A}^{1-\alpha} \),
+summing diagonals with Cauchy\textendash{}Schwarz and geometric decay \( \rho = 2^{-1/q} < 1 \),
+invoking \( \ell^{q'} \hookrightarrow \ell^2 \) (since \( q' < 2 \)), and extending to arbitrary
+measurable functions by monotone convergence. For~(4a), the \( T T^* \) expansion gives
+\( \norm{\int_{\R} U(-s) F(s)\, ds}_{L^2}^2 = \operatorname{Re}\iint \ip{F(t)}{U(t-s)F(s)}\,ds\,dt \),
+where Bochner strong measurability of \( s \mapsto U(-s)F(s) \) follows from simple-function
+approximation and strong continuity of \( U \); applying~(3) for \( s \neq t \) and 1D HLS
+yields~(4a). Clause~(4b) follows from~(4a) and Cauchy\textendash{}Schwarz against \( f \), while~(4c)
+drops the restriction \( s \in [0, t] \) and applies~(3) and 1D HLS directly.
+\end{proof}
+
+\subsection{Kato\textendash{}Rellich, Sharp Hardy, and Stability of Hydrogen}
+
+Let \( H_0 := -\Delta \) be the self-adjoint free Laplacian on \( L^2(\R^3) \) defined via Fourier
+multiplication by \( \norm{\xi}^2 \), and for \( Z \in \R \) let \( V_Z \) be multiplication by
+\( -Z/\norm{x} \) on its maximal \( L^2 \)-domain. Define the 3D hydrogen Hamiltonian by
+\( H_Z := H_0 + V_Z \).
+
+\begin{theorem}[Kato\textendash{}Rellich Self-Adjointness and Stability of Hydrogen]\label{thm:q2-kato-rellich-hydrogen}
+For every nuclear charge \( Z > 0 \):
+\begin{enumerate}
+  \item \emph{Domain inclusion.} \( \dom(H_0) \subseteq \dom(V_Z) \).
+  \item \emph{Infinitesimal relative boundedness.} For every \( a > 0 \), there exists
+  \( b \ge 0 \) (explicitly \( b = Z^2 / a \)) such that for all \( \psi \in \dom(H_0) \),
+  \[
+    \norm{V_Z \psi}_{L^2} \le a\, \norm{H_0 \psi}_{L^2} + b\, \norm{\psi}_{L^2}.
+  \]
+  \item \emph{Self-adjointness.} \( H_Z = H_0 + V_Z \) is self-adjoint on \( \dom(H_0) \).
+  \item \emph{Stability (lower semiboundedness).} For every \( \psi \in \dom(H_0) \),
+  \[
+    -Z^2\, \norm{\psi}_{L^2}^2 \le \operatorname{Re}\ip{\psi}{H_Z \psi}.
+  \]
+  \item \emph{Existence of a negative-energy state.} There exists a nonzero
+  \( \psi \in \dom(H_0) \) such that \( \operatorname{Re}\ip{\psi}{H_Z \psi} < 0 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+We first establish the abstract Kato\textendash{}Rellich theorem: if \( A \) is self-adjoint,
+\( B \) is symmetric, and \( \norm{B\psi} \le a\norm{A\psi} + b\norm{\psi} \) with
+\( 0 \le a < 1 \) and \( b \ge 0 \), then choosing \( \mu > 0 \) with \( a + b/\mu < 1 \) makes
+\( \norm{B R_A(\pm i\mu)} \le a + b/\mu < 1 \). Thus \( I + B R_A(\pm i\mu) \) is invertible by
+Neumann series, yielding \( \ran(A + B \mp i\mu) = \cH \), and von Neumann's criterion
+(Theorem~\ref{thm:q2-selfadjoint-resolvent}~(2)) implies \( A + B \) is self-adjoint on
+\( \dom(A) \).
+
+Next, we prove the sharp Hardy inequality on \( \R^n \) (\( n \ge 3 \)): for \( f \in \mathcal{S}(\R^n) \)
+and \( \varepsilon > 0 \), integrating the divergence
+\[
+  \operatorname{div}\!\left(\frac{x}{\norm{x}^2 + \varepsilon^2}\right)
+  = \frac{n}{\norm{x}^2 + \varepsilon^2} - \frac{2\norm{x}^2}{{(\norm{x}^2 + \varepsilon^2)}^2}
+  \ge \frac{n - 2}{\norm{x}^2 + \varepsilon^2}
+\]
+against \( \abs{f(x)}^2 \), integrating by parts, applying AM\textendash{}GM with parameter
+\( t = (n-2)/2 \), and letting \( \varepsilon \downarrow 0 \) via Fatou's lemma yields
+\( \frac{{(n-2)}^2}{4}\int_{\R^n} \abs{f(x)}^2/\norm{x}^2\, dx \le \int_{\R^n} \norm{\nabla f(x)}^2\, dx \).
+By graph-norm density of \( \mathcal{S}(\R^3) \) in \( \dom(H_0) \), in dimension \( n = 3 \) this
+extends to \( \norm{x^{-1}\psi}_{L^2}^2 \le 4\operatorname{Re}\ip{\psi}{H_0\psi} \), which implies
+clauses~(1) and~(2) via Cauchy\textendash{}Schwarz and AM\textendash{}GM\@:
+\( Z\norm{x^{-1}\psi}_{L^2} \le 2Z\sqrt{\norm{\psi}_{L^2}\norm{H_0\psi}_{L^2}} \le a\norm{H_0\psi}_{L^2} + (Z^2/a)\norm{\psi}_{L^2} \).
+
+Clause~(3) applies abstract Kato\textendash{}Rellich with \( a = 1/2 < 1 \) since \( V_Z \) is
+real-valued multiplication and hence symmetric. Clause~(4) follows directly from completing the
+square on \( \operatorname{Re}\ip{\psi}{H_0\psi} - 2Z\norm{\psi}\sqrt{\operatorname{Re}\ip{\psi}{H_0\psi}} \ge -Z^2\norm{\psi}^2 \).
+For~(5), take the rescaled Gaussian \( \psi_r(x) := r^{-3/2} g_0(r^{-1} x) \in \mathcal{S}(\R^3) \)
+with \( K_0 = \ip{g_0}{H_0 g_0} > 0 \) and \( V_0 = \int \abs{g_0(x)}^2/\norm{x}\, dx > 0 \).
+Then \( \operatorname{Re}\ip{\psi_r}{H_Z\psi_r} = r^{-2} K_0 - r^{-1} Z V_0 \), which is strictly
+negative for \( r := 2(K_0 + 1)/(Z V_0) \).
+\end{proof}
+
+\subsection{Trotter\textendash{}Kato Product Formula and Gaussian Heat Kernel}
+
+For \( t \ge 0 \) and \( n \in \N \), define the Gaussian heat semigroup \( S_t := e^{-tH_0} \)
+on \( L^2(\R^n) \) by the Fourier multiplier \( e^{-t\norm{\xi}^2} \), and for \( t > 0 \) define
+the heat kernel \( p_t(x) := {(4\pi t)}^{-n/2} \exp(-\norm{x}^2/(4t)) \).
+
+\begin{theorem}[Trotter\textendash{}Kato Formula and Gaussian Heat Kernel]\label{thm:q2-trotter-heat-kernel}
+The following hold:
+\begin{enumerate}
+  \item \emph{Trotter\textendash{}Kato product formula for 3D hydrogen.} For every \( Z \in \R \),
+  \( t \in \R \), and \( \psi \in L^2(\R^3) \),
+  \[
+    \lim_{k \to \infty}
+    {\bigl(e^{-i(t/(k+1)) H_0}\, e^{-i(t/(k+1)) V_Z}\bigr)}^{k+1} \psi
+    = e^{-it H_Z} \psi \quad \text{in } L^2(\R^3).
+  \]
+  \item \emph{Self-adjoint contraction semigroup.} For every \( n \in \N \) and all \( s, t \ge 0 \),
+  \( S_{s+t} = S_s S_t \), \( S_t^{\dagger} = S_t \), and \( \norm{S_t} \le 1 \).
+  \item \emph{Positivity, normalization, convolution, and ultracontractivity.} For every
+  \( n \in \N \) and \( t > 0 \):
+  \begin{enumerate}
+    \item \( p_t(x) > 0 \) for all \( x \in \R^n \) and \( \int_{\R^n} p_t(x)\, dx = 1 \);
+    \item for every \( f \in L^1(\R^n) \cap L^2(\R^n) \),
+    \( (S_t f)(x) = \int_{\R^n} p_t(x - y) f(y)\, dy \) a.e.;
+    \item for every \( f \in L^1(\R^n) \) and \( x \in \R^n \),
+    \( \abs{\int_{\R^n} p_t(x - y) f(y)\, dy} \le {(4\pi t)}^{-n/2} \int_{\R^n} \abs{f(y)}\, dy \).
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), we first prove Chernoff's lemma: for any contraction \( C \) (\(\norm{C} \le 1\)), integer
+\( k \ge 0 \), and vector \( v \), expanding \( e^{k(C-I)} = e^{-k}\sum_{m=0}^\infty \frac{k^m}{m!} C^m \),
+bounding \( \norm{(C^k - C^m)v} \le \abs{k-m}\norm{(C-I)v} \), and applying Cauchy\textendash{}Schwarz
+with the Poisson variance identity \( e^{-k}\sum_m \frac{k^m}{m!}{(k-m)}^2 = k \) gives
+\( \norm{C^k v - e^{k(C-I)}v} \le \sqrt{k}\,\norm{(C-I)v} \).
+Let \( A, B, C \) be self-adjoint with \( \dom(A) \cap \dom(B) \subseteq \dom(C) \) and
+\( C = A + B \) on \( \dom(A) \cap \dom(B) \), and set \( F(s) := e^{-isA} e^{-isB} \).
+By the Closed Graph Theorem, \( A R_C(i) \) and \( B R_C(i) \) are bounded, so
+\( \frac{F(s) - I}{s} R_C(i) \to -i C R_C(i) \) strongly as \( s \to 0 \).
+By compactness of the trajectory \( \{e^{-i\tau C} R_C(i)\psi : \tau \in [0, \abs{t}]\} \), this
+convergence is uniform along the trajectory; applying Duhamel telescoping and Chernoff's lemma
+gives strong convergence on \( \ran(R_C(i)) = \dom(C) \) and hence on all of \( \cH \) by density
+and unitarity. Instantiating with \( A = H_0 \), \( B = V_Z \), and \( C = H_Z \) (self-adjoint on
+\( \dom(H_0) \) by Theorem~\ref{thm:q2-kato-rellich-hydrogen}) proves~(1).
+
+Clause~(2) follows directly from Plancherel's theorem and the real multiplier
+\( 0 < e^{-t\norm{\xi}^2} \le 1 \). Clause~(3a) holds by positivity of the exponential and the
+exact real Gaussian integral. Clause~(3b) instantiates the unified complex Gaussian propagator
+integral from Theorem~\ref{thm:q2-free-schrodinger-strichartz} at parameter \( \varepsilon = t > 0 \)
+and time \( 0 \). Clause~(3c) follows immediately from \( p_t(z) \le {(4\pi t)}^{-n/2} \).
+\end{proof}
+
+\subsection{The Golden\textendash{}Thompson Trace Inequality}
+
+\begin{theorem}[Golden\textendash{}Thompson Trace Inequality]\label{thm:q2-golden-thompson}
+For every \( m \in \N \) and all Hermitian matrices \( A, B \in \mathrm{Mat}_m(\C) \),
+\[
+  \operatorname{Re}\Tr\bigl(e^{A + B}\bigr) \le \operatorname{Re}\Tr\bigl(e^A e^B\bigr).
+\]
+\end{theorem}
+
+\begin{proof}
+We equip \( \mathrm{Mat}_m(\C) \) with its \( C^* \)-algebra \( L^2 \) operator norm. First, we
+prove the dyadic Araki\textendash{}Lieb\textendash{}Thirring inequality: for all positive
+semidefinite \( X, Y \in \mathrm{Mat}_m(\C) \) and every \( k \in \N \),
+\( \norm{X Y X}^{2^k} \le \norm{X^{2^k} Y^{2^k} X^{2^k}} \), proved by induction using the
+\( C^* \)-identity \( \norm{M^* M} = \norm{M}^2 \) and submultiplicativity. Second, for each
+\( 0 \le r \le m \), the \( r \)-th antisymmetric compound matrix \( C_r(M) \) (formed from all
+\( r \times r \) minors of \( M \)) satisfies \( C_r(MN) = C_r(M)C_r(N) \),
+\( C_r(M^*) = {C_r(M)}^* \), preserves positive semidefiniteness, and obeys
+\( \norm{C_r(P)} = \prod_{j=1}^r \lambda_j(P) \) for Hermitian \( P \ge 0 \) with eigenvalues
+ordered \( \lambda_1 \ge \dots \ge \lambda_m \).
+
+Setting \( X_k := e^{A/(2\cdot 2^k)} \), \( Y_k := e^{B/2^k} \), \( P := e^{A+B} \), and
+\( Q := e^{A/2} e^B e^{A/2} \), the finite-dimensional Lie\textendash{}Trotter product formula
+gives \( {(X_k Y_k X_k)}^{2^k} \to P \). Applying functoriality of \( C_r \) and the dyadic
+Araki\textendash{}Lieb\textendash{}Thirring inequality yields
+\[
+  \norm{C_r({(X_k Y_k X_k)}^{2^k})}
+  \le \norm{C_r(X_k) C_r(Y_k) C_r(X_k)}^{2^k}
+  \le \norm{C_r(X_k^{2^k} Y_k^{2^k} X_k^{2^k})}
+  = \norm{C_r(Q)}
+\]
+for every \( k \in \N \). Passing \( k \to \infty \) yields multiplicative Weyl majorization
+\( \prod_{j=1}^r \lambda_j(P) \le \prod_{j=1}^r \lambda_j(Q) \) for every \( 1 \le r \le m \).
+Taking logarithms gives prefix inequalities \( \sum_{j < r} x_j \le \sum_{j < r} y_j \) for
+\( x_j = \log \lambda_j(P) \) (nonincreasing) and \( y_j = \log \lambda_j(Q) \). Finally, convexity
+of \( \exp \) and Abel summation yield
+\[
+  \operatorname{Re}\Tr(Q) - \operatorname{Re}\Tr(P)
+  = \sum_{j=1}^m (e^{y_j} - e^{x_j})
+  \ge \sum_{j=1}^m e^{x_j}(y_j - x_j)
+  \ge 0.
+\]
+Since \( \Tr(Q) = \Tr(e^{A/2} e^B e^{A/2}) = \Tr(e^A e^B) \) by cyclicity of the trace, the claim
+follows.
+\end{proof}
+
+\section{Planned Curriculum Roadmap (Parts III\textendash{}IV)}
+
+The remaining two parts extend Parts~0\textendash{}II to semiclassical operators and spectral
+asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~10\textendash{}14:
 \begin{itemize}
-  \item \textbf{Part II (Lectures 7\textendash{}9):} Free Schr\"odinger Fresnel kernel and
-  non-endpoint Strichartz estimates, Hardy's inequality, Kato\textendash{}Rellich and hydrogen
-  stability, Trotter\textendash{}Kato product formula, Gaussian heat kernels, and
-  Golden\textendash{}Thompson.
   \item \textbf{Part III (Lectures 10\textendash{}11):} Semiclassical Weyl quantization
   \( \operatorname{Op}_{\hbar}^{w}(a) \), Cotlar\textendash{}Stein and
   Calder\'on\textendash{}Vaillancourt \( L^2 \)-boundedness, stationary phase, Moyal star
@@ -720,6 +969,10 @@ operators, and spectral asymptotics on \( L^2(\R^n) \) in lockstep with Lectures
 \texttt{thm:q2-wigner-moyal} & \texttt{PhaseSpace.thm\_wigner\_moyal} & L5 \\
 \texttt{thm:q2-bargmann-husimi} & \texttt{PhaseSpace.thm\_bargmann\_husimi} & L5 \\
 \texttt{thm:q2-metaplectic-mehler} & \texttt{PhaseSpace.thm\_metaplectic\_mehler} & L6 \\
+\texttt{thm:q2-free-schrodinger-strichartz} & \texttt{Dynamics.thm\_free\_schrodinger\_strichartz} & L7 \\
+\texttt{thm:q2-kato-rellich-hydrogen} & \texttt{Dynamics.thm\_kato\_rellich\_hydrogen} & L8 \\
+\texttt{thm:q2-trotter-heat-kernel} & \texttt{Dynamics.thm\_trotter\_heat\_kernel} & L9 \\
+\texttt{thm:q2-golden-thompson} & \texttt{Dynamics.thm\_golden\_thompson} & L9 \\
 \bottomrule
 \end{tabular}
 \caption{One-to-one mapping between specification labels in this document,

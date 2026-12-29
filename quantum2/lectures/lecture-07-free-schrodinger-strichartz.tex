@@ -1,0 +1,376 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 7 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 7: Free Schrodinger Propagator, Oscillatory Integrals and Strichartz Estimates},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 7 covering the free Schrodinger unitary group, complex Gaussian Fresnel kernel, dispersive L1-to-Linf and Riesz-Thorin Lr'-to-Lr decay, symmetric 1D Hardy-Littlewood-Sobolev inequality, and non-endpoint Strichartz estimates in Lean 4},%
+  pdfkeywords={free Schrodinger, Fresnel kernel, dispersive estimate, Riesz-Thorin, Hardy-Littlewood-Sobolev, Strichartz estimate, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Free Schr\"odinger Propagator,\\Oscillatory Integrals \& Strichartz}
+\subtitle{Lecture 7 of 14 \textemdash{} Dispersion, Riesz\textendash{}Thorin \& 1D HLS in Lean~4}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 7, opening Part II of Quantum Book Two. We move from quadratic flows to dispersive PDE analysis on R^n: the free Schrodinger group preserves L2 energy, yet spreads wavepackets out at rate |t|^{-n/2}. Combining the Fresnel oscillatory kernel, Riesz-Thorin interpolation, and a self-contained dyadic proof of 1D Hardy-Littlewood-Sobolev yields the non-endpoint Strichartz estimates completely in Lean 4.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Motivation & Dispersion vs. Energy Conservation
+%% -------------------------------------------------------------------------
+\begin{frame}{Energy Conservation vs.\ Spatial Dispersion}{Motivation}
+{\footnotesize
+The free Schr\"odinger equation \( i\partial_t \psi = -\tfrac{1}{2}\Delta \psi \) preserves the \( L^2 \) norm for all \( t \in \R \), yet wavepackets flatten rapidly in amplitude:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Failure of Pointwise Integrals}
+      The Fourier multiplier \( e^{-it\norm{\xi}^2/2} \) is not in \( L^1(\R^n) \).
+      Its inverse Fourier transform is a conditionally convergent \textbf{oscillatory Fresnel integral}, not an absolutely convergent Lebesgue integral.
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Dispersive Cure}
+      Regularize with \( \varepsilon > 0 \):
+      \[
+        e^{-(\varepsilon + it)\norm{\xi}^2/2} \in \mathcal{S}(\R^n),
+      \]
+      evaluate the exact complex Gaussian integral, and let \( \varepsilon \downarrow 0 \) via dominated convergence in \( L^2(\R^n) \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Unitarity keeps \( \norm{U(t)f}_2 = \norm{f}_2 \); dispersion sends \( \norm{U(t)f}_\infty \le {(4\pi\abs{t})}^{-n/2}\norm{f}_1 \).}}
+\end{center}
+\botgenote{Contrast the two faces of the free Schrodinger group. In L2 it is a rigid isometry; in L1 to Linf it decays like |t|^{-n/2}. Notice why we do not need distributions or stationary phase to get the exact kernel: analytic regularization by epsilon > 0 turns it into a pure complex Gaussian integral.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Free Schrodinger Group in Fourier Space
+%% -------------------------------------------------------------------------
+\begin{frame}{The Free Schr\"odinger Group in Fourier Space}{Definition}
+{\footnotesize
+Define the unitary free propagator \( U(t) := e^{it\Delta/2} \) on \( L^2(\R^n) \) via the unitary Fourier transform from Lecture~4:
+\[
+  \widehat{U(t) f}(\xi) = e^{-it\norm{\xi}^2/2}\, \widehat{f}(\xi) \qquad \forall t \in \R,\ \xi \in \R^n.
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{Strongly Continuous One-Parameter Unitary Group}
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \( U(0) = I \) and \( U(s + t) = U(s) U(t) \) for all \( s, t \in \R \).
+    \item \( \norm{U(t) f}_{L^2} = \norm{f}_{L^2} \) (unitarity by Plancherel).
+    \item \( t \mapsto U(t) f \) is continuous in \( L^2(\R^n) \) by dominated convergence on \( \abs{e^{-it\norm{\xi}^2/2} - 1}^2 \abs{\widehat{f}(\xi)}^2 \).
+    \item Stone's theorem (Lecture~2) recovers the free Laplacian \( H_0 = -\tfrac{1}{2}\Delta \) as its self-adjoint generator!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Using the physical Fourier convention with factor 2 pi xi dot x makes the free dispersion phase clean and matches the harmonic oscillator and heat semigroup conventions across Part II.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Complex Gaussian Regularization & Fresnel Kernel
+%% -------------------------------------------------------------------------
+\begin{frame}{Complex Gaussian Integral and the Fresnel Kernel}{Oscillatory Integrals}
+{\footnotesize
+For every \( \varepsilon > 0 \) and \( t \in \R \), the regularized symbol \( e^{-(\varepsilon + it)\norm{\xi}^2/2} \) transforms into the exact complex Gaussian kernel:
+\[
+  G_{\varepsilon,t}(x - y)
+  = {\bigl(4\pi(\varepsilon + it)\bigr)}^{-n/2}
+    \exp\left(-\frac{\norm{x - y}^2}{4(\varepsilon + it)}\right).
+\]
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Unified Kernel (\texttt{gaussian\_propagator\_integral})}
+      The single complex-parameter lemma covers \textbf{both}:
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \( \varepsilon \downarrow 0, t \neq 0 \): Fresnel kernel \( K_t(z) \) (Lecture~7).
+        \item \( \varepsilon = s > 0, t = 0 \): Heat kernel \( p_s(z) \) (Lecture~9).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Pointwise Bound for \( t \neq 0 \)}
+      For every \( z \in \R^n \) and \( \varepsilon > 0 \):
+      \[
+        \abs{G_{\varepsilon,t}(z)}
+        \le {\bigl(4\pi\abs{\varepsilon + it}\bigr)}^{-n/2}
+        \le {\bigl(4\pi\abs{t}\bigr)}^{-n/2}.
+      \]
+      The real part of \( -1/(4(\varepsilon + it)) \) is strictly negative!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out the code reuse in BotgeQuantum2Lean: gaussian_propagator_integral in FreeSchrodinger.lean is proved once via analytic continuation of the 1D Gaussian integral to the right half-plane Re z > 0, and later re-used directly in TrotterHeatKernel.lean with epsilon = t and t = 0.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Passing to the Limit & L1 -> Linf Decay
+%% -------------------------------------------------------------------------
+\begin{frame}{Passing \texorpdfstring{\( \varepsilon \downarrow 0 \)}{eps -> 0}: Fresnel Convolution \& \texorpdfstring{\( L^1 \to L^\infty \)}{L1 -> Linf}}{Dispersive Decay}
+{\footnotesize
+For \( t \neq 0 \) and \( f \in L^1(\R^n) \cap L^2(\R^n) \), take a sequence \( \varepsilon_k = 1/(k+1) \downarrow 0 \):
+}\par\vspace{0.16cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.88, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (a) at (-3.7,0)
+    {Regularized \( U_{\varepsilon_k}(t) f \)\\[2pt] \( \widehat{f}(\xi)\, e^{-(\varepsilon_k + it)\norm{\xi}^2/2} \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (b) at (0,0)
+    {Conv.\ \( G_{\varepsilon_k,t} * f \)\\[2pt] Dominated by \( (4\pi\abs{t})^{-n/2}\abs{f} \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (c) at (3.7,0)
+    {Limit \( U(t) f \)\\[2pt] \( K_t * f \) a.e.};
+  \draw[BotgeAccent, line width=0.9pt, ->] (a) -- node[above, font=\tiny, text=BotgeMuted] {exact} (b);
+  \draw[BotgeWarn, line width=0.9pt, ->] (b) -- node[above, font=\tiny, text=BotgeMuted] {DCT + subseq.} (c);
+\end{tikzpicture}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Dispersive Estimate (\texttt{freeSchrodinger\_fresnel\_kernel})}
+  For all \( t \neq 0 \) and \( f \in L^1(\R^n) \cap L^2(\R^n) \):
+  \[
+    \bigl(U(t) f\bigr)(x) = \int_{\R^n} K_t(x - y)\, f(y)\, dy \quad \text{a.e.},
+    \qquad
+    \norm{U(t) f}_{L^\infty} \le {(4\pi\abs{t})}^{-n/2} \norm{f}_{L^1}.
+  \]
+\end{botgedef}
+\botgenote{In L2, the regularized state at time t converges to U t f by dominated convergence on the Fourier side; passing to an almost-everywhere convergent subsequence matches the pointwise limit K_t * f obtained from dominated convergence on the spatial side using the uniform Fresnel bound.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Riesz-Thorin Interpolation via Hadamard Three Lines
+%% -------------------------------------------------------------------------
+\begin{frame}{Riesz\textendash{}Thorin Interpolation: \texorpdfstring{\( L^{r'} \to L^r \)}{Lr' -> Lr} Decay}{Complex Interpolation}
+{\footnotesize
+Interpolate between the two endpoint bounds for \( U(t) \) using Hadamard's three-lines lemma (Mathlib's \texttt{verticalClosedStrip} interpolation theorem):
+}\par\vspace{0.14cm}
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter \( \theta \)} & \textbf{Operator Estimate} & \textbf{Decay Rate} \\
+\midrule
+\( \theta = 0 \) & \( \norm{U(t) f}_{L^2} \le \norm{f}_{L^2} \) & \( 1 \) (unitarity) \\
+\( \theta = 1 \) & \( \norm{U(t) f}_{L^\infty} \le {(4\pi\abs{t})}^{-n/2} \norm{f}_{L^1} \) & \( {(4\pi\abs{t})}^{-n/2} \) \\
+\( \theta = 1 - 2/r \) & \( \norm{U(t) f}_{L^r} \le {(4\pi\abs{t})}^{-n(1/2 - 1/r)} \norm{f}_{L^{r'}} \) & \( {(4\pi\abs{t})}^{-n(1/2 - 1/r)} \) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Bilinear Form for \( T T^* \) (\texttt{freeSchrodinger\_disp\_Lr})}
+  For any \( t \neq 0 \), \( r \ge 2 \), and \( f, g \in L^2(\R^n) \cap L^{r'}(\R^n) \) (with \( 1/r + 1/r' = 1 \)):
+  \[
+    \abs{\ip{g}{U(t) f}}
+    \le {(4\pi\abs{t})}^{-n(1/2 - 1/r)}\, \norm{g}_{L^{r'}}\, \norm{f}_{L^{r'}}.
+  \]
+\end{botgedef}
+\botgenote{Rather than appealing to an external Riesz-Thorin black box, DispersiveStrichartz.lean applies Mathlib's Hadamard three-lines theorem directly to the holomorphic pairing built from simple functions with normalized phase factors.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Schrodinger Admissible Pairs
+%% -------------------------------------------------------------------------
+\begin{frame}{Scaling and Schr\"odinger Admissible Pairs}{Dimensional Analysis}
+{\footnotesize
+Rescaling \( \psi_\lambda(t, x) := \psi(\lambda^2 t, \lambda x) \) leaves the free Schr\"odinger equation invariant and forces the Strichartz scaling relation:
+\[
+  \frac{2}{q} + \frac{n}{r} = \frac{n}{2}
+  \iff
+  n\!\left(\frac{1}{2} - \frac{1}{r}\right) = \frac{2}{q}.
+\]
+}\par\vspace{0.14cm}
+\begin{botgedef}{Non-Endpoint Admissible Pair (\texttt{IsSchrodingerAdmissible})}
+  A pair \( (q, r) \in \R^2 \) is non-endpoint Schr\"odinger admissible in dimension \( n \) when:
+  \[
+    q > 2, \qquad r \ge 2, \qquad \frac{2}{q} + \frac{n}{r} = \frac{n}{2}.
+  \]
+  Setting \( \alpha := 2/q \), the hypothesis \( q > 2 \) guarantees \( 0 < \alpha < 1 \)—the exact integrability window for 1D Hardy\textendash{}Littlewood\textendash{}Sobolev!
+\end{botgedef}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{Examples: in \( n = 1 \), \( (q, r) = (4, \infty) \) or \( (8, 4) \); in \( n = 3 \), \( (q, r) = (4, 3) \) or \( (8/3, 4) \); the Keel\textendash{}Tao endpoint \( q = 2 \) is omitted here.}}
+\botgenote{Explain why q > 2 is the classic non-endpoint restriction: at q = 2 we get alpha = 1, where the 1D HLS kernel |t-s|^{-1} fails to be bounded and requires Keel-Tao's bilinear dyadic decomposition.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Symmetric 1D Hardy-Littlewood-Sobolev (Dyadic Proof)
+%% -------------------------------------------------------------------------
+\begin{frame}{Symmetric 1D Hardy\textendash{}Littlewood\textendash{}Sobolev via Dyadic Bucketing}{Standalone Module \texttt{HLS1D.lean}}
+{\footnotesize
+For \( 0 < \alpha < 1 \), \( q = 2/\alpha > 2 \), and \( 1/q + 1/q' = 1 \), we prove completely from scratch in \texttt{Dynamics/HLS1D.lean}:
+\[
+  \int_{\R}\!\int_{\R} f(t)\, \abs{t - s}^{-\alpha}\, g(s)\, ds\, dt
+  \le C_{\mathrm{HLS}}(\alpha)\, \norm{f}_{L^{q'}}\, \norm{g}_{L^{q'}}.
+\]
+}\par\vspace{0.12cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.84, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, text width=2.5cm, align=center, font=\scriptsize, text=BotgeFg] (s1) at (-4.3,0)
+    {1.\ Local Bound\\[2pt] \( \int_A \abs{t-s}^{-\alpha} \lesssim \abs{A}^{1-\alpha} \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, text width=2.5cm, align=center, font=\scriptsize, text=BotgeFg] (s2) at (-1.4,0)
+    {2.\ Level Sets\\[2pt] \( f \approx 2^j \mathbf{1}_{A_j} \), bucket by \( \lfloor \log_2 \abs{A_j} \rfloor \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, text width=2.5cm, align=center, font=\scriptsize, text=BotgeFg] (s3) at (1.5,0)
+    {3.\ Cauchy\textendash{}Schwarz\\[2pt] Sum diagonal \( d = l - m \) with \( \rho^{\abs{d}} \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, text width=2.5cm, align=center, font=\scriptsize, text=BotgeFg] (s4) at (4.4,0)
+    {4.\ \( \ell^{q'} \hookrightarrow \ell^2 \) + MCT\\[2pt] Extend via \texttt{eapprox}};
+  \draw[BotgeMuted, line width=0.8pt, ->] (s1) -- (s2);
+  \draw[BotgeMuted, line width=0.8pt, ->] (s2) -- (s3);
+  \draw[BotgeMuted, line width=0.8pt, ->] (s3) -- (s4);
+\end{tikzpicture}
+\end{center}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeAccent}{Because \( q' < 2 \), the embedding \( \ell^{q'} \hookrightarrow \ell^2 \) holds with constant 1, and \( \rho = 2^{-1/q} < 1 \) yields a convergent geometric series!}}
+\botgenote{Note the architectural decision to extract HLS1D.lean as its own 1,179-line module. Splitting it from DispersiveStrichartz.lean keeps every Lean file strictly under 1,500 lines and gives a self-contained elementary proof of symmetric 1D HLS without rearrangement inequalities.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: The T T* Argument for Strichartz Estimates
+%% -------------------------------------------------------------------------
+\begin{frame}{The \texorpdfstring{\( T T^* \)}{T T*} Argument: Dual Strichartz Bound}{Proof Engine}
+{\footnotesize
+Let \( T f := (t \mapsto U(t) f) \) with formal adjoint \( T^* F := \int_{\R} U(-s) F(s)\, ds \in L^2(\R^n) \).
+Expand \( \norm{T^* F}_{L^2}^2 \):
+\[
+  \norm{T^* F}_{L^2}^2
+  = \operatorname{Re} \int_{\R}\!\int_{\R} \ip{F(t)}{U(t - s) F(s)}\, ds\, dt.
+\]
+}\par\vspace{0.14cm}
+\begin{botgedef}{Two-Line Closure (\texttt{strichartz\_dual})}
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item Apply the \( L^{r'} \to L^r \) dispersive bound inside the integral for \( s \neq t \):
+    \[
+      \abs{\ip{F(t)}{U(t - s) F(s)}}
+      \le {(4\pi)}^{-\alpha}\, \abs{t - s}^{-\alpha}\,
+          \norm{F(t)}_{L^{r'}}\, \norm{F(s)}_{L^{r'}}.
+    \]
+    \item Apply symmetric 1D HLS (\texttt{hls\_1d\_symmetric}) with \( \alpha = 2/q \) and take square roots:
+    \[
+      \norm{T^* F}_{L^2}
+      \le C_q\, \norm{F}_{L^{q'}_t L^{r'}_x},
+      \qquad C_q := \sqrt{{(4\pi)}^{-\alpha}\, C_{\mathrm{HLS}}(\alpha)}.
+    \]
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Notice the subtle measurability step in Lean: proving the shifted orbit is Bochner strongly measurable uses StronglyMeasurable.approx by simple functions, expressing each approximant as a finite sum of indicators of continuous orbits.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Homogeneous & Inhomogeneous Retarded Strichartz
+%% -------------------------------------------------------------------------
+\begin{frame}{Homogeneous \& Retarded Strichartz Estimates}{Full Theorem 2.1}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Homogeneous Dual Estimate}
+      By Cauchy\textendash{}Schwarz against \( T^* F \):
+      \[
+      \begin{aligned}
+        \left\lvert\int_{\R} \ip{F(t)}{U(t) f}\, dt\right\rvert
+        &= \abs{\ip{T^* F}{f}} \\
+        &\le C_q\, \norm{f}_{L^2}\, \norm{F}_{L^{q'}_t L^{r'}_x}.
+      \end{aligned}
+      \]
+      By \( {(L^{q'}_t L^{r'}_x)}^* \simeq L^q_t L^r_x \), this is the exact dual form of \( \norm{U(t)f}_{L^q_t L^r_x} \le C_q \norm{f}_{L^2} \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Inhomogeneous Retarded Bound}
+      For the Duhamel integral over \( s \in \mathrm{uIcc}(0, t) \):
+      \[
+      \begin{aligned}
+        \int_{\R}\!\int_{\mathrm{uIcc}(0,t)} \abs{\ip{G(t)}{U(t-s)F(s)}}\, ds\, dt \\
+        \le C_q^2\, \norm{G}_{L^{q'}_t L^{r'}_x}\, \norm{F}_{L^{q'}_t L^{r'}_x}.
+      \end{aligned}
+      \]
+      No Christ\textendash{}Kiselev lemma needed for diagonal \( (q, r) \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out that for the diagonal inhomogeneous pair (same admissible pair on both sides), restricting s to the interval between 0 and t simply drops a nonnegative region before applying the exact same 1D HLS estimate—no Christ-Kiselev lemma required!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Lean 4 Audit & Module Breakdown
+%% -------------------------------------------------------------------------
+\begin{frame}{Lean 4 Formalization: Three Modules, One Capstone}{Formal Summary}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Module (\texttt{Dynamics.*})} & \textbf{Key Theorems} & \textbf{Role} \\
+\midrule
+\texttt{FreeSchrodinger.lean} & \texttt{gaussian\_propagator\_integral} & Group, Fresnel, \( L^1 \to L^\infty \) \\
+\texttt{HLS1D.lean} & \texttt{conjExpR}, \texttt{hls\_1d\_symmetric} & Dyadic 1D HLS \\
+\texttt{DispersiveStrichartz.lean} & \texttt{thm\_free\_schrodinger\_strichartz} & Riesz\textendash{}Thorin, Strichartz \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgelean}{Verification Contract}
+  \raggedright%
+  Label: \texttt{thm:q2-free-schrodinger-strichartz} \textperiodcentered{}
+  All three modules strictly \( \le 1{,}500 \) lines and \( \le 100 \) chars/line \textperiodcentered{}
+  \texttt{trustLevel = 0} \textperiodcentered{}
+  Only \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}.
+\end{botgelean}
+\botgenote{Summarize the three modules behind Lecture 7 and emphasize that zero black-box interpolation or rearrangement axioms were used—even 1D HLS and the Hadamard-based Riesz-Thorin step are verified end-to-end.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Lecture 8
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Lecture 8 \textemdash{} Hardy, Kato\textendash{}Rellich \& Hydrogen\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Taming the \( -Z/\norm{x} \) singularity in \( \R^3 \) with sharp Hardy inequality and relative bounds.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-free-schrodinger-strichartz}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{Close Lecture 7 by transitioning from the free Laplacian to singular potentials: in Lecture 8 we add the attractive Coulomb potential -Z/|x| in R^3 and prove self-adjointness and stability of the hydrogen atom.}
+\end{frame}
+
+\end{document}
