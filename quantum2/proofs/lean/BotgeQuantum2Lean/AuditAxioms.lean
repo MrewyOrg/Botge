@@ -76,6 +76,18 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:q2-sharp-garding", [
     `BotgeQuantum2Lean.Semiclassical.thm_sharp_garding
+  ]),
+  ("thm:q2-schatten-integral", [
+    `BotgeQuantum2Lean.SpectralAsymptotics.thm_schatten_integral
+  ]),
+  ("thm:q2-birman-schwinger-lieb-thirring", [
+    `BotgeQuantum2Lean.SpectralAsymptotics.thm_birman_schwinger_lieb_thirring
+  ]),
+  ("thm:q2-egorov-theorem", [
+    `BotgeQuantum2Lean.SpectralAsymptotics.thm_egorov_theorem
+  ]),
+  ("thm:q2-semiclassical-weyl-law", [
+    `BotgeQuantum2Lean.SpectralAsymptotics.thm_semiclassical_weyl_law
   ])
 ]
 

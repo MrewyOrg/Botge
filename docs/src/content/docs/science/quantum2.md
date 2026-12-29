@@ -17,7 +17,7 @@ certificates**.
 
 ```mermaid
 flowchart LR
-  tex["quantum2/docs/botge-quantum2.tex"] --> lean["BotgeQuantum2Lean (Parts 0–III active)"]
+  lean["BotgeQuantum2Lean (Parts 0–IV active)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> quantum2/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -60,8 +60,14 @@ flowchart LR
   `O(ℏ)`/`O(ℏ²)`/`O(ℏ³)` correspondence bounds (`thm:q2-moyal-stationary-phase`); and anti-Wick
   positivity, Gaussian symbol smoothing, and the semiclassical sharp Gårding inequality
   (`thm:q2-sharp-garding`).
-- **Part IV — Trace-Class Integrals & Spectral Asymptotics (Planned)**: Schatten ideals,
-  Birman–Schwinger, Lieb–Thirring, Egorov's theorem, and semiclassical Weyl's law.
+- **Part IV — Trace-Class Integrals & Spectral Asymptotics (Active — 4 labels, 7 modules)**:
+  Hilbert–Schmidt and trace-class ideals, exact integral-operator HS isometry, anti-Wick trace
+  formula, and Weyl HS formula (`thm:q2-schatten-integral`); abstract and 1D/3D Birman–Schwinger
+  bound-state bounds and Lieb–Thirring eigenvalue-moment inequalities with threshold splitting
+  (`thm:q2-birman-schwinger-lieb-thirring`); Hamiltonian flows, Poisson–Moyal bridge, exact
+  harmonic-oscillator Egorov propagation, and general `O(ℏ²)` semiclassical Egorov theorem
+  (`thm:q2-egorov-theorem`); and `n`-torus Hermite–Bargmann eigenbasis with counting, thermal Gibbs,
+  and anti-Wick semiclassical Weyl laws (`thm:q2-semiclassical-weyl-law`).
 
 ## Formal specification, lectures & checks
 
@@ -72,7 +78,7 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum2Lean.AuditAxioms.texLabels` and
 `quantum2/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum2_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum2/lectures/` (Lectures 1–11 active in Milestones 1–4).
+`quantum2/lectures/` (Lectures 1–13 active in Milestones 1–5).
 
 ```sh
 uv sync --locked --group dev --group proofs

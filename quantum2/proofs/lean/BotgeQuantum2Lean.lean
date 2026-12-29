@@ -33,6 +33,13 @@ public import BotgeQuantum2Lean.Semiclassical.CompositionKernel
 public import BotgeQuantum2Lean.Semiclassical.CalderonVaillancourt
 public import BotgeQuantum2Lean.Semiclassical.StationaryPhase
 public import BotgeQuantum2Lean.Semiclassical.SharpGarding
+public import BotgeQuantum2Lean.SpectralAsymptotics.SchattenIdeals
+public import BotgeQuantum2Lean.SpectralAsymptotics.IntegralOperators
+public import BotgeQuantum2Lean.SpectralAsymptotics.BirmanSchwinger
+public import BotgeQuantum2Lean.SpectralAsymptotics.LiebThirring
+public import BotgeQuantum2Lean.SpectralAsymptotics.HamiltonianFlow
+public import BotgeQuantum2Lean.SpectralAsymptotics.Egorov
+public import BotgeQuantum2Lean.SpectralAsymptotics.WeylLaw
 public import BotgeQuantum2Lean.Paper
 
 /-!

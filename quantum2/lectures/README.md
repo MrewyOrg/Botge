@@ -5,10 +5,9 @@ into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native e
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestones 1–4 (Parts 0–III):** Lectures 1–11 (`lecture-01` through `lecture-11`)
-  covering all 16 registered Part 0–III `quantum2/proofs/spec.json` labels.
-- **Planned (Milestones 5–6):** Lectures 12–14 covering trace ideals, spectral asymptotics, and the
-  Lookout synthesis.
+- **Active in Milestones 1–5 (Parts 0–IV):** Lectures 1–13 (`lecture-01` through `lecture-13`)
+  covering all 20 registered Part 0–IV `quantum2/proofs/spec.json` labels.
+- **Planned (Milestone 6):** Lecture 14 covering the Lookout synthesis.
 
 ## Building & Auditing
 
@@ -67,8 +66,15 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
   **[Stationary Phase, Moyal Star Product & Sharp Gårding Inequality](lecture-11-moyal-stationary-phase-sharp-garding.tex)**
   — `thm:q2-moyal-stationary-phase`, `thm:q2-sharp-garding`
 
-### Part IV & Lookout (Planned)
+### Part IV — Trace-Class Integral Operators & Spectral Asymptotics (Active)
 
-- **Lecture 12:** Trace-Class Integral Operators, Birman–Schwinger & Lieb–Thirring
-- **Lecture 13:** Egorov's Theorem & Semiclassical Weyl's Law
+- **Lecture 12:**
+  **[Trace-Class Integral Operators, Birman–Schwinger & Lieb–Thirring](lecture-12-trace-ideals-birman-schwinger-lieb-thirring.tex)**
+  — `thm:q2-schatten-integral`, `thm:q2-birman-schwinger-lieb-thirring`
+- **Lecture 13:**
+  **[Egorov's Theorem & Semiclassical Weyl's Law](lecture-13-egorov-semiclassical-weyl-law.tex)** —
+  `thm:q2-egorov-theorem`, `thm:q2-semiclassical-weyl-law`
+
+### Lookout (Planned)
+
 - **Lecture 14:** Lookout: From `ℤ/Nℤ` to `ℝⁿ`, Scattering & Mathematical Physics in Lean 4

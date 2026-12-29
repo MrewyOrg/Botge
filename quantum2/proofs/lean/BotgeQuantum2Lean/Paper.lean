@@ -21,6 +21,10 @@ public import BotgeQuantum2Lean.Semiclassical.WeylQuantization
 public import BotgeQuantum2Lean.Semiclassical.CalderonVaillancourt
 public import BotgeQuantum2Lean.Semiclassical.StationaryPhase
 public import BotgeQuantum2Lean.Semiclassical.SharpGarding
+public import BotgeQuantum2Lean.SpectralAsymptotics.IntegralOperators
+public import BotgeQuantum2Lean.SpectralAsymptotics.LiebThirring
+public import BotgeQuantum2Lean.SpectralAsymptotics.Egorov
+public import BotgeQuantum2Lean.SpectralAsymptotics.WeylLaw
 
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-quantum2.tex`)
@@ -97,6 +101,22 @@ alias thm_moyal_stationary_phase :=
 /-- Label `thm:q2-sharp-garding` (Part III, Theorem 3.4). -/
 alias thm_sharp_garding :=
   BotgeQuantum2Lean.Semiclassical.thm_sharp_garding
+
+/-- Label `thm:q2-schatten-integral` (Part IV, Theorem 4.1). -/
+alias thm_schatten_integral :=
+  BotgeQuantum2Lean.SpectralAsymptotics.thm_schatten_integral
+
+/-- Label `thm:q2-birman-schwinger-lieb-thirring` (Part IV, Theorem 4.2). -/
+alias thm_birman_schwinger_lieb_thirring :=
+  BotgeQuantum2Lean.SpectralAsymptotics.thm_birman_schwinger_lieb_thirring
+
+/-- Label `thm:q2-egorov-theorem` (Part IV, Theorem 4.3). -/
+alias thm_egorov_theorem :=
+  BotgeQuantum2Lean.SpectralAsymptotics.thm_egorov_theorem
+
+/-- Label `thm:q2-semiclassical-weyl-law` (Part IV, Theorem 4.4). -/
+alias thm_semiclassical_weyl_law :=
+  BotgeQuantum2Lean.SpectralAsymptotics.thm_semiclassical_weyl_law
 
 end
 

@@ -16,7 +16,11 @@
     "BotgeQuantum2Lean.Semiclassical.thm_weyl_quantization",
     "BotgeQuantum2Lean.Semiclassical.thm_calderon_vaillancourt",
     "BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase",
-    "BotgeQuantum2Lean.Semiclassical.thm_sharp_garding"
+    "BotgeQuantum2Lean.Semiclassical.thm_sharp_garding",
+    "BotgeQuantum2Lean.SpectralAsymptotics.thm_schatten_integral",
+    "BotgeQuantum2Lean.SpectralAsymptotics.thm_birman_schwinger_lieb_thirring",
+    "BotgeQuantum2Lean.SpectralAsymptotics.thm_egorov_theorem",
+    "BotgeQuantum2Lean.SpectralAsymptotics.thm_semiclassical_weyl_law"
   ],
   "theorems": [
     {
@@ -67,6 +71,22 @@
       "tex": "thm:q2-moyal-stationary-phase",
       "lean": "BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase"
     },
-    { "tex": "thm:q2-sharp-garding", "lean": "BotgeQuantum2Lean.Semiclassical.thm_sharp_garding" }
+    { "tex": "thm:q2-sharp-garding", "lean": "BotgeQuantum2Lean.Semiclassical.thm_sharp_garding" },
+    {
+      "tex": "thm:q2-schatten-integral",
+      "lean": "BotgeQuantum2Lean.SpectralAsymptotics.thm_schatten_integral"
+    },
+    {
+      "tex": "thm:q2-birman-schwinger-lieb-thirring",
+      "lean": "BotgeQuantum2Lean.SpectralAsymptotics.thm_birman_schwinger_lieb_thirring"
+    },
+    {
+      "tex": "thm:q2-egorov-theorem",
+      "lean": "BotgeQuantum2Lean.SpectralAsymptotics.thm_egorov_theorem"
+    },
+    {
+      "tex": "thm:q2-semiclassical-weyl-law",
+      "lean": "BotgeQuantum2Lean.SpectralAsymptotics.thm_semiclassical_weyl_law"
+    }
   ]
 }

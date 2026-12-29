@@ -1,0 +1,328 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 13 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 13: Egorov's Theorem and Semiclassical Weyl's Law},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 13 covering global Hamiltonian flows, the Poisson-Moyal bridge, exact harmonic-oscillator and general order hbar-squared Duhamel Egorov theorems, the n-torus Hermite-Bargmann eigenbasis, and counting, thermal Gibbs, and anti-Wick semiclassical Weyl laws in Lean 4},%
+  pdfkeywords={Egorov theorem, Hamiltonian flow, Poisson bracket, Hermite basis, Bargmann-Fock, Weyl law, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\Tr}{\operatorname{Tr}}
+
+\title{Egorov's Theorem and\\Semiclassical Weyl's Law}
+\subtitle{Lecture 13 of 14 \textemdash{} Hamiltonian Flows, \texorpdfstring{\( O(\hbar^2) \)}{O-hbar-squared} Propagation \& Phase-Space Counting}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 13, completing Part IV of Quantum Book Two. We connect quantum Heisenberg evolution to classical Hamiltonian flows via Egorov's theorem, construct the n-dimensional Hermite-Bargmann eigenbasis via n-torus Cauchy integrals, and prove three forms of the semiclassical Weyl law.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Classical vs. Quantum Time Evolution
+%% -------------------------------------------------------------------------
+\begin{frame}{Two Views of Classical\textendash{}Quantum Correspondence}{Motivation}
+{\footnotesize
+Part~IV closes with the two pillars linking quantum operators back to classical phase space \( (\R^{2n}, \sigma) \):
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Dynamics: Egorov's Theorem}
+      Does Heisenberg evolution \( U_{\hbar}(-t)\operatorname{Op}_{\hbar}(a)U_{\hbar}(t) \) track classical transport \( \operatorname{Op}_{\hbar}(a \circ \Phi_t) \)?
+      \textbf{Yes:} \emph{exact} for quadratic Hamiltonians, and to \( O(\hbar^2) \) in operator norm generally!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Spectrum: Weyl's Law}
+      How many eigenvalues of \( \hbar H_{\mathrm{osc}} \) lie below \( E \)?
+      \textbf{One state per Planck cell \( {(2\pi\hbar)}^n \):}
+      \( {(2\pi\hbar)}^n N_{\hbar}(E) \to \operatorname{vol}\{H_{\mathrm{cl}} \le E\} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Both theorems rest directly on Parts~I\textendash{}III\@: metaplectic covariance, Moyal \( O(\hbar^3) \) commutators, and Bargmann reproducing kernels!}}
+\end{center}
+\botgenote{Highlight how every earlier part of Quantum Book Two converges in this lecture: Stone's theorem, Wigner covariance, Moyal stationary phase, Bargmann-Fock space, and Schatten trace ideals.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Hamiltonian Flows & Picard Iteration
+%% -------------------------------------------------------------------------
+\begin{frame}{Global Hamiltonian Flows via Picard Iteration}{\texttt{HamiltonianFlow.lean}}
+{\footnotesize
+For real \( p : \R^{2n} \to \R \), define \( X_p(z) := (\nabla_{\xi} p(z), -\nabla_q p(z)) \)
+and the Poisson bracket \( \{a, p\} := \ip{\nabla_q a}{\nabla_{\xi} p} - \ip{\nabla_{\xi} a}{\nabla_q p} = Da[X_p] \).
+}\par\vspace{0.14cm}
+\begin{botgedef}{Global Flow, Group Law \& Conservation}
+  If \( X_p \) is globally \( L \)-Lipschitz on \( \R^{2n} \), Picard iteration converges uniformly on
+  every compact interval to a unique global flow \( \Phi_t : \R^{2n} \to \R^{2n} \) satisfying:
+  \begin{enumerate}
+    \item \( \Phi_0(z) = z \), \( \frac{d}{dt}\Phi_t(z) = X_p(\Phi_t(z)) \), and \( \Phi_t(\Phi_s(z)) = \Phi_{t+s}(z) \) (Gr\"onwall uniqueness).
+    \item \emph{Liouville transport:} \( \frac{d}{dt} a(\Phi_t(z)) = \{a, p\}(\Phi_t(z)) \).
+    \item \emph{Energy conservation:} \( p(\Phi_t(z)) = p(z) \) for all \( t \in \R \).
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Our Lean construction uses ordinary Picard iteration on all of R with factorial bounds (L|t|)^k/k!, avoiding any custom weighted Banach space, and proves global uniqueness via Mathlib's Grönwall lemma.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Poisson-Moyal Bridge
+%% -------------------------------------------------------------------------
+\begin{frame}{The Exact Poisson\textendash{}Moyal Bridge}{Fourier Synthesis}
+{\footnotesize
+Differentiating symplectic Fourier inversion \( b(z) = {(2\pi)}^{-2n}\int (\mathcal{F}_{\sigma} b)(w) e^{i\sigma(z,w)}\, dw \) under the integral sign yields
+\[
+  (Db(z))[v]
+  = {(2\pi)}^{-2n} \int_{\R^{2n}} (\mathcal{F}_{\sigma} b)(w)\,
+    e^{i\sigma(z,w)}\, i\sigma(v, w)\, dw.
+\]
+}\par\vspace{0.12cm}
+\begin{botgedef}{Exact Sign Match (\texttt{poissonBracket\_eq\_moyalBidiff})}
+  For real symbols \( a, p \) with integrable symplectic Fourier transforms and first moments,
+  evaluating along standard basis vectors and applying the shear \( (\xi, \eta) \mapsto (\xi, \xi+\eta) \) gives
+  \[
+    \{a, p\}(z) = B_1^{\mathrm{symp}}(p, a)(z) \qquad \forall z \in \R^{2n}.
+  \]
+\end{botgedef}
+\botgenote{Point out the exact sign consistency with Part III\@: the first-order Moyal bidifferential matches the classical Poisson bracket on the nose.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Exact Harmonic Oscillator Egorov Theorem
+%% -------------------------------------------------------------------------
+\begin{frame}{Exact Egorov Theorem for the Harmonic Oscillator}{Metaplectic Transport}
+{\footnotesize
+For \( H_{\mathrm{cl}}(q, p) = \frac{1}{2}(\norm{q}^2 + \norm{p}^2) \), we have \( X_H(q, p) = (p, -q) \).
+By ODE uniqueness, the Hamiltonian flow \( \Phi_t^{\mathrm{osc}} \) equals the symplectic rotation \( R(t) \in \mathrm{Sp}(2n, \R) \).
+}\par\vspace{0.14cm}
+\begin{botgedef}{Exact Identity (\texttt{egorov\_harmOsc\_exact})}
+  For every \( a \in L^1(\R^{2n}, \C) \) and every \( t \in \R \):
+  \[
+    U_{\mathrm{osc}}(-t)\, \operatorname{Op}_1^w(a)\, U_{\mathrm{osc}}(t)
+    = \operatorname{Op}_1^w\bigl(a \circ \Phi_t^{\mathrm{osc}}\bigr).
+  \]
+\end{botgedef}
+\vspace{0.08cm}
+\begin{center}
+  {\scriptsize\textbf{\textcolor{BotgeAccent}{Proof:}}}
+  {\scriptsize Move \( U_{\mathrm{osc}}(t) \) inside the Wigner pairing, apply exact metaplectic covariance \( W_1(U_{\mathrm{osc}}(t)\psi, U_{\mathrm{osc}}(t)\varphi)(z) = W_1(\psi, \varphi)(R(-t)z) \), and change variables!}
+\end{center}
+\botgenote{For quadratic Hamiltonians, Egorov's theorem has zero error term! It holds for all times t and all L1 symbols, purely from metaplectic symmetry.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: General O(hbar^2) Egorov Theorem (Theorem 4.3)
+%% -------------------------------------------------------------------------
+\begin{frame}{General \texorpdfstring{\( O(\hbar^2) \)}{order hbar-squared} Semiclassical Egorov Theorem}{Theorem 4.3}
+{\footnotesize
+For a bounded self-adjoint Hamiltonian \( H_{\hbar} = \operatorname{Op}_{\hbar}^{\mathcal{F}}(F_H) \),
+set \( U_{\hbar}(t) := \exp(-it H_{\hbar}/\hbar) \) and differentiate \( g(s) := U_{\hbar}(-s) A(t - s) U_{\hbar}(s) \):
+\[
+  g'(s)
+  = U_{\hbar}(-s)\,\frac{i}{\hbar}\Bigl([H_{\hbar}, A(t - s)] + i\hbar A'(t - s)\Bigr)\,U_{\hbar}(s).
+\]
+}\par\vspace{0.12cm}
+\begin{botgedef}{Theorem 4.3 (\texttt{thm:q2-egorov-theorem})}
+  If \( A(r) = \operatorname{Op}_{\hbar}^{\mathcal{F}}(F(r)) \) solves the Liouville equation
+  \( A'(r) = \operatorname{Op}_{\hbar}^{\mathcal{F}}(B_1(F_H, F(r))) \) with uniform third symplectic moment \( C_3 \), then
+  \[
+    \norm{U_{\hbar}(-t)\,\operatorname{Op}_{\hbar}^{\mathcal{F}}(F(0))\,U_{\hbar}(t)
+      - \operatorname{Op}_{\hbar}^{\mathcal{F}}(F(t))}
+    \le \frac{\hbar^2}{24}\,\abs{t}\,{(2\pi)}^{-4n}\,C_3.
+  \]
+\end{botgedef}
+\botgenote{Notice the crisp Duhamel cancellation: the order hbar-cubed commutator bound from Part III divides by hbar to yield the famous order hbar-squared Egorov error, growing only linearly in elapsed time!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Bargmann Rotation & n-Torus Hermite Basis
+%% -------------------------------------------------------------------------
+\begin{frame}{Hermite\textendash{}Bargmann Basis via \texorpdfstring{\( n \)}{n}-Torus Cauchy Integrals}{WeylLaw}
+{\footnotesize
+The map \( (q, p) \mapsto z = (q - ip)/\sqrt{2} \) intertwines \( R(t) \) with \( z \mapsto e^{it} z \),
+so the Mehler propagator rotates Bargmann transforms:
+\( B(U_{\mathrm{osc}}(t)\psi)(z) = e^{-int/2}\, (B\psi)(e^{-it} z) \).
+}\par\vspace{0.12cm}
+\begin{botgedef}{Definition of \( h_{\alpha} \) (No Polar Coordinates!)}
+  For each multi-index \( \alpha \in \N^n \), integrate reproducing kernels over the \( n \)-torus:
+  \[
+    h_{\alpha} := {(2\pi)}^{-n} \sqrt{\prod_{j=1}^n \alpha_j!}
+    \int_{{[0, 2\pi]}^n} \Bigl(\prod_{j=1}^n e^{i\alpha_j\theta_j}\Bigr)\,
+    K_{(e^{i\theta_1}, \dots, e^{i\theta_n})}\, d\theta
+    \in L^2(\R^n).
+  \]
+\end{botgedef}
+\vspace{0.06cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Exact Bargmann image: \( (Bh_{\alpha})(z) = \prod_{j=1}^n z_j^{\alpha_j} / \sqrt{\alpha_j!} \)!}}
+\end{center}
+\botgenote{This n-torus Cauchy integral construction is extraordinarily Lean-friendly: it builds the entire n-dimensional Hermite basis uniformly in n with zero Hermite polynomial recurrences, zero polar coordinates, and zero identity theorem!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Orthonormality, Completeness & Exact Spectrum
+%% -------------------------------------------------------------------------
+\begin{frame}{Orthonormality, Completeness \& Harmonic Oscillator Spectrum}{Hilbert Basis}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Orthonormality \& Completeness}
+      \begin{itemize}
+        \item \emph{Orthonormality:} Pull \( \ip{h_{\alpha}}{\cdot} \) inside the \( n \)-torus integral and apply 1D Fourier orthogonality.
+        \item \emph{Completeness:} Approximate \( K_w \) by truncated Taylor polynomials \( P_M(w) \); then
+          \( \norm{K_w - P_M(w)}^2 = e^{\norm{w}^2} - \prod_j \sum_{k<M} \frac{\abs{w_j}^{2k}}{k!} \to 0 \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Eigenvalues}
+      By Bargmann rotation and injectivity of \( B \):
+      \[
+        U_{\mathrm{osc}}(t) h_{\alpha}
+        = e^{-it(\sum_j \alpha_j + n/2)} h_{\alpha}.
+      \]
+      Stone's theorem immediately gives
+      \[
+        H_{\mathrm{osc}} h_{\alpha}
+        = \Bigl(\sum_{j=1}^n \alpha_j + \frac{n}{2}\Bigr) h_{\alpha}.
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Emphasize the Pythagoras completeness argument: if psi is orthogonal to all h_alpha, then B psi vanishes everywhere on C^n, and the Bargmann isometry forces psi = 0.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Simplex Count & Classical Phase-Space Volume
+%% -------------------------------------------------------------------------
+\begin{frame}{Stars-and-Bars Counting vs.\ Liouville Ball Volume}{Weyl Counting}
+{\footnotesize
+For \( E > 0 \) and \( \hbar > 0 \), let \( K(\hbar) := \lfloor E/\hbar - n/2 \rfloor \).
+Stars-and-bars induction counts the exact discrete simplex:
+\[
+  N_{\hbar}(E)
+  = \operatorname{card}\Bigl\lbrace \alpha \in \N^n : \hbar\Bigl(\sum_{j=1}^n \alpha_j + \frac{n}{2}\Bigr) \le E \Bigr\rbrace
+  = \binom{K(\hbar) + n}{n}.
+\]
+}\par\vspace{0.12cm}
+\begin{botgedef}{Phase-Space Volume \& Squeeze Limit}
+  The classical sublevel set \( \{H_{\mathrm{cl}} \le E\} \) is a Euclidean ball of radius \( \sqrt{2E} \) in \( \R^{2n} \):
+  \[
+    \operatorname{vol}\{H_{\mathrm{cl}} \le E\} = \frac{{(2\pi E)}^n}{n!}.
+  \]
+  From \( K^n / n! \le \binom{K+n}{n} \le {(K+n)}^n / n! \), squeezing as \( \hbar \to 0^+ \) yields
+  \( {(2\pi\hbar)}^n N_{\hbar}(E) \to {(2\pi E)}^n / n! \).
+\end{botgedef}
+\botgenote{Show how clean the squeeze theorem is: both the lower and upper scaled integer bounds converge to E, trapping the scaled eigenvalue count between identical phase-space volume limits.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Three Forms of Semiclassical Weyl's Law (Theorem 4.4)
+%% -------------------------------------------------------------------------
+\begin{frame}{Three Forms of the Semiclassical Weyl Law}{Theorem 4.4}
+\begin{botgedef}{Theorem 4.4 (\texttt{thm:q2-semiclassical-weyl-law})}
+  For every dimension \( n \in \N \):
+  \begin{enumerate}
+    \item \textbf{Eigenvalue counting (\( E > 0 \)):}
+      \( \lim_{\hbar \to 0^+} {(2\pi\hbar)}^n N_{\hbar}(E) = \operatorname{vol}\{H_{\mathrm{cl}} \le E\} = \frac{{(2\pi E)}^n}{n!} \).
+    \item \textbf{Thermal Gibbs trace (\( \beta > 0 \)):}
+      \( \Tr(e^{-\beta\hbar H_{\mathrm{osc}}}) = {\bigl(2\sinh(\beta\hbar/2)\bigr)}^{-n} \) and
+      \[
+        \lim_{\hbar \to 0^+} {(2\pi\hbar)}^n \Tr\bigl(e^{-\beta\hbar H_{\mathrm{osc}}}\bigr)
+        = \int_{\R^{2n}} e^{-\beta H_{\mathrm{cl}}(z)}\, dz
+        = {\left(\frac{2\pi}{\beta}\right)}^n.
+      \]
+    \item \textbf{Exact anti-Wick observable trace:}
+      \( {(2\pi\hbar)}^n \Tr\bigl(\operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)\bigr) = \int_{\R^{2n}} a(z)\, dz \).
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Celebrate the grand finale of Part IV\@! Counting, Boltzmann-Gibbs partition functions, and smooth observables all obey the exact same Planck-cell law relating the trace to the phase-space integral.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Part IV Complete — 35 Modules, 20 Audited Theorems
+%% -------------------------------------------------------------------------
+\begin{frame}{Part IV Complete: 35 Modules, 20 Audited Theorems}{Formal Summary}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Label} & \textbf{Lean Capstone (\texttt{SpectralAsymptotics.*})} & \textbf{Core Content} \\
+\midrule
+\texttt{thm:q2-schatten-integral} & \texttt{thm\_schatten\_integral} & \( \mathfrak{S}_1, \mathfrak{S}_2 \), anti-Wick/Weyl \\
+\texttt{thm:q2-birman-schwinger-lieb-thirring} & \texttt{thm\_birman\_schwinger\_lieb\_thirring} & 1D/3D BS \& LT bounds \\
+\texttt{thm:q2-egorov-theorem} & \texttt{thm\_egorov\_theorem} & Exact \& \( O(\hbar^2) \) Egorov \\
+\texttt{thm:q2-semiclassical-weyl-law} & \texttt{thm\_semiclassical\_weyl\_law} & Hermite basis \& Weyl law \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgelean}{Verification Contract}
+  \raggedright%
+  7 \texttt{SpectralAsymptotics/} modules: \texttt{SchattenIdeals}, \texttt{IntegralOperators}, \texttt{BirmanSchwinger}, \texttt{LiebThirring}, \texttt{HamiltonianFlow}, \texttt{Egorov}, \texttt{WeylLaw} \textperiodcentered{} 36 \texttt{leanchecker} targets \textperiodcentered{} \texttt{trustLevel = 0}.
+\end{botgelean}
+\botgenote{With Part IV complete, all 5 mathematical parts of Quantum Book Two (Parts 0 through IV) are fully formalized across 35 proof modules, 20 audited theorem labels, and 13 paired Beamer/PPTX lectures.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Lecture 14 (Lookout)
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Lecture 14 \textemdash{} Lookout\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}From \( \mathbb{Z}/N\mathbb{Z} \) to \( \mathbb{R}^n \), scattering theory \& formal mathematical physics in Lean 4.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-semiclassical-weyl-law}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{End Lecture 13 with a preview of Lecture 14 (Lookout), synthesizing the entire journey from finite-dimensional quantum mechanics on Z/NZ to continuum spectral, phase-space, and semiclassical analysis in Lean 4.}
+\end{frame}
+
+\end{document}

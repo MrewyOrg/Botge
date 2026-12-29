@@ -32,7 +32,11 @@ def specJson : String :=
   "    \"BotgeQuantum2Lean.Semiclassical.thm_weyl_quantization\",\n" ++
   "    \"BotgeQuantum2Lean.Semiclassical.thm_calderon_vaillancourt\",\n" ++
   "    \"BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase\",\n" ++
-  "    \"BotgeQuantum2Lean.Semiclassical.thm_sharp_garding\"\n" ++
+  "    \"BotgeQuantum2Lean.Semiclassical.thm_sharp_garding\",\n" ++
+  "    \"BotgeQuantum2Lean.SpectralAsymptotics.thm_schatten_integral\",\n" ++
+  "    \"BotgeQuantum2Lean.SpectralAsymptotics.thm_birman_schwinger_lieb_thirring\",\n" ++
+  "    \"BotgeQuantum2Lean.SpectralAsymptotics.thm_egorov_theorem\",\n" ++
+  "    \"BotgeQuantum2Lean.SpectralAsymptotics.thm_semiclassical_weyl_law\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:q2-selfadjoint-resolvent\", \"lean\": " ++
@@ -66,7 +70,15 @@ def specJson : String :=
   "    {\"tex\": \"thm:q2-moyal-stationary-phase\", \"lean\": " ++
     "\"BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase\"},\n" ++
   "    {\"tex\": \"thm:q2-sharp-garding\", \"lean\": " ++
-    "\"BotgeQuantum2Lean.Semiclassical.thm_sharp_garding\"}\n" ++
+    "\"BotgeQuantum2Lean.Semiclassical.thm_sharp_garding\"},\n" ++
+  "    {\"tex\": \"thm:q2-schatten-integral\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.SpectralAsymptotics.thm_schatten_integral\"},\n" ++
+  "    {\"tex\": \"thm:q2-birman-schwinger-lieb-thirring\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.SpectralAsymptotics.thm_birman_schwinger_lieb_thirring\"},\n" ++
+  "    {\"tex\": \"thm:q2-egorov-theorem\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.SpectralAsymptotics.thm_egorov_theorem\"},\n" ++
+  "    {\"tex\": \"thm:q2-semiclassical-weyl-law\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.SpectralAsymptotics.thm_semiclassical_weyl_law\"}\n" ++
   "  ]\n" ++
   "}\n"
 

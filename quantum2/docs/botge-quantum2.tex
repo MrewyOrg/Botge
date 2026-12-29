@@ -13,11 +13,13 @@
   pdftitle={Quantum Book Two: Spectral, Phase-Space, and Semiclassical Analysis},%
   pdfauthor={The Botge Project},%
   pdfsubject={Unbounded self-adjoint operators, Stone's theorem, Riesz-Markov-Kakutani %
-    spectral measures, Stone's formula, Wiener's theorem, and the RAGE theorem on complex %
+    spectral measures, Stone's formula, Wiener's theorem, the RAGE theorem, trace ideals, %
+    Birman-Schwinger, Lieb-Thirring, Egorov's theorem, and Weyl's law on complex %
     Hilbert space and Euclidean continuum},%
   pdfkeywords={quantum mechanics, spectral theory, unbounded self-adjoint operators, %
     Stone's theorem, Cayley transform, Riesz-Markov-Kakutani, Stone's formula, RAGE theorem, %
-    phase space, semiclassical analysis, formal verification, Lean 4}%
+    phase space, semiclassical analysis, Schatten ideals, Lieb-Thirring, Egorov, Weyl law, %
+    formal verification, Lean 4}%
 }
 
 \newcommand{\N}{\mathbb{N}}
@@ -48,8 +50,8 @@ arbitrary complex Hilbert space \( \cH \) and Euclidean phase space \( T^*\R^n =
 machine-checked end-to-end in Lean~4 with Mathlib using only the standard axioms
 \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Unlike numerical
 certificate companions, Quantum Book~Two carries no floating-point bounds, no external oracles,
-and no runtime services. This edition establishes Parts~0\textendash{}III (Theorems~0.1\textendash{}0.4,
-1.1\textendash{}1.4, 2.1\textendash{}2.4, and~3.1\textendash{}3.4):
+and no runtime services. This edition establishes Parts~0\textendash{}IV (Theorems~0.1\textendash{}0.4,
+1.1\textendash{}1.4, 2.1\textendash{}2.4, 3.1\textendash{}3.4, and~4.1\textendash{}4.4):
 the Wintner\textendash{}Wielandt no-go theorem, von Neumann's self-adjointness criterion, the
 bounded resolvent algebra, and the unitary Cayley transform; Stone's bijection between
 self-adjoint operators and strongly continuous one-parameter unitary groups via Bochner Laplace
@@ -80,8 +82,13 @@ Calder\'on\textendash{}Vaillancourt \( L^2 \) boundedness theorem for \( C_b^{4n
 exact Weyl composition via Moyal twisted convolution, quantitative all-order stationary phase
 remainders, and sharp \( O(\hbar) \), \( O(\hbar^2) \), and \( O(\hbar^3) \) operator-norm
 correspondence bounds; and anti-Wick positivity, Gaussian symbol smoothing, and the semiclassical
-sharp G\aa{}rding inequality. Part~IV outlines the concluding arc covering trace-class integrals
-and spectral asymptotics.
+sharp G\aa{}rding inequality; Schatten Hilbert\textendash{}Schmidt and trace-class operator ideals
+with exact anti-Wick and Weyl trace/Hilbert\textendash{}Schmidt formulas; the Birman\textendash{}Schwinger
+bound-state principle and Lieb\textendash{}Thirring eigenvalue-moment inequalities in 1D and 3D\@;
+Hamiltonian flows, the Poisson\textendash{}Moyal bridge, exact harmonic-oscillator Egorov propagation,
+and the general \( O(\hbar^2) \) semiclassical Egorov theorem; and the \( n \)-dimensional
+Hermite\textendash{}Bargmann eigenbasis together with counting, thermal Gibbs, and anti-Wick forms
+of the semiclassical Weyl law.
 \end{abstract}
 
 \clearpage
@@ -99,7 +106,7 @@ normalizable eigenvectors, and time evolution \( t \mapsto e^{-itH} \) is only s
 continuous.
 
 This specification records the exact mathematical statements and proof architecture realized in
-\texttt{BotgeQuantum2Lean} (Parts~0\textendash{}III\@: 28 compiled proof modules, 16 audited theorem
+\texttt{BotgeQuantum2Lean} (Parts~0\textendash{}IV\@: 35 compiled proof modules, 20 audited theorem
 labels; see~\Cref{fig:q2-dag}). Companion 16:9 lecture decks present the motivation, failure modes,
 integral proof engines, and formalization choices in unhurried seminar prose.
 
@@ -139,7 +146,7 @@ integral proof engines, and formalization choices in unhurried seminar prose.
   \node[box] (p1) at (6.0, 2.2) {\textbf{Part I (Active, L4\textendash{}L6)}\\Stone\textendash{}von Neumann, Wigner,\\Bargmann\textendash{}Fock \& \( \mathrm{Mp}^{\mathrm{c}}(2n) \)};
   \node[box] (p2) at (0, 0.35) {\textbf{Part II (Active, L7\textendash{}L9)}\\Strichartz, Hardy\textendash{}Kato\textendash{}Rellich,\\Hydrogen \& Golden\textendash{}Thompson};
   \node[box] (p3) at (6.0, 0.35) {\textbf{Part III (Active, L10\textendash{}L11)}\\Weyl Quantization, Moyal\\Calculus \& Sharp G\aa{}rding};
-  \node[plan, text width=7.2cm] (p4) at (3.0, -1.5) {\textbf{Part IV (Planned, L12\textendash{}L13)}\\Schatten Ideals, Birman\textendash{}Schwinger, Lieb\textendash{}Thirring,\\Egorov's Theorem \& Semiclassical Weyl's Law};
+  \node[box, text width=7.2cm] (p4) at (3.0, -1.5) {\textbf{Part IV (Active, L12\textendash{}L13)}\\Schatten Ideals, Birman\textendash{}Schwinger, Lieb\textendash{}Thirring,\\Egorov's Theorem \& Semiclassical Weyl's Law};
 
   \draw[arr] (p0) -- (p1);
   \draw[arr] (p0) -- (p2);
@@ -148,8 +155,7 @@ integral proof engines, and formalization choices in unhurried seminar prose.
   \draw[arr] (p3) -- (p4);
 \end{tikzpicture}
 \caption{Modular dependency architecture of Quantum Book~Two (\texttt{BotgeQuantum2Lean}).
-Solid boxes mark Parts~0\textendash{}III modules formalized and audited in this edition; the dashed
-box marks the planned curriculum for Part~IV\@.\label{fig:q2-dag}}
+All five parts (Parts~0\textendash{}IV) are formalized and audited in this edition.\label{fig:q2-dag}}
 \end{figure}
 
 Throughout, \( \cH \) denotes a complex Hilbert space with inner product \( \ip{\cdot}{\cdot} \)
@@ -1179,15 +1185,334 @@ Adding the nonnegative anti-Wick quadratic form yields~(1), and applying~(1) to 
 with \( \operatorname{Op}_{\hbar}^w(c_0) = c_0 I \) yields~(2).
 \end{proof}
 
-\section{Planned Curriculum Roadmap (Part IV)}
+\section{\texorpdfstring{Part~IV\@:}{Part IV:} Trace-Class Integral Operators and Spectral Asymptotics}
 
-The concluding part extends Parts~0\textendash{}III to trace-class integral operators and spectral
-asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~12\textendash{}14:
-\begin{itemize}
-  \item \textbf{Part IV (Lectures 12\textendash{}13):} Schatten ideals \( \mathfrak{S}_1,
-  \mathfrak{S}_2 \), Birman\textendash{}Schwinger and Lieb\textendash{}Thirring inequalities,
-  Egorov's theorem, and semiclassical Weyl's law.
-\end{itemize}
+Let \( \cH \) be a separable complex Hilbert space with orthonormal basis \( {\{e_j\}}_{j \in I} \).
+An operator \( T \in \cB(\cH) \) is \emph{Hilbert\textendash{}Schmidt} (\( T \in \mathfrak{S}_2(\cH) \))
+if \( \norm{T}_{\mathfrak{S}_2}^2 := \sum_{j \in I} \norm{T e_j}^2 < \infty \), with inner product
+\( \ip{S}{T}_{\mathfrak{S}_2} := \sum_{j \in I} \ip{S e_j}{T e_j} \). An operator
+\( T \in \cB(\cH) \) is \emph{trace-class} (\( T \in \mathfrak{S}_1(\cH) \)) if it factors as
+\( T = S_1 S_2 \) with \( S_1, S_2 \in \mathfrak{S}_2(\cH) \); its trace is
+\( \Tr(T) := \ip{S_1^*}{S_2}_{\mathfrak{S}_2} = \sum_{j \in I} \ip{e_j}{T e_j} \), and its trace
+norm is \( \norm{T}_{\mathfrak{S}_1} := \inf \lbrace \norm{S_1}_{\mathfrak{S}_2}\norm{S_2}_{\mathfrak{S}_2} : T = S_1 S_2 \rbrace \).
+
+\subsection{Schatten Ideals, Integral Operators, and Weyl/Anti-Wick Trace Formulas}
+
+For a measurable kernel \( K \in L^2(\R^n \times \R^n, \C) \), define the integral operator
+\( (T_K \psi)(x) := \int_{\R^n} K(x, y)\,\psi(y)\,dy \) on \( L^2(\R^n) \).
+
+\begin{theorem}[Schatten Ideals and Integral Operators]\label{thm:q2-schatten-integral}
+For every \( n \in \N \) and \( \hbar > 0 \):
+\begin{enumerate}
+  \item \emph{Hilbert\textendash{}Schmidt and trace-class structure.}
+  Every \( T \in \mathfrak{S}_2(\cH) \) is compact and satisfies
+  \( \norm{T} \le \norm{T}_{\mathfrak{S}_2} \) and
+  \( \norm{T^*}_{\mathfrak{S}_2} = \norm{T}_{\mathfrak{S}_2} \).
+  Every \( T \in \mathfrak{S}_1(\cH) \) satisfies cyclicity \( \Tr(AB) = \Tr(BA) \) for
+  \( A, B \in \mathfrak{S}_2(\cH) \) and left ideal bound
+  \( \norm{BT}_{\mathfrak{S}_1} \le \norm{B}\norm{T}_{\mathfrak{S}_1} \).
+  \item \emph{Integral operators.} For every \( K \in L^2(\R^n \times \R^n, \C) \),
+  \( T_K \in \mathfrak{S}_2(L^2(\R^n)) \) with exact isometry
+  \[
+    \norm{T_K}_{\mathfrak{S}_2}^2 = \iint_{\R^n \times \R^n} \abs{K(x, y)}^2\, dx\, dy.
+  \]
+  \item \emph{Anti-Wick trace formula.} For every continuous bounded
+  \( a \in L^1(\R^{2n}, \C) \), \( \operatorname{Op}_{\hbar}^{\mathrm{AW}}(a) \in \mathfrak{S}_1(L^2(\R^n)) \) with
+  \[
+    \norm{\operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)}_{\mathfrak{S}_1}
+    \le {(2\pi\hbar)}^{-n} \int_{\R^{2n}} \abs{a(z)}\, dz,
+    \qquad
+    \Tr\bigl(\operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)\bigr)
+    = {(2\pi\hbar)}^{-n} \int_{\R^{2n}} a(z)\, dz.
+  \]
+  \item \emph{Weyl Hilbert\textendash{}Schmidt formula.} For every
+  \( a \in L^1(\R^{2n}, \C) \cap L^2(\R^{2n}, \C) \),
+  \( \operatorname{Op}_{\hbar}^w(a) \in \mathfrak{S}_2(L^2(\R^n)) \) with exact norm
+  \[
+    \norm{\operatorname{Op}_{\hbar}^w(a)}_{\mathfrak{S}_2}^2
+    = {(2\pi\hbar)}^{-n} \int_{\R^{2n}} \abs{a(z)}^2\, dz.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Clause~(1) follows from Parseval's identity in an orthonormal basis, Tonelli's theorem for
+\( \norm{T^*}_{\mathfrak{S}_2} = \norm{T}_{\mathfrak{S}_2} \), finite-rank truncation of the basis
+expansion for compactness, and Cauchy\textendash{}Schwarz for the trace pairing.
+For~(2), Fubini's theorem and Parseval's identity applied to \( \sum_{j \in I} \norm{T_K e_j}^2 \)
+give \( \int_{\R^n} \sum_{j \in I} \abs{\ip{\overline{K(x,\cdot)}}{e_j}}^2\, dx = \iint \abs{K(x,y)}^2\, dx\, dy \).
+
+For~(3), writing \( a = a_1 a_2 \) with \( a_1(z) = \sqrt{\abs{a(z)}} \) and
+\( a_2(z) = a(z)/\sqrt{\abs{a(z)}} \) (zero where \( a(z) = 0 \)) factors the coherent-state
+integral as \( \operatorname{Op}_1^{\mathrm{AW}}(a) = B_1^* B_2 \), where
+\( B_k : L^2(\R^n) \to L^2(\R^{2n}) \) is given by
+\[
+  (B_k \psi)(z) := {(2\pi)}^{-n/2} a_k(z)\, \ip{W(z)g_0}{\psi}.
+\]
+Parseval's identity and the resolution of the identity yield
+\( \norm{B_k}_{\mathfrak{S}_2}^2 = {(2\pi)}^{-n} \int_{\R^{2n}} \abs{a(z)}\, dz \), giving both
+the trace-class factorization and the \( L^1 \) trace-norm bound; evaluating the trace via the
+trace pairing against
+\( \sum_j \abs{\ip{e_j}{W(z)g_0}}^2 = \norm{W(z)g_0}^2 = 1 \)
+gives \( \Tr(\operatorname{Op}_1^{\mathrm{AW}}(a)) = {(2\pi)}^{-n} \int a \), and unitary
+dilation by \( U_{\hbar} \) inserts \( \hbar^{-n} \).
+
+For~(4), the Weyl integral kernel at unit scale is
+\( K_a(x, y) := {(2\pi)}^{-n} \int_{\R^n} a\bigl(\frac{x+y}{2}, \xi\bigr) e^{i\ip{x-y}{\xi}}\, d\xi \).
+Comparing against the Wigner pairing verifies \( \operatorname{Op}_1^w(a) = T_{K_a} \).
+Applying~(2), the unit-Jacobian midpoint shear \( (x, y) \mapsto (\frac{x+y}{2}, x - y) \), and
+Plancherel's theorem in the momentum variable yields
+\( \norm{\operatorname{Op}_1^w(a)}_{\mathfrak{S}_2}^2 = {(2\pi)}^{-n} \norm{a}_{L^2}^2 \);
+unitary dilation by \( U_{\hbar} \) gives the factor \( {(2\pi\hbar)}^{-n} \).
+\end{proof}
+
+\subsection{Birman\textendash{}Schwinger Principle and Lieb\textendash{}Thirring Inequalities}
+
+Let \( V : \R^d \to \R_{\ge 0} \) be a measurable nonnegative potential and \( E > 0 \).
+Denote by \( R_0(-E) := {(-\Delta + E)}^{-1} \) the free resolvent and
+\( {R_0(-E)}^{1/2} := {(-\Delta + E)}^{-1/2} \) its positive square root, defined via Fourier
+multiplication. Define the Birman\textendash{}Schwinger operators
+\( K_E := V^{1/2} R_0(-E) V^{1/2} \) and \( B_E := V^{1/2} {R_0(-E)}^{1/2} \).
+Define the explicit threshold-splitting constants
+\[
+  L_{\gamma, 1}^{\mathrm{LT}} := \frac{\gamma 2^{\gamma - 1}}{(\gamma - \tfrac{1}{2})(\gamma + \tfrac{1}{2})}
+  \quad (\gamma > \tfrac{1}{2}),
+  \qquad
+  L_{\gamma, 3}^{\mathrm{LT}} := \frac{\gamma 2^{\gamma - 2}}{\pi(\gamma - \tfrac{1}{2})(\gamma + \tfrac{1}{2})(\gamma + \tfrac{3}{2})}
+  \quad (\gamma > \tfrac{1}{2}).
+\]
+At \( \gamma = 1 \), these evaluate to \( L_{1, 1}^{\mathrm{LT}} = \frac{4}{3} \) and
+\( L_{1, 3}^{\mathrm{LT}} = \frac{4}{15\pi} \).
+
+\begin{theorem}[Birman\textendash{}Schwinger Principle and Lieb\textendash{}Thirring Inequalities]\label{thm:q2-birman-schwinger-lieb-thirring}
+For any finite orthonormal family \( {\{\psi_j\}}_{j=1}^N \subset \dom(-\Delta) \) and any
+nonnegative potential \( V \ge 0 \):
+\begin{enumerate}
+  \item \emph{Abstract Birman\textendash{}Schwinger counting.} If each \( \psi_j \) satisfies the
+  energy threshold \( \operatorname{Re}\ip{\psi_j}{(-\Delta - V)\psi_j} \le -E \) (for \( E > 0 \))
+  and the Gram matrix of \( {\{{(-\Delta + E)}^{1/2}\psi_j\}} \) is bounded via the quadratic form
+  inequality, then whenever \( B_E \in \mathfrak{S}_2(L^2(\R^d)) \) or \( K_E \in \mathfrak{S}_2(L^2(\R^d)) \),
+  \[
+    N \le \norm{B_E}_{\mathfrak{S}_2}^2
+    \qquad\text{and}\qquad
+    N \le \norm{K_E}_{\mathfrak{S}_2}^2,
+  \]
+  respectively.
+  \item \emph{1D and 3D Birman\textendash{}Schwinger bounds.} For \( d = 1 \) with \( V \in L^1(\R) \)
+  and \( d = 3 \) with \( V \in L^{3/2}(\R^3) \),
+  \[
+    N_{1\mathrm{D}}(E) \le \frac{1}{2\sqrt{E}} \int_{\R} V(x)\, dx,
+    \qquad
+    N_{3\mathrm{D}}(E) \le \frac{1}{8\pi\sqrt{E}} \int_{\R^3} {V(x)}^{3/2}\, dx
+  \]
+  via the \( L^2 \) Yukawa kernel.
+  \item \emph{1D and 3D Lieb\textendash{}Thirring eigenvalue-moment inequalities.}
+  For any \( \gamma > \tfrac{1}{2} \) and any finite collection of negative energies
+  \( E_j \ge 0 \) with \( E_j \le \operatorname{Re}\ip{\psi_j}{(V - (-\Delta))\psi_j} \) (for
+  \( \hbar > 0 \) with rescaled kinetic energy \( -\hbar^2\Delta \)),
+  \[
+    \sum_{j=1}^N E_j^{\gamma}
+    \le L_{\gamma, 1}^{\mathrm{LT}}\, \hbar^{-1} \int_{\R} {V(x)}^{\gamma + 1/2}\, dx,
+    \qquad
+    \sum_{j=1}^N E_j^{\gamma}
+    \le L_{\gamma, 3}^{\mathrm{LT}}\, \hbar^{-3} \int_{\R^3} {V(x)}^{\gamma + 3/2}\, dx.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), setting \( \varphi_j := {(-\Delta + E)}^{1/2}\psi_j \) transforms the negative-energy
+hypothesis into \( \norm{\varphi_j}^2 \le \operatorname{Re}\ip{\varphi_j}{B_E^* B_E \varphi_j} \).
+Taking the Hilbert\textendash{}Schmidt trace over an orthonormal basis containing the normalized
+vectors yields \( N \le \norm{B_E}_{\mathfrak{S}_2}^2 \), and the analogous bound for
+\( K_E = B_E B_E^* \) yields \( N \le \norm{K_E}_{\mathfrak{S}_2}^2 \).
+
+For~(2), Plancherel's theorem evaluates the exact 1D and 3D momentum integrals
+\[
+  \frac{1}{2\pi} \int_{\R} \frac{d\xi}{\xi^2 + E} = \frac{1}{2\sqrt{E}},
+  \qquad
+  \frac{1}{{(2\pi)}^3} \int_{\R^3} \frac{d\xi}{{(\norm{\xi}^2 + E)}^2} = \frac{1}{8\pi\sqrt{E}}.
+\]
+The 1D identity gives \( \norm{B_E}_{\mathfrak{S}_2}^2 = {(2\sqrt{E})}^{-1} \int_{\R} V(x)\, dx \)
+via Theorem~\ref{thm:q2-schatten-integral}~(2). In 3D, the Yukawa identity bounds
+\( \norm{K_E}_{\mathfrak{S}_2}^2 \) via the shifted Fourier kernel
+\( G(x - y) = e^{-\sqrt{E}\norm{x - y}}/(4\pi\norm{x - y}) \)
+and Theorem~\ref{thm:q2-schatten-integral}~(2).
+
+For~(3), apply the layer-cake identity
+\( \sum_{j=1}^N E_j^{\gamma} = \gamma \int_0^{\infty} \tau^{\gamma - 1} \operatorname{card}\lbrace j : E_j > \tau \rbrace \, d\tau \).
+For each threshold \( \tau > 0 \), split the potential as \( V = {(V - \tau/2)}_+ + \min(V, \tau/2) \);
+discarding the bounded piece \( \min(V, \tau/2) \le \tau/2 \) shifts the energy threshold from
+\( \tau \) to \( \tau/2 \). Applying the Birman\textendash{}Schwinger bound~(2) to
+\( {(V - \tau/2)}_+ \) and exchanging sum and integral via Tonelli's theorem leaves the elementary
+1D Beta-type integral
+\( \gamma \int_0^{2V(x)} \tau^{\gamma - 1} {(\tau/2)}^{-1/2} {(V(x) - \tau/2)}^{p}\, d\tau \)
+with \( p = 1 \) (in 1D) and \( p = 2 \) (in 3D). Evaluating these three-term power integrals
+explicitly produces \( L_{\gamma, 1}^{\mathrm{LT}} \) and \( L_{\gamma, 3}^{\mathrm{LT}} \);
+scaling \( x \mapsto \hbar x \) inserts \( \hbar^{-d} \).
+\end{proof}
+
+\subsection{Hamiltonian Flows, Poisson\textendash{}Moyal Bridge, and Egorov's Theorem}
+
+For smooth real-valued functions \( a, p : \R^{2n} \to \R \) with \( z = (q, \xi) \in \R^{2n} \),
+define the phase-space gradient \( \nabla a := (\nabla_q a, \nabla_{\xi} a) \), Hamiltonian vector
+field \( X_p(z) := (\nabla_{\xi} p(z), -\nabla_q p(z)) \), and Poisson bracket
+\( \{a, p\}(z) := \ip{\nabla_q a(z)}{\nabla_{\xi} p(z)} - \ip{\nabla_{\xi} a(z)}{\nabla_q p(z)} = Da(z)[X_p(z)] \).
+For any globally Lipschitz \( X_p \), Picard iteration defines the unique global flow
+\( \Phi_t : \R^{2n} \to \R^{2n} \) solving \( \frac{d}{dt}\Phi_t(z) = X_p(\Phi_t(z)) \) and
+\( \Phi_0(z) = z \) for all \( t \in \R \), satisfying the Liouville transport law
+\( \frac{d}{dt} a(\Phi_t(z)) = \{a, p\}(\Phi_t(z)) \) and energy conservation
+\( p(\Phi_t(z)) = p(z) \). Let \( H_{\mathrm{cl}}(q, p) := \frac{1}{2}(\norm{q}^2 + \norm{p}^2) \)
+denote the classical harmonic oscillator Hamiltonian with flow
+\( \Phi_t^{\mathrm{osc}}(z) = R(t) z \).
+
+For a self-adjoint bounded Fourier-side Weyl Hamiltonian
+\( H_{\hbar} := \operatorname{Op}_{\hbar}^{\mathcal{F}}(F_H) \), define the unitary propagator
+\( U_{\hbar}(t) := \exp(-it H_{\hbar}/\hbar) \).
+
+\begin{theorem}[Exact Metaplectic and Semiclassical \( O(\hbar^2) \) Egorov Theorem]\label{thm:q2-egorov-theorem}
+For every \( n \in \N \):
+\begin{enumerate}
+  \item \emph{Exact harmonic-oscillator Egorov theorem.} For every \( a \in L^1(\R^{2n}, \C) \)
+  and \( t \in \R \),
+  \[
+    U_{\mathrm{osc}}(-t)\, \operatorname{Op}_1^w(a)\, U_{\mathrm{osc}}(t)
+    = \operatorname{Op}_1^w(a \circ \Phi_t^{\mathrm{osc}}).
+  \]
+  \item \emph{Poisson\textendash{}Moyal bridge.} For real-valued symbols \( a, p \) represented by
+  symplectic Fourier inversion with integrable first moments,
+  \( \{a, p\}(z) = B_1^{\mathrm{symp}}(p, a)(z) \) pointwise on \( \R^{2n} \).
+  \item \emph{General \( O(\hbar^2) \) semiclassical Egorov bound.} For every \( \hbar > 0 \),
+  bounded self-adjoint \( H_{\hbar} = \operatorname{Op}_{\hbar}^{\mathcal{F}}(F_H) \), and
+  observable family \( r \mapsto F(r) \in L^1(\R^{2n}, \C) \) solving the Liouville equation
+  \( \frac{d}{dr}\operatorname{Op}_{\hbar}^{\mathcal{F}}(F(r))
+     = \operatorname{Op}_{\hbar}^{\mathcal{F}}(B_1(F_H, F(r))) \)
+  with uniform third symplectic moment
+  \( \iint \abs{\sigma(\xi, \eta)}^3 \abs{F_H(\xi)}\abs{F(r)(\eta)}\, d\eta d\xi \le C_3 \),
+  \[
+    \norm{U_{\hbar}(-t)\,\operatorname{Op}_{\hbar}^{\mathcal{F}}(F(0))\,U_{\hbar}(t)
+      - \operatorname{Op}_{\hbar}^{\mathcal{F}}(F(t))}
+    \le \frac{\hbar^2}{24}\,\abs{t}\,{(2\pi)}^{-4n}\,C_3
+    \qquad \forall t \in \R.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), by uniqueness of global ODE flows (Gr\"onwall's inequality),
+\( \Phi_t^{\mathrm{osc}} \) coincides with the symplectic rotation \( R(t) \in \mathrm{Sp}(2n, \R) \).
+Exact metaplectic covariance of the Wigner transform gives
+\( W_1(U_{\mathrm{osc}}(t)\psi, U_{\mathrm{osc}}(t)\varphi)(z) = W_1(\psi, \varphi)(R(-t)z) \),
+and measure preservation of \( R(t) \) in the Wigner pairing (Theorem~\ref{thm:q2-weyl-quantization}~(1))
+establishes~(1).
+
+For~(2), differentiating the symplectic Fourier inversion integral under the integral sign gives
+\( (Da(z))[v] = {(2\pi)}^{-2n} \int (\mathcal{F}_{\sigma} a)(w) e^{i\sigma(z,w)} i\sigma(v, w)\, dw \).
+Evaluating along standard basis vectors, multiplying by Fubini's theorem, and applying the
+measure-preserving shear \( (\xi, \eta) \mapsto (\xi, \xi + \eta) \) identifies \( \{a, p\} \)
+with \( B_1^{\mathrm{symp}}(p, a) \) exactly.
+
+For~(3), set \( g(s) := U_{\hbar}(-s)\, A(t - s)\, U_{\hbar}(s) \) where
+\( A(r) := \operatorname{Op}_{\hbar}^{\mathcal{F}}(F(r)) \). Differentiating via the product rule
+and strong operator derivative \( U'_{\hbar}(s) = -(i/\hbar) H_{\hbar} U_{\hbar}(s) \) yields
+\[
+  g'(s) = U_{\hbar}(-s)\,\Bigl(\frac{i}{\hbar}[H_{\hbar}, A(t - s)] - A'(t - s)\Bigr)\,U_{\hbar}(s)
+  = U_{\hbar}(-s)\,\frac{i}{\hbar}\Bigl([H_{\hbar}, A(t - s)] + i\hbar A'(t - s)\Bigr)\,U_{\hbar}(s).
+\]
+By unitarity \( \norm{U_{\hbar}(\pm s)} \le 1 \) and the sharp \( O(\hbar^3) \) commutator bound
+of Theorem~\ref{thm:q2-moyal-stationary-phase}~(4),
+\( \norm{g'(s)} \le \frac{\hbar^2}{24}{(2\pi)}^{-4n} C_3 \) uniformly in \( s \).
+Applying the mean-value inequality between \( s = 0 \) and \( s = t \) yields~(3).
+\end{proof}
+
+\subsection{Hermite\textendash{}Bargmann Basis and Semiclassical Weyl's Law}
+
+For each multi-index \( \alpha \in \N^n \), define the \( n \)-dimensional Hermite\textendash{}Bargmann
+state \( h_{\alpha} \in L^2(\R^n) \) via the \( n \)-torus Cauchy integral of Bargmann
+reproducing kernels \( K_{\zeta} \):
+\[
+  h_{\alpha} := {(2\pi)}^{-n} \sqrt{\prod_{j=1}^n \alpha_j!}
+  \int_{{[0, 2\pi]}^n} \Bigl(\prod_{j=1}^n e^{i\alpha_j \theta_j}\Bigr)\,
+  K_{(e^{i\theta_1}, \dots, e^{i\theta_n})}\, d\theta.
+\]
+Define the eigenvalue counting function
+\( N_{\hbar}(E) := \operatorname{card}\bigl\lbrace \alpha \in \N^n : \hbar\bigl(\sum_{j=1}^n \alpha_j + \tfrac{n}{2}\bigr) \le E \bigr\rbrace \)
+and the thermal Gibbs operator \( e^{-\beta\hbar H_{\mathrm{osc}}} \) spectrally in the basis
+\( {\{h_{\alpha}\}}_{\alpha \in \N^n} \).
+
+\begin{theorem}[Semiclassical Weyl's Law]\label{thm:q2-semiclassical-weyl-law}
+For every dimension \( n \in \N \):
+\begin{enumerate}
+  \item \emph{Hermite\textendash{}Bargmann eigenbasis.} The family
+  \( {\{h_{\alpha}\}}_{\alpha \in \N^n} \) is an orthonormal Hilbert basis of \( L^2(\R^n) \)
+  with Bargmann transform \( (Bh_{\alpha})(z) = \prod_{j=1}^n z_j^{\alpha_j}/\sqrt{\alpha_j!} \),
+  and every \( h_{\alpha} \) lies in \( \dom(H_{\mathrm{osc}}) \) with exact eigenvalue
+  \[
+    H_{\mathrm{osc}} h_{\alpha}
+    = \Bigl(\sum_{j=1}^n \alpha_j + \frac{n}{2}\Bigr) h_{\alpha}.
+  \]
+  \item \emph{Eigenvalue-counting Weyl law.} For every \( E > 0 \), the classical energy sublevel
+  set has exact Liouville volume \( \operatorname{vol}\{H_{\mathrm{cl}} \le E\} = {(2\pi E)}^n / n! \),
+  and
+  \[
+    \lim_{\hbar \to 0^+} {(2\pi\hbar)}^n N_{\hbar}(E)
+    = \operatorname{vol}\bigl\lbrace z \in \R^{2n} : H_{\mathrm{cl}}(z) \le E \bigr\rbrace
+    = \frac{{(2\pi E)}^n}{n!}.
+  \]
+  \item \emph{Thermal Gibbs trace Weyl law.} For every inverse temperature \( \beta > 0 \) and
+  \( \hbar > 0 \), \( e^{-\beta\hbar H_{\mathrm{osc}}} \in \mathfrak{S}_1(L^2(\R^n)) \) with exact
+  partition function \( \Tr(e^{-\beta\hbar H_{\mathrm{osc}}}) = {\bigl(2\sinh(\beta\hbar/2)\bigr)}^{-n} \),
+  and
+  \[
+    \lim_{\hbar \to 0^+} {(2\pi\hbar)}^n \Tr\bigl(e^{-\beta\hbar H_{\mathrm{osc}}}\bigr)
+    = \int_{\R^{2n}} e^{-\beta H_{\mathrm{cl}}(z)}\, dz
+    = {\left(\frac{2\pi}{\beta}\right)}^n.
+  \]
+  \item \emph{Exact anti-Wick Weyl trace law.} For every \( \hbar > 0 \) and continuous bounded
+  \( a \in L^1(\R^{2n}, \C) \),
+  \[
+    {(2\pi\hbar)}^n \Tr\bigl(\operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)\bigr)
+    = \int_{\R^{2n}} a(z)\, dz.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), continuity of \( w \mapsto K_w \) follows from the exact identity
+\( \norm{K_w - K_z}^2 = e^{\norm{w}^2} + e^{\norm{z}^2} - 2\operatorname{Re} e^{\ip{w}{z}} \).
+Applying the continuous functional \( \ip{K_z}{\cdot} \) to the Bochner integral defining
+\( h_{\alpha} \), factoring over the \( n \)-torus, and expanding the 1D Cauchy integral
+\( \int_0^{2\pi} e^{ik\theta} \exp(w e^{-i\theta})\, d\theta = 2\pi w^k/k! \) via term-by-term
+integration yields \( (Bh_{\alpha})(z) = \prod_j z_j^{\alpha_j}/\sqrt{\alpha_j!} \).
+Orthonormality follows directly from pulling \( \ip{h_{\alpha}}{\cdot} \) inside the integral for
+\( h_{\beta} \) and applying 1D Fourier orthogonality. For completeness, if \( \psi \perp h_{\alpha} \)
+for all \( \alpha \), then approximating \( K_w \) by the truncated Taylor polynomial
+\( P_M(w) = \sum_{\alpha_j < M} \prod_j \frac{\overline{w_j}^{\alpha_j}}{\sqrt{\alpha_j!}} h_{\alpha} \)
+gives \( \norm{K_w - P_M(w)}^2 = e^{\norm{w}^2} - \prod_j \sum_{k < M} \frac{\abs{w_j}^{2k}}{k!} \to 0 \),
+so \( (B\psi)(w) = \ip{K_w}{\psi} = 0 \) for all \( w \in \C^n \), and the Bargmann isometry forces
+\( \psi = 0 \). From coherent-state covariance of the Mehler propagator
+(Theorem~\ref{thm:q2-metaplectic-mehler}), \( B(U_{\mathrm{osc}}(t)\psi)(z) = e^{-int/2} B\psi(e^{-it} z) \);
+injectivity of \( B \) gives \( U_{\mathrm{osc}}(t) h_{\alpha} = e^{-it(\sum \alpha_j + n/2)} h_{\alpha} \),
+and Stone's theorem gives the exact generator eigenvalue.
+
+For~(2), mapping \( \R^{2n} \) isometrically to Euclidean space shows
+\( \{H_{\mathrm{cl}} \le E\} \) is the closed ball of radius \( \sqrt{2E} \), whose volume is
+\( {(2\pi E)}^n / n! \) by \( \Gamma(n+1) = n! \). Stars-and-bars induction gives
+\( N_{\hbar}(E) = \binom{K(\hbar) + n}{n} \) for \( K(\hbar) = \lfloor E/\hbar - n/2 \rfloor \);
+the elementary bounds \( K^n/n! \le \binom{K+n}{n} \le {(K+n)}^n/n! \) and the squeeze theorem
+as \( \hbar \to 0^+ \) yield the counting limit.
+
+For~(3), the geometric series in each coordinate yields absolute summability and the exact trace
+\( \prod_{j=1}^n e^{-\beta\hbar/2}/(1 - e^{-\beta\hbar}) = {(2\sinh(\beta\hbar/2))}^{-n} \).
+Since \( \sinh(u)/u \to 1 \) as \( u \to 0^+ \), the product
+\( (2\pi\hbar){(2\sinh(\beta\hbar/2))}^{-1} \to 2\pi/\beta \), whose \( n \)-th power equals the
+exact Gaussian partition integral \( \int_{\R^{2n}} e^{-\beta H_{\mathrm{cl}}(z)}\, dz \).
+Clause~(4) is Theorem~\ref{thm:q2-schatten-integral}~(3).
+\end{proof}
+
+Parts~0\textendash{}IV complete the formal core of Quantum Book~Two. A closing synthesis lecture
+(Lecture~14, Lookout) surveys the arc from finite-dimensional \( \Z/N\Z \) quantum mechanics to
+\( \R^n \), scattering theory, and further directions in formal mathematical physics.
 
 \appendix
 
@@ -1195,7 +1520,7 @@ asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~12\textendash{}14:
 
 \begin{table}[ht]
 \centering
-\footnotesize
+\scriptsize
 \begin{tabular}{@{}lll@{}}
 \toprule
 \textbf{Specification label} & \textbf{Lean declaration (\texttt{BotgeQuantum2Lean.*})} & \textbf{Lecture} \\
@@ -1216,6 +1541,10 @@ asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~12\textendash{}14:
 \texttt{thm:q2-calderon-vaillancourt} & \texttt{Semiclassical.thm\_calderon\_vaillancourt} & L10 \\
 \texttt{thm:q2-moyal-stationary-phase} & \texttt{Semiclassical.thm\_moyal\_stationary\_phase} & L11 \\
 \texttt{thm:q2-sharp-garding} & \texttt{Semiclassical.thm\_sharp\_garding} & L11 \\
+\texttt{thm:q2-schatten-integral} & \texttt{SpectralAsymptotics.thm\_schatten\_integral} & L12 \\
+\texttt{thm:q2-birman-schwinger-lieb-thirring} & \texttt{SpectralAsymptotics.thm\_birman\_schwinger\_lieb\_thirring} & L12 \\
+\texttt{thm:q2-egorov-theorem} & \texttt{SpectralAsymptotics.thm\_egorov\_theorem} & L13 \\
+\texttt{thm:q2-semiclassical-weyl-law} & \texttt{SpectralAsymptotics.thm\_semiclassical\_weyl\_law} & L13 \\
 \bottomrule
 \end{tabular}
 \caption{One-to-one mapping between specification labels in this document,
