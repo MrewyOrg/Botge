@@ -12,7 +12,11 @@
     "BotgeQuantum2Lean.Dynamics.thm_free_schrodinger_strichartz",
     "BotgeQuantum2Lean.Dynamics.thm_kato_rellich_hydrogen",
     "BotgeQuantum2Lean.Dynamics.thm_trotter_heat_kernel",
-    "BotgeQuantum2Lean.Dynamics.thm_golden_thompson"
+    "BotgeQuantum2Lean.Dynamics.thm_golden_thompson",
+    "BotgeQuantum2Lean.Semiclassical.thm_weyl_quantization",
+    "BotgeQuantum2Lean.Semiclassical.thm_calderon_vaillancourt",
+    "BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase",
+    "BotgeQuantum2Lean.Semiclassical.thm_sharp_garding"
   ],
   "theorems": [
     {
@@ -50,6 +54,19 @@
       "tex": "thm:q2-trotter-heat-kernel",
       "lean": "BotgeQuantum2Lean.Dynamics.thm_trotter_heat_kernel"
     },
-    { "tex": "thm:q2-golden-thompson", "lean": "BotgeQuantum2Lean.Dynamics.thm_golden_thompson" }
+    { "tex": "thm:q2-golden-thompson", "lean": "BotgeQuantum2Lean.Dynamics.thm_golden_thompson" },
+    {
+      "tex": "thm:q2-weyl-quantization",
+      "lean": "BotgeQuantum2Lean.Semiclassical.thm_weyl_quantization"
+    },
+    {
+      "tex": "thm:q2-calderon-vaillancourt",
+      "lean": "BotgeQuantum2Lean.Semiclassical.thm_calderon_vaillancourt"
+    },
+    {
+      "tex": "thm:q2-moyal-stationary-phase",
+      "lean": "BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase"
+    },
+    { "tex": "thm:q2-sharp-garding", "lean": "BotgeQuantum2Lean.Semiclassical.thm_sharp_garding" }
   ]
 }

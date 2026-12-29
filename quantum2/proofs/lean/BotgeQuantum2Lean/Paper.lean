@@ -17,6 +17,10 @@ public import BotgeQuantum2Lean.Dynamics.DispersiveStrichartz
 public import BotgeQuantum2Lean.Dynamics.HardyHydrogen
 public import BotgeQuantum2Lean.Dynamics.TrotterHeatKernel
 public import BotgeQuantum2Lean.Dynamics.GoldenThompson
+public import BotgeQuantum2Lean.Semiclassical.WeylQuantization
+public import BotgeQuantum2Lean.Semiclassical.CalderonVaillancourt
+public import BotgeQuantum2Lean.Semiclassical.StationaryPhase
+public import BotgeQuantum2Lean.Semiclassical.SharpGarding
 
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-quantum2.tex`)
@@ -77,6 +81,22 @@ alias thm_trotter_heat_kernel :=
 /-- Label `thm:q2-golden-thompson` (Part II, Theorem 2.4). -/
 alias thm_golden_thompson :=
   BotgeQuantum2Lean.Dynamics.thm_golden_thompson
+
+/-- Label `thm:q2-weyl-quantization` (Part III, Theorem 3.1). -/
+alias thm_weyl_quantization :=
+  BotgeQuantum2Lean.Semiclassical.thm_weyl_quantization
+
+/-- Label `thm:q2-calderon-vaillancourt` (Part III, Theorem 3.2). -/
+alias thm_calderon_vaillancourt :=
+  BotgeQuantum2Lean.Semiclassical.thm_calderon_vaillancourt
+
+/-- Label `thm:q2-moyal-stationary-phase` (Part III, Theorem 3.3). -/
+alias thm_moyal_stationary_phase :=
+  BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase
+
+/-- Label `thm:q2-sharp-garding` (Part III, Theorem 3.4). -/
+alias thm_sharp_garding :=
+  BotgeQuantum2Lean.Semiclassical.thm_sharp_garding
 
 end
 

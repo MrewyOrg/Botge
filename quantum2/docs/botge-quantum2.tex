@@ -48,8 +48,8 @@ arbitrary complex Hilbert space \( \cH \) and Euclidean phase space \( T^*\R^n =
 machine-checked end-to-end in Lean~4 with Mathlib using only the standard axioms
 \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Unlike numerical
 certificate companions, Quantum Book~Two carries no floating-point bounds, no external oracles,
-and no runtime services. This edition establishes Parts~0\textendash{}II (Theorems~0.1\textendash{}0.4,
-1.1\textendash{}1.4, and~2.1\textendash{}2.4):
+and no runtime services. This edition establishes Parts~0\textendash{}III (Theorems~0.1\textendash{}0.4,
+1.1\textendash{}1.4, 2.1\textendash{}2.4, and~3.1\textendash{}3.4):
 the Wintner\textendash{}Wielandt no-go theorem, von Neumann's self-adjointness criterion, the
 bounded resolvent algebra, and the unitary Cayley transform; Stone's bijection between
 self-adjoint operators and strongly continuous one-parameter unitary groups via Bochner Laplace
@@ -72,8 +72,16 @@ sharp Hardy inequality on \( \R^n \) (\( n \ge 3 \)), and self-adjointness, stab
 the 3D hydrogen atom; Chernoff's \( \sqrt{k} \) lemma, the unbounded Trotter\textendash{}Kato product
 formula for 3D hydrogen, and the ultracontractive Gaussian heat semigroup; and the
 Golden\textendash{}Thompson trace inequality via Araki\textendash{}Lieb\textendash{}Thirring, compound
-matrices, and Weyl log-majorization. Parts~III\textendash{}IV outline the continuing arc covering
-semiclassical Weyl\textendash{}Moyal calculus and spectral asymptotics.
+matrices, and Weyl log-majorization; semiclassical Weyl quantization, Wigner pairing, adjoint
+symmetry, \( L^1 \) and Hilbert\textendash{}Schmidt \( L^2 \) norm bounds, symplectic Fourier
+representation, and exact metaplectic covariance; the Cotlar\textendash{}Stein almost-orthogonality
+lemma, phase-space partition of unity, non-stationary phase kernel decay, and the \( \hbar \)-uniform
+Calder\'on\textendash{}Vaillancourt \( L^2 \) boundedness theorem for \( C_b^{4n+2} \) symbols;
+exact Weyl composition via Moyal twisted convolution, quantitative all-order stationary phase
+remainders, and sharp \( O(\hbar) \), \( O(\hbar^2) \), and \( O(\hbar^3) \) operator-norm
+correspondence bounds; and anti-Wick positivity, Gaussian symbol smoothing, and the semiclassical
+sharp G\aa{}rding inequality. Part~IV outlines the concluding arc covering trace-class integrals
+and spectral asymptotics.
 \end{abstract}
 
 \clearpage
@@ -91,7 +99,7 @@ normalizable eigenvectors, and time evolution \( t \mapsto e^{-itH} \) is only s
 continuous.
 
 This specification records the exact mathematical statements and proof architecture realized in
-\texttt{BotgeQuantum2Lean} (Parts~0\textendash{}II\@: 21 compiled proof modules, 12 audited theorem
+\texttt{BotgeQuantum2Lean} (Parts~0\textendash{}III\@: 28 compiled proof modules, 16 audited theorem
 labels; see~\Cref{fig:q2-dag}). Companion 16:9 lecture decks present the motivation, failure modes,
 integral proof engines, and formalization choices in unhurried seminar prose.
 
@@ -130,7 +138,7 @@ integral proof engines, and formalization choices in unhurried seminar prose.
   \node[box] (p0) at (0, 2.2) {\textbf{Part 0 (Active, L1\textendash{}L3)}\\Unbounded Self-Adjoint,\\Stone, Spectral \& RAGE};
   \node[box] (p1) at (6.0, 2.2) {\textbf{Part I (Active, L4\textendash{}L6)}\\Stone\textendash{}von Neumann, Wigner,\\Bargmann\textendash{}Fock \& \( \mathrm{Mp}^{\mathrm{c}}(2n) \)};
   \node[box] (p2) at (0, 0.35) {\textbf{Part II (Active, L7\textendash{}L9)}\\Strichartz, Hardy\textendash{}Kato\textendash{}Rellich,\\Hydrogen \& Golden\textendash{}Thompson};
-  \node[plan] (p3) at (6.0, 0.35) {\textbf{Part III (Planned, L10\textendash{}L11)}\\Weyl Quantization, Moyal\\Calculus \& Sharp G\aa{}rding};
+  \node[box] (p3) at (6.0, 0.35) {\textbf{Part III (Active, L10\textendash{}L11)}\\Weyl Quantization, Moyal\\Calculus \& Sharp G\aa{}rding};
   \node[plan, text width=7.2cm] (p4) at (3.0, -1.5) {\textbf{Part IV (Planned, L12\textendash{}L13)}\\Schatten Ideals, Birman\textendash{}Schwinger, Lieb\textendash{}Thirring,\\Egorov's Theorem \& Semiclassical Weyl's Law};
 
   \draw[arr] (p0) -- (p1);
@@ -140,8 +148,8 @@ integral proof engines, and formalization choices in unhurried seminar prose.
   \draw[arr] (p3) -- (p4);
 \end{tikzpicture}
 \caption{Modular dependency architecture of Quantum Book~Two (\texttt{BotgeQuantum2Lean}).
-Solid boxes mark Parts~0\textendash{}II modules formalized and audited in this edition; dashed boxes
-mark the planned curriculum for Parts~III\textendash{}IV\@.\label{fig:q2-dag}}
+Solid boxes mark Parts~0\textendash{}III modules formalized and audited in this edition; the dashed
+box marks the planned curriculum for Part~IV\@.\label{fig:q2-dag}}
 \end{figure}
 
 Throughout, \( \cH \) denotes a complex Hilbert space with inner product \( \ip{\cdot}{\cdot} \)
@@ -936,15 +944,246 @@ Since \( \Tr(Q) = \Tr(e^{A/2} e^B e^{A/2}) = \Tr(e^A e^B) \) by cyclicity of the
 follows.
 \end{proof}
 
-\section{Planned Curriculum Roadmap (Parts III\textendash{}IV)}
+\section{\texorpdfstring{Part~III\@:}{Part III:} Semiclassical Weyl\textendash{}Moyal Calculus and Sharp G\aa{}rding}
 
-The remaining two parts extend Parts~0\textendash{}II to semiclassical operators and spectral
-asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~10\textendash{}14:
+Let \( \hbar > 0 \) denote the semiclassical parameter, \( U_{\hbar} : L^2(\R^n) \to L^2(\R^n) \)
+the unitary dilation \( (U_{\hbar} \psi)(x) := \hbar^{-n/4} \psi(\hbar^{-1/2} x) \), and
+\( W(z) := W_1(z) \) the unit-scale Schr\"odinger Weyl operator for \( z = (q, p) \in \R^{2n} \)
+with symplectic form \( \sigma((q_1, p_1), (q_2, p_2)) := \ip{q_1}{p_2} - \ip{p_1}{q_2} \).
+Define the semiclassical Wigner transform
+\( W_{\hbar}(\psi, \varphi)(z) := \hbar^{-n} W_1(U_{\hbar}^* \psi, U_{\hbar}^* \varphi)(\hbar^{-1/2} z) \)
+and symplectic Fourier transform
+\( (\mathcal{F}_{\sigma} a)(w) := \int_{\R^{2n}} a(z)\, e^{-i\sigma(z, w)}\, dz \).
+
+\subsection{Weyl Quantization, Wigner Pairing, and Metaplectic Covariance}
+
+For \( a \in L^1(\R^{2n}, \C) \), define the unit-scale Weyl operator
+\( \operatorname{Op}_1^w(a) \in \cB(L^2(\R^n)) \) via Riesz representation of the bounded
+sesquilinear form \( (\varphi, \psi) \mapsto \int_{\R^{2n}} a(z) W_1(\psi, \varphi)(z)\, dz \),
+and the semiclassical operator
+\( \operatorname{Op}_{\hbar}^w(a) := U_{\hbar}\, \operatorname{Op}_1^w(z \mapsto a(\hbar^{1/2} z))\, U_{\hbar}^* \).
+
+\begin{theorem}[Weyl Quantization and Metaplectic Covariance]\label{thm:q2-weyl-quantization}
+For every \( n \in \N \), \( \hbar > 0 \), and \( a \in L^1(\R^{2n}, \C) \):
+\begin{enumerate}
+  \item \emph{Wigner pairing.} For all \( \psi, \varphi \in L^2(\R^n) \),
+  \( \ip{\varphi}{\operatorname{Op}_{\hbar}^w(a)\psi} = \int_{\R^{2n}} a(z)\, W_{\hbar}(\psi, \varphi)(z)\, dz \).
+  \item \emph{Adjoint symmetry.} \( {\operatorname{Op}_{\hbar}^w(a)}^* = \operatorname{Op}_{\hbar}^w(\bar{a}) \).
+  \item \emph{\( L^1 \) norm bound.} \( \norm{\operatorname{Op}_{\hbar}^w(a)} \le {(\pi\hbar)}^{-n} \int_{\R^{2n}} \abs{a(z)}\, dz \).
+  \item \emph{Hilbert\textendash{}Schmidt \( L^2 \) bound.} If \( a \in L^2(\R^{2n}) \), then
+  \( \norm{\operatorname{Op}_{\hbar}^w(a)} \le {(2\pi\hbar)}^{-n/2} {\bigl(\int_{\R^{2n}} \abs{a(z)}^2\, dz\bigr)}^{1/2} \).
+  \item \emph{Symplectic Fourier bound.} If \( \mathcal{F}_{\sigma} a \in L^1(\R^{2n}) \), then
+  \( \norm{\operatorname{Op}_1^w(a)} \le {(2\pi)}^{-2n} \int_{\R^{2n}} \abs{(\mathcal{F}_{\sigma} a)(w)}\, dw \).
+  \item \emph{Metaplectic covariance.} For every \( M \in \mathrm{Mp}^{\mathrm{c}}(2n) \) with
+  projection \( S \in \mathrm{Sp}(2n, \R) \),
+  \[
+    M\, \operatorname{Op}_1^w(a)\, M^* = \operatorname{Op}_1^w(a \circ S^{-1}).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1) and~(3), the pointwise Wigner bound \( \abs{W_1(\psi, \varphi)(z)} \le \pi^{-n}\norm{\psi}\norm{\varphi} \)
+makes the pairing sesquilinear and bounded by \( \pi^{-n}\norm{a}_{L^1}\norm{\psi}\norm{\varphi} \);
+Riesz representation yields \( \operatorname{Op}_1^w(a) \), and conjugating by the unitary dilation
+\( U_{\hbar} \) with Jacobian \( \hbar^{-n} \) yields~(1) and~(3). Clause~(2) follows from Hermitian
+symmetry \( \overline{W_{\hbar}(\psi, \varphi)(z)} = W_{\hbar}(\varphi, \psi)(z) \).
+
+For~(4), expanding \( \abs{\ip{\varphi}{\operatorname{Op}_1^w(a)\psi}} \) via Cauchy\textendash{}Schwarz
+and Moyal orthogonality gives
+\[
+  \int_{\R^{2n}} \abs{W_1(\psi, \varphi)(z)}^2\, dz
+  = {(2\pi)}^{-n} \norm{\psi}^2 \norm{\varphi}^2,
+\]
+and unitary scaling inserts \( \hbar^{-n/2} \). For~(5), symplectic Fourier inversion expresses
+\( \operatorname{Op}_1^w(a) = {(2\pi)}^{-2n} \int_{\R^{2n}} (\mathcal{F}_{\sigma} a)(w) W(w)\, dw \)
+as a Bochner integral checked against coherent-state matrix elements; unitarity \( \norm{W(w)} = 1 \)
+immediately gives the \( L^1 \) Fourier bound. Clause~(6) follows from exact metaplectic covariance
+of the Wigner transform, \( W_1(M^*\psi, M^*\varphi)(z) = W_1(\psi, \varphi)(Sz) \), and
+measure preservation \( \abs{\det S} = 1 \).
+\end{proof}
+
+\subsection{Cotlar\textendash{}Stein and Calder\'on\textendash{}Vaillancourt Boundedness}
+
+Let \( m_{\mathrm{CV}}(n) := 4n + 2 \). For \( a \in C^N(\R^{2n}, \C) \) with bounded derivatives of
+order \( \le N \), write \( a \in C_b^N(\R^{2n}) \) with norm
+\( \norm{a}_{C_b^N} := \sum_{k=0}^{N} \sup_{z \in \R^{2n}} \norm{D^k a(z)} \).
+
+\begin{theorem}[Semiclassical Calder\'on\textendash{}Vaillancourt Theorem]\label{thm:q2-calderon-vaillancourt}
+For every dimension \( n \in \N \), there exists an explicit constant \( C_{\mathrm{CV}}(n) \ge 0 \)
+such that every symbol \( a \in C_b^{4n+2}(\R^{2n}) \) defines a bounded operator
+\( \operatorname{Op}_{\hbar}^w(a) \in \cB(L^2(\R^n)) \) for all \( \hbar > 0 \) satisfying:
+\begin{enumerate}
+  \item \emph{\( \hbar \)-uniform \( L^2 \) bound.} For all \( 0 < \hbar \le 1 \),
+  \( \norm{\operatorname{Op}_{\hbar}^w(a)} \le C_{\mathrm{CV}}(n)\, \norm{a}_{C_b^{4n+2}} \).
+  \item \emph{Unitality.} \( \operatorname{Op}_{\hbar}^w(1) = I \).
+  \item \emph{Compatibility with \( L^1 \).} Whenever \( a \in C_b^{4n+2}(\R^{2n}) \cap L^1(\R^{2n}) \),
+  the bounded extension agrees with the Riesz\textendash{}Wigner operator from
+  Theorem~\ref{thm:q2-weyl-quantization}.
+  \item \emph{Adjoint symmetry.}
+  \( {\operatorname{Op}_{\hbar}^w(a)}^* = \operatorname{Op}_{\hbar}^w(\bar{a}) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+First, we prove the Cotlar\textendash{}Stein almost-orthogonality lemma on any complex Hilbert space:
+if \( {\{T_k\}}_{k \in F} \) is a finite family of bounded operators satisfying
+\( \sup_k \sum_j \norm{T_k^* T_j}^{1/2} \le M \) and
+\( \sup_k \sum_j \norm{T_k T_j^*}^{1/2} \le M \), then for every \( m \ge 1 \) the \( C^* \)-identity
+and alternating product expansion yield
+\[
+  \norm{S^* S}^m \le \abs{F} M^{2m - 1} \sup_k \norm{T_k}
+\]
+for \( S = \sum_{k \in F} T_k \); taking \( (2m) \)-th roots as \( m \to \infty \) gives
+\( \norm{\sum_{k \in F} T_k} \le M \).
+
+Second, we construct a smooth, compactly supported partition of unity
+\( \sum_{k \in \Z^{2n}} \chi_k(z) = 1 \) by translating a tensor-product bump supported in
+\( {[-1, 1]}^{2n} \). Each localized symbol \( a_k := \chi_k a \) is integrable with compact
+support and defines \( T_k := \operatorname{Op}_1^w(a_k) \). Writing the composition kernel of
+\( T_j^* T_k \) as an oscillatory phase integral and integrating by parts \( 2n + 1 \) times using
+\( L = {(1 + \norm{z}^2)}^{-1}(1 - \Delta_z) \) (which reproduces \( e^{i\sigma(z,w)} \) up to
+scaling) yields the non-stationary phase decay
+\[
+  \norm{T_j^* T_k} + \norm{T_j T_k^*}
+  \le C_n\, \norm{a}_{C_b^{4n+2}}^2\, {(1 + \norm{j - k}_{\infty})}^{-2(2n+1)}.
+\]
+Since \( \sum_{m \in \Z^{2n}} {(1 + \norm{m}_{\infty})}^{-(2n+1)} < \infty \), Cotlar\textendash{}Stein
+bounds every finite partial sum \( \sum_{k \in F} T_k \) uniformly by
+\( C_{\mathrm{CV}}(n)\norm{a}_{C_b^{4n+2}} \). Coherent-state matrix elements converge strongly on
+a dense span, defining \( \operatorname{Op}_1^w(a) \) with the same bound. Conjugating by
+\( U_{\hbar} \) scales derivatives by \( \hbar^{k/2} \le 1 \) for \( 0 < \hbar \le 1 \), giving
+the \( \hbar \)-uniform estimate~(1). Unitality, \( L^1 \)-compatibility, and adjoint symmetry
+follow immediately on coherent states.
+\end{proof}
+
+\subsection{Moyal Star Product and Stationary Phase Expansion}
+
+For \( F, G \in L^1(\R^{2n}, \C) \) and \( \hbar \in \R \), define the Fourier-side Moyal twisted
+convolution
+\[
+  (F \star_{\hbar} G)(w)
+  := {(2\pi)}^{-2n} \int_{\R^{2n}} F(\xi)\, G(w - \xi)\,
+     e^{-i\hbar\sigma(\xi, w - \xi)/2}\, d\xi
+\]
+and the first-order bidifferential kernel
+\( B_1(F, G)(w) := {(2\pi)}^{-2n} \int_{\R^{2n}} F(\xi)\, G(w - \xi)\, \sigma(\xi, w - \xi)\, d\xi \).
+Let \( \operatorname{Op}_{\hbar}^{\mathcal{F}}(F) := {(2\pi)}^{-2n} U_{\hbar}
+\bigl(\int_{\R^{2n}} F(w)\, W(\hbar^{1/2} w)\, dw\bigr) U_{\hbar}^* \).
+
+\begin{theorem}[Moyal Composition and Stationary Phase Bounds]\label{thm:q2-moyal-stationary-phase}
+For every \( n \in \N \) and \( \hbar > 0 \):
+\begin{enumerate}
+  \item \emph{Quantitative 1D remainders.} For all \( N \in \N \) and \( t \in \R \),
+  \[
+    \Bigl\lvert e^{it} - \sum_{k=0}^{N-1} \frac{{(it)}^k}{k!}\Bigr\rvert
+    \le \frac{\abs{t}^N}{N!},
+    \qquad
+    \abs{e^{-it} - e^{it} + 2it} \le \frac{\abs{t}^3}{3}.
+  \]
+  \item \emph{Exact Moyal composition law.} For all \( F, G \in L^1(\R^{2n}, \C) \), we have
+  \( F \star_{\hbar} G \in L^1(\R^{2n}, \C) \) and
+  \( \operatorname{Op}_{\hbar}^{\mathcal{F}}(F)\, \operatorname{Op}_{\hbar}^{\mathcal{F}}(G)
+     = \operatorname{Op}_{\hbar}^{\mathcal{F}}(F \star_{\hbar} G) \).
+  \item \emph{Sharp \( O(\hbar) \) product correspondence.} Whenever
+  \( \iint \abs{\sigma(\xi, \eta)}\abs{F(\xi)}\abs{G(\eta)}\, d\eta d\xi < \infty \),
+  \[
+    \norm{\operatorname{Op}_{\hbar}^{\mathcal{F}}(F)\operatorname{Op}_{\hbar}^{\mathcal{F}}(G)
+      - \operatorname{Op}_{\hbar}^{\mathcal{F}}(F \star_0 G)}
+    \le \frac{\hbar}{2}{(2\pi)}^{-4n}
+      \iint \abs{\sigma(\xi, \eta)}\abs{F(\xi)}\abs{G(\eta)}\, d\eta d\xi.
+  \]
+  \item \emph{Sharp \( O(\hbar^3) \) commutator correspondence.} Whenever
+  \( B_1(F, G) \in L^1(\R^{2n}) \) and
+  \( \sigma^3 \cdot (F \otimes G) \in L^1(\R^{4n}) \),
+  \[
+  \begin{aligned}
+    \norm{[\operatorname{Op}_{\hbar}^{\mathcal{F}}(F), \operatorname{Op}_{\hbar}^{\mathcal{F}}(G)]
+      &+ i\hbar \operatorname{Op}_{\hbar}^{\mathcal{F}}(B_1(F, G))} \\
+    &\le \frac{\hbar^3}{24}{(2\pi)}^{-4n}
+      \iint \abs{\sigma(\xi, \eta)}^3\abs{F(\xi)}\abs{G(\eta)}\, d\eta d\xi.
+  \end{aligned}
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Clause~(1) follows by induction on \( N \) using the fundamental theorem of calculus for
+\( f_N(t) = e^{it} - \sum_{k<N} {(it)}^k/k! \), which satisfies \( f_0(0) = 1 \) and
+\( f'_{N+1}(s) = i f_N(s) \); subtracting the \( N = 3 \) estimates at \( -t \) and \( t \) gives
+the odd sine bound. For~(2), applying the Weyl\textendash{}Heisenberg CCR relation
+\( W(\hbar^{1/2}\xi) W(\hbar^{1/2}\eta) = e^{-i\hbar\sigma(\xi, \eta)/2} W(\hbar^{1/2}(\xi+\eta)) \),
+Fubini's theorem (justified by the shear change of variables \( (\xi, \eta) \mapsto (\xi, \eta - \xi) \)
+preserving product Lebesgue measure), and shifting \( w = \xi + \eta \) yields
+\( \operatorname{Op}_{\hbar}^{\mathcal{F}}(F \star_{\hbar} G) \).
+
+For~(3) and~(4), note the \( \hbar \)-independent bound
+\( \norm{\operatorname{Op}_{\hbar}^{\mathcal{F}}(H)} \le {(2\pi)}^{-2n}\norm{H}_{L^1} \).
+In~(3), applying the \( N = 1 \) bound of~(1) at \( t = -\hbar\sigma(\xi, w - \xi)/2 \) inside
+\( (F \star_{\hbar} G - F \star_0 G)(w) \) and integrating via the shear invariance yields the
+stated \( \hbar/2 \) bound. In~(4), substituting \( \eta \mapsto w - \xi \) and skew-symmetry
+\( \sigma(w - \xi, \xi) = -\sigma(\xi, w - \xi) \) converts \( G \star_{\hbar} F \) to the
+opposite-sign phase \( e^{+i\hbar\sigma(\xi, w - \xi)/2} \); applying the odd cubic bound of~(1)
+at \( t = \hbar\sigma(\xi, w - \xi)/2 \) yields \( {(\hbar/2)}^3 / 3 = \hbar^3 / 24 \).
+\end{proof}
+
+\subsection{Anti-Wick Positivity and the Sharp G\aa{}rding Inequality}
+
+Define the normalized phase-space Gaussian kernel
+\( G_{\hbar}(q, p) := {(\pi\hbar)}^{-n} \exp(-(\norm{q}^2 + \norm{p}^2)/\hbar) \) and the
+anti-Wick (Berezin\textendash{}Toeplitz) operator \( \operatorname{Op}_{\hbar}^{\mathrm{AW}}(a) \)
+via Riesz representation of the coherent-state quadratic form weighted by the scaled Husimi density
+\( Q_{\hbar}\psi(z) \).
+
+\begin{theorem}[Sharp G\aa{}rding Inequality]\label{thm:q2-sharp-garding}
+Set \( C_{\mathrm{SG}}(n) := \frac{n}{2} C_{\mathrm{CV}}(n) \ge 0 \). Then for every \( n \in \N \),
+\( 0 < \hbar \le 1 \), and symbol \( a \in C_b^{4n+4}(\R^{2n}) \):
+\begin{enumerate}
+  \item \emph{Nonnegative symbols.} If \( a(z) \in \R \) and \( a(z) \ge 0 \) for all
+  \( z \in \R^{2n} \), then for every \( \psi \in L^2(\R^n) \),
+  \[
+    \operatorname{Re}\ip{\psi}{\operatorname{Op}_{\hbar}^w(a)\psi}
+    \ge -C_{\mathrm{SG}}(n) \hbar \norm{a}_{C_b^{4n+4}} \norm{\psi}^2.
+  \]
+  \item \emph{Shifted lower bound.} If \( a(z) \in \R \) and \( a(z) \ge c_0 \) for all
+  \( z \in \R^{2n} \), then for every \( \psi \in L^2(\R^n) \),
+  \[
+    \operatorname{Re}\ip{\psi}{\operatorname{Op}_{\hbar}^w(a)\psi}
+    \ge \bigl(c_0 - C_{\mathrm{SG}}(n) \hbar \norm{a - c_0}_{C_b^{4n+4}}\bigr) \norm{\psi}^2.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+First, the scaled AM\textendash{}GM inequality together with the exact Husimi normalization
+\( \int_{\R^{2n}} Q_1\psi(z)\, dz = \norm{\psi}^2 \) shows that \( \operatorname{Op}_1^{\mathrm{AW}}(a) \)
+is bounded by \( \norm{a}_{\infty} \) and strictly positive when \( a \ge 0 \), since
+\( \ip{\psi}{\operatorname{Op}_1^{\mathrm{AW}}(a)\psi} = \int_{\R^{2n}} a(z) Q_1\psi(z)\, dz \ge 0 \).
+Second, Moyal orthogonality expresses the cross-Husimi pairing as the Gaussian convolution
+\( W_1(\psi, \varphi) * G_1 \); Fubini's theorem and unitary scaling yield the exact operator
+identity \( \operatorname{Op}_{\hbar}^{\mathrm{AW}}(a) = \operatorname{Op}_{\hbar}^w(G_{\hbar} * a) \).
+
+Third, evenness \( G_{\hbar}(-w) = G_{\hbar}(w) \) and unit mass rewrite
+\[
+  D^m(G_{\hbar} * a - a)(z)
+  = \frac{1}{2} \int_{\R^{2n}} G_{\hbar}(w)\,
+    \bigl(D^m a(z + w) + D^m a(z - w) - 2 D^m a(z)\bigr)\, dw.
+\]
+The second-order fundamental theorem of calculus bounds the symmetric second difference by
+\( \norm{D^{m+2} a}_{\infty} \norm{w}^2 \). Integrating by parts in each 1D Gaussian coordinate
+gives the exact second moment \( \int_{\R^{2n}} \norm{w}^2 G_{\hbar}(w)\, dw \le n\hbar \), hence
+\( \norm{G_{\hbar} * a - a}_{C_b^{4n+2}} \le \frac{n}{2}\hbar \norm{a}_{C_b^{4n+4}} \).
+Applying Theorem~\ref{thm:q2-calderon-vaillancourt} to \( a - G_{\hbar} * a \) bounds
+\( \norm{\operatorname{Op}_{\hbar}^w(a) - \operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)} \le C_{\mathrm{SG}}(n)\hbar \norm{a}_{C_b^{4n+4}} \).
+Adding the nonnegative anti-Wick quadratic form yields~(1), and applying~(1) to \( a - c_0 \)
+with \( \operatorname{Op}_{\hbar}^w(c_0) = c_0 I \) yields~(2).
+\end{proof}
+
+\section{Planned Curriculum Roadmap (Part IV)}
+
+The concluding part extends Parts~0\textendash{}III to trace-class integral operators and spectral
+asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~12\textendash{}14:
 \begin{itemize}
-  \item \textbf{Part III (Lectures 10\textendash{}11):} Semiclassical Weyl quantization
-  \( \operatorname{Op}_{\hbar}^{w}(a) \), Cotlar\textendash{}Stein and
-  Calder\'on\textendash{}Vaillancourt \( L^2 \)-boundedness, stationary phase, Moyal star
-  product, and sharp G\aa{}rding via anti-Wick positivity.
   \item \textbf{Part IV (Lectures 12\textendash{}13):} Schatten ideals \( \mathfrak{S}_1,
   \mathfrak{S}_2 \), Birman\textendash{}Schwinger and Lieb\textendash{}Thirring inequalities,
   Egorov's theorem, and semiclassical Weyl's law.
@@ -973,6 +1212,10 @@ asymptotics on \( L^2(\R^n) \) in lockstep with Lectures~10\textendash{}14:
 \texttt{thm:q2-kato-rellich-hydrogen} & \texttt{Dynamics.thm\_kato\_rellich\_hydrogen} & L8 \\
 \texttt{thm:q2-trotter-heat-kernel} & \texttt{Dynamics.thm\_trotter\_heat\_kernel} & L9 \\
 \texttt{thm:q2-golden-thompson} & \texttt{Dynamics.thm\_golden\_thompson} & L9 \\
+\texttt{thm:q2-weyl-quantization} & \texttt{Semiclassical.thm\_weyl\_quantization} & L10 \\
+\texttt{thm:q2-calderon-vaillancourt} & \texttt{Semiclassical.thm\_calderon\_vaillancourt} & L10 \\
+\texttt{thm:q2-moyal-stationary-phase} & \texttt{Semiclassical.thm\_moyal\_stationary\_phase} & L11 \\
+\texttt{thm:q2-sharp-garding} & \texttt{Semiclassical.thm\_sharp\_garding} & L11 \\
 \bottomrule
 \end{tabular}
 \caption{One-to-one mapping between specification labels in this document,

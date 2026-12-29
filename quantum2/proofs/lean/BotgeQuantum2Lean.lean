@@ -26,6 +26,13 @@ public import BotgeQuantum2Lean.Dynamics.DispersiveStrichartz
 public import BotgeQuantum2Lean.Dynamics.HardyHydrogen
 public import BotgeQuantum2Lean.Dynamics.TrotterHeatKernel
 public import BotgeQuantum2Lean.Dynamics.GoldenThompson
+public import BotgeQuantum2Lean.Semiclassical.CotlarStein
+public import BotgeQuantum2Lean.Semiclassical.SymbolPartition
+public import BotgeQuantum2Lean.Semiclassical.WeylQuantization
+public import BotgeQuantum2Lean.Semiclassical.CompositionKernel
+public import BotgeQuantum2Lean.Semiclassical.CalderonVaillancourt
+public import BotgeQuantum2Lean.Semiclassical.StationaryPhase
+public import BotgeQuantum2Lean.Semiclassical.SharpGarding
 public import BotgeQuantum2Lean.Paper
 
 /-!

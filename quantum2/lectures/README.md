@@ -5,10 +5,10 @@ into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native e
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestones 1–3 (Parts 0–II):** Lectures 1–9 (`lecture-01` through `lecture-09`)
-  covering all 12 registered Part 0, Part I, and Part II `quantum2/proofs/spec.json` labels.
-- **Planned (Milestones 4–6):** Lectures 10–14 covering Weyl–Moyal semiclassical calculus, spectral
-  asymptotics, and the Lookout synthesis.
+- **Active in Milestones 1–4 (Parts 0–III):** Lectures 1–11 (`lecture-01` through `lecture-11`)
+  covering all 16 registered Part 0–III `quantum2/proofs/spec.json` labels.
+- **Planned (Milestones 5–6):** Lectures 12–14 covering trace ideals, spectral asymptotics, and the
+  Lookout synthesis.
 
 ## Building & Auditing
 
@@ -58,10 +58,17 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
   **[Trotter–Kato Product Formula, Heat Kernels & Golden–Thompson](lecture-09-trotter-heat-golden-thompson.tex)**
   — `thm:q2-trotter-heat-kernel`, `thm:q2-golden-thompson`
 
-### Parts III–IV & Lookout (Planned)
+### Part III — Semiclassical Weyl–Moyal Calculus & Sharp Gårding (Active)
 
-- **Lecture 10:** Semiclassical Weyl Quantization & Calderón–Vaillancourt
-- **Lecture 11:** Stationary Phase, Moyal Star Product & Sharp Gårding Inequality
+- **Lecture 10:**
+  **[Semiclassical Weyl Quantization & Calderón–Vaillancourt](lecture-10-weyl-quantization-calderon-vaillancourt.tex)**
+  — `thm:q2-weyl-quantization`, `thm:q2-calderon-vaillancourt`
+- **Lecture 11:**
+  **[Stationary Phase, Moyal Star Product & Sharp Gårding Inequality](lecture-11-moyal-stationary-phase-sharp-garding.tex)**
+  — `thm:q2-moyal-stationary-phase`, `thm:q2-sharp-garding`
+
+### Part IV & Lookout (Planned)
+
 - **Lecture 12:** Trace-Class Integral Operators, Birman–Schwinger & Lieb–Thirring
 - **Lecture 13:** Egorov's Theorem & Semiclassical Weyl's Law
 - **Lecture 14:** Lookout: From `ℤ/Nℤ` to `ℝⁿ`, Scattering & Mathematical Physics in Lean 4

@@ -28,7 +28,11 @@ def specJson : String :=
   "    \"BotgeQuantum2Lean.Dynamics.thm_free_schrodinger_strichartz\",\n" ++
   "    \"BotgeQuantum2Lean.Dynamics.thm_kato_rellich_hydrogen\",\n" ++
   "    \"BotgeQuantum2Lean.Dynamics.thm_trotter_heat_kernel\",\n" ++
-  "    \"BotgeQuantum2Lean.Dynamics.thm_golden_thompson\"\n" ++
+  "    \"BotgeQuantum2Lean.Dynamics.thm_golden_thompson\",\n" ++
+  "    \"BotgeQuantum2Lean.Semiclassical.thm_weyl_quantization\",\n" ++
+  "    \"BotgeQuantum2Lean.Semiclassical.thm_calderon_vaillancourt\",\n" ++
+  "    \"BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase\",\n" ++
+  "    \"BotgeQuantum2Lean.Semiclassical.thm_sharp_garding\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:q2-selfadjoint-resolvent\", \"lean\": " ++
@@ -54,7 +58,15 @@ def specJson : String :=
   "    {\"tex\": \"thm:q2-trotter-heat-kernel\", \"lean\": " ++
     "\"BotgeQuantum2Lean.Dynamics.thm_trotter_heat_kernel\"},\n" ++
   "    {\"tex\": \"thm:q2-golden-thompson\", \"lean\": " ++
-    "\"BotgeQuantum2Lean.Dynamics.thm_golden_thompson\"}\n" ++
+    "\"BotgeQuantum2Lean.Dynamics.thm_golden_thompson\"},\n" ++
+  "    {\"tex\": \"thm:q2-weyl-quantization\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Semiclassical.thm_weyl_quantization\"},\n" ++
+  "    {\"tex\": \"thm:q2-calderon-vaillancourt\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Semiclassical.thm_calderon_vaillancourt\"},\n" ++
+  "    {\"tex\": \"thm:q2-moyal-stationary-phase\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase\"},\n" ++
+  "    {\"tex\": \"thm:q2-sharp-garding\", \"lean\": " ++
+    "\"BotgeQuantum2Lean.Semiclassical.thm_sharp_garding\"}\n" ++
   "  ]\n" ++
   "}\n"
 

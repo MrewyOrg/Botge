@@ -64,6 +64,18 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:q2-golden-thompson", [
     `BotgeQuantum2Lean.Dynamics.thm_golden_thompson
+  ]),
+  ("thm:q2-weyl-quantization", [
+    `BotgeQuantum2Lean.Semiclassical.thm_weyl_quantization
+  ]),
+  ("thm:q2-calderon-vaillancourt", [
+    `BotgeQuantum2Lean.Semiclassical.thm_calderon_vaillancourt
+  ]),
+  ("thm:q2-moyal-stationary-phase", [
+    `BotgeQuantum2Lean.Semiclassical.thm_moyal_stationary_phase
+  ]),
+  ("thm:q2-sharp-garding", [
+    `BotgeQuantum2Lean.Semiclassical.thm_sharp_garding
   ])
 ]
 

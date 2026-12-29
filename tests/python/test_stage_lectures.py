@@ -147,7 +147,7 @@ def test_repo_contains_active_lecture_sources_and_decks() -> None:
     """Active lecture verticals (`quantum2` and `analysis3`) ship paired `.tex` and `.pptx`."""
     root = repo_root()
     assert lectures.discover_lecture_verticals(root) == ('quantum2', 'analysis3')
-    expected_counts = {'quantum2': 9, 'analysis3': 14}
+    expected_counts = {'quantum2': 11, 'analysis3': 14}
     for vertical, count in expected_counts.items():
         lectures_dir = root / vertical / 'lectures'
         tex_files = sorted(lectures_dir.glob('lecture-*.tex'))

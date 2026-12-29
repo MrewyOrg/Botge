@@ -1,0 +1,334 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 11 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 11: Stationary Phase, Moyal Star Product and Sharp Garding},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 11 covering the exact Moyal twisted convolution composition law, quantitative all-order stationary phase remainders, sharp semiclassical commutator bounds, anti-Wick quantization positivity, Gaussian symbol smoothing, and the sharp Garding inequality in Lean 4},%
+  pdfkeywords={Moyal star product, stationary phase, commutator correspondence, anti-Wick quantization, sharp Garding, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Moyal Stationary Phase\\and Sharp G\aa{}rding}
+\subtitle{Lecture 11 of 14 \textemdash{} Twisted Convolution, Correspondence Principle \& Positivity}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 11, closing Part III of Quantum Book Two. We prove the exact Moyal composition law for Weyl operators, quantify the semiclassical correspondence between commutators and Poisson brackets with sharp constants, and establish the sharp Garding inequality via anti-Wick positivity and Gaussian smoothing.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Two Failures of Naive Semiclassical Intuition
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Products \& Positivity of Weyl Operators}{Motivation}
+{\footnotesize
+Even for smooth bounded symbols \( a, b \in C_b^\infty(\R^{2n}) \), classical intuition fails in two exact ways:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Failure 1: \( \operatorname{Op}(a)\operatorname{Op}(b) \neq \operatorname{Op}(ab) \)}
+      Noncommutativity twists multiplication into the nonlocal \emph{Moyal star product} \( a \star_{\hbar} b \), whose commutator recovers the Poisson bracket only at order \( O(\hbar) \).
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Failure 2: \( a \ge 0 \not\Rightarrow \operatorname{Op}_{\hbar}^w(a) \ge 0 \)}
+      The harmonic-oscillator-minus-shift symbol \( q^2 + p^2 - c \) or even nonnegative quartic symbols can produce negative Weyl expectation values of size \( O(\hbar) \)!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Today's two theorems quantify \emph{both} failures sharply: Moyal stationary phase and sharp G\aa{}rding!}}
+\end{center}
+\botgenote{Frame the entire lecture around these two failures. Neither products nor positivity survive quantization unchanged, yet both are recovered up to explicit powers of hbar: order hbar for products, order hbar cubed for the commutator remainder, and order hbar for positivity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Quantitative 1D Exponential Remainders
+%% -------------------------------------------------------------------------
+\begin{frame}{Quantitative 1D Exponential Taylor Remainders}{Analytic Engine}
+{\footnotesize
+Rather than citing abstract stationary-phase lemmas, our Lean formalization proves sharp explicit remainders directly from the fundamental theorem of calculus:
+}\par\vspace{0.16cm}
+\begin{botgedef}{Exact Exponential Remainders (\texttt{StationaryPhase.lean})}
+  For every integer \( N \in \N \) and every real number \( t \in \R \):
+  \[
+    \Bigl\lvert e^{it} - \sum_{k=0}^{N-1} \frac{{(it)}^k}{k!}\Bigr\rvert
+    \le \frac{\abs{t}^N}{N!},
+    \qquad
+    \abs{e^{-it} - e^{it} + 2it} \le \frac{\abs{t}^3}{3}.
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+\begin{center}
+  {\scriptsize\textbf{\textcolor{BotgeAccent}{Proof:}}}
+  {\scriptsize \( f_N(t) = e^{it} - \sum_{k<N} {(it)}^k/k! \) obeys \( f'_{N+1}(s) = i f_N(s) \) and \( f_{N+1}(0) = 0 \). Inductively integrate \( \abs{f_N(s)} \le \abs{s}^N/N! \) from \( 0 \) to \( t \); subtract \( N = 3 \) at \( -t \) and \( t \) for the odd cubic bound!}
+\end{center}
+\botgenote{Highlight how elementary and sharp this is. Because the exponential phase is purely oscillatory, the induction produces the exact factorial constant one over N factorial with zero implicit constants.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Moyal Twisted Convolution & Exact Composition
+%% -------------------------------------------------------------------------
+\begin{frame}{Exact Moyal Composition Law}{Twisted Convolution}
+{\footnotesize
+Define the Fourier-side Weyl operator \( \operatorname{Op}_{\hbar}^{\mathcal{F}}(F) := {(2\pi)}^{-2n} U_{\hbar}\bigl(\int F(w)\, W(\hbar^{1/2} w)\, dw\bigr) U_{\hbar}^* \) for \( F \in L^1(\R^{2n}) \), and the \textbf{Moyal twisted convolution}:
+\[
+  (F \star_{\hbar} G)(w)
+  := {(2\pi)}^{-2n} \int_{\R^{2n}} F(\xi)\, G(w - \xi)\,
+     e^{-i\hbar\sigma(\xi, w - \xi)/2}\, d\xi.
+\]
+}\par\vspace{0.12cm}
+\begin{botgedef}{Composition Law (\texttt{weylOpHSymp\_comp})}
+  For all \( F, G \in L^1(\R^{2n}, \C) \) and \( \hbar > 0 \), \( F \star_{\hbar} G \in L^1(\R^{2n}, \C) \) and
+  \[
+    \operatorname{Op}_{\hbar}^{\mathcal{F}}(F)\, \operatorname{Op}_{\hbar}^{\mathcal{F}}(G)
+    = \operatorname{Op}_{\hbar}^{\mathcal{F}}(F \star_{\hbar} G),
+    \qquad
+    \norm{\operatorname{Op}_{\hbar}^{\mathcal{F}}(H)} \le {(2\pi)}^{-2n}\norm{H}_{L^1}.
+  \]
+\end{botgedef}
+\botgenote{Explain the proof in one sentence: plug in the Weyl-Heisenberg CCR relation, apply Fubini justified by the measure-preserving shear map, and shift the outer variable w equals xi plus eta.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Sharp O(hbar), O(hbar^2) & O(hbar^3) Correspondence
+%% -------------------------------------------------------------------------
+\begin{frame}{Sharp Correspondence Bounds (Theorem 3.3)}{Stationary Phase}
+{\footnotesize
+Define the first-order bidifferential kernel \( B_1(F, G)(w) := {(2\pi)}^{-2n} \int F(\xi) G(w-\xi) \sigma(\xi, w-\xi)\, d\xi \) and moments \( M_N(F, G) := {(2\pi)}^{-4n} \iint \abs{\sigma(\xi,\eta)}^N \abs{F(\xi)}\abs{G(\eta)}\, d\eta d\xi \).
+}\par\vspace{0.14cm}
+\begin{botgedef}{Theorem 3.3 (\texttt{thm:q2-moyal-stationary-phase})}
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \textbf{Product (\( O(\hbar) \)):}
+    \( \norm{\operatorname{Op}_{\hbar}^{\mathcal{F}}(F)\operatorname{Op}_{\hbar}^{\mathcal{F}}(G) - \operatorname{Op}_{\hbar}^{\mathcal{F}}(F \star_0 G)} \le \tfrac{\hbar}{2}\, M_1(F, G) \).
+    \item \textbf{Poisson expansion (\( O(\hbar^2) \)):}
+    \( \norm{\operatorname{Op}_{\hbar}^{\mathcal{F}}(F)\operatorname{Op}_{\hbar}^{\mathcal{F}}(G) - \operatorname{Op}_{\hbar}^{\mathcal{F}}(F \star_0 G - \tfrac{i\hbar}{2} B_1(F, G))} \le \tfrac{\hbar^2}{8}\, M_2(F, G) \).
+    \item \textbf{Commutator (\( O(\hbar^3) \)):}
+    \( \norm{[\operatorname{Op}_{\hbar}^{\mathcal{F}}(F), \operatorname{Op}_{\hbar}^{\mathcal{F}}(G)] + i\hbar\operatorname{Op}_{\hbar}^{\mathcal{F}}(B_1(F, G))} \le \tfrac{\hbar^3}{24}\, M_3(F, G) \).
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Point out the miracle of Weyl ordering in the commutator bound: the even order hbar squared terms cancel identically by skew-symmetry of sigma, upgrading the naive order hbar squared error all the way to order hbar cubed with constant one over twenty-four!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: All-Order Pointwise Stationary Phase
+%% -------------------------------------------------------------------------
+\begin{frame}{All-Order Moyal Expansion}{Pointwise Remainder}
+{\footnotesize
+Symplectic Fourier synthesis \( (a \star_{\hbar} b)(z) := {(2\pi)}^{-2n}\int (F \star_{\hbar} G)(w) e^{i\sigma(z, w)}\, dw \) admits an explicit all-order asymptotic expansion:
+}\par\vspace{0.16cm}
+\begin{botgedef}{All-Order Remainder (\texttt{stationary\_phase\_moyal\_expansion})}
+  For every integer \( N \in \N \) and every phase-space point \( z \in \R^{2n} \), assuming finite \( N \)-th symplectic moment:
+  \[
+    \Bigl\lvert (a \star_{\hbar} b)(z) - \sum_{k=0}^{N-1} \frac{{(-i\hbar/2)}^k}{k!}\, B_k(a, b)(z)\Bigr\rvert
+    \le \frac{{(\hbar/2)}^N}{N!}\, M_N(\mathcal{F}_{\sigma} a, \mathcal{F}_{\sigma} b).
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{The bound is completely uniform in \( z \in \R^{2n} \) because \( \abs{e^{i\sigma(z, w)}} = 1 \).}}
+\botgenote{This single theorem unifies every order of the Moyal expansion in one clean statement, matching standard semiclassical textbooks such as Zworski and Martinez with explicit constants.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Anti-Wick Quantization & Exact Positivity
+%% -------------------------------------------------------------------------
+\begin{frame}{Anti-Wick Quantization: Exact Positivity}{Berezin\textendash{}Toeplitz}
+{\footnotesize
+Why is Weyl quantization only \emph{almost} positive? Compare it with coherent-state (anti-Wick / Berezin\textendash{}Toeplitz) quantization weighted by the Husimi \( Q \)-function from Lecture~5:
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Quadratic Form (\texttt{antiWick1})}
+      {\scriptsize
+      \[
+      \begin{aligned}
+        &\ip{\varphi}{\operatorname{Op}_1^{\mathrm{AW}}(a)\psi} \\
+        &\quad := {(2\pi)}^{-n}\!\int_{\R^{2n}} a(z)\,
+           \ip{\varphi}{\psi_z}\ip{\psi_z}{\psi}\, dz,
+      \end{aligned}
+      \]}
+      where \( \psi_z := W(z) g_0 \) is the coherent state.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Norm \& Positivity}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \( \norm{\operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)} \le \norm{a}_{\infty} \) (scaled AM\textendash{}GM + Husimi mass \( \norm{\psi}^2 \)).
+        \item {\scriptsize \( a \ge 0 \implies \ip{\psi}{\operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)\psi} = \int a\, Q_{\hbar}\psi \ge 0 \)!}
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\scriptsize\textcolor{BotgeAccent}{Zero derivatives needed for anti-Wick boundedness or positivity!}}
+\botgenote{Contrast Weyl and anti-Wick quantization: anti-Wick is trivially positive and L-infinity bounded by Husimi normalization, at the cost of blurring the symbol slightly with a Gaussian.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Gaussian Smoothing Equivalence
+%% -------------------------------------------------------------------------
+\begin{frame}{Gaussian Smoothing: Bridging Anti-Wick \& Weyl}{Exact Identity}
+{\footnotesize
+Define the normalized phase-space Gaussian kernel
+\( G_{\hbar}(q, p) := {(\pi\hbar)}^{-n} \exp(-(\norm{q}^2 + \norm{p}^2)/\hbar) \)
+and convolution \( (G_{\hbar} * a)(z) := \int_{\R^{2n}} G_{\hbar}(w)\, a(z - w)\, dw \).
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.84, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, text width=2.9cm, align=center, font=\scriptsize, text=BotgeFg] (a) at (-3.6,0)
+    {Moyal Orthogonality\\[2pt] Cross-Husimi = \( W_1 * G_1 \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (b) at (0,0)
+    {Fubini + Unitary Scaling\\[2pt] \( \operatorname{Op}_{\hbar}^{\mathrm{AW}}(a) = \operatorname{Op}_{\hbar}^w(G_{\hbar} * a) \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, text width=2.8cm, align=center, font=\scriptsize, text=BotgeFg] (c) at (3.6,0)
+    {Error Term\\[2pt] \( \operatorname{Op}_{\hbar}^w(a - G_{\hbar} * a) \)};
+  \draw[BotgeAccent, line width=0.9pt, ->] (a) -- (b);
+  \draw[BotgeWarn, line width=0.9pt, ->] (b) -- (c);
+\end{tikzpicture}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Gaussian Moments (\texttt{gaussSmoothKernel\_second\_moment\_le})}
+  \( G_{\hbar} \ge 0 \), \( G_{\hbar}(-w) = G_{\hbar}(w) \), \( \int_{\R^{2n}} G_{\hbar}(w)\, dw = 1 \), and 1D integration by parts yields
+  \[
+    \int_{\R^{2n}} \norm{w}^2\, G_{\hbar}(w)\, dw \le n\hbar.
+  \]
+\end{botgedef}
+\botgenote{Show the crucial bridge between anti-Wick and Weyl quantization: Moyal orthogonality turns the cross-Husimi function into the convolution of Wigner with the unit-mass Gaussian G, and unitary scaling gives the exact operator identity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: O(hbar) Symbol Error & Second-Order FTC
+%% -------------------------------------------------------------------------
+\begin{frame}{Gaussian Approximation Error in \texorpdfstring{\( C_b^{4n+2} \)}{symbol norm}}{Evenness Cancellation}
+{\footnotesize
+Because \( G_{\hbar} \) is even, all first-order Taylor terms cancel identically in the smoothing error:
+}\par\vspace{0.16cm}
+\begin{botgedef}{Symmetric Second Difference (\texttt{symbolNorm\_gaussSmooth\_sub\_le})}
+  \[
+    D^m(G_{\hbar} * a - a)(z)
+    = \frac{1}{2}\!\int_{\R^{2n}} G_{\hbar}(w)\,
+      \bigl(D^m a(z + w) + D^m a(z - w) - 2 D^m a(z)\bigr)\, dw.
+  \]
+  Second-order FTC bounds the bracket by \( \norm{D^{m+2} a}_{\infty} \norm{w}^2 \), so the Gaussian second moment yields:
+  \[
+    \norm{G_{\hbar} * a - a}_{C_b^{4n+2}}
+    \le \frac{n}{2} \hbar \norm{a}_{C_b^{4n+4}}!
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{Notice the derivative cost: controlling \( C_b^{4n+2} \) of the error requires \( C_b^{4n+4} \) of the original symbol!}}
+\botgenote{This is why sharp Garding asks for 4n plus 4 bounded derivatives—two more than Calderon-Vaillancourt's 4n plus 2. Evenness of the Gaussian kills the order square root of hbar term and gives a full power of hbar!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: The Sharp Garding Inequality (Theorem 3.4)
+%% -------------------------------------------------------------------------
+\begin{frame}{The Sharp G\aa{}rding Inequality}{Theorem 3.4}
+{\footnotesize
+Combine \( \operatorname{Op}_{\hbar}^{\mathrm{AW}}(a) \ge 0 \), the Gaussian approximation error, and Calder\'on\textendash{}Vaillancourt (Theorem~3.2) with \( C_{\mathrm{SG}}(n) := \frac{n}{2} C_{\mathrm{CV}}(n) \):
+}\par\vspace{0.16cm}
+\begin{botgedef}{Theorem 3.4 (\texttt{thm:q2-sharp-garding})}
+  For every \( n \in \N \), \( 0 < \hbar \le 1 \), and real symbol \( a \in C_b^{4n+4}(\R^{2n}) \):
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \textbf{Nonnegative symbols (\( a \ge 0 \)):}
+    \[
+      \operatorname{Re}\ip{\psi}{\operatorname{Op}_{\hbar}^w(a)\psi}
+      \ge -C_{\mathrm{SG}}(n) \hbar \norm{a}_{C_b^{4n+4}} \norm{\psi}^2.
+    \]
+    \item \textbf{Shifted lower bound (\( a \ge c_0 \)):}
+    \[
+      \operatorname{Re}\ip{\psi}{\operatorname{Op}_{\hbar}^w(a)\psi}
+      \ge \bigl(c_0 - C_{\mathrm{SG}}(n) \hbar \norm{a - c_0}_{C_b^{4n+4}}\bigr) \norm{\psi}^2.
+    \]
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Present the payoff: even though Weyl quantization does not preserve strict positivity, the negativity is strictly bounded by order hbar uniformly for all states psi in L2. The shifted version follows immediately from unitality of Weyl quantization.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Part III Complete & Lean 4 Audit
+%% -------------------------------------------------------------------------
+\begin{frame}{Part III Complete: 28 Modules, 16 Audited Theorems}{Formal Summary}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Label} & \textbf{Lean Capstone (\texttt{Semiclassical.*})} & \textbf{Core Content} \\
+\midrule
+\texttt{thm:q2-weyl-quantization} & \texttt{thm\_weyl\_quantization} & Pairing, \( L^1 \), \( L^2 \), \( \mathrm{Mp}^{\mathrm{c}} \) \\
+\texttt{thm:q2-calderon-vaillancourt} & \texttt{thm\_calderon\_vaillancourt} & \( \hbar \)-uniform \( L^2 \) bound \\
+\texttt{thm:q2-moyal-stationary-phase} & \texttt{thm\_moyal\_stationary\_phase} & Moyal star, \( O(\hbar) \), \( O(\hbar^3) \) \\
+\texttt{thm:q2-sharp-garding} & \texttt{thm\_sharp\_garding} & Anti-Wick, sharp G\aa{}rding \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgelean}{Verification Contract}
+  \raggedright%
+  7 \texttt{Semiclassical/} modules: \texttt{CotlarStein}, \texttt{SymbolPartition}, \texttt{WeylQuantization}, \texttt{CompositionKernel}, \texttt{CalderonVaillancourt}, \texttt{StationaryPhase}, \texttt{SharpGarding} \textperiodcentered{} \texttt{trustLevel = 0} \textperiodcentered{} standard axioms only.
+\end{botgelean}
+\botgenote{Celebrate completing Part III\@! Quantum Book Two now spans 28 proof modules, 16 audited theorem labels, 29 leanchecker targets, and 11 lectures across Parts 0 through III—all pure abstraction with zero backdoors.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Part IV
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Part IV \textemdash{} Trace Ideals \& Spectral Asymptotics\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Birman\textendash{}Schwinger, Lieb\textendash{}Thirring, Egorov's theorem \& semiclassical Weyl's law.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-sharp-garding}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{End Part III with a preview of Part IV\@: trace-class and Hilbert-Schmidt ideals, the Birman-Schwinger principle, Lieb-Thirring bounds, Egorov's theorem, and semiclassical Weyl's law.}
+\end{frame}
+
+\end{document}

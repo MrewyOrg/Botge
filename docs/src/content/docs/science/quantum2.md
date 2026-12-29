@@ -17,7 +17,7 @@ certificates**.
 
 ```mermaid
 flowchart LR
-  tex["quantum2/docs/botge-quantum2.tex"] --> lean["BotgeQuantum2Lean (Parts 0–II active)"]
+  tex["quantum2/docs/botge-quantum2.tex"] --> lean["BotgeQuantum2Lean (Parts 0–III active)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> quantum2/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -51,8 +51,15 @@ flowchart LR
   Trotter–Kato for 3D hydrogen, Gaussian heat semigroup, and ultracontractivity
   (`thm:q2-trotter-heat-kernel`); and Araki–Lieb–Thirring, compound matrices, Weyl log-majorization,
   and the Golden–Thompson trace inequality (`thm:q2-golden-thompson`).
-- **Part III — Semiclassical Weyl Quantization & Moyal Calculus (Planned)**: Calderón–Vaillancourt,
-  stationary phase, Moyal star product, and sharp Gårding inequality via anti-Wick quantization.
+- **Part III — Semiclassical Weyl Quantization & Moyal Calculus (Active — 4 labels, 7 modules)**:
+  Wigner pairing, adjoint symmetry, `L¹` and Hilbert–Schmidt `L²` bounds, symplectic Fourier
+  representation, and exact metaplectic covariance (`thm:q2-weyl-quantization`); Cotlar–Stein
+  almost-orthogonality, phase-space partitions of unity, non-stationary phase kernel decay, and
+  `ℏ`-uniform Calderón–Vaillancourt `L²` boundedness (`thm:q2-calderon-vaillancourt`); exact Moyal
+  twisted convolution composition, quantitative all-order stationary phase remainders, and sharp
+  `O(ℏ)`/`O(ℏ²)`/`O(ℏ³)` correspondence bounds (`thm:q2-moyal-stationary-phase`); and anti-Wick
+  positivity, Gaussian symbol smoothing, and the semiclassical sharp Gårding inequality
+  (`thm:q2-sharp-garding`).
 - **Part IV — Trace-Class Integrals & Spectral Asymptotics (Planned)**: Schatten ideals,
   Birman–Schwinger, Lieb–Thirring, Egorov's theorem, and semiclassical Weyl's law.
 
@@ -65,7 +72,7 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum2Lean.AuditAxioms.texLabels` and
 `quantum2/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum2_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum2/lectures/` (Lectures 1–9 active in Milestones 1–3).
+`quantum2/lectures/` (Lectures 1–11 active in Milestones 1–4).
 
 ```sh
 uv sync --locked --group dev --group proofs
