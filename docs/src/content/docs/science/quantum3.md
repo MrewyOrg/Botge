@@ -76,7 +76,7 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum3Lean.AuditAxioms.texLabels` and
 `quantum3/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum3_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum3/lectures/` (Lectures 1–13 active in Milestones 1–4).
+`quantum3/lectures/` (complete 14-lecture course, Lectures 1–14).
 
 ```sh
 uv sync --locked --group dev --group proofs

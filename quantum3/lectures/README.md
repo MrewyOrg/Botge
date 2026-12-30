@@ -1,13 +1,12 @@
 # Quantum Book Three — Graduate Lecture Series
 
-A planned **14-lecture Master's/PhD mathematics course** turning `quantum3/` (`BotgeQuantum3Lean`)
+A complete **14-lecture Master's/PhD mathematics course** turning `quantum3/` (`BotgeQuantum3Lean`)
 into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native editable speaker
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestones 1–4 (Parts I–IV):** Lectures 1–13 (`lecture-01` through `lecture-13`)
-  covering all 16 registered Parts I–IV `quantum3/proofs/spec.json` labels.
-- **Planned (Milestone 5):** Lecture 14 Lookout.
+- **Complete (Parts I–IV + Lookout):** Lectures 1–14 (`lecture-01` through `lecture-14-lookout`)
+  covering all 16 registered `quantum3/proofs/spec.json` labels.
 
 ## Building & Auditing
 
@@ -72,6 +71,8 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
   [Classical Ergodicity, Shnirelman's Theorem & QUE](lecture-13-classical-quantum-ergodicity-shnirelman.tex)**
   — `thm:q3-quantum-ergodicity`
 
-### Lookout (Planned)
+### Lookout (Active)
 
-- **Lecture 14:** Lookout: The Quantum Trilogy, Constructive Horizons & Mechanized Physics
+- **Lecture 14 —
+  [Lookout: The Quantum Trilogy, Constructive Horizons & Mechanized Physics](lecture-14-lookout.tex)**
+  — Capstone Synthesis
