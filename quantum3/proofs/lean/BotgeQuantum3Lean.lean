@@ -11,6 +11,12 @@ public import BotgeQuantum3Lean.Scattering.TraceClassScattering
 public import BotgeQuantum3Lean.Scattering.MourreCommutator
 public import BotgeQuantum3Lean.Scattering.LimitingAbsorption
 public import BotgeQuantum3Lean.Scattering.EnssPhaseSpace
+public import BotgeQuantum3Lean.ManyBody.FermionicFock
+public import BotgeQuantum3Lean.ManyBody.KineticLiebThirring
+public import BotgeQuantum3Lean.ManyBody.IMSLocalization
+public import BotgeQuantum3Lean.ManyBody.ThomasFermi
+public import BotgeQuantum3Lean.ManyBody.TellerNoBinding
+public import BotgeQuantum3Lean.ManyBody.StabilityOfMatter
 public import BotgeQuantum3Lean.Paper
 
 /-!

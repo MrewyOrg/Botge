@@ -18,7 +18,7 @@ crate, and no numerical certificates**.
 
 ```mermaid
 flowchart LR
-  q2["BotgeQuantum2Lean (quantum2/)"] --> lean["BotgeQuantum3Lean (Part I active)"]
+  q2["BotgeQuantum2Lean (quantum2/)"] --> lean["BotgeQuantum3Lean (Parts I–II active)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> quantum3/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -33,9 +33,15 @@ flowchart LR
   (`thm:q3-kato-rosenblum-pearson`); quantum virial theorem, dilation group, Mourre
   finite-multiplicity, and limiting absorption principle (`thm:q3-mourre-virial-lap`); and free
   escape plus Enss phase-space asymptotic completeness (`thm:q3-enss-phase-space`).
-- **Part II — Many-Body Quantum Mechanics & Stability of Matter (Planned — 4 labels, 6 modules)**:
-  fermionic Fock space and CAR algebra, kinetic Lieb–Thirring, Thomas–Fermi theory, and Dyson–Lenard
-  / Lieb–Thirring stability of matter.
+- **Part II — Many-Body Quantum Mechanics & Stability of Matter (Active — 4 labels, 6 modules)**:
+  finite-mode fermionic Fock space with Jordan–Wigner CAR algebra, Pauli density-matrix bounds,
+  Slater determinants, and the unconditional 3D kinetic Lieb–Thirring inequality
+  (`thm:q3-fermionic-fock-lt`); pointwise/integrated IMS localization formula, `R⁻²` error scaling,
+  and HVZ threshold bounds (`thm:q3-ims-hvz`); Laplace–Gaussian Coulomb positivity, strict convexity
+  and uniqueness of the Thomas–Fermi functional, atomic `Z^{7/3}` scaling, and Legendre lower bounds
+  (`thm:q3-thomas-fermi`); and Gaussian–Onsager Coulomb splitting, variational Teller no-binding,
+  first-kind atomic stability, extensive linear-in-`(N + K)` stability of matter, and a
+  negative-energy witness contrasting bosonic collapse (`thm:q3-stability-of-matter`).
 - **Part III — Magnetic Schrödinger Operators & Semiclassical Measures (Planned — 4 labels, 6
   modules)**: magnetic Laplacians and gauge covariance, diamagnetic inequality, Landau levels, and
   invariant semiclassical defect measures.
@@ -52,7 +58,7 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum3Lean.AuditAxioms.texLabels` and
 `quantum3/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum3_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum3/lectures/` (Lectures 1–3 active in Milestone 1).
+`quantum3/lectures/` (Lectures 1–6 active in Milestones 1–2).
 
 ```sh
 uv sync --locked --group dev --group proofs

@@ -5,9 +5,9 @@ into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native e
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestone 1 (Part I):** Lectures 1–3 (`lecture-01` through `lecture-03`) covering all
-  4 registered Part I `quantum3/proofs/spec.json` labels.
-- **Planned (Milestones 2–5):** Lectures 4–14 covering Parts II–IV and Lookout.
+- **Active in Milestones 1–2 (Parts I–II):** Lectures 1–6 (`lecture-01` through `lecture-06`)
+  covering all 8 registered Parts I–II `quantum3/proofs/spec.json` labels.
+- **Planned (Milestones 3–5):** Lectures 7–14 covering Parts III–IV and Lookout.
 
 ## Building & Auditing
 
@@ -33,9 +33,17 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
 3. **[Virial Theorem, Mourre Estimates, LAP & Enss Completeness](lecture-03-virial-mourre-enss-completeness.tex)**
    — `thm:q3-mourre-virial-lap`, `thm:q3-enss-phase-space`
 
-### Part II — Many-Body Quantum Mechanics & Stability of Matter (Planned)
+### Part II — Many-Body Quantum Mechanics & Stability of Matter (Active)
 
-- **Lectures 4–6:** Fermionic Fock Space, Kinetic Lieb–Thirring, Thomas–Fermi & Stability of Matter
+- **Lecture 4 —
+  [Fermionic Fock Space, CAR Algebra & Kinetic Lieb–Thirring](lecture-04-fermionic-fock-kinetic-lieb-thirring.tex)**
+  — `thm:q3-fermionic-fock-lt`
+- **Lecture 5 —
+  [IMS Localization, HVZ Thresholds & Thomas–Fermi Theory](lecture-05-ims-hvz-thomas-fermi.tex)** —
+  `thm:q3-ims-hvz`, `thm:q3-thomas-fermi`
+- **Lecture 6 —
+  [Onsager Splitting, Teller No-Binding & Stability of Matter](lecture-06-teller-no-binding-stability-of-matter.tex)**
+  — `thm:q3-stability-of-matter`
 
 ### Part III — Magnetic Schrödinger Operators & Semiclassical Measures (Planned)
 

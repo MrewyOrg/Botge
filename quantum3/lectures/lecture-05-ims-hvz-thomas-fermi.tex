@@ -1,0 +1,309 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 5 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 5: IMS Localization, HVZ Theorem, and Thomas-Fermi Theory},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 5 covering the IMS localization formula, HVZ essential-spectrum thresholds, Laplace-Gaussian positivity of the Coulomb energy, strict convexity and uniqueness of the Thomas-Fermi functional, atomic scaling, and pointwise Legendre lower bounds in Lean 4},%
+  pdfkeywords={IMS localization, HVZ theorem, Thomas-Fermi theory, Coulomb positivity, Gaussian kernel, strict convexity, atomic scaling, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{IMS Localization, HVZ Thresholds,\\and Thomas\textendash{}Fermi Theory}
+\subtitle{Lecture 5 of 14 \textemdash{} Partitioning Space and Semiclassical Electrostatics}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 5 of Quantum Book Three. Today we cover two foundational tools of many-body analysis: the Ismagilov-Morgan-Sigal localization formula paired with HVZ essential-spectrum threshold bounds, and Thomas-Fermi density functional theory driven by Gaussian-Laplace Coulomb positivity.}
+\end{frame}
+
+%% Slide 2: Lecture Roadmap
+\begin{frame}{Two Pillars of Many-Body Analysis}{Lecture Roadmap}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Pillar A\@: IMS \& HVZ (\texttt{thm:q3-ims-hvz})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Quadratic partition of unity \( \sum_k \chi_k^2 = 1 \).
+  \item Pointwise gradient identity (zero cross terms).
+  \item Integrated IMS formula for \( -\Delta \).
+  \item \( O(R^{-2}) \) scaling under spatial dilation.
+  \item HVZ/Persson lower bound \& Weyl sequences.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Pillar B\@: Thomas\textendash{}Fermi (\texttt{thm:q3-thomas-fermi})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Gaussian\textendash{}Laplace formula for \( 1/r \).
+  \item Fourier positivity of Gaussian kernels.
+  \item Nonnegativity of \( D(\rho, \rho) \ge 0 \).
+  \item Strict convexity \& a.e.\ unique minimizer.
+  \item Atomic \( Z^{7/3} \) scaling \& Legendre bound.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{IMS localization separates distant clusters with an energy cost of order R inverse squared, while Thomas-Fermi theory replaces the many-body wavefunction with a nonnegative density functional whose Coulomb term is strictly positive-definite.}
+\end{frame}
+
+%% Slide 3: Pointwise IMS Identity
+\begin{frame}{Pointwise IMS Gradient Identity}{Why Quadratic Partitions Cancel Cross Terms}
+\begin{block}{\small Lemma (\texttt{ims\_pointwise\_grad\_identity})}
+\footnotesize
+Let \( \chi_1, \dots, \chi_M : \R^n \to \R \) be differentiable at \( x \) with
+\( \sum_{k=1}^M {\chi_k(y)}^2 = 1 \) identically. For any \( f : \R^n \to \C \) differentiable
+at \( x \) and any direction \( e \in \R^n \),
+\[
+  \sum_{k=1}^M \abs{\partial_e(\chi_k f)(x)}^2
+  = \abs{\partial_e f(x)}^2
+    + \left(\sum_{k=1}^M {(\partial_e \chi_k(x))}^2\right) \abs{f(x)}^2.
+\]
+\end{block}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Key cancellation:} Differentiating \( \sum_k \chi_k^2 = 1 \) gives
+\( 2\sum_k \chi_k(x)\,\partial_e \chi_k(x) = 0 \). Expanding the product rule inside
+\( \abs{(\partial_e\chi_k)f + \chi_k\partial_e f}^2 \), the cross term
+\( 2\bigl(\sum_k \chi_k \partial_e\chi_k\bigr)\operatorname{Re}\ip{f}{\partial_e f} \) vanishes identically!
+\botgenote{Using a quadratic partition of unity instead of a linear one eliminates every first-derivative cross term. The localization error is purely multiplicative and nonnegative, proportional to the sum of squared gradients of the cutoff functions.}
+\end{frame}
+
+%% Slide 4: Integrated IMS Formula
+\begin{frame}{Integrated IMS Localization Formula}{Operator Form on Schwartz Space}
+\begin{block}{\small Theorem (\texttt{ims\_localization\_schwartz})}
+\footnotesize
+Let \( \chi_1, \dots, \chi_M : \R^n \to \R \) be smooth real-valued functions of temperate growth
+with \( \sum_{k=1}^M {\chi_k(x)}^2 = 1 \). For every \( f \in \mathcal{S}(\R^n, \C) \),
+\[
+  \sum_{k=1}^M \operatorname{Re}\ip{\chi_k f}{(-\Delta)(\chi_k f)}
+  = \operatorname{Re}\ip{f}{(-\Delta)f}
+    + \int_{\R^n} \left(\sum_{k=1}^M \sum_{j=1}^n {(\partial_j \chi_k(x))}^2\right)
+      \abs{f(x)}^2\mathop{}\!dx.
+\]
+\end{block}
+\vspace{0.12cm}
+\footnotesize
+\textbf{Proof:} Temperate growth guarantees \( \chi_k f \in \mathcal{S}(\R^n, \C) \) via
+\texttt{SchwartzMap.smulLeftCLM}. Apply the Plancherel identity
+\( \operatorname{Re}\ip{g}{(-\Delta)g} = \sum_{j=1}^n \int \abs{\partial_j g}^2\mathop{}\!dx \)
+from \texttt{HardyHydrogen}, swap the finite sums, and apply the pointwise identity.
+\botgenote{Notice that the localization potential enters with a plus sign on the right-hand side, which means the sum of localized kinetic energies exceeds the total kinetic energy by an explicitly bounded error term.}
+\end{frame}
+
+%% Slide 5: Scaling Error & HVZ Lower Bound
+\begin{frame}{Dilation Scaling and HVZ/Persson Lower Bound}{Essential-Spectrum Threshold}
+\footnotesize
+If \( \sum_k \abs{\nabla \chi_k(y)}^2 \le C \) uniformly, then the rescaled partition
+\( \chi_{k,R}(x) = \chi_k(x/R) \) (\( R > 0 \)) satisfies by the chain rule:
+\[
+  \sum_{k=1}^M \sum_{j=1}^n {\bigl(\partial_j (\chi_k(x/R))\bigr)}^2 \le \frac{C}{R^2}
+  \qquad \text{(\texttt{ims\_scaled\_error})}.
+\]
+\vspace{0.08cm}
+\begin{block}{\small HVZ/Persson Lower Bound (\texttt{hvz\_ims\_lower\_bound})}
+\footnotesize
+Given weights \( \sum_{k=0}^M w_k = \norm{f}^2 \), localized energies \( q_k \) with
+\( E_{\mathrm{tot}} + (C/R^2)\norm{f}^2 \ge \sum_{k=0}^M q_k \), and exterior cluster lower bound
+\( q_k \ge \Sigma w_k \) for all \( k \neq 0 \):
+\[
+  E_{\mathrm{tot}} \ge \left(\Sigma - \frac{C}{R^2}\right)\norm{f}^2 + (q_0 - \Sigma w_0).
+\]
+\end{block}
+\botgenote{As R goes to infinity, the IMS localization error vanishes quadratically. Any normalized state supported outside the interior cutoff ball therefore has energy arbitrarily close to or above the lowest multi-cluster threshold Sigma.}
+\end{frame}
+
+%% Slide 6: Weyl-Sequence Upper Bound
+\begin{frame}{HVZ Weyl-Sequence Criterion}{Matching the Threshold from Above}
+\begin{block}{\small Lemma (\texttt{hvz\_weyl\_sequence\_bound})}
+\footnotesize
+For any normed space \( \mathcal{H} \) and sequences \( r_{\mathrm{cl}}(m), r_{\mathrm{int}}(m) \in \mathcal{H} \):
+if \( \norm{r_{\mathrm{cl}}(m)} \to 0 \) and \( \norm{r_{\mathrm{int}}(m)} \to 0 \), then
+\( \norm{r_{\mathrm{cl}}(m) + r_{\mathrm{int}}(m)} \to 0 \).
+\end{block}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Physical meaning:} Take a normalized approximate eigenstate sequence \( g_m \) of a
+decoupled cluster Hamiltonian \( H_\alpha \) at energy \( \lambda \), and translate the clusters
+apart along an escape direction \( R_m e_1 \). Then
+\begin{align*}
+  (H - \lambda) f_m &= (H_\alpha - \lambda) f_m + I_\alpha f_m, \\
+  \norm{(H_\alpha - \lambda) f_m} &\to 0,\quad \norm{I_\alpha f_m} \to 0
+  \quad\Longrightarrow\quad \lambda \in \sigma_{\mathrm{ess}}(H).
+\end{align*}
+\botgenote{Together, the Persson-IMS lower bound and the translated Weyl-sequence construction prove both inclusions of the HVZ theorem: the bottom of the essential spectrum equals the lowest two-cluster breakup threshold.}
+\end{frame}
+
+%% Slide 7: Gaussian-Laplace Representation of 1/r
+\begin{frame}{Gaussian\textendash{}Laplace Representation of \texorpdfstring{\( 1/r \)}{1/r}}{Unlocking Positivity}
+\begin{block}{\small Theorem (\texttt{inv\_eq\_gaussian\_integral})}
+\footnotesize
+For every \( r > 0 \),
+\[
+  \frac{1}{r} = \frac{2}{\sqrt{\pi}} \int_0^{\infty} e^{-r^2 t^2}\mathop{}\!dt.
+\]
+\end{block}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Proof:} Apply Mathlib's half-line Gaussian integral
+\( \int_0^{\infty} e^{-b t^2}\mathop{}\!dt = \frac{1}{2}\sqrt{\pi/b} \) with \( b = r^2 \).
+\vspace{0.12cm}
+
+\textbf{Gaussian Fourier kernel (\texttt{gaussian\_kernel\_fourier}):} For any \( a > 0 \) and
+\( x, y \in \R^n \),
+\[
+  e^{-a\abs{x - y}^2}
+  = {(4\pi a)}^{-n/2} \int_{\R^n} e^{-\abs{\xi}^2/(4a)} e^{i\ip{x - y}{\xi}}\mathop{}\!d\xi.
+\]
+\botgenote{This single one-line identity is the analytic Swiss Army knife of electrostatics. Writing the singular Coulomb kernel as a continuous superposition of smooth Gaussians immediately proves both positivity of the direct energy and Onsager's smearing lemma in Lecture 6.}
+\end{frame}
+
+%% Slide 8: Coulomb Positivity
+\begin{frame}{Positive-Definiteness and Coulomb Nonnegativity}{Direct Electrostatic Energy}
+\footnotesize
+Using the Fourier representation of \( e^{-a\abs{x - y}^2} \) and Fubini's theorem:
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item \textbf{Finite signed charges (\texttt{gaussian\_kernel\_pd\_finset}):}
+  \[
+    \sum_{j,k=1}^K q_j q_k e^{-a\abs{R_j - R_k}^2}
+    = {(4\pi a)}^{-n/2} \int_{\R^n} e^{-\abs{\xi}^2/(4a)}
+      \abs{\sum_{j=1}^K q_j e^{i\ip{R_j}{\xi}}}^2\mathop{}\!d\xi \ge 0.
+  \]
+  \item \textbf{Continuous densities (\texttt{gaussian\_kernel\_pd\_integral}):} For every real
+  \( \rho \in L^1(\R^n) \),
+  \[
+    \iint_{\R^n \times \R^n} \rho(x)\rho(y)e^{-a\abs{x - y}^2}\mathop{}\!dx\mathop{}\!dy
+    = {(4\pi a)}^{-n/2} \int_{\R^n} e^{-\abs{\xi}^2/(4a)}\abs{\widehat{\rho}(\xi)}^2\mathop{}\!d\xi \ge 0.
+  \]
+\end{itemize}
+\begin{block}{\small Corollary (\texttt{coulombEnergy\_nonneg})}
+\footnotesize
+For real \( \rho \in L^1(\R^3) \) with integrable \( \abs{\rho(x)}\abs{\rho(y)}/\abs{x - y} \),
+\( D(\rho, \rho) = \frac{1}{2}\iint \rho(x)\rho(y)\abs{x - y}^{-1}\mathop{}\!dx\mathop{}\!dy \ge 0 \).
+\end{block}
+\botgenote{Even for signed charge distributions with both positive and negative regions, the Coulomb self-energy is always nonnegative! Integrating over the positive Gaussian parameter t via Tonelli-Fubini passes positivity straight from Gaussians to 1/r.}
+\end{frame}
+
+%% Slide 9: Thomas-Fermi Functional and Uniqueness
+\begin{frame}{Thomas\textendash{}Fermi Functional and Minimizer Uniqueness}{Strict Convexity}
+\begin{block}{\small Definition (\texttt{tfEnergy})}
+\footnotesize
+For \( c_{\mathrm{TF}} > 0 \) and external potential \( V : \R^3 \to \R \),
+\[
+  \cE_{\mathrm{TF}}(\rho)
+  = c_{\mathrm{TF}} \int_{\R^3} {\rho(x)}^{5/3}\mathop{}\!dx
+    - \int_{\R^3} V(x)\rho(x)\mathop{}\!dx
+    + D(\rho, \rho).
+\]
+\end{block}
+\vspace{0.1cm}
+\begin{block}{\small Theorem (\texttt{tfEnergy\_minimizer\_unique})}
+\footnotesize
+Since \( t \mapsto t^{5/3} \) is strictly convex for \( t \ge 0 \) and \( D(\cdot, \cdot) \) is
+convex, any two nonnegative minimizers \( \rho_1, \rho_2 \) of \( \cE_{\mathrm{TF}} \) with equal
+energy satisfy
+\[
+  \int_{\R^3} \left(\frac{\rho_1^{5/3} + \rho_2^{5/3}}{2}
+    - {\left(\frac{\rho_1 + \rho_2}{2}\right)}^{5/3}\right)\mathop{}\!dx = 0
+  \quad\Longrightarrow\quad \rho_1 = \rho_2 \text{ a.e.}
+\]
+\end{block}
+\botgenote{Notice that uniqueness uses only the midpoint convexity of the Coulomb energy and strict convexity of the kinetic term t to the five-thirds. Because the gap integrand is nonnegative everywhere, zero integral implies almost-everywhere equality.}
+\end{frame}
+
+%% Slide 10: Atomic Z^{7/3} Scaling
+\begin{frame}{Exact Atomic \texorpdfstring{\( Z^{7/3} \)}{Z\textasciicircum{}7/3} Scaling Law}{Homogeneity of Thomas\textendash{}Fermi}
+\begin{block}{\small Theorem (\texttt{tfEnergy\_atomic\_scaling})}
+\footnotesize
+For \( Z > 0 \) and \( \rho \ge 0 \), define the rescaled atomic density
+\( \rho_Z(x) = Z^2 \rho(Z^{1/3} x) \). Then:
+\[
+  \int_{\R^3} \rho_Z(x)\mathop{}\!dx = Z \int_{\R^3} \rho(y)\mathop{}\!dy,
+  \qquad
+  \cE_{\mathrm{TF}, Z}(\rho_Z) = Z^{7/3}\,\cE_{\mathrm{TF}, 1}(\rho).
+\]
+\end{block}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Check each term under \( y = Z^{1/3} x \) (\( \mathop{}\!dx = Z^{-1}\mathop{}\!dy \)):}
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Kinetic: \( {(Z^2)}^{5/3} \cdot Z^{-1} = Z^{10/3 - 1} = Z^{7/3} \).
+  \item Nuclear: \( (Z \cdot Z^{1/3}) \cdot Z^2 \cdot Z^{-1} = Z^{7/3} \).
+  \item Direct Coulomb: \( Z^4 \cdot Z^{1/3} \cdot Z^{-2} = Z^{7/3} \).
+\end{itemize}
+\botgenote{All three terms of the Thomas-Fermi functional scale homogeneously by Z to the seven-thirds power, predicting the exact leading asymptotic binding energy of heavy neutral atoms as Z tends to infinity.}
+\end{frame}
+
+%% Slide 11: Pointwise Legendre Lower Bound
+\begin{frame}{Pointwise Thomas\textendash{}Fermi Legendre Lower Bound}{Bridging to Stability}
+\begin{block}{\small Theorem (\texttt{tf\_pointwise\_lower\_bound})}
+\footnotesize
+For every \( \gamma > 0 \), \( \rho \ge 0 \), and \( V \in \R \),
+\[
+  \gamma \rho^{5/3} - V \rho
+  \ge -\frac{2}{5}{\left(\frac{3}{5\gamma}\right)}^{3/2} {(\max(V, 0))}^{5/2}.
+\]
+\end{block}
+\vspace{0.12cm}
+\footnotesize
+\textbf{Proof:} First bound \( V\rho \le W\rho \) where \( W = \max(V, 0) \ge 0 \). Then apply
+weighted AM\textendash{}GM with weights \( 3/5 \) and \( 2/5 \) to
+\( a = {(5\gamma/3)}^{3/5}\rho \) and \( b = {(3/(5\gamma))}^{3/5} W \).
+\vspace{0.1cm}
+
+\textbf{Role in Lecture 6:} With \( \gamma = K_{\mathrm{LT}} \) from Lecture 4 and
+\( V = V_{\mathrm{res}} \) from Onsager's splitting, integrating this pointwise inequality gives
+stability of matter in one line!
+\botgenote{Notice that this lower bound depends only on the positive part of V, and places V inside the L five-halves norm — matching the exact residual integrability we will scale in Lecture 6.}
+\end{frame}
+
+%% Slide 12: Lean Summary & Lookahead
+\begin{frame}{Lean 4 Formalization Summary and Lookahead}{Theorems \texttt{thm:q3-ims-hvz} \& \texttt{thm:q3-thomas-fermi}}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.ManyBody.*})} & \textbf{Result} \\
+\midrule
+\texttt{IMSLocalization.ims\_localization\_schwartz} & Integrated IMS formula on \( \mathcal{S}(\R^n) \) \\
+\texttt{IMSLocalization.hvz\_ims\_lower\_bound} & Persson/HVZ lower bound \\
+\texttt{ThomasFermi.coulombEnergy\_nonneg} & \( D(\rho, \rho) \ge 0 \) via Gaussians \\
+\texttt{ThomasFermi.tfEnergy\_minimizer\_unique} & A.e.\ unique TF minimizer \\
+\texttt{ThomasFermi.tfEnergy\_atomic\_scaling} & \( Z^{7/3} \) atomic scaling law \\
+\texttt{ThomasFermi.thm\_thomas\_fermi} & Capstone (\texttt{thm:q3-thomas-fermi}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.08cm}
+\footnotesize
+\textbf{Next (Lecture 6):} Gaussian-smeared Coulomb kernels, Onsager's lemma, Teller no-binding,
+and the full extensive stability of matter theorem.
+\botgenote{Every ingredient is now locked in place: Lecture 4 gave us the kinetic Lieb-Thirring inequality, and Lecture 5 gave us IMS/HVZ and Thomas-Fermi. In Lecture 6 we assemble the full proof of the stability of matter.}
+\end{frame}
+
+\end{document}

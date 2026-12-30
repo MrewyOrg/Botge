@@ -1,0 +1,305 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 4 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 4: Fermionic Fock Space, CAR Algebra, and Kinetic Lieb-Thirring},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 4 covering finite-mode fermionic Fock space, Jordan-Wigner creation and annihilation operators, CAR algebra, Pauli exclusion density-matrix bounds, Slater determinants, and the unconditional 3D kinetic Lieb-Thirring inequality in Lean 4},%
+  pdfkeywords={fermionic Fock space, CAR algebra, Jordan-Wigner, Pauli exclusion, Slater determinant, kinetic Lieb-Thirring, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Fermionic Fock Space, CAR Algebra,\\and Kinetic Lieb\textendash{}Thirring}
+\subtitle{Lecture 4 of 14 \textemdash{} Pauli Exclusion as an Analytic Energy Principle}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 4, opening Part II of Quantum Book Three: Many-Body Quantum Mechanics and Stability of Matter. Today we translate the Pauli exclusion principle from combinatorics into hard analysis, proving the Jordan-Wigner CAR algebra, one-body density-matrix bounds, and the unconditional three-dimensional kinetic Lieb-Thirring inequality.}
+\end{frame}
+
+%% Slide 2: Part II Overview
+\begin{frame}{Part II Roadmap: From Pauli Exclusion to Stability}{Lectures 4\textendash{}6}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Today (Lecture 4)}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Concrete \( m \)-mode fermionic Fock space.
+  \item Jordan\textendash{}Wigner operators \( a_j, a_j^* \) \& CAR\@.
+  \item Pauli density-matrix bound \( 0 \le \gamma \le I \).
+  \item Slater determinants \& antisymmetry.
+  \item Unconditional 3D kinetic Lieb\textendash{}Thirring.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Ahead (Lectures 5 \& 6)}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item L5\@: IMS localization \& HVZ threshold bounds.
+  \item L5\@: Thomas\textendash{}Fermi energy, positivity \& scaling.
+  \item L6\@: Gaussian\textendash{}Onsager Coulomb splitting.
+  \item L6\@: Teller no-binding \& stability of matter.
+  \item L6\@: Linear-in-\( N + K \) bound vs.\ bosons.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{Part II builds a direct logical bridge from anticommutation relations to the thermodynamic stability of ordinary matter. Every theorem in Lectures 4 through 6 is formalized in Lean 4 without a single sorry or non-standard axiom.}
+\end{frame}
+
+%% Slide 3: Concrete Fermionic Fock Space
+\begin{frame}{Concrete Finite-Mode Fermionic Fock Space}{Occupation-Number Representation}
+\begin{block}{\small Definition (\texttt{FermionFock m})}
+\footnotesize
+For \( m \in \N \), the \( m \)-mode fermionic Fock space is the finite-dimensional Hilbert space
+\[
+  \cF_-(m) = \ell^2({\{0, 1\}}^m, \C), \qquad \dim_{\C} \cF_-(m) = 2^m.
+\]
+The occupation vector \( n : \{0,\dots,m-1\} \to \{0,1\} \) records whether each single-particle
+mode is empty or occupied. The vacuum \( \Omega = \mathbf{e}_0 \) has \( n_k = 0 \) for all \( k \).
+\end{block}
+\vspace{0.12cm}
+\footnotesize
+\textbf{Jordan\textendash{}Wigner sign:}
+\[
+  s_j(n) = {(-1)}^{\operatorname{card}(\{k < j \,:\, n_k = 1\})} \in \{-1, +1\}.
+\]
+Notice that \( {s_j(n)}^2 = 1 \), \( \overline{s_j(n)} = s_j(n) \), and flipping any mode \( k \ge j \) leaves \( s_j(n) \) unchanged, whereas flipping an empty/occupied mode \( k < j \) negates \( s_j(n) \).
+\botgenote{Encoding antisymmetry via the explicit Jordan-Wigner sign on occupation-number configurations makes the entire fermionic Fock space completely elementary and finite-dimensional. Every sign identity follows from a three-line finset cardinality argument.}
+\end{frame}
+
+%% Slide 4: Creation and Annihilation Operators
+\begin{frame}{Jordan\textendash{}Wigner Creation and Annihilation Operators}{Exact Adjointness}
+\footnotesize
+Define bounded linear operators \( a_j, a_j^* : \cF_-(m) \to \cF_-(m) \) pointwise by
+\begin{align*}
+  (a_j \Psi)(n) &= \begin{cases} s_j(n)\,\Psi(n^{(j\mapsto 1)}) & n_j = 0, \\ 0 & n_j = 1, \end{cases} \\
+  (a_j^* \Psi)(n) &= \begin{cases} s_j(n)\,\Psi(n^{(j\mapsto 0)}) & n_j = 1, \\ 0 & n_j = 0. \end{cases}
+\end{align*}
+\vspace{0.1cm}
+\begin{block}{\small Adjoint Identity (\texttt{create\_eq\_adjoint\_annihilate})}
+\footnotesize
+\( a_j^* = a_j^{\dagger} \) holds exactly on \( \cF_-(m) \). The proof applies the bit-flip involution
+\( n \mapsto n^{(j \mapsto 1 - n_j)} \) to the finite inner-product sum and uses
+\( s_j(n^{(j\mapsto 1)}) = s_j(n) \) and \( \overline{s_j(n)} = s_j(n) \).
+\end{block}
+\botgenote{The bit-flip map is its own inverse on the occupation hypercube. Because the Jordan-Wigner sign below mode j is completely independent of bit j, the inner product matches term by term with zero boundary cases.}
+\end{frame}
+
+%% Slide 5: Exact CAR Algebra
+\begin{frame}{Canonical Anticommutation Relations (CAR)}{Algebraic Core}
+\begin{block}{\small Theorem (\texttt{car\_annihilate\_annihilate}, \texttt{car\_create\_create}, \texttt{car\_anticomm})}
+\footnotesize
+For all modes \( j, k \in \{0, \dots, m - 1\} \):
+\[
+  \{a_j, a_k\} = 0, \qquad \{a_j^*, a_k^*\} = 0, \qquad \{a_j, a_k^*\} = \delta_{jk} I.
+\]
+In particular, nilpotency holds: \( a_j^2 = 0 \) and \( {(a_j^*)}^2 = 0 \).
+\end{block}
+\vspace{0.12cm}
+\footnotesize
+\textbf{Proof sketch:}
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item For \( j < k \), applying \( a_j \) before \( a_k \) passes \( a_k \) past the occupied mode \( j \) and flips \( s_k \), whereas applying \( a_k \) before \( a_j \) leaves \( s_j \) untouched. Their sum cancels.
+  \item For \( j = k \), only one term survives on each configuration \( n \), and \( {s_j(n)}^2 = 1 \) yields \( \Psi(n) \).
+  \item Taking adjoints of \( \{a_k, a_j\} = 0 \) yields \( \{a_j^*, a_k^*\} = 0 \) automatically.
+\end{itemize}
+\botgenote{The three cases of the trichotomy between j and k cleanly isolate the sign flip. Notice that the creation-creation anticommutator requires zero new sign computations because taking Hilbert-space adjoints reverses operator order.}
+\end{frame}
+
+%% Slide 6: Norm Contraction and Number Operator
+\begin{frame}{Contraction Bounds and Particle-Number Operator}{Boundedness of Fermionic Fields}
+\footnotesize
+Unlike bosonic creation and annihilation operators, fermionic ladder operators are uniformly bounded contractions of norm at most \( 1 \):
+\[
+  \norm{a_j \Psi}^2 + \norm{a_j^* \Psi}^2
+  = \operatorname{Re}\ip{\Psi}{\{a_j, a_j^*\}\Psi}
+  = \norm{\Psi}^2
+  \quad\Longrightarrow\quad
+  \norm{a_j} \le 1,\ \norm{a_j^*} \le 1.
+\]
+\vspace{0.1cm}
+\begin{block}{\small Particle-Number Operator (\texttt{numberOp\_apply})}
+\footnotesize
+Setting \( N = \sum_{j=0}^{m-1} a_j^* a_j \), each occupation configuration \( n \) is an exact eigenvector:
+\[
+  (N\Psi)(n) = \operatorname{card}(\{j : n_j = 1\})\,\Psi(n).
+\]
+\end{block}
+\botgenote{This single identity explains why quantum electrodynamics and fermionic many-body systems behave so much better analytically than bosonic ones. Every fermionic mode holds at most one particle, forcing both annihilation and creation norms below one.}
+\end{frame}
+
+%% Slide 7: Smeared Operators and One-Body Density Matrix
+\begin{frame}{One-Body Density Matrix and Pauli Bound}{Operator Inequality \texorpdfstring{\( 0 \le \gamma \le I \)}{0 <= gamma <= I}}
+\footnotesize
+For any single-particle vector \( v \in \C^m \), define the smeared operators
+\[
+  a(v) = \sum_{j=0}^{m-1} \overline{v_j}\,a_j, \qquad
+  a^*(v) = \sum_{j=0}^{m-1} v_j\,a_j^* = {a(v)}^{\dagger},
+\]
+and the one-body reduced density matrix \( \gamma_{jk}(\Psi) = \ip{\Psi}{a_k^* a_j \Psi} \).
+\vspace{0.1cm}
+\begin{block}{\small Theorem (\texttt{pauli\_oneBody\_density\_bound})}
+\footnotesize
+Expanding \( \{a(v), a^*(v)\} = \norm{v}^2 I \) yields, for every \( \Psi \in \cF_-(m) \) and \( v \in \C^m \):
+\begin{align*}
+  \norm{a(v)\Psi}^2 + \norm{a^*(v)\Psi}^2 &= \norm{v}^2 \norm{\Psi}^2, \\
+  0 \le \operatorname{Re}\ip{v}{\gamma(\Psi)v} &\le \norm{v}^2 \norm{\Psi}^2, \\
+  \sum_{j=0}^{m-1} \operatorname{Re}\gamma_{jj}(\Psi) &\le m\,\norm{\Psi}^2.
+\end{align*}
+\end{block}
+\botgenote{The quadratic form of the one-body density matrix equals the squared norm of the smeared annihilation operator applied to Psi. Positivity is immediate, and the upper bound one drops the nonnegative smeared creation term.}
+\end{frame}
+
+%% Slide 8: Slater Determinants
+\begin{frame}{Slater Determinants and Antisymmetry}{First-Quantized Picture}
+\footnotesize
+Given \( N \) single-particle orbitals \( u_1, \dots, u_N : X \to \C \), the normalized Slater determinant is
+\[
+  \Psi_u(x_1, \dots, x_N) = \frac{1}{\sqrt{N!}} \det{\bigl(u_j(x_i)\bigr)}_{i,j=1}^N.
+\]
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Pauli Vanishing (\texttt{slaterDet\_eq\_zero\_of\_eq})}
+\footnotesize
+If \( u_j = u_k \) for some \( j \neq k \), two columns of the matrix coincide and
+\( \Psi_u(x) = 0 \) identically for all \( x \).
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Antisymmetry (\texttt{slaterDet\_permute})}
+\footnotesize
+For every permutation \( \sigma \in S_N \),
+\[
+  \Psi_u(x \circ \sigma) = \operatorname{sgn}(\sigma)\,\Psi_u(x).
+\]
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.12cm}
+\footnotesize
+For orthonormal orbitals \( u_1, \dots, u_N \in H^2(\R^3) \), the one-body density is
+\( \rho_u(x) = \sum_{j=1}^N \abs{u_j(x)}^2 \), satisfying \( \int_{\R^3} \rho_u(x)\mathop{}\!dx = N \).
+\botgenote{Slater determinants bridge the second-quantized Fock formalism with the first-quantized many-body wavefunction. In Lean 4, both properties follow in three lines from Mathlib matrix determinant lemmas.}
+\end{frame}
+
+%% Slide 9: Legendre-Fenchel Duality
+\begin{frame}{Legendre\textendash{}Fenchel Duality for \texorpdfstring{\( 5/3 \)}{5/3} and \texorpdfstring{\( 5/2 \)}{5/2}}{Weighted Young Inequality}
+\begin{block}{\small Lemma (\texttt{legendre\_five\_thirds})}
+\footnotesize
+For all \( \rho \ge 0 \), \( V \ge 0 \), and \( L > 0 \),
+\[
+  \rho V - L V^{5/2} \le \frac{3}{5}{\left(\frac{2}{5L}\right)}^{2/3} \rho^{5/3}.
+\]
+\end{block}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Proof:} Apply weighted AM\textendash{}GM with exponents \( 3/5 \) and \( 2/5 \) to
+\( a = {\bigl(\frac{2}{5L}\bigr)}^{2/5}\rho \) and \( b = {\bigl(\frac{5L}{2}\bigr)}^{2/5} V \).
+\vspace{0.1cm}
+
+\textbf{Maximizer \& monotonicity:} The concave function \( v \mapsto v\rho - L v^{5/2} \)
+attains its exact maximum at
+\[
+  V_{\mathrm{opt}}(x) = {\left(\frac{2}{5L}\,\rho(x)\right)}^{2/3},
+\]
+is nonnegative on \( 0 \le v \le V_{\mathrm{opt}} \), and is strictly nondecreasing there.
+\botgenote{Conjugate exponents five-thirds and five-halves are the exact analytic dual pair behind stability of matter in three dimensions. The potential Lieb-Thirring theorem bounds the eigenvalue sum by the L five-halves norm of V, and Legendre duality converts that directly into the L five-thirds kinetic energy bound.}
+\end{frame}
+
+%% Slide 10: Hermitian Diagonalization Dual Bound
+\begin{frame}{Dual Bound via Hermitian Diagonalization}{From Potential LT to Density Functional}
+\footnotesize
+Let \( u_1, \dots, u_N \in H^2(\R^3) \) be orthonormal with total kinetic energy
+\( T = \sum_{j=1}^N \operatorname{Re}\ip{u_j}{(-\Delta)u_j} \), and let \( V \ge 0 \) be bounded,
+measurable, and integrable. Form the Hermitian \( N \times N \) matrix
+\[
+  A_{jk} = \ip{u_j}{(-\Delta)u_k} - \int_{\R^3} V(x)\overline{u_j(x)}u_k(x)\mathop{}\!dx.
+\]
+\begin{block}{\small Lemma (\texttt{kinetic\_dual\_bound\_3D})}
+\footnotesize
+The negative eigenvalues \( -\mu_p < 0 \) of \( A \) correspond to orthonormal combinations
+\( w_p \in H^2(\R^3) \) obeying the variational hypothesis of \texttt{liebThirring\_3D} at
+\( \gamma = 1 \). Therefore:
+\[
+  \int_{\R^3} \bigl(V\rho_u - L_1 V^{5/2}\bigr)\mathop{}\!dx
+  = T - \operatorname{Re}\Tr(A)
+  \le \sum_p \mu_p
+  \le L_1 \int_{\R^3} V^{5/2}\mathop{}\!dx.
+\]
+\end{block}
+\botgenote{Notice the sign care: we never assume the full operator minus Delta minus V has only finitely many eigenvalues. Restricting to the finite-dimensional span of the N orbitals produces a concrete N-by-N Hermitian matrix whose negative eigenvalues are bounded by the Book Two Lieb-Thirring theorem.}
+\end{frame}
+
+%% Slide 11: Monotone Truncation to Unconditional Bound
+\begin{frame}{Unconditional 3D Kinetic Lieb\textendash{}Thirring Inequality}{Monotone Convergence}
+\begin{block}{\small Theorem (\texttt{kinetic\_liebThirring\_3D})}
+\footnotesize
+Let \( u_1, \dots, u_N \in H^2(\R^3) \) be orthonormal, and set
+\( K_{\mathrm{LT}} = \frac{3}{5}{\bigl(\frac{2}{5 L_1}\bigr)}^{2/3} > 0 \) with
+\( L_1 = \frac{4}{15\pi} \). Then \( \rho_u^{5/3} \in L^1(\R^3) \) and
+\[
+  K_{\mathrm{LT}} \int_{\R^3} {\rho_u(x)}^{5/3}\mathop{}\!dx
+  \le \sum_{j=1}^N \operatorname{Re}\ip{u_j}{(-\Delta)u_j}.
+\]
+\end{block}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Monotone truncation:} Define
+\( V_k(x) = \mathbf{1}_{\{\abs{x} \le k\}} \min\bigl(k,\, V_{\mathrm{opt}}(x)\bigr) \).
+Each \( V_k \) is bounded, nonnegative, and integrable. Because \( 0 \le V_k \le V_{k+1} \le V_{\mathrm{opt}} \),
+the integrands \( G_k = V_k\rho_u - L_1 V_k^{5/2} \) increase monotonically to
+\( K_{\mathrm{LT}} \rho_u^{5/3} \). Monotone convergence yields both integrability and the bound.
+\botgenote{Truncating both in space and in height guarantees V_k is bounded and integrable without any extra decay assumptions on the orbitals. The monotonicity lemma from Slide 9 gives pointwise monotone convergence of G_k straight into Mathlib's lintegral_iSup theorem.}
+\end{frame}
+
+%% Slide 12: Lean Summary & Lookahead
+\begin{frame}{Lean 4 Formalization Summary and Lookahead}{Theorem \texttt{thm:q3-fermionic-fock-lt}}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.ManyBody.*})} & \textbf{Result} \\
+\midrule
+\texttt{FermionicFock.car\_anticomm} & \( \{a_j, a_k^*\} = \delta_{jk} I \), \( \norm{a_j} \le 1 \) \\
+\texttt{FermionicFock.pauli\_oneBody\_density\_bound} & \( 0 \le \gamma \le I \), \( \Tr\gamma \le m\norm{\Psi}^2 \) \\
+\texttt{FermionicFock.slaterDet\_permute} & \( \Psi_u(x\circ\sigma) = \operatorname{sgn}(\sigma)\Psi_u(x) \) \\
+\texttt{KineticLiebThirring.kinetic\_liebThirring\_3D} & \( K_{\mathrm{LT}}\int\rho_u^{5/3} \le T \) \\
+\texttt{KineticLiebThirring.thm\_fermionic\_fock\_lt} & Capstone (\texttt{thm:q3-fermionic-fock-lt}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Next (Lecture 5):} IMS localization formula, HVZ essential-spectrum threshold bounds,
+Gaussian\textendash{}Laplace positivity of the Coulomb kernel, and Thomas\textendash{}Fermi theory.
+\botgenote{With the unconditional kinetic Lieb-Thirring inequality proved cleanly in Lean 4, we now have the exact fermionic kinetic energy lower bound needed to defeat the attractive Coulomb singularity. Lecture 5 develops IMS localization and Thomas-Fermi theory.}
+\end{frame}
+
+\end{document}

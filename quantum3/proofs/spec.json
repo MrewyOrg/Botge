@@ -4,7 +4,11 @@
     "BotgeQuantum3Lean.Scattering.thm_wave_operators_cook",
     "BotgeQuantum3Lean.Scattering.thm_kato_rosenblum_pearson",
     "BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap",
-    "BotgeQuantum3Lean.Scattering.thm_enss_phase_space"
+    "BotgeQuantum3Lean.Scattering.thm_enss_phase_space",
+    "BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt",
+    "BotgeQuantum3Lean.ManyBody.thm_ims_hvz",
+    "BotgeQuantum3Lean.ManyBody.thm_thomas_fermi",
+    "BotgeQuantum3Lean.ManyBody.thm_stability_of_matter"
   ],
   "theorems": [
     {
@@ -22,6 +26,16 @@
     {
       "tex": "thm:q3-enss-phase-space",
       "lean": "BotgeQuantum3Lean.Scattering.thm_enss_phase_space"
+    },
+    {
+      "tex": "thm:q3-fermionic-fock-lt",
+      "lean": "BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt"
+    },
+    { "tex": "thm:q3-ims-hvz", "lean": "BotgeQuantum3Lean.ManyBody.thm_ims_hvz" },
+    { "tex": "thm:q3-thomas-fermi", "lean": "BotgeQuantum3Lean.ManyBody.thm_thomas_fermi" },
+    {
+      "tex": "thm:q3-stability-of-matter",
+      "lean": "BotgeQuantum3Lean.ManyBody.thm_stability_of_matter"
     }
   ]
 }

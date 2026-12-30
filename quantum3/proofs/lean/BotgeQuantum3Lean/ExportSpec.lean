@@ -20,7 +20,11 @@ def specJson : String :=
   "    \"BotgeQuantum3Lean.Scattering.thm_wave_operators_cook\",\n" ++
   "    \"BotgeQuantum3Lean.Scattering.thm_kato_rosenblum_pearson\",\n" ++
   "    \"BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap\",\n" ++
-  "    \"BotgeQuantum3Lean.Scattering.thm_enss_phase_space\"\n" ++
+  "    \"BotgeQuantum3Lean.Scattering.thm_enss_phase_space\",\n" ++
+  "    \"BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt\",\n" ++
+  "    \"BotgeQuantum3Lean.ManyBody.thm_ims_hvz\",\n" ++
+  "    \"BotgeQuantum3Lean.ManyBody.thm_thomas_fermi\",\n" ++
+  "    \"BotgeQuantum3Lean.ManyBody.thm_stability_of_matter\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:q3-wave-operators-cook\", \"lean\": " ++
@@ -30,7 +34,15 @@ def specJson : String :=
   "    {\"tex\": \"thm:q3-mourre-virial-lap\", \"lean\": " ++
     "\"BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap\"},\n" ++
   "    {\"tex\": \"thm:q3-enss-phase-space\", \"lean\": " ++
-    "\"BotgeQuantum3Lean.Scattering.thm_enss_phase_space\"}\n" ++
+    "\"BotgeQuantum3Lean.Scattering.thm_enss_phase_space\"},\n" ++
+  "    {\"tex\": \"thm:q3-fermionic-fock-lt\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt\"},\n" ++
+  "    {\"tex\": \"thm:q3-ims-hvz\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.ManyBody.thm_ims_hvz\"},\n" ++
+  "    {\"tex\": \"thm:q3-thomas-fermi\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.ManyBody.thm_thomas_fermi\"},\n" ++
+  "    {\"tex\": \"thm:q3-stability-of-matter\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.ManyBody.thm_stability_of_matter\"}\n" ++
   "  ]\n" ++
   "}\n"
 

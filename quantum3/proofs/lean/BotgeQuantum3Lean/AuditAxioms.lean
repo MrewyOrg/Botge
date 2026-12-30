@@ -40,6 +40,18 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:q3-enss-phase-space", [
     `BotgeQuantum3Lean.Scattering.thm_enss_phase_space
+  ]),
+  ("thm:q3-fermionic-fock-lt", [
+    `BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt
+  ]),
+  ("thm:q3-ims-hvz", [
+    `BotgeQuantum3Lean.ManyBody.thm_ims_hvz
+  ]),
+  ("thm:q3-thomas-fermi", [
+    `BotgeQuantum3Lean.ManyBody.thm_thomas_fermi
+  ]),
+  ("thm:q3-stability-of-matter", [
+    `BotgeQuantum3Lean.ManyBody.thm_stability_of_matter
   ])
 ]
 

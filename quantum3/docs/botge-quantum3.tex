@@ -49,22 +49,32 @@ We present a standalone, pure-abstraction formalization of advanced analytic qua
 building directly on \texttt{BotgeQuantum2Lean}, machine-checked end-to-end in Lean~4 with
 Mathlib using only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and
 \texttt{Quot.sound}. No floating-point bounds, external oracles, or runtime services enter any
-statement or proof. This edition formalizes Part~I (Theorems~1.1\textendash{}1.4), establishing
-the asymptotic analysis of unitary quantum scattering: wave operators as strong limits with exact
-isometry, intertwining, chain rule, and two-Hilbert-space uniqueness; Cook's integrable-decay
-criterion for free Schr\"odinger perturbations including short-range inverse-power potentials on
-\( \R^n \) (\( n \ge 3 \)), bounded-perturbation self-adjointness, and exact one-dimensional
-free-flow decay; Kato smoothness, Hilbert\textendash{}Schmidt smoothness on bounded-spectral-density
-vectors, Plancherel\textendash{}Laplace \( L^2 \) resolvent bounds, Kato's smooth wave operator
-existence theorem, unitarity and \( U_0 \)-commutation of the scattering matrix
-\( S = \Omega_+^*\Omega_- \), and exact one-dimensional delta-barrier scattering unitarity;
-the abstract quantum virial theorem, the concrete \( L^2(\R^n) \) unitary dilation group and its
-exact Fourier and Laplacian scaling laws, absence of eigenvalues for \( -\Delta \), Mourre finite
-eigenvalue multiplicity, exact three-dimensional hydrogen virial ratios (\( 2T = -V \), \( T = -E \),
-\( V = 2E \)), the Mourre differential-inequality integrating-factor bound, and Stone's-formula
-absolute continuity; and free Schr\"odinger spatial escape from bounded balls, short-range
-potential decay along the free flow, closed range and geometric asymptotic completeness of
-\( \Omega_+ \) in the sense of Enss, paired with RAGE compact-cutoff escape.
+statement or proof. This edition formalizes Parts~I and~II (Theorems~1.1\textendash{}2.4).
+Part~I establishes the asymptotic analysis of unitary quantum scattering: wave operators as
+strong limits with exact isometry, intertwining, chain rule, and two-Hilbert-space uniqueness;
+Cook's integrable-decay criterion for free Schr\"odinger perturbations including short-range
+inverse-power potentials on \( \R^n \) (\( n \ge 3 \)), bounded-perturbation self-adjointness,
+and exact one-dimensional free-flow decay; Kato smoothness, Hilbert\textendash{}Schmidt smoothness
+on bounded-spectral-density vectors, Plancherel\textendash{}Laplace \( L^2 \) resolvent bounds,
+Kato's smooth wave operator existence theorem, unitarity and \( U_0 \)-commutation of the
+scattering matrix \( S = \Omega_+^*\Omega_- \), and exact one-dimensional delta-barrier
+scattering unitarity; the abstract quantum virial theorem, the concrete \( L^2(\R^n) \) unitary
+dilation group and its exact Fourier and Laplacian scaling laws, absence of eigenvalues for
+\( -\Delta \), Mourre finite eigenvalue multiplicity, exact three-dimensional hydrogen virial
+ratios (\( 2T = -V \), \( T = -E \), \( V = 2E \)), the Mourre differential-inequality
+integrating-factor bound, and Stone's-formula absolute continuity; and free Schr\"odinger spatial
+escape from bounded balls, short-range potential decay along the free flow, closed range and
+geometric asymptotic completeness of \( \Omega_+ \) in the sense of Enss, paired with RAGE
+compact-cutoff escape. Part~II establishes many-body quantum mechanics and stability of matter:
+finite-mode fermionic Fock space with Jordan\textendash{}Wigner CAR algebra, Pauli exclusion
+density-matrix bounds, Slater determinants, and the unconditional three-dimensional kinetic
+Lieb\textendash{}Thirring inequality; the pointwise and integrated IMS localization formula with
+\( R^{-2} \) error scaling and HVZ essential-spectrum threshold bounds; the Laplace\textendash{}Gaussian
+representation of \( 1/r \), Gaussian and direct Coulomb positivity, strict convexity and
+uniqueness of the Thomas\textendash{}Fermi functional, atomic \( Z^{7/3} \) scaling, and
+Legendre lower bounds; and the Gaussian-smeared Onsager Coulomb splitting, variational Teller
+no-binding inequality, first-kind atomic stability, extensive second-kind stability linear in
+\( N + K \), and a negative-energy witness highlighting the role of Pauli exclusion.
 \end{abstract}
 
 \clearpage
@@ -80,8 +90,8 @@ of quantum mechanics on an arbitrary complex Hilbert space \( \cH \) and Euclide
 limiting absorption, (II)~many-body stability of matter, (III)~magnetic Schr\"odinger operators
 and semiclassical defect measures, and (IV)~nonlinear Schr\"odinger dynamics, Hartree mean-field
 limits, and quantum ergodicity. Figure~\ref{fig:q3-dag} depicts the dependency graph of the four
-parts; Part~I (solid borders) is formalized and audited in the present edition, while
-Parts~II\textendash{}IV (dashed borders) represent the planned continuation of the 14-lecture
+parts; Parts~I and~II (solid borders) are formalized and audited in the present edition, while
+Parts~III\textendash{}IV (dashed borders) represent the planned continuation of the 14-lecture
 graduate course.
 
 \begin{figure}[ht]
@@ -97,7 +107,7 @@ graduate course.
 ]
   \node[done] (q2) {\textbf{Book Two}\\{\scriptsize(\texttt{BotgeQuantum2Lean})}\\Parts 0\textendash{}IV};
   \node[done, right=of q2] (p1) {\textbf{Part I \textperiodcentered{} L1\textendash{}L3}\\Scattering, Kato,\\Mourre \& Enss};
-  \node[plan, right=of p1] (p2) {\textbf{Part II \textperiodcentered{} L4\textendash{}L6}\\Many-Body \&\\Stability of Matter};
+  \node[done, right=of p1] (p2) {\textbf{Part II \textperiodcentered{} L4\textendash{}L6}\\Many-Body \&\\Stability of Matter};
   \node[plan, below=of p1] (p3) {\textbf{Part III \textperiodcentered{} L7\textendash{}L9}\\Magnetic Operators\\\& Defect Measures};
   \node[plan, right=of p3] (p4) {\textbf{Part IV \textperiodcentered{} L10\textendash{}L13}\\NLS, Hartree \&\\Quantum Ergodicity};
   \draw[dep] (q2) -- (p1);
@@ -393,6 +403,189 @@ Closedness of \( \ran(\Omega_+) \) gives \( \psi \in \ran(\Omega_+) \). Clause~(
 theorem inherited from \texttt{BotgeQuantum2Lean}.
 \end{proof}
 
+\section{Many-Body Quantum Mechanics and Stability of Matter}
+
+This section turns from one-body scattering to interacting \( N \)-electron systems in \( \R^3 \)
+with \( K \) fixed nuclei of charges \( Z_k \ge 0 \) at positions \( R_k \in \R^3 \). The central
+physical principle is that Pauli exclusion enforces a kinetic energy lower bound scaling as
+\( \int \rho^{5/3}\mathop{}\!dx \), balancing the attractive Coulomb singularity.
+
+\begin{theorem}[Fermionic Fock Space, CAR Algebra, and Kinetic Lieb\textendash{}Thirring Inequality]\label{thm:q3-fermionic-fock-lt}
+Let \( m, N \in \N \).
+\begin{enumerate}
+  \item \emph{Jordan\textendash{}Wigner CAR algebra.} On
+  \( \mathcal{F}_-(m) = \ell^2({\{0,1\}}^m, \C) \), define creation and annihilation operators
+  \( a_j^*, a_j \) with sign \( s_j(n) = {(-1)}^{c_j(n)} \), where
+  \( c_j(n) = \operatorname{card}(\{k < j : n_k = 1\}) \).
+  They satisfy \( a_j^* = a_j^{\dagger} \),
+  \( \{a_j, a_k\} = 0 \), \( \{a_j^*, a_k^*\} = 0 \), \( \{a_j, a_k^*\} = \delta_{jk} I \),
+  and \( \norm{a_j} \le 1 \), \( \norm{a_j^*} \le 1 \).
+  \item \emph{Pauli exclusion density-matrix bound.} For every \( \Psi \in \mathcal{F}_-(m) \)
+  and every single-particle vector \( v \in \C^m \), the smeared operators
+  \( a(v) = \sum_j \overline{v_j} a_j \) and \( a^*(v) = \sum_j v_j a_j^* \) satisfy
+  \( \norm{a(v)\Psi}^2 + \norm{a^*(v)\Psi}^2 = \norm{v}^2 \norm{\Psi}^2 \). Consequently, the
+  one-body reduced density matrix \( \gamma_{jk}(\Psi) = \ip{\Psi}{a_k^* a_j \Psi} \) obeys
+  \( 0 \le \operatorname{Re}\ip{v}{\gamma(\Psi)v} \le \norm{v}^2 \norm{\Psi}^2 \) and
+  \( \sum_j \operatorname{Re}\gamma_{jj}(\Psi) \le m \norm{\Psi}^2 \).
+  \item \emph{Unconditional 3D kinetic Lieb\textendash{}Thirring inequality.} Let
+  \( u_1, \dots, u_N \in H^2(\R^3) \) be orthonormal in \( L^2(\R^3) \), with one-body density
+  \( \rho_u(x) = \sum_{j=1}^N \abs{u_j(x)}^2 \) (so \( \int_{\R^3} \rho_u\mathop{}\!dx = N \)).
+  Setting \( K_{\mathrm{LT}} = \frac{3}{5}{\left(\frac{2}{5 L_1}\right)}^{2/3} > 0 \) where
+  \( L_1 = \frac{4}{15\pi} \) is the potential Lieb\textendash{}Thirring constant at \( \gamma = 1 \),
+  we have \( \rho_u^{5/3} \in L^1(\R^3) \) and
+  \[
+    K_{\mathrm{LT}} \int_{\R^3} {\rho_u(x)}^{5/3}\mathop{}\!dx
+    \le \sum_{j=1}^N \operatorname{Re}\ip{u_j}{(-\Delta)u_j}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), flipping occupation bit \( j \) defines an involution on \( {\{0,1\}}^m \); checking the
+three orderings \( j < k \), \( j = k \), and \( k < j \) shows that the Jordan\textendash{}Wigner
+sign flips on exactly one of the two operator orderings when \( j \neq k \), and squares to
+\( 1 \) when \( j = k \). Taking the real part of \( \ip{\Psi}{\{a_j, a_j^*\}\Psi} = \norm{\Psi}^2 \)
+yields \( \norm{a_j\Psi}^2 + \norm{a_j^*\Psi}^2 = \norm{\Psi}^2 \), hence \( \norm{a_j} \le 1 \).
+For~(2), expanding \( \{a(v), a^*(v)\} = \norm{v}^2 I \) and taking the inner product with
+\( \Psi \) yields the norm identity; recognizing \( \ip{v}{\gamma(\Psi)v} = \norm{a(v)\Psi}^2 \)
+gives \( 0 \le \operatorname{Re}\ip{v}{\gamma(\Psi)v} \le \norm{v}^2 \norm{\Psi}^2 \), and
+summing over the standard basis gives the trace bound.
+
+For~(3), consider any bounded nonnegative integrable potential \( V : \R^3 \to \R \) and form the
+Hermitian \( N \times N \) matrix
+\( A_{jk} = \ip{u_j}{(-\Delta)u_k} - \int_{\R^3} V(x)\overline{u_j(x)}u_k(x)\mathop{}\!dx \).
+The eigenvectors of \( A \) with negative eigenvalues \( -\mu_p < 0 \) yield an orthonormal family
+\( w_p \in H^2(\R^3) \) satisfying the variational hypothesis of the potential
+Lieb\textendash{}Thirring theorem at \( \gamma = 1 \), so
+\( \sum_p \mu_p \le L_1 \int_{\R^3} {V(x)}^{5/2}\mathop{}\!dx \). Since
+\( -\sum_p \mu_p \le \operatorname{Re}\Tr(A) = T - \int_{\R^3} V\rho_u\mathop{}\!dx \), we obtain
+the dual bound
+\( \int_{\R^3} (V\rho_u - L_1 V^{5/2})\mathop{}\!dx \le T \).
+Applying this bound to the monotone bounded truncations
+\( V_k(x) = \mathbf{1}_{\{\abs{x} \le k\}} \min\bigl(k, {(\frac{2}{5L_1}\rho_u(x))}^{2/3}\bigr) \)
+and passing to the limit by monotone convergence yields
+\( K_{\mathrm{LT}} \int_{\R^3} \rho_u^{5/3}\mathop{}\!dx \le T \).
+\end{proof}
+
+\begin{theorem}[IMS Localization Formula and HVZ Threshold]\label{thm:q3-ims-hvz}
+Let \( \chi_1, \dots, \chi_M : \R^n \to \R \) be smooth temperate real functions forming a
+partition of unity \( \sum_{k=1}^M {\chi_k(x)}^2 = 1 \).
+\begin{enumerate}
+  \item \emph{Integrated IMS identity.} For every Schwartz state \( f \in \mathcal{S}(\R^n, \C) \),
+  \[
+    \sum_{k=1}^M \operatorname{Re}\ip{\chi_k f}{(-\Delta)(\chi_k f)}
+    = \operatorname{Re}\ip{f}{(-\Delta)f}
+      + \int_{\R^n} \left(\sum_{k=1}^M \sum_{j=1}^n {(\partial_j \chi_k(x))}^2\right)
+        \abs{f(x)}^2\mathop{}\!dx.
+  \]
+  \item \emph{Quadratic scaling of the localization error.} If
+  \( \sum_{k=1}^M \abs{\nabla \chi_k(y)}^2 \le C \) uniformly on \( \R^n \), then the dilated
+  partition \( \chi_{k,R}(x) = \chi_k(x/R) \) (\( R > 0 \)) obeys
+  \( \sum_{k=1}^M \abs{\nabla \chi_{k,R}(x)}^2 \le C / R^2 \) for all \( x \in \R^n \).
+  \item \emph{HVZ/Persson lower bound.} Given a partition \( \chi_0, \dots, \chi_M \) with
+  weights \( w_k \ge 0 \) summing to \( \norm{f}^2 \), quadratic-form energies \( q_k \) satisfying
+  \( E_{\mathrm{tot}} + (C/R^2)\norm{f}^2 \ge \sum_{k=0}^M q_k \), and exterior cluster threshold
+  \( q_k \ge \Sigma w_k \) for all \( k \neq 0 \), we have
+  \[
+    E_{\mathrm{tot}} \ge (\Sigma - C/R^2)\norm{f}^2 + (q_0 - \Sigma w_0).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Differentiating \( \sum_k \chi_k^2 = 1 \) gives \( \sum_k \chi_k \partial_j \chi_k = 0 \).
+Expanding \( \abs{\partial_j(\chi_k f)}^2 = \abs{(\partial_j \chi_k)f + \chi_k \partial_j f}^2 \)
+and summing over \( k \), the cross term vanishes identically, yielding the pointwise gradient
+identity. Integrating over \( \R^n \), summing over \( j = 1, \dots, n \), and invoking the
+Plancherel kinetic-energy identity gives~(1). Clause~(2) follows directly from the chain rule
+\( \nabla(\chi_k(x/R)) = R^{-1}(\nabla\chi_k)(x/R) \). Clause~(3) isolates the \( k = 0 \) term
+and applies \( q_k \ge \Sigma w_k \) to every \( k \neq 0 \).
+\end{proof}
+
+\begin{theorem}[Thomas\textendash{}Fermi Energy Functional, Coulomb Positivity, and Scaling]\label{thm:q3-thomas-fermi}
+Let \( c_{\mathrm{TF}} > 0 \) and \( Z > 0 \). Define the direct Coulomb self-energy
+\( D(\rho, \rho) = \frac{1}{2} \iint_{\R^3 \times \R^3} \rho(x)\rho(y)\abs{x - y}^{-1}\mathop{}\!dx\mathop{}\!dy \)
+and the Thomas\textendash{}Fermi functional
+\( \mathcal{E}_{\mathrm{TF}}(\rho) = c_{\mathrm{TF}} \int_{\R^3} {\rho(x)}^{5/3}\mathop{}\!dx - \int_{\R^3} V(x)\rho(x)\mathop{}\!dx + D(\rho, \rho) \).
+\begin{enumerate}
+  \item \emph{Gaussian\textendash{}Laplace positivity of the Coulomb kernel.} For every
+  \( r > 0 \), \( r^{-1} = \frac{2}{\sqrt{\pi}} \int_0^\infty e^{-r^2 t^2}\mathop{}\!dt \).
+  Fourier inversion shows that every Gaussian kernel \( e^{-a\abs{x - y}^2} \) (\( a > 0 \)) is
+  positive-definite on both finite signed charge configurations and \( L^1(\R^3) \). Consequently,
+  \( D(\rho, \rho) \ge 0 \) for every real \( \rho \in L^1(\R^3) \) with absolutely integrable
+  Coulomb double integral.
+  \item \emph{Strict convexity and uniqueness.} The map \( t \mapsto t^{5/3} \) is strictly
+  convex on \( t \ge 0 \). Hence any two nonnegative minimizers \( \rho_1, \rho_2 \) of
+  \( \mathcal{E}_{\mathrm{TF}} \) with equal energy on a convex domain agree almost everywhere.
+  \item \emph{Atomic \( Z^{7/3} \) scaling.} Setting \( \rho_Z(x) = Z^2 \rho(Z^{1/3} x) \) for
+  \( \rho \ge 0 \) gives \( \int_{\R^3} \rho_Z = Z \int_{\R^3} \rho \) and
+  \( \mathcal{E}_{\mathrm{TF}, Z}(\rho_Z) = Z^{7/3}\mathcal{E}_{\mathrm{TF}, 1}(\rho) \).
+  \item \emph{Pointwise Legendre lower bound.} For every \( \gamma > 0 \), \( \rho_0 \ge 0 \),
+  and \( V \in \R \),
+  \[
+    \gamma \rho_0^{5/3} - V \rho_0
+    \ge -\frac{2}{5}{\left(\frac{3}{5\gamma}\right)}^{3/2} {(\max(V, 0))}^{5/2}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), substituting \( u = rt \) into the half-line Gaussian integral gives
+\( \int_0^\infty e^{-r^2 t^2}\mathop{}\!dt = \frac{\sqrt{\pi}}{2r} \). Using the Gaussian
+Fourier identity
+\( e^{-a\abs{x - y}^2} = {(4\pi a)}^{-n/2} \int_{\R^n} e^{-\abs{\xi}^2/(4a)} e^{i\ip{x-y}{\xi}}\mathop{}\!d\xi \)
+and applying Fubini's theorem expresses the double integral as a nonnegative integral of
+\( e^{-\abs{\xi}^2/(4a)} \abs{\widehat{\rho}(\xi)}^2 \). Integrating in \( t > 0 \) with
+\( a = t^2 \) yields \( D(\rho, \rho) \ge 0 \).
+
+For~(2), convexity of \( D \) and linearity of the potential term yield
+\( \int \bigl(\frac{\rho_1^{5/3} + \rho_2^{5/3}}{2} - {\bigl(\frac{\rho_1+\rho_2}{2}\bigr)}^{5/3}\bigr)\mathop{}\!dx \le 0 \).
+Since the integrand is nonnegative everywhere, it vanishes almost everywhere; strict convexity
+of \( t \mapsto t^{5/3} \) forces \( \rho_1 = \rho_2 \) almost everywhere. Clause~(3) is a direct
+change of variables \( y = Z^{1/3} x \) (Jacobian \( Z^{-1} \)) in all three integrals.
+Clause~(4) follows from the weighted AM\textendash{}GM inequality with weights \( 3/5 \) and
+\( 2/5 \).
+\end{proof}
+
+\begin{theorem}[Onsager Splitting, Stability of Matter, and Bosonic Collapse Witness]\label{thm:q3-stability-of-matter}
+Let \( N, K \in \N \), \( \kappa > 0 \), \( a > 0 \), \( Z_{\max} > 0 \), and
+\( C_{\mathrm{res}} \ge 0 \).
+\begin{enumerate}
+  \item \emph{First-kind atomic stability.} Every state \( \psi \in H^2(\R^3) \) satisfies
+  \( \operatorname{Re}\ip{\psi}{(-\Delta - Z_{\max}/\abs{x})\psi} \ge -Z_{\max}^2 \norm{\psi}^2 \).
+  \item \emph{Gaussian\textendash{}Onsager splitting and extensive second-kind stability.}
+  Splitting \( r^{-1} = s_a(r) + w_a(r) \) with
+  \( s_a(r) = \frac{2}{\sqrt{\pi}}\int_0^{\sqrt{a}} e^{-r^2 t^2}\mathop{}\!dt \) and
+  \( w_a(r) = \frac{2}{\sqrt{\pi}}\int_{\sqrt{a}}^\infty e^{-r^2 t^2}\mathop{}\!dt \) gives
+  \( s_a(0) = 2\sqrt{a/\pi} \), \( 0 \le w_a(r) \le e^{-ar^2}/r \), and positive-definiteness of
+  \( s_a(\abs{R_j - R_k}) \). For any \( N \)-electron, \( K \)-nucleus configuration with
+  \( 0 \le Z_k \le Z_{\max} \), the total energy bounded below by the kinetic
+  Lieb\textendash{}Thirring and Onsager terms satisfies the extensive lower bound
+  \[
+    E_{\mathrm{tot}} \ge -C_{\mathrm{stab}} (N + K),
+  \]
+  where
+  \( C_{\mathrm{stab}} = \max\bigl(\sqrt{a/\pi},\ Z_{\max}^2\sqrt{a/\pi} + \frac{2}{5}{\bigl(\frac{3}{5\kappa}\bigr)}^{3/2} C_{\mathrm{res}} Z_{\max}^{5/2} a^{-1/4}\bigr) \)
+  is independent of \( N \), \( K \), and all nuclear positions \( R_k \).
+  \item \emph{Negative-energy witness.} For every \( Z_{\max} > 0 \), there exists a nonzero
+  \( \psi \in H^2(\R^3) \) with \( \operatorname{Re}\ip{\psi}{(-\Delta - Z_{\max}/\abs{x})\psi} < 0 \),
+  contrasting the linear fermionic bound with bosonic collapse in the absence of Pauli exclusion.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Clause~(1) and clause~(3) are inherited directly from the hydrogen Hamiltonian theorems of
+\texttt{BotgeQuantum2Lean}. For~(2), positive-definiteness of \( s_a \) applied to the combined
+charge vector \( (-1, \dots, -1, Z_1, \dots, Z_K) \) separates out the finite self-energy
+\( (N + \sum_{k=1}^K Z_k^2)\sqrt{a/\pi} \); dropping the nonnegative residual electron\textendash{}electron
+and nuclear\textendash{}nuclear terms leaves only the short-range electron\textendash{}nuclear
+residual \( V_{\mathrm{res}}(x) = \sum_{k=1}^K Z_k w_a(\abs{x - R_k}) \). Applying the
+pointwise Thomas\textendash{}Fermi Legendre lower bound to \( \kappa \rho^{5/3} - V_{\mathrm{res}}\rho \),
+integrating over \( \R^3 \), and bounding \( Z_k^2 \le Z_{\max}^2 \) and
+\( Z_k^{5/2} \le Z_{\max}^{5/2} \) gives \( E_{\mathrm{tot}} \ge -C_{\mathrm{stab}}(N + K) \).
+The residual \( L^{5/2} \) integral scales strictly as \( a^{-1/4} \) under \( y = \sqrt{a} x \).
+\end{proof}
+
 \appendix
 
 \section{Formal Proof Inventory}
@@ -408,6 +601,10 @@ theorem inherited from \texttt{BotgeQuantum2Lean}.
 \texttt{thm:q3-kato-rosenblum-pearson} & \texttt{Scattering.thm\_kato\_rosenblum\_pearson} & L2 \\
 \texttt{thm:q3-mourre-virial-lap} & \texttt{Scattering.thm\_mourre\_virial\_lap} & L3 \\
 \texttt{thm:q3-enss-phase-space} & \texttt{Scattering.thm\_enss\_phase\_space} & L3 \\
+\texttt{thm:q3-fermionic-fock-lt} & \texttt{ManyBody.thm\_fermionic\_fock\_lt} & L4 \\
+\texttt{thm:q3-ims-hvz} & \texttt{ManyBody.thm\_ims\_hvz} & L5 \\
+\texttt{thm:q3-thomas-fermi} & \texttt{ManyBody.thm\_thomas\_fermi} & L5 \\
+\texttt{thm:q3-stability-of-matter} & \texttt{ManyBody.thm\_stability\_of\_matter} & L6 \\
 \bottomrule
 \end{tabular}
 \caption{One-to-one mapping between specification labels in this document,
