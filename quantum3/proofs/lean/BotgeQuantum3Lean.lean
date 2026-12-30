@@ -23,6 +23,12 @@ public import BotgeQuantum3Lean.Magnetic.LandauLevels
 public import BotgeQuantum3Lean.Magnetic.MagneticTranslations
 public import BotgeQuantum3Lean.Magnetic.SemiclassicalMeasures
 public import BotgeQuantum3Lean.Magnetic.DefectMeasureInvariance
+public import BotgeQuantum3Lean.Nonlinear.NLSWellPosedness
+public import BotgeQuantum3Lean.Nonlinear.NLSConservationVirial
+public import BotgeQuantum3Lean.Nonlinear.BBGKYHierarchy
+public import BotgeQuantum3Lean.Nonlinear.HartreeMeanField
+public import BotgeQuantum3Lean.Nonlinear.ClassicalErgodicity
+public import BotgeQuantum3Lean.Nonlinear.QuantumErgodicity
 public import BotgeQuantum3Lean.Paper
 
 /-!

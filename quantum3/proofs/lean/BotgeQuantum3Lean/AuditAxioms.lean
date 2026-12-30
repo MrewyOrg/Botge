@@ -64,6 +64,18 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:q3-defect-measure-invariance", [
     `BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance
+  ]),
+  ("thm:q3-nls-wellposedness", [
+    `BotgeQuantum3Lean.Nonlinear.thm_nls_wellposedness
+  ]),
+  ("thm:q3-nls-conservation-virial", [
+    `BotgeQuantum3Lean.Nonlinear.thm_nls_conservation_virial
+  ]),
+  ("thm:q3-hartree-mean-field", [
+    `BotgeQuantum3Lean.Nonlinear.thm_hartree_mean_field
+  ]),
+  ("thm:q3-quantum-ergodicity", [
+    `BotgeQuantum3Lean.Nonlinear.thm_quantum_ergodicity
   ])
 ]
 

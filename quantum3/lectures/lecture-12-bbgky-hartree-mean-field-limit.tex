@@ -1,0 +1,269 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 12 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 12: BBGKY Hierarchy, Pickl's Method, and Hartree Mean-Field Limit},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 12 covering density matrices, pure-state Hilbert-Schmidt control, the von Neumann equation, Schatten-1 triangle and commutator inequalities, Pickl's Gronwall bound, and the exact 1/N fluctuation variance in Lean 4},%
+  pdfkeywords={BBGKY, Hartree, mean-field limit, Pickl method, density matrix, trace norm, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\Tr}{\operatorname{Tr}}
+
+\title{BBGKY Hierarchy, Pickl's Method,\\and the Hartree Mean-Field Limit}
+\subtitle{Lecture 12 of 14 \textemdash{} Deriving One-Body Nonlinear Dynamics from \texorpdfstring{\( N \)}{N} Bosons}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 12 of Quantum Book Three. Today we connect many-body quantum mechanics to nonlinear Schrodinger equations by studying reduced density matrices, the von Neumann equation, Schatten-1 commutator estimates, Pickl's bad-particle counting method, and exact one-over-N fluctuation variance.}
+\end{frame}
+
+%% Slide 2: Roadmap
+\begin{frame}{Mean-Field Limits}{Lecture Roadmap}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Density Matrices (\texttt{BBGKYHierarchy.lean})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Density matrices and pure states \( \lvert\psi\rangle\langle\psi\rvert \).
+  \item Exact pure-state HS distance identity.
+  \item Purity bound \( \norm{\gamma}_{\mathfrak{S}_2}^2 \le 1 \).
+  \item Overlap-to-HS inequality.
+  \item Von Neumann ODE and trace-norm commutator.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Hartree Limit (\texttt{HartreeMeanField.lean})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Pickl's bad-particle functional \( \alpha(\Psi) \).
+  \item Exponential Gr\"onwall inequality.
+  \item \( O(N^{-1/2}) \) Hilbert\textendash{}Schmidt convergence.
+  \item Exact \( 1/N \) empirical fluctuation variance.
+  \item Capstone \texttt{thm\_hartree\_mean\_field}.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{The mean-field regime describes N weakly interacting bosons whose two-body interaction is scaled by one over N. As N tends to infinity, the one-particle reduced density matrix converges to a pure state solving the Hartree equation.}
+\end{frame}
+
+%% Slide 3: Density Matrices & Pure States
+\begin{frame}{Reduced Density Matrices}{Pure States and Operator Properties}
+\begin{block}{\small Definitions (\texttt{IsDensityMatrix}, \texttt{pureState})}
+\footnotesize
+A bounded operator \( \gamma \in \mathcal{B}(\mathcal{H}) \) is a \emph{density matrix} if:
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \( \gamma^* = \gamma \) (self-adjoint),
+  \item \( \operatorname{Re}\ip{\psi}{\gamma\psi} \ge 0 \) for all \( \psi \in \mathcal{H} \) (positive semidefinite),
+  \item \( \gamma \in \mathfrak{S}_1(\mathcal{H}) \) and \( \Tr(\gamma) = 1 \) (trace-class, unit trace).
+\end{itemize}
+For any unit vector \( \psi \in \mathcal{H} \), \( \lvert\psi\rangle\langle\psi\rvert v = \ip{\psi}{v}\psi \)
+is a density matrix with \( \Tr(\lvert\psi\rangle\langle\psi\rvert) = 1 \) and
+\( \norm{\lvert\psi\rangle\langle\psi\rvert}_{\mathfrak{S}_2}^2 = 1 \).
+\end{block}
+\botgenote{In Book Three, all trace-class and Hilbert-Schmidt infrastructure comes directly from Book Two's SchattenIdeals module. Pure states are the rank-one extremal points of the convex set of density matrices.}
+\end{frame}
+
+%% Slide 4: Exact Pure-State HS Distance
+\begin{frame}{Pure-State Geometry}{Exact Hilbert\textendash{}Schmidt Distance}
+\begin{block}{\small Theorem (\texttt{hsNorm\_pureState\_sub\_sq})}
+\footnotesize
+For any two unit vectors \( \varphi, \psi \in \mathcal{H} \),
+\[
+  \norm{\lvert\varphi\rangle\langle\varphi\rvert - \lvert\psi\rangle\langle\psi\rvert}_{\mathfrak{S}_2}^2
+  = 2\bigl(1 - \abs{\ip{\varphi}{\psi}}^2\bigr).
+\]
+\end{block}
+\footnotesize
+\textbf{Proof:} Expand
+\( {(\lvert\varphi\rangle\langle\varphi\rvert - \lvert\psi\rangle\langle\psi\rvert)}^2
+= \lvert\varphi\rangle\langle\varphi\rvert + \lvert\psi\rangle\langle\psi\rvert
+- \lvert\varphi\rangle\langle\varphi\rvert\lvert\psi\rangle\langle\psi\rvert
+- \lvert\psi\rangle\langle\psi\rvert\lvert\varphi\rangle\langle\varphi\rvert \)
+and take the trace. Each cross term equals \( \abs{\ip{\varphi}{\psi}}^2 \).
+\botgenote{This exact identity measures the distance between two pure quantum states without any phase ambiguity: multiplying psi by a complex unit phase leaves both sides completely unchanged.}
+\end{frame}
+
+%% Slide 5: Purity & Overlap-to-HS Control
+\begin{frame}{Purity and Overlap Control}{Bounding Mixed-to-Pure Distance}
+\begin{block}{\small Theorems (\texttt{densityMatrix\_hsNorm\_sq\_le\_one}, \texttt{hsNorm\_densityMatrix\_sub\_pureState\_sq\_le})}
+\footnotesize
+Every density matrix \( \gamma \) lies in \( \mathfrak{S}_2(\mathcal{H}) \) with
+\( 0 \le \operatorname{Re}\ip{v}{\gamma v} \le \norm{v}^2 \) and
+\( \norm{\gamma}_{\mathfrak{S}_2}^2 \le 1 \). For any unit vector \( \varphi \in \mathcal{H} \),
+\[
+  \norm{\gamma - \lvert\varphi\rangle\langle\varphi\rvert}_{\mathfrak{S}_2}^2
+  \le 2\bigl(1 - \operatorname{Re}\ip{\varphi}{\gamma\varphi}\bigr).
+\]
+\end{block}
+\footnotesize
+\textbf{Key step:} Applying the discriminant inequality to the PSD form
+\( (x, y) \mapsto \ip{x}{\gamma y} \) proves \( \norm{\gamma v}^2 \le \operatorname{Re}\ip{v}{\gamma v} \).
+Summing over an orthonormal basis gives \( \norm{\gamma}_{\mathfrak{S}_2}^2 \le \Tr(\gamma) = 1 \).
+\botgenote{Notice that this avoids diagonalizing compact self-adjoint operators entirely! A simple quadratic discriminant inequality yields the purity bound directly from unit trace and positivity.}
+\end{frame}
+
+%% Slide 6: Von Neumann Equation & Hartree Potential
+\begin{frame}{Von Neumann Equation}{From Schr\"odinger to Hartree}
+\begin{block}{\small Theorem (\texttt{vonNeumann\_pureState\_deriv})}
+\footnotesize
+If \( H \in \mathcal{B}(\mathcal{H}) \) is self-adjoint and \( u'(t) = -i H u(t) \), then in
+operator norm
+\[
+  \frac{d}{dt}\bigl(\lvert u(t)\rangle\langle u(t)\rvert\bigr)
+  = -i\bigl[H, \lvert u(t)\rangle\langle u(t)\rvert\bigr].
+\]
+\end{block}
+\footnotesize
+The classical Hartree convolution potential is
+\( (V * \abs{\varphi}^2)(x) = \int_{\R^n} V(x - y)\abs{\varphi(y)}^2\mathop{}\!dy \), obeying the
+uniform bound \( \abs{(V * \abs{\varphi}^2)(x)} \le C_V \int \abs{\varphi}^2 \) whenever
+\( \abs{V} \le C_V \) (\texttt{abs\_hartreeConv\_le}).
+\botgenote{In the BBGKY hierarchy, the one-particle reduced density matrix obeys a von Neumann equation coupled to the two-particle matrix. When the two-particle matrix factorizes, the coupling closes into the nonlinear Hartree convolution potential.}
+\end{frame}
+
+%% Slide 7: Schatten-1 Triangle & Commutator Bound
+\begin{frame}{Schatten-1 Estimates}{Triangle Inequality and Commutator Bound}
+\begin{block}{\small Theorems (\texttt{traceNorm\_add\_le\_aux}, \texttt{traceNorm\_commutator\_le})}
+\footnotesize
+For any \( T_1, T_2 \in \mathfrak{S}_1(\mathcal{H}) \) and \( A \in \mathcal{B}(\mathcal{H}) \):
+\begin{align*}
+  \norm{T_1 + T_2}_{\mathfrak{S}_1}
+  &\le \norm{T_1}_{\mathfrak{S}_1} + \norm{T_2}_{\mathfrak{S}_1}, \\
+  \norm{A T_1 - T_1 A}_{\mathfrak{S}_1}
+  &\le 2\norm{A}\,\norm{T_1}_{\mathfrak{S}_1}.
+\end{align*}
+\end{block}
+\footnotesize
+\textbf{Proof idea:} Balance any Hilbert\textendash{}Schmidt factorizations \( T_i = A_i B_i \)
+so \( \norm{A_i'}_{\mathfrak{S}_2}^2 = \norm{B_i'}_{\mathfrak{S}_2}^2 = \norm{A_i}_{\mathfrak{S}_2}\norm{B_i}_{\mathfrak{S}_2} \),
+then form the direct-sum factorization on \( K_1 \oplus_2 K_2 \).
+\botgenote{Because Book Two defined trace norm as the infimum over Hilbert-Schmidt factorizations, we prove the triangle inequality cleanly using a balanced direct-sum Hilbert space. The commutator bound follows immediately from the two-sided ideal property.}
+\end{frame}
+
+%% Slide 8: Pickl's Bad-Particle Functional
+\begin{frame}{Pickl's Method}{Counting Bad Particles}
+\footnotesize
+Let \( Q_j = I - \lvert\varphi\rangle\langle\varphi\rvert_j \) project particle \( j \) off the
+one-body Hartree orbital \( \varphi(t) \). Define Pickl's counting functional:
+\[
+  \alpha(\Psi) = \frac{1}{N}\sum_{j=1}^N \norm{Q_j \Psi}^2.
+\]
+\begin{block}{\small Properties (\texttt{picklAlpha\_nonneg}, \texttt{*\_le\_one}, \texttt{*\_symm})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \( 0 \le \alpha(\Psi) \le 1 \) for every unit vector \( \Psi \) and contractions \( Q_j \).
+  \item Under bosonic symmetry, all terms match: \( \alpha(\Psi) = \norm{Q_0 \Psi}^2 = 1 - \operatorname{Re}\ip{\varphi}{\gamma_1\varphi} \).
+\end{itemize}
+\end{block}
+\botgenote{Pickl's brilliant idea avoids infinite BBGKY hierarchy expansions completely. Instead of tracking all k-particle marginals, you simply count the expected fraction of particles that are not in the target Hartree state phi.}
+\end{frame}
+
+%% Slide 9: Pickl's Gronwall & O(N^{-1/2}) Rate
+\begin{frame}{Pickl's Gr\"onwall Bound}{Quantitative \texorpdfstring{\( O(N^{-1/2}) \)}{O of N to -1/2} Convergence}
+\begin{block}{\small Theorems (\texttt{pickl\_gronwall\_bound}, \texttt{hartree\_mean\_field\_hs\_rate})}
+\footnotesize
+Let \( C > 0 \), \( N \ge 1 \), and \( t \ge 0 \). If
+\( \alpha'(s) \le C\alpha(s) + D / N \) on \( [0, t] \), then
+\[
+  \alpha(t) \le \Bigl(\alpha(0) + \frac{D}{CN}\Bigr) e^{Ct} - \frac{D}{CN}.
+\]
+For factorized initial data (\( \alpha(0) = 0 \), \( D \ge 0 \)) and
+\( 1 - \operatorname{Re}\ip{\varphi(t)}{\gamma_N(t)\varphi(t)} \le \alpha(t) \),
+\[
+  \norm{\gamma_N(t) - \lvert\varphi(t)\rangle\langle\varphi(t)\rvert}_{\mathfrak{S}_2}
+  \le \sqrt{\frac{2 D e^{Ct}}{CN}} \longrightarrow 0 \qquad (N \to \infty).
+\]
+\end{block}
+\botgenote{Combining Pickl's Gronwall inequality with our overlap-to-Hilbert-Schmidt bound turns the one-over-N bound on alpha into a square-root-of-one-over-N convergence rate for the reduced density matrix.}
+\end{frame}
+
+%% Slide 10: Exact 1/N Fluctuation Variance
+\begin{frame}{Law of Large Numbers}{Exact \texorpdfstring{\( 1/N \)}{1/N} Fluctuation Variance}
+\begin{block}{\small Theorem (\texttt{empirical\_mean\_field\_variance\_inv\_N})}
+\footnotesize
+Let \( (X, \nu) \) be a probability space, \( N \ge 1 \), and \( f \in L^2(\nu) \) with mean
+\( \mu = \int_X f\mathop{}\!d\nu \). On the product space \( (X^N, \nu^{\otimes N}) \),
+\[
+  \int_{X^N} {\left(\frac{1}{N}\sum_{k=1}^N \bigl(f(x_k) - \mu\bigr)\right)}^2 d\nu^{\otimes N}(x)
+  = \frac{1}{N}\int_X {(f(y) - \mu)}^2\mathop{}\!d\nu(y).
+\]
+\end{block}
+\footnotesize
+Expanding the square yields \( N \) identical diagonal variance terms and \( N(N - 1) \)
+off-diagonal terms that vanish identically by coordinate independence!
+\botgenote{Why does a one-over-N error term appear in Pickl's differential inequality in the first place? Because the empirical mean-field potential fluctuates around its expectation with exact variance equal to one over N times the single-particle variance.}
+\end{frame}
+
+%% Slide 11: Capstone Theorem
+\begin{frame}{Capstone Theorem 4.3}{Formal Proof Traceability}
+\begin{block}{\small \texttt{BotgeQuantum3Lean.Nonlinear.thm\_hartree\_mean\_field}}
+\footnotesize
+Label: \texttt{thm:q3-hartree-mean-field}. Packages in a single axiom-clean theorem:
+\begin{enumerate}\setlength{\itemsep}{2pt}
+  \item Density-matrix purity and overlap-to-HS bound
+  \( \norm{\gamma - \lvert\varphi\rangle\langle\varphi\rvert}_{\mathfrak{S}_2}^2 \le 2(1 - \operatorname{Re}\ip{\varphi}{\gamma\varphi}) \).
+  \item Schatten-1 commutator bound \( \norm{[A, T]}_{\mathfrak{S}_1} \le 2\norm{A}\norm{T}_{\mathfrak{S}_1} \).
+  \item Pickl's exponential Gr\"onwall inequality with explicit \( D/(CN) \) forcing.
+  \item Exact \( 1/N \) empirical fluctuation variance on \( (X^N, \nu^{\otimes N}) \).
+\end{enumerate}
+\end{block}
+\botgenote{Theorem 4.3 builds on Book Two's SchattenIdeals and Mathlib's probability independence library, passing all kernel and axiom checks cleanly.}
+\end{frame}
+
+%% Slide 12: Preview of Lecture 13
+\begin{frame}{Summary \& Next Lecture}{From Mean-Field Limits to Quantum Ergodicity}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Key Takeaways}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Density-matrix purity holds without diagonalization.
+  \item Balanced direct sums yield the Schatten-1 triangle inequality.
+  \item Pickl's functional gives \( O(N^{-1/2}) \) Hartree convergence.
+  \item Product-measure fluctuations scale exactly as \( 1/N \).
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Coming in Lecture 13}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Von Neumann's mean ergodic theorem.
+  \item Irrational rotation ergodicity on \( \R/\Z \).
+  \item Single and diagonal Koopman\textendash{}von Neumann lemmas.
+  \item Shnirelman's quantum ergodicity theorem \& QUE\@.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{Next time in Lecture 13 we close Part IV with quantum ergodicity: how classical ergodicity of a Hamiltonian flow forces almost all high-energy eigenstates to equidistribute in phase space.}
+\end{frame}
+
+\end{document}

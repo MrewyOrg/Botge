@@ -49,7 +49,7 @@ We present a standalone, pure-abstraction formalization of advanced analytic qua
 building directly on \texttt{BotgeQuantum2Lean}, machine-checked end-to-end in Lean~4 with
 Mathlib using only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and
 \texttt{Quot.sound}. No floating-point bounds, external oracles, or runtime services enter any
-statement or proof. This edition formalizes Parts~I\textendash{}III (Theorems~1.1\textendash{}3.4).
+statement or proof. This edition formalizes Parts~I\textendash{}IV (Theorems~1.1\textendash{}4.4).
 Part~I establishes the asymptotic analysis of unitary quantum scattering: wave operators as
 strong limits with exact isometry, intertwining, chain rule, and two-Hilbert-space uniqueness;
 Cook's integrable-decay criterion for free Schr\"odinger perturbations including short-range
@@ -87,7 +87,20 @@ reality, sharp \( L^\infty \) continuity, Cantor diagonal extraction, Dirac defe
 coherent states, and semiclassical decoherence of two-point superpositions; and quasimode
 propagator phase bounds, energy-shell support localization, infinitesimal Poisson-bracket and
 finite-time Egorov\textendash{}Liouville invariance, and exact harmonic-oscillator eigenstate
-Wigner invariance.
+Wigner invariance. Part~IV establishes nonlinear Schr\"odinger dynamics, Hartree mean-field
+limits, and quantum ergodicity: sharp cubic local Lipschitz bounds, Banach fixed-point
+well-posedness and continuous dependence for mild Duhamel solutions, uniform-step global
+continuation, exact \( L^q_t L^4_x \) Strichartz admissibility in dimensions \( n = 1, 2, 3 \);
+exact ODE mass and energy conservation, defocusing \( H^1 \) a priori bounds, Glassey's virial
+quadratic bound and finite-time blow-up criterion for \( n\sigma \ge 2 \) and \( E_0 < 0 \), and
+the exact one-dimensional focusing cubic \( \operatorname{sech} \) soliton; density-matrix
+purity and sharp overlap-to-Hilbert\textendash{}Schmidt control, the von Neumann pure-state ODE,
+the Schatten-1 triangle inequality and trace-norm commutator bound, Pickl's Gr\"onwall inequality
+and \( O(N^{-1/2}) \) Hartree mean-field rate, and the exact \( 1/N \) empirical fluctuation
+variance identity on product measures; and von Neumann's mean ergodic theorem, irrational
+rotation ergodicity on \( \mathbb{T} = \R/\Z \), the single and diagonal Koopman\textendash{}von
+Neumann density-1 extraction lemmas, Shnirelman's quantum ergodicity theorem for countable
+observable families, and the Quantum Unique Ergodicity specialization.
 \end{abstract}
 
 \clearpage
@@ -103,9 +116,8 @@ of quantum mechanics on an arbitrary complex Hilbert space \( \cH \) and Euclide
 limiting absorption, (II)~many-body stability of matter, (III)~magnetic Schr\"odinger operators
 and semiclassical defect measures, and (IV)~nonlinear Schr\"odinger dynamics, Hartree mean-field
 limits, and quantum ergodicity. Figure~\ref{fig:q3-dag} depicts the dependency graph of the four
-parts; Parts~I\textendash{}III (solid borders) are formalized and audited in the present edition, while
-Part~IV (dashed border) represents the planned continuation of the 14-lecture
-graduate course.
+parts; Parts~I\textendash{}IV (solid borders) are formalized and audited in the present edition, completing
+the mathematical core of the 14-lecture graduate course ahead of the concluding Lookout lecture.
 
 \begin{figure}[ht]
 \centering
@@ -122,15 +134,15 @@ graduate course.
   \node[done, right=of q2] (p1) {\textbf{Part I \textperiodcentered{} L1\textendash{}L3}\\Scattering, Kato,\\Mourre \& Enss};
   \node[done, right=of p1] (p2) {\textbf{Part II \textperiodcentered{} L4\textendash{}L6}\\Many-Body \&\\Stability of Matter};
   \node[done, below=of p1] (p3) {\textbf{Part III \textperiodcentered{} L7\textendash{}L9}\\Magnetic Operators\\\& Defect Measures};
-  \node[plan, right=of p3] (p4) {\textbf{Part IV \textperiodcentered{} L10\textendash{}L13}\\NLS, Hartree \&\\Quantum Ergodicity};
+  \node[done, right=of p3] (p4) {\textbf{Part IV \textperiodcentered{} L10\textendash{}L13}\\NLS, Hartree \&\\Quantum Ergodicity};
   \draw[dep] (q2) -- (p1);
   \draw[dep] (p1) -- (p2);
   \draw[dep] (p1) -- (p3);
   \draw[dep] (p2) -- (p4);
   \draw[dep] (p3) -- (p4);
 \end{tikzpicture}
-\caption{Dependency graph for Quantum Book Three. Solid boxes are formalized in the current
-release; dashed boxes mark planned subsequent parts.}\label{fig:q3-dag}
+\caption{Dependency graph for Quantum Book Three. All four mathematical parts are formalized and
+audited in the current release.}\label{fig:q3-dag}
 \end{figure}
 
 \section{Quantum Scattering Theory, Wave Operators, and Mourre Theory}
@@ -843,6 +855,234 @@ unit-modulus phase \( \overline{e^{-iEt}} e^{-iEt} = 1 \), and rewriting both si
 Wigner pairing yields exact flow invariance.
 \end{proof}
 
+\section{Nonlinear Schr\"odinger Dynamics, Hartree Mean-Field Limits, and Quantum Ergodicity}
+
+This final part connects linear dispersive, spectral, and semiclassical analysis to nonlinear
+Schr\"odinger evolution, the \( N \)-body-to-one-body Hartree mean-field limit, and the
+equidistribution of high-energy eigenstates of classically ergodic quantum systems.
+
+\begin{theorem}[NLS Duhamel Well-Posedness and Cubic Strichartz Admissibility]\label{thm:q3-nls-wellposedness}
+Let \( \cH \) be a complex Hilbert space and let \( U(t) \) be a strongly continuous one-parameter
+unitary group on \( \cH \). For \( T \ge 0 \), continuous \( N : \cH \to \cH \), and
+\( u_0 \in \cH \), define the Duhamel operator on \( C([0, T], \cH) \) by
+\[
+  (\Phi_{u_0} u)(t) = U(t) u_0 - i U(t)\int_0^t U(-s) N(u(s))\mathop{}\!ds.
+\]
+\begin{enumerate}
+  \item \emph{Cubic pointwise Lipschitz bound.} For all \( z, w \in \C \) and \( R \ge 0 \) with
+  \( \abs{z} \le R \) and \( \abs{w} \le R \),
+  \[
+    \abs{\abs{z}^2 z - \abs{w}^2 w} \le 3 R^2 \abs{z - w}.
+  \]
+  \item \emph{Banach fixed-point existence and uniqueness.} Suppose \( N(0) = 0 \), \( L \ge 0 \),
+  \( \norm{N(x) - N(y)} \le L \norm{x - y} \) for all \( x, y \in \cH \) with
+  \( \norm{x}, \norm{y} \le 2\norm{u_0} \), and \( T L \le 1/2 \). Then \( \Phi_{u_0} \) has a
+  unique fixed point \( u \in C([0, T], \cH) \) satisfying \( \sup_{t \in [0, T]} \norm{u(t)} \le 2\norm{u_0} \).
+  \item \emph{Continuous dependence on initial data.} If \( u, v \in C([0, T], \cH) \) are fixed
+  points of \( \Phi_{u_0}, \Phi_{v_0} \) remaining inside the closed ball of radius \( R \) on
+  which \( N \) is \( L \)-Lipschitz with \( T L \le 1/2 \), then
+  \( \sup_{t \in [0, T]} \norm{u(t) - v(t)} \le 2\norm{u_0 - v_0} \).
+  \item \emph{Subcritical cubic Strichartz admissibility.} The pairs \( (q, r) = (8, 4) \) for
+  \( n = 1 \), \( (4, 4) \) for \( n = 2 \), and \( (8/3, 4) \) for \( n = 3 \) satisfy the exact
+  Schr\"odinger admissibility condition \( \frac{2}{q} + \frac{n}{r} = \frac{n}{2} \) with
+  \( q, r \ge 2 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), decompose \( \abs{z}^2 z - \abs{w}^2 w = \abs{z}^2 (z - w) + (\abs{z}^2 - \abs{w}^2) w \),
+factor \( \abs{z}^2 - \abs{w}^2 = (\abs{z} + \abs{w})(\abs{z} - \abs{w}) \), and apply the reverse
+triangle inequality \( \abs{\abs{z} - \abs{w}} \le \abs{z - w} \) to obtain
+\( (\abs{z}^2 + \abs{z}\abs{w} + \abs{w}^2)\abs{z - w} \le 3 R^2 \abs{z - w} \).
+
+For~(2) and~(3), strong continuity of \( U \) implies joint continuity of
+\( (s, \psi) \mapsto U(s)\psi \), so \( \Phi_{u_0} u \) is continuous. For any \( u, v \) in the
+closed ball of radius \( R \), unitarity of \( U(t) \) and \( U(-s) \) together with the Bochner
+integral estimate give
+\begin{align*}
+  \norm{(\Phi_{u_0} u)(t) - (\Phi_{v_0} v)(t)}
+  &\le \norm{u_0 - v_0} + \int_0^t \norm{N(u(s)) - N(v(s))}\mathop{}\!ds \\
+  &\le \norm{u_0 - v_0} + T L \sup_{s \in [0, T]} \norm{u(s) - v(s)}.
+\end{align*}
+When \( R = 2\norm{u_0} \), \( v_0 = 0 \), \( v = 0 \), and \( T L \le 1/2 \), this implies
+\( \norm{\Phi_{u_0} u} \le \norm{u_0} + \frac{1}{2}(2\norm{u_0}) = R \), so \( \Phi_{u_0} \)
+maps the complete closed ball \( B_R \) into itself as a \( (1/2) \)-contraction. The Banach
+fixed-point theorem yields a unique mild solution in \( B_R \). For~(3), setting \( u = \Phi_{u_0} u \)
+and \( v = \Phi_{v_0} v \) gives \( d(u, v) \le \norm{u_0 - v_0} + \frac{1}{2} d(u, v) \), so
+\( d(u, v) \le 2\norm{u_0 - v_0} \). Clause~(4) follows by direct rational arithmetic.
+\end{proof}
+
+\begin{theorem}[NLS Conservation Laws, Glassey Blow-Up, and 1D Soliton]\label{thm:q3-nls-conservation-virial}
+Define the mass \( M(u) = \norm{u}^2 \) and the energy functional
+\( E_{\lambda,\sigma}(K, P) = K + \frac{\lambda}{\sigma + 1} P \).
+\begin{enumerate}
+  \item \emph{Exact mass conservation.} Let \( \cH \) be a complex Hilbert space, and let
+  \( u : \R \to \cH \) satisfy \( u'(t) = -i(H(u(t)) + N(u(t))) \) for all \( t \in \R \), where
+  \( \operatorname{Im}\ip{v}{H(v)} = \operatorname{Im}\ip{v}{N(v)} = 0 \) for all \( v \in \cH \).
+  Then \( \frac{d}{dt} M(u(t)) = 0 \) and \( \norm{u(t)} = \norm{u(0)} \) for all \( t \in \R \).
+  \item \emph{Defocusing \( H^1 \) a priori bound.} If \( \lambda \ge 0 \), \( \sigma \ge 0 \),
+  \( p \ge 0 \), \( m = M_0 \), and \( E_{\lambda,\sigma}(k, p) = E_0 \), then \( k \le E_0 \)
+  and \( m + k \le M_0 + E_0 \).
+  \item \emph{Glassey virial RHS bound.} In the mass-critical or supercritical focusing regime
+  \( \lambda \le 0 \), \( \sigma \ge 0 \), \( P \ge 0 \), and \( n\sigma \ge 2 \),
+  \[
+    8\Bigl(2K + \frac{n\sigma}{\sigma + 1}\lambda P\Bigr) \le 16 E_{\lambda,\sigma}(K, P).
+  \]
+  \item \emph{Finite-time blow-up criterion.} Whenever \( E_0 < 0 \) and \( V_0, V_0' \in \R \),
+  there exists \( T > 0 \) such that \( V_0 + V_0' T + 8 E_0 T^2 < 0 \). Hence no nonnegative
+  global variance curve satisfying \( V''(t) \le 16 E_0 \) can exist for all \( t \ge 0 \).
+  \item \emph{Exact 1D focusing cubic soliton.} For every \( a > 0 \) and \( x \in \R \), the
+  profile \( Q_a(x) = \sqrt{2a}/\cosh(\sqrt{a}\,x) \) is smooth and solves the stationary cubic
+  NLS equation \( Q_a''(x) = a Q_a(x) - {Q_a(x)}^3 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), differentiating \( \norm{u(t)}^2 = \operatorname{Re}\ip{u(t)}{u(t)} \) yields
+\( 2\operatorname{Re}\ip{u(t)}{-i(H(u(t)) + N(u(t)))} = 2(\operatorname{Im}\ip{u(t)}{H(u(t))} + \operatorname{Im}\ip{u(t)}{N(u(t))}) = 0 \).
+Vanishing derivative implies constant mass and hence \( \norm{u(t)} = \norm{u(0)} \).
+For~(2), nonnegativity of \( \frac{\lambda}{\sigma+1} p \) immediately gives \( k \le E_0 \).
+For~(3), \( \lambda P \le 0 \) and \( \frac{n\sigma}{\sigma+1} \ge \frac{2}{\sigma+1} \) imply
+\( \frac{n\sigma}{\sigma+1}\lambda P \le \frac{2}{\sigma+1}\lambda P \).
+For~(4), choosing \( T = 1 + (\abs{V_0} + \abs{V_0'})/(-8 E_0) > 0 \) satisfies \( T \ge 1 \) and
+\( (-8 E_0)T = -8 E_0 + \abs{V_0} + \abs{V_0'} > \abs{V_0} + \abs{V_0'} \), forcing
+\( V_0 + V_0' T + 8 E_0 T^2 < 0 \). Integrating \( V'' \le 16 E_0 \) twice gives the quadratic
+upper bound. For~(5), differentiating \( Q_a \) twice and substituting
+\( \cosh^2(\sqrt{a}\,x) - \sinh^2(\sqrt{a}\,x) = 1 \) yields \( Q_a'' = a Q_a - Q_a^3 \).
+\end{proof}
+
+\begin{theorem}[Density Matrices, Pickl's Gr\"onwall Bound, and Hartree Fluctuations]\label{thm:q3-hartree-mean-field}
+Let \( \cH \) be a complex Hilbert space. Call \( \gamma \in \cB(\cH) \) a \emph{density matrix}
+if \( \gamma^* = \gamma \), \( \operatorname{Re}\ip{\psi}{\gamma\psi} \ge 0 \) for all
+\( \psi \in \cH \), \( \gamma \in \mathfrak{S}_1(\cH) \), and \( \Tr(\gamma) = 1 \).
+\begin{enumerate}
+  \item \emph{Overlap-to-Hilbert\textendash{}Schmidt control.} For every density matrix
+  \( \gamma \) and every unit vector \( \varphi \in \cH \), \( \gamma \in \mathfrak{S}_2(\cH) \)
+  with \( \norm{\gamma}_{\mathfrak{S}_2}^2 \le 1 \), and
+  \[
+    \norm{\gamma - \lvert\varphi\rangle\langle\varphi\rvert}_{\mathfrak{S}_2}^2
+    \le 2\bigl(1 - \operatorname{Re}\ip{\varphi}{\gamma\varphi}\bigr).
+  \]
+  \item \emph{Trace-norm commutator bound.} For every \( A \in \cB(\cH) \) and
+  \( T \in \mathfrak{S}_1(\cH) \),
+  \[
+    \norm{A T - T A}_{\mathfrak{S}_1} \le 2\norm{A}\,\norm{T}_{\mathfrak{S}_1}.
+  \]
+  \item \emph{Pickl's Gr\"onwall inequality.} Let \( C > 0 \), \( N \ge 1 \), \( D \in \R \),
+  and \( t \ge 0 \). If \( \alpha \) is differentiable on \( [0, t] \) with
+  \( \alpha'(s) \le C\alpha(s) + D/N \) for all \( s \in [0, t] \), then
+  \[
+    \alpha(t) \le \Bigl(\alpha(0) + \frac{D}{CN}\Bigr) e^{Ct} - \frac{D}{CN}.
+  \]
+  In particular, if \( \alpha(0) = 0 \), \( D \ge 0 \), and
+  \( 1 - \operatorname{Re}\ip{\varphi(t)}{\gamma_N(t)\varphi(t)} \le \alpha(t) \), then
+  \( \norm{\gamma_N(t) - \lvert\varphi(t)\rangle\langle\varphi(t)\rvert}_{\mathfrak{S}_2} \le \sqrt{2 D e^{Ct}/(CN)} \to 0 \).
+  \item \emph{Exact \( 1/N \) empirical fluctuation variance.} Let \( (X, \nu) \) be a
+  probability space, \( N \ge 1 \), and \( f \in L^2(\nu) \) with mean \( \mu = \int f\mathop{}\!d\nu \).
+  On the product space \( (X^N, \nu^{\otimes N}) \),
+  \[
+    \int_{X^N} {\left(\frac{1}{N}\sum_{k=1}^N \bigl(f(x_k) - \mu\bigr)\right)}^2 d\nu^{\otimes N}(x)
+    = \frac{1}{N}\int_X {(f(y) - \mu)}^2\mathop{}\!d\nu(y).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), extending any unit vector \( e \) to an orthonormal basis of \( \cH \) shows
+\( 0 \le \operatorname{Re}\ip{e}{\gamma e} \le \Tr(\gamma) = 1 \). Applying the discriminant
+inequality to the positive semidefinite form \( (x, y) \mapsto \ip{x}{\gamma y} \) at
+\( x = v \), \( y = \gamma v \) yields
+\( \norm{\gamma v}^4 \le \operatorname{Re}\ip{v}{\gamma v}\operatorname{Re}\ip{\gamma v}{\gamma^2 v} \le \operatorname{Re}\ip{v}{\gamma v}\norm{\gamma v}^2 \),
+so \( \norm{\gamma v}^2 \le \operatorname{Re}\ip{v}{\gamma v} \). Summing over an orthonormal basis
+gives \( \norm{\gamma}_{\mathfrak{S}_2}^2 \le \Tr(\gamma) = 1 \). Expanding
+\( \norm{\gamma - \lvert\varphi\rangle\langle\varphi\rvert}_{\mathfrak{S}_2}^2 = \Tr(\gamma^2) + 1 - 2\operatorname{Re}\ip{\varphi}{\gamma\varphi} \)
+and substituting \( \Tr(\gamma^2) = \norm{\gamma}_{\mathfrak{S}_2}^2 \le 1 \) gives~(1).
+
+For~(2), we first establish the Schatten-1 triangle inequality
+\( \norm{T_1 + T_2}_{\mathfrak{S}_1} \le \norm{T_1}_{\mathfrak{S}_1} + \norm{T_2}_{\mathfrak{S}_1} \)
+by balancing any factorizations \( T_i = A_i B_i \) so
+\( \norm{A_i'}_{\mathfrak{S}_2}^2 = \norm{B_i'}_{\mathfrak{S}_2}^2 = \norm{A_i}_{\mathfrak{S}_2}\norm{B_i}_{\mathfrak{S}_2} \)
+and forming the direct-sum factorization \( A = (A_1', A_2') \), \( B = {(B_1', B_2')}^T \) on
+\( K_1 \oplus_2 K_2 \). Combining with the ideal bounds
+\( \norm{AT}_{\mathfrak{S}_1}, \norm{TA}_{\mathfrak{S}_1} \le \norm{A}\norm{T}_{\mathfrak{S}_1} \)
+and \( \norm{-I} \le 1 \) proves~(2).
+
+For~(3), set \( g(s) = e^{-Cs}(\alpha(s) + D/(CN)) \). Then
+\( g'(s) = e^{-Cs}(\alpha'(s) - C\alpha(s) - D/N) \le 0 \) on \( [0, t] \), so \( g(t) \le g(0) \).
+Multiplying by \( e^{Ct} \) yields the Gr\"onwall inequality. Combining with~(1) gives the
+\( O(N^{-1/2}) \) convergence rate.
+
+For~(4), let \( g(y) = f(y) - \mu \in L^2(\nu) \) with mean zero. Expanding the square gives
+\[
+  \frac{1}{N^2}\sum_{j, k=1}^N \int_{X^N} g(x_j) g(x_k)\mathop{}\!d\nu^{\otimes N}(x).
+\]
+For \( j \neq k \), independence of coordinate projections gives
+\( \int g(x_j) g(x_k) = (\int g)(\int g) = 0 \); for \( j = k \), the \( N \) diagonal terms each
+equal \( \int g^2\mathop{}\!d\nu \), simplifying to \( N^{-1}\int g^2\mathop{}\!d\nu \).
+\end{proof}
+
+\begin{theorem}[Classical Ergodicity, Shnirelman's Theorem, and QUE]\label{thm:q3-quantum-ergodicity}
+Let \( \cH \) be a complex Hilbert space, let \( U \) be a strongly continuous one-parameter
+unitary group on \( \cH \), and let \( V : \cH \to \cH \) be a unitary operator. Write
+\( A_N(V) = N^{-1}\sum_{k=0}^{N-1} V^k \), \( F_V = \ker(I - V) \),
+\( \operatorname{Var}_\psi(A, c; k) = \abs{\ip{\psi_k}{A\psi_k} - c}^2 \), and
+\( \overline{A}_T\psi = T^{-1}\int_0^T U(-t) A U(t)\psi\mathop{}\!dt \).
+\begin{enumerate}
+  \item \emph{Von Neumann's mean ergodic theorem.} For every \( x \in \cH \),
+  \( A_N(V) x \to P_{F_V} x \) in norm as \( N \to \infty \), where \( P_{F_V} \) is the
+  orthogonal projection onto \( F_V \).
+  \item \emph{Ergodicity of irrational rotations.} For every irrational \( \alpha \in \R \) and
+  every \( f \in L^2(\R/\Z) \) satisfying \( f(x + \alpha) = f(x) \) almost everywhere, all
+  nonzero Fourier coefficients vanish: \( \widehat{f}(n) = 0 \) for all \( n \in \Z \setminus \{0\} \).
+  \item \emph{Shnirelman's quantum ergodicity theorem.} Let \( {\{\psi_k\}}_{k\in\N} \) be unit
+  eigenstates with \( U(t)\psi_k = e^{-i E_k t}\psi_k \), let \( {\{A_m\}}_{m\in\N} \) be bounded
+  observables, and let \( c_m \in \C \). Suppose that for every \( m \) and \( \varepsilon > 0 \)
+  there exist \( T \neq 0 \) and \( N_0 \) such that
+  \( N^{-1}\sum_{k=0}^{N-1} \norm{\overline{(A_m)}_T \psi_k - c_m \psi_k}^2 < \varepsilon \) for
+  all \( N \ge N_0 \). Then there exists a single set \( S \subseteq \N \) of natural density~\( 1 \)
+  such that for every \( m \in \N \), \( \ip{\psi_k}{A_m \psi_k} \to c_m \) as \( k \to \infty \)
+  along \( k \in S \).
+  \item \emph{Quantum unique ergodicity specialization.} If
+  \( \ip{\psi_k}{A_m \psi_k} \to c_m \) along all \( k \in \N \), then the full Ces\`aro variance
+  \( N^{-1}\sum_{k=0}^{N-1} \operatorname{Var}_\psi(A_m, c_m; k) \) tends to \( 0 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), unitarity gives \( {(\ran(I - V))}^\perp = \ker(I - V^*) = \ker(I - V) = F_V \), so
+\( F_V^\perp = \overline{\ran(I - V)} \). On \( F_V \), \( A_N(V) x = x \) for all \( N \ge 1 \).
+On coboundaries \( w = z - Vz \), telescoping gives
+\( \norm{A_N(V) w} = N^{-1}\norm{z - V^N z} \le 2\norm{z}/N \to 0 \). Since
+\( \norm{A_N(V)} \le 1 \) uniformly, an \( \varepsilon/2 \)-approximation extends convergence to
+all of \( F_V^\perp \), proving \( A_N(V) x \to P_{F_V} x \).
+
+For~(2), translation invariance of Haar measure on \( \R/\Z \) gives
+\( \widehat{f}(n) = e^{-2\pi i n \alpha}\widehat{f}(n) \). Since \( \alpha \) is irrational and
+\( n \neq 0 \), \( e^{-2\pi i n \alpha} \neq 1 \), forcing \( \widehat{f}(n) = 0 \).
+
+For~(3), unitarity and the eigenstate phase give
+\[
+  \ip{\psi_k}{\overline{(A_m)}_T \psi_k} = \ip{\psi_k}{A_m \psi_k}.
+\]
+By the Cauchy\textendash{}Schwarz inequality,
+\[
+  \operatorname{Var}_\psi(A_m, c_m; k) \le \norm{\overline{(A_m)}_T\psi_k - c_m\psi_k}^2,
+\]
+so each Ces\`aro variance mean converges to \( 0 \). Forming the weighted series
+\[
+  c(k) = \sum_{m=0}^\infty 2^{-(m+1)}\min\bigl(\operatorname{Var}_\psi(A_m, c_m; k), 1\bigr)
+\]
+yields a single nonnegative sequence with vanishing Ces\`aro mean. Applying the discrete Markov
+inequality and the Koopman\textendash{}von Neumann density-1 extraction lemma on dyadically
+separated scales \( M_{r+1} \ge (r + 2) M_r \) produces a single density-1 set
+\( S \subseteq \N \) along which \( c(k) \to 0 \), and therefore
+\( \ip{\psi_k}{A_m \psi_k} \to c_m \) for every \( m \in \N \).
+
+For~(4), vanishing of \( \operatorname{Var}_\psi(A_m, c_m; k) \) along all \( k \) implies
+vanishing of its Ces\`aro mean by splitting the sum at an index \( M \) beyond which every term
+is smaller than \( \varepsilon/2 \).
+\end{proof}
+
 \appendix
 
 \section{Formal Proof Inventory}
@@ -866,6 +1106,10 @@ Wigner pairing yields exact flow invariance.
 \texttt{thm:q3-landau-magnetic-translations} & \texttt{Magnetic.thm\_landau\_magnetic\_translations} & L8 \\
 \texttt{thm:q3-semiclassical-measures} & \texttt{Magnetic.thm\_semiclassical\_measures} & L9 \\
 \texttt{thm:q3-defect-measure-invariance} & \texttt{Magnetic.thm\_defect\_measure\_invariance} & L9 \\
+\texttt{thm:q3-nls-wellposedness} & \texttt{Nonlinear.thm\_nls\_wellposedness} & L10 \\
+\texttt{thm:q3-nls-conservation-virial} & \texttt{Nonlinear.thm\_nls\_conservation\_virial} & L11 \\
+\texttt{thm:q3-hartree-mean-field} & \texttt{Nonlinear.thm\_hartree\_mean\_field} & L12 \\
+\texttt{thm:q3-quantum-ergodicity} & \texttt{Nonlinear.thm\_quantum\_ergodicity} & L13 \\
 \bottomrule
 \end{tabular}
 \caption{One-to-one mapping between specification labels in this document,

@@ -1,0 +1,268 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 11 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 11: NLS Conservation Laws, Glassey Virial Blow-Up, and Solitons},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 11 covering exact NLS mass and energy conservation, defocusing H1 a priori control, Glassey virial quadratic bounds, finite-time blow-up, and the exact 1D focusing cubic sech soliton in Lean 4},%
+  pdfkeywords={NLS, conservation laws, Glassey virial, blow-up, soliton, sech, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{NLS Conservation Laws,\\Glassey Virial Blow-Up, and Solitons}
+\subtitle{Lecture 11 of 14 \textemdash{} Defocusing Stability vs.\ Focusing Singularity}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 11 of Quantum Book Three. Last lecture gave us local mild solutions of the nonlinear Schrodinger equation. Today we study global behavior: mass and energy conservation, defocusing H1 bounds, Glassey's virial obstruction to global existence in the focusing regime, and the exact 1D cubic sech soliton.}
+\end{frame}
+
+%% Slide 2: Roadmap
+\begin{frame}{Conservation, Virial \& Solitons}{Lecture Roadmap}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Conservation Laws}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Mass \( M(u) = \norm{u}^2 \) and energy \( E_{\lambda,\sigma}(K, P) \).
+  \item Exact ODE mass conservation.
+  \item Exact ODE energy conservation.
+  \item Defocusing \( H^1 \) a priori control.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Blow-Up \& Solitons}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Glassey virial RHS bound for \( n\sigma \ge 2 \).
+  \item Double integration quadratic upper bound.
+  \item Finite-time negativity when \( E_0 < 0 \).
+  \item Exact 1D focusing cubic \( \operatorname{sech} \) soliton.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{All theorems today live in NLSConservationVirial.lean and build directly into the capstone theorem thm_nls_conservation_virial.}
+\end{frame}
+
+%% Slide 3: Mass and Energy Functionals
+\begin{frame}{Hamiltonian Structure of NLS}{Mass and Energy}
+\footnotesize
+For the power-type nonlinear Schr\"odinger equation
+\( i\partial_t u = -\Delta u + \lambda \abs{u}^{2\sigma} u \) on \( \R^n \):
+\begin{block}{\small Conserved Quantities (\texttt{nlsMass}, \texttt{nlsEnergy})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item \textbf{Mass:} \( M(u) = \norm{u}^2 \).
+  \item \textbf{Energy:} \( E_{\lambda,\sigma}(K, P) = K + \frac{\lambda}{\sigma + 1} P \), where
+  \( K = \int \abs{\nabla u}^2\mathop{}\!dx \) is kinetic energy and
+  \( P = \int \abs{u}^{2\sigma + 2}\mathop{}\!dx \) is potential norm.
+\end{itemize}
+\end{block}
+\footnotesize
+The sign of \( \lambda \) separates two completely different physical regimes:
+\emph{defocusing} (\( \lambda \ge 0 \)) versus \emph{focusing} (\( \lambda < 0 \)).
+\botgenote{Mass corresponds to phase-rotation invariance and energy to time-translation invariance by Noether's theorem. The sign of lambda determines whether the nonlinearity repels or attracts wave packets.}
+\end{frame}
+
+%% Slide 4: Exact Mass Conservation
+\begin{frame}{Exact Mass Conservation}{Real-Expectation Criterion}
+\begin{block}{\small Theorem (\texttt{nls\_mass\_conservation\_ode})}
+\footnotesize
+Let \( u : \R \to \mathcal{H} \) satisfy \( u'(t) = -i(H(u(t)) + N(u(t))) \). If
+\( \operatorname{Im}\ip{v}{H(v)} = 0 \) and \( \operatorname{Im}\ip{v}{N(v)} = 0 \) for all
+\( v \in \mathcal{H} \), then for every \( t \in \R \),
+\[
+  \frac{d}{dt}\norm{u(t)}^2 = 0 \qquad\text{and}\qquad \norm{u(t)} = \norm{u(0)}.
+\]
+\end{block}
+\footnotesize
+\textbf{Proof:} Differentiate the real inner product:
+\[
+  \frac{d}{dt}\norm{u}^2 = 2\operatorname{Re}\ip{u}{-i(Hu + Nu)}
+  = 2\bigl(\operatorname{Im}\ip{u}{Hu} + \operatorname{Im}\ip{u}{Nu}\bigr) = 0.
+\]
+\botgenote{Even for a nonlinear operator N, mass is conserved whenever the expectation value of N at v is real. For local gauge-invariant nonlinearities like modulus u to the 2 sigma times u, that inner product is automatically real and nonnegative.}
+\end{frame}
+
+%% Slide 5: Energy Conservation & Defocusing Bound
+\begin{frame}{Defocusing Regime}{Uniform \texorpdfstring{\( H^1 \)}{H1} A Priori Control}
+\begin{block}{\small Theorems (\texttt{nls\_energy\_conservation\_ode}, \texttt{nls\_defocusing\_apriori\_H1})}
+\footnotesize
+If \( \frac{d}{dt} E_{\lambda,\sigma}(K(t), P(t)) = 0 \), then energy is constant for all \( t \).
+In the defocusing regime \( \lambda \ge 0 \), \( \sigma \ge 0 \), \( p \ge 0 \), with
+\( m = M_0 \) and \( E_{\lambda,\sigma}(k, p) = E_0 \):
+\[
+  k \le E_0 \qquad\text{and}\qquad m + k \le M_0 + E_0.
+\]
+\end{block}
+\footnotesize
+Because \( \frac{\lambda}{\sigma + 1} p \ge 0 \), the kinetic energy cannot escape to infinity.
+Combined with subcritical Strichartz local well-posedness, this yields global solutions for all
+finite-energy initial data.
+\botgenote{In the defocusing case, both terms of the energy are nonnegative. Energy conservation immediately traps the kinetic energy below E-zero, so the H1 norm remains bounded for all time and finite-time blow-up is impossible.}
+\end{frame}
+
+%% Slide 6: Focusing Regime & Virial Scaling
+\begin{frame}{Focusing Regime}{Critical and Supercritical Scaling}
+\footnotesize
+When \( \lambda < 0 \), kinetic and potential energies compete. Under the mass-preserving dilation
+\( u_\mu(x) = \mu^{n/2} u(\mu x) \):
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item Kinetic energy scales as \( \mu^2 K \).
+  \item Focusing potential scales as \( \mu^{n\sigma} \frac{\lambda}{\sigma + 1} P \).
+\end{itemize}
+\begin{block}{\small Scaling Threshold}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \( n\sigma < 2 \): \emph{mass-subcritical} (kinetic dominates at small scales).
+  \item \( n\sigma = 2 \): \emph{mass-critical} (e.g.\ 1D quintic, 2D cubic).
+  \item \( n\sigma > 2 \): \emph{mass-supercritical} (e.g.\ 3D cubic, \( n\sigma = 3 \)).
+\end{itemize}
+\end{block}
+\botgenote{Mass-preserving rescaling reveals the exact critical exponent n sigma equals two. At or above this threshold, shrinking a wave packet makes the negative potential energy grow at least as fast as the positive kinetic energy.}
+\end{frame}
+
+%% Slide 7: Glassey Virial Identity
+\begin{frame}{Glassey's Virial Bound}{Energy Upper Bound on \texorpdfstring{\( V''(t) \)}{V''}}
+\footnotesize
+For the variance \( V(t) = \int \abs{x}^2 \abs{u(t, x)}^2\mathop{}\!dx \), the Glassey virial
+identity gives
+\[
+  V''(t) = 8\Bigl(2K(t) + \frac{n\sigma}{\sigma + 1}\lambda P(t)\Bigr).
+\]
+\begin{block}{\small Theorem (\texttt{glassey\_virial\_rhs\_le\_sixteen\_energy})}
+\footnotesize
+Whenever \( \lambda \le 0 \), \( \sigma \ge 0 \), \( P \ge 0 \), and \( n\sigma \ge 2 \),
+\[
+  8\Bigl(2K + \frac{n\sigma}{\sigma + 1}\lambda P\Bigr) \le 16 E_{\lambda,\sigma}(K, P).
+\]
+\end{block}
+\botgenote{Since lambda times P is nonpositive and n sigma is at least two, replacing n sigma by two can only increase the right-hand side. That produces exactly sixteen times the conserved energy.}
+\end{frame}
+
+%% Slide 8: Double Integration Quadratic Bound
+\begin{frame}{Integrating Twice}{Quadratic Upper Bound on the Variance}
+\begin{block}{\small Theorem (\texttt{glassey\_quadratic\_upper\_bound})}
+\footnotesize
+Let \( V, V', V'' : \R \to \R \) satisfy \( V''(t) \le 16 E_0 \) for all \( t \ge 0 \). Then for
+every \( t \ge 0 \),
+\[
+  V(t) \le V(0) + V'(0) t + 8 E_0 t^2.
+\]
+\end{block}
+\footnotesize
+\textbf{Proof:} Apply monotonicity of differentiable functions with nonpositive derivative twice:
+first to \( g_1(r) = V'(0) + 16 E_0 r - V'(r) \) to obtain \( V'(s) \le V'(0) + 16 E_0 s \), then
+to \( g_2(s) = V(0) + V'(0) s + 8 E_0 s^2 - V(s) \).
+\botgenote{Instead of using interval integrals, our Lean proof applies the mean-value monotonicity lemma twice. It requires zero extra integrability assumptions beyond pointwise differentiability.}
+\end{frame}
+
+%% Slide 9: Finite-Time Blow-Up Criterion
+\begin{frame}{Glassey's Finite-Time Blow-Up}{Negative Energy Cannot Last}
+\begin{block}{\small Theorem (\texttt{glassey\_finite\_time\_blowup})}
+\footnotesize
+For any \( V_0, V_0' \in \R \) and any \( E_0 < 0 \), there exists an explicit \( T > 0 \),
+\[
+  T = 1 + \frac{\abs{V_0} + \abs{V_0'}}{-8 E_0},
+\]
+such that \( V_0 + V_0' T + 8 E_0 T^2 < 0 \).
+\end{block}
+\footnotesize
+Since the variance \( V(t) = \int \abs{x}^2 \abs{u(t, x)}^2\mathop{}\!dx \) is strictly nonnegative,
+a smooth finite-variance solution with negative energy \emph{cannot} exist globally: it must
+break down before time \( T \).
+\botgenote{The explicit time T works by forcing T at least one and negative eight E-zero times T strictly larger than the sum of absolute values of V-zero and V-zero prime. That forces the concave parabola strictly below zero.}
+\end{frame}
+
+%% Slide 10: Exact 1D Cubic Soliton
+\begin{frame}{Standing Waves}{The Exact 1D Focusing Cubic Soliton}
+\footnotesize
+In the subcritical focusing 1D cubic case (\( n = 1 \), \( \sigma = 1 \), \( n\sigma = 1 < 2 \)),
+dispersion and focusing self-attraction balance exactly!
+\begin{block}{\small Theorem (\texttt{soliton1D\_ode})}
+\footnotesize
+For every \( a > 0 \) and \( x \in \R \), define
+\[
+  Q_a(x) = \frac{\sqrt{2a}}{\cosh(\sqrt{a}\,x)}.
+\]
+Then \( Q_a \) is smooth and satisfies the exact stationary NLS equation
+\[
+  Q_a''(x) = a Q_a(x) - {Q_a(x)}^3,
+\]
+so \( u(t, x) = e^{iat} Q_a(x) \) is a global non-dispersing standing-wave solution.
+\end{block}
+\botgenote{In one dimension the cubic NLS is mass-subcritical, so focusing attraction creates stable solitary waves instead of blow-up. The hyperbolic secant profile satisfies the exact ODE verified symbolically in Lean via the hyperbolic Pythagorean identity.}
+\end{frame}
+
+%% Slide 11: Capstone Theorem
+\begin{frame}{Capstone Theorem 4.2}{Formal Proof Traceability}
+\begin{block}{\small \texttt{BotgeQuantum3Lean.Nonlinear.thm\_nls\_conservation\_virial}}
+\footnotesize
+Label: \texttt{thm:q3-nls-conservation-virial}. Packages in a single axiom-clean theorem:
+\begin{enumerate}\setlength{\itemsep}{2pt}
+  \item Exact ODE mass conservation \( \norm{u(t)} = \norm{u(0)} \).
+  \item Defocusing \( H^1 \) uniform a priori bound \( k \le E_0 \), \( m + k \le M_0 + E_0 \).
+  \item Glassey virial RHS bound for \( n\sigma \ge 2 \), \( \lambda \le 0 \).
+  \item Explicit finite-time negativity witness for \( E_0 < 0 \).
+  \item Exact 1D focusing cubic \( \operatorname{sech} \) soliton ODE for all \( a > 0 \).
+\end{enumerate}
+\end{block}
+\botgenote{Theorem 4.2 closes our single-body NLS study and passes all Lean kernel and axiom audits using only the three standard axioms.}
+\end{frame}
+
+%% Slide 12: Preview of Lecture 12
+\begin{frame}{Summary \& Next Lecture}{From One-Body NLS to Many-Body Limits}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Key Takeaways}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Real expectations imply exact mass conservation.
+  \item Defocusing sign traps \( H^1 \) energy globally.
+  \item Focusing \( n\sigma \ge 2 \), \( E_0 < 0 \) forces Glassey blow-up.
+  \item Subcritical 1D cubic supports exact \( \operatorname{sech} \) solitons.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Coming in Lecture 12}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Density matrices and pure-state Hilbert\textendash{}Schmidt bounds.
+  \item Von Neumann equation and Schatten-1 commutators.
+  \item Pickl's \( O(N^{-1/2}) \) Hartree mean-field convergence.
+  \item Exact \( 1/N \) empirical fluctuation variance.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{Where does the cubic or Hartree nonlinear Schrodinger equation actually come from physically? In Lecture 12 we derive it rigorously as the large-N mean-field limit of N interacting quantum bosons using Pickl's bad-particle method.}
+\end{frame}
+
+\end{document}

@@ -28,7 +28,11 @@ def specJson : String :=
   "    \"BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic\",\n" ++
   "    \"BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations\",\n" ++
   "    \"BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures\",\n" ++
-  "    \"BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance\"\n" ++
+  "    \"BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance\",\n" ++
+  "    \"BotgeQuantum3Lean.Nonlinear.thm_nls_wellposedness\",\n" ++
+  "    \"BotgeQuantum3Lean.Nonlinear.thm_nls_conservation_virial\",\n" ++
+  "    \"BotgeQuantum3Lean.Nonlinear.thm_hartree_mean_field\",\n" ++
+  "    \"BotgeQuantum3Lean.Nonlinear.thm_quantum_ergodicity\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:q3-wave-operators-cook\", \"lean\": " ++
@@ -54,7 +58,15 @@ def specJson : String :=
   "    {\"tex\": \"thm:q3-semiclassical-measures\", \"lean\": " ++
     "\"BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures\"},\n" ++
   "    {\"tex\": \"thm:q3-defect-measure-invariance\", \"lean\": " ++
-    "\"BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance\"}\n" ++
+    "\"BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance\"},\n" ++
+  "    {\"tex\": \"thm:q3-nls-wellposedness\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Nonlinear.thm_nls_wellposedness\"},\n" ++
+  "    {\"tex\": \"thm:q3-nls-conservation-virial\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Nonlinear.thm_nls_conservation_virial\"},\n" ++
+  "    {\"tex\": \"thm:q3-hartree-mean-field\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Nonlinear.thm_hartree_mean_field\"},\n" ++
+  "    {\"tex\": \"thm:q3-quantum-ergodicity\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Nonlinear.thm_quantum_ergodicity\"}\n" ++
   "  ]\n" ++
   "}\n"
 

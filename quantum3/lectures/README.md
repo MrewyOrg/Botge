@@ -5,9 +5,9 @@ into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native e
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestones 1–3 (Parts I–III):** Lectures 1–9 (`lecture-01` through `lecture-09`)
-  covering all 12 registered Parts I–III `quantum3/proofs/spec.json` labels.
-- **Planned (Milestones 4–5):** Lectures 10–14 covering Part IV and Lookout.
+- **Active in Milestones 1–4 (Parts I–IV):** Lectures 1–13 (`lecture-01` through `lecture-13`)
+  covering all 16 registered Parts I–IV `quantum3/proofs/spec.json` labels.
+- **Planned (Milestone 5):** Lecture 14 Lookout.
 
 ## Building & Auditing
 
@@ -57,10 +57,20 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
   [Semiclassical Defect Measures & Flow Invariance](lecture-09-semiclassical-defect-measures-invariance.tex)**
   — `thm:q3-semiclassical-measures`, `thm:q3-defect-measure-invariance`
 
-### Part IV — Nonlinear Schrödinger, Hartree Mean-Field & Quantum Ergodicity (Planned)
+### Part IV — Nonlinear Schrödinger, Hartree Mean-Field & Quantum Ergodicity (Active)
 
-- **Lectures 10–13:** NLS Well-Posedness, Conservation/Glassey Blow-Up, Hartree Limit & Quantum
-  Ergodicity
+- **Lecture 10 —
+  [NLS Well-Posedness & Strichartz Admissibility](lecture-10-nls-strichartz-well-posedness.tex)** —
+  `thm:q3-nls-wellposedness`
+- **Lecture 11 —
+  [NLS Conservation Laws, Glassey Virial Blow-Up & Solitons](lecture-11-nls-conservation-virial-blowup.tex)**
+  — `thm:q3-nls-conservation-virial`
+- **Lecture 12 —
+  [BBGKY Hierarchy, Pickl's Method & Hartree Mean-Field Limit](lecture-12-bbgky-hartree-mean-field-limit.tex)**
+  — `thm:q3-hartree-mean-field`
+- **Lecture 13 —
+  [Classical Ergodicity, Shnirelman's Theorem & QUE](lecture-13-classical-quantum-ergodicity-shnirelman.tex)**
+  — `thm:q3-quantum-ergodicity`
 
 ### Lookout (Planned)
 

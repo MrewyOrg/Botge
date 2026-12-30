@@ -18,7 +18,7 @@ crate, and no numerical certificates**.
 
 ```mermaid
 flowchart LR
-  q2["BotgeQuantum2Lean (quantum2/)"] --> lean["BotgeQuantum3Lean (Parts I–III active)"]
+  q2["BotgeQuantum2Lean (quantum2/)"] --> lean["BotgeQuantum3Lean (Parts I–IV active)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> quantum3/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -54,9 +54,18 @@ flowchart LR
   propagator phase bounds, energy-shell support localization, infinitesimal Poisson-bracket and
   finite-time Egorov–Liouville invariance, and exact harmonic-oscillator eigenstate Wigner
   invariance (`thm:q3-defect-measure-invariance`).
-- **Part IV — Nonlinear Schrödinger, Hartree & Quantum Ergodicity (Planned — 4 labels, 6 modules)**:
-  Strichartz NLS well-posedness, conservation and Glassey virial blow-up, Hartree mean-field limit,
-  and Shnirelman–Zelditch quantum ergodicity.
+- **Part IV — Nonlinear Schrödinger, Hartree & Quantum Ergodicity (Active — 4 labels, 6 modules)**:
+  sharp cubic Lipschitz bounds, Banach fixed-point existence, uniqueness, and continuous dependence
+  for mild Duhamel solutions, uniform-step continuation, and exact `L^q_t L^4_x` Strichartz
+  admissibility in dimensions 1–3 (`thm:q3-nls-wellposedness`); exact ODE mass and energy
+  conservation, defocusing `H¹` a priori control, Glassey virial quadratic bounds and finite-time
+  blow-up for `nσ ≥ 2` and `E₀ < 0`, and the exact 1D focusing cubic `sech` soliton
+  (`thm:q3-nls-conservation-virial`); density-matrix purity and overlap-to-HS control, von Neumann
+  pure-state ODE, Schatten-1 triangle and commutator bounds, Pickl's Grönwall inequality with
+  `O(N⁻¹/²)` Hartree convergence, and exact `1/N` empirical fluctuation variance
+  (`thm:q3-hartree-mean-field`); and von Neumann's mean ergodic theorem, irrational rotation
+  ergodicity on `ℝ/ℤ`, single and diagonal Koopman–von Neumann lemmas, Shnirelman's density-1
+  quantum ergodicity theorem, and the QUE specialization (`thm:q3-quantum-ergodicity`).
 
 ## Formal specification, lectures & checks
 
@@ -67,7 +76,7 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum3Lean.AuditAxioms.texLabels` and
 `quantum3/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum3_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum3/lectures/` (Lectures 1–9 active in Milestones 1–3).
+`quantum3/lectures/` (Lectures 1–13 active in Milestones 1–4).
 
 ```sh
 uv sync --locked --group dev --group proofs

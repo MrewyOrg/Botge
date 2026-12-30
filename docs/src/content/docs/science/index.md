@@ -58,7 +58,7 @@ outcome.
 | --------- | ------------------------- | -------------------- | ---------- | -------------------- |
 | Quantum   | `/quantum-emote` Q# 3090  | `BotgeLean`          | 24 (I–III) | SymPy/Z3, QIR, 50d   |
 | Quantum2  | None (pure Lean + TeX)    | `BotgeQuantum2Lean`  | 20 (0–IV)  | Lean 4, TeX          |
-| Quantum3  | None (pure Lean + TeX)    | `BotgeQuantum3Lean`  | 12 (I–III) | Lean 4, TeX          |
+| Quantum3  | None (pure Lean + TeX)    | `BotgeQuantum3Lean`  | 16 (I–IV)  | Lean 4, TeX          |
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 23 (I–II)  | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 21 (0–IV)  | Lean 4, TeX          |

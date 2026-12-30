@@ -12,7 +12,11 @@
     "BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic",
     "BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations",
     "BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures",
-    "BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance"
+    "BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance",
+    "BotgeQuantum3Lean.Nonlinear.thm_nls_wellposedness",
+    "BotgeQuantum3Lean.Nonlinear.thm_nls_conservation_virial",
+    "BotgeQuantum3Lean.Nonlinear.thm_hartree_mean_field",
+    "BotgeQuantum3Lean.Nonlinear.thm_quantum_ergodicity"
   ],
   "theorems": [
     {
@@ -56,6 +60,22 @@
     {
       "tex": "thm:q3-defect-measure-invariance",
       "lean": "BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance"
+    },
+    {
+      "tex": "thm:q3-nls-wellposedness",
+      "lean": "BotgeQuantum3Lean.Nonlinear.thm_nls_wellposedness"
+    },
+    {
+      "tex": "thm:q3-nls-conservation-virial",
+      "lean": "BotgeQuantum3Lean.Nonlinear.thm_nls_conservation_virial"
+    },
+    {
+      "tex": "thm:q3-hartree-mean-field",
+      "lean": "BotgeQuantum3Lean.Nonlinear.thm_hartree_mean_field"
+    },
+    {
+      "tex": "thm:q3-quantum-ergodicity",
+      "lean": "BotgeQuantum3Lean.Nonlinear.thm_quantum_ergodicity"
     }
   ]
 }

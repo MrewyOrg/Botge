@@ -17,6 +17,10 @@ public import BotgeQuantum3Lean.Magnetic.Diamagnetic
 public import BotgeQuantum3Lean.Magnetic.MagneticTranslations
 public import BotgeQuantum3Lean.Magnetic.SemiclassicalMeasures
 public import BotgeQuantum3Lean.Magnetic.DefectMeasureInvariance
+public import BotgeQuantum3Lean.Nonlinear.NLSWellPosedness
+public import BotgeQuantum3Lean.Nonlinear.NLSConservationVirial
+public import BotgeQuantum3Lean.Nonlinear.HartreeMeanField
+public import BotgeQuantum3Lean.Nonlinear.QuantumErgodicity
 
 /-!
 # Theorem manifest for `quantum3/docs/botge-quantum3.tex`
