@@ -38,63 +38,107 @@
 %% Slide 1: Title
 \begin{frame}[plain]
 \titlepage\relax
-\botgenote{Welcome to Lecture 8 of Quantum Book Three. Today we study a constant magnetic field B in two dimensions, diagonalize the Landau Hamiltonian algebraically via ladder operators, exhibit infinite lowest-Landau-level degeneracy, and prove Zak flux quantization for magnetic translations.}
+\botgenote{Lecture 8 diagonalizes the 2D Landau Hamiltonian and proves Zak flux quantization.}
 \end{frame}
 
 %% Slide 2: Roadmap
-\begin{frame}{Constant Magnetic Field in \texorpdfstring{\( \R^2 \)}{R\textasciicircum{}2}}{Lecture Roadmap}
+\begin{frame}{Constant Magnetic Field in \texorpdfstring{\( \R^2 \)}{R\textasciicircum{}2}}{Introduction}
+{\footnotesize
+A free quantum particle on the infinite plane \( \R^2 \) has purely continuous spectrum \( E \ge 0 \): it can carry any nonnegative kinetic energy and escapes ballistically to infinity.
+Turn on a uniform perpendicular magnetic field \( B > 0 \), and classical particles bend into closed \textbf{cyclotron circles}.
+Quantum mechanically, something breathtaking happens: the entire continuous spectrum \emph{shatters into discrete eigenvalues} \( B, 3B, 5B, \dots \), each with \textbf{infinite degeneracy}!
+}\par\vspace{0.14cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Spectrum (\texttt{LandauLevels.lean})}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Symmetric and Landau gauges.
-  \item Ladder operators \( a_B, a_B^\dagger \) with \( [a_B, a_B^\dagger] = I \).
-  \item Factorization \( H_B = 2B\,a_B^\dagger a_B + B \).
-  \item Spectral gap \( B\norm{f}_{L^2}^2 \le \mathcal{E}_{A_S}(f) \).
-  \item Exact levels \( (2k + 1)B \) and orthogonal LLL\@.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Symmetries (\texttt{MagneticTranslations.lean})}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Phase-space Weyl realization of \( T_B(a) \).
-  \item Unitarity, adjoint, strong continuity.
-  \item Zak projective composition law.
-  \item Flux quantization: \( [T_B(a), T_B(b)] = 0 \iff B(a\wedge b) \in 2\pi\Z \).
-  \item Commutation with \( \Pi_j, a_B, H_B, \mathcal{E}_{A_S} \).
-\end{itemize}
-\end{block}
-\end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Spectrum (\texttt{LandauLevels.lean})}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Symmetric gauge \( A_S \) vs.\ Landau gauge \( A_L \).
+        \item Ladder operators \( a_B, a_B^\dagger \) with \( [a_B, a_B^\dagger] = I \).
+        \item Zero-point spectral gap \( B\norm{f}^2 \le \mathcal{E}_{A_S}(f) \).
+        \item Holomorphic LLL modes \( z^m e^{-B\abs{z}^2/4} \).
+        \item Full ladder \( H_B \psi_{B,k,m} = (2k + 1)B\,\psi_{B,k,m} \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Symmetries (\texttt{MagneticTranslations.lean})}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Magnetic translations \( T_B(a) \) as Book~Two Weyl ops.
+        \item Exact unitarity, adjoint, and strong continuity.
+        \item Projective Zak composition law.
+        \item Flux quantization: \( [T_B(a), T_B(b)] = 0 \iff B(a\wedge b) \in 2\pi\Z \).
+        \item Exact commutation with \( \Pi_j, a_B, H_B, \mathcal{E}_{A_S} \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
 \end{columns}
-\botgenote{The 2D Landau Hamiltonian is the quantum Hall paradigm: its spectrum collapses into discrete infinitely degenerate bands spaced by 2B, and its translation symmetry becomes projective with phase governed by the enclosed magnetic flux.}
+\botgenote{Roadmap connecting the Landau ladder spectrum to projective magnetic translation symmetries.}
 \end{frame}
 
-%% Slide 3: Symmetric vs Landau Gauge
-\begin{frame}{Symmetric and Landau Gauges}{Exact Gauge Equivalence}
-\footnotesize
-For constant field strength \( B > 0 \) on \( \R^2 \), define:
+%% Slide 3: Failure Mode
+\begin{frame}{Two Puzzles of a Uniform Magnetic Field}{Act I\@: Motivation \& Failure Mode}
+{\footnotesize
+If you try to understand a constant magnetic field with the same tools you used for the free Laplacian, two assumptions break immediately.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Ordinary Translations Break the Hamiltonian}
+      The magnetic field \( B \) is identical at every point in the plane, so the physics \emph{must} be translation-invariant!
+      Yet the vector potential \( A_S(x_0, x_1) = (-\frac{B}{2} x_1, \frac{B}{2} x_0) \) grows linearly with \( x \).
+      So the ordinary shift \( (\tau_a f)(x) = f(x - a) \) does \emph{not} commute with \( H_B \)!
+      You have to dress every shift with a compensating gauge phase to recover the symmetry.
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{No Ground State Below \( B \)}
+      By the diamagnetic inequality from Lecture~7, the ground-state energy is at least \( 0 \).
+      Wait: you might expect a wave packet spread over a huge radius \( R \) to push its energy arbitrarily close to \( 0 \).
+      Not here! Because \( [\Pi_0^A, \Pi_1^A] = iB \), the Heisenberg uncertainty principle forbids making both \( \Pi_0^A \) and \( \Pi_1^A \) tiny at once, lifting the entire spectrum up to \( B > 0 \)!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{The big payoff:} Those dressed translations fail to commute with each other by a magnetic-flux phase \( e^{i B(a\wedge b)} \).
+That single phase is the algebraic origin of \textbf{magnetic Bloch bands}, the \textbf{Hofstadter butterfly}, and the \textbf{quantum Hall effect}!
+}
+\botgenote{Ordinary shifts break the Hamiltonian and noncommuting momenta create a zero-point gap at B.}
+\end{frame}
+
+%% Slide 4: Symmetric vs Landau Gauge
+\begin{frame}{Symmetric and Landau Gauges: Choosing Your Coordinates}{Act II\@: Gauge Equivalence}
+{\footnotesize
+Because only the field \( B_{01}^A = \partial_0 A_1 - \partial_1 A_0 = B \) is physical, we are free to pick whichever vector potential makes our calculation easiest!
+Two classical gauges dominate the literature:
+}\par\vspace{0.12cm}
 \begin{align*}
-  A_S(x_0, x_1) &:= \bigl(-\tfrac{B}{2} x_1,\ \tfrac{B}{2} x_0\bigr), \\
-  A_L(x_0, x_1) &:= (0,\ B x_0), \\
-  \varphi_B(x_0, x_1) &:= \tfrac{B}{2} x_0 x_1.
+  A_S(x_0, x_1) &:= \bigl(-\tfrac{B}{2} x_1,\ \tfrac{B}{2} x_0\bigr) && \text{(symmetric gauge: rotationally invariant)}, \\
+  A_L(x_0, x_1) &:= (0,\ B x_0) && (\text{Landau gauge: shift-invariant in } x_1), \\
+  \varphi_B(x_0, x_1) &:= \tfrac{B}{2} x_0 x_1 && \text{(explicit gauge bridge)}.
 \end{align*}
-\begin{block}{\small Theorems (\texttt{gaugeShift\_symmGauge\_eq\_landauGauge}, \texttt{magneticField\_*})}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2pt}
-  \item \( A_S + \nabla\varphi_B = A_L \) identically on \( \R^2 \).
-  \item \( B_{01}^{A_S}(x) = B_{01}^{A_L}(x) = B \) everywhere on \( \R^2 \).
-\end{itemize}
-\end{block}
-\botgenote{Symmetric gauge preserves rotational symmetry around the origin, making angular-momentum eigenstates effortless to write down. Landau gauge breaks rotational symmetry in favor of translation invariance in x_1. Our explicit phase phi_B connects the two.}
+\vspace{0.08cm}
+\begin{botgetheorem}{Exact Gauge Bridge}{gaugeShift\_symmGauge\_eq\_landauGauge}
+  For every \( B \in \R \) and every \( x \in \R^2 \):
+  \[
+    A_S(x) + \nabla\varphi_B(x) = A_L(x)
+    \qquad\text{and}\qquad
+    B_{01}^{A_S}(x) = B_{01}^{A_L}(x) = B.
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Check the gradient in your head:} \( \nabla(\frac{B}{2} x_0 x_1) = (\frac{B}{2} x_1, \frac{B}{2} x_0) \).
+Adding that to \( A_S = (-\frac{B}{2} x_1, \frac{B}{2} x_0) \) cancels the first component and doubles the second, landing right on \( A_L = (0, B x_0) \)!
+In this lecture we live in \textbf{symmetric gauge} because rotational symmetry makes the lowest-Landau-level states extraordinarily simple.
+}
+\botgenote{An explicit quadratic phase connects symmetric gauge directly to Landau gauge.}
 \end{frame}
 
-%% Slide 4: Landau Ladder Operators
-\begin{frame}{Landau Ladder Operators}{Quantum Harmonic Oscillator in Disguise}
-\footnotesize
-For any gauge \( A \) with \( B_{01}^A(x) = B > 0 \), define:
+%% Slide 5: Landau Ladder Operators
+\begin{frame}{Landau Ladder Operators: An Oscillator in Disguise}{Act II\@: Algebraic Factorization}
+{\footnotesize
+Take the commutator \( [\Pi_0^A, \Pi_1^A] = iB \) from Lecture~7 and rescale by \( {(2B)}^{-1/2} \): it becomes \emph{literally} the canonical commutation relation of a 1D quantum harmonic oscillator!
+Define
 \[
   a_B := {(2B)}^{-1/2}(\Pi_0^A + i\Pi_1^A),
   \qquad
@@ -102,178 +146,233 @@ For any gauge \( A \) with \( B_{01}^A(x) = B > 0 \), define:
   \qquad
   H_A := {(\Pi_0^A)}^2 + {(\Pi_1^A)}^2.
 \]
-\begin{block}{\small Exact Algebra (\texttt{landau\_ladder\_comm}, \texttt{landauHam\_factorization})}
-\footnotesize
-For every \( C^2 \) function \( f \) at \( x \):
-\[
-  [a_B, a_B^\dagger] f(x) = f(x),
-  \qquad
-  H_A f(x) = 2B\,a_B^\dagger a_B f(x) + B f(x).
-\]
-In symmetric gauge, \( [H_B, a_B^\dagger] f(x) = 2B\,a_B^\dagger f(x) \) for all \( f \in C^\infty \).
-\end{block}
-\botgenote{Because Pi_0 and Pi_1 have commutator iB, dividing by square root of 2B turns them into exact harmonic-oscillator position and momentum operators. The Hamiltonian factors just like the 1D oscillator with cyclotron spacing 2B.}
-\end{frame}
-
-%% Slide 5: Spectral Gap via IBP
-\begin{frame}{Exact Spectral Gap \texorpdfstring{\( B\norm{f}_{L^2}^2 \le \mathcal{E}_{A_S}(f) \)}{B ||f||^2 <= E (f)}}{Zero-Point Magnetic Energy}
-\begin{block}{\small Theorem (\texttt{magneticEnergy\_ge\_landau\_gap})}
-\footnotesize
-For every \( B > 0 \) and every Schwartz state \( f \in \mathcal{S}(\R^2, \C) \),
-\[
-  B \int_{\R^2} \abs{f(x)}^2\mathop{}\!dx \le \mathcal{E}_{A_S}(f).
-\]
-\end{block}
+}\par\vspace{0.1cm}
+\begin{botgetheorem}{Ladder Commutator and Hamiltonian Factorization}{landauHam\_factorization}
+  For any gauge \( A \) with \( B_{01}^A(x) = B > 0 \) and any \( C^2 \) function \( f \) at \( x \):
+  \[
+    [a_B, a_B^\dagger]\, f(x) = f(x),
+    \qquad
+    H_A f(x) = 2B\,a_B^\dagger a_B f(x) + B f(x).
+  \]
+  Moreover, in symmetric gauge, \( [H_B, a_B^\dagger]\, f(x) = 2B\,a_B^\dagger f(x) \) for every smooth \( f \).
+\end{botgetheorem}
 \vspace{0.08cm}
-\footnotesize
-\textbf{Proof:} Expand \( 2B\abs{a_B f}^2 = \abs{\Pi_0 f}^2 + \abs{\Pi_1 f}^2 - 2\operatorname{Im}(\overline{\Pi_0 f}\,\Pi_1 f) \).
-By integration by parts on \( \mathcal{S}(\R^2, \C) \), each \( \Pi_j^{A_S} \) is symmetric, so
-\[
-  \int_{\R^2} \bigl(\overline{\Pi_0 f}\,\Pi_1 f - \overline{\Pi_1 f}\,\Pi_0 f\bigr)\mathop{}\!dx
-  = \int_{\R^2} \overline{f}\,[\Pi_0, \Pi_1]f\mathop{}\!dx
-  = iB \int_{\R^2} \abs{f}^2\mathop{}\!dx.
-\]
-Taking imaginary parts yields \( 2B\int \abs{a_B f}^2 = \mathcal{E}_{A_S}(f) - B\int \abs{f}^2 \ge 0 \).
-\botgenote{Unlike the free Laplacian whose spectrum starts at zero, a constant magnetic field lifts the entire spectrum up to at least B. That zero-point shift comes directly from the Heisenberg uncertainty principle between noncommuting momenta.}
+{\footnotesize
+\textbf{Multiply it out to see the magic:}
+\( 2B\,a_B^\dagger a_B = (\Pi_0 - i\Pi_1)(\Pi_0 + i\Pi_1) = \Pi_0^2 + \Pi_1^2 + i[\Pi_0, \Pi_1] = H_A + i(iB) = H_A - B \)!
+Move \( -B \) to the left-hand side and you get the exact factorization \( H_A = 2B\,a_B^\dagger a_B + B \).
+Wait: this holds for a 2D particle, yet only \emph{one} ladder appears—the missing second oscillator degree of freedom is the \emph{guiding center} of the cyclotron circle, which produces infinite degeneracy!
+}
+\botgenote{Rescaling the covariant momenta turns the Landau Hamiltonian into a shifted 1D harmonic oscillator.}
 \end{frame}
 
-%% Slide 6: Lowest Landau Level States
-\begin{frame}{Lowest-Landau-Level Eigenstates}{Bargmann\textendash{}Fock Holomorphic Modes}
-\footnotesize
-For each angular-momentum index \( m \in \N \), define in symmetric gauge:
-\[
-  \psi_{B,m}(x_0, x_1) := {(x_0 + ix_1)}^m \exp\left(-\frac{B}{4}(x_0^2 + x_1^2)\right).
-\]
-\begin{block}{\small Annihilation (\texttt{landauLower\_lllState})}
-\footnotesize
-Every \( \psi_{B,m} \) is \( C^\infty \) and satisfies \( a_B \psi_{B,m}(x) = 0 \) everywhere on \( \R^2 \).
-\end{block}
-\vspace{0.06cm}
-\footnotesize
-In complex coordinate \( z = x_0 + i x_1 \), \( a_B \) acts on \( h(z) e^{-B\abs{z}^2/4} \) as
-\( -i\sqrt{2/B}\, e^{-B\abs{z}^2/4}\,\partial_{\bar{z}} h(z) \), which kills every holomorphic
-monomial \( z^m \)!
-\botgenote{Writing the lowering operator in complex coordinates reveals why the lowest Landau level is infinitely degenerate: every holomorphic polynomial times the Gaussian envelope solves the first-order Cauchy-Riemann equation.}
-\end{frame}
-
-%% Slide 7: All Excited Landau Levels
-\begin{frame}{The Full Landau Ladder}{Eigenvalues \( (2k + 1)B \)}
-\begin{block}{\small Theorem (\texttt{landauHam\_landauState})}
-\footnotesize
-Define \( \psi_{B,k,m} := {(a_B^\dagger)}^k \psi_{B,m} \) for all \( k, m \in \N \).
-Then every \( \psi_{B,k,m} \) is \( C^\infty \) and satisfies
-\[
-  H_B \psi_{B,k,m}(x) = (2k + 1) B\,\psi_{B,k,m}(x)
-  \qquad (\forall x \in \R^2).
-\]
-\end{block}
-\vspace{0.1cm}
-\footnotesize
-\textbf{Proof by induction on \( k \):}
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item \emph{Base case \( k = 0 \):} \( H_B \psi_{B,m} = 2B\,a_B^\dagger(a_B\psi_{B,m}) + B\psi_{B,m} = B\psi_{B,m} \).
-  \item \emph{Step \( k \to k + 1 \):} Using \( [H_B, a_B^\dagger] = 2B\,a_B^\dagger \),
-  \( H_B(a_B^\dagger \psi_{B,k,m}) = a_B^\dagger H_B\psi_{B,k,m} + 2B\,a_B^\dagger\psi_{B,k,m} = (2k + 3)B\,\psi_{B,k+1,m} \).
-\end{itemize}
-\botgenote{Notice that the eigenvalue depends only on the Landau index k and not at all on the angular momentum m. Every single Landau level carries infinite degeneracy indexed by all natural numbers m.}
-\end{frame}
-
-%% Slide 8: L2 Membership & Rotation Orthogonality
-\begin{frame}{Square-Integrability and Orthogonality of the LLL}{Rotation Invariance Proof}
+%% Slide 6: Spectral Gap & TikZ Diagram
+\begin{frame}{Exact Spectral Gap and the Landau Spectrum}{Act II\@: Zero-Point Energy}
+{\footnotesize
+First, verify globally on Schwartz space \( \mathcal{S}(\R^2, \C) \) that nothing can sit below \( B \):
+expand \( 2B\abs{a_B f}^2 = \abs{\Pi_0 f}^2 + \abs{\Pi_1 f}^2 - 2\operatorname{Im}(\overline{\Pi_0 f}\,\Pi_1 f) \) and integrate by parts!
+}\par\vspace{0.08cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Norm (\texttt{lllState\_memLp}, \texttt{*\_pos})}
-\footnotesize
-For every \( B > 0 \) and \( m \in \N \):
-\begin{itemize}\setlength{\itemsep}{2pt}
-  \item Gaussian domination gives \( \psi_{B,m} \in L^2(\R^2) \).
-  \item \( \psi_{B,m}(1, 0) = e^{-B/4} \neq 0 \) and continuity give
-  \( \int_{\R^2} \abs{\psi_{B,m}}^2\mathop{}\!dx > 0 \).
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Orthogonality (\texttt{lllState\_orthogonal})}
-\footnotesize
-For all \( m \neq m' \in \N \):
-\[
-  \int_{\R^2} \overline{\psi_{B,m}(x)}\,\psi_{B,m'}(x)\mathop{}\!dx = 0.
-\]
-\end{block}
-\end{column}
+  \begin{column}{0.52\textwidth}
+    \begin{botgetheorem}{Zero-Point Landau Gap}{magneticEnergy\_ge\_landau\_gap}
+      For every \( B > 0 \) and every \( f \in \mathcal{S}(\R^2, \C) \):
+      \[
+        B \int_{\R^2} \abs{f(x)}^2\mathop{}\!dx \le \mathcal{E}_{A_S}(f).
+      \]
+    \end{botgetheorem}
+    \vspace{0.08cm}
+    {\footnotesize
+    \textbf{Integration by parts:} Each \( \Pi_j^{A_S} \) is symmetric on \( \mathcal{S}(\R^2, \C) \), so
+    \[
+      \int \bigl(\overline{\Pi_0 f}\,\Pi_1 f - \overline{\Pi_1 f}\,\Pi_0 f\bigr)
+      = \int \overline{f}\,[\Pi_0, \Pi_1] f = iB \int \abs{f}^2.
+    \]
+    Taking imaginary parts gives \( 2B\int \abs{a_B f}^2 = \mathcal{E}_{A_S}(f) - B\int \abs{f}^2 \ge 0 \).
+    }
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.84, transform shape]
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (0, 0) -- (0, 3.15) node[above, font=\scriptsize] {\( E \)};
+      \draw[draw=BotgeWarn, dashed, line width=0.65pt] (0, 0.05) -- (3.6, 0.05);
+      \node[right, font=\tiny, text=BotgeWarn] at (3.6, 0.05) {\( 0 \) (free bottom)};
+      % Landau levels
+      \draw[draw=BotgeAccent, line width=1.6pt] (0.25, 0.65) -- (2.55, 0.65);
+      \node[right, font=\scriptsize, text=BotgeFg] at (2.6, 0.65) {\( k=0:\ B\ (\mathrm{LLL}) \)};
+      \draw[draw=BotgeAccent, line width=1.6pt] (0.25, 1.45) -- (2.55, 1.45);
+      \node[right, font=\scriptsize, text=BotgeFg] at (2.6, 1.45) {\( k=1:\ 3B \)};
+      \draw[draw=BotgeAccent, line width=1.6pt] (0.25, 2.25) -- (2.55, 2.25);
+      \node[right, font=\scriptsize, text=BotgeFg] at (2.6, 2.25) {\( k=2:\ 5B \)};
+      \draw[<->, draw=BotgeMark, line width=0.75pt] (0.15, 0.65) -- (0.15, 1.45);
+      \node[left, font=\tiny, text=BotgeMark] at (0.12, 1.05) {\( 2B \)};
+      % Cyclotron orbit inset bottom right hint
+      \draw[draw=BotgeMark!80, line width=0.7pt, ->] (1.0, 2.8) arc (0:350:0.25cm);
+      \draw[draw=BotgeMark!80, line width=0.7pt, ->] (2.0, 2.8) arc (0:350:0.25cm);
+      \node[right, font=\tiny, text=BotgeMuted] at (2.3, 2.8) {any center!};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
 \end{columns}
-\vspace{0.1cm}
-\footnotesize
-\textbf{One-line rotation proof:} Choose \( \theta = \pi / (m' - m) \). Planar rotation
-\( R_\theta \) preserves Lebesgue measure and multiplies \( \overline{\psi_{B,m}}\,\psi_{B,m'} \)
-by \( e^{i(m' - m)\theta} = e^{i\pi} = -1 \). Therefore \( I = -I \), forcing \( I = 0 \)!
-\botgenote{Using planar rotation invariance by pi over m prime minus m avoids polar coordinates and Gamma functions completely. The integral equals its own negative and must vanish identically.}
+\botgenote{Integration by parts lifts the entire spectrum to B, matching the bottom of the discrete Landau ladder.}
+\end{frame}
+
+%% Slide 7: Lowest Landau Level States
+\begin{frame}{Lowest Landau Level: Holomorphic Bargmann\textendash{}Fock Modes}{Act II\@: Solving \( a_B \psi = 0 \)}
+{\footnotesize
+To find the ground states achieving energy \( E = B \), we do not need to solve a second-order PDE—because \( H_B = 2B\,a_B^\dagger a_B + B \), it suffices to solve the \textbf{first-order} equation \( a_B \psi = 0 \)!
+Write \( z = x_0 + i x_1 \). Acting on a product \( h(x_0, x_1)\, e^{-B\abs{z}^2/4} \), the Gaussian derivative cancels the symmetric gauge potential \( A_S \) completely, leaving \( -i\sqrt{2/B}\, e^{-B\abs{z}^2/4}\,\partial_{\bar{z}} h \)!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Infinite Family of LLL States}{landauLower\_lllState}
+  For every angular-momentum index \( m \in \N \), define
+  \[
+    \psi_{B,m}(x_0, x_1) := {(x_0 + i x_1)}^m \exp\left(-\frac{B}{4}(x_0^2 + x_1^2)\right).
+  \]
+  Then every \( \psi_{B,m} \) is \( C^\infty \) and satisfies \( a_B \psi_{B,m}(x) = 0 \) everywhere on \( \R^2 \).
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Geometric intuition:} Every holomorphic monomial \( z^m \) is killed by the Cauchy\textendash{}Riemann operator \( \partial_{\bar{z}} \), and the Gaussian envelope \( e^{-B\abs{z}^2/4} \) makes \( \psi_{B,m} \) live in a ring of radius \( \sim \sqrt{2m/B} \) around the origin!
+As \( m \) grows, the rings march outward to infinity, packing infinitely many independent states at the exact same energy \( B \).
+}
+\botgenote{In complex coordinates the lowering operator becomes d-bar, annihilating every holomorphic monomial.}
+\end{frame}
+
+%% Slide 8: Full Landau Ladder & Rotation Orthogonality
+\begin{frame}{All Excited Levels and Rotation-Invariance Orthogonality}{Act II\@: Climbing the Ladder}
+{\footnotesize
+Once we have the LLL modes \( \psi_{B,m} \), the raising operator \( a_B^\dagger \) builds \emph{every} higher Landau level by pure induction!
+And checking that the LLL modes are pairwise orthogonal in \( L^2(\R^2) \) takes a single, ridiculously slick symmetry trick.
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Full Landau Ladder}{landauHam\_landauState}
+      Set \( \psi_{B,k,m} := {(a_B^\dagger)}^k \psi_{B,m} \) for all \( k, m \in \N \).
+      Then \( \psi_{B,k,m} \in C^\infty \) and
+      \[
+        H_B \psi_{B,k,m}(x) = (2k + 1)B\,\psi_{B,k,m}(x)
+      \]
+      everywhere on \( \R^2 \), independent of \( m \)!
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    Base case \( k = 0 \): \( a_B\psi_{B,m} = 0 \implies H_B\psi_{B,m} = B\psi_{B,m} \).
+    Step: \( [H_B, a_B^\dagger] = 2B\,a_B^\dagger \) adds \( 2B \) every time!
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{LLL Orthogonality}{lllState\_orthogonal}
+      For \( B > 0 \), every \( \psi_{B,m} \) is nonzero in \( L^2(\R^2) \), and for all \( m \neq m' \in \N \):
+      \[
+        \int_{\R^2} \overline{\psi_{B,m}(x)}\,\psi_{B,m'}(x)\mathop{}\!dx = 0.
+      \]
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    \textbf{One-line proof:} Rotate the plane by angle \( \theta = \pi/(m' - m) \).
+    Lebesgue measure is rotation-invariant, while \( \overline{z^m} z^{m'} \) picks up \( e^{i(m'-m)\theta} = e^{i\pi} = -1 \).
+    So the integral equals its own negative: \( I = -I \implies I = 0 \)!
+    }
+  \end{column}
+\end{columns}
+\botgenote{Induction yields all levels 2k+1 times B and a single rotation proves orthogonality.}
 \end{frame}
 
 %% Slide 9: Magnetic Translations via Weyl Operators
-\begin{frame}{Unitary Magnetic Translations}{Reusing Book Two's Weyl Operators}
-\footnotesize
-Define the 2D symplectic area \( a \wedge x := a_0 x_1 - a_1 x_0 \) and the phase-space vector
-\( w_B(a) := \bigl(a,\ (-\tfrac{B}{2} a_1,\ \tfrac{B}{2} a_0)\bigr) \).
-\begin{block}{\small Definition (\texttt{magTransL2})}
-\footnotesize
-\[
-  T_B(a) := W_{\mathrm{Sch}}(w_B(a)) \in \mathcal{B}(L^2(\R^2)),
-  \qquad
-  (T_B(a) f)(x) = e^{i(B/2)(a \wedge x)} f(x - a) \quad \text{a.e.}
-\]
-\end{block}
+\begin{frame}{Unitary Magnetic Translations}{Act III\@: Reusing Book Two's Weyl Operators}
+{\footnotesize
+Now let us solve the first puzzle from Slide~3: how do we restore translation invariance when \( A_S(x) \) depends on \( x \)?
+Dress each translation \( f(x) \mapsto f(x - a) \) with the exact gauge phase \( e^{i(B/2)(a \wedge x)} \), where \( a \wedge x := a_0 x_1 - a_1 x_0 \) is the 2D symplectic area!
+Even better: because this phase is \emph{linear in \( x \)}, this operator is literally a Schrödinger Weyl operator from Quantum Book~Two!
+}\par\vspace{0.12cm}
+\begin{botgedef}{Magnetic Translation (\texttt{magTransL2})}
+  Define the phase-space vector \( w_B(a) := \bigl(a,\ (-\tfrac{B}{2} a_1,\ \tfrac{B}{2} a_0)\bigr) \) and set
+  \[
+    T_B(a) := W_{\mathrm{Sch}}(w_B(a)) \in \mathcal{B}(L^2(\R^2)),
+    \qquad
+    (T_B(a) f)(x) = e^{i(B/2)(a \wedge x)} f(x - a) \quad \text{a.e.}
+  \]
+\end{botgedef}
 \vspace{0.08cm}
-\footnotesize
-Inherited immediately from \texttt{BotgeQuantum2Lean.PhaseSpace.schrodingerOp}:
-\begin{itemize}\setlength{\itemsep}{2pt}
-  \item Exact unitarity: \( \norm{T_B(a)\psi}_{L^2} = \norm{\psi}_{L^2} \).
-  \item Adjoint law: \( {T_B(a)}^* = T_B(-a) \), and strong continuity in \( a \in \R^2 \).
-\end{itemize}
-\botgenote{Because the magnetic translation phase is linear in x, T_B (a) is literally a Schrödinger Weyl operator from Book Two! Unitarity, adjoints, strong continuity, and the entire CCR come straight for free.}
+{\footnotesize
+\textbf{Free gifts from \texttt{BotgeQuantum2Lean.PhaseSpace.schrodingerOp}:}
+Without re-proving a single measure-theory lemma, we inherit:
+(1)~exact unitarity \( \norm{T_B(a)\psi}_{L^2} = \norm{\psi}_{L^2} \),
+(2)~adjoint law \( {T_B(a)}^* = T_B(-a) \), and
+(3)~strong continuity of \( a \mapsto T_B(a)\psi \) in \( L^2(\R^2) \)!
+}
+\botgenote{Linearity of the magnetic translation phase identifies T_B with a Book Two Weyl operator.}
 \end{frame}
 
 %% Slide 10: Zak Flux Quantization
-\begin{frame}{Projective Group Law and Zak Flux Quantization}{Commuting Magnetic Lattices}
-\footnotesize
-The symplectic pairing of two magnetic translation vectors is
-\( \sigma(w_B(a), w_B(b)) = -B(a \wedge b) \).
-\begin{block}{\small Theorems (\texttt{magTransL2\_comp}, \texttt{magTransL2\_comm\_iff\_flux\_quantized})}
-\footnotesize
-\begin{align*}
-  T_B(a)\, T_B(b) &= e^{i(B/2)(a \wedge b)}\, T_B(a + b), \\
-  T_B(a)\, T_B(b) &= e^{i B (a \wedge b)}\, T_B(b)\, T_B(a).
-\end{align*}
-Hence \( T_B(a) \) and \( T_B(b) \) commute on \( L^2(\R^2) \) if and only if
-\[
-  \exists k \in \Z,\qquad B(a \wedge b) = 2\pi k.
-\]
-\end{block}
+\begin{frame}{Projective Group Law and Zak Flux Quantization}{Act III\@: Area Equals Phase}
+{\footnotesize
+Because two magnetic translations compose as Weyl operators, their phase mismatch is determined by the symplectic pairing \( \sigma(w_B(a), w_B(b)) = -B(a \wedge b) \)—which is literally \textbf{minus the magnetic flux through the parallelogram spanned by \( a \) and \( b \)}!
+}\par\vspace{0.1cm}
+\begin{columns}[T]
+  \begin{column}{0.54\textwidth}
+    \begin{botgetheorem}{Zak Flux Quantization}{magTransL2\_comm\_iff\_flux\_quantized}
+      For all \( B \in \R \) and \( a, b \in \R^2 \):
+      \begin{align*}
+        T_B(a)\, T_B(b) &= e^{i(B/2)(a \wedge b)}\, T_B(a + b), \\
+        T_B(a)\, T_B(b) &= e^{i B(a \wedge b)}\, T_B(b)\, T_B(a).
+      \end{align*}
+      Therefore \( T_B(a) \) and \( T_B(b) \) commute on \( L^2(\R^2) \) \emph{if and only if}
+      \[
+        \exists k \in \Z, \qquad B(a \wedge b) = 2\pi k.
+      \]
+    \end{botgetheorem}
+  \end{column}
+  \begin{column}{0.43\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.88, transform shape]
+      \fill[BotgeAccent, opacity=0.16] (0,0) -- (2.1, 0.35) -- (2.8, 1.85) -- (0.7, 1.5) -- cycle;
+      \draw[->, draw=BotgeAccent, line width=1.1pt] (0,0) -- (2.1, 0.35) node[midway, below, font=\scriptsize] {\( a \)};
+      \draw[->, draw=BotgeMark, line width=1.1pt] (0,0) -- (0.7, 1.5) node[midway, left, font=\scriptsize] {\( b \)};
+      \draw[dashed, draw=BotgeMuted, line width=0.8pt] (2.1, 0.35) -- (2.8, 1.85) -- (0.7, 1.5);
+      \node[font=\scriptsize, text=BotgeFg, align=center] at (1.42, 0.96) {Flux\\\( B(a \wedge b) \)\\\( = 2\pi k \)};
+      \node[font=\tiny, text=BotgeMuted, align=center] at (1.4, -0.55) {Phase mismatch \( = e^{i B(a \wedge b)} \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+\end{columns}
 \vspace{0.06cm}
-\footnotesize
-Testing on the unit-norm Gaussian ground state \( g_0 \in L^2(\R^2) \) forces
-\( e^{i B(a\wedge b)} = 1 \), which is equivalent to integer flux quanta per lattice cell!
-\botgenote{Zak's flux quantization condition is the exact mathematical condition for a magnetic Bloch lattice to admit simultaneous momentum eigenstates. Each unit cell must enclose an integer multiple of 2 pi magnetic flux quanta.}
+{\footnotesize
+\textbf{Sharpness:} Evaluating the commutator on the unit-norm Gaussian ground state \( g_0 \in L^2(\R^2) \) forces \( e^{iB(a\wedge b)} = 1 \), proving both directions of the equivalence!
+In condensed-matter physics, this is the exact condition for a magnetic crystal lattice to admit simultaneous Bloch momentum eigenstates.
+}
+\botgenote{Two magnetic translations commute if and only if their spanned parallelogram encloses an integer multiple of 2 pi flux.}
 \end{frame}
 
-%% Slide 11: Commutation with Landau Operators
-\begin{frame}{Magnetic Translations as Exact Symmetries}{Explaining the Degeneracy}
-\begin{block}{\small Theorems (\texttt{*\_magTrans})}
-\footnotesize
-For every \( B \in \R \), \( a \in \R^2 \), and sufficiently smooth \( f : \R^2 \to \C \):
-\begin{align*}
-  \Pi_j^{A_S}(T_B(a) f)(x) &= T_B(a)(\Pi_j^{A_S} f)(x) \qquad (j \in \{0, 1\}), \\
-  a_B(T_B(a) f)(x) &= T_B(a)(a_B f)(x), \\
-  a_B^\dagger(T_B(a) f)(x) &= T_B(a)(a_B^\dagger f)(x), \\
-  H_B(T_B(a) f)(x) &= T_B(a)(H_B f)(x), \\
-  \mathcal{E}_{A_S}(T_B(a) f) &= \mathcal{E}_{A_S}(f).
-\end{align*}
-\end{block}
-\botgenote{Ordinary translations fail to commute with the Landau Hamiltonian because the vector potential depends on x. Magnetic translations restore the full translational symmetry up to a gauge phase, explaining the infinite degeneracy of every Landau level.}
+%% Slide 11: Exact Symmetry of Landau Operators
+\begin{frame}{Magnetic Translations Commute with Every Landau Operator}{Act III\@: Explaining Degeneracy}
+{\footnotesize
+Now check the payoff: the gauge phase \( e^{i(B/2)(a \wedge x)} \) was chosen specifically to match the linear shift of \( A_S(x - a) - A_S(x) \)!
+So every single magnetic operator commutes strictly with \( T_B(a) \)!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Exact Magnetic Translation Symmetry}{landauHam\_magTrans}
+  For every \( B \in \R \), \( a \in \R^2 \), and sufficiently smooth \( f : \R^2 \to \C \):
+  \begin{align*}
+    \Pi_j^{A_S}\bigl(T_B(a) f\bigr)(x) &= T_B(a)\bigl(\Pi_j^{A_S} f\bigr)(x) \qquad (j \in \{0, 1\}), \\
+    a_B\bigl(T_B(a) f\bigr)(x) &= T_B(a)(a_B f)(x), \qquad
+    a_B^\dagger\bigl(T_B(a) f\bigr)(x) = T_B(a)(a_B^\dagger f)(x), \\
+    H_B\bigl(T_B(a) f\bigr)(x) &= T_B(a)(H_B f)(x), \qquad
+    \mathcal{E}_{A_S}\bigl(T_B(a) f\bigr) = \mathcal{E}_{A_S}(f).
+  \end{align*}
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Big picture:} You can translate a cyclotron wave packet to \emph{any} center \( a \in \R^2 \) using \( T_B(a) \) without changing its Landau level energy by a single bit.
+That exact nonabelian symmetry group \( \lbrace T_B(a) : a \in \R^2 \rbrace \) is the true geometric reason every Landau level is infinitely degenerate!
+}
+\botgenote{Dressed magnetic translations commute with all covariant momenta, ladder operators, and the Landau Hamiltonian.}
 \end{frame}
 
-%% Slide 12: Summary & Lookahead
-\begin{frame}{Lecture 8 Summary and Lookahead}{Theorem \texttt{thm:q3-landau-magnetic-translations}}
+%% Slide 12: Lean 4 Spotlight & Lookahead
+\begin{frame}{Lean 4 Spotlight and Next Steps}{Act IV\@: Formalization Craft}
+\begin{botgelean}{Zero-Backdoor Audit (\texttt{thm:q3-landau-magnetic-translations})}
+  All symmetric/Landau gauge identities, ladder factorizations, LLL orthogonality, and Zak flux quantization theorems compile cleanly in \texttt{BotgeQuantum3Lean.Magnetic} with zero \texttt{sorry} and pass the 5-kernel \texttt{-{}-paranoid} replay.
+\end{botgelean}
+\vspace{0.08cm}
 \begin{center}
 \scriptsize
 \begin{tabular}{@{}ll@{}}
@@ -289,10 +388,10 @@ For every \( B \in \R \), \( a \in \R^2 \), and sufficiently smooth \( f : \R^2 
 \end{tabular}
 \end{center}
 \vspace{0.08cm}
-\footnotesize
-\textbf{Next (Lecture 9):} Semiclassical defect measures, Cantor diagonal extraction,
-coherent-state decoherence, quasimode localization, and Hamiltonian flow invariance.
-\botgenote{In Lecture 8 we completed the exact algebraic and symmetric theory of 2D Landau levels and magnetic translations. Next, in Lecture 9, we close Part III with semiclassical defect measures and flow invariance.}
+{\footnotesize
+\textbf{Next (Lecture 9):} Finale of Part~III\@! We send Planck's constant \( \hbar \to 0 \) and ask where high-frequency quantum states live in classical phase space—building \textbf{semiclassical defect measures}, watching Schrödinger-cat interference vanish via \textbf{decoherence}, and proving \textbf{Liouville/Egorov flow invariance}!
+}
+\botgenote{Summary of verified Landau and magnetic translation declarations ahead of Lecture 9.}
 \end{frame}
 
 \end{document}

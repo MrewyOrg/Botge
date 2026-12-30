@@ -37,245 +37,335 @@
 %% Slide 1: Title
 \begin{frame}[plain]
 \titlepage\relax
-\botgenote{Welcome to Lecture 6, the finale of Part II of Quantum Book Three. Today we combine the kinetic Lieb-Thirring inequality from Lecture 4 and the Thomas-Fermi Legendre bound from Lecture 5 with Onsager's Gaussian Coulomb splitting to prove the extensive stability of matter.}
+\botgenote{Lecture 6 closes Part II by proving the extensive stability of ordinary matter.}
 \end{frame}
 
 %% Slide 2: Lecture Roadmap
-\begin{frame}{Assembling Stability of Matter}{Lecture Roadmap}
+\begin{frame}{Assembling Stability of Matter}{Introduction}
+{\footnotesize
+Today is the payoff of Part~II\@.
+When two identical bricks touch on a table, they do not implode in a flash of gamma rays, and they do not release infinite binding energy.
+Mathematically, that everyday miracle is called \textbf{stability of the second kind}: the ground-state energy of \( N \) electrons and \( K \) nuclei is bounded below by \( -C_{\mathrm{stab}}(N + K) \), uniformly in \( N \), \( K \), and \emph{all} nuclear positions \( R_1, \dots, R_K \).
+}\par\vspace{0.14cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Coulomb Splitting (\texttt{TellerNoBinding.lean})}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Error-function split \( 1/r = s_a(r) + w_a(r) \).
-  \item Finite self-value \( s_a(0) = 2\sqrt{a/\pi} \).
-  \item Short-range decay \( w_a(r) \le e^{-ar^2}/r \).
-  \item Positive-definiteness of \( s_a(\abs{R_j - R_k}) \).
-  \item Onsager bound \& Teller no-binding.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Stability (\texttt{StabilityOfMatter.lean})}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item First-kind atomic stability: \( H_Z \ge -Z^2 \).
-  \item Second-kind bound via LT + Onsager + TF\@.
-  \item Uniform extensive bound \( E_{\mathrm{tot}} \ge -C_{\mathrm{stab}}(N + K) \).
-  \item Exact \( a^{-1/4} \) scaling of the residual.
-  \item Negative-energy witness vs.\ bosons.
-\end{itemize}
-\end{block}
-\end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Step 1: Coulomb Splitting}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Error-function split \( 1/r = s_a(r) + w_a(r) \).
+        \item Finite self-energy \( s_a(0) = 2\sqrt{a/\pi} \).
+        \item Gaussian tail \( w_a(r) \le e^{-ar^2}/r \).
+        \item Positive-definiteness of \( s_a \) yields Onsager's lemma.
+        \item Teller no-binding inequality for neutral subsystems.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Step 2: Extensive Bound}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Contrast first-kind (\( H_Z \ge -Z^2 \)) vs.\ second-kind.
+        \item Snap LT (L4) + Onsager + TF (L5) in one line.
+        \item Exact \( a^{-1/4} \) scaling of \( \int w_a^{5/2} \).
+        \item Linear bound \( E_{\mathrm{tot}} \ge -C_{\mathrm{stab}}(N + K) \).
+        \item Negative-energy witness contrasting bosonic collapse.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
 \end{columns}
-\botgenote{Why do macroscopic solids neither implode nor release infinite energy when two bricks touch? The answer is stability of the second kind: the ground-state energy is bounded below by a negative constant times the total number of particles N plus K.}
+\botgenote{Roadmap combining Coulomb splitting, Teller no-binding, and the stability assembly.}
 \end{frame}
 
-%% Slide 3: Error-Function Splitting of 1/r
-\begin{frame}{Gaussian\textendash{}Error-Function Splitting of \texorpdfstring{\( 1/r \)}{1/r}}{Separating Long and Short Ranges}
-\footnotesize
-Splitting the Gaussian\textendash{}Laplace integral from Lecture 5 at \( t = \sqrt{a} \) (\( a > 0 \)) gives:
-\begin{align*}
-  s_a(r) &:= \frac{2}{\sqrt{\pi}} \int_0^{\sqrt{a}} e^{-r^2 t^2}\mathop{}\!dt = \frac{\operatorname{erf}(\sqrt{a}\,r)}{r}, \\
-  w_a(r) &:= \frac{2}{\sqrt{\pi}} \int_{\sqrt{a}}^{\infty} e^{-r^2 t^2}\mathop{}\!dt = \frac{\operatorname{erfc}(\sqrt{a}\,r)}{r}.
-\end{align*}
-\begin{block}{\small Exact Properties (\texttt{smearedCoulomb\_*})}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2pt}
-  \item Exact split: \( r^{-1} = s_a(r) + w_a(r) \) for all \( a > 0 \), \( r > 0 \).
-  \item Finite self-value: \( s_a(0) = 2\sqrt{a/\pi} \), and \( 0 \le s_a(r) \le 2\sqrt{a/\pi} \) for all \( r \in \R \).
-\end{itemize}
-\end{block}
-\botgenote{Unlike the raw Coulomb potential which blows up at zero, the smeared potential s_a stays bounded everywhere and takes the exact finite self-energy value two times the square root of a over pi at the origin.}
-\end{frame}
-
-%% Slide 4: Exponential Decay of the Residual
-\begin{frame}{Short-Range Decay of the Coulomb Residual}{Exponential Bound}
-\begin{block}{\small Lemma (\texttt{coulombResidual\_le\_exp})}
-\footnotesize
-For every \( a > 0 \) and \( r > 0 \),
-\[
-  0 \le w_a(r) \le \frac{e^{-a r^2}}{r}.
-\]
-\end{block}
-\vspace{0.1cm}
-\footnotesize
-\textbf{Proof:} For \( t \ge \sqrt{a} \), we have
-\( t^2 = a + (t^2 - a) \ge a + {(t - \sqrt{a})}^2 \).
-Hence
-\[
-  \int_{\sqrt{a}}^{\infty} e^{-r^2 t^2}\mathop{}\!dt
-  \le e^{-a r^2} \int_{\sqrt{a}}^{\infty} e^{-r^2 {(t - \sqrt{a})}^2}\mathop{}\!dt
-  = e^{-a r^2} \cdot \frac{\sqrt{\pi}}{2r}.
-\]
-Multiplying by \( 2/\sqrt{\pi} \) yields the exact Gaussian-damped Coulomb bound.
-\botgenote{Because the residual decays like a Gaussian at large distances, distant nuclei barely feel each other's short-range residual potentials. At the same time, it stays integrable to the five-halves power near the origin.}
-\end{frame}
-
-%% Slide 5: Positive-Definiteness of s_a
-\begin{frame}{Positive-Definiteness of the Smeared Coulomb Kernel}{All-Charge Positivity}
-\begin{block}{\small Theorem (\texttt{smearedCoulomb\_pd\_finset})}
-\footnotesize
-For every \( a > 0 \), signed charges \( q_1, \dots, q_K \in \R \), and positions
-\( R_1, \dots, R_K \in \R^3 \),
-\[
-  \sum_{j=1}^K \sum_{k=1}^K q_j q_k \, s_a(\abs{R_j - R_k}) \ge 0.
-\]
-\end{block}
+%% Slide 3: Failure Mode — First Kind vs Second Kind
+\begin{frame}{The Paradox: First-Kind vs.\ Second-Kind Stability}{Act I\@: Motivation \& Failure Mode}
+{\footnotesize
+Do not confuse two wildly different mathematical statements that both sound like ``matter does not collapse''.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{First-Kind Stability Is Not Enough}
+      \emph{Stability of the first kind} merely says that for fixed \( N, K \), the Hamiltonian is bounded below: \( E(N, K) > -\infty \).
+      Wait: if \( E(N, N) = -c N^2 \), then a single finite crystal is stable, yet combining two bricks of \( N \) atoms each releases energy
+      \[
+        E(2N, 2N) - 2 E(N, N) = -2c N^2 \approx -10^{46}\ \text{units!}
+      \]
+      Ordinary chemistry requires \emph{extensivity}: \( E(N, K) \ge -C_{\mathrm{stab}}(N + K) \).
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{The Singularity\textendash{}Long-Range Trap}
+      The full Coulomb interaction \( V_{ee} + V_{nn} - V_{ne} \) is doubly hostile:
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item At \emph{short range}, \( -Z_k/\abs{x_i - R_k} \to -\infty \).
+        \item At \emph{long range}, \( \sum_{i,k} -Z_k/\abs{x_i - R_k} \) decays too slowly to be integrable.
+      \end{itemize}
+      Naive Hardy bounds beat the singularity one nucleus at a time, leaving a constant growing superlinearly in \( N \) and \( K \).
+    \end{botgefailure}
+  \end{column}
+\end{columns}
 \vspace{0.12cm}
-\footnotesize
-\textbf{Proof:} Exchange the finite double sum with \( \int_0^{\sqrt{a}} \mathop{}\!dt \):
+{\footnotesize
+\textbf{Dyson\textendash{}Lenard (1967) and Lieb\textendash{}Thirring (1975):} To defeat both scales simultaneously, split the Coulomb kernel \( 1/r \) into a smooth \emph{long-range} piece controlled by positive-definiteness (screening!) and a rapidly decaying \emph{short-range} piece controlled by the fermionic \( \rho^{5/3} \) kinetic bound.
+}
+\botgenote{First-kind stability allows catastrophic superlinear energy release when two macroscopic samples combine.}
+\end{frame}
+
+%% Slide 4: Error-Function Splitting + TikZ Plot
+\begin{frame}{Gaussian\textendash{}Error-Function Splitting of \texorpdfstring{\( 1/r \)}{1/r}}{Act II\@: Separating Long and Short Ranges}
+{\footnotesize
+Take the exact Gaussian\textendash{}Laplace integral \( r^{-1} = \frac{2}{\sqrt{\pi}}\int_0^\infty e^{-r^2 t^2}\mathop{}\!dt \) from Lecture~5 and slice the integration domain cleanly at \( t = \sqrt{a} \) (\( a > 0 \)):
 \[
-  \sum_{j,k} q_j q_k s_a(\abs{R_j - R_k})
-  = \frac{2}{\sqrt{\pi}} \int_0^{\sqrt{a}}
-      \left(\sum_{j,k} q_j q_k e^{-t^2 \abs{R_j - R_k}^2}\right)\mathop{}\!dt \ge 0,
+  s_a(r) := \frac{2}{\sqrt{\pi}} \int_0^{\sqrt{a}} e^{-r^2 t^2}\mathop{}\!dt = \frac{\operatorname{erf}(\sqrt{a}\,r)}{r},
+  \qquad
+  w_a(r) := \frac{2}{\sqrt{\pi}} \int_{\sqrt{a}}^{\infty} e^{-r^2 t^2}\mathop{}\!dt = \frac{\operatorname{erfc}(\sqrt{a}\,r)}{r}.
 \]
-since the inner sum is nonnegative for every \( t > 0 \) by \texttt{gaussian\_kernel\_pd\_finset}.
-\botgenote{Notice that this holds for arbitrary real charges q_j, positive and negative alike. We are about to feed both the electrons with charge minus one and the nuclei with charges plus Z_k into this single quadratic form.}
+}\par\vspace{0.08cm}
+\begin{columns}[T]
+  \begin{column}{0.50\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.86, transform shape]
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (-0.15, 0) -- (4.35, 0) node[right, font=\scriptsize] {\( r \)};
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (0, -0.15) -- (0, 2.85) node[above, font=\scriptsize] {\( \text{potential} \)};
+      \draw[draw=BotgeFg!60, dashed, line width=0.85pt, domain=0.37:4.1, samples=55]
+        plot (\x, {1.0/\x});
+      \node[above right, font=\tiny, text=BotgeFg!80] at (0.40, 2.25) {\( 1/r \)};
+      \draw[draw=BotgeAccent, line width=1.2pt, smooth]
+        plot coordinates {(0,1.13) (0.3,1.09) (0.6,1.00) (1.0,0.84) (1.5,0.64) (2.0,0.50) (2.8,0.36) (4.0,0.25)};
+      \node[right, font=\scriptsize, text=BotgeAccent] at (2.8, 0.56) {\( s_a(r) \) (long range)};
+      \draw[draw=BotgeWarn, line width=1.15pt, domain=0.39:3.4, samples=55]
+        plot (\x, {exp(-\x*\x)/\x});
+      \node[right, font=\scriptsize, text=BotgeWarn] at (1.28, 0.44) {\( w_a(r) \)};
+      \fill[BotgeAccent] (0, 1.13) circle (1.8pt);
+      \node[left, font=\tiny, text=BotgeAccent] at (-0.02, 1.13) {\( 2\sqrt{a/\pi} \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.47\textwidth}
+    \begin{botgedef}{Exact Properties (\texttt{smearedCoulomb\_*})}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{Exact split:} \( r^{-1} = s_a(r) + w_a(r) \) for all \( a > 0 \), \( r > 0 \).
+        \item \textbf{No origin blow-up:} \( s_a(0) = 2\sqrt{a/\pi} \), and \( 0 \le s_a(r) \le 2\sqrt{a/\pi} \) for every \( r \in \R \).
+        \item \textbf{Physical picture:} \( s_a(r) \) is the potential of a Gaussian charge ball of width \( a^{-1/2} \); \( w_a(r) \) is the leftover spike right near \( r = 0 \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Splitting the Laplace integral at square root of a separates the finite smeared core from the short-range spike.}
+\end{frame}
+
+%% Slide 5: Short-Range Decay & Positive-Definiteness
+\begin{frame}{Gaussian Tail Decay and Smeared Positivity}{Act II\@: Two Exact Kernel Lemmas}
+{\scriptsize
+Our two pieces each inherit one superpower from the Gaussian integral representation:
+\( w_a \) dies off like a Gaussian at infinity, and \( s_a \) is positive-definite for \emph{arbitrary signed} charges!
+}\par\vspace{0.06cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Short-Range Decay}{coulombResidual\_le\_exp}
+      For \( a > 0 \) and \( r > 0 \), \( 0 \le w_a(r) \le e^{-a r^2}/r \).
+    \end{botgetheorem}
+    \vspace{0.04cm}
+    {\scriptsize
+    \textbf{Proof:} For \( t \ge \sqrt{a} \), \( t^2 = a + (t^2 - a) \ge a + {(t - \sqrt{a})}^2 \).
+    Pull out \( e^{-ar^2} \) and shift the Gaussian integral:
+    \( \int_{\sqrt{a}}^\infty e^{-r^2{(t-\sqrt{a})}^2}\mathop{}\!dt = \sqrt{\pi}/(2r) \).
+    The prefactor \( 2/\sqrt{\pi} \) cancels cleanly!
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Smeared Positivity}{smearedCoulomb\_pd\_finset}
+      For \( a > 0 \), \( q_j \in \R \), and \( R_j \in \R^3 \),
+      \[
+        \sum_{j,k=1}^K q_j q_k \, s_a(\abs{R_j - R_k}) \ge 0.
+      \]
+    \end{botgetheorem}
+    \vspace{0.04cm}
+    {\scriptsize
+    \textbf{Proof:} Swap the finite sum inside \( \int_0^{\sqrt{a}} \mathop{}\!dt \):
+    \( \frac{2}{\sqrt{\pi}} \int_0^{\sqrt{a}} \bigl(\sum_{j,k} q_j q_k e^{-t^2\abs{R_j-R_k}^2}\bigr)\mathop{}\!dt \ge 0 \)
+    by \texttt{gaussian\_kernel\_pd\_finset} from Lecture~5!
+    }
+  \end{column}
+\end{columns}
+\botgenote{The residual decays like a Gaussian while the smeared core stays positive-definite for all signed charges.}
 \end{frame}
 
 %% Slide 6: Onsager's Lemma
-\begin{frame}{Onsager's Gaussian\textendash{}Coulomb Lower Bound}{Removing Long-Range Attraction}
-\begin{block}{\small Theorem (\texttt{onsager\_gaussian\_coulomb\_bound})}
-\footnotesize
-For \( N \) distinct electrons at \( x_i \in \R^3 \) and \( K \) distinct nuclei of charges
-\( Z_k \ge 0 \) at \( R_k \in \R^3 \) (with \( x_i \neq R_k \)), and any \( a > 0 \):
-\[
-  V_{ee} + V_{nn} - V_{ne}
-  \ge -\left(N + \sum_{k=1}^K Z_k^2\right)\sqrt{\frac{a}{\pi}}
-      - \sum_{i=1}^N \sum_{k=1}^K Z_k\, w_a(\abs{x_i - R_k}).
-\]
-\end{block}
-\vspace{0.1cm}
-\footnotesize
-\textbf{Proof:} Apply \texttt{smearedCoulomb\_pd\_finset} to the combined charge vector
-\( (-1,\dots,-1, Z_1,\dots,Z_K) \). Subtracting the diagonal self-terms gives
-\( (N + \sum_k Z_k^2)\sqrt{a/\pi} \). Then use \( s_a \le r^{-1} \) on the repulsive terms
-\( V_{ee}, V_{nn} \), and expand \( r^{-1} = s_a + w_a \) on the attractive term \( -V_{ne} \).
-\botgenote{Onsager's lemma is one of the cleanest inequalities in all of mathematical physics. It drops all nonnegative residual electron-electron and nuclear-nuclear repulsions and converts the singular many-body Coulomb potential into a purely local one-body short-range potential.}
+\begin{frame}{Onsager's Gaussian\textendash{}Coulomb Lower Bound}{Act II\@: Turning Many-Body into One-Body}
+{\footnotesize
+Now feed the \emph{entire} collection of particles into \texttt{smearedCoulomb\_pd\_finset}: \( N \) electrons of charge \( q_i = -1 \) at \( x_i \) and \( K \) nuclei of charge \( q_k = +Z_k \) at \( R_k \).
+Expanding the double sum separates into three familiar pieces: the diagonal self-energies, the repulsive pairs (\( ee \) and \( nn \)), and the attractive pairs (\( ne \)).
+}\par\vspace{0.1cm}
+\begin{botgetheorem}{Onsager's Lemma}{onsager\_gaussian\_coulomb\_bound}
+  For \( N \) distinct electrons at \( x_i \in \R^3 \) and \( K \) distinct nuclei of charges \( Z_k \ge 0 \) at \( R_k \in \R^3 \) (with \( x_i \neq R_k \)), and any smearing parameter \( a > 0 \):
+  \[
+    V_{ee} + V_{nn} - V_{ne}
+    \ge -\left(N + \sum_{k=1}^K Z_k^2\right)\sqrt{\frac{a}{\pi}}
+        - \sum_{i=1}^N \sum_{k=1}^K Z_k\, w_a(\abs{x_i - R_k}).
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Check the factor of \( \frac{1}{2} \)!}
+In the full double sum, each unordered pair appears twice, so dividing by \( 2 \) gives
+\( \frac{1}{2} s_a(0)\bigl(N + \sum_k Z_k^2\bigr) + V_{ee}^{(s)} + V_{nn}^{(s)} - V_{ne}^{(s)} \ge 0 \).
+Since \( s_a(0) = 2\sqrt{a/\pi} \), the self-energy becomes exactly \( (N + \sum_k Z_k^2)\sqrt{a/\pi} \).
+Now replace \( s_a \) by the larger kernel \( 1/r \) on the positive terms \( V_{ee}, V_{nn} \), and rewrite \( -V_{ne} = -V_{ne}^{(s)} - V_{ne}^{(w)} \).
+Every single long-range many-body interaction \emph{evaporates} into a purely local one-body potential!
+}
+\botgenote{Applying positive-definiteness to all electrons and nuclei together eliminates long-range many-body attraction.}
 \end{frame}
 
-%% Slide 7: Teller's No-Binding Inequality & Residual Scaling
-\begin{frame}{Teller No-Binding and Residual \texorpdfstring{\( L^{5/2} \)}{L\textasciicircum{}5/2} Scaling}{Decoupling Subsystems}
+%% Slide 7: Teller No-Binding & Residual Scaling
+\begin{frame}{Teller No-Binding and Residual \texorpdfstring{\( L^{5/2} \)}{L\textasciicircum{}5/2} Scaling}{Act II\@: Decoupling and Balancing}
+{\footnotesize
+Before assembling the final bound, notice two structural gems that explain the physics of neutral matter.
+}\par\vspace{0.12cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Teller No-Binding (\texttt{teller\_no\_binding\_variational})}
-\footnotesize
-If a composite Thomas\textendash{}Fermi energy decomposes as
-\( E_{\mathrm{tot}} = E_1 + E_2 + E_{\mathrm{inter}} \) with
-\( E_1 \ge E_{1,\min} \), \( E_2 \ge E_{2,\min} \), and nonnegative electrostatic interaction
-\( E_{\mathrm{inter}} \ge 0 \), then
-\[
-  E_{1,\min} + E_{2,\min} \le E_{\mathrm{tot}}.
-\]
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Residual Scaling (\texttt{coulombResidual\_L52\_scaling})}
-\footnotesize
-Under the dilation \( y = \sqrt{a}\,x \) in \( \R^3 \):
-\[
-  \int_{\R^3} {w_a(\abs{x})}^{5/2}\mathop{}\!dx
-  = a^{-1/4} \int_{\R^3} {w_1(\abs{y})}^{5/2}\mathop{}\!dy.
-\]
-\emph{Exponent check:} \( {(\sqrt{a})}^{5/2} \cdot a^{-3/2} = a^{5/4 - 6/4} = a^{-1/4} \).
-\end{block}
-\end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Teller No-Binding}{teller\_no\_binding\_variational}
+      If a composite Thomas\textendash{}Fermi energy splits as \( E_{\mathrm{tot}} = E_1 + E_2 + E_{\mathrm{inter}} \) with \( E_1 \ge E_{1,\min} \), \( E_2 \ge E_{2,\min} \), and nonnegative electrostatic interaction \( E_{\mathrm{inter}} \ge 0 \), then
+      \[
+        E_{1,\min} + E_{2,\min} \le E_{\mathrm{tot}}.
+      \]
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    Physically, Teller (1962) showed that in Thomas\textendash{}Fermi theory, pushing two neutral atoms together always \emph{raises} the energy—molecules cannot bind without quantum exchange effects!
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Residual Scaling}{coulombResidual\_L52\_scaling}
+      Under the change of variables \( y = \sqrt{a}\,x \) in \( \R^3 \) (\( \mathop{}\!dx = a^{-3/2}\mathop{}\!dy \)):
+      \[
+        \int_{\R^3} {w_a(\abs{x})}^{5/2}\mathop{}\!dx
+        = a^{-1/4} \int_{\R^3} {w_1(\abs{y})}^{5/2}\mathop{}\!dy.
+      \]
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    \textbf{Exponent check:} \( w_a(\abs{x}) = \sqrt{a}\,w_1(\sqrt{a}\abs{x}) \), so \( {(\sqrt{a})}^{5/2} \cdot a^{-3/2} = a^{5/4 - 6/4} = a^{-1/4} \).
+    Notice the tug-of-war: the self-energy grows as \( +a^{1/2} \), while the residual shrinks as \( -a^{-1/4} \)!
+    }
+  \end{column}
 \end{columns}
-\vspace{0.12cm}
-\footnotesize
-Notice the competing powers of \( a \) in the energy bound: the self-energy grows like \( +a^{1/2} \),
-while the residual \( L^{5/2} \) integral shrinks like \( -a^{-1/4} \). Choosing \( a \) balances
-the two with zero divergence!
-\botgenote{Teller's theorem famously states that neutral atoms cannot bind in Thomas-Fermi theory. Meanwhile, the exact a to the minus one-quarter scaling of the Coulomb residual explains how to optimize the smearing radius cleanly.}
+\botgenote{Teller forbids Thomas-Fermi binding while residual dilation reveals the exact a to the minus one-quarter scaling.}
 \end{frame}
 
 %% Slide 8: First-Kind Atomic Stability
-\begin{frame}{Stability of the First Kind}{Single Hydrogenic Atom}
-\begin{block}{\small Theorem (\texttt{stability\_first\_kind\_atom})}
-\footnotesize
-For every nuclear charge \( Z > 0 \) and every domain state \( \psi \in H^2(\R^3) \),
-\[
-  \operatorname{Re}\ip{\psi}{(-\Delta - Z/\abs{x})\psi} \ge -Z^2\,\norm{\psi}^2.
-\]
-\end{block}
-\vspace{0.12cm}
-\footnotesize
-Inherited directly from \texttt{BotgeQuantum2Lean.Dynamics.hydrogen\_stability\_bound}, proved
-via the sharp 3D Hardy inequality \( \int \abs{x}^{-2}\abs{\psi}^2 \le 4\int \abs{\nabla\psi}^2 \),
-Cauchy\textendash{}Schwarz, and AM\textendash{}GM\@. First-kind stability forbids a single electron from
-collapsing into a single nucleus, but does not by itself forbid extensive collapse as \( N, K \to \infty \).
-\botgenote{First-kind stability says the spectrum is bounded below for fixed N and K. However, for N electrons and K nuclei, naive Hardy bounds give a constant growing faster than linearly in N plus K, which would make matter unstable when two macroscopic bodies combine.}
+\begin{frame}{Baseline: First-Kind Stability of a Single Atom}{Act III\@: Setting the Benchmark}
+{\footnotesize
+Before proving the full \( (N + K) \) bound, let us record the exact single-atom benchmark inherited from Quantum Book~Two.
+For one electron orbiting one nucleus of charge \( Z > 0 \), the sharp 3D Hardy inequality \( \int \abs{x}^{-2}\abs{\psi}^2 \le 4\int \abs{\nabla\psi}^2 \) keeps the energy strictly bounded below.
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{First-Kind Atomic Stability}{stability\_first\_kind\_atom}
+  For every nuclear charge \( Z > 0 \) and every domain state \( \psi \in H^2(\R^3) \),
+  \[
+    \operatorname{Re}\ip{\psi}{(-\Delta - Z/\abs{x})\psi} \ge -Z^2\,\norm{\psi}^2.
+  \]
+\end{botgetheorem}
+\vspace{0.1cm}
+{\footnotesize
+\textbf{Why we keep this theorem right next to the main bound:}
+First-kind stability only prevents a \emph{single} electron from plunging into a \emph{single} proton (it works for bosons too!).
+Notice the quadratic scaling \( -Z^2 \): when \( K \) nuclei sit on top of each other to form a giant charge \( K Z \), first-kind stability only promises \( -K^2 Z^2 \), which is disastrously superlinear.
+Next, we defeat \( -K^2 \) with Pauli exclusion and Onsager's smearing!
+}
+\botgenote{Single-atom Hardy stability stops local implosion but scales quadratically when nuclei merge.}
 \end{frame}
 
-%% Slide 9: Second-Kind Stability via LT + Onsager + TF
-\begin{frame}{Second-Kind Stability via Lieb\textendash{}Thirring and Onsager}{Combining Lectures 4, 5, and 6}
-\begin{block}{\small Theorem (\texttt{stability\_second\_kind\_separated})}
-\footnotesize
-Let \( \kappa > 0 \), \( a > 0 \), and \( V_{\mathrm{res}}(x) = \sum_{k=1}^K Z_k w_a(\abs{x - R_k}) \).
-If \( T \ge \kappa \int_{\R^3} \rho^{5/3}\mathop{}\!dx \) and
-\( V_{\mathrm{coul}} \ge -(N + \sum_k Z_k^2)\sqrt{a/\pi} - \int_{\R^3} V_{\mathrm{res}}\rho\mathop{}\!dx \),
-then:
-\[
-  E_{\mathrm{tot}}
-  \ge -\left(N + \sum_{k=1}^K Z_k^2\right)\sqrt{\frac{a}{\pi}}
-      - \frac{2}{5}{\left(\frac{3}{5\kappa}\right)}^{3/2}
-        \int_{\R^3} {V_{\mathrm{res}}(x)}^{5/2}\mathop{}\!dx.
-\]
-\end{block}
-\vspace{0.1cm}
-\footnotesize
-\textbf{One-line proof:} Apply \texttt{tf\_pointwise\_lower\_bound} to
-\( \kappa {\rho(x)}^{5/3} - V_{\mathrm{res}}(x)\rho(x) \) and integrate over \( \R^3 \).
-\botgenote{This is the crescendo of Part II\@. Three completely independent theorems --- kinetic Lieb-Thirring from Lecture 4, the pointwise Thomas-Fermi bound from Lecture 5, and Onsager's Gaussian splitting from Slide 6 --- snap together in a single three-line calculation.}
+%% Slide 9: Second-Kind Stability Assembly
+\begin{frame}{The Crescendo: Combining Lectures 4, 5, and 6}{Act III\@: One-Line Assembly}
+{\footnotesize
+Pause and appreciate how three completely independent theorems—proved in three different lectures—now lock together like machined gears.
+Define the total short-range one-body potential \( V_{\mathrm{res}}(x) := \sum_{k=1}^K Z_k\, w_a(\abs{x - R_k}) \).
+}\par\vspace{0.1cm}
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.92, transform shape,
+  box/.style={draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.75pt, minimum height=1.14cm, text width=3.05cm, align=center, font=\scriptsize, inner sep=4pt},
+  arr/.style={-{Stealth[length=4pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[box] (l4) at (0,0) {\textbf{L4: Kinetic LT}\\ \( T \ge \kappa\int \rho^{5/3} \)};
+  \node[box] (l6) at (3.7,0) {\textbf{L6: Onsager}\\ \( V \ge -S_a - \int V_{\mathrm{res}}\rho \)};
+  \node[box] (l5) at (7.4,0) {\textbf{L5: TF Legendre}\\ \( \kappa\rho^{5/3} - V_{\mathrm{res}}\rho \ge -c_\kappa V_{\mathrm{res}}^{5/2} \)};
+  \draw[arr] (l4) -- (l6);
+  \draw[arr] (l6) -- (l5);
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+\begin{botgetheorem}{Second-Kind Stability (Separated Form)}{stability\_second\_kind\_separated}
+  Let \( \kappa > 0 \), \( a > 0 \), and assume \( T \ge \kappa\int_{\R^3} \rho^{5/3} \) and \( V_{\mathrm{coul}} \ge -(N + \sum_k Z_k^2)\sqrt{a/\pi} - \int_{\R^3} V_{\mathrm{res}}\rho \).
+  Then integrating \texttt{tf\_pointwise\_lower\_bound} yields
+  \[
+    E_{\mathrm{tot}}
+    \ge -\left(N + \sum_{k=1}^K Z_k^2\right)\sqrt{\frac{a}{\pi}}
+        - \frac{2}{5}{\left(\frac{3}{5\kappa}\right)}^{3/2}
+          \int_{\R^3} {V_{\mathrm{res}}(x)}^{5/2}\mathop{}\!dx.
+  \]
+\end{botgetheorem}
+\botgenote{Kinetic Lieb-Thirring, Onsager splitting, and the pointwise Thomas-Fermi bound combine in one integration.}
 \end{frame}
 
 %% Slide 10: Extensive Linear-in-(N+K) Bound
-\begin{frame}{Extensive Linear-in-\texorpdfstring{\( (N + K) \)}{(N + K)} Stability Bound}{Dyson\textendash{}Lenard / Lieb\textendash{}Thirring}
-\begin{block}{\small Theorem (\texttt{stability\_of\_matter\_extensive})}
-\footnotesize
-Suppose \( 0 \le Z_k \le Z_{\max} \) for all \( k \), and
-\( I_{\mathrm{res}} \le C_{\mathrm{res}} \bigl(\sum_{k=1}^K Z_k^{5/2}\bigr) a^{-1/4} \).
-Then
-\[
-  E_{\mathrm{tot}} \ge -C_{\mathrm{stab}}\,(N + K),
-\]
-where
-\[
-  C_{\mathrm{stab}} = \max\left(\sqrt{\frac{a}{\pi}},\quad
-    Z_{\max}^2\sqrt{\frac{a}{\pi}}
-    + \frac{2}{5}{\left(\frac{3}{5\kappa}\right)}^{3/2}
-      C_{\mathrm{res}}\, Z_{\max}^{5/2}\, a^{-1/4}\right)
-\]
-is strictly independent of \( N \), \( K \), and all nuclear positions \( R_k \).
-\end{block}
-\botgenote{Because the energy lower bound is strictly linear in N plus K with a constant depending only on the maximum nuclear charge and universal constants, adding two neutral macroscopic samples can never release infinite binding energy.}
+\begin{frame}{Extensive Linear-in-\texorpdfstring{\( (N + K) \)}{(N + K)} Stability of Matter}{Act III\@: The Main Theorem of Part II}
+{\footnotesize
+Suppose every nucleus carries bounded charge \( 0 \le Z_k \le Z_{\max} \) (in our universe, \( Z_{\max} \approx 118 \)).
+Because each \( w_a(\abs{x - R_k}) \) decays like a Gaussian at large distances, the residual integral satisfies \( \int V_{\mathrm{res}}^{5/2} \le C_{\mathrm{res}} \bigl(\sum_{k=1}^K Z_k^{5/2}\bigr) a^{-1/4} \).
+Bounding \( Z_k^2 \le Z_{\max}^2 \) and \( Z_k^{5/2} \le Z_{\max}^{5/2} \) turns every sum over \( k \) into a constant times \( K \)!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Extensive Stability of Matter}{stability\_of\_matter\_extensive}
+  Under the hypotheses of Slide~9, with \( 0 \le Z_k \le Z_{\max} \) and \( I_{\mathrm{res}} \le C_{\mathrm{res}}\bigl(\sum_{k=1}^K Z_k^{5/2}\bigr) a^{-1/4} \):
+  \[
+    E_{\mathrm{tot}} \ge -C_{\mathrm{stab}}\,(N + K),
+  \]
+  where the explicit constant
+  \[
+    C_{\mathrm{stab}} := \max\left(\sqrt{\frac{a}{\pi}},\quad
+      Z_{\max}^2\sqrt{\frac{a}{\pi}}
+      + \frac{2}{5}{\left(\frac{3}{5\kappa}\right)}^{3/2}
+        C_{\mathrm{res}}\, Z_{\max}^{5/2}\, a^{-1/4}\right)
+  \]
+  is \textbf{completely independent of \( N \), \( K \), and all nuclear positions \( R_1, \dots, R_K \).}
+\end{botgetheorem}
+\botgenote{Bounding individual nuclear charges yields a uniform linear lower bound independent of particle count and geometry.}
 \end{frame}
 
 %% Slide 11: Bosonic Collapse Contrast
-\begin{frame}{Why Pauli Exclusion Is Essential}{Negative-Energy Witness}
-\begin{block}{\small Theorem (\texttt{bosonic\_instability\_witness})}
-\footnotesize
-For every nuclear charge \( Z > 0 \), there exists a nonzero \( \psi \in H^2(\R^3) \) with
-\[
-  \operatorname{Re}\ip{\psi}{(-\Delta - Z/\abs{x})\psi} < 0.
-\]
-\end{block}
+\begin{frame}{Why Pauli Exclusion Is Literally What Holds Us Together}{Act III\@: The Bosonic Contrast}
+{\footnotesize
+To appreciate how tightly \texttt{stability\_of\_matter\_extensive} depends on Lecture~4's anticommutation relations, check what happens the instant you switch the fermions for bosons.
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Negative-Energy Hydrogen Witness}{bosonic\_instability\_witness}
+  For every nuclear charge \( Z > 0 \), there exists a nonzero \( \psi \in H^2(\R^3) \) such that
+  \[
+    \operatorname{Re}\ip{\psi}{(-\Delta - Z/\abs{x})\psi} < 0.
+  \]
+\end{botgetheorem}
 \vspace{0.12cm}
-\footnotesize
-\textbf{Physical contrast:}
-\begin{itemize}\setlength{\itemsep}{3pt}
-  \item \textbf{Fermions:} Pauli exclusion enforces \( T \ge K_{\mathrm{LT}}\int \rho^{5/3} \),
-  producing \( E(N, K) \ge -C_{\mathrm{stab}}(N + K) \) (ordinary matter is extensive).
-  \item \textbf{Bosons:} All \( N \) particles can occupy a single localized orbital with strictly
-  negative energy, bypassing the \( \rho^{5/3} \) barrier; Dyson (1967) proved that charged bosons
-  collapse with \( E(N) \le -c N^{7/5} \).
-\end{itemize}
-\botgenote{Without Pauli exclusion, stability of the first kind still holds for every finite N, yet stability of the second kind fails catastrophically. The strictly negative-energy hydrogen witness shows why identical bosons immediately lower energy by piling into the same state.}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Fermionic Matter (Stable)}
+      Pauli exclusion enforces \( T \ge K_{\mathrm{LT}}\int \rho^{5/3} \).
+      As you pack more electrons into a ball, their kinetic energy shoots up as \( N^{5/3} \), easily overwhelming Coulomb attraction and forcing \( E(N, K) \ge -C_{\mathrm{stab}}(N + K) \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Bosonic Matter (Collapses!)}
+      Identical bosons can all pile into the \emph{exact same} negative-energy orbital \( \psi \)!
+      No \( \rho^{5/3} \) barrier protects them: Dyson (1967) proved charged bosons collapse catastrophically with \( E(N) \le -c N^{7/5} \).
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{The negative-energy witness highlights why identical bosons collapse without the fermionic five-thirds barrier.}
 \end{frame}
 
 %% Slide 12: Part II Complete & Lookahead
-\begin{frame}{Part II Complete and Lookahead to Part III}{Theorem \texttt{thm:q3-stability-of-matter}}
+\begin{frame}{Part II Complete: Lean 4 Spotlight and Next Steps}{Act IV\@: Formalization Craft}
+\begin{botgelean}{Zero-Backdoor Audit (\texttt{thm:q3-stability-of-matter})}
+  We have now completed eight registered \texttt{spec.json} theorems across Parts~I and~II\@.
+  Every single lemma in \texttt{BotgeQuantum3Lean.ManyBody} passes zero-\texttt{sorry} checking, \texttt{leanchecker}, and the full 5-kernel \texttt{-{}-paranoid} replay.
+\end{botgelean}
+\vspace{0.08cm}
 \begin{center}
 \scriptsize
 \begin{tabular}{@{}ll@{}}
@@ -291,10 +381,11 @@ For every nuclear charge \( Z > 0 \), there exists a nonzero \( \psi \in H^2(\R^
 \end{tabular}
 \end{center}
 \vspace{0.08cm}
-\footnotesize
-\textbf{Next (Part III, Lectures 7\textendash{}9):} Magnetic Schr\"odinger operators, diamagnetic
-inequality, Landau levels, and semiclassical defect measures.
-\botgenote{Congratulations on completing Part II of Quantum Book Three! We now have eight audited theorems across scattering theory and many-body stability of matter. In Lecture 7 we enter Part III\@: magnetic fields and semiclassical defect measures.}
+{\footnotesize
+\textbf{Next (Part III, Lectures 7\textendash{}9):} We turn on a magnetic field!
+In Lecture~7, the ordinary derivative \( -i\partial_j \) becomes a gauge-covariant momentum \( \Pi_j^A = -i\partial_j - A_j \) whose noncommutativity reveals curvature, the Aharonov\textendash{}Bohm paradox, and Kato's diamagnetic inequality.
+}
+\botgenote{Part II concludes with eight verified theorems and transitions to magnetic operators in Part III.}
 \end{frame}
 
 \end{document}

@@ -38,244 +38,279 @@
 %% Slide 1: Title
 \begin{frame}[plain]
 \titlepage\relax
-\botgenote{Welcome to Lecture 10, opening Part IV of Quantum Book Three. In this final part we move from linear quantum theory to nonlinear evolution, mean-field limits, and quantum ergodicity. Today we construct local mild solutions of the semilinear Schrodinger equation via the Banach contraction principle and verify cubic Strichartz admissibility in dimensions one, two, and three.}
+\botgenote{Lecture 10 opens Part IV by solving the nonlinear Schrodinger equation via Duhamel contraction.}
 \end{frame}
 
-%% Slide 2: Roadmap
-\begin{frame}{NLS Well-Posedness}{Lecture Roadmap}
+%% Slide 2: Part IV Roadmap
+\begin{frame}{Part IV Roadmap: Nonlinear Flows and Quantum Chaos}{Introduction}
+{\footnotesize
+Every equation in Books~One and~Two—and Parts~I through~III of this book—obeyed the \emph{superposition principle}: if \( u \) and \( v \) are solutions, so is \( u + v \).
+In Part~IV we finally leave linearity behind, study how many-body quantum systems give birth to nonlinear PDEs, and ask whether high-energy eigenfunctions of a classically chaotic system spread uniformly over phase space.
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.95, transform shape,
+  box/.style={draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.75pt, minimum height=1.22cm, text width=2.48cm, align=center, font=\scriptsize, inner sep=3.5pt},
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[box, draw=BotgeAccent, line width=1.1pt] (l10) at (0,0) {\textbf{\textcolor{BotgeAccent}{L10 \textperiodcentered{} Today}}\\NLS Duhamel\\contraction \&\\Strichartz pairs};
+  \node[box] (l11) at (3.1,0) {\textbf{\textcolor{BotgeAccent}{L11 \textperiodcentered{} Next}}\\Mass/energy,\\Glassey blow-up\\\& 1D soliton};
+  \node[box] (l12) at (6.2,0) {\textbf{\textcolor{BotgeAccent}{L12}}\\BBGKY, Pickl\\\& \( O(N^{-1/2}) \)\\Hartree limit};
+  \node[box] (l13) at (9.3,0) {\textbf{\textcolor{BotgeAccent}{L13 \textperiodcentered{} Finale}}\\Mean ergodic,\\Shnirelman \&\\QUE\@};
+  \draw[arr] (l10) -- (l11);
+  \draw[arr] (l11) -- (l12);
+  \draw[arr] (l12) -- (l13);
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+\begin{botgebridge}{What Today Delivers}
+  Using \emph{only} strong continuity of the unitary group \( U(t) = e^{-itH} \) and the Banach fixed-point theorem, we prove full Hadamard local well-posedness (existence, uniqueness, and Lipschitz stability in initial data) for the abstract semilinear Schr\"odinger equation, and certify the exact cubic Strichartz pairs in dimensions \( 1, 2, 3 \).
+\end{botgebridge}
+\botgenote{Roadmap of Part IV covering NLS, Hartree mean-field limits, and quantum ergodicity.}
+\end{frame}
+
+%% Slide 3: Failure Mode
+\begin{frame}{Why Naive ODE Methods Break on NLS}{Act I\@: Motivation \& Failure Mode}
+{\footnotesize
+When you switch from \( i\partial_t u = H u \) to the cubic nonlinear Schr\"odinger equation \( i\partial_t u = H u + \abs{u}^2 u \), two comfortable habits from linear theory fail immediately.
+}\par\vspace{0.16cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Duhamel Theory (\texttt{NLSWellPosedness.lean})}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Sharp pointwise cubic Lipschitz estimate.
-  \item Joint continuity of unitary flows.
-  \item Duhamel operator on \( C([0, T], \mathcal{H}) \).
-  \item Banach fixed-point theorem on \( B_{2\norm{u_0}} \).
-  \item Continuous dependence \( d(u, v) \le 2\norm{u_0 - v_0} \).
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Global Steps \& Strichartz}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Uniform-step global continuation.
-  \item Exact \( L^q_t L^4_x \) admissibility in 1D, 2D, 3D.
-  \item Pairing with \texttt{BotgeQuantum2Lean} dual bounds.
-  \item Capstone \texttt{thm\_nls\_wellposedness}.
-\end{itemize}
-\end{block}
-\end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Superposition and Unbounded \( H \) Collide}
+      You cannot add two solutions or apply Stone's theorem directly to a nonlinear operator.
+      Even worse, the linear part \( H = -\Delta \) is \emph{unbounded}, so the right-hand side \( H u + N(u) \) is not even defined on all of \( \mathcal{H} \)—classical Picard iteration on the differential equation fails before step~1!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{The Cubic Term Is Only Locally Lipschitz}
+      The function \( f(z) = \abs{z}^2 z \) grows like \( \abs{z}^3 \), so its slope grows like \( 3\abs{z}^2 \to \infty \) as \( \abs{z} \to \infty \).
+      It is \emph{never} globally Lipschitz on \( \C \).
+      You can only run a contraction inside a bounded ball \( B_R \), forcing the existence time \( T \sim 1/R^2 \) to shrink for large initial data—and opening the door to finite-time blow-up (Lecture~11)!
+    \end{botgefailure}
+  \end{column}
 \end{columns}
-\botgenote{Every result today is formalized in NLSWellPosedness.lean without a single numerical constant or external axiom. We work abstractly on any complex Hilbert space with a strongly continuous unitary group, then connect to the concrete dispersive Strichartz framework from Book Two.}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{Today's cure:} Rewrite the PDE as a \textbf{Duhamel integral equation} that hides \( H \) inside the bounded unitary group \( U(t) = e^{-itH} \), then trap the fixed point inside the ball \( B_{2\norm{u_0}} \) for \( T L \le 1/2 \).
+}
+\botgenote{Unbounded linear parts and superlinear growth force Duhamel reformulation inside a bounded ball.}
 \end{frame}
 
-%% Slide 3: Semilinear Schrodinger Equation
-\begin{frame}{From PDE to Duhamel Integral Equation}{Mild Formulation}
-\footnotesize
-Consider the abstract semilinear Schr\"odinger Cauchy problem on a complex Hilbert space
-\( \mathcal{H} \):
+%% Slide 4: Duhamel Formulation
+\begin{frame}{From Differential Equation to Duhamel Integral Equation}{Act II\@: Mild Formulation}
+{\footnotesize
+Multiply the Cauchy problem \( i\partial_t u(t) = H u(t) + N(u(t)) \) by \( -i U(-t) = -i e^{itH} \) and integrate from \( 0 \) to \( t \).
+Variation of constants cancels the unbounded operator \( H \) cleanly and leaves a pure integral equation:
 \[
-  i\partial_t u(t) = H u(t) + N(u(t)), \qquad u(0) = u_0 \in \mathcal{H}.
+  (\Phi_{u_0} u)(t) := \underbrace{U(t) u_0}_{\text{free linear evolution}}
+    - i\, U(t) \int_0^t U(-s)\, N(u(s))\mathop{}\!ds.
 \]
-With the strongly continuous unitary group \( U(t) = e^{-itH} \), variation of constants converts
-the differential equation into the \emph{Duhamel fixed-point equation}:
-\[
-  (\Phi_{u_0} u)(t) = U(t) u_0 - i U(t)\int_0^t U(-s) N(u(s))\mathop{}\!ds.
-\]
-\begin{block}{\small Key Advantage}
-\footnotesize
-No domain assumption \( u(t) \in \operatorname{Dom}(H) \) is required: a fixed point in
-\( C([0, T], \mathcal{H}) \) defines a \emph{mild solution} via Bochner integration.
-\end{block}
-\botgenote{Rewriting the nonlinear Schrodinger equation as a Duhamel integral equation trades an unbounded differential operator H for a bounded unitary group U. That lets us run the Banach fixed-point theorem directly in the Banach space of continuous curves.}
+}\par\vspace{0.12cm}
+\begin{botgedef}{Mild Solution (\texttt{duhamelMap})}
+  A continuous curve \( u \in C([0, T], \mathcal{H}) \) is called a \emph{mild solution} on \( [0, T] \) if it is a fixed point \( \Phi_{u_0} u = u \).
+  Notice that \( H \) never even appears explicitly in the formula!
+  All we need is a strongly continuous unitary group \( U(t) \) and a Bochner integral—so we capture classical solutions, weak-domain data, and abstract Hilbert spaces all at once.
+\end{botgedef}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Practical Lean~4 trick:} To integrate cleanly with Mathlib's interval integral on \( \R \), define the continuous retraction \( \operatorname{clamp}_{[0,T]}(s) := \max(0, \min(T, s)) \in [0, T] \).
+That lets us extend every curve in \( C([0, T], \mathcal{H}) \) continuously to the whole real line without a single boundary case split!
+}
+\botgenote{Variation of constants removes the unbounded generator and produces a mild Duhamel fixed-point equation.}
 \end{frame}
 
-%% Slide 4: Cubic Nonlinearity Lipschitz Bound
-\begin{frame}{The Cubic Nonlinearity}{Sharp Local Lipschitz Estimate}
-\begin{block}{\small Theorems (\texttt{cubic\_lipschitz\_complex}, \texttt{cubic\_lipschitz\_ball})}
-\footnotesize
-For all \( z, w \in \C \),
+%% Slide 5: Worked Cubic Lipschitz Factorization
+\begin{frame}{Worked Estimate: Sharp Cubic Local Lipschitz Bound}{Act II\@: Controlling \( \abs{z}^2 z \)}
+{\footnotesize
+Before applying any abstract fixed-point theorem, let us do the exact algebra on the canonical Gross\textendash{}Pitaevskii / Kerr-optics nonlinearity \( z \mapsto \abs{z}^2 z \) by hand.
+Add and subtract \( \abs{z}^2 w \) so the difference factors into two transparent pieces:
+\[
+  \abs{z}^2 z - \abs{w}^2 w
+  = \abs{z}^2 (z - w) + (\abs{z}^2 - \abs{w}^2) w
+  = \abs{z}^2 (z - w) + (\abs{z} + \abs{w})(\abs{z} - \abs{w}) w.
+\]
+Take absolute values and apply the reverse triangle inequality \( \abs{\abs{z} - \abs{w}} \le \abs{z - w} \):
 \[
   \abs{\abs{z}^2 z - \abs{w}^2 w}
-  \le \bigl(\abs{z}^2 + \abs{z}\abs{w} + \abs{w}^2\bigr)\abs{z - w}.
+  \le \abs{z}^2 \abs{z - w} + (\abs{z} + \abs{w})\abs{w}\abs{z - w}
+  = \bigl(\abs{z}^2 + \abs{z}\abs{w} + \abs{w}^2\bigr)\abs{z - w}.
 \]
-In particular, whenever \( \abs{z} \le R \) and \( \abs{w} \le R \),
-\[
-  \abs{\abs{z}^2 z - \abs{w}^2 w} \le 3 R^2 \abs{z - w}.
-\]
-\end{block}
-\footnotesize
-\textbf{Proof idea:} Split as
-\( \abs{z}^2 (z - w) + (\abs{z}^2 - \abs{w}^2) w \), factor
-\( \abs{z}^2 - \abs{w}^2 = (\abs{z} + \abs{w})(\abs{z} - \abs{w}) \), and apply the reverse
-triangle inequality \( \abs{\abs{z} - \abs{w}} \le \abs{z - w} \).
-\botgenote{The cubic nonlinearity z times modulus z squared is the canonical Gross-Pitaevskii and Kerr-optics nonlinearity. Because it is only locally Lipschitz, its Lipschitz constant grows quadratically with the radius R of the ball.}
+}\par\vspace{0.1cm}
+\begin{botgetheorem}{Sharp Cubic Lipschitz Bounds}{cubic\_lipschitz\_ball}
+  For all \( z, w \in \C \), \( \abs{\abs{z}^2 z - \abs{w}^2 w} \le (\abs{z}^2 + \abs{z}\abs{w} + \abs{w}^2)\abs{z - w} \) (\texttt{cubic\_lipschitz\_complex}).
+  In particular, whenever \( \abs{z} \le R \) and \( \abs{w} \le R \),
+  \[
+    \abs{\abs{z}^2 z - \abs{w}^2 w} \le 3 R^2 \abs{z - w}.
+  \]
+\end{botgetheorem}
+\botgenote{Adding and subtracting modulus z squared times w yields the exact constant three R squared on the ball.}
 \end{frame}
 
-%% Slide 5: Joint Continuity & Duhamel Map
-\begin{frame}{Clamping and Joint Continuity}{Constructing \texttt{duhamelMap}}
-\footnotesize
-To integrate on \( [0, T] \) with Lean's interval integral on \( \R \), define the continuous
-retraction \( \operatorname{clamp}_{[0,T]}(s) = \max(0, \min(T, s)) \in [0, T] \).
-\begin{block}{\small Lemma (\texttt{unitaryGroup\_continuous\_joint})}
-\footnotesize
-For any metric space \( \alpha \) and continuous \( f : \alpha \to \R \),
-\( g : \alpha \to \mathcal{H} \), the map \( x \mapsto U(f(x)) g(x) \) is continuous.
-\end{block}
-\footnotesize
-\textbf{Proof:} Split into \( U(f(y))(g(y) - g(x)) + (U(f(y)) - U(f(x))) g(x) \). The first
-term has norm \( \norm{g(y) - g(x)} \) by unitarity; the second vanishes by strong continuity of
-\( U \). Hence \texttt{duhamelMap} maps \( C([0, T], \mathcal{H}) \) into itself.
-\botgenote{Strong continuity only says t to U of t psi is continuous for fixed psi. A two-line triangle inequality plus unitarity upgrades that to joint continuity in both time and vector, guaranteeing the Duhamel map stays in the space of continuous curves.}
+%% Slide 6: Joint Continuity & Difference Estimate
+\begin{frame}{Joint Continuity and the Duhamel Difference Estimate}{Act II\@: Keeping Curves Inside \( C([0, T], \mathcal{H}) \)}
+{\footnotesize
+Before proving \( \Phi_{u_0} \) is a contraction, check two essential facts: it maps continuous curves to continuous curves, and it controls the distance between \emph{two} trajectories starting from \emph{different} initial data \( u_0 \) and \( v_0 \).
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Joint Continuity of \( U \)}{unitaryGroup\_continuous\_joint}
+      For any metric space \( \alpha \) and continuous \( f : \alpha \to \R \), \( g : \alpha \to \mathcal{H} \), the map \( x \mapsto U(f(x)) g(x) \) is continuous.
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    \textbf{Two-term split:}
+    \( U(f(y))g(y) - U(f(x))g(x) = U(f(y))(g(y) - g(x)) + (U(f(y)) - U(f(x)))g(x) \).
+    Unitarity keeps the first norm equal to \( \norm{g(y) - g(x)} \to 0 \), and strong continuity kills the second!
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Duhamel Difference Estimate}{dist\_duhamelMap\_le}
+      If \( N \) is \( L \)-Lipschitz on the closed ball \( B_R \), and \( u, v \in C([0, T], \mathcal{H}) \) stay inside \( B_R \), then
+      \[
+        d(\Phi_{u_0} u, \Phi_{v_0} v) \le \norm{u_0 - v_0} + T L\, d(u, v).
+      \]
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    \textbf{Why unitarity is magic:} Inside the Bochner norm inequality, both \( \norm{U(t)} = 1 \) and \( \norm{U(-s)} = 1 \) vanish without a trace, leaving purely \( \int_0^t L \norm{u(s) - v(s)}\mathop{}\!ds \le T L\, d(u, v) \)!
+    }
+  \end{column}
+\end{columns}
+\botgenote{Joint continuity keeps Duhamel inside continuous curves and unitarity gives the factor T times L.}
 \end{frame}
 
-%% Slide 6: Difference Estimate
-\begin{frame}{The Duhamel Difference Estimate}{Controlling Two Trajectories}
-\begin{block}{\small Theorem (\texttt{dist\_duhamelMap\_le})}
-\footnotesize
-Suppose \( N \) is \( L \)-Lipschitz on the closed ball of radius \( R \). For any
-\( u_0, v_0 \in \mathcal{H} \) and any \( u, v \in C([0, T], \mathcal{H}) \) with
-\( \sup_t \norm{u(t)}, \sup_t \norm{v(t)} \le R \),
-\[
-  d(\Phi_{u_0} u, \Phi_{v_0} v) \le \norm{u_0 - v_0} + T L\, d(u, v).
-\]
-\end{block}
-\footnotesize
-Linearity and unitarity of \( U(t) \) and \( U(-s) \) cancel both unitary propagators inside
-the Bochner norm inequality:
-\[
-  \norm{\int_0^t U(-s)\bigl(N(u(s)) - N(v(s))\bigr)\mathop{}\!ds}
-  \le \int_0^t L \norm{u(s) - v(s)}\mathop{}\!ds \le T L\, d(u, v).
-\]
-\botgenote{Notice the exact factor T times L in front of the supremum distance d of u and v. Unitarity kills the propagator norm completely, leaving only the length of the time interval times the local Lipschitz constant.}
+%% Slide 7: Banach Contraction + TikZ Diagram
+\begin{frame}{Local Well-Posedness via Banach Contraction}{Act II\@: Choosing \( R = 2\norm{u_0} \)}
+{\footnotesize
+Why do we double the initial radius to \( R := 2\norm{u_0} \)?
+Because the free linear wave \( U(t) u_0 \) already has norm \( \norm{u_0} \) (half the radius!), leaving an exact safety cushion of size \( \norm{u_0} \) for the nonlinear integral to push the curve around without escaping the ball!
+}\par\vspace{0.08cm}
+\begin{columns}[T]
+  \begin{column}{0.42\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.84, transform shape]
+      \fill[BotgeAccent, opacity=0.10] (0,0) circle (1.75cm);
+      \draw[BotgeAccent, line width=1.05pt] (0,0) circle (1.75cm);
+      \draw[BotgeMark, dashed, line width=0.85pt] (0,0) circle (0.875cm);
+      \fill[BotgeFg] (0,0) circle (1.6pt) node[below, font=\tiny] {\( 0 \)};
+      \fill[BotgeMark] (0.58, 0.52) circle (2pt);
+      \node[font=\tiny, text=BotgeMark] at (0.42, 0.22) {\( U(t)u_0 \)};
+      \draw[->, draw=BotgeWarn, line width=0.95pt] (0.58, 0.52) -- (1.08, 0.98);
+      \fill[BotgeWarn] (1.08, 0.98) circle (2pt);
+      \node[above right, font=\tiny, text=BotgeWarn] at (1.16, 0.98) {\( \Phi_{u_0} u \)};
+      \node[font=\scriptsize, text=BotgeAccent] at (0, -2.04) {Closed ball \( B_{2\norm{u_0}} \)};
+      \node[font=\tiny, text=BotgeMuted] at (0, -0.44) {free wave \( \norm{u_0} \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.55\textwidth}
+    \begin{botgetheorem}{Banach Fixed-Point Existence \& Uniqueness}{nls\_duhamel\_contraction}
+      Assume \( N(0) = 0 \), \( L \ge 0 \), \( N \) is \( L \)-Lipschitz on \( B_R \) with \( R = 2\norm{u_0} \), and \( T L \le \frac{1}{2} \).
+      Then \( \Phi_{u_0} \) has a \emph{unique} fixed point \( u \in C([0, T], \mathcal{H}) \) satisfying \( \norm{u(t)} \le 2\norm{u_0} \) for all \( t \in [0, T] \).
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    \textbf{Check both Banach conditions:}
+    \begin{itemize}\setlength{\itemsep}{2pt}
+      \item \emph{Self-map:} \( \norm{\Phi_{u_0} u} \le \norm{u_0} + T L \norm{u} \le \norm{u_0} + \frac{1}{2}(2\norm{u_0}) = 2\norm{u_0} \).
+      \item \emph{Contraction:} \( d(\Phi_{u_0} u, \Phi_{u_0} v) \le T L\, d(u, v) \le \frac{1}{2} d(u, v) \).
+    \end{itemize}
+    }
+  \end{column}
+\end{columns}
+\botgenote{Doubling the ball radius leaves room for the integral term so T L at most one half guarantees contraction.}
 \end{frame}
 
-%% Slide 7: Banach Contraction Theorem
-\begin{frame}{Local Well-Posedness via Banach Contraction}{Existence and Uniqueness}
-\begin{block}{\small Theorem (\texttt{nls\_duhamel\_contraction})}
-\footnotesize
-Assume \( N(0) = 0 \), \( L \ge 0 \), \( N \) is \( L \)-Lipschitz on the closed ball of radius
-\( R = 2\norm{u_0} \), and \( T L \le 1/2 \). Then \( \Phi_{u_0} \) has a unique fixed point
-\( u \in C([0, T], \mathcal{H}) \) satisfying \( \norm{u(t)} \le 2\norm{u_0} \) for all
-\( t \in [0, T] \).
-\end{block}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2pt}
-  \item The closed ball \( B_R \subset C([0, T], \mathcal{H}) \) is complete and nonempty
-  (\( 0 \in B_R \)).
-  \item Self-map: \( \norm{\Phi_{u_0} u} \le \norm{u_0} + T L \norm{u} \le \norm{u_0} + \frac{1}{2}(2\norm{u_0}) = R \).
-  \item Contraction: \( d(\Phi_{u_0} u, \Phi_{u_0} v) \le T L\, d(u, v) \le \frac{1}{2} d(u, v) \).
-\end{itemize}
-\botgenote{Doubling the initial norm to R equals twice norm u-zero gives just enough room for a factor-of-one-half contraction. As soon as T times L is at most one half, the Banach fixed-point theorem delivers both existence and uniqueness inside the ball.}
+%% Slide 8: Hadamard Stability & Uniform-Step Continuation
+\begin{frame}{Hadamard Stability and Global Step Continuation}{Act II\@: Closing the Contraction Story}
+{\footnotesize
+Existence and uniqueness are only two-thirds of a well-posed Cauchy problem in the sense of Hadamard: you also need \textbf{continuous dependence on initial data} so tiny measurement errors do not destroy predictions.
+Our difference inequality gives it for free in literally two lines!
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Lipschitz Stability in Data}{nls\_duhamel\_continuous\_dependence}
+      If \( u, v \in B_R \) are mild solutions with initial data \( u_0, v_0 \) and \( T L \le \frac{1}{2} \), then
+      \[
+        \sup_{t \in [0, T]} \norm{u(t) - v(t)} \le 2\norm{u_0 - v_0}.
+      \]
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    \textbf{Two-line algebra:} Plug \( \Phi_{u_0} u = u \) and \( \Phi_{v_0} v = v \) into Slide~6:
+    \( d(u, v) \le \norm{u_0 - v_0} + \frac{1}{2} d(u, v) \).
+    Subtract \( \frac{1}{2} d(u, v) \) from both sides and double!
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Uniform-Step Global Step}{nls\_global\_step\_exists}
+      If \( N(0) = 0 \) and \( N \) is \emph{globally} \( L \)-Lipschitz (\( L > 0 \)), then for every \( u_0 \in \mathcal{H} \), the uniform step \( \tau := \frac{1}{2L} \) admits a unique mild solution on \( [0, \tau] \).
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    Because \( \tau = 1/(2L) \) does \emph{not} depend on \( \norm{u_0} \), you can glue solutions end-to-end across \( [0, \tau], [\tau, 2\tau], [2\tau, 3\tau], \dots \) forever to reach all \( t \ge 0 \)!
+    }
+  \end{column}
+\end{columns}
+\botgenote{Continuous dependence drops out in two lines and global Lipschitzness gives uniform-length continuation steps.}
 \end{frame}
 
-%% Slide 8: Continuous Dependence
-\begin{frame}{Stability in Initial Data}{Hadamard Well-Posedness}
-\begin{block}{\small Theorem (\texttt{nls\_duhamel\_continuous\_dependence})}
-\footnotesize
-Under the Lipschitz condition on \( B_R \) with \( T L \le 1/2 \), any two mild solutions
-\( u, v \in B_R \) with initial data \( u_0, v_0 \) satisfy
+%% Slide 9: Cubic Strichartz Admissibility
+\begin{frame}{Cubic Strichartz Admissibility in Dimensions 1, 2, and 3}{Act III\@: Connecting to Book Two}
+{\footnotesize
+In the concrete PDE setting \( i\partial_t u = -\Delta u + \abs{u}^2 u \) on \( \R^n \), the cubic map fails to be locally Lipschitz on \( L^2(\R^n) \) alone (because \( u \in L^2 \) does not imply \( \abs{u}^2 u \in L^2 \)).
+The fix is to run the exact same Duhamel contraction in mixed space\textendash{}time \textbf{Strichartz spaces} \( L^q_t L^r_x \), whose admissible pairs satisfy the scaling law from \texttt{BotgeQuantum2Lean.Dynamics.DispersiveStrichartz}:
 \[
-  \sup_{t \in [0, T]} \norm{u(t) - v(t)} \le 2\norm{u_0 - v_0}.
+  \frac{2}{q} + \frac{n}{r} = \frac{n}{2}, \qquad q, r \ge 2, \qquad (n, q, r) \neq (2, 2, \infty).
 \]
-\end{block}
-\footnotesize
-\textbf{Proof:} Substitute \( \Phi_{u_0} u = u \) and \( \Phi_{v_0} v = v \) into the difference
-estimate:
-\[
-  d(u, v) \le \norm{u_0 - v_0} + \frac{1}{2} d(u, v)
-  \implies \frac{1}{2} d(u, v) \le \norm{u_0 - v_0}
-  \implies d(u, v) \le 2\norm{u_0 - v_0}.
-\]
-This completes all three Hadamard criteria: existence, uniqueness, and Lipschitz stability.
-\botgenote{Continuous dependence falls out in two lines from the exact same difference inequality we used to prove contraction. That establishes full local well-posedness in the sense of Hadamard.}
-\end{frame}
-
-%% Slide 9: Global Continuation
-\begin{frame}{Uniform-Step Global Continuation}{Globally Lipschitz Case}
-\begin{block}{\small Theorem (\texttt{nls\_global\_step\_exists})}
-\footnotesize
-If \( N(0) = 0 \) and \( N \) is \emph{globally} \( L \)-Lipschitz with \( L > 0 \), then for
-every initial state \( u_0 \in \mathcal{H} \) the uniform time step
-\[
-  \tau = \frac{1}{2L}
-\]
-admits a unique mild solution \( u \in C([0, \tau], \mathcal{H}) \) with
-\( \norm{u(t)} \le 2\norm{u_0} \).
-\end{block}
-\footnotesize
-Because \( \tau = 1/(2L) \) is independent of \( \norm{u_0} \), solutions can be concatenated
-indefinitely across \( [0, \tau], [\tau, 2\tau], [2\tau, 3\tau], \dots \) to cover all \( t \ge 0 \).
-\botgenote{For a globally Lipschitz nonlinearity, the local existence time tau depends only on L and never shrinks as the norm grows. Iterating on intervals of fixed length tau therefore continues the solution to all positive times.}
-\end{frame}
-
-%% Slide 10: Strichartz Admissibility
-\begin{frame}{Cubic Strichartz Admissibility}{Connecting to Book Two}
-\footnotesize
-Recall the Schr\"odinger admissibility condition from
-\texttt{BotgeQuantum2Lean.Dynamics.DispersiveStrichartz}:
-\[
-  \frac{2}{q} + \frac{n}{r} = \frac{n}{2}, \qquad q, r \ge 2, \quad (n, q, r) \neq (2, 2, \infty).
-\]
+}\par\vspace{0.1cm}
 \begin{center}
 \footnotesize
 \begin{tabular}{@{}lccc@{}}
 \toprule
-\textbf{Dimension} & \textbf{Pair \( (q, r) \)} & \textbf{Lean Theorem} & \textbf{Check \( 2/q + n/r \)} \\
+\textbf{Dimension} & \textbf{Cubic pair \( (q, r) \)} & \textbf{Lean Theorem} & \textbf{Scaling check \( 2/q + n/r \)} \\
 \midrule
-\( n = 1 \) & \( (8, 4) \) & \texttt{strichartz\_admissible\_cubic\_1d} & \( 1/4 + 1/4 = 1/2 \) \\
-\( n = 2 \) & \( (4, 4) \) & \texttt{strichartz\_admissible\_cubic\_2d} & \( 1/2 + 1/2 = 1 \) \\
-\( n = 3 \) & \( (8/3, 4) \) & \texttt{strichartz\_admissible\_cubic\_3d} & \( 3/4 + 3/4 = 3/2 \) \\
+\( n = 1 \) & \( (8, 4) \) & \texttt{strichartz\_admissible\_cubic\_1d} & \( 2/8 + 1/4 = 1/4 + 1/4 = 1/2 \) \\
+\( n = 2 \) & \( (4, 4) \) & \texttt{strichartz\_admissible\_cubic\_2d} & \( 2/4 + 2/4 = 1/2 + 1/2 = 1 \) \\
+\( n = 3 \) & \( (8/3, 4) \) & \texttt{strichartz\_admissible\_cubic\_3d} & \( 6/8 + 3/4 = 3/4 + 3/4 = 3/2 \) \\
 \bottomrule
 \end{tabular}
 \end{center}
-\botgenote{In the PDE setting, the cubic nonlinearity fails to be locally Lipschitz on L2 directly, so one runs the contraction argument in mixed space-time Strichartz spaces. Here we certify the exact cubic L-q L-4 admissible exponents in one, two, and three dimensions.}
+\vspace{0.08cm}
+{\footnotesize
+Why \( r = 4 \)? Because Hölder's inequality bounds the \( L^{4/3}_x \) dual norm of \( \abs{u}^2 u \) directly in terms of \( {\norm{u}_{L^4_x}}^3 \)—and notice \( q \) shrinks as dimension rises because dispersion gets \emph{stronger} in higher dimensions!
+}
+\botgenote{Admissible space-time Strichartz pairs with r equals four tame the cubic nonlinearity in one to three dimensions.}
 \end{frame}
 
-%% Slide 11: Capstone Theorem
-\begin{frame}{Capstone Theorem 4.1}{Formal Proof Traceability}
-\begin{block}{\small \texttt{BotgeQuantum3Lean.Nonlinear.thm\_nls\_wellposedness}}
-\footnotesize
-Label: \texttt{thm:q3-nls-wellposedness}. Packages in a single axiom-clean theorem:
-\begin{enumerate}\setlength{\itemsep}{2pt}
-  \item Cubic ball Lipschitz estimate \( \abs{\abs{z}^2 z - \abs{w}^2 w} \le 3 R^2 \abs{z - w} \).
-  \item Banach fixed-point existence and uniqueness for mild Duhamel solutions when \( TL \le 1/2 \).
-  \item Lipschitz continuous dependence \( d(u, v) \le 2\norm{u_0 - v_0} \).
-  \item Exact cubic Strichartz admissibility in dimensions \( n = 1, 2, 3 \).
-\end{enumerate}
-\end{block}
-\botgenote{Theorem 4.1 uses only Lean's three standard axioms: propext, Classical.choice, and Quot.sound, with zero sorrys and zero floating-point constants.}
-\end{frame}
-
-%% Slide 12: Preview of Lecture 11
-\begin{frame}{Summary \& Next Lecture}{From Local Existence to Blow-Up}
-\begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Key Takeaways}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2pt}
-  \item Local well-posedness follows from Duhamel + Banach contraction.
-  \item Time of existence scales like \( T \sim 1/L \).
-  \item Uniform steps yield global flow for globally Lipschitz \( N \).
-  \item \( L^q_t L^4_x \) pairs are verified in 1D, 2D, and 3D.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Coming in Lecture 11}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2pt}
-  \item Exact NLS mass and energy conservation.
-  \item Defocusing \( H^1 \) global a priori control.
-  \item Glassey virial identity and finite-time blow-up.
-  \item Exact 1D focusing cubic \( \operatorname{sech} \) soliton.
-\end{itemize}
-\end{block}
-\end{column}
-\end{columns}
-\botgenote{Next time in Lecture 11 we ask what happens after the local existence window: when do conservation laws force global existence, and when does Glassey's virial identity force finite-time blow-up? We will also check the exact 1D sech soliton.}
+%% Slide 10: Lean 4 Spotlight & Lookahead
+\begin{frame}{Lean 4 Spotlight and Next Steps}{Act IV\@: Formalization Craft}
+\begin{botgelean}{Zero-Backdoor Audit (\texttt{thm:q3-nls-wellposedness})}
+  Theorem~4.1 in \texttt{BotgeQuantum3Lean.Nonlinear} packages the cubic ball Lipschitz bound, Duhamel contraction existence/uniqueness, Hadamard stability, and cubic Strichartz admissibility in 1D\textendash{}3D using only \texttt{[propext, Classical.choice, Quot.sound]} with zero \texttt{sorry}.
+\end{botgelean}
+\vspace{0.08cm}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.Nonlinear.*})} & \textbf{Result} \\
+\midrule
+\texttt{NLSWellPosedness.cubic\_lipschitz\_ball} & \( \abs{\abs{z}^2 z - \abs{w}^2 w} \le 3 R^2 \abs{z - w} \) \\
+\texttt{NLSWellPosedness.nls\_duhamel\_contraction} & Unique mild solution for \( TL \le 1/2 \) \\
+\texttt{NLSWellPosedness.nls\_duhamel\_continuous\_dependence} & \( d(u, v) \le 2\norm{u_0 - v_0} \) \\
+\texttt{NLSWellPosedness.nls\_global\_step\_exists} & Uniform continuation step \( \tau = 1/(2L) \) \\
+\texttt{NLSWellPosedness.thm\_nls\_wellposedness} & Capstone (\texttt{thm:q3-nls-wellposedness}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Next (Lecture 11):} Local existence only promises a tiny window \( [0, T] \).
+What happens when we keep running the clock?
+We prove exact \textbf{mass and energy conservation}, watch the \emph{defocusing} sign trap the solution globally, watch the \emph{focusing} sign trigger \textbf{Glassey finite-time blow-up}, and inspect the exact 1D \( \operatorname{sech} \) soliton!
+}
+\botgenote{Summary of verified NLS well-posedness declarations ahead of conservation laws and blow-up.}
 \end{frame}
 
 \end{document}

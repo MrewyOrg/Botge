@@ -41,25 +41,30 @@
 %% Slide 1: Title
 \begin{frame}[plain]
 \titlepage\relax
-\botgenote{Welcome to Lecture 14, the concluding lookout lecture of Quantum Book Three. Over thirteen lectures we formalized scattering theory, many-body stability of matter, magnetic Schrodinger operators, semiclassical defect measures, nonlinear Schrodinger dynamics, Hartree mean-field limits, and quantum ergodicity. Today we step back to synthesize the entire Quantum Trilogy and survey living research frontiers.}
+\botgenote{Lecture 14 closes Quantum Book Three by synthesizing the trilogy and open research frontiers.}
 \end{frame}
 
 %% Slide 2: Four Parts in Retrospect
-\begin{frame}{Four Parts in Retrospect}{Architecture of \texttt{BotgeQuantum3Lean}}
+\begin{frame}{Four Parts in Retrospect: The Architecture of Book Three}{Introduction}
+{\footnotesize
+Thirteen lectures ago we started with one simple question: \emph{once you know spectral theory and semiclassical analysis for a single linear quantum particle, how far can pure, machine-checked mathematics carry you?}
+The answer turned out to be four complete pillars of modern mathematical physics—organized cleanly into 24 symmetric Lean~4 modules:
+}\par\vspace{0.12cm}
 \begin{center}
 \begin{tikzpicture}[
+  scale=0.86, transform shape,
   nodebox/.style={%
     draw=BotgeAccent, fill=BotgeSurface, text=BotgeFg,
     rounded corners=3pt, line width=0.8pt,
-    minimum height=1.28cm, text width=2.30cm,
+    minimum height=1.22cm, text width=2.28cm,
     align=center, font=\scriptsize, inner sep=3.5pt
   },
   arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
 ]
   \node[nodebox] (q2) at (0, 0) {\textbf{\textcolor{BotgeAccent}{Book Two}}\\35 modules\\Stone, Moyal,\\LT, Weyl Law};
   \node[nodebox] (p1) at (3.0, 0) {\textbf{\textcolor{BotgeAccent}{Part I (L1\textendash{}L3)}}\\6 modules\\Cook, Kato,\\Mourre, Enss};
-  \node[nodebox] (p2) at (6.0, 0.90) {\textbf{\textcolor{BotgeAccent}{Part II (L4\textendash{}L6)}}\\6 modules\\CAR, IMS, TF,\\Stability};
-  \node[nodebox] (p3) at (6.0, -0.90) {\textbf{\textcolor{BotgeAccent}{Part III (L7\textendash{}L9)}}\\6 modules\\AB Flux, Landau,\\Defect Meas.};
+  \node[nodebox] (p2) at (6.0, 0.88) {\textbf{\textcolor{BotgeAccent}{Part II (L4\textendash{}L6)}}\\6 modules\\CAR, IMS, TF,\\Stability};
+  \node[nodebox] (p3) at (6.0, -0.88) {\textbf{\textcolor{BotgeAccent}{Part III (L7\textendash{}L9)}}\\6 modules\\AB Flux, Landau,\\Defect Meas.};
   \node[nodebox, draw=BotgeWarn, fill=BotgeRoseSurface] (p4) at (9.1, 0) {\textbf{\textcolor{BotgeWarn}{Part IV (L10\textendash{}L13)}}\\6 modules\\NLS, Hartree,\\Ergodicity};
   \draw[arr] (q2) -- (p1);
   \draw[arr] (p1) -- (p2);
@@ -68,240 +73,253 @@
   \draw[arr] (p3) -- (p4);
 \end{tikzpicture}
 \end{center}
-\vspace{0.20cm}
+\vspace{0.05cm}
 \begin{botgelean}{Audited Inventory of \texttt{BotgeQuantum3Lean}}
   \textbf{24} proof modules (13{,}032 lines of Lean~4, plus \texttt{Paper.lean}) \textperiodcentered{}
   \textbf{673} theorems and \textbf{85} definitions \textperiodcentered{}
   \textbf{16} registered \texttt{spec.json} labels \textperiodcentered{}
-  \textbf{0} \texttt{sorry}, verified with \texttt{trustLevel\,:=\,0} and 25-module \texttt{leanchecker} replay.
+  \textbf{0} \texttt{sorry}, verified with \texttt{trustLevel\,:=\,0}, 25-module \texttt{leanchecker}, and 5-kernel \texttt{-{}-paranoid} replay.
 \end{botgelean}
-\botgenote{Four parts of six modules each form a symmetric 24-module library totaling 13,032 lines of pure Lean 4, built directly on top of Book Two's 35 modules. Every theorem uses only propext, Classical.choice, and Quot.sound.}
+\botgenote{Architecture and verified statistics for the twenty-four modules of Quantum Book Three.}
 \end{frame}
 
 %% Slide 3: The Quantum Trilogy
-\begin{frame}{The Quantum Trilogy}{Books One, Two, and Three Together}
+\begin{frame}{The Quantum Trilogy: From Finite Bits to Bulk Matter}{Act I\@: The Three-Book Arc}
+{\footnotesize
+Step back even further and look at all three Quantum Books together: the ambient space grows from a discrete clock face \( \Z/N\Z \), to continuous phase space \( \R^{2n} \), to interacting many-body systems, magnetic bundles, and nonlinear waves!
+}\par\vspace{0.06cm}
 \begin{columns}[T]
-\begin{column}{0.31\textwidth}
-\begin{block}{\small Book One (\texttt{quantum/})}
-\scriptsize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Finite \( \C^N \) / \( \ell^2(\Z/N\Z) \).
-  \item Discrete Talbot torus \& Gauss sums.
-  \item Q\# circuits \& certified numerics.
-  \item \textbf{24} \texttt{spec.json} labels.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.32\textwidth}
-\begin{block}{\small Book Two (\texttt{quantum2/})}
-\scriptsize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Unbounded operators \& Stone's theorem.
-  \item Wigner, Husimi, \( \mathrm{Mp}^{\mathrm{c}}(2n) \), Mehler.
-  \item Weyl\textendash{}Moyal, Sharp G\aa{}rding, LT, Weyl.
-  \item \textbf{20} \texttt{spec.json} labels.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.32\textwidth}
-\begin{block}{\small Book Three (\texttt{quantum3/})}
-\scriptsize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Scattering, Mourre, Enss, CAR\@.
-  \item Thomas\textendash{}Fermi \& stability of matter.
-  \item Magnetic Landau \& defect measures.
-  \item NLS, Hartree, QE\@. \textbf{16} labels.
-\end{itemize}
-\end{block}
-\end{column}
+  \begin{column}{0.31\textwidth}
+    \begin{botgedef}{Book One (\texttt{quantum/})}
+      {\scriptsize\begin{itemize}\setlength{\itemsep}{1.5pt}
+        \item Finite \( \C^N \) / \( \ell^2(\Z/N\Z) \).
+        \item Discrete Talbot torus.
+        \item Q\# circuits \& numerics.
+        \item \textbf{24} \texttt{spec.json} labels.
+      \end{itemize}}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{Book Two (\texttt{quantum2/})}
+      {\scriptsize\begin{itemize}\setlength{\itemsep}{1.5pt}
+        \item Unbounded ops \& Stone.
+        \item Wigner, \( \mathrm{Mp}^{\mathrm{c}}(2n) \), Mehler.
+        \item Weyl\textendash{}Moyal, LT, Weyl.
+        \item \textbf{20} \texttt{spec.json} labels.
+      \end{itemize}}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{Book Three (\texttt{quantum3/})}
+      {\scriptsize\begin{itemize}\setlength{\itemsep}{1.5pt}
+        \item Scattering, Mourre, Enss, CAR\@.
+        \item TF \& stability of matter.
+        \item Landau \& defect measures.
+        \item NLS, Hartree, QE\@. \textbf{16} labels.
+      \end{itemize}}
+    \end{botgedef}
+  \end{column}
 \end{columns}
-\vspace{0.25cm}
-\begin{botgedef}{Trilogy Footprint}
-\footnotesize
-Together, the three quantum books register \textbf{60 formally verified specification theorems},
-spanning finite quantum circuits, continuous semiclassical analysis, and nonlinear many-body
-mathematical physics \textemdash{} with zero backdoors.
-\end{botgedef}
-\botgenote{Seen together, the three quantum books trace a single arc from discrete finite-dimensional quantum computing on Z mod N Z, through continuous spectral and semiclassical foundations on R to the n, to modern research-level PDE and many-body theorems.}
+\vspace{0.06cm}
+\begin{botgebridge}{Sixty Verified Theorems, Zero Backdoors}
+  Across the entire trilogy, \textbf{60 formally verified specification theorems} span quantum algorithms, continuous semiclassical analysis, and nonlinear many-body physics—all checking against Lean's three standard axioms with zero \texttt{sorry}.
+\end{botgebridge}
+\botgenote{Comparison of the three quantum books totaling sixty registered specification theorems.}
 \end{frame}
 
 %% Slide 4: Thread 1 - Unitary Dynamics & Dispersion
-\begin{frame}{Unifying Thread I}{Unitary Dynamics \& Dispersive Estimates}
-\begin{block}{\small From Free Decay to Nonlinear Contraction}
-\footnotesize
-One mechanism \textemdash{} the free Schr\"odinger unitary group \( U_0(t) = e^{-it(-\Delta)} \)
-and its Fresnel decay \textemdash{} drives both linear scattering and nonlinear PDE\@:
-\begin{itemize}\setlength{\itemsep}{3pt}
-  \item \textbf{Part I (Cook):} \( \norm{V U_0(t) f}_{L^2} \le {(4\pi\abs{t})}^{-n/2}\norm{V}_{L^2}\norm{f}_{L^1} \) gives wave operators for \( n \ge 3 \).
-  \item \textbf{Part I (Kato):} Plancherel\textendash{}Laplace bounds connect time-integrated smoothing to resolvents.
-  \item \textbf{Part I (Enss):} Spatial escape from bounded balls yields geometric asymptotic completeness.
-  \item \textbf{Part IV (NLS):} Duhamel contraction mapping + \( L^q_t L^4_x \) Strichartz pairs in dimensions 1\textendash{}3.
-\end{itemize}
-\end{block}
-\botgenote{Notice how dispersion wears different hats in different parts of the book. In scattering theory it separates a wave packet from a short-range potential; in nonlinear Schrodinger equations it prevents wave-packet collapse and powers fixed-point contraction.}
+\begin{frame}{Unifying Thread I\@: Unitary Dynamics and Dispersion}{Act II\@: Analytic Motifs}
+{\footnotesize
+Across fourteen lectures you might have felt like you were jumping between four totally different subfields.
+Look closer: the \emph{exact same four mathematical engines} kept reappearing in different costumes!
+First among them is \textbf{dispersion}—the fact that the free Schr\"odinger group \( U_0(t) = e^{-it(-\Delta)} \) smears wave packets out as \( t^{-n/2} \).
+}\par\vspace{0.12cm}
+\begin{botgedef}{One Engine, Four Disguises}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Part I (Cook):} \( \norm{V U_0(t) f}_{L^2} \le {(4\pi\abs{t})}^{-n/2}\norm{V}_{L^2}\norm{f}_{L^1} \) pushes a wave packet past a short-range potential fast enough for the tail integral to converge when \( n \ge 3 \).
+    \item \textbf{Part I (Kato):} Plancherel\textendash{}Laplace duality turns time-integrated dispersion into uniform resolvent bounds near the real axis.
+    \item \textbf{Part I (Enss):} Free propagation escapes every bounded ball in \emph{all} dimensions \( n \ge 1 \), sealing asymptotic completeness geometrically.
+    \item \textbf{Part IV (NLS):} Unitarity wipes out the propagator norm in Duhamel integrals, while \( L^q_t L^4_x \) Strichartz pairs tame the cubic nonlinearity in dimensions 1\textendash{}3.
+  \end{itemize}
+\end{botgedef}
+\botgenote{Free Schrodinger dispersion powers both linear scattering estimates and nonlinear contraction mapping.}
 \end{frame}
 
 %% Slide 5: Thread 2 - Positivity & Variational Bounds
-\begin{frame}{Unifying Thread II}{Positivity \& Variational Bounds}
-\begin{block}{\small Energy Stability Across Scales}
-\footnotesize
-Hard lower bounds repeatedly emerge from exact positivity principles rather than perturbative
-expansions:
-\begin{itemize}\setlength{\itemsep}{3pt}
-  \item \textbf{Part II (Fermions):} CAR anticommutators force \( 0 \le \gamma(\Psi) \le I \) and kinetic Lieb\textendash{}Thirring.
-  \item \textbf{Part II (Coulomb):} Laplace\textendash{}Gaussian representation proves \( D(\rho, \rho) \ge 0 \) and Onsager splitting.
-  \item \textbf{Part III (Magnetic):} Covariant Cauchy\textendash{}Schwarz yields regularized diamagnetism and Peierls domination.
-  \item \textbf{Part III (Semiclassical):} Sharp\textendash{}G\aa{}rding positivity turns Weyl limits into positive measures.
-\end{itemize}
-\end{block}
-\botgenote{Positivity is the analyst's sharpest scalpel. Whether proving that bulk matter does not implode or that a semiclassical defect limit is a genuine nonnegative measure, exact positivity inequalities replace messy error tracking.}
+\begin{frame}{Unifying Thread II\@: Positivity and Variational Bounds}{Act II\@: Analytic Motifs}
+{\footnotesize
+Whenever analysts want a rock-solid lower bound that survives arbitrarily large particle counts or arbitrarily small \( \hbar \), perturbative error tracking fails—\textbf{exact positivity} succeeds!
+}\par\vspace{0.12cm}
+\begin{botgedef}{Positivity Beats Perturbation}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Part II (Fermions):} CAR anticommutation turns \( \norm{a(v)\Psi}^2 + \norm{a^*(v)\Psi}^2 = \norm{v}^2\norm{\Psi}^2 \) into the universal Pauli barrier \( 0 \le \gamma \le I \) and unconditional kinetic Lieb\textendash{}Thirring.
+    \item \textbf{Part II (Coulomb):} Writing \( 1/r \) as a positive integral of Gaussians makes \( D(\rho, \rho) \ge 0 \) obvious even for signed charge clouds and powers Onsager's smearing lemma.
+    \item \textbf{Part III (Magnetic):} Real-valuedness of \( A_j \) erases the magnetic field inside \( \operatorname{Re}(\overline{f}\partial_j f) \), proving diamagnetism and Peierls\textendash{}Trotter semigroup domination.
+    \item \textbf{Part III (Semiclassical):} Sharp\textendash{}G\aa{}rding's \( -O(\hbar) \) error vanishes as \( \hbar \to 0 \), turning Weyl limits into genuine nonnegative phase-space measures.
+  \end{itemize}
+\end{botgedef}
+\botgenote{Exact positivity principles replace fragile perturbation expansions across many-body and semiclassical theory.}
 \end{frame}
 
 %% Slide 6: Thread 3 - Symmetry, Commutators & Invariance
-\begin{frame}{Unifying Thread III}{Symmetry, Commutators \& Flow Invariance}
-\begin{block}{\small Algebraic Identities Driving Analytic Decay}
-\footnotesize
-Commutators link classical Hamiltonian geometry directly to quantum spectral and dynamical
-structure:
-\begin{itemize}\setlength{\itemsep}{3pt}
-  \item \textbf{Part I (Mourre):} Virial identity and positive commutators rule out embedded eigenvalues.
-  \item \textbf{Part III (Magnetic):} \( [\Pi_j^A, \Pi_k^A] = i B_{jk}^A \) gives the Landau gap and Zak flux quantization.
-  \item \textbf{Part III (Egorov):} Moyal bracket \( \frac{i}{\hbar}[H, A] \) converges to the Poisson bracket \( \{p, a\} \).
-  \item \textbf{Part IV (Ergodicity):} Eigenstate invariance under Heisenberg time averaging reduces variance to \( L^2 \).
-\end{itemize}
-\end{block}
-\botgenote{Time and again a single commutator identity unlocks an entire theory: the dilation commutator gives Mourre theory, the covariant momentum commutator gives Landau quantization, and the Moyal commutator links quantum propagation to classical Hamiltonian flow.}
+\begin{frame}{Unifying Thread III\@: Symmetry, Commutators, and Invariance}{Act II\@: Analytic Motifs}
+{\footnotesize
+In quantum mechanics, you do not just read the Hamiltonian \( H \)—you read its \emph{commutators} with generators of symmetry!
+Time and again in this book, a single three-line commutator identity unlocked an entire branch of analysis:
+}\par\vspace{0.12cm}
+\begin{botgedef}{Commutators That Build Whole Theories}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Part I (Mourre):} The dilation commutator \( [iH, A] \) yields the virial identity (killing embedded eigenvalues) and strict local positivity (proving the limiting absorption principle).
+    \item \textbf{Part III (Magnetic):} \( [\Pi_j^A, \Pi_k^A] = i B_{jk}^A \) reveals curvature, builds the harmonic-oscillator ladder of Landau levels, and quantifies Zak flux quantization \( B(a\wedge b) \in 2\pi\Z \).
+    \item \textbf{Part III (Egorov):} The rescaled Moyal commutator \( \frac{i}{\hbar}[H_k, A_k] \) converges to the classical Poisson bracket \( \lbrace p, a \rbrace \), driving Liouville flow invariance of defect measures.
+    \item \textbf{Part IV (Ergodicity):} Eigenstate invariance cancels phases inside Heisenberg time averages, bridging classical ergodic averages directly to quantum variance.
+  \end{itemize}
+\end{botgedef}
+\botgenote{Commutator identities translate classical geometry directly into quantum spectra and flow invariance.}
 \end{frame}
 
 %% Slide 7: Thread 4 - Compactness, Density & Limits
-\begin{frame}{Unifying Thread IV}{Compactness, Density \& Asymptotic Limits}
-\begin{block}{\small Extracting Classical Structure as \texorpdfstring{\( \hbar \to 0 \)}{h-bar to 0} or \texorpdfstring{\( N \to \infty \)}{N to infinity}}
-\footnotesize
-Limiting regimes extract clean macroscopic objects from microscopic sequences:
-\begin{itemize}\setlength{\itemsep}{3pt}
-  \item \textbf{Part III (Defect Measures):} Cantor diagonalization selects convergent subsequences for countable symbol families.
-  \item \textbf{Part IV (Hartree Limit):} Pickl's Gr\"onwall bound yields \( O(N^{-1/2}) \) convergence to pure states.
-  \item \textbf{Part IV (Fluctuations):} Product-measure independence gives exact \( 1/N \) empirical variance.
-  \item \textbf{Part IV (Shnirelman):} Diagonal Koopman\textendash{}von Neumann extracts a single density-1 equidistributed subsequence.
-\end{itemize}
-\end{block}
-\botgenote{The exact same diagonal extraction mindset shows up twice: first with Cantor diagonalization for semiclassical defect measures in Lecture 9, and then with geometric-tail Koopman-von Neumann extraction for Shnirelman's theorem in Lecture 13.}
+\begin{frame}{Unifying Thread IV\@: Compactness, Diagonal Extraction, and Limits}{Act II\@: Analytic Motifs}
+{\footnotesize
+Finally, notice how we pull crisp macroscopic laws out of wild microscopic sequences—whether sending \( \hbar \to 0 \) or sending \( N \to \infty \)!
+In both cases, naive pointwise convergence fails, and \emph{clever extraction} saves the day.
+}\par\vspace{0.12cm}
+\begin{botgedef}{Extracting Order from Microscopic Sequences}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Part III (Defect Measures):} Cantor diagonalization over nested Bolzano\textendash{}Weierstrass subsequences captures a single subsequence converging on countably many Weyl symbols.
+    \item \textbf{Part IV (Hartree Limit):} Pickl's Gr\"onwall bound converts \( 1/N \) mean-field fluctuations into an explicit \( O(N^{-1/2}) \) Hilbert\textendash{}Schmidt convergence rate toward pure Hartree states.
+    \item \textbf{Part IV (Fluctuations):} Independence on product spaces kills every cross term, leaving exact \( 1/N \) empirical variance.
+    \item \textbf{Part IV (Shnirelman):} Diagonal Koopman\textendash{}von Neumann turns vanishing Ces\`aro averages into a single density-1 equidistributed subsequence across all observables at once.
+  \end{itemize}
+\end{botgedef}
+\botgenote{Diagonal extraction and quantitative concentration tame both the h-bar to zero and N to infinity limits.}
 \end{frame}
 
-%% Slide 8: Open Frontier I - Nonlinear Scattering & Soliton Resolution
-\begin{frame}{Research Horizon I}{Nonlinear Scattering \& Soliton Resolution}
+%% Slide 8: Research Horizon I - Nonlinear Scattering & Soliton Resolution
+\begin{frame}{Research Horizon I\@: Nonlinear Scattering and Soliton Resolution}{Act III\@: Open Frontiers}
+{\footnotesize
+Every theorem in Book~Three sits just one step back from active Fields-Medal-level research programs!
+In dispersive PDEs (Lectures~10\textendash{}11), local well-posedness and Glassey blow-up are only the opening chapter:
+}\par\vspace{0.14cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Beyond Local Well-Posedness}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Mass-critical \& energy-critical global well-posedness (Tao, Dodson, Bourgain).
-  \item Kenig\textendash{}Merle concentration-compactness rigidity.
-  \item Scattering vs.\ blow-up dichotomy at the ground-state threshold.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Soliton Resolution}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Decomposing generic solutions into decoupled solitons plus radiation.
-  \item Exact blow-up rate logs (Merle\textendash{}Rapha\"el) beyond Glassey's bound.
-  \item Multi-soliton collision stability and integrable IST methods.
-\end{itemize}
-\end{block}
-\end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Beyond Local Existence}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Mass- and energy-critical global well-posedness (Bourgain, Tao, Dodson).
+        \item Kenig\textendash{}Merle concentration-compactness rigidity.
+        \item Sharp scattering vs.\ blow-up dichotomy right at the ground-state soliton threshold.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Soliton Resolution Conjecture}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Does every generic solution decompose at large time into finitely many decoupled solitons plus dispersing radiation?
+        \item Exact \( \log\log \) blow-up rates (Merle\textendash{}Rapha\"el) far sharper than Glassey's ceiling \( T \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
 \end{columns}
-\botgenote{Lectures 10 and 11 proved local well-posedness, Glassey blow-up, and the 1D sech soliton. Beyond them lies one of the deepest open programs in dispersive partial differential equations: proving soliton resolution for focusing nonlinear Schrodinger equations.}
+\vspace{0.1cm}
+{\footnotesize
+\textbf{Why formalizing this matters:} Concentration-compactness proofs stack delicate profile decompositions, Morawetz monotonicity, and modulation ODEs—an extraordinary stress test for the next generation of Lean~4 PDE libraries!
+}
+\botgenote{Open dispersive PDE frontiers include critical global well-posedness and soliton resolution.}
 \end{frame}
 
-%% Slide 9: Open Frontier II - Many-Body Physics & QFT
-\begin{frame}{Research Horizon II}{Gross\textendash{}Pitaevskii Scaling \& Constructive QFT}
+%% Slide 9: Research Horizon II - Singular Many-Body Limits & QFT
+\begin{frame}{Research Horizon II\@: Gross\textendash{}Pitaevskii and Constructive QFT}{Act III\@: Open Frontiers}
+{\footnotesize
+In Lecture~12 we derived the Hartree equation in the gentle weak-coupling regime \( N^{-1} V(x) \).
+Turn the dial toward real dilute gases or relativistic quantum fields, and short-scale correlations explode into two huge modern programs:
+}\par\vspace{0.14cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Singular Many-Body Limits}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Gross\textendash{}Pitaevskii scaling \( N^3 V(Nx) \) with scattering length \( a_0 \).
-  \item Rigorous Bose\textendash{}Einstein condensation and Bogoliubov excitation spectrum.
-  \item Fermionic Hartree\textendash{}Fock and Vlasov\textendash{}Poisson combined \( \hbar \to 0, N \to \infty \) limits.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Constructive QFT\@}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Ultraviolet renormalization in \( \phi^4_2 \) and \( \phi^4_3 \) (Glimm\textendash{}Jaffe, Hairer).
-  \item Nonperturbative Yang\textendash{}Mills mass gap in 4D continuum.
-  \item Extending Botge's lattice gauge theory (\texttt{analysis/}) toward continuum QFT\@.
-\end{itemize}
-\end{block}
-\end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Singular Many-Body Limits}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Gross\textendash{}Pitaevskii scaling \( N^3 V(Nx) \): particles develop microscopic pair correlations governed by the scattering length \( a_0 \).
+        \item Rigorous Bogoliubov excitation spectrum for Bose\textendash{}Einstein condensates.
+        \item Combined \( \hbar \to 0,\ N \to \infty \) limits for fermions (Hartree\textendash{}Fock to Vlasov\textendash{}Poisson).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Constructive Quantum Field Theory}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Ultraviolet renormalization in \( \phi^4_2 \) and \( \phi^4_3 \) (Glimm\textendash{}Jaffe, Hairer).
+        \item The Millennium Prize problem: proving a nonperturbative mass gap for 4D continuum Yang\textendash{}Mills theory!
+        \item Connecting Botge's lattice gauge proofs (\texttt{analysis/}) toward continuum limits.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
 \end{columns}
-\botgenote{In Lecture 12 we proved the weak-coupling Hartree mean-field rate. Pushing to the dilute Gross-Pitaevskii regime introduces short-scale pair correlations, while pushing to relativistic quantum fields introduces ultraviolet renormalization.}
+\botgenote{Pushing beyond weak coupling leads to Gross-Pitaevskii correlations and constructive quantum field theory.}
 \end{frame}
 
-%% Slide 10: Open Frontier III - Quantum Chaos, QUE & Spectral Geometry
-\begin{frame}{Research Horizon III}{Quantum Chaos, QUE \& Magnetic Spectra}
+%% Slide 10: Research Horizon III - QUE & Topological Magnetic Spectra
+\begin{frame}{Research Horizon III\@: QUE and Topological Magnetic Spectra}{Act III\@: Open Frontiers}
+{\footnotesize
+Our magnetic and quantum-chaos theorems (Lectures~8, 9, and~13) likewise point directly at some of the deepest open questions in spectral geometry and condensed-matter physics:
+}\par\vspace{0.14cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Beyond Shnirelman}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Rudnick\textendash{}Sarnak QUE conjecture for negative-curvature manifolds.
-  \item Lindenstrauss's Fields-Medal proof of arithmetic QUE\@.
-  \item Quantum scarring obstructions (Hassell, Anantharaman entropy bounds).
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Spectral \& Magnetic Geometry}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Gutzwiller periodic-orbit trace formula beyond Weyl's leading term.
-  \item Hofstadter butterfly Cantor spectrum for rational/irrational flux.
-  \item Chern numbers and bulk\textendash{}edge correspondence in topological insulators.
-\end{itemize}
-\end{block}
-\end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Beyond Shnirelman's Theorem}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item \textbf{QUE conjecture (Rudnick\textendash{}Sarnak):} On compact negatively curved manifolds, do \emph{zero} exceptional scarred sequences exist?
+        \item Lindenstrauss's Fields-Medal proof of arithmetic QUE for Hecke\textendash{}Maass forms.
+        \item Entropy bounds on defect measures (Anantharaman, Nonnenmacher).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Magnetic \& Topological Spectra}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item The \textbf{Hofstadter butterfly}: Cantor-set spectrum when magnetic flux per lattice cell \( B(a\wedge b)/(2\pi) \) is irrational!
+        \item Periodic-orbit corrections (Gutzwiller trace formula) beyond Weyl's law.
+        \item Chern numbers and bulk\textendash{}edge correspondence in topological insulators.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
 \end{columns}
-\botgenote{Shnirelman's theorem allows a density-zero exceptional sequence of eigenstates. Whether any exceptional sequences actually exist on compact negatively curved manifolds remains the celebrated Quantum Unique Ergodicity conjecture.}
+\botgenote{Quantum Unique Ergodicity and irrational-flux Hofstadter spectra remain vibrant open frontiers.}
 \end{frame}
 
-%% Slide 11: Mechanized Mathematical Physics at Scale
-\begin{frame}{Mechanized Physics in Lean~4}{Lessons from Formalizing \texttt{quantum3/}}
+%% Slide 11: Mechanized Mathematical Physics in Lean 4
+\begin{frame}{Lessons from Formalizing 13{,}032 Lines of Quantum Analysis}{Act IV\@: Formalization Craft}
+{\footnotesize
+Mechanizing graduate mathematical physics in Lean~4 does far more than catch typos—it forces you to discover \emph{cleaner, shorter, more honest proofs} that work for both human readers and independent proof checkers!
+}\par\vspace{0.14cm}
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Engineering Discipline}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Zero backdoors: no \texttt{sorry}, no custom axioms, \texttt{warningAsError = true}.
-  \item \texttt{trustLevel\,:=\,0} private-level audit + 25-module \texttt{leanchecker}.
-  \item 5-kernel \texttt{--paranoid} replay (\texttt{lean4lean}, \texttt{con-leche}, \texttt{con-ron}, \texttt{nanoda}).
-  \item 1-to-1 parity between \texttt{.tex}, \texttt{AuditAxioms}, and \texttt{spec.json}.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Formalization Craft}
-\footnotesize
-\begin{itemize}\setlength{\itemsep}{2.5pt}
-  \item Prove Hilbert-space lemmas over generic \( \mathcal{H} \) to avoid \( L^2(\R^n) \) \texttt{whnf} stalls.
-  \item Prefer direct elementary arguments (discriminants, monotonicity, balanced sums).
-  \item Keep files modular (\( \le \) 1{,}500 lines) and lines \( \le \) 100 chars.
-  \item Pair every theorem with human-readable proofs and speaker notes.
-\end{itemize}
-\end{block}
-\end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgelean}{Zero-Backdoor Verification}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Zero \texttt{sorry}, zero custom axioms, \texttt{warningAsError = true}.
+        \item \texttt{trustLevel\,:=\,0} private-level audit + 25-module \texttt{leanchecker}.
+        \item Full 5-kernel \texttt{-{}-paranoid} replay: \texttt{lean4lean}, \texttt{con-leche}, \texttt{con-ron}, and \texttt{nanoda}.
+        \item Exact 1-to-1 parity between \texttt{.tex}, \texttt{AuditAxioms}, and \texttt{spec.json}.
+      \end{itemize}
+    \end{botgelean}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{What Actually Made Proofs Fly}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Work over abstract Hilbert spaces \( \mathcal{H} \) whenever possible to dodge heavy \( L^2(\R^n) \) unfolding.
+        \item Choose elementary routes: quadratic discriminants for purity, planar rotations for LLL orthogonality, monotonicity instead of integrals for Glassey.
+        \item Keep files modular and every lecture slide self-contained!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
 \end{columns}
-\botgenote{Formalizing 13,032 lines of advanced analytic quantum mechanics taught a clear lesson: choosing the right abstraction level makes proofs both shorter for humans and vastly faster for Lean's elaborator and independent kernel checkers.}
+\botgenote{Lessons in abstraction, elementary proof choices, and five-kernel verification from formalizing Book Three.}
 \end{frame}
 
 %% Slide 12: Complete 14-Lecture Course Map
 \begin{frame}{Complete 14-Lecture Course Map}{Thank You for Following Quantum Book Three}
-\footnotesize
+{\footnotesize
+Every theorem below is formalized in \texttt{BotgeQuantum3Lean}, documented in \texttt{botge-quantum3.tex}, and taught from motivation to proof across these fourteen self-contained slide decks.
+}\par\vspace{0.12cm}
 \begin{center}
+\footnotesize
 \begin{tabular}{@{}lll@{}}
 \toprule
 \textbf{Part} & \textbf{Lectures} & \textbf{Formalized Themes (\texttt{BotgeQuantum3Lean})} \\
@@ -314,14 +332,11 @@ Limiting regimes extract clean macroscopic objects from microscopic sequences:
 \bottomrule
 \end{tabular}
 \end{center}
-\vspace{0.20cm}
+\vspace{0.16cm}
 \begin{botgelean}{Course Complete}
-\footnotesize
-All 14 slide decks (with native editable speaker notes), the formal LaTeX specification
-(\texttt{botge-quantum3.tex}), and all 24 Lean~4 modules (16 audited labels) are verified and
-archived together inside \texttt{quantum3/}.
+  All 14 slide decks, the formal LaTeX specification (\texttt{quantum3/docs/botge-quantum3.tex}), and all 24 Lean~4 modules (16 audited labels) are verified and archived together inside \texttt{quantum3/}.
 \end{botgelean}
-\botgenote{Thank you for completing Quantum Book Three! Every proof, specification theorem, and lecture slide across all fourteen decks is machine-checked and ready for study, teaching, and future extensions.}
+\botgenote{Complete map of all fourteen verified lectures and closing thanks.}
 \end{frame}
 
 \end{document}
