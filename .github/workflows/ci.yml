@@ -110,6 +110,9 @@ jobs:
       analysis3-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.analysis3-proofs || 'true' }}
+      quantum2-proofs:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.quantum2-proofs || 'true' }}
       theorem-proofs:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.theorem-proofs || 'true' }}
@@ -216,9 +219,9 @@ jobs:
       || needs.changes.outputs.robotics == 'true' || needs.changes.outputs.orbital-proofs == 'true'
       || needs.changes.outputs.orbital == 'true' || needs.changes.outputs.pqc-proofs == 'true' ||
       needs.changes.outputs.analysis2-proofs == 'true' || needs.changes.outputs.analysis3-proofs ==
-      'true' || needs.changes.outputs.theorem-proofs == 'true' || needs.changes.outputs.core-proofs
-      == 'true' || needs.changes.outputs.latex == 'true' || needs.changes.outputs.lectures ==
-      'true')
+      'true' || needs.changes.outputs.theorem-proofs == 'true' ||
+      needs.changes.outputs.quantum2-proofs == 'true' || needs.changes.outputs.core-proofs == 'true'
+      || needs.changes.outputs.latex == 'true' || needs.changes.outputs.lectures == 'true')
     uses: $/.github/workflows/_ci-science.yml
     with:
       full:
@@ -231,6 +234,7 @@ jobs:
       analysis-proofs: ${{ needs.changes.outputs.analysis-proofs == 'true' }}
       analysis2-proofs: ${{ needs.changes.outputs.analysis2-proofs == 'true' }}
       analysis3-proofs: ${{ needs.changes.outputs.analysis3-proofs == 'true' }}
+      quantum2-proofs: ${{ needs.changes.outputs.quantum2-proofs == 'true' }}
       theorem-proofs: ${{ needs.changes.outputs.theorem-proofs == 'true' }}
       analysis: ${{ needs.changes.outputs.analysis == 'true' }}
       robotics-proofs: ${{ needs.changes.outputs.robotics-proofs == 'true' }}

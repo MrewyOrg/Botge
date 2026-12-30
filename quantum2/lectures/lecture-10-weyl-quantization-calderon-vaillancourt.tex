@@ -1,0 +1,351 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 10 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 10: Semiclassical Weyl Quantization and Calderon-Vaillancourt},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 10 covering semiclassical Weyl quantization, Wigner pairing, Hilbert-Schmidt and symplectic Fourier bounds, exact metaplectic covariance, Cotlar-Stein almost orthogonality, phase-space partitions of unity, and the Calderon-Vaillancourt boundedness theorem in Lean 4},%
+  pdfkeywords={Weyl quantization, Wigner transform, metaplectic covariance, Cotlar-Stein lemma, Calderon-Vaillancourt, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Weyl Quantization and\\Calder\'on\textendash{}Vaillancourt}
+\subtitle{Lecture 10 of 14 \textemdash{} Semiclassical Symbols, Cotlar\textendash{}Stein \& Uniform \texorpdfstring{\( L^2 \)}{L2} Bounds}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 10, opening Part III of Quantum Book Two. We reintroduce Planck's constant hbar as a small parameter, define semiclassical Weyl quantization on Euclidean phase space, and prove the celebrated Calderon-Vaillancourt theorem giving an hbar-uniform operator norm bound for bounded smooth symbols.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Motivation -- Quantizing Classical Observables
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Ordering Ambiguity and Unbounded Symbols}{Motivation}
+{\footnotesize
+Classical observables are functions \( a(q, p) \) on phase space \( \R^{2n} \), but position \( X \) and momentum \( P \) do not commute:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Ordering Ambiguity}
+      Naive quantization sends \( q p \) to \( X P \) (non-self-adjoint!) rather than \( \tfrac{1}{2}(X P + P X) \).
+      Worse, a bounded symbol \( a \in L^\infty(\R^{2n}) \) need \emph{not} give a bounded operator without derivative control!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Weyl Prescription}
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item Real symbols yield self-adjoint operators automatically.
+        \item Exact covariance under the metaplectic group \( \mathrm{Mp}^{\mathrm{c}}(2n) \).
+        \item \( C_b^{4n+2}(\R^{2n}) \) guarantees an \( \hbar \)-uniform \( L^2 \) bound!
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Symmetry in phase space selects Weyl quantization uniquely among all ordering rules!}}
+\end{center}
+\botgenote{Motivate Weyl quantization from two competing demands: real symbols should map to symmetric operators, and linear canonical transformations should be intertwined by the metaplectic representation from Lecture 6.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Semiclassical Scaling & Weyl Quantization
+%% -------------------------------------------------------------------------
+\begin{frame}{Semiclassical Scaling \& Weyl Quantization}{Definition}
+{\footnotesize
+Fix \( \hbar > 0 \) and define the unitary dilation \( (U_{\hbar}\psi)(x) := \hbar^{-n/4}\psi(\hbar^{-1/2} x) \) on \( L^2(\R^n) \).
+The scaled Wigner transform is \( W_{\hbar}(\psi, \varphi)(z) := \hbar^{-n} W_1(U_{\hbar}^*\psi, U_{\hbar}^*\varphi)(\hbar^{-1/2} z) \).
+}\par\vspace{0.16cm}
+\begin{botgedef}{Weyl Quantization via Wigner Pairing (\texttt{weylOpH})}
+  For \( a \in L^1(\R^{2n}, \C) \), Riesz representation defines \( \operatorname{Op}_1^w(a) \in \cB(L^2(\R^n)) \) via
+  \[
+    \ip{\varphi}{\operatorname{Op}_1^w(a)\psi}
+    = \int_{\R^{2n}} a(z)\, W_1(\psi, \varphi)(z)\, dz,
+  \]
+  and semiclassical quantization conjugates by \( U_{\hbar} \):
+  \( \operatorname{Op}_{\hbar}^w(a) := U_{\hbar}\, \operatorname{Op}_1^w(z \mapsto a(\hbar^{1/2} z))\, U_{\hbar}^* \).
+\end{botgedef}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{Immediate consequence: \( \ip{\varphi}{\operatorname{Op}_{\hbar}^w(a)\psi} = \int_{\R^{2n}} a(z)\, W_{\hbar}(\psi, \varphi)(z)\, dz \) and \( {\operatorname{Op}_{\hbar}^w(a)}^* = \operatorname{Op}_{\hbar}^w(\bar{a}) \).}}
+\botgenote{Highlight how cleanly unitary scaling reduces every semiclassical bound to unit scale hbar equals 1. All the heavy analysis happens once at unit scale, then conjugation by U hbar inserts exact powers of hbar.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: L1, L2 (Hilbert-Schmidt) & Symplectic Fourier Bounds
+%% -------------------------------------------------------------------------
+\begin{frame}{\texorpdfstring{\( L^1 \)}{L1}, \texorpdfstring{\( L^2 \)}{L2} and Symplectic Fourier Bounds}{Three Elementary Estimates}
+{\footnotesize
+Before invoking derivatives, integrable symbols already satisfy three sharp operator-norm bounds:
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.315\textwidth}
+    \begin{botgedef}{\( L^1 \) Bound}
+      {\scriptsize From \( \abs{W_1} \le \pi^{-n}\norm{\psi}\norm{\varphi} \):
+      \[
+        \norm{\operatorname{Op}_{\hbar}^w(a)} \le {(\pi\hbar)}^{-n} \norm{a}_{L^1}.
+      \]}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.315\textwidth}
+    \begin{botgedef}{\( L^2 \) (Hilbert\textendash{}Schmidt)}
+      {\scriptsize By Moyal orthogonality:
+      \[
+        \norm{\operatorname{Op}_{\hbar}^w(a)} \le {(2\pi\hbar)}^{-n/2} \norm{a}_{L^2}.
+      \]}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.315\textwidth}
+    \begin{botgedef}{Symplectic Fourier}
+      {\scriptsize If \( \mathcal{F}_{\sigma} a \in L^1(\R^{2n}) \):
+      \[
+        \norm{\operatorname{Op}_1^w(a)} \le {(2\pi)}^{-2n} \norm{\mathcal{F}_{\sigma} a}_{L^1}.
+      \]}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.14cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Symplectic Fourier representation: \( \operatorname{Op}_1^w(a) = {(2\pi)}^{-2n} \int_{\R^{2n}} (\mathcal{F}_{\sigma} a)(w)\, W(w)\, dw \) (Bochner integral!).}}
+\end{center}
+\botgenote{Contrast the hbar dependence of these three bounds: L1 blows up like hbar to minus n, L2 blows up like hbar to minus n over 2, while the symplectic Fourier L1 bound is completely independent of hbar and powers Lecture 11.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Exact Metaplectic Covariance (Theorem 3.1)
+%% -------------------------------------------------------------------------
+\begin{frame}{Exact Metaplectic Covariance}{Theorem 3.1}
+{\footnotesize
+Let \( M \in \mathrm{Mp}^{\mathrm{c}}(2n) \) project to \( S \in \mathrm{Sp}(2n, \R) \) (Lecture~6).
+Wigner covariance \( W_1(M^*\psi, M^*\varphi)(z) = W_1(\psi, \varphi)(Sz) \) and \( \abs{\det S} = 1 \) yield:
+}\par\vspace{0.16cm}
+\begin{botgedef}{Theorem 3.1 (\texttt{thm:q2-weyl-quantization})}
+  For every \( a \in L^1(\R^{2n}, \C) \) and every \( M \in \mathrm{Mp}^{\mathrm{c}}(2n) \) with projection \( S \):
+  \[
+    M\, \operatorname{Op}_1^w(a)\, M^* = \operatorname{Op}_1^w(a \circ S^{-1}).
+  \]
+  In the same capstone: Wigner pairing, adjoint symmetry, \( L^1 \), \( L^2 \), and \( \mathcal{F}_{\sigma} \) bounds!
+\end{botgedef}
+\vspace{0.10cm}
+{\scriptsize\textcolor{BotgeMuted}{Notice: unlike Kohn\textendash{}Nirenberg quantization, Weyl quantization intertwines the \emph{entire} symplectic group exactly—with zero lower-order error terms!}}
+\botgenote{Emphasize this geometric miracle: symplectic linear changes of variables act directly by pullback on Weyl symbols with no commutator correction whatsoever. This is the exact reason Weyl quantization is the canonical choice in semiclassical analysis.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: The Cotlar-Stein Almost-Orthogonality Lemma
+%% -------------------------------------------------------------------------
+\begin{frame}{The Cotlar\textendash{}Stein Almost-Orthogonality Lemma}{Hilbert-Space Engine}
+{\footnotesize
+To bound a bounded symbol \( a \in C_b^{4n+2}(\R^{2n}) \) that is \emph{not} in \( L^1 \) or \( L^2 \), we slice it into localized pieces \( T_k \) and sum them without losing a factor of \( \abs{F} \):
+}\par\vspace{0.16cm}
+\begin{botgedef}{Cotlar\textendash{}Stein Lemma (\texttt{cotlar\_stein\_finset})}
+  Let \( {\{T_k\}}_{k \in F} \subseteq \cB(\cH) \) be a finite family with
+  \[
+    \sup_{k \in F} \sum_{j \in F} \norm{T_k^* T_j}^{1/2} \le M,
+    \qquad
+    \sup_{k \in F} \sum_{j \in F} \norm{T_k T_j^*}^{1/2} \le M.
+  \]
+  Then \( \norm{\sum_{k \in F} T_k} \le M \) (independent of \( \abs{F} \)!).
+\end{botgedef}
+\vspace{0.10cm}
+\begin{center}
+  {\scriptsize\textbf{\textcolor{BotgeAccent}{Proof engine:}}}
+  {\scriptsize expand \( {(S^* S)}^m \) into \( 2m \)-fold alternating products, bound adjacent pairs from both sides, take \( {(2m)} \)-th roots as \( m \to \infty \)!}
+\end{center}
+\botgenote{Walk through the beautiful trick of Cotlar and Stein: pairing adjacent factors left-to-right and right-to-left then taking the geometric mean gives every factor the exact exponent one half, and taking 2m-th roots kills the finite cardinality factor.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Smooth Phase-Space Partition of Unity
+%% -------------------------------------------------------------------------
+\begin{frame}{Phase-Space Partition of Unity}{Localization}
+{\footnotesize
+We decompose \( \R^{2n} \) into unit cubes indexed by the integer lattice \( k \in \Z^{2n} \):
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Lattice Bump Construction}
+      Take a smooth tensor-product bump \( \chi \in C_c^{\infty}(\R^{2n}) \) supported in \( {[-1, 1]}^{2n} \), nonnegative, with
+      \[
+        \sum_{k \in \Z^{2n}} \chi(z - k) = 1 \qquad \forall z \in \R^{2n}.
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Localized Operators}
+      Set \( a_k(z) := \chi(z - k)\, a(z) \). Each \( a_k \) is compactly supported and smooth, so \( T_k := \operatorname{Op}_1^w(a_k) \) is well defined by Theorem~3.1 with
+      \[
+        \norm{a_k}_{C_b^N} \le C_{\chi, N}\, \norm{a}_{C_b^N}.
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\scriptsize\textcolor{BotgeMuted}{Only finitely many \( \chi_k(z) \) are nonzero at any point \( z \), so every derivative bound stays strictly uniform in \( k \in \Z^{2n} \).}}
+\botgenote{Explain the role of SymbolPartition.lean: building a smooth compactly supported partition of unity over Z to the 2n gives uniform Leibniz bounds on every localized piece a k, making each operator T k integrable.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Non-Stationary Phase & Composition Kernel Decay
+%% -------------------------------------------------------------------------
+\begin{frame}{Non-Stationary Phase Kernel Decay}{Oscillatory Integrals}
+{\footnotesize
+Why are \( T_j \) and \( T_k \) almost orthogonal when \( j \) and \( k \) are far apart in phase space?
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.84, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, text width=2.9cm, align=center, font=\scriptsize, text=BotgeFg] (a) at (-3.6,0)
+    {Oscillatory Phase\\[2pt] \( e^{i\sigma(z, w)} \) with \( \abs{j - k} \) large};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (b) at (0,0)
+    {IBP \( 2n + 1 \) Times\\[2pt] \( L = {(1+\norm{z}^2)}^{-1}(1 - \Delta) \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (c) at (3.7,0)
+    {Summable Decay\\[2pt] \( {(1+\norm{j-k}_{\infty})}^{-2(2n+1)} \)};
+  \draw[BotgeAccent, line width=0.9pt, ->] (a) -- (b);
+  \draw[BotgeWarn, line width=0.9pt, ->] (b) -- (c);
+\end{tikzpicture}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Composition Kernel Estimate}
+  Integrating by parts \( 2n + 1 \) times (consuming \( 4n + 2 \) derivatives of \( a \)!) yields:
+  \[
+    \norm{T_j^* T_k} + \norm{T_j T_k^*}
+    \le C_n\, \norm{a}_{C_b^{4n+2}}^2\, {(1 + \norm{j - k}_{\infty})}^{-2(2n+1)}.
+  \]
+\end{botgedef}
+\botgenote{Note the exact derivative count: integrating by parts 2n plus 1 times in the composition kernel consumes 4n plus 2 derivatives—which matches cvOrder n in CalderonVaillancourt.lean! Taking the square root gives power minus (2n plus 1), which is summable on Z to the 2n.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Calderon-Vaillancourt Theorem (Theorem 3.2)
+%% -------------------------------------------------------------------------
+\begin{frame}{Semiclassical Calder\'on\textendash{}Vaillancourt Theorem}{Theorem 3.2}
+{\footnotesize
+Taking square roots gives \( \sum_{m \in \Z^{2n}} {(1 + \norm{m}_{\infty})}^{-(2n+1)} < \infty \).
+Applying Cotlar\textendash{}Stein, passing to the strong limit on coherent states, and conjugating by \( U_{\hbar} \) proves:
+}\par\vspace{0.16cm}
+\begin{botgedef}{Theorem 3.2 (\texttt{thm:q2-calderon-vaillancourt})}
+  For every dimension \( n \in \N \), there exists an explicit constant \( C_{\mathrm{CV}}(n) \ge 0 \) such that for all \( 0 < \hbar \le 1 \) and every \( a \in C_b^{4n+2}(\R^{2n}) \):
+  \[
+    \norm{\operatorname{Op}_{\hbar}^w(a)}_{\cB(L^2(\R^n))}
+    \le C_{\mathrm{CV}}(n)\, \norm{a}_{C_b^{4n+2}}.
+  \]
+  Moreover, \( \operatorname{Op}_{\hbar}^w(1) = I \), \( {\operatorname{Op}_{\hbar}^w(a)}^* = \operatorname{Op}_{\hbar}^w(\bar{a}) \), and it agrees with \texttt{weylOpH} on \( L^1 \).
+\end{botgedef}
+\botgenote{Highlight why hbar le 1 is all we need: rescaling a by square root of hbar multiplies k-th derivatives by hbar to the k over 2, which is bounded by 1 whenever 0 less than hbar le 1! So the unit-scale bound immediately becomes hbar-uniform.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: From Finite Sums to the Strong Limit
+%% -------------------------------------------------------------------------
+\begin{frame}{From Finite Boxes to Bounded Operators}{Extension Argument}
+{\footnotesize
+How do we turn a uniform bound on finite box sums \( S_R := \sum_{\norm{k}_{\infty} < R} T_k \) into a bounded operator \( \operatorname{Op}_1^w(a) \in \cB(L^2(\R^n)) \)?
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Uniform Bound on Boxes}
+      Cotlar\textendash{}Stein gives \( \norm{S_R} \le C_{\mathrm{CV}}(n)\norm{a}_{C_b^{4n+2}} \) independently of the box radius \( R \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Coherent-State Convergence}
+      For every pair of coherent states \( \psi_{b_1}, \psi_{b_2} \), the Wigner pairing \( W_1(\psi_{b_1}, \psi_{b_2}) \in L^1 \) justifies dominated convergence:
+      \[
+        \ip{\psi_{b_2}}{S_R \psi_{b_1}} \to \int_{\R^{2n}} a(z)\, W_1(\psi_{b_1}, \psi_{b_2})(z)\, dz.
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\scriptsize\textcolor{BotgeAccent}{Density of the coherent-state span plus the uniform norm bound completes \( \operatorname{Op}_1^w(a) \) cleanly via Riesz representation!}}
+\botgenote{Point out the subtlety resolved in CalderonVaillancourt.lean: we never need to prove strong convergence on all of L2 before constructing the operator—dominated convergence on integrable coherent-state Wigner functions plus the uniform bound constructs the unique bounded extension immediately.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Architecture of the Five Modules
+%% -------------------------------------------------------------------------
+\begin{frame}{Five Lean 4 Modules for Lecture 10}{Formalization Summary}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Module (\texttt{Semiclassical.*})} & \textbf{Key Result} & \textbf{Role} \\
+\midrule
+\texttt{CotlarStein.lean} & \texttt{cotlar\_stein\_finset} & Almost orthogonality \\
+\texttt{SymbolPartition.lean} & \texttt{sum\_phasePartition\_eq\_one} & \( \Z^{2n} \) bump partition \\
+\texttt{WeylQuantization.lean} & \texttt{thm\_weyl\_quantization} & Pairing, \( L^1 \), \( L^2 \), \( \mathrm{Mp}^{\mathrm{c}} \) \\
+\texttt{CompositionKernel.lean} & \texttt{norm\_sum\_locWeylOp\_le} & IBP kernel decay \\
+\texttt{CalderonVaillancourt.lean} & \texttt{thm\_calderon\_vaillancourt} & \( \hbar \)-uniform \( L^2 \) bound \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgelean}{Verification Contract}
+  \raggedright%
+  Zero \texttt{sorry} \textperiodcentered{} zero \texttt{maxHeartbeats} \textperiodcentered{} splitting \texttt{CompositionKernel} from \texttt{CalderonVaillancourt} keeps every file well below 1,500 lines.
+\end{botgelean}
+\botgenote{Summarize how the five Semiclassical modules fit together cleanly with zero backdoors and crisp modularity. Each module isolates one analytical ingredient so Lean checks them quickly and transparently.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Lecture 11
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Lecture 11 \textemdash{} Moyal Calculus \& Sharp G\aa{}rding\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Exact twisted convolution, stationary phase remainders \& anti-Wick positivity.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Labels: \texttt{thm:q2-weyl-quantization}, \texttt{thm:q2-calderon-vaillancourt}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{Preview Lecture 11, completing Part III\@: we compose two Weyl operators to discover the Moyal star product, prove sharp order-hbar, order-hbar-squared, and order-hbar-cubed correspondence bounds, and deduce the sharp Garding inequality from anti-Wick positivity and Calderon-Vaillancourt.}
+\end{frame}
+
+\end{document}

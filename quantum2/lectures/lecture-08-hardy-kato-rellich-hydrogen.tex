@@ -1,0 +1,350 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 8 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 8: Hardy's Inequality, Kato-Rellich and Stability of Hydrogen},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 8 covering the Kato-Rellich perturbation theorem, sharp Hardy inequality on Rn (n >= 3), free Laplacian self-adjointness, infinitesimal relative boundedness of the 3D Coulomb potential, and stability plus negative-energy bound state of the hydrogen atom in Lean 4},%
+  pdfkeywords={Kato-Rellich theorem, Hardy inequality, Coulomb potential, hydrogen atom, self-adjointness, stability of matter, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Hardy's Inequality, Kato\textendash{}Rellich\\and Stability of Hydrogen}
+\subtitle{Lecture 8 of 14 \textemdash{} Taming the \texorpdfstring{\( -Z/\norm{x} \)}{-Z/|x|} Singularity in \texorpdfstring{\( \R^3 \)}{R3}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 8. Today we prove one of the cornerstone theorems of mathematical physics: the 3D hydrogen Hamiltonian is self-adjoint on the domain of the free Laplacian, bounded below by minus Z squared, and admits a strictly negative energy state—so the atom neither explodes nor collapses to minus infinity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- Classical Collapse of Hydrogen
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Classical Collapse and Singular Potentials}{Motivation}
+{\footnotesize
+Adding an attractive Coulomb potential \( V(x) = -Z/\norm{x} \) (\( Z > 0 \)) to \( H_0 = -\Delta \) on \( \R^3 \) creates two immediate crises:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Crisis 1: Unbounded From Below?}
+      As \( \norm{x} \to 0 \), \( V(x) \to -\infty \).
+      Classically, an electron can spiral into the nucleus with arbitrarily negative energy—so why doesn't quantum hydrogen collapse?
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Crisis 2: Domain Destruction}
+      The sum of two unbounded self-adjoint operators \( A + B \) need not be closed or self-adjoint.
+      We cannot simply invoke \( \ran(A + B \pm i) = \cH \) without a perturbation theorem!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Answer: \textbf{Hardy's inequality} controls \( 1/\norm{x} \) by \( -\Delta \), and \textbf{Kato\textendash{}Rellich} certifies self-adjointness!}}
+\end{center}
+\botgenote{Frame both the physics question of why hydrogen does not collapse and the functional-analysis question of why the Coulomb Hamiltonian is self-adjoint on the domain of the free Laplacian. Both are answered by the exact same relative-boundedness estimate.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Relatively Bounded Perturbations
+%% -------------------------------------------------------------------------
+\begin{frame}{Relatively Bounded (\texorpdfstring{\( A \)}{A}-Bounded) Perturbations}{Definition}
+{\footnotesize
+Let \( A, B \) be linear operators on a complex Hilbert space \( \cH \).
+We say \( B \) is \textbf{\( A \)-bounded with relative bound \( a \ge 0 \)} if \( \dom(A) \subseteq \dom(B) \) and there exists \( b \ge 0 \) such that
+\[
+  \norm{B\psi} \le a\,\norm{A\psi} + b\,\norm{\psi}
+  \qquad \forall \psi \in \dom(A).
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{Two Key Regimes}
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{Kato\textendash{}Rellich regime (\( a < 1 \)):} \( B \) is strictly dominated by \( A \) at high energies; the sum \( A + B \) remains self-adjoint on \( \dom(A) \).
+    \item \textbf{Infinitesimally \( A \)-bounded (\( \forall a > 0 \)):} For \emph{every} \( a > 0 \) there exists \( b_a \ge 0 \) with \( \norm{B\psi} \le a\norm{A\psi} + b_a\norm{\psi} \). The 3D Coulomb potential satisfies this with \( b_a = Z^2/a \)!
+  \end{itemize}
+\end{botgedef}
+\botgenote{Explain the physical meaning: high-energy kinetic states dominate the short-distance singularity, while the constant b only shifts the low-energy threshold. The 3D Coulomb potential is infinitesimally -Delta-bounded.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: The Kato-Rellich Theorem (Proof via Neumann Series)
+%% -------------------------------------------------------------------------
+\begin{frame}{The Kato\textendash{}Rellich Theorem}{Abstract Perturbation Engine}
+{\footnotesize
+Suppose \( A \) is self-adjoint, \( B \) is symmetric, and \( \norm{B\psi} \le a\norm{A\psi} + b\norm{\psi} \) with \( 0 \le a < 1 \) and \( b \ge 0 \).
+Pick any \( \mu > 0 \) large enough that \( a + b/\mu < 1 \):
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.86, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (r1) at (-3.7,0)
+    {Resolvent Bound\\[2pt] \( \norm{A R_A(\pm i\mu)} \le 1 \)\\\( \norm{R_A(\pm i\mu)} \le 1/\mu \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, text width=3.2cm, align=center, font=\scriptsize, text=BotgeFg] (r2) at (0,0)
+    {Contraction Factor\\[2pt] \( \norm{B R_A(\pm i\mu)} \le a + b/\mu < 1 \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, text width=3.1cm, align=center, font=\scriptsize, text=BotgeFg] (r3) at (3.7,0)
+    {Neumann Invertibility\\[2pt] \( I + B R_A(\pm i\mu) \) onto \( \cH \)};
+  \draw[BotgeAccent, line width=0.9pt, ->] (r1) -- (r2);
+  \draw[BotgeWarn, line width=0.9pt, ->] (r2) -- (r3);
+\end{tikzpicture}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Kato\textendash{}Rellich (\texttt{kato\_rellich\_isSelfAdjoint})}
+  Factor \( (A + B \mp i\mu) R_A(\pm i\mu) = I + B R_A(\pm i\mu) \).
+  By Neumann series, \( \ran(A + B \mp i\mu) = \cH \).
+  By von Neumann's criterion (Lecture~1), \( A + B \) is \textbf{self-adjoint on \( \dom(A) \)}!
+\end{botgedef}
+\botgenote{Appreciate how cleanly this reuses Part 0! Once B times the resolvent at plus-or-minus i mu has operator norm strictly less than 1, the Banach-algebra Neumann series gives surjectivity, and the scaled von Neumann criterion in KatoRellich.lean concludes self-adjointness immediately.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Sharp Semiboundedness Stability Bound
+%% -------------------------------------------------------------------------
+\begin{frame}{Lower Semiboundedness Under Perturbation}{Abstract Stability}
+{\footnotesize
+Kato\textendash{}Rellich also transfers lower bounds from \( A \) to \( A + B \):
+}\par\vspace{0.16cm}
+\begin{botgedef}{Semiboundedness Lemma (\texttt{kato\_rellich\_semibounded})}
+  If \( \ip{\psi}{A\psi} \ge -M\norm{\psi}^2 \) and \( \norm{B\psi} \le a\norm{A\psi} + b\norm{\psi} \) with \( 0 \le a < 1 \), then for every \( \psi \in \dom(A) \):
+  \[
+    \operatorname{Re}\ip{\psi}{(A + B)\psi}
+    \ge -\left(M + \frac{b}{1 - a} + \frac{a M}{1 - a}\right) \norm{\psi}^2.
+  \]
+  In fact, for the hydrogen atom with \( A = -\Delta \ge 0 \) and \( \norm{V\psi} \le 2Z\norm{\nabla\psi} \), AM\textendash{}GM gives the even sharper direct bound:
+  \[
+    \operatorname{Re}\ip{\psi}{(-\Delta - Z/\norm{x})\psi} \ge -Z^2 \norm{\psi}^2!
+  \]
+\end{botgedef}
+\botgenote{Point out the direct AM-GM calculation for hydrogen: completing the square yields an explicit ground-state energy floor of minus Z squared in Lean, sharper than the generic Neumann-series floor.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Free Laplacian H_0 = -Delta as Self-Adjoint Operator
+%% -------------------------------------------------------------------------
+\begin{frame}{The Free Laplacian \texorpdfstring{\( H_0 = -\Delta \)}{H\_0 = -Delta} on \texorpdfstring{\( L^2(\R^n) \)}{L2(Rn)}}{Domain \& Spectrum}
+{\footnotesize
+Using the unitary Fourier transform from Lecture~4, define the Sobolev space \( H^2(\R^n) \) as the multiplication domain of \( \norm{\xi}^2 \):
+\[
+  \dom(H_0) := \{ \psi \in L^2(\R^n) : \xi \mapsto \norm{\xi}^2 \widehat{\psi}(\xi) \in L^2(\R^n) \},
+  \qquad
+  \widehat{H_0\psi}(\xi) = \norm{\xi}^2 \widehat{\psi}(\xi).
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Self-Adjointness (\texttt{freeLaplacian\_isSelfAdjoint})}
+      In Fourier space, \( H_0 \) is multiplication by the real-valued measurable function \( \norm{\xi}^2 \ge 0 \).
+      Therefore \( H_0 \) is densely defined, \textbf{self-adjoint}, and nonnegative: \( \ip{\psi}{H_0\psi} \ge 0 \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Graph-Norm Density of \( \mathcal{S}(\R^n) \)}
+      Schwartz functions \( \mathcal{S}(\R^n) \) are dense in \( \dom(H_0) \) under the graph norm \( \norm{\psi}_2 + \norm{H_0\psi}_2 \) (via smooth cutoffs on \( \widehat{\psi} \)).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Note that proving Hardy's inequality first on Schwartz functions and then extending to all of the Laplacian domain requires graph-norm density of Schwartz functions in H^2—which follows immediately on the Fourier side by truncating with indicator balls and smoothing.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Sharp Hardy Inequality via Integration by Parts
+%% -------------------------------------------------------------------------
+\begin{frame}{Sharp Hardy's Inequality on \texorpdfstring{\( \R^n \)}{Rn} (\texorpdfstring{\( n \ge 3 \)}{n >= 3})}{Integral Engine}
+{\footnotesize
+Regularize \( \norm{x}^2 \) to \( r_\varepsilon^2 := \norm{x}^2 + \varepsilon^2 \) (\( \varepsilon > 0 \)) and integrate the vector field \( F_\varepsilon(x) := x / r_\varepsilon^2 \) against \( \abs{f(x)}^2 \) for \( f \in \mathcal{S}(\R^n) \):
+}\par\vspace{0.14cm}
+\begin{botgedef}{One-Line Divergence Identity}
+  \[
+    \operatorname{div}\!\left(\frac{x}{\norm{x}^2 + \varepsilon^2}\right)
+    = \frac{n}{\norm{x}^2 + \varepsilon^2} - \frac{2\norm{x}^2}{{(\norm{x}^2 + \varepsilon^2)}^2}
+    \ge \frac{n - 2}{\norm{x}^2 + \varepsilon^2}.
+  \]
+  Integrating by parts and applying AM\textendash{}GM for any \( t > 0 \):
+  \[
+    (n - 2) \int_{\R^n} \frac{\abs{f(x)}^2}{\norm{x}^2 + \varepsilon^2}\, dx
+    \le t \int_{\R^n} \frac{\abs{f(x)}^2}{\norm{x}^2 + \varepsilon^2}\, dx
+      + t^{-1} \int_{\R^n} \norm{\nabla f(x)}^2\, dx.
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize
+Optimize at \( t = (n - 2)/2 \) and send \( \varepsilon \downarrow 0 \) by Fatou's lemma:
+\textcolor{BotgeAccent}{\( \displaystyle \frac{{(n - 2)}^2}{4} \int_{\R^n} \frac{\abs{f(x)}^2}{\norm{x}^2}\, dx \le \int_{\R^n} \norm{\nabla f(x)}^2\, dx \)!}
+}
+\botgenote{Walk through the exact calculation in HardyHydrogen.lean! In dimension n = 3 the sharp constant is one quarter, giving the inverse-square norm controlled by 4 times the gradient energy. Using the epsilon-regularized vector field avoids any singular boundary sphere at the origin!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: From Hardy to Infinitesimal Coulomb Bound in R^3
+%% -------------------------------------------------------------------------
+\begin{frame}{Infinitesimal Relative Bound of \texorpdfstring{\( -Z/\norm{x} \)}{-Z/|x|} in \texorpdfstring{\( \R^3 \)}{R3}}{Domain \& Estimate}
+{\footnotesize
+In dimension \( n = 3 \), sharp Hardy reads \( \norm{x^{-1} \psi}_{L^2}^2 \le 4\ip{\psi}{H_0\psi} \).
+Apply Cauchy\textendash{}Schwarz and AM\textendash{}GM to \( \ip{\psi}{H_0\psi} \le \norm{\psi}\,\norm{H_0\psi} \):
+}\par\vspace{0.14cm}
+\begin{botgedef}{Explicit Infinitesimal Bound (\texttt{coulomb\_rel\_bound})}
+  For \textbf{every} \( a > 0 \) and every \( \psi \in \dom(-\Delta) \):
+  \[
+  \begin{aligned}
+    \norm{V_Z \psi}_{L^2}
+    = Z {\left(\int_{\R^3} \frac{\abs{\psi(x)}^2}{\norm{x}^2}\, dx\right)}^{1/2}
+    &\le 2Z \sqrt{\norm{\psi}_{L^2}\, \norm{H_0\psi}_{L^2}} \\
+    &\le a\,\norm{H_0\psi}_{L^2} + \frac{Z^2}{a}\,\norm{\psi}_{L^2}.
+  \end{aligned}
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Because \( V_Z \) is real-valued multiplication, \( V_Z \) is symmetric; Hardy also proves \( \dom(H_0) \subseteq \dom(V_Z) \)!}}
+\end{center}
+\botgenote{Note that we do NOT even need the Kato decomposition into L2 + Linf! Sharp Hardy in R^3 handles 1/|x| in one single shot and yields the completely explicit constant b_a = Z^2 / a.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Self-Adjointness & Stability of Hydrogen
+%% -------------------------------------------------------------------------
+\begin{frame}{Self-Adjointness and Quantum Stability of Hydrogen}{Physical Triumph}
+{\footnotesize
+Combine \texttt{freeLaplacian\_isSelfAdjoint}, \texttt{coulomb\_rel\_bound} (with \( a = 1/2 < 1 \)), and \texttt{kato\_rellich\_isSelfAdjoint}:
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Self-Adjoint Hamiltonian}
+      The hydrogen Hamiltonian
+      \[
+        H_Z := -\Delta - \frac{Z}{\norm{x}}
+      \]
+      is \textbf{self-adjoint} on \( \dom(-\Delta) = H^2(\R^3) \) for every \( Z \in \R \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{No Collapse (Energy Floor)}
+      For every \( \psi \in \dom(-\Delta) \):
+      \[
+        \operatorname{Re}\ip{\psi}{H_Z \psi} \ge -Z^2 \norm{\psi}_{L^2}^2.
+      \]
+      Kinetic zero-point energy beats the \( -Z/\norm{x} \) singularity!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.14cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeWarn}{By Stone's theorem (Lecture~2), \( e^{-itH_Z} \) is a well-defined strongly continuous unitary evolution on \( L^2(\R^3) \)!}}
+\end{center}
+\botgenote{Highlight the chain of theorems: Hardy gives the bound -> Kato-Rellich gives self-adjointness of H_Z -> Stone's theorem gives the unique unitary hydrogen dynamics e^{-itH_Z}, which we will factor with Trotter-Kato in Lecture 9!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Negative-Energy Witness (Bound State Exists!)
+%% -------------------------------------------------------------------------
+\begin{frame}{Existence of a Negative-Energy State: Binding Occurs!}{Scaling Witness}
+{\footnotesize
+To prove that the attractive Coulomb potential actually binds (\( \inf \sigma(H_Z) < 0 \)), rescale the normalized Gaussian \( g_0 \in \mathcal{S}(\R^3) \):
+\[
+  \psi_r(x) := r^{-3/2}\, g_0(r^{-1} x) \qquad (r > 0).
+\]
+}\par\vspace{0.14cm}
+\begin{botgedef}{Virial Scaling Competition (\texttt{hydrogen\_negative\_energy\_witness})}
+  With \( K_0 := \ip{g_0}{H_0 g_0} > 0 \) and \( V_0 := \int_{\R^3} \norm{g_0(x)}^2/\norm{x}\, dx > 0 \):
+  \[
+    \ip{\psi_r}{H_Z \psi_r} = r^{-2} K_0 - r^{-1} Z V_0.
+  \]
+  Choosing \( r := \frac{2(K_0 + 1)}{Z V_0} \) (large diffuse state!) yields:
+  \[
+    \ip{\psi_r}{H_Z \psi_r}
+    = \frac{Z^2 V_0^2}{4{(K_0 + 1)}^2}\bigl(K_0 - 2(K_0 + 1)\bigr)
+    < 0!
+  \]
+\end{botgedef}
+\botgenote{Emphasize the physical scaling beauty: kinetic energy scales as r^{-2} while Coulomb attraction scales as -r^{-1}. At large radius r, the attraction always wins for any Z > 0, proving hydrogen admits negative-energy states.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Lean 4 Audit & Module Breakdown
+%% -------------------------------------------------------------------------
+\begin{frame}{Lean 4 Formalization: Two Modules, One Capstone}{Formal Summary}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Module (\texttt{Dynamics.*})} & \textbf{Key Theorems} & \textbf{Role} \\
+\midrule
+\texttt{KatoRellich.lean} & \texttt{kato\_rellich\_isSelfAdjoint} & Neumann perturbation \\
+\texttt{HardyHydrogen.lean} & \texttt{hardy\_inequality}, \texttt{thm\_kato\_rellich\_hydrogen} & \( H_0 \), Hardy, 3D hydrogen \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgelean}{Verification Contract}
+  \raggedright%
+  Label: \texttt{thm:q2-kato-rellich-hydrogen} \textperiodcentered{}
+  \texttt{KatoRellich.lean} (569 lines) \& \texttt{HardyHydrogen.lean} (1,444 lines) \textperiodcentered{}
+  All lines \( \le 100 \) chars \textperiodcentered{}
+  \texttt{trustLevel = 0} \textperiodcentered{}
+  Only \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}.
+\end{botgelean}
+\botgenote{Summarize the exact Lean 4 modules backing Lecture 8. Every hypothesis—dense domain, symmetry, Fatou limit, graph-norm density, exact scaling—is checked from first principles with zero axioms added.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Lecture 9
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Lecture 9 \textemdash{} Trotter, Heat Kernels \& Golden\textendash{}Thompson\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Splitting \( e^{-itH_Z} \), ultracontractive heat flow, and \( \Tr(e^{A+B}) \le \Tr(e^A e^B) \).\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-kato-rellich-hydrogen}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{Close Lecture 8 by previewing the Part II finale: in Lecture 9 we factor the hydrogen unitary group with Trotter-Kato, analyze the Gaussian heat semigroup, and prove the Golden-Thompson trace inequality via Araki-Lieb-Thirring and antisymmetric compound matrices.}
+\end{frame}
+
+\end{document}

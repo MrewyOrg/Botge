@@ -1,0 +1,397 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 5 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 5: Wigner, Husimi and Bargmann-Fock Integral Transforms},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 5 covering the cross-Wigner transform, parity operator, uncertainty bound, Moyal orthogonality, Bargmann-Fock holomorphic isometry, reproducing kernel, and Husimi Gaussian smoothing in Lean 4},%
+  pdfkeywords={Wigner transform, Moyal orthogonality, Bargmann transform, Fock space, reproducing kernel, Husimi Q-function, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Wigner, Husimi, and Bargmann\textendash{}Fock\\Integral Transforms}
+\subtitle{Lecture 5 of 14 \textemdash{} Representing Quantum States on Phase Space \texorpdfstring{\( \R^{2n} \)}{R\^{}2n}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 5. Now that Lecture 4 established Stone-von Neumann uniqueness, we turn a state psi in L2 of R^n into a function on phase space in three complementary ways: the real-valued Wigner quasiprobability, the entire holomorphic Bargmann transform, and the nonnegative Husimi Q-function.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- No True Joint Probability
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: No Classical Joint Probability Density}{Motivation}
+{\footnotesize
+Classical mechanics assigns a nonnegative density \( \rho(x, \xi) \ge 0 \) with marginals \( \abs{\psi(x)}^2 \) and \( \abs{\widehat{\psi}(\xi)}^2 \).
+In quantum mechanics, the uncertainty principle forces a \textbf{fundamental trade-off} between exact marginals and positivity.
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{Wigner \( W(\psi, \psi) \)}
+      \raggedright%
+      Exact \( x \)- and \( \xi \)-marginals and symplectic covariance, \textbf{but} can take negative values (interference fringes).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{Husimi \( Q_{\psi} \)}
+      \raggedright%
+      Strictly nonnegative probability density on \( \R^{2n} \) with exact mass \( \norm{\psi}^2 \), \textbf{but} marginals are Gaussian-blurred.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{Bargmann \( \mathcal{B}\psi \)}
+      \raggedright%
+      Entire holomorphic function on \( \C^n \) forming a unitary isometry into Gaussian \( L^2 \), \textbf{with} a reproducing kernel!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.16cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.84, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.2cm, minimum height=0.8cm, font=\scriptsize, text=BotgeFg] (l2) at (-3.6,0) {\( L^2(\R^n) \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, minimum width=2.5cm, minimum height=0.8cm, font=\scriptsize, text=BotgeFg] (wig) at (0,0.85) {Wigner \( W(\psi,\psi) \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, minimum width=2.5cm, minimum height=0.8cm, font=\scriptsize, text=BotgeFg] (bf) at (0,-0.85) {Bargmann \( \mathcal{B}\psi \)};
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=2.4cm, minimum height=0.8cm, font=\scriptsize, text=BotgeFg] (hus) at (3.6,0) {Husimi \( Q_{\psi} \)};
+  \draw[BotgeAccent, line width=0.85pt, ->] (l2) -- (wig);
+  \draw[BotgeWarn, line width=0.85pt, ->] (l2) -- (bf);
+  \draw[BotgeAccent, line width=0.85pt, ->] (wig) -- node[above, sloped, font=\tiny, text=BotgeMuted] {\( *\, g_{\mathrm{ps}} \)} (hus);
+  \draw[BotgeWarn, line width=0.85pt, ->] (bf) -- node[below, sloped, font=\tiny, text=BotgeMuted] {\( \abs{\cdot}^2 e^{-\norm{z}^2} \)} (hus);
+\end{tikzpicture}
+\end{center}
+\botgenote{Sketch this triangle of phase-space transforms. Everything ties together: Husimi is simultaneously the Gaussian convolution of the Wigner function and the weighted modulus squared of the Bargmann transform.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Cross-Wigner Transform via Parity
+%% -------------------------------------------------------------------------
+\begin{frame}{The Cross-Wigner Transform via Displaced Parity}{Definition}
+{\footnotesize
+Let \( (\Pi\varphi)(y) := \varphi(-y) \) be the unitary parity involution on \( L^2(V) \) (\( \dim_{\R} V = n \)).
+Define the cross-Wigner transform directly in Hilbert-space inner-product form:
+\[
+  W(\psi, \varphi)(x, \xi)
+  := \pi^{-n}\, \ip{\psi}{W_{\mathrm{S}}(2x, 2\xi)\, \Pi\varphi}
+  = {(2\pi)}^{-n} \int_{V} e^{-i\ip{\xi}{y}}\, \overline{\psi(x - y/2)}\, \varphi(x + y/2)\mathop{}\!dy.
+\]
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Global Pointwise Bound}
+      By Cauchy\textendash{}Schwarz and unitarity of \( W_{\mathrm{S}}(2z)\Pi \):
+      \[
+        \abs{W(\psi, \varphi)(z)} \le \pi^{-n}\, \norm{\psi}\, \norm{\varphi}
+      \]
+      for \textbf{every} \( z \in V \times V \) (no Schwartz hypothesis!).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Real-Valuedness \& Symmetry}
+      Since \( {(W_{\mathrm{S}}(2z)\Pi)}^{*} = W_{\mathrm{S}}(2z)\Pi \):
+      \[
+        \overline{W(\psi, \varphi)(z)} = W(\varphi, \psi)(z).
+      \]
+      In particular, \( \operatorname{Im} W(\psi, \psi)(z) = 0 \) everywhere.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Writing Wigner as an inner product with displaced parity—Grossmann and Royer's viewpoint—makes almost every algebraic identity instant. No domain issues, immediate uniform boundedness on all of L2, and real-valuedness is a one-line self-adjointness check.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Translation, Fourier Covariance, and Marginals
+%% -------------------------------------------------------------------------
+\begin{frame}{Covariance Under Translations and the Fourier Transform}{Exact Symmetries}
+{\footnotesize
+The Wigner transform faithfully turns quantum symmetries into exact classical phase-space motions:
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Translation \& Fourier Laws}
+      For all \( a, z \in V \times V \) and \( \psi, \varphi \in L^2(V) \):
+      \begin{align*}
+        W\bigl(W_{\mathrm{S}}(a)\psi, W_{\mathrm{S}}(a)\varphi\bigr)(z) &= W(\psi, \varphi)(z - a), \\
+        W(\mathcal{F}\psi, \mathcal{F}\varphi)(z) &= W(\psi, \varphi)(J z),
+      \end{align*}
+      where \( J(x, \xi) = (\xi, -x) \) rotates phase space by \( \pi/2 \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Ground State \& Marginals}
+      Since \( \Pi g_0 = g_0 \), the vacuum Gaussian is strictly positive:
+      \[
+        W(g_0, g_0)(x, \xi) = \pi^{-n}\, e^{-(\norm{x}^2 + \norm{\xi}^2)}.
+      \]
+      On Schwartz states, integrating out \( \xi \) recovers \( \abs{\psi(x)}^2 \), and Fourier covariance gives the \( \xi \)-marginal \( \abs{(\mathcal{F}\psi)(\xi)}^2 \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Notice how Fourier covariance immediately yields the momentum marginal from the position marginal—simply integrate out x after applying J. And notice how the Gaussian ground state's Wigner function drops straight out of the Lecture 4 vacuum expectation value.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Moyal Orthogonality
+%% -------------------------------------------------------------------------
+\begin{frame}{Moyal Orthogonality: Phase-Space Plancherel}{Theorem 1.2}
+{\footnotesize
+The cross-Wigner transform is an exact (scaled) isometry from \( L^2(V) \times L^2(V) \) into \( L^2(V \times V) \):
+}\par\vspace{0.14cm}
+\begin{botgedef}{Moyal Identity (\texttt{wignerTransform\_moyal})}
+  For \textbf{all} \( \psi_1, \varphi_1, \psi_2, \varphi_2 \in L^2(V) \), the product \( \overline{W(\psi_1, \varphi_1)}\, W(\psi_2, \varphi_2) \) is integrable and
+  \[
+    \int_{V \times V} \overline{W(\psi_1, \varphi_1)(z)}\, W(\psi_2, \varphi_2)(z)\mathop{}\!dz
+    = {(2\pi)}^{-n}\, \ip{\psi_1}{\psi_2}\, \ip{\varphi_2}{\varphi_1}.
+  \]
+\end{botgedef}
+\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Proof Engine on \( \mathcal{S}(V) \)}
+      View \( W(\psi, \varphi)(x, \xi) \) as a Fourier transform in the offset variable \( y \).
+      Apply Plancherel in \( \xi \), Fubini, and the unit-Jacobian shear \( (u, v) = (x - y/2, x + y/2) \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Density Extension to \( L^2(V) \)}
+      Setting \( \psi_1 = \psi_2 \), \( \varphi_1 = \varphi_2 \) gives exact \( L^2 \) norm \( {(2\pi)}^{-n/2}\norm{\psi}\norm{\varphi} \).
+      Approximating all four slots by Schwartz functions closes the identity on all of \( L^2(V) \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Highlight a classic corollary: if psi and phi are orthogonal unit vectors, their Wigner functions integrate against each other to zero—which immediately forces real-valued excited states (orthogonal to the positive Gaussian ground state) to take negative values somewhere in phase space!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Theorem 1.2 Summary
+%% -------------------------------------------------------------------------
+\begin{frame}{Theorem 1.2: Complete Wigner\textendash{}Moyal Package}{Audit Checkpoint}
+\begin{botgedef}{Cross-Wigner and Moyal (\texttt{thm:q2-wigner-moyal})}
+  For all \( \psi_1, \varphi_1, \psi_2, \varphi_2 \in L^2(V) \) (\( n = \dim_{\R} V \)):
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item Uniform bound: \( \abs{W(\psi_1, \varphi_1)(z)} \le \pi^{-n}\norm{\psi_1}\norm{\varphi_1} \).
+    \item Real-valued diagonal: \( \operatorname{Im} W(\psi_1, \psi_1)(z) = 0 \).
+    \item Translation covariance: \( W\bigl(W_{\mathrm{S}}(a)\psi_1, W_{\mathrm{S}}(a)\varphi_1\bigr)(z) = W(\psi_1, \varphi_1)(z - a) \).
+    \item Fourier covariance: \( W(\mathcal{F}\psi_1, \mathcal{F}\varphi_1)(z) = W(\psi_1, \varphi_1)(Jz) \).
+    \item Gaussian vacuum: \( W(g_0, g_0)(x, \xi) = \pi^{-n} e^{-(\norm{x}^2 + \norm{\xi}^2)} \).
+    \item Exact Moyal orthogonality: \( \int \overline{W(\psi_1,\varphi_1)} W(\psi_2,\varphi_2)\mathop{}\!dz = {(2\pi)}^{-n} \ip{\psi_1}{\psi_2}\ip{\varphi_2}{\varphi_1} \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.10cm}
+\begin{botgelean}{Lean 4 Module}
+  \raggedright%
+  \texttt{BotgeQuantum2Lean.PhaseSpace.WignerTransform} \textperiodcentered{} 599 lines \textperiodcentered{} zero \texttt{sorry}.
+\end{botgelean}
+\botgenote{Pause here to mark the halfway point of Lecture 5. Now we use Moyal's identity directly to prove both the Bargmann-Fock holomorphic isometry and the Husimi Gaussian smoothing theorem.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: The Bargmann Transform
+%% -------------------------------------------------------------------------
+\begin{frame}{The Bargmann Transform: Turning Wavefunctions Holomorphic}{Entire Functions}
+{\footnotesize
+Identify phase space \( \R^n \times \R^n \) with \( \C^n \) via \( z = \frac{1}{\sqrt{2}}(x + i\xi) \).
+For any \( \psi \in L^2(\R^n) \) and \( w \in \C^n \), define the \textbf{Bargmann transform}:
+\[
+  (\mathcal{B}\psi)(w)
+  := \pi^{-n/4} \int_{\R^n}
+       e^{-\norm{x}^2/2 + \sqrt{2}\ip{x}{w} - \tfrac{1}{2}\sum_{j=1}^n w_j^2}\, \psi(x)\mathop{}\!dx.
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Kernel Norm \& Growth}
+      Let \( K_w(x) \) be the conjugated kernel.
+      A Gaussian integral gives exact \( L^2 \)-norm
+      \[
+        \norm{K_w}_{L^2(\R^n)} = e^{\norm{w}^2/2},
+      \]
+      so Cauchy\textendash{}Schwarz yields the sharp growth bound
+      \[
+        \abs{(\mathcal{B}\psi)(w)} \le e^{\norm{w}^2/2}\, \norm{\psi}.
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Entire Holomorphicity}
+      Differentiating under the integral sign is justified on every bounded ball \( \norm{w} \le R \) because \( e^{-\norm{x}^2/2} \) crushes linear-exponential growth \( (1 + \norm{x}) e^{\sqrt{2} R \norm{x}} \).
+      Hence \( \mathcal{B}\psi : \C^n \to \C \) is \textbf{entire}!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out the magic of the Bargmann transform: it swaps real-variable L2 functions for entire holomorphic functions on C^n! Point evaluation—impossible on L2—suddenly becomes a bounded linear functional of norm e^{|w|^2/2}.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Coherent States & Gaussian L^2 Isometry
+%% -------------------------------------------------------------------------
+\begin{frame}{Coherent States and the Bargmann\textendash{}Fock Isometry}{Moyal Payoff}
+{\footnotesize
+Applying Moyal's identity (Theorem~1.2) to \( (g_0, \psi_1) \) and \( (g_0, \psi_2) \) yields the \textbf{coherent-state resolution of the identity}:
+\[
+  {(2\pi)}^{-n} \int_{\R^{2n}} \ip{\psi_1}{W_{\mathrm{S}}(a) g_0}\, \ip{W_{\mathrm{S}}(a) g_0}{\psi_2}\mathop{}\!da
+  = \ip{\psi_1}{\psi_2}.
+\]
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.84, >=Stealth]
+  \node[draw=BotgeMark, fill=BotgeSurface, rounded corners=3pt, minimum width=3.2cm, minimum height=0.9cm, font=\scriptsize, text=BotgeFg, align=center] (m) at (-3.7,0) {Moyal on \( (g_0,\psi_1) \)\\and \( (g_0,\psi_2) \)};
+  \node[draw=BotgeAccent, fill=BotgeSurface, rounded corners=3pt, minimum width=3.2cm, minimum height=0.9cm, font=\scriptsize, text=BotgeFg, align=center] (c) at (0,0) {Coherent Plancherel\\\( {(2\pi)}^{-n}\mathop{}\!da \)};
+  \node[draw=BotgeWarn, fill=BotgeSurface, rounded corners=3pt, minimum width=3.2cm, minimum height=0.9cm, font=\scriptsize, text=BotgeFg, align=center] (b) at (3.7,0) {Change \( z = \frac{x-i\xi}{\sqrt{2}} \)\\Jacobian \( 2^{-n} \to \pi^{-n}\mathop{}\!dz \)};
+  \draw[BotgeAccent, line width=0.9pt, ->] (m) -- (c);
+  \draw[BotgeWarn, line width=0.9pt, ->] (c) -- (b);
+\end{tikzpicture}
+\end{center}
+\vspace{0.10cm}
+\begin{botgedef}{Gaussian \( L^2 \) Isometry (\texttt{bargmann\_inner\_eq})}
+  \[
+    \pi^{-n} \int_{\C^n} \overline{(\mathcal{B}\psi_1)(z)}\, (\mathcal{B}\psi_2)(z)\, e^{-\norm{z}^2}\mathop{}\!dz
+    = \ip{\psi_1}{\psi_2}.
+  \]
+\end{botgedef}
+\botgenote{Watch the Jacobian factor: writing phase-space coordinates as the real and imaginary parts scaled by the square root of 2 multiplies Lebesgue measure by 2^n, which cancels the 2^{-n} in the normalization to leave the exact Gaussian weight pi^{-n} e^{-|z|^2} dz!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Reproducing Kernel of Bargmann-Fock Space
+%% -------------------------------------------------------------------------
+\begin{frame}{The Reproducing Kernel Formula}{Hilbert Space Geometry}
+{\footnotesize
+What is the Bargmann transform of the kernel vector \( K_w \) itself? A direct Gaussian integral gives the exponential:
+\[
+  (\mathcal{B} K_w)(z) = e^{\ip{w}{z}} \qquad \bigl(\ip{w}{z} := \textstyle\sum_{j=1}^n \bar{w}_j z_j\bigr).
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{Reproducing Kernel Identity (\texttt{bargmann\_reproducing})}
+  Substituting \( \psi_2 = K_w \) (and taking complex conjugates) into the Bargmann isometry gives, for every \( w \in \C^n \):
+  \[
+    (\mathcal{B}\psi)(w)
+    = \pi^{-n} \int_{\C^n} e^{\ip{z}{w}}\, (\mathcal{B}\psi)(z)\, e^{-\norm{z}^2}\mathop{}\!dz.
+  \]
+\end{botgedef}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{\textcolor{BotgeAccent}{Why this matters:}}
+The image \( \mathcal{F}^2(\C^n) \) is a \textbf{reproducing-kernel Hilbert space} of entire functions with Bergman\textendash{}Fock kernel \( \mathcal{K}(w, z) = e^{\ip{z}{w}} \).
+Norm convergence in \( \mathcal{F}^2(\C^n) \) automatically implies uniform convergence on every compact subset of \( \C^n \)!
+}
+\botgenote{Point out the elegance of obtaining the reproducing kernel in three lines from the isometry: compute the Bargmann transform of K_w as an exponential, plug it in, and the value at w pops straight out as a Gaussian integral over all of C^n.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Husimi Q-Function & Gaussian Smoothing
+%% -------------------------------------------------------------------------
+\begin{frame}{The Husimi Q-Function: Smoothing Away Negativity}{Positivity Theorem}
+{\footnotesize
+Define the \textbf{Husimi Q-function} of \( \psi \in L^2(\R^n) \) as the coherent-state probability density:
+\[
+  Q_{\psi}(a) := {(2\pi)}^{-n}\, \abs{\ip{W_{\mathrm{S}}(a) g_0}{\psi}}^2 \ge 0.
+\]
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Normalization}
+      Setting \( \psi_1 = \psi_2 = \psi \) in coherent-state Plancherel yields
+      \[
+        \int_{\R^n \times \R^n} Q_{\psi}(z)\mathop{}\!dz = \norm{\psi}^2.
+      \]
+      So \( Q_{\psi} \) is a genuine Borel probability density whenever \( \norm{\psi} = 1 \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Gaussian Convolution of Wigner}
+      Applying Moyal's identity to \( \abs{\ip{W_{\mathrm{S}}(a) g_0}{\psi}}^2 \) with \( W(g_0, g_0)(z) = \pi^{-n} e^{-\norm{z}^2} \) gives
+      \[
+        Q_{\psi}(a) = \int_{\R^{2n}} W(\psi, \psi)(z)\, \pi^{-n} e^{-\norm{a - z}^2}\mathop{}\!dz.
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeMuted}{Convolving an oscillatory Wigner function with the minimum-uncertainty Gaussian erases every negative ripple!}}
+\end{center}
+\botgenote{This is the punchline that connects all three transforms and sets up anti-Wick quantization and sharp Garding positivity in Part Three: the Gaussian blur of any Wigner function is automatically nonnegative everywhere on phase space.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Theorem 1.3 Summary & Lean 4 Audit
+%% -------------------------------------------------------------------------
+\begin{frame}{Theorem 1.3: Bargmann\textendash{}Fock and Husimi Package}{Audit Checkpoint}
+\begin{botgedef}{Bargmann\textendash{}Husimi (\texttt{thm:q2-bargmann-husimi})}
+  For all \( \psi_1, \psi_2 \in L^2(\R^n) \):
+  \begin{enumerate}\setlength{\itemsep}{3pt}
+    \item \( \mathcal{B}\psi_1 : \C^n \to \C \) is entire holomorphic.
+    \item \( \pi^{-n} \int_{\C^n} \overline{(\mathcal{B}\psi_1)(z)}\, (\mathcal{B}\psi_2)(z)\, e^{-\norm{z}^2}\mathop{}\!dz = \ip{\psi_1}{\psi_2} \).
+    \item Reproducing kernel: \( (\mathcal{B}\psi_1)(w) = \pi^{-n} \int_{\C^n} e^{\ip{z}{w}} (\mathcal{B}\psi_1)(z) e^{-\norm{z}^2}\mathop{}\!dz \).
+    \item Growth bound: \( \abs{(\mathcal{B}\psi_1)(w)} \le e^{\norm{w}^2/2}\norm{\psi_1} \).
+    \item Husimi: \( Q_{\psi_1}(a) \ge 0 \), \( Q_{\psi_1} = W(\psi_1, \psi_1) * (\pi^{-n} e^{-\norm{\cdot}^2}) \), and \( \int Q_{\psi_1} = \norm{\psi_1}^2 \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.10cm}
+\begin{botgelean}{Lean 4 Module}
+  \raggedright%
+  \texttt{BotgeQuantum2Lean.PhaseSpace.BargmannHusimi} \textperiodcentered{} 839 lines \textperiodcentered{} \texttt{trustLevel = 0} \textperiodcentered{} standard axioms only.
+\end{botgelean}
+\botgenote{Summarize Lecture 5: together, Theorems 1.2 and 1.3 give us complete mastery of the Wigner, Bargmann-Fock, and Husimi transforms on R^{2n} with zero backdoors.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Lecture 6
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Lecture 6 \textemdash{} Metaplectic Group \& Mehler\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}The exact sequence \( 1 \to \mathbb{T} \to \mathrm{Mp}^{\mathrm{c}}(2n) \to \mathrm{Sp}(2n,\R) \to 1 \), Maslov sign, and \( H_{\mathrm{osc}} \).\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Labels: \texttt{thm:q2-wigner-moyal}, \texttt{thm:q2-bargmann-husimi}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{End Lecture 5 with a teaser for Lecture 6, closing Part One: we lift symplectic matrices to unitary operators on L2, prove exact Wigner covariance, and build the global oscillatory Mehler propagator for the quantum harmonic oscillator.}
+\end{frame}
+
+\end{document}

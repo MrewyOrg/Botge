@@ -1,0 +1,419 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 3 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 3: Spectral Integrals, Stone's Formula and the RAGE Theorem},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 3 covering continuous functional calculus via Cayley transform, Riesz-Markov-Kakutani spectral measures, Fourier-Stieltjes dynamics, Stone's interval formula, Wiener's theorem, compact finite-rank approximation, and the RAGE theorem},%
+  pdfkeywords={spectral measure, Riesz-Markov-Kakutani, Stone's formula, Poisson kernel, Wiener's theorem, RAGE theorem, compact operator, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Spectral Integrals, Stone's Formula,\\and the RAGE Theorem}
+\subtitle{Lecture 3 of 14 \textemdash{} Spectral Measures and Dynamical Escape on \texorpdfstring{\( \cH \)}{H}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 3, the capstone of Part 0. Using the Cayley transform from Lecture 1 and Stone's theorem from Lecture 2, we attach a finite Borel spectral measure to every quantum state, recover it from the boundary values of the resolvent via Stone's formula, and prove the RAGE theorem explaining why continuous-spectrum states escape every compact region of space.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- No Eigenvectors
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Free Particles Have No Eigenvectors}{Motivation}
+{\footnotesize
+In finite dimensions, Born's rule expands \( \psi = \sum_k c_k e_k \) in an orthonormal eigenbasis.
+For the free Hamiltonian \( H = -\Delta \) on \( L^2(\R^n) \), plane waves \( e^{ik\cdot x} \) are \textbf{not} in \( L^2(\R^n) \).
+There are zero eigenvectors, yet the Born energy distribution is still completely real.
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Eigenbasis Expansion Collapses}
+      If \( (-\Delta - E)\psi = 0 \) with \( \psi \in L^2(\R^n) \), Fourier transform gives \( (\abs{\xi}^2 - E)\widehat{\psi}(\xi) = 0 \).
+      The sphere \( \{\abs{\xi}^2 = E\} \) has Lebesgue measure zero, so \( \widehat{\psi} = 0 \) almost everywhere!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{The Integral Replacement}
+      Replace discrete weights \( \abs{c_k}^2 \delta_{E_k} \) by a \textbf{finite regular Borel measure} \( \mu_{\psi} \) on \( \R \) with total mass \( \mu_{\psi}(\R) = \norm{\psi}^2 \):
+      \[
+      \begin{aligned}
+        \ip{\psi}{f(A)\psi} &= \int_{\R} f(\lambda)\mathop{}\!d\mu_{\psi}(\lambda), \\
+        \ip{\psi}{e^{-itA}\psi} &= \int_{\R} e^{-it\lambda}\mathop{}\!d\mu_{\psi}(\lambda).
+      \end{aligned}
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Contrast discrete eigenbases with continuous spectrum. On L2(R^n), a free particle has zero point spectrum—yet we still measure its energy with a probability distribution! That distribution is precisely the spectral measure mu_psi.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Functional Calculus via Cayley Pullback
+%% -------------------------------------------------------------------------
+\begin{frame}{Functional Calculus on \texorpdfstring{\( C_0(\R, \C) \)}{C0(R,C)} via Cayley Pullback}{Construction}
+{\footnotesize
+Pull any continuous function \( f \in C_0(\R, \C) \) vanishing at infinity back to the unit circle \( \mathbb{T} \):
+\[
+  \widetilde{f}(w) :=
+  \begin{cases}
+    f\!\left(\operatorname{Re}\!\left(i\dfrac{1+w}{1-w}\right)\right) & w \neq 1, \\[8pt]
+    0 & w = 1.
+  \end{cases}
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Why It Works Smoothly}
+      As \( w \to 1 \) on \( \mathbb{T} \), \( 1 - w = \frac{2i}{\lambda + i} \to 0 \) forces \( \abs{\lambda} \to \infty \).
+      Since \( f \in C_0(\R, \C) \), \( f(\lambda) \to 0 = \widetilde{f}(1) \), so \( \widetilde{f} \) is \textbf{continuous on all of \( \mathbb{T} \)}!
+      We simply define
+      \[
+        f(A) := \mathrm{cfc}(\widetilde{f}, U_A) \in \cB(\cH).
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Exact Properties}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \( \star \)-homomorphism: linear, multiplicative, \( {f(A)}^* = \bar{f}(A) \).
+        \item Contractive: \( \norm{f(A)} \le \norm{f}_{\infty} \).
+        \item Positive: \( f \ge 0 \implies \ip{\psi}{f(A)\psi} \ge 0 \) (write \( f = \abs{\sqrt{f}}^2 \)).
+        \item \textbf{Resolvent match:} \( {(\cdot - z)}^{-1}(A) = R_A(z) \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Appreciate how effortlessly Mathlib's C*-algebra continuous functional calculus applies here. By vanishing at infinity, f glues continuously to zero at the missing point w = 1, turning an unbounded operator into a single call to cfc.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Riesz-Markov-Kakutani Spectral Measure & Exact Mass
+%% -------------------------------------------------------------------------
+\begin{frame}{Spectral Measures and Exact Total Mass \texorpdfstring{\( \mu_{\psi}(\R) = \norm{\psi}^2 \)}{mu of R equals norm squared}}{Measure Construction}
+{\footnotesize
+For each \( \psi \in \cH \), the map \( f \mapsto \operatorname{Re}\ip{\psi}{f(A)\psi} \) is a positive linear functional on \( C_c(\R, \R) \).
+The \textbf{Riesz\textendash{}Markov\textendash{}Kakutani theorem} (\texttt{RealRMK.rieszMeasure}) supplies a unique regular Borel measure \( \mu_{\psi} \) on \( \R \).
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Upper Bound: \( \mu_{\psi}(\R) \le \norm{\psi}^2 \)}
+      \raggedright%
+      Choose trapezoidal cutoffs \( \chi_n \in C_c(\R, [0, 1]) \) equal to \( 1 \) on \( [-n, n] \).
+      Then
+      \[
+      \begin{aligned}
+        \mu_{\psi}([-n, n]) &\le \int \chi_n\mathop{}\!d\mu_{\psi} \\
+        &= \operatorname{Re}\ip{\psi}{\chi_n(A)\psi} \le \norm{\psi}^2.
+      \end{aligned}
+      \]
+      Letting \( n \to \infty \) gives \( \mu_{\psi}(\R) \le \norm{\psi}^2 \), and uniform cutoff approximation extends the integral identity to all \( f \in C_0(\R, \C) \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Lower Bound: No Mass Escapes to \( \infty \)}
+      \raggedright%
+      Apply the \( C_0 \) identity to \( g_n(\lambda) := \frac{n^2}{\lambda^2 + n^2} \) with \( 0 < g_n \le 1 \):
+      \[
+      \begin{aligned}
+        \norm{in R_A(-in)\psi}^2
+        &= \ip{\psi}{g_n(A)\psi} \\
+        &= \int_{\R} g_n\mathop{}\!d\mu_{\psi}
+        \le \mu_{\psi}(\R).
+      \end{aligned}
+      \]
+      As \( n \to \infty \), \( in R_A(-in)\psi \to \psi \) strongly (Lecture~2), so \( \norm{\psi}^2 \le \mu_{\psi}(\R) \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{A classic subtlety with the Cayley transform is that an atom could hide at w equal to 1 at infinity if the operator were only a partial isometry! Applying our exact resolvent approximants kills that possibility in three lines and proves total mass equals the squared norm exactly.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Fourier-Stieltjes Representation of Time Evolution
+%% -------------------------------------------------------------------------
+\begin{frame}{Fourier\textendash{}Stieltjes Law for Time Evolution}{Connecting Lectures 2 and 3}
+{\footnotesize
+For every \( \psi \in \cH \) and every time \( t \in \R \), the survival amplitude \( \ip{\psi}{e^{-itA}\psi} \) is the \textbf{characteristic function} of the spectral measure \( \mu_{\psi} \):
+\[
+  \ip{\psi}{e^{-itA}\psi} = \int_{\R} e^{-it\lambda}\, d\mu_{\psi}(\lambda).
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{Three-Line Proof via Yosida Approximants}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item By partial fractions, the Lecture~2 approximant equals \( A_n = y_n(A) \) with \( y_n(\lambda) = \frac{n^2\lambda}{\lambda^2 + n^2} \in C_0(\R, \R) \).
+    \item Expand \( \exp(-it A_n) = \sum_{k=0}^{\infty} \frac{{(-it)}^k}{k!} {y_n(A)}^k \) and push the finite-measure integral inside the absolutely convergent sum:
+    \[
+      \ip{\psi}{e^{-itA_n}\psi} = \int_{\R} e^{-it y_n(\lambda)}\, d\mu_{\psi}(\lambda).
+    \]
+    \item Let \( n \to \infty \): \( e^{-itA_n}\psi \to e^{-itA}\psi \), while \( \abs{e^{-it y_n(\lambda)}} = 1 \) and \( y_n(\lambda) \to \lambda \) pointwise. Dominated convergence finishes the proof!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Look how cleanly Lecture 2 and Lecture 3 lock together. Because we already used Yosida approximants to construct the unitary group, proving the Fourier and Stieltjes representation requires only a bounded exponential power series and one dominated convergence step.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Poisson Kernel & Stone's Formula
+%% -------------------------------------------------------------------------
+\begin{frame}{Stone's Formula: Reading \texorpdfstring{\( \mu_{\psi} \)}{mu\_psi} Off the Real Axis}{Boundary Integral}
+{\footnotesize
+For \( z = t + i\varepsilon \) (\( \varepsilon > 0 \)), the imaginary part of the resolvent kernel is the \textbf{Poisson kernel}:
+\[
+  \operatorname{Im}\frac{1}{\lambda - (t + i\varepsilon)} = \frac{\varepsilon}{{(\lambda - t)}^2 + \varepsilon^2}.
+\]
+}\par\vspace{0.10cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.92]
+  \draw[BotgeMuted, line width=0.6pt, ->] (-3.2,0) -- (3.2,0) node[right, font=\scriptsize, text=BotgeFg] {\( t \)};
+  \draw[BotgeMuted, line width=0.6pt, ->] (0,0) -- (0,1.95) node[above, font=\scriptsize, text=BotgeFg] {\( \frac{1}{\pi}\frac{\varepsilon}{{(t-\lambda)}^2+\varepsilon^2} \)};
+  \draw[BotgeAccent, line width=1.1pt, domain=-3:3, samples=100] plot (\x, {0.8/((\x)^2 + 0.45)});
+  \draw[BotgeWarn, line width=1.2pt, domain=-3:3, samples=120] plot (\x, {0.35/((\x)^2 + 0.19)});
+  \draw[BotgeMark, dashed, line width=0.8pt] (-1.2,0) -- (-1.2,1.5) node[above, font=\scriptsize, text=BotgeFg] {\( a \)};
+  \draw[BotgeMark, dashed, line width=0.8pt] (1.2,0) -- (1.2,1.5) node[above, font=\scriptsize, text=BotgeFg] {\( b \)};
+  \node[font=\scriptsize, text=BotgeAccent] at (2.0,0.48) {larger \( \varepsilon \)};
+  \node[font=\scriptsize, text=BotgeWarn] at (0.85,1.55) {\( \varepsilon \downarrow 0 \)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.06cm}
+\begin{botgedef}{Stone's Interval Formula (\texttt{stones\_formula\_interval})}
+  By Fubini's theorem and \( \int_a^b \frac{\varepsilon}{{(\lambda-t)}^2+\varepsilon^2}\mathop{}\!dt = \arctan\frac{b-\lambda}{\varepsilon} - \arctan\frac{a-\lambda}{\varepsilon} \), DCT yields
+  \[
+    \lim_{\varepsilon \downarrow 0} \frac{1}{\pi}\int_a^b \operatorname{Im}\ip{\psi}{R_A(t+i\varepsilon)\psi}\, dt
+    = \mu_{\psi}((a,b)) + \tfrac{1}{2}\mu_{\psi}(\{a\}) + \tfrac{1}{2}\mu_{\psi}(\{b\}).
+  \]
+\end{botgedef}
+\botgenote{Point out the half-weights at the endpoints a and b! Because the Poisson kernel is symmetric, as epsilon shrinks to zero a point mass sitting right on a or b puts half its integral inside (a,b) and half outside. In Lean, the arctan limit handles all five cases—left, at a, inside, at b, right—explicitly and cleanly.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Eigenvalue Atoms & Continuous Subspace
+%% -------------------------------------------------------------------------
+\begin{frame}{Eigenvalue Atoms and Spectral Subspaces}{Spectral Decomposition}
+{\footnotesize
+Shrinking the interval to a single point \( \lambda \in \R \) detects whether \( \lambda \) is an eigenvalue of \( A \):
+\[
+  \mu_{\psi}(\lbrace\lambda\rbrace)
+  = \lim_{\varepsilon \downarrow 0} \int_{\R} \frac{\varepsilon^2}{{(\mu - \lambda)}^2 + \varepsilon^2}\, d\mu_{\psi}(\mu)
+  = \lim_{\varepsilon \downarrow 0} \varepsilon \operatorname{Im}\ip{\psi}{R_A(\lambda + i\varepsilon)\psi}.
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Resolvent Identity for Atoms}
+      By the first resolvent identity at \( z = \lambda + i\varepsilon \) and \( \bar{z} = \lambda - i\varepsilon \):
+      \[
+        \varepsilon \operatorname{Im}\ip{\psi}{R_A(\lambda + i\varepsilon)\psi}
+        = \norm{(-i\varepsilon)R_A(\lambda + i\varepsilon)\psi}^2.
+      \]
+      For any \( w = (A - \lambda I)x \in \ran(A - \lambda I) \),
+      \[
+        (-i\varepsilon)R_A(\lambda + i\varepsilon)w = O(\varepsilon) \longrightarrow 0.
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Pure-Point vs.\ Continuous Subspaces}
+      Define:
+      \begin{align*}
+        \cH_{\mathrm{pp}}(A) &:= \overline{\operatorname{span}}\textstyle\bigcup_{\lambda \in \R} \ker(A - \lambda I), \\
+        \cH_{\mathrm{c}}(A) &:= {\cH_{\mathrm{pp}}(A)}^{\perp}.
+      \end{align*}
+      Since \( \overline{\ran(A - \lambda I)} = {\ker(A - \lambda I)}^{\perp} \), every \( \psi \in \cH_{\mathrm{c}}(A) \) has an \textbf{atomless} spectral measure: \( \mu_{\psi}(\lbrace\lambda\rbrace) = 0 \) for all \( \lambda \in \R \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Watch the first resolvent identity work magic again! Equating epsilon times the imaginary part of the resolvent expectation value to the squared norm of the scaled resolvent vector immediately proves that any vector orthogonal to the eigenspace has zero atom at lambda.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Wiener's Theorem
+%% -------------------------------------------------------------------------
+\begin{frame}{Wiener's Theorem: Time-Averaged Return Probability Vanishes}{Dynamical Engine}
+{\footnotesize
+If a state \( \psi \in \cH_{\mathrm{c}}(A) \) has an atomless spectral measure, its return probability \( \abs{\ip{\psi}{e^{-itA}\psi}}^2 \) may fluctuate wildly, yet its \textbf{Ces\`aro time average must decay to zero}!
+}\par\vspace{0.14cm}
+\begin{botgedef}{Diagonal Wiener Identity via Fubini}
+  Using \( \ip{\psi}{e^{-itA}\psi} = \int_{\R} e^{-it\lambda}\, d\mu_{\psi}(\lambda) \) and Fubini on \( [-T, T] \times \R^2 \):
+  \[
+    \frac{1}{2T}\int_{-T}^{T} \abs{\ip{\psi}{e^{-itA}\psi}}^2\, dt
+    = \iint_{\R^2} \operatorname{sinc}\bigl((\mu - \lambda)T\bigr)\, d\mu_{\psi}(\lambda)\, d\mu_{\psi}(\mu)
+    \xrightarrow{T \to \infty} (\mu_{\psi} \otimes \mu_{\psi})(\lbrace\mu = \lambda\rbrace) = 0.
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize
+\textbf{\textcolor{BotgeAccent}{From diagonal to arbitrary \( \varphi \in \cH \):}}
+Because \( U(t) \) leaves \( \cH_{\mathrm{pp}}(A) \) invariant, \( \ip{\varphi}{U(t)\psi} = \ip{\varphi_{\mathrm{c}}}{U(t)\psi} \) where \( \varphi_{\mathrm{c}} \in \cH_{\mathrm{c}}(A) \).
+The four-term polarization identity expresses \( \ip{\varphi_{\mathrm{c}}}{U(t)\psi} \) using \( \varphi_{\mathrm{c}} \pm \psi \) and \( \varphi_{\mathrm{c}} \pm i\psi \), all inside \( \cH_{\mathrm{c}}(A) \)!
+Hence \( \lim_{T\to\infty} \frac{1}{T}\int_0^T \abs{\ip{\varphi}{U(t)\psi}}^2\, dt = 0 \) for \textbf{every} \( \varphi \in \cH \).
+}
+\botgenote{Point out the clean polarization trick! Instead of constructing a separate signed product measure for the off-diagonal matrix element, projecting phi into the continuous subspace and polarizing expresses it directly as four diagonal terms, each killed instantly by our diagonal Wiener limit.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Finite-Rank Approximation of Compact Operators
+%% -------------------------------------------------------------------------
+\begin{frame}{Compact Observables and Finite-Rank Approximation}{Hilbert Geometry}
+{\footnotesize
+Physically, a multiplication cutoff \( \mathbf{1}_{\{\abs{x} \le R\}} \) composed with a momentum cutoff \( \mathbf{1}_{\{\abs{p} \le M\}} \) is a \textbf{compact operator} \( K \in \cK(\cH) \).
+On a Hilbert space, every compact operator is uniformly close to a finite-rank operator:
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgedef}{Three-Step Proof}
+      \raggedright%
+      \begin{enumerate}\setlength{\itemsep}{4pt}
+        \item \( \overline{K(B_1(0))} \) is compact, hence totally bounded: pick a finite \( \varepsilon \)-net \( s \subseteq \cH \).
+        \item Let \( W := \operatorname{span}_{\C}(s) \) (finite-dimensional!) and \( P_W \) its orthogonal projection.
+        \item For any unit vector \( u \) and nearest \( y \in s \):
+        \[
+        \begin{aligned}
+          \norm{Ku - P_W Ku} &\le \norm{Ku - y} \le \varepsilon \\
+          \implies \norm{K - P_W K} &\le \varepsilon.
+        \end{aligned}
+        \]
+      \end{enumerate}
+      {\scriptsize\textcolor{BotgeMuted}{Lean: \texttt{isCompactOperator\_exists\_finite\_rank\_approx}.}\par}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.76, >=Stealth]
+      \draw[BotgeMark, line width=1.0pt] (-2.1,-0.5) -- (2.1,-0.5) node[right, font=\scriptsize, text=BotgeFg] {\( W \)};
+      \fill[BotgeAccent] (-0.9,-0.5) circle (2pt) node[below, font=\scriptsize, text=BotgeFg] {\( y \)};
+      \fill[BotgeWarn] (0.5,-0.5) circle (2pt) node[below, font=\scriptsize, text=BotgeFg] {\( P_W Ku \)};
+      \fill[BotgeFg] (0.5,1.25) circle (2.2pt) node[above, font=\scriptsize, text=BotgeFg] {\( Ku \)};
+      \draw[BotgeAccent, line width=1.0pt, dashed] (0.5,1.25) -- (0.5,-0.5);
+      \draw[BotgeMuted, line width=0.8pt] (0.5,1.25) -- (-0.9,-0.5);
+      \draw[BotgeMuted, line width=0.6pt] (0.32,-0.5) -- (0.32,-0.32) -- (0.5,-0.32);
+    \end{tikzpicture}
+    \end{center}
+    {\raggedright\scriptsize\textcolor{BotgeMuted}{Best-approximation property of orthogonal projection: the vertical leg is never longer than the hypotenuse to \( y \in s \subseteq W \).}\par}
+  \end{column}
+\end{columns}
+\botgenote{Draw this tiny right triangle—every student immediately remembers that the orthogonal projection P_W Ku minimizes distance to W, so it is at least as close to Ku as the epsilon-net point y!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: The RAGE Theorem
+%% -------------------------------------------------------------------------
+\begin{frame}{The RAGE Theorem: Continuous States Escape Compact Sets}{Scattering Principle}
+{\footnotesize
+Combine Wiener's theorem with finite-rank approximation and the entire scattering-escape theorem falls out in five lines:
+}\par\vspace{0.16cm}
+\begin{botgedef}{Ruelle\textendash{}Amrein\textendash{}Georgescu\textendash{}Enss (\texttt{thm:q2-rage-theorem})}
+  Let \( A \) be self-adjoint on \( \cH \), \( \psi \in \cH_{\mathrm{c}}(A) \), and \( K \in \cK(\cH) \) compact. Then
+  \[
+    \lim_{T \to \infty} \frac{1}{T} \int_{0}^{T} \norm{K e^{-itA}\psi}^2\, dt = 0.
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize
+\textbf{\textcolor{BotgeAccent}{Proof:}} Given \( \eta > 0 \), pick \( \varepsilon = \frac{\sqrt{\eta/4}}{\norm{\psi}+1} \) and \( P_W \) with \( \norm{K - P_W K} \le \varepsilon \).
+Using an orthonormal basis \( \{b_1, \dots, b_d\} \) of finite-dimensional \( W \):
+\[
+  \frac{1}{T}\int_0^T \norm{K U(t)\psi}^2\, dt
+  \le 2 \sum_{j=1}^d \underbrace{\frac{1}{T}\int_0^T \abs{\ip{K^* P_W^* b_j}{U(t)\psi}}^2\mathop{}\!dt}_{\to 0\ \text{by Wiener}}
+  + 2{(\varepsilon\norm{\psi})}^2
+  < \frac{\eta}{2} + \frac{\eta}{2} = \eta.
+\]
+}
+\botgenote{Pause on the physical meaning: eigenstates (in H_pp) are bound states that stay localized forever; continuous-spectrum states (in H_c) are scattering states that spend vanishing average time in every compact region of phase space.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Part 0 Summary & Lean 4 Audit
+%% -------------------------------------------------------------------------
+\begin{frame}{Part 0 Complete: Four Audited Theorems in \texttt{BotgeQuantum2Lean}}{Formal Summary}
+{\footnotesize
+Lectures~1\textendash{}3 complete Part~0 of Quantum Book~Two with zero backdoors and 1-to-1 specification parity:
+}\par\vspace{0.14cm}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Label} & \textbf{Lean Capstone (\texttt{BotgeQuantum2Lean.Core.*})} & \textbf{Core Content} \\
+\midrule
+\texttt{thm:q2-selfadjoint-resolvent} & \texttt{thm\_selfadjoint\_resolvent} & Wintner\textendash{}Wielandt, vN, \( R_A(z) \), \( U_A \) \\
+\texttt{thm:q2-stone-unitary-group} & \texttt{thm\_stone\_unitary\_group} & Stone bijection, Laplace, energy \\
+\texttt{thm:q2-spectral-stone-formula} & \texttt{thm\_spectral\_stone\_formula} & \( C_0 \) CFC, RMK \( \mu_\psi \), Stone's formula \\
+\texttt{thm:q2-rage-theorem} & \texttt{thm\_rage\_theorem} & Atomless \( \cH_{\mathrm{c}} \), Wiener, RAGE \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.14cm}
+\begin{botgelean}{Verification Contract}
+  \raggedright%
+  7 compiled modules under \texttt{quantum2/proofs/lean/BotgeQuantum2Lean/Core/} \textperiodcentered{}
+  \texttt{warningAsError = true} \textperiodcentered{}
+  \texttt{trustLevel = 0} \textperiodcentered{}
+  only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+\end{botgelean}
+\botgenote{Review the complete Part 0 foundation before entering Part I. Every theorem uses standard Mathlib abstractions directly, with no numerical approximations and no hidden axioms.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Part I
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Part I \textemdash{} Continuous Phase Space\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Stone\textendash{}von Neumann uniqueness, Wigner/Bargmann\textendash{}Fock transforms, and continuous \( \mathrm{Mp}(2n) \).\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Labels: \texttt{thm:q2-spectral-stone-formula}, \texttt{thm:q2-rage-theorem}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{End Part 0 with a preview of Part One: starting in Lecture 4 we specialize from abstract Hilbert space to Euclidean phase space, upgrading the discrete Weyl and metaplectic results from Quantum Book One to the continuum.}
+\end{frame}
+
+\end{document}

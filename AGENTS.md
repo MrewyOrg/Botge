@@ -15,10 +15,11 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 [crates/AGENTS.md](crates/AGENTS.md), [ios/AGENTS.md](ios/AGENTS.md),
 [android/AGENTS.md](android/AGENTS.md), [windows/AGENTS.md](windows/AGENTS.md),
 [activity/server/AGENTS.md](activity/server/AGENTS.md), [quantum/AGENTS.md](quantum/AGENTS.md),
-[chemistry/AGENTS.md](chemistry/AGENTS.md), [analysis/AGENTS.md](analysis/AGENTS.md),
-[analysis2/AGENTS.md](analysis2/AGENTS.md), [analysis3/AGENTS.md](analysis3/AGENTS.md),
-[theorem/AGENTS.md](theorem/AGENTS.md), [robotics/AGENTS.md](robotics/AGENTS.md),
-[orbital/AGENTS.md](orbital/AGENTS.md), and [pqc/AGENTS.md](pqc/AGENTS.md).
+[quantum2/AGENTS.md](quantum2/AGENTS.md), [chemistry/AGENTS.md](chemistry/AGENTS.md),
+[analysis/AGENTS.md](analysis/AGENTS.md), [analysis2/AGENTS.md](analysis2/AGENTS.md),
+[analysis3/AGENTS.md](analysis3/AGENTS.md), [theorem/AGENTS.md](theorem/AGENTS.md),
+[robotics/AGENTS.md](robotics/AGENTS.md), [orbital/AGENTS.md](orbital/AGENTS.md), and
+[pqc/AGENTS.md](pqc/AGENTS.md).
 
 ## Boundaries
 
@@ -145,6 +146,11 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `quantum/` & `quantum/proofs/`: Q# circuit, CPU-only FastAPI sidecar, Lean 4/SymPy+Z3 proofs, and
   `botge-dev proofs quantum` / `botge-dev quantum` verifiers ([guide](quantum/README.md),
   [rules](quantum/AGENTS.md), [spec](quantum/docs/botge-quantum.tex)).
+- `quantum2/` & `quantum2/proofs/`: pure-abstraction Lean 4/Mathlib formalization and lecture-driven
+  course on spectral, phase-space, and semiclassical quantum analysis on complex Hilbert space and
+  `ℝⁿ` (no command, no sidecar, no Rust crate, no numerical certificates), run via
+  `botge-dev proofs quantum2` (`--paranoid` optional) ([guide](quantum2/README.md),
+  [rules](quantum2/AGENTS.md), [spec](quantum2/docs/botge-quantum2.tex)).
 - `chemistry/` & `chemistry/proofs/`: CPU-only RDKit organic chemistry sidecar, Lean
   4/SymPy+Z3/RDKit proofs, and `botge-dev proofs chemistry` (`--paranoid` optional) verifiers
   ([guide](chemistry/README.md), [rules](chemistry/AGENTS.md),

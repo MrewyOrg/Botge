@@ -1,0 +1,450 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 2 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 2: Quantum Time Evolution, Stone's Theorem and Laplace Integrals},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 2 covering strongly continuous unitary groups, Bochner Laplace resolvent integrals, Yosida approximants, Stone's theorem, energy conservation, Ehrenfest's identity, and Lean 4 formalization},%
+  pdfkeywords={Stone's theorem, unitary group, Laplace integral, Yosida approximant, energy conservation, Ehrenfest identity, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Quantum Time Evolution:\\Stone's Theorem and Laplace Integrals}
+\subtitle{Lecture 2 of 14 \textemdash{} Strongly Continuous Unitary Groups on \texorpdfstring{\( \cH \)}{H}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 2 of Quantum Book Two. In Lecture 1 we proved that canonical quantum observables must be unbounded and constructed the resolvent family of any self-adjoint operator. Today we answer the central dynamical question of quantum mechanics: what is the exact bijection between self-adjoint Hamiltonians and reversible time evolutions?}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Failure Mode -- Strong vs Norm Continuity
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Time Evolution Is Never Norm-Continuous}{Motivation}
+{\footnotesize
+For a bounded Hamiltonian \( H \in \cB(\cH) \), the exponential series \( U(t) = \sum_{k=0}^\infty \frac{{(-it)}^k}{k!} H^k \) converges in operator norm and satisfies \( \norm{U(t) - I} \to 0 \).
+\textbf{For an unbounded Hamiltonian, that collapses immediately.}
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Example: Multiplication by \( x \) on \( L^2(\R) \)}
+      Let \( (U(t)\psi)(x) = e^{-itx}\psi(x) \). For every \( t \neq 0 \), pick \( x_t = \pi/t \) so \( e^{-itx_t} = -1 \).
+      Then
+      \[
+        \norm{U(t) - I}_{\cB(L^2)} = \sup_{x \in \R} \abs{e^{-itx} - 1} = 2!
+      \]
+      The group never approaches \( I \) in operator norm.
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{What Survives: Strong Continuity}
+      For every fixed state \( \psi \in \cH \),
+      \[
+        \lim_{t \to t_0} \norm{U(t)\psi - U(t_0)\psi}_{\cH} = 0.
+      \]
+      By dominated convergence, \( \int \abs{e^{-itx} - 1}^2 \abs{\psi(x)}^2\, dx \to 0 \).
+      Every physical wavepacket evolves continuously, even though the worst-case norm jumps to \( 2 \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Contrast operator-norm continuity with strong continuity on a concrete multiplication operator. High-energy modes oscillate arbitrarily fast, so for any nonzero t there is always some energy where the phase flips by pi. Yet every individual L2 state has finite mass at infinity, so its trajectory in Hilbert space is continuous.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Strongly Continuous Unitary Groups & Generator
+%% -------------------------------------------------------------------------
+\begin{frame}{One-Parameter Unitary Groups and Generators}{Definitions}
+{\footnotesize
+We use the physics sign convention \( U(t) = e^{-itH} \), so the Schr\"odinger equation reads \( i\frac{d}{dt} U(t)\psi = H U(t)\psi \).
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{\texttt{UnitaryGroup H}}
+      A family \( U : \R \to \cB(\cH) \) satisfying:
+      \begin{enumerate}\setlength{\itemsep}{4pt}
+        \item \( U(0) = I \) and \( U(s + t) = U(s) U(t) \).
+        \item \( {U(t)}^* = U(-t) \) (hence \( \norm{U(t)\psi} = \norm{\psi} \)).
+        \item \( t \mapsto U(t)\psi \) is continuous for all \( \psi \in \cH \).
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Infinitesimal Generator \( H \)}
+      \( \psi \in \dom(H) \) iff the limit exists:
+      \[
+        \lim_{t \to 0} \frac{U(t)\psi - \psi}{t} = -i H\psi.
+      \]
+      Immediate: \( H \) is linear, \( U(t) \) preserves \( \dom(H) \), and \( H U(t)\psi = U(t) H\psi \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{Note on conservation of probability: \( \norm{U(t)\psi}^2 = \ip{U(t)\psi}{U(t)\psi} = \ip{\psi}{U(-t)U(t)\psi} = \norm{\psi}^2 \) holds for every \( t \in \R \) and every \( \psi \in \cH \).}}
+\botgenote{Introduce the structure UnitaryGroup H and its generator. Because we work with the physics convention e to the minus i t H, differentiating at zero produces minus i H psi. Immediately note that the unitary flow commutes with the difference quotient and therefore leaves the domain of H invariant.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Stone's Theorem Overview Diagram
+%% -------------------------------------------------------------------------
+\begin{frame}{Stone's Bijection: Two Directions, Two Integral Engines}{Architecture}
+{\footnotesize
+Stone's theorem (1932) establishes a \textbf{one-to-one correspondence} between self-adjoint operators and strongly continuous unitary groups.
+Each direction uses a completely different analytic engine:
+}\par\vspace{0.20cm}
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.95, transform shape,
+  box/.style={%
+    draw=BotgeMark!85, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=4pt, line width=0.85pt,
+    text width=4.1cm, minimum height=1.5cm,
+    align=center, font=\footnotesize, inner sep=5pt
+  },
+  arr/.style={-{Stealth[length=5pt]}, draw=BotgeAccent, line width=1.1pt}
+]
+  \node[box] (grp) at (-3.2, 0) {\textbf{\textcolor{BotgeAccent}{Unitary Group}}\\\( {\{U(t)\}}_{t \in \R} \subseteq \cB(\cH) \)\\strongly continuous};
+  \node[box] (sa) at (3.2, 0) {\textbf{\textcolor{BotgeMark}{Self-Adjoint Operator}}\\\( H = H^{\dagger} \) on \( \dom(H) \)\\densely defined};
+
+  \draw[arr, bend left=28] (grp.north east) to node[above, font=\scriptsize, text=BotgeFg]
+    {Bochner Laplace integral \( L_{\pm}(z) = \pm i \int_0^\infty e^{\pm izt} U(\pm t)\, dt \)} (sa.north west);
+  \draw[arr, bend left=28, draw=BotgeWarn] (sa.south west) to node[below, font=\scriptsize, text=BotgeFg]
+    {Yosida approximants \( A_n = \frac{n^2}{2}(R(in) + R(-in)) \) \& \( \mathrm{s\text{-}lim}\, e^{-itA_n} \)} (grp.south east);
+\end{tikzpicture}
+\end{center}
+\vspace{0.18cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice: we prove Stone's theorem \emph{before} the spectral theorem (Lecture~3)! That way the spectral theorem's Fourier\textendash{}Stieltjes law and Stone's formula rest directly on Stone's theorem with zero circularity.}}
+\botgenote{Draw attention to the clean logical order: Lecture 1 gives resolvents and von Neumann's criterion. Lecture 2 uses those resolvents to prove Stone's theorem in both directions without touching spectral measures. Lecture 3 then reads off the entire spectral measure theory cleanly.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Bochner Laplace Integral (Group -> Generator)
+%% -------------------------------------------------------------------------
+\begin{frame}{Direction 1: The Bochner Laplace Resolvent Integral}{Proof Engine}
+{\footnotesize
+Given a unitary group \( U(t) \), how do we invert \( H - zI \) for \( \operatorname{Im} z > 0 \) without knowing \( H \) is self-adjoint yet?
+Integrate against the exponentially decaying kernel \( e^{izt} \):
+\[
+  L_{+}(z)\psi := i \int_{0}^{\infty} e^{izt} U(t)\psi\mathop{}\!dt \qquad (\operatorname{Im} z > 0).
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.49\textwidth}
+    \begin{botgedef}{Convergence \& Norm Bound}
+      Since \( \norm{U(t)\psi} = \norm{\psi} \) and \( \abs{e^{izt}} = e^{-(\operatorname{Im} z)t} \),
+      \[
+        \norm{L_{+}(z)\psi} \le \int_{0}^{\infty} e^{-(\operatorname{Im} z)t} \norm{\psi}\, dt = \frac{\norm{\psi}}{\operatorname{Im} z}.
+      \]
+      The integral converges absolutely in Bochner norm in every complex Hilbert space \( \cH \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.47\textwidth}
+    \begin{botgedef}{Shift Identity}
+      \scriptsize
+      For every \( s \in \R \), changing variables \( u = t + s \) yields
+      \[
+      \begin{aligned}
+        &U(s)L_{+}(z)\psi - L_{+}(z)\psi \\
+        &= (e^{-izs}-1)L_{+}(z)\psi \\
+        &\quad - i e^{-izs}\!\int_0^s e^{izt}U(t)\psi\mathop{}\!dt.
+      \end{aligned}
+      \]
+      Divide by \( s \to 0 \) and apply the Fundamental Theorem of Calculus:
+      \[
+        \frac{U(s)L_{+}(z)\psi - L_{+}(z)\psi}{s} \to -i\bigl(\psi + z L_{+}(z)\psi\bigr).
+      \]
+      Thus \( L_{+}(z)\psi \in \dom(H) \) and \( (H - zI)L_{+}(z)\psi = \psi \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{This calculation is pure gold. The exponential decay with rate equal to the imaginary part of z gives both Bochner integrability and the exact inverse imaginary-part norm bound. Translating the integration variable turns the action of the unitary group into a tiny finite-interval integral from 0 to s whose derivative at 0 is simply psi.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Density, Symmetry, and Self-Adjointness of H
+%% -------------------------------------------------------------------------
+\begin{frame}{Closing Direction 1 via von Neumann's Criterion}{Generator Is Self-Adjoint}
+{\footnotesize
+Once \( L_{+}(z) \) solves \( (H - zI)L_{+}(z)\psi = \psi \) for every \( \operatorname{Im} z > 0 \), all three hypotheses of von Neumann's criterion fall like dominoes:
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{1. Density}
+      \raggedright%
+      Set \( z = ia \) (\( a \to \infty \)):
+      \[
+      \begin{aligned}
+        &(-ia)L_{+}(ia)\psi \\
+        &\quad = \int_0^\infty a e^{-at} U(t)\psi\mathop{}\!dt.
+      \end{aligned}
+      \]
+      The probability kernel \( a e^{-at} \) concentrates at \( t = 0 \), so \( (-ia)L_{+}(ia)\psi \to \psi \).
+      Hence \( \overline{\dom(H)} = \cH \).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{2. Symmetry}
+      \raggedright%
+      For \( x, y \in \dom(H) \), unitarity gives \( \ip{U(t)x}{y} = \ip{x}{U(-t)y} \).
+      Differentiating both sides at \( t = 0 \):
+      \[
+      \begin{aligned}
+        \ip{-iHx}{y} &= \ip{x}{iHy} \\
+        \implies \ip{Hx}{y} &= \ip{x}{Hy}.
+      \end{aligned}
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \begin{botgedef}{3. Surjectivity at \( \pm i \)}
+      \raggedright%
+      \( z = i \) gives \( \ran(H - iI) = \cH \).
+      Applying \( L_{+}(i) \) to \( U_{\mathrm{rev}}(t) := U(-t) \) (generator \( -H \)) yields \( \ran(H + iI) = \cH \).
+      \textbf{Theorem~0.1} gives \( H = H^{\dagger} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{Bonus: uniqueness of inverses immediately identifies \( R_H(z) = L_{+}(z) \) for every \( \operatorname{Im} z > 0 \).}}
+\botgenote{Step through all three dominoes. Especially appreciate how clean the sign flip for the reversed group is: its generator is minus H, so solving the minus-H equation at i immediately solves the H equation at minus i.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Yosida Approximants (Self-Adjoint -> Group)
+%% -------------------------------------------------------------------------
+\begin{frame}{Direction 2: Bounded Self-Adjoint Yosida Approximants}{Proof Engine}
+{\footnotesize
+Now start with a self-adjoint operator \( A \) and build \( e^{-itA} \).
+We cannot plug an unbounded \( A \) into the exponential series, so we replace \( A \) by a commuting family of \textbf{bounded self-adjoint} operators \( A_n \):
+\[
+  A_n := \frac{n^2}{2}\bigl(R_A(in) + R_A(-in)\bigr) \qquad (n \ge 1).
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Algebraic Properties of \( A_n \)}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Symbol:} on the spectrum, \( A_n \approx \frac{n^2 \lambda}{\lambda^2 + n^2} \).
+        \item \textbf{Self-adjoint:} \( {R_A(in)}^* = R_A(-in) \implies A_n^* = A_n \).
+        \item \textbf{Commuting:} \( [A_n, A_m] = 0 \) by resolvent commutativity!
+        \item \textbf{Strong bound:} \( \norm{\mp in R_A(\pm in)} \le 1 \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Strong Convergence on \( \dom(A) \)}
+      By the first resolvent identity, for every \( x \in \dom(A) \):
+      \[
+        A_n x = \bigl(-in R_A(in)\bigr)\bigl(in R_A(-in)\bigr)(Ax).
+      \]
+      Each factor has norm \( \le 1 \) and converges strongly to \( I \) as \( n \to \infty \), so
+      \[
+        \lim_{n \to \infty} A_n x = Ax!
+      \]
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out how natural these Yosida approximants are from the partial fractions identity: averaging the resolvents at plus and minus i n yields n squared times lambda over lambda squared plus n squared. For fixed lambda it approaches lambda; as lambda grows it decays like n squared over lambda so each approximant is bounded! Best of all, every pair commutes.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Duhamel Bound & Strong Limit
+%% -------------------------------------------------------------------------
+\begin{frame}{Duhamel's Estimate and the Strong Unitary Limit}{Convergence Proof}
+{\footnotesize
+Because each \( A_n \) is bounded and self-adjoint, \( U_n(t) := \exp(-it A_n) \) is a norm-continuous unitary group.
+Because \( [A_n, A_m] = 0 \), we compare \( U_n(t) \) and \( U_m(t) \) via a one-line fundamental theorem of calculus:
+}\par\vspace{0.14cm}
+\begin{botgedef}{Duhamel Difference Bound (\texttt{norm\_approxGroup\_sub\_le})}
+  Define \( g(s) := U_n(t - s) U_m(s) \psi \). Differentiating and using commutativity yields
+  \[
+    g'(s) = i\, U_n(t - s) U_m(s) (A_n \psi - A_m \psi), \qquad \norm{g'(s)} = \norm{A_n \psi - A_m \psi}.
+  \]
+  By the mean-value inequality between \( s = 0 \) and \( s = t \),
+  \[
+    \norm{U_n(t)\psi - U_m(t)\psi} \le \abs{t}\,\norm{A_n\psi - A_m\psi}.
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+{\footnotesize
+\textbf{\textcolor{BotgeAccent}{Three-epsilon extension:}} for any \( \psi \in \cH \), pick \( x \in \dom(A) \) near \( \psi \).
+Since \( \norm{U_n(t)} = 1 \) uniformly and \( (A_n x) \) is Cauchy, \( (U_n(t)\psi) \) is Cauchy in complete \( \cH \)!
+Its limit \( U(t)\psi := \lim_{n\to\infty} U_n(t)\psi \) inherits the group law, unitarity, and strong continuity automatically.
+}
+\botgenote{Walk through the beauty of the commuting Yosida trick. Without commutativity you would need the Trotter formula; with commutativity, differentiating the interleaved product puts the difference of approximants right out in front with unit norm factors on either side!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Generator Identification & Uniqueness
+%% -------------------------------------------------------------------------
+\begin{frame}{Identifying the Generator and Uniqueness}{Closing Stone's Theorem}
+{\footnotesize
+We have built a strongly continuous unitary group \( U(t) \). Let \( H \) be its self-adjoint generator.
+How do we prove \( H = A \) and that no other unitary group shares generator \( A \)?
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Existence: \( H = A \)}
+      \raggedright%
+      For \( x \in \dom(A) \), pass \( n \to \infty \) in the FTC identity by dominated convergence:
+      \[
+      \begin{aligned}
+        U_n(t)x - x &= -i\!\int_0^t U_n(s) A_n x\mathop{}\!ds \\
+        &\longrightarrow -i\!\int_0^t U(s) Ax\mathop{}\!ds.
+      \end{aligned}
+      \]
+      Divide by \( t \to 0 \): \( x \in \dom(H) \) and \( Hx = Ax \).
+      Thus \( A \subseteq H \), and \textbf{maximality} of self-adjoint operators forces \( H = A \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Uniqueness: \( V = U \)}
+      \raggedright%
+      Suppose \( V(t) \) also has generator \( A \).
+      For \( x \in \dom(A) \), differentiate \( s \mapsto V(t - s) U(s) x \):
+      \[
+      \begin{aligned}
+        \frac{d}{ds}\bigl(V(t-s)U(s)x\bigr)
+        &= V(t-s)(iA - iA)U(s)x \\
+        &= 0.
+      \end{aligned}
+      \]
+      So \( V(t)x = U(t)x \) on dense \( \dom(A) \), and continuity extends \( V(t) = U(t) \) to all of \( \cH \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Maximality from Lecture 1 pays off immediately: once we know A is contained in H and H is symmetric, equality drops out with zero extra domain checking! And uniqueness uses the exact same differentiating trick on the interleaved pair of groups.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Energy Conservation & Ehrenfest Identity
+%% -------------------------------------------------------------------------
+\begin{frame}{Physical Payoff: Energy Conservation \& Ehrenfest's Identity}{Quantum Dynamics}
+{\footnotesize
+Stone's theorem immediately delivers the two foundational conservation laws of quantum dynamics on \( \dom(A) \):
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Conservation of Energy}
+      For every \( x \in \dom(A) \) and \( t \in \R \):
+      \begin{enumerate}\setlength{\itemsep}{4pt}
+        \item \( U(t)x \in \dom(A) \),
+        \item \( A(U(t)x) = U(t)(Ax) \),
+        \item \( \ip{U(t)x}{A U(t)x} = \ip{U(t)x}{U(t)Ax} = \ip{x}{Ax} \).
+      \end{enumerate}
+      The expectation value of energy is strictly constant for all time.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Ehrenfest's Identity}
+      \raggedright%
+      For any bounded observable \( B \in \cB(\cH) \) and \( x \in \dom(A) \), the product rule gives at \( t = 0 \):
+      \[
+      \begin{aligned}
+        &\left.\frac{d}{dt}\right|_{t=0} \ip{U(t)x}{B U(t)x} \\
+        &\quad = i\bigl(\ip{Ax}{Bx} - \ip{x}{B Ax}\bigr).
+      \end{aligned}
+      \]
+      When \( B = B^* \) preserves \( \dom(A) \), this equals \( i\ip{x}{[A, B]x} \) (Heisenberg equation).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Note the clean domain precision in Ehrenfest's identity: writing the difference of inner products requires zero assumption that B preserves the domain of A\@! When B is self-adjoint and preserves the domain of A, it collapses to the familiar commutator expectation value.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Main Theorem 0.2 & Lean 4 View
+%% -------------------------------------------------------------------------
+\begin{frame}{Theorem 0.2 and the Lean 4 Formalization}{Formal Summary}
+{\footnotesize
+Today's entire dynamical correspondence is audited in \texttt{UnitaryGroup.lean} and \texttt{StoneTheorem.lean}.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.53\textwidth}
+    \begin{botgedef}{\texttt{thm:q2-stone-unitary-group}}
+      \raggedright%
+      On any complex Hilbert space \( \cH \):
+      \begin{enumerate}\setlength{\itemsep}{4pt}
+        \item Every strongly continuous unitary group \( U \) has a self-adjoint generator \( H \) with \( R_H(z) = L_{+}(z) \) for \( \operatorname{Im} z > 0 \).
+        \item Every self-adjoint \( A \) generates a unique unitary group \( U(t) = e^{-itA} \) via Yosida approximants \( A_n \).
+        \item \( U(t) \) preserves \( \dom(A) \) and conserves energy \( \ip{U(t)x}{A U(t)x} = \ip{x}{Ax} \); Ehrenfest holds on \( \dom(A) \).
+      \end{enumerate}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.43\textwidth}
+    \begin{botgelean}{Lean 4 Modules}
+      \scriptsize\raggedright%
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \texttt{UnitaryGroup.lean}: \texttt{UnitaryGroup}, \texttt{generator}, \texttt{laplacePos}, \texttt{generator\_isSelfAdjoint}.
+        \item \texttt{StoneTheorem.lean}: \texttt{approxOp}, \texttt{approxGroup}, \texttt{unitaryGroupOfSelfAdjoint}, \texttt{ehrenfest\_identity}.
+        \item \textbf{Zero backdoors:} audited at \texttt{trustLevel = 0}.
+      \end{itemize}
+    \end{botgelean}
+  \end{column}
+\end{columns}
+\botgenote{Highlight the architectural lesson in Lean: storing generatorDomain as an abbrev and passing explicit real-to-complex inverse casts makes both Bochner integral differentiation and domain invariance compose seamlessly with zero type-coercion friction.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Spectral Measures, Stone's Formula \& RAGE\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Reading energy distributions off the boundary of the resolvent and proving scattering escape.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Label: \texttt{thm:q2-stone-unitary-group}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{Close Lecture 2 by teasing Lecture 3: we now have both the resolvent family and the unitary group. Next time we construct the spectral measure via Riesz, Markov, and Kakutani, prove Stone's boundary-integral formula, and deduce the RAGE scattering-decay theorem.}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,350 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 12 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 12: Trace Ideals, Birman-Schwinger and Lieb-Thirring},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 12 covering Hilbert-Schmidt and trace-class operator ideals, integral-operator isometries, anti-Wick and Weyl trace formulas, the Birman-Schwinger bound-state principle in 1D and 3D, and Lieb-Thirring eigenvalue-moment inequalities in Lean 4},%
+  pdfkeywords={Schatten ideals, trace class, Hilbert-Schmidt, Birman-Schwinger, Lieb-Thirring, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\dom}{\operatorname{Dom}}
+
+\title{Trace Ideals, Birman\textendash{}Schwinger\\and Lieb\textendash{}Thirring}
+\subtitle{Lecture 12 of 14 \textemdash{} Schatten Norms, Integral Operators \& Bound-State Moments}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 12, opening Part IV of Quantum Book Two. Today we build Hilbert-Schmidt and trace-class operator ideals from scratch, evaluate exact trace and Hilbert-Schmidt norms of anti-Wick and Weyl operators, and prove the 1D and 3D Birman-Schwinger and Lieb-Thirring inequalities.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Why Operator Norms Are Not Enough
+%% -------------------------------------------------------------------------
+\begin{frame}{Failure Mode: Counting Bound States with Operator Norms}{Motivation}
+{\footnotesize
+An operator norm \( \norm{T} \) sees only the \emph{largest} singular value. In spectral asymptotics and stability of matter, we need to \emph{count} and \emph{sum} all negative eigenvalues simultaneously:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Problem 1: \( \norm{T} \) misses multiplicity}
+      A compact operator with eigenvalues \( 1, 1/2, \dots, 1/N \) has \( \norm{T} = 1 \), completely hiding how many bound states lie below threshold \( -E \).
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Problem 2: Naive traces diverge}
+      Diagonal sums \( \sum_j \ip{e_j}{T e_j} \) can depend on the basis unless \( T \) factors into two Hilbert\textendash{}Schmidt operators: \( T = S_1 S_2 \).
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Schatten ideals \( \mathfrak{S}_2 \) and \( \mathfrak{S}_1 \) turn eigenvalue counting into exact \( L^2 \) and \( L^1 \) integrals!}}
+\end{center}
+\botgenote{Contrast operator norm with Hilbert-Schmidt and trace norms. Part IV bridges operator theory directly to phase-space Lebesgue integrals, culminating in Lieb-Thirring stability bounds and Weyl's law.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: Hilbert-Schmidt Ideal
+%% -------------------------------------------------------------------------
+\begin{frame}{The Hilbert\textendash{}Schmidt Ideal \( \mathfrak{S}_2(\cH) \)}{Schatten Ideals}
+\begin{botgedef}{Definition \& Properties (\texttt{SchattenIdeals.lean})}
+  Given a Hilbert basis \( {\{e_j\}}_{j \in I} \) of \( \cH \), \( T \in \cB(\cH) \) belongs to
+  \( \mathfrak{S}_2(\cH) \) if \( \norm{T}_{\mathfrak{S}_2}^2 := \sum_{j \in I} \norm{T e_j}^2 < \infty \),
+  with inner product \( \ip{S}{T}_{\mathfrak{S}_2} := \sum_{j \in I} \ip{S e_j}{T e_j} \).
+  \begin{enumerate}
+    \item \emph{Basis independence \& adjoint:} \( \norm{T^*}_{\mathfrak{S}_2} = \norm{T}_{\mathfrak{S}_2} \).
+    \item \emph{Domination:} \( \norm{T} \le \norm{T}_{\mathfrak{S}_2} \) and \( T \) is compact (finite-rank truncation).
+    \item \emph{Two-sided ideal:} \( \norm{AT}_{\mathfrak{S}_2} \le \norm{A}\norm{T}_{\mathfrak{S}_2} \) and
+      \( \norm{TB}_{\mathfrak{S}_2} \le \norm{T}_{\mathfrak{S}_2}\norm{B} \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.08cm}
+\begin{center}
+  {\scriptsize\textbf{\textcolor{BotgeAccent}{Proof engine:}}}
+  {\scriptsize Tonelli's theorem on \( \sum_{i,j} \abs{\ip{e_i}{T e_j}}^2 \) gives both basis independence and adjoint isometry in ten lines.}
+\end{center}
+\botgenote{Note that defining Hilbert-Schmidt via an orthonormal basis and proving invariance via Tonelli avoids needing spectral theorem or singular-value decomposition of arbitrary compact operators.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: Trace-Class Ideal & Cyclicity
+%% -------------------------------------------------------------------------
+\begin{frame}{The Trace-Class Ideal \( \mathfrak{S}_1(\cH) \) via Factorization}{Schatten Ideals}
+{\footnotesize
+Defining \( T \in \mathfrak{S}_1(\cH) \) by \( T = S_1 S_2 \) with \( S_1, S_2 \in \mathfrak{S}_2(\cH) \) yields an extraordinarily clean trace theory:
+}\par\vspace{0.14cm}
+\begin{botgedef}{Trace \& Cyclicity (\texttt{opTrace\_comp\_comm})}
+  For \( T = S_1 S_2 \) with \( S_1, S_2 \in \mathfrak{S}_2(\cH) \), set
+  \[
+    \Tr(T) := \ip{S_1^*}{S_2}_{\mathfrak{S}_2} = \sum_{j \in I} \ip{e_j}{T e_j},
+    \qquad
+    \norm{T}_{\mathfrak{S}_1} := \inf_{T = S_1 S_2} \norm{S_1}_{\mathfrak{S}_2}\norm{S_2}_{\mathfrak{S}_2}.
+  \]
+  Then \( \Tr(T) \) is well defined (independent of factorization and basis),
+  \( \Tr(AB) = \Tr(BA) \) for \( A, B \in \mathfrak{S}_2(\cH) \), and
+  \( \norm{BT}_{\mathfrak{S}_1} \le \norm{B}\norm{T}_{\mathfrak{S}_1} \).
+\end{botgedef}
+\botgenote{This factorization definition of trace class matches Reed-Simon and Simon's Trace Ideals. It immediately gives well-definedness from Parseval's identity and avoids computing singular values explicitly.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Integral Operators & HS Isometry
+%% -------------------------------------------------------------------------
+\begin{frame}{Exact Hilbert\textendash{}Schmidt Isometry for Integral Operators}{Integral Operators}
+{\footnotesize
+For any \( K \in L^2(\R^n \times \R^n, \C) \), Cauchy\textendash{}Schwarz defines a bounded operator
+\( (T_K \psi)(x) := \int_{\R^n} K(x, y)\, \psi(y)\, dy \) on \( L^2(\R^n) \).
+}\par\vspace{0.14cm}
+\begin{botgedef}{Exact Isometry (\texttt{intOp\_isHilbertSchmidt\_and\_hsNorm\_sq})}
+  Every \( K \in L^2(\R^n \times \R^n, \C) \) induces \( T_K \in \mathfrak{S}_2(L^2(\R^n)) \) with
+  \[
+    \norm{T_K}_{\mathfrak{S}_2}^2
+    = \iint_{\R^n \times \R^n} \abs{K(x, y)}^2\, dx\, dy.
+  \]
+\end{botgedef}
+\vspace{0.10cm}
+\begin{center}
+  {\scriptsize\textbf{\textcolor{BotgeAccent}{Proof:}}}
+  {\scriptsize For a basis \( {\{e_j\}} \), write \( (T_K e_j)(x) = \ip{\overline{K(x, \cdot)}}{e_j} \), sum over \( j \) via Tonelli's theorem, and apply Parseval's identity pointwise in \( x \).}
+\end{center}
+\botgenote{This theorem is the workhorse of all of Part IV\@: it computes both the Hilbert-Schmidt norm of Weyl operators and the Birman-Schwinger norms in 1D and 3D.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Anti-Wick Trace & Weyl HS Formulas (Theorem 4.1)
+%% -------------------------------------------------------------------------
+\begin{frame}{Anti-Wick Trace and Weyl Hilbert\textendash{}Schmidt Formulas}{Theorem 4.1}
+\begin{botgedef}{Theorem 4.1 (\texttt{thm:q2-schatten-integral})}
+  For every \( n \in \N \) and \( \hbar > 0 \):
+  \begin{enumerate}
+    \item \textbf{Anti-Wick trace:} For continuous bounded \( a \in L^1(\R^{2n}, \C) \),
+      \( \operatorname{Op}_{\hbar}^{\mathrm{AW}}(a) \in \mathfrak{S}_1(L^2(\R^n)) \) with
+      \[
+        \norm{\operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)}_{\mathfrak{S}_1}
+        \le {(2\pi\hbar)}^{-n} \int_{\R^{2n}} \abs{a(z)}\, dz,
+        \qquad
+        \Tr\bigl(\operatorname{Op}_{\hbar}^{\mathrm{AW}}(a)\bigr)
+        = {(2\pi\hbar)}^{-n} \int_{\R^{2n}} a(z)\, dz.
+      \]
+    \item \textbf{Weyl Hilbert\textendash{}Schmidt:} For \( a \in L^1(\R^{2n}, \C) \cap L^2(\R^{2n}, \C) \),
+      \[
+        \operatorname{Op}_{\hbar}^w(a) \in \mathfrak{S}_2(L^2(\R^n)),
+        \qquad
+        \norm{\operatorname{Op}_{\hbar}^w(a)}_{\mathfrak{S}_2}^2
+        = {(2\pi\hbar)}^{-n} \int_{\R^{2n}} \abs{a(z)}^2\, dz.
+      \]
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Highlight the factor (2 pi hbar)^{-n}: one quantum state per Planck cell of volume (2 pi hbar)^n. The anti-Wick trace is exact for every hbar, not just asymptotically!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Abstract Birman-Schwinger Principle
+%% -------------------------------------------------------------------------
+\begin{frame}{The Abstract Birman\textendash{}Schwinger Principle}{Bound-State Counting}
+{\footnotesize
+Let \( V : \R^d \to \R_{\ge 0} \) and \( E > 0 \). Set \( R_0(-E) := {(-\Delta + E)}^{-1} \),
+\( B_E := V^{1/2} {R_0(-E)}^{1/2} \), and \( K_E := V^{1/2} R_0(-E) V^{1/2} = B_E B_E^* \).
+}\par\vspace{0.14cm}
+\begin{botgedef}{Eigenvalue Counting via \( \mathfrak{S}_2 \) (\texttt{BirmanSchwinger.lean})}
+  If \( {\{\psi_j\}}_{j=1}^N \subset \dom(-\Delta) \) is orthonormal and each state obeys
+  \( \operatorname{Re}\ip{\psi_j}{(-\Delta - V)\psi_j} \le -E \), then
+  \( \varphi_j := {(-\Delta + E)}^{1/2}\psi_j \) satisfies
+  \( \norm{\varphi_j}^2 \le \operatorname{Re}\ip{\varphi_j}{B_E^* B_E \varphi_j} \), and hence:
+  \[
+    N \le \norm{B_E}_{\mathfrak{S}_2}^2,
+    \qquad
+    N \le \norm{K_E}_{\mathfrak{S}_2}^2.
+  \]
+\end{botgedef}
+\vspace{0.08cm}
+\begin{center}
+  {\scriptsize\textbf{\textcolor{BotgeAccent}{Lean craft:}}}
+  {\scriptsize Proving the step bound over an abstract Hilbert space \( \cH \) completely avoids \( L^2(\R^n) \) unification overhead!}
+\end{center}
+\botgenote{Point out the algebraic magic: rearranging the quadratic form inequality gives the norm of the resolvent-weighted state bounded by the potential energy, converting an unbounded Schrödinger problem into a Hilbert-Schmidt operator norm!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: 1D & 3D Birman-Schwinger Bounds
+%% -------------------------------------------------------------------------
+\begin{frame}{Explicit 1D and 3D Birman\textendash{}Schwinger Bounds}{Exact Momentum Integrals}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Dimension \( d = 1 \)}
+      Exact momentum integral:
+      \[
+        \frac{1}{2\pi} \int_{\R} \frac{d\xi}{\xi^2 + E} = \frac{1}{2\sqrt{E}}.
+      \]
+      Therefore, for \( V \in L^1(\R) \):
+      \[
+        N_{1\mathrm{D}}(E) \le \frac{1}{2\sqrt{E}} \int_{\R} V(x)\, dx.
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Dimension \( d = 3 \)}
+      Exact Yukawa momentum integral:
+      \[
+        \frac{1}{{(2\pi)}^3} \int_{\R^3} \frac{d\xi}{{(\norm{\xi}^2 + E)}^2}
+        = \frac{1}{8\pi\sqrt{E}}.
+      \]
+      With kernel \( V^{1/2}(x) G(x-y) V^{1/2}(y) \):
+      \[
+        N_{3\mathrm{D}}(E) \le \frac{1}{8\pi\sqrt{E}} \int_{\R^3} {V(x)}^{3/2}\, dx
+      \]
+      {\tiny via the \( L^2 \) Yukawa kernel.}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.10cm}
+\begin{center}
+  {\scriptsize\textcolor{BotgeAccent}{Notice the key shift: \( B_E \in \mathfrak{S}_2 \) suffices in 1D, while 3D requires the Yukawa operator \( K_E = B_E B_E^* \in \mathfrak{S}_2 \)!}}
+\end{center}
+\botgenote{Explain why 3D needs the Yukawa operator rather than the half-resolvent: the integral of the inverse energy denominator diverges in three dimensions, whereas its square converges with exact value one over eight pi times the square root of E.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Threshold Splitting & Layer Cake
+%% -------------------------------------------------------------------------
+\begin{frame}{Layer-Cake Identity and Potential Threshold Splitting}{Proof of Lieb\textendash{}Thirring}
+{\footnotesize
+To bound the eigenvalue moment \( \sum_{j=1}^N E_j^{\gamma} \) for \( \gamma > \tfrac{1}{2} \), integrate the counting function against \( \gamma \tau^{\gamma - 1} \):
+\[
+  \sum_{j=1}^N E_j^{\gamma}
+  = \gamma \int_0^{\infty} \tau^{\gamma - 1}\, \operatorname{card}\lbrace j : E_j > \tau \rbrace \, d\tau.
+\]
+}\par\vspace{0.10cm}
+\begin{botgedef}{Threshold Splitting at \( \tau/2 \)}
+  Decompose \( V = {(V - \tau/2)}_+ + \min(V, \tau/2) \). Since \( \min(V, \tau/2) \le \tau/2 \),
+  every state with \( E_j > \tau \) still has energy \( \le -\tau/2 \) for the truncated potential
+  \( {(V - \tau/2)}_+ \)!
+\end{botgedef}
+\vspace{0.08cm}
+\begin{center}
+  {\scriptsize Applying Birman\textendash{}Schwinger at energy \( \tau/2 \) and exchanging sum/integral via Tonelli reduces the entire inequality to a 3-term 1D power integral!}
+\end{center}
+\botgenote{Walk through the Lieb-Thirring trick. Without splitting at half the threshold, the integral diverges at infinity! Truncating the potential at half the threshold yields a finite integration domain with zero Beta functions required.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Theorem 4.2 — Lieb-Thirring Inequalities
+%% -------------------------------------------------------------------------
+\begin{frame}{Lieb\textendash{}Thirring Eigenvalue-Moment Inequalities}{Theorem 4.2}
+\begin{botgedef}{Theorem 4.2 (\texttt{thm:q2-birman-schwinger-lieb-thirring})}
+  Define for \( \gamma > \tfrac{1}{2} \):
+  \[
+    L_{\gamma, 1}^{\mathrm{LT}}
+    := \frac{\gamma 2^{\gamma - 1}}{(\gamma - \tfrac{1}{2})(\gamma + \tfrac{1}{2})},
+    \qquad
+    L_{\gamma, 3}^{\mathrm{LT}}
+    := \frac{\gamma 2^{\gamma - 2}}{\pi(\gamma - \tfrac{1}{2})(\gamma + \tfrac{1}{2})(\gamma + \tfrac{3}{2})}.
+  \]
+  For any \( \hbar > 0 \) and finite orthonormal states with
+  \( E_j \le \operatorname{Re}\ip{\psi_j}{(V - (-\hbar^2\Delta))\psi_j} \):
+  \[
+    \sum_{j=1}^N E_j^{\gamma}
+    \le L_{\gamma, 1}^{\mathrm{LT}}\, \hbar^{-1} \int_{\R} V^{\gamma + 1/2},
+    \qquad
+    \sum_{j=1}^N E_j^{\gamma}
+    \le L_{\gamma, 3}^{\mathrm{LT}}\, \hbar^{-3} \int_{\R^3} V^{\gamma + 3/2}.
+  \]
+\end{botgedef}
+\vspace{0.06cm}
+\begin{center}
+  {\scriptsize\textbf{\textcolor{BotgeAccent}{Exact \( \gamma = 1 \) values:}}}
+  {\scriptsize \( L_{1, 1}^{\mathrm{LT}} = \frac{4}{3} \) \textperiodcentered{} \( L_{1, 3}^{\mathrm{LT}} = \frac{4}{15\pi} \).}
+\end{center}
+\botgenote{Verify the scaling in Planck's constant: rescaling space pulls out the inverse d-th power of hbar, matching the semiclassical phase-space integral over the positive part!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Formal Verification Summary
+%% -------------------------------------------------------------------------
+\begin{frame}{Lecture 12 Formal Summary}{4 Modules in \texttt{SpectralAsymptotics/}}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Module / Label} & \textbf{Key Formal Result} & \textbf{Proof Method} \\
+\midrule
+\texttt{SchattenIdeals.lean} & \( \mathfrak{S}_2, \mathfrak{S}_1 \), cyclicity, compactness & Basis Parseval + Tonelli \\
+\texttt{IntegralOperators.lean} & \texttt{thm:q2-schatten-integral} & Midpoint shear + Plancherel \\
+\texttt{BirmanSchwinger.lean} & Abstract, 1D \& 3D BS bounds & Shifted Yukawa kernel \\
+\texttt{LiebThirring.lean} & \texttt{thm:q2-birman-schwinger-lieb-thirring} & Threshold splitting at \( \tau/2 \) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.14cm}
+\begin{botgelean}{Zero-Backdoor Audit}
+  \raggedright%
+  No \texttt{sorry}, no custom \texttt{maxHeartbeats}, no numerical certificates \textperiodcentered{}
+  Verified with \texttt{trustLevel = 0} and only \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}.
+\end{botgelean}
+\botgenote{Summarize the four modules proved for Lecture 12, highlighting how cleanly the Hilbert-Schmidt isometry feeds into both Weyl operators and Birman-Schwinger / Lieb-Thirring bounds.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Closing & Preview of Lecture 13
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.58}\par
+  \vspace{0.32cm}
+  {\LARGE\bfseries\color{BotgeFg}Next: Egorov's Theorem \& Semiclassical Weyl's Law\par}
+  \vspace{0.18cm}
+  {\BotgeSlideRule}
+  \vspace{0.20cm}
+  {\small\color{BotgeAccent}Lecture 13 \textemdash{} Hamiltonian flows, \( O(\hbar^2) \) propagation \& \( n \)-torus Hermite basis.\par}
+  \vspace{0.26cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Labels: \texttt{thm:q2-schatten-integral}, \texttt{thm:q2-birman-schwinger-lieb-thirring}\\[3pt]
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{Preview Lecture 13: classical Hamiltonian flows, the exact and semiclassical order-hbar-squared Egorov theorems, the n-torus Hermite-Bargmann basis, and all three forms of semiclassical Weyl's law.}
+\end{frame}
+
+\end{document}
