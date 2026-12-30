@@ -143,6 +143,8 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   `Botge.Core` calls the same bearer-only `/app/v1` routes.
 - `activity/`: browser UI ([guide](activity/README.md)); root Vitest runs Activity and tooling
   tests. `activity/server/`: signed Go Activity origin ([rules](activity/server/AGENTS.md)).
+- `extension/`: Chrome Manifest V3 extension ([guide](extension/README.md)) for `/app/v1` and 7TV
+  emote pages; root Vitest runs Extension unit tests alongside Activity and tooling tests.
 - `quantum/` & `quantum/proofs/`: Q# circuit, CPU-only FastAPI sidecar, Lean 4/SymPy+Z3 proofs, and
   `botge-dev proofs quantum` / `botge-dev quantum` verifiers ([guide](quantum/README.md),
   [rules](quantum/AGENTS.md), [spec](quantum/docs/botge-quantum.tex)).

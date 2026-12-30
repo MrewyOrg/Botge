@@ -84,7 +84,6 @@ test('decodes the server catalog page', () => {
 
 test('decodes voice and emote settings', () => {
   const voice = parseVoiceSettings(fixture('voice-settings'));
-  if (typeof voice === 'string') throw new Error(voice);
   expect(voice.voice).toEqual({
     channelId: '123456789012345678',
     statusEnabled: false,
@@ -93,7 +92,6 @@ test('decodes voice and emote settings', () => {
   expect(voice.channels.map((channel) => channel.name)).toEqual(['General', 'Stage']);
 
   const emotes = parseEmoteSettings(fixture('emote-settings'));
-  if (typeof emotes === 'string') throw new Error(emotes);
   expect(emotes.emotes).toEqual({
     sevenTvSet: KEKW,
     allowEveryone: false,

@@ -65,6 +65,9 @@ jobs:
       activity:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.activity || 'true' }}
+      extension:
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
+        steps.paths.outputs.extension || 'true' }}
       markup:
         ${{ (github.event_name == 'pull_request' || github.event_name == 'push') &&
         steps.paths.outputs.markup || 'true' }}
@@ -179,13 +182,15 @@ jobs:
       needs.changes.result == 'success' && (github.event_name == 'pull_request' ||
       needs.changes.outputs.static == 'true' || needs.changes.outputs.markup == 'true' ||
       needs.changes.outputs.tooling == 'true' || needs.changes.outputs.activity == 'true' ||
-      needs.changes.outputs.go == 'true')
+      needs.changes.outputs.extension == 'true' || needs.changes.outputs.go == 'true')
     uses: $/.github/workflows/_ci-web-go.yml
     with:
       run-static: ${{ needs.changes.outputs.static == 'true' }}
       run-markup: ${{ needs.changes.outputs.markup == 'true' }}
+      run-extension-markup: ${{ needs.changes.outputs.extension == 'true' }}
       run-ts-coverage:
-        ${{ needs.changes.outputs.tooling == 'true' || needs.changes.outputs.activity == 'true' }}
+        ${{ needs.changes.outputs.tooling == 'true' || needs.changes.outputs.activity == 'true' ||
+        needs.changes.outputs.extension == 'true' }}
       run-go: ${{ needs.changes.outputs.go == 'true' }}
       qualify-activity-image-in-release: ${{ inputs.qualify-activity-image-in-release == true }}
 

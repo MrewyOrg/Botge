@@ -4,7 +4,7 @@ const viteUserConfig: Readonly<ViteUserConfig> = defineConfig({
   test: {
     coverage: {
       provider: 'v8',
-      include: ['*.config.ts', 'activity/src/**/*.ts', 'quantum/*.ts'],
+      include: ['*.config.ts', 'activity/src/**/*.ts', 'extension/src/**/*.ts', 'quantum/*.ts'],
       exclude: ['**/*.d.ts'],
       reporter: ['text-summary', 'html', 'json', 'json-summary'],
       reportsDirectory: 'coverage/typescript',
@@ -15,7 +15,8 @@ const viteUserConfig: Readonly<ViteUserConfig> = defineConfig({
         extends: true,
         test: { name: { label: 'Tooling', color: 'cyan' }, include: ['tests/tooling/**/*.test.ts'] }
       },
-      './activity/vitest.config.ts'
+      './activity/vitest.config.ts',
+      './extension/vitest.config.ts'
     ]
   }
 });

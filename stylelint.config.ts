@@ -10,6 +10,7 @@ const config: Config = {
   ignoreFiles: [
     '**/node_modules/**',
     'activity/dist/**',
+    'extension/dist/**',
     'docs/dist/**',
     'docs/.astro/**',
     'coverage/**'

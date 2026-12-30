@@ -8,6 +8,7 @@
 !/.github/codeql/output/.gitkeep
 /data
 /activity/dist/
+/extension/dist/
 /docs/dist/
 /docs/.astro/
 /activity/server/internal/site/dist*/

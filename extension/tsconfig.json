@@ -1,0 +1,19 @@
+{
+  "extends": "../tsconfig.base.json",
+  "include": [
+    "src/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "vitest.config.ts",
+    "vitest.e2e.config.ts"
+  ],
+  "compilerOptions": {
+    "composite": false,
+    "declaration": true,
+    "incremental": true,
+    "noEmit": true,
+    "lib": ["ESNext", "DOM"],
+    "types": ["chrome", "node", "vite/client"],
+    "tsBuildInfoFile": "../node_modules/.cache/botge/extension.tsbuildinfo"
+  }
+}

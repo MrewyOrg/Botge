@@ -9,6 +9,8 @@ paths-ignore:
   - '**/node_modules'
   - activity/dist
   - activity/server/internal/site/dist
+  - extension/dist
+  - extension/coverage
   - coverage
   - .venv
   - '**/.lake'

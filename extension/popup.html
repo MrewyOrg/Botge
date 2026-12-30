@@ -1,0 +1,86 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 MrewyOrg. Licensed under the MIT license.
+  See LICENSE.txt in the project root for license information.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>Botge Emotes</title>
+    <meta content="Browse your Discord server Botge catalog and 7TV emotes." name="description" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="topbar">
+        <h1 class="brand">Botge</h1>
+        <div class="topbar-actions">
+          <button id="refresh-button" type="button" class="icon-btn" aria-label="Refresh">↻</button>
+          <button id="options-button" type="button" class="ghost-btn">Settings</button>
+        </div>
+      </header>
+
+      <section id="auth-panel" class="auth-panel" hidden>
+        <p id="auth-message" class="muted">Connect your Discord account to manage server emotes.</p>
+        <div class="auth-actions">
+          <button id="sign-in-button" type="button" class="primary-btn"
+            >Sign in with Discord</button
+          >
+          <button id="open-options-button" type="button" class="ghost-btn">Open Settings</button>
+        </div>
+      </section>
+
+      <section id="workspace" class="workspace" hidden>
+        <div class="guild-row">
+          <label class="field-label" for="guild-select">Server</label>
+          <select id="guild-select" class="select"></select>
+        </div>
+
+        <nav class="tabs" aria-label="Emote views">
+          <button id="tab-catalog" type="button" class="tab" aria-pressed="true"
+            >Server Catalog</button
+          >
+          <button id="tab-discovery" type="button" class="tab" aria-pressed="false"
+            >7TV Discovery</button
+          >
+        </nav>
+
+        <div class="filters">
+          <label class="visually-hidden" for="search-input">Search emotes</label>
+          <input id="search-input" type="search" class="input" placeholder="Search emotes…" />
+          <label class="visually-hidden" for="motion-select">Motion filter</label>
+          <select id="motion-select" class="select compact">
+            <option value="any">All</option>
+            <option value="animated">Animated</option>
+            <option value="static">Static</option>
+          </select>
+          <label class="visually-hidden" for="overlay-select">Layering filter</label>
+          <select id="overlay-select" class="select compact">
+            <option value="any">Any layer</option>
+            <option value="overlaying">Overlay</option>
+            <option value="regular">Regular</option>
+          </select>
+        </div>
+
+        <div id="discovery-controls" class="discovery-controls" hidden>
+          <button id="mode-trending" type="button" class="chip" aria-pressed="true"
+            >Trending</button
+          >
+          <button id="mode-top" type="button" class="chip" aria-pressed="false">Top</button>
+          <button id="discovery-search-btn" type="button" class="ghost-btn">Search 7TV</button>
+        </div>
+
+        <ul id="emote-grid" class="emote-grid" aria-label="Emotes"></ul>
+
+        <div id="pager" class="pager" hidden>
+          <button id="prev-page" type="button" class="ghost-btn">Previous</button>
+          <span id="page-label" class="muted">Page 1</span>
+          <button id="next-page" type="button" class="ghost-btn">Next</button>
+        </div>
+      </section>
+
+      <p id="status-message" class="status-message" role="status">Loading…</p>
+    </main>
+    <script type="module" src="/src/popup/index.ts"></script>
+  </body>
+</html>

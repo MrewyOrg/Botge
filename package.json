@@ -30,12 +30,13 @@
   "type": "module",
   "workspaces": [
     "activity",
-    "docs"
+    "docs",
+    "extension"
   ],
   "scripts": {
     "check": "npm run check:static && npm test -- --run",
     "check:static": "npm run typecheck && npm run eslint && npm run stylelint && npm run knip",
-    "eslint": "eslint \"**/*.ts\" \"activity/*.html\" --flag unstable_native_nodejs_ts_config --concurrency=auto",
+    "eslint": "eslint \"**/*.ts\" \"activity/*.html\" \"extension/*.html\" --flag unstable_native_nodejs_ts_config --concurrency=auto",
     "knip": "knip --no-progress",
     "markdownlint": "markdownlint-cli2 \"**/*.md\" \"#node_modules\"",
     "prepare": "node -e \"if (process.env.NODE_ENV !== 'production' && process.env.CI !== 'true') require('node:child_process').execFileSync('husky', { stdio: 'inherit' });\"",
@@ -44,7 +45,7 @@
     "stylelint": "stylelint \"**/*.scss\" --max-warnings 0",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --build && npm run typecheck -w activity && npm run typecheck -w docs"
+    "typecheck": "tsc --build && npm run typecheck -w activity && npm run typecheck -w docs && npm run typecheck -w extension"
   },
   "allowScripts": {
     "@parcel/watcher": false,
@@ -58,7 +59,7 @@
     "@eslint/js": "^10.0.1",
     "@html-eslint/eslint-plugin": "^0.70.0",
     "@types/node": "^26.6.12",
-    "@typescript/native": "npm:typescript@^7.1.0-beta",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "eslint": "^10.17.0",
     "eslint-plugin-tsdoc": "^0.5.4",
     "husky": "^9.1.7",
@@ -75,7 +76,7 @@
     "stylelint-config-standard-scss": "^18.0.0",
     "ts-essentials": "^10.2.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.77.0",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
   },
   "engines": {
@@ -119,6 +120,14 @@
       "docs": {
         "ignoreDependencies": [
           "katex"
+        ]
+      },
+      "extension": {
+        "entry": [
+          "src/background/index.ts",
+          "src/content/seventv.ts",
+          "src/options/index.ts",
+          "src/popup/index.ts"
         ]
       }
     }

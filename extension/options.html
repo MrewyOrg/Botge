@@ -1,0 +1,101 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 MrewyOrg. Licensed under the MIT license.
+  See LICENSE.txt in the project root for license information.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>Botge Extension Settings</title>
+    <meta
+      content="Configure your Botge server URL and Discord OAuth2 sign-in settings."
+      name="description"
+    />
+  </head>
+  <body>
+    <main class="options">
+      <header class="header">
+        <h1>Botge Extension Settings</h1>
+        <p class="muted">
+          Connect directly to your Botge server using Discord OAuth2 PKCE
+          (<code>scope=identify</code>, no client secret). Ensure <code>BOTGE_APP_API=true</code> is
+          enabled on the server.
+        </p>
+      </header>
+
+      <section class="panel" aria-labelledby="connection-heading">
+        <h2 id="connection-heading">Server &amp; Discord App</h2>
+        <form id="settings-form" class="form">
+          <label class="field" for="server-url">
+            <span>Botge server URL</span>
+            <input
+              id="server-url"
+              type="text"
+              class="input"
+              inputmode="url"
+              placeholder="https://botge.example.com"
+              required
+            />
+          </label>
+          <label class="field" for="client-id">
+            <span>Discord Application ID</span>
+            <input
+              id="client-id"
+              type="text"
+              class="input"
+              inputmode="numeric"
+              placeholder="123456789012345678"
+            />
+          </label>
+          <div class="actions">
+            <button id="save-settings-btn" type="submit" class="primary-btn">Save settings</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="redirect-heading">
+        <h2 id="redirect-heading">Discord OAuth2 Redirect URI</h2>
+        <p class="muted">
+          Add this exact URL under Discord Developer Portal → OAuth2 → Redirects before signing in.
+        </p>
+        <div class="copy-row">
+          <label class="visually-hidden" for="redirect-uri">OAuth2 Redirect URI</label>
+          <input id="redirect-uri" type="text" class="input" readonly />
+          <button id="copy-redirect-btn" type="button" class="ghost-btn">Copy URI</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="auth-heading">
+        <h2 id="auth-heading">Account</h2>
+        <p id="account-summary" class="muted">Checking sign-in state…</p>
+        <div class="actions">
+          <button id="sign-in-btn" type="button" class="primary-btn">Sign in with Discord</button>
+          <button id="sign-out-btn" type="button" class="danger-btn" hidden>Sign out</button>
+        </div>
+
+        <details class="manual-details">
+          <summary>Manual bearer token (advanced)</summary>
+          <form id="manual-token-form" class="form">
+            <label class="field" for="manual-token-input">
+              <span>Bearer access token</span>
+              <input
+                id="manual-token-input"
+                type="password"
+                class="input"
+                autocomplete="off"
+                placeholder="Paste a Discord OAuth2 bearer token"
+              />
+            </label>
+            <div class="actions">
+              <button id="save-token-btn" type="submit" class="ghost-btn">Use token</button>
+            </div>
+          </form>
+        </details>
+      </section>
+
+      <p id="status-message" class="status-message" role="status"></p>
+    </main>
+    <script type="module" src="/src/options/index.ts"></script>
+  </body>
+</html>
