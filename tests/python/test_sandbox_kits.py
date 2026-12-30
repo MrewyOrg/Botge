@@ -235,6 +235,7 @@ def test_vertical_kit_pins_match_repository() -> None:
             'proofs/lean',
             'quantum/proofs/lean',
             'quantum2/proofs/lean',
+            'quantum3/proofs/lean',
             'chemistry/proofs/lean',
             'analysis/proofs/lean',
             'analysis2/proofs/lean',

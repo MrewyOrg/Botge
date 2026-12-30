@@ -1,0 +1,39 @@
+/-
+Copyright (c) 2026 MrewyOrg. All rights reserved.
+Released under the MIT license as described in the file LICENSE.txt.
+Authors: Mrewy
+-/
+import BotgeQuantum3Lean.Paper
+
+/-!
+# Deterministic JSON theorem-index exporter
+
+Prints `quantum3/proofs/spec.json` directly from the theorem-to-label manifest. Contains zero
+numerical certificates or runtime parameters.
+-/
+
+/-- Canonical JSON theorem-index manifest for `BotgeQuantum3Lean`. -/
+def specJson : String :=
+  "{\n" ++
+  "  \"schema_version\": 1,\n" ++
+  "  \"required_theorems\": [\n" ++
+  "    \"BotgeQuantum3Lean.Scattering.thm_wave_operators_cook\",\n" ++
+  "    \"BotgeQuantum3Lean.Scattering.thm_kato_rosenblum_pearson\",\n" ++
+  "    \"BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap\",\n" ++
+  "    \"BotgeQuantum3Lean.Scattering.thm_enss_phase_space\"\n" ++
+  "  ],\n" ++
+  "  \"theorems\": [\n" ++
+  "    {\"tex\": \"thm:q3-wave-operators-cook\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Scattering.thm_wave_operators_cook\"},\n" ++
+  "    {\"tex\": \"thm:q3-kato-rosenblum-pearson\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Scattering.thm_kato_rosenblum_pearson\"},\n" ++
+  "    {\"tex\": \"thm:q3-mourre-virial-lap\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap\"},\n" ++
+  "    {\"tex\": \"thm:q3-enss-phase-space\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Scattering.thm_enss_phase_space\"}\n" ++
+  "  ]\n" ++
+  "}\n"
+
+/-- Entrypoint writing the JSON theorem-index manifest to stdout. -/
+def main : IO Unit :=
+  IO.print specJson

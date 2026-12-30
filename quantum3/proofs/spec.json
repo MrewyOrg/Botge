@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "required_theorems": [
+    "BotgeQuantum3Lean.Scattering.thm_wave_operators_cook",
+    "BotgeQuantum3Lean.Scattering.thm_kato_rosenblum_pearson",
+    "BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap",
+    "BotgeQuantum3Lean.Scattering.thm_enss_phase_space"
+  ],
+  "theorems": [
+    {
+      "tex": "thm:q3-wave-operators-cook",
+      "lean": "BotgeQuantum3Lean.Scattering.thm_wave_operators_cook"
+    },
+    {
+      "tex": "thm:q3-kato-rosenblum-pearson",
+      "lean": "BotgeQuantum3Lean.Scattering.thm_kato_rosenblum_pearson"
+    },
+    {
+      "tex": "thm:q3-mourre-virial-lap",
+      "lean": "BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap"
+    },
+    {
+      "tex": "thm:q3-enss-phase-space",
+      "lean": "BotgeQuantum3Lean.Scattering.thm_enss_phase_space"
+    }
+  ]
+}

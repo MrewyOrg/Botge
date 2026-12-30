@@ -1,0 +1,267 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 2 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 2: Kato Smoothness, Hilbert-Schmidt Bounds, and Unitary Scattering},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 2 covering Kato smoothness, bounded spectral density, Plancherel-Laplace resolvent bounds, unitary scattering matrix, 1D delta barrier, and Lean 4 formalization},%
+  pdfkeywords={Kato smoothness, Hilbert-Schmidt, Plancherel, spectral density, scattering matrix, unitarity, delta barrier, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Kato Smoothness, Hilbert\textendash{}Schmidt Bounds,\\and Unitary Scattering}
+\subtitle{Lecture 2 of 14 \textemdash{} \texorpdfstring{\( L^2 \)}{L2}-in-Time Smoothing, Completeness, and the Scattering Matrix}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 2 of Quantum Book Three. In Lecture 1, Cook's method demanded L1-in-time decay of the perturbation. Today we upgrade to Kato's L2-in-time smoothness framework, prove that Hilbert-Schmidt operators are smooth on bounded-spectral-density vectors via Plancherel and Stone's formula, construct the unitary scattering matrix S = Omega_+* Omega_-, and check exact 1D delta-barrier unitarity.}
+\end{frame}
+
+%% Slide 2: Motivation
+\begin{frame}{From \texorpdfstring{\( L^1 \)}{L1} Decay to \texorpdfstring{\( L^2 \)}{L2} Smoothness}{Motivation}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\small
+In Lecture~1, Duhamel gave
+\[
+  \norm{W(t_2)\psi - W(t_1)\psi} \le \int_{t_1}^{t_2} \norm{V U_0(s)\psi}\, ds.
+\]
+What if \( V = A^* B \) is factorized (for instance, \( V = \abs{V}^{1/2} \operatorname{sgn}(V) \abs{V}^{1/2} \))?
+By duality against \( \varphi \in \cH \) and \textbf{Cauchy\textendash{}Schwarz}:
+{\footnotesize
+\begin{align*}
+  \abs{\ip{\varphi}{(W(t_2) - W(t_1))\psi}}
+  &\le {\Bigl(\int_{t_1}^{t_2} \norm{A U(s)\varphi}^2\, ds\Bigr)}^{1/2} \\
+  &\quad \times {\Bigl(\int_{t_1}^{t_2} \norm{B U_0(s)\psi}^2\, ds\Bigr)}^{1/2}.
+\end{align*}
+}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{block}{\small The Kato Smoothness Payoff}
+\footnotesize
+If \( A \) is \( H \)-smooth and \( B \) is \( H_0 \)-smooth, the first factor is bounded uniformly by \( \sqrt{C_1}\norm{\varphi} \) and the second factor vanishes as \( t_1, t_2 \to +\infty \)!
+Even better: the hypothesis is \emph{symmetric} between \( H \) and \( H_0 \), unlocking both \( \Omega_\pm(H, H_0) \) and \( \Omega_\pm(H_0, H) \).
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{Factorizing V = A* B turns an L1-in-time estimate into a pair of L2-in-time estimates via Cauchy-Schwarz. Because the roles of H and H0 are completely symmetric, the same argument produces the inverse wave operators and hence asymptotic completeness.}
+\end{frame}
+
+%% Slide 3: Definitions
+\begin{frame}{Bounded Spectral Density and Kato \texorpdfstring{\( H \)}{H}-Smoothness}{Definitions}
+\begin{block}{\small Bounded Spectral Density (\texttt{HasBoundedSpectralDensity})}
+\footnotesize
+For self-adjoint \( H \) on \( \cH \), a vector \( \psi \in \cH \) has spectral density bounded by \( M \ge 0 \) if its Riesz\textendash{}Markov\textendash{}Kakutani spectral measure satisfies
+\[
+  \mu_\psi \le M \cdot \mathrm{Lebesgue} \quad \text{on } \R.
+\]
+\end{block}
+\vspace{0.12cm}
+\begin{block}{\small Kato \texorpdfstring{\( H \)}{H}-Smoothness (\texttt{IsHSmooth})}
+\footnotesize
+Let \( U(t) = e^{-itH} \) and \( A \in \cB(\cH, \cK) \). Then \( A \) is \( H \)-smooth with constant \( C \ge 0 \) if for every \( \psi \in \cH \), \( t \mapsto \norm{A U(t)\psi}_{\cK}^2 \) is integrable on \( \R \) and
+\[
+  \int_{\R} \norm{A U(t)\psi}_{\cK}^2\, dt \le C\,\norm{\psi}_{\cH}^2.
+\]
+\end{block}
+\botgenote{Both definitions live cleanly in Lean 4 without extra assumptions. Bounded spectral density is the measure-theoretic formulation of absolute continuity with an L-infinity Radon-Nikodym derivative, while Kato smoothness asks for uniform L2 decay along every unitary orbit.}
+\end{frame}
+
+%% Slide 4: Matrix-Element L2 Bound
+\begin{frame}{Matrix Elements of Bounded-Density Vectors}{Step 1: Polarization \& Plancherel}
+\small
+Let \( \psi \in \cH \) obey \( \mu_\psi \le M\, d\lambda \), fix \( \varphi \in \cH \), and test against a Schwartz function \( g \in \mathcal{S}(\R, \C) \).
+Complex polarization of the Fourier\textendash{}Stieltjes representation and Fubini yield:
+\[
+  \int_{\R} \ip{\varphi}{U(t)\psi}\, g(t)\, dt = \ip{\varphi}{F(H)\psi},
+  \qquad F(\lambda) = \int_{\R} e^{-it\lambda} g(t)\, dt.
+\]
+By Cauchy\textendash{}Schwarz, the bound \( \mu_\psi \le M\, d\lambda \), and 1D Plancherel:
+\[
+  \abs{\ip{\varphi}{F(H)\psi}}
+  \le \norm{\varphi}\sqrt{M \int_{\R} \abs{F(\lambda)}^2\, d\lambda}
+  = \sqrt{2\pi M}\,\norm{\varphi}\,\norm{g}_{L^2(\R)}.
+\]
+\botgenote{Look how cleanly the spectral functional calculus interacts with Fourier transforms. Complex polarization bridges the diagonal spectral measure to the off-diagonal matrix element, and 1D Plancherel converts the spectral L2 norm back into the time-domain L2 norm of g.}
+\end{frame}
+
+%% Slide 5: Smooth Cutoff Duality Trick
+\begin{frame}{Completing the Duality via Smooth Compact Cutoffs}{Technical Engine}
+\small
+To deduce \( \int_{\R} \abs{\ip{\varphi}{U(t)\psi}}^2\, dt \le 2\pi M \norm{\varphi}^2 \), fix \( R \in \N \) and set
+\[
+  w_R(t) = \mathbf{1}_{[-R, R]}(t)\,\overline{\ip{\varphi}{U(t)\psi}} \in L^2(\R).
+\]
+\begin{itemize}\footnotesize\setlength{\itemsep}{3pt}
+  \item Approximate \( w_R \) in \( L^2(\R) \) by a Schwartz function \( g \in \mathcal{S}(\R, \C) \) with \( \norm{g - w_R}_2 < \delta \).
+  \item Multiply \( g \) by a smooth bump \( \chi \in C_c^\infty(\R, [0, 1]) \) equal to \( 1 \) on \( [-R, R] \) and supported in \( [-(R + r), R + r] \). Then \( g_{\mathrm{cut}} = \chi g \in \mathcal{S}(\R, \C) \) satisfies \( \norm{g_{\mathrm{cut}} - w_R}_2 < \delta \).
+  \item The tail integral lives on the strictly disjoint open collar \( A_{\mathrm{out}} = (-R - r, -R) \cup (R, R + r) \) of measure \( 2r \), bounded by \( \norm{\varphi}\norm{\psi}\sqrt{2r}\,\norm{g_{\mathrm{cut}}}_2 \to 0 \) as \( r \downarrow 0 \).
+  \item Letting \( R \to \infty \) by monotone convergence completes the bound!
+\end{itemize}
+\botgenote{Why do we need the smooth bump cutoff? Because before proving the bound we do not know that the matrix element is globally L2 on R, so we cannot test it against an arbitrary Schwartz function's tail. The bump keeps g_cut in Schwartz space while shrinking the collar measure 2r to zero.}
+\end{frame}
+
+%% Slide 6: Hilbert-Schmidt Smoothness
+\begin{frame}{Hilbert\textendash{}Schmidt Operators Are Smooth on Bounded Density}{Tonelli Summation}
+\begin{block}{\small Theorem (\texttt{hs\_time\_integral\_le\_of\_boundedDensity})}
+\footnotesize
+Let \( \psi \in \cH \) satisfy \( \mu_\psi \le M\, d\lambda \), let \( B \in \mathfrak{S}_2(\cH, \cK) \) be Hilbert\textendash{}Schmidt, and let \( {\{e_j\}}_{j \in \iota} \) be a countable orthonormal basis of \( \cK \). Then
+\[
+  \int_{\R} \norm{B U(t)\psi}_{\cK}^2\, dt \le 2\pi M\,\norm{B}_{\mathfrak{S}_2}^2.
+\]
+\end{block}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Proof:} Expand via Parseval \( \norm{B U(t)\psi}^2 = \sum_j \abs{\ip{B^* e_j}{U(t)\psi}}^2 \), exchange \( \int \) and \( \sum_j \) by Tonelli's theorem, apply Slide~4\textendash{}5 to \( \varphi = B^* e_j \), and invoke \( \norm{B^*}_{\mathfrak{S}_2} = \norm{B}_{\mathfrak{S}_2} \) from Book~Two, Lecture~12. \hfill\ensuremath{\square}
+\botgenote{This is the exact mechanism behind Kato-Rosenblum trace-class scattering: a trace-class perturbation V = A* B factors into two Hilbert-Schmidt operators A and B, and both obey exact L2 time bounds on the subspace of bounded spectral density.}
+\end{frame}
+
+%% Slide 7: Plancherel-Laplace Resolvent Bound
+\begin{frame}{Time-Domain Smoothness Controls the Resolvent in \texorpdfstring{\( L^2 \)}{L2}}{Frequency Domain}
+\small
+Recall from Book~Two (Lecture~2) the Laplace representation of the resolvent for \( \varepsilon > 0 \):
+\[
+  R_H(\lambda + i\varepsilon)\psi
+  = i \int_0^\infty e^{i(\lambda + i\varepsilon)t} U(t)\psi\mathop{}\!dt.
+\]
+Pairing with \( k \in \cK \) and applying \( A \in \cB(\cH, \cK) \) recognizes \( \ip{k}{A R_H(\lambda + i\varepsilon)\psi} \) as \( i\sqrt{2\pi} \) times the inverse Fourier transform of \( f(t) = \mathbf{1}_{(0,\infty)}(t)\, e^{-\varepsilon t}\ip{k}{A U(t)\psi} \).
+\vspace{0.12cm}
+\begin{block}{\small Theorem (\texttt{resolvent\_L2\_le\_of\_hsSmooth})}
+\footnotesize
+If \( A \) is \( H \)-smooth with constant \( C \), then for every \( \varepsilon > 0 \) and \( \psi \in \cH \),
+\[
+  \int_{\R} \norm{A R_H(\lambda + i\varepsilon)\psi}_{\cK}^2\, d\lambda
+  \le 2\pi C\,\norm{\psi}_{\cH}^2.
+\]
+\end{block}
+\botgenote{By 1D Plancherel and the trivial damping bound on the positive half-line, time-domain smoothness produces an epsilon-uniform L2 resolvent bound across the entire upper half-plane. Summing over an orthonormal basis of K finishes the proof.}
+\end{frame}
+
+%% Slide 8: Kato's Smooth Wave Operator Theorem
+\begin{frame}{Kato's Smooth Scattering Theorem}{Existence \& Completeness}
+\begin{block}{\small Theorem (\texttt{kato\_smooth\_wave\_pos})}
+\footnotesize
+Let \( H_0 \) be self-adjoint on \( \cH \), let \( A, B \in \cB(\cH, \cK) \) satisfy \( {(A^* B)}^* = A^* B \), and set \( H = H_0 + A^* B \).
+If \( A \) is \( H \)-smooth with constant \( C_1 \) and \( B \) is \( H_0 \)-smooth with constant \( C_2 \), then \( \Omega_+(U, U_0; I) \) exists globally on all of \( \cH \).
+\end{block}
+\vspace{0.12cm}
+\footnotesize
+For any \( \psi \in \dom(H_0) \) and \( t_1 \le t_2 \), duality + Cauchy\textendash{}Schwarz give
+\[
+  \norm{W(t_2)\psi - W(t_1)\psi}
+  \le \sqrt{C_1}{\Bigl(\int_{t_1}^{t_2} \norm{B U_0(s)\psi}^2\, ds\Bigr)}^{1/2} \longrightarrow 0.
+\]
+Swapping \( (H, A) \leftrightarrow (H_0, B) \) yields \( \Omega_+(U_0, U; I) \) globally, and time reversal gives \( \Omega_- \)!
+\botgenote{Notice that the proof does not need smallness of the coupling constant once both A and B are smooth for their respective Hamiltonians. In Lecture 3, the Mourre limiting absorption principle supplies exactly this smoothness estimate away from thresholds.}
+\end{frame}
+
+%% Slide 9: The Scattering Matrix S
+\begin{frame}{Unitarity of the Scattering Matrix \texorpdfstring{\( S = \Omega_+^*\Omega_- \)}{S = Omega+* Omega-}}{Symmetry \& Conservation}
+\small
+Whenever \( \Omega_\pm(U, U_0; I) \) and \( \Omega_\pm(U_0, U; I) \) exist globally on \( \cH \):
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.92, transform shape,
+  st/.style={draw=BotgeMark!75, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.8pt, minimum height=0.85cm, minimum width=2.4cm, align=center, font=\scriptsize},
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.85pt}
+]
+  \node[st] (in) at (0, 0) {Incoming free\\\( \phi_- \in \cH \)};
+  \node[st, draw=BotgeAccent] (int) at (4.2, 0) {Interacting state\\\( \psi = \Omega_-\phi_- \)};
+  \node[st] (out) at (8.4, 0) {Outgoing free\\\( \phi_+ = S\phi_- \)};
+  \draw[arr] (in) -- node[above, font=\scriptsize, text=BotgeAccent] {\( \Omega_- \)} (int);
+  \draw[arr] (int) -- node[above, font=\scriptsize, text=BotgeAccent] {\( \Omega_+^* \)} (out);
+  \draw[arr, bend right=28, draw=BotgeMark] (in.south) to node[below, font=\scriptsize, text=BotgeFg] {\( S = \Omega_+^*\Omega_- \)} (out.south);
+\end{tikzpicture}
+\end{center}
+\vspace{0.12cm}
+\begin{itemize}\footnotesize\setlength{\itemsep}{3pt}
+  \item \textbf{Adjoint equals inverse:} \( {\Omega_\pm(U, U_0)}^* = \Omega_\pm(U_0, U) \), so \( \Omega_\pm^*\Omega_\pm = \Omega_\pm\Omega_\pm^* = I \).
+  \item \textbf{Unitarity:} \( S^* S = \Omega_-^*(\Omega_+\Omega_+^*)\Omega_- = I \) and \( S S^* = \Omega_+^*(\Omega_-\Omega_-^*)\Omega_+ = I \).
+  \item \textbf{Energy conservation:} \( S U_0(t) = U_0(t) S \) for all \( t \in \R \) (immediate from intertwining).
+\end{itemize}
+\botgenote{The scattering operator S maps the incoming free asymptote to the outgoing free asymptote. Its unitarity encodes conservation of total probability across the collision, and its commutation with U0(t) encodes conservation of total energy.}
+\end{frame}
+
+%% Slide 10: Concrete Model — 1D Delta Barrier
+\begin{frame}{Concrete Example: 1D Delta-Barrier Unitarity}{Exact Scattering Matrix}
+\small
+Consider a 1D particle encountering a delta barrier \( V(x) = g\,\delta(x) \) (\( g \in \R \)) at momentum \( k > 0 \).
+Matching wavefunctions \( \psi(0^+) = \psi(0^-) \) and jump condition \( \psi'(0^+) - \psi'(0^-) = g\,\psi(0) \) produces:
+\[
+  R(k) = \frac{-ig}{2k + ig}, \qquad T(k) = \frac{2k}{2k + ig}, \qquad
+  S(k) = \begin{pmatrix} T(k) & R(k) \\ R(k) & T(k) \end{pmatrix}.
+\]
+\vspace{0.1cm}
+\begin{block}{\small Verified Identities (\texttt{deltaBarrier\_unitary})}
+\footnotesize
+For every \( k > 0 \) and \( g \in \R \):
+\[
+  \abs{R(k)}^2 + \abs{T(k)}^2 = \frac{g^2 + 4k^2}{4k^2 + g^2} = 1,
+  \qquad \overline{T(k)} R(k) + \overline{R(k)} T(k) = 0.
+\]
+Hence \( {S(k)}^* S(k) = I_2 \): reflection plus transmission probability equals \( 1 \) identically.
+\end{block}
+\botgenote{The delta barrier is the cleanest explicit check of scattering unitarity in all of quantum mechanics. The diagonal entry gives |T|^2 + |R|^2 = 1 and the off-diagonal orthogonality ensures the left-moving and right-moving scattering channels remain orthogonal.}
+\end{frame}
+
+%% Slide 11: Main Theorem & Lean View
+\begin{frame}[fragile]{Theorem 1.2 and Lean 4 Verification}{Main Result}
+\begin{block}{\small Theorem (\texttt{thm:q3-kato-rosenblum-pearson})}
+\footnotesize
+Bundled in \texttt{BotgeQuantum3Lean.Scattering.TraceClassScattering} (1,265 lines, 0 \texttt{sorry}):
+\begin{enumerate}\setlength{\itemsep}{2.5pt}
+  \item \texttt{hs\_time\_integral\_le\_of\_boundedDensity}: \( \int \norm{B U(t)\psi}^2\, dt \le 2\pi M \norm{B}_{\mathfrak{S}_2}^2 \).
+  \item \texttt{resolvent\_L2\_le\_of\_hsSmooth}: \( \int \norm{A R_H(\lambda + i\varepsilon)\psi}^2\, d\lambda \le 2\pi C \norm{\psi}^2 \).
+  \item \texttt{kato\_smooth\_wave\_pos}: global existence of \( \Omega_+(U, U_0; I) \) for \( H = H_0 + A^* B \).
+  \item \texttt{scattering\_matrix\_unitary}: \( S^* S = S S^* = I \) and \( S U_0(t) = U_0(t) S \).
+  \item \texttt{deltaBarrier\_unitary}: exact 1D delta-barrier probability conservation and orthogonality.
+\end{enumerate}
+\end{block}
+\botgenote{TraceClassScattering.lean reuses BotgeQuantum2Lean's StoneFormula, functional calculus, 1D physical Fourier transform, and Schatten Hilbert-Schmidt basis norms. All five clauses are audited under a single theorem label.}
+\end{frame}
+
+%% Slide 12: Summary & Bridge
+\begin{frame}{Summary and Bridge to Lecture 3}{Closing}
+\begin{itemize}\footnotesize\setlength{\itemsep}{4pt}
+  \item \textbf{Duality + Plancherel:} Bounded spectral density yields Hilbert\textendash{}Schmidt smoothness with sharp constant \( 2\pi M \norm{B}_{\mathfrak{S}_2}^2 \).
+  \item \textbf{Laplace bridge:} Time-domain smoothness implies uniform \( L^2 \) resolvent bounds across the upper half-plane.
+  \item \textbf{Unitarity:} Factorized smooth perturbations produce unitary, energy-conserving scattering matrices \( S = \Omega_+^*\Omega_- \).
+\end{itemize}
+\vspace{0.2cm}
+\begin{block}{\small Next: Lecture 3 \textemdash{} Virial, Mourre Theory, and Enss Completeness}
+\footnotesize
+How do we verify smoothness and rule out embedded eigenvalues in concrete models? We prove the quantum virial theorem, dilation scaling of \( -\Delta \), hydrogen virial ratios, Mourre's finite multiplicity and limiting absorption bound, and Enss geometric completeness.
+\end{block}
+\botgenote{Thank you for attending Lecture 2. In Lecture 3 we complete Part I by connecting positive commutator estimates (Mourre theory) directly to Stone's formula and geometric phase-space completeness (Enss theory).}
+\end{frame}
+
+\end{document}

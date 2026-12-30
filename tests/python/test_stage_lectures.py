@@ -144,10 +144,10 @@ def test_stage_lectures_command_outputs_and_error(
 
 
 def test_repo_contains_active_lecture_sources_and_decks() -> None:
-    """Active lecture verticals (`quantum2` and `analysis3`) ship paired `.tex` and `.pptx`."""
+    """Active lecture verticals ship paired `.tex` and `.pptx` decks."""
     root = repo_root()
-    assert lectures.discover_lecture_verticals(root) == ('quantum2', 'analysis3')
-    expected_counts = {'quantum2': 14, 'analysis3': 14}
+    assert lectures.discover_lecture_verticals(root) == ('quantum2', 'quantum3', 'analysis3')
+    expected_counts = {'quantum2': 14, 'quantum3': 3, 'analysis3': 14}
     for vertical, count in expected_counts.items():
         lectures_dir = root / vertical / 'lectures'
         tex_files = sorted(lectures_dir.glob('lecture-*.tex'))

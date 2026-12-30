@@ -28,7 +28,7 @@ def _seed_papers_tree(root: Path, light_dir: Path) -> None:
 
 
 def test_stage_papers_archive_is_deterministic_and_verified(tmp_path: Path) -> None:
-    """Archive contains 49 sorted payload files plus SHA256SUMS with normalized metadata."""
+    """Archive contains 53 sorted payload files plus SHA256SUMS with normalized metadata."""
     root = tmp_path / 'repo'
     light_dir = tmp_path / 'light'
     _seed_papers_tree(root, light_dir)
@@ -39,15 +39,15 @@ def test_stage_papers_archive_is_deterministic_and_verified(tmp_path: Path) -> N
     sha_two, count_two = stage_papers.stage_papers_archive(root, light_dir, out_two)
 
     expected_payload_count = 3 * len(TEX_FILES) + len(stage_papers.SPEC_VERTICALS)
-    assert count_one == expected_payload_count == 49
-    assert count_two == 49
+    assert count_one == expected_payload_count == 53
+    assert count_two == 53
     assert sha_one == sha_two
     assert out_one.read_bytes() == out_two.read_bytes()
     assert hashlib.sha256(out_one.read_bytes()).hexdigest() == sha_one
 
     with tarfile.open(out_one, 'r:') as tar:
         members = tar.getmembers()
-        assert len(members) == 50
+        assert len(members) == 54
         names = [member.name for member in members]
         assert names == sorted(names)
         assert stage_papers.CHECKSUMS_NAME in names
@@ -65,7 +65,7 @@ def test_stage_papers_archive_is_deterministic_and_verified(tmp_path: Path) -> N
             extracted[member.name] = handle.read()
 
     sums_lines = extracted[stage_papers.CHECKSUMS_NAME].decode('utf-8').splitlines()
-    assert len(sums_lines) == 49
+    assert len(sums_lines) == 53
     for line in sums_lines:
         digest, name = line.split('  ', 1)
         assert hashlib.sha256(extracted[name]).hexdigest() == digest
@@ -115,9 +115,9 @@ def test_stage_papers_command_outputs_and_error(
         light_dir=light_dir, output=archive, github_output=gh_out, root=root
     )
     stdout = capsys.readouterr().out
-    assert 'Staged 49 files into' in stdout
+    assert 'Staged 53 files into' in stdout
     expected_sha = hashlib.sha256(archive.read_bytes()).hexdigest()
-    assert gh_out.read_text(encoding='utf-8') == (f'archive-sha256={expected_sha}\nfile-count=49\n')
+    assert gh_out.read_text(encoding='utf-8') == (f'archive-sha256={expected_sha}\nfile-count=53\n')
 
     stage_papers.stage_papers_command(light_dir=light_dir, output=archive, root=root)
     assert f'sha256:{expected_sha}' in capsys.readouterr().out
@@ -127,9 +127,9 @@ def test_stage_papers_command_outputs_and_error(
 
 
 def test_repo_contains_committed_pdfs_and_spec_files() -> None:
-    """All 26 committed dark/Christmas PDFs and 10 vertical `spec.json` files exist in the repo."""
+    """All 28 committed dark/Christmas PDFs and 11 vertical `spec.json` files exist in the repo."""
     root = repo_root()
-    assert len(stage_papers.SPEC_VERTICALS) == 10
+    assert len(stage_papers.SPEC_VERTICALS) == 11
     for rel in TEX_FILES:
         tex_path = root / rel
         assert (tex_path.parent / f'{tex_path.stem}.pdf').is_file()

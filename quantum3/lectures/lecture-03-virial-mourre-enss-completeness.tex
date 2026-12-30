@@ -1,0 +1,287 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 3 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 3: Virial Theorem, Mourre Theory, and Enss Completeness},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 3 covering the quantum virial theorem, unitary dilation group, hydrogen virial ratios, Mourre finite multiplicity, limiting absorption principle, Stone absolute continuity, Enss geometric completeness, and Lean 4 formalization},%
+  pdfkeywords={virial theorem, dilation group, Mourre estimate, limiting absorption principle, Stone formula, Enss completeness, RAGE, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Quantum Virial Theorem, Mourre Theory,\\and Enss Completeness}
+\subtitle{Lecture 3 of 14 \textemdash{} Positive Commutators, Limiting Absorption, and Geometric Scattering}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 3, the finale of Part I of Quantum Book Three. Today we unite two celebrated pillars of modern scattering theory: Mourre's positive-commutator method (virial theorem, finite eigenvalue multiplicity, differential-inequality limiting absorption, and Stone absolute continuity) and Enss's geometric phase-space completeness criterion paired with the RAGE theorem.}
+\end{frame}
+
+%% Slide 2: Part I Overview
+\begin{frame}{Completing Part I\@: Two Paths to Spectral Purity}{Lecture Roadmap}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Path A\@: Mourre Theory (\texttt{thm:q3-mourre-virial-lap})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Quantum virial theorem along \( D(\theta) \).
+  \item Concrete \( L^2(\R^n) \) dilation group \& \( -\Delta \) scaling.
+  \item Hydrogen virial ratios \( 2T = -V \), \( E \le 0 \).
+  \item Finite eigenvalue multiplicity via compact approx.
+  \item Mourre ODE integrating factor \& Stone AC\@.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Path B\@: Enss Theory (\texttt{thm:q3-enss-phase-space})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Free spatial escape from bounded balls.
+  \item Short-range decay \( \norm{V e^{-it(-\Delta)}\psi} \to 0 \).
+  \item Closed range of the isometric operator \( \Omega_+ \).
+  \item Geometric completeness from \( U(t_k)\psi = \psi_k^+ + \psi_k^- + r_k \).
+  \item RAGE compact-cutoff time-averaged escape.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{Mourre theory is analytic and algebraic (using positive commutators and differential inequalities), whereas Enss theory is geometric and dynamical (splitting evolving states into outgoing, incoming, and localized pieces). Together they close Part I cleanly.}
+\end{frame}
+
+%% Slide 3: Abstract Virial Theorem
+\begin{frame}{The Abstract Quantum Virial Theorem}{Scaling Invariance of Eigenstates}
+\begin{block}{\small Theorem (\texttt{virial\_eigenstate\_zero})}
+\footnotesize
+Let \( A \) be symmetric on \( \cH \), let \( D(\theta) \) be a unitary group, and let \( \psi \in \dom(A) \) satisfy \( A\psi = E\psi \) (\( E \in \R \)).
+If \( D(\theta)\psi \in \dom(A) \) for all \( \theta \), \( \theta \mapsto D(\theta)\psi \) is differentiable at \( 0 \), and \( \theta \mapsto A D(\theta)\psi \) is continuous at \( 0 \), then
+\[
+  \left.\frac{d}{d\theta}\right|_{\theta=0} \ip{D(\theta)\psi}{A D(\theta)\psi} = 0.
+\]
+\end{block}
+\vspace{0.12cm}
+\footnotesize
+\textbf{Proof:} Set \( g(\theta) = \ip{D(\theta)\psi}{A D(\theta)\psi} \). Because \( \norm{D(\theta)\psi} = \norm{\psi} \) and \( A\psi = E\psi \) is symmetric, \( \ip{\psi}{(A - E)D(\theta)\psi} = 0 \). Hence
+\[
+  \frac{g(\theta) - g(0)}{\theta}
+  = \ip{\theta^{-1}(D(\theta)\psi - \psi)}{(A - E)D(\theta)\psi} \longrightarrow \ip{v}{0} = 0. \hfill\square
+\]
+\botgenote{This rigorous proof avoids every formal commutator domain trap! Notice that we never even have to differentiate the Hamiltonian along the path — only the dilation trajectory needs to be differentiable at zero, while the operator image only needs continuity at zero.}
+\end{frame}
+
+%% Slide 4: Dilation Group & Scaling
+\begin{frame}{The Concrete \texorpdfstring{\( L^2(\R^n) \)}{L2(Rn)} Dilation Group}{Conjugate Operator}
+\small
+Define the unitary dilation group on \( L^2(\R^n) \) by
+\[
+  \bigl(D(\theta) f\bigr)(x) = e^{n\theta/2} f(e^\theta x) \qquad (\theta \in \R).
+\]
+\begin{itemize}\footnotesize\setlength{\itemsep}{3.5pt}
+  \item \textbf{Unitary group:} Change of variables \( y = e^\theta x \) yields exact norm preservation \( \norm{D(\theta)f}_2 = \norm{f}_2 \), \( {D(\theta)}^* = D(-\theta) \), and strong continuity via Schwartz decay and dominated convergence.
+  \item \textbf{Fourier scaling:} \( \mathcal{F}(D(\theta)\psi) = D(-\theta)\mathcal{F}\psi \) on all of \( L^2(\R^n) \).
+  \item \textbf{Exact kinetic scaling:} \( D(\theta) \) preserves \( H^2(\R^n) = \dom(-\Delta) \) and satisfies
+  \[
+    D(-\theta)\,(-\Delta)\,D(\theta) = e^{2\theta}\,(-\Delta).
+  \]
+  \item \textbf{No eigenvalues of \( -\Delta \):} For \( n \ge 1 \), \( (\abs{\xi}^2 - E)\mathcal{F}\psi(\xi) = 0 \) a.e.\ and spheres have Lebesgue measure zero, forcing \( \psi = 0 \).
+\end{itemize}
+\botgenote{The generator of the dilation group is the classic Mourre conjugate operator, half the anticommutator of position and momentum. Conjugating the kinetic energy by a dilation multiplies it by the exponential of twice the angle, whose derivative at zero is twice the negative Laplacian.}
+\end{frame}
+
+%% Slide 5: Hydrogen Virial Ratios
+\begin{frame}{Exact 3D Hydrogen Virial Ratios}{Concrete Application}
+\small
+Consider the 3D hydrogen Hamiltonian \( H_Z = -\Delta - Z/\abs{x} \) from Book~Two, Lecture~8 (\texttt{HardyHydrogen.hydrogenHamiltonian}).
+For an eigenstate \( \psi \in H^2(\R^3) \) with real energy \( E \), let
+\[
+  T = \operatorname{Re}\ip{\psi}{(-\Delta)\psi}, \qquad
+  V = \operatorname{Re}\ip{\psi}{(-Z/\abs{x})\psi}.
+\]
+Under dilation, \( T(\theta) = e^{2\theta} T \) and \( V(\theta) = e^\theta V \), so differentiating at \( \theta = 0 \) gives \( 2T + V = 0 \).
+\vspace{0.1cm}
+\begin{block}{\small Exact Virial Identities (\texttt{hydrogen\_virial\_ratios})}
+\footnotesize
+Combining \( T + V = E\norm{\psi}^2 \) with \( 2T + V = 0 \) yields:
+\[
+  2T = -V, \qquad T = -E\,\norm{\psi}^2, \qquad V = 2E\,\norm{\psi}^2,
+  \qquad \psi \neq 0 \implies E \le 0.
+\]
+\end{block}
+\botgenote{Because kinetic energy T is nonnegative (proved in Book Two), the virial relation T = -E ||psi||^2 immediately rules out strictly positive bound states of hydrogen. Note that for a normalized ground state of hydrogen with E = -1/4 (in our units), T = +1/4 and V = -1/2.}
+\end{frame}
+
+%% Slide 6: Mourre Finite Eigenvalue Multiplicity
+\begin{frame}{Mourre Estimate Implies Finite Multiplicity}{Compact Perturbation Argument}
+\begin{block}{\small Theorem (\texttt{mourre\_finite\_eigenvalue\_multiplicity})}
+\footnotesize
+Let \( V \subseteq \cH \) be a subspace on which \( \operatorname{Re}\ip{\psi}{B\psi} = 0 \) (virial identity) and
+\[
+  c\,\norm{\psi}^2 \le \operatorname{Re}\ip{\psi}{B\psi} + \operatorname{Re}\ip{\psi}{K\psi}
+\]
+for some \( c > 0 \), \( B \in \cB(\cH) \), and compact \( K \in \cK(\cH) \). Then \( \dim_{\C} V < \infty \).
+\end{block}
+\vspace{0.12cm}
+\footnotesize
+\textbf{Proof:} By \texttt{RAGE.isCompactOperator\_exists\_finite\_rank\_approx}, choose a finite-rank projection \( PK \) with \( \norm{K - PK} \le c/2 \). If \( \psi \in V \) and \( P(K\psi) = 0 \), then
+\[
+  c\norm{\psi}^2 \le \operatorname{Re}\ip{\psi}{(K - PK)\psi} \le \frac{c}{2}\norm{\psi}^2 \implies \psi = 0.
+\]
+Hence \( PK|_V : V \to \ran(P) \) is injective into a finite-dimensional space! \hfill\ensuremath{\square}
+\botgenote{This is one of the most elegant five-line proofs in all of spectral theory. Compactness of K turns a strict positivity lower bound modulo K into finite-dimensionality of every eigenspace inside the Mourre energy window.}
+\end{frame}
+
+%% Slide 7: Mourre Differential Inequality & Integrating Factor
+\begin{frame}{The Mourre Differential Inequality Bound}{Limiting Absorption Engine}
+\small
+In Mourre's proof of the limiting absorption principle, one regularizes the resolvent by \( G_\varepsilon = {(H - \lambda - i\varepsilon A_0)}^{-1} \) and obtains a differential inequality for \( M(\varepsilon) = \norm{W G_\varepsilon W} \):
+\[
+  M'(\varepsilon) \ge -\frac{C_1}{\sqrt{\varepsilon}}\, M(\varepsilon) - \frac{C_2}{\sqrt{\varepsilon}}
+  \qquad (\varepsilon \in (0, 1),\ C_1, C_2 \ge 0).
+\]
+\begin{block}{\small Exact Integrating Factor (\texttt{mourre\_lap\_uniform\_bound})}
+\footnotesize
+Define \( h(s) = e^{2C_1\sqrt{s}} M(s) + 2C_2 e^{2C_1}\sqrt{s} \). Then on \( (0, 1) \),
+\[
+  h'(s) = e^{2C_1\sqrt{s}}\Bigl(M'(s) + \frac{C_1}{\sqrt{s}}M(s)\Bigr) + \frac{C_2}{\sqrt{s}}e^{2C_1} \ge 0.
+\]
+Hence \( h \) is nondecreasing for \( 0 < s \le 1 \), yielding the \( \varepsilon \)-uniform bound:
+\[
+  M(\varepsilon) \le h(\varepsilon) \le h(1) = e^{2C_1}\bigl(M(1) + 2C_2\bigr).
+\]
+\end{block}
+\botgenote{The integrable square-root singularity is the heart of Mourre's trick. Multiplying by the exponential integrating factor exactly cancels the linear growth term and proves uniform boundedness all the way down to the real axis.}
+\end{frame}
+
+%% Slide 8: Stone's Formula -> Absolute Continuity
+\begin{frame}{From Uniform Resolvent Bounds to Absolute Continuity}{Stone's Formula}
+\begin{block}{\small Theorem (\texttt{spectralMeasure\_le\_of\_uniform\_resolvent\_bound})}
+\footnotesize
+Let \( H \) be self-adjoint on \( \cH \), \( W \in \cB(\cH) \), \( \varphi \in \cH \), and \( M \ge 0 \).
+If \( \operatorname{Im}\ip{W\varphi}{R_H(t + i\varepsilon) W\varphi} \le M\norm{\varphi}^2 \) for all \( t \in (a, b) \) and \( 0 < \varepsilon \le 1 \), then for every \( a \le c < d \le b \):
+\[
+  \mu_{W\varphi}((c, d)) + \tfrac{1}{2}\mu_{W\varphi}(\{c\}) + \tfrac{1}{2}\mu_{W\varphi}(\{d\})
+  \le \frac{M}{\pi}\norm{\varphi}^2 (d - c),
+\]
+and \( \mu_{W\varphi}(\{t\}) = 0 \) for every \( t \in (a, b) \).
+\end{block}
+\vspace{0.1cm}
+{\footnotesize\textcolor{BotgeAccent}{\textbf{Mechanism:}} Integrate the bound over \( (c, d) \), divide by \( \pi \), and take \( \varepsilon \downarrow 0 \) via \texttt{StoneFormula.stones\_formula\_interval}. Letting \( c = t - \delta \), \( d = t + \delta \) with \( \delta \downarrow 0 \) kills every atom.}
+\botgenote{This closes the entire analytic loop from Lecture 2 to Lecture 3: Mourre estimate -> uniform weighted resolvent bound -> Stone's formula -> local bounded spectral density -> Kato smoothness!}
+\end{frame}
+
+%% Slide 9: Free Escape & Short-Range Decay
+\begin{frame}{Free Spatial Escape and Short-Range Decay}{Enss Theory, Part 1}
+\small
+Define the sharp ball cutoff \( \chi_R = \mathbf{1}_{\overline{B}(0, R)} : L^2(\R^n) \to L^2(\R^n) \) (norm \( \le 1 \)).
+\begin{itemize}\footnotesize\setlength{\itemsep}{4pt}
+  \item \textbf{Ball escape (\texttt{freeSchrodinger\_spatial\_escape}):} For \( n \ge 1 \), any \( R \in \R \), and every \( \psi \in L^2(\R^n) \),
+  \[
+    \lim_{t \to \pm\infty} \norm{\chi_R\, e^{-it(-\Delta)}\psi}_{L^2} = 0.
+  \]
+  On Schwartz states, the Fresnel bound yields the exact rate \( {(4\pi\abs{t})}^{-n/2}\norm{f}_1\sqrt{\operatorname{vol}(\overline{B}(0, R))} \to 0 \); density extends the limit to all of \( L^2(\R^n) \).
+  \item \textbf{Short-range decay (\texttt{freeSchrodinger\_shortRange\_tendsto\_zero}):} If \( V : \R^n \to \R \) is bounded, measurable, and vanishes at infinity, splitting inside/outside \( \overline{B}(0, R) \) yields
+  \[
+    \lim_{t \to \pm\infty} \norm{V\, e^{-it(-\Delta)}\psi}_{L^2} = 0.
+  \]
+\end{itemize}
+\botgenote{Notice that spatial escape holds in EVERY dimension n >= 1, including dimensions 1 and 2 where Cook's L1 integral diverged! Only the L2 norm inside any fixed ball vanishes as t -> +- infinity.}
+\end{frame}
+
+%% Slide 10: Enss Geometric Completeness
+\begin{frame}{Enss Geometric Asymptotic Completeness}{Enss Theory, Part 2}
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.92, transform shape,
+  st/.style={draw=BotgeMark!75, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.8pt, minimum height=0.85cm, text width=2.8cm, align=center, font=\scriptsize},
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.85pt}
+]
+  \node[st] (psi) at (0, 0) {Evolving state\\\( U(t_k)\psi \)};
+  \node[st, draw=BotgeAccent] (out) at (4.4, 0.9) {Outgoing piece \( \psi_k^+ \)\\\( \norm{(\Omega_+ - I)\psi_k^+} \to 0 \)};
+  \node[st, draw=BotgeWarn] (in) at (4.4, 0) {Incoming piece \( \psi_k^- \)\\\( \norm{\psi_k^-} \to 0 \)};
+  \node[st] (rem) at (4.4, -0.9) {Localized core \( r_k \)\\\( \norm{r_k} \to 0 \) (RAGE)};
+  \node[st, draw=BotgeAccent] (lim) at (9.0, 0) {\( \chi_k \in \ran(\Omega_+) \)\\\( \chi_k \to \psi \in \ran(\Omega_+) \)};
+  \draw[arr] (psi) -- (out.west);
+  \draw[arr] (psi) -- (in.west);
+  \draw[arr] (psi) -- (rem.west);
+  \draw[arr] (out.east) -- (lim.west);
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+\footnotesize
+Set \( \chi_k = U(-t_k)\Omega_+\psi_k^+ = \Omega_+ U_0(-t_k)\psi_k^+ \in \ran(\Omega_+) \) by intertwining. Then
+\[
+  \norm{\chi_k - \psi}
+  = \norm{U(-t_k)\bigl((\Omega_+ - I)\psi_k^+ - \psi_k^- - r_k\bigr)}
+  \le \norm{(\Omega_+ - I)\psi_k^+} + \norm{\psi_k^-} + \norm{r_k} \longrightarrow 0.
+\]
+Since \( \Omega_+ \) is an isometry, \( \ran(\Omega_+) \) is closed, so \( \psi \in \ran(\Omega_+) \)! \hfill\ensuremath{\square}
+\botgenote{Enss's insight is breathtakingly geometric: we only need a single sequence of times t_k where the localized core vanishes (supplied by RAGE!) and the state splits into an outgoing piece that Omega_+ barely moves and an incoming piece that vanishes.}
+\end{frame}
+
+%% Slide 11: Capstone Theorems & Lean 4 View
+\begin{frame}[fragile]{Part I Audited Theorems in \texttt{BotgeQuantum3Lean}}{Lean 4 Verification}
+{\setlength{\tabcolsep}{3.5pt}\tiny
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Specification label} & \textbf{Lean declaration (\texttt{Scattering.*})} & \textbf{Modules} \\
+\midrule
+\texttt{thm:q3-wave-operators-cook} & \texttt{thm\_wave\_operators\_cook} & \texttt{WaveOperators}, \texttt{CookMethod} \\
+\texttt{thm:q3-kato-rosenblum-pearson} & \texttt{thm\_kato\_rosenblum\_pearson} & \texttt{TraceClassScattering} \\
+\texttt{thm:q3-mourre-virial-lap} & \texttt{thm\_mourre\_virial\_lap} & \texttt{MourreCommutator}, \texttt{LimitingAbsorption} \\
+\texttt{thm:q3-enss-phase-space} & \texttt{thm\_enss\_phase\_space} & \texttt{EnssPhaseSpace} \\
+\bottomrule
+\end{tabular}
+\end{center}
+}
+\vspace{0.18cm}
+\begin{block}{\small Zero-Backdoor Audit}
+\footnotesize
+All 6 Part~I modules compile cleanly under Lean~4.36.0 with \texttt{warningAsError = true}, zero \texttt{sorry}, zero \texttt{maxHeartbeats} overrides, and only standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+\end{block}
+\botgenote{Every theorem in Part I is linked one-to-one across the LaTeX specification, AuditAxioms.lean, and spec.json, and re-verified from scratch by leanchecker.}
+\end{frame}
+
+%% Slide 12: Closing & Bridge to Part II
+\begin{frame}{End of Part I \textemdash{} Bridge to Part II (Many-Body Stability)}{Closing}
+\begin{itemize}\footnotesize\setlength{\itemsep}{4pt}
+  \item \textbf{Part I complete:} We built wave operators, Cook's method, Kato smoothness, unitary scattering matrices, virial/Mourre theory, limiting absorption, and Enss geometric completeness.
+  \item \textbf{Key takeaway:} Analytic scattering relies on three dual estimates\textemdash{}\( L^1 \) decay (Cook), \( L^2 \) smoothing (Kato), and positive commutators (Mourre/Enss).
+\end{itemize}
+\vspace{0.2cm}
+\begin{block}{\small Next Milestone: Part II (Lectures 4\textendash{}6) \textemdash{} Many-Body Stability of Matter}
+\footnotesize
+We move from one particle to \( N \) fermions: antisymmetric tensor products, the IMS localization formula, the HVZ essential-spectrum theorem, Thomas\textendash{}Fermi energy, and the Lieb\textendash{}Thirring stability-of-matter bound \( E_0(N, K) \ge -C(N + K) \).
+\end{block}
+\botgenote{Congratulations on completing Part I of Quantum Book Three! In Part II we tackle the stability of bulk matter against Coulomb collapse.}
+\end{frame}
+
+\end{document}

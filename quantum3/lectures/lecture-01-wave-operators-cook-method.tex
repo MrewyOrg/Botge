@@ -1,0 +1,269 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 1 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 1: Wave Operators and Cook's Method},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 1 covering Moller wave operators, intertwining, chain rule, bounded perturbations, Cook's method, short-range scattering, and Lean 4 formalization},%
+  pdfkeywords={quantum scattering, wave operators, Cook method, Duhamel formula, intertwining, short-range potential, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\slim}{\operatorname*{s\text{-}\!\lim}}
+
+\title{Wave Operators and Cook's Method}
+\subtitle{Lecture 1 of 14 \textemdash{} Asymptotic Comparison of Unitary Dynamics on \texorpdfstring{\( \cH \)}{H} and \texorpdfstring{\( L^2(\R^n) \)}{L2(Rn)}}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Quantum Book Three, a fourteen-lecture graduate course on scattering theory, many-body stability of matter, magnetic operators, and nonlinear quantum dynamics. Today we ask the founding question of scattering theory: when does an interacting quantum state behave asymptotically like a free wave packet? We construct the Moller wave operators, prove their algebraic properties, and establish Cook's integrable-decay criterion in Lean 4.}
+\end{frame}
+
+%% Slide 2: Course Roadmap
+\begin{frame}{Quantum Book Three: 14-Lecture Arc}{Course Roadmap}
+{\footnotesize
+Book~Two mastered spectral theory, phase space, dispersive decay, and semiclassics.
+Book~Three uses those tools to compare interacting dynamics, stabilize macroscopic matter, add magnetic fields, and handle nonlinear flows.
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.94, transform shape,
+  box/.style={draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.75pt, minimum height=1.12cm, text width=2.55cm, align=center, font=\scriptsize, inner sep=3.5pt},
+  plan/.style={draw=BotgeMark!45, dashed, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.65pt, minimum height=1.12cm, text width=2.55cm, align=center, font=\scriptsize, inner sep=3.5pt},
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[box] (p1) at (0, 1.05) {\textbf{\textcolor{BotgeAccent}{L1\textendash{}L3 \textperiodcentered{} Part I}}\\Wave ops, Cook,\\Kato smoothness,\\Mourre \& Enss};
+  \node[plan] (p2) at (3.35, 1.05) {\textbf{\textcolor{BotgeAccent}{L4\textendash{}L6 \textperiodcentered{} Part II}}\\Many-body HVZ,\\Thomas\textendash{}Fermi \&\\stability of matter};
+  \node[plan] (p3) at (6.70, 1.05) {\textbf{\textcolor{BotgeAccent}{L7\textendash{}L9 \textperiodcentered{} Part III}}\\Magnetic \( \Delta_A \),\\Landau levels \&\\defect measures};
+  \node[plan] (p4) at (10.05, 1.05) {\textbf{\textcolor{BotgeAccent}{L10\textendash{}L13 \textperiodcentered{} Part IV}}\\NLS, Hartree,\\mean-field limits\\\& ergodicity};
+  \node[plan, text width=4.6cm, draw=BotgeWarn!85, fill=BotgeRoseSurface] (l14) at (5.0, -0.82) {\textbf{\textcolor{BotgeWarn}{L14 \textperiodcentered{} Lookout}}\\Synthesis across Books I\textendash{}III \& open formalization frontiers};
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (p2) -- (p3);
+  \draw[arr] (p3) -- (p4);
+  \draw[arr] (p4.south) -- ++(0,-0.35) -| (l14.east);
+  \draw[arr] (p1.south) -- ++(0,-0.35) -| (l14.west);
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Solid boxes are formalized in \texttt{BotgeQuantum3Lean}; dashed boxes mark upcoming milestones.}}
+\botgenote{Introduce the four-part roadmap of Quantum Book Three. Part I (Lectures 1 through 3) develops scattering theory, Kato smoothness, Mourre estimates, and Enss completeness. Parts II through IV cover many-body stability, magnetic operators, and nonlinear dynamics.}
+\end{frame}
+
+%% Slide 3: Motivation
+\begin{frame}{Why Compare Two Unitary Groups?}{Physical Motivation}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\small
+Consider a particle governed by \( H = H_0 + V \) with \( H_0 = -\Delta \).
+Far from the interaction region, \( V(x) \) fades, so a scattering state \( e^{-itH}\psi \) should track a free state \( e^{-itH_0}\phi_\pm \) as \( t \to \pm\infty \):
+\[
+  \norm{e^{-itH}\psi - e^{-itH_0}\phi_\pm} \longrightarrow 0.
+\]
+By unitarity of \( e^{itH} \), this is equivalent to
+\[
+  \psi = \lim_{t \to \pm\infty} e^{itH} e^{-itH_0}\phi_\pm.
+\]
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{block}{\small Two-Hilbert-Space Generalization}
+\footnotesize
+With a bounded identification operator \( J : \cH_0 \to \cH \), define
+\[
+  W(t) = U(-t) J U_0(t), \qquad \Omega_\pm = \slim_{t\to\pm\infty} W(t).
+\]
+Setting \( J = I \) recovers single-space potential scattering; general \( J \) handles multi-channel and geometric scattering.
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{Notice why norm convergence of the operator family almost never holds in quantum scattering: instead we demand strong convergence on every vector. Unitarity turns the asymptotic matching condition into the exact definition of the Moller wave operators.}
+\end{frame}
+
+%% Slide 4: Definition & Uniform Bound
+\begin{frame}{The Wave Operator Family and Strong Extension}{Definition}
+\begin{block}{\small Definition (\texttt{WaveOperators.lean})}
+\footnotesize
+Let \( U, U_0 \) be strongly continuous unitary groups on \( \cH, \cH_0 \) and \( J \in \cB(\cH_0, \cH) \).
+We say \( \psi \in \cH_0 \) admits a positive (negative) wave limit if \( W(t)\psi = U(-t) J U_0(t)\psi \) converges in norm as \( t \to +\infty \) (\( t \to -\infty \)).
+\end{block}
+\vspace{0.15cm}
+\begin{itemize}\footnotesize\setlength{\itemsep}{3.5pt}
+  \item \textbf{Uniform bound:} \( \norm{W(t)\psi} = \norm{J U_0(t)\psi} \le \norm{J}\norm{\psi} \) for all \( t \in \R \).
+  \item \textbf{Dense extension:} A \( 3\varepsilon \)-argument extends convergence from any dense subset \( \cD \subseteq \cH_0 \) to all of \( \cH_0 \), producing a bounded linear operator \( \Omega_\pm \in \cB(\cH_0, \cH) \) with \( \norm{\Omega_\pm} \le \norm{J} \).
+  \item \textbf{Isometry for \( J = I \):} \( \norm{W(t)\psi} = \norm{\psi} \) passes directly to the limit, giving \( \norm{\Omega_\pm\psi} = \norm{\psi} \).
+\end{itemize}
+\botgenote{The uniform operator-norm bound is the silent engine behind almost every scattering proof. It allows us to verify existence on a convenient dense core such as Schwartz functions and extend automatically to all of L2.}
+\end{frame}
+
+%% Slide 5: Algebraic Properties
+\begin{frame}{Intertwining, Chain Rule, and Range Invariance}{Algebraic Structure}
+\small
+Whenever \( \Omega_\pm(U, U_0; J) \) exist globally on \( \cH_0 \), three fundamental identities hold immediately from the group law \( U(s) W(t) = W(t - s) U_0(s) \):
+\vspace{0.12cm}
+\begin{enumerate}\footnotesize\setlength{\itemsep}{4pt}
+  \item \textbf{Intertwining:} \( U(s)\,\Omega_\pm(U, U_0; J) = \Omega_\pm(U, U_0; J)\,U_0(s) \) for every \( s \in \R \).
+  \item \textbf{Chain rule:} If \( \Omega_\pm(U_1, U_0; J_1) \) and \( \Omega_\pm(U_2, U_1; J_2) \) exist globally, then \( \Omega_\pm(U_2, U_0; J_2 J_1) \) exists globally and equals \( \Omega_\pm(U_2, U_1; J_2)\,\Omega_\pm(U_1, U_0; J_1) \).
+  \item \textbf{Invariance of range and kernel:} \( \ran(\Omega_\pm) \) is \( U(s) \)-invariant, and when \( J = I \), \( \ran(\Omega_\pm) \) is closed because \( \Omega_\pm \) is an isometry.
+\end{enumerate}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeAccent}{\textbf{Consequence:}} If \( H \) and \( H_0 \) are generators via Stone's theorem, intertwining transfers eigenstates and spectral measures between \( H_0 \) and \( H|_{\ran(\Omega_\pm)} \).}
+\botgenote{Intertwining is what makes wave operators spectrally meaningful: it says H restricted to the range of Omega plus or minus is unitarily equivalent to H0. The chain rule lets us compare systems through intermediate Hamiltonians and proves uniqueness of inverses.}
+\end{frame}
+
+%% Slide 6: Bounded Perturbations & Duhamel Formula
+\begin{frame}{Bounded Perturbations and the Duhamel Identity}{Calculus on \( \dom(H_0) \)}
+\small
+Let \( H_0 \) be self-adjoint on \( \cH \) and \( V \in \cB(\cH) \) satisfy \( V^* = V \).
+By Kato\textendash{}Rellich (Book~Two, Lecture~8) with relative bound \( a = 0 \), \( b = \norm{V} \):
+\begin{itemize}\footnotesize\setlength{\itemsep}{3pt}
+  \item \( H = H_0 + V \) is self-adjoint on the exact same domain \( \dom(H) = \dom(H_0) \).
+  \item For every \( \psi \in \dom(H_0) \), Stone's theorem differentiates both \( U_0(t)\psi \) and \( U(-t)\chi \), giving the product rule
+  \[
+    \frac{d}{dt}\bigl(U(-t) U_0(t)\psi\bigr) = i\,U(-t)\,V\,U_0(t)\psi.
+  \]
+  \item Integrating via the Bochner fundamental theorem of calculus yields the \textbf{Duhamel identity}:
+  \[
+    W(t_2)\psi - W(t_1)\psi = i \int_{t_1}^{t_2} U(-s)\,V\,U_0(s)\psi\mathop{}\!ds.
+  \]
+\end{itemize}
+\botgenote{Be careful with the product rule for strongly continuous groups: we cannot differentiate the inverse group in operator norm, only strongly on the domain of H. Because V is bounded, the two domains coincide, and we get a clean continuous derivative in Hilbert-space norm.}
+\end{frame}
+
+%% Slide 7: Cook's Method
+\begin{frame}{Cook's Method: Integrable Decay Implies Existence}{Proof Engine}
+\begin{block}{\small Abstract Cook Criterion (\texttt{cook\_method\_pos})}
+\footnotesize
+Let \( \psi \in \dom(H_0) \). If there exists \( T \in \R \) such that
+\[
+  \int_T^\infty \norm{V U_0(s)\psi}\, ds < \infty,
+\]
+then \( \Omega_+(U, U_0; I)\psi = \lim_{t \to +\infty} U(-t) U_0(t)\psi \) exists in norm.
+\end{block}
+\vspace{0.15cm}
+\footnotesize
+\textbf{Proof (3 lines):} By the Duhamel identity and unitarity of \( U(-s) \),
+\[
+  \norm{W(t_2)\psi - W(t_1)\psi} \le \int_{t_1}^{t_2} \norm{V U_0(s)\psi}\, ds
+  \qquad (T \le t_1 \le t_2).
+\]
+By dominated convergence, the tail integral \( \int_{t_1}^\infty \norm{V U_0(s)\psi}\, ds \to 0 \) as \( t_1 \to +\infty \). Hence \( W(t)\psi \) is Cauchy in the complete space \( \cH \). \hfill\ensuremath{\square}
+\botgenote{Cook's method is remarkably elementary once the Duhamel identity is in place: unitarity erases the interacting group inside the norm, leaving only the free evolution of psi! Time reversal gives the identical criterion at minus infinity.}
+\end{frame}
+
+%% Slide 8: Free Schrodinger Dispersive Input
+\begin{frame}{Short-Range Potentials on \texorpdfstring{\( \R^n \)}{Rn} (\( n \ge 3 \))}{Concrete Application}
+\small
+From Book~Two (Lecture~7), the free Schr\"odinger group \( e^{-it(-\Delta)} \) obeys the sharp Fresnel dispersive bound on every Schwartz function \( f \in \mathcal{S}(\R^n, \C) \):
+\[
+  \norm{e^{-it(-\Delta)} f}_{L^\infty(\R^n)} \le {(4\pi\abs{t})}^{-n/2} \norm{f}_{L^1(\R^n)}
+  \qquad (t \neq 0).
+\]
+\vspace{0.08cm}
+For any bounded measurable \( V \in L^2(\R^n) \cap L^\infty(\R^n) \):
+\[
+  \norm{V e^{-it(-\Delta)} f}_{L^2(\R^n)}
+  \le \norm{V}_{L^2(\R^n)} \norm{e^{-it(-\Delta)} f}_{L^\infty(\R^n)}
+  \le {(4\pi\abs{t})}^{-n/2} \norm{V}_{L^2} \norm{f}_{L^1}.
+\]
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeAccent}{\textbf{Dimension threshold:}} For \( n \ge 3 \), \( -n/2 \le -3/2 < -1 \), so \( \abs{t}^{-n/2} \) is integrable for \( \abs{t} \ge 1 \).}
+\botgenote{Look how cleanly Book Two plugs into Book Three! The exact Fresnel dispersive estimate immediately controls V times the free wave packet in L2. Notice the sharp failure in dimension 1 and 2 where |t|^{-n/2} fails to be integrable unless we use stationary phase or Kato smoothness.}
+\end{frame}
+
+%% Slide 9: Visual Summary of the Decay Split
+\begin{frame}{Dispersive Decay vs. Short-Range Threshold}{Geometric Picture}
+\begin{center}
+\begin{tikzpicture}[scale=0.95, transform shape]
+  \draw[->, draw=BotgeFg!60, line width=0.8pt] (0,0) -- (9.2,0) node[right, font=\footnotesize, text=BotgeFg] {\( \abs{t} \)};
+  \draw[->, draw=BotgeFg!60, line width=0.8pt] (0,0) -- (0,3.2) node[above, font=\footnotesize, text=BotgeFg] {\( \norm{V U_0(t) f}_2 \)};
+  \draw[draw=BotgeWarn, dashed, line width=1.1pt, domain=0.65:8.8, samples=80] plot (\x, {1.65/\x});
+  \node[font=\scriptsize, text=BotgeWarn] at (7.5, 0.72) {\( \sim \abs{t}^{-1} \) (borderline)};
+  \draw[draw=BotgeAccent, line width=1.35pt, domain=0.65:8.8, samples=80] plot (\x, {1.65/(\x^1.5)});
+  \node[font=\scriptsize, text=BotgeAccent] at (4.4, 1.35) {\( n = 3:\ (4\pi\abs{t})^{-3/2}\norm{V}_2\norm{f}_1 \)};
+  \draw[draw=BotgeMark, line width=1.0pt, dotted] (1.0, 0) -- (1.0, 2.9);
+  \node[below, font=\scriptsize, text=BotgeFg] at (1.0, -0.05) {\( T = 1 \)};
+  \fill[BotgeAccent, opacity=0.18] plot[domain=1.0:8.8, samples=60] (\x, {1.65/(\x^1.5)}) -- (8.8,0) -- (1.0,0) -- cycle;
+  \node[font=\scriptsize, text=BotgeFg] at (3.2, 0.28) {finite integral \( < \infty \)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.05cm}
+{\footnotesize
+For \( n = 3 \), the area under \( {(4\pi t)}^{-3/2} \) for \( t \ge 1 \) converges explicitly, giving global existence of \( \Omega_\pm(H, -\Delta; I) \) on all of \( L^2(\R^3) \) by density of \( \mathcal{S}(\R^3, \C) \).
+}
+\botgenote{The shaded region represents the exact tail integral bounded by Cook's method. For inverse-power potentials decaying faster than inverse distance, Cook's method extends all the way down to exponent greater than one using the stationary-phase ball split revisited in Lecture 3.}
+\end{frame}
+
+%% Slide 10: Main Theorem
+\begin{frame}{Theorem 1.1: Wave Operators and Cook's Method}{Main Result}
+\begin{block}{\small Theorem (\texttt{thm:q3-wave-operators-cook})}
+\footnotesize
+Let \( H_0 \) be self-adjoint on \( \cH \) and \( V \in \cB(\cH) \) with \( V^* = V \).
+\begin{enumerate}\setlength{\itemsep}{2.5pt}
+  \item \( H = H_0 + V \) is self-adjoint on \( \dom(H_0) \). Globally defined wave operators satisfy intertwining, chain rule, and isometry (\( J = I \)).
+  \item If \( \psi \in \dom(H_0) \) and \( \int_T^\infty \norm{V U_0(s)\psi}\, ds < \infty \), then \( \Omega_+(U, U_0; I)\psi \) exists (and symmetrically at \( -\infty \)).
+  \item For \( n \ge 3 \) and bounded \( V \in L^2(\R^n) \cap L^\infty(\R^n) \), both \( \Omega_\pm(H, -\Delta; I) \) exist globally as isometries on all of \( L^2(\R^n) \).
+\end{enumerate}
+\end{block}
+\botgenote{Theorem 1.1 is our first audited capstone label in Quantum Book Three. It gives us existence of wave operators, exact isometry, and intertwining, leaving asymptotic completeness for Lectures 2 and 3.}
+\end{frame}
+
+%% Slide 11: Lean 4 Architecture View
+\begin{frame}[fragile]{Formalization in \texttt{BotgeQuantum3Lean}}{Lean 4 View}
+\footnotesize
+Two clean modules under \texttt{BotgeQuantum3Lean/Scattering/}:
+\begin{itemize}\footnotesize\setlength{\itemsep}{2.5pt}
+  \item \texttt{WaveOperators.lean}: \texttt{waveOpFamily}, \texttt{HasWaveLimitPos/Neg}, \texttt{waveOpPosCLM/NegCLM}, \texttt{intertwining\_waveLimitPos}, \texttt{chain\_rule\_waveLimitPos}, \texttt{norm\_waveLimitPos\_id}.
+  \item \texttt{CookMethod.lean}: \texttt{isSelfAdjoint\_addBounded}, \texttt{mulPotCLM}, \texttt{cook\_method\_pos/neg}, \texttt{schrodinger\_shortRange\_wave\_pos/neg}, \texttt{thm\_wave\_operators\_cook}.
+\end{itemize}
+\vspace{0.1cm}
+\begin{block}{\small Reused from \texttt{BotgeQuantum2Lean}}
+\footnotesize
+\texttt{Core.UnitaryGroup}, \texttt{Core.unitaryGroupOfSelfAdjoint}, \texttt{Dynamics.kato\_rellich}, \texttt{Dynamics.freeSchrodinger}, \texttt{Dynamics.freeLaplacian}, and \texttt{Dynamics.freeSchrodinger\_disp\_L1\_Linf\_schwartz}.
+\end{block}
+\botgenote{Every definition and theorem compiles under strict Lean 4.36.0 lint rules with warningAsError enabled, zero sorrys, zero custom axioms, and zero maxHeartbeats overrides. All theorems depend solely on propext, Classical.choice, and Quot.sound.}
+\end{frame}
+
+%% Slide 12: Summary & Next Lecture
+\begin{frame}{Summary and Bridge to Lecture 2}{Closing}
+\begin{itemize}\footnotesize\setlength{\itemsep}{4pt}
+  \item \textbf{Existence:} Cook's method converts integrable free decay into norm convergence of \( \Omega_\pm(U, U_0; I) \).
+  \item \textbf{Algebra:} Intertwining, chain rule, and isometry link \( H_0 \) to \( H|_{\ran(\Omega_\pm)} \).
+  \item \textbf{What is still missing?} Existence alone does \emph{not} show that \( \ran(\Omega_+) = \ran(\Omega_-) = \cH_{\mathrm{c}}(H) \) (asymptotic completeness) or that the scattering operator \( S = \Omega_+^*\Omega_- \) is unitary!
+\end{itemize}
+\vspace{0.2cm}
+\begin{block}{\small Next: Lecture 2 \textemdash{} Kato Smoothness and Unitary Scattering}
+\footnotesize
+We introduce \( L^2 \)-in-time Kato smoothness, prove Hilbert\textendash{}Schmidt smoothness on bounded-spectral-density vectors via Plancherel and Stone's formula, construct unitary \( S = \Omega_+^*\Omega_- \), and verify exact 1D delta-barrier unitarity.
+\end{block}
+\botgenote{Thank you for attending Lecture 1. In Lecture 2 we replace L1-in-time Cook decay with L2-in-time Kato smoothness, which unlocks both existence and asymptotic completeness in a single stroke.}
+\end{frame}
+
+\end{document}

@@ -39,6 +39,7 @@ SLIDES_STYLE_FILE = 'docs/latex/botge-slides.sty'
 KNOWN_VERTICALS: tuple[str, ...] = (
     'quantum',
     'quantum2',
+    'quantum3',
     'chemistry',
     'analysis',
     'analysis2',

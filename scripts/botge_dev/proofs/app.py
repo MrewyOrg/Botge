@@ -22,6 +22,11 @@ app.command(
     help='Run Quantum Book Two proof checks (`lean`, `tex`).',
 )
 app.command(
+    'botge_dev.proofs.quantum3:quantum3_command',
+    name='quantum3',
+    help='Run Quantum Book Three proof checks (`lean`, `tex`).',
+)
+app.command(
     'botge_dev.proofs.chemistry:chemistry_command',
     name='chemistry',
     help='Run organic chemistry proof checks (`lean`, `symbolic`, `certificate`, `rust`, `tex`).',

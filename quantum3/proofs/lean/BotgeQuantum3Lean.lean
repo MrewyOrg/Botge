@@ -1,0 +1,21 @@
+/-
+Copyright (c) 2026 MrewyOrg. All rights reserved.
+Released under the MIT license as described in the file LICENSE.txt.
+Authors: Mrewy
+-/
+module
+
+public import BotgeQuantum3Lean.Scattering.WaveOperators
+public import BotgeQuantum3Lean.Scattering.CookMethod
+public import BotgeQuantum3Lean.Scattering.TraceClassScattering
+public import BotgeQuantum3Lean.Scattering.MourreCommutator
+public import BotgeQuantum3Lean.Scattering.LimitingAbsorption
+public import BotgeQuantum3Lean.Scattering.EnssPhaseSpace
+public import BotgeQuantum3Lean.Paper
+
+/-!
+# Botge Quantum Book Three Lean 4 Library
+
+Root module exporting all formalized modules of *Botge Quantum Book Three: Scattering, Many-Body
+Stability, Magnetic Fields, and Nonlinear Quantum Dynamics*, built on top of `BotgeQuantum2Lean`.
+-/
