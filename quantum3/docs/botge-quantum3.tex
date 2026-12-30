@@ -49,7 +49,7 @@ We present a standalone, pure-abstraction formalization of advanced analytic qua
 building directly on \texttt{BotgeQuantum2Lean}, machine-checked end-to-end in Lean~4 with
 Mathlib using only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and
 \texttt{Quot.sound}. No floating-point bounds, external oracles, or runtime services enter any
-statement or proof. This edition formalizes Parts~I and~II (Theorems~1.1\textendash{}2.4).
+statement or proof. This edition formalizes Parts~I\textendash{}III (Theorems~1.1\textendash{}3.4).
 Part~I establishes the asymptotic analysis of unitary quantum scattering: wave operators as
 strong limits with exact isometry, intertwining, chain rule, and two-Hilbert-space uniqueness;
 Cook's integrable-decay criterion for free Schr\"odinger perturbations including short-range
@@ -74,7 +74,20 @@ representation of \( 1/r \), Gaussian and direct Coulomb positivity, strict conv
 uniqueness of the Thomas\textendash{}Fermi functional, atomic \( Z^{7/3} \) scaling, and
 Legendre lower bounds; and the Gaussian-smeared Onsager Coulomb splitting, variational Teller
 no-binding inequality, first-kind atomic stability, extensive second-kind stability linear in
-\( N + K \), and a negative-energy witness highlighting the role of Pauli exclusion.
+\( N + K \), and a negative-energy witness highlighting the role of Pauli exclusion. Part~III
+establishes magnetic Schr\"odinger operators and semiclassical defect measures: gauge covariance
+of magnetic momenta and field tensors, the magnetic commutator identity, the Aharonov\textendash{}Bohm
+flat solenoid with exact circulation flux \( \Phi \), regularized pointwise and integrated
+diamagnetic inequalities, and Peierls\textendash{}Trotter heat-kernel domination; gauge
+equivalence between symmetric and Landau gauges, the Landau ladder algebra, the spectral gap
+\( B\norm{f}_{L^2}^2 \le \mathcal{E}_A(f) \), exact Landau levels
+\( (2k + 1)B \) with an infinite pairwise-orthogonal lowest-Landau-level family, and unitary
+magnetic translations obeying Zak flux quantization; Sharp\textendash{}G\aa{}rding positivity,
+reality, sharp \( L^\infty \) continuity, Cantor diagonal extraction, Dirac defect measures for
+coherent states, and semiclassical decoherence of two-point superpositions; and quasimode
+propagator phase bounds, energy-shell support localization, infinitesimal Poisson-bracket and
+finite-time Egorov\textendash{}Liouville invariance, and exact harmonic-oscillator eigenstate
+Wigner invariance.
 \end{abstract}
 
 \clearpage
@@ -90,8 +103,8 @@ of quantum mechanics on an arbitrary complex Hilbert space \( \cH \) and Euclide
 limiting absorption, (II)~many-body stability of matter, (III)~magnetic Schr\"odinger operators
 and semiclassical defect measures, and (IV)~nonlinear Schr\"odinger dynamics, Hartree mean-field
 limits, and quantum ergodicity. Figure~\ref{fig:q3-dag} depicts the dependency graph of the four
-parts; Parts~I and~II (solid borders) are formalized and audited in the present edition, while
-Parts~III\textendash{}IV (dashed borders) represent the planned continuation of the 14-lecture
+parts; Parts~I\textendash{}III (solid borders) are formalized and audited in the present edition, while
+Part~IV (dashed border) represents the planned continuation of the 14-lecture
 graduate course.
 
 \begin{figure}[ht]
@@ -108,7 +121,7 @@ graduate course.
   \node[done] (q2) {\textbf{Book Two}\\{\scriptsize(\texttt{BotgeQuantum2Lean})}\\Parts 0\textendash{}IV};
   \node[done, right=of q2] (p1) {\textbf{Part I \textperiodcentered{} L1\textendash{}L3}\\Scattering, Kato,\\Mourre \& Enss};
   \node[done, right=of p1] (p2) {\textbf{Part II \textperiodcentered{} L4\textendash{}L6}\\Many-Body \&\\Stability of Matter};
-  \node[plan, below=of p1] (p3) {\textbf{Part III \textperiodcentered{} L7\textendash{}L9}\\Magnetic Operators\\\& Defect Measures};
+  \node[done, below=of p1] (p3) {\textbf{Part III \textperiodcentered{} L7\textendash{}L9}\\Magnetic Operators\\\& Defect Measures};
   \node[plan, right=of p3] (p4) {\textbf{Part IV \textperiodcentered{} L10\textendash{}L13}\\NLS, Hartree \&\\Quantum Ergodicity};
   \draw[dep] (q2) -- (p1);
   \draw[dep] (p1) -- (p2);
@@ -586,6 +599,250 @@ integrating over \( \R^3 \), and bounding \( Z_k^2 \le Z_{\max}^2 \) and
 The residual \( L^{5/2} \) integral scales strictly as \( a^{-1/4} \) under \( y = \sqrt{a} x \).
 \end{proof}
 
+\section{Magnetic Schr\"odinger Operators and Semiclassical Defect Measures}
+
+Throughout this section, for a real vector potential \( A : \R^n \to \R^n \) we write the
+covariant momentum \( \Pi_j^A f = -i\partial_j f - A_j f \), the magnetic field tensor
+\( B_{jk}^A = \partial_j A_k - \partial_k A_j \), the magnetic kinetic energy
+\( \mathcal{E}_A(f) = \int_{\R^n} \sum_{j=1}^n \abs{\Pi_j^A f(x)}^2\mathop{}\!dx \), the gauge
+shift \( (A + \nabla\varphi)(x) \), and the gauge transformation
+\( (G_\varphi f)(x) = e^{i\varphi(x)} f(x) \).
+
+\begin{theorem}[Magnetic Commutators, Diamagnetism, and Peierls\textendash{}Trotter]\label{thm:q3-magnetic-diamagnetic}
+Let \( n \in \N \).
+\begin{enumerate}
+  \item \emph{Gauge covariance and field invariance.} For differentiable \( \varphi : \R^n \to \R \)
+  and \( f : \R^n \to \C \),
+  \( \Pi_j^{A+\nabla\varphi}(G_\varphi f)(x) = e^{i\varphi(x)} \Pi_j^A f(x) \). Whenever \( A \)
+  is differentiable and \( \varphi \) is \( C^2 \) at \( x \),
+  \( B_{jk}^{A+\nabla\varphi}(x) = B_{jk}^A(x) \).
+  \item \emph{Covariant momentum commutator.} If \( A \) is differentiable and \( f \) is
+  \( C^2 \) at \( x \), then
+  \( (\Pi_j^A \Pi_k^A - \Pi_k^A \Pi_j^A) f(x) = i B_{jk}^A(x) f(x) \).
+  \item \emph{Aharonov\textendash{}Bohm solenoid.} On \( \R^2 \), the vector potential
+  \( A_\Phi(x_0, x_1) = \frac{\Phi}{2\pi(x_0^2 + x_1^2)}(-x_1, x_0) \) is flat away from the origin
+  (\( B_{01}^{A_\Phi}(x) = 0 \) for all \( x \neq 0 \)), while for every radius \( R > 0 \) its
+  circulation around \( \gamma_R(\theta) = R(\cos\theta, \sin\theta) \) equals
+  \( \int_0^{2\pi} \ip{A_\Phi(\gamma_R(\theta))}{\gamma_R'(\theta)}\mathop{}\!d\theta = \Phi \).
+  \item \emph{Regularized diamagnetic inequality.} For every \( \varepsilon > 0 \), let
+  \( \abs{f}_\varepsilon(x) = \sqrt{\abs{f(x)}^2 + \varepsilon^2} - \varepsilon \). If
+  \( f : \R^n \to \C \) is differentiable and both integrands lie in \( L^1(\R^n) \), then
+  \[
+    \int_{\R^n} \sum_{j=1}^n {\bigl(\partial_j \abs{f}_\varepsilon(x)\bigr)}^2\mathop{}\!dx
+    \le \mathcal{E}_A(f).
+  \]
+  \item \emph{Peierls\textendash{}Trotter heat-kernel domination.} For any \( t > 0 \), real phase
+  \( \Phi(x, y) \), real potential \( V(x) \), measurable \( \psi : \R^n \to \C \) and
+  \( g : \R^n \to \R \) with \( \abs{\psi(y)} \le g(y) \) pointwise, and integrable
+  \( y \mapsto K_t(x - y) g(y) \) (where \( K_t(z) = {(4\pi t)}^{-n/2} e^{-\abs{z}^2/(4t)} \)),
+  the single-step Peierls\textendash{}Trotter operator obeys
+  \[
+    \abs{e^{-tV(x)}\!\int_{\R^n} e^{i\Phi(x,y)} K_t(x - y)\psi(y)\mathop{}\!dy}
+    \le e^{-tV(x)}\!\int_{\R^n} K_t(x - y) g(y)\mathop{}\!dy.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), differentiating \( e^{i\varphi} f \) by the product rule yields
+\( -i\partial_j(e^{i\varphi} f) - (A_j + \partial_j\varphi)e^{i\varphi} f = e^{i\varphi}(-i\partial_j f - A_j f) \).
+For \( B_{jk}^{A+\nabla\varphi} \), symmetry of mixed second partial derivatives of \( \varphi \)
+cancels \( \partial_j\partial_k\varphi - \partial_k\partial_j\varphi = 0 \).
+
+For~(2), expanding \( \Pi_j^A(\Pi_k^A f) - \Pi_k^A(\Pi_j^A f) \), the second-derivative terms
+cancel by mixed-partial symmetry of \( f \), the first-derivative cross terms cancel by
+commutativity of \( A_j \) and \( \partial_k \), and the remaining term is
+\( i(\partial_j A_k - \partial_k A_j) f = i B_{jk}^A f \).
+
+For~(3), direct differentiation of \( A_\Phi \) at \( x \neq 0 \) gives
+\( \partial_0(x_0/(x_0^2+x_1^2)) - \partial_1(-x_1/(x_0^2+x_1^2)) = 0 \), while along
+\( \gamma_R(\theta) \) the integrand simplifies identically to \( \Phi/(2\pi) \), integrating to
+\( \Phi \) over \( [0, 2\pi] \).
+
+For~(4), differentiating \( \abs{f}_\varepsilon(x) \) gives
+\( \partial_j \abs{f}_\varepsilon = \operatorname{Re}(\overline{f}\,\partial_j f) / \sqrt{\abs{f}^2 + \varepsilon^2} \).
+Since \( A_j(x) \in \R \), the term \( \operatorname{Re}(\overline{f}(i A_j f)) = -A_j \operatorname{Im}(\abs{f}^2) = 0 \),
+so \( \operatorname{Re}(\overline{f}\,\partial_j f) = \operatorname{Re}(\overline{f}\, i\Pi_j^A f) \).
+By Cauchy\textendash{}Schwarz and \( \abs{f} \le \sqrt{\abs{f}^2 + \varepsilon^2} \),
+\( \abs{\partial_j \abs{f}_\varepsilon(x)} \le \abs{\Pi_j^A f(x)} \) pointwise; squaring, summing
+over \( j \), and integrating yields the global inequality.
+
+For~(5), since \( e^{-tV(x)} > 0 \), \( K_t(x - y) > 0 \), and \( \abs{e^{i\Phi(x,y)}} = 1 \),
+the Bochner triangle inequality and monotonicity of the Lebesgue integral give
+\( \abs{\int e^{i\Phi(x,y)} K_t(x - y)\psi(y)\mathop{}\!dy} \le \int K_t(x - y)\abs{\psi(y)}\mathop{}\!dy \le \int K_t(x - y) g(y)\mathop{}\!dy \).
+\end{proof}
+
+\begin{theorem}[Landau Levels and Magnetic Translations]\label{thm:q3-landau-magnetic-translations}
+Let \( B > 0 \) on \( \R^2 \). Define the symmetric gauge \( A_S(x) = (-Bx_1/2, Bx_0/2) \), the
+Landau gauge \( A_L(x) = (0, Bx_0) \), the phase \( \varphi_B(x) = (B/2)x_0 x_1 \), the ladder
+operators \( a_B = {(2B)}^{-1/2}(\Pi_0^{A_S} + i\Pi_1^{A_S}) \) and
+\( a_B^\dagger = {(2B)}^{-1/2}(\Pi_0^{A_S} - i\Pi_1^{A_S}) \), and
+\( H_B = {(\Pi_0^{A_S})}^2 + {(\Pi_1^{A_S})}^2 \).
+\begin{enumerate}
+  \item \emph{Gauge equivalence and constant field.} \( A_S + \nabla\varphi_B = A_L \), and both
+  potentials have constant magnetic field \( B_{01} \equiv B \) everywhere on \( \R^2 \).
+  \item \emph{Spectral gap.} Every Schwartz state \( f \in \mathcal{S}(\R^2, \C) \) satisfies
+  \[
+    B \int_{\R^2} \abs{f(x)}^2\mathop{}\!dx \le \mathcal{E}_{A_S}(f).
+  \]
+  \item \emph{Exact Landau levels and LLL degeneracy.} Define
+  \( \psi_{B,m}(x) = {(x_0 + ix_1)}^m \exp(-(B/4)(x_0^2 + x_1^2)) \) and
+  \( \psi_{B,k,m} = {(a_B^\dagger)}^k \psi_{B,m} \) for \( k, m \in \N \). Then
+  \( H_B \psi_{B,k,m}(x) = (2k + 1)B\,\psi_{B,k,m}(x) \) everywhere on \( \R^2 \), every
+  \( \psi_{B,m} \) lies in \( L^2(\R^2) \) with strictly positive norm, and distinct states
+  \( m \neq m' \) are pairwise orthogonal:
+  \( \int_{\R^2} \overline{\psi_{B,m}(x)}\,\psi_{B,m'}(x)\mathop{}\!dx = 0 \).
+  \item \emph{Magnetic translations and Zak flux quantization.} Set \( a \wedge b = a_0 b_1 - a_1 b_0 \)
+  and let \( T_B(a) \) be the unitary Weyl operator on \( L^2(\R^2) \) acting as
+  \( (T_B(a)f)(x) = e^{i(B/2)(a \wedge x)} f(x - a) \). Then \( T_B(a) \) and \( T_B(b) \) commute
+  on \( L^2(\R^2) \) if and only if \( B(a \wedge b) \in 2\pi\Z \), and every differentiable
+  \( f : \R^2 \to \C \) satisfies \( \mathcal{E}_{A_S}(T_B(a)f) = \mathcal{E}_{A_S}(f) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) follows by direct differentiation of \( \varphi_B \), \( A_S \), and \( A_L \).
+For~(2), expanding \( 2B\abs{a_B f}^2 = \abs{\Pi_0^{A_S} f}^2 + \abs{\Pi_1^{A_S} f}^2 - 2\operatorname{Im}(\overline{\Pi_0^{A_S} f}\,\Pi_1^{A_S} f) \)
+and integrating by parts on \( \mathcal{S}(\R^2, \C) \) using symmetry of \( \Pi_j^{A_S} \) and
+Theorem~\ref{thm:q3-magnetic-diamagnetic}~(2) gives
+\( 2\int_{\R^2} \operatorname{Im}(\overline{\Pi_0^{A_S} f}\,\Pi_1^{A_S} f)\mathop{}\!dx = B\int_{\R^2} \abs{f}^2\mathop{}\!dx \).
+Since \( 2B\int_{\R^2} \abs{a_B f}^2\mathop{}\!dx \ge 0 \), the spectral gap follows.
+
+For~(3), the commutator identity gives \( [a_B, a_B^\dagger]f = f \),
+\( H_B f = 2B\,a_B^\dagger a_B f + Bf \), and \( [H_B, a_B^\dagger]f = 2B\,a_B^\dagger f \).
+Direct differentiation shows \( a_B \psi_{B,m} = 0 \) everywhere, so
+\( H_B \psi_{B,m} = B\psi_{B,m} \); induction on \( k \) with the raising commutator yields
+\( H_B \psi_{B,k,m} = (2k + 1)B\psi_{B,k,m} \). Gaussian domination establishes
+\( \psi_{B,m} \in L^2(\R^2) \), continuity plus nonvanishing at \( (1, 0) \) gives strictly
+positive \( L^2 \) norm, and changing variables by the planar rotation \( R_\theta \) with
+\( \theta = \pi/(m' - m) \) multiplies \( \overline{\psi_{B,m}}\psi_{B,m'} \) by
+\( e^{i(m'-m)\theta} = e^{i\pi} = -1 \), forcing the integral to vanish.
+
+For~(4), let \( w_B(a) = (a, (-(B/2)a_1, (B/2)a_0)) \). Identifying \( T_B(a) \) with the
+Schr\"odinger Weyl operator at \( w_B(a) \) yields symplectic pairing \( -B(a \wedge b) \).
+The Weyl CCR immediately gives
+\[
+  T_B(a)T_B(b) = e^{i(B/2)(a\wedge b)} T_B(a + b)
+  \quad\text{and}\quad
+  T_B(a)T_B(b) = e^{iB(a\wedge b)} T_B(b)T_B(a).
+\]
+Testing on the unit-norm Gaussian ground state shows commutation holds if and only if
+\( e^{iB(a\wedge b)} = 1 \), i.e., \( B(a \wedge b) \in 2\pi\Z \). Pointwise differentiation
+confirms \( \Pi_j^{A_S} \) commutes with \( T_B(a) \), and translation invariance of Lebesgue
+measure yields energy invariance.
+\end{proof}
+
+\begin{theorem}[Semiclassical Defect Measures and Coherent-State Decoherence]\label{thm:q3-semiclassical-measures}
+Let \( n \in \N \) and let \( \hbar_k > 0 \) satisfy \( \hbar_k \to 0 \). Write
+\( \operatorname{Op}_{\hbar_k}^W(a) \) for semiclassical Weyl quantization of bounded symbols
+\( a \in S^0_b(\R^{2n}) \) of Calderón\textendash{}Vaillancourt order \( m_n + 2 \).
+\begin{enumerate}
+  \item \emph{Positivity, reality, and continuity.} For any sequence \( \psi_k \in L^2(\R^n) \)
+  with \( \norm{\psi_k} \le M \) and any limit
+  \( L = \lim_{k\to\infty} \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a)\psi_k} \):
+  if \( a \) is real-valued then \( L \in \R \); if \( a \ge 0 \) then \( L \ge 0 \); and if
+  \( \abs{a(z)} \le A \) globally then \( \abs{L} \le A M^2 \).
+  \item \emph{Cantor diagonal extraction.} Given any uniformly bounded sequence \( \psi_k \)
+  (\( \norm{\psi_k} \le M \)) and any countable family \( {\{a_m\}}_{m\in\N} \) of bounded symbols
+  of order \( m_n + 2 \), there exist a strictly increasing subsequence \( \varphi : \N \to \N \)
+  and limits \( L_m \in \C \) such that
+  \( \ip{\psi_{\varphi(k)}}{\operatorname{Op}_{\hbar_{\varphi(k)}}^W(a_m)\psi_{\varphi(k)}} \to L_m \)
+  for every \( m \in \N \).
+  \item \emph{Coherent-state Dirac measure.} For every \( z_0 \in \R^{2n} \), the semiclassical
+  coherent-state family \( \psi_{\hbar_k, z_0} \) has exact defect measure \( \delta_{z_0} \):
+  \( \ip{\psi_{\hbar_k, z_0}}{\operatorname{Op}_{\hbar_k}^W(a)\psi_{\hbar_k, z_0}} \to a(z_0) \).
+  \item \emph{Decoherence of superpositions.} For any distinct \( z_1 \neq z_2 \in \R^{2n} \) and
+  \( c_1, c_2 \in \C \), the superposition
+  \( \phi_k = c_1 \psi_{\hbar_k, z_1} + c_2 \psi_{\hbar_k, z_2} \) obeys
+  \[
+    \lim_{k\to\infty} \ip{\phi_k}{\operatorname{Op}_{\hbar_k}^W(a)\phi_k}
+    = \abs{c_1}^2 a(z_1) + \abs{c_2}^2 a(z_2).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), reality follows from self-adjointness of \( \operatorname{Op}_{\hbar_k}^W(a) \) for
+real symbols. Positivity follows from the semiclassical Sharp\textendash{}G\aa{}rding inequality
+\( \operatorname{Re}\ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a)\psi_k} \ge -C\hbar_k \norm{\psi_k}^2 \ge -C M^2 \hbar_k \to 0 \).
+Continuity compares \( \operatorname{Op}_{\hbar_k}^W(a) \) with the anti-Wick operator
+\( \operatorname{Op}_{\hbar_k}^{\mathrm{AW}}(a) \), whose operator norm is bounded by
+\( A = \norm{a}_\infty \), up to an \( O(\hbar_k) \) error.
+
+For~(2), each sequence of expectations
+\( k \mapsto \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a_m)\psi_k} \) lies in a compact disk in
+\( \C \) by the Calder\'on\textendash{}Vaillancourt theorem. Applying
+Bolzano\textendash{}Weierstrass recursively produces nested convergent subsequences in \( m \),
+and the diagonal \( \varphi(k) = \varphi_k(k) \) converges for every \( m \in \N \).
+
+For~(3), the coherent-state expectation of \( \operatorname{Op}_{\hbar_k}^W(a) \) equals the
+unit-mass Gaussian smoothing \( (G_{\hbar_k} * a)(z_0) = \int G_1(w) a(z_0 - \sqrt{\hbar_k} w)\mathop{}\!dw \),
+which converges to \( a(z_0) \) by dominated convergence and continuity of \( a \).
+
+For~(4), expanding the inner product produces the two diagonal terms converging to
+\( \abs{c_1}^2 a(z_1) + \abs{c_2}^2 a(z_2) \) by~(3) plus two cross terms. Comparing
+\( \operatorname{Op}_{\hbar_k}^W(a) \) with \( \operatorname{Op}_{\hbar_k}^{\mathrm{AW}}(a) \)
+and applying the Gaussian coherent-state overlap bound gives off-diagonal decay bounded by
+\( A \exp(-\abs{z_1 - z_2}^2/(8\hbar_k)) + O(\hbar_k) \to 0 \).
+\end{proof}
+
+\begin{theorem}[Quasimode Localization and Flow Invariance of Defect Measures]\label{thm:q3-defect-measure-invariance}
+Let \( n \in \N \).
+\begin{enumerate}
+  \item \emph{Propagator phase bound.} For every bounded self-adjoint operator \( H \) on a
+  complex Hilbert space \( \cH \), \( \hbar > 0 \), \( E, t \in \R \), and \( \psi \in \cH \),
+  \[
+    \norm{e^{-itH/\hbar}\psi - e^{-itE/\hbar}\psi}
+    \le \frac{\abs{t}}{\hbar}\norm{(H - E)\psi}.
+  \]
+  \item \emph{Energy-shell support localization.} For any measure \( \mu \) on \( \R^{2n} \),
+  symbol \( p : \R^{2n} \to \R \), and \( E \in \R \), if
+  \( \int {(p - E)}^2\mathop{}\!d\mu = 0 \) with integrable integrand, then
+  \( \mu(\{z : p(z) \neq E\}) = 0 \).
+  \item \emph{Infinitesimal Poisson-bracket invariance.} Let \( \hbar_k > 0 \) with
+  \( \hbar_k \to 0 \), \( \norm{\psi_k} \le M \) in \( L^2(\R^n) \), and
+  \( F_H, F_a \in L^1(\R^{2n}) \) such that \( H_k = \operatorname{Op}_{\hbar_k}^{\mathcal{F}}(F_H) \)
+  is self-adjoint, the first Moyal derivative \( B_1(F_H, F_a) \in L^1(\R^{2n}) \), and
+  \( \abs{\sigma(w_1, w_2)}^3 \abs{F_H(w_1)}\abs{F_a(w_2)} \in L^1(\R^{4n}) \). If
+  \( \norm{(H_k - E)\psi_k} / \hbar_k \to 0 \), then
+  \[
+    \lim_{k\to\infty} \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^{\mathcal{F}}(B_1(F_H, F_a))\psi_k} = 0.
+  \]
+  \item \emph{Exact harmonic-oscillator Wigner invariance.} If \( \psi \in L^2(\R^n) \) satisfies
+  \( U_{\mathrm{osc}}(t)\psi = e^{-iEt}\psi \) for all \( t \in \R \), then for every
+  \( a \in L^1(\R^{2n}) \) and \( t \in \R \),
+  \[
+    \int_{\R^{2n}} a(\Phi_t(z))\, W(\psi, \psi)(z)\mathop{}\!dz
+    = \int_{\R^{2n}} a(z)\, W(\psi, \psi)(z)\mathop{}\!dz.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), define \( g(s) = e^{isE/\hbar} e^{-isH/\hbar}\psi \). Commutativity of \( H \) with
+its propagator gives
+\( g'(s) = (-i/\hbar) e^{isE/\hbar} e^{-isH/\hbar}(H - E)\psi \), whose norm is constantly
+\( \hbar^{-1}\norm{(H - E)\psi} \) by unitarity. The mean-value inequality on \( [0, t] \)
+and unit modulus of \( e^{itE/\hbar} \) yield the claim.
+
+For~(2), nonnegativity of \( {(p - E)}^2 \) and vanishing integral force \( {(p - E)}^2 = 0 \)
+\( \mu \)-almost everywhere, hence \( \mu(\{z : p(z) \neq E\}) = 0 \).
+
+For~(3), write \( A_k = \operatorname{Op}_{\hbar_k}^{\mathcal{F}}(F_a) \),
+\( P_k = \operatorname{Op}_{\hbar_k}^{\mathcal{F}}(B_1(F_H, F_a)) \), and
+\( r_k = (H_k - E)\psi_k \). Self-adjointness of \( H_k \) yields
+\( \ip{\psi_k}{[H_k, A_k]\psi_k} = \ip{r_k}{A_k\psi_k} - \ip{\psi_k}{A_k r_k} \), bounded in
+modulus by \( 2M\norm{A_k}\norm{r_k} \). The \( O(\hbar_k^3) \) Moyal commutator estimate bounds
+\( \norm{(i/\hbar_k)[H_k, A_k] - P_k} \le C_3 \hbar_k^2 \). Combining the two estimates gives
+\( \abs{\ip{\psi_k}{P_k\psi_k}} \le 2M C_A (\norm{r_k}/\hbar_k) + C_3 M^2 \hbar_k^2 \to 0 \).
+
+For~(4), exact metaplectic Egorov gives
+\( U_{\mathrm{osc}}(-t)\operatorname{Op}_1^W(a) U_{\mathrm{osc}}(t) = \operatorname{Op}_1^W(a \circ \Phi_t) \).
+Taking the expectation in \( \psi \), using unitarity of \( U_{\mathrm{osc}}(t) \), cancelling the
+unit-modulus phase \( \overline{e^{-iEt}} e^{-iEt} = 1 \), and rewriting both sides via the
+Wigner pairing yields exact flow invariance.
+\end{proof}
+
 \appendix
 
 \section{Formal Proof Inventory}
@@ -605,6 +862,10 @@ The residual \( L^{5/2} \) integral scales strictly as \( a^{-1/4} \) under \( y
 \texttt{thm:q3-ims-hvz} & \texttt{ManyBody.thm\_ims\_hvz} & L5 \\
 \texttt{thm:q3-thomas-fermi} & \texttt{ManyBody.thm\_thomas\_fermi} & L5 \\
 \texttt{thm:q3-stability-of-matter} & \texttt{ManyBody.thm\_stability\_of\_matter} & L6 \\
+\texttt{thm:q3-magnetic-diamagnetic} & \texttt{Magnetic.thm\_magnetic\_diamagnetic} & L7 \\
+\texttt{thm:q3-landau-magnetic-translations} & \texttt{Magnetic.thm\_landau\_magnetic\_translations} & L8 \\
+\texttt{thm:q3-semiclassical-measures} & \texttt{Magnetic.thm\_semiclassical\_measures} & L9 \\
+\texttt{thm:q3-defect-measure-invariance} & \texttt{Magnetic.thm\_defect\_measure\_invariance} & L9 \\
 \bottomrule
 \end{tabular}
 \caption{One-to-one mapping between specification labels in this document,

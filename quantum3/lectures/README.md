@@ -5,9 +5,9 @@ into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native e
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestones 1–2 (Parts I–II):** Lectures 1–6 (`lecture-01` through `lecture-06`)
-  covering all 8 registered Parts I–II `quantum3/proofs/spec.json` labels.
-- **Planned (Milestones 3–5):** Lectures 7–14 covering Parts III–IV and Lookout.
+- **Active in Milestones 1–3 (Parts I–III):** Lectures 1–9 (`lecture-01` through `lecture-09`)
+  covering all 12 registered Parts I–III `quantum3/proofs/spec.json` labels.
+- **Planned (Milestones 4–5):** Lectures 10–14 covering Part IV and Lookout.
 
 ## Building & Auditing
 
@@ -45,9 +45,17 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
   [Onsager Splitting, Teller No-Binding & Stability of Matter](lecture-06-teller-no-binding-stability-of-matter.tex)**
   — `thm:q3-stability-of-matter`
 
-### Part III — Magnetic Schrödinger Operators & Semiclassical Measures (Planned)
+### Part III — Magnetic Schrödinger Operators & Semiclassical Measures (Active)
 
-- **Lectures 7–9:** Magnetic Laplacians, Diamagnetism, Landau Levels & Defect Measures
+- **Lecture 7 —
+  [Magnetic Laplacians, Aharonov–Bohm Flux & Diamagnetism](lecture-07-magnetic-laplacian-diamagnetic.tex)**
+  — `thm:q3-magnetic-diamagnetic`
+- **Lecture 8 —
+  [Landau Levels, LLL Degeneracy & Magnetic Translations](lecture-08-landau-levels-magnetic-translations.tex)**
+  — `thm:q3-landau-magnetic-translations`
+- **Lecture 9 —
+  [Semiclassical Defect Measures & Flow Invariance](lecture-09-semiclassical-defect-measures-invariance.tex)**
+  — `thm:q3-semiclassical-measures`, `thm:q3-defect-measure-invariance`
 
 ### Part IV — Nonlinear Schrödinger, Hartree Mean-Field & Quantum Ergodicity (Planned)
 

@@ -8,7 +8,11 @@
     "BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt",
     "BotgeQuantum3Lean.ManyBody.thm_ims_hvz",
     "BotgeQuantum3Lean.ManyBody.thm_thomas_fermi",
-    "BotgeQuantum3Lean.ManyBody.thm_stability_of_matter"
+    "BotgeQuantum3Lean.ManyBody.thm_stability_of_matter",
+    "BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic",
+    "BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations",
+    "BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures",
+    "BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance"
   ],
   "theorems": [
     {
@@ -36,6 +40,22 @@
     {
       "tex": "thm:q3-stability-of-matter",
       "lean": "BotgeQuantum3Lean.ManyBody.thm_stability_of_matter"
+    },
+    {
+      "tex": "thm:q3-magnetic-diamagnetic",
+      "lean": "BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic"
+    },
+    {
+      "tex": "thm:q3-landau-magnetic-translations",
+      "lean": "BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations"
+    },
+    {
+      "tex": "thm:q3-semiclassical-measures",
+      "lean": "BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures"
+    },
+    {
+      "tex": "thm:q3-defect-measure-invariance",
+      "lean": "BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance"
     }
   ]
 }

@@ -17,6 +17,12 @@ public import BotgeQuantum3Lean.ManyBody.IMSLocalization
 public import BotgeQuantum3Lean.ManyBody.ThomasFermi
 public import BotgeQuantum3Lean.ManyBody.TellerNoBinding
 public import BotgeQuantum3Lean.ManyBody.StabilityOfMatter
+public import BotgeQuantum3Lean.Magnetic.MagneticLaplacian
+public import BotgeQuantum3Lean.Magnetic.Diamagnetic
+public import BotgeQuantum3Lean.Magnetic.LandauLevels
+public import BotgeQuantum3Lean.Magnetic.MagneticTranslations
+public import BotgeQuantum3Lean.Magnetic.SemiclassicalMeasures
+public import BotgeQuantum3Lean.Magnetic.DefectMeasureInvariance
 public import BotgeQuantum3Lean.Paper
 
 /-!

@@ -24,7 +24,11 @@ def specJson : String :=
   "    \"BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt\",\n" ++
   "    \"BotgeQuantum3Lean.ManyBody.thm_ims_hvz\",\n" ++
   "    \"BotgeQuantum3Lean.ManyBody.thm_thomas_fermi\",\n" ++
-  "    \"BotgeQuantum3Lean.ManyBody.thm_stability_of_matter\"\n" ++
+  "    \"BotgeQuantum3Lean.ManyBody.thm_stability_of_matter\",\n" ++
+  "    \"BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic\",\n" ++
+  "    \"BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations\",\n" ++
+  "    \"BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures\",\n" ++
+  "    \"BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:q3-wave-operators-cook\", \"lean\": " ++
@@ -42,7 +46,15 @@ def specJson : String :=
   "    {\"tex\": \"thm:q3-thomas-fermi\", \"lean\": " ++
     "\"BotgeQuantum3Lean.ManyBody.thm_thomas_fermi\"},\n" ++
   "    {\"tex\": \"thm:q3-stability-of-matter\", \"lean\": " ++
-    "\"BotgeQuantum3Lean.ManyBody.thm_stability_of_matter\"}\n" ++
+    "\"BotgeQuantum3Lean.ManyBody.thm_stability_of_matter\"},\n" ++
+  "    {\"tex\": \"thm:q3-magnetic-diamagnetic\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic\"},\n" ++
+  "    {\"tex\": \"thm:q3-landau-magnetic-translations\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations\"},\n" ++
+  "    {\"tex\": \"thm:q3-semiclassical-measures\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures\"},\n" ++
+  "    {\"tex\": \"thm:q3-defect-measure-invariance\", \"lean\": " ++
+    "\"BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance\"}\n" ++
   "  ]\n" ++
   "}\n"
 

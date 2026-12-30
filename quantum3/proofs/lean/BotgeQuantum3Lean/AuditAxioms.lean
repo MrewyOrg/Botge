@@ -52,6 +52,18 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:q3-stability-of-matter", [
     `BotgeQuantum3Lean.ManyBody.thm_stability_of_matter
+  ]),
+  ("thm:q3-magnetic-diamagnetic", [
+    `BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic
+  ]),
+  ("thm:q3-landau-magnetic-translations", [
+    `BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations
+  ]),
+  ("thm:q3-semiclassical-measures", [
+    `BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures
+  ]),
+  ("thm:q3-defect-measure-invariance", [
+    `BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance
   ])
 ]
 

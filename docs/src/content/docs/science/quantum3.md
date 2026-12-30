@@ -18,7 +18,7 @@ crate, and no numerical certificates**.
 
 ```mermaid
 flowchart LR
-  q2["BotgeQuantum2Lean (quantum2/)"] --> lean["BotgeQuantum3Lean (Parts I–II active)"]
+  q2["BotgeQuantum2Lean (quantum2/)"] --> lean["BotgeQuantum3Lean (Parts I–III active)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> quantum3/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -42,9 +42,18 @@ flowchart LR
   (`thm:q3-thomas-fermi`); and Gaussian–Onsager Coulomb splitting, variational Teller no-binding,
   first-kind atomic stability, extensive linear-in-`(N + K)` stability of matter, and a
   negative-energy witness contrasting bosonic collapse (`thm:q3-stability-of-matter`).
-- **Part III — Magnetic Schrödinger Operators & Semiclassical Measures (Planned — 4 labels, 6
-  modules)**: magnetic Laplacians and gauge covariance, diamagnetic inequality, Landau levels, and
-  invariant semiclassical defect measures.
+- **Part III — Magnetic Schrödinger Operators & Semiclassical Measures (Active — 4 labels, 6
+  modules)**: gauge covariance of magnetic momenta and field tensors, covariant momentum commutator,
+  flat Aharonov–Bohm solenoid with exact flux `Φ`, regularized pointwise/integrated diamagnetic
+  inequalities, and Peierls–Trotter heat-kernel domination (`thm:q3-magnetic-diamagnetic`); gauge
+  equivalence between symmetric and Landau gauges, spectral gap `B‖f‖² ≤ ℰ_A(f)`, exact Landau
+  levels `(2k + 1)B` with pairwise-orthogonal LLL states in `L²(ℝ²)`, and unitary magnetic
+  translations obeying Zak flux quantization (`thm:q3-landau-magnetic-translations`); Sharp–Gårding
+  positivity, reality, sharp `L^∞` continuity, Cantor diagonal extraction, coherent-state Dirac
+  defect measures, and superposition decoherence (`thm:q3-semiclassical-measures`); and quasimode
+  propagator phase bounds, energy-shell support localization, infinitesimal Poisson-bracket and
+  finite-time Egorov–Liouville invariance, and exact harmonic-oscillator eigenstate Wigner
+  invariance (`thm:q3-defect-measure-invariance`).
 - **Part IV — Nonlinear Schrödinger, Hartree & Quantum Ergodicity (Planned — 4 labels, 6 modules)**:
   Strichartz NLS well-posedness, conservation and Glassey virial blow-up, Hartree mean-field limit,
   and Shnirelman–Zelditch quantum ergodicity.
@@ -58,7 +67,7 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum3Lean.AuditAxioms.texLabels` and
 `quantum3/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum3_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum3/lectures/` (Lectures 1–6 active in Milestones 1–2).
+`quantum3/lectures/` (Lectures 1–9 active in Milestones 1–3).
 
 ```sh
 uv sync --locked --group dev --group proofs

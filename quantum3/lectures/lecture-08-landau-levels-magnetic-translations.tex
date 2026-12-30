@@ -1,0 +1,298 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 8 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 8: Landau Levels, LLL Degeneracy, and Magnetic Translations},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 8 covering symmetric and Landau gauges, the Landau ladder algebra, spectral gap B, exact Landau levels (2k+1) B, infinite pairwise-orthogonal lowest-Landau-level states, and unitary magnetic translations obeying Zak flux quantization in Lean 4},%
+  pdfkeywords={Landau levels, lowest Landau level, symmetric gauge, Landau gauge, magnetic translations, Zak flux quantization, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Landau Levels, LLL Degeneracy,\\and Magnetic Translations}
+\subtitle{Lecture 8 of 14 \textemdash{} Exact Spectrum of a Constant Planar Magnetic Field}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 8 of Quantum Book Three. Today we study a constant magnetic field B in two dimensions, diagonalize the Landau Hamiltonian algebraically via ladder operators, exhibit infinite lowest-Landau-level degeneracy, and prove Zak flux quantization for magnetic translations.}
+\end{frame}
+
+%% Slide 2: Roadmap
+\begin{frame}{Constant Magnetic Field in \texorpdfstring{\( \R^2 \)}{R\textasciicircum{}2}}{Lecture Roadmap}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Spectrum (\texttt{LandauLevels.lean})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Symmetric and Landau gauges.
+  \item Ladder operators \( a_B, a_B^\dagger \) with \( [a_B, a_B^\dagger] = I \).
+  \item Factorization \( H_B = 2B\,a_B^\dagger a_B + B \).
+  \item Spectral gap \( B\norm{f}_{L^2}^2 \le \mathcal{E}_{A_S}(f) \).
+  \item Exact levels \( (2k + 1)B \) and orthogonal LLL\@.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Symmetries (\texttt{MagneticTranslations.lean})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item Phase-space Weyl realization of \( T_B(a) \).
+  \item Unitarity, adjoint, strong continuity.
+  \item Zak projective composition law.
+  \item Flux quantization: \( [T_B(a), T_B(b)] = 0 \iff B(a\wedge b) \in 2\pi\Z \).
+  \item Commutation with \( \Pi_j, a_B, H_B, \mathcal{E}_{A_S} \).
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\botgenote{The 2D Landau Hamiltonian is the quantum Hall paradigm: its spectrum collapses into discrete infinitely degenerate bands spaced by 2B, and its translation symmetry becomes projective with phase governed by the enclosed magnetic flux.}
+\end{frame}
+
+%% Slide 3: Symmetric vs Landau Gauge
+\begin{frame}{Symmetric and Landau Gauges}{Exact Gauge Equivalence}
+\footnotesize
+For constant field strength \( B > 0 \) on \( \R^2 \), define:
+\begin{align*}
+  A_S(x_0, x_1) &:= \bigl(-\tfrac{B}{2} x_1,\ \tfrac{B}{2} x_0\bigr), \\
+  A_L(x_0, x_1) &:= (0,\ B x_0), \\
+  \varphi_B(x_0, x_1) &:= \tfrac{B}{2} x_0 x_1.
+\end{align*}
+\begin{block}{\small Theorems (\texttt{gaugeShift\_symmGauge\_eq\_landauGauge}, \texttt{magneticField\_*})}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \( A_S + \nabla\varphi_B = A_L \) identically on \( \R^2 \).
+  \item \( B_{01}^{A_S}(x) = B_{01}^{A_L}(x) = B \) everywhere on \( \R^2 \).
+\end{itemize}
+\end{block}
+\botgenote{Symmetric gauge preserves rotational symmetry around the origin, making angular-momentum eigenstates effortless to write down. Landau gauge breaks rotational symmetry in favor of translation invariance in x_1. Our explicit phase phi_B connects the two.}
+\end{frame}
+
+%% Slide 4: Landau Ladder Operators
+\begin{frame}{Landau Ladder Operators}{Quantum Harmonic Oscillator in Disguise}
+\footnotesize
+For any gauge \( A \) with \( B_{01}^A(x) = B > 0 \), define:
+\[
+  a_B := {(2B)}^{-1/2}(\Pi_0^A + i\Pi_1^A),
+  \qquad
+  a_B^\dagger := {(2B)}^{-1/2}(\Pi_0^A - i\Pi_1^A),
+  \qquad
+  H_A := {(\Pi_0^A)}^2 + {(\Pi_1^A)}^2.
+\]
+\begin{block}{\small Exact Algebra (\texttt{landau\_ladder\_comm}, \texttt{landauHam\_factorization})}
+\footnotesize
+For every \( C^2 \) function \( f \) at \( x \):
+\[
+  [a_B, a_B^\dagger] f(x) = f(x),
+  \qquad
+  H_A f(x) = 2B\,a_B^\dagger a_B f(x) + B f(x).
+\]
+In symmetric gauge, \( [H_B, a_B^\dagger] f(x) = 2B\,a_B^\dagger f(x) \) for all \( f \in C^\infty \).
+\end{block}
+\botgenote{Because Pi_0 and Pi_1 have commutator iB, dividing by square root of 2B turns them into exact harmonic-oscillator position and momentum operators. The Hamiltonian factors just like the 1D oscillator with cyclotron spacing 2B.}
+\end{frame}
+
+%% Slide 5: Spectral Gap via IBP
+\begin{frame}{Exact Spectral Gap \texorpdfstring{\( B\norm{f}_{L^2}^2 \le \mathcal{E}_{A_S}(f) \)}{B ||f||^2 <= E (f)}}{Zero-Point Magnetic Energy}
+\begin{block}{\small Theorem (\texttt{magneticEnergy\_ge\_landau\_gap})}
+\footnotesize
+For every \( B > 0 \) and every Schwartz state \( f \in \mathcal{S}(\R^2, \C) \),
+\[
+  B \int_{\R^2} \abs{f(x)}^2\mathop{}\!dx \le \mathcal{E}_{A_S}(f).
+\]
+\end{block}
+\vspace{0.08cm}
+\footnotesize
+\textbf{Proof:} Expand \( 2B\abs{a_B f}^2 = \abs{\Pi_0 f}^2 + \abs{\Pi_1 f}^2 - 2\operatorname{Im}(\overline{\Pi_0 f}\,\Pi_1 f) \).
+By integration by parts on \( \mathcal{S}(\R^2, \C) \), each \( \Pi_j^{A_S} \) is symmetric, so
+\[
+  \int_{\R^2} \bigl(\overline{\Pi_0 f}\,\Pi_1 f - \overline{\Pi_1 f}\,\Pi_0 f\bigr)\mathop{}\!dx
+  = \int_{\R^2} \overline{f}\,[\Pi_0, \Pi_1]f\mathop{}\!dx
+  = iB \int_{\R^2} \abs{f}^2\mathop{}\!dx.
+\]
+Taking imaginary parts yields \( 2B\int \abs{a_B f}^2 = \mathcal{E}_{A_S}(f) - B\int \abs{f}^2 \ge 0 \).
+\botgenote{Unlike the free Laplacian whose spectrum starts at zero, a constant magnetic field lifts the entire spectrum up to at least B. That zero-point shift comes directly from the Heisenberg uncertainty principle between noncommuting momenta.}
+\end{frame}
+
+%% Slide 6: Lowest Landau Level States
+\begin{frame}{Lowest-Landau-Level Eigenstates}{Bargmann\textendash{}Fock Holomorphic Modes}
+\footnotesize
+For each angular-momentum index \( m \in \N \), define in symmetric gauge:
+\[
+  \psi_{B,m}(x_0, x_1) := {(x_0 + ix_1)}^m \exp\left(-\frac{B}{4}(x_0^2 + x_1^2)\right).
+\]
+\begin{block}{\small Annihilation (\texttt{landauLower\_lllState})}
+\footnotesize
+Every \( \psi_{B,m} \) is \( C^\infty \) and satisfies \( a_B \psi_{B,m}(x) = 0 \) everywhere on \( \R^2 \).
+\end{block}
+\vspace{0.06cm}
+\footnotesize
+In complex coordinate \( z = x_0 + i x_1 \), \( a_B \) acts on \( h(z) e^{-B\abs{z}^2/4} \) as
+\( -i\sqrt{2/B}\, e^{-B\abs{z}^2/4}\,\partial_{\bar{z}} h(z) \), which kills every holomorphic
+monomial \( z^m \)!
+\botgenote{Writing the lowering operator in complex coordinates reveals why the lowest Landau level is infinitely degenerate: every holomorphic polynomial times the Gaussian envelope solves the first-order Cauchy-Riemann equation.}
+\end{frame}
+
+%% Slide 7: All Excited Landau Levels
+\begin{frame}{The Full Landau Ladder}{Eigenvalues \( (2k + 1)B \)}
+\begin{block}{\small Theorem (\texttt{landauHam\_landauState})}
+\footnotesize
+Define \( \psi_{B,k,m} := {(a_B^\dagger)}^k \psi_{B,m} \) for all \( k, m \in \N \).
+Then every \( \psi_{B,k,m} \) is \( C^\infty \) and satisfies
+\[
+  H_B \psi_{B,k,m}(x) = (2k + 1) B\,\psi_{B,k,m}(x)
+  \qquad (\forall x \in \R^2).
+\]
+\end{block}
+\vspace{0.1cm}
+\footnotesize
+\textbf{Proof by induction on \( k \):}
+\begin{itemize}\setlength{\itemsep}{2.5pt}
+  \item \emph{Base case \( k = 0 \):} \( H_B \psi_{B,m} = 2B\,a_B^\dagger(a_B\psi_{B,m}) + B\psi_{B,m} = B\psi_{B,m} \).
+  \item \emph{Step \( k \to k + 1 \):} Using \( [H_B, a_B^\dagger] = 2B\,a_B^\dagger \),
+  \( H_B(a_B^\dagger \psi_{B,k,m}) = a_B^\dagger H_B\psi_{B,k,m} + 2B\,a_B^\dagger\psi_{B,k,m} = (2k + 3)B\,\psi_{B,k+1,m} \).
+\end{itemize}
+\botgenote{Notice that the eigenvalue depends only on the Landau index k and not at all on the angular momentum m. Every single Landau level carries infinite degeneracy indexed by all natural numbers m.}
+\end{frame}
+
+%% Slide 8: L2 Membership & Rotation Orthogonality
+\begin{frame}{Square-Integrability and Orthogonality of the LLL}{Rotation Invariance Proof}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Norm (\texttt{lllState\_memLp}, \texttt{*\_pos})}
+\footnotesize
+For every \( B > 0 \) and \( m \in \N \):
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Gaussian domination gives \( \psi_{B,m} \in L^2(\R^2) \).
+  \item \( \psi_{B,m}(1, 0) = e^{-B/4} \neq 0 \) and continuity give
+  \( \int_{\R^2} \abs{\psi_{B,m}}^2\mathop{}\!dx > 0 \).
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Orthogonality (\texttt{lllState\_orthogonal})}
+\footnotesize
+For all \( m \neq m' \in \N \):
+\[
+  \int_{\R^2} \overline{\psi_{B,m}(x)}\,\psi_{B,m'}(x)\mathop{}\!dx = 0.
+\]
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.1cm}
+\footnotesize
+\textbf{One-line rotation proof:} Choose \( \theta = \pi / (m' - m) \). Planar rotation
+\( R_\theta \) preserves Lebesgue measure and multiplies \( \overline{\psi_{B,m}}\,\psi_{B,m'} \)
+by \( e^{i(m' - m)\theta} = e^{i\pi} = -1 \). Therefore \( I = -I \), forcing \( I = 0 \)!
+\botgenote{Using planar rotation invariance by pi over m prime minus m avoids polar coordinates and Gamma functions completely. The integral equals its own negative and must vanish identically.}
+\end{frame}
+
+%% Slide 9: Magnetic Translations via Weyl Operators
+\begin{frame}{Unitary Magnetic Translations}{Reusing Book Two's Weyl Operators}
+\footnotesize
+Define the 2D symplectic area \( a \wedge x := a_0 x_1 - a_1 x_0 \) and the phase-space vector
+\( w_B(a) := \bigl(a,\ (-\tfrac{B}{2} a_1,\ \tfrac{B}{2} a_0)\bigr) \).
+\begin{block}{\small Definition (\texttt{magTransL2})}
+\footnotesize
+\[
+  T_B(a) := W_{\mathrm{Sch}}(w_B(a)) \in \mathcal{B}(L^2(\R^2)),
+  \qquad
+  (T_B(a) f)(x) = e^{i(B/2)(a \wedge x)} f(x - a) \quad \text{a.e.}
+\]
+\end{block}
+\vspace{0.08cm}
+\footnotesize
+Inherited immediately from \texttt{BotgeQuantum2Lean.PhaseSpace.schrodingerOp}:
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Exact unitarity: \( \norm{T_B(a)\psi}_{L^2} = \norm{\psi}_{L^2} \).
+  \item Adjoint law: \( {T_B(a)}^* = T_B(-a) \), and strong continuity in \( a \in \R^2 \).
+\end{itemize}
+\botgenote{Because the magnetic translation phase is linear in x, T_B (a) is literally a Schrödinger Weyl operator from Book Two! Unitarity, adjoints, strong continuity, and the entire CCR come straight for free.}
+\end{frame}
+
+%% Slide 10: Zak Flux Quantization
+\begin{frame}{Projective Group Law and Zak Flux Quantization}{Commuting Magnetic Lattices}
+\footnotesize
+The symplectic pairing of two magnetic translation vectors is
+\( \sigma(w_B(a), w_B(b)) = -B(a \wedge b) \).
+\begin{block}{\small Theorems (\texttt{magTransL2\_comp}, \texttt{magTransL2\_comm\_iff\_flux\_quantized})}
+\footnotesize
+\begin{align*}
+  T_B(a)\, T_B(b) &= e^{i(B/2)(a \wedge b)}\, T_B(a + b), \\
+  T_B(a)\, T_B(b) &= e^{i B (a \wedge b)}\, T_B(b)\, T_B(a).
+\end{align*}
+Hence \( T_B(a) \) and \( T_B(b) \) commute on \( L^2(\R^2) \) if and only if
+\[
+  \exists k \in \Z,\qquad B(a \wedge b) = 2\pi k.
+\]
+\end{block}
+\vspace{0.06cm}
+\footnotesize
+Testing on the unit-norm Gaussian ground state \( g_0 \in L^2(\R^2) \) forces
+\( e^{i B(a\wedge b)} = 1 \), which is equivalent to integer flux quanta per lattice cell!
+\botgenote{Zak's flux quantization condition is the exact mathematical condition for a magnetic Bloch lattice to admit simultaneous momentum eigenstates. Each unit cell must enclose an integer multiple of 2 pi magnetic flux quanta.}
+\end{frame}
+
+%% Slide 11: Commutation with Landau Operators
+\begin{frame}{Magnetic Translations as Exact Symmetries}{Explaining the Degeneracy}
+\begin{block}{\small Theorems (\texttt{*\_magTrans})}
+\footnotesize
+For every \( B \in \R \), \( a \in \R^2 \), and sufficiently smooth \( f : \R^2 \to \C \):
+\begin{align*}
+  \Pi_j^{A_S}(T_B(a) f)(x) &= T_B(a)(\Pi_j^{A_S} f)(x) \qquad (j \in \{0, 1\}), \\
+  a_B(T_B(a) f)(x) &= T_B(a)(a_B f)(x), \\
+  a_B^\dagger(T_B(a) f)(x) &= T_B(a)(a_B^\dagger f)(x), \\
+  H_B(T_B(a) f)(x) &= T_B(a)(H_B f)(x), \\
+  \mathcal{E}_{A_S}(T_B(a) f) &= \mathcal{E}_{A_S}(f).
+\end{align*}
+\end{block}
+\botgenote{Ordinary translations fail to commute with the Landau Hamiltonian because the vector potential depends on x. Magnetic translations restore the full translational symmetry up to a gauge phase, explaining the infinite degeneracy of every Landau level.}
+\end{frame}
+
+%% Slide 12: Summary & Lookahead
+\begin{frame}{Lecture 8 Summary and Lookahead}{Theorem \texttt{thm:q3-landau-magnetic-translations}}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.Magnetic.*})} & \textbf{Result} \\
+\midrule
+\texttt{LandauLevels.magneticEnergy\_ge\_landau\_gap} & \( B\norm{f}^2 \le \mathcal{E}_{A_S}(f) \) \\
+\texttt{LandauLevels.landauHam\_landauState} & \( H_B \psi_{B,k,m} = (2k + 1)B\psi_{B,k,m} \) \\
+\texttt{LandauLevels.lllState\_orthogonal} & Pairwise orthogonal LLL in \( L^2(\R^2) \) \\
+\texttt{MagneticTranslations.magTransL2\_comm\_iff\_flux\_quantized} & \( [T_B(a), T_B(b)] = 0 \iff B(a\wedge b) \in 2\pi\Z \) \\
+\texttt{MagneticTranslations.thm\_landau\_magnetic\_translations} & Capstone (\texttt{thm:q3-landau-magnetic-translations}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.08cm}
+\footnotesize
+\textbf{Next (Lecture 9):} Semiclassical defect measures, Cantor diagonal extraction,
+coherent-state decoherence, quasimode localization, and Hamiltonian flow invariance.
+\botgenote{In Lecture 8 we completed the exact algebraic and symmetric theory of 2D Landau levels and magnetic translations. Next, in Lecture 9, we close Part III with semiclassical defect measures and flow invariance.}
+\end{frame}
+
+\end{document}

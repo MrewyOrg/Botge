@@ -13,6 +13,10 @@ public import BotgeQuantum3Lean.ManyBody.KineticLiebThirring
 public import BotgeQuantum3Lean.ManyBody.IMSLocalization
 public import BotgeQuantum3Lean.ManyBody.ThomasFermi
 public import BotgeQuantum3Lean.ManyBody.StabilityOfMatter
+public import BotgeQuantum3Lean.Magnetic.Diamagnetic
+public import BotgeQuantum3Lean.Magnetic.MagneticTranslations
+public import BotgeQuantum3Lean.Magnetic.SemiclassicalMeasures
+public import BotgeQuantum3Lean.Magnetic.DefectMeasureInvariance
 
 /-!
 # Theorem manifest for `quantum3/docs/botge-quantum3.tex`
