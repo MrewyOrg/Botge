@@ -1,0 +1,383 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 7 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 7: Magnetic Laplacians, Aharonov-Bohm Flux, and Diamagnetism},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 7 covering gauge covariance, covariant momentum commutators, the Aharonov-Bohm flat solenoid with exact flux Phi, regularized pointwise and integrated diamagnetic inequalities, and Peierls-Trotter heat-kernel domination in Lean 4},%
+  pdfkeywords={magnetic Laplacian, gauge invariance, Aharonov-Bohm, diamagnetic inequality, Peierls-Trotter, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Magnetic Laplacians, Aharonov\textendash{}Bohm Flux,\\and the Diamagnetic Inequality}
+\subtitle{Lecture 7 of 14 \textemdash{} Opening Part III with Gauge Geometry}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Lecture 7 opens Part III with magnetic gauge covariance, Aharonov-Bohm flux, and diamagnetism.}
+\end{frame}
+
+%% Slide 2: Part III Roadmap
+\begin{frame}{Part III Roadmap: Magnetic Fields and Semiclassical Limits}{Introduction}
+{\footnotesize
+In classical mechanics, a charged particle moving through a magnetic field \( B \) feels only the Lorentz force \( v \times B \): the vector potential \( A \) with \( B = \nabla \times A \) is a mere mathematical convenience.
+In quantum mechanics, \( A \) enters the Schr\"odinger operator directly, and suddenly \textbf{noncommuting derivatives, topology, and phase interference} take center stage.
+Part~III unfolds this story in three lectures:
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.95, transform shape,
+  box/.style={draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.75pt, minimum height=1.22cm, text width=3.2cm, align=center, font=\scriptsize, inner sep=4pt},
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[box, draw=BotgeAccent, line width=1.1pt] (l7) at (0,0) {\textbf{\textcolor{BotgeAccent}{L7 \textperiodcentered{} Today}}\\Gauge covariance,\\Aharonov\textendash{}Bohm flux\\\& diamagnetism};
+  \node[box] (l8) at (4.1,0) {\textbf{\textcolor{BotgeAccent}{L8 \textperiodcentered{} Next}}\\Landau levels \( (2k+1)B \),\\LLL degeneracy \&\\Zak flux quantization};
+  \node[box] (l9) at (8.2,0) {\textbf{\textcolor{BotgeAccent}{L9 \textperiodcentered{} Finale}}\\Defect measures,\\decoherence \&\\flow invariance};
+  \draw[arr] (l7) -- (l8);
+  \draw[arr] (l8) -- (l9);
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+\begin{botgebridge}{Why These Three Topics Belong Together}
+  Magnetic operators give us our first concrete taste of \emph{curvature on a complex line bundle}: local phase shifts change \( A \) without changing physics, while global loops detect magnetic flux.
+  In Lecture~9 we zoom out to \( \hbar \to 0 \) and watch quantum phases average away into classical Hamiltonian phase-space measures.
+\end{botgebridge}
+\botgenote{Roadmap for Part III from magnetic gauge geometry to semiclassical defect measures.}
+\end{frame}
+
+%% Slide 3: Failure Mode
+\begin{frame}{Two Surprises When You Turn On a Magnetic Field}{Act I\@: Motivation \& Failure Mode}
+{\footnotesize
+If you treat the vector potential \( A(x) \) as just another harmless perturbation of \( -\Delta \), two startling paradoxes immediately break your classical intuition.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Local Phase Shifts Break Naive Momenta}
+      In quantum mechanics, multiplying a wavefunction by a constant phase \( e^{i\theta} \) changes nothing.
+      Try multiplying by a \emph{position-dependent} phase \( e^{i\varphi(x)} \): the ordinary derivative picks up an unwanted junk term,
+      \[
+        -i\partial_j(e^{i\varphi} f) = e^{i\varphi}\bigl(-i\partial_j f + (\partial_j\varphi) f\bigr).
+      \]
+      Ordinary momentum \( -i\partial_j \) fails to be covariant under local \( U(1) \) phase symmetry!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Zero Field Does Not Mean Zero Physics}
+      Enclose a magnetic flux \( \Phi \) inside an impenetrable thin solenoid at the origin of \( \R^2 \).
+      Everywhere an electron can actually visit (\( x \neq 0 \)), the magnetic field vanishes identically: \( B(x) = 0 \).
+      Yet electrons sent around opposite sides of the solenoid pick up a relative phase \( e^{i\Phi} \) and shift their interference fringes—the famous \textbf{Aharonov\textendash{}Bohm effect}!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{Today's guiding geometry:} Replace \( -i\partial_j \) by the \emph{covariant momentum} \( \Pi_j^A := -i\partial_j - A_j \) so local phase shifts cancel cleanly, discover that \( [\Pi_j^A, \Pi_k^A] = i B_{jk}^A \) measures curvature, and prove that adding any magnetic field can only \emph{raise} the kinetic energy (diamagnetism).
+}
+\botgenote{Local phase shifts force covariant derivatives and zero local field can still carry global flux.}
+\end{frame}
+
+%% Slide 4: Covariant Momentum & Field Tensor
+\begin{frame}{Covariant Momentum and Magnetic Curvature}{Act II\@: Definitions}
+{\footnotesize
+Think of \( A : \R^n \to \R^n \) as a \emph{connection} that tells complex phases how to parallel-transport from point to point, and \( \Pi_j^A \) as the minimal-coupling momentum that subtracts off the connection's drift.
+}\par\vspace{0.12cm}
+\begin{botgedef}{Minimal Coupling, Field Tensor, and Energy (\texttt{MagneticLaplacian.lean})}
+  For a real vector potential \( A : \R^n \to \R^n \) and a complex wavefunction \( f : \R^n \to \C \):
+  \begin{align*}
+    (\Pi_j^A f)(x) &:= -i\partial_j f(x) - A_j(x) f(x) && \text{(covariant momentum)}, \\
+    B_{jk}^A(x) &:= \partial_j A_k(x) - \partial_k A_j(x) && \text{(magnetic field tensor)}, \\
+    \mathcal{E}_A(f) &:= \int_{\R^n} \sum_{j=1}^n \abs{\Pi_j^A f(x)}^2\mathop{}\!dx && \text{(magnetic kinetic energy)}.
+  \end{align*}
+\end{botgedef}
+\vspace{0.1cm}
+{\footnotesize
+\textbf{Check the familiar special cases:}
+When \( A \equiv 0 \), \( \Pi_j^0 = -i\partial_j \) is ordinary momentum and \( \mathcal{E}_0(f) = \int \abs{\nabla f}^2 \) is the usual Dirichlet energy.
+The field tensor is automatically skew-symmetric (\( B_{jk}^A = -B_{kj}^A \), \( B_{jj}^A = 0 \)): in \( \R^3 \) its three independent entries form \( \mathbf{B} = \nabla \times A \), and in \( \R^2 \) a single scalar \( B_{01}^A = \partial_0 A_1 - \partial_1 A_0 \) tells the entire story.
+}
+\botgenote{Minimal coupling replaces ordinary momentum by the covariant derivative and defines the curvature tensor.}
+\end{frame}
+
+%% Slide 5: Gauge Covariance
+\begin{frame}{Gauge Covariance: Fixing Local Phase Symmetry}{Act II\@: The \( U(1) \) Transformation}
+{\footnotesize
+Now apply the exact same position-dependent phase shift \( (G_\varphi f)(x) := e^{i\varphi(x)} f(x) \) that broke ordinary momentum—while simultaneously shifting the vector potential by the gradient \( A \mapsto A + \nabla\varphi \).
+Watch the two extra terms annihilate each other!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Gauge Covariance of Covariant Momentum}{magneticMom\_gauge\_covariant}
+  Let \( \varphi : \R^n \to \R \) and \( f : \R^n \to \C \) be differentiable at \( x \). Then
+  \[
+    \Pi_j^{A + \nabla\varphi}(G_\varphi f)(x) = e^{i\varphi(x)}\,\Pi_j^A f(x).
+  \]
+\end{botgetheorem}
+\vspace{0.1cm}
+{\footnotesize
+\textbf{Two-line proof:} Apply the product rule to \( e^{i\varphi} f \):
+\begin{align*}
+  -i\partial_j(e^{i\varphi} f) - (A_j + \partial_j\varphi) e^{i\varphi} f
+  &= e^{i\varphi}\bigl(-i\partial_j f + (\partial_j\varphi) f - A_j f - (\partial_j\varphi) f\bigr) \\
+  &= e^{i\varphi}\,\Pi_j^A f.
+\end{align*}
+Because \( \abs{e^{i\varphi(x)}} = 1 \) everywhere, taking absolute values immediately gives pointwise invariance \( \abs{\Pi_j^{A+\nabla\varphi}(G_\varphi f)(x)} = \abs{\Pi_j^A f(x)} \), and integrating gives global energy invariance \( \mathcal{E}_{A+\nabla\varphi}(G_\varphi f) = \mathcal{E}_A(f) \)!
+}
+\botgenote{Shifting the vector potential by the gradient of phi cancels the derivative of the local phase.}
+\end{frame}
+
+%% Slide 6: Curvature Invariance & Commutator
+\begin{frame}{Curvature Invariance and Noncommuting Momenta}{Act II\@: Why Magnetic Fields Quantize}
+{\footnotesize
+Ordinary partial derivatives always commute: \( [\partial_j, \partial_k] = 0 \).
+Magnetic momenta do \emph{not}, and their failure to commute is literally the magnetic field!
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Field Gauge Invariance}{magneticField\_gauge\_invariant}
+      If \( A \) is differentiable and \( \varphi \in C^2 \) at \( x \), then
+      \[
+        B_{jk}^{A + \nabla\varphi}(x) = B_{jk}^A(x).
+      \]
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    \textbf{Why:} The shift adds \( \partial_j\partial_k\varphi - \partial_k\partial_j\varphi \), which vanishes by Clairaut's symmetry of mixed second partial derivatives!
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Magnetic Commutator}{magneticMom\_commutator}
+      If \( A \) is differentiable and \( f \in C^2 \) at \( x \), then
+      \[
+        \bigl(\Pi_j^A \Pi_k^A - \Pi_k^A \Pi_j^A\bigr) f(x) = i B_{jk}^A(x)\, f(x).
+      \]
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    \textbf{Why:} Mixed partials of \( f \) cancel, first-derivative cross terms \( i A_k \partial_j f + i A_j \partial_k f \) cancel, and \( A_j A_k - A_k A_j = 0 \).
+    Only \( i(\partial_j A_k - \partial_k A_j) f \) survives!
+    }
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{Preview of Lecture~8:} When \( B_{01}^A(x) = B \) is constant in \( \R^2 \), the identity \( [\Pi_0^A, \Pi_1^A] = iB \) turns the two kinetic momenta into a canonical conjugate pair—just like position and momentum—forcing the entire energy spectrum to shatter into discrete \textbf{Landau levels}!
+}
+\botgenote{The commutator of covariant momenta equals i times the magnetic field tensor.}
+\end{frame}
+
+%% Slide 7: Aharonov-Bohm Solenoid + TikZ Diagram
+\begin{frame}{The Aharonov\textendash{}Bohm Flat Solenoid}{Act II\@: Topology Beats Local Curvature}
+{\scriptsize
+Squeeze a magnetic flux \( \Phi \in \R \) into the origin of \( \R^2 \) via
+\( A_\Phi(x_0, x_1) := \frac{\Phi}{2\pi(x_0^2 + x_1^2)}\,(-x_1, x_0) \) (\( x \neq 0 \))—purely tangential, decaying like \( 1/r \)!
+}\par\vspace{0.05cm}
+\begin{columns}[T]
+  \begin{column}{0.44\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.80, transform shape]
+      \fill[BotgeWarn, opacity=0.22] (0,0) circle (0.36cm);
+      \draw[BotgeWarn, line width=0.95pt] (0,0) circle (0.36cm);
+      \node[font=\scriptsize, text=BotgeWarn] at (0,0) {\( \Phi \)};
+      \draw[BotgeAccent, line width=1.05pt, ->] (1.65, 0) arc (0:355:1.65cm);
+      \node[above, font=\scriptsize, text=BotgeAccent] at (0, 1.72) {\( \gamma_R(\theta) = R(\cos\theta, \sin\theta) \)};
+      \draw[->, draw=BotgeMark, line width=0.95pt] (1.17, 1.17) -- (0.67, 1.67);
+      \node[right, font=\tiny, text=BotgeMark] at (1.18, 1.48) {\( A_\Phi \)};
+      \node[font=\scriptsize, text=BotgeMuted, align=center] at (0, -2.05) {Everywhere outside origin:\\\( B_{01}^{A_\Phi}(x) = 0 \) identically!};
+      \node[font=\tiny, text=BotgeFg] at (0, -0.82) {\( \oint_{\gamma_R} A_\Phi \cdot dr = \Phi \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.53\textwidth}
+    \begin{botgetheorem}{Flat Solenoid with Exact Flux}{aharonov\_bohm\_circulation}
+      \begin{enumerate}\setlength{\itemsep}{3pt}
+        \item For every \( x \in \R^2 \setminus \lbrace 0 \rbrace \), \( B_{01}^{A_\Phi}(x) = 0 \) identically (\texttt{aharonov\_bohm\_flat}).
+        \item For every radius \( R > 0 \) and circle \( \gamma_R(\theta) = R(\cos\theta, \sin\theta) \),
+        \[
+          \int_0^{2\pi} \ip{A_\Phi(\gamma_R(\theta))}{\gamma_R'(\theta)}\mathop{}\!d\theta = \Phi.
+        \]
+      \end{enumerate}
+    \end{botgetheorem}
+    \vspace{0.06cm}
+    {\footnotesize
+    Along \( \gamma_R \), the integrand is the constant \( \Phi/(2\pi) \), completely independent of \( R \).
+    So on the punctured plane \( \R^2 \setminus \lbrace 0 \rbrace \), \( A_\Phi \) is locally pure gauge—yet globally pure gauge \emph{only} when \( \Phi \in 2\pi\Z \)!
+    }
+  \end{column}
+\end{columns}
+\botgenote{The solenoid field vanishes everywhere outside the origin while every enclosing circle recovers flux Phi.}
+\end{frame}
+
+%% Slide 8: Regularized Modulus
+\begin{frame}{Avoiding the Nodal Singularity of \texorpdfstring{\( \abs{f} \)}{|f|}}{Act III\@: Setting Up Diamagnetism}
+{\footnotesize
+Next comes one of the most useful inequalities in mathematical physics: \textbf{adding a magnetic field can never lower the ground-state energy} of a spinless particle.
+In symbols, we want to compare \( \abs{\nabla \abs{f}(x)} \) with \( \abs{\Pi^A f(x)} \).
+There is just one tiny calculus snag: the absolute value \( \abs{f(x)} \) has a sharp corner where \( f(x) = 0 \), so its derivative does not classically exist on the nodal set!
+}\par\vspace{0.12cm}
+\begin{botgedef}{Smooth Regularized Modulus (\texttt{regAbs})}
+  For any parameter \( \varepsilon > 0 \) and complex wavefunction \( f : \R^n \to \C \), define
+  \[
+    \abs{f}_\varepsilon(x) := \sqrt{\abs{f(x)}^2 + \varepsilon^2} - \varepsilon.
+  \]
+\end{botgedef}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Check the three properties that make this regularization effortless:}
+\begin{enumerate}\setlength{\itemsep}{2.5pt}
+  \item \textbf{Tight sandwich:} \( 0 \le \abs{f}_\varepsilon(x) \le \abs{f(x)} \) everywhere (since \( \sqrt{u^2 + \varepsilon^2} \le u + \varepsilon \)).
+  \item \textbf{Uniform convergence:} \( \abs{f(x)} - \abs{f}_\varepsilon(x) \le \varepsilon \), so \( \abs{f}_\varepsilon \to \abs{f} \) uniformly as \( \varepsilon \downarrow 0 \).
+  \item \textbf{Smooth everywhere:} Because \( \abs{f(x)}^2 + \varepsilon^2 \ge \varepsilon^2 > 0 \), the chain rule always works and yields
+  \[
+    \partial_j \abs{f}_\varepsilon(x)
+    = \frac{\operatorname{Re}\bigl(\overline{f(x)}\,\partial_j f(x)\bigr)}{\sqrt{\abs{f(x)}^2 + \varepsilon^2}}.
+  \]
+\end{enumerate}
+}
+\botgenote{Adding epsilon squared inside the square root keeps the regularized modulus smooth on the zero set of f.}
+\end{frame}
+
+%% Slide 9: Pointwise & Integrated Diamagnetic Inequality
+\begin{frame}{The Regularized Diamagnetic Inequality}{Act III\@: Why \( A \) Vanishes Inside the Real Part}
+{\footnotesize
+Watch how the vector potential \( A_j(x) \) miraculously drops out of the numerator of \( \partial_j \abs{f}_\varepsilon(x) \)!
+Rewrite \( \partial_j f = i(\Pi_j^A f + A_j f) \).
+When you multiply by \( \overline{f} \) and take the real part, the magnetic term is
+\[
+  \operatorname{Re}\bigl(\overline{f(x)}\, i A_j(x) f(x)\bigr)
+  = A_j(x)\,\abs{f(x)}^2 \operatorname{Re}(i) = 0,
+\]
+purely because \( A_j(x) \) is \textbf{real-valued}!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Pointwise \& Integrated Diamagnetic Inequality}{diamagnetic\_integrated\_reg}
+  For any real vector potential \( A : \R^n \to \R^n \), \( \varepsilon > 0 \), and differentiable \( f : \R^n \to \C \):
+  \[
+    \abs{\partial_j \abs{f}_\varepsilon(x)} \le \abs{\Pi_j^A f(x)}
+    \qquad (\forall x \in \R^n,\ j = 1, \dots, n).
+  \]
+  Consequently, whenever both sides are integrable,
+  \[
+    \int_{\R^n} \sum_{j=1}^n {\bigl(\partial_j \abs{f}_\varepsilon(x)\bigr)}^2\mathop{}\!dx
+    \le \mathcal{E}_A(f).
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Finishing line:} After dropping \( A_j \), Cauchy\textendash{}Schwarz gives
+\( \abs{\operatorname{Re}(\overline{f}\, i\Pi_j^A f)} \le \abs{f}\,\abs{\Pi_j^A f} \le \sqrt{\abs{f}^2 + \varepsilon^2}\,\abs{\Pi_j^A f} \).
+The square root cancels the denominator completely!
+}
+\botgenote{Real-valuedness kills the magnetic term inside the real part, proving that magnetic fields raise kinetic energy.}
+\end{frame}
+
+%% Slide 10: Peierls-Trotter Heat Kernel & Single Step
+\begin{frame}{Euclidean Heat Kernel and Peierls\textendash{}Trotter Steps}{Act III\@: Imaginary-Time Picture}
+{\footnotesize
+Diamagnetism also has a gorgeous \emph{semigroup} version due to Kato and Simon: the imaginary-time heat kernel \( e^{-t H_A} \) is pointwise dominated in modulus by the free heat kernel \( e^{-t H_0} \).
+In the Feynman\textendash{}Kac\textendash{}It\^o path integral, a magnetic field contributes only a pure unit-modulus phase \( e^{i\Phi(x,y)} \) (the \emph{Peierls phase}) along each discrete jump from \( y \) to \( x \).
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Peierls\textendash{}Trotter Step}
+      With \( K_t(z) := {(4\pi t)}^{-n/2} e^{-\abs{z}^2/(4t)} > 0 \), real phase \( \Phi \), and potential \( V \):
+      \begin{align*}
+        &(\mathcal{T}_{t,\Phi,V}\psi)(x) \\
+        &:= e^{-tV(x)}\!\int_{\R^n}\! e^{i\Phi(x,y)} K_t(x - y)\psi(y)\mathop{}\!dy.
+      \end{align*}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Free Trotter Step}
+      For nonnegative real \( g : \R^n \to \R \), drop the phase factor completely:
+      \begin{align*}
+        &(\mathcal{T}_{t,V}^{(0)} g)(x) \\
+        &:= e^{-tV(x)}\!\int_{\R^n}\! K_t(x - y) g(y)\mathop{}\!dy.
+      \end{align*}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+\begin{botgetheorem}{Single-Step Domination}{peierlsTrotterStep\_norm\_le}
+  If \( \abs{\psi(y)} \le g(y) \) for all \( y \) (with \( \psi, \Phi(x, \cdot) \) measurable and \( K_t(x-\cdot)g \) integrable), then
+  \[
+    \abs{(\mathcal{T}_{t,\Phi,V}\psi)(x)} \le (\mathcal{T}_{t,V}^{(0)} g)(x).
+  \]
+\end{botgetheorem}
+\botgenote{The Peierls phase has unit modulus and disappears inside the Bochner triangle inequality.}
+\end{frame}
+
+%% Slide 11: Iterated Trotter Domination
+\begin{frame}{Iterated Peierls\textendash{}Trotter Semigroup Domination}{Act III\@: All Imaginary Times}
+{\footnotesize
+One step is just the triangle inequality.
+What makes it powerful is that the domination inequality propagates cleanly across \emph{arbitrarily many steps} \( m \in \N \), because the heat kernel \( K_t \) is strictly positive and integrates to exactly \( 1 \)!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Iterated Semigroup Domination}{peierlsTrotter\_iter\_domination}
+  Suppose \( \Phi \) is jointly measurable, \( V \) is measurable and bounded below by \( -V_0 \), and \( \psi, g \) are measurable with \( 0 \le \abs{\psi(x)} \le g(x) \le C \) everywhere.
+  Then for every step count \( m \in \N \) and every \( x \in \R^n \):
+  \[
+    \abs{\bigl(\mathcal{T}_{t,\Phi,V}^m \psi\bigr)(x)}
+    \le \bigl({(\mathcal{T}_{t,V}^{(0)})}^m g\bigr)(x)
+    \le e^{m t V_0}\, C.
+  \]
+\end{botgetheorem}
+\vspace{0.1cm}
+{\footnotesize
+\textbf{Why induction stays completely painless:}
+At step \( m \to m + 1 \), we carry four invariants simultaneously: measurability, pointwise domination \( \abs{\mathcal{T}^m \psi} \le {(\mathcal{T}^{(0)})}^m g \), nonnegativity of the free iterate, and the uniform ceiling \( e^{mtV_0} C \).
+Notice the total imaginary time is \( s = m t \), so the upper bound \( e^{s V_0} C \) matches the exact ground-state growth rate \( e^{-s \inf V} \)!
+}
+\botgenote{Induction across m Trotter steps yields the discrete Feynman-Kac-Ito domination bound.}
+\end{frame}
+
+%% Slide 12: Lean 4 Spotlight & Lookahead
+\begin{frame}{Lean 4 Spotlight and Next Steps}{Act IV\@: Formalization Craft}
+\begin{botgelean}{Zero-Backdoor Audit (\texttt{thm:q3-magnetic-diamagnetic})}
+  Every gauge, solenoid, diamagnetic, and Peierls\textendash{}Trotter lemma in \texttt{BotgeQuantum3Lean.Magnetic} compiles with zero \texttt{sorry}, passes \texttt{leanchecker}, and uses only \texttt{[propext, Classical.choice, Quot.sound]}.
+\end{botgelean}
+\vspace{0.08cm}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.Magnetic.*})} & \textbf{Result} \\
+\midrule
+\texttt{MagneticLaplacian.magneticMom\_gauge\_covariant} & \( \Pi_j^{A+\nabla\varphi}(G_\varphi f) = e^{i\varphi}\Pi_j^A f \) \\
+\texttt{MagneticLaplacian.magneticMom\_commutator} & \( [\Pi_j^A, \Pi_k^A] f = i B_{jk}^A f \) \\
+\texttt{MagneticLaplacian.aharonov\_bohm\_circulation} & Flat solenoid with exact flux \( \Phi \) \\
+\texttt{Diamagnetic.diamagnetic\_integrated\_reg} & \( \int \abs{\nabla\abs{f}_\varepsilon}^2 \le \mathcal{E}_A(f) \) \\
+\texttt{Diamagnetic.thm\_magnetic\_diamagnetic} & Capstone (\texttt{thm:q3-magnetic-diamagnetic}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Next (Lecture 8):} Specialize to a \emph{constant} magnetic field \( B > 0 \) in the plane \( \R^2 \).
+The commutator \( [\Pi_0^A, \Pi_1^A] = iB \) instantly builds a harmonic-oscillator ladder, collapsing the continuous plane spectrum into infinitely degenerate \textbf{Landau levels} \( (2k + 1)B \) and revealing \textbf{Zak flux quantization}!
+}
+\botgenote{Summary of verified declarations for Lecture 7 and preview of Landau levels.}
+\end{frame}
+
+\end{document}

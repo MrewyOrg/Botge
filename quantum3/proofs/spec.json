@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "required_theorems": [
+    "BotgeQuantum3Lean.Scattering.thm_wave_operators_cook",
+    "BotgeQuantum3Lean.Scattering.thm_kato_rosenblum_pearson",
+    "BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap",
+    "BotgeQuantum3Lean.Scattering.thm_enss_phase_space",
+    "BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt",
+    "BotgeQuantum3Lean.ManyBody.thm_ims_hvz",
+    "BotgeQuantum3Lean.ManyBody.thm_thomas_fermi",
+    "BotgeQuantum3Lean.ManyBody.thm_stability_of_matter",
+    "BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic",
+    "BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations",
+    "BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures",
+    "BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance",
+    "BotgeQuantum3Lean.Nonlinear.thm_nls_wellposedness",
+    "BotgeQuantum3Lean.Nonlinear.thm_nls_conservation_virial",
+    "BotgeQuantum3Lean.Nonlinear.thm_hartree_mean_field",
+    "BotgeQuantum3Lean.Nonlinear.thm_quantum_ergodicity"
+  ],
+  "theorems": [
+    {
+      "tex": "thm:q3-wave-operators-cook",
+      "lean": "BotgeQuantum3Lean.Scattering.thm_wave_operators_cook"
+    },
+    {
+      "tex": "thm:q3-kato-rosenblum-pearson",
+      "lean": "BotgeQuantum3Lean.Scattering.thm_kato_rosenblum_pearson"
+    },
+    {
+      "tex": "thm:q3-mourre-virial-lap",
+      "lean": "BotgeQuantum3Lean.Scattering.thm_mourre_virial_lap"
+    },
+    {
+      "tex": "thm:q3-enss-phase-space",
+      "lean": "BotgeQuantum3Lean.Scattering.thm_enss_phase_space"
+    },
+    {
+      "tex": "thm:q3-fermionic-fock-lt",
+      "lean": "BotgeQuantum3Lean.ManyBody.thm_fermionic_fock_lt"
+    },
+    { "tex": "thm:q3-ims-hvz", "lean": "BotgeQuantum3Lean.ManyBody.thm_ims_hvz" },
+    { "tex": "thm:q3-thomas-fermi", "lean": "BotgeQuantum3Lean.ManyBody.thm_thomas_fermi" },
+    {
+      "tex": "thm:q3-stability-of-matter",
+      "lean": "BotgeQuantum3Lean.ManyBody.thm_stability_of_matter"
+    },
+    {
+      "tex": "thm:q3-magnetic-diamagnetic",
+      "lean": "BotgeQuantum3Lean.Magnetic.thm_magnetic_diamagnetic"
+    },
+    {
+      "tex": "thm:q3-landau-magnetic-translations",
+      "lean": "BotgeQuantum3Lean.Magnetic.thm_landau_magnetic_translations"
+    },
+    {
+      "tex": "thm:q3-semiclassical-measures",
+      "lean": "BotgeQuantum3Lean.Magnetic.thm_semiclassical_measures"
+    },
+    {
+      "tex": "thm:q3-defect-measure-invariance",
+      "lean": "BotgeQuantum3Lean.Magnetic.thm_defect_measure_invariance"
+    },
+    {
+      "tex": "thm:q3-nls-wellposedness",
+      "lean": "BotgeQuantum3Lean.Nonlinear.thm_nls_wellposedness"
+    },
+    {
+      "tex": "thm:q3-nls-conservation-virial",
+      "lean": "BotgeQuantum3Lean.Nonlinear.thm_nls_conservation_virial"
+    },
+    {
+      "tex": "thm:q3-hartree-mean-field",
+      "lean": "BotgeQuantum3Lean.Nonlinear.thm_hartree_mean_field"
+    },
+    {
+      "tex": "thm:q3-quantum-ergodicity",
+      "lean": "BotgeQuantum3Lean.Nonlinear.thm_quantum_ergodicity"
+    }
+  ]
+}

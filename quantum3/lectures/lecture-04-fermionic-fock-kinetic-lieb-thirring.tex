@@ -1,0 +1,456 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 4 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 4: Fermionic Fock Space, CAR Algebra, and Kinetic Lieb-Thirring},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 4 covering finite-mode fermionic Fock space, Jordan-Wigner creation and annihilation operators, CAR algebra, Pauli exclusion density-matrix bounds, Slater determinants, and the unconditional 3D kinetic Lieb-Thirring inequality in Lean 4},%
+  pdfkeywords={fermionic Fock space, CAR algebra, Jordan-Wigner, Pauli exclusion, Slater determinant, kinetic Lieb-Thirring, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Fermionic Fock Space, CAR Algebra,\\and Kinetic Lieb\textendash{}Thirring}
+\subtitle{Lecture 4 of 14 \textemdash{} Pauli Exclusion as an Analytic Energy Principle}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Lecture 4 opens Part II by turning the Pauli exclusion principle into a kinetic energy lower bound.}
+\end{frame}
+
+%% Slide 2: Part II Roadmap
+\begin{frame}{Part II Roadmap: Why Ordinary Matter Does Not Collapse}{Introduction}
+{\footnotesize
+A single hydrogen atom cannot collapse because the uncertainty principle costs kinetic energy when an electron squeezes too close to a proton.
+Yet put \( 10^{23} \) electrons and \( 10^{23} \) nuclei together in a glass of water, and something astonishing happens:
+the total energy stays bounded below by \(-C(N + K)\), not \(-C N^{7/5}\) or \(-C N^3\).
+Part~II proves this miracle in three self-contained lectures, and every step rests on \textbf{fermionic antisymmetry}.
+}\par\vspace{0.14cm}
+\begin{center}
+\begin{tikzpicture}[
+  scale=0.95, transform shape,
+  box/.style={draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.75pt, minimum height=1.22cm, text width=3.2cm, align=center, font=\scriptsize, inner sep=4pt},
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[box, draw=BotgeAccent, line width=1.1pt] (l4) at (0,0) {\textbf{\textcolor{BotgeAccent}{L4 \textperiodcentered{} Today}}\\Fermionic Fock space,\\Jordan\textendash{}Wigner CAR\@,\\\( 0 \le \gamma \le I \) \& kinetic LT};
+  \node[box] (l5) at (4.1,0) {\textbf{\textcolor{BotgeAccent}{L5 \textperiodcentered{} Next}}\\IMS localization, HVZ\\thresholds, Gaussian \( 1/r \)\\\& Thomas\textendash{}Fermi theory};
+  \node[box] (l6) at (8.2,0) {\textbf{\textcolor{BotgeAccent}{L6 \textperiodcentered{} Finale}}\\Onsager splitting,\\Teller no-binding \&\\stability of matter};
+  \draw[arr] (l4) -- (l5);
+  \draw[arr] (l5) -- (l6);
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+\begin{botgebridge}{From Book Two to Part II}
+  In Book~Two we proved the potential Lieb\textendash{}Thirring bound: the sum of negative eigenvalues of \( -\Delta - V \) in \( \R^3 \) is at most \( L_1 \int V^{5/2} \).
+  Today we combine Pauli exclusion with Legendre duality to flip that statement into an \emph{unconditional lower bound on the kinetic energy of \( N \) fermions}: \( T \ge K_{\mathrm{LT}} \int \rho^{5/3} \).
+\end{botgebridge}
+\botgenote{Roadmap connecting fermionic anticommutation relations to the stability of ordinary matter.}
+\end{frame}
+
+%% Slide 3: Failure Mode
+\begin{frame}{Why Naive Many-Body Bounds Fail}{Act I\@: Motivation \& Failure Mode}
+{\footnotesize
+Before introducing a single sign factor, ask yourself why Pauli exclusion is not just a cute counting rule from freshman chemistry.
+Suppose you ignore antisymmetry and let \( N \) charged particles share a single orbital \( \varphi(x) \) squeezed to radius \( R \).
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Bosons Pile Up and Collapse}
+      If all \( N \) particles sit in the same normalized state \( \varphi \), their density is \( \rho(x) = N \abs{\varphi(x)}^2 \).
+      Their kinetic energy grows only linearly, \( T = N \int \abs{\nabla\varphi}^2 \sim N R^{-2} \), while their mutual attraction scales like \( N^2 R^{-1} \).
+      Even with electron\textendash{}electron repulsion accounted for, Dyson (1967) showed that charged bosons implode with energy \( E(N) \le -c N^{7/5} \).
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Unbounded Ladder Operators Hurt}
+      For bosons, \( [b, b^*] = I \) forces \( \norm{b^* \psi_k} = \sqrt{k+1}\,\norm{\psi_k} \): there is no uniform upper bound on how many particles crowd into one mode.
+      Worse, naive tensor products \( {L^2(\R^3)}^{\otimes N} \) bury antisymmetry inside permutations instead of exposing the clean operator inequality \( 0 \le \gamma \le I \).
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{Today's cure:} Encode Pauli exclusion algebraically via anticommuting operators on a finite-dimensional hypercube \( {\lbrace 0, 1 \rbrace}^m \), watch their operator norms collapse to at most \( 1 \), and let Legendre duality convert the Book~Two Lieb\textendash{}Thirring inequality into the superlinear kinetic cost \( \int \rho^{5/3} \).
+}
+\botgenote{Without Pauli exclusion, identical particles crowd into a single orbital and matter collapses.}
+\end{frame}
+
+%% Slide 4: Concrete Fermionic Fock Space
+\begin{frame}{Finite-Mode Fermionic Fock Space}{Act I\@: Occupation Numbers}
+{\footnotesize
+Think of \( m \) available quantum states (say, spin-orbitals in a finite box) as \( m \) light switches arranged in a row.
+A fermion cannot share a switch with another fermion, so each switch is either \textbf{off} (\( 0 \)) or \textbf{on} (\( 1 \)).
+The basis of the many-body Hilbert space is literally the set of all \( 2^m \) binary strings!
+}\par\vspace{0.12cm}
+\begin{botgedef}{Concrete \( m \)-Mode Fermionic Fock Space (\texttt{FermionFock m})}
+  For \( m \in \N \), define the finite-dimensional complex Hilbert space
+  \[
+    \cF_-(m) := \ell^2({\{0, 1\}}^m, \C), \qquad \dim_{\C} \cF_-(m) = 2^m.
+  \]
+  An occupation vector \( n : \{0,\dots,m-1\} \to \{0,1\} \) records whether each mode is empty or occupied.
+  The \emph{vacuum} \( \Omega = \mathbf{e}_0 \) has \( n_k = 0 \) for all \( k \).
+  To enforce antisymmetry when two particles hop past each other, attach the \emph{Jordan\textendash{}Wigner sign}
+  \[
+    s_j(n) := {(-1)}^{\operatorname{card}(\lbrace k < j \,:\, n_k = 1 \rbrace)} \in \{-1, +1\}.
+  \]
+\end{botgedef}
+\vspace{0.1cm}
+{\footnotesize
+\textbf{Why this representation is a gift:} Every single basis check becomes finite arithmetic on bits.
+Notice the three properties of \( s_j(n) \) that carry the entire lecture:
+(1)~\( {s_j(n)}^2 = 1 \), (2)~\( \overline{s_j(n)} = s_j(n) \) because it is real, and (3)~flipping any bit \( k \ge j \) leaves \( s_j(n) \) completely untouched, while flipping any bit \( k < j \) flips its sign!
+}
+\botgenote{Occupation vectors on the binary hypercube encode the exclusion principle with Jordan-Wigner signs.}
+\end{frame}
+
+%% Slide 5: Worked Example — 2-Mode Jordan-Wigner Sign Table
+\begin{frame}{Worked Example: Two-Mode Jordan\textendash{}Wigner Signs}{Act I\@: Feeling the Minus Sign}
+{\footnotesize
+Abstract sign factors feel mysterious until you compute a tiny example by hand.
+Take \( m = 2 \): there are only four basis states \( \lvert n_0 n_1 \rangle \in \lbrace \lvert 00\rangle, \lvert 10\rangle, \lvert 01\rangle, \lvert 11\rangle \rbrace \).
+Watch what happens when you count occupied modes strictly to the left of \( j \).
+}\par\vspace{0.14cm}
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+\textbf{State} \( \lvert n_0 n_1\rangle \) & \( s_0(n) \) & \( s_1(n) \) & \( a_0^* \lvert n\rangle \) & \( a_1^* \lvert n\rangle \) & \textbf{Why?} \\
+\midrule
+\( \lvert 00\rangle \) & \( +1 \) & \( +1 \) & \( +\lvert 10\rangle \) & \( +\lvert 01\rangle \) & No occupied mode left of \( j \) \\
+\( \lvert 10\rangle \) & \( +1 \) & \( -1 \) & \( 0 \) & \( -\lvert 11\rangle \) & Mode \( 0 \) is occupied left of \( 1 \) \\
+\( \lvert 01\rangle \) & \( +1 \) & \( +1 \) & \( +\lvert 11\rangle \) & \( 0 \) & Mode \( 0 \) is empty left of \( 1 \) \\
+\( \lvert 11\rangle \) & \( +1 \) & \( -1 \) & \( 0 \) & \( 0 \) & Both switches already on \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.12cm}
+\begin{botgedef}{Watch Anticommutation Happen in Real Time}
+  Start at the vacuum \( \lvert 00\rangle \) and create particles in both orders:
+  \[
+    a_0^* a_1^* \lvert 00\rangle = a_0^* \lvert 01\rangle = +\lvert 11\rangle,
+    \qquad
+    a_1^* a_0^* \lvert 00\rangle = a_1^* \lvert 10\rangle = -\lvert 11\rangle.
+  \]
+  Adding them gives \( (a_0^* a_1^* + a_1^* a_0^*) \lvert 00\rangle = 0 \).
+  And trying to put two particles in mode \( 0 \) gives \( a_0^* a_0^* \lvert 00\rangle = a_0^* \lvert 10\rangle = 0 \)!
+\end{botgedef}
+\botgenote{A four-state sign table shows directly how Jordan-Wigner signs enforce anticommutation.}
+\end{frame}
+
+%% Slide 6: Creation, Annihilation & Exact Adjointness
+\begin{frame}{Creation, Annihilation, and Exact Adjointness}{Act II\@: Operator Building Blocks}
+{\footnotesize
+Now generalize that table to arbitrary \( m \).
+An annihilation operator \( a_j \) removes a fermion from mode \( j \) (so acting on a vector \( \Psi \), its coefficient at configuration \( n \) reads the coefficient at \( n^{(j \mapsto 1)} \) whenever \( n_j = 0 \)).
+Its partner \( a_j^* \) inserts a fermion into mode \( j \) (so at \( n \) it reads \( n^{(j \mapsto 0)} \) whenever \( n_j = 1 \)).
+}\par\vspace{0.12cm}
+\begin{align*}
+  (a_j \Psi)(n) &= \begin{cases} s_j(n)\,\Psi(n^{(j\mapsto 1)}) & n_j = 0, \\ 0 & n_j = 1, \end{cases}
+  &
+  (a_j^* \Psi)(n) &= \begin{cases} s_j(n)\,\Psi(n^{(j\mapsto 0)}) & n_j = 1, \\ 0 & n_j = 0. \end{cases}
+\end{align*}
+\vspace{0.08cm}
+\begin{botgetheorem}{Exact Hilbert-Space Adjoint}{create\_eq\_adjoint\_annihilate}
+  For every \( m \in \N \) and every mode \( j \in \{0,\dots,m-1\} \), the operator \( a_j^* \) is the exact Hilbert-space adjoint \( a_j^\dagger \) on \( \cF_-(m) \):
+  \[
+    \ip{\Phi}{a_j^* \Psi} = \ip{a_j \Phi}{\Psi} \qquad (\forall \Phi, \Psi \in \cF_-(m)).
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Proof idea:} Reindex the finite sum over \( {\lbrace 0, 1 \rbrace}^m \) using the bit-flip involution \( \tau_j(n) = n^{(j \mapsto 1 - n_j)} \).
+It swaps the subsets \( \lbrace n_j = 1 \rbrace \) and \( \lbrace n_j = 0 \rbrace \), and because \( s_j \) only counts bits \emph{strictly less than} \( j \), we have \( s_j(\tau_j(n)) = s_j(n) = \overline{s_j(n)} \).
+The two sums match term by term!
+}
+\botgenote{Bit-flip involution and bit-j independence of the sign factor prove exact adjointness.}
+\end{frame}
+
+%% Slide 7: Exact CAR Algebra
+\begin{frame}{The Canonical Anticommutation Relations (CAR)}{Act II\@: Algebraic Core}
+{\footnotesize
+The defining algebra of fermions is not just a postulate—in the occupation representation it is a theorem proved by a clean three-case split on \( (j, k) \).
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Canonical Anticommutation Relations}{car\_anticomm}
+  For all modes \( j, k \in \{0, \dots, m - 1\} \) in \( \cF_-(m) \):
+  \[
+    \{a_j, a_k\} = 0, \qquad \{a_j^*, a_k^*\} = 0, \qquad \{a_j, a_k^*\} = \delta_{jk} I,
+  \]
+  where \( \{A, B\} := AB + BA \). In particular, both operators are nilpotent: \( a_j^2 = 0 \) and \( {(a_j^*)}^2 = 0 \).
+\end{botgetheorem}
+\vspace{0.1cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    {\footnotesize
+    \textbf{Case \( j < k \) in \( \{a_j, a_k\} = 0 \):}\\
+    Evaluate on \( n \) with \( n_j = n_k = 0 \).
+    In \( a_j a_k \), \( a_k \) passes mode \( j \) while \( n_j = 1 \), picking up the flipped sign \( -s_k(n) \), whereas \( a_j \) does not see mode \( k \).
+    In \( a_k a_j \), \( a_k \) passes mode \( j \) while \( n_j = 0 \), picking up \( +s_k(n) \).
+    Their sum is identically zero.
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    {\footnotesize
+    \textbf{Diagonal \( j = k \) and adjoints:}\\
+    In \( a_j a_j^* + a_j^* a_j \), exactly one of the two terms survives on each \( n \) (depending on whether \( n_j = 0 \) or \( n_j = 1 \)), and \( {s_j(n)}^2 = 1 \) gives \( \Psi(n) \).
+    Finally, taking Hilbert-space adjoints of \( \{a_k, a_j\} = 0 \) immediately yields \( \{a_j^*, a_k^*\} = 0 \) with zero extra sign bookkeeping!
+    }
+  \end{column}
+\end{columns}
+\botgenote{The three cases of comparing j and k prove the full canonical anticommutation relations.}
+\end{frame}
+
+%% Slide 8: Contraction Bounds & Number Operator
+\begin{frame}{Uniform Contraction Bounds and Particle Number}{Act II\@: Why Fermions Stay Bounded}
+{\footnotesize
+Here is the exact algebraic moment where fermions leave bosons in the dust.
+Substitute \( j = k \) into \( \{a_j, a_j^*\} = I \), take the inner product with any state \( \Psi \), and watch the adjoint property turn the left-hand side into a \emph{sum of two squared norms}.
+}\par\vspace{0.12cm}
+\[
+  \norm{a_j \Psi}^2 + \norm{a_j^* \Psi}^2
+  = \operatorname{Re}\ip{\Psi}{(a_j^* a_j + a_j a_j^*)\Psi}
+  = \operatorname{Re}\ip{\Psi}{\Psi}
+  = \norm{\Psi}^2.
+\]
+\vspace{0.08cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Uniform Norm Bound (\texttt{norm\_annihilate\_le\_one})}
+      Because both terms on the left are nonnegative, dropping either one gives
+      \[
+        \norm{a_j} \le 1 \qquad \text{and} \qquad \norm{a_j^*} \le 1
+      \]
+      uniformly in \( m \) and \( j \).
+      Fermionic field operators are \emph{bounded contractions}, never unbounded!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Number Operator (\texttt{numberOp\_apply})}
+      Define \( N := \sum_{j=0}^{m-1} a_j^* a_j \).
+      Each term checks whether bit \( j \) is set, so every basis vector \( n \) is an exact eigenvector:
+      \[
+        (N\Psi)(n) = \operatorname{card}(\lbrace j : n_j = 1 \rbrace)\,\Psi(n).
+      \]
+      In particular, \( 0 \le N \le m I \) on \( \cF_-(m) \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{The diagonal CAR identity turns into a sum of squared norms, bounding ladder operators by one.}
+\end{frame}
+
+%% Slide 9: Smeared Operators & One-Body Density Matrix
+\begin{frame}{One-Body Density Matrix and Pauli Bound}{Act II\@: Operator Inequality \texorpdfstring{\( 0 \le \gamma \le I \)}{0 <= gamma <= I}}
+{\footnotesize
+Suppose you rotate your single-particle basis by picking any vector \( v \in \C^m \).
+Pauli exclusion must hold in \emph{every} orthonormal basis, not just the coordinate switches we started with.
+Form the smeared operators \( a(v) := \sum_{j=0}^{m-1} \overline{v_j}\,a_j \) and \( a^*(v) := \sum_{j=0}^{m-1} v_j\,a_j^* = {a(v)}^\dagger \).
+Notice that \( \{a(v), a^*(v)\} = \sum_{j,k} \overline{v_j} v_k \delta_{jk} I = \norm{v}^2 I \).
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Pauli Density-Matrix Bound}{pauli\_oneBody\_density\_bound}
+  Define the one-body reduced density matrix \( \gamma_{jk}(\Psi) := \ip{\Psi}{a_k^* a_j \Psi} \).
+  Then for every \( \Psi \in \cF_-(m) \) and every single-particle vector \( v \in \C^m \):
+  \begin{align*}
+    \norm{a(v)\Psi}^2 + \norm{a^*(v)\Psi}^2 &= \norm{v}^2 \norm{\Psi}^2, \\
+    0 \le \operatorname{Re}\ip{v}{\gamma(\Psi)v} &\le \norm{v}^2 \norm{\Psi}^2, \\
+    \sum_{j=0}^{m-1} \operatorname{Re}\gamma_{jj}(\Psi) &\le m\,\norm{\Psi}^2.
+  \end{align*}
+\end{botgetheorem}
+\vspace{0.06cm}
+{\footnotesize
+\textbf{Why this is the real Pauli principle:} Expanding \( \ip{v}{\gamma(\Psi)v} = \sum_{j,k} \overline{v_j} v_k \ip{\Psi}{a_k^* a_j \Psi} \) reveals it equals \( \norm{a(v)\Psi}^2 \).
+For a normalized state \( \norm{\Psi} = 1 \), this says literally \( 0 \le \gamma(\Psi) \le I \) as a Hermitian operator: \emph{no single-particle state can ever have occupation number greater than \( 1 \).}
+}
+\botgenote{Smeared CAR yields the basis-independent operator inequality zero less than or equal to gamma less than or equal to identity.}
+\end{frame}
+
+%% Slide 10: Slater Determinants
+\begin{frame}{Slater Determinants: Connecting to Wavefunctions}{Act III\@: First-Quantized Bridge}
+{\footnotesize
+For analytic estimates on \( \R^3 \) we also want the first-quantized picture of \( N \) fermions moving in continuous space.
+Given \( N \) single-particle orbitals \( u_1, \dots, u_N : X \to \C \), assemble them into the normalized \emph{Slater determinant}
+\[
+  \Psi_u(x_1, \dots, x_N) := \frac{1}{\sqrt{N!}} \det{\bigl(u_j(x_i)\bigr)}_{i,j=1}^N.
+\]
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Pauli Vanishing (\texttt{slaterDet\_eq\_zero\_of\_eq})}
+      If two orbitals coincide, \( u_j = u_k \) for some \( j \neq k \), then two columns of the matrix match and \( \Psi_u(x) = 0 \) identically everywhere.
+      No two fermions can share a state!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Antisymmetry (\texttt{slaterDet\_permute})}
+      For every permutation \( \sigma \in S_N \),
+      \[
+        \Psi_u(x \circ \sigma) = \operatorname{sgn}(\sigma)\,\Psi_u(x).
+      \]
+      Swapping any two particle labels flips the sign of the wavefunction.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize
+When \( u_1, \dots, u_N \in H^2(\R^3) \) are orthonormal, the total one-body density is \( \rho_u(x) := \sum_{j=1}^N \abs{u_j(x)}^2 \), which integrates to \( \int_{\R^3} \rho_u(x)\mathop{}\!dx = N \).
+Its total kinetic energy is \( T = \sum_{j=1}^N \operatorname{Re}\ip{u_j}{(-\Delta)u_j} \).
+Our goal for the rest of the lecture is to lower-bound \( T \) purely in terms of \( \rho_u \)!
+}
+\botgenote{Determinant lemmas turn antisymmetry and Pauli vanishing into three-line proofs on Slater determinants.}
+\end{frame}
+
+%% Slide 11: Legendre-Fenchel Duality with TikZ Diagram
+\begin{frame}{Legendre\textendash{}Fenchel Duality for \texorpdfstring{\( 5/3 \)}{5/3} and \texorpdfstring{\( 5/2 \)}{5/2}}{Act III\@: The Analytic Trade-Off}
+{\scriptsize
+In Book~Two we bounded the sum of negative eigenvalues of \( -\Delta - V \) in \( \R^3 \) by \( L_1 \int V^{5/2} \).
+Why do \( 5/2 \) and \( 5/3 \) pair up? Because \( \frac{2}{5} + \frac{3}{5} = 1 \) are H\"older conjugates!
+For fixed \( \rho \ge 0 \), push the concave curve \( v \mapsto v\rho - L v^{5/2} \) to its maximum.
+}\par\vspace{0.05cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgetheorem}{Pointwise Legendre Bound}{legendre\_five\_thirds}
+      For all \( \rho \ge 0 \), \( V \ge 0 \), and \( L > 0 \),
+      \[
+        \rho V - L V^{5/2} \le \frac{3}{5}{\left(\frac{2}{5L}\right)}^{2/3} \rho^{5/3}.
+      \]
+      Equality holds at the unique maximizer
+      \[
+        V_{\mathrm{opt}} = {\left(\frac{2}{5L}\,\rho\right)}^{2/3}.
+      \]
+      Moreover, \( g(v) = v\rho - L v^{5/2} \) is nonnegative and nondecreasing on \( 0 \le v \le V_{\mathrm{opt}} \).
+    \end{botgetheorem}
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.62, transform shape]
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (-0.2, 0) -- (4.3, 0) node[right, font=\scriptsize] {\( v \)};
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (0, -0.5) -- (0, 2.7) node[above, font=\scriptsize] {\( g(v) \)};
+      \draw[draw=BotgeAccent, line width=1.15pt, domain=0:3.55, samples=60]
+        plot (\x, {1.5*\x - 0.25*pow(\x, 2.5)});
+      \draw[dashed, draw=BotgeWarn, line width=0.75pt] (1.95, 0) -- (1.95, 1.60);
+      \fill[BotgeWarn] (1.95, 1.60) circle (2pt);
+      \node[below, font=\scriptsize, text=BotgeWarn] at (1.95, -0.05) {\( V_{\mathrm{opt}} \)};
+      \node[above, font=\scriptsize, text=BotgeAccent, yshift=4pt] at (1.95, 1.62) {\( K_{\mathrm{LT}}\rho^{5/3} \)};
+      \draw[dashed, draw=BotgeMark, line width=0.7pt] (1.15, 0) -- (1.15, 1.37);
+      \fill[BotgeMark] (1.15, 1.37) circle (1.7pt);
+      \node[below, font=\scriptsize, text=BotgeMark] at (1.05, -0.05) {\( V_k \)};
+      \node[font=\tiny, text=BotgeMuted, align=left] at (3.45, 2.38) {Increases on\\\( 0 \le v \le V_{\mathrm{opt}} \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+\end{columns}
+\vspace{0.02cm}
+{\scriptsize
+\textbf{One-line proof:} Apply weighted AM\textendash{}GM with weights \( 3/5 \) and \( 2/5 \) to \( a = {\bigl(\frac{2}{5L}\bigr)}^{2/5}\rho \) and \( b = {\bigl(\frac{5L}{2}\bigr)}^{2/5} V \).
+Because \( g \) rises monotonically to \( V_{\mathrm{opt}} \), any truncated \( V_k \uparrow V_{\mathrm{opt}} \) drives \( g(V_k) \uparrow K_{\mathrm{LT}} \rho^{5/3} \)!
+}
+\botgenote{Holder conjugate exponents five-thirds and five-halves convert the potential Lieb-Thirring bound into a density bound.}
+\end{frame}
+
+%% Slide 12: Hermitian Diagonalization Dual Bound
+\begin{frame}{Dual Bound via Finite Hermitian Diagonalization}{Act III\@: Avoiding Infinite Spectra}
+{\scriptsize
+A subtle trap lurks if you try to plug \( V \) directly into the full operator \( -\Delta - V \) on \( L^2(\R^3) \): that operator might have infinitely many negative eigenvalues!
+Instead, restrict the quadratic form to the finite-dimensional span of our \( N \) orthonormal orbitals \( u_1, \dots, u_N \in H^2(\R^3) \).
+Form the concrete \( N \times N \) Hermitian matrix
+\[
+  A_{jk} := \ip{u_j}{(-\Delta)u_k} - \int_{\R^3} V(x)\overline{u_j(x)}u_k(x)\mathop{}\!dx.
+\]
+}\par\vspace{0.06cm}
+\begin{botgetheorem}{Finite-Span Dual Bound}{kinetic\_dual\_bound\_3D}
+  Let \( V \ge 0 \) be bounded, measurable, and integrable on \( \R^3 \).
+  Diagonalizing the Hermitian matrix \( A \) yields orthonormal combinations \( w_p \in H^2(\R^3) \) for its negative eigenvalues \( -\mu_p < 0 \), which satisfy the variational hypothesis of \texttt{liebThirring\_3D} at \( \gamma = 1 \).
+  Therefore:
+  \[
+    \int_{\R^3} \bigl(V(x)\rho_u(x) - L_1 {V(x)}^{5/2}\bigr)\mathop{}\!dx
+    = T - \operatorname{Re}\Tr(A)
+    \le \sum_{\mu_p > 0} \mu_p
+    \le L_1 \int_{\R^3} {V(x)}^{5/2}\mathop{}\!dx.
+  \]
+\end{botgetheorem}
+\vspace{0.04cm}
+{\scriptsize
+\textbf{Check the trace rearrangement:}
+\( \operatorname{Re}\Tr(A) = \sum_{\lambda_p \ge 0} \lambda_p - \sum_{\mu_p > 0} \mu_p \ge -\sum_{\mu_p > 0} \mu_p \).
+Using \( \int V\rho_u = T - \operatorname{Re}\Tr(A) \le T + \sum \mu_p \le T + L_1 \int V^{5/2} \), subtracting \( L_1 \int V^{5/2} \) gives \( \int (V\rho_u - L_1 V^{5/2}) \le T \)!
+}
+\botgenote{Diagonalizing the finite N-by-N matrix avoids assuming the full operator has finitely many negative eigenvalues.}
+\end{frame}
+
+%% Slide 13: Unconditional 3D Kinetic Lieb-Thirring
+\begin{frame}{Unconditional 3D Kinetic Lieb\textendash{}Thirring Inequality}{Act III\@: Monotone Convergence}
+{\scriptsize
+We want to plug \( V = V_{\mathrm{opt}} = {\bigl(\frac{2}{5L_1}\rho_u\bigr)}^{2/3} \) into \( \int (V\rho_u - L_1 V^{5/2}) \le T \), without yet knowing \( \rho_u^{5/3} \in L^1(\R^3) \).
+Use a double truncation in both height and radius:
+\( V_k(x) := \mathbf{1}_{\lbrace \abs{x} \le k \rbrace}\,\min\bigl(k,\, V_{\mathrm{opt}}(x)\bigr) \) (\( k \in \N \)).
+}\par\vspace{0.05cm}
+\begin{botgetheorem}{Unconditional Kinetic Lieb\textendash{}Thirring in \( \R^3 \)}{kinetic\_liebThirring\_3D}
+  Let \( u_1, \dots, u_N \in H^2(\R^3) \) be orthonormal with density \( \rho_u = \sum_{j=1}^N \abs{u_j}^2 \), and set
+  \[
+    K_{\mathrm{LT}} := \frac{3}{5}{\left(\frac{2}{5 L_1}\right)}^{2/3} > 0, \qquad L_1 := \frac{4}{15\pi}.
+  \]
+  Then \( \rho_u^{5/3} \in L^1(\R^3) \) and
+  \[
+    K_{\mathrm{LT}} \int_{\R^3} {\rho_u(x)}^{5/3}\mathop{}\!dx
+    \le \sum_{j=1}^N \operatorname{Re}\ip{u_j}{(-\Delta)u_j}.
+  \]
+\end{botgetheorem}
+\vspace{0.04cm}
+{\scriptsize
+\textbf{Why the truncation closes:} Every \( V_k \) is bounded (by \( k \)), nonnegative, and supported on \( \abs{x} \le k \), hence automatically integrable!
+Since \( 0 \le V_k \le V_{k+1} \le V_{\mathrm{opt}} \), monotonicity from Slide~11 gives \( G_k := V_k\rho_u - L_1 V_k^{5/2} \uparrow K_{\mathrm{LT}}\rho_u^{5/3} \) pointwise. Monotone convergence gives both integrability and the bound.
+}
+\botgenote{Double truncation in height and radius feeds directly into monotone convergence without extra decay assumptions.}
+\end{frame}
+
+%% Slide 14: Lean 4 Spotlight & Lookahead
+\begin{frame}{Lean 4 Spotlight and Next Steps}{Act IV\@: Formalization Craft}
+\begin{botgelean}{Zero-Backdoor Audit (\texttt{thm:q3-fermionic-fock-lt})}
+  All algebraic CAR results, Pauli density-matrix bounds, Slater determinant lemmas, and the unconditional 3D kinetic Lieb\textendash{}Thirring theorem compile in \texttt{BotgeQuantum3Lean.ManyBody} with zero \texttt{sorry} and only the standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+\end{botgelean}
+\vspace{0.1cm}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.ManyBody.*})} & \textbf{Result} \\
+\midrule
+\texttt{FermionicFock.car\_anticomm} & \( \{a_j, a_k^*\} = \delta_{jk} I \), \( \norm{a_j} \le 1 \) \\
+\texttt{FermionicFock.pauli\_oneBody\_density\_bound} & \( 0 \le \gamma \le I \), \( \Tr\gamma \le m\norm{\Psi}^2 \) \\
+\texttt{FermionicFock.slaterDet\_permute} & \( \Psi_u(x\circ\sigma) = \operatorname{sgn}(\sigma)\Psi_u(x) \) \\
+\texttt{KineticLiebThirring.kinetic\_liebThirring\_3D} & \( K_{\mathrm{LT}}\int\rho_u^{5/3} \le T \) \\
+\texttt{KineticLiebThirring.thm\_fermionic\_fock\_lt} & Capstone (\texttt{thm:q3-fermionic-fock-lt}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Next (Lecture 5):} We need two more tools before assembling stability of matter: the \textbf{IMS localization formula} (for separating distant clusters at cost \( O(R^{-2}) \)) and \textbf{Thomas\textendash{}Fermi theory} (using the Gaussian\textendash{}Laplace identity for \( 1/r \) to make electrostatics manifestly positive).
+}
+\botgenote{Summary of verified declarations for Lecture 4 and transition to IMS localization and Thomas-Fermi theory.}
+\end{frame}
+
+\end{document}

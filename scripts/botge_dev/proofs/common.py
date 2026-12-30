@@ -618,6 +618,7 @@ STRICT_LEAN_ROOTS: tuple[Path, ...] = (
     Path('analysis2/proofs/lean'),
     Path('analysis3/proofs/lean'),
     Path('quantum2/proofs/lean'),
+    Path('quantum3/proofs/lean'),
     Path('theorem/proofs/lean'),
     Path('robotics/proofs/lean'),
     Path('orbital/proofs/lean'),

@@ -1,0 +1,1119 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{botge-spec}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\hypersetup{%
+  pdftitle={Quantum Book Three: Scattering, Many-Body Stability, Magnetic Fields, and Nonlinear Quantum Dynamics},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Quantum scattering theory, wave operators, Cook's method, Kato smoothness, %
+    trace-class scattering, quantum virial theorem, Mourre commutator estimates, limiting %
+    absorption, Enss phase-space completeness, many-body stability of matter, magnetic %
+    Schrodinger operators, and nonlinear Schrodinger dynamics formalized in Lean 4},%
+  pdfkeywords={quantum scattering, wave operators, Cook method, Kato smoothness, Mourre theory, %
+    limiting absorption principle, Enss completeness, stability of matter, magnetic Schrodinger, %
+    NLS, Hartree, formal verification, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\ran}{\operatorname{Ran}}
+\newcommand{\dom}{\operatorname{Dom}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\slim}{\operatorname*{s\text{-}\!\lim}}
+
+\title{Quantum Book Three:\\Scattering, Many-Body Stability, Magnetic Fields,\\and Nonlinear Quantum Dynamics}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a standalone, pure-abstraction formalization of advanced analytic quantum mechanics
+building directly on \texttt{BotgeQuantum2Lean}, machine-checked end-to-end in Lean~4 with
+Mathlib using only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and
+\texttt{Quot.sound}. No floating-point bounds, external oracles, or runtime services enter any
+statement or proof. This edition formalizes Parts~I\textendash{}IV (Theorems~1.1\textendash{}4.4).
+Part~I establishes the asymptotic analysis of unitary quantum scattering: wave operators as
+strong limits with exact isometry, intertwining, chain rule, and two-Hilbert-space uniqueness;
+Cook's integrable-decay criterion for free Schr\"odinger perturbations including short-range
+inverse-power potentials on \( \R^n \) (\( n \ge 3 \)), bounded-perturbation self-adjointness,
+and exact one-dimensional free-flow decay; Kato smoothness, Hilbert\textendash{}Schmidt smoothness
+on bounded-spectral-density vectors, Plancherel\textendash{}Laplace \( L^2 \) resolvent bounds,
+Kato's smooth wave operator existence theorem, unitarity and \( U_0 \)-commutation of the
+scattering matrix \( S = \Omega_+^*\Omega_- \), and exact one-dimensional delta-barrier
+scattering unitarity; the abstract quantum virial theorem, the concrete \( L^2(\R^n) \) unitary
+dilation group and its exact Fourier and Laplacian scaling laws, absence of eigenvalues for
+\( -\Delta \), Mourre finite eigenvalue multiplicity, exact three-dimensional hydrogen virial
+ratios (\( 2T = -V \), \( T = -E \), \( V = 2E \)), the Mourre differential-inequality
+integrating-factor bound, and Stone's-formula absolute continuity; and free Schr\"odinger spatial
+escape from bounded balls, short-range potential decay along the free flow, closed range and
+geometric asymptotic completeness of \( \Omega_+ \) in the sense of Enss, paired with RAGE
+compact-cutoff escape. Part~II establishes many-body quantum mechanics and stability of matter:
+finite-mode fermionic Fock space with Jordan\textendash{}Wigner CAR algebra, Pauli exclusion
+density-matrix bounds, Slater determinants, and the unconditional three-dimensional kinetic
+Lieb\textendash{}Thirring inequality; the pointwise and integrated IMS localization formula with
+\( R^{-2} \) error scaling and HVZ essential-spectrum threshold bounds; the Laplace\textendash{}Gaussian
+representation of \( 1/r \), Gaussian and direct Coulomb positivity, strict convexity and
+uniqueness of the Thomas\textendash{}Fermi functional, atomic \( Z^{7/3} \) scaling, and
+Legendre lower bounds; and the Gaussian-smeared Onsager Coulomb splitting, variational Teller
+no-binding inequality, first-kind atomic stability, extensive second-kind stability linear in
+\( N + K \), and a negative-energy witness highlighting the role of Pauli exclusion. Part~III
+establishes magnetic Schr\"odinger operators and semiclassical defect measures: gauge covariance
+of magnetic momenta and field tensors, the magnetic commutator identity, the Aharonov\textendash{}Bohm
+flat solenoid with exact circulation flux \( \Phi \), regularized pointwise and integrated
+diamagnetic inequalities, and Peierls\textendash{}Trotter heat-kernel domination; gauge
+equivalence between symmetric and Landau gauges, the Landau ladder algebra, the spectral gap
+\( B\norm{f}_{L^2}^2 \le \mathcal{E}_A(f) \), exact Landau levels
+\( (2k + 1)B \) with an infinite pairwise-orthogonal lowest-Landau-level family, and unitary
+magnetic translations obeying Zak flux quantization; Sharp\textendash{}G\aa{}rding positivity,
+reality, sharp \( L^\infty \) continuity, Cantor diagonal extraction, Dirac defect measures for
+coherent states, and semiclassical decoherence of two-point superpositions; and quasimode
+propagator phase bounds, energy-shell support localization, infinitesimal Poisson-bracket and
+finite-time Egorov\textendash{}Liouville invariance, and exact harmonic-oscillator eigenstate
+Wigner invariance. Part~IV establishes nonlinear Schr\"odinger dynamics, Hartree mean-field
+limits, and quantum ergodicity: sharp cubic local Lipschitz bounds, Banach fixed-point
+well-posedness and continuous dependence for mild Duhamel solutions, uniform-step global
+continuation, exact \( L^q_t L^4_x \) Strichartz admissibility in dimensions \( n = 1, 2, 3 \);
+exact ODE mass and energy conservation, defocusing \( H^1 \) a priori bounds, Glassey's virial
+quadratic bound and finite-time blow-up criterion for \( n\sigma \ge 2 \) and \( E_0 < 0 \), and
+the exact one-dimensional focusing cubic \( \operatorname{sech} \) soliton; density-matrix
+purity and sharp overlap-to-Hilbert\textendash{}Schmidt control, the von Neumann pure-state ODE,
+the Schatten-1 triangle inequality and trace-norm commutator bound, Pickl's Gr\"onwall inequality
+and \( O(N^{-1/2}) \) Hartree mean-field rate, and the exact \( 1/N \) empirical fluctuation
+variance identity on product measures; and von Neumann's mean ergodic theorem, irrational
+rotation ergodicity on \( \mathbb{T} = \R/\Z \), the single and diagonal Koopman\textendash{}von
+Neumann density-1 extraction lemmas, Shnirelman's quantum ergodicity theorem for countable
+observable families, and the Quantum Unique Ergodicity specialization.
+\end{abstract}
+
+\clearpage
+\tableofcontents
+
+\section*{Introduction and Architecture}
+\addcontentsline{toc}{section}{Introduction and Architecture}
+\markboth{Introduction and Architecture}{}
+
+Quantum Book~Two established the spectral, phase-space, dispersive, and semiclassical foundations
+of quantum mechanics on an arbitrary complex Hilbert space \( \cH \) and Euclidean continuum
+\( \R^n \). Quantum Book~Three advances along four coupled axes: (I)~scattering theory and Mourre
+limiting absorption, (II)~many-body stability of matter, (III)~magnetic Schr\"odinger operators
+and semiclassical defect measures, and (IV)~nonlinear Schr\"odinger dynamics, Hartree mean-field
+limits, and quantum ergodicity. Figure~\ref{fig:q3-dag} depicts the dependency graph of the four
+parts; all four parts (solid borders) are formalized and audited in this edition, backing the
+complete 14-lecture graduate course.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  scale=0.86, transform shape,
+  node distance=0.8cm and 0.9cm,
+  done/.style={draw=BotgeAccent, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.9pt, text width=2.9cm, align=center, font=\small, inner sep=5pt},
+  plan/.style={draw=BotgeMark!55, dashed, fill=BotgeSurface, text=BotgeFg, rounded corners=3pt,
+    line width=0.7pt, text width=2.9cm, align=center, font=\small, inner sep=5pt},
+  dep/.style={-{Stealth[length=5pt]}, draw=BotgeAccent, line width=0.85pt}
+]
+  \node[done] (q2) {\textbf{Book Two}\\{\scriptsize(\texttt{BotgeQuantum2Lean})}\\Parts 0\textendash{}IV};
+  \node[done, right=of q2] (p1) {\textbf{Part I \textperiodcentered{} L1\textendash{}L3}\\Scattering, Kato,\\Mourre \& Enss};
+  \node[done, right=of p1] (p2) {\textbf{Part II \textperiodcentered{} L4\textendash{}L6}\\Many-Body \&\\Stability of Matter};
+  \node[done, below=of p1] (p3) {\textbf{Part III \textperiodcentered{} L7\textendash{}L9}\\Magnetic Operators\\\& Defect Measures};
+  \node[done, right=of p3] (p4) {\textbf{Part IV \textperiodcentered{} L10\textendash{}L13}\\NLS, Hartree \&\\Quantum Ergodicity};
+  \draw[dep] (q2) -- (p1);
+  \draw[dep] (p1) -- (p2);
+  \draw[dep] (p1) -- (p3);
+  \draw[dep] (p2) -- (p4);
+  \draw[dep] (p3) -- (p4);
+\end{tikzpicture}
+\caption{Dependency graph for Quantum Book Three. All four mathematical parts are formalized and
+audited in the current release.}\label{fig:q3-dag}
+\end{figure}
+
+\section{Quantum Scattering Theory, Wave Operators, and Mourre Theory}
+
+Throughout this section \( \cH, \cH_0, \cK \) denote complex Hilbert spaces, \( U, U_0 \) strongly
+continuous one-parameter unitary groups with self-adjoint generators \( H, H_0 \) via Stone's
+theorem, and \( J \in \cB(\cH_0, \cH) \) a bounded identification operator. The finite-time wave
+operator family is \( W(t) = U(-t) J U_0(t) \), and the M\o{}ller wave operators are the strong
+limits
+\[
+  \Omega_\pm(U, U_0; J)\psi = \slim_{t \to \pm\infty} U(-t) J U_0(t)\psi.
+\]
+
+\begin{theorem}[Wave Operators and Cook's Method]\label{thm:q3-wave-operators-cook}
+Let \( H_0 \) be a self-adjoint operator on \( \cH \), let \( V \in \cB(\cH) \) be self-adjoint
+(\( V^* = V \)), and set \( H = H_0 + V \) with unitary groups \( U_0(t) = e^{-itH_0} \) and
+\( U(t) = e^{-itH} \).
+\begin{enumerate}
+  \item \emph{Self-adjointness and algebra of wave operators.} The operator \( H = H_0 + V \) is
+  self-adjoint on \( \dom(H_0) \). Whenever \( \Omega_\pm(U, U_0; J) \) exist on a dense subspace
+  with \( \sup_t \norm{W(t)} < \infty \), they extend to bounded linear operators on all of
+  \( \cH_0 \) obeying the intertwining relation \( U(s)\Omega_\pm = \Omega_\pm U_0(s) \), the
+  chain rule \( \Omega_\pm(U_2, U_0; J_2 J_1) = \Omega_\pm(U_2, U_1; J_2)\Omega_\pm(U_1, U_0; J_1) \),
+  and exact isometry \( \norm{\Omega_\pm\psi} = \norm{\psi} \) when \( J = I \).
+  \item \emph{Abstract Duhamel\textendash{}Cook criterion.} For any \( \psi \in \dom(H_0) \), if
+  \( \int_T^{\infty} \norm{V U_0(s)\psi}\, ds < \infty \) for some \( T \in \R \), then
+  \( \Omega_+(U, U_0; I)\psi \) exists in norm. Analogously, integrability for \( t \le -T \)
+  yields existence of \( \Omega_-(U, U_0; I)\psi \).
+  \item \emph{Short-range Schr\"odinger scattering.} Let \( n \ge 3 \), let \( H_0 = -\Delta \) on
+  \( L^2(\R^n) \), and let \( V : \R^n \to \R \) be measurable and bounded with
+  \( V \in L^2(\R^n) \cap L^\infty(\R^n) \) (in particular, any bounded potential obeying
+  \( \abs{V(x)} \le C {(1 + \abs{x})}^{-\alpha} \) for \( \alpha > n/2 \)). Then
+  \( \norm{V e^{-it(-\Delta)} f}_{L^2} \le {(4\pi\abs{t})}^{-n/2} \norm{V}_{L^2} \norm{f}_{L^1} \)
+  for every Schwartz function \( f \in \mathcal{S}(\R^n, \C) \) and \( t \neq 0 \). Since
+  \( n/2 > 1 \), the decay is integrable at infinity, so \( \Omega_\pm(H, -\Delta; I) \) exist
+  globally as isometries on all of \( L^2(\R^n) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) follows from the Kato\textendash{}Rellich theorem applied to the bounded symmetric
+perturbation \( V \) (with relative bound \( a = 0 \), \( b = \norm{V} \)). For the wave operator
+family \( W(t) = U(-t) J U_0(t) \), uniform boundedness \( \norm{W(t)} \le \norm{J} \) permits
+a \( 3\varepsilon \)-argument extending strong convergence from a dense subspace to all of
+\( \cH_0 \). The group law gives \( U(s) W(t) = W(t - s) U_0(s) \); passing to the strong limit
+as \( t \to \pm\infty \) establishes intertwining. The chain rule follows from writing
+\( U_2(-t) J_2 J_1 U_0(t) - \Omega_2 \Omega_1 = U_2(-t) J_2 (W_1(t) - \Omega_1) + (W_2(t) - \Omega_2)\Omega_1 \).
+When \( J = I \), unitarity yields \( \norm{W(t)\psi} = \norm{\psi} \) for all \( t \), which
+passes to the limit.
+
+For~(2), let \( \psi \in \dom(H_0) \). Because \( \dom(H) = \dom(H_0) \), Stone's theorem implies
+that \( t \mapsto W(t)\psi = U(-t)U_0(t)\psi \) is continuously differentiable with derivative
+\[
+  \frac{d}{dt}\bigl(U(-t)U_0(t)\psi\bigr) = i U(-t) (H - H_0) U_0(t)\psi = i U(-t) V U_0(t)\psi.
+\]
+By the fundamental theorem of calculus for Bochner integrals,
+\[
+  \norm{W(t_2)\psi - W(t_1)\psi} \le \int_{t_1}^{t_2} \norm{V U_0(s)\psi}\, ds
+  \qquad (t_1 \le t_2).
+\]
+Integrability of \( s \mapsto \norm{V U_0(s)\psi} \) on \( s \ge T \) makes \( W(t)\psi \)
+Cauchy as \( t \to +\infty \), so the limit exists by completeness of \( \cH \). The negative-time
+statement follows identically by time reversal \( t \mapsto -t \).
+
+For~(3), the Fresnel dispersive estimate on \( \mathcal{S}(\R^n, \C) \) gives
+\( \norm{e^{-it(-\Delta)} f}_{L^\infty} \le {(4\pi\abs{t})}^{-n/2} \norm{f}_{L^1} \) for all
+\( t \neq 0 \). Multiplying pointwise by \( V \in L^2(\R^n) \cap L^\infty(\R^n) \) and taking the
+\( L^2 \) norm yields
+\[
+  \norm{V e^{-it(-\Delta)} f}_{L^2}
+  \le {(4\pi\abs{t})}^{-n/2} \norm{V}_{L^2} \norm{f}_{L^1}.
+\]
+Because \( n \ge 3 \), the exponent \( -n/2 < -1 \) is integrable for \( \abs{t} \ge 1 \). Applying~(2) gives existence of \( \Omega_\pm\psi \) for every Schwartz
+state \( \psi \), and density of \( \mathcal{S}(\R^n, \C) \) in \( L^2(\R^n) \) together with~(1)
+extends both wave operators to isometries on all of \( L^2(\R^n) \).
+\end{proof}
+
+\begin{theorem}[Kato Smoothness, Hilbert\textendash{}Schmidt Bounds, and Scattering Unitarity]\label{thm:q3-kato-rosenblum-pearson}
+Let \( H, H_0 \) be self-adjoint operators on \( \cH \) with unitary groups \( U, U_0 \), and let
+\( A, B \in \cB(\cH, \cK) \).
+\begin{enumerate}
+  \item \emph{Hilbert\textendash{}Schmidt smoothness on bounded-density vectors.} Say that
+  \( \psi \in \cH \) has spectral density bounded by \( M \ge 0 \) if its spectral measure obeys
+  \( \mu_\psi \le M\, d\lambda \). For every Hilbert\textendash{}Schmidt operator
+  \( B \in \mathfrak{S}_2(\cH, \cK) \) and every orthonormal basis \( \{e_j\} \) of \( \cK \),
+  \[
+    \int_{\R} \norm{B U(t)\psi}_{\cK}^2\, dt \le 2\pi M \norm{B}_{\mathfrak{S}_2}^2.
+  \]
+  \item \emph{Plancherel\textendash{}Laplace resolvent bound.} Say that \( A \) is \( H \)-smooth
+  with constant \( C \ge 0 \) if \( \int_{\R} \norm{A U(t)\psi}^2\, dt \le C \norm{\psi}^2 \)
+  for all \( \psi \in \cH \). Then for every \( \varepsilon > 0 \) and \( \psi \in \cH \),
+  \[
+    \int_{\R} \norm{A R_H(\lambda + i\varepsilon)\psi}_{\cK}^2\, d\lambda
+    \le 2\pi C \norm{\psi}_{\cH}^2.
+  \]
+  \item \emph{Kato's smooth wave operator theorem.} If \( H = H_0 + A^* B \) with
+  \( {(A^* B)}^* = A^* B \), \( A \) is \( H \)-smooth with constant \( C_1 \), and \( B \) is
+  \( H_0 \)-smooth with constant \( C_2 \), then \( \Omega_+(U, U_0; I) \) exists globally on
+  all of \( \cH \).
+  \item \emph{Unitarity of the scattering matrix.} Whenever \( \Omega_\pm(U, U_0; I) \) and
+  \( \Omega_\pm(U_0, U; I) \) exist globally on \( \cH \), the scattering operator
+  \( S = \Omega_+^* \Omega_- \) is unitary (\( S^* S = S S^* = I \)) and commutes with the free
+  dynamics: \( S U_0(t) = U_0(t) S \) for all \( t \in \R \).
+  \item \emph{One-dimensional delta-barrier unitarity.} For every \( k > 0 \) and \( g \in \R \),
+  the exact amplitudes \( R(k) = -ig/(2k + ig) \) and \( T(k) = 2k/(2k + ig) \) satisfy
+  \( \abs{R(k)}^2 + \abs{T(k)}^2 = 1 \) and \( \overline{T(k)} R(k) + \overline{R(k)} T(k) = 0 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), fix \( \varphi \in \cH \) and a Schwartz test function \( g \in \mathcal{S}(\R, \C) \).
+Complex polarization of the Fourier\textendash{}Stieltjes representation of \( \ip{\varphi}{U(t)\psi} \),
+Fubini's theorem, and the continuous functional calculus yield
+\[
+  \int_{\R} \ip{\varphi}{U(t)\psi}\, g(t)\, dt = \ip{\varphi}{F(H)\psi},
+  \qquad F(\lambda) = \int_{\R} e^{-it\lambda} g(t)\, dt.
+\]
+By Cauchy\textendash{}Schwarz, the spectral-density bound \( \mu_\psi \le M\, d\lambda \), and
+one-dimensional Plancherel,
+\[
+  \abs{\ip{\varphi}{F(H)\psi}}
+  \le \norm{\varphi} \sqrt{M \int_{\R} \abs{F(\lambda)}^2\, d\lambda}
+  = \sqrt{2\pi M}\,\norm{\varphi}\,\norm{g}_{L^2(\R)}.
+\]
+Approximating \( w_R(t) = \mathbf{1}_{[-R, R]}(t)\overline{\ip{\varphi}{U(t)\psi}} \) in
+\( L^2(\R) \) by smoothly cut-off Schwartz functions supported in \( [-(R+r), R+r] \) with
+\( r \downarrow 0 \), letting \( R \to \infty \) by monotone convergence, and summing over
+\( \varphi = B^* e_j \) via Tonelli's theorem and \( \norm{B^*}_{\mathfrak{S}_2} = \norm{B}_{\mathfrak{S}_2} \)
+gives~(1).
+
+For~(2), Stone's Laplace formula expresses \( \ip{k}{A R_H(\lambda + i\varepsilon)\psi} \) as
+\( i\sqrt{2\pi} \) times the inverse Fourier transform of \( t \mapsto \mathbf{1}_{(0,\infty)}(t) e^{-\varepsilon t} \ip{k}{A U(t)\psi} \).
+One-dimensional Plancherel, the bound \( e^{-2\varepsilon t} \le 1 \) on \( (0,\infty) \), and
+Tonelli's theorem over an orthonormal basis \( \{e_j\} \) of \( \cK \) yield~(2).
+
+For~(3), duality against \( \varphi \in \cH \), the fundamental theorem of calculus, and
+Cauchy\textendash{}Schwarz on \( [t_1, t_2] \) give
+\[
+  \norm{W(t_2)\psi - W(t_1)\psi}
+  \le \sqrt{C_1} {\left(\int_{t_1}^{t_2} \norm{B U_0(s)\psi}^2\, ds\right)}^{1/2}
+\]
+for every \( \psi \in \dom(H_0) \). Dominated convergence sends the tail integral to \( 0 \) as
+\( t_1 \to +\infty \), proving Cauchy convergence on the dense domain \( \dom(H_0) \), and hence
+globally on \( \cH \).
+
+For~(4), taking adjoints in the definition of \( W(t) \) gives \( {\Omega_\pm(U, U_0)}^* = \Omega_\pm(U_0, U) \),
+so the chain rule gives \( \Omega_\pm^* \Omega_\pm = \Omega_\pm \Omega_\pm^* = I \). Unitarity
+and \( U_0 \)-commutation of \( S = \Omega_+^* \Omega_- \) follow immediately from intertwining.
+Part~(5) is a direct algebraic verification over \( \C \).
+\end{proof}
+
+\begin{theorem}[Quantum Virial Theorem, Mourre Theory, and Limiting Absorption]\label{thm:q3-mourre-virial-lap}
+Let \( \cH \) be a complex Hilbert space.
+\begin{enumerate}
+  \item \emph{Abstract quantum virial theorem.} Let \( A \) be symmetric on \( \cH \), let
+  \( D(\theta) \) be a strongly continuous unitary group leaving the trajectory of an eigenstate
+  \( \psi \in \dom(A) \) (\( A\psi = E\psi \), \( E \in \R \)) inside \( \dom(A) \). If
+  \( \theta \mapsto D(\theta)\psi \) is differentiable at \( \theta = 0 \) and
+  \( \theta \mapsto A D(\theta)\psi \) is continuous at \( \theta = 0 \), then
+  \[
+    \left.\frac{d}{d\theta}\right|_{\theta=0} \ip{D(\theta)\psi}{A D(\theta)\psi} = 0.
+  \]
+  \item \emph{Dilation scaling of the Laplacian.} On \( L^2(\R^n) \), the unitary dilation group
+  \( (D(\theta)f)(x) = e^{n\theta/2} f(e^\theta x) \) obeys Fourier scaling
+  \( \mathcal{F}(D(\theta)\psi) = D(-\theta)\mathcal{F}\psi \), preserves \( H^2(\R^n) \), and
+  satisfies \( D(-\theta)(-\Delta)D(\theta) = e^{2\theta}(-\Delta) \).
+  \item \emph{Mourre finite eigenvalue multiplicity.} Let \( V \subseteq \cH \) be a subspace on
+  which \( \operatorname{Re}\ip{\psi}{B\psi} = 0 \) and
+  \( c\norm{\psi}^2 \le \operatorname{Re}\ip{\psi}{B\psi} + \operatorname{Re}\ip{\psi}{K\psi} \)
+  for some \( c > 0 \), \( B \in \cB(\cH) \), and compact \( K \in \cK(\cH) \). Then
+  \( \dim_{\C} V < \infty \).
+  \item \emph{Exact 3D hydrogen virial ratios.} If \( \psi \in H^2(\R^3) \) is an eigenstate of
+  \( H_Z = -\Delta - Z/\abs{x} \) with energy \( E \in \R \) satisfying \( 2T + V = 0 \) (where
+  \( T = \operatorname{Re}\ip{\psi}{(-\Delta)\psi} \) and
+  \( V = \operatorname{Re}\ip{\psi}{(-Z/\abs{x})\psi} \)), then \( 2T = -V \),
+  \( T = -E\norm{\psi}^2 \), \( V = 2E\norm{\psi}^2 \), and \( \psi \neq 0 \implies E \le 0 \).
+  \item \emph{Mourre differential inequality bound.} Let \( M : \R \to \R \) be nonnegative and
+  continuous for \( 0 < \varepsilon \le 1 \) and differentiable on \( (0, 1) \), satisfying
+  \( M'(\varepsilon) \ge -C_1 \varepsilon^{-1/2} M(\varepsilon) - C_2 \varepsilon^{-1/2} \) for
+  \( C_1, C_2 \ge 0 \). Then \( M(\varepsilon) \le e^{2C_1}(M(1) + 2C_2) \) for all
+  \( 0 < \varepsilon \le 1 \).
+  \item \emph{Stone's-formula absolute continuity.} Let \( H \) be self-adjoint on \( \cH \),
+  \( W \in \cB(\cH) \), and \( \varphi \in \cH \). If
+  \( \operatorname{Im}\ip{W\varphi}{R_H(t + i\varepsilon) W\varphi} \le M\norm{\varphi}^2 \) for
+  all \( t \in (a, b) \) and \( 0 < \varepsilon \le 1 \), then for every subinterval
+  \( a \le c < d \le b \),
+  \[
+    \mu_{W\varphi}((c, d)) + \tfrac{1}{2}\mu_{W\varphi}(\{c\}) + \tfrac{1}{2}\mu_{W\varphi}(\{d\})
+    \le \frac{M}{\pi}\norm{\varphi}^2 (d - c),
+  \]
+  and \( \mu_{W\varphi}(\{t\}) = 0 \) for every \( t \in (a, b) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), define \( g(\theta) = \ip{D(\theta)\psi}{A D(\theta)\psi} \). Since \( \norm{D(\theta)\psi} = \norm{\psi} \)
+and \( A\psi = E\psi \) is symmetric, \( \ip{\psi}{(A - E)D(\theta)\psi} = 0 \), so
+\[
+  \frac{g(\theta) - g(0)}{\theta}
+  = \ip{\theta^{-1}(D(\theta)\psi - \psi)}{(A - E)D(\theta)\psi} \longrightarrow \ip{v}{0} = 0
+\]
+as \( \theta \to 0 \).
+
+For~(2), change of variables \( y = e^\theta x \) proves that \( D(\theta) \) is an isometric
+unitary group on \( L^2(\R^n) \) (strongly continuous by density of Schwartz functions and
+dominated convergence) and establishes \( \mathcal{F}(D(\theta)\psi) = D(-\theta)\mathcal{F}\psi \).
+Applying the Fourier multiplier representation \( \mathcal{F}(-\Delta\psi)(\xi) = \abs{\xi}^2 \mathcal{F}\psi(\xi) \)
+yields \( e^{2\theta}\abs{\xi}^2 \).
+
+For~(3), approximate the compact operator \( K \) in operator norm by a finite-rank projection
+\( PK \) with \( \norm{K - PK} \le c/2 \). For any \( \psi \in V \cap \ker(PK) \),
+\( c\norm{\psi}^2 \le \operatorname{Re}\ip{\psi}{(K - PK)\psi} \le \frac{c}{2}\norm{\psi}^2 \),
+forcing \( \psi = 0 \). Hence \( PK|_V \) is injective into a finite-dimensional space.
+
+For~(4), combining \( T + V = E\norm{\psi}^2 \) with \( 2T + V = 0 \) gives \( 2T = -V \),
+\( T = -E\norm{\psi}^2 \), and \( V = 2E\norm{\psi}^2 \). Since \( T \ge 0 \), a nonzero
+eigenstate necessarily satisfies \( E \le 0 \).
+
+For~(5), consider the integrating factor
+\( h(s) = e^{2C_1\sqrt{s}} M(s) + 2C_2 e^{2C_1}\sqrt{s} \). On \( (0, 1) \), the differential
+inequality and \( e^{2C_1\sqrt{s}} \le e^{2C_1} \) imply \( h'(s) \ge 0 \). Thus \( h \) is
+nondecreasing for \( 0 < s \le 1 \), giving \( M(\varepsilon) \le h(\varepsilon) \le h(1) = e^{2C_1}(M(1) + 2C_2) \).
+
+For~(6), integrate the uniform imaginary-part bound over \( (c, d) \), divide by \( \pi \), and
+pass to the limit \( \varepsilon \downarrow 0 \) using Stone's interval formula. Taking
+\( c = t - \delta \), \( d = t + \delta \) with \( \delta \downarrow 0 \) forces
+\( \mu_{W\varphi}(\{t\}) = 0 \).
+\end{proof}
+
+\begin{theorem}[Enss Phase-Space Escape and Geometric Asymptotic Completeness]\label{thm:q3-enss-phase-space}
+Let \( n \ge 1 \) and let \( \cH \) be a complex Hilbert space.
+\begin{enumerate}
+  \item \emph{Free spatial escape.} For every radius \( R \in \R \) and every
+  \( \psi \in L^2(\R^n) \),
+  \[
+    \lim_{t \to \pm\infty} \norm{\mathbf{1}_{\{\abs{x} \le R\}} e^{-it(-\Delta)}\psi}_{L^2} = 0.
+  \]
+  \item \emph{Short-range decay along the free flow.} For every bounded measurable potential
+  \( V : \R^n \to \R \) with \( \lim_{\abs{x}\to\infty} V(x) = 0 \) and every \( \psi \in L^2(\R^n) \),
+  \[
+    \lim_{t \to \pm\infty} \norm{V e^{-it(-\Delta)}\psi}_{L^2} = 0.
+  \]
+  \item \emph{Closed range and geometric completeness.} Whenever \( \Omega_+ = \Omega_+(U, U_0; I) \)
+  exists globally on \( \cH \), its range \( \ran(\Omega_+) \) is a closed subspace of \( \cH \).
+  If \( \psi \in \cH \) admits sequences \( t_k \in \R \) and \( \psi_k^+, \psi_k^-, r_k \in \cH \)
+  such that \( U(t_k)\psi = \psi_k^+ + \psi_k^- + r_k \) with
+  \( \norm{(\Omega_+ - I)\psi_k^+} \to 0 \), \( \norm{\psi_k^-} \to 0 \), and \( \norm{r_k} \to 0 \),
+  then \( \psi \in \ran(\Omega_+) \).
+  \item \emph{RAGE compact-cutoff escape.} For every self-adjoint operator \( A \) on \( \cH \),
+  every \( \psi \in \cH_{\mathrm{c}}(A) \), and every compact operator \( K \in \cK(\cH) \),
+  \[
+    \lim_{T \to \infty} \frac{1}{T} \int_0^T \norm{K e^{-itA}\psi}^2\, dt = 0.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), on a Schwartz state \( f \in \mathcal{S}(\R^n, \C) \) the dispersive estimate implies
+\[
+  \norm{\mathbf{1}_{\{\abs{x}\le R\}} e^{-it(-\Delta)} f}_{L^2}
+  \le {(4\pi\abs{t})}^{-n/2} \norm{f}_{L^1} \sqrt{\operatorname{vol}(\overline{B}(0, R))} \to 0
+\]
+as \( t \to \pm\infty \) since \( n \ge 1 \). Because the spatial cutoff is a contraction and
+\( e^{-it(-\Delta)} \) is unitary, density of \( \mathcal{S}(\R^n, \C) \) in \( L^2(\R^n) \)
+extends the limit to all of \( L^2(\R^n) \).
+
+For~(2), given \( \varepsilon > 0 \) choose \( R > 0 \) such that
+\( \abs{V(x)} \le \varepsilon / (2(\norm{\psi} + 1)) \) for \( \abs{x} > R \). Splitting
+\( L^2(\R^n) \) into \( \overline{B}(0, R) \) and its complement yields
+\( \norm{V e^{-it(-\Delta)}\psi}_{L^2} \le \norm{V}_\infty \norm{\mathbf{1}_{\{\abs{x}\le R\}} e^{-it(-\Delta)}\psi}_{L^2} + \varepsilon/2 \),
+and~(1) finishes the proof.
+
+For~(3), \( \Omega_+ \) is a linear isometry on the complete space \( \cH \), so its range is
+complete and hence closed. By intertwining, \( \chi_k = U(-t_k)\Omega_+\psi_k^+ = \Omega_+ U_0(-t_k)\psi_k^+ \in \ran(\Omega_+) \).
+Unitarity yields
+\begin{align*}
+  \norm{\chi_k - \psi}
+  &= \norm{U(-t_k)(\Omega_+\psi_k^+ - U(t_k)\psi)} \\
+  &= \norm{(\Omega_+ - I)\psi_k^+ - \psi_k^- - r_k}
+   \le \norm{(\Omega_+ - I)\psi_k^+} + \norm{\psi_k^-} + \norm{r_k} \to 0.
+\end{align*}
+Closedness of \( \ran(\Omega_+) \) gives \( \psi \in \ran(\Omega_+) \). Clause~(4) is the RAGE
+theorem inherited from \texttt{BotgeQuantum2Lean}.
+\end{proof}
+
+\section{Many-Body Quantum Mechanics and Stability of Matter}
+
+This section turns from one-body scattering to interacting \( N \)-electron systems in \( \R^3 \)
+with \( K \) fixed nuclei of charges \( Z_k \ge 0 \) at positions \( R_k \in \R^3 \). The central
+physical principle is that Pauli exclusion enforces a kinetic energy lower bound scaling as
+\( \int \rho^{5/3}\mathop{}\!dx \), balancing the attractive Coulomb singularity.
+
+\begin{theorem}[Fermionic Fock Space, CAR Algebra, and Kinetic Lieb\textendash{}Thirring Inequality]\label{thm:q3-fermionic-fock-lt}
+Let \( m, N \in \N \).
+\begin{enumerate}
+  \item \emph{Jordan\textendash{}Wigner CAR algebra.} On
+  \( \mathcal{F}_-(m) = \ell^2({\{0,1\}}^m, \C) \), define creation and annihilation operators
+  \( a_j^*, a_j \) with sign \( s_j(n) = {(-1)}^{c_j(n)} \), where
+  \( c_j(n) = \operatorname{card}(\{k < j : n_k = 1\}) \).
+  They satisfy \( a_j^* = a_j^{\dagger} \),
+  \( \{a_j, a_k\} = 0 \), \( \{a_j^*, a_k^*\} = 0 \), \( \{a_j, a_k^*\} = \delta_{jk} I \),
+  and \( \norm{a_j} \le 1 \), \( \norm{a_j^*} \le 1 \).
+  \item \emph{Pauli exclusion density-matrix bound.} For every \( \Psi \in \mathcal{F}_-(m) \)
+  and every single-particle vector \( v \in \C^m \), the smeared operators
+  \( a(v) = \sum_j \overline{v_j} a_j \) and \( a^*(v) = \sum_j v_j a_j^* \) satisfy
+  \( \norm{a(v)\Psi}^2 + \norm{a^*(v)\Psi}^2 = \norm{v}^2 \norm{\Psi}^2 \). Consequently, the
+  one-body reduced density matrix \( \gamma_{jk}(\Psi) = \ip{\Psi}{a_k^* a_j \Psi} \) obeys
+  \( 0 \le \operatorname{Re}\ip{v}{\gamma(\Psi)v} \le \norm{v}^2 \norm{\Psi}^2 \) and
+  \( \sum_j \operatorname{Re}\gamma_{jj}(\Psi) \le m \norm{\Psi}^2 \).
+  \item \emph{Unconditional 3D kinetic Lieb\textendash{}Thirring inequality.} Let
+  \( u_1, \dots, u_N \in H^2(\R^3) \) be orthonormal in \( L^2(\R^3) \), with one-body density
+  \( \rho_u(x) = \sum_{j=1}^N \abs{u_j(x)}^2 \) (so \( \int_{\R^3} \rho_u\mathop{}\!dx = N \)).
+  Setting \( K_{\mathrm{LT}} = \frac{3}{5}{\left(\frac{2}{5 L_1}\right)}^{2/3} > 0 \) where
+  \( L_1 = \frac{4}{15\pi} \) is the potential Lieb\textendash{}Thirring constant at \( \gamma = 1 \),
+  we have \( \rho_u^{5/3} \in L^1(\R^3) \) and
+  \[
+    K_{\mathrm{LT}} \int_{\R^3} {\rho_u(x)}^{5/3}\mathop{}\!dx
+    \le \sum_{j=1}^N \operatorname{Re}\ip{u_j}{(-\Delta)u_j}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), flipping occupation bit \( j \) defines an involution on \( {\{0,1\}}^m \); checking the
+three orderings \( j < k \), \( j = k \), and \( k < j \) shows that the Jordan\textendash{}Wigner
+sign flips on exactly one of the two operator orderings when \( j \neq k \), and squares to
+\( 1 \) when \( j = k \). Taking the real part of \( \ip{\Psi}{\{a_j, a_j^*\}\Psi} = \norm{\Psi}^2 \)
+yields \( \norm{a_j\Psi}^2 + \norm{a_j^*\Psi}^2 = \norm{\Psi}^2 \), hence \( \norm{a_j} \le 1 \).
+For~(2), expanding \( \{a(v), a^*(v)\} = \norm{v}^2 I \) and taking the inner product with
+\( \Psi \) yields the norm identity; recognizing \( \ip{v}{\gamma(\Psi)v} = \norm{a(v)\Psi}^2 \)
+gives \( 0 \le \operatorname{Re}\ip{v}{\gamma(\Psi)v} \le \norm{v}^2 \norm{\Psi}^2 \), and
+summing over the standard basis gives the trace bound.
+
+For~(3), consider any bounded nonnegative integrable potential \( V : \R^3 \to \R \) and form the
+Hermitian \( N \times N \) matrix
+\( A_{jk} = \ip{u_j}{(-\Delta)u_k} - \int_{\R^3} V(x)\overline{u_j(x)}u_k(x)\mathop{}\!dx \).
+The eigenvectors of \( A \) with negative eigenvalues \( -\mu_p < 0 \) yield an orthonormal family
+\( w_p \in H^2(\R^3) \) satisfying the variational hypothesis of the potential
+Lieb\textendash{}Thirring theorem at \( \gamma = 1 \), so
+\( \sum_p \mu_p \le L_1 \int_{\R^3} {V(x)}^{5/2}\mathop{}\!dx \). Since
+\( -\sum_p \mu_p \le \operatorname{Re}\Tr(A) = T - \int_{\R^3} V\rho_u\mathop{}\!dx \), we obtain
+the dual bound
+\( \int_{\R^3} (V\rho_u - L_1 V^{5/2})\mathop{}\!dx \le T \).
+Applying this bound to the monotone bounded truncations
+\( V_k(x) = \mathbf{1}_{\{\abs{x} \le k\}} \min\bigl(k, {(\frac{2}{5L_1}\rho_u(x))}^{2/3}\bigr) \)
+and passing to the limit by monotone convergence yields
+\( K_{\mathrm{LT}} \int_{\R^3} \rho_u^{5/3}\mathop{}\!dx \le T \).
+\end{proof}
+
+\begin{theorem}[IMS Localization Formula and HVZ Threshold]\label{thm:q3-ims-hvz}
+Let \( \chi_1, \dots, \chi_M : \R^n \to \R \) be smooth temperate real functions forming a
+partition of unity \( \sum_{k=1}^M {\chi_k(x)}^2 = 1 \).
+\begin{enumerate}
+  \item \emph{Integrated IMS identity.} For every Schwartz state \( f \in \mathcal{S}(\R^n, \C) \),
+  \[
+    \sum_{k=1}^M \operatorname{Re}\ip{\chi_k f}{(-\Delta)(\chi_k f)}
+    = \operatorname{Re}\ip{f}{(-\Delta)f}
+      + \int_{\R^n} \left(\sum_{k=1}^M \sum_{j=1}^n {(\partial_j \chi_k(x))}^2\right)
+        \abs{f(x)}^2\mathop{}\!dx.
+  \]
+  \item \emph{Quadratic scaling of the localization error.} If
+  \( \sum_{k=1}^M \abs{\nabla \chi_k(y)}^2 \le C \) uniformly on \( \R^n \), then the dilated
+  partition \( \chi_{k,R}(x) = \chi_k(x/R) \) (\( R > 0 \)) obeys
+  \( \sum_{k=1}^M \abs{\nabla \chi_{k,R}(x)}^2 \le C / R^2 \) for all \( x \in \R^n \).
+  \item \emph{HVZ/Persson lower bound.} Given a partition \( \chi_0, \dots, \chi_M \) with
+  weights \( w_k \ge 0 \) summing to \( \norm{f}^2 \), quadratic-form energies \( q_k \) satisfying
+  \( E_{\mathrm{tot}} + (C/R^2)\norm{f}^2 \ge \sum_{k=0}^M q_k \), and exterior cluster threshold
+  \( q_k \ge \Sigma w_k \) for all \( k \neq 0 \), we have
+  \[
+    E_{\mathrm{tot}} \ge (\Sigma - C/R^2)\norm{f}^2 + (q_0 - \Sigma w_0).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Differentiating \( \sum_k \chi_k^2 = 1 \) gives \( \sum_k \chi_k \partial_j \chi_k = 0 \).
+Expanding \( \abs{\partial_j(\chi_k f)}^2 = \abs{(\partial_j \chi_k)f + \chi_k \partial_j f}^2 \)
+and summing over \( k \), the cross term vanishes identically, yielding the pointwise gradient
+identity. Integrating over \( \R^n \), summing over \( j = 1, \dots, n \), and invoking the
+Plancherel kinetic-energy identity gives~(1). Clause~(2) follows directly from the chain rule
+\( \nabla(\chi_k(x/R)) = R^{-1}(\nabla\chi_k)(x/R) \). Clause~(3) isolates the \( k = 0 \) term
+and applies \( q_k \ge \Sigma w_k \) to every \( k \neq 0 \).
+\end{proof}
+
+\begin{theorem}[Thomas\textendash{}Fermi Energy Functional, Coulomb Positivity, and Scaling]\label{thm:q3-thomas-fermi}
+Let \( c_{\mathrm{TF}} > 0 \) and \( Z > 0 \). Define the direct Coulomb self-energy
+\( D(\rho, \rho) = \frac{1}{2} \iint_{\R^3 \times \R^3} \rho(x)\rho(y)\abs{x - y}^{-1}\mathop{}\!dx\mathop{}\!dy \)
+and the Thomas\textendash{}Fermi functional
+\( \mathcal{E}_{\mathrm{TF}}(\rho) = c_{\mathrm{TF}} \int_{\R^3} {\rho(x)}^{5/3}\mathop{}\!dx - \int_{\R^3} V(x)\rho(x)\mathop{}\!dx + D(\rho, \rho) \).
+\begin{enumerate}
+  \item \emph{Gaussian\textendash{}Laplace positivity of the Coulomb kernel.} For every
+  \( r > 0 \), \( r^{-1} = \frac{2}{\sqrt{\pi}} \int_0^\infty e^{-r^2 t^2}\mathop{}\!dt \).
+  Fourier inversion shows that every Gaussian kernel \( e^{-a\abs{x - y}^2} \) (\( a > 0 \)) is
+  positive-definite on both finite signed charge configurations and \( L^1(\R^3) \). Consequently,
+  \( D(\rho, \rho) \ge 0 \) for every real \( \rho \in L^1(\R^3) \) with absolutely integrable
+  Coulomb double integral.
+  \item \emph{Strict convexity and uniqueness.} The map \( t \mapsto t^{5/3} \) is strictly
+  convex on \( t \ge 0 \). Hence any two nonnegative minimizers \( \rho_1, \rho_2 \) of
+  \( \mathcal{E}_{\mathrm{TF}} \) with equal energy on a convex domain agree almost everywhere.
+  \item \emph{Atomic \( Z^{7/3} \) scaling.} Setting \( \rho_Z(x) = Z^2 \rho(Z^{1/3} x) \) for
+  \( \rho \ge 0 \) gives \( \int_{\R^3} \rho_Z = Z \int_{\R^3} \rho \) and
+  \( \mathcal{E}_{\mathrm{TF}, Z}(\rho_Z) = Z^{7/3}\mathcal{E}_{\mathrm{TF}, 1}(\rho) \).
+  \item \emph{Pointwise Legendre lower bound.} For every \( \gamma > 0 \), \( \rho_0 \ge 0 \),
+  and \( V \in \R \),
+  \[
+    \gamma \rho_0^{5/3} - V \rho_0
+    \ge -\frac{2}{5}{\left(\frac{3}{5\gamma}\right)}^{3/2} {(\max(V, 0))}^{5/2}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), substituting \( u = rt \) into the half-line Gaussian integral gives
+\( \int_0^\infty e^{-r^2 t^2}\mathop{}\!dt = \frac{\sqrt{\pi}}{2r} \). Using the Gaussian
+Fourier identity
+\( e^{-a\abs{x - y}^2} = {(4\pi a)}^{-n/2} \int_{\R^n} e^{-\abs{\xi}^2/(4a)} e^{i\ip{x-y}{\xi}}\mathop{}\!d\xi \)
+and applying Fubini's theorem expresses the double integral as a nonnegative integral of
+\( e^{-\abs{\xi}^2/(4a)} \abs{\widehat{\rho}(\xi)}^2 \). Integrating in \( t > 0 \) with
+\( a = t^2 \) yields \( D(\rho, \rho) \ge 0 \).
+
+For~(2), convexity of \( D \) and linearity of the potential term yield
+\( \int \bigl(\frac{\rho_1^{5/3} + \rho_2^{5/3}}{2} - {\bigl(\frac{\rho_1+\rho_2}{2}\bigr)}^{5/3}\bigr)\mathop{}\!dx \le 0 \).
+Since the integrand is nonnegative everywhere, it vanishes almost everywhere; strict convexity
+of \( t \mapsto t^{5/3} \) forces \( \rho_1 = \rho_2 \) almost everywhere. Clause~(3) is a direct
+change of variables \( y = Z^{1/3} x \) (Jacobian \( Z^{-1} \)) in all three integrals.
+Clause~(4) follows from the weighted AM\textendash{}GM inequality with weights \( 3/5 \) and
+\( 2/5 \).
+\end{proof}
+
+\begin{theorem}[Onsager Splitting, Stability of Matter, and Bosonic Collapse Witness]\label{thm:q3-stability-of-matter}
+Let \( N, K \in \N \), \( \kappa > 0 \), \( a > 0 \), \( Z_{\max} > 0 \), and
+\( C_{\mathrm{res}} \ge 0 \).
+\begin{enumerate}
+  \item \emph{First-kind atomic stability.} Every state \( \psi \in H^2(\R^3) \) satisfies
+  \( \operatorname{Re}\ip{\psi}{(-\Delta - Z_{\max}/\abs{x})\psi} \ge -Z_{\max}^2 \norm{\psi}^2 \).
+  \item \emph{Gaussian\textendash{}Onsager splitting and extensive second-kind stability.}
+  Splitting \( r^{-1} = s_a(r) + w_a(r) \) with
+  \( s_a(r) = \frac{2}{\sqrt{\pi}}\int_0^{\sqrt{a}} e^{-r^2 t^2}\mathop{}\!dt \) and
+  \( w_a(r) = \frac{2}{\sqrt{\pi}}\int_{\sqrt{a}}^\infty e^{-r^2 t^2}\mathop{}\!dt \) gives
+  \( s_a(0) = 2\sqrt{a/\pi} \), \( 0 \le w_a(r) \le e^{-ar^2}/r \), and positive-definiteness of
+  \( s_a(\abs{R_j - R_k}) \). For any \( N \)-electron, \( K \)-nucleus configuration with
+  \( 0 \le Z_k \le Z_{\max} \), the total energy bounded below by the kinetic
+  Lieb\textendash{}Thirring and Onsager terms satisfies the extensive lower bound
+  \[
+    E_{\mathrm{tot}} \ge -C_{\mathrm{stab}} (N + K),
+  \]
+  where
+  \( C_{\mathrm{stab}} = \max\bigl(\sqrt{a/\pi},\ Z_{\max}^2\sqrt{a/\pi} + \frac{2}{5}{\bigl(\frac{3}{5\kappa}\bigr)}^{3/2} C_{\mathrm{res}} Z_{\max}^{5/2} a^{-1/4}\bigr) \)
+  is independent of \( N \), \( K \), and all nuclear positions \( R_k \).
+  \item \emph{Negative-energy witness.} For every \( Z_{\max} > 0 \), there exists a nonzero
+  \( \psi \in H^2(\R^3) \) with \( \operatorname{Re}\ip{\psi}{(-\Delta - Z_{\max}/\abs{x})\psi} < 0 \),
+  contrasting the linear fermionic bound with bosonic collapse in the absence of Pauli exclusion.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Clause~(1) and clause~(3) are inherited directly from the hydrogen Hamiltonian theorems of
+\texttt{BotgeQuantum2Lean}. For~(2), positive-definiteness of \( s_a \) applied to the combined
+charge vector \( (-1, \dots, -1, Z_1, \dots, Z_K) \) separates out the finite self-energy
+\( (N + \sum_{k=1}^K Z_k^2)\sqrt{a/\pi} \); dropping the nonnegative residual electron\textendash{}electron
+and nuclear\textendash{}nuclear terms leaves only the short-range electron\textendash{}nuclear
+residual \( V_{\mathrm{res}}(x) = \sum_{k=1}^K Z_k w_a(\abs{x - R_k}) \). Applying the
+pointwise Thomas\textendash{}Fermi Legendre lower bound to \( \kappa \rho^{5/3} - V_{\mathrm{res}}\rho \),
+integrating over \( \R^3 \), and bounding \( Z_k^2 \le Z_{\max}^2 \) and
+\( Z_k^{5/2} \le Z_{\max}^{5/2} \) gives \( E_{\mathrm{tot}} \ge -C_{\mathrm{stab}}(N + K) \).
+The residual \( L^{5/2} \) integral scales strictly as \( a^{-1/4} \) under \( y = \sqrt{a} x \).
+\end{proof}
+
+\section{Magnetic Schr\"odinger Operators and Semiclassical Defect Measures}
+
+Throughout this section, for a real vector potential \( A : \R^n \to \R^n \) we write the
+covariant momentum \( \Pi_j^A f = -i\partial_j f - A_j f \), the magnetic field tensor
+\( B_{jk}^A = \partial_j A_k - \partial_k A_j \), the magnetic kinetic energy
+\( \mathcal{E}_A(f) = \int_{\R^n} \sum_{j=1}^n \abs{\Pi_j^A f(x)}^2\mathop{}\!dx \), the gauge
+shift \( (A + \nabla\varphi)(x) \), and the gauge transformation
+\( (G_\varphi f)(x) = e^{i\varphi(x)} f(x) \).
+
+\begin{theorem}[Magnetic Commutators, Diamagnetism, and Peierls\textendash{}Trotter]\label{thm:q3-magnetic-diamagnetic}
+Let \( n \in \N \).
+\begin{enumerate}
+  \item \emph{Gauge covariance and field invariance.} For differentiable \( \varphi : \R^n \to \R \)
+  and \( f : \R^n \to \C \),
+  \( \Pi_j^{A+\nabla\varphi}(G_\varphi f)(x) = e^{i\varphi(x)} \Pi_j^A f(x) \). Whenever \( A \)
+  is differentiable and \( \varphi \) is \( C^2 \) at \( x \),
+  \( B_{jk}^{A+\nabla\varphi}(x) = B_{jk}^A(x) \).
+  \item \emph{Covariant momentum commutator.} If \( A \) is differentiable and \( f \) is
+  \( C^2 \) at \( x \), then
+  \( (\Pi_j^A \Pi_k^A - \Pi_k^A \Pi_j^A) f(x) = i B_{jk}^A(x) f(x) \).
+  \item \emph{Aharonov\textendash{}Bohm solenoid.} On \( \R^2 \), the vector potential
+  \( A_\Phi(x_0, x_1) = \frac{\Phi}{2\pi(x_0^2 + x_1^2)}(-x_1, x_0) \) is flat away from the origin
+  (\( B_{01}^{A_\Phi}(x) = 0 \) for all \( x \neq 0 \)), while for every radius \( R > 0 \) its
+  circulation around \( \gamma_R(\theta) = R(\cos\theta, \sin\theta) \) equals
+  \( \int_0^{2\pi} \ip{A_\Phi(\gamma_R(\theta))}{\gamma_R'(\theta)}\mathop{}\!d\theta = \Phi \).
+  \item \emph{Regularized diamagnetic inequality.} For every \( \varepsilon > 0 \), let
+  \( \abs{f}_\varepsilon(x) = \sqrt{\abs{f(x)}^2 + \varepsilon^2} - \varepsilon \). If
+  \( f : \R^n \to \C \) is differentiable and both integrands lie in \( L^1(\R^n) \), then
+  \[
+    \int_{\R^n} \sum_{j=1}^n {\bigl(\partial_j \abs{f}_\varepsilon(x)\bigr)}^2\mathop{}\!dx
+    \le \mathcal{E}_A(f).
+  \]
+  \item \emph{Peierls\textendash{}Trotter heat-kernel domination.} For any \( t > 0 \), real phase
+  \( \Phi(x, y) \), real potential \( V(x) \), measurable \( \psi : \R^n \to \C \) and
+  \( g : \R^n \to \R \) with \( \abs{\psi(y)} \le g(y) \) pointwise, and integrable
+  \( y \mapsto K_t(x - y) g(y) \) (where \( K_t(z) = {(4\pi t)}^{-n/2} e^{-\abs{z}^2/(4t)} \)),
+  the single-step Peierls\textendash{}Trotter operator obeys
+  \[
+    \abs{e^{-tV(x)}\!\int_{\R^n} e^{i\Phi(x,y)} K_t(x - y)\psi(y)\mathop{}\!dy}
+    \le e^{-tV(x)}\!\int_{\R^n} K_t(x - y) g(y)\mathop{}\!dy.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), differentiating \( e^{i\varphi} f \) by the product rule yields
+\( -i\partial_j(e^{i\varphi} f) - (A_j + \partial_j\varphi)e^{i\varphi} f = e^{i\varphi}(-i\partial_j f - A_j f) \).
+For \( B_{jk}^{A+\nabla\varphi} \), symmetry of mixed second partial derivatives of \( \varphi \)
+cancels \( \partial_j\partial_k\varphi - \partial_k\partial_j\varphi = 0 \).
+
+For~(2), expanding \( \Pi_j^A(\Pi_k^A f) - \Pi_k^A(\Pi_j^A f) \), the second-derivative terms
+cancel by mixed-partial symmetry of \( f \), the first-derivative cross terms cancel by
+commutativity of \( A_j \) and \( \partial_k \), and the remaining term is
+\( i(\partial_j A_k - \partial_k A_j) f = i B_{jk}^A f \).
+
+For~(3), direct differentiation of \( A_\Phi \) at \( x \neq 0 \) gives
+\( \partial_0(x_0/(x_0^2+x_1^2)) - \partial_1(-x_1/(x_0^2+x_1^2)) = 0 \), while along
+\( \gamma_R(\theta) \) the integrand simplifies identically to \( \Phi/(2\pi) \), integrating to
+\( \Phi \) over \( [0, 2\pi] \).
+
+For~(4), differentiating \( \abs{f}_\varepsilon(x) \) gives
+\( \partial_j \abs{f}_\varepsilon = \operatorname{Re}(\overline{f}\,\partial_j f) / \sqrt{\abs{f}^2 + \varepsilon^2} \).
+Since \( A_j(x) \in \R \), the term \( \operatorname{Re}(\overline{f}(i A_j f)) = -A_j \operatorname{Im}(\abs{f}^2) = 0 \),
+so \( \operatorname{Re}(\overline{f}\,\partial_j f) = \operatorname{Re}(\overline{f}\, i\Pi_j^A f) \).
+By Cauchy\textendash{}Schwarz and \( \abs{f} \le \sqrt{\abs{f}^2 + \varepsilon^2} \),
+\( \abs{\partial_j \abs{f}_\varepsilon(x)} \le \abs{\Pi_j^A f(x)} \) pointwise; squaring, summing
+over \( j \), and integrating yields the global inequality.
+
+For~(5), since \( e^{-tV(x)} > 0 \), \( K_t(x - y) > 0 \), and \( \abs{e^{i\Phi(x,y)}} = 1 \),
+the Bochner triangle inequality and monotonicity of the Lebesgue integral give
+\( \abs{\int e^{i\Phi(x,y)} K_t(x - y)\psi(y)\mathop{}\!dy} \le \int K_t(x - y)\abs{\psi(y)}\mathop{}\!dy \le \int K_t(x - y) g(y)\mathop{}\!dy \).
+\end{proof}
+
+\begin{theorem}[Landau Levels and Magnetic Translations]\label{thm:q3-landau-magnetic-translations}
+Let \( B > 0 \) on \( \R^2 \). Define the symmetric gauge \( A_S(x) = (-Bx_1/2, Bx_0/2) \), the
+Landau gauge \( A_L(x) = (0, Bx_0) \), the phase \( \varphi_B(x) = (B/2)x_0 x_1 \), the ladder
+operators \( a_B = {(2B)}^{-1/2}(\Pi_0^{A_S} + i\Pi_1^{A_S}) \) and
+\( a_B^\dagger = {(2B)}^{-1/2}(\Pi_0^{A_S} - i\Pi_1^{A_S}) \), and
+\( H_B = {(\Pi_0^{A_S})}^2 + {(\Pi_1^{A_S})}^2 \).
+\begin{enumerate}
+  \item \emph{Gauge equivalence and constant field.} \( A_S + \nabla\varphi_B = A_L \), and both
+  potentials have constant magnetic field \( B_{01} \equiv B \) everywhere on \( \R^2 \).
+  \item \emph{Spectral gap.} Every Schwartz state \( f \in \mathcal{S}(\R^2, \C) \) satisfies
+  \[
+    B \int_{\R^2} \abs{f(x)}^2\mathop{}\!dx \le \mathcal{E}_{A_S}(f).
+  \]
+  \item \emph{Exact Landau levels and LLL degeneracy.} Define
+  \( \psi_{B,m}(x) = {(x_0 + ix_1)}^m \exp(-(B/4)(x_0^2 + x_1^2)) \) and
+  \( \psi_{B,k,m} = {(a_B^\dagger)}^k \psi_{B,m} \) for \( k, m \in \N \). Then
+  \( H_B \psi_{B,k,m}(x) = (2k + 1)B\,\psi_{B,k,m}(x) \) everywhere on \( \R^2 \), every
+  \( \psi_{B,m} \) lies in \( L^2(\R^2) \) with strictly positive norm, and distinct states
+  \( m \neq m' \) are pairwise orthogonal:
+  \( \int_{\R^2} \overline{\psi_{B,m}(x)}\,\psi_{B,m'}(x)\mathop{}\!dx = 0 \).
+  \item \emph{Magnetic translations and Zak flux quantization.} Set \( a \wedge b = a_0 b_1 - a_1 b_0 \)
+  and let \( T_B(a) \) be the unitary Weyl operator on \( L^2(\R^2) \) acting as
+  \( (T_B(a)f)(x) = e^{i(B/2)(a \wedge x)} f(x - a) \). Then \( T_B(a) \) and \( T_B(b) \) commute
+  on \( L^2(\R^2) \) if and only if \( B(a \wedge b) \in 2\pi\Z \), and every differentiable
+  \( f : \R^2 \to \C \) satisfies \( \mathcal{E}_{A_S}(T_B(a)f) = \mathcal{E}_{A_S}(f) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) follows by direct differentiation of \( \varphi_B \), \( A_S \), and \( A_L \).
+For~(2), expanding \( 2B\abs{a_B f}^2 = \abs{\Pi_0^{A_S} f}^2 + \abs{\Pi_1^{A_S} f}^2 - 2\operatorname{Im}(\overline{\Pi_0^{A_S} f}\,\Pi_1^{A_S} f) \)
+and integrating by parts on \( \mathcal{S}(\R^2, \C) \) using symmetry of \( \Pi_j^{A_S} \) and
+Theorem~\ref{thm:q3-magnetic-diamagnetic}~(2) gives
+\( 2\int_{\R^2} \operatorname{Im}(\overline{\Pi_0^{A_S} f}\,\Pi_1^{A_S} f)\mathop{}\!dx = B\int_{\R^2} \abs{f}^2\mathop{}\!dx \).
+Since \( 2B\int_{\R^2} \abs{a_B f}^2\mathop{}\!dx \ge 0 \), the spectral gap follows.
+
+For~(3), the commutator identity gives \( [a_B, a_B^\dagger]f = f \),
+\( H_B f = 2B\,a_B^\dagger a_B f + Bf \), and \( [H_B, a_B^\dagger]f = 2B\,a_B^\dagger f \).
+Direct differentiation shows \( a_B \psi_{B,m} = 0 \) everywhere, so
+\( H_B \psi_{B,m} = B\psi_{B,m} \); induction on \( k \) with the raising commutator yields
+\( H_B \psi_{B,k,m} = (2k + 1)B\psi_{B,k,m} \). Gaussian domination establishes
+\( \psi_{B,m} \in L^2(\R^2) \), continuity plus nonvanishing at \( (1, 0) \) gives strictly
+positive \( L^2 \) norm, and changing variables by the planar rotation \( R_\theta \) with
+\( \theta = \pi/(m' - m) \) multiplies \( \overline{\psi_{B,m}}\psi_{B,m'} \) by
+\( e^{i(m'-m)\theta} = e^{i\pi} = -1 \), forcing the integral to vanish.
+
+For~(4), let \( w_B(a) = (a, (-(B/2)a_1, (B/2)a_0)) \). Identifying \( T_B(a) \) with the
+Schr\"odinger Weyl operator at \( w_B(a) \) yields symplectic pairing \( -B(a \wedge b) \).
+The Weyl CCR immediately gives
+\[
+  T_B(a)T_B(b) = e^{i(B/2)(a\wedge b)} T_B(a + b)
+  \quad\text{and}\quad
+  T_B(a)T_B(b) = e^{iB(a\wedge b)} T_B(b)T_B(a).
+\]
+Testing on the unit-norm Gaussian ground state shows commutation holds if and only if
+\( e^{iB(a\wedge b)} = 1 \), i.e., \( B(a \wedge b) \in 2\pi\Z \). Pointwise differentiation
+confirms \( \Pi_j^{A_S} \) commutes with \( T_B(a) \), and translation invariance of Lebesgue
+measure yields energy invariance.
+\end{proof}
+
+\begin{theorem}[Semiclassical Defect Measures and Coherent-State Decoherence]\label{thm:q3-semiclassical-measures}
+Let \( n \in \N \) and let \( \hbar_k > 0 \) satisfy \( \hbar_k \to 0 \). Write
+\( \operatorname{Op}_{\hbar_k}^W(a) \) for semiclassical Weyl quantization of bounded symbols
+\( a \in S^0_b(\R^{2n}) \) of Calderón\textendash{}Vaillancourt order \( m_n + 2 \).
+\begin{enumerate}
+  \item \emph{Positivity, reality, and continuity.} For any sequence \( \psi_k \in L^2(\R^n) \)
+  with \( \norm{\psi_k} \le M \) and any limit
+  \( L = \lim_{k\to\infty} \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a)\psi_k} \):
+  if \( a \) is real-valued then \( L \in \R \); if \( a \ge 0 \) then \( L \ge 0 \); and if
+  \( \abs{a(z)} \le A \) globally then \( \abs{L} \le A M^2 \).
+  \item \emph{Cantor diagonal extraction.} Given any uniformly bounded sequence \( \psi_k \)
+  (\( \norm{\psi_k} \le M \)) and any countable family \( {\{a_m\}}_{m\in\N} \) of bounded symbols
+  of order \( m_n + 2 \), there exist a strictly increasing subsequence \( \varphi : \N \to \N \)
+  and limits \( L_m \in \C \) such that
+  \( \ip{\psi_{\varphi(k)}}{\operatorname{Op}_{\hbar_{\varphi(k)}}^W(a_m)\psi_{\varphi(k)}} \to L_m \)
+  for every \( m \in \N \).
+  \item \emph{Coherent-state Dirac measure.} For every \( z_0 \in \R^{2n} \), the semiclassical
+  coherent-state family \( \psi_{\hbar_k, z_0} \) has exact defect measure \( \delta_{z_0} \):
+  \( \ip{\psi_{\hbar_k, z_0}}{\operatorname{Op}_{\hbar_k}^W(a)\psi_{\hbar_k, z_0}} \to a(z_0) \).
+  \item \emph{Decoherence of superpositions.} For any distinct \( z_1 \neq z_2 \in \R^{2n} \) and
+  \( c_1, c_2 \in \C \), the superposition
+  \( \phi_k = c_1 \psi_{\hbar_k, z_1} + c_2 \psi_{\hbar_k, z_2} \) obeys
+  \[
+    \lim_{k\to\infty} \ip{\phi_k}{\operatorname{Op}_{\hbar_k}^W(a)\phi_k}
+    = \abs{c_1}^2 a(z_1) + \abs{c_2}^2 a(z_2).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), reality follows from self-adjointness of \( \operatorname{Op}_{\hbar_k}^W(a) \) for
+real symbols. Positivity follows from the semiclassical Sharp\textendash{}G\aa{}rding inequality
+\( \operatorname{Re}\ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a)\psi_k} \ge -C\hbar_k \norm{\psi_k}^2 \ge -C M^2 \hbar_k \to 0 \).
+Continuity compares \( \operatorname{Op}_{\hbar_k}^W(a) \) with the anti-Wick operator
+\( \operatorname{Op}_{\hbar_k}^{\mathrm{AW}}(a) \), whose operator norm is bounded by
+\( A = \norm{a}_\infty \), up to an \( O(\hbar_k) \) error.
+
+For~(2), each sequence of expectations
+\( k \mapsto \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a_m)\psi_k} \) lies in a compact disk in
+\( \C \) by the Calder\'on\textendash{}Vaillancourt theorem. Applying
+Bolzano\textendash{}Weierstrass recursively produces nested convergent subsequences in \( m \),
+and the diagonal \( \varphi(k) = \varphi_k(k) \) converges for every \( m \in \N \).
+
+For~(3), the coherent-state expectation of \( \operatorname{Op}_{\hbar_k}^W(a) \) equals the
+unit-mass Gaussian smoothing \( (G_{\hbar_k} * a)(z_0) = \int G_1(w) a(z_0 - \sqrt{\hbar_k} w)\mathop{}\!dw \),
+which converges to \( a(z_0) \) by dominated convergence and continuity of \( a \).
+
+For~(4), expanding the inner product produces the two diagonal terms converging to
+\( \abs{c_1}^2 a(z_1) + \abs{c_2}^2 a(z_2) \) by~(3) plus two cross terms. Comparing
+\( \operatorname{Op}_{\hbar_k}^W(a) \) with \( \operatorname{Op}_{\hbar_k}^{\mathrm{AW}}(a) \)
+and applying the Gaussian coherent-state overlap bound gives off-diagonal decay bounded by
+\( A \exp(-\abs{z_1 - z_2}^2/(8\hbar_k)) + O(\hbar_k) \to 0 \).
+\end{proof}
+
+\begin{theorem}[Quasimode Localization and Flow Invariance of Defect Measures]\label{thm:q3-defect-measure-invariance}
+Let \( n \in \N \).
+\begin{enumerate}
+  \item \emph{Propagator phase bound.} For every bounded self-adjoint operator \( H \) on a
+  complex Hilbert space \( \cH \), \( \hbar > 0 \), \( E, t \in \R \), and \( \psi \in \cH \),
+  \[
+    \norm{e^{-itH/\hbar}\psi - e^{-itE/\hbar}\psi}
+    \le \frac{\abs{t}}{\hbar}\norm{(H - E)\psi}.
+  \]
+  \item \emph{Energy-shell support localization.} For any measure \( \mu \) on \( \R^{2n} \),
+  symbol \( p : \R^{2n} \to \R \), and \( E \in \R \), if
+  \( \int {(p - E)}^2\mathop{}\!d\mu = 0 \) with integrable integrand, then
+  \( \mu(\{z : p(z) \neq E\}) = 0 \).
+  \item \emph{Infinitesimal Poisson-bracket invariance.} Let \( \hbar_k > 0 \) with
+  \( \hbar_k \to 0 \), \( \norm{\psi_k} \le M \) in \( L^2(\R^n) \), and
+  \( F_H, F_a \in L^1(\R^{2n}) \) such that \( H_k = \operatorname{Op}_{\hbar_k}^{\mathcal{F}}(F_H) \)
+  is self-adjoint, the first Moyal derivative \( B_1(F_H, F_a) \in L^1(\R^{2n}) \), and
+  \( \abs{\sigma(w_1, w_2)}^3 \abs{F_H(w_1)}\abs{F_a(w_2)} \in L^1(\R^{4n}) \). If
+  \( \norm{(H_k - E)\psi_k} / \hbar_k \to 0 \), then
+  \[
+    \lim_{k\to\infty} \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^{\mathcal{F}}(B_1(F_H, F_a))\psi_k} = 0.
+  \]
+  \item \emph{Exact harmonic-oscillator Wigner invariance.} If \( \psi \in L^2(\R^n) \) satisfies
+  \( U_{\mathrm{osc}}(t)\psi = e^{-iEt}\psi \) for all \( t \in \R \), then for every
+  \( a \in L^1(\R^{2n}) \) and \( t \in \R \),
+  \[
+    \int_{\R^{2n}} a(\Phi_t(z))\, W(\psi, \psi)(z)\mathop{}\!dz
+    = \int_{\R^{2n}} a(z)\, W(\psi, \psi)(z)\mathop{}\!dz.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), define \( g(s) = e^{isE/\hbar} e^{-isH/\hbar}\psi \). Commutativity of \( H \) with
+its propagator gives
+\( g'(s) = (-i/\hbar) e^{isE/\hbar} e^{-isH/\hbar}(H - E)\psi \), whose norm is constantly
+\( \hbar^{-1}\norm{(H - E)\psi} \) by unitarity. The mean-value inequality on \( [0, t] \)
+and unit modulus of \( e^{itE/\hbar} \) yield the claim.
+
+For~(2), nonnegativity of \( {(p - E)}^2 \) and vanishing integral force \( {(p - E)}^2 = 0 \)
+\( \mu \)-almost everywhere, hence \( \mu(\{z : p(z) \neq E\}) = 0 \).
+
+For~(3), write \( A_k = \operatorname{Op}_{\hbar_k}^{\mathcal{F}}(F_a) \),
+\( P_k = \operatorname{Op}_{\hbar_k}^{\mathcal{F}}(B_1(F_H, F_a)) \), and
+\( r_k = (H_k - E)\psi_k \). Self-adjointness of \( H_k \) yields
+\( \ip{\psi_k}{[H_k, A_k]\psi_k} = \ip{r_k}{A_k\psi_k} - \ip{\psi_k}{A_k r_k} \), bounded in
+modulus by \( 2M\norm{A_k}\norm{r_k} \). The \( O(\hbar_k^3) \) Moyal commutator estimate bounds
+\( \norm{(i/\hbar_k)[H_k, A_k] - P_k} \le C_3 \hbar_k^2 \). Combining the two estimates gives
+\( \abs{\ip{\psi_k}{P_k\psi_k}} \le 2M C_A (\norm{r_k}/\hbar_k) + C_3 M^2 \hbar_k^2 \to 0 \).
+
+For~(4), exact metaplectic Egorov gives
+\( U_{\mathrm{osc}}(-t)\operatorname{Op}_1^W(a) U_{\mathrm{osc}}(t) = \operatorname{Op}_1^W(a \circ \Phi_t) \).
+Taking the expectation in \( \psi \), using unitarity of \( U_{\mathrm{osc}}(t) \), cancelling the
+unit-modulus phase \( \overline{e^{-iEt}} e^{-iEt} = 1 \), and rewriting both sides via the
+Wigner pairing yields exact flow invariance.
+\end{proof}
+
+\section{Nonlinear Schr\"odinger Dynamics, Hartree Mean-Field Limits, and Quantum Ergodicity}
+
+This final part connects linear dispersive, spectral, and semiclassical analysis to nonlinear
+Schr\"odinger evolution, the \( N \)-body-to-one-body Hartree mean-field limit, and the
+equidistribution of high-energy eigenstates of classically ergodic quantum systems.
+
+\begin{theorem}[NLS Duhamel Well-Posedness and Cubic Strichartz Admissibility]\label{thm:q3-nls-wellposedness}
+Let \( \cH \) be a complex Hilbert space and let \( U(t) \) be a strongly continuous one-parameter
+unitary group on \( \cH \). For \( T \ge 0 \), continuous \( N : \cH \to \cH \), and
+\( u_0 \in \cH \), define the Duhamel operator on \( C([0, T], \cH) \) by
+\[
+  (\Phi_{u_0} u)(t) = U(t) u_0 - i U(t)\int_0^t U(-s) N(u(s))\mathop{}\!ds.
+\]
+\begin{enumerate}
+  \item \emph{Cubic pointwise Lipschitz bound.} For all \( z, w \in \C \) and \( R \ge 0 \) with
+  \( \abs{z} \le R \) and \( \abs{w} \le R \),
+  \[
+    \abs{\abs{z}^2 z - \abs{w}^2 w} \le 3 R^2 \abs{z - w}.
+  \]
+  \item \emph{Banach fixed-point existence and uniqueness.} Suppose \( N(0) = 0 \), \( L \ge 0 \),
+  \( \norm{N(x) - N(y)} \le L \norm{x - y} \) for all \( x, y \in \cH \) with
+  \( \norm{x}, \norm{y} \le 2\norm{u_0} \), and \( T L \le 1/2 \). Then \( \Phi_{u_0} \) has a
+  unique fixed point \( u \in C([0, T], \cH) \) satisfying \( \sup_{t \in [0, T]} \norm{u(t)} \le 2\norm{u_0} \).
+  \item \emph{Continuous dependence on initial data.} If \( u, v \in C([0, T], \cH) \) are fixed
+  points of \( \Phi_{u_0}, \Phi_{v_0} \) remaining inside the closed ball of radius \( R \) on
+  which \( N \) is \( L \)-Lipschitz with \( T L \le 1/2 \), then
+  \( \sup_{t \in [0, T]} \norm{u(t) - v(t)} \le 2\norm{u_0 - v_0} \).
+  \item \emph{Subcritical cubic Strichartz admissibility.} The pairs \( (q, r) = (8, 4) \) for
+  \( n = 1 \), \( (4, 4) \) for \( n = 2 \), and \( (8/3, 4) \) for \( n = 3 \) satisfy the exact
+  Schr\"odinger admissibility condition \( \frac{2}{q} + \frac{n}{r} = \frac{n}{2} \) with
+  \( q, r \ge 2 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), decompose \( \abs{z}^2 z - \abs{w}^2 w = \abs{z}^2 (z - w) + (\abs{z}^2 - \abs{w}^2) w \),
+factor \( \abs{z}^2 - \abs{w}^2 = (\abs{z} + \abs{w})(\abs{z} - \abs{w}) \), and apply the reverse
+triangle inequality \( \abs{\abs{z} - \abs{w}} \le \abs{z - w} \) to obtain
+\( (\abs{z}^2 + \abs{z}\abs{w} + \abs{w}^2)\abs{z - w} \le 3 R^2 \abs{z - w} \).
+
+For~(2) and~(3), strong continuity of \( U \) implies joint continuity of
+\( (s, \psi) \mapsto U(s)\psi \), so \( \Phi_{u_0} u \) is continuous. For any \( u, v \) in the
+closed ball of radius \( R \), unitarity of \( U(t) \) and \( U(-s) \) together with the Bochner
+integral estimate give
+\begin{align*}
+  \norm{(\Phi_{u_0} u)(t) - (\Phi_{v_0} v)(t)}
+  &\le \norm{u_0 - v_0} + \int_0^t \norm{N(u(s)) - N(v(s))}\mathop{}\!ds \\
+  &\le \norm{u_0 - v_0} + T L \sup_{s \in [0, T]} \norm{u(s) - v(s)}.
+\end{align*}
+When \( R = 2\norm{u_0} \), \( v_0 = 0 \), \( v = 0 \), and \( T L \le 1/2 \), this implies
+\( \norm{\Phi_{u_0} u} \le \norm{u_0} + \frac{1}{2}(2\norm{u_0}) = R \), so \( \Phi_{u_0} \)
+maps the complete closed ball \( B_R \) into itself as a \( (1/2) \)-contraction. The Banach
+fixed-point theorem yields a unique mild solution in \( B_R \). For~(3), setting \( u = \Phi_{u_0} u \)
+and \( v = \Phi_{v_0} v \) gives \( d(u, v) \le \norm{u_0 - v_0} + \frac{1}{2} d(u, v) \), so
+\( d(u, v) \le 2\norm{u_0 - v_0} \). Clause~(4) follows by direct rational arithmetic.
+\end{proof}
+
+\begin{theorem}[NLS Conservation Laws, Glassey Blow-Up, and 1D Soliton]\label{thm:q3-nls-conservation-virial}
+Define the mass \( M(u) = \norm{u}^2 \) and the energy functional
+\( E_{\lambda,\sigma}(K, P) = K + \frac{\lambda}{\sigma + 1} P \).
+\begin{enumerate}
+  \item \emph{Exact mass conservation.} Let \( \cH \) be a complex Hilbert space, and let
+  \( u : \R \to \cH \) satisfy \( u'(t) = -i(H(u(t)) + N(u(t))) \) for all \( t \in \R \), where
+  \( \operatorname{Im}\ip{v}{H(v)} = \operatorname{Im}\ip{v}{N(v)} = 0 \) for all \( v \in \cH \).
+  Then \( \frac{d}{dt} M(u(t)) = 0 \) and \( \norm{u(t)} = \norm{u(0)} \) for all \( t \in \R \).
+  \item \emph{Defocusing \( H^1 \) a priori bound.} If \( \lambda \ge 0 \), \( \sigma \ge 0 \),
+  \( p \ge 0 \), \( m = M_0 \), and \( E_{\lambda,\sigma}(k, p) = E_0 \), then \( k \le E_0 \)
+  and \( m + k \le M_0 + E_0 \).
+  \item \emph{Glassey virial RHS bound.} In the mass-critical or supercritical focusing regime
+  \( \lambda \le 0 \), \( \sigma \ge 0 \), \( P \ge 0 \), and \( n\sigma \ge 2 \),
+  \[
+    8\Bigl(2K + \frac{n\sigma}{\sigma + 1}\lambda P\Bigr) \le 16 E_{\lambda,\sigma}(K, P).
+  \]
+  \item \emph{Finite-time blow-up criterion.} Whenever \( E_0 < 0 \) and \( V_0, V_0' \in \R \),
+  there exists \( T > 0 \) such that \( V_0 + V_0' T + 8 E_0 T^2 < 0 \). Hence no nonnegative
+  global variance curve satisfying \( V''(t) \le 16 E_0 \) can exist for all \( t \ge 0 \).
+  \item \emph{Exact 1D focusing cubic soliton.} For every \( a > 0 \) and \( x \in \R \), the
+  profile \( Q_a(x) = \sqrt{2a}/\cosh(\sqrt{a}\,x) \) is smooth and solves the stationary cubic
+  NLS equation \( Q_a''(x) = a Q_a(x) - {Q_a(x)}^3 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), differentiating \( \norm{u(t)}^2 = \operatorname{Re}\ip{u(t)}{u(t)} \) yields
+\( 2\operatorname{Re}\ip{u(t)}{-i(H(u(t)) + N(u(t)))} = 2(\operatorname{Im}\ip{u(t)}{H(u(t))} + \operatorname{Im}\ip{u(t)}{N(u(t))}) = 0 \).
+Vanishing derivative implies constant mass and hence \( \norm{u(t)} = \norm{u(0)} \).
+For~(2), nonnegativity of \( \frac{\lambda}{\sigma+1} p \) immediately gives \( k \le E_0 \).
+For~(3), \( \lambda P \le 0 \) and \( \frac{n\sigma}{\sigma+1} \ge \frac{2}{\sigma+1} \) imply
+\( \frac{n\sigma}{\sigma+1}\lambda P \le \frac{2}{\sigma+1}\lambda P \).
+For~(4), choosing \( T = 1 + (\abs{V_0} + \abs{V_0'})/(-8 E_0) > 0 \) satisfies \( T \ge 1 \) and
+\( (-8 E_0)T = -8 E_0 + \abs{V_0} + \abs{V_0'} > \abs{V_0} + \abs{V_0'} \), forcing
+\( V_0 + V_0' T + 8 E_0 T^2 < 0 \). Integrating \( V'' \le 16 E_0 \) twice gives the quadratic
+upper bound. For~(5), differentiating \( Q_a \) twice and substituting
+\( \cosh^2(\sqrt{a}\,x) - \sinh^2(\sqrt{a}\,x) = 1 \) yields \( Q_a'' = a Q_a - Q_a^3 \).
+\end{proof}
+
+\begin{theorem}[Density Matrices, Pickl's Gr\"onwall Bound, and Hartree Fluctuations]\label{thm:q3-hartree-mean-field}
+Let \( \cH \) be a complex Hilbert space. Call \( \gamma \in \cB(\cH) \) a \emph{density matrix}
+if \( \gamma^* = \gamma \), \( \operatorname{Re}\ip{\psi}{\gamma\psi} \ge 0 \) for all
+\( \psi \in \cH \), \( \gamma \in \mathfrak{S}_1(\cH) \), and \( \Tr(\gamma) = 1 \).
+\begin{enumerate}
+  \item \emph{Overlap-to-Hilbert\textendash{}Schmidt control.} For every density matrix
+  \( \gamma \) and every unit vector \( \varphi \in \cH \), \( \gamma \in \mathfrak{S}_2(\cH) \)
+  with \( \norm{\gamma}_{\mathfrak{S}_2}^2 \le 1 \), and
+  \[
+    \norm{\gamma - \lvert\varphi\rangle\langle\varphi\rvert}_{\mathfrak{S}_2}^2
+    \le 2\bigl(1 - \operatorname{Re}\ip{\varphi}{\gamma\varphi}\bigr).
+  \]
+  \item \emph{Trace-norm commutator bound.} For every \( A \in \cB(\cH) \) and
+  \( T \in \mathfrak{S}_1(\cH) \),
+  \[
+    \norm{A T - T A}_{\mathfrak{S}_1} \le 2\norm{A}\,\norm{T}_{\mathfrak{S}_1}.
+  \]
+  \item \emph{Pickl's Gr\"onwall inequality.} Let \( C > 0 \), \( N \ge 1 \), \( D \in \R \),
+  and \( t \ge 0 \). If \( \alpha \) is differentiable on \( [0, t] \) with
+  \( \alpha'(s) \le C\alpha(s) + D/N \) for all \( s \in [0, t] \), then
+  \[
+    \alpha(t) \le \Bigl(\alpha(0) + \frac{D}{CN}\Bigr) e^{Ct} - \frac{D}{CN}.
+  \]
+  In particular, if \( \alpha(0) = 0 \), \( D \ge 0 \), and
+  \( 1 - \operatorname{Re}\ip{\varphi(t)}{\gamma_N(t)\varphi(t)} \le \alpha(t) \), then
+  \( \norm{\gamma_N(t) - \lvert\varphi(t)\rangle\langle\varphi(t)\rvert}_{\mathfrak{S}_2} \le \sqrt{2 D e^{Ct}/(CN)} \to 0 \).
+  \item \emph{Exact \( 1/N \) empirical fluctuation variance.} Let \( (X, \nu) \) be a
+  probability space, \( N \ge 1 \), and \( f \in L^2(\nu) \) with mean \( \mu = \int f\mathop{}\!d\nu \).
+  On the product space \( (X^N, \nu^{\otimes N}) \),
+  \[
+    \int_{X^N} {\left(\frac{1}{N}\sum_{k=1}^N \bigl(f(x_k) - \mu\bigr)\right)}^2 d\nu^{\otimes N}(x)
+    = \frac{1}{N}\int_X {(f(y) - \mu)}^2\mathop{}\!d\nu(y).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), extending any unit vector \( e \) to an orthonormal basis of \( \cH \) shows
+\( 0 \le \operatorname{Re}\ip{e}{\gamma e} \le \Tr(\gamma) = 1 \). Applying the discriminant
+inequality to the positive semidefinite form \( (x, y) \mapsto \ip{x}{\gamma y} \) at
+\( x = v \), \( y = \gamma v \) yields
+\( \norm{\gamma v}^4 \le \operatorname{Re}\ip{v}{\gamma v}\operatorname{Re}\ip{\gamma v}{\gamma^2 v} \le \operatorname{Re}\ip{v}{\gamma v}\norm{\gamma v}^2 \),
+so \( \norm{\gamma v}^2 \le \operatorname{Re}\ip{v}{\gamma v} \). Summing over an orthonormal basis
+gives \( \norm{\gamma}_{\mathfrak{S}_2}^2 \le \Tr(\gamma) = 1 \). Expanding
+\( \norm{\gamma - \lvert\varphi\rangle\langle\varphi\rvert}_{\mathfrak{S}_2}^2 = \Tr(\gamma^2) + 1 - 2\operatorname{Re}\ip{\varphi}{\gamma\varphi} \)
+and substituting \( \Tr(\gamma^2) = \norm{\gamma}_{\mathfrak{S}_2}^2 \le 1 \) gives~(1).
+
+For~(2), we first establish the Schatten-1 triangle inequality
+\( \norm{T_1 + T_2}_{\mathfrak{S}_1} \le \norm{T_1}_{\mathfrak{S}_1} + \norm{T_2}_{\mathfrak{S}_1} \)
+by balancing any factorizations \( T_i = A_i B_i \) so
+\( \norm{A_i'}_{\mathfrak{S}_2}^2 = \norm{B_i'}_{\mathfrak{S}_2}^2 = \norm{A_i}_{\mathfrak{S}_2}\norm{B_i}_{\mathfrak{S}_2} \)
+and forming the direct-sum factorization \( A = (A_1', A_2') \), \( B = {(B_1', B_2')}^T \) on
+\( K_1 \oplus_2 K_2 \). Combining with the ideal bounds
+\( \norm{AT}_{\mathfrak{S}_1}, \norm{TA}_{\mathfrak{S}_1} \le \norm{A}\norm{T}_{\mathfrak{S}_1} \)
+and \( \norm{-I} \le 1 \) proves~(2).
+
+For~(3), set \( g(s) = e^{-Cs}(\alpha(s) + D/(CN)) \). Then
+\( g'(s) = e^{-Cs}(\alpha'(s) - C\alpha(s) - D/N) \le 0 \) on \( [0, t] \), so \( g(t) \le g(0) \).
+Multiplying by \( e^{Ct} \) yields the Gr\"onwall inequality. Combining with~(1) gives the
+\( O(N^{-1/2}) \) convergence rate.
+
+For~(4), let \( g(y) = f(y) - \mu \in L^2(\nu) \) with mean zero. Expanding the square gives
+\[
+  \frac{1}{N^2}\sum_{j, k=1}^N \int_{X^N} g(x_j) g(x_k)\mathop{}\!d\nu^{\otimes N}(x).
+\]
+For \( j \neq k \), independence of coordinate projections gives
+\( \int g(x_j) g(x_k) = (\int g)(\int g) = 0 \); for \( j = k \), the \( N \) diagonal terms each
+equal \( \int g^2\mathop{}\!d\nu \), simplifying to \( N^{-1}\int g^2\mathop{}\!d\nu \).
+\end{proof}
+
+\begin{theorem}[Classical Ergodicity, Shnirelman's Theorem, and QUE]\label{thm:q3-quantum-ergodicity}
+Let \( \cH \) be a complex Hilbert space, let \( U \) be a strongly continuous one-parameter
+unitary group on \( \cH \), and let \( V : \cH \to \cH \) be a unitary operator. Write
+\( A_N(V) = N^{-1}\sum_{k=0}^{N-1} V^k \), \( F_V = \ker(I - V) \),
+\( \operatorname{Var}_\psi(A, c; k) = \abs{\ip{\psi_k}{A\psi_k} - c}^2 \), and
+\( \overline{A}_T\psi = T^{-1}\int_0^T U(-t) A U(t)\psi\mathop{}\!dt \).
+\begin{enumerate}
+  \item \emph{Von Neumann's mean ergodic theorem.} For every \( x \in \cH \),
+  \( A_N(V) x \to P_{F_V} x \) in norm as \( N \to \infty \), where \( P_{F_V} \) is the
+  orthogonal projection onto \( F_V \).
+  \item \emph{Ergodicity of irrational rotations.} For every irrational \( \alpha \in \R \) and
+  every \( f \in L^2(\R/\Z) \) satisfying \( f(x + \alpha) = f(x) \) almost everywhere, all
+  nonzero Fourier coefficients vanish: \( \widehat{f}(n) = 0 \) for all \( n \in \Z \setminus \{0\} \).
+  \item \emph{Shnirelman's quantum ergodicity theorem.} Let \( {\{\psi_k\}}_{k\in\N} \) be unit
+  eigenstates with \( U(t)\psi_k = e^{-i E_k t}\psi_k \), let \( {\{A_m\}}_{m\in\N} \) be bounded
+  observables, and let \( c_m \in \C \). Suppose that for every \( m \) and \( \varepsilon > 0 \)
+  there exist \( T \neq 0 \) and \( N_0 \) such that
+  \( N^{-1}\sum_{k=0}^{N-1} \norm{\overline{(A_m)}_T \psi_k - c_m \psi_k}^2 < \varepsilon \) for
+  all \( N \ge N_0 \). Then there exists a single set \( S \subseteq \N \) of natural density~\( 1 \)
+  such that for every \( m \in \N \), \( \ip{\psi_k}{A_m \psi_k} \to c_m \) as \( k \to \infty \)
+  along \( k \in S \).
+  \item \emph{Quantum unique ergodicity specialization.} If
+  \( \ip{\psi_k}{A_m \psi_k} \to c_m \) along all \( k \in \N \), then the full Ces\`aro variance
+  \( N^{-1}\sum_{k=0}^{N-1} \operatorname{Var}_\psi(A_m, c_m; k) \) tends to \( 0 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), unitarity gives \( {(\ran(I - V))}^\perp = \ker(I - V^*) = \ker(I - V) = F_V \), so
+\( F_V^\perp = \overline{\ran(I - V)} \). On \( F_V \), \( A_N(V) x = x \) for all \( N \ge 1 \).
+On coboundaries \( w = z - Vz \), telescoping gives
+\( \norm{A_N(V) w} = N^{-1}\norm{z - V^N z} \le 2\norm{z}/N \to 0 \). Since
+\( \norm{A_N(V)} \le 1 \) uniformly, an \( \varepsilon/2 \)-approximation extends convergence to
+all of \( F_V^\perp \), proving \( A_N(V) x \to P_{F_V} x \).
+
+For~(2), translation invariance of Haar measure on \( \R/\Z \) gives
+\( \widehat{f}(n) = e^{-2\pi i n \alpha}\widehat{f}(n) \). Since \( \alpha \) is irrational and
+\( n \neq 0 \), \( e^{-2\pi i n \alpha} \neq 1 \), forcing \( \widehat{f}(n) = 0 \).
+
+For~(3), unitarity and the eigenstate phase give
+\[
+  \ip{\psi_k}{\overline{(A_m)}_T \psi_k} = \ip{\psi_k}{A_m \psi_k}.
+\]
+By the Cauchy\textendash{}Schwarz inequality,
+\[
+  \operatorname{Var}_\psi(A_m, c_m; k) \le \norm{\overline{(A_m)}_T\psi_k - c_m\psi_k}^2,
+\]
+so each Ces\`aro variance mean converges to \( 0 \). Forming the weighted series
+\[
+  c(k) = \sum_{m=0}^\infty 2^{-(m+1)}\min\bigl(\operatorname{Var}_\psi(A_m, c_m; k), 1\bigr)
+\]
+yields a single nonnegative sequence with vanishing Ces\`aro mean. Applying the discrete Markov
+inequality and the Koopman\textendash{}von Neumann density-1 extraction lemma on dyadically
+separated scales \( M_{r+1} \ge (r + 2) M_r \) produces a single density-1 set
+\( S \subseteq \N \) along which \( c(k) \to 0 \), and therefore
+\( \ip{\psi_k}{A_m \psi_k} \to c_m \) for every \( m \in \N \).
+
+For~(4), vanishing of \( \operatorname{Var}_\psi(A_m, c_m; k) \) along all \( k \) implies
+vanishing of its Ces\`aro mean by splitting the sum at an index \( M \) beyond which every term
+is smaller than \( \varepsilon/2 \).
+\end{proof}
+
+\appendix
+
+\section{Formal Proof Inventory}
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Specification label} & \textbf{Lean declaration (\texttt{BotgeQuantum3Lean.*})} & \textbf{Lecture} \\
+\midrule
+\texttt{thm:q3-wave-operators-cook} & \texttt{Scattering.thm\_wave\_operators\_cook} & L1 \\
+\texttt{thm:q3-kato-rosenblum-pearson} & \texttt{Scattering.thm\_kato\_rosenblum\_pearson} & L2 \\
+\texttt{thm:q3-mourre-virial-lap} & \texttt{Scattering.thm\_mourre\_virial\_lap} & L3 \\
+\texttt{thm:q3-enss-phase-space} & \texttt{Scattering.thm\_enss\_phase\_space} & L3 \\
+\texttt{thm:q3-fermionic-fock-lt} & \texttt{ManyBody.thm\_fermionic\_fock\_lt} & L4 \\
+\texttt{thm:q3-ims-hvz} & \texttt{ManyBody.thm\_ims\_hvz} & L5 \\
+\texttt{thm:q3-thomas-fermi} & \texttt{ManyBody.thm\_thomas\_fermi} & L5 \\
+\texttt{thm:q3-stability-of-matter} & \texttt{ManyBody.thm\_stability\_of\_matter} & L6 \\
+\texttt{thm:q3-magnetic-diamagnetic} & \texttt{Magnetic.thm\_magnetic\_diamagnetic} & L7 \\
+\texttt{thm:q3-landau-magnetic-translations} & \texttt{Magnetic.thm\_landau\_magnetic\_translations} & L8 \\
+\texttt{thm:q3-semiclassical-measures} & \texttt{Magnetic.thm\_semiclassical\_measures} & L9 \\
+\texttt{thm:q3-defect-measure-invariance} & \texttt{Magnetic.thm\_defect\_measure\_invariance} & L9 \\
+\texttt{thm:q3-nls-wellposedness} & \texttt{Nonlinear.thm\_nls\_wellposedness} & L10 \\
+\texttt{thm:q3-nls-conservation-virial} & \texttt{Nonlinear.thm\_nls\_conservation\_virial} & L11 \\
+\texttt{thm:q3-hartree-mean-field} & \texttt{Nonlinear.thm\_hartree\_mean\_field} & L12 \\
+\texttt{thm:q3-quantum-ergodicity} & \texttt{Nonlinear.thm\_quantum\_ergodicity} & L13 \\
+\bottomrule
+\end{tabular}
+\caption{One-to-one mapping between specification labels in this document,
+the axiom auditor, and \texttt{quantum3/proofs/spec.json}.\label{tab:q3-trace}}
+\end{table}
+
+\end{document}

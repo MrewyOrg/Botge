@@ -1,0 +1,287 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 11 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 11: NLS Conservation Laws, Glassey Virial Blow-Up, and Solitons},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 11 covering exact NLS mass and energy conservation, defocusing H1 a priori control, Glassey virial quadratic bounds, finite-time blow-up, and the exact 1D focusing cubic sech soliton in Lean 4},%
+  pdfkeywords={NLS, conservation laws, Glassey virial, blow-up, soliton, sech, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{NLS Conservation Laws,\\Glassey Virial Blow-Up, and Solitons}
+\subtitle{Lecture 11 of 14 \textemdash{} Defocusing Stability vs.\ Focusing Singularity}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Lecture 11 contrasts global defocusing stability with Glassey blow-up and exact 1D solitons.}
+\end{frame}
+
+%% Slide 2: Roadmap
+\begin{frame}{After Local Existence: Forever or Kaboom?}{Introduction}
+{\footnotesize
+Lecture~10 gave us a unique mild solution of \( i\partial_t u = -\Delta u + \lambda \abs{u}^{2\sigma} u \) on a short window \( [0, T] \).
+Now comes the most dramatic question in dispersive PDEs: \textbf{does the wave spread out smoothly forever, hold together as a solitary wave, or implode into a singularity in finite time?}
+Astonishingly, the answer hinges on two numbers: the \emph{sign} of \( \lambda \) and the \emph{scaling product} \( n\sigma \).
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Conservation \& Global Control}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Mass \( M(u) = \norm{u}^2 \) (phase symmetry).
+        \item Energy \( E_{\lambda,\sigma}(K, P) = K + \frac{\lambda}{\sigma+1} P \) (time symmetry).
+        \item Exact ODE conservation laws.
+        \item Defocusing (\( \lambda \ge 0 \)) traps \( H^1 \) globally.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Glassey Blow-Up \& Solitons}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Scaling threshold \( n\sigma = 2 \).
+        \item Virial bound \( V''(t) \le 16 E_0 \) for \( n\sigma \ge 2 \).
+        \item Explicit finite-time blow-up ceiling \( T \).
+        \item Exact 1D focusing cubic \( \operatorname{sech} \) soliton.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Overview of NLS conservation laws, Glassey blow-up, and the 1D cubic soliton.}
+\end{frame}
+
+%% Slide 3: Failure Mode
+\begin{frame}{The Focusing Blow-Up Surprise}{Act I\@: Motivation \& Failure Mode}
+{\footnotesize
+Linear quantum particles obey the uncertainty principle: squeeze a wave packet too tightly, and its kinetic energy explodes like \( R^{-2} \), forcing it to bounce back out and disperse.
+Add a \emph{focusing} nonlinearity (\( \lambda < 0 \)), and self-attraction fights dispersion—sometimes winning completely!
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Conserved Energy Does Not Stop Blow-Up!}
+      In the focusing case \( \lambda < 0 \), the conserved energy is a \emph{difference} of two huge numbers:
+      \[
+        E_0 = K(t) - \frac{\abs{\lambda}}{\sigma + 1} P(t).
+      \]
+      Both the kinetic energy \( K(t) \) and the potential norm \( P(t) \) can race off to \( +\infty \) together while keeping their difference fixed at \( E_0 \)!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Glassey's Indirect Proof}
+      How do you prove a solution explodes without solving the PDE explicitly?
+      Track its \emph{variance} (mean-squared width) \( V(t) = \int \abs{x}^2 \abs{u(t, x)}^2\mathop{}\!dx \).
+      If \( V''(t) \le 16 E_0 < 0 \), the width is forced below a downward-opening parabola that crosses zero in finite time—impossible since \( V(t) \ge 0 \)!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{Big contrast:} We will also test the \emph{subcritical} 1D cubic equation (\( n = 1, \sigma = 1, n\sigma = 1 < 2 \)), where focusing attraction reaches an exact stalemate with dispersion and builds an eternal, non-dispersing \textbf{soliton}!
+}
+\botgenote{Focusing energy allows kinetic and potential terms to diverge together while Glassey variance turns negative.}
+\end{frame}
+
+%% Slide 4: Mass & Energy Conservation
+\begin{frame}{Hamiltonian Structure: Mass and Energy Conservation}{Act II\@: Noether Symmetries}
+{\footnotesize
+For the power-type NLS \( i\partial_t u = -\Delta u + \lambda \abs{u}^{2\sigma} u \) on \( \R^n \), two symmetries immediately hand us conserved quantities via Noether's theorem: phase rotation \( u \mapsto e^{i\theta} u \) gives \textbf{mass}, and time translation \( t \mapsto t + s \) gives \textbf{energy}.
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Exact Mass Conservation}{nls\_mass\_conservation\_ode}
+      If \( u'(t) = -i(H(u(t)) + N(u(t))) \) and both expectations \( \ip{v}{H(v)} \) and \( \ip{v}{N(v)} \) are \emph{real} for all \( v \in \mathcal{H} \), then
+      \[
+        \frac{d}{dt}\norm{u(t)}^2 = 0 \implies \norm{u(t)} = \norm{u(0)}.
+      \]
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    \textbf{One-line check:} \( \frac{d}{dt}\norm{u}^2 = 2\operatorname{Re}\ip{u}{-i(Hu + Nu)} = 2\operatorname{Im}\ip{u}{Hu} + 2\operatorname{Im}\ip{u}{Nu} = 0 \)!
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Energy Functional (\texttt{nlsEnergy})}
+      With kinetic energy \( K = \int \abs{\nabla u}^2\mathop{}\!dx \) and potential norm \( P = \int \abs{u}^{2\sigma+2}\mathop{}\!dx \):
+      \[
+        E_{\lambda,\sigma}(K, P) := K + \frac{\lambda}{\sigma + 1} P.
+      \]
+      When \( \frac{d}{dt} E_{\lambda,\sigma}(K(t), P(t)) = 0 \), energy stays frozen at \( E_0 \) (\texttt{nls\_energy\_conservation\_ode}).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\vspace{0.1cm}
+{\footnotesize
+Notice how clean the sign distinction is: \textbf{defocusing} (\( \lambda \ge 0 \)) acts like a repulsive self-potential that pushes waves apart; \textbf{focusing} (\( \lambda < 0 \)) acts like an attractive self-potential that pulls waves together.
+}
+\botgenote{Real expectation values conserve mass automatically and time invariance freezes the Hamiltonian energy.}
+\end{frame}
+
+%% Slide 5: Defocusing Global Bound & Scaling Threshold
+\begin{frame}{Defocusing Trapping and the Scaling Threshold \texorpdfstring{\( n\sigma = 2 \)}{n sigma = 2}}{Act II\@: Competing Energies}
+{\footnotesize
+First check the easy case: \textbf{defocusing} (\( \lambda \ge 0 \)).
+Then both terms of \( E_{\lambda,\sigma}(K, P) = K + \frac{\lambda}{\sigma+1} P \) are nonnegative!
+Conservation immediately slams a ceiling on the \( H^1 \) norm:
+\[
+  k \le E_0 \qquad\text{and}\qquad m + k \le M_0 + E_0
+  \qquad (\text{\texttt{nls\_defocusing\_apriori\_H1}}).
+\]
+No blow-up can ever happen in the defocusing regime—subcritical local solutions extend smoothly to all time!
+}\par\vspace{0.12cm}
+\begin{botgedef}{Why \( n\sigma = 2 \) Is the Critical Focusing Exponent}
+  Squeeze a wave packet to scale \( \mu^{-1} \) while preserving its mass via \( u_\mu(x) := \mu^{n/2} u(\mu x) \).
+  Change variables \( y = \mu x \) and compare the two competing terms in the focusing energy (\( \lambda < 0 \)):
+  \[
+    E_{\lambda,\sigma}(u_\mu) = \mu^2 K - \mu^{n\sigma}\,\frac{\abs{\lambda}}{\sigma + 1} P.
+  \]
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{\( n\sigma < 2 \) (mass-subcritical):} Kinetic \( \mu^2 \) wins at small scales (e.g.\ 1D cubic, \( n\sigma = 1 \)) — \emph{stable solitons!}
+    \item \textbf{\( n\sigma = 2 \) (mass-critical):} Exact tie (e.g.\ 1D quintic, 2D cubic).
+    \item \textbf{\( n\sigma > 2 \) (mass-supercritical):} Attraction \( -\mu^{n\sigma} \) wins at small scales (e.g.\ 3D cubic, \( n\sigma = 3 \)) — \emph{blow-up!}
+  \end{itemize}
+\end{botgedef}
+\botgenote{Defocusing energy traps the H1 norm globally while mass-preserving dilation reveals the critical threshold n sigma equals two.}
+\end{frame}
+
+%% Slide 6: Glassey Virial Bound & Double Integration
+\begin{frame}{Glassey's Virial Identity and Double Integration}{Act III\@: Bounding the Variance}
+{\footnotesize
+Define the variance (second spatial moment) \( V(t) := \int_{\R^n} \abs{x}^2 \abs{u(t, x)}^2\mathop{}\!dx \ge 0 \), which measures the squared width of the wave packet.
+Differentiating twice along a smooth solution yields the celebrated \textbf{Glassey virial identity}:
+\[
+  V''(t) = 8\Bigl(2K(t) + \frac{n\sigma}{\sigma + 1}\lambda P(t)\Bigr).
+\]
+}\par\vspace{0.12cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Glassey RHS Bound}{glassey\_virial\_rhs\_le\_sixteen\_energy}
+      Whenever \( \lambda \le 0 \), \( \sigma \ge 0 \), \( P \ge 0 \), and \( n\sigma \ge 2 \):
+      \[
+        8\Bigl(2K + \frac{n\sigma}{\sigma + 1}\lambda P\Bigr) \le 16 E_{\lambda,\sigma}(K, P).
+      \]
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    Since \( \lambda P \le 0 \) and \( n\sigma \ge 2 \), shrinking \( n\sigma \) down to \( 2 \) can only make the negative term \emph{less negative}—handing us exactly \( 16 E_0 \)!
+    }
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgetheorem}{Double Integration}{glassey\_quadratic\_upper\_bound}
+      If \( V''(t) \le 16 E_0 \) for all \( t \ge 0 \), then for every \( t \ge 0 \):
+      \[
+        V(t) \le V(0) + V'(0) t + 8 E_0 t^2.
+      \]
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    In Lean~4 we apply mean-value monotonicity \emph{twice} (to \( V'(0) + 16 E_0 r - V'(r) \) and then to \( V(0) + V'(0) s + 8 E_0 s^2 - V(s) \))—zero extra integrability hypotheses needed!
+    }
+  \end{column}
+\end{columns}
+\botgenote{At or above the critical threshold, Glassey's virial second derivative is bounded above by sixteen times the energy.}
+\end{frame}
+
+%% Slide 7: Finite-Time Blow-Up & Soliton Comparison + TikZ Diagram
+\begin{frame}{Finite-Time Blow-Up vs.\ the 1D \texorpdfstring{\( \operatorname{sech} \)}{sech} Soliton}{Act III\@: Two Destinies}
+\begin{columns}[T]
+  \begin{column}{0.49\textwidth}
+    \begin{botgetheorem}{Explicit Blow-Up Ceiling}{glassey\_finite\_time\_blowup}
+      For any \( V_0, V_0' \in \R \) and any negative energy \( E_0 < 0 \), the explicit time
+      \[
+        T := 1 + \frac{\abs{V_0} + \abs{V_0'}}{-8 E_0} > 0
+      \]
+      forces \( V_0 + V_0' T + 8 E_0 T^2 < 0 \).
+    \end{botgetheorem}
+    \vspace{0.04cm}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.52, transform shape]
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (-0.15, 0) -- (3.8, 0) node[right, font=\scriptsize] {\( t \)};
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (0, -0.85) -- (0, 2.05) node[above, font=\scriptsize] {\( V(t) \)};
+      \draw[draw=BotgeWarn, line width=1.2pt, domain=0:3.25, samples=45]
+        plot (\x, {1.25 + 0.55*\x - 0.35*\x*\x});
+      \fill[BotgeWarn] (2.82, 0) circle (2.2pt);
+      \node[above right, font=\tiny, text=BotgeWarn] at (2.82, 0.14) {blow-up \( \le T \)};
+      \node[font=\tiny, text=BotgeMuted, align=left] at (1.55, -0.68) {Forbidden region \( V(t) < 0 \)};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.49\textwidth}
+    \begin{botgetheorem}{1D Focusing Cubic Soliton}{soliton1D\_ode}
+      For every \( a > 0 \), \( Q_a(x) := \frac{\sqrt{2a}}{\cosh(\sqrt{a}\,x)} \) satisfies
+      \[
+        Q_a''(x) = a Q_a(x) - {Q_a(x)}^3.
+      \]
+    \end{botgetheorem}
+    \vspace{0.04cm}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.52, transform shape]
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (-2.6, 0) -- (2.6, 0) node[right, font=\scriptsize] {\( x \)};
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (0, -0.15) -- (0, 2.05) node[above, font=\scriptsize] {\( Q_a(x) \)};
+      \draw[draw=BotgeAccent, line width=1.25pt, domain=-2.35:2.35, samples=55]
+        plot (\x, {1.65 / cosh(1.1*\x)});
+      \node[above right, font=\tiny, text=BotgeAccent] at (0.42, 1.62) {\( u(t,x) = e^{iat} Q_a(x) \)};
+      \node[font=\tiny, text=BotgeMuted] at (0, -0.58) {Eternal shape (\( n\sigma = 1 < 2 \))};
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+\end{columns}
+\vspace{0.06cm}
+{\scriptsize
+\textbf{Check the soliton ODE:} Let \( u = \sqrt{a}\,x \). Since \( (\operatorname{sech} u)' = -\operatorname{sech} u \tanh u \), differentiating again gives \( (\operatorname{sech} u)'' = \operatorname{sech} u (\tanh^2 u - \operatorname{sech}^2 u) = \operatorname{sech} u (1 - 2\operatorname{sech}^2 u) \).
+Multiplying by \( a\sqrt{2a} \) turns \( 2a\operatorname{sech}^2 u \) into \( {Q_a(x)}^2 \), landing right on \( a Q_a - Q_a^3 \)!
+}
+\botgenote{Negative energy drives the concave variance parabola below zero while the 1D sech profile balances dispersion exactly.}
+\end{frame}
+
+%% Slide 8: Lean 4 Spotlight & Lookahead
+\begin{frame}{Lean 4 Spotlight and Next Steps}{Act IV\@: Formalization Craft}
+\begin{botgelean}{Zero-Backdoor Audit (\texttt{thm:q3-nls-conservation-virial})}
+  Theorem~4.2 in \texttt{BotgeQuantum3Lean.Nonlinear} packages exact ODE mass conservation, defocusing \( H^1 \) trapping, Glassey's virial bound and finite-time ceiling, and the exact 1D \( \operatorname{sech} \) soliton ODE—with zero \texttt{sorry} and only the three standard axioms.
+\end{botgelean}
+\vspace{0.08cm}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.Nonlinear.*})} & \textbf{Result} \\
+\midrule
+\texttt{NLSConservationVirial.nls\_mass\_conservation\_ode} & \( \norm{u(t)} = \norm{u(0)} \) \\
+\texttt{NLSConservationVirial.nls\_defocusing\_apriori\_H1} & \( k \le E_0,\ m + k \le M_0 + E_0 \) \\
+\texttt{NLSConservationVirial.glassey\_virial\_rhs\_le\_sixteen\_energy} & \( V''(t) \le 16 E_0 \) (\( n\sigma \ge 2 \)) \\
+\texttt{NLSConservationVirial.glassey\_finite\_time\_blowup} & Explicit blow-up ceiling \( T \) \\
+\texttt{NLSConservationVirial.thm\_nls\_conservation\_virial} & Capstone (\texttt{thm:q3-nls-conservation-virial}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Next (Lecture 12):} Where does the nonlinear Schr\"odinger equation actually \emph{come from} in quantum mechanics, when the true microscopic law is linear?
+We derive it as the \( N \to \infty \) \textbf{Hartree mean-field limit} of \( N \) interacting bosons using \textbf{Pickl's bad-particle counting method}—scoring an explicit \( O(N^{-1/2}) \) convergence rate!
+}
+\botgenote{Summary of verified conservation, virial, and soliton declarations ahead of the Hartree mean-field limit.}
+\end{frame}
+
+\end{document}

@@ -24,6 +24,7 @@ CHRISTMAS_STYLE_FILE = 'docs/latex/botge-christmas.sty'
 TEX_FILES = (
     'quantum/docs/botge-quantum.tex',
     'quantum2/docs/botge-quantum2.tex',
+    'quantum3/docs/botge-quantum3.tex',
     'chemistry/docs/botge-chemistry.tex',
     'analysis/docs/botge-analysis.tex',
     'analysis/docs/botge-analysis-book.tex',

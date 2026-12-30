@@ -1,0 +1,346 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 9 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 9: Semiclassical Defect Measures and Hamiltonian Flow Invariance},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 9 covering Sharp-Garding positivity, Cantor diagonal extraction of semiclassical limits, coherent-state Dirac measures, superposition decoherence, quasimode propagator bounds, energy-shell localization, Poisson-bracket invariance, and Egorov flow invariance in Lean 4},%
+  pdfkeywords={semiclassical defect measure, Sharp-Garding, coherent states, decoherence, quasimodes, Egorov, Liouville invariance, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\mathcalH}{\mathcal{H}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Semiclassical Defect Measures\\and Hamiltonian Flow Invariance}
+\subtitle{Lecture 9 of 14 \textemdash{} Closing Part III with Classical\textendash{}Quantum Limits}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Lecture 9 closes Part III with semiclassical defect measures and Hamiltonian flow invariance.}
+\end{frame}
+
+%% Slide 2: Roadmap
+\begin{frame}{Semiclassical Defect Measures}{Introduction}
+{\footnotesize
+Take a sequence of normalized quantum states \( \psi_k \in L^2(\R^n) \) while letting Planck's constant shrink to zero: \( \hbar_k \to 0 \).
+A high-frequency plane wave \( e^{ix \cdot \xi_0 / \hbar_k} \) oscillates so violently that it converges \emph{weakly to zero} in \( L^2 \)—its energy disappears from the weak limit!
+A \textbf{semiclassical defect measure} \( \mu \) on phase space \( \R^{2n}_{x,\xi} \) rescues that lost energy and records \emph{exactly where the mass lives in both position and momentum}.
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Existence (\texttt{SemiclassicalMeasures.lean})}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Reality, Sharp\textendash{}G\aa{}rding positivity, sharp \( L^\infty \) bound.
+        \item Cantor diagonal extraction on countable families.
+        \item Coherent states concentrate onto Dirac mass \( \delta_{z_0} \).
+        \item Exponential decay of off-diagonal cross terms.
+        \item Decoherence of two-point cat superpositions.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Invariance (\texttt{DefectMeasureInvariance.lean})}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Propagator phase bound for quasimodes.
+        \item \( o(1) \) quasimodes localize on \( \lbrace p = E \rbrace \).
+        \item \( o(\hbar) \) quasimodes satisfy Poisson invariance.
+        \item Finite-time Egorov\textendash{}Liouville flow invariance.
+        \item Exact harmonic-oscillator Wigner rotation invariance.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Overview of existence, decoherence, and flow invariance for semiclassical defect measures.}
+\end{frame}
+
+%% Slide 3: Failure Mode
+\begin{frame}{Why Naive Semiclassical Limits Fail}{Act I\@: Motivation \& Failure Mode}
+{\footnotesize
+Before defining defect measures, look at two traps that trip up anyone taking \( \hbar \to 0 \) naively.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Weak Limits Lose All Oscillating Energy}
+      A wave packet \( \psi_k(x) = \chi(x) e^{i x \cdot \xi_0 / \hbar_k} \) has constant norm \( \norm{\psi_k}_{L^2} = \norm{\chi}_{L^2} = 1 \), yet by Riemann\textendash{}Lebesgue \( \psi_k \rightharpoonup 0 \) weakly in \( L^2(\R^n) \).
+      Taking the ordinary weak limit throws away 100\% of the particle's energy and forgets its momentum \( \xi_0 \) entirely!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Weyl Quantization Is Not Positive!}
+      To recover a positive measure \( \mu \), you test \( \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a)\psi_k} \) against nonnegative symbols \( a \ge 0 \).
+      Bad news: at finite \( \hbar > 0 \), the operator \( \operatorname{Op}_\hbar^W(a) \) can still have \emph{negative} eigenvalues!
+      Without Sharp\textendash{}G\aa{}rding (or anti-Wick comparison), positivity is not true before taking the limit.
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{Today's cure:} Test against Weyl quantizations of smooth bounded symbols \( a \in S^0_b(\R^{2n}) \), let the \( O(\hbar_k) \) Sharp\textendash{}G\aa{}rding error vanish as \( \hbar_k \to 0 \), and watch nonnegativity, sharp \( L^\infty \) continuity, and classical dynamics emerge automatically!
+}
+\botgenote{Ordinary weak limits drop oscillating energy and Weyl quantization is only asymptotically positive.}
+\end{frame}
+
+%% Slide 4: Definitions & Positivity
+\begin{frame}{Defining Defect Measures and Asymptotic Positivity}{Act II\@: From Operators to Measures}
+{\footnotesize
+Let \( \hbar_k > 0 \) with \( \hbar_k \to 0 \), and let \( \psi_k \in L^2(\R^n) \) stay uniformly bounded: \( \norm{\psi_k}_{L^2} \le M \).
+We call \( \mu \) a \textbf{semiclassical defect measure} of \( \lbrace \psi_k \rbrace \) if \( \mu \) is locally finite on \( \R^{2n} \) and
+\[
+  \lim_{k\to\infty} \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a)\psi_k}
+  = \int_{\R^{2n}} a(z)\mathop{}\!d\mu(z)
+\]
+for every bounded symbol \( a \) of Calder\'on\textendash{}Vaillancourt order \( m_n + 2 \).
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Reality, Sharp\textendash{}G\aa{}rding Positivity, and Sharp \( L^\infty \) Bound}{semiclassical\_limit\_nonneg}
+  If \( \norm{\psi_k} \le M \) and \( \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a)\psi_k} \to L \) as \( \hbar_k \to 0 \):
+  \begin{enumerate}\setlength{\itemsep}{2.5pt}
+    \item \textbf{Reality:} \( \operatorname{Im} a \equiv 0 \implies \operatorname{Im} L = 0 \) (\texttt{semiclassical\_limit\_real}).
+    \item \textbf{Positivity:} \( a \) real and \( a \ge 0 \implies \operatorname{Re} L \ge 0 \), because Sharp\textendash{}G\aa{}rding gives \( \operatorname{Re}\ip{\psi_k}{\operatorname{Op}_{\hbar_k}^W(a)\psi_k} \ge -C M^2 \hbar_k \to 0 \).
+    \item \textbf{Sharp continuity:} \( \abs{a} \le A \implies \abs{L} \le A M^2 \) via anti-Wick quantization \( \norm{\operatorname{Op}_{\hbar_k}^{\mathrm{AW}}(a)} \le A \) plus an \( O(\hbar_k) \) Weyl comparison (\texttt{semiclassical\_limit\_norm\_le\_sup}).
+  \end{enumerate}
+\end{botgetheorem}
+\botgenote{Sharp-Garding and anti-Wick comparison yield positivity and sharp sup-norm continuity in the limit.}
+\end{frame}
+
+%% Slide 5: Cantor Diagonal Extraction
+\begin{frame}{Cantor Diagonal Extraction of Subsequences}{Act II\@: Compactness Mechanism}
+{\footnotesize
+A bounded sequence \( \lbrace \psi_k \rbrace \) need not converge to a single defect measure (it could alternate between two different states on even and odd \( k \)).
+Instead, just like Bolzano\textendash{}Weierstrass in \( \R \), we can always extract a \emph{convergent subsequence} that works simultaneously for a whole countable family of observables!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Countable Subsequence Extraction}{exists\_subseq\_semiclassical\_limit}
+  Let \( \hbar_k \to 0 \), \( \norm{\psi_k} \le M \), and let \( {\lbrace a_m \rbrace}_{m\in\N} \) be any countable family of bounded symbols of order \( m_n + 2 \).
+  Then there exist a strictly increasing subsequence \( \varphi : \N \to \N \) and complex numbers \( L_m \in \C \) such that
+  \[
+    \lim_{k\to\infty}
+      \ip{\psi_{\varphi(k)}}{\operatorname{Op}_{\hbar_{\varphi(k)}}^W(a_m)\psi_{\varphi(k)}} = L_m
+    \qquad (\forall m \in \N).
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{How the diagonal works:} By the Calder\'on\textendash{}Vaillancourt bound from Book~Two, for each fixed \( m \) the sequence of expectations stays inside a compact closed disk in \( \C \).
+Inductively extract nested subsequences \( \varphi_0 \supseteq \varphi_1 \supseteq \varphi_2 \supseteq \cdots \) so \( \varphi_m \) converges on \( a_m \).
+Then take the diagonal \( \varphi(k) := \varphi_k(k) \): beyond index \( m \), it is a tail of \( \varphi_m \), so it converges for \emph{every} \( m \in \N \)!
+}
+\botgenote{Nested Bolzano-Weierstrass extraction plus the diagonal picks one subsequence for countably many symbols.}
+\end{frame}
+
+%% Slide 6: Coherent States & Decoherence + TikZ Diagram
+\begin{frame}{Coherent States and Superposition Decoherence}{Act II\@: Seeing Phase Space}
+{\footnotesize
+What does a defect measure actually \emph{look like} on concrete states?
+Test it on a semiclassical coherent state \( \psi_{\hbar, z_0} = S_\hbar W_{\mathrm{Sch}}(\hbar^{-1/2} z_0) g_0 \)—a minimal-uncertainty Gaussian wave packet centered at \( z_0 = (x_0, \xi_0) \) with width \( \sqrt{\hbar} \) in both position and momentum!
+}\par\vspace{0.08cm}
+\begin{columns}[T]
+  \begin{column}{0.44\textwidth}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.84, transform shape]
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (-0.3, 0) -- (4.2, 0) node[right, font=\scriptsize] {\( x \)};
+      \draw[->, draw=BotgeMuted, line width=0.65pt] (0, -0.3) -- (0, 2.75) node[above, font=\scriptsize] {\( \xi \)};
+      % Peak 1
+      \fill[BotgeAccent, opacity=0.20] (1.15, 1.15) circle (0.52cm);
+      \fill[BotgeAccent, opacity=0.45] (1.15, 1.15) circle (0.25cm);
+      \fill[BotgeAccent] (1.15, 1.15) circle (1.8pt);
+      \node[below, font=\scriptsize, text=BotgeAccent] at (1.15, 0.56) {\( z_1\ (\abs{c_1}^2) \)};
+      % Peak 2
+      \fill[BotgeMark, opacity=0.20] (3.10, 2.02) circle (0.52cm);
+      \fill[BotgeMark, opacity=0.45] (3.10, 2.02) circle (0.25cm);
+      \fill[BotgeMark] (3.10, 2.02) circle (1.8pt);
+      \node[above, font=\scriptsize, text=BotgeMark] at (3.10, 2.58) {\( z_2\ (\abs{c_2}^2) \)};
+      % Cross term arrow
+      \draw[<->, dashed, draw=BotgeWarn, line width=0.85pt] (1.46, 1.30) -- (2.78, 1.88);
+      \node[font=\tiny, text=BotgeWarn, align=center] at (3.10, 0.72) {cross term\\\( e^{-\abs{z_1-z_2}^2/(8\hbar)} \to 0 \)};
+      \draw[->, draw=BotgeWarn!80, line width=0.6pt] (2.68, 0.94) -- (2.15, 1.54);
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+  \begin{column}{0.53\textwidth}
+    \begin{botgetheorem}{Dirac Mass \& Cat Decoherence}{semiclassicalCoherent\_superposition\_decoherence}
+      \begin{enumerate}\setlength{\itemsep}{3pt}
+        \item \textbf{Single packet:} \( \psi_{\hbar_k, z_0} \) has exact defect measure \( \delta_{z_0} \) (\texttt{*\_defectMeasure\_dirac}).
+        \item \textbf{Superposition:} For \( z_1 \neq z_2 \) and \( \phi_k = c_1 \psi_{\hbar_k, z_1} + c_2 \psi_{\hbar_k, z_2} \):
+        \[
+          \ip{\phi_k}{\operatorname{Op}_{\hbar_k}^W(a)\phi_k}
+          \longrightarrow \abs{c_1}^2 a(z_1) + \abs{c_2}^2 a(z_2).
+        \]
+      \end{enumerate}
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    Because the anti-Wick cross term decays like \( A e^{-\abs{z_1 - z_2}^2/(8\hbar)} \), quantum interference between separated packets evaporates exponentially fast, leaving a purely classical mixture \( \abs{c_1}^2 \delta_{z_1} + \abs{c_2}^2 \delta_{z_2} \)!
+    }
+  \end{column}
+\end{columns}
+\botgenote{Coherent states converge to Dirac masses while interference cross terms vanish exponentially fast.}
+\end{frame}
+
+%% Slide 7: Quasimode Phase Bound & Energy-Shell Support
+\begin{frame}{Quasimodes: Phase Bounds and Energy-Shell Support}{Act III\@: The Two Scaling Regimes}
+{\footnotesize
+Now suppose \( \psi_k \) is an approximate eigenstate (a \textbf{quasimode}) of a semiclassical Hamiltonian \( H_k = \operatorname{Op}_{\hbar_k}(p) \) at energy \( E \): that is, \( \norm{(H_k - E)\psi_k} \) is small.
+Two sharp scaling thresholds govern what happens to its defect measure \( \mu \):
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \textbf{Weak error \( o(1) \):} \( \norm{(H_k - E)\psi_k} \to 0 \) pins \( \mu \) strictly inside the classical energy shell \( \lbrace p(z) = E \rbrace \).
+  \item \textbf{Strong error \( o(\hbar_k) \):} \( \norm{(H_k - E)\psi_k} / \hbar_k \to 0 \) forces \( \mu \) to be \emph{invariant under the classical Hamiltonian flow}!
+\end{itemize}
+}\par\vspace{0.1cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgetheorem}{Propagator Phase Bound}{norm\_unitaryExp\_sub\_phase\_le}
+      For bounded self-adjoint \( H \), \( \hbar > 0 \), and \( E, t \in \R \):
+      \[
+        \norm{e^{-itH/\hbar}\psi - e^{-itE/\hbar}\psi}
+        \le \frac{\abs{t}}{\hbar}\,\norm{(H - E)\psi}.
+      \]
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    Proof: apply the mean-value inequality to \( g(s) = e^{isE/\hbar} e^{-isH/\hbar}\psi \), whose derivative is \( -i\hbar^{-1} e^{isE/\hbar} e^{-isH/\hbar}(H - E)\psi \).
+    }
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgetheorem}{Energy-Shell Support}{measure\_support\_energy\_shell}
+      For any measure \( \mu \), real \( p \), and \( E \in \R \):
+      \[
+        \int {(p - E)}^2\,d\mu = 0
+        \implies \mu(p \neq E) = 0.
+      \]
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    For \( o(1) \) quasimodes, characteristic localization yields \( \int a(p - E)\mathop{}\!d\mu = 0 \)!
+    }
+  \end{column}
+\end{columns}
+\botgenote{Little-o of one quasimodes localize on the energy shell while little-o of h-bar tracks the phase for flow invariance.}
+\end{frame}
+
+%% Slide 8: Infinitesimal Poisson-Bracket Invariance
+\begin{frame}{Infinitesimal Invariance: From Moyal to Poisson}{Act III\@: Why \( o(\hbar) \) Appears}
+{\footnotesize
+To show a classical measure \( \mu \) is preserved by the Hamiltonian flow of \( p \), we test whether its derivative along the flow vanishes: \( \int \lbrace p, a \rbrace \mathop{}\!d\mu = 0 \) for every observable \( a \).
+In quantum mechanics, the commutator \( \frac{i}{\hbar}[H_k, A_k] \) expands via Book~Two's Moyal product as the Poisson bracket \( B_1(F_H, F_a) \) plus an \( O(\hbar_k^2) \) remainder!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Poisson-Bracket Invariance}{defectMeasure\_poisson\_invariance}
+  Let \( H_k = \operatorname{Op}_{\hbar_k}^{\mathcal{F}}(F_H) \) be self-adjoint with \( \hbar_k \to 0 \), \( \norm{\psi_k} \le M \), and integrable \( F_H, F_a, B_1(F_H, F_a), \abs{\sigma}^3\abs{F_H}\abs{F_a} \).
+  If \( \norm{(H_k - E)\psi_k}/\hbar_k \to 0 \), then
+  \[
+    \lim_{k\to\infty}
+      \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^{\mathcal{F}}(B_1(F_H, F_a))\psi_k} = 0.
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Watch where the \( 1/\hbar_k \) factor lands:}
+Set \( r_k := (H_k - E)\psi_k \). Because \( E \) is a scalar, \( [H_k, A_k] = [H_k - E, A_k] \), so
+\[
+  \frac{1}{\hbar_k}\abs{\ip{\psi_k}{[H_k, A_k]\psi_k}}
+  = \frac{1}{\hbar_k}\abs{\ip{r_k}{A_k\psi_k} - \ip{\psi_k}{A_k r_k}}
+  \le 2 M C_A \frac{\norm{r_k}}{\hbar_k} \longrightarrow 0.
+\]
+The \( O(\hbar_k^3) \) Moyal error divided by \( \hbar_k \) becomes \( O(\hbar_k^2) \to 0 \), squeezing the Poisson-bracket expectation right to zero!
+}
+\botgenote{Self-adjointness shifts the commutator onto the residual r_k, so little-o of h-bar kills the Poisson bracket.}
+\end{frame}
+
+%% Slide 9: Finite-Time Egorov-Liouville Flow Invariance
+\begin{frame}{Finite-Time Egorov\textendash{}Liouville Flow Invariance}{Act III\@: Macroscopic Time \( t \in \R \)}
+{\footnotesize
+Infinitesimal invariance says the derivative along the Hamiltonian vector field vanishes.
+Using Book~Two's \textbf{semiclassical Egorov theorem}, we upgrade straight to \emph{finite macroscopic time \( t \in \R \)}: the defect measure stays invariant under the entire classical flow \( \Phi_t \)!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Egorov\textendash{}Liouville Flow Invariance}{defectMeasure\_egorov\_flow\_invariance}
+  Under the hypotheses of the semiclassical Egorov theorem, if \( \norm{(H_k - E)\psi_k}/\hbar_k \to 0 \), then for every macroscopic time \( t \in \R \):
+  \[
+    \lim_{k\to\infty} \Bigl(
+      \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^{\mathcal{F}}(F(t))\psi_k}
+      - \ip{\psi_k}{\operatorname{Op}_{\hbar_k}^{\mathcal{F}}(F(0))\psi_k}
+    \Bigr) = 0.
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Three-step telescope:}
+Insert the Heisenberg-evolved operator \( U_k(-t) A_0 U_k(t) \) in the middle:
+\begin{enumerate}\setlength{\itemsep}{2pt}
+  \item \emph{Egorov error:} \( \norm{A_t - U_k(-t) A_0 U_k(t)} = O(\hbar_k^2 \abs{t}) \to 0 \) (from Book~Two!).
+  \item \emph{Phase error:} \( \norm{U_k(t)\psi_k - e^{-itE/\hbar_k}\psi_k} \le \abs{t}\,(\norm{r_k}/\hbar_k) \to 0 \) (from Slide~7!).
+  \item \emph{Exact cancellation:} \( \ip{e^{-itE/\hbar_k}\psi_k}{A_0\, e^{-itE/\hbar_k}\psi_k} = \ip{\psi_k}{A_0\psi_k} \) because the phase has modulus \( 1 \)!
+\end{enumerate}
+}
+\botgenote{Inserting the Heisenberg propagator pairs Egorov error control with the quasimode phase bound.}
+\end{frame}
+
+%% Slide 10: Exact Harmonic-Oscillator Wigner Invariance
+\begin{frame}{Exact Flow Invariance for Oscillator Eigenstates}{Act III\@: Zero Remainder at Fixed \texorpdfstring{\( \hbar = 1 \)}{h-bar = 1}}
+{\footnotesize
+As a gorgeous sanity check, test the entire theorem on the quantum harmonic oscillator—where quadratic Hamiltonians make Egorov's theorem \textbf{exact with zero error term} even at fixed \( \hbar = 1 \)!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Exact Wigner Rotation Invariance}{harmOsc\_eigenstate\_wigner\_rotation\_invariant}
+  Let \( \psi \in L^2(\R^n) \) be any eigenstate of the harmonic oscillator: \( U_{\mathrm{osc}}(t)\psi = e^{-iEt}\psi \) for all \( t \in \R \).
+  Then for every \( a \in L^1(\R^{2n}) \) and every \( t \in \R \):
+  \[
+    \int_{\R^{2n}} a(\Phi_t(z))\, W(\psi, \psi)(z)\mathop{}\!dz
+    = \int_{\R^{2n}} a(z)\, W(\psi, \psi)(z)\mathop{}\!dz.
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Proof:} Book~Two's metaplectic Egorov identity gives \( U_{\mathrm{osc}}(-t)\operatorname{Op}_1^W(a) U_{\mathrm{osc}}(t) = \operatorname{Op}_1^W(a \circ \Phi_t) \) with zero remainder.
+Take the expectation in \( \psi \), cancel \( \overline{e^{-iEt}} e^{-iEt} = 1 \), and translate via the Wigner pairing!
+Geometrically, every Hermite eigenfunction's Wigner distribution is perfectly circularly symmetric around the origin of phase space.
+}
+\botgenote{Exact metaplectic Egorov makes every harmonic-oscillator Wigner function strictly rotation-invariant.}
+\end{frame}
+
+%% Slide 11: Part III Complete & Lookahead
+\begin{frame}{Part III Complete: Lean 4 Spotlight and Next Steps}{Act IV\@: Formalization Craft}
+\begin{botgelean}{Zero-Backdoor Audit (Part III Capstones)}
+  With Part~III complete, we now have \textbf{12} registered \texttt{spec.json} theorems across scattering, many-body stability, magnetic geometry, and semiclassical limits—all passing zero-\texttt{sorry} checks and 5-kernel \texttt{-{}-paranoid} replay.
+\end{botgelean}
+\vspace{0.08cm}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.Magnetic.*})} & \textbf{Result} \\
+\midrule
+\texttt{SemiclassicalMeasures.exists\_subseq\_semiclassical\_limit} & Cantor diagonal extraction \\
+\texttt{SemiclassicalMeasures.semiclassicalCoherent\_defectMeasure\_dirac} & Coherent-state \( \delta_{z_0} \) \\
+\texttt{SemiclassicalMeasures.thm\_semiclassical\_measures} & Capstone (\texttt{thm:q3-semiclassical-measures}) \\
+\texttt{DefectMeasureInvariance.defectMeasure\_poisson\_invariance} & \( o(\hbar) \) Poisson invariance \\
+\texttt{DefectMeasureInvariance.thm\_defect\_measure\_invariance} & Capstone (\texttt{thm:q3-defect-measure-invariance}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Next (Part IV, Lectures 10\textendash{}13):} Our final part enters the modern frontier: \textbf{nonlinear Schr\"odinger (NLS) well-posedness} via Duhamel contraction and Strichartz estimates, \textbf{Glassey blow-up vs.\ solitons}, \textbf{Pickl's Hartree mean-field limit}, and \textbf{Shnirelman's quantum ergodicity theorem}!
+}
+\botgenote{Part III finishes with twelve verified theorems and opens Part IV on nonlinear flows and quantum ergodicity.}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,297 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 13 / 14}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 13: Classical Ergodicity, Shnirelman's Theorem, and Quantum Unique Ergodicity},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 13 covering von Neumann's mean ergodic theorem, irrational rotation ergodicity, the Koopman-von Neumann lemma, Heisenberg time averages, Shnirelman's quantum ergodicity theorem, and QUE in Lean 4},%
+  pdfkeywords={ergodic theorem, irrational rotation, Koopman-von Neumann, Shnirelman, quantum ergodicity, QUE, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Classical Ergodicity, Shnirelman's Theorem,\\and Quantum Unique Ergodicity}
+\subtitle{Lecture 13 of 14 \textemdash{} Closing Part IV with High-Energy Equidistribution}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Lecture 13 closes Part IV with ergodic theorems, Shnirelman equidistribution, and QUE.}
+\end{frame}
+
+%% Slide 2: Roadmap
+\begin{frame}{If Classical Motion Is Chaotic, Do Eigenstates Spread Out?}{Introduction}
+{\footnotesize
+Shoot a billiard ball inside a chaotic stadium table: over long times, it visits every patch of the table equally often.
+Now ask the quantum version of that question: take the high-energy standing waves (eigenfunctions \( \psi_k \)) of the same stadium.
+Do their probability densities \( \abs{\psi_k(x)}^2 \) spread uniformly across the table as energy goes to infinity?
+\textbf{Shnirelman's theorem (1974)} answers \emph{yes—for almost every eigenfunction}, along a single density-1 subsequence!
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Classical (\texttt{ClassicalErgodicity.lean})}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Ces\`aro operator \( A_N(V) \) and coboundaries.
+        \item Von Neumann's 1931 mean ergodic theorem.
+        \item Worked example: irrational rotation on \( \R/\Z \).
+        \item Discrete Markov inequality.
+        \item Single \& diagonal Koopman\textendash{}von Neumann.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Quantum (\texttt{QuantumErgodicity.lean})}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item Eigenstate variance around classical mean \( c \).
+        \item Invariance under Heisenberg time averages.
+        \item Cauchy\textendash{}Schwarz variance reduction.
+        \item Shnirelman's density-1 equidistribution theorem.
+        \item Quantum Unique Ergodicity (QUE\@) specialization.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Roadmap from von Neumann's mean ergodic theorem to Shnirelman's quantum ergodicity theorem.}
+\end{frame}
+
+%% Slide 3: Failure Mode
+\begin{frame}{Quantum Scarring and Density-Zero Exceptions}{Act I\@: Motivation \& Failure Mode}
+{\footnotesize
+Before proving Shnirelman's theorem, watch out for the subtle gap between ``average variance goes to zero'' and ``every single eigenstate equidistributes''.
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Average Zero Allows Sparse Exceptions}
+      Suppose a sequence of nonnegative numbers \( a_k \) has Ces\`aro average \( \frac{1}{N}\sum_{k=0}^{N-1} a_k \to 0 \).
+      That does \emph{not} force \( a_k \to 0 \)!
+      For example, set \( a_k = 1 \) whenever \( k \) is a perfect square and \( a_k = 0 \) otherwise: the average drops like \( N^{-1/2} \to 0 \), yet \( a_k = 1 \) infinitely often!
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Bouncing-Ball Scars}
+      In a Bunimovich stadium billiard, thin strips of high-energy eigenfunctions can linger near unstable periodic orbits (so-called \emph{quantum scars})!
+      Shnirelman's theorem allows a \textbf{density-0} exceptional sequence; ruling out all exceptions on negative-curvature manifolds is the celebrated open \textbf{QUE conjecture}!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{Today's strategy:} Prove mean-ergodic cancellation on Hilbert space, convert vanishing Ces\`aro averages into a \emph{single} density-1 subsequence working simultaneously for countably many observables (Koopman\textendash{}von Neumann), and feed Heisenberg time averages into Cauchy\textendash{}Schwarz!
+}
+\botgenote{Vanishing Cesaro averages permit sparse exceptions, motivating density-one extraction and the QUE question.}
+\end{frame}
+
+%% Slide 4: Cesaro Operator & Orthogonal Decomposition
+\begin{frame}{Ces\`aro Averages, Coboundaries, and Fixed Points}{Act II\@: The Ergodic Engine}
+{\footnotesize
+Let \( V : \mathcal{H} \xrightarrow{\sim} \mathcal{H} \) be a unitary operator representing one discrete step of a measure-preserving flow (the \emph{Koopman operator}), and define its \textbf{Ces\`aro average} and \textbf{fixed-point subspace}:
+\[
+  A_N(V) := \frac{1}{N}\sum_{k=0}^{N-1} V^k,
+  \qquad
+  F_V := \ker(I - V).
+\]
+Think of \( y - Vy \) (a \emph{coboundary}) as a step-to-step change: when you average it along an orbit, every interior term cancels in a telescoping sum:
+\[
+  A_N(V)(y - Vy) = \frac{1}{N}(y - V^N y),
+  \qquad\text{so}\qquad
+  \norm{A_N(V)(y - Vy)} \le \frac{2\norm{y}}{N} \longrightarrow 0!
+\]
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Orthogonal Complement of Coboundaries}{mem\_coboundary\_orthogonal\_iff}
+  For any unitary operator \( V : \mathcal{H} \xrightarrow{\sim} \mathcal{H} \),
+  \[
+    {\bigl(\operatorname{Ran}(I - V)\bigr)}^\perp = \ker(I - V) = F_V.
+  \]
+\end{botgetheorem}
+\vspace{0.06cm}
+{\footnotesize
+\textbf{Why:} Unitarity gives \( V^* = V^{-1} \).
+So \( x \perp (z - Vz) \) for all \( z \) \( \iff \) \( \ip{z}{x - V^{-1}x} = 0 \) for all \( z \) \( \iff \) \( V^{-1}x = x \) \( \iff \) \( Vx = x \)!
+Equivalently, \( \mathcal{H} = F_V \oplus \overline{\operatorname{Ran}(I - V)} \) splits every vector into a frozen part plus an approximate coboundary.
+}
+\botgenote{Telescoping kills coboundaries and unitarity identifies their orthogonal complement with the fixed subspace.}
+\end{frame}
+
+%% Slide 5: Von Neumann Mean Ergodic Theorem & Irrational Rotation
+\begin{frame}{Von Neumann's Theorem and Irrational Rotations}{Act II\@: Abstract \& Concrete}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgetheorem}{Mean Ergodic Theorem (1931)}{mean\_ergodic\_theorem}
+      For every unitary \( V : \mathcal{H} \xrightarrow{\sim} \mathcal{H} \) and every \( x \in \mathcal{H} \):
+      \[
+        \lim_{N\to\infty} \frac{1}{N}\sum_{k=0}^{N-1} V^k x = P_{F_V} x.
+      \]
+      If \( F_V = \C\psi_0 \) for a unit vector \( \psi_0 \), then \( A_N(V) x \to \ip{\psi_0}{x}\psi_0 \) (\texttt{ergodic\_cesaro\_L2\_tendsto\_const}).
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    \textbf{Proof:} Decompose \( x = P_{F_V} x + y \).
+    The fixed part never moves; approximate \( y \) within \( \varepsilon/2 \) by a coboundary \( w = z - Vz \).
+    Since \( \norm{A_N(V)} \le 1 \), we have \( \norm{A_N(V)(y - w)} \le \varepsilon/2 \), and telescoping pushes \( \norm{A_N(V)w} < \varepsilon/2 \)!
+    }
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{botgetheorem}{Irrational Rotation on \( \R/\Z \)}{irrational\_rotation\_ergodic}
+      If \( \alpha \in \R \setminus \mathbb{Q} \) and \( f \in L^2(\R/\Z, \mathrm{Haar}) \) obeys \( f(x + \alpha) = f(x) \) a.e., then
+      \[
+        \widehat{f}(n) = 0 \qquad (\forall n \in \Z \setminus \lbrace 0 \rbrace).
+      \]
+    \end{botgetheorem}
+    \vspace{0.05cm}
+    {\footnotesize
+    \textbf{Worked check:} Translation invariance gives \( \widehat{f}(n) = e^{-2\pi i n\alpha}\widehat{f}(n) \).
+    If \( n \neq 0 \) and \( e^{-2\pi i n\alpha} = 1 \), then \( -n\alpha = k \in \Z \), forcing \( \alpha = -k/n \in \mathbb{Q} \)—contradiction!
+    Hence only the constant mode \( n = 0 \) survives: \emph{every invariant \( L^2 \) function is constant a.e.}!
+    }
+  \end{column}
+\end{columns}
+\botgenote{Von Neumann projects onto fixed points, and Fourier coefficients show irrational circle rotations are ergodic.}
+\end{frame}
+
+%% Slide 6: Koopman-von Neumann & TikZ Scale Diagram
+\begin{frame}{Koopman\textendash{}von Neumann: Extracting Density One}{Act II\@: Taming Sparse Exceptions}
+{\footnotesize
+Now turn vanishing Ces\`aro averages into genuine convergence along a \emph{density-1} subset \( S \subseteq \N \).
+First apply the discrete Markov inequality:
+\[
+  \frac{1}{N}\operatorname{card}\lbrace k < N : a_k \ge \varepsilon \rbrace
+  \le \frac{1}{\varepsilon}\cdot\frac{1}{N}\sum_{k=0}^{N-1} a_k
+  \qquad (\text{\texttt{cesaro\_markov\_density}}).
+\]
+Pick rapidly growing scales \( M_0 < M_1 < M_2 < \cdots \) with \( M_{r+1} \ge (r + 2) M_r \) so that on block \( r \) the fraction of terms \( a_k \ge 1/(r+1) \) is at most \( 1/(r+1) \).
+}\par\vspace{0.08cm}
+\begin{center}
+\begin{tikzpicture}[scale=0.92, transform shape]
+  \draw[->, draw=BotgeMuted, line width=0.8pt] (0, 0) -- (10.5, 0) node[right, font=\scriptsize] {\( k \)};
+  \fill[BotgeAccent, opacity=0.22] (0.5, 0) rectangle (2.1, 0.55);
+  \fill[BotgeAccent, opacity=0.22] (2.1, 0) rectangle (5.1, 0.55);
+  \fill[BotgeAccent, opacity=0.22] (5.1, 0) rectangle (9.8, 0.55);
+  \draw[BotgeMuted, line width=0.7pt] (0.5, -0.1) -- (0.5, 0.65);
+  \draw[BotgeMuted, line width=0.7pt] (2.1, -0.1) -- (2.1, 0.65);
+  \draw[BotgeMuted, line width=0.7pt] (5.1, -0.1) -- (5.1, 0.65);
+  \draw[BotgeMuted, line width=0.7pt] (9.8, -0.1) -- (9.8, 0.65);
+  \node[below, font=\tiny, text=BotgeFg] at (0.5, -0.12) {\( M_0 \)};
+  \node[below, font=\tiny, text=BotgeFg] at (2.1, -0.12) {\( M_1 \)};
+  \node[below, font=\tiny, text=BotgeFg] at (5.1, -0.12) {\( M_2 \)};
+  \node[below, font=\tiny, text=BotgeFg] at (9.8, -0.12) {\( M_3 \)};
+  \fill[BotgeWarn] (1.1, 0) rectangle (1.35, 0.55);
+  \fill[BotgeWarn] (3.4, 0) rectangle (3.58, 0.55);
+  \fill[BotgeWarn] (7.2, 0) rectangle (7.30, 0.55);
+  \node[above, font=\tiny, text=BotgeAccent] at (1.3, 0.6) {\( a_k < 1 \)};
+  \node[above, font=\tiny, text=BotgeAccent] at (3.6, 0.6) {\( a_k < 1/2 \)};
+  \node[above, font=\tiny, text=BotgeAccent] at (7.45, 0.6) {\( a_k < 1/3 \)};
+  \node[font=\tiny, text=BotgeWarn] at (7.45, -0.45) {Thin bad set (total density \( 0 \))};
+\end{tikzpicture}
+\end{center}
+\vspace{0.06cm}
+\begin{botgetheorem}{Diagonal Koopman\textendash{}von Neumann}{exists\_density\_one\_countable\_of\_cesaro\_zero}
+  Given countably many nonnegative sequences \( a_m(k) \) whose Ces\`aro averages all tend to \( 0 \), form \( c(k) := \sum_{m=0}^\infty 2^{-(m+1)}\min(a_m(k), 1) \).
+  Applying the single-sequence lemma to \( c(k) \) extracts \emph{one} density-1 set \( S \subseteq \N \) with \( a_m(k) \to 0 \) along \( S \) for \textbf{every} \( m \in \N \)!
+\end{botgetheorem}
+\botgenote{Rapidly separated dyadic scales kill bad points and a geometric sum handles countably many observables.}
+\end{frame}
+
+%% Slide 7: Heisenberg Time Averages & Quantum Variance
+\begin{frame}{Heisenberg Time Averages and Variance Reduction}{Act III\@: Quantum Invariance}
+{\footnotesize
+Now bring in quantum eigenstates \( U(t)\psi = e^{-iEt}\psi \) (with \( \norm{\psi} = 1 \)) and a bounded observable \( A \).
+Define the finite-time \textbf{Heisenberg average}
+\[
+  \overline{A}_T \psi := \frac{1}{T}\int_0^T U(-t) A U(t)\psi\mathop{}\!dt.
+\]
+Watch the eigenstate phase \( e^{-iEt} \) and its conjugate \( \overline{e^{-iEt}} \) annihilate each other inside the diagonal expectation:
+\[
+  \ip{\psi}{U(-t) A U(t)\psi}
+  = \ip{U(t)\psi}{A U(t)\psi}
+  = \ip{e^{-iEt}\psi}{A e^{-iEt}\psi}
+  = \ip{\psi}{A\psi}!
+\]
+}\par\vspace{0.1cm}
+\begin{botgetheorem}{Invariance and Cauchy\textendash{}Schwarz Reduction}{quantumVariance\_le\_timeAvg\_norm\_sq}
+  For any unit eigenstate \( U(t)\psi = e^{-iEt}\psi \), scalar \( c \in \C \), and \( T \neq 0 \):
+  \[
+    \ip{\psi}{\overline{A}_T \psi} = \ip{\psi}{A\psi}
+    \qquad\text{and}\qquad
+    \abs{\ip{\psi}{A\psi} - c}^2 \le \norm{\overline{A}_T \psi - c\psi}^2.
+  \]
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Why this step is pure gold:} The left-hand side does not depend on \( T \) at all!
+Yet making \( T \) huge turns \( \overline{A}_T \) (via Book~Two's Egorov theorem!) into the quantization of the classical \emph{time-averaged} observable \( \overline{a}_T \), which by classical ergodicity converges straight to the constant \( c \)!
+}
+\botgenote{Eigenstate phases cancel inside Heisenberg averages, letting Cauchy-Schwarz pass the variance to long times.}
+\end{frame}
+
+%% Slide 8: Shnirelman's Theorem & QUE
+\begin{frame}{Shnirelman's Quantum Ergodicity Theorem and QUE}{Act III\@: High-Energy Equidistribution}
+{\footnotesize
+Combine Slide~7 with the diagonal Koopman\textendash{}von Neumann lemma from Slide~6, and Shnirelman's celebrated theorem snaps into place!
+}\par\vspace{0.12cm}
+\begin{botgetheorem}{Shnirelman's Theorem \& QUE}{shnirelman\_quantum\_ergodicity}
+  Let \( {\lbrace \psi_k \rbrace}_{k\in\N} \) be unit eigenstates of \( U \) and \( {\lbrace A_m \rbrace}_{m\in\N} \) bounded observables.
+  Suppose for every \( m \in \N \) and \( \varepsilon > 0 \), there exist \( T \neq 0 \) and \( N_0 \in \N \) such that
+  \[
+    \frac{1}{N}\sum_{k=0}^{N-1} \norm{\overline{(A_m)}_T \psi_k - c_m\psi_k}^2 < \varepsilon
+    \qquad (\forall N \ge N_0).
+  \]
+  Then there exists a \emph{single} density-1 set \( S \subseteq \N \) such that \( \ip{\psi_k}{A_m\psi_k} \to c_m \) along \( S \) for \textbf{all} \( m \in \N \).
+  Moreover, if \textbf{QUE\@} holds (\( \ip{\psi_k}{A_m\psi_k} \to c_m \) for \emph{all} \( k \)), then the full Ces\`aro variance tends to \( 0 \) (\texttt{que\_implies\_quantumVariance\_zero}).
+\end{botgetheorem}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Note the division of labor:} Egorov's theorem + Weyl's law + classical ergodicity supply the mean-square hypothesis on a classically ergodic manifold; our Lean~4 theorem executes the complete operator-theoretic and density-1 extraction with zero gaps!
+}
+\botgenote{Shnirelman converts Cesaro time-average decay into density-one equidistribution for all observables at once.}
+\end{frame}
+
+%% Slide 9: Part IV Complete & Lookahead
+\begin{frame}{Part IV Complete: Lean 4 Spotlight and Finale Preview}{Act IV\@: Formalization Craft}
+\begin{botgelean}{Zero-Backdoor Audit (\texttt{thm:q3-quantum-ergodicity})}
+  All \textbf{16} registered \texttt{spec.json} theorems across Parts~I through~IV of \texttt{BotgeQuantum3Lean} are now complete, zero-\texttt{sorry}, verified by 25-module \texttt{leanchecker}, and replay-checked across all five independent \texttt{-{}-paranoid} kernels!
+\end{botgelean}
+\vspace{0.08cm}
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Lean declaration (\texttt{BotgeQuantum3Lean.Nonlinear.*})} & \textbf{Result} \\
+\midrule
+\texttt{ClassicalErgodicity.mean\_ergodic\_theorem} & \( A_N(V)x \to P_{F_V} x \) \\
+\texttt{ClassicalErgodicity.irrational\_rotation\_ergodic} & Ergodicity of \( x \mapsto x + \alpha \) on \( \R/\Z \) \\
+\texttt{QuantumErgodicity.shnirelman\_quantum\_ergodicity} & Single density-1 set for all \( A_m \) \\
+\texttt{QuantumErgodicity.que\_implies\_quantumVariance\_zero} & QUE implies zero Ces\`aro variance \\
+\texttt{QuantumErgodicity.thm\_quantum\_ergodicity} & Capstone (\texttt{thm:q3-quantum-ergodicity}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize
+\textbf{Next (Lecture 14 \textperiodcentered{} Lookout):} Our grand finale steps back to admire the entire \textbf{Quantum Trilogy} (60 verified specification theorems across Books~One, Two, and~Three), trace four unifying analytic threads, and survey living research frontiers—from soliton resolution to constructive QFT and QUE\@!
+}
+\botgenote{Part IV completes all sixteen Book Three theorems and previews the concluding Lookout lecture.}
+\end{frame}
+
+\end{document}
