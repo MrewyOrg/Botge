@@ -424,7 +424,7 @@ theorem trotter_kato {A B C : H →ₗ.[ℂ] H}
             have hadd : UC (((m + 2 : ℕ) : ℝ) * h) φ.1 =
                 UC (((m + 1 : ℕ) : ℝ) * h) φ1.1 := by
               change UC (((m + 2 : ℕ) : ℝ) * h) φ.1 = UC (((m + 1 : ℕ) : ℝ) * h) (UC h φ.1)
-              rw [← UC.map_add_apply]; congr 1; push_cast; ring
+              rw [← UC.map_add_apply]; congr 1; push_cast; ring_nf
             rw [hadd, pow_succ, mul_apply_eq_comp, sub_apply]
             change (Kh h ^ (m + 1)) (Kh h φ.1) - UC (((m + 1 : ℕ) : ℝ) * h) (UC h φ.1) =
               ((Kh h ^ (m + 1)) (UC h φ.1) - UC (((m + 1 : ℕ) : ℝ) * h) (UC h φ.1)) +
@@ -439,7 +439,7 @@ theorem trotter_kato {A B C : H →ₗ.[ℂ] H}
               UC (((m + 2 - 1 - j : ℕ) : ℝ) * h) φ.1
             rw [← UC.map_add_apply]; congr 1
             have : m + 2 - 1 - j = (m + 1 - 1 - j) + 1 := by omega
-            rw [this]; push_cast; ring
+            rw [this]; push_cast; ring_nf
           · simp [UC.map_zero]
     -- Apply `htel` with `k = m + 1`, `h = t / (m + 1)`.
     let AR : H →L[ℂ] H := opCompResolventCLM hA hC hdomA
@@ -844,7 +844,7 @@ theorem heatSemigroup_add (n : ℕ) {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) :
       physFourier_heatSemigroup n ht ψ] with ξ h1 h2 h3
     rw [h1, ContinuousLinearMap.comp_apply, h2, h3, ← mul_assoc, ← Complex.ofReal_mul,
       ← Real.exp_add]
-    congr 2; ring)
+    congr 2; ring_nf)
 
 theorem heatSemigroup_selfAdjoint (n : ℕ) {t : ℝ} (ht : 0 ≤ t) :
     ContinuousLinearMap.adjoint (heatSemigroup n t) = heatSemigroup n t :=

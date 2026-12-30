@@ -1,0 +1,424 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Quantum Book Two}
+\renewcommand{\BotgeLectureTag}{Lecture 14 / 14 \textperiodcentered{} Lookout}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Quantum Book Two}
+
+\hypersetup{%
+  pdftitle={Lecture 14: Lookout, From Z/NZ to Rn, Scattering and Mathematical Physics in Lean 4},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Capstone lookout lecture connecting Quantum Book Two to Quantum Book One, scattering theory, many-body stability of matter, quantum chaos, magnetic Schrodinger operators, and large-scale Lean 4 formalization},%
+  pdfkeywords={Quantum Book Two, Stone theorem, scattering theory, Lieb-Thirring, stability of matter, quantum ergodicity, Gutzwiller trace formula, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\Tr}{\operatorname{Tr}}
+
+\title{Lookout: From \texorpdfstring{\( \Z/N\Z \)}{Z/NZ} to \texorpdfstring{\( \R^n \)}{Rn},\\Scattering \& Mathematical Physics in Lean~4}
+\subtitle{Lecture 14 of 14 \textemdash{} Capstone Synthesis \& Research Horizons}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% -------------------------------------------------------------------------
+%% Slide 1: Title
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to the final lecture of Quantum Book Two. Over thirteen lectures we moved from bounded discrete quantum mechanics on Z mod N Z to unbounded self-adjoint operators, continuous phase space, hydrogen stability, semiclassical Weyl-Moyal calculus, Lieb-Thirring bounds, Egorov's theorem, and Weyl's law on R to the n. Today we step back for a lookout lecture: synthesizing the course, tracing its integral engines, and surveying four living research horizons in mathematical physics and mechanized analysis.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 2: Thirteen Weeks in Retrospect
+%% -------------------------------------------------------------------------
+\begin{frame}{Thirteen Weeks in Retrospect}{Summary}
+{\small
+We began in Lecture~1 with a stark obstruction: on \( \R^n \), the canonical commutation relation \( [X, P] = i\hbar I \) has no bounded solution.
+From that single fact, five interlocking layers grew into Egorov's theorem and Weyl's law:
+}\par\vspace{0.25cm}
+\begin{center}
+\begin{tikzpicture}[
+  nodebox/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.75pt,
+    minimum height=1.28cm, text width=2.22cm,
+    align=center, font=\scriptsize, inner sep=3.5pt
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[nodebox] (n1) at (0, 0) {\textbf{\textcolor{BotgeAccent}{Core (L1\textendash{}L3)}}\\7 modules\\Stone, RMK,\\RAGE};
+  \node[nodebox] (n2) at (2.8, 0) {\textbf{\textcolor{BotgeAccent}{PhaseSpace (L4\textendash{}L6)}}\\7 modules\\SvN, Wigner,\\\( \mathrm{Mp}^{\mathrm{c}}(2n) \)};
+  \node[nodebox] (n3) at (5.6, 0) {\textbf{\textcolor{BotgeAccent}{Dynamics (L7\textendash{}L9)}}\\7 modules\\Strichartz, H,\\GT trace};
+  \node[nodebox] (n4) at (8.4, 0) {\textbf{\textcolor{BotgeAccent}{Semiclass. (L10\textendash{}L11)}}\\7 modules\\CV, Moyal,\\Sharp G\aa{}rding};
+  \node[nodebox, draw=BotgeWarn, fill=BotgeRoseSurface] (n5) at (11.2, 0) {\textbf{\textcolor{BotgeWarn}{SpecAsymp (L12\textendash{}L13)}}\\7 modules\\Schatten, LT,\\Egorov, Weyl};
+  \draw[arr] (n1) -- (n2);
+  \draw[arr] (n2) -- (n3);
+  \draw[arr] (n3) -- (n4);
+  \draw[arr] (n4) -- (n5);
+\end{tikzpicture}
+\end{center}
+\vspace{0.28cm}
+\begin{botgelean}{Audited Inventory of \texttt{BotgeQuantum2Lean}}
+  \textbf{35} proof modules (34{,}819 lines of Lean~4, plus \texttt{Paper.lean}) \textperiodcentered{}
+  \textbf{2{,}199} theorems and \textbf{326} definitions \textperiodcentered{}
+  \textbf{20} registered \texttt{spec.json} labels \textperiodcentered{}
+  \textbf{0} \texttt{sorry}, verified with \texttt{trustLevel\,:=\,0} and 5-kernel \texttt{leanchecker} replay.
+\end{botgelean}
+\botgenote{Pause to see the symmetry of the library. Five layers of exactly seven modules each, every theorem exporting the exact analytic machinery consumed by the next layer, totaling 34,819 lines of pure Lean 4 proofs with zero sorry, zero custom axioms, and full five-kernel replay.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 3: From Quantum Book One to Book Two
+%% -------------------------------------------------------------------------
+\begin{frame}{From Quantum Book One (\texorpdfstring{\( \Z/N\Z \)}{Z/NZ}) to Book Two (\texorpdfstring{\( \R^n \)}{Rn})}{Act I\@: Completing the Bridge}
+{\small
+Compare the finite algebraic world of \texttt{quantum/} with the continuous analytic world of \texttt{quantum2/}:
+}\par\vspace{0.20cm}
+\begin{columns}[T]
+  \begin{column}{0.47\textwidth}
+    \begin{botgedef}{Quantum Book One (\texttt{quantum/})}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Finite Hilbert space \( \C^N \) / \( \ell^2(\Z/N\Z) \).
+        \item Bounded Weyl\textendash{}Heisenberg matrices and exact discrete Fourier transform (DFT).
+        \item Discrete Talbot torus and finite quadratic Gauss sums.
+        \item Finite Clifford/metaplectic symmetries over \( \Z/N\Z \) and Q\# circuits.
+        \item Certified numerical bounds alongside Lean~4 proofs.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.49\textwidth}
+    \begin{botgedef}{Quantum Book Two (\texttt{quantum2/})}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Arbitrary Hilbert space \( \cH \) and continuum \( L^2(\R^n) \).
+        \item Unbounded self-adjoint operators, resolvents, Cayley transform, and Stone's theorem.
+        \item Continuous Wigner, Husimi, Bargmann\textendash{}Fock, \( \mathrm{Mp}^{\mathrm{c}}(2n) \), and Mehler propagators.
+        \item 3D hydrogen stability, Trotter\textendash{}Kato, Golden\textendash{}Thompson, Weyl\textendash{}Moyal, and sharp G\aa{}rding.
+        \item Birman\textendash{}Schwinger, Lieb\textendash{}Thirring, Egorov, and Weyl's law \textemdash{} pure Lean~4, zero sidecars.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Draw the direct analogy between Book One and Book Two. Every single algebraic object on Z mod N Z survives on R to the n, except that finite sums become oscillatory or Gaussian integrals and matrices become unbounded operators with domains and continuous spectra.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 4: The Seven Integral Engines
+%% -------------------------------------------------------------------------
+\begin{frame}{The Integral Engine Thread Across Parts 0\textendash{}IV}{Act I\@: Analysis Inside Quantum Mechanics}
+{\footnotesize
+Every landmark theorem in Quantum Book Two is driven by a concrete integral estimate:
+\par\vspace{0.10cm}
+\begin{enumerate}\setlength{\itemsep}{2.5pt}
+  \item \textbf{\textcolor{BotgeAccent}{Bochner Laplace integrals (L2):}} \( R_A(\pm i\lambda) = \mp i \int_0^\infty e^{-\lambda t} U(\pm t)\, dt \) constructs the generator of a strongly continuous unitary group.
+  \item \textbf{\textcolor{BotgeAccent}{Riesz\textendash{}Markov\textendash{}Kakutani \& Stone's formula (L3):}} recovers spectral projections via \( \lim_{\varepsilon \downarrow 0} \frac{1}{\pi} \int_a^b \operatorname{Im}\ip{\psi}{R_A(\lambda + i\varepsilon)\psi}\, d\lambda \).
+  \item \textbf{\textcolor{BotgeMark}{Wigner \& Bargmann Gaussian integrals (L5):}} Moyal orthogonality and the holomorphic reproducing kernel turn phase space into an \( L^2 \) geometry.
+  \item \textbf{\textcolor{BotgeMark}{Oscillatory Mehler, Fresnel \& Strichartz kernels (L6\textendash{}L7):}} exact Gaussian dispersion \( \norm{e^{it\Delta}}_{L^1 \to L^\infty} \le {(4\pi\abs{t})}^{-n/2} \) and dyadic 1D Hardy\textendash{}Littlewood\textendash{}Sobolev.
+  \item \textbf{\textcolor{BotgeWarn}{Heat \& Trotter\textendash{}Kato semigroups (L9):}} ultracontractivity and compound-matrix log-majorization yield Golden\textendash{}Thompson.
+  \item \textbf{\textcolor{BotgeWarn}{Symplectic Fourier \& stationary phase (L10\textendash{}L11):}} twisted convolution turns operator composition into \( O(\hbar^k) \) asymptotic integrals.
+  \item \textbf{\textcolor{BotgeWarn}{Schatten, Birman\textendash{}Schwinger \& phase-space volume (L12\textendash{}L13):}} \( \Tr(f(H)) \) meets \( {(2\pi\hbar)}^{-n} \int_{\R^{2n}} f(H_{\mathrm{cl}})\, dz \).
+\end{enumerate}
+}
+\botgenote{Step back and appreciate that Quantum Book Two really is a course in modern mathematical analysis wearing quantum clothes. Laplace transforms, Stieltjes inversion, oscillatory Gaussians, Hardy-Littlewood-Sobolev, stationary phase, and trace integrals form one continuous analytical arc.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 5: Four Analytical Walls That Shaped the Course
+%% -------------------------------------------------------------------------
+\begin{frame}{Four Analytical Walls That Shaped the Course}{Act I\@: Obstructions as Blueprints}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{1. Wintner\textendash{}Wielandt No-Go (L1)}
+      No bounded operators satisfy \( [X, P] = iI \).
+      You \emph{must} introduce dense domains, graph closures, symmetric vs.\ self-adjoint extensions, and bounded resolvents \( R_A(z) \).
+    \end{botgefailure}
+    \vspace{0.10cm}
+    \begin{botgefailure}{2. Continuous Spectrum (L3, L7)}
+      The free Hamiltonian \( -\Delta \) has \emph{no} \( L^2 \) eigenfunctions.
+      Spectral theory shifts from eigenvectors to atomless measures, RAGE time-averaged decay, and dispersive \( L^p \) spreading.
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{3. Singular Coulomb Potential (L8)}
+      The hydrogen potential \( -Z/\abs{x} \) is unbounded and singular at the origin.
+      Sharp Hardy's inequality with constant \( {(n-2)}^2/4 \) controls it infinitesimally relative to \( -\Delta \).
+    \end{botgefailure}
+    \vspace{0.10cm}
+    \begin{botgefailure}{4. Non-Positivity of Wigner/Weyl (L5, L11)}
+      Nonnegative classical symbols can have \emph{negative} Weyl eigenvalues.
+      Gaussian smoothing maps Weyl to positive anti-Wick quantization, yielding the sharp G\aa{}rding lower bound \( -C\hbar \norm{\psi}^2 \).
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Remind students of the unifying pedagogy of the semester: every piece of heavy machinery entered only after a clean obstruction forced us to build it. Those four walls are the exact reason graduate quantum mechanics differs qualitatively from undergraduate linear algebra.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 6: Horizon 1 -- Scattering Theory & Mourre Theory
+%% -------------------------------------------------------------------------
+\begin{frame}{Horizon 1: Scattering Theory, Wave Operators \& Mourre}{Act II\@: Research Frontiers}
+{\small
+In Lecture~3 we proved the RAGE theorem: states in \( \cH_{\mathrm{c}}(A) \) escape every compact region in time average.
+In Lecture~7 we proved Strichartz decay for \( e^{it\Delta} \).
+Modern scattering theory asks the sharper question: \emph{do interacting trajectories actually converge to free ones?}
+}\par\vspace{0.20cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{M\o{}ller Wave Operators}
+      For \( H = H_0 + V \) with short-range \( V \), define the strong limits
+      \[
+        \Omega_{\pm} \coloneqq \operatorname*{\mathrm{s}\text{-}\!\lim}_{t \to \pm\infty} e^{itH} e^{-itH_0} P_{\mathrm{ac}}(H_0).
+      \]
+      \textbf{Cook's method} proves existence in a few lines whenever \( \int_1^\infty \norm{V e^{-itH_0}\phi}\, dt < \infty \), directly leveraging the free dispersive decay of Lecture~7.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Completeness \& Mourre Estimates}
+      \textbf{Asymptotic completeness} asks whether \( \operatorname{Ran}(\Omega_{\pm}) = \cH_{\mathrm{c}}(H) \) \textemdash{} ruling out strange bound states at infinity.
+      \vspace{0.10cm}
+      \textbf{Enss's method} (phase-space propagation) and \textbf{Mourre's positive commutator} estimate
+      \[
+        E_I(H)\, [iH, A]\, E_I(H) \ge c\, E_I(H) \quad (c > 0)
+      \]
+      establish limiting absorption and absence of singular continuous spectrum.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out how close the class already sits to scattering theory. With free dispersive decay from Lecture 7 and RAGE from Lecture 3 in hand, Cook's method for short-range potentials is an accessible next theorem; Enss and Mourre push the same phase-space intuition to multi-body Coulomb systems.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 7: Horizon 2 -- Many-Body QM & Stability of Matter
+%% -------------------------------------------------------------------------
+\begin{frame}{Horizon 2: Many-Body Quantum Mechanics \& Stability of Matter}{Act II\@: Research Frontiers}
+{\small
+In Lecture~8 we stabilized \emph{one} electron orbiting a single nucleus (\( H \ge -Z^2 \)).
+In Lecture~12 we bounded negative eigenvalue moments of a \emph{single} particle via Birman\textendash{}Schwinger and Lieb\textendash{}Thirring.
+Putting \( N \) electrons and \( M \) nuclei together creates the classic theorem of mathematical physics:
+}\par\vspace{0.20cm}
+\begin{botgetheorem}{Lieb\textendash{}Thirring Stability of Matter (1975)}{Informal Horizon}
+On the \textbf{fermionic} antisymmetric Hilbert space \( \bigwedge^N L^2(\R^3; \C^2) \), consider \( N \) electrons interacting with \( M \) fixed nuclei of charges \( Z_j \le Z \) via full pairwise Coulomb forces.
+Then the ground-state energy obeys the \emph{extensive} linear lower bound
+\[
+  E_0(N, M) \ge -C(Z)\, (N + M),
+\]
+independent of nuclear positions.
+\end{botgetheorem}
+\vspace{0.10cm}
+{\small
+\textbf{\textcolor{BotgeAccent}{How Lecture~12 unlocks it:}} Pauli exclusion lets you bound the many-body kinetic energy from below by the kinetic Lieb\textendash{}Thirring inequality \( \sum_j \abs{E_j} \le L_{1,3} \int_{\R^3} {V_-(x)}^{5/2}\, dx \), which reduces the entire \( 3N \)-dimensional problem to a 3D \textbf{Thomas\textendash{}Fermi} density functional!
+}\par
+\botgenote{Highlight why this result is one of the crown jewels of 20th-century analysis. Stability of the hydrogen atom prevents collapse of one atom, yet does not rule out N electrons collapsing with energy minus N squared or minus N to the seven fifths. The Pauli principle plus the Lieb-Thirring inequality forces energy to scale linearly in N plus M—explaining why bulk matter occupies volume proportional to the number of particles.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 8: Horizon 3 -- Quantum Chaos & Trace Formulas
+%% -------------------------------------------------------------------------
+\begin{frame}{Horizon 3: Quantum Chaos, Ergodicity \& Trace Formulas}{Act II\@: Research Frontiers}
+{\small
+Lecture~13 linked quantum time evolution to classical Hamiltonian flow via Egorov's theorem and Weyl's law.
+Two deep questions immediately follow when the classical flow \( \varphi_t \) is chaotic (hyperbolic/ergodic):
+}\par\vspace{0.20cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Quantum Ergodicity \& QUE}
+      Let \( {\lbrace \psi_j \rbrace} \) be eigenfunctions of \( -\hbar^2 \Delta \) on a compact manifold with ergodic geodesic flow.
+      \textbf{Shnirelman\textendash{}Zelditch\textendash{}Colin de Verdi\`ere} proved that along a density-one subsequence,
+      \[
+        \ip{\psi_j}{\operatorname{Op}_\hbar(a)\psi_j} \longrightarrow \int_{S^*M} a\, d\mu_L,
+      \]
+      combining Egorov's theorem with Weyl's law.
+      \textbf{Quantum Unique Ergodicity (QUE)} asks whether \emph{all} subsequences converge.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Gutzwiller Trace \& Defect Measures}
+      Weyl's law captures the \emph{smooth leading term} \( {(2\pi\hbar)}^{-n} \operatorname{Vol}(H_{\mathrm{cl}} \le E) \).
+      Going one step further yields the \textbf{Gutzwiller\textendash{}Duistermaat\textendash{}Guillemin} trace formula, linking spectral oscillations to \emph{closed periodic orbits} via stationary phase.
+      \vspace{0.10cm}
+      \textbf{Semiclassical defect measures} extract weak-\(*\) limits of Wigner distributions along sequences of eigenfunctions.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Show students that quantum chaos is built directly from Lecture 13's exact pair of theorems: Egorov tracks observables along classical flow up to the Ehrenfest time c times log (1/hbar), and Weyl's law normalizes the phase-space average. Everything beyond that is controlling the delicate interplay between hbar going to zero and t going to infinity.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 9: Horizon 4 -- Magnetic, Microlocal & Nonlinear Worlds
+%% -------------------------------------------------------------------------
+\begin{frame}{Horizon 4: Magnetic Fields, Microlocal Analysis \& NLS}{Act II\@: Research Frontiers}
+{\small
+Three more living fields extend Parts~II\textendash{}IV almost word-for-word:
+}\par\vspace{0.20cm}
+\begin{itemize}\setlength{\itemsep}{10pt}
+  \item \textbf{\textcolor{BotgeAccent}{Magnetic Schr\"odinger operators:}} Replace \( -\Delta \) by \( {(-i\nabla - A(x))}^2 + V(x) \).
+    The \textbf{diamagnetic inequality} \( \abs{e^{-tH_A}\psi} \le e^{-tH_0}\abs{\psi} \) descends from Trotter\textendash{}Kato (L9) and yields magnetic Lieb\textendash{}Thirring bounds, Landau levels, and the quantum Hall effect.
+  \item \textbf{\textcolor{BotgeMark}{H\"ormander microlocal analysis:}} Generalize the \( C_b^{4n+2} \) symbols of Lecture~10 to variable-order \( S^m_{\rho,\delta} \) classes on manifolds.
+    Microlocal elliptic parametrices and Egorov propagation yield H\"ormander's \textbf{propagation of singularities} along null bicharacteristics.
+  \item \textbf{\textcolor{BotgeWarn}{Nonlinear Schr\"odinger (NLS) equations:}} Add a cubic nonlinearity \( i\partial_t u + \Delta u = \pm \abs{u}^2 u \).
+    Combining the unitary group (L2) with the non-endpoint Strichartz estimates (L7) closes a Banach fixed-point argument for local and small-data global well-posedness.
+\end{itemize}
+\vspace{0.16cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice how every single tool here\textemdash{}Trotter\textendash{}Kato, Weyl symbols, Egorov, and Strichartz\textemdash{}is already sitting inside \texttt{BotgeQuantum2Lean}.}}
+\botgenote{Help students see the map of mathematical physics radiating outward from this course. Changing the sign of the potential gives scattering; adding a vector potential gives magnetism; adding a nonlinearity turns linear quantum mechanics into NLS\@; moving to manifolds turns Weyl calculus into microlocal analysis.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 10: Lessons from 34,819 Lines of Lean 4
+%% -------------------------------------------------------------------------
+\begin{frame}{Lessons from 34{,}819 Lines of Mechanized Quantum Analysis}{Act III\@: Architecture in Lean~4}
+{\small
+Formalizing thirty-five modules of continuum quantum mechanics with zero \texttt{sorry} and zero custom axioms sharpens how you think about proofs:
+}\par\vspace{0.22cm}
+\begin{botgelean}{Four Structural Lessons for Formal Mathematical Physics}
+  \begin{enumerate}\setlength{\itemsep}{6pt}
+    \item \textbf{Pick integral-friendly ambient types early.} Keeping norms in \texttt{ENNReal} for Tonelli/Parseval arguments and moving freely across Fourier transforms eliminates mountains of finiteness and measurability boilerplate.
+    \item \textbf{Bundle unbounded operators around resolvents.} Explicit Cayley and resolvent inverses let you avoid endless graph-closure fights while keeping Stone's theorem, Trotter\textendash{}Kato, and Kato\textendash{}Rellich rock solid.
+    \item \textbf{Prefer symplectic Fourier twisted convolution.} Representing \( \operatorname{Op}_\hbar^W(a) \) via \( \mathcal{F}_\sigma a \) converts operator composition into an honest \( L^1 \) convolution, making exact \( O(\hbar^k) \) Moyal and Egorov proofs clean.
+    \item \textbf{Zero-trust auditing pays back immediately.} Checking all 2{,}199 theorems and 326 definitions at \texttt{trustLevel\,:=\,0} across five independent Lean~4 kernels catches subtle domain and sign edge cases before they compound.
+  \end{enumerate}
+\end{botgelean}
+\botgenote{Share an honest engineering takeaway from building BotgeQuantum2Lean. The secret to reaching 34,819 lines cleanly is never raw tactic cleverness—it is picking the representation that matches the analysis: ENNReal for Tonelli, resolvents for unboundedness, and symplectic Fourier convolution for Weyl-Moyal.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 11: Cross-Vertical Synthesis in Botge
+%% -------------------------------------------------------------------------
+\begin{frame}{Cross-Vertical Synthesis Across Botge}{Act III\@: Inside the Horizon}
+{\small
+Zoom out to see how the pure-abstraction Lean~4 libraries inside this repository connect:
+}\par\vspace{0.28cm}
+\begin{center}
+\begin{tikzpicture}[
+  sbox/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.8pt,
+    text width=3.5cm, minimum height=1.24cm,
+    align=center, font=\scriptsize, inner sep=4pt
+  },
+  arr/.style={-{Stealth[length=5pt]}, draw=BotgeWarn, line width=0.85pt}
+]
+  \node[sbox] (q1) at (-4.1, 1.05) {\textbf{\textcolor{BotgeAccent}{Quantum One (\texttt{quantum/})}}\\Finite \( \Z/N\Z \) Weyl, DFT,\\Talbot torus \& Q\# circuits};
+  \node[sbox] (q2) at (0, 1.05) {\textbf{\textcolor{BotgeAccent}{Quantum Two (\texttt{quantum2/})}}\\Unbounded Stone, \( \mathrm{Mp}^{\mathrm{c}}(2n) \),\\Weyl\textendash{}Moyal, Egorov \& Weyl law};
+  \node[sbox] (a23) at (4.1, 1.05) {\textbf{\textcolor{BotgeAccent}{Analysis Two \& Three}}\\Hodge\textendash{}Dirac on \( \T^n \), Besov,\\TL \& Bony \( \Gamma^m_r \) calculus};
+  \node[sbox, text width=7.4cm, draw=BotgeWarn, fill=BotgeRoseSurface, minimum height=1.22cm] (syn) at (0, -1.15) {\textbf{\textcolor{BotgeWarn}{Open Synthesis: Geometric, Microlocal \& Nonlinear PDEs}}\\Magnetic Dirac\textendash{}Hodge operators, semiclassical defect measures,\\nonlinear Schr\"odinger in Besov/Strichartz spaces, and many-body stability};
+  \draw[arr] (q1.south) -- ++(0,-0.32) -| (syn.north west);
+  \draw[arr] (q2.south) -- (syn.north);
+  \draw[arr] (a23.south) -- ++(0,-0.32) -| (syn.north east);
+\end{tikzpicture}
+\end{center}
+\botgenote{Draw the big map of Botge's pure-math stack. Quantum One covers finite groups; Quantum Two covers continuum Hilbert space, phase space, and semiclassical asymptotics; Analysis Two and Three cover Hodge theory on forms and nonlinear paradifferential calculus on the torus. Their intersection is microlocal geometric PDE theory and dispersive quantum dynamics.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Open Seminar & Thesis Directions
+%% -------------------------------------------------------------------------
+\begin{frame}{Open Seminar \& Thesis Directions}{Where You Go Next}
+{\small
+Four well-scoped capstone projects built directly atop \texttt{BotgeQuantum2Lean}:
+}\par\vspace{0.20cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Cook's Method \& Wave Operators}
+      Formalize short-range wave operators \( \Omega_{\pm} \) and prove isometricity and intertwining \( H \Omega_{\pm} = \Omega_{\pm} H_0 \) directly atop \texttt{FreeSchrodinger.lean} and \texttt{RAGE.lean}.
+    \end{botgedef}
+    \vspace{0.12cm}
+    \begin{botgedef}{2. Semiclassical Defect Measures}
+      Use Banach\textendash{}Alaoglu compactness, Weyl boundedness (\texttt{CalderonVaillancourt}), and \texttt{Egorov} to construct invariant Wigner measures for high-energy eigenfunctions.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgelean}{3. Many-Body Lieb\textendash{}Thirring \& TF}
+      Extend \texttt{LiebThirring.lean} and \texttt{HardyHydrogen.lean} to fermionic Slater determinants and prove the Thomas\textendash{}Fermi energy lower bound for neutral molecules.
+    \end{botgelean}
+    \vspace{0.12cm}
+    \begin{botgelean}{4. Diamagnetic Inequality in Lean~4}
+      Combine the Trotter\textendash{}Kato engine (\texttt{TrotterHeatKernel}) and \texttt{KatoRellich} with magnetic Laplacians to formalize Kato's distributional inequality and diamagnetism.
+    \end{botgelean}
+  \end{column}
+\end{columns}
+\botgenote{Leave students with four concrete reading-course or thesis entry points—two classical-analytic extensions and two Lean 4 formalizations—each anchored directly to named modules in this repository.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 13: Reading Roadmap & Companion Literature
+%% -------------------------------------------------------------------------
+\begin{frame}{Reading Roadmap \& Companion Literature}{Continuing Your Study}
+{\small
+Classic monographs aligned directly with the five parts of Quantum Book Two:
+}\par\vspace{0.18cm}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Part} & \textbf{Lectures} & \textbf{Primary References} \\
+\midrule
+Part~0 (Core) & L1\textendash{}L3 & Reed\textendash{}Simon Vol.~I (Ch.~VIII), Vol.~III (RAGE); Hall, \emph{Quantum Theory for Mathematicians} \\
+Part~I (PhaseSpace) & L4\textendash{}L6 & Folland, \emph{Harmonic Analysis in Phase Space} (Ch.~1\textendash{}4); Gr\"ochenig, \emph{Time\textendash{}Frequency Analysis} \\
+Part~II (Dynamics) & L7\textendash{}L9 & Tao, \emph{Nonlinear Dispersive Equations}; Reed\textendash{}Simon Vol.~II\@; Simon, \emph{Trace Ideals} \\
+Part~III (Semiclassical) & L10\textendash{}L11 & Zworski, \emph{Semiclassical Analysis} (Ch.~4); Dimassi\textendash{}Sj\"ostrand; H\"ormander Vol.~III \\
+Part~IV (SpecAsymp) & L12\textendash{}L13 & Frank\textendash{}Laptev\textendash{}Weidl, \emph{Schr\"odinger Operators}; Lieb\textendash{}Loss, \emph{Analysis}; Zworski (Ch.~11) \\
+Lookout & L14 & Lieb\textendash{}Seiringer, \emph{The Stability of Matter in Quantum Mechanics}; Cycon\textendash{}Froese\textendash{}Kirsch\textendash{}Simon \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.22cm}
+{\footnotesize\textcolor{BotgeMuted}{Every theorem statement in \texttt{quantum2/docs/botge-quantum2.tex} maps 1-to-1 to \texttt{AuditAxioms.lean} and \texttt{quantum2/proofs/spec.json}, verified deterministically in CI\@.}}
+\botgenote{Point students to the exact chapter in each standard textbook corresponding to every part of the course, so they can move seamlessly between formal Lean proofs and classical literature.}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 14: Closing
+%% -------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.62}\par
+  \vspace{0.35cm}
+  {\LARGE\bfseries\color{BotgeFg}Thank You \textemdash{} Questions \& Discussion\par}
+  \vspace{0.2cm}
+  {\BotgeSlideRule}
+  \vspace{0.22cm}
+  {\small\color{BotgeAccent}From unbounded self-adjointness and Stone's theorem to Egorov's theorem and Weyl's law.\par}
+  \vspace{0.30cm}
+  {\footnotesize\color{BotgeMuted}%
+    Formal specification: \texttt{quantum2/docs/botge-quantum2.tex} \textperiodcentered{}
+    Lectures: \texttt{quantum2/lectures/}\par}
+  \vspace{0.14cm}
+  {\scriptsize\color{BotgeMuted}%
+    Verified with \texttt{trustLevel\,:=\,0} \textperiodcentered{}
+    Only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}\par}
+\end{center}
+\vfill
+\botgenote{Thank the class for fourteen rich weeks, open the floor for questions and discussion, and point them to the formal specification PDFs and all fourteen lecture decks in quantum2/.}
+\end{frame}
+
+\end{document}

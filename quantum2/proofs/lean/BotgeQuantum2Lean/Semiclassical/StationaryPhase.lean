@@ -200,7 +200,7 @@ theorem norm_cexp_neg_I_sub_cexp_I_add_two_I_le (t : ℝ) :
         (1 + Complex.I * ((-t : ℝ) : ℂ) + (Complex.I * ((-t : ℝ) : ℂ)) ^ 2 / 2)) -
       (Complex.exp (Complex.I * (t : ℂ)) -
         (1 + Complex.I * (t : ℂ) + (Complex.I * (t : ℂ)) ^ 2 / 2)) := by
-    push_cast; ring
+    push_cast; ring_nf
   rw [hdiff]
   calc ‖_ - _‖ ≤ ‖_‖ + ‖_‖ := norm_sub_le _ _
     _ ≤ |-t| ^ 3 / (Nat.factorial 3 : ℝ) + |t| ^ 3 / (Nat.factorial 3 : ℝ) :=
@@ -673,7 +673,7 @@ theorem weylOpHSymp_comp {n : ℕ} (h : ℝ) (hh : 0 < h)
       sympForm_smul_left, sympForm_smul_right,
       show Real.sqrt h * (Real.sqrt h * sympForm ξ η) = h * sympForm ξ η by
         rw [← mul_assoc, Real.mul_self_sqrt hh.le]]
-    congr 1; push_cast; ring
+    congr 1; push_cast; ring_nf
   simp_rw [hpull]
   rw [integral_smul, smul_comm, smul_smul,
     mul_comm (((2 * Real.pi)⁻¹ ^ (2 * n) : ℝ) : ℂ), ← smul_smul]
@@ -1008,7 +1008,7 @@ theorem norm_weylOpHSymp_comp_sub_mul_le {n : ℕ} {h : ℝ} (hh : 0 < h)
                 F ξ * G (w - ξ) =
               F ξ * G (w - ξ) * (Complex.exp (Complex.I *
                 ((-(h * sympForm ξ (w - ξ) / 2) : ℝ) : ℂ)) - 1) by
-              push_cast; ring, norm_mul, norm_mul]
+              push_cast; ring_nf, norm_mul, norm_mul]
           have hrem := norm_cexp_I_sub_taylor_le 1 (-(h * sympForm ξ (w - ξ) / 2))
           simp only [Finset.range_one, Finset.sum_singleton, pow_zero, Nat.factorial_zero,
             Nat.factorial_one, Nat.cast_one, div_one, pow_one, abs_neg, abs_div, abs_mul,
@@ -1164,7 +1164,7 @@ theorem norm_weylOpHSymp_comp_sub_poisson_le {n : ℕ} {h : ℝ} (hh : 0 < h)
               F ξ * G (w - ξ) * (Complex.exp (Complex.I *
                 ((-(h * sympForm ξ (w - ξ) / 2) : ℝ) : ℂ)) -
                 (1 - (Complex.I * (h : ℂ) / 2) * (sympForm ξ (w - ξ) : ℂ))) by
-              push_cast; ring, norm_mul, norm_mul]
+              push_cast; ring_nf, norm_mul, norm_mul]
           calc ‖F ξ‖ * ‖G (w - ξ)‖ * ‖_‖
               ≤ ‖F ξ‖ * ‖G (w - ξ)‖ *
                   ((h * |sympForm ξ (w - ξ)| / 2) ^ 2 / (Nat.factorial 2 : ℝ)) :=
@@ -1363,7 +1363,7 @@ theorem norm_weylOpHSymp_comm_sub_poisson_le {n : ℕ} {h : ℝ} (hh : 0 < h)
               (Complex.exp (-Complex.I * ((h * sympForm ξ (w - ξ) / 2 : ℝ) : ℂ)) -
                Complex.exp (Complex.I * ((h * sympForm ξ (w - ξ) / 2 : ℝ) : ℂ)) +
                2 * Complex.I * ((h * sympForm ξ (w - ξ) / 2 : ℝ) : ℂ)) by
-              push_cast; ring, norm_mul, norm_mul]
+              push_cast; ring_nf, norm_mul, norm_mul]
           calc ‖F ξ‖ * ‖G (w - ξ)‖ * ‖_‖
               ≤ ‖F ξ‖ * ‖G (w - ξ)‖ * ((h * |sympForm ξ (w - ξ)| / 2) ^ 3 / 3) :=
                 mul_le_mul_of_nonneg_left hrem (by positivity)

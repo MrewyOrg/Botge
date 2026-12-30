@@ -2,7 +2,8 @@
 title: 'Quantum Book Two: Spectral, Phase-Space & Semiclassical Analysis'
 description:
   Pure-abstraction Lean 4 + Mathlib formalization of unbounded self-adjoint operators, Stone's
-  theorem, spectral measures, and the RAGE theorem on complex Hilbert space and R^n.
+  theorem, phase-space transforms, dispersive/hydrogen dynamics, Weyl-Moyal calculus, trace ideals,
+  Egorov's theorem, and Weyl's law on complex Hilbert space and R^n.
 sidebar:
   order: 10
 ---
@@ -17,7 +18,7 @@ certificates**.
 
 ```mermaid
 flowchart LR
-  lean["BotgeQuantum2Lean (Parts 0–IV active)"]
+  lean["BotgeQuantum2Lean (Parts 0–IV, 35 modules, 20 labels)"]
   lean --> audit["audit_axioms --write-owned (trustLevel = 0)"]
   audit --> spec["ExportSpec -> quantum2/proofs/spec.json"]
   audit --> paranoid["--paranoid (leanexport -> 5 Lean v4.36.0 kernels)"]
@@ -78,7 +79,8 @@ maps every `.tex` label 1-to-1 to `BotgeQuantum2Lean.AuditAxioms.texLabels` and
 `quantum2/proofs/spec.json`, cross-checked by `scripts/botge_dev/proofs/quantum2_tex.py`.
 
 Companion 16:9 Botge Prism Beamer decks packaged as `.pptx` with native speaker notes live under
-`quantum2/lectures/` (Lectures 1–13 active in Milestones 1–5).
+`quantum2/lectures/` (all 14 lectures, `lecture-01` through `lecture-14-lookout`, complete across
+Parts 0–IV and the closing Lookout synthesis).
 
 ```sh
 uv sync --locked --group dev --group proofs

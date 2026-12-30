@@ -1,13 +1,13 @@
 # Quantum Book Two — Graduate Lecture Series
 
-A planned **14-lecture Master's/PhD mathematics course** turning `quantum2/` (`BotgeQuantum2Lean`)
+A completed **14-lecture Master's/PhD mathematics course** turning `quantum2/` (`BotgeQuantum2Lean`)
 into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with native editable speaker
 notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` variants supported).
 
 - **Shared theme:** [docs/latex/botge-slides.sty](../../docs/latex/botge-slides.sty)
-- **Active in Milestones 1–5 (Parts 0–IV):** Lectures 1–13 (`lecture-01` through `lecture-13`)
-  covering all 20 registered Part 0–IV `quantum2/proofs/spec.json` labels.
-- **Planned (Milestone 6):** Lecture 14 covering the Lookout synthesis.
+- **Active in Milestones 1–6 (Parts 0–IV & Lookout):** Lectures 1–14 (`lecture-01` through
+  `lecture-14`) covering all 20 registered Part 0–IV `quantum2/proofs/spec.json` labels and the
+  closing Lookout synthesis.
 
 ## Building & Auditing
 
@@ -75,6 +75,8 @@ notes** (dark `.pptx` beside each `.tex`; optional `light` and `christmas` varia
   **[Egorov's Theorem & Semiclassical Weyl's Law](lecture-13-egorov-semiclassical-weyl-law.tex)** —
   `thm:q2-egorov-theorem`, `thm:q2-semiclassical-weyl-law`
 
-### Lookout (Planned)
+### Lookout (Active)
 
-- **Lecture 14:** Lookout: From `ℤ/Nℤ` to `ℝⁿ`, Scattering & Mathematical Physics in Lean 4
+- **Lecture 14:**
+  **[Lookout: From `ℤ/Nℤ` to `ℝⁿ`, Scattering & Mathematical Physics in Lean 4](lecture-14-lookout.tex)**
+  — Capstone synthesis across Parts 0–IV, research horizons, and Lean 4 lessons

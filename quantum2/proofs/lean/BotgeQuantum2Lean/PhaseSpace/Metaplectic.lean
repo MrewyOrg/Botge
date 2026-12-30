@@ -515,7 +515,7 @@ theorem wignerTransform_metaplectic {n : ℕ} (M : MetaplecticExtended n)
           calc
             _ ≤ Real.pi⁻¹ ^ n * 1 * (Real.pi⁻¹ ^ n * Real.exp (-(‖w.1‖ ^ 2 + ‖w.2‖ ^ 2))) := by
                 gcongr
-            _ = _ := by ring
+            _ = _ := by ring_nf
         change Complex.reCLM (∫ w : Rn n × Rn n, _) = _
         rw [← Complex.reCLM.integral_comp_comm hdom_c, ← integral_neg]
         congr 1 with w

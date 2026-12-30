@@ -490,7 +490,7 @@ theorem physFourierInv_schwartz_coeFn (f : 𝓢(V, ℂ)) :
     congr 2
     rw [inner_smul_left]
     simp only [starRingEnd_apply, star_trivial, Complex.ofReal_mul, Complex.ofReal_ofNat]
-    ring
+    ring_nf
   rw [hcongr]
   have hchg : ∫ y : V, Complex.exp (Complex.I * ⟪(2 * Real.pi) • y, x⟫_ℝ) *
         f ((2 * Real.pi) • y) =
