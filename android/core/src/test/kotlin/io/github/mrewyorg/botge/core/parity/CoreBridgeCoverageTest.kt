@@ -32,6 +32,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import uniffi.botge_client_uniffi.CatalogEdit as FfiCatalogEdit
 import uniffi.botge_client_uniffi.GameCommand as FfiGameCommand
 import uniffi.botge_client_uniffi.GuessEffect as FfiGuessEffect
 
@@ -149,6 +150,14 @@ class CoreBridgeCoverageTest {
                     """"edit":{"type":"removed","name":"X"}}]}""",
             ).currentRevision,
         )
+        assertEquals(
+            "unknown",
+            decodeHistoryWithDefaults(
+                """{"currentRevision":1,"revisions":[{"revision":1,"recordedAt":1,""" +
+                    """"edit":{"type":"future"}}]}""",
+            ).revisions.single().edit.type,
+        )
+        assertEquals(FfiCatalogEdit.Unknown, FfiCatalogEdit.Unknown)
         assertFailsWith<BotgeCoreException.Malformed> { decodeGuildsWithDefaults("bad") }
         assertFailsWith<BotgeCoreException.Malformed> { decodeCatalogWithDefaults("{}") }
         assertFailsWith<BotgeCoreException.Malformed> { decodeAddEmoteWithDefaults("{}") }

@@ -56,6 +56,7 @@ pub struct SharedGuild {
 #[serde(rename_all = "camelCase")]
 pub struct CatalogPage {
   /// Status message returned by the API.
+  #[serde(default)]
   pub message: String,
   /// Combined guild feed and individual emote entries.
   pub emotes: Vec<CatalogEmote>,
@@ -113,6 +114,7 @@ pub struct AddEmoteResponse {
   /// Confirmation message.
   pub message: String,
   /// Whether the emote was added.
+  #[serde(default)]
   pub added: bool,
 }
 
@@ -122,6 +124,7 @@ pub struct RemoveEmoteResponse {
   /// Confirmation message.
   pub message: String,
   /// Whether the emote was removed.
+  #[serde(default)]
   pub removed: bool,
 }
 
@@ -274,6 +277,7 @@ pub enum CatalogEdit {
   /// An emote was added.
   Added {
     /// Added 7TV emote ID.
+    #[serde(default)]
     emote_id: String,
     /// Emote name at the time of addition.
     name: String,
@@ -281,6 +285,7 @@ pub enum CatalogEdit {
   /// An emote was removed.
   Removed {
     /// Removed 7TV emote ID.
+    #[serde(default)]
     emote_id: String,
     /// Emote name before removal.
     name: String,
@@ -292,6 +297,9 @@ pub enum CatalogEdit {
     /// Source revision number.
     revision: u64,
   },
+  /// Unrecognized future edit type from a newer server version.
+  #[serde(other)]
+  Unknown,
 }
 
 /// Metadata entry for one saved catalog revision.

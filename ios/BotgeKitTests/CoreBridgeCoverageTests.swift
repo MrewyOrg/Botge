@@ -205,4 +205,16 @@ struct CoreBridgeCoverageTests {
     let catalog = Catalog(emotes: [], canManageEmotes: false, canComposeDiscovery: false)
     #expect(catalog.resolving([localEmote]) == [localEmote])
   }
+
+  @Test
+  func `catalog history decodes unknown future edit variants`() async throws {
+    let body = """
+    {"currentRevision":1,"revisions":[
+      {"revision":1,"recordedAt":1,"actorId":null,"edit":{"type":"future"}}
+    ]}
+    """
+    let api = try TestAPI.signedIn(StubTransport([.response(status: 200, body: Data(body.utf8))]))
+    let history = try await api.catalogHistory(guild: "1")
+    #expect(history.revisions.first?.edit.type == "unknown")
+  }
 }

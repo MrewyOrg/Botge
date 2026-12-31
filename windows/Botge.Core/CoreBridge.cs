@@ -154,7 +154,8 @@ internal static class CoreBridge
                 Ffi.CatalogEdit.Removed removed => new CatalogEdit("removed", null, removed.Name),
                 Ffi.CatalogEdit.Settings => new CatalogEdit("settings", null, null),
                 Ffi.CatalogEdit.Restored restored => new CatalogEdit("restored", restored.Revision, null),
-                _ => new CatalogEdit("baseline", null, null),
+                Ffi.CatalogEdit.Unknown => new CatalogEdit("unknown", null, null),
+                _ => new CatalogEdit("unknown", null, null),
             }))]);
 
     public static CatalogPreview FromFfi(Ffi.CatalogPreview preview) => new()

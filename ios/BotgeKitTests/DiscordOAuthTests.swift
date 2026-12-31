@@ -143,4 +143,54 @@ struct DiscordOAuthTests {
     #expect(DiscordOAuth.formBody([("a b", "x/y?é~"), ("k", "-._")])
       == "a%20b=x%2Fy%3F%C3%A9~&k=-._")
   }
+
+  @Test
+  func `malformed tokens and denied or mismatched callbacks fail cleanly`() throws {
+    let tokenURL = try #require(URL(string: "https://discord.com"))
+    let response200 = try #require(
+      HTTPURLResponse(
+        url: tokenURL,
+        statusCode: 200,
+        httpVersion: nil,
+        headerFields: nil
+      )
+    )
+    #expect(throws: LoginFailure.malformedResponse) {
+      _ = try DiscordOAuth.tokens(from: Data([0xFF]), response: response200, now: Date())
+    }
+    #expect(throws: LoginFailure.malformedResponse) {
+      _ = try DiscordOAuth.tokens(
+        from: Data("not-json".utf8),
+        response: response200,
+        now: Date()
+      )
+    }
+
+    let deniedURL = try #require(
+      URL(string: "discord-123456789012345678:/authorize/callback?error=access_denied&state=s")
+    )
+    let wrongRedirectURL = try #require(
+      URL(string: "https://example.com/callback?code=c&state=s")
+    )
+    let missingCodeURL = try #require(
+      URL(string: "discord-123456789012345678:/authorize/callback?state=s")
+    )
+    #expect(throws: LoginFailure.denied("access_denied")) {
+      _ = try oauth.authorizationCode(from: deniedURL, expectedState: "s")
+    }
+    #expect(throws: LoginFailure.malformedResponse) {
+      _ = try oauth.authorizationCode(from: wrongRedirectURL, expectedState: "s")
+    }
+    #expect(throws: LoginFailure.malformedResponse) {
+      _ = try oauth.authorizationCode(from: missingCodeURL, expectedState: "s")
+    }
+    let fallback = DiscordOAuth.authorizationURL(
+      endpoint: "",
+      clientID: "123456789012345678",
+      redirectURI: oauth.redirectURI,
+      pkce: pkce,
+      state: "s"
+    )
+    #expect(fallback == DiscordOAuth.authorizeURL)
+  }
 }

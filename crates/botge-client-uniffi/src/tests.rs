@@ -405,6 +405,14 @@ fn wire_settings_history_watch_game_and_encoders_work() -> TestResult {
     format!("{:?}", first_rev.edit),
     format!("{:?}", CatalogEdit::Settings)
   );
+  let future_history: CatalogHistoryResponse = parse_catalog_history_response(
+    r#"{"currentRevision":1,"revisions":[{"revision":1,"recordedAt":1,"actorId":null,"edit":{"type":"future"}}]}"#
+      .to_owned(),
+  )?;
+  assert_eq!(
+    future_history.revisions.first().map(|r| &r.edit),
+    Some(&CatalogEdit::Unknown)
+  );
   let preview: CatalogPreview = parse_catalog_preview(read_text("wire/catalog-preview.json")?)?;
   assert!(preview.current_revision > 0);
   let restored: RestoredCatalogResponse =

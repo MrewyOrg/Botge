@@ -20,12 +20,6 @@ public enum APIError: Error, Equatable, Sendable {
   /// Botge or Discord failed; retrying later can succeed.
   case unavailable(String)
 
-  /// HTTP 403.
-  static let forbiddenStatus = 403
-  /// HTTP 404.
-  static let notFoundStatus = 404
-  /// HTTP 429.
-  static let tooManyRequestsStatus = 429
   /// HTTP 503.
   static let serviceUnavailableStatus = 503
 

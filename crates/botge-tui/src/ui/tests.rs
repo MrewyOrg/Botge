@@ -237,10 +237,18 @@ fn renders_settings_history_and_edit_variants() {
         actor_id: None,
         edit: CatalogEdit::Restored { revision: 1 },
       },
+      CatalogRevision {
+        revision: 6,
+        recorded_at: 1,
+        actor_id: None,
+        edit: CatalogEdit::Unknown,
+      },
     ],
   });
   state.history_cursor = 1;
-  assert!(render_text(90, 24, &state, false).contains("Settings updated"));
+  let rendered = render_text(90, 24, &state, false);
+  assert!(rendered.contains("Settings updated"));
+  assert!(rendered.contains("Catalog updated"));
 }
 
 #[test]

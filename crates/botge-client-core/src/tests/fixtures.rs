@@ -21,9 +21,10 @@ use crate::{
     normalize_border_hex, parse_seventv_emote_url, resolve_cdn_image_url, validate_snowflake,
   },
   wire::{
-    AccessToken, BorderResponse, CatalogEdit, CatalogHistoryResponse, CatalogPage, CatalogPreview,
-    EmoteChange, EmoteSettingsResponse, GameMessage, GamePhase, GameSnapshot, GameTicket,
-    GuildsResponse, RestoredCatalogResponse, VoiceSettingsResponse, WatchEvent, WatchTicket,
+    AccessToken, AddEmoteResponse, BorderResponse, CatalogEdit, CatalogHistoryResponse,
+    CatalogPage, CatalogPreview, EmoteChange, EmoteSettingsResponse, GameMessage, GamePhase,
+    GameSnapshot, GameTicket, GuildsResponse, RemoveEmoteResponse, RestoredCatalogResponse,
+    VoiceSettingsResponse, WatchEvent, WatchTicket,
   },
 };
 
@@ -108,6 +109,46 @@ fn decodes_all_372_non_game_wire_fixtures() -> TestResult {
 
   let restored: RestoredCatalogResponse = read_json("wire/catalog-restored.json")?;
   assert_eq!(restored.current_revision, 5);
+
+  let minimal_catalog: CatalogPage =
+    serde_json::from_str(r#"{"emotes":[],"canManageEmotes":false,"canComposeDiscovery":false}"#)?;
+  assert_eq!(minimal_catalog.message, "");
+  assert_eq!(minimal_catalog.emotes.len(), 0);
+
+  let minimal_add: AddEmoteResponse = serde_json::from_str(r#"{"message":"Added."}"#)?;
+  assert_eq!(minimal_add.message, "Added.");
+  assert!(!minimal_add.added);
+
+  let minimal_remove: RemoveEmoteResponse = serde_json::from_str(r#"{"message":"Removed."}"#)?;
+  assert_eq!(minimal_remove.message, "Removed.");
+  assert!(!minimal_remove.removed);
+
+  let compat_history: CatalogHistoryResponse = serde_json::from_str(
+    r#"{"currentRevision":3,"revisions":[
+      {"revision":3,"recordedAt":3,"actorId":null,"edit":{"type":"future"}},
+      {"revision":2,"recordedAt":2,"actorId":"7","edit":{"type":"removed","name":"Clap"}},
+      {"revision":1,"recordedAt":1,"actorId":"7","edit":{"type":"added","name":"Wave"}}
+    ]}"#,
+  )?;
+  assert_eq!(compat_history.revisions.len(), 3);
+  assert_eq!(
+    compat_history.revisions.first().map(|r| &r.edit),
+    Some(&CatalogEdit::Unknown)
+  );
+  assert_eq!(
+    compat_history.revisions.get(1).map(|r| &r.edit),
+    Some(&CatalogEdit::Removed {
+      emote_id: String::new(),
+      name: "Clap".to_owned(),
+    })
+  );
+  assert_eq!(
+    compat_history.revisions.get(2).map(|r| &r.edit),
+    Some(&CatalogEdit::Added {
+      emote_id: String::new(),
+      name: "Wave".to_owned(),
+    })
+  );
   Ok(())
 }
 

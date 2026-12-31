@@ -44,11 +44,11 @@ fn parse_outcome(raw: &str) -> Result<Value, Box<dyn std::error::Error>> {
 
 fn expect_ok_data(raw: &str) -> Result<Value, Box<dyn std::error::Error>> {
   let val = parse_outcome(raw)?;
-  assert_eq!(val.get("ok").and_then(Value::as_bool), Some(true), "{raw}");
+  assert_eq!(val.get("ok").and_then(Value::as_bool), Some(true));
   val
     .get("data")
     .cloned()
-    .ok_or_else(|| format!("missing data in {raw}").into())
+    .ok_or_else(|| "missing data in outcome".into())
 }
 
 fn expect_err_kind(
@@ -56,9 +56,9 @@ fn expect_err_kind(
   expected_kind: Option<&str>,
 ) -> Result<Value, Box<dyn std::error::Error>> {
   let val = parse_outcome(raw)?;
-  assert_eq!(val.get("ok").and_then(Value::as_bool), Some(false), "{raw}");
+  assert_eq!(val.get("ok").and_then(Value::as_bool), Some(false));
   if let Some(kind) = expected_kind {
-    assert_eq!(val.get("kind").and_then(Value::as_str), Some(kind), "{raw}");
+    assert_eq!(val.get("kind").and_then(Value::as_str), Some(kind));
   }
   Ok(val)
 }

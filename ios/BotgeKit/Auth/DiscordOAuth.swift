@@ -49,17 +49,44 @@ public struct DiscordOAuth: Equatable, Sendable {
   ///   - state: A random value the callback must echo.
   /// - Returns: The URL to open in the login sheet.
   public func authorizationURL(pkce: PKCE, state: String) -> URL {
+    Self.authorizationURL(
+      endpoint: Self.authorizeURL.absoluteString,
+      clientID: applicationID,
+      redirectURI: redirectURI,
+      pkce: pkce,
+      state: state
+    )
+  }
+
+  /// Builds an OAuth2 authorization URL against `endpoint`, falling back to ``authorizeURL``.
+  ///
+  /// - Parameters:
+  ///   - endpoint: Authorization endpoint URL string.
+  ///   - clientID: Discord application ID.
+  ///   - redirectURI: Registered callback URI.
+  ///   - pkce: PKCE challenge pair.
+  ///   - state: Random OAuth state token.
+  /// - Returns: The constructed URL, or ``authorizeURL`` if `endpoint` is invalid.
+  static func authorizationURL(
+    endpoint: String,
+    clientID: String,
+    redirectURI: String,
+    pkce: PKCE,
+    state: String
+  )
+    -> URL
+  {
     // swiftformat:disable acronyms
     guard let built = try? buildAuthorizeUrl(
-            authorizeEndpoint: Self.authorizeURL.absoluteString,
-            clientId: applicationID,
+            authorizeEndpoint: endpoint,
+            clientId: clientID,
             redirectUri: redirectURI,
             codeChallenge: pkce.challenge,
             state: state
           ),
           let url = URL(string: built)
     else {
-      return Self.authorizeURL
+      return authorizeURL
     }
 
     // swiftformat:enable acronyms
@@ -93,10 +120,7 @@ public struct DiscordOAuth: Equatable, Sendable {
         throw .stateMismatch
 
       case .denied:
-        let reason = detail.hasPrefix(Self.deniedPrefix)
-          ? String(detail.dropFirst(Self.deniedPrefix.count))
-          : detail
-        throw .denied(reason)
+        throw .denied(String(detail.trimmingPrefix(Self.deniedPrefix)))
 
       // swiftformat:disable:next acronyms
       case .invalidUrl, .missingCode:

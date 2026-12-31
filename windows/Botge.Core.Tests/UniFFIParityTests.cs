@@ -51,6 +51,10 @@ public sealed class UniFfiParityTests
         Assert.Equal("removed", history.Revisions[2].Edit.Type);
         Assert.Equal("added", history.Revisions[3].Edit.Type);
         Assert.Equal("baseline", history.Revisions[4].Edit.Type);
+        var unknownHistory = CoreBridge.FromFfi(
+            Ffi.BotgeClientUniffiMethods.ParseCatalogHistoryResponse(
+                """{"currentRevision":1,"revisions":[{"revision":1,"recordedAt":1,"actorId":null,"edit":{"type":"future"}}]}"""));
+        Assert.Equal("unknown", unknownHistory.Revisions[0].Edit.Type);
 
         var preview = CoreBridge.FromFfi(
             Ffi.BotgeClientUniffiMethods.ParseCatalogPreview(ReadFixture("wire", "catalog-preview.json")));

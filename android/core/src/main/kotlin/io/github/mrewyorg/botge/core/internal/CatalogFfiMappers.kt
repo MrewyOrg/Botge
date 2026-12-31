@@ -115,4 +115,5 @@ private fun FfiCatalogEdit.toCore(): CatalogEdit =
         is FfiCatalogEdit.Removed -> CatalogEdit(type = "removed", name = name)
         FfiCatalogEdit.Settings -> CatalogEdit(type = "settings")
         is FfiCatalogEdit.Restored -> CatalogEdit(type = "restored", revision = revision.toLong())
+        FfiCatalogEdit.Unknown -> CatalogEdit(type = "unknown")
     }

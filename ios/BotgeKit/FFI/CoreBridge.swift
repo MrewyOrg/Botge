@@ -235,6 +235,9 @@ enum CoreBridge {
 
       case let .restored(target):
         CatalogRevision.Edit(type: "restored", revision: target, name: nil)
+
+      case .unknown:
+        CatalogRevision.Edit(type: "unknown", revision: nil, name: nil)
       }
     return CatalogRevision(
       revision: revision.revision,

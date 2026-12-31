@@ -33,9 +33,20 @@ enum DiscoveryParser {
   /// - Returns: The tags in their original order.
   static func tags(_ values: [String]) -> [String] {
     guard let data = try? JSONEncoder().encode(values),
-          let rawJSON = String(bytes: data, encoding: .utf8),
-          let normalized = try? parseEmoteTags(rawJson: rawJSON)
+          let rawJSON = String(bytes: data, encoding: .utf8)
     else {
+      return []
+    }
+
+    return tags(fromJSON: rawJSON)
+  }
+
+  /// Normalizes a JSON array of untrusted tag strings through the shared Rust core.
+  ///
+  /// - Parameter rawJSON: JSON-encoded array of tag strings.
+  /// - Returns: Trimmed, distinct, non-empty tags, or an empty list if malformed.
+  static func tags(fromJSON rawJSON: String) -> [String] {
+    guard let normalized = try? parseEmoteTags(rawJson: rawJSON) else {
       return []
     }
 

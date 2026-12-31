@@ -11,8 +11,6 @@ public struct AppConfiguration: Equatable, Sendable {
   /// Info.plist key holding the Discord application ID.
   public static let applicationIDKey = "DiscordApplicationID"
 
-  /// Valid lengths of a Discord snowflake ID.
-  static let snowflakeLengths = 17 ... 20
   /// Number of dot-separated octets in an IPv4 address.
   private static let ipv4OctetCount = 4
   /// Loopback, private (RFC 1918) and link-local IPv4 prefixes, apart from `172.16.0.0/12`.

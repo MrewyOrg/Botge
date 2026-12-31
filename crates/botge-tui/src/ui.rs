@@ -513,6 +513,7 @@ fn render_history(frame: &mut Frame<'_>, area: Rect, state: &AppState) {
             CatalogEdit::Removed { name, .. } => format!("- {name}"),
             CatalogEdit::Settings => "Settings updated".to_owned(),
             CatalogEdit::Restored { revision } => format!("Restored r{revision}"),
+            CatalogEdit::Unknown => "Catalog updated".to_owned(),
           };
           let style = if idx == state.history_cursor {
             Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)

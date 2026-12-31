@@ -847,6 +847,8 @@ pub enum CatalogEdit {
     /// Source revision number.
     revision: u64,
   },
+  /// Unrecognized future edit type from a newer server version.
+  Unknown,
 }
 
 impl From<CoreCatalogEdit> for CatalogEdit {
@@ -857,6 +859,7 @@ impl From<CoreCatalogEdit> for CatalogEdit {
       CoreCatalogEdit::Removed { emote_id, name } => Self::Removed { emote_id, name },
       CoreCatalogEdit::Settings => Self::Settings,
       CoreCatalogEdit::Restored { revision } => Self::Restored { revision },
+      CoreCatalogEdit::Unknown => Self::Unknown,
     }
   }
 }

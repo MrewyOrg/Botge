@@ -10,7 +10,7 @@ extension Catalog {
   /// - Parameter discovered: An entry from ``SevenTVDiscovery``.
   /// - Returns: The entry with the server's added state and compose token.
   public func resolving(_ discovered: CatalogEmote) -> CatalogEmote {
-    resolving([discovered]).first ?? discovered
+    resolving([discovered])[0]
   }
 
   /// Applies the server's state to many discovered emotes, indexing the catalog once.

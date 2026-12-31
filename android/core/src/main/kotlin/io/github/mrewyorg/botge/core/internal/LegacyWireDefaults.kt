@@ -6,7 +6,6 @@ import io.github.mrewyorg.botge.core.api.SharedGuild
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import uniffi.botge_client_uniffi.AddEmoteResponse
@@ -34,29 +33,13 @@ internal fun decodeCatalogWithDefaults(raw: String): Catalog =
         parseCatalogPage(patched).toCore()
     }
 
-internal fun decodeAddEmoteWithDefaults(raw: String): AddEmoteResponse =
-    try {
-        parseAddEmoteResponse(raw)
-    } catch (first: BotgeCoreException) {
-        val patched = patchFlagJson(raw, "added") ?: throw first
-        parseAddEmoteResponse(patched)
-    }
+internal fun decodeAddEmoteWithDefaults(raw: String): AddEmoteResponse = parseAddEmoteResponse(raw)
 
 internal fun decodeRemoveEmoteWithDefaults(raw: String): RemoveEmoteResponse =
-    try {
-        parseRemoveEmoteResponse(raw)
-    } catch (first: BotgeCoreException) {
-        val patched = patchFlagJson(raw, "removed") ?: throw first
-        parseRemoveEmoteResponse(patched)
-    }
+    parseRemoveEmoteResponse(raw)
 
 internal fun decodeHistoryWithDefaults(raw: String): CatalogHistory =
-    try {
-        parseCatalogHistoryResponse(raw).toCore()
-    } catch (first: BotgeCoreException) {
-        val patched = patchHistoryJson(raw) ?: throw first
-        parseCatalogHistoryResponse(patched).toCore()
-    }
+    parseCatalogHistoryResponse(raw).toCore()
 
 private fun parseObject(raw: String): JsonObject? =
     try {
@@ -98,42 +81,5 @@ private fun patchCatalogJson(raw: String): String? {
         JsonObject(updated).toString()
     } else {
         null
-    }
-}
-
-private fun patchFlagJson(
-    raw: String,
-    flag: String,
-): String? {
-    val root = parseObject(raw)
-    return if (root != null && "message" in root && flag !in root) {
-        JsonObject(root + (flag to JsonPrimitive(true))).toString()
-    } else {
-        null
-    }
-}
-
-private fun patchHistoryJson(raw: String): String? {
-    val root = parseObject(raw)
-    val revisions = root?.get("revisions") as? JsonArray
-    return if (root != null && revisions != null) {
-        JsonObject(
-            root + ("revisions" to JsonArray(revisions.map(::patchHistoryRevision))),
-        ).toString()
-    } else {
-        null
-    }
-}
-
-private fun patchHistoryRevision(item: JsonElement): JsonElement {
-    val rev = item as? JsonObject
-    val edit = rev?.get("edit") as? JsonObject
-    val type = (edit?.get("type") as? JsonPrimitive)?.content
-    val needsEmoteId =
-        edit != null && (type == "added" || type == "removed") && "emoteId" !in edit
-    return if (rev != null && needsEmoteId) {
-        JsonObject(rev + ("edit" to JsonObject(edit + ("emoteId" to JsonPrimitive("")))))
-    } else {
-        item
     }
 }
