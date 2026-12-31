@@ -389,7 +389,7 @@ test('loads the image during the ready beat, then shows the hint and shared gues
   game.emit(state({ ...round, phase: 'round', remainingMs: 8000, hint: 'W___', guesses }));
   expect(field.value).toBe('Wave');
   field.value = '';
-  const shared = (): readonly (string | null)[] =>
+  const shared = (): readonly string[] =>
     [...element('#game-guesses').children].map(
       (row: Readonly<Pick<Element, 'textContent'>>) => row.textContent
     );

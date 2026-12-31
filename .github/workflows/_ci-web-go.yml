@@ -11,6 +11,10 @@ on:
         description: Validate Activity HTML and SCSS build outputs.
         type: boolean
         default: false
+      run-extension-markup:
+        description: Validate Chrome extension HTML and SCSS build outputs.
+        type: boolean
+        default: false
       run-ts-coverage:
         description: Run Vitest TypeScript tests and coverage gate.
         type: boolean
@@ -84,6 +88,10 @@ jobs:
           VITE_ENABLE_ACTIVITY_GAME: 'true'
           VITE_ENABLE_ACTIVITY_SETTINGS: 'true'
         run: npm run check:markup -w activity
+
+      - name: Validate Chrome extension HTML and SCSS
+        if: inputs.run-extension-markup
+        run: npm run check:markup -w extension
 
       - name: Set up Python for control backup tests
         if: inputs.run-ts-coverage

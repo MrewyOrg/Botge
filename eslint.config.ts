@@ -16,6 +16,7 @@ const globalConfig: readonly Readonly<Config>[] = defineConfig([
   globalIgnores(
     [
       'activity/dist/',
+      'extension/dist/',
       'docs/dist/',
       'docs/.astro/',
       'target/',
@@ -60,6 +61,7 @@ const config: readonly Readonly<Config>[] = defineConfig([
         { args: 'all', argsIgnorePattern: '^_', reportUsedIgnorePattern: true }
       ],
       '@typescript-eslint/prefer-readonly-parameter-types': 'warn',
+      '@typescript-eslint/require-types-exports': 'off', // Private workspaces enforce zero unused type exports via Knip.
       // Numbers in URLs, component IDs, and user-facing counts have unambiguous string forms.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       '@typescript-eslint/strict-void-return': 'off', // Collection callbacks may intentionally discard ordinary return values.
@@ -193,6 +195,36 @@ const config: readonly Readonly<Config>[] = defineConfig([
             {
               group: ['node:*', ...builtinModules],
               message: 'Use browser APIs in Activity source.'
+            }
+          ]
+        }
+      ],
+      'no-restricted-globals': [
+        'error',
+        'Buffer',
+        'process',
+        'global',
+        'require',
+        'module',
+        'exports',
+        '__dirname',
+        '__filename',
+        'setImmediate',
+        'clearImmediate'
+      ]
+    }
+  },
+  {
+    name: 'extension-browser',
+    files: ['extension/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*', ...builtinModules],
+              message: 'Use browser and Chrome extension APIs in extension source.'
             }
           ]
         }

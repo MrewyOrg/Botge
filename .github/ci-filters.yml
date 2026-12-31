@@ -118,6 +118,21 @@ activity:
   - '.github/workflows/ci.yml'
   - '.github/workflows/_ci-web-go.yml'
 
+extension:
+  - 'extension/**/*.{ts,html,scss,css,json,jsonc}'
+  - 'tests/fixtures/wire/**'
+  - 'tests/fixtures/discovery/**'
+  - 'activity/src/assets/botge-icon.png'
+  - 'assets/botge-icon.png'
+  - 'package{,-lock}.json'
+  - 'tsconfig*.json'
+  - 'vitest.config.ts'
+  - '**/.npmrc'
+  - '.nvmrc'
+  - '.github/ci-filters.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/workflows/_ci-web-go.yml'
+
 markup:
   - 'activity/src/**'
   - 'activity/index.html'
