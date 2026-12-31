@@ -17,6 +17,7 @@ on:
       - 'orbital/docs/**'
       - 'pqc/docs/**'
       - '.chktexrc'
+      - 'scripts/botge_dev/client/**'
       - 'scripts/botge_dev/quality/latex.py'
       - 'crates/**/*.rs'
       - 'crates/**/Cargo.toml'
@@ -48,6 +49,7 @@ on:
       - 'orbital/docs/**'
       - 'pqc/docs/**'
       - '.chktexrc'
+      - 'scripts/botge_dev/client/**'
       - 'scripts/botge_dev/quality/latex.py'
       - 'crates/**/*.rs'
       - 'crates/**/Cargo.toml'
@@ -168,11 +170,20 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Set up Rust for rustdoc
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Rust for rustdoc and Activity WASM bindings
         uses: $/.github/actions/rust-setup
         with:
           cache-name: docs-rustdoc
-          cache-paths: target/debug
+          cache-paths: |
+            target/debug
+            target/wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown
+          tools: wasm-bindgen-cli
           # Only main pushes save; pull requests restore main's copy, as every branch can.
           save: ${{ github.event_name == 'push' && 'true' || 'auto' }}
 
@@ -186,6 +197,9 @@ jobs:
 
       - name: Build Starlight site
         run: npm run build -w docs
+
+      - name: Build WebAssembly client core
+        run: .venv/bin/botge-dev client build-wasm
 
       - name: Generate Activity TypeDoc
         run: npm run api:activity -w docs

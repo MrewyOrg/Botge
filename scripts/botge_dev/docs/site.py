@@ -7,6 +7,7 @@ from typing import Annotated
 
 import cyclopts
 
+from botge_dev.client.bindings import ensure_wasm_built
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
 
@@ -21,6 +22,7 @@ def _stage_api(
     *,
     env: dict[str, str],
 ) -> None:
+    ensure_wasm_built(root)
     run((npm, 'run', 'api:activity', '-w', 'docs'), cwd=root, env=env)
     shutil.rmtree(root / 'target' / 'doc', ignore_errors=True)
     run((cargo, 'doc', '--workspace', '--no-deps', '--locked'), cwd=root, env=env)
