@@ -250,6 +250,7 @@ fn renders_watch_badges_inputs_and_guard_variants() {
     WatchStatus::Idle,
     WatchStatus::Connecting,
     WatchStatus::Disconnected("x".to_owned()),
+    WatchStatus::Stopped("denied".to_owned()),
   ] {
     state.watch_status = ws;
     assert_ne!(render_text(90, 24, &state, false), "");
@@ -262,7 +263,7 @@ fn renders_watch_badges_inputs_and_guard_variants() {
   assert!(render_text(90, 24, &state, false).contains("No emotes"));
   assert!(render_text(90, 24, &state, false).contains("[UNSAVED]"));
   state.catalog_tab = crate::state::CatalogTab::Server;
-  state.selected_ids.insert("e1".to_owned());
+  assert!(state.sync.toggle_select("e1"));
   if let Some(first) = state.server_emotes.first_mut() {
     first.tags.clear();
   }

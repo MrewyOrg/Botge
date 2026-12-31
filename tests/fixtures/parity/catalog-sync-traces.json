@@ -1,0 +1,283 @@
+{
+  "description": "Shared live catalog sync, watch backoff/catch-up, selection cap, and discovery cache traces.",
+  "watchTraces": [
+    {
+      "name": "backoff_cap_reconnect_catchup_and_error_close",
+      "steps": [
+        { "op": "start", "expectedPhase": "connecting", "expectedEffects": ["fetch_ticket"] },
+        {
+          "op": "ticketIssued",
+          "ticket": "t1",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["open_socket"]
+        },
+        {
+          "op": "socketOpen",
+          "expectedPhase": "connecting",
+          "expectedEffects": [{ "send_watch": "t1" }]
+        },
+        { "op": "frameWatching", "expectedPhase": "live", "expectedEffects": [] },
+        { "op": "frameChanged", "expectedPhase": "live", "expectedEffects": ["refresh_catalog"] },
+        {
+          "op": "socketClosed",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 1000,
+          "expectedEffects": [{ "schedule_retry": 1000 }]
+        },
+        {
+          "op": "retryTimerFired",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["fetch_ticket"]
+        },
+        {
+          "op": "ticketTransientError",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 2000,
+          "expectedEffects": [{ "schedule_retry": 2000 }]
+        },
+        {
+          "op": "retryTimerFired",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["fetch_ticket"]
+        },
+        {
+          "op": "ticketTransientError",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 4000,
+          "expectedEffects": [{ "schedule_retry": 4000 }]
+        },
+        {
+          "op": "retryTimerFired",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["fetch_ticket"]
+        },
+        {
+          "op": "ticketTransientError",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 8000,
+          "expectedEffects": [{ "schedule_retry": 8000 }]
+        },
+        {
+          "op": "retryTimerFired",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["fetch_ticket"]
+        },
+        {
+          "op": "ticketTransientError",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 16000,
+          "expectedEffects": [{ "schedule_retry": 16000 }]
+        },
+        {
+          "op": "retryTimerFired",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["fetch_ticket"]
+        },
+        {
+          "op": "ticketTransientError",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 30000,
+          "expectedEffects": [{ "schedule_retry": 30000 }]
+        },
+        {
+          "op": "retryTimerFired",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["fetch_ticket"]
+        },
+        {
+          "op": "ticketTransientError",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 30000,
+          "expectedEffects": [{ "schedule_retry": 30000 }]
+        },
+        {
+          "op": "retryTimerFired",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["fetch_ticket"]
+        },
+        {
+          "op": "ticketIssued",
+          "ticket": "t2",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["open_socket"]
+        },
+        {
+          "op": "socketOpen",
+          "expectedPhase": "connecting",
+          "expectedEffects": [{ "send_watch": "t2" }]
+        },
+        { "op": "frameWatching", "expectedPhase": "live", "expectedEffects": ["refresh_catalog"] },
+        {
+          "op": "frameError",
+          "message": "expired",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 1000,
+          "expectedEffects": ["close_socket", { "schedule_retry": 1000 }]
+        }
+      ]
+    },
+    {
+      "name": "nonmember_stops_permanently_and_malformed_closes",
+      "steps": [
+        { "op": "start", "expectedPhase": "connecting", "expectedEffects": ["fetch_ticket"] },
+        {
+          "op": "ticketIssued",
+          "ticket": "t1",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["open_socket"]
+        },
+        {
+          "op": "socketOpen",
+          "expectedPhase": "connecting",
+          "expectedEffects": [{ "send_watch": "t1" }]
+        },
+        {
+          "op": "malformedFrame",
+          "expectedPhase": "disconnected",
+          "expectedDelayMs": 1000,
+          "expectedEffects": ["close_socket", { "schedule_retry": 1000 }]
+        },
+        {
+          "op": "retryTimerFired",
+          "expectedPhase": "connecting",
+          "expectedEffects": ["fetch_ticket"]
+        },
+        { "op": "ticketRejectedAuth", "expectedPhase": "stopped", "expectedEffects": [] },
+        { "op": "retryTimerFired", "expectedPhase": "stopped", "expectedEffects": [] }
+      ]
+    }
+  ],
+  "syncTraces": [
+    {
+      "name": "epoch_fencing_selection_cap_batch_retry_and_dirty_guard",
+      "steps": [
+        { "op": "selectGuild", "guildId": "111", "expectedSwitched": true, "expectedEpoch": 1 },
+        { "op": "beginCatalogLoad", "expectedEpoch": 2 },
+        { "op": "applyCatalogPage", "epoch": 1, "expectedApplied": false },
+        { "op": "applyCatalogPage", "epoch": 2, "expectedApplied": true },
+        {
+          "op": "toggleSelect",
+          "emoteId": "e1",
+          "expectedChanged": true,
+          "expectedSelected": ["e1"]
+        },
+        {
+          "op": "toggleSelect",
+          "emoteId": "e2",
+          "expectedChanged": true,
+          "expectedSelected": ["e1", "e2"]
+        },
+        {
+          "op": "toggleSelect",
+          "emoteId": "e1",
+          "expectedChanged": true,
+          "expectedSelected": ["e2"]
+        },
+        {
+          "op": "applyBatchResult",
+          "results": [{ "emoteId": "e2", "ok": false, "message": "conflict" }],
+          "expectedSelected": ["e2"]
+        },
+        {
+          "op": "toggleSelect",
+          "emoteId": "e3",
+          "expectedChanged": true,
+          "expectedSelected": ["e2", "e3"]
+        },
+        {
+          "op": "applyBatchResult",
+          "results": [
+            { "emoteId": "e2", "ok": true, "message": "added" },
+            { "emoteId": "e3", "ok": false, "message": "rate limit" }
+          ],
+          "expectedSelected": ["e3"]
+        },
+        { "op": "editSettings", "expectedDirty": true },
+        {
+          "op": "selectGuild",
+          "guildId": "222",
+          "expectedSwitched": false,
+          "expectedEpoch": 2,
+          "expectedPendingNav": "222"
+        },
+        {
+          "op": "saveOrDiscardSettings",
+          "proceedPending": false,
+          "expectedTarget": null,
+          "expectedGuild": "111",
+          "expectedDirty": false
+        },
+        { "op": "editSettings", "expectedDirty": true },
+        {
+          "op": "selectGuild",
+          "guildId": "222",
+          "expectedSwitched": false,
+          "expectedEpoch": 2,
+          "expectedPendingNav": "222"
+        },
+        {
+          "op": "saveOrDiscardSettings",
+          "proceedPending": true,
+          "expectedTarget": "222",
+          "expectedGuild": "222",
+          "expectedDirty": false,
+          "expectedSelected": []
+        }
+      ]
+    }
+  ],
+  "discoveryCacheTraces": [
+    {
+      "name": "ttl_page_append_dedup_and_ticket_fencing",
+      "steps": [
+        { "op": "beginRequest", "expectedTicket": 1 },
+        { "op": "beginRequest", "expectedTicket": 2 },
+        {
+          "op": "applyPage",
+          "ticket": 1,
+          "mode": "trending",
+          "query": "",
+          "page": 1,
+          "pageCount": 3,
+          "ids": ["id1"],
+          "nowSecs": 100,
+          "expectedApplied": false
+        },
+        {
+          "op": "applyPage",
+          "ticket": 2,
+          "mode": "trending",
+          "query": "",
+          "page": 1,
+          "pageCount": 3,
+          "ids": ["id1", "id2"],
+          "nowSecs": 100,
+          "expectedApplied": true,
+          "expectedIds": ["id1", "id2"]
+        },
+        { "op": "beginRequest", "expectedTicket": 3 },
+        {
+          "op": "applyPage",
+          "ticket": 3,
+          "mode": "trending",
+          "query": "",
+          "page": 2,
+          "pageCount": 3,
+          "ids": ["id2", "id3"],
+          "nowSecs": 110,
+          "expectedApplied": true,
+          "expectedIds": ["id1", "id2", "id3"]
+        },
+        {
+          "op": "tryCached",
+          "mode": "trending",
+          "query": "",
+          "nowSecs": 229,
+          "expectedHit": true,
+          "expectedIds": ["id1", "id2", "id3"]
+        },
+        { "op": "tryCached", "mode": "trending", "query": "", "nowSecs": 230, "expectedHit": false }
+      ]
+    }
+  ]
+}

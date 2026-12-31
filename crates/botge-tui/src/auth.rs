@@ -9,6 +9,16 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+#[doc(inline)]
+pub use botge_client_core::oauth::DISCORD_REVOKE_ENDPOINT;
+use botge_client_core::{
+  oauth::{
+    DISCORD_AUTHORIZE_ENDPOINT, DISCORD_TOKEN_ENDPOINT, OAUTH_SCOPE as CORE_SCOPE,
+    build_authorize_url, build_refresh_form, build_revoke_form, build_token_exchange_form,
+    parse_discord_token_response, validate_oauth_callback_with_redirect,
+  },
+  wire::OAUTH_EXPIRY_MARGIN_SECS,
+};
 use reqwest::{Client, redirect::Policy};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -24,17 +34,15 @@ use zeroize::Zeroizing;
 use crate::config::{DEFAULT_REDIRECT_PATH, write_private_atomic};
 
 /// Only Discord `OAuth2` scope requested by `botge-tui`.
-pub const OAUTH_SCOPE: &str = "identify";
+pub const OAUTH_SCOPE: &str = CORE_SCOPE;
 /// Default keyring service name shared across deployments.
 pub const KEYRING_SERVICE: &str = "org.mrewyorg.botge-tui";
 /// Discord `OAuth2` authorization page URL.
-pub const DISCORD_LOGIN_ENDPOINT: &str = "https://discord.com/oauth2/authorize";
+pub const DISCORD_LOGIN_ENDPOINT: &str = DISCORD_AUTHORIZE_ENDPOINT;
 /// Discord `OAuth2` token endpoint URL.
-pub const DISCORD_EXCHANGE_ENDPOINT: &str = "https://discord.com/api/v10/oauth2/token";
-/// Discord `OAuth2` token revocation URL.
-pub const DISCORD_REVOKE_ENDPOINT: &str = "https://discord.com/api/v10/oauth2/token/revoke";
+pub const DISCORD_EXCHANGE_ENDPOINT: &str = DISCORD_TOKEN_ENDPOINT;
 /// Default early-renewal margin before access token expiration (seconds).
-pub const TOKEN_REFRESH_MARGIN_SECS: u64 = 30;
+pub const TOKEN_REFRESH_MARGIN_SECS: u64 = OAUTH_EXPIRY_MARGIN_SECS;
 /// Maximum response body accepted from Discord token endpoints (64 KiB).
 const MAX_OAUTH_BODY_BYTES: usize = 64 * 1024;
 /// Maximum HTTP request head read from the local loopback callback socket (16 KiB).
@@ -43,8 +51,6 @@ const MAX_CALLBACK_REQUEST_BYTES: usize = 16 * 1024;
 const OAUTH_TIMEOUT: Duration = Duration::from_secs(20);
 /// Default fallback token filename inside the config directory.
 pub const FALLBACK_TOKEN_FILE: &str = "tokens.json";
-/// Maximum age allowed for OAuth token responses (`expires_in` sanity clamp, 1 year).
-const MAX_EXPIRES_IN_SECS: u64 = 365 * 24 * 60 * 60;
 
 /// Stored Discord `OAuth2` tokens with zeroized backing memory and redacted `Debug`.
 #[derive(Clone)]
@@ -656,31 +662,9 @@ fn s256_challenge(verifier: &str) -> String {
 }
 
 /// Constant-time equality check for OAuth `state` strings.
+#[cfg(test)]
 fn fixed_time_eq(left: &str, right: &str) -> bool {
-  let left_bytes = left.as_bytes();
-  let right_bytes = right.as_bytes();
-  if left_bytes.len() != right_bytes.len() {
-    return false;
-  }
-  let mut diff = 0_u8;
-  for (a, b) in left_bytes.iter().zip(right_bytes.iter()) {
-    diff |= a ^ b;
-  }
-  diff == 0
-}
-
-/// Raw token JSON returned by Discord's `/oauth2/token` endpoint.
-#[derive(Deserialize)]
-struct TokenEndpointResponse {
-  /// Issued access token.
-  access_token: String,
-  /// Optional refresh token.
-  refresh_token: Option<String>,
-  /// Lifetime in seconds.
-  expires_in: u64,
-  /// Granted scopes string.
-  #[serde(default)]
-  scope: String,
+  botge_client_core::oauth::constant_time_eq(left, right)
 }
 
 /// Discord `OAuth2` public-client helper supporting PKCE exchange, refresh, and revoke.
@@ -745,17 +729,17 @@ impl DiscordOAuth {
   /// Builds the authorization URL to open in the user's browser.
   #[must_use]
   pub fn authorization_url(&self, redirect_uri: &Url, pkce: &PkcePair) -> Url {
-    let mut url = self.login_endpoint.clone();
-    url
-      .query_pairs_mut()
-      .append_pair("response_type", "code")
-      .append_pair("client_id", &self.application_id)
-      .append_pair("scope", OAUTH_SCOPE)
-      .append_pair("redirect_uri", redirect_uri.as_str())
-      .append_pair("code_challenge", pkce.challenge())
-      .append_pair("code_challenge_method", "S256")
-      .append_pair("state", pkce.state());
-    url
+    let built = build_authorize_url(
+      self.login_endpoint.as_str(),
+      &self.application_id,
+      redirect_uri.as_str(),
+      pkce.challenge(),
+      pkce.state(),
+    );
+    built
+      .ok()
+      .and_then(|raw| Url::parse(&raw).ok())
+      .unwrap_or_else(|| self.login_endpoint.clone())
   }
 
   /// Exchanges an authorization code for Discord `OAuth2` tokens.
@@ -770,13 +754,12 @@ impl DiscordOAuth {
     pkce: &PkcePair,
     now_secs: u64,
   ) -> Result<OAuthTokens> {
-    let params = [
-      ("client_id", self.application_id.as_str()),
-      ("grant_type", "authorization_code"),
-      ("code", code),
-      ("redirect_uri", redirect_uri.as_str()),
-      ("code_verifier", pkce.verifier()),
-    ];
+    let params = build_token_exchange_form(
+      &self.application_id,
+      code,
+      redirect_uri.as_str(),
+      pkce.verifier(),
+    );
     self.request_tokens(&params, now_secs).await
   }
 
@@ -786,11 +769,7 @@ impl DiscordOAuth {
   ///
   /// Returns an error if Discord rejects the refresh token or returns an invalid payload.
   pub async fn refresh_tokens(&self, refresh_token: &str, now_secs: u64) -> Result<OAuthTokens> {
-    let params = [
-      ("client_id", self.application_id.as_str()),
-      ("grant_type", "refresh_token"),
-      ("refresh_token", refresh_token),
-    ];
+    let params = build_refresh_form(&self.application_id, refresh_token);
     self.request_tokens(&params, now_secs).await
   }
 
@@ -800,11 +779,7 @@ impl DiscordOAuth {
   ///
   /// Returns an error if the revocation request fails at the network layer.
   pub async fn revoke_token(&self, access_token: &str) -> Result<()> {
-    let params = [
-      ("client_id", self.application_id.as_str()),
-      ("token", access_token),
-      ("token_type_hint", "access_token"),
-    ];
+    let params = build_revoke_form(&self.application_id, access_token);
     let response = self
       .http
       .post(self.revoke_endpoint.clone())
@@ -825,7 +800,7 @@ impl DiscordOAuth {
   /// # Errors
   ///
   /// Returns an error on network failure, non-success HTTP status, oversized body, or invalid JSON.
-  async fn request_tokens(&self, params: &[(&str, &str)], now_secs: u64) -> Result<OAuthTokens> {
+  async fn request_tokens(&self, params: &[(&str, String)], now_secs: u64) -> Result<OAuthTokens> {
     let mut response = self
       .http
       .post(self.exchange_endpoint.clone())
@@ -868,22 +843,13 @@ impl DiscordOAuth {
 ///
 /// Returns an error if the JSON is malformed or `access_token` is blank.
 pub fn parse_token_response(raw: &str, now_secs: u64) -> Result<OAuthTokens> {
-  let parsed: TokenEndpointResponse =
-    serde_json::from_str(raw).context("Malformed Discord OAuth token response")?;
-  ensure!(
-    !parsed.access_token.trim().is_empty(),
-    "Discord OAuth token response omitted access_token."
-  );
-  let lifetime = parsed.expires_in.min(MAX_EXPIRES_IN_SECS);
+  let parsed =
+    parse_discord_token_response(200, raw, now_secs).map_err(|err| anyhow::anyhow!("{err}"))?;
   Ok(OAuthTokens {
     access_token: Zeroizing::new(parsed.access_token),
     refresh_token: parsed.refresh_token.map(Zeroizing::new),
-    expires_at: now_secs.saturating_add(lifetime),
-    scope: if parsed.scope.is_empty() {
-      OAUTH_SCOPE.to_owned()
-    } else {
-      parsed.scope
-    },
+    expires_at: parsed.expires_at,
+    scope: parsed.scope,
   })
 }
 
@@ -898,38 +864,12 @@ pub fn parse_callback_url(
   expected_redirect: &Url,
   expected_state: &str,
 ) -> Result<String> {
-  ensure!(
-    callback.scheme() == expected_redirect.scheme()
-      && callback.host_str() == expected_redirect.host_str()
-      && callback.port_or_known_default() == expected_redirect.port_or_known_default()
-      && callback.path() == expected_redirect.path(),
-    "Callback URL does not match the registered redirect URI."
-  );
-  let mut state = None;
-  let mut code = None;
-  let mut error = None;
-  for (key, value) in callback.query_pairs() {
-    match key.as_ref() {
-      "state" => state = Some(value.into_owned()),
-      "code" => code = Some(value.into_owned()),
-      "error" => error = Some(value.into_owned()),
-      _ => {}
-    }
-  }
-  let received_state = state.context("OAuth callback omitted state.")?;
-  ensure!(
-    fixed_time_eq(&received_state, expected_state),
-    "OAuth callback state mismatch."
-  );
-  if let Some(err) = error {
-    bail!("Discord authorization denied: {err}");
-  }
-  let code = code.context("OAuth callback omitted code.")?;
-  ensure!(
-    !code.trim().is_empty(),
-    "OAuth callback returned an empty code."
-  );
-  Ok(code)
+  validate_oauth_callback_with_redirect(
+    callback.as_str(),
+    expected_redirect.as_str(),
+    expected_state,
+  )
+  .map_err(|err| anyhow::anyhow!("{err}"))
 }
 
 /// Builds the loopback redirect URI for a bound port.

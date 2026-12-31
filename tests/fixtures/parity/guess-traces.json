@@ -1,0 +1,255 @@
+{
+  "description": "Shared multiplayer Guess state-machine, scoring, rank, and blur traces.",
+  "snapshotChecks": [
+    {
+      "snapshot": {
+        "phase": "final",
+        "round": 3,
+        "rounds": 3,
+        "roundMs": 20000,
+        "players": [
+          { "id": "42", "score": 10 },
+          { "id": "7", "score": 10 },
+          { "id": "9", "score": 3 }
+        ],
+        "guesses": []
+      },
+      "userId": "9",
+      "expectedIsPlaying": false,
+      "expectedMatchResult": { "kind": "tie" },
+      "expectedRank": 3,
+      "blurRemainingSecs": 10.0,
+      "blurLengthSecs": 20.0,
+      "expectedBlur": 15.5
+    },
+    {
+      "snapshot": {
+        "phase": "final",
+        "round": 3,
+        "rounds": 3,
+        "roundMs": 20000,
+        "players": [
+          { "id": "42", "score": 12 },
+          { "id": "7", "score": 4 }
+        ],
+        "guesses": []
+      },
+      "userId": "42",
+      "expectedIsPlaying": false,
+      "expectedMatchResult": { "kind": "won", "player_id": "42" },
+      "expectedRank": 1,
+      "blurRemainingSecs": 0.0,
+      "blurLengthSecs": 20.0,
+      "expectedBlur": 3.0
+    },
+    {
+      "snapshot": {
+        "phase": "final",
+        "round": 1,
+        "rounds": 3,
+        "roundMs": 20000,
+        "players": [],
+        "guesses": []
+      },
+      "userId": "42",
+      "expectedIsPlaying": false,
+      "expectedMatchResult": { "kind": "nobody_scored" },
+      "expectedRank": null,
+      "blurRemainingSecs": 20.0,
+      "blurLengthSecs": 20.0,
+      "expectedBlur": 28.0
+    }
+  ],
+  "sessionTraces": [
+    {
+      "name": "full_match_lifecycle_and_generation_fencing",
+      "maxAutoReconnect": 3,
+      "steps": [
+        {
+          "op": "beginJoin",
+          "room": "app-K7QF2M",
+          "expectedGeneration": 1,
+          "expectedConnected": false
+        },
+        {
+          "op": "joined",
+          "room": "app-K7QF2M",
+          "userId": "42",
+          "expectedGeneration": 1,
+          "expectedConnected": true
+        },
+        {
+          "op": "onMessage",
+          "generation": 1,
+          "message": {
+            "type": "state",
+            "state": {
+              "phase": "lobby",
+              "round": 0,
+              "rounds": 0,
+              "roundMs": 20000,
+              "players": [],
+              "guesses": []
+            }
+          },
+          "expectedWasWrong": false,
+          "expectedIsPlaying": false
+        },
+        {
+          "op": "onMessage",
+          "generation": 1,
+          "message": { "type": "wrong" },
+          "expectedWasWrong": false
+        },
+        {
+          "op": "onMessage",
+          "generation": 1,
+          "message": {
+            "type": "state",
+            "state": {
+              "phase": "round",
+              "round": 1,
+              "rounds": 3,
+              "roundMs": 20000,
+              "image": "tok-1",
+              "remainingMs": 15000,
+              "hint": "___",
+              "players": [{ "id": "42", "score": 0 }],
+              "guesses": []
+            }
+          },
+          "expectedWasWrong": false,
+          "expectedIsPlaying": true,
+          "expectedNeedsLeaveConfirmation": true
+        },
+        { "op": "setDraft", "text": "😀😀😀😀", "expectedDraft": "😀😀😀" },
+        {
+          "op": "onMessage",
+          "generation": 1,
+          "message": { "type": "wrong" },
+          "expectedWasWrong": true
+        },
+        {
+          "op": "prepareSubmit",
+          "expectedSubmitted": "😀😀😀",
+          "expectedDraft": "",
+          "expectedWasWrong": false
+        },
+        {
+          "op": "onMessage",
+          "generation": 0,
+          "message": { "type": "error", "message": "stale" },
+          "expectedGeneration": 1,
+          "expectedConnected": true,
+          "expectedNotice": null
+        },
+        {
+          "op": "onMessage",
+          "generation": 1,
+          "message": {
+            "type": "state",
+            "state": {
+              "phase": "final",
+              "round": 3,
+              "rounds": 3,
+              "roundMs": 20000,
+              "players": [{ "id": "42", "score": 10 }],
+              "guesses": []
+            }
+          },
+          "expectedIsPlaying": false,
+          "expectedNeedsLeaveConfirmation": false
+        },
+        { "op": "leave", "expectedGeneration": 2, "expectedConnected": false, "expectedRoom": null }
+      ]
+    },
+    {
+      "name": "initial_join_failure_and_mid_session_reconnect_backoff",
+      "maxAutoReconnect": 3,
+      "steps": [
+        {
+          "op": "beginJoin",
+          "room": "app-ABC123",
+          "expectedGeneration": 1,
+          "expectedConnected": false
+        },
+        {
+          "op": "joinFailed",
+          "message": "Forbidden",
+          "expectedGeneration": 2,
+          "expectedRetryDelayMs": null,
+          "expectedNotice": "Forbidden"
+        },
+        {
+          "op": "beginJoin",
+          "room": "app-ABC123",
+          "expectedGeneration": 3,
+          "expectedConnected": false
+        },
+        {
+          "op": "joined",
+          "room": "app-ABC123",
+          "userId": "42",
+          "expectedGeneration": 3,
+          "expectedConnected": true
+        },
+        {
+          "op": "onDisconnect",
+          "generation": 3,
+          "reason": "closed",
+          "expectedRetryDelayMs": 1000,
+          "expectedGeneration": 3
+        },
+        {
+          "op": "onDisconnect",
+          "generation": 3,
+          "reason": "closed",
+          "expectedRetryDelayMs": 2000,
+          "expectedGeneration": 3
+        },
+        {
+          "op": "onDisconnect",
+          "generation": 3,
+          "reason": "closed",
+          "expectedRetryDelayMs": 4000,
+          "expectedGeneration": 3
+        },
+        {
+          "op": "onDisconnect",
+          "generation": 3,
+          "reason": "closed",
+          "expectedRetryDelayMs": null,
+          "expectedGeneration": 4,
+          "expectedNotice": "closed"
+        }
+      ]
+    },
+    {
+      "name": "windows_no_auto_reconnect_contract",
+      "maxAutoReconnect": 0,
+      "steps": [
+        {
+          "op": "beginJoin",
+          "room": "app-WIN001",
+          "expectedGeneration": 1,
+          "expectedConnected": false
+        },
+        {
+          "op": "joined",
+          "room": "app-WIN001",
+          "userId": "42",
+          "expectedGeneration": 1,
+          "expectedConnected": true
+        },
+        {
+          "op": "onDisconnect",
+          "generation": 1,
+          "reason": "The room connection closed.",
+          "expectedRetryDelayMs": null,
+          "expectedGeneration": 2,
+          "expectedNotice": "The room connection closed."
+        }
+      ]
+    }
+  ]
+}

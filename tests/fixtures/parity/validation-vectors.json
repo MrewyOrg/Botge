@@ -1,0 +1,204 @@
+{
+  "description": "Shared cross-client validation, normalization, CDN URL, room code, and guess truncation vectors.",
+  "sevenTvIds": [
+    { "id": "60ae958e229664e8667aea38", "valid": true },
+    { "id": "01JABCDEFGHJKMNPQRSTVWXYZ0", "valid": true },
+    { "id": "short", "valid": false },
+    { "id": "60ae958e229664e8667aea3z", "valid": false },
+    { "id": "01JABCDEFGHJKMNPQRSTVWXYZ!", "valid": false }
+  ],
+  "sevenTvUrls": [
+    {
+      "url": "https://7tv.app/emotes/01JABCDEFGHJKMNPQRSTVWXYZ0",
+      "expectedId": "01JABCDEFGHJKMNPQRSTVWXYZ0"
+    },
+    {
+      "url": "https://7tv.app/emotes/60ae958e229664e8667aea38/overview",
+      "expectedId": "60ae958e229664e8667aea38"
+    },
+    { "url": "http://7tv.app/emotes/60ae958e229664e8667aea38", "expectedId": null },
+    { "url": "https://evil.example/emotes/60ae958e229664e8667aea38", "expectedId": null },
+    { "url": "https://7tv.app/emotes/not-valid-id", "expectedId": null }
+  ],
+  "snowflakes": [
+    { "raw": " 12345678901234567 ", "valid": true, "trimmed": "12345678901234567" },
+    { "raw": "12345678901234567890", "valid": true, "trimmed": "12345678901234567890" },
+    { "raw": "", "valid": false, "trimmed": null },
+    { "raw": "1234567890123456", "valid": false, "trimmed": null },
+    { "raw": "123456789012345678901", "valid": false, "trimmed": null },
+    { "raw": "1234567890123456a", "valid": false, "trimmed": null }
+  ],
+  "serverUrls": {
+    "strict": [
+      { "raw": "https://botge.example.com///", "expected": "https://botge.example.com" },
+      { "raw": "http://127.0.0.1:3080/", "expected": "http://127.0.0.1:3080" },
+      { "raw": "http://localhost:3080", "expected": "http://localhost:3080" },
+      { "raw": "http://[::1]:3080/", "expected": "http://[::1]:3080" },
+      {
+        "raw": "https://botge.example.com/prefix/",
+        "expected": "https://botge.example.com/prefix"
+      },
+      { "raw": "", "expected": null },
+      { "raw": "http://botge.example.com", "expected": null },
+      { "raw": "ftp://botge.example.com", "expected": null },
+      { "raw": "https://user:pass@botge.example.com", "expected": null },
+      { "raw": "https://botge.example.com?x=1", "expected": null },
+      { "raw": "https://botge.example.com#frag", "expected": null }
+    ],
+    "extension": [
+      {
+        "raw": "botge.example.com",
+        "expected": {
+          "baseUrl": "https://botge.example.com",
+          "originPattern": "https://botge.example.com/*"
+        }
+      },
+      {
+        "raw": "https://botge.example.com/app/v1/",
+        "expected": {
+          "baseUrl": "https://botge.example.com",
+          "originPattern": "https://botge.example.com/*"
+        }
+      },
+      {
+        "raw": "https://botge.example.com/sub/app/v1",
+        "expected": {
+          "baseUrl": "https://botge.example.com/sub",
+          "originPattern": "https://botge.example.com/*"
+        }
+      },
+      {
+        "raw": "http://127.0.0.1:3080/",
+        "expected": { "baseUrl": "http://127.0.0.1:3080", "originPattern": "http://127.0.0.1/*" }
+      },
+      {
+        "raw": "http://localhost:3080",
+        "expected": { "baseUrl": "http://localhost:3080", "originPattern": "http://localhost/*" }
+      },
+      { "raw": "http://[::1]:3080", "expected": null },
+      { "raw": "http://botge.example.com", "expected": null },
+      { "raw": "https://user@botge.example.com", "expected": null },
+      { "raw": "https://botge.example.com?q=1", "expected": null },
+      { "raw": "https://botge.example.com#h", "expected": null }
+    ]
+  },
+  "borderHexes": [
+    { "raw": "", "expected": "", "cssHex": null },
+    { "raw": "   ", "expected": "", "cssHex": null },
+    { "raw": " #ff7700 ", "expected": "FF7700", "cssHex": "#ff7700" },
+    { "raw": "112233", "expected": "112233", "cssHex": "#112233" },
+    { "raw": "12345", "expected": null, "cssHex": null },
+    { "raw": "GGGGGG", "expected": null, "cssHex": null }
+  ],
+  "bearerTokens": [
+    { "raw": "tok_A1.-~+/=", "valid": true },
+    { "raw": "", "valid": false },
+    { "raw": "has space", "valid": false },
+    { "raw": "bad\ntoken", "valid": false }
+  ],
+  "composeTokens": [
+    { "token": "KEKW", "valid": true },
+    { "token": "x", "valid": false },
+    { "token": "wide pepe", "valid": false }
+  ],
+  "gameImageTokens": [
+    { "token": "round-token_123", "valid": true },
+    { "token": "", "valid": false },
+    { "token": "../secret", "valid": false },
+    { "token": "a/b", "valid": false }
+  ],
+  "cdnUrls": {
+    "preserveExtension": [
+      {
+        "path": "/7tv-cdn/emote/abc/2x.webp",
+        "animated": true,
+        "expected": "https://cdn.7tv.app/emote/abc/2x.webp"
+      },
+      {
+        "path": "/7tv-cdn/emote/abc/2x.avif?v=1",
+        "animated": false,
+        "expected": "https://cdn.7tv.app/emote/abc/2x.avif?v=1"
+      },
+      { "path": "/7tv-cdn/../secret.png", "animated": false, "expected": null },
+      { "path": "/7tv-cdn/%2e%2e/secret.png", "animated": false, "expected": null },
+      { "path": "/7tv-cdn/emote/abc/2x.png#frag", "animated": false, "expected": null },
+      { "path": "/7tv-cdn/a\\b.png", "animated": false, "expected": null },
+      { "path": "https://evil.example/a.png", "animated": false, "expected": null }
+    ],
+    "forceGifOrPng": [
+      {
+        "path": "/7tv-cdn/emote/abc/2x.webp",
+        "animated": true,
+        "expected": "https://cdn.7tv.app/emote/abc/2x.gif"
+      },
+      {
+        "path": "/7tv-cdn/emote/abc/2x.webp?size=1",
+        "animated": false,
+        "expected": "https://cdn.7tv.app/emote/abc/2x.png?size=1"
+      },
+      {
+        "path": "/7tv-cdn/dir.v1/noext",
+        "animated": false,
+        "expected": "https://cdn.7tv.app/dir.v1/noext.png"
+      },
+      { "path": "/7tv-cdn/emote/abc/2x.avif", "animated": false, "expected": null },
+      { "path": "/7tv-cdn/%2E%2E/secret.png", "animated": false, "expected": null },
+      { "path": "/7tv-cdn/bad host/a.png", "animated": false, "expected": null },
+      { "path": "/7tv-cdn/", "animated": false, "expected": null }
+    ]
+  },
+  "roomCodes": {
+    "parse": [
+      { "raw": " app-k7qf2m ", "code": "K7QF2M", "instanceId": "app-K7QF2M" },
+      { "raw": "APP-abc123", "code": "ABC123", "instanceId": "app-ABC123" },
+      { "raw": "xyz", "code": "XYZ", "instanceId": "app-XYZ" },
+      { "raw": "", "code": null, "instanceId": null },
+      { "raw": "app-", "code": null, "instanceId": null },
+      { "raw": "bad-code!", "code": null, "instanceId": null },
+      { "raw": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "code": null, "instanceId": null }
+    ],
+    "fromBytes": [
+      { "bytes": [0, 1, 2, 3, 4, 5], "code": "234567", "instanceId": "app-234567" },
+      { "bytes": [30, 31, 32, 255, 10, 15], "code": "Z239CH", "instanceId": "app-Z239CH" }
+    ]
+  },
+  "guessLimits": [
+    {
+      "phase": "round",
+      "hint": "___",
+      "typed": "été",
+      "expected": "été",
+      "formattedHint": "_ _ _"
+    },
+    {
+      "phase": "round",
+      "hint": "___",
+      "typed": "étés",
+      "expected": "été",
+      "formattedHint": "_ _ _"
+    },
+    { "phase": "round", "hint": "__", "typed": "éx", "expected": "é", "formattedHint": "_ _" },
+    {
+      "phase": "round",
+      "hint": "__",
+      "typed": "😀😀😀",
+      "expected": "😀😀",
+      "formattedHint": "_ _"
+    },
+    {
+      "phase": "round",
+      "hint": "😀_",
+      "typed": "😀ab",
+      "expected": "😀a",
+      "formattedHint": "😀 _"
+    },
+    {
+      "phase": "reveal",
+      "hint": "_",
+      "typed": "catJAM",
+      "expected": "catJAM",
+      "formattedHint": "_"
+    },
+    { "phase": "round", "hint": null, "typed": "catJAM", "expected": "catJAM", "formattedHint": "" }
+  ]
+}

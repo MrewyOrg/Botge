@@ -1,7 +1,6 @@
 //! Pure Elm-style application state and action reducer for `botge-tui`.
 
-use std::collections::BTreeSet;
-
+use botge_client_core::catalog_sync::CatalogSyncState;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::{
@@ -152,6 +151,8 @@ pub enum WatchStatus {
   Live,
   /// Temporarily disconnected; reconnecting with backoff.
   Disconnected(String),
+  /// Watch stopped permanently (for example non-member `403 Forbidden`).
+  Stopped(String),
 }
 
 /// Editable copy of personal border and guild settings.
@@ -308,8 +309,8 @@ pub struct AppState {
   pub filter: EmoteFilter,
   /// Highlighted row in the active catalog list.
   pub catalog_cursor: usize,
-  /// Selected 7TV IDs for batch operations (capped at [`MAX_BATCH_EMOTES`]).
-  pub selected_ids: BTreeSet<String>,
+  /// Coordinated catalog epoch, selection cap (12), and batch state.
+  pub sync: CatalogSyncState,
   /// Settings drafts and live choices.
   pub settings: SettingsState,
   /// Loaded catalog revision history (admin only).
@@ -362,7 +363,7 @@ impl AppState {
       discovery_page_count: 1,
       filter: EmoteFilter::default(),
       catalog_cursor: 0,
-      selected_ids: BTreeSet::new(),
+      sync: CatalogSyncState::new(),
       settings: SettingsState::default(),
       history: None,
       history_cursor: 0,
@@ -383,6 +384,38 @@ impl AppState {
   pub fn active_guild(&self) -> Option<&SharedGuild> {
     let id = self.active_guild_id.as_deref()?;
     self.guilds.iter().find(|guild| guild.id == id)
+  }
+
+  /// Returns the ordered slice of selected 7TV IDs for batch actions.
+  #[must_use]
+  pub fn selected_ids(&self) -> &[String] {
+    self.sync.selected_ids()
+  }
+
+  /// Returns `true` when `id` is currently selected for a batch operation.
+  #[must_use]
+  pub fn is_selected(&self, id: &str) -> bool {
+    self.sync.selected_ids().iter().any(|item| item == id)
+  }
+
+  /// Returns the current catalog epoch used to fence stale async responses.
+  #[must_use]
+  pub const fn catalog_epoch(&self) -> u64 {
+    self.sync.catalog_epoch()
+  }
+
+  /// Advances the catalog epoch before spawning an async catalog load.
+  pub const fn begin_catalog_load(&mut self) -> u64 {
+    self.sync.begin_catalog_load()
+  }
+
+  /// Clears authenticated guild, catalog, and selection state on sign-out.
+  pub fn clear_session(&mut self) {
+    self.auth = AuthStatus::SignedOut;
+    self.guilds.clear();
+    self.active_guild_id = None;
+    self.server_emotes.clear();
+    self.sync = CatalogSyncState::new();
   }
 
   /// Returns `true` when the active guild grants administrator rights.
@@ -442,19 +475,51 @@ impl AppState {
       .map(|guild| guild.id.clone());
     if let Some(id) = chosen {
       self.active_guild_id = Some(id.clone());
+      let _ = self.sync.select_guild(id.clone());
       self.auth = AuthStatus::SignedIn;
       return vec![Effect::SelectGuild(id)];
     }
     Vec::new()
   }
 
-  /// Applies a freshly loaded server catalog page and triggers preview loading.
-  pub fn apply_catalog(&mut self, page: CatalogPage) -> Vec<Effect> {
+  /// Applies a freshly loaded server catalog page when `epoch` matches the active epoch.
+  pub fn apply_catalog_page(&mut self, epoch: u64, page: CatalogPage) -> Vec<Effect> {
+    if !self.sync.apply_catalog_page(epoch, page.clone()) {
+      return Vec::new();
+    }
     self.can_manage_emotes = page.can_manage_emotes;
     self.server_emotes = page.emotes;
     self.clamp_catalog_cursor();
     self.set_status(page.message);
     self.preview_effect()
+  }
+
+  /// Applies a freshly loaded server catalog page immediately and triggers preview loading.
+  pub fn apply_catalog(&mut self, page: CatalogPage) -> Vec<Effect> {
+    let epoch = self.sync.begin_catalog_load();
+    self.apply_catalog_page(epoch, page)
+  }
+
+  /// Applies `/app/v1/emotes/batch` outcomes, retaining failed IDs for retry.
+  pub fn apply_batch_result(
+    &mut self,
+    action: EmoteAction,
+    results: Vec<EmoteChange>,
+  ) -> Vec<Effect> {
+    let summary = self.sync.apply_batch_result(&results);
+    self.modal = Modal::BatchResult { action, results };
+    if summary.failed > 0 {
+      self.set_error(format!(
+        "{} succeeded, {} failed (failed items remain selected).",
+        summary.succeeded, summary.failed
+      ));
+    } else {
+      self.set_status(format!(
+        "Batch completed ({} succeeded).",
+        summary.succeeded
+      ));
+    }
+    vec![Effect::RefreshCatalog]
   }
 
   /// Applies a 7TV discovery page response and triggers preview loading.
@@ -516,6 +581,11 @@ impl AppState {
       }
       WatchUpdate::Disconnected(reason) => {
         self.watch_status = WatchStatus::Disconnected(reason);
+        Vec::new()
+      }
+      WatchUpdate::Stopped(reason) => {
+        self.watch_status = WatchStatus::Stopped(reason.clone());
+        self.set_error(reason);
         Vec::new()
       }
       WatchUpdate::OAuthExpired => {
@@ -997,12 +1067,8 @@ impl AppState {
     let Some(id) = self.selected_emote().and_then(|e| e.seven_tv_id.clone()) else {
       return Vec::new();
     };
-    if self.selected_ids.contains(&id) {
-      self.selected_ids.remove(&id);
-    } else if self.selected_ids.len() >= MAX_BATCH_EMOTES {
+    if !self.sync.toggle_select(&id) {
       self.set_error(format!("You can select at most {MAX_BATCH_EMOTES} emotes."));
-    } else {
-      self.selected_ids.insert(id);
     }
     Vec::new()
   }
@@ -1041,11 +1107,11 @@ impl AppState {
       self.set_error("You do not have permission to manage emotes in this server.");
       return Vec::new();
     }
-    if self.selected_ids.is_empty() {
+    if self.sync.selected_ids().is_empty() {
       self.set_error("Select emotes with Space before running a batch action.");
       return Vec::new();
     }
-    let ids = self.selected_ids.iter().cloned().collect();
+    let ids = self.sync.selected_ids().to_vec();
     vec![Effect::BatchEmotes { action, ids }]
   }
 
@@ -1105,7 +1171,7 @@ impl AppState {
       }
       PendingNav::Guild(id) => {
         self.active_guild_id = Some(id.clone());
-        self.selected_ids.clear();
+        let _ = self.sync.select_guild(id.clone());
         self.catalog_cursor = 0;
         self.restore_preview = None;
         self.history = None;

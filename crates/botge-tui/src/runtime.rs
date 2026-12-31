@@ -38,7 +38,7 @@ use crate::{
     encode_halfblocks, encode_kitty, encode_sixel, kitty_delete_sequence,
   },
   media::{DecodedEmote, decode_emote},
-  state::{AppState, AuthStatus, Effect, Modal, WatchStatus},
+  state::{AppState, AuthStatus, Effect, WatchStatus},
   ui::{UiLayout, render},
   watch::{WatchUpdate, watch_loop},
   wire::{EmoteAction, GuildEmotesPayload, VoiceSettings, emote_image_url},
@@ -528,7 +528,12 @@ enum AsyncMsg {
   /// Guild list loaded.
   Guilds(Vec<crate::wire::SharedGuild>),
   /// Guild server catalog loaded.
-  Catalog(crate::wire::CatalogPage),
+  Catalog {
+    /// Catalog load epoch captured when the request started.
+    epoch: u64,
+    /// Loaded catalog page.
+    page: crate::wire::CatalogPage,
+  },
   /// 7TV discovery page loaded.
   Discovery(crate::wire::DiscoveryPage),
   /// Settings responses loaded.
@@ -770,7 +775,7 @@ fn apply_async_msg(live: &mut LiveSession, msg: AsyncMsg) -> Vec<Effect> {
       let preferred = live.ctx.preferred_guild.clone();
       live.state.apply_guilds(guilds, preferred.as_deref())
     }
-    AsyncMsg::Catalog(page) => live.state.apply_catalog(page),
+    AsyncMsg::Catalog { epoch, page } => live.state.apply_catalog_page(epoch, page),
     AsyncMsg::Discovery(page) => live.state.apply_discovery(page),
     AsyncMsg::Settings {
       border,
@@ -818,11 +823,7 @@ fn apply_async_msg(live: &mut LiveSession, msg: AsyncMsg) -> Vec<Effect> {
       live.state.set_status(message);
       vec![Effect::RefreshCatalog]
     }
-    AsyncMsg::BatchDone { action, results } => {
-      live.state.selected_ids.clear();
-      live.state.modal = Modal::BatchResult { action, results };
-      vec![Effect::RefreshCatalog]
-    }
+    AsyncMsg::BatchDone { action, results } => live.state.apply_batch_result(action, results),
     AsyncMsg::PreviewDecoded { key, emote } => {
       live.anim_clock.select(Some(&key));
       live.preview_emote = Some(emote);
@@ -860,12 +861,14 @@ async fn dispatch_effects(live: &mut LiveSession, effects: Vec<Effect>) {
         if let Some(cached) = live.ctx.cache.load_snapshot(&id) {
           drop(live.state.apply_catalog(cached));
         }
-        live.spawn_refresh_catalog(id);
+        let epoch = live.state.begin_catalog_load();
+        live.spawn_refresh_catalog(id, epoch);
       }
       Effect::RefreshCatalog => {
         if let Some(id) = live.state.active_guild_id.clone() {
           let _token = live.ensure_token().await;
-          live.spawn_refresh_catalog(id);
+          let epoch = live.state.begin_catalog_load();
+          live.spawn_refresh_catalog(id, epoch);
         }
       }
       Effect::FetchDiscovery { mode, page, filter } => live.spawn_discovery(mode, page, filter),
@@ -1045,11 +1048,7 @@ impl LiveSession {
     if !self.ctx.ephemeral {
       drop(self.ctx.store.clear());
     }
-    self.state.auth = AuthStatus::SignedOut;
-    self.state.guilds.clear();
-    self.state.active_guild_id = None;
-    self.state.server_emotes.clear();
-    self.state.selected_ids.clear();
+    self.state.clear_session();
     self.state.set_status("Signed out.");
   }
 
@@ -1138,7 +1137,7 @@ impl LiveSession {
   }
 
   /// Refreshes the guild server catalog and persists it to disk cache.
-  fn spawn_refresh_catalog(&self, guild_id: String) {
+  fn spawn_refresh_catalog(&self, guild_id: String, epoch: u64) {
     let api = self.ctx.api.clone();
     let cache = self.ctx.cache.clone();
     let tx = self.msg_tx.clone();
@@ -1149,7 +1148,7 @@ impl LiveSession {
       let res = api.read_catalog(&token, &guild_id).await;
       Self::send_api_result(&tx, res, |page| {
         drop(cache.save_snapshot(&guild_id, &page));
-        AsyncMsg::Catalog(page)
+        AsyncMsg::Catalog { epoch, page }
       });
     }));
   }

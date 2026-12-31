@@ -1,0 +1,158 @@
+[package]
+name = 'botge-client-wasm'
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = 'WebAssembly bindings for Botge verified client core'
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ['cdylib', 'rlib']
+
+[dependencies]
+botge-client-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[lints.rust]
+# Treat warnings as errors in local builds, tests, and Clippy.
+warnings = { level = 'deny', priority = -1 }
+
+# Allow wasm-bindgen macro expansion at the crate root; src/bridge.rs stays #![forbid(unsafe_code)].
+unsafe_code = 'deny'
+unsafe_op_in_unsafe_fn = 'deny'
+unused_must_use = 'deny'
+
+# Make lifetimes and the crate's public surface explicit.
+elided_lifetimes_in_paths = 'deny'
+missing_debug_implementations = 'deny'
+missing_docs = 'deny'
+redundant_imports = 'deny'
+redundant_lifetimes = 'deny'
+single_use_lifetimes = 'deny'
+unnameable_types = 'deny'
+unreachable_pub = 'deny'
+unused_import_braces = 'deny'
+unused_lifetimes = 'deny'
+unused_mut = 'deny'
+unused_qualifications = 'deny'
+
+# Make intentional disposal explicit, especially for guards and fallible operations.
+ambiguous_negative_literals = 'deny'
+let_underscore_drop = 'deny'
+trivial_casts = 'deny'
+trivial_numeric_casts = 'deny'
+
+[lints.clippy]
+# Keep the standard lint groups strict, then opt into focused additional checks below.
+all = { level = 'deny', priority = -1 }
+cargo = { level = 'deny', priority = -1 }
+nursery = { level = 'deny', priority = -1 }
+pedantic = { level = 'deny', priority = -1 }
+
+redundant_pub_crate = 'allow'
+
+as_pointer_underscore = 'deny'
+as_underscore = 'deny'
+clone_on_ref_ptr = 'deny'
+cognitive_complexity = 'deny'
+create_dir = 'deny'
+deprecated_attributes_without_note = 'deny'
+deref_by_slicing = 'deny'
+disallowed_script_idents = 'deny'
+empty_drop = 'deny'
+empty_enum_variants_with_brackets = 'deny'
+empty_structs_with_brackets = 'deny'
+exit = 'deny'
+filetype_is_file = 'deny'
+fn_to_numeric_cast_any = 'deny'
+get_unwrap = 'deny'
+if_then_some_else_none = 'deny'
+infinite_loop = 'deny'
+let_underscore_future = 'deny'
+let_underscore_must_use = 'deny'
+lossy_float_literal = 'deny'
+map_err_ignore = 'deny'
+mixed_read_write_in_expression = 'deny'
+mutex_atomic = 'deny'
+mutex_integer = 'deny'
+path_buf_push_overwrite = 'deny'
+rc_buffer = 'deny'
+rc_mutex = 'deny'
+rest_pat_in_fully_bound_structs = 'deny'
+string_slice = 'deny'
+suspicious_xor_used_as_pow = 'deny'
+try_err = 'deny'
+unneeded_field_pattern = 'deny'
+verbose_file_reads = 'deny'
+
+doc_markdown = 'deny'
+missing_errors_doc = 'deny'
+missing_panics_doc = 'deny'
+missing_safety_doc = 'deny'
+undocumented_unsafe_blocks = 'deny'
+unnecessary_safety_comment = 'deny'
+unnecessary_safety_doc = 'deny'
+
+await_holding_invalid_type = 'deny'
+await_holding_lock = 'deny'
+await_holding_refcell_ref = 'deny'
+disallowed_methods = 'deny'
+
+needless_pass_by_ref_mut = 'deny'
+too_many_arguments = 'deny'
+
+large_const_arrays = 'deny'
+large_include_file = 'deny'
+large_stack_arrays = 'deny'
+uninlined_format_args = 'deny'
+
+cast_lossless = 'deny'
+cast_possible_truncation = 'deny'
+cast_possible_wrap = 'deny'
+cast_precision_loss = 'deny'
+cast_sign_loss = 'deny'
+checked_conversions = 'deny'
+float_cmp = 'deny'
+non_zero_suggestions = 'deny'
+precedence_bits = 'deny'
+
+fallible_impl_from = 'deny'
+unchecked_time_subtraction = 'deny'
+
+implicit_clone = 'deny'
+inefficient_to_string = 'deny'
+map_with_unused_argument_over_ranges = 'deny'
+pathbuf_init_then_push = 'deny'
+
+doc_paragraphs_missing_punctuation = 'deny'
+needless_raw_strings = 'deny'
+redundant_type_annotations = 'deny'
+ref_patterns = 'deny'
+renamed_function_params = 'deny'
+semicolon_if_nothing_returned = 'allow'
+semicolon_outside_block = 'deny'
+unnecessary_self_imports = 'deny'
+unused_trait_names = 'deny'
+
+assertions_on_result_states = 'deny'
+expect_used = 'deny'
+indexing_slicing = 'deny'
+panic = 'deny'
+unreachable = 'deny'
+unused_result_ok = 'deny'
+unwrap_used = 'deny'
+
+dbg_macro = 'deny'
+todo = 'deny'
+unimplemented = 'deny'
+
+allow_attributes = 'deny'
+allow_attributes_without_reason = 'deny'
+mem_forget = 'deny'
+
+[lints.rustdoc]
+all = { level = 'deny', priority = -1 }

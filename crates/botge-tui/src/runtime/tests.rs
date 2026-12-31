@@ -408,7 +408,14 @@ fn exercise_async_messages(live: &mut LiveSession) {
     can_manage_emotes: true,
     can_compose_discovery: false,
   };
-  drop(apply_async_msg(live, AsyncMsg::Catalog(sample_page)));
+  let epoch = live.state.begin_catalog_load();
+  drop(apply_async_msg(
+    live,
+    AsyncMsg::Catalog {
+      epoch,
+      page: sample_page,
+    },
+  ));
   let disc = DiscoveryPage {
     page_count: 1,
     emotes: vec![DiscoveryEmote {
@@ -483,15 +490,35 @@ fn exercise_async_settings_and_history(live: &mut LiveSession) {
     apply_async_msg(live, AsyncMsg::EmoteMutated("ok".to_owned())).len(),
     1
   );
+  assert!(live.state.sync.toggle_select("e1"));
+  assert!(live.state.sync.toggle_select("e2"));
   let batch = AsyncMsg::BatchDone {
     action: EmoteAction::Add,
+    results: vec![
+      EmoteChange {
+        emote_id: "e1".to_owned(),
+        ok: true,
+        message: "ok".to_owned(),
+      },
+      EmoteChange {
+        emote_id: "e2".to_owned(),
+        ok: false,
+        message: "conflict".to_owned(),
+      },
+    ],
+  };
+  assert_eq!(apply_async_msg(live, batch).len(), 1);
+  assert_eq!(live.state.selected_ids(), ["e2".to_owned()]);
+  let all_ok_batch = AsyncMsg::BatchDone {
+    action: EmoteAction::Add,
     results: vec![EmoteChange {
-      emote_id: "e1".to_owned(),
+      emote_id: "e2".to_owned(),
       ok: true,
       message: "ok".to_owned(),
     }],
   };
-  assert_eq!(apply_async_msg(live, batch).len(), 1);
+  assert_eq!(apply_async_msg(live, all_ok_batch).len(), 1);
+  assert!(live.state.selected_ids().is_empty());
   let decoded = AsyncMsg::PreviewDecoded {
     key: "e1".to_owned(),
     emote: sample_decoded(),
@@ -976,7 +1003,7 @@ async fn exercises_guard_none_ephemeral_and_error_branches() -> Result<()> {
   dispatch_effects(&mut live, vec![Effect::RefreshCatalog]).await;
   live.start_watch("111".to_owned());
   live.spawn_load_guilds();
-  live.spawn_refresh_catalog("111".to_owned());
+  live.spawn_refresh_catalog("111".to_owned(), 1);
   live.spawn_load_settings();
   // Trigger spawn_submit_callback success path against loopback token endpoint.
   let pkce = PkcePair::generate()?;
@@ -1036,7 +1063,11 @@ async fn exercises_deterministic_event_loop_cancel_and_http_errors() -> Result<(
     vec![Effect::SelectGuild("111111111111111111".to_owned())],
   )
   .await;
-  drop(msg_tx.send(AsyncMsg::Catalog(cached_page)));
+  let epoch = live.state.begin_catalog_load();
+  drop(msg_tx.send(AsyncMsg::Catalog {
+    epoch,
+    page: cached_page,
+  }));
   drop(watch_tx.send(crate::watch::WatchUpdate::Live));
   let mut driver = MockDriver::new(vec![None, Some(press_event(KeyCode::Char('q')))])?;
   super::run_event_loop(&mut live, &mut driver, &mut msg_rx, &mut watch_rx).await?;
