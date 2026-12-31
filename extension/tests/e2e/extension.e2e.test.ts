@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { type BrowserContext, chromium, type Route } from 'playwright-core';
+import type { DeepReadonly } from 'ts-essentials';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
 const EXTENSION_DIST: string = resolve(import.meta.dirname, '../../dist');
@@ -23,7 +24,7 @@ const addedIds = new Set<string>();
 
 type FulfillableRoute = Readonly<Pick<Route, 'fulfill'>>;
 
-async function readBody(req: Readonly<IncomingMessage>): Promise<string> {
+async function readBody(req: DeepReadonly<IncomingMessage>): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     if (Buffer.isBuffer(chunk)) {
@@ -33,58 +34,60 @@ async function readBody(req: Readonly<IncomingMessage>): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-function sendJson(res: Readonly<ServerResponse>, status: number, payload: unknown): void {
+function sendJson(res: DeepReadonly<ServerResponse>, status: number, payload: unknown): void {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(payload));
 }
 
 beforeAll(async () => {
-  const server = createServer((req: Readonly<IncomingMessage>, res: Readonly<ServerResponse>) => {
-    void (async (): Promise<void> => {
-      const path = req.url ?? '/';
-      const body = await readBody(req);
-      recorded.push({ path, auth: req.headers.authorization, body });
-      if (path === '/app/v1/guilds') {
-        sendJson(res, 200, {
-          guilds: [{ id: '111111111111111111', name: 'Alpha', icon: null, administrator: true }]
-        });
-        return;
-      }
-      if (path === '/app/v1/catalog') {
-        const emotes = Array.from(addedIds).map((id) => ({
-          name: 'AddedEmote',
-          source: '7TV',
-          image: `/7tv-cdn/emote/${id}/2x.webp`,
-          animated: false,
-          overlaying: false,
-          tags: ['e2e'],
-          added: true,
-          sevenTVId: id
-        }));
-        sendJson(res, 200, {
-          message: 'Server emotes loaded.',
-          emotes,
-          canManageEmotes: true,
-          canComposeDiscovery: false
-        });
-        return;
-      }
-      if (path === '/app/v1/emotes') {
-        const parsed: unknown = JSON.parse(body);
-        if (
-          typeof parsed === 'object'
-          && parsed !== null
-          && 'emoteId' in parsed
-          && typeof parsed.emoteId === 'string'
-        ) {
-          addedIds.add(parsed.emoteId);
+  const server = createServer(
+    (req: DeepReadonly<IncomingMessage>, res: DeepReadonly<ServerResponse>) => {
+      void (async (): Promise<void> => {
+        const path = req.url ?? '/';
+        const body = await readBody(req);
+        recorded.push({ path, auth: req.headers.authorization, body });
+        if (path === '/app/v1/guilds') {
+          sendJson(res, 200, {
+            guilds: [{ id: '111111111111111111', name: 'Alpha', icon: null, administrator: true }]
+          });
+          return;
         }
-        sendJson(res, 201, { message: 'Added emote to Alpha.', added: true });
-        return;
-      }
-      sendJson(res, 404, { message: 'Not found.' });
-    })();
-  });
+        if (path === '/app/v1/catalog') {
+          const emotes = Array.from(addedIds).map((id) => ({
+            name: 'AddedEmote',
+            source: '7TV',
+            image: `/7tv-cdn/emote/${id}/2x.webp`,
+            animated: false,
+            overlaying: false,
+            tags: ['e2e'],
+            added: true,
+            sevenTVId: id
+          }));
+          sendJson(res, 200, {
+            message: 'Server emotes loaded.',
+            emotes,
+            canManageEmotes: true,
+            canComposeDiscovery: false
+          });
+          return;
+        }
+        if (path === '/app/v1/emotes') {
+          const parsed: unknown = JSON.parse(body);
+          if (
+            typeof parsed === 'object'
+            && parsed !== null
+            && 'emoteId' in parsed
+            && typeof parsed.emoteId === 'string'
+          ) {
+            addedIds.add(parsed.emoteId);
+          }
+          sendJson(res, 201, { message: 'Added emote to Alpha.', added: true });
+          return;
+        }
+        sendJson(res, 404, { message: 'Not found.' });
+      })();
+    }
+  );
 
   await new Promise<void>((resolveListen) => {
     server.listen(0, '127.0.0.1', () => {

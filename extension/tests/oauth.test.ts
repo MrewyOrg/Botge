@@ -47,12 +47,15 @@ test('builds authorize URL and parses callbacks securely', () => {
   expect(() => parseOAuthCallbackUrl('not-a-url', 'st123')).toThrow('invalid redirect URL');
   expect(() =>
     parseOAuthCallbackUrl(
-      'https://ext.chromiumapp.org/callback?error=access_denied&error_description=Cancelled',
+      'https://ext.chromiumapp.org/callback?state=st123&error=access_denied&error_description=Cancelled',
       'st123'
     )
   ).toThrow('access_denied: Cancelled');
   expect(() =>
-    parseOAuthCallbackUrl('https://ext.chromiumapp.org/callback?error=access_denied', 'st123')
+    parseOAuthCallbackUrl(
+      'https://ext.chromiumapp.org/callback?state=st123&error=access_denied',
+      'st123'
+    )
   ).toThrow('Discord authorization was denied (access_denied).');
   expect(() =>
     parseOAuthCallbackUrl('https://ext.chromiumapp.org/callback?code=abc&state=wrong', 'st123')

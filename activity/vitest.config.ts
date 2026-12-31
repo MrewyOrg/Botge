@@ -7,6 +7,7 @@ const viteUserConfig: Readonly<ViteUserConfig> = defineConfig({
   test: {
     name: 'Activity',
     include: ['tests/**/*.test.ts'],
+    setupFiles: ['./tests/fixtures/wasm-setup.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

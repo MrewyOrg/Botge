@@ -1,9 +1,8 @@
-/* Opens the guessing game's room and retries a lost connection. */
+/* Opens the guessing game's room and retries a lost connection via `WasmGuessState`. */
 
+import { isRecord } from '../validation.ts';
+import { WasmGuessState } from '../wasm-core.ts';
 import type { ConnectGame, GameConnection, GameMessage, GameState } from './game-state.ts';
-
-/** Waits before each automatic reconnect; after the last one the page offers a button. */
-const RECONNECT_DELAYS_MS: readonly number[] = [1000, 2000, 4000] as const;
 
 /** What the page does when the room sends a message or the socket changes. */
 type SessionHandlers = {
@@ -36,10 +35,9 @@ type SessionHandlers = {
  * Joins a room and reconnects when the socket drops.
  *
  * @remarks
- * A lost connection is retried three times with growing waits. After that, or when the room gave
- * a reason for closing, the page is left idle so the player can connect again. A state can arrive
- * before `connect` resolves; `onJoined` runs once the connection is stored so the page can draw
- * it with the player's ID. Call `listen` before `open`.
+ * A lost connection is retried three times with growing waits (1s, 2s, 4s) via `WasmGuessState`.
+ * After that, or when the room gave a reason for closing, the page is left idle so the player can
+ * connect again. Call `listen` before `open`.
  *
  * @param connect - Opens a room.
  * @returns Controls for opening the room and reading the connection once it resolves.
@@ -60,71 +58,71 @@ export function createGameSession(connect: ConnectGame): {
   /** Stops pending reconnects and closes any active connection. */
   readonly dispose: () => void;
 } {
+  const guessState = new WasmGuessState(3);
   let handlers!: SessionHandlers;
   let connection: GameConnection | undefined;
   let connecting = false;
   let disposed = false;
-  let failure: string | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
-  let attempts = 0;
 
-  function receive(message: GameMessage): void {
-    if (disposed) return;
+  function receive(generation: bigint, message: GameMessage): void {
+    if (disposed || generation !== guessState.generation) return;
+    const raw = guessState.on_message(generation, JSON.stringify(message));
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || parsed['ok'] !== true) return;
     switch (message.type) {
       case 'state':
-        attempts = 0;
         handlers.onState(message.state);
         break;
       case 'wrong':
         handlers.onWrong();
         break;
       case 'error':
-        // The room closes the connection after an error; keep its reason for the close handler.
-        failure = message.message;
         handlers.onError(message.message);
         break;
     }
   }
 
-  /** Leaves the session idle and tells the page to offer a reconnect button. */
   function disconnected(feedback: string): void {
     connection = undefined;
     clearTimeout(retry);
     retry = undefined;
-    attempts = 0;
     handlers.onDisconnect(feedback);
   }
 
-  /** Schedules the next automatic reconnect, or gives up once every wait has been used. */
-  function reconnectLater(rejoin: () => void): void {
-    const delay = RECONNECT_DELAYS_MS[attempts];
+  const reconnectRef: { fn?: () => void } = {};
+
+  function scheduleOrDisconnect(delay: bigint | undefined, fallback: string): void {
     if (delay === undefined) {
-      disconnected('The game connection closed.');
+      disconnected(guessState.notice ?? fallback);
       return;
     }
-    attempts += 1;
     handlers.onReconnecting();
     retry = setTimeout(() => {
       retry = undefined;
-      rejoin();
-    }, delay);
+      if (!disposed) reconnectRef.fn?.();
+    }, Number(delay));
   }
 
-  /** Joins the room. A reconnect that fails is retried; a first join that fails is reported. */
   function join(reconnecting: boolean): void {
-    const rejoin = (): void => {
-      join(true);
-    };
+    if (!reconnecting) guessState.begin_join('activity-room');
+    const attemptGen = guessState.generation;
     connecting = true;
-    failure = undefined;
     handlers.onJoining(reconnecting);
     void connect({
-      onMessage: receive,
+      onMessage(message): void {
+        receive(attemptGen, message);
+      },
       onClose(): void {
         connection = undefined;
         if (disposed) return;
-        if (failure === undefined) reconnectLater(rejoin);
-        else disconnected(failure);
+        if (attemptGen !== guessState.generation) {
+          const reason = guessState.notice;
+          if (reason !== undefined) disconnected(reason);
+          return;
+        }
+        const delay = guessState.on_disconnect(attemptGen, 'The game connection closed.');
+        scheduleOrDisconnect(delay, 'The game connection closed.');
       }
     })
       .then(
@@ -134,19 +132,29 @@ export function createGameSession(connect: ConnectGame): {
             return;
           }
           connection = opened;
-          // A state can arrive before the connection is returned; draw it with the player's ID.
+          guessState.joined('activity-room', opened.userId);
           handlers.onJoined();
         },
         (error: unknown) => {
           if (disposed) return;
-          if (reconnecting) reconnectLater(rejoin);
-          else disconnected(error instanceof Error ? error.message : 'Could not join the game.');
+          const message = error instanceof Error ? error.message : 'Could not join the game.';
+          if (reconnecting) {
+            const delay = guessState.on_disconnect(attemptGen, 'The game connection closed.');
+            scheduleOrDisconnect(delay, 'The game connection closed.');
+          } else {
+            guessState.join_failed(message);
+            disconnected(message);
+          }
         }
       )
       .finally(() => {
         connecting = false;
       });
   }
+
+  reconnectRef.fn = (): void => {
+    join(true);
+  };
 
   return {
     open(): void {
@@ -160,9 +168,12 @@ export function createGameSession(connect: ConnectGame): {
       handlers = next;
     },
     dispose(): void {
+      if (disposed) return;
       disposed = true;
       clearTimeout(retry);
       retry = undefined;
+      guessState.leave();
+      guessState.free();
       const active = connection;
       connection = undefined;
       active?.close();

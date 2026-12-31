@@ -1,10 +1,9 @@
 /* Paints the guessing game page from a room state. */
 
 import { requireValue } from '../validation.ts';
+import { blurAtWasm } from '../wasm-core.ts';
 import { type GamePhase, type GameState, limitedGuess } from './game-state.ts';
 
-/** Blur at the start of a round, in pixels on the displayed image. */
-const START_BLUR_PX = 28 as const;
 /** Blur left when the round timer ends. */
 const END_BLUR_PX = 3 as const;
 const WRONG_FLASH_MS = 400 as const;
@@ -38,8 +37,7 @@ function element(selector: string): HTMLElement {
  * @returns Pixels between {@link START_BLUR_PX} at the start and {@link END_BLUR_PX} at the end.
  */
 export function blurAt(remainingMs: number, roundMs: number): number {
-  const left = roundMs <= 0 ? 0 : Math.min(1, Math.max(0, remainingMs / roundMs));
-  return END_BLUR_PX + (START_BLUR_PX - END_BLUR_PX) * left;
+  return blurAtWasm(remainingMs, roundMs);
 }
 
 /**

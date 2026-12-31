@@ -13,7 +13,11 @@ async function createBuild(input: string, script: string): Promise<void> {
   await writeFile(
     join(input, '.vite/manifest.json'),
     JSON.stringify({
-      'index.html': { file: script, dynamicImports: ['lazy'] },
+      'index.html': {
+        file: script,
+        dynamicImports: ['lazy'],
+        assets: ['assets/core-abcdefgh.wasm']
+      },
       'lazy': { file: 'assets/lazy-abcdefgh.js' }
     } as const)
   );
@@ -24,6 +28,7 @@ async function createBuild(input: string, script: string): Promise<void> {
   await writeFile(join(input, 'catalog.json'), '[]');
   await writeFile(join(input, script), 'export const original = true;');
   await writeFile(join(input, 'assets/lazy-abcdefgh.js'), 'export const lazy = true;');
+  await writeFile(join(input, 'assets/core-abcdefgh.wasm'), 'wasm-bytes');
 }
 
 test('stages only approved files and removes stale URLs on replacement', async () => {
@@ -49,6 +54,7 @@ test('stages only approved files and removes stale URLs on replacement', async (
     expect(gunzipSync(await readFile(join(output, 'gzip', oldScript)))).toEqual(original);
     expect(brotliDecompressSync(await readFile(join(output, 'br', oldScript)))).toEqual(original);
     const manifest = await readFile(join(output, 'manifest.json'), 'utf8');
+    expect(manifest).toContain('"assets/core-abcdefgh.wasm":{"mime":"application/wasm"');
     for (const file of [
       '.env',
       '.assetsignore',

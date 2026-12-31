@@ -4,8 +4,33 @@
  * Communicates strictly via typed runtime messages and never reads bearer tokens.
  */
 
+import type { DeepReadonly } from 'ts-essentials';
+
 import type { ContentEmoteStatus, ExtensionRequest, ExtensionResponse } from '../shared/types.ts';
-import { parseSevenTvEmoteUrl } from '../shared/validation.ts';
+
+const SEVENTV_HEX_ID_PATTERN = /^[0-9a-fA-F]{24}$/u;
+const SEVENTV_ALNUM_ID_PATTERN = /^[0-9a-zA-Z]{26}$/u;
+const SEVENTV_EMOTE_PATH_PATTERN = /^\/emotes\/(?<emoteId>[0-9a-zA-Z]{24,26})(?:\/.*)?$/u;
+
+function parseSevenTvEmoteUrl(rawUrl: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' || parsed.hostname !== '7tv.app') {
+    return null;
+  }
+  const emoteId = SEVENTV_EMOTE_PATH_PATTERN.exec(parsed.pathname)?.groups?.['emoteId'];
+  if (
+    emoteId === undefined
+    || (!SEVENTV_HEX_ID_PATTERN.test(emoteId) && !SEVENTV_ALNUM_ID_PATTERN.test(emoteId))
+  ) {
+    return null;
+  }
+  return emoteId;
+}
 
 const HOST_ATTRIBUTE = 'data-botge-extension-root' as const;
 
@@ -74,19 +99,16 @@ const SHADOW_STYLES = `
 ` as const;
 
 /** Environment dependencies injected into {@link mountSevenTvIntegration}. */
-export type SevenTvMountEnv = Readonly<{
-  doc: Readonly<
-    Pick<
-      Document,
-      | 'body'
-      | 'createElement'
-      | 'querySelectorAll'
-      | 'addEventListener'
-      | 'removeEventListener'
-      | 'visibilityState'
-    >
-  >;
-  win: Readonly<Pick<Window, 'location' | 'addEventListener' | 'removeEventListener'>>;
+export type SevenTvMountEnv = DeepReadonly<{
+  doc: Pick<
+    Document,
+    | 'createElement'
+    | 'querySelectorAll'
+    | 'addEventListener'
+    | 'removeEventListener'
+    | 'visibilityState'
+  > & { body: Pick<HTMLElement, 'append'> };
+  win: Pick<Window, 'location' | 'addEventListener' | 'removeEventListener'>;
   sendMessage: (request: ExtensionRequest) => Promise<ExtensionResponse>;
   subscribeInvalidation?: (onInvalidate: () => void) => () => void;
 }>;
@@ -282,7 +304,9 @@ export function mountSevenTvIntegration(env: SevenTvMountEnv): SevenTvMountHandl
     }
     void syncRoute();
   });
-  observer.observe(env.doc.body, { childList: true, subtree: true });
+  for (const bodyNode of env.doc.querySelectorAll('body')) {
+    observer.observe(bodyNode, { childList: true, subtree: true });
+  }
 
   void syncRoute();
 

@@ -16,7 +16,6 @@ import {
   revokeAccessToken
 } from '../shared/oauth.ts';
 import type {
-  ApiErrorKind,
   AuthMode,
   CatalogPage,
   ContentEmoteStatus,
@@ -33,6 +32,7 @@ import {
   isValidSevenTvId,
   normalizeServerUrl
 } from '../shared/validation.ts';
+import { ensureWasmReady, WasmAuthSession, WasmCatalogSyncState } from '../shared/wasm-core.ts';
 import type { BackgroundPorts } from './ports.ts';
 
 const MANUAL_TOKEN_EXPIRY = Number.MAX_SAFE_INTEGER;
@@ -83,7 +83,8 @@ export class BackgroundController {
   private lastError: string | null = null;
   private activeRefresh: Promise<OAuthTokens> | null = null;
   private activeSignIn: Promise<ExtensionResponse> | null = null;
-  private sessionEpoch = 0;
+  private authSession: WasmAuthSession | null = null;
+  private catalogSync: WasmCatalogSyncState | null = null;
 
   /**
    * Creates a controller bound to injectable extension ports.
@@ -103,6 +104,7 @@ export class BackgroundController {
    */
   public async handleMessage(request: ExtensionRequest): Promise<ExtensionResponse> {
     try {
+      await ensureWasmReady();
       switch (request.type) {
         case 'getState': {
           return { ok: true, type: 'getState', state: await this.buildPublicState(true) };
@@ -164,6 +166,16 @@ export class BackgroundController {
     }
   }
 
+  private getAuthSession(): WasmAuthSession {
+    this.authSession ??= new WasmAuthSession(30n);
+    return this.authSession;
+  }
+
+  private getCatalogSync(): WasmCatalogSyncState {
+    this.catalogSync ??= new WasmCatalogSyncState();
+    return this.catalogSync;
+  }
+
   private async hydrateGuildsIfEmpty(): Promise<void> {
     if (this.guilds.length === 0) {
       this.guilds = await this.ports.storage.loadCachedGuilds();
@@ -173,6 +185,7 @@ export class BackgroundController {
   private async clearGuildCache(): Promise<void> {
     this.guilds = [];
     this.catalogCache.clear();
+    this.getCatalogSync().begin_catalog_load();
     await this.ports.storage.saveCachedGuilds([]);
   }
 
@@ -240,7 +253,14 @@ export class BackgroundController {
             {}
           : { tokenEndpoint: this.ports.discordTokenEndpoint })
         });
-        this.sessionEpoch += 1;
+        this.getAuthSession().sign_in(
+          JSON.stringify({
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+            expiresAt: tokens.expiresAt,
+            scope: tokens.scope
+          })
+        );
         await this.ports.storage.saveTokens(tokens);
         await this.clearGuildCache();
         this.lastError = null;
@@ -258,7 +278,7 @@ export class BackgroundController {
   }
 
   private async handleSignOut(): Promise<ExtensionResponse> {
-    this.sessionEpoch += 1;
+    this.getAuthSession().sign_out();
     const settings = await this.ports.storage.loadSettings();
     const tokens = await this.ports.storage.loadTokens();
     if (tokens !== null && tokens.scope !== MANUAL_TOKEN_SCOPE && settings.clientId.length > 0) {
@@ -286,13 +306,14 @@ export class BackgroundController {
     if (!isValidBearerToken(trimmed)) {
       throw new BotgeApiError('invalid_input', 'Enter a valid bearer access token.');
     }
-    this.sessionEpoch += 1;
-    await this.ports.storage.saveTokens({
+    const manualTokens: OAuthTokens = {
       accessToken: trimmed,
       refreshToken: null,
       expiresAt: MANUAL_TOKEN_EXPIRY,
       scope: MANUAL_TOKEN_SCOPE
-    });
+    };
+    this.getAuthSession().sign_in(JSON.stringify(manualTokens));
+    await this.ports.storage.saveTokens(manualTokens);
     await this.clearGuildCache();
     this.lastError = null;
     return { ok: true, type: 'setManualToken', state: await this.buildPublicState(true) };
@@ -310,9 +331,11 @@ export class BackgroundController {
 
   private async handleReadCatalog(requestedGuildId?: string): Promise<ExtensionResponse> {
     const guildId = await this.requireGuildId(requestedGuildId);
+    const loadEpoch = this.getCatalogSync().begin_catalog_load();
     const catalog = await this.withAuthorizedApi(async (client, token): Promise<CatalogPage> =>
       client.readCatalog(token, guildId)
     );
+    this.getCatalogSync().mark_catalog_loaded(loadEpoch);
     this.catalogCache.set(guildId, {
       canManageEmotes: catalog.canManageEmotes,
       emoteIds: collectCatalogEmoteIds(catalog),
@@ -589,7 +612,8 @@ export class BackgroundController {
     if (this.activeRefresh !== null) {
       return this.activeRefresh;
     }
-    const epoch = this.sessionEpoch;
+    const session = this.getAuthSession();
+    const { epoch } = session;
     const refreshPromise = (async (): Promise<OAuthTokens> => {
       try {
         const renewed = await refreshAccessToken({
@@ -601,13 +625,15 @@ export class BackgroundController {
             {}
           : { tokenEndpoint: this.ports.discordTokenEndpoint })
         });
-        if (epoch !== this.sessionEpoch) {
+        if (epoch !== session.epoch) {
           throw new BotgeApiError('oauth_expired', 'Signed out while refreshing session.');
         }
+        session.sign_in(JSON.stringify(renewed));
         await this.ports.storage.saveTokens(renewed);
         return renewed;
       } catch (error) {
-        if (epoch === this.sessionEpoch) {
+        if (epoch === session.epoch) {
+          session.sign_out();
           await this.ports.storage.clearTokens();
           await this.clearGuildCache();
           this.lastError = 'Session expired. Please sign in again.';
@@ -702,20 +728,5 @@ export function parseExtensionRequest(raw: unknown): ExtensionRequest | null {
 
 /**
  * Type guard verifying an error code is safe to log or propagate.
- *
- * @param value - Candidate error kind string.
- * @returns `true` if `value` is a recognized {@link ApiErrorKind}.
  */
-export function isApiErrorKind(value: string): value is ApiErrorKind {
-  return (
-    value === 'oauth_expired'
-    || value === 'invalid_input'
-    || value === 'forbidden'
-    || value === 'not_found'
-    || value === 'conflict'
-    || value === 'rate_limited'
-    || value === 'unavailable'
-    || value === 'network'
-    || value === 'malformed'
-  );
-}
+export { isApiErrorKind } from '../shared/runtime.ts';

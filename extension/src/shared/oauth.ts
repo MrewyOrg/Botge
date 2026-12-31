@@ -4,6 +4,17 @@
 
 import { BotgeApiError } from './api.ts';
 import type { OAuthTokens } from './types.ts';
+import {
+  buildDiscordAuthorizeUrlWasm,
+  buildRefreshFormWasm,
+  buildRevokeFormWasm,
+  buildTokenExchangeFormWasm,
+  constantTimeEqualWasm,
+  isTokenExpiringWasm,
+  parseDiscordTokenResponseWasm,
+  toBase64UrlWasm,
+  validateOAuthCallbackWasm
+} from './wasm-core.ts';
 
 /** Discord OAuth2 authorization endpoint URL. */
 const DISCORD_AUTHORIZE_URL = 'https://discord.com/oauth2/authorize' as const;
@@ -12,23 +23,17 @@ const DISCORD_TOKEN_URL = 'https://discord.com/api/v10/oauth2/token' as const;
 /** Discord OAuth2 token revocation endpoint URL. */
 const DISCORD_REVOKE_URL = 'https://discord.com/api/v10/oauth2/token/revoke' as const;
 /** Minimum Discord OAuth2 scope requested by Botge companion clients. */
-const DISCORD_OAUTH_SCOPE = 'identify' as const;
 /** Early renewal window (seconds) before access token expiration. */
 const TOKEN_REFRESH_MARGIN_SECS = 30 as const;
 
-const MAX_EXPIRES_IN_SECS = 365 * 24 * 60 * 60;
 const OAUTH_TIMEOUT_MS = 20_000 as const;
 
 /** PKCE S256 verifier, challenge, and CSRF `state` values for a single authorization flow. */
 export type PkcePair = Readonly<{ verifier: string; challenge: string; state: string }>;
 
 /** Subset of Web Crypto API used for PKCE generation (injectable for unit tests). */
-export type CryptoLike = Readonly<{
-  getRandomValues: (array: Readonly<Uint8Array<ArrayBuffer>>) => Uint8Array<ArrayBuffer>;
-  subtle: Readonly<{
-    digest: (algorithm: string, data: Readonly<BufferSource>) => Promise<ArrayBuffer>;
-  }>;
-}>;
+export type CryptoLike = Readonly<Pick<Crypto, 'getRandomValues'>>
+  & Readonly<{ subtle: Readonly<Pick<SubtleCrypto, 'digest'>> }>;
 
 /** Fetch init options used by OAuth and Botge API calls. */
 type FetchInit = Readonly<{
@@ -49,11 +54,7 @@ export type FetchLike = (input: string, init?: FetchInit) => Promise<Response>;
  * @returns URL-safe base64 string without trailing `=` padding.
  */
 export function toBase64Url(bytes: ArrayLike<number>): string {
-  let binary = '';
-  for (const byte of Array.from(bytes)) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '');
+  return toBase64UrlWasm(bytes);
 }
 
 /**
@@ -99,16 +100,7 @@ export async function generatePkcePair(
  * @returns `true` when both strings have identical length and code units.
  */
 export function constantTimeEqual(left: string, right: string): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  let mismatch = false;
-  for (let index = 0; index < left.length; index += 1) {
-    if (left.charCodeAt(index) !== right.charCodeAt(index)) {
-      mismatch = true;
-    }
-  }
-  return !mismatch;
+  return constantTimeEqualWasm(left, right);
 }
 
 /**
@@ -124,7 +116,7 @@ export function isTokenExpiring(
   nowSecs: number,
   marginSecs: number = TOKEN_REFRESH_MARGIN_SECS
 ): boolean {
-  return tokens.expiresAt - nowSecs <= marginSecs;
+  return isTokenExpiringWasm(tokens.expiresAt, nowSecs, marginSecs);
 }
 
 /**
@@ -142,15 +134,13 @@ export function buildDiscordAuthorizeUrl(
   pkce: PkcePair,
   authorizeEndpoint: string = DISCORD_AUTHORIZE_URL
 ): string {
-  const url = new URL(authorizeEndpoint);
-  url.searchParams.set('response_type', 'code');
-  url.searchParams.set('client_id', clientId);
-  url.searchParams.set('scope', DISCORD_OAUTH_SCOPE);
-  url.searchParams.set('redirect_uri', redirectUri);
-  url.searchParams.set('code_challenge', pkce.challenge);
-  url.searchParams.set('code_challenge_method', 'S256');
-  url.searchParams.set('state', pkce.state);
-  return url.toString();
+  return buildDiscordAuthorizeUrlWasm(
+    authorizeEndpoint,
+    clientId,
+    redirectUri,
+    pkce.challenge,
+    pkce.state
+  );
 }
 
 /**
@@ -161,67 +151,16 @@ export function buildDiscordAuthorizeUrl(
  * @returns Extracted authorization code.
  */
 export function parseOAuthCallbackUrl(redirectUrl: string, expectedState: string): string {
-  let parsed: URL;
-  try {
-    parsed = new URL(redirectUrl);
-  } catch (error) {
-    throw new Error('Discord returned an invalid redirect URL.', { cause: error });
-  }
-  const errorParam = parsed.searchParams.get('error');
-  if (errorParam !== null && errorParam.length > 0) {
-    const description = parsed.searchParams.get('error_description');
-    const detail = description !== null && description.length > 0 ? `: ${description}` : '';
-    throw new Error(`Discord authorization was denied (${errorParam}${detail}).`);
-  }
-  const returnedState = parsed.searchParams.get('state');
-  if (returnedState === null || !constantTimeEqual(returnedState, expectedState)) {
-    throw new Error('OAuth state mismatch. Please retry signing in with Discord.');
-  }
-  const code = parsed.searchParams.get('code');
-  if (code === null || code.length === 0 || code.length > 512) {
-    throw new Error('Discord redirect URL did not include a valid authorization code.');
-  }
-  return code;
-}
-
-function parseTokenPayload(raw: unknown, nowSecs: number): OAuthTokens {
-  if (typeof raw !== 'object' || raw === null) {
-    throw new BotgeApiError('malformed', 'Discord token response was malformed.');
-  }
-  const record: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(raw));
-  const accessToken = record['access_token'];
-  const refreshToken = record['refresh_token'];
-  const expiresIn = record['expires_in'];
-  const { scope } = record;
-  if (typeof accessToken !== 'string' || accessToken.length === 0) {
-    throw new BotgeApiError('malformed', 'Discord token response omitted access_token.');
-  }
-  if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
-    throw new BotgeApiError('malformed', 'Discord token response omitted a valid expires_in.');
-  }
-  if (refreshToken !== undefined && refreshToken !== null && typeof refreshToken !== 'string') {
-    throw new BotgeApiError(
-      'malformed',
-      'Discord token response included an invalid refresh_token.'
-    );
-  }
-  const clampedLifetime = Math.min(Math.floor(expiresIn), MAX_EXPIRES_IN_SECS);
-  const parsedScope = typeof scope === 'string' && scope.length > 0 ? scope : DISCORD_OAUTH_SCOPE;
-  return {
-    accessToken,
-    refreshToken: typeof refreshToken === 'string' && refreshToken.length > 0 ? refreshToken : null,
-    expiresAt: nowSecs + clampedLifetime,
-    scope: parsedScope
-  };
+  return validateOAuthCallbackWasm(redirectUrl, expectedState);
 }
 
 async function requestDiscordTokens(
-  params: Readonly<Record<string, string>>,
+  pairs: readonly (readonly [string, string])[],
   nowSecs: number,
   fetchFn: FetchLike,
   tokenEndpoint: string
 ): Promise<OAuthTokens> {
-  const body = new URLSearchParams(Object.entries(params));
+  const body = new URLSearchParams(pairs.map(([k, v]): [string, string] => [k, v]));
   let response: Response;
   try {
     response = await fetchFn(tokenEndpoint, {
@@ -237,20 +176,12 @@ async function requestDiscordTokens(
   } catch (error) {
     throw new BotgeApiError('network', 'Could not reach Discord OAuth.', { cause: error });
   }
-  if (!response.ok) {
-    const kind =
-      response.status >= 500 ? 'unavailable'
-      : response.status === 429 ? 'rate_limited'
-      : 'oauth_expired';
-    throw new BotgeApiError(kind, `Discord token request failed (HTTP ${response.status}).`);
+  const bodyText = await response.text();
+  const parsed = parseDiscordTokenResponseWasm(response.status, bodyText, nowSecs);
+  if (!parsed.ok) {
+    throw new BotgeApiError(parsed.kind, parsed.message);
   }
-  let json: unknown;
-  try {
-    json = await response.json();
-  } catch (error) {
-    throw new BotgeApiError('malformed', 'Discord returned malformed JSON.', { cause: error });
-  }
-  return parseTokenPayload(json, nowSecs);
+  return parsed.tokens;
 }
 
 /**
@@ -271,13 +202,12 @@ export async function exchangeAuthorizationCode(
   }>
 ): Promise<OAuthTokens> {
   return requestDiscordTokens(
-    {
-      client_id: options.clientId,
-      grant_type: 'authorization_code',
-      code: options.code,
-      redirect_uri: options.redirectUri,
-      code_verifier: options.verifier
-    },
+    buildTokenExchangeFormWasm(
+      options.clientId,
+      options.code,
+      options.redirectUri,
+      options.verifier
+    ),
     options.nowSecs,
     options.fetchFn ?? globalThis.fetch,
     options.tokenEndpoint ?? DISCORD_TOKEN_URL
@@ -300,11 +230,7 @@ export async function refreshAccessToken(
   }>
 ): Promise<OAuthTokens> {
   return requestDiscordTokens(
-    {
-      client_id: options.clientId,
-      grant_type: 'refresh_token',
-      refresh_token: options.refreshToken
-    },
+    buildRefreshFormWasm(options.clientId, options.refreshToken),
     options.nowSecs,
     options.fetchFn ?? globalThis.fetch,
     options.tokenEndpoint ?? DISCORD_TOKEN_URL
@@ -325,10 +251,8 @@ export async function revokeAccessToken(
   }>
 ): Promise<void> {
   const fetchFn = options.fetchFn ?? globalThis.fetch;
-  const body = new URLSearchParams([
-    ['client_id', options.clientId],
-    ['token', options.token]
-  ]);
+  const pairs = buildRevokeFormWasm(options.clientId, options.token);
+  const body = new URLSearchParams(pairs.map(([k, v]): [string, string] => [k, v]));
   await fetchFn(options.revokeEndpoint ?? DISCORD_REVOKE_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

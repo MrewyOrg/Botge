@@ -30,7 +30,7 @@ const EXTENSION_NAME = 'Botge for Chrome' as const;
 const EXTENSION_DESCRIPTION =
   'Browse your Discord server Botge catalog and add 7TV emotes directly from 7tv.app.' as const;
 const ICON_PATH = 'icons/icon-128.png' as const;
-const CSP_POLICY = "script-src 'self'; object-src 'none'" as const;
+const CSP_POLICY = "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'" as const;
 
 /**
  * Builds the least-privilege Chrome Manifest V3 descriptor for a given semver version string.

@@ -23,7 +23,7 @@ test('buildManifest emits a least-privilege Chrome MV3 manifest', () => {
     { matches: ['https://7tv.app/*'], js: ['content-seventv.js'], run_at: 'document_idle' }
   ]);
   expect(manifest.content_security_policy.extension_pages).toBe(
-    "script-src 'self'; object-src 'none'"
+    "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'"
   );
   expect(manifest.options_page).toBe('options.html');
   expect(manifest.action.default_popup).toBe('popup.html');

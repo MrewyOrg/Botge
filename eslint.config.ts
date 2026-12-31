@@ -20,6 +20,7 @@ const globalConfig: readonly Readonly<Config>[] = defineConfig([
       'docs/dist/',
       'docs/.astro/',
       'target/',
+      'crates/botge-client-wasm/pkg/',
       'coverage/',
       '.agents/references/cache/',
       '**/.lake/',

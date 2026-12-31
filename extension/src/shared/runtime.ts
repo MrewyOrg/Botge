@@ -2,22 +2,41 @@
  * Shared Chrome runtime messaging helper with strict response validation (zero unsafe casts).
  */
 
-import { isApiErrorKind } from '../background/controller.ts';
 import type {
+  AddEmoteResponse,
+  ApiErrorKind,
   AuthMode,
+  CatalogEmote,
+  CatalogPage,
   ContentEmoteStatus,
+  DiscoveryPage,
   ExtensionPublicState,
   ExtensionRequest,
   ExtensionResponse,
+  GuildsResponse,
+  RemoveEmoteResponse,
   SharedGuild
 } from './types.ts';
-import {
-  parseAddEmoteResponse,
-  parseCatalogPage,
-  parseGuildsResponse,
-  parseRemoveEmoteResponse,
-  parseSevenTvPage
-} from './validation.ts';
+
+/**
+ * Type guard verifying an error code is safe to log or propagate.
+ *
+ * @param value - Candidate error kind string.
+ * @returns `true` if `value` is a recognized {@link ApiErrorKind}.
+ */
+export function isApiErrorKind(value: string): value is ApiErrorKind {
+  return (
+    value === 'oauth_expired'
+    || value === 'invalid_input'
+    || value === 'forbidden'
+    || value === 'not_found'
+    || value === 'conflict'
+    || value === 'rate_limited'
+    || value === 'unavailable'
+    || value === 'network'
+    || value === 'malformed'
+  );
+}
 
 function asRecord(value: unknown): Readonly<Record<string, unknown>> | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -35,12 +54,111 @@ function parseSharedGuildOrNull(raw: unknown): SharedGuild | null {
   if (
     typeof id !== 'string'
     || typeof name !== 'string'
-    || (icon !== null && typeof icon !== 'string')
+    || (icon !== null && icon !== undefined && typeof icon !== 'string')
     || typeof administrator !== 'boolean'
   ) {
     return null;
   }
-  return { id, name, icon, administrator };
+  return { id, name, icon: typeof icon === 'string' ? icon : null, administrator };
+}
+
+function parseGuildList(raw: unknown): GuildsResponse {
+  const record = asRecord(raw);
+  const guildsRaw = record?.['guilds'];
+  if (!Array.isArray(guildsRaw)) {
+    throw new Error('Malformed Botge guilds response.');
+  }
+  const guilds: SharedGuild[] = [];
+  for (const item of guildsRaw) {
+    const guild = parseSharedGuildOrNull(item);
+    if (guild === null) {
+      throw new Error('Malformed guild entry.');
+    }
+    guilds.push(guild);
+  }
+  return { guilds };
+}
+
+function parseStringList(raw: unknown): readonly string[] | null {
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      return null;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+function parseCatalogEntry(raw: unknown): CatalogEmote {
+  const record = asRecord(raw);
+  if (record === null) {
+    throw new Error('Malformed emote entry.');
+  }
+  const { name, source, image, animated, overlaying, added, preview, sevenTVId, composeToken } =
+    record;
+  const tags = parseStringList(record['tags']) ?? ([] as const);
+  if (
+    typeof name !== 'string'
+    || typeof source !== 'string'
+    || typeof image !== 'string'
+    || typeof animated !== 'boolean'
+    || typeof overlaying !== 'boolean'
+  ) {
+    throw new Error('Malformed emote fields.');
+  }
+  return {
+    name,
+    source,
+    image,
+    ...(typeof preview === 'string' ? { preview } : {}),
+    animated,
+    overlaying,
+    tags: [...tags],
+    added: typeof added === 'boolean' ? added : false,
+    ...(typeof sevenTVId === 'string' ? { sevenTVId } : {}),
+    ...(typeof composeToken === 'string' ? { composeToken } : {})
+  };
+}
+
+function parseCatalogPayload(raw: unknown): CatalogPage {
+  const record = asRecord(raw);
+  if (record === null) {
+    throw new Error('Malformed catalog response.');
+  }
+  const { message, emotes, canManageEmotes, canComposeDiscovery } = record;
+  if (
+    typeof message !== 'string'
+    || !Array.isArray(emotes)
+    || typeof canManageEmotes !== 'boolean'
+    || typeof canComposeDiscovery !== 'boolean'
+  ) {
+    throw new Error('Malformed catalog fields.');
+  }
+  return { message, emotes: emotes.map(parseCatalogEntry), canManageEmotes, canComposeDiscovery };
+}
+
+function parseAddPayload(raw: unknown): AddEmoteResponse {
+  const record = asRecord(raw);
+  const message = record?.['message'];
+  const added = record?.['added'];
+  if (typeof message !== 'string' || typeof added !== 'boolean') {
+    throw new Error('Malformed add-emote response.');
+  }
+  return { message, added };
+}
+
+function parseRemovePayload(raw: unknown): RemoveEmoteResponse {
+  const record = asRecord(raw);
+  const message = record?.['message'];
+  const removed = record?.['removed'];
+  if (typeof message !== 'string' || typeof removed !== 'boolean') {
+    throw new Error('Malformed remove-emote response.');
+  }
+  return { message, removed };
 }
 
 function parseAuthMode(value: unknown): AuthMode | null {
@@ -154,6 +272,23 @@ function parseDiscoveryList(rawItems: readonly unknown[]): MutableDiscoveryEmote
   return result;
 }
 
+function parseSevenTvFallback(raw: unknown): DiscoveryPage {
+  const root = asRecord(raw);
+  const data = root === null ? null : asRecord(root['data']);
+  const emotesObj = data === null ? null : asRecord(data['emotes']);
+  const search = emotesObj === null ? null : asRecord(emotesObj['search']);
+  if (
+    search === null
+    || typeof search['pageCount'] !== 'number'
+    || !Number.isInteger(search['pageCount'])
+    || search['pageCount'] < 0
+    || !Array.isArray(search['items'])
+  ) {
+    throw new Error('Malformed 7TV response.');
+  }
+  return { pageCount: search['pageCount'], emotes: parseDiscoveryList(search['items']) };
+}
+
 /**
  * Validates an untrusted response returned by `chrome.runtime.sendMessage`.
  *
@@ -194,13 +329,13 @@ export function parseExtensionResponse(raw: unknown): ExtensionResponse {
   }
   try {
     if (type === 'listGuilds') {
-      return { ok: true, type, guilds: parseGuildsResponse({ guilds: record['guilds'] }).guilds };
+      return { ok: true, type, guilds: parseGuildList({ guilds: record['guilds'] }).guilds };
     }
     if (type === 'readCatalog' && typeof record['guildId'] === 'string') {
       return {
         ok: true,
         type,
-        catalog: parseCatalogPage(record['catalog']),
+        catalog: parseCatalogPayload(record['catalog']),
         guildId: record['guildId']
       };
     }
@@ -217,13 +352,13 @@ export function parseExtensionResponse(raw: unknown): ExtensionResponse {
           page: { pageCount: pageRaw['pageCount'], emotes: parseDiscoveryList(pageRaw['emotes']) }
         };
       }
-      return { ok: true, type, page: parseSevenTvPage(record['page']) };
+      return { ok: true, type, page: parseSevenTvFallback(record['page']) };
     }
     if (type === 'addEmote' && typeof record['guildId'] === 'string') {
       return {
         ok: true,
         type,
-        result: parseAddEmoteResponse(record['result']),
+        result: parseAddPayload(record['result']),
         guildId: record['guildId']
       };
     }
@@ -231,7 +366,7 @@ export function parseExtensionResponse(raw: unknown): ExtensionResponse {
       return {
         ok: true,
         type,
-        result: parseRemoveEmoteResponse(record['result']),
+        result: parseRemovePayload(record['result']),
         guildId: record['guildId']
       };
     }

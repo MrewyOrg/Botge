@@ -2,49 +2,11 @@
 
 import type { DeepReadonly, MarkRequired } from 'ts-essentials';
 
-import { type BrowserEmote, parseEmoteTags, tagTerms } from './catalog.ts';
-import { isSevenTVEmoteId } from './seventv-id.ts';
-import { isRecord } from '../validation.ts';
+import type { BrowserEmote } from './catalog.ts';
+import { buildDiscoveryRequestWasm, parseDiscoveryPageWasm } from '../wasm-core.ts';
 
 /** Public 7TV rankings supported by the discovery browser. */
 export type DiscoveryMode = 'trending' | 'top';
-
-const PAGE_SIZE = 24 as const;
-const SEARCH = `
-  query Discover($query: String, $page: Int!, $perPage: Int!, $sort: Sort!, $filters: Filters, $tags: Tags) {
-    emotes {
-      search(query: $query, page: $page, perPage: $perPage, sort: $sort, filters: $filters, tags: $tags) {
-        pageCount
-        items {
-          id
-          defaultName
-          tags
-          flags { animated nsfw private publicListed defaultZeroWidth }
-          images { url }
-        }
-      }
-    }
-  }
-` as const;
-
-/** Catalog tiles prefer 2x; the preview dialog prefers the largest published scale. */
-const TILE_SIZES = ['2x', '1x', '3x', '4x'] as const;
-const PREVIEW_SIZES = ['4x', '3x', '2x', '1x'] as const;
-
-function imagePath(
-  images: readonly unknown[],
-  id: string,
-  sizes: readonly string[]
-): string | undefined {
-  for (const size of sizes) {
-    for (const format of ['webp', 'avif', 'png', 'gif'] as const) {
-      const path = `/emote/${id}/${size}.${format}`;
-      if (images.some((image) => isRecord(image) && image['url'] === `https://cdn.7tv.app${path}`))
-        return path;
-    }
-  }
-  return undefined;
-}
 
 /**
  * Validates a discovery page and discards unsafe or malformed emote entries.
@@ -62,58 +24,7 @@ export function parseDiscoveryPage(
   data: unknown,
   embedded: boolean
 ): DeepReadonly<{ emotes: readonly MarkRequired<BrowserEmote, 'sevenTVId'>[]; pageCount: number }> {
-  const root = isRecord(data) && !Object.hasOwn(data, 'errors') ? data['data'] : undefined;
-  const emotes = isRecord(root) ? root['emotes'] : undefined;
-  const page = isRecord(emotes) ? emotes['search'] : undefined;
-  const pageCount = isRecord(page) ? page['pageCount'] : undefined;
-  if (
-    !isRecord(page)
-    || !Array.isArray(page['items'])
-    || typeof pageCount !== 'number'
-    || !Number.isSafeInteger(pageCount)
-    || pageCount < 0
-  )
-    throw new Error('Invalid 7TV discovery response.');
-
-  const entries = page['items'].flatMap((item: unknown) => {
-    if (!isRecord(item)) return [];
-    const { id, defaultName, flags, images, tags } = item;
-    if (
-      !isSevenTVEmoteId(id)
-      || typeof defaultName !== 'string'
-      || defaultName.trim() === ''
-      || Array.from(defaultName).length > 80
-      || /\p{Cc}/u.test(defaultName)
-      || !isRecord(flags)
-      || flags['nsfw'] !== false
-      || flags['private'] !== false
-      || flags['publicListed'] !== true
-      || typeof flags['animated'] !== 'boolean'
-      || !Array.isArray(images)
-    )
-      return [];
-
-    const path = imagePath(images, id, TILE_SIZES);
-    if (path === undefined) return [];
-    const preview = imagePath(images, id, PREVIEW_SIZES);
-    const origin = embedded ? '/7tv-cdn' : 'https://cdn.7tv.app';
-    return [
-      {
-        name: defaultName,
-        source: '7TV',
-        image: origin + path,
-        ...(preview !== undefined && preview !== path ? { preview: origin + preview } : {}),
-        animated: flags['animated'],
-        sevenTVId: id,
-        ...(typeof flags['defaultZeroWidth'] === 'boolean' ?
-          { overlaying: flags['defaultZeroWidth'] }
-        : {}),
-        ...(Array.isArray(tags) ? { tags: parseEmoteTags(tags) } : {})
-      }
-    ];
-  });
-
-  return { emotes: entries, pageCount };
+  return parseDiscoveryPageWasm(data, embedded);
 }
 
 /**
@@ -145,29 +56,31 @@ export async function fetchDiscoveryPage(
   overlay = '',
   tags = ''
 ): Promise<ReturnType<typeof parseDiscoveryPage>> {
-  const terms = tagTerms(tags);
+  const payload = buildDiscoveryRequestWasm(mode, page, query, motion, overlay, tags);
+  const { query: gqlQuery, variables } = payload;
+  const raw = JSON.stringify({
+    query: gqlQuery,
+    variables: {
+      query: query.trim(),
+      page,
+      perPage: 24,
+      sort: {
+        sortBy: mode === 'trending' ? 'TRENDING_WEEKLY' : 'TOP_ALL_TIME',
+        order: 'DESCENDING'
+      },
+      filters: {
+        nsfw: false,
+        animated: motion === '' ? undefined : motion === 'animated',
+        defaultZeroWidth: overlay === '' ? undefined : overlay === 'overlaying'
+      },
+      tags: variables['tags'] ?? undefined
+    }
+  });
   // Discord's embedded browser reaches 7TV through the Activity URL mapping.
   const response = await fetch(embedded ? '/7tv-api/v4/gql' : 'https://7tv.io/v4/gql', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      query: SEARCH,
-      variables: {
-        query: query.trim(),
-        page,
-        perPage: PAGE_SIZE,
-        sort: {
-          sortBy: mode === 'trending' ? 'TRENDING_WEEKLY' : 'TOP_ALL_TIME',
-          order: 'DESCENDING'
-        },
-        filters: {
-          nsfw: false,
-          animated: motion === '' ? undefined : motion === 'animated',
-          defaultZeroWidth: overlay === '' ? undefined : overlay === 'overlaying'
-        },
-        tags: terms.length > 0 ? { match: 'ALL', tags: terms } : undefined
-      }
-    }),
+    body: raw,
     signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)])
   });
   if (!response.ok) throw new Error('7TV discovery request failed.');

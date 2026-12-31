@@ -1,12 +1,7 @@
 /* Keeps a ticketed WebSocket open so the server catalog reloads when Botge reports a change. */
 
 import { isRecord } from '../validation.ts';
-
-/**
- * Reconnect delays in milliseconds: one second, doubling up to thirty, as in the iOS, macOS and
- * Windows apps. The last one repeats until a connection succeeds.
- */
-const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000] as const;
+import { unwrapWatchEffects, WasmWatchReducer } from '../wasm-core.ts';
 
 /** Inputs for {@link watchCatalog}. */
 export type CatalogWatchOptions = {
@@ -18,101 +13,119 @@ export type CatalogWatchOptions = {
   readonly socketUrl?: string;
 };
 
-/** Reads the `type` of a watch frame, or `undefined` when the frame is not a JSON object. */
-function messageType(data: unknown): unknown {
-  if (typeof data !== 'string') return undefined;
+/** Stops a running watch. */
+export type CatalogWatch = { readonly stop: () => void };
+
+function parseWatchInput(data: unknown): string {
+  if (typeof data !== 'string') return JSON.stringify({ type: 'malformed_frame' });
   let message: unknown;
   try {
     message = JSON.parse(data);
   } catch {
-    return undefined;
+    return JSON.stringify({ type: 'malformed_frame' });
   }
-  return isRecord(message) ? message['type'] : undefined;
+  if (!isRecord(message)) return JSON.stringify({ type: 'malformed_frame' });
+  switch (message['type']) {
+    case 'watching':
+      return JSON.stringify({ type: 'frame_watching' });
+    case 'changed':
+      return JSON.stringify({ type: 'frame_changed' });
+    case 'error':
+      return JSON.stringify({
+        type: 'frame_error',
+        message: typeof message['message'] === 'string' ? message['message'] : ''
+      });
+    default:
+      return JSON.stringify({ type: 'malformed_frame' });
+  }
 }
-
-/** Stops a running watch. */
-export type CatalogWatch = { readonly stop: () => void };
 
 /**
  * Watches the server catalog and calls `onChange` whenever Botge reports that it changed.
- *
- * @remarks
- * A browser cannot attach the bearer token to a WebSocket, so each connection first obtains a
- * one-use ticket through the authenticated API and presents it in its first message. A dropped
- * connection or failed ticket request reconnects after a growing delay, and the catalog reloads
- * once after reconnecting because changes may have been missed meanwhile. Any message other than
- * `watching` or `changed`, such as Botge's `error` notice or a malformed frame, ends the
- * connection and reconnects, as the native apps do. A ticket request that Botge answers without a
- * ticket, as for a caller who is not a member, ends the watch.
  *
  * @param options - Ticket request, change callback and optional endpoint.
  * @returns A handle that stops the watch and closes its connection.
  */
 export function watchCatalog(options: CatalogWatchOptions): CatalogWatch {
   const socketUrl = options.socketUrl ?? `wss://${location.host}/botge-api/catalog/ws`;
+  const reducer = new WasmWatchReducer();
   let stopped = false;
-  let failures = 0;
-  let connectedBefore = false;
   let socket: WebSocket | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Runs `attempt` after the next delay in {@link RETRY_DELAYS_MS}. */
-  function retry(attempt: () => Promise<void>): void {
-    if (stopped) return;
-    const delay = RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)];
-    failures += 1;
+  const callbacks: { fetch?: () => void; retry?: () => void } = {};
+
+  function scheduleRetry(delayMs: number): void {
     timer = setTimeout(() => {
-      void attempt();
-    }, delay);
+      callbacks.retry?.();
+    }, delayMs);
   }
 
-  async function connect(): Promise<void> {
+  function applyEffects(rawTransition: string): void {
+    for (const eff of unwrapWatchEffects(rawTransition)) {
+      if (eff['effect'] === 'fetch_ticket') {
+        callbacks.fetch?.();
+      } else if (eff['effect'] === 'send_watch') {
+        socket?.send(JSON.stringify({ type: 'watch', ticket: eff['ticket'] }));
+      } else if (eff['effect'] === 'close_socket') {
+        const current = socket;
+        socket = undefined;
+        current?.close();
+      } else if (eff['effect'] === 'refresh_catalog') {
+        options.onChange();
+      } else if (eff['effect'] === 'schedule_retry' && typeof eff['delay_ms'] === 'number') {
+        scheduleRetry(eff['delay_ms']);
+      }
+    }
+  }
+
+  callbacks.retry = (): void => {
+    if (!stopped) applyEffects(reducer.step(JSON.stringify({ type: 'retry_timer_fired' })));
+  };
+
+  async function fetchTicket(): Promise<void> {
     let issued: unknown;
     try {
       issued = await options.watch();
     } catch {
-      retry(connect);
+      if (!stopped) applyEffects(reducer.step(JSON.stringify({ type: 'ticket_transient_error' })));
       return;
     }
     if (stopped) return;
     if (!isRecord(issued) || typeof issued['ticket'] !== 'string') {
-      stopped = true;
+      applyEffects(reducer.step(JSON.stringify({ type: 'ticket_rejected_auth' })));
       return;
     }
     const { ticket } = issued;
+    applyEffects(reducer.step(JSON.stringify({ type: 'ticket_issued', ticket })));
     const current = new WebSocket(socketUrl);
     socket = current;
     current.addEventListener('open', () => {
-      current.send(JSON.stringify({ type: 'watch', ticket }));
+      applyEffects(reducer.step(JSON.stringify({ type: 'socket_open' })));
     });
     current.addEventListener('message', (event: Readonly<Pick<MessageEvent, 'data'>>) => {
-      const type = messageType(event.data);
-      if (type === 'watching') {
-        failures = 0;
-        if (connectedBefore) options.onChange();
-        connectedBefore = true;
-      } else if (type === 'changed') {
-        options.onChange();
-      } else {
-        current.close();
-      }
+      applyEffects(reducer.step(parseWatchInput(event.data)));
     });
     current.addEventListener('close', () => {
       if (socket === current) {
         socket = undefined;
-        retry(connect);
+        applyEffects(reducer.step(JSON.stringify({ type: 'socket_closed' })));
       }
     });
   }
 
-  void connect();
+  callbacks.fetch = (): void => {
+    void fetchTicket();
+  };
+
+  applyEffects(reducer.step(JSON.stringify({ type: 'start' })));
   return {
     stop(): void {
+      if (stopped) return;
       stopped = true;
       clearTimeout(timer);
-      const current = socket;
-      socket = undefined;
-      current?.close();
+      applyEffects(reducer.step(JSON.stringify({ type: 'stop' })));
+      reducer.free();
     }
   };
 }

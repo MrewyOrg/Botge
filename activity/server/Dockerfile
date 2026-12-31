@@ -10,6 +10,7 @@ COPY tsconfig.base.json ./
 COPY activity/index.html activity/tsconfig*.json activity/vite.config.ts activity/
 COPY activity/public/ activity/public/
 COPY activity/src/ activity/src/
+COPY crates/botge-client-wasm/pkg/ crates/botge-client-wasm/pkg/
 COPY assets/botge-emoji.png assets/
 COPY activity/scripts/stage-server-site.ts activity/scripts/
 RUN --network=none VITE_ENABLE_ACTIVITY_CATALOG=true \

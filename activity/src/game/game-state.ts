@@ -2,12 +2,10 @@
 
 import type { DeepReadonly } from 'ts-essentials';
 
-import { isRecord } from '../validation.ts';
-
-const PHASES = ['lobby', 'loading', 'ready', 'round', 'reveal', 'final'] as const;
+import { limitedGuessWasm, parseGameMessageWasm } from '../wasm-core.ts';
 
 /** Where a room is in its match. */
-export type GamePhase = (typeof PHASES)[number];
+export type GamePhase = 'lobby' | 'loading' | 'ready' | 'round' | 'reveal' | 'final';
 
 /**
  * A room as every player sees it.
@@ -48,10 +46,7 @@ export function limitedGuess(
   state: Pick<GameState, 'phase' | 'hint'> | undefined,
   typed: string
 ): string {
-  if (state?.phase !== 'round' || state.hint === undefined) return typed;
-  const { length } = Array.from(state.hint);
-  const scalars = Array.from(typed);
-  return scalars.length > length ? scalars.slice(0, length).join('') : typed;
+  return limitedGuessWasm(state, typed);
 }
 
 /** A message from the room: its new state, a wrong guess, or a failure to join. */
@@ -88,70 +83,6 @@ export type GameEvents = {
  */
 export type ConnectGame = (events: GameEvents) => Promise<GameConnection>;
 
-function count(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
-function optional<T>(
-  value: unknown,
-  valid: (candidate: unknown) => candidate is T
-): value is T | undefined {
-  return value === undefined || valid(value);
-}
-
-function text(value: unknown): value is string {
-  return typeof value === 'string';
-}
-
-function parseState(value: unknown): GameState | undefined {
-  if (!isRecord(value)) return undefined;
-  const { phase, round, rounds, roundMs, players, image, remainingMs, answer, winner, points } =
-    value;
-  const { notice, hint, guesses = [] } = value;
-  const known = PHASES.find((candidate) => candidate === phase);
-  if (
-    known === undefined
-    || !count(round)
-    || !count(rounds)
-    || !count(roundMs)
-    || !Array.isArray(players)
-    || !Array.isArray(guesses)
-    || !optional(hint, text)
-    || !optional(image, text)
-    || !optional(remainingMs, count)
-    || !optional(answer, text)
-    || !optional(winner, text)
-    || !optional(points, count)
-    || !optional(notice, text)
-  )
-    return undefined;
-  const scores: { readonly id: string; readonly score: number }[] = [];
-  for (const player of players as readonly unknown[]) {
-    if (!isRecord(player) || !text(player['id']) || !count(player['score'])) return undefined;
-    scores.push({ id: player['id'], score: player['score'] });
-  }
-  const shared: { readonly id: string; readonly text: string }[] = [];
-  for (const guess of guesses as readonly unknown[]) {
-    if (!isRecord(guess) || !text(guess['id']) || !text(guess['text'])) return undefined;
-    shared.push({ id: guess['id'], text: guess['text'] });
-  }
-  return {
-    phase: known,
-    round,
-    rounds,
-    roundMs,
-    players: scores,
-    guesses: shared,
-    ...(hint === undefined ? {} : { hint }),
-    ...(image === undefined ? {} : { image }),
-    ...(remainingMs === undefined ? {} : { remainingMs }),
-    ...(answer === undefined ? {} : { answer }),
-    ...(winner === undefined ? {} : { winner }),
-    ...(points === undefined ? {} : { points }),
-    ...(notice === undefined ? {} : { notice })
-  };
-}
-
 /**
  * Validates one decoded room message.
  *
@@ -159,17 +90,5 @@ function parseState(value: unknown): GameState | undefined {
  * @returns The message, or `undefined` when its shape is not recognized.
  */
 export function parseGameMessage(value: unknown): GameMessage | undefined {
-  if (!isRecord(value)) return undefined;
-  switch (value['type']) {
-    case 'state': {
-      const state = parseState(value['state']);
-      return state === undefined ? undefined : { type: 'state', state };
-    }
-    case 'wrong':
-      return { type: 'wrong' };
-    case 'error':
-      return text(value['message']) ? { type: 'error', message: value['message'] } : undefined;
-    default:
-      return undefined;
-  }
+  return parseGameMessageWasm(value);
 }

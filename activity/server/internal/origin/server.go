@@ -12,10 +12,11 @@ import (
 	"time"
 )
 
-// contentSecurityPolicy restricts Activity HTML to the origin and inline image data.
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; " +
-	"img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
-	"form-action 'none'"
+// contentSecurityPolicy restricts Activity HTML to the origin, WebAssembly, and inline image data.
+const contentSecurityPolicy = "default-src 'self'; " +
+	"script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; " +
+	"img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; " +
+	"base-uri 'none'; form-action 'none'"
 
 // handler serves an immutable site and verifies Discord's signature on each content request.
 type handler struct {

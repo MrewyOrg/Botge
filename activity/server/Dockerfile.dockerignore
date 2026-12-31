@@ -12,6 +12,7 @@
 !activity/public/**
 !activity/src/**
 !activity/scripts/stage-server-site.ts
+!crates/botge-client-wasm/pkg/**
 !activity/server/go.mod
 !activity/server/cmd/**/*.go
 !activity/server/internal/**/*.go
