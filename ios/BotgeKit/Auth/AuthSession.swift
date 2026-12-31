@@ -1,4 +1,5 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// Owns the signed-in user's Discord tokens: login exchange, renewal, persistence and logout.
 ///
@@ -7,6 +8,8 @@ public import Foundation
 public actor AuthSession {
   /// The secret store key holding the encoded ``OAuthTokens``.
   public static let tokenKey = "discord.tokens"
+  /// Early renewal margin in seconds, matching the Activity.
+  private static let expiryMarginSeconds: UInt32 = 30
 
   /// Builds token, refresh and revoke requests.
   private let oauth: DiscordOAuth
@@ -16,16 +19,16 @@ public actor AuthSession {
   private let store: any SecretStore
   /// Current time; injected so tests control expiry.
   private let clock: @Sendable () -> Date
+  /// Core session reducer handling expiry checks and sign-out fencing.
+  private let handle: AuthSessionHandle
   /// Number of callers currently awaiting an in-flight token renewal.
   private(set) var renewalWaiters = 0
-  /// Tokens for the signed-in user, or `nil` when signed out.
-  private var tokens: OAuthTokens?
   /// The renewal in flight, shared by concurrent callers.
   private var renewal: Task<OAuthTokens, any Error>?
 
   /// Whether tokens are available, from this run or the Keychain.
   public var isSignedIn: Bool {
-    tokens != nil
+    handle.isSignedIn()
   }
 
   /// Creates a session and restores tokens saved by an earlier run, if any.
@@ -47,9 +50,11 @@ public actor AuthSession {
     self.transport = transport
     self.store = store
     self.clock = clock
-    tokens = (try? store.read(Self.tokenKey))
-      .flatMap(\.self)
-      .flatMap { try? JSONDecoder().decode(OAuthTokens.self, from: $0) }
+    handle = AuthSessionHandle(marginSecs: Self.expiryMarginSeconds)
+    let savedData = try? store.read(Self.tokenKey)
+    if let savedData, let saved = try? JSONDecoder().decode(OAuthTokens.self, from: savedData) {
+      handle.signIn(tokens: CoreBridge.ffiOAuthTokens(from: saved))
+    }
   }
 
   /// Exchanges an authorization code from the login sheet and saves the tokens.
@@ -61,7 +66,9 @@ public actor AuthSession {
   ///   ``SecretStoreError`` when the Keychain refuses the tokens.
   public func signIn(code: String, pkce: PKCE) async throws {
     let request = oauth.tokenRequest(code: code, pkce: pkce)
-    try await save(exchange(request))
+    let issued = try await exchange(request)
+    try persist(issued)
+    handle.signIn(tokens: CoreBridge.ffiOAuthTokens(from: issued))
   }
 
   /// Returns an access token that is valid for at least 30 more seconds, renewing it if needed.
@@ -70,14 +77,21 @@ public actor AuthSession {
   ///   refresh, or when the refresh token is rejected, which signs the user out; otherwise
   ///   ``LoginFailure`` when renewal fails.
   public func accessToken() async throws -> String {
-    guard let current = tokens else {
+    let nowSecs = UInt64(max(0, clock().timeIntervalSince1970))
+    switch handle.ensureValidToken(nowSecs: nowSecs) {
+    case let .ready(accessToken):
+      return accessToken
+
+    case let .startRefresh(refreshToken, epoch):
+      return try await runRenewal(refreshToken: refreshToken, epoch: epoch).accessToken
+
+    case .awaitInFlightRefresh:
+      return try await awaitRenewal().accessToken
+
+    case .needsSignIn:
+      discardStore()
       throw AuthSessionError.signedOut
     }
-
-    if !current.isExpiring(at: clock()) {
-      return current.accessToken
-    }
-    return try await renew().accessToken
   }
 
   /// Renews the tokens even if they look valid, after the API reported an expired token.
@@ -92,37 +106,19 @@ public actor AuthSession {
   ///   until the app ends; otherwise ``LoginFailure`` when renewal fails.
   @discardableResult
   public func renew() async throws -> OAuthTokens {
-    if let renewal {
-      renewalWaiters += 1
-      defer { renewalWaiters -= 1 }
-      do {
-        return try await renewal.value
-      } catch LoginFailure.rejected {
-        // The request that started the renewal signs out; waiters see the same outcome.
-        throw AuthSessionError.signedOut
-      }
-    }
-    guard let refreshToken = tokens?.refreshToken else {
-      discard()
-      throw AuthSessionError.signedOut
+    if renewal != nil {
+      return try await awaitRenewal()
     }
 
-    let request = oauth.refreshRequest(refreshToken: refreshToken)
-    let task = Task { try await exchange(request) }
-    renewal = task
-    defer { renewal = nil }
-    do {
-      let renewed = try await task.value
-      // A sign-out while the refresh ran wins; its tokens must not be stored again.
-      guard tokens?.refreshToken == refreshToken else {
-        throw AuthSessionError.signedOut
-      }
+    switch handle.forceRefresh() {
+    case let .startRefresh(refreshToken, epoch):
+      return try await runRenewal(refreshToken: refreshToken, epoch: epoch)
 
-      tokens = renewed
-      try save(renewed)
-      return renewed
-    } catch LoginFailure.rejected {
-      discard()
+    case .awaitInFlightRefresh:
+      return try await awaitRenewal()
+
+    case .ready, .needsSignIn:
+      discardStore()
       throw AuthSessionError.signedOut
     }
   }
@@ -135,10 +131,63 @@ public actor AuthSession {
   ///
   /// - Throws: ``SecretStoreError`` when the Keychain item cannot be deleted; nothing is revoked.
   public func signOut() async throws {
-    let accessToken = tokens?.accessToken
-    try signOutLocally()
+    try store.delete(Self.tokenKey)
+    let accessToken = handle.signOut()
     if let accessToken {
       _ = try? await transport.data(for: oauth.revokeRequest(token: accessToken))
+    }
+  }
+
+  /// Waits on the active renewal task, tracking the waiter count.
+  ///
+  /// - Returns: The renewed tokens.
+  /// - Throws: ``AuthSessionError/signedOut`` when the refresh token was rejected, or the error
+  ///   from the in-flight renewal.
+  private func awaitRenewal() async throws -> OAuthTokens {
+    guard let renewal else {
+      throw AuthSessionError.signedOut
+    }
+
+    renewalWaiters += 1
+    defer { renewalWaiters -= 1 }
+    do {
+      return try await renewal.value
+    } catch LoginFailure.rejected {
+      throw AuthSessionError.signedOut
+    }
+  }
+
+  /// Executes a single-flight token refresh for `epoch`.
+  ///
+  /// - Parameters:
+  ///   - refreshToken: The refresh token to exchange.
+  ///   - epoch: The session epoch fencing this refresh against sign-out.
+  /// - Returns: The renewed tokens.
+  /// - Throws: ``AuthSessionError/signedOut``, ``SecretStoreError``, or ``LoginFailure``.
+  private func runRenewal(refreshToken: String, epoch: UInt64) async throws -> OAuthTokens {
+    let request = oauth.refreshRequest(refreshToken: refreshToken)
+    let task = Task { try await exchange(request) }
+    renewal = task
+    defer { renewal = nil }
+    do {
+      let renewed = try await task.value
+      guard let applied = handle.completeRefresh(
+        epoch: epoch,
+        newTokens: CoreBridge.ffiOAuthTokens(from: renewed)
+      ) else {
+        throw AuthSessionError.signedOut
+      }
+
+      let mapped = CoreBridge.oauthTokens(from: applied)
+      try persist(mapped)
+      return mapped
+    } catch LoginFailure.rejected {
+      _ = handle.failRefresh(epoch: epoch, rejected: true)
+      discardStore()
+      throw AuthSessionError.signedOut
+    } catch {
+      _ = handle.failRefresh(epoch: epoch, rejected: false)
+      throw error
     }
   }
 
@@ -158,30 +207,17 @@ public actor AuthSession {
     return try DiscordOAuth.tokens(from: data, response: response, now: clock())
   }
 
-  /// Persists tokens, then makes them current.
+  /// Persists tokens to the secret store.
   ///
-  /// - Parameter new: The tokens to store and use.
+  /// - Parameter tokens: The tokens to store.
   /// - Throws: An encoding error or ``SecretStoreError`` when the tokens cannot be stored.
-  private func save(_ new: OAuthTokens) throws {
-    let data = try JSONEncoder().encode(new)
+  private func persist(_ tokens: OAuthTokens) throws {
+    let data = try JSONEncoder().encode(tokens)
     try store.write(data, for: Self.tokenKey)
-    tokens = new
   }
 
-  /// Deletes the saved tokens, then forgets them, without contacting Discord.
-  ///
-  /// - Throws: ``SecretStoreError`` when the Keychain item cannot be deleted; the tokens stay.
-  private func signOutLocally() throws {
-    try store.delete(Self.tokenKey)
-    tokens = nil
-  }
-
-  /// Signs out after Discord refused the tokens.
-  ///
-  /// The delete is best effort: tokens left in the Keychain are refused again when they are next
-  /// renewed, which signs the user out then.
-  private func discard() {
+  /// Removes stored tokens on a best-effort basis after Discord rejects them.
+  private func discardStore() {
     try? store.delete(Self.tokenKey)
-    tokens = nil
   }
 }

@@ -1,19 +1,9 @@
-using System.Globalization;
+using Ffi = uniffi.botge_client_uniffi;
 
 namespace Botge.ViewModels;
 
 /// <summary>Emote catalog, selection, and 7TV discovery for one server.</summary>
-/// <param name="api">The app API.</param>
-/// <param name="discovery">The 7TV client.</param>
-/// <param name="guildId">The Discord server ID.</param>
-/// <param name="cache">Optional snapshot cache for startup hydration.</param>
-/// <param name="clock">Clock for discovery TTL checks. Tests may fix it.</param>
-public sealed class EmotesModel(
-    BotgeApi api,
-    SevenTvDiscovery discovery,
-    string guildId,
-    SnapshotCache? cache = null,
-    TimeProvider? clock = null) : ObservableModel
+public sealed class EmotesModel : ObservableModel, IDisposable
 {
     /// <summary>How long cached page-1 7TV discovery results stay fresh.</summary>
     public static readonly TimeSpan DiscoveryCacheTtl = TimeSpan.FromMinutes(2);
@@ -21,12 +11,36 @@ public sealed class EmotesModel(
     /// <summary>Maximum discovery filter/mode combinations retained in memory.</summary>
     public const int MaxDiscoveryCacheEntries = 32;
 
-    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    private readonly HashSet<string> _selected = [with(StringComparer.Ordinal)];
-    private readonly Dictionary<string, DiscoveryState> _discoveryCache = [with(StringComparer.Ordinal)];
-    private IReadOnlyList<CatalogEmote> _trending = [];
-    private int _discoveryPageCount;
-    private int _discoveryTicket;
+    private readonly BotgeApi _api;
+    private readonly SevenTvDiscovery _discovery;
+    private readonly string _guildId;
+    private readonly SnapshotCache? _cache;
+    private readonly TimeProvider _clock;
+    private readonly Ffi.CatalogSyncHandle _sync = new();
+    private readonly Ffi.DiscoveryCacheHandle _discoveryCache = new(
+        (ulong)DiscoveryCacheTtl.TotalSeconds,
+        MaxDiscoveryCacheEntries);
+
+    /// <summary>Creates the model for one server.</summary>
+    /// <param name="api">The app API.</param>
+    /// <param name="discovery">The 7TV client.</param>
+    /// <param name="guildId">The Discord server ID.</param>
+    /// <param name="cache">Optional snapshot cache for startup hydration.</param>
+    /// <param name="clock">Clock for discovery TTL checks. Tests may fix it.</param>
+    public EmotesModel(
+        BotgeApi api,
+        SevenTvDiscovery discovery,
+        string guildId,
+        SnapshotCache? cache = null,
+        TimeProvider? clock = null)
+    {
+        _api = api;
+        _discovery = discovery;
+        _guildId = guildId;
+        _cache = cache;
+        _clock = clock ?? TimeProvider.System;
+        _ = _sync.SelectGuild(guildId);
+    }
 
     /// <summary>The loaded catalog.</summary>
     public Catalog? Catalog { get; private set; }
@@ -39,11 +53,13 @@ public sealed class EmotesModel(
         Catalog is null ? [] : Catalog.Emotes.Where(Filter.Matches).ToArray();
 
     /// <summary>Selected 7TV IDs, at most 12.</summary>
-    public IReadOnlyList<string> Selected => [.. _selected];
+    public IReadOnlyList<string> Selected => _sync.SelectedIds();
 
     /// <summary>The latest discovery list resolved against the server catalog when loaded.</summary>
     public IReadOnlyList<CatalogEmote> Trending =>
-        Catalog is null ? _trending : Catalog.Resolve(_trending);
+        Catalog is null ? RawTrending : Catalog.Resolve(RawTrending);
+
+    private IReadOnlyList<CatalogEmote> RawTrending { get; set; } = [];
 
     /// <summary>Resolved discovery emotes that also satisfy the current client filter.</summary>
     public IReadOnlyList<CatalogEmote> VisibleDiscovery =>
@@ -53,10 +69,10 @@ public sealed class EmotesModel(
     public DiscoveryMode Discovery { get; private set; } = DiscoveryMode.Trending;
 
     /// <summary>The last discovery page that was stored. Pages start at 1.</summary>
-    public int DiscoveryPage { get; private set; }
+    public int DiscoveryPage => checked((int)_discoveryCache.ActivePage());
 
     /// <summary>Whether 7TV has another discovery page after <see cref="DiscoveryPage"/>.</summary>
-    public bool HasMoreDiscovery => DiscoveryPage < _discoveryPageCount;
+    public bool HasMoreDiscovery => _discoveryCache.HasMore();
 
     /// <summary>The last confirmation or error.</summary>
     public string? Status { get; private set; }
@@ -65,12 +81,14 @@ public sealed class EmotesModel(
     /// <returns><see langword="true"/> when a cached catalog was applied.</returns>
     public bool LoadCached()
     {
-        if (Catalog is not null || cache?.Read<Catalog>($"catalog-{guildId}") is not { } cached)
+        if (Catalog is not null || _cache?.Read<Catalog>($"catalog-{_guildId}") is not { } cached)
         {
             return false;
         }
 
+        var epoch = _sync.BeginCatalogLoad();
         Catalog = cached;
+        _ = _sync.ApplyCatalogPage(epoch, CoreBridge.ToFfi(cached));
         Notify(nameof(Catalog));
         Notify(nameof(Visible));
         Notify(nameof(Trending));
@@ -83,8 +101,10 @@ public sealed class EmotesModel(
     /// <returns>A task that completes when the catalog is stored.</returns>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        Catalog = await api.CatalogAsync(guildId, cancellationToken).ConfigureAwait(false);
-        cache?.Write($"catalog-{guildId}", Catalog);
+        var epoch = _sync.BeginCatalogLoad();
+        Catalog = await _api.CatalogAsync(_guildId, cancellationToken).ConfigureAwait(false);
+        _ = _sync.ApplyCatalogPage(epoch, CoreBridge.ToFfi(Catalog));
+        _cache?.Write($"catalog-{_guildId}", Catalog);
         Notify(nameof(Catalog));
         Notify(nameof(Visible));
         Notify(nameof(Trending));
@@ -96,18 +116,11 @@ public sealed class EmotesModel(
     /// <returns><see langword="true"/> when the selection changed.</returns>
     public bool Toggle(string emoteId)
     {
-        if (_selected.Remove(emoteId))
-        {
-            Notify(nameof(Selected));
-            return true;
-        }
-
-        if (_selected.Count >= BotgeApi.MaxBatch)
+        if (!_sync.ToggleSelect(emoteId))
         {
             return false;
         }
 
-        _ = _selected.Add(emoteId);
         Notify(nameof(Selected));
         return true;
     }
@@ -129,11 +142,9 @@ public sealed class EmotesModel(
         IReadOnlyList<string> emoteIds,
         CancellationToken cancellationToken = default)
     {
-        var results = await api.ChangeEmotesAsync(guildId, action, emoteIds, cancellationToken).ConfigureAwait(false);
-        foreach (var result in results.Where(static result => result.Succeeded))
-        {
-            _ = _selected.Remove(result.EmoteId);
-        }
+        var results = await _api.ChangeEmotesAsync(_guildId, action, emoteIds, cancellationToken)
+            .ConfigureAwait(false);
+        _ = _sync.ApplyBatchResult([.. results.Select(CoreBridge.ToFfi)]);
 
         Status = string.Join(" ", results.Select(static result => result.Message));
         try
@@ -155,12 +166,12 @@ public sealed class EmotesModel(
     /// <returns><see langword="true"/> when cached discovery emotes were applied.</returns>
     public bool TryApplyCachedDiscovery(DiscoveryMode mode)
     {
-        if (!_discoveryCache.TryGetValue(DiscoveryKey(mode, Filter), out var cached) || !IsFresh(cached))
+        if (_discoveryCache.TryApplyCached(CoreBridge.ToFfi(mode), CoreBridge.ToFfi(Filter), NowSecs()) is not { } cached)
         {
             return false;
         }
 
-        ApplyDiscoveryState(mode, cached);
+        ApplyDiscoveryEmotes(mode, cached);
         return true;
     }
 
@@ -194,61 +205,47 @@ public sealed class EmotesModel(
         bool forceRefresh,
         CancellationToken cancellationToken = default)
     {
-        var key = DiscoveryKey(mode, Filter);
-        var ticket = Interlocked.Increment(ref _discoveryTicket);
+        var ffiMode = CoreBridge.ToFfi(mode);
+        var ffiFilter = CoreBridge.ToFfi(Filter);
+        var ticket = _discoveryCache.BeginRequest();
         if (page == 1
             && !forceRefresh
-            && _discoveryCache.TryGetValue(key, out var cached)
-            && IsFresh(cached))
+            && _discoveryCache.TryApplyCached(ffiMode, ffiFilter, NowSecs()) is { } cached)
         {
-            ApplyDiscoveryState(mode, cached);
+            ApplyDiscoveryEmotes(mode, cached);
             return;
         }
 
-        var loaded = await discovery.PageAsync(mode, page, Filter, cancellationToken).ConfigureAwait(false);
-        if (ticket != _discoveryTicket)
+        var loaded = await _discovery.PageAsync(mode, page, Filter, cancellationToken).ConfigureAwait(false);
+        var ffiPage = new Ffi.DiscoveryPage(
+            (uint)Math.Max(0, loaded.PageCount),
+            [.. loaded.Emotes.Select(CoreBridge.ToFfiDiscovery)]);
+        if (_discoveryCache.ApplyPage(
+                ticket,
+                ffiMode,
+                ffiFilter,
+                (uint)Math.Max(1, page),
+                ffiPage,
+                NowSecs()) is not { } applied)
         {
             return;
         }
 
-        var replace = page == 1 || mode != Discovery;
-        var merged = MergeDiscovery(replace ? [] : _trending, loaded.Emotes);
-        var now = _clock.GetUtcNow();
-        if (replace)
-        {
-            StoreDiscoveryState(key, new DiscoveryState([.. merged], page, loaded.PageCount, now));
-        }
-        else if (_discoveryCache.TryGetValue(key, out var existing))
-        {
-            existing.RawEmotes.Clear();
-            existing.RawEmotes.AddRange(merged);
-            existing.Page = page;
-            existing.PageCount = loaded.PageCount;
-            existing.LoadedAt = now;
-        }
-        else
-        {
-            StoreDiscoveryState(key, new DiscoveryState([.. merged], page, loaded.PageCount, now));
-        }
-
-        Discovery = mode;
-        DiscoveryPage = page;
-        _discoveryPageCount = loaded.PageCount;
-        _trending = merged;
-        NotifyDiscovery();
+        ApplyDiscoveryEmotes(mode, applied);
     }
 
-    private void ApplyDiscoveryState(DiscoveryMode mode, DiscoveryState state)
+    /// <summary>Releases native discovery and sync handles.</summary>
+    public void Dispose()
     {
-        Discovery = mode;
-        DiscoveryPage = state.Page;
-        _discoveryPageCount = state.PageCount;
-        _trending = [.. state.RawEmotes];
-        NotifyDiscovery();
+        _sync.Dispose();
+        _discoveryCache.Dispose();
     }
 
-    private void NotifyDiscovery()
+    private void ApplyDiscoveryEmotes(DiscoveryMode mode, Ffi.DiscoveryEmote[] emotes)
     {
+        Discovery = mode;
+        RawTrending = [.. emotes.Select(static emote =>
+            CoreBridge.FromFfi(Ffi.BotgeClientUniffiMethods.DiscoveryEmoteToCatalog(emote)))];
         Notify(nameof(Discovery));
         Notify(nameof(DiscoveryPage));
         Notify(nameof(Trending));
@@ -256,78 +253,5 @@ public sealed class EmotesModel(
         Notify(nameof(HasMoreDiscovery));
     }
 
-    private static CatalogEmote[] MergeDiscovery(
-        IReadOnlyList<CatalogEmote> existing,
-        IReadOnlyList<CatalogEmote> incoming)
-    {
-        HashSet<string> seen = [with(StringComparer.Ordinal)];
-        List<CatalogEmote> merged = [with(existing.Count + incoming.Count)];
-        foreach (var item in existing.Concat(incoming).Where(item => item.SevenTvId is not { } id || seen.Add(id)))
-        {
-            merged.Add(item);
-        }
-
-        return [.. merged];
-    }
-
-    private void StoreDiscoveryState(string key, DiscoveryState state)
-    {
-        var now = _clock.GetUtcNow();
-        List<string> expired = [];
-        foreach (var (entryKey, entry) in _discoveryCache)
-        {
-            if (now - entry.LoadedAt >= DiscoveryCacheTtl)
-            {
-                expired.Add(entryKey);
-            }
-        }
-
-        foreach (var entryKey in expired)
-        {
-            _ = _discoveryCache.Remove(entryKey);
-        }
-
-        while (_discoveryCache.Count >= MaxDiscoveryCacheEntries && !_discoveryCache.ContainsKey(key))
-        {
-            string? oldestKey = null;
-            var oldestTime = DateTimeOffset.MaxValue;
-            foreach (var (entryKey, entry) in _discoveryCache)
-            {
-                if (entry.LoadedAt < oldestTime)
-                {
-                    oldestTime = entry.LoadedAt;
-                    oldestKey = entryKey;
-                }
-            }
-
-            if (oldestKey is null)
-            {
-                break;
-            }
-
-            _ = _discoveryCache.Remove(oldestKey);
-        }
-
-        _discoveryCache[key] = state;
-    }
-
-    private bool IsFresh(DiscoveryState cached) =>
-        cached.Page >= 1 && (_clock.GetUtcNow() - cached.LoadedAt) < DiscoveryCacheTtl;
-
-    private static string DiscoveryKey(DiscoveryMode mode, EmoteFilter filter) =>
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"{(int)mode}|{filter.Query.Trim()}|{filter.Tags.Trim()}|{(int)filter.Motion}|{(int)filter.Overlay}");
-
-    private sealed class DiscoveryState(
-        List<CatalogEmote> rawEmotes,
-        int page,
-        int pageCount,
-        DateTimeOffset loadedAt)
-    {
-        public List<CatalogEmote> RawEmotes { get; } = rawEmotes;
-        public int Page { get; set; } = page;
-        public int PageCount { get; set; } = pageCount;
-        public DateTimeOffset LoadedAt { get; set; } = loadedAt;
-    }
+    private ulong NowSecs() => (ulong)Math.Max(0L, _clock.GetUtcNow().ToUnixTimeSeconds());
 }

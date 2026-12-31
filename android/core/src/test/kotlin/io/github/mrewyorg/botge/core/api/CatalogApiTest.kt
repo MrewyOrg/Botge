@@ -144,7 +144,7 @@ class CatalogApiTest {
             val preview = api.previewCatalogRestore("9", 2)
             assertEquals("catalog/history/preview", lastPath)
             assertEquals(
-                """{"guildId":"9","revision":2,"expectedRevision":null}""",
+                """{"guildId":"9","revision":2}""",
                 transport.requests.last().text,
             )
             assertTrue(preview.hasChanges)

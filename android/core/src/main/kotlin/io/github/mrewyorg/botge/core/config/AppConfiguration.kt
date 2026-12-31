@@ -1,5 +1,9 @@
 package io.github.mrewyorg.botge.core.config
 
+import uniffi.botge_client_uniffi.BotgeCoreException
+import uniffi.botge_client_uniffi.ServerUrlPolicy
+import uniffi.botge_client_uniffi.normalizeApiBaseUrl
+import uniffi.botge_client_uniffi.validateSnowflake
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -20,9 +24,6 @@ public data class AppConfiguration(
 ) {
     /** Validation of deployment values. */
     public companion object {
-        /** Valid lengths of a Discord snowflake ID. */
-        private val SNOWFLAKE_LENGTHS = 17..20
-
         /** Loopback, private (RFC 1918) and link-local IPv4 prefixes, except `172.16.0.0/12`. */
         private val LOCAL_IPV4_PREFIXES = listOf("10.", "127.", "169.254.", "192.168.")
 
@@ -60,19 +61,20 @@ public data class AppConfiguration(
             if (urlText.isEmpty()) {
                 throw InvalidConfigurationException(ConfigurationError.MissingApiBaseUrl)
             }
-            if (!isValidBaseUrl(urlText, allowsLocalHttp)) {
-                throw InvalidConfigurationException(ConfigurationError.InvalidApiBaseUrl)
-            }
+            val normalizedUrl = normalizeDeploymentUrl(urlText, allowsLocalHttp)
 
-            val identifier = discordApplicationId?.trim().orEmpty()
-            if (identifier.isEmpty()) {
+            val rawId = discordApplicationId?.trim().orEmpty()
+            if (rawId.isEmpty()) {
                 throw InvalidConfigurationException(ConfigurationError.MissingApplicationId)
             }
-            if (!isSnowflake(identifier)) {
-                throw InvalidConfigurationException(ConfigurationError.InvalidApplicationId)
-            }
+            val validatedId =
+                try {
+                    validateSnowflake(rawId, "application ID")
+                } catch (_: BotgeCoreException) {
+                    throw InvalidConfigurationException(ConfigurationError.InvalidApplicationId)
+                }
 
-            return AppConfiguration(urlText.trimEnd('/'), identifier)
+            return AppConfiguration(normalizedUrl, validatedId)
         }
 
         /**
@@ -81,13 +83,48 @@ public data class AppConfiguration(
          * @param text The candidate ID.
          * @return Whether the text is a snowflake.
          */
-        public fun isSnowflake(text: String): Boolean =
-            text.length in SNOWFLAKE_LENGTHS && text.all { it in '0'..'9' }
+        public fun isSnowflake(text: String): Boolean {
+            if (text != text.trim() || text.isEmpty()) {
+                return false
+            }
+            return try {
+                validateSnowflake(text, "snowflake")
+                true
+            } catch (_: BotgeCoreException) {
+                false
+            }
+        }
 
-        private fun isValidBaseUrl(
+        private fun normalizeDeploymentUrl(
             text: String,
             allowsLocalHttp: Boolean,
-        ): Boolean {
+        ): String {
+            val parsedHost =
+                try {
+                    URI(text).host
+                } catch (_: URISyntaxException) {
+                    null
+                }
+            val strict =
+                if (!parsedHost.isNullOrEmpty()) {
+                    try {
+                        normalizeApiBaseUrl(text, ServerUrlPolicy.STRICT).baseUrl
+                    } catch (_: BotgeCoreException) {
+                        null
+                    }
+                } else {
+                    null
+                }
+            if (strict != null && (allowsLocalHttp || strict.startsWith("https://"))) {
+                return strict
+            }
+            if (allowsLocalHttp && isLocalHttpUri(text)) {
+                return text.trimEnd('/')
+            }
+            throw InvalidConfigurationException(ConfigurationError.InvalidApiBaseUrl)
+        }
+
+        private fun isLocalHttpUri(text: String): Boolean {
             val uri =
                 try {
                     URI(text)
@@ -95,14 +132,9 @@ public data class AppConfiguration(
                     return false
                 }
             val host = uri.host
-            val schemeAllowed =
-                when (uri.scheme) {
-                    "https" -> true
-                    "http" -> allowsLocalHttp && host != null && isLocalNetwork(host)
-                    else -> false
-                }
-            return schemeAllowed &&
+            return uri.scheme == "http" &&
                 !host.isNullOrEmpty() &&
+                isLocalNetwork(host) &&
                 uri.rawQuery == null &&
                 uri.rawFragment == null &&
                 uri.rawUserInfo == null
@@ -119,8 +151,7 @@ public data class AppConfiguration(
             val octets =
                 parts.mapNotNull {
                     it.toIntOrNull()?.takeIf { value ->
-                        value in
-                            0..MAX_OCTET
+                        value in 0..MAX_OCTET
                     }
                 }
             val isIpv4 = parts.size == IPV4_OCTET_COUNT && octets.size == IPV4_OCTET_COUNT

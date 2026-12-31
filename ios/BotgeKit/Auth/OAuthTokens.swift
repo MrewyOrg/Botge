@@ -1,4 +1,5 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// Discord OAuth2 tokens held in the Keychain.
 public struct OAuthTokens: Codable, Equatable, Sendable {
@@ -28,7 +29,21 @@ public struct OAuthTokens: Codable, Equatable, Sendable {
   /// Whether the access token expires within `margin` of `now`.
   ///
   /// The Activity renews 30 seconds early; the app uses the same default.
+  ///
+  /// - Parameters:
+  ///   - now: The reference time.
+  ///   - margin: Seconds before expiration treated as expiring.
+  /// - Returns: Whether the token is expiring or already expired.
   public func isExpiring(at now: Date, margin: TimeInterval = 30) -> Bool {
-    expiresAt.timeIntervalSince(now) <= margin
+    let remaining = expiresAt.timeIntervalSince(now)
+    if remaining <= 0 {
+      return true
+    }
+
+    return isTokenExpiring(
+      expiresAt: UInt64(ceil(remaining)),
+      nowSecs: 0,
+      marginSecs: UInt64(max(0, margin))
+    )
   }
 }

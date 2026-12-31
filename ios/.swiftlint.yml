@@ -11,6 +11,7 @@ included:
   - BotgeUITests
   - Tools/Package.swift
 excluded:
+  - BotgeClientFFI
   - Tools/.build
   - DerivedData
 

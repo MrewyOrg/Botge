@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Ffi = uniffi.botge_client_uniffi;
 
 namespace Botge.Api;
 
@@ -10,37 +11,33 @@ public sealed class GameRoomCode
     /// <summary>Characters in a generated code.</summary>
     public const int Length = 6;
 
-    private const string Alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-    private const string Prefix = "app-";
-
-    private GameRoomCode(string code) => Code = code;
+    private GameRoomCode(string code, string instanceId)
+    {
+        Code = code;
+        InstanceId = instanceId;
+    }
 
     /// <summary>The code people type and share.</summary>
     public string Code { get; }
 
     /// <summary>The room's instance ID on the server.</summary>
-    public string InstanceId => Prefix + Code;
+    public string InstanceId { get; }
 
     /// <summary>Parses a typed or shared code.</summary>
     /// <param name="text">The code, optionally with the app- prefix.</param>
     /// <returns>The code, or <see langword="null"/> when it is empty or too long.</returns>
-    public static GameRoomCode? Parse(string text)
-    {
-        var typed = text.Trim().ToUpperInvariant();
-        if (typed.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            typed = typed[Prefix.Length..];
-        }
-
-        return typed.Length is < 1 or > 32 || typed.AsSpan().ContainsAnyExcept(CharSets.AsciiAlphanumeric)
-            ? null
-            : new GameRoomCode(typed);
-    }
+    public static GameRoomCode? Parse(string text) =>
+        Ffi.BotgeClientUniffiMethods.ParseGameRoomCode(text) is { } parsed
+            ? new GameRoomCode(parsed.Code, parsed.InstanceId)
+            : null;
 
     /// <summary>Creates a random room code.</summary>
     /// <returns>A code of <see cref="Length"/> characters.</returns>
-    public static GameRoomCode Random() =>
-        new(RandomNumberGenerator.GetString(Alphabet, Length));
+    public static GameRoomCode Random()
+    {
+        var info = Ffi.BotgeClientUniffiMethods.RoomCodeFromRandomBytes(RandomNumberGenerator.GetBytes(Length));
+        return new GameRoomCode(info.Code, info.InstanceId);
+    }
 }
 
 /// <summary>A one-use ticket for a Guess room.</summary>
@@ -149,36 +146,33 @@ public sealed record GameState
     public string? Notice { get; init; }
 
     /// <summary>Whether a match is running.</summary>
-    public bool IsPlaying => Phase is GamePhase.Loading or GamePhase.Ready or GamePhase.Reveal or GamePhase.Round;
+    public bool IsPlaying =>
+        Ffi.BotgeClientUniffiMethods.GameSnapshotIsPlaying(CoreBridge.ToFfi(this));
 
     /// <summary>How the match ended, once it is final.</summary>
     public MatchResult? Result =>
-        Phase != GamePhase.Final
-            ? null
-            : Players.Count == 0 || Players[0].Score <= 0
-                ? new MatchResult.NobodyScored()
-                : Players.Count > 1 && Players[1].Score == Players[0].Score
-                    ? new MatchResult.Tie()
-                    : new MatchResult.Won(Players[0].Id);
+        Ffi.BotgeClientUniffiMethods.GameSnapshotMatchResult(CoreBridge.ToFfi(this)) switch
+        {
+            Ffi.MatchResult.NobodyScored => new MatchResult.NobodyScored(),
+            Ffi.MatchResult.Tie => new MatchResult.Tie(),
+            Ffi.MatchResult.Won won => new MatchResult.Won(won.PlayerId),
+            _ => null,
+        };
 
     /// <summary>The blur radius for a round with time left.</summary>
     /// <param name="remaining">Seconds left.</param>
     /// <param name="length">The round length in seconds.</param>
     /// <returns>The blur radius.</returns>
-    public static double Blur(double remaining, double length)
-    {
-        var left = length <= 0 ? 0 : Math.Clamp(remaining / length, 0, 1);
-        return EndBlur + ((StartBlur - EndBlur) * left);
-    }
+    public static double Blur(double remaining, double length) =>
+        Ffi.BotgeClientUniffiMethods.GameSnapshotBlurRadius(remaining, length);
 
     /// <summary>The player's place, from 1. Equal scores share a place.</summary>
     /// <param name="playerId">A Discord account ID.</param>
     /// <returns>The place, or <see langword="null"/> when the player has no row.</returns>
-    public int? Rank(string playerId)
-    {
-        var score = Players.FirstOrDefault(player => player.Id == playerId)?.Score;
-        return score is null ? null : Players.Count(player => player.Score > score) + 1;
-    }
+    public int? Rank(string playerId) =>
+        Ffi.BotgeClientUniffiMethods.GameSnapshotRankOf(CoreBridge.ToFfi(this), playerId) is { } rank
+            ? checked((int)rank)
+            : null;
 
     /// <summary>
     /// Cuts a guess to the hint's length while a round is open. The server builds the hint with one slot per
@@ -186,35 +180,14 @@ public sealed record GameState
     /// </summary>
     /// <param name="text">The typed guess.</param>
     /// <returns>The text the field keeps.</returns>
-    public string LimitedGuess(string text)
-    {
-        if (Phase != GamePhase.Round || Hint is null)
-        {
-            return text;
-        }
-
-        var slots = Hint.EnumerateRunes().Count();
-        var kept = 0;
-        var end = 0;
-        foreach (var rune in text.EnumerateRunes())
-        {
-            if (kept == slots)
-            {
-                return text[..end];
-            }
-
-            kept++;
-            end += rune.Utf16SequenceLength;
-        }
-
-        return text;
-    }
+    public string LimitedGuess(string text) =>
+        Ffi.BotgeClientUniffiMethods.LimitedGuess(CoreBridge.ToFfi(Phase), Hint, text);
 
     /// <summary>Formats <paramref name="hint"/> with spaces between its slots, one per Unicode scalar, so letter counts stay readable.</summary>
     /// <param name="hint">The hint string from the room state.</param>
     /// <returns>The spaced hint string, or empty when <paramref name="hint"/> is blank.</returns>
     public static string FormatHintSlots(string? hint) =>
-        string.IsNullOrWhiteSpace(hint) ? "" : string.Join(' ', hint.EnumerateRunes());
+        Ffi.BotgeClientUniffiMethods.FormatHintSlots(hint);
 }
 
 /// <summary>A message from a Guess room.</summary>
@@ -245,42 +218,31 @@ public abstract record GameMessage
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            return root.ValueKind != JsonValueKind.Object
+            if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("type", out var typeProperty)
-                || typeProperty.ValueKind != JsonValueKind.String
-                ? throw new ApiException(ApiFailure.Malformed)
-                : typeProperty.GetString() switch
-                {
-                    "state" => root.TryGetProperty("state", out var stateElement)
-                        ? new RoomState(ReadState(stateElement))
-                        : throw new ApiException(ApiFailure.Malformed),
-                    "wrong" => new WrongGuess(),
-                    "error" => root.TryGetProperty("message", out var messageElement)
-                        && messageElement.ValueKind == JsonValueKind.String
-                        ? new RoomError(messageElement.GetString() ?? "")
-                        : throw new ApiException(ApiFailure.Malformed),
-                    _ => null,
-                };
-        }
-        catch (ApiException)
-        {
-            throw;
+                || typeProperty.ValueKind != JsonValueKind.String)
+            {
+                throw new ApiException(ApiFailure.Malformed);
+            }
+
+            if (typeProperty.GetString() is not ("state" or "wrong" or "error"))
+            {
+                return null;
+            }
         }
         catch (JsonException)
         {
             throw new ApiException(ApiFailure.Malformed);
         }
-    }
 
-    private static GameState ReadState(JsonElement element)
-    {
-        var state = element.Deserialize<GameState>(BotgeJson.Options) ?? throw new ApiException(ApiFailure.Malformed);
-        return state.Round < 0 || state.Rounds < 0 || state.RoundMilliseconds < 0
-            ? throw new ApiException(ApiFailure.Malformed)
-            : state with
-            {
-                RemainingMilliseconds = state.RemainingMilliseconds is { } remaining ? Math.Max(remaining, 0) : null,
-            };
+        try
+        {
+            return CoreBridge.FromFfi(Ffi.BotgeClientUniffiMethods.ParseGameMessage(json));
+        }
+        catch (Ffi.BotgeCoreException exception)
+        {
+            throw CoreBridge.ToApiException(exception);
+        }
     }
 }
 
@@ -292,13 +254,12 @@ public static class GameCommand
 
     /// <summary>The JSON that starts a match.</summary>
     /// <returns>The message.</returns>
-    public static string Start() => """{"type":"start"}""";
+    public static string Start() =>
+        Ffi.BotgeClientUniffiMethods.EncodeGameCommand(new Ffi.GameCommand.Start());
 
     /// <summary>The JSON for one guess.</summary>
     /// <param name="text">The guess.</param>
     /// <returns>The message.</returns>
     public static string Guess(string text) =>
-        JsonSerializer.Serialize(new GuessPayload("guess", text), BotgeJson.Options);
-
-    private sealed record GuessPayload(string Type, string Text);
+        Ffi.BotgeClientUniffiMethods.EncodeGameCommand(new Ffi.GameCommand.Guess(text));
 }

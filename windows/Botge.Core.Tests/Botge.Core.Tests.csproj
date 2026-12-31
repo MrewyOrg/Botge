@@ -16,4 +16,36 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <ProjectReference Include="../Botge.Core/Botge.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="$(MSBuildThisFileDirectory)..\..\target\release\libbotge_client_uniffi.dylib"
+      Condition="$([MSBuild]::IsOSPlatform('OSX')) and Exists('$(MSBuildThisFileDirectory)..\..\target\release\libbotge_client_uniffi.dylib')"
+      Link="libbotge_client_uniffi.dylib"
+      CopyToOutputDirectory="PreserveNewest"
+      Visible="false" />
+    <None
+      Include="$(MSBuildThisFileDirectory)..\..\target\release\libbotge_client_uniffi.so"
+      Condition="$([MSBuild]::IsOSPlatform('Linux')) and Exists('$(MSBuildThisFileDirectory)..\..\target\release\libbotge_client_uniffi.so')"
+      Link="libbotge_client_uniffi.so"
+      CopyToOutputDirectory="PreserveNewest"
+      Visible="false" />
+    <None
+      Include="$(MSBuildThisFileDirectory)..\..\target\release\botge_client_uniffi.dll"
+      Condition="$([MSBuild]::IsOSPlatform('Windows')) and Exists('$(MSBuildThisFileDirectory)..\..\target\release\botge_client_uniffi.dll')"
+      Link="botge_client_uniffi.dll"
+      CopyToOutputDirectory="PreserveNewest"
+      Visible="false" />
+    <None
+      Include="$(MSBuildThisFileDirectory)..\runtimes\win-x64\native\botge_client_uniffi.dll"
+      Condition="$([MSBuild]::IsOSPlatform('Windows')) and !Exists('$(MSBuildThisFileDirectory)..\..\target\release\botge_client_uniffi.dll') and '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' != 'Arm64' and Exists('$(MSBuildThisFileDirectory)..\runtimes\win-x64\native\botge_client_uniffi.dll')"
+      Link="botge_client_uniffi.dll"
+      CopyToOutputDirectory="PreserveNewest"
+      Visible="false" />
+    <None
+      Include="$(MSBuildThisFileDirectory)..\runtimes\win-arm64\native\botge_client_uniffi.dll"
+      Condition="$([MSBuild]::IsOSPlatform('Windows')) and !Exists('$(MSBuildThisFileDirectory)..\..\target\release\botge_client_uniffi.dll') and '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64' and Exists('$(MSBuildThisFileDirectory)..\runtimes\win-arm64\native\botge_client_uniffi.dll')"
+      Link="botge_client_uniffi.dll"
+      CopyToOutputDirectory="PreserveNewest"
+      Visible="false" />
+  </ItemGroup>
 </Project>

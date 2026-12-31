@@ -1,4 +1,7 @@
+internal import BotgeClientFFI
 import Foundation
+
+// swiftformat:disable acronyms
 
 extension BotgeAPI {
   /// Loads a server's voice settings and the channels Botge can join. Administrators only.
@@ -8,7 +11,11 @@ extension BotgeAPI {
   /// - Throws: ``APIError/permissionDenied(_:)`` for non-administrators, and other
   ///   ``APIError`` cases for failed or malformed requests.
   public func voiceOptions(guild: String) async throws(APIError) -> VoiceOptions {
-    try await post("settings", body: GuildRequest(guildID: guild))
+    let requestJSON = try CoreBridge
+      .encode { try encodeGuildRequest(req: GuildRequest(guildId: guild)) }
+    let raw = try await postRaw("settings", jsonBody: requestJSON)
+    let response = try CoreBridge.decode(raw, using: parseVoiceSettingsResponse)
+    return CoreBridge.voiceOptions(from: response)
   }
 
   /// Saves a server's voice settings. Botge applies them to Discord shortly afterwards.
@@ -26,10 +33,17 @@ extension BotgeAPI {
       throw .rejected(String(localized: "The status can't be longer than 128 bytes."))
     }
 
-    return try await post(
-      "settings/voice",
-      body: VoiceRequest(guildID: guild, voice: settings.normalized)
-    )
+    let requestJSON = try CoreBridge.encode {
+      try encodeSaveVoiceSettingsRequest(
+        req: SaveVoiceSettingsRequest(
+          guildId: guild,
+          voice: CoreBridge.ffiVoiceSettings(from: settings.normalized)
+        )
+      )
+    }
+    let raw = try await postRaw("settings/voice", jsonBody: requestJSON)
+    let response = try CoreBridge.decode(raw, using: parseVoiceSettingsResponse)
+    return CoreBridge.voiceOptions(from: response)
   }
 
   /// Loads a server's emote feeds, manager policy and roles. Administrators only.
@@ -39,7 +53,11 @@ extension BotgeAPI {
   /// - Throws: ``APIError/permissionDenied(_:)`` for non-administrators, and other
   ///   ``APIError`` cases for failed or malformed requests.
   public func emotePolicy(guild: String) async throws(APIError) -> EmotePolicyOptions {
-    try await post("settings/emotes/read", body: GuildRequest(guildID: guild))
+    let requestJSON = try CoreBridge
+      .encode { try encodeGuildRequest(req: GuildRequest(guildId: guild)) }
+    let raw = try await postRaw("settings/emotes/read", jsonBody: requestJSON)
+    let response = try CoreBridge.decode(raw, using: parseEmoteSettingsResponse)
+    return CoreBridge.emotePolicyOptions(from: response)
   }
 
   /// Replaces a server's emote feeds and manager policy.
@@ -58,10 +76,17 @@ extension BotgeAPI {
       throw .rejected(String(localized: "Check the emote sources and roles."))
     }
 
-    return try await post(
-      "settings/emotes",
-      body: EmotePolicyRequest(guildID: guild, emotes: normalized)
-    )
+    let requestJSON = try CoreBridge.encode {
+      try encodeSaveEmoteSettingsRequest(
+        req: SaveEmoteSettingsRequest(
+          guildId: guild,
+          emotes: CoreBridge.ffiEmotesPayload(from: normalized)
+        )
+      )
+    }
+    let raw = try await postRaw("settings/emotes", jsonBody: requestJSON)
+    let response = try CoreBridge.decode(raw, using: parseEmoteSettingsResponse)
+    return CoreBridge.emotePolicyOptions(from: response)
   }
 
   /// Loads the signed-in user's emote border, which applies in every server.
@@ -70,10 +95,10 @@ extension BotgeAPI {
   /// - Returns: The border color, or `nil` when the user has none.
   /// - Throws: ``APIError`` for failed, rejected or malformed requests.
   public func borderColor(guild: String) async throws(APIError) -> BorderColor? {
-    let response: BorderResponse = try await post(
-      "settings/border/read",
-      body: GuildRequest(guildID: guild)
-    )
+    let requestJSON = try CoreBridge
+      .encode { try encodeGuildRequest(req: GuildRequest(guildId: guild)) }
+    let raw = try await postRaw("settings/border/read", jsonBody: requestJSON)
+    let response = try CoreBridge.decode(raw, using: parseBorderResponse)
     return try Self.parse(response)
   }
 
@@ -87,8 +112,13 @@ extension BotgeAPI {
   public func saveBorderColor(_ color: BorderColor?, guild: String)
     async throws(APIError) -> BorderColor?
   {
-    let request = BorderRequest(guildID: guild, color: color?.hex ?? "")
-    let response: BorderResponse = try await post("settings/border", body: request)
+    let requestJSON = try CoreBridge.encode {
+      try encodeSaveBorderRequest(
+        req: SaveBorderRequest(guildId: guild, color: color?.hex ?? "")
+      )
+    }
+    let raw = try await postRaw("settings/border", jsonBody: requestJSON)
+    let response = try CoreBridge.decode(raw, using: parseBorderResponse)
     return try Self.parse(response)
   }
 
@@ -97,7 +127,9 @@ extension BotgeAPI {
   /// - Parameter response: The decoded answer.
   /// - Returns: The color, or `nil` for an empty one.
   /// - Throws: ``APIError/malformedResponse`` when the color is not six hexadecimal digits.
-  private static func parse(_ response: BorderResponse) throws(APIError) -> BorderColor? {
+  private static func parse(_ response: BotgeClientFFI.BorderResponse)
+    throws(APIError) -> BorderColor?
+  {
     guard !response.color.isEmpty else {
       return nil
     }
@@ -108,3 +140,5 @@ extension BotgeAPI {
     return color
   }
 }
+
+// swiftformat:enable acronyms

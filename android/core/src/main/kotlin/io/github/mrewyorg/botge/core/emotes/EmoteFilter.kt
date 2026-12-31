@@ -1,6 +1,8 @@
 package io.github.mrewyorg.botge.core.emotes
 
 import io.github.mrewyorg.botge.core.api.CatalogEmote
+import io.github.mrewyorg.botge.core.internal.toFfi
+import uniffi.botge_client_uniffi.filterMatchesEmote
 
 /**
  * Search and filter settings for a catalog, matching the Activity's rules.
@@ -56,15 +58,5 @@ public data class EmoteFilter(
  * @param emote A catalog emote.
  * @return Whether to show it.
  */
-public fun EmoteFilter.matches(emote: CatalogEmote): Boolean {
-    val search = searchText.lowercase()
-    val labels = emote.filterTags.map(String::lowercase)
-    return (search.isEmpty() || search in emote.name.lowercase()) &&
-        (motion == MotionFilter.Any || emote.isAnimated == (motion == MotionFilter.Animated)) &&
-        (
-            overlay == OverlayFilter.Any ||
-                emote.isOverlay == (overlay == OverlayFilter.Overlaying)
-        ) &&
-        (!showsOnlyAdded || emote.isAdded) &&
-        tagTerms.all { term -> labels.any { term in it } }
-}
+public fun EmoteFilter.matches(emote: CatalogEmote): Boolean =
+    filterMatchesEmote(toFfi(), emote.toFfi())

@@ -1,3 +1,5 @@
+internal import BotgeClientFFI
+
 /// A personal emote border color, stored by Botge as six hexadecimal digits.
 public struct BorderColor: Equatable, Hashable, Sendable {
   /// Plain white, the border offered before the user picks one, as in the Activity.
@@ -41,9 +43,9 @@ public struct BorderColor: Equatable, Hashable, Sendable {
   ///
   /// - Parameter hex: The color text.
   public init?(hex: String) {
-    let text = hex.hasPrefix("#") ? hex.dropFirst() : Substring(hex)
-    guard text.count == Self.hexLength, text.allSatisfy({ $0.isASCII && $0.isHexDigit }),
-          let value = Int(text, radix: Self.hexRadix)
+    guard let normalized = try? normalizeBorderHex(raw: hex),
+          !normalized.isEmpty,
+          let value = Int(normalized, radix: Self.hexRadix)
     else {
       return nil
     }

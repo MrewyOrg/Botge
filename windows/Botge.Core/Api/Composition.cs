@@ -45,7 +45,7 @@ public sealed class Composition
     /// <param name="token">The candidate compose token.</param>
     /// <returns><see langword="true"/> when valid.</returns>
     public static bool IsComposeToken(string token) =>
-        token.Length > 1 && !token.Any(char.IsWhiteSpace);
+        uniffi.botge_client_uniffi.BotgeClientUniffiMethods.IsComposeToken(token);
 
     /// <summary>Appends <paramref name="emote"/> when it has a valid compose token and room remains.</summary>
     /// <param name="emote">The emote to append.</param>

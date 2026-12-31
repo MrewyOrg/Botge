@@ -1,4 +1,5 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// A Guess room as every player sees it, from the room's `state` message.
 ///
@@ -67,17 +68,8 @@ public struct GameState: Decodable, Equatable, Sendable {
 
   /// How the match ended, once it is final.
   public var result: MatchResult? {
-    guard phase == .final else {
-      return nil
-    }
-    guard let first = players.first, first.score > 0 else {
-      return .nobodyScored
-    }
-
-    if players.count > 1, players[1].score == first.score {
-      return .tie
-    }
-    return .won(player: first.id)
+    gameSnapshotMatchResult(snapshot: CoreBridge.ffiGameSnapshot(from: self))
+      .map(CoreBridge.matchResult(from:))
   }
 
   /// Creates a state; the server normally sends it.
@@ -156,8 +148,7 @@ public struct GameState: Decodable, Equatable, Sendable {
   ///   - length: The round length in seconds.
   /// - Returns: The blur radius.
   public static func blur(remaining: TimeInterval, length: TimeInterval) -> Double {
-    let left = length <= 0 ? 0 : min(1, max(0, remaining / length))
-    return endBlur + (startBlur - endBlur) * left
+    gameSnapshotBlurRadius(remainingSecs: remaining, roundSecs: length)
   }
 
   /// The player's place in the scoreboard, from 1; players with equal scores share a place.
@@ -165,11 +156,9 @@ public struct GameState: Decodable, Equatable, Sendable {
   /// - Parameter player: A Discord account ID.
   /// - Returns: The place, or `nil` when the player has no row.
   public func rank(of player: String) -> Int? {
-    guard let score = players.first(where: { $0.id == player })?.score else {
-      return nil
-    }
-
-    return players.count { $0.score > score } + 1
+    // swiftformat:disable:next acronyms
+    gameSnapshotRankOf(snapshot: CoreBridge.ffiGameSnapshot(from: self), playerId: player)
+      .map(Int.init)
   }
 
   /// When the current phase ends, measured from when the state arrived.
@@ -211,12 +200,10 @@ public struct GameState: Decodable, Equatable, Sendable {
   /// - Parameter text: The typed guess.
   /// - Returns: The guess the field keeps.
   public func limitedGuess(_ text: String) -> String {
-    guard phase == .round, let hint, text.unicodeScalars.count > hint.unicodeScalars.count else {
-      return text
-    }
-
-    var kept = String.UnicodeScalarView()
-    kept.append(contentsOf: text.unicodeScalars.prefix(hint.unicodeScalars.count))
-    return String(kept)
+    BotgeClientFFI.limitedGuess(
+      phase: CoreBridge.ffiGamePhase(from: phase),
+      hint: hint,
+      typed: text
+    )
   }
 }

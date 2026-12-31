@@ -1,4 +1,5 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// Calls the Botge app API (`/app/v1`) with the signed-in user's Discord token.
 ///
@@ -34,27 +35,25 @@ public actor BotgeAPI {
   /// - Returns: The shared servers.
   /// - Throws: ``APIError`` for rejected, failed, or malformed requests.
   public func guilds() async throws(APIError) -> [SharedGuild] {
-    let list: SharedGuildList = try await post("guilds", body: [String: String]())
-    return list.guilds
-  }
-
-  /// Posts `body` as JSON to `path` and decodes the answer.
-  ///
-  /// - Parameters:
-  ///   - path: The route below the API base URL.
-  ///   - body: The JSON request body.
-  /// - Returns: The decoded response.
-  /// - Throws: ``APIError/signedOut`` when the token cannot be renewed, and other ``APIError``
-  ///   cases for failed, rejected, or malformed requests.
-  func post<Response: Decodable>(_ path: String, body: some Encodable & Sendable)
-    async throws(APIError) -> Response
-  {
-    let data = try await send(path, body: body, renewed: false)
-    guard let response = try? JSONDecoder().decode(Response.self, from: data) else {
+    let raw = try await postRaw("guilds", jsonBody: "{}")
+    guard let response = try? parseGuildsResponse(raw: raw) else {
       throw .malformedResponse
     }
 
-    return response
+    return response.guilds.map(CoreBridge.sharedGuild(from:))
+  }
+
+  /// Posts a pre-encoded JSON string `jsonBody` to `path` and returns the UTF-8 response text.
+  ///
+  /// - Parameters:
+  ///   - path: The route below the API base URL.
+  ///   - jsonBody: The serialized JSON request body.
+  /// - Returns: The UTF-8 response body.
+  /// - Throws: ``APIError/signedOut`` when the token cannot be renewed, and other ``APIError``
+  ///   cases for failed, rejected, or malformed requests.
+  func postRaw(_ path: String, jsonBody: String) async throws(APIError) -> String {
+    let data = try await send(path, bodyData: Data(jsonBody.utf8), renewed: false)
+    return try CoreBridge.jsonString(from: data)
   }
 
   /// Downloads `url` below the API with the bearer token, renewing it once after `oauth_expired`.
@@ -81,25 +80,25 @@ public actor BotgeAPI {
     }
   }
 
-  /// Posts `body` as JSON to `path`, renewing the token and retrying once after `oauth_expired`.
+  /// Posts `bodyData` as JSON to `path`, renewing the token and retrying once after
+  /// `oauth_expired`.
   ///
   /// - Parameters:
   ///   - path: The route below the API base URL.
-  ///   - body: The JSON request body.
+  ///   - bodyData: The serialized JSON request body.
   ///   - renewed: Whether the token was already renewed for this request.
   /// - Returns: The successful response body.
-  /// - Throws: ``APIError`` as described for ``post(_:body:)``.
-  private func send(_ path: String, body: some Encodable & Sendable, renewed: Bool)
+  /// - Throws: ``APIError`` for failed, rejected, or malformed requests.
+  private func send(_ path: String, bodyData: Data, renewed: Bool)
     async throws(APIError) -> Data
   {
     let url = baseURL.appending(path: path)
-    let encoded = try? JSONEncoder().encode(body)
     return try await send(renewed: renewed) { token in
       var request = URLRequest(url: url)
       request.httpMethod = "POST"
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
       request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-      request.httpBody = encoded
+      request.httpBody = bodyData
       return request
     }
   }

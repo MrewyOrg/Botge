@@ -1,3 +1,6 @@
+internal import BotgeClientFFI
+import Foundation
+
 /// A Botge API request failed, grouped by what the app shows or does next.
 public enum APIError: Error, Equatable, Sendable {
   /// Botge is busy or Discord asked it to slow down; retrying shortly can succeed.
@@ -32,22 +35,34 @@ public enum APIError: Error, Equatable, Sendable {
   ///   - status: The HTTP status code, outside 2xx and 401.
   ///   - message: The explanation Botge sent.
   init(status: Int, message: String) {
+    let info = mapHttpError(status: UInt16(clamping: status), body: Data())
     self =
-      switch status {
-      case Self.forbiddenStatus:
+      switch info.kind {
+      case .forbidden:
         .permissionDenied(message)
 
-      case Self.notFoundStatus:
+      case .notFound:
         .notFound(message)
 
-      case Self.tooManyRequestsStatus, Self.serviceUnavailableStatus:
+      case .rateLimited:
         .busy(message)
 
-      case HTTPStatus.clientError:
+      case .unavailable:
+        if status == Self.serviceUnavailableStatus {
+          .busy(message)
+        } else {
+          .unavailable(message)
+        }
+
+      case .invalidInput, .conflict:
         .rejected(message)
 
-      default:
-        .unavailable(message)
+      case .oAuthExpired, .network, .malformed:
+        if HTTPStatus.clientError.contains(status) {
+          .rejected(message)
+        } else {
+          .unavailable(message)
+        }
       }
   }
 }

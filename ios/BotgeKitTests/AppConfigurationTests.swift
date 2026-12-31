@@ -78,6 +78,21 @@ struct AppConfigurationTests {
     }
   }
 
+  @Test(arguments: [
+    "https://user:pass@botge.example.com",
+    "https://user@botge.example.com",
+    "http://user:pass@192.168.0.12:3080"
+  ])
+  func `rejects base URLs containing embedded credentials`(url: String) {
+    #expect(throws: ConfigurationError.invalidAPIBaseURL) {
+      try AppConfiguration(
+        apiBaseURL: url,
+        discordApplicationID: Self.applicationID,
+        allowsLocalHTTP: true
+      )
+    }
+  }
+
   @Test
   func `reports missing values before invalid ones`() {
     #expect(throws: ConfigurationError.missingAPIBaseURL) {

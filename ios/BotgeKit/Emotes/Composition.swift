@@ -1,4 +1,5 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// The layers of an `/emote-compose` command, in order.
 ///
@@ -42,8 +43,11 @@ public struct Composition: Equatable, Sendable {
   }
 
   /// Whether `name` can be one token of the command: two or more characters, no whitespace.
+  ///
+  /// - Parameter name: Candidate compose token.
+  /// - Returns: Whether `name` can be used in `/emote-compose`.
   public static func isComposeToken(_ name: String) -> Bool {
-    name.utf16.count > 1 && !name.contains(where: \.isWhitespace)
+    BotgeClientFFI.isComposeToken(token: name)
   }
 
   /// Appends `emote` when it has a valid compose token and room remains.

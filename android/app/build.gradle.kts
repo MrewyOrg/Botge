@@ -30,6 +30,7 @@ val applicationIdValue =
     deploymentValue("botge.applicationId").ifEmpty {
         "io.github.mrewyorg.botge"
     }
+val nativeLibDir: String = rootProject.file("../target/release").absolutePath
 
 android {
     namespace = "io.github.mrewyorg.botge"
@@ -72,6 +73,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.systemProperty("jna.library.path", nativeLibDir)
                 // Robolectric keeps each SDK sandbox and screenshot bitmaps in memory; Gradle's
                 // 512 MB default runs out once every screen is rendered on four devices.
                 it.maxHeapSize = "2g"
@@ -143,6 +145,11 @@ detekt {
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.jna.aar) {
+        artifact {
+            type = "aar"
+        }
+    }
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.browser)
@@ -163,6 +170,7 @@ dependencies {
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.jna)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.coil.test)
     testImplementation(libs.kotlin.test)

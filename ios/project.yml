@@ -47,6 +47,8 @@ settings:
       ENABLE_TESTABILITY: true
 
 packages:
+  BotgeClientFFI:
+    path: BotgeClientFFI
   SwiftLintPlugins:
     url: https://github.com/SimplyDanny/SwiftLintPlugins
     exactVersion: 0.65.1
@@ -63,6 +65,8 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - BotgeKit
+    dependencies:
+      - package: BotgeClientFFI
     settings:
       base:
         SUPPORTED_PLATFORMS: iphoneos iphonesimulator macosx
@@ -207,6 +211,7 @@ targets:
       - BotgeKitTests
     dependencies:
       - target: BotgeKit
+      - package: BotgeClientFFI
       # Hosted in the app so Keychain tests have the app's entitlements.
       - target: Botge
     settings:
@@ -222,6 +227,7 @@ targets:
       - BotgeKitTests
     dependencies:
       - target: BotgeKit
+      - package: BotgeClientFFI
       - target: BotgeMac
     settings:
       base:

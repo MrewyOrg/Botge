@@ -40,5 +40,5 @@ public sealed class Pkce
     /// <param name="bytes">The bytes.</param>
     /// <returns>The encoded text.</returns>
     public static string Base64Url(ReadOnlySpan<byte> bytes) =>
-        System.Buffers.Text.Base64Url.EncodeToString(bytes);
+        uniffi.botge_client_uniffi.BotgeClientUniffiMethods.Base64urlNoPad(bytes.ToArray());
 }

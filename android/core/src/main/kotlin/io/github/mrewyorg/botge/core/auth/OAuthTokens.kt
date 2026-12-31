@@ -1,6 +1,7 @@
 package io.github.mrewyorg.botge.core.auth
 
 import kotlinx.serialization.Serializable
+import uniffi.botge_client_uniffi.isTokenExpiring
 import java.time.Duration
 import java.time.Instant
 
@@ -40,7 +41,24 @@ public data class OAuthTokens(
 public fun OAuthTokens.isExpiring(
     now: Instant,
     margin: Duration = DEFAULT_RENEWAL_MARGIN,
-): Boolean = !expiresAt.isAfter(now.plus(margin))
+): Boolean {
+    val wholeMillis =
+        expiresAtEpochMillis % MILLIS_PER_SECOND == 0L &&
+            now.nano == 0 &&
+            margin.nano == 0
+    return if (wholeMillis) {
+        isTokenExpiring(
+            expiresAt = expiresAt.epochSecond.coerceAtLeast(0L).toULong(),
+            nowSecs = now.epochSecond.coerceAtLeast(0L).toULong(),
+            marginSecs = margin.seconds.coerceAtLeast(0L).toULong(),
+        )
+    } else {
+        !expiresAt.isAfter(now.plus(margin))
+    }
+}
+
+/** Milliseconds in one second. */
+private const val MILLIS_PER_SECOND = 1_000L
 
 /** Renew tokens this long before they expire. */
 private val DEFAULT_RENEWAL_MARGIN: Duration = Duration.ofSeconds(30)

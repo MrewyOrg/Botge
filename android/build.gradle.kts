@@ -21,6 +21,7 @@ spotless {
             .toString()
     kotlin {
         target("*/src/**/*.kt")
+        targetExclude("ffi/src/**/*.kt")
         ktlint(ktlintVersion).setEditorConfigPath(editorConfig).customRuleSets(listOf(composeRules))
     }
     kotlinGradle {

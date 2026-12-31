@@ -9,8 +9,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import uniffi.botge_client_uniffi.AuthSessionHandle
+import uniffi.botge_client_uniffi.EnsureTokenOutcome
 import java.io.IOException
 import java.time.Instant
+import uniffi.botge_client_uniffi.OAuthTokens as FfiOAuthTokens
 
 /**
  * Owns the signed-in user's Discord tokens: login exchange, renewal, persistence and logout.
@@ -33,9 +36,11 @@ public class AuthSession(
     private val clock: () -> Instant = Instant::now,
 ) {
     private val mutex = Mutex()
+    private val handle = AuthSessionHandle(RENEWAL_MARGIN_SECS)
 
     @Volatile
-    private var tokens: OAuthTokens? = restore()
+    private var tokens: OAuthTokens? =
+        restore()?.also { restored -> handle.signIn(restored.toFfi()) }
 
     private val signedIn = MutableStateFlow(tokens != null)
 
@@ -129,18 +134,24 @@ public class AuthSession(
      * when saving it fails: the next call then uses it instead of the spent refresh token.
      */
     private suspend fun refresh(current: OAuthTokens): OAuthTokens {
-        val refreshToken =
-            current.refreshToken ?: run {
-                signOutLocally(strict = false)
-                throw SignedOutException()
-            }
+        val outcome = handle.forceRefresh()
+        if (outcome !is EnsureTokenOutcome.StartRefresh) {
+            signOutLocally(strict = false)
+            throw SignedOutException()
+        }
+        val refreshToken = current.refreshToken ?: outcome.refreshToken
         val renewed =
             try {
                 exchange(oauth.refreshRequest(refreshToken))
             } catch (_: LoginFailure.Rejected) {
+                handle.failRefresh(outcome.epoch, rejected = true)
                 signOutLocally(strict = false)
                 throw SignedOutException()
+            } catch (failure: LoginFailure) {
+                handle.failRefresh(outcome.epoch, rejected = false)
+                throw failure
             }
+        handle.completeRefresh(outcome.epoch, renewed.toFfi())
         tokens = renewed
         save(renewed)
         return renewed
@@ -158,6 +169,7 @@ public class AuthSession(
 
     private fun save(new: OAuthTokens) {
         store.write(json.encodeToString(OAuthTokens.serializer(), new).toByteArray(), TOKEN_KEY)
+        handle.signIn(new.toFfi())
         tokens = new
         signedIn.value = true
     }
@@ -177,6 +189,7 @@ public class AuthSession(
                 throw failure
             }
         }
+        handle.signOut()
         tokens = null
         signedIn.value = false
     }
@@ -193,10 +206,24 @@ public class AuthSession(
             null
         }
 
+    private fun OAuthTokens.toFfi(): FfiOAuthTokens =
+        FfiOAuthTokens(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            expiresAt = (expiresAtEpochMillis / MILLIS_PER_SECOND).coerceAtLeast(0L).toULong(),
+            scope = scope,
+        )
+
     /** The secret store key. */
     public companion object {
         /** The secret store key holding the encoded [OAuthTokens]. */
         public const val TOKEN_KEY: String = "discord.tokens"
+
+        /** Renewal margin in seconds. */
+        private const val RENEWAL_MARGIN_SECS: UInt = 30u
+
+        /** Milliseconds in one second. */
+        private const val MILLIS_PER_SECOND = 1_000L
 
         private val json = Json { ignoreUnknownKeys = true }
     }

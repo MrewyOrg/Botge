@@ -1,3 +1,4 @@
+internal import BotgeClientFFI
 import Foundation
 
 /// Keeps a catalog watch connection open and reports when the server's catalog may have changed.
@@ -11,13 +12,11 @@ public struct CatalogWatch: Sendable {
   public typealias Pause = @Sendable (Duration) async throws -> Void
 
   /// The first reconnect delay.
-  public static let initialDelay: Duration = .seconds(1)
+  public static let initialDelay: Duration = .milliseconds(Int64(watchDelayMs(attempt: 0)))
   /// The longest reconnect delay.
   public static let maximumDelay: Duration = .seconds(maximumDelaySeconds)
   /// The longest reconnect delay in seconds.
   static let maximumDelaySeconds = 30
-  /// How much each failed attempt multiplies the delay.
-  static let backoffFactor = 2
 
   /// Issues tickets.
   private let api: BotgeAPI
@@ -60,83 +59,85 @@ public struct CatalogWatch: Sendable {
   public func run(guild: String, onChange: @escaping @Sendable () async -> Void)
     async throws(APIError)
   {
-    var delay = Self.initialDelay
-    var isReconnecting = false
+    let reducer = WatchReducerHandle()
+    var transition = reducer.step(input: .start)
     while !Task.isCancelled {
+      if case .stopped = transition.status {
+        return
+      }
       do {
-        let accepted = try await session(
-          guild: guild,
-          catchesUp: isReconnecting,
+        let ticket = try await api.watchTicket(guild: guild)
+        _ = reducer.step(input: .ticketIssued(ticket: ticket))
+        transition = try await runSocket(
+          ticket: ticket,
+          reducer: reducer,
           onChange: onChange
         )
-        if accepted {
-          delay = Self.initialDelay
-        }
       } catch .signedOut {
+        _ = reducer.step(input: .ticketRejectedAuth)
         throw .signedOut
       } catch {
-        // Failed tickets and connections are retried after the delay.
+        transition = reducer.step(input: .ticketTransientError)
       }
-      // Changes made while disconnected are missed, so every later session catches up.
-      isReconnecting = true
-      guard await (try? pause(delay)) != nil else {
+
+      guard case let .disconnected(_, delayMs) = transition.status,
+            await (try? pause(.milliseconds(Int64(delayMs)))) != nil
+      else {
         return
       }
 
-      delay = min(delay * Self.backoffFactor, Self.maximumDelay)
+      transition = reducer.step(input: .retryTimerFired)
     }
   }
 
-  /// Runs one connection until it ends.
+  /// Opens one WebSocket connection, drives `reducer` across watch frames, and returns the
+  /// terminal transition when the socket closes or errors.
   ///
   /// - Parameters:
-  ///   - guild: The Discord server ID.
-  ///   - catchesUp: Whether to report a change once the server accepts the ticket, because
-  ///     changes made since the last connection were missed.
-  ///   - onChange: Called after each change notice.
-  /// - Returns: Whether the server accepted the ticket before the connection ended.
-  /// - Throws: ``APIError`` when no ticket could be issued.
-  private func session(
-    guild: String,
-    catchesUp: Bool,
+  ///   - ticket: One-use watch ticket.
+  ///   - reducer: The watch state machine.
+  ///   - onChange: Called when the server signals a change or reconnect catch-up.
+  /// - Returns: The transition that ended this connection.
+  /// - Throws: ``APIError/malformedResponse`` when the watch WebSocket URL is invalid.
+  private func runSocket(
+    ticket: String,
+    reducer: WatchReducerHandle,
     onChange: @Sendable () async -> Void
   )
-    async throws(APIError) -> Bool
+    async throws(APIError) -> WatchTransition
   {
-    let ticket = try await api.watchTicket(guild: guild)
-    guard let url = await api.socketURL("catalog/ws") else {
+    guard let url = await api.socketURL("catalog/ws"),
+          let command = try? encodeWatchCommand(cmd: .watch(ticket: ticket))
+    else {
       throw .malformedResponse
     }
 
     let socket = connector.connect(to: url)
     defer { socket.close() }
-    var accepted = false
-    await withTaskCancellationHandler {
+    return await withTaskCancellationHandler {
+      _ = reducer.step(input: .socketOpen)
       do {
-        try await socket.send(#"{"type":"watch","ticket":"\#(ticket)"}"#)
+        try await socket.send(command)
         while !Task.isCancelled {
           let text = try await socket.receive()
-          let message = try JSONDecoder().decode(WatchMessage.self, from: Data(text.utf8))
-          switch message.type {
-          case "watching":
-            accepted = true
-            if catchesUp {
-              await onChange()
-            }
+          guard let event = try? parseWatchEvent(raw: text) else {
+            return reducer.step(input: .malformedFrame)
+          }
 
-          case "changed":
+          let transition = reducer.step(input: .frame(watchEvent: event))
+          if transition.effects.contains(.refreshCatalog) {
             await onChange()
-
-          default:
-            return
+          }
+          if case .disconnected = transition.status {
+            return transition
           }
         }
       } catch {
-        // The connection ended; the caller decides whether to reconnect.
+        // The connection ended; fall through to socketClosed.
       }
+      return reducer.step(input: .socketClosed)
     } onCancel: {
       socket.close()
     }
-    return accepted
   }
 }

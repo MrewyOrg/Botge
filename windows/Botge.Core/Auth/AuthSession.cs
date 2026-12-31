@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Ffi = uniffi.botge_client_uniffi;
 
 namespace Botge.Auth;
 
@@ -61,6 +62,7 @@ public sealed class AuthSession : IDisposable
     private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Lock _disposeGate = new();
+    private readonly Ffi.AuthSessionHandle _reducer = new(30);
     private volatile OAuthTokens? _tokens;
     private Task<OAuthTokens>? _renewal;
     private bool _disposed;
@@ -78,10 +80,14 @@ public sealed class AuthSession : IDisposable
         _store = store;
         _clock = clock ?? TimeProvider.System;
         _tokens = ReadStored();
+        if (_tokens is not null)
+        {
+            _reducer.SignIn(CoreBridge.ToFfi(_tokens));
+        }
     }
 
     /// <summary>Whether tokens are available.</summary>
-    public bool IsSignedIn => _tokens is not null;
+    public bool IsSignedIn => _reducer.IsSignedIn();
 
     /// <summary>Releases the renewal gate.</summary>
     public void Dispose()
@@ -101,6 +107,7 @@ public sealed class AuthSession : IDisposable
         if (disposeNow)
         {
             _gate.Dispose();
+            _reducer.Dispose();
         }
     }
 
@@ -125,6 +132,7 @@ public sealed class AuthSession : IDisposable
         await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
+            _reducer.SignIn(CoreBridge.ToFfi(tokens));
             Save(tokens);
         }
         finally
@@ -181,23 +189,21 @@ public sealed class AuthSession : IDisposable
             {
                 task = _renewal;
             }
-            else
+            else if (_reducer.ForceRefresh() is Ffi.EnsureTokenOutcome.StartRefresh start)
             {
-                var refresh = _tokens?.RefreshToken;
-                if (refresh is null)
-                {
-                    Discard();
-                    throw new SignedOutException();
-                }
-
                 lock (_disposeGate)
                 {
                     ObjectDisposedException.ThrowIf(_disposed, this);
                     _renewing = true;
                 }
 
-                task = CompleteRenewalAsync(refresh);
+                task = CompleteRenewalAsync(start.RefreshToken, start.Epoch);
                 _renewal = task;
+            }
+            else
+            {
+                Discard();
+                throw new SignedOutException();
             }
         }
         finally
@@ -208,7 +214,7 @@ public sealed class AuthSession : IDisposable
         return await task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<OAuthTokens> CompleteRenewalAsync(string refresh)
+    private async Task<OAuthTokens> CompleteRenewalAsync(string refresh, ulong epoch)
     {
         try
         {
@@ -223,7 +229,7 @@ public sealed class AuthSession : IDisposable
                 await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
                 try
                 {
-                    if (_tokens?.RefreshToken == refresh)
+                    if (_reducer.FailRefresh(epoch, rejected: true))
                     {
                         Discard();
                     }
@@ -235,11 +241,25 @@ public sealed class AuthSession : IDisposable
 
                 throw new SignedOutException();
             }
+            catch
+            {
+                await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                try
+                {
+                    _ = _reducer.FailRefresh(epoch, rejected: false);
+                }
+                finally
+                {
+                    _ = _gate.Release();
+                }
+
+                throw;
+            }
 
             await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
             try
             {
-                if (_tokens?.RefreshToken != refresh)
+                if (_reducer.CompleteRefresh(epoch, CoreBridge.ToFfi(renewed)) is null)
                 {
                     throw new SignedOutException();
                 }
@@ -283,6 +303,7 @@ public sealed class AuthSession : IDisposable
         if (disposeNow)
         {
             _gate.Dispose();
+            _reducer.Dispose();
         }
     }
 
@@ -416,6 +437,7 @@ public sealed class AuthSession : IDisposable
     private void SignOutLocally()
     {
         _store.Delete(TokenKey);
+        _ = _reducer.SignOut();
         _tokens = null;
     }
 
@@ -423,6 +445,7 @@ public sealed class AuthSession : IDisposable
     private void Discard()
     {
         DeleteBestEffort();
+        _ = _reducer.SignOut();
         _tokens = null;
     }
 

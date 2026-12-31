@@ -1,4 +1,5 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// Deployment values compiled into the app bundle from `Config/Botge.xcconfig`.
 ///
@@ -48,15 +49,8 @@ public struct AppConfiguration: Equatable, Sendable {
     guard !urlText.isEmpty else {
       throw .missingAPIBaseURL
     }
-    guard let url = URL(string: urlText),
-          let host = url.host(),
-          url.scheme == "https"
-          || (allowsLocalHTTP && url.scheme == "http" && Self.isLocalNetwork(host)),
-          url.query() == nil,
-          url.fragment() == nil
-    else {
-      throw .invalidAPIBaseURL
-    }
+
+    let url = try Self.validatedBaseURL(urlText, allowsLocalHTTP: allowsLocalHTTP)
 
     let identifier = discordApplicationID?.trimmingCharacters(in: .whitespaces) ?? ""
     guard !identifier.isEmpty else {
@@ -85,8 +79,12 @@ public struct AppConfiguration: Equatable, Sendable {
   }
 
   /// Whether `text` is a Discord snowflake ID: 17 to 20 ASCII digits.
+  ///
+  /// - Parameter text: Candidate identifier text.
+  /// - Returns: Whether `text` is a canonical snowflake.
   public static func isSnowflake(_ text: String) -> Bool {
-    snowflakeLengths.contains(text.count) && text.allSatisfy { $0.isASCII && $0.isNumber }
+    !text.contains(where: \.isWhitespace)
+      && (try? validateSnowflake(raw: text, label: "id")) != nil
   }
 
   /// Whether plain HTTP to `host` stays on this device or the local network.
@@ -105,5 +103,58 @@ public struct AppConfiguration: Equatable, Sendable {
 
     return localIPv4Prefixes.contains { host.hasPrefix($0) }
       || (octets[0] == privateBlockFirstOctet && privateBlockSecondOctets.contains(octets[1]))
+  }
+
+  /// Validates and normalizes `urlText`, allowing plain HTTP only to uncredentialed local hosts
+  /// when `allowsLocalHTTP` is enabled.
+  ///
+  /// - Parameters:
+  ///   - urlText: Trimmed non-empty base URL text.
+  ///   - allowsLocalHTTP: Whether plain HTTP to a local network host is accepted.
+  /// - Returns: The validated base URL.
+  /// - Throws: ``ConfigurationError/invalidAPIBaseURL`` when `urlText` is malformed, uses a
+  ///   disallowed scheme, carries query/fragment/credentials, or targets a non-local HTTP host.
+  private static func validatedBaseURL(
+    _ urlText: String,
+    allowsLocalHTTP: Bool
+  )
+    throws(ConfigurationError) -> URL
+  {
+    // swiftformat:disable acronyms
+    if let normalized = try? normalizeApiBaseUrl(raw: urlText, policy: .strict) {
+      let parsed = URL(string: normalized.baseUrl)
+      // swiftformat:enable acronyms
+      if let url = parsed, let host = url.host(), url.user == nil, url.password == nil {
+        let isLocal = allowsLocalHTTP && url.scheme == "http" && Self.isLocalNetwork(host)
+        if url.scheme == "https" || isLocal {
+          return url
+        }
+      }
+    }
+
+    // swiftformat:disable acronyms
+    guard allowsLocalHTTP,
+          let local = URL(string: urlText),
+          local.scheme == "http",
+          let host = local.host(),
+          Self.isLocalNetwork(host),
+          local.user == nil,
+          local.password == nil,
+          local.query() == nil,
+          local.fragment() == nil,
+          let normalizedLocal = try? normalizeApiBaseUrl(
+            raw: "https://" + String(urlText.dropFirst("http://".count)),
+            policy: .strict
+          ),
+          let normalizedURL = URL(
+            string: "http://" + String(normalizedLocal.baseUrl.dropFirst("https://".count))
+          )
+    else {
+      throw .invalidAPIBaseURL
+    }
+
+    // swiftformat:enable acronyms
+
+    return normalizedURL
   }
 }

@@ -4,7 +4,7 @@
 
 --swift-version 6.4
 --language-mode 6
---exclude Tools/.build,**/*.xcodeproj,DerivedData
+--exclude Tools/.build,**/*.xcodeproj,DerivedData,BotgeClientFFI
 
 # Layout
 --indent 2

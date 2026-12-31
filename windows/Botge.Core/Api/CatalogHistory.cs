@@ -71,12 +71,3 @@ public sealed record CatalogPreview
 /// <param name="CurrentRevision">The new current revision.</param>
 internal sealed record RestoredRevision(
     [property: System.Text.Json.Serialization.JsonPropertyName("currentRevision")] ulong CurrentRevision);
-
-internal sealed record RevisionBody(
-    [property: System.Text.Json.Serialization.JsonPropertyName("guildId")] string GuildId,
-    ulong Revision);
-
-internal sealed record ConfirmRestoreBody(
-    [property: System.Text.Json.Serialization.JsonPropertyName("guildId")] string GuildId,
-    ulong Revision,
-    [property: System.Text.Json.Serialization.JsonPropertyName("expectedRevision")] ulong ExpectedRevision);

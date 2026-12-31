@@ -1,7 +1,4 @@
-using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
+using Ffi = uniffi.botge_client_uniffi;
 
 namespace Botge.Auth;
 
@@ -65,8 +62,18 @@ public sealed class OAuthTokens(string accessToken, string? refreshToken, DateTi
     /// <param name="now">The current time.</param>
     /// <param name="margin">How early to renew. The default matches the Activity.</param>
     /// <returns><see langword="true"/> when renewal should run.</returns>
-    public bool IsExpiring(DateTimeOffset now, TimeSpan? margin = null) =>
-        ExpiresAt - now <= (margin ?? TimeSpan.FromSeconds(30));
+    public bool IsExpiring(DateTimeOffset now, TimeSpan? margin = null)
+    {
+        var nowSecs = now.ToUnixTimeSeconds();
+        var expSecs = ExpiresAt.ToUnixTimeSeconds();
+        var marginSecs = (ulong)Math.Max(0L, (long)(margin ?? TimeSpan.FromSeconds(30)).TotalSeconds);
+        return nowSecs >= 0 && expSecs >= 0
+            ? Ffi.BotgeClientUniffiMethods.IsTokenExpiring((ulong)expSecs, (ulong)nowSecs, marginSecs)
+            : Ffi.BotgeClientUniffiMethods.IsTokenExpiring(
+                expSecs > nowSecs ? (ulong)(expSecs - nowSecs) : 0UL,
+                0UL,
+                marginSecs);
+    }
 
     /// <summary>Returns a label that does not include the tokens.</summary>
     /// <returns>The type name.</returns>
@@ -106,19 +113,13 @@ public sealed class DiscordOAuth(string applicationId, Uri redirectUri)
     /// <param name="pkce">The pair whose challenge the URL carries.</param>
     /// <param name="state">A random value the callback must echo.</param>
     /// <returns>The URL.</returns>
-    public Uri AuthorizationUrl(Pkce pkce, string state)
-    {
-        var query = Form([
-            ("response_type", "code"),
-            ("client_id", ApplicationId),
-            ("scope", Scope),
-            ("redirect_uri", RedirectUri.AbsoluteUri),
-            ("code_challenge", pkce.Challenge),
-            ("code_challenge_method", "S256"),
-            ("state", state),
-        ]);
-        return new Uri($"{AuthorizeUrl.AbsoluteUri}?{query}");
-    }
+    public Uri AuthorizationUrl(Pkce pkce, string state) =>
+        new(Ffi.BotgeClientUniffiMethods.BuildAuthorizeUrl(
+            AuthorizeUrl.AbsoluteUri,
+            ApplicationId,
+            RedirectUri.AbsoluteUri,
+            pkce.Challenge,
+            state));
 
     /// <summary>Reads the authorization code from Discord's loopback redirect.</summary>
     /// <param name="callback">The URL Discord redirected to.</param>
@@ -132,14 +133,14 @@ public sealed class DiscordOAuth(string applicationId, Uri redirectUri)
             throw new LoginException(LoginFailure.Malformed);
         }
 
-        var items = ParseQuery(callback.Query);
-        return !items.TryGetValue("state", out var state) || !FixedTimeEquals(state, expectedState)
-            ? throw new LoginException(LoginFailure.StateMismatch)
-            : items.TryGetValue("error", out var error)
-                ? throw new LoginException(LoginFailure.Denied, error)
-                : !items.TryGetValue("code", out var code) || code.Length == 0
-                    ? throw new LoginException(LoginFailure.Malformed)
-                    : code;
+        try
+        {
+            return Ffi.BotgeClientUniffiMethods.ValidateOauthCallback(callback.AbsoluteUri, expectedState);
+        }
+        catch (Ffi.BotgeCoreException exception)
+        {
+            throw CoreBridge.ToLoginException(exception);
+        }
     }
 
     /// <summary>The form body that exchanges an authorization code.</summary>
@@ -147,33 +148,23 @@ public sealed class DiscordOAuth(string applicationId, Uri redirectUri)
     /// <param name="pkce">The pair whose challenge started the login.</param>
     /// <returns>The form body.</returns>
     public string TokenBody(string code, Pkce pkce) =>
-        Form([
-            ("client_id", ApplicationId),
-            ("grant_type", "authorization_code"),
-            ("code", code),
-            ("redirect_uri", RedirectUri.AbsoluteUri),
-            ("code_verifier", pkce.Verifier),
-        ]);
+        FormPairs(Ffi.BotgeClientUniffiMethods.BuildTokenExchangeForm(
+            ApplicationId,
+            code,
+            RedirectUri.AbsoluteUri,
+            pkce.Verifier));
 
     /// <summary>The form body that renews tokens.</summary>
     /// <param name="refreshToken">The refresh token Discord issued.</param>
     /// <returns>The form body.</returns>
     public string RefreshBody(string refreshToken) =>
-        Form([
-            ("client_id", ApplicationId),
-            ("grant_type", "refresh_token"),
-            ("refresh_token", refreshToken),
-        ]);
+        FormPairs(Ffi.BotgeClientUniffiMethods.BuildRefreshForm(ApplicationId, refreshToken));
 
     /// <summary>The form body that revokes an access token.</summary>
     /// <param name="token">The access token.</param>
     /// <returns>The form body.</returns>
     public string RevokeBody(string token) =>
-        Form([
-            ("client_id", ApplicationId),
-            ("token", token),
-            ("token_type_hint", "access_token"),
-        ]);
+        FormPairs(Ffi.BotgeClientUniffiMethods.BuildRevokeForm(ApplicationId, token));
 
     /// <summary>Decodes a token endpoint response.</summary>
     /// <param name="status">The HTTP status code.</param>
@@ -183,65 +174,47 @@ public sealed class DiscordOAuth(string applicationId, Uri redirectUri)
     /// <exception cref="LoginException">Discord rejected the request or the body is invalid.</exception>
     public static OAuthTokens Tokens(int status, string body, DateTimeOffset now)
     {
-        if (status == 429)
+        if (status is >= 200 and <= 299)
         {
-            throw new LoginException(LoginFailure.Network);
-        }
-
-        if (status is >= 400 and <= 499)
-        {
-            throw new LoginException(LoginFailure.Rejected);
-        }
-
-        if (status is < 200 or > 299)
-        {
-            throw new LoginException(LoginFailure.Network);
+            try
+            {
+                using var document = System.Text.Json.JsonDocument.Parse(body);
+                if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && (!document.RootElement.TryGetProperty("token_type", out var tokenType)
+                        || tokenType.ValueKind != System.Text.Json.JsonValueKind.String
+                        || !string.Equals(tokenType.GetString(), "Bearer", StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new LoginException(LoginFailure.Malformed);
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                throw new LoginException(LoginFailure.Malformed);
+            }
         }
 
         try
         {
-            using var document = JsonDocument.Parse(body);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+            var nowSecs = now.ToUnixTimeSeconds();
+            var parsed = Ffi.BotgeClientUniffiMethods.ParseDiscordTokenResponse(
+                checked((ushort)status),
+                body,
+                (ulong)Math.Max(0L, nowSecs));
+            var result = CoreBridge.FromFfi(parsed);
+            if (nowSecs < 0)
             {
-                throw new LoginException(LoginFailure.Malformed);
+                result = new OAuthTokens(
+                    result.AccessToken,
+                    result.RefreshToken,
+                    now.AddSeconds(parsed.ExpiresAt),
+                    result.Scope);
             }
 
-            var tokenType = root.GetProperty("token_type").GetString();
-            var access = root.GetProperty("access_token").GetString();
-            var expiresIn = root.GetProperty("expires_in").GetInt32();
-            var scope = root.TryGetProperty("scope", out var scopeValue) && scopeValue.ValueKind == JsonValueKind.String
-                ? scopeValue.GetString() ?? ""
-                : "";
-            var refresh = root.TryGetProperty("refresh_token", out var refreshValue)
-                && refreshValue.ValueKind == JsonValueKind.String
-                ? refreshValue.GetString()
-                : null;
-            return !string.Equals(tokenType, "Bearer", StringComparison.OrdinalIgnoreCase)
-                || string.IsNullOrEmpty(access)
-                || expiresIn <= 0
-                ? throw new LoginException(LoginFailure.Malformed)
-                : new OAuthTokens(access, refresh, now.AddSeconds(expiresIn), scope);
+            return result;
         }
-        catch (LoginException)
+        catch (Ffi.BotgeCoreException exception)
         {
-            throw;
-        }
-        catch (JsonException)
-        {
-            throw new LoginException(LoginFailure.Malformed);
-        }
-        catch (KeyNotFoundException)
-        {
-            throw new LoginException(LoginFailure.Malformed);
-        }
-        catch (InvalidOperationException)
-        {
-            throw new LoginException(LoginFailure.Malformed);
-        }
-        catch (FormatException)
-        {
-            throw new LoginException(LoginFailure.Malformed);
+            throw CoreBridge.ToLoginException(exception);
         }
     }
 
@@ -252,7 +225,7 @@ public sealed class DiscordOAuth(string applicationId, Uri redirectUri)
         string.Join('&', fields.Select(static field => $"{Escape(field.Name)}={Escape(field.Value)}"));
 
     internal static bool FixedTimeEquals(string left, string right) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(left), Encoding.UTF8.GetBytes(right));
+        Ffi.BotgeClientUniffiMethods.ConstantTimeEq(left, right);
 
     private bool SameRedirect(Uri callback) =>
         callback.Scheme == RedirectUri.Scheme
@@ -260,24 +233,8 @@ public sealed class DiscordOAuth(string applicationId, Uri redirectUri)
         && callback.Port == RedirectUri.Port
         && callback.AbsolutePath.Equals(RedirectUri.AbsolutePath, StringComparison.OrdinalIgnoreCase);
 
-    private static Dictionary<string, string> ParseQuery(string query)
-    {
-        Dictionary<string, string> items = [with(StringComparer.Ordinal)];
-        var text = query.StartsWith('?', StringComparison.Ordinal) ? query[1..] : query;
-        if (text.Length == 0)
-        {
-            return items;
-        }
-
-        foreach (var split in text.Split('&').Select(static pair => pair.Split('=', 2)))
-        {
-            var name = WebUtility.UrlDecode(split[0]);
-            var value = split.Length == 2 ? WebUtility.UrlDecode(split[1]) : "";
-            items[name] = value;
-        }
-
-        return items;
-    }
+    private static string FormPairs(Ffi.FormPair[] pairs) =>
+        Form([.. pairs.Select(static pair => (pair.Key, pair.Value))]);
 
     private static string Escape(string text) => Uri.EscapeDataString(text);
 }

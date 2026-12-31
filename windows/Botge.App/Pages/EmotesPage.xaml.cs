@@ -70,6 +70,8 @@ public sealed partial class EmotesPage : Page, IDisposable
         _watch?.Dispose();
         _watch = null;
         _page.Dispose();
+        _emotes?.Dispose();
+        _emotes = null;
         _tileCts?.Cancel();
         _tileCts?.Dispose();
         _tileCts = null;
@@ -187,6 +189,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         if (string.IsNullOrEmpty(guildId))
         {
             _loadedGuildId = null;
+            _emotes?.Dispose();
             _emotes = null;
             _shown.Clear();
             UpdateEmptyState();
@@ -200,6 +203,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         ApplyCurrentFilters(next.Filter);
         if (next.LoadCached())
         {
+            _emotes?.Dispose();
             _emotes = next;
             ShowAll();
         }
@@ -210,10 +214,20 @@ public sealed partial class EmotesPage : Page, IDisposable
             await next.LoadAsync();
             if (generation != _page.GuildGeneration)
             {
+                if (!ReferenceEquals(_emotes, next))
+                {
+                    next.Dispose();
+                }
+
                 return;
             }
 
-            _emotes = next;
+            if (!ReferenceEquals(_emotes, next))
+            {
+                _emotes?.Dispose();
+                _emotes = next;
+            }
+
             if (IsDiscoverySource)
             {
                 await LoadRankingAsync();
@@ -229,10 +243,18 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
         catch (OperationCanceledException)
         {
-            // A newer guild switch or reload superseded this load.
+            if (!ReferenceEquals(_emotes, next))
+            {
+                next.Dispose();
+            }
         }
         catch (ApiException exception)
         {
+            if (!ReferenceEquals(_emotes, next))
+            {
+                next.Dispose();
+            }
+
             if (generation == _page.GuildGeneration)
             {
                 ShowStatus(InfoBarSeverity.Error, exception.Message);
