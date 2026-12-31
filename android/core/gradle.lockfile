@@ -90,6 +90,7 @@ jakarta.xml.bind:jakarta.xml.bind-api:2.3.2=androidLintTool
 javax.inject:javax.inject:1=androidLintTool,detekt
 junit:junit:4.13.2=jvmTestCompileClasspathForLint,jvmTestRuntimeClasspathForLint,testCompileClasspath,testRuntimeClasspath
 net.java.dev.jna:jna-platform:5.6.0=androidLintTool
+net.java.dev.jna:jna:5.19.1=jvmTestCompileClasspathForLint,jvmTestRuntimeClasspathForLint,testCompileClasspath,testRuntimeClasspath
 net.java.dev.jna:jna:5.6.0=androidLintTool
 net.sf.kxml:kxml2:2.3.0=androidLintTool
 one.util:streamex:0.7.2=detekt

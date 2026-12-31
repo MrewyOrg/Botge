@@ -83,18 +83,22 @@ jobs:
         uses: $/.github/actions/python-setup
         with:
           no-dev: 'true'
-      - name: Audit Cargo lockfile
+      - name: Audit Cargo lockfiles
         if: matrix.ecosystem == 'cargo'
         shell: bash
         run: |
-          report="$RUNNER_TEMP/cargo-audit.json"
-          status=0
-          "$RUNNER_TEMP/botge-audit-tools/bin/cargo-audit" audit --json > "$report" || status=$?
-          cat "$report"
-          # Exit 1 can mean findings; other statuses indicate a failed audit.
-          if [ "$status" -gt 1 ]; then exit "$status"; fi
-          # The native critical threshold retains unscored advisories. Report them without blocking.
-          .venv/bin/botge-dev ci cargo-audit "$report"
+          for lockfile in Cargo.lock tools/uniffi-bindgen/Cargo.lock; do
+            name=$(printf '%s' "$lockfile" | tr '/' '-')
+            report="$RUNNER_TEMP/cargo-audit-$name.json"
+            status=0
+            "$RUNNER_TEMP/botge-audit-tools/bin/cargo-audit" audit --json --file "$lockfile" \
+              > "$report" || status=$?
+            cat "$report"
+            # Exit 1 can mean findings; other statuses indicate a failed audit.
+            if [ "$status" -gt 1 ]; then exit "$status"; fi
+            # The native critical threshold retains unscored advisories. Report them without blocking.
+            .venv/bin/botge-dev ci cargo-audit "$report"
+          done
       - name: Restore pinned OSV-Scanner
         if:
           matrix.ecosystem == 'python' || matrix.ecosystem == 'gradle' || matrix.ecosystem ==
@@ -138,8 +142,8 @@ jobs:
           report="$RUNNER_TEMP/osv-gradle.json"
           status=0
           "$RUNNER_TEMP/botge-audit-tools/bin/osv-scanner" scan source --format json \
-            -L android/app/gradle.lockfile -L android/core/gradle.lockfile > "$report" ||
-            status=$?
+            -L android/app/gradle.lockfile -L android/core/gradle.lockfile \
+            -L android/ffi/gradle.lockfile > "$report" || status=$?
           # Exit 1 means findings; other non-zero statuses indicate a failed scan.
           if [ "$status" -gt 1 ]; then exit "$status"; fi
           # Block on critical advisories, like the other audits; report the rest.

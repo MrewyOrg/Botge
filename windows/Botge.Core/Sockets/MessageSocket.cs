@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using Ffi = uniffi.botge_client_uniffi;
 
 namespace Botge.Sockets;
 
@@ -36,10 +37,12 @@ public sealed class CatalogWatch(
     Func<TimeSpan, CancellationToken, Task>? pause = null)
 {
     /// <summary>The first reconnect delay.</summary>
-    public static readonly TimeSpan InitialDelay = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan InitialDelay = TimeSpan.FromMilliseconds(
+        Ffi.BotgeClientUniffiMethods.WatchDelayMs(0));
 
     /// <summary>The longest reconnect delay.</summary>
-    public static readonly TimeSpan MaximumDelay = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan MaximumDelay = TimeSpan.FromMilliseconds(
+        Ffi.BotgeClientUniffiMethods.WatchDelayMs(5));
 
     private readonly Func<TimeSpan, CancellationToken, Task> _pause = pause ?? ((delay, token) => Task.Delay(delay, token));
 
@@ -53,124 +56,126 @@ public sealed class CatalogWatch(
         Func<Task> onChange,
         CancellationToken cancellationToken)
     {
-        var delay = InitialDelay;
-        var reconnecting = false;
-        while (!cancellationToken.IsCancellationRequested)
+        using var reducer = new Ffi.WatchReducerHandle();
+        var transition = reducer.Step(new Ffi.WatchEventInput.Start());
+        while (!cancellationToken.IsCancellationRequested && transition.Status is not Ffi.WatchStatus.Stopped)
         {
-            try
+            if (Array.Exists(transition.Effects, static effect => effect is Ffi.WatchEffect.FetchTicket))
             {
-                var accepted = await SessionAsync(guildId, reconnecting, onChange, cancellationToken)
-                    .ConfigureAwait(false);
-                if (accepted)
+                transition = await FetchTicketStepAsync(reducer, guildId, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (Array.Exists(transition.Effects, static effect => effect is Ffi.WatchEffect.OpenSocket))
+            {
+                transition = await RunSocketStepAsync(reducer, onChange, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (Array.Find(transition.Effects, static effect => effect is Ffi.WatchEffect.ScheduleRetry)
+                is Ffi.WatchEffect.ScheduleRetry retry)
+            {
+                try
                 {
-                    delay = InitialDelay;
+                    await _pause(TimeSpan.FromMilliseconds(retry.DelayMs), cancellationToken).ConfigureAwait(false);
                 }
-            }
-            catch (ApiException exception) when (exception.Failure == ApiFailure.SignedOut)
-            {
-                throw;
-            }
-            catch (ApiException)
-            {
-                // Failed tickets and connections are retried.
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (OperationCanceledException)
-            {
-                // HTTP timeout; reconnect after backoff.
-            }
+                catch (OperationCanceledException)
+                {
+                    _ = reducer.Step(new Ffi.WatchEventInput.Stop());
+                    return;
+                }
 
-            reconnecting = true;
-            try
-            {
-                await _pause(delay, cancellationToken).ConfigureAwait(false);
+                transition = reducer.Step(new Ffi.WatchEventInput.RetryTimerFired());
             }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-
-            var next = delay + delay;
-            delay = next > MaximumDelay ? MaximumDelay : next;
         }
     }
 
-    private async Task<bool> SessionAsync(
+    private async Task<Ffi.WatchTransition> FetchTicketStepAsync(
+        Ffi.WatchReducerHandle reducer,
         string guildId,
-        bool catchesUp,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var ticket = await api.WatchTicketAsync(guildId, cancellationToken).ConfigureAwait(false);
+            return reducer.Step(new Ffi.WatchEventInput.TicketIssued(ticket));
+        }
+        catch (ApiException exception) when (exception.Failure == ApiFailure.SignedOut)
+        {
+            _ = reducer.Step(new Ffi.WatchEventInput.TicketRejectedAuth());
+            throw;
+        }
+        catch (ApiException)
+        {
+            return reducer.Step(new Ffi.WatchEventInput.TicketTransientError());
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return reducer.Step(new Ffi.WatchEventInput.TicketTransientError());
+        }
+    }
+
+    private async Task<Ffi.WatchTransition> RunSocketStepAsync(
+        Ffi.WatchReducerHandle reducer,
         Func<Task> onChange,
         CancellationToken cancellationToken)
     {
-        var ticket = await api.WatchTicketAsync(guildId, cancellationToken).ConfigureAwait(false);
         var socket = connector.Connect(api.SocketUrl("catalog/ws"));
         await using (socket.ConfigureAwait(false))
         {
-            var accepted = false;
             try
             {
-                await socket.SendAsync(
-                    JsonTicket("watch", ticket),
-                    cancellationToken).ConfigureAwait(false);
+                var opened = reducer.Step(new Ffi.WatchEventInput.SocketOpen());
+                if (Array.Find(opened.Effects, static effect => effect is Ffi.WatchEffect.SendWatch)
+                    is Ffi.WatchEffect.SendWatch sendWatch)
+                {
+                    var commandJson = Ffi.BotgeClientUniffiMethods.EncodeWatchCommand(
+                        new Ffi.WatchCommand.Watch(sendWatch.Ticket));
+                    await socket.SendAsync(commandJson, cancellationToken).ConfigureAwait(false);
+                }
+
                 await foreach (var text in socket.ReceiveAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    using var document = System.Text.Json.JsonDocument.Parse(text);
-                    if (!document.RootElement.TryGetProperty("type", out var typeElement)
-                        || typeElement.ValueKind != System.Text.Json.JsonValueKind.String)
+                    Ffi.WatchTransition frameTransition;
+                    try
                     {
-                        break;
+                        var watchEvent = Ffi.BotgeClientUniffiMethods.ParseWatchEvent(text);
+                        frameTransition = reducer.Step(new Ffi.WatchEventInput.Frame(watchEvent));
+                    }
+                    catch (Ffi.BotgeCoreException)
+                    {
+                        frameTransition = reducer.Step(new Ffi.WatchEventInput.MalformedFrame());
                     }
 
-                    var type = typeElement.GetString();
-                    if (type == "watching")
-                    {
-                        accepted = true;
-                        if (catchesUp)
-                        {
-                            await onChange().ConfigureAwait(false);
-                        }
-                    }
-                    else if (type == "changed")
+                    if (Array.Exists(frameTransition.Effects, static effect => effect is Ffi.WatchEffect.RefreshCatalog))
                     {
                         await onChange().ConfigureAwait(false);
                     }
-                    else
+
+                    if (Array.Exists(frameTransition.Effects, static effect => effect is Ffi.WatchEffect.CloseSocket))
                     {
-                        break;
+                        return frameTransition;
                     }
                 }
+
+                return reducer.Step(new Ffi.WatchEventInput.SocketClosed());
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                throw;
-            }
-            catch (System.Text.Json.JsonException)
-            {
-                // A malformed frame ends this connection.
+                return reducer.Step(new Ffi.WatchEventInput.Stop());
             }
             catch (InvalidOperationException)
             {
-                // The socket closed.
+                return reducer.Step(new Ffi.WatchEventInput.SocketClosed());
             }
             catch (WebSocketException)
             {
-                // The WebSocket connection failed; the caller reconnects.
+                return reducer.Step(new Ffi.WatchEventInput.SocketClosed());
             }
             catch (IOException)
             {
-                // The connection ended; the caller reconnects.
+                return reducer.Step(new Ffi.WatchEventInput.SocketClosed());
             }
-
-            return accepted;
         }
     }
-
-    private static string JsonTicket(string type, string ticket) =>
-        System.Text.Json.JsonSerializer.Serialize(new Ticket(type, ticket));
-
-    private sealed record Ticket(
-        [property: System.Text.Json.Serialization.JsonPropertyName("type")] string Type,
-        [property: System.Text.Json.Serialization.JsonPropertyName("ticket")] string TicketValue);
 }

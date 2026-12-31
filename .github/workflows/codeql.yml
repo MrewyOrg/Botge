@@ -156,9 +156,19 @@ jobs:
         with:
           no-dev: 'true'
 
+      - name: Set up Rust for Go extraction
+        if: matrix.language == 'go'
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: wasm
+          cache-paths: target/wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown
+          tools: wasm-bindgen-cli
+
       - name: Build and stage the production Activity for extraction
         if: matrix.language == 'go'
         run: |
+          .venv/bin/botge-dev client build-wasm
           npm ci --prefer-offline --no-audit
           .venv/bin/botge-dev activity stage
 
@@ -213,6 +223,27 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+
+      - name: Set up Python for C# UniFFI bindings
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Rust for C# UniFFI bindings
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: uniffi-windows-bindings
+          cache-paths: target/release
+          tools: uniffi-bindgen-cs
+
+      - name: Generate C# UniFFI bindings
+        shell: bash
+        run: |
+          if [ -x .venv/bin/botge-dev ]; then
+            .venv/bin/botge-dev client build-uniffi --target dotnet --bindings-only
+          else
+            .venv/Scripts/botge-dev.exe client build-uniffi --target dotnet --bindings-only
+          fi
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6.1.0

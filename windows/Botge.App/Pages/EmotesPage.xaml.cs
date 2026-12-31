@@ -70,6 +70,8 @@ public sealed partial class EmotesPage : Page, IDisposable
         _watch?.Dispose();
         _watch = null;
         _page.Dispose();
+        _emotes?.Dispose();
+        _emotes = null;
         _tileCts?.Cancel();
         _tileCts?.Dispose();
         _tileCts = null;
@@ -187,6 +189,7 @@ public sealed partial class EmotesPage : Page, IDisposable
         if (string.IsNullOrEmpty(guildId))
         {
             _loadedGuildId = null;
+            _emotes?.Dispose();
             _emotes = null;
             _shown.Clear();
             UpdateEmptyState();
@@ -196,24 +199,84 @@ public sealed partial class EmotesPage : Page, IDisposable
         }
 
         _loadedGuildId = guildId;
-        var next = new EmotesModel(_runtime.Api, _runtime.Discovery, guildId, _runtime.Snapshots);
-        ApplyCurrentFilters(next.Filter);
-        if (next.LoadCached())
+        var hasCached = false;
+        EmotesModel? pending = null;
+        try
         {
-            _emotes = next;
-            ShowAll();
+            pending = new EmotesModel(_runtime.Api, _runtime.Discovery, guildId, _runtime.Snapshots);
+            ApplyCurrentFilters(pending.Filter);
+            if (pending.LoadCached())
+            {
+                _emotes?.Dispose();
+                _emotes = pending;
+                pending = null;
+                hasCached = true;
+                ShowAll();
+            }
+            else
+            {
+                BeginLoading();
+                try
+                {
+                    await pending.LoadAsync();
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (ApiException exception)
+                {
+                    if (generation == _page.GuildGeneration)
+                    {
+                        ShowStatus(InfoBarSeverity.Error, exception.Message);
+                    }
+
+                    return;
+                }
+                finally
+                {
+                    EndLoading();
+                }
+
+                if (generation != _page.GuildGeneration)
+                {
+                    return;
+                }
+
+                _emotes?.Dispose();
+                _emotes = pending;
+                pending = null;
+            }
+        }
+        finally
+        {
+            pending?.Dispose();
         }
 
+        if (_emotes is { } model)
+        {
+            await CompleteLoadedGuildAsync(model, guildId, generation, needsCatalogLoad: hasCached);
+        }
+    }
+
+    private async Task CompleteLoadedGuildAsync(
+        EmotesModel model,
+        string guildId,
+        int generation,
+        bool needsCatalogLoad)
+    {
         BeginLoading();
         try
         {
-            await next.LoadAsync();
-            if (generation != _page.GuildGeneration)
+            if (needsCatalogLoad)
             {
-                return;
+                await model.LoadAsync();
+                if (generation != _page.GuildGeneration)
+                {
+                    return;
+                }
             }
 
-            _emotes = next;
             if (IsDiscoverySource)
             {
                 await LoadRankingAsync();

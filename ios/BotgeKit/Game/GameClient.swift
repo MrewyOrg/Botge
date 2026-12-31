@@ -1,4 +1,5 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// Joins Guess rooms and resolves their round images.
 public struct GameClient: Sendable {
@@ -30,8 +31,7 @@ public struct GameClient: Sendable {
   public func join(_ room: GameRoomCode, guild: String) async throws(APIError) -> GameConnection {
     let ticket = try await api.gameTicket(room: room, guild: guild)
     guard let url = await api.socketURL("game/ws"),
-          let data = try? JSONEncoder().encode(["type": "join", "ticket": ticket.ticket]),
-          let join = String(bytes: data, encoding: .utf8)
+          let join = try? encodeGameCommand(cmd: .join(ticket: ticket.ticket))
     else {
       throw .malformedResponse
     }
@@ -43,7 +43,8 @@ public struct GameClient: Sendable {
       socket.close()
       throw .network
     }
-    return GameConnection(userID: ticket.userID, socket: socket)
+    // swiftformat:disable:next acronyms
+    return GameConnection(userID: ticket.userId, socket: socket)
   }
 
   /// The URL of a round image.
@@ -51,9 +52,7 @@ public struct GameClient: Sendable {
   /// - Parameter token: The state's ``GameState/image`` token.
   /// - Returns: The image URL, or `nil` for a token with unexpected characters.
   public func imageURL(for token: String) -> URL? {
-    guard !token.isEmpty,
-          token.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
-    else {
+    guard isValidGameImageToken(token: token) else {
       return nil
     }
 

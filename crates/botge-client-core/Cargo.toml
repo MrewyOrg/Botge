@@ -1,0 +1,20 @@
+[package]
+name = 'botge-client-core'
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = 'Verified pure-Rust client core for Botge /app/v1, OAuth, 7TV discovery, catalog sync, and Guess'
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

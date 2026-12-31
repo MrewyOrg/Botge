@@ -2,8 +2,11 @@ package io.github.mrewyorg.botge.core.game
 
 import io.github.mrewyorg.botge.core.api.ApiError
 import io.github.mrewyorg.botge.core.api.BotgeApi
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import uniffi.botge_client_uniffi.JoinGameRequest
+import uniffi.botge_client_uniffi.encodeJoinGameRequest
+import uniffi.botge_client_uniffi.isValidGameImageToken
+import uniffi.botge_client_uniffi.parseGameTicket
+import uniffi.botge_client_uniffi.socketWsUrl
 import java.io.IOException
 
 /**
@@ -30,13 +33,13 @@ public class GameClient(
         room: GameRoomCode,
         guildId: String,
     ): GameConnection {
-        val body =
-            buildJsonObject {
-                put("guildId", guildId)
-                put("instanceId", room.instanceId)
+        val ticket =
+            api.decodeCore {
+                val body = encodeJoinGameRequest(JoinGameRequest(guildId, room.instanceId))
+                parseGameTicket(api.postJson("game/join", body))
             }
-        val ticket = api.post("game/join", body, GameTicket.serializer())
-        val socket = connector.connect(socketUrl(api.baseUrl))
+        val socketUrl = api.decodeCore { socketWsUrl(api.baseUrl, "game/ws") }
+        val socket = connector.connect(socketUrl)
         try {
             socket.send(GameParser.join(ticket.ticket))
         } catch (_: IOException) {
@@ -52,19 +55,6 @@ public class GameClient(
      * @param token The state's image token.
      * @return The image URL, or `null` for a token with unexpected characters.
      */
-    public fun imageUrl(token: String): String? {
-        val isSafe = token.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "-_" }
-        return if (token.isNotEmpty() && isSafe) "${api.baseUrl}/game/image/$token" else null
-    }
-
-    private fun socketUrl(baseUrl: String): String {
-        val secure = baseUrl.startsWith(HTTPS)
-        val host = if (secure) baseUrl.removePrefix(HTTPS) else baseUrl.removePrefix(HTTP)
-        return (if (secure) "wss://" else "ws://") + host + "/game/ws"
-    }
-
-    private companion object {
-        const val HTTPS = "https://"
-        const val HTTP = "http://"
-    }
+    public fun imageUrl(token: String): String? =
+        if (isValidGameImageToken(token)) "${api.baseUrl}/game/image/$token" else null
 }

@@ -130,6 +130,12 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   systemd socket-activated NDJSON control plane, atomic `state.json` rollback history, PQC backups,
   hash-chained audit logs, and co-signed self-update
   ([guide](docs/src/content/docs/hosting/botge-control.md)).
+- `crates/botge-client-core`: pure safe client core for `/app/v1`, OAuth, discovery, live catalog
+  sync, and multiplayer Guess.
+- `crates/botge-client-wasm`: `wasm-bindgen` bindings for `activity/` and `extension/` (generated
+  into gitignored `crates/botge-client-wasm/pkg/` via `botge-dev client build-wasm`).
+- `crates/botge-client-uniffi` & `tools/uniffi-bindgen/`: `UniFFI` bindings for `ios/BotgeKit`,
+  `android/ffi`, and `windows/Botge.Core` (generated via `botge-dev client build-uniffi`).
 - `crates/botge-tui`: standalone `botge-tui` terminal client (`ratatui` + `crossterm`) for `/app/v1`
   and 7TV discovery, omitting Guess and `/emote-compose`
   ([user guide](docs/src/content/docs/user-guide/tui.md),
@@ -206,9 +212,9 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
 - `proofs/lean/`: core Lean 4 formal proofs for tickets, stack control, catalog restore, and
   `botge-control` deploy/rollback/audit/update-policy state machines, run via
   `botge-dev proofs core` (`--paranoid` in CI).
-- `scripts/botge_dev/`: Python CLI package (`botge-dev`) with `doctor`, `ci`, `quality`, `proofs`,
-  `rust`, `ios`, `android`, `windows`, `activity`, `web`, `docs`, `quantum`, `ops`, and `agent`
-  helpers ([guide](scripts/README.md)).
+- `scripts/botge_dev/`: Python CLI package (`botge-dev`) with `doctor`, `client`, `ci`, `quality`,
+  `proofs`, `rust`, `ios`, `android`, `windows`, `activity`, `web`, `docs`, `quantum`, `ops`, and
+  `agent` helpers ([guide](scripts/README.md)).
 - `docker/hub/`: Docker Hub short descriptions and overviews, synced by `dockerhub-description.yml`
   ([guide](docker/hub/README.md)).
 - `docker/sandbox-kits/`: composable Docker Sandbox Kit v3 mixins matching `.vscode/profiles/`

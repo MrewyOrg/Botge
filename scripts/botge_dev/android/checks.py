@@ -6,6 +6,7 @@ from typing import Annotated
 
 import cyclopts
 
+from botge_dev.client.bindings import ensure_uniffi_built
 from botge_dev.core.console import fail
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import run
@@ -57,7 +58,9 @@ def android_dir(root: Path, *, platform: str | None = None) -> Path:
 
 def gradle(*tasks: str, root: Path | None = None, platform: str | None = None) -> None:
     """Run Gradle wrapper tasks in `android/` and exit with Gradle's status on failure."""
-    directory = android_dir(root or repo_root(), platform=platform)
+    resolved_root = root or repo_root()
+    directory = android_dir(resolved_root, platform=platform)
+    ensure_uniffi_built(resolved_root, 'jvm', platform=platform)
     wrapper = directory / _wrapper_name(platform=platform)
     run((str(wrapper), '--console=plain', *tasks), cwd=directory)
 
@@ -92,6 +95,7 @@ def device_command(
     ] = False,
 ) -> None:
     """Run instrumented tests, including Advanced Protection, on a connected emulator."""
+    ensure_uniffi_built(repo_root(), 'android')
     required = (REQUIRE_ADVANCED_PROTECTION,) if require_advanced_protection else ()
     gradle(*CI_ENVIRONMENT, *required, *DEVICE_TASKS)
 

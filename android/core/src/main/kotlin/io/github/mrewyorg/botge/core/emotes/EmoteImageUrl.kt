@@ -1,6 +1,8 @@
 package io.github.mrewyorg.botge.core.emotes
 
 import io.github.mrewyorg.botge.core.api.CatalogEmote
+import uniffi.botge_client_uniffi.CdnUrlPolicy
+import uniffi.botge_client_uniffi.resolveCdnImageUrl
 
 /**
  * Maps catalog image paths such as `/7tv-cdn/emote/ID/2x.webp` to provider CDN URLs.
@@ -9,29 +11,30 @@ import io.github.mrewyorg.botge.core.api.CatalogEmote
  * directly and accepts only that catalog prefix, never AVIF, which Android cannot always decode.
  */
 public object EmoteImageUrl {
-    /** The catalog prefix of 7TV images. */
-    private const val SEVEN_TV_PREFIX = "/7tv-cdn/"
-
-    /** The CDN serving 7TV images. */
-    private const val SEVEN_TV_CDN = "https://cdn.7tv.app/"
-
-    /** Path parts that could escape the CDN folder. */
-    private val UNSAFE_PARTS = listOf("\\", "..")
-
     /**
      * Resolves a catalog path to its provider URL.
      *
      * @param path A catalog image path.
      * @return The URL, or `null` when the path is not allowlisted.
      */
-    public fun url(path: String): String? {
-        val rest = path.removePrefix(SEVEN_TV_PREFIX).takeIf { it != path && it.isNotEmpty() }
-        val isSafe =
-            rest != null &&
-                UNSAFE_PARTS.none { it in rest } &&
-                !rest.substringBefore('?').endsWith(".avif", ignoreCase = true)
-        return if (isSafe) SEVEN_TV_CDN + rest else null
-    }
+    public fun url(path: String): String? =
+        if (path.substringBefore('?').endsWith(".avif", ignoreCase = true)) {
+            null
+        } else {
+            resolveCdnImageUrl(path, CdnUrlPolicy.PRESERVE_EXTENSION, animated = false)
+        }
+
+    /**
+     * Resolves a catalog path into a `.gif` or `.png` URL, rejecting `.avif` and unsafe paths.
+     *
+     * @param path A catalog image path.
+     * @param isAnimated Whether the emote is animated.
+     * @return The URL, or `null` when the path is not allowlisted.
+     */
+    public fun compatibleUrl(
+        path: String,
+        isAnimated: Boolean,
+    ): String? = resolveCdnImageUrl(path, CdnUrlPolicy.FORCE_GIF_OR_PNG, animated = isAnimated)
 
     /**
      * The URL of the grid image.

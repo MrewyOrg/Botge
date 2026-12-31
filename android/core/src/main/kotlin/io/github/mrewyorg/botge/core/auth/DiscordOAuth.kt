@@ -5,6 +5,15 @@ import io.github.mrewyorg.botge.core.net.HttpResponse
 import io.github.mrewyorg.botge.core.net.HttpStatus
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import uniffi.botge_client_uniffi.BotgeCoreException
+import uniffi.botge_client_uniffi.FormPair
+import uniffi.botge_client_uniffi.OAuthCallbackErrorKind
+import uniffi.botge_client_uniffi.buildRefreshForm
+import uniffi.botge_client_uniffi.buildRevokeForm
+import uniffi.botge_client_uniffi.buildTokenExchangeForm
+import uniffi.botge_client_uniffi.constantTimeEq
+import uniffi.botge_client_uniffi.parseDiscordTokenResponse
+import uniffi.botge_client_uniffi.validateOauthCallback
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
@@ -71,15 +80,25 @@ public class DiscordOAuth(
     ): String {
         val uri = redirect(callback) ?: throw LoginFailure.MalformedResponse
         val items = queryItems(uri.rawQuery)
-        if (items[STATE] != expectedState) {
-            throw LoginFailure.StateMismatch
+        return try {
+            validateOauthCallback(callback, expectedState)
+        } catch (error: BotgeCoreException.OAuthCallback) {
+            when (error.kind) {
+                OAuthCallbackErrorKind.STATE_MISMATCH -> {
+                    throw LoginFailure.StateMismatch
+                }
+
+                OAuthCallbackErrorKind.DENIED -> {
+                    throw LoginFailure.Denied(items["error"].orEmpty())
+                }
+
+                OAuthCallbackErrorKind.MISSING_CODE,
+                OAuthCallbackErrorKind.INVALID_URL,
+                -> {
+                    throw LoginFailure.MalformedResponse
+                }
+            }
         }
-        items["error"]?.let { throw LoginFailure.Denied(it) }
-        val code = items["code"]
-        if (code.isNullOrEmpty()) {
-            throw LoginFailure.MalformedResponse
-        }
-        return code
     }
 
     /**
@@ -97,12 +116,14 @@ public class DiscordOAuth(
         callback: String,
         expectedState: String,
     ): Boolean {
-        val uri = redirect(callback) ?: return false
-        return try {
-            queryItems(uri.rawQuery)[STATE] == expectedState
-        } catch (_: LoginFailure.MalformedResponse) {
-            false
-        }
+        val uri = redirect(callback)
+        return uri != null &&
+            try {
+                val state = queryItems(uri.rawQuery)[STATE]
+                state != null && constantTimeEq(state, expectedState)
+            } catch (_: LoginFailure.MalformedResponse) {
+                false
+            }
     }
 
     /** Parses [callback] when it is exactly [redirectUri] plus a query, or returns `null`. */
@@ -134,13 +155,7 @@ public class DiscordOAuth(
     ): HttpRequest =
         formRequest(
             TOKEN_URL,
-            listOf(
-                CLIENT_ID to applicationId,
-                "grant_type" to "authorization_code",
-                "code" to code,
-                "redirect_uri" to redirectUri,
-                "code_verifier" to pkce.verifier,
-            ),
+            buildTokenExchangeForm(applicationId, code, redirectUri, pkce.verifier).toPairs(),
         )
 
     /**
@@ -152,11 +167,7 @@ public class DiscordOAuth(
     public fun refreshRequest(refreshToken: String): HttpRequest =
         formRequest(
             TOKEN_URL,
-            listOf(
-                CLIENT_ID to applicationId,
-                "grant_type" to "refresh_token",
-                "refresh_token" to refreshToken,
-            ),
+            buildRefreshForm(applicationId, refreshToken).toPairs(),
         )
 
     /**
@@ -168,12 +179,10 @@ public class DiscordOAuth(
     public fun revokeRequest(token: String): HttpRequest =
         formRequest(
             REVOKE_URL,
-            listOf(
-                CLIENT_ID to applicationId,
-                "token" to token,
-                "token_type_hint" to "access_token",
-            ),
+            buildRevokeForm(applicationId, token).toPairs(),
         )
+
+    private fun List<FormPair>.toPairs(): List<Pair<String, String>> = map { it.key to it.value }
 
     private fun formRequest(
         url: String,
@@ -200,6 +209,9 @@ public class DiscordOAuth(
 
         /** The OAuth error for a code or refresh token that Discord no longer accepts. */
         private const val INVALID_GRANT = "invalid_grant"
+
+        /** Milliseconds in one second. */
+        private const val MILLIS_PER_SECOND = 1_000L
 
         /** Statuses that carry an OAuth error body (RFC 6749, section 5.2). */
         private val GRANT_ERROR_STATUSES = setOf(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED)
@@ -241,25 +253,33 @@ public class DiscordOAuth(
                     LoginFailure.Network
                 }
             }
-            val body =
+            val bodyText = response.body.decodeToString()
+            val decoded =
                 try {
-                    json.decodeFromString<TokenResponse>(response.body.decodeToString())
+                    json.decodeFromString<TokenResponse>(bodyText)
                 } catch (_: SerializationException) {
                     throw LoginFailure.MalformedResponse
                 } catch (_: IllegalArgumentException) {
                     throw LoginFailure.MalformedResponse
                 }
-            if (!body.tokenType.equals("Bearer", ignoreCase = true) ||
-                body.accessToken.isEmpty() ||
-                body.expiresIn <= 0
-            ) {
+            if (!decoded.tokenType.equals("Bearer", ignoreCase = true)) {
                 throw LoginFailure.MalformedResponse
             }
+            val parsed =
+                try {
+                    parseDiscordTokenResponse(
+                        status = response.status.toUShort(),
+                        body = bodyText,
+                        nowSecs = now.epochSecond.coerceAtLeast(0L).toULong(),
+                    )
+                } catch (_: BotgeCoreException.Token) {
+                    throw LoginFailure.MalformedResponse
+                }
             return OAuthTokens(
-                accessToken = body.accessToken,
-                refreshToken = body.refreshToken,
-                expiresAtEpochMillis = now.plusSeconds(body.expiresIn).toEpochMilli(),
-                scope = body.scope,
+                accessToken = parsed.accessToken,
+                refreshToken = parsed.refreshToken,
+                expiresAtEpochMillis = parsed.expiresAt.toLong() * MILLIS_PER_SECOND,
+                scope = parsed.scope,
             )
         }
 

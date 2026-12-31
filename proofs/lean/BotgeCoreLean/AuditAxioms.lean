@@ -61,7 +61,23 @@ def milestoneTheorems : List Name := [
   `BotgeCoreLean.ControlState.rollback_implicit_advances_index,
   `BotgeCoreLean.ControlState.protected_contains_current_and_history,
   `BotgeCoreLean.ControlState.step_preserves_invariants,
-  `BotgeCoreLean.ControlState.update_policy_soundness
+  `BotgeCoreLean.ControlState.update_policy_soundness,
+  `BotgeCoreLean.GuessProtocol.guess_limited_len_le_hint,
+  `BotgeCoreLean.GuessProtocol.guess_stale_generation_noop,
+  `BotgeCoreLean.GuessProtocol.guess_state_clears_wrong,
+  `BotgeCoreLean.GuessProtocol.guess_wrong_only_in_round,
+  `BotgeCoreLean.GuessProtocol.guess_error_closes_session,
+  `BotgeCoreLean.GuessProtocol.guess_leave_resets_and_fences,
+  `BotgeCoreLean.GuessProtocol.guess_match_result_sound,
+  `BotgeCoreLean.GuessProtocol.guess_reconnect_backoff_bounded,
+  `BotgeCoreLean.CatalogSync.watch_backoff_bounded_and_resets,
+  `BotgeCoreLean.CatalogSync.watch_reconnect_triggers_catchup,
+  `BotgeCoreLean.CatalogSync.watch_changed_triggers_refresh,
+  `BotgeCoreLean.CatalogSync.watch_nonmember_stops_without_retry,
+  `BotgeCoreLean.CatalogSync.catalog_stale_epoch_ignored,
+  `BotgeCoreLean.CatalogSync.selection_bounded_by_max_batch,
+  `BotgeCoreLean.CatalogSync.batch_retains_only_failures,
+  `BotgeCoreLean.CatalogSync.dirty_guard_blocks_silent_nav
 ]
 
 def isOwned (env : Environment) (name : Name) : Bool :=
@@ -76,7 +92,9 @@ def discoverLibraryModules (dir : System.FilePath) : IO (Array Name) := do
       let mod := (path.withExtension "").components.foldl Name.str .anonymous
       if mod != `BotgeCoreLean.AuditAxioms && mod != `BotgeCoreLean.Conformance &&
           mod != `BotgeCoreLean.CatalogConformance &&
-          mod != `BotgeCoreLean.ControlConformance then
+          mod != `BotgeCoreLean.ControlConformance &&
+          mod != `BotgeCoreLean.GuessConformance &&
+          mod != `BotgeCoreLean.CatalogSyncConformance then
         mods := mods.push mod
   return mods
 

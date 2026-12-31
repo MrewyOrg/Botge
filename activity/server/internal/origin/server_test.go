@@ -15,9 +15,10 @@ import (
 
 const (
 	scriptPath  = "/assets/app-abcdefgh.js"
-	expectedCSP = "default-src 'self'; script-src 'self'; style-src 'self'; " +
-		"img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
-		"form-action 'none'"
+	expectedCSP = "default-src 'self'; " +
+		"script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; " +
+		"img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; " +
+		"base-uri 'none'; form-action 'none'"
 )
 
 // testHandler builds the sample origin with a fixed clock and a caller-owned log sink.

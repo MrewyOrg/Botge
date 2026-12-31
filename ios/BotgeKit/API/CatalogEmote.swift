@@ -1,3 +1,5 @@
+internal import BotgeClientFFI
+
 /// One emote in a server catalog, as `POST /catalog` serves it.
 public struct CatalogEmote: Codable, Equatable, Hashable, Identifiable, Sendable {
   private enum CodingKeys: String, CodingKey {
@@ -41,14 +43,7 @@ public struct CatalogEmote: Codable, Equatable, Hashable, Identifiable, Sendable
 
   /// The labels that tag filters match: source, motion, overlay, added and provider tags.
   public var filterTags: [String] {
-    var labels = [
-      source.rawValue,
-      isAnimated ? "Animated" : "Static",
-      isOverlay ? "Overlaying" : "Regular"
-    ]
-    if isAdded {
-      labels.append("Added")
-    }
+    var labels = syntheticTags(emote: CoreBridge.ffiCatalogEmote(from: self))
     for tag in tags where !labels.contains(tag) {
       labels.append(tag)
     }

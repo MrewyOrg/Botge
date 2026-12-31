@@ -28,6 +28,7 @@ workflows:
         - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
         - 'open-policy-agent/setup-regal@v2.0.0'
     '.github/workflows/_ci-web-go.yml':
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'actions/setup-node@v7.2.0'

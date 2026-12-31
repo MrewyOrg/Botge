@@ -6,8 +6,8 @@ sidebar:
 ---
 
 `crates/botge-tui` is a standalone workspace binary crate (not in `default-members`) that talks to
-Botge's bearer-only `/app/v1` API and public 7TV GraphQL/CDN endpoints without depending on `axum`,
-`serenity`, `songbird`, or `redb`.
+Botge's bearer-only `/app/v1` API and public 7TV GraphQL/CDN endpoints via `botge-client-core`
+without depending on `axum`, `serenity`, `songbird`, or `redb`.
 
 `crates/botge/tests/architecture.rs` enforces that isolation. The client intentionally omits the
 **Guess** game and **`/emote-compose`** builder.

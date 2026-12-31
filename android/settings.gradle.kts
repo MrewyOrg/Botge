@@ -28,4 +28,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Botge"
 
-include(":core", ":app")
+include(":ffi", ":core", ":app")

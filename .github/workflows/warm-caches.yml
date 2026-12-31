@@ -17,6 +17,8 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/**/Cargo.toml'
+      - 'tools/uniffi-bindgen/Cargo.toml'
+      - 'tools/uniffi-bindgen/Cargo.lock'
       - 'rust-toolchain.toml'
       - 'scripts/botge_dev/rust/ffmpeg.py'
       - 'ios/Tools/Package.swift'
@@ -93,19 +95,28 @@ jobs:
           rust=$(
             jq --compact-output --null-input --arg branch "$branch" '[
               {branch: "dev", "cache-name": "static", "cache-paths": "target/debug",
-               components: "clippy,rustfmt", tools: ""},
+               components: "clippy,rustfmt", tools: "", targets: ""},
               {branch: "dev", "cache-name": "stable", "cache-paths": "target/stable",
-               components: "", tools: "ffmpeg"},
+               components: "", tools: "ffmpeg", targets: ""},
               {branch: "dev", "cache-name": "coverage", "cache-paths": "target/llvm-cov-branch",
-               components: "llvm-tools-preview", tools: "cargo-llvm-cov ffmpeg"},
+               components: "llvm-tools-preview", tools: "cargo-llvm-cov ffmpeg", targets: ""},
               {branch: "dev", "cache-name": "proofs-rust", "cache-paths": "target/release",
-               components: "", tools: ""},
+               components: "", tools: "", targets: ""},
               {branch: "dev", "cache-name": "core-proofs", "cache-paths": "target/debug",
-               components: "clippy,rustfmt", tools: ""},
+               components: "clippy,rustfmt", tools: "", targets: ""},
+              {branch: "dev", "cache-name": "wasm", "cache-paths": "target/wasm32-unknown-unknown",
+               components: "", tools: "wasm-bindgen-cli", targets: "wasm32-unknown-unknown"},
+              {branch: "dev", "cache-name": "uniffi-linux",
+               "cache-paths": "target/release\ntools/uniffi-bindgen/target/release",
+               components: "", tools: "", targets: ""},
+              {branch: "dev", "cache-name": "client-bindings",
+               "cache-paths": "target/wasm32-unknown-unknown\ntarget/release\ntools/uniffi-bindgen/target/release",
+               components: "", tools: "wasm-bindgen-cli uniffi-bindgen-cs",
+               targets: "wasm32-unknown-unknown"},
               {branch: "main", "cache-name": "miri", "cache-paths": "target/miri\n~/.cache/miri",
-               components: "miri,rust-src", tools: ""},
+               components: "miri,rust-src", tools: "", targets: ""},
               {branch: "main", "cache-name": "dependencies", "cache-paths": "target/debug",
-               components: "", tools: "cargo-hack cargo-udeps"}
+               components: "", tools: "cargo-hack cargo-udeps", targets: ""}
             ] | map(select(.branch == $branch) | del(.branch)) | {include: .}'
           )
           printf 'rust=%s\n' "$rust" >> "$GITHUB_OUTPUT"
@@ -141,6 +152,7 @@ jobs:
           cache-paths: ${{ matrix.cache-paths }}
           components: ${{ matrix.components }}
           tools: ${{ matrix.tools }}
+          targets: ${{ matrix.targets }}
           save: 'true'
 
       - name: Set up Lean
@@ -153,6 +165,12 @@ jobs:
         run: |
           case "$CACHE_NAME" in
             static | stable | coverage | dependencies) .venv/bin/botge-dev rust "$CACHE_NAME" ;;
+            wasm) .venv/bin/botge-dev client build-wasm ;;
+            uniffi-linux) .venv/bin/botge-dev client build-uniffi --target jvm ;;
+            client-bindings)
+              .venv/bin/botge-dev client build-wasm
+              .venv/bin/botge-dev client build-uniffi --target jvm --target apple --target dotnet --bindings-only
+              ;;
             miri)
               cargo miri setup
               .venv/bin/botge-dev rust miri
@@ -219,6 +237,14 @@ jobs:
         with:
           no-dev: 'true'
 
+      - name: Set up Rust for Kotlin UniFFI bindings
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: uniffi-linux
+          cache-paths: |
+            target/release
+            tools/uniffi-bindgen/target/release
+
       - name: Set up Android build
         id: android
         uses: $/.github/actions/android-setup
@@ -230,7 +256,9 @@ jobs:
         if: >-
           steps.android.outputs.gradle-cache-hit != 'true' ||
           steps.android.outputs.robolectric-cache-hit != 'true'
-        run: .venv/bin/botge-dev android ci
+        run: |
+          .venv/bin/botge-dev client build-uniffi --target jvm
+          .venv/bin/botge-dev android ci
 
   ios-tools:
     name: iOS tools

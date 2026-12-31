@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Ffi = uniffi.botge_client_uniffi;
 
 namespace Botge.Api;
 
@@ -82,17 +83,7 @@ public sealed record CatalogEmote
     {
         get
         {
-            List<string> labels =
-            [
-                Source == EmoteSource.SevenTv ? "7TV" : Source.ToString(),
-                IsAnimated ? "Animated" : "Static",
-                IsOverlay ? "Overlaying" : "Regular",
-            ];
-            if (IsAdded)
-            {
-                labels.Add("Added");
-            }
-
+            List<string> labels = [.. Ffi.BotgeClientUniffiMethods.SyntheticTags(CoreBridge.ToFfi(this))];
             foreach (var tag in Tags.Where(tag => !labels.Contains(tag, StringComparer.Ordinal)))
             {
                 labels.Add(tag);
@@ -117,22 +108,16 @@ public sealed record Catalog(
     /// <returns>The entry with the server's state applied.</returns>
     public CatalogEmote Resolve(CatalogEmote discovered)
     {
-        if (discovered.SevenTvId is not { } id)
+        if (discovered.SevenTvId is null)
         {
             return discovered;
         }
 
-        CatalogEmote? known = null;
-        foreach (var emote in Emotes)
-        {
-            if (emote.SevenTvId == id)
-            {
-                known = emote;
-                break;
-            }
-        }
-
-        return ApplyKnown(discovered, id, known);
+        var resolved = Ffi.BotgeClientUniffiMethods.ResolveDiscoveryAgainstCatalog(
+            [CoreBridge.ToFfiDiscovery(discovered)],
+            [.. Emotes.Select(CoreBridge.ToFfi)],
+            CanComposeDiscovery);
+        return CoreBridge.FromFfi(resolved[0]);
     }
 
     /// <summary>Applies the server's state to many discovered emotes, indexing the catalog once.</summary>
@@ -140,37 +125,29 @@ public sealed record Catalog(
     /// <returns>The entries in the same order with server state applied.</returns>
     public IReadOnlyList<CatalogEmote> Resolve(IReadOnlyList<CatalogEmote> discovered)
     {
-        Dictionary<string, CatalogEmote> index = [with(StringComparer.Ordinal)];
-        foreach (var emote in Emotes.Where(static emote => emote.SevenTvId is not null))
+        Ffi.CatalogEmote[] ffiCatalog = [.. Emotes.Select(CoreBridge.ToFfi)];
+        List<Ffi.DiscoveryEmote> toResolve = [];
+        foreach (var entry in discovered.Where(static entry => entry.SevenTvId is not null))
         {
-            _ = index.TryAdd(emote.SevenTvId!, emote);
+            toResolve.Add(CoreBridge.ToFfiDiscovery(entry));
         }
 
+        var resolvedFfi = toResolve.Count == 0
+            ? []
+            : Ffi.BotgeClientUniffiMethods.ResolveDiscoveryAgainstCatalog(
+                [.. toResolve],
+                ffiCatalog,
+                CanComposeDiscovery);
+
         var resolved = new CatalogEmote[discovered.Count];
+        var next = 0;
         for (var i = 0; i < discovered.Count; i++)
         {
             var entry = discovered[i];
-            if (entry.SevenTvId is not { } id)
-            {
-                resolved[i] = entry;
-                continue;
-            }
-
-            _ = index.TryGetValue(id, out var known);
-            resolved[i] = ApplyKnown(entry, id, known);
+            resolved[i] = entry.SevenTvId is null ? entry : CoreBridge.FromFfi(resolvedFfi[next++]);
         }
 
         return resolved;
-    }
-
-    private CatalogEmote ApplyKnown(CatalogEmote discovered, string sevenTvId, CatalogEmote? known)
-    {
-        var token = known?.ComposeToken ?? (CanComposeDiscovery ? $"7tv:{sevenTvId}" : null);
-        return discovered with
-        {
-            IsAdded = known?.IsAdded ?? false,
-            ComposeToken = token,
-        };
     }
 }
 
@@ -248,37 +225,8 @@ public sealed class EmoteFilter
     /// <summary>Whether <paramref name="emote"/> passes every active filter.</summary>
     /// <param name="emote">A catalog emote.</param>
     /// <returns><see langword="true"/> when it should be shown.</returns>
-    public bool Matches(CatalogEmote emote)
-    {
-        var search = Query.Trim();
-        if (search.Length > 0 && !emote.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (Motion != MotionFilter.Any && emote.IsAnimated != (Motion == MotionFilter.Animated))
-        {
-            return false;
-        }
-
-        if (Overlay != OverlayFilter.Any && emote.IsOverlay != (Overlay == OverlayFilter.Overlaying))
-        {
-            return false;
-        }
-
-        if (ShowsOnlyAdded && !emote.IsAdded)
-        {
-            return false;
-        }
-
-        if (TagTerms.Count == 0)
-        {
-            return true;
-        }
-
-        var labels = emote.FilterTags;
-        return TagTerms.All(term => labels.Any(label => label.Contains(term, StringComparison.OrdinalIgnoreCase)));
-    }
+    public bool Matches(CatalogEmote emote) =>
+        Ffi.BotgeClientUniffiMethods.FilterMatchesEmote(CoreBridge.ToFfi(this), CoreBridge.ToFfi(emote));
 }
 
 /// <summary>Checks 7TV emote IDs.</summary>
@@ -287,14 +235,5 @@ public static class SevenTvId
     /// <summary>Whether <paramref name="id"/> is a 24-digit hex or 26-character alphanumeric ID.</summary>
     /// <param name="id">The candidate ID.</param>
     /// <returns><see langword="true"/> when the ID is accepted.</returns>
-    public static bool IsValid(string id)
-    {
-        var span = id.AsSpan();
-        return id.Length switch
-        {
-            24 => !span.ContainsAnyExcept(CharSets.HexDigits),
-            26 => !span.ContainsAnyExcept(CharSets.AsciiAlphanumeric),
-            _ => false,
-        };
-    }
+    public static bool IsValid(string id) => Ffi.BotgeClientUniffiMethods.IsValidSeventvId(id);
 }

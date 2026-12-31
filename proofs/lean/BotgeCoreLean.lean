@@ -7,3 +7,5 @@ import BotgeCoreLean.Tickets
 import BotgeCoreLean.StackControls
 import BotgeCoreLean.CatalogRestore
 import BotgeCoreLean.ControlState
+import BotgeCoreLean.GuessProtocol
+import BotgeCoreLean.CatalogSync

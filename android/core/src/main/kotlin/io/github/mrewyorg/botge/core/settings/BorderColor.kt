@@ -1,5 +1,9 @@
 package io.github.mrewyorg.botge.core.settings
 
+import uniffi.botge_client_uniffi.BotgeCoreException
+import uniffi.botge_client_uniffi.borderCssHex
+import uniffi.botge_client_uniffi.normalizeBorderHex
+
 /** Hexadecimal digits in a color. */
 private const val HEX_LENGTH = 6
 
@@ -58,13 +62,39 @@ public data class BorderColor(
          * @return The color, or `null` when the text is not a color.
          */
         public fun parse(text: String): BorderColor? {
-            val digits = text.removePrefix("#")
-            val isHex = digits.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
-            return if (digits.length == HEX_LENGTH && isHex) {
-                BorderColor(digits.toInt(HEX_RADIX))
-            } else {
+            val hex =
+                if (text == text.trim() && text.isNotEmpty()) {
+                    try {
+                        normalizeBorderHex(text)
+                    } catch (_: BotgeCoreException) {
+                        ""
+                    }
+                } else {
+                    ""
+                }
+            return if (hex.isEmpty()) null else BorderColor(hex.toInt(HEX_RADIX))
+        }
+
+        /**
+         * Normalizes a border hex input to uppercase `RRGGBB` or `""` when blank, or `null` when
+         * invalid.
+         *
+         * @param text The color text.
+         * @return Normalized uppercase hex, empty string when blank, or `null` on invalid input.
+         */
+        public fun normalize(text: String): String? =
+            try {
+                normalizeBorderHex(text)
+            } catch (_: BotgeCoreException) {
                 null
             }
-        }
+
+        /**
+         * Converts a border hex color into CSS `#rrggbb`, or `null` when empty or invalid.
+         *
+         * @param text The color text.
+         * @return CSS `#rrggbb` string or `null`.
+         */
+        public fun cssHex(text: String): String? = borderCssHex(text)
     }
 }

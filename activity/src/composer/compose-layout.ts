@@ -1,5 +1,7 @@
 /* Defines browser composition limits and the overlay grouping shared by preview operations. */
 
+import { isComposeTokenWasm } from '../wasm-core.ts';
+
 /** Maximum number of composition layers, including overlays; matches the Rust command limit. */
 export const MAX_EMOTE_COMPOSE_INPUTS = 32 as const;
 
@@ -44,5 +46,5 @@ export function groupEmoteLayers<T>(
  * @returns Whether it has more than one UTF-16 code unit and contains no whitespace.
  */
 export function isComposeToken(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 1 && !/\s/u.test(value);
+  return typeof value === 'string' && isComposeTokenWasm(value);
 }

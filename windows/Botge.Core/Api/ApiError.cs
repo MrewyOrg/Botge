@@ -48,12 +48,8 @@ public sealed class ApiException(ApiFailure failure, string? detail = null) : Ex
     public string? Detail { get; } = detail;
 
     private static ApiFailure Classify(int status) =>
-        status switch
-        {
-            403 => ApiFailure.PermissionDenied,
-            404 => ApiFailure.NotFound,
-            429 or 503 => ApiFailure.Busy,
-            >= 400 and <= 499 => ApiFailure.Rejected,
-            _ => ApiFailure.Unavailable,
-        };
+        status == 503
+            ? ApiFailure.Busy
+            : CoreBridge.ToApiFailure(
+                uniffi.botge_client_uniffi.BotgeClientUniffiMethods.MapHttpError(checked((ushort)status), []).Kind);
 }

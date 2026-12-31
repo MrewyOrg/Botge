@@ -2,6 +2,7 @@
   <PropertyGroup>
     <RootNamespace>Botge</RootNamespace>
     <AssemblyName>Botge.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Botge" />

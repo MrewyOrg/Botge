@@ -45,4 +45,34 @@ struct DiscoveryFixtureTests {
     #expect(actual == expected)
     #expect(page.emotes.allSatisfy { $0.source == .sevenTV && !$0.isAdded })
   }
+
+  @Test
+  func `emote source metadata, tag normalization, and single resolve work`() {
+    #expect(EmoteSource.sevenTV.cdnHost == "cdn.7tv.app")
+    #expect(EmoteSource.sevenTV.pathPrefix == "7tv")
+    #expect(DiscoveryParser.tags([" alpha ", "alpha", ""]) == ["alpha"])
+    #expect(DiscoveryParser.tags(fromJSON: "not-json").isEmpty)
+    #expect(throws: APIError.malformedResponse) {
+      _ = try DiscoveryParser.page(from: Data("{}".utf8))
+    }
+
+    let localEmote = CatalogEmote(
+      name: "Local",
+      source: .sevenTV,
+      image: "/a.png",
+      isAnimated: false
+    )
+    let discoveredWithID = CatalogEmote(
+      name: "KEKW",
+      source: .sevenTV,
+      image: "/7tv-cdn/emote/0123456789abcdef01234567/2x.webp",
+      isAnimated: true,
+      sevenTVID: "0123456789abcdef01234567"
+    )
+    let catalog = Catalog(emotes: [], canManageEmotes: false, canComposeDiscovery: true)
+    #expect(catalog.resolving(localEmote) == localEmote)
+    #expect(
+      catalog.resolving(discoveredWithID).composeToken == "7tv:0123456789abcdef01234567"
+    )
+  }
 }

@@ -311,5 +311,23 @@ async fn exercises_all_app_v1_endpoints_and_seventv_client() -> Result<()> {
 
   assert_seventv_client(&addr.to_string()).await?;
   server.abort();
+
+  // Exercise SevenTvClient::new and closed-port network errors.
+  assert!(SevenTvClient::new().is_ok());
+  let dead_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+  let dead_addr = dead_listener.local_addr()?;
+  drop(dead_listener);
+  let dead_url = Url::parse(&format!("http://{dead_addr}/gql"))?;
+  let dead_seventv = SevenTvClient::with_endpoint(dead_url.clone())?;
+  assert!(matches!(
+    dead_seventv
+      .fetch_page(DiscoveryMode::Trending, 1, &EmoteFilter::default())
+      .await,
+    Err(ApiError::Network(_))
+  ));
+  assert!(matches!(
+    dead_seventv.download_media(&dead_url).await,
+    Err(ApiError::Network(_))
+  ));
   Ok(())
 }

@@ -39,6 +39,7 @@ import { trackInputModality } from './input-modality.ts';
 import { createPageNavigation } from './page-navigation.ts';
 import { mountEmoteBorderSettings } from './settings/emote-border-settings.ts';
 import { requireValue } from './validation.ts';
+import { ensureWasmReady } from './wasm-core.ts';
 import './style.scss';
 
 trackInputModality();
@@ -64,6 +65,8 @@ const features = resolveFeatures(import.meta.env, {
   embedded: discord !== undefined,
   guildId: discord?.guildId ?? undefined
 });
+
+await ensureWasmReady();
 
 /**
  * Loads the demo backend and notice as a separate chunk.

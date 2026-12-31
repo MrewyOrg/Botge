@@ -1,3 +1,4 @@
+internal import BotgeClientFFI
 import Foundation
 
 /// An open connection to a Guess room.
@@ -24,13 +25,19 @@ public struct GameConnection: Sendable {
   /// - Parameter command: The command; guesses longer than the server checks are not sent.
   /// - Throws: ``APIError/network`` when the connection is closed.
   public func send(_ command: GameCommand) async throws(APIError) {
-    if case let .guess(text) = command, text.utf8.count > GameCommand.maxGuessBytes {
-      return
+    let ffiCommand: BotgeClientFFI.GameCommand
+    switch command {
+    case .start:
+      ffiCommand = .start
+
+    case let .guess(text):
+      if text.utf8.count > GameCommand.maxGuessBytes {
+        return
+      }
+      ffiCommand = .guess(text: text)
     }
 
-    guard let data = try? JSONEncoder().encode(command.body),
-          let text = String(bytes: data, encoding: .utf8)
-    else {
+    guard let text = try? encodeGameCommand(cmd: ffiCommand) else {
       throw .malformedResponse
     }
 
@@ -53,8 +60,8 @@ public struct GameConnection: Sendable {
       } catch {
         throw .network
       }
-      if let message = try? JSONDecoder().decode(GameMessage.self, from: Data(text.utf8)) {
-        return message
+      if let message = try? parseGameMessage(raw: text) {
+        return CoreBridge.gameMessage(from: message)
       }
     }
   }

@@ -26,8 +26,27 @@ jobs:
         with:
           no-dev: 'true'
 
+      - name: Set up Rust for Windows UniFFI bindings
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: uniffi-windows
+          cache-paths: |
+            target/release
+            target/x86_64-pc-windows-msvc
+            target/aarch64-pc-windows-msvc
+          targets: x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+          tools: uniffi-bindgen-cs
+
       - name: Set up .NET
         uses: $/.github/actions/windows-setup
+
+      - name: Build Windows UniFFI bindings and native DLLs
+        run: |
+          if [ -x .venv/bin/botge-dev ]; then
+            .venv/bin/botge-dev client build-uniffi --target windows
+          else
+            .venv/Scripts/botge-dev.exe client build-uniffi --target windows
+          fi
 
       - name: Lint, test, enforce coverage and publish
         env:

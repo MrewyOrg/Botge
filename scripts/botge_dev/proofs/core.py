@@ -60,6 +60,8 @@ def leanchecker_modules(root: Path) -> tuple[str, ...]:
             'Conformance.lean',
             'CatalogConformance.lean',
             'ControlConformance.lean',
+            'GuessConformance.lean',
+            'CatalogSyncConformance.lean',
         ),
     )
 
@@ -67,6 +69,8 @@ def leanchecker_modules(root: Path) -> tuple[str, ...]:
 RANDOM_PREFIX = 'RANDOM-TRACE: '
 CATALOG_PREFIX = 'RANDOM-CATALOG: '
 CONTROL_PREFIX = 'RANDOM-CONTROL: '
+GUESS_PREFIX = 'RANDOM-GUESS: '
+CATALOG_SYNC_PREFIX = 'RANDOM-CATALOG-SYNC: '
 
 
 def random_traces(rust_out: str, prefix: str = RANDOM_PREFIX) -> list[tuple[str, str]]:
@@ -125,7 +129,7 @@ def check_random_traces(
     return 0
 
 
-CORE_STAGES: tuple[str, ...] = ('lean', 'tickets', 'catalog', 'control')
+CORE_STAGES: tuple[str, ...] = ('lean', 'tickets', 'catalog', 'control', 'guess', 'catalog-sync')
 
 
 def select_core_stages(only: Sequence[str] = ()) -> tuple[str, ...]:
@@ -252,6 +256,52 @@ def _check_control_conformance(root: Path, lean_root: Path, *, lake: str) -> int
     )
 
 
+def _check_guess_conformance(root: Path, lean_root: Path, *, lake: str) -> int:
+    guess_out = run_checked(
+        [
+            'cargo',
+            'test',
+            '-p',
+            'botge-client-core',
+            '--lib',
+            'tests::conformance::conformance_random_guess_',
+            '--',
+            '--nocapture',
+        ],
+        cwd=root,
+    )
+    return check_random_traces(
+        lean_root,
+        guess_out,
+        prefix=GUESS_PREFIX,
+        lean_exe=('guess_traces',),
+        lake=lake,
+    )
+
+
+def _check_catalog_sync_conformance(root: Path, lean_root: Path, *, lake: str) -> int:
+    sync_out = run_checked(
+        [
+            'cargo',
+            'test',
+            '-p',
+            'botge-client-core',
+            '--lib',
+            'tests::conformance::conformance_random_catalog_sync_',
+            '--',
+            '--nocapture',
+        ],
+        cwd=root,
+    )
+    return check_random_traces(
+        lean_root,
+        sync_out,
+        prefix=CATALOG_SYNC_PREFIX,
+        lean_exe=('catalog_sync_traces',),
+        lake=lake,
+    )
+
+
 def check_core_proofs(
     root: Path,
     *,
@@ -277,6 +327,8 @@ def check_core_proofs(
         'tickets': lambda: _check_tickets_conformance(root, lean_root, lake=lake),
         'catalog': lambda: _check_catalog_conformance(root, lean_root, lake=lake),
         'control': lambda: _check_control_conformance(root, lean_root, lake=lake),
+        'guess': lambda: _check_guess_conformance(root, lean_root, lake=lake),
+        'catalog-sync': lambda: _check_catalog_sync_conformance(root, lean_root, lake=lake),
     }
     for stage in stages:
         status = runners[stage]()
@@ -289,7 +341,11 @@ def core_command(
     *,
     only: Annotated[
         tuple[str, ...],
-        cyclopts.Parameter(help='Run only the named stage(s): lean, tickets, catalog, control.'),
+        cyclopts.Parameter(
+            help=(
+                'Run only the named stage(s): lean, tickets, catalog, control, guess, catalog-sync.'
+            )
+        ),
     ] = (),
     paranoid: Annotated[
         bool,

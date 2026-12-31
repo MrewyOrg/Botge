@@ -4,14 +4,19 @@ import io.github.mrewyorg.botge.core.auth.AuthSession
 import io.github.mrewyorg.botge.core.auth.LoginFailure
 import io.github.mrewyorg.botge.core.auth.SecretStoreException
 import io.github.mrewyorg.botge.core.auth.SignedOutException
+import io.github.mrewyorg.botge.core.internal.decodeGuildsWithDefaults
+import io.github.mrewyorg.botge.core.internal.mapApiErrorInfo
+import io.github.mrewyorg.botge.core.internal.toCoreApiError
 import io.github.mrewyorg.botge.core.net.HttpRequest
 import io.github.mrewyorg.botge.core.net.HttpStatus
 import io.github.mrewyorg.botge.core.net.HttpTransport
-import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import okhttp3.Interceptor
+import uniffi.botge_client_uniffi.ApiErrorInfo
+import uniffi.botge_client_uniffi.ApiErrorKind
+import uniffi.botge_client_uniffi.BotgeCoreException
+import uniffi.botge_client_uniffi.mapHttpError
 import java.io.IOException
 
 /**
@@ -36,7 +41,7 @@ public class BotgeApi(
      * @throws ApiError for rejected, failed or malformed requests.
      */
     public suspend fun guilds(): List<SharedGuild> =
-        post("guilds", JsonObject(emptyMap()), SharedGuildList.serializer()).guilds
+        decodeCore { decodeGuildsWithDefaults(postJson("guilds", "{}")) }
 
     /**
      * An OkHttp interceptor that sends this API's bearer token with Guess round images, renewing it
@@ -47,34 +52,29 @@ public class BotgeApi(
     public fun roundImageAuthorization(): Interceptor = RoundImageAuthorization(baseUrl, session)
 
     /**
-     * Posts [body] as JSON to [path] and decodes the answer.
+     * Posts a JSON string [bodyJson] to [path] and returns the raw UTF-8 response string.
      *
-     * @param T The response type.
      * @param path The route below the API base URL.
-     * @param body The JSON request body.
-     * @param deserializer Decodes the response.
-     * @return The decoded response.
+     * @param bodyJson The serialized JSON request body.
+     * @return The raw response text.
      * @throws ApiError.SignedOut when the token cannot be renewed, and other [ApiError] cases for
-     *   failed, rejected or malformed requests.
+     *   failed or rejected requests.
      */
-    internal suspend fun <T> post(
+    internal suspend fun postJson(
         path: String,
-        body: JsonObject,
-        deserializer: DeserializationStrategy<T>,
-    ): T {
-        val data = send(path, body, renewed = false)
-        return try {
-            apiJson.decodeFromString(deserializer, data.decodeToString())
-        } catch (_: SerializationException) {
-            throw ApiError.MalformedResponse
-        } catch (_: IllegalArgumentException) {
-            throw ApiError.MalformedResponse
+        bodyJson: String,
+    ): String = send(path, bodyJson, renewed = false).decodeToString()
+
+    internal inline fun <T> decodeCore(block: () -> T): T =
+        try {
+            block()
+        } catch (error: BotgeCoreException) {
+            throw error.toCoreApiError()
         }
-    }
 
     private suspend fun send(
         path: String,
-        body: JsonObject,
+        bodyJson: String,
         renewed: Boolean,
     ): ByteArray {
         val token = bearer(renew = renewed)
@@ -83,7 +83,7 @@ public class BotgeApi(
                 url = "$baseUrl/$path",
                 method = "POST",
                 headers = mapOf("Authorization" to "Bearer $token", "Accept" to "application/json"),
-                body = body.toString().toByteArray(),
+                body = bodyJson.toByteArray(),
                 contentType = "application/json",
             )
         val response =
@@ -101,9 +101,19 @@ public class BotgeApi(
             if (failure?.code != EXPIRED_CODE || renewed) {
                 throw ApiError.SignedOut
             }
-            return send(path, body, renewed = true)
+            return send(path, bodyJson, renewed = true)
         }
-        throw ApiError.from(response.status, failure?.message.orEmpty())
+        val mapped = mapHttpError(response.status.toUShort(), response.body)
+        val explanation = failure?.message.orEmpty()
+        val effectiveKind =
+            if (mapped.kind == ApiErrorKind.MALFORMED &&
+                response.status in HttpStatus.CLIENT_ERROR
+            ) {
+                ApiErrorKind.INVALID_INPUT
+            } else {
+                mapped.kind
+            }
+        throw mapApiErrorInfo(response.status, ApiErrorInfo(effectiveKind, explanation))
     }
 
     private suspend fun bearer(renew: Boolean): String =
@@ -131,5 +141,5 @@ public class BotgeApi(
 /** The code Botge sends when it rejected the bearer token. */
 private const val EXPIRED_CODE = "oauth_expired"
 
-/** Decodes API answers, ignoring fields newer servers add. Tests use this same instance. */
+/** Decodes API error bodies, ignoring fields newer servers add. */
 internal val apiJson = Json { ignoreUnknownKeys = true }

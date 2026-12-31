@@ -3,16 +3,19 @@ package io.github.mrewyorg.botge.core.settings
 import io.github.mrewyorg.botge.core.api.ApiError
 import io.github.mrewyorg.botge.core.api.BotgeApi
 import io.github.mrewyorg.botge.core.api.EmotePolicy
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-
-/** The request field naming the server. */
-private const val GUILD_ID = "guildId"
-
-/** Encodes request objects. */
-private val json = Json { encodeDefaults = true }
+import io.github.mrewyorg.botge.core.internal.toCore
+import io.github.mrewyorg.botge.core.internal.toFfi
+import uniffi.botge_client_uniffi.GuildRequest
+import uniffi.botge_client_uniffi.SaveBorderRequest
+import uniffi.botge_client_uniffi.SaveEmoteSettingsRequest
+import uniffi.botge_client_uniffi.SaveVoiceSettingsRequest
+import uniffi.botge_client_uniffi.encodeGuildRequest
+import uniffi.botge_client_uniffi.encodeSaveBorderRequest
+import uniffi.botge_client_uniffi.encodeSaveEmoteSettingsRequest
+import uniffi.botge_client_uniffi.encodeSaveVoiceSettingsRequest
+import uniffi.botge_client_uniffi.parseBorderResponse
+import uniffi.botge_client_uniffi.parseEmoteSettingsResponse
+import uniffi.botge_client_uniffi.parseVoiceSettingsResponse
 
 /**
  * Loads a server's voice settings and the channels Botge can join; administrators only.
@@ -22,7 +25,10 @@ private val json = Json { encodeDefaults = true }
  * @throws ApiError.PermissionDenied for non-administrators, and other [ApiError] cases.
  */
 public suspend fun BotgeApi.voiceOptions(guildId: String): VoiceOptions =
-    post("settings", guildBody(guildId), VoiceOptions.serializer())
+    decodeCore {
+        val body = encodeGuildRequest(GuildRequest(guildId))
+        parseVoiceSettingsResponse(postJson("settings", body)).toCore()
+    }
 
 /**
  * Saves a server's voice settings; Botge applies them to Discord shortly afterwards.
@@ -40,12 +46,13 @@ public suspend fun BotgeApi.saveVoice(
     if (!settings.isStatusValid) {
         throw ApiError.Rejected("The status can’t be longer than $MAX_STATUS_BYTES bytes.")
     }
-    val body =
-        buildJsonObject {
-            put(GUILD_ID, guildId)
-            put("voice", json.encodeToJsonElement(VoiceSettings.serializer(), settings.normalized))
-        }
-    return post("settings/voice", body, VoiceOptions.serializer())
+    return decodeCore {
+        val body =
+            encodeSaveVoiceSettingsRequest(
+                SaveVoiceSettingsRequest(guildId, settings.normalized.toFfi()),
+            )
+        parseVoiceSettingsResponse(postJson("settings/voice", body)).toCore()
+    }
 }
 
 /**
@@ -56,7 +63,10 @@ public suspend fun BotgeApi.saveVoice(
  * @throws ApiError.PermissionDenied for non-administrators, and other [ApiError] cases.
  */
 public suspend fun BotgeApi.emotePolicy(guildId: String): EmotePolicyOptions =
-    post("settings/emotes/read", guildBody(guildId), PolicyResponse.serializer()).options
+    decodeCore {
+        val body = encodeGuildRequest(GuildRequest(guildId))
+        parseEmoteSettingsResponse(postJson("settings/emotes/read", body)).toCore()
+    }
 
 /**
  * Replaces a server's emote feeds and manager policy.
@@ -74,12 +84,13 @@ public suspend fun BotgeApi.saveEmotePolicy(
     if (!normalized.isValid) {
         throw ApiError.Rejected("Check the emote sources and roles.")
     }
-    val body =
-        buildJsonObject {
-            put(GUILD_ID, guildId)
-            put("emotes", json.encodeToJsonElement(EmotePolicy.serializer(), normalized))
-        }
-    return post("settings/emotes", body, PolicyResponse.serializer()).options
+    return decodeCore {
+        val body =
+            encodeSaveEmoteSettingsRequest(
+                SaveEmoteSettingsRequest(guildId, normalized.toFfi()),
+            )
+        parseEmoteSettingsResponse(postJson("settings/emotes", body)).toCore()
+    }
 }
 
 /**
@@ -89,8 +100,14 @@ public suspend fun BotgeApi.saveEmotePolicy(
  * @return The border color, or `null` when the user has none.
  * @throws ApiError for failed, rejected or malformed requests.
  */
-public suspend fun BotgeApi.borderColor(guildId: String): BorderColor? =
-    post("settings/border/read", guildBody(guildId), BorderResponse.serializer()).borderColor
+public suspend fun BotgeApi.borderColor(guildId: String): BorderColor? {
+    val colorText =
+        decodeCore {
+            val body = encodeGuildRequest(GuildRequest(guildId))
+            parseBorderResponse(postJson("settings/border/read", body)).color
+        }
+    return parseBorderColorOrThrow(colorText)
+}
 
 /**
  * Saves or clears the signed-in user's emote border.
@@ -104,12 +121,17 @@ public suspend fun BotgeApi.saveBorderColor(
     guildId: String,
     color: BorderColor?,
 ): BorderColor? {
-    val body =
-        buildJsonObject {
-            put(GUILD_ID, guildId)
-            put("color", color?.hex.orEmpty())
+    val colorText =
+        decodeCore {
+            val body = encodeSaveBorderRequest(SaveBorderRequest(guildId, color?.hex.orEmpty()))
+            parseBorderResponse(postJson("settings/border", body)).color
         }
-    return post("settings/border", body, BorderResponse.serializer()).borderColor
+    return parseBorderColorOrThrow(colorText)
 }
 
-private fun guildBody(guildId: String): JsonObject = buildJsonObject { put(GUILD_ID, guildId) }
+private fun parseBorderColorOrThrow(color: String): BorderColor? =
+    if (color.isEmpty()) {
+        null
+    } else {
+        BorderColor.parse(color) ?: throw ApiError.MalformedResponse
+    }

@@ -10,21 +10,24 @@ The Discord Activity pairs a TypeScript/SCSS Vite bundle (`activity/src/`) with 
 
 ## Browser modules (`activity/src/`)
 
-| Module               | Responsibility                                         |
-| -------------------- | ------------------------------------------------------ |
-| `index.ts`           | Initializes Discord SDK and connects feature modules   |
-| `activity-api.ts`    | Queued OAuth session and route request contracts       |
-| `features.ts`        | Resolved build flags and guild launch context          |
-| `page-navigation.ts` | Catalog, game, and settings navigation                 |
-| `catalog/*`          | Parsing, 7TV discovery, tiles, bulk actions, WebSocket |
-| `composer/`          | Layer order, composition limits, previews, border      |
-| `settings/`          | Voice, catalog history (32 revisions), 7TV policy      |
-| `game/*`             | Ticketed WebSocket rooms, blur reveal, scoreboard      |
-| `demo/`              | In-memory backend for standalone demo mode             |
+| Module               | Responsibility                                          |
+| -------------------- | ------------------------------------------------------- |
+| `index.ts`           | Initializes Discord SDK and connects feature modules    |
+| `activity-api.ts`    | Queued OAuth session and route request contracts        |
+| `features.ts`        | Resolved build flags and guild launch context           |
+| `page-navigation.ts` | Catalog, game, and settings navigation                  |
+| `catalog/*`          | Parsing, 7TV discovery, tiles, bulk actions, WebSocket  |
+| `composer/`          | Layer order, composition limits, previews, border       |
+| `settings/`          | Voice, catalog history (32 revisions), 7TV policy       |
+| `game/*`             | Ticketed WebSocket rooms, blur reveal, scoreboard       |
+| `wasm-core.ts`       | WebAssembly adapter backing validation, sync, and Guess |
+| `demo/`              | In-memory backend for standalone demo mode              |
 
-Browser builds target Chromium 126, Firefox 133, Safari 18.4, and iOS WebKit 18.4. API calls are
-queued with 15-second SDK and 45-second HTTP deadlines; only HTTP 401 `oauth_expired` renews the
-token and retries once.
+Browser builds target Chromium 126, Firefox 133, Safari 18.4, and iOS WebKit 18.4. Run
+`.venv/bin/botge-dev client build-wasm` to emit the gitignored `crates/botge-client-wasm/pkg/`
+bindings before local TypeScript or Vite runs (`botge-dev activity stage` generates them
+automatically if absent). API calls are queued with 15-second SDK and 45-second HTTP deadlines; only
+HTTP 401 `oauth_expired` renews the token and retries once.
 
 ```sh
 npm run dev -w activity

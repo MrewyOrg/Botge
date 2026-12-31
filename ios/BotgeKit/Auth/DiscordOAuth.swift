@@ -1,4 +1,5 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// Builds and interprets Discord OAuth2 requests for a public client using PKCE.
 ///
@@ -14,6 +15,8 @@ public struct DiscordOAuth: Equatable, Sendable {
   static let tokenURL: URL = .init(literal: "https://discord.com/api/v10/oauth2/token")
   /// The token revocation endpoint.
   static let revokeURL: URL = .init(literal: "https://discord.com/api/v10/oauth2/token/revoke")
+  /// Prefix added by `BotgeCoreError.OAuthCallback` for denied errors.
+  private static let deniedPrefix = "Discord authorization denied: "
   /// RFC 3986 unreserved characters, the only ones a form body leaves unescaped.
   private static let unreserved: CharacterSet = .init(
     charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
@@ -46,15 +49,49 @@ public struct DiscordOAuth: Equatable, Sendable {
   ///   - state: A random value the callback must echo.
   /// - Returns: The URL to open in the login sheet.
   public func authorizationURL(pkce: PKCE, state: String) -> URL {
-    Self.authorizeURL.appending(queryItems: [
-      URLQueryItem(name: "response_type", value: "code"),
-      URLQueryItem(name: "client_id", value: applicationID),
-      URLQueryItem(name: "scope", value: Self.scope),
-      URLQueryItem(name: "redirect_uri", value: redirectURI),
-      URLQueryItem(name: "code_challenge", value: pkce.challenge),
-      URLQueryItem(name: "code_challenge_method", value: "S256"),
-      URLQueryItem(name: "state", value: state)
-    ])
+    Self.authorizationURL(
+      endpoint: Self.authorizeURL.absoluteString,
+      clientID: applicationID,
+      redirectURI: redirectURI,
+      pkce: pkce,
+      state: state
+    )
+  }
+
+  /// Builds an OAuth2 authorization URL against `endpoint`, falling back to ``authorizeURL``.
+  ///
+  /// - Parameters:
+  ///   - endpoint: Authorization endpoint URL string.
+  ///   - clientID: Discord application ID.
+  ///   - redirectURI: Registered callback URI.
+  ///   - pkce: PKCE challenge pair.
+  ///   - state: Random OAuth state token.
+  /// - Returns: The constructed URL, or ``authorizeURL`` if `endpoint` is invalid.
+  static func authorizationURL(
+    endpoint: String,
+    clientID: String,
+    redirectURI: String,
+    pkce: PKCE,
+    state: String
+  )
+    -> URL
+  {
+    // swiftformat:disable acronyms
+    guard let built = try? buildAuthorizeUrl(
+            authorizeEndpoint: endpoint,
+            clientId: clientID,
+            redirectUri: redirectURI,
+            codeChallenge: pkce.challenge,
+            state: state
+          ),
+          let url = URL(string: built)
+    else {
+      return authorizeURL
+    }
+
+    // swiftformat:enable acronyms
+
+    return url
   }
 
   /// Extracts the authorization code from Discord's redirect.
@@ -69,28 +106,29 @@ public struct DiscordOAuth: Equatable, Sendable {
   public func authorizationCode(from callback: URL, expectedState: String) throws(LoginFailure)
     -> String
   {
-    guard callback.scheme == callbackScheme,
-          let components = URLComponents(url: callback, resolvingAgainstBaseURL: false)
-    else {
+    do {
+      // swiftformat:disable acronyms
+      return try validateOauthCallbackWithRedirect(
+        redirectUrl: callback.absoluteString,
+        expectedRedirect: redirectURI,
+        expectedState: expectedState
+      )
+      // swiftformat:enable acronyms
+    } catch let BotgeCoreError.OAuthCallback(kind, detail) {
+      switch kind {
+      case .stateMismatch:
+        throw .stateMismatch
+
+      case .denied:
+        throw .denied(String(detail.trimmingPrefix(Self.deniedPrefix)))
+
+      // swiftformat:disable:next acronyms
+      case .invalidUrl, .missingCode:
+        throw .malformedResponse
+      }
+    } catch {
       throw .malformedResponse
     }
-
-    let items = components.queryItems ?? []
-    func value(_ name: String) -> String? {
-      items.first { $0.name == name }?.value
-    }
-    guard value("state") == expectedState else {
-      throw .stateMismatch
-    }
-
-    if let error = value("error") {
-      throw .denied(error)
-    }
-    guard let code = value("code"), !code.isEmpty else {
-      throw .malformedResponse
-    }
-
-    return code
   }
 
   /// The request that exchanges an authorization code and PKCE verifier for tokens.
@@ -100,13 +138,15 @@ public struct DiscordOAuth: Equatable, Sendable {
   ///   - pkce: The pair whose challenge started the login.
   /// - Returns: A form-encoded `POST` to the token endpoint.
   public func tokenRequest(code: String, pkce: PKCE) -> URLRequest {
-    formRequest(Self.tokenURL, [
-      ("client_id", applicationID),
-      ("grant_type", "authorization_code"),
-      ("code", code),
-      ("redirect_uri", redirectURI),
-      ("code_verifier", pkce.verifier)
-    ])
+    // swiftformat:disable acronyms
+    let pairs = buildTokenExchangeForm(
+      clientId: applicationID,
+      code: code,
+      redirectUri: redirectURI,
+      codeVerifier: pkce.verifier
+    )
+    // swiftformat:enable acronyms
+    return formRequest(Self.tokenURL, pairs.map { ($0.key, $0.value) })
   }
 
   /// The request that renews tokens with a refresh token.
@@ -114,11 +154,9 @@ public struct DiscordOAuth: Equatable, Sendable {
   /// - Parameter refreshToken: The refresh token Discord issued.
   /// - Returns: A form-encoded `POST` to the token endpoint.
   public func refreshRequest(refreshToken: String) -> URLRequest {
-    formRequest(Self.tokenURL, [
-      ("client_id", applicationID),
-      ("grant_type", "refresh_token"),
-      ("refresh_token", refreshToken)
-    ])
+    // swiftformat:disable:next acronyms
+    let pairs = buildRefreshForm(clientId: applicationID, refreshToken: refreshToken)
+    return formRequest(Self.tokenURL, pairs.map { ($0.key, $0.value) })
   }
 
   /// The request that revokes a token at logout.
@@ -126,11 +164,9 @@ public struct DiscordOAuth: Equatable, Sendable {
   /// - Parameter token: The access token to revoke.
   /// - Returns: A form-encoded `POST` to the revoke endpoint.
   public func revokeRequest(token: String) -> URLRequest {
-    formRequest(Self.revokeURL, [
-      ("client_id", applicationID),
-      ("token", token),
-      ("token_type_hint", "access_token")
-    ])
+    // swiftformat:disable:next acronyms
+    let pairs = buildRevokeForm(clientId: applicationID, accessToken: token)
+    return formRequest(Self.revokeURL, pairs.map { ($0.key, $0.value) })
   }
 
   /// Decodes a token endpoint response.
@@ -145,34 +181,42 @@ public struct DiscordOAuth: Equatable, Sendable {
   public static func tokens(from data: Data, response: URLResponse, now: Date)
     throws(LoginFailure) -> OAuthTokens
   {
-    guard let http = response as? HTTPURLResponse else {
-      throw .malformedResponse
-    }
-
-    switch http.statusCode {
-    case HTTPStatus.success:
-      break
-
-    case HTTPStatus.clientError:
-      throw .rejected
-
-    default:
-      throw .network
-    }
-    guard let body = try? JSONDecoder().decode(TokenResponse.self, from: data),
-          body.tokenType.caseInsensitiveCompare("Bearer") == .orderedSame,
-          !body.accessToken.isEmpty,
-          body.expiresIn > 0
+    guard let http = response as? HTTPURLResponse,
+          let rawBody = String(bytes: data, encoding: .utf8)
     else {
       throw .malformedResponse
     }
 
-    return OAuthTokens(
-      accessToken: body.accessToken,
-      refreshToken: body.refreshToken,
-      expiresAt: now.addingTimeInterval(TimeInterval(body.expiresIn)),
-      scope: body.scope
-    )
+    let nowSecs = UInt64(max(0, now.timeIntervalSince1970))
+    let parsed: BotgeClientFFI.OAuthTokens
+    do {
+      parsed = try parseDiscordTokenResponse(
+        status: UInt16(clamping: http.statusCode),
+        body: rawBody,
+        nowSecs: nowSecs
+      )
+    } catch let BotgeCoreError.Token(kind, _) {
+      switch kind {
+      case .rejected:
+        throw .rejected
+
+      case .rateLimited, .unavailable:
+        throw .network
+
+      case .malformed:
+        throw .malformedResponse
+      }
+    } catch {
+      throw .malformedResponse
+    }
+
+    guard let payload = try? JSONDecoder().decode(TokenResponse.self, from: data),
+          payload.tokenType.caseInsensitiveCompare("Bearer") == .orderedSame
+    else {
+      throw .malformedResponse
+    }
+
+    return CoreBridge.oauthTokens(from: parsed)
   }
 
   private func formRequest(_ url: URL, _ fields: [(String, String)]) -> URLRequest {

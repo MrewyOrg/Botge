@@ -19,9 +19,11 @@ kotlin {
 
 dependencies {
     api(libs.kotlinx.coroutines.core)
+    implementation(project(":ffi"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
 
+    testImplementation(libs.jna)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
@@ -64,6 +66,9 @@ lint {
     lintConfig = rootProject.file("lint.xml")
 }
 
+val nativeLibDir = rootProject.file("../target/release").absolutePath
+
 tasks.withType<Test>().configureEach {
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+    systemProperty("jna.library.path", nativeLibDir)
 }

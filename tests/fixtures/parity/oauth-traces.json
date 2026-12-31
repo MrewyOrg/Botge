@@ -1,0 +1,205 @@
+{
+  "description": "Shared OAuth token parsing, callback validation, and session renewal state-machine traces.",
+  "tokenResponses": [
+    {
+      "status": 200,
+      "body": "{\"access_token\":\"acc-1\",\"refresh_token\":\"ref-1\",\"expires_in\":3600}",
+      "nowSecs": 1000,
+      "expected": {
+        "kind": "ok",
+        "accessToken": "acc-1",
+        "refreshToken": "ref-1",
+        "expiresAt": 4600,
+        "scope": "identify"
+      }
+    },
+    {
+      "status": 200,
+      "body": "{\"access_token\":\"acc-clamp\",\"expires_in\":99999999,\"scope\":\"identify guilds\"}",
+      "nowSecs": 100,
+      "expected": {
+        "kind": "ok",
+        "accessToken": "acc-clamp",
+        "refreshToken": null,
+        "expiresAt": 31536100,
+        "scope": "identify guilds"
+      }
+    },
+    {
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\"}",
+      "nowSecs": 100,
+      "expected": { "kind": "err", "error": "rejected" }
+    },
+    {
+      "status": 429,
+      "body": "{}",
+      "nowSecs": 100,
+      "expected": { "kind": "err", "error": "rate_limited" }
+    },
+    {
+      "status": 503,
+      "body": "{}",
+      "nowSecs": 100,
+      "expected": { "kind": "err", "error": "unavailable" }
+    },
+    {
+      "status": 200,
+      "body": "{\"access_token\":\" \",\"expires_in\":3600}",
+      "nowSecs": 100,
+      "expected": { "kind": "err", "error": "malformed" }
+    }
+  ],
+  "activityTokens": [
+    {
+      "status": 200,
+      "body": "{\"accessToken\":\"act-1\",\"expiresIn\":3600}",
+      "nowMs": 1000000,
+      "expected": { "kind": "ok", "value": "act-1", "expiresAtMs": 4570000 }
+    },
+    {
+      "status": 200,
+      "body": "{\"accessToken\":\"act-short\",\"expiresIn\":10}",
+      "nowMs": 1000,
+      "expected": { "kind": "ok", "value": "act-short", "expiresAtMs": 1000 }
+    },
+    {
+      "status": 401,
+      "body": "{\"message\":\"Unauthorized\",\"code\":\"oauth_expired\"}",
+      "nowMs": 1000,
+      "expected": { "kind": "err", "errorKind": "oauth_expired" }
+    },
+    {
+      "status": 200,
+      "body": "{\"accessToken\":\"\",\"expiresIn\":3600}",
+      "nowMs": 1000,
+      "expected": { "kind": "err", "errorKind": "malformed" }
+    }
+  ],
+  "callbacks": [
+    {
+      "redirectUrl": "http://127.0.0.1:4317/callback?state=st-ok&code=code123",
+      "expectedState": "st-ok",
+      "expected": { "kind": "ok", "code": "code123" }
+    },
+    {
+      "redirectUrl": "http://127.0.0.1:4317/callback?state=wrong&code=code123",
+      "expectedState": "st-ok",
+      "expected": { "kind": "err", "error": "state_mismatch" }
+    },
+    {
+      "redirectUrl": "http://127.0.0.1:4317/callback?state=st-ok&error=access_denied",
+      "expectedState": "st-ok",
+      "expected": { "kind": "err", "error": "denied" }
+    },
+    {
+      "redirectUrl": "http://127.0.0.1:4317/callback?state=st-ok",
+      "expectedState": "st-ok",
+      "expected": { "kind": "err", "error": "missing_code" }
+    },
+    {
+      "redirectUrl": "not a url",
+      "expectedState": "st-ok",
+      "expected": { "kind": "err", "error": "invalid_url" }
+    }
+  ],
+  "sessionTraces": [
+    {
+      "name": "30s_expiry_boundary_and_single_flight_coalescing",
+      "steps": [
+        {
+          "op": "signIn",
+          "accessToken": "acc-1",
+          "refreshToken": "ref-1",
+          "expiresAt": 1000,
+          "expectedSignedIn": true
+        },
+        {
+          "op": "ensureValidToken",
+          "nowSecs": 969,
+          "expectedAction": "ready",
+          "expectedToken": "acc-1"
+        },
+        {
+          "op": "ensureValidToken",
+          "nowSecs": 970,
+          "expectedAction": "start_refresh",
+          "expectedEpoch": 1
+        },
+        {
+          "op": "ensureValidToken",
+          "nowSecs": 971,
+          "expectedAction": "await_in_flight_refresh",
+          "expectedEpoch": 1,
+          "expectedWaiters": 1
+        },
+        {
+          "op": "completeRefresh",
+          "epoch": 1,
+          "accessToken": "acc-2",
+          "refreshToken": "ref-2",
+          "expiresAt": 2000,
+          "expectedApplied": true
+        },
+        {
+          "op": "ensureValidToken",
+          "nowSecs": 1500,
+          "expectedAction": "ready",
+          "expectedToken": "acc-2"
+        }
+      ]
+    },
+    {
+      "name": "sign_out_wins_over_in_flight_refresh",
+      "steps": [
+        {
+          "op": "signIn",
+          "accessToken": "acc-1",
+          "refreshToken": "ref-1",
+          "expiresAt": 1000,
+          "expectedSignedIn": true
+        },
+        {
+          "op": "ensureValidToken",
+          "nowSecs": 980,
+          "expectedAction": "start_refresh",
+          "expectedEpoch": 1
+        },
+        { "op": "signOut", "expectedRevokedToken": "acc-1", "expectedSignedIn": false },
+        {
+          "op": "completeRefresh",
+          "epoch": 1,
+          "accessToken": "acc-stale",
+          "refreshToken": "ref-stale",
+          "expiresAt": 2000,
+          "expectedApplied": false
+        },
+        { "op": "ensureValidToken", "nowSecs": 990, "expectedAction": "needs_sign_in" }
+      ]
+    },
+    {
+      "name": "single_oauth_expired_retry_guard",
+      "steps": [
+        {
+          "op": "signIn",
+          "accessToken": "acc-1",
+          "refreshToken": "ref-1",
+          "expiresAt": 2000,
+          "expectedSignedIn": true
+        },
+        { "op": "shouldRetryOAuthExpired", "expectedRetry": true },
+        { "op": "shouldRetryOAuthExpired", "expectedRetry": false },
+        { "op": "forceRefresh", "expectedAction": "start_refresh", "expectedEpoch": 1 },
+        {
+          "op": "completeRefresh",
+          "epoch": 1,
+          "accessToken": "acc-2",
+          "refreshToken": "ref-2",
+          "expiresAt": 3000,
+          "expectedApplied": true
+        },
+        { "op": "shouldRetryOAuthExpired", "expectedRetry": true }
+      ]
+    }
+  ]
+}

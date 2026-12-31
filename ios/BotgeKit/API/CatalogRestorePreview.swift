@@ -22,4 +22,35 @@ public struct CatalogRestorePreview: Decodable, Sendable {
     !added.isEmpty || !removed.isEmpty || !updated.isEmpty || orderChanged
       || currentSettings != restoredSettings
   }
+
+  /// Creates a restore preview from decoded FFI fields.
+  ///
+  /// - Parameters:
+  ///   - currentRevision: The current guild revision.
+  ///   - targetRevision: The revision selected for restoration.
+  ///   - added: Names of emotes to add.
+  ///   - removed: Names of emotes to remove.
+  ///   - updated: Names of emotes with changed details.
+  ///   - orderChanged: Whether emote precedence changes.
+  ///   - currentSettings: The current saved policy.
+  ///   - restoredSettings: The policy selected for restoration.
+  init(
+    currentRevision: UInt64,
+    targetRevision: UInt64,
+    added: [String],
+    removed: [String],
+    updated: [String],
+    orderChanged: Bool,
+    currentSettings: EmotePolicy,
+    restoredSettings: EmotePolicy
+  ) {
+    self.currentRevision = currentRevision
+    self.targetRevision = targetRevision
+    self.added = added
+    self.removed = removed
+    self.updated = updated
+    self.orderChanged = orderChanged
+    self.currentSettings = currentSettings
+    self.restoredSettings = restoredSettings
+  }
 }

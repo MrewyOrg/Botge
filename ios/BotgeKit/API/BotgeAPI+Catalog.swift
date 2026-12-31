@@ -1,4 +1,7 @@
+internal import BotgeClientFFI
 import Foundation
+
+// swiftformat:disable acronyms
 
 extension BotgeAPI {
   /// Most emotes one batch request may change; the server enforces the same limit.
@@ -10,7 +13,12 @@ extension BotgeAPI {
   /// - Returns: The emotes and the member's permissions.
   /// - Throws: ``APIError`` for rejected, failed, or malformed requests.
   public func catalog(guild: String) async throws(APIError) -> Catalog {
-    try await post("catalog", body: GuildRequest(guildID: guild))
+    let requestJSON = try CoreBridge.encode {
+      try encodeGuildRequest(req: GuildRequest(guildId: guild))
+    }
+    let raw = try await postRaw("catalog", jsonBody: requestJSON)
+    let page = try CoreBridge.decode(raw, using: parseCatalogPage)
+    return CoreBridge.catalog(from: page)
   }
 
   /// Adds a 7TV emote to the server and returns the server's confirmation.
@@ -22,9 +30,11 @@ extension BotgeAPI {
   /// - Throws: ``APIError/rejected(_:)`` for a name or ID conflict or a full list, and other
   ///   ``APIError`` cases for failed requests.
   public func addEmote(guild: String, sevenTVID: String) async throws(APIError) -> String {
-    let body = EmoteRequest(guildID: guild, emoteID: sevenTVID)
-    let response: MessageResponse = try await post("emotes", body: body)
-    return response.message
+    let requestJSON = try CoreBridge.encode {
+      try encodeChangeEmoteRequest(req: ChangeEmoteRequest(guildId: guild, emoteId: sevenTVID))
+    }
+    let raw = try await postRaw("emotes", jsonBody: requestJSON)
+    return try CoreBridge.decode(raw, using: parseAddEmoteResponse).message
   }
 
   /// Removes an individually added 7TV emote from the server.
@@ -36,9 +46,11 @@ extension BotgeAPI {
   /// - Throws: ``APIError/notFound(_:)`` when the server never added it, and other
   ///   ``APIError`` cases for failed requests.
   public func removeEmote(guild: String, sevenTVID: String) async throws(APIError) -> String {
-    let body = EmoteRequest(guildID: guild, emoteID: sevenTVID)
-    let response: MessageResponse = try await post("emotes/remove", body: body)
-    return response.message
+    let requestJSON = try CoreBridge.encode {
+      try encodeChangeEmoteRequest(req: ChangeEmoteRequest(guildId: guild, emoteId: sevenTVID))
+    }
+    let raw = try await postRaw("emotes/remove", jsonBody: requestJSON)
+    return try CoreBridge.decode(raw, using: parseRemoveEmoteResponse).message
   }
 
   /// Applies `action` to up to ``maxBatch`` distinct 7TV emotes, one result per ID in order.
@@ -61,8 +73,18 @@ extension BotgeAPI {
       throw .rejected("Choose between 1 and \(Self.maxBatch) different emotes.")
     }
 
-    let body = BatchRequest(guildID: guild, action: action, emoteIDs: sevenTVIDs)
-    return try await post("emotes/batch", body: body)
+    let requestJSON = try CoreBridge.encode {
+      try encodeChangeEmotesRequest(
+        req: ChangeEmotesRequest(
+          guildId: guild,
+          action: CoreBridge.ffiEmoteAction(from: action),
+          emoteIds: sevenTVIDs
+        )
+      )
+    }
+    let raw = try await postRaw("emotes/batch", jsonBody: requestJSON)
+    let changes = try CoreBridge.decode(raw, using: parseEmoteChangesStrict)
+    return changes.map(CoreBridge.emoteChange(from:))
   }
 
   /// Issues a one-use ticket for a catalog watch connection.
@@ -71,11 +93,11 @@ extension BotgeAPI {
   /// - Returns: The ticket to present in the connection's first message.
   /// - Throws: ``APIError`` for rejected or failed requests.
   func watchTicket(guild: String) async throws(APIError) -> String {
-    let response: WatchTicket = try await post(
-      "catalog/watch",
-      body: GuildRequest(guildID: guild)
-    )
-    return response.ticket
+    let requestJSON = try CoreBridge.encode {
+      try encodeGuildRequest(req: GuildRequest(guildId: guild))
+    }
+    let raw = try await postRaw("catalog/watch", jsonBody: requestJSON)
+    return try CoreBridge.decode(raw, using: parseWatchTicket).ticket
   }
 
   /// The WebSocket URL for `path`, using `wss` for HTTPS deployments.
@@ -83,12 +105,12 @@ extension BotgeAPI {
   /// - Parameter path: The route below the API base URL.
   /// - Returns: The `ws` or `wss` URL, or `nil` if the base URL cannot be converted.
   func socketURL(_ path: String) -> URL? {
-    let url = baseURL.appending(path: path)
-    guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+    guard let raw = try? socketWsUrl(apiBaseUrl: baseURL.absoluteString, suffix: path) else {
       return nil
     }
 
-    components.scheme = url.scheme == "https" ? "wss" : "ws"
-    return components.url
+    return URL(string: raw)
   }
 }
+
+// swiftformat:enable acronyms

@@ -1,7 +1,9 @@
 package io.github.mrewyorg.botge.core.api
 
+import io.github.mrewyorg.botge.core.internal.toFfi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import uniffi.botge_client_uniffi.syntheticTags
 
 /**
  * One emote in a server catalog, as `POST /catalog` serves it.
@@ -37,15 +39,7 @@ public data class CatalogEmote(
     /** The labels that tag filters match: source, motion, overlay, added and provider tags. */
     val filterTags: List<String>
         get() {
-            val labels =
-                mutableListOf(
-                    source,
-                    if (isAnimated) "Animated" else "Static",
-                    if (isOverlay) "Overlaying" else "Regular",
-                )
-            if (isAdded) {
-                labels += "Added"
-            }
+            val labels = syntheticTags(toFfi()).toMutableList()
             tags.filterNot(labels::contains).forEach(labels::add)
             return labels
         }

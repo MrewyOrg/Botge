@@ -1,16 +1,11 @@
-/// Discord's token endpoint body.
+/// Discord's token endpoint `token_type` field.
 struct TokenResponse: Decodable {
+  /// JSON keys for ``TokenResponse``.
   enum CodingKeys: String, CodingKey {
-    case accessToken = "access_token"
-    case expiresIn = "expires_in"
-    case refreshToken = "refresh_token"
-    case scope
+    /// Token scheme (`Bearer`).
     case tokenType = "token_type"
   }
 
-  let accessToken: String
-  let expiresIn: Int
-  let refreshToken: String?
-  let scope: String
+  /// OAuth2 token scheme returned by Discord.
   let tokenType: String
 }

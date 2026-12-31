@@ -11,6 +11,7 @@ from typing import Annotated, cast
 
 import cyclopts
 
+from botge_dev.client.bindings import ensure_uniffi_built
 from botge_dev.core.console import fail
 from botge_dev.core.coverage import DEFAULT_MINIMUM
 from botge_dev.core.paths import repo_root
@@ -251,6 +252,7 @@ def lint_command(
 ) -> None:
     """Run SwiftFormat lint and strict SwiftLint (or targeted SwiftLint on given files)."""
     root = repo_root()
+    ensure_uniffi_built(root, 'apple', bindings_only=True)
     ios_dir = _ios_dir(root)
     tools = _require_ios_tools(ios_dir)
     if files:
@@ -289,14 +291,18 @@ def format_command() -> None:
 
 def generate_command() -> None:
     """Regenerate `ios/Botge.xcodeproj` from `ios/project.yml` using XcodeGen."""
-    ios_dir = _ios_dir(repo_root())
+    root = repo_root()
+    ensure_uniffi_built(root, 'apple')
+    ios_dir = _ios_dir(root)
     tools = _require_ios_tools(ios_dir)
     run((tools['xcodegen'], '--spec', 'project.yml', '--quiet'), cwd=ios_dir)
 
 
 def analyze_command() -> None:
     """Clean-build every target and run SwiftLint's analyzer rules."""
-    ios_dir = _ios_dir(repo_root())
+    root = repo_root()
+    ensure_uniffi_built(root, 'apple')
+    ios_dir = _ios_dir(root)
     tools = _require_ios_tools(ios_dir)
     destination = os.environ.get('BOTGE_IOS_DESTINATION') or DEFAULT_DESTINATION
     _analyze_build(ios_dir, tools, build_dir='DerivedData/Analyze', destination=destination)
@@ -304,7 +310,9 @@ def analyze_command() -> None:
 
 def test_command() -> None:
     """Generate project, run all iOS tests, and enforce 90% per-file Swift coverage."""
-    ios_dir = _ios_dir(repo_root())
+    root = repo_root()
+    ensure_uniffi_built(root, 'apple')
+    ios_dir = _ios_dir(root)
     tools = _require_ios_tools(ios_dir)
     destination = os.environ.get('BOTGE_IOS_DESTINATION') or DEFAULT_DESTINATION
     status = _run_tests(ios_dir, tools, plan='Botge', destination=destination)
@@ -424,7 +432,9 @@ def _execute_tests_or_retry_dead_simulator(
 
 def ci_command() -> None:
     """Analyze a clean instrumented build, test that build, and check coverage."""
-    ios_dir = _ios_dir(repo_root())
+    root = repo_root()
+    ensure_uniffi_built(root, 'apple')
+    ios_dir = _ios_dir(root)
     tools = _require_ios_tools(ios_dir)
     destination = os.environ.get('BOTGE_IOS_DESTINATION') or DEFAULT_DESTINATION
     _analyze_build(
@@ -591,7 +601,9 @@ def targeted_command(
     """Run only the named test suites or tests and print one result line per test."""
     if not names:
         fail('Name at least one test suite or test, e.g. targeted EmoteLinkTests')
-    ios_dir = _ios_dir(repo_root())
+    root = repo_root()
+    ensure_uniffi_built(root, 'apple')
+    ios_dir = _ios_dir(root)
     tools = _require_ios_tools(ios_dir)
     xcrun = require_tool('xcrun')
     destination = os.environ.get('BOTGE_IOS_DESTINATION') or DEFAULT_DESTINATION
@@ -652,7 +664,9 @@ def run_command(
     ] = False,
 ) -> None:
     """Build, install, and launch the iOS app on the simulator."""
-    ios_dir = _ios_dir(repo_root())
+    root = repo_root()
+    ensure_uniffi_built(root, 'apple')
+    ios_dir = _ios_dir(root)
     tools = _require_ios_tools(ios_dir)
     xcodebuild = require_tool('xcodebuild')
     xcrun = require_tool('xcrun')

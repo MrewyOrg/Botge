@@ -1,16 +1,24 @@
 package io.github.mrewyorg.botge.core.api
 
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-
-/** The request field naming the server. */
-private const val GUILD_ID = "guildId"
+import io.github.mrewyorg.botge.core.internal.decodeAddEmoteWithDefaults
+import io.github.mrewyorg.botge.core.internal.decodeCatalogWithDefaults
+import io.github.mrewyorg.botge.core.internal.decodeHistoryWithDefaults
+import io.github.mrewyorg.botge.core.internal.decodeRemoveEmoteWithDefaults
+import io.github.mrewyorg.botge.core.internal.toCore
+import io.github.mrewyorg.botge.core.internal.toFfi
+import uniffi.botge_client_uniffi.ChangeEmoteRequest
+import uniffi.botge_client_uniffi.ChangeEmotesRequest
+import uniffi.botge_client_uniffi.ConfirmRestoreRequest
+import uniffi.botge_client_uniffi.GuildRequest
+import uniffi.botge_client_uniffi.PreviewRevisionRequest
+import uniffi.botge_client_uniffi.encodeChangeEmoteRequest
+import uniffi.botge_client_uniffi.encodeChangeEmotesRequest
+import uniffi.botge_client_uniffi.encodeConfirmRestoreRequest
+import uniffi.botge_client_uniffi.encodeGuildRequest
+import uniffi.botge_client_uniffi.encodePreviewRevisionRequest
+import uniffi.botge_client_uniffi.parseCatalogPreview
+import uniffi.botge_client_uniffi.parseEmoteChangesStrict
+import uniffi.botge_client_uniffi.parseRestoredCatalogResponse
 
 /** Most emotes one batch request may change; the server enforces the same limit. */
 public const val MAX_BATCH: Int = 12
@@ -23,7 +31,10 @@ public const val MAX_BATCH: Int = 12
  * @throws ApiError for rejected, failed or malformed requests.
  */
 public suspend fun BotgeApi.catalog(guildId: String): Catalog =
-    post("catalog", guildBody(guildId), Catalog.serializer())
+    decodeCore {
+        val body = encodeGuildRequest(GuildRequest(guildId))
+        decodeCatalogWithDefaults(postJson("catalog", body))
+    }
 
 /**
  * Adds a 7TV emote to the server.
@@ -37,7 +48,11 @@ public suspend fun BotgeApi.catalog(guildId: String): Catalog =
 public suspend fun BotgeApi.addEmote(
     guildId: String,
     sevenTvId: String,
-): String = post("emotes", emoteBody(guildId, sevenTvId), MessageResponse.serializer()).message
+): String =
+    decodeCore {
+        val body = encodeChangeEmoteRequest(ChangeEmoteRequest(guildId, sevenTvId))
+        decodeAddEmoteWithDefaults(postJson("emotes", body)).message
+    }
 
 /**
  * Removes an individually added 7TV emote from the server.
@@ -51,7 +66,10 @@ public suspend fun BotgeApi.removeEmote(
     guildId: String,
     sevenTvId: String,
 ): String =
-    post("emotes/remove", emoteBody(guildId, sevenTvId), MessageResponse.serializer()).message
+    decodeCore {
+        val body = encodeChangeEmoteRequest(ChangeEmoteRequest(guildId, sevenTvId))
+        decodeRemoveEmoteWithDefaults(postJson("emotes/remove", body)).message
+    }
 
 /**
  * Applies [action] to up to [MAX_BATCH] distinct 7TV emotes; each item is saved independently.
@@ -71,13 +89,11 @@ public suspend fun BotgeApi.changeEmotes(
     if (sevenTvIds.size !in 1..MAX_BATCH || sevenTvIds.toSet().size != sevenTvIds.size) {
         throw ApiError.Rejected("Choose between 1 and $MAX_BATCH different emotes.")
     }
-    val body =
-        buildJsonObject {
-            put(GUILD_ID, guildId)
-            put("action", action.wireName)
-            putJsonArray("emoteIds") { sevenTvIds.forEach { add(it) } }
-        }
-    return post("emotes/batch", body, ListSerializer(EmoteChange.serializer()))
+    return decodeCore {
+        val body =
+            encodeChangeEmotesRequest(ChangeEmotesRequest(guildId, action.toFfi(), sevenTvIds))
+        parseEmoteChangesStrict(postJson("emotes/batch", body)).map { it.toCore() }
+    }
 }
 
 /**
@@ -88,7 +104,10 @@ public suspend fun BotgeApi.changeEmotes(
  * @throws ApiError for denied or failed requests.
  */
 public suspend fun BotgeApi.catalogHistory(guildId: String): CatalogHistory =
-    post("catalog/history", guildBody(guildId), CatalogHistory.serializer())
+    decodeCore {
+        val body = encodeGuildRequest(GuildRequest(guildId))
+        decodeHistoryWithDefaults(postJson("catalog/history", body))
+    }
 
 /**
  * Describes what restoring a saved revision would change.
@@ -102,11 +121,10 @@ public suspend fun BotgeApi.previewCatalogRestore(
     guildId: String,
     revision: Long,
 ): CatalogRestorePreview =
-    post(
-        "catalog/history/preview",
-        revisionBody(guildId, revision, expectedRevision = null),
-        CatalogRestorePreview.serializer(),
-    )
+    decodeCore {
+        val body = encodePreviewRevisionRequest(PreviewRevisionRequest(guildId, revision.toULong()))
+        parseCatalogPreview(postJson("catalog/history/preview", body)).toCore()
+    }
 
 /**
  * Restores a previewed revision while the catalog is still at the preview's current revision.
@@ -120,30 +138,16 @@ public suspend fun BotgeApi.restoreCatalog(
     guildId: String,
     preview: CatalogRestorePreview,
 ): Long =
-    post(
-        "catalog/history/restore",
-        revisionBody(guildId, preview.targetRevision, preview.currentRevision),
-        CatalogRestoreResult.serializer(),
-    ).currentRevision
-
-private fun guildBody(guildId: String): JsonObject = buildJsonObject { put(GUILD_ID, guildId) }
-
-private fun emoteBody(
-    guildId: String,
-    sevenTvId: String,
-): JsonObject =
-    buildJsonObject {
-        put(GUILD_ID, guildId)
-        put("emoteId", sevenTvId)
-    }
-
-private fun revisionBody(
-    guildId: String,
-    revision: Long,
-    expectedRevision: Long?,
-): JsonObject =
-    buildJsonObject {
-        put(GUILD_ID, guildId)
-        put("revision", revision)
-        put("expectedRevision", expectedRevision?.let(::JsonPrimitive) ?: JsonNull)
+    decodeCore {
+        val body =
+            encodeConfirmRestoreRequest(
+                ConfirmRestoreRequest(
+                    guildId = guildId,
+                    revision = preview.targetRevision.toULong(),
+                    expectedRevision = preview.currentRevision.toULong(),
+                ),
+            )
+        parseRestoredCatalogResponse(postJson("catalog/history/restore", body))
+            .currentRevision
+            .toLong()
     }

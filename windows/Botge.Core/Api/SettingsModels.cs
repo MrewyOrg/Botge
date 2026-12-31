@@ -171,9 +171,14 @@ public sealed class BorderColor
     /// <returns>The color, or <see langword="null"/> when the text is not six hex digits.</returns>
     public static BorderColor? Parse(string hex)
     {
-        var text = hex.StartsWith('#', StringComparison.Ordinal) ? hex[1..] : hex;
-        return text.Length != 6 || text.AsSpan().ContainsAnyExcept(CharSets.HexDigits)
-            ? null
-            : new BorderColor(Convert.ToInt32(text, 16));
+        try
+        {
+            var normalized = uniffi.botge_client_uniffi.BotgeClientUniffiMethods.NormalizeBorderHex(hex);
+            return normalized.Length == 0 ? null : new BorderColor(Convert.ToInt32(normalized, 16));
+        }
+        catch (uniffi.botge_client_uniffi.BotgeCoreException)
+        {
+            return null;
+        }
     }
 }

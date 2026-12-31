@@ -7,6 +7,7 @@ import type { createEmotePreview } from './emote-preview.ts';
 import type { createEmoteResults } from './emote-results.ts';
 import type { createEmoteSelection } from './emote-selection.ts';
 import { isRecord, requireValue } from '../validation.ts';
+import { readEmoteChangesWasm } from '../wasm-core.ts';
 
 /**
  * Reads a batch emote response, keeping the first failure and only ids this change requested.
@@ -19,19 +20,7 @@ export function readEmoteChanges(
   changes: readonly unknown[],
   ids: readonly string[]
 ): { readonly succeeded: ReadonlySet<string>; readonly failure: string } {
-  const succeeded = new Set<string>();
-  let failure = '';
-  for (const result of changes) {
-    if (
-      !isRecord(result)
-      || typeof result['emoteId'] !== 'string'
-      || !ids.includes(result['emoteId'])
-    )
-      continue;
-    if (result['ok'] === true) succeeded.add(result['emoteId']);
-    else if (failure === '' && typeof result['message'] === 'string') failure = result['message'];
-  }
-  return { succeeded, failure };
+  return readEmoteChangesWasm(changes, ids);
 }
 
 type ActionOptions = {

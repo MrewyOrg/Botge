@@ -10,4 +10,8 @@
     <issue id="GradleDependency" severity="ignore" />
     <!-- Only affects Android 4.3 and older; the app requires Android 9. -->
     <issue id="TrulyRandom" severity="ignore" />
+    <!-- JNA's optional AWT bridge references desktop java.awt.* classes unused on Android. -->
+    <issue id="InvalidPackage">
+        <ignore regexp=".*jna-.*" />
+    </issue>
 </lint>

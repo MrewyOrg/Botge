@@ -5,6 +5,7 @@ import type { DeepReadonly, ValueOf } from 'ts-essentials';
 import type { EmoteSettings } from './settings/emote-settings.ts';
 import type { VoiceSettings } from './settings/voice-settings.ts';
 import { isRecord } from './validation.ts';
+import { parseActivityAccessTokenWasm } from './wasm-core.ts';
 
 /** Route-specific JSON bodies. Read routes take no operation fields. */
 type ActivityFields = {
@@ -98,29 +99,11 @@ export function createActivityApi(commands: {
           body: JSON.stringify({ code }),
           signal: AbortSignal.timeout(45_000)
         });
-        const payload: unknown = await response.json();
-        if (
-          !response.ok
-          || !isRecord(payload)
-          || typeof payload['accessToken'] !== 'string'
-          || payload['accessToken'] === ''
-          || typeof payload['expiresIn'] !== 'number'
-          || !Number.isFinite(payload['expiresIn'])
-          || payload['expiresIn'] <= 0
-        ) {
-          throw new Error(
-            isRecord(payload) && typeof payload['message'] === 'string' ?
-              payload['message']
-            : 'Could not authorize Discord. Reopen the Activity.'
-          );
-        }
-        const token = payload['accessToken'];
-        await waitForDiscord(async () => await commands.authenticate(token));
-        accessToken = {
-          value: token,
-          expiresAt: startedAt + Math.max(0, payload['expiresIn'] - 30) * 1000
-        };
-        return token;
+        const bodyText = await response.text();
+        const parsed = parseActivityAccessTokenWasm(response.status, bodyText, startedAt);
+        await waitForDiscord(async () => await commands.authenticate(parsed.value));
+        accessToken = { value: parsed.value, expiresAt: parsed.expiresAtMs };
+        return parsed.value;
       };
       const send = async (): Promise<{ readonly payload: unknown; readonly expired: boolean }> => {
         const token =

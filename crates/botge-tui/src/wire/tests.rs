@@ -191,6 +191,7 @@ fn evaluates_filters_and_discovery_requests() {
     tags_input: "dance, cute".to_owned(),
     motion: MotionFilter::Any.next(),
     overlay: OverlayFilter::Any.next(),
+    ..EmoteFilter::default()
   };
   assert_eq!(filter.motion.label(), "Animated");
   assert_eq!(filter.overlay.label(), "Overlay");
@@ -262,6 +263,7 @@ fn matches_emote_filters() {
     tags_input: "dance, cute".to_owned(),
     motion: MotionFilter::Animated,
     overlay: OverlayFilter::Overlaying,
+    ..EmoteFilter::default()
   };
   let emote = super::CatalogEmote::from(super::DiscoveryEmote {
     id: "01JABCDEFGHJKMNPQRSTVWXYZ0".to_owned(),

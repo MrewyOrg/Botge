@@ -7,13 +7,14 @@ use serde::{Serialize, de::DeserializeOwned};
 use url::Url;
 
 use crate::wire::{
-  AddEmoteResponse, ApiErrorBody, BorderResponse, CatalogHistoryResponse, CatalogPage,
-  CatalogPreview, ChangeEmoteRequest, ChangeEmotesRequest, ConfirmRestoreRequest, DiscoveryMode,
-  DiscoveryPage, EmoteAction, EmoteChange, EmoteFilter, EmoteSettingsResponse, GuildEmotesPayload,
-  GuildRequest, GuildsResponse, MAX_BATCH_EMOTES, PreviewRevisionRequest, RemoveEmoteResponse,
+  AddEmoteResponse, BorderResponse, CatalogHistoryResponse, CatalogPage, CatalogPreview,
+  ChangeEmoteRequest, ChangeEmotesRequest, ConfirmRestoreRequest, DiscoveryMode, DiscoveryPage,
+  EmoteAction, EmoteChange, EmoteFilter, EmoteSettingsResponse, GuildEmotesPayload, GuildRequest,
+  GuildsResponse, MAX_BATCH_EMOTES, PreviewRevisionRequest, RemoveEmoteResponse,
   RestoredCatalogResponse, SaveBorderRequest, SaveEmoteSettingsRequest, SaveVoiceSettingsRequest,
   VoiceSettings, VoiceSettingsResponse, WatchTicket, build_discovery_request, parse_seventv_page,
 };
+use botge_client_core::wire::{ApiError as CoreApiError, ApiErrorKind, map_http_error};
 
 /// Public 7TV v4 GraphQL discovery endpoint.
 pub const SEVENTV_GQL_ENDPOINT: &str = "https://7tv.io/v4/gql";
@@ -121,25 +122,16 @@ async fn read_bounded(
 
 /// Maps a non-success HTTP status and optional JSON error body to [`ApiError`].
 fn map_status_error(status: StatusCode, body: &[u8]) -> ApiError {
-  let parsed = serde_json::from_slice::<ApiErrorBody>(body).ok();
-  let code = parsed.as_ref().and_then(|err| err.code.as_deref());
-  let msg = parsed
-    .as_ref()
-    .map(|err| err.message.clone())
-    .filter(|text| !text.trim().is_empty())
-    .unwrap_or_else(|| format!("Botge returned HTTP {status}."));
-
-  if code == Some("oauth_expired") || status == StatusCode::UNAUTHORIZED {
-    return ApiError::OAuthExpired(msg);
-  }
-  match status {
-    StatusCode::BAD_REQUEST => ApiError::InvalidInput(msg),
-    StatusCode::FORBIDDEN => ApiError::Forbidden(msg),
-    StatusCode::NOT_FOUND => ApiError::NotFound(msg),
-    StatusCode::CONFLICT => ApiError::Conflict(msg),
-    StatusCode::TOO_MANY_REQUESTS => ApiError::RateLimited(msg),
-    s if s.is_server_error() => ApiError::Unavailable(msg),
-    _ => ApiError::Malformed(msg),
+  let CoreApiError { kind, message } = map_http_error(status.as_u16(), body);
+  match kind {
+    ApiErrorKind::OAuthExpired => ApiError::OAuthExpired(message),
+    ApiErrorKind::InvalidInput => ApiError::InvalidInput(message),
+    ApiErrorKind::Forbidden => ApiError::Forbidden(message),
+    ApiErrorKind::NotFound => ApiError::NotFound(message),
+    ApiErrorKind::Conflict => ApiError::Conflict(message),
+    ApiErrorKind::RateLimited => ApiError::RateLimited(message),
+    ApiErrorKind::Unavailable => ApiError::Unavailable(message),
+    ApiErrorKind::Network | ApiErrorKind::Malformed => ApiError::Malformed(message),
   }
 }
 

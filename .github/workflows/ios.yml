@@ -86,8 +86,23 @@ jobs:
         with:
           no-dev: 'true'
 
+      - name: Set up Rust for Apple UniFFI bindings
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: uniffi-apple
+          cache-paths: |
+            target/release
+            target/aarch64-apple-ios
+            target/aarch64-apple-ios-sim
+            target/aarch64-apple-darwin
+            tools/uniffi-bindgen/target/release
+          targets: aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
+
       - name: Set up iOS tools
         uses: $/.github/actions/ios-setup
+
+      - name: Build Apple UniFFI bindings and XCFramework
+        run: .venv/bin/botge-dev client build-uniffi --target apple
 
       - name: Check Swift formatting and lints
         run: .venv/bin/botge-dev ios lint
@@ -130,8 +145,23 @@ jobs:
         with:
           no-dev: 'true'
 
+      - name: Set up Rust for Apple UniFFI bindings
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: uniffi-apple
+          cache-paths: |
+            target/release
+            target/aarch64-apple-ios
+            target/aarch64-apple-ios-sim
+            target/aarch64-apple-darwin
+            tools/uniffi-bindgen/target/release
+          targets: aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
+
       - name: Set up iOS tools
         uses: $/.github/actions/ios-setup
+
+      - name: Build Apple UniFFI bindings and XCFramework
+        run: .venv/bin/botge-dev client build-uniffi --target apple
 
       - name: Build the macOS app and tests
         run: .venv/bin/botge-dev ios mac-build --unsigned

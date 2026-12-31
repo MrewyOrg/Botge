@@ -1,30 +1,22 @@
 public import Foundation
+internal import BotgeClientFFI
 
 /// Maps catalog image paths such as `/7tv-cdn/emote/ID/2x.webp` to provider CDN URLs.
 ///
 /// The Activity loads these paths through Discord's URL mapping. The app requests the 7TV CDN
 /// directly and accepts only that catalog prefix.
 public enum EmoteImageURL {
-  /// A catalog path splits into the provider prefix and the CDN path.
-  private static let pathParts = 2
+  /// The CDN origin prefix stripped when turning a resolved URL back into a catalog path.
+  private static let cdnOrigin = "https://cdn.7tv.app"
 
   /// Resolves a catalog path to its provider URL, or `nil` when the path is not allowlisted.
   ///
   /// - Parameter path: A catalog image path.
   /// - Returns: The provider URL, or `nil`.
   public static func url(for path: String) -> URL? {
-    guard path.hasPrefix("/"), !path.contains("\\"), !path.contains("..") else {
-      return nil
-    }
-
-    let parts = path.dropFirst().split(separator: "/", maxSplits: 1)
-    guard parts.count == Self.pathParts,
-          let source = EmoteSource.allCases.first(where: { parts[0] == "\($0.pathPrefix)-cdn" })
-    else {
-      return nil
-    }
-
-    return URL(string: "https://\(source.cdnHost)/\(parts[1])")
+    // swiftformat:disable:next acronyms
+    resolveCdnImageUrl(path: path, policy: .preserveExtension, animated: false)
+      .flatMap(URL.init(string:))
   }
 
   /// The catalog path in the format the app loads: GIF for animated 7TV emotes, else PNG.
@@ -41,8 +33,14 @@ public enum EmoteImageURL {
       return path
     }
 
+    // swiftformat:disable:next acronyms
+    let resolved = resolveCdnImageUrl(path: path, policy: .forceGifOrPng, animated: isAnimated)
+    if let resolved, resolved.hasPrefix(Self.cdnOrigin) {
+      return "/\(EmoteSource.sevenTV.pathPrefix)-cdn"
+        + String(resolved.dropFirst(cdnOrigin.count))
+    }
+
     let parts = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
-    // Only the file name's extension is replaced; dots in folder names stay.
     let base = URL(filePath: String(parts[0]), directoryHint: .notDirectory)
       .deletingPathExtension()
       .path(percentEncoded: false)

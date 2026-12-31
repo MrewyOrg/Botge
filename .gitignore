@@ -23,6 +23,21 @@ node_modules/
 /.vitest/
 
 /target/
+/tools/uniffi-bindgen/target/
+/crates/botge-client-wasm/pkg/
+/ios/BotgeClientFFI/Binaries/
+/ios/BotgeClientFFI/.build/
+/ios/BotgeClientFFI/Sources/BotgeClientFFI/BotgeClientCore.swift
+/ios/BotgeClientFFI/Headers/
+/android/app/src/main/jniLibs/
+/android/ffi/build/
+/android/ffi/src/main/kotlin/uniffi/
+/windows/runtimes/
+/windows/Botge.Core/Generated/
+**/libbotge_client_uniffi.dylib
+**/libbotge_client_uniffi.so
+**/libbotge_client_uniffi.a
+**/botge_client_uniffi.dll
 # Host deployment state and atomic temporary files.
 .botge-image*
 # Full reference snapshots are an optional local cache; compact indexes and manifest stay tracked.

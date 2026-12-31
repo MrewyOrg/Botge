@@ -1,3 +1,4 @@
+internal import BotgeClientFFI
 import Foundation
 
 /// Fetches public 7TV discovery pages and accepts only safe, well-formed entries.
@@ -35,15 +36,18 @@ public struct SevenTVDiscovery: Sendable {
   public func page(_ mode: DiscoveryMode, number page: Int, filter: EmoteFilter)
     async throws(APIError) -> DiscoveryPage
   {
-    let request = SevenTVSearchRequest(mode, page: page, filter: filter)
-    guard let body = try? JSONEncoder().encode(request) else {
+    guard let requestJSON = try? buildDiscoveryRequest(
+      mode: CoreBridge.ffiDiscoveryMode(mode),
+      page: UInt32(max(1, page)),
+      filter: CoreBridge.ffiFilter(filter)
+    ) else {
       throw .malformedResponse
     }
 
     var urlRequest = URLRequest(url: Self.endpoint)
     urlRequest.httpMethod = "POST"
     urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    urlRequest.httpBody = body
+    urlRequest.httpBody = Data(requestJSON.utf8)
     let data: Data
     let response: URLResponse
     do {

@@ -3,14 +3,17 @@
  */
 
 import './popup.scss';
-import { mountPopupApp } from './app.ts';
 import { sendExtensionMessage } from '../shared/runtime.ts';
+import { whenWasmReady } from '../shared/wasm-core.ts';
+import { mountPopupApp } from './app.ts';
 
-void mountPopupApp({
-  doc: document,
-  sendMessage: sendExtensionMessage,
-  openOptionsPage: (): void => {
-    void chrome.runtime.openOptionsPage();
-  },
-  copyText: async (text: string): Promise<void> => navigator.clipboard.writeText(text)
+whenWasmReady((): void => {
+  void mountPopupApp({
+    doc: document,
+    sendMessage: sendExtensionMessage,
+    openOptionsPage: (): void => {
+      void chrome.runtime.openOptionsPage();
+    },
+    copyText: async (text: string): Promise<void> => navigator.clipboard.writeText(text)
+  });
 });

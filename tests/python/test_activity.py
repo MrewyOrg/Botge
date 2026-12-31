@@ -58,10 +58,12 @@ def test_activity_stage_and_check_commands(tmp_path: Path) -> None:
 
     with (
         patch.object(server, 'repo_root', return_value=tmp_path),
+        patch.object(server, 'ensure_wasm_built') as ensure_wasm,
         patch.object(server, 'require_tool', side_effect=_which),
         patch.object(server, 'run', side_effect=fake_run),
     ):
         server.stage_command()
+        ensure_wasm.assert_called_once_with(tmp_path)
         server.check_command(vulnerabilities_only=True)
         server.check_command(vulnerabilities_only=False)
 

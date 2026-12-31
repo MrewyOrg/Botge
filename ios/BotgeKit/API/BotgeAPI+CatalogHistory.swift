@@ -1,10 +1,8 @@
-extension BotgeAPI {
-  private struct CatalogRevisionRequest: Encodable {
-    let guildId: String
-    let revision: UInt64
-    let expectedRevision: UInt64?
-  }
+internal import BotgeClientFFI
 
+// swiftformat:disable acronyms
+
+extension BotgeAPI {
   /// The revision written by a confirmed restore. Internal so the golden fixture can decode it.
   struct CatalogRestoreResult: Decodable {
     /// The new current revision.
@@ -17,7 +15,11 @@ extension BotgeAPI {
   /// - Returns: The retained catalog history.
   /// - Throws: ``APIError`` for denied or failed requests.
   public func catalogHistory(guild: String) async throws(APIError) -> CatalogHistory {
-    try await post("catalog/history", body: GuildRequest(guildID: guild))
+    let requestJSON = try CoreBridge
+      .encode { try encodeGuildRequest(req: GuildRequest(guildId: guild)) }
+    let raw = try await postRaw("catalog/history", jsonBody: requestJSON)
+    let response = try CoreBridge.decode(raw, using: parseCatalogHistoryResponse)
+    return CoreBridge.catalogHistory(from: response)
   }
 
   /// Describes what would change if a saved revision were restored.
@@ -30,9 +32,14 @@ extension BotgeAPI {
   public func previewCatalogRestore(revision: UInt64, guild: String)
     async throws(APIError) -> CatalogRestorePreview
   {
-    try await post("catalog/history/preview", body: CatalogRevisionRequest(
-      guildId: guild, revision: revision, expectedRevision: nil
-    ))
+    let requestJSON = try CoreBridge.encode {
+      try encodePreviewRevisionRequest(
+        req: PreviewRevisionRequest(guildId: guild, revision: revision)
+      )
+    }
+    let raw = try await postRaw("catalog/history/preview", jsonBody: requestJSON)
+    let preview = try CoreBridge.decode(raw, using: parseCatalogPreview)
+    return CoreBridge.catalogRestorePreview(from: preview)
   }
 
   /// Restores a preview while the guild's catalog remains at its expected revision.
@@ -45,12 +52,18 @@ extension BotgeAPI {
   public func restoreCatalog(_ preview: CatalogRestorePreview, guild: String)
     async throws(APIError) -> UInt64
   {
-    let result: CatalogRestoreResult = try await post(
-      "catalog/history/restore",
-      body: CatalogRevisionRequest(
-        guildId: guild, revision: preview.targetRevision, expectedRevision: preview.currentRevision
+    let requestJSON = try CoreBridge.encode {
+      try encodeConfirmRestoreRequest(
+        req: ConfirmRestoreRequest(
+          guildId: guild,
+          revision: preview.targetRevision,
+          expectedRevision: preview.currentRevision
+        )
       )
-    )
-    return result.currentRevision
+    }
+    let raw = try await postRaw("catalog/history/restore", jsonBody: requestJSON)
+    return try CoreBridge.decode(raw, using: parseRestoredCatalogResponse).currentRevision
   }
 }
+
+// swiftformat:enable acronyms

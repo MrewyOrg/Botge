@@ -68,7 +68,9 @@ def test_scan_lean_hygiene_detects_forbidden_and_ignores_comments(tmp_path: Path
     real_modules = core.leanchecker_modules(Path())
     assert real_modules == (
         'BotgeCoreLean.CatalogRestore',
+        'BotgeCoreLean.CatalogSync',
         'BotgeCoreLean.ControlState',
+        'BotgeCoreLean.GuessProtocol',
         'BotgeCoreLean.StackControls',
         'BotgeCoreLean.Tickets',
     )
@@ -109,6 +111,10 @@ def test_core_happy_path_and_failure_modes(
         'Saved|r=1.0|s=1|a=\n',
         'RANDOM-CONTROL: I => Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n',
         'Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n',
+        'RANDOM-GUESS: JS 10 => Joining|g=1:c=0:r=10:p=-:d=0:w=0:n=-:k=0:ip=0:lc=0:mr=-:rk=-\n',
+        'Joining|g=1:c=0:r=10:p=-:d=0:w=0:n=-:k=0:ip=0:lc=0:mr=-:rk=-\n',
+        'RANDOM-CATALOG-SYNC: SG 10 => Selected|w=I:a=0:cb=0:nr=1:ce=1:le=-:g=10:sel=:dy=0:pn=-\n',
+        'Selected|w=I:a=0:cb=0:nr=1:ce=1:le=-:g=10:sel=:dy=0:pn=-\n',
     ]
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
@@ -121,6 +127,8 @@ def test_core_happy_path_and_failure_modes(
     assert 'conformance: 1 RANDOM-TRACE traces (2 steps) match between Lean and Rust.' in out
     assert 'conformance: 1 RANDOM-CATALOG traces (1 steps) match between Lean and Rust.' in out
     assert 'conformance: 1 RANDOM-CONTROL traces (1 steps) match between Lean and Rust.' in out
+    assert 'conformance: 1 RANDOM-GUESS traces (1 steps) match between Lean and Rust.' in out
+    assert 'conformance: 1 RANDOM-CATALOG-SYNC traces (1 steps) match between Lean and Rust.' in out
     commands = [call.args[0] for call in runs.call_args_list]
     assert commands[4][:4] == ['lake', 'exe', 'conformance_traces', '--traces']
     assert commands[5][:3] == ['cargo', 'test', '-p']
@@ -129,7 +137,36 @@ def test_core_happy_path_and_failure_modes(
     assert commands[7][:3] == ['cargo', 'test', '-p']
     assert 'botge-control' in commands[7]
     assert commands[8][:3] == ['lake', 'exe', 'control_traces']
+    assert commands[9][:3] == ['cargo', 'test', '-p']
+    assert 'botge-client-core' in commands[9]
+    assert commands[10][:3] == ['lake', 'exe', 'guess_traces']
+    assert commands[11][:3] == ['cargo', 'test', '-p']
+    assert 'botge-client-core' in commands[11]
+    assert commands[12][:3] == ['lake', 'exe', 'catalog_sync_traces']
 
+
+def test_core_failure_modes_and_paranoid_flags(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`check_core_proofs` fails fast on mismatches and forwards `--paranoid` flags."""
+    side_effects = [
+        '',
+        'audit_axioms: ok',
+        'step 0: Ok(t1)\n\n',
+        (
+            'running\nCONFORMANCE: step 0: Ok(t1)\n'
+            'RANDOM-TRACE: I 1 10 P 0,R 1 10 1 2 => Ok(t1);Ok(Page)\n'
+        ),
+        'Ok(t1);Ok(Page)\n',
+        'RANDOM-CATALOG: S 1 => Saved|r=1.0|s=1|a=\n',
+        'Saved|r=1.0|s=1|a=\n',
+        'RANDOM-CONTROL: I => Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n',
+        'Ok|s0=-::p=-:P=|s1=-::p=-:P=|a=1\n',
+        'RANDOM-GUESS: JS 10 => Joining|g=1:c=0:r=10:p=-:d=0:w=0:n=-:k=0:ip=0:lc=0:mr=-:rk=-\n',
+        'Joining|g=1:c=0:r=10:p=-:d=0:w=0:n=-:k=0:ip=0:lc=0:mr=-:rk=-\n',
+        'RANDOM-CATALOG-SYNC: SG 10 => Selected|w=I:a=0:cb=0:nr=1:ce=1:le=-:g=10:sel=:dy=0:pn=-\n',
+        'Selected|w=I:a=0:cb=0:nr=1:ce=1:le=-:g=10:sel=:dy=0:pn=-\n',
+    ]
     stop_effects = [*side_effects[:4], 'Err(Busy);Ok(Page)\n']
     with (
         patch.object(core, 'scan_core_lean', return_value=[]),
@@ -345,3 +382,22 @@ def test_core_only_stage_filtering(tmp_path: Path) -> None:
     assert 'botge-app' in commands[1]
     assert 'botge-storage' in commands[3]
     assert commands[4][:3] == ['lake', 'exe', 'catalog_traces']
+
+    guess_effects = [
+        'RANDOM-GUESS: JS 10 => Joining|g=1:c=0:r=10:p=-:d=0:w=0:n=-:k=0:ip=0:lc=0:mr=-:rk=-\n',
+        'Joining|g=1:c=0:r=10:p=-:d=0:w=0:n=-:k=0:ip=0:lc=0:mr=-:rk=-\n',
+        'RANDOM-CATALOG-SYNC: SG 10 => Selected|w=I:a=0:cb=0:nr=1:ce=1:le=-:g=10:sel=:dy=0:pn=-\n',
+        'Selected|w=I:a=0:cb=0:nr=1:ce=1:le=-:g=10:sel=:dy=0:pn=-\n',
+    ]
+    with (
+        patch.object(core, 'scan_core_lean') as scan_mock,
+        patch.object(core, 'require_tool', return_value='lake'),
+        patch.object(core, 'run_checked', side_effect=guess_effects) as runs,
+    ):
+        assert core.check_core_proofs(tmp_path, only=('catalog-sync', 'guess')) == 0
+    scan_mock.assert_not_called()
+    commands = [call.args[0] for call in runs.call_args_list]
+    assert 'botge-client-core' in commands[0]
+    assert commands[1][:3] == ['lake', 'exe', 'guess_traces']
+    assert 'botge-client-core' in commands[2]
+    assert commands[3][:3] == ['lake', 'exe', 'catalog_sync_traces']

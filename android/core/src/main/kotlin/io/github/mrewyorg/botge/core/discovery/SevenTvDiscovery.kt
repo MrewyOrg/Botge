@@ -2,16 +2,15 @@ package io.github.mrewyorg.botge.core.discovery
 
 import io.github.mrewyorg.botge.core.api.ApiError
 import io.github.mrewyorg.botge.core.emotes.EmoteFilter
-import io.github.mrewyorg.botge.core.emotes.MotionFilter
-import io.github.mrewyorg.botge.core.emotes.OverlayFilter
+import io.github.mrewyorg.botge.core.internal.toFfi
 import io.github.mrewyorg.botge.core.net.HttpRequest
 import io.github.mrewyorg.botge.core.net.HttpTransport
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.jsonObject
+import uniffi.botge_client_uniffi.buildDiscoveryRequest
 import java.io.IOException
 
 /**
@@ -75,6 +74,13 @@ public class SevenTvDiscovery(
         /** What the app says when 7TV answers with an error status. */
         public const val UNAVAILABLE: String = "7TV is unavailable. Try again shortly."
 
+        private const val KEY_QUERY = "query"
+        private const val KEY_VARIABLES = "variables"
+        private const val KEY_FILTERS = "filters"
+        private const val KEY_TAGS = "tags"
+        private val SORT_KEYS = listOf("sortBy", "order")
+        private val FILTER_KEYS = listOf("nsfw", "animated", "defaultZeroWidth")
+
         /**
          * The GraphQL request body for one page.
          *
@@ -87,34 +93,47 @@ public class SevenTvDiscovery(
             mode: DiscoveryMode,
             page: Int,
             filter: EmoteFilter,
-        ): JsonObject =
-            buildJsonObject {
-                put("query", DiscoveryParser.QUERY)
-                putJsonObject("variables") {
-                    put("query", filter.searchText)
-                    put("page", page)
-                    put("perPage", PAGE_SIZE)
-                    putJsonObject("sort") {
-                        put("sortBy", mode.sortKey)
-                        put("order", "DESCENDING")
-                    }
-                    putJsonObject("filters") {
-                        put("nsfw", false)
-                        if (filter.motion != MotionFilter.Any) {
-                            put("animated", filter.motion == MotionFilter.Animated)
-                        }
-                        if (filter.overlay != OverlayFilter.Any) {
-                            put("defaultZeroWidth", filter.overlay == OverlayFilter.Overlaying)
-                        }
-                    }
-                    val terms = filter.tagTerms
-                    if (terms.isNotEmpty()) {
-                        putJsonObject("tags") {
-                            put("match", "ALL")
-                            putJsonArray("tags") { terms.forEach { add(it) } }
-                        }
+        ): JsonObject {
+            val lowered = filter.copy(tags = filter.tags.lowercase())
+            val raw = buildDiscoveryRequest(mode.toFfi(), page.toUInt(), lowered.toFfi())
+            val root = Json.parseToJsonElement(raw).jsonObject
+            val variables = root.getValue(KEY_VARIABLES).jsonObject
+            val orderedSort = orderedObject(variables.getValue("sort").jsonObject, SORT_KEYS)
+            val orderedFilters =
+                orderedObject(variables.getValue(KEY_FILTERS).jsonObject, FILTER_KEYS)
+            val rebuiltVariables =
+                linkedMapOf(
+                    KEY_QUERY to variables.getValue(KEY_QUERY),
+                    "page" to variables.getValue("page"),
+                    "perPage" to variables.getValue("perPage"),
+                    "sort" to orderedSort,
+                    KEY_FILTERS to orderedFilters,
+                ).apply {
+                    val tags = variables[KEY_TAGS]
+                    if (tags != null && tags !is JsonNull) {
+                        put(KEY_TAGS, tags)
                     }
                 }
+            return JsonObject(
+                linkedMapOf(
+                    KEY_QUERY to root.getValue(KEY_QUERY),
+                    KEY_VARIABLES to JsonObject(rebuiltVariables),
+                ),
+            )
+        }
+
+        private fun orderedObject(
+            source: JsonObject,
+            keys: List<String>,
+        ): JsonObject {
+            val map = linkedMapOf<String, JsonElement>()
+            for (key in keys) {
+                val value = source[key]
+                if (value != null && value !is JsonNull) {
+                    map[key] = value
+                }
             }
+            return JsonObject(map)
+        }
     }
 }

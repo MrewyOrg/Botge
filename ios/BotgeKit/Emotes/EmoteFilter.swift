@@ -1,3 +1,4 @@
+internal import BotgeClientFFI
 import Foundation
 
 /// Search and filter settings for a catalog, matching the Activity's rules.
@@ -37,15 +38,14 @@ public struct EmoteFilter: Equatable, Sendable {
   }
 
   /// Whether `emote` passes every active filter.
+  ///
+  /// - Parameter emote: A catalog or discovered emote.
+  /// - Returns: Whether `emote` matches all active criteria.
   public func matches(_ emote: CatalogEmote) -> Bool {
-    let search = query.trimmingCharacters(in: .whitespaces).lowercased()
-    let terms = tagTerms
-    let labels = emote.filterTags.map { $0.lowercased() }
-    return (search.isEmpty || emote.name.lowercased().contains(search))
-      && (motion == .any || emote.isAnimated == (motion == .animated))
-      && (overlay == .any || emote.isOverlay == (overlay == .overlaying))
-      && (!showsOnlyAdded || emote.isAdded)
-      && terms.allSatisfy { term in labels.contains { $0.contains(term) } }
+    filterMatchesEmote(
+      filter: CoreBridge.ffiFilter(self),
+      emote: CoreBridge.ffiCatalogEmote(from: emote)
+    )
   }
 
   /// The emotes that pass, in catalog order.
@@ -53,6 +53,9 @@ public struct EmoteFilter: Equatable, Sendable {
   /// - Parameter emotes: A catalog in precedence order.
   /// - Returns: The matching emotes, in the same order.
   public func matchingEmotes(in emotes: [CatalogEmote]) -> [CatalogEmote] {
-    emotes.filter(matches)
+    filterCatalogEmotes(
+      emotes: emotes.map(CoreBridge.ffiCatalogEmote(from:)),
+      filter: CoreBridge.ffiFilter(self)
+    ).map(CoreBridge.catalogEmote(from:))
   }
 }

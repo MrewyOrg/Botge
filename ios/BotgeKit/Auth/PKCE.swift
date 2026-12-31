@@ -1,3 +1,4 @@
+internal import BotgeClientFFI
 import CryptoKit
 import Foundation
 
@@ -43,9 +44,6 @@ extension Data {
   ///
   /// - Returns: The encoded text.
   func base64URLEncodedString() -> String {
-    base64EncodedString()
-      .replacing("+", with: "-")
-      .replacing("/", with: "_")
-      .replacing("=", with: "")
+    base64urlNoPad(bytes: self)
   }
 }

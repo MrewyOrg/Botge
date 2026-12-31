@@ -1,7 +1,14 @@
 package io.github.mrewyorg.botge.core.game
 
+import io.github.mrewyorg.botge.core.internal.toCore
+import io.github.mrewyorg.botge.core.internal.toFfi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import uniffi.botge_client_uniffi.gameSnapshotBlurRadius
+import uniffi.botge_client_uniffi.gameSnapshotMatchResult
+import uniffi.botge_client_uniffi.gameSnapshotRankOf
+import uniffi.botge_client_uniffi.formatHintSlots as ffiFormatHintSlots
+import uniffi.botge_client_uniffi.limitedGuess as ffiLimitedGuess
 
 /**
  * A Guess room as every player sees it, from the room's `state` message.
@@ -46,23 +53,16 @@ public const val START_BLUR: Float = 28f
 /** Blur radius when a round's time runs out. */
 public const val END_BLUR: Float = 3f
 
+/** Milliseconds in one second. */
+private const val MILLIS_PER_SECOND = 1_000.0
+
 /** Whether the counts are whole numbers the app can show. */
 internal val GameState.isValid: Boolean
     get() = round >= 0 && rounds >= 0 && roundMillis >= 0
 
 /** How the match ended, once it is final. */
 public val GameState.result: MatchResult?
-    get() {
-        if (phase != GamePhase.Final) {
-            return null
-        }
-        val first = players.firstOrNull()
-        return when {
-            first == null || first.score <= 0 -> MatchResult.NobodyScored
-            players.getOrNull(1)?.score == first.score -> MatchResult.Tie
-            else -> MatchResult.Won(first.id)
-        }
-    }
+    get() = gameSnapshotMatchResult(toFfi())?.toCore()
 
 /**
  * The player's place in the scoreboard, from 1; players with equal scores share a place.
@@ -70,10 +70,7 @@ public val GameState.result: MatchResult?
  * @param player A Discord account ID.
  * @return The place, or `null` when the player has no row.
  */
-public fun GameState.rank(player: String): Int? {
-    val score = players.firstOrNull { it.id == player }?.score ?: return null
-    return players.count { it.score > score } + 1
-}
+public fun GameState.rank(player: String): Int? = gameSnapshotRankOf(toFfi(), player)?.toInt()
 
 /**
  * [text] cut to the hint's length while a round is open, since a longer guess cannot match;
@@ -82,15 +79,7 @@ public fun GameState.rank(player: String): Int? {
  * @param text The typed guess.
  * @return The guess the field keeps.
  */
-public fun GameState.limitedGuess(text: String): String {
-    val length = hint?.let { it.codePointCount(0, it.length) }
-    if (phase != GamePhase.Round || length == null ||
-        text.codePointCount(0, text.length) <= length
-    ) {
-        return text
-    }
-    return text.substring(0, text.offsetByCodePoints(0, length))
-}
+public fun GameState.limitedGuess(text: String): String = ffiLimitedGuess(phase.toFfi(), hint, text)
 
 /**
  * The blur radius for a round image with [remainingMillis] left, easing from [START_BLUR] to
@@ -103,14 +92,16 @@ public fun GameState.limitedGuess(text: String): String {
 public fun roundBlur(
     remainingMillis: Long,
     roundMillis: Long,
-): Float {
-    val left =
-        if (roundMillis <=
-            0
-        ) {
-            0f
-        } else {
-            (remainingMillis.toFloat() / roundMillis).coerceIn(0f, 1f)
-        }
-    return END_BLUR + (START_BLUR - END_BLUR) * left
-}
+): Float =
+    gameSnapshotBlurRadius(
+        remainingSecs = remainingMillis.toDouble() / MILLIS_PER_SECOND,
+        roundSecs = roundMillis.toDouble() / MILLIS_PER_SECOND,
+    ).toFloat()
+
+/**
+ * Formats [hint] with spaces between Unicode scalars.
+ *
+ * @param hint Masked round hint, or `null`.
+ * @return Space-separated hint slots.
+ */
+public fun formatHintSlots(hint: String?): String = ffiFormatHintSlots(hint)

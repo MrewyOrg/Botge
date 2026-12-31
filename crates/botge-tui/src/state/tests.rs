@@ -120,6 +120,16 @@ fn handles_auth_watch_and_guild_selection() {
   );
   assert!(state.apply_watch(WatchUpdate::OAuthExpired).is_empty());
   assert!(matches!(state.auth, AuthStatus::Expired(_)));
+  assert!(
+    state
+      .apply_watch(WatchUpdate::Stopped("Not a member".to_owned()))
+      .is_empty()
+  );
+  assert_eq!(
+    state.watch_status,
+    WatchStatus::Stopped("Not a member".to_owned())
+  );
+  assert!(state.status_is_error);
 }
 
 #[test]
@@ -158,7 +168,7 @@ fn handles_catalog_tabs_filters_selection_and_batches() {
   assert!(state.handle_key(key(KeyCode::Char(' '))).is_empty());
   assert!(state.handle_key(key(KeyCode::Char('D'))).is_empty());
   for idx in 0..12 {
-    state.selected_ids.insert(format!("id{idx}"));
+    let _ = state.sync.toggle_select(&format!("id{idx}"));
   }
   assert!(state.handle_key(key(KeyCode::Char(' '))).is_empty());
   assert!(state.status_is_error);
@@ -196,6 +206,47 @@ fn handles_catalog_tabs_filters_selection_and_batches() {
   assert!(ro.handle_key(key(KeyCode::Char(' '))).is_empty());
   assert!(ro.handle_key(key(KeyCode::Char('A'))).is_empty());
   assert!(ro.handle_key(key(KeyCode::Char('h'))).is_empty());
+}
+
+#[test]
+fn batch_retains_failed_ids_and_fences_stale_catalog_epoch() {
+  let mut batch_state = signed_in_state(true, true);
+  assert!(batch_state.sync.toggle_select("e1"));
+  assert!(batch_state.sync.toggle_select("e2"));
+  let effects = batch_state.apply_batch_result(
+    EmoteAction::Add,
+    vec![
+      crate::wire::EmoteChange {
+        emote_id: "e1".to_owned(),
+        ok: true,
+        message: "Added".to_owned(),
+      },
+      crate::wire::EmoteChange {
+        emote_id: "e2".to_owned(),
+        ok: false,
+        message: "Rate limited".to_owned(),
+      },
+    ],
+  );
+  assert_eq!(effects, vec![Effect::RefreshCatalog]);
+  assert_eq!(batch_state.selected_ids(), ["e2".to_owned()]);
+  assert!(batch_state.status_is_error);
+  let active_epoch = batch_state.begin_catalog_load();
+  assert!(
+    batch_state
+      .apply_catalog_page(
+        active_epoch - 1,
+        CatalogPage {
+          message: "stale".to_owned(),
+          emotes: vec![],
+          can_manage_emotes: false,
+          can_compose_discovery: false,
+        }
+      )
+      .is_empty()
+  );
+  assert_eq!(batch_state.catalog_epoch(), active_epoch);
+  assert_eq!(batch_state.server_emotes.len(), 2);
 }
 
 #[test]

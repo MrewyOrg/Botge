@@ -1,3 +1,5 @@
+internal import BotgeClientFFI
+
 /// Where a Guess room is in its match.
 public enum GamePhase: String, Decodable, Sendable {
   /// The match is over; the scoreboard is final.
@@ -15,12 +17,22 @@ public enum GamePhase: String, Decodable, Sendable {
 
   /// Whether a match is running, from loading through the last reveal.
   public var isPlaying: Bool {
-    switch self {
-    case .loading, .ready, .reveal, .round:
-      true
-
-    case .final, .lobby:
-      false
-    }
+    gameSnapshotIsPlaying(
+      snapshot: GameSnapshot(
+        phase: CoreBridge.ffiGamePhase(from: self),
+        round: 0,
+        rounds: 0,
+        roundMs: 0,
+        image: nil,
+        remainingMs: nil,
+        hint: nil,
+        answer: nil,
+        winner: nil,
+        points: nil,
+        players: [],
+        guesses: [],
+        notice: nil
+      )
+    )
   }
 }

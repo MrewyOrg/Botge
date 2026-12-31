@@ -1,8 +1,8 @@
 package io.github.mrewyorg.botge.core.auth
 
+import uniffi.botge_client_uniffi.base64urlNoPad
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 
 /**
  * A Proof Key for Code Exchange pair (RFC 7636) using the `S256` method.
@@ -47,7 +47,6 @@ public data class Pkce(
         }
 
         /** Encodes [bytes] as unpadded base64url (RFC 4648, section 5). */
-        internal fun base64Url(bytes: ByteArray): String =
-            Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        internal fun base64Url(bytes: ByteArray): String = base64urlNoPad(bytes)
     }
 }

@@ -1,4 +1,5 @@
 @testable import BotgeKit
+import BotgeClientFFI
 import Foundation
 import Testing
 
@@ -111,9 +112,94 @@ struct WireFixtureTests {
     #expect(guilds.guilds.first?.isAdministrator == true)
     #expect(guilds.guilds.first?.icon?.host == "cdn.discordapp.com")
     #expect(guilds.guilds.last?.icon == nil && guilds.guilds.last?.isAdministrator == false)
-    let changes = try Self.decode([EmoteChange].self, from: "emote-changes")
+    let changes = try Self.decode([BotgeKit.EmoteChange].self, from: "emote-changes")
     #expect(changes.first?.succeeded == true && changes.first?.emoteID == Self.kekw)
     #expect(changes.last?.succeeded == false)
     #expect(changes.last?.message == "That name is already used.")
+  }
+
+  private static func ok(_ name: String) throws -> StubTransport.Reply {
+    try .response(status: 200, body: data(name))
+  }
+
+  private static func text(_ name: String) throws -> String {
+    try #require(String(bytes: data(name), encoding: .utf8))
+  }
+
+  @Test
+  func `REST wire fixtures decode through BotgeAPI and BotgeClientFFI`() async throws {
+    let transport = try StubTransport([
+      Self.ok("guilds"),
+      Self.ok("catalog-page"),
+      Self.ok("voice-settings"),
+      Self.ok("emote-settings"),
+      Self.ok("border-color"),
+      Self.ok("border-cleared"),
+      Self.ok("catalog-history"),
+      Self.ok("catalog-preview"),
+      Self.ok("catalog-restored"),
+      Self.ok("emote-changes")
+    ])
+    let api = try TestAPI.signedIn(transport)
+    #expect(try await api.guilds().count == 2)
+    #expect(try await api.catalog(guild: "1").emotes.count == 2)
+    #expect(try await api.voiceOptions(guild: "1").channels.count == 2)
+    #expect(try await api.emotePolicy(guild: "1").roles.count == 2)
+    #expect(try await api.borderColor(guild: "1")?.hex == "FF7700")
+    #expect(try await api.borderColor(guild: "1") == nil)
+    #expect(try await api.catalogHistory(guild: "1").currentRevision == 4)
+    let preview = try await api.previewCatalogRestore(revision: 1, guild: "1")
+    #expect(try await api.restoreCatalog(preview, guild: "1") == 5)
+    let changes = try await api.changeEmotes(guild: "1", action: .add, sevenTVIDs: [Self.kekw])
+    #expect(changes.count == 2)
+  }
+
+  @Test
+  func `game, watch, and auth wire fixtures decode through GameClient and BotgeClientFFI`()
+    async throws
+  {
+    let api = try TestAPI.signedIn(StubTransport([Self.ok("game-ticket")]))
+    let gameSocket = try ScriptedSocket([
+      Self.text("game-lobby"),
+      Self.text("game-round"),
+      Self.text("game-reveal"),
+      Self.text("game-wrong"),
+      Self.text("game-error")
+    ])
+    let gameClient = GameClient(api: api, connector: ScriptedConnector([gameSocket]))
+    let connection = try await gameClient.join(#require(GameRoomCode("K7QF2M")), guild: "1")
+    if case let .state(lobby) = try await connection.receive() {
+      #expect(lobby.phase == .lobby)
+    } else {
+      Issue.record("Expected lobby state")
+    }
+    if case let .state(round) = try await connection.receive() {
+      #expect(round.phase == .round && round.hint == "K__W")
+    } else {
+      Issue.record("Expected round state")
+    }
+    if case let .state(reveal) = try await connection.receive() {
+      #expect(reveal.phase == .reveal && reveal.answer == "KEKW")
+    } else {
+      Issue.record("Expected reveal state")
+    }
+    #expect(try await connection.receive() == .wrong)
+    #expect(try await connection.receive() == .error(
+      "Could not join the game. Reopen it to try again."
+    ))
+
+    #expect(try parseWatchTicket(raw: Self.text("watch-ticket")).ticket == "golden-watch-ticket")
+    #expect(try parseWatchEvent(raw: Self.text("watch-watching")) == .watching)
+    #expect(try parseWatchEvent(raw: Self.text("watch-changed")) == .changed)
+    #expect(
+      try parseWatchEvent(raw: Self.text("watch-error"))
+        == .error(message: "Could not watch the catalog.")
+    )
+    let accessToken = try parseActivityAccessToken(
+      status: 200,
+      body: Self.text("access-token"),
+      nowMs: 1_000
+    )
+    #expect(accessToken.value == "golden-access-token")
   }
 }

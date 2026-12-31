@@ -104,6 +104,7 @@ fn render_header(frame: &mut Frame<'_>, area: Rect, state: &AppState) {
     WatchStatus::Connecting => Span::styled("◌ Connecting", Style::default().fg(WARN)),
     WatchStatus::Live => Span::styled("● Live", Style::default().fg(OK)),
     WatchStatus::Disconnected(_) => Span::styled("○ Reconnecting", Style::default().fg(WARN)),
+    WatchStatus::Stopped(_) => Span::styled("○ Stopped", Style::default().fg(MUTED)),
   };
   let dirty = if state.settings.dirty {
     Span::styled(
@@ -232,7 +233,7 @@ fn render_catalog(
     truncate_chars(&state.filter.tags_input, 16),
     state.filter.motion.label(),
     state.filter.overlay.label(),
-    state.selected_ids.len()
+    state.selected_ids().len()
   );
   frame.render_widget(
     Paragraph::new(filter_text).block(Block::default().borders(Borders::ALL).title(" Filters ")),
@@ -291,7 +292,7 @@ fn format_emote_row<'a>(idx: usize, emote: &CatalogEmote, state: &AppState) -> L
   let selected = emote
     .seven_tv_id
     .as_deref()
-    .is_some_and(|id| state.selected_ids.contains(id));
+    .is_some_and(|id| state.is_selected(id));
   let check = if selected { "[x] " } else { "[ ] " };
   let badges = format!(
     "{}{}{}",
@@ -512,6 +513,7 @@ fn render_history(frame: &mut Frame<'_>, area: Rect, state: &AppState) {
             CatalogEdit::Removed { name, .. } => format!("- {name}"),
             CatalogEdit::Settings => "Settings updated".to_owned(),
             CatalogEdit::Restored { revision } => format!("Restored r{revision}"),
+            CatalogEdit::Unknown => "Catalog updated".to_owned(),
           };
           let style = if idx == state.history_cursor {
             Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)

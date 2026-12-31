@@ -7,10 +7,10 @@ use std::{
 };
 
 use anyhow::{Context as _, Result, bail, ensure};
+use botge_client_core::validation::ServerUrlPolicy;
 use clap::{Parser, Subcommand, ValueEnum};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
-use url::Url;
 
 /// Loopback callback path registered for desktop `OAuth2` PKCE sign-in.
 pub const DEFAULT_REDIRECT_PATH: &str = "/callback";
@@ -25,10 +25,6 @@ const APP_NAME: &str = "botge-tui";
 const CONFIG_FILE_NAME: &str = "config.toml";
 /// Default maximum on-disk media cache budget in bytes (64 MiB).
 pub const DEFAULT_CACHE_LIMIT_BYTES: u64 = 64 * 1024 * 1024;
-/// Minimum length of a Discord snowflake application ID.
-const MIN_SNOWFLAKE_LEN: usize = 17;
-/// Maximum length of a Discord snowflake application ID.
-const MAX_SNOWFLAKE_LEN: usize = 20;
 
 /// User preference for terminal emote rendering.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
@@ -296,36 +292,9 @@ impl ResolvedConfig {
 /// Returns an error when the URL is empty, malformed, uses a disallowed scheme, contains
 /// credentials, or carries query/fragment components.
 pub fn normalize_api_base_url(raw: &str) -> Result<String> {
-  let trimmed = raw.trim();
-  ensure!(
-    !trimmed.is_empty(),
-    "Botge API base URL is required. Run `botge-tui config init --api-base-url <URL> --discord-app-id <ID>` or pass --api-base-url."
-  );
-  let url = Url::parse(trimmed).context("Invalid Botge API base URL")?;
-  ensure!(
-    url.username().is_empty() && url.password().is_none(),
-    "Botge API base URL must not contain credentials."
-  );
-  ensure!(
-    url.query().is_none() && url.fragment().is_none(),
-    "Botge API base URL must not include a query string or fragment."
-  );
-  let host = url
-    .host_str()
-    .context("Botge API base URL is missing a host")?;
-  let is_loopback = matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1");
-  match url.scheme() {
-    "https" => {}
-    "http" if is_loopback => {}
-    other => {
-      bail!("Botge API base URL must use https:// (or http:// on loopback); got `{other}://`.");
-    }
-  }
-  let mut normalized = url.to_string();
-  while normalized.ends_with('/') {
-    normalized.pop();
-  }
-  Ok(normalized)
+  botge_client_core::validation::normalize_api_base_url(raw, ServerUrlPolicy::Strict)
+    .map(|normalized| normalized.base_url)
+    .map_err(|err| anyhow::anyhow!("{err}"))
 }
 
 /// Validates a Discord numeric snowflake string (`17..=20` ASCII digits).
@@ -334,18 +303,8 @@ pub fn normalize_api_base_url(raw: &str) -> Result<String> {
 ///
 /// Returns an error when the value is empty, has the wrong length, or contains non-digits.
 pub fn validate_snowflake(raw: &str, label: &str) -> Result<String> {
-  let trimmed = raw.trim();
-  ensure!(
-    !trimmed.is_empty(),
-    "{label} is required. Run `botge-tui config init --api-base-url <URL> --discord-app-id <ID>` or pass --discord-app-id."
-  );
-  let valid_len = (MIN_SNOWFLAKE_LEN..=MAX_SNOWFLAKE_LEN).contains(&trimmed.len());
-  let all_digits = trimmed.bytes().all(|byte| byte.is_ascii_digit());
-  ensure!(
-    valid_len && all_digits,
-    "Invalid {label}: expected {MIN_SNOWFLAKE_LEN}-{MAX_SNOWFLAKE_LEN} ASCII digits."
-  );
-  Ok(trimmed.to_owned())
+  botge_client_core::validation::validate_snowflake(raw, label)
+    .map_err(|err| anyhow::anyhow!("{err}"))
 }
 
 /// Loads `config.toml` if present, or returns defaults when the file does not exist yet.

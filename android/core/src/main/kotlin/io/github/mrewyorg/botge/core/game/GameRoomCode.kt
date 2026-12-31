@@ -1,5 +1,7 @@
 package io.github.mrewyorg.botge.core.game
 
+import uniffi.botge_client_uniffi.parseGameRoomCode
+import uniffi.botge_client_uniffi.roomCodeFromRandomBytes
 import java.security.SecureRandom
 import kotlin.random.Random
 import kotlin.random.asKotlinRandom
@@ -28,23 +30,14 @@ public data class GameRoomCode private constructor(
         /** The instance ID prefix of app rooms. */
         private const val PREFIX = "app-"
 
-        /** Longest code accepted when typed. */
-        private const val MAX_LENGTH = 32
-
-        /** Characters a generated code uses: no `0`, `O`, `1`, `I` or `L`. */
-        private val alphabet = ('2'..'9') + ('A'..'Z').filter { it !in "ILO" }
-
         /**
          * Parses a typed or shared code.
          *
          * @param text The code, optionally with the `app-` prefix, in any case.
          * @return The room, or `null` when the text is not a code.
          */
-        public fun parse(text: String): GameRoomCode? {
-            val typed = text.trim().uppercase().removePrefix(PREFIX.uppercase())
-            val isCode = typed.all { it in 'A'..'Z' || it in '0'..'9' }
-            return if (typed.length in 1..MAX_LENGTH && isCode) GameRoomCode(typed) else null
-        }
+        public fun parse(text: String): GameRoomCode? =
+            parseGameRoomCode(text)?.let { GameRoomCode(it.code) }
 
         /**
          * Creates a new random room.
@@ -52,7 +45,18 @@ public data class GameRoomCode private constructor(
          * @param random The source of randomness; secure by default, since a code admits players.
          * @return A room code of [LENGTH] characters.
          */
-        public fun random(random: Random = SecureRandom().asKotlinRandom()): GameRoomCode =
-            GameRoomCode(String(CharArray(LENGTH) { alphabet.random(random) }))
+        public fun random(random: Random = SecureRandom().asKotlinRandom()): GameRoomCode {
+            val bytes = ByteArray(LENGTH).also(random::nextBytes)
+            return GameRoomCode(roomCodeFromRandomBytes(bytes).code)
+        }
+
+        /**
+         * Derives a deterministic 6-character room code from 6 random bytes.
+         *
+         * @param bytes Exactly 6 bytes.
+         * @return The derived room code.
+         */
+        internal fun fromRandomBytes(bytes: ByteArray): GameRoomCode =
+            GameRoomCode(roomCodeFromRandomBytes(bytes).code)
     }
 }

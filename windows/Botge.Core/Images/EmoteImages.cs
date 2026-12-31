@@ -1,3 +1,5 @@
+using Ffi = uniffi.botge_client_uniffi;
+
 namespace Botge.Images;
 
 /// <summary>Turns catalog image paths into 7TV CDN URLs the app can download.</summary>
@@ -17,6 +19,12 @@ public static class EmoteImages
             return path;
         }
 
+        if (Ffi.BotgeClientUniffiMethods.ResolveCdnImageUrl(path, Ffi.CdnUrlPolicy.ForceGifOrPng, isAnimated) is { } resolved
+            && resolved.StartsWith(Host, StringComparison.Ordinal))
+        {
+            return Prefix + resolved[Host.Length..];
+        }
+
         var queryIndex = path.IndexOf('?', StringComparison.Ordinal);
         var file = queryIndex < 0 ? path : path[..queryIndex];
         var query = queryIndex < 0 ? "" : path[queryIndex..];
@@ -31,33 +39,14 @@ public static class EmoteImages
     /// <returns>The CDN URL.</returns>
     public static Uri? RequestUrl(string path)
     {
-        if (!path.StartsWith('/', StringComparison.Ordinal)
-            || path.Contains('\\', StringComparison.Ordinal)
-            || path.Contains("..", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
         var queryIndex = path.IndexOf('?', StringComparison.Ordinal);
         var file = queryIndex < 0 ? path : path[..queryIndex];
-        var slash = file.IndexOf('/', 1, StringComparison.Ordinal);
-        if (slash < 0 || file[..slash] != "/7tv-cdn")
-        {
-            return null;
-        }
-
-        var rest = file[(slash + 1)..];
-        if (rest.Length == 0
-            || rest.Any(char.IsWhiteSpace)
-            || rest.EndsWith(".avif", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        var query = queryIndex < 0 ? "" : path[queryIndex..];
-        return Uri.TryCreate(Host + rest + query, UriKind.Absolute, out var uri) && uri.Host == "cdn.7tv.app"
-            ? uri
-            : null;
+        return file.EndsWith(".avif", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : Ffi.BotgeClientUniffiMethods.ResolveCdnImageUrl(path, Ffi.CdnUrlPolicy.PreserveExtension, false) is { } resolved
+                && Uri.TryCreate(resolved, UriKind.Absolute, out var uri)
+                ? uri
+                : null;
     }
 }
 
@@ -68,7 +57,7 @@ public static class EmoteLink
     /// <param name="emote">A catalog or discovered emote.</param>
     /// <returns>The shareable URL, or <see langword="null"/> when unavailable.</returns>
     public static Uri? Url(CatalogEmote emote) =>
-        emote.SevenTvId is { } id && Api.SevenTvId.IsValid(id)
+        emote.SevenTvId is { } id && SevenTvId.IsValid(id)
             ? new Uri($"https://7tv.app/emotes/{id}")
             : EmoteImages.RequestUrl(emote.Image);
 }

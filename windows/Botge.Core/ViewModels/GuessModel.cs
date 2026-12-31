@@ -1,3 +1,6 @@
+using System.Text;
+using Ffi = uniffi.botge_client_uniffi;
+
 namespace Botge.ViewModels;
 
 /// <summary>A Guess room for one server.</summary>
@@ -7,9 +10,9 @@ namespace Botge.ViewModels;
 public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string guildId) : ObservableModel, IAsyncDisposable
 {
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+    private readonly Ffi.GuessStateHandle _state = new(maxAutoReconnect: 0);
     private IMessageSocket? _socket;
     private CancellationTokenSource? _readCts;
-    private long _generation;
 
     /// <summary>Leaves the room and releases socket and read resources.</summary>
     /// <returns>A task that completes when cleanup finishes.</returns>
@@ -17,6 +20,7 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
     {
         await LeaveAsync().ConfigureAwait(false);
         _lifecycleGate.Dispose();
+        _state.Dispose();
     }
 
     /// <summary>The Discord server this room belongs to.</summary>
@@ -29,33 +33,31 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
     public GameState? State { get; private set; }
 
     /// <summary>The signed-in player's Discord account ID.</summary>
-    public string PlayerId { get; private set; } = "";
+    public string PlayerId => _state.UserId() ?? "";
 
     /// <summary>The guess being typed.</summary>
     public string Draft
     {
-        get;
+        get => _state.Draft();
         set
         {
-            var next = State?.LimitedGuess(value) ?? value;
-            if (field == next)
+            var before = _state.Draft();
+            _state.SetDraft(value);
+            if (_state.Draft() != before)
             {
-                return;
+                Notify();
             }
-
-            field = next;
-            Notify();
         }
-    } = "";
+    }
 
     /// <summary>Whether the last guess was wrong.</summary>
     public bool WasWrong { get; private set; }
 
     /// <summary>Why the room closed the connection, when it did.</summary>
-    public string? Notice { get; private set; }
+    public string? Notice => _state.Notice();
 
     /// <summary>Whether leaving would abandon a running match.</summary>
-    public bool NeedsLeaveConfirmation => State?.IsPlaying == true;
+    public bool NeedsLeaveConfirmation => _state.NeedsLeaveConfirmation();
 
     /// <summary>Creates a room and joins it.</summary>
     /// <param name="cancellationToken">Cancels the join.</param>
@@ -73,28 +75,40 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
         try
         {
             await LeaveCoreAsync().ConfigureAwait(false);
-            var ticket = await api.GameTicketAsync(guildId, room.InstanceId, cancellationToken).ConfigureAwait(false);
+            _ = _state.BeginJoin(room.InstanceId);
+            GameTicket ticket;
+            try
+            {
+                ticket = await api.GameTicketAsync(guildId, room.InstanceId, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                _ = _state.JoinFailed(exception.Message);
+                throw;
+            }
+
             var socket = sockets.Connect(api.SocketUrl("game/ws"));
             try
             {
-                await socket.SendAsync(
-                    System.Text.Json.JsonSerializer.Serialize(new { type = "join", ticket = ticket.Ticket }),
-                    cancellationToken).ConfigureAwait(false);
+                var joinJson = Ffi.BotgeClientUniffiMethods.EncodeGameCommand(
+                    new Ffi.GameCommand.Join(ticket.Ticket));
+                await socket.SendAsync(joinJson, cancellationToken).ConfigureAwait(false);
             }
-            catch
+            catch (Exception exception)
             {
+                _ = _state.JoinFailed(exception.Message);
                 await socket.DisposeAsync().ConfigureAwait(false);
                 throw;
             }
 
-            var generation = ++_generation;
+            _state.Joined(room.InstanceId, ticket.UserId);
+            var generation = _state.Generation();
             _readCts = new CancellationTokenSource();
             _socket = socket;
             Room = room;
-            PlayerId = ticket.UserId;
-            Notice = null;
+            State = null;
             WasWrong = false;
-            Draft = "";
             Notify(nameof(Room));
             Notify(nameof(PlayerId));
             Notify(nameof(Notice));
@@ -131,14 +145,16 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
             return;
         }
 
-        var bytes = System.Text.Encoding.UTF8.GetByteCount(current);
+        var bytes = Encoding.UTF8.GetByteCount(current);
         if (bytes > GameCommand.MaxGuessBytes)
         {
             return;
         }
 
         await socket.SendAsync(GameCommand.Guess(current), cancellationToken).ConfigureAwait(false);
-        Draft = "";
+        _ = _state.PrepareSubmit();
+        WasWrong = _state.WasWrong();
+        Notify(nameof(Draft));
     }
 
     /// <summary>Closes the room socket.</summary>
@@ -158,19 +174,17 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
 
     private async Task LeaveCoreAsync()
     {
-        _generation++;
+        _ = _state.Leave();
         await CloseTransportAsync().ConfigureAwait(false);
         Room = null;
         State = null;
-        PlayerId = "";
         WasWrong = false;
-        Notice = null;
-        Draft = "";
         Notify(nameof(Room));
         Notify(nameof(State));
         Notify(nameof(PlayerId));
         Notify(nameof(WasWrong));
         Notify(nameof(Notice));
+        Notify(nameof(Draft));
         Notify(nameof(NeedsLeaveConfirmation));
     }
 
@@ -192,13 +206,13 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
         }
     }
 
-    private async Task ReadAsync(IMessageSocket socket, long generation, CancellationToken cancellationToken)
+    private async Task ReadAsync(IMessageSocket socket, ulong generation, CancellationToken cancellationToken)
     {
         try
         {
             await foreach (var text in socket.ReceiveAsync(cancellationToken).ConfigureAwait(false))
             {
-                if (_generation != generation || !ReferenceEquals(_socket, socket))
+                if (_state.Generation() != generation || !ReferenceEquals(_socket, socket))
                 {
                     return;
                 }
@@ -213,7 +227,8 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
                     await FailReadAsync(
                         socket,
                         generation,
-                        string.IsNullOrEmpty(exception.Detail) ? exception.Message : exception.Detail).ConfigureAwait(false);
+                        string.IsNullOrEmpty(exception.Detail) ? exception.Message : exception.Detail)
+                        .ConfigureAwait(false);
                     return;
                 }
 
@@ -222,11 +237,12 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
                     continue;
                 }
 
+                _ = _state.OnMessage(generation, CoreBridge.ToFfi(message));
                 switch (message)
                 {
-                    case GameMessage.RoomState state:
-                        State = state.Value;
-                        WasWrong = false;
+                    case GameMessage.RoomState:
+                        State = _state.Snapshot() is { } snapshot ? CoreBridge.FromFfi(snapshot) : null;
+                        WasWrong = _state.WasWrong();
                         Notify(nameof(State));
                         Notify(nameof(WasWrong));
                         Notify(nameof(NeedsLeaveConfirmation));
@@ -235,15 +251,17 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
                         WasWrong = true;
                         Notify(nameof(WasWrong));
                         break;
-                    case GameMessage.RoomError error:
-                        await FailReadAsync(socket, generation, error.Reason).ConfigureAwait(false);
+                    case GameMessage.RoomError:
+                        await FinishErrorAsync(socket).ConfigureAwait(false);
                         return;
                     default:
                         break;
                 }
             }
 
-            if (_generation == generation && ReferenceEquals(_socket, socket) && !cancellationToken.IsCancellationRequested)
+            if (_state.Generation() == generation
+                && ReferenceEquals(_socket, socket)
+                && !cancellationToken.IsCancellationRequested)
             {
                 await FailReadAsync(socket, generation, "The room connection closed.").ConfigureAwait(false);
             }
@@ -266,7 +284,7 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
         }
     }
 
-    private async Task FailReadAsync(IMessageSocket socket, long generation, string notice)
+    private async Task FinishErrorAsync(IMessageSocket socket)
     {
         try
         {
@@ -279,7 +297,7 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
 
         try
         {
-            if (_generation != generation || !ReferenceEquals(_socket, socket))
+            if (!ReferenceEquals(_socket, socket))
             {
                 return;
             }
@@ -287,7 +305,39 @@ public sealed class GuessModel(BotgeApi api, ISocketConnector sockets, string gu
             await CloseTransportAsync().ConfigureAwait(false);
             Room = null;
             State = null;
-            Notice = notice;
+            Notify(nameof(Room));
+            Notify(nameof(State));
+            Notify(nameof(Notice));
+            Notify(nameof(NeedsLeaveConfirmation));
+        }
+        finally
+        {
+            _ = _lifecycleGate.Release();
+        }
+    }
+
+    private async Task FailReadAsync(IMessageSocket socket, ulong generation, string notice)
+    {
+        try
+        {
+            await _lifecycleGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_state.Generation() != generation || !ReferenceEquals(_socket, socket))
+            {
+                return;
+            }
+
+            _ = _state.OnDisconnect(generation, notice);
+            await CloseTransportAsync().ConfigureAwait(false);
+            Room = null;
+            State = null;
             Notify(nameof(Room));
             Notify(nameof(State));
             Notify(nameof(Notice));

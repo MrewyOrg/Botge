@@ -237,10 +237,18 @@ fn renders_settings_history_and_edit_variants() {
         actor_id: None,
         edit: CatalogEdit::Restored { revision: 1 },
       },
+      CatalogRevision {
+        revision: 6,
+        recorded_at: 1,
+        actor_id: None,
+        edit: CatalogEdit::Unknown,
+      },
     ],
   });
   state.history_cursor = 1;
-  assert!(render_text(90, 24, &state, false).contains("Settings updated"));
+  let rendered = render_text(90, 24, &state, false);
+  assert!(rendered.contains("Settings updated"));
+  assert!(rendered.contains("Catalog updated"));
 }
 
 #[test]
@@ -250,6 +258,7 @@ fn renders_watch_badges_inputs_and_guard_variants() {
     WatchStatus::Idle,
     WatchStatus::Connecting,
     WatchStatus::Disconnected("x".to_owned()),
+    WatchStatus::Stopped("denied".to_owned()),
   ] {
     state.watch_status = ws;
     assert_ne!(render_text(90, 24, &state, false), "");
@@ -262,7 +271,7 @@ fn renders_watch_badges_inputs_and_guard_variants() {
   assert!(render_text(90, 24, &state, false).contains("No emotes"));
   assert!(render_text(90, 24, &state, false).contains("[UNSAVED]"));
   state.catalog_tab = crate::state::CatalogTab::Server;
-  state.selected_ids.insert("e1".to_owned());
+  assert!(state.sync.toggle_select("e1"));
   if let Some(first) = state.server_emotes.first_mut() {
     first.tags.clear();
   }

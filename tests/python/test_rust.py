@@ -367,6 +367,17 @@ def test_miri_command_sets_soft_keccak_for_pqc(
         'test',
         '--locked',
         '-p',
+        'botge-client-core',
+        '--lib',
+        '--',
+        'tests::unit::',
+    ) in checks.MIRI_COMMANDS
+    assert (
+        'cargo',
+        'miri',
+        'test',
+        '--locked',
+        '-p',
         'botge-pqc',
         '--lib',
         '--',

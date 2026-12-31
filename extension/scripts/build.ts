@@ -85,6 +85,10 @@ async function runBuild(): Promise<void> {
     resolve(REPO_ROOT, 'activity/src/assets/botge-icon.png'),
     resolve(iconsDir, 'icon-128.png')
   );
+  await copyFile(
+    resolve(REPO_ROOT, 'crates/botge-client-wasm/pkg/botge_client_wasm_bg.wasm'),
+    resolve(DIST_DIR, 'botge_client_wasm_bg.wasm')
+  );
   await writeFile(
     resolve(DIST_DIR, 'manifest.json'),
     `${JSON.stringify(buildManifest(version), null, 2)}\n`,

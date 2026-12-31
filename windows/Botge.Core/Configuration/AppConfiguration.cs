@@ -1,6 +1,6 @@
-using System.Buffers;
 using System.Globalization;
 using System.Net;
+using Ffi = uniffi.botge_client_uniffi;
 
 namespace Botge.Configuration;
 
@@ -50,8 +50,6 @@ public sealed class ConfigurationException(ConfigurationFailure failure) : Excep
 /// <summary>The one Botge deployment this build talks to.</summary>
 public sealed record AppConfiguration
 {
-    private static readonly SearchValues<char> AsciiDigits = SearchValues.Create("0123456789");
-
     private static readonly IPNetwork[] LocalNetworks =
     [
         IPNetwork.Parse("10.0.0.0/8"),
@@ -102,24 +100,19 @@ public sealed record AppConfiguration
             throw new ConfigurationException(ConfigurationFailure.MissingApiBaseUrl);
         }
 
-        if (!Uri.TryCreate(urlText, UriKind.Absolute, out var url)
-            || !IsAcceptedUrl(url, allowsLocalHttp))
-        {
-            throw new ConfigurationException(ConfigurationFailure.InvalidApiBaseUrl);
-        }
-
-        if (!url.AbsoluteUri.EndsWith('/', StringComparison.Ordinal))
-        {
-            url = new Uri(url.AbsoluteUri + "/");
-        }
-
-        var identifier = discordApplicationId?.Trim() ?? "";
-        if (identifier.Length == 0)
+        var url = NormalizeBaseUrl(urlText, allowsLocalHttp);
+        var rawId = discordApplicationId?.Trim() ?? "";
+        if (rawId.Length == 0)
         {
             throw new ConfigurationException(ConfigurationFailure.MissingApplicationId);
         }
 
-        if (!IsSnowflake(identifier))
+        string identifier;
+        try
+        {
+            identifier = Ffi.BotgeClientUniffiMethods.ValidateSnowflake(rawId, "Discord application ID");
+        }
+        catch (Ffi.BotgeCoreException)
         {
             throw new ConfigurationException(ConfigurationFailure.InvalidApplicationId);
         }
@@ -143,19 +136,57 @@ public sealed record AppConfiguration
     /// <summary>Whether <paramref name="text"/> is a Discord snowflake: 17 to 20 digits.</summary>
     /// <param name="text">The candidate ID.</param>
     /// <returns><see langword="true"/> when it is a snowflake.</returns>
-    public static bool IsSnowflake(string text) =>
-        text.Length is >= 17 and <= 20 && !text.AsSpan().ContainsAnyExcept(AsciiDigits);
+    public static bool IsSnowflake(string text)
+    {
+        if (text.Length is < 17 or > 20 || text.Length != text.Trim().Length)
+        {
+            return false;
+        }
 
-    private static bool IsAcceptedUrl(Uri url, bool allowsLocalHttp) =>
-        url.Query.Length == 0
+        try
+        {
+            _ = Ffi.BotgeClientUniffiMethods.ValidateSnowflake(text, "ID");
+            return true;
+        }
+        catch (Ffi.BotgeCoreException)
+        {
+            return false;
+        }
+    }
+
+    private static Uri NormalizeBaseUrl(string urlText, bool allowsLocalHttp)
+    {
+        try
+        {
+            var normalized = Ffi.BotgeClientUniffiMethods.NormalizeApiBaseUrl(urlText, Ffi.ServerUrlPolicy.Strict);
+            var url = new Uri(normalized.BaseUrl + "/");
+            return !allowsLocalHttp && url.Scheme != Uri.UriSchemeHttps
+                ? throw new ConfigurationException(ConfigurationFailure.InvalidApiBaseUrl)
+                : url;
+        }
+        catch (Ffi.BotgeCoreException)
+        {
+            return !allowsLocalHttp
+                || !Uri.TryCreate(urlText, UriKind.Absolute, out var candidate)
+                || !IsLocalHttpUrl(candidate)
+                ? throw new ConfigurationException(ConfigurationFailure.InvalidApiBaseUrl)
+                : candidate.AbsoluteUri.EndsWith('/', StringComparison.Ordinal)
+                ? candidate
+                : new Uri(candidate.AbsoluteUri + "/");
+        }
+    }
+
+    private static bool IsLocalHttpUrl(Uri url) =>
+        url.Scheme == Uri.UriSchemeHttp
+        && string.IsNullOrEmpty(url.UserInfo)
+        && url.Query.Length == 0
         && url.Fragment.Length == 0
         && !string.IsNullOrEmpty(url.Host)
-        && (url.Scheme == Uri.UriSchemeHttps
-            || (allowsLocalHttp && url.Scheme == Uri.UriSchemeHttp && IsLocalHost(url.Host)));
+        && IsLocalHost(url.Host);
 
     private static bool IsLocalHost(string host)
     {
-        if (host == "localhost" || host.EndsWith(".local", StringComparison.Ordinal))
+        if (host.EndsWith(".local", StringComparison.Ordinal))
         {
             return true;
         }
@@ -163,7 +194,6 @@ public sealed record AppConfiguration
         var addressText = host.Length >= 2 && host[0] == '[' && host[^1] == ']'
             ? host[1..^1]
             : host;
-        return IPAddress.TryParse(addressText, out var ip)
-            && (IPAddress.IsLoopback(ip) || LocalNetworks.Any(network => network.Contains(ip)));
+        return IPAddress.TryParse(addressText, out var ip) && LocalNetworks.Any(network => network.Contains(ip));
     }
 }

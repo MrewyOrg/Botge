@@ -13,16 +13,17 @@ Compose and Material 3, and uses the wallpaper's colors on Android 12 and later.
 
 ## Layout
 
-| Path                         | Contents                                                     |
-| ---------------------------- | ------------------------------------------------------------ |
-| `core/`                      | JVM library: configuration, login, API and 7TV clients       |
-| `app/`                       | Android app: screens, Keystore token storage, Auth Tab login |
-| `app/src/test/`              | Robolectric flow, unit, and screenshot tests                 |
-| `app/src/test/screenshots/`  | Reviewed golden images: phone and tablet, light and dark     |
-| `app/src/androidTest/`       | Emulator tests: Keystore, Advanced Protection, launch        |
-| `gradle/libs.versions.toml`  | Every dependency and plugin version                          |
-| `*.lockfile`                 | Locked dependency versions, refreshed by `android lock`      |
-| `config/detekt/`, `lint.xml` | detekt and Android Lint settings                             |
+| Path                         | Contents                                                      |
+| ---------------------------- | ------------------------------------------------------------- |
+| `core/`                      | JVM library: configuration, login, API and 7TV clients        |
+| `ffi/`                       | Gitignored UniFFI Kotlin/JNA bindings (`client build-uniffi`) |
+| `app/`                       | Android app: screens, Keystore token storage, Auth Tab login  |
+| `app/src/test/`              | Robolectric flow, unit, and screenshot tests                  |
+| `app/src/test/screenshots/`  | Reviewed golden images: phone and tablet, light and dark      |
+| `app/src/androidTest/`       | Emulator tests: Keystore, Advanced Protection, launch         |
+| `gradle/libs.versions.toml`  | Every dependency and plugin version                           |
+| `*.lockfile`                 | Locked dependency versions, refreshed by `android lock`       |
+| `config/detekt/`, `lint.xml` | detekt and Android Lint settings                              |
 
 ## First run
 

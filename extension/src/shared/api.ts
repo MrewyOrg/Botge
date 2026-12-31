@@ -16,12 +16,12 @@ import type {
 import {
   buildSevenTvDiscoveryRequest,
   parseAddEmoteResponse,
-  parseApiErrorBody,
   parseCatalogPage,
   parseGuildsResponse,
   parseRemoveEmoteResponse,
   parseSevenTvPage
 } from './validation.ts';
+import { mapHttpErrorWasm } from './wasm-core.ts';
 
 /** Public 7TV v4 GraphQL discovery endpoint. */
 const SEVENTV_GQL_ENDPOINT = 'https://7tv.io/v4/gql' as const;
@@ -106,30 +106,8 @@ async function readJsonSafe(response: BoundedResponse): Promise<unknown> {
 }
 
 function mapStatusToError(status: number, body: unknown): BotgeApiError {
-  const parsed = parseApiErrorBody(body);
-  const message = parsed?.message ?? `Botge returned HTTP ${status}.`;
-  if (parsed?.code === 'oauth_expired' || status === 401) {
-    return new BotgeApiError('oauth_expired', message);
-  }
-  if (status === 400) {
-    return new BotgeApiError('invalid_input', message);
-  }
-  if (status === 403) {
-    return new BotgeApiError('forbidden', message);
-  }
-  if (status === 404) {
-    return new BotgeApiError('not_found', message);
-  }
-  if (status === 409) {
-    return new BotgeApiError('conflict', message);
-  }
-  if (status === 429) {
-    return new BotgeApiError('rate_limited', message);
-  }
-  if (status >= 500) {
-    return new BotgeApiError('unavailable', message);
-  }
-  return new BotgeApiError('malformed', message);
+  const mapped = mapHttpErrorWasm(status, body);
+  return new BotgeApiError(mapped.kind, mapped.message);
 }
 
 /** HTTP client for Botge's bearer-authenticated `/app/v1` endpoints. */

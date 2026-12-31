@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
-using System.Text.Json;
+using System.Text;
+using Ffi = uniffi.botge_client_uniffi;
 
 namespace Botge.Discovery;
 
@@ -28,11 +29,6 @@ public sealed class SevenTvDiscovery(HttpClient http)
     /// <summary>The 7TV GraphQL endpoint.</summary>
     public static readonly Uri Endpoint = new("https://7tv.io/v4/gql");
 
-    private const string QueryText =
-        "query Discover($query: String, $page: Int!, $perPage: Int!, $sort: Sort!, $filters: Filters, $tags: Tags) "
-        + "{ emotes { search(query: $query, page: $page, perPage: $perPage, sort: $sort, filters: $filters, tags: $tags) "
-        + "{ pageCount items { id defaultName tags flags { animated nsfw private publicListed defaultZeroWidth } images { url } } } } }";
-
     /// <summary>Fetches one page of a ranking.</summary>
     /// <param name="mode">The ranking.</param>
     /// <param name="page">The one-based page number.</param>
@@ -47,7 +43,7 @@ public sealed class SevenTvDiscovery(HttpClient http)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
         {
-            Content = JsonContent.Create(BuildRequest(mode, page, filter), options: BotgeJson.Options),
+            Content = new StringContent(RequestBody(mode, page, filter), Encoding.UTF8, "application/json"),
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         try
@@ -87,20 +83,10 @@ public sealed class SevenTvDiscovery(HttpClient http)
     /// <param name="filter">The search and filter settings.</param>
     /// <returns>The JSON body.</returns>
     public static string RequestBody(DiscoveryMode mode, int page, EmoteFilter filter) =>
-        JsonSerializer.Serialize(BuildRequest(mode, page, filter), BotgeJson.Options);
-
-    private static GraphQlRequest BuildRequest(DiscoveryMode mode, int page, EmoteFilter filter)
-    {
-        var filters = new GraphQlFilters(
-            Nsfw: false,
-            Animated: filter.Motion == MotionFilter.Any ? null : filter.Motion == MotionFilter.Animated,
-            DefaultZeroWidth: filter.Overlay == OverlayFilter.Any ? null : filter.Overlay == OverlayFilter.Overlaying);
-        var sort = new GraphQlSort(mode == DiscoveryMode.Top ? "TOP_ALL_TIME" : "TRENDING_WEEKLY", "DESCENDING");
-        var tags = filter.TagTerms.Count > 0 ? new GraphQlTags("ALL", filter.TagTerms) : null;
-        return new GraphQlRequest(
-            QueryText,
-            new GraphQlVariables(filter.Query.Trim(), page, PageSize, sort, filters, tags));
-    }
+        Ffi.BotgeClientUniffiMethods.BuildDiscoveryRequest(
+            CoreBridge.ToFfi(mode),
+            (uint)Math.Max(1, page),
+            CoreBridge.ToFfi(filter));
 
     /// <summary>Decodes a GraphQL page and drops unsafe items.</summary>
     /// <param name="json">The response body.</param>
@@ -109,186 +95,11 @@ public sealed class SevenTvDiscovery(HttpClient http)
     {
         try
         {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || root.TryGetProperty("errors", out _))
-            {
-                throw new ApiException(ApiFailure.Malformed);
-            }
-
-            var search = root.GetProperty("data").GetProperty("emotes").GetProperty("search");
-            var pageCount = search.GetProperty("pageCount").GetInt32();
-            if (pageCount < 0)
-            {
-                throw new ApiException(ApiFailure.Malformed);
-            }
-
-            var emotes = search.GetProperty("items")
-                .EnumerateArray()
-                .Select(ParseEmote)
-                .OfType<CatalogEmote>()
-                .ToList();
-
-            return new DiscoveryPage(emotes, pageCount);
+            return CoreBridge.FromFfi(Ffi.BotgeClientUniffiMethods.ParseSeventvPage(json, Ffi.CdnOrigin.RelativeProxy));
         }
-        catch (ApiException)
+        catch (Ffi.BotgeCoreException exception)
         {
-            throw;
-        }
-        catch (JsonException)
-        {
-            throw new ApiException(ApiFailure.Malformed);
-        }
-        catch (KeyNotFoundException)
-        {
-            throw new ApiException(ApiFailure.Malformed);
-        }
-        catch (InvalidOperationException)
-        {
-            throw new ApiException(ApiFailure.Malformed);
-        }
-        catch (FormatException)
-        {
-            throw new ApiException(ApiFailure.Malformed);
+            throw CoreBridge.ToApiException(exception);
         }
     }
-
-    private static CatalogEmote? ParseEmote(JsonElement item)
-    {
-        if (item.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        if (!item.TryGetProperty("id", out var idElement)
-            || idElement.ValueKind != JsonValueKind.String
-            || idElement.GetString() is not { } id
-            || !SevenTvId.IsValid(id))
-        {
-            return null;
-        }
-
-        if (!item.TryGetProperty("defaultName", out var nameElement)
-            || nameElement.ValueKind != JsonValueKind.String
-            || nameElement.GetString() is not { } name
-            || !Acceptable(name))
-        {
-            return null;
-        }
-
-        if (!item.TryGetProperty("flags", out var flags) || flags.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        if (TryFlag(flags, "nsfw") is not false
-            || TryFlag(flags, "private") is not false
-            || TryFlag(flags, "publicListed") is not true
-            || TryFlag(flags, "animated") is not { } isAnimated)
-        {
-            return null;
-        }
-
-        var isOverlay = TryFlag(flags, "defaultZeroWidth") is true;
-        var urls = item.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array
-            ? images.EnumerateArray()
-                .Select(static image => image.ValueKind == JsonValueKind.Object
-                    && image.TryGetProperty("url", out var url)
-                    && url.ValueKind == JsonValueKind.String
-                    ? url.GetString()
-                    : null)
-                .OfType<string>()
-                .ToHashSet(StringComparer.Ordinal)
-            : [with(StringComparer.Ordinal)];
-
-        var tile = ImagePath(urls, id, ["2x", "1x", "3x", "4x"]);
-        if (tile is null)
-        {
-            return null;
-        }
-
-        var preview = ImagePath(urls, id, ["4x", "3x", "2x", "1x"]);
-        return new CatalogEmote
-        {
-            Name = name,
-            Source = EmoteSource.SevenTv,
-            Image = tile,
-            IsAnimated = isAnimated,
-            IsOverlay = isOverlay,
-            Tags = ReadTags(item),
-            SevenTvId = id,
-            Preview = preview == tile ? null : preview,
-        };
-    }
-
-    private static bool? TryFlag(JsonElement flags, string name) =>
-        !flags.TryGetProperty(name, out var value)
-            ? null
-            : value.ValueKind == JsonValueKind.True
-                ? true
-                : value.ValueKind == JsonValueKind.False
-                    ? false
-                    : null;
-
-    private static List<string> ReadTags(JsonElement item)
-    {
-        List<string> tags = [];
-        if (!item.TryGetProperty("tags", out var tagElement) || tagElement.ValueKind != JsonValueKind.Array)
-        {
-            return tags;
-        }
-
-        foreach (var tag in tagElement.EnumerateArray())
-        {
-            if (tag.ValueKind != JsonValueKind.String || tag.GetString() is not { } value)
-            {
-                continue;
-            }
-
-            var trimmed = value.Trim();
-            if (trimmed.Length > 0 && !tags.Contains(trimmed, StringComparer.Ordinal) && tags.Count < 32)
-            {
-                tags.Add(trimmed);
-            }
-        }
-
-        return tags;
-    }
-
-    private static bool Acceptable(string name) =>
-        name.Trim().Length > 0
-        && name.EnumerateRunes().Count() <= 80
-        && name.All(static character => !char.IsControl(character));
-
-    private static readonly string[] Formats = ["webp", "avif", "png", "gif"];
-
-    private static string? ImagePath(HashSet<string> urls, string id, IReadOnlyList<string> sizes)
-    {
-        foreach (var path in sizes.SelectMany(size =>
-            Formats.Select(format => $"/emote/{id}/{size}.{format}")))
-        {
-            if (urls.Contains("https://cdn.7tv.app" + path))
-            {
-                return "/7tv-cdn" + path;
-            }
-        }
-
-        return null;
-    }
-
-    private sealed record GraphQlRequest(string Query, GraphQlVariables Variables);
-
-    private sealed record GraphQlVariables(
-        string Query,
-        int Page,
-        int PerPage,
-        GraphQlSort Sort,
-        GraphQlFilters Filters,
-        GraphQlTags? Tags);
-
-    private sealed record GraphQlSort(string SortBy, string Order);
-
-    private sealed record GraphQlFilters(bool Nsfw, bool? Animated, bool? DefaultZeroWidth);
-
-    private sealed record GraphQlTags(string Match, IReadOnlyList<string> Tags);
 }

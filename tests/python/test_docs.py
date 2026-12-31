@@ -40,14 +40,17 @@ def test_docs_stage_and_check_commands(tmp_path: Path) -> None:
     ]
     calls.clear()
 
+    wasm_calls: list[Path] = []
     with (
         patch.object(site, 'repo_root', return_value=tmp_path),
         patch.object(site, 'require_tool', side_effect=any_tool),
         patch.object(site, 'run', side_effect=fake_run),
+        patch.object(site, 'ensure_wasm_built', side_effect=wasm_calls.append),
     ):
         site.check_command(api=True)
         site.stage_command()
 
+    assert wasm_calls == [tmp_path, tmp_path]
     assert not (tmp_path / 'target' / 'doc').exists()
     assert len(calls) == 11
     assert ('/usr/bin/cargo', 'doc', '--workspace', '--no-deps', '--locked') in calls

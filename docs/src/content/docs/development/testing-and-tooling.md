@@ -163,6 +163,9 @@ macOS and Windows hosts; inside Linux sandboxes, `mobile` covers Android checks 
 
 | Area        | Command                                 | What it checks                          |
 | ----------- | --------------------------------------- | --------------------------------------- |
+| Client WASM | `botge-dev client build-wasm`           | Build `botge-client-wasm` JS/WASM pkg   |
+| Client FFI  | `botge-dev client build-uniffi`         | Generate Swift, Kotlin, C# bindings     |
+| Parity      | `botge-dev client parity`               | Cross-client parity across toolchains   |
 | Rust        | `.venv/bin/botge-dev rust static`       | rustfmt, Clippy, Rustdoc, doctests      |
 | Rust        | `.venv/bin/botge-dev rust coverage`     | All tests + per-file coverage gate      |
 | Rust        | `.venv/bin/botge-dev rust stable`       | All tests on stable `rust-version`      |
@@ -207,8 +210,8 @@ All `botge-dev proofs` commands accept `--paranoid` to export the transitive own
 `--skip-rust-lint` (used in CI, where `_ci-rust.yml` already runs workspace `fmt` and `clippy`).
 
 For fast local loops, `proofs core` accepts `--only <stage>` (`lean`, `tickets`, `catalog`,
-`control`), `rust static`, `rust coverage`, `rust stable`, and `rust miri` accept
-`-p/--package <crate>` (repeatable), `quality latex` accepts `--only <vertical|stem|.tex>`
+`control`, `guess`, `catalog-sync`), `rust static`, `rust coverage`, `rust stable`, and `rust miri`
+accept `-p/--package <crate>` (repeatable), `quality latex` accepts `--only <vertical|stem|.tex>`
 (repeatable) and `--skip-christmas`, `quality lectures` accepts `--only <vertical>` (repeatable,
 e.g. `analysis3`, `analysis2`, `quantum`), `-l/--lecture`, `-v/--variant` (`dark` default, optional
 `light`, `christmas`, `all`), `--out-dir`, and `--audit`, and `quality python` accepts

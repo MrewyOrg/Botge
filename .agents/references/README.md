@@ -11,6 +11,17 @@ The [Rust baseline](rust/README.md) inventories the five pinned Rust references 
 Its [audit](rust/AUDIT.md) records the subguide review, fixes, and verification. The
 [crate guidance](../../crates/AGENTS.md) owns Botge's checklist and deviations.
 
+- **WebAssembly FFI exception (`crates/botge-client-wasm`)**: `crates/botge-client-wasm/Cargo.toml`
+  relaxes the workspace `unsafe_code = 'forbid'` rule to `unsafe_code = 'deny'` at the crate root
+  (`src/lib.rs`) solely so `#[wasm_bindgen]` proc-macro expansion can emit JS/WASM ABI glue. All
+  hand-written crate logic lives in `crates/botge-client-wasm/src/bridge.rs` under
+  `#![forbid(unsafe_code)]`.
+- **UniFFI FFI exception (`crates/botge-client-uniffi`)**: `crates/botge-client-uniffi/Cargo.toml`
+  relaxes the workspace `unsafe_code = 'forbid'` rule to `unsafe_code = 'deny'` at the crate root
+  (`src/lib.rs`) solely so `uniffi::setup_scaffolding!()` and `uniffi` proc-macro expansions can
+  emit C ABI scaffolding and `FfiConverter` glue. All hand-written crate logic lives in
+  `crates/botge-client-uniffi/src/bridge.rs` under `#![forbid(unsafe_code)]`.
+
 ## Python
 
 The [Python baseline](python/README.md) lists Botge's deviations from PEP 8/257, Google Python,

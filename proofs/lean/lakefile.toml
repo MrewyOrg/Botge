@@ -33,3 +33,11 @@ root = 'BotgeCoreLean.CatalogConformance'
 [[lean_exe]]
 name = 'control_traces'
 root = 'BotgeCoreLean.ControlConformance'
+
+[[lean_exe]]
+name = 'guess_traces'
+root = 'BotgeCoreLean.GuessConformance'
+
+[[lean_exe]]
+name = 'catalog_sync_traces'
+root = 'BotgeCoreLean.CatalogSyncConformance'

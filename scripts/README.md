@@ -9,6 +9,9 @@ From the repository root:
 ```sh
 uv sync --locked --group dev --group proofs
 .venv/bin/botge-dev doctor
+.venv/bin/botge-dev client build-wasm
+.venv/bin/botge-dev client build-uniffi --target host
+.venv/bin/botge-dev client parity
 .venv/bin/botge-dev quality python
 ```
 

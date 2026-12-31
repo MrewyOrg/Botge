@@ -30,6 +30,11 @@
   <ItemGroup>
     <ProjectReference Include="..\Botge.Core\Botge.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <_BotgeNativeRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_BotgeNativeRid>
+    <_BotgeNativeRid Condition="'$(_BotgeNativeRid)' == '' and '$(Platform)' == 'ARM64'">win-arm64</_BotgeNativeRid>
+    <_BotgeNativeRid Condition="'$(_BotgeNativeRid)' == ''">win-x64</_BotgeNativeRid>
+  </PropertyGroup>
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
     <Content
@@ -46,7 +51,21 @@
       CopyToOutputDirectory="PreserveNewest"
       CopyToPublishDirectory="PreserveNewest"
       Link="botge.local.json" />
+    <Content
+      Include="..\runtimes\$(_BotgeNativeRid)\native\botge_client_uniffi.dll"
+      Condition="Exists('..\runtimes\$(_BotgeNativeRid)\native\botge_client_uniffi.dll')"
+      Link="botge_client_uniffi.dll"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target
+    Name="EnsureBotgeClientUniffiNativeDll"
+    BeforeTargets="PrepareForBuild;Publish"
+    Condition="'$(Configuration)' == 'Release' and '$(DesignTimeBuild)' != 'true'">
+    <Error
+      Condition="!Exists('..\runtimes\$(_BotgeNativeRid)\native\botge_client_uniffi.dll')"
+      Text="Missing native UniFFI library ..\runtimes\$(_BotgeNativeRid)\native\botge_client_uniffi.dll; run botge-dev client build-uniffi --target windows." />
+  </Target>
   <!-- The XAML compiler is a Windows executable. Keep the C# project loadable on other hosts. -->
   <Target Name="SkipXamlDesignTimeCompileOffWindows" BeforeTargets="PrepareForBuild" Condition="'$(OS)' != 'Windows_NT' and '$(DesignTimeBuild)' == 'true'">
     <ItemGroup>
