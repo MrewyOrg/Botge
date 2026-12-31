@@ -100,8 +100,29 @@ def build_wasm(root: Path) -> None:
     )
 
 
+def _is_fresh(outputs: Sequence[Path], input_roots: Sequence[Path]) -> bool:
+    """Return True when every output exists and is at least as new as every input file."""
+    if not all(path.is_file() for path in outputs):
+        return False
+    oldest_output = min(path.stat().st_mtime_ns for path in outputs)
+    for entry in input_roots:
+        if entry.is_file():
+            if entry.stat().st_mtime_ns > oldest_output:
+                return False
+            continue
+        if not entry.is_dir():
+            continue
+        for candidate in entry.rglob('*'):
+            rel_parts = candidate.relative_to(entry).parts
+            if 'target' in rel_parts or 'pkg' in rel_parts:
+                continue
+            if candidate.is_file() and candidate.stat().st_mtime_ns > oldest_output:
+                return False
+    return True
+
+
 def ensure_wasm_built(root: Path) -> None:
-    """Build `crates/botge-client-wasm/pkg` if its generated JS/WASM files are absent."""
+    """Build `crates/botge-client-wasm/pkg` if its generated JS/WASM files are missing or stale."""
     if not (root / 'Cargo.toml').is_file():
         return
     pkg_dir = root / WASM_PKG_DIR
@@ -110,7 +131,13 @@ def ensure_wasm_built(root: Path) -> None:
         pkg_dir / 'botge_client_wasm.d.ts',
         pkg_dir / 'botge_client_wasm_bg.wasm',
     )
-    if all(path.is_file() for path in expected):
+    inputs = (
+        root / 'Cargo.toml',
+        root / 'Cargo.lock',
+        root / 'crates' / 'botge-client-core',
+        root / 'crates' / 'botge-client-wasm',
+    )
+    if _is_fresh(expected, inputs):
         return
     build_wasm(root)
 
@@ -336,14 +363,13 @@ def find_android_ndk_bin(env: Mapping[str, str], *, platform: str | None = None)
     return bin_dir if bin_dir.is_dir() else None
 
 
-def _build_android_jni_libs(root: Path, cargo: str, *, platform: str | None = None) -> bool:
+def _build_android_jni_libs(root: Path, cargo: str, *, platform: str | None = None) -> None:
     ndk_bin = find_android_ndk_bin(os.environ, platform=platform)
     if ndk_bin is None:
-        print(
-            'Skipping Android NDK .so cross-compilation '
-            '(ANDROID_NDK_HOME or ANDROID_HOME/ndk not found).'
+        fail(
+            'Android NDK not found (set ANDROID_NDK_HOME or install an NDK under '
+            'ANDROID_HOME/ndk); pass --bindings-only to skip Android .so cross-compilation.'
         )
-        return False
 
     current = sys.platform if platform is None else platform
     clang_suffix = '.cmd' if current == 'win32' else ''
@@ -381,7 +407,6 @@ def _build_android_jni_libs(root: Path, cargo: str, *, platform: str | None = No
         dst = root / ANDROID_JNI_LIBS_DIR / abi / 'libbotge_client_uniffi.so'
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(built_so, dst)
-    return True
 
 
 def _generate_dotnet(root: Path, host_lib: Path) -> None:
@@ -501,36 +526,51 @@ def ensure_uniffi_built(
     bindings_only: bool = False,
     platform: str | None = None,
 ) -> None:
-    """Generate missing UniFFI bindings (and binaries if needed) for `target`."""
+    """Generate missing or stale UniFFI bindings (and binaries if needed) for `target`."""
     if not (root / 'Cargo.toml').is_file():
         return
-    host_ok = host_uniffi_lib_path(root, platform=platform).is_file()
-    kt_ok = (
-        root / ANDROID_KOTLIN_UNIFFI_DIR / 'botge_client_uniffi' / 'botge_client_uniffi.kt'
-    ).is_file()
-    apple_bindings_ok = (
-        (root / IOS_SWIFT_BINDING).is_file()
-        and (root / IOS_HEADERS_DIR / 'botge_client_uniffiFFI.h').is_file()
-        and (root / IOS_HEADERS_DIR / 'module.modulemap').is_file()
-    )
-    apple_ok = apple_bindings_ok and (
-        bindings_only or (root / IOS_XCFRAMEWORK / 'Info.plist').is_file()
-    )
-    dotnet_ok = (root / WINDOWS_GENERATED_CS).is_file()
+    host_lib = host_uniffi_lib_path(root, platform=platform)
+    kt_file = root / ANDROID_KOTLIN_UNIFFI_DIR / 'botge_client_uniffi' / 'botge_client_uniffi.kt'
+    swift_binding = root / IOS_SWIFT_BINDING
+    header = root / IOS_HEADERS_DIR / 'botge_client_uniffiFFI.h'
+    modulemap = root / IOS_HEADERS_DIR / 'module.modulemap'
+    xcframework_plist = root / IOS_XCFRAMEWORK / 'Info.plist'
+    generated_cs = root / WINDOWS_GENERATED_CS
     current = sys.platform if platform is None else platform
-    windows_dlls_ok = current != 'win32' or all(
-        (root / WINDOWS_RUNTIMES_DIR / rid / 'native' / 'botge_client_uniffi.dll').is_file()
+    android_sos = tuple(
+        root / ANDROID_JNI_LIBS_DIR / abi / 'libbotge_client_uniffi.so' for _, abi in ANDROID_ABIS
+    )
+    windows_dlls = tuple(
+        root / WINDOWS_RUNTIMES_DIR / rid / 'native' / 'botge_client_uniffi.dll'
         for _, rid in WINDOWS_TARGETS
     )
-    checks = {
-        'host': host_ok,
-        'jvm': host_ok and kt_ok,
-        'android': host_ok and kt_ok,
-        'apple': apple_ok,
-        'dotnet': host_ok and dotnet_ok,
-        'windows': host_ok and dotnet_ok and (bindings_only or windows_dlls_ok),
+    target_outputs: dict[str, tuple[Path, ...]] = {
+        'host': (host_lib,),
+        'jvm': (host_lib, kt_file),
+        'android': (host_lib, kt_file) if bindings_only else (host_lib, kt_file, *android_sos),
+        'apple': (
+            (swift_binding, header, modulemap)
+            if bindings_only
+            else (swift_binding, header, modulemap, xcframework_plist)
+        ),
+        'dotnet': (host_lib, generated_cs),
+        'windows': (
+            (host_lib, generated_cs)
+            if (bindings_only or current != 'win32')
+            else (host_lib, generated_cs, *windows_dlls)
+        ),
     }
-    if checks.get(target, False):
+    inputs = (
+        root / 'Cargo.toml',
+        root / 'Cargo.lock',
+        root / 'crates' / 'botge-client-core',
+        root / 'crates' / 'botge-client-uniffi',
+        root / 'tools' / 'uniffi-bindgen' / 'Cargo.toml',
+        root / 'tools' / 'uniffi-bindgen' / 'Cargo.lock',
+        root / 'tools' / 'uniffi-bindgen' / 'src',
+    )
+    outputs = target_outputs.get(target)
+    if outputs is not None and _is_fresh(outputs, inputs):
         return
     build_uniffi(root, targets=(target,), bindings_only=bindings_only, platform=platform)
 

@@ -72,9 +72,14 @@ export async function ensureWasmReady(
   loader: (url: string) => Promise<unknown> = async (url) => init({ module_or_path: url })
 ): Promise<void> {
   if (initialized || tryInitPrecompiled()) return;
-  readyPromise ??= loader(wasmUrl).then(() => {
-    initialized = true;
-  });
+  readyPromise ??= loader(wasmUrl)
+    .then(() => {
+      initialized = true;
+    })
+    .catch((err: unknown) => {
+      readyPromise = undefined;
+      throw err;
+    });
   await readyPromise;
 }
 

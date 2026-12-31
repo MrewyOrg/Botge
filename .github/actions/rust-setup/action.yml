@@ -125,7 +125,8 @@ runs:
           printf '%s\n' 'CARGO_HACK_VERSION=0.6.47'
           printf '%s\n' 'CARGO_UDEPS_VERSION=0.1.61'
           printf '%s\n' 'WASM_BINDGEN_CLI_VERSION=0.2.132'
-          printf '%s\n' 'UNIFFI_BINDGEN_CS_TAG=v0.12.0+v0.32.0'
+          # v0.12.0+v0.32.0
+          printf '%s\n' 'UNIFFI_BINDGEN_CS_REV=fc32e9bbf91ee66b0b92241f575cbce1bf5e3151'
         } >> "$GITHUB_ENV"
 
     # Only the requested tools are cached together, so jobs with different tool sets never mix.
@@ -139,7 +140,7 @@ runs:
           rust-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml',
           'scripts/botge_dev/rust/ffmpeg.py') }}-${{ inputs.tools }}-${{ env.CARGO_LLVM_COV_VERSION
           }}-${{ env.CARGO_HACK_VERSION }}-${{ env.CARGO_UDEPS_VERSION }}-${{
-          env.WASM_BINDGEN_CLI_VERSION }}-${{ env.UNIFFI_BINDGEN_CS_TAG }}
+          env.WASM_BINDGEN_CLI_VERSION }}-${{ env.UNIFFI_BINDGEN_CS_REV }}
 
     - name: Restore pinned Rust test tools
       if: inputs.tools != '' && steps.mode.outputs.save != 'true'
@@ -151,7 +152,7 @@ runs:
           rust-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml',
           'scripts/botge_dev/rust/ffmpeg.py') }}-${{ inputs.tools }}-${{ env.CARGO_LLVM_COV_VERSION
           }}-${{ env.CARGO_HACK_VERSION }}-${{ env.CARGO_UDEPS_VERSION }}-${{
-          env.WASM_BINDGEN_CLI_VERSION }}-${{ env.UNIFFI_BINDGEN_CS_TAG }}
+          env.WASM_BINDGEN_CLI_VERSION }}-${{ env.UNIFFI_BINDGEN_CS_REV }}
 
     - name: Install pinned Rust test tools
       if: >-
@@ -171,7 +172,7 @@ runs:
             uniffi-bindgen-cs)
               cargo install --locked --root "$root" \
                 --git https://github.com/NordSecurity/uniffi-bindgen-cs \
-                --tag "$UNIFFI_BINDGEN_CS_TAG"
+                --rev "$UNIFFI_BINDGEN_CS_REV"
               continue
               ;;
             ffmpeg)

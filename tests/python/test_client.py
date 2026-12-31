@@ -365,9 +365,7 @@ def test_build_uniffi_error_paths_part_one(tmp_path: Path) -> None:
         bindings.build_uniffi(tmp_path, targets=('apple',), bindings_only=True, platform='linux')
 
 
-def test_build_uniffi_error_paths_part_two(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_build_uniffi_error_paths_part_two(tmp_path: Path) -> None:
     """Reject non-macOS Apple packaging, missing targets, missing NDK tools, and missing DLLs."""
     _touch(tmp_path / 'target' / 'release' / 'libbotge_client_uniffi.so')
     _touch(_bindgen_exe(tmp_path))
@@ -406,9 +404,9 @@ def test_build_uniffi_error_paths_part_two(
         patch.object(bindings, 'require_tool', side_effect=_tool),
         patch.object(bindings, 'find_android_ndk_bin', return_value=None),
         patch.object(bindings, 'run', side_effect=_bindgen_only_run),
+        pytest.raises(SystemExit, match='Android NDK not found'),
     ):
         bindings.build_uniffi(tmp_path, targets=('android',), platform='linux')
-    assert 'Skipping Android NDK' in capsys.readouterr().out
 
     _touch(tmp_path / 'target' / 'release' / 'botge_client_uniffi.dll')
     _touch(
@@ -535,3 +533,86 @@ def test_parity_runs_available_toolchains_and_skips_missing(
 
     with pytest.raises(SystemExit, match='Unknown parity target'):
         parity.run_parity(tmp_path, targets=('nope',))
+
+
+def test_ensure_built_freshness_and_android_so_checks(tmp_path: Path) -> None:
+    """Rebuild when inputs are newer than outputs, ignore target/pkg, and check Android `.so`."""
+    cargo_toml = _touch(tmp_path / 'Cargo.toml', '[workspace]\n')
+    wasm_src = _touch(tmp_path / 'crates' / 'botge-client-wasm' / 'src' / 'lib.rs', '// v1\n')
+    wasm_pkg_ignored = _touch(
+        tmp_path / 'crates' / 'botge-client-wasm' / 'pkg' / 'ignored.js', '// pkg\n'
+    )
+    wasm_target_ignored = _touch(
+        tmp_path / 'crates' / 'botge-client-wasm' / 'target' / 'ignored.bin', '// target\n'
+    )
+    wasm_outputs = [
+        _touch(tmp_path / bindings.WASM_PKG_DIR / name)
+        for name in ('botge_client_wasm.js', 'botge_client_wasm.d.ts', 'botge_client_wasm_bg.wasm')
+    ]
+    os.utime(cargo_toml, (1000, 1000))
+    os.utime(wasm_src, (1000, 1000))
+    for out in wasm_outputs:
+        os.utime(out, (2000, 2000))
+    os.utime(wasm_pkg_ignored, (3000, 3000))
+    os.utime(wasm_target_ignored, (3000, 3000))
+
+    with patch.object(bindings, 'build_wasm') as mock_wasm:
+        bindings.ensure_wasm_built(tmp_path)
+        mock_wasm.assert_not_called()
+
+        # Newer file under crates/botge-client-wasm/ triggers rebuild.
+        os.utime(wasm_src, (2500, 2500))
+        bindings.ensure_wasm_built(tmp_path)
+        mock_wasm.assert_called_once_with(tmp_path)
+
+        # Newer root input file (Cargo.toml) triggers rebuild too.
+        mock_wasm.reset_mock()
+        os.utime(wasm_src, (1000, 1000))
+        os.utime(cargo_toml, (2500, 2500))
+        bindings.ensure_wasm_built(tmp_path)
+        mock_wasm.assert_called_once_with(tmp_path)
+
+    os.utime(cargo_toml, (1000, 1000))
+    core_src = _touch(tmp_path / 'crates' / 'botge-client-core' / 'src' / 'lib.rs', '// core\n')
+    core_target_ignored = _touch(
+        tmp_path / 'crates' / 'botge-client-core' / 'target' / 'ignored.rlib', '// target\n'
+    )
+    host_lib = _touch(tmp_path / 'target' / 'release' / 'libbotge_client_uniffi.so')
+    kt_file = _touch(
+        tmp_path
+        / bindings.ANDROID_KOTLIN_UNIFFI_DIR
+        / 'botge_client_uniffi'
+        / 'botge_client_uniffi.kt'
+    )
+    os.utime(core_src, (1000, 1000))
+    os.utime(host_lib, (2000, 2000))
+    os.utime(kt_file, (2000, 2000))
+    os.utime(core_target_ignored, (3000, 3000))
+
+    with patch.object(bindings, 'build_uniffi') as mock_uniffi:
+        # Missing jniLibs .so files trigger rebuild for android when bindings_only=False.
+        bindings.ensure_uniffi_built(tmp_path, 'android', bindings_only=False, platform='linux')
+        mock_uniffi.assert_called_once_with(
+            tmp_path, targets=('android',), bindings_only=False, platform='linux'
+        )
+
+        # bindings_only=True succeeds without .so files when fresh.
+        mock_uniffi.reset_mock()
+        bindings.ensure_uniffi_built(tmp_path, 'android', bindings_only=True, platform='linux')
+        mock_uniffi.assert_not_called()
+
+        # Once all .so files exist and are fresh, no rebuild is triggered.
+        for _, abi in bindings.ANDROID_ABIS:
+            so_file = _touch(
+                tmp_path / bindings.ANDROID_JNI_LIBS_DIR / abi / 'libbotge_client_uniffi.so'
+            )
+            os.utime(so_file, (2000, 2000))
+        bindings.ensure_uniffi_built(tmp_path, 'android', bindings_only=False, platform='linux')
+        mock_uniffi.assert_not_called()
+
+        # Newer file under crates/botge-client-core/ triggers rebuild.
+        os.utime(core_src, (2500, 2500))
+        bindings.ensure_uniffi_built(tmp_path, 'android', bindings_only=False, platform='linux')
+        mock_uniffi.assert_called_once_with(
+            tmp_path, targets=('android',), bindings_only=False, platform='linux'
+        )

@@ -87,7 +87,28 @@ test('covers wasm-core browser loader, outcome error, and catalog helpers', asyn
   const loader = vi.fn(async () => Promise.resolve());
   await ensureWasmReady(loader);
   await ensureWasmReady(loader);
-  // Precompiled test module takes sync path in Vitest; verify explicit unwrapOutcome error too.
+  // Precompiled test module takes sync path in Vitest; verify retry recovery when async load rejects.
+  const savedModule: unknown = Reflect.get(globalThis, '__botgeWasmModule');
+  Reflect.deleteProperty(globalThis, '__botgeWasmModule');
+  resetWasmReadyForTest();
+  try {
+    const failingLoader = vi.fn(async (): Promise<void> => {
+      await Promise.resolve();
+      throw new Error('transient fetch failure');
+    });
+    await expect(ensureWasmReady(failingLoader)).rejects.toThrow('transient fetch failure');
+    const retryLoader = vi.fn(async (): Promise<void> => Promise.resolve());
+    await ensureWasmReady(retryLoader);
+    await ensureWasmReady(retryLoader);
+    expect(failingLoader).toHaveBeenCalledTimes(1);
+    expect(retryLoader).toHaveBeenCalledTimes(1);
+  } finally {
+    if (savedModule !== undefined) {
+      Reflect.set(globalThis, '__botgeWasmModule', savedModule);
+    }
+    resetWasmReadyForTest();
+    await ensureWasmReady();
+  }
   expect(() => unwrapOutcome(JSON.stringify({ ok: false, message: 'boom' }))).toThrow('boom');
   expect(() => unwrapOutcome(JSON.stringify({ ok: false }))).toThrow('Unexpected WASM core error.');
   expect(unwrapWatchEffects(JSON.stringify({ ok: true, data: {} }))).toEqual([]);

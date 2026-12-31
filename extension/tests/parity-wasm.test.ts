@@ -117,6 +117,18 @@ test('keeps content script module graph 100% WASM-free and covers wasm-core asyn
     await ensureWasmReady(loader);
     expect(loader).toHaveBeenCalledTimes(1);
 
+    resetWasmReadyForTest();
+    const failingLoader = vi.fn(async (): Promise<void> => {
+      await Promise.resolve();
+      throw new Error('transient wasm failure');
+    });
+    await expect(ensureWasmReady(failingLoader)).rejects.toThrow('transient wasm failure');
+    const retryLoader = vi.fn(async (): Promise<void> => Promise.resolve());
+    await ensureWasmReady(retryLoader);
+    await ensureWasmReady(retryLoader);
+    expect(failingLoader).toHaveBeenCalledTimes(1);
+    expect(retryLoader).toHaveBeenCalledTimes(1);
+
     const wasmBytes = readFileSync(
       resolve(
         dirname(fileURLToPath(import.meta.url)),

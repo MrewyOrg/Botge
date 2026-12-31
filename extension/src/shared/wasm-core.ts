@@ -107,9 +107,14 @@ export async function ensureWasmReady(
     return;
   }
   readyPromise ??= (async (): Promise<void> => {
-    const url = chrome.runtime.getURL(DEFAULT_WASM_FILENAME);
-    await loader(url);
-    initialized = true;
+    try {
+      const url = chrome.runtime.getURL(DEFAULT_WASM_FILENAME);
+      await loader(url);
+      initialized = true;
+    } catch (err: unknown) {
+      readyPromise = undefined;
+      throw err;
+    }
   })();
   await readyPromise;
 }
