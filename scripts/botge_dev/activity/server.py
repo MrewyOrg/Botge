@@ -8,6 +8,7 @@ from typing import Annotated, cast
 
 import cyclopts
 
+from botge_dev.client.bindings import ensure_wasm_built
 from botge_dev.core.console import fail
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
@@ -80,6 +81,7 @@ def _check_vulnerabilities(go: str, server: Path, binary: Path, *, env: dict[str
 def stage_command() -> None:
     """Build Activity production bundle with all flags and stage Go origin assets."""
     root = repo_root()
+    ensure_wasm_built(root)
     npm = require_tool('npm')
     node = require_tool('node')
     env = {**os.environ, **STAGE_ENV_FLAGS}

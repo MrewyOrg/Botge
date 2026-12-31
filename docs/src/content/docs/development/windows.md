@@ -14,6 +14,7 @@ dependency, so its tests run on macOS and Linux. The window builds on Windows.
 | Path                       | Contents                                                      |
 | -------------------------- | ------------------------------------------------------------- |
 | `Botge.Core/`              | Configuration, PKCE, API, 7TV, compose, snapshot cache, Guess |
+| `Botge.Core/Generated/`    | Gitignored UniFFI C# bindings (`client build-uniffi`)         |
 | `Botge.Core.Tests/`        | xUnit tests with a scripted handler and loopback              |
 | `Botge.App/`               | WinUI pages, DPAPI token store, preferences, image cache      |
 | `Botge.App.Tests/`         | SkiaSharp frame, preference, and cache tests; run on Windows  |

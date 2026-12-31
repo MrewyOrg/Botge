@@ -8,6 +8,7 @@ from typing import Annotated
 
 import cyclopts
 
+from botge_dev.client.bindings import ensure_uniffi_built
 from botge_dev.core.console import fail
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
@@ -37,7 +38,9 @@ PUBLISH_PLATFORMS = (('win-x64', 'x64', 'x64'), ('win-arm64', 'ARM64', 'arm64'))
 
 def static_command() -> None:
     """Verify C# formatting and build with warnings as errors."""
-    windows_root = repo_root() / WINDOWS_DIR
+    root = repo_root()
+    ensure_uniffi_built(root, 'windows')
+    windows_root = root / WINDOWS_DIR
     dotnet = require_tool('dotnet')
     projects: list[tuple[str, tuple[str, ...]]] = [(CORE, ()), (CORE_TESTS, ())]
     if sys.platform == 'win32':
@@ -93,7 +96,9 @@ def format_command(*files: str) -> None:
 
 def test_command() -> None:
     """Run the core tests, and the WinUI tests on Windows, then enforce 90% coverage."""
-    windows_root = repo_root() / WINDOWS_DIR
+    root = repo_root()
+    ensure_uniffi_built(root, 'windows')
+    windows_root = root / WINDOWS_DIR
     dotnet = require_tool('dotnet')
     results = windows_root / RESULTS
     shutil.rmtree(results, ignore_errors=True)
@@ -127,7 +132,9 @@ def publish_command(
     """Publish win-x64 and win-arm64 MSIX packages (self-contained Windows App SDK)."""
     if sys.platform != 'win32':
         fail('Publishing the WinUI app needs Windows.')
-    windows_root = repo_root() / WINDOWS_DIR
+    root = repo_root()
+    ensure_uniffi_built(root, 'windows')
+    windows_root = root / WINDOWS_DIR
     dotnet = require_tool('dotnet')
     ci_env = {**os.environ, 'CI': 'true'}
     run((dotnet, 'restore', SOLUTION, '--nologo'), cwd=windows_root, env=ci_env)

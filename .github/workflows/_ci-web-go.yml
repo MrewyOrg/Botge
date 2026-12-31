@@ -75,6 +75,31 @@ jobs:
           fi
           npx commitlint --from="$BASE_SHA" --to="$HEAD_SHA" --verbose
 
+      - name: Set up Python for client WASM build and control tests
+        if: >-
+          inputs.run-static || inputs.run-markup || inputs.run-extension-markup ||
+          inputs.run-ts-coverage
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Rust for client WASM build
+        if: >-
+          inputs.run-static || inputs.run-markup || inputs.run-extension-markup ||
+          inputs.run-ts-coverage
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: wasm
+          cache-paths: target/wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown
+          tools: wasm-bindgen-cli
+
+      - name: Build WebAssembly client core
+        if: >-
+          inputs.run-static || inputs.run-markup || inputs.run-extension-markup ||
+          inputs.run-ts-coverage
+        run: .venv/bin/botge-dev client build-wasm
+
       - name: Types, lint, and unused code
         if: inputs.run-static
         run: npm run check:static
@@ -92,12 +117,6 @@ jobs:
       - name: Validate Chrome extension HTML and SCSS
         if: inputs.run-extension-markup
         run: npm run check:markup -w extension
-
-      - name: Set up Python for control backup tests
-        if: inputs.run-ts-coverage
-        uses: $/.github/actions/python-setup
-        with:
-          no-dev: 'true'
 
       - name: Test TypeScript and enforce coverage
         if: inputs.run-ts-coverage
@@ -133,8 +152,17 @@ jobs:
         with:
           no-dev: 'true'
 
-      - name: Install dependencies and stage the production Activity
+      - name: Set up Rust for client WASM build
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: wasm
+          cache-paths: target/wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown
+          tools: wasm-bindgen-cli
+
+      - name: Build WebAssembly client core, install npm deps, and stage the production Activity
         run: |
+          .venv/bin/botge-dev client build-wasm
           npm ci --prefer-offline --no-audit
           .venv/bin/botge-dev activity stage
 

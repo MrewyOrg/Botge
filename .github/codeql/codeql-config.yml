@@ -6,6 +6,8 @@ name: Botge source analysis
 
 paths-ignore:
   - target
+  - tools/uniffi-bindgen/target
+  - crates/botge-client-wasm/pkg
   - '**/node_modules'
   - activity/dist
   - activity/server/internal/site/dist

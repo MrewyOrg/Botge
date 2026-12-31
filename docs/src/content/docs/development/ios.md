@@ -12,21 +12,22 @@ deployment over `/app/v1` when `BOTGE_APP_API=true`.
 
 ## Layout
 
-| Path                 | Contents                                                |
-| -------------------- | ------------------------------------------------------- |
-| `project.yml`        | XcodeGen specification (`Botge.xcodeproj` is generated) |
-| `Config/`            | Shared build settings and `Botge.local.xcconfig`        |
-| `Botge/`             | App target: screens, app model, assets, `Info.plist`    |
-| `BotgeKit/`          | Framework: Discord PKCE login, API client, preferences  |
-| `BotgeLiveActivity/` | Widget extension for the Guess Live Activity            |
-| `BotgeMac/`          | macOS-only files: sidebar window, menu commands         |
-| `BotgeKitTests/`     | Swift Testing unit tests, including `LockdownTests`     |
-| `BotgeTests/`        | App unit tests (ViewInspector)                          |
-| `BotgeUITests/`      | XCUITest flows against offline fixture data             |
-| `BotgeMacTests/`     | macOS window tests that draw each screen with fixtures  |
-| `BotgeMacUITests/`   | XCUITest flows for the Mac window, menus, lock, login   |
-| `TestPlans/`         | Default, Lockdown Mode and macOS test plans             |
-| `Tools/`             | Pinned XcodeGen, SwiftFormat, and SwiftLint             |
+| Path                 | Contents                                                                |
+| -------------------- | ----------------------------------------------------------------------- |
+| `project.yml`        | XcodeGen specification (`Botge.xcodeproj` is generated)                 |
+| `Config/`            | Shared build settings and `Botge.local.xcconfig`                        |
+| `Botge/`             | App target: screens, app model, assets, `Info.plist`                    |
+| `BotgeKit/`          | Framework: Discord PKCE login, API client, preferences                  |
+| `BotgeClientFFI/`    | Local Swift package wrapping gitignored UniFFI bindings and XCFramework |
+| `BotgeLiveActivity/` | Widget extension for the Guess Live Activity                            |
+| `BotgeMac/`          | macOS-only files: sidebar window, menu commands                         |
+| `BotgeKitTests/`     | Swift Testing unit tests, including `LockdownTests`                     |
+| `BotgeTests/`        | App unit tests (ViewInspector)                                          |
+| `BotgeUITests/`      | XCUITest flows against offline fixture data                             |
+| `BotgeMacTests/`     | macOS window tests that draw each screen with fixtures                  |
+| `BotgeMacUITests/`   | XCUITest flows for the Mac window, menus, lock, login                   |
+| `TestPlans/`         | Default, Lockdown Mode and macOS test plans                             |
+| `Tools/`             | Pinned XcodeGen, SwiftFormat, and SwiftLint                             |
 
 ## First run (Xcode 27)
 

@@ -39,6 +39,10 @@ flowchart TB
   orbital["botge-orbital (Three-body LogH client)"]
   domain["botge-domain (records, IDs, rules)"]
   control["botge-control (standalone VM control plane)"]
+  clientCore["botge-client-core (verified /app/v1, OAuth, Guess & sync core)"]
+  clientWasm["botge-client-wasm (wasm-bindgen for Activity & Extension)"]
+  clientUniffi["botge-client-uniffi (UniFFI for Swift, Kotlin & C#)"]
+  tui["botge-tui (standalone terminal client)"]
 
   bot -. wires .-> adapters
   discord -->|GuildAccess| app
@@ -59,6 +63,9 @@ flowchart TB
   analysis --> domain
   robotics --> domain
   orbital --> domain
+  clientWasm --> clientCore
+  clientUniffi --> clientCore
+  tui --> clientCore
 ```
 
 Adapters never open `redb`, `botge-emotes` never reads storage, and Discord and Activity stay

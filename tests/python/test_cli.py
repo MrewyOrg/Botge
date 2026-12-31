@@ -26,6 +26,7 @@ from botge_dev.cli import app as root_app
         ('activity', '--help'),
         ('docs', '--help'),
         ('web', '--help'),
+        ('client', '--help'),
         ('proofs', '--help'),
         ('quantum', '--help'),
         ('quality', '--help'),

@@ -153,6 +153,25 @@ jobs:
           arch: ${{ matrix.arch }}
           cache-verify-workflow: .github/workflows/_release-build.yml*
 
+      - name: Set up Python
+        if: ${{ !startsWith(matrix.id, 'bot-') }}
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Rust for Activity WASM bindings
+        if: matrix.id == 'activity-amd64'
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: wasm
+          cache-paths: target/wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown
+          tools: wasm-bindgen-cli
+
+      - name: Build Activity WASM bindings
+        if: matrix.id == 'activity-amd64'
+        run: .venv/bin/botge-dev client build-wasm
+
       - name: Build a local OCI candidate with its SBOM
         env:
           BUILDER_NAME: ${{ steps.builder.outputs.builder-name }}
@@ -228,12 +247,6 @@ jobs:
         run: |
           docker run --rm --pull=never --network=none --entrypoint /app/botge \
             "$SMOKE_IMAGE" --version | grep -E '^Botge [0-9]+[.][0-9]+[.][0-9]+'
-
-      - name: Set up Python
-        if: ${{ !startsWith(matrix.id, 'bot-') }}
-        uses: $/.github/actions/python-setup
-        with:
-          no-dev: 'true'
 
       - name: Smoke-test the science sidecar
         if: matrix.id != 'activity-amd64' && !startsWith(matrix.id, 'bot-')

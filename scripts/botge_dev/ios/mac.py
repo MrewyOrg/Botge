@@ -7,6 +7,7 @@ from typing import Annotated
 
 import cyclopts
 
+from botge_dev.client.bindings import ensure_uniffi_built
 from botge_dev.core.console import fail
 from botge_dev.core.paths import repo_root
 from botge_dev.core.process import require_tool, run
@@ -37,7 +38,9 @@ def _xcodebuild_args(action: str, *extra: str) -> tuple[str, ...]:
 
 
 def _generate() -> Path:
-    ios_dir = repo_root() / 'ios'
+    root = repo_root()
+    ensure_uniffi_built(root, 'apple')
+    ios_dir = root / 'ios'
     xcodegen = ios_dir / 'Tools' / 'bin' / 'xcodegen'
     if not xcodegen.is_file():
         fail(f'Missing {xcodegen}; run botge-dev ios setup.')

@@ -154,3 +154,34 @@ jobs:
 
       - name: Check Rust feature combinations and unused dependencies
         run: .venv/bin/botge-dev rust dependencies
+
+  bindings:
+    name: Client WASM and UniFFI bindings
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: $/.github/actions/python-setup
+        with:
+          no-dev: 'true'
+
+      - name: Set up Rust for client bindings
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: client-bindings
+          cache-paths: |
+            target/wasm32-unknown-unknown
+            target/release
+            tools/uniffi-bindgen/target/release
+          targets: wasm32-unknown-unknown
+          tools: wasm-bindgen-cli uniffi-bindgen-cs
+
+      - name: Smoke-generate WASM and UniFFI bindings
+        run: |
+          .venv/bin/botge-dev client build-wasm
+          .venv/bin/botge-dev client build-uniffi --target jvm --target apple --target dotnet --bindings-only

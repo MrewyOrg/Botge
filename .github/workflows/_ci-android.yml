@@ -30,10 +30,21 @@ jobs:
         with:
           no-dev: 'true'
 
+      - name: Set up Rust for Kotlin UniFFI bindings
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: uniffi-linux
+          cache-paths: |
+            target/release
+            tools/uniffi-bindgen/target/release
+
       - name: Set up Android build
         uses: $/.github/actions/android-setup
         with:
           robolectric: 'true'
+
+      - name: Build Kotlin UniFFI bindings and host library
+        run: .venv/bin/botge-dev client build-uniffi --target jvm
 
       - name: Lint, test, enforce coverage and build release
         run: .venv/bin/botge-dev android ci
@@ -77,8 +88,22 @@ jobs:
         with:
           no-dev: 'true'
 
+      - name: Set up Rust for Android UniFFI bindings
+        uses: $/.github/actions/rust-setup
+        with:
+          cache-name: uniffi-android
+          cache-paths: |
+            target/release
+            target/aarch64-linux-android
+            target/x86_64-linux-android
+            tools/uniffi-bindgen/target/release
+          targets: aarch64-linux-android x86_64-linux-android
+
       - name: Set up Android build
         uses: $/.github/actions/android-setup
+
+      - name: Build Android UniFFI bindings and native libraries
+        run: .venv/bin/botge-dev client build-uniffi --target android
 
       - name: Enable KVM
         run: |

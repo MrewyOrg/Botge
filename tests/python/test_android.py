@@ -22,10 +22,12 @@ def _tasks_for(
     expected = 'gradlew.bat' if platform == 'win32' else 'gradlew'
     with (
         patch.object(checks, 'repo_root', return_value=root),
+        patch.object(checks, 'ensure_uniffi_built') as ensure_uniffi,
         patch.object(checks.sys, 'platform', platform),
         patch.object(checks, 'run', return_value=CommandResult(0, '', '')) as run,
     ):
         command(**kwargs)  # type: ignore[operator]
+    assert ensure_uniffi.called
     args = run.call_args
     assert args.kwargs['cwd'] == root / 'android'
     gradlew, console, *tasks = args.args[0]

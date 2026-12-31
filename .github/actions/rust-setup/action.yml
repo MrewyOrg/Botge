@@ -14,9 +14,14 @@ inputs:
     description: Comma-separated rustup components added to the minimal profile.
     required: false
     default: ''
+  targets:
+    description: Space-separated rustup targets to add to the installed toolchain.
+    required: false
+    default: ''
   tools:
     description: >-
-      Space-separated test tools to provide: cargo-llvm-cov, cargo-hack, cargo-udeps, ffmpeg.
+      Space-separated test tools to provide: cargo-llvm-cov, cargo-hack, cargo-udeps, ffmpeg,
+      wasm-bindgen-cli, uniffi-bindgen-cs.
     required: false
     default: ''
   save:
@@ -68,7 +73,7 @@ runs:
         key: >-
           rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{
           hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.toml', 'crates/**/Cargo.toml',
-          'Cargo.lock') }}
+          'Cargo.lock', 'tools/uniffi-bindgen/Cargo.toml', 'tools/uniffi-bindgen/Cargo.lock') }}
         restore-keys: |
           rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
 
@@ -84,7 +89,7 @@ runs:
         key: >-
           rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{
           hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.toml', 'crates/**/Cargo.toml',
-          'Cargo.lock') }}
+          'Cargo.lock', 'tools/uniffi-bindgen/Cargo.toml', 'tools/uniffi-bindgen/Cargo.lock') }}
         restore-keys: |
           rust-${{ inputs.cache-name }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
 
@@ -92,6 +97,7 @@ runs:
       shell: bash
       env:
         COMPONENTS: ${{ inputs.components }}
+        TARGETS: ${{ inputs.targets }}
       run: |
         toolchain=$(sed -n "s/^channel = '\(.*\)'$/\1/p" rust-toolchain.toml)
         test -n "$toolchain"
@@ -103,6 +109,10 @@ runs:
           set -- "$@" --component "$COMPONENTS"
         fi
         "$@"
+        if [ -n "$TARGETS" ]; then
+          read -r -a target_list <<< "$TARGETS"
+          rustup target add "${target_list[@]}"
+        fi
         cargo --version
 
     # The single place these versions are pinned; they also key the tool cache.
@@ -114,6 +124,8 @@ runs:
           printf '%s\n' 'CARGO_LLVM_COV_VERSION=0.9.3'
           printf '%s\n' 'CARGO_HACK_VERSION=0.6.47'
           printf '%s\n' 'CARGO_UDEPS_VERSION=0.1.61'
+          printf '%s\n' 'WASM_BINDGEN_CLI_VERSION=0.2.132'
+          printf '%s\n' 'UNIFFI_BINDGEN_CS_TAG=v0.12.0+v0.32.0'
         } >> "$GITHUB_ENV"
 
     # Only the requested tools are cached together, so jobs with different tool sets never mix.
@@ -126,7 +138,8 @@ runs:
         key: >-
           rust-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml',
           'scripts/botge_dev/rust/ffmpeg.py') }}-${{ inputs.tools }}-${{ env.CARGO_LLVM_COV_VERSION
-          }}-${{ env.CARGO_HACK_VERSION }}-${{ env.CARGO_UDEPS_VERSION }}
+          }}-${{ env.CARGO_HACK_VERSION }}-${{ env.CARGO_UDEPS_VERSION }}-${{
+          env.WASM_BINDGEN_CLI_VERSION }}-${{ env.UNIFFI_BINDGEN_CS_TAG }}
 
     - name: Restore pinned Rust test tools
       if: inputs.tools != '' && steps.mode.outputs.save != 'true'
@@ -137,7 +150,8 @@ runs:
         key: >-
           rust-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml',
           'scripts/botge_dev/rust/ffmpeg.py') }}-${{ inputs.tools }}-${{ env.CARGO_LLVM_COV_VERSION
-          }}-${{ env.CARGO_HACK_VERSION }}-${{ env.CARGO_UDEPS_VERSION }}
+          }}-${{ env.CARGO_HACK_VERSION }}-${{ env.CARGO_UDEPS_VERSION }}-${{
+          env.WASM_BINDGEN_CLI_VERSION }}-${{ env.UNIFFI_BINDGEN_CS_TAG }}
 
     - name: Install pinned Rust test tools
       if: >-
@@ -153,6 +167,13 @@ runs:
             cargo-llvm-cov) version=$CARGO_LLVM_COV_VERSION ;;
             cargo-hack) version=$CARGO_HACK_VERSION ;;
             cargo-udeps) version=$CARGO_UDEPS_VERSION ;;
+            wasm-bindgen-cli) version=$WASM_BINDGEN_CLI_VERSION ;;
+            uniffi-bindgen-cs)
+              cargo install --locked --root "$root" \
+                --git https://github.com/NordSecurity/uniffi-bindgen-cs \
+                --tag "$UNIFFI_BINDGEN_CS_TAG"
+              continue
+              ;;
             ffmpeg)
               .venv/bin/botge-dev rust install-ffmpeg "$root/bin"
               continue

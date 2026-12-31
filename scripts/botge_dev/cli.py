@@ -48,6 +48,11 @@ app.command(
     help='Web, TypeScript, and Vitest checks via npm.',
 )
 app.command(
+    'botge_dev.client.app:app',
+    name='client',
+    help='Cross-client WASM/UniFFI binding generation and parity tests.',
+)
+app.command(
     'botge_dev.proofs.app:app',
     name='proofs',
     help='Formal verification checks (Lean, SymPy/Z3, certificates, TeX).',
