@@ -40,7 +40,12 @@ def specJson : String :=
   "    \"BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge\",\n" ++
   "    \"BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz\",\n" ++
   "    \"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities\",\n" ++
-  "    \"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge\"\n" ++
+  "    \"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge\",\n" ++
+  "    \"BotgeAnalysis2Lean.Kahler.thm_curved_hodge_riemann\",\n" ++
+  "    \"BotgeAnalysis2Lean.Frontiers.thm_curved_bochner_rigidity\",\n" ++
+  "    \"BotgeAnalysis2Lean.Frontiers.thm_heat_mckean_singer\",\n" ++
+  "    \"BotgeAnalysis2Lean.Frontiers.thm_witten_twisted_hodge\",\n" ++
+  "    \"BotgeAnalysis2Lean.Frontiers.thm_akm_kato_dirac\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:hilbert-complex-closed\", \"lean\": " ++
@@ -90,7 +95,17 @@ def specJson : String :=
   "    {\"tex\": \"thm:curved-kahler-identities\", \"lean\": " ++
     "\"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities\"},\n" ++
   "    {\"tex\": \"thm:curved-kahler-hodge\", \"lean\": " ++
-    "\"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge\"}\n" ++
+    "\"BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge\"},\n" ++
+  "    {\"tex\": \"thm:curved-hodge-riemann\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Kahler.thm_curved_hodge_riemann\"},\n" ++
+  "    {\"tex\": \"thm:curved-bochner-rigidity\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Frontiers.thm_curved_bochner_rigidity\"},\n" ++
+  "    {\"tex\": \"thm:heat-mckean-singer\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Frontiers.thm_heat_mckean_singer\"},\n" ++
+  "    {\"tex\": \"thm:witten-twisted-hodge\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Frontiers.thm_witten_twisted_hodge\"},\n" ++
+  "    {\"tex\": \"thm:akm-kato-dirac\", \"lean\": " ++
+    "\"BotgeAnalysis2Lean.Frontiers.thm_akm_kato_dirac\"}\n" ++
   "  ]\n" ++
   "}\n"
 

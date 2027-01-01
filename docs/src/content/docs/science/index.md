@@ -35,9 +35,11 @@ interval/exhaustive certificate proofs:
   hybrid `X25519` + `ML-KEM-768` and `Ed25519` + `ML-DSA-65` Rust cryptography (`crates/botge-pqc`),
   with **no slash command and no Python sidecar**.
 - **[Analysis Book Two: Hodge–Dirac & de Rham](/Botge/science/analysis2/)**: Pure-abstraction Lean
-  4 + Mathlib formalization of modern Hodge–Dirac theory, Hilbert complexes, de Rham cohomology, and
-  complex/Kähler Hodge theory on `𝕋ⁿ`, with **no slash command, no Python sidecar, no Rust crate,
-  and no numerical certificates**.
+  4 + Mathlib formalization of modern Hodge–Dirac theory, Hilbert complexes, de Rham and curved
+  Kähler Hodge theory (with Hodge–Riemann relations), and Part V frontiers (Bochner rigidity, heat
+  semigroups/McKean–Singer, Witten deformation/twisted `U(1)` Hodge, and AKM bisectorial/periodic
+  Kato square root) on `𝕋ⁿ`, with **no slash command, no Python sidecar, no Rust crate, and no
+  numerical certificates**.
 - **[Analysis Book Three: Harmonic Analysis & Paradifferential](/Botge/science/analysis3/)**:
   Pure-abstraction Lean 4 + Mathlib formalization of Littlewood–Paley theory, Besov and
   Triebel–Lizorkin spaces, Bony paradifferential calculus, and Part V frontiers (matrix elliptic
@@ -62,7 +64,7 @@ outcome.
 | Quantum3  | None (pure Lean + TeX)    | `BotgeQuantum3Lean`  | 16 (I–IV)  | Lean 4, TeX          |
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 23 (I–II)  | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
-| Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 21 (0–IV)  | Lean 4, TeX          |
+| Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 26 (0–V)   | Lean 4, TeX          |
 | Analysis3 | None (pure Lean + TeX)    | `BotgeAnalysis3Lean` | 26 (0–V)   | Lean 4, TeX          |
 | Theorem   | None (pure Lean + TeX)    | `BotgeTheoremLean`   | 5 (thm)    | Lean 4, TeX          |
 | Robotics  | `/robot-emote` MuJoCo     | `BotgeRoboticsLean`  | 14         | SymPy/Z3, mpmath     |

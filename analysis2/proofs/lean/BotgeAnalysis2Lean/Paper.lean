@@ -24,11 +24,16 @@ public import BotgeAnalysis2Lean.Curved.SmoothMetric
 public import BotgeAnalysis2Lean.Kahler.Dolbeault
 public import BotgeAnalysis2Lean.Kahler.CurvedKahlerIdentities
 public import BotgeAnalysis2Lean.Kahler.CurvedKahler
+public import BotgeAnalysis2Lean.Kahler.HodgeRiemann
+public import BotgeAnalysis2Lean.Frontiers.BochnerRigidity
+public import BotgeAnalysis2Lean.Frontiers.McKeanSinger
+public import BotgeAnalysis2Lean.Frontiers.TwistedHodge
+public import BotgeAnalysis2Lean.Frontiers.PeriodicKatoSqrt
 
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-analysis2.tex`)
 
-Thin theorem aliases mapping each of the 21 capstone theorems in `BotgeAnalysis2Lean` to its
+Thin theorem aliases mapping each of the 26 capstone theorems in `BotgeAnalysis2Lean` to its
 canonical `\label{...}` in `analysis2/docs/botge-analysis2.tex` (matching
 `BotgeAnalysis2Lean.AuditAxioms.texLabels`).
 -/
@@ -132,6 +137,26 @@ alias thm_curved_kahler_identities :=
 /-- Label `thm:curved-kahler-hodge` (Theorem 4.4). -/
 alias thm_curved_kahler_hodge :=
   BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge
+
+/-- Label `thm:curved-hodge-riemann` (Theorem 4.5). -/
+alias thm_curved_hodge_riemann :=
+  BotgeAnalysis2Lean.Kahler.thm_curved_hodge_riemann
+
+/-- Label `thm:curved-bochner-rigidity` (Theorem 5.1). -/
+alias thm_curved_bochner_rigidity :=
+  BotgeAnalysis2Lean.Frontiers.thm_curved_bochner_rigidity
+
+/-- Label `thm:heat-mckean-singer` (Theorem 5.2). -/
+alias thm_heat_mckean_singer :=
+  BotgeAnalysis2Lean.Frontiers.thm_heat_mckean_singer
+
+/-- Label `thm:witten-twisted-hodge` (Theorem 5.3). -/
+alias thm_witten_twisted_hodge :=
+  BotgeAnalysis2Lean.Frontiers.thm_witten_twisted_hodge
+
+/-- Label `thm:akm-kato-dirac` (Theorem 5.4). -/
+alias thm_akm_kato_dirac :=
+  BotgeAnalysis2Lean.Frontiers.thm_akm_kato_dirac
 
 end
 

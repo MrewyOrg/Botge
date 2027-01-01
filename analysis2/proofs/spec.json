@@ -24,7 +24,12 @@
     "BotgeAnalysis2Lean.Kahler.thm_flat_dolbeault_hodge",
     "BotgeAnalysis2Lean.Kahler.thm_flat_hard_lefschetz",
     "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_identities",
-    "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge"
+    "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge",
+    "BotgeAnalysis2Lean.Kahler.thm_curved_hodge_riemann",
+    "BotgeAnalysis2Lean.Frontiers.thm_curved_bochner_rigidity",
+    "BotgeAnalysis2Lean.Frontiers.thm_heat_mckean_singer",
+    "BotgeAnalysis2Lean.Frontiers.thm_witten_twisted_hodge",
+    "BotgeAnalysis2Lean.Frontiers.thm_akm_kato_dirac"
   ],
   "theorems": [
     {
@@ -116,6 +121,23 @@
     {
       "tex": "thm:curved-kahler-hodge",
       "lean": "BotgeAnalysis2Lean.Kahler.thm_curved_kahler_hodge"
-    }
+    },
+    {
+      "tex": "thm:curved-hodge-riemann",
+      "lean": "BotgeAnalysis2Lean.Kahler.thm_curved_hodge_riemann"
+    },
+    {
+      "tex": "thm:curved-bochner-rigidity",
+      "lean": "BotgeAnalysis2Lean.Frontiers.thm_curved_bochner_rigidity"
+    },
+    {
+      "tex": "thm:heat-mckean-singer",
+      "lean": "BotgeAnalysis2Lean.Frontiers.thm_heat_mckean_singer"
+    },
+    {
+      "tex": "thm:witten-twisted-hodge",
+      "lean": "BotgeAnalysis2Lean.Frontiers.thm_witten_twisted_hodge"
+    },
+    { "tex": "thm:akm-kato-dirac", "lean": "BotgeAnalysis2Lean.Frontiers.thm_akm_kato_dirac" }
   ]
 }

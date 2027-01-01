@@ -14,11 +14,12 @@
   pdfauthor={The Botge Project},%
   pdfsubject={Hilbert Complexes, Mixed Hodge-Laplace Equations, Hodge-Dirac Spectral Calculus, %
     Finite Element Exterior Calculus, Discrete Torus Bridge, Rough/Lipschitz/Smooth Curved Hodge %
-    Theory, Complex and Kahler Hodge Theory on the n-Torus},%
+    Theory, Kahler Hodge Theory, Hodge-Riemann Bilinear Relations, Bochner Rigidity, Heat %
+    Semigroups, Witten Deformation, Twisted Hodge Theory, and Periodic Kato Square Root},%
   pdfkeywords={Hodge theory, Hodge-Dirac operator, Hilbert complex, FEEC, de Rham cohomology, %
     Sobolev spaces, Rellich-Kondrachov, Garding inequality, Gaffney inequality, elliptic regularity, %
-    Kahler Hodge theory, Dolbeault cohomology, Hard Lefschetz, Serre duality, formal verification, %
-    Lean 4}%
+    Kahler Hodge theory, Hodge-Riemann relations, Bochner rigidity, McKean-Singer, Witten %
+    deformation, twisted cohomology, Kato square root, bisectorial calculus, Lean 4}%
 }
 
 \newcommand{\N}{\mathbb{N}}
@@ -68,8 +69,17 @@ forms, an exact smooth curved Hodge decomposition, and the canonical de~Rham iso
 Part~IV equips the even-dimensional torus \( (\T^{2m}, J_0) \) with its standard complex
 structure and develops both flat and curved K\"ahler Hodge theory: Dolbeault Hodge
 decomposition, Hodge symmetry, Serre duality, \( \mathfrak{sl}_2(\C) \) Hard Lefschetz and
-primitive decomposition, the \( \partial\bar{\partial} \)-lemma, and the full curved K\"ahler
-identities and Hodge theory for any smooth periodic Hermitian K\"ahler metric~\( g \).
+primitive decomposition, the \( \partial\bar{\partial} \)-lemma, the full curved K\"ahler
+identities and Hodge theory for any smooth periodic Hermitian K\"ahler metric~\( g \), and the
+curved Hodge\textendash{}Riemann bilinear relations and Hodge Index Theorem.
+Part~V extends the ladder to geometric, spectral, and non-self-adjoint frontiers: the
+Levi-Civita connection, curved Bochner\textendash{}Weitzenb\"ock identity, and Bochner flatness
+rigidity of \( (\T^n, g) \); the curved Hodge heat semigroup, G\r{a}rding\textendash{}Rayleigh
+Weyl bound, McKean\textendash{}Singer supertrace, flat Jacobi theta asymptotic, and spectral zeta
+convergence; Witten deformation localization, twisted \( U(1) \) holonomy Bochner vanishing
+dichotomy, and Chern curvature \( \partial\bar{\partial} \)-exactness; and the abstract AKM
+bisectorial perturbed Hodge\textendash{}Dirac calculus culminating in the periodic Kato
+square-root theorem for real non-symmetric \( W^{1,\infty}(\T^n; M_n(\R)) \) elliptic matrices.
 \end{abstract}
 
 \section*{Introduction and Architecture}
@@ -100,8 +110,8 @@ Modern work reframed these results around three pillars:
 \end{enumerate}
 
 Book~Two (\texttt{analysis2/}) formalizes all three pillars completely from first principles.
-Figure~\ref{fig:dep-dag} depicts the dependency structure across the five layers of
-\texttt{BotgeAnalysis2Lean}, comprising 21 capstone theorems registered in
+Figure~\ref{fig:dep-dag} depicts the dependency structure across the six layers of
+\texttt{BotgeAnalysis2Lean}, comprising 26 capstone theorems registered in
 \texttt{BotgeAnalysis2Lean.Paper} and audited with \texttt{trustLevel:=0} by
 \texttt{audit\_axioms}.
 
@@ -130,8 +140,9 @@ Figure~\ref{fig:dep-dag} depicts the dependency structure across the five layers
   \node[box] (bridge) at (0, -4.2) {\textbf{DFT Bridge}\\Rescaled \( \Z_N^n \to \T^n \),\\\( O(N^{-2}) \) Green's (Thm~\ref{thm:rescaled-dft-bridge})};
   \node[box] (flatK) at (5.1, -4.2) {\textbf{Part~IVa: Flat K\"ahler}\\Dolbeault, Serre, \( \mathfrak{sl}_2(\C) \)\\(Thms~\ref{thm:flat-dolbeault-hodge}\textendash{}\ref{thm:flat-hard-lefschetz})};
   \node[box] (tierB) at (10.2, -4.2) {\textbf{Tier~B: Lip \( W^{1,\infty} \)}\\G\r{a}rding, Gaffney,\\curved FEEC (Thms~\ref{thm:lipschitz-garding-gaffney-spectrum}\textendash{}\ref{thm:curved-feec-fourier-galerkin})};
-  \node[box] (curvK) at (5.1, -6.3) {\textbf{Part~IVb: Curved K\"ahler}\\Identities, Serre, \( \partial\bar{\partial} \)\\(Thms~\ref{thm:curved-kahler-identities}\textendash{}\ref{thm:curved-kahler-hodge})};
+  \node[box] (curvK) at (5.1, -6.3) {\textbf{Part~IVb: Curved K\"ahler}\\Identities, Serre, HR,\\Index (Thms~\ref{thm:curved-kahler-identities}\textendash{}\ref{thm:curved-hodge-riemann})};
   \node[box] (tierC) at (10.2, -6.3) {\textbf{Tier~C: Smooth \( C^\infty \)}\\All-order bootstrap,\\smooth Hodge (Thm~\ref{thm:smooth-curved-hodge})};
+  \node[box] (front) at (5.1, -8.4) {\textbf{Part~V: Frontiers}\\Bochner, heat, Witten,\\AKM/Kato (Thms~\ref{thm:curved-bochner-rigidity}\textendash{}\ref{thm:akm-kato-dirac})};
 
   \draw[arr] (core) -- (disc);
   \draw[arr] (core) -- (flat);
@@ -144,10 +155,14 @@ Figure~\ref{fig:dep-dag} depicts the dependency structure across the five layers
   \draw[arr] (tierB) -- (tierC);
   \draw[arr] (flatK) -- (curvK);
   \draw[arr] (tierC) -- (curvK);
+  \draw[arr] (curvK) -- (front);
+  \draw[arr] (tierC) -- (front);
+  \draw[arr] (tierB) -- (front);
 \end{tikzpicture}
-\caption{Dependency graph of the five formalization layers in \texttt{BotgeAnalysis2Lean}.
-Every arrow represents a verified module dependency from abstract functional analysis to
-smooth curved Riemannian and K\"ahler Hodge theory on \( \T^n \).}\label{fig:dep-dag}
+\caption{Dependency graph of the six formalization layers in \texttt{BotgeAnalysis2Lean}.
+Every arrow represents a verified module dependency from abstract functional analysis through
+curved Riemannian and K\"ahler Hodge theory to the Part~V geometric, spectral, and
+non-self-adjoint frontiers on \( \T^n \).}\label{fig:dep-dag}
 \end{figure}
 
 \section{Abstract Hilbert Complexes, Hodge\textendash{}Dirac, and FEEC}
@@ -1023,12 +1038,272 @@ proves the curved \( \partial\bar{\partial} \)-lemma via the curved K\"ahler
 anticommutation relations.
 \end{proof}
 
+\begin{theorem}[Curved Hodge\textendash{}Riemann Bilinear Relations and Hodge Index]\label{thm:curved-hodge-riemann}
+Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \) with
+K\"ahler form \( \omega_g \) and Lefschetz operator \( L_g = \omega_g \wedge \cdot \).
+For \( k \le m \) and \( p + q = k \), let \( P_g^{p,q} = \mathfrak{H}^{p,q}_g \cap
+\ker(\Lambda_g) \) denote the primitive harmonic \( (p,q) \)-space, and define the
+Hodge\textendash{}Riemann sesquilinear pairing on degree-\( k \) forms by
+\[
+  Q_g(\alpha, \beta) = {(-1)}^{k(k-1)/2} i^{p-q}
+    \int_{\T^{2m}} \overline{\alpha} \wedge \beta \wedge L_g^{m-k}.
+\]
+Then:
+\begin{enumerate}
+  \item \emph{Pointwise Weil identity}: for every primitive \( (p,q) \)-form \( \alpha \)
+        with \( p + q = k \le m \),
+        \( \star_g \alpha = {(-1)}^{k(k+1)/2} i^{p-q} \frac{L_g^{m-k} \alpha}{(m-k)!} \).
+  \item \emph{Curved Hodge\textendash{}Riemann positivity}: \( Q_g \) is strictly positive
+        definite on \( P_g^{p,q} \) and vanishes between distinct primitive bidegrees and
+        distinct Lefschetz components \( L_g^r P_g^{k-2r} \).
+  \item \emph{Hodge Index Theorem}: on \( \mathfrak{H}^{1,1}_g \) (and in general via the
+        alternating primitive Lefschetz decomposition), the signature of the real
+        intersection pairing is given by the alternating sum of primitive Hodge numbers
+        \( \sum_{p,q,r} {(-1)}^{p+r} \dim_\C P_g^{p,q} \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Diagonalizing the Hermitian metric \( g(x) \) at each point reduces the Weil identity to
+the standard flat complex exterior calculation (module \texttt{Kahler.HodgeRiemannPointwise}).
+Because the curved Green's operator and harmonic projection preserve bidegree and commute
+with \( L_g \) and \( \Lambda_g \) (\Cref{thm:curved-kahler-identities}), the integrated
+pairing \( Q_g(\alpha, \alpha) \) equals \( (m-k)!\,\norm{\alpha}_{L^2_g}^2 \) on
+\( P_g^{p,q} \), yielding strict positivity, orthogonality of the Lefschetz decomposition,
+and the metric-independent Hodge Index signature (\texttt{Kahler.HodgeRiemannSmooth} and
+\texttt{Kahler.HodgeRiemann}).
+\end{proof}
+
+\clearpage
+\section{Geometric, Spectral, and Non-Self-Adjoint Frontiers}
+\sectionmark{Geometric, Spectral, and Kato Frontiers}
+
+Part~V extends the curved Riemannian and K\"ahler Hodge foundation across four major
+frontiers of modern geometric analysis, spectral theory, and harmonic analysis.
+
+\begin{theorem}[Curved Bochner\textendash{}Weitzenb\"ock Identity and Flatness Rigidity~\cite{Bochner1946}]\label{thm:curved-bochner-rigidity}
+Let \( g \) be a smooth periodic Riemannian metric on \( \T^n \), with Levi-Civita
+connection \( \nabla^g \), Riemann curvature tensor \( R_g \), and Ricci tensor
+\( \operatorname{Ric}_g \). Then:
+\begin{enumerate}
+  \item \emph{Levi-Civita uniqueness}: \( \nabla^g \) is the unique torsion-free,
+        metric-compatible affine connection on \( \T^n \), given in periodic coordinates
+        by the Christoffel symbols \( \Gamma^k_{ij}(g) \).
+  \item \emph{Curved Bochner\textendash{}Weitzenb\"ock identity on \( 1 \)-forms}:
+        for every smooth periodic \( 1 \)-form \( \omega \),
+        \[
+          \Delta_g \omega = {(\nabla^g)}^{*} \nabla^g \omega + \operatorname{Ric}_g(\omega^{\sharp}, \cdot),
+          \qquad
+          \norm{d\omega}_{L^2_g}^2 + \norm{d_g^{*}\omega}_{L^2_g}^2
+            = \norm{\nabla^g \omega}_{L^2_g}^2
+              + \int_{\T^n} \operatorname{Ric}_g(\omega^{\sharp}, \omega^{\sharp})\,d\mathrm{vol}_g.
+        \]
+  \item \emph{Bochner flatness rigidity of \( \T^n \)}: if \( \operatorname{Ric}_g \ge 0 \)
+        pointwise on \( \T^n \), then every harmonic \( 1 \)-form is \( \nabla^g \)-parallel
+        and \( \operatorname{Ric}_g \) vanishes identically along all harmonic directions.
+        Because \( \dim_\R \mathfrak{H}^1_g = b_1(\T^n) = n \), the metric \( g \) admits
+        a global \( \nabla^g \)-parallel frame and is therefore Riemann-flat (\( R_g \equiv 0 \)).
+  \item \emph{Positive-Ricci obstruction}: no smooth periodic Riemannian metric on \( \T^n \)
+        (\( n \ge 1 \)) can satisfy \( \operatorname{Ric}_g > 0 \) at every point (or even
+        \( \operatorname{Ric}_g \ge 0 \) everywhere with strict positivity at one point).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Coordinate computation of the Koszul formula constructs \( \nabla^g \) and establishes
+torsion-freeness, metric compatibility, and uniqueness (\texttt{Frontiers.LeviCivita}).
+Commuting two covariant derivatives produces the curvature term
+\( \operatorname{Ric}_g(\omega^{\sharp}, \cdot) \) in the pointwise and integrated
+Weitzenb\"ock identities (\texttt{Frontiers.BochnerWeitzenbock}). When
+\( \operatorname{Ric}_g \ge 0 \), every \( \omega \in \mathfrak{H}^1_g \) satisfies
+\( \nabla^g \omega = 0 \); since \( b_1(\T^n) = n \) by~\Cref{thm:smooth-curved-hodge},
+the harmonic \( 1 \)-forms form a global parallel coframe, forcing \( R_g \equiv 0 \)
+and obstructing strict positivity of \( \operatorname{Ric}_g \)
+(\texttt{Frontiers.BochnerRigidity}).
+\end{proof}
+
+\begin{theorem}[Curved Hodge Heat Semigroup, Weyl Bound, and McKean\textendash{}Singer Supertrace~\cite{McKeanSinger1967}]\label{thm:heat-mckean-singer}
+Let \( g \) be a Lipschitz periodic Riemannian metric on \( \T^n \), and for each degree
+\( k \in \{0, \dots, n\} \) let \( 0 \le \lambda_{k,0} \le \lambda_{k,1} \le \cdots \)
+be the discrete eigenvalues of \( \Delta_{g,k} \) with orthonormal eigenbasis
+\( \{\phi_{k,j}\} \) from~\Cref{thm:lipschitz-garding-gaffney-spectrum}. Define the
+heat semigroup \( e^{-t\Delta_{g,k}} \) for \( t > 0 \) via spectral multipliers
+\( e^{-t\lambda_{k,j}} \). Then:
+\begin{enumerate}
+  \item \emph{Semigroup and heat equation}: \( {(e^{-t\Delta_{g,k}})}_{t \ge 0} \) is a
+        strongly continuous self-adjoint contraction semigroup satisfying
+        \( e^{-(s+t)\Delta_{g,k}} = e^{-s\Delta_{g,k}} e^{-t\Delta_{g,k}} \),
+        \( \partial_t e^{-t\Delta_{g,k}} u = -\Delta_{g,k} e^{-t\Delta_{g,k}} u \) for
+        \( t > 0 \), and \( \lim_{t \to \infty} e^{-t\Delta_{g,k}} = P_{\mathfrak{H},g,k} \).
+  \item \emph{G\r{a}rding\textendash{}Rayleigh Weyl counting bound}: there exists
+        \( C_g > 0 \) such that the eigenvalue counting function obeys
+        \( N_{g,k}(\Lambda) = \operatorname{card}\lbrace j : \lambda_{k,j} \le \Lambda \rbrace \le C_g {(1 + \Lambda)}^{n/2} \)
+        for all \( \Lambda \ge 0 \).
+  \item \emph{Trace-class heat operator and McKean\textendash{}Singer supertrace}: for
+        every \( t > 0 \), \( \operatorname{Tr}(e^{-t\Delta_{g,k}}) = \sum_j e^{-t\lambda_{k,j}} < \infty \),
+        and the graded supertrace is strictly independent of \( t > 0 \):
+        \[
+          \operatorname{str}\bigl(e^{-t\Delta_g}\bigr)
+            = \sum_{k=0}^n {(-1)}^k \operatorname{Tr}\bigl(e^{-t\Delta_{g,k}}\bigr)
+            = \sum_{k=0}^n {(-1)}^k b_k(\T^n) = \chi(\T^n) = 0.
+        \]
+  \item \emph{Flat Jacobi theta asymptotic and spectral zeta convergence}: for the flat
+        metric \( g_0 \), Poisson summation yields the Minakshisundaram\textendash{}Pleijel
+        short-time limit
+        \[
+          \lim_{t \to 0^{+}} {(4\pi t)}^{n/2} \operatorname{Tr}(e^{-t\Delta_{g_0,k}})
+            = \binom{n}{k},
+        \]
+        and the nonzero spectral zeta series
+        \( \zeta_k(s) = \sum_{\lambda_{k,j} > 0} \lambda_{k,j}^{-s} \) converges absolutely
+        for all \( s \in \C \) with \( \operatorname{Re}(s) > n/2 \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+The spectral multiplier calculus of~\Cref{thm:hodge-dirac-spectral} constructs
+\( e^{-t\Delta_{g,k}} \) and verifies the semigroup law, smoothing, and long-time limit
+(\texttt{Frontiers.HeatSemigroup}). Comparing the curved Rayleigh quotient against the
+flat torus via the uniform metric equivalence and~\Cref{thm:lipschitz-garding-gaffney-spectrum}
+gives the Weyl bound \( N_{g,k}(\Lambda) \le C_g{(1+\Lambda)}^{n/2} \)
+(\texttt{Frontiers.MinMaxWeyl}). Summing by parts yields trace-class convergence, exact
+supersymmetric pairing of every positive eigenspace via \( d \) and \( d_g^{*} \) forces
+all nonzero contributions to cancel in the supertrace, and the flat heat trace factors
+into \( n \) copies of the one-dimensional Jacobi theta function
+(\texttt{Frontiers.McKeanSinger}).
+\end{proof}
+
+\begin{theorem}[Witten Deformation, Twisted \( U(1) \) Hodge, and Chern Exactness~\cite{Witten1982}]\label{thm:witten-twisted-hodge}
+Let \( f \in C^\infty(\T^n; \R) \), \( s \in \R \), let \( A = \sum_{j=1}^n A_j\,dx_j \)
+be a closed smooth periodic real \( 1 \)-form on \( \T^n \) with holonomy vector
+\( \alpha_j = \int_{\T^n} A_j(x)\,dx \), and let \( g \) be a smooth periodic Hermitian
+K\"ahler metric on \( (\T^{2m}, J_0) \). Define the Witten-deformed differential
+\( d_{sf} = e^{-sf} d e^{sf} = d + s\,df \wedge \cdot \) and the twisted \( U(1) \)
+differential \( d_A = d + i A \wedge \cdot \). Then:
+\begin{enumerate}
+  \item \emph{Witten Betti invariance}: \( e^{sf} \) intertwines \( d_{sf} \) with \( d \),
+        so \( \dim_\R H^k(\T^n, d_{sf}) = \binom{n}{k} \) for all \( 0 \le k \le n \).
+  \item \emph{Exact flat Witten\textendash{}Bochner identity}: for every smooth periodic
+        \( k \)-form \( \omega \),
+        \[
+          \norm{d_{sf}\omega}_{L^2}^2 + \norm{d_{sf}^{*}\omega}_{L^2}^2
+            = \norm{d\omega}_{L^2}^2 + \norm{d^{*}\omega}_{L^2}^2
+              + s^2 \int_{\T^n} \abs{\nabla f}^2 \abs{\omega}^2\,dx
+              + s \ip{\omega}{H_f \omega}_{L^2},
+        \]
+        where \( H_f = \sum_{j,l} (\partial_j \partial_l f)\,[dx_j \wedge, \iota_{\partial_l}] \).
+  \item \emph{\( O(s^{-2}) \) critical-point localization}: if \( \omega \) is
+        \( d_{sf} \)-harmonic, \( \chi \in C^\infty(\T^n; \R) \) is supported in
+        \( \lbrace x : \abs{\nabla f(x)} \ge \delta \rbrace \) (\( \delta > 0 \)), and \( s > 0 \) satisfies
+        \( 2M \le s\delta^2 \) where \( \ip{\chi\omega}{H_f(\chi\omega)}_{L^2} \ge -M\norm{\chi\omega}_{L^2}^2 \),
+        then
+        \[
+          \norm{\chi\omega}_{L^2}^2
+            \le \frac{2}{\delta^2 s^2} \int_{\T^n} \abs{\nabla \chi}^2 \abs{\omega}^2\,dx.
+        \]
+  \item \emph{Holonomy Bochner vanishing dichotomy}:
+        \[
+          \alpha \notin {(2\pi\Z)}^n \iff
+            \forall k \in \lbrace 0, \dots, n \rbrace,\ \dim_\C H^k_{d_A}(\T^n; \C) = 0.
+        \]
+  \item \emph{Chern curvature \( \partial\bar{\partial} \)-exactness}: every \( d \)-exact
+        smooth complex \( (1,1) \)-form \( F = d\eta \) on \( (\T^{2m}, J_0, g) \) admits
+        a smooth potential \( \beta \in \Omega^0(\T^{2m}; \C) \) with
+        \( F = \partial\bar{\partial}\beta \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Shared exterior and interior algebra on smooth periodic forms
+(\texttt{Frontiers.\allowbreak{}PeriodicForms}) establishes the Leibniz rules, exact Hessian
+cross-term identity, IMS localization, and \( O(s^{-2}) \) critical-point decay
+(\texttt{Frontiers.\allowbreak{}WittenDeformation}). Smooth Hodge decomposition reduces any
+closed \( A \) to its constant holonomy \( \alpha \) via a unitary gauge transformation
+\( e^{i\varphi} \) (\texttt{Frontiers.\allowbreak{}TwistedComplex}). When
+\( \alpha \notin {(2\pi\Z)}^n \), the shifted Fourier symbol obeys a uniform lower bound
+\( \abs{2\pi\xi + \alpha}^2 \ge c > 0 \), yielding an explicit smooth twisted Green
+inverse that kills every cohomology group; when \( \alpha \in {(2\pi\Z)}^n \), the
+periodic character \( e^{i\langle \alpha, x \rangle} \) yields
+\( H^k_{d_A} \cong H^k_{\mathrm{dR}}(\T^n; \C) \)
+(\texttt{Frontiers.\allowbreak{}TwistedHodge}). The Chern curvature statement follows
+directly from the curved \( \partial\bar{\partial} \)-lemma
+(\Cref{thm:curved-kahler-hodge}).
+\end{proof}
+
+\begin{theorem}[AKM Bisectorial Calculus and Periodic Kato Square-Root Theorem]\label{thm:akm-kato-dirac}
+Let \( H_0, H_1 \) be complex Hilbert spaces, \( T \colon H_0 \to H_1 \) a closed densely
+defined operator, and \( B \colon H_1 \to H_1 \) a bounded uniformly accretive operator
+satisfying \( \kappa \norm{v}^2 \le \operatorname{Re}\ip{v}{Bv}_\C \) and
+\( \norm{B} \le M \) (\( 0 < \kappa \le M \)). Set \( L_0 = T^{*} B T \) and form the
+perturbed Hodge\textendash{}Dirac operator \( \Pi_B = \begin{pmatrix} 0 & T^{*} B \\ T & 0 \end{pmatrix} \).
+Further, let \( A \in W^{1,\infty}(\T^n; M_n(\R)) \) be any real (not necessarily
+symmetric) uniformly elliptic periodic matrix field with drift
+\( V_j = -\sum_i \partial_i {(A_a)}_{ij} \in L^\infty(\T^n; \R) \) arising from its
+antisymmetric part \( A_a = (A - A^\top)/2 \). Then:
+\begin{enumerate}
+  \item \emph{Topological Hodge splitting and bisectorial resolvents}:
+        \( H_0 = \ker(T) \oplus \overline{\im(T^{*} B)} \) and
+        \( H_1 = \ker(T^{*} B) \oplus \overline{\im(T)} \) with bounded projection
+        \( \norm{P} \le M/\kappa \), and the bisectorial resolvent
+        \( {(I - it\Pi_B)}^{-1} \) satisfies a uniform bound
+        \( \norm{{(I - it\Pi_B)}^{-1}} \le 2 + 2M/\kappa + M/\sqrt{\kappa} + \kappa^{-1/2} \)
+        for all \( t \in \R \).
+  \item \emph{McIntosh Calder\'on calculus and abstract Kato square root}: under uniform
+        quadratic estimates with constant \( C_Q > 0 \) for \( \psi(t^2 L_0) \),
+        \( t T P_t^0 \), \( t P_t^0 T^{*} \), and their adjoints, the Calder\'on functional
+        calculus obeys \( \norm{b(L_0)} \le 12 \norm{b}_\infty C_Q^2 \), and the square-root
+        operator \( \sqrt{L_0} \) satisfies
+        \( \ip{\sqrt{L_0^{*}} w}{\sqrt{L_0} u}_\C = \ip{Tw}{BTu}_\C \) and
+        \[
+          \frac{\pi}{16 C_Q^2} \norm{Tu} \le \norm{\sqrt{L_0} u}
+            \le \frac{16 M C_Q^2}{\pi} \norm{Tu}
+          \qquad \forall u \in \dom(T).
+        \]
+  \item \emph{Periodic Kato square-root theorem}: for every
+        \( A \in W^{1,\infty}(\T^n; M_n(\R)) \), the operator
+        \( L_A = -\operatorname{div}(A\nabla) \) on \( L^2(\T^n; \C) \) satisfies all six
+        AKM quadratic estimates, has square-root domain
+        \( \dom(\sqrt{L_A}) = H^1(\T^n; \C) \), and obeys the two-sided norm equivalence
+        \[
+          c \norm{\nabla u}_{L^2} \le \norm{\sqrt{L_A} u}_{L^2} \le C \norm{\nabla u}_{L^2}
+          \qquad \forall u \in H^1(\T^n; \C)
+        \]
+        for explicit constants \( c, C > 0 \) depending only on \( (\kappa, M, \norm{V}_{L^\infty}) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Lax\textendash{}Milgram theory on the graph space of \( T \) constructs the sectorial
+resolvents \( P_t^0, Q_t^0, P_t^1, Q_t^1 \), the bisectorial resolvent
+\( {(I - it\Pi_B)}^{-1} \), and the topological Hodge splitting
+(\texttt{Frontiers.\allowbreak{}AKMBisectorial}). Evaluating the improper integrals
+\[
+  \int_0^\infty \frac{s^3}{{(1 + s^2)}^3}\,ds = \frac{1}{4},
+  \qquad
+  \int_0^\infty \frac{s^2}{{(1 + s^2)}^3}\,ds = \frac{\pi}{16},
+\]
+together with Frullani/Balakrishnan bridges, establishes the Calder\'on reproducing calculus, bounded
+\( \operatorname{sgn}(\Pi_B) \), and the abstract Kato equivalence
+(\texttt{Frontiers.\allowbreak{}McIntoshIntegrals} and
+\texttt{Frontiers.\allowbreak{}McIntoshCalculus}). For
+\( A \in W^{1,\infty}(\T^n; M_n(\R)) \), splitting \( A = A_s + A_a \) yields the exact
+first-order reduction \( -\operatorname{div}(A_a \nabla u) = V \cdot \nabla u \); the
+symmetric part inherits quadratic estimates directly from the universal Hodge\textendash{}Dirac
+estimate (\texttt{Core.\allowbreak{}HodgeDirac\allowbreak{}Quadratic}), while an \( O(t) \)
+small-scale resolvent perturbation and \( O(t^{-1}) \) large-scale Poincar\'e decay give all
+six AKM estimates for \( A \) and \( A^\top \) in
+\texttt{Frontiers.\allowbreak{}PeriodicElliptic\allowbreak{}Matrix},
+\texttt{Frontiers.\allowbreak{}PeriodicKato\allowbreak{}Setup}, and
+\texttt{Frontiers.\allowbreak{}PeriodicKato\allowbreak{}Sqrt}.
+\end{proof}
+
 \clearpage
 \section{Formal Proof Inventory and Lean Cross-Reference}
 \sectionmark{Formal Proof Inventory}
 
-The \texttt{BotgeAnalysis2Lean} library comprises 52 compiled submodules containing 5{,}247 theorems
-and 1{,}169 definitions, organized under \texttt{analysis2/proofs/lean/BotgeAnalysis2Lean/} using the
+The \texttt{BotgeAnalysis2Lean} library comprises 75 compiled library submodules (74
+mathematical proof modules plus \texttt{Paper.lean}) containing 7{,}227 theorems and 1{,}537
+definitions, organized under \texttt{analysis2/proofs/lean/BotgeAnalysis2Lean/} using the
 Lean~4 module system with strict compiler warnings (\texttt{warningAsError = true}), Mathlib
 standard lint rules, a 1{,}500-line file limit, a 100-column line limit, and zero \texttt{sorry},
 \texttt{admit}, custom \texttt{axiom}, \texttt{opaque}, \texttt{native\_decide},
@@ -1038,15 +1313,15 @@ at \texttt{trustLevel:=0} with \texttt{OLeanLevel.private}, verifies that every 
 theorem and definition depends solely on the three standard axioms
 (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}),
 confirms that \texttt{BotgeAnalysis2Lean.lean} publicly exports every module, and checks all
-21 theorem labels mapped to the 24 audited declarations listed in~\Cref{tab:lean-xref} and
+26 theorem labels mapped to the 29 audited declarations listed in~\Cref{tab:lean-xref} and
 exported deterministically to \texttt{analysis2/proofs/spec.json} by \texttt{ExportSpec}. Each
 library module is additionally replayed independently by \texttt{leanchecker} (and across five
 external kernels under \texttt{-{}-paranoid}).
 
 \begin{table}[htbp]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{5pt}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lll@{}}
 \toprule
 \textbf{Theorem} & \textbf{Lean Module} & \textbf{\texttt{BotgeAnalysis2Lean.Paper} Alias} \\
@@ -1075,10 +1350,15 @@ external kernels under \texttt{-{}-paranoid}).
 {\Cref{thm:flat-hard-lefschetz}} & \texttt{Kahler.Dolbeault} & \texttt{thm\_flat\_hard\_lefschetz} \\
 {\Cref{thm:curved-kahler-identities}} & \texttt{Kahler.CurvedKahlerIdentities} & \texttt{thm\_curved\_kahler\_identities} \\
 {\Cref{thm:curved-kahler-hodge}} & \texttt{Kahler.CurvedKahler} & \texttt{thm\_curved\_kahler\_hodge} \\
+{\Cref{thm:curved-hodge-riemann}} & \texttt{Kahler.HodgeRiemann} & \texttt{thm\_curved\_hodge\_riemann} \\
+{\Cref{thm:curved-bochner-rigidity}} & \texttt{Frontiers.BochnerRigidity} & \texttt{thm\_curved\_bochner\_rigidity} \\
+{\Cref{thm:heat-mckean-singer}} & \texttt{Frontiers.McKeanSinger} & \texttt{thm\_heat\_mckean\_singer} \\
+{\Cref{thm:witten-twisted-hodge}} & \texttt{Frontiers.TwistedHodge} & \texttt{thm\_witten\_twisted\_hodge} \\
+{\Cref{thm:akm-kato-dirac}} & \texttt{Frontiers.PeriodicKatoSqrt} & \texttt{thm\_akm\_kato\_dirac} \\
 \bottomrule
 \end{tabular}
-\caption{Complete cross-reference between the 21 theorem labels in this specification and all
-24 audited Lean~4 declarations in \texttt{BotgeAnalysis2Lean.Paper} and
+\caption{Complete cross-reference between the 26 theorem labels in this specification and all
+29 audited Lean~4 declarations in \texttt{BotgeAnalysis2Lean.Paper} and
 \texttt{analysis2/proofs/spec.json}.}\label{tab:lean-xref}
 \end{table}
 
@@ -1094,6 +1374,11 @@ Bull.\ Amer.\ Math.\ Soc.\ \textbf{47} (2010), 281\textendash{}354.
 A.~Axelsson, S.~Keith, and A.~McIntosh,
 \emph{Quadratic estimates and functional calculi of perturbed Dirac operators},
 Invent.\ Math.\ \textbf{163} (2006), 455\textendash{}497.
+
+\bibitem{Bochner1946}
+S.~Bochner,
+\emph{Vector fields and Ricci curvature},
+Bull.\ Amer.\ Math.\ Soc.\ \textbf{52} (1946), 776\textendash{}797.
 
 \bibitem{BruningLesch1992}
 J.~Br\"uning and M.~Lesch,
@@ -1120,10 +1405,20 @@ The mathlib Community,
 \emph{The Lean mathematical library},
 in \emph{Proc.\ CPP~2020}, ACM (2020), 367\textendash{}381.
 
+\bibitem{McKeanSinger1967}
+H.~P.~McKean and I.~M.~Singer,
+\emph{Curvature and the eigenvalues of the Laplacian},
+J.\ Differential Geom.\ \textbf{1} (1967), 43\textendash{}69.
+
 \bibitem{Voisin2002}
 C.~Voisin,
 \emph{Hodge Theory and Complex Algebraic Geometry~I},
 Cambridge Studies in Advanced Mathematics~\textbf{76}, Cambridge University Press (2002).
+
+\bibitem{Witten1982}
+E.~Witten,
+\emph{Supersymmetry and Morse theory},
+J.\ Differential Geom.\ \textbf{17} (1982), 661\textendash{}692.
 
 \end{thebibliography}
 
