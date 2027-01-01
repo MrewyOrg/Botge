@@ -1156,7 +1156,7 @@ private theorem mh_zero_L2_bounds {n : ℕ} {m : EuclideanSpace ℝ (Fin n) → 
       (Lp.aestronglyMeasurable _) hae fun r => ?_
     by_cases hfp : MemLp f p volume
     · have hbd :=
-        ((thm_calderon_zygmund n ℂ).2.2 (mhTruncHormanderData hm (φ r)) p hp₁ hp_top).2.2 f hfp
+        (czExtend_strongType_complex (mhTruncHormanderData hm (φ r)) hp₁ hp_top).2 f hfp
       rw [eLpNorm_congr_ae (czExtend_ae_eq_op (mhTruncHormanderData hm (φ r)) hf2)] at hbd
       simpa [mhTruncHormanderData, HormanderData.eval,
         show M + mhHormanderFactor n * M = (1 + mhHormanderFactor n) * M by ring, mul_assoc] using

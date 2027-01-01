@@ -16,12 +16,14 @@
     and Khintchine inequalities, Hardy-Littlewood maximal theory, Calderon-Zygmund singular %
     integrals, periodic distributions and Poisson summation, Littlewood-Paley theory, %
     Mihlin-Hormander multipliers, Besov and Holder-Zygmund spaces, Fefferman-Stein and %
-    Triebel-Lizorkin spaces, Bony paraproducts, paralinearization, and toroidal %
-    paradifferential elliptic regularity},%
+    Triebel-Lizorkin spaces, Bony paraproducts, paralinearization, toroidal %
+    paradifferential elliptic regularity, matrix systems, sharp Garding coercivity, %
+    paracontrolled Anderson PDEs, and semilinear parabolic and rough transport equations},%
   pdfkeywords={harmonic analysis, Littlewood-Paley theory, Mihlin-Hormander multipliers, %
     Calderon-Zygmund operators, Marcinkiewicz interpolation, Besov spaces, Holder-Zygmund spaces, %
     Triebel-Lizorkin spaces, Fefferman-Stein inequality, Bony paraproduct, paralinearization, %
-    paradifferential calculus, nonlinear elliptic regularity, explanatory monograph}%
+    paradifferential calculus, nonlinear elliptic regularity, matrix systems, Garding inequality, %
+    paracontrolled distributions, semilinear parabolic PDE, transport equation}%
 }
 
 \newcommand{\N}{\mathbb{N}}
@@ -63,12 +65,16 @@ then develop Besov spaces \( B^s_{p,q}(\T^n) \) (completeness, embeddings,
 H\"older\textendash{}Zygmund characterization, duality), Triebel\textendash{}Lizorkin
 spaces \( F^s_{p,q}(\T^n) \) via the Fefferman\textendash{}Stein maximal inequality, and
 Bony's paraproduct, paralinearization, and \( \Gamma^m_r(\T^n) \) paradifferential
-calculus, culminating in Bony's nonlinear elliptic regularity theorem. Each chapter pairs
-geometric intuition, low-dimensional examples, and failure modes with complete proofs.
-Appendix~A records the audited \texttt{BotgeAnalysis3Lean} formal proof inventory
-(60 compiled library submodules, 5{,}338 theorems, and 930 definitions using only
-\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}), paired with the
-companion formal specification \texttt{botge-analysis3.tex}.
+calculus on both Besov and Triebel\textendash{}Lizorkin scales, culminating in Bony's
+nonlinear elliptic regularity theorem and four Part~V frontiers: matrix-valued elliptic
+systems, the sharp G\aa{}rding inequality with shifted Sobolev solvability,
+Gubinelli\textendash{}Imkeller\textendash{}Perkowski paracontrolled calculus for the rough
+Anderson equation, and semilinear parabolic and rough-velocity transport equations. Each
+chapter pairs geometric intuition, low-dimensional examples, failure modes, and exercises
+with complete proofs. Appendix~A records the audited \texttt{BotgeAnalysis3Lean} formal
+proof inventory (84 compiled library submodules, 7{,}007 theorems, and 1{,}181 definitions
+using only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}), paired
+with the companion formal specification \texttt{botge-analysis3.tex}.
 \end{abstract}
 
 \clearpage
@@ -95,15 +101,15 @@ chapter provides:
         cancellations are indispensable.
   \item \textbf{Supporting definitions and intermediate lemmas.} Every constant,
         covering factor, frequency cutoff, and norm equivalence is written out explicitly.
-  \item \textbf{Self-contained proofs.} All 20 main theorems (Theorems~0.1\textendash{}4.4)
-        are proved with transparent mechanisms and machine-checked end-to-end in Lean~4
-        with Mathlib~\cite{deMouraUllrich2021,Mathlib2020}.
+  \item \textbf{Self-contained proofs.} All 25 main theorems (Theorems~0.1\textendash{}5.4,
+        plus Corollary~1.3c) are proved with transparent mechanisms and machine-checked
+        end-to-end in Lean~4 with Mathlib~\cite{deMouraUllrich2021,Mathlib2020}.
   \item \textbf{Structural bridges.} Closing remarks explain how each chapter supplies
         exactly the estimates consumed by the next layer.
 \end{enumerate}
 
 The main chapters contain pure mathematics only. Appendix~A collects the audited formal
-proof inventory mapping all 20 main theorems and the Riesz-transform corollary to
+proof inventory mapping all 25 main theorems and the Riesz-transform corollary to
 \texttt{BotgeAnalysis3Lean.Paper} and \texttt{analysis3/proofs/spec.json}.
 
 \subsection*{Notation and Conventions}
@@ -197,8 +203,9 @@ chapters and Appendix~A\@.
   \node[box] (ch2) at (6.0, 0) {\textbf{Chapter~2: Part~I}\\Distributions, Poisson summation,\\Mihlin\textendash{}H\"ormander \& LP square fn.};
   \node[box] (ch3) at (0, -2.25) {\textbf{Chapter~3: Part~II}\\Besov spaces \( B^s_{p,q}(\T^n) \),\\embeddings, \( C_*^s \), duality};
   \node[box] (ch4) at (6.0, -2.25) {\textbf{Chapter~4: Part~III}\\Fefferman\textendash{}Stein, Peetre,\\Triebel\textendash{}Lizorkin \( F^s_{p,q}(\T^n) \)};
-  \node[box, text width=6.4cm] (ch5) at (3.0, -4.5) {\textbf{Chapter~5: Part~IV (Capstone)}\\Bony paraproduct, paralinearization,\\\( \Gamma^m_r(\T^n) \) calculus \& nonlinear elliptic regularity};
-  \node[box, text width=6.4cm] (app) at (3.0, -6.55) {\textbf{Appendix~A: Formal Proof Inventory}\\60 library modules (5{,}338 thm, 930 def)};
+  \node[box, text width=6.8cm] (ch5) at (3.0, -4.45) {\textbf{Chapter~5: Part~IV}\\Bony, paralinearization, \( \Gamma^m_r(\T^n) \),\\elliptic reg.\ \& TL paradiff.\ calculus (Thms~4.1\textendash{}4.5)};
+  \node[box, text width=6.8cm] (ch6) at (3.0, -6.45) {\textbf{Chapter~6: Part~V (Frontiers)}\\Matrix systems, sharp G\aa{}rding, paracontrolled\\Anderson \& parabolic/transport (Thms~5.1\textendash{}5.4)};
+  \node[box, text width=6.8cm, fill=BotgeTint] (app) at (3.0, -8.35) {\textbf{Appendix~A: Formal Proof Inventory}\\84 library modules (7{,}007 thm, 1{,}181 def, 26 labels)};
 
   \draw[arr] (ch1) -- (ch2);
   \draw[arr] (ch2) -- (ch3);
@@ -207,10 +214,12 @@ chapters and Appendix~A\@.
   \draw[arr] (ch3) -- (ch4);
   \draw[arr] (ch3) -- (ch5);
   \draw[arr] (ch4) -- (ch5);
-  \draw[arr] (ch5) -- (app);
+  \draw[arr] (ch5) -- (ch6);
+  \draw[arr] (ch6) -- (app);
 \end{tikzpicture}
 \caption{Chapter dependency architecture of Analysis Book~Three, moving from real-variable
-singular integral theory to Bony's nonlinear elliptic regularity on \( \T^n \).}%
+singular integral theory to Bony's nonlinear elliptic regularity and the four Part~V
+paradifferential frontiers on \( \T^n \).}%
 \label{fig:book-roadmap}
 \end{figure}
 
@@ -401,12 +410,16 @@ Independence of the signs \( \varepsilon_k \) factors the Rademacher average int
 \begin{theorem}[Young, Minkowski, and Khintchine Inequalities]%
 \label{thm:book-young-minkowski-khintchine}
 \begin{enumerate}
-  \item \emph{Young's inequality on \( \T^n \).} For \( 1 \le p, q, r \le \infty \) with
-        \( \frac{1}{p} + \frac{1}{q} = 1 + \frac{1}{r} \), and \( K \in L^p(\T^n) \),
-        \( f \in L^q(\T^n) \),
+  \item \emph{Young's inequality on \( \T^n \) and \( \sigma \)-finite abelian groups.}
+        For \( 1 \le p, q, r \le \infty \) with \( \frac{1}{p} + \frac{1}{q} = 1 +
+        \frac{1}{r} \), and \( K \in L^p(\T^n) \), \( f \in L^q(\T^n) \),
         \[
           \norm{K * f}_{L^r(\T^n)} \le \norm{K}_{L^p(\T^n)}\, \norm{f}_{L^q(\T^n)}.
         \]
+        More generally, for any measurable abelian group \( (G, \mu_G) \) with a
+        \( \sigma \)-finite translation- and inversion-invariant measure \( \mu_G \),
+        \( \norm{K *_{\mu_G} f}_{L^r(\mu_G)} \le \norm{K}_{L^p(\mu_G)}
+        \norm{f}_{L^q(\mu_G)} \).
   \item \emph{Minkowski's integral inequality.} For \( \sigma \)-finite
         \( (X, \mu) \), \( (Y, \nu) \), \( 1 \le p \le \infty \), and measurable
         \( F : X \times Y \to \C \),
@@ -687,22 +700,31 @@ The following two statements hold on \( \T^n \).
                      \( \norm{b_j}_{L^1} \le 2^{n+1} \lambda \mu(Q_j) \);
           \item[(c)] \( \sum_j \mu(Q_j) \le \lambda^{-1} \norm{f}_{L^1} \).
         \end{enumerate}
-  \item \emph{Hilbert-valued H\"ormander singular integrals.} Let \( H \) be a Hilbert
-        space and \( T : L^2(\T^n;\C) \to L^2(\T^n;H) \) a bounded linear operator with
-        \( \norm{T}_{L^2 \to L^2} \le A \). Suppose \( K : \T^n \setminus \{0\} \to H \)
-        is locally integrable away from \( 0 \), represents
-        \( Tf(x) = \int_{\T^n} K(x - y) f(y)\, d\mu(y) \) for a.e.\
+  \item \emph{Hilbert-valued H\"ormander singular integrals and uniqueness.} Let \( H \)
+        be a complex Hilbert space and \( T : L^2(\T^n;\C) \to L^2(\T^n;H) \) a bounded
+        linear operator with \( \norm{T}_{L^2 \to L^2} \le A \). Suppose
+        \( K : \T^n \setminus \{0\} \to H \) is locally integrable away from \( 0 \),
+        represents \( Tf(x) = \int_{\T^n} K(x - y) f(y)\, d\mu(y) \) for a.e.\
         \( x \notin \supp f \) whenever \( f \in L^\infty(\T^n) \) has compact support
         away from \( x \), and satisfies the H\"ormander condition
         \begin{equation}\label{eq:hormander-cond}
           \sup_{y \in \T^n \setminus \{0\}}
           \int_{d(x, 0) \ge 2\, d(y, 0)} \norm{K(x - y) - K(x)}_H\, d\mu(x) \le B.
         \end{equation}
-        Then \( T \) extends uniquely to a weak-type \( (1,1) \) operator with constant
-        \( C_n (A + B) \), and to a bounded operator
+        Then \( T \) extends uniquely (among operators agreeing with \( T \) on \( L^2 \)
+        and continuous from \( L^1(\T^n) \) into convergence in measure) to a weak-type
+        \( (1,1) \) operator with constant \( C_n (A + B) \), and to a bounded operator
         \( L^p(\T^n;\C) \to L^p(\T^n;H) \) for every \( 1 < p \le 2 \) with norm
         \( \le C_{n,p}(A + B) \). When \( H = \C \), duality yields boundedness on
         \( L^p(\T^n) \) for all \( 1 < p < \infty \).
+  \item \emph{Hilbert-to-Hilbert extension.} More generally, let \( H_1, H_2 \) be
+        complex Hilbert spaces and \( T : L^2(\T^n;H_1) \to L^2(\T^n;H_2) \) a bounded
+        linear operator represented off the diagonal by a locally integrable kernel
+        \( K : \T^n \setminus \{0\} \to \mathcal{L}(H_1, H_2) \) obeying
+        {\eqref{eq:hormander-cond}} in operator norm. Then the stopping-cube
+        decomposition, unique weak-type \( (1,1) \) extension, and strong-type
+        \( (p,p) \) estimate for \( 1 < p \le 2 \) hold verbatim from \( L^p(\T^n;H_1) \)
+        to \( L^p(\T^n;H_2) \).
 \end{enumerate}
 \end{theorem}
 
@@ -808,7 +830,99 @@ for every \( 1 < p \le 2 \). When \( H = \C \), the adjoint \( T^* \) has the ke
 and H\"ormander bound \( B \). Thus \( T^* \) is bounded on \( L^{p'}(\T^n) \) for
 \( 1 < p' \le 2 \), and by duality \( T \) is bounded on \( L^p(\T^n) \) for all
 \( 2 \le p < \infty \) as well.
+
+Finally, we verify both the uniqueness statement in (2) and the Hilbert-to-Hilbert
+extension in (3). Let \( S : L^1(\T^n; \C) \to L^0(\T^n; H) \) be any extension that
+agrees a.e.\ with \( T \) on \( L^2(\T^n; \C) \) and is continuous from \( L^1 \) into
+convergence in measure: whenever \( g_k \in L^2 \) satisfies \( \norm{f - g_k}_{L^1} \to 0 \),
+we have \( \mu(\{\norm{S f - S g_k}_H > \varepsilon \}) \to 0 \) for every
+\( \varepsilon > 0 \). Given \( f \in L^1(\T^n; \C) \), consider the truncations
+\( g_k(x) := f(x)\,\mathbf{1}_{\{\abs{f(x)} \le k\}} \in L^\infty \subset L^2 \).
+By dominated convergence, \( \norm{f - g_k}_{L^1} \to 0 \). For any \( \varepsilon > 0 \),
+the triangle inequality implies
+\[
+  \mu\bigl(\{\norm{S f - \widetilde{T} f}_H > \varepsilon \}\bigr)
+  \le \mu\bigl(\{\norm{S f - S g_k}_H > \varepsilon/2\}\bigr)
+    + \mu\bigl(\{\norm{\widetilde{T} g_k - \widetilde{T} f}_H > \varepsilon/2\}\bigr),
+\]
+because \( S g_k = T g_k = \widetilde{T} g_k \) a.e. The first term tends to \( 0 \)
+by the continuity hypothesis on \( S \); the second term is bounded by
+\( \frac{2 C_n (A + B)}{\varepsilon} \norm{f - g_k}_{L^1} \to 0 \) by the weak-type
+\( (1,1) \) estimate on \( \widetilde{T} \). Letting \( k \to \infty \) yields
+\( \mu(\{\norm{S f - \widetilde{T} f}_H > \varepsilon \}) = 0 \) for all
+\( \varepsilon > 0 \), hence \( S f = \widetilde{T} f \) a.e.
+
+For (3), let \( H_1, H_2 \) be complex Hilbert spaces and replace the scalar values of
+\( f \in L^1(\T^n; H_1) \) by Bochner-integrable \( H_1 \)-valued functions. Every step
+of the stopping-cube algorithm uses only the nonnegative scalar function
+\( x \mapsto \norm{f(x)}_{H_1} \), so the cube family \( \{Q_j\} \) satisfies
+\( \sum_j \mu(Q_j) \le \lambda^{-1} \norm{f}_{L^1(\T^n; H_1)} \). The good part
+\( g(x) := {\mu(Q_j)}^{-1} \int_{Q_j} f\, d\mu \) on \( Q_j \) (and \( f(x) \) outside
+\( \Omega \)) obeys \( \norm{g(x)}_{H_1} \le 2^n \lambda \) a.e.\ by the Bochner triangle
+inequality and Lebesgue differentiation in \( H_1 \), and
+\( \norm{g}_{L^2(\T^n; H_1)}^2 \le 2^n \lambda \norm{f}_{L^1(\T^n; H_1)} \). On each
+stopping cube \( Q_j \), the bad part \( b_j = (f - g)\mathbf{1}_{Q_j} \in L^1(Q_j; H_1) \)
+has zero Bochner mean \( \int_{Q_j} b_j\, d\mu = 0 \) and
+\( \norm{b_j}_{L^1(\T^n; H_1)} \le 2^{n+1} \lambda \mu(Q_j) \). For
+\( x \notin Q_j^* = B(c_j, 2 r_j) \), linearity of the bounded operator
+\( K(x - y) - K(x - c_j) \in \mathcal{L}(H_1, H_2) \) commutes with the Bochner integral:
+\begin{align*}
+  \norm{T b_j(x)}_{H_2}
+  &= \Bigl\lVert \int_{Q_j} \bigl(K(x - y) - K(x - c_j)\bigr) b_j(y)\, d\mu(y)
+     \Bigr\rVert_{H_2} \\
+  &\le \int_{Q_j} \norm{K(x - y) - K(x - c_j)}_{\mathcal{L}(H_1, H_2)}\,
+       \norm{b_j(y)}_{H_1}\, d\mu(y).
+\end{align*}
+Integrating over \( \T^n \setminus \Omega^* \) and applying Tonelli's theorem gives
+\( \int_{\T^n \setminus \Omega^*} \norm{T b_j(x)}_{H_2}\, d\mu(x) \le
+B \norm{b_j}_{L^1(\T^n; H_1)} \). Note that weak-type \( (1,1) \) and Marcinkiewicz
+interpolation between \( (1,1) \) and \( (2,2) \) apply unchanged to the nonnegative
+sublinear map \( f \mapsto \norm{T f(\cdot)}_{H_2} \), giving the weak-type constant
+\( C_n(A + B) \), uniqueness in measure, and strong-type \( (p,p) \) bound
+\( L^p(\T^n; H_1) \to L^p(\T^n; H_2) \) for every \( 1 < p \le 2 \).
 \end{proof}
+
+\begin{remark}[Sharpness of the Cancellation and Regularity Hypotheses]
+Three subtle points in {\Cref{thm:book-calderon-zygmund}} merit emphasis:
+\begin{enumerate}
+  \item \emph{Height threshold \( \lambda > \norm{f}_{L^1} \).} Because
+        \( \mu(\T^n) = 1 \), any height \( \lambda \le \norm{f}_{L^1} \) can fail to
+        stop the root cube \( \T^n \) unless treated separately; when
+        \( \lambda \le \norm{f}_{L^1} \), the trivial bound
+        \( \mu(\{\norm{T f}_H > \lambda \}) \le \mu(\T^n) = 1 \le
+        \lambda^{-1} \norm{f}_{L^1} \) closes the weak-type \( (1,1) \) estimate
+        immediately!
+  \item \emph{Why \( K \) acts in operator norm.} For Hilbert-to-Hilbert singular
+        integrals (such as the Littlewood\textendash{}Paley square function or
+        vector-valued multipliers mapping \( L^p(\ell^2) \to L^p(\ell^2) \)), the
+        H\"ormander condition asks for integrability of
+        \( \norm{K(x - y) - K(x)}_{\mathcal{L}(H_1, H_2)} \) rather than the weaker
+        strong-operator topology, ensuring that the Bochner triangle inequality pulls
+        \( \norm{b_j(y)}_{H_1} \) cleanly outside the kernel difference.
+  \item \emph{Uniqueness via truncation.} On \( \T^n \), bounded functions
+        \( L^\infty \) are dense in \( L^1 \) and lie in \( L^2 \). Simple truncation
+        \( f \mathbf{1}_{\{\abs{f} \le k\}} \) avoids needing smooth mollifiers for the
+        uniqueness proof itself, making the argument valid uniformly for arbitrary
+        Hilbert spaces \( H_1, H_2 \) without separability assumptions.
+\end{enumerate}
+\end{remark}
+
+\subsubsection{Exercises for Section~1.4}
+
+\begin{enumerate}
+  \item Let \( H_1 = H_2 = \ell^2(\N) \) and let \( K(x) \) be the diagonal operator
+        multiplying coordinate \( k \) by the periodic Hilbert kernel \( \cot(\pi x) \).
+        Verify the H\"ormander condition in operator norm and explain why the
+        \( L^2 \)-to-\( L^2 \) bound is \( 1 \) independently of \( k \).
+  \item Show that if \( \widetilde{T}_1 \) and \( \widetilde{T}_2 \) are two bounded
+        linear operators \( L^1(\T^n; H_1) \to L^{1,\infty}(\T^n; H_2) \) that agree on
+        trigonometric polynomials with values in \( H_1 \), then
+        \( \widetilde{T}_1 f = \widetilde{T}_2 f \) a.e.\ for all
+        \( f \in L^1(\T^n; H_1) \).
+  \item Verify the case \( 2 < p < \infty \) of {\Cref{thm:book-calderon-zygmund}}~(3)
+        by taking the adjoint kernel \( K^*(x) := {K(-x)}^* \in \mathcal{L}(H_2, H_1) \)
+        whenever the dual H\"ormander condition holds in \( \mathcal{L}(H_2, H_1) \).
+\end{enumerate}
 
 \subsection{Calder\'on\textendash{}Mellin Unitary-Flow Duality and Ergodic Pinching}
 
@@ -3010,28 +3124,1731 @@ by the Sobolev\textendash{}Besov embedding ({\Cref{thm:book-besov-embeddings}}~(
 H\"older\textendash{}Zygmund characterization ({\Cref{thm:book-holder-zygmund}}~(1)).
 \end{proof}
 
+\subsection{Triebel\textendash{}Lizorkin Paradifferential Calculus}
+
+Up to this point, every paradifferential operator in Chapter~5 acted on the Besov scale
+\( B^s_{p,q}(\T^n) \), where the outer norm is \( \ell^q \) and the inner norm is
+\( L^p(\T^n) \). Many PDEs, however, live natively in classical \( L^p \), Bessel-potential
+\( H^{s,p} \), and integer Sobolev \( W^{k,p} \) spaces, which equal \( F^s_{p,2}(\T^n) \)
+rather than \( B^s_{p,2}(\T^n) \) whenever \( p \neq 2 \) ({\Cref{thm:book-scale-identifications}}).
+This section lifts Bony's paraproduct, resonant remainder, Moser tame product,
+quantization mapping, and elliptic a priori estimates directly to the Triebel\textendash{}Lizorkin
+scale \( F^s_{p,q}(\T^n) \) for \( 1 < p < \infty \) and \( 1 < q \le \infty \).
+
+\subsubsection{Motivation, Worked Comparison, and Failure Modes}
+
+\textbf{Why Besov bounds miss \( W^{k,p}(\T^n) \).} For \( p = 4 \), the embedding chain
+\[
+  B^k_{4,2}(\T^n) \hookrightarrow F^k_{4,2}(\T^n) = W^{k,4}(\T^n)
+  \hookrightarrow B^k_{4,4}(\T^n)
+\]
+is strictly proper at both ends. A naive application of Besov paradifferential mapping
+gives \( T_a : W^{k,4} \hookrightarrow B^k_{4,4} \to B^{k-m}_{4,4} \), losing the sharp
+\( W^{k-m,4} \) norm! Reversing the norm order to \( L^p(\ell^q) \) restores exact
+\( W^{k,p} \to W^{k-m,p} \) boundedness without any microscopic \( \varepsilon \)-loss.
+
+\textbf{Role of Fefferman\textendash{}Stein.} In a Besov paraproduct estimate, each block
+satisfies
+\[
+  \norm{(S_{j-2} a)(\Delta_j u)}_{L^p}
+  \le \norm{S_{j-2} a}_{L^\infty} \norm{\Delta_j u}_{L^p},
+\]
+and H\"older or Young on \( \ell^q \) finishes immediately.
+In \( F^s_{p,q} \), we must bring the \( \ell^q \) sum \emph{inside} \( L^p(\T^n) \).
+The pointwise bound
+\[
+  \abs{(S_{j-2} a)(x)\, (\Delta_j u)(x)}
+  \le C\, M a(x)\, \abs{\Delta_j u(x)}
+\]
+replaces \( \norm{S_{j-2} a}_{L^\infty} \) by the Hardy\textendash{}Littlewood maximal
+function, while the almost-orthogonality annulus convolution for
+\( \Delta_\ell\bigl((S_{j-2} a)(\Delta_j u)\bigr) \) is dominated pointwise by
+\( M\bigl((S_{j-2} a)(\Delta_j u)\bigr)(x) \). Applying the Fefferman\textendash{}Stein
+vector-valued maximal inequality ({\Cref{thm:book-fefferman-stein}}) pulls the maximal
+operator cleanly out of \( L^p(\ell^q) \)!
+
+\textbf{Endpoint failure at \( p = 1 \) and \( p = \infty \).} For \( p = 1 \),
+Fefferman\textendash{}Stein fails in strong \( L^1(\ell^q) \) form (only weak-type
+\( (1, 1) \) holds). For \( p = \infty \), \( F^s_{\infty, q} \) requires Carleson-measure
+BMO norms rather than naive \( L^\infty(\ell^q) \) norms. Thus the hypothesis
+\( 1 < p < \infty, 1 < q \le \infty \) is essential for the maximal-function engine.
+
+\subsubsection{Auxiliary Maximal and Convolution Lemmas}
+
+\begin{lemma}[Pointwise Annulus Domination on \( \T^n \)]%
+\label{lem:tl-para-kernel}
+Let \( \psi \in C^\infty_c(\R^n) \) and let \( K_{\psi,\lambda}(x) := \sum_{m \in \Z^n}
+\lambda^n (\mathcal{F}_{\R^n}^{-1}\psi)(\lambda(x + m)) \) be its periodized rescaled
+kernel for \( \lambda \ge 1 \). Then there exists \( C = C(n, \psi) > 0 \) independent of
+\( \lambda \) such that for every \( f \in L^1(\T^n) \) and every \( x \in \T^n \),
+\[
+  \abs{(K_{\psi,\lambda} * f)(x)} \le C\, M f(x).
+\]
+In particular, for every \( 1 < p < \infty \) and \( 1 < q \le \infty \), there exists
+\( C_{n,p,q,\psi} > 0 \) such that for any sequence \( {(\lambda_j)}_{j \ge -1} \) in
+\( \lbrack 1, \infty\rpar \) and any measurable sequence \( {(f_j)}_{j \ge -1} \) on \( \T^n \),
+\[
+  \Bigl\lVert {\bigl(\sum_{j \ge -1} \abs{K_{\psi,\lambda_j} * f_j}^q\bigr)}^{1/q}
+  \Bigr\rVert_{L^p(\T^n)}
+  \le C_{n,p,q,\psi}
+      \Bigl\lVert {\bigl(\sum_{j \ge -1} \abs{f_j}^q\bigr)}^{1/q}
+      \Bigr\rVert_{L^p(\T^n)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Because \( \mathcal{F}_{\R^n}^{-1}\psi \in \Schw(\R^n) \), it obeys the radial decay
+bound \( \abs{\mathcal{F}_{\R^n}^{-1}\psi(\xi)} \le C_0 {(1 + \abs{\xi})}^{-(n+1)} \).
+Splitting \( \T^n \) into the core ball \( B(0, \lambda^{-1}) \) and dyadic annuli
+\( \{2^{k-1}\lambda^{-1} \le d(y, 0) < 2^k \lambda^{-1}\} \) (\( k \ge 1 \)), each
+annulus contributes at most
+\[
+  C_1 2^{-k(n+1)} \lambda^n \int_{B(x, 2^k \lambda^{-1})} \abs{f(y)}\, d\mu(y)
+  \le C_2 2^{-k} M f(x),
+\]
+since \( \mu(B(x, 2^k \lambda^{-1})) \le C_n {(2^k \lambda^{-1})}^n \). Summing the
+geometric series \( \sum_{k \ge 0} 2^{-k} = 2 \) yields the pointwise domination
+\( \abs{(K_{\psi,\lambda} * f)(x)} \le C M f(x) \) uniformly in \( \lambda \ge 1 \).
+The vector-valued inequality follows immediately from {\Cref{thm:book-fefferman-stein}}
+applied to the sequence \( {(f_j)}_{j \ge -1} \).
+\end{proof}
+
+\begin{lemma}[Translation Stability in \( F^s_{p,q}(\T^n) \)]%
+\label{lem:tl-translation}
+For every \( s \in \R \), \( 1 < p < \infty \), \( 1 < q \le \infty \), and
+\( h \in \T^n \), the translation operator \( (\tau_h u)(x) := u(x - h) \) is an isometry
+on \( F^s_{p,q}(\T^n) \): \( \norm{\tau_h u}_{F^s_{p,q}} = \norm{u}_{F^s_{p,q}} \).
+\end{lemma}
+
+\begin{proof}
+Since \( \Delta_j \) is a Fourier multiplier, \( \Delta_j(\tau_h u) = \tau_h(\Delta_j u) \)
+for every \( j \ge -1 \). Therefore the inner \( \ell^q \)-function satisfies
+\( {\bigl(\sum_j {(2^{js}\abs{\Delta_j(\tau_h u)(x)})}^q\bigr)}^{1/q}
+= {\bigl(\sum_j {(2^{js}\abs{\Delta_j u(x - h)})}^q\bigr)}^{1/q} \). Translation invariance
+of normalized Haar measure \( \mu \) on \( \T^n \) preserves the outer \( L^p \) norm
+identically.
+\end{proof}
+
+\begin{lemma}[Weighted Geometric Sequence Inequality for \( \ell^q \)]%
+\label{lem:tl-discrete-young}
+Let \( 1 \le q \le \infty \) and \( \delta > 0 \). For any nonnegative sequence
+\( {(a_j)}_{j \ge -1} \) and any fixed offset \( k_0 \in \N \),
+\[
+  {\Bigl(\sum_{\ell \ge -1} {\Bigl(\sum_{j \ge \ell - k_0}
+    2^{-\delta(j - \ell)} a_j\Bigr)}^q\Bigr)}^{1/q}
+  \le C(q, \delta, k_0) {\Bigl(\sum_{j \ge -1} a_j^q\Bigr)}^{1/q}.
+\]
+The same bound holds for the dual sum over \( j \le \ell + k_0 \) with weight
+\( 2^{-\delta(\ell - j)} \).
+\end{lemma}
+
+\begin{proof}
+Write \( b_\ell := \sum_{m \ge -k_0} 2^{-\delta m} a_{\ell + m} \) (setting
+\( a_j = 0 \) for \( j < -1 \)). Applying Young's convolution inequality on \( \Z \)
+({\Cref{thm:book-young-minkowski-khintchine}}~(1) with counting measure and
+\( p = 1, r = q \)) yields
+\( \norm{b}_{\ell^q(\Z)} \le \bigl(\sum_{m \ge -k_0} 2^{-\delta m}\bigr)
+\norm{a}_{\ell^q(\Z)} = \frac{2^{\delta k_0}}{1 - 2^{-\delta}} \norm{a}_{\ell^q(\Z)} \).
+The dual estimate is identical upon replacing \( m \) by \( -m \).
+\end{proof}
+
+\subsubsection{Main Theorem and Complete Proof}
+
+\begin{theorem}[Triebel\textendash{}Lizorkin Paradifferential Calculus]%
+\label{thm:book-tl-paradifferential}
+Let \( 1 < p < \infty \), \( 1 < q \le \infty \), and \( s \in \R \).
+\begin{enumerate}
+  \item \emph{Paraproduct bounds.} The Bony paraproduct satisfies
+        \( T : L^\infty(\T^n) \times F^s_{p,q}(\T^n) \to F^s_{p,q}(\T^n) \) and, for
+        every \( t < 0 \),
+        \( T : C_*^t(\T^n) \times F^s_{p,q}(\T^n) \to F^{s+t}_{p,q}(\T^n) \) continuously.
+  \item \emph{Resonant remainder bound.} Whenever \( s + t > 0 \),
+        \( R : C_*^t(\T^n) \times F^s_{p,q}(\T^n) \to F^{s+t}_{p,q}(\T^n) \) is bounded
+        on all pairs \( (a, u) \in C_*^t(\T^n) \times F^s_{p,q}(\T^n) \).
+  \item \emph{Moser tame product and Banach algebra.} For \( s > 0 \),
+        \[
+          \norm{uv}_{F^s_{p,q}(\T^n)}
+          \le C\bigl(\norm{u}_{L^\infty}\norm{v}_{F^s_{p,q}}
+              + \norm{v}_{L^\infty}\norm{u}_{F^s_{p,q}}\bigr).
+        \]
+        For \( s > n/p \), we have \( F^s_{p,q}(\T^n) \hookrightarrow L^\infty(\T^n) \),
+        and \( F^s_{p,q}(\T^n) \) is closed under pointwise multiplication as a Banach
+        algebra.
+  \item \emph{Quantization mapping.} For every \( r > 0 \) and symbol
+        \( a \in \Gamma^m_r(\T^n) \), the paradifferential operator
+        \( T_a : F^s_{p,q}(\T^n) \to F^{s-m}_{p,q}(\T^n) \) is bounded with operator norm
+        controlled by finitely many seminorms \( M^m_{r,\beta}(a) \)
+        (\( \abs{\beta} \le n + 2 \)).
+  \item \emph{Elliptic a priori estimates.} For every \( r > 0 \) and every uniformly
+        elliptic symbol \( a \in \Gamma^m_r(\T^n) \), every \( 0 < \delta < r \) admits
+        \( C > 0 \) such that
+        \[
+          \norm{u}_{F^{s+m}_{p,q}(\T^n)}
+          \le C\bigl(\norm{T_a u}_{F^s_{p,q}(\T^n)}
+              + \norm{u}_{F^{s+m-\delta}_{p,q}(\T^n)}\bigr).
+        \]
+        Moreover, the sharp endpoint \( \delta = r \) holds whenever \( p = q \)
+        (and likewise on \( H^{s,p}(\T^n) = F^s_{p,2}(\T^n) \) and
+        \( W^{k,p}(\T^n) = F^k_{p,2}(\T^n) \) for \( 1 < p < \infty \)).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), recall that \( T_a u = \sum_{j \ge 2} (S_{j-2} a)(\Delta_j u) \), where each
+summand \( g_j := (S_{j-2} a)(\Delta_j u) \) has Fourier support in a fixed dyadic
+annulus \( \{c_1 2^j \le \abs{\xi} \le c_2 2^j\} \). Consequently,
+\( \Delta_\ell(T_a u) = \sum_{\abs{j - \ell} \le N_0} \Delta_\ell g_j \) for an absolute
+overlap constant \( N_0 \). Applying {\Cref{lem:tl-para-kernel}} to each block
+\( \Delta_\ell g_j \), summing over the finitely many shifts \( \abs{j - \ell} \le N_0 \)
+(absorbing \( 2^{(\ell - j)s} \le 2^{N_0 \abs{s}} \)), and applying
+{\Cref{thm:book-fefferman-stein}} yields
+\[
+  \norm{T_a u}_{F^s_{p,q}}
+  \le C \Bigl\lVert {\bigl(\sum_{j \ge 2}
+      {(2^{js} \abs{S_{j-2} a}\, \abs{\Delta_j u})}^q\bigr)}^{1/q} \Bigr\rVert_{L^p}.
+\]
+When \( a \in L^\infty(\T^n) \), uniform boundedness of the low-pass multipliers
+\( \norm{S_{j-2} a}_{L^\infty} \le C_0 \norm{a}_{L^\infty} \) gives the first bound.
+When \( a \in C_*^t(\T^n) \) with \( t < 0 \), we bound
+\[
+  \abs{(S_{j-2} a)(x)} \le \sum_{k=-1}^{j-3} \abs{(\Delta_k a)(x)}
+  \le \norm{a}_{C_*^t} \sum_{k=-1}^{j-3} 2^{-kt}
+  \le C_t\, 2^{-jt} \norm{a}_{C_*^t},
+\]
+since \( -t > 0 \) makes the geometric series grow like its top term \( k = j - 3 \).
+Substituting into the \( L^p(\ell^q) \) norm replaces \( 2^{js} \) by \( 2^{j(s+t)} \),
+yielding \( \norm{T_a u}_{F^{s+t}_{p,q}} \le C \norm{a}_{C_*^t} \norm{u}_{F^s_{p,q}} \).
+
+For (2), write \( R(a, u) = \sum_{j \ge -1} h_j \) with
+\( h_j := \sum_{\abs{k - j} \le 1} (\Delta_k a)(\Delta_j u) \). Because
+\( \supp \widehat{h_j} \subseteq B(0, C_0 2^j) \), we have
+\( \Delta_\ell R(a, u) = \sum_{j \ge \ell - k_0} \Delta_\ell h_j \). By
+{\Cref{lem:tl-para-kernel}},
+\[
+  2^{\ell(s+t)} \abs{\Delta_\ell R(a, u)(x)}
+  \le C \sum_{j \ge \ell - k_0} 2^{-(j - \ell)(s+t)}\,
+      2^{jt} \abs{\Delta_j^{\sim} a(x)}\, 2^{js} \abs{\Delta_j u(x)},
+\]
+where \( \Delta_j^{\sim} a := \sum_{\abs{k-j} \le 1} \Delta_k a \) satisfies
+\( 2^{jt} \norm{\Delta_j^{\sim} a}_{L^\infty} \le C \norm{a}_{C_*^t} \) uniformly in
+\( j \). Pointwise application of {\Cref{lem:tl-discrete-young}} with
+\( \delta := s + t > 0 \) followed by taking the outer \( L^p(\T^n) \) norm yields
+\( \norm{R(a, u)}_{F^{s+t}_{p,q}} \le C \norm{a}_{C_*^t} \norm{u}_{F^s_{p,q}} \).
+Notice how crucial \( s + t > 0 \) is: without it the geometric tail
+\( 2^{-(j-\ell)(s+t)} \) fails to converge!
+
+For (3), assume \( s > 0 \) and decompose \( uv = T_u v + T_v u + R(u, v) \).
+The first two terms are bounded by (1). For the remainder, note that
+\( \norm{u}_{C_*^0} \le C \norm{u}_{L^\infty} \) (since each \( \Delta_j \) is uniformly
+bounded on \( L^\infty \)), so applying (2) with \( t = 0 \) (valid since \( s + 0 > 0 \))
+gives \( \norm{R(u, v)}_{F^s_{p,q}} \le C \norm{u}_{L^\infty} \norm{v}_{F^s_{p,q}} \).
+Adding the three estimates gives the Moser tame product estimate. When \( s > n/p \),
+choose \( \varepsilon := \frac{1}{2}(s - n/p) > 0 \); then the Besov embedding
+\( F^s_{p,q} \hookrightarrow B^s_{p,\infty} \hookrightarrow B^{n/p + \varepsilon}_{\infty,\infty}
+\hookrightarrow L^\infty \) supplies \( \norm{u}_{L^\infty} \le C \norm{u}_{F^s_{p,q}} \),
+turning the tame estimate into the Banach-algebra bound
+\( \norm{uv}_{F^s_{p,q}} \le C' \norm{u}_{F^s_{p,q}} \norm{v}_{F^s_{p,q}} \).
+
+For (4), recall the toroidal Fourier-series expansion of the localized symbol
+\( \widetilde{a}_j(x, \zeta) := a(x, 2^j \zeta)\widetilde{\varphi}(\zeta) \) on
+\( {[-4, 4]}^n \):
+\[
+  \Op(S_{j-2}^x a)(\Delta_j u)(x)
+  = \sum_{k \in \Z^n} (S_{j-2} c_{j,k})(x)\,
+    \bigl(\psi_k(2^{-j} D) \Delta_j u\bigr)(x),
+\]
+where \( c_{j,k}(x) := 8^{-n} \int_{{[-4,4]}^n} \widetilde{a}_j(x, \zeta)
+e^{-i \frac{\pi}{4} k \cdot \zeta}\, d\zeta \) and
+\( \psi_k(\zeta) := \widetilde{\varphi}_1(\zeta) e^{i \frac{\pi}{4} k \cdot \zeta} \).
+Integrating by parts \( N = n + 2 \) times in \( \zeta \) yields
+\( \norm{c_{j,k}}_{L^\infty} \le C\, 2^{jm} {\langle k \rangle}^{-(n+2)}
+\sum_{\abs{\beta} \le n+2} M^m_{r,\beta}(a) \). Moreover, each
+\( \psi_k(2^{-j} D) \Delta_j u \) has a periodized kernel whose decay is dominated by
+\( M(\tau_{2^{-j}\pi k/4} \Delta_j u) \)! Wait: to avoid tracking a growing translation
+factor \( \abs{k} \), observe that the multiplier \( e^{i\frac{\pi}{4} k \cdot 2^{-j}\xi} \)
+is an exact spatial translation by \( h_{j,k} = 2^{-j}\frac{\pi}{4} k \), so by
+{\Cref{lem:tl-translation}} the \( F^s_{p,q} \) norm of the translated term is
+\emph{identical} to the untranslated one! Summing the absolutely convergent series
+\( \sum_{k \in \Z^n} {\langle k \rangle}^{-(n+2)} < \infty \) using Minkowski's inequality
+in the Banach space \( F^{s-m}_{p,q} \) and applying part~(1) to each scalar paraproduct
+gives \( \norm{T_a u}_{F^{s-m}_{p,q}} \le C \bigl(\sum_{\abs{\beta}\le n+2}
+M^m_{r,\beta}(a)\bigr) \norm{u}_{F^s_{p,q}} \).
+
+For (5), let \( b_r \in \Gamma^{-m}_{r_{\mathrm{res}}}(\T^n) \) be the explicit
+two-sided parametrix of {\Cref{thm:book-elliptic-regularity}}~(1). Write
+\( u = T_{b_r}(T_a u) - R_L u \), where \( R_L := T_{b_r} T_a - I \) is bounded from
+\( B^\sigma_{p,p}(\T^n) \) to \( B^{\sigma+r}_{p,p}(\T^n) \) for every \( \sigma \in \R \).
+By part~(4), \( \norm{T_{b_r}(T_a u)}_{F^{s+m}_{p,q}} \le C \norm{T_a u}_{F^s_{p,q}} \).
+For any \( 0 < \delta < r \), set \( \eta := \frac{1}{2}(r - \delta) > 0 \). Using the
+Besov\textendash{}TL scale sandwich \( B^{\tau+\eta}_{p,\infty} \hookrightarrow F^\tau_{p,q}
+\hookrightarrow B^{\tau-\eta}_{p,1} \) (and monotonicity in the secondary index), we obtain
+\[
+  \norm{R_L u}_{F^{s+m}_{p,q}}
+  \le C_1 \norm{R_L u}_{B^{s+m+\eta}_{p,p}}
+  \le C_2 \norm{u}_{B^{s+m+\eta-r}_{p,p}}
+  \le C_3 \norm{u}_{F^{s+m-\delta}_{p,q}},
+\]
+since \( s + m + \eta - r = (s + m - \delta) - \eta < s + m - \delta \).
+When \( p = q \), the identification \( F^\tau_{p,p}(\T^n) = B^\tau_{p,p}(\T^n) \) holds
+with exact equality (no \( \eta \)-padding), so the remainder bound holds directly at
+\( \delta = r \)!
+\end{proof}
+
+\subsubsection{Exercises for Section~5.6}
+
+\begin{enumerate}
+  \item Verify directly from {\Cref{lem:tl-para-kernel}} that for any fixed
+        \( s \in \R \), \( 1 < p < \infty \), and \( 1 < q \le \infty \), the operator
+        \( T_a \) with constant symbol \( a(x, \xi) \equiv \psi(\xi) \) reduces to a
+        Mihlin\textendash{}H\"ormander multiplier on high frequencies.
+  \item Construct a sequence of smooth functions \( a_k \in C_*^0(\T) \) and
+        \( u_k \in F^0_{2,2}(\T) = L^2(\T) \) demonstrating that the hypothesis
+        \( s + t > 0 \) in {\Cref{thm:book-tl-paradifferential}}~(2) cannot be relaxed
+        to \( s + t = 0 \).
+  \item Deduce from {\Cref{thm:book-tl-paradifferential}}~(5) and the identification
+        \( F^k_{p,2} = W^{k,p} \) that a uniformly elliptic second-order operator
+        \( T_a \) with \( C_*^{1/2} \) coefficients satisfies
+        \( \norm{u}_{W^{2,p}(\T^n)} \le C(\norm{T_a u}_{L^p(\T^n)} + \norm{u}_{W^{3/2,p}(\T^n)}) \)
+        for all \( 1 < p < \infty \).
+\end{enumerate}
+
+\clearpage
+\section{Paradifferential Frontiers}
+\sectionmark{Paradifferential Frontiers}
+
+Chapters~1\textendash{}5 erected a self-contained harmonic-analysis engine on \( \T^n \),
+culminating in scalar Bony elliptic regularity (Theorem~4.4) and Triebel\textendash{}Lizorkin
+paradifferential calculus (Theorem~4.5). This final mathematical chapter puts that engine
+to work across four classical and modern frontiers of partial differential equations:
+\begin{itemize}
+  \item \textbf{Section~\ref{sec:matrix-systems} (Theorem~5.1):} \( \C^{N \times N} \)-valued
+        paradifferential calculus, noncommutative commutators, Cramer cofactor parametrices,
+        and nonlinear elliptic systems.
+  \item \textbf{Section~\ref{sec:garding-coercivity} (Theorem~5.2):} The sharp G\aa{}rding
+        inequality via Dunford\textendash{}Riesz Hermitian matrix square roots, zero-loss
+        skew-Hermitian energy estimates, and shifted coercive Sobolev solvability.
+  \item \textbf{Section~\ref{sec:paracontrolled-anderson} (Theorem~5.3):} The
+        Gubinelli\textendash{}Imkeller\textendash{}Perkowski trilinear commutator
+        \( \mathrm{com}(f, g, h) \) and unique solvability and stability of the rough
+        periodic Anderson equation.
+  \item \textbf{Section~\ref{sec:parabolic-transport} (Theorem~5.4):} Periodic heat
+        semigroup smoothing and continuity, semilinear parabolic local well-posedness with
+        global Gr\"onwall uniqueness, \( L^\infty \) continuation, and instant \( C^\infty \)
+        smoothing, together with rough-velocity transport energy bounds and uniqueness.
+\end{itemize}
+
+\subsection{Architecture and Interdependencies}\label{sec:frontiers-arch}
+
+{\Cref{fig:book-frontiers}} displays how the four frontier theorems draw on Chapters~1\textendash{}5
+and feed one another. Notice in particular two vertical couplings: the sharp G\aa{}rding
+theorem (Theorem~5.2) consumes the noncommutative adjoint and commutator expansion of
+matrix systems (Theorem~5.1), and the rough-velocity transport uniqueness theorem
+(Theorem~5.4~(3)) consumes the zero-loss skew-Hermitian energy bound of Theorem~5.2~(2)
+directly!
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[%
+  fbox/.style={%
+    draw=BotgeMark, fill=BotgeSurface, text=BotgeInk,
+    rounded corners=3pt, line width=0.8pt,
+    text width=5.4cm, minimum height=1.5cm,
+    inner xsep=5pt, inner ysep=4pt, align=center, font=\footnotesize
+  },
+  arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.85pt}
+]
+  \node[fbox, text width=8.2cm, fill=BotgeTint] (base) at (3.5, 0)
+    {\textbf{Chapters 1\textendash{}5 Foundation}\\\( B^s_{p,q}(\T^n) \),
+     \( F^s_{p,q}(\T^n) \), Bony \( (T, R) \), Moser composition,
+     \( \Gamma^m_r(\T^n) \) symbolic calculus \& scalar parametrix};
+  \node[fbox] (m1) at (0, -2.35)
+    {\textbf{Sec.~\ref{sec:matrix-systems} \textperiodcentered{} Thm~5.1}\\
+     Matrix \( \Gamma^m_r(\T^n; \C^{N \times N}) \),\\
+     Cramer parametrix \& system bootstrap};
+  \node[fbox] (m2) at (7.0, -2.35)
+    {\textbf{Sec.~\ref{sec:garding-coercivity} \textperiodcentered{} Thm~5.2}\\
+     Dunford\textendash{}Riesz \( Q = (A-\varepsilon)^{1/2} \),\\
+     G\aa{}rding, skew energy \& \( H^m \simeq H^{-m} \)};
+  \node[fbox] (m3) at (0, -4.65)
+    {\textbf{Sec.~\ref{sec:paracontrolled-anderson} \textperiodcentered{} Thm~5.3}\\
+     GIP commutator \( \mathrm{com}(f,g,h) \),\\
+     rough Anderson \( (u, u^\sharp) \) fixed point};
+  \node[fbox] (m4) at (7.0, -4.65)
+    {\textbf{Sec.~\ref{sec:parabolic-transport} \textperiodcentered{} Thm~5.4}\\
+     Heat semigroup, \( \partial_t u = \Delta u + F(u) \),\\
+     instant \( C^\infty \) \& rough transport};
+  \draw[arr] (base.south west) -- (m1.north);
+  \draw[arr] (base.south east) -- (m2.north);
+  \draw[arr] (m1.east) -- (m2.west);
+  \draw[arr] (base.south) -- (m3.north east);
+  \draw[arr] (base.south east) -- (m4.north west);
+  \draw[arr] (m2.south) -- (m4.north);
+\end{tikzpicture}
+\caption{Dependency structure across the four Part~V paradifferential frontiers in
+Chapter~6. Matrix systems feed G\aa{}rding coercivity; the skew-Hermitian energy bound
+of Theorem~5.2~(2) feeds rough-velocity transport uniqueness in Theorem~5.4~(3).}%
+\label{fig:book-frontiers}
+\end{figure}
+
+\subsection{Matrix-Valued Paradifferential Calculus and Elliptic Systems}\label{sec:matrix-systems}
+
+Many geometric and physical PDEs---linearized elasticity, Maxwell\textendash{}Hodge
+systems, harmonic maps, Einstein constraints, and systems of reaction\textendash{}diffusion
+equations---couple \( N \) unknown scalar fields \( u = (u_1, \dots, u_N) \). Scalar
+ellipticity alone no longer suffices: noncommuting matrix principal symbols produce a
+\emph{leading-order} commutator \( T_{[A, B]} \) of order \( m_1 + m_2 \) rather than
+\( m_1 + m_2 - 1 \), and symbol inversion requires Cramer's adjugate formula together
+with a noncommutative Neumann series.
+
+\subsubsection{Worked Example and Failure Mode}
+
+\textbf{A coupled \( 2 \times 2 \) elliptic system.} On \( \T^2 \), consider the
+Lam\'e-type operator
+\[
+  L u = -\mu \Delta u - (\lambda + \mu) \nabla(\operatorname{div} u),
+  \qquad \mu > 0,\ \lambda + 2\mu > 0.
+\]
+Its physical-frequency principal symbol is the symmetric \( 2 \times 2 \) matrix
+\[
+  A(\xi) = \mu \abs{\xi}^2 I_2 + (\lambda + \mu)\, \xi \xi^\top.
+\]
+For any unit vector \( v \in \C^2 \),
+\( \ip{v}{A(\xi) v} = \mu \abs{\xi}^2 \abs{v}^2 + (\lambda + \mu)\abs{\xi \cdot v}^2
+\ge \mu \abs{\xi}^2 \abs{v}^2 \), so \( A \) is uniformly coercive Hermitian with
+eigenvalues \( \mu\abs{\xi}^2 \) and \( (\lambda + 2\mu)\abs{\xi}^2 \), and determinant
+\( \det A(\xi) = \mu(\lambda + 2\mu)\abs{\xi}^4 \). Its exact inverse symbol is
+\[
+  {A(\xi)}^{-1} = \frac{1}{\mu\abs{\xi}^2}\Bigl(I_2 - \frac{\lambda + \mu}{\lambda + 2\mu}
+  \frac{\xi \xi^\top}{\abs{\xi}^2}\Bigr) \in \Gamma^{-2}_\infty(\T^2; \C^{2 \times 2}).
+\]
+When \( \mu = \mu(x) \) and \( \lambda = \lambda(x) \) depend on a rough solution
+\( u \in {(B^{2+r}_{\infty,\infty})}^2 \), paralinearization places the exact same
+matrix structure into \( \Gamma^2_{r'}(\T^2; \C^{2 \times 2}) \).
+
+\textbf{Failure mode: diagonal ellipticity does not imply system ellipticity.}
+Consider the \( 2 \times 2 \) constant-coefficient symbol
+\[
+  A(\xi) = \begin{pmatrix} \abs{\xi}^2 & \abs{\xi}^2 \\ \abs{\xi}^2 & \abs{\xi}^2 \end{pmatrix}.
+\]
+Every diagonal entry satisfies \( \abs{A_{ii}(\xi)} = \abs{\xi}^2 \), yet
+\( \det A(\xi) \equiv 0 \) and the vector \( {(1, -1)}^\top \) lies in \( \ker A(\xi) \)
+for every \( \xi \). System ellipticity requires a uniform lower bound on
+\( \abs{\det A(x, \xi)} \) (or coercivity \( \operatorname{Re}\ip{v}{A v} \ge c\abs{\xi}^m
+\abs{v}^2 \), which implies \( \abs{\det A(x, \xi)} \ge c^N \abs{\xi}^{Nm} \)).
+
+\subsubsection{Matrix Symbols, Norms, and Cofactor Inversion}
+
+For \( N \in \N \), \( r > 0 \), and \( m \in \R \), define the matrix symbol class
+\( \Gamma^m_r(\T^n; \C^{N \times N}) \) to consist of matrices
+\( A = {(A_{ij})}_{1 \le i, j \le N} \) with each entry \( A_{ij} \in \Gamma^m_r(\T^n) \).
+Equip vector distributions \( u : \{1, \dots, N\} \to \D'(\T^n) \) with the product norms
+\[
+  \norm{u}_{{(B^s_{p,q})}^N} := \sum_{i=1}^N \norm{u_i}_{B^s_{p,q}(\T^n)},
+  \qquad
+  \norm{u}_{{(F^s_{p,q})}^N} := \sum_{i=1}^N \norm{u_i}_{F^s_{p,q}(\T^n)},
+\]
+and define matrix paradifferential quantization by
+\( {(T_A u)}_i := \sum_{j=1}^N T_{A_{ij}} u_j \). Symbolic composition and formal adjoint
+are given by
+\[
+  {(A \#_r B)}_{ij} := \sum_{k=1}^N \sum_{\abs{\alpha} < r}
+    \frac{1}{i^{\abs{\alpha}}\alpha!}\, \partial_\xi^\alpha A_{ik}\, \partial_x^\alpha B_{kj},
+  \qquad
+  {(A^{*_r})}_{ij} := \sum_{\abs{\alpha} < r}
+    \frac{1}{i^{\abs{\alpha}}\alpha!}\, \partial_\xi^\alpha \partial_x^\alpha \overline{A_{ji}}.
+\]
+Notice the index swap \( A_{ji} \) in the matrix adjoint! Write \( [A, B] := AB - BA \)
+for the pointwise matrix commutator. A symbol \( A \in \Gamma^m_r(\T^n; \C^{N \times N}) \)
+is \emph{uniformly elliptic} if there exist \( c > 0 \) and \( R_0 \ge 1 \) such that
+\( \abs{\det A(x, \xi)} \ge c \abs{\xi}^{Nm} \) for all \( x \in \T^n \) and
+\( \abs{\xi} \ge R_0 \).
+
+\begin{lemma}[Coercivity Implies Determinant Ellipticity]%
+\label{lem:coercive-det}
+Let \( M \in \C^{N \times N} \) satisfy \( \operatorname{Re}\ip{v}{Mv} \ge \gamma \abs{v}^2 \)
+for all \( v \in \C^N \) with \( \gamma > 0 \). Then \( \abs{\det M} \ge \gamma^N \),
+\( M \) is invertible, and \( \norm{M^{-1}}_{\mathrm{op}} \le \gamma^{-1} \).
+\end{lemma}
+
+\begin{proof}
+For any \( v \in \C^N \), Cauchy\textendash{}Schwarz gives
+\( \gamma \abs{v}^2 \le \operatorname{Re}\ip{v}{Mv} \le \abs{v}\, \abs{Mv} \), hence
+\( \abs{Mv} \ge \gamma \abs{v} \). In particular, every singular value \( s_k(M) \) obeys
+\( s_k(M) \ge \gamma \), and \( \ker M = \{0\} \), so \( M \) is invertible with
+\( \norm{M^{-1}}_{\mathrm{op}} \le \gamma^{-1} \). Taking the product of singular values
+yields \( \abs{\det M} = \prod_{k=1}^N s_k(M) \ge \gamma^N \).
+\end{proof}
+
+\begin{lemma}[Matrix Inversion in \( \Gamma^m_r(\T^n; \C^{N \times N}) \)]%
+\label{lem:matrix-symbol-inv}
+Let \( r > 0 \) and let \( A \in \Gamma^m_r(\T^n; \C^{N \times N}) \) be uniformly
+elliptic with \( \abs{\det A(x, \xi)} \ge c \abs{\xi}^{Nm} \) for \( \abs{\xi} \ge R_0 \).
+Choose \( \psi \in C^\infty(\R^n) \) vanishing on \( B(0, R_0) \) and equal to \( 1 \)
+outside \( B(0, 2R_0) \). Then the cutoff inverse
+\[
+  B^{(0)}(x, \xi) := \frac{\psi(\xi)}{\det A(x, \xi)}\, \operatorname{adj}(A(x, \xi))
+\]
+lies in \( \Gamma^{-m}_r(\T^n; \C^{N \times N}) \) and satisfies
+\( B^{(0)}(x, \xi) A(x, \xi) = A(x, \xi) B^{(0)}(x, \xi) = I_N \) for all
+\( x \in \T^n \) and \( \abs{\xi} \ge 2 R_0 \).
+\end{lemma}
+
+\begin{proof}
+Each entry of \( \operatorname{adj}(A) \) is a signed \( (N - 1) \times (N - 1) \)
+determinant polynomial in the entries of \( A \). Because \( \Gamma^\bullet_r \) is
+closed under products (via the algebra property of \( M^r(\T^n) \) and the Leibniz rule
+in \( \xi \)), we have \( \det A \in \Gamma^{Nm}_r(\T^n) \) and
+\( \operatorname{adj}(A) \in \Gamma^{(N-1)m}_r(\T^n; \C^{N \times N}) \). By uniform
+ellipticity and scalar symbol inversion (as in {\Cref{thm:book-elliptic-regularity}}~(1)),
+\( d(x, \xi) := \psi(\xi) / \det A(x, \xi) \) lies in \( \Gamma^{-Nm}_r(\T^n) \).
+Multiplying \( d \) by \( \operatorname{adj}(A) \) adds orders
+\( -Nm + (N - 1)m = -m \) and yields \( B^{(0)} \in \Gamma^{-m}_r(\T^n; \C^{N \times N}) \).
+Cramer's identity \( \operatorname{adj}(A) A = A \operatorname{adj}(A) = (\det A) I_N \)
+gives exact two-sided inversion wherever \( \psi(\xi) = 1 \).
+\end{proof}
+
+\subsubsection{Main Theorem and Complete Proof}
+
+\begin{theorem}[Matrix-Valued Paradifferential Calculus and Nonlinear Elliptic Systems]%
+\label{thm:book-matrix-systems}
+Let \( n, N \in \N \), \( r > 0 \), \( r_{\mathrm{res}} := r - (\lceil r \rceil - 1)
+\in \lpar 0, 1\rbrack \), and \( s, m, m_1, m_2 \in \R \).
+\begin{enumerate}
+  \item \emph{Symbolic calculus and duality.} For \( A \in \Gamma^{m_1}_r(\T^n; \C^{N \times N}) \)
+        and \( B \in \Gamma^{m_2}_r(\T^n; \C^{N \times N}) \):
+        \begin{enumerate}
+          \item[(a)] \( T_A \) is bounded on \( {(B^s_{p,q})}^N \) (\( 1 \le p, q \le \infty \))
+                     and on \( {(F^s_{p,q})}^N \) (\( 1 < p < \infty, 1 < q \le \infty \))
+                     with norm loss \( m_1 \).
+          \item[(b)] \( T_A T_B - T_{A \#_r B} : {(B^s_{p,q})}^N \to
+                     {(B^{s - m_1 - m_2 + r}_{p,q})}^N \) is bounded.
+          \item[(c)] \( {(T_A)}^* - T_{A^{*_r}} : {(B^s_{p,q})}^N \to
+                     {(B^{s - m_1 + r}_{p,q})}^N \) is bounded (in particular on \( H^s \)),
+                     with exact \( L^2 \) Parseval duality on \( {(C^\infty(\T^n))}^N \).
+          \item[(d)] \( [T_A, T_B] - T_{[A, B]} : {(B^s_{p,q})}^N \to
+                     {(B^{s - m_1 - m_2 + \min(1, r)}_{p,q})}^N \) is bounded.
+        \end{enumerate}
+  \item \emph{Coercivity, two-sided parametrix, and a priori bounds.} Uniformly coercive
+        matrix symbols are uniformly elliptic. Every uniformly elliptic
+        \( A \in \Gamma^m_r(\T^n; \C^{N \times N}) \) admits an explicit parametrix
+        \( B_r \in \Gamma^{-m}_{r_{\mathrm{res}}}(\T^n; \C^{N \times N}) \) such that both
+        \( T_{B_r} T_A - I \) and \( T_A T_{B_r} - I \) map \( {(B^s_{p,q})}^N \to
+        {(B^{s+r}_{p,q})}^N \) boundedly. Consequently,
+        \[
+          \norm{u}_{{(B^{s+m}_{p,q})}^N}
+          \le C\bigl(\norm{T_A u}_{{(B^s_{p,q})}^N} + \norm{u}_{{(B^{s+m-r}_{p,q})}^N}\bigr),
+        \]
+        and the analogous Triebel\textendash{}Lizorkin bound holds with any
+        \( 0 < \delta < r \) (and sharply at \( \delta = r \) when \( p = q \)).
+  \item \emph{Nonlinear second-order elliptic systems.} Let
+        \( F \in C^\infty(\T^n \times \R^N \times \R^{N \times n} \times \R^{N \times n \times n}, \R^N) \),
+        and let \( u \in {(B^s_{p,q}(\T^n) \cap B^{2+r}_{\infty,\infty}(\T^n))}^N \)
+        (\( s \ge 2 \), \( r > 0 \), \( 1 \le p, q \le \infty \)) be a real solution of
+        \( F(x, u, \nabla u, D^2 u) = f \in {(B^t_{p,q}(\T^n))}^N \). Assume uniform
+        ellipticity of the \( N \times N \) principal symbol matrix
+        \( A_2^{(i,\ell)}(x, \xi) := -\sum_{j,k=1}^n \frac{\partial F_i}{\partial p_{\ell, jk}}
+        (x, u, \nabla u, D^2 u)\, \xi_j \xi_k \) along \( u \):
+        \( \abs{\det A_2(x, \xi)} \ge c \abs{\xi}^{2N} \) for all \( x \in \T^n, \xi \in \R^n \).
+        Then \( u \in {(B^{\min(t+2, s+r)}_{p,q})}^N \), finite iteration yields
+        \( u \in {(B^{t+2}_{p,q})}^N \), and \( f \in {(C^\infty(\T^n))}^N \) implies
+        \( u \in {(C^\infty(\T^n))}^N \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1)\,(a), sum the scalar mapping bounds of {\Cref{thm:book-paradifferential-calculus}}~(1)
+and {\Cref{thm:book-tl-paradifferential}}~(4) over all \( N^2 \) entries \( (i, j) \).
+For (1)\,(b), expand
+\[
+  {\bigl((T_A T_B - T_{A \#_r B}) u\bigr)}_i
+  = \sum_{j=1}^N \sum_{k=1}^N \bigl(T_{A_{ik}} T_{B_{kj}} - T_{A_{ik} \#_r B_{kj}}\bigr) u_j,
+\]
+and apply scalar symbolic composition entrywise. For (1)\,(c), for smooth
+\( u, v \in {(C^\infty(\T^n))}^N \),
+\[
+  \ip{T_A u}{v}_{L^2}
+  = \sum_{i,j=1}^N \ip{T_{A_{ij}} u_j}{v_i}_{L^2}
+  = \sum_{i,j=1}^N \ip{u_j}{{(T_{A_{ij}})}^* v_i}_{L^2}
+  = \sum_{j=1}^N \ip{u_j}{\sum_{i=1}^N {(T_{A_{ij}})}^* v_i}_{L^2},
+\]
+so \( {({(T_A)}^* v)}_j = \sum_{i=1}^N {(T_{A_{ij}})}^* v_i \), matching the transposed
+conjugate \( A^{*_r} \) modulo order \( m_1 - r \) by scalar adjoint calculus.
+For (1)\,(d), subtract \( T_B T_A \) from \( T_A T_B \): the \( \alpha = 0 \) term of
+\( A \#_r B - B \#_r A \) is precisely the matrix commutator \( [A, B] = AB - BA \), while
+every term with \( 1 \le \abs{\alpha} < r \) has order at most \( m_1 + m_2 - 1 \) and
+the composition remainders have order \( m_1 + m_2 - r \), giving total remainder order
+\( m_1 + m_2 - \min(1, r) \).
+
+For (2), coercivity implies ellipticity ({\Cref{lem:coercive-det}}). Let
+\( A \in \Gamma^m_r(\T^n; \C^{N \times N}) \) be uniformly elliptic, and let
+\( B^{(0)} \) be its \( \C^{N \times N} \)-valued Cramer inverse in
+\( \Gamma^{-m}_r \) from {\Cref{lem:matrix-symbol-inv}}. By (1)\,(b),
+\[
+  T_{B^{(0)}} T_A = I + T_{E^{(1)}} + R_{-r},
+  \qquad E^{(1)} := (B^{(0)} \#_r A) - I_N \in \Gamma^{-1}_{r_{\mathrm{res}}},
+\]
+because the \( \alpha = 0 \) term equals \( I_N \) for \( \abs{\xi} \ge 2R_0 \) (the
+compact low-frequency error \( (1 - \psi) I_N \) is infinitely smoothing and absorbed into
+\( R_{-r} \)). Define recursively for \( \nu = 1, \dots, K := \lceil r \rceil - 1 \):
+\[
+  B^{(\nu)} := - B^{(0)} E^{(\nu)} \in \Gamma^{-m - \nu}_{r - \nu},
+  \qquad
+  E^{(\nu+1)} := \Bigl(\sum_{\ell=0}^{\nu} B^{(\ell)}\Bigr) \#_r A - I_N
+    \quad (\text{terms of order} \le -\nu - 1).
+\]
+Crucially, because matrix multiplication is noncommutative, one must verify that
+\( B_r := \sum_{\nu=0}^K B^{(\nu)} \) is simultaneously a \emph{left} and a \emph{right}
+parametrix! Indeed, the same construction on the right yields \( \widetilde{B}_r \) with
+\( T_A T_{\widetilde{B}_r} = I + \widetilde{R}_{-r} \). Associativity of composition then
+gives
+\[
+  T_{B_r} - T_{\widetilde{B}_r}
+  = T_{B_r}(I - T_A T_{\widetilde{B}_r}) - (I - T_{B_r} T_A) T_{\widetilde{B}_r}
+  = - T_{B_r} \widetilde{R}_{-r} + R_{-r} T_{\widetilde{B}_r},
+\]
+which maps \( {(B^s_{p,q})}^N \to {(B^{s+m+r}_{p,q})}^N \)! Therefore
+\( T_A T_{B_r} - I = T_A(T_{B_r} - T_{\widetilde{B}_r}) + \widetilde{R}_{-r} \) is
+also bounded from \( {(B^s_{p,q})}^N \) to \( {(B^{s+r}_{p,q})}^N \). The Besov and
+Triebel\textendash{}Lizorkin a priori estimates follow from
+\( u = T_{B_r}(T_A u) - (T_{B_r} T_A - I) u \) exactly as in
+{\Cref{thm:book-elliptic-regularity,thm:book-tl-paradifferential}}.
+
+For (3), pack the full 2-jet \( U := (u, \nabla u, D^2 u) \) into a real vector of
+dimension \( N(1 + n + n^2) \). Set \( r' := r - 1/4 \) if \( r \in \N \) and
+\( r' := r \) otherwise, so \( U \in C_*^{r'}(\T^n) = M^{r'}(\T^n) \) and
+\( U \in {(B^{s-2}_{p,q})} \). Lifting \( F \) via the smooth four-chart \( S^1 \)
+periodic embedding \( \T^n \hookrightarrow \R^{2n} \) and applying Bony's vector
+paralinearization ({\Cref{thm:book-paralinearization}}~(1)) component by component yields
+\[
+  f = F(x, u, \nabla u, D^2 u) = T_A u + g,
+  \qquad g \in {(B^{s - 2 + r}_{p,q}(\T^n))}^N,
+\]
+where the matrix symbol \( A \in \Gamma^2_{r'}(\T^n; \C^{N \times N}) \) has entries
+\[
+  A_{i\ell}(x, \xi)
+  = -\sum_{j,k=1}^n \frac{\partial F_i}{\partial p_{\ell,jk}}(x, U)\, \xi_j \xi_k
+    + \sum_{j=1}^n \frac{\partial F_i}{\partial q_{\ell,j}}(x, U)\, (i\xi_j)
+    + \frac{\partial F_i}{\partial z_\ell}(x, U).
+\]
+Since \( \abs{\det A_2(x, \xi)} \ge c \abs{\xi}^{2N} \) and the lower-order perturbation
+has size \( O(\abs{\xi}) \), continuity of the determinant gives
+\( \abs{\det A(x, \xi)} \ge \frac{c}{2}\abs{\xi}^{2N} \) for all \( \abs{\xi} \ge R_0 \)
+sufficiently large. Setting \( \sigma := \min(t, s - 2 + r) \) and applying part~(2)
+gives \( u \in {(B^{\sigma+2}_{p,q})}^N = {(B^{\min(t+2, s+r)}_{p,q})}^N \). Iterating
+at most \( \lceil (t + 2 - s)/r \rceil \) times yields \( u \in {(B^{t+2}_{p,q})}^N \),
+and \( f \in {(C^\infty)}^N \) gives \( u \in \bigcap_{t \in \R} {(B^{t+2}_{p,q})}^N
+= {(C^\infty(\T^n))}^N \).
+\end{proof}
+
+\subsubsection{Exercises for Section~\ref{sec:matrix-systems}}
+
+\begin{enumerate}
+  \item Compute \( A \#_2 B - B \#_2 A \) explicitly for two \( 2 \times 2 \) symbols
+        \( A, B \in \Gamma^1_2(\T; \C^{2 \times 2}) \), verifying that the order-2 term
+        is \( [A, B] \) and the order-1 term involves Poisson-like matrix brackets.
+  \item Prove that if \( A \in \Gamma^m_r(\T^n; \C^{N \times N}) \) is elliptic, then
+        \( A^* \) is also elliptic and \( {(B_r)}^* \) is a parametrix of \( T_{A^*} \)
+        on \( H^s \).
+  \item Apply {\Cref{thm:book-matrix-systems}}~(3) to a coupled steady reaction\textendash{}diffusion
+        system \( -\Delta u_1 + u_1^3 - u_2 = f_1 \), \( -\Delta u_2 + u_1 u_2^2 = f_2 \)
+        on \( \T^3 \), verifying the exact regularity threshold \( s > 7/2 \) in \( H^s \).
+\end{enumerate}
+
+\subsection{Sharp G\aa{}rding Inequality and Coercive Solvability}\label{sec:garding-coercivity}
+
+Elliptic parametrices bound norms \emph{from above} using \( \norm{T_A u}_{H^s} \), which
+suffices for regularity bootstrap. Energy methods for parabolic, hyperbolic, and
+variational PDEs, however, require \emph{lower bounds} on the quadratic form
+\( \operatorname{Re}\ip{u}{T_A u}_{H^s} \) (the G\aa{}rding inequality), and
+\emph{zero-loss} bounds \( \abs{\operatorname{Re}\ip{u}{T_B u}_{H^s}} \le C\norm{u}_{H^s}^2 \)
+on skew-Hermitian first-order transport terms \( T_B \) where naive operator-norm bounds
+lose a full derivative!
+
+\subsubsection{Motivation, Worked Example, and Failure Mode}
+
+\textbf{Why \( T_B \) cancels to order \( 0 \) when \( B^* = -B \).} For a real vector
+field \( v \in C^1(\T^n; \R^n) \), consider \( B(x, \xi) = i \sum_k v_k(x) \xi_k \).
+Pointwise, \( {B(x, \xi)}^* = -i \sum_k v_k(x) \xi_k = -B(x, \xi) \) is skew-Hermitian.
+For smooth \( u \), integration by parts yields
+\[
+  \operatorname{Re}\ip{u}{(v \cdot \nabla) u}_{L^2}
+  = -\tfrac{1}{2} \int_{\T^n} (\operatorname{div} v)\, \abs{u}^2\, d\mu,
+\]
+losing \emph{zero} derivatives even though \( v \cdot \nabla \) has order \( 1 \)!
+Paradifferentially, the exact adjoint formula says
+\( {(T_B)}^* = T_{B^{*_r}} + R_{1 - r} = -T_B + T_{B_0} + R_{1 - r} \), where
+\( B_0 \) has order \( 0 \) (proportional to \( \operatorname{div} v \)) and
+\( R_{1 - r} \) has order \( 1 - r \). Thus
+\[
+  2 \operatorname{Re}\ip{u}{T_B u}_{L^2}
+  = \ip{u}{(T_B + {(T_B)}^*) u}_{L^2}
+  = \ip{u}{(T_{B_0} + R_{1 - r}) u}_{L^2}
+  = O(\norm{u}_{L^2}^2)
+\]
+\emph{provided \( r \ge 1 \)}, so that \( 1 - r \le 0 \)!
+
+\textbf{Failure mode at \( r < 1 \).} If \( v \in C_*^{1/2}(\T) \) is only H\"older-1/2
+(\( r = 1/2 < 1 \)), then \( \operatorname{div} v = v' \) is merely a distribution of
+order \( -1/2 \), not an \( L^\infty \) function! The remainder \( R_{1-r} = R_{1/2} \)
+has positive order \( +1/2 \), so the zero-loss \( L^2 \) energy bound fails. That is
+why part~(2) of Theorem~5.2 explicitly requires \( r' \ge 1 \) (i.e., Lipschitz spatial
+regularity \( M^1 = W^{1,\infty} \)).
+
+\subsubsection{Dunford\textendash{}Riesz Hermitian Matrix Square Root}
+
+To turn the pointwise coercivity bound
+\( \operatorname{Re}\ip{v}{A(x, \xi) v} \ge c \abs{\xi}^{2m} \abs{v}^2 \) into an operator
+lower bound \( \ip{u}{T_A u}_{L^2} \ge \varepsilon \norm{u}_{H^m}^2 - C \norm{u}_{L^2}^2 \),
+we factor the positive-definite Hermitian matrix
+\( H(x, \xi) := A(x, \xi) - \frac{c}{2} \langle\xi\rangle^{2m} I_N \) as
+\( H(x, \xi) = {Q(x, \xi)}^* Q(x, \xi) \) inside \( \Gamma^m_r(\T^n; \C^{N \times N}) \)!
+Wait: naive eigenvalue decomposition \( U \operatorname{diag}(\sqrt{\lambda_k}) U^* \) is
+\emph{not} smooth in \( (x, \xi) \) where eigenvalues cross! Instead, following
+M\'etivier~\cite{Metivier2008}, we use the holomorphic Dunford\textendash{}Riesz contour
+integral ({\Cref{fig:book-garding-contour}}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \draw[-{Stealth[length=4.5pt]}, BotgeInk!70, line width=0.7pt] (-1.2,0) -- (6.2,0)
+    node[right, font=\scriptsize] {\( \operatorname{Re} z \)};
+  \draw[-{Stealth[length=4.5pt]}, BotgeInk!70, line width=0.7pt] (0,-1.7) -- (0,1.7)
+    node[above, font=\scriptsize] {\( \operatorname{Im} z \)};
+  \draw[BotgeInk!45, line width=2.2pt] (-1.1,0) -- (0,0);
+  \node[below, font=\scriptsize, text=BotgeInk!75] at (-0.6,-0.12) {branch cut};
+  \fill[BotgeTint, opacity=0.35] (0.55,-1.05) rectangle (5.45,1.05);
+  \draw[BotgeMark, line width=1.1pt] (0.55,-1.05) rectangle (5.45,1.05);
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=1.1pt] (2.8,-1.05) -- (3.15,-1.05);
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=1.1pt] (5.45,-0.15) -- (5.45,0.2);
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=1.1pt] (3.2,1.05) -- (2.85,1.05);
+  \draw[-{Stealth[length=5pt]}, BotgeMark, line width=1.1pt] (0.55,0.15) -- (0.55,-0.2);
+  \draw[BotgeMark, line width=2.4pt] (1.35,0) -- (4.55,0);
+  \fill[BotgeMark] (1.35,0) circle (2pt) node[below, font=\scriptsize] {\( \alpha_0 \)};
+  \fill[BotgeMark] (4.55,0) circle (2pt) node[below, font=\scriptsize] {\( \beta_0 \)};
+  \node[above, font=\scriptsize, text=BotgeMark] at (3.0,1.08) {\( \gamma \subset \{\operatorname{Re} z > 0\} \)};
+  \node[above, font=\scriptsize, text=BotgeInk] at (2.95,0.12) {\( \operatorname{spec}(M) \subseteq [\alpha_0, \beta_0] \)};
+\end{tikzpicture}
+\caption{Positively oriented rectangular Dunford\textendash{}Riesz contour \( \gamma \) in
+the open right half-plane enclosing the spectrum of \( M \in \mathcal{K} \), avoiding the
+square-root branch cut on \( \lpar -\infty, 0\rbrack \) and yielding a \( C^\infty \) matrix square
+root \( M^{1/2} \) independent of eigenvalue crossings.}%
+\label{fig:book-garding-contour}
+\end{figure}
+
+\begin{lemma}[Smooth Hermitian Matrix Square Root in \( \Gamma^m_r \)]%
+\label{lem:matrix-sqrt}
+Let \( 0 < \alpha_0 < \beta_0 < \infty \) and let \( \mathcal{K} := \{M \in \C^{N \times N}
+: M^* = M,\ \alpha_0 I_N \le M \le \beta_0 I_N\} \). Let \( \gamma \) be a positively
+oriented closed rectangular contour in \( \{z \in \C : \operatorname{Re} z > 0\} \)
+enclosing the interval \( [\alpha_0, \beta_0] \). Then for every \( M \in \mathcal{K} \),
+\[
+  M^{1/2} := \frac{1}{2\pi i} \oint_\gamma z^{1/2} {(z I_N - M)}^{-1}\, dz
+\]
+(using the principal branch of \( z^{1/2} \) on \( \C \setminus \lpar -\infty, 0\rbrack \)) is
+independent of eigenvalue crossings, depends \( C^\infty \)-smoothly on \( M \), is
+Hermitian positive-definite, and satisfies \( {(M^{1/2})}^* M^{1/2} = M \).
+Consequently, for any uniformly coercive Hermitian \( A \in \Gamma^{2m}_r(\T^n; \C^{N \times N}) \)
+with \( A \ge c \abs{\xi}^{2m} I_N \) for \( \abs{\xi} \ge R_0 \), the normalized symbol
+\( \widetilde{H}(x, \xi) := \langle\xi\rangle^{-2m}(A(x, \xi) - \frac{c}{2}\langle\xi\rangle^{2m} I_N) \)
+admits a Hermitian square root \( q_0 \in \Gamma^0_r \) for \( \abs{\xi} \ge 2R_0 \), and
+\( Q(x, \xi) := \psi(\xi) \langle\xi\rangle^m q_0(x, \xi) \in \Gamma^m_r(\T^n; \C^{N \times N}) \)
+satisfies \( Q^* = Q \) and \( Q^* Q = A - \frac{c}{2}\langle\xi\rangle^{2m} I_N \) for
+\( \abs{\xi} \ge 2R_0 \).
+\end{lemma}
+
+\begin{proof}
+Since \( M \in \mathcal{K} \) is Hermitian with spectrum contained in
+\( [\alpha_0, \beta_0] \), the resolvent \( z \mapsto {(z I_N - M)}^{-1} \) is holomorphic
+outside \( [\alpha_0, \beta_0] \) and uniformly bounded on \( \gamma \) by
+\( \operatorname{dist}{(\gamma, [\alpha_0, \beta_0])}^{-1} \). By the spectral theorem,
+on each eigenspace of eigenvalue \( \lambda \in [\alpha_0, \beta_0] \), Cauchy's integral
+formula evaluates \( \frac{1}{2\pi i} \oint_\gamma z^{1/2}{(z - \lambda)}^{-1}\, dz =
+\sqrt{\lambda} > 0 \). Hence \( M^{1/2} \) is Hermitian, positive-definite, and satisfies
+\( {(M^{1/2})}^2 = M \) (equivalently \( {(M^{1/2})}^* M^{1/2} = M \)). Because the
+resolvent map \( M \mapsto {(z I_N - M)}^{-1} \) is \( C^\infty \) uniformly in
+\( z \in \gamma \) (with Fr\'echet derivative \( \delta M \mapsto {(zI - M)}^{-1}
+(\delta M) {(zI - M)}^{-1} \)), differentiating under the compact contour integral shows
+\( M \mapsto M^{1/2} \) is \( C^\infty \) on an open neighborhood of \( \mathcal{K} \).
+Applying closure of \( M^r(\T^n) \) under smooth composition (Moser composition for
+\( r \notin \N \) and Fa\`a di Bruno for \( W^{k,\infty} \) when \( r = k \in \N \)) to
+\( \widetilde{H}(x, \xi) \) gives \( q_0 \in \Gamma^0_r \) and hence
+\( Q \in \Gamma^m_r(\T^n; \C^{N \times N}) \) with the exact factorization.
+\end{proof}
+
+\subsubsection{Main Theorem and Complete Proof}
+
+\begin{theorem}[Sharp G\aa{}rding Inequality, Skew-Hermitian Energy, and Coercive Solvability]%
+\label{thm:book-garding-coercivity}
+Let \( n, N \in \N \), \( m > 0 \), \( r > 0 \), and let
+\( A \in \Gamma^{2m}_r(\T^n; \C^{N \times N}) \) be uniformly coercive Hermitian:
+\( {A(x, \xi)}^* = A(x, \xi) \) and \( \operatorname{Re}\ip{v}{A(x, \xi) v} \ge
+c \abs{\xi}^{2m} \abs{v}^2 \) for some \( c > 0 \), \( R_0 \ge 1 \), and all
+\( x \in \T^n \), \( \abs{\xi} \ge R_0 \), \( v \in \C^N \). Write
+\( H^s := {(H^s(\T^n))}^N \) with Bessel-potential inner product
+\( \ip{u}{w}_{H^s} := \ip{\Lambda^s u}{\Lambda^s w}_{L^2} \), where
+\( \Lambda^s := {(1 - \Delta)}^{s/2} \).
+\begin{enumerate}
+  \item \emph{G\aa{}rding inequality.} For every \( s, t \in \R \), putting
+        \( \sigma_0 := \max(\max(s, s + 2m), \max(s + m, t)) \), there exist
+        \( \varepsilon > 0 \) and \( C \ge 0 \) such that for all \( u \in H^{\sigma_0} \),
+        \[
+          \varepsilon \norm{u}_{H^{s+m}}^2 - C \norm{u}_{H^t}^2
+          \le \operatorname{Re}\ip{u}{T_A u}_{H^s}.
+        \]
+  \item \emph{Zero-loss skew-Hermitian energy bound.} For any \( r' \ge 1 \), any
+        \( B \in \Gamma^1_{r'}(\T^n; \C^{N \times N}) \) satisfying
+        \( {B(x, \xi)}^* = -B(x, \xi) \) for all \( \abs{\xi} \ge R_1 \) and \( x \in \T^n \),
+        and every \( s \in \R \), there exists \( C \ge 0 \) such that for all
+        \( u \in H^{\max(s, s+1)} \),
+        \[
+          \abs{\operatorname{Re}\ip{u}{T_B u}_{H^s}} \le C \norm{u}_{H^s}^2.
+        \]
+  \item \emph{Shifted coercive isomorphism and Sobolev lifting.} There exists
+        \( \lambda_0 \ge 0 \) such that for every \( \lambda \ge \lambda_0 \), the shifted
+        operator \( T_A + \lambda I \) induces a bounded linear isomorphism
+        \( L : H^m \xrightarrow{\sim} H^{-m} \). Moreover, for every \( t \in \R \), if
+        \( u \in H^m \) satisfies \( L u \in H^{t - 2m} \), then \( u \in H^t \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), first establish the base case \( s = 0 \). Let \( Q \in \Gamma^m_r \) be the
+Hermitian square root from {\Cref{lem:matrix-sqrt}}, so that
+\( Q^* Q = A - \frac{c}{2}\langle\xi\rangle^{2m} I_N \) for \( \abs{\xi} \ge 2R_0 \).
+By {\Cref{thm:book-matrix-systems}}~(1)\,(b) and~(1)\,(c),
+\[
+  {(T_Q)}^* T_Q
+  = (T_{Q^{*_r}} + R_{m-r}) T_Q
+  = T_{Q^* \#_r Q} + R_{2m - \min(1, r)}
+  = T_A - \tfrac{c}{2} \Lambda^{2m} + \widetilde{R},
+\]
+where the order-\( 2m \) symbol matches identically for \( \abs{\xi} \ge 2R_0 \) (the
+low-frequency discrepancy is infinitely smoothing) and
+\( \widetilde{R} : H^{m} \to H^{-m + \delta} \) is bounded with
+\( \delta := \min(1, r) > 0 \)! Taking the \( L^2 \) pairing with \( u \) gives
+\[
+  \operatorname{Re}\ip{u}{T_A u}_{L^2}
+  = \norm{T_Q u}_{L^2}^2 + \tfrac{c}{2}\norm{u}_{H^m}^2
+    - \operatorname{Re}\ip{u}{\widetilde{R} u}_{L^2}
+  \ge \tfrac{c}{2}\norm{u}_{H^m}^2
+    - C_1 \norm{u}_{H^m}\, \norm{u}_{H^{m - \delta}}.
+\]
+(Note that \( \norm{T_Q u}_{L^2}^2 \ge 0 \) is simply dropped—that is the entire magic of
+factoring \( A = Q^* Q \)!) Now recall the elementary Sobolev interpolation inequality:
+for any \( \sigma_1 < \sigma_2 < \sigma_3 \) and any \( \eta > 0 \), Young's inequality
+on the frequency weight \( \langle 2\pi k \rangle^{2\sigma_2} \) gives
+\( \norm{u}_{H^{\sigma_2}}^2 \le \eta \norm{u}_{H^{\sigma_3}}^2 +
+C(\eta)\norm{u}_{H^{\sigma_1}}^2 \). Applying this with
+\( \sigma_1 = t \) (taking \( t < m \) without loss of generality; if \( t \ge m \) the
+bound is trivial), \( \sigma_2 = m - \delta/2 \), \( \sigma_3 = m \) absorbs
+\( C_1 \norm{u}_{H^m}\norm{u}_{H^{m-\delta}} \) into
+\( \frac{c}{4}\norm{u}_{H^m}^2 + C \norm{u}_{H^t}^2 \), giving
+\( \varepsilon \norm{u}_{H^m}^2 - C \norm{u}_{H^t}^2 \le \operatorname{Re}\ip{u}{T_A u}_{L^2} \)
+with \( \varepsilon := c/4 > 0 \).
+
+For arbitrary \( s \in \R \), conjugate by the Bessel multiplier \( \Lambda^s \in \Gamma^s_\infty \):
+\[
+  \ip{u}{T_A u}_{H^s}
+  = \ip{\Lambda^s u}{\Lambda^s T_A u}_{L^2}
+  = \ip{\Lambda^s u}{T_A (\Lambda^s u)}_{L^2}
+    + \ip{\Lambda^s u}{[\Lambda^s, T_A] u}_{L^2}.
+\]
+Because \( \Lambda^s \) is scalar, its principal symbol commutes with the matrix symbol
+\( A \)! Hence {\Cref{thm:book-matrix-systems}}~(1)\,(d) puts the commutator
+\( [\Lambda^s, T_A] \) in order \( s + 2m - \min(1, r) = s + 2m - \delta \), so
+\( \abs{\ip{\Lambda^s u}{[\Lambda^s, T_A] u}_{L^2}} \le C_2 \norm{u}_{H^{s+m}}
+\norm{u}_{H^{s+m-\delta}} \). Applying the \( s = 0 \) bound to \( \Lambda^s u \) and
+absorbing the commutator by interpolation yields (1) for every \( s, t \in \R \).
+
+For (2), let \( w := \Lambda^s u \). Then
+\( \ip{u}{T_B u}_{H^s} = \ip{w}{T_B w}_{L^2} + \ip{w}{[\Lambda^s, T_B] u}_{L^2} \).
+Since \( \Lambda^s \) is scalar and \( r' \ge 1 \), the commutator
+\( [\Lambda^s, T_B] \) has order \( s + 1 - \min(1, r') = s \), so
+\( \abs{\ip{w}{[\Lambda^s, T_B] u}_{L^2}} \le C_1 \norm{w}_{L^2} \norm{u}_{H^s}
+= C_1 \norm{u}_{H^s}^2 \)! For the main term, since \( {B(x, \xi)}^* = -B(x, \xi) \) for
+\( \abs{\xi} \ge R_1 \) and \( r' \ge 1 \), {\Cref{thm:book-matrix-systems}}~(1)\,(c) gives
+\( {(T_B)}^* = -T_B + R_0 \), where \( R_0 \) has order \( 1 - 1 = 0 \) (combining the
+\( \abs{\alpha} = 1 \) adjoint term and the \( 1 - r' \le 0 \) remainder, plus the
+smoothing low-frequency cutoff). Therefore
+\[
+  2 \abs{\operatorname{Re}\ip{w}{T_B w}_{L^2}}
+  = \abs{\ip{w}{(T_B + {(T_B)}^*) w}_{L^2}}
+  = \abs{\ip{w}{R_0 w}_{L^2}}
+  \le \norm{R_0}_{L^2 \to L^2} \norm{w}_{L^2}^2
+  = C_2 \norm{u}_{H^s}^2.
+\]
+Combining the two bounds gives (2) with zero derivative loss!
+
+For (3), apply (1) with \( s = 0 \) and \( t = 0 \): there exist \( \varepsilon > 0 \)
+and \( C \ge 0 \) with
+\( \varepsilon \norm{u}_{H^m}^2 \le \operatorname{Re}\ip{u}{(T_A + C I) u}_{L^2} \).
+Set \( \lambda_0 := C \). For every \( \lambda \ge \lambda_0 \), define the continuous
+sesquilinear form \( a_\lambda(u, v) := \ip{u}{(T_A + \lambda I) v}_{H^m, H^{-m}} \)
+on the Hilbert space \( H^m \). Because \( T_A : H^m \to H^{-m} \) is bounded
+({\Cref{thm:book-matrix-systems}}~(1)\,(a)), \( a_\lambda \) is bounded and uniformly
+coercive: \( \operatorname{Re} a_\lambda(u, u) \ge \varepsilon \norm{u}_{H^m}^2 \).
+By the complex Lax\textendash{}Milgram theorem, \( L := T_A + \lambda I : H^m \to H^{-m} \)
+is a bounded linear isomorphism! Finally, if \( L u \in H^{t - 2m} \), then
+\( T_A u = L u - \lambda u \in H^{\min(t - 2m, m)} \). Applying the matrix elliptic
+parametrix estimate ({\Cref{thm:book-matrix-systems}}~(2)) with step size
+\( \delta := \min(r, 2m) > 0 \) raises the Sobolev regularity of \( u \) by \( \delta \)
+at each step, reaching \( u \in H^t \) in finitely many steps.
+\end{proof}
+
+\subsubsection{Exercises for Section~\ref{sec:garding-coercivity}}
+
+\begin{enumerate}
+  \item Compute the contour integral of {\Cref{lem:matrix-sqrt}} explicitly for the
+        \( 2 \times 2 \) diagonal matrix \( M = \operatorname{diag}(4, 9) \) and verify
+        that its Fr\'echet derivative along \( \delta M = \bigl(\begin{smallmatrix} 0 & 1 \\
+        1 & 0 \end{smallmatrix}\bigr) \) equals \( \frac{1}{5}\delta M \).
+  \item Explain why the factor \( \Lambda^s \) must be \emph{scalar} in the conjugation
+        \( [\Lambda^s, T_A] \) inside the proof of {\Cref{thm:book-garding-coercivity}}~(1);
+        what happens if \( \Lambda^s \) is replaced by a matrix-valued weight \( W(x) \)?
+  \item Verify that for the shifted divergence-form operator
+        \( L u = -\operatorname{div}(a(x) \nabla u) + \lambda u \) with real symmetric
+        \( a \in W^{1,\infty}(\T^n; \R^{n \times n}) \) satisfying \( a(x) \ge c I_n \),
+        {\Cref{thm:book-garding-coercivity}}~(3) gives \( L : H^1 \xrightarrow{\sim} H^{-1} \)
+        and lifts \( f \in L^2(\T^n) \) to \( u \in H^2(\T^n) \).
+\end{enumerate}
+
+\clearpage
+\subsection{Paracontrolled Distributions and the Rough Anderson Model}\label{sec:paracontrolled-anderson}
+
+In the preceding sections, every nonlinear term was well-posed classically because the
+regularity indices summed strictly above zero. Singular stochastic PDEs shatter that
+comfort zone. Consider the periodic Anderson equation
+\begin{equation}\label{eq:anderson-pde}
+  (m^2 - \Delta) u = u \cdot \xi + f \qquad \text{on } \T^n,
+\end{equation}
+where \( \xi \in C_*^{\alpha - 2}(\T^n) \) is a rough potential (such as spatial white
+noise in dimension \( n = 2 \), where \( \alpha = 1 - \kappa \) for any \( \kappa > 0 \),
+or a rough field with \( \frac{2}{3} < \alpha < 1 \)). Because \( {(m^2 - \Delta)}^{-1} \)
+gains \( 2 \) derivatives, the best regularity one can hope for is
+\( u \in C_*^\alpha(\T^n) \). The product \( u \cdot \xi \) therefore pairs
+\( u \in C_*^\alpha \) with \( \xi \in C_*^{\alpha - 2} \), whose regularities sum to
+\[
+  \alpha + (\alpha - 2) = 2\alpha - 2 < 0.
+\]
+By Bony's decomposition, both paraproducts \( T_u \xi \in C_*^{\alpha - 2} \) and
+\( T_\xi u \in C_*^{2\alpha - 2} \) are always well-defined, while the resonant product
+\( R(u, \xi) \) is \emph{ill-posed} because \( 2\alpha - 2 < 0 \).
+
+\subsubsection{Scaling Table, Ansatz, and Failure Mode}
+
+{\Cref{tab:anderson-reg}} tracks the exact H\"older\textendash{}Zygmund regularity of
+every term in the paracontrolled ansatz of Gubinelli, Imkeller, and
+Perkowski (GIP)~\cite{GIP2015} for \( \frac{2}{3} < \alpha < 1 \):
+\begin{equation}\label{eq:paracontrolled-ansatz}
+  u = T_u R_m \xi + u^\sharp,
+  \qquad R_m := {(m^2 - \Delta)}^{-1},
+  \qquad u^\sharp \in C_*^{2\alpha}(\T^n).
+\end{equation}
+Substituting {\eqref{eq:paracontrolled-ansatz}} into the dangerous resonant term yields
+\begin{equation}\label{eq:gip-expansion}
+  R(u, \xi)
+  = R(T_u R_m \xi, \xi) + R(u^\sharp, \xi)
+  = \mathrm{com}(u, R_m \xi, \xi) + u \cdot R(R_m \xi, \xi) + R(u^\sharp, \xi),
+\end{equation}
+where the GIP trilinear commutator is
+\[
+  \mathrm{com}(f, g, h) := R(T_f g, h) - f \cdot R(g, h).
+\]
+{\Cref{fig:book-anderson-paracontrolled}} maps the frequency-space splitting of every term
+entering the paracontrolled fixed-point operator.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[%
+  abox/.style={%
+    draw=BotgeMark, fill=BotgeSurface, text=BotgeInk,
+    rounded corners=3pt, line width=0.8pt,
+    text width=4.0cm, minimum height=1.08cm,
+    inner xsep=4pt, inner ysep=3.5pt, align=center, font=\scriptsize
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeMark, line width=0.8pt}
+]
+  \node[abox, fill=BotgeTint, text width=5.6cm] (top) at (4.4, 0)
+    {\textbf{Ansatz:} \( u = T_u R_m \xi + u^\sharp \)\\
+     \( (u, u^\sharp) \in C_*^{\alpha'} \times C_*^{\beta'} \) (\( \beta' = 2\alpha' \))};
+  \node[abox] (c1) at (0, -1.85)
+    {\textbf{GIP Commutator}\\
+     \( \mathrm{com}(u, R_m \xi, \xi) \in C_*^{3\alpha' - 2} \)\\
+     \( 0 < a < 1,\ b+c < 0 < a+b+c \)};
+  \node[abox] (c2) at (4.4, -1.85)
+    {\textbf{Enhanced Driver \( \Xi \)}\\
+     \( u \cdot (\xi_2 + R(R_m \xi - R_1 \xi, \xi)) \)\\
+     lives in \( C_*^{2\alpha - 2} \)};
+  \node[abox] (c3) at (8.8, -1.85)
+    {\textbf{Smooth Remainder}\\
+     \( R(u^\sharp, \xi) \in C_*^{\beta' + \alpha - 2} \)\\
+     sum \( > 0 \) since \( \alpha' > 2/3 \)};
+  \node[abox, fill=BotgeTint, text width=6.4cm] (bot) at (4.4, -3.7)
+    {\textbf{Resolvent \( R_m = {(m^2 - \Delta)}^{-1} \)} gains \( 2 - \varepsilon \)\\
+     Contractivity \( \norm{\mathcal{K}_{\Xi, m}} \le C_K m^{-\varepsilon}(\norm{\Xi}+\norm{\Xi}^2) \le \tfrac{1}{2} \)};
+  \draw[arr] (top.south west) -- (c1.north);
+  \draw[arr] (top.south) -- (c2.north);
+  \draw[arr] (top.south east) -- (c3.north);
+  \draw[arr] (c1.south) -- (bot.north west);
+  \draw[arr] (c2.south) -- (bot.north);
+  \draw[arr] (c3.south) -- (bot.north east);
+\end{tikzpicture}
+\caption{Decomposition of the resonant product \( R(u, \xi) \) under the paracontrolled
+ansatz \( u = T_u R_m \xi + u^\sharp \) and mass-weighted contraction via \( R_m \).}%
+\label{fig:book-anderson-paracontrolled}
+\end{figure}
+
+Look at the regularity sums of all three terms on the right-hand side of
+{\eqref{eq:gip-expansion}}:
+\begin{itemize}
+  \item \( R(u^\sharp, \xi) \): regularity sum \( 2\alpha + (\alpha - 2) = 3\alpha - 2 > 0 \)
+        precisely because \( \alpha > \frac{2}{3} \).
+  \item \( \mathrm{com}(u, R_m \xi, \xi) \): takes \( (a, b, c) = (\alpha, \alpha, \alpha - 2) \),
+        which obeys \( 0 < a < 1 \), \( b + c = 2\alpha - 2 < 0 \), and
+        \( a + b + c = 3\alpha - 2 > 0 \).
+  \item \( u \cdot R(R_m \xi, \xi) \): the lone remaining rough object
+        \( R(R_m \xi, \xi) \in C_*^{2\alpha - 2} \) is independent of \( u \) and is
+        supplied once and for all by the \emph{enhanced driver} \( \Xi = (\xi, \xi_2) \).
+        Notice that \( R_m \xi - R_1 \xi = (1 - m^2) R_m R_1 \xi \in C_*^{\alpha + 2} \),
+        so \( R(R_m \xi - R_1 \xi, \xi) \) is classically well-posed with regularity sum
+        \( 2\alpha > 0 \). Hence a single mass-independent enhancement
+        \( \xi_2 = R(R_1 \xi, \xi) \) works simultaneously for all \( m \ge 1 \).
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Object} & \textbf{Regularity} & \textbf{Why It Lives There} \\
+\midrule
+\( \xi \) & \( C_*^{\alpha - 2} \) & Input rough potential (\( 2/3 < \alpha < 1 \)) \\
+\( R_m \xi \) & \( C_*^{\alpha} \) & Resolvent gains \( 2 \) derivatives \\
+\( \xi_2 = R(R_1 \xi, \xi) \) & \( C_*^{2\alpha - 2} \) & Enhanced driver (renormalized resonant term) \\
+\( R(R_m \xi - R_1 \xi, \xi) \) & \( C_*^{2\alpha} \) & Difference gains \( 2 \) derivatives; sum \( 2\alpha > 0 \) \\
+\( u \) & \( C_*^{\alpha'} \) & Fixed-point unknown (\( 2/3 < \alpha' < \alpha \)) \\
+\( u^\sharp = u - T_u R_m \xi \) & \( C_*^{\beta'} \) & Remainder (\( \beta' = 2\alpha' \in (4/3, 2\alpha) \)) \\
+\( \mathrm{com}(u, R_m \xi, \xi) \) & \( C_*^{3\alpha' - 2} \) & GIP commutator lemma (\( 3\alpha' - 2 > 0 \)) \\
+\( R(u^\sharp, \xi) \) & \( C_*^{\beta' + \alpha - 2} \) & Classical resonant bound (\( \beta' + \alpha - 2 > 0 \)) \\
+\bottomrule
+\end{tabular}
+\caption{Regularity ledger for the paracontrolled Anderson equation on \( \T^n \) with
+\( \frac{2}{3} < \alpha < 1 \). Slightly shrinking \( \alpha \) to
+\( \alpha' \in (\frac{2}{3}, \alpha) \) frees a positive exponent gap
+\( \varepsilon > 0 \) that delivers a mass-weighted contraction factor \( m^{-\varepsilon} \).}%
+\label{tab:anderson-reg}
+\end{table}
+
+\textbf{Failure mode without enhancement.} If \( \xi_\delta \) is a smooth mollification
+of 2D spatial white noise, \( R(R_1 \xi_\delta, \xi_\delta) \) diverges logarithmically
+as \( \delta \to 0 \) unless one subtracts the diverging constant \( c_\delta =
+\mathbb{E}[R(R_1 \xi_\delta, \xi_\delta)] \) (Wick renormalization). Thus the solution
+map \( \xi \mapsto u \) is \emph{not} continuous in the raw topology of
+\( C_*^{\alpha - 2} \); it becomes locally Lipschitz continuous precisely when lifted to
+the enhanced driver topology \( (\xi, \xi_2) \in C_*^{\alpha - 2} \times C_*^{2\alpha - 2} \).
+
+\subsubsection{Auxiliary Commutator and Resolvent Lemmas}
+
+\begin{lemma}[Mass-Weighted Resolvent Smoothing]%
+\label{lem:resolvent-smoothing}
+For every \( n \in \N \), \( s \in \R \), and \( \theta \in [0, 2] \), there exists
+\( C = C(n, s, \theta) > 0 \) such that for every \( m \ge 1 \) and every
+\( v \in C_*^s(\T^n) \),
+\[
+  \norm{R_m v}_{C_*^{s + 2 - \theta}(\T^n)}
+  \le C\, m^{-\theta}\, \norm{v}_{C_*^s(\T^n)},
+  \qquad R_m := {(m^2 - \Delta)}^{-1}.
+\]
+\end{lemma}
+
+\begin{proof}
+At frequency \( \xi = 2\pi k \), the multiplier of \( R_m \) is
+\( \rho_m(\xi) := {(m^2 + \abs{\xi}^2)}^{-1} \). On the low block \( j = -1 \),
+\( \abs{\xi} \le 4/3 \) and \( m \ge 1 \), so every \( \xi \)-derivative of order
+\( \abs{\beta} \le n + 1 \) obeys \( \abs{\partial_\xi^\beta \rho_m(\xi)} \le
+C_\beta m^{-2} \le C_\beta m^{-\theta} \). On each dyadic annulus \( j \ge 0 \)
+(\( \frac{3}{4} 2^j \le \abs{\xi} \le \frac{8}{3} 2^j \)), rescale \( \xi = 2^j \zeta \):
+\[
+  2^{j(2-\theta)} \rho_m(2^j \zeta)
+  = \frac{2^{-j\theta}}{{(m 2^{-j})}^2 + \abs{\zeta}^2}
+  \le m^{-\theta}\, \frac{{(m 2^{-j})}^\theta}{{(m 2^{-j})}^2 + \abs{\zeta}^2}
+  \le C\, m^{-\theta},
+\]
+because \( \frac{\mu^\theta}{\mu^2 + c^2} \) is uniformly bounded for \( \mu > 0 \) and
+\( \theta \in [0, 2] \). The same bound controls all \( \zeta \)-derivatives of order
+\( \abs{\beta} \le n + 1 \) by the quotient rule. Integrating by parts \( n + 1 \) times
+and applying Young's inequality ({\Cref{thm:book-young-minkowski-khintchine}}~(1)) gives
+\( 2^{j(s + 2 - \theta)} \norm{\Delta_j R_m v}_{L^\infty} \le C m^{-\theta} 2^{js}
+\norm{\Delta_j v}_{L^\infty} \) uniformly in \( j \ge -1 \) and \( m \ge 1 \).
+\end{proof}
+
+\begin{lemma}[Kernel Representation and GIP Commutator Bound]%
+\label{lem:gip-comm}
+Let \( n \in \N \) and let \( a, b, c \in \R \) satisfy \( 0 < a < 1 \), \( b + c < 0 \),
+and \( a + b + c > 0 \). Define \( \mathrm{com}(f, g, h) := R(T_f g, h) - f \cdot R(g, h) \).
+Then there exists \( C = C(n, a, b, c) > 0 \) such that for all \( f \in C_*^a(\T^n) \),
+\( g \in C_*^b(\T^n) \), and \( h \in C_*^c(\T^n) \),
+\[
+  \norm{\mathrm{com}(f, g, h)}_{C_*^{a+b+c}(\T^n)}
+  \le C\, \norm{f}_{C_*^a(\T^n)}\, \norm{g}_{C_*^b(\T^n)}\, \norm{h}_{C_*^c(\T^n)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Expand the two resonant sums dyadically:
+\[
+  \mathrm{com}(f, g, h)
+  = \sum_{\abs{j - k} \le 1}
+    \Bigl[\Delta_j(T_f g)\, \Delta_k h - f\, (\Delta_j g)\, (\Delta_k h)\Bigr].
+\]
+Write \( T_f g = \sum_{m \ge 2} (S_{m-2} f)(\Delta_m g) \). Because the Fourier support
+of \( (S_{m-2} f)(\Delta_m g) \) sits in an annulus comparable to \( 2^m \), only terms
+with \( \abs{m - j} \le N_0 \) survive inside \( \Delta_j(T_f g) \). Subtracting and
+adding \( (S_{j-2} f)(\Delta_j g) \) splits the bracket into three pieces:
+\begin{enumerate}
+  \item \emph{Local commutator piece:}
+        \( \bigl[\Delta_j, S_{m-2} f\bigr](\Delta_m g) \cdot \Delta_k h \)
+        (for \( \abs{m - j} \le N_0 \)). Writing \( \Delta_j \) as convolution with its
+        periodized Schwartz kernel \( K_j(z) = \sum_{\ell \in \Z^n} 2^{jn}
+        \check{\varphi}(2^j(z + \ell)) \),
+        \[
+          \bigl[\Delta_j, S_{m-2} f\bigr](\Delta_m g)(x)
+          = \int_{\T^n} K_j(x - y)\, \bigl(S_{m-2} f(y) - S_{m-2} f(x)\bigr)\,
+            (\Delta_m g)(y)\, d\mu(y).
+        \]
+        Since \( f \in C_*^a(\T^n) \) with \( 0 < a < 1 \), the H\"older\textendash{}Zygmund
+        characterization ({\Cref{thm:book-holder-zygmund}}) gives
+        \[
+          \abs{S_{m-2} f(y) - S_{m-2} f(x)} \le C \norm{f}_{C_*^a}\, {d(x, y)}^a
+        \]
+        uniformly in \( m \). Integrating \( {d(x, y)}^a \abs{K_j(x - y)} \) over \( \T^n \)
+        pulls out an exact factor \( 2^{-ja} \). Multiplying by \( \abs{\Delta_k h(x)} \)
+        gives
+        \[
+          \norm{\bigl[\Delta_j, S_{m-2} f\bigr](\Delta_m g) \cdot \Delta_k h}_{L^\infty}
+          \le C\, 2^{-j(a + b + c)} \norm{f}_{C_*^a}\norm{g}_{C_*^b}\norm{h}_{C_*^c}.
+        \]
+  \item \emph{Low-pass truncation error:}
+        \( (S_{m-2} f - S_{j-2} f)(\Delta_j \Delta_m g) \cdot \Delta_k h \).
+        Since \( \abs{m - j} \le N_0 \), the difference \( S_{m-2} f - S_{j-2} f \) is a
+        sum of at most \( N_0 \) dyadic blocks \( \Delta_r f \) with \( \abs{r - j} \le N_0 + 2 \),
+        each bounded in \( L^\infty \) by \( C 2^{-ja} \norm{f}_{C_*^a} \). Multiplying by
+        \( \norm{\Delta_j \Delta_m g}_{L^\infty} \norm{\Delta_k h}_{L^\infty} \) again
+        yields \( C 2^{-j(a + b + c)} \norm{f}_{C_*^a}\norm{g}_{C_*^b}\norm{h}_{C_*^c} \).
+  \item \emph{High-frequency tail of \( f \):}
+        \( -(f - S_{j-2} f)(\Delta_j g)(\Delta_k h) \). Expand
+        \( f - S_{j-2} f = \sum_{r \ge j-2} \Delta_r f \). When \( r \le j + 3 \),
+        the product \( (\Delta_r f)(\Delta_j g)(\Delta_k h) \) is supported in a ball
+        \( B(0, C_0 2^j) \) and sums geometrically using \( a + b + c > 0 \). When
+        \( r > j + 3 \), the product is supported in an annulus around \( 2^r \), so
+        \( \Delta_\ell \) retains only \( \abs{r - \ell} \le N_1 \), and the inner sum
+        over \( j < r - 3 \) satisfies \( \sum_{j < r - 3} 2^{-j(b+c)} \le C 2^{-r(b+c)} \)
+        precisely because \( b + c < 0 \). Multiplying by \( 2^{-ra} \norm{f}_{C_*^a} \)
+        yields \( C 2^{-\ell(a + b + c)} \norm{f}_{C_*^a}\norm{g}_{C_*^b}\norm{h}_{C_*^c} \).
+\end{enumerate}
+Applying \( \Delta_\ell \) to the full series and summing over \( j \ge \ell - k_0 \)
+(using \( a + b + c > 0 \)) and over \( j < \ell - 3 \) (using \( b + c < 0 \)) yields
+\( \sup_{\ell \ge -1} 2^{\ell(a+b+c)} \norm{\Delta_\ell \mathrm{com}(f, g, h)}_{L^\infty}
+\le C \norm{f}_{C_*^a}\norm{g}_{C_*^b}\norm{h}_{C_*^c} \).
+\end{proof}
+
+\begin{lemma}[Resolvent\textendash{}Paraproduct Commutator]%
+\label{lem:resolvent-comm}
+Let \( n \in \N \), \( 0 < a < 1 \), \( b \in \R \), and \( \theta \in [0, 2] \).
+There exists \( C = C(n, a, b, \theta) > 0 \) such that for every \( m \ge 1 \),
+\( u \in C_*^a(\T^n) \), and \( v \in C_*^b(\T^n) \),
+\[
+  \norm{[R_m, T_u] v}_{C_*^{a + b + 2 - \theta}(\T^n)}
+  \le C\, m^{-\theta}\, \norm{u}_{C_*^a(\T^n)}\, \norm{v}_{C_*^b(\T^n)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Each dyadic term of \( [R_m, T_u] v = R_m(T_u v) - T_u(R_m v) \) reads
+\( \bigl[R_m, S_{j-2} u\bigr](\Delta_j v) \), supported in an annulus around \( 2^j \).
+Writing the annulus-localized resolvent multiplier as convolution with its periodized
+kernel \( K_{m,j} \), the commutator inserts \( S_{j-2} u(y) - S_{j-2} u(x) \), whose
+modulus is bounded by \( C \norm{u}_{C_*^a}\, {d(x, y)}^a \) since \( 0 < a < 1 \).
+Integrating \( {d(x, y)}^a \abs{K_{m,j}(x - y)} \) gains \( 2^{-ja} \) on top of the
+\( 2^{-j(2-\theta)} m^{-\theta} \) resolvent bound from
+{\Cref{lem:resolvent-smoothing}}. Summing over the boundedly overlapping blocks
+\( \abs{j - \ell} \le N_0 \) yields the stated \( C_*^{a + b + 2 - \theta} \) bound.
+\end{proof}
+
+Notice how {\Cref{lem:gip-comm}} also verifies \emph{classical consistency}: when
+\( f, g, h \in C^\infty(\T^n) \), all series converge absolutely and
+\( \mathrm{com}(f, g, h) + f \cdot R(g, h) = R(T_f g, h) \) holds identically as a
+pointwise equality of smooth functions.
+
+\subsubsection{Main Theorem and Complete Proof}
+
+For \( \frac{2}{3} < \alpha < 1 \), fix the slightly lowered exponents
+\[
+  \alpha' := \tfrac{2}{3} + \tfrac{2}{3}\bigl(\alpha - \tfrac{2}{3}\bigr)
+    \in (\tfrac{2}{3}, \alpha),
+  \qquad \beta' := 2\alpha',
+  \qquad \varepsilon := \min\bigl(\alpha - \alpha',\, 3\alpha' - 2,\, 2\alpha - \beta'\bigr) > 0.
+\]
+Define the enhanced driver space
+\( \mathcal{X}^\alpha := C_*^{\alpha - 2}(\T^n) \times C_*^{2\alpha - 2}(\T^n) \)
+with norm \( \norm{\Xi} := \norm{\xi}_{C_*^{\alpha - 2}} + \norm{\xi_2}_{C_*^{2\alpha - 2}} \)
+and metric \( d(\Xi_1, \Xi_2) := \norm{\Xi_1 - \Xi_2} \), and the paracontrolled
+solution Banach space
+\( \mathcal{D}^{\alpha', \beta'} := C_*^{\alpha'}(\T^n) \times C_*^{\beta'}(\T^n) \)
+with norm \( \norm{(u, u^\sharp)} := \norm{u}_{C_*^{\alpha'}} + \norm{u^\sharp}_{C_*^{\beta'}} \).
+For \( \Xi = (\xi, \xi_2) \in \mathcal{X}^\alpha \) and \( m \ge 1 \), define the
+renormalized paracontrolled product
+\[
+  u \diamond_\Xi \xi
+  := T_u \xi + T_\xi u + \mathrm{com}(u, R_m \xi, \xi)
+     + u \cdot \bigl(\xi_2 + R(R_m \xi - R_1 \xi, \xi)\bigr) + R(u^\sharp, \xi),
+\]
+and the linear kernel operator \( \mathcal{K}_{\Xi, m} : \mathcal{D}^{\alpha', \beta'}
+\to \mathcal{D}^{\alpha', \beta'} \) mapping \( x = (u, u^\sharp) \) to
+\[
+  \mathcal{K}_{\Xi, m}(u, u^\sharp)
+  := \bigl(T_u R_m \xi + R_m \mathcal{G}_{\Xi, m}(u, u^\sharp),\
+           R_m \mathcal{G}_{\Xi, m}(u, u^\sharp)\bigr),
+\]
+where \( \mathcal{G}_{\Xi, m}(u, u^\sharp) := (u \diamond_\Xi \xi) - T_u \xi
++ (m^2 - \Delta)[R_m, T_u]\xi \) absorbs the smoothing commutator between \( R_m \) and
+\( T_u \) so that \( x = (R_m f, R_m f) + \mathcal{K}_{\Xi, m}(x) \) is algebraically
+equivalent to \( u = T_u R_m \xi + u^\sharp \) and
+\( (m^2 - \Delta) u = u \diamond_\Xi \xi + f \).
+
+\begin{theorem}[Paracontrolled Commutator and Rough Periodic Anderson Model]%
+\label{thm:book-paracontrolled-anderson}
+Let \( n \in \N \) and \( \tfrac{2}{3} < \alpha < 1 \).
+\begin{enumerate}
+  \item \emph{GIP commutator estimate.} For all \( a, b, c \in \R \) with \( 0 < a < 1 \),
+        \( b + c < 0 \), and \( a + b + c > 0 \), there exists \( C > 0 \) such that
+        \[
+          \norm{\mathrm{com}(f, g, h)}_{C_*^{a+b+c}(\T^n)}
+          \le C \norm{f}_{C_*^a} \norm{g}_{C_*^b} \norm{h}_{C_*^c}
+          \qquad (\forall f, g, h \in \D'(\T^n)).
+        \]
+  \item \emph{Unique solvability and local Lipschitz stability.} There exist constants
+        \( C_K, C_d > 0 \) depending only on \( (n, \alpha) \) such that, setting
+        \( m_0(\Xi) := \max\bigl(1, {(2 C_K(\norm{\Xi} + \norm{\Xi}^2) + 1)}^{1/\varepsilon}\bigr) \):
+        \begin{enumerate}
+          \item[(a)] For every \( \Xi \in \mathcal{X}^\alpha \), every
+                     \( m \ge m_0(\Xi) \), and every \( f \in C_*^{\beta' - 2}(\T^n) \),
+                     there exists a unique \( x = (u, u^\sharp) \in \mathcal{D}^{\alpha', \beta'} \)
+                     solving \( (R_m f, R_m f) + \mathcal{K}_{\Xi, m}(x) = x \).
+          \item[(b)] Every such fixed point satisfies
+                     \( u = T_u R_m \xi + u^\sharp \) and
+                     \( (m^2 - \Delta) u = u \diamond_\Xi \xi + f \) in \( \D'(\T^n) \).
+          \item[(c)] For any two drivers \( \Xi_1, \Xi_2 \in \mathcal{X}^\alpha \),
+                     any \( m \ge \max(m_0(\Xi_1), m_0(\Xi_2)) \), and any
+                     \( f_1, f_2 \in C_*^{\beta' - 2}(\T^n) \), the unique solutions
+                     \( x_1, x_2 \) obey
+                     \begin{align*}
+                       \norm{x_1 - x_2}
+                       &\le 2\norm{(R_m(f_1 - f_2), R_m(f_1 - f_2))} \\
+                       &\quad + 2 C_d m^{-\varepsilon}
+                         \bigl(1 + \max(\norm{\Xi_1}, \norm{\Xi_2})\bigr)
+                         d(\Xi_1, \Xi_2)\,\norm{x_2}.
+                     \end{align*}
+        \end{enumerate}
+  \item \emph{Classical consistency.} For smooth \( \xi \in C^\infty(\T^n) \) and its
+        canonical enhancement \( \Xi := (\xi, R(R_1 \xi, \xi)) \), the unique solution
+        satisfies the classical PDE \( (m^2 - \Delta) u = u \cdot \xi + f \) in
+        \( \D'(\T^n) \).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) is {\Cref{lem:gip-comm}}. For (2), apply {\Cref{lem:resolvent-smoothing}} to
+every term of \( \mathcal{K}_{\Xi, m}(u, u^\sharp) \):
+\begin{itemize}
+  \item \( \norm{T_u R_m \xi}_{C_*^{\alpha'}} \le C \norm{u}_{C_*^{\alpha'}}
+        \norm{R_m \xi}_{C_*^{\alpha'}} \le C_1 m^{-\varepsilon} \norm{\Xi} \norm{u}_{C_*^{\alpha'}} \)
+        (since \( \alpha - \alpha' \ge \varepsilon \));
+  \item \( \norm{R_m(T_\xi u)}_{C_*^{\beta'}} \le C m^{-\varepsilon} \norm{\xi}_{C_*^{\alpha-2}}
+        \norm{u}_{C_*^{\alpha'}} \) (since \( \alpha' + \alpha - 2 + 2 - \beta'
+        = \alpha - \alpha' \ge \varepsilon \));
+  \item \( \norm{R_m \mathrm{com}(u, R_m \xi, \xi)}_{C_*^{\beta'}}
+        \le C m^{-\varepsilon} \norm{u}_{C_*^{\alpha'}} \norm{\xi}_{C_*^{\alpha-2}}^2 \)
+        by {\Cref{lem:gip-comm}};
+  \item \( \norm{R_m(u \cdot (\xi_2 + R(R_m \xi - R_1 \xi, \xi)))}_{C_*^{\beta'}}
+        \le C m^{-\varepsilon} \norm{u}_{C_*^{\alpha'}}(\norm{\xi_2}_{C_*^{2\alpha-2}}
+        + \norm{\xi}_{C_*^{\alpha-2}}^2) \) (using \( 2\alpha - \beta' \ge \varepsilon \));
+  \item \( \norm{R_m R(u^\sharp, \xi)}_{C_*^{\beta'}} \le C m^{-\varepsilon}
+        \norm{u^\sharp}_{C_*^{\beta'}} \norm{\xi}_{C_*^{\alpha-2}} \) (using
+        \( \alpha' > 2/3 \));
+  \item \( \norm{[R_m, T_u] \xi}_{C_*^{\beta'}} \le C m^{-\varepsilon}
+        \norm{u}_{C_*^{\alpha'}} \norm{\xi}_{C_*^{\alpha-2}} \) by
+        {\Cref{lem:resolvent-comm}}.
+\end{itemize}
+Summing all six bounds gives
+\[
+  \norm{\mathcal{K}_{\Xi, m}}_{\mathcal{L}(\mathcal{D}^{\alpha', \beta'})}
+  \le C_K m^{-\varepsilon}\bigl(\norm{\Xi} + \norm{\Xi}^2\bigr).
+\]
+When \( m \ge m_0(\Xi) \), we have \( C_K m^{-\varepsilon}(\norm{\Xi} + \norm{\Xi}^2)
+\le \tfrac{1}{2} \), so \( I - \mathcal{K}_{\Xi, m} \) is invertible by Neumann series
+with \( \norm{{(I - \mathcal{K}_{\Xi, m})}^{-1}} \le 2 \), giving the unique fixed point
+\( x = {(I - \mathcal{K}_{\Xi, m})}^{-1}(R_m f, R_m f) \) in~(2)\,(a). Unpacking the two
+coordinates of \( x = (R_m f, R_m f) + \mathcal{K}_{\Xi, m}(x) \) yields~(2)\,(b).
+
+For~(2)\,(c), subtracting the two fixed-point equations yields
+\[
+  x_1 - x_2
+  = (R_m(f_1 - f_2), R_m(f_1 - f_2))
+    + \mathcal{K}_{\Xi_1, m}(x_1 - x_2)
+    + (\mathcal{K}_{\Xi_1, m} - \mathcal{K}_{\Xi_2, m})(x_2).
+\]
+Taking norms and using \( \norm{\mathcal{K}_{\Xi_1, m}} \le \frac{1}{2} \) gives
+\( \frac{1}{2}\norm{x_1 - x_2} \le \norm{(R_m(f_1 - f_2), R_m(f_1 - f_2))} +
+\norm{\mathcal{K}_{\Xi_1, m} - \mathcal{K}_{\Xi_2, m}} \norm{x_2} \). Bilinearity of
+the linear and quadratic terms in \( \Xi \) bounds the operator difference by
+\( C_d m^{-\varepsilon}(1 + \max(\norm{\Xi_1}, \norm{\Xi_2}))\, d(\Xi_1, \Xi_2) \);
+multiplying by \( 2 \) gives~(2)\,(c).
+
+For~(3), when \( \xi \in C^\infty(\T^n) \) and \( \xi_2 = R(R_1 \xi, \xi) \), linearity
+of the resonant remainder gives \( \xi_2 + R(R_m \xi - R_1 \xi, \xi) = R(R_m \xi, \xi) \).
+By the classical consistency identity for \( \mathrm{com}(u, R_m \xi, \xi) \) and
+\( u = T_u R_m \xi + u^\sharp \), we have
+\( u \diamond_\Xi \xi = T_u \xi + T_\xi u + R(T_u R_m \xi, \xi) + R(u^\sharp, \xi)
+= T_u \xi + T_\xi u + R(u, \xi) = u \cdot \xi \) in \( \D'(\T^n) \).
+\end{proof}
+
+\subsubsection{Exercises for Section~\ref{sec:paracontrolled-anderson}}
+
+\begin{enumerate}
+  \item Explain why the exponent condition \( \alpha > \frac{2}{3} \) arises in
+        {\Cref{thm:book-paracontrolled-anderson}}; what happens to the regularity sum
+        \( a + b + c \) of \( \mathrm{com}(u, R_m \xi, \xi) \) when \( \alpha = \frac{1}{2} \)
+        (the 3D spatial white-noise regime)?
+  \item Show that \( R_m \xi - R_1 \xi = (1 - m^2) R_m R_1 \xi \) and hence lies in
+        \( C_*^{\alpha + 2}(\T^n) \) for every \( \xi \in C_*^{\alpha - 2}(\T^n) \) and
+        \( m \ge 1 \).
+  \item Verify that in {\Cref{lem:gip-comm}}, if \( a = 1 \) is allowed for Lipschitz
+        \( f \in W^{1,\infty}(\T^n) \), the same kernel argument gives a gain of \( 1 \)
+        full derivative (whereas \( f \in C_*^1 \) loses a logarithm).
+\end{enumerate}
+
+\subsection{Heat Semigroup, Semilinear Parabolic PDEs, and Rough Transport}\label{sec:parabolic-transport}
+
+Our final frontier turns to time-dependent evolution equations on \( \T^n \). We treat
+both opposite poles of PDE dynamics:
+\begin{enumerate}
+  \item \textbf{Dissipative (parabolic) flow:} The heat semigroup \( e^{t\Delta} \)
+        gives instantaneous smoothing of arbitrary order, powering local well-posedness,
+        global Gr\"onwall uniqueness, \( L^\infty \) continuation, and instant
+        \( C^\infty(\T^n) \) smoothing for \( \partial_t u = \Delta u + F(u) \).
+  \item \textbf{Conservative (hyperbolic/transport) flow:} The rough-velocity transport
+        equation \( \partial_t u + (v \cdot \nabla) u = 0 \) has no smoothing at all;
+        energy estimates and uniqueness rest entirely on the zero-loss skew-Hermitian
+        bound of {\Cref{thm:book-garding-coercivity}}~(2).
+\end{enumerate}
+
+\subsubsection{Worked Examples and Failure Modes}
+
+\textbf{Semilinear reaction\textendash{}diffusion (Allen\textendash{}Cahn / Fisher\textendash{}KPP).}
+Take \( F(u) = u - u^3 \) on \( \T^n \) (\( F \in C^\infty(\R, \R), F(0) = 0 \)).
+Given initial data \( u_0 \in B^s_{p,q}(\T^n; \R) \) with \( s > n/p \) and \( q < \infty \),
+Theorem~5.4~(2) produces a unique local mild solution on \( [0, T] \) that becomes
+immediately \( C^\infty(\T^n) \) for every \( t > 0 \). Whenever the maximum principle
+traps \( \norm{u(t)}_{L^\infty} \le \max(\norm{u_0}_{L^\infty}, 1) \), the
+\( L^\infty \) continuation criterion forbids finite-time blow-up and extends \( u \)
+globally in time.
+
+\textbf{Failure mode 1: lack of strong continuity at \( q = \infty \).}
+Take \( u \in C_*^0(\T) = B^0_{\infty,\infty}(\T) \) given by the lacunary series
+\( u(x) = \sum_{k=1}^\infty \cos(2\pi \cdot 2^k x) \). Each dyadic block has
+\( \norm{\Delta_k u}_{L^\infty} \approx 1 \). For any \( t > 0 \), choose \( k \) with
+\( 2^k \approx t^{-1/2} \); then \( \abs{1 - e^{-t{(2\pi \cdot 2^k)}^2}} \ge 1 - e^{-1} > 0 \),
+so \( \norm{e^{t\Delta} u - u}_{C_*^0} \ge c > 0 \) as \( t \to 0^+ \). Strong continuity
+of \( e^{t\Delta} \) at \( t = 0^+ \) in \( B^s_{p,q} \) holds if and only if
+trigonometric polynomials are dense, i.e., \( q < \infty \).
+
+\textbf{Failure mode 2: roughness threshold \( r \le 1 \) in transport.}
+For the 1D ODE \( \dot{x} = \operatorname{sgn}(x) \abs{x}^{1/2} \) (\( v \in C^{1/2} \),
+\( r = 1/2 < 1 \)), characteristics branch non-uniquely out of \( x = 0 \). In
+Theorem~5.4~(3), the condition \( r > 1 \) ensures \( v \in W^{1,\infty} \) (strictly
+better than Lipschitz, so the Bony remainder \( R(v_k, \partial_k u) \) and paraproduct
+\( T_{\partial_k u} v_k \) stay bounded on \( H^s \) across the open window
+\( 1 - r < s < r \)) and guarantees zero-loss energy uniqueness.
+
+\subsubsection{Heat Semigroup, Gr\"onwall, and Lipschitz Moser Lemmas}
+
+For \( t \ge 0 \) and \( u \in \D'(\T^n) \), define the periodic heat operator by its
+Fourier multiplier
+\[
+  \widehat{e^{t\Delta} u}(k) := e^{-t \abs{2\pi k}^2}\, \widehat{u}(k)
+  \qquad (k \in \Z^n).
+\]
+Evidently \( e^{0\Delta} = I \) and \( e^{(t_1 + t_2)\Delta} = e^{t_1 \Delta} e^{t_2 \Delta} \).
+
+\begin{lemma}[Dyadic Heat Smoothing Kernel Bound]%
+\label{lem:heat-dyadic}
+For every \( \sigma \ge 0 \), there exists \( C = C(n, \sigma) > 0 \) such that for
+every \( t > 0 \), every \( j \ge -1 \), and every \( 1 \le p \le \infty \),
+\[
+  \norm{\Delta_j(e^{t\Delta} u)}_{L^p(\T^n)}
+  \le C\, 2^{-j\sigma}\, \bigl(1 + t^{-\sigma/2}\bigr)\, \norm{\Delta_j u}_{L^p(\T^n)}.
+\]
+\end{lemma}
+
+\begin{proof}
+For \( j = -1 \), \( \Delta_{-1} e^{t\Delta} u \) multiplies a fixed compactly supported
+cutoff by \( e^{-t\abs{\xi}^2} \), whose periodized Schwartz kernel has uniformly bounded
+\( L^1(\T^n) \) norm, giving \( \norm{\Delta_{-1} e^{t\Delta} u}_{L^p} \le C
+\norm{\Delta_{-1} u}_{L^p} \le C (1 + t^{-\sigma/2}) \norm{\Delta_{-1} u}_{L^p} \).
+For \( j \ge 0 \), the frequency support lies in the annulus
+\( \{\frac{3}{4} 2^j \le \abs{\xi} \le \frac{8}{3} 2^j\} \). Rescaling
+\( \xi = 2^j \zeta \) turns \( e^{-t\abs{\xi}^2}\widetilde{\varphi}(2^{-j}\xi) \) into
+\( e^{-(t 2^{2j})\abs{\zeta}^2}\widetilde{\varphi}(\zeta) \). Setting
+\( \lambda := t 2^{2j} > 0 \), every \( \zeta \)-derivative of order \( \abs{\beta} \le n + 1 \)
+is bounded by
+\[
+  C_\beta \, {(1 + \lambda)}^{\abs{\beta}}\, e^{-\frac{9}{16}\lambda}
+  \le C'_\beta \, e^{-\frac{1}{2}\lambda}
+  \le C''_\beta \, \lambda^{-\sigma/2}
+  = C''_\beta \, 2^{-j\sigma}\, t^{-\sigma/2},
+\]
+because \( \sup_{\lambda > 0} \lambda^{\sigma/2} e^{-\lambda/2} < \infty \). Integrating
+by parts \( n + 1 \) times yields the same \( L^1(\T^n) \) kernel bound uniformly in
+\( t > 0 \) and \( j \ge 0 \), and Young's inequality
+({\Cref{thm:book-young-minkowski-khintchine}}~(1)) concludes the proof.
+\end{proof}
+
+\begin{lemma}[Integral Gr\"onwall Inequality]%
+\label{lem:gronwall-integral}
+Let \( T \ge 0 \), \( a \ge 0 \), \( K \ge 0 \), and let \( \varphi : [0, T] \to \lbrack 0, \infty\rpar \)
+be continuous. If \( \varphi(t) \le a + K \int_0^t \varphi(\tau)\, d\tau \) for all
+\( t \in [0, T] \), then \( \varphi(t) \le a e^{Kt} \) for all \( t \in [0, T] \).
+\end{lemma}
+
+\begin{proof}
+Set \( I(t) := \int_0^t \varphi(\tau)\, d\tau \). By continuity of \( \varphi \),
+\( I \) is continuous on \( [0, T] \) with \( I(0) = 0 \) and right derivative
+\( I'_+(t) = \varphi(t) \le K I(t) + a \) on \( \lbrack 0, T\rpar \). The differential Gr\"onwall
+comparison lemma yields \( I(t) \le \frac{a}{K}(e^{Kt} - 1) \) for \( K > 0 \) (and
+\( I(t) \le a t \) for \( K = 0 \)). Substituting back into
+\( \varphi(t) \le a + K I(t) \) yields \( \varphi(t) \le a e^{Kt} \).
+\end{proof}
+
+\begin{lemma}[Smooth Moser Composition: Tame and Lipschitz Bounds]%
+\label{lem:moser-lipschitz}
+Let \( s > 0 \), \( 1 \le p, q \le \infty \), \( s > n/p \), and let
+\( F \in C^\infty(\R, \R) \) satisfy \( F(0) = 0 \). Then \( F \) maps the real Besov
+Banach space \( B^s_{p,q}(\T^n; \R) \) into itself, and there exist nondecreasing
+nonnegative functions \( C_{\mathrm{tame}}, L_{\mathrm{lip}} : \R \to \lbrack 0, \infty\rpar \)
+such that for all \( u, v \in B^s_{p,q}(\T^n; \R) \),
+\begin{gather*}
+  \norm{F(u)}_{B^s_{p,q}} \le C_{\mathrm{tame}}(\norm{u}_{L^\infty})\norm{u}_{B^s_{p,q}}, \\
+  \norm{F(u) - F(v)}_{B^s_{p,q}}
+    \le L_{\mathrm{lip}}\bigl(\max(\norm{u}_{B^s_{p,q}}, \norm{v}_{B^s_{p,q}})\bigr)
+        \norm{u - v}_{B^s_{p,q}}.
+\end{gather*}
+\end{lemma}
+
+\begin{proof}
+The tame bound is {\Cref{thm:book-paralinearization}}~(2) with \( d = 1 \). For the
+Lipschitz estimate, write \( F(u) - F(v) = G(u, v) \cdot (u - v) \), where
+\( G(a, b) := \int_0^1 F'(b + \theta(a - b))\, d\theta \in C^\infty(\R^2, \R) \).
+Set \( \widetilde{G}(a, b) := G(a, b) - G(0, 0) \), so \( \widetilde{G}(0, 0) = 0 \) and
+\( F(u) - F(v) = F'(0)(u - v) + \widetilde{G}(u, v)(u - v) \). Since \( s > n/p \),
+\( B^s_{p,q}(\T^n) \) is a Banach algebra embedding into \( C^0(\T^n) \); applying the
+tame bound to \( \widetilde{G}(u, v) \) gives
+\( \norm{F(u) - F(v)}_{B^s_{p,q}} \le \bigl(\abs{F'(0)} + C \widetilde{C}(\max(\norm{u}, \norm{v}))
+\cdot 2\max(\norm{u}, \norm{v})\bigr)\norm{u - v}_{B^s_{p,q}} \).
+\end{proof}
+
+Applying {\Cref{lem:heat-dyadic}} inside the \( \ell^q(L^p) \) and \( L^p(\ell^q) \)
+norms gives the Besov and Triebel\textendash{}Lizorkin smoothing estimates of
+Theorem~5.4~(1)~\cite{Lunardi1995,Pazy1983}. Moreover, for any \( 0 \le \gamma < 2 \)
+and continuous \( g : [0, T] \to B^s_{p,q}(\T^n) \), the Duhamel integral
+\[
+  \mathcal{I}[g](t) := \int_0^t e^{(t - \tau)\Delta} g(\tau)\, d\tau
+\]
+is Bochner-integrable in \( B^{s+\gamma}_{p,q}(\T^n) \) because
+\( {(t - \tau)}^{-\gamma/2} \in L^1([0, t]) \) whenever \( \gamma < 2 \), and satisfies
+\[
+  \norm{\mathcal{I}[g](t)}_{B^{s+\gamma}_{p,q}}
+  \le C \Bigl(t + \frac{t^{1 - \gamma/2}}{1 - \gamma/2}\Bigr)
+      \sup_{\tau \in [0, t]} \norm{g(\tau)}_{B^s_{p,q}}.
+\]
+{\Cref{fig:book-parabolic-bootstrap}} illustrates the resulting inductive smoothing
+staircase on nested subintervals \( [\delta/2^k, T] \).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[%
+  stepbox/.style={%
+    draw=BotgeMark, fill=BotgeSurface, text=BotgeInk,
+    rounded corners=3pt, line width=0.8pt,
+    minimum height=0.82cm, minimum width=2.35cm,
+    align=center, font=\scriptsize
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeMark, line width=0.85pt}
+]
+  \draw[-{Stealth[length=4.5pt]}, BotgeInk!70, line width=0.7pt] (0,0) -- (11.2,0)
+    node[right, font=\scriptsize] {time \( t \)};
+  \draw[-{Stealth[length=4.5pt]}, BotgeInk!70, line width=0.7pt] (0,0) -- (0,3.2)
+    node[above, font=\scriptsize] {regularity};
+  \node[stepbox] (s0) at (1.55, 0.55) {\( B^s_{p,q} \) on \( [0, T] \)};
+  \node[stepbox] (s1) at (4.45, 1.35) {\( B^{s+1}_{p,q} \) on \( [\delta/4, T] \)};
+  \node[stepbox] (s2) at (7.35, 2.15) {\( B^{s+2}_{p,q} \) on \( [\delta/2, T] \)};
+  \node[stepbox, fill=BotgeTint] (sk) at (10.1, 2.85) {\( B^{s+k}_{p,q} \) on \( [\delta, T] \)};
+  \draw[arr] (s0.north east) -- node[above left, font=\scriptsize, text=BotgeMark] {\( \gamma=1 \)} (s1.west);
+  \draw[arr] (s1.north east) -- node[above left, font=\scriptsize, text=BotgeMark] {\( \gamma=1 \)} (s2.west);
+  \draw[arr, dashed] (s2.north east) -- node[above left, font=\scriptsize, text=BotgeMark] {\( \cdots \)} (sk.west);
+  \node[font=\scriptsize, text=BotgeInk!80] at (5.8,-0.45)
+    {Halving the initial delay \( \delta \mapsto \delta/2 \) at each step gains one full derivative per Duhamel trip (\( \gamma = 1 < 2 \)).};
+\end{tikzpicture}
+\caption{Instant \( C^\infty(\T^n) \) bootstrap staircase for mild solutions of
+\( \partial_t u = \Delta u + F(u) \) on \( [\delta, T] \) for every \( \delta \in \lpar 0, T\rbrack \).}%
+\label{fig:book-parabolic-bootstrap}
+\end{figure}
+
+\subsubsection{Main Theorem and Complete Proof}
+
+For \( F \in C^\infty(\R, \R) \) with \( F(0) = 0 \), \( s > 0 \), \( s > n/p \), and
+real-valued \( u_0 \in B^s_{p,q}(\T^n; \R) \) (\( 1 \le p \le \infty, 1 \le q < \infty \)),
+a \emph{mild solution} on \( [0, T] \) is a continuous path
+\( u \in C([0, T], B^s_{p,q}(\T^n; \R)) \) obeying
+\[
+  u(t) = e^{t\Delta} u_0 + \int_0^t e^{(t - \tau)\Delta} F(u(\tau))\, d\tau
+  \qquad (\forall t \in [0, T]).
+\]
+
+\begin{theorem}[Heat Semigroup, Semilinear Parabolic PDEs, and Rough Transport]%
+\label{thm:book-parabolic-transport}
+Let \( n \in \N \).
+\begin{enumerate}
+  \item \emph{Heat semigroup smoothing and continuity.}
+        \begin{enumerate}
+          \item[(a)] For every \( \sigma \ge 0 \), there exists \( C > 0 \) such that for
+                     all \( s \in \R \), \( 1 \le p, q \le \infty \), \( t > 0 \), and
+                     \( u \in \D'(\T^n) \),
+                     \[
+                       \norm{e^{t\Delta} u}_{B^{s+\sigma}_{p,q}}
+                       \le C(1 + t^{-\sigma/2}) \norm{u}_{B^s_{p,q}}.
+                     \]
+          \item[(b)] For every \( \sigma \ge 0 \), \( 1 < p < \infty \), and
+                     \( 1 < q \le \infty \), there exists \( C > 0 \) such that for all
+                     \( s \in \R \), \( t > 0 \), and \( u \in \D'(\T^n) \),
+                     \[
+                       \norm{e^{t\Delta} u}_{F^{s+\sigma}_{p,q}}
+                       \le C(1 + t^{-\sigma/2}) \norm{u}_{F^s_{p,q}}.
+                     \]
+          \item[(c)] For all \( s \in \R \), \( \sigma \ge 0 \), and \( 1 \le p, q \le \infty \),
+                     \( t \mapsto e^{t\Delta} \) is operator-norm continuous from
+                     \( (0, \infty) \) into \( \mathcal{L}(B^s_{p,q}, B^{s+\sigma}_{p,q}) \).
+          \item[(d)] Whenever \( q < \infty \), \( e^{t\Delta} u \to u \) in
+                     \( B^s_{p,q}(\T^n) \) as \( t \to 0^+ \) for every
+                     \( u \in B^s_{p,q}(\T^n) \).
+        \end{enumerate}
+  \item \emph{Semilinear parabolic PDE \( \partial_t u = \Delta u + F(u) \).}
+        Let \( s > 0 \), \( 1 \le p \le \infty \), \( 1 \le q < \infty \), \( s > n/p \),
+        and \( F \in C^\infty(\R, \R) \) with \( F(0) = 0 \).
+        \begin{enumerate}
+          \item[(a)] For every \( u_0 \in B^s_{p,q}(\T^n; \R) \), there exist \( T > 0 \)
+                     and a unique mild solution \( u \in C([0, T], B^s_{p,q}(\T^n; \R)) \).
+          \item[(b)] \emph{Instant \( C^\infty \) smoothing:} For every \( t \in \lpar 0, T\rbrack \),
+                     there exists \( \varphi \in C^\infty(\T^n) \) representing \( u(t) \)
+                     in \( \D'(\T^n) \).
+          \item[(c)] \emph{\( L^\infty \) continuation criterion:} If a mild solution
+                     \( u \) on \( [0, T] \) satisfies
+                     \( \sup_{t \in [0, T]} \norm{u(t)}_{L^\infty} \le M \), then there
+                     exists a nondecreasing nonnegative \( C(M) \) such that
+                     \( \norm{u(t)}_{B^s_{p,q}} \le \norm{u_0}_{B^s_{p,q}} e^{C(M) t} \)
+                     for all \( t \in [0, T] \), and \( u \) extends to a mild solution
+                     on \( [0, T + \delta] \) for some \( \delta > 0 \).
+        \end{enumerate}
+  \item \emph{Rough-velocity transport \( \partial_t u + (v \cdot \nabla) u = 0 \).}
+        Let \( r > 1 \), \( 1 - r < s < r \), and let \( v = (v_1, \dots, v_n) \) be
+        real-valued with \( v_k \in M^r(\T^n) \). Then:
+        \begin{enumerate}
+          \item[(a)] There exists \( C \ge 0 \) such that for every
+                     \( w \in H^{\max(s, s+1)}(\T^n) \),
+                     \[
+                       \abs{\operatorname{Re}\ip{w}{(v \cdot \nabla) w}_{H^s}}
+                       \le C \norm{w}_{H^s}^2.
+                     \]
+          \item[(b)] Every path \( u : [0, T] \to H^{\max(s, s+1)}(\T^n) \) with
+                     \( t \mapsto u(t) \) continuous in \( H^s \), right-differentiable
+                     with \( \partial_t^+ u(t) = -(v \cdot \nabla) u(t) \) on \( \lbrack 0, T\rpar \),
+                     and \( u(0) = 0 \) satisfies \( u(t) = 0 \) for all \( t \in [0, T] \).
+        \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1)\,(a) and (1)\,(b), apply {\Cref{lem:heat-dyadic}} inside the Besov \( \ell^q \)
+norm and Triebel\textendash{}Lizorkin \( L^p(\ell^q) \) norm respectively. For (1)\,(c),
+write \( e^{t\Delta} - e^{t_0\Delta} = e^{\frac{t_0}{2}\Delta}(e^{(t - t_0/2)\Delta} -
+e^{(t_0/2)\Delta}) \) for \( t \) near \( t_0 > 0 \); the mean-value theorem on
+\( e^{-s\abs{\xi}^2} \) produces a factor \( \abs{t - t_0} \abs{\xi}^2 \), while the
+prefactor \( e^{\frac{t_0}{2}\Delta} \) absorbs \( \abs{\xi}^{2 + \sigma} \) in operator
+norm. For (1)\,(d), when \( q < \infty \), the tail \( \sum_{j > J} 2^{jsq}
+\norm{\Delta_j u}_{L^p}^q \) vanishes as \( J \to \infty \); on the finitely many blocks
+\( j \le J \), \( e^{-t\abs{2\pi k}^2} \to 1 \) uniformly as \( t \to 0^+ \).
+
+For (2), {\Cref{lem:moser-lipschitz}} supplies nondecreasing nonnegative
+\( C_{\mathrm{tame}} \) and \( L_{\mathrm{lip}} \). Real-valuedness is preserved
+because \( e^{-t\abs{2\pi k}^2} \) is even and real and \( F \) maps \( \R \to \R \),
+so \( B^s_{p,q}(\T^n; \R) \) is a closed real Banach subspace. Set
+\( R := 2\norm{u_0}_{B^s_{p,q}} + 1 \), let \( C_e := \norm{B^s_{p,q} \hookrightarrow C^0} \),
+and pick
+\[
+  T := \frac{1}{2\bigl(C_{\mathrm{tame}}(C_e R) + L_{\mathrm{lip}}(R) + 1\bigr)} > 0.
+\]
+Let \( \Phi(u)(t) := e^{t\Delta} u_0 + \int_0^t e^{(t-\tau)\Delta} F(u(\tau))\, d\tau \)
+on the closed ball \( \mathcal{B}_R := \{u \in C([0, T], B^s_{p,q}(\T^n; \R)) :
+\norm{u}_\infty \le R\} \). Part~(1)\,(d) and continuity of \( \mathcal{I}[F(u)] \) ensure
+\( \Phi(u) \) is continuous. Contractivity of \( e^{t\Delta} \) gives
+\( \norm{\Phi(u)(t)} \le \norm{u_0} + T C_{\mathrm{tame}}(C_e R) R \le \norm{u_0} +
+\frac{R}{2} \le R \), and \( \norm{\Phi(u) - \Phi(v)}_\infty \le T L_{\mathrm{lip}}(R)
+\norm{u - v}_\infty \le \frac{1}{2}\norm{u - v}_\infty \). Banach's fixed-point theorem
+yields existence on \( [0, T] \). For global uniqueness of any two mild solutions
+\( u, v \) on any interval \( [0, T'] \), set \( R' := \max(\norm{u}_\infty, \norm{v}_\infty) \);
+then \( \varphi(t) := \norm{u(t) - v(t)} \) obeys
+\( \varphi(t) \le L_{\mathrm{lip}}(R') \int_0^t \varphi(\tau)\, d\tau \), and
+{\Cref{lem:gronwall-integral}} forces \( \varphi \equiv 0 \), proving (2)\,(a).
+
+For (2)\,(b), we prove by induction on \( k \in \N \) that for all \( \delta \in \lpar 0, T\rbrack \),
+\( u \in C([\delta, T], B^{s + k}_{p,q}(\T^n; \R)) \). The base case \( k = 0 \) is
+immediate by restriction. For \( k \mapsto k + 1 \), apply the induction hypothesis at
+\( \delta/2 \) to obtain \( u \in C([\delta/2, T], B^{s + k}_{p,q}) \). By the semigroup
+property of \( e^{t\Delta} \), for every \( t \in [\delta, T] \),
+\[
+  u(t) = e^{(t - \delta/2)\Delta} u(\delta/2)
+       + \int_0^{t - \delta/2} e^{(t - \delta/2 - \tau)\Delta} F(u(\tau + \delta/2))\, d\tau.
+\]
+Since \( F(u(\cdot + \delta/2)) \in C([0, T - \delta/2], B^{s+k}_{p,q}) \) by
+{\Cref{lem:moser-lipschitz}}, the first term lies in \( C([\delta, T], B^{s+k+1}_{p,q}) \)
+by~(1)\,(c) (because \( t - \delta/2 \ge \delta/2 > 0 \)), and the Duhamel integral lies in
+\( C([\delta, T], B^{s+k+1}_{p,q}) \) with smoothing exponent \( \gamma = 1 < 2 \).
+Hence \( u(t) \in \bigcap_{k \in \N} B^{s+k}_{p,q}(\T^n) = C^\infty(\T^n) \) for every
+\( t \in \lpar 0, T\rbrack \).
+
+For (2)\,(c), if \( \sup_{t \in [0, T]} \norm{u(t)}_{L^\infty} \le M \), then
+\( \norm{u(t)} \le \norm{u_0} + C_{\mathrm{tame}}(M) \int_0^t \norm{u(\tau)}\, d\tau \),
+so {\Cref{lem:gronwall-integral}} yields \( \norm{u(t)} \le \norm{u_0} e^{C_{\mathrm{tame}}(M) t} \).
+Applying~(2)\,(a) starting from \( u(T) \in B^s_{p,q}(\T^n; \R) \) produces a local mild
+solution \( w \) on \( [0, \delta] \) (\( \delta > 0 \)); gluing \( u \) and
+\( w(\cdot - T) \) at \( T \) via \( e^{(t-T)\Delta} e^{(T-\tau)\Delta} = e^{(t-\tau)\Delta} \)
+gives a mild solution on \( [0, T + \delta] \).
+
+For (3)\,(a), decompose the transport operator via Bony's decomposition:
+\[
+  (v \cdot \nabla) w
+  = \sum_{k=1}^n \bigl(T_{v_k}(\partial_k w) + T_{\partial_k w} v_k
+    + R(v_k, \partial_k w)\bigr).
+\]
+Set \( B(x, \xi) := i \sum_{k=1}^n v_k(x) \xi_k \). Since \( v_k \) is real-valued and
+lies in \( M^r(\T^n) \) with \( r > 1 \), \( B \in \Gamma^1_r(\T^n) \) is skew-Hermitian,
+and \( T_B w = \sum_{k=1}^n T_{v_k}(\partial_k w) \). By
+{\Cref{thm:book-garding-coercivity}}~(2),
+\( \abs{\operatorname{Re}\ip{w}{T_B w}_{H^s}} \le C_1 \norm{w}_{H^s}^2 \) with zero
+derivative loss. For the remaining two terms, \( \partial_k w \in H^{s-1} = B^{s-1}_{2,2} \):
+\begin{itemize}
+  \item For \( R(v_k, \partial_k w) \): because \( v_k \in M^r \subseteq C_*^r = B^r_{\infty,\infty} \)
+        and \( (s - 1) + r > 0 \iff s > 1 - r \), the resonant remainder estimate gives
+        \( \norm{R(v_k, \partial_k w)}_{B^{s - 1 + r}_{2,2}} \le C \norm{v_k}_{C_*^r}
+        \norm{\partial_k w}_{B^{s-1}_{2,2}} \), which embeds into \( H^s \) because \( r > 1 \).
+  \item For \( T_{\partial_k w} v_k \): writing \( s - r < 0 \), the block estimate
+        \[
+          2^{js} \norm{S_{j-2}(\partial_k w)\, \Delta_j v_k}_{L^2}
+          \le C\, 2^{j(s - r)} \norm{v_k}_{C_*^r} \norm{\partial_k w}_{H^{s-1}}
+        \]
+        is square-summable over \( j \) precisely because \( s < r \).
+\end{itemize}
+Combining all three pieces with Cauchy\textendash{}Schwarz yields (3)\,(a).
+
+For (3)\,(b), define \( \psi(t) := \norm{u(t)}_{H^s}^2 \). Differentiating from the right
+gives
+\[
+  \tfrac{d^+}{dt} \psi(t)
+  = 2 \operatorname{Re}\ip{u(t)}{-(v \cdot \nabla) u(t)}_{H^s}
+  \le 2 C \norm{u(t)}_{H^s}^2
+  = 2 C \psi(t).
+\]
+By Gr\"onwall's lemma, \( \psi(t) \le \psi(0) e^{2Ct} = 0 \) for all \( t \in [0, T] \),
+hence \( u(t) = 0 \) identically on \( [0, T] \).
+\end{proof}
+
+\subsubsection{Exercises for Section~\ref{sec:parabolic-transport}}
+
+\begin{enumerate}
+  \item Prove the smoothing estimate \( \norm{e^{t\Delta} u}_{H^{s+\sigma}} \le
+        C(1 + t^{-\sigma/2}) \norm{u}_{H^s} \) directly via Plancherel's theorem and
+        check that it achieves the exact sharp power \( t^{-\sigma/2} \).
+  \item Show that for the 1D Fisher\textendash{}KPP equation
+        \( \partial_t u = \partial_{xx} u + u(1 - u) \) with \( u_0 \in H^1(\T; [0, 1]) \),
+        the \( L^\infty \) bound \( 0 \le u(t, x) \le 1 \) combines with
+        {\Cref{thm:book-parabolic-transport}}~(2)\,(c) to give global-in-time existence
+        and \( C^\infty(\T) \) smoothness for all \( t > 0 \).
+  \item Verify that in {\Cref{thm:book-parabolic-transport}}~(3), the window
+        \( 1 - r < s < r \) is nonempty if and only if \( r > \frac{1}{2} \), and
+        explain why the stronger hypothesis \( r > 1 \) is required to close the
+        skew-Hermitian cancellation inside \( T_{v_k} \partial_k \).
+\end{enumerate}
+
+\subsection{Structural Synthesis: From Layer Cake to Nonlinear PDEs}\label{sec:synthesis}
+
+Stepping back from Chapters~1\textendash{}6, the entire monograph forms a single tightly
+coupled dependency tower on \( \T^n \):
+\begin{enumerate}
+  \item \emph{Real-variable foundations (Chapter~1).} Layer-cake slicing, Marcinkiewicz
+        interpolation, \( \sigma \)-finite abelian group Young convolution, Vitali
+        covering, Hilbert-to-Hilbert Calder\'on\textendash{}\allowbreak{}Zygmund theory, and
+        Calder\'on\textendash{}\allowbreak{}Mellin ergodic pinching supply every weak-type endpoint
+        and \( L^p \) duality argument without ever assuming \( p = 2 \).
+  \item \emph{Frequency localization (Chapter~2).} Poisson summation turns rescaled
+        Schwartz cutoffs into periodic convolution kernels, yielding Bernstein scaling,
+        sharp \( \lfloor n/2 \rfloor + 1 \) Mihlin\textendash{}H\"ormander multipliers,
+        bounded Riesz transforms, and the Littlewood\textendash{}Paley square function.
+  \item \emph{Unified function-space scales (Chapters~3\textendash{}4).} Besov spaces
+        \( B^s_{p,q}(\T^n) \) (lifting, compactness, \( C_*^s \), duality) and
+        Triebel\textendash{}Lizorkin spaces \( F^s_{p,q}(\T^n) \) (Fefferman\textendash{}Stein,
+        Peetre, Jawerth\textendash{}Franke, \( H^{s,p} \) and \( W^{k,p} \)) provide a
+        common language spanning distributions, Sobolev spaces, and H\"older classes.
+  \item \emph{Nonlinear microlocal calculus (Chapter~5).} Bony's paraproduct,
+        paralinearization, Moser composition, and the physical-frequency
+        \( \Gamma^m_r(\T^n) \) symbolic calculus (with M\'etivier \( W^{k,\infty} \) at
+        integer regularity) power both scalar nonlinear elliptic bootstrap (Theorem~4.4)
+        and Triebel\textendash{}Lizorkin paradifferential calculus (Theorem~4.5).
+  \item \emph{PDE frontiers (Chapter~6).} The same machinery handles noncommuting
+        \( \C^{N \times N} \) elliptic systems (Theorem~5.1), Dunford\textendash{}Riesz
+        sharp G\aa{}rding coercivity and skew-Hermitian energy cancellation (Theorem~5.2),
+        singular paracontrolled stochastic-type equations (Theorem~5.3), and both
+        dissipative semilinear parabolic and conservative rough-transport flows
+        (Theorem~5.4).
+\end{enumerate}
+The companion formalization \texttt{BotgeTheoremLean} builds directly on these exact
+Besov and Bony paradifferential foundations to establish multi-scale Porter\textendash{}Duff
+compositing and perceptual normalization on \( \T^n \), while open research directions
+extend this framework to quasilinear hyperbolic systems, dispersive Schr\"odinger and
+water-waves equations, and three-dimensional singular SPDEs via regularity structures.
+
 \clearpage
 \section*{\texorpdfstring{Appendix A\@: Formal Proof Inventory}{Appendix A, Formal Proof Inventory}}
 \addcontentsline{toc}{section}{\texorpdfstring{Appendix A\@: Formal Proof Inventory}{Appendix A, Formal Proof Inventory}}
 \markboth{Appendix A\@: Formal Proof Inventory}{}
 
 This appendix records the audited \texttt{BotgeAnalysis3Lean} formal proof inventory
-for Analysis Book~Three. The library comprises 60 compiled submodules (59 mathematical
-proof modules plus \texttt{Paper}, totaling 63 \texttt{.lean} files and 70{,}295 lines
-including the two standalone executables \texttt{AuditAxioms} and \texttt{ExportSpec}),
-containing 5{,}338 theorems and 930 definitions checked under
-\texttt{warningAsError = true}, Mathlib standard linters, a 1{,}500-line file cap, and
-a 100-column line limit. No numerical certificates, Python sidecar, Rust crate, or
-Discord command belong to this vertical. The executable \texttt{audit\_axioms} re-imports
-the compiled library at \texttt{trustLevel:=0} with \texttt{OLeanLevel.private}, verifies
-that every owned declaration uses only \texttt{propext}, \texttt{Classical.choice}, and
-\texttt{Quot.sound}, confirms all 60 submodules are publicly exported by
-\texttt{BotgeAnalysis3Lean.lean}, and checks all 21 labels mapped to
-\texttt{BotgeAnalysis3Lean.Paper} and \texttt{analysis3/proofs/spec.json}. All 60
-submodules are additionally replayed independently by \texttt{leanchecker} (and across
-five external kernels under \texttt{-{}-paranoid}).
+for Analysis Book~Three. The library comprises 84 compiled submodules (83 mathematical
+proof modules plus \texttt{Paper}, totaling 87 \texttt{.lean} files and 95{,}233 lines
+including the root module \texttt{BotgeAnalysis3Lean.lean} and the two standalone
+executables \texttt{AuditAxioms} and \texttt{ExportSpec}), containing 7{,}007 theorems and
+1{,}181 definitions checked under \texttt{warningAsError = true}, Mathlib standard
+linters, a 1{,}500-line file cap, and a 100-column line limit. No numerical certificates,
+Python sidecar, Rust crate, or Discord command belong to this vertical. The executable
+\texttt{audit\_axioms} re-imports the compiled library at \texttt{trustLevel:=0} with
+\texttt{OLeanLevel.private}, verifies that every owned declaration uses only
+\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}, confirms all 84
+submodules are publicly exported by \texttt{BotgeAnalysis3Lean.lean}, and checks all 26
+labels mapped to \texttt{BotgeAnalysis3Lean.Paper} and \texttt{analysis3/proofs/spec.json}.
+All 84 submodules are additionally replayed independently by \texttt{leanchecker} (and
+across five external kernels under \texttt{-{}-paranoid}).
 
-{\Cref{tab:book-xref}} maps all 20 capstone theorems plus {\Cref{cor:riesz-transforms}}
+{\Cref{tab:book-xref}} maps all 25 capstone theorems plus {\Cref{cor:riesz-transforms}}
 in this monograph to their specification numbers, Lean modules, and audited
 \texttt{Paper} aliases; {\Cref{tab:book-modules}} summarizes the actual submodule layout
 by chapter.
@@ -3065,9 +4882,14 @@ by chapter.
 {\Cref{thm:book-paralinearization}} & 4.2 & \texttt{Paradifferential.Paralinearization} & \texttt{thm\_bony\_paralinearization} \\
 {\Cref{thm:book-paradifferential-calculus}} & 4.3 & \texttt{Paradifferential.SymbolicCalculus} & \texttt{thm\_paradifferential\_calculus} \\
 {\Cref{thm:book-elliptic-regularity}} & 4.4 & \texttt{Paradifferential.EllipticRegularity} & \texttt{thm\_paralinear\_elliptic\_regularity} \\
+{\Cref{thm:book-tl-paradifferential}} & 4.5 & \texttt{Paradifferential.TriebelLizorkinPara} & \texttt{thm\_tl\_paradifferential} \\
+{\Cref{thm:book-matrix-systems}} & 5.1 & \texttt{Frontiers.MatrixEllipticSystems} & \texttt{thm\_matrix\_paradifferential\_systems} \\
+{\Cref{thm:book-garding-coercivity}} & 5.2 & \texttt{Frontiers.GardingCoercivity} & \texttt{thm\_garding\_coercivity} \\
+{\Cref{thm:book-paracontrolled-anderson}} & 5.3 & \texttt{Frontiers.ParacontrolledAnderson} & \texttt{thm\_paracontrolled\_anderson} \\
+{\Cref{thm:book-parabolic-transport}} & 5.4 & \texttt{Frontiers.ParabolicTransportPDE} & \texttt{thm\_parabolic\_transport\_pde} \\
 \bottomrule
 \end{tabular}
-\caption{Complete cross-reference between all 21 audited results in this monograph (20
+\caption{Complete cross-reference between all 26 audited results in this monograph (25
 main theorems plus {\Cref{cor:riesz-transforms}}), their specification numbers, Lean~4
 modules, and \texttt{BotgeAnalysis3Lean.Paper} declarations.}%
 \label{tab:book-xref}
@@ -3081,11 +4903,12 @@ modules, and \texttt{BotgeAnalysis3Lean.Paper} declarations.}%
 \toprule
 \textbf{Chapter} & \textbf{Layer} & \textbf{\#} & \textbf{Submodules under \texttt{BotgeAnalysis3Lean/}} \\
 \midrule
-1 & \texttt{Core} & 10 &
+1 & \texttt{Core} & 12 &
   \parbox[t]{8.6cm}{\raggedright\texttt{LayerCake}, \texttt{Marcinkiewicz},
   \texttt{YoungMinkowski}, \texttt{Khintchine}, \texttt{TorusGeometry},
-  \texttt{HardyLittlewood}, \texttt{DyadicCubes}, \texttt{CalderonZygmund},
-  \texttt{CalderonMellinCore}, \texttt{CalderonMellin}} \\[3pt]
+  \texttt{HardyLittlewood}, \texttt{DyadicCubes},
+  \texttt{CalderonZygmundHilbertCore}, \texttt{CalderonZygmundHilbert},
+  \texttt{CalderonZygmund}, \texttt{CalderonMellinCore}, \texttt{CalderonMellin}} \\[3pt]
 2 & \texttt{LittlewoodPaley} & 9 &
   \parbox[t]{8.6cm}{\raggedright\texttt{PeriodicDistributions}, \texttt{PoissonSummation},
   \texttt{DyadicPartition}, \texttt{Bernstein}, \texttt{HormanderKernel},
@@ -3100,7 +4923,7 @@ modules, and \texttt{BotgeAnalysis3Lean.Paper} declarations.}%
   \texttt{FeffermanStein}, \texttt{PeetreMaximal}, \texttt{TriebelLizorkinNorm},
   \texttt{TriebelLizorkinSpace}, \texttt{JawerthFrankeCore}, \texttt{JawerthFranke},
   \texttt{ScaleIdentifications}} \\[3pt]
-5 & \texttt{Paradifferential} & 23 &
+5 & \texttt{Paradifferential} & 25 &
   \parbox[t]{8.6cm}{\raggedright\texttt{BonyParaproductCore}, \texttt{BonyParaproduct},
   \texttt{MultivariateCalculus}, \texttt{MoserCalculus}, \texttt{MoserComposition},
   \texttt{Paralinearization}, \texttt{MetivierSpace}, \texttt{MetivierAlgebra},
@@ -3108,15 +4931,27 @@ modules, and \texttt{BotgeAnalysis3Lean.Paper} declarations.}%
   \texttt{ParaCompositionCore}, \texttt{ParaComposition}, \texttt{ParaAdjointTaylor},
   \texttt{ParaAdjointCore}, \texttt{ParaAdjoint}, \texttt{SymbolicCalculusCore},
   \texttt{SymbolicCalculus}, \texttt{MetivierInversion}, \texttt{EllipticInversion},
-  \texttt{EllipticParametrix}, \texttt{PeriodicLift}, \texttt{EllipticRegularity}} \\[3pt]
+  \texttt{EllipticParametrix}, \texttt{PeriodicLift}, \texttt{EllipticRegularity},
+  \texttt{TriebelLizorkinParaCore}, \texttt{TriebelLizorkinPara}} \\[3pt]
+6 & \texttt{Frontiers} & 20 &
+  \parbox[t]{8.6cm}{\raggedright\texttt{MatrixSymbols}, \texttt{MatrixParametrixCore},
+  \texttt{MatrixParametrix}, \texttt{MatrixEllipticSystems}, \texttt{SobolevHilbert},
+  \texttt{MatrixSquareRootCore}, \texttt{MatrixSquareRoot},
+  \texttt{GardingCoercivityCore}, \texttt{GardingInequality},
+  \texttt{GardingCoercivity}, \texttt{KernelCommutator},
+  \texttt{ParacontrolledCommutatorCore}, \texttt{ParacontrolledCommutator},
+  \texttt{ParacontrolledCommutatorConsistency}, \texttt{ParacontrolledAndersonCore},
+  \texttt{ParacontrolledAnderson}, \texttt{HeatSemigroupBesovCore},
+  \texttt{HeatSemigroupBesov}, \texttt{ParabolicTransportPDECore},
+  \texttt{ParabolicTransportPDE}} \\[3pt]
 App.~A & Registry & 1 &
-  \parbox[t]{8.6cm}{\raggedright\texttt{Paper} (plus executables \texttt{AuditAxioms}
-  and \texttt{ExportSpec})} \\
+  \parbox[t]{8.6cm}{\raggedright\texttt{Paper} (plus root \texttt{BotgeAnalysis3Lean}
+  and executables \texttt{AuditAxioms}, \texttt{ExportSpec})} \\
 \bottomrule
 \end{tabular}
-\caption{Audited module architecture for \texttt{BotgeAnalysis3Lean} (59 mathematical
-proof modules, the \texttt{Paper} registry, and two audit/export executables = 63
-\texttt{.lean} files / 70{,}295 lines), targeting Lean~4 and
+\caption{Audited module architecture for \texttt{BotgeAnalysis3Lean} (83 mathematical
+proof modules, the \texttt{Paper} registry, the root re-export module, and two
+audit/export executables = 87 \texttt{.lean} files / 95{,}233 lines), targeting Lean~4 and
 Mathlib~\cite{deMouraUllrich2021,Mathlib2020}.}%
 \label{tab:book-modules}
 \end{table}
@@ -3156,6 +4991,11 @@ L.~Grafakos,
 \emph{Classical Fourier Analysis},
 3rd ed., Graduate Texts in Mathematics~\textbf{249}, Springer, New York (2014).
 
+\bibitem{GIP2015}
+M.~Gubinelli, P.~Imkeller, and N.~Perkowski,
+\emph{Paracontrolled distributions and singular PDEs},
+Forum Math.\ Pi~\textbf{3} (2015), e6, 75~pp.
+
 \bibitem{Hormander1960}
 L.~H\"ormander,
 \emph{Estimates for translation invariant operators in \( L^p \) spaces},
@@ -3165,6 +5005,12 @@ Acta Math.\ \textbf{104} (1960), 93\textendash{}140.
 B.~Jawerth,
 \emph{Some observations on Besov and Lizorkin\textendash{}Triebel spaces},
 Math.\ Scand.\ \textbf{40} (1977), 94\textendash{}104.
+
+\bibitem{Lunardi1995}
+A.~Lunardi,
+\emph{Analytic Semigroups and Optimal Regularity in Parabolic Problems},
+Progress in Nonlinear Differential Equations and Their Applications~\textbf{16},
+Birkh\"auser, Basel (1995).
 
 \bibitem{Mathlib2020}
 The mathlib Community,
@@ -3177,6 +5023,11 @@ G.~M\'etivier,
 Systems},
 Centro di Ricerca Matematica Ennio De Giorgi (CRM) Series~\textbf{5}, Edizioni della
 Normale, Pisa (2008).
+
+\bibitem{Pazy1983}
+A.~Pazy,
+\emph{Semigroups of Linear Operators and Applications to Partial Differential Equations},
+Applied Mathematical Sciences~\textbf{44}, Springer, New York (1983).
 
 \bibitem{Stein1970}
 E.~M.~Stein,

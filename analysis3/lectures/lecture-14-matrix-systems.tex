@@ -1,0 +1,267 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 14 / 18}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 14: Matrix-Valued Paradifferential Calculus and Nonlinear Elliptic Systems},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 14 covering matrix symbol classes, noncommutative commutators, Cramer cofactor inversion, two-sided matrix parametrices, nonlinear elliptic system bootstrap, and Lean 4 formalization},%
+  pdfkeywords={matrix symbols, elliptic systems, Cramer cofactor, Neumann parametrix, paradifferential calculus, nonlinear systems, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Matrix-Valued Paradifferential Calculus\\and Nonlinear Elliptic Systems}
+\subtitle{Lecture 14 of 18 \textemdash{} Entering Part~V\texorpdfstring{\@:}{:} Paradifferential Frontiers}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Part V of Analysis Book Three! Over the next four lectures we push the scalar paradifferential engine from Parts 0 through IV into four living PDE frontiers: matrix elliptic systems today, sharp Garding coercivity next week, paracontrolled stochastic-type Anderson equations in Lecture 16, and semilinear parabolic and rough-transport evolution PDEs in Lecture 17.}
+\end{frame}
+
+%% Slide 2: Why Matrix Systems Break Scalar Shortcuts
+\begin{frame}{Why Coupled Systems Break Scalar Shortcuts}{Act I\@: From Scalars to \texorpdfstring{\( \C^{N \times N} \)}{CNxN}}
+{\small
+Physical PDEs \textemdash{} elasticity, Maxwell\textendash{}Hodge systems, harmonic maps, reaction\textendash{}diffusion \textemdash{} couple \( N \) scalar fields \( u = (u_1, \dots, u_N) \) into a matrix symbol \( A \in \Gamma^m_r(\T^n; \C^{N \times N}) \).
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{What Changes at \( N \ge 2 \)?}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Quantization:} \( {(T_A u)}_i \coloneqq \sum_{j=1}^N T_{A_{ij}} u_j \).
+        \item \textbf{Adjoint index swap:} \( {(A^{*_r})}_{ij} \) differentiates \( \overline{A_{ji}} \).
+        \item \textbf{Leading commutator:} \( [A, B] = AB - BA \neq 0 \) has \emph{full order} \( m_1 + m_2 \)!
+        \item \textbf{Left vs.\ right inverse:} One-sided Neumann series no longer automatically match.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Diagonal Ellipticity Is Not Enough!}
+      Consider the \( 2 \times 2 \) symbol
+      \[
+        A(\xi) = \begin{pmatrix} \abs{\xi}^2 & \abs{\xi}^2 \\ \abs{\xi}^2 & \abs{\xi}^2 \end{pmatrix}.
+      \]
+      Every diagonal entry equals \( \abs{\xi}^2 \), yet \( \det A(\xi) \equiv 0 \) and \( {(1, -1)}^\top \in \ker A(\xi) \)!
+      System ellipticity demands \( \abs{\det A(x, \xi)} \ge c \abs{\xi}^{Nm} \).
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Contrast scalar and matrix calculus immediately. Every student knows matrices fail to commute, yet it is still a vivid surprise to see that the commutator of two matrix operators now has order m1 plus m2 instead of m1 plus m2 minus 1, and that diagonal positivity completely fails to ensure invertibility.}
+\end{frame}
+
+%% Slide 3: Worked Example -- Periodic Lame System
+\begin{frame}{Worked Example: The Periodic Lam\'e Elasticity System}{Act I\@: Concrete Geometry}
+{\small
+On \( \T^2 \), linearized elasticity couples the displacement vector \( u = (u_1, u_2) \):
+\[
+  L u = -\mu \Delta u - (\lambda + \mu)\nabla(\operatorname{div} u),
+  \qquad \mu > 0,\ \lambda + 2\mu > 0.
+\]
+}\par\vspace{0.15cm}
+\begin{botgedef}{Exact Symbol, Determinant \& Inverse}
+  In physical frequency \( \xi = 2\pi k \), the symmetric principal symbol is
+  \[
+    A(\xi) = \mu \abs{\xi}^2 I_2 + (\lambda + \mu)\,\xi\xi^\top.
+  \]
+  Its eigenvalues are \( \mu \abs{\xi}^2 \) and \( (\lambda + 2\mu)\abs{\xi}^2 \), so
+  \( \det A(\xi) = \mu(\lambda + 2\mu)\abs{\xi}^4 \ge c \abs{\xi}^4 \), and
+  \[
+    {A(\xi)}^{-1} = \frac{1}{\mu \abs{\xi}^2}\!\left(I_2 - \frac{\lambda + \mu}{\lambda + 2\mu}\,\frac{\xi\xi^\top}{\abs{\xi}^2}\right)
+    \in \Gamma^{-2}_\infty(\T^2; \C^{2 \times 2}).
+  \]
+  When \( \mu, \lambda \) depend smoothly on a rough solution \( u \in {(B^{2+r}_{\infty,\infty})}^2 \), paralinearization places \( A \) directly inside \( \Gamma^2_{r'}(\T^2; \C^{2 \times 2}) \).
+\end{botgedef}
+\botgenote{The 2D Lame system is the perfect mental model for Lecture 14: genuinely coupled, symmetric, non-diagonal, with two distinct wave speeds corresponding to shear and compression modes. Check that setting lambda plus mu equal to 0 reduces it to two decoupled Laplacians.}
+\end{frame}
+
+%% Slide 4: Matrix Symbol Algebra & Product Norms
+\begin{frame}{Matrix Symbols, Product Norms \& Symbolic Rules}{Act II\@: Symbolic Calculus}
+{\small
+Equip vector distributions \( u : \operatorname{Fin} N \to \D'(\T^n) \) with the sum norms
+\( \norm{u}_{{(B^s_{p,q})}^N} \coloneqq \sum_{i=1}^N \norm{u_i}_{B^s_{p,q}} \) and
+\( \norm{u}_{{(F^s_{p,q})}^N} \coloneqq \sum_{i=1}^N \norm{u_i}_{F^s_{p,q}} \).
+}\par\vspace{0.16cm}
+\begin{botgedef}{Composition \& Formal Adjoint in \( \Gamma^m_r(\T^n; \C^{N \times N}) \)}
+  For \( A \in \Gamma^{m_1}_r \) and \( B \in \Gamma^{m_2}_r \), with \( r_{\mathrm{res}} = r - (\lceil r \rceil - 1) \in \lpar 0, 1\rbrack \):
+  \[
+    {(A \#_r B)}_{ij} \coloneqq \sum_{k=1}^N \sum_{\abs{\alpha} < r} \frac{1}{i^{\abs{\alpha}}\alpha!}\,\partial_\xi^\alpha A_{ik}\,\partial_x^\alpha B_{kj},
+    \qquad
+    {(A^{*_r})}_{ij} \coloneqq \sum_{\abs{\alpha} < r} \frac{1}{i^{\abs{\alpha}}\alpha!}\,\partial_\xi^\alpha \partial_x^\alpha \overline{A_{ji}}.
+  \]
+  Notice the exact \( L^2 \) pairing:
+  \( \ip{T_A u}{v}_{L^2} = \sum_{i,j} \ip{T_{A_{ij}} u_j}{v_i}_{L^2} = \sum_j \ip{u_j}{\sum_i {(T_{A_{ij}})}^* v_i}_{L^2} \).
+\end{botgedef}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Every scalar mapping theorem from Lectures~12\textendash{}13 (both Besov and Triebel\textendash{}Lizorkin, Theorem~4.5) lifts entrywise over the finite sum \( \operatorname{Fin} N \times \operatorname{Fin} N \).}}
+\botgenote{Point out how clean the sum norm is in both pen-and-paper proofs and Lean 4: avoiding unnecessary square roots makes every triangle inequality over Fin N effortless while defining the exact same product topology.}
+\end{frame}
+
+%% Slide 5: Coercivity Implies Determinant Ellipticity
+\begin{frame}{Coercivity Implies Determinant Ellipticity}{Act II\@: Bridging to Lecture 15}
+{\small
+In Lecture~15 (G\aa{}rding), we start from pointwise coercivity rather than a determinant bound.
+A three-line linear-algebra lemma connects the two:
+}\par\vspace{0.2cm}
+\begin{botgedef}{Coercive-to-Determinant Lemma}
+  Suppose \( M \in \C^{N \times N} \) satisfies \( \operatorname{Re}\ip{v}{M v} \ge \gamma \abs{v}^2 \) for all \( v \in \C^N \) with \( \gamma > 0 \). Then:
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item Cauchy\textendash{}Schwarz yields \( \gamma \abs{v}^2 \le \abs{v}\,\abs{Mv} \implies \abs{Mv} \ge \gamma \abs{v} \).
+    \item Every singular value obeys \( s_k(M) \ge \gamma \), so \( M \) is invertible with \( \norm{M^{-1}}_{\mathrm{op}} \le \gamma^{-1} \).
+    \item Taking the product of singular values gives \( \abs{\det M} = \prod_{k=1}^N s_k(M) \ge \gamma^N \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.14cm}
+{\footnotesize\textcolor{BotgeAccent}{\textbf{Consequence:}} Uniformly coercive \( A \in \Gamma^{2m}_r(\T^n; \C^{N \times N}) \) with \( \operatorname{Re}\ip{v}{Av} \ge c\abs{\xi}^{2m}\abs{v}^2 \) automatically satisfies \( \abs{\det A(x,\xi)} \ge c^N \abs{\xi}^{2Nm} \)!}
+\botgenote{Flag this lemma as the handshake between Lectures 14 and 15. Any coercive symbol automatically satisfies our determinant ellipticity condition with constant c to the N, so it inherits the full matrix parametrix for free.}
+\end{frame}
+
+%% Slide 6: Cramer Cofactor Inversion
+\begin{frame}{Step 1: High-Frequency Inverse via Cramer's Formula}{Act II\@: Principal Matrix Inverse}
+{\small
+Given \( \abs{\det A(x, \xi)} \ge c \abs{\xi}^{Nm} \) for \( \abs{\xi} \ge R_0 \), pick a smooth cutoff \( \psi \in C^\infty(\R^n) \) vanishing on \( B(0, R_0) \) and equal to \( 1 \) outside \( B(0, 2R_0) \), and set:
+\[
+  B^{(0)}(x, \xi) \coloneqq \frac{\psi(\xi)}{\det A(x, \xi)}\,\operatorname{adj}\bigl(A(x, \xi)\bigr).
+\]
+}\par\vspace{0.16cm}
+\begin{center}
+\begin{tikzpicture}[
+  cbox/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.75pt,
+    minimum height=0.95cm, text width=2.8cm,
+    align=center, font=\scriptsize, inner sep=3.5pt
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[cbox] (a) at (0, 0) {\textbf{\( A \in \Gamma^m_r \)}\\entries in \( M^r \)};
+  \node[cbox] (d) at (3.7, 0.85) {\textbf{\( \det A \in \Gamma^{Nm}_r \)}\\scalar inv.\ \( \psi / \det A \)\\in \( \Gamma^{-Nm}_r \)};
+  \node[cbox] (adj) at (3.7, -0.85) {\textbf{\( \operatorname{adj}(A) \in \Gamma^{(N-1)m}_r \)}\\cofactor polynomials};
+  \node[cbox, draw=BotgeWarn, fill=BotgeRoseSurface, text width=2.9cm] (b0) at (7.6, 0) {\textbf{\( B^{(0)} \in \Gamma^{-m}_r \)}\\order \( -Nm + (N{-}1)m \)\\\( = -m \)};
+  \draw[arr] (a.east) -- (d.west);
+  \draw[arr] (a.east) -- (adj.west);
+  \draw[arr] (d.east) -- (b0.west);
+  \draw[arr] (adj.east) -- (b0.west);
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Cramer's identity \( \operatorname{adj}(A) A = A \operatorname{adj}(A) = (\det A) I_N \) yields exact two-sided symbol inversion for all \( \abs{\xi} \ge 2R_0 \)!}}
+\botgenote{Look how cleanly scalar inversion from Lecture 13 handles the matrix case! We never have to prove an abstract Banach-algebra inverse function theorem for symbols—Cramer's cofactor formula reduces matrix inversion directly to products plus scalar inversion of det A.}
+\end{frame}
+
+%% Slide 7: Noncommutative Two-Sided Neumann Parametrix
+\begin{frame}{Step 2: Noncommutative Two-Sided Neumann Parametrix}{Act II\@: Left Equals Right Modulo \texorpdfstring{\( -r \)}{-r}}
+{\small
+Symbolic composition yields \( T_{B^{(0)}} T_A = I + T_{E^{(1)}} + R_{-r} \) with \( E^{(1)} \in \Gamma^{-1}_{r_{\mathrm{res}}} \).
+Truncating the Neumann series at \( K = \lceil r \rceil - 1 \) defines \( B_r = \sum_{\nu=0}^K B^{(\nu)} \in \Gamma^{-m}_{r_{\mathrm{res}}} \) with \( T_{B_r} T_A = I + R_L \) (order \( -r \)).
+}\par\vspace{0.18cm}
+\begin{botgedef}{Associativity Upgrades Left to Two-Sided!}
+  Constructing the right parametrix \( \widetilde{B}_r \) gives \( T_A T_{\widetilde{B}_r} = I + R_R \) (order \( -r \)).
+  Now apply associativity of operator composition:
+  \[
+    T_{B_r} - T_{\widetilde{B}_r}
+    = T_{B_r}(I - T_A T_{\widetilde{B}_r}) - (I - T_{B_r} T_A) T_{\widetilde{B}_r}
+    = -T_{B_r} R_R + R_L T_{\widetilde{B}_r}.
+  \]
+  Both terms have order \( -m - r \)! Therefore
+  \[
+    T_A T_{B_r} - I = T_A(T_{B_r} - T_{\widetilde{B}_r}) + R_R
+  \]
+  also maps \( {(B^s_{p,q})}^N \to {(B^{s+r}_{p,q})}^N \) boundedly!
+\end{botgedef}
+\botgenote{That three-line associativity identity is classic functional analysis gold. Instead of manually chasing matrix commutators through all K steps of the Neumann recursion to show left equals right, construct the left and right inverses separately and subtract them via associativity.}
+\end{frame}
+
+%% Slide 8: Theorem 5.1 Statement
+\begin{frame}{Theorem 5.1: Matrix Paradifferential Systems}{Act II\@: Audited Capstone}
+\begin{botgetheorem}{Theorem 5.1 (\texttt{thm:book-matrix-systems})}{Frontiers.thm\_matrix\_paradifferential\_systems}
+Let \( n, N \in \N \), \( r > 0 \), \( r_{\mathrm{res}} = r - (\lceil r \rceil - 1) \), and \( s, m, m_1, m_2 \in \R \).
+\begin{enumerate}\setlength{\itemsep}{4.5pt}
+  \item \textbf{Symbolic calculus:} \( T_A \) acts on \( {(B^s_{p,q})}^N \) and \( {(F^s_{p,q})}^N \) (\( 1 < p < \infty, 1 < q \le \infty \)); \( T_A T_B - T_{A\#_r B} \) has order \( m_1 + m_2 - r \); \( {(T_A)}^* - T_{A^{*_r}} \) has order \( m_1 - r \); and \( [T_A, T_B] - T_{[A,B]} \) has order \( m_1 + m_2 - \min(1, r) \).
+  \item \textbf{Parametrix \& a priori bounds:} Coercive symbols are determinant-elliptic; uniformly elliptic \( A \in \Gamma^m_r \) admits \( B_r \in \Gamma^{-m}_{r_{\mathrm{res}}} \) with two-sided \( -r \) remainders, yielding Besov and TL a priori estimates (sharp at \( \delta = r \) when \( p = q \)).
+  \item \textbf{Nonlinear elliptic systems:} Any uniformly elliptic real solution \( u \in {(B^s_{p,q} \cap B^{2+r}_{\infty,\infty})}^N \) (\( s \ge 2 \)) of \( F(x, u, \nabla u, D^2 u) = f \in {(B^t_{p,q})}^N \) boosts to \( {(B^{\min(t+2, s+r)}_{p,q})}^N \), then \( {(B^{t+2}_{p,q})}^N \), and \( f \in {(C^\infty)}^N \implies u \in {(C^\infty)}^N \).
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 5.1 is the full matrix generalization of Theorems 4.3, 4.4, and 4.5 combined. Note especially how the commutator keeps the noncommuting leading term T of [A, B] explicitly while the remainder drops by the minimum of 1 and r.}
+\end{frame}
+
+%% Slide 9: Bootstrapping Coupled Nonlinear Systems
+\begin{frame}{Step 3: Bootstrapping Coupled Nonlinear Systems}{Act III\@: Four-Chart Lift \& Paralinearization}
+{\small
+Given \( F(x, u, \nabla u, D^2 u) = f \) with \( F : \T^n \times \R^{N(1+n+n^2)} \to \R^N \) smooth:
+}\par\vspace{0.16cm}
+\begin{enumerate}\setlength{\itemsep}{8pt}
+  \item \textbf{\textcolor{BotgeAccent}{Pack the 2-jet:}} \( U \coloneqq (u, \nabla u, D^2 u) \in {(B^{s-2}_{p,q} \cap C_*^{r'})}^{N(1+n+n^2)} \), where \( r' = r - 1/4 \) if \( r \in \N \) (else \( r' = r \)).
+  \item \textbf{\textcolor{BotgeAccent}{Periodic lift \& paralinearize:}} Apply the smooth 4-chart \( S^1 \) embedding component by component to obtain \( f = T_A u + g \) with \( A \in \Gamma^2_{r'}(\T^n; \C^{N \times N}) \) and \( g \in {(B^{s-2+r}_{p,q})}^N \).
+  \item \textbf{\textcolor{BotgeMark}{High-frequency dominance:}} \( \abs{\det A_2(x,\xi)} \ge c\abs{\xi}^{2N} \) dominates the \( O(\abs{\xi}) \) first- and zeroth-order terms, giving \( \abs{\det A(x,\xi)} \ge \frac{c}{2}\abs{\xi}^{2N} \) for \( \abs{\xi} \ge R_0 \).
+  \item \textbf{\textcolor{BotgeWarn}{Finite bootstrap:}} Apply Part~(2) to gain \( +r \) derivatives per step; \( \lceil (t+2-s)/r \rceil \) trips hit \( {(B^{t+2}_{p,q})}^N \)!
+\end{enumerate}
+\botgenote{Reassure students that once the matrix parametrix is built, bootstrapping a fully nonlinear elliptic system mirrors Bony's scalar loop almost line for line. The only new ingredient is ensuring det A remains bounded below under lower-order perturbations of size O of abs xi.}
+\end{frame}
+
+%% Slide 10: Lean 4 Implementation Map
+\begin{frame}{Using Lean 4 in Practice: \texttt{Frontiers/} Part~1}{Formalization View}
+{\footnotesize
+Four focused modules under \texttt{BotgeAnalysis3Lean/Frontiers/} realize Theorem~5.1 cleanly without duplicating scalar symbol estimates:
+}\par\vspace{0.14cm}
+\begin{botgelean}{Matrix Elliptic System Modules}
+  {\scriptsize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{6.2cm}@{}}
+    \toprule
+    \textbf{Lean Module} & \textbf{Key Formalized Results} \\
+    \midrule
+    \texttt{Frontiers/MatrixSymbols.lean} & \texttt{MatrixSymbol}, \texttt{matParaOp}, composition, adjoint, commutator \\
+    \texttt{Frontiers/MatrixParametrixCore.lean} & Coercive \( \Rightarrow \) determinant ellipticity, Cramer inverse \( B^{(0)} \) \\
+    \texttt{Frontiers/MatrixParametrix.lean} & Noncommutative Neumann series, two-sided \( -r \) remainders \\
+    \texttt{Frontiers/MatrixEllipticSystems.lean} & 4-chart vector lift, system bootstrap \& \texttt{thm\_matrix\_paradifferential\_systems} \\
+    \bottomrule
+  \end{tabular}}
+\end{botgelean}
+\vspace{0.14cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice how \texttt{MatrixSymbols} reuses \texttt{SymbolicCalculus} and \texttt{TriebelLizorkinPara} entrywise, keeping every matrix proof concise and well below the 1{,}500-line file limit.}}
+\botgenote{Point out the software architecture payoff: factoring out the TL paradifferential theorem in Lecture 13 meant MatrixSymbols inherits both Besov and TL operator bounds in just a few dozen lines.}
+\end{frame}
+
+%% Slide 11: Problem Set 14 & Bridge to Lecture 15
+\begin{frame}{Problem Set 14 \& Bridge to Lecture 15}{Closing}
+\begin{botgedef}{Problem Set 14 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Matrix Poisson bracket.} For \( A, B \in \Gamma^1_2(\T; \C^{2 \times 2}) \), compute \( A \#_2 B - B \#_2 A \) and separate the order-2 term \( [A, B] \) from the order-1 terms.
+    \item \textbf{Adjoint parametrix.} Prove that if \( A \in \Gamma^m_r(\T^n; \C^{N \times N}) \) is uniformly elliptic, then \( A^* \) is elliptic and \( {(B_r)}^* \) is a parametrix of \( T_{A^*} \) on \( H^s \).
+    \item \textbf{Coupled reaction\textendash{}diffusion.} Apply Theorem~5.1~(3) to \( -\Delta u_1 + u_1^3 - u_2 = f_1 \), \( -\Delta u_2 + u_1 u_2^2 = f_2 \) on \( \T^3 \) and determine the critical \( H^s \) threshold.
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{Frontiers/MatrixParametrix.lean} and locate the associativity identity equating the left and right parametrices modulo order \( -r \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.12cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 15: Sharp G\aa{}rding Inequality \& Coercive Solvability}
+  Parametrices give \emph{upper} bounds. Next week we prove \emph{lower} bounds on \( \operatorname{Re}\ip{u}{T_A u}_{H^s} \) using a holomorphic Dunford\textendash{}Riesz matrix square root, plus zero-loss skew-Hermitian energy bounds (\texttt{thm:book-garding-coercivity})!
+\end{botgebridge}
+\botgenote{Wrap up Lecture 14 by foreshadowing the exact handoff to Lecture 15: our coercive-to-determinant lemma connects directly to the sharp Garding inequality, and our matrix adjoint formula unlocks zero-loss skew-Hermitian energy cancellation.}
+\end{frame}
+
+\end{document}

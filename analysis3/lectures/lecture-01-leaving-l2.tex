@@ -10,7 +10,7 @@
 
 \usepackage{botge-slides}
 \renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
-\renewcommand{\BotgeLectureTag}{Lecture 1 / 14}
+\renewcommand{\BotgeLectureTag}{Lecture 1 / 18}
 \renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
 
 \hypersetup{%
@@ -30,7 +30,7 @@
 \newcommand{\abs}[1]{\lvert#1\rvert}
 
 \title{Leaving \texorpdfstring{\( L^2 \)}{L2}: Layer Cake, Marcinkiewicz\\Interpolation, and Khintchine}
-\subtitle{Lecture 1 of 14 \textemdash{} Real-Variable Foundations on the Unit \texorpdfstring{\( n \)}{n}-Torus \texorpdfstring{\( \T^n \)}{Tn}}
+\subtitle{Lecture 1 of 18 \textemdash{} Real-Variable Foundations on the Unit \texorpdfstring{\( n \)}{n}-Torus \texorpdfstring{\( \T^n \)}{Tn}}
 \author{The Botge Project}
 \date{}
 
@@ -41,7 +41,7 @@
 %% -------------------------------------------------------------------------
 \begin{frame}[plain]
 \titlepage\relax
-\botgenote{Welcome to Analysis Book Three, a fourteen-lecture graduate mathematics course on modern harmonic analysis, function spaces, and paradifferential calculus on the unit n-torus. Mathematically prepared students from neighboring fields are very welcome, and we treat Lean 4 simply as a standard piece of mathematical software alongside our written proofs. Today we leave the comfort of L2 and build the first real-variable tools that power the entire semester.}
+\botgenote{Welcome to Analysis Book Three, an eighteen-lecture graduate mathematics course on modern harmonic analysis, function spaces, paradifferential calculus, and PDE frontiers on the unit n-torus. Mathematically prepared students from neighboring fields are very welcome, and we treat Lean 4 simply as a standard piece of mathematical software alongside our written proofs. Today we leave the comfort of L2 and build the first real-variable tools that power the entire semester, including sigma-finite abelian group Young convolution.}
 \end{frame}
 
 %% -------------------------------------------------------------------------
@@ -75,21 +75,23 @@ Plancherel's theorem turned convolution into multiplication, and every orthogona
   \node[box] (c3) at (6.5, 1.05) {\textbf{\textcolor{BotgeAccent}{L7\textendash{}L8 \textperiodcentered{} Besov}}\\\( B^s_{p,q}(\T^n) \), lifting,\\Rellich compactness,\\\( C_*^s \) \& duality};
   \node[box] (c4) at (9.75, 1.05) {\textbf{\textcolor{BotgeAccent}{L9\textendash{}L10 \textperiodcentered{} TL}}\\Fefferman\textendash{}Stein,\\Peetre maximal,\\\( F^s_{p,q} \) \textperiodcentered{} JF};
 
-  \node[box, text width=4.05cm] (p1) at (2.15, -0.78) {\textbf{\textcolor{BotgeMark}{L11\textendash{}L12 \textperiodcentered{} Bony \& Symbols}}\\Paraproduct \( T_a u + T_u a + R(a,u) \),\\paralinearization, \( \Gamma^m_r(\T^n) \) calculus};
-  \node[box, text width=3.55cm] (p2) at (6.48, -0.78) {\textbf{\textcolor{BotgeMark}{L13 \textperiodcentered{} Elliptic Capstone}}\\Two-sided finite Neumann\\parametrix \& Bony's\\\( C^{2,r} \) elliptic regularity};
-  \node[look] (l14) at (10.05, -0.78) {\textbf{\textcolor{BotgeWarn}{L14 \textperiodcentered{} Lookout}}\\The Botge Theorem,\\PDEs, SPDEs \&\\Lean 4 at scale};
+  \node[box, text width=3.25cm] (p1) at (1.55, -0.78) {\textbf{\textcolor{BotgeMark}{L11\textendash{}L12 \textperiodcentered{} Bony}}\\Paraproduct, \( \Gamma^m_r(\T^n) \),\\paralinearization};
+  \node[box, text width=2.85cm] (p2) at (4.95, -0.78) {\textbf{\textcolor{BotgeMark}{L13 \textperiodcentered{} Elliptic + TL}}\\Bony \( C^{2,r} \) bootstrap\\\& \( F^s_{p,q} \) calculus};
+  \node[box, text width=3.05cm] (p3) at (8.25, -0.78) {\textbf{\textcolor{BotgeAccent}{L14\textendash{}L17 \textperiodcentered{} Frontiers}}\\Systems, G\aa{}rding, GIP\\Anderson \& Evol.\ PDEs};
+  \node[look, text width=1.85cm] (l18) at (11.05, -0.78) {\textbf{\textcolor{BotgeWarn}{L18 \textperiodcentered{} Look.}}\\Botge Thm\\\& Horizons};
 
   \draw[arr] (c1) -- (c2);
   \draw[arr] (c2) -- (c3);
   \draw[arr] (c3) -- (c4);
   \draw[arr] (c4.south) -- ++(0,-0.25) -| (p1.north);
   \draw[arr] (p1) -- (p2);
-  \draw[arr] (p2) -- (l14);
+  \draw[arr] (p2) -- (p3);
+  \draw[arr] (p3) -- (l18);
 \end{tikzpicture}
 \end{center}
 \vspace{0.10cm}
-{\footnotesize\textcolor{BotgeMuted}{Our path moves from real-variable estimates on \( \T^n \) to Littlewood\textendash{}Paley theory, unified Besov and Triebel\textendash{}Lizorkin scales, and finally Bony's nonlinear elliptic regularity. Lecture~14 steps back for a broader look at where these ideas lead.}}
-\botgenote{Set the stage slowly and clearly. Explain the conceptual leap from Book Two to Book Three: Hilbert-space analysis is wonderful when every operator commutes with the Fourier transform and every norm is quadratic. Nonlinear PDEs break that symmetry immediately, so over the next thirteen lectures we rebuild Fourier analysis in Lp, Besov, and Triebel-Lizorkin spaces and culminate in Bony's paradifferential calculus. Lecture 14 is our lookout lecture connecting everything to the Botge Theorem and modern research.}
+{\footnotesize\textcolor{BotgeMuted}{Our path moves from real-variable estimates on \( \T^n \) to Littlewood\textendash{}Paley theory, unified Besov and Triebel\textendash{}Lizorkin scales, Bony's elliptic and TL paradifferential calculus, and four Part~V PDE frontiers. Lecture~18 steps back for a broader lookout.}}
+\botgenote{Set the stage slowly and clearly. Explain the conceptual leap from Book Two to Book Three: Hilbert-space analysis is wonderful when every operator commutes with the Fourier transform and every norm is quadratic. Nonlinear PDEs break that symmetry immediately, so over the next seventeen lectures we rebuild Fourier analysis in Lp, Besov, and Triebel-Lizorkin spaces, develop Bony's paradifferential calculus, and apply it to matrix systems, sharp Garding coercivity, paracontrolled Anderson PDEs, and evolution equations. Lecture 18 is our lookout lecture connecting everything to the Botge Theorem and modern research.}
 \end{frame}
 
 %% -------------------------------------------------------------------------

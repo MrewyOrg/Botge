@@ -1,6 +1,6 @@
 # Analysis Book Three — Graduate Lecture Series
 
-A **14-lecture Master's/PhD mathematics course** (187 slides, 14 dark `.pptx` decks by default;
+A **18-lecture Master's/PhD mathematics course** (230 slides, 18 dark `.pptx` decks by default;
 optional `light` and `christmas` variants supported) turning `analysis3/` (`BotgeAnalysis3Lean`) and
 its `theorem/` capstone into **Botge Prism Beamer decks** packaged as **16:9 `.pptx` decks with
 native editable speaker notes**.
@@ -22,9 +22,9 @@ PDFs). Incremental build caches (`.build-cache/`), optional non-default variants
 `*-christmas.pptx`), intermediate PDFs (`*.pdf`), and PowerPoint lock files (`~$*.pptx`) are
 gitignored at the repository root via `*/lectures/` patterns.
 
-- `lecture-01-*.tex` / `lecture-01-*.pptx` through `lecture-14-*.tex` / `lecture-14-*.pptx`: All 14
-  lecture Beamer sources and dark decks covering all 21 registered `analysis3/proofs/spec.json`
-  labels plus the Lecture 14 Lookout (`theorem/` and research frontiers).
+- `lecture-01-*.tex` / `lecture-01-*.pptx` through `lecture-18-*.tex` / `lecture-18-*.pptx`: All 18
+  lecture Beamer sources and dark decks covering all 26 registered `analysis3/proofs/spec.json`
+  labels (Parts 0–V) plus the Lecture 18 Lookout (`theorem/` and research frontiers).
 - Builder & packager (modular across verticals via `botge-dev`):
   - `scripts/botge_dev/quality/pptx_ooxml.py`: Deterministic ECMA-376 OOXML packager
     (`package_pptx`, distinct `theme1.xml` / `theme2.xml`, populated `txStyles` and `notesMaster`)
@@ -49,7 +49,7 @@ gitignored at the repository root via `*/lectures/` patterns.
 
 # Fast single lecture + optional variant (dark, light, christmas, or all):
 .venv/bin/botge-dev quality lectures --only analysis3 --lecture 1 --variant dark
-.venv/bin/botge-dev quality lectures --lecture analysis3/14 --variant christmas
+.venv/bin/botge-dev quality lectures --lecture analysis3/18 --variant christmas
 
 # Force rebuild ignoring cache, and optionally keep PDFs:
 .venv/bin/botge-dev quality lectures --only analysis3 -l 1 --force --keep-pdf
@@ -77,7 +77,7 @@ sha256sum -c botge-lectures-SHA256SUMS
 gh attestation verify analysis3-lecture-01-leaving-l2.pptx --repo MrewyOrg/Botge
 ```
 
-## Full 14-Lecture Syllabus
+## Full 18-Lecture Syllabus
 
 1. **[Leaving $L^2$: Layer Cake, Marcinkiewicz & Khintchine](lecture-01-leaving-l2.tex)** (15
    slides) — `thm:book-marcinkiewicz`, `thm:book-young-minkowski-khintchine`
@@ -103,7 +103,15 @@ gh attestation verify analysis3-lecture-01-leaving-l2.pptx --repo MrewyOrg/Botge
     `thm:book-bony-paraproduct`, `thm:book-paralinearization`
 12. **[Symbols $\Gamma^m_r(\mathbb{T}^n)$ & Calculus](lecture-12-paradifferential-symbols.tex)** (11
     slides) — `thm:book-paradifferential-calculus`
-13. **[Elliptic Parametrices & Nonlinear Regularity](lecture-13-elliptic-regularity.tex)** (12
-    slides) — `thm:book-elliptic-regularity`
-14. **[Lookout: Botge Theorem, PDEs & Lean](lecture-14-lookout.tex)** (14 slides) — `theorem/` and
+13. **[Elliptic Parametrices, Nonlinear Regularity & $F^s\_{p,q}$ Calculus](lecture-13-elliptic-regularity.tex)**
+    (13 slides) — `thm:book-elliptic-regularity`, `thm:book-tl-paradifferential`
+14. **[Matrix-Valued Paradifferential Calculus & Elliptic Systems](lecture-14-matrix-systems.tex)**
+    (11 slides) — `thm:book-matrix-systems`
+15. **[Sharp Gårding Inequality, Skew-Hermitian Energy & Coercivity](lecture-15-garding-coercivity.tex)**
+    (11 slides) — `thm:book-garding-coercivity`
+16. **[Paracontrolled Distributions & Rough Periodic Anderson Model](lecture-16-paracontrolled-anderson.tex)**
+    (11 slides) — `thm:book-paracontrolled-anderson`
+17. **[Heat Semigroup, Semilinear Parabolic & Rough-Velocity Transport](lecture-17-parabolic-transport.tex)**
+    (11 slides) — `thm:book-parabolic-transport`
+18. **[Lookout: Botge Theorem, PDEs & Lean](lecture-18-lookout.tex)** (12 slides) — `theorem/` and
     frontiers

@@ -1,0 +1,303 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 15 / 18}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 15: Sharp Garding Inequality, Skew-Hermitian Energy, and Coercive Solvability},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 15 covering Dunford-Riesz Hermitian matrix square roots, sharp Garding inequality on Sobolev Hilbert spaces, zero-loss skew-Hermitian energy bounds, Lax-Milgram shifted isomorphisms, and Lean 4 formalization},%
+  pdfkeywords={Garding inequality, Dunford-Riesz integral, matrix square root, skew-Hermitian energy, Lax-Milgram, Sobolev lifting, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Sharp G\aa{}rding Inequality, Skew-Hermitian\\Energy, and Coercive Solvability}
+\subtitle{Lecture 15 of 18 \textemdash{} Part~V\texorpdfstring{\@:}{:} From Pointwise Positivity to Energy Bounds}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 15. Last week we built matrix elliptic parametrices that bound u from above in terms of T A u. Today we prove the twin pillar of PDE energy methods: lower bounds on Re inner product of u and T A u via the sharp Garding inequality, and zero-loss energy bounds on skew-Hermitian first-order terms—both essential for parabolic and transport equations in Lecture 17.}
+\end{frame}
+
+%% Slide 2: Upper Bounds vs Lower Bounds
+\begin{frame}{Upper Bounds vs.\ Lower Bounds in PDE Theory}{Act I\@: Motivation}
+{\small
+In Lecture~14, \( \norm{u}_{H^{s+m}} \le C(\norm{T_A u}_{H^s} + \norm{u}_{H^{s+m-r}}) \) controlled regularity.
+To \emph{solve} variational, parabolic, or hyperbolic equations, we need \textbf{inner-product estimates} on \( H^s = {(H^s(\T^n))}^N \):
+}\par\vspace{0.2cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. G\aa{}rding Coercivity (Order \( 2m \))}
+      If \( A^* = A \) and \( A(x,\xi) \ge c\abs{\xi}^{2m} I_N \), then
+      \[
+        \operatorname{Re}\ip{u}{T_A u}_{H^s}
+        \ge \varepsilon \norm{u}_{H^{s+m}}^2 - C \norm{u}_{H^t}^2.
+      \]
+      Powers \textbf{Lax\textendash{}Milgram} existence on \( H^m \xrightarrow{\sim} H^{-m} \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{2. Skew-Hermitian Cancel (Order \( 1 \))}
+      If \( B^* = -B \) and \( r' \ge 1 \), then
+      \[
+        \abs{\operatorname{Re}\ip{u}{T_B u}_{H^s}} \le C \norm{u}_{H^s}^2.
+      \]
+      Naive bounds lose a full derivative!
+      At \( r' < 1 \), \( \operatorname{div} v \notin L^\infty \) and zero-loss cancellation \textbf{breaks}.
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Contrast the two inequalities clearly. Garding gives positivity of an even-order symmetric operator like minus Laplacian, losing only lower-order terms. Skew-Hermitian cancellation tames an odd-order advection operator like v dot grad so that its symmetric part drops from order 1 straight down to order 0!}
+\end{frame}
+
+%% Slide 3: Why Eigenvalue Crossing Breaks Naive Square Roots
+\begin{frame}{Why Naive Diagonalization Fails: Eigenvalue Crossings}{Act II\@: The Contour Integral Trick}
+{\small
+To prove \( T_A - \frac{c}{2}\Lambda^{2m} \approx {(T_Q)}^* T_Q \ge 0 \), we need a matrix square root \( Q(x,\xi) \) of
+\[
+  \widetilde{H}(x, \xi) \coloneqq {\langle\xi\rangle}^{-2m}\bigl(A(x, \xi) - \tfrac{c}{2}{\langle\xi\rangle}^{2m} I_N\bigr)
+  \in \Gamma^0_r(\T^n; \C^{N \times N}).
+\]
+}\par\vspace{0.16cm}
+\begin{columns}[T]
+  \begin{column}{0.46\textwidth}
+    \begin{botgefailure}{Why Eigenvectors Fail}
+      If \( M(t) \) is a smooth symmetric matrix family whose eigenvalues cross at \( t = 0 \), the individual eigenvectors \( u_k(t) \) can jump discontinuously!
+      So \( U \operatorname{diag}(\sqrt{\lambda_k}) U^* \) does \emph{not} visibly inherit \( C^\infty \) smoothness in \( (x, \xi) \).
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.50\textwidth}
+    \begin{botgedef}{Dunford\textendash{}Riesz Formula (M\'etivier)}
+      For Hermitian \( M \) with \( \operatorname{spec}(M) \subseteq [\alpha_0, \beta_0] \subset (0, \infty) \):
+      \[
+        M^{1/2} \coloneqq \frac{1}{2\pi i} \oint_\gamma z^{1/2}{(z I_N - M)}^{-1}\, dz.
+      \]
+      The resolvent \( {(zI - M)}^{-1} \) is \( C^\infty \) on \emph{all} of \( \mathcal{K} \), blind to eigenvalue crossings!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Every graduate student loves seeing the Dunford-Riesz contour integral come alive here! Because the contour encloses the whole spectrum at once, it never tracks individual eigenvalues, so smoothness follows immediately from differentiating the resolvent under a compact integral.}
+\end{frame}
+
+%% Slide 4: Dunford-Riesz Contour Schematic
+\begin{frame}{Geometry of the Dunford\textendash{}Riesz Rectangular Contour}{Act II\@: Avoiding the Branch Cut}
+\begin{center}
+\begin{tikzpicture}[scale=1.12]
+  \draw[-{Stealth[length=5pt]}, BotgeFg!75, line width=0.8pt] (-1.8,0) -- (6.8,0)
+    node[right, font=\footnotesize] {\( \operatorname{Re} z \)};
+  \draw[-{Stealth[length=5pt]}, BotgeFg!75, line width=0.8pt] (0,-1.8) -- (0,1.8)
+    node[above, font=\footnotesize] {\( \operatorname{Im} z \)};
+  \draw[BotgeWarn, line width=2.6pt] (-1.6,0) -- (0,0);
+  \node[below, font=\scriptsize, text=BotgeWarn] at (-0.85,-0.16) {branch cut \( \lpar -\infty, 0\rbrack \)};
+  \fill[BotgeSurface, opacity=0.8] (0.65,-1.1) rectangle (5.65,1.1);
+  \draw[BotgeAccent, line width=1.25pt] (0.65,-1.1) rectangle (5.65,1.1);
+  \draw[-{Stealth[length=5.5pt]}, BotgeAccent, line width=1.25pt] (2.95,-1.1) -- (3.35,-1.1);
+  \draw[-{Stealth[length=5.5pt]}, BotgeAccent, line width=1.25pt] (5.65,-0.18) -- (5.65,0.22);
+  \draw[-{Stealth[length=5.5pt]}, BotgeAccent, line width=1.25pt] (3.35,1.1) -- (2.95,1.1);
+  \draw[-{Stealth[length=5.5pt]}, BotgeAccent, line width=1.25pt] (0.65,0.18) -- (0.65,-0.22);
+  \draw[BotgeMark, line width=3pt] (1.5,0) -- (4.7,0);
+  \fill[BotgeMark] (1.5,0) circle (2.2pt) node[below, font=\scriptsize] {\( \alpha_0 \)};
+  \fill[BotgeMark] (4.7,0) circle (2.2pt) node[below, font=\scriptsize] {\( \beta_0 \)};
+  \node[above, font=\footnotesize, text=BotgeAccent] at (3.15,1.15) {\( \gamma \subset \{\operatorname{Re} z > 0\} \)};
+  \node[above, font=\scriptsize, text=BotgeFg] at (3.1,0.16) {\( \operatorname{spec}(M) \subseteq [\alpha_0, \beta_0] \)};
+\end{tikzpicture}
+\end{center}
+\vspace{0.08cm}
+{\footnotesize\textcolor{BotgeMuted}{Principal branch \( z^{1/2} \) is holomorphic on \( \{\operatorname{Re} z > 0\} \). On each eigenspace, Cauchy's formula returns \( \sqrt{\lambda} > 0 \), so \( {(M^{1/2})}^* = M^{1/2} \) and \( {(M^{1/2})}^* M^{1/2} = M \)!}}
+\botgenote{Walk around the rectangle clockwise vs counterclockwise—here positively oriented counterclockwise—and point out the uniform distance separating gamma from both the spectrum and the branch cut. That positive margin controls every derivative of M to the 1/2 uniformly across the entire torus and all high frequencies.}
+\end{frame}
+
+%% Slide 5: Proving Garding at s = 0
+\begin{frame}{Proving G\aa{}rding at \texorpdfstring{\( s = 0 \)}{s=0}: Factor and Absorb}{Act II\@: Operator Positivity}
+{\small
+Setting \( Q(x,\xi) \coloneqq \psi(\xi){\langle\xi\rangle}^m q_0(x,\xi) \in \Gamma^m_r(\T^n; \C^{N \times N}) \), Theorem~5.1~(1) gives:
+\[
+  {(T_Q)}^* T_Q = T_{Q^* \#_r Q} + R_{2m - \delta} = T_A - \tfrac{c}{2}\Lambda^{2m} + \widetilde{R},
+  \qquad \delta \coloneqq \min(1, r) > 0.
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{Two-Line Lower Bound + Interpolation Absorption}
+  Pair with \( u \in H^{\max(0, 2m)} \) and drop the nonnegative square \( \norm{T_Q u}_{L^2}^2 \ge 0 \):
+  \[
+    \operatorname{Re}\ip{u}{T_A u}_{L^2}
+    \ge \tfrac{c}{2}\norm{u}_{H^m}^2 - C_1 \norm{u}_{H^m}\,\norm{u}_{H^{m-\delta}}.
+  \]
+  By Young's inequality on the Fourier weights \( {\langle 2\pi k \rangle}^{2\sigma} \), for any \( t < m \) and \( \eta > 0 \),
+  \( \norm{u}_{H^{m-\delta}}^2 \le \eta \norm{u}_{H^m}^2 + C(\eta)\norm{u}_{H^t}^2 \).
+  Choosing \( \eta \) small yields
+  \[
+    \operatorname{Re}\ip{u}{T_A u}_{L^2} \ge \tfrac{c}{4}\norm{u}_{H^m}^2 - C \norm{u}_{H^t}^2!
+  \]
+\end{botgedef}
+\botgenote{Every step is completely transparent! Dropping the L2 norm squared of T Q u gives c over 2 times the H m norm squared, minus a strictly lower-order error of order m minus delta. Elementary Fourier-weight Young interpolation absorbs that error into c over 4 times H m squared plus a constant times H t squared.}
+\end{frame}
+
+%% Slide 6: Conjugating by Scalar Bessel Weight Lambda^s
+\begin{frame}{Lifting to Arbitrary \texorpdfstring{\( H^s \)}{Hs}: Scalar Commutator Magic}{Act II\@: Arbitrary Sobolev Order}
+{\small
+To upgrade \( s = 0 \) to any \( s \in \R \), insert the scalar Bessel potential \( \Lambda^s = {(1 - \Delta)}^{s/2} \):
+\[
+  \ip{u}{T_A u}_{H^s}
+  = \ip{\Lambda^s u}{T_A (\Lambda^s u)}_{L^2}
+  + \ip{\Lambda^s u}{[\Lambda^s, T_A] u}_{L^2}.
+\]
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.52\textwidth}
+    \begin{botgedef}{Why Scalar \( \Lambda^s \) Is Crucial}
+      Because \( \Lambda^s I_N \) is a \emph{scalar} multiple of the identity, its matrix commutator vanishes identically:
+      \[
+        [{\langle\xi\rangle}^s I_N,\, A(x,\xi)] = 0!
+      \]
+      Hence by Theorem~5.1~(1)\,(d), \( [\Lambda^s, T_A] \) drops by \( \delta = \min(1, r) > 0 \) to order \( s + 2m - \delta \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.44\textwidth}
+    \begin{botgedef}{Absorbing the Commutator}
+      Cauchy\textendash{}Schwarz gives
+      \begin{gather*}
+        \abs{\ip{\Lambda^s u}{[\Lambda^s, T_A] u}_{L^2}} \\
+        \le C_2 \norm{u}_{H^{s+m}}\norm{u}_{H^{s+m-\delta}}.
+      \end{gather*}
+      Apply \( s = 0 \) to \( \Lambda^s u \) and interpolate once more:
+      \begin{align*}
+        \varepsilon \norm{u}_{H^{s+m}}^2 &- C \norm{u}_{H^t}^2 \\
+        &\le \operatorname{Re}\ip{u}{T_A u}_{H^s}.
+      \end{align*}
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Ask the class what would happen if we conjugated by a non-scalar matrix weight W of x! Then [W, A] would be nonzero at full order, breaking the order drop. Using the scalar Bessel multiplier keeps [Lambda s, A] identically zero and saves the entire estimate.}
+\end{frame}
+
+%% Slide 7: Zero-Loss Skew-Hermitian Energy Bound
+\begin{frame}{Zero-Loss Skew-Hermitian Energy Bound (\texorpdfstring{\( r' \ge 1 \)}{r'>=1})}{Act III\@: Taming Transport}
+{\small
+Suppose \( B \in \Gamma^1_{r'}(\T^n; \C^{N \times N}) \) satisfies \( {B(x,\xi)}^* = -B(x,\xi) \) for \( \abs{\xi} \ge R_1 \), with \( r' \ge 1 \).
+Let \( w = \Lambda^s u \) and write
+\[
+  \ip{u}{T_B u}_{H^s} = \ip{w}{T_B w}_{L^2} + \ip{w}{[\Lambda^s, T_B] u}_{L^2}.
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{Order-1 Terms Cancel Twice!}
+  \begin{enumerate}\setlength{\itemsep}{4.5pt}
+    \item \textbf{Main term:} Because \( r' \ge 1 \), \( {(T_B)}^* = T_{B^{*_{r'}}} + R_{1 - r'} = -T_B + R_0 \), where \( R_0 \) has order \( \le 0 \)! Thus
+      \[
+        2\abs{\operatorname{Re}\ip{w}{T_B w}_{L^2}} = \abs{\ip{w}{(T_B + {(T_B)}^*) w}_{L^2}} = \abs{\ip{w}{R_0 w}_{L^2}} \le C_1 \norm{w}_{L^2}^2.
+      \]
+    \item \textbf{Commutator term:} Since \( \min(1, r') = 1 \), \( [\Lambda^s, T_B] \) has order \( s + 1 - 1 = s \), giving
+      \[
+        \abs{\ip{w}{[\Lambda^s, T_B] u}_{L^2}} \le C_2 \norm{w}_{L^2}\norm{u}_{H^s} = C_2 \norm{u}_{H^s}^2!
+      \]
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Look how cleanly r prime at least 1 hits both estimates simultaneously: the adjoint remainder 1 minus r prime is nonpositive, AND the commutator drop min of 1 and r prime equals a full 1! That single zero-loss bound is the entire engine behind rough-velocity transport uniqueness in Lecture 17.}
+\end{frame}
+
+%% Slide 8: Lax-Milgram Isomorphism & Sobolev Lifting
+\begin{frame}{Shifted Coercive Solvability: \texorpdfstring{\( H^m \xrightarrow{\sim} H^{-m} \)}{Hm -> H-m}}{Act III\@: Existence \& Lifting}
+{\small
+Take \( s = 0, t = 0 \) in G\aa{}rding: there exist \( \varepsilon > 0 \) and \( \lambda_0 = C \ge 0 \) such that for every \( \lambda \ge \lambda_0 \),
+\[
+  \operatorname{Re}\ip{u}{(T_A + \lambda I) u}_{L^2} \ge \varepsilon \norm{u}_{H^m}^2.
+\]
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Lax\textendash{}Milgram Isomorphism}
+      The sesquilinear form \( a_\lambda(u, v) = \ip{u}{(T_A + \lambda I) v}_{H^m, H^{-m}} \) is bounded and uniformly coercive on \( H^m \).
+      \vspace{0.08cm}
+      Therefore \( L = T_A + \lambda I : H^m \xrightarrow{\sim} H^{-m} \) is a bounded linear isomorphism!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Elliptic Sobolev Lifting}
+      If \( L u \in H^{t - 2m} \), then \( T_A u = L u - \lambda u \in H^{\min(t - 2m, m)} \).
+      \vspace{0.08cm}
+      Because coercivity implies ellipticity (Lecture~14), iterating Theorem~5.1~(2) with step \( \delta = \min(r, 2m) \) proves \( u \in H^t \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Watch the synergy of Part V pay off: Garding gives existence and uniqueness in the weak energy space H m via Lax-Milgram, and Lecture 14's matrix parametrix lifts that weak solution straight up to H t for any t!}
+\end{frame}
+
+%% Slide 9: Theorem 5.2 Capstone Statement
+\begin{frame}{Theorem 5.2: Sharp G\aa{}rding \& Coercive Solvability}{Act III\@: Audited Capstone}
+\begin{botgetheorem}{Theorem 5.2 (\texttt{thm:book-garding-coercivity})}{Frontiers.thm\_garding\_coercivity}
+Let \( m > 0 \), \( r > 0 \), and let \( A \in \Gamma^{2m}_r(\T^n; \C^{N \times N}) \) be uniformly coercive Hermitian (\( {A(x,\xi)}^* = A(x,\xi) \), \( \operatorname{Re}\ip{v}{Av} \ge c\abs{\xi}^{2m}\abs{v}^2 \) for \( \abs{\xi} \ge R_0 \)).
+\begin{enumerate}\setlength{\itemsep}{4.5pt}
+  \item \textbf{G\aa{}rding inequality:} For all \( s, t \in \R \), there exist \( \varepsilon > 0, C \ge 0 \) with
+    \( \varepsilon \norm{u}_{H^{s+m}}^2 - C \norm{u}_{H^t}^2 \le \operatorname{Re}\ip{u}{T_A u}_{H^s} \) on \( H^{\max(s, s+2m, s+m, t)} \).
+  \item \textbf{Zero-loss skew-Hermitian energy:} For any \( r' \ge 1 \), skew-Hermitian \( B \in \Gamma^1_{r'} \), and \( s \in \R \), there exists \( C \ge 0 \) with \( \abs{\operatorname{Re}\ip{u}{T_B u}_{H^s}} \le C \norm{u}_{H^s}^2 \) on \( H^{\max(s, s+1)} \).
+  \item \textbf{Shifted isomorphism \& lifting:} There exists \( \lambda_0 \ge 0 \) such that for all \( \lambda \ge \lambda_0 \), \( T_A + \lambda I : H^m \xrightarrow{\sim} H^{-m} \) is an isomorphism and \( (T_A + \lambda I) u \in H^{t-2m} \implies u \in H^t \).
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Note that in part 1, the theorem is stated for every s and t in R with exact domain H max of (s, s+2m, s+m, t), avoiding any density caveat inside Lean 4. Remind students that part 2 requires r prime at least 1, which is why transport in Lecture 17 assumes r strictly greater than 1.}
+\end{frame}
+
+%% Slide 10: Lean 4 Implementation Map
+\begin{frame}{Using Lean 4 in Practice: \texttt{Frontiers/} Part~2}{Formalization View}
+{\footnotesize
+Six clean modules under \texttt{BotgeAnalysis3Lean/Frontiers/} construct the Sobolev Hilbert scale, the holomorphic square root, and Theorem~5.2:
+}\par\vspace{0.12cm}
+\begin{botgelean}{G\aa{}rding Coercivity Modules}
+  {\scriptsize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}p{6.1cm}@{}}
+    \toprule
+    \textbf{Lean Module} & \textbf{Key Formalized Results} \\
+    \midrule
+    \texttt{Frontiers/SobolevHilbert.lean} & \texttt{VecSobolevHL2} inner product, embeddings, \texttt{matParaOpSobolevCLM} \\
+    \texttt{Frontiers/MatrixSquareRootCore.lean} & Rectangular contour integral, resolvent smoothness \\
+    \texttt{Frontiers/MatrixSquareRoot.lean} & \( Q \in \Gamma^m_r \) with \( Q^* = Q \) and \( Q^* Q = A - \frac{c}{2}\Lambda^{2m} \) \\
+    \texttt{Frontiers/GardingCoercivityCore.lean} & Sobolev interpolation \& Bessel-commutator helpers \\
+    \texttt{Frontiers/GardingInequality.lean} & Sharp G\aa{}rding on \( H^s \) \& zero-loss skew-Hermitian bound \\
+    \texttt{Frontiers/GardingCoercivity.lean} & Lax\textendash{}Milgram isomorphism, lifting \& \texttt{thm\_garding\_coercivity} \\
+    \bottomrule
+  \end{tabular}}
+\end{botgelean}
+\botgenote{Highlight how cleanly MatrixSquareRootCore separates complex contour integration from symbol-class bookkeeping in MatrixSquareRoot. Every proof uses only standard axioms and zero numerical approximations.}
+\end{frame}
+
+%% Slide 11: Problem Set 15 & Bridge to Lecture 16
+\begin{frame}{Problem Set 15 \& Bridge to Lecture 16}{Closing}
+\begin{botgedef}{Problem Set 15 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Concrete contour integral.} Evaluate the Dunford\textendash{}Riesz square root for \( M = \operatorname{diag}(4, 9) \) and verify its derivative along \( \delta M = \bigl(\begin{smallmatrix} 0 & 1 \\ 1 & 0 \end{smallmatrix}\bigr) \) equals \( \frac{1}{5}\delta M \).
+    \item \textbf{Scalar weight necessity.} Explain why replacing \( \Lambda^s I_N \) by a non-scalar matrix weight \( W(x) \) breaks the commutator order drop in G\aa{}rding's proof.
+    \item \textbf{Divergence-form operator.} Apply Theorem~5.2~(3) to \( -\operatorname{div}(a(x)\nabla u) + \lambda u = f \) with symmetric \( a \in W^{1,\infty} \), \( a \ge c I_n \), showing \( u \in H^2 \) whenever \( f \in L^2 \).
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{Frontiers/MatrixSquareRoot.lean} to see how \( M^{1/2} \) is composed with \( \widetilde{H} \in \Gamma^0_r \) inside M\'etivier spaces.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.12cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 16: Paracontrolled Distributions \& Rough Anderson}
+  Now we cross into \textbf{singular PDEs}: what happens when \( u \cdot \xi \) has \emph{negative} regularity sum \( 2\alpha - 2 < 0 \)? Next week we prove the GIP commutator lemma and solve the rough periodic Anderson equation (\texttt{thm:book-paracontrolled-anderson})!
+\end{botgebridge}
+\botgenote{End Lecture 15 with excitement: next week we tackle a genuinely Fields-medal-era tool—Gubinelli, Imkeller, and Perkowski's paracontrolled calculus—built right on top of our own Bony paraproduct.}
+\end{frame}
+
+\end{document}

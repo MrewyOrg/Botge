@@ -10,7 +10,7 @@
 
 \usepackage{botge-slides}
 \renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
-\renewcommand{\BotgeLectureTag}{Lecture 3 / 14}
+\renewcommand{\BotgeLectureTag}{Lecture 3 / 18}
 \renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
 
 \hypersetup{%
@@ -32,7 +32,7 @@
 \DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
 
 \title{Calder\'on\textendash{}Zygmund Decomposition and\\Hilbert-Valued Singular Integrals}
-\subtitle{Lecture 3 of 14 \textemdash{} Harnessing Cancellation Beyond Positive Averages}
+\subtitle{Lecture 3 of 18 \textemdash{} Harnessing Cancellation Beyond Positive Averages}
 \author{The Botge Project}
 \date{}
 
@@ -471,18 +471,20 @@ Today's entire theory sits inside one focused module, \texttt{Core/CalderonZygmu
 %% -------------------------------------------------------------------------
 \begin{frame}{Problem Set 3 \& Bridge to Lecture 4}{Closing}
 \begin{botgedef}{Problem Set 3 (Written Proofs + Lean 4 Verification)}
-  \begin{enumerate}\setlength{\itemsep}{5pt}
+  {\scriptsize
+  \begin{enumerate}\setlength{\itemsep}{1.5pt}
     \item \textbf{Weak \( (1, 1) \) for the periodic Hilbert transform.} Verify the H\"ormander condition for \( K(t) = \cot(\pi t) \) on \( \T \) and deduce that \( Hf \) is weak-type \( (1, 1) \) and bounded on \( L^p(\T) \) for all \( 1 < p < \infty \).
     \item \textbf{Necessity of mean zero.} Construct a nonzero function \( b \) supported on a tiny interval \( I \) with \( \int_I b \ne 0 \) and show that \( \int_{\T \setminus I^*} \abs{Hb(x)}\, dx = \infty \) fails to be controlled uniformly as \( \mu(I) \to 0 \).
     \item \textbf{Why \( L^\infty \) fails.} Take \( f = \mathbf{1}_{[0, 1/2]} \) on \( \T \) and show directly that \( Hf \notin L^\infty(\T) \) (logarithmic blow-up at \( 0 \) and \( 1/2 \)), explaining why Theorem~0.4 stops strictly below \( p = \infty \).
-    \item \textbf{Lean~4 exercise.} Open \texttt{Core/CalderonZygmund.lean} and inspect how maximal bad cubes are proved pairwise disjoint using \texttt{Core/DyadicCubes.lean}; instantiate the theorem with \( \Hilb_1 = \Hilb_2 = \C \) to verify the scalar specialization.
-  \end{enumerate}
+    \item \textbf{General \( \Hilb_1 \to \Hilb_2 \):} \texttt{CalderonZygmundHilbert.lean} extends weak \( (1,1) \), uniqueness in measure, and \( L^p(\Hilb_1) \to L^p(\Hilb_2) \) (\( 1 < p \le 2 \)) to arbitrary Hilbert spaces.
+    \item \textbf{Lean~4 exercise.} Open \texttt{Core/CalderonZygmund.lean} and inspect how maximal bad cubes are proved pairwise disjoint using \texttt{Core/DyadicCubes.lean}; compare with the \( \Hilb_1 \to \Hilb_2 \) uniqueness proof in \texttt{Core/CalderonZygmundHilbert.lean}.
+  \end{enumerate}}
 \end{botgedef}
-\vspace{0.14cm}
+\vspace{0.06cm}
 \begin{botgebridge}{Next Week \textemdash{} Lecture 4: Calder\'on\textendash{}Mellin Flows \& Ergodic Pinching}
-  Before entering Fourier distributions in Part~I, we finish the Core with an extraordinary Hilbert-space theorem: turning continuous wavelet scale averages \( \int_0^\infty {\psi(tH)}^* A \psi(tH)\, \frac{dt}{t} \) into unitary-flow averages and proving \textbf{ergodic pinching} (\texttt{thm:book-calderon-mellin}).
+  {\footnotesize Before entering Fourier distributions in Part~I, we finish the Core with an extraordinary Hilbert-space theorem: turning continuous wavelet scale averages \( \int_0^\infty {\psi(tH)}^* A \psi(tH)\, \frac{dt}{t} \) into unitary-flow averages and proving \textbf{ergodic pinching} (\texttt{thm:book-calderon-mellin}).}
 \end{botgebridge}
-\botgenote{End by pointing out problem 3: just as L1 failed logarithmically for the maximal operator, L-infinity fails logarithmically for the Hilbert transform—the step function maps to a log singularity. Next week closes Part 0 with Calderon-Mellin duality and ergodic pinching, which returns in a starring role during Lecture 14's Botge Theorem.}
+\botgenote{End by pointing out problem 3: just as L1 failed logarithmically for the maximal operator, L-infinity fails logarithmically for the Hilbert transform—the step function maps to a log singularity. Also remind students that our formalized Theorem 0.4 now includes the full Hilbert-to-Hilbert extension and uniqueness in measure! Next week closes Part 0 with Calderon-Mellin duality and ergodic pinching, which returns in a starring role during Lecture 18's Botge Theorem.}
 \end{frame}
 
 \end{document}

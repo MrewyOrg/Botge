@@ -1,0 +1,280 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 16 / 18}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 16: Paracontrolled Distributions and the Rough Periodic Anderson Model},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 16 covering the Gubinelli-Imkeller-Perkowski trilinear commutator, enhanced drivers, the paracontrolled Anderson fixed point, local Lipschitz stability, classical consistency, and Lean 4 formalization},%
+  pdfkeywords={paracontrolled distributions, GIP commutator, Anderson model, singular SPDE, renormalization, contraction mapping, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Schw}{\mathcal{S}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Paracontrolled Distributions and the\\Rough Periodic Anderson Model}
+\subtitle{Lecture 16 of 18 \textemdash{} Part~V\texorpdfstring{\@:}{:} When Products Break}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 16! Today we cross a dramatic threshold: solving a PDE whose nonlinearity is classically undefined because the regularity sum is strictly negative. Using Gubinelli, Imkeller, and Perkowski's paracontrolled calculus, we tame the periodic Anderson model with deterministic tools straight out of Lecture 11.}
+\end{frame}
+
+%% Slide 2: The Crisis -- Negative Regularity Sum
+\begin{frame}{The Crisis: Solving \texorpdfstring{\( (m^2 - \Delta) u = u \cdot \xi + f \)}{(m2-Delta) u = u xi + f}}{Act I\@: Why Classical Analysis Stops}
+{\small
+Suppose \( \xi \in C_*^{\alpha - 2}(\T^n) \) with \( \frac{2}{3} < \alpha < 1 \) (for instance 2D spatial white noise, where \( \alpha = 1 - \kappa \)).
+The resolvent \( R_m = {(m^2 - \Delta)}^{-1} \) gains \( 2 \) derivatives, so we expect \( u \in C_*^\alpha(\T^n) \).
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Bony's Wall Hits Hard}
+      Decompose \( u \cdot \xi = T_u \xi + T_\xi u + R(u, \xi) \):
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \( T_u \xi \in C_*^{\alpha - 2} \): always defined!
+        \item \( T_\xi u \in C_*^{2\alpha - 2} \): always defined!
+        \item \( R(u, \xi) \): sum \( \alpha + (\alpha - 2) = 2\alpha - 2 < 0 \) \textemdash{} \textbf{undefined!}
+      \end{itemize}
+    \end{botgefailure}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Failure of Naive Continuity}
+      For mollified 2D white noise \( \xi_\delta \), \( R(R_1 \xi_\delta, \xi_\delta) \) blows up logarithmically unless Wick-renormalized.
+      \vspace{0.08cm}
+      The solution map \( \xi \mapsto u \) is \emph{not} continuous in \( C_*^{\alpha - 2} \): it needs the \textbf{enhanced pair} \( \Xi = (\xi, \xi_2) \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Set up the crisis starkly! Both paraproducts survive without trouble, and literally only the single diagonal resonant term R of u and xi collapses. That surgical isolation is why Bony's decomposition unlocks singular SPDEs.}
+\end{frame}
+
+%% Slide 3: The Paracontrolled Ansatz
+\begin{frame}{The Paracontrolled Ansatz (GIP 2015)}{Act I\@: Splitting Off the Rough Shape}
+{\small
+Because \( (m^2 - \Delta) u = T_u \xi + \text{smoother} \), the leading rough oscillation of \( u \) should mimic \( T_u R_m \xi \)!
+Define the \textbf{paracontrolled ansatz}:
+\[
+  u = T_u R_m \xi + u^\sharp, \qquad u^\sharp \in C_*^{2\alpha}(\T^n).
+\]
+Substitute into \( R(u, \xi) \):
+\[
+  R(u, \xi) = \underbrace{\mathrm{com}(u, R_m \xi, \xi)}_{\text{regular!}} + u \cdot \underbrace{R(R_m \xi, \xi)}_{\text{from } \Xi} + \underbrace{R(u^\sharp, \xi)}_{\text{sum } 3\alpha - 2 > 0},
+\]
+where \( \mathrm{com}(f, g, h) \coloneqq R(T_f g, h) - f \cdot R(g, h) \)!
+}\par\vspace{0.12cm}
+\begin{center}
+\begin{tikzpicture}[
+  pbox/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.75pt,
+    minimum height=0.88cm, text width=3.15cm,
+    align=center, font=\scriptsize, inner sep=3pt
+  }
+]
+  \node[pbox] (a) at (0, 0) {\textbf{\( \mathrm{com}(u, R_m \xi, \xi) \)}\\in \( C_*^{3\alpha' - 2} \) (Lemma!)};
+  \node[pbox, draw=BotgeWarn, fill=BotgeRoseSurface] (b) at (3.75, 0) {\textbf{\( u \cdot (\xi_2 + \Delta_m) \)}\\only \( \xi_2 \in C_*^{2\alpha - 2} \) rough!};
+  \node[pbox] (c) at (7.5, 0) {\textbf{\( R(u^\sharp, \xi) \)}\\sum \( \beta' + \alpha - 2 > 0 \)};
+\end{tikzpicture}
+\end{center}
+\botgenote{Point out the crucial mass-independence trick too: R m xi minus R 1 xi equals (1 minus m squared) R m R 1 xi, which lives in C star alpha plus 2! So R of (R m xi minus R 1 xi, xi) is classically well-posed with sum 2 alpha greater than 0, letting one single xi 2 serve every mass m at least 1!}
+\end{frame}
+
+%% Slide 4: Regularity Ledger
+\begin{frame}{Regularity Ledger for \texorpdfstring{\( \tfrac{2}{3} < \alpha < 1 \)}{2/3 < alpha < 1}}{Act I\@: Why \texorpdfstring{\( \alpha > \tfrac{2}{3} \)}{alpha > 2/3}?}
+{\footnotesize
+Shrinking \( \alpha \) slightly to \( \alpha' = \frac{2}{3} + \frac{2}{3}(\alpha - \frac{2}{3}) \in (\frac{2}{3}, \alpha) \) and setting \( \beta' = 2\alpha' \) opens a positive gap \( \varepsilon = \min(\alpha - \alpha',\, 3\alpha' - 2,\, 2\alpha - \beta') > 0 \):
+}\par\vspace{0.16cm}
+\begin{center}
+{\scriptsize
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  \textbf{Term} & \textbf{Regularity} & \textbf{Role in Fixed Point} \\
+  \midrule
+  \( \xi \) & \( C_*^{\alpha - 2} \) & Input rough potential \\
+  \( R_m \xi \) & \( C_*^{\alpha} \) & Resolvent gains \( +2 \) derivatives \\
+  \( \xi_2 = R(R_1 \xi, \xi) \) & \( C_*^{2\alpha - 2} \) & Mass-independent enhanced driver \\
+  \( R(R_m \xi - R_1 \xi, \xi) \) & \( C_*^{2\alpha} \) & Classical difference (sum \( 2\alpha > 0 \)) \\
+  \( u \) & \( C_*^{\alpha'} \) & Unknown solution component \\
+  \( u^\sharp \) & \( C_*^{\beta'} \) & Smoother remainder (\( \beta' = 2\alpha' \)) \\
+  \( \mathrm{com}(u, R_m \xi, \xi) \) & \( C_*^{3\alpha' - 2} \) & GIP commutator (\( 3\alpha' - 2 > 0 \)) \\
+  \( R(u^\sharp, \xi) \) & \( C_*^{\beta' + \alpha - 2} \) & Classical resonant term (\( > 0 \)) \\
+  \bottomrule
+\end{tabular}}
+\end{center}
+\vspace{0.10cm}
+{\footnotesize\textcolor{BotgeMuted}{Notice why 3D white noise (\( \alpha = 1/2 \)) stops short of this theorem: \( 3\alpha - 2 = -1/2 < 0 \), so a second enhancement level is needed!}}
+\botgenote{Help students memorize the magic number 2/3: three copies of alpha must exceed 2 so that the commutator regularity 3 alpha minus 2 is strictly positive. In 2D white noise, alpha is 1 minus epsilon, so 3 alpha minus 2 is almost 1—tons of room! In 3D white noise, alpha is 1/2 minus epsilon, which requires Hairer's regularity structures or higher-order paracontrolled expansions.}
+\end{frame}
+
+%% Slide 5: The GIP Trilinear Commutator Lemma
+\begin{frame}{The GIP Trilinear Commutator Lemma}{Act II\@: Heart of the Proof}
+\begin{botgetheorem}{GIP Commutator (\texttt{gipComm})}{Frontiers.ParacontrolledCommutator}
+Let \( 0 < a < 1 \), \( b + c < 0 \), and \( a + b + c > 0 \). Then there exists \( C = C(n, a, b, c) > 0 \) such that
+\[
+  \norm{R(T_f g, h) - f \cdot R(g, h)}_{C_*^{a+b+c}(\T^n)}
+  \le C\,\norm{f}_{C_*^a(\T^n)}\,\norm{g}_{C_*^b(\T^n)}\,\norm{h}_{C_*^c(\T^n)}.
+\]
+\end{botgetheorem}
+\vspace{0.12cm}
+{\footnotesize
+\textbf{Three pieces inside \( \Delta_j(T_f g)\Delta_k h - f(\Delta_j g)(\Delta_k h) \) (\( \abs{j-k} \le 1 \)):}
+\begin{enumerate}\setlength{\itemsep}{4pt}
+  \item \textbf{Kernel commutator:} \( [\Delta_j, S_{m-2} f](\Delta_m g) \) inserts \( S_{m-2} f(y) - S_{m-2} f(x) = O({d(x,y)}^a \norm{f}_{C_*^a}) \), gaining \( 2^{-ja} \)!
+  \item \textbf{Low-pass shift:} \( (S_{m-2} f - S_{j-2} f)(\Delta_j \Delta_m g) \) has finitely many blocks \( \abs{r-j} \le N_0 + 2 \), each \( O(2^{-ja}\norm{f}_{C_*^a}) \).
+  \item \textbf{High-freq.\ tail:} \( -(f - S_{j-2} f)(\Delta_j g)(\Delta_k h) \) splits into \( r \le j+3 \) (uses \( a+b+c > 0 \)) and \( r > j+3 \) (uses \( b+c < 0 \))!
+\end{enumerate}
+}
+\botgenote{Look how every single hypothesis of the commutator lemma shows up visibly in one of the three pieces! Zero less than a less than 1 powers the Holder difference inside the kernel commutator; a plus b plus c greater than 0 sums the ball terms; and b plus c less than 0 sums the high-frequency tail of f!}
+\end{frame}
+
+%% Slide 6: Kernel Commutator Zoom-In
+\begin{frame}{Zoom-In: How \texorpdfstring{\( {d(x,y)}^a \)}{d of x and y to a} Gains \texorpdfstring{\( 2^{-ja} \)}{2 to -ja}}{Act II\@: Rescaling the Schwartz Kernel}
+{\small
+Write \( \Delta_j v(x) = \int_{\T^n} K_j(x - y) v(y)\, d\mu(y) \), where \( K_j(z) = \sum_{\ell \in \Z^n} 2^{jn} \check{\varphi}(2^j(z + \ell)) \).
+Then:
+\[
+  \bigl[\Delta_j, S_{m-2} f\bigr](\Delta_m g)(x)
+  = \int_{\T^n} K_j(x - y)\,\bigl(S_{m-2} f(y) - S_{m-2} f(x)\bigr)\,(\Delta_m g)(y)\, d\mu(y).
+\]
+}\par\vspace{0.18cm}
+\begin{botgedef}{Exact Scaling Calculation}
+  By Theorem~2.3 (H\"older\textendash{}Zygmund, Lecture~8), \( \abs{S_{m-2} f(y) - S_{m-2} f(x)} \le C \norm{f}_{C_*^a} {d(x,y)}^a \).
+  Substitute \( w = 2^j z \):
+  \[
+    \int_{\T^n} {d(z, 0)}^a \abs{K_j(z)}\, d\mu(z)
+    \le 2^{-ja} \int_{\R^n} {\abs{w}}^a \abs{\check{\varphi}(w)}\, dw
+    = C'\, 2^{-ja}!
+  \]
+  Because \( \check{\varphi} \in \Schw(\R^n) \), the moment integral \( \int {\abs{w}}^a \abs{\check{\varphi}(w)}\, dw \) is finite for every \( a > 0 \)!
+\end{botgedef}
+\botgenote{Remind students of Lecture 5 and Lecture 8! Poisson summation gives the periodized Schwartz kernel, Holder-Zygmund gives the distance d of x and y to the a modulus, and the change of variables w equals 2 to the j times z pulls out 2 to the minus j a effortlessly.}
+\end{frame}
+
+%% Slide 7: Mass-Weighted Resolvent & Commutator
+\begin{frame}{Mass-Weighted Resolvent: Buying Contraction with \texorpdfstring{\( m^{-\varepsilon} \)}{m to -eps}}{Act III\@: Fixed-Point Engine}
+{\small
+To solve \( (m^2 - \Delta) u = u \diamond_\Xi \xi + f \) without assuming small noise \( \norm{\Xi} \ll 1 \), we instead take \textbf{large mass \( m \ge m_0(\Xi) \)}!
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Resolvent Gain \( m^{-\theta} \)}
+      For every \( \theta \in [0, 2] \) and \( m \ge 1 \):
+      \[
+        \norm{R_m v}_{C_*^{s + 2 - \theta}} \le C\, m^{-\theta}\,\norm{v}_{C_*^s}.
+      \]
+      Giving up \( \varepsilon > 0 \) derivatives of the \( +2 \) smoothing buys a factor \( m^{-\varepsilon} \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Resolvent\textendash{}Paraproduct Commutator}
+      For \( 0 < a < 1 \) and \( \theta \in [0, 2] \):
+      \[
+        \norm{[R_m, T_u] v}_{C_*^{a + b + 2 - \theta}} \le C\, m^{-\theta}\,\norm{u}_{C_*^a}\norm{v}_{C_*^b}.
+      \]
+      Absorbs the mismatch between \( R_m(T_u \xi) \) and \( T_u(R_m \xi) \) directly into \( u^\sharp \in C_*^{\beta'} \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{This is such a neat trick! Rather than shrinking the noise norm to zero—which fails for almost every realization of white noise!—we trade an epsilon of regularity for m to the minus epsilon, making the affine operator a strict contraction of ratio at most 1/2 for ANY enhanced driver Xi once m is large enough.}
+\end{frame}
+
+%% Slide 8: Fixed Point, Uniqueness & Local Lipschitz Stability
+\begin{frame}{Neumann Contraction \& Local Lipschitz Stability}{Act III\@: Deterministic Continuity}
+{\small
+Write the coupled system on \( \mathcal{D}^{\alpha',\beta'} = C_*^{\alpha'} \times C_*^{\beta'} \) as \( x = (R_m f, R_m f) + \mathcal{K}_{\Xi, m}(x) \).
+Summing all six bounds yields:
+\[
+  \norm{\mathcal{K}_{\Xi, m}}_{\mathcal{L}(\mathcal{D}^{\alpha',\beta'})}
+  \le C_K\, m^{-\varepsilon}\bigl(\norm{\Xi} + \norm{\Xi}^2\bigr).
+\]
+}\par\vspace{0.16cm}
+\begin{botgedef}{Three Instant Consequences when \( m \ge m_0(\Xi) \)}
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \textbf{Existence \& uniqueness:} \( \norm{\mathcal{K}_{\Xi, m}} \le \frac{1}{2} \implies I - \mathcal{K}_{\Xi, m} \) is invertible with \( \norm{{(I - \mathcal{K}_{\Xi, m})}^{-1}} \le 2 \).
+    \item \textbf{Stability:} Subtracting two solutions \( x_1, x_2 \) and using \( \norm{\mathcal{K}_{\Xi_1, m}} \le \frac{1}{2} \) gives
+      \[
+        \norm{x_1 - x_2} \le 2\Bigl(\norm{(R_m(f_1 - f_2), R_m(f_1 - f_2))} + C_d m^{-\varepsilon}(1 + \max(\norm{\Xi_1}, \norm{\Xi_2}))\,d(\Xi_1, \Xi_2)\,\norm{x_2}\Bigr).
+      \]
+    \item \textbf{Classical consistency:} Smooth \( \xi \) with canonical \( \Xi = (\xi, R(R_1\xi, \xi)) \) recovers \( (m^2 - \Delta)u = u \cdot \xi + f \) identically in \( \D'(\T^n) \)!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Remind students of Hairer's core philosophy: probability only builds the enhanced driver Xi once; from there onward, existence, uniqueness, and continuous dependence on the driver are 100 percent deterministic analysis!}
+\end{frame}
+
+%% Slide 9: Theorem 5.3 Capstone Statement
+\begin{frame}{Theorem 5.3: Paracontrolled Anderson Equation}{Act III\@: Audited Capstone}
+\begin{botgetheorem}{Theorem 5.3 (\texttt{thm:book-paracontrolled-anderson})}{Frontiers.thm\_paracontrolled\_anderson}
+For every \( n \in \N \) and \( \frac{2}{3} < \alpha < 1 \):
+\begin{enumerate}\setlength{\itemsep}{5pt}
+  \item \textbf{GIP commutator:} \( \mathrm{com} : C_*^a \times C_*^b \times C_*^c \to C_*^{a+b+c} \) is bounded whenever \( 0 < a < 1 \), \( b + c < 0 \), and \( a + b + c > 0 \).
+  \item \textbf{Anderson well-posedness \& stability:} For \( m \ge m_0(\Xi) \) and \( f \in C_*^{\beta'-2}(\T^n) \), there exists a unique \( (u, u^\sharp) \in C_*^{\alpha'} \times C_*^{\beta'} \) solving \( u = T_u R_m \xi + u^\sharp \) and \( (m^2 - \Delta) u = u \diamond_\Xi \xi + f \), with explicit local Lipschitz stability in \( (\Xi, f) \).
+  \item \textbf{Classical consistency:} For \( \xi \in C^\infty(\T^n) \) and \( \Xi = (\xi, R(R_1\xi, \xi)) \), the unique solution satisfies \( (m^2 - \Delta) u = u \cdot \xi + f \) in \( \D'(\T^n) \).
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Notice that Theorem 5.3 works in EVERY spatial dimension n! It requires only the analytic regularity alpha in (2/3, 1) of the enhanced driver Xi—making it completely dimension-agnostic.}
+\end{frame}
+
+%% Slide 10: Lean 4 Implementation Map
+\begin{frame}{Using Lean 4 in Practice: \texttt{Frontiers/} Part~3}{Formalization View}
+{\footnotesize
+Six dedicated modules under \texttt{BotgeAnalysis3Lean/Frontiers/} formalize Theorem~5.3 with zero backdoors:
+}\par\vspace{0.12cm}
+\begin{botgelean}{Paracontrolled Anderson Modules}
+  {\scriptsize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+    \toprule
+    \textbf{Lean Module} & \textbf{Key Formalized Results} \\
+    \midrule
+    \texttt{KernelCommutator.lean} & Schwartz kernel commutator \& \( 2^{-ja} \) gain \\
+    \texttt{ParacontrolledCommutatorCore.lean} & Dyadic splitting into the 3 pieces \\
+    \texttt{ParacontrolledCommutator.lean} & \texttt{gipSeriesDist}, full \texttt{gipComm} bound \\
+    \texttt{ParacontrolledCommutatorConsistency.lean} & Smooth equality \( \mathrm{com} + f R = R(T_f g, h) \) \\
+    \texttt{ParacontrolledAndersonCore.lean} & \texttt{EnhancedDriver}, \( R_m \) bounds, \( [R_m, T_u] \) \\
+    \texttt{ParacontrolledAnderson.lean} & Contraction, stability \& \texttt{thm\_paracontrolled\_anderson} \\
+    \bottomrule
+  \end{tabular}}
+\end{botgelean}
+\botgenote{Mention gipSeriesDist—our helper for absolutely convergent L-infinity series of smooth functions—which just passed all 15 Mathlib linters across the entire 84-module library!}
+\end{frame}
+
+%% Slide 11: Problem Set 16 & Bridge to Lecture 17
+\begin{frame}{Problem Set 16 \& Bridge to Lecture 17}{Closing}
+\begin{botgedef}{Problem Set 16 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Threshold check.} Explain what happens to the regularity sum \( a + b + c \) of \( \mathrm{com}(u, R_m \xi, \xi) \) in the 3D white-noise regime \( \alpha = \frac{1}{2} \).
+    \item \textbf{Mass independence.} Prove \( R_m \xi - R_1 \xi = (1 - m^2) R_m R_1 \xi \in C_*^{\alpha + 2}(\T^n) \) for all \( m \ge 1 \) and \( \xi \in C_*^{\alpha - 2}(\T^n) \).
+    \item \textbf{Lipschitz endpoint.} Check that in \texttt{gipComm}, replacing \( C_*^a \) by \( W^{1,\infty} \) at \( a = 1 \) gains a full derivative without logarithmic loss.
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{ParacontrolledCommutatorConsistency.lean} and check how smooth consistency reduces the paracontrolled product to classical \( u \cdot \xi \).
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.12cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 17: Heat Semigroup, Semilinear Parabolic \& Transport}
+  Our final technical lecture puts time on the clock: instant \( C^\infty \) smoothing for \( \partial_t u = \Delta u + F(u) \) via Duhamel integrals, and zero-loss uniqueness for rough-velocity transport \( \partial_t u + (v \cdot \nabla) u = 0 \) (\texttt{thm:book-parabolic-transport})!
+\end{botgebridge}
+\botgenote{Bridge cleanly to Lecture 17! We have conquered elliptic systems, sharp Garding coercivity, and singular Anderson PDEs; next week closes Part V with dissipative parabolic and conservative transport evolution equations.}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,274 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 17 / 18}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 17: Heat Semigroup, Semilinear Parabolic PDEs, and Rough-Velocity Transport},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Graduate mathematics lecture 17 covering periodic heat semigroup Besov and Triebel-Lizorkin smoothing, semilinear parabolic local well-posedness, global Gronwall uniqueness, L-infinity continuation, instant C-infinity smoothing, rough-velocity transport uniqueness, and Lean 4 formalization},%
+  pdfkeywords={heat semigroup, Duhamel integral, semilinear parabolic PDE, instant smoothing, Gronwall inequality, transport equation, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\ip}[2]{\langle#1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\DeclareMathDelimiter{\lpar}{\mathopen}{operators}{40}{largesymbols}{0}
+\DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
+
+\title{Heat Semigroup, Semilinear Parabolic\\PDEs, and Rough-Velocity Transport}
+\subtitle{Lecture 17 of 18 \textemdash{} Closing Part~V\texorpdfstring{\@:}{:} Time-Dependent Evolution PDEs}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to Lecture 17, the final technical lecture of Analysis Book Three! Today we put time on the clock and study two opposite poles of evolution equations on the torus: dissipative semilinear parabolic flows with instant C-infinity smoothing, and conservative rough-velocity transport driven by Lecture 15's zero-loss skew-Hermitian energy bound.}
+\end{frame}
+
+%% Slide 2: Two Opposite Poles of Evolution PDEs
+\begin{frame}{Two Opposite Poles of Evolution PDEs}{Act I\@: Dissipation vs.\ Transport}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Parabolic: \( \partial_t u = \Delta u + F(u) \)}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Heat multiplier \( e^{-t\abs{2\pi k}^2} \) crushes high frequencies!
+        \item Duhamel integral gains \( \gamma < 2 \) derivatives.
+        \item Every mild solution becomes \textbf{\( C^\infty(\T^n) \)} for all \( t > 0 \)!
+        \item \( L^\infty \) bound forbids blow-up.
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{Transport: \( \partial_t u + (v \cdot \nabla) u = 0 \)}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Zero smoothing!} Roughness moves unchanged along characteristics.
+        \item Relies on Lecture~15's skew-Hermitian cancellation (\( r > 1 \)).
+        \item Window \( 1 - r < s < r \) balances \( T_{\partial_k u} v_k \) and \( R(v_k, \partial_k u) \).
+      \end{itemize}
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Having both equations inside one theorem gives students a sharp comparative instinct: parabolic equations forgive rough initial data instantly, whereas transport equations conserve every singularity and demand exact commutator cancellation.}
+\end{frame}
+
+%% Slide 3: Dyadic Heat Semigroup Smoothing
+\begin{frame}{Periodic Heat Semigroup: Dyadic Smoothing Bounds}{Act I\@: Gaussian Scaling}
+{\small
+Define \( \widehat{e^{t\Delta} u}(k) \coloneqq e^{-t\abs{2\pi k}^2}\widehat{u}(k) \) (\( t \ge 0 \)).
+On dyadic shell \( j \ge 0 \), substitute \( \xi = 2^j \zeta \) and set \( \lambda \coloneqq t 2^{2j} > 0 \):
+\[
+  e^{-t\abs{\xi}^2}\widetilde{\varphi}(2^{-j}\xi) = e^{-\lambda\abs{\zeta}^2}\widetilde{\varphi}(\zeta).
+\]
+Since \( \sup_{\lambda > 0} \lambda^{\sigma/2} e^{-\lambda/2} < \infty \), integration by parts yields:
+}\par\vspace{0.14cm}
+\begin{botgedef}{Besov \& Triebel\textendash{}Lizorkin Heat Estimates}
+  For every \( \sigma \ge 0 \), there exists \( C = C(n, \sigma) > 0 \) such that for all \( t > 0 \) and \( s \in \R \):
+  \[
+    \norm{e^{t\Delta} u}_{B^{s+\sigma}_{p,q}} \le C(1 + t^{-\sigma/2})\norm{u}_{B^s_{p,q}}
+    \quad (1 \le p, q \le \infty),
+  \]
+  and likewise in \( F^{s+\sigma}_{p,q}(\T^n) \) for \( 1 < p < \infty,\ 1 < q \le \infty \).
+  Moreover, \( t \mapsto e^{t\Delta} \) is operator-norm continuous on \( (0, \infty) \) into \( \mathcal{L}(B^s_{p,q}, B^{s+\sigma}_{p,q}) \)!
+\end{botgedef}
+\botgenote{Point out the dimensionless variable lambda equals t times 2 to the 2j! Every single derivative costs 2 to the j, which trades directly for t to the minus 1/2—exact parabolic scaling.}
+\end{frame}
+
+%% Slide 4: Strong Continuity & Failure at q = infinity
+\begin{frame}{Strong Continuity at \texorpdfstring{\( t = 0^+ \)}{t = 0+}: Why \texorpdfstring{\( q < \infty \)}{q < inf} Matters}{Act I\@: Sharp Endpoint}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{When \( q < \infty \): \( e^{t\Delta} u \to u \)}
+      The tail \( \sum_{j > J} 2^{jsq} \norm{\Delta_j u}_{L^p}^q \) vanishes as \( J \to \infty \).
+      On the finitely many blocks \( j \le J \), \( e^{-t\abs{2\pi k}^2} \to 1 \) uniformly as \( t \to 0^+ \).
+      Hence \( \norm{e^{t\Delta} u - u}_{B^s_{p,q}} \to 0 \)!
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgefailure}{At \( q = \infty \): Lacunary Failure}
+      Take \( u(x) = \sum_{k=1}^\infty \cos(2\pi \cdot 2^k x) \in C_*^0(\T) = B^0_{\infty,\infty}(\T) \).
+      For any \( t > 0 \), pick \( 2^k \approx t^{-1/2} \):
+      \[
+        \abs{1 - e^{-t{(2\pi \cdot 2^k)}^2}} \ge 1 - e^{-1} > 0,
+      \]
+      so \( \norm{e^{t\Delta} u - u}_{C_*^0} \not\to 0 \)!
+    \end{botgefailure}
+  \end{column}
+\end{columns}
+\botgenote{Connect this back to Lecture 7! Strong continuity of the heat semigroup at t equals 0 holds precisely when smooth functions are dense in B s p q, which is q strictly less than infinity.}
+\end{frame}
+
+%% Slide 5: Semilinear Parabolic Duhamel Contraction
+\begin{frame}{Semilinear Parabolic PDE\@: Duhamel Fixed Point}{Act II\@: Local Existence \& Uniqueness}
+{\small
+For \( s > 0 \), \( s > n/p \), \( 1 \le p \le \infty \), \( 1 \le q < \infty \), and smooth \( F \in C^\infty(\R, \R) \) with \( F(0) = 0 \), define
+\[
+  \Phi(u)(t) \coloneqq e^{t\Delta} u_0 + \int_0^t e^{(t - \tau)\Delta} F(u(\tau))\, d\tau
+  \quad\text{on } \mathcal{B}_R \subset C\bigl([0, T],\, B^s_{p,q}(\T^n; \R)\bigr),
+\]
+with \( R \coloneqq 2\norm{u_0} + 1 \) and \( T \coloneqq {\bigl(2(C_{\mathrm{tame}}(C_e R) + L_{\mathrm{lip}}(R) + 1)\bigr)}^{-1} > 0 \).
+}\par\vspace{0.16cm}
+\begin{botgedef}{Moser Tame + Lipschitz + Integral Gr\"onwall}
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{Self-map \& contraction:} \( \norm{\Phi(u)(t)} \le \norm{u_0} + \frac{R}{2} \le R \), and \( \norm{\Phi(u) - \Phi(v)}_\infty \le \frac{1}{2}\norm{u - v}_\infty \).
+    \item \textbf{Global uniqueness:} For \emph{any} two mild solutions \( u, v \) on \emph{any} \( [0, T'] \), \( \norm{u(t) - v(t)} \le L_{\mathrm{lip}}(R') \int_0^t \norm{u(\tau) - v(\tau)}\, d\tau \implies u \equiv v \) by integral Gr\"onwall!
+    \item \textbf{\( L^\infty \) continuation:} If \( \sup_{[0, T]} \norm{u}_{L^\infty} \le M \), Gr\"onwall gives \( \norm{u(t)} \le \norm{u_0} e^{C(M) t} \) and gluing extends \( u \) to \( [0, T + \delta] \)!
+  \end{itemize}
+\end{botgedef}
+\botgenote{Note that in Lean 4 we proved Moser composition for full C-infinity nonlinearities F from R to R, covering every reaction-diffusion polynomial like Allen\textendash{}Cahn u minus u cubed and Fisher\textendash{}KPP u times (1 minus u)!}
+\end{frame}
+
+%% Slide 6: Instant C-infinity Smoothing Staircase
+\begin{frame}{Instant \texorpdfstring{\( C^\infty(\T^n) \)}{C-inf} Smoothing via Duhamel (\texorpdfstring{\( \gamma = 1 < 2 \)}{gamma=1<2})}{Act II\@: The Bootstrap Staircase}
+{\small
+Halving the delay \( \delta \mapsto \delta / 2 \) uses the semigroup law on \( [\delta, T] \):
+\[
+  u(t) = e^{(t - \delta/2)\Delta} u(\delta/2) + \int_0^{t - \delta/2} e^{(t - \delta/2 - \tau)\Delta} F\bigl(u(\tau + \delta/2)\bigr)\, d\tau.
+\]
+Since \( {(t - \tau)}^{-1/2} \in L^1([0, t]) \), \textbf{each step gains one full derivative} \( B^{s+k}_{p,q} \to B^{s+k+1}_{p,q} \)!
+}\par\vspace{0.18cm}
+\begin{center}
+\begin{tikzpicture}[
+  sb/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.8pt,
+    minimum height=0.72cm, minimum width=2.2cm,
+    align=center, font=\scriptsize
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.85pt}
+]
+  \draw[-{Stealth[length=4.5pt]}, BotgeFg!70, line width=0.7pt] (0,0) -- (10.8,0) node[right, font=\scriptsize] {\( t \)};
+  \draw[-{Stealth[length=4.5pt]}, BotgeFg!70, line width=0.7pt] (0,0) -- (0,2.75) node[above, font=\scriptsize] {reg.};
+  \node[sb] (s0) at (1.5, 0.5) {\( B^s_{p,q} \) on \( [0, T] \)};
+  \node[sb] (s1) at (4.2, 1.15) {\( B^{s+1}_{p,q} \) on \( [\delta/4, T] \)};
+  \node[sb] (s2) at (6.9, 1.80) {\( B^{s+2}_{p,q} \) on \( [\delta/2, T] \)};
+  \node[sb, draw=BotgeWarn, fill=BotgeRoseSurface] (sk) at (9.6, 2.40) {\( B^{s+k}_{p,q} \) on \( [\delta, T] \)};
+  \draw[arr] (s0.north east) -- node[above left, font=\tiny, text=BotgeAccent] {\( \gamma=1 \)} (s1.west);
+  \draw[arr] (s1.north east) -- node[above left, font=\tiny, text=BotgeAccent] {\( \gamma=1 \)} (s2.west);
+  \draw[arr, dashed] (s2.north east) -- (sk.west);
+\end{tikzpicture}
+\end{center}
+\botgenote{Look how simple induction on k makes instant C-infinity smoothing! For any positive time t, pick delta equals t and run k steps for every k in N. The solution sits in every B s+k p q, hence is smooth C-infinity by Lecture 8!}
+\end{frame}
+
+%% Slide 7: Worked Example -- Fisher-KPP & Allen-Cahn
+\begin{frame}{Worked Example: Allen\textendash{}Cahn \& Fisher\textendash{}KPP}{Act II\@: Global Existence}
+{\small
+Consider \( \partial_t u = \Delta u + u(1 - u) \) (Fisher\textendash{}KPP) or \( \partial_t u = \Delta u + u - u^3 \) (Allen\textendash{}Cahn) on \( \T^n \).
+}\par\vspace{0.16cm}
+\begin{botgedef}{Global-in-Time Pipeline from Theorem~5.4~(2)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item Both \( F(u) = u - u^2 \) and \( F(u) = u - u^3 \) lie in \( C^\infty(\R, \R) \) with \( F(0) = 0 \).
+    \item For any \( u_0 \in B^s_{p,q}(\T^n; \R) \) (\( s > n/p \), \( q < \infty \)), part~(2)\,(a) produces a unique local mild solution on \( [0, T] \).
+    \item Part~(2)\,(b) instantly smooths \( u(t) \in C^\infty(\T^n) \) for every \( t \in \lpar 0, T\rbrack \).
+    \item Whenever the maximum principle traps \( \norm{u(t)}_{L^\infty} \le M \), part~(2)\,(c) yields \( \norm{u(t)}_{B^s_{p,q}} \le \norm{u_0} e^{C(M) t} \) and rules out finite-time blow-up!
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Show students the practical power of the L-infinity continuation criterion: checking a polynomial reaction-diffusion PDE never blows up in high Sobolev norms reduces solely to a pointwise maximum-principle bound!}
+\end{frame}
+
+%% Slide 8: Rough-Velocity Transport via Bony + Garding
+\begin{frame}{Rough-Velocity Transport: \texorpdfstring{\( \partial_t u + (v \cdot \nabla) u = 0 \)}{dt u + v grad u = 0}}{Act III\@: Zero-Loss Energy Uniqueness}
+{\small
+Let \( r > 1 \), \( 1 - r < s < r \), and \( v_k \in M^r(\T^n) \) real-valued.
+Split via Bony's decomposition:
+\[
+  (v \cdot \nabla) w = \underbrace{\sum_{k=1}^n T_{v_k}(\partial_k w)}_{T_B w\;\text{(skew-Hermitian!)}} + \sum_{k=1}^n T_{\partial_k w} v_k + \sum_{k=1}^n R(v_k, \partial_k w).
+\]
+}\par\vspace{0.14cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{All Three Pieces Stay in \( H^s \)}
+      \begin{itemize}\setlength{\itemsep}{3.5pt}
+        \item \( T_B w \): \textbf{Theorem~5.2~(2)} gives \( \abs{\operatorname{Re}\ip{w}{T_B w}_{H^s}} \le C_1 \norm{w}_{H^s}^2 \) (since \( r > 1 \))!
+        \item \( R(v_k, \partial_k w) \): sum \( r + s - 1 > 0 \iff s > 1 - r \).
+        \item \( T_{\partial_k w} v_k \): weight \( 2^{j(s-r)} \) sums since \( s < r \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Uniqueness by Gr\"onwall}
+      For \( \psi(t) \coloneqq \norm{u(t)}_{H^s}^2 \):
+      \[
+        \tfrac{d^+}{dt} \psi(t) = 2\operatorname{Re}\ip{u}{-(v \cdot \nabla) u}_{H^s} \le 2C\,\psi(t).
+      \]
+      Hence \( \psi(t) \le \psi(0) e^{2Ct} = 0 \implies u \equiv 0 \) on \( [0, T] \)!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Pause to admire how Theorem 5.2 part 2 from Lecture 15 slots directly into the first term! Notice also the crisp 1D counterexample: x dot equals sgn of x times abs of x to the 1/2 fails uniqueness when r = 1/2 <= 1, explaining why Lipschitz-plus regularity r > 1 is critical.}
+\end{frame}
+
+%% Slide 9: Theorem 5.4 Capstone Statement
+\begin{frame}{Theorem 5.4: Heat, Semilinear Parabolic \& Transport}{Act III\@: Audited Capstone}
+\begin{botgetheorem}{Theorem 5.4 (\texttt{thm:book-parabolic-transport})}{Frontiers.thm\_parabolic\_transport\_pde}
+For every \( n \in \N \):
+\begin{enumerate}\setlength{\itemsep}{4.5pt}
+  \item \textbf{Heat semigroup:} Besov smoothing (\( 1 \le p, q \le \infty \)), TL smoothing (\( 1 < p < \infty, 1 < q \le \infty \)), operator continuity on \( (0, \infty) \), and strong continuity at \( 0^+ \) (\( q < \infty \)).
+  \item \textbf{Semilinear parabolic:} For \( s > 0, s > n/p, q < \infty, F \in C^\infty(\R, \R), F(0) = 0 \), local existence and global uniqueness on \( C([0, T], B^s_{p,q}(\T^n; \R)) \), \( L^\infty \) continuation with exponential Besov bound, and instant \( C^\infty(\T^n) \) smoothing for all \( t \in \lpar 0, T\rbrack \).
+  \item \textbf{Rough transport:} For \( r > 1, 1 - r < s < r \), real \( v_k \in M^r(\T^n) \), zero-loss \( H^s \) energy estimate and uniqueness on \( [0, T] \).
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Theorem 5.4 completes all 26 registered labels in BotgeAnalysis3Lean—every single theorem from Marcinkiewicz interpolation through nonlinear evolution PDEs machine-checked with zero sorry and zero custom axioms!}
+\end{frame}
+
+%% Slide 10: Lean 4 Implementation Map
+\begin{frame}{Using Lean 4 in Practice: Completing All 84 Submodules}{Formalization View}
+{\footnotesize
+Four final modules under \texttt{BotgeAnalysis3Lean/Frontiers/} complete the entire \textbf{83-proof-module} (84 compiled submodules incl.\ \texttt{Paper}) library:
+}\par\vspace{0.12cm}
+\begin{botgelean}{Heat, Parabolic \& Transport Modules}
+  {\scriptsize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{5.7cm}@{}}
+    \toprule
+    \textbf{Lean Module} & \textbf{Key Formalized Results} \\
+    \midrule
+    \texttt{HeatSemigroupBesovCore.lean} & Dyadic heat kernel bounds \& Besov/TL smoothing \\
+    \texttt{HeatSemigroupBesov.lean} & Operator continuity, \( 0^+ \) limit, Duhamel integrals \\
+    \texttt{ParabolicTransportPDECore.lean} & Real Besov space, Moser Lipschitz, transport \( H^s \) energy \\
+    \texttt{ParabolicTransportPDE.lean} & Gr\"onwall, fixed point, \( C^\infty \) bootstrap \& \texttt{thm\_parabolic\_transport\_pde} \\
+    \bottomrule
+  \end{tabular}}
+\end{botgelean}
+\vspace{0.12cm}
+{\footnotesize\textcolor{BotgeMuted}{Total audited inventory: \textbf{84} submodules \textperiodcentered{} \textbf{87} \texttt{.lean} files (95{,}233 lines) \textperiodcentered{} \textbf{7{,}007} theorems \textperiodcentered{} \textbf{1{,}181} definitions \textperiodcentered{} \textbf{26} \texttt{spec.json} labels!}}
+\botgenote{Celebrate finishing all 17 technical lectures and all 84 submodules of BotgeAnalysis3Lean! Next week is our Lecture 18 Lookout uniting the entire course with the Botge Theorem and living research horizons.}
+\end{frame}
+
+%% Slide 11: Problem Set 17 & Bridge to Lecture 18
+\begin{frame}{Problem Set 17 \& Bridge to Lecture 18 (Lookout!)}{Closing}
+\begin{botgedef}{Problem Set 17 (Written Proofs + Lean 4 Verification)}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{Plancherel sharpness.} Prove \( \norm{e^{t\Delta} u}_{H^{s+\sigma}} \le C(1 + t^{-\sigma/2})\norm{u}_{H^s} \) directly via Plancherel and check sharpness of \( t^{-\sigma/2} \).
+    \item \textbf{Fisher\textendash{}KPP global existence.} Show \( 0 \le u(t, x) \le 1 \) combines with Theorem~5.4~(2)\,(c) to give global-in-time \( C^\infty(\T) \) solutions for \( \partial_t u = u_{xx} + u(1 - u) \).
+    \item \textbf{Transport window.} Verify \( 1 - r < s < r \) is nonempty iff \( r > 1/2 \), and explain why \( r > 1 \) is required for skew-Hermitian cancellation.
+    \item \textbf{Lean~4 exercise.} Inspect \texttt{parabolic\_bootstrap\_step} in \texttt{ParabolicTransportPDE.lean} and verify how \texttt{induction k} avoids metavariables in the \( k \mapsto k + 1 \) step.
+  \end{enumerate}
+\end{botgedef}
+\vspace{0.12cm}
+\begin{botgebridge}{Next Week \textemdash{} Lecture 18 (Lookout): The Botge Theorem \& Research Horizons}
+  Our 17-lecture technical climb is complete! Next week we step back for our \textbf{Lookout finale}: the Botge Theorem, fluids, dispersive PDEs, 3D singular SPDEs, and Hodge\textendash{}Paradifferential geometry!
+\end{botgebridge}
+\botgenote{End Lecture 17 on a celebratory note and invite students to bring questions for next week's Lecture 18 Lookout finale!}
+\end{frame}
+
+\end{document}

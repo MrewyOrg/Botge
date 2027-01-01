@@ -12,6 +12,8 @@ public import BotgeAnalysis3Lean.Core.Khintchine
 public import BotgeAnalysis3Lean.Core.TorusGeometry
 public import BotgeAnalysis3Lean.Core.HardyLittlewood
 public import BotgeAnalysis3Lean.Core.DyadicCubes
+public import BotgeAnalysis3Lean.Core.CalderonZygmundHilbertCore
+public import BotgeAnalysis3Lean.Core.CalderonZygmundHilbert
 public import BotgeAnalysis3Lean.Core.CalderonZygmund
 public import BotgeAnalysis3Lean.Core.CalderonMellinCore
 public import BotgeAnalysis3Lean.Core.CalderonMellin
@@ -64,6 +66,28 @@ public import BotgeAnalysis3Lean.Paradifferential.EllipticInversion
 public import BotgeAnalysis3Lean.Paradifferential.EllipticParametrix
 public import BotgeAnalysis3Lean.Paradifferential.PeriodicLift
 public import BotgeAnalysis3Lean.Paradifferential.EllipticRegularity
+public import BotgeAnalysis3Lean.Paradifferential.TriebelLizorkinParaCore
+public import BotgeAnalysis3Lean.Paradifferential.TriebelLizorkinPara
+public import BotgeAnalysis3Lean.Frontiers.MatrixSymbols
+public import BotgeAnalysis3Lean.Frontiers.MatrixParametrixCore
+public import BotgeAnalysis3Lean.Frontiers.MatrixParametrix
+public import BotgeAnalysis3Lean.Frontiers.MatrixEllipticSystems
+public import BotgeAnalysis3Lean.Frontiers.SobolevHilbert
+public import BotgeAnalysis3Lean.Frontiers.MatrixSquareRootCore
+public import BotgeAnalysis3Lean.Frontiers.MatrixSquareRoot
+public import BotgeAnalysis3Lean.Frontiers.GardingCoercivityCore
+public import BotgeAnalysis3Lean.Frontiers.GardingInequality
+public import BotgeAnalysis3Lean.Frontiers.GardingCoercivity
+public import BotgeAnalysis3Lean.Frontiers.KernelCommutator
+public import BotgeAnalysis3Lean.Frontiers.ParacontrolledCommutatorCore
+public import BotgeAnalysis3Lean.Frontiers.ParacontrolledCommutator
+public import BotgeAnalysis3Lean.Frontiers.ParacontrolledCommutatorConsistency
+public import BotgeAnalysis3Lean.Frontiers.ParacontrolledAndersonCore
+public import BotgeAnalysis3Lean.Frontiers.ParacontrolledAnderson
+public import BotgeAnalysis3Lean.Frontiers.HeatSemigroupBesovCore
+public import BotgeAnalysis3Lean.Frontiers.HeatSemigroupBesov
+public import BotgeAnalysis3Lean.Frontiers.ParabolicTransportPDECore
+public import BotgeAnalysis3Lean.Frontiers.ParabolicTransportPDE
 public import BotgeAnalysis3Lean.Paper
 
 /-!
@@ -71,5 +95,6 @@ public import BotgeAnalysis3Lean.Paper
 
 Root library module publicly re-exporting all formalizations of Analysis Book Three
 (modern harmonic analysis, Littlewood–Paley theory, Besov and Triebel–Lizorkin spaces,
-and Bony's paradifferential calculus on the unit `n`-torus `𝕋ⁿ`).
+Bony's paradifferential calculus, and Part V paradifferential frontiers on the unit `n`-torus
+`𝕋ⁿ`).
 -/

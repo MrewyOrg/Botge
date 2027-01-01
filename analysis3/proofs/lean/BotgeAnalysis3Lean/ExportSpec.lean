@@ -37,7 +37,12 @@ def specJson : String :=
   "    \"BotgeAnalysis3Lean.Paradifferential.thm_bony_decomposition_paraproduct\",\n" ++
   "    \"BotgeAnalysis3Lean.Paradifferential.thm_bony_paralinearization\",\n" ++
   "    \"BotgeAnalysis3Lean.Paradifferential.thm_paradifferential_calculus\",\n" ++
-  "    \"BotgeAnalysis3Lean.Paradifferential.thm_paralinear_elliptic_regularity\"\n" ++
+  "    \"BotgeAnalysis3Lean.Paradifferential.thm_paralinear_elliptic_regularity\",\n" ++
+  "    \"BotgeAnalysis3Lean.Paradifferential.thm_tl_paradifferential\",\n" ++
+  "    \"BotgeAnalysis3Lean.Frontiers.thm_matrix_paradifferential_systems\",\n" ++
+  "    \"BotgeAnalysis3Lean.Frontiers.thm_garding_coercivity\",\n" ++
+  "    \"BotgeAnalysis3Lean.Frontiers.thm_paracontrolled_anderson\",\n" ++
+  "    \"BotgeAnalysis3Lean.Frontiers.thm_parabolic_transport_pde\"\n" ++
   "  ],\n" ++
   "  \"theorems\": [\n" ++
   "    {\"tex\": \"thm:book-marcinkiewicz\", \"lean\": " ++
@@ -81,7 +86,17 @@ def specJson : String :=
   "    {\"tex\": \"thm:book-paradifferential-calculus\", \"lean\": " ++
     "\"BotgeAnalysis3Lean.Paradifferential.thm_paradifferential_calculus\"},\n" ++
   "    {\"tex\": \"thm:book-elliptic-regularity\", \"lean\": " ++
-    "\"BotgeAnalysis3Lean.Paradifferential.thm_paralinear_elliptic_regularity\"}\n" ++
+    "\"BotgeAnalysis3Lean.Paradifferential.thm_paralinear_elliptic_regularity\"},\n" ++
+  "    {\"tex\": \"thm:book-tl-paradifferential\", \"lean\": " ++
+    "\"BotgeAnalysis3Lean.Paradifferential.thm_tl_paradifferential\"},\n" ++
+  "    {\"tex\": \"thm:book-matrix-systems\", \"lean\": " ++
+    "\"BotgeAnalysis3Lean.Frontiers.thm_matrix_paradifferential_systems\"},\n" ++
+  "    {\"tex\": \"thm:book-garding-coercivity\", \"lean\": " ++
+    "\"BotgeAnalysis3Lean.Frontiers.thm_garding_coercivity\"},\n" ++
+  "    {\"tex\": \"thm:book-paracontrolled-anderson\", \"lean\": " ++
+    "\"BotgeAnalysis3Lean.Frontiers.thm_paracontrolled_anderson\"},\n" ++
+  "    {\"tex\": \"thm:book-parabolic-transport\", \"lean\": " ++
+    "\"BotgeAnalysis3Lean.Frontiers.thm_parabolic_transport_pde\"}\n" ++
   "  ]\n" ++
   "}\n"
 

@@ -1155,6 +1155,14 @@ theorem bony_elliptic_critical_threshold {n : ℕ}
 
 /-! ### 5. Capstone Theorem 4.4 (`thm_paralinear_elliptic_regularity`) -/
 
+/-- Derive `u ∈ B^{2 + nonNatSubReg r}_{∞, ∞}(𝕋ⁿ)` from `u ∈ B^{2 + r}_{∞, ∞}(𝕋ⁿ)`. -/
+theorem memBesov_nonNatSubReg {n : ℕ} {r : ℝ} {u : PeriodicDist n}
+    (hu_reg : MemBesov (2 + r) ∞ ∞ u) : MemBesov (2 + nonNatSubReg r) ∞ ∞ u := by
+  rcases eq_or_lt_of_le (nonNatSubReg_le r) with hEq | hlt
+  · rw [hEq]; exact hu_reg
+  · exact (besovNorm_lt_s (by linarith) ∞ le_top le_top u).trans_lt
+      (ENNReal.mul_lt_top (by unfold besovScaleConst; exact ENNReal.ofReal_lt_top) hu_reg)
+
 /-- **Theorem 4.4 (Paradifferential Parametrix and Bony's Nonlinear Elliptic Regularity)**
 (`thm:book-elliptic-regularity` of Analysis Book Three):
 
@@ -1195,11 +1203,12 @@ theorem thm_paralinear_elliptic_regularity (n : ℕ) :
       {s t r : ℝ} (_hs : 2 ≤ s) (hr : 0 < r)
       {p q : ℝ≥0∞}, 1 ≤ p → 1 ≤ q →
       ∀ {u f : PeriodicDist n} (hu_real : IsRealDist u)
-        (_hu_s : MemBesov s p q u) (_hu_reg : MemBesov (2 + r) ∞ ∞ u)
-        (hu_reg' : MemBesov (2 + nonNatSubReg r) ∞ ∞ u),
+        (_hu_s : MemBesov s p q u) (hu_reg : MemBesov (2 + r) ∞ ∞ u),
         MemBesov t p q f →
-        nonlinearPDE2 F hF (nonNatSubReg_pos hr) nonNatSubReg_not_nat hu_real hu_reg' = f →
-        IsEllipticNonlinearPDE2 F (nonNatSubReg_pos hr) nonNatSubReg_not_nat hu_real hu_reg' →
+        nonlinearPDE2 F hF (nonNatSubReg_pos hr) nonNatSubReg_not_nat hu_real
+          (memBesov_nonNatSubReg hu_reg) = f →
+        IsEllipticNonlinearPDE2 F (nonNatSubReg_pos hr) nonNatSubReg_not_nat hu_real
+          (memBesov_nonNatSubReg hu_reg) →
         MemBesov (min (t + 2) (s + r)) p q u ∧
           MemBesov (t + 2) p q u ∧
           (∀ φ_f : SmoothPeriodic n, smoothToDist n φ_f = f →
@@ -1208,11 +1217,13 @@ theorem thm_paralinear_elliptic_regularity (n : ℕ) :
       ⟨ellipticParametrix_left_remainder_le hr ha s hp hq,
         ellipticParametrix_right_remainder_le hr ha s hp hq,
         elliptic_apriori_estimate hr ha s hp hq⟩,
-    fun F hF hper {s t r} hs hr {p q} hp hq {u f} hu_real hu_s hu_reg hu_reg' hf heq hell =>
-      ⟨bony_elliptic_one_step F hF hper hs hr hp hq hu_real hu_s hu_reg hf hu_reg' heq hell,
-        bony_elliptic_bootstrap F hF hper hs hr hp hq hu_real hu_s hu_reg hf hu_reg' heq hell,
+    fun F hF hper {s t r} hs hr {p q} hp hq {u f} hu_real hu_s hu_reg hf heq hell =>
+      ⟨bony_elliptic_one_step F hF hper hs hr hp hq hu_real hu_s hu_reg hf
+          (memBesov_nonNatSubReg hu_reg) heq hell,
+        bony_elliptic_bootstrap F hF hper hs hr hp hq hu_real hu_s hu_reg hf
+          (memBesov_nonNatSubReg hu_reg) heq hell,
         fun φ_f hφ =>
-          bony_elliptic_smooth F hF hper hs hr hp hq φ_f hu_real hu_s hu_reg hu_reg'
-            (heq.trans hφ.symm) hell⟩⟩
+          bony_elliptic_smooth F hF hper hs hr hp hq φ_f hu_real hu_s hu_reg
+            (memBesov_nonNatSubReg hu_reg) (heq.trans hφ.symm) hell⟩⟩
 
 end BotgeAnalysis3Lean.Paradifferential
