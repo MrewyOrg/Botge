@@ -14,6 +14,23 @@
 \displaywidowpenalty=10000
 \newsavebox{\BotgeThmBox}
 \newdimen\BotgeThmHeight%
+\newsavebox{\BotgeUnitBox}
+\newdimen\BotgeUnitHeight%
+\newif\ifBotgeInUnit%
+\newenvironment{TheoremUnit}{%
+  \par\addvspace{\topsep}%
+  \setbox\BotgeUnitBox=\vbox\bgroup%
+    \BotgeInUnittrue%
+    \hsize=\linewidth%
+}{%
+  \egroup%
+  \BotgeUnitHeight=\dimexpr\ht\BotgeUnitBox+\dp\BotgeUnitBox\relax%
+  \ifdim\BotgeUnitHeight<0.92\textheight%
+    \box\BotgeUnitBox%
+  \else%
+    \unvbox\BotgeUnitBox%
+  \fi%
+}%
 \NewEnvironmentCopy{BotgeInnerTheorem}{theorem}%
 \NewEnvironmentCopy{BotgeInnerDefinition}{definition}%
 \newcommand{\BotgeEmitThmBox}{%
@@ -26,7 +43,7 @@
   \addvspace{\topsep}%
 }%
 \renewenvironment{theorem}[1][]{%
-  \par\addvspace{\topsep}%
+  \ifBotgeInUnit\else\par\addvspace{\topsep}\fi%
   \setbox\BotgeThmBox=\vbox\bgroup%
     \hsize=\linewidth%
     \setlength{\topsep}{0pt}%
@@ -228,6 +245,7 @@ For a closed densely defined operator \( T \colon E \to F \), its \emph{graph sp
 the \emph{cohomology} is \( \mathrm{H}(C) = \mathfrak{K}_1 / \mathfrak{B}_0 \).
 \end{definition}
 
+\begin{TheoremUnit}
 \begin{theorem}[Closed-Range Hilbert Complex]\label{thm:hilbert-complex-closed}
 Let \( C = (d_0, d_1) \) be a Hilbert complex segment with closed ranges
 \( \mathfrak{B}_0 \subseteq W_1 \) and \( \im(d_1) \subseteq W_2 \). Then:
@@ -260,7 +278,9 @@ Projecting \( \mathfrak{K}_1 = \mathfrak{H} \oplus \mathfrak{B}_0 \) yields
 by Pythagoras. Applying the open mapping / bounded inverse theorem to the closed operator
 \( u \mapsto (d_1 u, d_0^{*} u) \) on \( V \cap \mathfrak{H}^\perp \) gives \( c_P > 0 \).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Compactness, Fredholm Theory, and Resolvent]\label{thm:hilbert-complex-compact}
 If the canonical inclusion \( \iota \colon V \hookrightarrow W_1 \) is compact, then:
 \begin{enumerate}
@@ -284,7 +304,9 @@ Dirichlet bilinear form. Lax\textendash{}Milgram / Riesz representation construc
 factoring through \( \iota \), conferring compactness; the spectral theorem for compact
 self-adjoint operators completes the proof.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Weak Mixed Hodge\textendash{}Laplace Well-Posedness]\label{thm:mixed-hodge}
 Assume \( \mathfrak{B}_0 \) and \( \im(d_1) \) are closed. Then there exists
 \( C_{\mathrm{stab}} > 0 \) (explicitly bounded in terms of \( c_P \) and the closed-range
@@ -308,7 +330,9 @@ Uniqueness follows by testing the homogeneous system with \( (p, u, \sigma) \). 
 constructs \( u \) via coercivity of the Dirichlet form on \( V \cap \mathfrak{H}^\perp \),
 recovers \( \sigma = d_0^{*} u \), and extracts the explicit \( C_{\mathrm{stab}} \) bound.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Self-Adjointness of the Hodge\textendash{}Dirac Operator]\label{thm:hodge-dirac-selfadjoint}
 Let \( T \colon E \to E \) be a closed, densely defined nilpotent operator on a real Hilbert
 space \( E \) (i.e., \( T x \in \dom(T) \) and \( T(T x) = 0 \) for all \( x \in \dom(T) \)).
@@ -349,7 +373,9 @@ projecting onto \( {(\ker T)}^\perp \) and \( {(\ker T^{*})}^\perp \) proves
 \( T^{*} \) lowers degree by~\( 1 \), \( \gamma \) anticommutes with \( D \) and
 commutes with \( \Delta \) and \( R_t \).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Spectral Functional Calculus and Quadratic Estimate]\label{thm:hodge-dirac-spectral}
 Under the hypotheses of~\Cref{thm:hodge-dirac-selfadjoint}, assume additionally that the
 graph inclusion \( G(D) \hookrightarrow E \) is compact. Then there exist a countable index
@@ -382,7 +408,9 @@ with finite multiplicities. Applying Tonelli's theorem mode-by-mode to
 for \( \mu \neq 0 \) independently confirms the quadratic estimate in the compact-resolvent
 setting.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Abstract FEEC Convergence and Spurious-Free Spectra]\label{thm:feec-convergence}
 Let \( C = (d_0, d_1) \) be a closed-range Hilbert complex segment with
 \( \dim \mathfrak{H} < \infty \) and compact solution operator \( K \colon W_1 \to W_1 \).
@@ -428,6 +456,7 @@ spurious nonzero limit points. Two-adjacent-degree compactness gives
 splitting, while finite-dimensional restriction yields the two-sided eigenvalue bound
 \( \abs{\mu - \mu_m} \le \norm{K - K_m} \) (\texttt{Core.FEECSpectral}).
 \end{proof}
+\end{TheoremUnit}
 
 \clearpage
 \section{Discrete Hodge Theory and the Discrete \texorpdfstring{\( n \)}{n}-Torus}
@@ -439,6 +468,7 @@ instantiates automatically on any finite-dimensional real cochain complex
 \( K = (C^0 \xrightarrow{d_0} \cdots \xrightarrow{d_{n-1}} C^n) \) equipped with symmetric
 positive-definite inner-product weights \( W_k \).
 
+\begin{TheoremUnit}
 \begin{theorem}[Discrete Hodge\textendash{}Helmholtz Decomposition]\label{thm:discrete-hodge}
 For every finite-dimensional (optionally weighted) real cochain complex \( K \) and every
 degree \( k \in \{0, \dots, n\} \), all conclusions of
@@ -461,7 +491,9 @@ and \( \Delta_k^{\uparrow} \) follow directly from adjointness, while the cochai
 \( \ker \Delta_k = \ker d_k \cap \ker d_{k-1}^{*} = \mathfrak{H}^k(K) \) and mutual orthogonality
 of nonzero eigenspaces.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Invariance and Euler\textendash{}Poincar\'e Identity]\label{thm:discrete-invariance-euler}
 Let \( K, L \) be finite-dimensional real cochain complexes of length \( n \), let
 \( e \colon K \simeq L \) be a cochain homotopy equivalence, and let \( W \) be any family of
@@ -496,7 +528,9 @@ Because \( \Delta_k^{\downarrow} \Delta_k^{\uparrow} = 0 \), the matrix exponent
 trace cyclicity \( \operatorname{Tr}({(d_k d_k^{*})}^m) = \operatorname{Tr}({(d_k^{*} d_k)}^m) \)
 telescopes all \( t \)-dependent terms to zero, leaving the Euler characteristic.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Discrete \( n \)-Torus Hodge Spectrum]\label{thm:discrete-torus}
 On the periodic cubical grid \( \Z_N^n \) (\( N \ge 1 \)), let \( K_{n,N} \) be the discrete
 cochain complex of \( k \)-cochains indexed by \( \Z_N^n \times \binom{\{0,\dots,n-1\}}{k} \).
@@ -536,6 +570,7 @@ second difference to \( 4 \sin^2(\pi m_j / N) \), yielding the exact spectrum
 \( \star d_k = {(-1)}^{k+1} d_{n-k-1}^{*} \star \), Laplacian commutation, and isometric
 harmonic duality (\texttt{Discrete.DiscretePoincare}).
 \end{proof}
+\end{TheoremUnit}
 
 \clearpage
 \section{Flat Torus Exterior Calculus, Sobolev Theory, and DFT Bridge}
@@ -554,6 +589,7 @@ Sobolev \( k \)-forms are the orthogonal direct sum
 \( L^2 = H^0 \), projective limit \( \bigcap_{s \in \R} H^s \), and classical smooth periodic
 forms \( \Omega^k(\T^n) \).
 
+\begin{TheoremUnit}
 \begin{theorem}[Flat Exterior Calculus and Bochner Identity]\label{thm:flat-exterior-bochner}
 For all \( n, k \in \N \) and \( s \in \R \), the flat Fourier exterior derivative \( d \),
 Hodge star \( \star \), codifferential \( \codiff \), Hodge Laplacian
@@ -579,7 +615,9 @@ on \( H^1 \), and mode-by-mode cancellation leaves \( \Delta \) acting diagonall
 multiplication by \( 4\pi^2 \abs{m}^2 \); inverting this multiplier on \( m \neq 0 \) defines
 \( G \) with \( \Delta(G\omega) = \omega - P_{\mathfrak{H}}\omega \).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Sobolev Embedding, Rellich\textendash{}Kondrachov, and Multipliers]\label{thm:sobolev-embedding-rellich-multiplier}
 For every dimension \( n \in \N \):
 \begin{enumerate}
@@ -614,7 +652,9 @@ Rellich\textendash{}Kondrachov compactness. Pointwise multiplication gives the \
 norm bound; combining with first-order difference and Leibniz identities extends boundedness
 to Lipschitz multipliers on \( H^1 \) and smooth multipliers on every \( H^k \).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Flat Torus Hodge\textendash{}Dirac Theory and de~Rham Cohomology]\label{thm:flat-hodge-dirac-cohomology}
 On the flat torus \( \T^n \), the unbounded exterior derivative \( d_k \) gives a graded
 Hilbert complex whose segment domains satisfy \( V_k \cong H^1(\T^n; \Lambda^k) \)
@@ -665,6 +705,7 @@ zero-mode Fourier coefficients of derivatives proves Stokes' theorem, lifting th
 Leibniz rule yields the cup-product ring isomorphism, and non-degeneracy of the exterior
 wedge pairing establishes canonical Poincar\'e duality (\texttt{Flat.DeRhamRing}).
 \end{proof}
+\end{TheoremUnit}
 
 To connect Part~I and Part~II quantitatively, we rescale the discrete eigenvalue
 \( \lambda_N(m) \) of~\Cref{thm:discrete-torus} to
@@ -708,6 +749,7 @@ and lift the discrete Green's operator to \( H^s(\T^n; \Lambda^k) \) on the mode
 continuum torus \( \T^n \) (\Cref{thm:rescaled-dft-bridge}).}\label{fig:dft-bridge}
 \end{figure}
 
+\begin{TheoremUnit}
 \begin{theorem}[Rescaled DFT Discrete-to-Continuum Bridge]\label{thm:rescaled-dft-bridge}
 For every \( n \in \N \), degree \( k \in \{0, \dots, n\} \), and grid size \( N \ge 2 \):
 \begin{enumerate}
@@ -739,6 +781,7 @@ on nonzero Nyquist modes, and outside the box \( 4\pi^2 \abs{m}^2 \ge \pi^2 N^2 
 so the diagonal operator norm is bounded by \( N^{-2} \) in every \( H^s \). On the zero mode
 \( m = 0 \), both harmonic spaces identify isometrically with \( \Lambda^k(\R^n) \).
 \end{proof}
+\end{TheoremUnit}
 
 \clearpage
 \section{Curved Riemannian Metrics on \texorpdfstring{\( \T^n \)}{the n-Torus}}
@@ -792,6 +835,7 @@ metrics on \( \T^n \). Each tier adds only the regularity strictly required for 
 
 \subsection{Tier~A\texorpdfstring{\@:}{:} Arbitrary Rough \texorpdfstring{\( L^\infty \)}{L-infinity} Metrics}
 
+\begin{TheoremUnit}
 \begin{theorem}[Rough Curved Hodge\textendash{}Dirac Theory]\label{thm:rough-curved-hodge-dirac}
 For every uniformly elliptic measurable \( \Z^n \)-periodic metric \( g \) (with zero
 derivatives assumed):
@@ -827,9 +871,11 @@ Theorem~\ref{thm:flat-hodge-dirac-cohomology}. The compound matrix identity
 Self-adjointness and the compactness-free universal quadratic estimate of \( D_g \) follow
 immediately from~\Cref{thm:hodge-dirac-selfadjoint} (\texttt{Core.HodgeDiracQuadratic}).
 \end{proof}
+\end{TheoremUnit}
 
 \subsection{Tier~B\texorpdfstring{\@:}{:} Lipschitz \texorpdfstring{\( W^{1,\infty} \)}{W1,infinity} Metrics and Curved FEEC}
 
+\begin{TheoremUnit}
 \begin{theorem}[Lipschitz G\r{a}rding\textendash{}Gaffney Inequality and Spectrum]\label{thm:lipschitz-garding-gaffney-spectrum}
 Let \( g \) be a uniformly elliptic Lipschitz (\( W^{1,\infty} \)) \( \Z^n \)-periodic metric.
 Then:
@@ -865,7 +911,9 @@ the commutator \( [M_k, J_\varepsilon] \) yields \( \omega \in H^1 \) with linea
 giving \( V_{g,k} \cong H^1 \). Rellich\textendash{}Kondrachov compactness then activates
 Theorems~\ref{thm:hilbert-complex-compact} and~\ref{thm:hodge-dirac-spectral}.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Curved Fourier\textendash{}Galerkin FEEC Convergence]\label{thm:curved-feec-fourier-galerkin}
 Let \( g \) be a Lipschitz metric and \( k \in \{0, \dots, n\} \). Let \( S_N \) be the
 finite-dimensional Fourier\textendash{}Galerkin subcomplex obtained by truncating frequencies to the box
@@ -904,7 +952,9 @@ spurious-free eigenvalue convergence. Combining this with compactness of the inc
 quotient-graph embedding invokes~\Cref{thm:feec-convergence}~(5) (\texttt{Core.FEECSpectral})
 for \( \norm{T_{g,k} - T_{g,k,N}} \to 0 \) and two-sided spectral completeness.
 \end{proof}
+\end{TheoremUnit}
 
+\clearpage
 \subsection{Tier~C\texorpdfstring{\@:}{:} Smooth \texorpdfstring{\( C^\infty \)}{C-infinity} Metrics and Smooth Curved Hodge Theorem}
 
 When \( g \) is \( C^\infty \) and uniformly elliptic, the metric weights \( M_k \) and
@@ -914,6 +964,7 @@ When \( g \) is \( C^\infty \) and uniformly elliptic, the metric weights \( M_k
 order-2 commutator operators \( [d_g^{*}, \partial_j] \colon H^{s+1} \to H^s \) and
 \( [\Delta_g, \partial_j] \colon H^{s+2} \to H^s \) avoids regularity loss during induction.
 
+\begin{TheoremUnit}
 \begin{theorem}[Smooth Curved Hodge Theorem and All-Order Elliptic Regularity]\label{thm:smooth-curved-hodge}
 Let \( g \) be a uniformly elliptic \( \Z^n \)-periodic \( C^\infty \) Riemannian metric on
 \( \T^n \). Then:
@@ -970,6 +1021,7 @@ canonical wedge-integral duality of~\Cref{thm:flat-hodge-dirac-cohomology}
 (\texttt{Flat.DeRhamRing}) gives
 \( \mathfrak{H}^k_{g,\infty} \cong {(\mathfrak{H}^{n-k}_{g,\infty})}^{*} \).
 \end{proof}
+\end{TheoremUnit}
 
 \clearpage
 \section{Complex and K\"ahler Hodge Theory on the Complex Torus}
@@ -1004,6 +1056,7 @@ segment \( \bar{\partial}_{p,q} \colon L^2(\T^{2m}; \Lambda^{p,q}) \to L^2(\T^{2
 has adjoint \( \bar{\partial}^{*} \) and harmonic space \( \mathfrak{H}^{p,q} \).
 \end{definition}
 
+\begin{TheoremUnit}
 \begin{theorem}[Flat Dolbeault Hodge Theory, Hodge Decomposition, and Serre Duality]\label{thm:flat-dolbeault-hodge}
 On the flat complex torus \( (\T^{2m}, J_0) \):
 \begin{enumerate}
@@ -1046,7 +1099,9 @@ giving \( h^{p,q} = \binom{m}{p}\binom{m}{q} \). Complex conjugation supplies Ho
 symmetry, \( \bar{\star} \) and top-form wedge extraction yield Serre duality, and
 summing over \( p + q = k \) decomposes complexified de~Rham cohomology.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Flat Hard Lefschetz, Primitive Decomposition, and \texorpdfstring{\( \partial\bar{\partial} \)}{dd-bar}-Lemma]\label{thm:flat-hard-lefschetz}
 On the flat complex torus \( (\T^{2m}, J_0) \):
 \begin{enumerate}
@@ -1076,6 +1131,7 @@ relations \( \{\partial, \bar{\partial}^{*}\} = \{\bar{\partial}, \partial^{*}\}
 and \( \Delta = 2\Delta_\partial = 2\Delta_{\bar{\partial}} \) yields the explicit
 primitive \( \beta = 4\bar{\partial}^{*}\partial^{*} G^2 \alpha \).
 \end{proof}
+\end{TheoremUnit}
 
 \subsection{Curved K\"ahler Metrics, Identities, and Hodge Theory}
 
@@ -1092,6 +1148,7 @@ Laplacians \( \Delta_g = d d_g^{*} + d_g^{*} d \),
 \( \Delta_{\bar{\partial},g} = \bar{\partial}\bar{\partial}_g^{*} + \bar{\partial}_g^{*}\bar{\partial} \).
 \end{definition}
 
+\begin{TheoremUnit}
 \begin{theorem}[Curved K\"ahler Identities on \texorpdfstring{\( (\T^{2m}, J_0, g) \)}{(T^{2m}, J_0, g)}]\label{thm:curved-kahler-identities}
 Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \). On
 all smooth complexified differential forms:
@@ -1126,7 +1183,9 @@ commutators with \( L_g \), the anticommutation relations, the factor-two Laplac
 equalities \( \Delta_g = 2\Delta_{\partial,g} = 2\Delta_{\bar{\partial},g} \), bidegree
 preservation, and commutation of \( \Delta_g \) with \( L_g \) and \( \Lambda_g \).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Curved K\"ahler Hodge Theory on \texorpdfstring{\( (\T^{2m}, J_0, g) \)}{(T^{2m}, J_0, g)}]\label{thm:curved-kahler-hodge}
 Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \), and
 let \( \mathfrak{H}^k_g \) and \( \mathfrak{H}^{p,q}_g \) denote the spaces of smooth
@@ -1188,7 +1247,9 @@ primitive decomposition. Finally, setting \( \beta = 4\bar{\partial}_g^{*}\parti
 proves the curved \( \partial\bar{\partial} \)-lemma via the curved K\"ahler
 anticommutation relations.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Curved Hodge\textendash{}Riemann Bilinear Relations and Hodge Index]\label{thm:curved-hodge-riemann}
 Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \) with
 K\"ahler form \( \omega_g = L_g(1) \), volume \( \mathrm{Vol}_g = \ip{1}{1}_{L^2_g} > 0 \),
@@ -1239,6 +1300,7 @@ yields \( w_{p,q}\, Q_g(\alpha, \bar{\alpha}) = \norm{\alpha}_{L^2_g}^2 \) on pr
 the Hodge Index signature (\texttt{Kahler.HodgeRiemannSmooth},
 \texttt{Kahler.HodgeRiemann}).
 \end{proof}
+\end{TheoremUnit}
 
 \clearpage
 \section{Geometric, Spectral, and Non-Self-Adjoint Frontiers}
@@ -1247,6 +1309,7 @@ the Hodge Index signature (\texttt{Kahler.HodgeRiemannSmooth},
 Part~V extends the curved Riemannian and K\"ahler Hodge foundation across four major
 frontiers of modern geometric analysis, spectral theory, and harmonic analysis.
 
+\begin{TheoremUnit}
 \begin{theorem}[Curved Bochner\textendash{}Weitzenb\"ock Identity and Flatness Rigidity~\cite{Bochner1946}]\label{thm:curved-bochner-rigidity}
 Let \( g \) be a smooth periodic Riemannian metric on \( \T^n \), with Levi-Civita
 connection \( \nabla^g \), Riemann curvature tensor \( R_g \), and Ricci tensor
@@ -1285,7 +1348,9 @@ Weitzenb\"ock identities (\texttt{Frontiers.BochnerWeitzenbock}). When
 the harmonic \( 1 \)-forms form a global parallel coframe, forcing \( R_g \equiv 0 \)
 and obstructing \( \operatorname{Ric}_g > 0 \) (\texttt{Frontiers.BochnerRigidity}).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Curved Hodge Heat Semigroup, Weyl Bound, and McKean\textendash{}Singer Supertrace~\cite{McKeanSinger1967}]\label{thm:heat-mckean-singer}
 Let \( g \) be a Lipschitz periodic Riemannian metric on \( \T^n \), and for each degree
 \( k \in \{0, \dots, n\} \) let \( 0 \le \lambda_{k,0} \le \lambda_{k,1} \le \cdots \)
@@ -1336,7 +1401,9 @@ all nonzero contributions to cancel in the supertrace, and the flat heat trace f
 into \( n \) copies of the one-dimensional Jacobi theta function
 (\texttt{Frontiers.McKeanSinger}).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[Witten Deformation, Twisted \( U(1) \) Hodge, and Chern Exactness~\cite{Witten1982}]\label{thm:witten-twisted-hodge}
 Let \( f \in C^\infty(\T^n; \R) \), \( s \in \R \), let \( A = \sum_{j=1}^n A_j\,dx_j \)
 be a closed smooth periodic real \( 1 \)-form on \( \T^n \) with holonomy vector
@@ -1393,7 +1460,9 @@ periodic character \( e^{i\langle \alpha, x \rangle} \) yields
 directly from the curved \( \partial\bar{\partial} \)-lemma
 (\Cref{thm:curved-kahler-hodge}).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
 \begin{theorem}[AKM Bisectorial Calculus and Periodic Kato Square-Root Theorem]\label{thm:akm-kato-dirac}
 Let \( H_0, H_1 \) be complex Hilbert spaces, \( T \colon H_0 \to H_1 \) a closed densely
 defined operator, and \( B \colon H_1 \to H_1 \) a bounded uniformly accretive operator
@@ -1464,6 +1533,7 @@ six AKM estimates for \( A \) and \( A^\top \) in the modules
 \texttt{Frontiers.\allowbreak{}PeriodicKatoSetup}, and
 \texttt{Frontiers.\allowbreak{}PeriodicKatoSqrt}.
 \end{proof}
+\end{TheoremUnit}
 
 \clearpage
 \section{Formal Proof Inventory and Lean Cross-Reference}
