@@ -69,6 +69,10 @@ public import BotgeAnalysis2Lean.Frontiers.BochnerRigidity
 public import BotgeAnalysis2Lean.Frontiers.HeatSemigroup
 public import BotgeAnalysis2Lean.Frontiers.MinMaxWeyl
 public import BotgeAnalysis2Lean.Frontiers.McKeanSinger
+public import BotgeAnalysis2Lean.Frontiers.PeriodicForms
+public import BotgeAnalysis2Lean.Frontiers.WittenDeformation
+public import BotgeAnalysis2Lean.Frontiers.TwistedComplex
+public import BotgeAnalysis2Lean.Frontiers.TwistedHodge
 public import BotgeAnalysis2Lean.Paper
 
 /-!
