@@ -73,6 +73,12 @@ public import BotgeAnalysis2Lean.Frontiers.PeriodicForms
 public import BotgeAnalysis2Lean.Frontiers.WittenDeformation
 public import BotgeAnalysis2Lean.Frontiers.TwistedComplex
 public import BotgeAnalysis2Lean.Frontiers.TwistedHodge
+public import BotgeAnalysis2Lean.Frontiers.AKMBisectorial
+public import BotgeAnalysis2Lean.Frontiers.McIntoshIntegrals
+public import BotgeAnalysis2Lean.Frontiers.McIntoshCalculus
+public import BotgeAnalysis2Lean.Frontiers.PeriodicEllipticMatrix
+public import BotgeAnalysis2Lean.Frontiers.PeriodicKatoSetup
+public import BotgeAnalysis2Lean.Frontiers.PeriodicKatoSqrt
 public import BotgeAnalysis2Lean.Paper
 
 /-!
