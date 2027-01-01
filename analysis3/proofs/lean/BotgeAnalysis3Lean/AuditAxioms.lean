@@ -91,6 +91,21 @@ def texLabels : List (String × List Name) := [
   ]),
   ("thm:book-elliptic-regularity", [
     `BotgeAnalysis3Lean.Paradifferential.thm_paralinear_elliptic_regularity
+  ]),
+  ("thm:book-tl-paradifferential", [
+    `BotgeAnalysis3Lean.Paradifferential.thm_tl_paradifferential
+  ]),
+  ("thm:book-matrix-systems", [
+    `BotgeAnalysis3Lean.Frontiers.thm_matrix_paradifferential_systems
+  ]),
+  ("thm:book-garding-coercivity", [
+    `BotgeAnalysis3Lean.Frontiers.thm_garding_coercivity
+  ]),
+  ("thm:book-paracontrolled-anderson", [
+    `BotgeAnalysis3Lean.Frontiers.thm_paracontrolled_anderson
+  ]),
+  ("thm:book-parabolic-transport", [
+    `BotgeAnalysis3Lean.Frontiers.thm_parabolic_transport_pde
   ])
 ]
 

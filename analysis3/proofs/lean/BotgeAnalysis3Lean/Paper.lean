@@ -26,11 +26,16 @@ public import BotgeAnalysis3Lean.Paradifferential.BonyParaproduct
 public import BotgeAnalysis3Lean.Paradifferential.Paralinearization
 public import BotgeAnalysis3Lean.Paradifferential.SymbolicCalculus
 public import BotgeAnalysis3Lean.Paradifferential.EllipticRegularity
+public import BotgeAnalysis3Lean.Paradifferential.TriebelLizorkinPara
+public import BotgeAnalysis3Lean.Frontiers.MatrixEllipticSystems
+public import BotgeAnalysis3Lean.Frontiers.GardingCoercivity
+public import BotgeAnalysis3Lean.Frontiers.ParacontrolledAnderson
+public import BotgeAnalysis3Lean.Frontiers.ParabolicTransportPDE
 
 /-!
 # Theorem-to-LaTeX Label Registry (`botge-analysis3-book.tex`)
 
-Thin theorem aliases mapping each of the 20 capstone theorems (plus `cor:riesz-transforms`) in
+Thin theorem aliases mapping each of the 25 capstone theorems (plus `cor:riesz-transforms`) in
 `BotgeAnalysis3Lean` to its canonical `\label{...}` in `analysis3/docs/botge-analysis3-book.tex`
 (matching `BotgeAnalysis3Lean.AuditAxioms.texLabels`).
 -/
@@ -122,6 +127,26 @@ alias thm_paradifferential_calculus :=
 /-- Label `thm:book-elliptic-regularity` (Spec 4.4). -/
 alias thm_paralinear_elliptic_regularity :=
   BotgeAnalysis3Lean.Paradifferential.thm_paralinear_elliptic_regularity
+
+/-- Label `thm:book-tl-paradifferential` (Spec 4.5). -/
+alias thm_tl_paradifferential :=
+  BotgeAnalysis3Lean.Paradifferential.thm_tl_paradifferential
+
+/-- Label `thm:book-matrix-systems` (Spec 5.1). -/
+alias thm_matrix_paradifferential_systems :=
+  BotgeAnalysis3Lean.Frontiers.thm_matrix_paradifferential_systems
+
+/-- Label `thm:book-garding-coercivity` (Spec 5.2). -/
+alias thm_garding_coercivity :=
+  BotgeAnalysis3Lean.Frontiers.thm_garding_coercivity
+
+/-- Label `thm:book-paracontrolled-anderson` (Spec 5.3). -/
+alias thm_paracontrolled_anderson :=
+  BotgeAnalysis3Lean.Frontiers.thm_paracontrolled_anderson
+
+/-- Label `thm:book-parabolic-transport` (Spec 5.4). -/
+alias thm_parabolic_transport_pde :=
+  BotgeAnalysis3Lean.Frontiers.thm_parabolic_transport_pde
 
 end
 

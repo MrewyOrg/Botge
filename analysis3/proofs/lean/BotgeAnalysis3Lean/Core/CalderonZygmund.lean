@@ -5,6 +5,7 @@ Authors: Mrewy
 -/
 module
 
+public import BotgeAnalysis3Lean.Core.CalderonZygmundHilbert
 public import BotgeAnalysis3Lean.Core.DyadicCubes
 public import BotgeAnalysis3Lean.Core.Marcinkiewicz
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
@@ -168,38 +169,13 @@ private theorem integral_norm_sub_tri {n : ℕ} {f g h : Torus n → ℂ}
 
 private theorem ae_eq_of_forall_distFunc_sub_eq_zero {n : ℕ} {H : Type*} [NormedAddCommGroup H]
     {f g : Torus n → H}
-    (h0 : ∀ ε : ℝ, 0 < ε → distFunc volume (fun x => f x - g x) ε = 0) : f =ᵐ[volume] g := by
-  have hunion : {x : Torus n | f x ≠ g x} =
-      ⋃ m : ℕ, {x | (1 / ((m : ℝ) + 1)) < ‖f x - g x‖} := by
-    ext x; simp only [Set.mem_ofPred_eq, Set.mem_iUnion]
-    exact ⟨fun hne => exists_nat_one_div_lt (norm_pos_iff.mpr (sub_ne_zero.mpr hne)),
-      fun ⟨m, hm⟩ heq => by
-        rw [heq, sub_self, norm_zero] at hm
-        linarith [show (0 : ℝ) < 1 / ((m : ℝ) + 1) by positivity]⟩
-  rw [Filter.EventuallyEq, ae_iff]; change volume {x : Torus n | f x ≠ g x} = 0
-  rw [hunion, measure_iUnion_null_iff]; exact fun m => h0 (1 / ((m : ℝ) + 1)) (by positivity)
+    (h0 : ∀ ε : ℝ, 0 < ε → distFunc volume (fun x => f x - g x) ε = 0) : f =ᵐ[volume] g :=
+  ae_eq_of_forall_distFunc_sub_eq_zeroHH h0
 
 private theorem measurePreserving_sub_fst {n : ℕ} :
     MeasurePreserving (fun p : Torus n × Torus n => (p.1 - p.2, p.2))
-      ((volume : Measure (Torus n)).prod volume) ((volume : Measure (Torus n)).prod volume) := by
-  let μ : Measure (Torus n) := volume
-  let e : Torus n × Torus n ≃ᵐ Torus n × Torus n :=
-    { toFun := fun p => (p.1 - p.2, p.2), invFun := fun p => (p.1 + p.2, p.2)
-      left_inv := fun p => by ext <;> simp, right_inv := fun p => by ext <;> simp
-      measurable_toFun := (measurable_fst.sub measurable_snd).prodMk measurable_snd
-      measurable_invFun := (measurable_fst.add measurable_snd).prodMk measurable_snd }
-  refine ⟨e.measurable, (Measure.prod_eq (μ := μ) (ν := μ) fun s t hs ht => ?_).symm⟩
-  change (Measure.map e (μ.prod μ)) (s ×ˢ t) = μ s * μ t
-  rw [Measure.map_apply e.measurable (hs.prod ht),
-    Measure.prod_apply_symm ((hs.prod ht).preimage e.measurable)]
-  have hswap : ∫⁻ y, μ ((fun x => (x, y)) ⁻¹' (e ⁻¹' (s ×ˢ t))) ∂μ = ∫⁻ _ in t, μ s ∂μ := by
-    rw [← lintegral_indicator ht]; refine lintegral_congr fun y => ?_; by_cases hy : y ∈ t
-    · rw [Set.indicator_of_mem hy, show (fun x => (x, y)) ⁻¹' (e ⁻¹' (s ×ˢ t)) =
-          (fun x => x - y) ⁻¹' s from by ext x; simp [e, hy]]
-      exact (measurePreserving_sub_right μ y).measure_preimage hs.nullMeasurableSet
-    · rw [Set.indicator_of_notMem hy,
-        show (fun x => (x, y)) ⁻¹' (e ⁻¹' (s ×ˢ t)) = ∅ from by ext x; simp [e, hy], measure_empty]
-  rw [hswap, setLIntegral_const]
+      ((volume : Measure (Torus n)).prod volume) ((volume : Measure (Torus n)).prod volume) :=
+  measurePreserving_sub_fstHH
 
 private theorem measurableSet_torusDist_ge {n : ℕ} (r : ℝ) :
     MeasurableSet {x : Torus n | r ≤ torusDist x 0} :=
@@ -211,33 +187,8 @@ private theorem distFunc_tendsto_zero_of_ae_tendsto {n : ℕ} {H : Type*} [Norme
     (hu : ∀ m, AEStronglyMeasurable (u m) volume) (hv : AEStronglyMeasurable v volume)
     (htend : ∀ᵐ x : Torus n, Filter.Tendsto (fun m => u m x) Filter.atTop (𝓝 (v x)))
     {ε : ℝ} (hε : 0 < ε) :
-    Filter.Tendsto (fun m => distFunc volume (fun x => u m x - v x) ε) Filter.atTop (𝓝 0) := by
-  let u' : ℕ → Torus n → H := fun m => (hu m).mk (u m); let v' : Torus n → H := hv.mk v
-  have hmeas_d : ∀ m, Measurable (fun x => ‖u' m x - v' x‖) := fun m =>
-    ((hu m).stronglyMeasurable_mk.sub hv.stronglyMeasurable_mk).norm.measurable
-  have htend' : ∀ᵐ x : Torus n, Filter.Tendsto (fun m => u' m x) Filter.atTop (𝓝 (v' x)) := by
-    filter_upwards [htend, hv.ae_eq_mk, ae_all_iff.mpr fun m => (hu m).ae_eq_mk] with x hx hvx hux
-    dsimp only [u', v']; rw [← hvx]; exact hx.congr fun m => hux m
-  have h1 : Filter.Tendsto (fun m => ∫⁻ x, (Set.Ioi ε).indicator (1 : ℝ → ℝ≥0∞) ‖u' m x - v' x‖)
-      Filter.atTop (𝓝 (∫⁻ _x : Torus n, (0 : ℝ≥0∞))) := by
-    refine tendsto_lintegral_of_dominated_convergence (fun _ => (1 : ℝ≥0∞))
-      (fun m => (measurable_const.indicator measurableSet_Ioi).comp (hmeas_d m))
-      (fun m => Eventually.of_forall fun x => by
-        dsimp only; by_cases h : ‖u' m x - v' x‖ ∈ Set.Ioi ε <;>
-          [rw [Set.indicator_of_mem h]; rw [Set.indicator_of_notMem h]] <;> simp)
-      (by simp) ?_
-    filter_upwards [htend'] with x hx
-    have hnorm : Filter.Tendsto (fun m => ‖u' m x - v' x‖) Filter.atTop (𝓝 0) := by
-      simpa using (hx.sub (tendsto_const_nhds (x := v' x))).norm
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [hnorm.eventually (Iio_mem_nhds hε)] with m hm
-    exact (Set.indicator_of_notMem (not_lt.mpr hm.le) _).symm
-  rw [lintegral_zero] at h1; refine h1.congr fun m => ?_
-  rw [distFunc_congr_ae (by filter_upwards [(hu m).ae_eq_mk, hv.ae_eq_mk] with x h1 h2; rw [h1, h2])
-    ε, distFunc, ← lintegral_indicator_one (s := {x | ε < ‖u' m x - v' x‖})
-      (measurableSet_Ioi.preimage (hmeas_d m))]
-  exact lintegral_congr fun x => by
-    by_cases h : ε < ‖u' m x - v' x‖ <;> simp [Set.indicator, Set.mem_Ioi, h]
+    Filter.Tendsto (fun m => distFunc volume (fun x => u m x - v x) ε) Filter.atTop (𝓝 0) :=
+  distFunc_tendsto_zero_of_ae_tendstoHH hu hv htend hε
 
 section HormanderOps
 
@@ -1447,7 +1398,8 @@ theorem czExtend_strongType_complex {n : ℕ} (D : HormanderData n ℂ)
 
 /-- **Theorem 0.4 (Calderón–Zygmund Decomposition and Singular Integrals on `𝕋ⁿ`).**
 Packages periodic CZ stopping-cube decomposition, Hilbert-valued Hörmander weak `(1, 1)` unique
-extension and strong `(p, p)` (`1 < p ≤ 2`), and scalar `H = ℂ` strong `(p, p)` (`1 < p < ∞`). -/
+extension and strong `(p, p)` (`1 < p ≤ 2`), scalar `H = ℂ` strong `(p, p)` (`1 < p < ∞`), and
+the full Hilbert-to-Hilbert `H₁ → H₂` statement (`thm_calderon_zygmund_hilbert`). -/
 theorem thm_calderon_zygmund (n : ℕ) (H : Type*)
     [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H] :
     (∀ (f : UnitAddTorus (Fin n) → ℂ) (lam : ℝ),
@@ -1485,13 +1437,29 @@ theorem thm_calderon_zygmund (n : ℕ) (H : Type*)
     (∀ D : HormanderData n ℂ, ∀ p : ℝ≥0∞, 1 < p → p < ∞ →
       0 < czStrongConst n p ∧
       StrongType (volume : Measure (UnitAddTorus (Fin n))) volume (czExtend D) p
-        (czStrongConst n p * (D.A + D.B))) :=
+        (czStrongConst n p * (D.A + D.B))) ∧
+    (∀ (H₁ H₂ : Type*)
+      [NormedAddCommGroup H₁] [InnerProductSpace ℂ H₁] [CompleteSpace H₁]
+      [NormedAddCommGroup H₂] [InnerProductSpace ℂ H₂] [CompleteSpace H₂]
+      (D : HormanderDataHH n H₁ H₂),
+      0 < czWeakConstHH n ∧
+      (∀ (f : UnitAddTorus (Fin n) → H₁) (hf : MemLp f 2 volume),
+        czExtendHH D f =ᵐ[volume] D.eval hf) ∧
+      WeakType (volume : Measure (UnitAddTorus (Fin n))) volume (czExtendHH D) 1
+        (czWeakConstHH n * (D.A + D.B)) ∧
+      (∀ p : ℝ≥0∞, 1 < p → p < ∞ →
+        0 < czStrongConstHH n p ∧
+        StrongType (volume : Measure (UnitAddTorus (Fin n))) volume (czExtendHH D) p
+          (czStrongConstHH n p * (D.A + D.B)))) :=
   ⟨fun _ _ hf hlam => calderon_zygmund_decomposition hf hlam,
    fun D => ⟨czWeakConst_pos n, fun _ hf => czExtend_ae_eq_op D hf, czExtend_weakType_one D,
      fun S hS2 hSc _ hf => czExtend_unique D S hS2 hSc hf,
      fun p hp₁ hp₂ => ⟨czStrongConst_pos n hp₁ (hp₂.trans_lt (by norm_num)),
        czExtend_strongType_le_two D hp₁ hp₂⟩⟩,
    fun D p hp₁ hp_top => ⟨czStrongConst_pos n hp₁ hp_top,
-     czExtend_strongType_complex D hp₁ hp_top⟩⟩
+     czExtend_strongType_complex D hp₁ hp_top⟩,
+   fun H₁ H₂ _ _ _ _ _ _ D =>
+     let ⟨h1, h2, h3, _, h5⟩ := (thm_calderon_zygmund_hilbert n H₁ H₂).2 D
+     ⟨h1, h2, h3, h5⟩⟩
 
 end BotgeAnalysis3Lean.Core

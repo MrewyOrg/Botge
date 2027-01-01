@@ -811,7 +811,7 @@ theorem khintchine_inequality {p : ℝ} (hp : 0 < p) :
 
 /-- **Theorem 0.2 (Young, Minkowski, and Khintchine Inequalities)**:
 1. Young's convolution inequality on `𝕋ⁿ = UnitAddTorus (Fin n)` for `1 ≤ p, q, r ≤ ∞` with
-   `p⁻¹ + q⁻¹ = 1 + r⁻¹`.
+   `p⁻¹ + q⁻¹ = 1 + r⁻¹` (plus the general σ-finite abelian group version on `(G, μ_G)`).
 2. Minkowski's integral inequality for `1 ≤ p ≤ ∞` on σ-finite measure spaces `(X, μ)` and `(Y, ν)`.
 3. Two-sided Rademacher–Khintchine inequality for all `0 < p < ∞` with dimension-free constants
    `0 < A_p ≤ B_p`. -/
@@ -830,9 +830,16 @@ theorem thm_young_minkowski_khintchine
         A * (∑ k : Fin N, ‖a k‖ ^ 2) ^ ((1 : ℝ) / 2) ≤
           (rademacherAvg (fun ε => ‖rademacherSum a ε‖ ^ p)) ^ (1 / p) ∧
         (rademacherAvg (fun ε => ‖rademacherSum a ε‖ ^ p)) ^ (1 / p) ≤
-          B * (∑ k : Fin N, ‖a k‖ ^ 2) ^ ((1 : ℝ) / 2)) :=
+          B * (∑ k : Fin N, ‖a k‖ ^ 2) ^ ((1 : ℝ) / 2)) ∧
+    (∀ {G : Type*} [AddCommGroup G] [MeasurableSpace G] [MeasurableAdd₂ G] [MeasurableNeg G]
+      (μ_G : Measure G) [SigmaFinite μ_G] [μ_G.IsAddLeftInvariant] [μ_G.IsNegInvariant]
+      {p q r : ℝ≥0∞}, 1 ≤ p → 1 ≤ q → 1 ≤ r → p⁻¹ + q⁻¹ = 1 + r⁻¹ →
+      ∀ (K f : G → ℂ),
+        eLpNorm (groupConv μ_G K f) r μ_G ≤ eLpNorm K p μ_G * eLpNorm f q μ_G) :=
   ⟨fun _ {_ _ _} hp hq hr hpqr K f => torusYoung_eLpNorm hp hq hr hpqr K f,
    fun {_} hp {_} hF => minkowski_integral_le hp hF,
-   fun {_} hp => khintchine_inequality hp⟩
+   fun {_} hp => khintchine_inequality hp,
+   by intro G _ _ _ _ μ_G _ _ _ p q r hp hq hr hpqr K f
+      exact groupConv_eLpNorm_le μ_G hp hq hr hpqr K f⟩
 
 end BotgeAnalysis3Lean.Core
