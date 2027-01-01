@@ -179,10 +179,12 @@ documented `.editorconfig`/`<NoWarn>` entry recorded in
   (`--paranoid` optional) ([guide](analysis/README.md), [rules](analysis/AGENTS.md),
   [spec](analysis/docs/botge-analysis.tex)).
 - `analysis2/` & `analysis2/proofs/`: pure-abstraction Lean 4/Mathlib formalization of modern
-  Hodge–Dirac theory, Hilbert complexes, and de Rham cohomology on `𝕋ⁿ` (no command, no sidecar, no
-  Rust crate, no numerical certificates), run via `botge-dev proofs analysis2` (`--paranoid`
-  optional) ([guide](analysis2/README.md), [rules](analysis2/AGENTS.md),
-  [spec](analysis2/docs/botge-analysis2.tex)).
+  Hodge–Dirac theory, Hilbert complexes, de Rham and curved Kähler Hodge theory (including
+  Hodge–Riemann bilinear relations), and Part V frontiers (Bochner flatness rigidity, Hodge heat
+  semigroup/McKean–Singer, Witten deformation/twisted `U(1)` Hodge, and AKM bisectorial/periodic
+  Kato square root) on `𝕋ⁿ` (no command, no sidecar, no Rust crate, no numerical certificates), run
+  via `botge-dev proofs analysis2` (`--paranoid` optional) ([guide](analysis2/README.md),
+  [rules](analysis2/AGENTS.md), [spec](analysis2/docs/botge-analysis2.tex)).
 - `analysis3/` & `analysis3/proofs/`: pure-abstraction Lean 4/Mathlib formalization of modern
   harmonic analysis, Littlewood–Paley theory, Besov and Triebel–Lizorkin spaces, and Bony
   paradifferential calculus on `𝕋ⁿ` (no command, no sidecar, no Rust crate, no numerical
