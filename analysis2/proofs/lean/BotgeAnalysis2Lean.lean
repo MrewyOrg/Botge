@@ -63,6 +63,9 @@ public import BotgeAnalysis2Lean.Kahler.CurvedKahler
 public import BotgeAnalysis2Lean.Kahler.HodgeRiemannPointwise
 public import BotgeAnalysis2Lean.Kahler.HodgeRiemannSmooth
 public import BotgeAnalysis2Lean.Kahler.HodgeRiemann
+public import BotgeAnalysis2Lean.Frontiers.LeviCivita
+public import BotgeAnalysis2Lean.Frontiers.BochnerWeitzenbock
+public import BotgeAnalysis2Lean.Frontiers.BochnerRigidity
 public import BotgeAnalysis2Lean.Paper
 
 /-!
