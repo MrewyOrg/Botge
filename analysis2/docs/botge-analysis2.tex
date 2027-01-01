@@ -279,8 +279,34 @@ and the Hodge Laplacian \( \Delta = D^2 \). Then:
         satisfies \( \norm{R_t} \le 1 \), and for \( t \neq 0 \) and all \( f \in E \),
         \( \norm{t D R_t f} \le \frac{1}{2} \norm{f} \).
   \item \( \Delta = D^2 \) is self-adjoint and non-negative: \( \ip{\Delta u}{u} \ge 0 \).
+  \item \emph{Universal compactness-free quadratic estimate}: for every
+        \( u \in {(\ker D)}^\perp \), without any compactness assumption,
+        \[
+          \int_0^\infty \norm{t D {(I + t^2 D^2)}^{-1} u}^2 \, \frac{dt}{t}
+          = \frac{1}{2} \norm{u}^2.
+        \]
+  \item \emph{\( \Z/2 \)-grading parity involution}: when \( E = \bigoplus_{k=0}^n W_k \)
+        comes from a graded Hilbert complex, the degreewise parity operator
+        \( \gamma = \bigoplus_{k=0}^n {(-1)}^k I_{W_k} \) satisfies \( \gamma^2 = I \),
+        \( \gamma^{*} = \gamma \), \( \gamma D = -D \gamma \), \( [\gamma, \Delta] = 0 \),
+        and \( [\gamma, R_t] = 0 \).
 \end{enumerate}
 \end{theorem}
+
+\begin{proof}[Proof outline]
+Density of \( \dom(D) \) and nilpotency give symmetry and the Pythagorean norm identity;
+projecting onto \( {(\ker T)}^\perp \) and \( {(\ker T^{*})}^\perp \) proves
+\( D^{*} = D \). Lax\textendash{}Milgram on \( G(D) \) constructs \( R_t \) with
+\( \norm{R_t} \le 1 \) and \( \norm{t D R_t} \le 1/2 \), and yields self-adjointness of
+\( \Delta = D^2 \). Differentiating the resolvent identity
+\( \ip{R_s u}{u} - \ip{R_t u}{u} = (t^2 - s^2)\ip{D R_s u}{D R_t u} \) gives
+\( \frac{d}{dt}\ip{R_t u}{u} = -(2/t)\norm{t D R_t u}^2 \); integrating on
+\( [\varepsilon, R] \) and taking strong limits \( R_\varepsilon u \to u \) and
+\( R_R u \to 0 \) on \( {(\ker D)}^\perp \) proves the universal quadratic estimate
+(\texttt{Core.HodgeDiracQuadratic}). Since \( T \) raises degree by~\( 1 \) and
+\( T^{*} \) lowers degree by~\( 1 \), \( \gamma \) anticommutes with \( D \) and
+commutes with \( \Delta \) and \( R_t \).
+\end{proof}
 
 \begin{theorem}[Spectral Functional Calculus and Quadratic Estimate]\label{thm:hodge-dirac-spectral}
 Under the hypotheses of~\Cref{thm:hodge-dirac-selfadjoint}, assume additionally that the
@@ -331,6 +357,17 @@ and \( \norm{y - \pi_{m,1} y} \to 0 \) for all \( y \in W_1 \), and let
         \( \dim \mathfrak{H}_m = \dim \mathfrak{H} \) for all \( m \ge N \).
   \item \emph{Spurious-free eigenvalue convergence}: if \( \mu_m \) is an eigenvalue of
         \( K_m \) with \( \mu_m \to \mu \neq 0 \), then \( \mu \) is an eigenvalue of \( K \).
+  \item \emph{Genuine discrete mixed operator and two-sided spectral completeness}: let
+        \( T_C \colon W_1 \to W_1 \) (\( f \mapsto u \)) and \( T_{S_m} \colon W_1 \to W_1 \)
+        (\( f \mapsto u_m \)) be the continuous and discrete mixed Hodge\textendash{}Laplace
+        solution operators. Each \( T_{S_m} \) is symmetric and positive semidefinite with
+        \( T_{S_m}|_{S_{m,1}^\perp} = 0 \). Under two-adjacent-degree compactness,
+        \( \norm{T_C - T_{S_m}} \to 0 \). Moreover, whenever a compact symmetric operator
+        \( K \) is approximated in operator norm by symmetric operators \( K_m \) leaving a
+        finite-dimensional subspace invariant and vanishing on its orthogonal complement, no
+        eigenvalues are missed: every nonzero eigenvalue \( \mu \) of \( K \) admits
+        eigenvalues \( \mu_m \) of \( K_m \) with \( \abs{\mu - \mu_m} \le \norm{K - K_m} \)
+        for all sufficiently large \( m \).
 \end{enumerate}
 \end{theorem}
 
@@ -342,7 +379,10 @@ stability theorem (\Cref{thm:mixed-hodge}) into quasi-optimal error control for
 compactness of \( K \) rules out escaping normalized sequences in \( S_{m,1} \cap \mathfrak{H}_m^\perp \),
 yielding a uniform discrete Poincar\'e\textendash{}Friedrichs constant, stabilization of
 \( \dim \mathfrak{H}_m = \dim \mathfrak{H} \) for large \( m \), and spectral convergence without
-spurious nonzero limit points.
+spurious nonzero limit points. Two-adjacent-degree compactness gives
+\( \norm{T_C - T_{S_m}} \to 0 \) via weak sequential compactness and the continuous Hodge
+splitting, while finite-dimensional restriction yields the two-sided eigenvalue bound
+\( \abs{\mu - \mu_m} \le \norm{K - K_m} \) (\texttt{Core.FEECSpectral}).
 \end{proof}
 
 \section{Discrete Hodge Theory and the Discrete \texorpdfstring{\( n \)}{n}-Torus}
@@ -390,6 +430,12 @@ positive-definite inner-product weights on \( K \). Then:
         \[
           \sum_{k=0}^n {(-1)}^k \dim C^k(K) = \sum_{k=0}^n {(-1)}^k \dim \mathfrak{H}^k(K).
         \]
+  \item \emph{Discrete McKean\textendash{}Singer supertrace}: for every \( t \in \R \),
+        with discrete Hodge heat operator \( e^{-t\Delta_k} \) on \( C^k(K) \),
+        \[
+          \sum_{k=0}^n {(-1)}^k \operatorname{Tr}\bigl(e^{-t\Delta_k}\bigr)
+          = \sum_{k=0}^n {(-1)}^k \dim \mathfrak{H}^k(K).
+        \]
 \end{enumerate}
 \end{theorem}
 
@@ -400,6 +446,10 @@ via~\Cref{thm:discrete-hodge}. Since the algebraic cohomology \( \mathrm{H}^k(K)
 does not depend on the inner product, reweighting leaves \( \dim \mathfrak{H}^k(K_W) = \dim \mathfrak{H}^k(K) \)
 unchanged. Applying rank\textendash{}nullity to each \( d_k \) telescopes the alternating sum
 \( \sum_{k=0}^n {(-1)}^k \dim C^k(K) \) into \( \sum_{k=0}^n {(-1)}^k \dim \mathfrak{H}^k(K) \).
+Because \( \Delta_k^{\downarrow} \Delta_k^{\uparrow} = 0 \), the matrix exponential splits as
+\( e^{-t\Delta_k} - I = (e^{-t\Delta_k^{\downarrow}} - I) + (e^{-t\Delta_k^{\uparrow}} - I) \);
+trace cyclicity \( \operatorname{Tr}({(d_k d_k^{*})}^m) = \operatorname{Tr}({(d_k^{*} d_k)}^m) \)
+telescopes all \( t \)-dependent terms to zero, leaving the Euler characteristic.
 \end{proof}
 
 \begin{theorem}[Discrete \( n \)-Torus Hodge Spectrum]\label{thm:discrete-torus}
@@ -419,6 +469,13 @@ Then:
   \item The discrete Betti numbers are \( \dim \mathfrak{H}^k(K_{n,N}) = \binom{n}{k} \), and
         for every \( n \ge 1 \) the Euler characteristic vanishes:
         \( \chi(\Z_N^n) = \sum_{k=0}^n {(-1)}^k \dim \mathfrak{H}^k = \sum_{k=0}^n {(-1)}^k \dim C^k = 0 \).
+  \item \emph{Dual-lattice isometric Hodge star and discrete Poincar\'e duality}: the shifted
+        cubical Hodge star \( \star \colon C^k(\Z_N^n) \to C^{n-k}(\Z_N^n) \) (complementing
+        each \( k \)-mask, shifting masked coordinates by~\( -1 \), with orientation sign)
+        is a linear isometry satisfying \( \star d_k = {(-1)}^{k+1} d_{n-k-1}^{*} \star \)
+        and \( \star \Delta_k = \Delta_{n-k} \star \), inducing an isometric discrete
+        Poincar\'e duality \( \mathfrak{H}^k(K_{n,N}) \cong \mathfrak{H}^{n-k}(K_{n,N}) \)
+        and Betti symmetry \( \dim \mathfrak{H}^k = \dim \mathfrak{H}^{n-k} \).
 \end{enumerate}
 \end{theorem}
 
@@ -430,7 +487,9 @@ second difference to \( 4 \sin^2(\pi m_j / N) \), yielding the exact spectrum
 \( \{\lambda_N(m) : m \in \Z_N^n\} \). Because \( \lambda_N(m) = 0 \) if and only if
 \( m = 0 \), the harmonic space consists of constant \( k \)-cochains of dimension
 \( \binom{n}{k} \), and the binomial theorem yields \( \chi(\Z_N^n) = {(1 - 1)}^n = 0 \) for
-\( n \ge 1 \).
+\( n \ge 1 \). On the shifted dual lattice, orientation-sign intertwining gives
+\( \star d_k = {(-1)}^{k+1} d_{n-k-1}^{*} \star \), Laplacian commutation, and isometric
+harmonic duality (\texttt{Discrete.DiscretePoincare}).
 \end{proof}
 
 \section{Flat Torus Exterior Calculus, Sobolev Theory, and DFT Bridge}
@@ -532,6 +591,16 @@ isometrically. Therefore:
         resolvent and satisfies all conclusions of~\Cref{thm:hodge-dirac-spectral}
         (discrete eigenbasis, bounded functional calculus, domain identity, and exact
         quadratic estimate).
+  \item \emph{Stokes' theorem, de~Rham cup-product ring, and canonical Poincar\'e duality}:
+        with canonical orientation integral
+        \( \int_{\T^n} \omega = \operatorname{Re}\widehat{\omega_{\mathrm{top}}}(0) \) on
+        smooth \( n \)-forms, Stokes' theorem holds (\( \int_{\T^n} d\eta = 0 \) for
+        \( n \ge 1 \)); the exterior wedge product induces a graded-commutative, associative
+        cup product on \( H^{*}_{\mathrm{dR}}(\T^n) \) making
+        \( H^{*}_{\mathrm{dR}}(\T^n) \cong \Lambda^{*}(\R^n) \) a graded algebra isomorphism;
+        and the pairing \( ([\alpha], [\beta]) \mapsto \int_{\T^n} \alpha \wedge \beta \)
+        induces canonical metric-independent Poincar\'e duality
+        \( H^k_{\mathrm{dR}}(\T^n) \cong {(H^{n-k}_{\mathrm{dR}}(\T^n))}^{*} \).
 \end{enumerate}
 \end{theorem}
 
@@ -545,7 +614,10 @@ and~\ref{thm:hodge-dirac-spectral} for the flat Hodge\textendash{}Dirac operator
 Since \( \Delta_0 \) vanishes solely at mode \( m = 0 \), harmonic forms are precisely the
 constant forms \( \Lambda^k(\R^n) \), yielding \( \dim \mathfrak{H}^k(\T^n) = \binom{n}{k} \),
 \( \chi(\T^n) = 0 \) for \( n \ge 1 \), and isometric Hodge-star duality. Finally, \( G \)
-maps \( \bigcap_s H^s \) into itself, proving the exact smooth decomposition.
+maps \( \bigcap_s H^s \) into itself, proving the exact smooth decomposition. Vanishing of
+zero-mode Fourier coefficients of derivatives proves Stokes' theorem, lifting the graded
+Leibniz rule yields the cup-product ring isomorphism, and non-degeneracy of the exterior
+wedge pairing establishes canonical Poincar\'e duality (\texttt{Flat.DeRhamRing}).
 \end{proof}
 
 To connect Part~I and Part~II quantitatively, we rescale the discrete eigenvalue
@@ -656,7 +728,7 @@ regularity tiers (\Cref{fig:reg-ladder}).
 ]
   \node[tier] (tA) {\textbf{Tier~A \textemdash{} Rough \( L^\infty \) metrics} (0 derivatives, Thm~\ref{thm:rough-curved-hodge-dirac})\\
     Closed ranges, \( L^2_g \) Hodge decomposition, mixed well-posedness, Betti numbers \( \binom{n}{k} \),\\
-    curved Poincar\'e duality \( \mathfrak{H}^k_g \cong \mathfrak{H}^{n-k}_g \), self-adjointness of \( D_g \).};
+    curved Poincar\'e duality \( \mathfrak{H}^k_g \cong \mathfrak{H}^{n-k}_g \), self-adjointness of \( D_g \), \& quadratic estimate.};
   \node[tier, below=of tA] (tB) {\textbf{Tier~B \textemdash{} Lipschitz \( W^{1,\infty} \) metrics} (1 weak derivative, Thms~\ref{thm:lipschitz-garding-gaffney-spectrum}\textendash{}\ref{thm:curved-feec-fourier-galerkin})\\
     Friedrichs mollification, G\r{a}rding \& Gaffney inequalities, \( V_{g,k} \cong H^1 \), compact resolvent,\\
     discrete \( D_g \) spectrum \& quadratic estimate, curved Fourier\textendash{}Galerkin FEEC.};
@@ -689,7 +761,13 @@ derivatives assumed):
   \item The curved Hodge star induces an isometric Poincar\'e duality
         \( \star_g \colon \mathfrak{H}^k_g \cong \mathfrak{H}^{n-k}_g \) with zero derivatives on \( g \).
   \item The curved Hodge\textendash{}Dirac operator \( D_g = d_g + d_g^{*} \) is self-adjoint on
-        \( \bigoplus_{k=0}^n L^2_g(\T^n; \Lambda^k) \).
+        \( \bigoplus_{k=0}^n L^2_g(\T^n; \Lambda^k) \) and satisfies the exact universal
+        McIntosh quadratic estimate
+        \[
+          \int_0^\infty \norm{t D_g {(I + t^2 D_g^2)}^{-1} u}_{L^2_g}^2\,\frac{dt}{t}
+          = \frac{1}{2}\norm{u}_{L^2_g}^2
+        \]
+        for every \( u \in {(\ker D_g)}^\perp \), with zero derivatives on~\( g \).
 \end{enumerate}
 \end{theorem}
 
@@ -699,7 +777,8 @@ defined operators, closedness of ranges and the cohomology isomorphism follow di
 Theorem~\ref{thm:flat-hodge-dirac-cohomology}. The compound matrix identity
 \( M_{n-k} \star M_k = \star \) ensures \( \star_g \) is an \( L^2_g \)-isometry intertwining
 \( \ker d \) and \( \ker d_g^{*} \), establishing duality without differentiating \( g \).
-Self-adjointness of \( D_g \) follows immediately from~\Cref{thm:hodge-dirac-selfadjoint}.
+Self-adjointness and the compactness-free universal quadratic estimate of \( D_g \) follow
+immediately from~\Cref{thm:hodge-dirac-selfadjoint} (\texttt{Core.HodgeDiracQuadratic}).
 \end{proof}
 
 \subsection{Tier~B\texorpdfstring{\@:}{:} Lipschitz \texorpdfstring{\( W^{1,\infty} \)}{W1,infinity} Metrics and Curved FEEC}
@@ -744,7 +823,9 @@ Theorems~\ref{thm:hilbert-complex-compact} and~\ref{thm:hodge-dirac-spectral}.
 Let \( g \) be a Lipschitz metric and \( k \in \{0, \dots, n\} \). Let \( S_N \) be the
 finite-dimensional Fourier\textendash{}Galerkin subcomplex obtained by truncating frequencies to the box
 \( \abs{m_j} \le N \), with curved Galerkin resolvent
-\( K_N \colon L^2_g \to L^2_g \) approximating \( K = {(I + \Delta_{g,k})}^{-1} \). Then:
+\( K_N \colon L^2_g \to L^2_g \) approximating \( K = {(I + \Delta_{g,k})}^{-1} \), and let
+\( T_{g,k} \) and \( T_{g,k,N} \) be the continuous and genuine discrete mixed
+Hodge\textendash{}Laplace solution operators on \( L^2_g \) and \( S_N \). Then:
 \begin{enumerate}
   \item Each \( K_N \) is symmetric and \( \norm{K - K_N}_{L^2_g \to L^2_g} \to 0 \) as
         \( N \to \infty \).
@@ -754,6 +835,12 @@ finite-dimensional Fourier\textendash{}Galerkin subcomplex obtained by truncatin
         \( \dim \mathfrak{H}_{g,N}^k = \binom{n}{k} \) for all \( N \ge N_0 \).
   \item Every nonzero limit point \( \mu \neq 0 \) of eigenvalues \( \mu_N \) of \( K_N \)
         is an eigenvalue of \( K = {(I + \Delta_{g,k})}^{-1} \) (no spectral pollution).
+  \item \emph{Genuine discrete mixed convergence and two-sided spectral completeness}: each
+        \( T_{g,k,N} \) is symmetric, \( \norm{T_{g,k} - T_{g,k,N}}_{L^2_g \to L^2_g} \to 0 \)
+        as \( N \to \infty \), and every nonzero eigenvalue \( \mu \) of \( T_{g,k} \) admits
+        eigenvalues \( \mu_N \) of \( T_{g,k,N} \) obeying
+        \( \abs{\mu - \mu_N} \le \norm{T_{g,k} - T_{g,k,N}} \) for all sufficiently large
+        \( N \) (no missed eigenvalues).
 \end{enumerate}
 \end{theorem}
 
@@ -766,7 +853,9 @@ of the inclusion \( V_{g,k} \hookrightarrow L^2_g \) (\Cref{thm:lipschitz-gardin
 upgrades pointwise convergence to operator-norm convergence \( \norm{K - K_N}_{L^2_g \to L^2_g} \to 0 \),
 at which point~\Cref{thm:feec-convergence} delivers uniform discrete Poincar\'e\textendash{}Friedrichs
 stability, exact Betti-number recovery \( \dim \mathfrak{H}_{g,N}^k = \binom{n}{k} \), and
-spurious-free eigenvalue convergence.
+spurious-free eigenvalue convergence. Combining this with compactness of the incoming
+quotient-graph embedding invokes~\Cref{thm:feec-convergence}~(5) (\texttt{Core.FEECSpectral})
+for \( \norm{T_{g,k} - T_{g,k,N}} \to 0 \) and two-sided spectral completeness.
 \end{proof}
 
 \subsection{Tier~C\texorpdfstring{\@:}{:} Smooth \texorpdfstring{\( C^\infty \)}{C-infinity} Metrics and Smooth Curved Hodge Theorem}
@@ -808,7 +897,10 @@ Let \( g \) be a uniformly elliptic \( \Z^n \)-periodic \( C^\infty \) Riemannia
   \item \emph{Smooth de~Rham isomorphism and duality}:
         \( \mathfrak{H}^k_{g,\infty} \cong H_{\mathrm{dR}}^k(\T^n) \),
         \( \dim \mathfrak{H}^k_{g,\infty} = \binom{n}{k} \), \( \chi_{g,\infty} = 0 \) for
-        \( n \ge 1 \), and \( \mathfrak{H}^k_{g,\infty} \cong \mathfrak{H}^{n-k}_{g,\infty} \).
+        \( n \ge 1 \), isometric Hodge-star duality
+        \( \mathfrak{H}^k_{g,\infty} \cong \mathfrak{H}^{n-k}_{g,\infty} \), and canonical
+        metric-independent wedge-integral Poincar\'e duality
+        \( \mathfrak{H}^k_{g,\infty} \cong {(\mathfrak{H}^{n-k}_{g,\infty})}^{*} \).
 \end{enumerate}
 \end{theorem}
 
@@ -826,7 +918,10 @@ Theorems~\ref{thm:mixed-hodge} and~\ref{thm:rough-curved-hodge-dirac} give a uni
 solution \( (\sigma, u, p) \) with \( \Delta_{g,k} u = \omega - p \); lifting \( p \) and \( u \)
 constructs \( P_{\mathfrak{H},g} \) and \( G_{g,k} \) with the unique \( L^2_g \)-orthogonal
 decomposition. For closed \( \omega \), orthogonality kills \( d_g^{*} d G_{g,k}\omega \),
-giving \( \mathfrak{H}^k_{g,\infty} \cong H_{\mathrm{dR}}^k(\T^n) \).
+giving \( \mathfrak{H}^k_{g,\infty} \cong H_{\mathrm{dR}}^k(\T^n) \), and transporting the
+canonical wedge-integral duality of~\Cref{thm:flat-hodge-dirac-cohomology}
+(\texttt{Flat.DeRhamRing}) gives
+\( \mathfrak{H}^k_{g,\infty} \cong {(\mathfrak{H}^{n-k}_{g,\infty})}^{*} \).
 \end{proof}
 
 \section{Complex and K\"ahler Hodge Theory on the Complex Torus}
