@@ -5,6 +5,7 @@ Authors: Mrewy
 -/
 module
 
+public import BotgeAnalysis2Lean.Core.HodgeDiracQuadratic
 public import BotgeAnalysis2Lean.Curved.MetricWeight
 public import BotgeAnalysis2Lean.Flat.FlatHodge
 public import BotgeAnalysis2Lean.Flat.SobolevMultipliers
@@ -1470,23 +1471,28 @@ theorem thm_rough_curved_hodge_dirac {n : ℕ} (g : RoughMetric n) :
         (curvedSegment g ⟨n - k.1, by omega⟩).harmonic)) ∧
     (1 ≤ n → ∑ k : Fin (n + 1),
       (-1 : ℤ) ^ (k : ℕ) * (Module.finrank ℝ (curvedSegment g k).harmonic : ℤ) = 0) ∧
-    IsSelfAdjoint (diracOp (curvedGradedComplex g).extDeriv) := by
-  refine ⟨fun k => ?_, fun hn => euler_curvedComplex g hn, ?_⟩
+    IsSelfAdjoint (diracOp (curvedGradedComplex g).extDeriv) ∧
+    (∀ u ∈ (kerSub (diracOp (curvedGradedComplex g).extDeriv))ᗮ,
+      ∫⁻ t in Set.Ioi (0 : ℝ), ENNReal.ofReal
+        (‖diracResDeriv (curvedGradedComplex g).extDeriv (curvedGradedComplex_extDeriv_dense g)
+          (curvedGradedComplex g).extDeriv_closed
+          (curvedGradedComplex g).extDeriv_nilpotent t u‖ ^ 2 / t) =
+        ENNReal.ofReal ((1 / 2 : ℝ) * ‖u‖ ^ 2)) := by
+  have hd := curvedGradedComplex_extDeriv_dense g
+  refine ⟨fun k => ?_, fun hn => euler_curvedComplex g hn,
+    diracOp_isSelfAdjoint hd (curvedGradedComplex g).extDeriv_closed
+      (curvedGradedComplex g).extDeriv_nilpotent,
+    fun u hu => diracOp_universal_quadratic hd (curvedGradedComplex g).extDeriv_closed
+      (curvedGradedComplex g).extDeriv_nilpotent hu⟩
   · obtain ⟨hc0, hc1⟩ := curvedSegment_closed_ranges g k
     have h01a := (curvedSegment g k).thm_closed_range_hodge hc0 hc1
-    have h02 := (curvedSegment g k).thm_mixed_hodge_well_posed hc0 hc1
     obtain ⟨ec⟩ := h01a.2.2.2.1
     have hflat := (thm_flat_hodge_dirac_cohomology n).1 k
-    obtain ⟨edR⟩ := hflat.2.2.2.2.2.2.1
-    obtain ⟨ef⟩ := hflat.2.2.2.2.2.2.2.1
+    obtain ⟨edR⟩ := hflat.2.2.2.2.2.2.1; obtain ⟨ef⟩ := hflat.2.2.2.2.2.2.2.1
     obtain ⟨ee⟩ := hflat.2.2.2.2.2.2.2.2.1
-    exact ⟨hc0, hc1, h02,
-      ⟨edR.trans (curvedCohomologyEquivFlat g k).symm⟩,
-      ⟨ec.symm⟩,
+    exact ⟨hc0, hc1, (curvedSegment g k).thm_mixed_hodge_well_posed hc0 hc1,
+      ⟨edR.trans (curvedCohomologyEquivFlat g k).symm⟩, ⟨ec.symm⟩,
       ⟨ec.trans ((curvedCohomologyEquivFlat g k).trans (ef.trans ee.toLinearEquiv))⟩,
-      finrank_curvedHarmonic g k,
-      ⟨curvedHarmonicStar g k⟩⟩
-  · exact diracOp_isSelfAdjoint (curvedGradedComplex_extDeriv_dense g)
-      (curvedGradedComplex g).extDeriv_closed (curvedGradedComplex g).extDeriv_nilpotent
+      finrank_curvedHarmonic g k, ⟨curvedHarmonicStar g k⟩⟩
 
 end BotgeAnalysis2Lean.Curved

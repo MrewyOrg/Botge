@@ -6,6 +6,7 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysis2Lean.Curved.SmoothLaplacianReg
+public import BotgeAnalysis2Lean.Flat.DeRhamRing
 
 /-!
 # Tier C (Part 2b): Smooth curved Hodge theorem (Theorem 3.4)
@@ -859,7 +860,9 @@ theorem thm_smooth_curved_hodge {n : ℕ} (g : SmoothMetric n) :
             h'.1 = h ∧ smoothDIn n k α' = a ∧ curvedSmoothCodiffAll g k.1 β' = b)) ∧
       Nonempty (curvedSmoothHarmonic g k ≃ₗ[ℝ] SmoothDeRham n k) ∧
       Module.finrank ℝ (curvedSmoothHarmonic g k) = n.choose k.1 ∧
-      Nonempty (curvedSmoothHarmonic g k ≃ₗ[ℝ] curvedSmoothHarmonic g ⟨n - k.1, by omega⟩)) ∧
+      Nonempty (curvedSmoothHarmonic g k ≃ₗ[ℝ] curvedSmoothHarmonic g ⟨n - k.1, by omega⟩) ∧
+      Nonempty (curvedSmoothHarmonic g k ≃ₗ[ℝ]
+        Module.Dual ℝ (curvedSmoothHarmonic g ⟨n - k.1, by omega⟩))) ∧
     (1 ≤ n → ∑ k : Fin (n + 1),
       (-1 : ℤ) ^ (k : ℕ) * (Module.finrank ℝ (curvedSmoothHarmonic g k) : ℤ) = 0) :=
   ⟨fun m => curved_firstOrder_bootstrap_zero g m,
@@ -870,7 +873,10 @@ theorem thm_smooth_curved_hodge {n : ℕ} (g : SmoothMetric n) :
       fun ω => curvedSmoothHodge_decomp g k ω,
       ⟨curvedSmoothHarmonicEquivDeRham g k⟩,
       finrank_curvedSmoothHarmonic g k,
-      ⟨curvedSmoothHarmonicStar g k⟩⟩,
+      ⟨curvedSmoothHarmonicStar g k⟩,
+      ⟨(curvedSmoothHarmonicEquivDeRham g k).trans
+        ((deRhamPoincareEquiv n k).trans
+          (curvedSmoothHarmonicEquivDeRham g ⟨n - k.1, by omega⟩).dualMap)⟩⟩,
     fun hn => euler_curvedSmoothComplex g hn⟩
 
 end BotgeAnalysis2Lean.Curved

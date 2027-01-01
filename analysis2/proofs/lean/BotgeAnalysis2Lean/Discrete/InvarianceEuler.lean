@@ -6,9 +6,11 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysis2Lean.Discrete.WeightedComplex
+public import Mathlib.Analysis.Normed.Algebra.Exponential
+public import Mathlib.LinearAlgebra.Trace
 
 /-!
-# Cochain-homotopy invariance, metric invariance, and Euler–Poincaré (Theorem 1.2)
+# Cochain-homotopy invariance, metric invariance, Euler–Poincaré, and discrete McKean–Singer
 
 For finite-dimensional real cochain complexes `K L : FiniteCochainComplex n`:
 
@@ -19,6 +21,8 @@ For finite-dimensional real cochain complexes `K L : FiniteCochainComplex n`:
   (`finrank_harmonic_reweight`).
 * `euler_poincare`: alternating-sum telescoping identity
   `∑ (-1)^k dim C^k = ∑ (-1)^k dim H^k`.
+* `discreteHeatOp` and `discrete_mckean_singer`: exact discrete McKean–Singer supertrace
+  `∑ (-1)^k Tr(exp(-t Δ_k)) = ∑ (-1)^k dim H^k` for all `t : ℝ`.
 * `thm_discrete_invariance_and_euler_poincare` (Theorem 1.2).
 -/
 
@@ -398,8 +402,257 @@ theorem euler_poincare (K : FiniteCochainComplex n) :
     rw [pow_succ]; ring
   rw [hsum, htele, add_zero]
 
-/-- **Theorem 1.2** (Cochain-homotopy invariance, metric-weight invariance, and Euler–Poincaré):
-bundles all three topological invariants for finite-dimensional real cochain complexes. -/
+/-! ### Discrete heat operator and McKean–Singer supertrace identity -/
+
+/-- Discrete Hodge heat operator `e^{-t Δ_k} : K.C k →L[ℝ] K.C k` on a finite-dimensional
+cochain complex. -/
+def discreteHeatOp (K : FiniteCochainComplex n) (k : Fin (n + 1)) (t : ℝ) :
+    K.C k →L[ℝ] K.C k :=
+  NormedSpace.exp ((-t) • K.laplacian k)
+
+/-- Trace of a bounded operator on a finite-dimensional real normed space. -/
+def clmTrace {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (T : E →L[ℝ] E) : ℝ :=
+  LinearMap.trace ℝ E T.toLinearMap
+
+/-- Trace of a bounded operator on a finite-dimensional real normed space, as a linear map. -/
+def clmTraceLM (E : Type*) [NormedAddCommGroup E] [NormedSpace ℝ E] :
+    (E →L[ℝ] E) →ₗ[ℝ] ℝ where
+  toFun := clmTrace
+  map_add' x y := map_add (LinearMap.trace ℝ E) x.toLinearMap y.toLinearMap
+  map_smul' r x := by
+    change LinearMap.trace ℝ E (r • x.toLinearMap) = r * LinearMap.trace ℝ E x.toLinearMap
+    rw [map_smul, smul_eq_mul]
+
+private theorem clmTrace_comp_comm {E F : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F]
+    (A : E →L[ℝ] F) (B : F →L[ℝ] E) :
+    clmTrace (A.comp B) = clmTrace (B.comp A) :=
+  (LinearMap.trace_comp_comm' A.toLinearMap B.toLinearMap).symm
+
+private theorem clmTrace_pow_comp_comm {E F : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F]
+    (A : E →L[ℝ] F) (B : F →L[ℝ] E) :
+    ∀ m : ℕ, 1 ≤ m → clmTrace ((A.comp B) ^ m) = clmTrace ((B.comp A) ^ m)
+  | 0, hm => by omega
+  | 1, _ => by simpa only [pow_one] using clmTrace_comp_comm A B
+  | m + 2, _ => by
+    have hL : (A.comp B) ^ (m + 2) = A.comp (B.comp ((A.comp B) ^ (m + 1))) := by
+      rw [pow_succ']; rfl
+    have hR : (B.comp A) ^ (m + 2) = (B.comp ((A.comp B) ^ (m + 1))).comp A := by
+      have hmid : ∀ k : ℕ, B.comp ((A.comp B) ^ k) = ((B.comp A) ^ k).comp B := fun k => by
+        induction k with
+        | zero =>
+          ext x; rfl
+        | succ k ih =>
+          calc B.comp ((A.comp B) ^ (k + 1))
+              = (B.comp ((A.comp B) ^ k)).comp (A.comp B) := by rw [pow_succ]; rfl
+            _ = (((B.comp A) ^ k).comp B).comp (A.comp B) := by rw [ih]
+            _ = ((B.comp A) ^ (k + 1)).comp B := by rw [pow_succ]; rfl
+      rw [hmid (m + 1), pow_succ]; rfl
+    rw [hL, hR]
+    exact clmTrace_comp_comm A (B.comp ((A.comp B) ^ (m + 1)))
+
+private theorem clmTrace_exp_hasSum {G : Type*} [NormedAddCommGroup G] [NormedSpace ℝ G]
+    [FiniteDimensional ℝ G] (T : G →L[ℝ] G) (t : ℝ) :
+    HasSum (fun m : ℕ => ((-t) ^ m / (m.factorial : ℝ)) * clmTrace (T ^ m))
+      (clmTrace (NormedSpace.exp ((-t) • T))) := by
+  let _ : NormedAlgebra ℚ (G →L[ℝ] G) := NormedAlgebra.restrictScalars ℚ ℝ (G →L[ℝ] G)
+  have htr_c : Continuous (clmTraceLM G) := (clmTraceLM G).continuous_of_finiteDimensional
+  have h1 := NormedSpace.expSeries_hasSum_exp (𝕂 := ℝ) (𝔸 := G →L[ℝ] G) ((-t) • T)
+  have h2 : HasSum (fun m : ℕ => clmTraceLM G (NormedSpace.expSeries ℝ (G →L[ℝ] G) m
+      (fun _ => (-t) • T))) (clmTraceLM G (NormedSpace.exp ((-t) • T))) :=
+    h1.map (clmTraceLM G).toAddMonoidHom htr_c
+  refine h2.congr_fun fun m => ?_
+  rw [NormedSpace.expSeries_apply_eq, smul_pow, smul_smul, map_smul, smul_eq_mul, div_eq_inv_mul]
+  rfl
+
+private theorem clmTrace_exp_comp_sub_finrank {E F : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F]
+    (A : E →L[ℝ] F) (B : F →L[ℝ] E) (t : ℝ) :
+    clmTrace (NormedSpace.exp ((-t) • A.comp B)) - (Module.finrank ℝ F : ℝ) =
+      clmTrace (NormedSpace.exp ((-t) • B.comp A)) - (Module.finrank ℝ E : ℝ) := by
+  have hF := clmTrace_exp_hasSum (A.comp B) t
+  have hE := clmTrace_exp_hasSum (B.comp A) t
+  have htailF : HasSum
+      (fun m : ℕ => ((-t) ^ (m + 1) / ((m + 1).factorial : ℝ)) * clmTrace ((A.comp B) ^ (m + 1)))
+      (clmTrace (NormedSpace.exp ((-t) • A.comp B)) - (Module.finrank ℝ F : ℝ)) := by
+    have h0 : ((-t) ^ 0 / ((0 : ℕ).factorial : ℝ)) * clmTrace ((A.comp B) ^ 0) =
+        (Module.finrank ℝ F : ℝ) := by
+      simp only [pow_zero, Nat.factorial_zero, Nat.cast_one, div_one, one_mul]
+      exact LinearMap.trace_id ℝ F
+    have hs := (hasSum_nat_add_iff' 1).mpr hF
+    rw [Finset.sum_range_one, h0] at hs
+    exact hs
+  have htailE : HasSum
+      (fun m : ℕ => ((-t) ^ (m + 1) / ((m + 1).factorial : ℝ)) * clmTrace ((B.comp A) ^ (m + 1)))
+      (clmTrace (NormedSpace.exp ((-t) • B.comp A)) - (Module.finrank ℝ E : ℝ)) := by
+    have h0 : ((-t) ^ 0 / ((0 : ℕ).factorial : ℝ)) * clmTrace ((B.comp A) ^ 0) =
+        (Module.finrank ℝ E : ℝ) := by
+      simp only [pow_zero, Nat.factorial_zero, Nat.cast_one, div_one, one_mul]
+      exact LinearMap.trace_id ℝ E
+    have hs := (hasSum_nat_add_iff' 1).mpr hE
+    rw [Finset.sum_range_one, h0] at hs
+    exact hs
+  have hcongr : (fun m : ℕ =>
+      ((-t) ^ (m + 1) / ((m + 1).factorial : ℝ)) * clmTrace ((A.comp B) ^ (m + 1))) =
+      (fun m : ℕ =>
+      ((-t) ^ (m + 1) / ((m + 1).factorial : ℝ)) * clmTrace ((B.comp A) ^ (m + 1))) :=
+    funext fun m => by rw [clmTrace_pow_comp_comm A B (m + 1) (Nat.succ_pos m)]
+  exact htailF.unique (hcongr ▸ htailE)
+
+private theorem exp_add_of_mul_zero {G : Type*} [NormedAddCommGroup G] [InnerProductSpace ℝ G]
+    [FiniteDimensional ℝ G] {A B : G →L[ℝ] G} (hAB : A * B = 0) (hBA : B * A = 0) :
+    NormedSpace.exp (A + B) = NormedSpace.exp A + NormedSpace.exp B - 1 := by
+  let _ : NormedAlgebra ℚ (G →L[ℝ] G) := NormedAlgebra.restrictScalars ℚ ℝ (G →L[ℝ] G)
+  have hcomm : Commute A B := by rw [Commute, SemiconjBy, hAB, hBA]
+  have h1 : (NormedSpace.exp A - 1) * (NormedSpace.exp B - 1) = 0 := by
+    have hexp_mul_zero : ∀ {X Y : G →L[ℝ] G}, X * Y = 0 →
+        (NormedSpace.exp X - 1) * Y = 0 := fun {X Y} hXY => by
+      have hs := NormedSpace.expSeries_hasSum_exp (𝕂 := ℝ) (𝔸 := G →L[ℝ] G) X
+      have hmul : HasSum (fun m : ℕ => (NormedSpace.expSeries ℝ (G →L[ℝ] G) m (fun _ => X)) * Y)
+          (NormedSpace.exp X * Y) :=
+        hs.mul_right Y
+      have htail : HasSum (fun m : ℕ =>
+          (NormedSpace.expSeries ℝ (G →L[ℝ] G) (m + 1) (fun _ => X)) * Y)
+          (NormedSpace.exp X * Y - Y) := by
+        have h := (hasSum_nat_add_iff' 1).mpr hmul
+        simpa [Finset.sum_range_one, NormedSpace.expSeries_apply_eq] using h
+      have hzero : (fun m : ℕ =>
+          (NormedSpace.expSeries ℝ (G →L[ℝ] G) (m + 1) (fun _ => X)) * Y) =
+          fun _ => 0 := funext fun m => by
+        rw [NormedSpace.expSeries_apply_eq, smul_mul_assoc, pow_succ, mul_assoc, hXY,
+          mul_zero, smul_zero]
+      have heq := htail.unique (hzero ▸ hasSum_zero)
+      rw [sub_mul, one_mul]; exact heq
+    have hA := hexp_mul_zero hAB
+    have hs := NormedSpace.expSeries_hasSum_exp (𝕂 := ℝ) (𝔸 := G →L[ℝ] G) B
+    have hmul : HasSum (fun m : ℕ =>
+        (NormedSpace.exp A - 1) * (NormedSpace.expSeries ℝ (G →L[ℝ] G) m (fun _ => B)))
+        ((NormedSpace.exp A - 1) * NormedSpace.exp B) :=
+      hs.mul_left (NormedSpace.exp A - 1)
+    have htail : HasSum (fun m : ℕ =>
+        (NormedSpace.exp A - 1) * (NormedSpace.expSeries ℝ (G →L[ℝ] G) (m + 1) (fun _ => B)))
+        ((NormedSpace.exp A - 1) * NormedSpace.exp B - (NormedSpace.exp A - 1)) := by
+      have h := (hasSum_nat_add_iff' 1).mpr hmul
+      simpa [Finset.sum_range_one, NormedSpace.expSeries_apply_eq] using h
+    have hzero : (fun m : ℕ =>
+        (NormedSpace.exp A - 1) * (NormedSpace.expSeries ℝ (G →L[ℝ] G) (m + 1) (fun _ => B))) =
+        fun _ => 0 := funext fun m => by
+      rw [NormedSpace.expSeries_apply_eq, mul_smul_comm, pow_succ', ← mul_assoc, hA,
+        zero_mul, smul_zero]
+    have heq := htail.unique (hzero ▸ hasSum_zero)
+    rwa [mul_sub, mul_one]
+  have hadd := NormedSpace.exp_add_of_commute hcomm
+  rw [hadd]
+  have heq : (NormedSpace.exp A - 1) * (NormedSpace.exp B - 1) =
+      NormedSpace.exp A * NormedSpace.exp B - (NormedSpace.exp A + NormedSpace.exp B - 1) := by
+    noncomm_ring
+  exact sub_eq_zero.mp (heq ▸ h1)
+
+/-- **Discrete McKean–Singer supertrace theorem**: for every finite-dimensional weighted
+cochain complex `K` and every `t : ℝ`,
+`∑ (-1)^k Tr(exp(-t Δ_k)) = ∑ (-1)^k dim H^k`. -/
+theorem discrete_mckean_singer (K : FiniteCochainComplex n) (t : ℝ) :
+    ∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * clmTrace (discreteHeatOp K k t) =
+      ∑ k : Fin (n + 1),
+        (-1 : ℝ) ^ (k : ℕ) * (Module.finrank ℝ (K.segment k).harmonic : ℝ) := by
+  let f : Fin (n + 1) → ℝ := fun k =>
+    clmTrace (NormedSpace.exp ((-t) • K.lapDown k)) - (Module.finrank ℝ (K.C k) : ℝ)
+  let g : Fin (n + 1) → ℝ := fun k =>
+    clmTrace (NormedSpace.exp ((-t) • K.lapUp k)) - (Module.finrank ℝ (K.C k) : ℝ)
+  have hdecomp : ∀ k : Fin (n + 1),
+      clmTrace (discreteHeatOp K k t) = (Module.finrank ℝ (K.C k) : ℝ) + (f k + g k) := fun k => by
+    have hAB : ((-t) • K.lapDown k) * ((-t) • K.lapUp k) = 0 := by
+      rw [smul_mul_smul_comm]
+      change _ • (K.lapDown k).comp (K.lapUp k) = 0
+      rw [K.lapDown_comp_lapUp k, smul_zero]
+    have hBA : ((-t) • K.lapUp k) * ((-t) • K.lapDown k) = 0 := by
+      rw [smul_mul_smul_comm]
+      change _ • (K.lapUp k).comp (K.lapDown k) = 0
+      rw [K.lapUp_comp_lapDown k, smul_zero]
+    have hexp : discreteHeatOp K k t =
+        NormedSpace.exp ((-t) • K.lapDown k) + NormedSpace.exp ((-t) • K.lapUp k) - 1 := by
+      change NormedSpace.exp ((-t) • (K.lapDown k + K.lapUp k)) = _
+      rw [smul_add, exp_add_of_mul_zero hAB hBA]
+    rw [hexp]
+    have htr : clmTrace (NormedSpace.exp ((-t) • K.lapDown k) +
+          NormedSpace.exp ((-t) • K.lapUp k) - 1) =
+        clmTrace (NormedSpace.exp ((-t) • K.lapDown k)) +
+          clmTrace (NormedSpace.exp ((-t) • K.lapUp k)) - (Module.finrank ℝ (K.C k) : ℝ) := by
+      dsimp only [clmTrace]
+      rw [show (NormedSpace.exp ((-t) • K.lapDown k) +
+            NormedSpace.exp ((-t) • K.lapUp k) - 1).toLinearMap =
+          (NormedSpace.exp ((-t) • K.lapDown k)).toLinearMap +
+            (NormedSpace.exp ((-t) • K.lapUp k)).toLinearMap - LinearMap.id from rfl,
+        map_sub, map_add, LinearMap.trace_id]
+    rw [htr]; dsimp only [f, g]; ring
+  have hf0 : f 0 = 0 := by
+    have h0 : K.lapDown 0 = 0 := by
+      ext u; change K.dIn 0 ((K.dIn 0).adjoint u) = 0
+      rw [K.dIn_zero]; rfl
+    dsimp only [f]; rw [h0, smul_zero, NormedSpace.exp_zero]
+    change LinearMap.trace ℝ (K.C 0) LinearMap.id - _ = 0
+    rw [LinearMap.trace_id, sub_self]
+  have hgL : g (Fin.last n) = 0 := by
+    have hL : K.lapUp (Fin.last n) = 0 := by
+      ext u; change (K.dOut (Fin.last n)).adjoint (K.dOut (Fin.last n) u) = 0
+      rw [K.dOut_last_apply, map_zero]
+    dsimp only [g]; rw [hL, smul_zero, NormedSpace.exp_zero]
+    change LinearMap.trace ℝ (K.C (Fin.last n)) LinearMap.id - _ = 0
+    rw [LinearMap.trace_id, sub_self]
+  have hshift : ∀ i : Fin n, f i.succ = g i.castSucc := fun i => by
+    have hL : K.lapDown i.succ = (K.d i).comp (K.d i).adjoint := rfl
+    have hR : K.lapUp i.castSucc = (K.d i).adjoint.comp (K.d i) := by
+      have hcast : ∀ (o : Option (Fin (n + 1)))
+          (ho : FiniteCochainComplex.succIdx i.castSucc = o) (hjo : o = some i.succ),
+          (K.dOutOpt i.castSucc o ho).adjoint.comp (K.dOutOpt i.castSucc o ho) =
+            (K.d i).adjoint.comp (K.d i) := by
+        rintro o ho hjo; subst hjo
+        have heq : K.dOutOpt i.castSucc (some i.succ) ho = K.d i := by
+          have h1 : ∀ (k₁ k₂ : Fin n) (hk : k₁ = k₂)
+              (hj : k₁.succ = k₂.succ),
+              (hj.symm ▸ K.d k₁ : K.C k₁.castSucc →L[ℝ] K.C k₂.succ) =
+                (hk ▸ K.d k₁ : K.C k₁.castSucc →L[ℝ] K.C k₂.succ) := by
+            rintro _ _ rfl hj; rfl
+          dsimp only [FiniteCochainComplex.dOutOpt]
+          exact h1 ⟨i.castSucc.1, i.isLt⟩ i (Fin.ext rfl) (Fin.ext rfl)
+        exact congrArg (fun T => T.adjoint.comp T) heq
+      exact hcast (FiniteCochainComplex.succIdx i.castSucc) rfl
+        (FiniteCochainComplex.succIdx_castSucc i)
+    dsimp only [f, g]
+    rw [hL, hR]
+    exact clmTrace_exp_comp_sub_finrank (K.d i) (K.d i).adjoint t
+  have htele : ∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * (f k + g k) = 0 := by
+    have hsplit : ∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * (f k + g k) =
+        (∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * f k) +
+        (∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * g k) := by
+      rw [← Finset.sum_add_distrib]
+      exact Finset.sum_congr rfl fun k _ => by ring
+    rw [hsplit, Fin.sum_univ_succ (fun k : Fin (n + 1) => (-1 : ℝ) ^ (k : ℕ) * f k),
+      Fin.sum_univ_castSucc (fun k : Fin (n + 1) => (-1 : ℝ) ^ (k : ℕ) * g k),
+      hf0, hgL, mul_zero, mul_zero, zero_add, add_zero, ← Finset.sum_add_distrib]
+    refine Finset.sum_eq_zero fun i _ => ?_
+    rw [hshift i]
+    change (-1 : ℝ) ^ (i.1 + 1) * g i.castSucc + (-1 : ℝ) ^ i.1 * g i.castSucc = 0
+    rw [pow_succ]; ring
+  have hsum : ∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * clmTrace (discreteHeatOp K k t) =
+      (∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * (Module.finrank ℝ (K.C k) : ℝ)) +
+      (∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * (f k + g k)) := by
+    rw [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [hdecomp k]; ring
+  rw [hsum, htele, add_zero]
+  have heul := congrArg (fun z : ℤ => (z : ℝ)) (euler_poincare K)
+  simpa only [Int.cast_sum, Int.cast_mul, Int.cast_pow, Int.cast_neg, Int.cast_one,
+    Int.cast_natCast] using heul
+
+/-- **Theorem 1.2** (Cochain-homotopy invariance, metric-weight invariance, Euler–Poincaré, and
+discrete McKean–Singer supertrace): bundles all four topological invariants for
+finite-dimensional real cochain complexes. -/
 theorem thm_discrete_invariance_and_euler_poincare (K L : FiniteCochainComplex n)
     (e : CochainHomotopyEquiv K L) (W : ∀ k, PosWeight (K.C k)) :
     (∀ k : Fin (n + 1),
@@ -409,10 +662,14 @@ theorem thm_discrete_invariance_and_euler_poincare (K L : FiniteCochainComplex n
       Module.finrank ℝ ((K.reweight W).segment k).harmonic =
         Module.finrank ℝ (K.segment k).harmonic) ∧
     (∑ k : Fin (n + 1), (-1 : ℤ) ^ (k : ℕ) * (Module.finrank ℝ (K.C k) : ℤ) =
-      ∑ k : Fin (n + 1), (-1 : ℤ) ^ (k : ℕ) * (Module.finrank ℝ (K.segment k).harmonic : ℤ)) :=
+      ∑ k : Fin (n + 1), (-1 : ℤ) ^ (k : ℕ) * (Module.finrank ℝ (K.segment k).harmonic : ℤ)) ∧
+    (∀ t : ℝ, ∑ k : Fin (n + 1), (-1 : ℝ) ^ (k : ℕ) * clmTrace (discreteHeatOp K k t) =
+      ∑ k : Fin (n + 1),
+        (-1 : ℝ) ^ (k : ℕ) * (Module.finrank ℝ (K.segment k).harmonic : ℝ)) :=
   ⟨fun k => ⟨⟨e.harmonicEquiv k⟩, e.finrank_harmonic_eq k⟩,
     fun k => finrank_harmonic_reweight K W k,
-    euler_poincare K⟩
+    euler_poincare K,
+    fun t => discrete_mckean_singer K t⟩
 
 end Invariance
 

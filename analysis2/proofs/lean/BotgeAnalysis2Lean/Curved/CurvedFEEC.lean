@@ -6,7 +6,7 @@ Authors: Mrewy
 module
 
 public import BotgeAnalysis2Lean.Curved.LipschitzMetric
-public import BotgeAnalysis2Lean.Core.FEEC
+public import BotgeAnalysis2Lean.Core.FEECSpectral
 
 /-!
 # Curved FEEC: Fourier–Galerkin approximation on curved Lipschitz tori (Theorem 3.3)
@@ -504,23 +504,195 @@ theorem curvedGalerkinResolvent_norm_tendsto {n : ℕ} (g : LipschitzMetric n) (
             (norm_nonneg _))
     _ = 2 * ‖(I - Q N).comp K‖ := by ring
 
-/-- **Theorem 3.3 (Curved FEEC via Fourier–Galerkin Subcomplexes)**:
-For every uniformly elliptic `ℤⁿ`-periodic Lipschitz Riemannian metric `g` and every degree `k`,
-the Fourier–Galerkin subcomplexes `curvedGalerkinSubcomplex g.toRoughMetric k N` and symmetric
-Galerkin resolvents `curvedGalerkinResolvent g.toRoughMetric k N` satisfy:
+/-- Compactness of the incoming quotient graph embedding `kerOrthDom (curvedSegment g0 k) ↪ W₀`. -/
+theorem curvedSegment_kerOrthDom_compact {n : ℕ} (g : LipschitzMetric n) (k : Fin (n + 1)) :
+    IsCompactOperator (fun x : kerOrthDom (curvedSegment g.toRoughMetric k) => x.1.val) := by
+  let g0 := g.toRoughMetric
+  rcases k with ⟨kv, hkv⟩
+  cases kv with
+  | zero =>
+    have : Subsingleton (curvedDegPred g0 ⟨0, hkv⟩) := by
+      change Subsingleton FlatZeroSpace; infer_instance
+    change IsCompactOperator (fun x : kerOrthDom (curvedSegment g0 ⟨0, hkv⟩) =>
+      (x.1.val : FlatZeroSpace))
+    have hzero : (fun x : kerOrthDom (curvedSegment g0 ⟨0, hkv⟩) =>
+        (x.1.val : FlatZeroSpace)) = 0 := funext fun _ => Subsingleton.elim _ _
+    rw [hzero]
+    exact isCompactOperator_zero
+  | succ i =>
+    let C := curvedSegment g0 ⟨i + 1, hkv⟩
+    let Cprev := curvedSegment g0 ⟨i, by omega⟩
+    obtain ⟨hc0p, h1p⟩ := curvedSegment_closed_ranges g0 ⟨i, by omega⟩
+    have hcomp_adj : ∀ y : Cprev.d₁†.domain,
+        ∃ hy : Cprev.d₁† y ∈ Cprev.d₀†.domain, Cprev.d₀† ⟨Cprev.d₁† y, hy⟩ = 0 := fun y => by
+      have hfa : ∀ z : Cprev.d₀.domain, ⟪(0 : curvedDegPred g0 ⟨i, by omega⟩), z.1⟫ =
+          ⟪Cprev.d₁† y, Cprev.d₀ z⟫ := fun z => by
+        rw [inner_zero_left]
+        have hf := LinearPMap.adjoint_isFormalAdjoint Cprev.d₁_dense y
+          ⟨Cprev.d₀ z, (Cprev.comp_zero z).1⟩
+        rw [(Cprev.comp_zero z).2, inner_zero_right] at hf
+        exact hf.symm
+      have hm := LinearPMap.mem_adjoint_domain_of_exists (Cprev.d₁† y) ⟨0, hfa⟩
+      exact ⟨hm, LinearPMap.adjoint_apply_eq Cprev.d₀_dense ⟨Cprev.d₁† y, hm⟩ hfa⟩
+    have hdom_mem : ∀ (v : CurvedL2Form g0 i), v ∈ (kerSub Cprev.d₁)ᗮ →
+        ∃ h0 : v ∈ Cprev.d₀†.domain, Cprev.d₀† ⟨v, h0⟩ = 0 := fun v hthis => by
+      have hcl1 := (Cprev.thm_closed_range_hodge hc0p h1p).1
+      have heq_s : (kerSub Cprev.d₁)ᗮ = Cprev.im₁Star := by
+        have hadj := adjoint_adjoint_eq Cprev.d₁_dense Cprev.d₁_closed
+        have h := rangeSub_orthogonal_eq_kerSub_adjoint
+          (adjoint_dense Cprev.d₁_dense Cprev.d₁_closed)
+        rw [hadj] at h
+        rw [← h, Submodule.orthogonal_orthogonal_eq_closure]
+        exact hcl1.submodule_topologicalClosure_eq
+      rw [heq_s] at hthis
+      rcases mem_rangeSub_iff.mp hthis with ⟨y, hy⟩
+      rcases hcomp_adj y with ⟨hm, hz⟩
+      have hm' : v ∈ Cprev.d₀†.domain := hy ▸ hm
+      refine ⟨hm', ?_⟩
+      have hsub : (⟨v, hm'⟩ : Cprev.d₀†.domain) = ⟨Cprev.d₁† y, hm⟩ := Subtype.ext hy.symm
+      rw [hsub, hz]
+    let lift : kerOrthDom C →L[ℝ] Cprev.DomBoth :=
+      LinearMap.mkContinuous
+        { toFun := fun x => ⟨x.1.val, x.1.mem, (hdom_mem x.1.val x.2).1⟩
+          map_add' := fun _ _ => HilbertComplexAt.DomBoth.ext rfl
+          map_smul' := fun _ _ => HilbertComplexAt.DomBoth.ext rfl }
+        1 fun x => by
+          rw [one_mul]
+          refine le_of_sq_le_sq ?_ (norm_nonneg x)
+          have h1 := HilbertComplexAt.DomBoth.norm_sq_def
+            (⟨x.1.val, x.1.mem, (hdom_mem x.1.val x.2).1⟩ : Cprev.DomBoth)
+          have hd0 : (⟨x.1.val, x.1.mem, (hdom_mem x.1.val x.2).1⟩ : Cprev.DomBoth).d₀StarApp =
+              0 := (hdom_mem x.1.val x.2).2
+          have hd1 : (⟨x.1.val, x.1.mem, (hdom_mem x.1.val x.2).1⟩ : Cprev.DomBoth).d₁App =
+              x.1.apply := rfl
+          have hval : (⟨x.1.val, x.1.mem, (hdom_mem x.1.val x.2).1⟩ : Cprev.DomBoth).val =
+              x.1.val := rfl
+          rw [hd0, hd1, hval, norm_zero, zero_pow (by norm_num), add_zero] at h1
+          have h2 : ‖x‖ ^ 2 = ‖x.1.val‖ ^ 2 + ‖x.1.apply‖ ^ 2 := GraphSpace.norm_sq_def x.1
+          change ‖(⟨x.1.val, x.1.mem, (hdom_mem x.1.val x.2).1⟩ : Cprev.DomBoth)‖ ^ 2 ≤ ‖x‖ ^ 2
+          rw [h1, h2]
+          exact le_of_eq (by
+            have hn : @Norm.norm (CurvedL2Form g0 i) _ x.1.val =
+                @Norm.norm (curvedDegPred g0 ⟨i + 1, hkv⟩) _ x.1.val := rfl
+            rw [hn])
+    exact (curvedSegment_compact g ⟨i, by omega⟩).comp_clm lift
 
-1. **Uniform discrete Poincaré–Friedrichs stability** independent of `N`;
-2. **Eventual exact Betti-number recovery**: `∃ N₀, ∀ N ≥ N₀, dim H^k_{g,N} = n.choose k`;
-3. **Spurious-free eigenvalue convergence**: every nonzero limit `μ ≠ 0` of eigenvalues `μ_N` of
-   `curvedGalerkinResolvent g.toRoughMetric k N` is an eigenvalue of `(I + Δ_{g,k})⁻¹`;
-4. **Operator-norm convergence** `‖(I + Δ_{g,k})⁻¹ - K_N‖ → 0` and symmetry of `K_N`. -/
-theorem thm_curved_feec_fourier_galerkin {n : ℕ} (g : LipschitzMetric n) (k : Fin (n + 1)) :
+/-- Genuine discrete mixed Hodge–Laplace solution operator `T_{g,k,N}` on
+`curvedGalerkinSubcomplex g.toRoughMetric k N`. -/
+def curvedGalerkinMixedOp {n : ℕ} (g : RoughMetric n) (k : Fin (n + 1)) (N : ℕ) :
+    CurvedL2Form g k.1 →L[ℝ] CurvedL2Form g k.1 :=
+  discreteMixedSolutionOp (curvedGalerkinSubcomplex g k N)
+
+/-- Uniform operator-norm bound and strong convergence for `curvedGalerkinProj`. -/
+private theorem curvedGalerkinProj_uniform_bound {n : ℕ} (g : LipschitzMetric n)
+    (k : Fin (n + 1)) :
+    ∃ M : ℝ, 0 ≤ M ∧
+      (∀ N, ‖(curvedGalerkinProj g.toRoughMetric k N).π₀‖ ≤ M) ∧
+      (∀ N, ‖(curvedGalerkinProj g.toRoughMetric k N).π₁‖ ≤ M) ∧
+      (∀ x,
+        Tendsto (fun N => ‖x - (curvedGalerkinProj g.toRoughMetric k N).π₀ x‖) atTop (𝓝 0)) ∧
+      (∀ y,
+        Tendsto (fun N => ‖y - (curvedGalerkinProj g.toRoughMetric k N).π₁ y‖) atTop (𝓝 0)) ∧
+      (∀ z,
+        Tendsto (fun N => ‖z - (curvedGalerkinProj g.toRoughMetric k N).π₂ z‖) atTop (𝓝 0)) := by
+  let g0 := g.toRoughMetric
+  rcases k with ⟨kv, hkv⟩
+  cases kv with
+  | zero =>
+    have : Subsingleton (curvedDegPred g0 ⟨0, hkv⟩) := by
+      change Subsingleton FlatZeroSpace; infer_instance
+    refine ⟨Real.sqrt (metricHi g.c₀ g.C₀ n 0) / Real.sqrt (metricLo g.c₀ g.C₀ n 0),
+      by positivity,
+      fun _ => by
+        change ‖(0 : FlatZeroSpace →L[ℝ] FlatZeroSpace)‖ ≤ _
+        rw [norm_zero]; positivity,
+      fun N => curvedTruncCLM_norm_le g0 0 N,
+      fun x => by
+        have hx0 : x = 0 := Subsingleton.elim x 0
+        subst hx0
+        have hz : (fun N => ‖(0 : curvedDegPred g0 ⟨0, hkv⟩) -
+            (curvedGalerkinProj g0 ⟨0, hkv⟩ N).π₀ 0‖) = fun _ => 0 :=
+          funext fun N => by rw [map_zero, sub_self, norm_zero]
+        rw [hz]; exact tendsto_const_nhds,
+      fun y => curvedTruncCLM_tendsto_self g0 0 y,
+      fun z => curvedTruncCLM_tendsto_self g0 1 z⟩
+  | succ i =>
+    let M := max
+        (Real.sqrt (metricHi g.c₀ g.C₀ n (i + 1)) / Real.sqrt (metricLo g.c₀ g.C₀ n (i + 1)))
+        (Real.sqrt (metricHi g.c₀ g.C₀ n i) / Real.sqrt (metricLo g.c₀ g.C₀ n i))
+    have hM0 : 0 ≤ M := le_trans (by positivity) (le_max_left _ _)
+    have hπ0 : ∀ N, ‖(curvedGalerkinProj g0 ⟨i + 1, hkv⟩ N).π₀‖ ≤ M := fun N =>
+      (curvedTruncCLM_norm_le g0 i N).trans (le_max_right _ _)
+    have hπ1 : ∀ N, ‖(curvedGalerkinProj g0 ⟨i + 1, hkv⟩ N).π₁‖ ≤ M := fun N =>
+      (curvedTruncCLM_norm_le g0 (i + 1) N).trans (le_max_left _ _)
+    exact ⟨M, hM0, hπ0, hπ1,
+      fun x => curvedTruncCLM_tendsto_self g0 i x,
+      fun y => curvedTruncCLM_tendsto_self g0 (i + 1) y,
+      fun z => curvedTruncCLM_tendsto_self g0 (i + 2) z⟩
+
+/-- Operator-norm convergence of the genuine discrete mixed solution operator:
+`‖T_{g,k} - T_{g,k,N}‖ → 0`. -/
+theorem curvedGalerkinMixedOp_norm_tendsto {n : ℕ} (g : LipschitzMetric n) (k : Fin (n + 1)) :
+    let g0 := g.toRoughMetric
+    let hc := curvedSegment_closed_ranges g0 k
+    Tendsto (fun N => ‖mixedSolutionOp (curvedSegment g0 k) hc.1 hc.2 -
+      curvedGalerkinMixedOp g0 k N‖) atTop (𝓝 0) := by
+  intro g0 hc
+  obtain ⟨M, hM, hM0, hM1, hpt0, hpt1, hpt2⟩ := curvedGalerkinProj_uniform_bound g k
+  exact tendsto_discreteMixedSolutionOp_norm hc.1 hc.2 (curvedSegment_compact g k)
+    (curvedSegment_kerOrthDom_compact g k) (curvedGalerkinProj g0 k)
+    hM hM0 hM1 hpt0 hpt1 hpt2
+
+/-- Abstract two-sided spectral completeness from operator-norm convergence of symmetric
+operators vanishing on orthogonal complements of finite-dimensional invariant subspaces. -/
+private theorem exists_ev_approx_of_tendsto {H : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℝ H] [CompleteSpace H] (T : H →L[ℝ] H) (Tseq : ℕ → H →L[ℝ] H)
+    (hconv : Tendsto (fun N => ‖T - Tseq N‖) atTop (𝓝 0))
+    (hsym : ∀ N, (Tseq N).IsSymmetric)
+    (V : ℕ → Submodule ℝ H) [∀ N, FiniteDimensional ℝ (V N)]
+    (hinv : ∀ N v, v ∈ V N → Tseq N v ∈ V N)
+    (hzero : ∀ N v, v ∈ (V N)ᗮ → Tseq N v = 0)
+    (μ : ℝ) (hμ : μ ≠ 0) (heig : Module.End.HasEigenvalue T.toLinearMap μ) :
+    ∀ᶠ N in atTop, ∃ μN : ℝ,
+      Module.End.HasEigenvalue (Tseq N).toLinearMap μN ∧ |μ - μN| ≤ ‖T - Tseq N‖ := by
+  obtain ⟨N₀, hN₀⟩ := Metric.tendsto_atTop.mp hconv (|μ| / 2) (half_pos (abs_pos.mpr hμ))
+  refine Filter.eventually_atTop.mpr ⟨N₀, fun N hN => ?_⟩
+  have hlt : ‖T - Tseq N‖ < |μ| / 2 := by
+    simpa [Real.dist_eq, abs_of_nonneg (norm_nonneg _)] using hN₀ N hN
+  have hlt' : ‖T - Tseq N‖ < |μ| := by linarith [abs_pos.mpr hμ]
+  exact exists_eigenvalue_near_of_symmetric_approx (hsym N) (hinv N) (hzero N) heig hlt'
+
+/-- Two-sided spectral completeness for `curvedGalerkinMixedOp`. -/
+private theorem curvedGalerkinMixedOp_eigenvalue_approx {n : ℕ} (g : LipschitzMetric n)
+    (k : Fin (n + 1)) :
+    let g0 := g.toRoughMetric
+    let hc := curvedSegment_closed_ranges g0 k
+    let T := mixedSolutionOp (curvedSegment g0 k) hc.1 hc.2
+    let Tseq := curvedGalerkinMixedOp g0 k
+    ∀ μ : ℝ, μ ≠ 0 → Module.End.HasEigenvalue T.toLinearMap μ →
+      ∀ᶠ N in atTop, ∃ μN : ℝ,
+        Module.End.HasEigenvalue (Tseq N).toLinearMap μN ∧ |μ - μN| ≤ ‖T - Tseq N‖ :=
+  fun μ hμ heig =>
+    exists_ev_approx_of_tendsto
+      (mixedSolutionOp (curvedSegment g.toRoughMetric k)
+        (curvedSegment_closed_ranges g.toRoughMetric k).1
+        (curvedSegment_closed_ranges g.toRoughMetric k).2)
+      (curvedGalerkinMixedOp g.toRoughMetric k)
+      (curvedGalerkinMixedOp_norm_tendsto g k)
+      (fun N => discreteMixedSolutionOp_isSymmetric (curvedGalerkinSubcomplex g.toRoughMetric k N))
+      (fun N => (curvedGalerkinSubcomplex g.toRoughMetric k N).W₁h)
+      (fun N v _ => discreteMixedSolutionOp_mem (curvedGalerkinSubcomplex g.toRoughMetric k N) v)
+      (fun N _ hv => discreteMixedSolutionOp_eq_zero_of_orth
+        (curvedGalerkinSubcomplex g.toRoughMetric k N) hv)
+      μ hμ heig
+
+/-- Discrete Poincaré–Friedrichs stability, exact Betti recovery, and spurious-free
+eigenvalue convergence. -/
+private theorem curvedGalerkin_feec_core {n : ℕ} (g : LipschitzMetric n) (k : Fin (n + 1)) :
     let g0 := g.toRoughMetric
     let K := HilbertComplexAt.resolvent (curvedSegment g0 k)
     let S := curvedGalerkinSubcomplex g0 k
     let Kseq := curvedGalerkinResolvent g0 k
-    (∀ N, (Kseq N).IsSymmetric) ∧
-    Tendsto (fun N => ‖K - Kseq N‖) atTop (𝓝 0) ∧
     (∃ cP : ℝ, 0 < cP ∧ ∀ N (u : (S N).W₁h), u ∈ (S N).toComplex.harmonicᗮ →
       ‖u‖ ≤ cP * (‖(S N).d₁CLM u‖ + ‖(S N).d₀CLM.adjoint u‖)) ∧
     (∃ N₀ : ℕ, ∀ N ≥ N₀, Module.finrank ℝ (S N).toComplex.harmonic = n.choose k.1) ∧
@@ -529,38 +701,60 @@ theorem thm_curved_feec_fourier_galerkin {n : ℕ} (g : LipschitzMetric n) (k : 
       Tendsto μseq atTop (𝓝 μ) →
       Module.End.HasEigenvalue K.toLinearMap μ) := by
   intro g0 K S Kseq
-  have hK_approx := curvedGalerkinResolvent_norm_tendsto g k
   have hcomp := curvedSegment_compact g k
   have h01b := (curvedSegment g0 k).thm_compactness_fredholm_resolvent hcomp
   have hK_comp : IsCompactOperator K := (curvedSegment g0 k).resolvent_isCompact hcomp
-  have hM_exists : ∃ M : ℝ, 0 ≤ M ∧
-      (∀ N, ‖(curvedGalerkinProj g0 k N).π₀‖ ≤ M) ∧
-      (∀ N, ‖(curvedGalerkinProj g0 k N).π₁‖ ≤ M) ∧
-      (∀ y : CurvedL2Form g0 k.1,
-        Tendsto (fun N => ‖y - (curvedGalerkinProj g0 k N).π₁ y‖) atTop (𝓝 0)) := by
-    rcases k with ⟨kv, hkv⟩
-    cases kv with
-    | zero =>
-      refine ⟨Real.sqrt (metricHi g.c₀ g.C₀ n 0) / Real.sqrt (metricLo g.c₀ g.C₀ n 0),
-        by positivity,
-        fun _ => by
-          change ‖(0 : FlatZeroSpace →L[ℝ] FlatZeroSpace)‖ ≤ _
-          rw [norm_zero]; positivity,
-        fun N => curvedTruncCLM_norm_le g0 0 N,
-        fun y => curvedTruncCLM_tendsto_self g0 0 y⟩
-    | succ i =>
-      refine ⟨max
-          (Real.sqrt (metricHi g.c₀ g.C₀ n (i + 1)) / Real.sqrt (metricLo g.c₀ g.C₀ n (i + 1)))
-          (Real.sqrt (metricHi g.c₀ g.C₀ n i) / Real.sqrt (metricLo g.c₀ g.C₀ n i)),
-        le_trans (by positivity) (le_max_left _ _),
-        fun N => (curvedTruncCLM_norm_le g0 i N).trans (le_max_right _ _),
-        fun N => (curvedTruncCLM_norm_le g0 (i + 1) N).trans (le_max_left _ _),
-        fun y => curvedTruncCLM_tendsto_self g0 (i + 1) y⟩
-  obtain ⟨M, hM, hM0, hM1, hpt1⟩ := hM_exists
+  obtain ⟨M, hM, hM0, hM1, _, hpt1, _⟩ := curvedGalerkinProj_uniform_bound g k
   have hfeec := thm_feec_convergence_and_spectral h01b.2.1 h01b.2.2.1 h01b.1
-    hK_comp (curvedGalerkinProj g0 k) hM hM0 hM1 hpt1 hK_approx
+    hK_comp (curvedGalerkinProj g0 k) hM hM0 hM1 hpt1 (curvedGalerkinResolvent_norm_tendsto g k)
   obtain ⟨N₀, hN₀⟩ := hfeec.2.1
-  exact ⟨curvedGalerkinResolvent_isSymmetric g0 k, hK_approx, hfeec.1,
-    ⟨N₀, fun N hN => (hN₀ N hN).trans (finrank_curvedHarmonic g0 k)⟩, hfeec.2.2⟩
+  exact ⟨hfeec.1, ⟨N₀, fun N hN => (hN₀ N hN).trans (finrank_curvedHarmonic g0 k)⟩, hfeec.2.2⟩
+
+/-- **Theorem 3.3 (Curved FEEC via Fourier–Galerkin Subcomplexes)**:
+For every uniformly elliptic `ℤⁿ`-periodic Lipschitz Riemannian metric `g` and every degree `k`,
+the Fourier–Galerkin subcomplexes `curvedGalerkinSubcomplex g.toRoughMetric k N`, symmetric
+Galerkin resolvents `curvedGalerkinResolvent g.toRoughMetric k N`, and genuine discrete mixed
+solution operators `curvedGalerkinMixedOp g.toRoughMetric k N` satisfy:
+
+1. **Uniform discrete Poincaré–Friedrichs stability** independent of `N`;
+2. **Eventual exact Betti-number recovery**: `∃ N₀, ∀ N ≥ N₀, dim H^k_{g,N} = n.choose k`;
+3. **Spurious-free eigenvalue convergence**: every nonzero limit `μ ≠ 0` of eigenvalues `μ_N` of
+   `curvedGalerkinResolvent g.toRoughMetric k N` is an eigenvalue of `(I + Δ_{g,k})⁻¹`;
+4. **Operator-norm convergence** `‖(I + Δ_{g,k})⁻¹ - K_N‖ → 0` and symmetry of `K_N`;
+5. **Genuine discrete mixed operator convergence & two-sided spectral completeness**:
+   `‖T_{g,k} - T_{g,k,N}‖ → 0`, symmetry of `T_{g,k,N}`, and every nonzero eigenvalue `μ` of
+   `T_{g,k}` is approximated within `‖T_{g,k} - T_{g,k,N}‖` by a discrete eigenvalue `μ_N`. -/
+theorem thm_curved_feec_fourier_galerkin {n : ℕ} (g : LipschitzMetric n) (k : Fin (n + 1)) :
+    let g0 := g.toRoughMetric
+    let hc := curvedSegment_closed_ranges g0 k
+    let K := HilbertComplexAt.resolvent (curvedSegment g0 k)
+    let T := mixedSolutionOp (curvedSegment g0 k) hc.1 hc.2
+    let S := curvedGalerkinSubcomplex g0 k
+    let Kseq := curvedGalerkinResolvent g0 k
+    let Tseq := curvedGalerkinMixedOp g0 k
+    (∀ N, (Kseq N).IsSymmetric) ∧
+    Tendsto (fun N => ‖K - Kseq N‖) atTop (𝓝 0) ∧
+    (∃ cP : ℝ, 0 < cP ∧ ∀ N (u : (S N).W₁h), u ∈ (S N).toComplex.harmonicᗮ →
+      ‖u‖ ≤ cP * (‖(S N).d₁CLM u‖ + ‖(S N).d₀CLM.adjoint u‖)) ∧
+    (∃ N₀ : ℕ, ∀ N ≥ N₀, Module.finrank ℝ (S N).toComplex.harmonic = n.choose k.1) ∧
+    (∀ (μseq : ℕ → ℝ) (μ : ℝ), μ ≠ 0 →
+      (∀ N, Module.End.HasEigenvalue (Kseq N).toLinearMap (μseq N)) →
+      Tendsto μseq atTop (𝓝 μ) →
+      Module.End.HasEigenvalue K.toLinearMap μ) ∧
+    (∀ N, (Tseq N).IsSymmetric) ∧
+    Tendsto (fun N => ‖T - Tseq N‖) atTop (𝓝 0) ∧
+    (∀ μ : ℝ, μ ≠ 0 → Module.End.HasEigenvalue T.toLinearMap μ →
+      ∀ᶠ N in atTop, ∃ μN : ℝ,
+        Module.End.HasEigenvalue (Tseq N).toLinearMap μN ∧ |μ - μN| ≤ ‖T - Tseq N‖) := by
+  intro g0 hc K T S Kseq Tseq
+  dsimp only [g0, hc, K, T, S, Kseq, Tseq]
+  exact ⟨curvedGalerkinResolvent_isSymmetric g.toRoughMetric k,
+    curvedGalerkinResolvent_norm_tendsto g k,
+    (curvedGalerkin_feec_core g k).1,
+    (curvedGalerkin_feec_core g k).2.1,
+    (curvedGalerkin_feec_core g k).2.2,
+    fun N => discreteMixedSolutionOp_isSymmetric (curvedGalerkinSubcomplex g.toRoughMetric k N),
+    curvedGalerkinMixedOp_norm_tendsto g k,
+    curvedGalerkinMixedOp_eigenvalue_approx g k⟩
 
 end BotgeAnalysis2Lean.Curved

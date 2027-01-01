@@ -10,11 +10,14 @@ public import BotgeAnalysis2Lean.Core.HilbertComplex
 public import BotgeAnalysis2Lean.Core.MixedHodge
 public import BotgeAnalysis2Lean.Core.HodgeDirac
 public import BotgeAnalysis2Lean.Core.HodgeDiracSpectral
+public import BotgeAnalysis2Lean.Core.HodgeDiracQuadratic
 public import BotgeAnalysis2Lean.Core.FEEC
+public import BotgeAnalysis2Lean.Core.FEECSpectral
 public import BotgeAnalysis2Lean.Core.Complexification
 public import BotgeAnalysis2Lean.Discrete.WeightedComplex
 public import BotgeAnalysis2Lean.Discrete.InvarianceEuler
 public import BotgeAnalysis2Lean.Discrete.DiscreteTorus
+public import BotgeAnalysis2Lean.Discrete.DiscretePoincare
 public import BotgeAnalysis2Lean.Flat.ExteriorAlgebra
 public import BotgeAnalysis2Lean.Flat.Sobolev
 public import BotgeAnalysis2Lean.Flat.SobolevAnalysis
@@ -23,6 +26,7 @@ public import BotgeAnalysis2Lean.Flat.FlatCalculus
 public import BotgeAnalysis2Lean.Flat.FlatDirac
 public import BotgeAnalysis2Lean.Flat.FlatHodge
 public import BotgeAnalysis2Lean.Flat.WedgeProduct
+public import BotgeAnalysis2Lean.Flat.DeRhamRing
 public import BotgeAnalysis2Lean.Flat.TorusBridge
 public import BotgeAnalysis2Lean.Curved.MetricAlgebra
 public import BotgeAnalysis2Lean.Curved.MetricWeight
@@ -56,6 +60,7 @@ public import BotgeAnalysis2Lean.Kahler.CurvedKahlerTwisted
 public import BotgeAnalysis2Lean.Kahler.CurvedKahlerIdentities
 public import BotgeAnalysis2Lean.Kahler.CurvedDolbeaultHodge
 public import BotgeAnalysis2Lean.Kahler.CurvedKahler
+public import BotgeAnalysis2Lean.Kahler.HodgeRiemannPointwise
 public import BotgeAnalysis2Lean.Paper
 
 /-!
