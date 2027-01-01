@@ -61,6 +61,8 @@ public import BotgeAnalysis2Lean.Kahler.CurvedKahlerIdentities
 public import BotgeAnalysis2Lean.Kahler.CurvedDolbeaultHodge
 public import BotgeAnalysis2Lean.Kahler.CurvedKahler
 public import BotgeAnalysis2Lean.Kahler.HodgeRiemannPointwise
+public import BotgeAnalysis2Lean.Kahler.HodgeRiemannSmooth
+public import BotgeAnalysis2Lean.Kahler.HodgeRiemann
 public import BotgeAnalysis2Lean.Paper
 
 /-!
