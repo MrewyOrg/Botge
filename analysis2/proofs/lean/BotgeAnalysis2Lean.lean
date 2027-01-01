@@ -66,6 +66,9 @@ public import BotgeAnalysis2Lean.Kahler.HodgeRiemann
 public import BotgeAnalysis2Lean.Frontiers.LeviCivita
 public import BotgeAnalysis2Lean.Frontiers.BochnerWeitzenbock
 public import BotgeAnalysis2Lean.Frontiers.BochnerRigidity
+public import BotgeAnalysis2Lean.Frontiers.HeatSemigroup
+public import BotgeAnalysis2Lean.Frontiers.MinMaxWeyl
+public import BotgeAnalysis2Lean.Frontiers.McKeanSinger
 public import BotgeAnalysis2Lean.Paper
 
 /-!
