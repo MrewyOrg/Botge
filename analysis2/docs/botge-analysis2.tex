@@ -157,7 +157,7 @@ Figure~\ref{fig:dep-dag} depicts the dependency structure across the six layers 
   \draw[arr] (tierC) -- (curvK);
   \draw[arr] (curvK) -- (front);
   \draw[arr] (tierC) -- (front);
-  \draw[arr] (tierB) -- (front);
+  \draw[arr, rounded corners=4pt] (tierB.east) -- ++(0.35,0) |- (front.east);
 \end{tikzpicture}
 \caption{Dependency graph of the six formalization layers in \texttt{BotgeAnalysis2Lean}.
 Every arrow represents a verified module dependency from abstract functional analysis through
@@ -1040,37 +1040,52 @@ anticommutation relations.
 
 \begin{theorem}[Curved Hodge\textendash{}Riemann Bilinear Relations and Hodge Index]\label{thm:curved-hodge-riemann}
 Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \) with
-K\"ahler form \( \omega_g \) and Lefschetz operator \( L_g = \omega_g \wedge \cdot \).
-For \( k \le m \) and \( p + q = k \), let \( P_g^{p,q} = \mathfrak{H}^{p,q}_g \cap
-\ker(\Lambda_g) \) denote the primitive harmonic \( (p,q) \)-space, and define the
-Hodge\textendash{}Riemann sesquilinear pairing on degree-\( k \) forms by
+K\"ahler form \( \omega_g = L_g(1) \), volume \( \mathrm{Vol}_g = \ip{1}{1}_{L^2_g} > 0 \),
+and Lefschetz operator \( L_g = \omega_g \wedge \cdot \). Set
+\( w_{p,q} = i^p {(-i)}^q \). For \( k \le m \), define the
+Hodge\textendash{}Riemann pairing on smooth complex \( k \)-forms by
 \[
-  Q_g(\alpha, \beta) = {(-1)}^{k(k-1)/2} i^{p-q}
-    \int_{\T^{2m}} \overline{\alpha} \wedge \beta \wedge L_g^{m-k}.
+  Q_g(\alpha, \beta)
+    = \frac{{(-1)}^{k(k-1)/2}}{(m - k)!}
+      \int_{\T^{2m}} \alpha \wedge L_g^{m-k} \beta,
 \]
+and let \( \mathfrak{H}^{1,1}_{g,\R} = \lbrace \alpha \in \mathfrak{H}^{1,1}_g : \bar{\alpha} = \alpha \rbrace \)
+and \( P^{1,1}_{g,\R} = \lbrace \alpha \in \mathfrak{H}^{1,1}_{g,\R} : \Lambda_g \alpha = 0 \rbrace \).
 Then:
 \begin{enumerate}
-  \item \emph{Pointwise Weil identity}: for every primitive \( (p,q) \)-form \( \alpha \)
-        with \( p + q = k \le m \),
-        \( \star_g \alpha = {(-1)}^{k(k+1)/2} i^{p-q} \frac{L_g^{m-k} \alpha}{(m-k)!} \).
-  \item \emph{Curved Hodge\textendash{}Riemann positivity}: \( Q_g \) is strictly positive
-        definite on \( P_g^{p,q} \) and vanishes between distinct primitive bidegrees and
-        distinct Lefschetz components \( L_g^r P_g^{k-2r} \).
-  \item \emph{Hodge Index Theorem}: on \( \mathfrak{H}^{1,1}_g \) (and in general via the
-        alternating primitive Lefschetz decomposition), the signature of the real
-        intersection pairing is given by the alternating sum of primitive Hodge numbers
-        \( \sum_{p,q,r} {(-1)}^{p+r} \dim_\C P_g^{p,q} \).
+  \item \emph{Smooth curved Weil identity}: for every smooth \( g \)-primitive
+        \( (p,q) \)-form \( \alpha \) with \( p + q = k \le m \)
+        (\( \Lambda_g \alpha = 0 \)),
+        \[
+          \star_g \alpha
+            = \frac{{(-1)}^{k(k+1)/2} w_{p,q}}{(m - k)!}\, L_g^{m-k} \alpha.
+        \]
+  \item \emph{First Hodge\textendash{}Riemann relation}: for all \( k \le m \),
+        \( p + q = p' + q' = k \) with \( (p, q) \neq (p', q') \), and all smooth forms
+        \( \alpha \in \Omega^{p,q}(\T^{2m}) \), \( \beta \in \Omega^{p',q'}(\T^{2m}) \),
+        we have \( Q_g(\alpha, \bar{\beta}) = 0 \).
+  \item \emph{Second Hodge\textendash{}Riemann relation}: for every smooth
+        \( g \)-primitive \( (p,q) \)-form \( \alpha \) with \( p + q = k \le m \),
+        \( w_{p,q}\, Q_g(\alpha, \bar{\alpha}) = \norm{\alpha}_{L^2_g}^2 \), which is
+        strictly positive if and only if \( \alpha \neq 0 \).
+  \item \emph{Curved Hodge Index Theorem (\( m \ge 2 \))}:
+        \( Q_g(\omega_g, \omega_g) = -m(m - 1)\,\mathrm{Vol}_g < 0 \); every
+        \( \alpha \in P^{1,1}_{g,\R} \) satisfies \( Q_g(\omega_g, \alpha) = 0 \) and
+        \( Q_g(\alpha, \alpha) = \norm{\alpha}_{L^2_g}^2 > 0 \) for \( \alpha \neq 0 \);
+        and \( \mathfrak{H}^{1,1}_{g,\R} = \R\cdot\omega_g \oplus P^{1,1}_{g,\R} \)
+        uniquely, giving signature \( (1, m^2 - 1) \) for \( -Q_g \).
 \end{enumerate}
 \end{theorem}
 
 \begin{proof}[Proof outline]
-Diagonalizing the Hermitian metric \( g(x) \) at each point reduces the Weil identity to
-the standard flat complex exterior calculation (module \texttt{Kahler.HodgeRiemannPointwise}).
-Because the curved Green's operator and harmonic projection preserve bidegree and commute
-with \( L_g \) and \( \Lambda_g \) (\Cref{thm:curved-kahler-identities}), the integrated
-pairing \( Q_g(\alpha, \alpha) \) equals \( (m-k)!\,\norm{\alpha}_{L^2_g}^2 \) on
-\( P_g^{p,q} \), yielding strict positivity, orthogonality of the Lefschetz decomposition,
-and the metric-independent Hodge Index signature (\texttt{Kahler.HodgeRiemannSmooth} and
+Unitary diagonalization of \( g(x) \) at each point reduces the Weil identity to the
+flat exterior calculation (\texttt{Kahler.HodgeRiemannPointwise}). Because the curved
+Green's operator and harmonic projection preserve bidegree and commute with \( L_g \) and
+\( \Lambda_g \) (\Cref{thm:curved-kahler-identities}), bidegree counting gives
+\( Q_g(\alpha, \bar{\beta}) = 0 \) for \( (p,q) \neq (p',q') \), and the Weil identity
+yields \( w_{p,q}\, Q_g(\alpha, \bar{\alpha}) = \norm{\alpha}_{L^2_g}^2 \) on primitive
+\( (p,q) \)-forms. Splitting \( \mathfrak{H}^{1,1}_{g,\R} \) via \( \Lambda_g \) gives
+the Hodge Index signature (\texttt{Kahler.HodgeRiemannSmooth},
 \texttt{Kahler.HodgeRiemann}).
 \end{proof}
 
@@ -1091,13 +1106,12 @@ connection \( \nabla^g \), Riemann curvature tensor \( R_g \), and Ricci tensor
         by the Christoffel symbols \( \Gamma^k_{ij}(g) \).
   \item \emph{Curved Bochner\textendash{}Weitzenb\"ock identity on \( 1 \)-forms}:
         for every smooth periodic \( 1 \)-form \( \omega \),
-        \[
-          \Delta_g \omega = {(\nabla^g)}^{*} \nabla^g \omega + \operatorname{Ric}_g(\omega^{\sharp}, \cdot),
-          \qquad
+        \begin{gather*}
+          \Delta_g \omega = {(\nabla^g)}^{*} \nabla^g \omega + \operatorname{Ric}_g(\omega^{\sharp}, \cdot), \\
           \norm{d\omega}_{L^2_g}^2 + \norm{d_g^{*}\omega}_{L^2_g}^2
             = \norm{\nabla^g \omega}_{L^2_g}^2
               + \int_{\T^n} \operatorname{Ric}_g(\omega^{\sharp}, \omega^{\sharp})\,d\mathrm{vol}_g.
-        \]
+        \end{gather*}
   \item \emph{Bochner flatness rigidity of \( \T^n \)}: if \( \operatorname{Ric}_g \ge 0 \)
         pointwise on \( \T^n \), then every harmonic \( 1 \)-form is \( \nabla^g \)-parallel
         and \( \operatorname{Ric}_g \) vanishes identically along all harmonic directions.
@@ -1118,8 +1132,7 @@ Weitzenb\"ock identities (\texttt{Frontiers.BochnerWeitzenbock}). When
 \( \operatorname{Ric}_g \ge 0 \), every \( \omega \in \mathfrak{H}^1_g \) satisfies
 \( \nabla^g \omega = 0 \); since \( b_1(\T^n) = n \) by~\Cref{thm:smooth-curved-hodge},
 the harmonic \( 1 \)-forms form a global parallel coframe, forcing \( R_g \equiv 0 \)
-and obstructing strict positivity of \( \operatorname{Ric}_g \)
-(\texttt{Frontiers.BochnerRigidity}).
+and obstructing \( \operatorname{Ric}_g > 0 \) (\texttt{Frontiers.BochnerRigidity}).
 \end{proof}
 
 \begin{theorem}[Curved Hodge Heat Semigroup, Weyl Bound, and McKean\textendash{}Singer Supertrace~\cite{McKeanSinger1967}]\label{thm:heat-mckean-singer}
@@ -1234,8 +1247,10 @@ directly from the curved \( \partial\bar{\partial} \)-lemma
 Let \( H_0, H_1 \) be complex Hilbert spaces, \( T \colon H_0 \to H_1 \) a closed densely
 defined operator, and \( B \colon H_1 \to H_1 \) a bounded uniformly accretive operator
 satisfying \( \kappa \norm{v}^2 \le \operatorname{Re}\ip{v}{Bv}_\C \) and
-\( \norm{B} \le M \) (\( 0 < \kappa \le M \)). Set \( L_0 = T^{*} B T \) and form the
-perturbed Hodge\textendash{}Dirac operator \( \Pi_B = \begin{pmatrix} 0 & T^{*} B \\ T & 0 \end{pmatrix} \).
+\( \norm{B} \le M \) (\( 0 < \kappa \le M \)). Set \( L_0 = T^{*} B T \) and form the perturbed Hodge\textendash{}Dirac operator
+\[
+  \Pi_B = \begin{pmatrix} 0 & T^{*} B \\ T & 0 \end{pmatrix}.
+\]
 Further, let \( A \in W^{1,\infty}(\T^n; M_n(\R)) \) be any real (not necessarily
 symmetric) uniformly elliptic periodic matrix field with drift
 \( V_j = -\sum_i \partial_i {(A_a)}_{ij} \in L^\infty(\T^n; \R) \) arising from its
@@ -1291,10 +1306,10 @@ first-order reduction \( -\operatorname{div}(A_a \nabla u) = V \cdot \nabla u \)
 symmetric part inherits quadratic estimates directly from the universal Hodge\textendash{}Dirac
 estimate (\texttt{Core.\allowbreak{}HodgeDirac\allowbreak{}Quadratic}), while an \( O(t) \)
 small-scale resolvent perturbation and \( O(t^{-1}) \) large-scale Poincar\'e decay give all
-six AKM estimates for \( A \) and \( A^\top \) in
-\texttt{Frontiers.\allowbreak{}PeriodicElliptic\allowbreak{}Matrix},
-\texttt{Frontiers.\allowbreak{}PeriodicKato\allowbreak{}Setup}, and
-\texttt{Frontiers.\allowbreak{}PeriodicKato\allowbreak{}Sqrt}.
+six AKM estimates for \( A \) and \( A^\top \) in the modules
+\texttt{Frontiers.\allowbreak{}PeriodicEllipticMatrix},
+\texttt{Frontiers.\allowbreak{}PeriodicKatoSetup}, and
+\texttt{Frontiers.\allowbreak{}PeriodicKatoSqrt}.
 \end{proof}
 
 \clearpage

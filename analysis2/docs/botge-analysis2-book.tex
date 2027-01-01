@@ -38,7 +38,7 @@
 \theoremstyle{plain}
 \SharedTheorem{lemma}{Lemma}{Lemmas}
 
-\title{Modern Hodge\textendash{}Dirac Theory and K\"ahler Hodge Theory\\on the \( n \)-Torus: An Explanatory Monograph}
+\title{Modern Hodge\textendash{}Dirac Theory and\\K\"ahler Hodge Theory on the \( n \)-Torus:\\An Explanatory Monograph}
 \author{The Botge Project}
 \date{}
 
@@ -219,13 +219,13 @@ geometric, spectral, and non-self-adjoint frontiers of Part~V\@.
   arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.8pt}
 ]
   \node[box] (ch1) at (5.0, 0) {\textbf{Chapter~1: Core}\\Hilbert complexes, Hodge\textendash{}Dirac\\\( D = T + T^{*} \), spectral calculus};
-  \node[box] (ch2) at (10.0, -1.8) {\textbf{Chapter~2: Mixed \& FEEC}\\Brezzi saddle-point system,\\quasi-optimal spectra};
-  \node[box] (ch3) at (0, -1.8) {\textbf{Chapter~3: Discrete \( \Z_N^n \)}\\Weighted cochains, Euler,\\exact discrete spectrum};
-  \node[box] (ch4) at (5.0, -3.6) {\textbf{Chapter~4: Flat \( \T^n \)}\\Exterior algebra, Sobolev,\\de~Rham, \( O(N^{-2}) \) DFT bridge};
-  \node[box] (ch5) at (5.0, -5.4) {\textbf{Chapter~5: Curved Ladder}\\Tier~A \( L^\infty \), Tier~B \( W^{1,\infty} \),\\curved FEEC, Tier~C \( C^\infty \)};
-  \node[box] (ch6) at (5.0, -7.2) {\textbf{Chapter~6: K\"ahler \( \T^{2m} \)}\\Dolbeault, Serre, \( \mathfrak{sl}_2(\C) \),\\\( \partial\bar{\partial} \) \& Hodge\textendash{}Riemann};
-  \node[box] (ch7) at (5.0, -9.0) {\textbf{Chapter~7: Frontiers}\\Bochner, heat, Witten,\\AKM \& periodic Kato \( \sqrt{L_A} \)};
-  \node[box] (app) at (5.0, -10.8) {\textbf{Appendix~A: Traceability}\\Chapter-to-theorem and\\74-module cross-reference map};
+  \node[box] (ch2) at (10.0, -2.35) {\textbf{Chapter~2: Mixed \& FEEC}\\Brezzi saddle-point system,\\quasi-optimal spectra};
+  \node[box] (ch3) at (0, -2.35) {\textbf{Chapter~3: Discrete \( \Z_N^n \)}\\Weighted cochains, Euler,\\exact discrete spectrum};
+  \node[box] (ch4) at (5.0, -4.7) {\textbf{Chapter~4: Flat \( \T^n \)}\\Exterior algebra, Sobolev,\\de~Rham, \( O(N^{-2}) \) DFT bridge};
+  \node[box] (ch5) at (5.0, -7.05) {\textbf{Chapter~5: Curved Ladder}\\Tier~A \( L^\infty \), Tier~B \( W^{1,\infty} \),\\curved FEEC, Tier~C \( C^\infty \)};
+  \node[box] (ch6) at (5.0, -9.4) {\textbf{Chapter~6: K\"ahler \( \T^{2m} \)}\\Dolbeault, Serre, \( \mathfrak{sl}_2(\C) \),\\\( \partial\bar{\partial} \) \& Hodge\textendash{}Riemann};
+  \node[box] (ch7) at (5.0, -11.75) {\textbf{Chapter~7: Frontiers}\\Bochner, heat, Witten,\\AKM \& periodic Kato \( \sqrt{L_A} \)};
+  \node[box] (app) at (5.0, -14.1) {\textbf{Appendix~A: Traceability}\\Chapter-to-theorem and\\74-module cross-reference map};
 
   \draw[arr] (ch1) -- (ch2);
   \draw[arr] (ch1) -- (ch3);
@@ -4557,7 +4557,7 @@ Using \( \Delta_g = 2\Delta_{\partial,g} = 2\Delta_{\bar{\partial},g} \), antico
 \end{align*}
 \end{proof}
 
-\subsection{Curved Hodge\textendash{}Riemann Bilinear Relations and the Hodge Index Theorem}
+\subsection{Curved Hodge\textendash{}Riemann Relations and the Hodge Index Theorem}
 
 The curved K\"ahler Hodge theory of~\Cref{thm:book-curved-kahler-hodge} determines the
 \emph{dimensions} of the harmonic spaces \( \mathfrak{H}^{p,q}_g \) and the algebraic
@@ -4857,11 +4857,11 @@ Expanding the covariant Hessian
 \]
 and antisymmetrizing in \( (i, j) \) cancels all second partials of \( \eta \), all first
 partials of \( \eta \), and the symmetric \( \Gamma^l_{ij} \) term, leaving
-\[
-  -\sum_p \Bigl(\partial_i\Gamma^p_{jk} - \partial_j\Gamma^p_{ik}
-    + \sum_l(\Gamma^p_{il}\Gamma^l_{jk} - \Gamma^p_{jl}\Gamma^l_{ik})\Bigr)\eta_p
-  = -\sum_p R^p{}_{ijk}\eta_p. \qedhere
-\]
+\begin{align*}
+  &-\sum_p \Bigl(\partial_i\Gamma^p_{jk} - \partial_j\Gamma^p_{ik}
+    + \sum_l(\Gamma^p_{il}\Gamma^l_{jk} - \Gamma^p_{jl}\Gamma^l_{ik})\Bigr)\eta_p \\
+  &\qquad = -\sum_p R^p{}_{ijk}\eta_p. \qedhere
+\end{align*}
 \end{proof}
 
 \begin{theorem}[Curved Bochner\textendash{}Weitzenb\"ock Identity and Flatness Rigidity (Theorem~5.1)]\label{thm:book-curved-bochner-rigidity}
@@ -4947,11 +4947,11 @@ gives \( \sum_p R^p{}_{ijk}(x){(E_\alpha)}_p(x) = 0 \) for all \( \alpha \). Inv
 of the coframe matrix \( ({(E_\alpha)}_p(x)) \) forces \( R^p{}_{ijk}(x) = 0 \) for all
 \( p, i, j, k, x \), and contracting \( p = i \) yields \( \operatorname{Ric}_{jk}(x) = 0 \).
 
-(4) Follows immediately from (3): if \( \operatorname{Ric}_g \ge 0 \) everywhere, then
+(4) Immediate from (3): \( \operatorname{Ric}_g \ge 0 \) everywhere forces
 \( \operatorname{Ric}_g \equiv 0 \), contradicting strict positivity at \( (x_0, v) \).
 \end{proof}
 
-\subsection{Curved Hodge Heat Semigroup, Weyl Bound, and McKean\textendash{}Singer Supertrace}
+\subsection{Hodge Heat Semigroup, Weyl Bound, and McKean\textendash{}Singer Supertrace}
 
 Let \( g \) be a uniformly elliptic \( \Z^n \)-periodic Lipschitz Riemannian metric on
 \( \T^n \). For each degree \( k \in \{0, \dots, n\} \),~\Cref{thm:book-lipschitz-garding}
@@ -5275,8 +5275,8 @@ Hodge\textendash{}Dirac operator} on \( H_0 \oplus H_1 \) by
   \Pi_B = \begin{pmatrix} 0 & T^{*} B \\ T & 0 \end{pmatrix}.
 \]
 Its associated sectorial resolvents for \( t > 0 \) are
-\( P_t^0 = {(I + t^2 T^{*} B T)}^{-1} \), \( Q_t^0 = t P_t^0 T^{*} B \),
-\( P_t^1 = {(I + t^2 T T^{*} B)}^{-1} \), and \( Q_t^1 = t T P_t^0 \).
+\( P_t^0 = {(I + t^2 T^{*} B T)}^{-1} \), \( Q_t^0 = t T P_t^0 \),
+\( P_t^1 = {(I + t^2 T T^{*} B)}^{-1} \), and \( Q_t^1 = t P_t^0 T^{*} B \).
 
 For the periodic application, let \( A \in W^{1,\infty}(\T^n; M_n(\R)) \) be any real
 (not necessarily symmetric) uniformly elliptic periodic matrix field with
@@ -5361,7 +5361,8 @@ real uniformly elliptic periodic matrix field. Then:
         and \( {(I - it\Pi_B)}^{-1} \) is the exact left inverse of \( I - it\Pi_B \)
         on \( \dom(\Pi_B) \).
   \item \emph{McIntosh Calder\'on calculus and abstract Kato square root:} assume that
-        \( \psi_0(t) = t^2 T^{*} B T P_t^0 \), \( Q_t^0 = t P_t^0 T^{*} B \), and
+        \( \psi_0(t) = P_t^0(I - P_t^0) = t^2 T^{*} B T {(P_t^0)}^2 \),
+        \( Q_t^0 = t T P_t^0 \), \( Q_t^1 = t P_t^0 T^{*} B \), and
         \( t P_t^0 T^{*} \), together with the corresponding adjoint operators for
         \( (T, B^{*}) \), satisfy quadratic estimates with constant \( C_Q > 0 \). Then
         for every bounded measurable symbol \( b \colon (0, \infty) \to \C \) with
@@ -5435,7 +5436,7 @@ normalizations match the quadratic form identity
 \( L_s = -\operatorname{div}(A_s\nabla) \) be the symmetric part. Because \( A_s \) is
 real symmetric and uniformly elliptic, \( L_s \) is a self-adjoint Hodge\textendash{}Laplacian
 whose exact quadratic estimate holds unconditionally with constant \( 1/\sqrt{2} \) by
-{\Cref{thm:book-hodge-dirac-spec}~(4)}. Using the first-order drift reduction
+{\Cref{thm:book-hodge-dirac-spec}~(4)} and {\Cref{thm:book-lipschitz-garding}~(3)}. Using the first-order drift reduction
 (\Cref{lem:akm-lemmas}~(3)), the resolvent difference satisfies
 \[
   P_t^A - P_t^s = -t^2 P_t^A (V \cdot \nabla) P_t^s.
@@ -5452,19 +5453,16 @@ drift \( -V \)) identically for \( A^\top \). Applying (3) yields the periodic K
 square-root theorem with \( c = \pi / (16 C_Q^2) \) and \( C = 16 M C_Q^2 / \pi \).
 \end{proof}
 
-\emph{Closing synthesis.} This completes the mathematical arc of our monograph. Starting
-from abstract closed-range Hilbert complexes, Hodge\textendash{}Dirac operators, and
-Brezzi mixed systems in Chapters~1\textendash{}2, we built concrete weighted discrete
-complexes on \( \Z_N^n \) (Chapter~3), flat periodic Sobolev spaces and an \( O(N^{-2}) \)
-DFT bridge on \( \T^n \) (Chapter~4), a sharp three-tier curved Riemannian regularity
-ladder from \( L^\infty \) through \( W^{1,\infty} \) to \( C^\infty \) (Chapter~5),
-flat and curved K\"ahler Hodge theory including the Hodge\textendash{}Riemann bilinear
-relations on \( (\T^{2m}, J_0, g) \) (Chapter~6), and finally the four Part~V frontiers
-of Bochner rigidity, heat semigroups and McKean\textendash{}Singer supertraces, Witten
-deformation and twisted \( U(1) \) Hodge theory, and the periodic Kato square-root
-theorem (Chapter~7). Readers seeking to trace each lemma, definition, and capstone
-theorem to its formal specification label and machine-verified proof module may turn to
-Appendix~A\@.
+\emph{Closing synthesis.} Starting from abstract Hilbert complexes, Hodge\textendash{}Dirac
+operators, and Brezzi mixed systems (Chapters~1\textendash{}2), this monograph built
+weighted discrete complexes on \( \Z_N^n \) (Chapter~3), flat Sobolev spaces and an
+\( O(N^{-2}) \) DFT bridge on \( \T^n \) (Chapter~4), a three-tier curved Riemannian
+ladder from \( L^\infty \) to \( C^\infty \) (Chapter~5), flat and curved K\"ahler
+Hodge theory with Hodge\textendash{}Riemann relations on \( (\T^{2m}, J_0, g) \)
+(Chapter~6), and the Part~V frontiers of Bochner rigidity, heat semigroups and
+McKean\textendash{}Singer supertraces, Witten deformation, twisted \( U(1) \) Hodge
+theory, and the periodic Kato square-root theorem (Chapter~7). Appendix~A maps every
+result to its formal specification label and verified proof module.
 
 \clearpage
 \appendix
