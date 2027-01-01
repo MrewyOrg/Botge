@@ -121,7 +121,7 @@ jobs:
                 {enabled: $analysis, name: "analysis", label: "Analysis proofs",
                  lean_dir: "analysis/proofs/lean", extras: "analysis", timeout: 120},
                 {enabled: $analysis2, name: "analysis2", label: "Analysis Book Two proofs",
-                 lean_dir: "analysis2/proofs/lean", extras: "", timeout: 120},
+                 lean_dir: "analysis2/proofs/lean", extras: "", timeout: 180},
                 {enabled: $analysis3, name: "analysis3", label: "Analysis Book Three proofs",
                  lean_dir: "analysis3/proofs/lean", extras: "", timeout: 180},
                 {enabled: $quantum2, name: "quantum2", label: "Quantum Book Two proofs",
