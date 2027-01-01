@@ -1,0 +1,343 @@
+\RequirePackage[l2tabu, orthodox]{nag}
+\pdfinfoomitdate=1
+\pdfsuppressptexinfo=15
+\pdftrailerid{}
+\pdfobjcompresslevel=2
+\pdfcompresslevel=9
+\providecommand{\BotgeDarkMode}{1}
+\providecommand{\BotgeChristmasMode}{0}
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{botge-slides}
+\renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
+\renewcommand{\BotgeLectureTag}{Lecture 18 / 18 \textperiodcentered{} Lookout}
+\renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
+
+\hypersetup{%
+  pdftitle={Lecture 18: Lookout, The Botge Theorem, Modern PDEs, and Mechanized Analysis},%
+  pdfauthor={The Botge Project},%
+  pdfsubject={Capstone lookout lecture connecting Botge Analysis Book Three (Parts 0-V) to the Botge Theorem, fluid and dispersive PDEs, 3D singular SPDEs, and large-scale Lean 4 formalization},%
+  pdfkeywords={Botge Theorem, Porter-Duff compositing, paradifferential calculus, Navier-Stokes, water waves, dispersive PDEs, regularity structures, Lean 4}%
+}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\Bop}{\mathcal{B}}
+\newcommand{\Mellin}{\mathcal{M}}
+\newcommand{\Pinch}{\mathcal{P}}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+
+\title{Lookout: The Botge Theorem,\\Modern PDEs, and Mechanized Analysis}
+\subtitle{Lecture 18 of 18 \textemdash{} Capstone Reveal \& Research Horizons}
+\author{The Botge Project}
+\date{}
+
+\begin{document}
+
+%% Slide 1: Title
+\begin{frame}[plain]
+\titlepage\relax
+\botgenote{Welcome to the final lecture of Analysis Book Three! Over seventeen weeks we built harmonic analysis, Littlewood-Paley theory, Besov and Triebel-Lizorkin spaces, Bony's paradifferential calculus, and four major PDE frontiers on the unit n-torus. Today we step back for our lookout lecture: first the Botge Theorem, and then the living horizons that lie beyond even Part V.}
+\end{frame}
+
+%% Slide 2: Seventeen Weeks in Retrospect
+\begin{frame}{Seventeen Weeks in Retrospect}{Summary}
+{\small
+We began in Lecture~1 with a single observation: \( L^2 \) is too small for nonlinear equations, and strong \( L^1 \) estimates fail logarithmically.
+From there, six interlocking layers grew into both Bony's elliptic regularity and four full Part~V PDE frontiers on \( \T^n \):
+}\par\vspace{0.20cm}
+\begin{center}
+\begin{tikzpicture}[
+  nodebox/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.75pt,
+    minimum height=1.22cm, text width=1.88cm,
+    align=center, font=\tiny, inner sep=2.5pt
+  },
+  arr/.style={-{Stealth[length=4pt]}, draw=BotgeAccent, line width=0.8pt}
+]
+  \node[nodebox] (n1) at (0, 0) {\textbf{\textcolor{BotgeAccent}{Core (L1\textendash{}L4)}}\\12 modules\\Young/CZ (\( H_1{\to}H_2 \)),\\Calder\'on\textendash{}Mellin};
+  \node[nodebox] (n2) at (2.25, 0) {\textbf{\textcolor{BotgeAccent}{LP (L5\textendash{}L6)}}\\9 modules\\Poisson, MH,\\Square fn.};
+  \node[nodebox] (n3) at (4.5, 0) {\textbf{\textcolor{BotgeAccent}{Besov (L7\textendash{}L8)}}\\8 modules\\\( B^s_{p,q} \), \( C_*^s \),\\Duality};
+  \node[nodebox] (n4) at (6.75, 0) {\textbf{\textcolor{BotgeAccent}{TL (L9\textendash{}L10)}}\\9 modules\\Fefferman\textendash{}Stein,\\\( F^s_{p,q} \), JF};
+  \node[nodebox] (n5) at (9.0, 0) {\textbf{\textcolor{BotgeMark}{Para (L11\textendash{}L13)}}\\25 modules\\Bony, \( \Gamma^m_r \),\\Elliptic \& TL};
+  \node[nodebox, draw=BotgeWarn, fill=BotgeRoseSurface] (n6) at (11.25, 0) {\textbf{\textcolor{BotgeWarn}{Frontiers (L14\textendash{}17)}}\\20 modules\\Systems, G\aa{}rding,\\GIP \& Evol.};
+  \draw[arr] (n1) -- (n2);
+  \draw[arr] (n2) -- (n3);
+  \draw[arr] (n3) -- (n4);
+  \draw[arr] (n4) -- (n5);
+  \draw[arr] (n5) -- (n6);
+\end{tikzpicture}
+\end{center}
+\vspace{0.24cm}
+\begin{botgelean}{Audited Inventory of \texttt{BotgeAnalysis3Lean}}
+  \textbf{83} proof modules (84 submodules incl.\ \texttt{Paper}; \textbf{87} \texttt{.lean} files, 95{,}233 lines) \textperiodcentered{}
+  \textbf{7{,}007} theorems and \textbf{1{,}181} definitions \textperiodcentered{}
+  \textbf{26} registered \texttt{spec.json} labels \textperiodcentered{}
+  \textbf{0} \texttt{sorry}, verified at \texttt{trustLevel\,:=\,0} with 5-kernel \texttt{leanchecker} replay.
+\end{botgelean}
+\botgenote{Pause to appreciate the scale and coherence of what the class has built: 83 mathematical proof modules, 95,233 lines of Lean 4, over seven thousand theorems, and zero sorry or custom axioms from start to finish.}
+\end{frame}
+
+%% Slide 3: The Surprise Payoff
+\begin{frame}{The Surprise Payoff: Multi-Scale Compositing on \texorpdfstring{\( \T^n \)}{Tn}}{Act I\@: Enter the Botge Theorem}
+\begin{columns}[T]
+  \begin{column}{0.53\textwidth}
+    {\small
+    Given a base signal \( b \), an overlay \( o \in L^2(\T^n, \C) \), and an opacity mask \( \alpha_o : \T^n \to [0, 1] \), flat Porter\textendash{}Duff blending is
+    \( b \oplus_{\alpha_o} o \coloneqq (1 - \alpha_o) b + \alpha_o o \).
+    Blending \emph{separately at every continuous frequency scale} \( t \in (0, \infty) \) with a unit-energy wavelet \( \psi \) (\( C_\psi = 1 \)) and \( L = \sqrt{-\Delta}/(2\pi) \) yields:
+    }\par\vspace{0.1cm}
+    \begin{botgedef}{The Multi-Scale Botge Lift}
+      \[
+        \Bop_\psi^{\alpha_o}(b, o)
+        \coloneqq \int_0^\infty {\psi(tL)}^*
+        \bigl(\psi(tL) b \oplus_{\alpha_o} \psi(tL) o\bigr)\, \frac{dt}{t}.
+      \]
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.43\textwidth}
+    \vspace{0.25cm}
+    \begin{center}
+    \begin{tikzpicture}[
+      pbox/.style={%
+        draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+        rounded corners=3pt, line width=0.75pt,
+        text width=4.0cm, minimum height=1.0cm,
+        align=center, font=\scriptsize, inner sep=4pt
+      },
+      arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeAccent, line width=0.8pt}
+    ]
+      \node[pbox] (l4) at (0, 1.55) {\textbf{\textcolor{BotgeAccent}{Lecture 4 \textperiodcentered{} Calder\'on\textendash{}Mellin}}\\Unitary flow \( L^{i\omega} \) and\\ergodic spectral pinching};
+      \node[pbox] (l11) at (0, 0.15) {\textbf{\textcolor{BotgeAccent}{Lectures 11\textendash{}13 \textperiodcentered{} Bony Calculus}}\\Paraproducts \( T_{\alpha_o} u \) and\\paralinearization};
+      \node[pbox, draw=BotgeWarn, fill=BotgeRoseSurface, minimum height=1.1cm] (bt) at (0, -1.35) {\textbf{\textcolor{BotgeWarn}{\texttt{BotgeTheoremLean} (\texttt{theorem/})}}\\210 theorems, 71 defs,\\5 audited labels};
+      \draw[arr] (l4.east) -- ++(0.35,0) |- (bt.east);
+      \draw[arr] (l11.south) -- (bt.north);
+    \end{tikzpicture}
+    \end{center}
+  \end{column}
+\end{columns}
+\botgenote{Here is the unexpected synthesis of our course: Lecture 4's Calderon-Mellin unitary flows and Lectures 11 through 13's Bony calculus meet directly inside BotgeTheoremLean (210 audited theorems and 71 definitions, verified right atop our updated 84-submodule analysis3 library!).}
+\end{frame}
+
+%% Slide 4: The Botge Theorem (I)
+\begin{frame}{The Botge Theorem (I): Duality, Symmetries \& Energy}{Act I\@: Master Identity}
+\begin{botgetheorem}{The Botge Theorem \textemdash{} Parts 1\textendash{}3 \& 6}{BotgeTheoremLean.thm\_botge\_theorem}
+Let \( \psi \) be a unit-energy admissible wavelet (\( C_\psi = 1 \)) and \( \alpha_o : \T^n \to [0, 1] \) measurable a.e. For all \( b, o \in L^2(\T^n, \C) \):
+\begin{enumerate}\setlength{\itemsep}{4pt}
+  \item \textbf{Mellin\textendash{}unitary-flow duality:} Both weakly and as a strong \( L^2 \)-limit over \( [{(N+1)}^{-1}, N+1] \),
+    \[
+      \Bop_\psi^{\alpha_o}(b, o)
+      = \frac{1}{2\pi} \int_{-\infty}^{\infty} \abs{\Mellin\psi(i\omega)}^2\,
+        L^{i\omega}\bigl(L^{-i\omega} b \oplus_{\alpha_o} L^{-i\omega} o\bigr)\, d\omega.
+    \]
+  \item \textbf{Endpoint \& swap laws:} \( \alpha_o \equiv 0 \) gives \( P_0^\perp b \); \( \alpha_o \equiv 1 \) gives \( P_0^\perp o \); \( o = b \) gives \( P_0^\perp b \); swapping \( (b, o) \) flips \( \alpha_o \mapsto 1 - \alpha_o \).
+  \item \textbf{\( \sqrt{2} \) energy stability:} \( \norm{\Bop_\psi^{\alpha_o}(b, o)}_{L^2}^2 \le \norm{b}_{L^2}^2 + \norm{o}_{L^2}^2 \le 2 {\max(\norm{b}_{L^2}, \norm{o}_{L^2})}^2 \).
+  \item \textbf{Unit-energy witness:} \( \psi_0(t) = 2 t e^{-t} \mathbf{1}_{(0,\infty)}(t) \) is admissible with \( C_{\psi_0} = 1 \).
+\end{enumerate}
+\end{botgetheorem}
+\botgenote{Walk through how Mellin duality converts multi-scale wavelet blending into an average over unitary-flow conjugations, and how Minkowski's inequality from Lecture 1 closes the root-2 energy bound in two lines.}
+\end{frame}
+
+%% Slide 5: The Botge Theorem (II) -- Dichotomy & Pinching
+\begin{frame}{The Botge Theorem (II): Exact Dichotomy \& Pinching}{Act I\@: When Does Scale Matter?}
+\begin{columns}[T]
+  \begin{column}{0.51\textwidth}
+    \begin{botgedef}{Part 4: Flat-vs-Multi-Scale Dichotomy}
+      The identity
+      \[
+        \Bop_\psi^{\alpha_o}(b, o) = P_0^\perp\bigl(P_0^\perp b \oplus_{\alpha_o} P_0^\perp o\bigr)
+      \]
+      holds for all \( b, o \in L^2(\T^n, \C) \) \textbf{if and only if} \( \alpha_o \) is constant a.e.\ on \( \T^n \).
+    \end{botgedef}
+    {\footnotesize
+    Comparing modes \( \ell = m \) and \( k = 2m \) gives \( 0 < \abs{m} \neq \abs{2m} \) yet \( \ell - k = -m \), killing every nonzero Fourier mode \( \widehat{\alpha_o}(-m) = 0 \)!
+    }
+  \end{column}
+  \begin{column}{0.45\textwidth}
+    \begin{botgedef}{Part 5: Iterated Ergodic Pinching}
+      Iterating the Calder\'on\textendash{}Mellin channel \( \Phi_{\psi, L} \) damps off-shell entries by \( {K_\psi(\lambda_\ell / \lambda_k)}^m \) with \( \abs{K_\psi(r)} < 1 \) for \( r \neq 1 \):
+      \[
+        (\Phi_{\psi, L}^m M_{\alpha_o}) v \xrightarrow{m \to \infty} \Pinch_L(M_{\alpha_o}) v
+      \]
+      strongly in \( L^2(\T^n, \C) \).
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{The mode-doubling test k = 2m, l = m remains one of the slickest two-line Fourier arguments in the entire project.}
+\end{frame}
+
+%% Slide 6: Single-Input Normalization & Bony Compositing
+\begin{frame}{Single-Input Normalization \& Bony Compositing}{Act I\@: Boost, Contrast \& Closure}
+\begin{columns}[T]
+  \begin{column}{0.47\textwidth}
+    \begin{botgedef}{Wavelet Boost \& Contrast}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Weighted boost \( \mathcal{W}_{\psi,w} = P_0^\perp + \mathcal{D}_{\psi,w} \) satisfies \( \norm{P_0^\perp x} \le \norm{\mathcal{W}_{\psi,w} x} \le (1 + W)\norm{x} \).
+        \item Smooth sine-window contrast \( C_{\omega_{\sin}, g, \mu} \) stays strictly increasing for \( g \le 1 + 1/\pi \approx 1.318 \).
+        \item Endpoint blow-up in \( \sqrt{\sin(\pi y)} \) breaks monotonicity for all \( g > 1 \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.49\textwidth}
+    \begin{botgetheorem}{Bony Compositing}{\texttt{thm\_botge\_bony\_compositing}}
+      Writing \( b \oplus_{\alpha_o} o = b + T_{\alpha_o}(o-b) + T_{o-b}(\alpha_o) + R(\alpha_o, o-b) \):
+      \begin{itemize}\setlength{\itemsep}{3.5pt}
+        \item Rough-mask modulation \( T_{\alpha_o} \) preserves every \( B^s_{p,q} \).
+        \item Cross-scale resonance gains \( s + t \) when \( s + t > 0 \).
+        \item Moser closure and sine-tapered contrast paralinearization hold with elliptic symbol gain.
+      \end{itemize}
+    \end{botgetheorem}
+  \end{column}
+\end{columns}
+\botgenote{Summarize both single-input normalizations and Bony compositing in one clean glance, reminding students that all five theorem/ docs capstones are verified directly on top of our analysis3 library.}
+\end{frame}
+
+%% Slide 7: Horizon 1 -- Fluids & Water Waves
+\begin{frame}{Horizon 1: Incompressible Fluids \& Water Waves}{Act II\@: Research Frontiers}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{3D Navier\textendash{}Stokes in Critical Besov Spaces}
+      Scaling \( u_\lambda(t,x) = \lambda u(\lambda^2 t, \lambda x) \) selects the critical space
+      \( \dot{B}^{-1 + 3/p}_{p,\infty}(\R^3) \).
+      Global small-data proofs (Cannone, Koch\textendash{}Tataru) combine heat semigroup smoothing (Lecture~17) with Bony paraproducts (Lecture~11).
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Free-Surface Water Waves}
+      Alazard, Burq, and Zuily (2011) paralinearize the Dirichlet\textendash{}Neumann operator inside \( \Gamma^m_r \) (Lectures~12\textendash{}14):
+      \[
+        G(\eta)\psi = T_\lambda \psi + R(\eta, \psi),
+      \]
+      lowering surface regularity far below classical \( C^\infty \) theory.
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Point out that students now own every single ingredient used in these landmark papers—heat smoothing, critical Besov spaces, matrix Gamma m r symbols, and Garding energy estimates!}
+\end{frame}
+
+%% Slide 8: Horizon 2 -- Dispersive PDEs & 3D Singular SPDEs
+\begin{frame}{Horizon 2: Dispersive PDEs \& 3D Singular SPDEs}{Act II\@: Beyond Part~V}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{Dispersive PDEs \& Frequency Envelopes}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Shell-localized Strichartz estimates reassemble via the square function (Lecture~6).
+        \item Bony's decomposition powers the \( I \)-method below energy regularity.
+        \item Tao's frequency envelopes give sharp continuous dependence in \( H^s \) and \( B^s_{p,q} \).
+      \end{itemize}
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{From 2D Anderson to \( \Phi^4_3 \) \& KPZ}
+      Lecture~16 solved the 2D paracontrolled Anderson model (\( \alpha > 2/3 \)).
+      In dimension \( d = 3 \) (\( \alpha < 1/2 \)), \textbf{higher-order paracontrolled calculus} and \textbf{Hairer's regularity structures} handle multi-level renormalization trees deterministically!
+    \end{botgedef}
+  \end{column}
+\end{columns}
+\botgenote{Compare Lecture 16's single-level paracontrolled ansatz with the multi-level trees required in 3D for Phi 4 3 and the KPZ equation—students are one step away from reading modern singular SPDE papers directly.}
+\end{frame}
+
+%% Slide 9: Horizon 3 -- Formalizing Modern Analysis at Scale
+\begin{frame}{Horizon 3: Formalizing Modern Analysis at Scale}{Act III\@: Lessons from 95{,}233 Lines}
+\begin{botgelean}{Four Structural Lessons from \texttt{BotgeAnalysis3Lean}}
+  \begin{enumerate}\setlength{\itemsep}{6pt}
+    \item \textbf{Choose the right ambient space early.} \texttt{ENNReal}, Schwartz kernels, and \( \sigma \)-finite abelian groups eliminated huge layers of duplicate bookkeeping.
+    \item \textbf{Reuse core engines across scales.} Lifting \texttt{BonyParaproduct} to \texttt{TriebelLizorkinPara} and \texttt{MatrixSymbols} kept Parts~IV and~V compact and uniform.
+    \item \textbf{Modular architecture scales.} Splitting 95{,}233 lines across 83 proof modules (all \( \le \) 1{,}500 lines, \( \le \) 100 columns) keeps builds fast and proofs readable.
+    \item \textbf{Zero-trust verification is liberating.} Checking 7{,}007 theorems and 1{,}181 definitions at \texttt{trustLevel\,:=\,0} with 5-kernel replay eliminates hidden-edge-case anxiety.
+  \end{enumerate}
+\end{botgelean}
+\botgenote{Reflect honestly on scaling a Lean 4 analysis library to nearly 100,000 lines! Good abstractions—and keeping every file crisp and modular—matter just as much in formal mathematics as in large software engineering.}
+\end{frame}
+
+%% Slide 10: Next Synthesis -- Book Two x Book Three
+\begin{frame}{The Next Synthesis: Book Two \texorpdfstring{\( \times \)}{x} Book Three}{Act III\@: Open Horizon}
+\begin{center}
+\begin{tikzpicture}[
+  sbox/.style={%
+    draw=BotgeMark!80, fill=BotgeSurface, text=BotgeFg,
+    rounded corners=3pt, line width=0.8pt,
+    text width=4.1cm, minimum height=1.28cm,
+    align=center, font=\scriptsize, inner sep=4pt
+  },
+  arr/.style={-{Stealth[length=5pt]}, draw=BotgeWarn, line width=0.9pt}
+]
+  \node[sbox] (a2) at (0, 1.0) {\textbf{\textcolor{BotgeAccent}{Book Two (\texttt{analysis2/})}}\\Hodge\textendash{}Dirac operators,\\Hilbert complexes \&\\de Rham cohomology on \( \T^n \)};
+  \node[sbox] (a3) at (6.0, 1.0) {\textbf{\textcolor{BotgeAccent}{Book Three (\texttt{analysis3/})}}\\LP, \( B^s_{p,q} \), \( F^s_{p,q} \), Bony \( \Gamma^m_r \),\\Matrix systems, G\aa{}rding, GIP \& PDEs};
+  \node[sbox, text width=6.9cm, draw=BotgeWarn, fill=BotgeRoseSurface, minimum height=1.2cm] (a4) at (3.0, -1.1) {\textbf{\textcolor{BotgeWarn}{Open Synthesis: Hodge\textendash{}Paradifferential Theory}}\\Periodic Hodge projections on \( B^s_{p,q}(\T^n; \Lambda^k) \),\\Mihlin\textendash{}H\"ormander bounds on exterior forms,\\and nonlinear geometric PDEs with finite regularity};
+  \draw[arr] (a2.south) -- ++(0,-0.32) -| (a4.north west);
+  \draw[arr] (a3.south) -- ++(0,-0.32) -| (a4.north east);
+\end{tikzpicture}
+\end{center}
+\botgenote{With matrix systems and sharp Garding already formalized in Part V, unifying Book Two's differential forms with Book Three's Besov and paradifferential calculus is closer than ever!}
+\end{frame}
+
+%% Slide 11: Open Seminar & Thesis Directions
+\begin{frame}{Open Seminar \& Thesis Directions}{Where You Go Next}
+{\small
+Earlier open goals \textemdash{} matrix elliptic systems and the GIP paracontrolled commutator \textemdash{} are \textbf{now formalized inside Part~V} (Lectures~14 \&~16)! Four fresh horizons await:
+}\par\vspace{0.18cm}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \begin{botgedef}{1. Water-Wave Dirichlet\textendash{}Neumann}
+      Paralinearize \( G(\eta)\psi = T_\lambda \psi + R \) on \( \T^n \) using \texttt{MatrixSymbols} and \texttt{GardingCoercivity} to capture low-regularity surface waves.
+    \end{botgedef}
+    \vspace{0.12cm}
+    \begin{botgedef}{2. 3D Navier\textendash{}Stokes Critical Flow}
+      Combine \texttt{HeatSemigroupBesov} and \texttt{BonyParaproduct} to establish Fujita\textendash{}Kato local well-posedness in critical Besov spaces.
+    \end{botgedef}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \begin{botgelean}{3. Parabolic Anderson \& \( \Phi^4_3 \)}
+      Extend \texttt{ParacontrolledAnderson} to the time-dependent parabolic Anderson model \( (\partial_t - \Delta) u = u \diamond \xi \) and higher-order regularity trees.
+    \end{botgelean}
+    \vspace{0.12cm}
+    \begin{botgelean}{4. Hodge Theory Outside \( L^2 \)}
+      Bridge \texttt{analysis2/} and \texttt{analysis3/} by proving boundedness of the periodic Hodge projection on \( B^s_{p,q}(\T^n; \Lambda^k) \) and \( F^s_{p,q}(\T^n; \Lambda^k) \).
+    \end{botgelean}
+  \end{column}
+\end{columns}
+\botgenote{Celebrate that two former thesis problems are now complete in Part V, and hand students four crisp next-step projects spanning fluid PDEs, parabolic singular SPDEs, and geometric Hodge theory.}
+\end{frame}
+
+%% Slide 12: Closing
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[BotgeMark!42, line width=0.9pt, rounded corners=6pt]
+    ($(current page.north west)+(0.45cm,-0.45cm)$)
+    rectangle
+    ($(current page.south east)+(-0.45cm,0.45cm)$);
+  \node at ($(current page.north west)+(0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+  \node at ($(current page.north east)+(-0.9cm,-0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south west)+(0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeWarn!65}};
+  \node at ($(current page.south east)+(-0.9cm,0.9cm)$) {\BotgeSlideGlyph{0.17}{BotgeAccent!65}};
+\end{tikzpicture}
+\vfill
+\begin{center}
+  \BotgeSlideCenterMark{0.62}\par
+  \vspace{0.35cm}
+  {\LARGE\bfseries\color{BotgeFg}Thank You \textemdash{} Questions \& Discussion\par}
+  \vspace{0.2cm}
+  {\BotgeSlideRule}
+  \vspace{0.22cm}
+  {\small\color{BotgeAccent}From horizontal slicing and weak-type endpoints to Part~V frontiers and the Botge Theorem.\par}
+  \vspace{0.30cm}
+  {\footnotesize\color{BotgeMuted}%
+    Companion monograph: \texttt{analysis3/docs/botge-analysis3-book.tex}\\[3pt]
+    Formal specification: \texttt{analysis3/docs/botge-analysis3.tex} \textperiodcentered{}
+    Capstone: \texttt{theorem/docs/botge-theorem.tex}\par}
+  \vspace{0.14cm}
+  {\scriptsize\color{BotgeMuted}%
+    84 submodules \textperiodcentered{} 7{,}007 theorems \textperiodcentered{} 1{,}181 definitions \textperiodcentered{}
+    26 labels \textperiodcentered{} \texttt{trustLevel\,:=\,0}\par}
+\end{center}
+\vfill
+\botgenote{Thank the class for eighteen extraordinary weeks, open the floor for questions and discussion, and point them to the formal specification, 5,000-line monograph, and Botge Theorem PDFs in the repository.}
+\end{frame}
+
+\end{document}

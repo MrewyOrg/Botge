@@ -10,7 +10,7 @@
 
 \usepackage{botge-slides}
 \renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
-\renewcommand{\BotgeLectureTag}{Lecture 4 / 14}
+\renewcommand{\BotgeLectureTag}{Lecture 4 / 18}
 \renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
 
 \hypersetup{%
@@ -34,7 +34,7 @@
 \newcommand{\abs}[1]{\lvert#1\rvert}
 
 \title{Calder\'on\textendash{}Mellin Unitary-Flow Duality\\and Ergodic Pinching}
-\subtitle{Lecture 4 of 14 \textemdash{} Continuous Wavelet Averages on Spectral Operators}
+\subtitle{Lecture 4 of 18 \textemdash{} Continuous Wavelet Averages on Spectral Operators}
 \author{The Botge Project}
 \date{}
 
@@ -45,7 +45,7 @@
 %% -------------------------------------------------------------------------
 \begin{frame}[plain]
 \titlepage\relax
-\botgenote{Welcome to Lecture 4, the final lecture of Part 0. In the first three weeks we built real-variable Lp machinery on the torus. Today we pause in an abstract complex Hilbert space to prove a remarkably clean theorem connecting continuous wavelet scale averages, the Mellin transform, unitary operator flows, and iterated ergodic pinching. In Lecture 14, this exact theorem will unlock the Botge Theorem.}
+\botgenote{Welcome to Lecture 4, the final lecture of Part 0. In the first three weeks we built real-variable Lp machinery on the torus. Today we pause in an abstract complex Hilbert space to prove a remarkably clean theorem connecting continuous wavelet scale averages, the Mellin transform, unitary operator flows, and iterated ergodic pinching. In Lecture 18, this exact theorem will unlock the Botge Theorem.}
 \end{frame}
 
 %% -------------------------------------------------------------------------
@@ -380,7 +380,7 @@ For an admissible wavelet \( \psi \) and eigenbasis \( {\{ b_j \}}_{j \in \iota}
   \item \textbf{Explicit witness:} \( \psi(t) \coloneqq t e^{-t} \mathbf{1}_{(0,\infty)}(t) \) is admissible with \( C_\psi = 1/4 \).
 \end{enumerate}
 \end{botgetheorem}
-\botgenote{Theorem 0.5 is audited in BotgeAnalysis3Lean under Core.thm\_calderon\_mellin\_duality\_pinching. Verify the explicit witness in your head: the integral of t squared e to the minus 2t dt over t is the integral of t e to the minus 2t dt from 0 to infinity, which equals 1 over 4. In Lecture 14 we simply scale it by 2 to get a unit-energy wavelet with C psi equal to 1.}
+\botgenote{Theorem 0.5 is audited in BotgeAnalysis3Lean under Core.thm\_calderon\_mellin\_duality\_pinching. Verify the explicit witness in your head: the integral of t squared e to the minus 2t dt over t is the integral of t e to the minus 2t dt from 0 to infinity, which equals 1 over 4. In Lecture 18 we simply scale it by 2 to get a unit-energy wavelet with C psi equal to 1.}
 \end{frame}
 
 %% -------------------------------------------------------------------------
@@ -458,7 +458,7 @@ Two modules in \texttt{Core/} formalize today's theorem with zero reference to \
     \end{botgedef}
   \end{column}
 \end{columns}
-\botgenote{Celebrate finishing Part 0 of the course. Every one of the ten Core modules is now accounted for, and keeping Calderon-Mellin completely abstract over a Hilbert basis lets it serve both pure operator theory and Lecture 14's multi-scale compositing capstone without rewriting a single proof.}
+\botgenote{Celebrate finishing Part 0 of the course. Every one of the ten Core modules is now accounted for, and keeping Calderon-Mellin completely abstract over a Hilbert basis lets it serve both pure operator theory and Lecture 18's multi-scale compositing capstone without rewriting a single proof.}
 \end{frame}
 
 %% -------------------------------------------------------------------------
@@ -478,7 +478,7 @@ Two modules in \texttt{Core/} formalize today's theorem with zero reference to \
   Now we bring the Fourier transform onto \( \T^n \).
   We construct periodic distributions \( \D'(\T^n) \), prove multidimensional Poisson summation, build smooth Littlewood\textendash{}Paley partitions of unity, and derive Bernstein's inequalities (\texttt{thm:book-distributions-poisson}, \texttt{thm:book-dyadic-bernstein}).
 \end{botgebridge}
-\botgenote{Point out problem 2: any student who solves it this week has already discovered the core Fourier trick behind Part 4 of the Botge Theorem in Lecture 14! Next week we begin Part I and start slicing functions into smooth frequency shells.}
+\botgenote{Point out problem 2: any student who solves it this week has already discovered the core Fourier trick behind Part 4 of the Botge Theorem in Lecture 18! Next week we begin Part I and start slicing functions into smooth frequency shells.}
 \end{frame}
 
 \end{document}

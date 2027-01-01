@@ -40,8 +40,9 @@ interval/exhaustive certificate proofs:
   and no numerical certificates**.
 - **[Analysis Book Three: Harmonic Analysis & Paradifferential](/Botge/science/analysis3/)**:
   Pure-abstraction Lean 4 + Mathlib formalization of Littlewood–Paley theory, Besov and
-  Triebel–Lizorkin spaces, and Bony paradifferential calculus on `𝕋ⁿ`, with **no slash command, no
-  Python sidecar, no Rust crate, and no numerical certificates**.
+  Triebel–Lizorkin spaces, Bony paradifferential calculus, and Part V frontiers (matrix elliptic
+  systems, sharp Gårding, paracontrolled Anderson, and parabolic/transport PDEs) on `𝕋ⁿ`, with **no
+  slash command, no Python sidecar, no Rust crate, and no numerical certificates**.
 - **[The Botge Theorem: Multi-Scale Compositing](/Botge/science/theorem/)**: Pure-abstraction Lean 4
   formalization of multi-scale Porter–Duff `(base, overlay)` compositing, single-input normalization
   (wavelet detail boost and perceptual $L^2$ contrast), and Bony paradifferential analysis on `𝕋ⁿ`
@@ -62,7 +63,7 @@ outcome.
 | Chemistry | `/react-emote` RDKit 3091 | `BotgeChemLean`      | 23 (I–II)  | SymPy/Z3, 5,120 cert |
 | Analysis  | `/path-emote` NumPy 3092  | `BotgeAnalysisLean`  | 35 (I–IV)  | SymPy/Z3, 50d mpmath |
 | Analysis2 | None (pure Lean + TeX)    | `BotgeAnalysis2Lean` | 21 (0–IV)  | Lean 4, TeX          |
-| Analysis3 | None (pure Lean + TeX)    | `BotgeAnalysis3Lean` | 21 (0–IV)  | Lean 4, TeX          |
+| Analysis3 | None (pure Lean + TeX)    | `BotgeAnalysis3Lean` | 26 (0–V)   | Lean 4, TeX          |
 | Theorem   | None (pure Lean + TeX)    | `BotgeTheoremLean`   | 5 (thm)    | Lean 4, TeX          |
 | Robotics  | `/robot-emote` MuJoCo     | `BotgeRoboticsLean`  | 14         | SymPy/Z3, mpmath     |
 | Orbital   | `/orbit-emote` LogH       | `BotgeOrbitalLean`   | 18         | SymPy/Z3, 50d mpmath |
@@ -158,7 +159,7 @@ sha256sum -c botge-papers-SHA256SUMS
 gh attestation verify botge-quantum.pdf --repo MrewyOrg/Botge
 ```
 
-The 14-lecture _Analysis Book Three_ dark `.pptx` deck series (with editable speaker notes,
+The 18-lecture _Analysis Book Three_ dark `.pptx` deck series (with editable speaker notes,
 `botge-lectures-SHA256SUMS`, and `botge-lectures.intoto.jsonl`) is published separately to
 `ghcr.io/mrewyorg/botge-lectures` (tagged `sha-<12>`, `X.Y.Z`, and `latest`):
 

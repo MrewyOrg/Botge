@@ -10,7 +10,7 @@
 
 \usepackage{botge-slides}
 \renewcommand{\BotgeShortTitle}{Botge Analysis Book Three}
-\renewcommand{\BotgeLectureTag}{Lecture 13 / 14}
+\renewcommand{\BotgeLectureTag}{Lecture 13 / 18}
 \renewcommand{\BotgeCourseLabel}{Master's / PhD Mathematics \textperiodcentered{} Analysis Book Three}
 
 \hypersetup{%
@@ -32,7 +32,7 @@
 \DeclareMathDelimiter{\rpar}{\mathclose}{operators}{41}{largesymbols}{1}
 
 \title{Elliptic Parametrices and Bony's\\Nonlinear Elliptic Regularity}
-\subtitle{Lecture 13 of 14 \textemdash{} Capstone of Analysis Book Three}
+\subtitle{Lecture 13 of 18 \textemdash{} Closing Part~IV\texorpdfstring{\@:}{:} Elliptic \& \texorpdfstring{\( F^s_{p,q} \)}{Fspq} Paradifferential Calculus}
 \author{The Botge Project}
 \date{}
 
@@ -283,17 +283,37 @@ Check the ellipticity condition on a concrete quasilinear PDE on \( \T^n \):
 \end{frame}
 
 %% -------------------------------------------------------------------------
-%% Slide 11: Completing All 59 Modules of BotgeAnalysis3Lean
+%% Slide 11: Theorem 4.5 -- Triebel-Lizorkin Paradifferential Calculus
 %% -------------------------------------------------------------------------
-\begin{frame}{Using Lean 4 in Practice: Finishing All 59 Proof Modules}{Formalization View}
+\begin{frame}{Theorem 4.5: Paradifferential Calculus on \texorpdfstring{\( F^s_{p,q}(\T^n) \)}{Fspq}}{Act IV\@: Closing Part~IV}
+{\small
+Besov bounds miss \( W^{k,p} = F^k_{p,2} \) whenever \( p \neq 2 \).
+Using the Fefferman\textendash{}Stein maximal inequality (Lecture~9), \textbf{Theorem~4.5} (\texttt{TriebelLizorkinPara.lean}) lifts the entire Bony calculus to \( F^s_{p,q}(\T^n) \) for \( 1 < p < \infty \) and \( 1 < q \le \infty \):
+}\par\vspace{0.14cm}
+\begin{botgedef}{Five Estimates in \texttt{thm\_tl\_paradifferential}}
+  \begin{enumerate}\setlength{\itemsep}{3.5pt}
+    \item \textbf{Paraproduct:} \( T : L^\infty \times F^s_{p,q} \to F^s_{p,q} \) and \( C_*^t \times F^s_{p,q} \to F^{s+t}_{p,q} \) (\( t < 0 \)).
+    \item \textbf{Resonant remainder:} \( R : C_*^t \times F^s_{p,q} \to F^{s+t}_{p,q} \) whenever \( s + t > 0 \).
+    \item \textbf{Moser tame \& algebra:} Tame product for \( s > 0 \); Banach algebra for \( s > n/p \).
+    \item \textbf{Quantization:} \( T_a : F^s_{p,q}(\T^n) \to F^{s-m}_{p,q}(\T^n) \) for all \( a \in \Gamma^m_r(\T^n) \), \( r > 0 \).
+    \item \textbf{Elliptic a priori:} \( \norm{u}_{F^{s+m}_{p,q}} \le C(\norm{T_a u}_{F^s_{p,q}} + \norm{u}_{F^{s+m-\delta}_{p,q}}) \) for all \( 0 < \delta < r \), sharpening to \( \delta = r \) when \( p = q \) (including \( H^{s,p} \) and \( W^{k,p} \)).
+  \end{enumerate}
+\end{botgedef}
+\botgenote{Theorem 4.5 closes Part IV by bringing the entire paradifferential calculus onto classical Sobolev and Lp scales F s p q. Point out how the Fefferman-Stein inequality replaces outer l q Minkowski bounds, and notice that Part V immediately uses this exact F s p q mapping for matrix elliptic systems!}
+\end{frame}
+
+%% -------------------------------------------------------------------------
+%% Slide 12: Completing Parts 0--IV of BotgeAnalysis3Lean
+%% -------------------------------------------------------------------------
+\begin{frame}{Using Lean 4 in Practice: Completing Parts 0\textendash{}IV}{Formalization View}
 {\footnotesize
-Today's five modules finish \texttt{Paradifferential/} (23 modules) and the entire \textbf{59-module} \texttt{BotgeAnalysis3Lean} library!
+Today's modules finish \texttt{Paradifferential/} (25 modules, 29{,}659 lines) and all \textbf{22} labels of Parts~0\textendash{}IV inside \texttt{BotgeAnalysis3Lean} (84 compiled library submodules, 7{,}007 theorems, 1{,}181 definitions total across Parts~0\textendash{}V)!
 }\par\vspace{0.10cm}
 \begin{columns}[T]
   \begin{column}{0.52\textwidth}
     \begin{botgelean}{Modules Added in Lecture 13}
       {\scriptsize
-      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.4cm}@{}}
         \toprule
         \textbf{Lean Module} & \textbf{Key Role} \\
         \midrule
@@ -301,7 +321,8 @@ Today's five modules finish \texttt{Paradifferential/} (23 modules) and the enti
         \texttt{EllipticInversion} & Principal inverse \( b_0 \) \\
         \texttt{EllipticParametrix} & Finite Neumann \( b_r \) \\
         \texttt{PeriodicLift} & Smooth 4-chart \( S^1 \) lift \\
-        \texttt{EllipticRegularity} & Theorem~4.4 bootstrap \\
+        \texttt{EllipticRegularity} & Thm~4.4 bootstrap \\
+        \texttt{TriebelLizorkinPara} & Thm~4.5 on \( F^s_{p,q} \) \\
         \bottomrule
       \end{tabular}}
     \end{botgelean}
@@ -309,33 +330,33 @@ Today's five modules finish \texttt{Paradifferential/} (23 modules) and the enti
   \begin{column}{0.44\textwidth}
     \begin{botgedef}{Audited End-to-End}
       \begin{itemize}\setlength{\itemsep}{3.5pt}
-        \item \textbf{21 / 21} \texttt{spec.json} labels proved.
-        \item \textbf{5{,}338} theorems, \textbf{930} definitions.
+        \item \textbf{22 / 26} labels from Parts~0\textendash{}IV done.
+        \item \textbf{4} Part~V frontiers ahead (L14\textendash{}L17).
         \item \textbf{0} \texttt{sorry}, \texttt{trustLevel\,:=\,0}, only \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}.
       \end{itemize}
     \end{botgedef}
   \end{column}
 \end{columns}
-\botgenote{Take a moment to celebrate with the class! Every single theorem from Lecture 1 through Lecture 13—all 21 registered labels and 59 modules—is now built, explained, and machine-checked from first principles.}
+\botgenote{Celebrate closing Parts 0 through IV\@! Every single scalar theorem from Marcinkiewicz interpolation through Bony's elliptic bootstrap and Triebel-Lizorkin paradifferential calculus is now complete—and next week we enter Part V, four full PDE frontiers formalized in the exact same zero-backdoor library.}
 \end{frame}
 
 %% -------------------------------------------------------------------------
-%% Slide 12: Problem Set 13 & Bridge to Lecture 14 (Lookout!)
+%% Slide 13: Problem Set 13 & Bridge to Part V (Lecture 14)
 %% -------------------------------------------------------------------------
-\begin{frame}{Problem Set 13 \& Bridge to Lecture 14 (Lookout)}{Closing}
+\begin{frame}{Problem Set 13 \& Bridge to Part~V (Lectures 14\textendash{}17)}{Closing}
 \begin{botgedef}{Problem Set 13 (Written Proofs + Lean 4 Verification)}
   \begin{enumerate}\setlength{\itemsep}{5pt}
     \item \textbf{Count the bootstrap steps.} Suppose \( u \in B^3_{2,2}(\T^2) \) solves a uniformly elliptic PDE with \( f \in B^{10}_{2,2}(\T^2) \). Compute the automatic \( r = s - 2 - n/p \) from Theorem~4.4~(2) and find how many bootstrap iterations reach \( B^{12}_{2,2}(\T^2) \).
     \item \textbf{Two-sided Neumann check.} Given \( T_{b_0} T_a = I - E_L \) and \( T_a T_{b_0} = I - E_R \) with \( E_L, E_R \) of order \( -\delta \), verify that \( b_r \) gives \emph{both} a left and a right parametrix up to order \( -r \).
-    \item \textbf{Low-order terms vanish in the principal symbol.} Show explicitly why the lower-order terms \( T_{a_\alpha} \partial^\alpha u \) (\( \abs{\alpha} \le 1 \)) preserve the strict ellipticity lower bound \( \abs{a(x, \xi)} \ge \frac{c}{2} \abs{\xi}^2 \) for \( \abs{\xi} \ge R_0 \).
-    \item \textbf{Lean~4 exercise.} Run \texttt{lake exe audit\_axioms} in \texttt{analysis3/proofs/lean} and trace \texttt{EllipticRegularity.lean} to see how the integer shift \( r' = r - 1/4 \) avoids \( C_*^r \setminus W^{r,\infty} \).
+    \item \textbf{TL elliptic estimate.} Deduce from Theorem~4.5~(5) that an elliptic second-order operator with \( C_*^{1/2} \) coefficients satisfies \( \norm{u}_{W^{2,p}} \le C(\norm{T_a u}_{L^p} + \norm{u}_{W^{3/2,p}}) \) for \( 1 < p < \infty \).
+    \item \textbf{Lean~4 exercise.} Run \texttt{lake exe audit\_axioms} in \texttt{analysis3/proofs/lean} and trace \texttt{EllipticRegularity.lean} and \texttt{TriebelLizorkinPara.lean}.
   \end{enumerate}
 \end{botgedef}
 \vspace{0.14cm}
-\begin{botgebridge}{Next Week \textemdash{} Lecture 14 (Lookout): The Botge Theorem \& Modern Frontiers}
-  Our technical climb is finished! Next week we step back for our \textbf{Lookout lecture}: an unexpected synthesis uniting Lecture~4 (Calder\'on\textendash{}Mellin) and Lectures~11\textendash{}13 (Bony) inside \textbf{the Botge Theorem}, followed by fluids, dispersive PDEs, singular SPDEs, and large-scale Lean~4 formalization!
+\begin{botgebridge}{Next Week \textemdash{} Lecture 14 (Part~V): Matrix Systems \& Elliptic Regularity}
+  Part~V begins! Next week we lift \( \Gamma^m_r(\T^n) \) to noncommuting \textbf{\( N \times N \) matrix systems}, invert them via Cramer's cofactor formula, and bootstrap coupled nonlinear elliptic systems (\texttt{thm:book-matrix-systems})!
 \end{botgebridge}
-\botgenote{End Lecture 13 on a high note! Every problem set is complete, all 21 spec theorems are covered, and next week is the Lookout finale showing how far this machinery reaches.}
+\botgenote{End Lecture 13 on a high note! Parts 0 through IV are complete, and Lectures 14 through 17 open four major PDE frontiers before our Lecture 18 Lookout.}
 \end{frame}
 
 \end{document}
