@@ -8,12 +8,7 @@
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{botge-spec}
-\usepackage{needspace}
-\clubpenalty=10000
-\widowpenalty=10000
-\displaywidowpenalty=10000
 \renewcommand{\BotgeShortTitle}{Botge Analysis Book Two (Monograph)}
-\pagestyle{fancy}
 \hypersetup{%
   pdftitle={Modern Hodge-Dirac Theory and Kahler Hodge Theory on the n-Torus: An Explanatory Monograph},%
   pdfauthor={The Botge Project},%
@@ -42,125 +37,7 @@
 \newcommand{\abs}[1]{\lvert#1\rvert}
 \theoremstyle{plain}
 \SharedTheorem{lemma}{Lemma}{Lemmas}
-\newsavebox{\BotgeThmBox}
-\newdimen\BotgeThmHeight%
-\newsavebox{\BotgeUnitBox}
-\newdimen\BotgeUnitHeight%
-\newif\ifBotgeInUnit%
-\newcommand{\BotgeCardBadge}{}%
-\newcommand{\BotgeThmBookmark}[3]{\pdfbookmark[#1]{#2}{#3}}%
-\renewcommand{\qedsymbol}{{\color{BotgeMark}\openbox}}%
-\newenvironment{BookCardUnit}{%
-  \par\addvspace{\topsep}%
-  \setbox\BotgeUnitBox=\vbox\bgroup%
-    \BotgeInUnittrue%
-    \hsize=\linewidth%
-}{%
-  \egroup%
-  \BotgeUnitHeight=\dimexpr\ht\BotgeUnitBox+\dp\BotgeUnitBox\relax%
-  \ifdim\BotgeUnitHeight<0.90\textheight%
-    \box\BotgeUnitBox%
-  \else%
-    \unvbox\BotgeUnitBox%
-  \fi%
-  \addvspace{\topsep}%
-}%
-\NewEnvironmentCopy{BotgeInnerTheorem}{theorem}%
-\NewEnvironmentCopy{BotgeInnerDefinition}{definition}%
-\NewEnvironmentCopy{BotgeInnerLemma}{lemma}%
-\NewEnvironmentCopy{BotgeInnerProposition}{proposition}%
-\newcommand{\BotgeEmitCard}[4]{%
-  \BotgeThmHeight=\dimexpr\ht\BotgeThmBox+\dp\BotgeThmBox\relax%
-  \ifdim\BotgeThmHeight<0.88\textheight%
-    \noindent\begin{tikzpicture}[baseline=0]%
-      \node[fill=#1, rounded corners=3pt, inner xsep=9pt, inner ysep=6.5pt, outer sep=0pt, anchor=north west] (botgecard) {\box\BotgeThmBox};%
-      \draw[#2, line width=#3, line cap=round] ([xshift=1.1pt,yshift=-3pt]botgecard.north west) -- ([xshift=1.1pt,yshift=3pt]botgecard.south west);%
-      \if\relax\detokenize{#4}\relax\else%
-        \node[fill=BotgeBg, draw=#2!75, line width=0.55pt, rounded corners=2pt, inner xsep=5pt, inner ysep=1.8pt, font=\tiny\bfseries\sffamily, text=#2, anchor=east] at ([xshift=-8pt,yshift=1.5pt]botgecard.north east) {#4};%
-      \fi%
-    \end{tikzpicture}%
-    \par%
-  \else%
-    \unvbox\BotgeThmBox%
-  \fi%
-  \ifBotgeInUnit\else\addvspace{\topsep}\fi%
-}%
-\newcommand{\BotgeAppRef}[2]{%
-  \par\smallskip\noindent\hfill{\scriptsize\upshape\color{BotgeInk!70}\hyperlink{#1}{\texttt{#2}}}%
-}%
-\renewenvironment{theorem}[1][]{%
-  \ifBotgeInUnit\else\par\addvspace{\topsep}\fi%
-  \setbox\BotgeThmBox=\vbox\bgroup%
-    \hsize=\dimexpr\linewidth-20pt\relax%
-    \linewidth=\hsize%
-    \columnwidth=\hsize%
-    \setlength{\topsep}{0pt}%
-    \setlength{\partopsep}{0pt}%
-    \if\relax\detokenize{#1}\relax%
-      \BotgeInnerTheorem%
-    \else%
-      \BotgeInnerTheorem[{#1}]%
-    \fi%
-}{%
-    \endBotgeInnerTheorem%
-  \egroup%
-  \BotgeEmitCard{BotgeSurface}{BotgeMark}{2.2pt}{\BotgeCardBadge}%
-}
-\renewenvironment{definition}[1][]{%
-  \par\addvspace{\topsep}%
-  \setbox\BotgeThmBox=\vbox\bgroup%
-    \hsize=\dimexpr\linewidth-20pt\relax%
-    \linewidth=\hsize%
-    \columnwidth=\hsize%
-    \setlength{\topsep}{0pt}%
-    \setlength{\partopsep}{0pt}%
-    \if\relax\detokenize{#1}\relax%
-      \BotgeInnerDefinition%
-    \else%
-      \BotgeInnerDefinition[{#1}]%
-    \fi%
-}{%
-    \endBotgeInnerDefinition%
-  \egroup%
-  \BotgeEmitCard{BotgeSurface!55!BotgeBg}{BotgeMark!55!BotgeBg}{2.2pt}{}%
-}
-\renewenvironment{lemma}[1][]{%
-  \par\addvspace{\topsep}%
-  \setbox\BotgeThmBox=\vbox\bgroup%
-    \hsize=\dimexpr\linewidth-20pt\relax%
-    \linewidth=\hsize%
-    \columnwidth=\hsize%
-    \setlength{\topsep}{0pt}%
-    \setlength{\partopsep}{0pt}%
-    \if\relax\detokenize{#1}\relax%
-      \BotgeInnerLemma%
-    \else%
-      \BotgeInnerLemma[{#1}]%
-    \fi%
-}{%
-    \endBotgeInnerLemma%
-  \egroup%
-  \BotgeEmitCard{BotgeSurface!45!BotgeBg}{BotgeMark!60!BotgeBg}{1.4pt}{}%
-}
-\renewenvironment{proposition}[1][]{%
-  \par\addvspace{\topsep}%
-  \setbox\BotgeThmBox=\vbox\bgroup%
-    \hsize=\dimexpr\linewidth-20pt\relax%
-    \linewidth=\hsize%
-    \columnwidth=\hsize%
-    \setlength{\topsep}{0pt}%
-    \setlength{\partopsep}{0pt}%
-    \if\relax\detokenize{#1}\relax%
-      \BotgeInnerProposition%
-    \else%
-      \BotgeInnerProposition[{#1}]%
-    \fi%
-}{%
-    \endBotgeInnerProposition%
-  \egroup%
-  \BotgeEmitCard{BotgeSurface!45!BotgeBg}{BotgeMark!60!BotgeBg}{1.4pt}{}%
-}
-\AddToHook{env/proof/begin}{\needspace{4\baselineskip}}
+\BotgeEnableMonographCards%
 
 \title{Modern Hodge\textendash{}Dirac Theory and\\K\"ahler Hodge Theory on the \( n \)-Torus:\\An Explanatory Monograph}
 \author{The Botge Project}

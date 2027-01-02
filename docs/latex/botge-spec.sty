@@ -14,6 +14,7 @@
 \RequirePackage[margin=1in,headheight=24pt]{geometry}
 \RequirePackage{amsmath,amssymb,amsthm,mathtools}
 \RequirePackage{booktabs}
+\RequirePackage{needspace}
 \RequirePackage{xcolor}
 
 \RequirePackage{darkmode}
@@ -106,6 +107,156 @@
 
 % Prevent underfull lines in bibliography entries containing unbreakable DOIs.
 \AddToHook{env/thebibliography/begin}{\raggedright}
+
+% Opt-in Prism/Festive card, badge, bookmark, bridge, and provenance layer.
+% Activate via \BotgeEnableSpecCards or \BotgeEnableMonographCards after loading
+% botge-spec (and after any \SharedTheorem declarations).
+\newsavebox{\BotgeThmBox}
+\newdimen\BotgeThmHeight
+\newsavebox{\BotgeProofBox}
+\newdimen\BotgeProofHeight
+\newsavebox{\BotgeUnitBox}
+\newdimen\BotgeUnitHeight
+\newif\ifBotgeInUnit
+\newif\ifBotgeProofInUnit
+\newcommand{\BotgeCardBadge}{}
+\newcommand{\BotgeThmBookmark}[3]{\pdfbookmark[#1]{#2}{#3}}
+\newcommand{\BotgeLeadIn}[1]{%
+  \noindent#1\par\vspace{6pt}%
+}
+\newcommand{\BotgeLeanRef}[3][]{%
+  \par\smallskip\noindent%
+  \if\relax\detokenize{#1}\relax%
+    \hfill{\scriptsize\upshape\color{BotgeInk!70}\texttt{Lean:\ }\hyperlink{#2}{\texttt{#3}}}%
+  \else%
+    {\scriptsize\upshape\color{BotgeInk!68}#1}\hfill\allowbreak%
+    \mbox{\scriptsize\upshape\color{BotgeInk!70}\texttt{Lean:\ }\hyperlink{#2}{\texttt{#3}}}%
+  \fi%
+}
+\newcommand{\BotgeAppRef}[2]{%
+  \par\smallskip\noindent\hfill{\scriptsize\upshape\color{BotgeInk!70}\hyperlink{#1}{\texttt{#2}}}%
+}
+\newenvironment{TheoremUnit}{%
+  \par\addvspace{11pt}%
+  \setbox\BotgeUnitBox=\vbox\bgroup%
+    \BotgeInUnittrue%
+    \BotgeProofInUnittrue%
+    \hsize=\linewidth%
+}{%
+  \egroup%
+  \BotgeUnitHeight=\dimexpr\ht\BotgeUnitBox+\dp\BotgeUnitBox\relax%
+  \ifdim\BotgeUnitHeight<0.98\textheight%
+    \box\BotgeUnitBox%
+  \else%
+    \unvbox\BotgeUnitBox%
+  \fi%
+}
+\newenvironment{BookCardUnit}{%
+  \par\addvspace{\topsep}%
+  \setbox\BotgeUnitBox=\vbox\bgroup%
+    \BotgeInUnittrue%
+    \BotgeProofInUnitfalse%
+    \hsize=\linewidth%
+}{%
+  \egroup%
+  \BotgeUnitHeight=\dimexpr\ht\BotgeUnitBox+\dp\BotgeUnitBox\relax%
+  \ifdim\BotgeUnitHeight<0.90\textheight%
+    \box\BotgeUnitBox%
+  \else%
+    \unvbox\BotgeUnitBox%
+  \fi%
+  \addvspace{\topsep}%
+}
+\newcommand{\BotgeEmitCard}[4]{%
+  \BotgeThmHeight=\dimexpr\ht\BotgeThmBox+\dp\BotgeThmBox\relax%
+  \ifdim\BotgeThmHeight<0.88\textheight%
+    \noindent\begin{tikzpicture}[baseline=0]%
+      \node[fill=#1, rounded corners=3pt, inner xsep=9pt, inner ysep=6.5pt, outer sep=0pt, anchor=north west] (botgecard) {\box\BotgeThmBox};%
+      \draw[#2, line width=#3, line cap=round] ([xshift=1.1pt,yshift=-3pt]botgecard.north west) -- ([xshift=1.1pt,yshift=3pt]botgecard.south west);%
+      \if\relax\detokenize{#4}\relax\else%
+        \node[fill=BotgeBg, draw=#2!75, line width=0.55pt, rounded corners=2pt, inner xsep=5pt, inner ysep=1.8pt, font=\tiny\bfseries\sffamily, text=#2, anchor=east] at ([xshift=-8pt,yshift=1.5pt]botgecard.north east) {#4};%
+      \fi%
+    \end{tikzpicture}%
+    \par%
+  \else%
+    \unvbox\BotgeThmBox%
+  \fi%
+  \ifBotgeInUnit\ifBotgeProofInUnit\addvspace{4pt}\fi\else\addvspace{\topsep}\fi%
+}
+\makeatletter
+\newcommand{\Botge@WrapCardEnv}[5]{%
+  \NewEnvironmentCopy{Botge@Inner@#1}{#1}%
+  \renewenvironment{#1}[1][]{%
+    \ifBotgeInUnit\else\par\addvspace{\topsep}\fi%
+    \setbox\BotgeThmBox=\vbox\bgroup%
+      \hsize=\dimexpr\linewidth-20pt\relax%
+      \linewidth=\hsize%
+      \columnwidth=\hsize%
+      \setlength{\topsep}{0pt}%
+      \setlength{\partopsep}{0pt}%
+      \if\relax\detokenize{##1}\relax%
+        \csname Botge@Inner@#1\endcsname%
+      \else%
+        \csname Botge@Inner@#1\endcsname[{##1}]%
+      \fi%
+  }{%
+      \csname endBotge@Inner@#1\endcsname%
+    \egroup%
+    \ifnum#5=1\relax%
+      \ifx\BotgeCardBadge\@empty%
+        \BotgeEmitCard{#2}{#3}{#4}{}%
+      \else%
+        \BotgeEmitCard{#2}{#3}{#4}{\BotgeCardBadge}%
+      \fi%
+    \else%
+      \BotgeEmitCard{#2}{#3}{#4}{}%
+    \fi%
+  }%
+}
+\newcommand{\Botge@EnableCardBase}{%
+  \clubpenalty=10000%
+  \widowpenalty=10000%
+  \displaywidowpenalty=10000%
+  \renewcommand{\qedsymbol}{{\color{BotgeMark}\openbox}}%
+  \pagestyle{fancy}%
+  \Botge@WrapCardEnv{theorem}{BotgeSurface}{BotgeMark}{2.2pt}{1}%
+  \Botge@WrapCardEnv{definition}{BotgeSurface!55!BotgeBg}{BotgeMark!55!BotgeBg}{2.2pt}{0}%
+}
+\newcommand{\BotgeEnableSpecCards}{%
+  \Botge@EnableCardBase%
+  \NewEnvironmentCopy{Botge@Inner@proof}{proof}%
+  \renewenvironment{proof}[1][\proofname]{%
+    \ifBotgeInUnit\else\par\addvspace{4pt}\needspace{3\baselineskip}\fi%
+    \setbox\BotgeProofBox=\vbox\bgroup%
+      \hsize=\dimexpr\linewidth-11pt\relax%
+      \linewidth=\hsize%
+      \columnwidth=\hsize%
+      \setlength{\topsep}{0pt}%
+      \setlength{\partopsep}{0pt}%
+      \color{BotgeInk!88}%
+      \csname Botge@Inner@proof\endcsname[{##1}]%
+  }{%
+      \csname endBotge@Inner@proof\endcsname%
+    \egroup%
+    \BotgeProofHeight=\dimexpr\ht\BotgeProofBox+\dp\BotgeProofBox\relax%
+    \ifdim\BotgeProofHeight<0.88\textheight%
+      \noindent\hbox{\hspace{1.2pt}{\color{BotgeMark!42}\vrule width 0.75pt}\hspace{8pt}\box\BotgeProofBox}%
+      \par%
+    \else%
+      \unvbox\BotgeProofBox%
+    \fi%
+    \ifBotgeInUnit\else\addvspace{\topsep}\fi%
+  }%
+}
+\newcommand{\BotgeEnableMonographCards}{%
+  \Botge@EnableCardBase%
+  \Botge@WrapCardEnv{proposition}{BotgeSurface!45!BotgeBg}{BotgeMark!60!BotgeBg}{1.4pt}{0}%
+  \@ifundefined{lemma}{}{%
+    \Botge@WrapCardEnv{lemma}{BotgeSurface!45!BotgeBg}{BotgeMark!60!BotgeBg}{1.4pt}{0}%
+  }%
+  \AddToHook{env/proof/begin}{\needspace{4\baselineskip}}%
+}
+\makeatother
 
 \ifnum\BotgeChristmasMode=1\relax
   \RequirePackage{botge-christmas}
