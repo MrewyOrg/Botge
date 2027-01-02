@@ -8,7 +8,126 @@
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{botge-spec}
+\usepackage{needspace}
+\usepackage{array}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\newsavebox{\BotgeThmBox}
+\newdimen\BotgeThmHeight%
+\newsavebox{\BotgeProofBox}
+\newdimen\BotgeProofHeight%
+\newsavebox{\BotgeUnitBox}
+\newdimen\BotgeUnitHeight%
+\newif\ifBotgeInUnit%
+\newcommand{\BotgeCardBadge}{}%
+\newcommand{\BotgeThmBookmark}[3]{\pdfbookmark[#1]{#2}{#3}}%
+\newcommand{\BotgeLeadIn}[1]{%
+  \noindent#1\par\vspace{6pt}%
+}%
+\renewcommand{\qedsymbol}{{\color{BotgeMark}\openbox}}%
+\newenvironment{TheoremUnit}{%
+  \par\addvspace{11pt}%
+  \setbox\BotgeUnitBox=\vbox\bgroup%
+    \BotgeInUnittrue%
+    \hsize=\linewidth%
+}{%
+  \egroup%
+  \BotgeUnitHeight=\dimexpr\ht\BotgeUnitBox+\dp\BotgeUnitBox\relax%
+  \ifdim\BotgeUnitHeight<0.98\textheight%
+    \box\BotgeUnitBox%
+  \else%
+    \unvbox\BotgeUnitBox%
+  \fi%
+}%
+\NewEnvironmentCopy{BotgeInnerTheorem}{theorem}%
+\NewEnvironmentCopy{BotgeInnerDefinition}{definition}%
+\NewEnvironmentCopy{BotgeInnerProof}{proof}%
+\newcommand{\BotgeEmitCard}[3]{%
+  \BotgeThmHeight=\dimexpr\ht\BotgeThmBox+\dp\BotgeThmBox\relax%
+  \ifdim\BotgeThmHeight<0.88\textheight%
+    \noindent\begin{tikzpicture}[baseline=0]%
+      \node[fill=#1, rounded corners=3pt, inner xsep=9pt, inner ysep=6.5pt, outer sep=0pt, anchor=north west] (botgecard) {\box\BotgeThmBox};%
+      \draw[#2, line width=2.2pt, line cap=round] ([xshift=1.1pt,yshift=-3pt]botgecard.north west) -- ([xshift=1.1pt,yshift=3pt]botgecard.south west);%
+      \if\relax\detokenize{#3}\relax\else%
+        \node[fill=BotgeBg, draw=#2!75, line width=0.55pt, rounded corners=2pt, inner xsep=5pt, inner ysep=1.8pt, font=\tiny\bfseries\sffamily, text=#2, anchor=east] at ([xshift=-8pt,yshift=1.5pt]botgecard.north east) {#3};%
+      \fi%
+    \end{tikzpicture}%
+    \par%
+  \else%
+    \unvbox\BotgeThmBox%
+  \fi%
+  \ifBotgeInUnit\addvspace{4pt}\else\addvspace{\topsep}\fi%
+}%
+\newcommand{\BotgeLeanRef}[3][]{%
+  \par\smallskip\noindent%
+  \if\relax\detokenize{#1}\relax%
+    \hfill{\scriptsize\upshape\color{BotgeInk!70}\texttt{Lean:\ }\hyperlink{#2}{\texttt{#3}}}%
+  \else%
+    {\scriptsize\upshape\color{BotgeInk!68}#1}\hfill\allowbreak%
+    \mbox{\scriptsize\upshape\color{BotgeInk!70}\texttt{Lean:\ }\hyperlink{#2}{\texttt{#3}}}%
+  \fi%
+}%
+\renewenvironment{theorem}[1][]{%
+  \ifBotgeInUnit\else\par\addvspace{\topsep}\fi%
+  \setbox\BotgeThmBox=\vbox\bgroup%
+    \hsize=\dimexpr\linewidth-20pt\relax%
+    \linewidth=\hsize%
+    \columnwidth=\hsize%
+    \setlength{\topsep}{0pt}%
+    \setlength{\partopsep}{0pt}%
+    \if\relax\detokenize{#1}\relax%
+      \BotgeInnerTheorem%
+    \else%
+      \BotgeInnerTheorem[{#1}]%
+    \fi%
+}{%
+    \endBotgeInnerTheorem%
+  \egroup%
+  \BotgeEmitCard{BotgeSurface}{BotgeMark}{\BotgeCardBadge}%
+}
+\renewenvironment{definition}[1][]{%
+  \ifBotgeInUnit\else\par\addvspace{\topsep}\fi%
+  \setbox\BotgeThmBox=\vbox\bgroup%
+    \hsize=\dimexpr\linewidth-20pt\relax%
+    \linewidth=\hsize%
+    \columnwidth=\hsize%
+    \setlength{\topsep}{0pt}%
+    \setlength{\partopsep}{0pt}%
+    \if\relax\detokenize{#1}\relax%
+      \BotgeInnerDefinition%
+    \else%
+      \BotgeInnerDefinition[{#1}]%
+    \fi%
+}{%
+    \endBotgeInnerDefinition%
+  \egroup%
+  \BotgeEmitCard{BotgeSurface!55!BotgeBg}{BotgeMark!55!BotgeBg}{}%
+}
+\renewenvironment{proof}[1][\proofname]{%
+  \ifBotgeInUnit\else\par\addvspace{4pt}\needspace{3\baselineskip}\fi%
+  \setbox\BotgeProofBox=\vbox\bgroup%
+    \hsize=\dimexpr\linewidth-11pt\relax%
+    \linewidth=\hsize%
+    \columnwidth=\hsize%
+    \setlength{\topsep}{0pt}%
+    \setlength{\partopsep}{0pt}%
+    \color{BotgeInk!88}%
+    \BotgeInnerProof[{#1}]%
+}{%
+    \endBotgeInnerProof%
+  \egroup%
+  \BotgeProofHeight=\dimexpr\ht\BotgeProofBox+\dp\BotgeProofBox\relax%
+  \ifdim\BotgeProofHeight<0.88\textheight%
+    \noindent\hbox{\hspace{1.2pt}{\color{BotgeMark!42}\vrule width 0.75pt}\hspace{8pt}\box\BotgeProofBox}%
+    \par%
+  \else%
+    \unvbox\BotgeProofBox%
+  \fi%
+  \ifBotgeInUnit\else\addvspace{\topsep}\fi%
+}%
 \renewcommand{\BotgeShortTitle}{Botge Analysis Book Two}
+\pagestyle{fancy}
 \hypersetup{%
   pdftitle={Modern Hodge-Dirac Theory, Hilbert Complexes, and de Rham Cohomology on the n-Torus},%
   pdfauthor={The Botge Project},%
@@ -47,40 +166,70 @@ We present a self-contained, pure-abstraction formalization of modern
 Hodge\textendash{}Dirac theory, Hilbert complexes, and de~Rham cohomology on the \( n \)-torus
 \( \T^n = {(\R/\Z)}^n \), machine-checked end-to-end in Lean~4 with
 Mathlib~\cite{deMouraUllrich2021,Mathlib2020} using only the standard axioms
-\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Unlike
-numerical certificate companions, Book~Two contains no floating-point bounds, no runtime services, and no
-external oracles. Part~0 builds the abstract functional-analytic backbone: closed-range
-and compact Hilbert complexes~\cite{BruningLesch1992,ArnoldFalkWinther2010}, Brezzi mixed
-Hodge\textendash{}Laplace well-posedness, universal self-adjointness and compact-resolvent
-spectral calculus for the Hodge\textendash{}Dirac operator
-\( D = T + T^{*} \)~\cite{AxelssonKeithMcIntosh2006}, and abstract finite element exterior
-calculus (FEEC) convergence with spurious-free spectral approximation. Part~I specializes
-Part~0 to weighted finite-dimensional cochain complexes, proving metric-weight invariance,
-the Euler\textendash{}Poincar\'e identity, and the exact discrete \( n \)-torus spectrum.
-Part~II develops flat exterior calculus, periodic Sobolev spaces \( H^s(\T^n; \Lambda^k) \),
-Rellich\textendash{}Kondrachov compactness, Hodge\textendash{}Dirac spectral calculus,
-de~Rham cohomology, and an exact \( O(N^{-2}) \) rescaled discrete-to-continuum DFT bridge.
-Part~III climbs a three-tier Riemannian regularity ladder on \( \T^n \): Tier~A covers
-arbitrary measurable \( L^\infty \) metrics with zero derivatives; Tier~B covers Lipschitz
-\( W^{1,\infty} \) metrics via mollified G\r{a}rding and Gaffney inequalities, discrete
-Hodge\textendash{}Dirac spectra, and curved Fourier\textendash{}Galerkin FEEC\@; and Tier~C
-covers smooth \( C^\infty \) metrics with all-order elliptic bootstrap, smooth harmonic
-forms, an exact smooth curved Hodge decomposition, and the canonical de~Rham isomorphism.
-Part~IV equips the even-dimensional torus \( (\T^{2m}, J_0) \) with its standard complex
-structure and develops both flat and curved K\"ahler Hodge theory: Dolbeault Hodge
-decomposition, Hodge symmetry, Serre duality, \( \mathfrak{sl}_2(\C) \) Hard Lefschetz and
-primitive decomposition, the \( \partial\bar{\partial} \)-lemma, the full curved K\"ahler
-identities and Hodge theory for any smooth periodic Hermitian K\"ahler metric~\( g \), and the
-curved Hodge\textendash{}Riemann bilinear relations and Hodge Index Theorem.
-Part~V extends the ladder to geometric, spectral, and non-self-adjoint frontiers: the
-Levi-Civita connection, curved Bochner\textendash{}Weitzenb\"ock identity, and Bochner flatness
-rigidity of \( (\T^n, g) \); the curved Hodge heat semigroup, G\r{a}rding\textendash{}Rayleigh
-Weyl bound, McKean\textendash{}Singer supertrace, flat Jacobi theta asymptotic, and spectral zeta
-convergence; Witten deformation localization, twisted \( U(1) \) holonomy Bochner vanishing
-dichotomy, and Chern curvature \( \partial\bar{\partial} \)-exactness; and the abstract AKM
-bisectorial perturbed Hodge\textendash{}Dirac calculus culminating in the periodic Kato
-square-root theorem for real non-symmetric \( W^{1,\infty}(\T^n; M_n(\R)) \) elliptic matrices.
+\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Book~Two contains no
+floating-point bounds, runtime services, or external oracles. Part~1 builds the abstract
+backbone: closed-range and compact Hilbert complexes~\cite{BruningLesch1992,ArnoldFalkWinther2010},
+Brezzi mixed well-posedness, universal Hodge\textendash{}Dirac self-adjointness and
+compactness-free quadratic estimates~\cite{AxelssonKeithMcIntosh2006}, and abstract FEEC
+with two-sided spectral convergence. Part~2 covers weighted finite complexes, discrete
+McKean\textendash{}Singer supertraces, and the discrete \( n \)-torus spectrum and
+Poincar\'e duality. Part~3 establishes flat exterior calculus, periodic Sobolev spaces
+\( H^s(\T^n; \Lambda^k) \), Rellich\textendash{}Kondrachov compactness, de~Rham
+cup-product ring structure and canonical Poincar\'e duality, and an \( O(N^{-2}) \)
+rescaled DFT bridge. Part~4 stratifies curved Riemannian metrics on \( \T^n \) into
+rough \( L^\infty \), Lipschitz \( W^{1,\infty} \) (with curved Fourier\textendash{}Galerkin
+FEEC), and smooth \( C^\infty \) tiers. Part~5 develops flat and curved K\"ahler Hodge
+theory on \( (\T^{2m}, J_0, g) \), including Dolbeault decomposition, Serre duality, Hard
+Lefschetz, the \( \partial\bar{\partial} \)-lemma, and the curved
+Hodge\textendash{}Riemann bilinear relations and Hodge Index Theorem. Part~6 extends to
+four frontiers: curved Bochner flatness rigidity, Hodge heat semigroups and the
+McKean\textendash{}Singer supertrace, Witten deformation and twisted \( U(1) \) Hodge
+theory, and AKM bisectorial calculus culminating in the periodic Kato square-root theorem
+for real non-symmetric \( W^{1,\infty}(\T^n; M_n(\R)) \) elliptic matrices.
 \end{abstract}
+
+\clearpage
+\tableofcontents
+\markboth{Contents}{}
+
+\vspace{1.8em}
+\noindent\begin{tikzpicture}[baseline=0]
+  \draw[BotgeMark!55, line width=0.6pt] (0,0) -- (\dimexpr\textwidth-1pt\relax,0);
+\end{tikzpicture}
+
+\subsection*{Notation and Verification Dashboard}
+\vspace{0.25em}
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lp{10.6cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+\( \T^n = {(\R/\Z)}^n \), \( \Z_N^n \) & Unit-period continuum \( n \)-torus and periodic discrete grid of side~\( N \) \\
+\( G(T) \), \( V \), \( \mathfrak{H} \) & Operator graph space, intersection domain \( \dom(d_1) \cap \dom(d_0^{*}) \), harmonic subspace \\
+\( D = T + T^{*} \), \( R_t \), \( \gamma \) & Hodge\textendash{}Dirac operator, resolvent \( {(I + t^2 D^2)}^{-1} \), and \( \Z/2 \)-parity involution \\
+\( H^s(\T^n; \Lambda^k) \), \( M_k \) & Periodic \( L^2 \)-Sobolev \( k \)-forms and compound metric weight \( \sqrt{\det g}\,\Lambda^k(g^{-1}) \) \\
+\( L_g, \Lambda_g, w_{p,q}, Q_g \) & Curved Lefschetz, dual Lefschetz, Weil factor \( i^p{(-i)}^q \), and Hodge\textendash{}Riemann pairing \\
+\( \Pi_B, P_t^0, Q_t^0, Q_t^1 \) & Perturbed Dirac operator, sectorial resolvents \( {(I + t^2 T^{*}BT)}^{-1} \), \( t T P_t^0 \), \( t P_t^0 T^{*} B \) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.9em}
+\noindent\begin{tikzpicture}[baseline=0]
+  \node[fill=BotgeSurface, draw=BotgeMark!65, line width=0.7pt, rounded corners=3pt,
+        text width=\dimexpr\textwidth-20pt\relax, inner xsep=9pt, inner ysep=8pt,
+        align=center, font=\footnotesize, text=BotgeInk] {%
+    \textbf{\color{BotgeMark}Lean~4 Verification Summary}\\[3pt]
+    74 proof modules + \texttt{Paper.lean} (75 compiled submodules) \textperiodcentered{}
+    7{,}227 theorems \textperiodcentered{} 1{,}537 definitions\\[2pt]
+    26 capstone theorems / 29 audited declarations \textperiodcentered{}
+    \texttt{trustLevel:=0} \textperiodcentered{} 5 external kernels (\texttt{-{}-paranoid})\\[2pt]
+    {\scriptsize\color{BotgeInk!75}Axioms used: \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound} only \textperiodcentered{}
+      zero \texttt{sorry}, \texttt{native\_decide}, or custom axioms}};
+\end{tikzpicture}
+\clearpage
 
 \section*{Introduction and Architecture}
 \addcontentsline{toc}{section}{Introduction and Architecture}
@@ -110,7 +259,7 @@ Modern work reframed these results around three pillars:
 \end{enumerate}
 
 Book~Two (\texttt{analysis2/}) formalizes all three pillars completely from first principles.
-Figure~\ref{fig:dep-dag} depicts the dependency structure across the six layers of
+{\Cref{fig:dep-dag}} depicts the dependency structure across the six layers of
 \texttt{BotgeAnalysis2Lean}, comprising 26 capstone theorems registered in
 \texttt{BotgeAnalysis2Lean.Paper} and audited with \texttt{trustLevel:=0} by
 \texttt{audit\_axioms}.
@@ -133,16 +282,16 @@ Figure~\ref{fig:dep-dag} depicts the dependency structure across the six layers 
   },
   arr/.style={-{Stealth[length=5pt]}, draw=BotgeMark, line width=0.8pt}
 ]
-  \node[box] (core) at (5.1, 0) {\textbf{Part~0: Core}\\Hilbert complexes, Dirac,\\mixed Hodge, FEEC\\(Thms~\ref{thm:hilbert-complex-closed}\textendash{}\ref{thm:feec-convergence})};
-  \node[box] (disc) at (0, -2.1) {\textbf{Part~I: Discrete}\\Weighted cochains, Euler,\\\( \Z_N^n \) spectrum (Thms~\ref{thm:discrete-hodge}\textendash{}\ref{thm:discrete-torus})};
-  \node[box] (flat) at (5.1, -2.1) {\textbf{Part~II: Flat \( \T^n \)}\\Exterior, Sobolev, Dirac,\\de~Rham (Thms~\ref{thm:flat-exterior-bochner}\textendash{}\ref{thm:flat-hodge-dirac-cohomology})};
-  \node[box] (tierA) at (10.2, -2.1) {\textbf{Tier~A: Rough \( L^\infty \)}\\Closed range, duality,\\\( D_g \) s.a. (Thm~\ref{thm:rough-curved-hodge-dirac})};
+  \node[box] (core) at (5.1, 0) {\textbf{Part~1: Core}\\Hilbert complexes, Dirac,\\mixed Hodge, FEEC\\(Thms~\ref{thm:hilbert-complex-closed}\textendash{}\ref{thm:feec-convergence})};
+  \node[box] (disc) at (0, -2.1) {\textbf{Part~2: Discrete}\\Weighted cochains, Euler,\\\( \Z_N^n \) spectrum (Thms~\ref{thm:discrete-hodge}\textendash{}\ref{thm:discrete-torus})};
+  \node[box] (flat) at (5.1, -2.1) {\textbf{Part~3: Flat \( \T^n \)}\\Exterior, Sobolev, Dirac,\\de~Rham (Thms~\ref{thm:flat-exterior-bochner}\textendash{}\ref{thm:flat-hodge-dirac-cohomology})};
+  \node[box] (tierA) at (10.2, -2.1) {\textbf{Tier~A: Rough \( L^\infty \)}\\Closed range, duality,\\\( D_g \) s.a.\ \& Q.E.\ (Thm~\ref{thm:rough-curved-hodge-dirac})};
   \node[box] (bridge) at (0, -4.2) {\textbf{DFT Bridge}\\Rescaled \( \Z_N^n \to \T^n \),\\\( O(N^{-2}) \) Green's (Thm~\ref{thm:rescaled-dft-bridge})};
-  \node[box] (flatK) at (5.1, -4.2) {\textbf{Part~IVa: Flat K\"ahler}\\Dolbeault, Serre, \( \mathfrak{sl}_2(\C) \)\\(Thms~\ref{thm:flat-dolbeault-hodge}\textendash{}\ref{thm:flat-hard-lefschetz})};
-  \node[box] (tierB) at (10.2, -4.2) {\textbf{Tier~B: Lip \( W^{1,\infty} \)}\\G\r{a}rding, Gaffney,\\curved FEEC (Thms~\ref{thm:lipschitz-garding-gaffney-spectrum}\textendash{}\ref{thm:curved-feec-fourier-galerkin})};
-  \node[box] (curvK) at (5.1, -6.3) {\textbf{Part~IVb: Curved K\"ahler}\\Identities, Serre, HR,\\Index (Thms~\ref{thm:curved-kahler-identities}\textendash{}\ref{thm:curved-hodge-riemann})};
+  \node[box] (flatK) at (5.1, -4.2) {\textbf{Part~5a: Flat K\"ahler}\\Dolbeault, Serre, \( \mathfrak{sl}_2(\C) \)\\(Thms~\ref{thm:flat-dolbeault-hodge}\textendash{}\ref{thm:flat-hard-lefschetz})};
+  \node[box] (tierB) at (10.2, -4.2) {\textbf{Tier~B: Lip \( W^{1,\infty} \)}\\G\r{a}rding, Gaffney, curved\\FEEC (2-sided, Thms~\ref{thm:lipschitz-garding-gaffney-spectrum}\textendash{}\ref{thm:curved-feec-fourier-galerkin})};
+  \node[box] (curvK) at (5.1, -6.3) {\textbf{Part~5b: Curved K\"ahler}\\Identities, Serre, HR,\\Index (Thms~\ref{thm:curved-kahler-identities}\textendash{}\ref{thm:curved-hodge-riemann})};
   \node[box] (tierC) at (10.2, -6.3) {\textbf{Tier~C: Smooth \( C^\infty \)}\\All-order bootstrap,\\smooth Hodge (Thm~\ref{thm:smooth-curved-hodge})};
-  \node[box] (front) at (5.1, -8.4) {\textbf{Part~V: Frontiers}\\Bochner, heat, Witten,\\AKM/Kato (Thms~\ref{thm:curved-bochner-rigidity}\textendash{}\ref{thm:akm-kato-dirac})};
+  \node[box] (front) at (5.1, -8.4) {\textbf{Part~6: Frontiers}\\Bochner, heat, Witten,\\AKM/Kato (Thms~\ref{thm:curved-bochner-rigidity}\textendash{}\ref{thm:akm-kato-dirac})};
 
   \draw[arr] (core) -- (disc);
   \draw[arr] (core) -- (flat);
@@ -161,14 +310,16 @@ Figure~\ref{fig:dep-dag} depicts the dependency structure across the six layers 
 \end{tikzpicture}
 \caption{Dependency graph of the six formalization layers in \texttt{BotgeAnalysis2Lean}.
 Every arrow represents a verified module dependency from abstract functional analysis through
-curved Riemannian and K\"ahler Hodge theory to the Part~V geometric, spectral, and
+curved Riemannian and K\"ahler Hodge theory to the Part~6 geometric, spectral, and
 non-self-adjoint frontiers on \( \T^n \).}\label{fig:dep-dag}
 \end{figure}
 
+\clearpage
 \section{Abstract Hilbert Complexes, Hodge\textendash{}Dirac, and FEEC}
 \sectionmark{Abstract Hilbert Complexes and FEEC}
+\renewcommand{\BotgeCardBadge}{Part~1 \textperiodcentered{} Abstract}%
 
-Part~0 develops the abstract functional-analytic backbone.
+Part~1 develops the abstract functional-analytic backbone.
 Let \( W_0, W_1, W_2 \) be real Hilbert spaces. A \emph{two-step Hilbert complex segment}
 \( C = (d_0, d_1) \) consists of closed, densely defined linear partial maps
 \( d_0 \colon W_0 \to W_1 \) and \( d_1 \colon W_1 \to W_2 \) satisfying
@@ -179,13 +330,58 @@ Let \( W_0, W_1, W_2 \) be real Hilbert spaces. A \emph{two-step Hilbert complex
 \( V = \dom(d_1) \cap \dom(d_0^{*}) \) is equipped with the Hilbert graph norm
 \( \norm{u}_V^2 = \norm{u}_{W_1}^2 + \norm{d_1 u}_{W_2}^2 + \norm{d_0^{*} u}_{W_0}^2 \).
 
+{\Cref{fig:hodge-splitting}} summarizes how closed ranges split every degree into orthogonal
+harmonic, exact, and coexact summands, while packaging the entire complex into the
+self-adjoint Hodge\textendash{}Dirac operator \( D = d + d^{*} \) anticommutes with the
+\( \Z/2 \)-grading involution \( \gamma \).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[%
+  sp/.style={%
+    draw=BotgeMark, fill=BotgeSurface, text=BotgeInk, rounded corners=3pt,
+    line width=0.75pt, inner xsep=8pt, inner ysep=5pt, align=center, font=\footnotesize
+  },
+  sub/.style={%
+    draw=BotgeMark!55, fill=BotgeBg, text=BotgeInk, rounded corners=2pt,
+    line width=0.55pt, inner xsep=6pt, inner ysep=4pt, font=\scriptsize
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeMark, line width=0.75pt},
+  darr/.style={-{Stealth[length=4.5pt]}, draw=BotgeTint!60!BotgeInk, line width=0.7pt, dashed}
+]
+  \node[sp] (Wm) at (-4.8, 0) {\( W_{k-1} \)\\{\scriptsize \( \gamma = {(-1)}^{k-1} \)}};
+  \node[sp, minimum width=5.9cm, minimum height=1.6cm] (Wk) at (0, 0) {};
+  \node[font=\scriptsize\bfseries, text=BotgeMark, anchor=north] at (0, 0.68) {\( W_k = \mathfrak{H}^k \oplus \mathfrak{B}_{k-1} \oplus \mathfrak{B}_k^{*} \quad (\gamma = {(-1)}^k) \)};
+  \node[sub] (H) at (-1.90, -0.22) {\( \mathfrak{H}^k \)};
+  \node[sub] (B) at (-0.12, -0.22) {\( \im(d_{k-1}) \)};
+  \node[sub] (Bs) at (1.78, -0.22) {\( \im(d_k^{*}) \)};
+  \node[sp] (Wp) at (4.8, 0) {\( W_{k+1} \)\\{\scriptsize \( \gamma = {(-1)}^{k+1} \)}};
+
+  \draw[arr, bend left=16] ([yshift=6pt]Wm.east) to node[above=2pt, font=\scriptsize] {\( d_{k-1} \)} ([yshift=6pt]Wk.west);
+  \draw[darr, bend left=16] ([yshift=-6pt]Wk.west) to node[below=2pt, font=\scriptsize] {\( d_{k-1}^{*} \)} ([yshift=-6pt]Wm.east);
+  \draw[arr, bend left=16] ([yshift=6pt]Wk.east) to node[above=2pt, font=\scriptsize] {\( d_k \)} ([yshift=6pt]Wp.west);
+  \draw[darr, bend left=16] ([yshift=-6pt]Wp.west) to node[below=2pt, font=\scriptsize] {\( d_k^{*} \)} ([yshift=-6pt]Wk.east);
+\end{tikzpicture}
+\caption{Orthogonal Hodge splitting of a graded Hilbert complex and the \( \Z/2 \)-grading
+involution \( \gamma = \bigoplus_k {(-1)}^k I_{W_k} \). Solid arrows raise degree (\( d \))
+and dashed arrows lower degree (\( d^{*} \)), pairing positive eigenspaces across adjacent
+degrees while \( \gamma D = -D\gamma \) and \( \ker D = \bigoplus_k \mathfrak{H}^k \).}\label{fig:hodge-splitting}
+\end{figure}
+
+\clearpage
+\begin{TheoremUnit}
+\BotgeLeadIn{Before analyzing closed operators and Hodge decompositions on a Hilbert complex segment, we endow operator domains with their natural Hilbert graph inner product and record the algebraic quotient measuring the failure of exactness at degree~\( 1 \).}%
 \begin{definition}[Graph and Mixed Spaces]
 For a closed densely defined operator \( T \colon E \to F \), its \emph{graph space}
 \( G(T) = \dom(T) \) carries the inner product
 \( \ip{x}{y}_{G(T)} = \ip{x}{y}_E + \ip{Tx}{Ty}_F \). For a segment \( C = (d_0, d_1) \),
 the \emph{cohomology} is \( \mathrm{H}(C) = \mathfrak{K}_1 / \mathfrak{B}_0 \).
 \end{definition}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 1.2: Closed-Range Hilbert Complex}{bmkthm12}%
+\BotgeLeadIn{Closed range is the minimal functional-analytic hypothesis that upgrades algebraic cohomology into an orthogonal Hilbert-space decomposition. Without assuming finite dimensions or compactness, it yields harmonic representatives, strict energy minimization, and the Poincar\'e\textendash{}Friedrichs inequality.}%
 \begin{theorem}[Closed-Range Hilbert Complex]\label{thm:hilbert-complex-closed}
 Let \( C = (d_0, d_1) \) be a Hilbert complex segment with closed ranges
 \( \mathfrak{B}_0 \subseteq W_1 \) and \( \im(d_1) \subseteq W_2 \). Then:
@@ -205,6 +401,7 @@ Let \( C = (d_0, d_1) \) be a Hilbert complex segment with closed ranges
         \( \norm{u}_{W_1} \le c_P (\norm{d_1 u}_{W_2} + \norm{d_0^{*} u}_{W_0}) \)
         for all \( u \in V \cap \mathfrak{H}^\perp \).
 \end{enumerate}
+\BotgeLeanRef[{Feeds: \hyperref[thm:mixed-hodge]{1.4}, \hyperref[thm:discrete-hodge]{2.1}, \hyperref[thm:flat-dolbeault-hodge]{5.2}}]{xref:thm:hilbert-complex-closed}{Core.HilbertComplex \textperiodcentered\ thm\_closed\_range\_hodge}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -218,7 +415,11 @@ Projecting \( \mathfrak{K}_1 = \mathfrak{H} \oplus \mathfrak{B}_0 \) yields
 by Pythagoras. Applying the open mapping / bounded inverse theorem to the closed operator
 \( u \mapsto (d_1 u, d_0^{*} u) \) on \( V \cap \mathfrak{H}^\perp \) gives \( c_P > 0 \).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 1.3: Compactness, Fredholm Theory, and Resolvent}{bmkthm13}%
+\BotgeLeadIn{Closed ranges alone neither force finite Betti numbers nor produce discrete spectra. Adding compactness of the intersection-domain inclusion \( V \hookrightarrow W_1 \) closes the ranges automatically, brings in Fredholm finiteness, and constructs compact self-adjoint resolvent and Green's operators.}%
 \begin{theorem}[Compactness, Fredholm Theory, and Resolvent]\label{thm:hilbert-complex-compact}
 If the canonical inclusion \( \iota \colon V \hookrightarrow W_1 \) is compact, then:
 \begin{enumerate}
@@ -231,6 +432,7 @@ If the canonical inclusion \( \iota \colon V \hookrightarrow W_1 \) is compact, 
   \item There exists a compact, symmetric, positive Green's operator
         \( K \colon W_1 \to W_1 \) satisfying \( \ker K = \mathfrak{H} \).
 \end{enumerate}
+\BotgeLeanRef[{Feeds: \hyperref[thm:flat-hodge-dirac-cohomology]{3.3}, \hyperref[thm:lipschitz-garding-gaffney-spectrum]{4.2}, \hyperref[thm:flat-dolbeault-hodge]{5.2}}]{xref:thm:hilbert-complex-compact}{Core.HilbertComplex \textperiodcentered\ thm\_compactness\_fredholm\_resolvent}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -242,7 +444,11 @@ Dirichlet bilinear form. Lax\textendash{}Milgram / Riesz representation construc
 factoring through \( \iota \), conferring compactness; the spectral theorem for compact
 self-adjoint operators completes the proof.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 1.4: Weak Mixed Hodge-Laplace Well-Posedness}{bmkthm14}%
+\BotgeLeadIn{A naive primal formulation of the Hodge\textendash{}Laplace equation is degenerate along the harmonic subspace \( \mathfrak{H} \) and awkward to discretize stably. Rewriting it as a Brezzi mixed saddle-point system isolates the harmonic component and provides an explicit, quantitative stability constant.}%
 \begin{theorem}[Weak Mixed Hodge\textendash{}Laplace Well-Posedness]\label{thm:mixed-hodge}
 Assume \( \mathfrak{B}_0 \) and \( \im(d_1) \) are closed. Then there exists
 \( C_{\mathrm{stab}} > 0 \) (explicitly bounded in terms of \( c_P \) and the closed-range
@@ -256,6 +462,7 @@ lower bound \( c_0 \)) such that for every \( f \in W_1 \), there is a unique tr
 \end{align*}
 and obeying the stability estimate
 \( \norm{\sigma}_{G(d_0)} + \norm{u}_{G(d_1)} + \norm{p}_{W_1} \le C_{\mathrm{stab}} \norm{f}_{W_1} \).
+\BotgeLeanRef[{Uses: \hyperref[thm:hilbert-complex-closed]{1.2} \textperiodcentered\ Feeds: \hyperref[thm:feec-convergence]{1.7}, \hyperref[thm:smooth-curved-hodge]{4.4}}]{xref:thm:mixed-hodge}{Core.MixedHodge \textperiodcentered\ thm\_mixed\_hodge\_well\_posed}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -266,7 +473,11 @@ Uniqueness follows by testing the homogeneous system with \( (p, u, \sigma) \). 
 constructs \( u \) via coercivity of the Dirichlet form on \( V \cap \mathfrak{H}^\perp \),
 recovers \( \sigma = d_0^{*} u \), and extracts the explicit \( C_{\mathrm{stab}} \) bound.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 1.5: Self-Adjointness of the Hodge-Dirac Operator}{bmkthm15}%
+\BotgeLeadIn{Instead of treating \( d_k \) and \( d_k^{*} \) separately at each degree, we assemble the entire nilpotent complex into a single first-order operator \( D = T + T^{*} \). Nilpotency alone guarantees self-adjointness, sharp resolvent bounds, and an exact quadratic estimate completely free of compactness assumptions.}%
 \begin{theorem}[Self-Adjointness of the Hodge\textendash{}Dirac Operator]\label{thm:hodge-dirac-selfadjoint}
 Let \( T \colon E \to E \) be a closed, densely defined nilpotent operator on a real Hilbert
 space \( E \) (i.e., \( T x \in \dom(T) \) and \( T(T x) = 0 \) for all \( x \in \dom(T) \)).
@@ -279,9 +490,40 @@ and the Hodge Laplacian \( \Delta = D^2 \). Then:
         satisfies \( \norm{R_t} \le 1 \), and for \( t \neq 0 \) and all \( f \in E \),
         \( \norm{t D R_t f} \le \frac{1}{2} \norm{f} \).
   \item \( \Delta = D^2 \) is self-adjoint and non-negative: \( \ip{\Delta u}{u} \ge 0 \).
+  \item \emph{Universal compactness-free quadratic estimate}: for every
+        \( u \in {(\ker D)}^\perp \), without any compactness assumption,
+        \[
+          \int_0^\infty \norm{t D {(I + t^2 D^2)}^{-1} u}^2 \, \frac{dt}{t}
+          = \frac{1}{2} \norm{u}^2.
+        \]
+  \item \emph{\( \Z/2 \)-grading parity involution}: when \( E = \bigoplus_{k=0}^n W_k \)
+        comes from a graded Hilbert complex, the degreewise parity operator
+        \( \gamma = \bigoplus_{k=0}^n {(-1)}^k I_{W_k} \) satisfies \( \gamma^2 = I \),
+        \( \gamma^{*} = \gamma \), \( \gamma D = -D \gamma \), \( [\gamma, \Delta] = 0 \),
+        and \( [\gamma, R_t] = 0 \).
 \end{enumerate}
+\BotgeLeanRef[{Feeds: \hyperref[thm:hodge-dirac-spectral]{1.6}, \hyperref[thm:rough-curved-hodge-dirac]{4.1}, \hyperref[thm:akm-kato-dirac]{6.4}}]{xref:thm:hodge-dirac-selfadjoint}{Core.HodgeDirac \textperiodcentered\ thm\_hodge\_dirac\_self\_adjoint}
 \end{theorem}
 
+\begin{proof}[Proof outline]
+Density of \( \dom(D) \) and nilpotency give symmetry and the Pythagorean norm identity;
+projecting onto \( {(\ker T)}^\perp \) and \( {(\ker T^{*})}^\perp \) proves
+\( D^{*} = D \). Lax\textendash{}Milgram on \( G(D) \) constructs \( R_t \) with
+\( \norm{R_t} \le 1 \) and \( \norm{t D R_t} \le 1/2 \), and yields self-adjointness of
+\( \Delta = D^2 \). Differentiating the resolvent identity
+\( \ip{R_s u}{u} - \ip{R_t u}{u} = (t^2 - s^2)\ip{D R_s u}{D R_t u} \) gives
+\( \frac{d}{dt}\ip{R_t u}{u} = -(2/t)\norm{t D R_t u}^2 \); integrating on
+\( [\varepsilon, R] \) and taking strong limits \( R_\varepsilon u \to u \) and
+\( R_R u \to 0 \) on \( {(\ker D)}^\perp \) proves the universal quadratic estimate
+(\texttt{Core.HodgeDiracQuadratic}). Since \( T \) raises degree by~\( 1 \) and
+\( T^{*} \) lowers degree by~\( 1 \), \( \gamma \) anticommutes with \( D \) and
+commutes with \( \Delta \) and \( R_t \).
+\end{proof}
+\end{TheoremUnit}
+
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 1.6: Spectral Functional Calculus and Quadratic Estimate}{bmkthm16}%
+\BotgeLeadIn{When the graph inclusion \( G(D) \hookrightarrow E \) is compact, the abstract resolvent calculus sharpens into an explicit orthonormal eigenbasis of~\( D \) with finite multiplicities. The resulting diagonal functional calculus also provides an independent mode-by-mode verification of the quadratic estimate in~\Cref{thm:hodge-dirac-selfadjoint}~(4).}%
 \begin{theorem}[Spectral Functional Calculus and Quadratic Estimate]\label{thm:hodge-dirac-spectral}
 Under the hypotheses of~\Cref{thm:hodge-dirac-selfadjoint}, assume additionally that the
 graph inclusion \( G(D) \hookrightarrow E \) is compact. Then there exist a countable index
@@ -295,12 +537,14 @@ set \( \iota \), a Hilbert basis \( {\{e_j\}}_{j \in \iota} \) of \( E \), and r
         \( t D {(I + t^2 D^2)}^{-1} \) for \( f(x) = t x / (1 + t^2 x^2) \).
   \item \( u \in \dom(D) \iff \sum_j {(\mu_j \ip{e_j}{u})}^2 < \infty \), in which case
         \( \norm{D u}^2 = \sum_j {(\mu_j \ip{e_j}{u})}^2 \).
-  \item For every \( u \in {(\ker D)}^\perp \), the exact quadratic estimate holds:
+  \item For every \( u \in {(\ker D)}^\perp \), an independent spectral verification
+        reproduces the exact quadratic estimate of~\Cref{thm:hodge-dirac-selfadjoint}~(4):
         \[
           \int_0^\infty \norm{t D {(I + t^2 D^2)}^{-1} u}^2 \, \frac{dt}{t}
           = \frac{1}{2} \norm{u}^2.
         \]
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:hodge-dirac-selfadjoint]{1.5}}]{xref:thm:hodge-dirac-spectral}{Core.HodgeDiracSpectral \textperiodcentered\ thm\_hodge\_dirac\_spectral\_functional\_calculus}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -308,11 +552,16 @@ By~\Cref{thm:hodge-dirac-selfadjoint}, \( R_1 = {(I + D^2)}^{-1} \) is compact, 
 injective, and has spectrum in \( \{r \in \R : 0 < r \le 1\} \). Diagonalizing \( R_1 \) yields eigenvalues
 \( 0 < r_j \le 1 \) accumulating only at \( 0 \); projecting each finite-dimensional
 eigenspace onto the eigenspaces of \( D \) gives \( \mu_j = \pm \sqrt{r_j^{-1} - 1} \)
-with finite multiplicities. The quadratic estimate follows from Tonelli's theorem applied
-mode-by-mode to \( \int_0^\infty \frac{t^2 \mu^2}{{(1 + t^2 \mu^2)}^2} \frac{dt}{t} = \frac{1}{2} \)
-for every \( \mu \neq 0 \).
+with finite multiplicities. Applying Tonelli's theorem mode-by-mode to
+\( \int_0^\infty \frac{t^2 \mu^2}{{(1 + t^2 \mu^2)}^2} \frac{dt}{t} = \frac{1}{2} \)
+for \( \mu \neq 0 \) independently confirms the quadratic estimate in the compact-resolvent
+setting.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 1.7: Abstract FEEC Convergence and Spurious-Free Spectra}{bmkthm17}%
+\BotgeLeadIn{Naive finite-dimensional approximations of a Hilbert complex can suffer from spurious eigenvalues and unstable harmonic dimensions. Finite element exterior calculus prevents both by requiring uniformly bounded cochain projections \( \pi_m \) alongside norm convergence of the solution operators, yielding quasi-optimal error and two-sided spectral completeness.}%
 \begin{theorem}[Abstract FEEC Convergence and Spurious-Free Spectra]\label{thm:feec-convergence}
 Let \( C = (d_0, d_1) \) be a closed-range Hilbert complex segment with
 \( \dim \mathfrak{H} < \infty \) and compact solution operator \( K \colon W_1 \to W_1 \).
@@ -331,7 +580,19 @@ and \( \norm{y - \pi_{m,1} y} \to 0 \) for all \( y \in W_1 \), and let
         \( \dim \mathfrak{H}_m = \dim \mathfrak{H} \) for all \( m \ge N \).
   \item \emph{Spurious-free eigenvalue convergence}: if \( \mu_m \) is an eigenvalue of
         \( K_m \) with \( \mu_m \to \mu \neq 0 \), then \( \mu \) is an eigenvalue of \( K \).
+  \item \emph{Genuine discrete mixed operator and two-sided spectral completeness}: let
+        \( T_C \colon W_1 \to W_1 \) (\( f \mapsto u \)) and \( T_{S_m} \colon W_1 \to W_1 \)
+        (\( f \mapsto u_m \)) be the continuous and discrete mixed Hodge\textendash{}Laplace
+        solution operators. Each \( T_{S_m} \) is symmetric and positive semidefinite with
+        \( T_{S_m}|_{S_{m,1}^\perp} = 0 \). Under two-adjacent-degree compactness,
+        \( \norm{T_C - T_{S_m}} \to 0 \). Moreover, whenever a compact symmetric operator
+        \( K \) is approximated in operator norm by symmetric operators \( K_m \) leaving a
+        finite-dimensional subspace invariant and vanishing on its orthogonal complement, no
+        eigenvalues are missed: every nonzero eigenvalue \( \mu \) of \( K \) admits
+        eigenvalues \( \mu_m \) of \( K_m \) with \( \abs{\mu - \mu_m} \le \norm{K - K_m} \)
+        for all sufficiently large \( m \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:mixed-hodge]{1.4} \textperiodcentered\ Feeds: \hyperref[thm:curved-feec-fourier-galerkin]{4.3}}]{xref:thm:feec-convergence}{Core.FEEC \textperiodcentered\ quasi\_optimal\_mixed\_error}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -342,18 +603,91 @@ stability theorem (\Cref{thm:mixed-hodge}) into quasi-optimal error control for
 compactness of \( K \) rules out escaping normalized sequences in \( S_{m,1} \cap \mathfrak{H}_m^\perp \),
 yielding a uniform discrete Poincar\'e\textendash{}Friedrichs constant, stabilization of
 \( \dim \mathfrak{H}_m = \dim \mathfrak{H} \) for large \( m \), and spectral convergence without
-spurious nonzero limit points.
+spurious nonzero limit points. Two-adjacent-degree compactness gives
+\( \norm{T_C - T_{S_m}} \to 0 \) via weak sequential compactness and the continuous Hodge
+splitting, while finite-dimensional restriction yields the two-sided eigenvalue bound
+\( \abs{\mu - \mu_m} \le \norm{K - K_m} \) (\texttt{Core.FEECSpectral}).
 \end{proof}
+\end{TheoremUnit}
 
+\clearpage
 \section{Discrete Hodge Theory and the Discrete \texorpdfstring{\( n \)}{n}-Torus}
 \sectionmark{Discrete Hodge Theory and \( \Z_N^n \)}
+\renewcommand{\BotgeCardBadge}{Part~2 \textperiodcentered{} Discrete}%
 
-Part~I specializes the abstract framework to finite dimensions, where every subspace is closed
+Part~2 specializes the abstract framework to finite dimensions, where every subspace is closed
 and every bounded operator is compact, so Section~1
 instantiates automatically on any finite-dimensional real cochain complex
 \( K = (C^0 \xrightarrow{d_0} \cdots \xrightarrow{d_{n-1}} C^n) \) equipped with symmetric
-positive-definite inner-product weights \( W_k \).
+positive-definite inner-product weights \( W_k \). On the periodic cubical grid \( \Z_N^n \),
+\( k \)-cochains live on oriented \( k \)-cells indexed by
+\( \Z_N^n \times \binom{\{0,\dots,n-1\}}{k} \), and shifting masked coordinates by~\( -1 \)
+defines the dual cubical lattice supporting the isometric discrete Hodge star
+\( \star \colon C^k(\Z_N^n) \to C^{n-k}(\Z_N^n) \) (\Cref{fig:discrete-lattice}).
 
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[%
+  pnode/.style={circle, fill=BotgeMark, inner sep=2.2pt},
+  dnode/.style={diamond, draw=BotgeInk!72, fill=BotgeBg, line width=0.7pt, inner sep=2.0pt},
+  pedge/.style={-{Stealth[length=4pt]}, draw=BotgeMark, line width=0.8pt},
+  dedge/.style={draw=BotgeInk!62, line width=0.65pt, dashed},
+  info/.style={%
+    draw=BotgeMark!70, fill=BotgeSurface, text=BotgeInk, rounded corners=3pt,
+    line width=0.75pt, text width=6.8cm, inner xsep=9pt, inner ysep=7pt, align=flush left, font=\scriptsize
+  }
+]
+  % Shaded primal 2-cell face
+  \fill[BotgeTint!38!BotgeBg] (0,0) rectangle (2.2,2.2);
+  % Primal edges
+  \draw[pedge] (0,0) -- (2.2,0);
+  \draw[pedge] (0,0) -- (0,2.2);
+  \draw[pedge] (2.2,0) -- (2.2,2.2);
+  \draw[pedge] (0,2.2) -- (2.2,2.2);
+  % Dual lattice shifted by (-1.1, -1.1)
+  \draw[dedge] (-1.1,-1.1) -- (1.1,-1.1) -- (1.1,1.1) -- (-1.1,1.1) -- cycle;
+  \draw[dedge] (1.1,-1.1) -- (2.7,-1.1);
+  \draw[dedge] (1.1,1.1) -- (2.7,1.1);
+  \draw[dedge] (-1.1,1.1) -- (-1.1,2.6);
+  \draw[dedge] (1.1,1.1) -- (1.1,2.6);
+  % Vertices
+  \node[pnode] (v00) at (0,0) {};
+  \node[pnode] (v10) at (2.2,0) {};
+  \node[pnode] (v01) at (0,2.2) {};
+  \node[pnode] (v11) at (2.2,2.2) {};
+  \node[dnode] at (-1.1,-1.1) {};
+  \node[dnode] (d10) at (1.1,-1.1) {};
+  \node[dnode] at (-1.1,1.1) {};
+  \node[dnode] (d11) at (1.1,1.1) {};
+  % Labels
+  \node[font=\tiny, text=BotgeInk!80, below left=1pt] at (v00) {\( x \)};
+  \node[font=\tiny, text=BotgeInk!80, below right=1pt] at (v10) {\( x+e_1 \)};
+  \node[font=\tiny, text=BotgeInk!80, above left=1pt] at (v01) {\( x+e_2 \)};
+  \node[font=\tiny, text=BotgeMark, below=2pt] at (1.55,0) {\( e_1 \)};
+  \node[font=\tiny, text=BotgeMark, left=2pt] at (0,1.55) {\( e_2 \)};
+  \node[font=\tiny, text=BotgeInk!85] at (0.52,1.72) {\( \omega_2 \in C^2 \)};
+  \node[font=\tiny, text=BotgeInk!80, above right=1pt] at (d11) {\( \star\omega_2 \)};
+  \node[font=\tiny, text=BotgeInk!80, right=2pt] at (1.1,-0.52) {\( \star e_1 \)};
+  \node[font=\tiny, text=BotgeInk!65] at (0.55,-1.55) {solid: primal \( \Z_N^2 \) \textperiodcentered{} dashed: dual \( \Z_N^2 - (\tfrac{1}{2},\tfrac{1}{2}) \)};
+
+  % Summary card
+  \node[info] at (6.95, 0.75) {%
+    \textbf{\color{BotgeMark}Discrete Cubical Complex \( K_{n,N} \)}\\[4pt]
+    \textbullet\ Cochains: \( C^k(\Z_N^n) \) on \( \Z_N^n \times \binom{\{0,\dots,n-1\}}{k} \)\\[2.5pt]
+    \textbullet\ Laplacian: \( \Delta_k = \Delta_k^{\downarrow} + \Delta_k^{\uparrow} \), \ \( \Delta_k^{\downarrow}\Delta_k^{\uparrow} = 0 \)\\[2.5pt]
+    \textbullet\ Shifted Hodge star: \( \star d_k = {(-1)}^{k+1} d_{n-k-1}^{*} \star \)\\[2.5pt]
+    \textbullet\ DFT spectrum: \( \lambda_N(m) = 4\sum_j \sin^2(\pi m_j / N) \)\\[2.5pt]
+    \textbullet\ Betti \& Euler: \( \dim \mathfrak{H}^k = \binom{n}{k} \), \ \( \chi(\Z_N^n) = 0 \) (\( n \ge 1 \))};
+\end{tikzpicture}
+\caption{Primal cubical complex \( \Z_N^2 \) and its shifted dual lattice supporting the
+isometric discrete Hodge star \( \star \colon C^k(\Z_N^n) \to C^{n-k}(\Z_N^n) \) and
+discrete Poincar\'e duality (\Cref{thm:discrete-torus}, \texttt{Discrete.DiscretePoincare}).}\label{fig:discrete-lattice}
+\end{figure}
+
+\clearpage
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 2.1: Discrete Hodge-Helmholtz Decomposition}{bmkthm21}%
+\BotgeLeadIn{Because every subspace of a finite-dimensional cochain complex is closed and every bounded map is compact, the full abstract framework of Part~1 applies without further analytic hypotheses. Weighting each degree by an arbitrary positive-definite inner product leaves the orthogonal splitting of the combinatorial Hodge Laplacian intact.}%
 \begin{theorem}[Discrete Hodge\textendash{}Helmholtz Decomposition]\label{thm:discrete-hodge}
 For every finite-dimensional (optionally weighted) real cochain complex \( K \) and every
 degree \( k \in \{0, \dots, n\} \), all conclusions of
@@ -364,6 +698,7 @@ with \( \Delta_k^{\downarrow} = d_{k-1} d_{k-1}^{*} \) and
 \( \Delta_k^{\downarrow} \Delta_k^{\uparrow} = \Delta_k^{\uparrow} \Delta_k^{\downarrow} = 0 \),
 \( \ker \Delta_k = \mathfrak{H}^k(K) \), and orthogonality of nonzero eigenspaces of
 \( \Delta_k^{\downarrow} \) and \( \Delta_k^{\uparrow} \).
+\BotgeLeanRef[{Uses: \hyperref[thm:hilbert-complex-closed]{1.2}\textendash{}\hyperref[thm:hodge-dirac-spectral]{1.6} \textperiodcentered\ Feeds: \hyperref[thm:discrete-invariance-euler]{2.2}}]{xref:thm:discrete-hodge}{Discrete.WeightedComplex \textperiodcentered\ thm\_discrete\_hodge\_helmholtz}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -376,7 +711,11 @@ and \( \Delta_k^{\uparrow} \) follow directly from adjointness, while the cochai
 \( \ker \Delta_k = \ker d_k \cap \ker d_{k-1}^{*} = \mathfrak{H}^k(K) \) and mutual orthogonality
 of nonzero eigenspaces.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 2.2: Invariance and Euler-Poincare Identity}{bmkthm22}%
+\BotgeLeadIn{Since algebraic cohomology ignores inner-product weights and depends only on the chain homotopy type of~\( K \), harmonic dimensions inherit strong rigidity. Taking alternating traces telescopes out every nonzero eigenvalue mode, producing both the classical Euler\textendash{}Poincar\'e identity and its discrete heat-operator supertrace.}%
 \begin{theorem}[Invariance and Euler\textendash{}Poincar\'e Identity]\label{thm:discrete-invariance-euler}
 Let \( K, L \) be finite-dimensional real cochain complexes of length \( n \), let
 \( e \colon K \simeq L \) be a cochain homotopy equivalence, and let \( W \) be any family of
@@ -390,7 +729,14 @@ positive-definite inner-product weights on \( K \). Then:
         \[
           \sum_{k=0}^n {(-1)}^k \dim C^k(K) = \sum_{k=0}^n {(-1)}^k \dim \mathfrak{H}^k(K).
         \]
+  \item \emph{Discrete McKean\textendash{}Singer supertrace}: for every \( t \in \R \),
+        with discrete Hodge heat operator \( e^{-t\Delta_k} \) on \( C^k(K) \),
+        \[
+          \sum_{k=0}^n {(-1)}^k \operatorname{Tr}\bigl(e^{-t\Delta_k}\bigr)
+          = \sum_{k=0}^n {(-1)}^k \dim \mathfrak{H}^k(K).
+        \]
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:discrete-hodge]{2.1}}]{xref:thm:discrete-invariance-euler}{Discrete.InvarianceEuler \textperiodcentered\ thm\_discrete\_invariance\_and\_euler\_poincare}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -400,8 +746,16 @@ via~\Cref{thm:discrete-hodge}. Since the algebraic cohomology \( \mathrm{H}^k(K)
 does not depend on the inner product, reweighting leaves \( \dim \mathfrak{H}^k(K_W) = \dim \mathfrak{H}^k(K) \)
 unchanged. Applying rank\textendash{}nullity to each \( d_k \) telescopes the alternating sum
 \( \sum_{k=0}^n {(-1)}^k \dim C^k(K) \) into \( \sum_{k=0}^n {(-1)}^k \dim \mathfrak{H}^k(K) \).
+Because \( \Delta_k^{\downarrow} \Delta_k^{\uparrow} = 0 \), the matrix exponential splits as
+\( e^{-t\Delta_k} - I = (e^{-t\Delta_k^{\downarrow}} - I) + (e^{-t\Delta_k^{\uparrow}} - I) \);
+trace cyclicity \( \operatorname{Tr}({(d_k d_k^{*})}^m) = \operatorname{Tr}({(d_k^{*} d_k)}^m) \)
+telescopes all \( t \)-dependent terms to zero, leaving the Euler characteristic.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 2.3: Discrete n-Torus Hodge Spectrum}{bmkthm23}%
+\BotgeLeadIn{We now specialize from arbitrary finite complexes to the periodic cubical grid \( \Z_N^n \). Translation invariance diagonalizes every degree of the combinatorial Laplacian via the multidimensional DFT, while shifting masked coordinates to the dual lattice equips the complex with an isometric Hodge star and discrete Poincar\'e duality.}%
 \begin{theorem}[Discrete \( n \)-Torus Hodge Spectrum]\label{thm:discrete-torus}
 On the periodic cubical grid \( \Z_N^n \) (\( N \ge 1 \)), let \( K_{n,N} \) be the discrete
 cochain complex of \( k \)-cochains indexed by \( \Z_N^n \times \binom{\{0,\dots,n-1\}}{k} \).
@@ -419,7 +773,15 @@ Then:
   \item The discrete Betti numbers are \( \dim \mathfrak{H}^k(K_{n,N}) = \binom{n}{k} \), and
         for every \( n \ge 1 \) the Euler characteristic vanishes:
         \( \chi(\Z_N^n) = \sum_{k=0}^n {(-1)}^k \dim \mathfrak{H}^k = \sum_{k=0}^n {(-1)}^k \dim C^k = 0 \).
+  \item \emph{Dual-lattice isometric Hodge star and discrete Poincar\'e duality}: the shifted
+        cubical Hodge star \( \star \colon C^k(\Z_N^n) \to C^{n-k}(\Z_N^n) \) (complementing
+        each \( k \)-mask, shifting masked coordinates by~\( -1 \), with orientation sign)
+        is a linear isometry satisfying \( \star d_k = {(-1)}^{k+1} d_{n-k-1}^{*} \star \)
+        and \( \star \Delta_k = \Delta_{n-k} \star \), inducing an isometric discrete
+        Poincar\'e duality \( \mathfrak{H}^k(K_{n,N}) \cong \mathfrak{H}^{n-k}(K_{n,N}) \)
+        and Betti symmetry \( \dim \mathfrak{H}^k = \dim \mathfrak{H}^{n-k} \).
 \end{enumerate}
+\BotgeLeanRef[{Feeds: \hyperref[thm:rescaled-dft-bridge]{3.4}}]{xref:thm:discrete-torus}{Discrete.DiscreteTorus \textperiodcentered\ thm\_discrete\_torus\_hodge\_spectrum}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -430,13 +792,18 @@ second difference to \( 4 \sin^2(\pi m_j / N) \), yielding the exact spectrum
 \( \{\lambda_N(m) : m \in \Z_N^n\} \). Because \( \lambda_N(m) = 0 \) if and only if
 \( m = 0 \), the harmonic space consists of constant \( k \)-cochains of dimension
 \( \binom{n}{k} \), and the binomial theorem yields \( \chi(\Z_N^n) = {(1 - 1)}^n = 0 \) for
-\( n \ge 1 \).
+\( n \ge 1 \). On the shifted dual lattice, orientation-sign intertwining gives
+\( \star d_k = {(-1)}^{k+1} d_{n-k-1}^{*} \star \), Laplacian commutation, and isometric
+harmonic duality (\texttt{Discrete.DiscretePoincare}).
 \end{proof}
+\end{TheoremUnit}
 
+\clearpage
 \section{Flat Torus Exterior Calculus, Sobolev Theory, and DFT Bridge}
 \sectionmark{Flat Torus Calculus and DFT Bridge}
+\renewcommand{\BotgeCardBadge}{Part~3 \textperiodcentered{} Flat \( \T^n \)}%
 
-Part~II develops flat continuum exterior calculus and the discrete-to-continuum bridge.
+Part~3 develops flat continuum exterior calculus and the discrete-to-continuum bridge.
 We represent periodic real-valued functions on \( \T^n = {(\R/\Z)}^n \) in Fourier space via
 Hermitian-symmetric sequences \( \hat{u} \colon \Z^n \to \C \) satisfying
 \( \hat{u}(-m) = \overline{\hat{u}(m)} \). For every \( s \in \R \), the Sobolev space
@@ -449,106 +816,7 @@ Sobolev \( k \)-forms are the orthogonal direct sum
 \( L^2 = H^0 \), projective limit \( \bigcap_{s \in \R} H^s \), and classical smooth periodic
 forms \( \Omega^k(\T^n) \).
 
-\begin{theorem}[Flat Exterior Calculus and Bochner Identity]\label{thm:flat-exterior-bochner}
-For all \( n, k \in \N \) and \( s \in \R \), the flat Fourier exterior derivative \( d \),
-Hodge star \( \star \), codifferential \( \codiff \), Hodge Laplacian
-\( \Delta = \codiff d + d \codiff \), and Green's operator \( G \) satisfy:
-\begin{enumerate}
-  \item \( d \circ d = 0 \) and \( \codiff \circ \codiff = 0 \) on \( H^{s+2} \).
-  \item For \( k \le n \), \( \star^2 = {(-1)}^{k(n-k)} \operatorname{id} \), and for
-        \( k + 1 \le n \), \( \codiff = {(-1)}^{n(k+2)+1} \star d \star \).
-  \item Formal adjointness holds on \( H^1 \): \( \ip{d\omega}{\eta}_{L^2} = \ip{\omega}{\codiff \eta}_{L^2} \).
-  \item \emph{Flat Bochner\textendash{}Weitzenb\"ock identity}:
-        \( {(\Delta \omega)}_I = \Delta_0 (\omega_I) \) componentwise, and
-        \( \Delta (G \omega) = \omega - P_{\mathfrak{H}} \omega \).
-\end{enumerate}
-\end{theorem}
-
-\begin{proof}[Proof outline]
-On each Fourier mode \( m \in \Z^n \), partial differentiation acts as multiplication by
-\( 2\pi i m_j \). Commutativity of scalar multiplication paired with alternating wedge signs
-cancels every double term in \( d \circ d \) and \( \codiff \circ \codiff \). Combinatorial
-sign identities on ordered \( k \)-subsets verify \( \star^2 = {(-1)}^{k(n-k)} \operatorname{id} \)
-and \( \codiff = {(-1)}^{n(k+2)+1} \star d \star \). Hermitian symmetry gives formal adjointness
-on \( H^1 \), and mode-by-mode cancellation leaves \( \Delta \) acting diagonally as
-multiplication by \( 4\pi^2 \abs{m}^2 \); inverting this multiplier on \( m \neq 0 \) defines
-\( G \) with \( \Delta(G\omega) = \omega - P_{\mathfrak{H}}\omega \).
-\end{proof}
-
-\begin{theorem}[Sobolev Embedding, Rellich\textendash{}Kondrachov, and Multipliers]\label{thm:sobolev-embedding-rellich-multiplier}
-For every dimension \( n \in \N \):
-\begin{enumerate}
-  \item \emph{Sobolev embedding}: if \( r + n/2 < s \), every \( u \in H^s(\T^n) \) evaluates
-        to a \( C^r \) periodic function with explicit derivative bounds
-        \[
-          \norm{D^k u(x)} \le {(2\pi \sqrt{n})}^k
-          \Bigl(\sum_{m \in \Z^n} {(1 + 4\pi^2 \abs{m}^2)}^{-(s-k)}\Bigr){}^{1/2} \norm{u}_{H^s}
-          \qquad (0 \le k \le r).
-        \]
-  \item \emph{Smooth characterization}:
-        \( C^\infty(\T^n) \cong \bigcap_{s \in \R} H^s(\T^n) \) as real vector spaces.
-  \item \emph{Rellich\textendash{}Kondrachov compactness}: for every \( s < t \), the canonical embedding
-        \( H^t(\T^n) \hookrightarrow H^s(\T^n) \) is compact.
-  \item \emph{Bounded multipliers}: \( a \in L^\infty(\T^n) \) acts on \( L^2(\T^n) \) with
-        operator norm \( \le \norm{a}_{L^\infty} \); a \( K \)-Lipschitz periodic function with
-        \( \abs{a} \le M \) acts on \( H^1(\T^n) \) with norm
-        \( \le \sqrt{2 M^2 + 2 n K^2} \); and a smooth multiplier \( a \in C^\infty(\T^n) \)
-        acts on every \( H^k(\T^n) \) and obeys the exact Leibniz rule
-        \( \partial_j (a u) = (\partial_j a) u + a (\partial_j u) \).
-\end{enumerate}
-\end{theorem}
-
-\begin{proof}[Proof outline]
-Applying Cauchy\textendash{}Schwarz to the weighted Fourier series produces uniform
-\( C^r \) convergence and the stated derivative bounds whenever \( r + n/2 < s \); integrating
-against Fourier characters yields the reverse rapid-decay estimate and identifies
-\( C^\infty(\T^n) \cong \bigcap_s H^s(\T^n) \). For \( s < t \), truncating modes to
-\( \abs{m}_\infty \le M \) gives finite-rank approximations converging to the inclusion
-\( H^t \hookrightarrow H^s \) at rate \( {(1 + 4\pi^2 M^2)}^{-(t-s)/2} \to 0 \), proving
-Rellich\textendash{}Kondrachov compactness. Pointwise multiplication gives the \( L^\infty \)
-norm bound; combining with first-order difference and Leibniz identities extends boundedness
-to Lipschitz multipliers on \( H^1 \) and smooth multipliers on every \( H^k \).
-\end{proof}
-
-\begin{theorem}[Flat Torus Hodge\textendash{}Dirac Theory and de~Rham Cohomology]\label{thm:flat-hodge-dirac-cohomology}
-On the flat torus \( \T^n \), the unbounded exterior derivative \( d_k \) gives a graded
-Hilbert complex whose segment domains satisfy \( V_k \cong H^1(\T^n; \Lambda^k) \)
-isometrically. Therefore:
-\begin{enumerate}
-  \item At every degree \( k \in \{0, \dots, n\} \), the inclusion \( V_k \hookrightarrow L^2 \)
-        is compact, \( \mathfrak{B}_0 \) and \( \im(d_k) \) are closed, the mixed Hodge\textendash{}Laplace
-        system is well-posed, and there is a canonical chain of isomorphisms
-        \[
-          H_{\mathrm{dR}}^k(\T^n) \cong \mathrm{H}^k(L^2) \cong \mathfrak{H}^k(\T^n)
-          \cong \Lambda^k(\R^n),
-        \]
-        yielding Betti numbers \( \dim \mathfrak{H}^k(\T^n) = \binom{n}{k} \), vanishing Euler
-        characteristic \( \chi(\T^n) = 0 \) for \( n \ge 1 \), and isometric Poincar\'e duality
-        \( \star \colon \mathfrak{H}^k(\T^n) \cong \mathfrak{H}^{n-k}(\T^n) \).
-  \item Every smooth form \( \omega \in \bigcap_s H^s(\T^n; \Lambda^k) \) admits the exact
-        smooth Hodge decomposition
-        \( \omega = P_{\mathfrak{H}}\omega + d\codiff G\omega + \codiff d G\omega \).
-  \item The flat Hodge\textendash{}Dirac operator \( D = d + \codiff \) is self-adjoint with compact
-        resolvent and satisfies all conclusions of~\Cref{thm:hodge-dirac-spectral}
-        (discrete eigenbasis, bounded functional calculus, domain identity, and exact
-        quadratic estimate).
-\end{enumerate}
-\end{theorem}
-
-\begin{proof}[Proof outline]
-By the flat Bochner identity (\Cref{thm:flat-exterior-bochner}),
-\( \norm{u}_{L^2}^2 + \norm{d u}_{L^2}^2 + \norm{\codiff u}_{L^2}^2 = \norm{u}_{H^1}^2 \)
-on every mode, identifying \( V_k \cong H^1(\T^n; \Lambda^k) \) isometrically.
-Rellich\textendash{}Kondrachov compactness (\Cref{thm:sobolev-embedding-rellich-multiplier})
-then triggers Theorems~\ref{thm:hilbert-complex-compact},~\ref{thm:mixed-hodge},
-and~\ref{thm:hodge-dirac-spectral} for the flat Hodge\textendash{}Dirac operator \( D = d + \codiff \).
-Since \( \Delta_0 \) vanishes solely at mode \( m = 0 \), harmonic forms are precisely the
-constant forms \( \Lambda^k(\R^n) \), yielding \( \dim \mathfrak{H}^k(\T^n) = \binom{n}{k} \),
-\( \chi(\T^n) = 0 \) for \( n \ge 1 \), and isometric Hodge-star duality. Finally, \( G \)
-maps \( \bigcap_s H^s \) into itself, proving the exact smooth decomposition.
-\end{proof}
-
-To connect Part~I and Part~II quantitatively, we rescale the discrete eigenvalue
+To connect Part~2 and Part~3 quantitatively, we rescale the discrete eigenvalue
 \( \lambda_N(m) \) of~\Cref{thm:discrete-torus} to
 \( \tilde{\lambda}_N(m) = N^2 \lambda_N(m) = 4 N^2 \sum_{j=0}^{n-1} \sin^2(\pi m_j / N) \)
 and lift the discrete Green's operator to \( H^s(\T^n; \Lambda^k) \) on the mode box
@@ -590,6 +858,137 @@ and lift the discrete Green's operator to \( H^s(\T^n; \Lambda^k) \) on the mode
 continuum torus \( \T^n \) (\Cref{thm:rescaled-dft-bridge}).}\label{fig:dft-bridge}
 \end{figure}
 
+\clearpage
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 3.1: Flat Exterior Calculus and Bochner Identity}{bmkthm31}%
+\BotgeLeadIn{On the flat continuum torus \( \T^n \), Fourier representation converts partial derivatives into pointwise multiplication by \( 2\pi i m_j \). Exterior calculus identities therefore reduce to elementary sign cancellations on each frequency mode, leaving the flat Hodge Laplacian acting diagonally as the scalar Laplacian on every component.}%
+\begin{theorem}[Flat Exterior Calculus and Bochner Identity]\label{thm:flat-exterior-bochner}
+For all \( n, k \in \N \) and \( s \in \R \), the flat Fourier exterior derivative \( d \),
+Hodge star \( \star \), codifferential \( \codiff \), Hodge Laplacian
+\( \Delta = \codiff d + d \codiff \), and Green's operator \( G \) satisfy:
+\begin{enumerate}
+  \item \( d \circ d = 0 \) and \( \codiff \circ \codiff = 0 \) on \( H^{s+2} \).
+  \item For \( k \le n \), \( \star^2 = {(-1)}^{k(n-k)} \operatorname{id} \), and for
+        \( k + 1 \le n \), \( \codiff = {(-1)}^{n(k+2)+1} \star d \star \).
+  \item Formal adjointness holds on \( H^1 \): \( \ip{d\omega}{\eta}_{L^2} = \ip{\omega}{\codiff \eta}_{L^2} \).
+  \item \emph{Flat Bochner\textendash{}Weitzenb\"ock identity}:
+        \( {(\Delta \omega)}_I = \Delta_0 (\omega_I) \) componentwise, and
+        \( \Delta (G \omega) = \omega - P_{\mathfrak{H}} \omega \).
+\end{enumerate}
+\BotgeLeanRef[{Feeds: \hyperref[thm:flat-hodge-dirac-cohomology]{3.3}, \hyperref[thm:lipschitz-garding-gaffney-spectrum]{4.2}}]{xref:thm:flat-exterior-bochner}{Flat.FlatCalculus \textperiodcentered\ thm\_flat\_exterior\_bochner}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+On each Fourier mode \( m \in \Z^n \), partial differentiation acts as multiplication by
+\( 2\pi i m_j \). Commutativity of scalar multiplication paired with alternating wedge signs
+cancels every double term in \( d \circ d \) and \( \codiff \circ \codiff \). Combinatorial
+sign identities on ordered \( k \)-subsets verify \( \star^2 = {(-1)}^{k(n-k)} \operatorname{id} \)
+and \( \codiff = {(-1)}^{n(k+2)+1} \star d \star \). Hermitian symmetry gives formal adjointness
+on \( H^1 \), and mode-by-mode cancellation leaves \( \Delta \) acting diagonally as
+multiplication by \( 4\pi^2 \abs{m}^2 \); inverting this multiplier on \( m \neq 0 \) defines
+\( G \) with \( \Delta(G\omega) = \omega - P_{\mathfrak{H}}\omega \).
+\end{proof}
+\end{TheoremUnit}
+
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 3.2: Sobolev Embedding, Rellich-Kondrachov, and Multipliers}{bmkthm32}%
+\BotgeLeadIn{To pass rigorously between Fourier-defined Sobolev spaces \( H^s(\T^n) \), classical \( C^r \) smoothness, and variable-coefficient Riemannian metrics in Part~4, we need three analytic bridges: explicit Sobolev embedding bounds, compact inclusions across Sobolev scales, and norm estimates for \( L^\infty \), Lipschitz, and smooth multipliers.}%
+\begin{theorem}[Sobolev Embedding, Rellich\textendash{}Kondrachov, and Multipliers]\label{thm:sobolev-embedding-rellich-multiplier}
+For every dimension \( n \in \N \):
+\begin{enumerate}
+  \item \emph{Sobolev embedding}: if \( r + n/2 < s \), every \( u \in H^s(\T^n) \) evaluates
+        to a \( C^r \) periodic function with explicit derivative bounds
+        \[
+          \norm{D^k u(x)} \le {(2\pi \sqrt{n})}^k
+          {\Bigl(\sum_{m \in \Z^n} {(1 + 4\pi^2 \abs{m}^2)}^{-(s-k)}\Bigr)}^{1/2} \norm{u}_{H^s}
+          \qquad (0 \le k \le r).
+        \]
+  \item \emph{Smooth characterization}:
+        \( C^\infty(\T^n) \cong \bigcap_{s \in \R} H^s(\T^n) \) as real vector spaces.
+  \item \emph{Rellich\textendash{}Kondrachov compactness}: for every \( s < t \), the canonical embedding
+        \( H^t(\T^n) \hookrightarrow H^s(\T^n) \) is compact.
+  \item \emph{Bounded multipliers}: \( a \in L^\infty(\T^n) \) acts on \( L^2(\T^n) \) with
+        operator norm \( \le \norm{a}_{L^\infty} \); a \( K \)-Lipschitz periodic function with
+        \( \abs{a} \le M \) acts on \( H^1(\T^n) \) with norm
+        \( \le \sqrt{2 M^2 + 2 n K^2} \); and a smooth multiplier \( a \in C^\infty(\T^n) \)
+        acts on every \( H^k(\T^n) \) and obeys the exact Leibniz rule
+        \( \partial_j (a u) = (\partial_j a) u + a (\partial_j u) \).
+\end{enumerate}
+\BotgeLeanRef[{Feeds: \hyperref[thm:flat-hodge-dirac-cohomology]{3.3}, \hyperref[thm:lipschitz-garding-gaffney-spectrum]{4.2}, \hyperref[thm:smooth-curved-hodge]{4.4}}]{xref:thm:sobolev-embedding-rellich-multiplier}{Flat.SobolevMultipliers \textperiodcentered\ thm\_sobolev\_embedding\_rellich\_multiplier}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Applying Cauchy\textendash{}Schwarz to the weighted Fourier series produces uniform
+\( C^r \) convergence and the stated derivative bounds whenever \( r + n/2 < s \); integrating
+against Fourier characters yields the reverse rapid-decay estimate and identifies
+\( C^\infty(\T^n) \cong \bigcap_s H^s(\T^n) \). For \( s < t \), truncating modes to
+\( \abs{m}_\infty \le M \) gives finite-rank approximations converging to the inclusion
+\( H^t \hookrightarrow H^s \) at rate \( {(1 + 4\pi^2 M^2)}^{-(t-s)/2} \to 0 \), proving
+Rellich\textendash{}Kondrachov compactness. Pointwise multiplication gives the \( L^\infty \)
+norm bound; combining with first-order difference and Leibniz identities extends boundedness
+to Lipschitz multipliers on \( H^1 \) and smooth multipliers on every \( H^k \).
+\end{proof}
+\end{TheoremUnit}
+
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 3.3: Flat Torus Hodge-Dirac Theory and de Rham Cohomology}{bmkthm33}%
+\BotgeLeadIn{Pairing the flat Bochner identity with Rellich\textendash{}Kondrachov compactness activates the complete Hilbert-complex and Hodge\textendash{}Dirac theory of Part~1 on \( \T^n \). Moreover, because exact derivatives carry zero mean on the torus, exterior multiplication descends to a graded cup-product ring supporting metric-independent Poincar\'e duality.}%
+\begin{theorem}[Flat Torus Hodge\textendash{}Dirac Theory and de~Rham Cohomology]\label{thm:flat-hodge-dirac-cohomology}
+On the flat torus \( \T^n \), the unbounded exterior derivative \( d_k \) gives a graded
+Hilbert complex whose segment domains satisfy \( V_k \cong H^1(\T^n; \Lambda^k) \)
+isometrically. Therefore:
+\begin{enumerate}
+  \item At every degree \( k \in \{0, \dots, n\} \), the inclusion \( V_k \hookrightarrow L^2 \)
+        is compact, \( \mathfrak{B}_0 \) and \( \im(d_k) \) are closed, the mixed Hodge\textendash{}Laplace
+        system is well-posed, and there is a canonical chain of isomorphisms
+        \[
+          H_{\mathrm{dR}}^k(\T^n) \cong \mathrm{H}^k(L^2) \cong \mathfrak{H}^k(\T^n)
+          \cong \Lambda^k(\R^n),
+        \]
+        yielding Betti numbers \( \dim \mathfrak{H}^k(\T^n) = \binom{n}{k} \), vanishing Euler
+        characteristic \( \chi(\T^n) = 0 \) for \( n \ge 1 \), and isometric Poincar\'e duality
+        \( \star \colon \mathfrak{H}^k(\T^n) \cong \mathfrak{H}^{n-k}(\T^n) \).
+  \item Every smooth form \( \omega \in \bigcap_s H^s(\T^n; \Lambda^k) \) admits the exact
+        smooth Hodge decomposition
+        \( \omega = P_{\mathfrak{H}}\omega + d\codiff G\omega + \codiff d G\omega \).
+  \item The flat Hodge\textendash{}Dirac operator \( D = d + \codiff \) is self-adjoint with compact
+        resolvent and satisfies all conclusions of~\Cref{thm:hodge-dirac-spectral}
+        (discrete eigenbasis, bounded functional calculus, domain identity, and exact
+        quadratic estimate).
+  \item \emph{Stokes' theorem, de~Rham cup-product ring, and canonical Poincar\'e duality}:
+        with canonical orientation integral
+        \( \int_{\T^n} \omega = \operatorname{Re}\hat{\omega}_{\mathrm{top}}(0) \) on
+        smooth \( n \)-forms, Stokes' theorem holds (\( \int_{\T^n} d\eta = 0 \) for
+        \( n \ge 1 \)); the exterior wedge product induces a graded-commutative, associative
+        cup product on \( H^{*}_{\mathrm{dR}}(\T^n) \) making
+        \( H^{*}_{\mathrm{dR}}(\T^n) \cong \Lambda^{*}(\R^n) \) a graded algebra isomorphism;
+        and the pairing \( ([\alpha], [\beta]) \mapsto \int_{\T^n} \alpha \wedge \beta \)
+        induces canonical metric-independent Poincar\'e duality
+        \( H^k_{\mathrm{dR}}(\T^n) \cong {(H^{n-k}_{\mathrm{dR}}(\T^n))}^{*} \).
+\end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:flat-exterior-bochner]{3.1}, \hyperref[thm:sobolev-embedding-rellich-multiplier]{3.2} \textperiodcentered\ Feeds: \hyperref[thm:rough-curved-hodge-dirac]{4.1}, \hyperref[thm:flat-hard-lefschetz]{5.3}}]{xref:thm:flat-hodge-dirac-cohomology}{Flat.FlatHodge \textperiodcentered\ thm\_flat\_hodge\_dirac\_cohomology}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+By the flat Bochner identity (\Cref{thm:flat-exterior-bochner}),
+\( \norm{u}_{L^2}^2 + \norm{d u}_{L^2}^2 + \norm{\codiff u}_{L^2}^2 = \norm{u}_{H^1}^2 \)
+on every mode, identifying \( V_k \cong H^1(\T^n; \Lambda^k) \) isometrically.
+Rellich\textendash{}Kondrachov compactness (\Cref{thm:sobolev-embedding-rellich-multiplier})
+then triggers Theorems~\ref{thm:hilbert-complex-compact},~\ref{thm:mixed-hodge},
+and~\ref{thm:hodge-dirac-spectral} for the flat Hodge\textendash{}Dirac operator \( D = d + \codiff \).
+Since \( \Delta_0 \) vanishes solely at mode \( m = 0 \), harmonic forms are precisely the
+constant forms \( \Lambda^k(\R^n) \), yielding \( \dim \mathfrak{H}^k(\T^n) = \binom{n}{k} \),
+\( \chi(\T^n) = 0 \) for \( n \ge 1 \), and isometric Hodge-star duality. Finally, \( G \)
+maps \( \bigcap_s H^s \) into itself, proving the exact smooth decomposition. Vanishing of
+zero-mode Fourier coefficients of derivatives proves Stokes' theorem, lifting the graded
+Leibniz rule yields the cup-product ring isomorphism, and non-degeneracy of the exterior
+wedge pairing establishes canonical Poincar\'e duality (\texttt{Flat.DeRhamRing}).
+\end{proof}
+\end{TheoremUnit}
+
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 3.4: Rescaled DFT Discrete-to-Continuum Bridge}{bmkthm34}%
+\BotgeLeadIn{With both the discrete cubical spectrum of~\Cref{thm:discrete-torus} and the continuum Fourier Green's operator of~\Cref{thm:flat-hodge-dirac-cohomology} in hand, we compare their rescaled symbols directly across the Nyquist box. Elementary trigonometric and Jordan bounds deliver a uniform \( O(N^{-2}) \) operator-norm convergence rate on every Sobolev scale~\( H^s \).}%
 \begin{theorem}[Rescaled DFT Discrete-to-Continuum Bridge]\label{thm:rescaled-dft-bridge}
 For every \( n \in \N \), degree \( k \in \{0, \dots, n\} \), and grid size \( N \ge 2 \):
 \begin{enumerate}
@@ -609,6 +1008,7 @@ For every \( n \in \N \), degree \( k \in \{0, \dots, n\} \), and grid size \( N
   \item The discrete and continuum harmonic spaces are isometrically isomorphic:
         \( \mathfrak{H}^k(\Z_N^n) \cong \mathfrak{H}^k(\T^n) \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:discrete-torus]{2.3}}]{xref:thm:rescaled-dft-bridge}{Flat.TorusBridge \textperiodcentered\ thm\_rescaled\_dft\_bridge}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -621,11 +1021,13 @@ on nonzero Nyquist modes, and outside the box \( 4\pi^2 \abs{m}^2 \ge \pi^2 N^2 
 so the diagonal operator norm is bounded by \( N^{-2} \) in every \( H^s \). On the zero mode
 \( m = 0 \), both harmonic spaces identify isometrically with \( \Lambda^k(\R^n) \).
 \end{proof}
+\end{TheoremUnit}
 
+\clearpage
 \section{Curved Riemannian Metrics on \texorpdfstring{\( \T^n \)}{the n-Torus}}
 \sectionmark{Curved Riemannian Metrics on \( \T^n \)}
 
-Part~III climbs the Riemannian regularity ladder on \( \T^n \).
+Part~4 climbs the Riemannian regularity ladder on \( \T^n \).
 Let \( g \colon \R^n \to \operatorname{Sym}_n(\R) \) be a \( \Z^n \)-periodic uniformly
 elliptic metric satisfying \( c_0 \abs{v}^2 \le v^\top g(x) v \le C_0 \abs{v}^2 \) with
 \( 0 < c_0 \le C_0 \). Using the compound metric matrix \( M_k(x) = \sqrt{\det g(x)}\,
@@ -633,7 +1035,7 @@ elliptic metric satisfying \( c_0 \abs{v}^2 \le v^\top g(x) v \le C_0 \abs{v}^2 
 equivalent inner product \( \ip{\omega}{\eta}_{L^2_g} = \ip{M_k \omega}{\eta}_{L^2} \).
 Crucially, the exterior derivative \( d_g \) has the \emph{same} domain and action as the
 flat operator \( d \), while the curved codifferential is conjugated by the metric weight:
-\( d_g^{*} = M_k^{-1} \codiff M_{k+1} \). Part~III organizes the theory into three sharp
+\( d_g^{*} = M_k^{-1} \codiff M_{k+1} \). Part~4 organizes the theory into three sharp
 regularity tiers (\Cref{fig:reg-ladder}).
 
 \begin{figure}[htbp]
@@ -656,13 +1058,13 @@ regularity tiers (\Cref{fig:reg-ladder}).
 ]
   \node[tier] (tA) {\textbf{Tier~A \textemdash{} Rough \( L^\infty \) metrics} (0 derivatives, Thm~\ref{thm:rough-curved-hodge-dirac})\\
     Closed ranges, \( L^2_g \) Hodge decomposition, mixed well-posedness, Betti numbers \( \binom{n}{k} \),\\
-    curved Poincar\'e duality \( \mathfrak{H}^k_g \cong \mathfrak{H}^{n-k}_g \), self-adjointness of \( D_g \).};
+    curved Poincar\'e duality \( \mathfrak{H}^k_g \cong \mathfrak{H}^{n-k}_g \), self-adjointness of \( D_g \), \& quadratic estimate.};
   \node[tier, below=of tA] (tB) {\textbf{Tier~B \textemdash{} Lipschitz \( W^{1,\infty} \) metrics} (1 weak derivative, Thms~\ref{thm:lipschitz-garding-gaffney-spectrum}\textendash{}\ref{thm:curved-feec-fourier-galerkin})\\
     Friedrichs mollification, G\r{a}rding \& Gaffney inequalities, \( V_{g,k} \cong H^1 \), compact resolvent,\\
-    discrete \( D_g \) spectrum \& quadratic estimate, curved Fourier\textendash{}Galerkin FEEC.};
+    discrete \( D_g \) spectrum \& quadratic estimate, curved Fourier\textendash{}Galerkin FEEC (two-sided spectra).};
   \node[tier, below=of tB] (tC) {\textbf{Tier~C \textemdash{} Smooth \( C^\infty \) metrics} (all derivatives, Thm~\ref{thm:smooth-curved-hodge})\\
     Nirenberg commutators, all-order \( H^m \to H^{m+1} \) and \( H^m \to H^{m+2} \) regularity,\\
-    \( C^\infty \) harmonic forms, smooth Green's operator, exact smooth Hodge \& de~Rham isomorphism.};
+    \( C^\infty \) harmonic forms, smooth Green's operator, exact smooth Hodge \& de~Rham duality.};
 
   \draw[arr] (tA) -- (tB);
   \draw[arr] (tB) -- (tC);
@@ -671,8 +1073,59 @@ regularity tiers (\Cref{fig:reg-ladder}).
 metrics on \( \T^n \). Each tier adds only the regularity strictly required for its conclusions.}\label{fig:reg-ladder}
 \end{figure}
 
-\subsection{Tier~A\texorpdfstring{\@:}{:} Arbitrary Rough \texorpdfstring{\( L^\infty \)}{L-infinity} Metrics}
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.25cm}>{\raggedright\arraybackslash}p{2.55cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{4.2cm}@{}}
+\toprule
+\textbf{Regime} & \textbf{Minimal Hyp.} & \textbf{Main Consequence} & \textbf{Sharp Boundary / Obstruction} \\
+\midrule
+Rough (Tier~A) & \( g \in L^\infty \), unif.\ ellip. & Closed range, \( \mathfrak{H}^k_g \cong \mathfrak{H}^{n-k}_g \), \( D_g \) s.a.\ and universal quad.\ est.\ (\Cref{thm:rough-curved-hodge-dirac}) & Zero derivatives; no compact resolvent or \( H^1 \) Gaffney bound \\
+Lipschitz (Tier~B) & \( g \in W^{1,\infty} \), unif.\ ellip. & G\r{a}rding/Gaffney, discrete \( D_g \), 2-sided FEEC, heat, Weyl (\Cref{thm:lipschitz-garding-gaffney-spectrum,thm:curved-feec-fourier-galerkin,thm:heat-mckean-singer}) & One weak derivative; no \( C^\infty \) bootstrap or curvature tensor \\
+Smooth (Tier~C) & \( g \in C^\infty \), unif.\ ellip. & All-order \( H^m \) bootstrap, \( C^\infty \) Hodge and de~Rham (\Cref{thm:smooth-curved-hodge}) & General metric mixes bidegrees \( (p,q) \) when \( n = 2m \) \\
+K\"ahler & \( g \in C^\infty \), \( d\omega_g = 0 \) & \( \Delta_g = 2\Delta_{\bar{\partial},g} \), Serre, Hard Lefschetz, \( \partial\bar{\partial} \), HR (\Cref{thm:curved-kahler-identities,thm:curved-kahler-hodge,thm:curved-hodge-riemann}) & First-order \( d\omega_g = 0 \) kills metric-derivative commutators \\
+Bochner rigidity & \( g \in C^\infty \), \( \operatorname{Ric}_g \ge 0 \) & All \( \mathfrak{H}^1_g \) parallel, \( R_g \equiv 0 \) on \( \T^n \) (\Cref{thm:curved-bochner-rigidity}) & Strict \( \operatorname{Ric}_g > 0 \) at even one point is obstructed \\
+Twisted \( U(1) \) & Closed \( A \in \Omega^1(\T^n) \) & \( \alpha \notin {(2\pi\Z)}^n \iff H^{*}_{d_A}(\T^n; \C) = 0 \) (\Cref{thm:witten-twisted-hodge}) & Integral holonomy \( \alpha \in {(2\pi\Z)}^n \) restores \( \dim H^k = \binom{n}{k} \) \\
+Non-sym.\ elliptic & \( A \in W^{1,\infty}(\T^n; M_n) \) & Bisectorial \( \Pi_B \), \( \dom(\sqrt{L_A}) = H^1 \) (\Cref{thm:akm-kato-dirac}) & Non-self-adjoint; spectral theorem fails, needs AKM bounds \\
+\bottomrule
+\end{tabular}
+\caption{Regularity and sharpness matrix summarizing the minimal hypotheses, core
+conclusions, and exact analytic obstructions across Parts~4\textendash{}6.}\label{tab:sharpness}
+\end{table}
 
+\clearpage
+\subsection{Tier~A\texorpdfstring{\@:}{:} Arbitrary Rough \texorpdfstring{\( L^\infty \)}{L-infinity} Metrics}
+\renewcommand{\BotgeCardBadge}{Part~4 \textperiodcentered{} Rough \( L^\infty \)}%
+
+Tier~A isolates every Hodge-theoretic fact that survives with \emph{zero} derivatives on the
+metric. Because uniform ellipticity makes \( L^2_g(\T^n; \Lambda^k) \) norm-equivalent to flat
+\( L^2 \) while leaving \( d_g = d \) unchanged as a closed densely defined operator, closed
+ranges, Betti numbers, mixed well-posedness, isometric Hodge-star duality, and self-adjoint
+Hodge\textendash{}Dirac quadratic estimates all descend directly from Part~1 and Part~3
+without mollification or compactness.
+
+\vspace{0.9em}
+\begin{center}
+\begin{tikzpicture}[%
+  card/.style={%
+    draw=BotgeMark!70, fill=BotgeSurface, text=BotgeInk, rounded corners=3pt,
+    line width=0.75pt, text width=14.6cm, inner xsep=11pt, inner ysep=9pt,
+    align=flush left, font=\small
+  }
+]
+  \node[card] {%
+    \textbf{\color{BotgeMark}Tier~A Core Identities (Zero Derivatives on \( g \))}\\[5pt]
+    \textbullet\ Equivalent metric norm: \ \( c_0 \norm{\omega}_{L^2}^2 \lesssim \ip{M_k\omega}{\omega}_{L^2} \lesssim C_0 \norm{\omega}_{L^2}^2 \), \ \( d_g = d \).\\[3pt]
+    \textbullet\ Conjugated codifferential: \ \( d_g^{*} = M_k^{-1} d^{*} M_{k+1} \), \ \( M_{n-k} \star M_k = \star \) \ (no \( \partial_j g \)).\\[3pt]
+    \textbullet\ Quadratic estimate: \ \( \int_0^\infty \norm{t D_g {(I + t^2 D_g^2)}^{-1} u}_{L^2_g}^2 \, \tfrac{dt}{t} = \tfrac{1}{2}\norm{u}_{L^2_g}^2 \) \ on \( {(\ker D_g)}^\perp \).};
+\end{tikzpicture}
+\end{center}
+
+\clearpage
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 4.1: Rough Curved Hodge-Dirac Theory}{bmkthm41}%
+\BotgeLeadIn{Under uniform ellipticity alone (zero derivatives assumed), \( L^2_g \) is norm-equivalent to flat \( L^2 \) while the exterior derivative \( d_g = d \) remains unchanged. Remarkably, closed ranges, Betti numbers, isometric Poincar\'e duality, and the compactness-free universal quadratic estimate of~\( D_g \) all survive intact without differentiating~\( g \).}%
 \begin{theorem}[Rough Curved Hodge\textendash{}Dirac Theory]\label{thm:rough-curved-hodge-dirac}
 For every uniformly elliptic measurable \( \Z^n \)-periodic metric \( g \) (with zero
 derivatives assumed):
@@ -689,21 +1142,65 @@ derivatives assumed):
   \item The curved Hodge star induces an isometric Poincar\'e duality
         \( \star_g \colon \mathfrak{H}^k_g \cong \mathfrak{H}^{n-k}_g \) with zero derivatives on \( g \).
   \item The curved Hodge\textendash{}Dirac operator \( D_g = d_g + d_g^{*} \) is self-adjoint on
-        \( \bigoplus_{k=0}^n L^2_g(\T^n; \Lambda^k) \).
+        \( \bigoplus_{k=0}^n L^2_g(\T^n; \Lambda^k) \) and satisfies the exact universal
+        McIntosh quadratic estimate
+        \[
+          \int_0^\infty \norm{t D_g {(I + t^2 D_g^2)}^{-1} u}_{L^2_g}^2\,\frac{dt}{t}
+          = \frac{1}{2}\norm{u}_{L^2_g}^2
+        \]
+        for every \( u \in {(\ker D_g)}^\perp \), with zero derivatives on~\( g \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:hodge-dirac-selfadjoint]{1.5}, \hyperref[thm:flat-hodge-dirac-cohomology]{3.3} \textperiodcentered\ Feeds: \hyperref[thm:smooth-curved-hodge]{4.4}}]{xref:thm:rough-curved-hodge-dirac}{Curved.RoughMetric \textperiodcentered\ thm\_rough\_curved\_hodge\_dirac}
 \end{theorem}
 
 \begin{proof}[Proof outline]
 Because \( L^2_g \) is norm-equivalent to flat \( L^2 \) and \( d_g = d \) as closed densely
-defined operators, closedness of ranges and the cohomology isomorphism follow directly from
-Theorem~\ref{thm:flat-hodge-dirac-cohomology}. The compound matrix identity
+defined operators, closedness of ranges and the cohomology isomorphism follow directly
+from~\Cref{thm:flat-hodge-dirac-cohomology}. The compound matrix identity
 \( M_{n-k} \star M_k = \star \) ensures \( \star_g \) is an \( L^2_g \)-isometry intertwining
 \( \ker d \) and \( \ker d_g^{*} \), establishing duality without differentiating \( g \).
-Self-adjointness of \( D_g \) follows immediately from~\Cref{thm:hodge-dirac-selfadjoint}.
+Self-adjointness and the compactness-free universal quadratic estimate of \( D_g \) follow
+immediately from~\Cref{thm:hodge-dirac-selfadjoint} (\texttt{Core.HodgeDiracQuadratic}).
 \end{proof}
+\end{TheoremUnit}
 
+\clearpage
 \subsection{Tier~B\texorpdfstring{\@:}{:} Lipschitz \texorpdfstring{\( W^{1,\infty} \)}{W1,infinity} Metrics and Curved FEEC}
+\renewcommand{\BotgeCardBadge}{Part~4 \textperiodcentered{} Lipschitz \( W^{1,\infty} \)}%
 
+Adding a single weak derivative (\( g \in W^{1,\infty} \)) unlocks compactness and spectral
+discreteness. Periodic Friedrichs mollification controls the commutator \( [d^{*}, M_k] \)
+against the Lipschitz multiplier bound of~\Cref{thm:sobolev-embedding-rellich-multiplier},
+establishing the G\r{a}rding inequality and Gaffney equivalence
+\( V_{g,k} \cong H^1(\T^n; \Lambda^k) \). Rellich\textendash{}Kondrachov compactness then
+produces discrete spectra for \( \Delta_{g,k} \) and \( D_g \), driving both curved
+Fourier\textendash{}Galerkin FEEC convergence and the Part~6 heat-semigroup / Weyl bounds.
+
+\vspace{0.9em}
+\begin{center}
+\begin{tikzpicture}[%
+  node distance=0.45cm,
+  pbox/.style={%
+    draw=BotgeMark!75, fill=BotgeSurface, text=BotgeInk, rounded corners=3pt,
+    line width=0.75pt, text width=3.15cm, minimum height=1.25cm,
+    inner sep=5pt, align=center, font=\scriptsize
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeMark, line width=0.75pt}
+]
+  \node[pbox] (b1) {\textbf{1. Regularity}\\\( g \in W^{1,\infty} \)\\Lipschitz \( M_k \)};
+  \node[pbox, right=of b1] (b2) {\textbf{2. Mollification}\\Friedrichs \( J_\varepsilon \)\\\( [d^{*}, M_k] \) bound};
+  \node[pbox, right=of b2] (b3) {\textbf{3. Gaffney}\\G\r{a}rding ineq.\\\( V_{g,k} \cong H^1 \)};
+  \node[pbox, right=of b3] (b4) {\textbf{4. Compactness}\\Discrete \( D_g \)\\2-sided FEEC};
+  \draw[arr] (b1) -- (b2);
+  \draw[arr] (b2) -- (b3);
+  \draw[arr] (b3) -- (b4);
+\end{tikzpicture}
+\end{center}
+
+\clearpage
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 4.2: Lipschitz Garding-Gaffney Inequality and Spectrum}{bmkthm42}%
+\BotgeLeadIn{To recover compact resolvents and discrete spectra, we must control first derivatives of forms in~\( H^1 \) rather than merely in~\( L^2_g \). Assuming one weak derivative (\( g \in W^{1,\infty} \)) lets periodic Friedrichs mollification bound the commutator \( [\codiff, M_k] \), unlocking G\r{a}rding\textendash{}Gaffney equivalence and a discrete Hodge\textendash{}Dirac spectrum.}%
 \begin{theorem}[Lipschitz G\r{a}rding\textendash{}Gaffney Inequality and Spectrum]\label{thm:lipschitz-garding-gaffney-spectrum}
 Let \( g \) be a uniformly elliptic Lipschitz (\( W^{1,\infty} \)) \( \Z^n \)-periodic metric.
 Then:
@@ -726,35 +1223,50 @@ Then:
         characterization \( \dom(D_g) = \dom(\abs{D_g}) \), and the exact quadratic estimate
         of~\Cref{thm:hodge-dirac-spectral}.
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:flat-exterior-bochner]{3.1}, \hyperref[thm:sobolev-embedding-rellich-multiplier]{3.2}}]{xref:thm:lipschitz-garding-gaffney-spectrum}{Curved.LipschitzMetric \textperiodcentered\ thm\_lipschitz\_garding\_gaffney\_spectrum}
 \end{theorem}
 
 \begin{proof}[Proof outline]
 For \( \omega \in H^1 \), applying the flat Bochner identity
 (\Cref{thm:flat-exterior-bochner}) to \( M_k \omega \) and expanding the commutator
-\( [\codiff, M_k] \) using the Lipschitz multiplier bound of
-Theorem~\ref{thm:sobolev-embedding-rellich-multiplier} (via periodic Friedrichs mollification to
+\( [\codiff, M_k] \) using the Lipschitz multiplier bound
+of~\Cref{thm:sobolev-embedding-rellich-multiplier} (via periodic Friedrichs mollification to
 handle weak derivatives) produces the G\r{a}rding inequality. For general
 \( \omega \in V_{g,k} \), mollifying \( \omega \) with a periodic bump kernel and controlling
 the commutator \( [M_k, J_\varepsilon] \) yields \( \omega \in H^1 \) with linear bound,
 giving \( V_{g,k} \cong H^1 \). Rellich\textendash{}Kondrachov compactness then activates
 Theorems~\ref{thm:hilbert-complex-compact} and~\ref{thm:hodge-dirac-spectral}.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 4.3: Curved Fourier-Galerkin FEEC Convergence}{bmkthm43}%
+\BotgeLeadIn{Because the curved exterior derivative coincides with the flat operator~\( d \), truncating Fourier modes to the box \( \abs{m_j} \le N \) produces a genuine commuting subcomplex \( S_N \) for any Lipschitz metric. Compactness of \( V_{g,k} \hookrightarrow L^2_g \) upgrades strong convergence to operator-norm convergence, feeding directly into the abstract FEEC theorem (\Cref{thm:feec-convergence}).}%
 \begin{theorem}[Curved Fourier\textendash{}Galerkin FEEC Convergence]\label{thm:curved-feec-fourier-galerkin}
 Let \( g \) be a Lipschitz metric and \( k \in \{0, \dots, n\} \). Let \( S_N \) be the
 finite-dimensional Fourier\textendash{}Galerkin subcomplex obtained by truncating frequencies to the box
 \( \abs{m_j} \le N \), with curved Galerkin resolvent
-\( K_N \colon L^2_g \to L^2_g \) approximating \( K = {(I + \Delta_{g,k})}^{-1} \). Then:
+\( K_N \colon L^2_g \to L^2_g \) approximating \( K = {(I + \Delta_{g,k})}^{-1} \), and let
+\( T_{g,k} \) and \( T_{g,k,N} \) be the continuous and genuine discrete mixed
+Hodge\textendash{}Laplace solution operators on \( L^2_g \) and \( S_N \). Then:
 \begin{enumerate}
   \item Each \( K_N \) is symmetric and \( \norm{K - K_N}_{L^2_g \to L^2_g} \to 0 \) as
         \( N \to \infty \).
   \item There exists \( c_P > 0 \) independent of \( N \) such that the uniform discrete
-        Poincar\'e\textendash{}Friedrichs inequality holds on \( S_{N,1} \cap \mathfrak{H}_{g,N}^\perp \).
+        Poincar\'e\textendash{}\hspace{0pt}Friedrichs inequality holds on
+        \( S_{N,1} \cap \allowbreak {(\mathfrak{H}_{g,N}^k)}^\perp \).
   \item There exists \( N_0 \in \N \) such that
         \( \dim \mathfrak{H}_{g,N}^k = \binom{n}{k} \) for all \( N \ge N_0 \).
   \item Every nonzero limit point \( \mu \neq 0 \) of eigenvalues \( \mu_N \) of \( K_N \)
         is an eigenvalue of \( K = {(I + \Delta_{g,k})}^{-1} \) (no spectral pollution).
+  \item \emph{Genuine discrete mixed convergence and two-sided spectral completeness}: each
+        \( T_{g,k,N} \) is symmetric, \( \norm{T_{g,k} - T_{g,k,N}}_{L^2_g \to L^2_g} \to 0 \)
+        as \( N \to \infty \), and every nonzero eigenvalue \( \mu \) of \( T_{g,k} \) admits
+        eigenvalues \( \mu_N \) of \( T_{g,k,N} \) obeying
+        \( \abs{\mu - \mu_N} \le \norm{T_{g,k} - T_{g,k,N}} \) for all sufficiently large
+        \( N \) (no missed eigenvalues).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:feec-convergence]{1.7}, \hyperref[thm:lipschitz-garding-gaffney-spectrum]{4.2}}]{xref:thm:curved-feec-fourier-galerkin}{Curved.CurvedFEEC \textperiodcentered\ thm\_curved\_feec\_fourier\_galerkin}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -766,18 +1278,49 @@ of the inclusion \( V_{g,k} \hookrightarrow L^2_g \) (\Cref{thm:lipschitz-gardin
 upgrades pointwise convergence to operator-norm convergence \( \norm{K - K_N}_{L^2_g \to L^2_g} \to 0 \),
 at which point~\Cref{thm:feec-convergence} delivers uniform discrete Poincar\'e\textendash{}Friedrichs
 stability, exact Betti-number recovery \( \dim \mathfrak{H}_{g,N}^k = \binom{n}{k} \), and
-spurious-free eigenvalue convergence.
+spurious-free eigenvalue convergence. Combining this with compactness of the incoming
+quotient-graph embedding invokes~\Cref{thm:feec-convergence}~(5) (\texttt{Core.FEECSpectral})
+for \( \norm{T_{g,k} - T_{g,k,N}} \to 0 \) and two-sided spectral completeness.
 \end{proof}
+\end{TheoremUnit}
 
+\clearpage
 \subsection{Tier~C\texorpdfstring{\@:}{:} Smooth \texorpdfstring{\( C^\infty \)}{C-infinity} Metrics and Smooth Curved Hodge Theorem}
+\renewcommand{\BotgeCardBadge}{Part~4 \textperiodcentered{} Smooth \( C^\infty \)}%
 
 When \( g \) is \( C^\infty \) and uniformly elliptic, the metric weights \( M_k \) and
 \( M_k^{-1} \) are smooth periodic matrix multipliers preserving every Sobolev space
 \( H^s(\T^n; \Lambda^k) \). Defining the periodic Nirenberg difference quotient
 \( (D_j^h \omega)(x) = h^{-1}(\omega(x + h e_j) - \omega(x)) \) and explicit order-1 and
 order-2 commutator operators \( [d_g^{*}, \partial_j] \colon H^{s+1} \to H^s \) and
-\( [\Delta_g, \partial_j] \colon H^{s+2} \to H^s \) avoids regularity loss during induction.
+\( [\Delta_g, \partial_j] \colon H^{s+2} \to H^s \) avoids regularity loss during induction,
+lifting weak \( L^2_g \)-harmonic forms and Green's solutions to classical smooth forms.
 
+\vspace{0.9em}
+\begin{center}
+\begin{tikzpicture}[%
+  node distance=0.45cm,
+  pbox/.style={%
+    draw=BotgeMark!75, fill=BotgeSurface, text=BotgeInk, rounded corners=3pt,
+    line width=0.75pt, text width=3.15cm, minimum height=1.25cm,
+    inner sep=5pt, align=center, font=\scriptsize
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeMark, line width=0.75pt}
+]
+  \node[pbox] (c1) {\textbf{Base \( m = 0 \)}\\G\r{a}rding bound\\\( \omega \in H^1 \)};
+  \node[pbox, right=of c1] (c2) {\textbf{Step \( m = 1 \)}\\Nirenberg \( D_j^h \)\\\( \omega \in H^2 \)};
+  \node[pbox, right=of c2] (c3) {\textbf{Induction \( m \ge 2 \)}\\Commutators \( \partial_j \)\\\( \omega \in H^{m+2} \)};
+  \node[pbox, right=of c3] (c4) {\textbf{Smooth Limit}\\Sobolev \( \bigcap_s H^s \)\\\( \Omega^k(\T^n) \) Hodge};
+  \draw[arr] (c1) -- (c2);
+  \draw[arr] (c2) -- (c3);
+  \draw[arr] (c3) -- (c4);
+\end{tikzpicture}
+\end{center}
+
+\clearpage
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 4.4: Smooth Curved Hodge Theorem and Elliptic Regularity}{bmkthm44}%
+\BotgeLeadIn{Lipschitz metrics stop at \( H^1 \) regularity because differentiating the metric weights twice requires higher smoothness. When \( g \in C^\infty \), Nirenberg difference quotients initiate the \( H^1 \to H^2 \) gain and exact higher-order commutators bootstrap regularity across every \( H^m \), recovering the classical smooth curved Hodge theorem.}%
 \begin{theorem}[Smooth Curved Hodge Theorem and All-Order Elliptic Regularity]\label{thm:smooth-curved-hodge}
 Let \( g \) be a uniformly elliptic \( \Z^n \)-periodic \( C^\infty \) Riemannian metric on
 \( \T^n \). Then:
@@ -808,8 +1351,12 @@ Let \( g \) be a uniformly elliptic \( \Z^n \)-periodic \( C^\infty \) Riemannia
   \item \emph{Smooth de~Rham isomorphism and duality}:
         \( \mathfrak{H}^k_{g,\infty} \cong H_{\mathrm{dR}}^k(\T^n) \),
         \( \dim \mathfrak{H}^k_{g,\infty} = \binom{n}{k} \), \( \chi_{g,\infty} = 0 \) for
-        \( n \ge 1 \), and \( \mathfrak{H}^k_{g,\infty} \cong \mathfrak{H}^{n-k}_{g,\infty} \).
+        \( n \ge 1 \), isometric Hodge-star duality
+        \( \mathfrak{H}^k_{g,\infty} \cong \mathfrak{H}^{n-k}_{g,\infty} \), and canonical
+        metric-independent wedge-integral Poincar\'e duality
+        \( \mathfrak{H}^k_{g,\infty} \cong {(\mathfrak{H}^{n-k}_{g,\infty})}^{*} \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:mixed-hodge]{1.4}, \hyperref[thm:rough-curved-hodge-dirac]{4.1}, \hyperref[thm:lipschitz-garding-gaffney-spectrum]{4.2} \textperiodcentered\ Feeds: \hyperref[thm:curved-kahler-hodge]{5.6}, \hyperref[thm:curved-bochner-rigidity]{6.1}}]{xref:thm:smooth-curved-hodge}{Curved.SmoothMetric \textperiodcentered\ thm\_smooth\_curved\_hodge}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -826,13 +1373,18 @@ Theorems~\ref{thm:mixed-hodge} and~\ref{thm:rough-curved-hodge-dirac} give a uni
 solution \( (\sigma, u, p) \) with \( \Delta_{g,k} u = \omega - p \); lifting \( p \) and \( u \)
 constructs \( P_{\mathfrak{H},g} \) and \( G_{g,k} \) with the unique \( L^2_g \)-orthogonal
 decomposition. For closed \( \omega \), orthogonality kills \( d_g^{*} d G_{g,k}\omega \),
-giving \( \mathfrak{H}^k_{g,\infty} \cong H_{\mathrm{dR}}^k(\T^n) \).
+giving \( \mathfrak{H}^k_{g,\infty} \cong H_{\mathrm{dR}}^k(\T^n) \), and transporting the
+canonical wedge-integral duality of~\Cref{thm:flat-hodge-dirac-cohomology}
+(\texttt{Flat.DeRhamRing}) gives
+\( \mathfrak{H}^k_{g,\infty} \cong {(\mathfrak{H}^{n-k}_{g,\infty})}^{*} \).
 \end{proof}
+\end{TheoremUnit}
 
+\clearpage
 \section{Complex and K\"ahler Hodge Theory on the Complex Torus}
 \sectionmark{Complex and K\"ahler Hodge Theory}
 
-Part~IV equips the even-dimensional torus \( \T^{2m} = {(\R/\Z)}^{2m} \) with its standard
+Part~5 equips the even-dimensional torus \( \T^{2m} = {(\R/\Z)}^{2m} \) with its standard
 integrable complex structure \( J_0 \) pairing coordinates \( (2j, 2j+1) \) into
 \( z_j = x_{2j} + i x_{2j+1} \) for \( j = 0, \dots, m - 1 \)~\cite{GriffithsHarris1978,Huybrechts2005,Voisin2002}.
 The complexified exterior algebra splits orthogonally into bidegree components
@@ -847,8 +1399,90 @@ We also set \( d^c = -i(\partial - \bar{\partial}) \) and formalize abstract
 vector spaces satisfying \( [\Lambda, L] = (m - k)\,\mathrm{id} \) in degree~\( k \),
 yielding Hard Lefschetz and primitive decomposition once the spaces are finite-dimensional.
 
-\subsection{Flat Complex Torus, Dolbeault Hodge Theory, and Hard Lefschetz}
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[%
+  hnode/.style={%
+    draw=BotgeMark, fill=BotgeSurface, text=BotgeInk, rounded corners=2pt,
+    minimum width=0.82cm, minimum height=0.56cm, line width=0.7pt, font=\footnotesize\bfseries
+  },
+  arr/.style={-{Stealth[length=4pt]}, draw=BotgeMark, line width=0.65pt}
+]
+  % Diamond nodes for m=2 (T^4)
+  \node[hnode] (h22) at (0, 2.2) {1};
+  \node[hnode] (h21) at (-1.05, 1.1) {2};
+  \node[hnode] (h12) at (1.05, 1.1) {2};
+  \node[hnode] (h20) at (-2.1, 0) {1};
+  \node[hnode, draw=BotgeMark, line width=1.15pt, fill=BotgeTint] (h11) at (0, 0) {4};
+  \node[hnode] (h02) at (2.1, 0) {1};
+  \node[hnode] (h10) at (-1.05, -1.1) {2};
+  \node[hnode] (h01) at (1.05, -1.1) {2};
+  \node[hnode] (h00) at (0, -2.2) {1};
 
+  % Vertical Lefschetz (L_g, upward solid) and dual Lefschetz (Lambda_g, downward dashed)
+  \draw[arr] ([xshift=-3pt]h00.north) -- node[left=1.5pt, font=\tiny] {\( L_g \)} ([xshift=-3pt]h11.south);
+  \draw[arr, dashed, draw=BotgeInk!68] ([xshift=3pt]h11.south) -- node[right=1.5pt, font=\tiny, text=BotgeInk!78] {\( \Lambda_g \)} ([xshift=3pt]h00.north);
+  \draw[arr] ([xshift=-3pt]h11.north) -- node[left=1.5pt, font=\tiny] {\( L_g \)} ([xshift=-3pt]h22.south);
+  \draw[arr, dashed, draw=BotgeInk!68] ([xshift=3pt]h22.south) -- node[right=1.5pt, font=\tiny, text=BotgeInk!78] {\( \Lambda_g \)} ([xshift=3pt]h11.north);
+  \draw[arr] ([xshift=-3pt]h10.north) -- node[left=1pt, font=\tiny] {\( L_g \)} ([xshift=-3pt]h21.south);
+  \draw[arr, dashed, draw=BotgeInk!68] ([xshift=3pt]h21.south) -- node[right=1pt, font=\tiny, text=BotgeInk!78] {\( \Lambda_g \)} ([xshift=3pt]h10.north);
+  \draw[arr] ([xshift=-3pt]h01.north) -- node[left=1pt, font=\tiny] {\( L_g \)} ([xshift=-3pt]h12.south);
+  \draw[arr, dashed, draw=BotgeInk!68] ([xshift=3pt]h12.south) -- node[right=1pt, font=\tiny, text=BotgeInk!78] {\( \Lambda_g \)} ([xshift=3pt]h01.north);
+
+  % Horizontal conjugation & Serre point-reflection symmetry hints
+  \draw[<->, draw=BotgeInk!45, line width=0.5pt, dashed] (h20.south west) -- ++(-0.1,-0.35) node[below, font=\tiny, text=BotgeInk!65] {\( h^{p,q}=h^{q,p} \)};
+  \node[font=\scriptsize, text=BotgeInk!70] at (0, -2.72) {\( h^{0,0} \)};
+  \node[font=\tiny, text=BotgeInk!62] at (0, -3.12) {Serre reflection: \( \bar{\star}\colon h^{p,q} = h^{m-p,m-q} \)};
+  \node[font=\scriptsize, text=BotgeInk!70] at (0, 2.72) {\( h^{2,2} \)};
+
+  % Side callout card: curved Hodge Index splitting
+  \node[draw=BotgeMark!80, fill=BotgeSurface, rounded corners=3pt, line width=0.75pt,
+        text width=6.1cm, inner xsep=9pt, inner ysep=7pt, align=left, font=\footnotesize, text=BotgeInk]
+        (idx) at (6.5, 0) {%
+    \textbf{\color{BotgeMark}Curved Hodge Index (\( m = 2 \))}\\[4pt]
+    \( \mathfrak{H}^{1,1}_{g,\R} = \R\cdot\omega_g \oplus P^{1,1}_{g,\R} \quad (\dim_\R = 4) \)\\[4pt]
+    \textbullet\ \( -Q_g(\omega_g, \omega_g) = 2\,\mathrm{Vol}_g > 0 \) (1D \( + \))\\[2pt]
+    \textbullet\ \( -Q_g(\alpha, \alpha) = -\norm{\alpha}_{L^2_g}^2 < 0 \) on \( P^{1,1}_{g,\R} \setminus \lbrace 0 \rbrace \) (3D \( - \))\\[4pt]
+    \textbullet\ Signature of \( -Q_g \): \( (1, m^2 - 1) = (1, 3) \)};
+  \draw[arr, dashed, rounded corners=3pt] (h11.north east) -- (0.41, 0.55) -- (idx.west |- 0,0.55);
+\end{tikzpicture}
+\caption{Hodge diamond of \( (\T^4, J_0, g) \) (\( m = 2 \)) with vertical Lefschetz / dual
+Lefschetz maps \( L_g, \Lambda_g \) and Serre reflection (\Cref{thm:curved-kahler-hodge}),
+paired with the curved Hodge Index splitting of \( \mathfrak{H}^{1,1}_{g,\R} \) with
+Lorentzian signature \( (1, 3) \) (\Cref{thm:curved-hodge-riemann}).}\label{fig:hodge-diamond}
+\end{figure}
+
+\clearpage
+\subsection{Flat Complex Torus, Dolbeault Hodge Theory, and Hard Lefschetz}
+\renewcommand{\BotgeCardBadge}{Part~5 \textperiodcentered{} Flat K\"ahler}%
+
+On the flat complex torus \( (\T^{2m}, J_0) \) with the Euclidean metric, Fourier modes
+decouple the operators \( \partial, \bar{\partial}, \partial^{*}, \bar{\partial}^{*} \)
+individually, yielding the exact identities \( \Delta = 2\Delta_\partial = 2\Delta_{\bar{\partial}} \)
+and isolating the constant \( (p,q) \)-forms as the harmonic representatives. Pointwise
+\( \mathfrak{sl}_2(\C) \) representation theory on \( (L, \Lambda) \) then delivers Hard
+Lefschetz, primitive decomposition, and the flat \( \partial\bar{\partial} \)-lemma directly.
+
+\vspace{0.9em}
+\begin{center}
+\begin{tikzpicture}[%
+  card/.style={%
+    draw=BotgeMark!70, fill=BotgeSurface, text=BotgeInk, rounded corners=3pt,
+    line width=0.75pt, text width=14.6cm, inner xsep=11pt, inner ysep=9pt,
+    align=flush left, font=\small
+  }
+]
+  \node[card] {%
+    \textbf{\color{BotgeMark}Flat K\"ahler Identities and Cohomological Structure}\\[5pt]
+    \textbullet\ Laplacian proportionality: \ \( \Delta = 2\Delta_\partial = 2\Delta_{\bar{\partial}} \) \ (preserves bidegree \( (p,q) \) mode by mode).\\[3pt]
+    \textbullet\ Hodge numbers \& symmetries: \ \( h^{p,q} = \binom{m}{p}\binom{m}{q} \), \ \( h^{p,q} = h^{q,p} = h^{m-p,m-q} \).\\[3pt]
+    \textbullet\ Hard Lefschetz \& \( \partial\bar{\partial} \)-primitive: \ \( [\Lambda, L] = (m - k)\,\mathrm{id} \), \ \( \beta = 4\bar{\partial}^{*}\partial^{*} G^2 \alpha \).};
+\end{tikzpicture}
+\end{center}
+
+\clearpage
+\begin{TheoremUnit}
+\BotgeLeadIn{To formulate complex Hodge theory on \( (\T^{2m}, J_0) \), we begin by fixing the Euclidean K\"ahler form~\( \omega_0 \), the pointwise Lefschetz pair \( (L, \Lambda) \), the conjugate-linear Hodge star~\( \bar{\star} \), and the Dolbeault Hilbert complex segments~\( \bar{\partial}_{p,q} \).}%
 \begin{definition}[Flat K\"ahler Structure and Dolbeault Segments]
 On \( (\T^{2m}, J_0) \) with the Euclidean metric, the flat K\"ahler form is
 \( \omega_0 = \sum_{j=0}^{m-1} dx_{2j} \wedge dx_{2j+1} = \frac{i}{2}\sum_{j=0}^{m-1} dz_j \wedge d\bar{z}_j \).
@@ -860,7 +1494,11 @@ onto \( \Lambda^{m-p,m-q} \). For each \( p \in \N \), the complexified Hilbert 
 segment \( \bar{\partial}_{p,q} \colon L^2(\T^{2m}; \Lambda^{p,q}) \to L^2(\T^{2m}; \Lambda^{p,q+1}) \)
 has adjoint \( \bar{\partial}^{*} \) and harmonic space \( \mathfrak{H}^{p,q} \).
 \end{definition}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 5.2: Flat Dolbeault Hodge Theory and Serre Duality}{bmkthm52}%
+\BotgeLeadIn{Because the flat Fourier Laplacian preserves bidegree and satisfies \( \Delta = 2\Delta_\partial = 2\Delta_{\bar{\partial}} \), each Dolbeault segment forms a compact complexified Hilbert complex. Applying the abstract backbone of Part~1 yields Dolbeault Hodge decomposition, Hodge symmetry, Serre duality, and the bidegree splitting of de~Rham cohomology.}%
 \begin{theorem}[Flat Dolbeault Hodge Theory, Hodge Decomposition, and Serre Duality]\label{thm:flat-dolbeault-hodge}
 On the flat complex torus \( (\T^{2m}, J_0) \):
 \begin{enumerate}
@@ -870,10 +1508,14 @@ On the flat complex torus \( (\T^{2m}, J_0) \):
         \( \bar{\partial} \) and \( \bar{\partial}^{*} \), a unique pairwise-orthogonal
         \( L^2 \)-decomposition \( u = h + a + b \) with Pythagorean norm identity,
         canonical isomorphisms
-        \( H^{p,q}_{\bar{\partial},\infty}(\T^{2m}) \cong \mathfrak{H}^{p,q} \cong H^{p,q}_{\bar{\partial},L^2}(\T^{2m}) \)
-        and \( \mathfrak{H}^{p,q} \cong \Lambda^{p,q}_\C \), Hodge numbers
-        \( h^{p,q} = \binom{m}{p}\binom{m}{q} \), and conjugate-linear isometric
-        Hodge symmetry \( \mathfrak{H}^{p,q} \cong_{\mathrm{anti}} \mathfrak{H}^{q,p} \)
+        \[
+          H^{p,q}_{\bar{\partial},\infty}(\T^{2m}) \cong \mathfrak{H}^{p,q}
+            \cong H^{p,q}_{\bar{\partial},L^2}(\T^{2m})
+          \qquad\text{and}\qquad
+          \mathfrak{H}^{p,q} \cong \Lambda^{p,q}_\C,
+        \]
+        Hodge numbers \( h^{p,q} = \binom{m}{p}\binom{m}{q} \), with conjugate-linear isometric
+        symmetry \( \mathfrak{H}^{p,q} \cong_{\mathrm{anti}} \mathfrak{H}^{q,p} \)
         giving \( h^{p,q} = h^{q,p} \).
   \item \emph{Serre duality}: for all \( p, q \le m \), the conjugate-linear Hodge star
         induces \( \mathfrak{H}^{p,q} \cong_{\mathrm{anti}} \mathfrak{H}^{m-p,m-q} \), and
@@ -881,10 +1523,11 @@ On the flat complex torus \( (\T^{2m}, J_0) \):
         \( \mathfrak{H}^{p,q} \cong {(\mathfrak{H}^{m-p,m-q})}^{*} \) with
         \( h^{p,q} = h^{m-p,m-q} \).
   \item \emph{Hodge decomposition of de~Rham cohomology}: for every
-        \( k \in \{0, \dots, 2m\} \),
+        \( k \le 2m \),
         \( H^k_{\mathrm{dR}}(\T^{2m}) \otimes_\R \C \cong \bigoplus_{p+q=k} \mathfrak{H}^{p,q} \)
         and \( \dim_\C \mathfrak{H}^k = \sum_{p+q=k} h^{p,q} \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:hilbert-complex-closed]{1.2}, \hyperref[thm:hilbert-complex-compact]{1.3} \textperiodcentered\ Feeds: \hyperref[thm:curved-kahler-hodge]{5.6}}]{xref:thm:flat-dolbeault-hodge}{Kahler.Dolbeault \textperiodcentered\ thm\_flat\_dolbeault\_hodge}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -899,7 +1542,11 @@ giving \( h^{p,q} = \binom{m}{p}\binom{m}{q} \). Complex conjugation supplies Ho
 symmetry, \( \bar{\star} \) and top-form wedge extraction yield Serre duality, and
 summing over \( p + q = k \) decomposes complexified de~Rham cohomology.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 5.3: Flat Hard Lefschetz and dd-bar-Lemma}{bmkthm53}%
+\BotgeLeadIn{Beyond individual bidegrees, multiplication by the K\"ahler form~\( \omega_0 \) links distinct cohomology degrees via an exact \( \mathfrak{sl}_2(\C) \) representation on the finite-dimensional harmonic spaces. Combined with the smooth Green's operator from~\Cref{thm:flat-hodge-dirac-cohomology}, this yields Hard Lefschetz, primitive decomposition, and the flat \( \partial\bar{\partial} \)-lemma.}%
 \begin{theorem}[Flat Hard Lefschetz, Primitive Decomposition, and \texorpdfstring{\( \partial\bar{\partial} \)}{dd-bar}-Lemma]\label{thm:flat-hard-lefschetz}
 On the flat complex torus \( (\T^{2m}, J_0) \):
 \begin{enumerate}
@@ -916,6 +1563,7 @@ On the flat complex torus \( (\T^{2m}, J_0) \):
         exists a smooth \( k \)-form \( \beta \) such that
         \( \alpha = \partial\bar{\partial}\beta \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:flat-hodge-dirac-cohomology]{3.3}}]{xref:thm:flat-hard-lefschetz}{Kahler.Dolbeault \textperiodcentered\ thm\_flat\_hard\_lefschetz}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -929,9 +1577,44 @@ relations \( \{\partial, \bar{\partial}^{*}\} = \{\bar{\partial}, \partial^{*}\}
 and \( \Delta = 2\Delta_\partial = 2\Delta_{\bar{\partial}} \) yields the explicit
 primitive \( \beta = 4\bar{\partial}^{*}\partial^{*} G^2 \alpha \).
 \end{proof}
+\end{TheoremUnit}
 
-\subsection{Curved K\"ahler Metrics, K\"ahler Identities, and Curved K\"ahler Hodge Theory}
+\clearpage
+\subsection{Curved K\"ahler Metrics, Identities, and Hodge Theory}
+\renewcommand{\BotgeCardBadge}{Part~5 \textperiodcentered{} Curved K\"ahler}%
 
+For a smooth periodic Hermitian K\"ahler metric \( g \) on \( (\T^{2m}, J_0) \), Fourier
+modes no longer decouple, yet the single first-order closure condition \( d\omega_g = 0 \)
+cancels every metric-derivative term in the commutator \( [\Lambda_g, d^c] = d_g^{*} \).
+Pointwise unitary diagonalization of \( g(x) \) then establishes the curved K\"ahler
+identities, curved Dolbeault/Hard Lefschetz/\( \partial\bar{\partial} \) theorems, and the
+curved Hodge\textendash{}Riemann bilinear relations with Lorentzian signature
+\( (1, m^2 - 1) \) on \( \mathfrak{H}^{1,1}_{g,\R} \).
+
+\vspace{0.9em}
+\begin{center}
+\begin{tikzpicture}[%
+  node distance=0.45cm,
+  pbox/.style={%
+    draw=BotgeMark!75, fill=BotgeSurface, text=BotgeInk, rounded corners=3pt,
+    line width=0.75pt, text width=3.15cm, minimum height=1.25cm,
+    inner sep=5pt, align=center, font=\scriptsize
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, draw=BotgeMark, line width=0.75pt}
+]
+  \node[pbox] (k1) {\textbf{1. Hypothesis}\\Smooth \( J_0 \)-inv.\ \( g \)\\\( d\omega_g = 0 \)};
+  \node[pbox, right=of k1] (k2) {\textbf{2. Identities}\\Unitary diag.\ \( g(x) \)\\\( \Delta_g = 2\Delta_{\bar{\partial},g} \)};
+  \node[pbox, right=of k2] (k3) {\textbf{3. Hodge / HL}\\Dolbeault, Serre\\\( \partial\bar{\partial} \)-lemma};
+  \node[pbox, right=of k3] (k4) {\textbf{4. Bilinear HR}\\Weil identity\\Sig.\ \( (1, m^2{-}1) \)};
+  \draw[arr] (k1) -- (k2);
+  \draw[arr] (k2) -- (k3);
+  \draw[arr] (k3) -- (k4);
+\end{tikzpicture}
+\end{center}
+
+\clearpage
+\begin{TheoremUnit}
+\BotgeLeadIn{Allowing the Hermitian metric to vary smoothly across~\( \T^{2m} \) breaks Fourier decoupling, so we impose the closed K\"ahler condition \( d\omega_g = 0 \) alongside \( J_0 \)-invariance and record the resulting curved Lefschetz and Dolbeault operators.}%
 \begin{definition}[Smooth Periodic K\"ahler Metric and Curved Operators]
 A \emph{smooth periodic Hermitian K\"ahler metric} \( g \) on \( (\T^{2m}, J_0) \) is a
 smooth \( \Z^{2m} \)-periodic uniformly elliptic Riemannian metric that is
@@ -944,7 +1627,11 @@ Laplacians \( \Delta_g = d d_g^{*} + d_g^{*} d \),
 \( \Delta_{\partial,g} = \partial\partial_g^{*} + \partial_g^{*}\partial \), and
 \( \Delta_{\bar{\partial},g} = \bar{\partial}\bar{\partial}_g^{*} + \bar{\partial}_g^{*}\bar{\partial} \).
 \end{definition}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 5.5: Curved Kahler Identities}{bmkthm55}%
+\BotgeLeadIn{On a general smooth Riemannian metric on~\( \T^{2m} \), derivatives of the metric weights couple different \( (p,q) \)-bidegrees and obstruct the flat K\"ahler identities. Diagonalizing \( g(x) \) unitarily at each point and invoking \( d\omega_g = 0 \) cancels every derivative commutator, recovering the exact curved identities.}%
 \begin{theorem}[Curved K\"ahler Identities on \texorpdfstring{\( (\T^{2m}, J_0, g) \)}{(T^{2m}, J_0, g)}]\label{thm:curved-kahler-identities}
 Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \). On
 all smooth complexified differential forms:
@@ -961,11 +1648,12 @@ all smooth complexified differential forms:
   \item \emph{Anticommutation}:
         \( \partial\bar{\partial}_g^{*} + \bar{\partial}_g^{*}\partial = 0 \) and
         \( \bar{\partial}\partial_g^{*} + \partial_g^{*}\bar{\partial} = 0 \).
-  \item \emph{Laplacian proportionality and Lefschetz commutation}:
+  \item \emph{Laplacian proportionality and commutation}:
         \( \Delta_g = 2\Delta_{\partial,g} = 2\Delta_{\bar{\partial},g} \),
         \( [\Delta_g, L_g] = 0 \), \( [\Delta_g, \Lambda_g] = 0 \), and \( \Delta_g \)
         preserves every smooth bidegree subspace \( \Omega^{p,q}(\T^{2m}) \).
 \end{enumerate}
+\BotgeLeanRef[{Feeds: \hyperref[thm:curved-kahler-hodge]{5.6}, \hyperref[thm:curved-hodge-riemann]{5.7}}]{xref:thm:curved-kahler-identities}{Kahler.CurvedKahlerIdentities \textperiodcentered\ thm\_curved\_kahler\_identities}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -979,7 +1667,11 @@ commutators with \( L_g \), the anticommutation relations, the factor-two Laplac
 equalities \( \Delta_g = 2\Delta_{\partial,g} = 2\Delta_{\bar{\partial},g} \), bidegree
 preservation, and commutation of \( \Delta_g \) with \( L_g \) and \( \Lambda_g \).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 5.6: Curved Kahler Hodge Theory}{bmkthm56}%
+\BotgeLeadIn{Because the curved K\"ahler identities force \( \Delta_g = 2\Delta_{\bar{\partial},g} \) to preserve every bidegree and commute with \( (L_g, \Lambda_g) \), the smooth curved Hodge theorem of~\Cref{thm:smooth-curved-hodge} splits cleanly into full curved K\"ahler Hodge theory, with metric-independent Hodge numbers matching the flat case.}%
 \begin{theorem}[Curved K\"ahler Hodge Theory on \texorpdfstring{\( (\T^{2m}, J_0, g) \)}{(T^{2m}, J_0, g)}]\label{thm:curved-kahler-hodge}
 Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \), and
 let \( \mathfrak{H}^k_g \) and \( \mathfrak{H}^{p,q}_g \) denote the spaces of smooth
@@ -988,19 +1680,23 @@ complexified \( \Delta_g \)-harmonic \( k \)-forms and \( (p,q) \)-forms. Then:
   \item \emph{Smooth curved Dolbeault Hodge decomposition and symmetry}: for every
         \( p, q \in \N \), every \( \omega \in \Omega^{p,q}(\T^{2m}) \) decomposes
         \( L^2_g \)-orthogonally as
-        \( \omega = P_{\mathfrak{H},g}\omega + 2\bar{\partial}\bar{\partial}_g^{*} G_g\omega + 2\bar{\partial}_g^{*}\bar{\partial} G_g\omega \)
+        \[
+          \omega = P_{\mathfrak{H},g}\omega
+            + 2\bar{\partial}\bar{\partial}_g^{*} G_g\omega
+            + 2\bar{\partial}_g^{*}\bar{\partial} G_g\omega
+        \]
         with all summands in \( \Omega^{p,q}(\T^{2m}) \), giving
         \( H^{p,q}_{\bar{\partial},\infty}(\T^{2m}) \cong \mathfrak{H}^{p,q}_g \),
         metric-independent Hodge numbers \( h^{p,q}_g = \binom{m}{p}\binom{m}{q} \),
         conjugate-linear symmetry \( \mathfrak{H}^{p,q}_g \cong_{\mathrm{anti}} \mathfrak{H}^{q,p}_g \),
         and \( h^{p,q}_g = h^{q,p}_g \).
   \item \emph{Curved Serre duality}: for all \( p, q \le m \),
-        \( \mathfrak{H}^{p,q}_g \cong_{\mathrm{anti}} \mathfrak{H}^{m-p,m-q}_g \), and
-        the metric-independent wedge pairing induces a canonical \( \C \)-linear
+        \( \mathfrak{H}^{p,q}_g \cong_{\mathrm{anti}} \mathfrak{H}^{m-p,m-q}_g \);
+        the metric-independent wedge pairing gives a canonical \( \C \)-linear
         isomorphism \( \mathfrak{H}^{p,q}_g \cong {(\mathfrak{H}^{m-p,m-q}_g)}^{*} \)
         with \( h^{p,q}_g = h^{m-p,m-q}_g \).
   \item \emph{Hodge decomposition of de~Rham cohomology}: for every
-        \( k \in \{0, \dots, 2m\} \),
+        \( k \le 2m \),
         \( H^k_{\mathrm{dR}}(\T^{2m}) \otimes_\R \C \cong \bigoplus_{p+q=k} \mathfrak{H}^{p,q}_g \)
         and \( \dim_\C \mathfrak{H}^k_g = \sum_{p+q=k} h^{p,q}_g \).
   \item \emph{Curved Hard Lefschetz and primitive decomposition}: for every \( k \le m \)
@@ -1017,6 +1713,7 @@ complexified \( \Delta_g \)-harmonic \( k \)-forms and \( (p,q) \)-forms. Then:
         exists a smooth \( k \)-form \( \beta \) such that
         \( \alpha = \partial\bar{\partial}\beta \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:smooth-curved-hodge]{4.4}, \hyperref[thm:flat-dolbeault-hodge]{5.2}, \hyperref[thm:curved-kahler-identities]{5.5} \textperiodcentered\ Feeds: \hyperref[thm:witten-twisted-hodge]{6.3}}]{xref:thm:curved-kahler-hodge}{Kahler.CurvedKahler \textperiodcentered\ thm\_curved\_kahler\_hodge}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -1037,7 +1734,11 @@ primitive decomposition. Finally, setting \( \beta = 4\bar{\partial}_g^{*}\parti
 proves the curved \( \partial\bar{\partial} \)-lemma via the curved K\"ahler
 anticommutation relations.
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{3}{Theorem 5.7: Curved Hodge-Riemann Bilinear Relations and Hodge Index}{bmkthm57}%
+\BotgeLeadIn{Beyond bidegree decompositions, the K\"ahler form controls the sign of the topological wedge pairing on primitive harmonic forms. Lifting the pointwise Weil identity from each unitary frame to \( (\T^{2m}, J_0, g) \) establishes both Hodge\textendash{}Riemann bilinear relations and the Lorentzian \( (1, m^2 - 1) \) signature of the curved Hodge Index Theorem.}%
 \begin{theorem}[Curved Hodge\textendash{}Riemann Bilinear Relations and Hodge Index]\label{thm:curved-hodge-riemann}
 Let \( g \) be a smooth periodic Hermitian K\"ahler metric on \( (\T^{2m}, J_0) \) with
 K\"ahler form \( \omega_g = L_g(1) \), volume \( \mathrm{Vol}_g = \ip{1}{1}_{L^2_g} > 0 \),
@@ -1075,6 +1776,7 @@ Then:
         and \( \mathfrak{H}^{1,1}_{g,\R} = \R\cdot\omega_g \oplus P^{1,1}_{g,\R} \)
         uniquely, giving signature \( (1, m^2 - 1) \) for \( -Q_g \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:curved-kahler-identities]{5.5}}]{xref:thm:curved-hodge-riemann}{Kahler.HodgeRiemann \textperiodcentered\ thm\_curved\_hodge\_riemann}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -1088,14 +1790,65 @@ yields \( w_{p,q}\, Q_g(\alpha, \bar{\alpha}) = \norm{\alpha}_{L^2_g}^2 \) on pr
 the Hodge Index signature (\texttt{Kahler.HodgeRiemannSmooth},
 \texttt{Kahler.HodgeRiemann}).
 \end{proof}
+\end{TheoremUnit}
 
 \clearpage
 \section{Geometric, Spectral, and Non-Self-Adjoint Frontiers}
 \sectionmark{Geometric, Spectral, and Kato Frontiers}
+\renewcommand{\BotgeCardBadge}{Part~6 \textperiodcentered{} Frontier}%
 
-Part~V extends the curved Riemannian and K\"ahler Hodge foundation across four major
-frontiers of modern geometric analysis, spectral theory, and harmonic analysis.
+Part~6 extends the curved Riemannian and K\"ahler Hodge foundation across four major
+frontiers of modern geometric analysis, spectral theory, and harmonic analysis:
+\emph{(1)}~curved Bochner\textendash{}Weitzenb\"ock flatness rigidity and the positive-Ricci
+obstruction on~\( \T^n \),
+\emph{(2)}~Lipschitz Hodge heat semigroups, Weyl eigenvalue counting, and the
+McKean\textendash{}Singer supertrace,
+\emph{(3)}~Witten deformation, \( O(s^{-2}) \) critical-point localization, twisted
+\( U(1) \) holonomy vanishing, and Chern \( \partial\bar{\partial} \)-exactness, and
+\emph{(4)}~AKM bisectorial functional calculus culminating in the periodic Kato
+square-root theorem for real non-symmetric \( W^{1,\infty}(\T^n; M_n(\R)) \) elliptic
+matrices (\Cref{fig:akm-bisectorial}).
 
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[%
+  stepbox/.style={%
+    draw=BotgeMark!75, fill=BotgeSurface, text=BotgeInk, rounded corners=2pt,
+    line width=0.65pt, text width=5.6cm, inner xsep=7pt, inner ysep=4pt, font=\scriptsize, align=left
+  },
+  arr/.style={-{Stealth[length=4pt]}, draw=BotgeMark, line width=0.65pt}
+]
+  % Left: bisectorial double cone in C
+  \fill[BotgeSurface] (0,0) -- (2.1, 0.95) -- (2.1, -0.95) -- cycle;
+  \fill[BotgeSurface] (0,0) -- (-2.1, 0.95) -- (-2.1, -0.95) -- cycle;
+  \draw[BotgeMark!75, line width=0.7pt] (-2.1, 0.95) -- (2.1, -0.95);
+  \draw[BotgeMark!75, line width=0.7pt] (-2.1, -0.95) -- (2.1, 0.95);
+  \draw[->, draw=BotgeInk!60, line width=0.55pt] (-2.4, 0) -- (2.45, 0) node[right, font=\scriptsize] {\( \operatorname{Re} \)};
+  \draw[->, draw=BotgeTint!60!BotgeInk, line width=0.8pt] (0, -1.25) -- (0, 1.35) node[above, font=\scriptsize] {\( i\R \)};
+  \draw[BotgeMark, line width=1.6pt] (-1.95, 0) -- (1.95, 0);
+  \node[font=\scriptsize, text=BotgeMark] at (1.35, 0.36) {\( S_\omega \)};
+  \node[font=\scriptsize, text=BotgeInk!80, anchor=west] at (0.14, 1.08) {\( {(I - it\Pi_B)}^{-1} \) bdd.};
+  \node[font=\scriptsize, text=BotgeInk!70] at (0, -1.55) {\( \sigma(\Pi_B) \subseteq S_\omega \)};
+
+  % Right: 4-step Kato reduction pipeline
+  \node[stepbox] (s1) at (6.7, 1.20) {\textbf{1.} Split \( A = A_s + A_a \) (\( A \in W^{1,\infty} \))};
+  \node[stepbox] (s2) at (6.7, 0.40) {\textbf{2.} Drift \( -\operatorname{div}(A_a \nabla u) = V \cdot \nabla u \)};
+  \node[stepbox] (s3) at (6.7, -0.40) {\textbf{3.} \( A_s \): Thm~\ref{thm:hodge-dirac-selfadjoint}~(4); \( V \): \( O(t) + O(t^{-1}) \)};
+  \node[stepbox] (s4) at (6.7, -1.20) {\textbf{4.} McIntosh calculus \( \Rightarrow \dom(\sqrt{L_A}) = H^1 \)};
+  \draw[arr] (s1) -- (s2);
+  \draw[arr] (s2) -- (s3);
+  \draw[arr] (s3) -- (s4);
+\end{tikzpicture}
+\caption{Non-self-adjoint spectral geometry of~\Cref{thm:akm-kato-dirac}: perturbing a
+self-adjoint Dirac operator opens its real spectrum into a bisectorial double cone
+\( S_\omega \) while keeping \( i\R \) uniformly resolvent-bounded (left), enabling the
+four-step periodic Kato square-root reduction (right).}\label{fig:akm-bisectorial}
+\end{figure}
+
+\clearpage
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 6.1: Curved Bochner-Weitzenbock and Flatness Rigidity}{bmkthm61}%
+\BotgeLeadIn{Our first frontier links harmonic forms directly to Riemannian curvature. Commuting covariant derivatives of the Levi-Civita connection splits the curved \( 1 \)-form Hodge Laplacian into a non-negative rough Laplacian plus Ricci curvature; combined with \( b_1(\T^n) = n \), this forces flatness whenever \( \operatorname{Ric}_g \ge 0 \).}%
 \begin{theorem}[Curved Bochner\textendash{}Weitzenb\"ock Identity and Flatness Rigidity~\cite{Bochner1946}]\label{thm:curved-bochner-rigidity}
 Let \( g \) be a smooth periodic Riemannian metric on \( \T^n \), with Levi-Civita
 connection \( \nabla^g \), Riemann curvature tensor \( R_g \), and Ricci tensor
@@ -1121,6 +1874,7 @@ connection \( \nabla^g \), Riemann curvature tensor \( R_g \), and Ricci tensor
         (\( n \ge 1 \)) can satisfy \( \operatorname{Ric}_g > 0 \) at every point (or even
         \( \operatorname{Ric}_g \ge 0 \) everywhere with strict positivity at one point).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:smooth-curved-hodge]{4.4}}]{xref:thm:curved-bochner-rigidity}{Frontiers.BochnerRigidity \textperiodcentered\ thm\_curved\_bochner\_rigidity}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -1134,7 +1888,11 @@ Weitzenb\"ock identities (\texttt{Frontiers.BochnerWeitzenbock}). When
 the harmonic \( 1 \)-forms form a global parallel coframe, forcing \( R_g \equiv 0 \)
 and obstructing \( \operatorname{Ric}_g > 0 \) (\texttt{Frontiers.BochnerRigidity}).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 6.2: Heat Semigroup, Weyl Bound, and McKean-Singer}{bmkthm62}%
+\BotgeLeadIn{The discrete orthonormal eigenbasis of~\Cref{thm:lipschitz-garding-gaffney-spectrum} powers the curved Hodge heat semigroup even for rough Lipschitz metrics with no curvature tensor defined. G\r{a}rding\textendash{}Rayleigh comparison against the flat torus provides a Weyl eigenvalue growth bound, yielding trace-class heat operators and a time-independent McKean\textendash{}Singer supertrace.}%
 \begin{theorem}[Curved Hodge Heat Semigroup, Weyl Bound, and McKean\textendash{}Singer Supertrace~\cite{McKeanSinger1967}]\label{thm:heat-mckean-singer}
 Let \( g \) be a Lipschitz periodic Riemannian metric on \( \T^n \), and for each degree
 \( k \in \{0, \dots, n\} \) let \( 0 \le \lambda_{k,0} \le \lambda_{k,1} \le \cdots \)
@@ -1149,12 +1907,14 @@ heat semigroup \( e^{-t\Delta_{g,k}} \) for \( t > 0 \) via spectral multipliers
         \( \partial_t e^{-t\Delta_{g,k}} u = -\Delta_{g,k} e^{-t\Delta_{g,k}} u \) for
         \( t > 0 \), and \( \lim_{t \to \infty} e^{-t\Delta_{g,k}} = P_{\mathfrak{H},g,k} \).
   \item \emph{G\r{a}rding\textendash{}Rayleigh Weyl counting bound}: there exists
-        \( C_g > 0 \) such that the eigenvalue counting function obeys
-        \( N_{g,k}(\Lambda) = \operatorname{card}\lbrace j : \lambda_{k,j} \le \Lambda \rbrace \le C_g {(1 + \Lambda)}^{n/2} \)
+        \( C_g > 0 \) such that the counting function
+        \( N_{g,k}(\Lambda) = \operatorname{card}\lbrace j : \lambda_{k,j} \le \Lambda \rbrace \)
+        obeys \( N_{g,k}(\Lambda) \le C_g {(1 + \Lambda)}^{n/2} \)
         for all \( \Lambda \ge 0 \).
-  \item \emph{Trace-class heat operator and McKean\textendash{}Singer supertrace}: for
-        every \( t > 0 \), \( \operatorname{Tr}(e^{-t\Delta_{g,k}}) = \sum_j e^{-t\lambda_{k,j}} < \infty \),
-        and the graded supertrace is strictly independent of \( t > 0 \):
+  \item \emph{Trace-class heat operator and McKean\textendash{}Singer supertrace}:
+        for every \( t > 0 \), the trace
+        \( \operatorname{Tr}(e^{-t\Delta_{g,k}}) = \sum_j e^{-t\lambda_{k,j}} \)
+        is finite, and the graded supertrace is strictly independent of \( t > 0 \):
         \[
           \operatorname{str}\bigl(e^{-t\Delta_g}\bigr)
             = \sum_{k=0}^n {(-1)}^k \operatorname{Tr}\bigl(e^{-t\Delta_{g,k}}\bigr)
@@ -1171,6 +1931,7 @@ heat semigroup \( e^{-t\Delta_{g,k}} \) for \( t > 0 \) via spectral multipliers
         \( \zeta_k(s) = \sum_{\lambda_{k,j} > 0} \lambda_{k,j}^{-s} \) converges absolutely
         for all \( s \in \C \) with \( \operatorname{Re}(s) > n/2 \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:hodge-dirac-spectral]{1.6}, \hyperref[thm:lipschitz-garding-gaffney-spectrum]{4.2}}]{xref:thm:heat-mckean-singer}{Frontiers.McKeanSinger \textperiodcentered\ thm\_heat\_mckean\_singer}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -1185,7 +1946,11 @@ all nonzero contributions to cancel in the supertrace, and the flat heat trace f
 into \( n \) copies of the one-dimensional Jacobi theta function
 (\texttt{Frontiers.McKeanSinger}).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 6.3: Witten Deformation and Twisted Unitary Hodge}{bmkthm63}%
+\BotgeLeadIn{Next we deform the exterior derivative by smooth potential and gauge fields. Real exponential conjugation \( e^{-sf} d e^{sf} \) preserves Betti numbers while concentrating harmonic forms near critical points of~\( f \), whereas an imaginary twist \( d + iA\wedge\cdot \) shifts Fourier frequencies by the holonomy~\( \alpha \) and produces a sharp vanishing dichotomy.}%
 \begin{theorem}[Witten Deformation, Twisted \( U(1) \) Hodge, and Chern Exactness~\cite{Witten1982}]\label{thm:witten-twisted-hodge}
 Let \( f \in C^\infty(\T^n; \R) \), \( s \in \R \), let \( A = \sum_{j=1}^n A_j\,dx_j \)
 be a closed smooth periodic real \( 1 \)-form on \( \T^n \) with holonomy vector
@@ -1224,6 +1989,7 @@ differential \( d_A = d + i A \wedge \cdot \). Then:
         a smooth potential \( \beta \in \Omega^0(\T^{2m}; \C) \) with
         \( F = \partial\bar{\partial}\beta \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:curved-kahler-hodge]{5.6}}]{xref:thm:witten-twisted-hodge}{Frontiers.TwistedHodge \textperiodcentered\ thm\_witten\_twisted\_hodge}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -1242,15 +2008,16 @@ periodic character \( e^{i\langle \alpha, x \rangle} \) yields
 directly from the curved \( \partial\bar{\partial} \)-lemma
 (\Cref{thm:curved-kahler-hodge}).
 \end{proof}
+\end{TheoremUnit}
 
+\begin{TheoremUnit}
+\BotgeThmBookmark{2}{Theorem 6.4: AKM Bisectorial Calculus and Kato Square Root}{bmkthm64}%
+\BotgeLeadIn{Dropping symmetry of \( A \in W^{1,\infty}(\T^n; M_n(\R)) \) breaks the spectral theorem, requiring the AKM bisectorial calculus~\cite{AxelssonKeithMcIntosh2006} to identify \( \dom(\sqrt{L_A}) = H^1(\T^n; \C) \).}%
 \begin{theorem}[AKM Bisectorial Calculus and Periodic Kato Square-Root Theorem]\label{thm:akm-kato-dirac}
 Let \( H_0, H_1 \) be complex Hilbert spaces, \( T \colon H_0 \to H_1 \) a closed densely
 defined operator, and \( B \colon H_1 \to H_1 \) a bounded uniformly accretive operator
 satisfying \( \kappa \norm{v}^2 \le \operatorname{Re}\ip{v}{Bv}_\C \) and
-\( \norm{B} \le M \) (\( 0 < \kappa \le M \)). Set \( L_0 = T^{*} B T \) and form the perturbed Hodge\textendash{}Dirac operator
-\[
-  \Pi_B = \begin{pmatrix} 0 & T^{*} B \\ T & 0 \end{pmatrix}.
-\]
+\( \norm{B} \le M \) (\( 0 < \kappa \le M \)). Set \( L_0 = T^{*} B T \) and form the perturbed Hodge\textendash{}Dirac operator \( \Pi_B = \bigl(\begin{smallmatrix} 0 & T^{*} B \\ T & 0 \end{smallmatrix}\bigr) \).
 Further, let \( A \in W^{1,\infty}(\T^n; M_n(\R)) \) be any real (not necessarily
 symmetric) uniformly elliptic periodic matrix field with drift
 \( V_j = -\sum_i \partial_i {(A_a)}_{ij} \in L^\infty(\T^n; \R) \) arising from its
@@ -1264,11 +2031,12 @@ antisymmetric part \( A_a = (A - A^\top)/2 \). Then:
         \( \norm{{(I - it\Pi_B)}^{-1}} \le 2 + 2M/\kappa + M/\sqrt{\kappa} + \kappa^{-1/2} \)
         for all \( t \in \R \).
   \item \emph{McIntosh Calder\'on calculus and abstract Kato square root}: under uniform
-        quadratic estimates with constant \( C_Q > 0 \) for \( \psi(t^2 L_0) \),
-        \( t T P_t^0 \), \( t P_t^0 T^{*} \), and their adjoints, the Calder\'on functional
-        calculus obeys \( \norm{b(L_0)} \le 12 \norm{b}_\infty C_Q^2 \), and the square-root
-        operator \( \sqrt{L_0} \) satisfies
-        \( \ip{\sqrt{L_0^{*}} w}{\sqrt{L_0} u}_\C = \ip{Tw}{BTu}_\C \) and
+        quadratic estimates with constant \( C_Q > 0 \) for
+        \( \psi_0(t) = P_t^0(I - P_t^0) \), \( Q_t^0 = t T P_t^0 \),
+        \( Q_t^1 = t P_t^0 T^{*} B \), \( t P_t^0 T^{*} \), and their adjoints for
+        \( (T, B^{*}) \), the Calder\'on functional
+        calculus obeys \( \norm{b(L_0)} \le 12 \norm{b}_\infty C_Q^2 \), while \( \sqrt{L_0} \)
+        satisfies \( \ip{\sqrt{L_0^{*}} w}{\sqrt{L_0} u}_\C = \ip{Tw}{BTu}_\C \) and
         \[
           \frac{\pi}{16 C_Q^2} \norm{Tu} \le \norm{\sqrt{L_0} u}
             \le \frac{16 M C_Q^2}{\pi} \norm{Tu}
@@ -1285,6 +2053,7 @@ antisymmetric part \( A_a = (A - A^\top)/2 \). Then:
         \]
         for explicit constants \( c, C > 0 \) depending only on \( (\kappa, M, \norm{V}_{L^\infty}) \).
 \end{enumerate}
+\BotgeLeanRef[{Uses: \hyperref[thm:hodge-dirac-selfadjoint]{1.5}}]{xref:thm:akm-kato-dirac}{Frontiers.PeriodicKatoSqrt \textperiodcentered\ thm\_akm\_kato\_dirac}
 \end{theorem}
 
 \begin{proof}[Proof outline]
@@ -1311,6 +2080,7 @@ six AKM estimates for \( A \) and \( A^\top \) in the modules
 \texttt{Frontiers.\allowbreak{}PeriodicKatoSetup}, and
 \texttt{Frontiers.\allowbreak{}PeriodicKatoSqrt}.
 \end{proof}
+\end{TheoremUnit}
 
 \clearpage
 \section{Formal Proof Inventory and Lean Cross-Reference}
@@ -1329,7 +2099,10 @@ theorem and definition depends solely on the three standard axioms
 (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}),
 confirms that \texttt{BotgeAnalysis2Lean.lean} publicly exports every module, and checks all
 26 theorem labels mapped to the 29 audited declarations listed in~\Cref{tab:lean-xref} and
-exported deterministically to \texttt{analysis2/proofs/spec.json} by \texttt{ExportSpec}. Each
+exported deterministically to \texttt{analysis2/proofs/spec.json} by \texttt{ExportSpec}. Four
+companion sharpening modules extend Parts~1\textendash{}3 directly:
+\texttt{Core.HodgeDiracQuadratic}, \texttt{Core.FEECSpectral},
+\texttt{Discrete.DiscretePoincare}, and \texttt{Flat.DeRhamRing}. Each
 library module is additionally replayed independently by \texttt{leanchecker} (and across five
 external kernels under \texttt{-{}-paranoid}).
 
@@ -1341,35 +2114,35 @@ external kernels under \texttt{-{}-paranoid}).
 \toprule
 \textbf{Theorem} & \textbf{Lean Module} & \textbf{\texttt{BotgeAnalysis2Lean.Paper} Alias} \\
 \midrule
-{\Cref{thm:hilbert-complex-closed}} & \texttt{Core.HilbertComplex} & \texttt{thm\_closed\_range\_hodge} \\
-{\Cref{thm:hilbert-complex-compact}} & \texttt{Core.HilbertComplex} & \texttt{thm\_compactness\_fredholm\_resolvent} \\
-{\Cref{thm:mixed-hodge}} & \texttt{Core.MixedHodge} & \texttt{thm\_mixed\_hodge\_well\_posed} \\
-{\Cref{thm:hodge-dirac-selfadjoint}} & \texttt{Core.HodgeDirac} & \texttt{thm\_hodge\_dirac\_self\_adjoint} \\
-{\Cref{thm:hodge-dirac-spectral}} & \texttt{Core.HodgeDiracSpectral} & \texttt{thm\_hodge\_dirac\_spectral\_functional\_calculus} \\
-{\Cref{thm:feec-convergence}} & \texttt{Core.FEEC} & \texttt{quasi\_optimal\_mixed\_error} \\
+\hypertarget{xref:thm:hilbert-complex-closed}{}{\Cref{thm:hilbert-complex-closed}} & \texttt{Core.HilbertComplex} & \texttt{thm\_closed\_range\_hodge} \\
+\hypertarget{xref:thm:hilbert-complex-compact}{}{\Cref{thm:hilbert-complex-compact}} & \texttt{Core.HilbertComplex} & \texttt{thm\_compactness\_fredholm\_resolvent} \\
+\hypertarget{xref:thm:mixed-hodge}{}{\Cref{thm:mixed-hodge}} & \texttt{Core.MixedHodge} & \texttt{thm\_mixed\_hodge\_well\_posed} \\
+\hypertarget{xref:thm:hodge-dirac-selfadjoint}{}{\Cref{thm:hodge-dirac-selfadjoint}} & \texttt{Core.HodgeDirac} & \texttt{thm\_hodge\_dirac\_self\_adjoint} \\
+\hypertarget{xref:thm:hodge-dirac-spectral}{}{\Cref{thm:hodge-dirac-spectral}} & \texttt{Core.HodgeDiracSpectral} & \texttt{thm\_hodge\_dirac\_spectral\_functional\_calculus} \\
+\hypertarget{xref:thm:feec-convergence}{}{\Cref{thm:feec-convergence}} & \texttt{Core.FEEC} & \texttt{quasi\_optimal\_mixed\_error} \\
  & \texttt{Core.FEEC} & \texttt{thm\_feec\_convergence\_and\_spectral} \\
-{\Cref{thm:discrete-hodge}} & \texttt{Discrete.WeightedComplex} & \texttt{thm\_discrete\_hodge\_helmholtz} \\
-{\Cref{thm:discrete-invariance-euler}} & \texttt{Discrete.InvarianceEuler} & \texttt{thm\_discrete\_invariance\_and\_euler\_poincare} \\
-{\Cref{thm:discrete-torus}} & \texttt{Discrete.DiscreteTorus} & \texttt{thm\_discrete\_torus\_hodge\_spectrum} \\
-{\Cref{thm:flat-exterior-bochner}} & \texttt{Flat.FlatCalculus} & \texttt{thm\_flat\_exterior\_bochner} \\
-{\Cref{thm:sobolev-embedding-rellich-multiplier}} & \texttt{Flat.SobolevMultipliers} & \texttt{thm\_sobolev\_embedding\_rellich\_multiplier} \\
-{\Cref{thm:flat-hodge-dirac-cohomology}} & \texttt{Flat.FlatHodge} & \texttt{thm\_flat\_hodge\_dirac\_cohomology} \\
+\hypertarget{xref:thm:discrete-hodge}{}{\Cref{thm:discrete-hodge}} & \texttt{Discrete.WeightedComplex} & \texttt{thm\_discrete\_hodge\_helmholtz} \\
+\hypertarget{xref:thm:discrete-invariance-euler}{}{\Cref{thm:discrete-invariance-euler}} & \texttt{Discrete.InvarianceEuler} & \texttt{thm\_discrete\_invariance\_and\_euler\_poincare} \\
+\hypertarget{xref:thm:discrete-torus}{}{\Cref{thm:discrete-torus}} & \texttt{Discrete.DiscreteTorus} & \texttt{thm\_discrete\_torus\_hodge\_spectrum} \\
+\hypertarget{xref:thm:flat-exterior-bochner}{}{\Cref{thm:flat-exterior-bochner}} & \texttt{Flat.FlatCalculus} & \texttt{thm\_flat\_exterior\_bochner} \\
+\hypertarget{xref:thm:sobolev-embedding-rellich-multiplier}{}{\Cref{thm:sobolev-embedding-rellich-multiplier}} & \texttt{Flat.SobolevMultipliers} & \texttt{thm\_sobolev\_embedding\_rellich\_multiplier} \\
+\hypertarget{xref:thm:flat-hodge-dirac-cohomology}{}{\Cref{thm:flat-hodge-dirac-cohomology}} & \texttt{Flat.FlatHodge} & \texttt{thm\_flat\_hodge\_dirac\_cohomology} \\
  & \texttt{Flat.FlatHodge} & \texttt{smoothHodge\_decomp} \\
  & \texttt{Flat.FlatHodge} & \texttt{flatDirac\_spectral\_functional\_calculus} \\
-{\Cref{thm:rescaled-dft-bridge}} & \texttt{Flat.TorusBridge} & \texttt{thm\_rescaled\_dft\_bridge} \\
-{\Cref{thm:rough-curved-hodge-dirac}} & \texttt{Curved.RoughMetric} & \texttt{thm\_rough\_curved\_hodge\_dirac} \\
-{\Cref{thm:lipschitz-garding-gaffney-spectrum}} & \texttt{Curved.LipschitzMetric} & \texttt{thm\_lipschitz\_garding\_gaffney\_spectrum} \\
-{\Cref{thm:curved-feec-fourier-galerkin}} & \texttt{Curved.CurvedFEEC} & \texttt{thm\_curved\_feec\_fourier\_galerkin} \\
-{\Cref{thm:smooth-curved-hodge}} & \texttt{Curved.SmoothMetric} & \texttt{thm\_smooth\_curved\_hodge} \\
-{\Cref{thm:flat-dolbeault-hodge}} & \texttt{Kahler.Dolbeault} & \texttt{thm\_flat\_dolbeault\_hodge} \\
-{\Cref{thm:flat-hard-lefschetz}} & \texttt{Kahler.Dolbeault} & \texttt{thm\_flat\_hard\_lefschetz} \\
-{\Cref{thm:curved-kahler-identities}} & \texttt{Kahler.CurvedKahlerIdentities} & \texttt{thm\_curved\_kahler\_identities} \\
-{\Cref{thm:curved-kahler-hodge}} & \texttt{Kahler.CurvedKahler} & \texttt{thm\_curved\_kahler\_hodge} \\
-{\Cref{thm:curved-hodge-riemann}} & \texttt{Kahler.HodgeRiemann} & \texttt{thm\_curved\_hodge\_riemann} \\
-{\Cref{thm:curved-bochner-rigidity}} & \texttt{Frontiers.BochnerRigidity} & \texttt{thm\_curved\_bochner\_rigidity} \\
-{\Cref{thm:heat-mckean-singer}} & \texttt{Frontiers.McKeanSinger} & \texttt{thm\_heat\_mckean\_singer} \\
-{\Cref{thm:witten-twisted-hodge}} & \texttt{Frontiers.TwistedHodge} & \texttt{thm\_witten\_twisted\_hodge} \\
-{\Cref{thm:akm-kato-dirac}} & \texttt{Frontiers.PeriodicKatoSqrt} & \texttt{thm\_akm\_kato\_dirac} \\
+\hypertarget{xref:thm:rescaled-dft-bridge}{}{\Cref{thm:rescaled-dft-bridge}} & \texttt{Flat.TorusBridge} & \texttt{thm\_rescaled\_dft\_bridge} \\
+\hypertarget{xref:thm:rough-curved-hodge-dirac}{}{\Cref{thm:rough-curved-hodge-dirac}} & \texttt{Curved.RoughMetric} & \texttt{thm\_rough\_curved\_hodge\_dirac} \\
+\hypertarget{xref:thm:lipschitz-garding-gaffney-spectrum}{}{\Cref{thm:lipschitz-garding-gaffney-spectrum}} & \texttt{Curved.LipschitzMetric} & \texttt{thm\_lipschitz\_garding\_gaffney\_spectrum} \\
+\hypertarget{xref:thm:curved-feec-fourier-galerkin}{}{\Cref{thm:curved-feec-fourier-galerkin}} & \texttt{Curved.CurvedFEEC} & \texttt{thm\_curved\_feec\_fourier\_galerkin} \\
+\hypertarget{xref:thm:smooth-curved-hodge}{}{\Cref{thm:smooth-curved-hodge}} & \texttt{Curved.SmoothMetric} & \texttt{thm\_smooth\_curved\_hodge} \\
+\hypertarget{xref:thm:flat-dolbeault-hodge}{}{\Cref{thm:flat-dolbeault-hodge}} & \texttt{Kahler.Dolbeault} & \texttt{thm\_flat\_dolbeault\_hodge} \\
+\hypertarget{xref:thm:flat-hard-lefschetz}{}{\Cref{thm:flat-hard-lefschetz}} & \texttt{Kahler.Dolbeault} & \texttt{thm\_flat\_hard\_lefschetz} \\
+\hypertarget{xref:thm:curved-kahler-identities}{}{\Cref{thm:curved-kahler-identities}} & \texttt{Kahler.CurvedKahlerIdentities} & \texttt{thm\_curved\_kahler\_identities} \\
+\hypertarget{xref:thm:curved-kahler-hodge}{}{\Cref{thm:curved-kahler-hodge}} & \texttt{Kahler.CurvedKahler} & \texttt{thm\_curved\_kahler\_hodge} \\
+\hypertarget{xref:thm:curved-hodge-riemann}{}{\Cref{thm:curved-hodge-riemann}} & \texttt{Kahler.HodgeRiemann} & \texttt{thm\_curved\_hodge\_riemann} \\
+\hypertarget{xref:thm:curved-bochner-rigidity}{}{\Cref{thm:curved-bochner-rigidity}} & \texttt{Frontiers.BochnerRigidity} & \texttt{thm\_curved\_bochner\_rigidity} \\
+\hypertarget{xref:thm:heat-mckean-singer}{}{\Cref{thm:heat-mckean-singer}} & \texttt{Frontiers.McKeanSinger} & \texttt{thm\_heat\_mckean\_singer} \\
+\hypertarget{xref:thm:witten-twisted-hodge}{}{\Cref{thm:witten-twisted-hodge}} & \texttt{Frontiers.TwistedHodge} & \texttt{thm\_witten\_twisted\_hodge} \\
+\hypertarget{xref:thm:akm-kato-dirac}{}{\Cref{thm:akm-kato-dirac}} & \texttt{Frontiers.PeriodicKatoSqrt} & \texttt{thm\_akm\_kato\_dirac} \\
 \bottomrule
 \end{tabular}
 \caption{Complete cross-reference between the 26 theorem labels in this specification and all
@@ -1377,7 +2150,53 @@ external kernels under \texttt{-{}-paranoid}).
 \texttt{analysis2/proofs/spec.json}.}\label{tab:lean-xref}
 \end{table}
 
+\vspace{0.55em}
+\noindent\begin{tikzpicture}[baseline=0]
+  % Outer card
+  \fill[BotgeSurface, rounded corners=3pt] (0,0) rectangle (15.75,2.08);
+  \draw[BotgeMark!60, line width=0.65pt, rounded corners=3pt] (0,0) rectangle (15.75,2.08);
+  % Title line
+  \node[font=\scriptsize, text=BotgeInk, anchor=center] at (7.875,1.72) {%
+    \textbf{\color{BotgeMark}Submodules \& Audited Theorems by Layer}\quad
+    {\color{BotgeInk!70}(75 submodules \textperiodcentered{} 7{,}227 theorems \textperiodcentered{} 1{,}537 definitions)}};
+  % Proportional stacked bar (14.4cm wide, centered at x=7.875 -> [0.675, 15.075])
+  \begin{scope}[xshift=0.675cm, yshift=1.02cm]
+    \clip[rounded corners=2.2pt] (0,0) rectangle (14.4,0.34);
+    \fill[BotgeMark] (0,0) rectangle (1.668,0.34);
+    \fill[BotgeMark!42!BotgeBg] (1.668,0) rectangle (2.541,0.34);
+    \fill[BotgeInk!65!BotgeMark] (2.541,0) rectangle (4.854,0.34);
+    \fill[BotgeMark!68!BotgeBg] (4.854,0) rectangle (7.135,0.34);
+    \fill[BotgeTint!58!BotgeInk] (7.135,0) rectangle (11.730,0.34);
+    \fill[BotgeMark!80!BotgeInk] (11.730,0) rectangle (14.342,0.34);
+    \fill[BotgeInk!90!BotgeBg] (14.342,0) rectangle (14.400,0.34);
+    \draw[BotgeBg, line width=0.7pt] (1.668,0) -- (1.668,0.34)
+      (2.541,0) -- (2.541,0.34) (4.854,0) -- (4.854,0.34)
+      (7.135,0) -- (7.135,0.34) (11.730,0) -- (11.730,0.34)
+      (14.342,0) -- (14.342,0.34);
+  \end{scope}
+  \draw[BotgeMark!45, line width=0.45pt, rounded corners=2.2pt] (0.675,1.02) rectangle (15.075,1.36);
+  % Legend row 1
+  \fill[BotgeMark] (1.15,0.58) rectangle (1.35,0.74);
+  \node[font=\scriptsize, text=BotgeInk!85, anchor=west] at (1.42,0.66) {\texttt{Core} 9 (837)};
+  \fill[BotgeMark!42!BotgeBg] (4.45,0.58) rectangle (4.65,0.74);
+  \node[font=\scriptsize, text=BotgeInk!85, anchor=west] at (4.72,0.66) {\texttt{Discrete} 4 (438)};
+  \fill[BotgeInk!65!BotgeMark] (8.15,0.58) rectangle (8.35,0.74);
+  \node[font=\scriptsize, text=BotgeInk!85, anchor=west] at (8.42,0.66) {\texttt{Flat} 10 (1{,}161)};
+  \fill[BotgeMark!68!BotgeBg] (11.65,0.58) rectangle (11.85,0.74);
+  \node[font=\scriptsize, text=BotgeInk!85, anchor=west] at (11.92,0.66) {\texttt{Curved} 14 (1{,}145)};
+  % Legend row 2
+  \fill[BotgeTint!58!BotgeInk] (2.05,0.22) rectangle (2.25,0.38);
+  \node[font=\scriptsize, text=BotgeInk!85, anchor=west] at (2.32,0.30) {\texttt{Kahler} 21 (2{,}306 \textperiodcentered{} 31.9\%)};
+  \fill[BotgeMark!80!BotgeInk] (7.55,0.22) rectangle (7.75,0.38);
+  \node[font=\scriptsize, text=BotgeInk!85, anchor=west] at (7.82,0.30) {\texttt{Frontiers} 16 (1{,}311)};
+  \fill[BotgeInk!90!BotgeBg] (11.75,0.22) rectangle (11.95,0.38);
+  \node[font=\scriptsize, text=BotgeInk!85, anchor=west] at (12.02,0.30) {\texttt{Paper} 1 (29)};
+\end{tikzpicture}
+
 \clearpage
+\phantomsection%
+\addcontentsline{toc}{section}{References}
+\markboth{References}{}
 \begin{thebibliography}{9}
 
 \bibitem{ArnoldFalkWinther2010}
